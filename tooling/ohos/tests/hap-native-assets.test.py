@@ -171,7 +171,6 @@ class Elf(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
             (folder / 'set').mkdir()
-            # A stand-in for glibc: soname libc.so.6, malloc versioned GLIBC_2.17.
             (folder / 'glibc.c').write_text('void *malloc(unsigned long n) { return (void *)n; }\n')
             (folder / 'glibc.map').write_text('GLIBC_2.17 { global: malloc; local: *; };\n')
             gnu = ['--target=aarch64-linux-gnu', '-nostdlib', '-fuse-ld=lld']

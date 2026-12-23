@@ -1,4 +1,3 @@
-// Host-owned login processes must finish when shutdown cancels them.
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs';
 import { once } from 'node:events';

@@ -17,22 +17,9 @@ import 'api_key_page.dart';
 import 'onboarding_scaffold.dart';
 import 'setup_progress.dart';
 
-/// First-run "connect DeepSeek" step: DeepSeek account sign-in first (no API
-/// key needed), the API key as the alternative, another provider (own Base URL
-/// and key), or skip for now.
-///
-/// The engine is started as soon as this page shows: the browser callback is
-/// served by the local engine, and both paths need it anyway.
-///
-/// While the runtime still unpacks (first run, set up beside it) the account
-/// way has to wait for it: 「用 DeepSeek 账号登录」 then shows the unpack
-/// with 「就绪后自动打开 DeepSeek 登录」 and goes on by itself once it is
-/// done. The API key needs no engine and is saved at once.
 class ConnectPage extends ConsumerStatefulWidget {
   const ConnectPage({super.key, required this.onDone});
 
-  /// Called after a successful sign-in, a saved key, a saved custom provider,
-  /// or "稍后设置".
   final VoidCallback onDone;
 
   @override
@@ -44,16 +31,10 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
   bool _keyEntry = false;
   bool _succeeded = false;
 
-  /// Asked to sign in while the runtime unpacks: waiting for it.
   bool _awaitingRuntime = false;
 
-  /// The runtime came while the app was away: the sign-in opens once the
-  /// person is back, not behind their back (Android would not let a browser
-  /// open from the background anyway).
   bool _signInOnReturn = false;
 
-  /// Depth of the page shown last (choice 0, key entry / signing in 1): going
-  /// deeper slides forward, coming back slides back.
   int _depth = 0;
   bool _forward = true;
   Timer? _doneTimer;
@@ -64,7 +45,6 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     _lifecycle = AppLifecycleListener(onResume: _onResume);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // A runtime still unpacking (or whose unpack failed) has no engine to start.
       final runtime = _runtime;
       if (runtime == SetupRuntime.unpacking || runtime == SetupRuntime.failed) return;
       unawaited(ref.read(accountEngineStarterProvider)().catchError((_) {}));
@@ -78,13 +58,8 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     super.dispose();
   }
 
-  /// Set up beside an unpack (first run on this phone).
   bool get _besideUnpack => OnboardingProgress.maybeOf(context)?.runtime ?? false;
 
-  /// Where the runtime stands, when the app has heard from it. Not asked for
-  /// otherwise: reading it would start listening to the native side, which
-  /// the page alone has no reason to do (the account controller holds back
-  /// the same way).
   SetupRuntime? get _runtime => ref.exists(localRuntimeProvider) ? ref.read(setupRuntimeProvider) : null;
 
   Future<void> _signIn() async {
@@ -109,14 +84,11 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     if (_signInOnReturn) _continueSignIn();
   }
 
-  /// Off screen: hidden, paused or gone (inactive is still on screen, under a
-  /// notification shade or a system dialog).
   static bool get _away => switch (WidgetsBinding.instance.lifecycleState) {
     AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => true,
     _ => false,
   };
 
-  /// The runtime the queued sign-in waits for came, or failed.
   void _onRuntime(SetupRuntime? _, SetupRuntime next) {
     if (!_awaitingRuntime) return;
     if (next == SetupRuntime.ready) {
@@ -137,7 +109,6 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     unawaited(_signIn());
   }
 
-  /// Back to the ways in (取消, back, or the runtime is here or failed).
   void _stopAwaiting() => setState(() {
     _awaitingRuntime = false;
     _signInOnReturn = false;
@@ -146,9 +117,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
   void _onSignedIn() {
     if (_succeeded) return;
     setState(() => _succeeded = true);
-    // The ring fills and turns into the check: signed in.
     Feel.finished();
-    // Signed in counts as "connected": don't bring this step back on the next launch.
     unawaited(ref.read(onboardingPrefsProvider.notifier).setKeySkipped(true));
     _doneTimer = Timer(const Duration(milliseconds: 1400), () {
       if (mounted) widget.onDone();
@@ -160,7 +129,6 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     widget.onDone();
   }
 
-  /// The add-provider form over this step; the engine is already starting.
   Future<void> _otherProvider() async {
     ref.read(accountProvider.notifier).dismissFailure();
     final id = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const ProviderFormPage()));
@@ -273,7 +241,6 @@ class _Choose extends StatelessWidget {
         ],
         OutlinedButton(onPressed: onApiKey, child: Text(l10n.shellUseApiKey)),
         const SizedBox(height: 6),
-        // Two equal halves: the quieter ways on.
         Row(
           children: [
             for (final (label, onTap) in [(l10n.shellOtherProviders, onOther), (l10n.shellSetUpLater, onSkip)])
@@ -305,7 +272,6 @@ class _SigningIn extends StatelessWidget {
         SignInStatus(state: state, succeeded: succeeded, haloSize: 148),
         const Spacer(flex: 3),
         const SizedBox(height: 24),
-        // Keep the slot when done so the halo does not jump.
         Opacity(
           opacity: succeeded ? 0 : 1,
           child: IgnorePointer(
@@ -318,8 +284,6 @@ class _SigningIn extends StatelessWidget {
   }
 }
 
-/// Signing in waits for the runtime: its unpack in the halo, and the promise
-/// that the sign-in opens by itself. The page is the progress, so no capsule.
 class _AwaitRuntime extends ConsumerWidget {
   const _AwaitRuntime({super.key, required this.onCancel});
 
@@ -354,7 +318,6 @@ class _AwaitRuntime extends ConsumerWidget {
           style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
-        // The slot stays when there is nothing to say yet: no jump when there is.
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: MediaQuery.textScalerOf(context).scale(12) * 1.5),
           child: meta == null

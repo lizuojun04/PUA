@@ -172,7 +172,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('risk-confirm')));
     await tester.pumpAndSettle();
     expect(n.callsOf('prepareRoot'), hasLength(1));
-    // Only the connection: 不打扰模式 stays off, nothing is granted yet.
     expect(n.callsOf('setBackgroundMode'), isEmpty);
     expect(n.callsOf('grantSecureSettings'), isEmpty);
   });

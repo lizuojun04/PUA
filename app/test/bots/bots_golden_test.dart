@@ -1,9 +1,3 @@
-// Goldens (light + dark) of the Bot pages: the home with unread and working
-// states, the install card, a Bot chat with a question card, a group chat
-// with the @ picker open, both details pages, the new Bot form and the new
-// group sheet. Regenerate with
-// `flutter test --update-goldens test/bots/bots_golden_test.dart`.
-
 import 'package:dsh_app/ui/bots/bot_chat_page.dart';
 import 'package:dsh_app/ui/bots/bot_details_page.dart';
 import 'package:dsh_app/ui/bots/bots_page.dart';
@@ -20,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../shell/golden_harness.dart';
 import 'support.dart';
 
-/// Renders [home] at phone width and [height] in light and dark.
 void goldenBots(
   String name,
   Widget Function() home, {
@@ -47,7 +40,6 @@ void goldenBots(
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      // The photo decodes off the frame clock.
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(milliseconds: 300));
       if (before != null) await before(tester, fake);
@@ -65,7 +57,6 @@ Map<String, Object?> notice(int seq, String kind, String text, {String? roomId})
   'roomId': ?roomId,
   'title': roomId == null ? null : '发布会',
   'text': text,
-  // Today at a fixed clock time, so the row's time reads the same on every run.
   'time': todayAt(9, 40 + seq).millisecondsSinceEpoch,
 };
 
@@ -150,7 +141,6 @@ void main() {
   );
 }
 
-/// A page with a button that opens the new group sheet.
 class _SheetHost extends StatelessWidget {
   const _SheetHost();
 

@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.voice
 
-/** One explicitly enabled tap; neither capture allocates event bytes while it is off. */
 object StreamingPcm {
     class Tap(val source: String, val id: Long, val send: (Tap, ByteArray, () -> Boolean) -> Unit)
     @Volatile private var tap: Tap? = null
@@ -28,7 +27,6 @@ object StreamingPcm {
     }
 }
 
-/** Rechunks recorder reads into 20 ms of PCM16 at 16 kHz, including 48/44.1 kHz devices. */
 class PcmFrames(private val rate: Int) {
     private val input = ShortArray(rate / 50)
     private val output = ShortArray(320)

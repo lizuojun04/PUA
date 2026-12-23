@@ -36,7 +36,7 @@ void main() {
     expect(result.text.length, 200000);
     expect(result.whole, isFalse);
     expect(host.calls.single['payload'], {'file': long.file});
-    expect(await api.fileText(long), text); // Existing text-only callers stay compatible.
+    expect(await api.fileText(long), text);
   });
   test('actual complete response retains whole true', () async {
     host.handlers['file-text'] = (_) => fixture['complete'];

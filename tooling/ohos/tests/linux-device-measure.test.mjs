@@ -31,7 +31,6 @@ const retired = extra => ({ resourcesRetired: true, filesRemoved: false, dataRet
   native: { joined: true, retirementError: false, apiResult: -4 }, releaseErrorCode: null, ...extra });
 const reply = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
 
-// Guest records are synthetic; actual immutable helper argv is checked below.
 function witness(phase, extra = {}) {
   const { expected } = witnessCommands({ phase })[0], device = { major: 254, minor: phase === 'write' ? 32 : 0 };
   const metadata = (path, uid, gid, mode, inode) => ({ path, uid, gid, mode, inode, bytes: 4096,
@@ -49,8 +48,6 @@ function witness(phase, extra = {}) {
     data: file('data', 60081, 60081, 102), config: file('config', 60081, 60081, 103), ...extra };
 }
 
-// This is deliberately a control/guest test double over real local HTTP.
-// It does not invoke git, gh, a VM, SDK, external service or an account.
 async function fixture(options = {}) {
   let state = snapshot({ ...(options.protocol931 ? { persistentInstanceId: null, bootMode: null,
     nativeMemoryRelease: null, proxy: proxyFacts(options.proxy) } : {}), ...options.initial }), installationPolls = 0, jobPolls = 0, shutdownPolls = 0;
@@ -78,11 +75,9 @@ async function fixture(options = {}) {
         if (options.protocol931) { state.persistentInstanceId = options.persistentId ?? PERSISTENT;
           state.bootMode = options.bootMode ?? 'install'; state.nativeMemoryRelease = 'process-exit'; }
       } else if (options.contradictoryAdmission && state.state === 'enabled' && state.job === null) {
-        state.state = 'unknown'; // A contradictory peer must not authorize a run.
+        state.state = 'unknown';
       }
       if (options.raceBeforeCancel && current === 'cancel') {
-        // The accepted job ended, and another client used the next ID before
-        // the measurement client could send its owner-wide disable request.
         current = 'foreign';
         state.job = { id: state.nextRequestId++, state: 'running', started: true, cancelRequested: false,
           outcome: null, errorCode: null, stdout: stream(), stderr: stream() };
@@ -199,7 +194,7 @@ async function run(fixture, extra = [], environment = {}) {
   try { result = { code: 0, ...await execute(process.execPath, args, { env: { ...process.env, GH_TOKEN: inheritedSecret, ...environment }, timeout: 10000 }) }; }
   catch (error) { result = { code: error.code, stdout: error.stdout, stderr: error.stderr }; }
   let summary = null;
-  try { summary = JSON.parse(await fs.readFile(path.join(out, 'SUMMARY.json'), 'utf8')); } catch { /* rejected arguments create no result directory */ }
+  try { summary = JSON.parse(await fs.readFile(path.join(out, 'SUMMARY.json'), 'utf8')); } catch {  }
   return { ...result, root, out, summary, proxyFile: proxy, cleanup: () => fs.rm(root, { recursive: true, force: true }) };
 }
 

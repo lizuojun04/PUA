@@ -79,8 +79,6 @@ export default class PastePlugin implements FlutterPlugin, AbilityAware {
     if (ability === null || !foregroundAbilities.has(ability.getAbility())) { this.reply(result, 'unavailable'); return; }
     const active = activePaste;
     if (active !== null) {
-      // A new user request may retry only the exact retired owner's cleanup.
-      // This request remains busy: it never opens another UI or reads text.
       if (active.settled) this.cleanup(active);
       this.reply(result, 'busy'); return;
     }
@@ -94,8 +92,6 @@ export default class PastePlugin implements FlutterPlugin, AbilityAware {
       if (this.pending !== pending || pending.settled || pending.reading) return;
       if (!granted) { this.finish(pending, 'denied'); return; }
       pending.reading = true;
-      // Only the real PasteButton SUCCESS callback reaches getData. Invoke
-      // immediately; the MethodChannel request itself never reads the clipboard.
       this.read(pending);
     }).catch((): void => this.finish(pending, 'unavailable'));
   }
@@ -115,7 +111,7 @@ export default class PastePlugin implements FlutterPlugin, AbilityAware {
       if (status === 'denied') shown = pending.prompt.feedback($r('app.string.dsh_paste_denied'));
       else if (status === 'empty') shown = pending.prompt.feedback($r('app.string.dsh_paste_empty'));
       else if (status === 'readFailed' || status === 'unavailable') shown = pending.prompt.feedback($r('app.string.dsh_paste_failed'));
-    } catch (_) { /* The typed result still reports failure if the window is gone. */ }
+    } catch (_) {  }
     this.reply(pending.result, status, text, shown);
     this.cleanup(pending);
   }
@@ -124,15 +120,12 @@ export default class PastePlugin implements FlutterPlugin, AbilityAware {
       if (this.pending === pending) this.pending = null;
       if (activePaste === pending) activePaste = null;
     }, (): void => {
-      // Keep this exact owner until close succeeds; cancel/detach can retry.
-      // In particular a failed close must not admit a second visible prompt.
     });
   }
-  // shown: a toast already said what happened, so Dart must not say it again.
   private reply(result: MethodResult, status: string, text: string = '', shown: boolean = false): void {
     const value: Map<string, Any> = new Map<string, Any>([['status', status]]);
     if (status === 'text') value.set('text', text);
     if (shown) value.set('shown', true);
-    try { result.success(value); } catch (_) { /* Retired messenger. */ }
+    try { result.success(value); } catch (_) {  }
   }
 }

@@ -82,7 +82,6 @@ void main() {
 
   testWidgets('start while installed starts without stop', (tester) async {
     final runtime = await pump(tester, RuntimePhase.installed);
-    // The capsule, not the 启动 group under it.
     await tester.tap(find.text('启动').first);
     await tester.pumpAndSettle();
     expect(runtime.stops, 0);
@@ -103,7 +102,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(runtime.resets, isEmpty);
     await openReset(tester);
-    // Beyond the choices: what else in /root goes with the runtime.
     expect(find.textContaining('AGENTS.md'), findsOneWidget);
     await tester.tap(find.text('删除并重置'));
     await tester.pumpAndSettle();
@@ -122,7 +120,6 @@ void main() {
     await tester.tap(find.text('保留界面配置和技能'));
     await tester.pump();
     expect(find.text('会删除对话、工作区、界面配置和技能，然后重新安装运行环境。'), findsOneWidget);
-    // The box itself toggles too.
     await tester.tap(find.byType(Checkbox).last);
     await tester.pump();
     await tester.tap(find.byType(Checkbox).last);
@@ -145,7 +142,6 @@ void main() {
     final labels = [
       for (final l in ['保留界面配置和技能', '保留已装插件和设置']) tester.getRect(find.text(l)),
     ];
-    // The 18dp box paints centred in the checkbox: its left edge is the text's.
     expect(checks.center.dx - 9, moreOrLessEquals(body.left, epsilon: 0.01));
     expect(rows[0].left, moreOrLessEquals(body.left, epsilon: 0.01));
     expect(rows[0].height, moreOrLessEquals(rows[1].height, epsilon: 0.01));

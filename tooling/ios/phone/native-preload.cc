@@ -1,4 +1,3 @@
-// Linux-only verification adapter. Never included by the product build script.
 #include "phone_binding.h"
 #include <node.h>
 #include <node_api.h>

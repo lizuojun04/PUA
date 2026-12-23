@@ -5,8 +5,6 @@ import { join, isAbsolute, relative, sep } from 'node:path';
 import { createBudgetLedger, BudgetError } from './budget-ledger.js';
 import { checkAbort, fail } from './errors.js';
 
-// No bundled tariff is sufficiently bounded for all prompt/input token charges.
-// Unknown prices use an explicitly approved conservative hold, never a fake estimate.
 export async function admitGeneration(request, context) {
   const { signal, authorizeWorkspace, hostStateDir, sessionId, keyRef, budget, approve } = context;
   checkAbort(signal);
@@ -46,14 +44,12 @@ export async function admitGeneration(request, context) {
         } catch (error) { throw budgetFailure(error); }
       },
       async submitted(id) {
-        // Persist accepted identity even if cancellation arrived just after the HTTP response.
         try { await ledger.markSubmitted(rid, record.identity, id); } catch (error) { throw budgetFailure(error); }
       },
       async settle() {
         try { await ledger.settle(rid, record.identity, { chargeMicros: hold, basis: 'estimate' }); } catch (error) { throw budgetFailure(error); }
       },
       async releaseUnsent() {
-        // Never release unknown/submitted/settled requests or imply a provider refund.
         try { await ledger.releaseUnsent(rid, record.identity); }
         catch (error) { if (!(error instanceof BudgetError) || error.code !== 'submission_may_have_happened') throw budgetFailure(error); }
       },
@@ -67,8 +63,6 @@ export function budgetFailure(error) {
   try { fail('budget'); } catch (safe) { return safe; }
 }
 
-// Recovery is lookup-only. A known paid task keeps its original request identity;
-// no new submission, reservation or provider credential target may be substituted.
 export async function recoverAdmission(rid, context) {
   if (!/^m_[a-f0-9-]{36}$/.test(rid)) fail('invalid_request');
   const ledger = createBudgetLedger(join(context.hostStateDir, 'budget'));

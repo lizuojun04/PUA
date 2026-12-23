@@ -1,5 +1,3 @@
-// Preserve the native provider's config, locking and sandbox subclasses. Only
-// the Direct execution-world boundary differs from the bundled implementation.
 import { LocalFileSystem as NativeFileSystem } from '/opt/dsh/node_modules/@deepseek-ai/dsh-fs-local/lib/index.js';
 import { FsError } from '/opt/dsh/node_modules/@deepseek-ai/dsh-fs/lib/index.js';
 

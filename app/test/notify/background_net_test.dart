@@ -1,9 +1,3 @@
-// The quiet line about background running (lib/runtime/background_net.dart,
-// lib/ui/notify/background_net_host.dart): when it shows, how often, where it
-// sits, and what its two taps do.
-//
-//   flutter test --update-goldens test/notify/background_net_test.dart
-
 import 'dart:async';
 
 import 'package:dsh_app/runtime/background_net.dart';
@@ -42,7 +36,6 @@ class _Runtime extends LocalRuntimeController {
   LocalRuntimeState build() =>
       const LocalRuntimeState(loaded: true, status: RuntimeStatus(phase: RuntimePhase.running));
 
-  /// What DshService reports once Android blocks the app's network.
   void block() => state = state.copyWith(
     status: RuntimeStatus(phase: RuntimePhase.running, networkBlocked: true, networkBlockedAt: DateTime.now()),
   );
@@ -121,7 +114,6 @@ void main() {
     test('each reason at most twice', () {
       const twice = {BackgroundNetReason.blocked: 2};
       expect(BackgroundNetPolicy.onReturn(since: since, exempt: false, shown: twice, blockedAt: since), isNull);
-      // Another reason still has its own two.
       expect(
         BackgroundNetPolicy.onReturn(since: since, exempt: false, shown: twice, transportFailed: () => true),
         BackgroundNetReason.failures,
@@ -138,7 +130,6 @@ void main() {
       expect(BackgroundNetPolicy.transportFailedIn(events, since, until), isFalse);
       events.add(_retry(4, since.add(const Duration(seconds: 20)), 'TRANSPORT'));
       expect(BackgroundNetPolicy.transportFailedIn(events, since, until), isTrue);
-      // After the app came back: a foreground failure is not ours to explain.
       expect(BackgroundNetPolicy.transportFailedIn(events, since, since.add(const Duration(seconds: 10))), isFalse);
     });
 
@@ -177,7 +168,6 @@ void main() {
       return c;
     }
 
-    /// Home, the engine's network cut meanwhile, back.
     Future<BackgroundNetReason?> leaveBlockedAndReturn(ProviderContainer c) async {
       final net = c.read(backgroundNetProvider.notifier);
       net.setVisible(false);
@@ -203,7 +193,6 @@ void main() {
       expect(await leaveBlockedAndReturn(c), isNull);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt('background_net.shown.blocked'), 2);
-      // A new launch remembers.
       final again = container();
       await settle();
       expect(await leaveBlockedAndReturn(again), isNull);
@@ -297,7 +286,6 @@ void main() {
           expect(part.center.dy, moreOrLessEquals(pill.center.dy, epsilon: 0.5));
         }
         expect(pill.height, greaterThanOrEqualTo(BackgroundNetPill.minHeight));
-        // One line: the label never wraps under the glyph.
         expect(text.height, lessThan(pill.height));
       });
     }

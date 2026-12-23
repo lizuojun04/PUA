@@ -10,13 +10,8 @@ import '../common/ask_ai.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// How the disclosure was left (null: dragged away).
 enum PhoneDisclosureAnswer { agree, notNow, ask }
 
-/// The 显著披露 before 「手机操控」 is first turned on: what is read, when, who
-/// gets it, and what DSH never does. Resolves true on 「同意并开启」;
-/// 「不确定？问 AI」 resolves false and opens the question in a new chat.
-/// [harmony]: the same sheet for 系统操作, which reads nothing off the screen.
 Future<bool> showPhoneDisclosure(BuildContext context, {bool harmony = false}) async {
   final answer = await showAppSheet<PhoneDisclosureAnswer>(
     context,
@@ -55,7 +50,6 @@ class PhoneDisclosureSheet extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
-    // The question it would ask is about reading the screen.
     final canAsk = !harmony && ref.watch(askAiAvailableProvider);
     return SafeArea(
       top: false,

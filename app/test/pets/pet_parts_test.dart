@@ -1,8 +1,3 @@
-// The pieces around the pet: the run strip giving up its whale tail
-// (symmetric insets once it is gone), the bubble's capsule, the alert routing
-// (the pet's bubble replaces the glass banner while it is on screen), the
-// empty state's whale, and 宠物设置.
-
 import 'package:dsh_app/pets/pet_prefs.dart';
 import 'package:dsh_app/pets/pet_signals.dart';
 import 'package:dsh_app/pets/pet_state.dart';
@@ -255,7 +250,6 @@ void main() {
       });
     }
 
-    // English smoke golden (i18n), light.
     testWidgets('golden (en)', (tester) async {
       useEnglish();
       await warmSheets(tester, deepy, [deepy.animFor(PetStateName.idle)]);

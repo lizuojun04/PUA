@@ -1,6 +1,3 @@
-// Small motions of the fluid tier (AppMotion.fluid). Each only moves, scales or
-// strokes one small thing, and on the standard tier is the plain widget it replaces.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -13,8 +10,6 @@ import '../../feel/feel.dart';
 import '../theme/motion.dart';
 import 'edge_fade.dart';
 
-/// Long press with a body: held, the thing sinks a little; when the press lands it
-/// springs up past its size, as the menu opens. The standard tier only has the press.
 class HoldLift extends StatefulWidget {
   const HoldLift({super.key, required this.child, this.onLongPress, this.behavior});
 
@@ -22,14 +17,11 @@ class HoldLift extends StatefulWidget {
   final VoidCallback? onLongPress;
   final HitTestBehavior? behavior;
 
-  /// How far the edges may move: a long reply sinks by less than a short bubble.
   static const _maxEdgeShift = 6.0;
   static const _maxSink = 0.03;
 
-  /// A scroll starts within this; only after it does the press show.
   static const _showAfter = Duration(milliseconds: 110);
 
-  /// About what's left of the long-press timeout by then.
   static const _sinkFor = Duration(milliseconds: 390);
 
   @override
@@ -37,7 +29,6 @@ class HoldLift extends StatefulWidget {
 }
 
 class _HoldLiftState extends State<HoldLift> with SingleTickerProviderStateMixin {
-  /// 0 at rest, 1 sunk, below 0 past its size on the way back.
   late final AnimationController _press = AnimationController.unbounded(vsync: this);
   Timer? _delay;
   double _sink = HoldLift._maxSink;
@@ -64,7 +55,6 @@ class _HoldLiftState extends State<HoldLift> with SingleTickerProviderStateMixin
   void _settle({double velocity = 0}) {
     _delay?.cancel();
     if (_press.value == 0 && velocity == 0) {
-      // The sink can already be running before its first tick moves the value.
       _press.stop();
       return;
     }
@@ -81,7 +71,6 @@ class _HoldLiftState extends State<HoldLift> with SingleTickerProviderStateMixin
   }
 
   void _fire() {
-    // A quick kick on top of the sink: it passes its size even from not very deep.
     _settle(velocity: -6);
     if (widget.onLongPress case final press?) Feel.unlessFelt(press, Haptic.press);
   }
@@ -89,8 +78,6 @@ class _HoldLiftState extends State<HoldLift> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final onLongPress = widget.onLongPress;
-    // The tiers differ by a remount, only ever seen from 设置 → 性能, so that the
-    // standard tier's tree is exactly the plain GestureDetector.
     if (onLongPress == null || !AppMotion.fluid(context)) {
       return GestureDetector(behavior: widget.behavior, onLongPress: feelPress(onLongPress), child: widget.child);
     }
@@ -108,11 +95,9 @@ class _HoldLiftState extends State<HoldLift> with SingleTickerProviderStateMixin
   }
 }
 
-/// A check mark drawn stroke by stroke, the size of an [Icon] where it stands.
 class DrawnCheck extends StatefulWidget {
   const DrawnCheck({super.key, this.size, this.color});
 
-  /// Default: [IconTheme]'s.
   final double? size;
   final Color? color;
 
@@ -171,11 +156,9 @@ class _CheckPainter extends CustomPainter {
   bool shouldRepaint(_CheckPainter old) => old.color != color || old.progress != progress;
 }
 
-/// A short text crossfading to its next [value]. On the standard tier, just [child].
 class FluidTextSwap extends StatelessWidget {
   const FluidTextSwap({super.key, required this.value, required this.child});
 
-  /// What the text says: when it changes, the old one fades out under the new.
   final String value;
   final Widget child;
 
@@ -195,8 +178,6 @@ class FluidTextSwap extends StatelessWidget {
   }
 }
 
-/// [child] fading in once as it appears: a whole conversation opening, too large to move.
-/// On desktop and on the standard tier, just [child].
 class FluidFadeIn extends StatelessWidget {
   const FluidFadeIn({super.key, required this.child});
 
@@ -215,7 +196,6 @@ class FluidFadeIn extends StatelessWidget {
   }
 }
 
-/// The number [text] stands for; a capped badge's `99+` is more than 99.
 @visibleForTesting
 int? rollingCountValue(String text) => text.endsWith('+')
     ? switch (int.tryParse(text.substring(0, text.length - 1))) {
@@ -224,8 +204,6 @@ int? rollingCountValue(String text) => text.endsWith('+')
       }
     : int.tryParse(text);
 
-/// Text that holds a number: when it changes, the digits that changed roll, up for
-/// more and down for less. At rest, and on the standard tier, it is plain [Text].
 class RollingCount extends StatefulWidget {
   const RollingCount(this.text, {super.key, this.style, this.textScaler});
 
@@ -244,7 +222,6 @@ class _RollingCountState extends State<RollingCount> with SingleTickerProviderSt
     });
   late final Animation<double> _curved = CurvedAnimation(parent: _roll, curve: AppMotion.thumbCurve);
 
-  /// What it rolls from; null at rest.
   String? _from;
   bool _up = true;
 
@@ -271,7 +248,6 @@ class _RollingCountState extends State<RollingCount> with SingleTickerProviderSt
     Widget text(String value) => Text(value, style: style, textScaler: widget.textScaler);
     final from = _from;
     if (from == null) return text(widget.text);
-    // Lined up from the right, as digits are.
     final to = widget.text;
     final length = math.max(from.length, to.length);
     final oldChars = from.padLeft(length);
@@ -289,7 +265,6 @@ class _RollingCountState extends State<RollingCount> with SingleTickerProviderSt
               if (oldChars[i] == newChars[i])
                 if (newChars[i] != ' ') text(newChars[i]) else const SizedBox.shrink()
               else
-                // Faded out past the line rather than cut at it.
                 RollFade(
                   child: Stack(
                     alignment: Alignment.center,
@@ -308,8 +283,6 @@ class _RollingCountState extends State<RollingCount> with SingleTickerProviderSt
   }
 }
 
-/// Something quietly going on: a thin quarter arc turning at one slow, even speed. No
-/// growing and shrinking like Material's indicator, nothing for the eye to chase.
 class QuietArc extends StatefulWidget {
   const QuietArc({super.key, this.size = 14, required this.color});
 
@@ -378,11 +351,6 @@ class _ArcPainter extends CustomPainter {
   bool shouldRepaint(_ArcPainter old) => old.color != color || old.turn != turn;
 }
 
-/// Gives [child] a brief spring pop (`1.0 → 1.14 → 1.0`) when [active] turns
-/// from `false` to `true` on the fluid tier.
-///
-/// On the standard tier and under reduced motion, no animation ticks and the
-/// widget tree stays identical so subtree state is never lost.
 class BounceToggleIcon extends StatefulWidget {
   const BounceToggleIcon({super.key, required this.active, required this.child});
 

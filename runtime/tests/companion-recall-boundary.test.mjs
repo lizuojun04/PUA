@@ -1,6 +1,3 @@
-// C907 regressions: real marker I/O, real Cordis service lifetimes and the
-// pinned direct provider. Only the model peer and explicit fixture seams are
-// controlled; these tests do not boot Android or contact a model service.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -53,7 +50,6 @@ for (const operation of ['revoke', 'clear-memory']) {
     let reads = 0;
     f.store.getRecallContext = async () => {
       const value = await read();
-      // One prepare, one logical admission, then the physical admission.
       if (++reads === 3) { reached.resolve(); await release.promise; }
       return value;
     };
@@ -62,8 +58,6 @@ for (const operation of ['revoke', 'clear-memory']) {
     const mutation = operation === 'revoke'
       ? f.coordinator.revoke({ v: 1, operationId: randomUUID(), bindingId: binding.bindingId, reason: 'user-off' })
       : f.coordinator.mutateMemory('clearMemories', { storeId: snapshot.storeId, expectedRevision: snapshot.revision });
-    // Queue through the real coordinator while its actual store read waits.
-    // No mock of beforeFetch/admit and no artificial cancellation interception.
     release.resolve();
     await mutation;
     await agent.whenIdle();

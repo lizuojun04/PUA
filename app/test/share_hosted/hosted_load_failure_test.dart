@@ -63,13 +63,8 @@ class _Rig {
         if (reads == 1) {
           switch (firstRead) {
             case _FirstRead.initializationError:
-              // Models the native initializeStorageCipher general-error path:
-              // it reports an error before readUnsafe/reset modifies the key.
               throw PlatformException(code: 'Exception encountered', message: 'synthetic initialization failure');
             case _FirstRead.nativeReset:
-              // Distinct control: native reset has already removed the value
-              // and its successful retry reports absence. This is not a read
-              // refusal with a retained old collection.
               stored = null;
               break;
             case _FirstRead.normal:
@@ -125,8 +120,6 @@ void main() {
     expect(rig.writes, 0, reason: 'a replacement list cannot discard a collection that was never read');
     expect(rig.stored == original, isTrue);
 
-    // The same run still permits in-memory add/remove/undo, but none of those
-    // operations can make its initially unread collection safe to replace.
     await links.remove(made.id);
     await links.undo(made.id);
     expect(container.read(hostedLinksProvider).visible.single.id, made.id);

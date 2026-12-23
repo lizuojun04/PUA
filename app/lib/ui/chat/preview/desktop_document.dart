@@ -15,8 +15,6 @@ import '../../theme/app_icons.dart';
 import '../artifact_preview.dart';
 import '../render/markdown_image.dart';
 
-/// Static HTML only. Local images go through the same workspace reader as
-/// Markdown. A file must never cause an implicit network or local file fetch.
 class _DocumentFactory extends html.WidgetFactory {
   @override
   Widget? buildImageWidget(html.BuildTree tree, html.ImageSource src) {

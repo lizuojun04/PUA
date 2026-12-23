@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 
 import io.github.ccch1mneyyy.dsh_app.phone.selfcheck.TargetContract
 
-/** Per real tree walk. Raw node text is compared immediately, never retained or returned. */
 internal class SelfCheckTargetEvidence(run: String, counter: Int, private val c2: Boolean = false,
                                       private val expectedText: String? = null, private val expectedPhase: Int? = null) {
     data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {

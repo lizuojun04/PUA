@@ -22,14 +22,6 @@ import 'web_navigation.dart';
 import 'web_target.dart';
 import 'web_view_guard.dart';
 
-/// Full-bleed WebView with floating glass controls (back · title · reload · open).
-///
-/// The page's own background runs edge to edge — behind the status bar, the
-/// controls, a side camera cutout and the gesture bar — with no divider; a
-/// fade of the page colour behind the controls gives content room to breathe
-/// as it scrolls up. The page's content stays inside the safe area: injected
-/// CSS for DSH Web and the top / bottom of other pages, the WebView's own
-/// bounds for their sides (fixed-position elements ignore body padding).
 class WebViewPage extends StatefulWidget {
   const WebViewPage({
     super.key,
@@ -54,51 +46,26 @@ class WebViewPage extends StatefulWidget {
   final String title;
   final String? subtitle;
 
-  /// Show an enabled "在浏览器打开" button. When false the button is still shown,
-  /// disabled, with [externalDisabledReason] as its tooltip.
   final bool allowOpenExternal;
   final String? externalDisabledReason;
 
-  /// Reload when returning from the background after this long (remote pages
-  /// lose their socket when Android suspends the WebView).
   final Duration? reloadAfterBackground;
 
-  /// The embedded site's page colour: painted before the first frame and used
-  /// for the fade behind the controls, so nothing flashes or shows a seam.
   final Color lightBackground;
   final Color darkBackground;
 
-  /// The page is DSH Web: fit it to a touch screen (`assets/web/`). Below
-  /// [dshWebDesktopWidth] the sidebar becomes a drawer behind a menu button
-  /// in the page's header row; from there up the official layout stays, with
-  /// the way back above its sidebar.
   final bool dshWeb;
 
-  /// With [dshWeb]: adapt the layout. Off leaves DSH Web's own layout alone:
-  /// at phone widths its drawer keeps a leading seat in the header row for
-  /// its sidebar opener, and the handle takes the far left of that row while
-  /// the seat moves past it ([WebChrome.seat]); wider windows show the app's
-  /// bar ([WebChrome.bar]).
   final bool phoneLayout;
 
-  /// With [dshWeb]: the page to land on after the first load
-  /// (`assets/web/dsh_web_open.js`); null opens the home page.
   final DshWebTarget? openTarget;
 
-  /// Takes the back button's seat (网页模式: the native handle), at the
-  /// size of the button it replaces. A page without one seats the app's mark
-  /// as its way back instead (the marker in DSH Web's leading seat).
   final Widget Function(double size)? leading;
 
-  /// The page is the app's home (网页模式): back leaves the app once the page
-  /// has nowhere to go back to, as on the native home ([WebBackDispatcher]).
   final bool root;
 
-  /// Lets the caller act on the live page (open a target, fill the composer).
   final DshWebLink? link;
 
-  /// With [dshWeb]: the conversation on screen, whenever it changes (from
-  /// the client's stored selection; null for none).
   final ValueChanged<String?>? onSession;
 
   bool get _adapt => dshWeb && phoneLayout;
@@ -107,108 +74,51 @@ class WebViewPage extends StatefulWidget {
   State<WebViewPage> createState() => _WebViewPageState();
 }
 
-/// Frame width from which DSH Web keeps its own layout: the official client
-/// keeps its sidebar open from here up (`SIDEBAR_AUTO_COLLAPSE` in
-/// dsh-client-ui-layout) and folds it into an icon rail below. On a touch
-/// screen the app folds it into a drawer instead.
 const dshWebDesktopWidth = 1024.0;
 
-/// Viewport width below which DSH Web's *own* layout (no app CSS) folds the
-/// sidebar into a drawer and keeps a leading seat in its header row for the
-/// host's button (`drawer = viewport < 768` in `dsh-client-ui-layout`; the
-/// seat is `.leadingSeat` at top 11 / left 12, with
-/// `--dsh-frame-leading-clearance` making room for it). The seat holds DSH
-/// Web's own sidebar opener, so the app's back button takes the far left and
-/// the seat moves past it ([WebChrome.seat]).
 const dshWebDrawerWidth = 768.0;
 
-/// How the app's controls sit on the page.
 enum WebChrome {
-  /// A row under the status bar: back · title · reload · open (other sites),
-  /// or just back (DSH Web as shipped, wider than [dshWebDrawerWidth]).
   bar,
 
-  /// DSH Web as shipped, phone widths: its own drawer layout keeps a leading
-  /// seat in the header row for its sidebar opener, the handle takes the far
-  /// left of that row and the seat moves past it — no bar of its own, and the
-  /// page's opener stays where a finger looks for it.
   seat,
 
-  /// Back and menu inside DSH Web's own header row, which makes room for
-  /// them; the sidebar is a drawer.
   inline,
 
-  /// DSH Web's own layout: back sits in a band above its sidebar, centred
-  /// on the icon rail's column, which stays put as the sidebar opens.
   side,
 }
 
-/// Geometry of the app's controls over a web page.
 abstract final class WebChromeMetrics {
-  /// Height of the floating control row under the status bar ([WebChrome.bar]).
   static const barHeight = 52.0;
 
-  /// Side margin of the controls, from the safe area.
   static const edge = 12.0;
 
-  /// Back / menu buttons in DSH Web ([WebChrome.inline], [WebChrome.side]).
   static const button = 40.0;
 
-  /// [WebChrome.inline]: offset of the buttons below the status bar (DSH
-  /// Web's header row is 40px from 10px down).
   static const inlineTop = 10.0;
 
-  /// [WebChrome.seat]: DSH Web's own leading seat in the drawer layout
-  /// (`.leadingSeat`, top 11 / left 12 in `dsh-client-ui-layout`). What sits
-  /// in it is DSH Web's own sidebar opener — a 28px icon button
-  /// (`HeaderLeadingControls` in `dsh-client-ui-sidebar`), which the official
-  /// layout keeps clear of the page's title with
-  /// `--dsh-frame-leading-clearance: 48px` (12 + 28 + 8).
   static const seatTop = 11.0;
   static const seatLeft = 12.0;
 
-  /// [WebChrome.seat]: the official opener's button, and the gap between the
-  /// controls in that row (the official clearance, 48, is
-  /// [seatLeft] + [officialButton] + [gap]).
   static const officialButton = 28.0;
   static const gap = 8.0;
 
-  /// [WebChrome.seat]: the marker in that row, the page's own size there
-  /// (its sidebar opener and header icons are all 28), so it reads as one of
-  /// them rather than as a bar of its own. Its touch target is its own size,
-  /// exactly as the page's own controls in that row.
   static const seatButton = 28.0;
 
-  /// [WebChrome.seat]: the official seat moves this far right, past the
-  /// marker — one header row, no bar of its own, and the page's opener stays
-  /// reachable instead of under the marker.
   static const seatShift = seatButton + gap;
 
-  /// [WebChrome.seat]: where the page's title starts: past the marker, the
-  /// seat (whatever the official UI or a plugin puts in it, at the official
-  /// 28px + 8px rhythm) and the gap after them.
   static const seatClearance = seatLeft + seatShift + officialButton + gap;
 
-  /// [WebChrome.side]: the band above the sidebar and the official icon
-  /// rail's width (`computeColumns` collapsedWidth).
   static const band = 52.0;
   static const rail = 56.0;
 
-  /// Windows less tall than this are a phone on its side: the drawer layout,
-  /// however wide.
   static const phoneHeight = 480.0;
 
-  /// Below this much page height while typing, DSH Web's header row steps
-  /// aside (a phone on its side: about 120 left above the keyboard).
   static const compactHeight = 300.0;
 
-  /// Bottom inset while the system reports none and the keyboard is down:
-  /// some ROMs (vivo in landscape) draw the gesture handle without an inset.
   static const gestureFloor = 12.0;
 }
 
-/// Where a page's content sits and how much room the app's controls take,
-/// for one window size; [script] hands it to the page.
 @immutable
 class WebPageInsets {
   const WebPageInsets({
@@ -228,11 +138,6 @@ class WebPageInsets {
     this.compact = false,
   });
 
-  /// The insets for a page in a window of [size] with system [padding] and a
-  /// [keyboard] that tall. DSH Web keeps its size and lifts its root and
-  /// layers above the keyboard ([keyboard], a style of its own: typing lays
-  /// the page out once and never resizes the WebView); other pages shrink
-  /// above it ([WebViewPage] insets the WebView).
   factory WebPageInsets.resolve({
     required Size size,
     required EdgeInsets padding,
@@ -244,17 +149,11 @@ class WebPageInsets {
     final gesture = math.max(padding.bottom, WebChromeMetrics.gestureFloor);
     final topChrome = padding.top + WebChromeMetrics.barHeight;
     if (!dshWeb) {
-      // The page's content starts where the feather runs out, fully clear at
-      // rest. Its sides are the WebView's own bounds (see [WebViewPage]).
       final fade = topChrome + 24;
       final bottom = typing ? 0.0 : gesture;
       return WebPageInsets(chrome: WebChrome.bar, rootTop: fade, layerTop: fade, bottom: bottom, rootBottom: bottom);
     }
     if (!adapt) {
-      // DSH Web as shipped. On a phone its own layout turns the sidebar into
-      // a drawer and keeps a leading seat in the header row for the host's
-      // button; the handle takes that seat, so nothing needs a bar. Wider
-      // windows have no seat (an icon rail instead): the bar holds the handle.
       if (size.width - padding.horizontal < dshWebDrawerWidth) {
         const b = WebChromeMetrics.seatButton;
         const top = WebChromeMetrics.seatTop;
@@ -270,8 +169,6 @@ class WebPageInsets {
           keyboard: keyboard,
         );
       }
-      // An opaque header row of its own: it starts right under the bar, with
-      // no feather over it.
       return WebPageInsets(
         chrome: WebChrome.bar,
         rootTop: topChrome,
@@ -283,14 +180,9 @@ class WebPageInsets {
         keyboard: keyboard,
       );
     }
-    // A phone on its side stays a phone however wide it is (windows under 480
-    // tall).
     if (size.width - padding.horizontal < dshWebDesktopWidth || size.height < WebChromeMetrics.phoneHeight) {
       const b = WebChromeMetrics.button;
       const top = WebChromeMetrics.inlineTop;
-      // Typing on a phone on its side leaves too little room for the header
-      // row, the composer and the conversation: the header steps aside (and
-      // the app's buttons with it) until the keyboard goes down.
       if (typing && size.height - keyboard - padding.top < WebChromeMetrics.compactHeight) {
         return WebPageInsets(
           chrome: WebChrome.inline,
@@ -317,9 +209,6 @@ class WebPageInsets {
         keyboard: keyboard,
       );
     }
-    // The page runs under the status and gesture bars; its frame pads its
-    // columns clear of them and the sidebar's background runs on underneath.
-    // While typing the root ends at the keyboard, which hides the gesture bar.
     return WebPageInsets(
       chrome: WebChrome.side,
       left: padding.left,
@@ -335,45 +224,29 @@ class WebPageInsets {
 
   final WebChrome chrome;
 
-  /// Top / bottom of the page's root (#root, or the body's padding), with
-  /// the keyboard down.
   final double rootTop;
   final double rootBottom;
 
-  /// Safe-area sides of DSH Web's root (other sites: 0, the WebView is inset).
   final double left;
   final double right;
 
-  /// Where full-screen layers (dialogs, the drawer's content) start and end
-  /// with the keyboard down: below every app control, above the gesture bar.
   final double layerTop;
   final double bottom;
 
-  /// [WebChrome.inline]: width / bottom edge of the app's buttons inside the
-  /// page's header row.
   final double lead;
   final double leadHeight;
 
-  /// [WebChrome.side]: status bar height and the band above the sidebar.
   final double status;
   final double band;
 
-  /// [WebChrome.side]: the gesture bar the frame pads its columns clear of
-  /// (none while typing: the root ends at the keyboard).
   final double frameBottom;
 
-  /// DSH Web while typing: the root and the layers end this far up, at the
-  /// keyboard's top (the WebView keeps its size).
   final double keyboard;
 
-  /// [WebChrome.inline] while typing in a short window: DSH Web's header row
-  /// and the app's buttons in it step aside for the composer.
   final bool compact;
 
-  /// Where the page's layers end now: above the keyboard while typing.
   double get layerBottom => keyboard > 0 ? keyboard : bottom;
 
-  /// Bottom of the app's controls: content below this is fully clear.
   double chromeBottom(EdgeInsets padding) => switch (chrome) {
     WebChrome.bar => padding.top + WebChromeMetrics.barHeight,
     WebChrome.seat => padding.top + WebChromeMetrics.seatTop + WebChromeMetrics.seatButton,
@@ -381,16 +254,6 @@ class WebPageInsets {
     WebChrome.side => padding.top + band,
   };
 
-  /// Moves the page's content clear of the controls and the system bars while
-  /// its background keeps running underneath. Single-page apps with a #root
-  /// (DSH Web) get #root pinned inside the safe area; other pages get body
-  /// padding instead. `html[data-dsh-app-layout]` tells `dsh_web_phone.css`
-  /// which layout the app chose.
-  ///
-  /// Writes only what changed. The keyboard has a style of its own, in plain
-  /// pixels: the `--dsh-app-*` variables live on the root and every element
-  /// inherits them, so changing one restyles the whole page, where the
-  /// keyboard's few rules restyle the few elements they name.
   String get script {
     String px(double v) => '${v.toStringAsFixed(1)}px';
     final layout = switch (chrome) {
@@ -398,21 +261,6 @@ class WebPageInsets {
       WebChrome.side => 'desktop',
       WebChrome.bar || WebChrome.seat => '',
     };
-    // [WebChrome.seat]: DSH Web's own drawer layout keeps its sidebar opener
-    // in a leading seat at the frame's top left (28 at 12 / 11) and clears
-    // the page's title past it with `--dsh-frame-leading-clearance` (48 =
-    // 12 + 28 + 8). The marker takes the far left (28 at 12, the same size as
-    // the page's own chrome there), so the whole official seat — its opener,
-    // and anything a plugin mounts in it — moves past the marker instead of
-    // under it; both stay in the one row DSH Web lays out. The clearance then
-    // covers marker, gap, official seat and the gap after it. The fullscreen
-    // right panel has no reserve of its own — its tab strip starts at the
-    // panel's left edge — so it starts past them too: one row, no empty band.
-    //
-    // Both seat rules name the drawer frame: that is where the official
-    // layout puts its seat, so a build that lays the seat out differently is
-    // left exactly as it is (the handle then floats over the page, as before)
-    // instead of pulling the seat to a place of the app's choosing.
     final seat = chrome == WebChrome.seat
         ? ':root:root [data-slot="root"]>[class*="_frame"][data-sidebar-drawer]'
               '{--dsh-frame-leading-clearance:${px(WebChromeMetrics.seatClearance)}!important}'
@@ -433,9 +281,6 @@ class WebPageInsets {
       '--dsh-app-frame-bottom:${px(frameBottom)}',
     ].join(';');
     final k = px(keyboard);
-    // Ahead of dsh_web_phone.css's own rules for the same boxes whatever the
-    // order of the styles (an extra :root): the root, the dialogs' backdrops,
-    // the drawer's content and the settings sheet end at the keyboard.
     final typing = keyboard > 0
         ? ':root #root{bottom:$k!important}'
               ':root body>[class*="_overlay"]{bottom:$k!important}'
@@ -448,8 +293,6 @@ class WebPageInsets {
     return [
       '(function () {',
       '  var html = document.documentElement;',
-      // A document on its way out (a hop's load) has none: the next load
-      // gets these.
       '  if (!html) return;',
       if (layout.isEmpty)
         "  if (html.hasAttribute('data-dsh-app-layout')) html.removeAttribute('data-dsh-app-layout');"
@@ -467,19 +310,12 @@ class WebPageInsets {
       "  var root = document.getElementById('root');",
       "  var vars = ':root{$vars}';",
       "  sheet('dsh-app-insets', root",
-      // Pinned inside the safe area, and the document itself never scrolls:
-      // DSH gives #root `min-height: 100vh`, so any offset made the page
-      // taller than the screen and an overscroll dragged the whole page
-      // (composer included) up.
       "    ? vars + '#root{position:fixed!important;top:${px(rootTop)}!important;bottom:${px(rootBottom)}!important;"
           "left:${px(left)}!important;right:${px(right)}!important;height:auto!important;min-height:0!important;margin:0!important}"
           "html,body{overflow:hidden!important;overscroll-behavior:none!important}'",
       "    : vars + 'body{padding-top:${px(rootTop)}!important;padding-bottom:${px(rootBottom)}!important;box-sizing:border-box}');",
       "  sheet('dsh-app-keyboard', root ? ${jsonEncode(typing)} : '');",
-      // The seat is the app's own: only with the official layout chosen.
       "  sheet('dsh-app-seat', root ? ${jsonEncode(seat)} : '');",
-      // The WebView no longer shrinks, so nothing scrolls a field the
-      // keyboard covers into view: the focused one goes up to its edge.
       '  window.__dshAppKeyboard = ${keyboard.toStringAsFixed(1)};',
       '  if (!window.__dshAppReveal) {',
       '    window.__dshAppReveal = function () {',
@@ -532,31 +368,15 @@ class WebPageInsets {
   );
 }
 
-/// The keyboard height a page is laid out for.
-///
-/// Flutter reports the keyboard's height on every frame of its slide. Laying
-/// a web page out again on each of them (and, for a WebView that shrinks,
-/// resizing the platform view and its texture) is what made opening and
-/// closing the keyboard stutter. The page moves once per slide instead, as in
-/// a browser: right away when the slide's end is known — a keyboard opening
-/// to the height it had last time in a window this wide, or one closing —
-/// else once the reports stop ([settle], [rest] after the last one). The
-/// heights outlive the app's process ([restore]), so a cold start's first
-/// keyboard is known up front too.
 class WebKeyboard {
-  /// Quiet time after which the keyboard counts as at rest.
   static const rest = Duration(milliseconds: 100);
 
-  /// The last height an open keyboard came to rest at, per window width
-  /// (shared by every page: it is the phone's keyboard).
   static final _open = <int, double>{};
 
-  /// Where [_open] is kept between runs.
   static const prefsKey = 'web.keyboard';
 
   static Future<void>? _restored;
 
-  /// Reads the heights of earlier runs, once per run; heights seen since win.
   static Future<void> restore() => _restored ??= () async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -567,7 +387,6 @@ class WebKeyboard {
         if (width != null && value is num && value > 0) _open.putIfAbsent(width, value.toDouble);
       }
     } catch (_) {
-      // No storage (tests, a broken store): learnt again this run.
     }
   }();
 
@@ -578,39 +397,30 @@ class WebKeyboard {
     } catch (_) {}
   }
 
-  /// Forgets every height; with [restore], the next [restore] reads the
-  /// stored ones again.
   @visibleForTesting
   static void forgetHeights({bool restore = false}) {
     _open.clear();
     _restored = restore ? null : Future<void>.value();
   }
 
-  /// What the page is laid out for.
   double get height => _height;
   double _height = 0;
 
-  /// The height last seen at rest.
   double _rest = 0;
 
-  /// The keyboard reports [raw] in a window [width] wide. True when [height]
-  /// changed.
   bool report(double raw, double width) {
     final before = _height;
     if (raw == _rest) {
       _height = raw;
     } else if (raw > _rest) {
-      // Opening (or growing): where it ends is known from last time.
       final known = _rest == 0 ? _open[width.round()] : null;
       if (known != null) _height = known;
     } else {
-      // Closing: the page goes back down at once, under the keyboard.
       _height = 0;
     }
     return _height != before;
   }
 
-  /// The reports stopped at [raw]. True when [height] changed.
   bool settle(double raw, double width) {
     final before = _height;
     _rest = _height = raw;
@@ -635,19 +445,14 @@ class _WebViewPageState extends State<WebViewPage> {
   WebPageInsets? _insets;
   WebPageInsets? _appliedInsets;
 
-  /// The keyboard the page is laid out for ([WebKeyboard]).
   final _keyboard = WebKeyboard();
   double _keyboardRaw = 0;
   Timer? _keyboardRest;
 
-  /// The renderer died (crash, or killed in the background): the WebView is
-  /// unusable and the page says so until it is reopened.
   bool _gone = false;
 
-  /// Each reopen is a new WebView (a new platform view).
   int _generation = 0;
 
-  /// The app's look the WebView follows (set before the first frame).
   bool _dark = false;
   int _textZoom = 100;
   bool _routeVisible = true;
@@ -667,7 +472,6 @@ class _WebViewPageState extends State<WebViewPage> {
     _syncPause();
   }
 
-  /// A new WebView for [WebViewPage.url].
   void _open() {
     _files.invalidate();
     final controller = _controller = WebViewController();
@@ -686,7 +490,6 @@ class _WebViewPageState extends State<WebViewPage> {
         _files.attach(controller),
         controller.setNavigationDelegate(
           NavigationDelegate(
-            // DSH Web keeps to its own origin; other pages open in the browser.
             onNavigationRequest: widget.dshWeb ? _onDshWebNavigation : null,
             onPageStarted: (_) {
               if (!mounted || _gone || controller != _controller) return;
@@ -716,7 +519,6 @@ class _WebViewPageState extends State<WebViewPage> {
             onWebResourceError: (error) {
               if (!mounted || _gone || controller != _controller) return;
               if (kDebugMode) {
-                // URLs and descriptions may contain the Host's token.
                 debugPrint(
                   '[webview] resource: code=${error.errorCode} '
                   'type=${error.errorType?.name ?? 'unknown'} mainFrame=${error.isForMainFrame}',
@@ -731,20 +533,16 @@ class _WebViewPageState extends State<WebViewPage> {
             },
           ),
         ),
-        // Before the first load: Android only injects a channel on load.
         if (widget.dshWeb && (widget.openTarget != null || widget.link != null))
           controller.addJavaScriptChannel('DshAppOpen', onMessageReceived: _onOpened),
         if (widget.dshWeb && widget.link != null)
           controller.addJavaScriptChannel('DshAppCompose', onMessageReceived: (m) => widget.link?._composed(m.message)),
         if (widget.dshWeb && widget.onSession != null)
           controller.addJavaScriptChannel('DshAppState', onMessageReceived: _onState),
-        // Whether DSH Web's own sidebar drawer covers the page (the seat
-        // marker steps aside while it does).
         if (widget.dshWeb) controller.addJavaScriptChannel('DshAppSidebar', onMessageReceived: _onSidebar),
       ].map((f) => f.catchError((_) {})),
     );
     if (!mounted || controller != _controller) return;
-    // After the navigation delegate: the guard wraps the client it set.
     await _guard.attach(controller, dark: _dark, textZoom: _textZoom);
     if (!mounted || controller != _controller) return;
     await controller.loadRequest(widget.url).catchError((_) {});
@@ -757,14 +555,11 @@ class _WebViewPageState extends State<WebViewPage> {
       _gone = true;
       _loading = false;
     });
-    // The dead WebView leaves the tree this frame; then it is destroyed.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_guard.destroy());
     });
   }
 
-  /// 重新打开: a new WebView, back where the page was (DSH Web restores its
-  /// stored conversation; 网页模式's link re-sends nothing it already did).
   void _reopen() {
     setState(() {
       _gone = false;
@@ -784,28 +579,17 @@ class _WebViewPageState extends State<WebViewPage> {
     return decision == DshWebNavigation.stay ? NavigationDecision.navigate : NavigationDecision.prevent;
   }
 
-  /// Scripts for the page, read once per run and kept as text (not as
-  /// futures: a future answers in the zone that made it).
   static final _sources = <String, String>{};
 
   static Future<String> _source(String key, Future<String> Function() load) async => _sources[key] ??= await load();
 
-  /// "Open this page" bridge.
   static Future<String> _openBridge() =>
       _source('open', () => rootBundle.loadString('assets/web/dsh_web_open.js', cache: false));
 
-  /// Whether [WebViewPage.openTarget] was handed to the page already.
   bool _targetSent = false;
 
-  /// Whether DSH Web's own sidebar drawer is up (the seat marker steps aside
-  /// while it is): reported by `assets/web/dsh_web_sidebar.js`.
   bool _sidebarOpen = false;
 
-  /// Runs on every load: a session hop reloads the page and the bridge
-  /// picks the rest of the target up from there. A load that failed
-  /// finished on the WebView's own error page: the target and the
-  /// [DshWebLink] calls wait for the load that works (重试), rather than
-  /// being spent on a page with no DSH Web in it.
   Future<void> _injectOpenBridge() async {
     if (_error != null) return;
     final link = widget.link;
@@ -817,7 +601,6 @@ class _WebViewPageState extends State<WebViewPage> {
         final scripts = [..._pendingScripts];
         _pendingScripts.clear();
         for (final script in scripts) {
-          // A host switch can retire even a batch already copied out above.
           if (!mounted || (link?._retired ?? false)) return;
           await _controller.runJavaScript(script);
         }
@@ -827,11 +610,9 @@ class _WebViewPageState extends State<WebViewPage> {
       _targetSent = true;
       await _controller.runJavaScript(target.openScript);
     } catch (_) {
-      // Error page without a DOM: the next load injects again.
     }
   }
 
-  /// Back inside the page (`assets/web/dsh_web_back.js`, [WebBack]).
   static Future<String> _backBridgeSource() =>
       _source('back', () => rootBundle.loadString('assets/web/dsh_web_back.js', cache: false));
 
@@ -839,12 +620,9 @@ class _WebViewPageState extends State<WebViewPage> {
     try {
       await _controller.runJavaScript(await _backBridgeSource());
     } catch (_) {
-      // Error page without a DOM: the next load injects again.
     }
   }
 
-  /// DSH Web's own sidebar drawer, open or folded
-  /// (`assets/web/dsh_web_sidebar.js`).
   static Future<String> _sidebarBridge() =>
       _source('sidebar', () => rootBundle.loadString('assets/web/dsh_web_sidebar.js', cache: false));
 
@@ -852,18 +630,14 @@ class _WebViewPageState extends State<WebViewPage> {
     try {
       await _controller.runJavaScript(await _sidebarBridge());
     } catch (_) {
-      // Error page without a DOM: the next load injects again.
     }
   }
 
-  /// The page's sidebar drawer went up or down: the marker in its header row
-  /// steps aside for it, so it never covers the sidebar's own brand and rows.
   void _onSidebar(JavaScriptMessage message) {
     final open = message.message == 'open';
     if (open != _sidebarOpen && mounted) setState(() => _sidebarOpen = open);
   }
 
-  /// Session tracking (`assets/web/dsh_web_state.js`).
   static Future<String> _stateBridge() =>
       _source('state', () => rootBundle.loadString('assets/web/dsh_web_state.js', cache: false));
 
@@ -878,7 +652,6 @@ class _WebViewPageState extends State<WebViewPage> {
     if (state != null && mounted) widget.onSession?.call(state.sessionId);
   }
 
-  /// [DshWebLink] calls made before the page (and its bridge) loaded.
   final _pendingScripts = <String>[];
 
   Future<void> _run(String script) async {
@@ -911,8 +684,6 @@ class _WebViewPageState extends State<WebViewPage> {
     unawaited(pause ? _guard.pause() : _guard.resume());
   }
 
-  /// Hands the keyboard's height to [_keyboard] on every report; build lays
-  /// the page out for [WebKeyboard.height].
   void _followKeyboard() {
     final raw = MediaQuery.viewInsetsOf(context).bottom;
     if (raw == _keyboardRaw) return;
@@ -925,8 +696,6 @@ class _WebViewPageState extends State<WebViewPage> {
     });
   }
 
-  /// The page colour behind the page, its light or dark, its text size: the
-  /// app's.
   void _syncLook() {
     final brightness = Theme.of(context).brightness;
     final dark = brightness == Brightness.dark;
@@ -956,11 +725,6 @@ class _WebViewPageState extends State<WebViewPage> {
     unawaited(_controller.runJavaScript(insets.script).catchError((_) {}));
   }
 
-  /// CSS + script that fit DSH Web to a touch screen; read once per app run.
-  ///
-  /// Also hands the page the app's JetBrains Mono: DSH's code font stack
-  /// (`"SF Mono", "JetBrains Mono", … Courier`) finds nothing on Android
-  /// until `Courier`, which Android maps to a wide typewriter face.
   static Future<String> _phoneLayout() => _source('phone', () async {
     final font = await rootBundle.load('assets/fonts/JetBrainsMono-Regular.ttf');
     final fontFace =
@@ -984,7 +748,6 @@ class _WebViewPageState extends State<WebViewPage> {
     try {
       await _controller.runJavaScript(await _phoneLayout());
     } catch (_) {
-      // A page without a DOM yet (error page): the next load injects again.
     }
   }
 
@@ -1020,14 +783,9 @@ class _WebViewPageState extends State<WebViewPage> {
               "typeof window.__dshAppPendingAttachmentCount === 'function' ? window.__dshAppPendingAttachmentCount() : null",
             )
             .timeout(const Duration(seconds: 1));
-        // Only a definite count protects this draft. An unavailable or stuck
-        // page still gets the original socket-recovery reload.
         if (count is num && count.isFinite && count > 0 && count == count.truncateToDouble()) return;
-      } on Object {
-        // Missing bridge, timeout or WebView error: keep the recovery reload.
-      }
+      } on Object catch (_) {}
     }
-    // Asking JavaScript yields: the person may leave or background us again.
     if (!mounted || _gone || _hiddenAt != null || !identical(controller, _controller)) return;
     await controller.reload();
   }
@@ -1043,13 +801,7 @@ class _WebViewPageState extends State<WebViewPage> {
     super.dispose();
   }
 
-  /// System back and the back button: what DSH Web has open first (its
-  /// dialogs and menus, the drawer, a page inside it), then the page's own
-  /// history, then out — off the page, or (as the app's home) out of the app.
-  /// One press, one step ([WebBackDispatcher]).
   late final _backs = WebBackDispatcher(
-    // A dead WebView is never asked anything again; a loading or failed one
-    // has no bridge to ask.
     askPage: () => widget.dshWeb && !_gone && !_loading && _error == null
         ? _controller.runJavaScriptReturningResult(WebBack.script)
         : null,
@@ -1061,7 +813,6 @@ class _WebViewPageState extends State<WebViewPage> {
 
   Future<void> _back() => _backs.press();
 
-  /// Off the page, or (as the app's home) out of the app.
   Future<void> _leave() async {
     if (!mounted) return;
     if (widget.root) {
@@ -1083,9 +834,6 @@ class _WebViewPageState extends State<WebViewPage> {
     final bg = _background(theme.brightness);
     final media = MediaQuery.of(context);
     final keyboard = _keyboard.height;
-    // The system's bottom padding shrinks as the keyboard slides in; the
-    // page's own rest insets keep the gesture bar's (the keyboard has a
-    // style of its own, [WebPageInsets.keyboard]).
     final padding = media.padding.copyWith(bottom: media.viewPadding.bottom);
     final insets = WebPageInsets.resolve(
       size: media.size,
@@ -1094,7 +842,6 @@ class _WebViewPageState extends State<WebViewPage> {
       dshWeb: widget.dshWeb,
       adapt: widget._adapt,
     );
-    // DSH Web lifts its root above the keyboard; other pages shrink above it.
     final shrink = widget.dshWeb ? 0.0 : keyboard;
     if (insets != _insets) {
       _insets = insets;
@@ -1111,24 +858,18 @@ class _WebViewPageState extends State<WebViewPage> {
         value: dshSystemOverlay(ThemeData.estimateBrightnessForColor(bg)),
         child: Scaffold(
           backgroundColor: bg,
-          // The keyboard never resizes the page as it slides ([WebKeyboard]).
           resizeToAvoidBottomInset: false,
           body: Stack(
             fit: StackFit.expand,
             children: [
               Padding(
-                // DSH Web pads its own root (its backgrounds run under a
-                // cutout); other sites stay out of the cutout and the side
-                // navigation bar, fixed headers and footers included.
                 padding: widget.dshWeb
                     ? EdgeInsets.zero
                     : EdgeInsets.only(left: padding.left, right: padding.right, bottom: shrink),
-                // A dead WebView leaves the tree; a reopen is a new one.
                 child: _gone
                     ? const SizedBox.expand()
                     : WebViewWidget(key: ValueKey(_generation), controller: _controller),
               ),
-              // No divider: the page colour fades in behind the controls.
               if (!widget.dshWeb)
                 Positioned(
                   left: 0,
@@ -1147,7 +888,6 @@ class _WebViewPageState extends State<WebViewPage> {
                     ),
                   ),
                 ),
-              // Under the controls: the way back stays where it always is.
               if (_gone)
                 Positioned.fill(
                   child: ColoredBox(
@@ -1203,16 +943,6 @@ class _WebViewPageState extends State<WebViewPage> {
     );
   }
 
-  /// DSH Web as shipped at phone widths: its own drawer layout keeps a
-  /// leading seat in the header row, and the marker takes the far left of
-  /// that row at the size of the page's own chrome — one mark of the app, no
-  /// bar of its own. The page's own opener in the seat moves one gap past the
-  /// marker (see the seat CSS in [WebPageInsets.script]), so both stay in the
-  /// row DSH Web lays out.
-  ///
-  /// Its sidebar, opened, slides over that row: the marker steps aside for it
-  /// (fades out, and lets touches through to the sidebar's mask) instead of
-  /// covering the sidebar's brand and rows.
   Widget _seatControls(EdgeInsets padding) => Positioned(
     key: const ValueKey('web-controls-seat'),
     left: padding.left + WebChromeMetrics.seatLeft,
@@ -1228,8 +958,6 @@ class _WebViewPageState extends State<WebViewPage> {
     ),
   );
 
-  /// Adapted DSH Web below [dshWebDesktopWidth]: only the two buttons, left-
-  /// aligned and sized, so the rest of the page's header row stays touchable.
   Widget _inlineControls(EdgeInsets padding, {required bool hidden}) => Positioned(
     key: const ValueKey('web-controls-inline'),
     left: padding.left + WebChromeMetrics.edge,
@@ -1259,9 +987,6 @@ class _WebViewPageState extends State<WebViewPage> {
     ),
   );
 
-  /// Adapted DSH Web from [dshWebDesktopWidth] up: back, centred in the band
-  /// above the sidebar on the icon rail's column (the page's own toggle
-  /// opens and closes the sidebar).
   Widget _sideControls(EdgeInsets padding) => Positioned(
     key: const ValueKey('web-controls-side'),
     left: padding.left + (WebChromeMetrics.rail - WebChromeMetrics.button) / 2,
@@ -1269,12 +994,6 @@ class _WebViewPageState extends State<WebViewPage> {
     child: GlassOverNativeView(child: _leading(WebChromeMetrics.button)),
   );
 
-  /// The back button, or what [WebViewPage.leading] seats there instead.
-  ///
-  /// [mark]: in DSH Web's own header row, where the page keeps a seat for the
-  /// app's marker (the official layout, phone widths), the way back is the
-  /// app's mark itself — the same round key as the 网页模式 handle, at the
-  /// size of the page's own chrome there.
   Widget _leading(double size, {bool mark = false}) =>
       widget.leading?.call(size) ??
       (mark
@@ -1282,8 +1001,6 @@ class _WebViewPageState extends State<WebViewPage> {
           : GlassIconButton(
               icon: AppIcons.back,
               tooltip: context.l10n.commonBack,
-              // The app's own chrome takes the whole 22; a marker the size of
-              // the page's own controls shrinks the glyph with it.
               size: size,
               iconSize: math.min(22, size * 0.6),
               onPressed: _back,
@@ -1309,11 +1026,8 @@ class _WebViewPageState extends State<WebViewPage> {
           child: Row(
             children: [
               _leading(44),
-              // DSH Web (official layout) shows its own title and actions in
-              // its header row: just the way back.
               if (!widget.dshWeb) ...[
                 const SizedBox(width: 8),
-                // The pill hugs its title; the actions keep to the far edge.
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -1363,12 +1077,9 @@ class _WebViewPageState extends State<WebViewPage> {
   }
 }
 
-/// The renderer went away (crashed, or killed in the background): one quiet
-/// line in place of the page — 「网页已关闭 · 重新打开」.
 class RendererGone extends StatelessWidget {
   const RendererGone({super.key, required this.label, required this.onReopen});
 
-  /// What closed: 网页已关闭, 图表已关闭.
   final String label;
   final VoidCallback onReopen;
 
@@ -1383,7 +1094,6 @@ class RendererGone extends StatelessWidget {
         children: [
           Text(label, style: style),
           Text(' · ', style: style),
-          // No side padding: the dot sits a space from either word.
           TextButton(
             style: TextButton.styleFrom(
               padding: EdgeInsets.zero,
@@ -1400,8 +1110,6 @@ class RendererGone extends StatelessWidget {
   }
 }
 
-/// The page didn't load: one line, one button, and the WebView's own
-/// error text behind 「详情」.
 class _LoadError extends StatefulWidget {
   const _LoadError({required this.detail, required this.onRetry});
 
@@ -1460,9 +1168,6 @@ class _LoadErrorState extends State<_LoadError> {
   }
 }
 
-/// A handle on a live DSH Web page ([WebViewPage.link]): open a
-/// target, fill the composer. Calls made before the page has loaded run once
-/// it has.
 class DshWebLink {
   _WebViewPageState? _page;
   bool _retired = false;
@@ -1471,14 +1176,10 @@ class DshWebLink {
   final _composeReplies = <String, Completer<WebComposeResult>>{};
   int _composeNumber = 0;
 
-  /// Calls made while no page is attached (the engine still starting, a
-  /// host switch rebuilding the page): the next page runs them.
   final _queued = <String>[];
 
   bool get attached => _page != null;
 
-  /// The web home switched hosts. Nothing still waiting for the old page can
-  /// run on its replacement, and an unacknowledged paste uses its fallback.
   void retire() {
     _retired = true;
     _queued.clear();
@@ -1513,12 +1214,8 @@ class DshWebLink {
     if (_page == page) _page = null;
   }
 
-  /// Lands on [target] (see `assets/web/dsh_web_open.js`).
   Future<void> open(DshWebTarget target) => _send(target.openScript);
 
-  /// Puts [text] and [files] (name, MIME type, bytes as base64) in the
-  /// composer on screen, as a paste would. Resolves with what landed;
-  /// nothing landed when the page is gone or doesn't answer in time.
   Future<WebComposeResult> compose(
     String text, {
     List<({String name, String? type, String base64})> files = const [],
@@ -1549,7 +1246,6 @@ class DshWebLink {
     } finally {
       if (requestId != null) {
         _composeReplies.remove(requestId);
-        // A failed paste must not be sent later, after its caller has fallen back.
         _queued.remove(script);
         _page?._pendingScripts.remove(script);
       }
@@ -1574,7 +1270,6 @@ class DshWebLink {
   }
 }
 
-/// What [DshWebLink.compose] put in the composer.
 class WebComposeResult {
   const WebComposeResult({this.text = false, this.files = 0});
 
@@ -1589,18 +1284,14 @@ class WebComposeResult {
     }
   }
 
-  /// The text is in the composer.
   final bool text;
 
-  /// How many files the composer took.
   final int files;
 }
 
-/// The page's stored conversation selection (`DshAppState` channel).
 class DshWebState {
   const DshWebState(this.sessionId);
 
-  /// Null for anything that isn't a message of ours.
   static DshWebState? parse(String message) {
     try {
       final json = jsonDecode(message);

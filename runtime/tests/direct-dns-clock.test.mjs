@@ -1,4 +1,3 @@
-// Exercise production caches with real config files and controlled clocks/peers.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import dns from 'node:dns';
@@ -59,7 +58,6 @@ async function withClock(t, body) {
     try {
       adapter?.close();
     } finally {
-      // reset restores methods and clears the tracker before its automatic cleanup.
       t.mock.reset();
       if (ownNow === undefined) delete performance.now;
       syncBuiltinESMExports();

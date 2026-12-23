@@ -1,5 +1,3 @@
-// A stand-in for android/.../pet/PetOverlayPlugin.kt on `dsh/pet_overlay`.
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,7 +23,6 @@ class FakeOverlayNative {
   int sdk;
   String manufacturer;
 
-  /// What requestPermission / openAppDetails answer (the settings page opened).
   bool opens;
 
 
@@ -76,14 +73,12 @@ class FakeOverlayNative {
     throw MissingPluginException(call.method);
   }
 
-  /// A status event from the native side (the pet's menu, a permission found out).
   Future<void> emitStatus() => _messenger.handlePlatformMessage(
     channel.name,
     channel.codec.encodeMethodCall(MethodCall('status', status)),
     (_) {},
   );
 
-  /// 「宠物设置」 tapped in the floating pet's menu.
   Future<void> emitOpenSettings() => _messenger.handlePlatformMessage(
     channel.name,
     channel.codec.encodeMethodCall(const MethodCall('openSettings')),
@@ -91,7 +86,6 @@ class FakeOverlayNative {
   );
 }
 
-/// No native side at all (desktop, plain widget tests).
 void removeOverlayNative() {
   final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   m.setMockMethodCallHandler(FakeOverlayNative.channel, (call) async => throw MissingPluginException(call.method));

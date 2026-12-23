@@ -1,12 +1,3 @@
-// The voice-input kit as an r14 Host (bridge R7) serves it, on the screens
-// that list it: 设置 › 引擎参数 › 插件, the bundle's sheet, the inventory sheet,
-// the settings search and the page itself. Three entries named apart
-// (「语音输入 · …」), the one an overlay covers marked 「由配置文件固定」 in every
-// list and on its page; nothing marked where the Host does not say (an older
-// bridge), and nothing at all while the plugin list is not the Host's
-// confirmed answer (CR-a17797b). The decisions behind it run on the recorded
-// Host in plugin_config_r7_test.dart.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'plugin_config_memory.dart';
 import 'package:dsh_app/state/plugin_config/plugin_config_state.dart';
@@ -31,13 +22,11 @@ const _fixed = '由配置文件固定';
 const _fixedNote = '由配置文件固定，这里只能查看';
 const _listFailed = '插件清单读取失败，稍后重试';
 
-/// A button that opens [open] from a context under the app's providers.
 Future<void> _launch(WidgetTester tester, void Function(BuildContext context) open, MemoryPluginConfigApi api) async {
   await pumpPage(
     tester,
     Consumer(
       builder: (context, ref, _) {
-        // As in the app: the plugin settings were read before.
         ref.watch(pluginConfigProvider);
         return Center(
           child: TextButton(onPressed: () => open(context), child: const Text('open')),
@@ -52,7 +41,6 @@ Future<void> _launch(WidgetTester tester, void Function(BuildContext context) op
 
 Finder _tile(String title) => find.widgetWithText(SettingsTile, title);
 
-/// A 设置 row of the bundle's sheet (its load status lists the rows too).
 Finder _row(String title) =>
     find.byWidgetPredicate((w) => w is ListPageRow && w.icon == AppIcons.configure && w.title == title);
 

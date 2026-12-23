@@ -95,7 +95,6 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    // ActivityAware
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding
@@ -117,7 +116,6 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     override fun onNewIntent(intent: Intent): Boolean = take(intent)
 
-    /** Delivers what [intent] carries for us; false when it's not a link or a file. */
     private fun take(intent: Intent): Boolean {
         when (intent.action) {
             Intent.ACTION_VIEW -> {
@@ -133,9 +131,7 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    // Files
 
-    /** Copies [source] into `cache/links/` off the main thread, then delivers it. */
     private fun copyThenDeliver(source: Uri) {
         thread(name = "dsh-links", isDaemon = true) {
             val event = try {
@@ -188,7 +184,6 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    // Delivery
 
     private fun deliver(event: Map<String, Any?>) {
         if (ready) methods.invokeMethod("link", event) else pending += event
@@ -200,7 +195,6 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         private const val EXTRA_TAKEN = "io.github.ccch1mneyyy.dsh_app.links.TAKEN"
         private const val MAX_FILE_BYTES = 4L * 1024 * 1024
 
-        /** At most 120 UTF-16 units / 255 UTF-8 bytes, keeping a fitting suffix and whole code points. */
         fun safeName(name: String): String {
             val cleaned = wellFormedName(name.substringAfterLast('/')).replace(Regex("[\\u0000-\\u001f\\\\:*?\"<>|]"), "_").trim()
             val safe = cleaned.ifEmpty { "shared" }
@@ -216,7 +210,6 @@ class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             return namePrefix(safe, 120, 255)
         }
 
-        /** Filesystem encoders need not replace malformed UTF-16 like CharsetEncoder does. */
         private fun wellFormedName(text: String): String = buildString(text.length) {
             var index = 0
             while (index < text.length) {

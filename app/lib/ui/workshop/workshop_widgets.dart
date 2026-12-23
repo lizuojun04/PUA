@@ -1,8 +1,3 @@
-// Small parts every workshop page shares: the item's square, the capsule at
-// the end of a row, and the quiet line that says something went wrong without
-// taking the page over.
-
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,8 +13,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'workshop_text.dart';
 
-/// The item's square, app-store style, for when there is no picture: the
-/// title's first letter on a tint the item keeps.
 class WorkshopAvatar extends StatelessWidget {
   const WorkshopAvatar(this.metadata, {super.key, this.size = 40});
 
@@ -34,9 +27,6 @@ class WorkshopAvatar extends StatelessWidget {
   );
 }
 
-/// Where [entry]'s public picture is, or null when it has none (or the
-/// workshop is not ready to say). The address is the data layer's: the same
-/// origin the package itself is fetched from, never one a page puts together.
 Uri? workshopPreviewUri(WidgetRef ref, WorkshopEntry entry) {
   if (entry.preview == null) return null;
   return switch (ref.watch(workshopClientProvider)) {
@@ -45,9 +35,6 @@ Uri? workshopPreviewUri(WidgetRef ref, WorkshopEntry entry) {
   };
 }
 
-/// The picture itself. Pixel pets are drawn with hard edges; a companion's
-/// cover is smoothed. While it loads, and if it cannot be had, [fallback]
-/// stays: a missing picture says nothing about the package.
 class WorkshopPreviewImage extends StatelessWidget {
   const WorkshopPreviewImage({
     super.key,
@@ -63,8 +50,6 @@ class WorkshopPreviewImage extends StatelessWidget {
   final Widget fallback;
   final BoxFit fit;
 
-  /// The longest side to decode to, in physical pixels. Not used for pixel
-  /// pets: resampling would blur them.
   final int? cacheExtent;
 
   @override
@@ -83,8 +68,6 @@ class WorkshopPreviewImage extends StatelessWidget {
   }
 }
 
-/// The item's square with its public picture when the workshop has one for
-/// this release, and the letter square otherwise.
 class WorkshopEntryAvatar extends ConsumerWidget {
   const WorkshopEntryAvatar(this.entry, {super.key, this.size = 40});
 
@@ -119,8 +102,6 @@ class WorkshopEntryAvatar extends ConsumerWidget {
   }
 }
 
-/// The picture at a size it can be judged by, in the item's detail. Nothing
-/// at all when the release has no picture or it cannot be shown.
 class WorkshopPreviewPanel extends ConsumerWidget {
   const WorkshopPreviewPanel(this.entry, {super.key, this.height = 176});
 
@@ -147,7 +128,6 @@ class WorkshopPreviewPanel extends ConsumerWidget {
             child: WorkshopPreviewImage(
               uri: uri,
               kind: entry.metadata.kind,
-              // Not an empty frame: the same square the list shows, larger.
               fallback: Center(child: WorkshopAvatar(entry.metadata, size: 72)),
               cacheExtent: (height * MediaQuery.devicePixelRatioOf(context)).ceil(),
             ),
@@ -158,11 +138,8 @@ class WorkshopPreviewPanel extends ConsumerWidget {
   }
 }
 
-/// What the capsule at the end of a row offers.
 enum WorkshopGetState { get, update, installed, running }
 
-/// 获取 / 更新 / 已安装, or a small ring while this item is being installed.
-/// Every state opens the detail sheet; installing always goes through it.
 class WorkshopGetButton extends StatelessWidget {
   const WorkshopGetButton({super.key, required this.state, this.onPressed});
 
@@ -220,11 +197,8 @@ class WorkshopGetButton extends StatelessWidget {
   }
 }
 
-/// How loud a [WorkshopNote] is.
 enum WorkshopNoteTone { quiet, warning, danger }
 
-/// One or two lines beside a small mark: a refresh that failed, a version
-/// that was withdrawn. It sits in the page's flow and leaves the content up.
 class WorkshopNote extends StatelessWidget {
   const WorkshopNote(
     this.text, {
@@ -288,10 +262,6 @@ class WorkshopNote extends StatelessWidget {
   }
 }
 
-/// Visual card for the 2-column Workshop browse grid.
-/// Keeps container nesting restrained (<= 3 layers): large upper preview,
-/// top-right status/category pill, title, author/category, and quiet bottom
-/// engagement counts + status dot.
 class WorkshopGridCard extends ConsumerWidget {
   const WorkshopGridCard({
     super.key,
@@ -348,7 +318,6 @@ class WorkshopGridCard extends ConsumerWidget {
       );
     }
 
-    // One top-right lightweight capsule: install status takes precedence over category.
     Widget? cornerPill;
     if (running) {
       cornerPill = _CardCornerPill(

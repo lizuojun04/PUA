@@ -1,5 +1,3 @@
-// Schema-authored documentation only: no values, credentials, chat scope or
-// executable dsh-ui blocks are passed to this reader.
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -15,8 +13,6 @@ import 'schema_fields.dart' show commonKeyLabels, humanizeKey;
 
 String get schemaDocumentationLabel => appL10n.schemaDocumentationTitle;
 
-/// One step from the schema root to a documented node: a key, every item of
-/// a list or map, a tuple position or one option of a union.
 class SchemaDocumentationStep {
   const SchemaDocumentationStep.key(String this.key) : position = null, option = null;
   const SchemaDocumentationStep.each() : key = null, position = null, option = null;
@@ -25,13 +21,10 @@ class SchemaDocumentationStep {
 
   final String? key;
 
-  /// 1-based.
   final int? position;
 
-  /// 1-based.
   final int? option;
 
-  /// The step as the form names it: a key in words, 每一项, 第 2 项, 选项 2.
   String get label {
     if (key case final key?) return commonKeyLabels[key] ?? humanizeKey(key);
     if (position case final position?) return appL10n.schemaDocumentationPosition(position);
@@ -43,29 +36,21 @@ class SchemaDocumentationStep {
 class SchemaDocumentationEntry {
   const SchemaDocumentationEntry(this.path, this.description, this.comment, this.link, {this.steps = const []});
 
-  /// The raw schema path (`$.group.key`, `[]`, `{key}`): a stable identity,
-  /// never shown.
   final String path;
   final String? description;
   final String? comment;
   final String? link;
 
-  /// [path] as steps; empty for the root.
   final List<SchemaDocumentationStep> steps;
 
-  /// The heading the sheet shows: the steps in words, or 概述 for the root.
   String get heading => steps.isEmpty ? appL10n.schemaDocumentationOverview : steps.map((s) => s.label).join(' › ');
 }
 
-/// Walk the actual serialized schema. Values and defaults are never read.
 List<SchemaDocumentationEntry> schemaDocumentation(SchemaNode root, String locale) {
   final result = <SchemaDocumentationEntry>[];
   bool exhausted(SchemaNode node, Set<SchemaNode> seen) => seen.contains(node) || seen.length >= 32;
   bool wrapper(SchemaNode node) => node.type == 'transform' || node.type == 'lazy';
 
-  // Keep raw wrappers: `effective` / `members` discard intermediate metadata.
-  // Even hidden members participate in last-wins field selection, so a later
-  // hidden declaration cannot reveal an earlier declaration of the same key.
   Map<String, (SchemaNode, bool)> fields(SchemaNode node, Set<SchemaNode> seen, [bool hidden = false]) {
     if (exhausted(node, seen)) return {};
     final next = {...seen, node};
@@ -90,9 +75,6 @@ List<SchemaDocumentationEntry> schemaDocumentation(SchemaNode root, String local
     }
   }
 
-  // Structural member explanations are independent from field overrides.
-  // Recurse through intersect and wrapper layers but leave object children
-  // to the merged field walk, preventing obsolete duplicate field docs.
   void structure(SchemaNode node, String path, List<SchemaDocumentationStep> steps, Set<SchemaNode> seen) {
     if (node.meta.hidden || exhausted(node, seen)) return;
     final next = {...seen, node};
@@ -145,14 +127,11 @@ List<SchemaDocumentationEntry> schemaDocumentation(SchemaNode root, String local
   return result;
 }
 
-/// [schemaDocumentation], worked out once per schema and language: the page's
-/// ⓘ asks on every build of its bar.
 List<SchemaDocumentationEntry> cachedSchemaDocumentation(SchemaNode root, String locale) =>
     (_documentation[root] ??= {})[locale] ??= schemaDocumentation(root, locale);
 
 final _documentation = Expando<Map<String, List<SchemaDocumentationEntry>>>('schemaDocumentation');
 
-/// Documentation links never resolve against the current host or chat session.
 Uri? schemaDocumentationUri(String value) {
   final uri = Uri.tryParse(value.trim());
   return uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty && uri.userInfo.isEmpty
@@ -181,7 +160,6 @@ class SchemaDocumentationButton extends StatelessWidget {
   }
 }
 
-/// The page's field descriptions in full, like every field sheet: × and 完成.
 class SchemaDocumentationSheet extends StatelessWidget {
   const SchemaDocumentationSheet({super.key, required this.title, required this.entries, this.launcher = _launch});
   final String title;
@@ -195,7 +173,6 @@ class SchemaDocumentationSheet extends StatelessWidget {
     try {
       opened = await launcher(uri);
     } catch (_) {
-      // The same non-destructive failure state as a rejected launch.
     }
     if (!opened && context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.stateLinkOpenFailed)));
@@ -205,7 +182,6 @@ class SchemaDocumentationSheet extends StatelessWidget {
   Widget _markdown(BuildContext context, String text) {
     final theme = Theme.of(context);
     final dsh = DshColors.of(context);
-    // The chat's inline code and link colours, so a description reads like a reply.
     return GptMarkdownTheme(
       gptThemeData: GptMarkdownThemeData(
         brightness: theme.brightness,
@@ -230,8 +206,6 @@ class SchemaDocumentationSheet extends StatelessWidget {
         style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
         textScaler: MediaQuery.textScalerOf(context),
         onLinkTap: (url, _) => unawaited(_open(context, url)),
-        // A schema description is documentation, not a fetch surface. Image URLs
-        // stay selectable text; even a dsh-ui fence stays inert code.
         imageBuilder: (_, url, _, _) => Text(url),
         codeBuilder: (_, _, code, _) => Text(code, style: theme.textTheme.bodyMedium),
         styleSheet: const GptMarkdownStyleSheet(table: TableStyle(overflow: TableOverflow.scroll)),
@@ -263,7 +237,6 @@ class SchemaDocumentationSheet extends StatelessWidget {
                         if (text != null && text.isNotEmpty)
                           Padding(padding: const EdgeInsets.only(top: 6), child: _markdown(context, text)),
                       if (entry.link case final link? when link.isNotEmpty)
-                        // Flush with the text above, drawn like a link inside it.
                         TextButton(
                           style: TextButton.styleFrom(
                             padding: EdgeInsets.zero,

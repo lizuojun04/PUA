@@ -7,7 +7,6 @@ import 'package:crypto/crypto.dart';
 import 'authoring_text.dart' show decodeAuthoringText;
 import 'card_codec.dart' show isSafeCardAssetPath;
 
-/// Internal payload owned by one admitted import. No live directory is opened.
 final class DecodedGameplayPack {
   const DecodedGameplayPack({
     required this.manifestRaw,
@@ -27,8 +26,6 @@ final class DecodedGameplayPack {
   String get packVersion => manifest['packVersion']! as String;
 }
 
-/// The same UTF-8/JSON decoding is used for a new manifest and saved raw text.
-/// This does not normalize opaque identities or run resource validation.
 ({String rawText, Map<String, Object?> manifest}) decodeGameplayPackManifest(List<int> bytes) {
   final text = decodeAuthoringText(bytes);
   final value = jsonDecode(text.text);
@@ -38,7 +35,6 @@ final class DecodedGameplayPack {
   return (rawText: text.rawText, manifest: value);
 }
 
-/// Reads declarations that already passed the import boundary.
 Iterable<Map<String, Object?>> gameplayPackResources(Map<String, Object?> manifest) sync* {
   for (final item in manifest['resources'] as List<Object?>? ?? const <Object?>[]) {
     yield item as Map<String, Object?>;
@@ -48,9 +44,6 @@ Iterable<Map<String, Object?>> gameplayPackResources(Map<String, Object?> manife
 const _maxGameplayPackEntries = 4096;
 const _maxGameplayPackBytes = 128 * 1024 * 1024;
 
-/// Check central-directory metadata before ZipDecoder can read any content,
-/// including its eager symlink decoding. archive 4.6 also limits each actual
-/// decode to that entry's declared uncompressed size.
 void _checkGameplayPackSize(Uint8List bytes) {
   var count = 0;
   var remaining = _maxGameplayPackBytes;
@@ -69,9 +62,6 @@ void _checkGameplayPackSize(Uint8List bytes) {
   }
 }
 
-/// dshpack v1: root pack.json plus exact relative-path files.
-/// castCard resources are complete CCv3 JSON envelopes; images or other
-/// containers can be retained as asset/opaque resources, without card import.
 DecodedGameplayPack decodeGameplayPack(Uint8List bytes) {
   _checkGameplayPackSize(bytes);
   final names = <String>{};
@@ -120,8 +110,6 @@ DecodedGameplayPack decodeGameplayPack(Uint8List bytes) {
   );
 }
 
-/// The existing manifest boundary shared by intake and a new export plan.
-/// [files] contains the actual files available to resource declarations.
 void validateGameplayPackParts(Map<String, Object?> manifest, Map<String, Uint8List> files) {
   if (manifest['formatVersion'] is! int || manifest['formatVersion'] != 1) {
     throw const FormatException('A gameplay pack requires formatVersion 1.');
@@ -176,8 +164,6 @@ void validateGameplayPackParts(Map<String, Object?> manifest, Map<String, Uint8L
   }
 }
 
-/// Encodes a new pack from already-owned manifest and selected file bytes.
-/// Import/export never reads a path or fetches a URI while encoding.
 Uint8List encodeGameplayPack(Map<String, Object?> manifest, Map<String, Uint8List> files, {required DateTime at}) {
   for (final path in files.keys) {
     if (!isSafeCardAssetPath(path) || path == 'pack.json' || path.startsWith('\uFEFF')) {

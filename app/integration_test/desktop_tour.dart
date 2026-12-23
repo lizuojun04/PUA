@@ -1,13 +1,3 @@
-// The desktop window for real, over the sample data of test/desktop: the system's own
-// fonts, blur and shaders, a mouse that hovers and a wheel that turns, which the rendered
-// gallery (test/desktop/desktop_gallery_dump_test.dart) cannot show. It walks through the
-// screens by itself and writes a picture of each.
-//
-//   flutter run -d windows -t integration_test/desktop_tour.dart --dart-define=OUT=<folder>
-//
-// The window stays off the screen unless `--dart-define=SHOW=true`; nothing of the person's
-// is read or started (no host, no agents, no network).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -37,7 +27,6 @@ import '../test/shell/adaptive/support.dart' show freezeClocks;
 const _out = String.fromEnvironment('OUT');
 const _show = bool.fromEnvironment('SHOW');
 
-/// Only the first screen: for looking into one thing.
 const _brief = bool.fromEnvironment('BRIEF');
 const _size = Size(1440, 900);
 
@@ -140,8 +129,6 @@ Future<void> _key_(LogicalKeyboardKey key, PhysicalKeyboardKey physical) async {
   HardwareKeyboard.instance.handleKeyEvent(KeyUpEvent(physicalKey: physical, logicalKey: key, timeStamp: at));
 }
 
-/// Turns the wheel [notches] over [at] and notes where the scrollable under it is on every
-/// frame: a glide shows as many small steps, a jump as one.
 Future<void> _wheel(String name, Offset at, int notches) async {
   final positions = <double>[];
   ScrollableState? list;
@@ -185,16 +172,13 @@ Future<void> _tour() async {
     _set(brightness, desktopOverrides());
     await _wait(2200);
     await _shot('01-chat-$b');
-    // The bars above the composer stack up on the second opening: that is the one to look at.
     if (_brief && brightness == Brightness.light) return;
     if (_brief) continue;
     if (brightness == Brightness.light) {
-      // The window as the system shows it, taken from outside meanwhile (tooling/desktop/shot-window.ps1).
       File('$_out/hold').writeAsStringSync('$pid');
       await _wait(6000);
     }
 
-    // What a mouse sees: a row under the pointer, a key under the pointer.
     await _hover(_at(find.text('给设置页加深色模式')));
     await _shot('02-hover-row-$b');
     await _hover(_at(find.text('设备')));
@@ -214,7 +198,6 @@ Future<void> _tour() async {
     await _hover(_at(find.text('登录重构').first));
     await _shot('11-hive-hover-$b');
 
-    // A sheet on a computer is a dialog in the middle.
     await _click(_at(find.text('拉一个群')));
     await _wait(900);
     await _shot('12-new-room-$b');

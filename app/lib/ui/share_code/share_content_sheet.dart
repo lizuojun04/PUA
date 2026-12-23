@@ -1,5 +1,3 @@
-// A shared skill's files or AGENTS.md, read before choosing to import them.
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';

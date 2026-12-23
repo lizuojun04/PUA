@@ -19,7 +19,6 @@ const bundle = await build({
   bundle: true,
   format: 'esm',
   platform: 'browser',
-  // workerd provides these modules under the same compatibility flags as the Worker.
   external: ['node:*', 'cloudflare:workers'],
   write: false,
 });

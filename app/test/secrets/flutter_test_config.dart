@@ -1,5 +1,3 @@
-// Non-visual channel/storage tests have no font or asset dependency. Keep the
-// app-wide visual test configuration unchanged; this scope does not render UI.
 import 'dart:async';
 
 import 'package:dsh_app/performance/performance_state.dart';

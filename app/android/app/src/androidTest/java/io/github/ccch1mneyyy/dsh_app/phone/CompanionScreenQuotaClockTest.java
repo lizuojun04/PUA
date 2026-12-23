@@ -67,7 +67,6 @@ public class CompanionScreenQuotaClockTest extends AndroidTestCase {
         assertFalse(new ScreenSettings(isolated).permit("serious", lease));
         assertEquals(first, times());
 
-        // Age exactly the persisted slots as if the corrected clock advanced.
         List<Long> later = new ArrayList<>();
         for (long time : first) later.add(time - HOUR - 1000);
         seed(later);

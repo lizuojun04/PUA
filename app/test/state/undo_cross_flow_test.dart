@@ -1,5 +1,3 @@
-// UNRUN: fixed f87 + PLUGIN-UNDO-V2 + ARCHIVE-DELAY-V3 combination.
-// Real HomeShell/settings/plugins routes and real production undo controllers.
 import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -97,7 +95,6 @@ Future<void> _archive(WidgetTester tester) async {
 }
 
 Future<Route<dynamic>> _openPlugins(WidgetTester tester, ScaffoldMessengerState root) async {
-  // f87 visible route is drawer Settings -> Plugins, not the unused enum case.
   if (find.byTooltip('设置').hitTestable().evaluate().isEmpty) {
     await tester.dragFrom(const Offset(1, 300), const Offset(320, 0));
     await _settle(tester);
@@ -140,7 +137,6 @@ Future<PendingPluginRemoval> _remove(
   expect(container.read(installedPluginsProvider).value, isEmpty);
   expect(host.argsOf('pluginManager/removeBundle'), isEmpty);
   expect(find.widgetWithText(SnackBarAction, '撤销'), findsOneWidget);
-  // Same-name schedule returns existing handle; assertions above establish the UI created it.
   final pending = container.read(installedPluginsProvider.notifier).scheduleRemoval(PluginBundle.fromJson(host.bundle));
   addTearDown(() {
     if (pending.canUndo) pending.cancel();
@@ -150,9 +146,9 @@ Future<PendingPluginRemoval> _remove(
 }
 
 Future<void> _backHome(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('返回')); // Plugins -> Settings.
+  await tester.tap(find.byTooltip('返回'));
   await _settle(tester);
-  await tester.tap(find.byTooltip('返回')); // Settings -> HomeShell.
+  await tester.tap(find.byTooltip('返回'));
   await _settle(tester);
 }
 
@@ -215,7 +211,6 @@ void main() {
     await _backHome(tester);
     expect(pluginRoute.isCurrent, isFalse);
     expect(homeRoute.isCurrent, isTrue);
-    // HomeShell closed the drawer when navigating; use its real opening drag.
     await tester.dragFrom(const Offset(1, 300), const Offset(320, 0));
     await _settle(tester);
     await _archive(tester);
@@ -232,9 +227,6 @@ void main() {
     final (host, container, root, _) = await _start(tester);
     await _archive(tester);
     expect(host.argsOf('workspace/archiveSession'), isEmpty);
-    // The pending snackbar covers f87's bottom Settings button. Dismiss the
-    // visible bar by its real swipe gesture; the underlying waiting plan is
-    // still sent at once when the later plugin plan takes over the shared slot.
     await tester.drag(find.byType(SnackBar), const Offset(0, 150));
     await tester.pumpAndSettle();
     await _openPlugins(tester, root);
@@ -278,7 +270,7 @@ void main() {
         await container.read(sessionsProvider.notifier).refresh();
         await container.read(installedPluginsProvider.future);
         await _settle(tester);
-        await _archive(tester); // Real A UI and controller; current was cleared.
+        await _archive(tester);
         expect(container.read(currentSessionProvider), isNull);
         final sessions = container.read(sessionsProvider.notifier);
         final plugins = container.read(installedPluginsProvider.notifier);
@@ -353,7 +345,6 @@ void main() {
             windowClosed: b.windowClosed,
           );
         }
-        // A listener that would schedule C if A's selection came back never runs.
         expect(fired, isFalse, reason: 'A is sent, not dropped, so its selection is not restored');
         expect(cLease, isNull);
         expect(bLease!.isCurrent, isTrue);

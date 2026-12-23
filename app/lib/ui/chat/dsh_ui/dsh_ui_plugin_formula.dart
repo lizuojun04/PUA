@@ -1,13 +1,3 @@
-// A bounded arithmetic language for view-v2 values. No eval, property calls,
-// loops, strings, assignments or host objects.
-//
-// Plugin views get the base language, kept identical to its twin
-// sdk/plugin-kit/lib/formula.js: numbers, data paths, + - * / %, parentheses
-// and abs/min/max/clamp. A chat live card gets the full language (bare
-// names, ^, comparisons, if, pi/e, the math functions, formatted results).
-//
-// A source is compiled once into closures (cached by text) and then evaluated
-// against data — a function plot evaluates the same source for every sample.
 import 'dart:math' as math;
 
 import 'dsh_ui_bind.dart';
@@ -17,18 +7,13 @@ const dshUiFormulaLength = 256;
 const dshUiFormulaTokens = 128;
 const dshUiFormulaDepth = 16;
 
-/// Fixed decimals a formatted formula may ask for.
 const dshUiFormulaDigits = 6;
 
-/// A compiled formula. [variable] is the one free name it may read besides
-/// `data` (a plot's `x`); null when the source had none to offer.
 final class DshUiFormula {
   DshUiFormula._(this._eval);
 
   final double Function(_Env env) _eval;
 
-  /// The value for [data] (and [x] when the formula was compiled with one);
-  /// null when it is not a finite number (a missing path, 1/0, sqrt(-1)).
   double? evaluate(Object? data, {double x = 0}) {
     try {
       final value = _eval(_Env(data, x));
@@ -47,10 +32,6 @@ final class _Env {
 
 final _compiled = <String, DshUiFormula?>{};
 
-/// Compiles [source]; null when it is not a valid bounded formula. [variable]
-/// names the one extra variable the formula may use (`x` in a plot). [live]
-/// selects the full language of a chat live card, where a plain name also
-/// reads data (`price` is `data.price`).
 DshUiFormula? compileDshUiFormula(String source, {String? variable, bool live = false}) {
   if (source.isEmpty || source.length > dshUiFormulaLength) return null;
   final key = '${variable ?? ''}\u0000${live ? 1 : 0}\u0000$source';
@@ -85,11 +66,8 @@ double _finite(double n) {
   return n;
 }
 
-/// The SDK's clamp: bounds that are equal but signed zeros (`0, -0`) pass the
-/// order check, which [num.clamp] would reject.
 double _clamp(List<double> a) => a[1] <= a[2] ? math.max(a[1], math.min(a[2], a[0])) : _fail();
 
-/// The base language's functions by name: how many arguments, and what they do.
 final Map<String, (int, int, double Function(List<double>))> _baseFunctions = {
   'abs': (1, 1, (a) => a[0].abs()),
   'min': (2, 2, (a) => math.min(a[0], a[1])),
@@ -97,8 +75,6 @@ final Map<String, (int, int, double Function(List<double>))> _baseFunctions = {
   'clamp': (3, 3, _clamp),
 };
 
-/// The live card's functions. `if` is not here: it evaluates only the branch
-/// it takes.
 final Map<String, (int, int, double Function(List<double>))> _functions = {
   'abs': (1, 1, (a) => a[0].abs()),
   'min': (2, 8, (a) => a.reduce(math.min)),
@@ -141,7 +117,6 @@ class _Formula {
   int depth = 0;
   static final _number = RegExp(r'(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?');
   static final _path = RegExp(r'data(?:\.[A-Za-z_][A-Za-z0-9_]*|\[[0-9]{1,6}\])+');
-  // A function, constant or (in a live card) a data name such as unit_price.
   static final _name = RegExp(r'[A-Za-z_][A-Za-z0-9_]*');
 
   void token() {
@@ -175,13 +150,11 @@ class _Formula {
     return _finite(n);
   };
 
-  /// A comparison is 1 when true and 0 when false; it does not chain.
   _Eval expression() {
     if (++depth > dshUiFormulaDepth) _fail();
     final left = additive();
     _Eval result = left;
     for (final op in live ? const ['<=', '>=', '==', '!=', '<', '>'] : const <String>[]) {
-      // `<` must not eat the first half of `<=`: longer operators come first.
       if (!take(op)) continue;
       final right = additive();
       bool Function(double, double) test = switch (op) {
@@ -238,7 +211,6 @@ class _Formula {
     }
   }
 
-  /// Unary signs bind looser than `^`: `-x^2` is `-(x^2)`.
   _Eval unary() {
     if (++depth > dshUiFormulaDepth) _fail();
     final _Eval result;
@@ -254,7 +226,6 @@ class _Formula {
     return result;
   }
 
-  /// `^` is right-associative: `2^3^2` is `2^9`.
   _Eval power() {
     final base = atom();
     if (!live || !take('^')) return base;
@@ -316,16 +287,11 @@ class _Formula {
   }
 }
 
-/// Keys a formula object may carry besides `=`: how its number is written.
 const _formatKeys = {'digits', 'prefix', 'suffix'};
 
-/// Replaces every `{"=": "…"}` in [value] with its number. In a [live] card a
-/// formula object that also has `digits`, `prefix` or `suffix` becomes text
-/// instead (`{"=": "p*n", "prefix": "¥", "digits": 0}` → `¥10,000`).
 Object? resolveDshUiFormulas(Object? value, Object? data, void Function(String) invalid, {bool live = false}) {
   Object? walk(Object? v, String path, int depth) {
     if (depth > 64) return dshUiMissing;
-    // Values obtained through a binding stay data and are not reinterpreted.
     if (dshUiBindingPath(v) != null) return v;
     if (v is Map) {
       if (v.containsKey('=') && v.keys.every((k) => k == '=' || (live && _formatKeys.contains(k)))) {

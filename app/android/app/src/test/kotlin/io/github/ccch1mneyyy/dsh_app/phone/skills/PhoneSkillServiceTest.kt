@@ -96,7 +96,6 @@ class PhoneSkillServiceTest {
         for (app in listOf(traceApp, "example.unrelated")) {
             s.setEnabled(other.document.name, false)
             follow(s, notes, other)
-            // Enabling it again cannot retroactively approve the earlier read.
             s.setEnabled(other.document.name, true)
             val epoch = start()
             repeat(3) { action(app) }
@@ -118,7 +117,6 @@ class PhoneSkillServiceTest {
         val epoch = start()
         action(traceApp)
         s.setEnabled(other.document.name, false)
-        // The host already reported notes. Only the newly observed body is sent on this step.
         follow(s, other)
         action(traceApp)
         assertSkipped("followed", service.engine(mapOf("op" to "finish", "draft" to true,
@@ -449,7 +447,6 @@ class PhoneSkillServiceTest {
         val entered = CountDownLatch(1)
         val drained = object : CompletableFuture<PhoneSkillRuns.Drained?>() {
             override fun get(): PhoneSkillRuns.Drained? {
-                // awaitFinish has claimed this Run before selecting its waiting object.
                 entered.countDown()
                 return super.get()
             }
@@ -670,7 +667,6 @@ class PhoneSkillServiceTest {
         assertTrue(ready.settle(PhonePlanResult(PlanOutcome.DONE)).accountingUncertain)
         val drained = finish(epoch)
         assertTrue(drained.replayOnly)
-        // The pending mirror still cannot be published; finish must not attempt another store read.
         assertSkipped("replayOnly", service.engine(mapOf("op" to "finish", "observationComplete" to true), s, epoch, drained))
         assertTrue(obstruction.delete())
         assertTrue(mirror.delete())

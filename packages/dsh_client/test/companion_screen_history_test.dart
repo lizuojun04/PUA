@@ -49,8 +49,6 @@ void main() {
     say('screen::nested:foreign', phone, character: role);
     say('screen:host:', phone, character: role);
     say('screen::', phone, character: role);
-    // Colons belong to the host until the final separator. LIKE metacharacters
-    // and a Unicode supplementary character must remain literal session text.
     const specialHost = 'host:part%_🪼';
     say('screen:$specialHost:exact', oldPhone, character: role);
     say('screen:host:partXY🪼:wildcard-lookalike', phone, character: role);
@@ -154,7 +152,6 @@ void main() {
     test('scopes before finding a boundary, regardless of the boundary time', () {
       final other = store.ensureCompanionCharacter(sourceKey: 'local:other')['id']! as String;
       say('screen::before-boundary');
-      // Case-sensitive startsWith: this is ordinary speech, even in the future.
       say('Screen::ordinary-boundary', saidAt: at + 1);
       say('screen::kept');
       say('foreign-role', role: 'user', asCharacter: other);
@@ -172,8 +169,6 @@ void main() {
 
       say('screen::before-bound-host');
       say('screen:host:boundary', saidAt: at - 1800001);
-      // A Host session named ':nested' writes screen::nested:<id>; only a
-      // single nonempty segment after screen:: is this phone's own line.
       say('screen::nested:suffix');
       say('screen::');
       say('screen::after-colon-host');
@@ -203,7 +198,6 @@ void main() {
       say('screen::expired', saidAt: at - 1800001);
       say('screen::future', saidAt: at + 1);
       for (var i = 0; i < 8; i++) {
-        // Newer sequence does not imply newer speaking time.
         say('screen::earlier-$i', saidAt: at - (i + 1) * 1000);
       }
       say('screen::tie-first', saidAt: at - 1000);

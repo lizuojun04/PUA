@@ -1,6 +1,3 @@
-// What the Windows firewall says about this host's program (docs/design/desktop.md, "Windows 防火墙"):
-// read only, no elevation. `allowed`: an enabled inbound allow rule for the program on private networks;
-// `blocked`: an enabled inbound block rule (it wins); `missing`: neither; null: not Windows or not known.
 import { execFile } from 'node:child_process';
 
 const STATES = new Set(['allowed', 'blocked', 'missing']);
@@ -19,7 +16,6 @@ if ($rules | Where-Object { $_.Action -eq 'Block' }) { 'blocked' }
 elseif ($rules | Where-Object { $_.Action -eq 'Allow' }) { 'allowed' }
 else { 'missing' }`;
 
-/** Windows firewall filters compare backslashes literally; forward slashes match nothing. */
 export function normalizeFirewallProgram(program) {
   if (typeof program !== 'string') return null;
   const trimmed = program.trim();

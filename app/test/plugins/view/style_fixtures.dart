@@ -1,4 +1,3 @@
-// Style-only v2 fixture: the same JSON retains meaningful v1 text fallbacks.
 const styleGallery = <String, Object?>{
   'v': 2,
   'accent': 'teal',

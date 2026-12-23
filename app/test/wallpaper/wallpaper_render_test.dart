@@ -1,9 +1,3 @@
-// The wallpaper bake: the screen's part of the picture, blurred, and calmed only as far as the
-// page's text needs — every pixel of the result, bright picture or dark, light page or dark,
-// keeps the text colours at 4.5:1 or more; the bars at the top and bottom get more. Decoded
-// once, its first frame only; lighter on a lightweight device; a picture that can't be read
-// bakes to nothing (the default backdrop).
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -49,7 +43,6 @@ void main() {
           ('info (guarded)', look.guard(colors.info)),
           ('success (guarded)', look.guard(colors.success)),
         ]) {
-          // On the page itself, and (dark) on a card's or pill's thin white over it.
           for (final lift in {0.0, look.lift}) {
             final worst = pixels.worstContrast(color, whole, lift: lift);
             expect(worst, greaterThanOrEqualTo(4.5), reason: '$label on the $name picture, $mode, lift $lift: $worst');
@@ -120,7 +113,6 @@ void main() {
   });
 
   testWidgets('unguarded: no veil, and at 0 / 0 the picture itself at the screen\'s own pixels', (tester) async {
-    // A bright picture on a dark page, on a lightweight device: everything the guard would calm.
     final frame = phoneFrame(Brightness.dark, lightweight: true);
     final w = fixtureWallpaper(brightFixture, blur: 0, tone: 0);
     final guarded = await bake(tester, w, frame);
@@ -140,21 +132,18 @@ void main() {
     final look = frame.look;
     final (_, top) = veiled.luminanceRange(Rect.fromLTWH(0, 0, 390, frame.top), lift: look.lift);
     expect(top, lessThanOrEqualTo(look.edgeBound + 0.003));
-    // The screen's window of the file, and nothing over it.
     final window = w.window(frame.size);
     final ours = baked.mean(Rect.fromLTWH(0, 0, 780, 1688));
     final theirs = file.mean(window);
     for (final (a, b) in [(ours.r, theirs.r), (ours.g, theirs.g), (ours.b, theirs.b)]) {
       expect(a, moreOrLessEquals(b, epsilon: 2 / 255));
     }
-    // Only the slider: 压暗 at 50% lays 40% of the page's veil over it.
     final toned = await bake(tester, w.copyWith(guard: false, dim: 0.5), frame, density: 0.5);
     final dim = (await tester.runAsync(() => Pixels.of(toned)))!.mean(const Rect.fromLTWH(0, 0, 195, 20));
     toned.dispose();
     final sky = baked.mean(const Rect.fromLTWH(0, 0, 780, 80));
     final expected = Color.lerp(sky, look.veilTop, 0.5 * WallpaperBake.maxTone)!;
     expect(dim.computeLuminance(), moreOrLessEquals(expected.computeLuminance(), epsilon: 0.02));
-    // And the blur slider's own σ, where a guarded picture gets the lightweight profile's.
     expect(WallpaperBake.sigmaOf(w.copyWith(blur: 1), frame), WallpaperBake.lightSigma);
     expect(WallpaperBake.sigmaOf(w.copyWith(blur: 1, guard: false), frame), WallpaperBake.maxSigma);
   });
@@ -181,7 +170,6 @@ void main() {
     final image = await bake(tester, fixtureWallpaper(gifFixture, blur: 0, tone: 0), frame, density: 0.5);
     final pixels = (await tester.runAsync(() => Pixels.of(image)))!;
     image.dispose();
-    // The pale first frame (#DDE8F7), not the black second one.
     final mean = pixels.mean(Rect.fromLTWH(0, 0, pixels.width.toDouble(), pixels.height.toDouble()));
     expect(mean.computeLuminance(), greaterThan(0.6));
   });

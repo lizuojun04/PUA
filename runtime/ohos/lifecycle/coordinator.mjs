@@ -28,8 +28,6 @@ function validAbandonObservation(value) {
     && /^[a-f0-9]{64}$/.test(value.prefixHash);
 }
 
-// One pass over the already validated Session read, shared by every row/count.
-// This proves an unchanged observation; it never maps an old call to a new one.
 function observedPrefixHashes(sessionId, events, counts) {
   const requested = new Set(), hashes = new Map();
   let limit = 0;
@@ -54,7 +52,6 @@ function validateIdentity(identity) {
   return identity;
 }
 
-/** Exact scheduler boundary owner; never infers replay safety from a tool name. */
 export class BoundaryCoordinator {
   #journal;
   #rows = new Map();
@@ -108,7 +105,6 @@ export class BoundaryCoordinator {
     if (body.kind === 'pause' || body.kind === 'resume') {
       if (body.manualPaused !== undefined && typeof body.manualPaused !== 'boolean') throw fail('ERR_OHOS_LIFECYCLE_SEQUENCE', 'Invalid durable pause reason');
       this.#lastPause = body.kind === 'pause';
-      // Old records predate host callbacks: preserve an explicit old pause.
       this.#lastManualPaused = body.manualPaused ?? this.#lastPause;
       return;
     }
@@ -121,8 +117,6 @@ export class BoundaryCoordinator {
     if (body.kind === 'prepared' || body.kind === 'untracked') {
       if (row) throw fail('ERR_OHOS_LIFECYCLE_IDENTITY', 'Repeated prepared call identity');
       row = { identity, phase: body.kind }; this.#rows.set(key, row);
-      // A checkpoint admitted before cancel may finish after it. It cannot
-      // erase the cancellation whose join still owns this session.
       if (!this.#cancelling.has(identity.sessionId)) this.#cancelled.delete(identity.sessionId);
       return;
     }
@@ -167,12 +161,10 @@ export class BoundaryCoordinator {
     if (!row || row.identity.callId !== meta.block.id || row.identity.turn !== meta.turn || row.identity.step !== meta.step) throw fail('ERR_OHOS_LIFECYCLE_IDENTITY', 'Scheduler call does not match its prepared identity');
     return row;
   }
-  /** Scope only this scheduler-owned call, including its ordered post policy. */
   withinCall(meta, operation) {
     const row = this.#row(meta);
     return this.#callScope.run(keyOf(row.identity), operation);
   }
-  /** Fixed spill consumers report actual successful allocation, never text guesses. */
   externalResource(kind) {
     const key = this.#callScope.getStore();
     if (key === undefined || !this.#pending.has(key)) return;
@@ -188,8 +180,6 @@ export class BoundaryCoordinator {
   }
   #updateNativePolling() {
     if (this.#closing) return;
-    // Admission/host requests always read native facts themselves. Poll only
-    // while live work or a gate needs to observe an otherwise unannounced change.
     const needed = this.#pending.size > 0 || this.#active.size > 0 || this.#gateWaiters > 0
       || this.clock.pendingCount > 0 || this.hasActiveRounds() === true;
     if (!needed) {
@@ -204,7 +194,6 @@ export class BoundaryCoordinator {
   }
   #refreshNative() {
     try {
-      // The native reader returns a fresh validated, frozen snapshot itself.
       this.#nativeHost = this.#readHost === readNativeHost ? this.#readHost() : validateHostSnapshot(this.#readHost());
       this.#nativeFailure = undefined;
     }
@@ -213,13 +202,11 @@ export class BoundaryCoordinator {
     if (desired !== this.#admissionTarget) {
       this.#admissionTarget = desired;
       this.#hostControl = desired ? this.#resume() : this.#pause();
-      // Polling has no request caller to consume failure; #controlTail retains the fault.
       this.#hostControl.catch(() => {});
     }
     this.#updateNativePolling();
     return desired;
   }
-  // Call after the caller's final await, then dispatch/claim synchronously.
   admit(sessionId, signal) {
     this.#check(); signal?.throwIfAborted();
     if (this.#cancelling.has(sessionId)) throw fail('ERR_OHOS_LIFECYCLE_CANCELLED', 'Session cancellation has not finished joining');
@@ -231,13 +218,9 @@ export class BoundaryCoordinator {
     for (;;) {
       this.#check(); signal?.throwIfAborted();
       this.#refreshNative();
-      // Joining cancellation is an independent live admission boundary. The
-      // historical cancelled flag also changes when older records are folded.
       if (this.#cancelling.has(sessionId)) throw fail('ERR_OHOS_LIFECYCLE_CANCELLED', 'Session cancellation has not finished joining');
       if (this.#cancelled.has(sessionId)) {
         if ([...this.#pending.keys()].some(key => JSON.parse(key)[0] === sessionId)) throw fail('ERR_OHOS_LIFECYCLE_CANCELLED', 'Session was cancelled at its lifecycle boundary');
-        // The prior signal is permanently aborted. A fresh call after the
-        // joined cancellation is a new request, never a replay of that call.
         this.#cancelled.delete(sessionId);
       }
       if (this.#blocked.has(sessionId) || this.#unresolved(sessionId).length) throw fail('ERR_OHOS_LIFECYCLE_RESULT_UNKNOWN', 'Previous tool results require reconciliation before another step');
@@ -254,8 +237,6 @@ export class BoundaryCoordinator {
     }
   }
   async prepared(meta) {
-    // Admission failures are local to this call/session. Only a failed durable
-    // checkpoint or identity check poisons the shared persistence boundary.
     await this.gate(meta.session.id, meta.signal);
     try {
       if (await this.flushSession(meta.session) !== true) throw fail('ERR_OHOS_LIFECYCLE_NO_CHECKPOINT', 'A durable session flush listener is required');
@@ -278,8 +259,6 @@ export class BoundaryCoordinator {
     const row = this.#row(meta), key = keyOf(row.identity);
     await this.gate(meta.session.id, meta.signal);
     await this.#record({ kind: 'dispatch', bootId: this.bootId, identity: row.identity });
-    // Keep the accepted dispatch live while waiting for a confirmed pause to
-    // end. No second copy is created and no async gap follows final admission.
     const settled = Promise.withResolvers();
     this.#active.set(key, settled.promise);
     try {
@@ -296,8 +275,6 @@ export class BoundaryCoordinator {
   }
   async outcome(meta, result) {
     const row = this.#row(meta);
-    // createToolResultMessage mints an identity. Persist that exact projection
-    // once, then give the original scheduler the same bytes to append.
     const sessionData = snapshot(resultFor(row.identity, result));
     await this.#record({ kind: 'outcome', bootId: this.bootId, identity: row.identity },
       { v: 1, sessionFormatVersion: SESSION_FORMAT_VERSION, finalResult: result, sessionData,
@@ -327,27 +304,21 @@ export class BoundaryCoordinator {
     for (const callSeq of callSeqs) if (callSeq !== undefined) this.#finishCall(keyOf({ sessionId, callSeq }));
     if (this.#unresolved(sessionId).length) this.#blocked.set(sessionId, 'scheduler-ended-with-uncommitted-outcome');
   }
-  /** Transform only the original ordered recovery closers, before they append. */
   async reconcileCold(sessionId, persisted, closers) {
     this.#check();
     const replacements = snapshot(closers);
     const decisions = [];
-    // JSONL supplies a private, stable event slice. Index only this recovery
-    // read, retaining the first event and every result for identity checks.
     const eventsBySeq = new Map(), calls = [], resultsByCall = new Map();
     for (const event of persisted) {
       if (event.seq === event.seq && !eventsBySeq.has(event.seq)) eventsBySeq.set(event.seq, event);
       if (event.type === 'tool/call') calls.push(event);
       if (event.type !== 'tool/result' || event.sourceEventSeqs?.length !== 1) continue;
       const seq = event.sourceEventSeqs[0];
-      if (seq !== seq) continue; // Map equates NaN keys; the prior strict comparisons do not.
+      if (seq !== seq) continue;
       const matches = resultsByCall.get(seq);
       if (matches) matches.push(event);
       else resultsByCall.set(seq, [event]);
     }
-    // A session predating this protocol is not evidence that nothing ran. An
-    // unresolved legacy call receives an explicit unknown origin, never a
-    // retroactive prepared/dispatch record or automatic replay permission.
     for (const call of calls) {
       const key = keyOf({ sessionId, callSeq: call.seq });
       const matches = resultsByCall.get(call.seq) ?? [];
@@ -379,8 +350,6 @@ export class BoundaryCoordinator {
         blocking = unknownResult(matches[0]);
         if (!blocking && row.phase === 'committed' && (row.sessionResultSeq !== matches[0].seq || row.sessionResultHash !== hash(matches[0].data))) {
           basis = 'committed-session-result-changed'; blocking = true;
-          // A format projection is not permission to replace a committed hash.
-          // First prove the retained old bytes are the bytes we committed.
           if (row.sessionResultSeq === matches[0].seq) try {
             const saved = await this.#journal.readResult(row.outcome);
             if (hash(saved.sessionData) === row.sessionResultHash) {
@@ -411,15 +380,11 @@ export class BoundaryCoordinator {
                 || saved.resources.some(kind => kind !== 'spill-reference')) throw fail('ERR_OHOS_LIFECYCLE_CORRUPT', 'Final result envelope is invalid');
             const result = saved.finalResult;
             basis = 'durable-final-outcome';
-            // A cold restart cannot silently discard deferred model context.
             if (result.additionalContexts?.length) { basis = 'outcome-with-deferred-context'; blocking = true; }
             if (saved.resources.length || result.content?.some(block => block.type === 'image')
                 || result.value?.stdout?.spillPath || result.value?.stderr?.spillPath || result.value?.jobId) {
               basis = 'outcome-with-external-resource-lifetime'; blocking = true;
             }
-            // Keep the original unknown closer when the final JSON depends on
-            // resources/context we cannot reconstitute. Otherwise a second cold
-            // restart would mistake our own partial restoration for a commit.
             if (!blocking) closer.data = expected = await recoverySessionData(saved, identity, call);
           } catch { basis = 'result-file-unavailable'; blocking = true; }
         } else if (row.phase === 'prepared') {
@@ -459,8 +424,6 @@ export class BoundaryCoordinator {
   }
   observeHost(observation, hostOnly = false) {
     this.#check();
-    // This authenticated HTTP call is only a wake-up/correlation hint. Neither
-    // its foreground flag nor its revision is authority over native facts.
     this.#refreshNative();
     return Promise.resolve(this.#hostControl).then(() => hostOnly ? this.#hostStatus() : this.status());
   }
@@ -473,12 +436,10 @@ export class BoundaryCoordinator {
     this.#check();
     this.#manualPaused = false;
     const version = this.#controlVersion;
-    // Record releasing the manual cause even while native admission stays closed.
     if (!this.#refreshNative()) {
       this.#admissionTarget = false;
       this.#hostControl = this.#pause();
     } else if (version === this.#controlVersion) {
-      // Explicit resume also renews transport after an unannounced freeze.
       this.#hostControl = this.#resume();
     }
     return Promise.resolve(this.#hostControl).then(() => this.status());
@@ -500,8 +461,6 @@ export class BoundaryCoordinator {
     const version = ++this.#controlVersion;
     const manualPaused = this.#manualPaused;
     const work = this.#controlTail.then(async () => {
-      // Process already queued completion/close callbacks before reporting a
-      // recovery view. Pending calls still own their original handles.
       await nextIoTurn();
       await this.revalidateTransport();
       await this.#record({ kind: 'resume', bootId: this.bootId, manualPaused });
@@ -544,8 +503,6 @@ export class BoundaryCoordinator {
     const mismatched = new Set(rows.filter(row => row.reconciliation?.basis === 'session-identity-mismatch'));
     let observation;
     if (mismatched.size) {
-      // The existing adapter opens the real SessionHandle and reads its whole
-      // validated current log. Missing/corrupt reads propagate without an ack.
       const events = await this.readEvents(sessionId);
       checkIdle();
       if (!Array.isArray(events) || !events.length || [...mismatched].some(row => row.identity.callSeq >= events.length)) {
@@ -561,7 +518,6 @@ export class BoundaryCoordinator {
         ...(mismatched.has(row) ? { observation } : {}) });
       checkIdle();
     }
-    // A cancel may start during one of the durable reconciliation writes.
     checkIdle();
     this.#blocked.delete(sessionId); this.#cancelled.delete(sessionId);
     return this.status(sessionId);
@@ -582,7 +538,6 @@ export class BoundaryCoordinator {
     return { ...host, bootId: this.bootId, state, nativeFailure: this.#nativeFailure ?? null,
       corruption: this.#journal.corruption, activeBudgetCount: this.clock.pendingCount, calls };
   }
-  // A steady host heartbeat does not request the historical per-call view.
   #hostStatus() {
     const blocked = this.#fault || this.#journal.failed || this.#journal.corruption;
     return { v: 1, nativeHost: this.#nativeHost ?? null, closed: this.#closing, paused: !!this.#gate, confirmedPause: this.clock.paused,
@@ -612,8 +567,6 @@ export class BoundaryCoordinator {
         || call.data.turn !== identity.turn || call.data.step !== identity.step) {
       throw fail('ERR_OHOS_LIFECYCLE_IDENTITY', 'Stored result does not match its persisted call');
     }
-    // The result route exposes current Session data without rewriting the old
-    // audit copy or running the cold-recovery state machine on a GET.
     const { recoverySessionData } = await import('./recovery-format.mjs');
     return { ...response, sessionData: await recoverySessionData(saved, identity, call) };
   }

@@ -1,4 +1,3 @@
-// v1.3 system selection adapter. Missing native code is unsupported, never a fake success.
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -88,11 +87,7 @@ class MethodNativeFilePlatform implements NativeFilePlatform {
   Future<void> cancel(String owner) async {
     try {
       await channel.invokeMethod<void>('cancel', {'owner': owner});
-    } on MissingPluginException {
-      // Unsupported platforms hold no selected resource.
-    } on PlatformException {
-      // Native ownership is also revoked on detach and expiry.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 }
 

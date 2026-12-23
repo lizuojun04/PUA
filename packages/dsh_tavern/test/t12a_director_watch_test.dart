@@ -9,9 +9,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real engine, SQLite and character files. Gates control the start of real
-// reads/listings, not their bytes or result. A file read count is not a count
-// of SQL/hash work: the pre-existing character-detail cache also shares IO.
 void main() {
   test('unlistened director streams do not read a cold character or call the model', () async {
     await _withFixture((f) async {
@@ -44,8 +41,6 @@ void main() {
       expect(b.values, isEmpty);
       gate.release();
       final values = await Future.wait([a.next(), b.next()]).timeout(_deadline);
-      // This identifies shared publication, not the number of discarded
-      // read attempts or of SQL/hash operations hidden behind that snapshot.
       expect(values[0], same(values[1]));
       expect(values[0].chatId, f.chatId);
       expect(f.reads.calls, 1);
@@ -90,7 +85,6 @@ void main() {
       final a = f.watch();
       final b = f.watch();
       await Future.wait([a.next(), b.next()]).timeout(_deadline);
-      // The initial event and scheduled callbacks have drained before pause.
       await _eventTurn();
       final beforeA = a.values.length;
       a.subscription.pause();
@@ -147,8 +141,6 @@ void main() {
       final beforeB = b.values.length;
       a.subscription.pause();
       b.subscription.pause();
-      // The established detail cache has capacity eight. Real imports of
-      // eight other characters make this already-observed card cold again.
       for (var index = 0; index < 8; index++) {
         await f.engine.importCard(t24Card());
       }
@@ -179,8 +171,6 @@ void main() {
       watch.subscription.pause();
       gate.release();
       await gate.finished.future.timeout(_deadline);
-      // readDirector awaits the same cached record and then completes its
-      // own full snapshot, so the native record read has really settled.
       await f.engine.readDirector(f.chatId);
       await _eventTurn();
       expect(watch.values, isEmpty);
@@ -523,8 +513,6 @@ void main() {
       expect(f.reads.calls, 0);
       final moved = await f.characters.rename('${f.workspace.path}/saved-characters');
       final obstruction = File(f.characters.path);
-      // The delayed watch fails in read -> _tidy -> Directory.create,
-      // before _read can treat a missing character directory as null.
       await obstruction.writeAsString('a regular file cannot be the characters directory');
       capture.release();
       await expectLater(backup, throwsA(isA<FileSystemException>()));
@@ -703,7 +691,6 @@ Future<void> _withFixture(Future<void> Function(_Fixture fixture) body, {bool co
     for (final watch in f.watches) {
       await watch.subscription.cancel();
     }
-    // Timed-out assertions must not abandon native backup/read ownership.
     await Future.wait(f.pending);
     await h.dispose();
     if (await workspace.exists()) await workspace.delete(recursive: true);

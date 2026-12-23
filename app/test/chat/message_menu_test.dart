@@ -1,8 +1,3 @@
-// One menu for every message: a preview, then what you do with this message,
-// then — in its own card — what opens a new conversation. The order is the
-// menu's, not the caller's. Pictures get the same sheet with the picture as
-// the preview. 「选择文字」 offers 「引用」 for the selected passage.
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/widgets/message_menu.dart';
@@ -19,15 +14,12 @@ const _reply =
     '是**超时重试**多发了一次请求：第一次在 30 秒时超时，客户端重试，'
     '而服务端其实已经处理完了第一次。';
 
-/// An 8×8 blue gradient PNG, drawn as a swatch in the preview.
 final _pixel = MemoryImage(
   base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAIElEQVQI12P0zf7HgA2w8HAxYJfg5mYgUQcPNyOt7QAAmqsCcBesOqQAAAAASUVORK5CYII=',
   ),
 );
 
-/// A page with one button that runs [open]; what it resolves to lands in
-/// [result].
 Future<void> _host(
   WidgetTester tester,
   Future<Object?> Function(BuildContext context) open, {
@@ -57,7 +49,6 @@ Future<void> _host(
   await tester.pumpAndSettle();
 }
 
-/// Decodes the pictures on screen (decoding is real I/O in tests).
 Future<void> _decodeImages(WidgetTester tester) async {
   await tester.runAsync(() async {
     for (final element in find.byType(Image).evaluate()) {
@@ -82,7 +73,6 @@ void main() {
       (context) => showMessageMenu(
         context,
         text: _reply,
-        // Deliberately shuffled: the menu keeps its own order.
         actions: const [
           MessageAction.branch,
           MessageAction.share,
@@ -98,7 +88,6 @@ void main() {
     expect(groups, findsNWidgets(2));
     expect(_labels(tester, groups.at(0)), ['复制', '选择文字', '引用', '分享']);
     expect(_labels(tester, groups.at(1)), ['重新回答', '从这里 Fork']);
-    // The preview drops Markdown marks.
     expect(find.textContaining('是超时重试多发了一次请求'), findsOneWidget);
     expect(find.text('保留原回答，在同一对话里切换版本'), findsOneWidget);
 
@@ -159,7 +148,6 @@ void main() {
     expect(quoted, hasLength(1));
     expect(quoted.single.trim(), isNotEmpty);
     expect(_reply.replaceAll('**', ''), contains(quoted.single.trim()));
-    // The sheet closed with it.
     expect(find.byType(SelectionArea), findsNothing);
   });
 

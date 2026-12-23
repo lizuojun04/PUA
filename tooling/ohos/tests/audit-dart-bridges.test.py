@@ -85,7 +85,6 @@ class BridgeInventoryTest(unittest.TestCase):
         report=self.actual_plugin('AppLinksPlugin','dsh/links',['ready'])
         original=self.native.read_text()
         self.assertEqual(report()['gateStatus'],'PASS_SCOPED')
-        # An unterminated rejection is not a proof of the allowed path.
         self.native.write_text(original.replace('result.notImplemented(); return;', 'result.notImplemented();'))
         self.assertEqual(report()['gateStatus'],'FAIL')
         self.native.write_text(original.replace('result.success(true);', ''))

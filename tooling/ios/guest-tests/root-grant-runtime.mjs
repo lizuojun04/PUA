@@ -1,6 +1,3 @@
-// Exercise production specialized VirtualSubprocessRuntime.prepare/spawn and Worker.
-// Supply files/ from a composed iOS runtime. No native kernel or real approval UI
-// is used: the owned Git service seam is idle, since these scripts do not run Git.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -11,7 +8,6 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 if (!process.argv[2]) throw new Error('Expected the composed iOS files directory');
 const files = resolve(process.argv[2]);
 if (process.argv[3] !== '--child') {
-  // Workers inherit this actual production override loader through execArgv.
   execFileSync(process.execPath, ['--import', join(files, 'runtime/ios/guest/overrides.mjs'),
     '--import', join(files, 'runtime/ohos/process/node-worker-preload.mjs'),
     fileURLToPath(import.meta.url), files, '--child'], { stdio: 'inherit', timeout: 30000 });
@@ -35,7 +31,6 @@ if (process.argv[3] !== '--child') {
       available: false, enforcement: 'partial', python: 'unknown',
     }) });
     runtime = new VirtualSubprocessRuntime({ workspaceRoots: [workspace], temporaryRoot: temporary }, {
-      // Explicit production test seam: there are no Git messages in these cases.
       createOwnedGitServer: () => ({ handle: () => false, stop() {}, async finish() { resourceFinishes++; } }),
     });
     const policy = { mode: 'workspace-write', workspaceRoot: workspace };

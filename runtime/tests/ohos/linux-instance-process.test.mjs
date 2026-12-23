@@ -6,8 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The coordinator is outside O0 solely to create/kill independent processes and
-// malicious filesystem fixtures. Every owner actor verifies all O0 restrictions.
 const childPath = fileURLToPath(new URL('./linux-instance-child.mjs', import.meta.url));
 const preload = fileURLToPath(new URL('../../ohos/sim/preload.mjs', import.meta.url));
 function actor(mode, directory, admissionResult) {
@@ -110,7 +108,6 @@ test('重新安装 Linux: a real cross-process flock holder blocks discard; afte
   assert.equal(JSON.parse(await readFile(join(f.root, 'fresh.json'), 'utf8')).downloads, 1, 'after discard the next owner installs afresh');
 });
 
-// Links are planted by this coordinator: an OHOS process (the strict actor) cannot create them.
 async function discardActor(f, name) {
   const path = join(f.root, name + '.json'), actor = f.start('discard', path);
   assert.deepEqual(await actor.exited, { code: 0, signal: null }); return JSON.parse(await readFile(path, 'utf8'));

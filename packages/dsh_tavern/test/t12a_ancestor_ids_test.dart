@@ -3,8 +3,6 @@ import 'package:dsh_tavern/src/store/chat_store.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Identity membership intentionally does not decode message documents. Full
-// history and source/leaf reads retain their existing decoding obligations.
 void main() {
   late Database database;
   late ChatStore store;
@@ -98,7 +96,6 @@ void main() {
     final before = _rows(database);
     expect(() => store.ancestorIds(first, 'foreign'), throwsStateError);
     expect(_rows(database), before);
-    // Physical foreign keys are global; ancestry must also check chat_id.
     database.execute("UPDATE nodes SET parent_id = 'foreign' WHERE id = 'local'");
     final corrupt = _rows(database);
     expect(() => store.ancestorIds(first, 'local'), throwsStateError);

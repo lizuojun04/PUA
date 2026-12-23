@@ -6,8 +6,6 @@ import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:dsh_tavern/src/llm/tool_calls.dart';
 import 'package:test/test.dart';
 
-// Actual loopback HTTP and the production SSE/UTF-8 decoder. No API account,
-// mock ModelDelta producer, model execution or additional tool round trip.
 void main() {
   test('loopback SSE keeps text reasoning and usage separate from interleaved Unicode tools', () async {
     await _withLoopback(
@@ -386,8 +384,6 @@ void main() {
           final events = await h.generate();
           expect(events.whereType<ModelFinished>().single.reason, reason);
           expect(_collect(events).calls.single.valid, isTrue);
-          // The engine must use this reason and the actual sent tools to decide
-          // eligibility; the transport never executes a structurally valid call.
           expect(h.requestCount, 1);
         },
       );
@@ -435,12 +431,7 @@ Future<void> _sse(
   }
   try {
     await request.response.close();
-  } on SocketException {
-    // The client legitimately stops reading on [DONE], before HTTP EOF.
-  } on HttpException {
-    // All intended bytes were supplied; response assertions still verify
-    // their delivery. Closing the peer here must not fail fixture cleanup.
-  }
+  } on SocketException catch (_) {} on HttpException catch (_) {}
 }
 
 Future<void> _json(HttpRequest request, Map<String, Object?> body) async {
@@ -507,7 +498,6 @@ class _Loopback {
       try {
         await request.response.close();
       } catch (_) {
-        // The deliberately canceled request may already have closed its peer.
       }
     }
   }

@@ -1,6 +1,3 @@
-// The forum pages with a fake API: browsing, paging, likes, replies, the
-// composer's attachments, share-code cards and the app links.
-
 import 'dart:async';
 
 import 'package:dsh_app/forum/discourse_client.dart';
@@ -27,7 +24,6 @@ Future<void> pumpPage(WidgetTester tester, Widget home, List<Override> overrides
   await settle(tester);
 }
 
-/// Answers `Clipboard.getData` with [text].
 void mockClipboard(WidgetTester tester, String? text) {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
     if (call.method == 'Clipboard.getData') return text == null ? null : {'text': text};
@@ -68,8 +64,6 @@ void main() {
       await settle(tester);
       expect(api.calls, contains('topics:category2:0'));
       expect(find.text('只在插件分类里'), findsOneWidget);
-      // 「未分类」-like categories and read-only ones still show as capsules;
-      // only the uncategorized one is hidden (parsing test).
       expect(find.text('公告'), findsWidgets);
     });
 
@@ -320,7 +314,6 @@ void main() {
   });
 }
 
-/// Holds each reply until its entry in [held] completes.
 class _HeldReplyApi extends FakeForumApi {
   _HeldReplyApi() : super(signedIn: true);
 

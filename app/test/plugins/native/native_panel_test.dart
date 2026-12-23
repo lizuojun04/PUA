@@ -1,9 +1,3 @@
-// Native panels in the seats: a package that declares one shows it in
-// 对话详情's 「插件」 tab and in 全部功能 instead of its web entry (ui.json can
-// still ask for the web); the panel reads its view, follows the stream from
-// that revision, and its controls go back to the plugin with the action
-// name and value; `patch` and `stale` land on it.
-
 import 'package:dsh_app/plugins/native/native_model.dart';
 import 'package:dsh_app/plugins/seams/seams.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -34,7 +28,6 @@ const _usage = NativePanel(
 
 const _seat = SeatContext(host: HostRef.local, sessionId: 's1', placement: SeatPlacement.page);
 
-/// The usage panel's view: a bound metric and a refresh button.
 const _view = {
   'type': 'stack',
   'children': [
@@ -154,14 +147,12 @@ void main() {
       ),
     );
     await pumpFrames(tester);
-    // Two occupants (the native panel and another plugin's web tab): a list.
     expect(find.text('用量'), findsOneWidget);
     await tester.tap(find.text('用量'));
     await pumpFrames(tester);
     expect(find.byType(PluginSeatPage), findsOneWidget);
     expect(find.byType(PluginFrame), findsOneWidget);
     expect(find.text('¥0.42'), findsOneWidget);
-    // The frame names the plugin.
     expect(tester.widget<PluginFrame>(find.byType(PluginFrame)).pluginName, '用量');
   });
 
@@ -207,7 +198,6 @@ void main() {
     expect(find.text('¥0.00'), findsOneWidget, reason: 'patch lands on the panel');
     expect(find.text('已清零'), findsOneWidget);
 
-    // The plugin's view changed: read again.
     bridge.views['pua-example-usage/usage'] = const DshGoView(
       pkg: 'pua-example-usage',
       id: 'usage',
@@ -254,8 +244,6 @@ void main() {
     final entry = [for (final s in sections) ...s.items].where((i) => i.id.startsWith('plugin-panel:')).single;
     expect(entry.title, '用量');
     expect(entry.native, isNotNull, reason: 'a native page, not the web');
-    // The panel's own icon; the plugin's name says the same as the title, so
-    // the card just says it is a plugin panel — never the package name.
     expect(entry.icon, AppIcons.chart);
     expect(entry.summary, '插件面板');
   });
@@ -330,7 +318,6 @@ void main() {
       ),
     );
     await pumpFrames(tester);
-    // Only the native panel occupies the tab: it fills it.
     expect(find.byType(PluginFrame), findsOneWidget);
     expect(find.text('用量'), findsOneWidget, reason: 'the signature, not a group title over it');
   });

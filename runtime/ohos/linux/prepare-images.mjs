@@ -28,8 +28,6 @@ function checking(bytes, sha, progress = () => {}) {
   });
 }
 
-// HAP-build-time seeds are plain gzip-compressed disk files. No tar extraction,
-// links, executable tools or guest code run in the App's host filesystem.
 export async function prepareLinuxImages({ directory, bootstrap, empty, archive, signal, onProgress = () => {} }) {
   if (!isAbsolute(directory) || [bootstrap, empty, archive].some(item =>
     !item || !isAbsolute(item.path) || !valid(item.bytes, item.sha256)) ||
@@ -53,8 +51,6 @@ export async function prepareLinuxImages({ directory, bootstrap, empty, archive,
     try { await block.truncate(Math.ceil(archive.bytes / 512) * 512); }
     finally { await block.close(); }
     signal?.throwIfAborted();
-    // Ownership passes to the caller, which must retain it while the VM uses
-    // these files. Prepared images are not an installed environment or READY.
     return { state: 'prepared-images', directory: staging, ...paths };
   } catch (cause) {
     await rm(staging, { recursive: true, force: true });

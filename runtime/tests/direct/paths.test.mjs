@@ -1,4 +1,3 @@
-// Actual LocalFileSystem and ESM resolution, through the generated direct Node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,5 +1,3 @@
-// Production page registration with modeled Cordis/WebServer lifetimes.
-// Missing APIs are controlled in a Node VM; this is not a WebView run.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';

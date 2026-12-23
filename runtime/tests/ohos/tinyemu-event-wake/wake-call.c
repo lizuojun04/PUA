@@ -1,6 +1,3 @@
-/* Actual TinyEMU entry/guest instructions/socket waits. The only injections
- * are explicit syscall faults/barriers, never a replacement VM or state model.
- * pthread_timedjoin_np is a HOST TEST watchdog, not a target dependency. */
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -18,8 +15,6 @@
 #include <unistd.h>
 #include "temu_embed.h"
 
-/* Product assert failures still use its real fatal boundary. Give fixture
- * assertions their own diagnostics instead of the product's _exit(127). */
 #undef assert
 #define assert(condition) do { if (!(condition)) { \
     fprintf(stderr, "fixture assertion at %s:%d: %s\n", __FILE__, __LINE__, #condition); \
@@ -99,7 +94,6 @@ static int stopping(void *opaque)
 {
     (void)opaque;
     int value = atomic_load(&stop_flag);
-    /* A legal nonblocking callback need not preserve errno. */
     if (is("select-eintr") || is("select-fail") || is("select-fail-stop") || is("output-eintr") || is("output-fail") || is("output-fail-stop")) errno = EDOM;
     return value;
 }
@@ -138,9 +132,6 @@ static int invalid_inputs(void)
     assert(socketpair(AF_UNIX, SOCK_DGRAM, 0, bad) == 0);
     assert(temu_embed_run_controlled_wake(config, input[0], output[0], bad[0], initialized, stopping, NULL) == -1); count++;
     close(bad[0]); close(bad[1]);
-    /* This host forbids standalone AF_UNIX socket(), although socketpair is
-     * available. Use an explicitly unconnected INET descriptor as invalid
-     * input; do not claim to have exercised a standalone UNIX socket here. */
     bad[0] = socket(AF_INET, SOCK_STREAM, 0); assert(bad[0] >= 0);
     assert(temu_embed_run_controlled_wake(config, input[0], output[0], bad[0], initialized, stopping, NULL) == -1); count++;
     close(bad[0]);

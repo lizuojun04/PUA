@@ -4,11 +4,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-// Trusted adapter only: attach consumes parent-issued one-use task ticket.
-// These handles are never numbers/pointers sent to the guest. A VM-side bounded
-// FID table owns them. All calls on a handle must serialize against its clunk.
-// Each handle pins the admission lease. retire(ticket) must precede dispatch
-// stop, request join/drain and final clunk; false is retained resource debt.
 DSH_WORKSPACE_API void* dsh_workspace_fid_attach(const char* ticket);
 DSH_WORKSPACE_API void* dsh_workspace_fid_clone(void* fid);
 DSH_WORKSPACE_API void* dsh_workspace_fid_walk(void* fid,const char* name);

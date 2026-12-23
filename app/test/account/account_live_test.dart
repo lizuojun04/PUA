@@ -1,17 +1,4 @@
-// Live check of the account flow against a real `dsh web` (DSH 0.2.1-rc.2).
-// Skipped unless DSH_LIVE_LAUNCH_URL is set; plain `test`s (no widget binding),
-// so dart:io HTTP reaches the Host for real.
-//
 //   DSH_LIVE_LAUNCH_URL='http://127.0.0.1:38433/?token=…' DSH_LIVE_MODE=mock \
-//     flutter test test/account/account_live_test.dart
-//
-// mode=mock  the Host's deepseek-account row points at a loopback mock Platform:
-//            the "browser" follows the authorization redirects through the Host's
-//            /oauth/callback, so the whole sign-in, profile, wallets, models and
-//            sign-out run end to end.
-// mode=real  default platform.deepseek.com: runs up to the real authorization
-//            URL, probes the callback route with a bogus state, then cancels.
-//            Never completes a sign-in.
 
 import 'dart:async';
 import 'dart:io';
@@ -24,14 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 final _launch = Platform.environment['DSH_LIVE_LAUNCH_URL'];
 final _mode = Platform.environment['DSH_LIVE_MODE'] ?? 'real';
 
-/// Stands in for the Custom Tab: GET the page and follow redirects like a browser.
 class _RedirectFollowingBrowser implements AccountBrowser {
   final opened = <Uri>[];
   final landed = <Uri>[];
   final _visits = <Future<void>>[];
   bool follow = true;
 
-  /// Completes when every opened page finished loading.
   Future<void> get settled => Future.wait(_visits);
 
   @override
@@ -103,7 +88,6 @@ void main() {
 
       var initial = await _until(container, (s) => s.phase != AccountPhase.unknown, (s) => s);
       if (initial.signedIn) {
-        // Left over from an earlier run.
         await account.signOut();
         initial = container.read(accountProvider);
       }
@@ -129,8 +113,6 @@ void main() {
 
       if (_mode == 'real') {
         expect(browser.opened, hasLength(1));
-        // The callback route is registered while waiting; a bogus state is refused
-        // without cookie auth and leaves the attempt alone.
         final http = HttpClient();
         final probe = await (await http.getUrl(Uri.parse('$origin/oauth/callback?code=x&state=bogus'))).close();
         await probe.drain<void>();
@@ -169,7 +151,6 @@ void main() {
       print('bonus: ${balance.bonus.map((w) => '${w.currency} ${w.balance} -> ${formatWalletAmount(w.balance)}')}');
       expect(balance.bonus, isNotEmpty);
 
-      // initializeDefaultModel runs right after success; give it a moment.
       await Future<void>.delayed(const Duration(milliseconds: 500));
       final catalog = await client.listModels();
       final accountModels = catalog.models.where((m) => m.provider == 'deepseek-account').map((m) => m.id).toList();

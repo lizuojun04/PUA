@@ -1,4 +1,3 @@
-// Host fake backend only. No NDK, pixel decoding, or attachment persistence.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { isAbsolute } from 'node:path';
@@ -84,7 +83,6 @@ if (!isMainThread) {
     assert.equal(after.releasedOutputs - before.releasedOutputs, 2);
     assert.equal(after.overlaps, 0);
     assert.equal(after.active, 0);
-    // Returned copies remain valid after backend buffers and frame are closed.
     assert.equal(a.data.toString('ascii', 0, 4), 'FAKE');
     assert.equal(b.data.toString('ascii', 0, 4), 'FAKE');
   });
@@ -116,8 +114,6 @@ if (!isMainThread) {
       assert.equal(codec.fixtureStats().active, 1, 'fixture must observe running work before termination');
       const stopped = worker.terminate();
       await turn();
-      // Record, rather than require, Node's hook-vs-work ordering. A runtime
-      // may start cleanup before or after the native call has drained.
       t.diagnostic(JSON.stringify({ phase: 'before-native-release', stats: codec.fixtureStats() }));
       codec.fixtureHoldEncodes(false);
       await stopped;

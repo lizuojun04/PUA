@@ -8,7 +8,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Fit the requested raster within both limits without stretching a tall page. */
 internal fun pdfPageBitmapSize(pageWidth: Int, pageHeight: Int, requestedWidth: Int): Pair<Int, Int> {
     val width = requestedWidth.coerceIn(64, 2400)
     val height = width.toLong() * pageHeight / pageWidth.coerceAtLeast(1)
@@ -16,11 +15,6 @@ internal fun pdfPageBitmapSize(pageWidth: Int, pageHeight: Int, requestedWidth: 
     return (4800L * pageWidth / pageHeight).toInt().coerceAtLeast(1) to 4800
 }
 
-/**
- * In-app PDF preview pages (the official Web client previews PDFs in its
- * sidebar). One document stays open at a time; [PdfRenderer] is not
- * thread-safe, so every call runs on one worker thread.
- */
 class PdfPages {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "dsh-pdf").apply { isDaemon = true } }
     private var path: String? = null
@@ -31,7 +25,6 @@ class PdfPages {
         worker.execute { done(runCatching { work() }) }
     }
 
-    /** Page sizes in PDF points: `[{width, height}, …]`. */
     fun info(path: String): List<Map<String, Int>> {
         val doc = open(path)
         return (0 until doc.pageCount).map { i ->
@@ -39,7 +32,6 @@ class PdfPages {
         }
     }
 
-    /** Page [index] as PNG, fitting the requested [width] and raster limits, on white. */
     fun render(path: String, index: Int, width: Int): ByteArray {
         val doc = open(path)
         doc.openPage(index).use { page ->

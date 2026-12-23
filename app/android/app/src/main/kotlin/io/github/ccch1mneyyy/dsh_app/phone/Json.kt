@@ -1,11 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-/**
- * Minimal JSON for the phone bridge (MCP framing, guest config, policies). Plain Kotlin so the
- * protocol code runs on the JVM tests too; Android's org.json differs in small ways we don't want
- * on the wire. Objects parse to [LinkedHashMap] (key order kept), arrays to [List], integers that
- * fit to [Long], other numbers to [Double].
- */
 object Json {
     class JsonException(message: String) : Exception(message)
 
@@ -18,9 +12,6 @@ object Json {
         return v
     }
 
-    /** Bounded internal documents only. The caller must decode bytes with UTF-8 REPORT.
-     * Root value is depth 0; each object value/array item adds 1 (including empty containers).
-     * Decimal/exponent numbers remain Double; callers requiring integers must require Long. */
     internal fun parseStrict(text: String, maxDepth: Int = 8): Any? {
         require(maxDepth in 0..64)
         val p = Parser(text, strict = true, maxDepth = maxDepth)

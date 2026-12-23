@@ -50,8 +50,6 @@ class _Downloads extends DshCarrier {
   Future<void> close() async {}
 }
 
-// Observe the real action, including failures before it reaches native.
-// No download, cache, FilesChannel or error handling is replaced.
 class _ObservedFiles extends ArtifactFiles {
   _ObservedFiles({required HostConnection connection, required Directory cache})
     : super(connection: connection, channel: const FilesChannel(), cacheRoot: () async => cache);
@@ -68,7 +66,7 @@ class _ObservedFiles extends ArtifactFiles {
       return await super.saveToDownloads(sessionId, artifact, onProgress: onProgress);
     } catch (error) {
       errors[index] = error;
-      rethrow; // ArtifactTile._run remains the owner of the action error.
+      rethrow;
     } finally {
       terminal[index].complete();
     }
@@ -99,8 +97,6 @@ void main() {
     late List<Completer<Map<String, Object?>>> nativeEntered;
     late List<Completer<void>> nativeRelease;
     late List<Completer<void>> nativeFinished;
-    // Async completers retain their creation zone. All real-IO boundaries and
-    // the client owning stream-close futures must be created in the real zone.
     await tester.runAsync(() async {
       downloads = _Downloads();
       client = DshClient.withCarrier(downloads);
@@ -145,8 +141,6 @@ void main() {
       expect(find.byType(ArtifactTile), findsNWidgets(2));
 
       for (var index = 0; index < 2; index++) {
-        // Create the menu/action continuation in the real async zone so its
-        // materialize call can perform actual file IO without polling sleeps.
         final tile = find.byWidgetPredicate(
           (widget) => widget is ArtifactTile && widget.artifact.path == _artifacts[index].path,
         );
@@ -155,7 +149,6 @@ void main() {
         expect(menu, findsOneWidget);
         await tester.runAsync(() => tester.tap(menu));
         await tester.pump();
-        // Virtual animation time only; the first tile may already be spinning.
         await tester.pump(const Duration(seconds: 1));
         await tester.runAsync(() => tester.tap(find.text('存到「下载」')));
         await tester.pump();
@@ -173,7 +166,6 @@ void main() {
         final first = await files.beforeTerminal(0, nativeEntered[0].future);
         expect(await File(first['path']! as String).readAsString(), 'file-0');
         expect(nativeFinished[0].isCompleted, isFalse);
-        // No UI action occurs after A enters native. B was already downloading.
         downloads.release[1].complete();
         final second = await files.beforeTerminal(1, nativeEntered[1].future);
         expect(await File(second['path']! as String).readAsString(), 'file-1');
@@ -182,13 +174,10 @@ void main() {
         expect(first['path'], isNot(second['path']));
       });
     } finally {
-      // Release all gates even if an assertion fails. Widget _run owns action
-      // errors; these gates only hold successful Host/native responses.
       await tester.runAsync(() async {
         for (final gate in [...downloads.release, ...nativeRelease]) {
           if (!gate.isCompleted) gate.complete();
         }
-        // Join actual actions, including materialize failures before native.
         await Future.wait([for (final index in files.started) files.terminal[index].future]);
         await Future.wait([
           for (var index = 0; index < 2; index++)

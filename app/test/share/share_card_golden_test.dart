@@ -1,13 +1,3 @@
-// Goldens of the share card itself at its export size (390 logical wide):
-// a reply with code / table / maths in every template, a file,
-// a plugin (also with its own landing link, too long for
-// a QR code), cards with pictures (a prompt's attachments, a
-// reply's own, too many for the grid, ones that cannot be had), a
-// chat-style long image of several exchanges, and the accent colour.
-// Shadows are drawn soft, as the export on a phone draws them.
-//
-//   flutter test --update-goldens test/share/share_card_golden_test.dart
-
 import 'package:dsh_app/ui/share/qr_code.dart';
 import 'package:dsh_app/ui/share/share_card.dart';
 import 'package:dsh_app/ui/share/share_content.dart';

@@ -210,8 +210,6 @@ void main() {
     revision: revision,
   );
 
-  // Regression from the independent R1 review: newer credential-only work
-  // still uses the visible old schema while full refresh is awaiting new refs.
   test('full refresh retains new refs when old visible refs start a later credential-only read', () async {
     final host = HeldCredentialHost();
     final container = await start(host);

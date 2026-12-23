@@ -1,7 +1,5 @@
 part of 'workshop_page_samples.dart';
 
-/// Access and publisher are captured from one container/session. Login and
-/// consent are Access facts, not invented publisher phases.
 class WorkshopPublishSample {
   const WorkshopPublishSample({required this.access, required this.publish});
   final WorkshopAccessState access;
@@ -99,9 +97,6 @@ Future<WorkshopPublishSample> publishReadyEnglish() => _publishReady(WorkshopSam
 Future<void> _pendingUnsentSample(PublishHarness harness) async {
   await _prepareSample(harness, source: const WorkshopPublishSource(
     kind: 'pet', localId: 'user-moon', name: '月白'));
-  // The production Client supplies this marker only before entering POST.
-  // This sample injects that contract into the real notifier; it does not
-  // itself execute the Client's transport or its separate regression tests.
   harness.client.creating = (_) async => throw const WorkshopException(
     'workshop_upload_disabled', mutationNotSent: true);
   await harness.controller.submit();
@@ -189,8 +184,6 @@ Future<WorkshopPublishSample> publishRightsRequired() => _publishInvalid(worksho
 Future<WorkshopPublishSample> publishPrepareFailed() async {
   final harness = PublishHarness();
   harness.drafts.beforeReturn = (probe) async {
-    // As with the production prepare seam, a throwing producer owns its own
-    // incomplete draft; the controller never received that lease.
     await probe.draft.dispose();
     throw const WorkshopException('workshop_no_space');
   };
@@ -288,8 +281,6 @@ Future<WorkshopPublishSample> _publishRecovered({bool knownResult = false,
         status: WorkshopSubmissionStatus.approved);
       current.client.uploading = (_) async => throw StateError('Known result must not borrow an archive');
     } else if (missingArchive) {
-      // This is the production archive-read error at its existing client seam.
-      // No real file is created or deliberately corrupted by a page sample.
       current.client.uploading = (_) async => throw const WorkshopException('workshop_storage');
     } else if (uploadsDisabled) {
       current.client.value = WorkshopCapabilities.fromJson(workshopCaps(account: authAccount.toString(), uploads: false));

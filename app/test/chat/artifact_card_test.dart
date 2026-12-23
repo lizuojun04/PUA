@@ -1,8 +1,3 @@
-// The artifact card's actions reach Android through platform channels
-// (`dsh/files` for open / save, share_plus for share), mocked here; and a
-// remote Host's file is downloaded once into the cache, again on a new
-// version.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -29,13 +24,11 @@ import 'support/harness.dart';
 const _files = MethodChannel('dsh/files');
 const _share = MethodChannel('dev.fluttercommunity.plus/share');
 
-/// Records `dsh/files` and share calls; answers like the Kotlin side would.
 class _Android {
   final calls = <MethodCall>[];
   final shares = <MethodCall>[];
   Object? openError;
 
-  /// What 'saveToDownloads' answers, when not Android's own: HarmonyOS's URI.
   String? savedAt;
   Object? saveError;
   Future<void>? saveGate;
@@ -118,7 +111,6 @@ Future<void> _menuAction(WidgetTester tester, String label, {int row = 0}) async
   await tester.pumpAndSettle();
 }
 
-/// workspaceFiles/stat + readBytes over a non-HTTP carrier.
 class _RemoteCarrier extends DshCarrier {
   _RemoteCarrier(this.content);
 
@@ -126,7 +118,6 @@ class _RemoteCarrier extends DshCarrier {
   String version = 'v1';
   final calls = <String>[];
 
-  /// Completes `officeKit/render` (null: answers at once).
   Completer<void>? converting;
 
   @override
@@ -189,7 +180,6 @@ void main() {
     await _menuAction(tester, '用其他应用打开');
     expect(android.last('open')['chooser'], isTrue);
 
-    // 分享: the share panel, whose 文件 sends the file itself.
     await _menuAction(tester, '分享');
     expect(find.byType(SharePanel), findsOneWidget);
     expect(find.byKey(const ValueKey('share-to-link')), findsNothing, reason: 'links are for conversations');
@@ -222,7 +212,6 @@ void main() {
       'mime': 'application/pdf',
     });
     expect(find.text('已存到 下载/PUA/report.pdf'), findsOneWidget);
-    // Success feedback stays five seconds, then the description is back.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.text('2026 Q3 销售汇总'), findsOneWidget);
@@ -540,7 +529,6 @@ void main() {
     expect(find.text('用手机上的应用打开'), findsOneWidget);
 
     carrier.converting!.complete();
-    // The PDF is written to the cache with real file IO; under a loaded full run that can take a while.
     for (var i = 0; i < 100 && !android.methods.contains('pdfInfo'); i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();

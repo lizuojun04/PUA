@@ -1,4 +1,3 @@
-// Runs image-main.mjs on the prepared framework in the Simulator, and reports what it says.
 import { spawn } from 'node:child_process';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -14,7 +13,6 @@ const root = realpathSync(work);
 const runtime = resolve(values.runtime);
 const preload = join(root, 'runtime/ohos/preload.mjs');
 mkdirSync(dirname(preload), { recursive: true, mode: 0o700 });
-// The one part of the real preload the store needs: it won't write a file without the publisher.
 const publication = pathToFileURL(join(runtime, 'runtime/ohos/publication/preload.mjs')).href;
 writeFileSync(preload, `await import(${JSON.stringify(publication)});\n`, { mode: 0o600 });
 const home = join(root, 'home');

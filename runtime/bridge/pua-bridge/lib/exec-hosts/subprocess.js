@@ -10,7 +10,6 @@ const codes = new Set(['EXEC_HOST_APP_OFFLINE', 'EXEC_HOST_SSH_CONNECT_FAILED',
   'EXEC_HOST_SSH_AUTH_FAILED', 'EXEC_HOST_SSH_HOST_KEY_UNTRUSTED',
   'EXEC_HOST_SSH_HOST_KEY_CHANGED', 'EXEC_HOST_SSH_CHANNEL_CLOSED', 'EXEC_HOST_SSH_HOST_REMOVED']);
 
-// Neither the saved id nor any hostname becomes part of a remote shell command.
 export const appSshAlias = id => `app-${createHash('sha256').update(id).digest('hex')}`;
 
 function completeUtf8End(bytes) {
@@ -49,14 +48,6 @@ function metadataChannel(text) {
     close() { stdout.destroy(); stderr.destroy(); } };
 }
 
-/**
- * The official SSH plugin's subprocess seam, isolated to one App-owned host.
- * -G reads public host metadata and -F reads the existence of the App's saved
- * pin. They do not inspect or write an OpenSSH known_hosts file. Every -T
- * command is sent verbatim to the App, whose SSH handshake verifies that pin.
- * This provider never scans a key, accepts a new key, or starts a local process.
- * Its observable range is an App SSH channel, not remote descendant processes.
- */
 export function createAppSshSubprocessPlugin(SubprocessRuntime, { host, broker, ErrorType, isCurrent }) {
   const alias = appSshAlias(host.id);
   const safe = error => {
@@ -97,8 +88,6 @@ export function createAppSshSubprocessPlugin(SubprocessRuntime, { host, broker, 
           if (!/^SHA256:[A-Za-z0-9+/]{43}=?$/.test(host.hostKeyFingerprint ?? '')) {
             throw failure('EXEC_HOST_SSH_HOST_KEY_UNTRUSTED');
           }
-          // isKnownHost asks only whether a pinned record exists. Actual key
-          // bytes stay in the App and are checked on each SSH connection.
           return metadataChannel('App-owned SSH host-key pin is present.\n');
         };
       }
@@ -199,14 +188,10 @@ export function createAppSshSubprocessPlugin(SubprocessRuntime, { host, broker, 
           source.pipe(sinks[name]);
           return finished(source);
         });
-        // Observe failures immediately, including when the App disappears
-        // before it can prove that a cancelled open has finished remotely.
         const drained = Promise.all(drains); drained.catch(() => {});
         if (input === 'ignore') value.stdin.end();
         const outcome = await value.done;
         await drained;
-        // SSH omits SIG; the official subprocess contract uses Node names.
-        // Extension signals cannot be represented by that public contract.
         const signal = outcome.signal === null ? null
           : outcome.signal.startsWith('SIG') ? outcome.signal : `SIG${outcome.signal}`;
         return { exitCode: outcome.exitCode,
@@ -232,9 +217,6 @@ export function createAppSshSubprocessPlugin(SubprocessRuntime, { host, broker, 
       this.closed = true;
       const handles = [...this.handles];
       for (const handle of handles) handle.terminate();
-      // A rejected broker open/done cannot establish remote quiescence.
-      // Keep that rejection observable through waitForExit; teardown only
-      // joins these local handles, while the broker owns its request cleanup.
       await Promise.allSettled(handles.map(handle => handle.done));
     }
   };

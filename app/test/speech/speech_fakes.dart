@@ -7,8 +7,6 @@ import 'package:dsh_app/speech/speech_out.dart';
 import 'package:dsh_app/speech/voice_cloud.dart';
 import 'package:flutter/services.dart';
 
-/// The native side, played by the test: records what was asked, plays back
-/// the events the test emits.
 class FakeAudio extends SpeechAudio {
   FakeAudio({this.start = CallStart.ok}) : super(const MethodChannel('test/speech'));
 
@@ -90,7 +88,6 @@ class FakeAudio extends SpeechAudio {
   Future<void> playing(bool on) async => calls.add('playing:$on');
 }
 
-/// DeepSeek, answering with the bytes of each text's UTF-8 (so order shows).
 class FakeDeepSeek implements DeepSeekSpeech {
   FakeDeepSeek({this.fail});
 
@@ -140,8 +137,6 @@ class FakeOut implements SpeechOut {
   void duck(bool on) => ducks.add(on);
   final _events = StreamController<SpeechOutEvent>.broadcast(sync: true);
 
-  // The real outputs' streams are asynchronous: an event raised while a
-  // listener handles another (stop() inside a callback) comes after it.
   bool _firing = false;
   final _later = <SpeechOutEvent>[];
 
@@ -213,7 +208,6 @@ class FakeCloud implements VoiceCloud {
   Object? fail;
   final heard = <Uint8List>[];
 
-  /// Answers once this completes, when set.
   Future<void>? wait;
 
   @override

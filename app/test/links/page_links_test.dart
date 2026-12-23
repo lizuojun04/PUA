@@ -1,7 +1,3 @@
-// `pua://open/<page>`: only pages from the fixed list open, pushed over the
-// home route; anything else gets the router's toast and nothing else happens,
-// and a page HarmonyOS doesn't have yet says that.
-
 import 'package:dsh_app/links/app_links.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/links/page_links.dart';
@@ -49,7 +45,6 @@ void main() {
         'pua://open:8080/engine',
         'pua://open/Engine',
         'pua://open/nope',
-        // 全部功能 entries that are actions, web pages or need a conversation.
         'pua://open/search',
         'pua://open/share-profile',
         'pua://open/cot-translation',
@@ -85,12 +80,11 @@ void main() {
   });
 
   test('every id the guide or a reply may already use still opens', () {
-    // The ids before the settings index (0.9.6): none may stop working.
     const before = {
-      'schedules', 'permission', 'agent-presets', 'models', 'subagent-settings', 'agent-loop', //
-      'shell-settings', 'web-search', 'plugins', 'plugin-inventory', 'cordis', 'agent-team', 'forum', //
-      'community', 'ds-bot', 'notifications', 'workspaces', 'general', 'account', 'remote', 'phone', //
-      'engine', 'diagnostics', 'settings', 'appearance', 'pets', 'shared-links', 'engine-settings', //
+      'schedules', 'permission', 'agent-presets', 'models', 'subagent-settings', 'agent-loop',
+      'shell-settings', 'web-search', 'plugins', 'plugin-inventory', 'cordis', 'agent-team', 'forum',
+      'community', 'ds-bot', 'notifications', 'workspaces', 'general', 'account', 'remote', 'phone',
+      'engine', 'diagnostics', 'settings', 'appearance', 'pets', 'shared-links', 'engine-settings',
       'all-features', 'background',
     };
     expect(pageLinkIds, containsAll(before));
@@ -122,7 +116,6 @@ void main() {
       links.dispose();
     });
 
-    // The real LinkHost wiring, with light pages and a fixed open conversation.
     Future<void> pumpHome(WidgetTester tester, {String? session = 's1'}) async {
       await tester.pumpWidget(
         ProviderScope(

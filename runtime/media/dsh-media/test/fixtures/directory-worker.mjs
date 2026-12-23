@@ -1,5 +1,3 @@
-// Separate-process probes. Built-in wrappers forward real filesystem calls;
-// only the explicit failure mode substitutes a sync error.
 import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { dirname } from 'node:path';

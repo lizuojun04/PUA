@@ -18,10 +18,8 @@ function once(text, marker, replacement) {
 }
 
 if (original.split('\nvoid main() {\n').length !== 2) throw new Error('Expected exactly one original main.');
-// Register after the original hooks, reusing their lazily initialized PNG.
 const firstTest = "  test('codec / intake breakdown (synchronous, off-engine)', () async {";
 let generated = once(original, firstTest, '  _registerChatReadProbes(() => card);\n\n' + firstTest);
-// Stopwatch, 1 ms Timer and gap formula stay unchanged. Printing is after cancellation.
 const printGap = "  // ignore: avoid_print\n  print('BENCHGAP ";
 const printUs = "  // ignore: avoid_print, prefer_interpolation_to_compose_strings\n" +
   "  print('BENCHUS ' + jsonEncode({'name': name, 'totalUs': sw.elapsedMicroseconds, 'gapUs': worst.inMicroseconds}));\n";

@@ -160,7 +160,6 @@ Future<_Json> _saved(T24Harness h, String chat) async {
   final files = await h.engine.exportChat(chat);
   final document = StChatDocument.decode(files.first.fileName, files.first.bytes);
   final saved = _map(_map(_map(document.messages.last['extra'])['dshgo'])['tavernState']);
-  // The document is deeply read-only; mutation fixtures need detached JSON.
   return _map(jsonDecode(jsonEncode(saved)));
 }
 

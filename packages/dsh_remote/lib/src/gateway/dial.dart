@@ -1,6 +1,3 @@
-// Reaching a computer: its addresses in turn, then a search of the local network when they
-// are all stale (docs/design/desktop.md).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -10,15 +7,12 @@ import 'channel.dart';
 import 'pair_link.dart';
 import 'session.dart';
 
-/// Opens the byte stream to one address; tests give it a stand-in.
 typedef GatewayConnector = Future<GatewayByteChannel> Function(String host, int port, Duration timeout);
 
-/// Looks for a computer by its key on the local network and gives the addresses that answered.
 typedef GatewayFinder = Future<List<String>> Function(String publicKey);
 
 const gatewayDiscoveryPort = 47115;
 
-/// What a computer is: who it is and where it was last seen.
 class GatewayTarget {
   const GatewayTarget({required this.key, this.addresses = const []});
 
@@ -46,9 +40,6 @@ class GatewayDialer {
   final GatewayConnector _connector;
   final GatewayFinder _finder;
 
-  /// A session with [target]. An answer from the computer itself (unknown, expired, a
-  /// different key) ends it; an unreachable address goes on to the next. [onAddress] is told
-  /// the address that worked.
   Future<GatewaySession> dial(GatewayTarget target, {String? pair, void Function(String address)? onAddress}) async {
     final tried = <String>{};
     Object? last;
@@ -70,8 +61,6 @@ class GatewayDialer {
         onAddress?.call(address);
         return session;
       } on GatewayException catch (error) {
-        // Another process on that address, or one that does not know us any more: not a
-        // matter of the road.
         if (const {'unknown', 'expired', 'version'}.contains(error.code)) rethrow;
         last = error;
       } on Object catch (error) {
@@ -83,7 +72,6 @@ class GatewayDialer {
     for (final address in target.addresses) {
       if (await through(address) case final session?) return session;
     }
-    // A secret is for one use: do not spend the rest of it on guesses.
     if (pair == null) {
       for (final address in await _finder(target.key).catchError((Object _) => const <String>[])) {
         if (await through(address) case final session?) return session;
@@ -93,8 +81,6 @@ class GatewayDialer {
   }
 }
 
-/// Broadcasts the question for [publicKey] and collects the answers for [wait]. An answer is only
-/// a hint; the handshake decides who it is.
 Future<List<String>> findOnLocalNetwork(
   String publicKey, {
   Duration wait = const Duration(seconds: 2),
@@ -104,7 +90,6 @@ Future<List<String>> findOnLocalNetwork(
   final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
   final hash = gatewayKeyHash(publicKey), found = <String>[];
   final listening = socket.listen((_) {
-    // Events do not come per datagram, and a write event may be the one that finds one waiting.
     for (var datagram = socket.receive(); datagram != null; datagram = socket.receive()) {
       final json = asMapOrEmpty(tryDecodeJson(utf8.decode(datagram.data, allowMalformed: true)));
       final answered = json['pua'] == 1 && json['here'] == hash, at = json['port'];
@@ -116,7 +101,6 @@ Future<List<String>> findOnLocalNetwork(
   });
   try {
     socket.broadcastEnabled = true;
-    // Datagrams get lost: ask twice.
     for (var ask = 0; ask < 2; ask++) {
       socket.send(gatewayFindRequest(publicKey), to ?? InternetAddress('255.255.255.255'), port);
       await Future<void>.delayed(wait ~/ 2);

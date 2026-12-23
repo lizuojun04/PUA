@@ -1,7 +1,3 @@
-// The search page and the drawer's search bar.
-//
-//   flutter test test/search
-
 import 'package:dsh_app/state/session_search.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/shell/session_search_page.dart';
@@ -38,7 +34,6 @@ Future<void> pumpPage(
   await tester.pump();
 }
 
-/// Lets the debounce run out and the fake Host answer.
 Future<void> settleSearch(WidgetTester tester) async {
   await tester.pump(SessionSearchController.debounce);
   await tester.pump();
@@ -84,7 +79,7 @@ void main() {
     expect(find.byType(SearchResultTile), findsNWidgets(3));
     expect(tileOf('修复登录按钮重复提交'), findsOneWidget);
     expect(tileOf('登录页加上记住密码'), findsOneWidget);
-    expect(find.text('已归档'), findsOneWidget); // the archived section
+    expect(find.text('已归档'), findsOneWidget);
     expect(find.text('正在搜索消息内容…'), findsOneWidget);
     expect(backend.calls, isEmpty);
 
@@ -93,7 +88,6 @@ void main() {
     expect(find.text('正在搜索消息内容…'), findsNothing);
     expect(find.byType(SearchResultTile), findsNWidgets(4));
     expect(tileOf('Retrofit 拦截器加 token 刷新'), findsOneWidget);
-    // The excerpt is re-windowed to show the match, and the match is highlighted.
     final excerpt = tester
         .widgetList<HighlightedText>(find.byType(HighlightedText))
         .firstWhere((t) => t.text.contains('跳回「登录」页'));
@@ -214,7 +208,6 @@ void main() {
     await settleSearch(tester);
     expect(find.text('没有相关对话'), findsOneWidget);
     expect(find.text('这台主机仅支持按标题搜索'), findsOneWidget);
-    // The next query doesn't ask again.
     await tester.enterText(find.byType(TextField), '深色');
     await settleSearch(tester);
     expect(backend.calls, ['webview 白屏']);
@@ -247,7 +240,6 @@ void main() {
     await tester.tap(tileOf('旧版登录接口迁移笔记'));
     await tester.pumpAndSettle();
     expect(find.text('已归档的对话需先恢复，才能打开'), findsOneWidget);
-    // Not connected in this test: the restore fails and says so.
     await tester.tap(find.text('恢复并打开'));
     await tester.pumpAndSettle();
     expect(find.text('没能恢复，稍后再试'), findsOneWidget);

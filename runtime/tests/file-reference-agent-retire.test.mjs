@@ -1,5 +1,3 @@
-// A first-party worktree policy reads Git layout after WorkingDirectory's active
-// check. Retiring the real Agent during that finite I/O must not restore its cache.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -45,11 +43,9 @@ async function fixture(t) {
   await install(WorkingDirectoryService, { defaultDirectory: cwd });
   await install(SandboxPolicyService);
   await install(SystemPrompt);
-  // This idle lifecycle never asks a model or a tool to execute.
   ctx.provide('llm', { prepareCall() { throw Error('unexpected model execution'); } });
   ctx.provide('tools', {});
   await install(AgentLoop, { maxParallelToolCalls: 1 });
-  // experimental-worktree installs this exact first-party policy in Service.init.
   await install(gitPolicy);
   await install(LocalFileReferenceService);
   const handle = await ctx.agents.create({ sessionId: 'file-reference-agent', meta: { cwd } });
@@ -59,7 +55,6 @@ async function fixture(t) {
 
 function pauseGitInspection(t, ctx) {
   const entered = Promise.withResolvers(), gate = Promise.withResolvers();
-  // The barrier is bounded even if setup/disposal fails; finally releases it too.
   const timer = setTimeout(() => {
     const error = Error('Git inspection barrier exceeded 5000 ms');
     entered.reject(error); gate.reject(error);

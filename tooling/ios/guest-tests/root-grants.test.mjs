@@ -1,5 +1,3 @@
-// Capability tests use synthetic ApprovalService answers. A fixture-owned FD
-// emulates native.rootIdentity; native Owner teardown is tested separately.
 import { createRootWriteGrants } from '../../../runtime/ios/guest/root-grants.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -147,7 +145,6 @@ for (const phase of ['approval', 'prepare', 'activate']) {
     }
     const replacement = lstatSync(f.root, { bigint: true });
     assert.notEqual(replacement.ino.toString(), f.identity.expectedRootInode);
-    // Revocation must not close an anchor still owned by a native coordinator.
     f.owner.close(); f.owner.close();
     assert.equal(fstatSync(f.fd, { bigint: true }).ino.toString(), f.identity.expectedRootInode);
   });

@@ -49,10 +49,7 @@ final class _AuthoringRenderTask implements TavernAuthoringTask<TavernAuthoringR
     }
     final completed = Completer<void>();
     final future = closing = completed.future;
-    // Cancellation may start close while render is still pending. Its error
-    // is observed here and then reported after the original render has ended.
     unawaited(future.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
-    // Install the close identity before invoking a re-entrant host method.
     unawaited(
       Future<void>.sync(current.close).then<void>(
         (_) {
@@ -90,8 +87,6 @@ final class _AuthoringRenderTask implements TavernAuthoringTask<TavernAuthoringR
       _stateJsonEqual(value.changeIds, request.changeIds);
 }
 
-/// The only live reader given to openPreview. Closing dependency admission
-/// drops its engine closure; sealed reads can only return the fixed cache.
 final class _AuthoringRenderReader implements TavernAuthoringCaptureReader {
   _AuthoringRenderReader(this.cancellation, this.candidates, this._read);
   final ModelCancellation cancellation;
@@ -153,8 +148,6 @@ final class _AuthoringRenderReader implements TavernAuthoringCaptureReader {
   }
 }
 
-/// The sole resource delivery boundary. Internal captured values are never
-/// handed out; each read and the final render frame receive their own view.
 TavernAuthoringCapturedResource _renderResourceView(
   _AuthoringCapturedResource resource,
   Map<String, Object?>? candidate,
@@ -210,8 +203,6 @@ extension _AuthoringRenders on TavernEngine {
       _authoringInvalid('Use valid render identities, selection and positive finite viewport dimensions.');
     }
     final task = _AuthoringRenderTask(request, cancellation: cancellation);
-    // Register before calling any host method, including synchronously
-    // re-entrant openPreview implementations.
     _operations.add(task.drained.future);
     _authoringPreviewCancellations.add(task.cancellation);
     unawaited(_driveAuthoringRender(task, host));
@@ -251,8 +242,6 @@ extension _AuthoringRenders on TavernEngine {
         reader: reader,
         draftTargets: [for (final source in draft.sources) source.target],
       );
-      // Never race this original Future against cancellation. A session
-      // delivered late still belongs to this owner and must be closed.
       task.session = await Future<TavernAuthoringPreviewSession>.sync(
         () => host.openPreview(capture, _AuthoringRenderToken(task.cancellation)),
       );
@@ -325,8 +314,6 @@ extension _AuthoringRenders on TavernEngine {
       }
     }
 
-    // close.error is not evidence that the domain stopped. Keep this failed
-    // operation in the engine gate, so backup/close cannot release its root.
     if (closeFailure != null) {
       task.drained.completeError(closeFailure, closeStack);
       task._result.completeError(closeFailure, closeStack);
@@ -338,8 +325,6 @@ extension _AuthoringRenders on TavernEngine {
         Error.throwWithStackTrace(failure, failureStack!);
       }
       final value = returned!;
-      // Check error identities too. No invalid or stale host result can become
-      // an image for a different request or newly edited draft.
       if (!task.owns(value)) {
         result = task.value(
           TavernAuthoringRenderStatus.superseded,

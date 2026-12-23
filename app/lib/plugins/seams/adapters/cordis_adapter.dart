@@ -1,7 +1,3 @@
-// `cordis` (plugin-seams.md §4.2): the list part of `tool.view.cordis` drawn
-// with the native Cordis rows; the plugin's interactive region stays an
-// island ([NativeCoverage.partial]).
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show CordisPlugin;
@@ -25,7 +21,6 @@ class CordisAdapter implements NativeSlotAdapter {
   @override
   Set<String> get slots => const {Slots.cordisView};
 
-  /// Always: the host's dynamic plugins are read natively.
   @override
   bool canRender(SlotOccupant o, PluginClientInfo info) => true;
 
@@ -36,8 +31,6 @@ class CordisAdapter implements NativeSlotAdapter {
   Widget build(BuildContext context, SeatContext seat, SlotOccupant o) =>
       CordisSeat(occupant: o, placement: seat.placement);
 
-  /// [plugin] is the one behind [o] (its plugin or one of its packages).
-  /// Keep bare IDs while requiring the dynamic owner and package key to agree.
   static bool matches(CordisPlugin plugin, SlotOccupant o) =>
       plugin.pluginId == o.cell ||
       plugin.pluginId == o.package ||
@@ -46,7 +39,6 @@ class CordisAdapter implements NativeSlotAdapter {
           plugin.packages.any((p) => o.cell == '${plugin.pluginId}.${p.packageId}'));
 }
 
-/// The Cordis rows of one occupant; nothing until the inventory names it.
 class CordisSeat extends ConsumerWidget {
   const CordisSeat({super.key, required this.occupant, required this.placement});
 

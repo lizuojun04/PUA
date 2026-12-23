@@ -12,7 +12,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Real Core, worker and safety boundary with contract fakes; no Android stubs or log parsing. */
 class PhoneSkillCoreTest {
     @Test fun scriptedKeyKeepsItsFreshChangedBaselineForLearning() {
         val scenario = PhoneDeviceBenchmarks.scenarios().single { it.id == "keyboard-obscures" }
@@ -118,7 +117,7 @@ class PhoneSkillCoreTest {
         Fixture().use { f ->
             f.approve = false; assertTrue(f.tap().isError)
             assertEquals(0, f.writes); assertTrue(f.snapshot().steps.isEmpty())
-            assertFalse(f.snapshot().userIntervened) // Ambiguous driver denial is not a person's choice.
+            assertFalse(f.snapshot().userIntervened)
             f.approve = true; assertFalse(f.tap().isError)
             val snapshot = f.snapshot()
             assertEquals(1, f.writes)
@@ -252,7 +251,6 @@ class PhoneSkillCoreTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val worker = SerialWorker("skill-timeout", clock::get) { false }
-        // Force one real Future timeout at a controlled clock; no sleeping or Android stubs.
         val original = object : ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>()) {
             override fun <T> newTaskFor(callable: Callable<T>): RunnableFuture<T> = object : FutureTask<T>(callable) {
                 override fun get(timeout: Long, unit: TimeUnit): T {
@@ -269,7 +267,7 @@ class PhoneSkillCoreTest {
             f.perform = {
                 entered.countDown()
                 while (release.count != 0L) {
-                    try { release.await() } catch (_: InterruptedException) { /* controlled late driver */ }
+                    try { release.await() } catch (_: InterruptedException) {   }
                 }
             }
             try {
@@ -372,7 +370,6 @@ class PhoneSkillCoreTest {
                     assertFalse(Json.write(persisted.script).contains(input))
                     assertFalse(persisted.body.contains(input))
 
-                    // Drive the actual run APIs; Android's task-end callback is outside this test.
                     assertTrue(runs.complete(owner, epoch, "completed"))
                     val drained = checkNotNull(runs.awaitFinish(key, epoch))
                     assertEquals(PhoneSkillOrigin(key.session, owner.taskId), drained.from)
@@ -387,7 +384,6 @@ class PhoneSkillCoreTest {
                     assertTrue(drained.replayOnly)
                     assertFalse(drained.hasNaturalUse)
                     assertNull(runs.awaitFinish(key, epoch))
-                    // One type is below the executable-route learning threshold.
                     assertFalse(drained.trace.canLearn)
                     val service = PhoneSkillService(runs, { true }, {}, { true }, { "Draft a procedure" }, {})
                     assertNull(service.engine(mapOf("op" to "finish", "draft" to true,
@@ -525,7 +521,6 @@ class PhoneSkillCoreTest {
                     assertEquals(0, worker.prepares.get())
                     assertEquals(0, worker.completions.get())
 
-                    // Task-end is driven through the real APIs; the Android task controller is outside this fixture.
                     assertTrue(runs.complete(trainingOwner, epoch, "completed"))
                     assertTrue(f.tasks.finish(trainingOwner.taskId))
                     val training = checkNotNull(runs.awaitFinish(trainingKey, epoch))
@@ -554,7 +549,6 @@ class PhoneSkillCoreTest {
                     assertTrue(source.list().drafts.isEmpty())
                     assertEquals(trainingCost, measurements(trainingDevice))
 
-                    // Only the prose response is controlled. Service supplies the script from the real run.
                     val document = PhoneSkillDocument("phone-generated-query", "Search catalog", "Open a search result",
                         "When searching the catalog", listOf(DeviceFrame.PACKAGE),
                         PhoneSkillDocument.englishHeadings.mapValues { "Enter the query, search, and open the result." }, true)
@@ -620,9 +614,9 @@ class PhoneSkillCoreTest {
                     assertEquals(PlanCondition.TextEquals(PlanSelector.Literal(viewId = queryId), newInput),
                         replayResult.steps.first().satisfiedExpect)
                     assertEquals(if (failedResult) null else detailExpected, replayResult.steps.last().satisfiedExpect)
-                    replayDevice.assertFinished() // DeviceTransition also checks the actual Type.text, not only the post-frame.
+                    replayDevice.assertFinished()
                     assertEquals(3, replayDevice.actions)
-                    assertEquals(2, nativeCalls) // Native plan calls, not provider/model round trips.
+                    assertEquals(2, nativeCalls)
                     assertEquals(listOf(0 to 3, 0 to 3), ranges)
                     assertEquals(preparedBefore + 1, worker.prepares.get())
                     assertEquals(settledBefore + 1, worker.completions.get())
@@ -638,7 +632,7 @@ class PhoneSkillCoreTest {
                     val replay = checkNotNull(runs.awaitFinish(replayKey, epoch))
                     assertNull(runs.awaitFinish(replayKey, epoch))
                     assertEquals(PhoneSkillOrigin(replayKey.session, replayOwner.taskId), replay.from)
-                    assertTrue(replay.trace.canLearn) // Three real actions: no-draft cannot be explained by an ineligible trace.
+                    assertTrue(replay.trace.canLearn)
                     assertTrue(replay.trace.canDraft)
                     assertEquals(expectedActions, replay.trace.steps.map { it.action })
                     assertTrue(replay.trace.steps.all { it.receipt == PhoneTaskTrace.Receipt.RETURNED_OK })
@@ -741,7 +735,6 @@ class PhoneSkillCoreTest {
                     ranges += start to end
                     runs.recordPlan(current, plan, result, start, end)
                 }
-                // Separate actual calls prevent the navigation step from learning a next-input postcondition.
                 for (action in actions) {
                     val output = f.core.call(PhoneToolCatalog.RUN, mapOf("steps" to listOf(action)), owner)
                     assertFalse(output.text, output.isError)
@@ -845,7 +838,7 @@ class PhoneSkillCoreTest {
             assertNull(f.finish(drained)["ticket"])
             assertEquals(beforeFinish,
                 listOf(f.device.actions.toLong(), f.device.screenReads.toLong(), f.clock.now, f.clock.waitMs))
-            assertEquals(2, f.calls.size) // Native plan calls, not model/provider round trips.
+            assertEquals(2, f.calls.size)
             val persisted = f.reopen().get(f.saved.document.name)
             val repaired = PhoneSkillScript.parse(checkNotNull(persisted.script))
             assertEquals(2, repaired.revision)
@@ -1067,7 +1060,7 @@ class PhoneSkillCoreTest {
             assertEquals(f.script.steps.take(1), repaired.steps.take(1))
             assertEquals(listOf("tap", "tap", "tap", "read"), repaired.bind(emptyMap()).steps.map { it.action.name })
             assertEquals(3, f.device.actions)
-            assertEquals(3, f.calls.size) // Native plans, not provider/model requests.
+            assertEquals(3, f.calls.size)
             assertEquals(f.saved.status.record("miss").record("ok"), saved.status)
             assertFalse(saved.status.needsRelearn)
             assertEquals(1, saved.history.size)
@@ -1227,9 +1220,8 @@ class PhoneSkillCoreTest {
             File(mirror, "foreign").writeText("keep")
             assertEquals(PlanOutcome.NOT_FOUND, f.invoke(mapOf("skill" to f.saved.document.name)).outcome)
             f.worker.drained()
-            // Native status publication precedes the derived mirror failure in Store.commit.
             assertEquals(listOf("miss"), f.reopen().get(f.saved.document.name).status.recent)
-            assertTrue(f.worker.failures.isEmpty()) // Ready reports accounting uncertainty, not a retry.
+            assertTrue(f.worker.failures.isEmpty())
             assertTrue(File(mirror, "foreign").delete())
             assertTrue(mirror.delete())
             assertEquals(PlanOutcome.DONE, f.invoke(mapOf("steps" to f.recovery)).outcome)
@@ -1271,7 +1263,7 @@ class PhoneSkillCoreTest {
             assertEquals(listOf(PhoneTaskTrace.Action.TAP, PhoneTaskTrace.Action.TAP_XY, PhoneTaskTrace.Action.TAP),
                 drained.trace.steps.map { it.action })
             assertEquals(1, f.coordinateDispatches.count { it is PhoneAction.TapXY })
-            assertEquals(listOf(false), f.coordinateAdmissions) // This fixture has no TaskDriver wrapper.
+            assertEquals(listOf(false), f.coordinateAdmissions)
             assertEquals(1, f.coordinateClaims)
             assertEquals(listOf(setOf(DeviceFrame.PACKAGE)), f.coordinateSourceChecks)
             val writes = f.fixture.core.log.toMaps(20).filter { it["tool"] == PhoneToolCatalog.TAP }.asReversed()
@@ -1391,7 +1383,7 @@ class PhoneSkillCoreTest {
             val display = "Saved: " + "x".repeat(52) + "…"
             assertEquals(listOf(PlanCondition.Exists(PlanSelector.Literal(text = display, role = "text")),
                 PlanCondition.Changed), actual.observedPostconditions)
-            assertTrue(actual.clippedSources.isEmpty()) // Search is ordinary; no dispatch witness can explain the after label.
+            assertTrue(actual.clippedSources.isEmpty())
             val counters = listOf(device.actions.toLong(), device.screenReads.toLong(), device.captureNodes, clock.waitMs, clock.now)
             println("POSTCONDITION_SOURCE actions_reads_nodes_wait_clock=$counters")
             assertTrue(runs.complete(owner, epoch, "completed"))
@@ -1613,7 +1605,7 @@ class PhoneSkillCoreTest {
                 assertEquals(expected, result.steps.first().satisfiedExpect)
                 assertEquals(PlanCondition.Exists(PlanSelector.Literal(viewId = detailId)),
                     result.steps.last().satisfiedExpect)
-                device.assertFinished() // The real dispatch also checks the unmodified Type.text.
+                device.assertFinished()
                 assertEquals(3, device.actions)
                 assertEquals(input, (calls.single().plan.steps.first().action as PlanAction.Type).text)
                 assertEquals(listOf(0 to 3), ranges)
@@ -1659,7 +1651,6 @@ class PhoneSkillCoreTest {
                 assertFalse(saved.body.contains(displayed))
                 assertEquals(cost, listOf(device.actions.toLong(), device.screenReads.toLong(), device.captureNodes,
                     clock.waitMs, clock.now))
-                // Reach acceptance and reopen before checking the privacy result; prose remains usable.
                 assertNull(saved.script)
                 assertNull(draft.script)
                 assertEquals(PhoneSkillScriptCompiler.Reason.PRIVATE_LITERAL, completed.plans.single().rejection)
@@ -1670,7 +1661,6 @@ class PhoneSkillCoreTest {
 
     private enum class TargetMatch { SAME, LABEL, REGION, VIEW_ID, UNANCHORED }
 
-    /** The device describes both executions. All results, tracing and scoring still come from Core. */
     private class RepairFixture(prefix: Boolean = true, prefixCount: Int = if (prefix) 1 else 0,
                                 private val targetMatch: TargetMatch = TargetMatch.SAME,
                                 registerRead: Boolean = true, coordinateNavigation: Boolean = false,
@@ -1763,8 +1753,6 @@ class PhoneSkillCoreTest {
         var coordinateClaims = 0
             private set
         val coordinateSourceChecks = mutableListOf<Set<String>>()
-        // Device contract only: Core must convert this target and apply its ordinary coordinate
-        // confirmation. The same simulated device supplies the resulting page and wait receipt.
         private val coordinateDevice = object : PhoneDriver by device {
             override fun resolveTarget(screenId: String, elementId: Int): Either<ActionResult, TargetInfo> =
                 super<PhoneDriver>.resolveTarget(screenId, elementId)
@@ -1800,7 +1788,6 @@ class PhoneSkillCoreTest {
                     if (!admitted) return ActionResult(false, "Fixture coordinate not admitted")
                     PhoneAction.Tap(action.screenId, element.id)
                 } else action
-                // The claim above is memory-only; device IO follows it and cannot claim twice.
                 return device.perform(deviceAction, allowed, null, actionSourcesAllowed)
             }
         }
@@ -1819,8 +1806,6 @@ class PhoneSkillCoreTest {
             fixture.repairTarget = runs::repairTarget
             fixture.onConfirm = {
                 if (ambiguousRecoveryRegion && fixture.confirmations == route.size - 1) {
-                    // This device event happens after the interpreter resolved its unique public
-                    // region and before the driver's real final target capture.
                     val next = frame(terminalLabel, regionLabel, duplicateRegion = true)
                     val formatted = ScreenFormat.format(ScreenInput("s0", DeviceFrame.LABEL, DeviceFrame.PACKAGE,
                         400, 800, false, next.windows))

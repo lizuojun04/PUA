@@ -1,6 +1,3 @@
-// Session deletion route: capability probing and the guarded mutation contract.
-// Pure unit test with an in-memory ctx; no engine, no user sessions.
-//   node --test runtime/tests/session-deletion-route.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -25,8 +22,6 @@ function harness({ active = [], maintenance = [], tasks = [], fail, scheduleOk =
         async delete(id, hooks) {
           calls.push(['delete', id]);
           if (fail) throw fail;
-          // Mirror the seam: target first plus its subagent descendants, then validate
-          // the whole tree, dispose leaves first, and delete leaves first.
           const nodes = Array.isArray(tree) ? [id, ...tree] : tree ? [id, 'child-1'] : [id];
           for (const node of nodes) if (await hooks.inspectTasks(node)) throw related();
           for (const node of nodes) await hooks.validate(node, { cascade: node !== id });
@@ -121,7 +116,6 @@ test('capability is false when the pinned seam is absent, and only GET is allowe
 test('capability is true only when every patched seam and the schedule backend are usable', async () => {
   assert.deepEqual((await harness().request('GET', CAP)).last, [200, { supported: true, version: 1 }]);
   assert.deepEqual((await harness({ scheduleOk: false }).request('GET', CAP)).last, [200, { supported: false, version: 1 }]);
-  // An engine seam from a previous protocol version is not mistaken for a usable one.
   assert.deepEqual((await harness({ seamVersion: 1 }).request('GET', CAP)).last, [200, { supported: false, version: 1 }]);
   const lifecycle = harness();
   delete lifecycle.services.agentLoop.dshGoDeletionVersion;
@@ -247,13 +241,10 @@ test('engine refusals map to stable codes without leaking host details', async (
 
 test('the capability probe awaits the seam instead of reporting a pending promise', async () => {
   const h = harness();
-  // A missing await would answer supported: true even for a missing seam, or
-  // throw for a present one; both show up as a non-object body or a rejection.
   const { last } = await h.request('GET', CAP);
   assert.deepEqual(last, [200, { supported: true, version: 1 }]);
 });
 
-// An unavailable new commit must not block cleanup of an already valid marker.
 test('known OH publication capability is read-only and does not preempt the seam retry path', async () => {
   const h = harness({ deletionSupported: false });
   assert.deepEqual((await h.request('GET', CAP)).last,
@@ -269,7 +260,6 @@ test('an OH seam without a support getter is not advertised as usable', async ()
   assert.deepEqual((await h.request('GET', CAP)).last,
     [200, { supported: process.platform !== 'openharmony', version: 1 }]);
   assert.deepEqual(h.calls, []);
-  // POST still delegates to the seam, so valid-marker cleanup is not preempted.
   assert.deepEqual((await h.request('POST', DEL, { body: '{"sessionId":"s1"}' })).last,
     [200, { deleted: true, sessionId: 's1' }]);
 });

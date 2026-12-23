@@ -1,7 +1,3 @@
-// The public picture of a workshop item (ui/workshop/workshop_widgets.dart):
-// where its address comes from, how each kind is drawn, and that a missing
-// or failed picture leaves the letter square and nothing else changes.
-
 import 'dart:io';
 
 import 'package:dsh_app/state/workshop_dependencies.dart';
@@ -17,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/workshop_page_samples.dart';
 import '../../workshop/support.dart';
 
-/// A client that knows its origin and is never asked for anything.
 WorkshopClient _client() => WorkshopClient(
   origin: workshopTestOrigin,
   cacheFile: File('${Directory.systemTemp.path}/workshop-preview-view-unused.json'),
@@ -39,7 +34,6 @@ Future<void> _pump(WidgetTester tester, Widget child, {WorkshopClient? client, b
       ),
     ),
   );
-  // The client arrives, then the test binding's HTTP answers 400 for the picture.
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }

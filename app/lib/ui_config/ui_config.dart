@@ -1,6 +1,3 @@
-// ui.json, the per-host declarative layout of the native screens
-// (docs/design/plugin-seams.md). Import this one file.
-
 export 'ui_config_icons.dart';
 export 'ui_config_ignores.dart';
 export 'ui_config_labels.dart';

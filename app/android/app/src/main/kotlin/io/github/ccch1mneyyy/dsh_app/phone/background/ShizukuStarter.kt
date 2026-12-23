@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
-// Shizuku binding, permission and status, through the Shizuku API (dev.rikka.shizuku).
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
@@ -27,13 +26,11 @@ class ShizukuStarter(
         const val PACKAGE = "moe.shizuku.privileged.api"
         private const val PERMISSION_REQUEST_CODE = 4601
 
-        /** 自动恢复无障碍's request, told apart from 不打扰模式's. */
         private const val GRANT_REQUEST_CODE = 4602
     }
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var channel: ShizukuChannel? = null
-    /** Stable failure stage for the latest connect attempt; null after a successful connect. */
     @Volatile var connectReasonCode: String? = null
         private set
     private val guard = Any()
@@ -41,7 +38,7 @@ class ShizukuStarter(
         val latch = CountDownLatch(1)
         var worker: Thread? = Thread.currentThread()
         var valid = true
-        var bound = false // main-thread bind was issued, even if the remote call failed
+        var bound = false
         var cleaning = false
         var cleanup: ShizukuCleanup? = null
         var bindFailure: String? = null
@@ -52,7 +49,6 @@ class ShizukuStarter(
     private var binding: Binding? = null
     @Volatile private var listenersAdded = false
 
-    // Refresh the service for every installed APK, not only manually remembered protocol bumps.
     @Suppress("DEPRECATION")
     private val serviceVersion by lazy { context.packageManager.getPackageInfo(context.packageName, 0).versionCode }
     private val args0: Shizuku.UserServiceArgs
@@ -68,7 +64,6 @@ class ShizukuStarter(
         running() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
-    // ShizukuProvider has already run Sui.init() before the Activity; isSui() only reads its result.
     fun status(): ShizukuStatus {
         val isRunning = running()
         val isGranted = isRunning && runCatching {
@@ -79,7 +74,6 @@ class ShizukuStarter(
 
     fun uid(): Int = runCatching { Shizuku.getUid() }.getOrDefault(-1)
 
-    /** A one-line reason when not ready, else null. */
     fun reason(status: ShizukuStatus = status()): String? {
         val sui = status.provider == ShizukuStatus.SUI
         return when {
@@ -96,8 +90,6 @@ class ShizukuStarter(
         if (listenersAdded) return
         listenersAdded = true
         runCatching {
-            // An already-present binder is only an initial status refresh, not a
-            // new access generation that could retire the first pending probe.
             Shizuku.addBinderReceivedListener { onAccessChanged(); onChanged() }
             Shizuku.addBinderDeadListener { disconnect(); onAccessChanged(); onChanged() }
             Shizuku.addRequestPermissionResultListener { _, _ -> onAccessChanged(); onChanged() }
@@ -110,7 +102,6 @@ class ShizukuStarter(
         return runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE); true }.getOrDefault(false)
     }
 
-    /** Asks for the permission; [then] runs (main thread) once the person allows it. */
     fun requestPermission(then: () -> Unit): Boolean {
         if (!running()) return false
         val listener = object : Shizuku.OnRequestPermissionResultListener {
@@ -131,7 +122,6 @@ class ShizukuStarter(
         }
     }
 
-    /** Short ownership read; never reconnects, probes, or waits for transport work. */
     internal fun isPublished(expected: PrivilegedChannel): Boolean = synchronized(guard) {
         channel === expected && binding?.let { it.valid && !it.cleaning && it.worker == null } == true
     }
@@ -141,14 +131,12 @@ class ShizukuStarter(
         return null
     }
 
-    /** Cleanup and bind waits are bounded; Binder PROBE and physical teardown are not cancelled by a timeout. */
     fun connect(whenAvailable: (() -> Unit)? = null, mayStart: () -> Boolean = { true }): PrivilegedChannel? {
         if (!running()) return connectFailed("serviceUnavailable")
         if (!granted()) return connectFailed("permissionDenied")
         val previous = synchronized(guard) {
             if (!mayStart()) return connectFailed("cancelled")
             channel?.takeIf { it.alive() }?.let { connectReasonCode = null; return it }
-            // Waiting here on main would prevent both unbind and bind from running.
             if (Looper.myLooper() == main.looper) return connectFailed("mainThread")
             binding?.let {
                 if (it.worker != null) {
@@ -168,7 +156,6 @@ class ShizukuStarter(
         val owner = synchronized(guard) {
             if (!mayStart()) return connectFailed("cancelled")
             channel?.takeIf { it.alive() }?.let { connectReasonCode = null; return it }
-            // Another caller may have acquired the tag while this caller waited. No second bind.
             binding?.let {
                 if (whenAvailable != null) it.whenAvailable = whenAvailable
                 return connectFailed("bindingBusy")
@@ -254,10 +241,9 @@ class ShizukuStarter(
         synchronized(guard) { binding?.let { retire(it) } }
     }
 
-    // Caller holds guard. A pending Binder operation must finish before its tag may be reused.
     private fun retire(owner: Binding) {
         owner.valid = false
-        channel?.close() // Memory-only admission retirement; physical unbind remains below.
+        channel?.close()
         channel = null
         owner.latch.countDown()
         owner.worker?.interrupt()
@@ -265,8 +251,6 @@ class ShizukuStarter(
         owner.cleaning = true
         val cleanup = ShizukuCleanup().also { owner.cleanup = it }
         if (!main.post {
-            // API 13.1.5 remove=true leaves its local callback cache until a death callback.
-            // Detach that cache first; both unbind calls must return before reusing the tag.
             val failure = if (owner.bound) shizukuUnbind(
                 detach = { Shizuku.unbindUserService(owner.args, owner.listener, false) },
                 remove = { Shizuku.unbindUserService(owner.args, owner.listener, true) },
@@ -276,10 +260,10 @@ class ShizukuStarter(
                     binding = null
                     owner.whenAvailable.also { owner.whenAvailable = null }
                 } else {
-                    owner.cleaning = false // a later explicit connect may attempt teardown again
+                    owner.cleaning = false
                     null
                 }
-                cleanup.complete(failure) // signal only after the old tag is released (or retained on failure)
+                cleanup.complete(failure)
                 callback
             }
             available?.invoke()
@@ -291,7 +275,6 @@ class ShizukuStarter(
     }
 }
 
-/** Completion belongs to one cleanup attempt, never to a later bind using the same tag. */
 internal class ShizukuCleanup {
     private val done = CountDownLatch(1)
     private var failure: String? = null
@@ -306,7 +289,6 @@ internal class ShizukuCleanup {
 }
 
 internal fun shizukuUnbind(detach: () -> Unit, remove: () -> Unit): String? {
-    // API 13.1.5 recreates a missing local connection on detach; failed removal remains retryable.
     val detached = runCatching(detach).isSuccess
     val removed = runCatching(remove).isSuccess
     return if (detached && removed) null else "unbindFailed"

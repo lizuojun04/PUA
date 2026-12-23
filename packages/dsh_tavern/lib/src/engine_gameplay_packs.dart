@@ -211,7 +211,6 @@ void _checkGameplayMappings(
 }) {
   final entries = resource['entries'] as List<Object?>? ?? const <Object?>[];
   if (implicitRoot && entries.isEmpty) {
-    // A single regex object already has its resource's stable localId.
     return;
   }
   final mapped = <String>{};

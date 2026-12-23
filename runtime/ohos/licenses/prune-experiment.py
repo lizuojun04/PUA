@@ -104,7 +104,6 @@ def main():
     for package in manifest['packages']:
         assert before[package['path']] == files(args.process_prefix / package['path']), package['path']
     report.update(sourceFilesUnchanged=True, noSharedFileInodes=True, removedBytes=sum(item['bytes'] for item in removed), finalHap='NOT_RUN', sqliteEnabledAfterPruning='UNAVAILABLE_AS_EXPECTED')
-    # 只回收本次新建目录中自己复制的依赖；保留全部报告、精确文件清单。
     shutil.rmtree(shadow)
     report['shadowRemoved'] = True
     save(out, 'report.json', report)

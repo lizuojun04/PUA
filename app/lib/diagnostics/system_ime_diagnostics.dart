@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'diagnostics_channel.dart';
 import 'system_ime_evidence.dart';
 
-/// App-process memory only; no capture occurs by reading this provider.
 class SystemImeDiagnostics extends ChangeNotifier {
   SystemImeDiagnostics(this._channel);
 
@@ -35,8 +34,6 @@ class SystemImeDiagnostics extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Leaving the owner revokes pending consent/results, not successful evidence.
-  /// Suppress notification during route teardown; its widget is already leaving.
   void cancelPending({bool notify = true}) {
     if (_disposed) return;
     ++_generation;

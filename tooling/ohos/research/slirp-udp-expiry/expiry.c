@@ -1,4 +1,3 @@
-/* Actual slirp and UDP FDs; only CLOCK_MONOTONIC is explicitly injected. */
 #include "slirp/slirp.h"
 #include <assert.h>
 #include <fcntl.h>
@@ -105,8 +104,6 @@ static void renew_receive(void)
         struct sockaddr_in addr={.sin_family=AF_INET,.sin_addr={htonl(INADDR_LOOPBACK)},.sin_port=0};
         assert(bind(fd,(void*)&addr,sizeof(addr))==0);socklen_t len=sizeof(addr);assert(getsockname(fd,(void*)&addr,&len)==0);
         int peer=socket(AF_INET,SOCK_DGRAM,0);assert(peer>=0);
-        /* The foreign-port metadata selects the real DNS/normal renewal branch;
-         * payload delivery uses an ephemeral loopback peer, not a DNS service. */
         so->so_fport=htons(dns?53:30001);so->so_faddr.s_addr=htonl(INADDR_LOOPBACK);
         so->so_laddr.s_addr=htonl(0x0a00020f);so->so_lport=htons(30002);
         uint64_t renewal=zero==2?start+100:start+SO_EXPIRE-1;at(s,renewal);

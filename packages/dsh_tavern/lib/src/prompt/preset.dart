@@ -1,12 +1,8 @@
-// Adapted from SillyTavern public/scripts/PromptManager.js (AGPL-3.0).
-// Source commit: 7e8663cd9c184a550b37238218bdd32c6efc68e9 (1.19.0).
 import 'dart:convert';
 
 import '../json_copy.dart';
 import 'default_preset.dart';
 
-/// A lossless JSON preset plus a normalized, independent execution view.
-/// Connection fields are preserved but never used to choose an endpoint or key.
 final class ChatPreset {
   ChatPreset(Map<String, Object?> value) : _raw = _copy(value);
 
@@ -24,7 +20,6 @@ final class ChatPreset {
 
   Map<String, Object?> get raw => _copy(_raw);
 
-  /// Unknown fields and legacy keys survive an ordinary import/export cycle.
   String encode({bool includeConnection = true}) {
     final value = raw;
     if (!includeConnection) {
@@ -35,17 +30,12 @@ final class ChatPreset {
     return const JsonEncoder.withIndent('  ').convert(value);
   }
 
-  /// Detached normalized settings for callers that need to edit a copy.
   Map<String, Object?> get settings => _copy(executionSettings);
 
-  /// Recursively immutable normalized projection, compiled once per preset.
-  /// Read-only execution paths can retain this view without copying extension
-  /// payloads; [raw] and [settings] keep their independent mutable contracts.
   late final Map<String, Object?> executionSettings = _freeze(_normalize()) as Map<String, Object?>;
 
   Map<String, Object?> _normalize() {
     final defaults = jsonDecode(stDefaultPresetJson) as Map<String, Object?>;
-    // Runtime defaults differ slightly from the bundled named Default preset.
     defaults['stream_openai'] = false;
     final defaultPrompts = defaults['prompts'] as List<Object?>;
     (defaultPrompts.first as Map<String, Object?>)['content'] =
@@ -57,8 +47,6 @@ final class ChatPreset {
       'function_calling': false,
       ...raw,
     };
-    // ST reads these switches by JS truthiness. Numeric settings stay raw:
-    // budgets, sampling Number(), and request forwarding are distinct reads.
     for (final key in const ['stream_openai', 'show_thoughts', 'continue_prefill', 'squash_system_messages']) {
       result[key] = presetTruthy(result[key]);
     }
@@ -92,8 +80,6 @@ final class ChatPreset {
       groups.add(_copy(fallback));
     }
     for (final group in groups) {
-      // PromptManager matches String(character_id). A present empty/null
-      // first match remains empty even after it appends a default group.
       group['character_id'] = presetString(group['character_id']);
       final order = group['order'];
       group['order'] = order is List<Object?>
@@ -117,7 +103,6 @@ final class ChatPreset {
 
   static Map<String, Object?> _copy(Map<String, Object?> value) => copyJsonObject(value);
 
-  // Explicit export choice; this does not remove unfamiliar extension data.
   static const _connectionFields = {
     'chat_completion_source',
     'openai_model',
@@ -170,14 +155,11 @@ final class ChatPreset {
   };
 }
 
-/// ST's direct JS truth-value checks, not a parser for words such as "false".
 bool presetTruthy(Object? value) =>
     value != null && value != false && value != '' && !(value is num && (value == 0 || value.isNaN));
 
-/// The entry guard and String conversion used by ST substituteParams.
 String presetContent(Object? value) => presetTruthy(value) ? presetString(value) : '';
 
-/// JavaScript String for JSON-owned preset values.
 String presetString(Object? value) {
   if (value == null) {
     return 'null';
@@ -194,24 +176,16 @@ String presetString(Object? value) {
   return value.toString();
 }
 
-/// Finite JS Number conversion for executable settings. Invalid/nonfinite
-/// values use the field default: Dart's integer token budget cannot use NaN
-/// or Infinity. This fallback is a host tolerance policy, not a ST coercion.
 num presetNumber(Object? value, num fallback) {
   final number = presetJsNumber(value);
   return number.isFinite ? number : fallback;
 }
 
-/// ST's Number(value), followed by JSON.stringify's nonfinite-to-null rule.
-/// Used once at request construction, so an invalid string does not become a
-/// default sampler or get reinterpreted as Number(null) on a second pass.
 num? presetSamplingNumber(Object? value) {
   final number = presetJsNumber(value);
   return number.isFinite ? number : null;
 }
 
-/// Unbounded JS Number conversion, including NaN and infinities for coercive
-/// comparisons. Callers constructing JSON must use [presetSamplingNumber].
 num presetJsNumber(Object? value) {
   final num number;
   if (value == null) {
@@ -258,8 +232,6 @@ num presetJsNumber(Object? value) {
   if (!number.isFinite) {
     return number;
   }
-  // Keep JSON integer spellings for ordinary API values, matching JS's one
-  // Number type without overflowing Dart's machine integer range.
   if (number.abs() <= 9007199254740991 && number == number.truncateToDouble()) {
     return number.toInt();
   }

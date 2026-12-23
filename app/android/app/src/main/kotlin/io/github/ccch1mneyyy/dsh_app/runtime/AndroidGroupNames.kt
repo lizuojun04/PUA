@@ -12,7 +12,6 @@ import java.nio.file.attribute.BasicFileAttributes
 
 internal data class GroupNamesResult(val added: Int, val skipped: String? = null)
 
-/** Only called on freshly extracted staging, before activation; never edits a live rootfs. */
 internal fun appendAndroidGroupNames(staging: File, statusText: String?): GroupNamesResult {
     fun skip(reason: String) = GroupNamesResult(0, reason)
     val groupLines = statusText?.lineSequence()?.filter { it.startsWith("Groups:") }?.toList()
@@ -87,7 +86,6 @@ internal fun appendAndroidGroupNames(staging: File, statusText: String?): GroupN
     } catch (_: UnsupportedOperationException) {
         return skip("group database filesystem unsupported")
     }
-    // Do not catch append/close failures: installation must not activate a partial staging file.
     FileOutputStream(group, true).use { it.write(prepared.second) }
     return GroupNamesResult(prepared.first)
 }

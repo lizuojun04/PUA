@@ -1,5 +1,3 @@
-// Real Flutter / production Dart data paths. Only the native channel boundary
-// is substituted; these checks do not claim an SDK build or microphone result.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data' show Float32List;
@@ -35,8 +33,6 @@ class _ObservedAsr {
   final errors = <Object>[];
 }
 
-// The existing Android isolate runs normally; only its unavailable native
-// model/FFI decoder is replaced for the stream-error propagation regression.
 class _IdleDecoder implements StreamingAsrDecoder {
   _IdleDecoder(StreamingAsrModel _);
   @override

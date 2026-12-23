@@ -1,5 +1,3 @@
-// Local usage transport. Its only state is daily counters, with no session or
-// tool identifiers. An opted-in app refreshes the lease; it expires if it goes away.
 import { randomUUID } from 'node:crypto';
 
 const MAX_COUNT = 100000;
@@ -25,7 +23,6 @@ export function createUsage(now = Date.now) {
   function observe(event) {
     const committed = event.type === 'assistant/message';
     if (!committed && event.type !== 'assistant/attempt') return;
-    // Screen lines mirror an earlier reply without starting another model call.
     if (committed && event.data?.message?.id?.startsWith('screen:')) return;
     const stats = day();
     if (!stats) return;
@@ -40,7 +37,6 @@ export function createUsage(now = Date.now) {
       const n = evidence?.[key];
       if (n == null) return [3, 0];
       if (!Number.isSafeInteger(n) || n < 0) return [4, 0];
-      // A legacy adapter's normalized zero cannot prove field presence.
       if (!raw?.reported && n === 0) return [3, 0];
       return [partial ? 2 : n ? 0 : 1, n];
     }

@@ -14,13 +14,6 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneNotificationMarker
 
-/**
- * LADB-style pairing helper: a heads-up notification carrying a [RemoteInput] text box, so the
- * person types the 6-digit code straight from the notification while the system's
- * 「无线调试 → 使用配对码配对设备」dialog (and Settings' pairing sheet) is on screen. The code is
- * handed to [BackgroundControl.adbPairFromNotification]; it is never sent anywhere else. Uses framework
- * android.app APIs only (minSdk 26), so no extra support-library dependency.
- */
 object AdbPairingNotification {
     const val CHANNEL_ID = "dsh_phone_pairing"
     const val NOTIFICATION_ID = 0x05D4
@@ -53,7 +46,6 @@ object AdbPairingNotification {
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
 
-    /** Show the actual pairing result; a new attempt starts from the App's existing flow. */
     internal fun showResult(context: Context, result: Map<String, Any?>) {
         val text = if (result["ok"] == true) {
             AppStrings.get(context, R.string.pairing_complete)
@@ -80,16 +72,13 @@ object AdbPairingNotification {
         )
     }
 
-    /** The code the person typed, or null. */
     fun codeFrom(intent: Intent): String? =
         RemoteInput.getResultsFromIntent(intent)?.getCharSequence(CODE_KEY)?.toString()?.trim()
 
-    /** Registered in the manifest; forwards the typed code to the control object. */
     class Receiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val code = codeFrom(intent) ?: return
             Log.i("DshAdbPairing", "notification: received")
-            // Pairing opens a socket, which the main thread may not (NetworkOnMainThreadException).
             BackgroundControl.get(context.applicationContext).adbPairFromNotification(code)
         }
     }

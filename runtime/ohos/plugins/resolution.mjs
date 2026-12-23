@@ -35,8 +35,6 @@ function profileOf(path) {
   let known;
   for (const dir of profileDirectories)
     if ((path === dir || path.startsWith(dir + sep)) && (known === undefined || dir.length > known.length)) known = dir;
-  // A Worker may first encounter an already-installed profile without the
-  // main thread's management backend. Ordinary installation modules are not scanned.
   if (known === undefined && path.includes(`${sep}node_modules${sep}`)) return;
   for (let dir = path.endsWith(sep) ? path.slice(0, -1) : dirname(path); dirname(dir) !== dir; dir = dirname(dir)) {
     if (dir === known) return known;
@@ -91,8 +89,6 @@ function lookup(path, request) {
   if (self?.value?.name === name && self.value.exports != null)
     return { packageDir: dirname(self.manifest), anchor: path };
   if (owner) {
-    // The synthetic anchor is outside every package. Let Node perform its own
-    // package lookup there without routing back through the active profile.
     if (!owner.node) return;
     const node = owner.node;
     const edge = Object.hasOwn(node.peers, name) ? node.peers[name] :
@@ -102,7 +98,6 @@ function lookup(path, request) {
     if (!target) throw failure('依赖锁引用了缺失的包');
     return { packageDir: target.packageDir, anchor: packageAnchor(name, target.packageDir, target.declarer) };
   }
-  // Keep native private dependencies of unmanaged packages inside a profile.
   for (const search of Module._nodeModulePaths(dirname(path))) {
     if (!search.startsWith(dir + sep)) break;
     if (existsSync(join(search, name, 'package.json'))) return;
@@ -121,8 +116,6 @@ export function managedRequest(request, anchor) {
   if (!path) return;
   if (filename(request)?.includes(marker))
     return { specifier: request, parentURL: pathToFileURL(path).href };
-  // Generation-relative resources and native synthetic anchors must also bypass
-  // DSH's current-profile relocation; their physical identity is immutable.
   if (path.includes(marker)) {
     const dir = profileOf(path);
     const owner = generationOwner(path, dir);
@@ -160,9 +153,6 @@ function invalidSegments(value) {
   });
 }
 
-// Node still resolves every selected package, exports condition and filename.
-// Selection must keep its continuation: an imports array retries an invalid
-// target (including invalid dependency exports), but never a missing module.
 function resolveImports(request, context, scope) {
   const nextResolve = nativeEsm;
   const map = scope.value.imports;
@@ -230,16 +220,12 @@ function resolveImports(request, context, scope) {
   return choose(target) ?? nextResolve(request, context);
 }
 
-// DSH's existing CJS seam receives the real options.paths; public module hooks
-// do not. Keep validation and explicit search paths in Node's native resolver.
 function resolveManagedCjs(request, parent, main, options, conditions, original) {
   const path = parent?.filename;
   if (!path || !profileOf(path)) return;
   if (request.startsWith('#')) {
     const scope = importsScope(path);
     if (!scope) return;
-    // Both #imports and this absolute file take Node's nonrelative paths
-    // validation. The manifest is not a candidate for a dependency lookup.
     original.call(Module, scope.manifest, parent, main, options);
     try {
       const result = resolveImports(request, { parentURL: pathToFileURL(path).href,
@@ -276,8 +262,6 @@ export function installPluginResolution() {
           && context.parentURL?.startsWith('file:') && profileOf(fileURLToPath(context.parentURL))) {
         return { url: new URL('../process/plugin-process.mjs', import.meta.url).href, shortCircuit: true };
       }
-      // Node 24 CJS has no import attributes. ESM may also use a custom
-      // condition named "require", while still supplying an attributes object.
       if (context.importAttributes === undefined && context.conditions.includes('require')) return nextResolve(specifier, context);
       if (specifier.startsWith('#') && context.parentURL?.startsWith('file:')) {
         const scope = importsScope(fileURLToPath(context.parentURL));

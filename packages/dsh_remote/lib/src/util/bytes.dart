@@ -1,7 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-/// Byte, base64url and JSON helpers shared by the protocol layers.
 library;
 
 import 'dart:convert';
@@ -10,18 +8,14 @@ import 'dart:typed_data';
 
 typedef JsonMap = Map<String, Object?>;
 
-/// Unpadded base64url (RFC 4648 §5), the encoding of every key, handshake
-/// and ciphertext on the ds-harness-remote wire.
 String toBase64Url(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 
-/// Decodes base64url with or without padding. Throws [FormatException].
 Uint8List fromBase64Url(String value) {
   final pad = (4 - value.length % 4) % 4;
   if (pad == 3) throw const FormatException('invalid base64url length');
   return base64Url.decode(value + ('=' * pad));
 }
 
-/// Canonical 32-byte X25519 public key encoding: exactly 43 characters.
 final RegExp identityKeyPattern = RegExp(r'^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$');
 
 const String _base64UrlAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -38,9 +32,6 @@ Int8List _buildBase64Table(String alphabet) {
 final Int8List _base64UrlValues = _buildBase64Table(_base64UrlAlphabet);
 final Int8List _base64StdValues = _buildBase64Table(_base64StdAlphabet);
 
-/// Exact UTF-8 byte length of [value], matching `utf8.encode(value).length`
-/// for all UTF-16 strings (including surrogate pairs and unpaired surrogates)
-/// without allocating a byte buffer.
 int utf8ByteLength(String value) {
   final len = value.length;
   var bytes = 0;
@@ -65,9 +56,6 @@ int utf8ByteLength(String value) {
   return bytes;
 }
 
-/// Non-empty unpadded base64url whose unused trailing bits are zero, so
-/// every byte string has exactly one wire form (handshake data, Relay
-/// ciphertext).
 bool isCanonicalBase64Url(String value) {
   final len = value.length;
   if (len == 0) return false;
@@ -86,9 +74,6 @@ bool isCanonicalBase64Url(String value) {
   return true;
 }
 
-/// Canonical padded standard base64 (RFC 4648 §4), equivalent to
-/// `base64Encode(decoded) == value` when [decodedLength] is `decoded.length`,
-/// without allocating a re-encoded string.
 bool isCanonicalStandardBase64(String value, [int? decodedLength]) {
   final len = value.length;
   if (len == 0) return decodedLength == null || decodedLength == 0;
@@ -137,7 +122,6 @@ final Random _secure = Random.secure();
 
 Uint8List randomBytes(int length) => Uint8List.fromList(List<int>.generate(length, (_) => _secure.nextInt(256)));
 
-/// RFC 9562 UUIDv7 (time-ordered), used for device and message ids.
 String uuidV7([DateTime? now]) {
   final ms = (now ?? DateTime.now()).millisecondsSinceEpoch;
   final bytes = randomBytes(16);
@@ -169,7 +153,6 @@ int? asInt(Object? value) {
   return null;
 }
 
-/// Largest integer JavaScript represents exactly (`Number.MAX_SAFE_INTEGER`).
 const int maxSafeInteger = 9007199254740991;
 
 bool isSafeInteger(Object? value) {
@@ -185,12 +168,8 @@ Object? tryDecodeJson(String text) {
   }
 }
 
-/// [jsonDecode] for wire frames: also rejects an object that repeats a key,
-/// including keys that only match once unescaped (`jsonDecode` keeps the
-/// last one silently). Throws [FormatException].
 Object? decodeWireJson(String text) {
   final value = jsonDecode(text);
-  // The text is valid JSON now, so a string followed by `:` is a key.
   final len = text.length;
   final objects = <Set<String>?>[];
   var nextBackslash = text.indexOf(r'\');

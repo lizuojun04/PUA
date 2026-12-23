@@ -12,7 +12,6 @@ Map<String, Object?> ok(Object? value) => {'ok': true, 'value': value};
 const _parent = 'session-parent';
 const _child = 'child-1';
 
-/// A follow snapshot as DSH 0.2.1-rc.2 sends it for a subagent child.
 Map<String, Object?> _childSnapshot() => {
   'type': 'snapshot',
   'header': {
@@ -51,7 +50,6 @@ Map<String, Object?> _childSnapshot() => {
   },
 };
 
-/// `session/list` rows as DSH 0.2.1-rc.2 returns them (trimmed).
 List<Object?> _list() => [
   {
     'sessionId': _parent,
@@ -209,7 +207,7 @@ void main() {
         promptArgs = args;
         return ok({'messageId': 'msg-9'});
       };
-      host.handlers['subagents/interruptByParent'] = (args) {
+      host.handlers['subagents/interruptByUser'] = (args) {
         interruptArgs = args;
         return ok({'accepted': true});
       };
@@ -222,7 +220,6 @@ void main() {
       client.routeSubagent(
         const SubagentAddress(parentSessionId: _parent, childSessionId: _child, mode: SubagentMode.continuable),
       );
-      // An unknown mode never downgrades a known one.
       client.routeSubagent(const SubagentAddress(parentSessionId: _parent, childSessionId: _child));
       expect(client.subagentRoute(_child)!.mode, SubagentMode.continuable);
 
@@ -255,46 +252,16 @@ void main() {
       expect(host.rpcCalls.any((c) => c['method'] == 'session/prompt'), isFalse);
 
       await client.cancel(_child);
-      expect(interruptArgs, {'childSessionId': _child, 'parentSessionId': _parent, 'mode': 'continuable'});
+      expect(interruptArgs, {'childSessionId': _child});
     });
 
-    for (final missing in ['http', 'gateway']) {
-      test('a child stops through the user endpoint after exact $missing absence', () async {
-        if (missing == 'gateway') {
-          host.handlers['subagents/interruptByParent'] = (_) => {
-            'ok': false,
-            'error': {
-              'code': 'gateway/invocation-unavailable',
-              'message': 'no active export',
-              'details': {'endpoint': 'subagents/interruptByParent'},
-            },
-          };
-        }
-        Map<String, Object?>? interruptArgs;
-        host.handlers['subagents/interruptByUser'] = (args) {
-          interruptArgs = args;
-          return ok({'accepted': true});
-        };
-        final client = await connect();
-        client.routeSubagent(
-          const SubagentAddress(parentSessionId: _parent, childSessionId: _child, mode: SubagentMode.continuable),
-        );
-        await client.cancel(_child);
-        expect(interruptArgs, {'childSessionId': _child});
-        expect(host.rpcCalls.map((call) => call['method']), [
-          'subagents/interruptByParent',
-          'subagents/interruptByUser',
-        ]);
-      });
-    }
-
     for (final failure in [
-      ('subagent/unauthorized', 'subagents/interruptByParent'),
-      ('gateway/service-unavailable', 'subagents/interruptByParent'),
+      ('subagent/unauthorized', 'subagents/interruptByUser'),
+      ('gateway/service-unavailable', 'subagents/interruptByUser'),
       ('gateway/invocation-unavailable', 'another/endpoint'),
     ]) {
       test('a refused child interrupt is not replayed: ${failure.$1} at ${failure.$2}', () async {
-        host.handlers['subagents/interruptByParent'] = (_) => {
+        host.handlers['subagents/interruptByUser'] = (_) => {
           'ok': false,
           'error': {
             'code': failure.$1,
@@ -310,7 +277,7 @@ void main() {
           client.cancel(_child),
           throwsA(isA<DshRemoteException>().having((error) => error.code, 'code', failure.$1)),
         );
-        expect(host.rpcCalls.map((call) => call['method']), ['subagents/interruptByParent']);
+        expect(host.rpcCalls.map((call) => call['method']), ['subagents/interruptByUser']);
       });
     }
 
@@ -370,7 +337,6 @@ void main() {
         client.prompt('once', 'hi'),
         throwsA(isA<SubagentReadOnlyException>().having((e) => e.toString(), 'message', '一次性子代理只能查看记录')),
       );
-      // Unknown mode resolves through session/projections first.
       host.handlers['session/projections'] = (_) => ok({
         'kind': 'sequenced',
         'asOfSeq': 3,
@@ -384,9 +350,8 @@ void main() {
         throwsA(isA<SubagentReadOnlyException>().having((e) => e.message, 'message', contains('上级对话'))),
       );
       expect(client.subagentRoute(_child)!.mode, SubagentMode.continuable);
-      // A one-shot child has nothing to stop.
       await client.cancel('once');
-      expect(host.rpcCalls.any((c) => c['method'] == 'subagents/interruptByParent'), isFalse);
+      expect(host.rpcCalls.any((c) => c['method'] == 'subagents/interruptByUser'), isFalse);
     });
   });
 

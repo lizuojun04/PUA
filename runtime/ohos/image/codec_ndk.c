@@ -1,5 +1,3 @@
-/* OH SDK 26.0.0.38 backend. Device behavior is not yet measured.
- * Node headers and C++ objects never enter this translation unit. */
 #include "codec_bridge.h"
 #include "container_facts.h"
 #include "encoding_ladder.h"
@@ -60,14 +58,12 @@ static void container_facts(const DshImageContainerFacts *c, DshImageFacts *f) {
   if (c->known & DSH_IMAGE_K_SAMPLE_BITS) { f->bit_depth = c->sample_bits; f->known |= DSH_IMAGE_FACT_DEPTH; }
   if (c->known & DSH_IMAGE_K_METADATA) { f->retained_metadata = c->metadata; f->known |= DSH_IMAGE_FACT_METADATA; }
   if (c->known & DSH_IMAGE_K_ORIENTATION) { f->orientation = c->orientation; f->known |= DSH_IMAGE_FACT_ORIENTATION; }
-  /* A container SRGB convention is not an observed pixel color space. */
 }
 static DshImageStatus inspect(const uint8_t *data, size_t size,
                               DshImageFacts *out, DshImageError *error) {
   DshImageContainerFacts c;
   DshImageScanStatus status = dsh_image_scan_container(data, size, &c);
   facts_init(out);
-  // The scanner runs before any SDK call: these are stages, not SDK statuses.
   switch (status) {
     case DSH_IMAGE_SCAN_OK: break;
     case DSH_IMAGE_SCAN_UNRECOGNIZED:
@@ -85,9 +81,6 @@ static DshImageStatus inspect(const uint8_t *data, size_t size,
   return DSH_IMAGE_OK;
 }
 
-/* A failed release is not retried: the SDK did not confirm whether the object
- * is still usable. Keep its owner and all dependent storage, and reject close.
- * This quarantine is reported; it is never described as successful cleanup. */
 static int cleanup_failed(DshImageFrame *f, const char *stage, Image_ErrorCode code) {
   f->unconfirmed = 1;
   f->cleanup_error.stage = stage; f->cleanup_error.native_status = code;
@@ -150,8 +143,6 @@ static DshImageStatus close_frame(DshImageFrame **handle, DshImageError *error) 
   return DSH_IMAGE_OK;
 }
 
-/* Sole getter site. ADD28 selects ownership handling at build time. The
- * declaration does not prove that choice; both builds need device evidence. */
 static DshImageStatus actual_color(OH_PixelmapNative *map, uint32_t *color,
                                    DshImageError *error) {
   OH_NativeColorSpaceManager *manager = NULL;
@@ -168,8 +159,6 @@ static DshImageStatus actual_color(OH_PixelmapNative *map, uint32_t *color,
   return DSH_IMAGE_OK;
 }
 
-/* Failed creator output is not a usable handle. A surprising non-NULL output
- * is retained without calling another SDK function on that uncertain object. */
 static DshImageStatus created(DshImageFrame *f, const void *object, Image_ErrorCode code,
                               DshImageStatus status, const char *stage, DshImageError *error) {
   if (code != IMAGE_SUCCESS) {
@@ -199,7 +188,7 @@ static DshImageStatus source_info(DshImageFrame *f, OH_ImageSourceNative *source
   NATIVE(OH_ImageSourceInfo_GetWidth(f->source_info, &width), DSH_IMAGE_UNAVAILABLE, "source-width");
   NATIVE(OH_ImageSourceInfo_GetHeight(f->source_info, &height), DSH_IMAGE_UNAVAILABLE, "source-height");
   NATIVE(OH_ImageSourceInfo_GetMimeType(f->source_info, &mime), DSH_IMAGE_UNAVAILABLE, "source-mime");
-  format = mime_id(&mime); /* Borrowed MIME is consumed before info release. */
+  format = mime_id(&mime);
   NATIVE(OH_ImageSourceNative_GetFrameCount(source, &count), DSH_IMAGE_UNAVAILABLE, "source-frames");
   if (!width || !height || !count || !format)
     return fail(error, DSH_IMAGE_INVALID, "source-fields", 0);
@@ -274,13 +263,12 @@ static DshImageStatus open_frame(const uint8_t *data, size_t size, const DshImag
   if (status != DSH_IMAGE_OK) return status;
   f = calloc(1, sizeof(*f));
   if (!f) return fail(error, DSH_IMAGE_INTERNAL, "frame-allocation", 0);
-  *out = f; /* Even failure now has an owner until close confirms retirement. */
+  *out = f;
   code = OH_ImageSourceNative_CreateFromData((uint8_t *)data, size, &f->source);
   status = created(f, f->source, code, DSH_IMAGE_INVALID, "source-create", error);
   if (status != DSH_IMAGE_OK) return status;
   status = source_info(f, f->source, source, error);
   if (status != DSH_IMAGE_OK) return status;
-  /* Actual source dimensions must pass the same budget before full decode. */
   status = source_limits(source, limits, error);
   if (status != DSH_IMAGE_OK) return status;
   code = OH_ImageSourceNative_GetImagePropertyShort(f->source, &orientation_key, &orientation);
@@ -290,7 +278,6 @@ static DshImageStatus open_frame(const uint8_t *data, size_t size, const DshImag
       return fail(error, DSH_IMAGE_UNAVAILABLE, "orientation-conflict", 0);
     source->orientation = orientation; source->known |= DSH_IMAGE_FACT_ORIENTATION;
   }
-  /* Failure does not mean absent. Only the complete scanner can prove default 1. */
   if (!(source->known & DSH_IMAGE_FACT_ORIENTATION))
     return fail(error, DSH_IMAGE_UNAVAILABLE, "orientation-unknown", code == IMAGE_SUCCESS ? 0 : code);
   f->source_facts = *source;
@@ -338,10 +325,8 @@ static DshImageStatus prepare_work(DshImageFrame *f, const DshImageTarget *targe
     case 6: angle = 90; break;
     case 7: angle = 90; flip_v = true; break;
     case 8: angle = 270; break;
-    default: break; /* open admitted only exact 1..8. */
+    default: break;
   }
-  /* Positive angles follow the documented clockwise PixelMap convention.
-   * The eight asymmetric device oracles must still confirm decoder behavior. */
   if (angle) NATIVE(OH_PixelmapNative_ApplyRotate(f->work, angle), DSH_IMAGE_TRANSFORM_FAILED, "work-rotate");
   if (flip_h || flip_v)
     NATIVE(OH_PixelmapNative_ApplyFlip(f->work, flip_h, flip_v), DSH_IMAGE_TRANSFORM_FAILED, "work-flip");
@@ -394,7 +379,6 @@ static int32_t pack_once(void *context, uint32_t quality, uint8_t *data, size_t 
   PACK_OPTION(OH_PackingOptions_SetQuality(f->packing, quality), "packing-quality");
   PACK_OPTION(OH_PackingOptions_SetNeedsPackProperties(f->packing, false), "packing-properties");
   PACK_OPTION(OH_PackingOptions_SetDesiredDynamicRange(f->packing, IMAGE_PACKER_DYNAMIC_RANGE_SDR), "packing-range");
-  /* The ladder resets size to its fixed 50 MiB capacity for every call. */
   code = OH_ImagePackerNative_PackToDataFromPixelmap(f->packer, f->packing, f->work, data, size);
   if (code != IMAGE_SUCCESS) { fail(error, DSH_IMAGE_ENCODE_FAILED, "pack-data", code); goto failed; }
   if (!cleanup_packing(f)) {
@@ -404,8 +388,6 @@ static int32_t pack_once(void *context, uint32_t quality, uint8_t *data, size_t 
   f->pack_status = DSH_IMAGE_OK;
   return 0;
 failed:
-  /* Keep the original operation error. close separately reports any failed
-   * cleanup; the ladder receives nonzero and ignores failed size/data. */
   (void)cleanup_packing(f);
   return code == IMAGE_SUCCESS ? 1 : code;
 #undef PACK_OPTION
@@ -439,7 +421,6 @@ static DshImageStatus verify_output(DshImageFrame *f, const DshImageFacts *worki
   status = created(f, f->decoding, code, DSH_IMAGE_UNAVAILABLE, "output-options-create", error);
   if (status != DSH_IMAGE_OK) return status;
   NATIVE(OH_DecodingOptions_SetIndex(f->decoding, 0), DSH_IMAGE_UNAVAILABLE, "output-index");
-  /* No desired color/pixel format/SDR override may manufacture output facts. */
   code = OH_ImageSourceNative_CreatePixelmap(f->verify_source, f->decoding, &f->verify);
   status = created(f, f->verify, code, DSH_IMAGE_INVALID, "output-decode", error);
   if (status != DSH_IMAGE_OK) return status;
@@ -450,8 +431,6 @@ static DshImageStatus verify_output(DshImageFrame *f, const DshImageFacts *worki
       ((c.known & DSH_IMAGE_K_ALPHA) && c.alpha != decoded.has_alpha) ||
       (f->pack_format == DSH_IMAGE_CODEC_FORMAT_JPEG && decoded.has_alpha))
     return fail(error, DSH_IMAGE_ENCODE_FAILED, "output-pixel-disagreement", 0);
-  /* WebP may drop an entirely opaque alpha plane. GIF's existing first-frame
-   * contract does not prescribe the alpha of the entire source animation. */
   if (f->source_facts.format != DSH_IMAGE_CODEC_FORMAT_GIF &&
       (f->source_facts.known & DSH_IMAGE_FACT_ALPHA) &&
       decoded.has_alpha != f->source_facts.has_alpha &&
@@ -494,8 +473,6 @@ static DshImageStatus encode_frame(DshImageFrame *f, const DshImageTarget *targe
     }
     goto done;
   }
-  /* Drop the cloned work map before allocating verification pixels. The
-   * immutable base remains alive so another target can use this frame. */
   if (!cleanup_temporary(f)) {
     if (error) *error = f->cleanup_error;
     return DSH_IMAGE_CLEANUP_UNCONFIRMED;
@@ -507,7 +484,7 @@ done:
       if (error) *error = f->cleanup_error;
       return DSH_IMAGE_CLEANUP_UNCONFIRMED;
     }
-    return status; /* close separately exposes the unconfirmed cleanup. */
+    return status;
   }
   if (status != DSH_IMAGE_OK) {
     dsh_image_encoded_bytes_release(&f->pending);

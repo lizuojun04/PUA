@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _ssh = HostRef.ssh('box');
 
-/// Draws [slots] for packages listed in [packages].
 class _FakeAdapter implements NativeSlotAdapter {
   _FakeAdapter(this.id, this.slots, {this.packages = const {}, this.partial = false});
 
@@ -27,7 +26,6 @@ class _FakeAdapter implements NativeSlotAdapter {
   Widget build(BuildContext context, SeatContext seat, SlotOccupant o) => Text('$id ${o.package}');
 }
 
-/// Refuses the islands whose key is listed.
 class _VetoBudget implements IslandBudget {
   _VetoBudget(this.refused);
   final Set<String> refused;
@@ -190,7 +188,6 @@ void main() {
       expect(modes(plan(Slots.rightPaneTab, tab)), [(SeatMode.webLink, 'p')]);
       final items = plan(Slots.rightPaneTab, tab, seat: _seat(sessionId: 's1'));
       expect(items.single.island?.sessionId, 's1');
-      // Root slots do not carry the session into the island.
       final root = plan(Slots.settingsSection, [
         _o(Slots.settingsSection, 'p', cell: 'x'),
       ], seat: _seat(sessionId: 's1'));

@@ -1,4 +1,3 @@
-// Integrated lifecycle cases. The original pre-change probe is preserved byte-for-byte in Phase2 evidence.
 import 'dart:async';
 import 'dart:io';
 

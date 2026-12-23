@@ -2,7 +2,6 @@ import { isMainThread } from 'node:worker_threads';
 
 const unavailable = () => Object.assign(new Error('Native phone callback is unavailable'), { code: 'native_unavailable' });
 
-/** Only request permits are writable here; lifecycle and bridge ownership are native-only. */
 export function createNativePhonePort(bootId) {
   if (!isMainThread || typeof bootId !== 'string' || !bootId || bootId.length > 256 || bootId.includes('\0')) throw unavailable();
   const binding = process._linkedBinding('dsh_ohos_publication');

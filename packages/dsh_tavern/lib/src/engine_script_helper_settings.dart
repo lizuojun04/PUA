@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-// The twelve native settings are projected through their existing parser.
-// overflow_alert is a stored compatibility preference, not a scanner switch.
 const _scriptWorldInfoFields = <String, String>{
   'scan_depth': 'world_info_depth',
   'context_percentage': 'world_info_budget',
@@ -432,8 +430,6 @@ List<Map<String, Object?>> _scriptButtonRows(TavernScriptOwner owner, _ScriptRaw
 }
 
 List<Object?> _replaceScriptButtonRows(List<Map<String, Object?>> previous, List<TavernScriptButton> next) {
-  // Replacement keeps caller order and duplicate names. Unknown fields follow
-  // the corresponding occurrence of an existing name, not an invented ID.
   final old = <String, List<Map<String, Object?>>>{};
   for (final row in previous) {
     old.putIfAbsent(row['name']! as String, () => []).add(row);

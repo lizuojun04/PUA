@@ -48,8 +48,6 @@ void main() {
 
   test('late accepted refresh cannot restore an account after normal logout', () async {
     await signIn();
-    // The server may reject an access token the client still considers fresh.
-    // listHosts uses the production AUTH_INVALID -> forced-refresh path.
     server.expireAccessTokens();
     final gate = _Gate();
     addTearDown(gate.release);
@@ -58,8 +56,6 @@ void main() {
     await gate.entered.future;
     expect(server.refreshCount, 1);
 
-    // Normal revokeDevice:true logout does not wait for a forced refresh when
-    // its cached token is locally fresh; failed best-effort revoke still exits.
     await account.logout();
     expect(await account.currentUser(), isNull);
     expect(storedCredentials(), isNull);
@@ -103,8 +99,6 @@ void main() {
     final latestUser = await signIn();
     final latestToken = await account.accessToken();
     final latestRecord = storedCredentials();
-    // Registration really replaces that device's old tokens in this existing
-    // HTTP fixture. The delayed old refresh naturally receives AUTH_INVALID.
     gate.release();
     final result = await refreshing;
     expect(result, isA<RemoteConnectException>());
@@ -128,8 +122,6 @@ void main() {
     addTearDown(currentGate.release);
     server.beforeRefreshResponse = currentGate.wait;
     final current = _outcome(account.accessToken(forceRefresh: true));
-    // This call's restore continuation is queued before releasing the old
-    // response. It must not join a refresh of the preceding credentials.
     oldGate.release();
     final startedOwnRefresh = await Future.any([
       currentGate.entered.future.then((_) => true),
@@ -171,8 +163,6 @@ void main() {
   test('a current nonretryable refresh refusal still removes its credentials', () async {
     final user = await signIn();
     final record = jsonDecode(storedCredentials()!) as Map<String, dynamic>;
-    // Consume this synthetic token through the real public REST API. Reusing
-    // it then follows the fixture's existing token-family rejection contract.
     await account.api.refresh(user.deviceId, record['refreshToken'] as String);
     await expectLater(
       account.refresh(),

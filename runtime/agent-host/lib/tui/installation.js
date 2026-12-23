@@ -1,7 +1,6 @@
 import { cleanAgentDiagnostic } from '../agents/diagnostics.js';
 import { cancel } from './ui.js';
 
-// The Host owns the install. Closing this page only detaches its observer.
 export async function installation(app, label, run, remove = false, action = remove ? 'Uninstall' : 'Install') {
   const { ui, host } = app;
   const progress = { stage: remove ? 'Uninstalling' : 'Preparing', detail: host, step: 0 };
@@ -27,7 +26,6 @@ export async function installation(app, label, run, remove = false, action = rem
     else if (stage !== 'failed') progress.step = Math.max(progress.step, 1);
     if (manager) progress.manager = manager;
     if (text) progress.detail = cleanAgentDiagnostic(text);
-    // Older agy installers report MiB in output lines. npm has no total.
     const sizes = text?.match(/(\d+)\/(\d+) MB/);
     if (sizes && total === undefined) [, received, total] = sizes.map(Number);
     if (total > 0 && received >= 0) {
@@ -58,6 +56,5 @@ export async function installation(app, label, run, remove = false, action = rem
       ui.notice(label + ' · ' + (action === 'Install' ? 'Installation' : action) + ' continues on ' + host);
     throw e;
   }
-  // Both Enter and Esc return to the initiating row, including after a rescan.
   throw cancel;
 }

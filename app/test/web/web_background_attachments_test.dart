@@ -22,7 +22,6 @@ Future<void> cycle(WidgetTester tester) async {
   for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
     tester.binding.handleAppLifecycleStateChanged(state);
   }
-  // _onHide uses DateTime.now(), so advance actual time, not only the fake clock.
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
   for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
     tester.binding.handleAppLifecycleStateChanged(state);
@@ -79,8 +78,6 @@ void main() {
             const Duration(seconds: 60),
             reason: 'both SSH entries retain the original 60 second recovery policy',
           );
-          // Reuse the actual entry policy decision with a shorter existing public
-          // threshold. No clock hook, private callback or fake lifecycle listener.
           await tester.pumpWidget(const SizedBox());
           await tester.pump(const Duration(milliseconds: 500));
           final isolated = FakeWebViewPlatform();
@@ -99,7 +96,6 @@ void main() {
           isolated.controller.results = (_) => 2;
           await cycle(tester);
           expect(isolated.controller.reloads, os == 'ios' ? 0 : 1);
-          // A second show without a new hidden interval must not replay reload.
           tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
           tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
           await tester.pump();

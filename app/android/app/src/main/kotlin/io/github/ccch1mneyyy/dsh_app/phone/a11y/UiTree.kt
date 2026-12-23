@@ -2,11 +2,7 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
 import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 
-// A plain copy of the accessibility tree: what ScreenFormat needs and nothing
-// Android-typed, so the formatting rules run in a JVM test. TreeCapture
-// fills it from AccessibilityNodeInfo; tests build it by hand.
 
-/** Screen rectangle in pixels (left/top inclusive, right/bottom exclusive, like android.graphics.Rect). */
 data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width get() = right - left
     val height get() = bottom - top
@@ -17,7 +13,6 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
 
     fun contains(x: Int, y: Int) = x >= left && x < right && y >= top && y < bottom
 
-    /** Any part of the straight gesture, including its endpoints, inside this half-open box. */
     fun intersectsSegment(x: Int, y: Int, x2: Int = x, y2: Int = y): Boolean {
         if (isEmpty) return false
         var first = 0.0
@@ -37,12 +32,9 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
             else if (to == last) lastIncluded = lastIncluded && delta < 0
             return first < last || first == last && firstIncluded && lastIncluded
         }
-        // Keep edge inclusion on the parameter interval; mapping a corner back to pixels
-        // could round an included left edge just outside (for example 49 * (1.0 / 49)).
         return clip(x, x2, left, right) && clip(y, y2, top, bottom)
     }
 
-    /** Vertical overlap as a share of the shorter box: 1.0 = same row. */
     fun rowOverlap(other: Box): Double {
         val overlap = minOf(bottom, other.bottom) - maxOf(top, other.top)
         val shorter = minOf(height, other.height)
@@ -54,7 +46,6 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     override fun toString() = "$left,$top,$right,$bottom"
 }
 
-/** Which ways a scrollable node can move right now (from its action list). */
 object Scroll {
     const val FORWARD = 1
     const val BACKWARD = 2
@@ -64,7 +55,6 @@ object Scroll {
     const val RIGHT = 32
 }
 
-/** One accessibility node. [ref] indexes the capture's native node list (-1 in tests). */
 class UiNode(
     val ref: Int = -1,
     val className: String = "",
@@ -84,31 +74,22 @@ class UiNode(
     val enabled: Boolean = true,
     val password: Boolean = false,
     val heading: Boolean = false,
-    /** The editable shows its hint (API 26+); [text] is then the hint, not content. */
     val showingHint: Boolean = false,
-    /** [Scroll] bits. */
     val scroll: Int = 0,
-    /** Chromium's `chromeRole` / Compose's role description, lower-cased (`link`, `tab`, `button`). */
     val roleHint: String? = null,
-    /** API 30 stateDescription (Compose switches, custom widgets). */
     val stateDesc: String? = null,
-    /** RangeInfo current / max, when the node is a slider or progress. */
     val rangeCurrent: Float? = null,
     val rangeMax: Float? = null,
     val children: List<UiNode> = emptyList(),
-    /** Raw native facts for ordinary visual targets; missing facts never imply a leaf/click action. */
     val rawChildCount: Int = -1,
     val actionClick: Boolean = false,
-    /** Actual enumeration result; default/legacy copies do not assert coverage. */
     internal val subtreeReadComplete: Boolean = false,
-    /** Taken from the native node, never the previous text-change event. */
     val packageName: String? = null,
     val notificationMarker: Boolean = false,
 )
 
 enum class WindowKind { APP, SYSTEM }
 
-/** One window that the snapshot reads, top-most first in [ScreenInput.windows]. */
 class UiWindow(
     val id: Int,
     val kind: WindowKind,
@@ -118,7 +99,6 @@ class UiWindow(
     val root: UiNode?,
 )
 
-/** Secret fields in the whole captured tree, including nodes omitted from the text listing. */
 internal fun secretFieldBounds(windows: List<UiWindow>): List<Box> {
     val bounds = ArrayList<Box>()
     fun visit(node: UiNode) {
@@ -132,17 +112,11 @@ internal fun secretFieldBounds(windows: List<UiWindow>): List<Box> {
     return bounds
 }
 
-/**
- * collect's de-duplication: by text, in on-screen order. A row cut off at the list's edge
- * reads as part of its own text (only its summary is visible), so a text contained in an
- * item already collected is a repeat, and a text containing one replaces it in place.
- */
 class CollectedItems {
     private val items = ArrayList<String>()
     var chars = 0
         private set
 
-    /** True when [text] added something (a new item or a longer form of one). */
     fun add(text: String): Boolean {
         if (items.any { it == text || (text.length >= 4 && it.contains(text)) }) return false
         val shorter = items.indexOfFirst { it.length >= 4 && text.contains(it) }
@@ -158,7 +132,6 @@ class CollectedItems {
 
     internal data class PageRead(val added: Int, val found: Boolean, val stopReason: String?)
 
-    /** Keep the readable prefix even when this capture cannot justify another scroll. */
     internal fun readPage(texts: List<String>, until: String?, incomplete: Boolean): PageRead {
         var added = 0
         var found = false

@@ -1,6 +1,3 @@
-// Integration regression: each case starts a real fixed Node binary and O0.
-// The single allowed addon can be a Linux source rebuild in an explicitly
-// simulated x64 fixture. Such a result does not validate the OHOS arm64 ABI.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -56,7 +53,6 @@ for (const item of cases) test(item.name, () => {
     assert.equal(value.binding.bindingPath, addon);
     assert(Object.values(value.members).every(type => type === 'function'));
   } else {
-    // A Node parser exit is not accepted as proof of our startup guard.
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /ERR_OHOS_NATIVE_LOADER_CHECK/);
     assert.equal(result.stdout, '');

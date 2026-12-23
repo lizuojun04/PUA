@@ -56,7 +56,6 @@ class PhoneSkillScriptCompilerTest {
             PhonePlanResult(PlanOutcome.DONE, steps = steps), observations)
     }
 
-    /** Resources are fixtures for typed native inputs, not a proposed core wire protocol. */
     private fun fixture(name: String): PhoneSkillScriptCompiler.Run {
         val raw = javaClass.getResourceAsStream("/phone/skills/$name.json")!!.bufferedReader().use {
             Json.parseStrict(it.readText(), 16) as Map<*, *>
@@ -381,7 +380,6 @@ class PhoneSkillScriptCompilerTest {
         val second = one(mapOf("do" to "tap", "on" to mapOf("screen" to "s2", "id" to 2)),
             PlanSelector.Literal(text = "Search", role = "button"), done)
         val script = ready(together(first, second))
-        // This follows the literal retention policy, not a claim that equality proves semantic origin.
         val tap = script.bind(mapOf("Query" to "Replacement")).steps[1].action as PlanAction.Tap
         assertEquals("Replacement", (tap.on as PlanSelector.Literal).text)
         assertEquals("button", tap.on.role)

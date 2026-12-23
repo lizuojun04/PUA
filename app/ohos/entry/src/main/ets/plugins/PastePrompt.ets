@@ -17,7 +17,6 @@ class PasteActions {
 function pasteContent(actions: PasteActions) {
   Column({ space: 16 }) {
     Text($r('app.string.dsh_paste_prompt'))
-    // Genuine system security component: no synthetic clicks, opacity or overlay.
     PasteButton()
       .onClick((_event: ClickEvent, result: PasteButtonOnClickResult): void => {
         actions.click(result === PasteButtonOnClickResult.SUCCESS);
@@ -26,8 +25,6 @@ function pasteContent(actions: PasteActions) {
   }.padding(24)
 }
 
-// This is the only UI boundary replaced by the Linux contract fixture. The
-// fixture cannot establish that a device granted PasteButton authorization.
 export class PastePrompt {
   private win: window.Window | null = null;
   private prompt: PromptAction | null = null;
@@ -64,7 +61,6 @@ export class PastePrompt {
       onWillDismiss: (): void => this.cancel(),
     });
   }
-  // Whether it went up. The result also carries a stable status. Never include clipboard text.
   feedback(resource: Resource): boolean {
     if (this.prompt === null) return false;
     this.prompt.showToast({ message: resource });
@@ -80,13 +76,11 @@ export class PastePrompt {
     return this.closing;
   }
   private async dismiss(): Promise<void> {
-    try { await this.opening; } catch (_) { /* Failed opens still release the content below. */ }
+    try { await this.opening; } catch (_) {  }
     const content = this.content;
     if (content !== null && this.prompt !== null && !this.dialogClosed) {
       try { await this.prompt.closeCustomDialog(content); }
       catch (error) {
-        // SDK documents this exact content as no longer present. Other errors
-        // leave the content and owner intact for an explicit cleanup retry.
         if ((error as BusinessError).code !== 103303) throw error as Error;
       }
       this.dialogClosed = true;

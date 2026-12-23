@@ -6,8 +6,6 @@ import { Readable, Transform } from 'node:stream';
 import { createGunzip } from 'node:zlib';
 import { createTarDecoder } from '../process/node_modules/modern-tar/dist/web/index.js';
 
-// Installation policy, not platform limits. The decoder may queue input, so
-// expandedBytes also bounds its worst-case retained data, including metadata.
 export const ARCHIVE_LIMITS = Object.freeze({
   compressedBytes: 64 * 1024 * 1024,
   expandedBytes: 128 * 1024 * 1024,
@@ -55,9 +53,9 @@ function entryPath(header) {
 }
 
 const binaryMagic = new Set([
-  '7f454c46', '0061736d', // ELF and WebAssembly.
-  'feedface', 'cefaedfe', 'feedfacf', 'cffaedfe', // Mach-O, both byte orders.
-  'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca', // Universal Mach-O (32/64).
+  '7f454c46', '0061736d',
+  'feedface', 'cefaedfe', 'feedfacf', 'cffaedfe',
+  'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca',
 ]);
 async function rejectBinary(file, size) {
   const prefix = Buffer.alloc(64);
@@ -65,8 +63,6 @@ async function rejectBinary(file, size) {
   let binary = size >= 4 && binaryMagic.has(prefix.subarray(0, 4).toString('hex'));
   if (!binary && size >= 64 && prefix[0] === 0x4d && prefix[1] === 0x5a) {
     const offset = prefix.readUInt32LE(0x3c);
-    // MZ alone also occurs in ordinary text. Require an in-file PE/COFF header,
-    // PE32/PE32+ optional header and section table before classifying the image.
     if (offset >= 64 && offset <= size - 26) {
       const pe = Buffer.alloc(26);
       await file.read(pe, 0, pe.length, offset);
@@ -79,7 +75,6 @@ async function rejectBinary(file, size) {
   if (binary) throw unsupported('插件文件包含 ELF、Mach-O、PE 或 WebAssembly 二进制；鸿蒙本机仅支持纯 JS 包。');
 }
 
-/** Extract one locked package into a newly owned directory; never publish or execute it. */
 export async function extractPackage({ archivePath, integrity, stagingRoot, name, version, signal }) {
   signal?.throwIfAborted();
   const { algorithm, digests } = expectedDigests(integrity);
@@ -112,7 +107,6 @@ export async function extractPackage({ archivePath, integrity, stagingRoot, name
     } });
     input = file.createReadStream({ start: 0, autoClose: false, signal: controller.signal });
     const gunzip = createGunzip();
-    // Propagate errors in both directions; destroy this private pipeline on any failure.
     input.on('error', error => gunzip.destroy(error));
     gunzip.on('error', error => counter.destroy(error));
     counter.on('error', () => { input.destroy(); gunzip.destroy(); });
@@ -155,7 +149,6 @@ export async function extractPackage({ archivePath, integrity, stagingRoot, name
     if (pipeError) throw pipeError;
     signal?.throwIfAborted();
     const manifestText = await readFile(join(directory, 'package.json'), 'utf8');
-    // Match Node's package reader: npm archives can preserve one leading UTF-8 BOM.
     const manifest = JSON.parse(manifestText.replace(/^\uFEFF/, ''));
     if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || manifest.name !== name || manifest.version !== version) {
       throw invalid('插件 package.json 的名称或版本与锁定版本不符。');

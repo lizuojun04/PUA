@@ -15,7 +15,6 @@ data class SafResolved(
     val poolObject: Boolean = false,
 )
 
-/** Interprets links in the guest namespace. Callers must pin directories before host I/O. */
 class SafPathResolver(
     rootfs: File,
     val posix: SafPosix = NioSafPosix(),
@@ -67,10 +66,8 @@ class SafPathResolver(
             val root = parentFile.file.toPath()
             if (childPath == root || !childPath.startsWith(root)) return false
             val target = try { resolve(child) } catch (_: FileNotFoundException) {
-                // A dangling leaf can be deleted without granting access to a missing target.
                 return childEntry.stat?.kind == SafNodeKind.SYMLINK
             }
-            // The first pool name is the COW anchor; later guest hops can name another object.
             val targetPath = if (target.poolObject) host(guestSegments(target.guestPath)).toPath() else target.file.toPath()
             targetPath != root && targetPath.startsWith(root)
         } catch (_: SecurityException) { false } catch (_: FileNotFoundException) { false }
@@ -140,7 +137,6 @@ class SafPathResolver(
                     SafNodeKind.SYMLINK -> {
                         countLink()
                         target = posix.readlink(objectFile)
-                        // PRoot's intermediate names can be relative within its reserved pool.
                         if (pool.kind == SafPoolKind.PROOT && target.startsWith(".l2s.") && '/' !in target) {
                             target = "/root/.l2s/$target"
                         }
@@ -164,7 +160,6 @@ class SafPathResolver(
                 resolved.clear()
                 resolved += floor
             }
-            // A trailing slash requires a directory even when it names a regular-file leaf.
             if (target.endsWith('/')) next = next + "."
             next.asReversed().forEach { pending.addFirst(it) }
         }
@@ -189,7 +184,6 @@ class SafPathResolver(
             when (segment) {
                 "." -> { if (named) return null else continue }
                 ".." -> {
-                    // Normal links need the full walk: a/.. must resolve a before backing up.
                     if (named) return null
                     if (parts.isEmpty() || isPoolPath(parts)) throw SecurityException("Link leaves guest root")
                     parts.removeAt(parts.lastIndex)

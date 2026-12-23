@@ -17,7 +17,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual PhoneCore -> worker -> gate -> driver path; Android device interfaces are fakes. */
 class PhoneCorePromptOwnerTest {
     private val tasks = PhoneTasks()
     private var confirm: () -> Decision = { Decision.ALLOW_ONCE }
@@ -215,7 +214,7 @@ class PhoneCorePromptOwnerTest {
             collectAllowed = allowed
             check(allowed() && canRead("other.app"))
             beforeCollectBatch()
-            collectScrollInputs++ // Old device path: no batch gate, but a real simulated input.
+            collectScrollInputs++
             afterCollectBatch()
             return collect(screenId, listElementId, maxPages, until)
         }
@@ -229,7 +228,6 @@ class PhoneCorePromptOwnerTest {
             collectBatchCalls++
             val admitted = try { scrollSourcesAllowed(collectBatchSources) } finally { afterCollectBatch() }
             if (admitted) collectScrollInputs++
-            // Return prior content even on refusal: the real Core must suppress it.
             return collect(screenId, listElementId, maxPages, until)
         }
         override fun target(screenId: String, elementId: Int) = TargetInfo(screenId, elementId,
@@ -255,7 +253,6 @@ class PhoneCorePromptOwnerTest {
         override fun open(target: PhoneAppIdentity): ActionResult { openedTargets += target; opens++; return ActionResult(true, "opened") }
     }
 
-    // Models the mandatory SystemApi ticket contract, not Android PM or Binder execution.
     private fun commit(dispatch: PhoneTasks.SystemDispatch) {
         prepareSystem()
         if (!dispatch.commitStart()) {
@@ -308,8 +305,6 @@ class PhoneCorePromptOwnerTest {
         }
         val call = (core.prepareCall(PhoneToolCatalog.INTENT,
             mapOf("kind" to "settings", "page" to "wifi"), owner) as Either.Right).value
-        // Advance only the admission budget; a positive fixed clock keeps worker polling
-        // from cancelling first and preserves Scope.userWait's waitingSince sentinel.
         val executionWorker = SerialWorker("intent-deadline", { 1L }, { it.await(1, TimeUnit.SECONDS) })
         val result = try {
             core.call(call, executionWorker, remainingMs = remaining::get, deadlineReached = { recordedDeadline })
@@ -682,7 +677,7 @@ class PhoneCorePromptOwnerTest {
         beforeStatus = { tasks.stop("stop before status publication") }
         val result = openApp()
         assertTrue(result.isError)
-        assertEquals(1, launches) // The already-returned system effect is not retracted.
+        assertEquals(1, launches)
         assertEquals(0, main.reads)
         assertTrue(statuses.isEmpty())
     }
@@ -749,7 +744,7 @@ class PhoneCorePromptOwnerTest {
         assertFalse(handoffCall().isError)
         assertEquals(1, moves)
         handoff = {
-            assertNull(cardTakeover) // Continue returned the task to the main screen.
+            assertNull(cardTakeover)
             HandoffResult.CONTINUE
         }
         assertFalse(handoffCall().isError)
@@ -869,7 +864,7 @@ class PhoneCorePromptOwnerTest {
         beforeHandoff = { captured ->
             replace()
             successor = tasks.activeOwner()
-            cleanupOwner = captured // The real hook does not read the task's new activeOwner.
+            cleanupOwner = captured
         }
         assertTrue(handoffCall().isError)
         assertEquals(original.taskId, cleanupOwner!!.taskId)
@@ -1164,7 +1159,7 @@ class PhoneCorePromptOwnerTest {
             mapOf("kind" to "settings", "page" to "app_notifications", "app" to "example.app")).isError)
         assertEquals(1, intents)
         assertEquals("Settings handler", tasks.snapshot().app)
-        replace() // A chooser cannot invent a handler for this new task.
+        replace()
         preparedTarget = SystemTarget.UserChoice
         assertFalse(openUrl().isError)
         assertNull(tasks.snapshot().app)
@@ -1175,7 +1170,6 @@ class PhoneCorePromptOwnerTest {
         policies = PhonePolicies(confirmMode = ConfirmMode.ALWAYS)
         freshTarget = Either.Right(SystemTarget.Unknown)
         preparedTarget = SystemTarget.Unknown
-        // 始终免确认也覆盖「未知处理应用」，无需调用确认卡。
         confirm = { Decision.ALLOW_ONCE }
         repeat(2) {
             assertFalse(openUrl().isError)
@@ -1183,13 +1177,11 @@ class PhoneCorePromptOwnerTest {
             assertSame(SystemTarget.Unknown, startedPlan!!.target)
             assertTrue(focusRequests.isEmpty())
         }
-        // 无论确认回调预设什么答案，免确认都不调用它或记录本轮授权。
         confirm = { Decision.ALLOW_APP_FOR_TASK }
         assertFalse(openUrl().isError)
         assertEquals(0, asked)
         assertFalse(openUrl().isError)
         assertEquals(0, asked)
-        // 下一轮也继承始终免确认。
         replace()
         assertFalse(openUrl().isError)
         assertEquals(0, asked)
@@ -1343,8 +1335,6 @@ class PhoneCorePromptOwnerTest {
             preparedTarget = SystemTarget.Known(AppEntry("DSH", PhoneAppIdentity(SafetyRules.OWN_PACKAGE, 10123)))
             prepareSystem = { policies = PhonePolicies() }
             afterRejectedStart = {
-                // The old platform start was denied; before its exception reaches Core,
-                // another owner establishes its own refusal on the real prepared-call API.
                 replace()
                 afterRejectedStart = {}
                 policies = PhonePolicies(denyPackages = listOf("example.app"))
@@ -1571,7 +1561,6 @@ class PhoneCorePromptOwnerTest {
             var original: PhoneTasks.Owner? = null
             driver.collecting = {
                 original = checkNotNull(tasks.activeOwner())
-                // All entry/live checks have already happened. Arm only the final result check.
                 policyRead = {
                     finalReads++
                     PhonePolicies(denyPackages = listOf(if (finalReads <= 2) "other.app" else "example.app"))
@@ -1879,7 +1868,6 @@ class PhoneCorePromptOwnerTest {
         }
     }
 
-    /** Real Core/filter -> MCP encoding -> original CallWork normal-result winner. No Android IME fake ACK. */
     private fun committedFocusScreen(expireAfterEncoding: Boolean = false, expectedCommit: Boolean = !expireAfterEncoding) {
         main.focusEnabled = true
         val ticket = PhoneReplyCommit()
@@ -1984,7 +1972,6 @@ class PhoneCorePromptOwnerTest {
     }
 
 
-    /** Fake only the platform's typed step; real Core/worker/SafetyGate and outcomes are exercised. */
     private fun replayFixture(already: Boolean = false, witness: Boolean = true,
         beforeAttempt: () -> Unit = {}, preparedRoute: PhoneSkillRoute.Route? = null): Triple<PhoneSkillReplaySelections, PhoneSkillReplaySelections.Selection, PhoneSkillOutcomes> {
         val registry = PhoneSkillReplaySelections { 0L }
@@ -2082,7 +2069,6 @@ class PhoneCorePromptOwnerTest {
             }
             override fun close() { }
         }
-        // A later preparation owns a fresh plan; its attempt cannot inherit the first post proof.
         main.replayPlan = object : SkillReplayPlan by first {
             override fun perform(allowed: () -> Boolean) = first.perform(allowed).also { main.replayPlan = second }
         }
@@ -2132,7 +2118,7 @@ class PhoneCorePromptOwnerTest {
         }, remainingMs = { remaining }, expiredReply = {
             Json.write(fixture.first.expire(fixture.second))
         })
-        assertNull(work.run()) // Actual PhoneCallWork already committed its timeout reply.
+        assertNull(work.run())
         assertEquals("unknown", (Json.parse(checkNotNull(timeoutReply)) as Map<*, *>)["state"])
         assertEquals(0, main.writes)
         fixture.first.verified(fixture.second)
@@ -2177,7 +2163,6 @@ class PhoneCorePromptOwnerTest {
         assertFalse(tasks.isStopped())
     }
 
-    /** Only the transport boundary is fake; Core, owner proxy and accounting are real. */
     private fun lostReplayReply(mode: String) {
         val fixture = replayFixture()
         val original = checkNotNull(main.replayPlan)
@@ -2186,7 +2171,7 @@ class PhoneCorePromptOwnerTest {
             override val post get() = if (mode == "untrusted-ok") SkillReplayPost.SATISFIED else SkillReplayPost.UNKNOWN
             override fun perform(allowed: () -> Boolean): ActionResult {
                 check(allowed())
-                dispatchUncertain = true // Simulated sent write, not a NODE attempt receipt.
+                dispatchUncertain = true
                 if (mode == "cancel") fixture.first.control(fixture.second,
                     PhoneCaller("session", "run", "cancel", 1), true)
                 if (mode == "throw") throw IllegalStateException("transport reply missing")
@@ -2237,7 +2222,6 @@ class PhoneCorePromptOwnerTest {
     }
 
 
-    /** Parse an explicitly permitted test relation; never mutate the production registry. */
     private fun extraReplayRelation(tail: String, extra: PhoneSkillRoute.Step,
         slots: List<String> = listOf("app1"), parameters: List<PhoneSkillRoute.Parameter> = emptyList(),
         parameterJson: String = "[]"): PhoneSkillRoute.Route {

@@ -32,7 +32,6 @@ import 'speech_fakes.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  /// [still]: the system asks for less motion. [opened] runs on the page's first frame.
   Future<(FakeAudio, FakeConversation)> pumpCall(
     WidgetTester tester, {
     List<Override> extra = const [],
@@ -81,7 +80,6 @@ void main() {
     opened?.call();
     for (var i = 0; i < 25; i++) {
       await tester.pump(const Duration(milliseconds: 60));
-      // The saved voice is read with real async work before the call starts listening.
       if (i % 5 == 0) await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     }
     return (audio, conversation);
@@ -101,16 +99,13 @@ void main() {
     }
     expect(find.text('这周末北京天气怎么样'), findsOneWidget);
     expect(conversation.sent.single, endsWith('这周末北京天气怎么样'));
-    // "This is a call" goes to the model as a note the chat does not show.
     expect(withoutAppNotes(conversation.sent.single), '这周末北京天气怎么样');
 
     conversation.reply('北京晴，最高二十度。');
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 60));
     }
-    // The caption follows her voice: nothing before it plays, all of it once played.
     expect(tester.widget<RevealText>(find.byType(RevealText)).text, isEmpty);
-    // The microphone's levels alone leave the page as it was built: the light reads them itself.
     final status = tester.widget<CallStatus>(find.byType(CallStatus));
     for (final level in [0.1, 0.3, 0.6]) {
       audio.emit(MicLevel(level));
@@ -121,7 +116,6 @@ void main() {
     audio
       ..emit(PlayEvent(id, PlayPhase.start))
       ..emit(PlayEvent(id, PlayPhase.done));
-    // However long the wait for her voice, her words come in from the first letter.
     final words = find.descendant(of: find.byKey(const ValueKey('call-reply')), matching: find.byType(CaptionWindow));
     for (var i = 0; i < 20 && words.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 16));
@@ -149,7 +143,6 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 60));
     }
-    // Whole, over several lines, not cut to one.
     expect(find.text(long, findRichText: true), findsOneWidget);
 
     conversation.reply('**$reply**', done: false);
@@ -222,14 +215,12 @@ void main() {
     expect(position().maxScrollExtent, greaterThan(0));
     expect(position().pixels, position().maxScrollExtent, reason: 'opens at the newest');
 
-    // At the bottom: new words are followed.
     await turn();
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 60));
     }
     expect(position().pixels, closeTo(position().maxScrollExtent, 1));
 
-    // Scrolled up by the reader: more words do not pull them back.
     await tester.drag(list, const Offset(0, 300));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 60));
@@ -242,8 +233,6 @@ void main() {
     }
     expect(position().pixels, closeTo(kept, 1));
 
-    // Back at the bottom; her words arrive (the follow is scheduled for the
-    // frame's end) and the reader scrolls up before that frame: they stay up.
     await tester.drag(list, const Offset(0, -3000));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 60));
@@ -300,10 +289,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('call-backdrop')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('通话设置'), findsOneWidget);
-    // In a call the sheet also offers her voice and the recognition.
     expect(find.byKey(const ValueKey('call-voice')), findsOneWidget);
     expect(find.byKey(const ValueKey('call-recognition')), findsOneWidget);
-    // 停顿多久算说完: 适中 by default; 耐心 is kept and reaches the call.
     await tester.ensureVisible(find.text('耐心'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('耐心'));
@@ -317,7 +304,6 @@ void main() {
     expect(audio.calls, contains('callPause:patient'));
     expect(find.text('深海'), findsOneWidget);
     expect(find.text('选一张图'), findsOneWidget);
-    // No companion pack in tests: her card is there but can't be chosen.
     await tester.tap(find.byKey(const ValueKey('backdrop-companion')));
     await tester.pump(const Duration(milliseconds: 300));
     final container = ProviderScope.containerOf(tester.element(find.byType(VoiceCallPage)));
@@ -347,7 +333,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
     }
     expect(find.byType(VoiceCallPage), findsNothing);
-    // DeepSeek's voice by default: it would look up who pays for it next.
     gate.complete();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump();
@@ -415,7 +400,6 @@ void main() {
     expect(moving.toPlainText().length, lessThan(text.length));
     reduced.value = false;
     await tester.pump();
-    // TextSpan equality includes every child's text and style, including the fading tail.
     expect(span(stillKey), span(movingKey));
     await tester.pumpWidget(const SizedBox());
   });
@@ -475,7 +459,6 @@ void main() {
     ]);
     final now = container.read(callSettingsProvider);
     expect((now.pause, now.speaker, now.bargeIn), (CallPause.patient, false, false));
-    // And saved so: the last write carries both.
     final saved = jsonDecode((await SharedPreferences.getInstance()).getString('speech_call_v1')!) as Map;
     expect((saved['pause'], saved['speaker'], saved['bargeIn']), ('patient', false, false));
   });
@@ -501,7 +484,6 @@ void main() {
     expect(audio.calls, contains('callStart:background=true'));
     expect(audio.calls, contains('callStart:title=周末去哪儿玩'));
 
-    // App paused with background call on: stays alive and listening.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('在听'), findsOneWidget);
@@ -509,7 +491,6 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
 
-    // Turning off 后台保持通话 in the call settings sheet drops background keepalive.
     await tester.tap(find.byKey(const ValueKey('call-backdrop')));
     await tester.pump(const Duration(milliseconds: 600));
     final toggle = find.byKey(const ValueKey('call-background'));
@@ -527,7 +508,6 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('切到后台时通话会结束'), findsOneWidget);
-    // Advance past the 2.6 s leave delay, then resume so Flutter ticks the pop transition.
     await tester.pump(const Duration(seconds: 3));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     for (var i = 0; i < 10; i++) {
@@ -555,13 +535,11 @@ void main() {
     expect(asr.starts, 1);
     expect(pcm.starts, 1);
 
-    // Backgrounding retires OH system captions while the background call keeps going.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     asr.fail(StateError('background'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('在听'), findsOneWidget);
 
-    // Returning to foreground recreates LiveWords and resumes live caption delivery.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -621,7 +599,6 @@ class _FakeLivePcm extends StreamingPcmCapture {
   }
 }
 
-/// Her voice's settings, read only once [_gate] opens.
 class _SlowVoice extends SpeechVoiceSettingsController {
   _SlowVoice(this._gate);
 

@@ -153,7 +153,6 @@ void main() {
       store.settleInitiative(spend, outcome: outcome);
       expect(choose(), isNull);
       expect(reserve(candidate), isNull);
-      // Presentation currentness and the debit are deliberately different.
       expect(store.isMemoryInitiativeCurrent(candidate, nowMs: now, characterId: character), isTrue);
       now += _day;
       reopen();
@@ -289,8 +288,6 @@ void main() {
       currentValueChange: true,
       realityKnown: true,
     );
-    // The corrected parent belongs to today; the old dependent remains stored
-    // but cannot lend its invalid reference to a new optional topic.
     expect(card(dependent.targetId!)['text'], '我们聊过那个镜头的灯光。');
     expect(choose(), isNull);
   });
@@ -401,8 +398,8 @@ void main() {
       return card(saved.targetId!);
     }
 
-    final spring = DateTime.utc(2026, 3, 8, 4, 30); // 23:30 on March 7 at UTC-5.
-    final autumn = DateTime.utc(2026, 11, 1, 4, 30); // 00:30 on November 1 at UTC-4.
+    final spring = DateTime.utc(2026, 3, 8, 4, 30);
+    final autumn = DateTime.utc(2026, 11, 1, 4, 30);
     for (final (label, captures, readAt, offset, expected) in [
       ('spring next day', [(spring.subtract(const Duration(hours: 2)), -240), (spring, -300)],
           DateTime.utc(2026, 3, 8, 18), -240, true),
@@ -454,7 +451,6 @@ void main() {
     test('a story date reads only evidence belonging to that story', () {
       now = DateTime.utc(2026, 3, 8, 18).millisecondsSinceEpoch;
       final saved = screenStory([(spring, -300)]);
-      // Real planner statistics for many unrelated originals and proof rows.
       database.execute('''
         WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<4000)
         INSERT INTO memory_messages(id,session_id,first_seq,source_rev,event_seq,role,scope,text,said_at_utc,offset_minutes)

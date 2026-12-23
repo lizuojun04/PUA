@@ -1,6 +1,3 @@
-// /trigger adapts SillyTavern slash-commands.js:4987–5020 at
-// 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0). The accepted native
-// round belongs to its chat; this observer never owns its cancellation.
 part of 'engine.dart';
 
 extension _SlashNativeTurnOperations on _ScriptCoordinator {
@@ -84,8 +81,6 @@ extension _SlashNativeTurnOperations on _ScriptCoordinator {
     final target = <String, Object?>{'chatId': chatId, 'mode': group == null ? 'single' : 'group'};
     final accepted = Completer<void>();
     _observeSlashWaitError(accepted.future);
-    // A terminal error is data in this private observer. The caller may only
-    // await admission, so an unobserved failed Future must not be created.
     final ended = Completer<TavernScriptException?>();
     var observing = true;
     var didAccept = false;
@@ -192,8 +187,6 @@ extension _SlashNativeTurnOperations on _ScriptCoordinator {
       if (observing && !finished) finish(failure(TavernFailure.server, 'native_terminal_missing'));
     }
 
-    // listen() is the real admission boundary for these cold streams. No
-    // await or second identity lookup occurs between the last check and it.
     owner.checkAlive();
     final StreamSubscription<Object?> subscription;
     if (group == null) {
@@ -262,8 +255,6 @@ extension _SlashNativeTurnOperations on _ScriptCoordinator {
       return '';
     } finally {
       observing = false;
-      // Existing onCancel removes only this observer. Never call engine.stop,
-      // round.cancel, or add this native turn to owner.children.
       await subscription.cancel();
     }
   }

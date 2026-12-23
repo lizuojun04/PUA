@@ -1,9 +1,3 @@
-// Back on the home screen: multi-select in the conversation list ends first,
-// the list stays; the next back closes the drawer as before. The same in the
-// sidebar of a wide window.
-//
-//   flutter test test/shell/adaptive/home_back_test.dart
-
 import 'package:dsh_app/state/adaptive_layout_state.dart';
 import 'package:dsh_app/state/drawer_view_state.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
@@ -46,7 +40,6 @@ void main() {
     expect(_container(tester).read(drawerSelectionProvider), isNull);
     expect(find.byType(SessionsDrawer), findsOneWidget);
 
-    // Nothing selected: back closes the drawer, as before.
     await _back(tester);
     expect(find.byType(SessionsDrawer), findsNothing);
     expect(find.byType(HomeShell), findsOneWidget);

@@ -5,8 +5,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// The DS Bot channel of a `dsh web` Host: `POST /api/bot` behind the session
-/// cookie, and the SSE feed. [feeds] scripts each feed connection in turn.
 class FakeDsBot {
   FakeDsBot._(this._server);
 
@@ -28,8 +26,6 @@ class FakeDsBot {
   final List<Map<String, String?>> requests = [];
   bool installed = true;
 
-  /// Each feed connection takes the next script: it writes the chunks, then
-  /// keeps the connection open while [holdFeed] is set, else closes it.
   final List<List<String>> feeds = [];
   bool holdFeed = false;
   final List<HttpResponse> _open = [];
@@ -41,7 +37,6 @@ class FakeDsBot {
     await _server.close(force: true);
   }
 
-  /// Ends every open feed connection, as a host restart would.
   Future<void> dropFeeds() async {
     for (final response in [..._open]) {
       _open.remove(response);
@@ -393,7 +388,6 @@ void main() {
         sse('hello', {'revision': 3, 'api': 1, 'boot': 'b1', 'seq': 2}),
         ': keepalive\n\n',
         sse('notice', {'seq': 3, 'kind': 'message', 'botId': 'm1', 'name': 'Chief', 'sessionId': 'm1c', 'text': 'Hi'}),
-        // One event split across writes.
         'event: room\nda',
         'ta: {"roomId":"r1"}\n\n',
         sse('stream', {'botId': 'm1', 'sessionId': 'm1c', 'attemptId': 'a1', 'text': '你好'}),
@@ -485,7 +479,6 @@ void main() {
     expect(parser.add('data: 1}'), isNull);
     final event = parser.add('')!;
     expect(event.event, 'notice');
-    // Multi-line data joins with a newline, which JSON allows between tokens.
     expect(event.data, {'a': 1});
     expect(parser.add(''), isNull);
     expect(parser.add('data:plain'), isNull);
@@ -495,7 +488,6 @@ void main() {
   });
 
   test('a Bot without a color gets the one DS Bot picks from its id', () {
-    // Values from DS Bot's own `defaultColor` / `fnv1a` (src/client/characters.js) in Node.
     const expected = {
       's1': ('blue', 139573449),
       's2': ('green', 89240592),
@@ -618,8 +610,6 @@ void main() {
 
 const _fastMux = MuxOptions(readyTimeout: Duration(seconds: 2), retryCaps: [Duration(milliseconds: 10)]);
 
-/// A relay-like carrier in memory: an allow-list, unary calls by endpoint,
-/// one link at a time.
 class _RelayCarrier extends DshCarrier {
   final Map<String, RpcResult Function(Map<String, Object?> args)> handlers = {};
   final List<(String, Map<String, Object?>)> calls = [];

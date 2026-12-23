@@ -1,6 +1,3 @@
-// DS Bot on the active host: whether the plugin is there and speaks our API, the team and what its Bots are doing, the live
-// feed, each chat and group chat, unread counts, and Bot notifications.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -16,38 +13,27 @@ import 'connection_state.dart';
 import 'hosts_state.dart';
 import 'notify_state.dart';
 
-// ── The plugin on the active host ────────────────────────────────────────────
 
-/// Builds the API for a connection; null when the carrier cannot reach plugin
-/// routes (the relay). Tests swap in a fake transport.
 final dsBotApiFactoryProvider = Provider<DsBotApi? Function(HostConnection connection)>(
   (ref) =>
       (connection) => DsBotApi.of(connection.client),
 );
 
-/// The npm package the app installs.
 const dsBotPackage = 'ds-bot';
 
 enum DsBotAvailability {
-  /// No host connected.
   offline,
 
-  /// Connecting to the host, or asking DS Bot who it is.
   connecting,
 
-  /// Reached through the relay, which does not forward plugin routes.
   relay,
 
-  /// The host has no DS Bot (or has it turned off).
   missing,
 
-  /// A DS Bot from before the mobile API, or one with no version in common.
   outdated,
 
-  /// Talking to DS Bot.
   ready,
 
-  /// DS Bot answered with something unexpected.
   failed,
 }
 
@@ -72,7 +58,6 @@ class DsBotStatus {
   final bool isLocal;
   final DsBotHello? hello;
 
-  /// Null until the first `state` answer.
   final DsBotTeam? team;
   final DsBotLive live;
   final String? error;
@@ -80,7 +65,6 @@ class DsBotStatus {
 
   bool get ready => availability == DsBotAvailability.ready && team != null;
 
-  /// Another DSH holds the team: it shows but cannot change.
   String? get readOnly => team?.readOnly ?? hello?.readOnly;
 
   bool supports(String capability) => hello?.supports(capability) ?? false;
@@ -105,8 +89,6 @@ class DsBotStatus {
   );
 }
 
-/// A short human line for a failed call; DS Bot's own (English) wording stays
-/// out of the interface.
 String describeDsBotError(Object error) => switch (error) {
   DshRemoteException(:final code) when code == 'bot/read-only' => appL10n.stateBotTeamBusy,
   DshRemoteException() => appL10n.stateBotOperationFailed,
@@ -116,8 +98,6 @@ String describeDsBotError(Object error) => switch (error) {
   _ => appL10n.stateUnexpectedError,
 };
 
-/// Compact ranges: live notices are ordered, even while a catch-up request
-/// fails. Keeping ranges avoids one retained integer per live notification.
 class _NoticeSequences {
   final _ranges = <({int first, int last})>[];
   int? get maximum => _ranges.isEmpty ? null : _ranges.last.last;
@@ -141,8 +121,6 @@ class _NoticeSequences {
   }
 }
 
-/// DS Bot on the active host. Lives as long as something watches it: the Bot
-/// pages, and the shell's [BotAlertsHost] so notifications keep coming.
 class DsBotController extends Notifier<DsBotStatus> {
   DsBotApi? _api;
   DsBotFeed? _feed;
@@ -176,18 +154,12 @@ class DsBotController extends Notifier<DsBotStatus> {
   final _events = StreamController<DsBotFeedEvent>.broadcast();
   final _notices = StreamController<({DsBotNotice notice, bool caughtUp})>.broadcast();
 
-  /// The API of the current host; null unless the host can be reached.
   DsBotApi? get api => _api;
 
-  /// Latest non-empty boot observed on this API's feed, retained across page
-  /// lifetimes until connection teardown. A missing boot does not erase proof
-  /// that the server restarted after the current HTTP hello.
   String? get observedFeedBoot => _observedFeedBoot;
 
-  /// Feed events, for the open chats.
   Stream<DsBotFeedEvent> get events => _events.stream;
 
-  /// New notices, live or read back after a reconnect (`caughtUp`).
   Stream<({DsBotNotice notice, bool caughtUp})> get notices => _notices.stream;
 
   @override
@@ -262,7 +234,6 @@ class DsBotController extends Notifier<DsBotStatus> {
         DshHttpException(:final statusCode) when statusCode == 404 => DsBotAvailability.missing,
         DshRemoteException(:final code) when code == 'bot/not-found' || code == 'bot/read-only' =>
           DsBotAvailability.outdated,
-        // The relay's allow-list does not carry `dsBot/*` yet.
         DshRemoteException(:final code) when code == 'METHOD_NOT_ALLOWED' => DsBotAvailability.relay,
         _ => DsBotAvailability.failed,
       };
@@ -303,12 +274,10 @@ class DsBotController extends Notifier<DsBotStatus> {
       ref.read(_dsBotKnownSessionsProvider.notifier).update(state.host, state.team?.sessionIds ?? const <String>{});
     } catch (error) {
       if (!_current(generation)) return;
-      // A team already on screen stays; the next feed event tries again.
       if (state.team == null) {
         state = state.copyWith(availability: DsBotAvailability.failed, error: () => describeDsBotError(error));
       }
     } finally {
-      // An old host must not release the new host's in-flight read.
       if (_stateBusyGeneration == generation) {
         _stateBusyGeneration = null;
         if (_stateAgain && _current(generation)) {
@@ -319,7 +288,6 @@ class DsBotController extends Notifier<DsBotStatus> {
     }
   }
 
-  /// Reads the team again soon; bursts of feed events make one read.
   void _scheduleState({Duration delay = const Duration(milliseconds: 150)}) {
     final generation = _generation;
     _stateTimer ??= Timer(delay, () {
@@ -335,8 +303,6 @@ class DsBotController extends Notifier<DsBotStatus> {
         final boot = event.boot;
         final knownBoot = state.hello?.boot;
         if (boot != null && boot.isNotEmpty && knownBoot != null && knownBoot.isNotEmpty && boot != knownBoot) {
-          // A restarted plugin can change API compatibility and capabilities.
-          // Re-open the connection so pages and pending actions lose the old API.
           retry();
           return;
         }
@@ -354,8 +320,6 @@ class DsBotController extends Notifier<DsBotStatus> {
         _acceptNotice(notice, caughtUp: false);
       case DsBotFeedLost(:final error):
         if (error is DshHttpException && error.statusCode == 404) {
-          // A missing mobile feed is a capability failure, not a transient drop.
-          // Stop its automatic retry loop; the visible Retry action rechecks it.
           unawaited(_feed?.close());
           _feed = null;
           _teardown();
@@ -370,8 +334,6 @@ class DsBotController extends Notifier<DsBotStatus> {
     if (!_events.isClosed) _events.add(event);
   }
 
-  // Where this device stopped reading notices, per host: the host's boot and
-  // the last seq seen.
   String get _cursorKey => 'dsbot_cursor_${state.host.encode()}';
   final _cursors = <String, ({String boot, int seq})>{};
 
@@ -384,24 +346,20 @@ class DsBotController extends Notifier<DsBotStatus> {
         return _cursors[key] = (boot: map['boot'] as String, seq: map['seq'] as int);
       }
     } catch (_) {
-      // No preferences backend (tests): start from the host's current seq.
     }
     return null;
   }
 
   Future<void> _writeCursor(String key, String boot, int seq) async {
-    // A live notice may have moved it on while a catch-up was in flight.
     final cursor = _cursors[key];
     if (cursor != null && cursor.boot == boot && cursor.seq > seq) return;
     _cursors[key] = (boot: boot, seq: seq);
     try {
       final prefs = await SharedPreferences.getInstance();
-      // A newer cursor may have won while the preferences backend opened.
       final latest = _cursors[key];
       if (latest?.boot != boot || latest?.seq != seq) return;
       await prefs.setString(key, jsonEncode({'boot': boot, 'seq': seq}));
     } catch (_) {
-      // Kept for this run only.
     }
   }
 
@@ -419,7 +377,6 @@ class DsBotController extends Notifier<DsBotStatus> {
     final cursor = _cursors[_cursorKey];
     if (cursor?.boot == boot && notice.seq <= cursor!.seq) return;
     if (!_noticed.add(notice.seq)) return;
-    // New notice kinds advance the cursor but have no known UI semantics yet.
     if (const {
       DsBotNoticeKind.message,
       DsBotNoticeKind.group,
@@ -435,8 +392,6 @@ class DsBotController extends Notifier<DsBotStatus> {
     if (!_noticeSyncing) unawaited(_advance(notice.seq));
   }
 
-  /// After (re)connecting, reconcile missing notices before acknowledging live
-  /// notices beyond that gap. Both paths share sequence deduplication.
   Future<void> _catchUp(int generation, DsBotFeedHello hello, int sync) async {
     final key = _cursorKey;
     final boot = hello.boot;
@@ -472,36 +427,24 @@ class DsBotController extends Notifier<DsBotStatus> {
       }
       await finish(answer.seq);
     } catch (_) {
-      // Keep the persisted cursor before the gap. Live notices still appear,
-      // but a later hello must be able to ask for the missed range again.
     }
   }
 
-  /// Asks DS Bot again now (「重试」, after an install).
   void retry() => ref.invalidateSelf();
 
-  /// Reads the team again after a change made here.
   Future<void> refresh() => _loadState(_generation);
 
-  /// The app came back or the network changed.
   void kick() => _feed?.kick();
 }
 
 final dsBotProvider = NotifierProvider<DsBotController, DsBotStatus>(DsBotController.new);
 
-/// Every DSH Session the active host's team uses (Bots' chats in all their
-/// parts, groups, members' hidden group Sessions). The sessions drawer leaves
-/// them out; empty without DS Bot.
 final dsBotOwnedSessionsProvider = Provider<Set<String>>(
   (ref) => ref.watch(dsBotProvider.select((s) => s.team?.sessionIds ?? const <String>{})),
 );
 
 typedef _DsBotKnownSessions = ({HostRef host, Set<String> sessionIds});
 
-/// Passive mirror of the active DS Bot team's session IDs, updated by
-/// [DsBotController] only once DS Bot is actually mounted. Keeps
-/// [dsBotSessionFilterProvider] reactive without eagerly activating
-/// [DsBotController] (`POST /api/bot`) when only [petSignalsProvider] runs.
 class _DsBotKnownSessionsController extends Notifier<_DsBotKnownSessions> {
   @override
   _DsBotKnownSessions build() => (host: HostRef.local, sessionIds: const <String>{});
@@ -525,10 +468,6 @@ final _dsBotKnownSessionsProvider = NotifierProvider<_DsBotKnownSessionsControll
   _DsBotKnownSessionsController.new,
 );
 
-/// Whether a generic chat alert or pet/live-activity signal belongs to DS Bot,
-/// which owns its own inbox and notifications (`notify_state.dart` and
-/// `pet_signals.dart` skip these). Stays passive when [dsBotProvider] has not
-/// been mounted so watching it never triggers `POST /api/bot`.
 final dsBotSessionFilterProvider = Provider<bool Function(HostRef host, String sessionId)>((ref) {
   final known = ref.watch(_dsBotKnownSessionsProvider);
   if (ref.exists(dsBotProvider)) {
@@ -544,11 +483,7 @@ final dsBotSessionFilterProvider = Provider<bool Function(HostRef host, String s
   return (h, sessionId) => h == host && owned.contains(sessionId);
 });
 
-// ── Photos ───────────────────────────────────────────────────────────────────
 
-/// A Bot's photo, decoded once per reference and connection generation.
-/// Auto-disposes when off-screen while reusing a small bounded LRU on
-/// [DsBotController] so scrolling stays smooth without pinning avatars forever.
 final dsBotPhotoProvider = FutureProvider.autoDispose.family<Uint8List?, ({String botId, String ref})>((
   ref,
   key,
@@ -564,7 +499,6 @@ final dsBotPhotoProvider = FutureProvider.autoDispose.family<Uint8List?, ({Strin
   return decoded;
 });
 
-/// The bytes of a `data:image/...;base64,` URL.
 Uint8List? decodeDataUrl(String? url) {
   if (url == null) return null;
   final comma = url.indexOf(',');
@@ -576,9 +510,7 @@ Uint8List? decodeDataUrl(String? url) {
   }
 }
 
-// ── Where the person is looking, unread, notifications ───────────────────────
 
-/// The Bot or group chat on screen (its id), set by the chat pages.
 class DsBotViewingController extends Notifier<String?> {
   @override
   String? build() => null;
@@ -587,8 +519,6 @@ class DsBotViewingController extends Notifier<String?> {
     if (id != state) state = id;
   }
 
-  /// Clears it only if [id] is still the one shown (a page leaving after the
-  /// next one opened).
   void leave(String id) {
     if (state == id) state = null;
   }
@@ -596,8 +526,6 @@ class DsBotViewingController extends Notifier<String?> {
 
 final dsBotViewingProvider = NotifierProvider<DsBotViewingController, String?>(DsBotViewingController.new);
 
-/// What the Bots home shows per conversation beyond the team: unread counts
-/// and the latest notice.
 @immutable
 class DsBotInbox {
   const DsBotInbox({this.unread = const {}, this.latest = const {}});
@@ -609,9 +537,6 @@ class DsBotInbox {
   int get total => unread.values.fold(0, (a, b) => a + b);
 }
 
-/// Counts notices per conversation while it is not on screen, posts system
-/// notifications while the app is in the background, and clears both when
-/// the conversation opens.
 class DsBotInboxController extends Notifier<DsBotInbox> {
   StreamSubscription<({DsBotNotice notice, bool caughtUp})>? _sub;
 
@@ -620,7 +545,6 @@ class DsBotInboxController extends Notifier<DsBotInbox> {
   @override
   DsBotInbox build() {
     final hub = ref.watch(dsBotProvider.notifier);
-    // A new host starts with an empty inbox: watching it rebuilds this.
     ref.watch(dsBotProvider.select((s) => s.host));
     _sub = hub.notices.listen((entry) => _onNotice(entry.notice));
     ref.onDispose(() => unawaited(_sub?.cancel()));
@@ -640,14 +564,12 @@ class DsBotInboxController extends Notifier<DsBotInbox> {
       return;
     }
     state = DsBotInbox(unread: {...state.unread, id: state.unreadOf(id) + 1}, latest: latest);
-    // In the app, the unread dot says it; outside, a notification.
     if (foreground) return;
     final prefs = ref.read(notifyPrefsProvider);
     if (!prefs.allows(_alertKind(notice.kind))) return;
     unawaited(_channel.show(dsBotPost(ref.read(dsBotProvider).host, notice)));
   }
 
-  /// The person opened [id]: no unread, no notification.
   void seen(String id) {
     if (state.unread.containsKey(id)) {
       state = DsBotInbox(unread: {...state.unread}..remove(id), latest: state.latest);
@@ -658,7 +580,6 @@ class DsBotInboxController extends Notifier<DsBotInbox> {
 
 final dsBotInboxProvider = NotifierProvider<DsBotInboxController, DsBotInbox>(DsBotInboxController.new);
 
-/// Which notification switch a notice follows.
 AlertKind _alertKind(String kind) => switch (kind) {
   DsBotNoticeKind.question || DsBotNoticeKind.view => AlertKind.question,
   DsBotNoticeKind.approval => AlertKind.approval,
@@ -666,14 +587,11 @@ AlertKind _alertKind(String kind) => switch (kind) {
   _ => AlertKind.done,
 };
 
-/// Taps on these open the Bot or group chat (`openDsBotTap`).
 const dsBotTapBot = 'dsbot-bot';
 const dsBotTapRoom = 'dsbot-room';
 
 String dsBotNotifyGroup(HostRef host, String conversationId) => notifyGroup(host, 'dsbot:$conversationId');
 
-/// The system notification for [notice]: one per Bot or group, the newest
-/// replacing the older.
 NotifyPost dsBotPost(HostRef host, DsBotNotice notice) {
   final room = notice.roomId != null;
   final name = notice.name.isEmpty ? 'Bot' : notice.name;
@@ -704,9 +622,7 @@ NotifyPost dsBotPost(HostRef host, DsBotNotice notice) {
   );
 }
 
-// ── A Bot's own chat ─────────────────────────────────────────────────────────
 
-/// A message sent from here that the chat does not show yet.
 @immutable
 class DsBotPending {
   const DsBotPending(this.text, this.at, {this.failed = false});
@@ -735,7 +651,6 @@ class BotChatState {
   final String? error;
   final List<DsBotPending> pending;
 
-  /// The reply being written, as it comes.
   final String? streaming;
   final String? sessionId;
 
@@ -762,7 +677,6 @@ class BotChatState {
   );
 }
 
-/// Drops pending sends the chat now shows (the same text, from the user).
 List<DsBotPending> settlePending(List<DsBotPending> pending, Iterable<DsBotItem> shown) {
   final texts = [
     for (final item in shown)
@@ -780,7 +694,6 @@ List<DsBotPending> settlePending(List<DsBotPending> pending, Iterable<DsBotItem>
   return left;
 }
 
-/// Pages from `chat`, new entries and the reply being written from the feed.
 class BotChatController extends Notifier<BotChatState> {
   BotChatController(this.botId);
 
@@ -799,7 +712,6 @@ class BotChatController extends Notifier<BotChatState> {
   BotChatState build() {
     final hub = ref.watch(dsBotProvider.notifier);
     ref.watch(dsBotProvider.select((s) => (s.host, s.hello?.boot)));
-    // A new part of the chat starts it over.
     ref.watch(dsBotProvider.select((s) => s.team?.bot(botId)?.sessionId));
     final generation = ++_generation;
     _attempt = null;
@@ -829,9 +741,6 @@ class BotChatController extends Notifier<BotChatState> {
     try {
       final page = await api.chat(botId);
       if (!_current(generation) || load != _load) return;
-      // HTTP may have taken its snapshot before a newer SSE message arrived.
-      // Only retain this read's live arrivals; older displayed rows remain
-      // subject to the server's authoritative page (including an empty page).
       final items = [...page.items];
       for (final update in live) {
         if (update.sessionId == page.sessionId && !items.any((item) => item.sameAs(update.item))) {
@@ -880,7 +789,6 @@ class BotChatController extends Notifier<BotChatState> {
       case DsBotFeedHello():
         _attempt = null;
         state = state.copyWith(streaming: () => null);
-        // Entries may have been missed while the feed was away.
         if (!state.loading) unawaited(reload());
       case DsBotFeedMessage(botId: final id, :final sessionId, :final item) when id == botId:
         if (state.sessionId != null && sessionId != state.sessionId) {
@@ -911,8 +819,6 @@ class BotChatController extends Notifier<BotChatState> {
     }
   }
 
-  /// Sends [text]; it shows at once and leaves the pending list when the
-  /// chat echoes it.
   Future<bool> send(String text) async {
     final api = _api;
     final trimmed = text.trim();
@@ -943,7 +849,6 @@ final botChatProvider = NotifierProvider.autoDispose.family<BotChatController, B
   BotChatController.new,
 );
 
-// ── A group chat ─────────────────────────────────────────────────────────────
 
 @immutable
 class RoomChatState {
@@ -990,9 +895,6 @@ class RoomChatState {
   );
 }
 
-/// Puts a fresh newest page over what is shown: everything before its first
-/// item stays (earlier pages), the page replaces the rest. A page that shares
-/// nothing with what is shown replaces it all.
 ({List<DsBotItem> items, bool joined}) mergeNewestPage(List<DsBotItem> shown, List<DsBotItem> page) {
   if (page.isEmpty) return (items: shown.isEmpty ? page : shown, joined: shown.isNotEmpty);
   final first = page.first;
@@ -1001,8 +903,6 @@ class RoomChatState {
   return (items: [...shown.take(at), ...page], joined: true);
 }
 
-/// Pages from `room-chat`; the feed's `room` event (a new line, a round
-/// starting or ending) reads the newest page again.
 class RoomChatController extends Notifier<RoomChatState> {
   RoomChatController(this.roomId);
 
@@ -1016,7 +916,6 @@ class RoomChatController extends Notifier<RoomChatState> {
 
   bool _current(int generation) => ref.mounted && generation == _generation;
 
-  /// While a round runs and the feed is away, the page is read this often.
   static const pollEvery = Duration(seconds: 3);
 
   DsBotApi? get _api => ref.read(dsBotProvider.notifier).api;
@@ -1046,8 +945,6 @@ class RoomChatController extends Notifier<RoomChatState> {
   void _onEvent(DsBotFeedEvent event) {
     switch (event) {
       case DsBotFeedLost():
-        // A connected feed may have outlived the one-shot fallback timer.
-        // Repeated failed reconnects must not postpone an existing poll.
         if (state.running && _poll?.isActive != true) _armPoll(true);
       case DsBotFeedRoom(roomId: final id) when id == roomId:
         unawaited(refresh());
@@ -1058,7 +955,6 @@ class RoomChatController extends Notifier<RoomChatState> {
     }
   }
 
-  /// Reads the newest page and merges it.
   Future<void> refresh() async {
     final api = _api;
     if (api == null) return;
@@ -1158,9 +1054,7 @@ final roomChatProvider = NotifierProvider.autoDispose.family<RoomChatController,
   RoomChatController.new,
 );
 
-// ── Details ──────────────────────────────────────────────────────────────────
 
-/// A Bot's or a group's memory; `null` botId means the group [roomId].
 final dsBotMemoryProvider = FutureProvider.autoDispose.family<DsBotMemoryView, ({String? botId, String? roomId})>((
   ref,
   key,
@@ -1172,12 +1066,9 @@ final dsBotMemoryProvider = FutureProvider.autoDispose.family<DsBotMemoryView, (
   return api.memory(botId: key.botId, roomId: key.roomId);
 });
 
-/// A Bot's token counts (needs `usage-summary`).
 final dsBotUsageProvider = FutureProvider.autoDispose.family<DsBotUsageSummary?, String>((ref, botId) async {
   final status = ref.watch(dsBotProvider);
   final api = ref.read(dsBotProvider.notifier).api;
   if (api == null || !status.supports('usage-summary')) return null;
-  // Mobile usage-summary groups the last 24 / 168 / 720 hourly buckets.
-  // The host's time zone defines those buckets; this is not calendar-today.
   return api.usageSummary(botId);
 });

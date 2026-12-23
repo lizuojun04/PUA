@@ -1,6 +1,3 @@
-// A folder in the drawer list: its header row and the
-// members it reveals.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -12,9 +9,6 @@ import '../../theme/theme.dart';
 import 'folder_mark.dart';
 import 'session_tile.dart';
 
-/// A folder's row: the mark on the 20 line, the name, the member count and a
-/// chevron that turns as the folder opens. Same 44 height and 10 edges as a
-/// conversation row. Tap: open or close. Long press: the folder's actions.
 class DrawerFolderHeader extends StatelessWidget {
   const DrawerFolderHeader({
     super.key,
@@ -29,10 +23,8 @@ class DrawerFolderHeader extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
-  /// Mark slot (members' titles start [SessionTile.folderIndent] in).
   static const mark = 20.0;
 
-  /// Optical shift of the chevron (its glyph carries its own air).
   static const chevronNudge = 4.0;
 
   @override
@@ -56,7 +48,6 @@ class DrawerFolderHeader extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             onLongPress: onLongPress,
-            // The long press feels its own way; InkWell's would buzz a second time.
             enableFeedback: false,
             splashFactory: rowSplash(context),
             customBorder: Squircle.border(AppShape.md),
@@ -89,8 +80,6 @@ class DrawerFolderHeader extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(width: 4),
-                    // The chevron's glyph sits ~5 inside its box; 4 out puts its
-                    // ink on the line where the rows' markers end.
                     Transform.translate(
                       offset: const Offset(chevronNudge, 0),
                       child: AnimatedRotation(
@@ -111,8 +100,6 @@ class DrawerFolderHeader extends StatelessWidget {
   }
 }
 
-/// A folder's members under its header, opening and closing with
-/// [ExpandReveal]. An empty folder says so on the members' line.
 class DrawerFolderBody extends StatelessWidget {
   const DrawerFolderBody({super.key, required this.open, required this.childrenBuilder});
 
@@ -123,8 +110,6 @@ class DrawerFolderBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExpandReveal(
       open: open,
-      // ExpandReveal removes this subtree once closed. Defer constructing the
-      // member tiles too, including folders that start collapsed.
       child: Builder(
         builder: (_) {
           final children = childrenBuilder();
@@ -149,7 +134,6 @@ class _EmptyFolderLine extends StatelessWidget {
     return SizedBox(
       height: 36,
       child: Padding(
-        // The list sits on the 10 line; rows add 10 more, members the indent.
         padding: const EdgeInsets.only(left: 10 + SessionTile.folderIndent),
         child: Align(
           alignment: Alignment.centerLeft,

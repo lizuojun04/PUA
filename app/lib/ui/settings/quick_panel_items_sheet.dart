@@ -1,6 +1,3 @@
-// What 快捷入口 lists: every destination it can, ticked or not, with a handle
-// to put them in order.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,8 +25,6 @@ class QuickPanelItemsSheet extends ConsumerStatefulWidget {
 }
 
 class _QuickPanelItemsSheetState extends ConsumerState<QuickPanelItemsSheet> {
-  /// Every destination as the rows stand: what's stored first, in its order,
-  /// then the rest. Only the ticked ones' order is stored.
   late final List<DrawerDestination> _rows = [
     ...ref.read(quickPanelProvider).items,
     for (final d in DrawerDestination.values)
@@ -109,7 +104,6 @@ class _QuickPanelItemsSheetState extends ConsumerState<QuickPanelItemsSheet> {
                       buildDefaultDragHandles: false,
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       itemCount: _rows.length,
-                      // The lifted row keeps its glass look, a touch raised.
                       proxyDecorator: (child, _, animation) => AnimatedBuilder(
                         animation: animation,
                         builder: (context, child) => Material(

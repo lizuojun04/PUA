@@ -108,7 +108,6 @@ void main() {
         }
         expect(t.takeException(), isNull);
       } finally {
-        // Let all scripted failed reconnect attempts settle before disposal.
         fake.failReconnect = false;
         await t.pump(const Duration(seconds: 11));
         await flush(t);

@@ -94,8 +94,6 @@ def prepare(archive=None):
                     target.mkdir(parents=True, exist_ok=True)
                 else:
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    # Materialize the one pinned README symlink as a regular file;
-                    # no archive-controlled filesystem links are ever created.
                     original = source.getmember(prefix + '/README.md') if member.issym() else member
                     with source.extractfile(original) as stream:
                         target.write_bytes(stream.read())
@@ -104,7 +102,7 @@ def prepare(archive=None):
         subprocess.run(['git', 'apply', '--no-index', str(patch)], cwd=stage, check=True)
         files = inventory(stage)
         (stage / '.dsh-source.json').write_text(json.dumps({'identity': identity, 'files': files}, indent=2) + '\n')
-        shutil.copytree(stage, output)  # Existing output is never overwritten.
+        shutil.copytree(stage, output)
     return output
 
 

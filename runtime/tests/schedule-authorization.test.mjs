@@ -1,5 +1,3 @@
-// Exercise the actual patched service/tool bodies over memory-only seams.
-// DSH_PREFIX=<isolated patched prefix> node --test runtime/tests/schedule-authorization.test.mjs
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -180,7 +178,6 @@ for (const change of ['edited', 'deleted', 'ended']) test(`update rechecks state
   const editing = f.service.edit({ id: original.id, action: 'update', patch: { prompt: 'New instructions' } }, f.agent.id, signal());
   await delay();
   if (change === 'deleted') {
-    // Real delete must complete while an update's human question is still pending.
     assert.equal((await f.service.edit({ id: original.id, action: 'delete' }, f.agent.id, signal())).deleted, true);
   } else if (change === 'edited') {
     f.rows.get(original.id).record.title = 'Concurrent change';
@@ -370,7 +367,6 @@ test('Remote create is refused once the service is stopping', async () => {
 });
 
 test('empty schedule import defers record rules until the first parse', async t => {
-  // The other tests already imported this file; use a fresh module instance.
   const file = new URL(pathToFileURL(modulePath));
   file.search = 'pua-schedule-schema-on-demand';
   const counter = '__dshScheduleRecordBuildCount';

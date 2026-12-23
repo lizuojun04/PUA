@@ -1,6 +1,3 @@
-// The pieces of the 社区 hub: a picked plugin's row,
-// prompt tiles, group rows and the group sheet with its QR code.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -24,14 +21,12 @@ import '../share/qr_code.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// One hue per hub group (`DshColors.identity`).
 abstract final class CommunityHues {
   static const prompts = 0;
   static const groups = 5;
   static const forum = 2;
 }
 
-/// Opens [url] outside the app; false when nothing could.
 Future<bool> openCommunityLink(BuildContext context, String url) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -44,7 +39,6 @@ Future<bool> openCommunityLink(BuildContext context, String url) async {
   return ok;
 }
 
-/// `10月24日` this year, `2025年10月` before.
 String communityDate(DateTime t, {DateTime? now}) {
   final local = t.toLocal();
   return local.year == (now ?? DateTime.now()).year
@@ -52,7 +46,6 @@ String communityDate(DateTime t, {DateTime? now}) {
       : appL10n.botsYearMonth(local.year, local.month.toString());
 }
 
-/// The prompt tiles' icon set (names used in `community.json`).
 IconData communityPromptIcon(String? name) => switch (name) {
   'code' => AppIcons.code,
   'doc' => AppIcons.document,
@@ -80,15 +73,11 @@ IconData communityGroupIcon(String kind) => switch (kind) {
   _ => AppIcons.link,
 };
 
-/// A recommended plugin, market-row style: icon, name, the curator's line,
-/// and the 获取 capsule. Every state opens the market's detail sheet, where
-/// installing happens (with its trust note), like the market itself.
 class CommunityPluginRow extends ConsumerWidget {
   const CommunityPluginRow({super.key, required this.pick, required this.entry});
 
   final CommunityPlugin pick;
 
-  /// The plugin in the market index; null while the index loads.
   final MarketEntry? entry;
 
   @override
@@ -169,9 +158,6 @@ class CommunityPluginRow extends ConsumerWidget {
   }
 }
 
-/// A group or forum link as a hub row: tinted icon, name, one line. Groups
-/// with a QR code or a number open [showCommunityGroupSheet] (a QR glyph at
-/// the end says so); plain links open in the browser (a chevron).
 class CommunityGroupRow extends StatelessWidget {
   const CommunityGroupRow({super.key, required this.group});
 
@@ -193,8 +179,6 @@ class CommunityGroupRow extends StatelessWidget {
   }
 }
 
-/// A group up close: the QR code (to scan from another phone or to save),
-/// then 「复制」 and 「打开」.
 Future<void> showCommunityGroupSheet(BuildContext context, CommunityGroup group) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => CommunityGroupSheet(group: group));
 

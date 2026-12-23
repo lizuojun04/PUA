@@ -20,11 +20,7 @@ import 'android_features.dart' show operatingSystemProvider;
 import 'app_info.dart';
 import 'artifacts.dart';
 
-/// In-app updates: daily check of our release copy and GitHub Releases (with
-/// mirror fallback), a delta patch or the whole APK with resume, SHA-256
-/// check, PackageInstaller install. Conventions in `docs/release.md`.
 
-// ── Seams (tests override these) ─────────────────────────────────────────────
 
 final updateHttpProvider = Provider<UpdateHttp>((ref) => IoUpdateHttp());
 final updateInstallerProvider = Provider<UpdateInstaller>((ref) => const ChannelUpdateInstaller());
@@ -32,20 +28,14 @@ final privilegedInstallerProvider = Provider<PrivilegedInstaller>((ref) => const
 final updateSourcesProvider = Provider<UpdateSources>((ref) => defaultUpdateSources());
 final updateClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Flutter's `appFlavor` (`--flavor arm64`); the native ABI is the fallback.
 final updateFlavorNameProvider = Provider<String?>((ref) => appFlavor);
 
-/// Where APKs are downloaded (app cache, so the system may reclaim it).
 final updateDirectoryProvider = Provider<Future<Directory> Function()>(
   (ref) =>
       () async => Directory('${(await getTemporaryDirectory()).path}/updates'),
 );
 
-// ── Throttle ─────────────────────────────────────────────────────────────────
 
-/// Automatic checks: once a day after one that got an answer, and not more
-/// often than every few hours while they keep failing. A clock that went
-/// backwards counts as due.
 bool isAutoCheckDue({
   required DateTime now,
   DateTime? lastChecked,
@@ -57,13 +47,11 @@ bool isAutoCheckDue({
   return elapsed(lastChecked, interval) && elapsed(lastAttempt, retryAfterFailure);
 }
 
-// ── State ────────────────────────────────────────────────────────────────────
 
 enum UpdateCheckPhase { idle, checking, upToDate, available, unavailable }
 
 enum UpdateTaskPhase { idle, downloading, verifying, ready, needsPermission, installing, failed }
 
-/// Why the download or install stopped. Text in `ui/update/update_sheet.dart`.
 enum UpdateProblem {
   network,
   unavailable,
@@ -111,18 +99,13 @@ class AppUpdateState {
     this.loadingInstallStatus = false,
   });
 
-  /// Preferences were read; nothing automatic runs before that.
   final bool loaded;
 
-  /// Whether this build has the APK download and installation path.
   final bool installable;
 
-  /// HarmonyOS checks the feed and offers a release page, never an APK.
   final bool noticeOnly;
   bool get checkable => installable || noticeOnly;
 
-  /// The notice can open only a real web page, without embedded credentials.
-  /// A newer feed version alone does not establish an OH installable artifact.
   Uri? get noticePage {
     if (!noticeOnly) return null;
     final page = latest?.pageUrl;
@@ -134,14 +117,12 @@ class AppUpdateState {
   }
   final bool autoCheck;
 
-  /// Installed version (native versionName + versionCode).
   final AppVersion current;
   final ApkFlavor? flavor;
 
   final UpdateCheckPhase check;
   final CheckFailure? checkFailure;
 
-  /// The newest release, only when it is newer than [current].
   final ReleaseInfo? latest;
   final String? skippedVersion;
   final DateTime? lastCheckedAt;
@@ -150,19 +131,13 @@ class AppUpdateState {
   final int received;
   final int? total;
 
-  /// Mirror the download is coming through.
   final String? source;
   final UpdateProblem? problem;
 
-  /// The verified download is still here in this session: 「导出安装包」 can copy
-  /// it out for signing by hand. Cleared with the file, and when the offer it
-  /// was downloaded for is replaced.
   final bool apkHere;
 
-  /// SHA-256 of the installed APK, once hashed (only for offers with patches).
   final String? installedSha256;
 
-  /// The release whose patch failed: its whole APK is downloaded instead.
   final String? patchFailedVersion;
 
   final UpdateInstallRoute installRoute;
@@ -173,23 +148,17 @@ class AppUpdateState {
 
   bool get hasSelfUpdateResult => selfUpdate.state != SelfUpdatePendingState.none;
   bool get hasUpdate => latest != null;
-  /// The same release from another source counts: the API's `1.2.0` is the manifest's
-  /// `1.2.0+N` ([AppVersion.compareTo] reads builds only when both have one).
   bool get isSkipped => latest != null && AppVersion.tryParse(skippedVersion)?.compareTo(latest!.version) == 0;
   ReleaseAsset? get asset => noticeOnly ? null : latest?.apkFor(flavor);
 
-  /// What a download fetches in place of [asset]: the patch from the installed
-  /// APK, unless one already failed for this release.
   ReleasePatch? get patch {
     final latest = this.latest;
     if (latest == null || asset == null || latest.version.toString() == patchFailedVersion) return null;
     return latest.patchFor(flavor, installedSha256);
   }
 
-  /// Bytes a download fetches.
   int? get downloadSize => patch?.size ?? asset?.size;
 
-  /// 0..1 while downloading with a known size.
   double? get progress => total == null || total == 0 ? null : (received / total!).clamp(0.0, 1.0);
 
   bool get busy =>
@@ -249,10 +218,7 @@ class AppUpdateState {
   );
 }
 
-// ── Controller ───────────────────────────────────────────────────────────────
 
-/// The offer in [state] is [version]'s APK named [asset], and (when [sha256]
-/// is given) names that digest for it.
 bool _offers(AppUpdateState state, AppVersion version, String asset, {String? sha256}) {
   final latest = state.latest;
   final offered = state.asset;
@@ -263,45 +229,28 @@ bool _offers(AppUpdateState state, AppVersion version, String asset, {String? sh
       (sha256 == null || offered.sha256 == sha256);
 }
 
-/// How a check's answer relates to the offer on screen.
 enum _Answer {
-  /// The same release and APK. A digest only one side knows is not a
-  /// different one: the answer fills it in, or keeps the one known.
   same,
 
-  /// Another release or another APK.
   changed,
 
-  /// The same version and file name under another digest: one of the two
-  /// sources is wrong, and nothing verified for the old digest is installed.
   conflict,
 }
 
-/// A verified download and the offer it was downloaded for. Only this file,
-/// and only while that offer is the one on screen, goes to the installer.
 class _ReadyApk {
   const _ReadyApk({required this.file, required this.version, required this.asset, required this.sha256});
 
   final File file;
   final AppVersion version;
 
-  /// Asset name ([ReleaseAsset.name]).
   final String asset;
 
-  /// The digest bound to it at download (the offer's, or `SHA256SUMS`',
-  /// pinned to the offer then), and what the file hashed to.
   final String sha256;
 
-  /// [state] offers this release and this asset under this digest: what is
-  /// on screen, what was verified and what is installed are one (version,
-  /// file, digest). An offer without a digest vouches for none.
   bool isFor(AppUpdateState state) => _offers(state, version, asset, sha256: sha256);
 
-  /// [state] offers this release and this asset, whatever digest it names.
   bool isFile(AppUpdateState state) => _offers(state, version, asset);
 
-  /// The APK's own manifest names this release. Fields the system didn't
-  /// report don't count against it.
   bool isVersion(ApkInspection inspection) {
     final name = inspection.versionName;
     if (name != null && AppVersion.tryParse(name)?.name != version.name) return false;
@@ -321,7 +270,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   static const _installedKey = 'update_installed_sha256';
   static const _patchFailedKey = 'update_patch_failed';
 
-  /// Free space wanted on top of twice the APK (download + install staging).
   static const _spareBytes = 64 * 1024 * 1024;
 
   SharedPreferences? _prefs;
@@ -333,12 +281,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   bool _privilegedDispatching = false;
   int _reconcileRead = 0;
 
-  /// Bumped per download and install attempt: a late answer from an abandoned
-  /// one, or a check that started before it, can't change what it works on.
   int _run = 0;
 
-  /// What a check on the beta channel calls itself: the installed version,
-  /// build and ABI once the native side said them.
   String _userAgent = updaterUserAgent(version: AppInfo.version.split('+').first);
 
   bool get _noticeOnly => ref.read(operatingSystemProvider) == 'ohos';
@@ -362,7 +306,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     return AppUpdateState(current: AppVersion.tryParse(AppInfo.version) ?? const AppVersion(0, 0, 0));
   }
 
-  /// Completes once preferences, the installed version and startup cleanup are ready.
   Future<void> get ready => _loading;
 
   Future<void> _load() async {
@@ -370,7 +313,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     try {
       prefs = await SharedPreferences.getInstance();
     } catch (_) {
-      return; // No preferences (widget tests): stay unloaded, nothing automatic.
+      return;
     }
     if (_noticeOnly) {
       await _loadNotice(prefs);
@@ -381,10 +324,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     try {
       app = await _installer.installedApp();
     } on MissingPluginException {
-      // No APK installer on this build (HarmonyOS, desktop): no updates here.
       installable = false;
     } catch (_) {
-      // Native side failed: fall back to the compiled-in version.
     }
     if (!ref.mounted) return;
     _prefs = prefs;
@@ -400,9 +341,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     } catch (_) {}
     final latest = cached != null && cached.version.isNewerThan(current) ? cached : null;
     if (latest == null) {
-      // Updated (or nothing pending): drop the offer and any leftover APK.
       unawaited(prefs.remove(_latestKey));
-      // A new download must not race this walk and have its verified APK deleted.
       await _cleanDownloads();
       if (!ref.mounted) return;
     }
@@ -419,7 +358,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       check: latest != null ? UpdateCheckPhase.available : UpdateCheckPhase.idle,
       patchFailedVersion: () => prefs.getString(_patchFailedKey),
     );
-    // No APK installer on this build: there is no self-update journal to read.
     if (installable) await reconcileSelfUpdate();
     if (ref.mounted) unawaited(_hashIfPatched());
   }
@@ -459,8 +397,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     if (ref.mounted && !granted) state = state.copyWith(privilegedErrorCode: () => 'permissionRequired');
   }
 
-  /// Only native confirmation can clear an inactive unknown journal. This is
-  /// not cancellation of a system install and never starts another attempt.
   Future<void> acknowledgeUnknownSelfUpdate() async {
     if (_privilegedDispatching || state.loadingInstallStatus ||
         state.selfUpdate.state != SelfUpdatePendingState.unknown || !state.selfUpdate.canAcknowledge) {
@@ -480,14 +416,11 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         );
       }
     } catch (_) {
-      // Denial or missing native confirmation leaves the unresolved state.
     } finally {
       if (ref.mounted) state = state.copyWith(loadingInstallStatus: false);
     }
   }
 
-  /// Read only. Missing/ambiguous evidence never unlocks replay of a dispatched
-  /// attempt, and a successful RPC alone is not installation success.
   Future<void> reconcileSelfUpdate() async {
     final read = ++_reconcileRead;
     final run = _run;
@@ -498,8 +431,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       return;
     }
     if (!ref.mounted || read != _reconcileRead || run != _run || pending.state == SelfUpdatePendingState.none) return;
-    // A resume during native confirmation may still see the previous journal.
-    // Wait for this RPC's result before accepting terminal evidence.
     if (_privilegedDispatching && !pending.unresolved) return;
     if (pending.verified) {
       try {
@@ -543,18 +474,14 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   Future<void> _loadNotice(SharedPreferences prefs) async {
     var current = state.current;
     try {
-      // Device facts only: this does not start the usage statistics controller.
       final device = await const UsageDeviceChannel().read();
       final version = AppVersion.tryParse(device.app);
       if (version != null) {
-        // The existing channel uses zero when the native versionCode is absent.
-        // Keep the compiled build on that fallback instead of inventing build 0.
         current = device.build > 0
             ? version.withBuild(device.build)
             : version.name == current.name ? current : version;
       }
     } catch (_) {
-      // A device-facts failure does not disable checking the configured feed.
     }
     if (!ref.mounted) return;
     _prefs = prefs;
@@ -586,19 +513,13 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     } catch (_) {}
   }
 
-  /// Hashes the installed APK when the offer has patches for this device, so
-  /// the sheet can tell which applies (and say its size).
   Future<void> _hashIfPatched() async {
     if (_noticeOnly) return;
     if (state.latest?.patches[state.flavor]?.isNotEmpty ?? false) await _installedSha256();
   }
 
-  /// SHA-256 of the installed APK, which patches name as their base.
   Future<String?> _installedSha256() => _installedHash ??= _hashInstalled();
 
-  /// Hashed off the UI isolate once per installed build (versionCode +
-  /// install time), then remembered. Null when the native side doesn't say
-  /// where the APK is, or it can't be read.
   Future<String?> _hashInstalled() async {
     String? digest;
     try {
@@ -616,10 +537,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     return digest;
   }
 
-  // ── Checking ───────────────────────────────────────────────────────────────
 
-  /// The launch check: runs only when enabled and due ([isAutoCheckDue]).
-  /// True when the caller should offer the update (newer and not skipped).
   Future<bool> autoCheckIfDue() async {
     await ready;
     final prefs = _prefs;
@@ -631,7 +549,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
 
     if (!isAutoCheckDue(now: _now(), lastChecked: at(_checkedKey), lastAttempt: at(_attemptKey))) return false;
     await check();
-    // Switched off while the check was in flight: keep the result, skip the offer.
     return ref.mounted &&
         state.autoCheck &&
         state.checkFailure == null &&
@@ -640,8 +557,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         (state.noticeOnly ? state.noticePage != null : state.asset != null);
   }
 
-  /// Asks the sources for the latest release. Concurrent calls share one check;
-  /// a running download keeps its release.
   Future<UpdateCheckPhase> check() async {
     await ready;
     if (!ref.mounted || !state.checkable) return UpdateCheckPhase.idle;
@@ -666,13 +581,9 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         final answer = _compare(state.latest, offer);
         final changed = answer == _Answer.changed;
         if (changed && (run != _run || state.busy)) {
-          // A download or install started while this check ran: it keeps the
-          // release it is for, on screen and in the cache. Not counted as
-          // checked, so a later check brings the answer back.
           state = state.copyWith(check: state.hasUpdate ? UpdateCheckPhase.available : UpdateCheckPhase.upToDate);
           return state.check;
         }
-        // An answer without this APK's digest doesn't forget the one known.
         if (answer == _Answer.same) offer = _keepDigest(offer);
         unawaited(prefs?.setInt(_checkedKey, now.millisecondsSinceEpoch));
         if (offer case final offer?) {
@@ -690,10 +601,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
           apkHere: changed ? false : null,
         );
         if (answer == _Answer.conflict) await _conflicted();
-        // Before the offer shows: its size is the patch's when one applies.
         await _hashIfPatched();
       case CheckFailed(:final failure):
-        // A cached offer stays on screen; the check just couldn't refresh it.
         state = state.copyWith(
           check: state.hasUpdate ? UpdateCheckPhase.available : UpdateCheckPhase.unavailable,
           checkFailure: () => failure,
@@ -702,8 +611,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     return state.check;
   }
 
-  /// [b] (a check's answer) against [a] (the offer on screen), for this
-  /// device's APK. The digest on screen includes one a download pinned there.
   _Answer _compare(ReleaseInfo? a, ReleaseInfo? b) {
     if (a == null || b == null) return a == null && b == null ? _Answer.same : _Answer.changed;
     if (a.version.toString() != b.version.toString()) return _Answer.changed;
@@ -715,8 +622,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     return _Answer.same;
   }
 
-  /// [offer] (the same APK as on screen) with the digest on screen when it
-  /// names none itself.
   ReleaseInfo? _keepDigest(ReleaseInfo? offer) {
     final flavor = state.flavor;
     final known = state.asset?.sha256;
@@ -724,25 +629,15 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     return offer.withApkSha256(flavor, known);
   }
 
-  /// The offer on screen now names another digest for the same version and
-  /// file. Nothing downloaded or verified under the old one goes to the
-  /// installer: a running download or install finds out at its next step,
-  /// fails and throws its file away; an APK nobody is installing is thrown
-  /// away here. 「重试」 then downloads against the digest on screen.
   Future<void> _conflicted() async {
     if (state.busy) {
-      // The running attempt owns the file: it fails it itself. A download
-      // stops now rather than at its last byte.
       _cancel?.cancel();
       return;
     }
     final apk = _apk;
-    if (apk == null) return; // Nothing kept: a leftover file is re-hashed against the new digest.
-    // An install attempt the grace period gave up on can't come back to it.
+    if (apk == null) return;
     final run = ++_run;
     _apk = null;
-    // Busy while the file goes, so 「重试」 can't download to the same path
-    // meanwhile and meet the delete.
     state = state.copyWith(task: UpdateTaskPhase.verifying, problem: () => null, apkHere: false);
     await _deleteQuietly(apk.file);
     if (ref.mounted && run == _run) {
@@ -750,10 +645,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     }
   }
 
-  /// Pins [sha256], which a download took from `SHA256SUMS`, to the offer on
-  /// screen and in the cache: from here on what is shown, verified and
-  /// installed is one (version, file, digest). False when the offer meanwhile
-  /// names another digest for this file, or is no longer this file.
   bool _pin(AppVersion version, String asset, String sha256) {
     final latest = state.latest;
     final flavor = state.flavor;
@@ -769,9 +660,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   static Future<void> _deleteQuietly(File file) async {
     try {
       await file.delete();
-    } on FileSystemException {
-      // Already gone (the system reclaimed the cache).
-    }
+    } on FileSystemException catch (_) {}
   }
 
   Future<void> setAutoCheck(bool value) async {
@@ -779,7 +668,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     await _prefs?.setBool(_autoKey, value);
   }
 
-  /// 「跳过这个版本」: no automatic prompt until a newer one appears.
   Future<void> skipLatest() async {
     final version = state.latest?.version.toString();
     if (version == null) return;
@@ -787,7 +675,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     await _prefs?.setString(_skippedKey, version);
   }
 
-  // ── Download ───────────────────────────────────────────────────────────────
 
   Future<void> startDownload() async {
     if (_noticeOnly) return;
@@ -820,7 +707,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     try {
       app = await _installer.installedApp();
     } catch (_) {
-      // Unknown free space and no APK to patch: let the download find out.
     }
     if (!owns()) return;
 
@@ -831,8 +717,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       final sums = release.checksumsUrl ?? githubReleaseAsset(release.tag, checksumsName);
       sha256 = await fetchSha256FromSums(_http, sources.downloadUrls([sums], preferredMirror: mirror), asset.name);
       if (!owns()) return;
-      // A check answering meanwhile may have named another digest for this
-      // file: neither is downloaded against the other.
       if (sha256 != null && !_pin(release.version, asset.name, sha256)) return fail(UpdateProblem.checksum);
       if (cancel.isCancelled) {
         state = state.copyWith(task: UpdateTaskPhase.idle);
@@ -848,9 +732,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       return fail(UpdateProblem.storage);
     }
     if (!owns()) return;
-    // Room for the APK and its install staging copy; a whole APK already here
-    // (checked below) only needs the staging copy. A patch needs no more:
-    // it builds the APK from the installed one and goes before the install.
     final cached = File('${dir.path}/${asset.name}');
     final copies = await cached.exists() && await cached.length() == asset.size ? 1 : 2;
     if (!owns()) return;
@@ -877,19 +758,15 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       if (owns()) state = state.copyWith(task: UpdateTaskPhase.verifying);
     }
 
-    // A file of this release: where the manifest puts it, then the GitHub
-    // release asset through every mirror.
     List<DownloadUrl> urls(Uri own, String name) =>
         sources.downloadUrls([own, githubReleaseAsset(release.tag, name)], preferredMirror: mirror);
 
-    // An APK already here (built or downloaded before) is checked and kept.
     var outcome = patch != null && base != null && !await File('${dir.path}/${asset.name}').exists()
         ? await downloader.downloadPatched(
             patch: patch,
             base: File(base),
             fileName: asset.name,
             sha256: sha256,
-            // Next to the APK, wherever that is.
             urls: urls(asset.url.resolve(patch.name), patch.name),
             expectedSize: asset.size,
             cancel: cancel,
@@ -899,7 +776,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         : null;
     if (!owns()) return;
     if (outcome is DownloadFailed) {
-      // Silently the whole APK instead, and never this release's patch again.
       outcome = null;
       final version = release.version.toString();
       unawaited(_prefs?.setString(_patchFailedKey, version));
@@ -922,8 +798,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     );
     if (!owns()) return;
     if (!_offers(state, release.version, asset.name, sha256: sha256)) {
-      // A check named another digest for this file while it downloaded (and
-      // stopped it): what came is kept for neither digest.
       await _deleteQuietly(File('${dir.path}/${asset.name}'));
       await _deleteQuietly(File('${dir.path}/${asset.name}.part'));
       return fail(UpdateProblem.checksum);
@@ -947,7 +821,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
 
   void cancelDownload() => _cancel?.cancel();
 
-  /// 「重试」: install again when the APK is already here, else resume the download.
   Future<void> retry({int? port}) async {
     if (_noticeOnly) return;
     if (state.busy) return;
@@ -959,30 +832,16 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     }
   }
 
-  // ── Install ────────────────────────────────────────────────────────────────
 
-  /// 「用系统安装器安装」: the downloaded package, already checked by [install],
-  /// in the system's own installer. Some OEM builds stop the in-app install
-  /// before asking and it reads as cancelled. False when it couldn't open.
   Future<bool> installWithSystem() async {
     if (_noticeOnly) return false;
     final apk = _apk;
     final run = _run;
     if (!ref.mounted || apk == null || state.busy || !apk.isFor(state) || !await apk.file.exists()) return false;
-    // The file check can outlive this owner, package or install attempt.
     if (!ref.mounted || run != _run || state.busy || !identical(_apk, apk) || !apk.isFor(state)) return false;
     return _installer.openWithSystemInstaller(apk.file.path);
   }
 
-  /// 「导出安装包」: copies the verified download into `Download/PUA`, so it can
-  /// be signed and installed by hand — the way out for a phone whose system
-  /// refuses a first install (a vendor block) and whose owner signs it with
-  /// MT Manager or the like.
-  ///
-  /// Returns where it landed (`Download/PUA/pua-1.2.0-arm64.apk`), null
-  /// when there is nothing to copy or the copy failed. A package signed by hand
-  /// is one no later update can cover: the signature check stays, so that phone
-  /// goes on signing and installing every version itself.
   Future<String?> exportApk() async {
     if (_noticeOnly) return null;
     final apk = _apk;
@@ -996,7 +855,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         mime: 'application/vnd.android.package-archive',
       );
     } catch (_) {
-      // FilesChannel: `missing` (gone from the cache) or a refused save.
       return null;
     }
   }
@@ -1006,45 +864,28 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     final apk = _apk;
     if (!ref.mounted || apk == null || state.busy) return;
     if (!apk.isFile(state)) {
-      // Downloaded for an offer that's no longer on screen: never installed in
-      // its place. (The same file under another digest fails below.)
       _apk = null;
       state = state.copyWith(task: UpdateTaskPhase.idle, problem: () => null, apkHere: false);
       return;
     }
-    // Taken before the first await, so a second tap or a resume finds it busy.
-    // Once [onAppResumed] gives up on this attempt, nothing below writes state,
-    // clears [_apk] or deletes the file: an answer, a late exception or a
-    // check that was still running all belong to the attempt that replaced it.
     final run = ++_run;
     state = state.copyWith(
       task: UpdateTaskPhase.installing, problem: () => null, installRoute: route,
       selfUpdate: const SelfUpdatePending(), privilegedErrorCode: () => null,
     );
     bool owns() => ref.mounted && run == _run;
-    // A file that failed its checks is deleted before the failure shows (the
-    // task stays busy meanwhile): 「重试」 then downloads afresh and can't meet
-    // a delete of the same path still on its way.
     Future<void> fail(UpdateProblem problem, {bool discard = false}) async {
       if (!owns()) return;
       if (discard) {
         try {
           await apk.file.delete();
-        } on FileSystemException {
-          // Already gone (the system reclaimed the cache).
-        }
-        // Given up on meanwhile: the bytes are gone either way, and a later
-        // install finds that out when it hashes them.
+        } on FileSystemException catch (_) {}
         if (!owns()) return;
         if (identical(_apk, apk)) _apk = null;
       }
       state = state.copyWith(task: UpdateTaskPhase.failed, problem: () => problem, apkHere: discard ? false : null);
     }
 
-    // The offer on screen still names this APK's version, file and the digest
-    // bound to it at download. A check can name another digest for the same
-    // file at any await below (it doesn't end this attempt): then the attempt
-    // fails and the file goes, never installed under either digest.
     bool bound() => apk.isFor(state);
     Future<void> conflict() => fail(UpdateProblem.checksum, discard: true);
 
@@ -1057,7 +898,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         state = state.copyWith(task: UpdateTaskPhase.needsPermission, problem: () => null);
         return;
       }
-      // The bytes still hash to the digest bound at download.
       final digest = await _digest(apk.file);
       if (!owns()) return;
       if (digest != apk.sha256 || !bound()) return await conflict();
@@ -1070,8 +910,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         return await fail(UpdateProblem.signature);
       }
       if (!apk.isVersion(inspection)) return await fail(UpdateProblem.checksum, discard: true);
-      // Last look before the handoff: the digest the bytes were checked
-      // against is still the one the offer on screen names.
       if (!bound()) return await conflict();
       if (route != UpdateInstallRoute.system) {
         final versionCode = inspection.versionCode;
@@ -1135,8 +973,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       }
       final result = await _installer.install(apk.file.path);
       if (!owns() || state.task != UpdateTaskPhase.installing) return;
-      // Handed over under the offer then on screen. Another digest named since
-      // can't take it back from the system; unfinished, it is thrown away.
       if (result.status != InstallStatus.success && !bound()) return await conflict();
       switch (result.status) {
         case InstallStatus.success:
@@ -1159,12 +995,10 @@ class AppUpdateController extends Notifier<AppUpdateState> {
           await fail(UpdateProblem.installFailed);
       }
     } catch (_) {
-      // PlatformException, MissingPluginException.
       await fail(UpdateProblem.installFailed);
     }
   }
 
-  /// SHA-256 of [file]; null when it can't be read.
   static Future<String?> _digest(File file) async {
     try {
       return await sha256OfFile(file);
@@ -1173,7 +1007,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     }
   }
 
-  /// Opens the system "install unknown apps" page; [onAppResumed] continues.
   Future<void> requestInstallPermission() async {
     if (_noticeOnly) return;
     var opened = false;
@@ -1183,9 +1016,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     if (!opened && ref.mounted) state = state.copyWith(problem: () => UpdateProblem.permissionUnavailable);
   }
 
-  /// The app is in front again: back from the permission page (install if it
-  /// was granted), or from the system install dialog. Some ROM installers close
-  /// without reporting; after [confirmGrace] the person can try again.
   Future<void> onAppResumed({Duration confirmGrace = const Duration(seconds: 3)}) async {
     if (_noticeOnly) return;
     await ready;
@@ -1208,10 +1038,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         await Future<void>.delayed(confirmGrace);
         if (ref.mounted && run == _run && state.task == UpdateTaskPhase.installing) {
           _run++;
-          // No result is not evidence of user cancellation: even inspect may
-          // still be pending. Keep the package and the existing retry/fallback.
           state = state.copyWith(task: UpdateTaskPhase.ready, problem: () => UpdateProblem.installUnconfirmed);
-          // The offer named another digest for it meanwhile: not ready again.
           if (_apk case final apk? when !apk.isFor(state)) await _conflicted();
         }
       default:

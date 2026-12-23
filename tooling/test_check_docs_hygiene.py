@@ -95,7 +95,6 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
 
     def test_source_doc_links_checks_comments_not_strings(self):
         root = self.make_repo()
-        # Dart: valid ref, broken ref, string literal fake ref, raw string, upstream ref.
         self.write(root, "app/lib/sample.dart", (
             "// Valid: docs/design/bridge-contract.md\n"
             "/// Broken: docs/design/gone.md\n"
@@ -106,14 +105,12 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
             "final re = r'\\\\' + 'docs/not-a-comment.md';\n"
             "const url = 'https://example.com/docs/remote.md';\n"
         ))
-        # Python: module docstring broken ref + # comment broken ref + test string literal ignored.
         self.write(root, "tooling/sample.py", (
             '"""Module ref (docs/design/missing-py.md)."""\n'
             "# Comment broken: docs/design/missing-hash.md\n"
             "def f():\n"
             "    return 'docs/guide/zh/01-engine.md'\n"
         ))
-        # Shell + XML broken refs.
         self.write(root, "tooling/sample.sh", (
             "#!/bin/sh\n"
             "echo 'docs/ignored.md'\n"
@@ -123,12 +120,10 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
             "<!-- see docs/design/missing-xml.md -->\n"
             "<tag attr=\"docs/not-comment.md\"/>\n"
         ))
-        # Subpackage-relative docs/ reference should resolve.
         self.write(root, "packages/dsh_tavern/pubspec.yaml", (
             "# Canvas contract (docs/SPRESET-HOST.md).\nname: dsh_tavern\n"
         ))
         self.write(root, "packages/dsh_tavern/docs/SPRESET-HOST.md", "# Host\n")
-        # Generated/vendored paths skipped.
         self.write(root, "packages/dartssh2/lib/foo.dart", "// docs/design/vendored.md\n")
 
         vs = hygiene.check_source_doc_links(root)
@@ -154,7 +149,6 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
 
     def test_design_registry_enforces_exact_registration(self):
         root = self.make_repo()
-        # Prefix trap: architecture.md mentions companion-social.md, NOT companion.md.
         self.write(root, "docs/architecture.md", (
             "# Architecture\n\n"
             "- docs/design/bridge-contract.md\n"
@@ -179,7 +173,6 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
             "这台开发机是手机，见 `AGENTS.local.md`。\n"
             "See DEVICE_TEST_PROGRESS.md.\n"
         ))
-        # Hash-locked file must be exempted.
         self.write(root, "docs/design/harmonyos/speech-pcm.md", "这台开发机是手机\n")
 
         vs = hygiene.check_private_residue(root)
@@ -204,7 +197,6 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
         self.assertTrue(any(v.path == ".agents/skills/broken/SKILL.md" for v in vs))
 
     def test_live_agents_and_skills_pass_registry_and_entry_checks(self):
-        # Verify the real repository's AGENTS.md and .agents/skills/ stay healthy.
         self.assertEqual(hygiene.check_skill_registry(REPO_ROOT), [])
         agents_vs = hygiene._check_entry_file(REPO_ROOT, REPO_ROOT / "AGENTS.md")
         self.assertEqual(agents_vs, [], [v.format() for v in agents_vs])

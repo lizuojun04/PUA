@@ -1,4 +1,3 @@
-// Run against the pinned, patched prefix; internals.platform is the provider's existing seam.
 import assert from 'node:assert/strict';
 import { mkdtemp, open, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -43,8 +42,6 @@ test('OpenHarmony EACCES creates Chinese text and cleans staging', async () => {
   assert.deepEqual(await readdir(directory), ['中文 文件.txt']);
 });
 
-// The common chain (fs-create-link-denial.diff) now takes EACCES this way everywhere;
-// OpenHarmony no longer carries a platform condition of its own for it.
 for (const platform of ['linux', 'android']) {
   test(`${platform} takes the same exclusive creation after EACCES`, async () => {
     const other = await provider(platform);

@@ -64,7 +64,6 @@ class PhoneSkillArchiveClockTest {
         val selectedBody = File(archive, "1001.md").readBytes()
         val selectedScript = File(archive, "1001.script.json").readBytes()
 
-        // Fail in preparation of the second archive, before either old or new pruning order.
         val obstacle = File(archive, "1000.md")
         val preserved = File(folder.root, "preserved-oldest.md")
         Files.move(obstacle.toPath(), preserved.toPath())
@@ -160,7 +159,6 @@ class PhoneSkillArchiveClockTest {
         val undo = store().get(name).history.first()
         assertEquals(c.body, restoreVersion(undo)["body"])
         assertEquals(c.script, store().get(name).script)
-        // Legacy name-only requests retain the original explicit undo.
         assertEquals(b.body, service.ui("skills.restore", mapOf("name" to name), store())["body"])
     }
 
@@ -194,7 +192,6 @@ class PhoneSkillArchiveClockTest {
         val b = accept("B", 2, a)
         val c = accept("C", 3, b)
         val selected = c.history.first()
-        // Interrupt archive preparation after the recovery record is written.
         val staging = File(archive, "1002.md")
         assertTrue(staging.mkdir())
         File(staging, "keep").writeText("temporary file-system obstacle")

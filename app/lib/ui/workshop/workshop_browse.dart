@@ -1,7 +1,3 @@
-// 「发现」: the public catalogue as a 2-column visual gallery with search,
-// kind/category/tag filters and engagement sorting, with the cached content
-// up first and a refresh that never takes old items away.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -25,7 +21,6 @@ import 'workshop_item_sheet.dart';
 import 'workshop_text.dart';
 import 'workshop_widgets.dart';
 
-/// The slivers of the 发现 tab. [onReport] is passed on to the detail sheet.
 class WorkshopBrowseSliver extends ConsumerStatefulWidget {
   const WorkshopBrowseSliver({super.key, this.onReport});
 
@@ -41,8 +36,6 @@ class _WorkshopBrowseSliverState extends ConsumerState<WorkshopBrowseSliver> {
   @override
   void initState() {
     super.initState();
-    // Made here, not on first use: a page that never showed the field (no
-    // catalogue yet) must not reach for providers while it is torn down.
     _search = TextEditingController(text: ref.read(workshopCatalogProvider).query);
   }
 
@@ -78,7 +71,6 @@ class _WorkshopBrowseSliverState extends ConsumerState<WorkshopBrowseSliver> {
     final tags = state.popularTags();
     final filtering = state.hasActiveFilters;
 
-    // Nothing to draw yet, and nothing cached: one quiet ring.
     if (state.loading && snapshot == null) {
       return const SliverToBoxAdapter(
         child: Padding(
@@ -87,7 +79,6 @@ class _WorkshopBrowseSliverState extends ConsumerState<WorkshopBrowseSliver> {
         ),
       );
     }
-    // No catalogue at all: say why, offer one retry.
     if (snapshot == null) {
       final unconfigured = state.refreshError == 'workshop_unconfigured';
       return SliverToBoxAdapter(
@@ -349,7 +340,6 @@ class _WorkshopTagFilterChip extends StatelessWidget {
   }
 }
 
-/// Legacy single-row representation kept for callers/tests that render a single row directly.
 class WorkshopItemRow extends ConsumerWidget {
   const WorkshopItemRow({super.key, required this.item, this.onReport});
 

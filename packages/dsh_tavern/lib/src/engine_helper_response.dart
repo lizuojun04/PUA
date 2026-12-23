@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// Fixed ST/Helper extraction belongs to this compatibility path. The native
-/// decoder keeps its established aliases and completion-envelope validation.
 extension _HelperResponseText on _HelperRequestRuntime {
   ({String text, String reasoning}) projectResponseText(bool streaming, Map<String, Object?> frame) {
     var choices = _spRows(frame['choices']);
@@ -70,8 +68,6 @@ extension _HelperResponseText on _HelperRequestRuntime {
   }
 }
 
-/// Uses the production decoder's complete parsed response frames. Returned
-/// metadata never replaces core replay proof or buffers another HTTP body.
 class _HelperResponseCapture {
   _HelperResponseCapture({required this.streaming, required this.source, required this.hasTools});
   final bool streaming;
@@ -122,9 +118,6 @@ class _HelperResponseCapture {
     }
   }
 
-  /// The first response array item owns the Helper body. Keep that identity
-  /// when later frames reorder choices or contain only another choice
-  /// (deliberately fixing upstream cross-choice mixing).
   Map<String, Object?> selectStreamingChoice(List<Map<String, Object?>> choices) {
     if (choices.isEmpty) return const {};
     _streamingChoice ??= _choiceIndex(choices.first, 0);
@@ -139,8 +132,6 @@ class _HelperResponseCapture {
     return index is num && index.isFinite && index >= 0 && index == index.truncateToDouble() ? index.toInt() : ordinal;
   }
 
-  /// Called after all deltas of exactly one production-decoded event. Neither
-  /// an unterminated EOF record nor data after [DONE] reaches this boundary.
   void frame(Map<String, Object?> value) {
     framed = true;
     final choices = _spRows(value['choices']);
@@ -188,7 +179,6 @@ class _HelperResponseCapture {
     for (final (ordinal, raw) in rawCalls.indexed) {
       final item = _map(raw);
       final rawIndex = item['index'];
-      // Non-integer/negative JS array properties are not returned by filter.
       if (append &&
           rawIndex is num &&
           (!rawIndex.isFinite || rawIndex < 0 || rawIndex != rawIndex.truncateToDouble())) {
@@ -219,7 +209,6 @@ class _HelperResponseCapture {
         target[entry.key] = nested;
         _merge(nested, value);
       } else {
-        // Null clears an earlier object; arrays and primitives replace it.
         target[entry.key] = value;
       }
     }
@@ -255,9 +244,6 @@ class _HelperResponseCapture {
     final selected = streaming && framed
         ? _callsByChoice[_streamingChoice] ?? const <int, Map<String, Object?>>{}
         : calls;
-    // Helper streaming does not run the SPreset fetch tool-consumption hook.
-    // The native decoder's index-zero snapshot may describe a different
-    // choice, so absence there cannot erase this selected choice's calls.
     final consumed =
         !(streaming && framed) && finalSnapshot != null && !finalSnapshot.wireMessage.containsKey('tool_calls');
     final indices = selected.keys.toList()..sort();

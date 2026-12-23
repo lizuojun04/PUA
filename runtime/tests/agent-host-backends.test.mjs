@@ -1,7 +1,3 @@
-// The bridge's external agent backends (lib/agents/): the session hub, the WS
-// channel protocol, and the vendored dsh-TUI bundle driving a fake ACP agent.
-// No real agent CLI, network or credentials.
-//   node --test runtime/tests/agent-host-backends.test.mjs
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,10 +11,8 @@ import { createAgentRoutes, serve } from '../agent-host/lib/agents/routes.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-/** An ImageRef: a JSON-unfriendly facade whose bytes come from read(). */
 const imageRef = (id, bytes, extra = {}) => ({ id, width: 2, height: 1, ...extra, read: async () => bytes });
 
-/** The session controls a native fake offers (ACP fakes have none). */
 function controls(calls) {
   return {
     effort: {
@@ -38,7 +32,6 @@ function controls(calls) {
   };
 }
 
-/** A scriptable backend session. */
 function fakeSession(sessionId, cwd, { native = true, seed = [] } = {}) {
   const listeners = new Set();
   const decisions = [];
@@ -292,7 +285,7 @@ test('the channel relays each session control, and a session without it answers 
     const call = message => socket.request({ id: ++id, ...message });
     const key = (await call({ op: 'open', backend: 'codex', target: { kind: 'create', cwd: '/w' } })).result.key;
     const session = fake.opened[0];
-    session.calls.length = 0; // opening reads the context once by itself
+    session.calls.length = 0;
 
     assert.deepEqual((await call({ op: 'effort', key, effort: 'high' })).result, {});
     assert.deepEqual((await call({ op: 'effort', key, effort: null })).result, {});
@@ -318,7 +311,6 @@ test('the channel relays each session control, and a session without it answers 
   } finally { await cleanup(); }
 });
 
-/** The HTTP JSON responder supplied to the routes. */
 function send(res, status, body) {
   res.writeHead(status, { 'cache-control': 'no-store', 'content-type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
@@ -419,7 +411,7 @@ rl.on('line', line => {
     assert.deepEqual(message?.blocks, [{ type: 'text', text: 'pong: ping' }]);
   } finally {
     await hub.dispose();
-    try { rmSync(dir, { recursive: true, force: true }); } catch { /* the agent may still hold its cwd on Windows */ }
+    try { rmSync(dir, { recursive: true, force: true }); } catch {  }
   }
 });
 

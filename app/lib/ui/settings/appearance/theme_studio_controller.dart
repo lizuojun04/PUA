@@ -1,6 +1,3 @@
-// The Theme Studio's draft: one ThemePack that every control edits through copyWith, the files picked in this
-// session, and the checks that run before a save.
-
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -20,7 +17,6 @@ import 'theme_packs_section.dart' show themeImportProblemText;
 
 enum ThemeFontRole { ui, reading, heading, code }
 
-/// Where a bundled image is used; [stem] names the file it is stored as.
 enum ThemeImageSlot {
   backdrop('backdrop'),
   hero('hero'),
@@ -60,19 +56,14 @@ class ThemeStudioController extends ChangeNotifier {
           for (final entity in Directory(folder).listSync(followLinks: false))
             if (entity is File) entity.uri.pathSegments.last,
         };
-      } on FileSystemException {
-        // Saving reports whatever turns out to be missing.
-      }
+      } on FileSystemException catch (_) {}
     }
   }
 
-  /// The pack the studio opened on: the theme being edited, or the template a new one starts from.
   final ThemePack? initial;
 
-  /// True when saving under the same ID replaces [initial] instead of creating a theme.
   final bool editing;
 
-  /// Public IDs already in the library.
   final Set<String> existingIds;
 
   late ThemePack _pack;
@@ -84,7 +75,6 @@ class ThemeStudioController extends ChangeNotifier {
   Directory? _staging;
   int _staged = 0;
 
-  /// A clean, override-free canvas so creators can build a theme from scratch without inherited tokens.
   static const blankTemplate = ThemePack(
     id: 'blank-canvas',
     name: '纯净空白',
@@ -93,27 +83,18 @@ class ThemeStudioController extends ChangeNotifier {
     description: 'Clean default surfaces with no pre-filled overrides.',
   );
 
-  /// The draft. Its [ThemePack.id] is the public ID as typed, and its folder is still the template's, so files
-  /// the draft keeps referencing are carried over on save.
   ThemePack get pack => _pack;
 
-  /// Whether at least one prior edit can be undone.
   bool get canUndo => _history.isNotEmpty;
 
-  /// Files picked in this session, by the name the draft references them under.
   final Map<String, Uint8List> assets = {};
 
-  /// Font families loaded from picked files, for the live preview.
   final Map<String, String> fontFamilies = {};
 
   String? error;
 
-  /// Whether closing now would lose something.
   bool get isDirty => _pack != _opened || assets.isNotEmpty;
 
-  /// The draft as the preview's widgets read it. They load a pack's pictures from its folder, so this session's
-  /// picks are laid out in one ([_stage]). The ID is not the draft's: under a built-in's ID the theme would
-  /// take that built-in's special-cased accent.
   ThemePack get previewPack =>
       _pack.copyWith(id: 'draft-preview', folderPath: _staging?.path, assetRevision: _pack.assetRevision + _staged);
 
@@ -122,7 +103,6 @@ class ThemeStudioController extends ChangeNotifier {
       var folder = _staging;
       if (folder == null) {
         folder = _staging = Directory.systemTemp.createTempSync('dsh-theme-studio-');
-        // The saved pictures come along: this folder stands in for the theme's own.
         for (final saved in _onDisk) {
           if (themeImageExtensions.any(saved.toLowerCase().endsWith)) {
             File('${_pack.folderPath}/$saved').copySync('${folder.path}/$saved');
@@ -130,21 +110,16 @@ class ThemeStudioController extends ChangeNotifier {
         }
       }
       final file = File('${folder.path}/$name')..writeAsBytesSync(bytes);
-      // The same name may have held another picture a moment ago.
       evictThemeImage(file);
       _staged++;
-    } on FileSystemException {
-      // The preview goes without the new picture; saving does not need the copy.
-    }
+    } on FileSystemException catch (_) {}
   }
 
   @override
   void dispose() {
     try {
       _staging?.deleteSync(recursive: true);
-    } on FileSystemException {
-      // A temporary folder: the system clears it.
-    }
+    } on FileSystemException catch (_) {}
     super.dispose();
   }
 
@@ -155,7 +130,6 @@ class ThemeStudioController extends ChangeNotifier {
     for (var n = 2; existingIds.contains(id) || ThemePack.builtInById(id) != null; n++) {
       id = '$stem-custom-$n';
     }
-    // A new theme is the user's own: the template's titles, tags and attribution stay behind.
     return ThemePack(
       id: id,
       name: AppLocale.usesEnglishFallback ? '${base.displayName('en')} · Custom' : '${base.name} · 自定义',
@@ -195,9 +169,7 @@ class ThemeStudioController extends ChangeNotifier {
         }
         evictThemeImage(file);
         _staged++;
-      } on FileSystemException {
-        // Preview keeps going if temp staging cannot update this file.
-      }
+      } on FileSystemException catch (_) {}
     }
   }
 
@@ -208,7 +180,6 @@ class ThemeStudioController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Steps back one edit in this session, restoring draft fields, title-edit state, and staged assets.
   void undo() {
     if (_history.isEmpty) return;
     final prevAssets = Map<String, Uint8List>.of(assets);
@@ -223,7 +194,6 @@ class ThemeStudioController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Replaces only the visual specs from [template] while keeping the draft's identity and metadata.
   void applyTemplate(ThemePack template) {
     update(
       _pack.copyWith(
@@ -237,17 +207,14 @@ class ThemeStudioController extends ChangeNotifier {
     );
   }
 
-  /// Clears custom overrides in one brightness so every colour derives cleanly from the accent and tint.
   void clearColorOverrides({required bool dark}) => palette(
     (p) => dark ? p.copyWith(dark: const ThemeColorOverrides()) : p.copyWith(light: const ThemeColorOverrides()),
   );
 
-  /// Re-harmonizes both light and dark colours purely from the current accent seed and tint settings.
   void harmonizeFromSeed() => palette(
     (p) => p.copyWith(seedDark: () => null, light: const ThemeColorOverrides(), dark: const ThemeColorOverrides()),
   );
 
-  /// Generates a fresh, readable, harmonious combination of hue, surface material, backdrop feel and bubbles.
   void randomizeLook([math.Random? rng]) {
     final r = rng ?? math.Random();
     final hue = r.nextInt(360).toDouble();
@@ -342,7 +309,6 @@ class ThemeStudioController extends ChangeNotifier {
   void emptyState(ThemeEmptyStateSpec Function(ThemeEmptyStateSpec e) change) =>
       update(_pack.copyWith(emptyState: change(_pack.emptyState)));
 
-  /// [ThemePack.copyWith] cannot clear these, so the pack is rebuilt around them.
   void setMeta({
     ValueGetter<String?>? titleZh,
     ValueGetter<String?>? titleEn,
@@ -375,8 +341,6 @@ class ThemeStudioController extends ChangeNotifier {
     );
   }
 
-  /// Titles win over the name wherever a theme is listed, so a rename drops the ones it inherited; titles typed
-  /// in this session are the user's and stay.
   void setName(String name) {
     final p = _pack;
     final next = _titlesEdited
@@ -405,7 +369,6 @@ class ThemeStudioController extends ChangeNotifier {
     (p) => dark ? p.copyWith(dark: p.dark.withToken(key, argb)) : p.copyWith(light: p.light.withToken(key, argb)),
   );
 
-  /// A new accent drops the dark seed and the primary overrides, which would keep showing the old accent.
   void setSeed(int argb, {double? tintHue}) => palette(
     (p) => p.copyWith(
       seed: argb,
@@ -416,7 +379,6 @@ class ThemeStudioController extends ChangeNotifier {
     ),
   );
 
-  /// The quick bubble field also picks a readable text colour; the full colour list sets each on its own.
   void setUserBubble(int? argb, {bool dark = false}) {
     int? ink;
     if (argb != null) {
@@ -429,7 +391,6 @@ class ThemeStudioController extends ChangeNotifier {
     });
   }
 
-  /// Sets the top end of the backdrop; if the bottom previously matched top (flat), keeps them in sync.
   void setBackdropColor(int? argb, {required bool dark}) => palette((p) {
     final current = dark ? p.dark : p.light;
     final flat = current.backdropTop == current.backdropBottom;
@@ -438,14 +399,12 @@ class ThemeStudioController extends ChangeNotifier {
     return dark ? p.copyWith(dark: next) : p.copyWith(light: next);
   });
 
-  /// Sets only the bottom end of the backdrop gradient (null clears back to following top/default).
   void setBackdropBottom(int? argb, {required bool dark}) => palette((p) {
     final current = dark ? p.dark : p.light;
     final next = current.withToken('backdropBottom', argb);
     return dark ? p.copyWith(dark: next) : p.copyWith(light: next);
   });
 
-  /// Fine tuning belongs to the material it was made for, so another preset starts clean.
   void setPreset(ThemeSurfacePreset preset) {
     if (preset == _pack.surfaces.preset) return;
     final crisp = preset == ThemeSurfacePreset.paper || preset == ThemeSurfacePreset.outlined;
@@ -483,7 +442,6 @@ class ThemeStudioController extends ChangeNotifier {
         ThemeFontRole.code => t.copyWith(codeFont: value),
       },
     );
-    // The reply font is the one quick choice, so headings and the reply and greeting switches follow it.
     if (role == ThemeFontRole.reading) {
       next = next.copyWith(
         components: next.components.copyWith(useReadingFontForReply: value != 'system'),
@@ -495,7 +453,6 @@ class ThemeStudioController extends ChangeNotifier {
     update(next);
   }
 
-  /// Every font file a role could use: referenced, picked in this session, or already in the theme's folder.
   List<String> get fontFiles {
     bool isFont(String name) => _fontExtensions.any(name.toLowerCase().endsWith);
     return {..._pack.referencedFonts, ...assets.keys.where(isFont), ..._onDisk.where(isFont)}.toList()..sort();
@@ -537,9 +494,7 @@ class ThemeStudioController extends ChangeNotifier {
     }
   }
 
-  /// Makes [bytes] the picture in [slot], once they pass the checks a pack's pictures go through.
   void useImage(ThemeImageSlot slot, Uint8List bytes) {
-    // The stored name takes the type the bytes really are, whatever the picked file was called.
     final extension = themeImageExtensions.where((e) => themeImageHeaderMatches('x$e', bytes)).firstOrNull;
     if (extension == null) return fail(_t('这不是 PNG、WebP 或 GIF 图片。', 'Not a PNG, WebP or GIF image.'));
     final name = '${slot.stem}$extension';
@@ -561,9 +516,6 @@ class ThemeStudioController extends ChangeNotifier {
     update(_withImage(slot, name), record: false);
   }
 
-  /// The file name [bytes] go under, starting from [base]: the name they already have when this
-  /// very file is in the draft or the folder, else the first one no other font answers to. A pack
-  /// takes names that differ only in case or Unicode form for one name, so those count as taken.
   String _fontNameFor(String base, String extension, Uint8List bytes) {
     for (var n = 1; ; n++) {
       final name = n == 1 ? '$base$extension' : '$base-$n$extension';
@@ -577,9 +529,7 @@ class ThemeStudioController extends ChangeNotifier {
       if (saved == null) return name;
       try {
         if (listEquals(File('${_pack.folderPath}/$saved').readAsBytesSync(), bytes)) return saved;
-      } on FileSystemException {
-        // Unreadable: taken, as far as this pick can tell.
-      }
+      } on FileSystemException catch (_) {}
     }
   }
 
@@ -594,7 +544,6 @@ class ThemeStudioController extends ChangeNotifier {
     }
   }
 
-  /// Makes [bytes], picked as the file [pickedName], the font of [role].
   Future<void> useFont(ThemeFontRole role, String pickedName, Uint8List bytes) async {
     if (!isValidThemeFontBytes(bytes)) return fail(_t('这不是有效的 TTF/OTF 字体。', 'Not a valid TTF/OTF font.'));
     final extension = String.fromCharCodes(bytes.sublist(0, 4)) == 'OTTO' ? '.otf' : '.ttf';
@@ -603,17 +552,13 @@ class ThemeStudioController extends ChangeNotifier {
         .replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '-')
         .replaceAll(RegExp(r'^[-_]+|-+$'), '');
     final base = stem.isEmpty ? 'font-${role.name}' : stem.substring(0, stem.length.clamp(0, 60));
-    // Another file of this name may already serve a role: this one takes a name of its own.
     final name = _fontNameFor(base, extension, bytes);
     assets[name] = bytes;
     try {
-      // A family per pick: a replaced file must not show the font loaded before it.
       final family = 'dsh-studio-${identityHashCode(bytes)}-$name';
       await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
       fontFamilies[name] = family;
-    } on Object {
-      // The preview keeps its fallback font; the file is still saved.
-    }
+    } on Object catch (_) {}
     chooseFont(role, name);
   }
 
@@ -624,8 +569,6 @@ class ThemeStudioController extends ChangeNotifier {
     return {...pack.referencedImages, ...pack.referencedFonts}.where(isMissing).toSet();
   }
 
-  /// Swaps the whole draft for one parsed from JSON. The folder stays, and so does the ID of a theme being
-  /// edited: the JSON describes a look, not which theme is open.
   void replaceWith(ThemePack parsed) {
     _titlesEdited = true;
     update(
@@ -637,7 +580,6 @@ class ThemeStudioController extends ChangeNotifier {
     );
   }
 
-  /// The draft as it is written: tidy text, and no hero image left behind by a style that no longer shows one.
   ThemePack get forSave {
     final empty = _pack.emptyState;
     return _pack.copyWith(
@@ -650,10 +592,8 @@ class ThemeStudioController extends ChangeNotifier {
     );
   }
 
-  /// Whether a save replaces [initial] rather than adding a theme.
   bool get savesOverInitial => editing && initial != null && forSave.id == initial!.publicId;
 
-  /// What stops a save, in the user's words; null when the draft can go to the library.
   String? get saveBlocker {
     final pack = forSave;
     if (pack.name.isEmpty) return _t('请填写主题名称。', 'Please enter a theme name.');

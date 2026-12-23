@@ -1,6 +1,3 @@
-// The one row anatomy of the list pages (automation, background jobs, skills,
-// the phone app list and action log).
-
 import 'package:flutter/material.dart';
 
 import '../../desktop/platform.dart';
@@ -13,17 +10,6 @@ import 'app_sheet.dart' show groupTitleStyle;
 import 'option_grid.dart';
 import 'overview_card.dart' show OverviewChevron;
 
-/// 列表页的行:
-///
-/// ```
-/// │ ◌  主标题(一行)                 元信息 › │
-/// │    副标题(一行)                          │
-/// ```
-///
-/// - 左边 32 宽的图形位:默认 20 号线性图标、次要色,**不带底色**;也可以
-///   放状态点、头像这类自定义图形([leading]);
-/// - 单行最低 52、两行最低 64;左右可见内容离卡片边都是 16;
-/// - 右侧放元信息文字([meta])或任意组件([trailing]),最后是可选的 ›。
 class ListPageRow extends StatelessWidget {
   const ListPageRow({
     super.key,
@@ -53,24 +39,16 @@ class ListPageRow extends StatelessWidget {
 
   final IconData? icon;
 
-  /// Custom glyph (status dot, avatar); wins over [icon].
   final Widget? leading;
 
-  /// Width of the glyph slot: 32, or 40 for app-style icons (plugins).
   final double leadingWidth;
 
-  /// Defaults to [spot]'s title.
   final String? title;
 
-  /// The row in the settings index (its anchor and, unless [title] says
-  /// otherwise, its title).
   final SettingSpot? spot;
 
-  /// Replaces the title style (monospace command lines).
   final TextStyle? titleStyle;
 
-  /// A few words after the title, in the tertiary colour and cut first when
-  /// the line is short (a search result's matching synonym).
   final String? titleNote;
   final int titleMaxLines;
   final String? subtitle;
@@ -78,23 +56,17 @@ class ListPageRow extends StatelessWidget {
   final Color? subtitleColor;
   final int subtitleMaxLines;
 
-  /// Small widget right after the title (a tag).
   final Widget? badge;
 
-  /// Right-aligned current value (a setting, a fact): body size, secondary
-  /// colour.
   final String? value;
 
-  /// Right-aligned secondary text (a time, a count): small, tertiary.
   final String? meta;
   final Color? metaColor;
   final Widget? trailing;
 
-  /// Names a separate trailing control without merging it with the row action.
   final String? trailingSemanticLabel;
   final VoidCallback? onTap;
 
-  /// Defaults to "has [onTap] and no [trailing]".
   final bool? chevron;
   final bool danger;
   final Color? iconColor;
@@ -103,8 +75,6 @@ class ListPageRow extends StatelessWidget {
   static const gap = 12.0;
   static const horizontal = 16.0;
 
-  /// Right padding of a row ending in a switch or chevron: the switch's track
-  /// and the chevron's ink both end [horizontal] in, like a value or a capsule.
   static const trailingPad = 12.0;
 
   @override
@@ -203,8 +173,6 @@ class ListPageRow extends StatelessWidget {
               ),
               if (value case final value? when value.isNotEmpty) ...[
                 const SizedBox(width: 12),
-                // At most 45% of the row: a long value wraps instead of
-                // squeezing the title; a short one hugs the right edge.
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: maxValueWidth),
                   child: Text(
@@ -238,18 +206,13 @@ class ListPageRow extends StatelessWidget {
         ),
       ),
     );
-    // Only rows with a value need their width (a LayoutBuilder can't report
-    // intrinsics, which dialogs ask for).
     final content = value == null || value!.isEmpty
         ? row(double.infinity)
         : LayoutBuilder(builder: (context, c) => row(c.maxWidth * 0.45));
-    // Ink highlights paint on the card. Moving the mouse must not repaint every row.
     return anchorSpot(spot, isDesktop ? RepaintBoundary(child: content) : content);
   }
 }
 
-/// A card of [ListPageRow]s: card-tier glass, radius 20, rows touching (no
-/// dividers), 4 above and below.
 class ListPageCard extends StatelessWidget {
   const ListPageCard({
     super.key,
@@ -261,11 +224,8 @@ class ListPageCard extends StatelessWidget {
 
   final List<Widget> children;
 
-  /// The card as one place in the settings index (a group of choices): its
-  /// rows are where a search result lands.
   final SettingSpot? spot;
 
-  /// Small faint group title above the card.
   final String? title;
   final EdgeInsetsGeometry margin;
 
@@ -284,7 +244,6 @@ class ListPageCard extends StatelessWidget {
         children: [
           if (title case final title?)
             Padding(
-              // Like SheetGroup: 8 in from the card, on the page's 24 column.
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
               child: Semantics(header: true, child: Text(title, style: groupTitleStyle(context))),
             ),

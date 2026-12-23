@@ -17,8 +17,6 @@ it.each([
   { failure: 'HTTP 429', message: 'busy' as const,
     respond: () => Promise.resolve(Response.json({ error: 'too_many_attempts' }, { status: 429 })) },
 ])('shows $failure during an expired-link refresh and lets the same key retry', async ({ respond, message }) => {
-  // Run the delivered script with only its used DOM members. This checks
-  // interaction state; it does not emulate browser rendering or networking.
   let now = 1_800_000_000_000;
   let submit!: (event: { preventDefault(): void }) => void;
   let click!: (event: { preventDefault(): void; target: unknown }) => void;
@@ -56,7 +54,6 @@ it.each([
     .mockImplementationOnce(respond)
     .mockResolvedValueOnce(Response.json({ card: '<p>Retry release</p>', expiresAt: now + 1_200_000 }))
     .mockResolvedValueOnce(Response.json({ card: freshCard, url: freshUrl, expiresAt: now + 1_800_000 }));
-  // A sleeping device's steady clock stands still; its wall clock runs out.
   runInNewContext(PAGE_SCRIPT, { document: { getElementById: (id: string) => elements[id] },
     fetch, location, performance: { now: () => 0 }, Date: { now: () => now } });
 

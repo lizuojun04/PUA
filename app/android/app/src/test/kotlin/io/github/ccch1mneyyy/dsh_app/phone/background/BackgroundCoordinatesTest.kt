@@ -151,7 +151,7 @@ class BackgroundCoordinatesTest {
     }
 
     @Test fun readableCanvasDoesNotNeedEmittedElementsButIncompleteOrPrivateEvidenceCannotAuthorize() {
-        assertNotNull(observed()) // Eligibility has no element-count condition: a complete canvas root is valid.
+        assertNotNull(observed())
         assertNull(BackgroundCoordinateObservation.create("n", scope, null, "ctx", image(), true, false, 100))
         assertNull(BackgroundCoordinateObservation.create("n", scope, window, null, image(), true, false, 100))
         assertNull(BackgroundCoordinateObservation.create("n", scope, window, "ctx", null, true, false, 100))
@@ -194,7 +194,7 @@ class BackgroundCoordinatesTest {
         val state = BackgroundCoordinateImage()
         val receipt = BackgroundCoordinateImage.Receipt("original", 48, 48)
         state.candidate("b1", receipt)
-        assertNull(state.take("b1")) // Candidate alone is not permission after a removed image.
+        assertNull(state.take("b1"))
         state.candidate("b2", receipt)
         state.accept("b1")
         assertNull(state.take("b2"))
@@ -223,7 +223,6 @@ class BackgroundCoordinatesTest {
         fun result(fields: Map<String, Any?>) = BackgroundCoordinateImage.Result.parse(receipt, fields::get)
         assertTrue(result(wire)!!.ok)
         assertEquals("changed", result(wire)!!.change)
-        // The tap opened another app: the read after it names that one, and the gesture still went through.
         val opened = result(wire + (Proto.PKG to "other.app") + (Proto.TARGET_UID to 10999))!!
         assertTrue(opened.ok); assertTrue(opened.attempted)
         assertEquals("changed", opened.change)
@@ -270,10 +269,10 @@ class BackgroundCoordinatesTest {
         assertNull(state.targetAt("other", 10, 10))
         state.take("b1"); assertNull(state.targetAt("b1", 10, 10))
         state.publishScope("b2", true, "resource", target)
-        assertEquals(scope, state.scope("b2")) // new candidate is not a scope transition
+        assertEquals(scope, state.scope("b2"))
         state.publishScope("b3", false, "resource", target)
         state.publishScope("b4", true, "resource", target)
-        assertNotEquals(scope, state.scope("b4")) // internal unknown cannot revive a previous grant
+        assertNotEquals(scope, state.scope("b4"))
     }
     @Test fun malformedOptionalMetadataNeverInventsAUsableTarget() {
         fun parsed(v: Any?, ids: Any?, boxes: Any?, count: Int = 2) = BackgroundCoordinateImage.targets(v, ids, boxes, count, 40, 40)
@@ -281,7 +280,7 @@ class BackgroundCoordinatesTest {
         assertTrue(parsed(2, intArrayOf(1), b).isEmpty())
         assertTrue(parsed(1L, intArrayOf(1), b).isEmpty())
         assertTrue(parsed(1, listOf(1), b).isEmpty())
-        assertTrue(parsed(1, intArrayOf(1), b, 0).isEmpty()) // actual serialized prefix, not merely <=120
+        assertTrue(parsed(1, intArrayOf(1), b, 0).isEmpty())
         assertTrue(parsed(1, intArrayOf(1, 1), b + b).isEmpty())
         assertTrue(parsed(1, intArrayOf(1, 2), b + b).isEmpty())
         assertTrue(parsed(1, intArrayOf(1), intArrayOf(-1, 0, 20, 30)).isEmpty())

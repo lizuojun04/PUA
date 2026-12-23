@@ -1,5 +1,3 @@
-// Actual production Dart channel consumer. Only the native messenger boundary
-// is substituted; no AppGallery/device or UI-enablement claim.
 import 'dart:async';
 
 import 'package:dsh_app/state/icon_shortcut_state.dart';

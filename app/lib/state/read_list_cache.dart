@@ -15,8 +15,6 @@ typedef ReadListKey = ({ReadListIdentity identity, ReadListKind kind, String wor
 ReadListKey? readListKey(ReadListIdentity? identity, ReadListKind kind, [String workspace = 'profile-global']) =>
     identity == null || workspace.length > 256 ? null : (identity: identity, kind: kind, workspace: workspace);
 
-/// Attached weakly to authoritative responses. The cache never owns the raw
-/// response, client, credentials or a write revision through these stamps.
 class ReadListOrigin {
   const ReadListOrigin(this.identity, this.client, this.at, this.revision, {this.confirmed = true, int? readRevision})
     : readRevision = readRevision ?? revision;
@@ -45,9 +43,6 @@ class ReadListRefresh {
   final bool failed;
 }
 
-/// Bounded, process-local, display-only snapshots. Bounds refer to encoded
-/// whitelist data, not total Dart heap; row/text limits additionally bound
-/// object counts. No persistence and no automatic retry/write behavior.
 class ReadListCache {
   ReadListCache({
     DateTime Function()? now,
@@ -109,8 +104,6 @@ class ReadListCache {
     return value;
   }
 
-  /// Re-filtering the same successful session list keeps its age, but changes
-  /// the projection revision. Optimistic writes are never cached as success.
   T derive<T extends Object>(T value, ReadListOrigin? source, {bool confirmed = true}) {
     if (source != null) {
       _origins[value] = ReadListOrigin(
@@ -127,8 +120,6 @@ class ReadListCache {
 
   bool current(Object value, ReadListIdentity? identity, Object? client) {
     final source = origin(value);
-    // Explicit provider overrides may supply their own authoritative value.
-    // Untagged values remain live-only: put() below never admits them.
     return source == null || client != null && identical(source.client, client) && source.identity == identity;
   }
 
@@ -148,7 +139,6 @@ class ReadListCache {
     }
   }
 
-  /// Invalidate every workspace projection after a server-confirmed mutation.
   void invalidateKind(ReadListKind kind, ReadListIdentity? identity) {
     final keys = _entries.keys.where((key) => key.kind == kind && key.identity == identity).toList();
     for (final key in keys) {
@@ -160,8 +150,6 @@ class ReadListCache {
     }
   }
 
-  /// Projection is evaluated only for a confirmed, correctly attributed
-  /// result; repeated widget builds cannot refresh its age or extend TTL.
   bool put(ReadListKey? key, Object source, ReadListData Function() project, {String? projection}) {
     final stamp = origin(source);
     if (_closed ||
@@ -238,9 +226,6 @@ class ReadListCache {
   }
 }
 
-/// Computes the exact UTF-8 byte length of `jsonEncode(data.toJson())` without
-/// allocating temporary JSON maps, lists, strings, or byte buffers on the UI
-/// isolate.
 int _encodedJsonBytes(ReadListData data) => switch (data) {
   CachedModels(:final value) => _modelsBytes(value.defaultSelection, value.routableProviders, value.groups),
   CachedProviders(:final supported, :final rows) => _providersBytes(supported, rows),
@@ -269,7 +254,6 @@ int _jsonStringBytes(String value) {
           continue;
         }
       }
-      // Dart's jsonEncode escapes unpaired UTF-16 surrogates as \uXXXX (6 ASCII bytes).
       bytes += 6;
     } else if (unit >= 0xdc00 && unit <= 0xdfff) {
       bytes += 6;
@@ -301,7 +285,6 @@ int _jsonIntBytes(int value) {
 
 int _modelSelectionBytes(ModelSelection? selection) {
   if (selection == null) return 4;
-  // {"provider":...,"model":...} plus optional ,"reasoningEffort":...
   var bytes = 2 + 11 + _jsonStringBytes(selection.provider) + 1 + 8 + _jsonStringBytes(selection.model);
   if (selection.reasoningEffort case final effort?) {
     bytes += 1 + 18 + _jsonStringBytes(effort);
@@ -310,7 +293,6 @@ int _modelSelectionBytes(ModelSelection? selection) {
 }
 
 int _modelsBytes(ModelSelection? selection, List<String> routes, List<dynamic> groups) {
-  // {"default":...,"routes":[...],"groups":[...]}
   var bytes = 2 + 10 + _modelSelectionBytes(selection) + 1 + 9 + 2;
   for (var i = 0; i < routes.length; i++) {
     if (i > 0) bytes++;
@@ -320,13 +302,11 @@ int _modelsBytes(ModelSelection? selection, List<String> routes, List<dynamic> g
   for (var i = 0; i < groups.length; i++) {
     if (i > 0) bytes++;
     final g = groups[i];
-    // {"id":...,"name":...,"models":[...]}
     bytes += 2 + 5 + _jsonStringBytes(g.id as String) + 1 + 7 + _jsonStringBytes(g.name as String) + 1 + 9 + 2;
     final models = g.models as List<dynamic>;
     for (var j = 0; j < models.length; j++) {
       if (j > 0) bytes++;
       final m = models[j];
-      // {"provider":...,"id":...,"name":...,"description":...,"defaultEffort":...,"efforts":[...]}
       bytes +=
           2 +
           11 +
@@ -350,7 +330,6 @@ int _modelsBytes(ModelSelection? selection, List<String> routes, List<dynamic> g
       for (var k = 0; k < efforts.length; k++) {
         if (k > 0) bytes++;
         final e = efforts[k];
-        // {"id":...,"name":...,"description":...}
         bytes +=
             2 +
             5 +
@@ -368,12 +347,10 @@ int _modelsBytes(ModelSelection? selection, List<String> routes, List<dynamic> g
 }
 
 int _providersBytes(bool supported, List<CachedProvider> rows) {
-  // {"supported":...,"rows":[...]}
   var bytes = 2 + 12 + _jsonBoolBytes(supported) + 1 + 7 + 2;
   for (var i = 0; i < rows.length; i++) {
     if (i > 0) bytes++;
     final r = rows[i];
-    // {"id":...,"name":...,"api":...,"models":...,"health":...}
     bytes +=
         2 +
         5 +
@@ -409,13 +386,11 @@ int _localizedTextBytes(LocalizedText? text) {
 }
 
 int _pluginsBytes(List<CachedPlugin> rows) {
-  // {"rows":[...]}
   var bytes = 2 + 7 + 2;
   for (var i = 0; i < rows.length; i++) {
     if (i > 0) bytes++;
     final r = rows[i];
     final b = r.bundle;
-    // {"name":...,"group":...,"version":...,"official":...,"enabled":...,"installed":...,"optional":...,"title":...,"summary":...,"description":...}
     bytes +=
         2 +
         7 +
@@ -456,7 +431,6 @@ int _sessionListBytes(List<SessionSummary> list) {
   for (var i = 0; i < list.length; i++) {
     if (i > 0) bytes++;
     final s = list[i];
-    // {"id":...,"title":...,"updated":...}
     bytes +=
         2 +
         5 +
@@ -478,7 +452,6 @@ int _sessionsBytes(
   List<SessionSummary> sessions,
   List<SessionSummary> bots,
 ) {
-  // {"workspaceVersion":...,"scoped":...,"workspaceLabel":...,"sessions":[...],"bots":[...]}
   return 2 +
       19 +
       _jsonOptStringBytes(workspaceVersion) +
@@ -502,8 +475,6 @@ final readListCacheProvider = Provider((ref) {
   return cache;
 });
 
-/// A new value per change: two `AsyncData(null)` compare equal, so a `void`
-/// stream would reach its watchers only once.
 final readListCacheChangesProvider = StreamProvider<Object>(
   (ref) => ref.watch(readListCacheProvider).changes.map((_) => Object()),
 );
@@ -521,7 +492,5 @@ class ReadListView<T> {
   final ReadListStatus status;
   final bool readOnly;
 
-  /// A same-source response can remain visible while it refreshes, even if
-  /// too large to cache. This flag does not grant writes while [readOnly].
   final bool authoritative;
 }

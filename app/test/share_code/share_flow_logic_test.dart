@@ -121,7 +121,6 @@ void main() {
       final back = decodeShareCode(encodeShareCode(share)) as ProfileShare;
       expect(back.toJson(), share.toJson());
 
-      // Without a plugin, its preset doesn't travel either.
       expect(source.build(selected.difference({'plugin:dsh-notes'})).presets, isEmpty);
     });
 
@@ -312,7 +311,6 @@ void main() {
       );
       expect(result.failed, 0);
       expect(result.restorePoint, isTrue);
-      // The upgrade replaced a loaded bundle: restart to apply, though `applied`.
       expect(result.needsRestart, isTrue);
       expect(result.statuses['plugin:dsh-notes']!.message, '重启后生效');
       expect(result.statuses['plugin:dsh-writer']!.message, isNull);
@@ -333,7 +331,6 @@ void main() {
       ]);
       expect(engine.argsOf('pluginManager/setBundleEnabled').single['enabled'], isTrue);
       expect(engine.settings['subagent']!['user'], {'maxDepth': 3});
-      // cot-translation never appeared on this host: skipped, not failed.
       expect(result.statuses['settings:cot-translation']?.state, ImportStepState.skipped);
 
       expect(fs.readSkill('outline'), {'SKILL.md': '新的提纲技能'});

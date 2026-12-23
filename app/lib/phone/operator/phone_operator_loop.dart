@@ -15,7 +15,6 @@ class PhoneOperatorCancellation {
   bool _cancelled = false;
 
   bool get isCancelled {
-    // Synchronous request preparation can outlast the deadline before its timer gets a turn.
     if (!_cancelled && (_deadlineReached?.call() ?? false)) cancel();
     return _cancelled;
   }
@@ -73,52 +72,36 @@ class PhoneOperatorStepResult {
     this.warnings = const [],
   });
 
-  /// Use unknown for an uncertain commit. Recoverable failures return their latest screen for replanning.
   final PhoneOperatorOutcome outcome;
 
-  /// Reuse the supplied screen object when no new observation was made.
   final PhoneOperatorScreen screen;
 
-  /// A short result or candidates, never a raw tool envelope, typed input, or screen.
   final String detail;
 
-  /// Collected native content, distinct from both the status summary and current screen.
   final String? data;
 
-  /// This native receipt restricted disclosure before cancellation or an interjection took precedence.
   final bool withholdCollected;
 
-  /// A native RUN withdrew source data or a SCREEN refused disclosure. Omit old details from this handoff or replan.
   final bool sourceReadDenied;
 
-  /// The model must see this post-open frame before choosing another action.
   final bool replanAfterOpen;
 
-  /// Verify a buffered OPEN condition against this same native launch receipt.
   final bool Function(Map<String, Object?>, PhoneOperatorScreen requestScreen)? openExpectationMet;
 
-  /// The native receipt confirmed this action before a stop took precedence.
   final bool actionConfirmed;
 
-  /// A stopped task kept this execution without verifying the risky action's effect.
   final bool effectUnverified;
 
-  /// A possibly dispatched write needs passive verification before further writes.
   final bool verifyBeforeWrite;
 
-  /// Original condition known to have been false on the native dispatch capture.
   final Map<String, Object?>? recoveryExpectation;
 
-  /// Native singleton observation verified its conditions on the returned complete screen.
   final bool verifiedObservation;
 
-  /// Native capture route and package. Never included in the model context.
   final (String, String)? verificationApp;
 
-  /// Stable resolved identity if the executor knows the actual target and expectation.
   final String? expectationKey;
 
-  /// Parser adjustments supplied independently of the native result and screen.
   final List<String> warnings;
 }
 
@@ -151,8 +134,6 @@ class PhoneOperatorResult {
   }
 }
 
-/// [request] must abort its physical HTTP request when the round is cancelled.
-/// [execute] settles any already-dispatched native call before returning its outcome.
 Future<PhoneOperatorResult> runPhoneOperator({
   required String goal,
   String? hint,
@@ -232,7 +213,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
           final observation = await observeForRequest(before, task);
           if (observation != null) {
             context.warnings.addAll(observation.warnings);
-            // The capture has its own numbered targets. Its pixels never enter screen history.
             context.replaceCurrent(
               observation.screen,
               sourceReadDenied: observation.sourceReadDenied,
@@ -242,7 +222,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
               final reason = interrupted();
               return handoff([?reason, if (observation.detail.isNotEmpty) observation.detail].join('\n'));
             }
-            // A request-time capture observes the page without dispatching an action.
           }
           if (interrupted() case final reason?) return handoff(reason);
         }
@@ -258,7 +237,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
               ? plan
               : launch.guard(plan, round, requestScreen, (result) {
                   context.warnings.addAll(result.warnings);
-                  // OPEN reuses the launch baseline if it could not observe a new screen.
                   final reusedBaseline = identical(result.screen, initialScreen) && !result.withholdCollected;
                   final confirmed = result.outcome == PhoneOperatorOutcome.done || result.actionConfirmed;
                   final outcome = confirmed ? PhoneOperatorOutcome.done : result.outcome;
@@ -273,7 +251,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
                   }
                   if (confirmed) {
                     context.confirmedActions.add('open');
-                    // A canvas OPEN and its required image capture form one post-open observation.
                     repeatedScreens = !seen.add(result.screen.identity) && !result.replanAfterOpen ? 1 : 0;
                   }
                 }, onUnverifiedOpen: (recovery) {
@@ -307,7 +284,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
                     !recovery.verifies(condition)) {
                   return handoff(recovery.notice);
                 }
-                // The recovery plan may use its own proven condition, without issuing another OPEN.
                 reusedOpen = true;
                 continue plan;
               }
@@ -319,7 +295,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
               try {
                 result = await execute(verificationPending ? step.forVerification() : step, before, task);
               } catch (_) {
-                // The action may have happened. Never redispatch it on transport failure.
                 context.record('${step.action} → unknown', context.current);
                 return handoff('未收到动作结果，勿重试；所附为最后确认的屏幕'); // l10n:keep
               }
@@ -338,7 +313,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
                 receipt: _summary(step, result, receiptOnly: true),
               );
               if (interrupted() case final reason?) {
-                // A native interjection can arrive in the final receipt after cancellation.
                 return handoff(
                   result.outcome == PhoneOperatorOutcome.stopped && result.detail.isNotEmpty
                       ? '$reason\n${result.detail}'
@@ -348,13 +322,11 @@ Future<PhoneOperatorResult> runPhoneOperator({
               if (result.verifyBeforeWrite) {
                 verificationPending = true;
                 final condition = result.recoveryExpectation;
-                // Element numbers belong to one capture; keep the full screen id here.
                 pendingCondition = condition == null ? null : jsonEncode(_ordered(condition, exactScreen: true));
                 pendingApp = result.verificationApp;
                 break plan;
               }
               if (verificationPending && result.outcome == PhoneOperatorOutcome.done) {
-                // Another app showing the expected text does not show that this write happened.
                 if (result.verifiedObservation && pendingCondition != null && pendingApp != null &&
                     result.verificationApp == pendingApp) {
                   final conditions = [step.json['until'], step.json['expect']];
@@ -365,7 +337,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
                     consecutiveFailures = 0;
                   }
                 }
-                // The next decision must see this observation. Discard writes buffered before it.
                 break plan;
               }
               switch (result.outcome) {
@@ -384,7 +355,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
                       ]);
                   consecutiveFailures = failure == previousFailure ? consecutiveFailures + 1 : 1;
                   previousFailure = failure;
-                  // Two fresh plans may recover this same step on this same screen.
                   if (consecutiveFailures >= 3) return handoff(summary);
                 case PhoneOperatorOutcome.done:
                   previousFailure = null;
@@ -397,7 +367,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
                   }
                   return handoff(summary);
               }
-              // Read-only observations and non-progressing expectations do not consume or reset this guard.
               if (step.action != 'read' &&
                   step.action != 'wait' &&
                   result.outcome != PhoneOperatorOutcome.skipped &&
@@ -409,7 +378,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
                   result.outcome == PhoneOperatorOutcome.notFound ||
                   result.outcome == PhoneOperatorOutcome.ambiguous ||
                   result.outcome == PhoneOperatorOutcome.timeout) {
-                // A recoverable failure invalidates every later step from this request.
                 break plan;
               }
           }
@@ -426,7 +394,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
         try {
           await commands?.cancel();
         } catch (_) {
-          // Cleanup cannot replace the completed action's result or handoff.
         }
       }
     }
@@ -438,7 +405,6 @@ Future<PhoneOperatorResult> runPhoneOperator({
 
 const phoneOperatorUnverifiedWrite = '上一步可能已执行，结果未核实。请先读屏或等待，核实后再决定是否继续。需要继续写入时，请沿用原写操作的 expect 核验。'; // l10n:keep
 
-// Only selector/operation metadata belongs in history. Text typed into an app stays out.
 String _summary(PhoneOperatorStep step, PhoneOperatorStepResult result, {bool receiptOnly = false}) {
   final target = receiptOnly || result.sourceReadDenied
       ? null
@@ -459,7 +425,6 @@ bool _hasLiteralReadCondition(PhoneOperatorStep step) {
 bool _dependsOnFrame(Object? value) {
   if (value is List) return value.any(_dependsOnFrame);
   if (value is! Map<String, Object?>) return false;
-  // Change compares frames. Numbered and positional targets can refer to different elements on another page.
   return value.containsKey('changed') ||
       value.containsKey('id') ||
       value.containsKey('index') ||

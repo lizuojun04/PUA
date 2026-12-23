@@ -7,7 +7,6 @@ import {createServer} from 'node:net';
 import {once} from 'node:events';
 process.on('SIGXFSZ',()=>{});
 const writes=[],paths=[];const originalWrite=fs.writeSync,originalOpen=fs.openSync;
-// Pure observers: preserve real syscall arguments, results, and exceptions.
 fs.writeSync=function(fd,data,...rest){const requested=typeof data==='string'?Buffer.byteLength(data):rest[1]??data.byteLength;try{const written=Reflect.apply(originalWrite,this,[fd,data,...rest]);writes.push({requested,written});return written;}catch(error){writes.push({requested,error:error.code});throw error;}};
 fs.openSync=function(path,...rest){const fd=Reflect.apply(originalOpen,this,[path,...rest]);if(String(path).includes('/dsh-subprocess-')&&String(path).endsWith('-stdout.log'))paths.push(String(path));return fd;};syncBuiltinESMExports();
 const prefix=resolve(process.env.DSH_PREFIX),load=n=>import(pathToFileURL(join(prefix,'node_modules/@deepseek-ai',n,'lib/index.js')));

@@ -1,6 +1,3 @@
-// The theme pack list in appearance settings: pick, import and export packs, and the way into the Theme Studio
-// (theme_studio_sheet.dart) and the Workshop.
-
 import 'dart:async';
 import 'dart:io';
 

@@ -1,8 +1,3 @@
-// Finite CC-only port of SillyTavern 1.19.0 public/script.js cleanUpMessage,
-// scripts/power-user.js fixMarkdown(false), and scripts/utils.js
-// trimToEndSentence. Source commit 7e8663cd9c184a550b37238218bdd32c6efc68e9
-// (AGPL-3.0). The engine supplies each prescribed macro/regex call; this file
-// never captures state, retries a callback, or processes an instruct/TC branch.
 import '../js_string.dart';
 
 final class StOutputCleanupOptions {
@@ -26,9 +21,6 @@ final class StOutputCleanupOptions {
   final String userPromptBias;
 }
 
-/// One synchronous cleanup call. Name getters remain lazy so an actor is only
-/// required at an actual name-consuming branch, including the global line-head
-/// removal which deliberately does not depend on [trimNames].
 String stCleanUpMessage(
   String decoded, {
   required StOutputCleanupOptions options,
@@ -96,14 +88,12 @@ String stCleanUpMessage(
   return options.trimSpaces ? trimJsWhitespace(text) : text;
 }
 
-// Explicit ECMAScript whitespace: Dart's native trim additionally removes NEL.
 const _jsSpace = r'[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]';
 const _markdownSpace = r'[\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff]';
 
 String stCollapseNewlines(String text) => text.replaceAll(RegExp(r'\n+'), '\n');
 
 String _trimLineEnds(String text) {
-  // Explicit JS /[^\S\r\n]+$/gm, including its LS/PS whitespace members.
   return text.replaceAll(
     RegExp(
       r'[\u0009\u000b\u000c\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$',
@@ -163,7 +153,6 @@ String stTrimToEndSentence(String text) {
   return trimEndJsWhitespace(text);
 }
 
-/// Fixed removeReasoningFromString: only a leading complete literal pair.
 String stRemoveInlineReasoning(
   String text, {
   required bool autoParse,

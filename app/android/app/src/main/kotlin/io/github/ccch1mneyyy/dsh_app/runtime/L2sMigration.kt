@@ -13,31 +13,6 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.security.SecureRandom
 
-/**
- * Turns PRoot's fake hard links into real files, so an install that ran under
- * PRoot can launch directly. PRoot's --link2symlink (Termux 5.1.107.105, with
- * PROOT_L2S_DIR={ROOTFS}/root/.l2s) moves a file that gets a second name into
- * that store as `.l2s.<name><NNNN>.<MMMM>`, MMMM being its link count, and
- * leaves symlinks with host-absolute targets: the intermediate
- * `.l2s.<name><NNNN>` to the stored file, and every name to the intermediate.
- *
- * For each stored file with names N1..Nk, N1..Nk-1 get a copy (mode and mtime
- * kept) renamed over them, then the stored file itself is renamed over Nk.
- * Each step is one rename, so every name keeps reading the same content and a
- * killed run resumes on the next start. PRoot also keeps working on a
- * half-done tree: it only lowers a count when a name that is still its symlink
- * goes away, and converting a name never lowers it, so a stored file outlives
- * every symlink that still needs it (at worst it stays as an orphan, removed
- * here next time).
- *
- * [flush] makes copies durable before publication and retired names durable
- * before their dangling intermediate can be reused.
- * [guestBinds] are the guest paths PRoot binds over ([bindTargets]): there the
- * guest sees the host, so nothing under them in the rootfs is a PRoot name.
- * [within] copies only that reset item, keeping every store entry for other
- * names. [relocatedStore] is its actual store after retirement or home.carry;
- * rootfs still identifies the original host-absolute targets.
- */
 class L2sMigration(
     rootfs: File,
     private val flush: () -> Unit,
@@ -47,7 +22,6 @@ class L2sMigration(
     relocatedStore: File? = null,
 ) {
     sealed class Result {
-        /** [links] names became real files; [removed] store entries nothing named any more. */
         data class Done(val links: Int, val removed: Int) : Result()
         data class NotEnoughSpace(val need: Long, val free: Long) : Result()
     }
@@ -64,13 +38,7 @@ class L2sMigration(
         .filter { it.startsWith(root) && it != root }
         .toSet()
 
-    /**
-     * Throws on any IO error, leaving every name readable; the next run picks
-     * up from there. [onSlow] runs once when this takes more than a moment.
-     * [beforeRename] is a test seam for interrupting the run.
-     */
     fun run(onSlow: () -> Unit = {}, beforeRename: () -> Unit = {}): Result {
-        // A symlinked store would point the deletions below somewhere else.
         val hasStore = Files.isDirectory(store, LinkOption.NOFOLLOW_LINKS)
         if (!hasStore && within == null) return Result.Done(0, 0)
         val started = System.nanoTime()
@@ -80,25 +48,18 @@ class L2sMigration(
         }
 
         val groups = LinkedHashMap<Path, Group>()
-        // A damaged store chain can hide references to otherwise unexplained entries.
         var keepOrphans = false
         val danglingNames = HashMap<String, MutableList<Path>>()
-        // Every name lies in the rootfs: PRoot moves a file into the store by rename, so a
-        // file elsewhere (/sdcard, /storage) never becomes a fake link. Other unreadable
-        // directories abort the walk: a name missed there would make its file look orphaned.
         var incompleteScan = false
         val start = within?.toPath()?.toAbsolutePath()?.normalize() ?: root
         Files.walkFileTree(start, object : SimpleFileVisitor<Path>() {
             override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes) =
                 if (dir == store || dir in binds) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
 
-            // The directory is opened before preVisitDirectory: an unreadable one lands here.
             override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
-                // PRoot's placeholder for a bind (system, apex on Android 16 can't be listed).
                 if (file in binds) return FileVisitResult.CONTINUE
                 if (binds.any { it.startsWith(file) }) {
                     if (within != null) return FileVisitResult.CONTINUE
-                    // A sibling of the bind may still name any stored file.
                     incompleteScan = true
                     return FileVisitResult.TERMINATE
                 }
@@ -114,8 +75,6 @@ class L2sMigration(
                         names.add(file)
                         chain += through.dropLast(1)
                     } else if (destination.parent == store) {
-                        // Older resets could already have deleted this name's first hop.
-                        // A present but broken chain may still have recoverable contents.
                         if (within != null && !Files.notExists(destination, LinkOption.NOFOLLOW_LINKS)) {
                             throw IOException("could not resolve PRoot link: $file")
                         }
@@ -127,15 +86,13 @@ class L2sMigration(
                         }
                     }
                 } else if (attrs.isRegularFile && TEMP.matches(file.fileName.toString())) {
-                    Files.delete(file) // a copy from a run that was killed before its rename
+                    Files.delete(file)
                 }
                 return FileVisitResult.CONTINUE
             }
         })
 
         if (within == null && danglingNames.isNotEmpty()) {
-            // A surviving name may still reach a renamed or nested backing.
-            // Leave its group in place so the evidence survives a restart.
             Files.newDirectoryStream(store).use { entries ->
                 for (entry in entries) {
                     val stem = backingStem(entry)
@@ -147,16 +104,12 @@ class L2sMigration(
                     }
                     if (!mayRecover) continue
                     keepOrphans = true
-                    // A recovery link can point through another group's intermediate.
-                    // If its layout is unknown, no group can safely be ruled out.
                     val stored = if (symlink) chain(entry)?.last() ?: return Result.Done(0, 0) else entry
                     groups.remove(stored)
                 }
             }
         }
 
-        // Reset keeps only the selected files; actual copy failures remain retryable.
-        // The full-launch spare-space requirement must not block a small kept item.
         if (within == null) {
             if (incompleteScan) return Result.Done(0, 0)
             val need = groups.values.sumOf { blocks(Files.size(it.stored)) * (it.names.size - 1) }
@@ -194,8 +147,6 @@ class L2sMigration(
                         beforeRename()
                         Files.move(group.stored, group.names.last(), StandardCopyOption.ATOMIC_MOVE)
                         links++
-                        // Right away: PRoot takes a dangling intermediate's name as free for a new
-                        // link, then fails to create it after it already moved that file in.
                         for (entry in group.chain) Files.deleteIfExists(entry)
                     }
                 }
@@ -216,22 +167,16 @@ class L2sMigration(
         commit()
         if (within != null) return Result.Done(links, 0)
 
-        // What is left was named by nothing: intermediates of files removed outside PRoot,
-        // files whose names were all deleted without it. Symlinks first, for the same reason
-        // as above. Directories are not PRoot's; they stay, and so does compatible launch.
         if (keepOrphans) return Result.Done(links, 0)
         val entries = Files.newDirectoryStream(store).use { it.toList() }
         val left = entries.filterNot { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) }
             .sortedByDescending { Files.isSymbolicLink(it) }
         for (names in danglingNames.values) for (name in names) Files.delete(name)
-        // PRoot can reuse an intermediate as soon as its symlink disappears.
-        // A previous run may already have removed the names but not flushed them.
         if (left.any { Files.isSymbolicLink(it) }) flush()
         for (entry in left) Files.deleteIfExists(entry)
         return Result.Done(links, left.size)
     }
 
-    /** The ordinary intermediate -> same name plus count layout. Nested store links need recovery. */
     private fun plainBacking(intermediate: Path): Path? {
         if (!Files.isSymbolicLink(intermediate)) return null
         val backing = target(intermediate)
@@ -241,7 +186,6 @@ class L2sMigration(
     private fun backingStem(entry: Path): String? =
         PLAIN_BACKING.matchEntire(entry.fileName.toString())?.groupValues?.get(1)
 
-    /** The store entries starting at [first], ending with the stored file; null if not a complete store chain. */
     private fun chain(first: Path): List<Path>? {
         val chain = ArrayList<Path>()
         var entry = first
@@ -257,7 +201,6 @@ class L2sMigration(
         return null
     }
 
-    /** Where PRoot resolves [link]: an absolute target inside the rootfs is a host path, any other a guest path. */
     private fun target(link: Path): Path {
         val value = Files.readSymbolicLink(link).toString()
         val destination = when {
@@ -272,7 +215,6 @@ class L2sMigration(
         const val TEMP_PREFIX = ".pua-l2s-"
         val TEMP = Regex("""\.pua-l2s-[0-9a-f]{16}\.tmp""")
         private val PLAIN_BACKING = Regex("""(\.l2s\.(?!\.l2s\.).+[0-9]{4})\.[0-9]{4}""")
-        /** Kept free beyond the copies, for the engine itself. */
         const val MARGIN = 128L shl 20
         private const val SLOW_NANOS = 500_000_000L
         private const val MAX_HOPS = 40
@@ -281,7 +223,6 @@ class L2sMigration(
 
         private fun blocks(size: Long) = 4096 + (size + 4095) / 4096 * 4096
 
-        /** Guest paths of the PRoot `-b host[:guest]` binds in [prootArgv] (before the guest command) and [extra]. */
         fun bindTargets(prootArgv: List<String>, extra: List<String>): List<String> {
             val end = prootArgv.indexOf("/usr/bin/env").let { if (it < 0) prootArgv.size else it }
             val specs = (1 until end).filter { prootArgv[it - 1] == "-b" || prootArgv[it - 1] == "--bind" }.map { prootArgv[it] }

@@ -84,7 +84,6 @@ export function createChildProcessFacade(spawnJob) {
     };
     try {
       if (options.signal?.aborted) throw failure('ABORT_ERR', 'The command was aborted before spawn');
-      // Select the facade's kill signal before a backend observes the abort.
       options.signal?.addEventListener('abort', abort, { once: true });
       job = spawnJob(spec);
       child._job = job;

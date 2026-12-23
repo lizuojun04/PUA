@@ -8,9 +8,6 @@ import { publicationKey, releaseBinding } from '../src/pet-market-state';
 import { makeCtx, makeEnv } from './fakes';
 import { PetBucket, sha } from './pet-market-fakes';
 
-// Exact state captured by the independent review of frozen R2 worker
-// 90e002c7... from its successful, invalid cached-object publication.
-// Original artifact: 129 bytes / 8b6ad61213784208a54962d0b0177878c9157313af30dbb3beca43a6486d5345.
 const captured = readFileSync(new URL('./fixtures/pet-market-legacy-adapter-publication.json', import.meta.url));
 const moc = '1'.repeat(64), encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 const request = (path: string, method = 'GET', headers: Record<string,string> = {}) => new Request('https://go.example' + path, { method, headers });
@@ -128,7 +125,6 @@ it.each(['head', 'get', 'both'])('accepts missing native SHA in %s only after ac
   });
   await expect(publishPetCatalog(c.env, 'adapters')).resolves.toBeUndefined();
   expect((await petMarket(request(c.row.url), c.env, c.ctx)).status).toBe(200);
-  // A present wrong checksum still overrides valid actual bytes.
   vi.mocked(c.dl.head).mockImplementation(async key => {
     const value = await head(key);
     return value && key === c.row.url.slice(1) ? { ...value, checksums: { sha256: new Uint8Array(32).buffer } } : value;
@@ -168,7 +164,7 @@ it('verifies an actual competing JSON winner whose native checksum is absent', a
 it('rechecks a competing create-once adapter winner instead of trusting its HEAD alone', async () => {
   const c = setup(true), put = c.dl.put.bind(c.dl), get = c.dl.get.bind(c.dl);
   vi.spyOn(c.dl, 'put').mockImplementation(async (key, value, options) => {
-    await put(key, value, options); return null; // A matching object won while this put lost.
+    await put(key, value, options); return null;
   });
   vi.spyOn(c.dl, 'get').mockImplementation(async (key, options) => {
     if (key === c.row.url.slice(1)) throw new Error('Cannot verify competing JSON');

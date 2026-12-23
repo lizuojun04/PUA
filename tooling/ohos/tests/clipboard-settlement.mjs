@@ -1,4 +1,3 @@
-// Actual pinned HAR methods. Permission/pasteboard/StyledString/ArrayList are explicit boundaries.
 import assert from 'node:assert/strict';
 import { test,after } from 'node:test';
 import { readFileSync,writeFileSync } from 'node:fs';
@@ -52,7 +51,6 @@ function fixture(options={}){
     }};
   }};
   class ArrayList extends Array {add(value){this.push(value);return true;}clear(){this.length=0;}remove(value){const i=this.indexOf(value);if(i<0)return false;this.splice(i,1);return true;}}
-  // Fixed public @ohos.inputMethod.d.ts, API 10+, not invented ordinal values.
   const inputMethod={ExtendAction:{SELECT_ALL:0,CUT:3,COPY:4,PASTE:5}};
   const boundaries={
     '@kit.BasicServicesKit':{pasteboard},'@kit.AbilityKit':{abilityAccessCtrl:permission},
@@ -74,7 +72,6 @@ function fixture(options={}){
       if(name.endsWith('/JSONMethodCodec'))return defaults({INSTANCE:{}});
       if(name.endsWith('/FlutterManager'))return defaults({getInstance:()=>({getUIAbility:()=>({context:{}})})});
       if(name.endsWith('/PasteboardUtils')||name==='./TextEditingDelta')return load(resolve(dirname(path),name+'.ets'));
-      // These other imported dependencies are not exercised by PASTE. Fail if one is used.
       return new Proxy({}, {get(_target,key){if(key==='__esModule')return true;throw Error('unadapted boundary '+name+':'+String(key));}});
     }
     vm.runInNewContext(compiled.get(path),{module,exports:module.exports,require:boundary,Map,Set,Promise,Error,

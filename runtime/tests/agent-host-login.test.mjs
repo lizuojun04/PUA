@@ -1,4 +1,3 @@
-// Host login runs against fake Codex, agy and Claude Code CLIs: no network and no real credentials.
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
@@ -13,8 +12,6 @@ import { createAgentCommands as hostCommands } from '../agent-host/lib/agents/co
 import { AgentHub as BridgeHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 import { createAgentCommands as bridgeCommands } from '../bridge/pua-bridge/lib/agents/commands.js';
 
-// `login status` reads `signed-in`; `login --device-auth` prints the device prompt
-// (with colour codes, as Codex does), waits for `finish`, then signs in.
 const FAKE = `
 const fs = require('node:fs'), path = require('node:path');
 const root = process.env.FAKE_CODEX_ROOT, signedIn = path.join(root, 'signed-in');
@@ -81,8 +78,6 @@ if (command === 'login' && flag === '--device-auth') {
 }
 `;
 
-// `login --status` exits 0 once `agy-signed-in` exists; `acp --login` prints
-// agy 1.5.30's prompt, reads one line and accepts AGY_CODE or a callback URL carrying it.
 const AGY_CODE = '4/0AfixtureCode';
 const AGY_URL = 'https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=fixture&code_challenge=c&code_challenge_method=S256&prompt=consent&redirect_uri=https://antigravity.google/oauth-callback&response_type=code&scope=https://www.googleapis.com/auth/flexible-api&state=s';
 const FAKE_AGY = `
@@ -111,8 +106,6 @@ if (command === 'acp' && flag === '--login') {
 }
 `;
 
-// `auth status` exits 0 once `claude-signed-in` exists; `auth login` prints Claude Code
-// 2.1's prompt, reads one line and accepts CLAUDE_CODE.
 const CLAUDE_CODE = 'fixtureCode#fixtureState';
 const CLAUDE_URL = 'https://claude.com/cai/oauth/authorize?code=true&client_id=fixture&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&scope=user%3Aprofile+user%3Ainference&code_challenge=c&code_challenge_method=S256&state=s';
 const FAKE_CLAUDE = `
@@ -148,14 +141,12 @@ function fixture(t, { url, holdStatus = false, holdFirstStatus = false, impl, bu
     writeFileSync(join(entry, 'codex.js'), FAKE);
     writeFileSync(join(bin, 'codex.cmd'), '@exit /b 95\r\n');
   } else writeFileSync(join(bin, 'codex'), `#!${process.execPath}\n${FAKE}`, { mode: 0o755 });
-  // Claude Code from npm: a shim over its JS entry on Windows.
   if (process.platform === 'win32') {
     const entry = join(bin, 'node_modules', '@anthropic-ai', 'claude-code');
     mkdirSync(entry, { recursive: true });
     writeFileSync(join(entry, 'cli.js'), FAKE_CLAUDE);
     writeFileSync(join(bin, 'claude.cmd'), '@exit /b 95\r\n');
   } else writeFileSync(join(bin, 'claude'), `#!${process.execPath}\n${FAKE_CLAUDE}`, { mode: 0o755 });
-  // agy is a native binary: on Windows an `agy.exe` link to the script stands in for it.
   let agy = true;
   if (process.platform === 'win32') {
     writeFileSync(join(root, 'agy.cjs'), FAKE_AGY);
@@ -189,7 +180,6 @@ function fixture(t, { url, holdStatus = false, holdFirstStatus = false, impl, bu
     }
     rmSync(root, { recursive: true, force: true });
   });
-  // Windows without symlink rights cannot run the fake agy.
   const needsAgy = () => { if (!agy) t.skip('no symlink for the fake agy.exe'); return agy; };
   return { root, login, completed, auth: impl?.commands(login).auth, needsAgy,
     calls: () => existsSync(join(root, 'calls')) ? readFileSync(join(root, 'calls'), 'utf8').trim().split('\n').map(JSON.parse) : [],
@@ -329,7 +319,6 @@ test('a wrong Claude code fails with its last line; its link must be Claude\'s o
   const { login, completed } = fixture(t);
   const waiting = await login.auth('claude', 'login');
   const failed = await login.auth('claude', 'submit', waiting.loginId, false, 'wrong#state');
-  // Its error follows the prompt on the same line, as the real CLI's does.
   assert.deepEqual([failed.state, failed.error, failed.tail.at(-1)],
     ['failed', 'auth-command-failed', 'Paste code here if prompted > Login failed: Request failed with status code 400']);
   assert.deepEqual(completed, []);
@@ -351,7 +340,6 @@ test('a host with no claude of its own signs in with the runtime its SDK carries
   assert.equal((await login.auth('claude', 'status')).auth, 'missing');
 });
 
-// Both transport command entry points exercise their own Hub and login copy.
 for (const [name, Hub, commands] of [['host', HostHub, hostCommands], ['bridge', BridgeHub, bridgeCommands]]) {
   const impl = { Hub, commands };
 

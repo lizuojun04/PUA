@@ -7,7 +7,6 @@ import android.os.Looper
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** JPEG work never runs on the UI thread; only an attached view receives the accepted Bitmap. */
 internal class OverlayPreviewDecoder(private val present: (Bitmap?) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val queue = OverlayPreviewQueue()
@@ -20,7 +19,7 @@ internal class OverlayPreviewDecoder(private val present: (Bitmap?) -> Unit) {
 
     fun clear() {
         queue.clear()
-        worker?.shutdown() // Let an already-started decoder release its output normally.
+        worker?.shutdown()
         worker = null
     }
 

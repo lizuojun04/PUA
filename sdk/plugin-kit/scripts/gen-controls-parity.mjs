@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Regenerate the F2 cross-language corpus; review every diagnostic change.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { checkView } from '../lib/view-check.js'
 

@@ -23,9 +23,6 @@ class _PromptHistoryWindow {
   ];
 }
 
-// An unchanged suffix can be bounded before assembly. Dynamic configurations
-// keep the original complete history and macro order; no macro is speculated
-// or replayed to decide whether a message will fit.
 _PromptHistoryWindow? _plainPromptHistory(
   TavernEngine engine,
   _Turn turn,
@@ -65,8 +62,6 @@ _PromptHistoryWindow? _plainPromptHistory(
   var cursor = leaf;
   var pageSize = 1;
   while (cursor != null && spent <= budget) {
-    // The newest body may already exhaust the budget. Its source also
-    // supplies the macro chat identity, so read that one row only once.
     final atLeaf = cursor == leaf;
     final page = engine._store.promptHistoryTo(turn.chat.id, cursor, limit: pageSize, includeSource: atLeaf);
     bodyNodes += page.length;
@@ -82,12 +77,9 @@ _PromptHistoryWindow? _plainPromptHistory(
           group: false,
         );
       }
-      // Keep the first overflowing node. Fixed prompts, controls and the new
-      // user can only consume more of this budget, never make older text fit.
       if (spent > budget) break;
     }
     cursor = page.first.message.parentId;
-    // Splitting the original first page must not pull in its 33rd body.
     pageSize = atLeaf ? 31 : 32;
   }
   final nodes = reversed.reversed.toList();
@@ -101,15 +93,11 @@ _PromptHistoryWindow? _plainPromptHistory(
   return _PromptHistoryWindow(nodes, path, first, nodes.lastOrNull, bodyNodes);
 }
 
-// Recursion adds admitted entry text, not older messages. Only the separate
-// min-activations path widens depth; that path keeps the complete history.
 int _worldHistoryDepth(List<WorldInfoBook> books, WorldInfoSettings settings) {
   var depth = 0;
   for (final book in books) {
     for (final entry in book.entries) {
       depth = max(depth, (entry.scanDepth ?? settings.scanDepth).clamp(0, 1000).toInt());
-      // Include every finite fallback as an upper bound without selecting a
-      // runtime decorator branch or invoking its macros a second time.
       for (final line in worldInfoDecoratorHeader(entry.content)) {
         if (line.name != 'scan_depth') continue;
         final value = num.tryParse(line.value);
@@ -136,8 +124,6 @@ List<StoredNode> _worldHistoryWindow(
     for (final node in nodes) {
       if (node.message.hidden || _systemMessage(node)) continue;
       reversed.add(node);
-      // ScanBuffer pads empty slots only when an older nonempty raw message
-      // exists. Preserve those separators before trimming, within its 1000 cap.
       if (reversed.length == 1000 || (reversed.length >= depth && (includeNames || node.message.text.isNotEmpty))) {
         complete = true;
         break;
@@ -174,8 +160,6 @@ bool _hasTurnHistoryRules(
         !_strings(settings['disabledCharacterRegex']).contains(characterId))
       ..._readRegexScripts(_readMap(data['extensions'])['regex_scripts']),
   ];
-  // WI captures can synthesize a history macro absent from every raw string.
-  // Keep its prompt replacements on the complete-history path as well.
   return scripts.any(
     (script) =>
         !script.disabled &&
@@ -190,9 +174,6 @@ bool _hasTurnHistoryRules(
   );
 }
 
-// Helper script bodies and regex replacement programs are not card macro
-// fields. Active prompt regex is checked separately by _hasTurnHistoryRules.
-// All other extension carriers retain the conservative complete-history rule.
 bool _plainPromptSettings(Map<String, Object?> settings) {
   for (final entry in settings.entries) {
     if (const {'globalRegexScripts', 'managedRegexScripts', 'regex'}.contains(entry.key)) continue;
@@ -219,8 +200,6 @@ bool _plainPromptResource(Map<String, Object?> value) {
   return true;
 }
 
-// Dynamic macros still see the whole ancestry. Their prompt-only rows omit
-// inspection/state/unused import bodies and yield between bounded SQL pages.
 Future<List<StoredNode>> _completePromptHistory(TavernEngine engine, _Turn turn, String? leaf) async {
   final reversed = <StoredNode>[];
   final seen = <String>{};
@@ -263,8 +242,6 @@ bool _literalPromptName(Object? value) =>
     value is! String ||
     (_plainPromptText(value) && !value.contains('{') && !value.contains('}') && !value.contains('<'));
 
-// Both dialects recognize brace/angle macros. The modern postprocessor also
-// unescapes braces and removes its private ELSE marker without a parsed call.
 bool _plainPromptText(String text) {
   final normalized = text.replaceAll('\r', '');
   return !normalized.contains('{{') &&
@@ -276,9 +253,6 @@ bool _plainPromptText(String text) {
 }
 
 final _promptAngleMacro = RegExp(r'<(USER|BOT|CHAR|GROUP|CHARIFNOTGROUP)>', caseSensitive: false);
-// Normalized presets eagerly prepare name-only controls even on a normal
-// send. These macros do not consult history or mutate variables; their literal
-// names above cannot introduce a new macro in legacy replacement passes.
 final _promptNameMacro = RegExp(
   r'{{\s*(user|char|charIfNotGroup|group|groupNotMuted|notChar)\s*}}',
   caseSensitive: false,
@@ -314,9 +288,6 @@ bool _hasGameplayWorldTimers(Map<String, Object?> state, _GameplayResources reso
   return false;
 }
 
-// Persist only the prompt admission boundary, never a second chat history.
-// Source/content versions let ordinary appends reuse the boundary while edits,
-// hiding, deletion, branch changes and imported replacements start a new one.
 class _CachedPromptWindow {
   const _CachedPromptWindow(this.window, this.path, this.configuration);
   final PromptHistoryWindow window;
@@ -358,9 +329,6 @@ class _PromptWindowConfiguration {
         'groupNames': turn.groupView?.names,
       };
 
-  // This is the turn's actual captured input. Current library/document tokens
-  // may already describe newer data after a held preparation hook, so they
-  // cannot stand in for the preset and overrides used by this assembly.
   final Map<String, Object?> settings, values, card, hostCard;
   final List<WorldInfoBook> books;
 
@@ -377,9 +345,6 @@ bool _samePromptBooks(List<WorldInfoBook> left, List<WorldInfoBook> right) {
   for (var index = 0; index < left.length; index++) {
     final before = left[index], after = right[index];
     if (identical(before, after)) continue;
-    // Pack remapping creates fresh book objects from the same captured source.
-    // Compare those actual projections; current library tokens are unrelated
-    // to a previously captured turn and would miss a concurrent replacement.
     if (!sameWorldInfoBook(before, after)) return false;
   }
   return true;
@@ -390,8 +355,6 @@ bool _samePromptSettings(Map<String, Object?> left, Map<String, Object?> right) 
   for (final entry in left.entries) {
     if (!right.containsKey(entry.key)) return false;
     final other = right[entry.key];
-    // Read projections share unmodified source containers. Only a genuinely
-    // different override/source needs structural comparison, never encoding.
     if (!identical(entry.value, other) && !_stateJsonEqual(entry.value, other)) return false;
   }
   return true;
@@ -417,8 +380,6 @@ extension _PromptWindowState on TavernEngine {
   void _adoptPromptWindow(_Turn turn) {
     final pending = turn.pendingPromptWindow;
     if (pending == null) return;
-    // Called after the model stream accepts its first subscription. Preparation
-    // failures and authoring previews therefore never advance the chat window.
     _promptCacheWindows[turn.chat.id] = _CachedPromptWindow(
       pending.window,
       _store.historyLinksTo(turn.chat.id, pending.contextLeaf),

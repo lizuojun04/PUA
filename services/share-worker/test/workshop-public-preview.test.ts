@@ -196,7 +196,6 @@ it('keeps a failed pending CAS private and recovers with the original archive an
 });
 it('reads a declared preview with no registered image as image-free instead of refusing the state', async () => {
   const f = setup(), item = await f.publish(), state = f.state();
-  // What a Worker without previews leaves behind when it takes the archive.
   delete state.submissions[0].preview;
   await f.bucket.put(STATE_KEY, new TextEncoder().encode(JSON.stringify(state)));
   const catalog = await f.call('/market/workshop.json'); expect(catalog.status).toBe(200);

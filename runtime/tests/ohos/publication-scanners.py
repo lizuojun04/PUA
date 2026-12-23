@@ -135,8 +135,6 @@ for mode in ('jit', 'strict'):
                         assert any(e['open'] for e in events), ('orphan watch failed positive OPEN', item)
                         if item['bytes']:
                             assert any(e['access'] for e in events), ('orphan watch failed positive ACCESS', item)
-                    # Observation ends before semantic restoration and cleanup,
-                    # which intentionally move/delete the test-owned files.
                     os.close(fd)
                     fd = -1
                     send(process, 'controls')

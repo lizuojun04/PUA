@@ -1,8 +1,6 @@
 package io.github.ccch1mneyyy.dsh_app.shortcuts
 
-/** Launcher labels for a conversation title (pure: unit-tested on the JVM). */
 internal object ShortcutLabels {
-    /** ShortcutInfo's recommended limits: pinned icons use the short one, menus the long one. */
     const val SHORT = 10
     const val LONG = 25
 
@@ -10,7 +8,6 @@ internal object ShortcutLabels {
 
     fun long(title: String): String = clip(title, LONG)
 
-    /** At most [max] characters (code points, so an emoji is never cut in half), "…" included. */
     fun clip(title: String, max: Int): String {
         val text = title.replace(Regex("\\s+"), " ").trim()
         val count = text.codePointCount(0, text.length)

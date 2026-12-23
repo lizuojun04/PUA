@@ -1,7 +1,3 @@
-// Where usage statistics go and how: one JSON POST, no cookies, no
-// redirects, ten seconds at most. And the native facts the body carries
-// (MethodChannel `dsh/usage`, usage/UsagePlugin.kt).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,14 +9,10 @@ import '../state/app_info.dart';
 import 'usage_ledger.dart';
 
 /// `--dart-define=DSH_USAGE_ENDPOINT=https://…` points a build elsewhere
-/// (HTTPS, or plain HTTP on loopback for a test server). It also turns the
-/// statistics on in a debug or profile build.
 const _endpointOverride = String.fromEnvironment('DSH_USAGE_ENDPOINT');
 
-/// The share host's endpoint (services/share-worker), contracts v1 to v3.
 final defaultUsageEndpoint = Uri.parse('https://go.chimneys.ai/api/usage/v1');
 
-/// [defaultUsageEndpoint], or the build's override when it is usable.
 Uri get usageEndpoint => usageEndpointFrom(_endpointOverride) ?? defaultUsageEndpoint;
 
 Uri? get usageV4Endpoint {
@@ -30,7 +22,6 @@ Uri? get usageV4Endpoint {
       : null;
 }
 
-/// [text] as an endpoint: HTTPS, or HTTP to loopback. Null otherwise.
 Uri? usageEndpointFrom(String text) {
   final uri = Uri.tryParse(text.trim());
   if (uri == null || uri.host.isEmpty) return null;
@@ -38,16 +29,11 @@ Uri? usageEndpointFrom(String text) {
   return uri.scheme == 'https' || (uri.scheme == 'http' && loopback) ? uri : null;
 }
 
-/// Whether this build counts and reports at all: release builds, and builds
-/// pointed at a test endpoint. Debug runs and tests stay out of the numbers
-/// (tests switch it on where they check it).
 abstract final class UsageBuild {
   static bool active = kReleaseMode || usageEndpointFrom(_endpointOverride) != null;
 }
 
-/// One POST; a seam so tests never touch the network.
 abstract interface class UsageHttp {
-  /// The response status; throws on a network failure or after [timeout].
   Future<int> post(Uri url, String json, {Duration timeout});
 }
 
@@ -56,7 +42,6 @@ class IoUsageHttp implements UsageHttp {
 
   @override
   Future<int> post(Uri url, String json, {Duration timeout = const Duration(seconds: 10)}) async {
-    // A client per send: no connection, cookie or credential outlives it.
     final client = HttpClient()
       ..connectionTimeout = timeout
       ..idleTimeout = const Duration(seconds: 1)
@@ -80,8 +65,6 @@ class IoUsageHttp implements UsageHttp {
   }
 }
 
-/// The phone's facts for the body. Without the native side (tests, other
-/// platforms) the version from [AppInfo] and nothing else.
 class UsageDeviceChannel {
   const UsageDeviceChannel([this.channel = const MethodChannel('dsh/usage')]);
 

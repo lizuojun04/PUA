@@ -1,4 +1,3 @@
-// Independent review probe. Run only through the unchanged production wrapper.
 import fs from 'node:fs';
 import cp from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -61,9 +60,6 @@ try {
     await observe(`late-l2s-${type}`, alias, type, marker);
     report.observations.at(-1).guestDataPreserved = guest('/bin/cat', [alias]) === content;
   }
-  // Resolve without evaluation, then let a real PRoot operation replace the
-  // ordinary source by its fake-link representation. Node's own resolution
-  // caches must not turn a previously safe spelling into permanent authority.
   for (const type of ['esm', 'cjs']) {
     const extension = type === 'esm' ? 'mjs' : 'cjs';
     const marker = `__review_warm_l2s_${type}`;

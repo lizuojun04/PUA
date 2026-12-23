@@ -1,7 +1,5 @@
 part of 'speech_out.dart';
 
-// One physical dsh/speech stream per engine isolate. The lane survives an
-// individual output so its pending global stop also precedes the next open.
 final _ohosSpeechLane = _OhosSpeechLane();
 
 class _OhosSpeechLane {
@@ -18,20 +16,13 @@ class _OhosSpeechLane {
     if (!identical(owner, previous)) return Future.value();
     owner = null;
     if (!stopNative || !previous._openAttempted) return _retiring;
-    // Issue stop while this owner is still the last submitted native open.
-    // Await late open completion too: a new owner cannot pass an old stop.
     final stopped = previous._audio.stopChecked();
     final result = Future.wait<void>([_retiring, stopped, previous._physicalOpenDone.future]);
-    // Failure remains observable to the old output. A later open may retry the
-    // native retained owner; the native lease decides whether creation is safe.
     _retiring = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result.then<void>((_) {});
   }
 }
 
-/// OH uses one active synthesis response and one serial writer. The queued
-/// PCM at a write boundary is at most 144000 + 65536 bytes. A response can be
-/// arbitrarily long; capacity, cancellation and EOF control its consumption.
 class _OhosDeepSeekOut implements SpeechOut {
   _OhosDeepSeekOut(
     this._resolve,
@@ -151,7 +142,6 @@ class _OhosDeepSeekOut implements SpeechOut {
         _spans.add(span);
         if (!await _capacity()) return;
         if (!_current) return;
-        // Only this checked, already-open owner may begin a billable request.
         unawaited(const DiagnosticsChannel().recordVoiceStage('synthesis_requested', backend: 'deepseek'));
         final reader = _reader = StreamIterator<Uint8List>(speech.synthesize(text, voice: voice));
         try {
@@ -165,8 +155,6 @@ class _OhosDeepSeekOut implements SpeechOut {
               if (!_current) return;
               final queued = await _audio.write(id, part);
               if (!_current) return;
-              // The native result is total queued bytes, never an accepted
-              // prefix length. Every nonnegative result accepts the whole part.
               if (queued < 0) throw const DeepSeekSpeechError(DeepSeekSpeechFailure.protocol, 'audio output ended');
               _written += part.length;
               span.end = _written;
@@ -208,8 +196,6 @@ class _OhosDeepSeekOut implements SpeechOut {
     final wake = _capacityWake;
     if (wake != null && !wake.isCompleted) wake.complete();
     _capacityWake = null;
-    // Close this speech owner before cancelling its reader. Closing a bridge
-    // aborts only its exchange group; a direct owner owns its HTTP client.
     unawaited(_speech?.then<void>((speech) => speech?.close(), onError: (Object _, StackTrace _) {}));
     unawaited(_reader?.cancel().then<void>((_) {}, onError: (Object _, StackTrace _) {}));
     final retirement = _ohosSpeechLane.release(this, stopNative: stopNative);

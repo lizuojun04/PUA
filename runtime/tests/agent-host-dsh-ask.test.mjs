@@ -1,5 +1,3 @@
-// ask_dsh: an agent on a separate agent host reaches DSH through a lent stdio MCP
-// server that finds DSH's endpoint in ask.json. A scripted session controller stands in for DSH.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
@@ -17,7 +15,6 @@ const ended = (seq, kind = 'completed', message) => ({ type: 'turn/end', seq, da
 const idle = (cursor, text) => ({ reason: 'idle', state: { cursor }, output: { records: text === undefined ? [] : [reply(text)] } });
 const never = signal => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
 
-// `ends` are turn/end events; a page only shows those up to the request's throughSeq.
 function controller(waits, ends = []) {
   const calls = [];
   let created = 0;
@@ -39,7 +36,7 @@ const ask = (dsh, prompt, sessionId) => askDsh(dsh, { prompt, sessionId, cwd: '/
 test('askDsh runs one turn in a new session and returns the final reply', async () => {
   const dsh = controller([
     { reason: 'timeout', state: { cursor: 4 }, output: { records: [] } },
-    idle(5), // queued, no turn yet
+    idle(5),
     { reason: 'idle', state: { cursor: 9 }, output: { records: [reply('42'), reply('earlier')] } },
   ], [ended(2), ended(9)]);
   assert.deepEqual(await ask(dsh, 'six times seven?'), { sessionId: 's1', reason: 'idle', text: '42' });
@@ -54,7 +51,6 @@ test('a turn that ends in an error fails, even after a partial reply', async () 
 });
 
 test('the turn ending is read at the wait cursor, not past it', async () => {
-  // The next turn already failed when the ending is read; this one completed.
   const dsh = controller([idle(8, 'done')], [ended(7), ended(11, 'error', 'later')]);
   assert.deepEqual(await ask(dsh, 'hi'), { sessionId: 's1', reason: 'idle', text: 'done' });
 });
@@ -84,7 +80,6 @@ test('an abandoned ask withdraws its queued prompt, or stops its running turn', 
   assert.deepEqual(await run(false), ['cancel', 's1']);
 });
 
-/** What the MCP server is started with: where the endpoint is told, whose calls these are. */
 function lent({ args: [, file, key, cwd] }) {
   return { ...JSON.parse(readFileSync(file, 'utf8')), key, cwd };
 }
@@ -156,7 +151,6 @@ test('only sessions opened after DSH appears borrow its MCP server', async t => 
   const { key, cwd, token } = lent(hosts[1].mcpServers[0]);
   assert.equal(cwd, f.home);
   assert.equal(typeof key, 'string');
-  // Claude Code may get servers on its command line, which is no place for a token.
   assert(!JSON.stringify(hosts[1].mcpServers).includes(token));
   await service.close();
   writeFileSync(f.file, '{unfinished');
@@ -210,7 +204,6 @@ test('empty continuation retains its cursor and cancellation target until a term
   assert.deepEqual(dsh.calls.filter(call => call[0] === 'wait').slice(-2), [['wait', 4], ['wait', 10]]);
   assert.equal(dsh.calls.filter(call => call[0] === 'prompt').length, 1);
   assert.deepEqual(dsh.calls.filter(call => ['cancel', 'remove'].includes(call[0])), []);
-  // Cancelling during the first state read withdraws only a previously submitted question.
   for (const continuing of [false, true]) {
     const stopped = controller([]), abort = new AbortController();
     stopped.state = async (_request, signal) => {
@@ -256,7 +249,6 @@ test('the MCP server answers through the loopback endpoint, which wants its toke
   assert.deepEqual(dsh.calls[0], ['create', { cwd: '/project' }]);
   assert.equal((await call(4, 'server/discover', {})).error.code, -32601);
 
-  // Closing its input (the agent exiting) drops an outstanding call and withdraws the DSH work.
   dsh.wait = async (_request, signal) => never(signal);
   const asked = new Promise(resolve => {
     const prompt = dsh.prompt;
@@ -319,7 +311,6 @@ input.on('line', async line => {
   const real = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
   const dsh = longTask(t), state = dsh.state.bind(dsh);
   let reads = 0;
-  // Finish at the second call's state boundary, independent of subprocess notification timing.
   dsh.state = async () => { if (++reads === 2) dsh.finish(); return state(); };
   const service = await dshHome(t).start(dsh, { maxWaitMs: 25 });
   const hub = new AgentHub({ dataRoot: dir, mcpServers,

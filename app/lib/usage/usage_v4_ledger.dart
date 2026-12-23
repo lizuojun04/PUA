@@ -156,10 +156,6 @@ class UsageV4Day {
     for (final entry in operations.entries) entry.key.wire: entry.value,
   };
 
-  /// The day's v4 report body: the base row, and — while the full statistics
-  /// are on — the chat-log token pair plus [extra]. Switched off, [dailyOnly]
-  /// keeps the body to the base row and leaves the device fields empty: only
-  /// daily activity goes out.
   String seal(String day, UsageDevice device, {bool dailyOnly = false}) => snapshot ??= jsonEncode({
     'v': 4,
     'iid': iid,
@@ -194,9 +190,6 @@ class UsageV4Ledger {
   Map<String, dynamic> engineWatermark = {};
   String? sealedThrough;
 
-  /// The full statistics are switching off: a copy that keeps only what daily
-  /// activity needs — the install id, the first-foreground mark, and each
-  /// pending day's foreground flags.
   UsageV4Ledger onlyDaily() {
     final daily = UsageV4Ledger()
       .._iid = _iid
@@ -205,8 +198,6 @@ class UsageV4Ledger {
       .._latestDay = _latestDay;
     for (final entry in days.entries) {
       final day = entry.value;
-      // A day only the engine filled in has no foreground flag: a base-only
-      // report for it would be refused, so it goes with the rest.
       if (!day.foreground) continue;
       daily.days[entry.key] = UsageV4Day(day.iid, foreground: day.foreground, first: day.first);
     }

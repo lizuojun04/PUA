@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 
 import android.os.Bundle
 
-/** The three real resource callers share the envelope, not their action/release decoders. */
 internal object OwnerScopeProtocol {
     fun request(source: Bundle): Bundle = Bundle(source).apply { putInt(Proto.OWNER_SCOPE_VERSION, 1) }
 
@@ -32,7 +31,6 @@ internal object OwnerScopeProtocol {
     fun execute(peer: PrivilegedChannel, owner: String, source: Bundle, beforeSend: () -> Unit = {}): Bundle =
         response(owner, peer.execute(request(source), beforeSend))
 
-    /** RELEASE of one owner's screen; true only when the service confirmed it. */
     fun release(peer: PrivilegedChannel, owner: String, displayObserved: Boolean): Boolean {
         val reply = peer.execute(request(Bundle().apply {
             putString(Proto.OP, Proto.OP_RELEASE)

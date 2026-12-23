@@ -99,7 +99,6 @@ void main() {
       expect(checks, [found]);
       expect(requests.first, isNot(contains('activate')));
       expect(requests.last['activate'], found ? true : isNull);
-      // A reconnect without the interaction: no release read, nothing reported.
       interactive = false;
       final reads = host.requests.where((r) => r['path'] == '/').length;
       client.mux.reconnect();

@@ -1,4 +1,3 @@
-// Private host directories only. npm operates offline in the fixture prefix.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,16 +1,3 @@
-// One agent's route: its official sign-in on top, never hidden by a channel,
-// then every channel it can run on. One tap switches (the agent runs on one
-// at a time; pi holds several); ⋯ edits, tests or removes a channel.
-//
-// ```
-//     官方登录
-//   ╭ ◎  官方登录（OAuth）  [使用中]      ● 已登录  ✓ ╮
-//     自定义与第三方渠道
-//   ╭ D  DeepSeek  [网关]                       ⋯  ◯ │
-//   │ +  添加渠道                                     │
-//   ╰─────────────────────────────────────────────────╯
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -36,10 +23,8 @@ class ChannelAgentView extends ConsumerStatefulWidget {
   final ModelChannels all;
   final ModelChannelTarget target;
 
-  /// The quick sheet's: just the choice, no editing.
   final bool compact;
 
-  /// After a switch went through.
   final VoidCallback? onSwitched;
 
   @override
@@ -47,16 +32,13 @@ class ChannelAgentView extends ConsumerStatefulWidget {
 }
 
 class _ChannelAgentViewState extends ConsumerState<ChannelAgentView> {
-  /// The route being switched to; '' while going back to the official sign-in.
   String? _busy;
 
-  /// Each tested channel's last line (「测速中…」 while it runs).
   final _probes = <String, String>{};
 
   ModelChannelTarget get _target => widget.target;
   String get _backend => _target.backend;
 
-  /// The channel new chats run on, for an agent that runs on one.
   String? get _current => _target.many ? null : _target.active ?? widget.all.usedBy(_backend)?.id;
 
   Future<void> _switch(ModelChannel? channel) async {
@@ -70,7 +52,6 @@ class _ChannelAgentViewState extends ConsumerState<ChannelAgentView> {
         backend: _backend,
         agentLabel: _target.label,
         channel: channel,
-        current: _current,
       );
       await ref.read(modelChannelsProvider.future).catchError((_) => null);
     } finally {
@@ -79,13 +60,11 @@ class _ChannelAgentViewState extends ConsumerState<ChannelAgentView> {
     if (switched && mounted) widget.onSwitched?.call();
   }
 
-  /// Signs in on its own page; its state is read again on the way back.
   Future<void> _signIn() async {
     await openAgentSignIn(context, ref, _backend);
     if (mounted) ref.invalidate(modelChannelsProvider);
   }
 
-  /// pi holds several: each one is handed over or taken back on its own.
   Future<void> _toggle(ModelChannel channel) async {
     if (_busy != null) return;
     final messenger = ScaffoldMessenger.maybeOf(context);

@@ -1,15 +1,12 @@
 import 'dart:convert';
 
-/// A generated field constraint, without any model-supplied field value.
 final class PhoneOperatorTargetException extends FormatException {
   const PhoneOperatorTargetException(super.message);
 }
 
-/// One validated record from a phone model response.
 sealed class PhoneOperatorCommand {
   const PhoneOperatorCommand({this.warnings = const []});
 
-  /// Parser adjustments, separate from screen facts and action acknowledgements.
   final List<String> warnings;
 
   factory PhoneOperatorCommand.parse(Object? value, {bool? background}) =>
@@ -21,7 +18,6 @@ final class PhoneOperatorStep extends PhoneOperatorCommand {
   static bool isAction(Object? name) => _actionFields.containsKey(name);
   final String action;
   final Map<String, Object?> json;
-  // Invocation state supplied by the loop after an uncertain write, outside the model's JSON.
   final bool verificationOnly;
 
   PhoneOperatorStep forVerification() {
@@ -52,14 +48,11 @@ const _actionFields = <String, Set<String>>{
   'read': {},
 };
 
-// Kotlin Char.isWhitespace includes Java's space separators and file/group/record/unit separators.
 final _nonWhitespace = RegExp(r'[^\u0009-\u000d\u001c-\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]');
 final _screenId = RegExp(r'^[sb][1-9][0-9]*$');
 const _maxInt32 = 0x7fffffff;
 
-/// One per response. The limits and UTF-16 counts follow PhonePlanParser at the native boundary.
 final class PhoneOperatorPlanReader {
-  // An omitted screen is main; only an explicitly supplied native screen name consumes text.
   PhoneOperatorPlanReader({bool? background})
     : background = background ?? false,
       _textChars = background == null ? 0 : (background ? 'background' : 'main').length;

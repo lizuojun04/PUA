@@ -1,14 +1,3 @@
-// Long-press actions on dsh-ui cards (dsh_ui_actions*.dart): which sheet
-// opens where (the card, a chart, a small table; never on a slider or a
-// stepper, which keep their drag; inside a message the card wins over text
-// selection, outside it does not); a plugin view's chart gets the sheet and
-// full screen with its layout unchanged; 复制数据 as CSV and 复制文字 as the
-// summary, text that reads as a formula neutralised; the picture is a still
-// copy (no key, no animation, unsent ticks kept) rendered at 3×,
-// saved through the gallery channel, and a refused permission says so with
-// 去设置. Full screen: the expand key's chip takes a tap on its top edge, the
-// page has save and share keys.
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -99,7 +88,6 @@ Future<void> pump(WidgetTester tester, Widget child) async {
   await pumpFrames(tester, 8);
 }
 
-/// The labels of the open sheet's rows, top to bottom.
 List<String> sheetRows(WidgetTester tester) {
   final labels = {for (final a in DshUiCardAction.values) a.label};
   return [
@@ -120,7 +108,6 @@ Future<void> closeSheet(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// What went to the clipboard.
 List<String> captureClipboard(WidgetTester tester) {
   final copied = <String>[];
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -130,7 +117,6 @@ List<String> captureClipboard(WidgetTester tester) {
   return copied;
 }
 
-/// The gallery channel: every saveImage call, answered by [answer].
 List<MethodCall> mockGallery(WidgetTester tester, Future<Object?> Function(MethodCall call) answer) {
   final calls = <MethodCall>[];
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('dsh/media'), (call) {
@@ -143,7 +129,6 @@ List<MethodCall> mockGallery(WidgetTester tester, Future<Object?> Function(Metho
   return calls;
 }
 
-/// Lets the engine rasterise and encode a picture (real async) until [done].
 Future<void> untilDone(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 100 && !done(); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -261,7 +246,6 @@ void main() {
       expect(sheetRows(tester), ['全屏查看', '保存图片', '分享图片', '复制数据', '复制文字']);
       await closeSheet(tester);
 
-      // Three columns or fewer, six rows or fewer: no full screen, as no key.
       await longPressOn(tester, find.text('房租'));
       expect(sheetRows(tester), ['保存图片', '分享图片', '复制数据', '复制文字']);
     });
@@ -274,7 +258,6 @@ void main() {
       await longPressOn(tester, find.byIcon(AppIcons.increment));
       expect(find.byType(MenuSheet), findsNothing);
 
-      // Resting on the slider, then dragging: still the slider's.
       double value() => tester.widget<Slider>(find.byType(Slider)).value;
       final before = value();
       final drag = await tester.startGesture(tester.getCenter(find.byType(Slider)));
@@ -356,7 +339,6 @@ void main() {
           ),
         ),
       );
-      // No key, no band: the chart starts where the view does.
       expect(find.byType(DshUiExpandable), findsNothing);
       expect(find.bySemanticsLabel('全屏查看'), findsNothing);
       expect(tester.getTopLeft(find.byType(DshUiChartView)).dy, tester.getTopLeft(find.byType(PluginView)).dy);
@@ -385,7 +367,6 @@ void main() {
       final chart = find.descendant(of: picture, matching: find.byType(DshUiChartView));
       expect(chart, findsOneWidget);
       expect(MediaQuery.disableAnimationsOf(tester.element(chart)), isTrue);
-      // As wide as the card's content, with the picture's own margins.
       final width = tester.getSize(find.byType(DshUiCardActions)).width + 2 * DshUiPicture.padding;
       expect(tester.getSize(picture).width, width);
 
@@ -433,7 +414,6 @@ void main() {
       );
       await untilDone(tester, () => saves.isNotEmpty);
       await tester.pumpAndSettle();
-      // On screen it is still ticked and unsent.
       final shown = tester.widget<DshUiOptionRow>(find.widgetWithText(DshUiOptionRow, 'Python 3.12'));
       expect(shown.selected, isTrue);
     });
@@ -465,7 +445,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(DshUiChartFull), findsOneWidget);
 
-      // The page saves and shares the piece.
       expect(find.byTooltip('保存到相册'), findsOneWidget);
       expect(find.byTooltip('分享图片'), findsOneWidget);
     });

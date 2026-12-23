@@ -3,8 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
-// Pinned dependency internals drive the real session/window consumer without
-// opening an SSH socket. Production uses only the public SSHSession API.
 // ignore: implementation_imports
 import 'package:dartssh2/src/message/msg_channel.dart';
 // ignore: implementation_imports
@@ -123,8 +121,6 @@ void main() {
     }();
     await Future<void>.delayed(Duration.zero);
     expect(session.bytes, isEmpty);
-    // A bounded lookahead may accept a chunk at zero credit, but it cannot
-    // complete every write or send bytes beyond the peer's granted window.
     expect(completed, lessThan(chunks.length));
     session.grant(2);
     await _until(() => session.bytes.length == 2);
@@ -142,8 +138,6 @@ void main() {
     expect(session.bytes.last, 255);
     expect(completed, lessThan(chunks.length));
 
-    // Exactly enough credit for all remaining bytes; EOF needs no extra byte
-    // of window and must follow every queued chunk without truncation.
     session.grant(chunkSize * 2 - 1);
     await writing.timeout(const Duration(seconds: 2));
     await channel.endStdin().timeout(const Duration(seconds: 2));

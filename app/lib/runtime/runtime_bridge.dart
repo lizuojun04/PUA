@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 
 import 'background_protection.dart';
 
-/// Lifecycle of the on-device Linux runtime and the local DSH server.
 enum RuntimePhase {
   notInstalled,
   installing,
@@ -20,7 +19,6 @@ enum RuntimePhase {
   bool get isBusy => this == installing || this == starting || this == stopping;
 }
 
-/// Which profile the local DSH boots: the user's `web`, or the rescue profile.
 enum EngineMode {
   normal,
   safe;
@@ -28,15 +26,11 @@ enum EngineMode {
   static EngineMode parse(Object? wire) => wire == 'safe' ? safe : normal;
 }
 
-/// Where the safe-mode state machine stands (Kotlin `SafeState`).
 enum SafeModeState {
-  /// Normal starts.
   off,
 
-  /// Starts use the rescue profile until the user asks for normal mode.
   on,
 
-  /// Back in normal mode on trial: a counted failure within two minutes returns to [on].
   probation;
 
   static SafeModeState parse(Object? wire) => switch (wire) {
@@ -46,36 +40,26 @@ enum SafeModeState {
   };
 }
 
-/// How a run that nobody asked to stop ended (Kotlin `FailureKind`).
 enum FailureKind {
-  /// The shell could not execute DSH before its login line.
   launchFailed,
 
-  /// DSH printed a fatal error before its login line.
   startupFailed,
 
-  /// DSH printed a fatal error within two minutes of its login line.
   crashedEarly,
 
-  /// DSH printed a fatal error after running longer than that.
   crashedLate,
 
-  /// The process went away without a DSH fatal error (low memory, battery saver, ...).
   killed,
 
-  /// The output mentions a full disk.
   noSpace;
 
   static FailureKind? parse(Object? wire) => FailureKind.values.where((k) => k.name == wire).firstOrNull;
 
-  /// Counts toward the two consecutive failures that switch to safe mode.
   bool get counts => this == startupFailed || this == crashedEarly;
 
-  /// A plugin or configuration problem (DSH itself reported it).
   bool get isFatal => this == startupFailed || this == crashedEarly || this == crashedLate;
 }
 
-/// The last unexpected exit of the local DSH, classified natively.
 class RuntimeFailure {
   const RuntimeFailure({
     required this.kind,
@@ -120,45 +104,31 @@ class RuntimeFailure {
   final DateTime at;
   final int exitCode;
 
-  /// The failed run was itself a safe-mode run.
   final bool safeMode;
 
-  /// First fatal line (English, from DSH).
   final String? summary;
 
-  /// Built-in rows the startup audit names; broken, not necessarily the culprit.
   final List<String> requiredRows;
 
-  /// Packages named by the crash output.
   final List<String> suspects;
 
-  /// Bundles enabled or upgraded since the last good run.
   final List<String> recent;
 
-  /// Guest path of DSH's startup diagnostics file.
   final String? diagnostics;
   final int? upSeconds;
 
-  /// The native side only knows the run didn't end cleanly (HarmonyOS, where
-  /// the engine shares the app's process: the system or the person ending the
-  /// app looks the same as a crash), so nothing may name a cause.
   final bool causeUnknown;
 
-  /// Crash-output suspects first, then recent changes.
   List<String> get culprits => {...suspects, ...recent}.toList();
 }
 
-/// Snapshot of the native runtime (see docs/architecture.md, "RuntimeStatus").
-/// HarmonyOS's background grant, as its native side reports it. Android has none.
 class RuntimeBackgroundTask {
   const RuntimeBackgroundTask({required this.phase, required this.foreground});
 
-  /// The phase of the long-running task: the turn goes on, with no deadline.
   static const longRunningPhase = 7;
 
   final int phase;
 
-  /// The app is on screen, so a task ending now is the return, not the system's doing.
   final bool foreground;
 
   bool get longRunning => phase == longRunningPhase;
@@ -222,12 +192,8 @@ class RuntimeStatus {
 
   final RuntimePhase phase;
 
-  /// Null where there's no such grant.
   final RuntimeBackgroundTask? backgroundTask;
 
-  /// This build may ask HarmonyOS for a long-running task for a turn (debug and
-  /// device builds have the permission, store builds don't). The system can still
-  /// say no, or take it back.
   final bool longTaskEligible;
   final String? abi;
   final String? bundledVersion;
@@ -237,87 +203,59 @@ class RuntimeStatus {
   final String? baseUrl;
   final String? token;
 
-  /// Native grant generation for bundled-skill writes only (runtime ready and
-  /// Flutter attachment). Unknown means the
-  /// native transaction must reject admission; this is not general RPC authority.
   final int? managedSkillGeneration;
   final String? error;
 
-  /// Mode of the running process, or the mode the next start will use.
   final EngineMode mode;
 
-  /// Uses the persistent independent workspace index on this local runtime.
-  /// This is a launch setting, not evidence that workspace services are ready.
   final bool workspaceRecovery;
   final SafeModeState safeState;
 
-  /// Why safe mode is on: `manual`, `auto` (two failures in a row) or `probation` (normal mode failed again).
   final String? safeReason;
 
-  /// Consecutive counted failures of the main profile.
   final int strikes;
 
-  /// Switch to safe mode by itself after two consecutive failures (default on).
   final bool autoSafe;
 
-  /// The last unexpected exit; cleared once a later run gets going.
   final RuntimeFailure? failure;
 
-  /// The main profile's last failure: what safe mode is there to fix.
   final RuntimeFailure? mainFailure;
 
-  /// When the current normal run will count as healthy (two minutes after its login line).
   final DateTime? healthyAt;
 
-  /// Android reports this app's network blocked right now (e.g. a vendor background policy).
   final bool networkBlocked;
 
-  /// When the latest such block started; kept after it lifts.
   final DateTime? networkBlockedAt;
 
-  /// App-local launch option. Unknown/older runtimes remain on the default path.
   final bool directEngineEnabled;
   final bool directEngineAvailable;
   final bool directEngineActive;
   final String? directEngineFallbackReason;
 
-  /// The tawcroot launch, on by default (native `TawcrootLaunch`); one of it and Direct is on at most.
   final bool tawcEngineEnabled;
   final bool tawcEngineAvailable;
   final bool tawcEngineActive;
 
-  /// Android can offer the opt-in launcher for the most recent PRoot failure.
   final bool tawcRecoveryAvailable;
 
-  /// Native process observation, never inferred from the saved direct preference.
   final String? currentExecutionMode;
 
-  /// Latest attempt, including attempts that failed before spawning a process.
   final String? launchSelectedMode;
   final bool launchSpawned;
   final String? launchFailureReason;
 
-  /// The start in progress has been turning PRoot's fake hard links into real
-  /// files for more than a moment (once per install, before Direct launch).
   final bool tidyingFiles;
 
-  /// A reset was committed and hasn't finished (HarmonyOS): it finishes as the
-  /// app opens, and nothing starts until it has.
   final bool resetPending;
 
-  /// iOS: the system is letting the engine keep running while the app is away.
   final bool continuedRun;
 
-  /// Android: SAF DocumentsProvider sharing switches are supported by this host.
   final bool safShareAvailable;
 
-  /// Android: `/root/workspace` is currently exposed via SAF DocumentsProvider.
   final bool workspaceShareEnabled;
 
-  /// Android: full `rootfs` maintenance mode is on and engine startup is locked.
   final bool rootMaintenanceEnabled;
 
-  /// Android: dynamic DocumentsProvider authority (`<packageName>.documents`).
   final String? documentsAuthority;
 
   Map<String, Object?> get launchDiagnostics => {
@@ -336,14 +274,10 @@ class RuntimeStatus {
 
   bool get isRunning => phase == RuntimePhase.running && baseUrl != null && token != null;
 
-  /// The install stopped because what a reset kept could not go back (Kotlin
-  /// `KeepFailed`); `install(dropKept: true)` gives it up and carries on.
   bool get keepFailed => phase == RuntimePhase.error && (error?.startsWith('install failed: keep: ') ?? false);
 
-  /// The engine is (or will next start) in safe mode.
   bool get inSafeMode => mode == EngineMode.safe;
 
-  /// Normal mode on trial after leaving safe mode.
   bool get onProbation => safeState == SafeModeState.probation;
 
   factory RuntimeStatus.fromMap(Map<Object?, Object?> map) => RuntimeStatus(
@@ -401,7 +335,6 @@ class RuntimeStatus {
   );
 }
 
-/// What "恢复上次正常的配置" would change in the main profile.
 class LastKnownGood {
   const LastKnownGood({
     required this.available,
@@ -436,30 +369,22 @@ class LastKnownGood {
     );
   }
 
-  /// A snapshot exists and the main profile exists.
   final bool available;
   final DateTime? at;
 
-  /// Bundles that would be turned off (added or upgraded since).
   final List<String> disable;
 
-  /// Bundles that would be turned back on.
   final List<String> enable;
 
-  /// Of [disable]: upgraded in place since (can only be turned off, not downgraded).
   final List<String> changed;
 
-  /// The settings layer (`cordis.patch.yml`) would go back to the snapshot's.
   final bool patchChanged;
 
-  /// Restoring would change nothing.
   final bool empty;
 
-  /// Restoring is possible and would change something.
   bool get useful => available && !empty;
 }
 
-/// A home-level file that applies to every profile, the safe one included.
 class SafeHazard {
   const SafeHazard({required this.path, required this.kind, required this.detail});
 
@@ -469,17 +394,13 @@ class SafeHazard {
     detail: map['detail'] as String? ?? '',
   );
 
-  /// Guest path, e.g. `/root/.dsh/.env`.
   final String path;
 
-  /// `homePatch`, `homeEnv` or `cwdEnv`.
   final String kind;
 
-  /// One Chinese sentence.
   final String detail;
 }
 
-/// Whether the Linux environment can see the phone's shared storage.
 class StorageAccess {
   const StorageAccess({
     required this.granted,
@@ -497,7 +418,6 @@ class StorageAccess {
 
   final bool granted;
 
-  /// The runtime permission is granted (may still need "All files access" when not [legacy]).
   final bool permission;
   final bool legacy;
   final String guestPath;
@@ -547,31 +467,24 @@ List<RuntimeLogEntry> _logEntries(Object? raw) => [
   for (final entry in raw as List) RuntimeLogEntry.fromMap(entry as Map<Object?, Object?>),
 ];
 
-/// One-off message from the native side, e.g. "已用安全模式启动".
 class RuntimeNoticeEvent extends RuntimeEvent {
   const RuntimeNoticeEvent(this.text);
   final String text;
 }
 
-/// See [RuntimeBridge.backgroundSettings].
 class BackgroundSettingsInfo {
   const BackgroundSettingsInfo({this.vendor, this.label});
   final String? vendor;
   final String? label;
 }
 
-/// What 「重置运行环境」 keeps of the old /root (Kotlin `ResetKeep`); the next
-/// install puts it back.
 class ResetKeep {
   const ResetKeep({this.uiAndSkills = false, this.pluginsAndSettings = false});
 
-  /// `$DSH_HOME/pua` (ui.json) and the user's skills.
   final bool uiAndSkills;
 
-  /// Installed plugins with their settings, `cordis.patch.yml` and `.env`.
   final bool pluginsAndSettings;
 
-  /// The reset dialog's starting choice.
   static const suggested = ResetKeep(uiAndSkills: true);
 
   List<String> get wire => [if (uiAndSkills) 'uiAndSkills', if (pluginsAndSettings) 'pluginsAndSettings'];
@@ -592,7 +505,6 @@ class ResetKeep {
   String toString() => 'ResetKeep(${wire.join(', ')})';
 }
 
-/// Transaction outcome plus whether its native runtime scope is still current.
 class ManagedSkillInstallResponse {
   const ManagedSkillInstallResponse({this.result, this.current = false, this.reason});
   final String? result;
@@ -600,7 +512,6 @@ class ManagedSkillInstallResponse {
   final String? reason;
 }
 
-/// Dart side of the `dsh/runtime` platform channels implemented in Kotlin.
 class RuntimeBridge {
   RuntimeBridge({MethodChannel? methods, EventChannel? events})
     : _methods = methods ?? const MethodChannel('dsh/runtime'),
@@ -621,10 +532,6 @@ class RuntimeBridge {
     return map == null ? const RuntimeStatus.unknown() : RuntimeStatus.fromMap(map);
   }
 
-  /// Serializes local bundled-skill IO with native rootfs activation/reset. A
-  /// retired request can have completed an earlier file commit: no rollback is
-  /// implied by [ManagedSkillInstallResponse.current] being false. Tokens stay
-  /// private to this channel and must never be logged.
   Future<ManagedSkillInstallResponse> installManagedSkill({
     required String requestId,
     required String expectedRoot,
@@ -648,18 +555,12 @@ class RuntimeBridge {
     );
   }
 
-  /// Exact cancellation; the worker retains its slot until physical IO exits.
   Future<void> cancelManagedSkill(String requestId) =>
       _methods.invokeMethod<void>('cancelManagedSkill', {'requestId': requestId});
 
-  /// [dropKept]: give up what a reset kept but cannot be put back.
   Future<void> install({bool dropKept = false}) =>
       _methods.invokeMethod<void>('install', dropKept ? const {'dropKept': true} : null);
 
-  /// [phoneStorage] mounts the phone's shared storage at /sdcard (needs [requestStorage] first).
-  /// [mode] null keeps the current mode; [EngineMode.normal] while in safe mode starts the
-  /// two-minute trial back in normal mode. [visualReplies] writes the dsh-ui section
-  /// into the managed AGENTS.md.
   Future<void> start({
     Map<String, String> env = const {},
     bool phoneStorage = false,
@@ -677,14 +578,11 @@ class RuntimeBridge {
     return map == null ? const LastKnownGood.none() : LastKnownGood.fromMap(map);
   }
 
-  /// Puts the main profile's plugin list and settings layer back to the last good run's;
-  /// resolves with what changed. Needs the engine stopped (or in safe mode).
   Future<LastKnownGood> restoreLastKnownGood() async {
     final map = await _methods.invokeMapMethod<Object?, Object?>('restoreLastKnownGood');
     return map == null ? const LastKnownGood.none() : LastKnownGood.fromMap({...map, 'available': true});
   }
 
-  /// Enabled third-party bundle names in `profiles/web/package.json`.
   Future<List<String>> thirdPartyPlugins() async {
     try {
       final list = await _methods.invokeListMethod<Object?>('thirdPartyPlugins') ?? const [];
@@ -697,8 +595,6 @@ class RuntimeBridge {
     }
   }
 
-  /// Removes enabled third-party bundles from `profiles/web/package.json` without uninstalling
-  /// packages. Needs the engine stopped (or in safe mode on Android).
   Future<List<String>> disableThirdPartyPlugins() async {
     final list = await _methods.invokeListMethod<Object?>('disableThirdPartyPlugins') ?? const [];
     return [
@@ -707,8 +603,6 @@ class RuntimeBridge {
     ];
   }
 
-  /// HarmonyOS: whether this build may schedule system reminders: `granted`,
-  /// `denied` or `unsupported`.
   Future<String?> reminderAccess() => _methods.invokeMethod<String>('reminderAccess');
 
   Future<List<SafeHazard>> safePreflight() async {
@@ -719,7 +613,6 @@ class RuntimeBridge {
     ];
   }
 
-  /// Renames the given preflight files to `<name>.off-<time>`; returns the new guest paths.
   Future<List<String>> moveAside(List<String> paths) async {
     final list = await _methods.invokeListMethod<Object?>('moveAside', {'paths': paths}) ?? const [];
     return [
@@ -732,21 +625,15 @@ class RuntimeBridge {
 
   Future<void> setAutoSafe(bool enabled) => _methods.invokeMethod<void>('setAutoSafe', {'enabled': enabled});
 
-  /// Selects the local workspace index for subsequent starts. Native code
-  /// verifies the engine is stopped; this call does not start or stop it.
   Future<void> setWorkspaceRecovery(bool enabled) =>
       _methods.invokeMethod<void>('setWorkspaceRecovery', {'enabled': enabled});
 
-  /// Toggles SAF sharing of `/root/workspace` (allowed while the engine runs).
   Future<void> setWorkspaceShare(bool enabled) =>
       _methods.invokeMethod<void>('setWorkspaceShare', {'enabled': enabled});
 
-  /// Toggles full `rootfs` maintenance mode. Enabling requires the engine stopped.
   Future<void> setRootMaintenance(bool enabled) =>
       _methods.invokeMethod<void>('setRootMaintenance', {'enabled': enabled});
 
-  /// Tries to open the system SAF file browser for [scope] (`workspace` or `rootfs`).
-  /// Returns false when the device hides DocumentsUI or the host doesn't support it.
   Future<bool> openDocumentsUi({String scope = 'workspace'}) async {
     try {
       return await _methods.invokeMethod<bool>('openDocumentsUi', {'scope': scope}) ?? false;
@@ -755,24 +642,19 @@ class RuntimeBridge {
     }
   }
 
-  /// Takes effect on the next start; native code rejects changes while active.
   Future<void> setDirectEngine(bool enabled) => _methods.invokeMethod<void>('setDirectEngine', {'enabled': enabled});
   Future<void> setTawcEngine(bool enabled) => _methods.invokeMethod<void>('setTawcEngine', {'enabled': enabled});
 
-  /// Output around the last failure, tokens masked.
   Future<List<String>> failureLog() async => (await _methods.invokeListMethod<String>('failureLog')) ?? const [];
 
   Future<StorageAccess> storageStatus() async =>
       StorageAccess.fromMap(await _methods.invokeMapMethod<Object?, Object?>('storageStatus') ?? const {});
 
-  /// Shows the system storage permission prompt; resolves with the resulting access.
   Future<StorageAccess> requestStorage() async =>
       StorageAccess.fromMap(await _methods.invokeMapMethod<Object?, Object?>('requestStorage') ?? const {});
 
-  /// Opens Android's "All files access" page for this app (fallback when legacy access is off).
   Future<bool> openAllFilesAccess() async => await _methods.invokeMethod<bool>('openAllFilesAccess') ?? false;
 
-  /// Optional native background protection; old hosts expose no switches.
   Future<BackgroundProtection?> backgroundProtection() async {
     try {
       return BackgroundProtection.fromMap(await _methods.invokeMapMethod<Object?, Object?>('backgroundProtection'));
@@ -793,7 +675,6 @@ class RuntimeBridge {
     }),
   );
 
-  /// Opens the relevant system settings, without assuming permission was granted.
   Future<bool> openBackgroundProtectionSettings() async {
     try {
       return await _methods.invokeMethod<bool>('openBackgroundProtectionSettings') ?? false;
@@ -804,7 +685,6 @@ class RuntimeBridge {
     }
   }
 
-  /// Whether Android leaves DSH out of battery optimization; null without the native side.
   Future<bool?> batteryExempt() async {
     try {
       return await _methods.invokeMethod<bool>('batteryExempt');
@@ -813,7 +693,6 @@ class RuntimeBridge {
     }
   }
 
-  /// Asks for the exemption (the system dialog, else the closest settings page); false if none opened.
   Future<bool?> requestBatteryExempt() async {
     try {
       return await _methods.invokeMethod<bool>('requestBatteryExempt');
@@ -822,8 +701,6 @@ class RuntimeBridge {
     }
   }
 
-  /// The phone maker (`vivo`, `xiaomi`, `huawei`, `honor`, `oppo`, `samsung`, null for the
-  /// rest) and the app's name as the system settings list it; null without the native side.
   Future<BackgroundSettingsInfo?> backgroundSettings() async {
     try {
       final map = await _methods.invokeMapMethod<Object?, Object?>('backgroundSettings');
@@ -834,8 +711,6 @@ class RuntimeBridge {
     }
   }
 
-  /// Opens the maker's background-running page, else the app's system details page:
-  /// `vendor`, `details`, or null when nothing opened.
   Future<String?> openBackgroundSettings() async {
     try {
       return await _methods.invokeMethod<String>('openBackgroundSettings');
@@ -844,9 +719,6 @@ class RuntimeBridge {
     }
   }
 
-  /// Opens the maker's page for one of its own switches ([vendorSwitch]: `background`,
-  /// `autostart`, `popup`), else the app's system details page: `vendor`, `details`, or null
-  /// when nothing opened (also without the native side).
   Future<String?> openVendorSettings(String vendorSwitch) async {
     try {
       return await _methods.invokeMethod<String>('openVendorSettings', {'switch': vendorSwitch});
@@ -857,8 +729,6 @@ class RuntimeBridge {
     }
   }
 
-  /// Whether the active network is metered (mobile data); null when unknown or without the
-  /// native side.
   Future<bool?> networkMetered() async {
     try {
       return await _methods.invokeMethod<bool>('networkMetered');
@@ -871,19 +741,14 @@ class RuntimeBridge {
 
   Future<void> stop() => _methods.invokeMethod<void>('stop');
 
-  /// HarmonyOS: closes the app and opens it again, the only way to another engine start.
   Future<void> reopenApp() => _methods.invokeMethod<void>('reopenApp');
 
-  /// iOS and Android: report a local turn to the native background protection owner.
   Future<void> setTurnRunning(bool running) => _methods.invokeMethod<void>('turnRunning', {'running': running});
 
-  /// Android: report any active local turn regardless of selected shell host so DshService holds WakeLock.
   Future<void> setLocalWorkRunning(bool running) => _methods.invokeMethod<void>('localWorkRunning', {'running': running});
 
-  /// Deletes the runtime with everything in /root except [keep].
   Future<void> reset({ResetKeep keep = const ResetKeep()}) => _methods.invokeMethod<void>('reset', {'keep': keep.wire});
 
-  /// Explicit HarmonyOS reset intent. Existing uninstall calls keep the old wire.
   Future<void> resetAndReinstall({ResetKeep keep = const ResetKeep()}) =>
       _methods.invokeMethod<void>('reset', {'keep': keep.wire, 'reinstall': true});
 

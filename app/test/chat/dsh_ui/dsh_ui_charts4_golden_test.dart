@@ -1,9 +1,3 @@
-// Gallery of the chart kinds model cards gained in batch 4: gantt, funnel,
-// waterfall, box plots (upright and lying) and candlesticks with volume, in
-// light and dark; and a wide chart full screen, scrolled, its value axis and
-// key kept in view. Look at each image after regenerating
-// (`--update-goldens`).
-
 import 'dart:convert';
 import 'dart:math' as math;
 

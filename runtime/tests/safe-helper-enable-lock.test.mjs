@@ -18,7 +18,6 @@ function run(t, { uninstall = false, names = ['local-plugin'] } = {}) {
   const file = join(home, 'profiles/web/package.json');
   const manifest = { dependencies: { 'local-plugin': '1.0.0' }, dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } } };
   fs.writeFileSync(file, JSON.stringify(manifest));
-  // Installed means resolvable package metadata, not only a dependency entry.
   for (const name of ['local-plugin', '@deepseek-ai/dsh-web-app']) {
     const dir = join(home, 'profiles/web/node_modules', name);
     fs.mkdirSync(dir, { recursive: true });
@@ -31,8 +30,6 @@ function run(t, { uninstall = false, names = ['local-plugin'] } = {}) {
   let stdout = '';
   let status = 0;
   const exit = {};
-  // Schedule an existing writer's commit immediately before the helper acquires
-  // the real file lock. All manifest reads/writes use the actual filesystem.
   const scheduledFs = { ...fs, symlinkSync(target, link, ...args) {
     if (uninstall && link === file + '.lock' && !completed) {
       assert.ok(fs.existsSync(file + '.lock'));
@@ -50,7 +47,7 @@ function run(t, { uninstall = false, names = ['local-plugin'] } = {}) {
         if (name === 'module') return { createRequire: anchor => {
           const local = createRequire(anchor);
           const selected = name => name === '@deepseek-ai/dsh-app-boot'
-            ? { // Pure lock tests isolate boot parsing; the *-live suite uses the real runtime parser.
+            ? {
                 bundlePatchFiles: bundle => typeof bundle.patch === 'string' ? [bundle.patch] : bundle.patch,
                 loadOverlayPatches: (_, file) => { fs.readFileSync(file, 'utf8'); return []; },
               } : local(name);

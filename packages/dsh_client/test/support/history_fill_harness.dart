@@ -23,7 +23,6 @@ Map<String, Object?> historySnapshot(int cursor, List<Map<String, Object?>> reco
   'projections': {'asOfSeq': cursor, 'values': <String, Object?>{}},
 };
 
-/// Holds the *decoded result after the real RPC returned*, not network traffic.
 class HeldHistoryClient extends DshClient {
   HeldHistoryClient(super.connection);
 
@@ -62,8 +61,6 @@ class HeldHistoryClient extends DshClient {
   }
 }
 
-/// Fixed server pages keyed by the exact requested beforeSeq. No fill algorithm
-/// is implemented here: product watch decides which request to issue next.
 class HistoryFillHarness {
   HistoryFillHarness._(this.host, this.client, this.cursor, this.pages);
 

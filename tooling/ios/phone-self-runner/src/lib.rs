@@ -1,14 +1,9 @@
-//! Optional on-device phone owner. New CoreDevice paths are not device-verified.
-//! No network work runs until explicitly started.
-//! The pinned idevice library owns RPPairing/DTX; this crate owns one native lifetime.
 mod ffi;
 mod pairing;
 mod ddi;
 mod core_device;
 mod media;
 
-// Synthetic tests include the exact HTTP/2 and budget modules reconstructed
-// from the pinned upstream patch; production uses the idevice dependency.
 #[cfg(test)]
 use idevice::{IdeviceError, ReadWrite, xpc};
 #[cfg(test)]
@@ -41,8 +36,6 @@ const TEST_SERVICE: &str = "com.apple.dt.testmanagerd.remote";
 const MAX_CONFIG: usize = 96 * 1024;
 static CORE_BUILD_IDENTITY: &[u8] = b"dsh-phone-core:1;idevice=3854a5df4a5a6dee71ffce4d8befc2ea356a8065\0";
 
-/// Permanent read-only identity for the linked component. No owner, key or
-/// network operation is touched; callers must neither mutate nor free it.
 #[unsafe(no_mangle)]
 pub extern "C" fn dsh_phone_core_build_identity() -> *const c_char {
     CORE_BUILD_IDENTITY.as_ptr().cast()
@@ -66,9 +59,6 @@ struct ConfigWire {
     allow_ddi_mount: bool,
 }
 
-/// The byte ABI has no inline pairing fields, including explicit null values.
-/// Keeping a separate strict wire type rejects them before parsing a secret
-/// String or accepting an ambiguous second source for the record.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ByteConfigWire {
@@ -182,7 +172,6 @@ const PROTOCOL: Failure =
 const STOP_UNCONFIRMED: Failure = Failure("ERR_PHONE_STOP_UNCONFIRMED");
 
 fn emit(callback: Callback, run_id: &str, kind: i32, payload: &str) {
-    // run_id is validated, and every payload is static text or canonical base64.
     if let (Ok(run_id), Ok(payload)) = (CString::new(run_id), CString::new(payload)) {
         callback(run_id.as_ptr(), kind, payload.as_ptr());
     }
@@ -203,7 +192,6 @@ fn owner() -> &'static Mutex<Option<Owner>> {
 }
 
 fn next_handle() -> Option<u64> {
-    // Never wrap into an earlier generation: a stale handle must stay stale.
     let mut current = NEXT_HANDLE.load(Ordering::Relaxed);
     loop {
         let next = current.checked_add(1)?;
@@ -214,15 +202,11 @@ fn next_handle() -> Option<u64> {
 }
 
 fn worker_admitted(handle: u64) -> bool {
-    // A start keeps this guard outside its critical catch. The new thread
-    // cannot emit or open a transport until that catch resolves publication.
     let admitted = owner().lock().is_ok_and(|slot| slot.as_ref().is_some_and(|entry| entry.handle == handle));
     #[cfg(test)] ffi::testing::gate(handle, admitted);
     admitted
 }
 
-/// Copy the configuration and start one native lifetime. Invalid pointers are a
-/// caller contract violation; null pointers and malformed JSON are rejected.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn dsh_phone_xctest_start(
     config_json: *const c_char,
@@ -239,8 +223,6 @@ pub unsafe extern "C" fn dsh_phone_xctest_start(
     result.unwrap_or(admitted)
 }
 
-/// Synchronously borrow two independent buffers. Pairing bytes are validated
-/// into the existing owned record before the original start machinery runs.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn dsh_phone_xctest_start_bytes(
     config_json: *const u8, config_len: usize, pairing_plist: *const u8, pairing_len: usize,
@@ -268,8 +250,6 @@ fn start_xctest(config: Config, callback: Callback, admitted: &mut u64) -> u64 {
     if slot.is_some() {
         return 0;
     }
-    // Keep the mutex guard outside this catch: a worker must never race a
-    // temporarily poisoned OWNER after a caught pre/post-publication panic.
     let result = ffi::catch(|| {
         let Some(handle) = next_handle() else { return 0; };
         let (stop, receiver) = watch::channel(false);
@@ -286,7 +266,6 @@ fn start_xctest(config: Config, callback: Callback, admitted: &mut u64) -> u64 {
                         .enable_all()
                         .build()
                         .map_err(|_| SESSION)?;
-                    // Runtime drop closes tunnel tasks before terminal delivery.
                     runtime.block_on(run_session(&mut config, callback, receiver))
                 }).unwrap_or(Err(STOP_UNCONFIRMED));
                 finish_owner(handle, &config.run_id, callback,
@@ -294,8 +273,6 @@ fn start_xctest(config: Config, callback: Callback, admitted: &mut u64) -> u64 {
             });
         if spawned.is_err() { return 0; }
         #[cfg(test)] ffi::testing::at("xctest_spawned");
-        // Publication contains only moves and scalar writes. No callback or
-        // fallible operation occurs between the owner and admission marker.
         *slot = Some(entry);
         *admitted = handle;
         #[cfg(test)] ffi::testing::at("xctest_committed");
@@ -316,8 +293,6 @@ fn finish_owner(
         .err()
         .is_some_and(|error| error.0 == STOP_UNCONFIRMED.0)
     {
-        // All native resources have closed, but no new launch may overlap an
-        // unconfirmed device process. Keep a small poisoned owner until restart.
         emit(callback, run_id, 4, STOP_UNCONFIRMED.0);
         return;
     }
@@ -329,7 +304,7 @@ fn finish_owner(
     if cancelled {
         emit(callback, run_id, 2, "");
     } else {
-        let error = result.err().unwrap_or(SESSION); // A serving test must not finish on its own.
+        let error = result.err().unwrap_or(SESSION);
         emit(callback, run_id, 3, error.0);
     }
 }
@@ -345,7 +320,6 @@ fn session_failure(error: idevice::IdeviceError) -> Failure {
     }
 }
 
-/// Signal only this exact owner. Never block the Swift/main thread on network IO.
 #[unsafe(no_mangle)]
 pub extern "C" fn dsh_phone_xctest_stop(handle: u64) {
     if let Ok(slot) = owner().lock() {
@@ -379,13 +353,10 @@ async fn connect_tunnel_reporting(
     let stream = TcpStream::connect(address).await.map_err(|_| TUNNEL)?;
     report("vpnReachable");
     let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), "pua-self-runner");
-    // This is a use-existing-pairing path, never a background PIN/pairing prompt.
     rpc.attempt_pair_verify().await.map_err(|_| PAIRING)?;
     rpc.validate_pairing(&mut pairing)
         .await
         .map_err(|_| PAIRING)?;
-    // The persistent signing key is no longer needed once pair-verify ends.
-    // The RPC/tunnel retain only their per-session derived key material.
     drop(pairing);
     report("pairingVerified");
     let port = rpc.create_tcp_listener().await.map_err(|_| TUNNEL)?;
@@ -439,9 +410,6 @@ fn readiness(title: &str) -> Result<Option<&str>, Failure> {
     }
     Ok(Some(value))
 }
-// iOS 26 can report None/None even for activities within the selected test.
-// Only the sole configured test may start this listener, on this paired channel;
-// Swift additionally decrypts the fresh per-run RSA payload and verifies runId.
 fn runner_test(class: &str, method: &str) -> bool {
     (class.ends_with("PhoneRunnerUITests") && ["testServe", "testServe()"].contains(&method))
         || (class.eq_ignore_ascii_case("none") && method.eq_ignore_ascii_case("none"))
@@ -523,8 +491,6 @@ async fn run_session(
     callback: Callback,
     mut receiver: watch::Receiver<bool>,
 ) -> Result<(), Failure> {
-    // Move the only persistent record into the connection future. Cancellation,
-    // including before its first poll, cannot leave it in the session config.
     let pairing = config.pairing.take().ok_or(PAIRING)?;
     let mut tunnel = tokio::select! {
         biased;
@@ -579,9 +545,6 @@ async fn run_session(
         );
         cfg.runner_env = Some(environment);
         cfg.tests_to_run = Some(vec!["PhoneRunnerUITests/testServe".into()]);
-        // RPPairing/RSD owns this connection's lifetime. The legacy lockdown
-        // Marco/Polo heartbeat is not part of this transport; requiring it can
-        // abort a healthy authenticated session before XCTest starts.
         Ok::<_, Failure>((cfg, major))
     };
     let (cfg, major) = tokio::select! {
@@ -682,8 +645,6 @@ mod tests {
                 assert!(owner().lock().unwrap().is_none());
             }
         }
-        // The accepted cases stop in the first callback, before the biased
-        // connection branch is polled. No pairing file or transport is opened.
     }
     #[test]
     fn w31_pairing_bytes_xctest_strict_json_and_legacy_compatibility() {
@@ -697,7 +658,6 @@ mod tests {
                 metadata[field] = value;
                 pairing::take_clear_events();
                 assert!(Config::parse_bytes(&serde_json::to_vec(&metadata).unwrap(), &pairing).is_none());
-                // The forbidden JSON value never becomes a SecretString or key.
                 assert!(pairing::take_clear_events().is_empty());
             }
         }
@@ -794,8 +754,6 @@ mod tests {
             idevice::remote_pairing::RpPairingFile::generate("w31-synthetic.invalid").to_bytes()).into();
         let mut config = Config::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
         pairing::take_clear_events();
-        // A ready biased cancellation wins before the connection future is
-        // polled: this exercises ownership only, with no transport operation.
         let (_stop, receiver) = watch::channel(true);
         assert!(run_session(&mut config, record, receiver).await.is_ok());
         assert!(config.pairing.is_none());
@@ -1044,6 +1002,6 @@ mod tests {
         assert_eq!(events.iter().map(|v| v.1).collect::<Vec<_>>(), vec![0, 3]);
         assert!(events[1].2.starts_with("ERR_PHONE_PAIRING_REQUIRED"));
         assert!(owner().lock().unwrap().is_none());
-        dsh_phone_xctest_stop(handle); // A terminal/stale handle is a no-op.
+        dsh_phone_xctest_stop(handle);
     }
 }

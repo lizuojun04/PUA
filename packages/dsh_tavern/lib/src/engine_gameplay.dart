@@ -19,7 +19,6 @@ extension _GameplayResolutionOperations on TavernEngine {
     bool validateCurrentState = false,
     Set<(String, String)> extraResources = const {},
   }) async {
-    // Capture all caller-owned collections before the first asynchronous read.
     final proposed = _captureGameplayScopes(proposedScopes);
     final snapshot = _store.readGameplaySnapshot(
       chatId: context.chatId,
@@ -179,8 +178,6 @@ extension _GameplayResolutionOperations on TavernEngine {
     }
 
     addScope(TavernGameplayScope.global, null);
-    // Roster order is also the native group WI order. A separate host is a
-    // definition owner, without becoming an extra roster WI source.
     for (final id in <String>{...roster, hostId, actorId}) {
       addScope(TavernGameplayScope.character, id);
     }

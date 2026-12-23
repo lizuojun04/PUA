@@ -20,26 +20,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 import java.io.File
 import java.util.concurrent.Executors
 
-/**
- * Debug builds only (FLAG_DEBUGGABLE): drives the MAIN driver and the overlay from
- * `adb shell am broadcast` so the service can be checked on an emulator without the
- * bridge. The broadcast must come from a holder of android.permission.DUMP (adb shell);
- * apps, including code in DSH's own Linux environment, can't send it. Results go to
- * `files/a11y-probe/last.txt` (+ `last.jpg`), read with `run-as`.
- *
- *   am broadcast -a io.github.ccch1mneyyy.dsh_app.A11Y_PROBE --es cmd screen [--ez image true] [--ez detail true] --ei seq 1
- *   cmd: screen | target sid id | tap sid id [long] | type sid id text [submit] | scroll sid [id] dir |
- *        key back|home|recents|notifications | tapxy sid x y | open pkg | collect sid id [pages] [until] |
- *        fg | windows | status [text] | confirm sentence [app] [first] | handoff reason [ms] | injecttest [relax] | guard |
- *        begin (a task starts, as on a tool call) | finish [session] [host] [reopen] (what Dart's finishTask does) |
- *        overlay [opacity 0.3–1] [auto true|false] (the 悬浮条 settings, as the settings page writes them) |
- *        palette dark|light|auto (the overlay's palette against the system's, for contrast checks) |
- *        form ball|capsule|card (as the person's taps would) | press key=pause|stop|steer|done |
- *        unlocks none|system|secrets|all|real (lifted limits to show) | freeze true|false (no timer changes the form) |
- *        app [name] (the task's app for the card) | state (what the control shows) | task (task lifetime) |
- *        interrupt (requests feedback interruption from ALL bound accessibility services;
- *        asynchronous: inspect the service callback log, then task; own test devices only)
- */
 internal class A11yProbe(private val service: PhoneA11yService, private val driver: MainScreenDriver, private val overlay: ControlOverlay) {
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "dsh-a11y-probe") }
     private val dir = File(service.filesDir, "a11y-probe").apply { mkdirs() }
@@ -97,12 +77,11 @@ internal class A11yProbe(private val service: PhoneA11yService, private val driv
             return
         }
         if (cmd == "navigation-material") {
-            // Never enter the generic body/Throwable logging or image output path below.
             try {
                 PhoneControl.get(service).collectNavigationMaterial(driver, seq) { bytes ->
                     replies.publishText(bytes)
                 }
-            } catch (_: Exception) { /* No exception text or stale body is exported. */ }
+            } catch (_: Exception) {   }
             return
         }
         val t0 = SystemClock.uptimeMillis()
@@ -184,24 +163,17 @@ internal class A11yProbe(private val service: PhoneA11yService, private val driv
         }
     }
 
-    /**
-     * Shows a confirm card, then injects a tap on 允许一次 through this service's own
-     * dispatchGesture — the attack the card must refuse — and reports whether it resolved.
-     * relax=true lifts the InjectGuard / pass-through layers: with nothing else checking event
-     * fields (see PromptInputPolicy), the tap then gets through, which shows those layers are the guard.
-     */
     private fun injectTest(relax: Boolean): String {
         val result = arrayOfNulls<String>(1)
         val thread = Thread {
             result[0] = overlay.confirm(ConfirmRequest(AppStrings.get(service, R.string.overlay_probe_injection), AppStrings.get(service, R.string.overlay_probe_app), null, false, 8_000)).name
         }
         thread.start()
-        SystemClock.sleep(1_500) // past the 600 ms arming delay
+        SystemClock.sleep(1_500)
         val button = overlay.debugButtonCenter(AppStrings.get(service, R.string.overlay_allow_once)) ?: return "allow button not found".also { thread.join(10_000) }
         overlay.debugIgnoreInjectGuard = relax
         val sent = try {
             if (relax) {
-                // Bypass the Actuator (which makes the overlay untouchable first) to land on the button.
                 val path = android.graphics.Path().apply { moveTo(button.first.toFloat(), button.second.toFloat()) }
                 val gesture = android.accessibilityservice.GestureDescription.Builder()
                     .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 60)).build()
@@ -219,7 +191,6 @@ internal class A11yProbe(private val service: PhoneA11yService, private val driv
         return "button=${button.first},${button.second} sent=$sent relax=$relax decision=${result[0]} guard=${overlay.lastGuardVerdict}"
     }
 
-    /** The native half of `finishTask`: close, then (app in the background) reopen and wait to see it. */
     private fun finish(session: String?, host: String?, reopen: Boolean): String {
         val control = PhoneControl.get(service)
         val managedClosed = closeManaged()
@@ -237,7 +208,6 @@ internal class A11yProbe(private val service: PhoneA11yService, private val driv
         return "closed=true opened=${AppVisibility.visible} launched=$launched after=${3_000 - (deadline - SystemClock.uptimeMillis())}ms"
     }
 
-    /** Every window the service sees and whether its root can be fetched (null-root diagnosis). */
     private fun windows(): String {
         val sb = StringBuilder()
         val active = service.rootInActiveWindow

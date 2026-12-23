@@ -1,7 +1,3 @@
-// What the official market adds to a plugin's card and detail
-// (docs/design/plugin-seams.md): the section tag, the risk tag, the
-// checks' flags in plain words, and the screenshots.
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -12,8 +8,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'plugin_widgets.dart';
 
-/// 「官方」 / 「适配 PUA」, then the risk tag: none for low, amber for
-/// medium, red for high.
 List<Widget> marketEntryBadges(BuildContext context, MarketEntry entry) {
   final l10n = context.l10n;
   final listing = entry.listing;
@@ -27,7 +21,6 @@ List<Widget> marketEntryBadges(BuildContext context, MarketEntry entry) {
   ].nonNulls.toList();
 }
 
-/// The risk tag of a medium or high risk plugin.
 class MarketRiskChip extends StatelessWidget {
   const MarketRiskChip(this.risk, {super.key});
 
@@ -41,7 +34,6 @@ class MarketRiskChip extends StatelessWidget {
       : PluginBadge(context.l10n.marketRiskMedium, tone: PluginBadgeTone.warning);
 }
 
-/// Localized label for a `dshGo.features` entry on the detail sheet.
 String marketFeatureText(L10n l10n, String feature) => switch (feature) {
   'native-slots' => l10n.marketFeatureNativeSlots,
   'native-cards' => l10n.marketFeatureNativeCards,
@@ -50,7 +42,6 @@ String marketFeatureText(L10n l10n, String feature) => switch (feature) {
   _ => feature,
 };
 
-/// A quiet titled group of badges in the detail sheet (tags or native features).
 class MarketMetaChips extends StatelessWidget {
   const MarketMetaChips({
     super.key,
@@ -82,7 +73,6 @@ class MarketMetaChips extends StatelessWidget {
   }
 }
 
-/// A flag in a few words, and what the check saw (§5).
 (String title, String explanation) marketFlagText(L10n l10n, String flag) => switch (flag) {
   'install-scripts' => (l10n.marketFlagInstallScripts, l10n.marketFlagInstallScriptsBody),
   'native-code' => (l10n.marketFlagNativeCode, l10n.marketFlagNativeCodeBody),
@@ -94,8 +84,6 @@ class MarketMetaChips extends StatelessWidget {
   _ => (flag, l10n.marketFlagOtherBody),
 };
 
-/// The dot before a flag: red for high, amber for medium, quiet for low (or
-/// a flag this app doesn't know).
 Color marketFlagColor(BuildContext context, String flag) {
   final colors = DshColors.of(context);
   return switch (marketRiskFlagLevels[flag]) {
@@ -105,8 +93,6 @@ Color marketFlagColor(BuildContext context, String flag) {
   };
 }
 
-/// 「自动检查」: every flag explained, then the note that they are features,
-/// not a verdict.
 class MarketRiskCard extends StatelessWidget {
   const MarketRiskCard({super.key, required this.listing});
 
@@ -169,8 +155,6 @@ class _Dot extends StatelessWidget {
   );
 }
 
-/// The installed version was withdrawn from the market: say so, and offer
-/// the uninstall where the sheet has no other way to it.
 class MarketBlockedBox extends StatelessWidget {
   const MarketBlockedBox({super.key, required this.version, this.onUninstall});
 
@@ -199,8 +183,6 @@ class MarketBlockedBox extends StatelessWidget {
   }
 }
 
-/// The listing's screenshots side by side, phone-shaped (9:16) frames; one
-/// that doesn't load keeps its frame with a quiet mark.
 class MarketScreenshots extends StatelessWidget {
   const MarketScreenshots({super.key, required this.urls});
 

@@ -59,7 +59,6 @@ async function waitForCdpTarget(port, timeoutMs = 15000) {
       const page = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
       if (page) return page.webSocketDebuggerUrl;
     } catch {
-      // retry
     }
     await new Promise((r) => setTimeout(r, 250));
   }
@@ -320,8 +319,6 @@ const SHOT_PRESETS = [
     },
   },
   {
-    // Outside look: this is the one angle where a window god-ray that tilts the wrong
-    // way shows up as a beam hanging in the air behind the cabin.
     file: 'shot_09_rear_exterior_night.png',
     label: '屋外视角·窗光不得外溢',
     camera: 'rear360',
@@ -363,7 +360,6 @@ async function run() {
     : path.join(__dirname, 'screenshots');
   fs.mkdirSync(outDir, { recursive: true });
 
-  // Clear proxy env vars locally so loopback CDP/HTTP never goes through a proxy
   delete process.env.HTTP_PROXY;
   delete process.env.HTTPS_PROXY;
   delete process.env.http_proxy;
@@ -443,7 +439,6 @@ async function run() {
 
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/?headless=1` });
 
-    // Wait for window.__WHALE_API__.ready === true
     const readyStart = Date.now();
     let ready = false;
     while (Date.now() - readyStart < 25000) {
@@ -472,7 +467,6 @@ async function run() {
       console.log(`[verify] Rendered ${shot.file} (${shot.label}) | geo=${state.memory.geometries} tex=${state.memory.textures}`);
     }
 
-    // Verify captureWebP, serialized applyConfig -> playStarUnlockFx (no race!), randomizePreview, and dispose!
     const apiChecks = await cdp.evalAsync(`(async () => {
       const api = window.__WHALE_API__;
       // Test fire-and-forget applyConfig followed immediately by playStarUnlockFx (Flutter runJavaScript pattern)
@@ -515,7 +509,6 @@ async function run() {
     if (externalRequests.length > 0) throw new Error(`Unexpected external requests: ${externalRequests.join(', ')}`);
     if (consoleErrors.length > 0) throw new Error(`Console errors detected: ${consoleErrors.join(' | ')}`);
 
-    // Check memory didn't leak monotonically across 8 full room rebuilds
     const firstMem = memSnapshots[0];
     const lastMem = memSnapshots[memSnapshots.length - 1];
     if (lastMem.geometries > firstMem.geometries + 80 || lastMem.textures > firstMem.textures + 35) {

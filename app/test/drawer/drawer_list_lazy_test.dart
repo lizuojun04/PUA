@@ -15,8 +15,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../shell/golden_harness.dart';
 import 'support.dart';
 
-// Counting title reads catches eager tile construction, which counting mounted
-// widgets would miss: ListView(children:) already mounts only nearby children.
 class _Session extends SessionSummary {
   _Session(int index)
     : super(
@@ -75,9 +73,6 @@ Future<ProviderContainer> _pump(
                 data: MediaQuery.of(context).copyWith(disableAnimations: !animations),
                 child: Consumer(
                   builder: (context, ref, _) {
-                    // The scope is overridden as already loaded. Wait for its
-                    // stored folder fixture too, so the first measured frame
-                    // does not temporarily render these sessions as unfiled.
                     if (!ref.watch(drawerViewProvider).loaded) return const SizedBox.shrink();
                     return DrawerConversationList(
                       now: sampleNow,
@@ -120,7 +115,6 @@ void main() {
     expect(sessions.where((s) => s.titleReads > 0).length, lessThan(30));
     expect(sessions.last.titleReads, 0);
 
-    // A large jump must still construct and expose the end of the list.
     for (var i = 0; i < 3; i++) {
       final position = tester.state<ScrollableState>(_scrollable).position;
       position.jumpTo(position.maxScrollExtent);
@@ -249,7 +243,7 @@ void main() {
     final body = find.byKey(const ValueKey('folder-body-f'));
     final reveal = find.descendant(of: body, matching: find.byType(ExpandReveal));
     final state = tester.state(reveal);
-    container.read(drawerSelectionProvider.notifier).start(); // Removes leading.
+    container.read(drawerSelectionProvider.notifier).start();
     await tester.pump();
     expect(tester.state(reveal), same(state));
 

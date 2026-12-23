@@ -7,7 +7,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OcrConditionsTest {
-    /** The real formatter produces a V line when downscaling leaves no integer hit point. */
     private fun recognizedFrame(id: String, vararg lines: LocalOcrResult.Line): RuntimeFrame {
         val native = ScreenFormat.format(ScreenInput(id, "Sample", "sample.app", 2, 2, false,
             listOf(UiWindow(1, WindowKind.APP, "sample.app", null, Box(0, 0, 2, 2),
@@ -41,7 +40,6 @@ class OcrConditionsTest {
             error("read/wait must not dispatch input")
         override fun await(frame: RuntimeFrame, wait: RuntimeWait): RuntimeDispatch {
             waits++
-            // This accepted private sample has complete native coverage, but performs no OCR.
             val native = RuntimeFrame(frame.snapshot.copy(id = "s0", text = "native sample"),
                 FormattedScreen("native sample", emptyList(), 0, true, emptySet(), 0),
                 emptyList(), complete = true)
@@ -271,7 +269,6 @@ class OcrConditionsTest {
         override fun await(frame: RuntimeFrame, wait: RuntimeWait): RuntimeDispatch {
             waits++
             time += 10
-            // Private native waits do not recognize text from screenshots.
             val native = frame.copy(formatted = FormattedScreen("", emptyList(), 0, true, emptySet(), 0))
             return RuntimeDispatch(frame = native, waitMs = 10, waitedFor = WaitedFor.TIMEOUT,
                 waitEventCount = 0, treeNodeVisits = 1)

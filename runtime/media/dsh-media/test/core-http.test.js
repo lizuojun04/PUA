@@ -10,7 +10,6 @@ import { CATALOG, Config, HARD_LIMITS, runtimeSnapshot } from '../src/config.js'
 import { selectedRequest } from '../src/index.js';
 import { createHttpTransport, isPublicAddress } from '../src/http.js';
 
-// Synthetic one-pixel PNG fixture; not a live DSH or paid-provider recording.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ6sAAAAASUVORK5CYII=', 'base64');
 const KEY = 'MOCK_ONLY_SECRET_7d195a891b';
 const json = (res, value, status = 200) => {
@@ -66,7 +65,6 @@ async function fixture(t, handler) {
     authorizeWorkspace: async () => ({ cwd, workspaceRoot: cwd, mode: 'workspace-write' }),
     transport(url, options) {
       const parsed = new URL(url);
-      // The real adapter validates the configured HTTPS prefix before this local routing seam.
       if (parsed.origin === 'https://image.example.invalid') {
         return local(origin + parsed.pathname + parsed.search, options);
       }

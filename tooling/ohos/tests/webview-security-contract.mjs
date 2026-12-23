@@ -1,6 +1,3 @@
-// Run with Node 24 and DSH_WEBVIEW_FORK pointing at the actual OHOS package.
-// Executes the actual callback/getter bodies with a handler double; this is not
-// an ArkWeb device test or an ArkTS compiler substitute.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -19,8 +16,6 @@ for (const [name, text] of [['OhosWebView.ets', view], ['WebViewHostApiImpl.ets'
     sha256: createHash('sha256').update(text).digest('hex') }));
 }
 
-// These pinned source sections contain no braces in strings or comments. Refuse
-// a changed shape instead of silently executing a rewritten equivalent fixture.
 function body(text, anchor) {
   const start = text.indexOf(anchor);
   assert.ok(start >= 0 && text.indexOf(anchor, start + 1) === -1, anchor);
@@ -41,7 +36,6 @@ const initialModes = [...settings.matchAll(/\bmixedMode\s*:\s*number\s*=\s*(\d+)
 assert.equal(initialModes.length, 1, 'Exactly one actual mixed-mode default');
 const initialMode = Number(initialModes[0][1]);
 const callback = vm.runInNewContext('(event) => {' + sslBody + '}');
-// The enum object supplies distinct symbols; no SDK numeric value is assumed.
 const MixedMode = Object.freeze({ All: Symbol('All'), Compatible: Symbol('Compatible'), None: Symbol('None') });
 const getter = vm.runInNewContext(stripTypeScriptTypes('(function () {' + modeBody + '})'), { MixedMode });
 const modeValue = mode => getter.call({ webView: { getWebSettings: () => ({ getMixedMode: () => mode }) } });

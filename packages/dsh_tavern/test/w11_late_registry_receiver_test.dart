@@ -87,8 +87,6 @@ class _LateRegistryHost extends SPresetHost {
       final tools = (value['tools']! as List<Object?>).cast<Map<String, Object?>>();
       expect(tools, hasLength(1));
       if (mode == 'read') {
-        // A later shared-registry read can expose a receiver absent in early sync.
-        // The controlled host reports that fact; it does not emulate page JavaScript.
         tools.single['sessionId'] = 'tool:late_fixture_tool';
         (tools.single['definition']! as Map<String, Object?>)['name'] = 'late_fixture_tool';
       }

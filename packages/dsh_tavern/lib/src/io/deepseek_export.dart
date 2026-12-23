@@ -1,26 +1,11 @@
-// DeepSeek's「导出所有历史对话」ZIP (chat.deepseek.com): one
-// `chat_sessions/<id>.json` per conversation, each a tree of messages
-// (`id` / `parent_id`) whose `current_message_id` names the branch last on
-// screen, and a `chat_session_index.json` of when each was last used. A
-// message is a list of fragments: what was asked (REQUEST), the reasoning
-// (THINK), the reply (RESPONSE), DeepSeek's own canned refusals
-// (TEMPLATE_RESPONSE), attached files (FILE).
-//
-// The field names are those DeepSeek's own importer reads
-// (deepseek-ai/deepseek-harness, packages/experimental/deepseek-chat-import,
-// MIT). Everything here is synchronous and reads the archive from its path,
-// one entry at a time: callers run it off the main isolate.
-
 import 'dart:convert';
 
 import 'package:archive/archive_io.dart';
 
 final _sessionEntry = RegExp(r'^chat_sessions/([^/]+)\.json$');
 
-/// The largest conversation file read. One above it is left out of the list.
 const deepSeekSessionMaxBytes = 128 * 1024 * 1024;
 
-/// The file at a path is not a DeepSeek export.
 class DeepSeekExportException implements Exception {
   const DeepSeekExportException();
 
@@ -28,19 +13,16 @@ class DeepSeekExportException implements Exception {
   String toString() => 'Not a DeepSeek chat export.';
 }
 
-/// One conversation, as a list of them shows it.
 class DeepSeekSessionSummary {
   const DeepSeekSessionSummary({required this.id, required this.title, required this.messageCount, this.updatedAt});
 
   final String id;
   final String title;
 
-  /// Messages that would be taken in, over every branch.
   final int messageCount;
   final DateTime? updatedAt;
 }
 
-/// One message taken from a conversation.
 class DeepSeekMessage {
   const DeepSeekMessage({
     required this.id,
@@ -55,20 +37,16 @@ class DeepSeekMessage {
 
   final int id;
 
-  /// The nearest message above it that was also taken; null at a root.
   final int? parentId;
   final bool isUser;
   final String text;
   final String? reasoning;
   final DateTime? at;
 
-  /// A reply DeepSeek did not finish, withdrew, or answered with a canned
-  /// refusal: kept to be read, never sent to a model again.
   final bool hidden;
   final String status;
 }
 
-/// One conversation: every branch, parents before their children.
 class DeepSeekSession {
   DeepSeekSession({required this.id, required this.title, required this.messages, required this.currentId});
 
@@ -76,10 +54,8 @@ class DeepSeekSession {
   final String title;
   final List<DeepSeekMessage> messages;
 
-  /// The last retained message on the selected branch, or null if it has none.
   final int? currentId;
 
-  /// The branch last on screen, oldest first.
   late final List<DeepSeekMessage> currentPath = () {
     final byId = {for (final message in messages) message.id: message};
     final path = <DeepSeekMessage>[];
@@ -90,8 +66,6 @@ class DeepSeekSession {
   }();
 }
 
-/// Whether the file at [path] is a DeepSeek export. Reads only the archive's
-/// directory.
 bool isDeepSeekExport(String path) {
   try {
     return _open(path, (entries) => true);
@@ -100,7 +74,6 @@ bool isDeepSeekExport(String path) {
   }
 }
 
-/// The conversations in the export at [path], the longest first.
 List<DeepSeekSessionSummary> listDeepSeekExport(String path) => _open(path, (entries) {
   final updated = _updatedAt(entries['chat_session_index.json']);
   final result = <DeepSeekSessionSummary>[];
@@ -119,8 +92,6 @@ List<DeepSeekSessionSummary> listDeepSeekExport(String path) => _open(path, (ent
   return result..sort((a, b) => b.messageCount.compareTo(a.messageCount));
 });
 
-/// The conversations named by [ids], in that order. One that is missing or
-/// unreadable is left out.
 List<DeepSeekSession> readDeepSeekSessions(String path, List<String> ids) => _open(path, (entries) {
   final sessions = _sessions(entries);
   return [
@@ -204,7 +175,6 @@ DeepSeekSession? _read(String id, ArchiveFile entry) {
       }
     }
     final body = text.join('\n\n').trim();
-    // A reply with nothing to read (it failed before a word) is not a message.
     if (body.isEmpty) continue;
     final status = message['status'] is String ? message['status']! as String : 'FINISHED';
     final thought = reasoning.join('\n\n').trim();
@@ -218,7 +188,6 @@ DeepSeekSession? _read(String id, ArchiveFile entry) {
     );
   }
 
-  // The nearest kept message above [id]; a broken or looping chain is a root.
   int? keptAbove(int id) {
     var parent = raw[id]?['parent_id'];
     for (var steps = 0; parent is int && steps < raw.length; steps++) {
@@ -234,7 +203,6 @@ DeepSeekSession? _read(String id, ArchiveFile entry) {
     final chain = <int>{};
     int? at = start;
     while (at != null && !depths.containsKey(at)) {
-      // A chain that comes back to itself is cut there: its last link is a root.
       if (!chain.add(at)) {
         parents[chain.last] = null;
         at = null;
@@ -276,8 +244,6 @@ DeepSeekSession? _read(String id, ArchiveFile entry) {
           status: kept[id]!.status,
         ),
     ],
-    // A known selection can have no retained ancestor. Keep its path empty
-    // even when another branch contains messages.
     currentId: current is int ? current : (needsFallback && order.isNotEmpty ? order.last : null),
   );
 }

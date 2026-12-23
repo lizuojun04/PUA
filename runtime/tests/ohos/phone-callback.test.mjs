@@ -18,7 +18,6 @@ const proof = 'a'.repeat(64);
 const ok = (effect = 'opened_ui', evidence = effect) => ({ status: 'succeeded', effect, evidence,
   dispatched: true, code: 'ok', message: '系统已接受本次动作。' });
 
-// This is an explicit native-seam unit fixture, not a target-device or real-DSO claim.
 function fixture(t) {
   const state = { available: true, engineId: 'unit-engine', bridgeGeneration: 1, foreground: true,
     nowMs: 1000, ownerHash: createHash('sha256').update(proof).digest('hex') };
@@ -213,7 +212,6 @@ test('the real ToolRuntime rejects bad schemas and unsupported actions with isEr
   assert.equal(f.counts().claims, 0);
 });
 
-// The engine's own ApprovalService and session log; only the answerer is a stand-in.
 async function approvalFixture(t, policy, { auto = false } = {}) {
   const f = fixture(t), ctx = new Context();
   await installMemorySessions(ctx, load);
@@ -317,7 +315,6 @@ test('real ToolRuntime records uncertain cancellation as an error with its effec
   assert.equal(JSON.parse(result.error.message).status, 'unknown'); f.native.finish();
 });
 
-// System reminder acceptance is distinct from presenting an Activity/UI.
 test('public queue accepts reminder_scheduled only for dispatched alarm and timer',async t=>{
  for(const kind of ['alarm','timer']){
   const f=fixture(t),p=f.enqueue('mcp__phone__intent',{kind}),lease=f.claim();assert(f.native.consume(lease));f.native.finish();

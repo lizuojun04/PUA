@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.selfcheck
 
-/** Fixed C2 pixels, shared by the real Target drawing and the borrowed Bitmap verifier. */
 internal object TargetFramePattern {
     const val GRID_COLUMNS = 20
     const val GRID_ROWS = 8
@@ -15,7 +14,6 @@ internal object TargetFramePattern {
     fun cellLeft(column: Int, width: Int): Int = (column.toLong() * width / GRID_COLUMNS).toInt()
     fun cellTop(row: Int, height: Int): Int = (row.toLong() * height / GRID_ROWS).toInt()
 
-    /** 24 asymmetric format bits, all 128 UUID bits, then eight phase bits. No OCR or hash. */
     fun colorAt(run: String, phase: Int, column: Int, row: Int): Int {
         require(phase in 0..4 && column in 0 until GRID_COLUMNS && row in 0 until GRID_ROWS)
         val index = row * GRID_COLUMNS + column
@@ -34,7 +32,6 @@ internal object TargetFramePattern {
         return if (bit == 0) DARK else LIGHT
     }
 
-    /** pixelAt coordinates are relative to the exact tree ROI, never free request coordinates. */
     fun matches(run: String, expectedPhase: Int, width: Int, height: Int, pixelAt: (Int, Int) -> Int): Boolean {
         if (!TargetContract.validRun(run) || expectedPhase !in 1..4 ||
             width < GRID_COLUMNS * MIN_CELL_PX || height < GRID_ROWS * MIN_CELL_PX) return false

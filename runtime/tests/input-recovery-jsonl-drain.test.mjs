@@ -1,5 +1,3 @@
-// Exercise the actual JSONL live writer. A flush which joins a completed drain
-// must include an input appended before that flush, even in the same JS job.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture, message, events } from './fixtures/input-recovery-runtime.mjs';

@@ -1,48 +1,4 @@
 #!/usr/bin/env bash
-# Really compiles the ArkTS of app/ohos on Linux with public tools, no Huawei login:
-# hvigor -> restool -> ets-loader in strict ArkTS mode -> es2abc -> unsigned HAP.
-#
-#   tooling/ohos/check-arkts.sh --sdk <OpenHarmony SDK dir> [options]
-#
-#   --sdk DIR     holds ets/ js/ native/ toolchains/ of API 26 (or $OHOS_SDK)
-#   --work DIR    scratch dir, about 500 MB (default ~/.cache/dsh-ohos-arkts-check)
-#   --source DIR  the ohos project to check (default app/ohos of this checkout)
-#   --debug       debug embedding and buildMode (default release, as build-hap.sh)
-#   --with-forks  also compile the plugin forks of pubspec_overrides.ohos.yaml
-#   --hms-stubs   NONOFFICIAL minimal declarations; HMS remains uncompiled
-#   --distribution debug|device|store  permissions for that build (hap-distribution.py); store is what's in the repo
-#   --werror      warnings in the project's own files also fail the check
-#   --clean       delete --work first, downloads included
-#
-# Packaging everything but the signature, with the forks and in release mode:
-#
-#   --full            keep externalNativeOptions and build the whole unsigned HAP
-#   --aot DIR         app.so and flutter_assets: the ohos-aot-<sha> Actions artifact
-#   --native DIR      libnode.so, libdsh_flock.so, libdsh_require_builtin.so
-#                     (runtime/ohos/native/build-hap-libs.py), optionally libdsh_linux.so,
-#                     libdsh_workspace_grants.so and libdsh_image_codec.so (runtime/ohos/image),
-#                     and an OH build of every native asset the AOT
-#                     carries (libsqlite3.so: runtime/ohos/native/build-sqlite.py)
-#   --runtime ZIP     dsh-runtime-rawfile.zip, one Stored dsh-runtime/runtime.zip
-#                     (runtime/ohos/package/compose-runtime.py)
-#   --node-headers D  Node 24.22.1 src/ or include/node, for CMakeLists.txt's N-API gate
-#
-# Then tooling/ohos/audit-hap.py lists the HAP against those inputs.
-#
-# Needs curl, python3, tar, node and java (JAVA_HOME or PATH; $NODE overrides node).
-# Exit: 0 clean, 1 diagnostics or a failed build, 2 bad input or environment.
-# Writes <work>/diagnostics.txt, <work>/hvigor.log and the unsigned HAP.
-#
-# It works on a temporary copy, never on the source. What the copy changes:
-# - runtimeOS OpenHarmony: the HarmonyOS SDK is behind a login (app/ohos/README.md says
-#   what that costs); this needs compileSdkVersion, modelVersion 6.0.0 and deviceTypes
-#   "default" too
-# - no externalNativeOptions unless --full: the native libs have their own build, so
-#   `libdsh_host.so` is checked against its .d.ts and the HAP doesn't run
-# - no flutter-hvigor-plugin and no Dart: oh_modules is laid out by hand (ohpm isn't
-#   public) and GeneratedPluginRegistrant.ets is written here
-# - in release, the embedding is prepare-pasteboard.py's output, as in build-hap.sh;
-#   the debug embedding has no pinned fixes and stays upstream, with a note on stderr
 set -euo pipefail
 
 HVIGOR_VERSION=6.26.9
@@ -122,7 +78,6 @@ if [ "$FULL" = 1 ]; then
       "$NATIVE/libdsh_flock.so" "$NATIVE/libdsh_require_builtin.so" "$NODE_HEADERS/node_api.h"; do
     [ -f "$file" ] || die "$file is missing"
   done
-  # Dart hooks built the AOT's native assets for another libc; each needs its OH build here.
   python3 -I -B "$REPO/tooling/ohos/native_assets.py" --aot "$AOT" --native "$NATIVE" >/dev/null ||
     die "--native lacks an OH build of the AOT's native assets (see above)"
 fi
@@ -130,17 +85,14 @@ fi
 [ "$CLEAN" = 0 ] || rm -rf "$WORK"
 mkdir -p "$WORK/dl"
 WORK="$(cd "$WORK" && pwd)"
-# Clear stale success metadata before any preparation or build.
 rm -f "$WORK/diagnostics.txt" "$WORK/hvigor.log" "$WORK/hms-stubs.json" "$WORK/build-identity.json" "$WORK/diagnostic-source-paths.json"
 
-# Downloads are checked against the pins on every run, cached or not.
-fetch() { # url file algorithm hash
+fetch() {
   [ -f "$WORK/dl/$2" ] || { curl -fsSL --retry 2 -o "$WORK/dl/$2.part" "$1" && mv "$WORK/dl/$2.part" "$WORK/dl/$2"; } ||
     die "download failed: $1"
   echo "$4  $WORK/dl/$2" | "$3sum" -c --status || die "$2 doesn't match its pinned hash"
 }
 
-# --- hvigor: unpacked by hand so that no npm config or install script is involved.
 TOOLS="$WORK/tools/$HVIGOR_VERSION"
 fetch "$HVIGOR_REGISTRY/@ohos/hvigor/-/@ohos/hvigor-$HVIGOR_VERSION.tgz" "hvigor-$HVIGOR_VERSION.tgz" sha512 "$HVIGOR_SHA512"
 fetch "$HVIGOR_REGISTRY/@ohos/hvigor-ohos-plugin/-/@ohos/hvigor-ohos-plugin-$HVIGOR_VERSION.tgz" \
@@ -152,7 +104,6 @@ for pkg in hvigor hvigor-ohos-plugin; do
   fi
 done
 
-# --- embedding: flutter_ohos and libflutter.so, published by oh-flutter without a login.
 if [ "$MODE" = debug ]; then ZIP=ohos-arm64-artifacts.zip; SUM="$EMBEDDING_DEBUG_SHA256"
 else ZIP=ohos-arm64-release-artifacts.zip; SUM="$EMBEDDING_RELEASE_SHA256"; fi
 fetch "$EMBEDDING_BASE/$ZIP" "$ZIP" sha256 "$SUM"
@@ -163,7 +114,6 @@ if [ ! -f "$HAR/flutter/package/oh-package.json5" ]; then
   tar -xzf "$HAR/flutter_embedding_$MODE.har" -C "$HAR/flutter"
   tar -xzf "$HAR/arm64_v8a_$MODE.har" -C "$HAR/native"
 fi
-# Release compiles the prepared embedding; the upstream HAR above stays untouched.
 EMBEDDING_HAR="$HAR/flutter_embedding_$MODE.har"
 EMBEDDING_PACKAGE="$HAR/flutter/package"
 if [ "$MODE" = release ]; then
@@ -180,7 +130,6 @@ else
   echo "check-arkts: debug embedding: no pinned fixes, paste and haptics stay upstream" >&2
 fi
 
-# --- SDK: normal checks use symlinks; HMS checks use a private prepared ETS copy.
 if [ "$HMS_STUBS" = 1 ]; then
   SDK_ROOT="$(python3 -I "$REPO/tooling/ohos/hms-stubs/prepare-sdk.py"     "$SDK" "$WORK" "$REPO/tooling/ohos/hms-stubs")"
   echo "check-arkts: UNCOMPILED_HMS — 非官方，只为检查调用方逻辑；原 SDK 未修改" >&2
@@ -193,7 +142,6 @@ else
   sed 's/"Ets"/"Previewer"/; s/"path": "ets"/"path": "previewer"/' "$SDK/ets/oh-uni-package.json"     > "$SDK_ROOT/26.0.0/previewer/oh-uni-package.json"
 fi
 
-# --- the copy. Every run has a unique source/output tree, also in full mode.
 RUN_ROOT="$(mktemp -d "$WORK/check-XXXXXXXX")"
 echo "check-arkts: run-root $RUN_ROOT"
 if [ "$HMS_STUBS" = 1 ]; then cp "$WORK/hms-stubs.json" "$RUN_ROOT/hms-stubs.json"; fi
@@ -213,8 +161,6 @@ ln -s "$TOOLS/node_modules" "$PROJECT/node_modules"
 ln -s "$TOOLS/node_modules" "$FORK_ROOT/node_modules"
 echo "sdk.dir=$SDK_ROOT" > "$PROJECT/local.properties"
 
-# <override key> <module name> <ohos dir in the repo> <plugin class>. URL and tag come
-# from pubspec_overrides.ohos.yaml, so a bumped tag can't drift away from this check.
 FORK_TABLE='file_picker file_picker ohos FilePickerPlugin
 flutter_secure_storage flutter_secure_storage_ohos flutter_secure_storage_ohos/ohos FlutterSecureStorageOhosPlugin
 image_picker image_picker_ohos packages/image_picker/image_picker_ohos/ohos ImagePickerPlugin
@@ -245,7 +191,6 @@ print(re.search(r"url: (\S+)", block).group(1), re.search(r"ref: (\S+)", block).
     fork_source="$clone/$dir"
     case " $PATCHED_FORKS " in
       *" $name "*)
-        # The input pin covers the complete Dart/native package, not only ohos/.
         git -C "$clone" sparse-checkout add "$(dirname "$dir")"
         prepared_fork="$RUN_ROOT/prepared-forks/$name"
         python3 -I -B "$REPO/tooling/ohos/prepare-forks.py" --package "$name" \
@@ -358,7 +303,6 @@ if [ -n "$DISTRIBUTION" ]; then
     --input "$PROJECT/entry/src/main/module.json5" --output "$PROJECT/entry/src/main/module.json5"
 fi
 
-# --- the rest of the HAP, where flutter-hvigor-plugin's FlutterTask and flutter_tools put it.
 if [ "$FULL" = 1 ]; then
   ENTRY="$PROJECT/entry"
   RAWFILE="$ENTRY/src/main/resources/rawfile"
@@ -366,20 +310,16 @@ if [ "$FULL" = 1 ]; then
   mkdir -p "$RAWFILE" "$LIBS"
   cp -a "$AOT/flutter_assets" "$RAWFILE/flutter_assets"
   cp "$AOT/arm64-v8a/app.so" "$LIBS/libapp.so"
-  # Never the AOT's own native assets: their OH builds, by the same name, from --native.
   python3 -I -B "$REPO/tooling/ohos/native_assets.py" --aot "$AOT" --native "$NATIVE" --copy-to "$LIBS"
-  # FlutterLoader reads these from rawfile; copyConfigsFile moves them there.
   for config in buildinfo.json5 framesconfig.json; do
     if [ -f "$ENTRY/src/main/resources/base/profile/$config" ]; then
       mv "$ENTRY/src/main/resources/base/profile/$config" "$RAWFILE/$config"
     fi
   done
-  # libdsh_host.so is hvigor's to build; libc++_shared.so is its to add.
   cp "$NATIVE/libnode.so" "$NATIVE/libdsh_flock.so" "$NATIVE/libdsh_require_builtin.so" "$LIBS/"
   for optional in libdsh_linux.so libdsh_workspace_grants.so libdsh_image_codec.so; do
     if [ -f "$NATIVE/$optional" ]; then cp "$NATIVE/$optional" "$LIBS/"; fi
   done
-  # The transport contains exactly one Stored asset; never expand its members.
   python3 -I - "$RUNTIME" "$RAWFILE" <<'PY_RUNTIME_ARCHIVE'
 import pathlib, sys, zipfile
 transport, rawfile = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
@@ -391,7 +331,6 @@ with zipfile.ZipFile(transport) as bundle:
         sys.exit("check-arkts: runtime input must contain one unencrypted Stored dsh-runtime/runtime.zip")
     bundle.extract(entries[0], rawfile)
 PY_RUNTIME_ARCHIVE
-  # The plugin takes the version from pubspec.yaml through local.properties.
   python3 -I - "$REPO/app/pubspec.yaml" "$PROJECT/AppScope/app.json5" <<'PY'
 import re, sys
 name, code = re.search(r"^version: *([^+\s]+)\+(\d+)", open(sys.argv[1]).read(), re.M).groups()
@@ -404,8 +343,6 @@ open(sys.argv[2], "w").write(text)
 PY
 fi
 
-# Capture the exact copied code, including native declarations. The only ETS
-# rewrite performed by this checker is the explicit generated plugin registry.
 python3 -I - "$SOURCE" "$PROJECT" <<'PY_INPUT'
 import hashlib, json, pathlib, sys
 source, project = map(pathlib.Path, sys.argv[1:])
@@ -423,7 +360,6 @@ for path in sorted((source / "entry/src/main").rglob("*")):
 (project / "check-inputs.json").write_text(json.dumps(files, indent=2) + "\n")
 PY_INPUT
 
-# --- the build
 LOG="$RUN_ROOT/hvigor.log"
 echo "check-arkts: hvigor $HVIGOR_VERSION, SDK $version, embedding $EMBEDDING_VERSION ($MODE), forks: $FORKS, NONOFFICIAL HMS stubs: $HMS_STUBS"
 rc=0
@@ -479,7 +415,6 @@ if not result["verified"]:
     print("check-arkts: source or HAP identity mismatch; see " + str(work / "build-identity.json"), file=sys.stderr)
 sys.exit(0 if result["verified"] else 1)
 PY_IDENTITY
-# The three settled exits of PasteboardUtils, in the bytecode that was packaged: resolve('').
 if [ "$MODE" = release ] && [ -f "$ABC_TEXT" ]; then
   python3 -I - "$ABC_TEXT" <<'PY_PASTEBOARD' || IDENTITY_RC=$?
 import re, sys
@@ -490,7 +425,6 @@ if settled != 3:
     sys.exit(f"check-arkts: PasteboardUtils has {settled} resolve('') exits in the HAP's bytecode, not the prepared 3")
 print("check-arkts: bytecode: PasteboardUtils settles its 3 exits with resolve('')")
 PY_PASTEBOARD
-  # Every haptic in the bytecode that was packaged goes through a preset, with no duration of its own.
   python3 -I - "$ABC_TEXT" <<'PY_HAPTICS' || IDENTITY_RC=$?
 import collections, re, sys
 text = open(sys.argv[1], errors="replace").read()
@@ -513,7 +447,6 @@ print(f"check-arkts: bytecode: haptics play presets {sorted(rows)}, timed only w
 PY_HAPTICS
 fi
 
-# --- diagnostics: every one, grouped by file; a file that never reached the bytecode counts.
 status=0
 python3 -I - "$LOG" "$PROJECT" "$RUN_ROOT" "$rc" "$HAP" "$ABC_TEXT" "$WERROR" "hvigor $HVIGOR_VERSION; SDK $version; embedding $EMBEDDING_VERSION ($MODE); forks $FORKS; full $FULL; NONOFFICIAL HMS stubs $HMS_STUBS" "$IDENTITY_RC" <<'PY' || status=$?
 import collections, json, os, re, sys, zipfile
@@ -617,7 +550,6 @@ if [ "$FULL" = 1 ] && [ -f "$HAP" ]; then
   python3 -I -B "$REPO/tooling/ohos/audit-hap.py" --hap "$HAP" --sdk "$SDK" --aot "$AOT" --native "$NATIVE" \
     --runtime "$RUNTIME" --node-headers "$NODE_HEADERS" --report "$RUN_ROOT/hap-audit.json" || status=1
 fi
-# Stable paths remain convenience copies; the unique run directory is authoritative.
 for file in hvigor.log diagnostics.txt build-identity.json diagnostic-source-paths.json hms-stubs.json hap-audit.json; do
   if [ -f "$RUN_ROOT/$file" ]; then cp "$RUN_ROOT/$file" "$WORK/$file"; fi
 done

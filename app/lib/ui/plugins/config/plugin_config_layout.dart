@@ -1,12 +1,3 @@
-// How a plugin's configuration page orders its fields (pure, so the choices
-// are unit-tested on their own): what a person comes for first — what must be
-// filled in, keys, switches and choices, what the plugin tunes live — then
-// the rest in the plugin's own order, and the plumbing (timeouts, limits,
-// paths, endpoints with a working default) folded under 「高级」 once a form
-// is long — unless the schema folds groups of its own, whose layout stands.
-// A search over titles, descriptions, keys and choices shows every match,
-// folded or not.
-
 import 'dart:ui' show Locale;
 
 import '../../../l10n/l10n.dart';
@@ -15,15 +6,11 @@ import '../../../state/plugin_config/plugin_config_api.dart';
 import '../../engine_settings/schema_fields.dart';
 import '../../engine_settings/schema_form.dart' show SchemaFieldSpec, SchemaFormSection, schemaSections;
 
-/// Where a field sits on the page.
 enum ConfigTier {
-  /// First in its group.
   primary,
 
-  /// In the plugin's own order.
   regular,
 
-  /// Under 「高级」 on a long form.
   advanced,
 }
 
@@ -40,7 +27,6 @@ bool _hasWorkingDefault(SchemaNode node) {
   return node.meta.hasDefault && node.meta.defaultValue != null;
 }
 
-/// The tier of field [key].
 ConfigTier configTierOf(String key, SchemaNode node, {bool live = false}) {
   final kind = kindOf(node);
   final meta = node.effective.meta;
@@ -56,13 +42,9 @@ ConfigTier configTierOf(String key, SchemaNode node, {bool live = false}) {
   return ConfigTier.regular;
 }
 
-/// A form folds its plumbing once it has this many fields, at least
-/// [_minFolded] of them plumbing and something else left in view.
 const _foldFrom = 7;
 const _minFolded = 3;
 
-/// The schema folds groups of its own (`.collapse()`): its author laid the
-/// form out, so the page adds no folding of its own.
 bool declaresCollapse(SchemaNode root) {
   final seen = <SchemaNode>{};
   bool walk(SchemaNode source, int depth) {
@@ -75,7 +57,6 @@ bool declaresCollapse(SchemaNode root) {
   return walk(root, 0);
 }
 
-/// The page's fields, in order.
 class PluginConfigLayout {
   const PluginConfigLayout({
     required this.sections,
@@ -84,16 +65,12 @@ class PluginConfigLayout {
     this.authored = false,
   });
 
-  /// What shows, groups in schema order, each group's fields by tier.
   final List<SchemaFormSection> sections;
 
-  /// Under 「高级」, by the group they came from.
   final List<SchemaFormSection> advanced;
 
-  /// Fields the form draws (a search counts them all).
   final int fieldCount;
 
-  /// The schema folds its own groups ([declaresCollapse]).
   final bool authored;
 
   int get advancedCount => advanced.fold(0, (n, s) => n + s.fields.length);
@@ -101,7 +78,6 @@ class PluginConfigLayout {
   bool get isEmpty => sections.every((s) => s.fields.isEmpty) && advanced.isEmpty;
 }
 
-/// What a field is found by: title, description, key, path and choices.
 String configSearchText(SchemaFieldSpec field, SchemaNode node) {
   final copy = field.copy;
   return [
@@ -115,8 +91,6 @@ String configSearchText(SchemaFieldSpec field, SchemaNode node) {
   ].join('\n').toLowerCase();
 }
 
-/// [form] laid out for its page; with a [query], only the fields it matches
-/// (nothing folded).
 PluginConfigLayout pluginConfigLayout(
   PluginConfigForm form, {
   Map<String, FieldCopy> copy = const {},
@@ -190,13 +164,6 @@ PluginConfigLayout pluginConfigLayout(
   );
 }
 
-/// [pluginConfigLayout], worked out once per schema: the page asks on every
-/// build and every keystroke of its search, the lists that offer the page
-/// ([hasPluginConfig]) on each of theirs. A layout reads only the form's
-/// schema, namespace and liveness, [copy], [query] and the language, so a
-/// form that is the same schema with other values (a live write, a refresh
-/// that brought the same schema) keeps it. One search is kept beside the
-/// unfiltered layout.
 PluginConfigLayout cachedPluginConfigLayout(
   PluginConfigForm form, {
   Map<String, FieldCopy> copy = const {},
@@ -213,5 +180,4 @@ final _layouts = Expando<Map<(String, bool, Map<String, FieldCopy>, String, Loca
   'pluginConfigLayout',
 );
 
-/// The title of the folded group.
 String get advancedGroupTitle => appL10n.pluginConfigAdvanced;

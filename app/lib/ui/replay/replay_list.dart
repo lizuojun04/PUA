@@ -1,18 +1,9 @@
-// The replay's message list. Rows come from the chat's own derivation
-// (chat_rows.dart `deriveRows`) and are drawn by the chat's row widgets, so a
-// replayed conversation looks like the conversation did; only what can't be
-// done here (approve, answer, branch, rate, open a subagent) is left out.
-//
-// The spacing rules and the row → widget mapping mirror ChatList
-// (chat_list.dart `_gapBefore`, `_rowWidget`); keep the two in step.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/app_notes.dart';
 import '../../state/settings_state.dart';
-import '../chat/agent/agent_mark.dart';
 import '../chat/chat_rows.dart';
 import '../chat/dsh_ui/dsh_ui.dart';
 import '../chat/widgets/assistant_message.dart';
@@ -20,7 +11,6 @@ import '../chat/widgets/attachments.dart';
 import '../chat/widgets/change_card.dart';
 import '../chat/widgets/command_row.dart';
 import '../chat/widgets/notice_row.dart';
-import '../chat/widgets/peer_message.dart';
 import '../chat/widgets/stream_motion.dart';
 import '../chat/widgets/tool_row.dart';
 import '../chat/widgets/turn_footnote.dart';
@@ -30,8 +20,6 @@ import '../common/bleed.dart';
 import '../theme/theme.dart';
 import 'replay_frame.dart';
 
-/// Session id the replay's pictures are read under (see ReplayPage's
-/// `sessionImageProvider` override).
 const replaySessionId = 'replay';
 
 class ReplayList extends ConsumerStatefulWidget {
@@ -47,17 +35,12 @@ class ReplayList extends ConsumerStatefulWidget {
 
   final ReplayFrame frame;
 
-  /// The header's height (status bar included).
   final double topInset;
 
-  /// How far the bottom bar reaches up over the list.
   final double bottomInset;
 
-  /// The frame came from playing (new rows fade in, finished turns fold in
-  /// front of the reader), not from seeking.
   final bool live;
 
-  /// How far content has scrolled under the header (0..1).
   final ValueNotifier<double>? scrolledUnder;
   final ScrollController? controller;
 
@@ -68,7 +51,6 @@ class ReplayList extends ConsumerStatefulWidget {
 class _ReplayListState extends ConsumerState<ReplayList> {
   late final ScrollController _scroll = widget.controller ?? ScrollController();
 
-  /// Following the newest row (the reader hasn't scrolled up).
   bool _pinned = true;
   late final _physics = _FollowPhysics(() => _pinned);
 
@@ -105,8 +87,6 @@ class _ReplayListState extends ConsumerState<ReplayList> {
           _ => true,
         };
         if (animate) _fresh[row.key] = order++;
-        // A turn that finished in front of the reader: shown open, then
-        // folded (as the chat does).
         if (row is TurnProcessRow && _running.contains(row.trace.startSeq)) _settling.add(row.key);
       }
     } else {
@@ -114,7 +94,6 @@ class _ReplayListState extends ConsumerState<ReplayList> {
       _settling.clear();
     }
     _rows = rows;
-    // The first row wins, as in the delegate's original indexWhere lookup.
     _rowIndices = {for (var i = rows.length - 1; i >= 0; i--) rows[i].key: i};
     _running = running;
   }
@@ -132,7 +111,6 @@ class _ReplayListState extends ConsumerState<ReplayList> {
     return false;
   }
 
-  /// Back to the newest row (after a seek, or 「全文」).
   void _followAfterFrame() {
     if (!_pinned) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -145,7 +123,6 @@ class _ReplayListState extends ConsumerState<ReplayList> {
   @override
   void didUpdateWidget(ReplayList old) {
     super.didUpdateWidget(old);
-    // A jump back to the start reads from the top again.
     if (!widget.live && widget.frame.visible < old.frame.visible) _pinned = true;
   }
 
@@ -226,7 +203,6 @@ class _ReplayListState extends ConsumerState<ReplayList> {
       ),
       ToolCallRow(:final item, :final card) => ToolRow(item: item, card: card, onRespond: _noRespond),
       ToolGroupRow(:final tools, :final live) => ToolGroup(tools: tools, live: live, onRespond: _noRespond),
-      final PeerTalkRow row => PeerTalk(row: row, self: AgentMark.dshId),
       final TurnProcessRow row => TurnProcess(
         row: row,
         settle: _settling.remove(row.key),
@@ -241,12 +217,10 @@ class _ReplayListState extends ConsumerState<ReplayList> {
   }
 }
 
-/// ChatList's spacing: 24 between turns, 8 within one, 0 between process
-/// lines, 12 before cards, 4 before a footnote.
 double replayGapBefore(ChatRow row, ChatRow? previous) {
   bool isUser(ChatRow? r) => r is UserRow || r is PendingRow;
   bool isProcess(ChatRow? r) => switch (r) {
-    ToolCallRow() || ToolGroupRow() || PeerTalkRow() || CommandNoticeRow() => true,
+    ToolCallRow() || ToolGroupRow() || CommandNoticeRow() => true,
     AssistantRow(:final item) => item.text.trim().isEmpty && item.reasoning.trim().isNotEmpty,
     NoticeRowData(:final item) => item.kind != 'error',
     _ => false,
@@ -261,8 +235,6 @@ double replayGapBefore(ChatRow row, ChatRow? previous) {
   return AppSpace.sm;
 }
 
-/// Keeps the newest row in view while it grows, in the same layout pass (no
-/// frame where it hides under the bottom bar).
 class _FollowPhysics extends ScrollPhysics {
   const _FollowPhysics(this.follows, {super.parent});
 

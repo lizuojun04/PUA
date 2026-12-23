@@ -1,14 +1,3 @@
-/// Folds an external agent session's events (dsh-TUI's `AgentEvent`
-/// vocabulary, as the bridge relays them) into what a DSH conversation
-/// renders from: [ChatItem]s whose tools use DSH's names and arguments (so a
-/// Claude `Bash`, a Codex `shell` and an ACP `execute` all draw as DSH's
-/// command card), [TurnTrace]s for folding and footnotes, approvals and
-/// questions in DSH's request types, plus what only these agents have:
-/// subagent lanes, background tasks, compaction, goals, rate limits, cost.
-///
-/// Feed the attach snapshot to [AgentTranscript.reset] and every later batch
-/// to [AgentTranscript.apply]. Durable facts replace the streamed draft of
-/// the same attempt, so a replay and the live stream converge.
 library;
 
 import 'dart:convert';
@@ -17,7 +6,6 @@ import 'json.dart';
 import 'models.dart';
 import 'transcript.dart';
 
-/// A subagent's lane: its own transcript under the tool call that started it.
 class AgentLane {
   AgentLane(this.callId);
 
@@ -25,17 +13,14 @@ class AgentLane {
   final transcript = AgentTranscript(lane: true);
   String? agentId;
 
-  /// The subagent that sent this one out; null when the main agent did.
   String? parentAgentId;
 
-  /// How deep it was sent from: 1 by the main agent, 2 by one of its subagents.
   int depth = 1;
   String description = '';
   String? kind;
   String? model;
   bool background = false;
 
-  /// `running` / `completed` / `failed` / `cancelled` / `unknown`.
   String status = 'running';
   String? summary;
   String? lastTool;
@@ -44,26 +29,20 @@ class AgentLane {
   int? durationMs;
 }
 
-/// A message one agent sent another (Claude's SendMessage), as far as the
-/// sender's side shows it.
 class AgentRelay {
   AgentRelay(this.id);
 
   final String id;
 
-  /// An agent id, `user`, or null when only the lane is known.
   String? from;
 
-  /// An agent id, or the name it was addressed by.
   String? to;
   String text = '';
 
-  /// `sending` / `delivered` / `failed` / `unknown`, as the backend names it.
   String state = 'unknown';
   DateTime? time;
 }
 
-/// A plan the agent put up for approval; [open] while it still waits.
 class AgentPlan {
   AgentPlan(this.id, this.text, this.time);
 
@@ -73,7 +52,6 @@ class AgentPlan {
   bool open = true;
 }
 
-/// A background job (a shell left running, a monitor, a workflow).
 class AgentTask {
   AgentTask(this.id);
 
@@ -82,7 +60,6 @@ class AgentTask {
   String description = '';
   String? command;
 
-  /// `pending` / `running` / `completed` / `failed` / `stopped`.
   String status = 'running';
   String? progress;
   String? error;
@@ -95,7 +72,6 @@ class AgentTask {
   bool get live => status == 'running' || status == 'pending';
 }
 
-/// One context compaction, placed where it happened.
 class AgentCompaction {
   AgentCompaction(this.seq, {required this.trigger});
 
@@ -109,7 +85,6 @@ class AgentCompaction {
   int? postTokens;
 }
 
-/// A slash command's printed answer (`/diff`, `/usage`, `!cmd`).
 class AgentCommandOutput {
   const AgentCommandOutput({required this.seq, required this.label, required this.text});
 
@@ -118,8 +93,6 @@ class AgentCommandOutput {
   final String text;
 }
 
-/// A message waiting for the running turn (`steer`: told at the next step;
-/// `followup`: after this turn). [dropped]: the backend let it go unsent.
 class AgentQueued {
   const AgentQueued({required this.id, required this.text, required this.placement, this.dropped = false});
 
@@ -141,7 +114,6 @@ class AgentGoal {
 
   final String objective;
 
-  /// `active` / `paused` / `blocked` / `complete`.
   final String phase;
   final int? tokensUsed;
   final int? tokenBudget;
@@ -152,15 +124,12 @@ class AgentGoal {
 class AgentRateWindow {
   const AgentRateWindow({required this.name, required this.utilization, this.resetsAt});
 
-  /// `five_hour`, `seven_day`, `seven_day_opus`…
   final String name;
 
-  /// 0..1.
   final double utilization;
   final DateTime? resetsAt;
 }
 
-/// An image the agent's events carry; the bridge serves its bytes.
 class AgentImage {
   const AgentImage({required this.id, this.width, this.height, this.mediaType, this.name});
 
@@ -184,7 +153,6 @@ class AgentImage {
   final String? name;
 }
 
-/// A transient line the screen shows once (a retry, a reconnect).
 class AgentToast {
   const AgentToast(this.id, this.text);
 
@@ -195,11 +163,8 @@ class AgentToast {
 class AgentTranscript {
   AgentTranscript({this.lane = false});
 
-  /// A subagent's transcript: its events all carry the lane's call id.
   final bool lane;
 
-  /// Backend seqs are spread this far apart so rows the transcript adds
-  /// itself (notices, compactions, turn bounds) fit between them in order.
   static const _gap = 1024;
 
   final _order = <String>[];
@@ -226,7 +191,6 @@ class AgentTranscript {
   var _toastId = 0;
   int? _openTurn;
 
-  /// `idle` / `running` / `requires-action` / `disposed`.
   String status = 'idle';
   String? model;
   String? title;
@@ -236,8 +200,6 @@ class AgentTranscript {
   String? cwd;
   String? backendVersion;
   List<({String content, String status})> todos = const [];
-  // A plan can outlive its turn (e.g. waiting for a QR scan). Keep it
-  // for Progress, but do not advertise it as the next turn's live work.
   int? _todoTurn;
   List<({String content, String status})> get activeTodos => running && _todoTurn == _openTurn ? todos : const [];
 
@@ -246,10 +208,8 @@ class AgentTranscript {
   AgentGoal? goal;
   List<AgentRateWindow> rateLimits = const [];
 
-  /// Claude reports the session's running total; others leave it null.
   ({double amount, String currency})? cost;
 
-  /// Bumped when the command list changed: the screen reads it again.
   int commandsRevision = 0;
 
   List<ChatItem> get items => [for (final key in _order) _items[key]!];
@@ -263,11 +223,8 @@ class AgentTranscript {
   ];
   List<AgentRelay> get relays => _relays.values.toList(growable: false);
 
-  /// The plans put up for approval, oldest first.
   List<AgentPlan> get plans => _plans.values.toList(growable: false);
 
-  /// The subagents as a tree, each after the one that sent it out, with how
-  /// far to indent it. One whose sender is not listed sits at the top.
   List<({AgentLane lane, int indent})> get laneTree {
     final byAgent = {for (final lane in _lanes.values) ?lane.agentId: lane};
     final children = <AgentLane?, List<AgentLane>>{};
@@ -292,10 +249,8 @@ class AgentTranscript {
   List<AgentQueued> get queued => _queued;
   AgentCompaction? get compacting => _compactions.lastOrNull?.done == false ? _compactions.last : null;
 
-  /// Images of a row (by [ChatItem.key]): a user message's, a reply's, a tool result's.
   List<AgentImage> imagesOf(String key) => _images[key] ?? const [];
 
-  /// Transient lines not yet shown, handed over once.
   List<AgentToast> takeToasts() {
     final out = List.of(_toasts);
     _toasts.clear();
@@ -304,11 +259,8 @@ class AgentTranscript {
 
   bool get running => status == 'running' || status == 'requires-action';
 
-  /// Whether the backend has taken this input (by its client message id): as
-  /// a user message, or claimed without one (Codex's local `/diff`, `/usage`).
   bool recorded(String clientMessageId) => _userIds.contains(clientMessageId) || _claimed.contains(clientMessageId);
 
-  /// Another session (or the same one read again): nothing carries over.
   void reset(List<JsonMap> events) {
     _clear();
     status = 'idle';
@@ -351,7 +303,6 @@ class AgentTranscript {
 
   void apply(List<JsonMap> events) {
     for (final event in events) {
-      // A subagent's own lifecycle names its lane: the owner keeps it.
       final lifecycle = asString(event['type'])?.startsWith('subagent.') ?? false;
       final parent = lane || lifecycle ? null : asString(event['parentCallId']);
       if (parent != null) {
@@ -364,7 +315,6 @@ class AgentTranscript {
 
   AgentLane _lane(String callId) => _lanes.putIfAbsent(callId, () => AgentLane(callId));
 
-  // ── positions ─────────────────────────────────────────────────────────────
 
   int _at(Object? seq) {
     final backend = asInt(seq);
@@ -401,7 +351,6 @@ class AgentTranscript {
 
   DateTime _time(JsonMap event) => asEpochMs(event['time']) ?? DateTime.now();
 
-  // ── events ────────────────────────────────────────────────────────────────
 
   void _apply(JsonMap event) {
     switch (asString(event['type'])) {
@@ -465,8 +414,6 @@ class AgentTranscript {
         ];
         final waiting = {for (final item in items) item.id};
         _queued = [
-          // One the backend let go has left its list; it stays here, to be
-          // sent again, until the same words go out.
           for (final old in _queued)
             if (!waiting.contains(old.id) && (old.dropped || dropped.contains(old.id)))
               AgentQueued(id: old.id, text: old.text, placement: old.placement, dropped: true),
@@ -636,9 +583,7 @@ class AgentTranscript {
     }
   }
 
-  // ── turns ─────────────────────────────────────────────────────────────────
 
-  // Some backends close a turn without withdrawing its interactive requests.
   void clearRequests() {
     for (final id in _approvals.keys.toList()) {
       _apply({'type': 'permission.settled', 'requestId': id, 'outcome': 'cancelled'});
@@ -680,13 +625,11 @@ class AgentTranscript {
     turn?.close(++_cursor, _time(event), TurnEndReason(kind == 'aborted' ? 'interrupted' : kind, raw: reason));
   }
 
-  // ── messages ──────────────────────────────────────────────────────────────
 
   void _userMessage(JsonMap event) {
     final source = asString(event['source']) ?? 'user';
     final seq = _at(event['seq']);
     final text = asString(event['text']) ?? '';
-    // Words that were let go and have now gone out wait no longer.
     _queued.removeWhere((item) => item.dropped && item.text.trim() == text.trim());
     switch (source) {
       case 'injected' || 'goal' || 'notification':
@@ -702,7 +645,6 @@ class AgentTranscript {
     }
     final id = asString(event['id']) ?? '';
     _userIds.add(id);
-    // The prompt that opened the turn sits before it, not inside as a steer.
     final open = _open;
     if (open != null && !open.hasContent) open.startSeq = seq + 1;
     final images = [for (final image in asListOrEmpty(event['images'])) ?AgentImage.fromJson(image)];
@@ -776,7 +718,6 @@ class AgentTranscript {
         interrupted: event['interrupted'] == true,
         isCommentary: event['phase'] == 'commentary',
         usage: usage,
-        // A message that names no model (ACP) was written by the session's.
         model: model ?? this.model,
       ),
     );
@@ -785,7 +726,6 @@ class AgentTranscript {
     if (usage != null) _turnOf(event)?.span(seq: seq, time: _time(event), usage: usage, model: model ?? this.model);
   }
 
-  // ── tools ─────────────────────────────────────────────────────────────────
 
   void _streamingTool(String? callId, String? name, String? partial) {
     if (callId == null || name == null) return;
@@ -801,7 +741,6 @@ class AgentTranscript {
       ToolChatItem(
         callId: callId,
         name: normal.name,
-        // Half-written JSON stays as it is: DSH's card scrapes it.
         arguments: (normal.args?.isEmpty ?? true) ? (partial ?? '') : normal.encoded,
         status: ToolStatus.streaming,
       ),
@@ -834,10 +773,6 @@ class AgentTranscript {
         arguments: normal.encoded,
         status: pending != null ? ToolStatus.awaitingApproval : ToolStatus.running,
         seq: seq,
-        // No callSeq: the row keeps the key it had while its arguments
-        // streamed in (`t<callId>`), so the list sees the same call grow up
-        // instead of one call going and another coming. A call id is one
-        // row here already.
         pendingApproval: pending,
         meta: {...?normal.meta, if (normal.name == 'subagent' && normal.meta?['collab'] == null) 'subagentId': callId},
       ),
@@ -869,7 +804,6 @@ class AgentTranscript {
         approval: null,
       );
     });
-    // A subagent's call ends its lane even if its end event never came.
     final lane = callId == null ? null : _lanes[callId];
     if (lane != null && lane.status == 'running') lane.status = failed ? 'failed' : 'completed';
   }
@@ -880,8 +814,6 @@ class AgentTranscript {
     final raw = asString(failed ? event['errorText'] : event['text']) ?? asString(event['text']) ?? '';
     final meta = <String, Object?>{};
     final diffs = _diffs(view?['card'] == 'diff' ? view!['diffs'] : asMap(event['structured'])?['diffs']);
-    // An edit's own old/new strings are the snippet DSH shows; a whole-file
-    // result diff would draw the entire file.
     if (diffs.isNotEmpty && !(tool.name == 'edit' && _hasSnippet(tool.arguments))) {
       meta['diffs'] = [
         for (final d in diffs) {'oldText': ?d.oldText, 'newText': d.newText},
@@ -919,7 +851,6 @@ class AgentTranscript {
     if (tool is ToolChatItem) _put(key!, change(tool));
   }
 
-  // ── asks ──────────────────────────────────────────────────────────────────
 
   void _permission(JsonMap request) {
     final requestId = asString(request['requestId']) ?? '';
@@ -963,7 +894,6 @@ class AgentTranscript {
       ],
       raw: request,
     );
-    // A plan stays on record after its card is answered.
     final first = raw.firstOrNull;
     if (asMap(first?['intent'])?['kind'] == 'plan-review') {
       final text = asString(first?['detail']) ?? '';
@@ -973,7 +903,6 @@ class AgentTranscript {
     }
   }
 
-  /// A relay is told twice: when it is sent, then how it went.
   void _relay(JsonMap message) {
     final id = asString(message['messageId']) ?? '';
     if (id.isEmpty) return;
@@ -988,7 +917,6 @@ class AgentTranscript {
     relay.time ??= at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
   }
 
-  // ── subagents ─────────────────────────────────────────────────────────────
 
   AgentLane? _laneOfAgent(String? agentId) {
     if (agentId == null) return null;
@@ -997,7 +925,6 @@ class AgentTranscript {
 
   void _subagentStart(JsonMap event) {
     final agentId = asString(event['agentId']) ?? '';
-    // A second start on the same lane re-keys it (Claude: call id → task id).
     final callId = asString(event['parentCallId']) ?? _laneByAgent[agentId] ?? agentId;
     _lane(callId)
       ..agentId = agentId
@@ -1019,7 +946,6 @@ class AgentTranscript {
     lane.durationMs = asInt(map['durationMs']) ?? lane.durationMs;
   }
 
-  // ── helpers ───────────────────────────────────────────────────────────────
 
   static TokenUsage? _usage(Object? json) {
     final map = asMap(json);
@@ -1040,7 +966,6 @@ class AgentTranscript {
     return blocks.map(asMapOrEmpty).map((b) => asString(b['text']) ?? '').join();
   }
 
-  /// `cat -n`-style lines (`   12→text`, `12\ttext`) as DSH's read window.
   static List<Map<String, Object?>>? _numbered(String text) {
     final pattern = RegExp(r'^\s*(\d+)(?:→|\t)(.*)$');
     final lines = const LineSplitter().convert(text);
@@ -1078,8 +1003,6 @@ class AgentTranscript {
     return args?['old_string'] is String && args?['new_string'] is String;
   }
 
-  /// `{path, oldText, newText}` as given, or `{path, patch}` (Codex) turned
-  /// into one old/new block per hunk so DSH's diff view and counts work.
   static List<({String path, String? oldText, String newText})> _diffs(Object? json) {
     final out = <({String path, String? oldText, String newText})>[];
     for (final diff in asListOrEmpty(json).map(asMapOrEmpty)) {
@@ -1167,14 +1090,6 @@ class AgentTranscript {
     model: item.model,
   );
 
-  /// A backend's tool in DSH's vocabulary: Claude's names, Codex's items and
-  /// ACP kinds map onto `bash` / `read` / `write` / `edit` / `grep` / `glob` /
-  /// `web_fetch` / `web_search` / `subagent` / `todo_write` /
-  /// `ask_user_question` / `skill` / `read_image` (MCP tools keep their
-  /// `mcp__…` names) with the arguments DSH's cards read. [_Normal.hidden]:
-  /// drawn elsewhere (Claude's Task* list feeds the todo dock).
-  /// A call as it would show in a chat, for a place that has nothing but its name and
-  /// what it is about.
   static ToolChatItem callOf(String name, JsonMap args, {String? title}) {
     final normal = _normalize(name, jsonEncode(args), title == null ? null : {'title': title});
     return ToolChatItem(
@@ -1196,12 +1111,6 @@ class AgentTranscript {
         if (entry.value != null) entry.key: entry.value,
     }, meta);
 
-    // The Host's own tools for talking to other agents, as a DSH session has them.
-    // An ACP agent names the tool in the title.
-    if ([name, title ?? ''].where((each) => each.startsWith('mcp__peers__')).firstOrNull case final own?) {
-      final tool = own.substring('mcp__peers__'.length);
-      return _Normal(tool == 'peers' ? tool : 'peers_$tool', args, null);
-    }
     switch (name) {
       case 'Bash' || 'PowerShell' || 'execute':
         return to('bash', {
@@ -1258,15 +1167,12 @@ class AgentTranscript {
           'prompt': first(['prompt', 'message']),
         });
       case 'collab_agent':
-        // Codex: only a spawn starts a lane of its own; a wait, a message or
-        // a close is about lanes that exist, and opens none.
         final tool = asString(args['tool']) ?? '';
         return to('subagent', {
           'description': title,
           'prompt': first(['prompt', 'message']),
         }, meta: tool.isEmpty || tool == 'spawnAgent' ? null : {'collab': tool});
       case 'update_steps':
-        // agy's step list feeds the to-do dock, as Claude's Task* tools do.
         return const _Normal.hidden();
       case 'TodoWrite':
         return to('todo_write', {'todos': args['todos']});
@@ -1325,8 +1231,6 @@ class _Normal {
   String get encoded => jsonEncode(args ?? const {});
 }
 
-/// One turn as it builds: bounds in the transcript's seq space, a model
-/// span per reported usage, a tool span per call.
 class _Turn {
   _Turn(this.number, this.startSeq, this.start);
 
@@ -1404,12 +1308,9 @@ class _Turn {
   );
 }
 
-/// One of an agent's own answers to a permission request.
 typedef AgentPermissionOption = ({String id, String kind, String label});
 
-/// What an agent's permission request and question carry beyond DSH's own.
 extension AgentApprovalRequest on ApprovalRequest {
-  /// The backend's answers (`allow-once`, `allow-always`, `reject`…).
   List<AgentPermissionOption> get agentOptions => [
     for (final option in asListOrEmpty(raw['options']).map(asMapOrEmpty))
       (
@@ -1421,21 +1322,17 @@ extension AgentApprovalRequest on ApprovalRequest {
 
   bool get offersAllowAlways => agentOptions.any((o) => o.kind == 'allow-always');
 
-  /// Human-readable label of the first `allow-always` option when non-empty.
   String? get allowAlwaysLabel {
     final label = agentOptions.where((o) => o.kind == 'allow-always').firstOrNull?.label.trim();
     return label == null || label.isEmpty ? null : label;
   }
 }
 
-/// How an agent's question is answered: a plan to approve, a sign-in step,
-/// or an ordinary question.
 extension AgentQuestionRequest on UserQuestionRequest {
   JsonMap get _first => asMapOrEmpty(asListOrEmpty(raw['questions']).firstOrNull);
 
   bool get isPlanReview => questions.firstOrNull?.intent?['kind'] == 'plan-review';
 
-  /// The plan's 「go ahead」 label, the other ways to go ahead, and 「keep planning」.
   ({String approve, List<String> also, String? decline}) get planChoices {
     final intent = questions.firstOrNull?.intent ?? const {};
     return (
@@ -1447,7 +1344,6 @@ extension AgentQuestionRequest on UserQuestionRequest {
 
   bool get isSignIn => _first['purpose'] == 'auth' || _first['secret'] == true || _first['link'] is String;
 
-  /// A key or code that is never shown again.
   bool get isSecret => _first['secret'] == true;
   String? get link => asString(_first['link']);
   bool get allowsFreeText => _first['hideCustomInput'] != true;

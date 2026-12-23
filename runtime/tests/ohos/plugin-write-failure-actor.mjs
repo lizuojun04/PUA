@@ -71,7 +71,6 @@ try {
       },
     } });
     const before = await f.snapshot();
-    // Leave small profile/log writes available; only the real archive exceeds the limit.
     await setLimit('limit', limitBytes); limitActive = true;
     const failed = await f.invoke('installBundle', name + '@1.0.0', { registry: f.registry, enabled: false });
     const after = await f.snapshot();
@@ -115,15 +114,10 @@ try {
     const { result: failed } = await pending;
     assert.equal(failed.application, 'failed');
     assert.match(failed.error.diagnostic, /EFBIG/);
-    // The manager's own restore step hit the limit, so cancellation reports
-    // that failure instead of acknowledging it (plugin-manager-cancel-tree-confirmation);
-    // the journal's final rollback below still restores the profile.
     assert.equal(cancel.error?.code, 'EFBIG', 'cancellation must not acknowledge a failed restore step');
     assert.equal(cancel.error.message, failed.error.diagnostic);
     const journal = join(f.dir, '.plugin-manager/ohos/transaction.json');
     assert.equal(existsSync(join(f.dir, 'package.json.lock')), false);
-    // The ordinary beforeimages permit the manager's final rollback while the
-    // kernel write limit is still zero. This completed recovery has no journal.
     assert.equal(existsSync(journal), false, 'completed rollback removes its journal without waiting for writable space');
     assert.deepEqual(await f.snapshot(), before, 'profile bytes and active selection are restored before writes resume');
     assert.equal(selectedPackage(f.dir, name), beforeSelection);

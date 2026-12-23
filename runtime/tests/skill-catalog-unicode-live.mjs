@@ -5,7 +5,6 @@ import { once } from 'node:events';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-// DSH_PREFIX=/absolute/prepared-prefix node runtime/tests/skill-catalog-unicode-live.mjs
 const prefix = resolve(process.env.DSH_PREFIX);
 const evidence = process.env.DSH_EVIDENCE_DIR ? resolve(process.env.DSH_EVIDENCE_DIR) : undefined;
 if (evidence) await mkdir(evidence, { recursive: true });

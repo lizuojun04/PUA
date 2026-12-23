@@ -206,7 +206,6 @@ test('dispose 在硬取消完成后精确删除自有临时根，已提交工作
 for (const size of [8, 16]) test(`Node statement delivers ${size} MiB exact bytes within the unchanged Worker heap limit`, { timeout: 30000 }, async t => {
   const f = await fixture(t);
   const bytes = size * 1024 * 1024;
-  // Deliberately split multibyte UTF-8 and arbitrary binary bytes at pipe writes.
   await writeFile(join(f.work, 'large-output.mjs'), `const pattern=Buffer.from([...Array(256).keys()]);const b=Buffer.alloc(${bytes},pattern);for(let i=0;i<b.length;i+=65537){if(!process.stdout.write(b.subarray(i,i+65537)))await new Promise(r=>process.stdout.once('drain',r));}`);
   const result = await f.run('node large-output.mjs');
   assert.equal(result.exitCode, 0);

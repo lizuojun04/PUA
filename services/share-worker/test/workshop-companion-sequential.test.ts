@@ -1,5 +1,3 @@
-// Small original synthetic data only. These are semantic regression tests,
-// not a heap-limit test, real Cubism models, or a concurrent workload.
 import { describe, expect, it } from 'vitest';
 import { WorkshopArchive } from '../src/workshop-archive';
 import { validateCompanion } from '../src/workshop-pack';

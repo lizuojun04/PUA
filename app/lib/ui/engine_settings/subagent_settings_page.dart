@@ -1,10 +1,3 @@
-// 「子代理」, after `dsh-client-ui-settings-subagent`: the delegation limits
-// (`subagent`: recursion depth, how many run at once) and which models an
-// agent may pick for the subagents it starts
-// (`subagent-model-selection-settings`: a switch and the allowed routes from
-// the model catalog). Turning the switch on needs at least one model, so it
-// is only written together with the first one picked.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show ModelCatalog;
@@ -23,7 +16,6 @@ import 'field_row.dart';
 import 'namespace_copy.dart';
 import 'schema_form.dart';
 
-/// One allowed route (`{provider, model}`).
 typedef ModelRoute = ({String provider, String model});
 
 List<ModelRoute> routesOf(Object? value) => [
@@ -37,8 +29,6 @@ List<Map<String, Object?>> routesJson(List<ModelRoute> routes) => [
   for (final r in routes) {'provider': r.provider, 'model': r.model},
 ];
 
-/// A model the switch can allow: from the catalog, or saved but no longer
-/// offered.
 class ModelCandidate {
   const ModelCandidate({required this.route, required this.name, required this.providerName, required this.available});
 
@@ -48,8 +38,6 @@ class ModelCandidate {
   final bool available;
 }
 
-/// The catalog's models grouped by provider, then the saved routes the
-/// catalog no longer lists. Pure for testing.
 List<(String group, List<ModelCandidate> models)> modelCandidates(ModelCatalog? catalog, List<ModelRoute> saved) {
   final left = {...saved};
   final groups = <(String, List<ModelCandidate>)>[];
@@ -92,10 +80,8 @@ class _SubagentSettingsPageState extends ConsumerState<SubagentSettingsPage> {
   static const _enabled = FieldRef(SubagentSettingsPage.modelsNs, ['enabled']);
   static const _allowed = FieldRef(SubagentSettingsPage.modelsNs, ['allowedModels']);
 
-  /// Switched on, waiting for the first model before anything is written.
   bool _pendingOn = false;
 
-  /// A local refusal (removing the last model).
   String? _note;
 
   EngineSettingsController get _controller => ref.read(engineSettingsProvider.notifier);

@@ -4,7 +4,6 @@ import java.io.IOException
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Pure field decoders used by the real Bundle codec; no mocked Android Parcel. */
 class MuxProtocolTest {
     private val peer = "00000000-0000-4000-8000-000000000001"
     private fun rejected(call: () -> Unit) { try { call(); fail("accepted malformed tuple") } catch (_: IOException) {} }

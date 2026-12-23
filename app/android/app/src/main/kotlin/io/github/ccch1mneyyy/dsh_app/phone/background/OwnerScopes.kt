@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** The real Host admission table. No platform work runs while its monitor is held. */
 internal class OwnerScopes<C : Any, R : Any>(private val limit: Int = 3, private val history: Int = 256) {
     class Record<C>(val owner: String, val maintenance: Boolean, val core: C) {
         internal var busy = false
@@ -48,8 +47,6 @@ internal class OwnerScopes<C : Any, R : Any>(private val limit: Int = 3, private
             check(record.closing)
             completed[record.owner] = receipt
             active.remove(record.owner)
-            // Receipts only answer a repeated RELEASE; the oldest one is forgotten instead of
-            // refusing every later task on this connection. A forgotten owner reads as unknown.
             if (completed.size > history) completed.remove(completed.keys.first())
         } else record.busy = false
     }

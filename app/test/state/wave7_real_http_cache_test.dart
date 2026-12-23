@@ -1,7 +1,3 @@
-// The 7a R3 list cache over a real localhost HTTP engine double, read by the
-// W4-02 background worker (W4-03 diagnostic). The startup fan-out must keep
-// provider metadata on both paths; a 3-second read must leave cached rows,
-// scrolling and controls usable, and keep the scroll position on replace.
 import 'dart:convert';
 import 'dart:io';
 

@@ -1,4 +1,3 @@
-// Real native fetch in a child with no unhandled-rejection listener.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { access } from 'node:fs/promises';
@@ -73,7 +72,6 @@ try {
   await assert.rejects(pending, error => mode === 'adapter-microtask'
     ? error.code === 'ABORTED' && error.cause === reason
     : error === reason);
-  // A rejected native body pump must remain observable as a process failure.
   await delay(30);
   if (transportSignal) {
     assert.equal(transportSignal.aborted, true);

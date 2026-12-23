@@ -28,13 +28,10 @@ part 'gameplay_pack_store.dart';
 part 'gameplay_snapshot_store.dart';
 part 'gameplay_binding_store.dart';
 
-// Mark only persisted ancestor-path damage while preserving legacy StateError semantics.
 class _StoredAncestorDataError extends StateError {
   _StoredAncestorDataError(super.message);
 }
 
-/// The chat settings and original ST metadata, separate from the selected path.
-/// JSON values returned by the store are detached copies.
 class StoredChat {
   const StoredChat({
     required this.id,
@@ -65,7 +62,6 @@ class StoredChat {
   final Map<String, Object?> settings;
 }
 
-/// The fields needed by tree/JSONL import and export but not by the chat canvas.
 class StoredNode {
   const StoredNode({
     required this.message,
@@ -80,13 +76,9 @@ class StoredNode {
   final String? selectedChildId;
   final Map<String, Object?> extra;
 
-  /// Original ST message fields not represented by [TavernMessage]. Exporters
-  /// overlay the current known fields instead of discarding unknown fields.
   final Map<String, Object?> original;
 }
 
-/// A validated node in one newly imported tree, ordered after its parent.
-/// The importer owns these JSON values through the synchronous batch write.
 class StoredChatImportNode {
   const StoredChatImportNode({
     required this.key,
@@ -119,8 +111,6 @@ class StoredChatImportNode {
   final Map<String, Object?> original;
 }
 
-/// The finite history inputs consumed by display macros. All nodes are
-/// detached display projections, without inspection or original body copies.
 class StoredDisplayHistory {
   const StoredDisplayHistory({required this.length, this.last, this.user, this.character, this.previousUser});
   final int length;
@@ -137,8 +127,6 @@ class _NodeExtraProjection {
   final String displayContext;
 }
 
-/// The ancestry needed by prompt admission and rollback, without old bodies,
-/// inspections or complete imported message documents.
 class StoredHistoryLink {
   const StoredHistoryLink({
     required this.nodeId,
@@ -161,8 +149,6 @@ class StoredHistoryLink {
   final bool isSystem;
 }
 
-/// Identity-only graph used while preparing a structural bridge transaction.
-/// Message bodies and full states are read only for pages the plan changes.
 class StoredTreeLink {
   const StoredTreeLink({
     required this.nodeId,
@@ -178,8 +164,6 @@ class StoredTreeLink {
   final bool deleted;
 }
 
-/// A saved preset and its original import text. JSON returned by the store is
-/// detached; execution uses [raw], never the archived [sourceText].
 class StoredPreset {
   const StoredPreset({
     required this.id,
@@ -202,7 +186,6 @@ class StoredPreset {
   final DateTime updatedAt;
 }
 
-/// Library metadata only. Listing presets does not load or decode their JSON.
 class StoredPresetSummary {
   const StoredPresetSummary({
     required this.id,
@@ -219,9 +202,6 @@ class StoredPresetSummary {
   final bool hasEnvelope;
 }
 
-/// One tool invocation or explicit user edit. JSON is snapshotted at
-/// construction and every read is detached. A null nodeId is an unanchored
-/// audit record, never an alias for the chat's current leaf.
 class StoredAgentRun {
   StoredAgentRun({
     required this.id,
@@ -246,16 +226,10 @@ class StoredAgentRun {
   Map<String, Object?> get result => jsonDecode(_result) as Map<String, Object?>;
 }
 
-/// Selects a swipe for event dispatch and returns the sibling, before any remembered descendants.
 extension ChatStoreSwipeSelection on ChatStore {
   String selectSiblingForEvent(String chatId, String nodeId, int index) => _selectSibling(chatId, nodeId, index);
 }
 
-/// The SQLite owner. Methods are synchronous so a tree edit and its remembered
-/// path cannot be interleaved by a streaming callback on this isolate.
-///
-/// Only committed writes emit [changes]. The Tavern facade owns subscriptions
-/// and combines these notifications with the character-file library.
 class ChatStore {
   ChatStore._(this._db, {DateTime Function()? clock, String Function()? createId})
     : _clock = clock ?? DateTime.now,
@@ -277,19 +251,12 @@ class ChatStore {
     return ChatStore._(sqlite3.openInMemory(), clock: clock, createId: createId);
   }
 
-  /// Takes ownership of an open connection, including closing it on failure.
-  /// The connection must not have an active transaction. Callers must not run
-  /// independent transactions on it while the store is open. This also permits
-  /// SQLite configuration and fault injection in integration tests.
   factory ChatStore.fromDatabase(Database database, {DateTime Function()? clock, String Function()? createId}) {
     return ChatStore._(database, clock: clock, createId: createId);
   }
 
   static const schemaVersion = 18;
 
-  // Keys are destination versions. Future upgrades register every successor
-  // here and increase schemaVersion; no existing schema is dropped or replayed.
-  // Steps run inside one transaction and must not manage transactions themselves.
   static const _schemaMigrations = <int, String>{
     1: _schemaV1,
     2: _schemaV2,
@@ -322,7 +289,6 @@ class ChatStore {
   final _displayStructureVersions = <String, Object>{};
   Object _presetVersion = Object();
 
-  /// Committed preset-library identity; unchanged by ordinary chat writes.
   Object get presetVersion => _transactionDepth == 0 ? _presetVersion : Object();
   var _presetsChanged = false;
   var _transactionDepth = 0;
@@ -331,21 +297,12 @@ class ChatStore {
   var _streamingWriters = 0;
   var _synchronous = 2;
 
-  /// Internal synchronous publication after an outer COMMIT and its memory
-  /// adoption, before asynchronous change notifications. The observer may read
-  /// registered targets; it must not throw, await, write SQL or call a host.
-  /// Rollbacks and nested savepoint releases never invoke it.
-  /// Pure streaming-body checkpoints skip it, but still publish [changes].
   void Function(Set<String> chatIds, bool presetsChanged)? committedObserver;
 
   Stream<String> get changes => _changes.stream;
 
-  /// The same committed chat changes with their original transaction kind.
-  /// Body checkpoints are separate outer transactions and only update text.
   Stream<({String chatId, bool bodyOnly})> get chatCommits => _chatCommits.stream;
 
-  /// Preset records and selections changed in a committed outer transaction.
-  /// Several edits in one transaction emit once; rolled-back edits never emit.
   Stream<void> get presetChanges => _presetChanges.stream;
 
   void _initialize() {
@@ -353,8 +310,6 @@ class ChatStore {
       throw ArgumentError('ChatStore requires a connection without an active transaction.');
     }
     final version = _db.select('PRAGMA user_version').first['user_version'] as int;
-    // Reject unsupported versions or an incomplete migration registry before
-    // persistent configuration such as journal_mode can alter the database.
     final plan = _migrationPlan(version);
     _db.execute('PRAGMA foreign_keys = ON');
     _db.execute('PRAGMA busy_timeout = 5000');
@@ -365,7 +320,6 @@ class ChatStore {
       if (rebuildRequests) _db.execute('PRAGMA foreign_keys = OFF');
       try {
         transaction(() {
-          // Another connection may have upgraded while BEGIN IMMEDIATE waited.
           final lockedVersion = _db.select('PRAGMA user_version').first['user_version'] as int;
           for (final step in _migrationPlan(lockedVersion)) {
             _db.execute(step.sql);
@@ -382,12 +336,7 @@ class ChatStore {
     _recoverPendingNodes();
   }
 
-  // A process can stop between a body checkpoint and the terminal transaction.
-  // The indexed text is still the old committed text, so this promotion uses
-  // the unchanged FTS trigger's correct OLD values. Do not attach a previous
-  // continuation's completed inspection or usage to a recovered partial body.
   void _recoverPendingNodes() {
-    // Each arm can use its own partial index, even when both are empty.
     if (_db.select('''SELECT 1 FROM nodes WHERE stream_text IS NOT NULL
         UNION ALL SELECT 1 FROM nodes WHERE deleted_by IS NOT NULL LIMIT 1''').isEmpty &&
         _db.select('SELECT 1 FROM deleted_subtrees LIMIT 1').isEmpty &&
@@ -396,8 +345,6 @@ class ChatStore {
     }
     transaction(() {
       recoverToolRecords();
-      // Undo belongs to the previous open session. Every physical descendant
-      // was marked, including descendants with an older deletion token.
       _db.execute('DELETE FROM nodes WHERE deleted_by IS NOT NULL');
       _db.execute('DELETE FROM deleted_subtrees');
       _db.execute(r'''UPDATE chats SET metadata = json_remove(metadata, '$.dshgo.latestInspection')
@@ -409,9 +356,6 @@ class ChatStore {
     });
   }
 
-  /// Stream checkpoints use WAL NORMAL. The setting is connection-wide, so
-  /// concurrent turns share a reference count and the final one restores FULL.
-  /// Call outside a transaction and pair with [endStreamingWrites] in finally.
   void beginStreamingWrites() {
     _outsideTransaction();
     if (_streamingWriters == 0) _setSynchronous(1);
@@ -436,12 +380,7 @@ class ChatStore {
       } else {
         try {
           _setSynchronous(1);
-        } on SqliteException {
-          // Restoring this optimization failed after COMMIT/ROLLBACK. Keep
-          // the stronger FULL setting; never misreport an already committed
-          // write or replace the operation's original error. The next body
-          // checkpoint explicitly retries NORMAL before its own transaction.
-        }
+        } on SqliteException catch (_) {}
       }
     }
   }
@@ -477,21 +416,7 @@ class ChatStore {
     return steps;
   }
 
-  /// Batches synchronous operations atomically. Nested calls use savepoints;
-  /// catching a failed nested operation does not retain half of that operation.
-  /// If SQLite aborts the entire transaction, every enclosing batch must fail.
-  /// Future-returning callbacks are rejected before invocation when their type
-  /// is identifiable. Only synchronous callbacks are supported: this method
-  /// cannot cancel asynchronous work a callback schedules or hides behind a
-  /// dynamic return type.
-  /// [onCommitted] is an internal synchronous adoption hook for an outer
-  /// transaction. Prepare its objects first: it must only assign references,
-  /// before notifications or durability restoration can throw after COMMIT.
-  /// Nested hooks and identifiable Future-returning hooks are rejected before
-  /// the operation starts.
   T transaction<T>(T Function() operation, {void Function()? onCommitted}) {
-    // Only body checkpoints use NORMAL. A different chat's ordinary edits,
-    // settings, rollback and terminal saves retain FULL while streams wait.
     if (_transactionDepth > 0) {
       if (onCommitted != null) throw StateError('A savepoint cannot announce a durable commit.');
       return _transaction(operation);
@@ -521,19 +446,12 @@ class ChatStore {
       _transactionDepth = depth + 1;
       value = operation();
       if (value is Future<dynamic>) {
-        // A callback with an erased return type may already have started.
-        // Observe its eventual error, while rejecting the unsupported result.
         value.ignore();
         throw ArgumentError('ChatStore.transaction requires a synchronous callback.');
       }
       _checkTransactionState();
       _db.execute(depth == 0 ? 'COMMIT' : 'RELEASE SAVEPOINT $savepoint');
       completed = true;
-      // Invalidate before callbacks can re-enter a display read or throw after
-      // the successful COMMIT. Streaming body-only checkpoints advance
-      // _displayVersions (for script/MVU/authoring readers that observe
-      // stream_text), while _displayStructureVersions stays stable because
-      // live display overlays the streaming body directly.
       if (depth == 0) {
         if (_presetsChanged) {
           _presetVersion = Object();
@@ -551,8 +469,6 @@ class ChatStore {
       onCommitted?.call();
     } catch (error, stackTrace) {
       try {
-        // FULL/IOERR can make SQLite roll back without another SQL statement.
-        // In that case there are no remaining savepoints to roll back to.
         if (started && !_db.autocommit) {
           if (depth == 0 || _transactionFailure != null) {
             _db.execute('ROLLBACK');
@@ -565,8 +481,6 @@ class ChatStore {
           _transactionFailure ??= (error: error, stackTrace: stackTrace);
         }
       } catch (_) {
-        // Cleanup failure must neither replace the original exception nor let
-        // an enclosing batch continue after losing its atomicity.
         _transactionFailure ??= (error: error, stackTrace: stackTrace);
       }
       rethrow;
@@ -587,9 +501,6 @@ class ChatStore {
       final presetsChanged = _presetsChanged;
       _changedChats.clear();
       _presetsChanged = false;
-      // Only writeStreamingBody opts out, in its isolated transaction. It
-      // cannot change a registered variable/preparation carrier; ordinary
-      // commits still observe after onCommitted has adopted their runtime.
       if (!bodyOnly) {
         committedObserver?.call(Set<String>.unmodifiable(changed), presetsChanged);
       }
@@ -614,8 +525,6 @@ class ChatStore {
     }
   }
 
-  /// Saves already parsed JSON. Import validation and envelope/raw agreement
-  /// belong to the codec; both documents commit with the original text here.
   StoredPreset createPreset({
     required String name,
     required String sourceText,
@@ -687,8 +596,6 @@ class ChatStore {
     ];
   }
 
-  /// Replaces the editable documents together, retaining source_text and the
-  /// original creation time. The caller merges only its intended fields.
   StoredPreset updatePreset(
     String id, {
     required String name,
@@ -704,8 +611,6 @@ class ChatStore {
     return preset(id)!;
   });
 
-  /// Refreshes only the capability snapshot. The editable data, original text,
-  /// selection, creation time and content update time remain unchanged.
   void savePresetImportReport(String id, TavernImportReport report) => transaction(() {
     _requirePreset(id);
     if (report.kind != TavernImportKind.preset) throw ArgumentError('Expected a preset import report.');
@@ -721,7 +626,6 @@ class ChatStore {
         as String?;
   }
 
-  /// Null clears the library default. It does not rewrite chat bindings.
   void setDefaultPreset(String? id) => transaction(() {
     if (id != null) {
       _requirePreset(id);
@@ -733,8 +637,6 @@ class ChatStore {
     _presetsChanged = true;
   });
 
-  /// Changes only the binding. The facade handles active-turn barriers and
-  /// any deliberate removal of a legacy settings.preset in the same batch.
   void bindPreset(String chatId, String? id) => transaction(() {
     final row = _chatRow(chatId);
     if (id != null) {
@@ -755,9 +657,6 @@ class ChatStore {
     ];
   }
 
-  /// Atomically clears the bindings/default and deletes the record. The return
-  /// value reports whether a record existed; stale legacy bindings are cleaned
-  /// even if it did not. The facade drains affected turns before calling this.
   bool deletePreset(String id) => transaction(() {
     final existed = _db.select('SELECT 1 FROM presets WHERE id = ?', [id]).isNotEmpty;
     final chats = chatsBoundToPreset(id);
@@ -786,15 +685,10 @@ class ChatStore {
     }
   }
 
-  /// Uses the ordinary nested transaction contract, so terminal state, own
-  /// node audit and these records can share one caller-owned SQL commit.
-  /// Audit writes do not change the selected path, revision or notifications.
   void writeAgentRun(StoredAgentRun run) => transaction(() {
     _chatRow(run.chatId);
     final nodeId = run.nodeId;
     if (nodeId != null) {
-      // A soft-deleted node remains a valid physical audit anchor. The FK
-      // alone cannot enforce that the referenced node belongs to this chat.
       _nodeRow(run.chatId, nodeId, includeDeleted: true);
     }
     _db.execute(
@@ -804,9 +698,6 @@ class ChatStore {
     );
   });
 
-  /// Omitted nodeId reads the complete chat audit, including unanchored runs.
-  /// An explicit id matches only that physical anchor; null records are not
-  /// reassigned to the current branch. Equal timestamps put newer inserts first.
   List<StoredAgentRun> agentRuns(String chatId, {String? nodeId, int limit = 50}) {
     _chatRow(chatId);
     if (limit < 0) {
@@ -835,8 +726,6 @@ class ChatStore {
     ];
   }
 
-  /// Director queries use publication order, independent of clock changes or
-  /// interleaved state tools. The existing general audit ordering is unchanged.
   List<StoredAgentRun> agentRunsByKind(String chatId, Set<String> kinds, {int limit = 50, String? beforeId}) {
     _chatRow(chatId);
     if (limit < 0) throw ArgumentError.value(limit, 'limit', 'Must be non-negative.');
@@ -857,9 +746,6 @@ class ChatStore {
     if (values.length == 1) {
       rows = _agentRunRowsByKind(chatId, values.single, limit, before);
     } else {
-      // A row below the first N of its own kind cannot be in the global first
-      // N. Merge raw rows before decoding so excluded malformed documents do
-      // not become observable, and bad selected rows still occupy their slot.
       final candidates = <Row>[for (final kind in values) ..._agentRunRowsByKind(chatId, kind, limit, before)];
       candidates.sort((left, right) => (right['rowid'] as int).compareTo(left['rowid'] as int));
       rows = candidates.take(limit).toList();
@@ -877,8 +763,6 @@ class ChatStore {
     );
   }
 
-  /// Exact persisted identity, independent of a pagination window or newer
-  /// publications. Foreign-chat ids return null; malformed JSON stays inert.
   StoredAgentRun? agentRunById(String chatId, String id) {
     _chatRow(chatId);
     final rows = _db.select(
@@ -901,10 +785,6 @@ class ChatStore {
         result: _map(row['result_json']),
       );
     } catch (_) {
-      // Preserve the bad bytes on disk. A caller can show this row as
-      // unavailable without treating it as a valid empty director result.
-      // Construction also encodes a private copy: an overflowing JSON number
-      // may decode to Infinity yet fail that encoding. Isolate the whole row.
       return StoredAgentRun(
         id: row['id'] as String,
         chatId: row['chat_id'] as String,
@@ -916,8 +796,6 @@ class ChatStore {
     }
   }
 
-  /// Existing summaries only; both endpoints must belong to this ordered
-  /// source path. No summary is generated or rewritten by a director read.
   List<Map<String, Object?>> directorSummaries(String chatId, List<String> path, {int limit = 20}) {
     _chatRow(chatId);
     if (limit < 0) throw ArgumentError.value(limit, 'limit', 'Must be non-negative.');
@@ -942,8 +820,6 @@ class ChatStore {
     return result.reversed.toList(growable: false);
   }
 
-  /// Chat-owned raw memory entries. Invalid JSON remains preserved and is
-  /// reported by the adapter instead of being repaired during a read.
   List<({String id, Map<String, Object?> entry, bool valid})> directorMemories(String chatId) {
     _chatRow(chatId);
     final result = <({String id, Map<String, Object?> entry, bool valid})>[];
@@ -953,8 +829,6 @@ class ChatStore {
     )) {
       try {
         final entry = _map(row['entry_json']);
-        // The adapter/WorldInfoBook must be able to copy the complete native
-        // document, including unknown fields. Do not repair non-finite values.
         jsonEncode(entry);
         result.add((id: row['id'] as String, entry: entry, valid: true));
       } catch (_) {
@@ -1017,30 +891,20 @@ class ChatStore {
     );
   }
 
-  /// Revision of the committed tree/content/state view. Bridge tokens add an
-  /// engine epoch; this integer is never exposed to JavaScript as a Number.
   int treeRevision(String chatId) => _chatRow(chatId, columns: 'c.tree_revision')['tree_revision'] as int;
 
-  /// Current host identity without materializing the chat's JSON documents.
-  /// This is a fresh SQL read, including inside a managed transaction.
   String chatCharacterId(String chatId) => _chatRow(chatId, columns: 'c.character_id')['character_id'] as String;
 
-  /// Current selection without materializing the chat's JSON documents.
   String? chatCurrentLeafId(String chatId) =>
       _chatRow(chatId, columns: 'c.current_leaf_id')['current_leaf_id'] as String?;
 
-  /// Detached variables from the real carrier, without decoding chat metadata.
   Map<String, Object?> chatVariables(String chatId) => _map(_chatRow(chatId, columns: 'c.variables')['variables']);
 
-  /// Allocates an identity without adding a row. A batch can prepare all state
-  /// reports against their actual node ids before its first INSERT.
   String newNodeId() {
     _ensureOpen();
     return _createId();
   }
 
-  /// A group keeps its real host in chats.character_id. Library existence is
-  /// projected by the engine; the SQL roster never guesses a card by name.
   TavernGroupChat? groupChat(String chatId) {
     _ensureOpen();
     final rows = _db.select(
@@ -1131,8 +995,6 @@ class ChatStore {
     });
   }
 
-  /// Explicit persona bindings in the same recency order as [listChats].
-  /// Selection and cleanup do not need message bodies or chat JSON documents.
   List<({String id, String? personaId})> listChatPersonaBindings() {
     _ensureOpen();
     return [
@@ -1141,8 +1003,6 @@ class ChatStore {
     ];
   }
 
-  /// When the person's own messages were sent, in [from, to). A message older
-  /// than its chat came in with an imported chat, so it was sent elsewhere.
   List<DateTime> sentTimes(DateTime from, DateTime to) {
     _ensureOpen();
     return [
@@ -1155,7 +1015,6 @@ class ChatStore {
     ];
   }
 
-  /// Counts and recency for the character picker without loading message text.
   Map<String, ({int count, DateTime lastAt})> characterChatStats() {
     _ensureOpen();
     return {
@@ -1167,8 +1026,6 @@ class ChatStore {
     };
   }
 
-  /// The chats taken in from a DeepSeek export, by the conversation each came
-  /// from (its id in the export).
   Map<String, ({String chatId, String characterId})> deepSeekChats() {
     _ensureOpen();
     return {
@@ -1215,8 +1072,6 @@ class ChatStore {
     ];
   }
 
-  /// Replaces only the provided JSON documents. To clear a persona/preset,
-  /// pass the corresponding explicit clear flag.
   void updateChat(
     String chatId, {
     String? title,
@@ -1247,9 +1102,6 @@ class ChatStore {
     });
   }
 
-  /// A null [parentId] means a root sibling, never "the current leaf". Normal
-  /// turns pass [StoredChat.currentLeafId]; a regeneration passes the old
-  /// message's parent. Siblings retain their insertion order across restarts.
   TavernMessage append(
     String chatId, {
     required String? parentId,
@@ -1294,8 +1146,6 @@ class ChatStore {
       final parentSnapshot = parentId == null ? null : _nodeStateSnapshot(chatId, parentId);
       final parentState = parentSnapshot?.state ?? <String, Object?>{};
       final currentState = state ?? parentState;
-      // Reparenting can move an existing checkpoint off a multiple of 20.
-      // Reuse this reconstruction's count to bound every later append as well.
       final checkpoint = depth == 1 || depth % 20 == 0 || (parentSnapshot?.deltas ?? 0) >= 19;
       _db.execute('INSERT INTO node_states (node_id, delta_json, full_json) VALUES (?, ?, ?)', [
         nodeId,
@@ -1304,8 +1154,6 @@ class ChatStore {
       ]);
       if (makeCurrent) {
         if (parentId != null && parentId == chat['current_leaf_id']) {
-          // The common append is constant-time; do not rewrite every ancestor
-          // for every token/message in a long conversation.
           _db.execute('UPDATE nodes SET selected_child_id = ? WHERE id = ?', [nodeId, parentId]);
           _db.execute('UPDATE chats SET current_leaf_id = ? WHERE id = ?', [nodeId, chatId]);
         } else {
@@ -1317,9 +1165,6 @@ class ChatStore {
     });
   }
 
-  /// Writes an already prepared, parent-first import tree without rereading
-  /// each parent or decoding a message which the importer only needs by id.
-  /// The outer codec transaction still owns all trees and final selections.
   Map<String, String> appendImportedNodes(String chatId, List<StoredChatImportNode> nodes) => transaction(() {
     chatCharacterId(chatId);
     final written = <String, ({String id, int depth, Map<String, Object?> state})>{};
@@ -1352,15 +1197,11 @@ class ChatStore {
             jsonEncode(node.original),
             node.role == TavernRole.character ? node.speakerCharacterId : null,
           ]);
-          // All parents are new in this tree, so depth checkpoints already
-          // bound the reconstruction chain to at most nineteen deltas.
           insertState.execute([
             id,
             jsonEncode(_stateDiff(parent?.state ?? const <String, Object?>{}, node.state)),
             depth == 1 || depth % 20 == 0 ? jsonEncode(node.state) : null,
           ]);
-          // Preserve each clock call in its original position; only the
-          // repeated update of this newly imported chat is combined.
           updatedAt = _clock().millisecondsSinceEpoch;
           treeChanges++;
           written[node.key] = (id: id, depth: depth, state: node.state);
@@ -1381,12 +1222,8 @@ class ChatStore {
 
   StoredNode node(String chatId, String nodeId) => _storedNode(_nodeRow(chatId, nodeId));
 
-  /// Detached physical extra, including inspection hidden by a stream view.
-  /// Internal state transactions must preserve that raw carrier verbatim.
   Map<String, Object?> rawNodeExtra(String chatId, String nodeId) => _map(_nodeRow(chatId, nodeId)['extra']);
 
-  /// A soft-deleted future is still a future: binding facts to a shared old
-  /// source must not silently rewrite any retained descendant's provenance.
   bool hasPhysicalChildren(String chatId, String nodeId) {
     _nodeRow(chatId, nodeId);
     return _db.select('SELECT 1 FROM nodes WHERE chat_id = ? AND parent_id = ? LIMIT 1', [chatId, nodeId]).isNotEmpty;
@@ -1429,8 +1266,6 @@ ORDER BY n.seq
     ];
   }
 
-  /// Structural edits retain pending-deletion branches as physical children.
-  /// This is deliberately separate from the visible swipe projection.
   List<StoredNode> physicalChildren(String chatId, String? parentId) {
     _chatRow(chatId);
     if (parentId != null) {
@@ -1462,8 +1297,6 @@ ORDER BY n.seq
     };
   }
 
-  /// Reads at most [limit] ancestors, starting at the current leaf or just
-  /// before a cursor on that path. The result is always oldest first.
   List<TavernMessage> path(String chatId, {int limit = 60, String? beforeNodeId}) {
     if (limit < 0) throw ArgumentError.value(limit, 'limit', 'Must be non-negative.');
     final row = _chatRow(chatId, columns: 'c.current_leaf_id');
@@ -1482,9 +1315,6 @@ ORDER BY n.seq
     ];
   }
 
-  /// One recursive statement returns only grouped counters and path shape.
-  /// Stable identities in UNION terminate a corrupt cycle without walking it
-  /// in Dart or fetching message bodies, inspection, extra or state documents.
   List<TavernPathUsage> pathUsage(String chatId, {String? excludeNodeId}) {
     _ensureOpen();
     final rows = _db.select(
@@ -1543,25 +1373,16 @@ ORDER BY n.seq
     return result;
   }
 
-  /// Identity of one committed chat read view, including settings and body
-  /// checkpoints which do not advance tree_revision. Cache only store data.
   Object displayVersion(String chatId) {
     _ensureOpen();
-    // A committed token must not hide writes made earlier in this transaction.
-    // Temporary identities also prevent rollback views entering later caches.
     return _transactionDepth == 0 ? _displayVersions.putIfAbsent(chatId, Object.new) : Object();
   }
 
-  /// Structural/state identity for display view caching. Unlike
-  /// [displayVersion], streaming `bodyOnly` checkpoints do not evict this token
-  /// because [TavernEngine] overlays live streaming bodies directly.
   Object displayStructureVersion(String chatId) {
     _ensureOpen();
     return _transactionDepth == 0 ? _displayStructureVersions.putIfAbsent(chatId, Object.new) : Object();
   }
 
-  /// Only fields used by display and its macro/state context. In particular,
-  /// neither the full inspection nor the original imported message is decoded.
   StoredNode displayNode(String chatId, String nodeId) {
     _ensureOpen();
     final rows = _db.select(
@@ -1573,9 +1394,6 @@ ORDER BY n.seq
     return _displayNode(rows.single);
   }
 
-  /// Detached effective state for script variable/metadata readers. An object
-  /// portable override, including an empty one, replaces the physical state.
-  /// Does not construct a message, decode its source metadata or add a hash.
   Map<String, Object?> scriptNodeState(String chatId, String nodeId) {
     final row = _nodeRow(
       chatId,
@@ -1587,8 +1405,6 @@ ORDER BY n.seq
     return encoded == null ? nodeState(chatId, nodeId) : _map(encoded);
   }
 
-  /// Walk only the positions from the current leaf back to the target depth.
-  /// Hidden and actual system messages do not contribute display depth.
   ({bool onCurrentPath, int? depth}) displayPosition(String chatId, StoredNode target, String? leafId) {
     final usable =
         !target.message.hidden && target.message.role != TavernRole.system && target.original['is_system'] != true;
@@ -1618,9 +1434,6 @@ ORDER BY n.seq
     );
   }
 
-  /// Stop after two visible users and one visible non-user. This is enough
-  /// for last/user/character/idle macros; only those nodes and the leaf leave
-  /// SQLite. Counts saturate so stable UNION rows still terminate bad cycles.
   StoredDisplayHistory displayHistory(String chatId, String? leafId) {
     if (leafId == null) return const StoredDisplayHistory(length: 0);
     final rows = _db.select(
@@ -1659,17 +1472,11 @@ ORDER BY n.seq
     );
   }
 
-  /// Reads the entire ancestor path of an explicit leaf, including inactive
-  /// branches and stored extra/original fields. There is no 60-message default.
-  /// A non-null leaf uses two SELECTs: the chat check and the recursive query.
   List<StoredNode> historyTo(String chatId, String? leafId) {
     chatCharacterId(chatId);
     return [for (final row in _ancestorRows(chatId, leafId)) _storedNode(row)];
   }
 
-  /// Read-only bridge message projection. It preserves every script-visible
-  /// extra/state/swipe field, without inspection or duplicate imported bodies.
-  /// Write plans and exporters must still read full [node]/[children] rows.
   List<StoredNode> scriptHistoryTo(String chatId, String? leafId) {
     chatCharacterId(chatId);
     return [
@@ -1678,7 +1485,6 @@ ORDER BY n.seq
     ];
   }
 
-  /// Visible swipe family with the same read projection as [scriptHistoryTo].
   List<StoredNode> scriptChildren(String chatId, String? parentId) {
     chatCharacterId(chatId);
     if (parentId != null &&
@@ -1698,8 +1504,6 @@ ORDER BY n.seq
     ];
   }
 
-  /// Preload small visible swipe families within one captured projection batch.
-  /// Absent entries use [scriptChildren], including its fresh parent checks.
   Map<String?, List<StoredNode>> preloadScriptChildren(String chatId, Iterable<StoredNode> path) {
     const maxRows = 128;
     final parents = <String?>{};
@@ -1758,8 +1562,6 @@ ORDER BY n.seq
     ];
   }
 
-  /// A bounded prompt-only page. Old inspection/usage and unknown import
-  /// fields are not materialized merely to assemble another request.
   List<StoredNode> promptHistoryTo(
     String chatId,
     String? leafId, {
@@ -1786,9 +1588,6 @@ ORDER BY n.seq
     ];
   }
 
-  /// Reads only root-to-leaf identities, validating the same visible ancestor
-  /// structure as [historyTo]. It does not decode message/state documents: bad
-  /// unrelated extra/original JSON cannot invalidate a membership-only read.
   List<String> ancestorIds(String chatId, String? leafId) {
     chatCharacterId(chatId);
     return [for (final row in _ancestorRows(chatId, leafId, identitiesOnly: true)) row['id'] as String];
@@ -1796,11 +1595,6 @@ ORDER BY n.seq
 
   List<Row> _ancestorRows(String chatId, String? leafId, {int? limit, bool identitiesOnly = false, String? columns}) {
     if (limit == 0 || leafId == null) return [];
-    // UNION only sees stable identifiers. Including an increasing distance
-    // would defeat duplicate removal for a corrupt cycle. Both recursive
-    // terms stay inside this chat; never trust a foreign parent pointer.
-    // Drive each recursive step from its single parent id. Reordering this
-    // join can scan every node in the chat once per ancestor.
     final projection = columns ?? (identitiesOnly ? 'a.id, a.parent_id' : '$_nodeColumns, $_siblingColumns');
     final source = identitiesOnly ? 'ancestors a' : 'ancestors a JOIN nodes n ON n.id = a.id';
     final rows = _db.select(
@@ -1844,8 +1638,6 @@ ORDER BY n.seq
     });
   }
 
-  /// Selects a node and restores the path remembered beneath it. Clearing that
-  /// remembered selection keeps descendants stored and stops the path here.
   void selectNode(String chatId, String nodeId, {bool restoreDescendants = true}) {
     transaction(() {
       _nodeRow(chatId, nodeId);
@@ -1855,9 +1647,6 @@ ORDER BY n.seq
     });
   }
 
-  /// Restores an explicit empty active path without changing any remembered
-  /// child choices or decoding message documents. An already empty path is a
-  /// no-op, including its revision, timestamp and notifications.
   void clearSelection(String chatId) {
     transaction(() {
       final chat = _chatRow(chatId);
@@ -1867,13 +1656,6 @@ ORDER BY n.seq
     });
   }
 
-  /// Restores a complete selection snapshot, including inactive branches and
-  /// explicit null stops. Every stored node must occur exactly once in the
-  /// map. A null root keeps the tree but selects an empty path.
-  ///
-  /// Importers can assemble a tree with makeCurrent:false and publish all
-  /// choices in O(nodes), without selectNode rewriting every ancestor for
-  /// every imported row. Validation finishes before any selection is changed.
   void restoreSelection(
     String chatId, {
     required String? selectedRootId,
@@ -1918,9 +1700,6 @@ ORDER BY n.seq
     });
   }
 
-  /// Saves only the current body channels. The ordinary text stays unchanged
-  /// until the terminal update, keeping external-content FTS OLD values valid.
-  /// Usage, state, inspection, original JSON and chat timestamps are untouched.
   void writeStreamingBody(String chatId, String nodeId, {required String text, String? reasoning}) {
     _ensureOpen();
     if (_streamingWriters == 0) throw StateError('A body checkpoint requires an active streaming writer.');
@@ -1972,8 +1751,6 @@ ORDER BY n.seq
       if (hidden != null) {
         put('hidden', hidden ? 1 : 0);
       }
-      // UPDATE OF text drives the FTS trigger. Metadata-only writes must not
-      // name text, and must not promote an in-progress body as a side effect.
       if (text != null || promote) put('text', text ?? _unguardText(row['stream_text']));
       final effectiveRole = role?.name ?? row['role'] as String;
       if (effectiveRole != TavernRole.character.name) {
@@ -2020,18 +1797,6 @@ ORDER BY n.seq
     });
   }
 
-  /// Removes one visible message, attaching all physical children to its
-  /// parent. Pending-deletion children retain their markers and can still be
-  /// undone. The current path loses just this node; an active stop moves to
-  /// its parent (or an empty path), never an adjacent sibling.
-  ///
-  /// Every direct child's original physical state becomes a full checkpoint.
-  /// The optional synchronous [capturePortableState] runs before any edges
-  /// change and must only compute a state from the old child/source metadata.
-  /// Its result replaces only raw extra.dshgo.tavernState; physical state,
-  /// inspection, reported usage and other raw fields remain independent.
-  /// A throwing callback rolls back this operation. The facade restores the
-  /// chat's runtime state after this structural edit in the same transaction.
   void deleteMessage(
     String chatId,
     String nodeId, {
@@ -2053,14 +1818,10 @@ ORDER BY n.seq
       for (final child in children) {
         final childId = child['id'] as String;
         final state = _nodeStateSnapshot(chatId, childId, includeDeleted: true).state;
-        // Encode before handing the detached map to the callback. A portable
-        // override must never become the base of a descendant's physical delta.
         final physical = jsonEncode(state);
         _NodeExtraProjection? encodedExtra;
         if (capturePortableState != null) {
           final portable = capturePortableState(_storedNode(child), state);
-          // _storedNode projects pending inspection out of its returned copy.
-          // Merge into the original row instead, preserving that raw evidence.
           final extra = _map(child['extra']);
           final own = extra['dshgo'];
           extra['dshgo'] = {if (own is Map<String, Object?>) ...own, 'tavernState': portable};
@@ -2069,7 +1830,6 @@ ORDER BY n.seq
         snapshots[childId] = (state: physical, extra: encodedExtra);
       }
 
-      // Traverse original edges, including marked children, before detaching.
       _db.execute(
         '''WITH RECURSIVE descendants(id) AS (
         SELECT id FROM nodes WHERE chat_id = ? AND parent_id = ?
@@ -2103,8 +1863,6 @@ ORDER BY n.seq
         _db.execute('UPDATE chats SET current_leaf_id = ? WHERE id = ?', [parentId, chatId]);
       }
       _db.execute('DELETE FROM nodes WHERE chat_id = ? AND id = ?', [chatId, nodeId]);
-      // Older undo snapshots can name this now-deleted parent or root. They
-      // may restore visibility later, but must not restore those old choices.
       _touch(chatId, tree: true);
     });
   }
@@ -2122,9 +1880,6 @@ ORDER BY n.seq
     return rows.single['id'] as String?;
   }
 
-  /// Hides a subtree until undo or the next open, preserving every stored row
-  /// and its state. User deletion uses this; failed-turn rollback uses the
-  /// immediate [deleteFrom] below. The facade owns its runtime-state cleanup.
   String softDeleteFrom(String chatId, String nodeId) => transaction(() {
     final chat = _chatRow(chatId);
     final target = _nodeRow(chatId, nodeId, columns: 'n.parent_id, n.seq');
@@ -2179,9 +1934,6 @@ ORDER BY n.seq
     return token;
   });
 
-  /// Restores this batch's visibility. Later tree changes keep their current
-  /// selection; undo never overwrites newer branches or chat metadata.
-  /// An independently deleted ancestor blocks undo without consuming its token.
   bool undoDeleteFrom(String chatId, String deletionId) => transaction(() {
     final chat = _chatRow(chatId);
     final batches = _db.select('SELECT * FROM deleted_subtrees WHERE chat_id = ? AND id = ?', [chatId, deletionId]);
@@ -2203,9 +1955,6 @@ ORDER BY n.seq
     );
     if (blocked.isNotEmpty) return false;
     _db.execute('UPDATE nodes SET deleted_by = NULL WHERE chat_id = ? AND deleted_by = ?', [chatId, deletionId]);
-    // Checkpoints intentionally write only body columns, not chat revisions.
-    // A direct store caller may therefore have new pending text without a
-    // revision change; it must keep that active path as well.
     final hasPending = _db.select(
       'SELECT 1 FROM nodes WHERE chat_id = ? AND deleted_by IS NULL AND stream_text IS NOT NULL LIMIT 1',
       [chatId],
@@ -2227,10 +1976,6 @@ ORDER BY n.seq
     return true;
   });
 
-  /// Removes every descendant in one SQL statement, avoiding the SQLite
-  /// cascade-trigger depth limit on long conversations. If the selected child
-  /// is deleted, choose its next surviving sibling (or the previous last one).
-  /// Deleting a different branch does not move the current leaf.
   void deleteFrom(String chatId, String nodeId) {
     transaction(() {
       final chat = _chatRow(chatId);
@@ -2300,16 +2045,8 @@ ORDER BY n.seq
     });
   }
 
-  /// Rebuilds from the nearest checkpoint, at most 19 intervening deltas.
-  /// The initial empty state has [] deltas and {} checkpoints. Imported states
-  /// can use top-level RFC 6902 add/replace/remove operations without losing
-  /// nested arrays or objects; a changed top-level value is replaced whole.
   Map<String, Object?> nodeState(String chatId, String nodeId) => _nodeStateSnapshot(chatId, nodeId).state;
 
-  /// Replaces this physical state only. Children become checkpoints of their
-  /// old physical state before the parent changes, including retained deleted
-  /// children. Portable overrides stay independent in raw extra; the caller
-  /// writes the target override/audit in the same outer transaction.
   void writeNodeState(String chatId, String nodeId, Map<String, Object?> state) {
     final encoded = jsonEncode(state);
     transaction(() {
@@ -2333,14 +2070,6 @@ ORDER BY n.seq
     });
   }
 
-  /// Reconnects an already prepared family plan without changing node ids or
-  /// seq (which is the FTS rowid and sibling order). Unmentioned parent edges
-  /// and attached branches remain. Every surviving child of a removed page
-  /// must have an explicit surviving parent in the plan.
-  ///
-  /// Only roots whose parent changes need new full physical checkpoints.
-  /// Their descendants continue from the identical physical base. A portable
-  /// snapshot is computed separately, before any edge or selection changes.
   void rewriteTree(
     String chatId, {
     required Map<String, String?> parentByNode,
@@ -2381,8 +2110,6 @@ ORDER BY n.seq
         }
       }
 
-      // Compute depths iteratively, so a long real chat does not recurse on
-      // the Dart stack. The identity graph also detects cycles before SQL.
       final depths = <String, int>{};
       for (final start in parents.keys) {
         if (depths.containsKey(start)) {
@@ -2509,8 +2236,6 @@ ORDER BY n.seq
     bool includeDeleted = false,
   }) {
     _ensureOpen();
-    // Keep recursive rows stable so a corrupt cycle terminates in SQL before
-    // the reconstruction below rejects it. A checkpoint still stops the walk.
     final ResultSet rows;
     try {
       rows = _db.select(
@@ -2527,17 +2252,12 @@ ORDER BY n.seq
         [chatId, nodeId, includeDeleted ? 1 : 0],
       );
     } on SqliteException {
-      // If the state schema itself is unreadable, preserve the unavailable
-      // node error that the original visibility check would have raised first.
       _nodeRow(chatId, nodeId, includeDeleted: includeDeleted, columns: '1');
       rethrow;
     }
     if (rows.isEmpty) {
-      // A visible node without a state row reconstructs to empty state.
       _nodeRow(chatId, nodeId, includeDeleted: includeDeleted, columns: '1');
     }
-    // Keep the prefix in these internal keys: UTF-8 decoding must not merge a
-    // leading-BOM identity with an otherwise identical unprefixed identity.
     final byId = <String, Row>{for (final row in rows) row['id'] as String: row};
     final reversed = <Row>[];
     final visited = <String>{};
@@ -2583,8 +2303,6 @@ ORDER BY n.seq
     return (state: state, deltas: deltas);
   }
 
-  /// Searches indexed bodies. Pending streaming bodies join only after final
-  /// promotion, so an old indexed word cannot return unrelated new draft text.
   List<TavernMessage> search(String query, {String? chatId, int limit = 50}) {
     _ensureOpen();
     if (limit < 0) throw ArgumentError.value(limit, 'limit', 'Must be non-negative.');
@@ -2597,8 +2315,6 @@ ORDER BY n.seq
     return [for (final row in rows) _message(row)];
   }
 
-  /// Literal substring search over visible, finalized messages of one chat.
-  /// SQLite's ASCII case folding applies; FTS syntax stays in [search].
   List<TavernMessage> searchChat(String chatId, String query, {int limit = 50}) {
     chatCharacterId(chatId);
     if (limit < 0) throw ArgumentError.value(limit, 'limit', 'Must be non-negative.');
@@ -2615,8 +2331,6 @@ ORDER BY n.seq
     return [for (final row in rows) _message(row)];
   }
 
-  /// Copies this live connection with SQLite's backup API. The caller keeps
-  /// the source open and owns a new staging path; existing paths are refused.
   Future<int> backupToFile(File destination) async {
     _outsideTransaction();
     if (await FileSystemEntity.type(destination.path, followLinks: false) != FileSystemEntityType.notFound) {
@@ -2625,10 +2339,6 @@ ORDER BY n.seq
     _outsideTransaction();
     final target = sqlite3.open(destination.path);
     try {
-      // The async generator finishes/frees its native backup before its stream
-      // completes or throws. Never close target through a timeout race.
-      // sqlite3 3.9.1 yields 250ms between steps; its default five-page batch
-      // would stretch a large, otherwise idle backup across many tiny waits.
       await _db.backup(target, nPage: 1024).drain<void>();
       target.execute('PRAGMA journal_mode = DELETE');
       return target.select('PRAGMA user_version').single['user_version'] as int;
@@ -2637,8 +2347,6 @@ ORDER BY n.seq
     }
   }
 
-  /// Validates and upgrades only the restore module's unpublished staging DB.
-  /// The original handle is read-only and closed before migrations start.
   static Future<void> validateBackup(File file, {required int sourceSchemaVersion}) async {
     if (await FileSystemEntity.type(file.path, followLinks: false) != FileSystemEntityType.file) {
       throw FileSystemException('Backup database is missing or is not a regular file.', file.path);
@@ -2689,9 +2397,6 @@ ORDER BY n.seq
       nodeId,
       columns: 'n.id, n.parent_id, char(1) || n.selected_child_id AS selected_child_id',
     );
-    // Validate only the path being selected. Stable UNION rows terminate even
-    // for corrupt cycles; chat/visibility/parent checks reject stale remembered
-    // edges instead of following them into an unrelated branch or chat.
     final descendants = _db.select(
       '''WITH RECURSIVE descendants(id, parent_id, selected_child_id) AS (
            SELECT id, parent_id, selected_child_id FROM nodes
@@ -2842,9 +2547,6 @@ ORDER BY n.seq
   static DateTime _date(Object? value) => DateTime.fromMillisecondsSinceEpoch(value as int, isUtc: true);
   static Map<String, Object?> _map(Object? value) => jsonDecode(value as String) as Map<String, Object?>;
 
-  // sqlite3's UTF-8 decoder removes a leading BOM. User TEXT projections add
-  // char(1) before decoding; remove only that read-time guard, preserving null,
-  // an original char(1), and every original BOM. Never persist the guarded value.
   static String? _unguardText(Object? value) => (value as String?)?.substring(1);
 
   static String? _encodeUsage(TavernUsage? usage) => usage == null
@@ -2856,9 +2558,6 @@ ORDER BY n.seq
           'model': usage.model,
         });
 
-  // Every writer of extra uses the same already-owned map for these read
-  // projections. Streaming recovery only removes inspection, leaving both
-  // state/source and script-visible extra unchanged while clearing reported_usage.
   static _NodeExtraProjection _encodeNodeExtra(Map<String, Object?> extra, String chatId, String nodeId) {
     final own = extra['dshgo'];
     final state = own is Map<String, Object?> ? own['tavernState'] : null;
@@ -2879,8 +2578,6 @@ ORDER BY n.seq
     );
   }
 
-  // Read only this owned, small value. A path read never reconstructs the
-  // inspection's prompt/trace or turns absent/invalid reporting into zero.
   static String? _reportedUsage(Map<String, Object?> extra, String chatId, String nodeId) {
     final own = extra['dshgo'];
     if (own is! Map<String, Object?>) return null;
@@ -2948,8 +2645,6 @@ ORDER BY n.seq
     (id, chat_id, parent_id, depth, role, speaker, text, reasoning, at, hidden, usage, reported_usage, display_context, extra, original, speaker_character_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''';
 
-  // Explicit projections read each potentially long body only once. JSON
-  // containers and host-generated identities do not need a decoding guard.
   static const _nodeColumns = '''
     n.seq, n.id, n.chat_id, n.parent_id, n.selected_child_id, n.depth, n.role,
     char(1) || n.speaker AS speaker, char(1) || n.text AS text,
@@ -2957,7 +2652,6 @@ ORDER BY n.seq
     char(1) || n.stream_text AS stream_text, char(1) || n.stream_reasoning AS stream_reasoning,
     n.deleted_by, n.reported_usage, char(1) || n.speaker_character_id AS speaker_character_id''';
 
-  // Public path reads keep the complete message, without StoredNode documents.
   static const _messageColumns = '''
     n.id, n.parent_id, n.role,
     char(1) || n.speaker AS speaker, char(1) || n.text AS text,

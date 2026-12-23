@@ -29,7 +29,7 @@ export async function apply(ctx, config) {
   ctx.on('approval/request', async (req, next) => {
     if (!['generate_image', 'generate_video', 'edit_image'].includes(req.toolName)) return next();
     assert.ok(req.reason.includes('不是报价或供应商扣费上限'));
-    return 'allowed-once'; // Test-only explicit synthetic consent; production answerers are untouched.
+    return 'allowed-once';
   });
   ctx.jobs.events.subscribe({ owners: 'all' }, event => {
     if (event.type === 'settled' && event.job.kind === 'media') {
@@ -52,8 +52,6 @@ export async function apply(ctx, config) {
     captured = { session, header: session.header, lines: [], bytes: 0 };
   }
   ctx.on('session/created', session => {
-    // Another creation listener may already have appended a real event.
-    // The event listener below captures it; do not assume listener order.
     captureSession(session);
     assert.equal(session.seq, captured.lines.length, 'capture missed an initial event');
   });
@@ -66,16 +64,10 @@ export async function apply(ctx, config) {
       assert.ok(captured.lines.length < 4096 && captured.bytes <= 16 * 1024 * 1024);
       captured.lines.push(line);
     } catch (error) {
-      // session/event isolates listener failures. Preserve the failure and
-      // reject the awaited session/flush checkpoint instead of silently passing.
       noteFailure(error);
     }
   });
   ctx.on('session/flush', session => {
-    // A prior session/event observer may request flush from inside commit().
-    // Our own post-commit observer can therefore still be later in the same
-    // synchronous dispatch. Queue the checkpoint before validating/copying;
-    // never manufacture the unobserved event or relax per-event continuity.
     const throughAtRequest = session.seq;
     pending = pending.then(async () => {
       if (failure) throw failure;

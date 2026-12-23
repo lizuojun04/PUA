@@ -12,9 +12,6 @@ import { createUsage } from '../bridge/pua-bridge/lib/usage.js';
 const prefix = process.env.DSH_PREFIX;
 const options = { skip: !prefix && 'prepared S01/S02 0.3 runtime required', timeout: 15000 };
 
-// Uses the same public boot/Agent/SessionData boundaries as companion-screen-lines.
-// The real Bridge owns the observer. Only provider transport, controller lookup,
-// permission selection and HTTP admission are controlled; no account is used.
 async function fixture(t) {
   const base = resolve(prefix, 'node_modules/@deepseek-ai');
   const load = name => import(pathToFileURL(join(base, name, 'lib/index.js')));

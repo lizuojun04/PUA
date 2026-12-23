@@ -1,8 +1,3 @@
-// The sheets behind the engine settings rows: a number with a mirrored
-// stepper, a line of text, a choice list, a write-only secret, a list /
-// key-value editor, items of an object list and a read-only value. Each has
-// one primary button at most; the restore action is its outlined mirror image.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -26,8 +21,6 @@ import '../theme/theme.dart';
 import 'field_row.dart';
 import 'schema_fields.dart';
 
-/// Content of a field sheet: title bar, body, the action row; lifted above
-/// the keyboard.
 class FieldSheetFrame extends StatelessWidget {
   const FieldSheetFrame({super.key, required this.title, required this.children, this.actions});
 
@@ -62,8 +55,6 @@ class FieldSheetFrame extends StatelessWidget {
   }
 }
 
-/// [primary] alone across the row, or the outlined [secondary] on its left at
-/// the same width and height.
 class SheetActions extends StatelessWidget {
   const SheetActions({super.key, required this.primary, this.secondary});
 
@@ -98,8 +89,6 @@ ButtonStyle _outline(BuildContext context, {Color? color}) => OutlinedButton.sty
   side: color == null ? null : BorderSide(color: color.withValues(alpha: 0.4)),
 );
 
-/// A helper line under a field: the error in the danger colour when there is
-/// one, else [helper]; height changes glide.
 class SheetHelper extends StatelessWidget {
   const SheetHelper({super.key, this.helper, this.error});
 
@@ -128,7 +117,6 @@ class SheetHelper extends StatelessWidget {
   }
 }
 
-/// Card-tier glass around a sheet's main control.
 class SheetCard extends StatelessWidget {
   const SheetCard({super.key, required this.child, this.padding = const EdgeInsets.all(12)});
 
@@ -143,18 +131,12 @@ class SheetCard extends StatelessWidget {
   );
 }
 
-/// Opens a field's sheet: sized to its content, lifted above the keyboard,
-/// closed by the × in its title bar (an editor) unless [dismissal] says the
-/// handle (a picker that closes on its own).
 Future<T?> showFieldSheet<T>(
   BuildContext context,
   WidgetBuilder builder, {
   SheetDismissal dismissal = SheetDismissal.button,
 }) => showAppSheet<T>(context, isScrollControlled: true, dismissal: dismissal, builder: builder);
 
-/// The action row of a sheet that edits one value: 完成, with 恢复默认 on
-/// its left while the value is the user's own ([onRestore]). Both wait while
-/// a save is in flight.
 class EditorSheetActions extends StatelessWidget {
   const EditorSheetActions({super.key, required this.busy, required this.onDone, this.onRestore});
 
@@ -179,8 +161,6 @@ class EditorSheetActions extends StatelessWidget {
   }
 }
 
-/// Shared acknowledgement handling for scalar editors. A rejected write keeps
-/// the draft available; duplicate taps do not issue duplicate mutations.
 mixin _AcknowledgedSheet<T extends StatefulWidget> on State<T> {
   bool _busy = false;
   String? _error;
@@ -195,7 +175,6 @@ mixin _AcknowledgedSheet<T extends StatefulWidget> on State<T> {
     try {
       saved = await action();
     } catch (_) {
-      // Transport/controller failures have the same retryable local UX.
     }
     if (!mounted) return;
     if (saved) {
@@ -209,11 +188,7 @@ mixin _AcknowledgedSheet<T extends StatefulWidget> on State<T> {
   }
 }
 
-// ── Number ───────────────────────────────────────────────────────────────────
 
-/// Edits a number: − and + mirrored around the typed value, a slider for a
-/// short bounded range, the range and default under it. [onSubmit] gets the
-/// stored value; [onReset] restores the inherited one.
 Future<void> showNumberSheet(
   BuildContext context, {
   required String title,
@@ -261,7 +236,6 @@ class NumberFieldSheet extends StatefulWidget {
   final SchemaMeta meta;
   final FieldUnit unit;
 
-  /// Counted unit of a plain number, shown beside it.
   final String? suffix;
   final FieldCountUnit? countUnit;
   final num? current;
@@ -270,7 +244,6 @@ class NumberFieldSheet extends StatefulWidget {
   final Future<bool> Function(num) onSubmit;
   final Future<bool> Function() onReset;
 
-  /// The round − / + keys.
   static const keySize = 44.0;
 
   @override
@@ -491,7 +464,6 @@ class _NumberFieldSheetState extends State<NumberFieldSheet> with _AcknowledgedS
   }
 }
 
-/// A 44 round key with a 22 glyph: the stepper's − and +.
 class StepKey extends StatelessWidget {
   const StepKey({super.key, required this.icon, required this.tooltip, required this.onPressed});
 
@@ -530,10 +502,7 @@ class StepKey extends StatelessWidget {
   }
 }
 
-// ── Text ─────────────────────────────────────────────────────────────────────
 
-/// Edits a line (or a block, for `role('textarea')`) of text. Empty restores
-/// the default.
 Future<void> showTextSheet(
   BuildContext context, {
   required String title,
@@ -596,8 +565,6 @@ class TextFieldSheet extends StatefulWidget {
   State<TextFieldSheet> createState() => _TextFieldSheetState();
 }
 
-/// A preview only: the schema/engine still decides which color strings it
-/// accepts, so valid CSS names and plugin-specific syntax remain editable.
 Color? schemaHexColor(String text) {
   final value = text.trim();
   if (RegExp(r'^#[0-9a-fA-F]{3}$').hasMatch(value)) {
@@ -610,15 +577,12 @@ Color? schemaHexColor(String text) {
   return null;
 }
 
-/// A color preview dot. The hairline keeps white on light and black on dark
-/// visible; a value with no preview shows the empty ring.
 class SchemaColorDot extends StatelessWidget {
   const SchemaColorDot(this.color, {super.key, this.size = previewSize});
 
   final Color? color;
   final double size;
 
-  /// The preview in the field.
   static const previewSize = 20.0;
 
   @override
@@ -634,13 +598,9 @@ class SchemaColorDot extends StatelessWidget {
   );
 }
 
-/// The preset colours under a color field: two rows of four. Each column is
-/// an equal share of the field's width with its dot centred in it, so the
-/// grid spans the field with equal outer insets; a whole cell is the target.
 class SchemaColorSwatches extends StatelessWidget {
   const SchemaColorSwatches({super.key, required this.onPick});
 
-  /// Null while a save is in flight.
   final ValueChanged<String>? onPick;
 
   static const presets = ['#000000', '#ffffff', '#ef4444', '#f59e0b', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7'];
@@ -684,7 +644,6 @@ class SchemaColorSwatches extends StatelessWidget {
 }
 
 class _TextFieldSheetState extends State<TextFieldSheet> with _AcknowledgedSheet<TextFieldSheet> {
-  /// A block of text: the schema's `textarea`, or the page asked for one.
   bool get _multiline => widget.meta.role == 'textarea' || widget.keyboardType == TextInputType.multiline;
 
   late final _controller = TextEditingController(text: widget.modified ? widget.current ?? '' : '');
@@ -742,7 +701,6 @@ class _TextFieldSheetState extends State<TextFieldSheet> with _AcknowledgedSheet
     final multiline = _multiline;
     final colorRole = widget.meta.role == 'color';
     final dateRole = widget.meta.role == 'datetime';
-    // The page's own choice (a URL setting) first, then the schema role.
     final keyboard = multiline
         ? TextInputType.multiline
         : widget.keyboardType ??
@@ -766,8 +724,6 @@ class _TextFieldSheetState extends State<TextFieldSheet> with _AcknowledgedSheet
           controller: _controller,
           autofocus: true,
           autocorrect: false,
-          // A single-line URL needs suggestions enabled to retain Android's
-          // URI variation; disabling them selects a password variation.
           enableSuggestions: keyboard == TextInputType.url,
           minLines: multiline ? 4 : 1,
           maxLines: multiline ? 8 : 1,
@@ -813,9 +769,7 @@ class _TextFieldSheetState extends State<TextFieldSheet> with _AcknowledgedSheet
   }
 }
 
-// ── Choice ───────────────────────────────────────────────────────────────────
 
-/// Picks one of [options]; selecting closes the sheet.
 Future<void> showChoiceSheet(
   BuildContext context, {
   required String title,
@@ -877,10 +831,7 @@ class ChoiceOptionRow extends StatelessWidget {
   }
 }
 
-// ── Secret ───────────────────────────────────────────────────────────────────
 
-/// Writes a secret (never shown again). [onSave] / [onClear] throw a
-/// worded failure; the sheet stays open to show it.
 Future<void> showSecretSheet(
   BuildContext context, {
   required String title,
@@ -1018,10 +969,7 @@ class _SecretFieldSheetState extends State<SecretFieldSheet> with FieldPaste<Sec
   }
 }
 
-// ── Lists ────────────────────────────────────────────────────────────────────
 
-/// Edits a list of strings / numbers / constants in place: every add and
-/// remove is written at once. [read] gives the current items.
 Future<void> showListSheet(
   BuildContext context, {
   required String title,
@@ -1189,7 +1137,6 @@ class _ListFieldSheetState extends ConsumerState<ListFieldSheet> {
   }
 }
 
-/// The × at the end of an item row; its glyph ends where a chevron would.
 class RemoveKey extends StatelessWidget {
   const RemoveKey({super.key, required this.tooltip, required this.onPressed});
 
@@ -1210,7 +1157,6 @@ class RemoveKey extends StatelessWidget {
   );
 }
 
-/// Edits a key → value map in place (strings, numbers or booleans).
 Future<void> showDictSheet(
   BuildContext context, {
   required String title,
@@ -1340,7 +1286,6 @@ class _DictFieldSheetState extends ConsumerState<DictFieldSheet> {
   }
 }
 
-// ── Object lists ─────────────────────────────────────────────────────────────
 
 String _itemTitle(Map<String, Object?> item, int index) {
   for (final key in const ['name', 'title', 'id', 'model', 'provider', 'url', 'path']) {
@@ -1352,14 +1297,12 @@ String _itemTitle(Map<String, Object?> item, int index) {
   return appL10n.engineFieldItemIndex(index + 1);
 }
 
-/// The schema defaults of an object, for a new item.
 Map<String, Object?> defaultsOf(SchemaNode node) => {
   for (final MapEntry(:key, :value) in (node.fields ?? const <String, SchemaNode>{}).entries)
     if (value.effective.meta.hasDefault && value.effective.meta.defaultValue != null)
       key: value.effective.meta.defaultValue,
 };
 
-/// Edits a list of objects: the items, each opening a small form.
 Future<void> showObjectListSheet(
   BuildContext context, {
   required String title,
@@ -1600,9 +1543,7 @@ class _ObjectItemPageState extends State<_ObjectItemPage> {
   }
 }
 
-// ── Read-only ────────────────────────────────────────────────────────────────
 
-/// `{"mode":"normal"}` in one short line.
 String compactJson(Object? value) {
   if (value == null) return appL10n.commonNotSet;
   if (value is String) return value;
@@ -1611,7 +1552,6 @@ String compactJson(Object? value) {
   return jsonEncode(value);
 }
 
-/// Shows a value the form cannot edit, pretty-printed and selectable.
 Future<void> showValueSheet(BuildContext context, {required String title, required Object? value}) =>
     showFieldSheet<void>(
       context,

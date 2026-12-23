@@ -1,4 +1,3 @@
-// Real schemastery factory outputs; visual tests never execute schema callbacks.
 import 'dart:convert';
 import 'dart:io';
 

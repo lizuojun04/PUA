@@ -1,10 +1,3 @@
-// Real plugin Configs on the generated form (fixtures/schemas/: the
-// `Schema.toJSON()` wire format of published packages, each file naming its
-// package, version and source file): every field a schema declares is on
-// the page — as a control, or as a row that says to set it on the web — and
-// the titles, hints and option labels read in Chinese wherever the schema
-// has Chinese, else English, else the key.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -29,7 +22,6 @@ SettingsNamespaceView _view(String name) =>
 
 List<SchemaFieldSpec> _fields(SettingsNamespaceView view) => schemaSections(view).expand((s) => s.fields).toList();
 
-/// The spec drawn at [path].
 SchemaFieldSpec _at(SettingsNamespaceView view, String path) =>
     _fields(view).singleWhere((f) => f.path.join('.') == path);
 
@@ -67,9 +59,6 @@ void main() {
         for (final f in fields) {
           if (f.fallbackNode == null) expect(schemaAt(view.schema, f.path), isNotNull, reason: f.path.join('.'));
         }
-        // A declared key shows itself, under its group, or inside the row of
-        // an ancestor; only what schemastery marks hidden, credential-ref
-        // plumbing and constant markers stay off the page.
         void walk(SchemaNode node, List<String> prefix, int depth) {
           final declared = schemaObjectFields(node);
           if (declared == null || depth > 8) return;
@@ -96,7 +85,6 @@ void main() {
   group('fields that are now controls', () {
     test('@nanmicoder/dsh-agent-teams 0.1.27: an optional object is a group of its fields', () {
       final view = _view('nanmicoder-dsh-agent-teams-0.1.27');
-      // fallback: union([object({provider, model}), const(undefined)])
       expect(kindOf(_node(view, 'fallback')), FieldKind.group);
       expect(kindOf(_node(view, 'fallback.provider')), FieldKind.text);
       expect(kindOf(_node(view, 'fallback.model')), FieldKind.text);
@@ -104,18 +92,15 @@ void main() {
       expect(section.title, 'Fallback');
       expect(section.fields.map((f) => f.path.join('.')), ['fallback.provider', 'fallback.model']);
       expect(schemaPathDisabled(view.schema, ['fallback', 'provider']), isFalse);
-      // A dict of objects stays a row to set on the web.
       expect(_at(view, 'profiles').fallbackNode, isNull);
       expect(kindOf(_node(view, 'profiles')), FieldKind.readOnly);
     });
 
     test('dsh-mobile 0.7.0: an optional list is a list', () {
       final view = _view('dsh-mobile-0.7.0');
-      // hostExecution.extensions: union([const(undefined), array(String)])
       final extensions = _node(view, 'hostExecution.extensions');
       expect(kindOf(extensions), FieldKind.list);
       expect(valueNodeOf(extensions).inner?.effective.type, 'string');
-      // hidden() fields stay hidden.
       expect(drawnPaths(view), isNot(contains('setupFile')));
     });
 
@@ -130,7 +115,6 @@ void main() {
 
     test('@cocofhu/anime-find 0.1.12: items that declare no fields are not an empty form', () {
       final view = _view('cocofhu-anime-find-0.1.12');
-      // streamRules: array(object({}))
       expect(kindOf(_node(view, 'streamRules')), FieldKind.readOnly);
       expect(kindOf(_node(view, 'sources')), FieldKind.list);
     });
@@ -157,11 +141,9 @@ void main() {
       expect(_hint(view, 'budget.unknownPriceHoldCny'), '逐次确认，非供应商收费上限');
       expect(_label(view, 'budget.dailyCny'), '每日本地预算（人民币，上海日期）', reason: 'short enough as it is');
       expect(_hint(view, 'budget.dailyCny'), isNull);
-      // Group titles too: 「凭据槽 1：DSH_MEDIA_SLOT_1_API_KEY」.
       final titles = schemaSections(view).map((s) => s.title).toList();
       expect(titles, contains('密钥（固定目标，只写） · 凭据槽 1'));
       expect(titles.where((t) => t != null && t.contains('Slot')), isEmpty);
-      // The service form's fields and options.
       final service = schemaValueOf(_node(view, 'services')).inner!.fields!;
       expect(labelFor('responseFormat', service['responseFormat']!, const FieldCopy()), '兼容接口返回格式');
       expect(hintFor(service['responseFormat']!, const FieldCopy()), '按模型目录；GPT Image 留空');
@@ -191,16 +173,11 @@ void main() {
 
     test('schemastery i18n(): the UI language, plain text in it, then English', () {
       final view = _view('schemastery-3.18.5-i18n');
-      // {'': '最大重试次数', en: 'Maximum retries'} (mergeDesc keeps the plain text)
       expect(_label(view, 'retries'), '最大重试次数');
-      // {'': 'Upstream endpoint', 'zh-CN': '上游地址', en: …}
       expect(_label(view, 'endpoint'), '上游地址');
-      // {zh_CN: '区域', en_US: 'Region'}
       expect(_label(view, 'region'), '区域');
-      // Only English: English before the key.
       expect(_label(view, 'proxy.url'), 'Proxy URL');
       expect(schemaSections(view).map((s) => s.title), contains('代理'));
-      // Options name themselves: const('fast').description({zh-CN, en-US}).
       expect(choicesFor(_node(view, 'mode'), const FieldCopy()).map((c) => c.$2), ['快速', '稳妥', 'custom']);
       expect(valueLabel('fast', const FieldCopy(), node: _node(view, 'mode')), '快速');
 
@@ -243,7 +220,6 @@ void main() {
 
     testWidgets('dsh-mobile 0.7.0: the optional extensions list opens', (tester) async {
       await pumpConfigPage(tester, const PluginConfigPage(ns: 'weather'), api('dsh-mobile-0.7.0'), height: 2400);
-      // Long form: its titled groups fold; open 「Host execution」.
       await tester.tap(find.text('Host execution'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Extensions'));

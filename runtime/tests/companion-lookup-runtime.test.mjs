@@ -1,6 +1,3 @@
-// Whole 0.3 Cordis/Loader/Web/Auth/Account/Credentials modules and loopback HTTP.
-// Only upstream responses, selected Agent data and explicit scheduling gates
-// are controlled. This is not a paid endpoint or full task/Host integration.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';

@@ -1,7 +1,3 @@
-// The initial `session/follow` window: the same options as the official web
-// client, so the Host cuts at a turn start (the oldest loaded turn keeps its
-// `turn/start`) instead of at the 50th message (its default cap).
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';

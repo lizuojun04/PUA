@@ -9,15 +9,6 @@ import android.media.audiofx.AudioEffect
 import android.os.Handler
 import android.os.SystemClock
 
-/**
- * Listens for the person speaking while a plugin reads: 16 kHz mono from the voice-communication
- * source (the one Android applies echo cancellation to), with the platform's
- * [AcousticEchoCanceler] on when the device has one, through a [SpeechGate]. Frames are measured
- * and dropped on the capture thread; only the gate's edges reach the main thread.
- *
- * [stop] ends the capture before it returns (it waits briefly for the thread), so the microphone
- * is free for dictation right after.
- */
 class VoiceCapture(
     private val main: Handler,
     private val onEdge: (SpeechGate.Edge) -> Unit,
@@ -32,13 +23,12 @@ class VoiceCapture(
     @Volatile private var playing = false
     private var session = 0
 
-    /** The platform echo canceller is on for this capture. */
     var echoCancelled = false
         private set
 
     val active get() = record != null
 
-    @SuppressLint("MissingPermission") // NativeMediaPlugin checks RECORD_AUDIO first.
+    @SuppressLint("MissingPermission")
     fun start(): Boolean {
         stop()
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -49,7 +39,7 @@ class VoiceCapture(
                 RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(min, RATE / 5 * 2), // 200 ms
+                maxOf(min, RATE / 5 * 2),
             )
         }.getOrNull() ?: return false
         if (r.state != AudioRecord.STATE_INITIALIZED) {
@@ -70,7 +60,6 @@ class VoiceCapture(
             return false
         }
         record = r
-        // 快's 700 ms: what voice input always had (the call's pause is its own setting).
         val g = SpeechGate(echoCancelled, TurnPause.QUICK).also { gate = it }
         if (playing) g.setPlaying(true, SystemClock.elapsedRealtime())
         running = true
@@ -79,7 +68,6 @@ class VoiceCapture(
         return true
     }
 
-    /** The owner's clip started or stopped playing: the gate is stricter while it plays. */
     fun setPlaying(on: Boolean) {
         playing = on
         val g = gate ?: return
@@ -115,7 +103,6 @@ class VoiceCapture(
         main.post { if (mine == session && running) block() }
     }
 
-    /** Ends the capture: the thread leaves its read, the recorder and effect are released. */
     fun stop(): Boolean {
         session++
         running = false

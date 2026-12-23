@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The production journal is reconstructed over actual read/commit storage, not a fake count. */
 class PhoneTaskJournalTest {
     private val processA = "00000000-0000-4000-8000-000000000001"
     private val processB = "00000000-0000-4000-8000-000000000002"
@@ -25,8 +24,8 @@ class PhoneTaskJournalTest {
         assertEquals(setOf("version", "records"), raw.keys)
         val row = (raw["records"] as List<*>).single() as Map<*, *>
         assertEquals(setOf("token", "processInstance", "taskId", "lifecycle", "startedAt", "tool", "detail", "at"), row.keys)
-        assertNull(journal(disk).refusal()) // Same App process, not a crash.
-        val b = journal(disk, processB) // The App restarted mid-call (#3621).
+        assertNull(journal(disk).refusal())
+        val b = journal(disk, processB)
         assertNull(b.refusal())
         assertEquals(1, b.status()["count"])
         assertEquals(mapOf("tool" to "android_shell", "detail" to "nohup sleep", "at" to 1234L), b.status()["last"])
@@ -116,7 +115,7 @@ class PhoneTaskJournalTest {
     @Test fun recordBudgetEvictsTheOldestHintsInsteadOfRefusingWork() {
         val disk = Store(); val a = journal(disk); val oldest = record(a)
         assertTrue(a.mark(oldest)); repeat(255) { assertTrue(a.mark(record(a))) }
-        assertFalse(a.mark(record(a))) // Live scopes of one process still share the budget.
+        assertFalse(a.mark(record(a)))
         val b = journal(disk, processB); b.load()
         assertEquals(256, b.status()["count"])
         val current = record(b); assertTrue(b.mark(current))
@@ -129,7 +128,6 @@ class PhoneTaskJournalTest {
         assertEquals("nohup sleep", PhoneTaskJournal.detail(mapOf("command" to "(nohup sleep 9 &); sleep 3")))
         assertEquals("curl rm", PhoneTaskJournal.detail(mapOf("command" to
             "TOKEN=abc curl -H 'Authorization: Bearer abc' https://example.com/x && rm /data/local/tmp/app.apk")))
-        // A word inside quotes or glued to a quoted span is never taken for a program.
         assertEquals("echo curl", PhoneTaskJournal.detail(mapOf("command" to
             "echo \"a; secret1\" && TOKEN='x secret2 y' curl -H \"Authorization: Bearer abc\" x")))
         assertEquals("curl", PhoneTaskJournal.detail(mapOf("command" to "X='a'secret3 curl")))

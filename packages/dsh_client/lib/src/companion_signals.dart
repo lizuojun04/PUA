@@ -1,4 +1,3 @@
-/// Metadata-only v1 signal schema. Decoding is validation, never authorization.
 library;
 
 import 'dart:convert';
@@ -18,8 +17,6 @@ const companionSignalKinds = <String>{
 const _safeMax = 9007199254740991;
 final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
 
-/// The one process-local monotonic clock used by transport receipts. Consumers
-/// with another clock use receipt age, never the remote or UTC timestamp.
 final _monotonic = Stopwatch()..start();
 int companionMonotonicMs() => _monotonic.elapsedMilliseconds;
 
@@ -37,7 +34,6 @@ bool companionScalarText(String value, {bool controls = false}) {
   return true;
 }
 
-/// Return a prefix within the scalar budget, ending on a whole grapheme.
 String companionGraphemePrefix(String text, int maxScalars) {
   var remaining = maxScalars;
   var end = 0;
@@ -217,8 +213,6 @@ void _validateRun(Map<String, Object?> s, Map<String, Object?> p) {
   }
 }
 
-/// Public wire decoding is useful for conformance fixtures. Only the private
-/// receipt created by the actual SSE API can authorize a `run.result`.
 final class CompanionRunEnvelope {
   CompanionRunEnvelope._(this.id, this.generation, Map<String, Object?> source, Map<String, Object?> payload)
     : source = Map.unmodifiable(source),
@@ -253,8 +247,6 @@ final class CompanionRunEnvelope {
   });
 }
 
-/// SHA-256 of the specified JSON tuple, matching Node's base64url event id.
-/// Kept dependency-free for the pure Dart SDK; test vectors include UTF-8.
 String companionRunEventId(String sessionId, String callId, int seq) {
   final data = utf8.encode(jsonEncode([sessionId, callId, seq]));
   final bytes = [...data, 128];

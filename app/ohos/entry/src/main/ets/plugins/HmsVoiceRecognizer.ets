@@ -1,5 +1,3 @@
-// Dictation via CoreSpeechKit (compiled via --hms-stubs), sharing ASR engine admission with external PCM captions.
-// 使用 short / zh-CN / offline；境外行为与 isFinal/isLast 的真机时序仍未核实。
 import type { speechRecognizer } from '@kit.CoreSpeechKit';
 import { loadSpeechKit, SpeechKit } from './HmsKits';
 import { HmsAsrLease, HmsAsrToken } from './HmsAsrLease';
@@ -69,11 +67,9 @@ export class HmsVoiceRecognizer implements VoiceResource {
       onComplete: (id: string): void => HmsVoiceRecognizer.active?.complete(id),
       onError: (id: string, code: number): void => HmsVoiceRecognizer.active?.failed(id, code)
     };
-    // No isBusy/start/finish/etc. before setListener.
     HmsVoiceRecognizer.engine = engine;
     try { engine.setListener(listener); }
     catch (error) {
-      // Do not forget an allocation whose shutdown failed and create another singleton.
       try { engine.shutdown(); HmsVoiceRecognizer.engine = undefined; HmsAsrLease.release(HmsVoiceRecognizer.asrToken); }
       catch (_) { HmsVoiceRecognizer.poisoned = true; }
       throw error as Error;
@@ -82,8 +78,6 @@ export class HmsVoiceRecognizer implements VoiceResource {
   }
 
   static async available(): Promise<boolean> {
-    // This tests factory availability, not microphone permission, geography, or recognition accuracy.
-    // No startListening / microphone capture / user permission prompt occurs here.
     try { await HmsVoiceRecognizer.getEngine(); return true; }
     catch (_) { HmsVoiceRecognizer.unavailable = true; return false; }
   }
@@ -129,7 +123,6 @@ export class HmsVoiceRecognizer implements VoiceResource {
   private result(id: string, text: string, last: boolean): void {
     if (!this.matches(id) || this.cancelled || !this.current() || this.finalSent) return;
     if (typeof text !== 'string' || text.length > 200000) { this.failed(id, 1002200011); return; }
-    // Short utterance mode: keep the latest hypothesis verbatim. Do not invent segment concatenation.
     this.latest = text;
     if (last) { this.finalSent = true; this.emit({ type: 'final', text }); }
     else this.emit({ type: 'partial', text });
@@ -145,7 +138,6 @@ export class HmsVoiceRecognizer implements VoiceResource {
   private complete(id: string): void {
     if (!this.matches(id)) return;
     const deliver = !this.cancelled && this.current();
-    // Completion establishes that this task ended; retain the engine for another task.
     this.release();
     if (deliver) {
       if (!this.finalSent) { this.finalSent = true; this.emit({ type: 'final', text: this.latest }); }
@@ -159,7 +151,6 @@ export class HmsVoiceRecognizer implements VoiceResource {
     this.cancelled = true;
     const mapped = voiceCode(code);
     if (mapped !== 9) HmsVoiceRecognizer.unavailable = true;
-    // Run shutdown outside a native listener. Failed shutdown keeps the microphone lease.
     Promise.resolve().then(async (): Promise<void> => {
       try { await this.cancel(); } catch (_) {}
       if (deliver && this.current()) { this.emit({ type: 'error', code: mapped }); this.emit({ type: 'end' }); }

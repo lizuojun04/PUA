@@ -1,5 +1,3 @@
-// Signed JSON is serialized directly: JSON.stringify on a sorted object would
-// reorder integer-like property names before emitting them.
 export const FISH_CARD_LIMIT = 8192;
 const utf8 = new TextEncoder();
 
@@ -18,7 +16,6 @@ export function canonicalJson(value: unknown): string {
   throw new TypeError('Expected JSON with safe integers');
 }
 
-/** Decode only the unique unpadded base64url spelling of a fixed-width value. */
 export function decodeFishBase64(value: unknown, size: number): Uint8Array<ArrayBuffer> | null {
   if (typeof value !== 'string' || value.length !== Math.ceil(size * 4 / 3) || /[^A-Za-z0-9_-]/.test(value)) return null;
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -66,7 +63,6 @@ export async function verifyFishCard(value: unknown, fishId: string): Promise<bo
     if (error instanceof TypeError || error instanceof RangeError) return false;
     throw error;
   }
-  // The full card adds one comma, the signature key, and its quoted ASCII value.
   const canonicalBytes = utf8.encode(canonical);
   if (canonicalBytes.length + ',"signature":""'.length + (signature as string).length > FISH_CARD_LIMIT) return false;
   const key = await crypto.subtle.importKey('raw', rawKey, 'Ed25519', false, ['verify']);

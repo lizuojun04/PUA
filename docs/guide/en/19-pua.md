@@ -34,7 +34,7 @@ Choose one of these commands in your local terminal.
 
 Check that `ssh qh01` works first. PUA uses local OpenSSH settings, verified host keys and non-interactive authentication. Single quotes preserve the remote `~` for the server to expand.
 
-Use `pua host link` only with trusted hosts for Hive collaboration. On first use, PUA uploads the runtime, installs the package and starts the remote Host as needed. A spinner marks the current step. Completed steps keep their check marks and elapsed times. The foreground command stays open after `Hive connected` appears. Run it again if the connection drops. To open the server's chat interface, use `pua --host qh01`.
+Use `pua host link` only with trusted hosts for Hive status sharing. On first use, PUA uploads the runtime, installs the package and starts the remote Host as needed. A spinner marks the current step. Completed steps keep their check marks and elapsed times. The foreground command stays open after `Hive connected` appears. Run it again if the connection drops. To open the server's chat interface, use `pua --host qh01`.
 
 ### Start work
 
@@ -61,7 +61,7 @@ Press F2 to choose an agent, then select Workspace and New chat. Switching back 
 | Close an idle session | In F2, select an open idle chat and press `l` → Close idle session. Confirming disconnects all clients from that chat. Saved history can be reopened |
 | Grant tool access | Menu → Agents & connections → Connectors and MCP. Choose a server, check the agents and select Save |
 | Upload a local file | In a chat, choose Menu → Current session → Upload a local file. Confirm the destination to insert its path in your draft |
-| Coordinate agents or run long jobs | Menu → Jobs & collaboration → Multi-agent collaboration or Run and manage jobs |
+| See agent activity on connected hosts | F2 → Hive |
 
 Each tool call shows its name and whether it is running, finished or failed. When the agent resumes its reply or ends the turn, the group collapses into a summary. Press Ctrl+T to view arguments and output or to collapse them again.
 
@@ -106,8 +106,8 @@ To continue the same PUA chat on desktop, terminal or phone, connect to the same
 1. Open the host switcher at the top left and select this computer, or open Manage remote hosts to add an SSH host. On Linux, choose an alias such as `qh01` from `~/.ssh/config`, select OpenSSH, test and save. PUA deploys and starts the Host as needed.
 2. Choose an agent on the left. To sign in or change its launch arguments, select it under Settings → Agents. Arguments take effect when the host next starts the process.
 3. Choose a project directory and create a chat, or open an existing chat on the left. Use the details panel to inspect context usage, activity and the workspace. Open a file in Files to preview it alongside the chat.
-4. Add services under Settings → Agents → Connectors & MCP, grant access per agent and open a new chat to use new grants. For a shared task, open Hive, select a lead agent and collaborators and choose their working directories.
-5. To keep two hosts working together, open Background Hive links in the host switcher and choose an SSH alias accessible from the selected host. Reconnect if the link drops or the service restarts. You can skip this step when following the same chat from multiple devices.
+4. Add services under Settings → Agents → Connectors & MCP, grant access per agent and open a new chat to use new grants.
+5. Open Hive to check which agents are working or waiting for input. Manage persistent SSH connections in the host switcher.
 
 Open Settings → Agents and select the agent. The version section shows the installation source and lets you check for updates, confirm an update or reload the runtime on the selected host.
 

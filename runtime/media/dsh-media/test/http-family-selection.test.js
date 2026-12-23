@@ -33,10 +33,6 @@ async function fixture(t) {
   await once(server, 'listening');
   const directory = await mkdtemp(join(tmpdir(), 'media-family-'));
   const lookup = async () => { counts.dns++; return addresses; };
-  // Exercise the real transport functions and Node TCP selection. Only replace
-  // the HTTPS boundary with local HTTP: public addresses keep their family and
-  // order, mapped to ::1 / 127.0.0.1. The server accepts IPv4 only. This is not a
-  // TLS or device test, and production's public-address checks still execute.
   const local = entry => ({ address: entry.family === 6 ? '::1' : '127.0.0.1', family: entry.family });
   const mocked = t.mock.method(https, 'request', (url, options, listener) => {
     counts.requests++;

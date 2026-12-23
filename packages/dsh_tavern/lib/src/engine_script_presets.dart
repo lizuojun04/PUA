@@ -70,7 +70,6 @@ final class _PresetWorkingSlot {
   };
 }
 
-/// Detached working inputs. Composition after a C2 seal never reads the engine.
 final class _PresetWorkingCapture {
   _PresetWorkingCapture({
     required this.chatId,
@@ -110,9 +109,6 @@ final class _PresetWorkingMutation {
   return (raw: _copy(chatSlot?.raw ?? globalSlot?.raw ?? selectedRaw), global: globalSlot, chat: chatSlot);
 }
 
-/// The original merge has already selected one complete preset. Preserve its
-/// absent/null/empty representation unless a real working slot or sampling key
-/// contributes. Ownership is evaluated against each original override carrier.
 Map<String, Object?> _applyPresetWorkingSettings(
   Map<String, Object?> settings, {
   required Map<String, Object?> global,
@@ -255,9 +251,6 @@ extension _PresetWorkingState on TavernEngine {
 
   _PresetWorkingCapture _capturePresetWorking({String? chatId}) => _currentPresetData(chatId).working;
 
-  // C2 already resolved the selected stored/draft preset and seals its raw
-  // row separately. Capture only the applicable RAM slots here: resolving a
-  // live current preset would read unrelated defaults for a sample context.
   _PresetWorkingCapture _captureAuthoringPresetWorking(
     Map<String, Object?> global,
     StoredChat chat,
@@ -428,7 +421,6 @@ extension _PresetScriptOwners on TavernEngine {
     return raw;
   }
 
-  // Caller owns the preset queue, as do the existing saved-preset writers.
   Future<T> _editPresetScriptOwner<T>(
     TavernScriptOwner owner,
     T Function(Map<String, Object?> entry) edit, {

@@ -1,4 +1,3 @@
-// Native local Cache API/R2; the wrapper only observes reads and settles warm-up.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

@@ -73,7 +73,6 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
 }
 pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
     if matches!(theme, "" | "terminal") {
-        // Use explicit foreground colors so the same status stays legible across terminal palettes.
         for cell in &mut buffer.content {
             cell.fg = match cell.fg {
                 Color::DarkGray => Color::from_u32(0x5a6e96),
@@ -115,7 +114,6 @@ impl State {
         } else {
             Color::from_u32(0x19e1eb)
         };
-        // Painting a border over the trailing cell of a wide glyph leaves a gap.
         if self.menu.is_some() {
             self.overlay(f, accent);
         } else {
@@ -265,8 +263,6 @@ impl State {
             self.hit.push((row, i));
         }
         if self.draft.scroll.is_none() {
-            // Echoes never enter the transcript. Only Host
-            // events can produce a permanent row.
             for row in self.sending.iter_mut().rev() {
                 let lines = row.lines(r.width.into(), false);
                 let size = lines.len().saturating_sub(1).min(bottom as usize);
@@ -469,7 +465,6 @@ impl State {
         f.render_widget(block, rect);
         let r = rect.inner(Margin::new(2, 1));
         self.page = (r.height - 1) as usize;
-        // Keep choices and the answer field reachable even on a short terminal.
         let available = usize::from(r.height - 2);
         let reserved = actions.min(4).min(available / 2);
         let mut info = detail.len().min(available - reserved) as u16;

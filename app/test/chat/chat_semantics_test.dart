@@ -133,7 +133,6 @@ void main() {
         tools: {for (final tool in tools) tool.callId: tool},
         onOpen: (_) {},
       ),
-      // The file chips only show with more than one file.
       const ChangeDiffPage(files: [_file, _other]),
     ];
     for (final widget in widgets) {

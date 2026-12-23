@@ -1,4 +1,3 @@
-// Package-manager processes shared by local SDK and global CLI installation.
 import { execFile, spawn } from 'node:child_process';
 import { accessSync, constants, existsSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -13,7 +12,6 @@ const NETWORK_ERRORS = new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'ECONNRESET', 'E
 const DOWNLOAD_ERRORS = new Set([...NETWORK_ERRORS, 'E502', 'E503', 'E504', 'ERR_PNPM_FETCH_502', 'ERR_PNPM_FETCH_503', 'ERR_PNPM_FETCH_504']);
 const STOP_GRACE_MS = 1000;
 
-/** Prefer JS entry points so Windows paths never pass through cmd.exe. */
 export function managerCommand(name, { env = process.env } = {}) {
   const entries = name === 'npm' ? ['npm-cli.js'] : ['pnpm.mjs', 'pnpm.cjs'];
   const bin = dirname(process.execPath);
@@ -53,7 +51,7 @@ export function managerCommand(name, { env = process.env } = {}) {
           continue;
         }
         return { name, file, args: [] };
-      } catch { /* Another PATH entry may contain the command. */ }
+      } catch {  }
     }
   }
   return undefined;
@@ -62,7 +60,6 @@ export function managerCommand(name, { env = process.env } = {}) {
 const run = promisify(execFile);
 
 async function stopWindowsManager(child, keep) {
-  // Killing only the wrapper first loses the tree and can leave inherited pipes open.
   if (child.pid && child.exitCode === null && child.signalCode === null) {
     try {
       await run(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(child.pid), '/T', '/F'],
@@ -88,8 +85,6 @@ export function runManager(manager, args, { cwd, signal, onLine, env = process.e
       failureCode = /^npm (?:ERR!|error) code ([A-Z0-9_]+)/.exec(line)?.[1]
         ?? /\b(ERR_PNPM_[A-Z0-9_]+)\b/.exec(line)?.[1] ?? failureCode;
       if (line.includes('ERR_PNPM_META_FETCH_FAIL')) {
-        // This wrapper also covers non-network failures; only an explicit
-        // network reason on the same error line permits a mirror attempt.
         failureCode = line.match(/\bE[A-Z_]+\b/g)?.find(code => NETWORK_ERRORS.has(code)) ?? failureCode;
       }
       lifecycle ||= /^npm (?:ERR!|error) command\b/.test(line) || /\b(?:ELIFECYCLE|ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL)\b/.test(line);
@@ -118,7 +113,6 @@ export function runManager(manager, args, { cwd, signal, onLine, env = process.e
     const abort = () => {
       if (!grouped) { stopping = stopWindowsManager(child, keep); return; }
       terminate('SIGTERM');
-      // Await close, even when the package manager ignores graceful shutdown.
       killTimer = setTimeout(() => {
         killTimer = undefined;
         terminate('SIGKILL');
@@ -145,7 +139,6 @@ export function runManager(manager, args, { cwd, signal, onLine, env = process.e
       signal?.removeEventListener('abort', abort);
       if (stopping) await stopping;
       closed = { code, tail, failureCode, lifecycle, stdout };
-      // A cancelled manager can exit and leave the rest of its group running: kill that at the deadline.
       if (killTimer && child.pid && groupAlive()) { killTimer.ref?.(); return; }
       clearTimeout(killTimer);
       resolve(closed);
@@ -153,7 +146,6 @@ export function runManager(manager, args, { cwd, signal, onLine, env = process.e
   });
 }
 
-/** An explicit scoped or private registry stays authoritative. */
 async function canUseMirror(manager, packages, options) {
   const scopes = new Set(packages.filter(pkg => pkg.name.startsWith('@')).map(pkg => pkg.name.split('/')[0]));
   for (const scope of scopes) {
@@ -164,7 +156,6 @@ async function canUseMirror(manager, packages, options) {
   return registry.code === 0 && registry.stdout.replace(/\/?$/, '/') === NPMJS;
 }
 
-/** Completion is reported by the caller after checking its installed component. */
 export async function installPackages(packages, { directory, global = false, prefix, signal, onProgress } = {}) {
   const manager = managerCommand('npm') ?? (global ? undefined : managerCommand('pnpm'));
   if (!manager) return { code: null, tail: [global ? 'npm was not found on this host.' : 'Neither npm nor pnpm was found on this host.'] };

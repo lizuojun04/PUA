@@ -1,14 +1,9 @@
-// The pieces the share sheets share — the row of equal round keys (the share
-// panel's destinations, a link's actions, a share code's ways out), the round
-// check of the checklists, the profile tile.
-
 import 'package:flutter/material.dart';
 
 import '../common/pressable.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// One action of [ShareActionRow].
 class ShareAction {
   const ShareAction({
     required this.key,
@@ -23,20 +18,13 @@ class ShareAction {
   final IconData icon;
   final String label;
 
-  /// Null disables the action.
   final VoidCallback? onTap;
 
-  /// A small ring in place of the icon.
   final bool busy;
 
-  /// A check in place of the icon (just copied / saved).
   final bool done;
 }
 
-/// 「复制链接 · 二维码 · 分享 · 存为文件」: equal cells, a 52 round key over a
-/// one-line label, keys centred in their cells (mirrored edges). A label too
-/// wide for its cell (large text, a narrow phone) shrinks to fit rather than
-/// being cut.
 class ShareActionRow extends StatelessWidget {
   const ShareActionRow({super.key, required this.actions});
 
@@ -120,8 +108,6 @@ class ShareActionRow extends StatelessWidget {
   }
 }
 
-/// The checklist's round check: ink-filled with a white tick when on, a
-/// hairline ring when off; greyed when the row can't be ticked.
 class ShareCheck extends StatelessWidget {
   const ShareCheck({super.key, required this.value, this.enabled = true});
 
@@ -154,7 +140,6 @@ class ShareCheck extends StatelessWidget {
   }
 }
 
-/// A profile's tile: a soft squircle with the settings glyph.
 class ProfileTile extends StatelessWidget {
   const ProfileTile({super.key, this.size = 56});
 
@@ -174,8 +159,6 @@ class ProfileTile extends StatelessWidget {
   }
 }
 
-/// Head of a share sheet: [leading], a title (two lines at most) and one
-/// quiet line.
 class ShareHero extends StatelessWidget {
   const ShareHero({super.key, required this.leading, required this.title, this.subtitle});
 

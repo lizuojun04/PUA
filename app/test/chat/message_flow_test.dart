@@ -1,10 +1,3 @@
-// In-chat message actions end to end on the chat screen: the reply row's ↻
-// (重新回答: fork just before the prompt, open the fork, send the prompt
-// there — text and images — and give it back to that composer if the send
-// fails) and ⋯ (the same menu as a long-press); 引用 (the chip above the
-// composer, sent as a blockquote, shown as a quote in the bubble, split back
-// out on 编辑后重发); and 保存到相册 on a picture in a message.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/attachments.dart' show sessionImageProvider;
@@ -47,7 +40,6 @@ ChatState _state({UserChatItem? prompt}) =>
 
 const _image = ImageAttachment(attachmentId: 'i1', mediaType: 'image/png', name: '截图.png');
 
-/// The chat screen on [state]; the last reply's turn is over (branchable).
 Future<ChatHarness> _pump(
   WidgetTester tester, {
   ChatState? state,
@@ -141,7 +133,6 @@ void main() {
       final fork = harness.controllers['fork-session']!;
       expect(fork.sent, [_question]);
       expect(fork.sentAttachments.single, isEmpty);
-      // Nothing waits in the fork's composer: it went out.
       expect(_composerTexts(tester), isNot(contains(_question)));
 
       await tester.tap(find.text('返回原对话'));
@@ -257,7 +248,6 @@ void main() {
 
     testWidgets('a failed send waits in the fork\'s composer', (tester) async {
       final harness = await _pump(tester);
-      // The fork's controller exists before the send reaches it.
       _container(tester).read(chatProvider('fork-session').notifier);
       harness.controllers['fork-session']!.sendResult = Future.value(false);
       await tester.tap(find.byTooltip('重新回答'));
@@ -288,7 +278,6 @@ void main() {
         ),
       );
       expect(find.byTooltip('重新回答'), findsNothing);
-      // Branching is still there.
       expect(find.byTooltip('从这里 Fork'), findsOneWidget);
     });
 
@@ -307,7 +296,7 @@ void main() {
   testWidgets('version arrows page past the first snapshot and reveal the older prompt', (tester) async {
     final chat = _PagedVersionChat();
     chat.pages.addAll([
-      () async => chat.show(60), // An older cursor, but no new rows.
+      () async => chat.show(60),
       () async => chat.show(10, items: [_user(10, 'Older version prompt'), ...chat.tail]),
     ]);
     await _openPagedVersion(tester, chat);
@@ -496,7 +485,6 @@ void main() {
       expect(r.center.dy, moreOrLessEquals(copy.center.dy, epsilon: 0.5));
     }
     expect(copy.size, const Size.square(36));
-    // Side by side, no gaps: the icons keep the row's 8 rhythm.
     expect(regenerate.left, moreOrLessEquals(branch.right, epsilon: 0.5));
     expect(more.left, moreOrLessEquals(regenerate.right, epsilon: 0.5));
   });

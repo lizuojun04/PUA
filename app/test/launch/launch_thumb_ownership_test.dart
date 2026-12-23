@@ -32,8 +32,6 @@ Future<File> _png(Directory directory) async {
 void main() {
   for (final retireOnCreation in [false, true]) {
     testWidgets('real launch thumbnail owns its image (retire on creation: $retireOnCreation)', (tester) async {
-      // Container, engine work, callbacks, and terminal observation share the
-      // real async zone. No fake-clock Completer is carried across runAsync.
       await tester.runAsync(() async {
         final directory = await Directory.systemTemp.createTemp('launch-thumb-owner-');
         final container = ProviderContainer();
@@ -46,7 +44,6 @@ void main() {
         Future<_Outcome>? terminal;
         var joined = false;
         try {
-          // Generate and dispose the fixture before observing image creation.
           final file = await _png(directory);
           ui.Image.onCreate = (image) {
             created.add(image);
@@ -97,10 +94,8 @@ void main() {
           }
         } finally {
           try {
-            // Observe the actual provider future, not only the onCreate signal.
             if (terminal != null && !joined) await terminal;
             if (!containerDisposed) container.dispose();
-            // A failed ownership assertion must not itself leak the test image.
             for (final image in created) {
               if (!image.debugDisposed) image.dispose();
             }

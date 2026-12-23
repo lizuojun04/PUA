@@ -1,7 +1,3 @@
-// The pua-plugin skill (built from sdk/plugin-kit by scripts/sync-skill.mjs): it loads
-// from its own asset folder, installs into its own skills folder with the same managed-line
-// rules as pua-ui, and the engine-start auto-install puts both skills in place.
-
 import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';

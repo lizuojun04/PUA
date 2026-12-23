@@ -1,4 +1,3 @@
-// Parent deliberately has no simulation preload: it owns real process-death actors.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

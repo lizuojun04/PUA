@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Local smoke test: starts `wrangler dev` (workerd with local R2, KV and rate
-// limits; nothing touches Cloudflare) and runs scripts/e2e.mjs against it.
-//
-//   npm run smoke
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
@@ -20,7 +16,6 @@ const adminKey = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toStrin
 const keyFile = join(state, 'admin-key');
 writeFileSync(keyFile, adminKey, { mode: 0o600 });
 
-// A tiny beta build in local R2, one access key and one channel token in local KV.
 const betaSecret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 const accessKey = 'dsh-sm9ke234';
 const channelToken = 'dshc_' + Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
@@ -53,7 +48,6 @@ const dev = spawn(
   'npx',
   ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', String(port), '--persist-to', join(state, 'persist'),
     '--var', `ADMIN_KEY:${adminKey}`, '--var', `BETA_SECRET:${betaSecret}`, '--var', `USAGE_SECRET:${betaSecret}x`,
-    // The beta checks below are for the access-key mode (public mode: test/download.test.ts).
     '--var', 'DOWNLOAD_ACCESS:key', '--show-interactive-dev-session=false'],
   { cwd: worker, env: { ...process.env, CLOUDFLARE_API_TOKEN: '', WRANGLER_SEND_METRICS: 'false' }, stdio: ['ignore', 'pipe', 'pipe'] },
 );
@@ -83,7 +77,6 @@ for (;;) {
 
 try {
   await run(base, { adminKey });
-  // The local rate limiter: 5 uploads a minute from one client.
   const blob = new Uint8Array(64);
   blob.set([0x44, 0x53, 0x47, 0x31]);
   const statuses = [];
@@ -93,7 +86,6 @@ try {
   }
   console.log(`ok - burst limit: ${statuses.join(' ')}`);
 
-  // Beta: page, unlock, signed download with resume, channel token, old mirror gone.
   const page = await fetch(`${base}/beta`);
   if (page.status !== 200 || !(await page.text()).includes('获取安装包')) throw new Error(`/beta: ${page.status}`);
   const unlock = (key, ip) => fetch(`${base}/beta/api/unlock`, { method: 'POST', body: JSON.stringify({ key }), headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip } });
@@ -126,7 +118,6 @@ try {
     if ((await fetch(base + p, { redirect: 'manual' })).status !== 404) throw new Error(`${p} is back`);
   }
   console.log(`ok - beta: page, wrong key 403, 5 wrong then 429, unlock, signed APK ${got.length} bytes (sha256 ok), resume 206, channel 401/200, old mirror 404`);
-  // The app's usage report: counted (wrangler dev has the Analytics Engine datasets).
   const day = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
   const usage = (body) => fetch(`${base}/api/usage/v1`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.40' } });
   const good = { v: 1, iid: 'smokesmokesmokesmoke0A', day, app: '0.9.9', build: 10301000, sdk: 34, abi: 'arm64-v8a', maker: 'vivo', lang: 'zh', engine: 'proot', counts: { turns: 1, voice: 0, phone: 0, share: 0, gen: 0, plugins: 0 } };

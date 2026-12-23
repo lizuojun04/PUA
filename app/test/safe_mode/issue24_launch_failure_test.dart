@@ -39,7 +39,6 @@ RuntimeFailure launchFailure({bool safe = false}) => RuntimeFailure.fromMap({
   'exitCode': 126,
   'safeMode': safe,
   'summary': execError,
-  // Recent plugin changes are not evidence of this shell execution failure.
   'recent': ['unrelated-plugin'],
   'requiredRows': ['unrelated-row'],
 })!;

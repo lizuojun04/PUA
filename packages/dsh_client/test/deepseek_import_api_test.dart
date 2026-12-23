@@ -28,8 +28,8 @@ Future<DshClient> serverClient(Future<void> Function(HttpRequest) handler) async
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((request) async {
     try { await handler(request); }
-    on SocketException { /* Deliberate cancellation may close a response while sending it. */ }
-    on HttpException { /* The same cancellation can be an HTTP write failure. */ }
+    on SocketException catch (_) {}
+    on HttpException catch (_) {}
   });
   addTearDown(() => server.close(force: true));
   final client = DshClient(DshConnection(Uri.parse('http://127.0.0.1:${server.port}/host')));

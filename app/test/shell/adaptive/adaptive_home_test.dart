@@ -1,10 +1,3 @@
-// The home screen on a tablet (1280 × 800) and an open foldable (720 × 900):
-// the rail, the sidebar, 对话详情 as a column and as a sheet, measured
-// against the chat header and the composer; the keys that fold the panel
-// sharing one spot; insets; and goldens in light and dark. Regenerate with
-//
-//   flutter test --update-goldens test/shell/adaptive/adaptive_home_test.dart
-
 import 'package:dsh_app/state/adaptive_layout_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/composer.dart';
@@ -40,8 +33,6 @@ Future<void> _pumpHome(
   useWindow(tester, size, left: left, right: right);
   mockClipboard(tester);
   await tester.pumpWidget(homeApp(brightness: brightness, prefs: prefs, session: session));
-  // Keep the initial 800 ms, coalescing only its later frames. The gesture,
-  // route and panel-transition pumps below remain unchanged.
   await pumpFrames(tester, 2);
   await tester.pump(const Duration(milliseconds: 600));
 }
@@ -80,8 +71,6 @@ void main() {
       expect(search.top - menu.bottom, _near(8));
       expect(settings.left, _near(menu.left));
       expect(settings.bottom, _near(composer.bottom));
-      // The rail owns ≡: the header has none, its pill starts on the chat
-      // column's 12.
       expect(find.byKey(const ValueKey('chat-menu')), findsNothing);
       expect(pill.left, _near(68 + 12));
     });
@@ -99,7 +88,6 @@ void main() {
       expect(collapse.size, const Size.square(44));
       expect(1280 - collapse.right, _near(12));
       expect(collapse.center.dy, _near(pill.center.dy));
-      // The label starts where the figures under it do.
       final label = tester.getRect(find.text('对话详情'));
       expect(label.left, _near(896 + 24));
       expect(label.center.dy, _near(collapse.center.dy));
@@ -107,8 +95,6 @@ void main() {
       expect(segments.left, _near(896 + 16));
       expect(1280 - segments.right, _near(16));
 
-      // The chat: the composer centred in its column, the column ending on
-      // the hairline; the header's new-chat key 12 in from it.
       final composer = tester.getRect(find.byType(Composer));
       expect(composer.center.dx, _near((68 + 896) / 2));
       expect(896 - _key(tester, 'chat-new-chat').right, _near(12));
@@ -123,7 +109,6 @@ void main() {
       expect(find.byType(SessionDetailPage), findsNothing);
       final folded = _key(tester, 'chat-panel-key');
       expect(folded, open);
-      // The sidebar fits again; the header's ≡ folds it.
       expect(find.byType(SessionsDrawer), findsOneWidget);
       expect(tester.getRect(find.byType(SessionsDrawer)).width, _near(320));
       expect(_key(tester, 'chat-menu').left, _near(320 + 12));
@@ -143,7 +128,6 @@ void main() {
       SessionDetailPage.open(context, 's1', toggle: true);
       await pumpFrames(tester, 8);
       expect(find.byType(SessionDetailPage), findsOneWidget);
-      // A tab from elsewhere (the progress strip): opens on it.
       SessionDetailPage.open(context, 's1', tab: SessionTab.progress);
       await pumpFrames(tester, 8);
       final tabs = tester.widget<GlassSegments>(find.byType(GlassSegments));

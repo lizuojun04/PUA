@@ -1,5 +1,3 @@
-// Host-test adapter only. The actual product LifecycleState is unchanged.
-// Deterministic time replaces CLOCK_BOOTTIME; this is not an OH SDK build.
 #include <node_api.h>
 #include <cmath>
 #include <cstdint>
@@ -52,7 +50,6 @@ napi_value Update(napi_env env, napi_callback_info info) {
       || !Number(env, args[1], &owner_number) || !Number(env, args[2], &grant_number) || !Number(env, args[3], &value_number)) return Fail(env, "update(operation,owner,grant,value)");
   const std::string op(operation, size); const auto owner = static_cast<uint64_t>(owner_number);
   const auto grant = static_cast<uint64_t>(grant_number); const auto value = static_cast<int64_t>(value_number); uint64_t answer = 0;
-  // Same operation-to-product-method mapping as napi_host.cpp LifecycleUpdate.
   if (op == "owner" && value <= 1 && owner == 0 && grant == 0) answer = state->BeginOwner(value == 1);
   else if (op == "foreground" && value <= 1) answer = state->Foreground(owner, value == 1);
   else if (op == "continuous" && value <= 1) answer = state->SetContinuous(owner, value == 1);

@@ -1,5 +1,3 @@
-// Actual released rc1/0.3 npm implementations and temporary on-disk data.
-// DSH_OLD_PREFIX=<0.2.2-rc.1> DSH_PREFIX=<patched 0.3.0-rc.2> node --test runtime/tests/runtime-upgrade-sessions-schedule-live.mjs
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

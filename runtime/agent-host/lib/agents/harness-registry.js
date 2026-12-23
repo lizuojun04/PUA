@@ -71,8 +71,6 @@ export async function bundledHarnesses() {
   ] };
 }
 
-// The composition boundary. A standalone host can supply its own loader and
-// register native adapters without loading the bundled CLI implementations.
 export class HarnessRegistry {
   backends = new Map();
   constructor(adapters, changed) {

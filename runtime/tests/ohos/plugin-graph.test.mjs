@@ -32,7 +32,7 @@ test('locks transitive conflicting versions and cycles, caching each packument',
   assert.equal(graph.nodes.find(n => n.name === 'a').dependencies.b.id, 'b@1.0.0');
   assert.equal(graph.nodes[0].dependencies.b.id, 'b@2.0.0');
   assert.equal(requests.filter(n => n === 'b').length, 1);
-  assert.equal(JSON.stringify(graph).includes('^1'), true); // original manifest retained
+  assert.equal(JSON.stringify(graph).includes('^1'), true);
   assert(graph.nodes.every(n => n.integrity === integrity));
 });
 
@@ -121,7 +121,6 @@ test('registry timeout cancels transport and metadata size is bounded', async ()
       assert.equal(options.redirect, 'manual');
       options.signal.addEventListener('abort', () => { closed = true; reject(options.signal.reason); }, { once: true });
     }) });
-  // AbortSignal.timeout uses an unref timer; this fixture represents an active socket.
   const alive = setInterval(() => {}, 1000);
   try { await assert.rejects(client.readManifest('root'), { name: 'TimeoutError' }); }
   finally { clearInterval(alive); }

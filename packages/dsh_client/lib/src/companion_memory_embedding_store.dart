@@ -1,8 +1,5 @@
 part of 'companion_memory_store.dart';
 
-/// Derived, disposable vectors. They never grant model references or advance
-/// the memory/control revision. The caller filters eligible candidates first;
-/// these methods repeat the captured domain, exact row and dependency checks.
 extension CompanionMemoryEmbeddingStore on CompanionMemoryStore {
   Map<String, List<double>> memoryEmbeddings({
     required String? characterId,
@@ -55,8 +52,6 @@ extension CompanionMemoryEmbeddingStore on CompanionMemoryStore {
         for (final value in vector) {
           norm += value * value;
         }
-        // A damaged cache is a miss, never a NaN that can reorder the candidate
-        // list or a reason to bypass the original memory eligibility rules.
         if (!norm.isFinite || (norm - 1).abs() > 0.001) continue;
         vectorsById[id] = List<double>.unmodifiable(vector);
       }
@@ -74,8 +69,6 @@ extension CompanionMemoryEmbeddingStore on CompanionMemoryStore {
     return Map<String, List<double>>.unmodifiable(found);
   }
 
-  /// An inference completed outside SQLite. A revision/domain change while it
-  /// ran loses this compare-and-store; it cannot resurrect a forgotten card.
   bool saveMemoryEmbedding({
     required String? characterId,
     required String cardId,
@@ -114,8 +107,6 @@ extension CompanionMemoryEmbeddingStore on CompanionMemoryStore {
     });
   }
 
-  /// Removing the optional on-device model may also remove its derived cache.
-  /// Neither operation deletes or changes the user's memory text.
   void clearMemoryEmbeddings({required String modelKey}) {
     _db.execute('DELETE FROM memory_embeddings WHERE model_key=?', [modelKey]);
   }

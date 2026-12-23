@@ -28,12 +28,10 @@ class PhoneOperatorElement {
   static const _states = {'空', '已聚焦', '已选', '已勾选', '不可用', '开', '关', '✓', '可上滑', '可下滑', '可上下滑', '可左滑', '可右滑', '可左右滑'};
 
   static const _backgroundStates = {..._states, '可滚动', '未勾选', '密码·不可代填'};
-  // ScreenFormat.LABEL_CAP and BackgroundTree.LINE_CAP are both UTF-16 units.
   static const nativeLabelCap = 60;
   // l10n:keep BackgroundTree.redact masks a card or an ID after capping its label
   static final _backgroundMask = RegExp(r'«(?:银行卡|身份证) \*{4}[0-9]{3}[0-9Xx]»');
 
-  // Native text does not report layout-dependent glyphs (for example, a soft hyphen at a line break).
   static final _evidenceText = RegExp(
     r'[^\s\p{Control}\p{Default_Ignorable_Code_Point}]',
     unicode: true,
@@ -43,15 +41,11 @@ class PhoneOperatorElement {
 
   static bool mayBeClipped(String field, {required bool background}) {
     if (!field.endsWith('…')) return false;
-    // A cut before the low surrogate yields one fewer unit. BackgroundTree may
-    // subsequently replace a card number inside that prefix with a shorter mask.
     return field.length == nativeLabelCap ||
         field.length == nativeLabelCap - 1 ||
         (background && _backgroundMask.hasMatch(field));
   }
 
-  // In an unmarked main-screen row a role-like prefix and a following state can
-  // both be part of the app label. Check either reading at the actual cut point.
   static bool _clippedLegacyLabel(String text) {
     for (final length in [nativeLabelCap - 1, nativeLabelCap]) {
       if (text.length == length && text.endsWith('…')) return true;
@@ -62,13 +56,9 @@ class PhoneOperatorElement {
 
   static final _legacyInputEnd = RegExp(r'"(?: (?:已聚焦(?: · 不可用)?|不可用))?$');
 
-  // In a roleless action stateDesc has at most 10 UTF-16 units. Check only
-  // label boundaries the old producer can print, including its optional states.
   static final _legacyActionState = RegExp(r'^(?:已勾选 · )?(?:已选 · )?.{1,10}(?: · 不可用)?$');
 
   static String? _legacyActionLabel(String raw) {
-    // Longer suffixes cannot be the formatter's optional checked/selected,
-    // stateDesc and disabled fields. Never scan arbitrary app text as a state.
     final maxTail = 10 + '已勾选 · 已选 ·  · 不可用'.length;
     for (var i = 0; i <= nativeLabelCap && i < raw.length; i++) {
       if (raw.length - i - 3 > maxTail || !raw.startsWith(' · ', i)) continue;
@@ -87,14 +77,10 @@ class PhoneOperatorElement {
       final maxLength = nativeLabelCap * 2 + ' "" 已聚焦 · 不可用'.length;
       if (raw.length > inputPrefix.length + maxLength) return null;
       final body = raw == inputRole ? '' : raw.substring(inputPrefix.length);
-      // A no-value input prints its name followed by zero or more native states.
-      // The earliest feasible suffix gives the shortest possible actual name.
       final states = _legacyInputStates.firstMatch(body);
       final name = body.substring(0, states?.start ?? body.length);
       if (name.length <= nativeLabelCap) readings.add((name, ''));
 
-      // Only the bare input role can carry a value. Its legacy quotes were
-      // unescaped, so every opening the native cap permits must be considered.
       final end = _legacyInputEnd.firstMatch(body)?.start;
       if (end != null) {
         for (var opening = 0; opening < end && opening <= nativeLabelCap + 1; opening++) {
@@ -106,11 +92,9 @@ class PhoneOperatorElement {
         }
       }
     } else if (raw.contains('，不可代填)')) {
-      // The parenthesized native password and secret roles never expose a value.
       return null;
     }
 
-    // A child can supply a role-looking label to an action with no role.
     final actionLabel = _legacyActionLabel(raw);
     if (actionLabel != null) {
       readings.add((actionLabel, ''));
@@ -123,7 +107,6 @@ class PhoneOperatorElement {
     }
     bool common(String part) => readings.every((pair) => pair.$1.contains(part) || pair.$2.contains(part));
     if (fragment != null) return common(fragment) ? fragment : '';
-    // For an exact source row, one visible character in every reading suffices.
     for (final field in [readings.first.$1, readings.first.$2]) {
       for (final rune in field.runes) {
         final part = String.fromCharCode(rune);
@@ -141,8 +124,6 @@ class PhoneOperatorElement {
 
   static final _legacyCoordinates = RegExp(r' @(?:-?\d+,-?\d+|\[-?\d+,-?\d+(?:,-?\d+,-?\d+)?\])$');
 
-  /// Only the label and input value are visible evidence. OCR coordinates and
-  /// native row decorations stay in the source row we return to the caller.
   static List<String>? visibleFields(
     String source, {
     required bool background,
@@ -172,8 +153,6 @@ class PhoneOperatorElement {
       var label = element.label;
       if (mayBeClipped(label, background: background)) return null;
       if (!background && !quoted) {
-        // Legacy ScreenFormat did not escape its label/state separator.
-        // The clipped label may precede a short, app-provided state description.
         final rawLabel = row.firstMatch(content)?[5] ?? '';
         if (_clippedLegacyLabel(label) || _clippedLegacyLabel(rawLabel)) return null;
         if (element.role == '输入框') {
@@ -217,8 +196,6 @@ class PhoneOperatorElement {
       if (roles.values.contains(first)) {
         role = first;
         body = body.substring(first.length);
-        // The marked producer inserts one ASCII separator. Other leading characters
-        // can belong to an uncleaned idTail fallback, including a BOM in an input name.
         if (quoted) {
           if (body.startsWith(' ')) body = body.substring(1);
         } else {
@@ -246,7 +223,6 @@ class PhoneOperatorElement {
     }
     String? value;
     if (role == '输入框') {
-      // ScreenFormat does not escape quotes in its display of a field's value.
       final content = RegExp(r'^(?:(.*?) )?"([^"]*)"(?: ((?:已聚焦|不可用)(?: · (?:已聚焦|不可用))*))?$').firstMatch(body);
       if (content != null && !(content[1] ?? '').contains('"')) {
         body = content[1] ?? '';
@@ -295,8 +271,6 @@ class PhoneOperatorElement {
       }
       final states = <String>[];
       if (tail.startsWith(' · ')) {
-        // A state description may itself be "@1,2". Split the state delimiter
-        // before removing the producer's optional final detail coordinates.
         states.addAll(tail.substring(3).split(' · '));
         final coordinates = _coordinates.firstMatch(states.last);
         if (coordinates != null) states[states.length - 1] = states.last.substring(0, coordinates.start);

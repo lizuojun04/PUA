@@ -16,7 +16,6 @@ class OpenCopiesTest {
         assertNotEquals(first, second)
         assertEquals("report.pdf", first.name)
         assertEquals("report.pdf", second.name)
-        // Reopen the first path after B was copied, as FileProvider does for an old URI.
         assertEquals("first", first.readText())
         assertEquals("second", second.readText())
         assertEquals("first", firstSource.readText())

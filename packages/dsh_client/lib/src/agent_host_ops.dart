@@ -1,8 +1,5 @@
 part of 'agent_backends_api.dart';
 
-/// A Host CLI login, independent of any live agent session.
-/// One of the model services an agent that takes many can run on (pi): how
-/// it can be connected and whether it is.
 class AgentAuthProvider {
   const AgentAuthProvider({required this.id, required this.name, this.signIn, this.subscription = false, this.apiKey,
     this.ready = false, this.via, this.source});
@@ -19,24 +16,17 @@ class AgentAuthProvider {
   final String id;
   final String name;
 
-  /// Its account sign-in, as the agent labels it; null when it has none.
   final String? signIn;
 
-  /// The account sign-in uses a plan the person already pays for.
   final bool subscription;
 
-  /// Its API key, as the agent labels it; null when it takes none.
   final String? apiKey;
   final bool ready;
 
-  /// How it is connected: `oauth` or `api_key`; [source] says from where
-  /// (a stored credential, an environment variable's name).
   final String? via;
   final String? source;
 }
 
-/// What a running sign-in asks the person for: `text`, `secret`, `code` (what
-/// the browser showed, or the address it ended on) or `select` ([options]).
 class AgentAuthPrompt {
   const AgentAuthPrompt({required this.type, required this.message, this.placeholder, this.options = const []});
 
@@ -88,28 +78,18 @@ class AgentBackendAuthView {
   final String? url;
   final String? code;
 
-  /// What a waiting login needs back from the user: `code` (agy) is submitted
-  /// with [AgentChannel.submitBackendLoginCode]; null (Codex) needs nothing.
   final String? input;
 
-  /// The login job's error code, separate from a failed channel request.
   final String? error;
 
-  /// A failed login's last output lines, cleaned of credentials by the Host.
   final List<String> tail;
 
-  /// With method `providers` (pi): the services it can run on. A login is of
-  /// one of them ([provider]); while it waits, [message] is that service's
-  /// latest word and [prompt] what it asks for, answered with
-  /// [AgentChannel.submitBackendLoginCode].
   final List<AgentAuthProvider> providers;
   final String? provider;
   final String? message;
   final AgentAuthPrompt? prompt;
 }
 
-/// An API key Claude Code or Codex can run on instead of an account sign-in.
-/// The Host never sends the key back: [keyTail] is its last four characters.
 class AgentApiKey {
   const AgentApiKey({required this.id, required this.name, this.baseUrl, this.model, this.keyTail, this.api});
 
@@ -125,7 +105,6 @@ class AgentApiKey {
   final String? model;
   final String? keyTail;
 
-  /// pi's custom endpoints: the protocol the address speaks.
   final String? api;
 }
 
@@ -140,7 +119,6 @@ String? _nonEmptyString(Object? value) => switch (asString(value)) {
   _ => null,
 };
 
-/// Active model channel summary on an [AgentBackendInfo].
 class AgentActiveChannelSummary {
   const AgentActiveChannelSummary({
     required this.id,
@@ -165,13 +143,11 @@ class AgentActiveChannelSummary {
   final String id;
   final String name;
 
-  /// `gateway` or `direct`.
   final String transport;
   final String? protocol;
   final String? host;
 }
 
-/// One backend's route state inside the Host's loopback channel gateway.
 class AgentGatewayRoute {
   const AgentGatewayRoute({
     required this.backend,
@@ -211,7 +187,6 @@ class AgentGatewayRoute {
   final int? lastLatencyMs;
 }
 
-/// Runtime status of the Host's loopback model-channel gateway.
 class AgentGatewayStatus {
   const AgentGatewayStatus({
     required this.running,
@@ -238,9 +213,6 @@ class AgentGatewayStatus {
   AgentGatewayRoute? routeFor(String backend) => routes.where((route) => route.backend == backend).firstOrNull;
 }
 
-/// A model channel the Host keeps: one API key, the addresses it answers on
-/// and its models, entered once and handed to whichever agents can use it.
-/// The Host never sends the key back: [keyTail] is its last four characters.
 class ModelChannel {
   const ModelChannel({
     required this.id,
@@ -280,7 +252,6 @@ class ModelChannel {
       authHeader: _nonEmptyString(map['authHeader']) ?? 'auto',
       headers: _asStringMap(map['headers']),
       extraEnv: _asStringMap(map['extraEnv']),
-      // Older Hosts and legacy direct channels omit `transport`.
       transport: _nonEmptyString(map['transport']) ?? 'direct',
       fallbackIds: asStringList(map['fallbackIds']),
       hasKey: asBool(map['hasKey']) ?? (keyTail != null && keyTail.isNotEmpty),
@@ -290,39 +261,29 @@ class ModelChannel {
   final String id;
   final String name;
 
-  /// The address it answers on, per protocol: `anthropic`, `openai`,
-  /// `responses`, `gemini` (empty: Google's own).
   final Map<String, String> endpoints;
   final List<String> models;
   final String? keyTail;
 
-  /// The provider of pi's own this is the key of, when it is one.
   final String? piProvider;
 
-  /// The DSH engine route it was also given to (the App manages that one).
   final String? dsh;
 
-  /// The agents that can run on it, and the ones that do.
   final Set<String> fits;
   final Set<String> uses;
   final String note;
 
-  /// Optional per-slot model overrides (`default`, `opus`, `sonnet`, `haiku`, `fast`, `subagent`).
   final Map<String, String> modelSlots;
 
-  /// Upstream auth header style: `auto`, `bearer`, `x-api-key` or `x-goog-api-key`.
   final String authHeader;
   final Map<String, String> headers;
   final Map<String, String> extraEnv;
 
-  /// `gateway` (Host loopback proxy) or `direct` (direct CLI config/env).
   final String transport;
   final List<String> fallbackIds;
   final bool hasKey;
 }
 
-/// An agent a channel can be handed to. [many]: it holds several at once
-/// (pi); otherwise it runs on one, or on its own [account] sign-in.
 class ModelChannelTarget {
   const ModelChannelTarget({
     required this.backend,
@@ -373,17 +334,13 @@ class ModelChannelTarget {
   final bool installed;
   final bool many;
 
-  /// Active channel id for a one-route agent; null when on its official OAuth.
   final String? active;
 
-  /// Its own sign-in: `ok`, `missing` or `unknown`.
   final String? account;
 
-  /// Independent local official OAuth state: `ok`, `missing` or `unknown`.
   final String oauth;
   final String? oauthDetail;
 
-  /// Native wire protocol: `anthropic`, `responses`, `gemini`, `openai` or `multi`.
   final String nativeProtocol;
   final bool gatewayActive;
   final int liveCount;
@@ -406,11 +363,9 @@ class ModelChannels {
   final List<ModelChannelTarget> targets;
   final AgentGatewayStatus? gateway;
 
-  /// The channel [backend] runs on, for an agent that runs on one.
   ModelChannel? usedBy(String backend) => channels.where((channel) => channel.uses.contains(backend)).firstOrNull;
 }
 
-/// Outcome of switching a backend's active channel (or returning it to OAuth).
 class ModelChannelUseResult {
   const ModelChannelUseResult({
     required this.state,
@@ -436,7 +391,6 @@ class ModelChannelUseResult {
   final int closedLive;
 }
 
-/// Result of probing a model channel's reachability and latency.
 class ModelChannelTestResult {
   const ModelChannelTestResult({
     required this.ok,
@@ -477,7 +431,6 @@ class ModelChannelTestResult {
   final String? hint;
 }
 
-/// A backend's saved API keys; [active] null: new sessions use the account sign-in.
 class AgentApiKeys {
   const AgentApiKeys({required this.backend, this.active, this.keys = const []});
 
@@ -552,7 +505,6 @@ class AgentInstallResult {
   final List<String> tail;
 }
 
-/// Subscribe before installing; [requestId] is the Host's echoed channel request id.
 class AgentInstallProgress {
   const AgentInstallProgress({required this.backend, required this.stage, this.requestId, this.manager, this.text, this.registry});
 
@@ -570,8 +522,6 @@ class AgentInstallProgress {
   final String? registry;
 }
 
-/// What a session leaves for another agent: facts kept in its log, never a
-/// generated summary. Empty lists where the log had nothing of that kind.
 class AgentHandoff {
   const AgentHandoff({
     this.goal,
@@ -612,13 +562,9 @@ class AgentHandoff {
   final List<String> todo;
   final List<String> changedFiles;
 
-  /// Commands it ran and how they exited (an exit code is not a passed test).
   final List<({String title, int? exitCode, bool failed})> checks;
 }
 
-/// What an open session has loaded on the Host: its MCP servers, skills,
-/// subagents and instruction files (`inventory`). Older Hosts answer
-/// `agent-backends/unknown-op` or `agent-backends/unsupported`.
 class AgentInventory {
   const AgentInventory({
     this.mcpServers = const [],
@@ -629,7 +575,6 @@ class AgentInventory {
 
   factory AgentInventory.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
-    // A row without its name (a file without its path) is left out.
     List<T> rows<T>(String name, String id, T Function(JsonMap row, String id) read) => [
       for (final row in asListOrEmpty(map[name]).map(asMapOrEmpty))
         if (asString(row[id]) case final value? when value.isNotEmpty) read(row, value),
@@ -655,20 +600,13 @@ class AgentInventory {
     );
   }
 
-  /// [status]: `connected`, `failed`, `pending`, `needs-auth` or `disabled`;
-  /// [scope]: `project`, `user` or `local`, when the agent tells.
   final List<({String name, String status, int? toolCount, String? scope})> mcpServers;
   final List<({String name, String? description, String? scope})> skills;
   final List<({String name, String? description})> subagents;
 
-  /// CLAUDE.md / AGENTS.md the session reads; [scope] `project` or `user`. One
-  /// that does not exist yet is created by saving it.
   final List<({String path, String scope, bool exists})> instructionFiles;
 }
 
-/// A page of one subagent's own transcript, oldest first: the same lane
-/// events (`parentCallId` set) live traffic carries. Pass it back as
-/// `before` for the page older than it.
 class AgentSubagentPage {
   const AgentSubagentPage({this.events = const [], this.parentAgentId, this.hasOlder = false, this.skippedFromStart = 0,
     this.sourceCursor});
@@ -684,12 +622,9 @@ class AgentSubagentPage {
 
   final List<JsonMap> events;
 
-  /// The subagent that started this one; null for one the main thread started.
   final String? parentAgentId;
   final bool hasOlder;
 
-  /// Where the next older page ends: a message count (Claude) or the
-  /// backend's own cursor (Codex).
   final int skippedFromStart;
   final String? sourceCursor;
 }

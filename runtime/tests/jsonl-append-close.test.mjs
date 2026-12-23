@@ -1,5 +1,3 @@
-// Actual JSONL live routing; one controlled close rejection after real append I/O.
-// DSH_PREFIX=/path/to/patched-prefix node --test runtime/tests/jsonl-append-close.test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
@@ -152,7 +150,6 @@ for (const failOnce of [false, true]) {
         assert.equal(fault.state.injected, 1);
       } else assert.equal(await f.ctx.sessions.flush(f.session), true);
 
-      // The public live-session retry; never data.flush() after store entry.
       assert.equal(await f.ctx.sessions.flush(f.session), true);
       const rows = (await fs.readFile(f.path, 'utf8')).trimEnd().split('\n').map(JSON.parse);
       assert.deepEqual(rows.filter(row => Number.isInteger(row.seq)).map(row => row.seq), [0, 1, 2, 3, 4, 5, 6, 7]);

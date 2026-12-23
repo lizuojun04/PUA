@@ -74,8 +74,6 @@ it.each(cases)('keeps domain selection safe with $name', async scenario => {
     response('domains', scenario.domainOwner ? [{ hostname: go, service: scenario.domainOwner }] : []);
     response('routes', scenario.pattern ? [{ pattern: scenario.pattern, script: scenario.routeOwner }] : []);
     response('empty', []);
-    // The hosts can already serve another Worker via wildcard DNS without
-    // having their own exact-name DNS records.
     response('wildcard', [{ name: '*.chimneys.ai', type: 'A', content: '192.0.2.20', proxied: true }]);
     response('bucket', { name: 'dshgo-share' });
     response('kv', [{ id: account, title: 'dshgo-share-quota' }]);

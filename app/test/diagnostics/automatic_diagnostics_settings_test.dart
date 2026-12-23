@@ -12,8 +12,6 @@ import 'automatic_diagnostics_test.dart' show sample;
 
 enum _WriteReply { success, refused, exception }
 
-/// Only persistence is replaced; SettingsController and its load/setter remain
-/// real, including the SharedPreferences cache and asynchronous acknowledgement.
 class _Preferences extends InMemorySharedPreferencesStore {
   _Preferences() : super.empty();
 

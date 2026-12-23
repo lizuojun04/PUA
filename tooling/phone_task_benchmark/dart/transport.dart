@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// Test transport only. Production bridge methods and their returned maps pass unchanged.
 class BenchmarkRpc {
   var _nextId = 0;
   final _pending = <int, Completer<Object?>>{};

@@ -1,10 +1,3 @@
-// 「从 Codex / Claude Code 导入」: the servers in the Codex config.toml and
-// the Claude Code .claude.json the Host reads, one file at a time. Picks
-// start as the official dialog's: everything importable except local-scope
-// servers and those the source has off, and at most one of names that only
-// differ in case, - or _ (they would share a credential reference). An
-// import writes the name and the URL or command; the rest is set afterwards.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +13,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'custom_mcp_errors.dart';
 
-/// Shows the import sheet; true when something was imported.
 Future<bool> showMcpImportSheet(BuildContext context) async =>
     await showAppSheet<bool>(context, heightFactor: 0.85, builder: (_) => const McpImportSheet()) ?? false;
 
@@ -100,7 +92,6 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
         return;
       }
       if (results.every((r) => r.status == 'skipped')) {
-        // Every pick changed after it was read: read the files again.
         await _scan();
         return;
       }
@@ -125,7 +116,6 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
       children: [
         SheetTitleBar(
           l10n.mcpImportTitle,
-          // Null would be the bar's own close: an import that runs on keeps the sheet.
           onClose: _importing ? () {} : () => Navigator.of(context).pop(results?.values.any((r) => r.imported) ?? false),
         ),
         Padding(
@@ -235,8 +225,6 @@ class _Message extends StatelessWidget {
   }
 }
 
-/// A found server: a check, its name, the project of a local-scope one, the
-/// command line it would run, and why it can't come along or is off.
 class _ItemRow extends StatelessWidget {
   const _ItemRow({required this.item, required this.picked, required this.onTap});
 
@@ -256,7 +244,6 @@ class _ItemRow extends StatelessWidget {
       if (item.disabled) l10n.mcpImportDisabled,
     ];
     return InkWell(
-      // The whole row ticks the box: felt as the box is.
       onTap: switch (onTap) {
         final tap? => () {
           Feel.toggle(!picked);
@@ -309,7 +296,6 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
-/// What became of a pick that didn't all go through.
 class _ResultRow extends StatelessWidget {
   const _ResultRow({required this.item, required this.result});
 

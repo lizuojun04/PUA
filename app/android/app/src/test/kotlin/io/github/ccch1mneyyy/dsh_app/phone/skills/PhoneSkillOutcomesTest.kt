@@ -31,7 +31,6 @@ class PhoneSkillOutcomesTest {
             assertEquals(PhoneSkillOutcomes.Result.BLOCKED, outcomes.settle(id(10), PhoneSkillOutcomes.Outcome.SUCCESS))
             val uncertainWrite = disk.writes.last()
             assertNull(outcomes.counts(key))
-            // A duplicate caller cannot choose another result or create another count meanwhile.
             assertEquals(PhoneSkillOutcomes.Result.BLOCKED, outcomes.settle(id(10), PhoneSkillOutcomes.Outcome.FAILURE))
             disk.fail = false
             assertTrue(outcomes.retryStorage())
@@ -55,7 +54,7 @@ class PhoneSkillOutcomesTest {
         disk.fail = true; disk.writeDespiteFailure = true
         assertEquals(PhoneSkillOutcomes.Result.BLOCKED, outcomes.settle(id(10), PhoneSkillOutcomes.Outcome.FAILURE))
         val pendingA = disk.writes.last()
-        val frozenB = PhoneSkillOutcomes.Outcome.SUCCESS // Belongs to B's execution record, not A's pending storage.
+        val frozenB = PhoneSkillOutcomes.Outcome.SUCCESS
         assertEquals(PhoneSkillOutcomes.Result.BLOCKED, outcomes.settle(id(11), frozenB))
         assertEquals(pendingA, disk.writes.last())
         disk.fail = false
@@ -88,7 +87,6 @@ class PhoneSkillOutcomesTest {
             assertEquals(if (persistSettlement) 1L else 0L, count.successes)
             assertEquals(if (persistSettlement) PhoneSkillOutcomes.Outcome.SUCCESS else PhoneSkillOutcomes.Outcome.UNKNOWN, count.last)
             assertEquals(0L, count.failures)
-            // There is no replay/resume callback in this storage object.
             assertEquals(PhoneSkillOutcomes.Result.UNCHANGED, recovered.settle(id(10), PhoneSkillOutcomes.Outcome.SUCCESS))
         }
     }
@@ -99,7 +97,6 @@ class PhoneSkillOutcomesTest {
             outcomes.begin(id(10), key)
             disk.fail = true; disk.writeDespiteFailure = writeMarker
             assertEquals(PhoneSkillOutcomes.Result.BLOCKED, outcomes.markDispatch(id(10)))
-            // Caller sees BLOCKED: no device action may follow even if the marker did persist.
             disk.fail = false
             val recovered = store(disk, 101)
             assertTrue(recovered.load())

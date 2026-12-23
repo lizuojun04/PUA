@@ -5,7 +5,6 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 
-/** Linux adapter for the production pure ownership classifier, not an Android signal mock. */
 fun main(args: Array<String>) {
     require(args.size in 1..2) { "rootfs [pid:started,...]" }
     val root = File(args[0]).canonicalPath

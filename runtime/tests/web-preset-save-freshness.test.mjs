@@ -1,8 +1,3 @@
-// Load the whole pinned browser factory through apply() and its registered slot.
-// Stores, effects, slots, RPC replies and Session summaries are boundary adapters;
-// the Section controller, blank capture and Seat controller remain product code.
-// No React rendering, browser transport or Host execution is represented here.
-// DSH_PREFIX=<patched prefix> node --test runtime/tests/web-preset-save-freshness.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -33,7 +28,6 @@ function snapshotStore(value) {
 function peer(name) {
   switch (name) {
     case '@deepseek-ai/dsh-client-store': return { createSnapshotStore: snapshotStore };
-    // The registered components are not rendered by this fixture.
     case 'react':
     case 'react/jsx-runtime':
     case '@deepseek-ai/dsh-client-ui-primitives/client': return {};
@@ -116,8 +110,6 @@ async function fixture(t, currentPreset = A) {
   const sessions = snapshotStore({ ids: [SESSION], byId: { [SESSION]: summary } });
   const retained = snapshotStore({ retainedBy: { mainView: 1 } });
   let binding = { sessionId: SESSION, ctx: bindingScope };
-  // Known-on Coding Tools makes the actual mount reconciliation a no-op, rather
-  // than replacing it. The third preset in one failure test is therefore legal.
   const toolsSettings = snapshotStore({ status: 'ready', value: { enabled: true } });
   const presetSettings = snapshotStore({
     status: 'ready', writable: true, revision: 'fixture-revision', value: { selectedDefault: A },
@@ -152,8 +144,6 @@ async function fixture(t, currentPreset = A) {
     return closePromise ??= (async () => {
       closing = true;
       await retireBinding();
-      // Release every manual request even when a preceding assertion failed.
-      // Any cleanup continuation issuing a new RPC receives an immediate refusal.
       for (const gate of [...gates]) gate.reply(failure('fixture disposed'));
       await settle();
       await rootScope.dispose();
@@ -212,7 +202,6 @@ async function fixture(t, currentPreset = A) {
   const registration = registrations.get('settings.section:agent-presets');
   assert(registration, 'apply must register the real settings section');
   const props = registration.options.inject();
-  // Let the real initial reconciliation finish before any save can overlap it.
   await settle();
   assert.equal(lists.length, 0);
   assert.equal(writes.length, 0);
@@ -259,8 +248,6 @@ test('saving a default waits for the older roster and then synchronizes the blan
   f.writes[0].reply(ok(undefined));
   await settle();
 
-  // Deliver the event through the handler registered by apply(). Section.load
-  // shares the older read; the label, unbound Seat and bound Seat each read anew.
   f.documentUpdated();
   await settle();
   assert.equal(f.lists.length, 5);
@@ -271,8 +258,6 @@ test('saving a default waits for the older roster and then synchronizes the blan
   await olderRead;
   await settle();
 
-  // Check before awaiting saving: the old implementation lacks this request,
-  // so it must fail an assertion rather than hang on a never-created gate.
   assert.equal(f.lists.length, 6, 'save must read again after the older roster settles');
   f.lists[5].reply(roster(B));
   await saving;
@@ -283,8 +268,6 @@ test('saving a default waits for the older roster and then synchronizes the blan
 });
 
 test('a failed post-save roster does not synchronize stale rows and the next explicit save recovers', async t => {
-  // PTC makes an erroneous sync to stale A observable as a select call. It is
-  // only this failure-path observation arrangement, not needed by the main case.
   const ids = [A, B, 'ptc'];
   const f = await fixture(t, 'ptc');
   await loadInitial(f, ids);
@@ -326,7 +309,6 @@ test('a refused default write still refreshes the roster, keeps its error, and r
   f.writes[0].reply(failure('default write refused'));
   await settle();
   assert.equal(f.lists.length, 2, 'a write refusal must still refresh the roster');
-  // A subsequent read error must not replace the original write refusal.
   f.lists[1].reply(failure('roster failed after refused write'));
   await saving;
   assert.equal(f.state().status, 'error');

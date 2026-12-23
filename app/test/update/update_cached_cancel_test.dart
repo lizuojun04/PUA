@@ -32,9 +32,6 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('dsh_update_cached_cancel');
     final target = File('${dir.path}/$_name');
     if (cached != null) target.writeAsBytesSync(cached);
-    // A remembered offer keeps startup cleanup out of this download. The
-    // directory seam is the production getTemporaryDirectory await, while
-    // the controller still exposes its normal downloading/cancel action.
     SharedPreferences.setMockInitialValues({'update_latest': jsonEncode(_offer())});
     final http = FakeHttp({_url: fileRoute(_bytes)});
     final installer = FakeInstaller();

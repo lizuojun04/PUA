@@ -1,8 +1,3 @@
-// A phone for the system-permission pages: readings set by the test, and
-// trips to system settings that come back with whatever the test says the
-// person did there. And the local engine as the native side keeps it, for
-// what first run's end turns on.
-
 import 'dart:async';
 
 import 'package:dsh_app/phone/phone_channel.dart';
@@ -17,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../shell/golden_harness.dart';
 
-/// Every item off, on a phone that reports them all.
 const offPhone = AccessReadings(
   vendor: 'vivo',
   appLabel: 'PUA',
@@ -65,7 +59,6 @@ AccessReadings readingsWith(
   metered: metered ?? r.metered,
 );
 
-/// What the person does in system settings for an item: the readings after.
 typedef Answer = AccessReadings Function(AccessItem item, AccessReadings now);
 
 class FakeAccessDriver implements AccessDriver {
@@ -74,7 +67,6 @@ class FakeAccessDriver implements AccessDriver {
   AccessReadings readings;
   Answer? answer;
 
-  /// `mic`, `notifications+` (again), `appInfo`, in order.
   final opened = <String>[];
   int reads = 0;
 
@@ -99,8 +91,6 @@ class FakeAccessDriver implements AccessDriver {
   }
 }
 
-/// Readings that fail [failures] more times from when the test says so (the
-/// phone did not answer).
 class FlakyAccessDriver extends FakeAccessDriver {
   FlakyAccessDriver(super.readings, {super.answer});
 
@@ -119,17 +109,13 @@ class FlakyAccessDriver extends FakeAccessDriver {
 
 List<Override> accessOverrides(FakeAccessDriver driver) => [accessDriverProvider.overrideWithValue(driver)];
 
-/// The local engine as the native side keeps it: a start mounts the phone's
-/// files as 访问手机文件 stood when it was asked, until the next start.
 class FakeEngine extends LocalRuntimeController {
   FakeEngine(this.phase, {this.storageMounted = false});
 
   final RuntimePhase phase;
 
-  /// What the engine starting or running now mounts.
   bool storageMounted;
 
-  /// 访问手机文件 as each start was given it, in order.
   final starts = <bool>[];
   int stops = 0;
 
@@ -150,8 +136,6 @@ class FakeEngine extends LocalRuntimeController {
   }
 }
 
-/// Settings whose 访问手机文件 is written once [hold] completes (at once
-/// without one).
 class StorageSettings extends FakeSettings {
   StorageSettings() : super(const AppSettings(loaded: true));
 
@@ -164,7 +148,6 @@ class StorageSettings extends FakeSettings {
   }
 }
 
-/// The person leaves for system settings and comes back.
 Future<void> awayAndBack(WidgetTester tester) async {
   for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
     tester.binding.handleAppLifecycleStateChanged(state);

@@ -78,7 +78,6 @@ void main() {
     pending.complete(after);
     await frames(t);
     expect(scanning, findsNothing);
-    // A completed zero is valid and must not remain a perpetual loading marker.
     await t.scrollUntilVisible(find.byType(PageHero), -300, scrollable: find.byType(Scrollable).first);
     expect(t.widget<PageHero>(find.byType(PageHero)).stats.first.$1, '0');
   });

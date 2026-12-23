@@ -1,6 +1,3 @@
-// The Theme Studio's preview: a small page under the draft's own ThemeData, built from the widgets the chat
-// itself draws with, so a setting looks here the way it will look there.
-
 import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart' show AssistantChatItem;
@@ -47,18 +44,14 @@ Theme load(String id) {
 }
 ```''';
 
-/// One page of the app under [theme], scaled to fit: a stretch of conversation, or the new-chat page.
 class ThemeStudioPreview extends StatefulWidget {
   const ThemeStudioPreview({super.key, required this.theme, required this.page, this.height = fullHeight});
 
-  /// The draft, resolved. A new instance is what redraws the preview.
   final ThemeData theme;
   final StudioPreviewPage page;
 
-  /// The page the widgets are laid out on, a phone's width, before it is scaled down.
   static const canvas = Size(390, 500);
 
-  /// The room the studio gives it; less while the keyboard is up.
   final double height;
 
   static const fullHeight = 250.0;
@@ -71,7 +64,6 @@ class _ThemeStudioPreviewState extends State<ThemeStudioPreview> {
   final _idle = TextEditingController();
   late final _draft = TextEditingController(text: AppLocale.usesEnglishFallback ? 'Tidy up this folder' : '帮我整理一下这个文件夹');
 
-  /// Built once per theme and page: the studio around it rebuilds on every slider tick.
   Widget? _built;
 
   @override
@@ -97,10 +89,8 @@ class _ThemeStudioPreviewState extends State<ThemeStudioPreview> {
     final chat = widget.page == StudioPreviewPage.chat;
     return Theme(
       data: widget.theme,
-      // The chat page's pet hides the new-chat whale; there is no pet in here.
       child: ProviderScope(
         overrides: [petTakesWhaleProvider.overrideWithValue(false)],
-        // The widgets size themselves to the screen they think they are on.
         child: MediaQuery(
           data: MediaQueryData(
             size: ThemeStudioPreview.canvas,
@@ -114,7 +104,6 @@ class _ThemeStudioPreviewState extends State<ThemeStudioPreview> {
               children: [
                 _Header(title: chat ? studioPreviewTitle : (AppLocale.usesEnglishFallback ? 'New chat' : '新对话')),
                 Expanded(
-                  // Large type or wide gaps: the middle shrinks rather than run under the composer.
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: chat ? Alignment.topCenter : Alignment.center,
@@ -133,7 +122,6 @@ class _ThemeStudioPreviewState extends State<ThemeStudioPreview> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppSpace.floatInset, 8, AppSpace.floatInset, 12),
-                  // A draft on the new-chat page shows the send key lit; the idle one shows the hint.
                   child: Composer(
                     controller: chat ? _idle : _draft,
                     connected: true,
@@ -170,7 +158,6 @@ class _ThemeStudioPreviewState extends State<ThemeStudioPreview> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                // Looked at, not used: no taps, no focus, nothing for a screen reader to walk through.
                 child: IgnorePointer(
                   child: ExcludeFocus(
                     child: ExcludeSemantics(
@@ -193,7 +180,6 @@ class _ThemeStudioPreviewState extends State<ThemeStudioPreview> {
 
 String get studioPreviewTitle => AppLocale.usesEnglishFallback ? 'Live preview' : '实时预览';
 
-/// The end of one turn and the start of the next, with the pack's mark between them.
 class _Conversation extends StatelessWidget {
   const _Conversation();
 
@@ -230,8 +216,6 @@ class _Conversation extends StatelessWidget {
   }
 }
 
-/// The chat list's mark between two turns (its own painter is private to the list): in the middle of the gap
-/// above the turn's first message, as wide as the text column.
 class _TurnDividerPainter extends CustomPainter {
   const _TurnDividerPainter(this.style, this.color, this.gap, this.gutter);
 
@@ -278,8 +262,6 @@ class _TurnDividerPainter extends CustomPainter {
       old.style != style || old.color != color || old.gap != gap || old.gutter != gutter;
 }
 
-/// The chat header's keys and title pill, drawn the way the header draws them. The header itself needs a live
-/// session behind it.
 class _Header extends StatelessWidget {
   const _Header({required this.title});
 

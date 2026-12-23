@@ -259,7 +259,6 @@ void main() {
     final batch = claim();
     final target = batch.rows.singleWhere((row) => row['id'] == rows.first['id']);
     final from = batch.rows.singleWhere((row) => row['id'] != rows.first['id']);
-    // A model can cite one proof of the target; the store must keep its others.
     final proposal = _proposal(
       batch,
       target: target['id'] as String,
@@ -521,8 +520,6 @@ void main() {
     merge(batch, batch.rows[0], batch.rows[1]);
     expect(store.cards(), hasLength(2));
     expect(store.nextMergeBatch(estimateTokens: _estimate), isNull);
-    // 09s B permits disjoint pairs only. One round is not exhaustive deduplication.
-    // A later external change, not this merge's own new row_rev, opens another comparison.
   });
 
   test('an oversized connected group stays unchecked while another complete group can proceed', () {
@@ -543,7 +540,7 @@ void main() {
     expect(store.nextMergeBatch(estimateTokens: twoOnly), isNull);
     final unchecked = store.cards().where((row) => (row['text'] as String).contains('酸奶'));
     expect(unchecked.every((row) => row['maintenance_row_rev'] != row['row_rev']), isTrue);
-    expect(claim().rows, hasLength(3)); // A later usable estimate can take the intact group.
+    expect(claim().rows, hasLength(3));
   });
 
   test('complete independent groups progress across batches without marking the unseen group', () {

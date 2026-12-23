@@ -43,8 +43,6 @@ export function sortedFiles(zip: WorkshopArchive) {
 }
 export function inspectPack(bytes: Uint8Array, meta: SubmissionMeta, sid: string, maxMocVersion: number, page: { cursor: number; limit: number }): Inspection {
   const result: Inspection = { status: 'valid', validator: VALIDATOR_VERSION, checks: [], files: [], nextFileCursor: null };
-  // Do not keep an archive index or authority envelope alive during the full
-  // package validator. That validator already releases member buffers in turn.
   try {
     result.summary = validatePack(bytes, meta, maxMocVersion);
     result.checks.push({ level: 'pass', code: 'package_validation_passed', message: '当前完整包校验器复核通过；校验器标识与结果见摘要。' });
@@ -81,8 +79,6 @@ export function inspectPack(bytes: Uint8Array, meta: SubmissionMeta, sid: string
     }
     const size = encoder.encode(JSON.stringify(item)).length + (result.files.length ? 1 : 0);
     if (totalBytes + size > FILE_PAGE_BYTES) {
-      // ZIP name length is uint16; even control-character JSON escaping keeps
-      // one row below this cap. Do not silently truncate a path or skip a row.
       need(result.files.length > 0, 'inspection_page_size', 503); break;
     }
     result.files.push(item); totalBytes += size;

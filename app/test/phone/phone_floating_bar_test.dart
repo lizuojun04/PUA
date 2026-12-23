@@ -1,9 +1,3 @@
-// 设置 → 手机操控 → 悬浮条 (lib/ui/phone/phone_control_screen.dart): 闲置时不透明度
-// (30–100 %, 70 % by default, sent to the native side on every step so a showing
-// pill follows), 闲置时自动收起 (off by default), 屏幕边缘光效 (on by default),
-// 用系统灵动岛显示 (on by default, usable only where the phone has an island)
-// and 完成后返回 PUA, shown once phone control is on.
-
 import 'dart:ui' show Tristate;
 
 import 'package:dsh_app/phone/phone_channel.dart';
@@ -57,7 +51,6 @@ void main() {
       expect(tester.widget<Slider>(find.byType(Slider)).value, 70);
       expect(_switch(tester, _auto).value, isFalse);
       expect(_switch(tester, _return).value, isTrue);
-      // The rules card keeps only the rules.
       final rulesBottom = tester.getBottomLeft(find.text('确认方式')).dy;
       expect(rulesBottom, lessThan(tester.getTopLeft(find.text(_group)).dy));
     });
@@ -85,7 +78,6 @@ void main() {
       final h = await pumpPhone(tester, const PhoneControlScreen(), native: FakePhoneNative(status: phoneStatus()));
       await openPhoneFold(tester, 'phone-more-options');
       final slider = find.byType(Slider);
-      // Center the gesture target, not a later row that can scroll it under the app bar.
       await Scrollable.ensureVisible(tester.element(slider), alignment: 0.5);
       await settlePhone(tester);
       expect(slider.hitTestable(), findsOneWidget);
@@ -96,7 +88,6 @@ void main() {
       final sent = [
         for (final c in h.native!.callsOf('setOverlayPrefs')) (c.arguments as Map)['idleOpacity'] as double,
       ];
-      // Every value a step: whole multiples of 5 %, falling.
       expect(sent, isNotEmpty);
       for (final v in sent) {
         expect(((v * 100).round() % 5), 0, reason: '$v');
@@ -114,7 +105,6 @@ void main() {
       final h = await pumpPhone(tester, const PhoneControlScreen(), native: FakePhoneNative(status: phoneStatus()));
       await openPhoneFold(tester, 'phone-more-options');
       await _reveal(tester);
-      // Off until the person turns it on: the island folds only by hand.
       expect(_switch(tester, _auto).value, isFalse);
       await tester.tap(find.text(_auto));
       await settlePhone(tester);
@@ -213,12 +203,10 @@ void main() {
       expect(PhoneOverlayPrefs.clampOpacity(1.3), 1.0);
       expect(PhoneOverlayPrefs.clampOpacity(0.6666), 0.67);
       expect(PhoneOverlayPrefs.fromMap(const {}).idleOpacity, 0.7);
-      // 闲置时自动收起 is off unless the native side says it was turned on.
       expect(PhoneOverlayPrefs.fromMap(const {}).autoCollapse, isFalse);
       expect(const PhoneOverlayPrefs().autoCollapse, isFalse);
       expect(PhoneOverlayPrefs.fromMap(const {'autoCollapse': true}).autoCollapse, isTrue);
       expect(PhoneOverlayPrefs.fromMap(const {'idleOpacity': 0.5, 'autoCollapse': true}).percent, 50);
-      // 屏幕边缘光效 and 用系统灵动岛显示 are on unless turned off.
       expect(PhoneOverlayPrefs.fromMap(const {}).edgeGlow, isTrue);
       expect(PhoneOverlayPrefs.fromMap(const {'edgeGlow': false}).edgeGlow, isFalse);
       expect(PhoneOverlayPrefs.fromMap(const {}).systemIsland, isTrue);
@@ -239,7 +227,6 @@ void main() {
         brightness: brightness,
       );
       await openPhoneFold(tester, 'phone-more-options');
-      // The whole group in view, a little above the middle.
       await tester.scrollUntilVisible(find.byType(Slider), 200, scrollable: find.byType(Scrollable).first);
       await Scrollable.ensureVisible(tester.element(find.byType(Slider)), alignment: 0.4);
       await settlePhone(tester);

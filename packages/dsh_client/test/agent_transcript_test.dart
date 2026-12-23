@@ -129,7 +129,6 @@ void main() {
     final turn = transcript.turns.single;
     expect(turn.endReason?.isCompleted, isTrue);
     expect(turn.usage.output, 4);
-    // The opening prompt sits before the turn, not inside it as a steer.
     expect(only<UserChatItem>(transcript).seq, lessThan(turn.startSeq));
     expect(reply.seq, inInclusiveRange(turn.startSeq, turn.endSeq!));
     expect(reply.key, draft.key);
@@ -371,7 +370,6 @@ void main() {
       ..reset([
         turnStart(),
         call(2, 'call1', 'Agent', {'description': 'Explore', 'prompt': 'look'}),
-        // Claude names the lane by its call, then reports a separate task id.
         {
           'type': 'subagent.start',
           'agentId': 'task9',
@@ -418,7 +416,6 @@ void main() {
         start('c1', 'scout'),
         start('c2', 'tester'),
         start('c3', 'scout-child', parent: 'scout'),
-        // Its sender is not listed: it stands at the top.
         start('c4', 'stray', parent: 'gone'),
       ]);
     expect(
@@ -649,7 +646,6 @@ void main() {
     ]);
     expect((transcript.mode, transcript.syntheticBypass), ('bypassPermissions', true));
 
-    // Also tolerates `mode` key on `mode.changed`.
     transcript.apply([
       {'type': 'mode.changed', 'mode': 'plan'},
     ]);

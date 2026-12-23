@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
-/** Internal-only text and raw-image pixel bounds. None of these lines enter ScreenSnapshot. */
 internal sealed interface LocalOcrResult {
     data class Line(val text: String, val left: Int, val top: Int, val right: Int, val bottom: Int,
         val confidence: Float? = null)
@@ -11,7 +10,6 @@ internal sealed interface LocalOcrResult {
     enum class Failure { ENGINE, INVALID_RESULT, RESULT_LIMIT }
 }
 
-/** The production borrowed-frame boundary. Unknown/empty/failed OCR never supplies safety evidence. */
 internal object LocalOcrBoundary {
     private const val MAX_LINES = 256
     private const val MAX_TEXT_BYTES = 16 * 1024
@@ -38,7 +36,6 @@ internal object LocalOcrBoundary {
                 line.right > width || line.bottom > height ||
                 line.confidence?.let { !it.isFinite() || it !in 0f..1f } == true)
                 return LocalOcrResult.Failed(LocalOcrResult.Failure.INVALID_RESULT)
-            // Bound allocation before UTF-8 conversion, including multi-byte Chinese/emoji text.
             if (line.text.length > MAX_TEXT_BYTES) return LocalOcrResult.Failed(LocalOcrResult.Failure.RESULT_LIMIT)
             bytes += line.text.toByteArray(Charsets.UTF_8).size
             if (bytes > MAX_TEXT_BYTES) return LocalOcrResult.Failed(LocalOcrResult.Failure.RESULT_LIMIT)
@@ -46,7 +43,6 @@ internal object LocalOcrBoundary {
         return LocalOcrResult.Recognized(result.lines.toList())
     }
 
-    /** Only fixed diagnostics leave this process. Even successful empty OCR is not a safe page. */
     fun message(result: LocalOcrResult): String = when (result) {
         // l10n:keep agent local OCR status, never interpolate recognized text
         is LocalOcrResult.Recognized -> "本机识别结果仅留在本机，未提供视觉元素；不能据此猜坐标，请 handoff。"

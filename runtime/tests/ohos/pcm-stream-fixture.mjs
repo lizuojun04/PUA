@@ -1,5 +1,3 @@
-// Actual ETS backend/queue, explicit AudioRenderer and timer boundaries.
-// No claim that this fixture plays sound, grants device focus, or compiles ArkTS.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -92,8 +90,6 @@ export function pcmFixture(options = {}) {
     }
     async setVolume(value) { api('volume'); this.volumes.push(value); if (config.volume) await config.volume(this, value); }
     pump(size = 8, { late = false } = {}) {
-      // A subsequent native callback is reachable only after the previous buffer
-      // has been submitted/processed. Hold it until that barrier deliberately.
       this.committed.push(...this.uncommitted.splice(0));
       const buffer = new ArrayBuffer(size); new Uint8Array(buffer).fill(0xa5);
       const callback = (late ? this.allListeners : this.listeners).get('writeData');

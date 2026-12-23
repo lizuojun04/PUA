@@ -1,6 +1,5 @@
 part of 'engine.dart';
 
-/// Resource capture has no synthetic character or state-definition context.
 final class _GameplayResourceCapture {
   const _GameplayResourceCapture(this.snapshot, {this.characterId, this.chatId, this.newGroupCharacterIds});
   factory _GameplayResourceCapture.fromAdmission(_GameplayAdmission admission) => _GameplayResourceCapture(
@@ -49,8 +48,6 @@ final class _GameplayResources {
   final Map<WorldInfoEntryRef, WorldInfoPackSource> packSources;
 }
 
-/// Both the inspection rows and runtime adapters use this loader order.
-/// Evaluation still applies its original scope, strategy and entry order.
 List<T> _gameplayWorldInfoOrder<T>(List<T> linked, List<T> embedded, List<T> packs, String Function(T) bucket) => [
   for (final source in WorldInfoSource.values) ...[
     ...linked.where((row) => bucket(row) == source.name),
@@ -225,9 +222,6 @@ List<WorldInfoBook> _mergeGameplayBooks(
   return _gameplayWorldInfoOrder(linked, embedded, resources.books, (book) => book.source.name);
 }
 
-/// An observation/storage projection, not a second runtime validator.
-/// Unknown carriers remain evidence; known rule/event ledgers never enter an
-/// empty-chat WI checkpoint or a WI-only compare-and-swap target.
 ({bool exists, Object? raw}) _gameplayWorldInfoCarrier(Map<String, Object?> state, {bool includeIdentityOnly = true}) {
   if (!state.containsKey('dshgoPackRuntime')) {
     return (exists: false, raw: null);

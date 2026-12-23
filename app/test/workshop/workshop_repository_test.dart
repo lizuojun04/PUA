@@ -13,8 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../update/support.dart' show fileRoute;
 import 'support.dart';
 
-/// Fires the actual downloader's idle callback without waiting 30 wall seconds.
-/// Other timers and real temporary-file IO keep their ordinary behavior.
 class _ManualTimer implements Timer {
   _ManualTimer(this._callback);
   final void Function() _callback;
@@ -127,8 +125,6 @@ void main() {
           sent.future,
           pending.then<void>((_) => fail('installation ended before the body sent its first bytes')),
         ]).timeout(const Duration(seconds: 10));
-        // Let the first event and all of its microtasks finish. No second
-        // event or stream close is sent before checking cancellation.
         await Future<void>.delayed(Duration.zero);
         cancel.cancel();
         await expectLater(pending.timeout(const Duration(seconds: 10)), workshopError('workshop_cancelled'));
@@ -369,8 +365,6 @@ void main() {
       final accepted = await other.catalog(requireFresh: true);
       expect(accepted.catalog.blocked('pet', 'cat', '1.0.0'), isTrue);
       expect(packages.calls, isEmpty);
-      // Both clients now receive C2. This isolates the space-query gap from
-      // a stale-response/rollback failure in the subsequent fresh request.
       release.complete(1024 * 1024 * 1024);
       await expectLater(pending.timeout(const Duration(seconds: 10)), workshopError('workshop_version_withdrawn'));
       expect(packages.calls, isEmpty);

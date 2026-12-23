@@ -1,4 +1,3 @@
-// The standalone process and its authenticated loopback transport, without an agent CLI.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -160,7 +159,6 @@ for (const signal of ['SIGTERM', 'SIGINT']) test(`serve prints only the origin a
   const connected = await channel(url, { cookie, origin: url.origin }, t);
   assert.equal(connected.status, 101);
   assert.deepEqual(await connected.ready, { op: 'ready', v: 1 });
-  // Windows kills the child outright, so the socket may reset before it closes.
   const disconnected = new Promise(resolve => connected.socket.once('close', resolve));
   child.kill(signal);
   const result = await closed;

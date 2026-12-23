@@ -55,8 +55,6 @@ export const fileIo = {
     observation.writes++; observation.writeBytes += bytesWritten; return bytesWritten;
   },
   async listFile(name, options) { return (await fsp.readdir(name)).slice(0, options.listNum || undefined); },
-  // The public OH rmdir can recursively delete. Preserve this stronger behavior
-  // in the fixture so the product must check that an owned directory is empty.
   async rmdir(name) { await fsp.rm(name, { recursive: true }); },
 };
 export const fileHash = {
@@ -91,8 +89,6 @@ export const nativeZlib = {
         observation.inflates++;
         observation.maxInput = Math.max(observation.maxInput, stream.nextIn?.byteLength ?? 0);
         observation.maxOutput = Math.max(observation.maxOutput, stream.nextOut?.byteLength ?? 0);
-        // Like the official NAPI, update only the native stream, never the JS
-        // request object. Returning that object's counters would make tests fail.
         return backend.inflate(handle, stream, flush);
       },
       async getZStream() { return backend.state(handle); },
@@ -123,7 +119,6 @@ export class ArchiveResources {
   }
 }
 
-// Independent writer uses Node's real zlib CRC and Deflate implementation.
 export function zipBytes(items) {
   const chunks = [], central = [], rows = [];
   let offset = 0;

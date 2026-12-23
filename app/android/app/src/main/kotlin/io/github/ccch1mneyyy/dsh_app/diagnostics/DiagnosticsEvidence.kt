@@ -13,7 +13,6 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-/** No raw exception messages, speech content, exit descriptions or exit traces. */
 object DiagnosticsEvidence {
     private val gate = Any()
     private val failed = ConcurrentHashMap.newKeySet<String>()
@@ -49,7 +48,6 @@ object DiagnosticsEvidence {
         }
     }
 
-    /** Call on a worker thread: reads app-private persisted records and this app's exit metadata. */
     fun snapshot(context: Context): Map<String, Any?> = synchronized(gate) {
         val availability = mutableMapOf<String, String>()
         fun records(kind: String): List<Map<String, Any?>> {

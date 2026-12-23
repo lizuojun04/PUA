@@ -86,7 +86,6 @@ void main() {
           addTearDown(client.close);
           await authReady(c, (s) => s.signedIn);
           await authEntered.future;
-          // Real restore has published signedIn while its automatic current-user check is pending.
           expect(c.read(forumAuthProvider).user, isNull);
           final subscription = c.listen(forumNotificationsProvider, (_, next) {});
           addTearDown(subscription.close);

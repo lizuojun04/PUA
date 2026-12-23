@@ -92,24 +92,4 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
     await next.organize('one',row.id,{action:'delete'});
     assert.equal((await next.sessions('one')).length,1);
   });
-  test(root+' checks the source grant before opening a reviewer', async t=>{
-    const {hub,key,sent}=await setup(t,{peers:[],mcpAccess:{
-      restrictPeers:true, lend:async()=>({servers:[],permits:async()=>false}),close() {},
-    }});
-    await assert.rejects(createAgentCommands(hub).review({key,backend:'two',messages}),{code:'mcp-denied'});
-    assert.equal(sent.length,0);
-    assert.equal(hub.liveSessions().length,1);
-  });
-  test(root+' routes the selected passage to the reviewer and returns its opinion to the original',async t=>{
-    const {hub,key,id,sent}=await setup(t);
-    const c=createAgentCommands(hub);
-    await c.review({key,backend:'two',messages,focus:'scope'});
-    assert.deepEqual(sent.map(a=>a.id),['two']);
-    assert.match(sent[0].text,/selected answer/);
-    assert.match(sent[0].text,/scope/);
-    assert.equal(hub.liveSessions().length,1);
-    assert.match(hub.attach(key,()=>{}).events.at(-1).blocks[0].text,/advice/);
-    assert.match((await hub.preview('one',id)).events.at(-1).blocks[0].text,/advice/);
-    await assert.rejects(c.review({key,backend:'one',messages}),{code:'bad-request'});
-  });
 }

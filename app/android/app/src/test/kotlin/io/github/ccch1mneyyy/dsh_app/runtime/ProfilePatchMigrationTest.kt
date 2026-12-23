@@ -35,7 +35,6 @@ class ProfilePatchMigrationTest {
             """.trimIndent() + "\n",
             result.text,
         )
-        // Idempotent on second run.
         val second = ProfilePatchMigration.migrateText(result.text)
         assertFalse(second.changed)
         assertEquals(result.text, second.text)
@@ -235,7 +234,6 @@ class ProfilePatchMigrationTest {
             assertTrue(after.contains("\"@deepseek-ai/dsh-base\""))
             assertTrue(after.contains("\"@deepseek-ai/dsh-web-app\""))
             assertTrue(after.contains("\"@deepseek-ai/dsh-client-ui-exec-host\""))
-            // Dependencies remain installed so the user can re-enable without network.
             assertTrue(after.contains("\"dshmarket\": \"1.80.0\""))
             assertTrue(LastKnownGood.disableThirdPartyBundles(rootfs, pid = { 12345 }).isEmpty())
         } finally {

@@ -1,8 +1,3 @@
-// IslandView and IslandHost with a fake WebView: hidden until `ready`, the
-// three forms (page / panel height / overlay hit regions), falling back,
-// renderer loss, the memory budget, warm reuse and the background rule, and
-// the bridge's link confirmation.
-
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:async';
@@ -42,7 +37,6 @@ Widget _app(Widget child, {Brightness brightness = Brightness.light}) => Provide
   ),
 );
 
-/// Lets the async acquire (recipes, controller setup, load) run.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 10));
@@ -63,7 +57,6 @@ Future<void> _ready(WidgetTester tester, {FakeWebViewController? page}) async {
 double _webOpacity(WidgetTester tester) =>
     tester.widget<Opacity>(find.ancestor(of: find.byKey(fakeWebViewKey), matching: find.byType(Opacity)).first).opacity;
 
-/// Every test ends by taking the islands down, so no grace timer outlives it.
 void _testIsland(String description, Future<void> Function(WidgetTester tester) body) {
   testWidgets(description, (tester) async {
     await body(tester);
@@ -81,7 +74,6 @@ void main() {
     _host = IslandHost(platform: _platform, assets: TestIslandAssets());
   });
 
-  // A platform view that isn't drawn has no window and no size on iOS.
   _testIsland('on iOS a WebView not ready yet is still drawn, then shown', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     await tester.pumpWidget(_app(IslandView(spec: _models, fallback: _fallback)));
@@ -104,7 +96,6 @@ void main() {
 
     await _page.finish();
     await _settle(tester);
-    // The open bridge, the runtime, then init with the recipe's target.
     expect(_page.scripts.take(2), ['/* open bridge */', '/* island runtime */']);
     final init = _page.scripts[2];
     expect(init, contains('"slot":"settings.section"'));
@@ -164,7 +155,6 @@ void main() {
       await _settle(tester);
       expect(find.text('在网页版打开'), findsOneWidget);
 
-      // island.js found Chat in the slot but not the view: it says so.
       final other = _spec('conversation.view', cell: 'board', session: 's1');
       await tester.pumpWidget(
         _app(IslandView(key: const ValueKey(2), spec: other, labels: const ['看板'], fallback: _fallback)),
@@ -383,8 +373,6 @@ void main() {
     expect(_host.live.single.spec, _schedules);
     expect(first.phase, IslandPhase.closed);
 
-    // Back: the first page's island comes back cold (it was evicted), as
-    // soon as the page on top is gone and its island off screen.
     nav.currentState!.pop();
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await _settle(tester);
@@ -414,7 +402,6 @@ void main() {
     final handle = _host.live.single;
     await tester.pumpWidget(_app(const SizedBox()));
     await tester.pump(const Duration(seconds: 10));
-    // Back within the grace period: the same WebView, no reload.
     await tester.pumpWidget(_app(IslandView(spec: _models, fallback: _fallback)));
     await _settle(tester);
     expect(_web.controllers, hasLength(1));
@@ -485,7 +472,6 @@ void main() {
         brightness: Brightness.dark,
       ),
     );
-    // The theme cross-fades; the page gets its last frame only.
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(IslandTiming.themeSettle);
@@ -511,9 +497,9 @@ void main() {
   _testIsland('what a document the page already left says is dropped', (tester) async {
     await tester.pumpWidget(_app(IslandView(spec: _models, fallback: _fallback)));
     await _settle(tester);
-    await _page.finish(); // injection 1
+    await _page.finish();
     await _settle(tester);
-    await _page.finish(); // the page reported finished again: injection 2
+    await _page.finish();
     await _settle(tester);
     expect(_page.scripts.where((s) => s.contains('"load":2')), hasLength(1));
     _page.post('{"t":"empty","slot":"settings.section","code":"slot-missing","load":1}');

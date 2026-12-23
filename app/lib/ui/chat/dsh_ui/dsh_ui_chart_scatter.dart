@@ -1,6 +1,3 @@
-// Points on two numeric axes; with sizes, bubbles (sized by area); with
-// `trend`, a least-squares line per series.
-
 part of 'dsh_ui_chart.dart';
 
 (List<double>, List<double>, double) _scatterAxes(DshUiChart chart) {
@@ -17,13 +14,11 @@ part of 'dsh_ui_chart.dart';
   return (dshUiValueAxis(xs, zero: false), dshUiValueAxis(ys, zero: false), size);
 }
 
-/// [x lo, x hi, y lo, y hi, largest size].
 List<double> _scatterScale(DshUiChart chart) {
   final (x, y, size) = _scatterAxes(chart);
   return [x.first, x.last, y.first, y.last, size];
 }
 
-/// Least squares: (slope, intercept); null when x does not vary.
 (double, double)? _fit(List<DshUiPoint> points) {
   if (points.length < 2 || points.every((p) => p.x == points.first.x)) return null;
   var sx = 0.0;
@@ -67,8 +62,6 @@ extension on _DshUiChartViewState {
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) => _toggle(geo.pointAt(d.localPosition, _motion)),
-                // Sliding a finger walks from point to point; between them
-                // the last one stays.
                 onHorizontalDragStart: (d) => _select(geo.pointAt(d.localPosition, _motion, reach: 48) ?? _active),
                 onHorizontalDragUpdate: (d) => _select(geo.pointAt(d.localPosition, _motion, reach: 48) ?? _active),
                 child: Stack(
@@ -100,8 +93,6 @@ extension on _DshUiChartViewState {
   Widget _scatterTip(BuildContext context, _ScatterGeometry geo, int index, double width) =>
       AnimatedBuilder(animation: _morphed, builder: (context, _) => _scatterTipAt(context, geo, index, width));
 
-  /// The readout of point [index] (its final values), held to where the
-  /// point is drawn now (it moves in a glide).
   Widget _scatterTipAt(BuildContext context, _ScatterGeometry geo, int index, double width) {
     final chart = _chart;
     final (s, p) = geo.locate(index);
@@ -142,13 +133,10 @@ class _ScatterGeometry implements _Disposable {
     xLabels = [for (final label in dshUiAxisLabels(xt)) styles.text(label, styles.tick)];
     final labelWidth = yLabels.fold<double>(0, (w, p) => math.max(w, p.width));
     plot = Rect.fromLTRB(labelWidth + 8, 8, size.width - 2, size.height - xLabels.first.height - 8);
-    // x labels that would touch: every other one (or fewer).
     final widest = xLabels.fold<double>(0, (w, p) => math.max(w, p.width));
     final gap = plot.width / math.max(1, xt.length - 1);
-    // No room to draw in: the first label only.
     xEvery = gap > 0 ? math.max(1, ((widest + 8) / gap).ceil()) : math.max(1, xt.length);
     count = chart.series.fold(0, (n, s) => n + s.points.length);
-    // Many points: smaller and see-through, so where they crowd shows.
     dot = count <= 40 ? 4.0 : (count <= 120 ? 3.25 : 2.5);
     bubble = chart.bubble;
     maxRadius = (math.min(plot.width, plot.height) * 0.12).clamp(10.0, 32.0);
@@ -165,7 +153,6 @@ class _ScatterGeometry implements _Disposable {
   late final List<double> xTicks;
   late final List<double> yTicks;
 
-  /// [x lo, x hi, y lo, y hi, largest size].
   late final List<double> scale;
   late final List<TextPainter> xLabels;
   late final List<TextPainter> yLabels;
@@ -176,7 +163,6 @@ class _ScatterGeometry implements _Disposable {
   late final bool bubble;
   late final double maxRadius;
 
-  /// Each point's label (counted across series) when there are few.
   late final List<TextPainter?> pointLabels;
 
   _Scale xs(List<double> scale) => _Scale(scale[0], scale[1], plot.left, plot.right);
@@ -184,7 +170,6 @@ class _ScatterGeometry implements _Disposable {
 
   Offset center(DshUiPoint p, List<double> scale) => Offset(xs(scale)(p.x), ys(scale)(p.y));
 
-  /// A bubble's area grows with its size.
   double radius(DshUiPoint p, double largest) {
     final size = p.size;
     if (!bubble) return dot;
@@ -192,8 +177,6 @@ class _ScatterGeometry implements _Disposable {
     return math.max(3, maxRadius * math.sqrt(size / largest));
   }
 
-  /// The series and point at [index], in [shown] (a frame of a glide) or
-  /// in the chart.
   (int, DshUiPoint) locate(int index, [DshUiChart? shown]) {
     final series = (shown ?? chart).series;
     var i = index;
@@ -205,8 +188,6 @@ class _ScatterGeometry implements _Disposable {
     throw RangeError.index(index, this);
   }
 
-  /// The point under [at] (counted across series), where [motion] draws it
-  /// now: the nearest within [reach] of its edge.
   int? pointAt(Offset at, _Motion motion, {double reach = 20}) {
     final (shown, scale) = motion.at(chart, this.scale);
     int? best;
@@ -275,7 +256,6 @@ class _ScatterPainter extends CustomPainter {
     final grow = motion.grow.value;
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(plot.left - geo.dot, 0, size.width, plot.bottom + geo.dot));
-    // Trend lines stay in the plot; bubbles and the focus ring show whole.
     if (chart.trend) {
       final line = Paint()
         ..strokeWidth = 1.5
@@ -291,7 +271,6 @@ class _ScatterPainter extends CustomPainter {
           lo = math.min(lo, p.x);
           hi = math.max(hi, p.x);
         }
-        // Drawn out from the left as the chart first grows.
         final end = lo + (hi - lo) * grow;
         _dashed(
           canvas,
@@ -349,8 +328,6 @@ class _ScatterPainter extends CustomPainter {
     }
     canvas.restore();
     if (geo.pointLabels.isNotEmpty && grow >= 1) {
-      // In a bubble when it fits, else beside the point; a name that would
-      // run into one already written is left to the tooltip.
       final taken = <Rect>[];
       var i = 0;
       for (final s in chart.series) {
@@ -378,7 +355,6 @@ class _ScatterPainter extends CustomPainter {
       old.geo != geo || old.active != active || old.styles != styles || !old.motion.same(motion);
 }
 
-/// A 4-on, 4-off dashed line from [a] to [b].
 void _dashed(Canvas canvas, Offset a, Offset b, Paint paint) {
   final d = b - a;
   final length = d.distance;

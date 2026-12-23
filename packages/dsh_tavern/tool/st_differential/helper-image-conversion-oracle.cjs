@@ -1,6 +1,3 @@
-// Usage: node tool/st_differential/helper-image-conversion-oracle.cjs /path/to/pinned/utils.ts
-// Executes only the actual fixed conversion/array functions with explicit
-// network/base64, event and timer boundaries. Does not load the extension.
 const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto');

@@ -1,7 +1,3 @@
-// The sub-pages: restricted-settings guide, 不打扰模式 (the Shizuku and 自连 ADB
-// set-ups; the channel picker itself is dnd_channels_test.dart), 应用名单 with
-// its risk notes.
-
 import 'package:dsh_app/state/phone_state.dart';
 import 'package:dsh_app/ui/common/app_sheet.dart';
 import 'package:dsh_app/ui/common/ask_ai.dart';
@@ -214,7 +210,6 @@ void main() {
       await openPhoneFold(tester, 'phone-adb-pairing-help');
       expect(find.textContaining('使用配对码配对设备'), findsWidgets);
       expect(find.textContaining('连点「版本号」7 次'), findsOneWidget);
-      // Unknown wireless-debugging state is not presented as a failed check.
       expect(find.text('不确定'), findsNothing);
       expect(find.textContaining('恶意软件'), findsNothing);
       expect(find.text('连接'), findsNothing);
@@ -315,7 +310,6 @@ void main() {
       await pick('支付宝', '照常');
       expect(find.text('让 DSH 操作「支付宝」？'), findsOneWidget);
       expect(find.textContaining('冻结账号'), findsOneWidget);
-      // Every time, in the danger colour: the cost lands outside the app.
       final notice = tester.widget<RiskNoticeSheet>(find.byType(RiskNoticeSheet)).notice;
       expect(notice.level, RiskLevel.high);
       expect(notice.ask, AskAiTopic.appRules);
@@ -331,7 +325,6 @@ void main() {
         (h.native!.callsOf('setPolicies').single.arguments as Map)['denyPackages'],
         isNot(contains('com.eg.android.AlipayGphone')),
       );
-      // Still listed, so it can be put back.
       expect(find.descendant(of: groupTitled('照常 · 你改过的'), matching: find.text('支付宝')), findsOneWidget);
 
       await pick('支付宝', '不碰');

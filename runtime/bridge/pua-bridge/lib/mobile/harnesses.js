@@ -4,8 +4,6 @@ import { DshEngine } from './dsh.js';
 import { prepareChannelCredentials } from '../agents/api-keys.js';
 import { DshBackend } from './dsh-backend.js';
 
-// Composition root for bundled Android backends. CLI presets and user-supplied
-// ACP commands enter through the same AgentHub registry.
 export async function mobileHarnesses(opt, args, dir) {
   prepareChannelCredentials({ create: false });
   const profile = args.map(arg => arg === '/opt/dsh-app/phone/phone.patch.yml'

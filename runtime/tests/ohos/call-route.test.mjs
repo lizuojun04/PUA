@@ -161,8 +161,6 @@ test('conditional SDK ownership boundary: a reactivated foreign session is not r
   assert.equal((await f.speech('callStop')).error, 'speech-output');
   assert.equal(f.session.active, true); assert.equal(f.session.device, 1);
   assert.equal(f.trace.slice(before).filter(x => x.method.startsWith('session.')).length, 0);
-  // Current product has no second session client: this is a boundary guard,
-  // not a claimed user-reachable audio focus reproduction.
   f.session.active = false; await f.speech('callStop'); assert.equal(f.session.device, 1000); await f.close();
 });
 

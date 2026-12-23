@@ -1,7 +1,3 @@
-// The live token-speed estimate behind the whale tail (estimate, sliding
-// window, four levels with hysteresis), and the compaction flag, fed the
-// events ChatController sees.
-
 import 'package:dsh_app/state/run_pulse.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,12 +25,10 @@ void main() {
       final meter = TokenRateMeter();
       expect(meter.rateAt(t0), 0);
       meter.add(at(0), 10);
-      // 10 tokens, 0.1 s in: divided by the 0.5 s floor, not by 0.1 s.
       expect(meter.rateAt(at(100)), closeTo(20, 1e-9));
       for (var ms = 100; ms <= 2000; ms += 100) {
         meter.add(at(ms), 10);
       }
-      // 21 chunks of 10 over 2 s since the burst began.
       expect(meter.rateAt(at(2000)), closeTo(210 / 2.0, 1e-6));
     });
 
@@ -43,7 +37,6 @@ void main() {
       for (var ms = 0; ms <= 6000; ms += 100) {
         meter.add(at(ms), ms < 3000 ? 20 : 5);
       }
-      // The fast first half has left the window: 5 per 100 ms = 50/s.
       expect(meter.rateAt(at(6000)), closeTo(50, 2.5));
     });
 
@@ -80,7 +73,6 @@ void main() {
       expect(gauge.update(10, at(300)), 4);
       expect(gauge.update(10, at(899)), 4);
       expect(gauge.update(10, at(900)), 2);
-      // Jitter around a line does not flap.
       expect(gauge.update(28, at(2000)), 2);
       expect(gauge.update(31, at(3000)), 3);
       expect(gauge.update(26, at(4000)), 3);
@@ -101,7 +93,6 @@ void main() {
 
     tearDown(() => pulse.dispose());
 
-    /// Streams [perChunk] text chunks every 50 ms for [ms] milliseconds.
     void stream(String text, int ms, {String attempt = 'a1', int from = 0}) {
       var index = from;
       for (var t = 0; t < ms; t += 50) {
@@ -115,16 +106,13 @@ void main() {
 
     test('speeds up through the levels and settles back to 1', () {
       expect(pulse.level, 1);
-      // 'abcdefghij' = 3 tokens per 50 ms = 60 tok/s: level 3.
       stream('abcdefghij', 3000);
       expect(pulse.tokensPerSecond, closeTo(60, 3));
       expect(pulse.level, 3);
-      // 30 characters per 50 ms = 180 tok/s: level 4.
       stream('abcdefghij' * 3, 3000, from: 60);
       expect(pulse.level, 4);
       expect(notified, greaterThanOrEqualTo(3));
 
-      // The stream stops (a tool runs): after the stall and the dwell, 1.
       now = now.add(const Duration(milliseconds: 1500));
       pulse.tickNow();
       expect(pulse.tokensPerSecond, 0);
@@ -157,7 +145,6 @@ void main() {
     });
 
     test('Host times place a late burst in the past, not in a spike', () {
-      // A batch delivered 5 s late (the app was in the background).
       for (var i = 0; i < 40; i++) {
         pulse.observe(
           chunk(i, const TextDeltaChunk(0, 'abcdefghij'), time: now.subtract(Duration(milliseconds: 5000 - i * 50))),
@@ -169,14 +156,13 @@ void main() {
     });
 
     test('usage calibrates the estimate', () {
-      stream('abcdefghij', 1000); // 20 chunks × 3 = 60 estimated
+      stream('abcdefghij', 1000);
       pulse.observe(
         chunk(20, const UsageChunk(TokenUsage(inputTokens: 10, outputTokens: 120)), time: now),
         skew: Duration.zero,
       );
       final before = pulse.tokensPerSecond;
       stream('abcdefghij', 50, attempt: 'a2');
-      // Ratio 2 halfway in: estimates now count 1.5×.
       expect(pulse.tokensPerSecond, greaterThan(before * 1.3));
     });
 

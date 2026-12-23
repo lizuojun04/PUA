@@ -20,7 +20,6 @@ void main() {
         context.id,
         _raw('hot', stream: true, includeReasoning: true, silent: true),
       );
-      // No event/result observer is needed to initiate the real HTTP operation.
       await response.seen.future;
       await response.listening.future;
       expect(h.requests, hasLength(1));
@@ -141,7 +140,7 @@ void main() {
     final snapshot = await listener.until((event) => event.isSnapshot);
     expect(snapshot.text, 'x' * 64);
     expect(snapshot.reasoning, 'R');
-    expect(snapshot.seq, 66); // started, one reasoning delta, 64 text deltas
+    expect(snapshot.seq, 66);
     expect(snapshot.lastSeq, snapshot.seq);
     response.delta('!');
     final live = await listener.until((event) => event.delta == '!');
@@ -169,7 +168,7 @@ void main() {
     expect((await retry.result).text, 'new');
     final retryReplay = (await retry.events.toList()).single;
     expect(retryReplay.status, TavernScriptGenerationStatus.completed);
-    expect(retryReplay.seq, 3); // started, text delta, finished
+    expect(retryReplay.seq, 3);
     expect((await old.events.toList()).single.seq, replay.seq);
     expect(host.deliveries.where((event) => event.name == 'STREAM_TOKEN_RECEIVED_FULLY'), hasLength(98));
   });
@@ -229,8 +228,6 @@ void main() {
     expect(h.bridge.stopGenerationById('same-id'), isTrue);
     expect((await generationFailure(current)).code, TavernScriptErrorCode.cancelled);
     expect(h.bridge.stopGenerationById('same-id'), isFalse);
-    // The synthetic peer has no socket abort implementation. Release its
-    // actual body separately, then observe production ModelClient.finally.
     await response.dispose();
     await h.peers.single.closedSignal.future;
     await bothEnded.future;
@@ -324,9 +321,6 @@ void main() {
       await generationSignal(generation, writeDone.future);
       if (mode != 'late') {
         await generationSignal(generation, deliveryFailed);
-        // The failed observation is published inside delivery. Move to the
-        // next event turn so its future continuations have joined the record
-        // before this independent filter is allowed to fix the terminal.
         await Future<void>(() {});
       }
       filterGate.complete();
@@ -346,8 +340,6 @@ void main() {
       expect(notice['error'], 'hookFailure');
       expect(notice['committed'], knownBeforeTerminal);
       if (mode == 'late') {
-        // A real write may already exist without a report known to the record.
-        // Receiving its structured throw after terminal must not rewrite it.
         expect(throwGate.isCompleted, isFalse);
         throwGate.complete();
       }
@@ -535,8 +527,6 @@ void main() {
       final events = ScriptEvents(generation.events);
       final terminal = await events.until((event) => event.kind == TavernScriptGenerationEventKind.failed);
       await events.done.future;
-      // Deliberately first attach to result only after its terminal was already
-      // delivered; an unhandled asynchronous result error would fail this test.
       final failure = await generationFailure(generation);
       expect(failure.code, TavernScriptErrorCode.model);
       expect(failure.modelFailure, TavernFailure.badKey);

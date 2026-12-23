@@ -9,8 +9,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Build genuine store records, then query through the public engine facade.
-// SQL changes after open preserve states that startup recovery would consume.
 void main() {
   test('usage totals selected replies by model and UTC time, then follows branch selection and deletion', () async {
     final h = await _Fixture.open();

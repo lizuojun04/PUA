@@ -1,7 +1,3 @@
-// One icon table for a plugin's manifest and its views
-// (docs/design/plugin-seams.md): every name draws, the SDK lists the
-// same names, and nothing reads as the app asking for trust.
-
 import 'dart:convert';
 import 'dart:io';
 

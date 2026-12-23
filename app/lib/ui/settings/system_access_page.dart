@@ -1,6 +1,3 @@
-// 设置 › 系统权限: the list first run walks, all of it, by feature, with where
-// each item stands; a row that isn't on opens the same step first run shows.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,19 +12,6 @@ import '../access/system_access_route.dart';
 import '../shell/page_frame.dart';
 import 'settings_widgets.dart';
 
-/// ```
-///   系统权限
-///   各项功能用到的系统权限
-///   读写手机里的文件
-///   ╭ ▢ 允许访问文件                已开启 ╮
-///   手机操控
-///   ╭ ▢ 打开无障碍                未开启 › ╮
-///   │ ▢ 允许通知                  已开启   │
-///   ╰ ▢ 允许后台弹出界面          已去设置 › ╯   (vivo, Xiaomi)
-///   …
-/// ```
-///
-/// An item two features need (通知) shows under both, with one state.
 class SystemAccessPage extends ConsumerStatefulWidget {
   const SystemAccessPage({super.key});
 
@@ -41,7 +25,6 @@ class _SystemAccessPageState extends ConsumerState<SystemAccessPage> {
   @override
   void initState() {
     super.initState();
-    // Back from system settings: read everything again.
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(ref.read(accessReadingsProvider.notifier).refresh()));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(accessReadingsProvider.notifier).refresh());

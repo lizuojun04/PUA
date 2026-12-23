@@ -20,23 +20,6 @@ import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/**
- * Launcher shortcuts and the Quick Settings tile: MethodChannel `dsh/shortcuts`.
- *
- * Entries ([EntryActivity] → MainActivity as [ACTION_ENTRY]) are pushed to Dart as `entry`
- * calls, `{kind: new | voice | chat | screenshot | companion_task, sessionId?, host?, text?, path?, taskId?, taskRev?}`, after
- * Dart's `ready` (held until then, like links/LinksPlugin). An entry without this process's
- * [token] is ignored. `text` is
- * 问一句's text the floating pet couldn't send itself (pet/PetOverlay.kt): it waits in the composer.
- *
- * - `setRecent {items: [{id, title, host}]}`: the recent conversations as dynamic shortcuts
- *   (newest first, at most [MAX_RECENT]; an empty list clears them). Pinned copies of a
- *   conversation that is still recent are retitled with it.
- *
- * The two static shortcuts (新对话, 语音输入) are res/xml/shortcuts.xml, on every launcher alias.
- * The recent ones belong to the alias that is the launcher entry now ([LauncherIconPlugin.entry]);
- * a new 桌面图标 moves them over ([rebind]) — the system drops shortcuts of a disabled entry.
- */
 class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler, PluginRegistry.NewIntentListener {
 
     private lateinit var context: Context
@@ -104,8 +87,6 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                 manager.removeAllDynamicShortcuts()
                 true
             } else {
-                // Rate-limited while the app is in the background: false, and the next change
-                // made in the foreground catches up.
                 manager.setDynamicShortcuts(shortcuts)
             }
         } catch (_: Exception) {
@@ -113,7 +94,6 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         }
     }
 
-    // ActivityAware
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding
@@ -135,7 +115,6 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
 
     override fun onNewIntent(intent: Intent): Boolean = take(intent)
 
-    /** Delivers an entry; false when [intent] isn't one of ours. */
     private fun take(intent: Intent): Boolean {
         if (intent.action != ACTION_ENTRY) return false
         val kind = intent.getStringExtra(EXTRA_KIND) ?: return true
@@ -145,7 +124,6 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             if (ready) methods.invokeMethod("entry", event) else pending += event
             return true
         }
-        // Consumed either way: an entry without our token goes nowhere.
         if (intent.getStringExtra(EXTRA_TOKEN) != token) return true
         if (kind != KIND_NEW && kind != KIND_VOICE && kind != KIND_CHAT) return true
         val sessionId = intent.getStringExtra(EXTRA_SESSION)
@@ -179,16 +157,10 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         const val MAX_RECENT = 3
         const val RECENT_PREFIX = "chat:"
 
-        /** 新对话 and 语音输入 in res/xml/shortcuts.xml. */
         private const val STATIC_SHORTCUTS = 2
 
-        /** Per process, never leaves it: proves an entry came through [EntryActivity]. */
         val token: String by lazy { UUID.randomUUID().toString() }
 
-        /**
-         * ShortcutManager and launcher-entry changes are binder calls: off the main thread, and
-         * one at a time (a new 桌面图标 and a new recents list must not interleave).
-         */
         internal val worker: ExecutorService =
             Executors.newSingleThreadExecutor { r -> Thread(r, "dsh-shortcuts").apply { isDaemon = true } }
 
@@ -209,11 +181,6 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             .apply { if (entry != null) setActivity(entry) }
             .build()
 
-        /**
-         * Re-publishes the recent conversations under [entry], the launcher alias just switched
-         * on (before the old one goes off: the system deletes dynamic shortcuts whose activity is
-         * no longer a launcher entry). Pinned copies stay pinned. On [worker].
-         */
         fun rebind(context: Context, entry: ComponentName): Boolean {
             val manager = context.getSystemService(ShortcutManager::class.java) ?: return false
             return try {

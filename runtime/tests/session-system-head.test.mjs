@@ -1,5 +1,3 @@
-// Real Session/SystemPrompt/JSONL boundaries. This prevents a new unreadable
-// log; it does not migrate or enable continuation of headless old histories.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
@@ -175,8 +173,6 @@ test('an empty surface batch containing user then system is rejected atomically'
 test('a nonzero-offset surface window retains its existing system acceptance', async (t) => {
   const f = await fixture(t);
   const [{ message }] = await updatesFor(f.ctx, f.session);
-  // The published Session.surface is the real SurfaceManager instance. Reuse
-  // its documented (log, baseSeq, projections) constructor; do not copy its fold.
   const SurfaceManager = f.session.surface.constructor;
   const windowLog = [{ type: 'user/message', seq: 100, time: 1797033600000,
     data: user('window-user'), surfaceOp: 'append' }];

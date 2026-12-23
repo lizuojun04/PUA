@@ -1,8 +1,3 @@
-// Runs app/test/ios_tour/tour_main.dart on the Simulator, twice: once for a screenshot at each stop
-// the app asks for, then once in real time for a video, which would slow the screenshots down. A stop
-// that fails is reported and the tour goes on.
-//
-//   node ui-tour.mjs --simulator <udid> --app <Runner.app> --out <new dir> --video <new dir>
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -21,7 +16,6 @@ mkdirSync(videoDirectory, { recursive: true });
 const simctl = (args, env) => execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 const notice = (kind, title, text) => console.log(`::${kind} title=${title}::${String(text).replace(/%/g, '%25').replace(/\s+/g, ' ').slice(0, 900)}`);
 
-// The same clean status bar on every shot.
 simctl(['status_bar', values.simulator, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100', '--cellularBars', '4', '--wifiBars', '3']);
 simctl(['install', values.simulator, values.app]);
 const tmp = join(simctl(['get_app_container', values.simulator, bundleId, 'data']).trim(), 'tmp');
@@ -32,7 +26,6 @@ let errors = 0;
 
 async function pass(mode, minutes) {
   rmSync(log, { force: true });
-  // A stale answer would let the app run on without waiting for its screenshot.
   for (const name of readdirSync(tmp)) if (name.startsWith('dsh-ui-tour-ack-')) rmSync(join(tmp, name));
   writeFileSync(join(tmp, 'dsh-ui-tour-mode'), mode);
   simctl(['launch', '--terminate-running-process', values.simulator, bundleId]);

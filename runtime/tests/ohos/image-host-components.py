@@ -124,7 +124,6 @@ def setup(args):
         step('addon-link', [cxx, '-std=c++17', '-O2', '-g0', '-fPIC', '-fvisibility=hidden',
              '-shared', '-DNAPI_VERSION=8', '-DDSH_IMAGE_HOST_FIXTURE=1', '-pthread',
              '-I', headers, '-I', image, '-I', tests, image / 'addon.cc', obj, '-o', addon], 60, artifact=addon)
-        # Explicitly retain the original spec output protocol, including its JSON diagnostic.
         step('run', [node, *(['--jitless'] if args.jitless else []), '--test-reporter=spec',
              tests / 'image-codec-bridge.test.mjs', addon], 30, 'bridge')
 
@@ -177,7 +176,6 @@ def validate_ndk(step, lines, oracle):
 
 
 def validate_bridge(lines, oracle):
-    # ANSI is a renderer detail only; raw stdout is retained without edits.
     clean = [re.sub(r'\x1b\[[0-9;]*m', '', line) for line in lines]
     names, totals, diagnostics, durations = [], {}, [], []
     for line in clean:
@@ -204,7 +202,6 @@ def validate_bridge(lines, oracle):
             'releasedOutputs', 'inputMismatches', 'cleanupStarts'}
     require(set(stats) == keys and all(type(value) is int and value >= 0 for value in stats.values()),
             'Incomplete fake backend diagnostic')
-    # Hook ordering is intentionally observed, not constrained beyond the frozen fixture.
     return {'cases': 4, 'passNames': names, 'totals': totals, 'diagnostics': diagnostics}
 
 

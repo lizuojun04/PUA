@@ -36,8 +36,8 @@ test('concurrent cold opens keep their own bytes and only decode identical input
     const bytes = await readFile(file, ...options);
     if (file !== path) return bytes;
     const gate = gates[held.length];
-    held.push(bytes); // Keep the first weak target alive for this deterministic test.
-    if (held.length === 3) bytes[0] ^= 0xff; // Same revision and length, different contents.
+    held.push(bytes);
+    if (held.length === 3) bytes[0] ^= 0xff;
     gate.entered.resolve();
     await gate.release.promise;
     return bytes;

@@ -18,13 +18,11 @@ with tempfile.TemporaryDirectory(dir="/workspace") as workspace:
         assert copy.read_text(encoding="utf-8") == "ios-python"
         assert copy.stat().st_mode & 0o777 == 0o640
         assert copy.stat().st_mtime == 2000
-        # /tmp and /workspace are distinct guest mounts. shutil.move must use
-        # its copy2 fallback after EXDEV, preserving metadata and cleaning up.
         moved = target / "moved.txt"
         shutil.move(file, moved)
         assert moved.read_text(encoding="utf-8") == "ios-python"
         assert not file.exists()
-        os.utime(moved, None)  # current-time path
+        os.utime(moved, None)
         assert moved.stat().st_mtime > 2000
 
 print("PYTHON_FILESYSTEM_OK")

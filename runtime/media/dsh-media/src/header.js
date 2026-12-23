@@ -1,8 +1,3 @@
-/**
- * Generation-message header v1. Pure JS: the App can port this grammar without
- * consulting model output. Only the first line of the current USER message is
- * eligible; quoted text and tool/file content do not authorize generation.
- */
 const ERRORS = Object.freeze({
   invalid_message: '生成消息格式无效。',
   missing_prompt: '请在生成参数头下一行填写描述。',

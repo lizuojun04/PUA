@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
 
-// Distinct original payloads; the PNG decoder ignores bytes after IEND.
 Uint8List _png(int marker) => Uint8List.fromList([...tinyPng, marker]);
 
 List<DraftAttachment> _drafts() => [
@@ -29,7 +28,6 @@ ImageAttachment _stored(int index) =>
 Future<void> _swipe(WidgetTester tester, {required bool next}) async {
   await tester.drag(find.byType(ImagePager), Offset(next ? -300 : 300, 0));
   final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
-  // Theme changes may replace ScrollPosition while absorbing its animation.
   for (var frame = 0; frame < 120 && pages.position.isScrollingNotifier.value; frame++) {
     await tester.pump(const Duration(milliseconds: 16));
   }

@@ -1,5 +1,3 @@
-// Complete product ETS and EntryAbility, real Linux private files and valid PNG bytes.
-// Only SDK media/image/texture services are doubles: this is not codec/device proof.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve, dirname } from 'node:path';
@@ -113,8 +111,6 @@ export function launchFixture(repo, filesDir, options = {}) {
     }, async release() { this.released = true; record('packer.release'); } };
     objects.push(packer); return packer;
   } };
-  // Use the entire fixed public renderer. Only its FlutterNapi boundary is a double.
-  // Deprecated createSurfaceTexture/release therefore retain their actual 0/throw behavior.
   const napi = {
     registerTexture(id) { textures.add(id); record('texture.create', id); return state.surface ?? 123456; },
     getTextureNativeWindowId() { return 654321; }, getTextureNativeWindowPtr() { return 654321n; },

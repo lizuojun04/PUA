@@ -57,8 +57,6 @@ const scenarios = [
   {at: 4001, bindings: [{identifier:'loose',code:loose}], actions:['loose']},
   {at: 4050, bindings: [], actions:[]},
   {at: 4100, bindings: [{identifier:'loose',code:loose}], actions:['loose']},
-  // A changed source with the same uuid/name updates the definition cache but
-  // not the existing registration. This subtle upstream behavior is retained.
   {at: 5000, bindings: [{identifier:'fixed',uuid:'fixed',code:code('fixed','old')}], actions:['fixed']},
   {at: 6001, bindings: [{identifier:'fixed',uuid:'fixed',code:code('fixed','new')}], actions:['fixed']},
   {at: 6200, bindings: [], actions:[]},

@@ -5,8 +5,6 @@ import '../theme/theme.dart';
 import 'edge_fade.dart';
 import 'pressable.dart';
 
-/// Breadcrumb capsules in one scrolling row, kept scrolled to the current
-/// (last) one; [gap] below it.
 class BreadcrumbRow extends StatefulWidget {
   const BreadcrumbRow({super.key, required this.crumbs, required this.onTap});
 
@@ -74,7 +72,6 @@ class _BreadcrumbRowState extends State<BreadcrumbRow> {
   );
 }
 
-/// One breadcrumb: a quiet capsule, a little stronger for the current one.
 class BreadcrumbCapsule extends StatelessWidget {
   const BreadcrumbCapsule({super.key, required this.label, required this.current, required this.onTap});
 

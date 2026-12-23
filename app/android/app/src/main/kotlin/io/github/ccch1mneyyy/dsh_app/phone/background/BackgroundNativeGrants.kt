@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneAppIdentity
 import java.util.WeakHashMap
 
-/** Only a live run holds a grant strongly. No screen content is held in this registry. */
 internal class BackgroundNativeGrants {
     class Grant(val app: PhoneAppIdentity)
     class Launch(val app: PhoneAppIdentity?, val display: Int?, val grants: List<Grant>) {

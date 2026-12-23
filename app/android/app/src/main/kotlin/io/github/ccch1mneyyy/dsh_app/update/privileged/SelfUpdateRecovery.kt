@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.update.privileged
 
-/** Persisted receipt summary only: no APK path, pairing material or shell command. */
 internal data class SelfUpdatePending(
     val state: String,
     val versionCode: Long,

@@ -1,18 +1,5 @@
-// Port of SillyTavern 1.19.0's legacy macro passes (AGPL-3.0).
-// Source: public/scripts/macros.js, variables.js, instruct-mode.js and
-// public/script.js at 7e8663cd9c184a550b37238218bdd32c6efc68e9.
 part of 'macro_engine.dart';
 
-/// ST's legacy, ordered-regex macro engine for Chat Completion prompts.
-///
-/// Unlike [MacroEngine], this normally prepares every character field eagerly.
-/// It runs one replacement pass per macro kind and does not parse new blocks, variable
-/// shorthands, or nested arguments, and does not iterate to a fixed point.
-/// Variable maps in [MacroContext] are shared and changed synchronously.
-///
-/// The optional maps use ST's raw instruct, sysprompt and context-template
-/// setting keys. Omitted settings mean disabled instruct/system prompts and
-/// empty context delimiters; no UI settings or implicit globals are consulted.
 class LegacyMacroEngine {
   const LegacyMacroEngine({this.instruct = const {}, this.systemPrompt = const {}, this.contextTemplate = const {}});
 
@@ -20,23 +7,6 @@ class LegacyMacroEngine {
   final Map<String, Object?> systemPrompt;
   final Map<String, Object?> contextTemplate;
 
-  /// [overrides] retain the old environment's case-sensitive key insertion
-  /// order; matching each key remains case insensitive. The exact `original`
-  /// key supplies ST's dedicated, single-use original argument, as it does in
-  /// [MacroEngine]. Other overrides are additional environment constants.
-  ///
-  /// [postProcess] receives a replacement's raw value, before JavaScript
-  /// ToString: variable macros may return numbers, arrays or objects. A thrown
-  /// hook cancels the whole current regex pass but retains earlier variable
-  /// effects. A null hook result becomes `null` text. Internal card base
-  /// expansion does not inherit this hook.
-  /// Per-call card mode and character override have the same scope as in
-  /// [MacroEngine.expand]; they do not mutate the shared context.
-  /// [prepareCharacterFieldsOnDemand] is the project's explicit raw-source
-  /// mode, not ST's default eager timing. Each consumed field is prepared once
-  /// per expansion (including a failed preparation); other fields do not run.
-  /// The existing replacement-pass order and actual examples rendering stay
-  /// intact. Ordinary callers should retain the default false.
   String expand(
     String text,
     MacroContext context, {
@@ -72,9 +42,6 @@ class LegacyMacroEngine {
     }
   }
 
-  /// Fast path for non-empty text containing neither `{{` nor `<`.
-  /// Preserves all eager character-field side effects (in exact ST order) and
-  /// `onChatIdHash` observation without constructing regex passes.
   String _expandPlainText(
     String text,
     MacroContext context, {
@@ -149,8 +116,6 @@ class LegacyMacroEngine {
 
 typedef _LegacyPass = ({RegExp regex, Object? Function(Match) replace, bool preserveOnNull});
 
-// Patterns include fixed passes and escaped environment names. Only compiled
-// regex objects are shared; replacements retain this evaluation's captures.
 const _legacyPatternCacheLimit = 1000;
 final _legacyPatterns = <(String, bool, bool), RegExp>{};
 
@@ -192,8 +157,6 @@ class _LegacyEvaluation {
     this.prepareCharacterFieldsOnDemand = false,
   }) : chatIdHash = _truthy(context.chatIdHash) ? context.chatIdHash : MacroEngine.stringHash(context.chatId),
        replaceCharacterCard = replaceCharacterCard ?? context.replaceCharacterCard,
-       // Only the common history, dice and clock helpers are used. The new
-       // parser/evaluate/field preparation never handles a legacy expansion.
        common = _Evaluation(
          context,
          original,
@@ -245,13 +208,8 @@ class _LegacyEvaluation {
       _legacyPass(r'{{input}}', (_) => context.input),
     ];
 
-    // ST constructs getPickReplaceMacro before any replacement pass, after
-    // the eager character environment and instruct factories are prepared.
-    // Its hash lookup happens even when this nonempty text contains no pick.
     context.onChatIdHash?.call(chatIdHash);
 
-    // The legacy registry populates these after instruct values were captured.
-    // An additional environment constant with the exact same key is replaced.
     env['isMobile'] = () => '${context.isMobile}';
     env['lastGenerationType'] = () => context.lastGenerationType;
     for (final key in _environmentKeys(env)) {
@@ -285,12 +243,9 @@ class _LegacyEvaluation {
       _legacyPass(r'{{time_UTC([-+]\d+)}}', (match) => common._time('time', ['UTC${match[1]}'])),
       _legacyPass(r'{{outlet::(.+?)}}', (match) => context.outlets[trimJsWhitespace(match[1]!)] ?? ''),
       _legacyPass(r'{{timeDiff::(.*?)::(.*?)}}', (match) => common._time('timediff', [match[1]!, match[2]!])),
-      // Chat Completion has no textgenerationwebui banned-word accumulator.
       _legacyPass(r'{{banned "(.*)"}}', (_) => ''),
       _legacyPass(r'{{random\s?::?([^}]+)}}', (match) => _choose(match[1]!, context.random())),
       _legacyPass(r'{{pick\s?::?([^}]+)}}', (match) {
-        // The offset belongs to this late pass's current string, not the raw
-        // input; the content hash still belongs to the original input.
         final seed = MacroEngine.stringHash('${_jsString(chatIdHash)}-$contentHash-${match.start}');
         return _choose(match[1]!, _SeedRandom.numeric(seed).nextDouble());
       }),
@@ -299,8 +254,6 @@ class _LegacyEvaluation {
       if (text.isEmpty) break;
       if (!pass.regex.pattern.startsWith('<') && !text.contains('{{')) break;
       try {
-        // JS String.replace coerces built-in return values with ToString.
-        // Environment values above were sanitized separately by MacrosParser.
         text = text.replaceAllMapped(pass.regex, (match) {
           final value = pass.replace(match);
           if (value == null && pass.preserveOnNull) {
@@ -312,8 +265,6 @@ class _LegacyEvaluation {
       } on _MacroDependencyFailure {
         rethrow;
       } catch (_) {
-        // ST catches the whole replace pass: keep its previous input string,
-        // retain earlier callback side effects, and proceed to the next kind.
       }
     }
     return text;
@@ -347,8 +298,6 @@ class _LegacyEvaluation {
     }
     if (replaceCharacterCard && !prepareCharacterFieldsOnDemand) {
       final card = context.card;
-      // Exactly getCharacterCardFields' eager access order, including fields
-      // that legacy exposes under no macro (greetings still have side effects).
       final system = context.preferCharacterPrompt
           ? _overriddenField('system_prompt', context.systemPromptOverride)
           : '';
@@ -377,7 +326,6 @@ class _LegacyEvaluation {
             ? 'system_prompt'
             : null,
       );
-      // JS right-associative assignment inserts charJailbreak first.
       put(
         'charJailbreak',
         jailbreak,
@@ -427,8 +375,6 @@ class _LegacyEvaluation {
     put('notChar', context.notChar);
     put('model', context.model);
     for (final entry in overrides.entries) {
-      // original is the dedicated input above, not an additional constant.
-      // Assigning a string to Object.prototype.__proto__ creates no own key.
       if (entry.key != 'original' && entry.key != '__proto__') put(entry.key, entry.value);
     }
     return env;
@@ -487,9 +433,6 @@ class _LegacyEvaluation {
       return _base(depth is Map<String, Object?> ? depth['prompt'] : null);
     });
     final creatorNotes = _prepareFieldOnce(() => _base(card['creator_notes']));
-    // Keep the legacy environment key order and alias sharing. First/alternate
-    // greetings expose no legacy environment macro, so this raw-only mode has
-    // no implicit preparation of them. Explicit history is a separate source.
     put(
       'charPrompt',
       system,
@@ -557,8 +500,6 @@ class _LegacyEvaluation {
     if (raw.isEmpty || raw == '<START>') return '';
     final separator = _stringField(engine.contextTemplate, 'example_separator');
     if (separator.isNotEmpty) {
-      // parseMesExamples expands this even though Chat Completion selects the
-      // <START> heading instead of using the expanded separator's text.
       _LegacyEvaluation(
         engine,
         context,
@@ -624,8 +565,6 @@ class _LegacyEvaluation {
     }
     final systemEnabled = _truthy(engine.systemPrompt['enabled']);
     final defaultPrompt = _stringField(engine.systemPrompt, 'content');
-    // Default legacy captures this value at factory time. Raw source isolation
-    // must leave its lazy field untouched until an actual enabled macro uses it.
     final charPrompt = prepareCharacterFieldsOnDemand ? null : env['charPrompt']?.call();
     final usesCharPrompt = context.preferCharacterPrompt && _truthy(charPrompt);
     final preferredPrompt = usesCharPrompt ? charPrompt : defaultPrompt;

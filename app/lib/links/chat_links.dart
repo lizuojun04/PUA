@@ -21,7 +21,6 @@ final _note = RegExp(r'^/(?:explore|discovery/item|search_result|user/profile/[a
 
 String? redNoteId(Uri uri) => isRedNoteLink(uri) ? _note.firstMatch(uri.path)?.group(1) : null;
 
-/// Only a note route can cross the boundary from Markdown to an app URI.
 Uri? redNoteWebLink(Uri uri) {
   if (uri.scheme != 'xhsdiscover' ||
       uri.host != 'item' ||
@@ -33,7 +32,6 @@ Uri? redNoteWebLink(Uri uri) {
   return uri.replace(scheme: 'https', host: 'www.xiaohongshu.com', path: '/explore${uri.path}');
 }
 
-/// Follow only official redirects. Never load the landing page or a download.
 Future<Uri> resolveRedNoteLink(Uri origin, Future<Uri?> Function(Uri) location) async {
   if (!isRedNoteLink(origin) || !_domain(origin.host, 'xhslink.com')) return origin;
   var uri = origin.replace(scheme: 'https');

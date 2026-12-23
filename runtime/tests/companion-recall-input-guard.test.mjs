@@ -1,5 +1,3 @@
-// Actual factory/recall/session/inbox composition. Controlled request preparation
-// and Session.append faults create the native interrupted claim; no state is seeded.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,4 +1,3 @@
-// Actual ETS with real Linux file descriptors. OH system facts/Flutter are explicit doubles.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -29,7 +28,6 @@ export const manifestFixture = () => ({ schema:1, runtimeVersion:'fixture-runtim
       sha256:createHash('sha256').update(Buffer.alloc(i+11, i+1)).digest('hex')})) });
 function publicError(error) {
   if (typeof error.code === 'number') return error;
-  // Only these two codes have product special cases. Other failures stay failures.
   const wrapped = Error(error.message, { cause:error });
   wrapped.code = ({ ENOENT:13900002, EEXIST:13900015 })[error.code] ?? 13900099;
   return wrapped;
@@ -125,7 +123,6 @@ export async function diagnosticsFixture(t, options = {}) {
     '@ohos.app.ability.wantAgent':{default:{}},
     '@ohos.zlib':{default:nativeZlib},
     '@ohos.file.hash':{default:{hash(){throw Error('hash outside diagnostics test scope');}}},
-    // Diagnostics never requests an OS background grant; actual task-owner code is loaded.
     '@ohos.resourceschedule.backgroundTaskManager':{default:{requestSuspendDelay(){throw Error('background grant outside diagnostics scope');},cancelSuspendDelay(){throw Error('background cancel outside diagnostics scope');}}},
     '@ohos.net.connection':{default:{getDefaultNet(){throw Error('network outside diagnostics test scope');}}},
     '@ohos.net.http':{default:{createHttp(){throw Error('http outside diagnostics test scope');}}},
@@ -151,8 +148,6 @@ export async function diagnosticsFixture(t, options = {}) {
       setInterval:callback => { const timer={callback};timers.add(timer);return timer; },clearInterval:timer => timers.delete(timer),
       canIUse:cap => !(opt.missingCaps ?? []).includes(cap),
       require(name){if(name==='./NativeHost')return {configureNativeRecovery(){},nativeHostTouched:()=>false,nativeHostState:()=>({...native.state}),peekNativeHost:()=>nativeModule,loadNativeHost:()=>{native.loads++;throw Error('native load forbidden');}};
-        // Lifecycle transport has its own real-socket suite. Keep this log test
-        // local while executing the actual lifecycle model and Controller.
         if(name==='./OhosLifecycleTransport')return {OhosLifecycleTransport:class {cancel(){} async send(){}}};
         if(name==='./BackgroundCompute')return {backgroundComputePermission:()=> 'unknown'};
         if(name.startsWith('.'))return load(resolve(dirname(path),name+'.ets'));

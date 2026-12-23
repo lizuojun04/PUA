@@ -6,7 +6,6 @@ import 'package:dsh_client/src/hive/feed.dart';
 import 'package:dsh_client/src/hive/node.dart';
 import 'package:test/test.dart';
 
-/// A node fed the recorded steps; what it answers is collected in [out].
 class _Replayed {
   _Replayed(this.id) {
     start([]);
@@ -115,7 +114,6 @@ void main() {
 
   test('clock rollback on restart raises self-card seq above earlier life and ignores duplicate stale card', () async {
     final b = HiveNode('B'), c = HiveNode('C');
-    // Both B and C hold an earlier life of A with seq far ahead of A's rolled-back clock.
     final seedB = b.link('seed', (_) {});
     seedB.receive([
       'node',
@@ -153,7 +151,6 @@ void main() {
     await _settle();
     expect(received, ['alive']);
 
-    // A duplicate delivery of the same dead earlier-life card from another peer must not retire A.
     _wire(a, c);
     await _settle();
     expect(a.retired, isFalse);
@@ -161,7 +158,6 @@ void main() {
     expect(c.cards['A']!.boot, 'new-boot');
     expect(c.cards['A']!.seq, greaterThan(1000));
 
-    // A genuinely live rival answering back with a higher seq still retires A.
     a.links['B']!.receive([
       'node',
       'A',
@@ -175,7 +171,6 @@ void main() {
 
   test('same-seq earlier-life card with a different boot still triggers seq bump', () async {
     final b = HiveNode('B');
-    // Seed B with an earlier life of A whose seq exactly equals A's post-link self seq (501).
     final seed = b.link('seed', (_) {});
     seed.receive([
       'node',
@@ -230,17 +225,14 @@ void main() {
     await _settle();
     final epoch = a.feed('to/B').epoch;
 
-    // Fast reader finishes both entries; slow reader has not acknowledged anything yet.
     link.receive(['ack', 1, epoch, 2]);
     await _settle();
     expect(a.feed('to/B').floor, 0);
 
-    // Slow reader advances to 1: upstream and relay may forget 1, but must retain 2.
     link.receive(['ack', 2, epoch, 1]);
     await _settle();
     expect(a.feed('to/B').floor, 1);
 
-    // Slow reader leaves: remaining reader already finished 2, so upstream and relay trim to 2.
     link.receive(['close', 2]);
     await _settle();
     expect(a.feed('to/B').floor, 2);
@@ -276,7 +268,6 @@ void main() {
     down.receive(['ack', 1, 'e1', 3]);
     expect(toA.where((f) => f[0] == 'ack').last, ['ack', subCh, 'e1', 3]);
 
-    // A second reader joins at the old watermark; then upstream resets to a new epoch.
     down.receive([
       'open',
       2,
@@ -292,13 +283,11 @@ void main() {
       {'head': 1, 'epoch': 'e2', 'floor': 0},
     ]);
 
-    // Before the pump runs, both a stale ack from the old epoch and closing reader 2 must be harmless.
     down.receive(['ack', 1, 'e1', 3]);
     down.receive(['close', 2]);
     await _settle();
     expect(toA.where((f) => f[0] == 'ack' && f[2] == 'e2'), isEmpty);
 
-    // The new entry is still held for reader 1 (and a fresh reader).
     final check = <List<Object?>>[];
     final observer = relay.link('C', check.add);
     observer.receive(['open', 9, 'A/to/B']);
@@ -308,7 +297,6 @@ void main() {
     ]);
     observer.receive(['close', 9]);
 
-    // Only an ack for the new epoch advances upstream.
     down.receive(['ack', 1, 'e1', 1]);
     expect(toA.where((f) => f[0] == 'ack' && f[2] == 'e2'), isEmpty);
     down.receive(['ack', 1, 'e2', 1]);
@@ -335,11 +323,9 @@ void main() {
     ]);
     await _settle();
 
-    // Fast reader acks 6; slow reader has only been reset to floor 5, so 6 must NOT be acked upstream yet.
     down1.receive(['ack', 1, 'e2', 6]);
     expect(toA.where((f) => f[0] == 'ack' && f[2] == 'e2' && (f[3]! as int) >= 6), isEmpty);
 
-    // Slow reader acks 6: upstream now receives ack 6.
     down2.receive(['ack', 1, 'e2', 6]);
     expect(toA.where((f) => f[0] == 'ack' && f[2] == 'e2').last, ['ack', subCh, 'e2', 6]);
   });

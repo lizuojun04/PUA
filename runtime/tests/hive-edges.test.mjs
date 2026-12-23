@@ -1,17 +1,11 @@
-// What the recorded runs (hive-conformance) and the random ones (hive-network) let through
-// when the kernel was broken on purpose, one line at a time: the order and the measure of
-// what goes on a link, who may read through another node, and which record a room takes
-// when two say the same thing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Feed, sizeOf } from '../agent-host/lib/hive/feed.js';
 import { Node } from '../agent-host/lib/hive/node.js';
-import { RoomLog } from '../agent-host/lib/hive/room.js';
 
 const copy = value => JSON.parse(JSON.stringify(value));
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
-/** One node and what it puts on its link to B. */
 const probe = options => {
   const node = new Node('A', options), frames = [], link = node.link('B', frame => frames.push(copy(frame)));
   return { node, link, data: () => frames.filter(([kind]) => kind === 'data') };
@@ -89,16 +83,6 @@ test('a link carries a measure at a time: no more under way, freed when it lands
   assert(bytes(slow.data()) - before < 5_000);
 });
 
-test('a room is what it was first opened as, a seat whose it first was, in whatever order they arrive', () => {
-  const record = (at, id, more) => ({ id, at, time: 0, by: 'x', ...more }), log = new RoomLog('a');
-  log.know(record([2, 'b'], '2.b', { open: { title: 'second' } }));
-  log.know(record([1, 'a'], '1.a', { open: { title: 'first' } }));
-  log.know(record([4, 'b'], '4.b', { seat: { id: 's', agent: 'two' } }));
-  log.know(record([3, 'a'], '3.a', { seat: { id: 's', agent: 'one' } }));
-  assert.equal(log.about.title, 'first');
-  assert.equal(log.seats().get('s').agent, 'one');
-});
-
 test('a writer back from an older copy of its disk starts its feed anew', async () => {
   const journal = [], a = new Node('A', { journal }), b = new Node('B', { onMessage: () => {} });
   a.send('B', 'one');
@@ -115,7 +99,6 @@ test('a writer back from an older copy of its disk starts its feed anew', async 
 });
 
 test('clock rollback and same-seq boot tie lift a node card seq above the stale card seen on the network', async () => {
-  // Case 1: clock rolled back strictly below the seq B already remembers.
   let aClock = 5000, bClock = 5000;
   const a = new Node('A', { clock: () => ++aClock });
   const b = new Node('B', { clock: () => ++bClock });
@@ -134,7 +117,6 @@ test('clock rollback and same-seq boot tie lift a node card seq above the stale 
   assert.equal(b.reaches('A'), true);
   w2.cut();
 
-  // Case 2: same-tick tie (seq === selfSeq, different boot) also lifts seq above the stale card.
   const tiedSeq = b.cards.get('A').seq;
   const aTie = new Node('A', { clock: () => tiedSeq });
   wire(aTie, b);
@@ -153,33 +135,11 @@ test('unknown frame types on an active channel do not trim the to/ feed', async 
   await tick();
   assert.equal(feed.entries.size, 2);
 
-  // Inject an unknown frame carrying the active channel/epoch/head: must be ignored, never treated as ack.
   link.receive(['future-frame', 1, feed.epoch, feed.head]);
   await tick();
   assert.equal(feed.entries.size, 2, 'unknown frame must not trim unacked entries');
 
-  // Genuine ack still trims normally.
   link.receive(['ack', 1, feed.epoch, feed.head]);
   await tick();
   assert.equal(feed.entries.size, 0);
-});
-
-test('RoomLog handles corrupt on-cycles without overflowing and ignores unknown change.state', () => {
-  const log = new RoomLog('a');
-  log.know({ id: '1.a', at: [1, 'a'], time: 1, by: 'you', open: { title: 'edges' } });
-  log.know({ id: '2.a', at: [2, 'a'], time: 2, by: 'you', add: { id: 't1', title: 'task 1', steps: ['s1', 's2'], needs: [] } });
-  // Mutually cyclic `on` links must not stack-overflow follow().
-  log.know({ id: '3.a', at: [3, 'a'], time: 3, by: 'c', task: 't1', on: '4.a', change: { step: 1 } });
-  log.know({ id: '4.a', at: [4, 'a'], time: 4, by: 'c', task: 't1', on: '3.a', change: { step: 2 } });
-  const cyclic = log.board().get('t1');
-  assert.equal(cyclic.state, 'open');
-
-  // Unknown future state is ignored while valid fields in the same change still apply.
-  const log2 = new RoomLog('a');
-  log2.know({ id: '1.a', at: [1, 'a'], time: 1, by: 'you', add: { id: 't2', title: 'task 2', steps: ['s1', 's2'], needs: [] } });
-  log2.know({ id: '2.a', at: [2, 'a'], time: 2, by: 'c', task: 't2', on: '1.a', change: { state: 'doing', who: 'c' } });
-  log2.know({ id: '3.a', at: [3, 'a'], time: 3, by: 'c', task: 't2', on: '2.a', change: { state: 'reviewing', step: 2 } });
-  const task = log2.board().get('t2');
-  assert.equal(task.state, 'doing', 'unknown state preserves previous valid state');
-  assert.equal(task.step, 2, 'valid fields in the same change still apply');
 });

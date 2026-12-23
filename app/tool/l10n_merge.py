@@ -45,8 +45,6 @@ LANGS = ('zh', 'en')
 KEY_RE = re.compile(r'^[a-z][a-zA-Z0-9]*$')
 IDENT = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 PLURAL_CASES = frozenset(('zero', 'one', 'two', 'few', 'many', 'other'))
-# gen-l10n folds these into one argument: the later case replaces the earlier
-# with only a warning, so `one{{n} x} =1{1 x}` renders 21 as "1 x" in Russian.
 PLURAL_TWINS = {'=0': 'zero', 'zero': '=0', '=1': 'one', 'one': '=1', '=2': 'two', 'two': '=2'}
 LOCALE_RE = re.compile(r'^[a-z]{2,3}(?:_[A-Z][a-z]{3})?(?:_(?:[A-Z]{2}|[0-9]{3}))?$')
 
@@ -57,13 +55,12 @@ def parse_message(msg: str):
     i, n = 0, len(msg)
 
     def parse_body(i, depth):
-        # Parses until the closing brace of this level (depth>0) or end.
         while i < n:
             c = msg[i]
             if c == '{':
                 m = IDENT.match(msg, i + 1)
                 if not m:
-                    i += 1  # relax-syntax: literal brace
+                    i += 1
                     continue
                 name = m.group(0)
                 j = m.end()
@@ -74,7 +71,6 @@ def parse_message(msg: str):
                     i = j + 1
                     continue
                 if j < n and msg[j] == ',':
-                    # {name, plural|select, cases...}
                     k = msg.find(',', j + 1)
                     if k < 0:
                         errors.append(f'unterminated {{{name}, …')
@@ -88,12 +84,12 @@ def parse_message(msg: str):
                     if 'other' not in cases:
                         errors.append(f'{kind} {{{name}}} has no "other" case')
                     continue
-                i += 1  # relax-syntax: `{word` not a placeholder -> literal
+                i += 1
                 continue
             if c == '}':
                 if depth > 0:
                     return i
-                i += 1  # relax-syntax: stray close brace is literal
+                i += 1
                 continue
             i += 1
         if depth > 0:
@@ -201,9 +197,8 @@ def main(argv):
     no_gen = args.no_gen
     errors = []
     areas = set()
-    # Match selected suffixes longest first: an area may itself contain '_'.
     for filename in os.listdir(PARTS):
-        if filename.startswith('._'):  # macOS AppleDouble metadata, not an ARB input.
+        if filename.startswith('._'):
             continue
         for lang in sorted(langs, key=len, reverse=True):
             suffix = f'_{lang}.arb'
@@ -214,7 +209,6 @@ def main(argv):
     if not areas:
         errors.append('no ARB parts for the selected locales')
     if only is not None:
-        # The part under check goes last so clashes are reported against it.
         if only not in areas:
             parser.error(f'no part named {only}')
         areas = [a for a in areas if a != only] + [only]
@@ -289,7 +283,6 @@ def main(argv):
     if check_only:
         return 0
     for lang in langs:
-        # LF on every platform: Windows would write CRLF, and CI diffs against LF.
         with open(os.path.join(L10N, f'app_{lang}.arb'), 'w', encoding='utf-8', newline='\n') as f:
             json.dump(merged[lang], f, ensure_ascii=False, indent=2)
             f.write('\n')
@@ -308,7 +301,6 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    # CLI output is UTF-8 even when redirected through a legacy-codepage pipe.
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8', errors=stream.errors)
     sys.exit(main(sys.argv[1:]))

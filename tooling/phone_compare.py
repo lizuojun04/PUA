@@ -96,8 +96,6 @@ def native(data, scenario):
     require(integer(chars), "response_chars_overflow")
     row = {name: metrics[name] for name in METRICS[:4]}
     row.update({name: data[name] for name in ("tool_calls", "elapsed_ms", "phone_ms", "user_wait_ms", "model_engine_ms")})
-    # A native export has neither capture counts nor complete device-wait totals.
-    # Phone execution time includes other work; step prefixes cannot fill that gap.
     row.update(screen_reads=None, wait_ms=None, output_chars=None if data["calls_truncated"] else chars)
     if data["calls_truncated"]:
         row.update(phone_ms=None, model_engine_ms=None)
@@ -125,7 +123,6 @@ def load(path, scenario=None):
         except Invalid:
             raise
         except ValueError:
-            # Python rejects an oversized integer before the numeric whitelist.
             raise Invalid("invalid_json_number") from None
         return native(data, label)
     require(scenario is None, "scenario_label_only_for_native")

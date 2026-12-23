@@ -1,4 +1,3 @@
-// Test-only OS/DSO setup, identical boundary to existing workspace entry gates.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

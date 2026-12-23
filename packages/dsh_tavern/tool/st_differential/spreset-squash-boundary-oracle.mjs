@@ -1,4 +1,3 @@
-// Independent fixed-source probe: execute extracted upstream functions only.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import crypto from 'node:crypto';

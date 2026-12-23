@@ -91,10 +91,10 @@ void main() {
       final tools = [
         tool('b1', 'bash', {'command': 'ls'}),
         _imageTool('p1', name: 'mcp__phone__screenshot', attachments: [imageAt(0)]),
-        _imageTool('p2', name: 'mcp__phone__screenshot', attachments: [imageAt(0)]), // duplicate attachmentId
+        _imageTool('p2', name: 'mcp__phone__screenshot', attachments: [imageAt(0)]),
         _imageTool('p3', name: 'read_image', attachments: [imageAt(1)], status: ToolStatus.failed),
         _imageTool('r1', name: 'read_image', args: {'file_path': '/workspace/a.png'}),
-        _imageTool('r2', name: 'read_image', args: {'file_path': '/workspace/a.png'}), // duplicate path
+        _imageTool('r2', name: 'read_image', args: {'file_path': '/workspace/a.png'}),
         _imageTool(
           'm1',
           name: 'generate_image',
@@ -146,24 +146,20 @@ void main() {
       );
       await _decodeAllImages(tester);
 
-      // Preview is visible immediately without opening ToolDetail.
       expect(find.byType(ToolDetail), findsNothing);
       expect(find.byType(ToolImages), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
 
-      // Portrait image keeps natural portrait aspect ratio within the 280dp cap.
       final imageRect = tester.getRect(find.byType(Image));
       expect(imageRect.height, lessThanOrEqualTo(280.01));
       expect(imageRect.width, lessThan(imageRect.height));
 
-      // Expanding the row header shows file details without duplicating the image.
       await tester.tap(find.textContaining('dev3-run-4.png'));
       await tester.pumpAndSettle();
       expect(find.byType(ToolDetail), findsOneWidget);
       expect(find.byType(ToolImages), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
 
-      // Tapping the preview opens the full-screen image viewer.
       await tester.tap(find.byType(Image));
       await tester.pumpAndSettle();
       expect(find.byType(ImageViewerPage), findsOneWidget);
@@ -235,22 +231,18 @@ void main() {
       );
       await _decodeAllImages(tester);
 
-      // Collapsed header stays 32dp tall with 3 thumbnails + "+2" overflow.
       expect(tester.getSize(find.byType(ToolGroup)).height, 32);
       expect(find.byType(ToolImageStrip), findsOneWidget);
       expect(find.byType(Image), findsNWidgets(3));
       expect(find.text('+2'), findsOneWidget);
-      // Only the 3 visible thumbnails are decoded eagerly; images 3 & 4 stay lazy.
       expect(requested, {0, 1, 2});
 
-      // Tapping "+2" opens the gallery directly at index 3 (loading image 3) without expanding ToolGroup.
       await tester.tap(find.text('+2'));
       await tester.pumpAndSettle();
       expect(find.byType(ImageViewerPage), findsOneWidget);
       expect(requested.contains(3), isTrue);
       expect(find.text('screen-3.png'), findsOneWidget);
 
-      // Close gallery and confirm ToolGroup stayed collapsed, then expand hides strip.
       Navigator.of(tester.element(find.byType(ImageViewerPage))).pop();
       await tester.pumpAndSettle();
       expect(find.byType(ToolImageStrip), findsOneWidget);
@@ -339,13 +331,11 @@ void main() {
       });
       await tester.pumpAndSettle();
 
-      // Collapsed turn process stays 32dp tall and displays both thumbnails.
       expect(tester.getSize(find.byType(TurnProcess)).height, 32);
       expect(find.byType(ToolImageStrip), findsOneWidget);
       expect(find.byType(Image), findsNWidgets(2));
       expect(carrier.calls.any((c) => c.$1 == 'workspaceFiles/readBytes'), isTrue);
 
-      // Tapping first thumbnail opens gallery directly while TurnProcess remains collapsed.
       await tester.tap(find.byType(Image).first);
       await tester.pumpAndSettle();
       expect(find.byType(ImageViewerPage), findsOneWidget);
@@ -353,10 +343,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ToolImageStrip), findsOneWidget);
 
-      // Expanding TurnProcess hides header strip so expanded rows do not duplicate thumbnails.
       await tester.tap(find.textContaining('已完成'));
       await tester.pumpAndSettle();
-      expect(find.byType(ToolImageStrip), findsOneWidget); // inner collapsed ToolGroup still shows its strip
+      expect(find.byType(ToolImageStrip), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -416,7 +405,6 @@ void main() {
       expect(find.byType(ToolImageStrip), findsOneWidget);
       expect(watchedKeys, [('s1', '/workspace/shot.png', 7)]);
 
-      // Geometry check: glyph flush left, chevron flush right, strip sits between text and chevron, row stays 32dp.
       final rowRect = tester.getRect(find.byType(TurnProcess));
       final chevronRect = tester.getRect(
         find.descendant(of: find.byType(TurnProcess), matching: find.byIcon(AppIcons.expand)),
@@ -512,14 +500,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Thumbnail skipped due to > maxThumbnailBytes, yet exposed as a labeled semantics button.
         expect(lazyLoads, 0);
         final thumbNode = tester.getSemantics(find.bySemanticsLabel('huge-shot.png'));
         expect(thumbNode.flagsCollection.isImage, isTrue);
         expect(thumbNode.flagsCollection.isButton, isTrue);
         expect(thumbNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
 
-        // Tapping the placeholder still opens the viewer and loads the full image on demand.
         await tester.tap(find.bySemanticsLabel('huge-shot.png'));
         await tester.pumpAndSettle();
         expect(find.byType(ImageViewerPage), findsOneWidget);

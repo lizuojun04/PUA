@@ -1,5 +1,3 @@
-// Per-host metadata for every harness. The native session id stays private
-// when a fork is materialized in a CLI on its first use.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -20,7 +18,6 @@ export function transcript(messages) {
 export const titleEvent = title => ({ type: 'session.title', title, source: 'user' });
 const assistant = (id, value) => ({ type: 'assistant.message', attemptId: id, canonical: true,
   blocks: [{ type: 'text', text: value }] });
-const messageId = e => e.type === 'assistant.message' ? e.attemptId : e.type === 'user.message' ? e.id : undefined;
 const hidden = () => new AgentError('session-deleted','Session is no longer in this library');
 
 export class SessionLibrary {
@@ -135,20 +132,7 @@ export class SessionLibrary {
         result.push({ ...e, text:e.text.slice(branch.prefix.length) });
       } else result.push(e);
     }
-    if (history) {
-      if (row?.title) result.push(titleEvent(row.title));
-      for (const { after, event } of row?.reviews ?? []) {
-        const anchor = after && result.findLastIndex(e => messageId(e) === after);
-        if (anchor >= 0) result.splice(anchor + 1, 0, event);
-        else result.push(event);
-      }
-    }
+    if (history && row?.title) result.push(titleEvent(row.title));
     return result;
-  }
-  async review(key, label, answer, events) {
-    const after = events.map(messageId).findLast(Boolean);
-    const event = assistant('review-'+randomUUID(), '**'+label+'**\n\n'+answer);
-    await this.update(key, row => ({ ...row, reviews:[...row.reviews ?? [], {after,event}] }));
-    return event;
   }
 }

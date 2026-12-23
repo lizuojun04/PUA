@@ -27,7 +27,6 @@ class GuestFilesTest {
         File(temp.root, "rootfs-alias").toPath(), root.toPath(),
     ).toFile()
 
-    // Keep Android's Environment stub out of JVM tests, including guest absolute links.
     private fun resolve(path: String, rootfs: File = root): File? =
         GuestFiles.resolve(rootfs, path, phone.absolutePath)
 
@@ -119,7 +118,6 @@ class GuestFilesTest {
 
     @Test fun rootfsSiblingPrefixesAreNotMistakenForEitherRootfsSpelling() {
         val alias = rootAlias()
-        // A loose removePrefix would find this decoy after stripping rootfs.
         file("-sibling/root/image.png", "wrong guest file")
         for ((index, prefix) in listOf(root.canonicalPath, alias.absolutePath).withIndex()) {
             val outside = File("$prefix-sibling/root/image.png").apply {

@@ -1,5 +1,3 @@
-// Rule-only companion state. Reads project time; only accepted events persist an anchor.
-// These constants are product defaults, not psychological measurements.
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 export const EVENT_TYPES = ["visit", "pet", "snack", "play", "rest"];
@@ -19,7 +17,6 @@ export function initialState(now) {
 }
 
 export function advanceState(state, now) {
-  // Never move the saved anchor backwards: a clock correction must not accrue time twice.
   const at = Math.max(now, state.anchorAt);
   const elapsed = at - state.anchorAt;
   const next = {

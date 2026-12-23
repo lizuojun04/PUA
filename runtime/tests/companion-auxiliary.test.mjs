@@ -11,9 +11,6 @@ const genericCapability = { physicalDispatch: 'unknown', rawUsage: 'unavailable'
 const defer = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const until = async predicate => { for (let i = 0; i < 200 && !predicate(); i++) await new Promise(r => setImmediate(r)); assert(predicate()); };
 
-// These tests use a real HTTP route and a deliberately explicit adapter double.
-// Locked adapter methods/physical fetch are exercised in the separate runtime
-// tests; this double does not claim to prove a provider hook exists.
 async function fixture(t, configure = {}) {
   const state = { selected: { provider: 'selected-provider', model: 'selected-model' },
     supported: true, resolves: 0, prepares: 0, invocations: 0, ...configure };
@@ -217,8 +214,6 @@ test('a pending request reports unknown, busy rejects another, and model changes
   f.state.selected = { provider: 'changed', model: 'changed' }; prepareGate.resolve();
   const r = await pending; assert.equal(r.body.at(-1).dispatched, false); assert.equal(f.state.invocations, 0);
 
-  // The provider can finish before the bridge sees its final chunks or a
-  // content-only error. Neither observation overrides the current owner guard.
   for (const [change, code] of [['model', undefined], ['model', 'EMPTY_RESPONSE'], ['cancel', 'REFUSAL']]) {
     const completeGate = defer();
     const g = await fixture(t, { completeGate,
@@ -244,8 +239,6 @@ test('a pending request reports unknown, busy rejects another, and model changes
     assert.deepEqual(saved.body.finish, last);
   }
 
-  // Hold the actual resolver after acceptance, before record.agent can bind.
-  // A -> B -> A events must latch cancellation even though final values match.
   const h = await fixture(t);
   const resolveGate = defer(); h.state.resolveGate = resolveGate;
   const originalSelection = { ...h.state.selected };
@@ -263,7 +256,6 @@ test('a pending request reports unknown, busy rejects another, and model changes
     h.listeners.get('session/event')(h.agent.session, { type: 'model/selection' });
     h.state.selected = originalSelection;
     h.listeners.get('session/event')(h.agent.session, { type: 'model/selection' });
-    // abort does not settle the unresolved controller or prove not-sent yet.
     assert.deepEqual((await h.http({ path: receiptPath })).body, accepted.body);
     assert.equal(h.state.prepares, beforeResolve.prepares); assert.equal(h.state.invocations, beforeResolve.invocations);
   } finally {
@@ -287,7 +279,6 @@ test('a pending request reports unknown, busy rejects another, and model changes
   assert.equal(fresh.body.at(-1).terminal, 'complete'); assert.equal(fresh.body.at(-1).dispatched, true);
   assert.equal(h.state.invocations, beforeResolve.invocations + 1);
 
-  // A different Session's event must not cancel this accepted resolver.
   const j = await fixture(t);
   const otherGate = defer(); j.state.resolveGate = otherGate;
   const otherBaseline = { resolves: j.state.resolves, prepares: j.state.prepares, invocations: j.state.invocations };
@@ -356,8 +347,6 @@ test('tool output is never executed and length termination remains distinguishab
   assert.equal(aborted.body.at(-1).complete, false); assert.equal(aborted.body.at(-1).terminal, 'cancelled');
   assert.equal(aborted.body.at(-1).usage.output_tokens, 7);
 
-  // Preserve complete empty/refusal outcomes while the bridge still accepts
-  // the attempt; these content failures are not a successful model answer.
   for (const code of ['EMPTY_RESPONSE', 'REFUSAL', 'CONTENT_REFUSED']) {
     f.state.output = ''; f.state.stopReason = ['REFUSAL', 'CONTENT_REFUSED'].includes(code) ? 'refusal' : 'end_turn';
     f.state.finishKind = 'stop';
@@ -369,8 +358,6 @@ test('tool output is never executed and length termination remains distinguishab
     assert.equal(last.dispatched, true); assert.equal(last.usage.output_tokens, 7);
   }
 
-  // Only this phase advertises the new runtime contract. Keep every old
-  // fixture default above, including extract's prohibition on tool output.
   const g = await fixture(t, { generic: true });
   const llm = g.agent.ctx.get('llm');
   const agentCapability = { v: 1, tools: 'return-only', streaming: true };
@@ -399,8 +386,6 @@ test('tool output is never executed and length termination remains distinguishab
       yield { type: 'block-end', index: 2, block: completedContent[2] };
       yield { type: 'usage', usage: { inputTokens: 12, outputTokens: 4 } };
       yield { type: 'finish', reason: { kind: 'tool-calls' } };
-      // Same completed neutral shape as the runtime getter; this adapter
-      // double does not stand in for the pinned BlockAssembler/provider hook.
       message = { id: 'model-message', role: 'assistant', source, content: completedContent };
     } };
   };
@@ -448,11 +433,7 @@ test('tool output is never executed and length termination remains distinguishab
   assert.equal(finished.dispatched, null); assert.equal(finished.usage.usage_semantics, 'unknown');
   assert.equal(finished.usage.output_tokens, null);
   assert.equal(finished.usage.runtime_normalized_usage[0].outputTokens, 4);
-  // The real route returned calls without a Host executor or Session history
-  // access. Actual phone execution/continuation is exercised in the Dart case.
 
-  // Form feeds are data in Agent content and descriptions, including complete
-  // text/reasoning output. They do not loosen the separate strict system rule.
   const ffContent = [
     { type: 'reasoning', text: 'Private before\fafter.' },
     { type: 'text', text: 'Visible before\fafter.' },
@@ -529,8 +510,6 @@ test('tool output is never executed and length termination remains distinguishab
 
 });
 
-// The adapter above is explicit: this proves route behavior and exact payload,
-// not the pinned engine's provider hook or generated language quality.
 test('followup uses one selected auxiliary call with exact supplied material and bounded output', async t => {
   const output = JSON.stringify({ action: 'line', text: '周四的面试，今天想聊聊吗？' });
   const f = await fixture(t, { output });
@@ -563,8 +542,6 @@ test('followup uses one selected auxiliary call with exact supplied material and
 test('full receipt FIFO stays available past 4096 accepted attempts without admitting an evicted ID again', async t => {
   const f = await fixture(t, { prepareError: Object.assign(new Error('synthetic credential unavailable'), { code: 'MISSING_CREDENTIAL' }) });
   const status = id => f.http({ path: `${PATH}/requests/${id}?instanceId=${f.info.body.instanceId}` });
-  // Use the real limit and HTTP acceptance path, including finished preflight
-  // failures. No private cache mutation or smaller production limit is used.
   for (let i = 0; i < 4096; i++) {
     const response = await f.post({ requestId: `cached-${i}` });
     assert.equal(response.status, 200);
@@ -589,7 +566,6 @@ test('full receipt FIFO stays available past 4096 accepted attempts without admi
     const missing = await status('cached-0');
     assert.equal(missing.status, 404); assert.equal(missing.body.error.code, 'companion/auxiliary-request-unknown');
     assert.equal(missing.body.dispatched, null);
-    // Reading the next oldest detail does not promote it out of FIFO order.
     assert.equal((await status('cached-1')).status, 200);
     assert.deepEqual((await status('cached-4095')).body, retained.body);
 
@@ -640,7 +616,6 @@ test('Agent retirement keeps instance-wide used IDs and a new route rejects the 
   assert.equal(changedSession.status, 409); assert.equal(changedSession.body.error.code, 'companion/auxiliary-request-conflict');
   assert.equal(changedSession.body.dispatched, null);
   assert.equal(f.state.resolves, resolves); assert.equal(f.state.prepares, 1); assert.equal(f.state.invocations, 1);
-  // This is the existing controlled context, not an engine cold-resume claim.
   f.state.retired = false;
   assert.equal((await f.http()).body.instanceId, f.info.body.instanceId);
   assert.equal((await f.post({ requestId: 'fresh-in-instance' })).body.at(-1).terminal, 'complete');

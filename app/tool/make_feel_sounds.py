@@ -33,7 +33,6 @@ RATE = 44100
 OUT = Path(__file__).resolve().parent.parent / "assets" / "sounds"
 RNG = np.random.default_rng(20261130)
 
-# D major, by name: D5 = 587.33 Hz.
 NOTE = {
     "A3": 220.00, "D4": 293.66, "F#4": 369.99, "A4": 440.00, "B4": 493.88,
     "C#5": 554.37, "D5": 587.33, "E5": 659.26, "F#5": 739.99, "A5": 880.00, "B5": 987.77,
@@ -73,7 +72,6 @@ def partials(freq, length, ratios, *, decay, strike=0.004, glide=None):
     t = times(length)
     if glide:
         to, over = glide
-        # The phase of an eased glide from freq to `to` over `over` seconds.
         x = np.clip(t / over, 0, 1)
         ease = x * x * (3 - 2 * x)
         f = freq + (to - freq) * ease
@@ -83,25 +81,21 @@ def partials(freq, length, ratios, *, decay, strike=0.004, glide=None):
     out = np.zeros_like(t)
     for ratio, level, speed in ratios:
         out += level * np.sin(ratio * phase + RNG.uniform(0, 2 * np.pi)) * np.exp(-t / (decay * speed))
-    # The last 40 ms fade, so a note cut short doesn't click.
     end = np.clip((length - t) / 0.04, 0, 1)
     return out * attack(t, strike) * end
 
 
 def glass(freq, length=1.2, decay=0.45, **kw):
-    # A handbell: the hum below, the strike tone, and bright inharmonic partials that go first.
     return partials(freq, length, [(1, 1.0, 1.0), (2.0, 0.28, 0.6), (2.76, 0.16, 0.35), (5.4, 0.06, 0.15),
                                    (0.5, 0.05, 1.3)], decay=decay, **kw)
 
 
 def wood(freq, length=0.6, decay=0.16, **kw):
-    # A marimba bar: the fundamental, then 3.93x and 9.2x that are gone almost at once.
     return partials(freq, length, [(1, 1.0, 1.0), (3.93, 0.32, 0.22), (9.2, 0.08, 0.08)], decay=decay,
                     strike=0.002, **kw)
 
 
 def felt(freq, length=0.7, decay=0.18, **kw):
-    # Something went wrong: round, no bright partials, a little lower in the mix.
     return partials(freq, length, [(1, 1.0, 1.0), (2.0, 0.12, 0.5), (3.0, 0.04, 0.3)], decay=decay,
                     strike=0.008, **kw)
 
@@ -176,7 +170,7 @@ def bubbles(length, count, fmin, fmax, spread, rate=None):
         at = spread * (RNG.exponential(rate) if rate else RNG.uniform(0, 1))
         if at > length - 0.05:
             continue
-        size = RNG.uniform(0, 1) ** 1.6  # mostly small
+        size = RNG.uniform(0, 1) ** 1.6
         b = bubble(fmax * (fmin / fmax) ** size, 0.008 + 0.03 * size, RNG.uniform(0.12, 0.4))
         b *= (0.35 + 0.65 * size) * RNG.uniform(0.6, 1)
         i = int(RATE * at)
@@ -225,12 +219,11 @@ def room(mix, wet, size):
     out = np.zeros((2, mix.shape[1] + n))
     for side in range(2):
         noise = RNG.standard_normal(n) * np.exp(-t / (size / 6.5))
-        # Darken as it decays: a one-pole low-pass whose corner falls with time.
         spec = np.fft.rfft(noise)
         f = np.fft.rfftfreq(n, 1 / RATE)
         spec /= 1 + (f / 5500) ** 2
         ir = np.fft.irfft(spec, n)
-        ir[: int(RATE * 0.012)] *= np.linspace(0, 1, int(RATE * 0.012))  # a little pre-delay
+        ir[: int(RATE * 0.012)] *= np.linspace(0, 1, int(RATE * 0.012))
         ir /= np.sqrt(np.sum(ir**2)) or 1
         size_fft = 1 << (mix.shape[1] + n).bit_length()
         conv = np.fft.irfft(np.fft.rfft(mix[side], size_fft) * np.fft.rfft(ir, size_fft), size_fft)
@@ -264,11 +257,9 @@ def write(name, mix):
         out.writeframes(data.tobytes())
 
 
-# ── The sounds. Times are the beats of the matching haptic. ──────────────────
 
 
 def send():
-    # The message lifts off: a quick glide up a fourth, A5 to D6, soft at the top.
     mix = silence(0.5)
     place(mix, pan(glass(NOTE["A5"], 0.5, 0.07, glide=(NOTE["D6"], 0.05)), 0.05), 0.0)
     place(mix, pan(breath(0.12, 0.04, 2500, 9000) * 0.05, 0.1), 0.0)
@@ -276,7 +267,6 @@ def send():
 
 
 def done():
-    # A long turn finished: D6, then A6 a fifth above as the second beat lands (110 ms).
     mix = silence(1.4)
     place(mix, pan(glass(NOTE["D6"], 1.2, 0.32) * 0.75, -0.15), 0.0)
     place(mix, pan(glass(NOTE["A6"], 1.2, 0.42), 0.15), 0.11)
@@ -284,7 +274,6 @@ def done():
 
 
 def approval():
-    # Waiting for your OK: two even knocks on F#6 (0, 150 ms), like a knuckle on glass.
     mix = silence(0.9)
     for at in (0.0, 0.15):
         place(mix, pan(wood(NOTE["F#5"], 0.4, 0.08) * 0.55 + glass(NOTE["F#6"], 0.4, 0.09) * 0.6, 0.0), at)
@@ -292,7 +281,6 @@ def approval():
 
 
 def question():
-    # She asks you something: the second knock rises (D6, then F#6), as a question does.
     mix = silence(1.0)
     place(mix, pan(glass(NOTE["D6"], 0.5, 0.1) * 0.7, -0.1), 0.0)
     place(mix, pan(glass(NOTE["F#6"], 0.9, 0.24), 0.1), 0.15)
@@ -300,7 +288,6 @@ def question():
 
 
 def error():
-    # It failed: three falling felt notes (0, 85, 170 ms), E5 C#5 A4, the last one held.
     mix = silence(1.0)
     for at, name, level, decay in ((0.0, "E5", 1.0, 0.09), (0.085, "C#5", 0.85, 0.09), (0.17, "A4", 0.8, 0.22)):
         place(mix, pan(felt(NOTE[name], 0.8, decay) * level, 0.0), at)
@@ -308,7 +295,6 @@ def error():
 
 
 def mic(up):
-    # The microphone opens (B5 to E6) or closes (E6 to B5): two quick glass taps.
     first, second = ("B5", "E6") if up else ("E6", "B5")
     mix = silence(0.5)
     place(mix, pan(glass(NOTE[first], 0.3, 0.05) * 0.8, 0.0), 0.0)
@@ -317,48 +303,31 @@ def mic(up):
 
 
 def launch():
-    # The launch screen's whale (lib/launch/whale_motion.dart), on its timeline: the icon hops into
-    # the water, a whale leaps out and becomes the mark, a bead lands, the letters come up out of the
-    # waterline, a light crosses. Water is bubbles; the music only marks the turns.
     mix = silence(5.0)
-    # 0.14  the icon crouches and springs up: a soft wooden "tup" lifting a fifth
     place(mix, pan(wood(NOTE["A5"], 0.3, 0.05, glide=(NOTE["E6"], 0.06)) * 0.12, 0.0), 0.14)
-    # 0.43  it drops into the water: one round bubble and a small splash
     place(mix, pan(bubble(330, 0.05, 0.6, 0.4) * 0.38, 0.0), 0.43)
     place(mix, pan(splash(0.5, 26, 900, 3800, 0.08, 0.35, 0.05) * 0.2, 0.0), 0.43)
-    # 0.55–1.0  under the surface: muffled bubbles drifting left, and a far-off call
     place(mix, pan(filt(bubbles(0.6, 9, 500, 1400, 0.45), 200, 1800) * 0.1, -0.25), 0.55)
     place(mix, sweep_pan(whale_call() * 0.10, 0.0, -0.45), 0.58)
-    # 1.00  the breach on the left: a bigger burst, the hiss of the water sheet, a little air
     place(mix, pan(splash(0.7, 70, 700, 5200, 0.16, 0.7, 0.09, 600, 7000) * 0.55, -0.55), 0.99)
     place(mix, sweep_pan(norm(breath(0.5, 0.18, 500, 3200)) * 0.05, -0.6, -0.25), 0.98)
-    # 1.10–1.35  water running off it, falling back in: a patter
     place(mix, pan(bubbles(0.45, 14, 1500, 4200, 0.3) * 0.1, -0.45), 1.14)
-    # 1.38  at the top it blows: a short soft "pff", and the bead flung out bright
     place(mix, pan(norm(hiss(0.35, 900, 5000, 0.07, 0.02)) * 0.09, -0.25), 1.37)
     place(mix, pan((glass(NOTE["F#6"], 0.9, 0.2) * 0.5 + fit(bubble(1500, 0.02, 0.3), 0.9) * 0.3) * 0.26, -0.2), 1.42)
-    # 1.45–1.90  down and curling: a breath of air, then the chord's root swelling underneath
     place(mix, sweep_pan(norm(breath(0.6, 0.3, 400, 2600)) * 0.035, -0.2, 0.05), 1.45)
     place(mix, pan(pad([NOTE["D4"], NOTE["A4"], NOTE["D5"]], 0.45, 0.36, 0.45) * 0.1, 0.0), 1.55)
-    # 1.93  it is the mark: a soft weight, and the warm chord
     place(mix, pan(felt(NOTE["D4"], 0.5, 0.09) * 0.22, 0.0), 1.93)
     chord = glass(NOTE["D5"], 2.2, 0.75) * 0.5 + glass(NOTE["A5"], 2.2, 0.6) * 0.33 + glass(NOTE["F#5"], 2.2, 0.55) * 0.2
     place(mix, pan(chord * 0.75, 0.0), 1.93)
-    # 2.25  the bead settles into its place: a glass drop
     place(mix, pan(plink(NOTE["A6"], 0.32), 0.3), 2.25)
-    # 2.80…  the letters come up out of the waterline: drops, rising through the chord
     for i, (at, name) in enumerate(((2.80, "D6"), (2.885, "E6"), (2.97, "F#6"), (3.14, "A6"), (3.225, "B6"))):
         place(mix, pan(plink(NOTE[name]) * 0.17, -0.3 + 0.15 * i), at)
-    # 3.30–4.00  the light crosses: F#6 A6 D7, left to right with it, quieter each time
     for at, name, position, level in ((3.50, "F#6", -0.6, 0.15), (3.65, "A6", 0.0, 0.13), (3.80, "D7", 0.6, 0.11)):
         place(mix, pan(glass(NOTE[name], 1.2, 0.5) * level, position), at)
-    # Under 1 MB of PCM: Android's SoundPool won't take a longer sample.
     return finish(room(mix, 0.22, 1.5), -14, 4.75)
 
 
 def switch(on):
-    # A switch on: a small bright tick that lifts, E6 wood then A6 glass 30 ms on, one beat to the
-    # hand. Off: the same tick lower and duller, A5 wood then E5 felt.
     mix = silence(0.4)
     if on:
         place(mix, pan(wood(NOTE["E6"], 0.2, 0.03) * 0.5, 0), 0.0)
@@ -370,21 +339,18 @@ def switch(on):
 
 
 def press():
-    # A long press opening a menu, or picking something up: a soft bubble pop with a touch of D6.
     mix = silence(0.45)
     place(mix, pan(fit(drop(420, 880, 0.3, 0.05), 0.4) * 0.6 + glass(NOTE["D6"], 0.4, 0.06) * 0.25, 0), 0.0)
     return finish(room(mix, 0.1, 0.35), -22, 0.38)
 
 
 def thud():
-    # Something deleted, a hold that went all the way: a low knock on wood, A3 with D4 felt.
     mix = silence(0.55)
     place(mix, pan(wood(NOTE["A3"], 0.5, 0.09) + felt(NOTE["D4"], 0.5, 0.08) * 0.5, 0), 0.0)
     return finish(room(mix, 0.1, 0.4), -20, 0.48)
 
 
 def stopped():
-    # You stopped a reply: two soft felt notes stepping down, A5 then F#5 (90 ms).
     mix = silence(0.6)
     place(mix, pan(felt(NOTE["A5"], 0.4, 0.07) * 0.8, 0), 0.0)
     place(mix, pan(felt(NOTE["F#5"], 0.5, 0.12), 0), 0.09)
@@ -392,15 +358,11 @@ def stopped():
 
 
 def settle():
-    # A short reply ended while you watched: one quiet glass note, D6 with a little A6, much softer
-    # than "done".
     mix = silence(0.8)
     place(mix, pan(glass(NOTE["D6"], 0.7, 0.22) * 0.8 + glass(NOTE["A6"], 0.7, 0.18) * 0.15, 0), 0.0)
     return finish(room(mix, 0.18, 0.6), -25, 0.75)
 
 
-# One random generator runs through them in this order: a new sound goes at the end, so the others
-# come out byte for byte the same.
 SOUNDS = {
     "send": send,
     "done": done,

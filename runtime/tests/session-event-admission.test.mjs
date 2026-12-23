@@ -1,5 +1,3 @@
-// Real locked Session, publication, validator and JSONL backend. Synthetic data only.
-// DSH_PREFIX=/path/to/patched-prefix node --test runtime/tests/session-event-admission.test.mjs
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

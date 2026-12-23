@@ -4,7 +4,6 @@ import android.os.Bundle
 import java.io.IOException
 import java.util.UUID
 
-/** The actual three channels and both entries share the transport envelope, not resource receipts. */
 internal object MuxProtocol {
     private val header = setOf(Proto.REQUEST_MUX_VERSION, Proto.PEER_INSTANCE, Proto.REQUEST_ID)
     private val reserved = header + Proto.MAX_IN_FLIGHT

@@ -1,6 +1,3 @@
-// Node's glibc getaddrinfo reads Android's host /etc, not the unpacked guest.
-// Keep dns.lookup's public shape, but resolve through c-ares using the same
-// resolv.conf GuestSetup updates for the proot tools. No host-NSS fallback.
 import dns from 'node:dns';
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
@@ -74,17 +71,9 @@ function lookupError(hostname, causes) {
   });
 }
 
-/**
- * Independent resolvers per process/worker, one per address family. Both A and
- * AAAA are queried for family=0. `verbatim` preserves each RR response's order,
- * A then AAAA: c-ares cannot reproduce NSS's cross-family ordering. The app
- * default is ipv4first.
- * The returned refresh/close seams are also used by the local UDP tests.
- */
 export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, watch = true, cache = false } = {}) {
   let current;
   let configurationError;
-  // Elapsed time bounds clock rollback; wall time expires entries across suspend.
   const answerCache = cache ? new Map() : null;
   let ifaceCache = null;
   const useTtlOption = cache && Resolver === dns.Resolver;
@@ -103,9 +92,6 @@ export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, w
         instance.setServers(config.servers);
         return instance;
       };
-      // One c-ares channel per family: a network that rejects every AAAA send
-      // must not fail the A query sharing its channel (#55, #152).
-      // In-flight requests retain their old resolvers. Never cancel another lookup.
       current = { ...config, resolvers: { 4: resolver(), 6: resolver() } };
       configurationError = undefined;
       answerCache?.clear();
@@ -134,13 +120,11 @@ export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, w
     let available = null;
     try {
       const entries = Object.values(networkInterfaces()).flat();
-      // An empty observation does not establish that either family is absent.
-      // Nonempty observations retain the existing loopback/family filtering.
       if (entries.length) {
         available = new Set(entries.filter((e) => e && !e.internal)
           .map((e) => e.family === 'IPv6' || e.family === 6 ? 6 : 4));
       }
-    } catch { /* retain both families when Android denies interface enumeration */ }
+    } catch {  }
     if (cache) ifaceCache = {
       available, expiresAt: now + IFACE_CACHE_TTL_MS, elapsedExpiresAt: elapsed + IFACE_CACHE_TTL_MS,
     };
@@ -148,7 +132,6 @@ export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, w
   }
 
   async function resolve(hostname, options) {
-    // A failed config read can recover without another event; a dead watcher cannot.
     if (configurationError && configurationError.syscall !== 'watch') refresh();
     if (configurationError) throw lookupError(hostname, [{ code: 'ESERVFAIL' }]);
     const snapshot = current;
@@ -158,8 +141,6 @@ export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, w
     const mapped = family === 6 && Boolean(hints & dns.V4MAPPED);
     if (mapped) families.push(4);
     if (hints & dns.ADDRCONFIG) {
-      // Loopback alone does not establish Internet reachability. A platform that
-      // denies getifaddrs cannot safely infer which family to suppress.
       const available = availableFamilies();
       if (available !== null) families = families.filter((value) => available.has(value));
     }
@@ -217,14 +198,9 @@ export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, w
         cacheResponse(cacheKey, response);
         return response;
       }));
-      // Node passes REFUSED through instead of trying the other configured servers.
-      // Keep partial-family success fast; only retry a lookup that has no address.
       if (snapshot.servers.length > 1 && !responses.some((response) => response.answers.length)) {
         await Promise.all(families.map(async (value, index) => {
           if (responses[index].error?.code !== 'EREFUSED') return;
-          // c-ares can reorder its servers internally, and does not identify the
-          // refusing server. Try this lookup's complete snapshot, without changing
-          // or cancelling shared channels. A definitive negative answer ends it.
           for (const server of snapshot.servers) {
             const resolver = new Resolver({ timeout: 2000, tries: 2 });
             resolver.setServers([server]);
@@ -256,7 +232,6 @@ export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, w
     if (typeof options === 'function') { callback = options; options = undefined; }
     let parsed = typeof callback === 'function' ? fastValidateOptions(options, false) : null;
     if (parsed === null) {
-      // Unusual/invalid option or callback shapes stay on the exact Node version's validator.
       nativeLookup('127.0.0.1', options, typeof callback === 'function' ? () => {} : callback);
       parsed = typeof options === 'number' ? { family: options } : (options ?? {});
     }
@@ -279,7 +254,6 @@ export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, w
   async function promiseLookup(hostname, options) {
     const parsed = fastValidateOptions(options, true);
     if (parsed === null) {
-      // Node 24's Promise API validates family more strictly than callback lookup.
       await nativePromiseLookup('127.0.0.1', options);
       return callbackPromise(hostname, options);
     }

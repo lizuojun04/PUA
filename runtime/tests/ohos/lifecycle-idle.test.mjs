@@ -1,4 +1,3 @@
-// Actual coordinator and active budget; native facts/journal and timeout time are explicit fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoundaryCoordinator } from '../../ohos/lifecycle/coordinator.mjs';
@@ -41,11 +40,10 @@ function fixture(t, foreground = 1) {
     fired: () => fired, reads: () => reads, timers: () => timers.size,
     meta: { session: { id: 'session' }, callSeq: 1, block: { id: 'call', name: 'fixture' }, turn: 1, step: 1 },
     async tick(ms) {
-      // Recursive timeouts use the current mock time, so advance in their actual 250 ms steps.
       for (let remaining = ms; remaining > 0; remaining -= 250) {
         t.mock.timers.tick(Math.min(remaining, 250));
         await new Promise(resolve => setImmediate(resolve));
-        await new Promise(resolve => setImmediate(resolve)); // native resume joins a subsequent I/O turn
+        await new Promise(resolve => setImmediate(resolve));
       }
     },
   };
@@ -77,7 +75,7 @@ test('first running round starts the 250 ms monitor and idle completion retires 
   await f.tick(1000);
   assert.equal(f.fired(), 4);
   f.active(false);
-  await f.tick(250); // at most one already-armed callback observes the now-idle round set
+  await f.tick(250);
   const before = f.fired();
   await f.tick(60000);
   assert.equal(f.fired() - before, 0);

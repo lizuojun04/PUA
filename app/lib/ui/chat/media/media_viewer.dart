@@ -1,14 +1,3 @@
-// Generated pictures full screen (docs/design/media-generation.md §5.4), and a
-// plugin gallery's pictures (MediaViewerPage.pictures, plugin-ui-v3 §4.2): black
-// in both themes, the batch side by side (swipe; not while zoomed), pinch to
-// 8×, double-tap to 2.5×. Top: back and 「2 / 4」 (one picture: its name),
-// save and share mirrored on the right, 44 glass keys 12 from the edges. At
-// the bottom a glass capsule (52 high, 12 in, at most 400, centred) with the
-// actions that apply, all equally wide, and 「AI 生成」 8 above it. A tap on
-// the picture hides and shows all of it. Saving and sharing use the file's
-// own bytes. A plugin's pictures have no capsule: the plugin's name sits where
-// 「AI 生成」 does, and save / share appear only when the bytes are at hand.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -34,24 +23,18 @@ import 'media_card.dart';
 import 'media_format.dart';
 import 'media_image_feedback.dart';
 
-/// The viewer's measured geometry; `test/media/media_card_test.dart` (viewer).
 abstract final class MediaViewerMetrics {
-  /// Screen edges → keys and capsule.
   static const side = 12.0;
 
-  /// Status bar → the keys.
   static const top = 6.0;
   static const capsuleHeight = 52.0;
   static const capsuleMaxWidth = 400.0;
 
-  /// Capsule → 「AI 生成」.
   static const labelGap = 8.0;
   static const maxScale = ZoomableImage.maxScale;
   static const doubleTapScale = ZoomableImage.doubleTapScale;
 }
 
-/// Opens a plugin gallery's [pictures] at [index], under [source] (the
-/// plugin's name).
 Future<void> openPictureViewer(
   BuildContext context, {
   required List<ViewerPicture> pictures,
@@ -70,13 +53,10 @@ Future<void> openPictureViewer(
   );
 }
 
-/// A plugin gallery's tap (`DshUiPictureViewer` in plugin views and genui
-/// cards): its pictures in this viewer.
 void openGalleryPictures(BuildContext context, List<ViewerPicture> pictures, int index, String? source) {
   unawaited(openPictureViewer(context, pictures: pictures, index: index, source: source));
 }
 
-/// Opens [meta]'s pictures at [index]; the chat's [MediaCardActions] add 编辑.
 Future<void> openMediaViewer(
   BuildContext context, {
   required String sessionId,
@@ -109,7 +89,6 @@ class MediaViewerPage extends ConsumerStatefulWidget {
   }) : pictures = null,
        source = null;
 
-  /// A plugin gallery's pictures (no conversation files, no capsule).
   const MediaViewerPage.pictures({super.key, required List<ViewerPicture> this.pictures, this.initial = 0, this.source})
     : sessionId = '',
       meta = null,
@@ -121,7 +100,6 @@ class MediaViewerPage extends ConsumerStatefulWidget {
   final MediaMeta? meta;
   final List<ViewerPicture>? pictures;
 
-  /// Where [pictures] come from (a plugin's name), in place of 「AI 生成」.
   final String? source;
   final int initial;
   final void Function(MediaMeta meta, MediaItem item)? onEdit;
@@ -133,7 +111,6 @@ class MediaViewerPage extends ConsumerStatefulWidget {
 class _MediaViewerPageState extends ConsumerState<MediaViewerPage> {
   late int _index = widget.initial.clamp(0, (widget.pictures?.length ?? _items.length) - 1);
   bool _chrome = true;
-  // Keep all pages and reloads on the Host that opened this viewer.
   late final CachedImageReader _sourceReader =
       widget.reader ?? ref.read<CachedImageReader>(workspaceImageReaderProvider);
 
@@ -396,14 +373,12 @@ class _MediaViewerPageState extends ConsumerState<MediaViewerPage> {
   }
 }
 
-/// The picture's source; the shared pager owns its zoom and drag gestures.
 class _PicturePage extends ConsumerStatefulWidget {
   const _PicturePage({super.key, required this.sessionId, required this.reader, this.item, this.picture, this.label});
 
   final String sessionId;
   final CachedImageReader? reader;
 
-  /// A conversation's file, or [picture].
   final MediaItem? item;
   final ViewerPicture? picture;
   final String? label;
@@ -489,7 +464,6 @@ class _PicturePageState extends ConsumerState<_PicturePage> {
   }
 }
 
-/// The bottom capsule: equal items, icon over a word.
 class _ActionCapsule extends StatelessWidget {
   const _ActionCapsule({required this.actions});
 
@@ -543,8 +517,6 @@ class _ActionCapsule extends StatelessWidget {
   }
 }
 
-/// 详情: the description (copyable), then model, size, cost, provenance and
-/// the file.
 Future<void> showMediaDetails(
   BuildContext context, {
   required String sessionId,

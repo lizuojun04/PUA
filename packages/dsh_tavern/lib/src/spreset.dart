@@ -1,6 +1,3 @@
-// Behaviour contract: starowo/starowo.github.io, commit
-// 53bd585da14248ba10baaede7fc7ed0cebe1eeeb, regex_bind/inject.js.
-// This is an independent implementation of the public preset data protocol.
 import 'dart:async';
 import 'dart:convert';
 
@@ -20,22 +17,10 @@ part 'spreset/output.dart';
 part 'spreset/log.dart';
 part 'spreset/tool_capability.dart';
 
-/// Optional trusted App lifecycle signal for a chat canvas document reset.
-/// Call synchronously from pageLost/document replacement, never directly from
-/// an untrusted page message. This invalidates cached page state and late host
-/// results; it does not stop JavaScript or undo effects already performed.
 abstract interface class TavernSPresetPageLifecycle {
   void resetSPresetPage(String chatId);
 }
 
-/// Optional App capability; the existing TavernScriptHost ABI is unchanged.
-/// Evaluate in the active chat's persistent page realm, including that page's
-/// localStorage, TavernHelper and SillyTavern facades. Never evaluate in a fresh
-/// unrelated iframe. A session retains the compiled function and its closures.
-/// The host Future must settle after cancellation/page teardown; an App may
-/// immediately return an error with unknown effects while page JS still runs.
-/// Engine close/backup wait for that host Future, not proof of JS termination.
-/// Cancellation must never be reported as committed=false without evidence.
 abstract interface class TavernSPresetScriptHost {
   Future<TavernSPresetEvaluationResult> evaluateSPreset(
     TavernSPresetEvaluationRequest request,
@@ -44,25 +29,17 @@ abstract interface class TavernSPresetScriptHost {
   Future<void> releaseSPresetSession(String sessionId);
 }
 
-/// Optional observation after every native request transformation, before send.
 abstract interface class TavernSPresetRequestObserver {
   Future<void> observeSPresetRequest(TavernSPresetRequestSnapshot request, TavernScriptCancellation cancellation);
 }
 
-/// Optional local report capability. Kept outside Tavern so existing App
-/// wrappers and preview implementations do not acquire new abstract members.
-/// An App wrapper may explicitly expose and forward this capability when its
-/// delegate implements it; it must not assume every Tavern is an engine.
 abstract interface class TavernSPresetLogApi {
-  /// The App supplies snapshots from the active page. Omitted snapshots are
-  /// explicitly unavailable; the engine cannot observe a browser console.
   Future<Map<String, Object?>> exportSPresetLogs(
     String chatId, {
     Map<String, Object?>? tavernHelper,
     Map<String, Object?>? browserConsole,
   });
 
-  /// Explicit action requiring spresetLogUploadEnabled in App settings.
   Future<Map<String, Object?>> uploadSPresetLogs(
     String chatId, {
     String? address,
@@ -81,13 +58,6 @@ class TavernSPresetRequestSnapshot {
   Map<String, Object?> get body => _spObjectCopy(_body);
 }
 
-/// functionExpression evaluates an expression to a function and awaits its
-/// invocation. syncFunctionExpression uses direct eval and does not await the
-/// returned function's result. toolRegistry synchronizes all active bindings
-/// in one page operation, preserving UUID and transient evaluation caches.
-/// toolDefinition evaluates one retained tool (legacy direct host operation);
-/// the host retains action/formatMessage and returns only JSON fields.
-/// toolAction and toolFormatMessage invoke those retained functions.
 enum TavernSPresetEvaluationKind {
   validateFunctionExpression,
   functionExpression,
@@ -117,15 +87,8 @@ class TavernSPresetEvaluationRequest {
   final String requestId, chatId, generationId, sessionId, stage, source;
   final String? identifier;
 
-  /// Opaque per-generation-instance prefix for page sessions and request IDs.
-  /// Public generationId can be reused before an earlier host operation has
-  /// drained. Engine requests always set this; legacy direct host callers may
-  /// omit it and retain their generationId-based tool registry namespace.
   final String? sessionScope;
 
-  /// Legacy single-tool identity hint. Ordinary engine ToolBindings uses the
-  /// toolRegistry operation and its raw UUID keys; callbacks use sessionId to
-  /// retain exactly the registered object, including same-UUID code changes.
   final String? cacheKey;
   final TavernSPresetEvaluationKind kind;
   final bool reset;
@@ -183,9 +146,6 @@ class TavernSPresetEvaluationResult {
   final int scriptLogsDropped;
   final int scriptLogValuesTruncated;
 
-  /// Actual side-effect fact for tool actions: true = known committed effects,
-  /// false = known no committed effects, null = unknown. Returning normally
-  /// from arbitrary JavaScript alone does not establish either boolean.
   final bool? committed;
   final List<Object?> _arguments;
   final List<TavernScriptIssue> issues;

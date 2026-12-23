@@ -1,10 +1,3 @@
-// A fake `dsh web` for the engine settings tests: `settings/describe` and
-// `settings/mutate` with the Host's layering (base, the profile's user layer,
-// an optional home-patch overlay that locks the namespace), schema checks on
-// writes, revisions and stale-revision conflicts, the credential store, the
-// model catalog, the plugin inventory and the bundle list. The namespaces
-// start from a recorded DSH 0.2.1-rc.2 `settings/describe`.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -25,16 +18,10 @@ import '../shell/golden_harness.dart' show FakeSettings, goldenApp, loadGoldenFo
 
 Object? _fixture(String name) => jsonDecode(File('../packages/dsh_client/test/fixtures/$name').readAsStringSync());
 
-/// `settings/describe` of a throwaway DSH 0.2.1-rc.2 (fresh HOME; the
-/// thinking-translation and plugin-market bundles on).
 Map<String, Object?> recordedDescribe() => _fixture('settings_describe.json')! as Map<String, Object?>;
 
-/// `pluginInventory/list` of the same Host, trimmed.
 Map<String, Object?> recordedInventory() => _fixture('plugin_inventory.json')! as Map<String, Object?>;
 
-/// The two official optional bundles that Host had on (`listBundles`,
-/// trimmed): what makes `cot-translation` and `plugin-market` plugins
-/// (PluginConfigScope), the rest of [recordedDescribe] being DSH's own.
 List<Object?> recordedBundles() => [
   for (final (name, rows) in [
     (
@@ -78,7 +65,6 @@ Map<String, Object?> _deepMerge(Map<String, Object?> under, Map<String, Object?>
 
 Map<String, Object?> _json(Object? value) => (jsonDecode(jsonEncode(value)) as Map).cast<String, Object?>();
 
-/// One namespace of the fake Host.
 class FakeNamespace {
   FakeNamespace({
     required this.ns,
@@ -97,12 +83,10 @@ class FakeNamespace {
   Map<String, Object?> base;
   Map<String, Object?> user;
 
-  /// A home patch above the profile: wins, and refuses every write.
   Map<String, Object?>? overlay;
   int revision;
   bool autoGenerate;
 
-  /// Secrets live here (paths joined with '.'), never in [user]'s view.
   final Map<String, Object?> secrets = {};
 
   Map<String, Object?> get value => _deepMerge(_deepMerge(base, user), overlay ?? const {});
@@ -137,7 +121,6 @@ class FakeNamespace {
 
 DshRemoteException _rejected(String ns, String message) => DshRemoteException('settings/rejected', message, {'ns': ns});
 
-/// Mirrors the engine's schemastery messages for the checks the forms rely on.
 String? _invalid(SchemaNode node, Object? value, String path) {
   final n = node.effective;
   final meta = n.meta;
@@ -178,7 +161,6 @@ String? _invalid(SchemaNode node, Object? value, String path) {
   return null;
 }
 
-/// The fake Host behind a [DshClient].
 class FakeSettingsHost extends DshCarrier {
   FakeSettingsHost({Map<String, Object?>? describe, this.writable = true}) {
     final recorded = describe ?? recordedDescribe();
@@ -198,27 +180,20 @@ class FakeSettingsHost extends DshCarrier {
   bool writable;
   final Map<String, FakeNamespace> namespaces = {};
 
-  /// The credential store: reference → value.
   final Map<String, String> credentials = {};
 
-  /// References the launch environment supplies (writes refused).
   final Set<String> envCredentials = {};
 
   Map<String, Object?> modelCatalog = sampleCatalog;
   Map<String, Object?>? inventory;
   List<Object?> bundles = const [];
 
-  /// `pluginManager/listBundles` fails (the plugin list can't be read).
   bool failListBundles = false;
 
-  /// Calls in order (endpoint, args).
   final List<(String, Map<String, Object?>)> calls = [];
 
-  /// Runs before a `settings/mutate` is answered (to move the revision under
-  /// the client, say).
   FutureOr<void> Function(String ns)? beforeMutate;
 
-  /// Holds `settings/mutate` answers until completed.
   Completer<void>? gate;
 
   FakeMuxLink? link;
@@ -228,7 +203,6 @@ class FakeSettingsHost extends DshCarrier {
       if (e == 'settings/mutate') args,
   ];
 
-  /// Changes a namespace behind the client's back (another device).
   void externalSet(String ns, List<String> path, Object? value, {bool notify = true}) {
     final n = namespaces[ns]!;
     n.user = withPath(n.user, path, value);
@@ -350,7 +324,6 @@ class FakeSettingsHost extends DshCarrier {
   Future<void> close() async {}
 }
 
-/// `models/catalog`: DeepSeek and one custom route.
 const sampleCatalog = <String, Object?>{
   'defaultSelection': {'provider': 'deepseek-official', 'model': 'deepseek-flash'},
   'routableProviders': ['deepseek-official', 'custom-mygw'],
@@ -374,7 +347,6 @@ const sampleCatalog = <String, Object?>{
   'failures': <Object?>[],
 };
 
-/// A connected client over [host] (mux started so host events arrive).
 Future<DshClient> fakeClient(FakeSettingsHost host) async {
   final client = DshClient.withCarrier(host);
   return client;
@@ -387,17 +359,13 @@ HostConnection fakeConnection(DshClient client, {bool local = true}) => HostConn
   kind: local ? HostKind.local : HostKind.ssh,
 );
 
-/// What the engine settings pages need, with [host] as the active engine.
 List<Override> engineOverrides(DshClient? client, {bool local = true, AppSettings? settings}) => [
   activeConnectionProvider.overrideWithValue(AsyncData(client == null ? null : fakeConnection(client, local: local))),
   localSafeModeProvider.overrideWithValue(false),
   settingsProvider.overrideWith(() => FakeSettings(settings ?? const AppSettings(loaded: true))),
-  // Live engine settings, not the read-list display cache: its identity
-  // would read the local runtime, which these pages do not fake.
   readListIdentityProvider.overrideWithValue(null),
 ];
 
-/// A few frames: state changes land, their transitions finish.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
     await tester.pump();
@@ -405,13 +373,11 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// Lets async fakes (microtasks, timers under runAsync) finish.
 Future<void> flush(WidgetTester tester) async {
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
   await settle(tester);
 }
 
-/// The page in a phone-sized app (390 × [height]).
 Future<void> pumpPage(
   WidgetTester tester,
   Widget page, {
@@ -430,8 +396,6 @@ Future<void> pumpPage(
   await flush(tester);
 }
 
-/// The sample bundle list: the base bundle and the optional thinking
-/// translation (on), with the rows the settings pages route by.
 List<Object?> sampleBundles() => [
   {
     'name': '@deepseek-ai/dsh-base',

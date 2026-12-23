@@ -9,9 +9,6 @@ const _current = TavernScriptPresetRef.current();
 const _deadline = Duration(seconds: 10);
 final _at = DateTime.utc(2026, 11, 14, 12);
 
-// Real preset SQL, settings files, native requests, C2 capture and the C7
-// temporary engine. HTTP response bodies and the App acknowledgement are the
-// only supplied peers; no private writer or replacement assembler is used.
 void main() {
   test('current ownership, stored edits and explicit reload retain their actual carriers', () async {
     final h = await ScriptFixture.open();
@@ -30,8 +27,6 @@ void main() {
     host.onDispatch = (request, cancellation) async {
       if (request.kind == TavernScriptDispatchKind.cache &&
           request.delta?.resourceRefs.containsKey('presetLibrary') == true) {
-        // The writer must have released its preset queue before waiting for
-        // this actual cache acknowledgement to read the changed stored row.
         acknowledged.add(await h.bridge.readPreset(request.contextId, storedRef));
       }
       return TavernScriptDispatchAck(eventId: request.eventId);
@@ -360,8 +355,6 @@ ScriptJson _preset(num temperature, String label) => scriptPreset(main: label).r
 String _prompt(Map<String, Object?> body) =>
     (body['messages']! as List<Object?>).map(scriptMap).map((message) => message['content']).join('\n');
 
-// SELECT * also works for the existing WITHOUT ROWID FTS configuration table.
-// Reads compare all logical data, not SQLite WAL/shm file bytes.
 ScriptJson _rows(ScriptFixture h) => h.inspect((db) {
   final result = <String, Object?>{};
   for (final table in db.select("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")) {

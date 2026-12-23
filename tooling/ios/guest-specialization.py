@@ -7,8 +7,6 @@ EDITS = {'runtime/ohos/process/index.mjs': (('  get temporaryRoot() { return thi
                                     ('  get temporaryRoot() { return this.backend.temporaryRoot; }',
                                      '  get temporaryRoot() { return this.backend.temporaryRoot; }\n'
                                      '  get guestMetadata() { return this.backend.virtual.guestMetadata; }'),
-                                    # HarmonyOS's own Linux (TinyEMU) isn't on iOS: gh, python3 and pip
-                                    # stay with the virtual shell, whose routing hands them to the iOS guest.
                                     ('    this.linux = createLinuxControl();\n'
                                      '    // Agent and plugin commands such as gh, python3 and pip run in the App\'s Linux.\n'
                                      '    this.backend = new CommandRouter({ ...config, onSpillFailure },\n'
@@ -159,8 +157,6 @@ EDITS = {'runtime/ohos/process/index.mjs': (('  get temporaryRoot() { return thi
                                        '      const observations = await Promise.allSettled([...handles.map(handle => '
                                        'handle.waitForExit()), this.#guest?.dispose()]);'),
                                       ('                roots, linuxCommands: linux?.commands ?? [],\n                env, stdin:',
-                                       # A paused Linux (a run that did not finish) hands ordinary
-                                       # scripts back to the virtual shell, as if it were not installed.
                                        '                roots, linuxCommands: linux?.commands ?? [], iosGuestRouting: !!this.#guest && '
                                        'this.#guest.metadata?.suspended !== true, iosGuestTemporaryRoot: '
                                        'this.#guestTemporaryRoot,\n'
@@ -199,13 +195,11 @@ EDITS = {'runtime/ohos/process/index.mjs': (('  get temporaryRoot() { return thi
                                                            " + (ohos ? (guestMetadata ? '' : ohos + '\\n') + "
                                                            "guestDescription(guestMetadata) : "
                                                            "'');"))}
-# Preserve the Session root while the Office tool authorizes its source read.
 EDITS['node_modules/@deepseek-ai/dsh-tool-document/lib/index.js'] = (
     ('\t\tcwd: await ctx.workingDirectory.ensure(agent, signal),\n\t\tsignal',
      '\t\tcwd: await ctx.workingDirectory.ensure(agent, signal),\n'
      '\t\t...agent.session.header.cwd === void 0 ? {} : { iosGuestWorkspaceRoot: agent.session.header.cwd },\n\t\tsignal'),
 )
-# Root grants exist only in exact installed-iOS replacements. Default modules stay byte-identical.
 FILES += ('runtime/ios/guest/root-grants.mjs',)
 EDITS['node_modules/@deepseek-ai/dsh-tool-bash/lib/index.js'] += (
     ('\t\t\t\tconst workdir = resolveWorkdir(args.workdir, cwd);',
@@ -231,7 +225,6 @@ EDITS['runtime/ohos/process/runtime.mjs'] += (
     ('      policy = prepared.policy;', '      policy = prepared.policy;\n      rootPermission = this.#guestOwner?.activateRootGrant(prepared.rootGrant, argv, policy, realpathSync(resolve(spec.cwd)), spec.signal);'),
     ('state.guestContext = { argv: [name, ...argv.slice(1)], cwd, policy, env,', 'state.guestContext = { argv: [name, ...argv.slice(1)], cwd, policy, rootPermission, env,'),
 )
-# Both metadata reads use the same Session-root mapping; lstat still refuses final symlinks.
 EDITS['node_modules/@deepseek-ai/dsh-tool-present/lib/index.js'] = (
     ('\t\t\tconst options = {\n\t\t\t\tcwd,\n\t\t\t\tsignal: exec.signal',
      '\t\t\tconst options = {\n\t\t\t\tcwd,\n'
@@ -251,7 +244,6 @@ INPUT_GUARDS = {
                                             '    this.clock = new ActiveBudgetClock(bootId, () => this.#updateNativePolling());'),
  'runtime/ohos/lifecycle/index.mjs': ('Object.defineProperty(globalThis, lifecycleSymbol, { value: coordinator, '
                                       'configurable: false, writable: false });',)}
-# The optional editor resolves absolute paths without the ordinary file-tool options.
 EDITS['node_modules/@deepseek-ai/dsh-tool-str-replace-editor/lib/index.js'] = (
     ('async function resolveTarget(ctx, path, signal) {',
      'async function resolveTarget(ctx, path, exec) {'),

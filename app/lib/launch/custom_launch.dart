@@ -1,7 +1,3 @@
-// 自定义启动画面：用户选的图片、动图或短视频，怎么摆，铺什么底色。文件在
-// App 私有目录（`<support>/launch/`），设置存在 shared_preferences 的
-// `launch_custom`（一条 JSON：启动时和语言一起读出来，首帧就知道要不要用）。
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -10,16 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../runtime/container_paths.dart';
 
-/// What the file is.
 enum LaunchMediaKind {
-  /// PNG, JPEG or a still WebP.
   image,
 
-  /// GIF or animated WebP: played once.
   animation,
 
-  /// A clip (MP4 / WebM, at most [CustomLaunch.maxVideoBytes]): played once, whole, with its sound
-  /// if it has one and [CustomLaunch.sound] is on.
   video;
 
   static LaunchMediaKind? byName(Object? name) {
@@ -30,21 +21,15 @@ enum LaunchMediaKind {
   }
 }
 
-/// How the picture sits on the screen.
 enum LaunchFit {
-  /// Covers the whole screen, cropped at the edges.
   fill,
 
-  /// All of it, centred, on the background colour.
   center,
 }
 
-/// The colour around (and under) the picture.
 enum LaunchBackdrop {
-  /// The launch window's own page colour, light or dark with the system.
   auto,
 
-  /// The colour along the picture's edges, so a centred picture blends into it.
   edge,
   white,
   black;
@@ -57,7 +42,6 @@ enum LaunchBackdrop {
   }
 }
 
-/// The user's launch screen.
 class CustomLaunch {
   const CustomLaunch({
     required this.kind,
@@ -78,62 +62,45 @@ class CustomLaunch {
     this.sound = true,
   });
 
-  /// Pictures and animations over this are refused.
   static const maxImageBytes = 8 * 1024 * 1024;
 
-  /// Clips over this are refused (the system picker's budget for a launch screen, too).
   static const maxVideoBytes = 30 * 1024 * 1024;
 
-  /// The closest a [LaunchFit.fill] picture zooms in: a fifth of it across the screen.
   static const maxZoom = 5.0;
 
   static const prefsKey = 'launch_custom';
 
   final LaunchMediaKind kind;
 
-  /// The copy in the app's own storage.
   final String path;
 
-  /// The first frame of a clip, a still shown until the clip is playing.
   final String? poster;
 
-  /// Pixel size of the picture (a clip's frame).
   final int width;
   final int height;
 
   final LaunchFit fit;
   final LaunchBackdrop backdrop;
 
-  /// The edge colour, ARGB ([LaunchBackdrop.edge]); null when it couldn't be read.
   final int? edge;
 
-  /// 1: the picture just covers the screen ([LaunchFit.fill]); up to [maxZoom].
   final double zoom;
 
-  /// Where the screen sits in the picture ([LaunchFit.fill]), -1 (left / top edge) to 1, like an
-  /// [Alignment].
   final double alignX;
   final double alignY;
 
-  /// In use. Off: the default launch screen, with this one kept to switch back to.
   final bool on;
 
-  /// The file's size, as copied in.
   final int? bytes;
 
-  /// A clip's length (it plays to its end; this only tells a stalled player from a long clip).
   final int? durationMs;
 
-  /// A clip with a sound track, as read on import.
   final bool audio;
 
-  /// Its sound plays (with the ringer on: silent and vibrate keep it quiet). Off: silent.
   final bool sound;
 
-  /// A clip with sound to play or not: the setting's switch shows for it.
   bool get hasSound => kind == LaunchMediaKind.video && audio;
 
-  /// The colour to lay under the picture, [dark] being the system's mode.
   Color background({required bool dark}) => switch (backdrop) {
     LaunchBackdrop.white => const Color(0xFFFFFFFF),
     LaunchBackdrop.black => const Color(0xFF000000),
@@ -219,7 +186,6 @@ class CustomLaunch {
     );
   }
 
-  /// The stored launch screen (in use or not), or null (none, unreadable, or its file is gone).
   static Future<CustomLaunch?> load([SharedPreferences? prefs]) async {
     try {
       final store = prefs ?? await SharedPreferences.getInstance();
@@ -240,7 +206,6 @@ class CustomLaunch {
           try {
             await store.setString(prefsKey, saved);
           } catch (_) {
-            // A migrated in-memory value remains usable if preferences cannot be written.
           }
         }
       }
@@ -304,17 +269,12 @@ class CustomLaunch {
   );
 }
 
-/// The Android launch window's colours (res/values{,-night}/colors.xml `launch_background_*`)
-/// and the wordmark's ink on them. Fixed like the window itself: a palette or theme chosen in
-/// the app doesn't reach the system's launch window. test/launch/launch_colors_test.dart reads
-/// colors.xml to keep them equal.
 abstract final class LaunchColors {
   static const mistTop = Color(0xFFEBF1FE);
   static const mistBottom = Color(0xFFF6F7FC);
   static const nightTop = Color(0xFF1D222C);
   static const nightBottom = Color(0xFF1B1C23);
 
-  /// The wordmark: the default palette's main text on each.
   static const ink = Color(0xFF1E232E);
   static const paper = Color(0xFFE6E9F0);
 }

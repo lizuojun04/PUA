@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Standalone macOS contract test for production Swift state/channel/installer.
-# Optional argument: the already downloaded, pinned Alpine rootfs archive.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/dsh-guest-channel.XXXXXX")

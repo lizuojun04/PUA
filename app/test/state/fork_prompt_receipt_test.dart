@@ -180,14 +180,14 @@ void main() {
     final result = h.wait();
     final events = h.client.events;
     events.add(_snapshot([_prompt(0)], session: 'other'));
-    events.add(SessionLogEvent.fromJson(_prompt(1))); // No baseline for this fork yet.
+    events.add(SessionLogEvent.fromJson(_prompt(1)));
     final stale = _snapshot([_prompt(1)]);
     events.add(stale.withEvents(stale.events, followEpoch: SessionFollowEpoch()..retire()));
     events.add(_snapshot([_prompt(2, request: 'same-content')]));
     events.add(SessionLogEvent.fromJson(_prompt(3, kind: 'schedule')));
     events.add(SessionLogEvent.fromJson(_prompt(4, withPrincipal: true)));
     events.add(SessionSyncEvent(SessionFollowEpoch()));
-    events.add(SessionLogEvent.fromJson(_prompt(5))); // Gap recovery needs another snapshot.
+    events.add(SessionLogEvent.fromJson(_prompt(5)));
     events.add(_snapshot([_prompt(6, request: 'later-request')]));
     events.add(SessionLogEvent.fromJson(_prompt(7)));
     expect(await result, 7);

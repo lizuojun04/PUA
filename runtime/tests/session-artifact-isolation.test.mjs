@@ -87,7 +87,6 @@ for (const compression of ['none', 'zstd']) {
     assert.deepEqual(await tree(f.store), before);
     await assert.rejects(ctx.sessionPersistence.stat('good'), error =>
       error instanceof f.errors.SessionFormatUnsupportedError && /flat-file layout/.test(error.message));
-    // Explicit fixture repair after the non-mutating checks must permit the old strict retry.
     await fs.unlink(flat);
     assert.equal((await ctx.sessionPersistence.stat('good')).header.id, 'good');
   });

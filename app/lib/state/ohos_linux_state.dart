@@ -8,13 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../runtime/ohos_linux_runtime.dart';
 import '../secrets/secure_storage.dart';
 
-/// The in-app Linux on HarmonyOS: the switch, its install progress and the
-/// proxy its jobs use.
-///
-/// The engine forgets both the switch and the proxy every time it restarts, so
-/// the app keeps the user's choice and hands it back once the engine runs
-/// again ([restore]). The proxy can carry a password, so it lives in secure
-/// storage, never SharedPreferences.
 class OhosLinuxView {
   const OhosLinuxView({this.snapshot, this.error, this.busy = false, this.proxy = const OhosLinuxProxyConfiguration.inherit()});
 
@@ -25,7 +18,6 @@ class OhosLinuxView {
 
   OhosLinuxState get state => snapshot?.state ?? OhosLinuxState.unknown;
 
-  /// Installing, switching off or stopping: worth asking again shortly.
   bool get moving => const {OhosLinuxState.installing, OhosLinuxState.disabling, OhosLinuxState.stopping}.contains(state);
 
   OhosLinuxView copyWith({OhosLinuxSnapshot? snapshot, Object? error, bool clearError = false, bool? busy, OhosLinuxProxyConfiguration? proxy}) =>
@@ -37,12 +29,10 @@ class OhosLinuxView {
       );
 }
 
-/// [OhosLinuxController.reinstall] did not go through; [code] is the engine's.
 class OhosLinuxReinstallFailure implements Exception {
   const OhosLinuxReinstallFailure(this.code);
   final String code;
 
-  /// Linux created a VM in this app process, which may still hold the data.
   bool get needsRestart => code == 'ERR_OHOS_LINUX_RESTART_REQUIRED';
 
   @override
@@ -82,11 +72,8 @@ class OhosLinuxController extends Notifier<OhosLinuxView> {
     }
   }
 
-  /// Asks the engine where Linux stands; keeps asking while it is on the move.
   Future<void> refresh() => _run(_runtime.getStatus);
 
-  /// The switch. Turning on applies the saved proxy first, so the first job
-  /// already uses it.
   Future<void> setEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(wantedKey, enabled);
@@ -94,9 +81,6 @@ class OhosLinuxController extends Notifier<OhosLinuxView> {
     await _run(() => _runtime.setEnabled(enabled));
   }
 
-  /// 重新安装 Linux, after the page's confirmation: everything inside Linux
-  /// goes, the switch stays off and the next switch-on installs afresh. It
-  /// never switches Linux on, even when the user's saved wish is on.
   Future<void> reinstall() => _run(() async {
     try {
       await _runtime.discardRetained();
@@ -106,7 +90,6 @@ class OhosLinuxController extends Notifier<OhosLinuxView> {
     return _runtime.getStatus();
   });
 
-  /// Saves the proxy and gives it to the engine now.
   Future<void> setProxy(OhosLinuxProxyConfiguration proxy) async {
     final secrets = ref.read(ohosLinuxSecretsProvider);
     if (proxy.mode == OhosLinuxProxyMode.inherit) {
@@ -118,8 +101,6 @@ class OhosLinuxController extends Notifier<OhosLinuxView> {
     await _run(() => _runtime.setProxy(proxy));
   }
 
-  /// The engine is running again: give back the proxy and, if the user left
-  /// Linux on, switch it back on (a retained install resumes in seconds).
   Future<void> restore() async {
     final proxy = await _readProxy();
     if (!ref.mounted) return;

@@ -4,8 +4,6 @@ import 'json_copy.dart';
 
 import 'regex_library.dart';
 
-/// A normalization is an explicit change to a known field. Warnings preserve
-/// the data but describe an unsupported or inactive feature; errors reject it.
 enum TavernPresetIssueSeverity { normalized, warning, error }
 
 final class TavernPresetIssue {
@@ -32,8 +30,6 @@ final class TavernPresetIssue {
   };
 }
 
-/// Import is all-or-nothing. Diagnostics do not contain the original document
-/// or connection credentials; callers may display each affected JSON path.
 final class TavernPresetImportError implements Exception {
   TavernPresetImportError(Iterable<TavernPresetIssue> issues) : issues = List<TavernPresetIssue>.unmodifiable(issues);
 
@@ -60,8 +56,6 @@ class TavernPresetSummary {
   final bool hasEnvelope;
 }
 
-/// The source text is the exact imported String, including any BOM/whitespace.
-/// It stays unchanged when the editable [raw] document is updated.
 final class TavernPreset extends TavernPresetSummary {
   TavernPreset({
     required super.id,
@@ -101,8 +95,6 @@ final class TavernPresetImportResult {
 
 Map<String, Object?> _copy(Map<String, Object?> value) => copyJsonObject(value);
 
-/// Preset mutations share invocation order. Consecutive numeric edits can share
-/// one write until it begins or a different mutation reserves the next slot.
 class TavernPresetWriteQueue {
   Future<void> _tail = Future.value();
   ({Map<String, num> fields, Future<void> done})? _collecting;

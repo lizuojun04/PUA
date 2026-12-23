@@ -1,8 +1,3 @@
-// Wallpaper surface harmonization: DshSurfaces.hasWallpaper, WallpaperBackdrop injection
-// (with and without text guard, respecting theme-pack cardFill), translucent inline code /
-// table headers / code wells / diff / image placeholders, soft card-embedded inputs,
-// plugin code block DrawnCheck gating, and >= 4.5:1 contrast on light & dark wallpapers.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -260,7 +255,6 @@ void main() {
           final colors = theme.colorScheme;
           final dsh = theme.extension<DshColors>()!;
 
-          // Worst-case baked wallpaper pixel channel matching look.bound.
           Color worstBg() {
             var lo = 0.0;
             var hi = 1.0;
@@ -470,7 +464,6 @@ void main() {
                   as ShapeDecoration;
           expect(wpDiffBox.color, dsh.codeWellBg.withValues(alpha: 0.72));
 
-          // ApprovalCard._CommandWell uses recessed well onSurface @ 0.045.
           final approvalWell = tester
               .widgetList<DecoratedBox>(
                 find.descendant(of: find.byType(ApprovalCard), matching: find.byType(DecoratedBox)),
@@ -482,7 +475,6 @@ void main() {
               );
           expect(approvalWell, isNotEmpty);
 
-          // ToolImageStrip overflow badge uses translucent codeWellHeader.
           final stripWell = tester
               .widgetList<DecoratedBox>(
                 find.descendant(of: find.byType(ToolImageStrip), matching: find.byType(DecoratedBox)),
@@ -621,7 +613,6 @@ void main() {
         final dsh = DshColors.of(ctx);
         Rect px(Rect r) => Rect.fromLTRB(r.left * 2, r.top * 2, r.right * 2, r.bottom * 2);
 
-        // Card background strip inside the top card padding above the title text.
         final cardRect = tester.getRect(find.byType(DshUiCard));
         final titleRect = tester.getRect(find.text('先从哪块动起？'));
         final cardStrip = Rect.fromLTRB(cardRect.left + 20, cardRect.top + 4, cardRect.right - 20, titleRect.top - 2);
@@ -629,7 +620,6 @@ void main() {
         expect(cardStrip.height, greaterThan(4), reason: 'card sample strip must be non-empty');
         expect(screen.worstContrast(colors.onSurface, px(cardStrip)), greaterThanOrEqualTo(4.5), reason: 'card title');
 
-        // FreeTextField interior strip (right side away from hint text).
         final fieldRect = tester.getRect(find.byKey(const ValueKey('dsh-ui-freetext')));
         final fieldStrip = Rect.fromLTRB(
           fieldRect.right - 48,
@@ -639,7 +629,6 @@ void main() {
         );
         expect(screen.worstContrast(colors.onSurface, px(fieldStrip)), greaterThanOrEqualTo(4.5), reason: 'freetext');
 
-        // CodeBlock interior strip (empty well to the right of the code line).
         final codeRect = tester.getRect(find.byType(CodeBlock));
         final codeStrip = Rect.fromLTRB(
           codeRect.right - 56,

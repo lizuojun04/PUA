@@ -63,7 +63,6 @@ impl Resume {
 
 pub fn title(item: &Value, status: &str, resuming: Option<&Resume>) -> (String, Color) {
     let (icon, color) = if let Some(opening) = resuming.filter(|r| r.matches(&item["value"])) {
-        // Nerd Fonts extra-progress_spinner_1 through _6 occupy one cell each.
         let frames = [
             "\u{ee06}", "\u{ee07}", "\u{ee08}", "\u{ee09}", "\u{ee0a}", "\u{ee0b}",
         ];

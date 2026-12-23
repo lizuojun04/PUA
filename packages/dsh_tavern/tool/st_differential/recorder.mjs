@@ -1,4 +1,3 @@
-// Local synthetic-fixture recorder. No provider calls or external dependencies.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -38,9 +37,6 @@ export async function createRecorder({ outputDirectory, fixtures = [], port = 19
       response.end();
       return;
     }
-    // Node gives an origin-form request-target. ST's native DeepSeek backend
-    // sends //chat/completions after normalizing its proxy root with new URL.
-    // Keep both slashes in the path instead of treating them as an authority.
     const url = new URL(`http://127.0.0.1${request.url}`);
     if (request.method === 'GET' && url.pathname === '/health') {
       reply(response, 200, { recorder: 'dsh-tavern', expectedStCommit, fixtureCount: byId.size, activeId,
@@ -99,14 +95,12 @@ export async function createRecorder({ outputDirectory, fixtures = [], port = 19
     const directory = path.join(outputDirectory, id);
     await fs.mkdir(directory, { recursive: true });
     const prefix = path.join(directory, String(attempt).padStart(3, '0'));
-    // Refuse to overwrite an earlier capture. Start a new output directory for a rerun.
     await fs.writeFile(`${prefix}.request.raw.json`, raw, { flag: 'wx' });
     await fs.writeFile(`${prefix}.request.json`, JSON.stringify(body, null, 2) + '\n', { flag: 'wx' });
     await fs.writeFile(`${prefix}.meta.json`, JSON.stringify({ fixture: id, attempt,
       capturedAt: new Date().toISOString(), path: url.pathname, byteLength: raw.length,
       nodeVersion: process.version, expectedStCommit }, null, 2) + '\n', { flag: 'wx' });
     counts.set(id, (counts.get(id) ?? 0) + 1);
-    // Authorization and all other headers are intentionally outside the recording contract.
     log(`RECORDED ${id} #${attempt} ${raw.length} bytes`);
     const model = typeof body.model === 'string' ? body.model : 'fixture';
     if (body.stream === true) {
@@ -138,7 +132,6 @@ export async function createRecorder({ outputDirectory, fixtures = [], port = 19
 }
 
 function usage() {
-  // Synthetic completion metadata, never an assertion about provider tokenization.
   return { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, prompt_cache_hit_tokens: 0 };
 }
 

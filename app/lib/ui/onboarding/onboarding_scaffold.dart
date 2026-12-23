@@ -5,9 +5,6 @@ import '../../l10n/l10n.dart';
 import '../theme/theme.dart';
 import 'setup_progress.dart';
 
-/// Where a first-run page sits in the flow; [OnboardingScaffold] draws it as a
-/// thin step bar in the top row. Provided by `OnboardingFlow`; absent when a
-/// page is opened on its own (API key from settings).
 class OnboardingProgress extends InheritedWidget {
   const OnboardingProgress({
     super.key,
@@ -19,19 +16,13 @@ class OnboardingProgress extends InheritedWidget {
     required super.child,
   });
 
-  /// 1-based step shown as current.
   final int step;
   final int steps;
 
-  /// When this step began. The current segment fills in only on a page built
-  /// right then, not again when a step swaps its own inner pages.
   final DateTime? since;
 
-  /// The runtime unpacks beside this step (first run on this phone): the
-  /// scaffold keeps it in view with a [SetupProgressCapsule].
   final bool runtime;
 
-  /// The way to a remote host when the unpack fails.
   final VoidCallback? onRemote;
 
   static OnboardingProgress? maybeOf(BuildContext context) =>
@@ -45,28 +36,15 @@ class OnboardingProgress extends InheritedWidget {
       onRemote != oldWidget.onRemote;
 }
 
-/// Shared frame for the first-run pages: backdrop, safe area, a 440dp reading column
-/// centred on tablets, and a column that fills the screen but scrolls when the
-/// keyboard (or a large font scale) needs more room.
-///
-/// A fixed 56dp top row holds an optional back button 12 in from the left and,
-/// inside the flow, the step bar centred on the screen. While the runtime
-/// unpacks beside the step ([OnboardingProgress.runtime]) a fixed bottom row
-/// holds its capsule, centred; the row keeps its height whether the capsule
-/// shows or not, and steps aside for the keyboard.
 class OnboardingScaffold extends StatelessWidget {
   const OnboardingScaffold({super.key, required this.children, this.leading, this.showRuntime = true});
 
-  /// Laid out in a full-height column; use [Spacer]s to distribute space.
   final List<Widget> children;
 
-  /// Optional widget pinned at the top-left (the back button).
   final Widget? leading;
 
-  /// False on a page that shows the unpack itself (a big halo): no capsule.
   final bool showRuntime;
 
-  /// Space under the capsule, above the bottom safe area.
   static const capsuleBottom = 12.0;
 
   @override
@@ -80,16 +58,11 @@ class OnboardingScaffold extends StatelessWidget {
         child: Scaffold(
           backgroundColor: Colors.transparent,
           body: SafeArea(
-            // Width is capped *outside* IntrinsicHeight: intrinsic heights are
-            // measured at the incoming width, and measuring wrapped text at the
-            // full tablet width would under-estimate the column and overflow.
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Column(
                   children: [
-                    // Fixed above the scrolling content, like a page's top bar:
-                    // the back key 12 in, the step bar centred on the screen.
                     SizedBox(
                       height: 56,
                       width: double.infinity,
@@ -140,15 +113,12 @@ class OnboardingScaffold extends StatelessWidget {
   }
 }
 
-/// Thin segmented bar: one segment per step, done ones filled, the current one
-/// filling in as the page arrives, the rest a quiet track.
 class OnboardingStepBar extends StatelessWidget {
   const OnboardingStepBar({super.key, required this.step, required this.steps, this.animate = true});
 
   final int step;
   final int steps;
 
-  /// Fill the current segment in (true) or show it already full.
   final bool animate;
 
   static const width = 120.0;
@@ -205,9 +175,6 @@ class OnboardingStepBar extends StatelessWidget {
   }
 }
 
-/// Cross-fade between first-run pages with a short horizontal drift: forward,
-/// the new page comes from the right and the old one leaves left; back, the
-/// other way. Each child needs its own key.
 class OnboardingSwitcher extends StatelessWidget {
   const OnboardingSwitcher({super.key, required this.child, this.forward = true});
 
@@ -224,7 +191,6 @@ class OnboardingSwitcher extends StatelessWidget {
       switchInCurve: AppMotion.enter,
       switchOutCurve: AppMotion.exit,
       transitionBuilder: (child, animation) {
-        // The outgoing page's animation runs 1 → 0, so "from" is where it goes.
         final incoming = child.key == current;
         final from = (incoming == forward ? 1 : -1) * _drift;
         return AnimatedBuilder(
@@ -241,7 +207,6 @@ class OnboardingSwitcher extends StatelessWidget {
   }
 }
 
-/// Top of a first-run form step: a soft icon tile, the title, one short line.
 class OnboardingHeader extends StatelessWidget {
   const OnboardingHeader({
     super.key,
@@ -287,14 +252,12 @@ class OnboardingHeader extends StatelessWidget {
   }
 }
 
-/// One plain fact on a first-run step: a 20dp line icon and a short line.
 class OnboardingFact extends StatelessWidget {
   const OnboardingFact({super.key, required this.icon, required this.text, this.color});
 
   final IconData icon;
   final String text;
 
-  /// Icon and text in one colour (a warning); null: the usual pair.
   final Color? color;
 
   @override

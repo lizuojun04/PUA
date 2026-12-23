@@ -1,5 +1,3 @@
-/// Explicit, Host-scoped automatic recall. No polling, binding, retries, or
-/// memory-to-message fallback happens without the caller choosing that action.
 library;
 
 import 'dart:convert';
@@ -17,9 +15,6 @@ const _maxBytes = 16 * 1024;
 const _maxSafe = 9007199254740991;
 final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
 
-/// Use one consumer id per client owner and a fresh operation id per explicit
-/// action. Keep an operation id when reconciling an uncertain result; do not
-/// manufacture a new id to silently replay a possibly accepted action.
 String newCompanionRecallId() => uuidV4();
 
 class CompanionRecallCapabilities {
@@ -43,7 +38,6 @@ class CompanionRecallCapabilities {
 
 enum CompanionRecallStatus { ready, retired, unavailable }
 
-/// This envelope contains identity and status only, never memory text.
 class CompanionRecallBinding {
   const CompanionRecallBinding._({
     required this.bindingId,
@@ -71,8 +65,6 @@ class CompanionRecallBinding {
 }
 
 extension CompanionRecallApi on DshClient {
-  /// Null means a relay or an older bridge's unclaimed route. Supported=false
-  /// is an explicit capability result, not permission to inject a fallback.
   Future<CompanionRecallCapabilities?> readCompanionRecallCapabilities({
     Duration timeout = const Duration(seconds: 8),
   }) async {
@@ -111,9 +103,6 @@ extension CompanionRecallApi on DshClient {
     );
   }
 
-  /// Call only after explicit consent for this Host and a clean full session.
-  /// [consent] must be [companionRecallSelector]; the string is a protocol
-  /// declaration, not evidence of a real UI click. No automatic retry or takeover.
   Future<CompanionRecallBinding> bindCompanionRecall(
     CompanionRecallCapabilities host, {
     required String operationId,
@@ -153,12 +142,9 @@ extension CompanionRecallApi on DshClient {
         (binding.isReady && binding.memoryRevision != expectedMemoryRevision)) {
       throw const DshProtocolException('recall bind returned a different target');
     }
-    // An idempotent replay can return retired; never promote it back to ready.
     return binding;
   }
 
-  /// Fetch with fresh Host capabilities after a new connection. Foreground
-  /// polling and presentation-generation checks belong to the App owner.
   Future<CompanionRecallBinding> readCompanionRecallBinding(
     CompanionRecallCapabilities host,
     String bindingId, {
@@ -179,10 +165,6 @@ extension CompanionRecallApi on DshClient {
     return binding;
   }
 
-  /// Explicitly retires a binding, including one reported busy by another
-  /// client. It does not delete memories or approve/cancel unrelated tasks.
-  /// This remains available when supported=false; revocation must not depend
-  /// on the currently selected provider being certifiable.
   Future<CompanionRecallBinding> revokeCompanionRecall(
     CompanionRecallCapabilities host, {
     required String operationId,

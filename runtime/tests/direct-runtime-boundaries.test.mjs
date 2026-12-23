@@ -1,4 +1,3 @@
-// Exercise the published providers; createPaths is the adapter shipped by PUA.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, symlink, rm, readFile } from 'node:fs/promises';
@@ -31,7 +30,6 @@ async function harness(t, { direct = true, sessions = false, mounts = false } = 
   const work = join(rootfs, 'work');
   const storage = join(root, 'mounted-storage');
   await Promise.all([mkdir(work, { recursive: true }), mkdir(storage), mkdir(join(rootfs, 'root/.l2s'), { recursive: true })]);
-  // PhoneStorage.binds supplies both the friendly alias and an identity mount.
   const paths = createPaths(rootfs, mounts ? [{ guest: '/storage', host: storage }, { guest: storage, host: storage }] : []);
   const previous = globalThis[directKey];
   if (direct) globalThis[directKey] = paths;
@@ -277,7 +275,6 @@ test('project skill discovery starts in the Direct project checkout', async (t) 
 test('skill home configuration expands tilde before Direct path mapping', async (t) => {
   const { ctx, rootfs } = await harness(t);
   const previousHome = process.env.HOME;
-  // DirectLaunch already maps HOME into the physical rootfs.
   process.env.HOME = join(rootfs, 'root');
   try {
     for (const [home, name] of [['chosen-dsh', 'dsh-home-skill'], ['chosen-agents', 'agents-home-skill']]) {

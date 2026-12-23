@@ -1,5 +1,3 @@
-// Cancellation targets and the new-input fence at the bridge. No real agent process or network.
-//   node --test runtime/tests/agent-host-cancel.test.mjs
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -235,13 +233,13 @@ test('cancellation inherits ambiguity created before its target was reserved', a
     const target = f.begin(1), reply = f.hold();
     const cancelled = f.hub.cancel(f.key, 'user', target);
     await tick();
-    f.end(1); // This may be the first start's end, not the cancelled target's.
+    f.end(1);
     reply.resolve({ outcome: 'confirmed', stillQueued: [] });
     assert.deepEqual((await cancelled).target, target);
     assert.equal((await f.submit()).dropped, true);
     assert.equal(f.session.submitted.length, 0);
     assert.equal(f.snapshot().activeTurn.turnToken, target.turnToken);
-    f.end(1); // Counting indistinguishable ends is not a target identity proof.
+    f.end(1);
     assert.equal((await f.submit()).dropped, true);
     assert.equal(f.snapshot().events.filter(event => event.type === 'turn.end').length, 2);
   } finally { await f.cleanup(); }
@@ -255,7 +253,7 @@ test('overlapping-number ambiguity survives moving the active pointer to a diffe
     await tick();
     f.begin(1);
     const current = f.begin(2);
-    f.end(1); // Could belong to either of the two starts numbered 1.
+    f.end(1);
     reply.resolve({ outcome: 'confirmed', stillQueued: [] });
     assert.deepEqual((await cancelled).target, target);
     assert.equal((await f.submit()).dropped, true);

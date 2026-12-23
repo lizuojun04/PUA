@@ -84,7 +84,6 @@ class PhoneSkillKnowledgeStoreTest {
         val permissions = Files.getPosixFilePermissions(path)
         try {
             Files.setPosixFilePermissions(path, setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE))
-            // An identical fact set needs no write, even while the directory cannot publish.
             store().rememberKnowledge(mapOf(pkg to listOf(first, first)))
             assertThrows(IOException::class.java) { store().rememberKnowledge(mapOf(pkg to listOf(second))) }
             assertArrayEquals(original, file.readBytes())

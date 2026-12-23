@@ -1,7 +1,3 @@
-// How an engine settings field reads: which control a schemastery node gets,
-// its Chinese label, units, value text and client-side validation. Pure (no
-// widgets) so the form engine's decisions are unit-tested on their own.
-
 import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart' show LocalizedText;
@@ -10,49 +6,33 @@ import '../../l10n/l10n.dart';
 import '../engine_settings_state.dart';
 import '../format_units.dart' show formatTokens;
 
-/// The control a field gets.
 enum FieldKind {
-  /// boolean → switch.
   toggle,
 
-  /// Fixed tuple positions or boolean arrays.
   sequence,
 
-  /// Unconstrained JSON value.
   jsonValue,
 
-  /// union of constants → segmented capsule (≤ 3) or a picker sheet.
   choice,
 
-  /// number → stepper / slider sheet with units.
   number,
 
-  /// Named numeric bit mask → multiple selection.
   bitset,
 
-  /// string → text sheet.
   text,
 
-  /// `role('secret')` string → masked field, saved through credentials.
   secret,
 
-  /// array of strings / numbers / constants → item list sheet.
   list,
 
-  /// array of objects → item list whose items open a small form.
   objectList,
 
-  /// dict of strings / numbers / booleans → key-value sheet.
   dict,
 
-  /// object → its own group of fields.
   group,
 
-  /// Anything else (union of objects, tuples, `any`, collections holding
-  /// secrets, objects with no declared fields): shown, not edited.
   readOnly,
 
-  /// Hidden, `role('credential-ref')` plumbing, or constant markers.
   hidden,
 }
 
@@ -74,12 +54,8 @@ bool _containsSecret(SchemaNode source, [Set<SchemaNode>? ancestors]) {
   ].any((child) => _containsSecret(child, next));
 }
 
-/// The node a field's control edits: what wrappers resolve to, the string
-/// input of a built-in date() / regExp(), and the value of an optional field
-/// ([schemaValueOf]). The field's default and description stay on [source].
 SchemaNode valueNodeOf(SchemaNode source) => textInputNodeOf(schemaValueOf(source));
 
-/// The control for [node].
 FieldKind kindOf(SchemaNode node) {
   final effective = node.effective;
   if (effective.meta.hidden || node.meta.hidden || effective.isCredentialRef) return FieldKind.hidden;
@@ -114,12 +90,9 @@ FieldKind kindOf(SchemaNode node) {
       return n.fields == null ? FieldKind.readOnly : FieldKind.group;
     case 'array':
       final inner = n.inner;
-      // Item editors show and write values in the clear; the Host never
-      // returns a secret and refuses writes over one.
       if (inner == null || _containsSecret(inner)) return FieldKind.readOnly;
       if (inner.effective.type == 'boolean') return FieldKind.sequence;
       if (_primitive(inner)) return FieldKind.list;
-      // `array(object({}))` declares nothing to fill in: its items are opaque.
       if (inner.fields?.isNotEmpty ?? false) return FieldKind.objectList;
       return FieldKind.readOnly;
     case 'dict':
@@ -131,23 +104,18 @@ FieldKind kindOf(SchemaNode node) {
   return FieldKind.readOnly;
 }
 
-// ── Units ────────────────────────────────────────────────────────────────────
 
-/// How a number is shown and typed.
 enum FieldUnit {
   plain,
 
-  /// Stored in milliseconds, typed in seconds.
   milliseconds,
   seconds,
   bytes,
   tokens,
 
-  /// 0–1, shown as a percentage.
   ratio,
 }
 
-/// A unit guessed from the key (`timeoutMs`, `maxOutputBytes`) or the role.
 FieldUnit unitFor(String key, SchemaNode node) {
   final meta = node.effective.meta;
   if (meta.role == 'slider' && meta.max == 1 && (meta.min ?? 0) == 0) return FieldUnit.ratio;
@@ -158,7 +126,6 @@ FieldUnit unitFor(String key, SchemaNode node) {
   return FieldUnit.plain;
 }
 
-/// The unit typed into the number sheet.
 String? editUnitLabel(FieldUnit unit) => switch (unit) {
   FieldUnit.milliseconds || FieldUnit.seconds => appL10n.engineFieldSecondsUnit,
   FieldUnit.bytes => appL10n.engineFieldBytesUnit,
@@ -166,14 +133,12 @@ String? editUnitLabel(FieldUnit unit) => switch (unit) {
   _ => null,
 };
 
-/// Stored value → the number typed in the sheet.
 num toEditValue(num stored, FieldUnit unit) => switch (unit) {
   FieldUnit.milliseconds => stored / 1000,
   FieldUnit.ratio => stored * 100,
   _ => stored,
 };
 
-/// Typed number → stored value.
 num fromEditValue(num typed, FieldUnit unit) => switch (unit) {
   FieldUnit.milliseconds => _roundedMilliseconds(typed),
   FieldUnit.ratio => typed / 100,
@@ -185,7 +150,6 @@ num _roundedMilliseconds(num typed) {
   return scaled.isFinite ? scaled.roundToDouble() : scaled;
 }
 
-/// Step of the stepper in typed units.
 num editStep(SchemaMeta meta, FieldUnit unit) {
   return switch (unit) {
     FieldUnit.milliseconds => 1,
@@ -202,7 +166,6 @@ String _trim(num n, {int digits = 3}) {
   return text;
 }
 
-/// `65536` → `64 KB`, `67108864` → `64 MB`, `64000` → `64 KB`.
 String formatBytes(num bytes) {
   final b = bytes.round();
   const gib = 1024 * 1024 * 1024;
@@ -217,17 +180,14 @@ String formatBytes(num bytes) {
   return appL10n.engineFieldByteCount(b);
 }
 
-/// `60000` ms → `60 秒`, `90` s → `1.5 分钟`, `3600` s → `1 小时`.
 String formatSeconds(num seconds) {
   if (seconds >= 3600 && seconds % 3600 == 0) return appL10n.engineFieldHours(_trim(seconds / 3600));
   if (seconds >= 60 && seconds % 60 == 0) return appL10n.engineFieldMinutes(_trim(seconds / 60));
   return appL10n.engineFieldSeconds(_trim(seconds));
 }
 
-/// `256000` → `256K`, `262144` → `256K`, `1000000` → `1M`.
 String formatTokenCount(num value) => formatTokens(value.round());
 
-/// A stored number in words.
 String formatNumber(num value, FieldUnit unit) => switch (unit) {
   FieldUnit.milliseconds => value < 1000 ? appL10n.engineFieldMilliseconds(_trim(value)) : formatSeconds(value / 1000),
   FieldUnit.seconds => formatSeconds(value),
@@ -237,10 +197,7 @@ String formatNumber(num value, FieldUnit unit) => switch (unit) {
   FieldUnit.plain => _trim(value),
 };
 
-// ── Bounds and validation ────────────────────────────────────────────────────
 
-/// A bound worth showing: schemastery spells "no limit" as
-/// `Number.MAX_SAFE_INTEGER` and "above zero" as `Number.MIN_VALUE`.
 num? meaningfulMax(SchemaMeta meta) => meta.max == null || meta.max! >= 9e15 ? null : meta.max;
 
 num? meaningfulMin(SchemaMeta meta) => meta.min == null || meta.min! <= -9e15 ? null : meta.min;
@@ -251,7 +208,6 @@ bool isInteger(SchemaMeta meta) =>
     meta.step == meta.step!.roundToDouble() &&
     (meta.min ?? 0) == (meta.min ?? 0).roundToDouble();
 
-/// `1–50`, `≥ 1`, `≤ 10`; null without bounds. In typed units.
 String? rangeText(SchemaMeta meta, FieldUnit unit) {
   final min = meaningfulMin(meta);
   final max = meaningfulMax(meta);
@@ -271,9 +227,6 @@ String _numberRangeError(num min, num max, FieldUnit unit) {
   return appL10n.engineFieldEnterBoundedRange(_trim(toEditValue(min, unit)), upper);
 }
 
-// Match schemastery 3.18.5's decimalShift/isMultipleOf, including its strict
-// floating-point remainder for exponential steps. Dividing by a tiny step
-// can overflow; a tolerance on the quotient also admits values it rejects.
 num _decimalShift(num value, int digits) {
   final text = value.toString();
   if (text.contains('e') || !text.contains('.')) return value * math.pow(10, digits);
@@ -293,7 +246,6 @@ bool _schemaMultiple(num value, num min, num step) {
   return distance % _decimalShift(step, digits) == 0;
 }
 
-/// Why a typed number (in typed units) is refused; null when it is fine.
 String? validateNumber(String text, SchemaMeta meta, FieldUnit unit) {
   final trimmed = text.trim();
   if (trimmed.isEmpty) return null;
@@ -319,8 +271,6 @@ String? validateNumber(String text, SchemaMeta meta, FieldUnit unit) {
         : appL10n.engineFieldAboveMax(_trim(toEditValue(max, unit)));
   }
   final step = meta.step;
-  // Schemastery checks the stored value, regardless of display units, and
-  // accepts negative steps by taking their absolute value.
   if (step != null && step != 0) {
     final base = min ?? 0;
     if (!_schemaMultiple(stored, base, step)) return appL10n.engineFieldMultiple(_trim(step));
@@ -328,8 +278,6 @@ String? validateNumber(String text, SchemaMeta meta, FieldUnit unit) {
   return null;
 }
 
-/// A JavaScript regular expression in Dart terms; null when it does not
-/// compile here (the engine still checks it).
 RegExp? jsRegExp(String source, String? flags) {
   final f = flags ?? '';
   try {
@@ -345,13 +293,10 @@ RegExp? jsRegExp(String source, String? flags) {
   }
 }
 
-/// Why a typed string is refused; null when it is fine. Empty means "back
-/// to the default" and is always fine.
 String? validateText(String text, SchemaMeta meta, {String? patternMessage}) {
   if (text.isEmpty) return null;
   final min = meaningfulMin(meta);
   final max = meaningfulMax(meta);
-  // JavaScript String.length (used by schemastery) counts UTF-16 units.
   final length = text.length;
   if (min != null && length < min) {
     return min == min.roundToDouble()
@@ -370,12 +315,9 @@ String? validateText(String text, SchemaMeta meta, {String? patternMessage}) {
   return null;
 }
 
-// ── Copy ─────────────────────────────────────────────────────────────────────
 
-/// Counted units whose English labels depend on the value.
 enum FieldCountUnit { layers, items, uses, results }
 
-/// What a page says about one field; the schema fills in the rest.
 class FieldCopy {
   const FieldCopy({
     this.label,
@@ -394,38 +336,26 @@ class FieldCopy {
 
   final String? label;
 
-  /// The row's second line: what it is, ≤ 16 characters.
   final String? hint;
 
-  /// Choice labels in the order offered; when set, only these are offered.
   final Map<Object?, String> choices;
 
-  /// Saved values read as another choice (legacy spellings).
   final Map<Object?, Object?> aliases;
   final FieldUnit? unit;
   final String? placeholder;
 
-  /// What the field means when nothing is stored and the schema has no
-  /// default (the client's own default).
   final Object? fallback;
 
-  /// The field-specific "format" error.
   final String? patternMessage;
 
-  /// One item of a list (「索引源」 → 「地址」).
   final String? itemLabel;
 
-  /// Counted unit of a plain number (「层」「个」「次」).
   final String? suffix;
   final FieldCountUnit? countUnit;
 
-  /// How a stored text reads on its row (`auto` → 「跟随界面语言」).
   final Map<String, String> shown;
 }
 
-/// Built-in date()/regExp() serialize as a union of a JS instance and a
-/// preserving string transform. Edit the declared string input, never run
-/// the serialized JavaScript callback in the app.
 SchemaNode textInputNodeOf(SchemaNode source) {
   final node = source.effective;
   if (node.type != 'union' || node.list.length != 2) return node;
@@ -439,7 +369,6 @@ SchemaNode textInputNodeOf(SchemaNode source) {
       node;
 }
 
-/// A stored number in words, with the field's counted unit.
 String formatFieldNumber(num value, FieldUnit unit, FieldCopy copy) {
   final text = formatNumber(value, unit);
   if (copy.suffix == null || unit != FieldUnit.plain) return text;
@@ -456,7 +385,6 @@ String formatFieldNumber(num value, FieldUnit unit, FieldCopy copy) {
   return '$text ${copy.suffix}';
 }
 
-/// Labels of well-known keys, for plugins whose schemas carry none.
 Map<String, String> get commonKeyLabels => <String, String>{
   'enabled': appL10n.commonEnable,
   'baseURL': appL10n.engineFieldBaseUrl,
@@ -493,7 +421,6 @@ Map<String, String> get commonKeyLabels => <String, String>{
   'proxy': appL10n.engineFieldProxy,
 };
 
-/// Labels of well-known constants.
 Map<Object?, String> get commonValueLabels => <Object?, String>{
   'auto': appL10n.engineFieldAuto,
   'enabled': appL10n.engineFieldEnabled,
@@ -513,7 +440,6 @@ Map<Object?, String> get commonValueLabels => <Object?, String>{
   'detailed': appL10n.engineFieldDetailed,
 };
 
-/// `maxOutputBytes` → `Max output bytes`; `api_key` → `Api key`.
 String humanizeKey(String key) {
   final spaced = key
       .replaceAllMapped(RegExp(r'([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]}')
@@ -533,10 +459,6 @@ String humanizeKey(String key) {
   ].join(' ');
 }
 
-/// A description's Markdown as plain text, for a one-line title or hint:
-/// links keep their text, `**strong**`, `__strong__` and `` `code` `` lose
-/// their marks, and so does a leading heading or list marker. 字段说明 shows
-/// the Markdown itself.
 String plainSchemaText(String text) => text
     .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)\s]*\)'), (m) => m[1]!)
     .replaceAllMapped(RegExp(r'(\*\*|__)(.+?)\1'), (m) => m[2]!)
@@ -544,18 +466,14 @@ String plainSchemaText(String text) => text
     .replaceFirst(RegExp(r'^\s*(#{1,6}|[-*+]|\d+\.)\s+'), '')
     .trim();
 
-/// [text] in the UI language, as plain text (see [LocalizedText.resolve]:
-/// Chinese, then English, then whatever there is).
 String? _plainText(LocalizedText? text) {
   final resolved = text?.resolve(AppLocale.current.languageCode);
   return resolved == null ? null : plainSchemaText(resolved.trim());
 }
 
-/// The description on the field, else on what it wraps or holds.
 String? _plainDescription(SchemaNode node) =>
     _plainText(node.meta.description ?? node.effective.meta.description ?? valueNodeOf(node).meta.description);
 
-/// The longest description that reads as a title.
 const _titleRunes = 18;
 
 final _han = RegExp(r'[\u3400-\u9fff]');
@@ -568,12 +486,6 @@ String _firstSentence(String text) {
   return first.runes.length > 40 ? '${String.fromCharCodes(first.runes.take(39))}…' : first;
 }
 
-/// A long description that opens with a name: Chinese text before an
-/// opening bracket, a colon, a semicolon, a line break or the end of its
-/// first sentence, and the rest that explains it (「兼容接口返回格式（按模型目录；
-/// GPT Image 留空）」 → 「兼容接口返回格式」 / 「按模型目录；GPT Image 留空」).
-/// Null when that text is not 2–18 characters of Chinese: an English clause
-/// seldom reads as a name, and a comma usually ends a condition, not a name.
 ({String title, String rest})? leadingPhrase(String text) {
   // l10n:keep schema punctuation pattern
   final stop = RegExp(r'[（(：；;。！？\n]|:(?!//)').firstMatch(text);
@@ -592,7 +504,6 @@ String _firstSentence(String text) {
   };
   final end = close == null ? -1 : rest.indexOf(close);
   if (end >= 0) {
-    // What the brackets hold, then whatever follows them.
     final inside = rest.substring(0, end).trim();
     final after = trimmed(rest.substring(end + 1));
     // l10n:keep schema punctuation joining a Chinese phrase
@@ -601,47 +512,35 @@ String _firstSentence(String text) {
   return (title: title, rest: trimmed(rest));
 }
 
-/// What a field's own description gives its row: a title when it is short
-/// or opens with a name ([leadingPhrase]), and the line under the title.
 ({String? title, String? hint}) _describedText(SchemaNode node) {
   final text = _plainDescription(node);
   if (text == null || text.isEmpty) return (title: null, hint: null);
   // l10n:keep schema punctuation pattern
   if (_fitsTitle(text)) return (title: text.replaceFirst(RegExp(r'[。.]$'), ''), hint: null);
   if (leadingPhrase(text) case (:final title, :final rest)) {
-    // The rest can open a Markdown list of its own.
     final more = plainSchemaText(rest);
     return (title: title, hint: more.isEmpty ? null : _firstSentence(more));
   }
   return (title: null, hint: _firstSentence(text));
 }
 
-/// The field's title: page copy, the schema's description when it is short
-/// or opens with a name (in the UI language when it has one, else English),
-/// a known key, then the key in words.
 String labelFor(String key, SchemaNode node, FieldCopy copy) {
   if (copy.label case final label?) return label;
   return _describedText(node).title ?? commonKeyLabels[key] ?? humanizeKey(key);
 }
 
-/// The field's second line: page copy, else what a longer schema description
-/// adds to the title.
 String? hintFor(SchemaNode node, FieldCopy copy) {
   if (copy.hint case final hint?) return hint;
   if (copy.label == null) return _describedText(node).hint;
-  // The page names the field; a description longer than a title explains it.
   final text = _plainDescription(node);
   return text == null || text.isEmpty || _fitsTitle(text) ? null : _firstSentence(text);
 }
 
-/// The choices a choice field offers, in order, with labels.
 List<(Object?, String)> choicesFor(SchemaNode node, FieldCopy copy) {
   if (copy.choices.isNotEmpty) return [for (final MapEntry(:key, :value) in copy.choices.entries) (key, value)];
   return [for (final v in node.effective.enumValues ?? const []) (v, valueLabel(v, copy, node: node))];
 }
 
-/// The name an option of [node] gives itself: `const(v).description(…)`
-/// (schemastery's way to label a choice), when it reads as a title.
 String? _optionLabel(SchemaNode? node, Object? value) {
   if (node == null) return null;
   final n = node.effective;
@@ -657,9 +556,6 @@ String? _optionLabel(SchemaNode? node, Object? value) {
   return null;
 }
 
-/// A constant in words: page copy, the option's own description in [node],
-/// a well-known value, then the value itself (nothing and the empty string
-/// read 「未设置」).
 String valueLabel(Object? value, FieldCopy copy, {SchemaNode? node}) {
   final v = copy.aliases[value] ?? value;
   return copy.choices[v] ??
@@ -668,5 +564,4 @@ String valueLabel(Object? value, FieldCopy copy, {SchemaNode? node}) {
       (v == null || v == '' ? appL10n.commonNotSet : '$v');
 }
 
-/// The choice a stored value reads as (aliases applied).
 Object? choiceValue(Object? value, FieldCopy copy) => copy.aliases[value] ?? value;

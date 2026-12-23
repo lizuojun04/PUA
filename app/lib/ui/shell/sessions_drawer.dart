@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'dart:async';
 
@@ -74,24 +73,16 @@ export '../../state/drawer_view_state.dart' show SessionDay, sessionDayOf;
 export 'drawer/drawer_destination.dart';
 export 'drawer/session_tile.dart' show SessionTile;
 
-/// Display title for a session: DSH's generated title (a generation
-/// request's header left out), else a neutral fallback.
 String sessionTitle(SessionSummary s) {
   final t = s.title?.trim();
   return t == null || t.isEmpty ? appL10n.commonUntitledChat : chatTitleShown(t);
 }
 
-/// The soft fill behind the current conversation (drawer and search).
 Color sessionSelectionColor(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return scheme.primary.withValues(alpha: scheme.brightness == Brightness.dark ? 0.18 : 0.09);
 }
 
-/// The sessions drawer: brand and "新对话" on top, search, the workspace
-/// switcher with the list's options, the status filters, the active host's
-/// conversations (pinned, folders, then by day), and an identity bar at the
-/// bottom (the host, 网页版, 设置). In multi-select the brand row and the
-/// identity bar give way to the selection header and its action bar.
 class SessionsDrawer extends ConsumerWidget {
   const SessionsDrawer({
     super.key,
@@ -105,22 +96,12 @@ class SessionsDrawer extends ConsumerWidget {
   final VoidCallback onClose;
   final ValueChanged<DrawerDestination> onOpen;
 
-  /// Clock override for grouping (tests).
   final DateTime? now;
 
-  /// Told the height of the identity bar (and of the action bar over it in
-  /// multi-select) once it is laid out: the pulled-over drawer's notices
-  /// stand above it.
   final ValueNotifier<double>? identityBarHeight;
 
-  /// The pulled-over drawer's 0 → 1 animation (null for the persistent
-  /// sidebar). While it moves, the panel drops its backdrop blur: a moving
-  /// glass surface re-samples the whole chat behind it every frame, which is
-  /// the expensive part on mid-range GPUs.
   final Animation<double>? drawerMotion;
 
-  /// Where the content sits in from either edge: the search bar, the rows'
-  /// highlights and the identity bar's keys.
   static const contentEdge = 10.0;
 
   @override
@@ -133,37 +114,26 @@ class SessionsDrawer extends ConsumerWidget {
 
     void manageWorkspaces() {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage()));
-      // Close once the page covers us, so "back" lands on the chat.
       Future<void>.delayed(AppMotion.slow, onClose);
     }
 
     final selecting =
         ref.watch(drawerSelectionProvider.select((s) => s != null)) && ref.watch(drawerScopeProvider)?.readOnly != true;
-    // The drawer stays mounted with the shell: it keeps the unread record
-    // following what the person opens and leaves.
     ref.listen(drawerSeenProvider, (_, _) {});
-    // Folders forget conversations the host no longer has.
     ref.listen(sessionsProvider, (_, next) {
       if (!next.hasValue || next.isLoading) return;
       final known = {for (final s in ref.read(sessionsProvider.notifier).allSessions) s.sessionId};
       if (known.isNotEmpty) unawaited(ref.read(drawerViewProvider.notifier).forgetMissing(known));
     });
-    // Hidden (closed by a tap, a swipe or back): multi-select ends with it.
     if (selecting && !TickerMode.valuesOf(context).enabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) ref.read(drawerSelectionProvider.notifier).end();
       });
     }
     final quick = AppMotion.of(context, AppMotion.quick);
-    // A phone on its side: the top of the drawer (brand, search, filters)
-    // would leave room for two conversations, so it scrolls away with them.
     final short = MediaQuery.sizeOf(context).height < WindowClass.compactHeight;
-    // What WorkspaceSwitcher shows anything for: the host's workspaces, or a
-    // read-only list it is keeping on screen meanwhile.
     final switcher =
         ref.watch(workspacesProvider.select((s) => s.ready)) || ref.watch(drawerScopeProvider)?.readOnly == true;
-    // 精简模式: her row goes with her room, and 模式 with the last mode besides 工作
-    // (网页界面 is still in 设置 › 界面).
     final top = <Widget>[
       AnimatedSwitcher(
         duration: quick,
@@ -171,24 +141,16 @@ class SessionsDrawer extends ConsumerWidget {
             ? DrawerSelectionHeader(key: const ValueKey('selecting'), now: now)
             : Padding(
                 key: const ValueKey('brand'),
-                // The lockup lines up with the rows' text (20); the
-                // button's edge with the search bar's and the rows'
-                // edges (10).
                 padding: const EdgeInsets.fromLTRB(20, 14, 10, 10),
                 child: LayoutBuilder(
                   builder: (context, box) => Row(
                     children: [
-                      // On a narrow drawer with large text the lockup gives
-                      // way a little rather than the keys.
                       const Expanded(
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: FittedBox(fit: BoxFit.scaleDown, child: DrawerTopLine()),
                         ),
                       ),
-                      // 模式 (网页界面 is in it), quietly: the one solid element stays 新对话.
-                      // When even the lockup's room is not enough, 新对话
-                      // keeps its glyph and lets its words go.
                       NewChatButton(onTap: newChat, compact: NewChatButton.widthOf(context) > box.maxWidth),
                     ],
                   ),
@@ -215,12 +177,7 @@ class SessionsDrawer extends ConsumerWidget {
         onClose: onClose,
         trailing: switcher ? null : _ViewOptionsKey(onClose: onClose, besideSearch: true),
       ),
-      // Whose conversations the list below is.
       AgentEngineBar(onLeave: onClose),
-      // The workspace switcher (once the host's workspace list has
-      // arrived) and the list's options, then the status filters. With no
-      // switcher the options sit beside the search bar instead of alone on an
-      // empty row.
       if (switcher)
         SmoothSize(
           duration: AppMotion.of(context, AppMotion.standard),
@@ -268,8 +225,6 @@ class SessionsDrawer extends ConsumerWidget {
               ...top,
               Expanded(child: list),
             ],
-            // The action bar lies exactly over the identity bar, which
-            // keeps its size while hidden: same height at any text size.
             _ReportHeight(
               height: identityBarHeight,
               child: Stack(
@@ -339,8 +294,6 @@ class SessionsDrawer extends ConsumerWidget {
   }
 }
 
-/// Tells [height] the child's height after each layout that changes it (on
-/// the next frame: nothing above is rebuilt while laying out).
 class _ReportHeight extends SingleChildRenderObjectWidget {
   const _ReportHeight({required this.height, required super.child});
 
@@ -370,16 +323,13 @@ class _RenderReportHeight extends RenderProxyBox {
   }
 }
 
-/// "新对话": the drawer's one solid primary element, a 36dp pill.
 class NewChatButton extends StatelessWidget {
   const NewChatButton({super.key, required this.onTap, this.compact = false});
 
   final VoidCallback onTap;
 
-  /// Only the glyph, in a 36dp circle: for a row too narrow for the words.
   final bool compact;
 
-  /// How wide the pill with its words is, in [context]'s text size.
   static double widthOf(BuildContext context) {
     final label = TextPainter(
       text: TextSpan(text: context.l10n.commonNewChat, style: Theme.of(context).textTheme.labelLarge),
@@ -418,8 +368,6 @@ class NewChatButton extends StatelessWidget {
                       child: Icon(AppIcons.newChat, size: 20, color: scheme.onPrimary),
                     )
                   : Padding(
-                      // The glyph carries ~3dp of its own air on the left: 12 + 3
-                      // reads as the 15 on the right.
                       padding: const EdgeInsets.fromLTRB(12, 0, 15, 0),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -441,14 +389,11 @@ class NewChatButton extends StatelessWidget {
   }
 }
 
-/// 「对话列表」 options at the end of the workspace row, its circle on the 10
-/// line; only while there are conversations to organise.
 class _ViewOptionsKey extends ConsumerWidget {
   const _ViewOptionsKey({required this.onClose, this.besideSearch = false});
 
   final VoidCallback onClose;
 
-  /// Inside the search bar's row, whose padding already ends on the 10 line.
   final bool besideSearch;
 
   @override
@@ -466,7 +411,6 @@ class _ViewOptionsKey extends ConsumerWidget {
   }
 }
 
-/// The active host's conversations as the drawer lists them (also the desktop sidebar's).
 class DrawerSessionList extends ConsumerWidget {
   const DrawerSessionList({super.key, required this.onClose, this.now});
 
@@ -489,8 +433,6 @@ class DrawerSessionList extends ConsumerWidget {
     }
     final identity = ref.watch(readListIdentityProvider);
     final workspace = ref.watch(selectedWorkspaceProvider);
-    // Null while loading, or while a selected workspace's members haven't
-    // arrived (rather than flash every conversation).
     final scope = ref.watch(drawerScopeProvider);
     if (scope == null) {
       final liveConn = ref.watch(readListLiveConnectionProvider);
@@ -524,16 +466,12 @@ class DrawerSessionList extends ConsumerWidget {
             }
           });
         }
-        // Once the live host confirms zero conversations, settle directly to the
-        // empty state: there are no rows that could flash across workspace filters.
         if (sessions.value!.isEmpty && cache.current(sessions.value!, identity, liveConn.client)) {
           return const _EmptyState();
         }
       }
       return const _SkeletonList();
     }
-    // DS Bot's conversations (its Bots' chats, groups, members' sessions)
-    // fold into one row that opens the Bot pages.
     final botReady = ref.watch(dsBotProvider.select((s) => s.ready));
     final showBots = scope.bots.isNotEmpty || (workspace == null && botReady);
     if (scope.sessions.isEmpty && !showBots && ref.watch(drawerViewProvider).folders.isEmpty) {
@@ -549,7 +487,6 @@ class DrawerSessionList extends ConsumerWidget {
               running: scope.bots.any((s) => s.running),
               onTap: () {
                 Navigator.of(context).push(BotsPage.route());
-                // Close once the page covers us, so "back" lands on the chat.
                 Future<void>.delayed(AppMotion.slow, onClose);
               },
             )
@@ -574,7 +511,6 @@ class DrawerSessionList extends ConsumerWidget {
   }
 
   Future<void> _showActions(BuildContext context, WidgetRef ref, SessionSummary s) async {
-    // Consent belongs to the host/generation present before the action sheet.
     final owner = captureSessionDeletionOwner(ref);
     try {
       await _showOwnedActions(context, ref, s, owner);
@@ -608,7 +544,6 @@ class DrawerSessionList extends ConsumerWidget {
                 SheetHeader(title),
                 SheetGroup(
                   children: [
-                    // Pinning lives in the host's workspace registry.
                     if (workspaces.ready)
                       ListTile(
                         leading: Icon(pinned ? AppIcons.pinActive : AppIcons.pin),
@@ -665,9 +600,6 @@ class DrawerSessionList extends ConsumerWidget {
     if (!context.mounted || action == null) return;
     if (action is NativeAction) {
       if (deletionOwner?.isCurrent(ref) != false) {
-        // DrawerSessionList stays mounted after the sheet closes and across
-        // drawer closes (maintainState) / desktop sidebar folds; never pass
-        // an active chat's composer since the tile may be another session.
         unawaited(
           runNativeAction(
             context,
@@ -732,8 +664,6 @@ class DrawerSessionList extends ConsumerWidget {
   }
 }
 
-/// Plugin `session.actions` inside a conversation's long-press/context sheet,
-/// grouped by plugin under its display title after the built-in actions.
 class _SessionPluginActionGroups extends ConsumerWidget {
   const _SessionPluginActionGroups({required this.sessionId, required this.owner, required this.onPick});
 
@@ -786,9 +716,6 @@ class _SessionPluginActionGroups extends ConsumerWidget {
   }
 }
 
-/// DS Bot's conversations as one row above the list: the glyph on the 20
-/// text line, 「DS Bot」, then a breathing dot while a Bot works and the
-/// unread count. Opens the Bot pages.
 class DsBotDrawerRow extends ConsumerWidget {
   const DsBotDrawerRow({super.key, required this.running, required this.onTap});
 
@@ -854,8 +781,6 @@ class DsBotDrawerRow extends ConsumerWidget {
   }
 }
 
-/// Loading: a few quiet placeholder rows on the same grid as the real ones,
-/// breathing slowly (still under reduced motion).
 class _SkeletonList extends StatefulWidget {
   const _SkeletonList();
 
@@ -927,7 +852,6 @@ class _SkeletonListState extends State<_SkeletonList> with SingleTickerProviderS
   }
 }
 
-/// Keeps an empty view in the upper third of the list area.
 class _Centered extends StatelessWidget {
   const _Centered({required this.child});
 
@@ -949,7 +873,6 @@ class _Centered extends StatelessWidget {
   }
 }
 
-/// The selected workspace has no conversations yet.
 class _WorkspaceEmptyState extends ConsumerWidget {
   const _WorkspaceEmptyState();
 
@@ -969,8 +892,6 @@ class _WorkspaceEmptyState extends ConsumerWidget {
   }
 }
 
-/// No sessions: either the engine (or remote host) isn't up yet, or there
-/// simply are none.
 class _EmptyState extends ConsumerWidget {
   const _EmptyState();
 
@@ -1039,8 +960,6 @@ class _EmptyState extends ConsumerWidget {
   }
 }
 
-/// Empty list on a remote host: connecting, failed (with the reason and a
-/// retry), or connected with no conversations yet.
 class _RemoteEmptyState extends ConsumerWidget {
   const _RemoteEmptyState({required this.host});
 
@@ -1098,8 +1017,6 @@ class _RemoteEmptyState extends ConsumerWidget {
   }
 }
 
-/// The drawer's footer: the host icon opens its details; the name and dropdown
-/// switch hosts. 全部功能 and 设置 follow as two equal round buttons.
 class IdentityBar extends ConsumerWidget {
   const IdentityBar({
     super.key,
@@ -1112,18 +1029,13 @@ class IdentityBar extends ConsumerWidget {
 
   final VoidCallback onHost;
 
-  /// Local hosts have engine details, not a remote network path.
   final VoidCallback? onLocalDetails;
 
-  /// 全部功能: what there is to do now. (网页版 is in 全部功能, in 设置 ›
-  /// 界面 and in 模式.)
   final VoidCallback onFeatures;
   final VoidCallback onSettings;
 
-  /// ⚙ held down: straight to settings search.
   final VoidCallback? onSettingsHold;
 
-  /// The round keys, and the host pill's height beside them.
   static const keySize = 44.0;
 
   @override
@@ -1137,10 +1049,6 @@ class IdentityBar extends ConsumerWidget {
     final statusLabel = view.label;
     final tint = hostKindTint(host.kind);
     return Padding(
-      // Same 10 / 20 grid as the rows above: the highlight's edge at 10, the
-      // avatar on the 20 text line, the last button's edge at 10. The host
-      // pill is as tall as the round keys beside it (44; taller only for
-      // large text).
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 13),
       child: Row(
         children: [
@@ -1246,7 +1154,6 @@ class IdentityBar extends ConsumerWidget {
   }
 }
 
-/// 44dp pill-glass circle (no blur: the drawer is already glass).
 class _RoundButton extends StatelessWidget {
   const _RoundButton({required this.icon, required this.tooltip, required this.onTap, this.onLongPress});
 
@@ -1278,7 +1185,6 @@ class _RoundButton extends StatelessWidget {
     }
     return Tooltip(
       message: tooltip,
-      // Holding it does something of its own.
       triggerMode: hold == null ? null : TooltipTriggerMode.manual,
       child: Semantics(
         button: true,

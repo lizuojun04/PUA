@@ -5,22 +5,15 @@ import 'dart:ui';
 
 import 'metal_geometry.dart';
 
-/// The liquid bend's constants (the web's `useMetalBend` defaults, as in the
-/// author's SwiftUI port; tuned for a 40-px button).
 abstract final class MetalBendConfig {
-  /// Global multiplier on the whole dent.
   static const strength = 0.74;
 
-  /// σ of the directional dent, px.
   static const blob = 13.0;
 
-  /// σ of the liquid push, px.
   static const liquidBlob = 10.0;
 
-  /// Displacement cap, px.
   static const maxDisp = 9.0;
 
-  /// Radial stretch under the contact, px.
   static const liquid = 7.5;
   static const stiffness = 260.0;
   static const damping = 13.0;
@@ -28,36 +21,25 @@ abstract final class MetalBendConfig {
   static const liquidStiffness = 53.0;
   static const liquidDamping = 9.0;
 
-  /// Contact-point lag behind the pointer, per 60 Hz frame (0..1).
   static const follow = 0.32;
 
-  /// Low-pass on the targets, ms.
   static const smoothMs = 140.0;
   static const fadeInMs = 200.0;
   static const fadeOutMs = 350.0;
 
-  /// How far beyond the edge the pointer is still felt, px.
   static const reach = 36.0;
 
-  /// Displacement per 100 px/s of pointer speed — a transient kick.
   static const gain = 0.6;
 
-  /// Dent per px the pointer sits inside the edge.
   static const pressGain = 0.55;
 
-  /// Bulge per px the pointer sits outside the edge (within [reach]).
   static const pullGain = 0.49;
 
-  /// Extra dent toward the centre while pressed, px.
   static const press = 5.0;
 
-  /// Distance from the edge over which the liquid pressure fades, px.
   static const liquidReach = 8.0;
 }
 
-/// The evaluated bend for one frame: two gaussian blobs on the contact point —
-/// a directional displacement and a divergent "liquid" push that thins the
-/// band under the contact and thickens it either side.
 class MetalBendField {
   const MetalBendField._(this._cx, this._cy, this._dirX, this._dirY, this._radK, this._s2b, this._s2l);
 
@@ -72,9 +54,6 @@ class MetalBendField {
   }
 }
 
-/// Per-instance bend simulation: the web's pointer bend (`useMetalBend` step,
-/// line for line from the SwiftUI port's `stepPointer`) with a finger as the
-/// pointer, pressed while it is down.
 class MetalBendModel {
   double _cx = 0, _cy = 0;
   double _ax = 0, _ay = 0, _vax = 0, _vay = 0;
@@ -86,13 +65,10 @@ class MetalBendModel {
   double _svx = 0, _svy = 0;
   Offset? _lastPointer;
 
-  /// The field for the last step, or null while the ring is at rest.
   MetalBendField? field;
 
-  /// True while the simulation still moves (a finger down or springs settling).
   bool get busy => _active || field != null;
 
-  /// Advance to [nowS] seconds. [pointer] is box-local (null = lifted).
   MetalBendField? step(
     double nowS,
     Offset? pointer, {
@@ -105,7 +81,6 @@ class MetalBendModel {
     final w = size.width, h = size.height;
     final ecx = w / 2, ecy = h / 2;
 
-    // Pointer velocity: ~40 ms time constant, then the web's decay.
     final lp = _lastPointer;
     if (pointer != null && lp != null) {
       final a = 1 - math.exp(-dt / 0.04);
@@ -119,7 +94,6 @@ class MetalBendModel {
       final lx = pointer.dx, ly = pointer.dy;
       final ddx = lx - ecx, ddy = ly - ecy;
       final d = math.sqrt(ddx * ddx + ddy * ddy);
-      // The edge's distance from the centre toward the pointer.
       final b = MetalGeometry.boundaryPoint(size, radius, Offset(ddx, ddy));
       final edgeR = d > 0.001 ? (b - Offset(ecx, ecy)).distance : math.min(w, h) / 2;
       final reach = math.max(w, h) / 2 + MetalBendConfig.reach;

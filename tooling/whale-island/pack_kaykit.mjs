@@ -97,7 +97,6 @@ export function packKayKit() {
     const gltfFile = path.join(gltfDir, `${name}.gltf`);
     const raw = JSON.parse(fs.readFileSync(gltfFile, 'utf8'));
 
-    // Inline .bin buffers as data URIs
     if (Array.isArray(raw.buffers)) {
       for (const buf of raw.buffers) {
         if (buf.uri && !buf.uri.startsWith('data:')) {
@@ -108,7 +107,6 @@ export function packKayKit() {
       }
     }
 
-    // Strip external image/texture references; runtime binds the dynamically recolored PBR atlas
     delete raw.images;
     delete raw.textures;
     delete raw.samplers;

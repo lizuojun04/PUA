@@ -13,8 +13,6 @@ export 'performance_policy.dart';
 class PerformanceChannel {
   PerformanceChannel();
 
-  /// What [performanceChannelProvider] builds. The test config swaps in a
-  /// channel that answers at once, since tests have no platform side.
   @visibleForTesting
   static PerformanceChannel Function() create = PerformanceChannel.new;
 
@@ -33,20 +31,13 @@ class PerformanceChannel {
     }
   }
 
-  /// HarmonyOS only; see [PerformancePrefs.frameCache].
   Future<void> setFrameCache(bool enabled) async {
     try {
       await _methods.invokeMethod<void>('setFrameCache', {'enabled': enabled});
-    } on MissingPluginException {
-      // No handler, no cache to set.
-    } on PlatformException {
-      // The row still shows the choice, and the next launch tries again.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 
   Stream<PerformanceSnapshot> get changes async* {
-    // EventChannel reports missing registration through FlutterError, not the stream.
-    // The native listener sends its current sequence on listen, closing this handoff race.
     if (!(await snapshot()).available) return;
     yield* _events
         .receiveBroadcastStream()
@@ -71,7 +62,6 @@ class PerformanceController extends Notifier<PerformanceSnapshot> {
 
   Future<void> _load(PerformanceChannel channel) async {
     final reply = Completer<PerformanceSnapshot>();
-    // A broken native endpoint must not hold the first-run gate forever.
     final deadline = Timer(const Duration(seconds: 5), () {
       if (!reply.isCompleted) reply.complete(const PerformanceSnapshot(loaded: true));
     });
@@ -90,7 +80,6 @@ class PerformanceController extends Notifier<PerformanceSnapshot> {
       );
       _accept(await reply.future);
     } catch (_) {
-      // Keep a newer thermal event even if its device facts have not arrived.
     } finally {
       deadline.cancel();
       if (ref.mounted && !state.loaded) {
@@ -149,7 +138,6 @@ class PerformancePrefsController extends Notifier<PerformancePrefs> {
         frameCache: prefs.getBool(frameCacheKey) ?? true,
         loaded: true,
       );
-      // The engine starts with it on, so only the other answer has anything to say.
       if (!state.frameCache) _sendFrameCache(false);
     } catch (_) {
       if (ref.mounted) state = state.copyWith(loaded: true);
@@ -166,7 +154,6 @@ class PerformancePrefsController extends Notifier<PerformancePrefs> {
     try {
       await write(await SharedPreferences.getInstance());
     } catch (_) {
-      // Preserve the choice for this run if the preferences backend is unavailable.
     }
   }
 
@@ -215,7 +202,6 @@ final performanceDefaultsProvider = Provider<PerformanceDefaults>(
   (ref) => PerformanceDefaults.resolve(ref.watch(performanceProvider), ref.watch(performancePrefsProvider)),
 );
 
-/// Both facts and stored overrides must be available before deriving a startup default.
 Future<void> performanceReady(Ref ref) async {
   ref.read(performanceProvider);
   ref.read(performancePrefsProvider);

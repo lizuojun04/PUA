@@ -1,8 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Control-channel frames of ds-harness-remote protocol v1. Conformance:
-// test/fixtures/protocol-v1.
 library;
 
 import 'dart:convert';
@@ -16,7 +13,6 @@ const String relayResumeCapability = 'transport.relay.resume.v1';
 const String gatewayDiscoveryCapability = 'gateway.discovery.v1';
 const int controlLeaseMs = 300000;
 
-/// Ownership, trust and permission refusals outrank a generic retryable flag.
 const terminalConnectCodes = {
   'AUTH_REQUIRED',
   'ACCOUNT_AUTH_REQUIRED',
@@ -33,14 +29,10 @@ const terminalConnectCodes = {
   'UNSUPPORTED_VERSION',
 };
 
-/// UTF-8 JSON limit for non-relay Control frames.
 const int maxControlFrameBytes = 64 * 1024;
 
-/// UTF-8 JSON limit for `relay` Control frames and Relay data frames.
 const int maxRelayFrameBytes = 1024 * 1024;
 
-/// Most entries in a capability list (`hello`, `hello.ack`,
-/// `harness.transport.describe`).
 const int maxRemoteCapabilityEntries = 128;
 
 const int _maxProtocolListEntries = 16;
@@ -87,10 +79,8 @@ const Set<String> _controlFrameTypeSet = {
   'error',
 };
 
-/// `lan | p2p | turn | relay`, in preference order.
 const List<String> remoteTransports = ['lan', 'p2p', 'turn', 'relay'];
 
-/// A Control frame failed validation; the receiver must fail closed.
 class ProtocolError implements Exception {
   const ProtocolError(this.message, [this.code = 'INVALID_MESSAGE']);
   final String code;
@@ -100,8 +90,6 @@ class ProtocolError implements Exception {
   String toString() => 'ProtocolError($code): $message';
 }
 
-/// Negotiated per-socket frame limits (`hello.ack`); both may only shrink
-/// the v1 defaults.
 class ControlFrameLimits {
   const ControlFrameLimits({this.maxControlFrameBytes, this.maxRelayFrameBytes});
 
@@ -122,9 +110,6 @@ class ControlFrame {
   JsonMap toJson() => {'v': protocolVersion, 'id': id, 'type': type, 'timestamp': timestamp, 'payload': payload};
 }
 
-/// Validates [input] like upstream `parseControlFrame`: strict envelope,
-/// known type, typed payload. Unknown payload fields are tolerated (they are
-/// forward-compatible additions) and stripped; unknown envelope fields are not.
 ControlFrame parseControlFrame(Object? input) {
   final map = asMap(input);
   if (map == null) throw const ProtocolError('Control frame must be a JSON object.');
@@ -151,7 +136,6 @@ ControlFrame parseControlFrame(Object? input) {
   return ControlFrame(type, _parsePayload(type, payload), id: id, timestamp: timestamp);
 }
 
-/// Validates and encodes [frame], enforcing the (negotiated) byte limit.
 String encodeControlFrame(ControlFrame frame, [ControlFrameLimits limits = const ControlFrameLimits()]) {
   if (frame.id.isEmpty) throw const ProtocolError('Control frame id is required.');
   if (!_controlFrameTypeSet.contains(frame.type)) {
@@ -172,7 +156,6 @@ String encodeControlFrame(ControlFrame frame, [ControlFrameLimits limits = const
   return encoded;
 }
 
-/// Decodes one Control text frame, enforcing the (negotiated) byte limit.
 ControlFrame decodeControlFrame(String data, [ControlFrameLimits limits = const ControlFrameLimits()]) {
   final bytes = utf8ByteLength(data);
   if (bytes > maxRelayFrameBytes) {
@@ -189,9 +172,6 @@ ControlFrame decodeControlFrame(String data, [ControlFrameLimits limits = const 
   return frame;
 }
 
-/// Validates and encodes a frame for the independent Relay data WebSocket.
-/// Its envelope is the Control envelope with a free-form `type`; every
-/// frame counts against the Relay limit.
 String encodeRelayDataFrame(ControlFrame frame, [ControlFrameLimits limits = const ControlFrameLimits()]) {
   if (frame.id.isEmpty || frame.type.isEmpty || frame.timestamp <= 0 || frame.timestamp > maxSafeInteger) {
     throw const ProtocolError('Invalid Relay data frame.');
@@ -210,8 +190,6 @@ String encodeRelayDataFrame(ControlFrame frame, [ControlFrameLimits limits = con
   return encoded;
 }
 
-/// Decodes one Relay data text frame (`relay.ready`, `relay`,
-/// `relay.detach`, `ping`, ...), checking the size before parsing.
 ControlFrame decodeRelayDataFrame(String data, [ControlFrameLimits limits = const ControlFrameLimits()]) {
   _assertSize(utf8ByteLength(data), 'relay', limits);
   final Object? json;
@@ -257,23 +235,17 @@ void _assertSize(int bytes, String type, ControlFrameLimits limits) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Negotiation
 
-/// Highest version in both sets, or `null`.
 int? selectProtocolVersion(List<int> offered, [List<int> supported = const [protocolVersion]]) {
   final common = offered.where(supported.contains).toList()..sort();
   return common.isEmpty ? null : common.last;
 }
 
-/// [supported] filtered to [offered], in [supported] order.
 List<String> selectCapabilities(List<String> offered, List<String> supported) {
   final set = offered.toSet();
   return supported.toSet().where(set.contains).toList();
 }
 
-/// Validates the Server's `hello.ack.capabilities` against what was offered.
-/// A legacy Server omitting the field implies `transport.relay`.
 List<String> acceptNegotiatedCapabilities(List<String> offered, List<String>? negotiated) {
   final accepted = negotiated ?? const ['transport.relay'];
   if (selectCapabilities(accepted, offered).length != accepted.length) {
@@ -282,8 +254,6 @@ List<String> acceptNegotiatedCapabilities(List<String> offered, List<String>? ne
   return [...accepted];
 }
 
-// ---------------------------------------------------------------------------
-// Payload schemas
 
 JsonMap _parsePayload(String type, JsonMap input) {
   if (type == 'relay') {
@@ -552,15 +522,12 @@ void _base64Url(JsonMap p, String key) {
   }
 }
 
-/// Optional independent Relay assignment (`transport.relay.attach`).
 void _relayAssignment(JsonMap p) {
   if (p.containsKey('relayEndpoint')) {
     final endpoint = p['relayEndpoint'];
     final uri = endpoint is String ? Uri.tryParse(endpoint) : null;
     if (uri == null || !uri.hasScheme) throw const ProtocolError('relayEndpoint must be a URL.');
     if (const ['http', 'https', 'ws', 'wss', 'ftp'].contains(uri.scheme)) {
-      // WHATWG special URLs also accept scheme:path and normalize slashes;
-      // unlike a custom opaque scheme, they must resolve to a nonempty host.
       final target = (endpoint as String)
           .substring(uri.scheme.length + 1)
           .replaceAll('\\', '/')

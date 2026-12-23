@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 
-/// Only transport is controlled: parsing, transcript, controller and list are real.
 class PendingNoticeClient extends DshClient {
   PendingNoticeClient() : super(DshConnection(Uri.parse('http://127.0.0.1:9')));
 

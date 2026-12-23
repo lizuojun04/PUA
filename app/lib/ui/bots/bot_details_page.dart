@@ -1,6 +1,3 @@
-// Bot 详情: who the Bot is, its model, its
-// memory, its token use, and the full record of its current part.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -66,7 +63,6 @@ class BotDetailsPage extends ConsumerWidget {
     Feel.thud();
     final navigator = Navigator.of(context);
     await _update(context, ref, scope, (api) => api.deleteBot(bot.id));
-    // Removal is expected after success; only connection identity may govern navigation.
     if (context.mounted && scope.connected(context, ref) && ref.read(dsBotProvider).team?.bot(bot.id) == null) {
       navigator.popUntil((route) => route.isFirst);
     }
@@ -314,7 +310,6 @@ extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;
 }
 
-/// 「DeepSeek-V4-Pro」 → 「V4 Pro」, kept short for the figures.
 String shortModel(String name) {
   final stripped = name.replaceFirst(RegExp(r'^deepseek[-_ ]?', caseSensitive: false), '');
   final words = stripped
@@ -327,7 +322,6 @@ String shortModel(String name) {
   return words.isEmpty ? name : words;
 }
 
-/// The thinking level's Chinese name.
 String effortName(String id) => switch (id) {
   'off' || 'none' => appL10n.botsEffortOff,
   'minimal' => appL10n.botsEffortMinimal,
@@ -353,7 +347,6 @@ class _Swatch extends StatelessWidget {
   );
 }
 
-/// Picks a Bot color from DS Bot's swatches.
 Future<String?> showColorSheet(BuildContext context, {required String current}) {
   return showAppSheet<String>(
     context,
@@ -374,7 +367,6 @@ Future<String?> showColorSheet(BuildContext context, {required String current}) 
   );
 }
 
-/// A row of round swatches; the picked one wears a ring.
 class BotColorPicker extends StatelessWidget {
   const BotColorPicker({super.key, required this.selected, required this.onPick});
 
@@ -415,7 +407,6 @@ class BotColorPicker extends StatelessWidget {
         ),
       ),
     );
-    // Two even rows: the first and last swatch of each row sit on the edges.
     return Column(
       spacing: 12,
       children: [
@@ -429,8 +420,6 @@ class BotColorPicker extends StatelessWidget {
   }
 }
 
-/// The current part of a Bot's chat in the chat's own list: every tool call
-/// and step, read only.
 class BotRecordPage extends StatelessWidget {
   const BotRecordPage({super.key, required this.bot});
 

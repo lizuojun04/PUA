@@ -18,7 +18,6 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Flutter bridge for in-app updates: MethodChannel `dsh/update` (see lib/update/installer.dart). */
 class UpdatePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
 
     private lateinit var channel: MethodChannel
@@ -193,10 +192,6 @@ class UpdatePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         }
     }
 
-    /**
-     * The package in the system's own installer: some OEM builds stop the session install before
-     * the person is asked (it reads as cancelled), while opening the file goes through.
-     */
     private fun openWithSystem(apk: File): Boolean = runCatching {
         val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.files", apk)
         val intent = Intent(Intent.ACTION_VIEW)
@@ -216,7 +211,6 @@ class UpdatePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         return file
     }
 
-    /** The system's "install this update?" dialog, over our activity when we have one. */
     private fun showConfirm(intent: Intent): Boolean {
         val host = activity
         return runCatching {

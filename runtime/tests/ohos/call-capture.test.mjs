@@ -2,8 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { captureFixture, pcm, settle, deferred } from './call-capture-fixture.mjs';
 
-// Expected vectors follow the unchanged Android SpeechGate/TurnPause constants:
-// 6 loud frames; 20 ms each; quick/normal/patient hangover 700/1000/1600 ms.
 test('energy fallback has Android three pause thresholds and dynamic pause changes', () => {
   for (const [pause, quiet] of [['quick',35],['normal',50],['patient',80]]) {
     const f=captureFixture(), {CallEnergyGate,CallEdge}=f.load('CallEnergyGate');

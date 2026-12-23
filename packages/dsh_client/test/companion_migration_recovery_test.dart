@@ -77,8 +77,6 @@ Future<List<String>> _overlapWithReader(String file, SendPort committing) =>
     Isolate.run(() => _overlap(file, newerWriter: true, committing: committing));
 
 Future<List<String>> _overlap(String file, {bool newerWriter = false, SendPort? committing}) async {
-  // Match the archive connections: a snapshot reader can still be releasing
-  // its shared lock when the newer writer promotes its transaction to commit.
   final gate = sqlite3.open(file)..execute('PRAGMA busy_timeout=1000');
   final port = ReceivePort();
   final started = Completer<void>();
@@ -96,7 +94,6 @@ Future<List<String>> _overlap(String file, {bool newerWriter = false, SendPort? 
   try {
     gate.execute('BEGIN IMMEDIATE');
     await Future.wait([for (var i = 0; i < 2; i++) Isolate.spawn(_openArchive, (file, port.sendPort))]);
-    // SQLite reports that both constructors have reached their first write transaction.
     await started.future.timeout(const Duration(seconds: 5));
     if (newerWriter) {
       gate.execute(
@@ -163,8 +160,6 @@ void main() {
   for (final earlyArchive in [false, true]) {
     test('Android SQLite can read the map and reminder tables after migration (early v25: $earlyArchive)', () async {
       if (earlyArchive) {
-        // The first v25 writer stored UPSERT syntax in its triggers. Older system
-        // readers parse all triggers even when querying unrelated ledger tables.
         database.execute('''
           DROP TRIGGER IF EXISTS memory_legacy_read_insert;
           CREATE TRIGGER memory_legacy_read_insert BEFORE INSERT ON memory_migrations BEGIN
@@ -276,7 +271,6 @@ void main() {
     var writes = 0;
     db.trace = SqliteTraceCallback((event) {
       if (event is SqliteTraceStatement && event.sql == 'BEGIN IMMEDIATE' && ++writes == 2) {
-        // v25 has committed. The peer wins the next lock, before normal startup writes.
         peer.execute('BEGIN IMMEDIATE');
         peer.execute('DROP INDEX IF EXISTS memory_request_budget_clock');
         peer.execute('PRAGMA user_version=26');
@@ -325,8 +319,6 @@ void main() {
   test('fingerprint uses a fixed complete-source Unicode vector without storing the text', () {
     store.importLegacy(_read());
     final receipt = mapping();
-    // Independently computed using Python hashlib.sha256 over the documented
-    // UTF-8 JSON tuple; this expected value does not call the Dart hash helper.
     expect(receipt['source_fingerprint'], 'sha256-v1:298541073299e45ff7571324f61cdc0d0ec20b90a8e66c5b452938c13daf9142');
     expect(jsonEncode(receipt), isNot(contains(_originalText)));
     expect(receipt['read_revision'], 2);
@@ -366,7 +358,6 @@ void main() {
     store.finishLegacyCleanup(source.storeId, [_oldCard], expectedReadRevision: 2);
     reopen();
 
-    // A new complete read can have a higher revision without changing B.
     final fresh = CompanionMigrationSnapshot.fromJson(
       _wire(
         revision: afterA.revision,
@@ -393,7 +384,6 @@ void main() {
   test('source deletion with lost local ACK is completed only from a fresh full absence read', () {
     final source = _read();
     store.importLegacy(source);
-    // The source accepted our delete; process termination lost the local finish.
     final after = source.afterDeletion(_oldCard, _ack(3, 3));
     reopen();
     expect(store.migrationCleanup(), hasLength(1));
@@ -449,8 +439,6 @@ void main() {
       expect(store.archive, before);
       expect(store.verifyLegacyImport(stale, [_oldCard]), isFalse);
 
-      // A genuinely later addition and another store with the same card id
-      // remain independent of this source's earlier absence.
       final other = CompanionMigrationSnapshot.fromJson(_wire(cards: [removed])..['storeId'] = _otherCard);
       expect(store.importLegacy(other), [_oldCard]);
       expect(store.importLegacy(_read(revision: 4, cards: [removed])), [_oldCard]);
@@ -516,8 +504,6 @@ void main() {
     addTearDown(oldWriter.close);
     final sibling = _card(id: _otherCard);
     store.importLegacy(_read(cards: [sibling]));
-    // The v24 full-list reader updates this column for every previously mapped
-    // card it sees. Its single conditional delete acknowledgement never advances it.
     oldWriter.execute("""
       UPDATE memory_migrations SET cleanup_read_revision=5,cleanup_state='pending'
       WHERE legacy_store_id=? AND legacy_card_id=?
@@ -530,7 +516,6 @@ void main() {
   test('a copy prepared for a v23 reader keeps its retained complete read when reopened', () {
     store.importLegacy(_read(cards: [_card(id: _otherCard)]));
     store.finishMissingLegacyCleanup(_read(revision: 7, cards: [_card(id: _otherCard)]));
-    // The rollback reader leaves compatible later tables and frame boundaries in place.
     database.userVersion = 23;
     reopen();
     expect(store.importLegacy(_read(revision: 6)), isEmpty);
@@ -633,7 +618,6 @@ void main() {
     expect(store.importLegacy(fresh), [_oldCard]);
     expect(store.verifyLegacyImport(fresh, [_oldCard]), isTrue);
     expect(store.cards().single, edited);
-    // Matching the edited phone text is not evidence about the original source.
     final remoteCopiedEdit = _read(revision: 4, cards: [_card(text: '手机上已经取消演出')]);
     expect(store.importLegacy(remoteCopiedEdit), isEmpty);
     expect(store.verifyLegacyImport(remoteCopiedEdit, [_oldCard]), isFalse);
@@ -715,7 +699,6 @@ void main() {
       expect(mapping()['read_revision'], 2);
       expect(mapping()['cleanup_read_revision'], 3);
       expect(store.cards(includeInactive: true), hasLength(forgotten ? 0 : 1));
-      // No rollback to an older full read is allowed to manufacture a proof.
       expect(store.importLegacy(_read()), isEmpty);
       expect(mapping()['source_fingerprint'], isNull);
       store.finishMissingLegacyCleanup(_read(revision: 4, cards: []));
@@ -799,8 +782,6 @@ void main() {
     );
     final sent = <Map<String, Object?>>[];
     var step = 0;
-    // Synthetic full v1 responses exercise the production HTTP client and
-    // strict acknowledgement parser. This is not a live Node-host test.
     server.listen((request) async {
       expect(request.headers.value('cookie'), 'dsh-auth-fixture=synthetic');
       Object body;

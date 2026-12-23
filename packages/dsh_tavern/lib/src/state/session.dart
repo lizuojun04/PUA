@@ -178,8 +178,6 @@ Object? _derive(
 }) {
   final root = definition._root!;
   final done = <String>{};
-  // Rebuild concrete instances after each producer. A derived container can
-  // create item instances; its consumers must wait for those descendants too.
   while (true) {
     final all = _instances(root, candidate).where((x) => !x.node.blocked && x.node.derive != null).toList();
     final pending = all.where((x) => !done.contains(x.path)).toList();
@@ -500,9 +498,6 @@ class StateSession {
   final List<_Write> _writes = [];
   final Set<String> _structural = {};
 
-  /// Incorporates finalized WI before model operations or event settlement.
-  /// The secret B receipt remains immutable; only this session's external
-  /// pack baseline advances, with the original rule/event candidate retained.
   ({bool exists, Object? raw, List<Map<String, Object?>> issues}) adoptPackWorldInfo(StatePackWorldInfoDelta delta) {
     if (_publicApplyStarted || _eventBatch != null || _finishing || _finished != null) {
       throw StateError('World info must be adopted before state/event settlement.');
@@ -518,11 +513,8 @@ class StateSession {
     return _apply(ops, actor, source);
   }
 
-  /// Acceptance is an atomic candidate on the original baseline, not a claim
-  /// of durable binding. The host must commit it before publishing facts.
   StateSecretPrepared prepareSecretFacts(StateSecretPlan plan) => _secretPrepare(this, plan);
 
-  /// Reads the sealed B-to-C phase without applying or finishing again.
   StateResult secretTerminalPhase(StateSecretPrepared prepared) => _secretTerminal(this, prepared);
 
   StateApplyResult _apply(
@@ -946,10 +938,6 @@ class StateSession {
 
   StateResult finish({bool runRules = true}) => _finish(runRules: runRules);
 
-  /// One irreversible settlement: model operations already applied, ordinary
-  /// derive/rules once, then authorized named handlers on the same baseline and
-  /// counters. Calling this again with an identical detached batch is idempotent.
-  /// A prior plain finish cannot be reopened, nor can a second batch be appended.
   StateEventFinishResult finishWithEvents(CardEventInvocation invocation) {
     if (_eventFinish != null) {
       if (!_eventBatch!._sameBatch(invocation)) {
@@ -975,8 +963,6 @@ class StateSession {
     }
     _finishing = true;
     if (runRules && !_readOnly && _exists) {
-      // A no-tool successful reply can still recalculate derived fields. The
-      // full candidate is checked before publishing these automatic writes.
       try {
         final clamps = <_Json>[], written = <List<String>>[];
         final candidate = _derive(_definition, _copy(_value), _baseline, clamps, written: written);

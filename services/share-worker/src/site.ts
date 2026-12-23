@@ -1,9 +1,3 @@
-// The site (the home page at /, the landing page at /share/ and their files)
-// is static: scripts/build-site.mjs puts it in public/ with the headers each
-// file gets (public/_headers), and Cloudflare serves it without running the
-// Worker (wrangler.jsonc assets). The Worker serves the conversation viewer
-// at /c/<id> (public/c.html), and the 404 for any path with no file.
-
 import type { Env } from './env';
 import { VIEWER_HEADERS } from './generated/pages';
 
@@ -25,7 +19,6 @@ export function notFound(): Response {
   });
 }
 
-/** public/c.html, whatever the request's own path (/c/<id>). */
 export async function viewer(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   url.pathname = '/c.html';

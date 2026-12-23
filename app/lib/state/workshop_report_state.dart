@@ -6,7 +6,6 @@ import 'workshop_auth_state.dart';
 
 enum WorkshopReportPhase { idle, sending, succeeded, failed, unknown }
 
-/// Public, in-memory inputs only. A report has no requestId or author query.
 class WorkshopReportAttempt {
   const WorkshopReportAttempt._({required this.kind, required this.id,
     required this.version, required this.reason});
@@ -42,9 +41,6 @@ class WorkshopReportController extends Notifier<WorkshopReportState> {
     return ref.mounted && identical(current.session, session);
   }
 
-  /// Success and unknown results stay visible until an explicit new operation.
-  /// For an unknown result the UI must explain that another send can duplicate
-  /// the report, then return this exact attempt as the confirmation token.
   bool beginNewOperation({WorkshopReportAttempt? confirmedUnknown}) {
     if (!ref.mounted) {
       return false;
@@ -58,8 +54,6 @@ class WorkshopReportController extends Notifier<WorkshopReportState> {
     return true;
   }
 
-  /// True means one attempt was admitted, not that it succeeded. No automatic
-  /// retry occurs; inspect phase/reportId/error after awaiting this Future.
   Future<bool> submit(WorkshopEntry entry, String reason) async {
     if (!ref.mounted) {
       return false;
@@ -92,7 +86,6 @@ class WorkshopReportController extends Notifier<WorkshopReportState> {
       }
     } on Object catch (error) {
       if (_current(session)) {
-        // The Client distinguishes its read-only preflight from the report POST.
         final failure = workshopTransportError(error);
         state = WorkshopReportState(session: session,
           phase: failure.resultUnknown ? WorkshopReportPhase.unknown : WorkshopReportPhase.failed,

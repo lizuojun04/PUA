@@ -1,5 +1,3 @@
-// Narrow source contracts from the owner's SDK 26 compile findings (ADDENDUM 3).
-// These are host AST/type checks, not an ArkTS compiler or a device test.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -10,7 +8,6 @@ import test from 'node:test';
 
 const testsRoot = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(testsRoot, '../../..');
-// Only for replaying these checks against an earlier, immutable product snapshot.
 const product = resolve(process.env.OHOS_ARKTS_COMPATIBILITY_ROOT || repository);
 const prefix = process.env.OHOS_TYPESCRIPT_PREFIX;
 assert.ok(prefix, 'OHOS_TYPESCRIPT_PREFIX is required');

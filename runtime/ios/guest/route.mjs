@@ -1,5 +1,3 @@
-// Runs on the already parsed just-bash tree, before its interpreter can perform
-// an expansion, redirection, or command. It selects one backend for the request.
 const builtins = new Set((': true false cd export unset exit local set break continue return eval shift getopts compgen complete compopt pushd popd dirs source . read mapfile readarray declare typeset readonly let command builtin shopt exec wait type hash help test [').split(' '));
 const opaqueCommands = new Set(['source', '.', 'eval', 'alias', 'fc', 'trap', 'let', 'declare', 'typeset', 'local', 'read', 'mapfile', 'readarray', 'git']);
 
@@ -80,7 +78,7 @@ export function planScript(ast, { shellCommands, parse }) {
     if (!scanOnly && allowFunction && functions.has(name)) {
       if (activeCalls.has(name)) { opaque.add('recursive function'); return; }
       const body = functions.get(name);
-      constants.clear(); // A shell function may write caller variables.
+      constants.clear();
       activeCalls.add(name);
       inspect(body);
       activeCalls.delete(name);
@@ -113,7 +111,7 @@ export function planScript(ast, { shellCommands, parse }) {
       while (values[i]?.startsWith('-')) {
         if (values[i] === '--') { i++; break; }
         if (/^-[pVv]+$/.test(values[i])) {
-          if (/[Vv]/.test(values[i])) return; // Describes a command without running it.
+          if (/[Vv]/.test(values[i])) return;
           i++; continue;
         }
         if (!scanOnly) unresolvedCommand = true;
@@ -169,13 +167,9 @@ export function planScript(ast, { shellCommands, parse }) {
     } else if (name === 'set' && words.some(word => /^-[a-z]*x/.test(literalWord(word) ?? ''))) {
       opaque.add('shell trace expansion');
     } else if (name === 'awk' || name === 'sed') {
-      // Embedded languages may launch commands beyond this AST. They can run
-      // wholly in Linux, but cannot be combined with the engine's Node Worker.
       opaque.add(`${name} embedded language`);
     }
   };
-  // Scan every body/branch for Node and opaque executable text, even when a
-  // function is never called. This pass grants no function bindings.
   scanOnly = true;
   walk(ast, value => {
     if (value.type === 'SimpleCommand' && value.name) {
@@ -187,8 +181,6 @@ export function planScript(ast, { shellCommands, parse }) {
   scanOnly = false;
   const inspect = tree => walk(tree, value => {
     if (value.type === 'FunctionDef') {
-      // Non-dominating declarations may replace an earlier binding, but must
-      // never grant a binding. Their bodies were covered by the Node scan.
       functions.delete(value.name);
       return false;
     }
@@ -222,8 +214,6 @@ export function planScript(ast, { shellCommands, parse }) {
           constants.set(row.name, literalWord(row.value));
         }
       } else {
-        // Never merge bindings from conditional, loop, pipeline or subshell
-        // execution. A possible write invalidates previous constant knowledge.
         if (!single || command?.type !== 'SimpleCommand') constants.clear();
         inspect(statement);
       }
@@ -232,10 +222,6 @@ export function planScript(ast, { shellCommands, parse }) {
   }
   if (dormantSources.size) opaque.add('unresolved shell source in deferred body');
   if (dormantNames.size) opaque.add('unresolved executable in deferred body');
-  // This transform is installed only when a trusted Linux owner is present.
-  // Keep one Linux filesystem/PATH for ordinary scripts, even when every
-  // command also exists virtually. Dynamic code stays wholly inside Linux;
-  // only statically identified, self-contained Node Worker scripts stay virtual.
   return Object.freeze({
     route: node ? missing.size || unresolvedCommand || opaque.size ? 'unsupported' : 'virtual' : 'guest',
     missing: [...missing].sort(), node, unresolvedCommand, opaque: [...opaque].sort(),
@@ -243,9 +229,6 @@ export function planScript(ast, { shellCommands, parse }) {
 }
 
 export function routingTransform(argv, options) {
-  // For -c, inspect the complete body before expansion or any user effects.
-  // File/stdin invocations go straight to Linux at the outer parse: never read
-  // a mutable script in the virtual filesystem just to decide where to run it.
   const shell = argv[0] === 'bash' || argv[0] === 'sh';
   const inline = argv[1] === '-c' && argv.length >= 3;
   let parses = 0, decision;
@@ -257,9 +240,6 @@ export function routingTransform(argv, options) {
         route: 'guest', missing: [], node: false, unresolvedCommand: false,
         opaque: ['shell file or stdin runs only in Linux'],
       });
-      // An arbitrary exception is swallowed by just-bash's command dispatcher.
-      // An empty AST makes the interpreter perform no user effects; the worker
-      // reports the decision instead of publishing this placeholder exit code.
       return { ast: decision.route === 'virtual' ? ast : { type: 'Script', statements: [] }, metadata };
     } },
   };

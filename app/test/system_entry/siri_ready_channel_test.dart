@@ -25,8 +25,6 @@ void main() {
       await answer.future;
     }
 
-    // This supplies platform messages, not a replacement for Dart's decoder or queue.
-    // It does not execute the Swift plugin's held queue or Siri system dispatch.
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
       expect(call.method, 'ready');

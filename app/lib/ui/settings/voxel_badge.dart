@@ -1,36 +1,25 @@
-// True 3D Voxel Metal & Enamel Nameplate ("像素立体金属铭牌") with neighbor-culled
-// quad meshing, perspective camera projection, backface culling, cavity AO, and
-// Blinn-Phong metallic specular shading.
-//
-// Front (+Z): Recessed dark gunmetal dish framed by a stepped brushed-metal
-//             bezel, punch-through lanyard slot, raised 2-step 3D voxel
-//             `deepy-whale` relief, and an inlaid 24K gold voxel star (or an
-//             empty star-shaped keyhole recess before verification).
-// Back  (-Z): Recessed brushed backplate stamped with 3×5 pixel-font `DSH`,
-//             the verified GitHub handle (up to 5 chars), and the star year.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 enum _Mat {
   empty,
-  rimGold, // Lit outer chamfered brass/champagne-titanium frame
-  rimSteel, // Unlit bead-blasted titanium frame
-  plateDark, // Recessed dark anodized gunmetal front dish
-  plateBack, // Recessed brushed titanium/bronze backplate
-  socketHole, // Unlit recessed star socket floor
-  stampInk, // Laser-etched / stamped pixel characters on backplate & micro-label
-  whaleDeep, // Whale outline / shadow blue
-  whaleBlue, // Whale royal-cobalt body
-  whaleLight, // Whale upper highlight blue
-  whaleBelly, // Whale snowy-white belly
-  whaleEye, // Dark obsidian pixel eye
-  whaleBlush, // Coral-pink pixel cheek
-  spoutDrop, // Icy cyan water spout pixel
-  starGold, // 24K gold voxel star body
-  starCore, // Bright champagne-white star apex
-  ledOn, // Verified status indicator pixel
+  rimGold,
+  rimSteel,
+  plateDark,
+  plateBack,
+  socketHole,
+  stampInk,
+  whaleDeep,
+  whaleBlue,
+  whaleLight,
+  whaleBelly,
+  whaleEye,
+  whaleBlush,
+  spoutDrop,
+  starGold,
+  starCore,
+  ledOn,
 }
 
 class _MatProps {
@@ -77,15 +66,12 @@ class _QuadFace {
   final double nx, ny, nz;
   final _Mat mat;
 
-  /// Ambient occlusion multiplier (`0.76..1.0`) for recessed steps & cavities.
   final double ao;
 }
 
-/// Pre-meshed 3D voxel solid ready for fast 120fps projection.
 class VoxelTagMesh {
   const VoxelTagMesh._(this.vertices, this._faces);
 
-  /// Flat `[x0, y0, z0, x1, y1, z1, ...]` centered around `(0, 0, 0)`.
   final List<double> vertices;
   final List<_QuadFace> _faces;
 
@@ -117,7 +103,7 @@ class VoxelTagMesh {
 
   static const int _w = 23;
   static const int _h = 28;
-  static const int _d = 6; // z = 0..5
+  static const int _d = 6;
 
   static VoxelTagMesh _build({
     required bool lit,
@@ -138,7 +124,6 @@ class VoxelTagMesh {
     }
 
     bool inSilhouette(int x, int y) {
-      // Punch-through lanyard slot at the top lug!
       if ((y == 2 || y == 3) && x >= 9 && x <= 13) return false;
       return switch (y) {
         0 => x >= 7 && x <= 15,
@@ -160,16 +145,13 @@ class VoxelTagMesh {
 
     final rimMat = lit ? _Mat.rimGold : _Mat.rimSteel;
 
-    // 1. Base CNC chassis & raised front/back bevel rim.
     for (var y = 0; y < _h; y++) {
       for (var x = 0; x < _w; x++) {
         if (!inSilhouette(x, y)) continue;
         if (isInnerDish(x, y)) {
-          // Recessed dish core: z = 1 (back face) .. z = 2 (front face).
           setV(x, y, 1, _Mat.plateBack);
           setV(x, y, 2, _Mat.plateDark);
         } else {
-          // Raised protective metallic bezel & lanyard collar: z = 0..3 (4 voxels thick!).
           for (var z = 0; z <= 3; z++) {
             setV(x, y, z, rimMat);
           }
@@ -177,12 +159,10 @@ class VoxelTagMesh {
       }
     }
 
-    // 2. Front Relief: Chubby Pixel Whale (`deepy-whale` in 2-step 3D voxel relief, z = 3..4).
-    // Rows y = 13..21, x = 3..17.
     const whaleRows = <int, String>{
       13: '...B...........',
       14: '..BB...BBBB....',
-      15: '...BB.BWWWWBB..', // W = upper light highlight, B = royal blue
+      15: '...BB.BWWWWBB..',
       16: '....BBBBBBBBBB.',
       17: '....BBBBBBBBBBB',
       18: '.....BBBBBBBBBB',
@@ -205,23 +185,18 @@ class VoxelTagMesh {
             ? _Mat.whaleLight
             : _Mat.whaleBlue;
         setV(x, y, 3, mat);
-        // Chubby 2nd relief layer in the central body so the whale feels round in 3D!
         if (y >= 16 && y <= 20 && x >= 8 && x <= 15) {
           setV(x, y, 4, mat);
         }
       }
     }
-    // Whale dark pixel eye & coral cheek blush on the top layer!
     setV(15, 17, 4, _Mat.whaleEye);
     setV(14, 18, 4, _Mat.whaleBlush);
     if (lit) {
-      // Joyful water-spout droplets rising toward the gold star!
       setV(11, 12, 3, _Mat.spoutDrop);
       setV(10, 10, 3, _Mat.spoutDrop);
     }
 
-    // 3. 7×5 Faceted 2-Step Pyramid Gold Pixel Star at upper-right (`center = (16, 9)`).
-    //    `tier`: 1 = outer gold (`z=3`), 2 = raised inner gold (`z=4`), 3 = champagne apex (`z=4`).
     const starCoords = <(int, int, int)>[
       (16, 7, 1),
       (15, 8, 1),
@@ -251,30 +226,24 @@ class VoxelTagMesh {
           setV(sx, sy, 4, tier == 3 ? _Mat.starCore : _Mat.starGold);
         }
       }
-      // Subtle pixel starlight glint on the upper-left dark dish.
       setV(6, 9, 3, _Mat.starGold);
     } else {
-      // Unlit: carve a physical recessed star-shaped socket into z = 2!
       for (final (sx, sy, _) in starCoords) {
         setV(sx, sy, 2, _Mat.empty);
         setV(sx, sy, 1, _Mat.socketHole);
       }
     }
 
-    // 4. Minimalist bottom hardware pips & verified status indicator LED (`y = 23`).
     setV(4, 23, 3, lit ? _Mat.stampInk : _Mat.rimSteel);
     setV(6, 23, 3, lit ? _Mat.stampInk : _Mat.rimSteel);
     setV(17, 23, 3, lit ? _Mat.ledOn : _Mat.rimSteel);
     setV(18, 23, 3, lit ? _Mat.ledOn : _Mat.rimSteel);
 
-    // 5. Backplate (-Z face): emboss 3D voxel `DSH`, verified `handle`, and `year` at z = 0
-    //    inside the recessed z = 1 back dish (flush with the z = 0 outer bezel!).
     final backInk = lit ? _Mat.stampInk : _Mat.rimSteel;
     _stampBackText('DSH', topY: 7, setVoxel: (x, y) => setV(x, y, 0, backInk));
     _stampBackText(handle, topY: 13, setVoxel: (x, y) => setV(x, y, 0, backInk));
     _stampBackText(year, topY: 19, setVoxel: (x, y) => setV(x, y, 0, backInk));
 
-    // 6. Build shared vertex table `(0.._w) × (0.._h) × (0.._d)` and emit only exposed faces!
     final vw = _w + 1;
     final vh = _h + 1;
     final vd = _d + 1;
@@ -283,8 +252,7 @@ class VoxelTagMesh {
 
     final cx = _w / 2.0;
     final cy = _h / 2.0;
-    final cz = 2.2; // optical pivot inside chassis
-    // Slightly thinner Z voxel pitch (0.72) for authentic machined metal plate proportions.
+    final cz = 2.2;
     const zScale = 0.72;
 
     for (var iz = 0; iz < vd; iz++) {
@@ -298,13 +266,9 @@ class VoxelTagMesh {
       }
     }
 
-    // Winding order ensures outward normal via `(v1 - v0) × (v2 - v0)` in screen space
-    // (where +X is right, +Y is down, +Z is toward viewer -> left-handed screen coords:
-    //  front +Z face: (0,0)->(0,1)->(1,1)->(1,0) gives cross.z < 0 or > 0; we check dot(normal, viewDir) directly!).
     final faces = <_QuadFace>[];
 
     double computeAo(int nx, int ny, int nz) {
-      // Darken faces that sit inside a recessed step or adjacent to protruding neighbors.
       var occ = 0;
       for (var dy = -1; dy <= 1; dy++) {
         for (var dx = -1; dx <= 1; dx++) {
@@ -321,7 +285,6 @@ class VoxelTagMesh {
           final m = getV(x, y, z);
           if (m == _Mat.empty) continue;
 
-          // +Z (Front)
           if (getV(x, y, z + 1) == _Mat.empty) {
             faces.add(_QuadFace(
               v0: vIdx(x, y, z + 1),
@@ -335,7 +298,6 @@ class VoxelTagMesh {
               ao: computeAo(x, y, z + 1),
             ));
           }
-          // -Z (Back)
           if (getV(x, y, z - 1) == _Mat.empty) {
             faces.add(_QuadFace(
               v0: vIdx(x + 1, y, z),
@@ -349,7 +311,6 @@ class VoxelTagMesh {
               ao: computeAo(x, y, z - 1),
             ));
           }
-          // +X (Right)
           if (getV(x + 1, y, z) == _Mat.empty) {
             faces.add(_QuadFace(
               v0: vIdx(x + 1, y, z + 1),
@@ -363,7 +324,6 @@ class VoxelTagMesh {
               ao: 0.92,
             ));
           }
-          // -X (Left)
           if (getV(x - 1, y, z) == _Mat.empty) {
             faces.add(_QuadFace(
               v0: vIdx(x, y, z),
@@ -377,7 +337,6 @@ class VoxelTagMesh {
               ao: 0.92,
             ));
           }
-          // -Y (Top bevel — catches overhead key light!)
           if (getV(x, y - 1, z) == _Mat.empty) {
             faces.add(_QuadFace(
               v0: vIdx(x, y, z + 1),
@@ -391,7 +350,6 @@ class VoxelTagMesh {
               ao: 1.0,
             ));
           }
-          // +Y (Bottom bevel)
           if (getV(x, y + 1, z) == _Mat.empty) {
             faces.add(_QuadFace(
               v0: vIdx(x, y + 1, z),
@@ -419,7 +377,6 @@ class VoxelTagMesh {
   }) {
     if (text.isEmpty) return;
     final totalW = text.length * 4 - 1;
-    // Centered on _w = 23, mirrored along X so viewing from -Z reads left-to-right!
     final rightStart = ((_w + totalW) ~/ 2) - 1;
     var cursor = rightStart;
     for (var i = 0; i < text.length; i++) {
@@ -485,7 +442,6 @@ class _DrawnQuad {
   final Color color;
 }
 
-/// Renders the true 3D Voxel Nameplate at arbitrary `(yaw, pitch)` Euler angles.
 class VoxelTagView extends StatelessWidget {
   const VoxelTagView({
     super.key,
@@ -501,10 +457,8 @@ class VoxelTagView extends StatelessWidget {
   final double size;
   final bool lit;
 
-  /// Horizontal turntable rotation in radians (`0` = front, `pi` = back).
   final double yaw;
 
-  /// Vertical tilt in radians.
   final double pitch;
 
   final String handle;
@@ -551,7 +505,6 @@ class _VoxelTagPainter extends CustomPainter {
     final cy = size.height * (showShadow ? 0.47 : 0.50);
     final unitScale = size.shortestSide / 33.5;
 
-    // Soft floating ground contact shadow underneath the 3D object.
     if (showShadow) {
       final edgeFactor = (0.35 + 0.65 * math.cos(yaw).abs()).clamp(0.35, 1.0);
       final shadowRect = Rect.fromCenter(
@@ -571,12 +524,9 @@ class _VoxelTagPainter extends CustomPainter {
       );
     }
 
-    // Rotation matrix: R = Rx(pitch) * Ry(yaw)
     final cyaw = math.cos(yaw), syaw = math.sin(yaw);
     final cp = math.cos(pitch), sp = math.sin(pitch);
 
-    // Ry(yaw): x' = x*cyaw + z*syaw, z' = -x*syaw + z*cyaw
-    // Rx(pitch): y'' = y*cp - z'*sp, z'' = y*sp + z'*cp
     final r00 = cyaw, r01 = 0.0, r02 = syaw;
     final r10 = sp * syaw, r11 = cp, r12 = -sp * cyaw;
     final r20 = -cp * syaw, r21 = sp, r22 = cp * cyaw;
@@ -600,19 +550,15 @@ class _VoxelTagPainter extends CustomPainter {
       vz[i] = rz;
     }
 
-    // Key light from upper-left-front `(-0.42, -0.58, 0.70)`, rim fill from `(0.55, 0.25, 0.80)`.
     const lx = -0.42, ly = -0.58, lz = 0.70;
-    // Halfway vector between key light and viewer `(0, 0, 1)`, normalized:
     const hx = -0.242, hy = -0.334, hz = 0.911;
 
     final visible = <_DrawnQuad>[];
     for (final f in mesh._faces) {
-      // Rotate face normal into view space.
       final vnx = r00 * f.nx + r01 * f.ny + r02 * f.nz;
       final vny = r10 * f.nx + r11 * f.ny + r12 * f.nz;
       final vnz = r20 * f.nx + r21 * f.ny + r22 * f.nz;
 
-      // Perspective backface culling: check screen-space signed area of `(v0, v1, v2)`.
       final ax = sx[f.v1] - sx[f.v0];
       final ay = sy[f.v1] - sy[f.v0];
       final bx = sx[f.v2] - sx[f.v0];
@@ -635,7 +581,6 @@ class _VoxelTagPainter extends CustomPainter {
       visible.add(_DrawnQuad(avgZ, f.v0, f.v1, f.v2, f.v3, Color.fromARGB(255, cr, cg, cb)));
     }
 
-    // Painter's algorithm: back-to-front by view-space Z.
     visible.sort((a, b) => a.depth.compareTo(b.depth));
 
     final fillPaint = Paint()..style = PaintingStyle.fill;

@@ -7,8 +7,6 @@ import 'support/t24_engine_harness.dart';
 
 void main() {
   test('modern if bare-name lookup preserves JavaScript whitespace and random order', () {
-    // Literal complete-output oracles from the original fixed-ST Registry and
-    // if/random handlers. Each row has its own deterministic entropy sequence.
     const rows = <(String, String, String)>[
       ('ordinary bare name', 'random', '|A'),
       ('ordinary space suffix', 'random ', '|A'),
@@ -99,11 +97,9 @@ void main() {
     expect(model.generated, 0);
     expect(keyReads, 0);
 
-    // Reset only the sequence cursor. Keep the total across both public sends.
     position = 0;
     stdout.writeln('CANONICAL_LOOKUP_READY');
     final boundary = await facade.sendOnly(chatId, '{{if::random \u0085::KEPT}}|{{random::A::B}}');
-    // First target assertion. Raw097 predicts KEPT|B after one extra draw.
     expect(boundary.text, 'KEPT|A');
     expect(position, 1);
     expect(totalDraws, 2);

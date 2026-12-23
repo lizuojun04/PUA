@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
 
-/// Connection states played by the test.
 class _Mux extends DshMux {
   _Mux(super.carrier);
   final connection = StreamController<DshConnectionState>.broadcast();
@@ -30,7 +29,6 @@ class _Client extends DshClient {
   final optionsSeen = <WatchOptions>[];
   String? requestId;
 
-  // The chat's panels follow session/control too; this host sends none.
   @override
   Stream<SessionControlUpdate> watchSessionControl() => Stream.multi((_) {});
 
@@ -108,7 +106,6 @@ void main() {
       final container = _container(client);
       final sub = container.listen(chatProvider('a'), (_, _) {});
       final chat = container.read(chatProvider('a').notifier);
-      // The passive follow keeps its baseline when an interaction starts.
       client.watches.single.add(_snapshot('内容'));
       await tester.pump();
       expect(client.optionsSeen.single.activationAllowed!(), isFalse);
@@ -209,7 +206,6 @@ void main() {
     expect(sub.read().pending, isEmpty);
     expect(sub.read().streamLost, isFalse);
     expect(sub.read().error, isNull);
-    // Reconnected while following: nothing to reopen.
     client.mux.connection.add(DshConnectionState.connected);
     await tester.pump();
     expect(client.watches, hasLength(2));
@@ -284,7 +280,6 @@ void main() {
         case 'running':
           client.watches.single.add(const SessionStatusEvent('a', true));
         case 'pending':
-          // A send is pending only after the follow supplied its baseline.
           client.watches.single.add(SessionSnapshotEvent.fromJson('a', {'cursor': -1, 'records': <Object?>[]}));
           await tester.pump(const Duration(milliseconds: 40));
           unawaited(chat.send('待回显'));

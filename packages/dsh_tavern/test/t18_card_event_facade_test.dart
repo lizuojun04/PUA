@@ -10,8 +10,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real facade, character files, branch state, SQLite, assembly and tool
-// accumulator. Only provider deltas, clock and random are controlled.
 typedef _Json = Map<String, Object?>;
 typedef _Chat = ({String characterId, String chatId});
 typedef _Active = ({T24Call call, T24Events events});
@@ -224,7 +222,6 @@ Future<_Json> _saved(TavernEngine engine, String chat) async {
   final files = await engine.exportChat(chat);
   final document = StChatDocument.decode(files.first.fileName, files.first.bytes);
   final saved = _map(_map(_map(document.messages.last['extra'])['dshgo'])['tavernState']);
-  // The document is deeply read-only; mutation fixtures need detached JSON.
   return _map(jsonDecode(jsonEncode(saved)));
 }
 
@@ -1623,8 +1620,6 @@ void _gameplayEventTests() {
     expect(_maps(_map(aRow['events'])['pendingPrompts']).single['text'], _literal);
     expect(_pending(first).single['text'], 'LEGACY-EVENT-LITERAL');
 
-    // Removing the current handler does not erase an already adopted prompt
-    // from this still-active binding/epoch.
     final withoutHandler = await _eventPack(
       h,
       packId: 'event-domains',

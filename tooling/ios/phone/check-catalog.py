@@ -18,7 +18,6 @@ SHARED_TOOLS = frozenset({
 ANDROID_ONLY_TOOLS = frozenset({
     'android_shell', 'diagnostics', 'calendar_list', 'run', 'task',
 })
-# Each literal alternative relaxes only the former numbered-target requirement.
 LITERAL_TARGETS = {
     'tap': ('text', None, ['screen', 'id']),
     'type': ('target_text', ['text'], ['screen', 'id', 'text']),
@@ -33,8 +32,6 @@ class CatalogError(ValueError):
 
 def without_descriptions(value):
     if isinstance(value, dict):
-        # A property named "description" (for example intent.description) is
-        # itself a schema object, not a description annotation.
         return {key: without_descriptions(item) for key, item in value.items()
                 if not (key == 'description' and isinstance(item, str))}
     if isinstance(value, list):
@@ -57,7 +54,6 @@ def tool_index(catalog, label):
 
 
 def canonical(value):
-    # JSON comparison also distinguishes boolean values from numeric 0 and 1.
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
 
 

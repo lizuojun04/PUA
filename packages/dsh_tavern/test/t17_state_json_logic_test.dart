@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'package:dsh_tavern/src/state/state_engine.dart';
 import 'package:test/test.dart';
 
-// Expectations were obtained by executing the unchanged pinned upstream JS in
-// native V8. Running these Dart tests is a separate owner verification step.
 const _oracle = r'''{
   "source": {
     "repository": "jwadhams/json-logic-js",

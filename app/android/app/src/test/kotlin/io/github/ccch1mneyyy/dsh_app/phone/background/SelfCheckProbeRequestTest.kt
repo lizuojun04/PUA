@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The actual Core request validator. These are not Android Bundle or platform-operation tests. */
 class SelfCheckProbeRequestTest {
     private val owner = "123e4567-e89b-42d3-a456-426614174000"
     private fun request(): MutableMap<String, Any?> = linkedMapOf(

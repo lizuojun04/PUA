@@ -1,10 +1,3 @@
-// The whale launch (lib/launch/whale_motion.dart has its story and timeline), painted.
-//
-// Everything is drawn straight onto the canvas each frame: gradients, a few paths and clips, no
-// layers but a letter's fade. The one blur (the whale's shadow under the water) is a mask filter
-// on a single path. The whale becoming the mark is a contour morph: both outlines sampled to the
-// same points (whale_motion.dart) and blended, the fills clipped to the blend.
-
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -19,9 +12,6 @@ import '../theme/theme.dart';
 
 typedef _W = WhaleMotion;
 
-/// What the whale launch keeps between frames: its colours, the system's icon, and the
-/// wordmark's letters laid out once, in [text]'s family (the theme's body style: what a Text
-/// would inherit). [dispose] when the launch screen goes.
 class WhaleScene {
   WhaleScene({required this.dark, this.icon, TextStyle? text})
     : colours = dark ? WhaleColours.dark : WhaleColours.light,
@@ -34,14 +24,12 @@ class WhaleScene {
 
   final bool dark;
 
-  /// The icon as the system's launch window drew it (with its plate), or null when it drew none.
   final ui.Image? icon;
 
   final WhaleColours colours;
   final TextStyle _style;
   late final List<TextPainter> _letters;
 
-  /// The letters again, under the light that follows the sweep: laid out each frame it crosses.
   late final List<TextPainter?> _sheened;
 
   static TextPainter _letter(String ch, TextStyle style) => TextPainter(
@@ -50,8 +38,6 @@ class WhaleScene {
     textScaler: TextScaler.noScaling,
   );
 
-  /// Letter [i] with the sheen's centre [at] (from the letter's left) across it. Painted at its
-  /// own origin, so the light falls in the same place however the engine places a shader on text.
   TextPainter _sheen(int i, double at) {
     final word = _style.color!;
     final light = Color.lerp(word, colours.sheen, colours.sheenMix)!;
@@ -72,8 +58,6 @@ class WhaleScene {
   }
 }
 
-/// The launch at [progress] (0 → 1 over [WhaleMotion.total]), the stage centred on [cover]:
-/// the system's icon square on the screen.
 class WhalePainter extends CustomPainter {
   WhalePainter({required this.scene, required this.cover, required this.progress}) : super(repaint: progress);
 
@@ -86,7 +70,6 @@ class WhalePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = WhaleMotion.total.inMilliseconds * progress.value;
-    // The stage at the system icon's size, smaller on a short (landscape) screen so the leap fits.
     final sc = math.min(cover.width / WhaleMotion.icon, size.height / 620);
     final view = Rect.fromLTRB(
       WhaleMotion.cx - cover.center.dx / sc,
@@ -119,7 +102,6 @@ class WhalePainter extends CustomPainter {
     _underwater(canvas, t, below);
     _waterline(canvas, t, w, line);
 
-    // The lockup (mark, bead, wordmark) rises and draws in at the end.
     final s = _W.settled(t);
     final lockScale = 1 - (1 - _W.lockScale) * s;
     canvas
@@ -134,19 +116,16 @@ class WhalePainter extends CustomPainter {
     _wordmark(canvas, t, line.alpha);
     canvas.restore();
 
-    // Over everything: the splashes, the whale in the air (and the water it sheds), the blow.
     _splash(canvas, t, _W.plop, _W.cx, _W.plopDrops);
     _splash(canvas, t, _W.breach, _W.leapX + 8, _W.breachDrops);
     _whaleInAir(canvas, t, above);
     _blow(canvas, t);
   }
 
-  // ── The icon: the system's, with its plate, gives way to the plain mark, which hops in ──
 
   void _hop(Canvas canvas, double t, Path above, double coverSide) {
     if (t >= _W.hop.$2) return;
     final g = span(t, _W.gather), h = span(t, _W.hop);
-    // A crouch, a stretch as it springs, a lean back and then nose down into the water.
     final gather = 0.11 * math.sin(math.pi * g) * (1 - h);
     final stretch = h > 0 ? 0.085 * math.sin(math.pi * clamp01(h / 0.42)) : 0.0;
     final dx = -5 * easeOutCubic(h);
@@ -154,8 +133,6 @@ class WhalePainter extends CustomPainter {
     final turn = -0.075 * math.sin(math.pi * g) * (1 - h) + 0.58 * easeInQuad(h);
     final icon = scene.icon;
     final p = smooth(span(t, _W.plate));
-    // The system's icon fills its square with the visible 72 of the 108 grid; the plain mark is
-    // smaller. The plate fades as the mark inside it shrinks to its own size.
     final unit = icon == null ? _W.k : lerp(coverSide / _W.iconGrid, _W.k, p);
     final glyphAlpha = icon == null ? smooth(span(t, (0, 200))) : smooth(clamp01(p * 2.5));
     final pivot = Offset(_W.cx, _W.cy + 26 * unit);
@@ -180,14 +157,12 @@ class WhalePainter extends CustomPainter {
     canvas.restore();
   }
 
-  // ── The mark, crisp once the outline has become it: a breath of light, the bead's weight ──
 
   void _mark(Canvas canvas, double t) {
     if (t < _W.morph.$2) return;
     final land = _W.landScale(t), impact = _W.impact(t);
     final sy = 1 - 0.105 * impact, sx = 1 / sy;
     final pivot = _W.bellyPivot;
-    // It dips into the cushion of its belly and springs back up.
     canvas
       ..save()
       ..translate(pivot.dx, pivot.dy + 5.5 * impact)
@@ -210,7 +185,6 @@ class WhalePainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// The light running round [outline] ([unit] stage px a grid cell).
   void _edge(Canvas canvas, Path outline, double glow, double unit) {
     Paint line(Color colour, double alpha, double width) => Paint()
       ..style = PaintingStyle.stroke
@@ -224,7 +198,6 @@ class WhalePainter extends CustomPainter {
 
   Color _innerGlow(double glow) => _c.glowInner.withValues(alpha: _c.glowPeak * 0.42 * glow);
 
-  // ── The bead: flung from the spout high over the tail, landing in the mark's cradle ──
 
   void _bead(Canvas canvas, double t) {
     if (t < _W.bead.$1) return;
@@ -237,11 +210,9 @@ class WhalePainter extends CustomPainter {
       size = lerp(0.42, 1, easeOutCubic(p));
       final v = _W.beadVelocity(t);
       final wob = 0.065 * math.sin(t * 0.045) * (1 - p);
-      // A teardrop, drawn out along its way down into the cradle.
       final approach = smooth(clamp01((p - 0.52) / 0.48));
       sy = 1 - wob + 0.13 * approach;
       turn = (math.atan2(v.dy, v.dx) - math.pi / 2) * approach;
-      // A faint wake behind it.
       final wake = 1 - smooth(clamp01((p - 0.72) / 0.25));
       if (wake > 0.02) {
         for (var i = 1; i <= 5; i++) {
@@ -256,7 +227,6 @@ class WhalePainter extends CustomPainter {
         }
       }
     } else {
-      // From the arriving stretch to a squash against the whale's back, and an elastic rebound.
       final tau = (t - _W.bead.$2) / 1000;
       final v = _W.beadVelocity(_W.bead.$2);
       final squash = math.exp(-tau / 0.14) * math.sin(2 * math.pi * tau / 0.215);
@@ -266,7 +236,6 @@ class WhalePainter extends CustomPainter {
       sy = math.max(0.70, 1 + 0.13 * arrive - 0.34 * squash);
       turn = (math.atan2(v.dy, v.dx) - math.pi / 2) * arrive - 0.18 * squash;
     }
-    // A clear drop at first, then the mark's colour.
     final water = 1 - smooth(span(t, _W.beadClear));
     canvas
       ..save()
@@ -296,7 +265,6 @@ class WhalePainter extends CustomPainter {
         ..drawCircle(ball.translate(4.4, 4), 1.4, Paint()..color = Color.fromRGBO(255, 255, 255, 0.45 * water));
     }
     canvas.restore();
-    // Motes off its rim as it lands.
     final tau = (t - _W.bead.$2) / 1000;
     if (tau > 0 && tau < 0.3) {
       for (final s in _W.catchSparks) {
@@ -317,7 +285,6 @@ class WhalePainter extends CustomPainter {
     }
   }
 
-  // ── The light crossing the mark once, a fainter glint trailing it ──
 
   void _sweep(Canvas canvas, double t) {
     final sw = span(t, _W.sweep);
@@ -346,7 +313,6 @@ class WhalePainter extends CustomPainter {
     ..addPath(BrandGlyph.body, Offset.zero)
     ..addPath(BrandGlyph.bubble, Offset.zero);
 
-  // ── The water's surface: on the water, then rising with the lockup as the wordmark's line ──
 
   void _waterline(Canvas canvas, double t, WaterState w, ({double y, double half, double alpha}) line) {
     if (line.alpha <= 0 || line.half <= 0.5) return;
@@ -373,7 +339,6 @@ class WhalePainter extends CustomPainter {
     );
   }
 
-  // ── The wordmark's letters coming up through the line, one by one ──
 
   void _wordmark(Canvas canvas, double t, double lineAlpha) {
     if (t < _W.letters) return;
@@ -419,7 +384,6 @@ class WhalePainter extends CustomPainter {
       x += letter.width;
     }
     canvas.restore();
-    // A small ring on the line where each letter breaks through.
     if (lineAlpha <= 0.02) return;
     for (final (rx, at) in rings) {
       final tp = (t - at) / 280;
@@ -435,7 +399,6 @@ class WhalePainter extends CustomPainter {
     }
   }
 
-  // ── The mark (in the launcher's 108 grid, centred on the stage at [unit] a cell) ──
 
   void _glyph(Canvas canvas, double unit, double alpha, {bool body = true, bool ball = true, double flick = 0}) {
     if (alpha <= 0) return;
@@ -455,7 +418,6 @@ class WhalePainter extends CustomPainter {
           ..clipPath(_notFin)
           ..drawPath(BrandGlyph.body, fill(dark ? BrandGlyph.tailDark : BrandGlyph.tailLight))
           ..restore()
-          // A soft fillet at the joint: no hairline gap while the fin wags.
           ..drawCircle(
             WhaleMotion.finJoint.translate(0, -0.2),
             1.9,
@@ -483,9 +445,7 @@ class WhalePainter extends CustomPainter {
     ..addRect(const Rect.fromLTWH(0, 0, 108, 108))
     ..addPath(BrandGlyph.fin, Offset.zero);
 
-  // ── Water ──
 
-  /// Above ([down] false) or below the surface, across the whole visible stage.
   Path _surface(double t, WaterState w, Rect view, {required bool down}) {
     final path = Path()..moveTo(view.left - 4, down ? view.bottom : view.top);
     for (var x = view.left - 4; x <= view.right + 4; x += 3) {
@@ -496,8 +456,6 @@ class WhalePainter extends CustomPainter {
       ..close();
   }
 
-  /// The body of water: deepening downward from the surface, fading out to both sides, and a few
-  /// faint bright ribbons just under the surface.
   void _water(Canvas canvas, double t, WaterState w) {
     final alpha = w.grow * w.fill;
     if (alpha <= 0 || w.half <= 0) return;
@@ -512,8 +470,6 @@ class WhalePainter extends CustomPainter {
     canvas
       ..save()
       ..clipPath(path);
-    // Fading out to both sides over the outer thirds (the shader), and downward (thin bands, each
-    // as strong as its depth): 94 deep from just over the surface.
     final c = _c.water;
     final sides = ui.Gradient.linear(
       Offset(_W.cx - w.half, 0),
@@ -550,7 +506,6 @@ class WhalePainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// A ring spreading on the surface, thinning as it goes.
   void _ripple(Canvas canvas, double t, double at, double x, double maxR, double life, double a0) {
     final tau = (t - at) / life;
     if (tau <= 0 || tau >= 1) return;
@@ -564,7 +519,6 @@ class WhalePainter extends CustomPainter {
     );
   }
 
-  /// White water: soft puffs that swell along the surface where it broke, and melt away.
   void _foam(Canvas canvas, double t, double at, double x0, double spread, double size, double life, double a0) {
     final tau = (t - at) / life;
     if (tau <= 0 || tau >= 1) return;
@@ -592,15 +546,12 @@ class WhalePainter extends CustomPainter {
       const [0, 0.45, 1],
     );
 
-  /// Under the surface: the whale's soft shadow diving and turning up toward the breach, and
-  /// bubbles rising from where it passed.
   void _underwater(Canvas canvas, double t, Path below) {
     final un = span(t, _W.under);
     if (un <= 0 || un >= 1) return;
     canvas
       ..save()
       ..clipPath(below);
-    // The shadow: the whale's silhouette alone, upside down along its way, blurred.
     final sh = _W.shadowAt(t);
     final phase = t * 0.0175;
     final c = _c.back;
@@ -648,7 +599,6 @@ class WhalePainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Body, fin, fluke and flipper as one outline (one paint: no darker overlaps).
   static Path _silhouette(Spine sp, double flap) {
     Float64List hinge(Offset at, double extra) {
       final a = sp.map(at.dx, at.dy);
@@ -663,16 +613,12 @@ class WhalePainter extends CustomPainter {
       ..addPath(_flipperTurned, Offset.zero, matrix4: hinge(WhaleBody.flipperAt, 0));
   }
 
-  // The dorsal nub and the flipper are drawn the other way round from the body and the fluke:
-  // reversed here, so where they overlap the body the silhouette's windings add up, not cancel.
   static final _dorsalTurned = PathCommands.parse('M44 -21 L64 -22 C60 -24 59 -26 60 -29 C54 -31 49 -27 44 -21 Z');
   static final _flipperTurned = PathCommands.parse(
     'M6 -3 L-4 -6 C-12 1 -22 9 -35 19 C-39 22 -43 24 -44 27 C-45 31 -38 31 -32 28 C-14 20 -2 9 6 -3 Z',
   ).path();
 
-  // ── Splashes ──
 
-  /// Drops thrown up from the surface; each is gone the moment it falls back in.
   void _splash(Canvas canvas, double t, double at, double x0, List<Drop> drops) {
     const g = 1480.0;
     for (final d in drops) {
@@ -685,8 +631,6 @@ class WhalePainter extends CustomPainter {
     }
   }
 
-  /// A drop in flight: a bead with a tail tapering back along its path, longer the faster it goes;
-  /// a big one catches the light.
   void _drop(Canvas canvas, Offset at, double vx, double vy, double r, double alpha) {
     if (alpha <= 0) return;
     final v = math.max(math.sqrt(vx * vx + vy * vy), 1e-6);
@@ -724,11 +668,9 @@ class WhalePainter extends CustomPainter {
     }
   }
 
-  // ── The whale in the air, and as it becomes the mark ──
 
   void _whaleInAir(Canvas canvas, double t, Path above) {
     if (t < _W.breach - 60 || t >= _W.morph.$2) return;
-    // Water streaming off it as it breaks out, falling back into the sea.
     const g = 1280.0;
     for (final d in _W.shedDrops) {
       final tau = (t - d.at) / 1000;
@@ -810,7 +752,6 @@ class WhalePainter extends CustomPainter {
       }
     });
     final back = _linear(0, -36, 0, 30, c.back);
-    // The dorsal nub smooths down into the back.
     if (dorsal > 0.01) canvas.drawPath(WhaleBody.dorsal.path((x, y) => sp.map(x, lerp(-20, y, dorsal))), _fill(back));
     final body = WhaleBody.body.path(sp.map);
     canvas
@@ -827,7 +768,6 @@ class WhalePainter extends CustomPainter {
     }
     canvas.restore();
     if (detail > 0.01) _face(canvas, sp, c);
-    // The flipper folds back along the belly and is gone before the outline turns.
     if (pose.tuck < 0.99) {
       attach(WhaleBody.flipperAt, pose.row, () {
         final a = 1 - smooth(clamp01((pose.tuck - 0.35) / 0.65));
@@ -840,9 +780,6 @@ class WhalePainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// The whale's outline turning into the mark's ([shape] of the way), its centre gliding onto the
-  /// mark's ([centre] of the way): the whale's colours under the mark's, which come up through it,
-  /// its markings fading inside the blend, and the light along the edge as the chord sounds.
   void _morph(
     Canvas canvas,
     WhalePose pose, {
@@ -854,7 +791,6 @@ class WhalePainter extends CustomPainter {
     final whale = [for (final (fluke, p) in _W.whaleLoop) fluke ? pose.fluke(p.dx, p.dy) : pose.point(p.dx, p.dy)];
     final wc = WhaleMotion.centre(whale), gc = _W.glyphCentre;
     final ac = Offset.lerp(wc, gc, centre)!;
-    // Blended around the moving centre, so the shape opens out on the whale's own glide.
     Offset blend(Offset w, Offset g) => ac + Offset.lerp(w - wc, g - gc, shape)!;
     final points = [for (var i = 0; i < whale.length; i++) blend(whale[i], _W.glyphLoop[i])];
     final outline = Path()..addPolygon(points, true);
@@ -892,7 +828,6 @@ class WhalePainter extends CustomPainter {
         ..drawRect(_grid, _fill(dark ? BrandGlyph.tailDark : BrandGlyph.tailLight, markIn))
         ..restore();
     }
-    // The left fluke flushes with the small fin's colours.
     if (finIn > 0.005) {
       canvas
         ..save()
@@ -934,7 +869,6 @@ class WhalePainter extends CustomPainter {
 
   static const _grid = Rect.fromLTWH(0, 0, 108, 108);
 
-  /// The throat grooves and the pale rim along the back.
   void _markings(Canvas canvas, Spine sp, WhaleColours c) {
     for (final groove in WhaleBody.grooves) {
       canvas.drawPath(groove.path(sp.map), _stroke(c.groove, 0.9));
@@ -948,7 +882,6 @@ class WhalePainter extends CustomPainter {
     }
   }
 
-  /// The mouth, the lid, the eye and its glint, as strong as the markings.
   void _face(Canvas canvas, Spine sp, WhaleColours c) {
     canvas
       ..drawPath(WhaleBody.mouth.path(sp.map), _stroke(c.mouth, 1.5))
@@ -976,7 +909,6 @@ class WhalePainter extends CustomPainter {
     [for (var i = 0; i < colours.length; i++) i / (colours.length - 1)],
   );
 
-  // ── The blow: two plumes of mist shot up out of the blowhole, slowed by the air; fine spray ──
 
   void _blow(Canvas canvas, double t) {
     final since = (t - _W.spout) / 1000;
@@ -1010,7 +942,6 @@ class WhalePainter extends CustomPainter {
   bool shouldRepaint(WhalePainter old) => old.scene != scene || old.cover != cover || old.progress != progress;
 }
 
-/// The whale launch's colours, for the system's light or dark launch window.
 class WhaleColours {
   const WhaleColours({
     required this.back,
@@ -1038,7 +969,6 @@ class WhaleColours {
     this.eyeAlpha = 1,
   });
 
-  /// The whale: its back (top → flank), belly, the undersides of fluke and flipper, its markings.
   final List<Color> back;
   final List<Color> belly;
   final List<Color> under;
@@ -1049,8 +979,6 @@ class WhaleColours {
   final Color knob;
   final double eyeAlpha;
 
-  /// The mark's own tail and belly colours (brand_glyph.g.dart), which the whale's go halfway to
-  /// as its outline becomes the mark's; the small fin's, where it joins the tail.
   final List<Color> markBack;
   final List<Color> markBelly;
   final Color finJoint;
@@ -1062,17 +990,13 @@ class WhaleColours {
   final Color mist;
   final double sweep;
 
-  /// The wordmark's ink under the light: [sheenMix] of the way to [sheen].
   final Color sheen;
   final double sheenMix;
 
-  /// The light along the mark's edge (outer, inner) and inside it at its brightest.
   final Color glow;
   final Color glowInner;
   final double glowPeak;
 
-  /// [flat] of the way to the mark's colours, the markings at [keep] (by default, as much as the
-  /// colours are left).
   WhaleColours toward(double flat, [double? keep]) {
     final k = keep ?? 1 - flat;
     if (flat <= 0 && k >= 1) return this;

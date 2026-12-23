@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Developer-only metadata replay. Run the current stage's actual fitting
-// methods; never import a second adapter algorithm or emit execution input.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -10,8 +8,6 @@ import vm from 'node:vm';
 
 const DEFAULT_STAGE = fileURLToPath(new URL('../../app/assets/companion/stage.js', import.meta.url));
 const FIXTURES = new URL('./fixtures/', import.meta.url);
-// Explicitly reviewed stage source. A different stage needs a new explicit pin;
-// recognizing the same method names alone must not silently accept drift.
 export const defaultStageSha256 = 'b71f6ef415d782bce6890431e05ce70b21be85cb96b4c8b9fd01ebd3847dd793';
 export const historicalPins = Object.freeze({
   sourcePatchSha256: 'b680a925e6effca5b0bdb3eb5f201709e79f514dbd1beee35cb3b62ec55f86f7',
@@ -52,8 +48,6 @@ export function validateCorpus(facts, sources) {
       && row.metadataFacts?.originalCdi3Sha256 === source.cdi3Sha256, `${row.id}: metadata hashes differ`);
     fail(row.coreSha256 === facts.core.sha256 && row.outcome === 'loaded'
       && row.probe?.loaded === true && row.probe.consistency === true, `${row.id}: historical Core result differs`);
-    // This corpus is Core-only. FileReferences are inventory, not evidence of
-    // Framework parsing, playback, effect safety, pixels or App load success.
     fail(row.probe.frameworkResourcesLoaded === false
       && row.probe.expressions?.length === 0 && row.probe.motions?.length === 0,
     `${row.id}: this replay cannot certify loaded resources`);
@@ -85,10 +79,6 @@ function validateParameters(parameters) {
   }
 }
 
-/** Exact current source slice, with only metadata dependencies supplied.
- * No browser boot, download, rendering, model load, or persisted source edit.
- * The VM is an isolation convenience, not a sandbox for an untrusted stage.
- */
 export function createStageReplay(stageSource, filename = DEFAULT_STAGE, expectedStageSha256 = defaultStageSha256) {
   fail(hashPattern.test(expectedStageSha256) && sha256(stageSource) === expectedStageSha256,
     'Stage SHA differs from the explicit pin; inspect the source before supplying --expected-stage-sha256');
@@ -110,8 +100,6 @@ export function createStageReplay(stageSource, filename = DEFAULT_STAGE, expecte
   } };
   const context = vm.createContext({
     Fw: { CubismUserModel: class {}, CubismFramework: { getIdManager: () => idManager } },
-    // Used by other defined stage methods; replay below calls only fit/has/
-    // range/id/set/add. No geometry is reconstructed from compact bounds.
     clamp: (value, lo, hi) => Math.min(hi, Math.max(lo, value)),
   });
   new vm.Script(`'use strict';\n${slice}\nglobalThis.corpusReplay = { StageModel, STANDARD };`, { filename })
@@ -131,8 +119,6 @@ export function createStageReplay(stageSource, filename = DEFAULT_STAGE, expecte
       defaultValues: parameters.map((parameter) => parameter.default) };
     const model = new StageModel();
     let calls = [];
-    // These stand in for access to already measured metadata, not for a Core
-    // implementation. Captures below are arguments, not post-clamp pixels.
     const capture = (operation, handle, value, weight) => {
       const id = handle.getString();
       fail(ids.includes(id) && Number.isFinite(value), 'Stage emitted an unknown/non-finite parameter call');
@@ -229,7 +215,6 @@ function main(args) {
   const report = replayCorpus({ stagePath, expectedStageSha256 });
   const json = JSON.stringify(report, null, 2) + '\n';
   if (out) {
-    // Never overwrite a model, fixture, stage or previous measurement report.
     writeFileSync(out, json, { flag: 'wx' });
     process.stdout.write(JSON.stringify(report.summary, null, 2) + '\n');
   } else process.stdout.write(json);

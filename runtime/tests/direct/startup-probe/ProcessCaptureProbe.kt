@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
-/** Calls production guestRecord, including its capture before the node-name check. */
 fun main(args: Array<String>) {
     check(AndroidProcess.myUid() != 0)
     val case = args[1]

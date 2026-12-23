@@ -198,8 +198,6 @@ void main() {
     for (final macroEngine in ['modern', 'legacy']) {
       await h.engine.setSettings({'macroEngine': macroEngine});
       for (final source in ['input', 'empty', 'macro', 'placeholder']) {
-        // Reset after native chat creation and before each independent source
-        // so earlier legitimate preparation cannot hide an unwanted write.
         await h.bridge.replaceVariables(context.id, scriptGlobal, {'desc': 0, 'greet': 0, 'depth': 0});
         final input = source == 'macro'
             ? '{{description}}/{{description}}'
@@ -240,8 +238,6 @@ void main() {
         ]);
         final expected = {'desc': source == 'macro' || source == 'placeholder' ? 1 : 0, 'greet': 0, 'depth': 0};
         expect((await h.bridge.getVariables(context.id, scriptGlobal)).value, expected);
-        // Read the actual file before any later settings/reset operation can
-        // accidentally make an earlier unwanted persistent write disappear.
         expect((await h.settingsDocument())['globalVariables'], expected);
         expect(generationNodes(h, chat), before);
         expect(await h.engine.path(chat), isEmpty);

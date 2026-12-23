@@ -1,9 +1,3 @@
-// Settings search: what a query finds and in what order, in Chinese and
-// English alike; the page around it (common words, recent searches, a result
-// opening its page at the row, a row that isn't there right now, 问 AI when
-// nothing matched and not in 网页模式, what only Android has on HarmonyOS); and
-// the two ways in (the hub's capsule, ⚙ held down in the drawer).
-
 import 'package:dsh_app/l10n/gen/app_localizations_en.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -191,7 +185,6 @@ void main() {
       final permission = SettingsIndex.entry(SettingsPageId.permission).id;
       expect(_ids('别问我'), contains(permission));
       expect(_ids('自动执行命令'), contains(permission));
-      // Gone from the hub: it is 权限's 完全权限 now.
       expect(_ids('自动执行命令').first, permission);
     });
 
@@ -315,7 +308,6 @@ void main() {
         expect(find.text(_zh.harmonySearchUnavailable), findsOneWidget, reason: q);
         expect(find.text('没有找到相关设置'), findsNothing, reason: q);
       }
-      // 手机操控 by its old name finds what stands in for it there.
       for (final q in ['手机操控', 'phone control']) {
         await _type(tester, q);
         expect(find.text(_zh.harmonySearchUnavailable), findsNothing, reason: q);

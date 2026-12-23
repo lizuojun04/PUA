@@ -61,9 +61,6 @@ void main() {
         },
       ],
     });
-    // Clear the eight-entry full-card cache. Every non-host original is then
-    // physically unavailable, while its authoritative JSON and summary remain.
-    // This checks an actual file dependency; it does not claim a timing result.
     final moved = <({File current, String original})>[];
     await h.reopen(
       whileClosed: () async {

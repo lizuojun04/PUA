@@ -8,22 +8,12 @@ import android.media.MediaPlayer
 import java.io.File
 import java.io.FileInputStream
 
-/**
- * One plugin clip at a time, on the main looper (MediaPlayer wants every call and callback on one
- * thread). A generation number guards every callback: after [stop] / [release] nothing that was
- * already queued — a late onPrepared above all — can start sound again.
- *
- * Audio focus: transient, others duck; losing it ends the clip ([Listener.onStopped] "interrupted").
- */
 class ClipPlayer(context: Context, private val listener: Listener) {
     interface Listener {
-        /** Sound started (prepared and playing). */
         fun onStarted()
 
-        /** Played to its end. */
         fun onEnded()
 
-        /** Ended by the system (focus lost to a call, another app). */
         fun onStopped(reason: String)
 
         fun onError(reason: String)
@@ -36,12 +26,10 @@ class ClipPlayer(context: Context, private val listener: Listener) {
     private var prepared = false
     private var startWhenPrepared = true
 
-    /** Preparing, playing or paused. */
     val active get() = player != null
     var playing = false
         private set
 
-    /** Starts [file] (already checked by [ClipPath]); false when it could not even be opened. */
     fun play(file: File): Boolean {
         release()
         val gen = ++generation
@@ -68,7 +56,7 @@ class ClipPlayer(context: Context, private val listener: Listener) {
             p.setOnCompletionListener { if (gen == generation) finish(gen) { listener.onEnded() } }
             p.setOnErrorListener { _, _, _ ->
                 if (gen == generation) finish(gen) { listener.onError("player") }
-                true // handled: never also a completion
+                true
             }
             FileInputStream(file).use { p.setDataSource(it.fd) }
             p.prepareAsync()
@@ -101,12 +89,11 @@ class ClipPlayer(context: Context, private val listener: Listener) {
             playing = true
             if (!startWhenPrepared) {
                 startWhenPrepared = true
-                listener.onStarted() // First start was deferred by pause during preparation.
+                listener.onStarted()
             }
         }.isSuccess
     }
 
-    /** Stops and frees the player now; true when it is gone (or there was none). */
     fun release(): Boolean {
         generation++
         playing = false
@@ -126,8 +113,6 @@ class ClipPlayer(context: Context, private val listener: Listener) {
 
     private fun requestFocus(): Boolean {
         val am = audio ?: return true
-        // A focus event can outlive abandon/re-request. Bind both the listener identity
-        // and its generation to this clip, rather than rebinding an old event to a new one.
         val gen = generation
         val request = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(ATTRIBUTES)

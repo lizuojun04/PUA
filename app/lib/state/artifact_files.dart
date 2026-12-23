@@ -1,6 +1,3 @@
-// Getting a chat artifact onto the phone and handing it to the platform
-// (open, share, save to Downloads).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -21,24 +18,19 @@ import 'connection_state.dart';
 import 'image_snapshots.dart';
 import 'hosts_state.dart';
 
-/// Largest file fetched from a remote Host for open / share / save.
 const maxRemoteArtifactBytes = 300 * 1024 * 1024;
 
-/// Largest remote image fetched just to draw a thumbnail.
 const maxThumbnailBytes = 8 * 1024 * 1024;
 
-/// Why an artifact action could not run (beyond Host and platform errors).
 class ArtifactError implements Exception {
   const ArtifactError(this.code);
 
-  /// `missing`, `offline`, `unsupported`.
   final String code;
 
   @override
   String toString() => 'ArtifactError($code)';
 }
 
-/// A sentence for a failed artifact action.
 String artifactErrorText(Object error) {
   final code = switch (error) {
     ImageSnapshotMissing() => 'missing',
@@ -60,14 +52,6 @@ String artifactErrorText(Object error) {
   };
 }
 
-/// Artifact files of the active connection.
-///
-/// The local engine's files are already on the phone (inside the Linux
-/// environment, or in shared storage): Android gets them in place. A remote
-/// Host's file is downloaded once into the app cache (`artifacts/`), keyed by
-/// Host, session and path, and fetched again when the Host reports a new
-/// version. HarmonyOS logical workspace files use the same Session-aware
-/// byte service because their logical paths are not platform file paths.
 class ArtifactFiles {
   ArtifactFiles({
     required this.connection,
@@ -90,9 +74,6 @@ class ArtifactFiles {
   final Future<Directory> Function() _cacheRoot;
   final String _operatingSystem;
 
-  // Serializes the 2-step async publish (rename target + write .version) per
-  // artifact cache directory so concurrent downloads never pair one version's
-  // bytes with another version's marker.
   static final _publishTails = <String, Future<void>>{};
 
   static Future<void> _serializePublish(String dirPath, Future<void> Function() action) {
@@ -113,7 +94,6 @@ class ArtifactFiles {
 
   bool get isLocal => connection?.isLocal ?? false;
 
-  /// Whether open / share / save can get at the file at all.
   bool get canFetch {
     final conn = connection;
     return conn != null && (conn.isLocal || conn.client.canReadFileBytes);
@@ -124,11 +104,8 @@ class ArtifactFiles {
 
   bool canConvertOfficeFor(String sessionId) => !sessionId.startsWith(agentWorkspacePrefix) && canConvertOffice;
 
-  /// Whether the Host can turn Office files into PDFs for a preview.
-  bool get canConvertOffice => connection?.client.supportsEndpoint('officeToPdf/render') ?? false;
+  bool get canConvertOffice => connection?.client.supportsEndpoint('officeKit/render') ?? false;
 
-  /// A PDF of an Office file, converted by the Host (as the official Web
-  /// client previews them) and kept in the cache until the file changes.
   Future<File> officePdf(String sessionId, Artifact artifact) async {
     final conn = connection;
     if (conn == null) throw const ArtifactError('offline');
@@ -138,8 +115,6 @@ class ArtifactFiles {
     final root = await _cacheRoot();
     final key = _fnv('pdf\n${conn.hostId ?? conn.label}\n$sessionId\n${artifact.path}');
     final dir = Directory('${root.path}/artifacts/$key');
-    // 纪要.docx → 纪要.pdf: swapping the extension keeps a name the phone could
-    // already store within its 255-byte limit (appending .pdf might not).
     final base = _safeName(artifact.name);
     final dot = base.lastIndexOf('.');
     final pdfName = '${dot > 0 ? base.substring(0, dot) : base}.pdf';
@@ -171,11 +146,6 @@ class ArtifactFiles {
     }
   }
 
-  /// An Android file holding [artifact]; [onProgress] gets 0–1 (null while
-  /// the size is unknown) during a download. [asked]: a path something other
-  /// than the person named (a web preview's page asked for it), read only if
-  /// the session's file service would read it — also on this phone's Linux,
-  /// whose files are otherwise opened directly.
   Future<File> materialize(
     String sessionId,
     Artifact artifact, {
@@ -187,13 +157,9 @@ class ArtifactFiles {
       final key = agentKey?.call(sessionId);
       final client = connection?.client;
       if (client == null || key == null) throw const ArtifactError('offline');
-      // Keep one channel pinned across all windows, including when an
-      // external viewer outlives the chat widget that opened it.
       final channel = client.openAgentChannel();
       try {
         final source = AgentWorkspaceSource(channel, key, const Stream.empty());
-        // A local movie can exceed the transfer limit. Ask the loopback host
-        // to authorize a regular file before handing its path to the player.
         if (connection!.kind == HostRef.thisComputer.kind &&
             connection!.hostId == HostRef.thisComputer.id &&
             artifact.kind == ArtifactKind.video &&
@@ -242,7 +208,6 @@ class ArtifactFiles {
           }
         } else {
           if (!conn.client.canReadFileBytes) throw const ArtifactError('unsupported');
-          // A new turn reads the Host, not the mutable per-path download cache.
           await conn.client.readFile(
             sessionId,
             artifact.path,
@@ -269,12 +234,9 @@ class ArtifactFiles {
   }) async {
     final conn = connection;
     if (conn == null) throw const ArtifactError('offline');
-    // This prefix selects a transport, not authority. The existing Session
-    // file service still resolves the path and checks its workspace grant.
     final sessionCopy = conn.isLocal && _operatingSystem == 'ohos' && artifact.path.startsWith('/workspaces/');
     if (agent == null && conn.isLocal && !sessionCopy) {
       if (asked) {
-        // The service's answer is the grant; the bytes are then read directly.
         final stat = prefetchedStat ?? await conn.client.statFile(sessionId, artifact.path);
         if (stat.bytes != null && stat.bytes! > maxBytes) throw const ArtifactError('workspace-file/too-large');
       }
@@ -304,8 +266,6 @@ class ArtifactFiles {
       }
     }
     await dir.create(recursive: true);
-    // A thumbnail and its preview can download together. Each owns its
-    // temporary directory, including cleanup after a failed read.
     final staging = await dir.createTemp('.part-');
     final part = File('${staging.path}/${_safeName(artifact.name)}');
     var received = 0;
@@ -350,8 +310,6 @@ class ArtifactFiles {
       } finally {
         await sink.close();
       }
-      // Serialize the target rename and version marker write per cache dir so
-      // another completed download cannot pair this version with its bytes.
       await _serializePublish(dir.path, () async {
         await part.rename(target.path);
         await marker.writeAsString(stat.version);
@@ -372,9 +330,6 @@ class ArtifactFiles {
     if (_operatingSystem != 'ohos' || !artifact.snapshotImage || artifact.kind != ArtifactKind.image) {
       return action(source);
     }
-    // Harmony admits cache/temp inputs, not the durable support-directory store.
-    // Open/share make their own native copies; save reads before replying. Keep
-    // this bridge copy until that Future settles, not for the external reader.
     final root = await _cacheRoot();
     await root.create(recursive: true);
     final directory = await root.createTemp('image-snapshot-export-');
@@ -386,8 +341,6 @@ class ArtifactFiles {
     }
   }
 
-  /// Opens [artifact] in the app Android picks for its type ([chooser]: the
-  /// person picks).
   Future<void> open(String sessionId, Artifact artifact, {bool chooser = false, void Function(double?)? onProgress}) =>
       _fileAction(
         sessionId,
@@ -396,7 +349,6 @@ class ArtifactFiles {
         onProgress: onProgress,
       );
 
-  /// The system share sheet with the file.
   Future<void> share(String sessionId, Artifact artifact, {void Function(double?)? onProgress}) => _fileAction(
     sessionId,
     artifact,
@@ -409,7 +361,6 @@ class ArtifactFiles {
     onProgress: onProgress,
   );
 
-  /// Copies the file into the phone's public Downloads; returns where.
   Future<String> saveToDownloads(String sessionId, Artifact artifact, {void Function(double?)? onProgress}) =>
       _fileAction(
         sessionId,
@@ -418,8 +369,6 @@ class ArtifactFiles {
         onProgress: onProgress,
       );
 
-  /// A small image of [artifact] for its card; null when it is not an image
-  /// Flutter can draw, or too big to fetch just for this.
   Future<ImageProvider?> thumbnail(String sessionId, String path, {int? turn}) async {
     final artifact = Artifact(path: path, origin: ArtifactOrigin.linked, turn: turn ?? 0, snapshotImage: turn != null);
     if (artifact.kind != ArtifactKind.image || path.toLowerCase().endsWith('.svg')) {
@@ -451,9 +400,6 @@ class ArtifactFiles {
   }
 }
 
-/// A [FileImage] whose cache identity includes the workspace file's version so
-/// overwriting a same-named image never serves stale pixels from [imageCache]
-/// or [ResizeImage].
 class _VersionedFileImage extends FileImage {
   const _VersionedFileImage(super.file, {required this.version});
 
@@ -476,14 +422,10 @@ class _VersionedFileImage extends FileImage {
 
 String _safeName(String name) {
   final cleaned = name.replaceAll(RegExp(r'[\x00-\x1f/\\:*?"<>|]'), '_').trim();
-  // Keep downloaded content separate from the cache's version marker.
   if (cleaned == '.version') return 'file.version';
   return cleaned.isEmpty ? 'file' : _fitName(cleaned);
 }
 
-/// Android's file systems take 255 bytes for a name, a Windows Host 255 characters: a
-/// longer name (CJK is 3 bytes a character) is cut to fit, its extension kept. Each
-/// artifact has its own cache directory, so a cut name can't meet another.
 String _fitName(String name) {
   const max = 200;
   if (utf8.encode(name).length <= max) return name;
@@ -499,7 +441,6 @@ String _fitName(String name) {
   return '$stem$ext';
 }
 
-/// FNV-1a, hex: a stable cache directory name.
 String _fnv(String text) {
   var hash = 0x811c9dc5;
   for (final unit in text.codeUnits) {
@@ -509,7 +450,6 @@ String _fnv(String text) {
   return hash.toRadixString(16).padLeft(8, '0');
 }
 
-/// Host names are editable; only the selected transport and stable id own history.
 String imageSnapshotHost(HostConnection connection) => '${connection.kind.name}:${connection.hostId ?? ''}';
 
 final artifactFilesProvider = Provider<ArtifactFiles>(
@@ -522,7 +462,6 @@ final artifactFilesProvider = Provider<ArtifactFiles>(
   ),
 );
 
-/// Chat thumbnails share the same immutable file as the turn's inline image.
 final turnArtifactThumbnailProvider = FutureProvider.autoDispose.family<ImageProvider?, (String, String, int)>((
   ref,
   key,
@@ -535,7 +474,6 @@ final turnArtifactThumbnailProvider = FutureProvider.autoDispose.family<ImagePro
   }
 });
 
-/// [ArtifactFiles.thumbnail], cached per (session, path) while shown.
 final artifactThumbnailProvider = FutureProvider.autoDispose.family<ImageProvider?, (String, String)>((ref, key) async {
   final (sessionId, path) = key;
   try {

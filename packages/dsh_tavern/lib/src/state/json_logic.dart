@@ -1,9 +1,5 @@
 part of 'state_engine.dart';
 
-// Semantic reference: json-logic-js 2.0.5, Jeremy Wadhams, MIT.
-// commit c5c73601c90b11e98f6846609bac4dec203d1c18, logic.js blob
-// 3d238d5ffc7ef4997a6192aaf434eba5ecf88f4a. This interpreter has no custom code,
-// host objects, clocks or random source. See JSONLOGIC-LICENSE.txt.
 class StateLogicResult {
   StateLogicResult._(this.valid, Object? value, List<_Json> issues) : _value = _copy(value), _issues = _maps(issues);
   final bool valid;
@@ -13,9 +9,6 @@ class StateLogicResult {
   List<Map<String, Object?>> get issues => _maps(_issues);
 }
 
-/// The same bounded expression evaluator used by derive and rule conditions.
-/// The input document is JSON, and var returns references within one private
-/// document so JS reference equality is not accidentally deep JSON equality.
 StateLogicResult evaluateStateExpression(Object? expression, Object? data) {
   try {
     final logic = _Logic.compile(_copy(expression), '');

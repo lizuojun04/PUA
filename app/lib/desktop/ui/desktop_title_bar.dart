@@ -1,10 +1,3 @@
-// The window's top 40: part of the backdrop, not a bar on it. The sidebar's key on the
-// left, the search in the middle, the window's own keys on the right.
-//
-// ```
-//   [▣]                 ( ⌕ 搜索对话        Ctrl K )                  —   ▢   ✕
-// ```
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,23 +22,19 @@ class DesktopTitleBar extends ConsumerWidget {
   static const height = 40.0;
   static double searchWidth(double windowWidth) => (windowWidth * 0.32).clamp(220.0, 380.0);
 
-  /// Where the sidebar's key stands: on the line the sidebar's icons stand on.
   static const foldKeyCentre = 34.0;
 
   final bool folded;
 
-  /// Only the window's keys (the first run has nothing to fold or search).
   final bool bare;
   final VoidCallback onFold;
   final VoidCallback onSearch;
 
-  /// How the search shortcut reads on this system.
   final String searchKeys;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n, window = ref.watch(windowControlsProvider);
-    // macOS draws its own three lights in the corner.
     final lead = window.drawsKeys ? 0.0 : 72.0;
     return SizedBox(
       height: height,
@@ -80,7 +69,6 @@ class DesktopTitleBar extends ConsumerWidget {
   }
 }
 
-/// A quiet field that opens the search: says what it does and how to get there by keys.
 class _SearchField extends StatelessWidget {
   const _SearchField({required this.label, required this.keys, required this.onTap});
 
@@ -175,8 +163,6 @@ class _WindowKeys extends StatelessWidget {
 
 enum _Glyph { minimize, maximize, restore, close }
 
-/// Windows' own proportions (46 × the bar, 10 px glyphs of hairlines), so the corner reads
-/// as the system's; the close key turns the system's red under the pointer.
 class _WindowKey extends StatefulWidget {
   const _WindowKey({super.key, required this.glyph, required this.tooltip, required this.onTap, this.closing = false});
 
@@ -193,7 +179,6 @@ class _WindowKeyState extends State<_WindowKey> {
   bool _hover = false;
   bool _down = false;
 
-  /// Windows 11 close button hover and pressed reds.
   static const _closeHover = Color(0xFFE81123);
   static const _closePressed = Color(0xFFC42B1C);
   static const _hoverDuration = Duration(milliseconds: 120);
@@ -302,12 +287,9 @@ class _GlyphPainter extends CustomPainter {
   bool shouldRepaint(_GlyphPainter old) => old.glyph != glyph || old.color != color;
 }
 
-/// Ctrl on Windows and Linux, ⌘ on a Mac.
 bool get desktopUsesMeta => defaultTargetPlatform == TargetPlatform.macOS;
 
-/// How [key] with the system's command modifier reads: 「Ctrl K」, 「⌘K」.
 String commandKeys(String key) => desktopUsesMeta ? '⌘$key' : 'Ctrl $key';
 
-/// The activator for the system's command modifier and [key].
 SingleActivator commandKey(LogicalKeyboardKey key) =>
     SingleActivator(key, control: !desktopUsesMeta, meta: desktopUsesMeta);

@@ -1,8 +1,3 @@
-// 插件清单 (list page, read-only): every Loader entry of the active host with its state, grouped by the bundle that brings it,
-// and — when an agent-preset roster is composed — each preset's own
-// composition. Mirrors `dsh-client-ui-settings-plugin-inventory` over
-// `pluginInventory/list`; switches stay on the 插件 page.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -34,7 +29,6 @@ import 'plugin_detail_sheet.dart' show PluginHero;
 import 'plugin_widgets.dart';
 import 'voice_scribe_settings_page.dart';
 
-/// Dot colour of a row's state.
 StatusTone inventoryTone(InventoryStatus status) => switch (status) {
   InventoryStatus.running => StatusTone.ok,
   InventoryStatus.failed => StatusTone.error,
@@ -45,9 +39,6 @@ StatusTone inventoryTone(InventoryStatus status) => switch (status) {
 
 enum _Scope { global, presets }
 
-/// Rows grouped for the page: problems first, then by bundle (Loader
-/// order), the version beside the bundle's name; components without a
-/// Chinese name go to [system] (shown folded). Pure for testing.
 ({List<(String title, List<InventoryItem> items)> groups, List<InventoryItem> system}) groupInventory(
   List<InventoryItem> items,
 ) {
@@ -250,7 +241,6 @@ class _PluginInventoryPageState extends ConsumerState<PluginInventoryPage> {
         if (grouped.groups.isNotEmpty) const SizedBox(height: 24),
         SystemComponentsCard(
           items: grouped.system,
-          // A search looks inside the folded group too.
           open: _systemOpen || _terms.isNotEmpty,
           onToggle: () => setState(() => _systemOpen = !_systemOpen),
         ),
@@ -290,7 +280,6 @@ class _PluginInventoryPageState extends ConsumerState<PluginInventoryPage> {
   }
 }
 
-/// A preset's name, 「（默认）」 on the default one.
 String presetLabel(PresetPlugins preset) {
   final name = switch (preset.name) {
     final n? when n.trim().isNotEmpty => n.trim(),
@@ -303,8 +292,6 @@ String presetLabel(PresetPlugins preset) {
   return preset.isDefault ? appL10n.pluginsDefaultPresetName(name) : name;
 }
 
-/// One entry: its Chinese name over its Chinese one-liner (when it has one),
-/// and a dot for its state.
 class InventoryRow extends StatelessWidget {
   const InventoryRow({super.key, required this.item});
 
@@ -329,8 +316,6 @@ class InventoryRow extends StatelessWidget {
   }
 }
 
-/// 「系统组件」: internal components without a Chinese name, folded into one
-/// row until opened.
 class SystemComponentsCard extends StatelessWidget {
   const SystemComponentsCard({super.key, required this.items, required this.open, required this.onToggle});
 
@@ -349,7 +334,6 @@ class SystemComponentsCard extends StatelessWidget {
             title: l10n.pluginsSystemComponents,
             value: l10n.pluginsCount(items.length),
             onTap: onToggle,
-            // Ink ends on the status dots' right edge below.
             trailing: RowExpandArrow(open: open),
           ),
         ),
@@ -365,8 +349,6 @@ class SystemComponentsCard extends StatelessWidget {
   }
 }
 
-/// An entry's detail: what it is, where it comes from, its state, and its
-/// settings when it has any.
 Future<void> showInventorySheet(BuildContext context, InventoryItem item) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => InventorySheet(item: item));
 
@@ -384,7 +366,6 @@ class InventorySheet extends ConsumerWidget {
     final pluginForm = hasPluginConfig(config, item.rowId);
     final configurable =
         (curatedNamespaces.contains(item.rowId) && (config?.entries.containsKey(item.rowId) ?? false)) || pluginForm;
-    // Use bundle-based title when the Host supplies ownership metadata.
     final formTitle = pluginForm && pluginConfigNamedByBundle(config, item.rowId)
         ? pluginConfigTitle(
             item.rowId,
@@ -440,8 +421,6 @@ class InventorySheet extends ConsumerWidget {
                     children: [for (final (label, value) in facts) ListPageRow(title: label, value: value)],
                   ),
                 ],
-                // The schema form and the voice plugin's own settings share
-                // one card when a plugin has both.
                 if (configurable || voice) ...[
                   const SizedBox(height: 16),
                   ListPageCard(

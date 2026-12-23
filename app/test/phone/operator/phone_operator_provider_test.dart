@@ -54,7 +54,6 @@ class _LocalClient extends Fake implements DshClient {
   Stream<HostEvent> get hostEvents => updates.stream;
 
   void welcome(int number) {
-    // DshMux publishes the generation, connection state and host ready event in this order.
     mux.generation = MuxGeneration(number, 'local', 'home');
     mux.state = DshConnectionState.connected;
     mux.changes.add(mux.state);
@@ -67,7 +66,6 @@ void main() {
 
   test(
     'remote chat selection leaves the local operator ready; local provider edits and connection loss revoke it',
-    // LocalConnectionController can publish its HTTP connection before the event stream's first welcome.
     () async {
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final registrations = <bool>[];

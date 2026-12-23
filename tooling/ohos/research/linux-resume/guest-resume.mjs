@@ -77,8 +77,6 @@ const control = new LinuxControl({ hostPaths: { directory, nativeLibraryDirector
           wire('host', typeof bytes === 'string' ? Buffer.from(bytes, typeof encoding === 'string' ? encoding : 'utf8') : bytes);
           return Reflect.apply(write, this, arguments);
         };
-        // Observation wrappers forward the real native calls and results. No
-        // closed, join, data-FD or I/O result is fabricated by this driver.
         return { socket: raw.socket,
           requestStop() { event('native-stop-request'); return raw.requestStop(); },
           async join() { event('native-join-start'); const result = await raw.join(); event('native-join-return', { result }); return result; },
@@ -104,8 +102,6 @@ function request(path, body, cookie) {
   return new Promise((resolve, reject) => {
     const requestBytes = body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0);
     const requestOffset = positions.request;
-    // Preserve control payload bytes only. Never persist the login URL, cookie
-    // or headers; the fixed probe supplies no real account/environment secrets.
     if (path === '/pua/v1/linux') { append(files['http-requests.bin'], requestBytes); positions.request += requestBytes.length; }
     const req = http.request(origin + path, { method: body ? 'POST' : 'GET', headers: {
       ...(cookie ? { cookie } : {}), ...(body ? { 'content-type': 'application/json' } : {}),
@@ -190,7 +186,6 @@ try {
   const requestId = (await status()).nextRequestId;
   await command('runPrivateGuest', { requestId, argv: ['python3', '-c', 'import time;print("cancel-started",flush=True);time.sleep(60)'], cwd: '/workspace' });
   await waitFor(value => value.job?.id === requestId && value.job.started && bytes(value.job.stdout).toString().includes('cancel-started'), 'cancel started', 60000);
-  // Ordinary off on an opened VM is the final barrier: cancel the job, close the guest, join.
   const closeRequested = event('shutdown-command'); await command('setEnabled', { enabled: false });
   shutdown = await waitFor(value => value.shutdownComplete && value.job?.state === 'settled', 'off retires the VM', 60000);
   check('off cancels with the actual SIGKILL outcome and keeps completed output', shutdown.job.cancelRequested && shutdown.job.outcome.cancelled === true && shutdown.job.outcome.signal === 'SIGKILL', { outcome: shutdown.job.outcome });

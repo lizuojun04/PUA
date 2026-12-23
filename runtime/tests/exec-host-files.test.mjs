@@ -1,6 +1,3 @@
-// Run the shipped standalone daemon outside node_modules, including its real worker and env.files.
-// DSH_PREFIX selects registry dependencies; DSH_EXEC_HOST_DAEMON optionally selects a before/after artifact.
-// Only filesystem error injection is synthetic; every request, worker, publication and disk assertion is real.
 import assert from 'node:assert/strict';
 import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -177,7 +174,6 @@ test('env.files applies equal-width hunks without copying unchanged rows', async
   const hunks = Array.from({ length: 1000 }, (_, i) => hunk([`row-${i * 10}`], [`new-${i * 10}`]));
   const value = await run(async ({ file, hunks, rows }, env) => {
     const target = await env.files.resolve(file);
-    // env.fs returns worker-realm arrays; VM globals would instrument the wrong Array prototype.
     const proto = Object.getPrototypeOf(await env.fs.readdir(env.cwd)), slice = proto.slice;
     let copiedRows = 0;
     proto.slice = function (...args) {

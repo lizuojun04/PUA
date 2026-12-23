@@ -41,7 +41,6 @@ const bash = new Bash({
     ...(nodeAvailable ? [defineCommand('node', nodeCommand({ roots,
       workspaceRoots: [policy?.workspaceRoot ?? cwd], readOnly: policy?.mode === 'read-only' }))]
       : workspaceGrant ? [defineCommand('node', unsupportedGrantCommand)] : []),
-    // Statement-buffered: each runs to completion as one job in the App's Linux.
     ...linuxCommands.map(name => defineCommand(name, workspaceGrant ? unsupportedGrantLinux : linuxClient.command(name))),
   ],
   executionLimits: { maxExecutionTimeMs: Infinity, maxOutputSize: 64 * 1024 * 1024 },
@@ -58,16 +57,12 @@ const deliver = result => {
 };
 
 try {
-  // argv 通过 args 原样传递；脚本仅在 bash/sh -c 的语法位置由解释器解析。
-  // 私有构建只在该外层 shell 的语句完成后调用 deliver；内部管道、替换、
-  // 重定向及复合语句仍先完成路由。await write 回调保留真实管道背压。
   const result = await bash.exec(argv[0], {
     args: argv.slice(1), cwd, env, replaceEnv: true, stdin, rawScript: true,
     ohosStatementOutput: argv[0] === 'bash' || argv[0] === 'sh' ? deliver : undefined,
   });
   if (result.exitCode === 127 && !linuxClient.unavailable) result.stderr += result.stderrKind === 'bytes'
     ? Buffer.from(unavailableMessage + '\n').toString('latin1') : unavailableMessage + '\n';
-  // 已交付语句已从私有累积器移除；此处只剩退出/错误等尚未交付的尾部。
   await deliver(result);
   parentPort.postMessage({ exitCode: result.exitCode });
 } catch (error) {

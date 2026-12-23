@@ -1,9 +1,5 @@
 part of 'speech_out.dart';
 
-/// The existing settings preview uses CompanionSpeaker. OH routes that
-/// entry into the same preflight, streaming and physical-owner lane as 朗读.
-/// Other encoded voice formats have no matching OH player in this build and
-/// fail before any external synthesis request.
 class OhosSpeechSpeaker implements CompanionSpeaker {
   OhosSpeechSpeaker(this._resolve, this._audio, this._phone) {
     _phoneEvents = _phone.events.listen(_heardPhone);
@@ -48,8 +44,6 @@ class OhosSpeechSpeaker implements CompanionSpeaker {
   @override
   Future<bool> warmPhone() async => !_disposed && await _phone.warmPhone();
 
-  // This provider is used for non-DeepSeek SpeakerOut and for settings
-  // previews. DeepSeek read-aloud itself selects _OhosDeepSeekOut directly.
   @override
   void speak(String id, String text, {bool flush = false}) {
     if (flush) stop();
@@ -83,9 +77,6 @@ class OhosSpeechSpeaker implements CompanionSpeaker {
           lastError = reason;
           _complete(out, reason, CompanionVoiceEvent(CompanionVoiceEventType.error, id));
         case SpeechOutDone():
-          // A stopped/evicted preview is not a successful voice sample. Wait
-          // for natural playback completion so a late stream failure remains
-          // visible through the existing preview Future<String?> contract.
           _complete(out, out._completed ? null : 'cancelled',
             CompanionVoiceEvent(out._completed ? CompanionVoiceEventType.done : CompanionVoiceEventType.stopped, id));
         case SpeechOutLevel():
@@ -175,9 +166,6 @@ class OhosSpeechSpeaker implements CompanionSpeaker {
   }
 }
 
-// A system stop cancels the whole OH read-aloud. The shared Android
-// SpeakerOut advances on each stopped line, which would otherwise resubmit
-// its held sentences after PCM or a new preview has taken playback.
 class _OhosSystemOut extends SpeakerOut {
   _OhosSystemOut(super.speaker, {super.onPlaying});
 

@@ -1,6 +1,3 @@
-// Real profile, package ownership, Loader, HMR and ConfigEditor from DSH_PREFIX.
-// Temporary packages and launcher readiness are controlled inputs. Requests use
-// the bridge handler directly; this does not exercise HTTP, App or mobile hosts.
 import assert from 'node:assert/strict';
 import {AsyncLocalStorage, createHook} from 'node:async_hooks';
 import {mkdtemp, mkdir, readFile, writeFile, symlink, rm} from 'node:fs/promises';
@@ -115,7 +112,6 @@ for (const replaceEditor of [false, true]) {
       const stack = new Error().stack ?? '';
       if (!stack.includes('withFileLock') || !stack.includes('/dsh-atomic-write/')) return;
       observed = true;
-      // Observe the real lock retry without replacing any service or method.
       waiting.resolve(hmr.executing.getStore());
     }});
     const input = {revision: before.body.revision, ops: [{op: 'set', path: ['count'], value: 4}]};
@@ -129,8 +125,6 @@ for (const replaceEditor of [false, true]) {
       assert.equal(store, undefined, 'the queued request must leave HMR available');
       if (replaceEditor) {
         await f.save(f.patchPath, [{id: 'config-editor', config: {generation: 1}}]);
-        // Use the public profile reload transaction; the automatic watcher runs
-        // this same reconciliation after its write-stabilization delay.
         await hmr.runExclusive(() => hmr.reconcileProfile());
         assert.notEqual(original(f.ctx.configEditor), editor);
         assert.equal(editorEntry.fiber, editorFiber);

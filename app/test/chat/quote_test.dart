@@ -1,10 +1,3 @@
-// 引用追问: the passage travels as a Markdown blockquote in front of the
-// message and comes back out of it for the bubble. In the composer, the quote
-// chip is a capsule whose quote mark and ✕ sit like end caps (equal insets,
-// mirrored); it sits 12 from the glass's top and sides — concentric with the
-// glass corner — on the attachment row's left edge, with the same 8 to the
-// text row below as the attachments.
-
 import 'dart:typed_data';
 
 import 'package:dsh_app/state/attachments.dart';
@@ -71,7 +64,6 @@ Future<void> _pump(
       ),
     ),
   );
-  // A tray part added to one already shown unfolds: measure where it lands.
   await tester.pumpAndSettle();
 }
 
@@ -82,8 +74,6 @@ Rect _inChip(WidgetTester tester, IconData icon) =>
 Rect _plus(WidgetTester tester) =>
     tester.getRect(find.ancestor(of: find.byIcon(AppIcons.add), matching: find.byType(Container)).first);
 
-/// The quote mark and the ✕ sit like end caps: the same inset to the top,
-/// the bottom and their own end.
 void _expectEndCaps(WidgetTester tester) {
   final chip = _chip(tester);
   final mark = _inChip(tester, AppIcons.quote);
@@ -163,9 +153,7 @@ void main() {
       final chip = _chip(tester);
       expect(chip.left - glass.left, moreOrLessEquals(12, epsilon: 0.5));
       expect(chip.top - glass.top, moreOrLessEquals(12, epsilon: 0.5));
-      // A long passage fills the row and stops as far from the right edge.
       expect(glass.right - chip.right, moreOrLessEquals(12, epsilon: 0.5));
-      // 28 − 12: the chip's end cap shares the glass corner's centre.
       expect(chip.height / 2, moreOrLessEquals(AppShape.xl - 12, epsilon: 0.5));
       _expectEndCaps(tester);
     });
@@ -173,7 +161,6 @@ void main() {
     testWidgets('a short passage hugs its text', (tester) async {
       await _pump(tester);
       final glass = _glass(tester);
-      // Its own width, well short of the 12 the row would end at.
       expect(glass.right - _chip(tester).right, greaterThan(48));
     });
 
@@ -192,8 +179,6 @@ void main() {
       expect(chip.left, moreOrLessEquals(tile.left, epsilon: 0.5));
       final under = tester.getRect(find.byType(FileCard).first);
       expect(under.left, moreOrLessEquals(chip.left, epsilon: 0.5));
-      // The tiles' ✕ badges overhang 8: 4 + 4 of the badge's own inset puts
-      // the badge circle 8 below the chip, the tile 12.
       expect(under.top - chip.bottom, moreOrLessEquals(12, epsilon: 0.5));
       expect(
         _plus(tester).top - tester.getRect(find.byType(ComposerTray)).bottom,

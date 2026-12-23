@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.files.saf
 
 import java.io.Closeable
 
-/** Each backend I/O is admitted again; reopening a share never revives an old descriptor. */
 class SafDocumentStream(
     private val state: SafShareState,
     private val scope: SafScope,
@@ -57,7 +56,6 @@ class SafDocumentStream(
         if (closed) return
         try {
             try { access { if (mode.writable) applyMode() } } catch (_: SecurityException) {
-                // Every write repairs its mode before releasing the gate; release may arrive late.
             }
         } finally {
             closed = true

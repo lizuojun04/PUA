@@ -26,15 +26,6 @@ import '../../theme/glass.dart';
 import '../../web/web_view_guard.dart';
 import 'remote_web_error.dart';
 
-/// A DSH Remote Host's DSH Web through the Remote tunnel: what 网页版 opens
-/// (dsh_web_launcher.dart) while the active host is a DSH Remote host.
-///
-/// One open, one original Noise session, one lease. No external browser,
-/// JavaScript bridge or credential injection: the tunnel's TLS ends at the
-/// Remote Server's Worker, so the page gets none of the app's native hooks.
-/// Current plugin APIs lack isolated profiles/data stores; independent tunnel
-/// origins are NOT full storage isolation. Never clear the app-wide cookie or
-/// local-storage store, which also holds ordinary logins.
 class RemoteWebPage extends StatefulWidget {
   const RemoteWebPage({
     super.key,
@@ -48,8 +39,6 @@ class RemoteWebPage extends StatefulWidget {
   final RemoteHostSession session;
   final Set<String>? trustedTunnelDomains;
 
-  /// 网页模式: the native handle, in the back button's seat (the page is the
-  /// app's home).
   final Widget? leading;
 
   @override
@@ -57,7 +46,6 @@ class RemoteWebPage extends StatefulWidget {
 }
 
 class _RemoteWebPageState extends State<RemoteWebPage> {
-  /// 重试 opens anew: a new view and lease, after the old lease's close.
   int _attempt = 0;
 
   @override
@@ -91,7 +79,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
   bool _appHidden = false;
   String? _errorCode;
 
-  /// The session was still live when the page failed: 重试 can open again.
   bool _canRetry = false;
   Future<void>? _closing;
   Timer? _exchangeDeadline;
@@ -146,7 +133,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
     unawaited(pause ? _guard.pause() : _guard.resume());
   }
 
-  /// The Noise session this page opened on is still the live one.
   bool get _live {
     final connection = ref.read(readListLiveConnectionProvider);
     return identical(connection?.client.carrier, _carrier) &&
@@ -169,8 +155,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
         _end('CONNECTION_NOT_FOUND');
         return;
       }
-      // Configure before obtaining the short-lived grant; no JS bridge, file
-      // picker, browser handoff or automatic form resubmission.
       final controller = WebViewController();
       _controller = controller;
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
@@ -180,8 +164,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
               ? NavigationDecision.navigate
               : NavigationDecision.prevent,
           onPageStarted: (url) {
-            // Android skips shouldOverrideUrlLoading for some POST navigation.
-            // Stop unexpected documents too; never log their URL or body.
             if (!_allows(url) && !_isExchangePage(url)) _end('UNSAFE_WEB_NAVIGATION');
           },
           onPageFinished: (url) {
@@ -232,8 +214,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
       _root = grant.url;
       final page = grant.takeExchangePage();
       _exchangeDeadline = Timer(const Duration(seconds: 30), () => _end('WEB_LOAD_FAILED'));
-      // The form posts the grant from the tunnel's own origin; this WebView
-      // takes the session cookie and follows the 303 to `/`.
       await controller.loadHtmlString(page, baseUrl: grant.exchangeBase.toString());
       if (!mounted || _ended) return;
       setState(() {});
@@ -253,8 +233,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
     final uri = error.request?.uri ?? error.response?.uri;
     if (_root == null) return;
     if (uri != null && !_allows(uri.toString())) return;
-    // Only document and exchange errors retire the view, not subresource failures.
-    // WKWebView may omit both URLs; preserve its status-based recovery path.
     if (uri != null && uri.path != '/' && uri.path != '/__remote/session') return;
     final status = error.response?.statusCode;
     if (status == 429) {
@@ -279,9 +257,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
         uri.port == root.port;
   }
 
-  /// The exchange page itself, until the tunnel answers: loaded with the
-  /// tunnel as its base URL, which Android reports as about:blank (or its
-  /// data: URL).
   bool _isExchangePage(String url) =>
       !_ended && !_ready && _root != null && (url == 'about:blank' || url.startsWith('data:'));
 
@@ -290,10 +265,7 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
     return _closing ??= () async {
       try {
         await _web.close();
-      } on Object {
-        // Original session only, best effort. If disconnected, the server's
-        // lease expiry remains authoritative; never close a replacement link.
-      }
+      } on Object catch (_) {}
     }();
   }
 
@@ -302,7 +274,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
     _controller = null;
     _guard.dispose();
     final id = controller == null ? null : WebViewGuard.identifierOf(controller);
-    // Also destroy a view abandoned during setup, before guard.attach ran.
     if (id != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(IslandPlatform.instance.destroy(id)));
     }
@@ -311,8 +282,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
   void _end(String code) {
     if (!mounted) return;
     if (_ended) {
-      // Failed while the session was live, which has since gone: 重试 would
-      // fail at once; say to reconnect instead.
       if (_canRetry && !_live) {
         setState(() {
           _canRetry = false;
@@ -336,7 +305,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
     final root = _root;
     if (!_ready || controller == null || root == null || !_current) return;
     try {
-      // Never reload(): history may still hold the exchange page.
       await controller.loadRequest(root);
     } on Object {
       _end('WEB_LOAD_FAILED');
@@ -361,8 +329,6 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
     final controller = _controller;
     return PopScope<void>(
       onPopInvokedWithResult: (didPop, _) {
-        // Queue close before the exit animation: a quick reopen must not beat
-        // the old page's cleanup and then have its new lease revoked.
         if (didPop) _end('WEB_SESSION_ENDED');
       },
       child: GlassOverNativeView(

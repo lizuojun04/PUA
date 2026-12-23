@@ -18,9 +18,6 @@ function eligible(memory) {
   if (!fields(memory, KEYS, ['createdAt', 'updatedAt'])) return false;
   const core = Object.fromEntries(KEYS.map((key) => [key, memory[key]]));
   if (!validMemory(core)) return false;
-  // The existing persisted schema requires both timestamps. Fallbacks below
-  // also define deterministic cross-client fixture/legacy-input behavior;
-  // this selector never relaxes state.json validation or writes normalized text.
   if (memory.createdAt !== undefined && !integer(memory.createdAt)) return false;
   if (memory.updatedAt !== undefined && !integer(memory.updatedAt)) return false;
   return memory.createdAt === undefined || memory.updatedAt === undefined || memory.createdAt <= memory.updatedAt;

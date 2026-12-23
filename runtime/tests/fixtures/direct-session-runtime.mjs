@@ -51,12 +51,9 @@ export async function directSessionHarness(t, { direct = true, seed } = {}) {
   await mount('dsh-attachment-local', { dshHome: rootfs });
   const { RemoteAccessService } = await load('dsh-api-remote-access');
   new RemoteAccessService(ctx);
-  // There is no upload request; only this unused registration boundary is a peer.
   ctx.provide('fileUploads', { registerAgentResolver: () => () => {} });
   const { SessionController } = await load('dsh-api-session-controller');
   const controller = new SessionController(ctx, {});
-  // Exercise the public controller methods without installing an HTTP carrier.
   await controller[Service.init]();
   return { root, rootfs, guest, paths, ctx, controller, workspaceFiber, seeded };
 }
-

@@ -8,8 +8,6 @@ Future<WorkshopInstalledListState> _installedRows(List<WorkshopLocalEntry> rows,
     if (configured) {
       await harness.installedReady();
     } else {
-      // A page sample should not perform a second explicit dependency retry
-      // while it is demonstrating the first unconfigured read.
       await harness.container.read(workshopInstalledProvider.notifier).ready;
       await harness.catalogReady();
     }

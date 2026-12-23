@@ -1,13 +1,3 @@
-// Screenshots of the main screens at the four review widths (a landscape
-// phone, 600, 840, 1280) for visual review. Writes PNGs and
-// compares nothing; skipped unless an output folder is given:
-//
-//   flutter test test/landscape/capture --dart-define=LANDSCAPE_OUT=/abs/dir
-//
-// The goldens that guard the result live next to the screens' own tests
-// (test/landscape/landscape_golden_test.dart and friends); this is the
-// before / after camera.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -65,7 +55,6 @@ import '../support.dart';
 
 const _out = String.fromEnvironment('LANDSCAPE_OUT');
 
-/// The whole view → `$_out/<name>.png` at 1.5× logical.
 Future<void> shoot(WidgetTester tester, String name) async {
   await tester.pump();
   await tester.runAsync(() async {
@@ -81,7 +70,6 @@ Future<void> shoot(WidgetTester tester, String name) async {
   });
 }
 
-/// One screen at every window (or [only]).
 void capture(
   String name,
   Widget Function(Win win) app, {
@@ -124,7 +112,6 @@ void main() {
   });
   tearDown(thawClocks);
 
-  // ── Home: chat, drawer, rail, panel ──────────────────────────────────────
   capture('chat_run', (_) => homeApp());
   capture(
     'chat_approval',
@@ -197,7 +184,6 @@ void main() {
     },
   );
 
-  // ── Secondary pages ──────────────────────────────────────────────────────
   capture('settings', (_) => _golden(const SettingsScreen(), overrides: _shellOverrides()));
   capture(
     'settings_scrolled',
@@ -237,7 +223,6 @@ void main() {
     (_) => goldenApp(home: const CordisPage(), brightness: Brightness.light, overrides: cordisOverrides()),
   );
 
-  // ── Sheets, dialogs, replay ──────────────────────────────────────────────
   capture('share_panel', (_) {
     final state = shareChatState();
     return testApp(
@@ -279,7 +264,6 @@ void main() {
     ),
   );
 
-  // ── Onboarding ───────────────────────────────────────────────────────────
   capture('welcome', (_) => _golden(WelcomePage(onStart: () {})));
   capture(
     'setup',
@@ -329,7 +313,6 @@ void main() {
   );
 }
 
-/// A page with one button that runs [open] (sheets and dialogs).
 class _Launcher extends StatelessWidget {
   const _Launcher(this.open);
 
@@ -350,7 +333,6 @@ Future<void> _tapOpen(WidgetTester tester, Win _) async {
   await pumpFrames(tester, 8);
 }
 
-/// An update on offer (the fixture release), nothing downloading.
 class _Update extends AppUpdateController {
   @override
   AppUpdateState build() {

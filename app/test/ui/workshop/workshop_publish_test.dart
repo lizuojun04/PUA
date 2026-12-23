@@ -1,6 +1,3 @@
-// 投稿 page: every step it can show, driven by the real workshop controllers
-// over the state layer's own fakes (no network, no files).
-
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -33,23 +30,18 @@ import '../../workshop/support.dart' show workshopCaps, workshopPng;
 
 const _themeSource = WorkshopPublishSource(kind: 'theme', localId: 'theme', name: '海岸');
 
-/// The page's world: a signed-in GitHub account that has already agreed to
-/// the disclosure, a workshop that takes uploads, one pet to send.
 class _World {
   _World({WorkshopAccountState? account, this.recovery}) : account = account ?? authSignedIn();
 
   final events = <String>[];
   final WorkshopAccountState account;
 
-  /// With a range, the phone's record can be let go, and that is how much
-  /// goes. Without one the preferences cannot do it at all.
   final WorkshopPendingAbandonRange? recovery;
   late final PublishPreferences preferences = recovery == null
       ? PublishPreferences(events)
       : _RecoveryPreferences(events, recovery!);
   _RecoveryPreferences get journal => preferences as _RecoveryPreferences;
 
-  /// What the cover picker hands back after local normalization.
   Future<Uint8List?> Function()? pickCover;
   ValueChanged<Uint8List?>? finishAutoCover;
   bool generateCover = false;
@@ -61,8 +53,6 @@ class _World {
   WorkshopPublishController Function()? publisher;
   int ids = 0;
 
-  /// [previews]: the pictures this workshop takes with a submission; null
-  /// for a workshop from before there were any.
   void capabilities({bool uploads = true, bool companion = true, List<String>? previews}) =>
       client.value = WorkshopCapabilities.fromJson({
         ...workshopCaps(uploads: uploads, companion: companion, account: authAccount.toString()),
@@ -132,8 +122,6 @@ class _RecoverySnapshot implements WorkshopPendingRecoverySnapshot {
   final WorkshopPendingAbandonRange range;
 }
 
-/// The publish fake with the recovery seam scripted over it: which range it
-/// offers, and what letting go removes.
 class _RecoveryPreferences extends PublishPreferences implements WorkshopPendingRecoveryStore {
   _RecoveryPreferences(super.events, this.range);
 
@@ -183,7 +171,6 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Lets a brief notice run out, so no timer outlives the test.
 Future<void> _clearNotice(WidgetTester tester) => tester.pump(const Duration(seconds: 4));
 
 Future<void> _open(
@@ -208,7 +195,6 @@ Future<void> _open(
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(WorkshopPublishPage)));
 
-/// Nothing on screen may be a stable code or an exception's own text.
 void _expectWords(WidgetTester tester) {
   for (final text in tester.widgetList<Text>(find.byType(Text))) {
     final shown = text.data ?? text.textSpan?.toPlainText() ?? '';
@@ -226,7 +212,6 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await _settle(tester);
 }
 
-/// Picks the pet and fills in what its own defaults leave empty.
 Future<void> _fillForm(WidgetTester tester) async {
   await _tapVisible(tester, find.text('Cat'));
   await tester.enterText(_field('title-zh'), '小猫');
@@ -237,7 +222,6 @@ Future<void> _fillForm(WidgetTester tester) async {
   await _tapVisible(tester, find.text('CC0-1.0'));
 }
 
-/// From the sources list to the packed result with the rights box ticked.
 Future<void> _toReview(WidgetTester tester) async {
   await _fillForm(tester);
   await tester.tap(find.text('下一步'));
@@ -245,7 +229,6 @@ Future<void> _toReview(WidgetTester tester) async {
   await _tapVisible(tester, find.byKey(const ValueKey('workshop-publish-rights')));
 }
 
-/// Picks the theme and fills in everything: it has no defaults.
 Future<void> _fillTheme(WidgetTester tester) async {
   await _tapVisible(tester, find.text('海岸'));
   await tester.enterText(_field('title-zh'), '暮色');
@@ -257,7 +240,6 @@ Future<void> _fillTheme(WidgetTester tester) async {
   await _tapVisible(tester, find.text('CC0-1.0'));
 }
 
-/// A submission sent with no answer: the unfinished step, result unknown.
 Future<void> _toUnknown(WidgetTester tester, _World world) async {
   world.client.creating = (_) async => throw const WorkshopException('workshop_timeout', resultUnknown: true);
   await _toReview(tester);
@@ -272,8 +254,6 @@ final _letGoDialog = find.byType(AlertDialog);
 
 WorkshopPublishState _publish(WidgetTester tester) => _container(tester).read(workshopPublishProvider);
 
-/// After a record was let go, nothing may say the submission was cancelled
-/// or failed: only the phone's record went.
 void _expectNoCancelClaim(WidgetTester tester) {
   for (final text in tester.widgetList<Text>(find.byType(Text))) {
     final shown = text.data ?? text.textSpan?.toPlainText() ?? '';
@@ -305,7 +285,6 @@ void main() {
 
       await tester.tap(find.text('用 GitHub 登录'));
       await _settle(tester);
-      // The device-flow sheet shows the code to type on GitHub.
       expect(find.text('TEST-CODE'), findsOneWidget);
     });
 
@@ -379,7 +358,6 @@ void main() {
       final world = _World()..preferences.accepted.clear();
       await _open(tester, world);
 
-      // The sources are being read again while the old offer is still up.
       final gate = Completer<WorkshopCapabilities>();
       world.client.readCapabilities = () => gate.future;
       final refresh = _container(tester).read(workshopAccessProvider.notifier).refresh();
@@ -443,7 +421,6 @@ void main() {
       await _settle(tester);
       final first = world.client.creates.single.requestId;
 
-      // The app is opened again: same phone record, new controllers.
       await tester.pumpWidget(const SizedBox.shrink());
       world.client.creating = null;
       await _open(tester, world);
@@ -526,7 +503,6 @@ void main() {
       await tester.tap(find.text('Cat'));
       await _settle(tester);
 
-      // The pet's own name is filled in; the rest is the person's to give.
       expect(tester.widget<TextField>(_field('title-en')).controller!.text, 'Cat');
       expect(tester.widget<TextField>(_field('id')).controller!.text, 'cat');
       await tester.enterText(_field('title-zh'), '');
@@ -535,8 +511,6 @@ void main() {
       await tester.tap(find.text('下一步'));
       await _settle(tester);
 
-      // Left empty is filled in (the other name, the account, 作者授权); only
-      // what was typed wrong is said.
       expect(find.text('名称不能为空，最多 120 个字'), findsNothing);
       expect(find.text('只能用小写字母、数字和短横线，最多 40 个字符'), findsOneWidget);
       expect(find.text('写成 1.0.0 这样的版本号'), findsOneWidget);
@@ -547,7 +521,6 @@ void main() {
       expect(tester.widget<TextField>(_field('version')).controller!.text, 'one', reason: 'what was typed stays');
       _expectWords(tester);
 
-      // Mending a field takes its line away.
       await tester.enterText(_field('version'), '1.2.0');
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('写成 1.0.0 这样的版本号'), findsNothing);
@@ -640,7 +613,6 @@ void main() {
       expect(find.byType(WorkshopPublishPage), findsNothing);
       expect(openMine, isTrue);
 
-      // Coming back is for sending something else, not for reading it again.
       await tester.tap(find.text('open'));
       await _settle(tester);
       expect(find.text('已交给工坊，等待审核'), findsNothing);
@@ -659,13 +631,11 @@ void main() {
       expect(tester.widget<TextField>(_field('title-zh')).controller!.text, '小猫');
       expect(tester.widget<TextField>(_field('author')).controller!.text, 'Author');
 
-      // Unchanged: the pack is still good, nothing is packed twice.
       await tester.tap(find.text('下一步'));
       await _settle(tester);
       expect(world.drafts.preparations, 1);
       expect(find.text('包里的文件'), findsOneWidget);
 
-      // Changed: the old pack is not what would be sent.
       await _tapVisible(tester, find.text('修改资料'));
       await tester.enterText(_field('version'), '1.1.0');
       await tester.tap(find.text('下一步'));
@@ -801,7 +771,6 @@ void main() {
       expect(publish.hasPending, isFalse);
       expect(world.client.creates, hasLength(1));
       expect(world.client.uploads, isEmpty);
-      // The form again, with the details as they were typed.
       expect(find.text('下一步'), findsOneWidget);
       expect(tester.widget<TextField>(_field('id')).controller!.text, 'cat');
       expect(find.text('有一份投稿还没结束'), findsNothing);
@@ -839,8 +808,6 @@ void main() {
       world.preferences.retiring = (_, _) async => throw const WorkshopException('workshop_preferences');
       await tester.tap(find.text('重新投稿'));
       await _settle(tester);
-      // Still the result, with the record already cleared: what failed is
-      // the step after it.
       expect(find.text('这份投稿没有通过审核'), findsOneWidget);
       expect(_container(tester).read(workshopPublishProvider).hasPending, isFalse);
       expect(_container(tester).read(workshopPublishProvider).preferenceError, isNotNull);
@@ -910,7 +877,6 @@ void main() {
       await _tapVisible(tester, _previewSwitch);
       expect(tester.widget<Switch>(_previewSwitch).value, isFalse);
       expect(_publish(tester).source?.preview, isNull);
-      // Nothing of this was handed to the state layer yet: it is the form's.
       expect(tester.widget<TextField>(_field('title-zh')).controller!.text, '小猫');
       expect(tester.widget<TextField>(_field('author')).controller!.text, 'Author');
       expect(tester.widget<TextField>(_field('source')).controller!.text, 'https://source.example/cat');
@@ -1035,7 +1001,6 @@ void main() {
       expect(find.text('选一张封面'), findsNothing);
       expect(find.textContaining('不选就显示'), findsNothing);
       expect(_publish(tester).source?.previewSource, 'theme-preview');
-      // The form's own text is not touched by the picture.
       expect(tester.widget<TextField>(_field('id')).controller!.text, 'buddy');
       expect(tester.widget<TextField>(_field('title-zh')).controller!.text, '暮色');
 
@@ -1135,7 +1100,6 @@ void main() {
       await _tapVisible(tester, find.text('选一张封面'));
       expect(find.byType(WorkshopCoverThumb), findsOneWidget);
 
-      // To the pet and back: nothing typed, so nothing to confirm.
       await _tapVisible(tester, find.text('更换'));
       await _tapVisible(tester, find.text('Cat'));
       expect(_publish(tester).source?.previewSource, 'pet-idle');
@@ -1157,14 +1121,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // The default was refused: said once, and the form is there without it.
       expect(find.text('上一步还没结束，稍等。'), findsOneWidget);
       expect(find.text('下一步'), findsOneWidget);
       expect(_publish(tester).source?.preview, isNull);
       await _clearNotice(tester);
       await _settle(tester);
       expect(find.text('上一步还没结束，稍等。'), findsNothing);
-      // Still offered, because the workshop takes it.
       expect(tester.widget<Switch>(_previewSwitch).value, isFalse);
 
       await tester.enterText(_field('author'), 'Someone');
@@ -1214,7 +1176,6 @@ void main() {
       expect(find.text('这个工坊现在不收预览图。去掉预览图可以照常投稿。'), findsOneWidget);
       _expectWords(tester);
 
-      // The workshop's answer, read again, no longer lists any picture.
       world.capabilities();
       await _container(tester).read(workshopAccessProvider.notifier).refresh();
       await _settle(tester);
@@ -1275,7 +1236,6 @@ void main() {
           expect(find.text('选一张封面'), findsOneWidget);
           await _tapVisible(tester, find.text('选一张封面'));
           expect(find.byType(WorkshopCoverThumb), findsOneWidget);
-          // The cover with a refusal under it is the tallest this group gets.
           await _tapVisible(tester, find.text('换一张'));
           expect(find.text('图片分辨率过高，缩小后再选。'), findsOneWidget);
           await _tapVisible(tester, find.text('移除'));
@@ -1300,7 +1260,6 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '投稿'));
       await _settle(tester);
 
-      // A result whose record was cleared has nothing left to let go.
       expect(find.text('已交给工坊，等待审核'), findsOneWidget);
       expect(_publish(tester).canRequestPendingAbandonment, isFalse);
       expect(_letGo, findsNothing);
@@ -1388,7 +1347,6 @@ void main() {
       expect(world.client.creates, hasLength(creates));
       expect(find.text('不确定有没有交上去'), findsOneWidget);
       expect(find.text('已放下本机的记录'), findsNothing);
-      // Asking again is a new offer, and a new question.
       await _tapVisible(tester, _letGo);
       expect(_letGoDialog, findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, '取消'));
@@ -1415,7 +1373,6 @@ void main() {
       await _settle(tester);
       expect(world.journal.abandoned.single.range, WorkshopPendingAbandonRange.allLocalAccounts);
       expect(find.text('已放下本机的记录'), findsOneWidget);
-      // The check is done with: a new submission can start.
       expect(find.text('选一个要投稿的'), findsOneWidget);
       expect(find.text('没能读出上一次投稿的记录'), findsNothing);
       _expectNoCancelClaim(tester);
@@ -1446,7 +1403,6 @@ void main() {
       expect(find.text('已放下本机的记录'), findsOneWidget);
       _expectNoCancelClaim(tester);
       _expectWords(tester);
-      // Editable again, with what was typed and without the rights tick.
       expect(find.text('下一步'), findsOneWidget);
       expect(tester.widget<TextField>(_field('id')).controller!.text, 'cat');
       expect(tester.widget<TextField>(_field('title-zh')).controller!.text, '小猫');
@@ -1555,7 +1511,6 @@ void main() {
       expect(_publish(tester).hasPending, isTrue);
       _expectWords(tester);
 
-      // Preferences without the recovery seam: asked for, and refused.
       await tester.pumpWidget(const SizedBox.shrink());
       final plain = _World();
       plain.preferences.reading = (_) async => throw const WorkshopException('workshop_preferences');
@@ -1655,7 +1610,6 @@ void main() {
     expect((tester.widget<TextField>(_field('description'))).controller?.text, '纸墨风长文阅读主题');
     expect((tester.widget<TextField>(_field('tags'))).controller?.text, '纸墨');
 
-    // Toggle a recommended tag chip ("衬线") and switch category chip ("玻璃").
     await _tapVisible(tester, find.widgetWithText(ChoiceChip, '玻璃'));
     await _tapVisible(tester, find.widgetWithText(ChoiceChip, '衬线'));
     expect((tester.widget<TextField>(_field('tags'))).controller?.text, '纸墨, 衬线');
@@ -1669,7 +1623,6 @@ void main() {
   });
 }
 
-/// A publisher that is busy with something else: picks are not accepted.
 class _RefusingPublisher extends WorkshopPublishController {
   @override
   bool selectSource(WorkshopPublishSource source) {
@@ -1678,7 +1631,6 @@ class _RefusingPublisher extends WorkshopPublishController {
   }
 }
 
-/// A publisher that takes the source but not a change of its picture.
 class _RefusingPreview extends WorkshopPublishController {
   @override
   bool setPreview(WorkshopPreviewInput? preview) {
@@ -1687,7 +1639,6 @@ class _RefusingPreview extends WorkshopPublishController {
   }
 }
 
-/// The real publisher, noting which offer each confirmation was given.
 class _RecordingPublisher extends WorkshopPublishController {
   final confirmed = <WorkshopPendingAbandonOffer>[];
 
@@ -1698,7 +1649,6 @@ class _RecordingPublisher extends WorkshopPublishController {
   }
 }
 
-/// A publisher that takes the form but not a change of the rights tick.
 class _RefusingTick extends WorkshopPublishController {
   @override
   bool setInput(WorkshopPublicationInput input) {

@@ -54,9 +54,6 @@ enum TavernScriptErrorCode {
 
 enum TavernScriptPresetCarrierKind { inline, working }
 
-/// A current preset's actual carrier when it is not a saved preset record.
-/// Null chatId means the global carrier, including chats inheriting that slot.
-/// Working ids belong to one engine lifetime and never enter helper raw JSON.
 class TavernScriptPresetCarrier {
   const TavernScriptPresetCarrier.inline({this.chatId}) : kind = TavernScriptPresetCarrierKind.inline, workingId = null;
   const TavernScriptPresetCarrier.working({this.chatId, required String this.workingId})
@@ -76,8 +73,6 @@ class TavernScriptPresetCarrier {
   int get hashCode => Object.hash(kind, chatId, workingId);
 }
 
-/// Script identity in its real store. An iframe instance is not a key.
-/// Without presetCarrier, a preset owner retains its saved-record semantics.
 class TavernScriptOwner {
   const TavernScriptOwner({required this.kind, required this.scriptId, this.assetId, this.presetCarrier});
   final TavernScriptOwnerKind kind;
@@ -227,13 +222,10 @@ class TavernScriptMessage {
   TavernJsonObject get extra => _scriptObject(_extra);
 }
 
-/// An island can index all swipes before it knows which ones it will display.
 extension TavernScriptSwipeData on TavernScriptSwipe {
   TavernJsonObject? deferredData() => runtimeType == TavernScriptSwipe ? _deferredData(hasData, _rawData) : data;
 }
 
-/// A detached copy with the same contents as [TavernScriptMessage.data],
-/// copied on first access. Custom message implementations keep their getter.
 extension TavernScriptMessageData on TavernScriptMessage {
   TavernJsonObject? deferredData() => runtimeType == TavernScriptMessage ? _deferredData(hasData, _rawData) : data;
 }
@@ -313,7 +305,6 @@ class TavernScriptMessageDraft {
   final TavernJsonObject? _data;
   final TavernJsonObject _extra;
 
-  /// Null means omitted in the native DTO. A wire adapter rejects explicit null.
   TavernJsonObject? get data => _data == null ? null : _scriptObject(_data);
   TavernJsonObject get extra => _scriptObject(_extra);
 }
@@ -451,8 +442,6 @@ class TavernScriptSnapshot {
        memberCharacterIds = List.unmodifiable(memberCharacterIds),
        _resourceRefs = _scriptObject(resourceRefs);
 
-  /// Derives a new chat state while retaining the captured resource values.
-  /// Resource getters remain detached even when snapshots share that capture.
   TavernScriptSnapshot.withState(
     TavernScriptSnapshot previous, {
     required this.lastSeq,
@@ -485,8 +474,6 @@ class TavernScriptSnapshot {
   final TavernScriptCapabilities capabilities;
   TavernJsonObject get resourceRefs => _scriptObject(_resourceRefs);
 
-  /// A deferred copy of one resource. Clients need not retain the full
-  /// message path or clone unrelated resources to read it later.
   Object? Function() resourceReader(String key) {
     final value = _resourceRefs[key];
     return () => _scriptCopy(value);
@@ -628,7 +615,6 @@ class TavernScriptDispatch {
   List<Object?> get args => _scriptCopy(_args)! as List<Object?>;
 }
 
-/// Mutable MVU event feedback is captured as finite JSON before transport.
 class TavernScriptMvuFeedback {
   TavernScriptMvuFeedback({
     required TavernJsonObject data,
@@ -700,7 +686,6 @@ class TavernScriptRefreshRequest {
   final String reason;
 }
 
-/// JSON-only host messages. UI and callback execution are supplied by the App.
 class TavernScriptUiRequest {
   TavernScriptUiRequest({
     required this.requestId,
@@ -783,8 +768,6 @@ abstract interface class TavernScriptHost {
   Future<void> refresh(TavernScriptRefreshRequest request);
 }
 
-/// Optional real App generation-control lease. The original host contract is
-/// unchanged; a host advertises this capability by implementing this interface.
 abstract interface class TavernScriptGenerationLockHost {
   Future<TavernScriptGenerationLockAck> acquireGenerationLock(
     TavernScriptGenerationLockAcquireRequest request,
@@ -854,8 +837,6 @@ class TavernMvuParseResult {
   TavernJsonObject get data => _scriptObject(_data);
 }
 
-/// Persisted data, awaited native lifecycle and independent B2 background
-/// generation. App callback execution and STscript remain separate capabilities.
 abstract interface class TavernScriptBridge {
   TavernScriptCapabilities get capabilities;
   void attachHost(TavernScriptHost? host);
@@ -1045,8 +1026,6 @@ enum TavernSlashEffectState {
   unconfirmed,
 }
 
-/// A hot execution. Observing or cancelling a subscription never starts or stops
-/// the script. Each subscription receives its own current immutable snapshot.
 abstract interface class TavernSlashExecution {
   String get id;
   Stream<TavernSlashExecutionEvent> get events;
@@ -1243,8 +1222,6 @@ class TavernScriptBookSnapshot {
   TavernJsonObject get book => _scriptObject(_book);
 }
 
-/// Global Helper settings projection. Book handles are read-only here.
-/// overflow_alert is a compatibility preference with no native scan effect.
 class TavernScriptWorldInfoSettingsSnapshot {
   TavernScriptWorldInfoSettingsSnapshot({required this.version, required TavernJsonObject value})
     : _value = _scriptObject(value);
@@ -1261,7 +1238,6 @@ class TavernScriptButton {
   TavernJsonObject toJson() => {'name': name, 'visible': visible};
 }
 
-/// The persistent owner comes from the opened context, not a caller selector.
 class TavernScriptButtonsSnapshot {
   TavernScriptButtonsSnapshot({required this.owner, required this.version, required List<TavernScriptButton> buttons})
     : buttons = List.unmodifiable(buttons);
@@ -1275,7 +1251,6 @@ class TavernScriptButtonsSnapshot {
   };
 }
 
-/// Raw identity metadata; displayName is a label, never an implicit identity.
 class TavernScriptBookDirectoryEntry {
   const TavernScriptBookDirectoryEntry({required this.ref, this.name, this.stWorldName, required this.readable});
   final TavernScriptBookRef ref;
@@ -1351,8 +1326,6 @@ class TavernScriptBookBindingsSnapshot {
   final List<TavernScriptBookRef> additional, inherited;
 }
 
-/// A detached binary read. The version covers the authoritative carrier and
-/// the selected avatar bytes; cache metadata versions are not write tokens.
 class TavernScriptCharacterAvatarSnapshot {
   TavernScriptCharacterAvatarSnapshot({required this.characterId, required this.version, required Uint8List? bytes})
     : _bytes = bytes == null ? null : Uint8List.fromList(bytes);
@@ -1365,7 +1338,6 @@ class TavernScriptCharacterAvatarSnapshot {
   TavernJsonObject toJson() => {'characterId': characterId, 'version': version, 'bytes': bytes};
 }
 
-/// Stored identity and the context's unsaved current ST preset are distinct.
 enum TavernScriptPresetRefKind { stored, current }
 
 class TavernScriptPresetRef {
@@ -1376,7 +1348,6 @@ class TavernScriptPresetRef {
   TavernJsonObject toJson() => {'kind': kind.name, 'presetId': ?presetId};
 }
 
-/// Complete ST raw input. Helper's public preset shape is an App projection.
 class TavernScriptPresetSnapshot {
   TavernScriptPresetSnapshot({
     required this.ref,
@@ -1841,7 +1812,6 @@ class TavernScriptRegex {
   final List<TavernRegexDiagnostic> diagnostics;
 }
 
-/// One physical writable source, never the merged execution list.
 enum TavernScriptRegexWriteKind { globalInline, globalLibrary, character, preset }
 
 class TavernScriptRegexWriteTarget {
@@ -1865,7 +1835,6 @@ class TavernScriptRegexWriteTarget {
   TavernJsonObject toJson() => {'kind': kind.name, 'characterId': ?characterId, 'preset': ?preset?.toJson()};
 }
 
-/// engineId is a managed-library identity; raw ST id is not a storage key.
 class TavernScriptRegexWriteItem {
   TavernScriptRegexWriteItem({this.engineId, required TavernJsonObject raw}) : _raw = _scriptObject(raw);
   final String? engineId;

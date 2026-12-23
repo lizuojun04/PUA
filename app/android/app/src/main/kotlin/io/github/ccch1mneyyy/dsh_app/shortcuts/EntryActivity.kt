@@ -8,21 +8,10 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.pet.PetOverlay
 import io.github.ccch1mneyyy.dsh_app.pet.PetScreenshot
 
-/**
- * Where the launcher shortcuts (res/xml/shortcuts.xml and the recent conversations) and the
- * Quick Settings tile point: hands the entry to the app's own task as
- * [ShortcutsPlugin.ACTION_ENTRY], stamped with [ShortcutsPlugin.token].
- *
- * Not exported. Launchers start shortcuts as the publishing app and the tile's PendingIntent is
- * ours, so only those reach it; MainActivity is exported (it is the launcher entry), so the
- * token is what tells the plugin an entry really came through here — another app can't open
- * the composer listening on the microphone.
- */
 class EntryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.hasExtra(EXTRA_PET_GENERATION) && !PetOverlay.acceptsOpen(intent.getStringExtra(EXTRA_PET_GENERATION))) {
-            // A screenshot nobody will open doesn't wait in the cache for the next one.
             if (intent.action == ACTION_SCREENSHOT) intent.getStringExtra(EXTRA_PATH)?.let { PetScreenshot.discard(this, it) }
             finish()
             return
@@ -42,7 +31,6 @@ class EntryActivity : Activity() {
                     if (kind == ShortcutsPlugin.KIND_CHAT) {
                         intent.getStringExtra(ShortcutsPlugin.EXTRA_DRAFT)?.let { putExtra(ShortcutsPlugin.EXTRA_DRAFT, it) }
                     }
-                    // 问一句's text the pet couldn't send: into the composer, unsent. Only from the pet.
                     if (intent.hasExtra(EXTRA_PET_GENERATION)) {
                         intent.getStringExtra(EXTRA_TEXT)?.take(MAX_TEXT)?.let { putExtra(ShortcutsPlugin.EXTRA_TEXT, it) }
                     }

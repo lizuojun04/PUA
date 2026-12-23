@@ -178,7 +178,6 @@ void main() {
         expect(attempts, 2);
         expect(old.closed, isTrue);
         expect(c.read(localConnectionProvider).isLoading, isTrue);
-        // Riverpod retains this value; consumers must not treat it as a current client.
         expect(c.read(localConnectionProvider).value?.client, same(old));
         expect(c.read(sessionContentSearchProvider), isNull);
         expect(c.read(activeConnectionProvider), same(c.read(localConnectionProvider)));
@@ -269,7 +268,6 @@ void main() {
     c.read(sessionSearchProvider.notifier).setInput(const TextEditingValue(text: 'same client'));
     await tester.pump(SessionSearchController.debounce);
     c.updateOverrides(overrides('renamed'));
-    // Read immediately, including any async rebuild caused solely by the name.
     expect(c.read(sessionContentSearchProvider), same(backend));
     await tester.pump(SessionSearchController.debounce);
     expect(c.read(activeConnectionProvider).value?.name, 'renamed');
@@ -327,7 +325,6 @@ void main() {
           return link;
         }),
       ];
-      // Keep Riverpod's normal automatic retry enabled.
       final c = ProviderContainer(overrides: overrides);
       addTearDown(() async {
         c.dispose();

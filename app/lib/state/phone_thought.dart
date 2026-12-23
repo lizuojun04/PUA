@@ -1,9 +1,3 @@
-// What DSH thinks while it drives the phone: the card of the phone-control
-// island shows its newest words from the chat next to the steps it takes, so
-// the person can follow why it does what it does (docs/design/phone-control.md).
-// Read off the transcript of each conversation driving the phone and sent
-// to native (`setPhoneThought`) at most every [PhoneThoughtsController.gap].
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -13,10 +7,6 @@ import 'chat_state.dart';
 import 'connection_state.dart';
 import 'phone_state.dart';
 
-/// The words worth showing from [items]: in the turn since the person last
-/// spoke, the newest assistant reply's last paragraph — or, while it has said
-/// nothing yet, the last paragraph of its reasoning. Plain text (no Markdown
-/// marks), on one line; null when there is nothing.
 String? phoneThoughtOf(List<ChatItem> items) {
   for (var i = items.length - 1; i >= 0; i--) {
     final item = items[i];
@@ -76,7 +66,6 @@ String? _lastParagraph(String text) {
     nl = j > 0 ? text.lastIndexOf('\n', j - 1) : -1;
   }
   var words = text.substring(start, end);
-  // A code block says nothing to someone watching the phone.
   if (words.trimLeft().startsWith('```')) return null;
   words = words.replaceAll(_linePrefix, '').replaceAllMapped(_link, (m) => m[1] ?? '').replaceAll(_marks, '');
   words = words.replaceAll(_space, ' ').trim();
@@ -84,13 +73,8 @@ String? _lastParagraph(String text) {
   return words.length > maxPhoneThought ? words.substring(words.length - maxPhoneThought) : words;
 }
 
-/// Native keeps this much from the end (PhoneThoughts.MAX_CHARS).
 const maxPhoneThought = 600;
 
-/// Follows every conversation that drives the phone now (a native task with
-/// its conversation, on this phone's own engine) and keeps native told what it
-/// last said; forgets a conversation once its task is gone. Kept alive under
-/// the home shell (PhoneStopWatcher).
 class PhoneThoughtsController extends Notifier<void> {
   static const gap = Duration(milliseconds: 400);
 
@@ -102,7 +86,6 @@ class PhoneThoughtsController extends Notifier<void> {
   @override
   void build() {
     ref.listen(phoneProvider.select((s) => _sessionsKey(s.status)), (_, key) => _sync(key), fireImmediately: true);
-    // Another host in front: its chats aren't this phone's; follow again once ours is.
     ref.listen(activeConnectionProvider.select((c) => c.value?.isLocal == true), (_, local) {
       if (!local) _sync('');
       _sync(_sessionsKey(ref.read(phoneProvider).status));
@@ -119,7 +102,6 @@ class PhoneThoughtsController extends Notifier<void> {
     });
   }
 
-  /// The conversations driving the phone, as one comparable value.
   static String _sessionsKey(PhoneStatus status) {
     final ids = <String>{
       for (final task in status.tasks)
@@ -141,8 +123,6 @@ class PhoneThoughtsController extends Notifier<void> {
     }
     for (final session in want) {
       if (_subs.containsKey(session)) continue;
-      // Subscribed first, then the thought already there offered: a listener fired at once would
-      // reach _flush before the subscription is kept, and drop it.
       final sub = ref.listen(
         chatProvider(session).select((chat) => phoneThoughtOf(chat.items)),
         (_, thought) => _offer(session, thought),
@@ -152,7 +132,6 @@ class PhoneThoughtsController extends Notifier<void> {
     }
   }
 
-  /// The first change goes at once, the rest at most every [gap] (the newest then).
   void _offer(String session, String? thought) {
     _latest[session] = thought;
     if (_timers[session]?.isActive == true) return;

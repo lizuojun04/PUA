@@ -5,7 +5,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Native receipt fixtures through the real compiler; no claim that Core produced these objects. */
 class PhoneSkillClosedControlCompilerTest {
     private val app = "example.shop"
     private val popup = "example.popup"
@@ -100,7 +99,6 @@ class PhoneSkillClosedControlCompilerTest {
     }
 
     @Test fun syntheticUnicodeEchoesReuseTheExistingComparisonWithoutChangingExactInputs() {
-        // Scanner boundaries only: these labels are not Core's eight close-control candidates.
         for ((value, label) in listOf("straße-937" to "STRASSE-937", "STRASSE-937" to "straße-937",
             "STRAẞE-937" to "STRASSE-937", "Ａｌｉｃｅ" to "Alice", "\uD801\uDC28" to "\uD801\uDC00")) {
             val actual = append(prepared(listOf(PlanAction.Type(value, input))), prepared(locals = mapOf(1 to listOf(close(label)))))
@@ -122,8 +120,6 @@ class PhoneSkillClosedControlCompilerTest {
     }
 
     @Test fun closeScanningUsesOnlyTheRemainingBudgetAndCannotCancelTheScript() {
-        // Synthetic pressure: hashing 300-character windows of this label exceeds the shared scan budget,
-        // while the label itself and the original prepared script fit the retained-byte limit.
         val action = PlanAction.Type("q".repeat(300), input)
         val pressure = prepared(listOf(action), mapOf(1 to listOf(close("x".repeat(8_000)))))
         val control = prepared(listOf(action))
@@ -155,8 +151,6 @@ class PhoneSkillClosedControlCompilerTest {
     }
 
     @Test fun aLabelThatFitsAloneUsesTheBudgetLeftByEveryScript() {
-        // Measured retained size with this fact is 27,067 bytes, below 32 KiB. Only the joint
-        // scan exceeds its budget; a fresh scanner for knowledge would incorrectly keep the fact.
         val typed = listOf(PlanAction.Type("q".repeat(100), input))
         val target = next.copy(text = "x".repeat(300), desc = "y".repeat(300))
         val actions = typed + List(8) { PlanAction.Tap(target) }
@@ -170,7 +164,6 @@ class PhoneSkillClosedControlCompilerTest {
         assertTrue(together.record.knowledgeLimited)
         sameBusiness(append(business), append(together))
 
-        // All later scripts must finish scanning before an earlier call's close label uses the remainder.
         val actual = append(prepared(locals = mapOf(1 to listOf(fact))), business)
         sameBusiness(append(prepared(), business), actual)
         assertTrue(actual.all { it.record.knowledgeLimited && it.record.closedControls.isEmpty() })

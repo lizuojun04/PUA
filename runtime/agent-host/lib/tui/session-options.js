@@ -35,7 +35,6 @@ async function releaseIdle(app, { key, instanceId, title, sessionId, backendId }
   await app.refreshRecent();
 }
 
-// Borrow one snapshot without redirecting the foreground watch or its draft.
 async function sourceOf(app, target) {
   if (app.key && app.key === target.key) return app;
   const key =

@@ -6,14 +6,12 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
 import io.github.ccch1mneyyy.dsh_app.phone.SafetyRules
 import io.github.ccch1mneyyy.dsh_app.phone.TargetInfo
 
-/** Bounded, process-local facts. No action arguments, screen text, images or Throwable are retained. */
 class PhoneTaskTrace {
     data class OwnerKey(val taskId: Long, val lifecycle: Long)
     enum class Action { OPEN_APP, TAP, TAP_XY, LONG_TAP, TYPE, TYPE_SUBMIT, SCROLL_UP, SCROLL_DOWN, SCROLL_LEFT, SCROLL_RIGHT,
         KEY_BACK, KEY_HOME, KEY_RECENTS, KEY_NOTIFICATIONS }
     enum class Role { BUTTON, INPUT, TAB, LIST, SWITCH, UNKNOWN }
     enum class Anchor { SEARCH, NEXT, BACK, CANCEL, CONFIRM, SAVE, SEND, SUBMIT, DELETE }
-    /** CALLED means crossing Core's driver/system boundary, not proof input reached the app. */
     enum class Receipt { CALLED, RETURNED_OK, RETURNED_ERROR, STALE_REJECTED, UNCERTAIN }
     enum class Gap(val allowsTextDraft: Boolean = false) {
         UNSUPPORTED_EFFECT, SECRET_TARGET, LIMIT, UNCERTAIN_RESULT,
@@ -36,11 +34,9 @@ class PhoneTaskTrace {
         val canDraft: Boolean get() = ended && eligible && gap == null && steps.isNotEmpty() &&
             steps.all { it.receipt == Receipt.RETURNED_OK && it.action != Action.TAP_XY } && automatedOnly
 
-        /** Replay learning still needs three accepted calls and a complete trace. */
         val canLearn: Boolean get() = ended && eligible && automatedOnly && !confirmationUnresolved && gap == null &&
             steps.count { it.receipt == Receipt.RETURNED_OK } >= 3
 
-        /** Partial procedures can teach even when the task's final action did not succeed. */
         internal val textDraftSkip: String? get() {
             gap?.takeUnless { it.allowsTextDraft }?.let { return "gap:${it.name}" }
             if (!ended || !eligible) return "outcome"
@@ -63,15 +59,12 @@ class PhoneTaskTrace {
         var handoff: Handoff? = null
 
         fun noteGap(new: Gap) {
-            // Paging permits subsequent actions. Truncation seals the summary, but neither
-            // can mask a later privacy issue or uncertain effect. The first hard gap wins.
             if (gap == null || gap == Gap.LIST_COLLECTION || gap == Gap.ACTION_LIMIT && !new.allowsTextDraft) gap = new
         }
     }
     private val entries = LinkedHashMap<OwnerKey, Entry>()
     private var serial = 0L
 
-    /** Call only for a genuinely new task; evicted/discarded owners must not be recreated on each tool call. */
     @Synchronized fun start(owner: PhoneTasks.Owner) {
         if (!owner.active) return
         val key = key(owner)
@@ -89,7 +82,7 @@ class PhoneTaskTrace {
         if (!recordableTarget(owner, target)) return null
         val kind = when (action) {
             is PhoneAction.Tap -> if (action.long) Action.LONG_TAP else Action.TAP
-            is PhoneAction.Type -> if (action.submit) Action.TYPE_SUBMIT else Action.TYPE // Never read action.text.
+            is PhoneAction.Type -> if (action.submit) Action.TYPE_SUBMIT else Action.TYPE
             is PhoneAction.Scroll -> when (action.direction) {
                 PhoneAction.Direction.UP -> Action.SCROLL_UP
                 PhoneAction.Direction.DOWN -> Action.SCROLL_DOWN
@@ -114,11 +107,9 @@ class PhoneTaskTrace {
         return append(owner, Step(kind, screen, role, anchor, packageName = pkg))
     }
 
-    /** Refresh only this pending call's facts when a literal selected a different native target. */
     @Synchronized fun updateTarget(ticket: Ticket?, owner: PhoneTasks.Owner, target: TargetInfo?,
                                    packageName: String? = target?.packageName) {
         if (ticket == null) {
-            // Dispatch can resolve a different target even after the summary stops retaining steps.
             if (entries[key(owner)]?.gap == Gap.ACTION_LIMIT) recordableTarget(owner, target)
             return
         }
@@ -157,7 +148,6 @@ class PhoneTaskTrace {
         else -> Role.UNKNOWN
     }
 
-    // Even a short contact name is private. Only exact public action words on structural controls qualify.
     private fun targetAnchor(target: TargetInfo?, role: Role) = if ((role == Role.BUTTON || role == Role.TAB) && target != null) {
         when (target.label) {
             "搜索", "Search" -> Anchor.SEARCH
@@ -232,8 +222,6 @@ class PhoneTaskTrace {
         entries[key(owner)]?.takeUnless { it.ended }?.confirmationUnresolved = true
     }
 
-    /** Keep the first continued handoff's position in the bounded summary, never the
-     * user's manual actions or their outcome. It lasts only for this owner. */
     @Synchronized fun handoffRequested(owner: PhoneTasks.Owner) {
         val entry = entries[key(owner)]?.takeUnless { it.ended } ?: return
         if (entry.handoff?.continued != true) entry.handoff = Handoff(entry.steps.size)
@@ -245,7 +233,6 @@ class PhoneTaskTrace {
         entry.handoff = handoff.copy(continued = true)
     }
 
-    /** Pass the ORIGINAL active owner captured before finishScope increments lifecycle, never its inactive return value. */
     @Synchronized fun complete(owner: PhoneTasks.Owner, eligible: Boolean) {
         val entry = entries[key(owner)] ?: return
         if (entry.ended) return
@@ -274,7 +261,6 @@ class PhoneTaskTrace {
         const val MAX_TASKS = 8
         const val MAX_STEPS = 60
         const val MAX_BYTES = 32 * 1024
-        // Conservative UTF-8 summary reservation, not a JVM heap measurement. Fixed enums/bools plus separately reserved bounded native navigation identity.
         private const val TASK_BYTES = 256
         private const val STEP_BYTES = 256
         private const val NAVIGATION_BYTES = 512

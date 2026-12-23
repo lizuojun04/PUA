@@ -252,8 +252,6 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     final completedWhileOldWritePending = retryCompleted;
     write.open();
-    // The baseline reports the old result cancelled; the fixed version has
-    // crossed its commit boundary. Cleanup accepts either to measure storage.
     await old.result.then<void>((_) {}, onError: (Object _) {});
     final user = await retryResult.timeout(const Duration(seconds: 5));
     await Future<void>.delayed(Duration.zero);

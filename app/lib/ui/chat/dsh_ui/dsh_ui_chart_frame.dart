@@ -1,12 +1,5 @@
-// A value axis on the left and categories along the bottom, for the kinds
-// drawn over categories that are not bars, lines or areas (waterfall, box
-// plot, candlestick); and the value axis a wide chart keeps at the page's
-// left edge while its plot scrolls.
-
 part of 'dsh_ui_chart.dart';
 
-/// What does not change with the width: the ticks and every label, measured
-/// once (a pinch on a wide chart lays out none of them again).
 class _FrameText implements _Disposable {
   _FrameText(this.ticks, List<String> categories, _Styles styles) {
     tickLabels = [for (final label in dshUiAxisLabels(ticks)) styles.text(label, styles.tick)];
@@ -33,14 +26,11 @@ class _FrameText implements _Disposable {
   }
 }
 
-/// The plot of a [_FrameText] at one size: a slot per category.
 class _Frame implements _Disposable {
   _Frame(this.text, Size size, _Styles styles) {
     plot = Rect.fromLTRB(text.labelWidth + 8, 8, size.width, size.height - text.categoryHeight - 8);
     final n = text.categories.length;
     band = n == 0 ? plot.width : plot.width / n;
-    // Labels that would touch: every other one (or fewer); only one wider
-    // than its room is measured again (cut short). No room to draw in: none.
     final every = band > 0 ? math.max(1, ((math.min(text.widest, 72) + 8) / band).ceil()) : 0;
     final room = math.max(8.0, band * every - 4);
     categoryLabels = [
@@ -69,8 +59,6 @@ class _Frame implements _Disposable {
     return ((dx - plot.left) / band).floor().clamp(0, count - 1);
   }
 
-  /// Grid lines (and their numbers, unless a pinned axis draws them), the
-  /// zero line or the floor, the category names and a selected one's guide.
   void paintAxes(Canvas canvas, _Scale y, _Styles styles, {required bool numbers, int? active, double? bottom}) {
     final grid = Paint()
       ..color = styles.grid
@@ -119,9 +107,6 @@ class _Frame implements _Disposable {
   }
 }
 
-/// The value axis of a chart wider than its page, drawn at the page's left
-/// edge however far the chart has scrolled, over a strip of the card's
-/// colour that the plot slides under (and a second axis at its right edge).
 class _PinnedTicks extends CustomPainter {
   _PinnedTicks({
     required this.scroll,
@@ -140,12 +125,10 @@ class _PinnedTicks extends CustomPainter {
   final ScrollController scroll;
   final _Styles styles;
 
-  /// Width of the left strip (the plot's left edge).
   final double left;
   final List<double> ticks;
   final List<TextPainter> labels;
 
-  /// The axis as drawn now (it slides in a glide).
   final _Scale Function() scaleAt;
   final double right;
   final List<double> rightTicks;
@@ -160,7 +143,6 @@ class _PinnedTicks extends CustomPainter {
     void strip(double from, double width, List<double> ticks, List<TextPainter> labels, _Scale y, bool atLeft) {
       final card = Paint()..color = styles.surface;
       canvas.drawRect(Rect.fromLTWH(from, 0, width, size.height), card);
-      // The plot fades in from under the strip once it has scrolled.
       final fade = atLeft ? (offset / 12).clamp(0.0, 1.0) : ((size.width - viewport - offset) / 12).clamp(0.0, 1.0);
       if (fade > 0) {
         final edge = atLeft

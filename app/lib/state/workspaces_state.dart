@@ -1,14 +1,3 @@
-// Workspaces of the active host, mirroring the official sidebar
-// (`dsh-client-ui-workspace` over `dsh-api-workspace-controller`):
-//
-// * the Host owns the registry: folders, titles, order, which conversations
-//   belong where (`Workspace.sessionIds`) and the pinned conversations
-//   (`workspace/follow`, a baseline then increments);
-// * the phone keeps its own view of it per host (`WorkspacePrefs`): the
-//   workspace the drawer shows, pinned workspaces, groups and the folders
-//   picked recently. The Host has no pin or group for a workspace, so these
-//   stay on this phone.
-
 import '../runtime/container_paths.dart';
 
 import 'dart:async';
@@ -24,21 +13,16 @@ import 'new_chat_modes.dart' show presetInsteadOfMissing;
 import 'read_list_cache.dart';
 import 'read_list_identity.dart';
 
-// ── Host registry ────────────────────────────────────────────────────────────
 
 enum WorkspacesStatus {
-  /// No connection to a host.
   offline,
 
-  /// Connected, waiting for the first baseline.
   loading,
   ready,
 
-  /// The host refused `workspace/follow` before any baseline.
   failed,
 }
 
-/// What the active host reports about its workspaces.
 class WorkspacesState {
   const WorkspacesState({
     this.status = WorkspacesStatus.offline,
@@ -49,10 +33,8 @@ class WorkspacesState {
 
   final WorkspacesStatus status;
 
-  /// Registry order (newest first unless reordered elsewhere).
   final List<Workspace> workspaces;
 
-  /// Pinned conversations, most recently pinned first.
   final List<String> pinnedSessionIds;
   final List<String> archivedSessionIds;
 
@@ -79,10 +61,6 @@ class WorkspacesState {
   );
 }
 
-/// Follows `workspace/follow` on the active connection and runs the
-/// registry mutations. Like the official client model: a newer row (by
-/// `updatedAt`) wins over an older one, the stream's order wins over unary
-/// replies, and a removed workspace never comes back from late data.
 class WorkspacesController extends Notifier<WorkspacesState> {
   final Map<String, Workspace> _rows = {};
   List<String> _order = const [];
@@ -144,7 +122,6 @@ class WorkspacesController extends Notifier<WorkspacesState> {
     final old = _rows[w.workspaceId];
     if (old != null && !fromStream && _isOlder(w, old)) return;
     _rows[w.workspaceId] = w;
-    // New registrations go to the front, like the Host's own order frame.
     if (!_order.contains(w.workspaceId)) _order = [w.workspaceId, ..._order];
   }
 
@@ -163,7 +140,6 @@ class WorkspacesController extends Notifier<WorkspacesState> {
   void _emit({WorkspacesStatus? status, List<String>? pinned, List<String>? archived}) {
     final ordered = [
       for (final id in _order) ?_rows[id],
-      // Rows the order hasn't caught up with yet.
       for (final w in _rows.values)
         if (!_order.contains(w.workspaceId)) w,
     ];
@@ -178,8 +154,6 @@ class WorkspacesController extends Notifier<WorkspacesState> {
 
   DshClient get _requireClient => _client ?? (throw const DshTransportException('not connected'));
 
-  /// Registers [path] (an existing absolute folder) or returns the workspace
-  /// that already has it.
   Future<Workspace> add(String path) async {
     final r = ref;
     final result = await _requireClient.createWorkspace(path);
@@ -199,7 +173,6 @@ class WorkspacesController extends Notifier<WorkspacesState> {
     return w;
   }
 
-  /// Unregisters a workspace; its folder and conversations stay.
   Future<void> remove(String workspaceId) async {
     final r = ref;
     await _requireClient.deleteWorkspace(workspaceId);
@@ -224,7 +197,6 @@ class WorkspacesController extends Notifier<WorkspacesState> {
 
 final workspacesProvider = NotifierProvider<WorkspacesController, WorkspacesState>(WorkspacesController.new);
 
-// ── This phone's view, per host ──────────────────────────────────────────────
 
 class WorkspacePrefs {
   const WorkspacePrefs({
@@ -255,16 +227,12 @@ class WorkspacePrefs {
 
   final bool loaded;
 
-  /// The workspace the drawer shows; null is 全部对话.
   final String? selected;
 
-  /// Pinned workspace ids, most recently pinned first.
   final List<String> pinned;
 
-  /// Workspace id → group name.
   final Map<String, String> groups;
 
-  /// Folders picked recently, newest first.
   final List<String> recent;
 
   static const maxRecent = 4;
@@ -285,12 +253,10 @@ class WorkspacePrefs {
   );
 }
 
-/// [WorkspacePrefs] of the active host, in shared preferences.
 class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
   String _key = '';
   Future<void> _loading = Future.value();
 
-  /// Preferences key of [host]'s view.
   static String keyFor(HostRef host) => 'workspaces.${host.kind.name}.${host.id}';
 
   @override
@@ -301,7 +267,6 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
     return const WorkspacePrefs();
   }
 
-  /// The selected workspace id once the stored view has loaded.
   Future<String?> selection() async {
     await _loading;
     return state.selected;
@@ -316,7 +281,6 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
         final paths = await ContainerPaths.load();
         restored = _relocated(restored, paths);
       }
-      // The provider may have been disposed while prefs loaded.
       if (!ref.mounted || _key != key || state.loaded) return;
       state = restored;
       if (local && ContainerPaths.enabled && raw != null) {
@@ -324,13 +288,11 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
         if (migrated != raw) await prefs.setString(key, migrated);
       }
     } catch (_) {
-      // No preferences backend (tests) or a damaged entry: start empty.
       if (ref.mounted && _key == key && !state.loaded) state = const WorkspacePrefs(loaded: true);
     }
   }
 
   static WorkspacePrefs _relocated(WorkspacePrefs restored, ContainerPaths paths) {
-    // Retained workspace settings win; aliases only fill missing groups.
     final groups = {
       for (final entry in restored.groups.entries)
         if (paths.workspaceId(entry.key) == entry.key) entry.key: entry.value,
@@ -346,7 +308,6 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
     );
   }
 
-  /// Apply the newly committed marker before the local connection is published.
   Future<void> relocate(ContainerPaths paths) async {
     final key = _key;
     await _loading;
@@ -357,7 +318,6 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, jsonEncode(next.toJson()));
     } catch (_) {
-      // The migrated in-memory selection still precedes connection publication.
     }
   }
 
@@ -368,12 +328,9 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, jsonEncode(next.toJson()));
     } catch (_) {
-      // Kept in memory for this run.
     }
   }
 
-  /// Shows [workspaceId]'s conversations in the drawer (null: all) and starts
-  /// new conversations there.
   Future<void> select(String? workspaceId) => _save(state.copyWith(selected: () => workspaceId));
 
   Future<void> setPinned(String workspaceId, bool pinned) => _save(
@@ -386,7 +343,6 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
     ),
   );
 
-  /// Puts [workspaceId] in [group] (trimmed); null or blank ungroups it.
   Future<void> setGroup(String workspaceId, String? group) {
     final name = group?.trim() ?? '';
     final groups = Map.of(state.groups)..remove(workspaceId);
@@ -394,7 +350,6 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
     return _save(state.copyWith(groups: groups));
   }
 
-  /// Remembers a folder the user picked from.
   Future<void> remember(String folder) => _save(
     state.copyWith(
       recent: [
@@ -405,7 +360,6 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
     ),
   );
 
-  /// Drops everything about a removed workspace.
   Future<void> forget(String workspaceId) => _save(
     state.copyWith(
       selected: () => state.selected == workspaceId ? null : state.selected,
@@ -420,18 +374,13 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
 
 final workspacePrefsProvider = NotifierProvider<WorkspacePrefsController, WorkspacePrefs>(WorkspacePrefsController.new);
 
-// ── Derived views ────────────────────────────────────────────────────────────
 
-/// The workspace the drawer shows and new conversations start in; null for
-/// 全部对话 (or while the selection isn't on the host's list).
 final selectedWorkspaceProvider = Provider<Workspace?>((ref) {
   final selected = ref.watch(workspacePrefsProvider.select((p) => p.selected));
   if (selected == null) return null;
   return ref.watch(workspacesProvider).byId(selected);
 });
 
-/// Whether the drawer should wait before listing: a workspace is selected but
-/// the host's registry hasn't arrived yet (avoids flashing every conversation).
 final workspaceFilterPendingProvider = Provider<bool>((ref) {
   final prefs = ref.watch(workspacePrefsProvider);
   final status = ref.watch(workspacesProvider.select((s) => s.status));
@@ -441,19 +390,15 @@ final workspaceFilterPendingProvider = Provider<bool>((ref) {
 
 enum WorkspaceSectionKind { pinned, group, rest }
 
-/// One block of the workspace list: 置顶, a group, or the rest.
 class WorkspaceSection {
   const WorkspaceSection(this.kind, this.title, this.items);
 
   final WorkspaceSectionKind kind;
 
-  /// Null for the untitled block when there are no pins or groups.
   final String? title;
   final List<Workspace> items;
 }
 
-/// Pinned first, then each group (in the order its first member appears),
-/// then the rest — the host's order inside each block.
 List<WorkspaceSection> workspaceSections(List<Workspace> workspaces, WorkspacePrefs prefs) {
   final pinnedIds = prefs.pinned.toSet();
   final pinned = [
@@ -483,7 +428,6 @@ final workspaceSectionsProvider = Provider<List<WorkspaceSection>>((ref) {
   return workspaceSections(ref.watch(workspacesProvider).workspaces, ref.watch(workspacePrefsProvider));
 });
 
-/// Group names in use, in list order.
 final workspaceGroupsProvider = Provider<List<String>>((ref) {
   final prefs = ref.watch(workspacePrefsProvider);
   final names = <String>{};
@@ -493,14 +437,9 @@ final workspaceGroupsProvider = Provider<List<String>>((ref) {
   return names.toList();
 });
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
 
-/// Title the official client shows for the first-use workspace it creates
-/// (`DEFAULT_WORKSPACE_DIRECTORY`), in Chinese.
 String get defaultWorkspaceTitle => appL10n.stateDefaultWorkspace;
 
-/// A workspace's display title: the stored title, the localized default for
-/// the first-use workspace, else the folder's name.
 String workspaceTitle(Workspace w) {
   final title = w.title.trim();
   if (title == 'default-workspace') return defaultWorkspaceTitle;
@@ -509,15 +448,11 @@ String workspaceTitle(Workspace w) {
   return parts.isEmpty ? w.path : parts.last;
 }
 
-/// Conversations of [w] among [visible] (the drawer's list: no archived,
-/// blank or subagent conversations).
 int workspaceConversationCount(Workspace w, Iterable<String> visible) {
   final members = w.sessionIds.toSet();
   return visible.where(members.contains).length;
 }
 
-/// The workspace used last: the one whose conversation moved most recently,
-/// else the one created last. The official client's `recentWorkspace`.
 Workspace? recentWorkspace(List<Workspace> workspaces, Iterable<SessionSummary> sessions) {
   final updated = {for (final s in sessions) s.sessionId: s.updatedAt};
   Workspace? recent;
@@ -537,8 +472,6 @@ Workspace? recentWorkspace(List<Workspace> workspaces, Iterable<SessionSummary> 
   return recent;
 }
 
-/// The workspace a new conversation starts in: the drawer's selection,
-/// checked against the host's list once that has arrived.
 Future<String?> workspaceForNewSession(Ref ref) async {
   final selected = await ref.read(workspacePrefsProvider.notifier).selection();
   if (selected == null) return null;
@@ -546,17 +479,8 @@ Future<String?> workspaceForNewSession(Ref ref) async {
   return registry.ready ? registry.byId(selected)?.workspaceId : selected;
 }
 
-/// Called when a new conversation could not start in the preset it asked for
-/// ([missing]; null: the Host has no default) and started in [used] instead.
 typedef PresetFallback = void Function(String? missing, String used);
 
-/// Creates a conversation in [workspaceId] when one is selected, else in
-/// [cwd] (null lets the host pick), under [agentPreset] (null: the Host's
-/// default). Falls back to [cwd] if the workspace was removed in the
-/// meantime. A preset the Host no longer has — its default too, when the
-/// plugin that declared it did not load (#3685) — would fail every new
-/// conversation: it starts in the preset the Host still offers instead, and
-/// [onPresetFallback] hears which.
 Future<SessionCreated> createSessionInWorkspace(
   DshClient client,
   String? workspaceId, {

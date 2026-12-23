@@ -6,8 +6,6 @@ import 'dart:typed_data';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// Real facade, files, JSONL, macros, regex, WI and SQLite; synthetic model
-// output and clock/random only. No model account is contacted.
 void main() {
   test('public book preview matches Cherokee Mtavruli and Adlam uppercase text', () async {
     const families = <(String, String, String)>[
@@ -23,7 +21,6 @@ void main() {
       expect(preview['stage'], 'world-info');
       expect(preview['overflowed'], isFalse);
       expect(preview['regexDiagnostics'], isNull);
-      // First behavioral oracle after the common lowercase/public prerequisites.
       expect(_hits(preview).map((hit) => hit['content']), [content]);
       final hit = _hits(preview).single;
       expect(
@@ -71,7 +68,6 @@ void main() {
     expect(preview['stage'], 'world-info');
     expect(preview['overflowed'], isFalse);
     expect(preview['regexDiagnostics'], isNull);
-    // Fixed ST default lowercase: ΟΣ -> ος; old native simple mapping gives οσ.
     expect(_hits(preview).map((hit) => hit['content']), ['SIGMA_MARKER']);
     final hit = _hits(preview).single;
     expect(
@@ -116,7 +112,6 @@ void main() {
     expect(preview['stage'], 'world-info');
     expect(preview['overflowed'], isFalse);
     expect(preview['regexDiagnostics'], isNull);
-    // A bare i key would also match the JS expansion and would not detect loss.
     expect(_hits(preview).map((hit) => hit['content']), ['DOTTED_I_MARKER']);
     expect(_hits(preview).single['primaryKey'], 'i\u0307');
     await h.engine.updateCharacterBookEntry(characterId, 0, {
@@ -535,8 +530,6 @@ void main() {
     'a skipped keyword cannot activate NOT and the same worker handles the repaired book without state writes',
     () async {
       final h = await _open();
-      // CCV3 use_regex matches primary keys only: both a matching secondary
-      // and an invalid secondary are ignored, without entering NOT logic.
       final v3Character = await h.engine.importCard(
         _card({
           'character_book': {
@@ -557,8 +550,6 @@ void main() {
       expect(_hits(v3Preview).single['content'], 'V3-PRIMARY');
       expect(v3Preview['regexDiagnostics'], isNull);
 
-      // Native selective logic recognizes /[/ as a literal shape, then T21
-      // protection treats its compile failure as indeterminate, never false.
       final character = await h.engine.importCard(
         _card({
           'character_book': {

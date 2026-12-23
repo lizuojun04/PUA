@@ -1,5 +1,3 @@
-// Agent CLI scan contract v1: extended AgentBackendInfo fields, WSL snapshot
-// models, mode/wsl query params, backend-path-set and scanWsl settings.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

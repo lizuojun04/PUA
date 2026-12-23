@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// A captured source is separate from its raw id and its assembler identifier.
-/// In particular a persistent and a transient source may have the same raw id.
 class _ScriptInjectionCandidate {
   _ScriptInjectionCandidate({
     required this.source,
@@ -61,8 +59,6 @@ class _ScriptPreparedInjections {
   final List<PromptInjection> prompts;
 }
 
-/// Engine-owned, ephemeral registrations. No entry in this service is written
-/// to chat JSON, a backup, or the public persistent variable store.
 class _ScriptInjectionRegistry {
   _ScriptInjectionRegistry(this.owner);
   final _ScriptCoordinator owner;
@@ -86,7 +82,6 @@ class _ScriptInjectionRegistry {
     owner.engine._store.chat(chatId);
     final ids = <String>{};
     final captured = <TavernScriptInjection>[];
-    // Validate the entire batch before changing a single current registration.
     for (final prompt in prompts) {
       if (!ids.add(prompt.id)) {
         throw _scriptError(
@@ -445,8 +440,6 @@ class _ScriptInjectionRegistry {
         final reported = owner._scriptReportedFailure(error);
         final issues = reported?.issues ?? const <TavernScriptIssue>[];
         final committed = reported?.committed == true;
-        // Only the outcome which won Future.any reaches this boundary. A
-        // subsequent owner/host check cannot erase its already received facts.
         onObservedIssues?.call(request, issues, committed);
         if (context.closed || context.value.instanceId != ref.instanceId) {
           throw _filterFailure(
@@ -564,7 +557,6 @@ class _ScriptInjectionRegistry {
   _ScriptPreparedInjections prepareInjections(_ScriptInjectionUseSet uses, _MacroEnvironment environment) =>
       _prepareScriptInjections(uses, environment);
 
-  /// All validation precedes all claims and there is deliberately no await.
   List<TavernJsonObject> claim(_ScriptInjectionUseSet uses, {required String generationId}) {
     for (final candidate in uses.used) {
       final captured = candidate.registration;
@@ -720,7 +712,6 @@ _ScriptPreparedInjections _prepareScriptInjections(_ScriptInjectionUseSet uses, 
     final injection = candidate.injection!;
     final scan = injection.scan == true;
     final prompt = injection.position != TavernScriptInjectionPosition.scanOnly;
-    // Closed outlets still participate in claim but never evaluate text.
     if (!scan && !prompt) {
       continue;
     }

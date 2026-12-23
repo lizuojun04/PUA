@@ -1,4 +1,3 @@
-/** Public failures contain no provider body, URL, credential, or causal stack. */
 const MESSAGES = Object.freeze({
   approval_required: '本次费用未获批准，未提交生成请求。',
   generation_failed: '服务端报告生成失败；预算预留保留，实际费用以账单为准。',

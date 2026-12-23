@@ -19,8 +19,6 @@ import '../theme/theme.dart';
 import 'recovery_actions.dart';
 import 'safe_mode_actions.dart';
 
-/// What the failure card says and which buttons it offers, derived from the native
-/// classification. Pure, for tests.
 class FailureCardModel {
   const FailureCardModel({
     required this.title,
@@ -35,16 +33,13 @@ class FailureCardModel {
   final String title;
   final String body;
 
-  /// Plugin names worth suspecting.
   final List<String> culprits;
 
-  /// The fatal or launch error line, displayed only in the log sheet.
   final String? detail;
   final FailureAction primary;
   final List<FailureAction> secondary;
   final StatusTone tone;
 
-  /// [held]: the engine won't start by itself until someone says so ([EngineControl.shouldAutoStart]).
   static FailureCardModel of(
     RuntimeFailure f, {
     required bool lkgUseful,
@@ -75,7 +70,6 @@ class FailureCardModel {
           primary: tawcRecoveryAvailable ? FailureAction.retryWithTawcroot : FailureAction.retry,
           secondary: [
             if (tawcRecoveryAvailable) FailureAction.retry,
-            // HarmonyOS: a safe run that couldn't launch can still go back to the person's own configuration.
             if (f.safeMode && f.causeUnknown) FailureAction.startNormal,
             if (rootMaintenanceAvailable) FailureAction.enterRootMaintenance,
             FailureAction.remote,
@@ -138,10 +132,6 @@ class FailureCardModel {
     }
   }
 
-  /// HarmonyOS's engine runs in the app's process, so a configuration that breaks it
-  /// reads the same as the system reclaiming the app, and its failures are only
-  /// ever this or [FailureKind.launchFailed]. The ways out are on offer either way;
-  /// they come first once it has happened enough that the engine waits.
   static FailureCardModel _unclean(
     RuntimeFailure f, {
     required bool lkgUseful,
@@ -194,9 +184,6 @@ enum FailureAction {
   };
 }
 
-/// Card for an engine that stopped on its own: why, and what to do about it. Renders
-/// nothing unless there is a failure and the engine is idle, so it can be dropped into
-/// any screen (engine page, sessions drawer empty state, chat).
 class EngineFailureCard extends ConsumerWidget {
   const EngineFailureCard({super.key, this.padding = EdgeInsets.zero});
 
@@ -283,7 +270,6 @@ class EngineFailureCard extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(model.body, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            // Where there is no safe mode to fall back on, this is what two in a row do.
             if (failure.causeUnknown && held) ...[
               const SizedBox(height: 8),
               Text(

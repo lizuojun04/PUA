@@ -1,13 +1,8 @@
-// Deterministic input peer only. The DSH engine, interpreter, Node Worker,
-// native fixtures and filesystem operations remain the real implementations.
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { startFakeModel as standardModel } from '../../ohos/sim/fake-model.mjs';
 
 export async function startFakeModel(workspace) {
-  // Create raw inputs during the bash tool, after the earlier text-grep tool.
-  // A non-UTF-8 file without NUL is outside the OH JSON-text search contract;
-  // the output test must not change or bypass that existing refusal.
   await writeFile(join(workspace, 'init.cjs'), `
 const { writeFileSync } = require('node:fs');
 writeFileSync('stdout.bytes', Buffer.from([0x41, 0x42, 0, 0xc3, 0xa9, 0x80, 0x43, 0x44, 0x45]));

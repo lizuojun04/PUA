@@ -8,14 +8,11 @@ import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** A hidden, recycled pidfile number is not a captured runtime identity. */
 fun main(args: Array<String>) {
     check(AndroidProcess.myUid() != 0)
     val case = args[1]
     check(case in setOf("stale-hint", "captured-hidden", "visible-owned"))
     val root = Files.createTempDirectory(File(args[0]).toPath(), "pid-hint-").toFile()
-    // Outside Linux's PID range: absent from enumeration, but direct lookup is
-    // faulted like Android hiding a PID that has been reused by another UID.
     val hidden = 2_000_000_000
     val pidFile = File(root, "tmp/dsh-web.pid").apply {
         parentFile.mkdirs()
@@ -39,7 +36,6 @@ fun main(args: Array<String>) {
     val child = if (case != "visible-owned") null else ProcessBuilder("/bin/sleep", "45")
         .directory(root).apply { environment()["DSH_GO_RUNTIME_ROOT"] = root.canonicalPath }.start()
     child?.let { Os.permittedSignalPids += it.pid().toInt() }
-    // Keep the hidden-PID fault and our real child visible, not host-runner daemons.
     Os.beforeStat = { observed ->
         if (observed != null && observed != hidden && observed != child?.pid()?.toInt()) Os.foreignUid += observed
     }
@@ -61,7 +57,6 @@ fun main(args: Array<String>) {
                 check(it.waitFor(2, TimeUnit.SECONDS))
                 check(Os.signalledPids.isNotEmpty() && Os.signalledPids.all { pid -> pid == it.pid().toInt() })
             }
-            // Exercise start as well: the stale file is removed only after strict cleanup.
             runtime.start(emptyMap())
             check(done.await(12, TimeUnit.SECONDS))
             check(runtime.awaitExit(1000))

@@ -1,10 +1,3 @@
-// The whole-turn fold when a turn and the user messages do not line up:
-// a turn steered into while it ran (cut into pieces), several turns between
-// two user messages (auto-triggered, goal rounds, job callbacks), retries,
-// and the stopped / failed turns that stay open. Synthetic items with real
-// seqs, plus one transcript built from DSH log events (turn/start before the
-// opening user/message, the steer inside the same turn).
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/chat_rows.dart';
@@ -28,7 +21,6 @@ TurnTrace _trace(int startSeq, int endSeq, {String reason = 'completed'}) => Tur
 
 TurnTrace _running(int startSeq) => TurnTrace(turn: startSeq, startSeq: startSeq, start: _t0, spans: const []);
 
-/// A tool call of the assistant message at [seq] (what the transcript gives).
 ToolChatItem _tool(int seq, String id, [String name = 'bash']) => ToolChatItem(
   callId: id,
   name: name,
@@ -47,7 +39,6 @@ ToolChatItem _edit(int seq, String id, String path) => ToolChatItem(
 
 List<Type> _types(List<ChatRow> rows) => [for (final r in rows) r.runtimeType];
 
-/// Every tool call, wherever it sits (inside a fold or not).
 List<String> _calls(List<ChatRow> rows) => [
   for (final row in rows)
     ...switch (row) {
@@ -83,7 +74,6 @@ void _expectSane(List<ChatRow> rows) {
 
 void main() {
   group('a turn steered into while it ran', () {
-    // turn/start 0, the opening prompt 1, a steer at 6, turn/end 12.
     final steered = <ChatItem>[
       user(1, '这个 3D 模型怎么跑起来'),
       assistant(2, '', reasoning: '先搜一下'),
@@ -111,7 +101,6 @@ void main() {
       expect(last.cut, isNull);
       expect(last.key, 'tp0', reason: 'the key the list settles and opens by');
       expect(last.toolCalls, 1);
-      // The answer's own thinking went inside.
       expect((last.rows.last as AssistantRow).item.reasoning, '整理一下');
 
       final answer = rows[4] as AssistantRow;
@@ -147,7 +136,6 @@ void main() {
       expect([for (final f in folds) f.toolCalls], [2, 1, 3]);
       expect(folds.last.rows.single, isA<ToolGroupRow>());
       expect(_calls(rows), ['a', 'b', 'c', 'd', 'e', 'f']);
-      // One footnote for the turn, on its answer.
       expect(rows.whereType<AssistantRow>().map((r) => r.footnote), [isNotNull]);
     });
 
@@ -255,7 +243,6 @@ void main() {
   });
 
   group('several turns between two user messages', () {
-    // The prompt opens turn 0..5; an auto-triggered turn 6..11 follows.
     final items = <ChatItem>[
       user(1, '跑一下'),
       assistant(2, '', reasoning: '先跑'),
@@ -385,7 +372,6 @@ void main() {
     prompt('这个 3D 模型怎么跑起来');
     step(1, reasoning: '先搜一下', call: 'search');
     step(2, call: 'fetch');
-    // The steer: picked up between two steps of the same turn.
     prompt('顺便看看它是什么模型');
     ev('llm/retry', {'turn': 1, 'step': 3, 'retry': 1, 'maxRetries': 5, 'delayMs': 1000});
     step(3, reasoning: 'The user now asks: What is this 3D model', call: 'run');

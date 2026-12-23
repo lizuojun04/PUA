@@ -2,9 +2,6 @@ import Foundation
 import UIKit
 import UserNotifications
 
-/// Selects the user-enabled route inside an explicitly granted phone task.
-/// The default is the shared CoreDevice owner. XCTest is a separate opt-in;
-/// uncertainty after any dispatch never authorizes switching routes or replay.
 @MainActor
 final class IOSPhoneRunner {
   private static let group = "group.io.github.ccch1mneyyy.dshgo"
@@ -49,7 +46,6 @@ final class IOSPhoneRunner {
     }
   }
 
-  /// The run is over, and what the user granted was for it.
   func retire() {
     finish()
   }
@@ -60,9 +56,6 @@ final class IOSPhoneRunner {
     retireConnection(ownerID: selfOwnerID)
   }
 
-  /// An invocation refusal closes only this connection and its observations. It does
-  /// not revoke or renew a still-valid task grant. A late refusal has no power
-  /// over a newer invocation, even within the same engine/session tuple.
   private func retireConnection(ownerID: String, invocationID: UUID? = nil) {
     guard selfOwnerID == ownerID else { return }
     if let invocationID, self.invocationID != invocationID { return }
@@ -71,14 +64,10 @@ final class IOSPhoneRunner {
     lastEndpoint = nil
     targetApplication = nil
     consent.onClipboardRefusal = nil
-    // Rotate local identities before either backend's synchronous status
-    // callback can reenter. Never use an unowned stop for settings preflight.
     selfRunner.stop(ownerID: ownerID)
     core.stop(ownerID: ownerID)
   }
 
-  /// Only the already-authorized runner may return to this app; never launch a
-  /// new runner, repeat an unknown action, or choose another destination here.
   func returnToApp(current: () -> Bool) async -> Bool {
     guard let grantedOwner = taskOwner else { return false }
     func permitted() -> Bool {
@@ -127,16 +116,11 @@ final class IOSPhoneRunner {
            progress: @escaping (IOSPhoneControl.Phase) -> Void = { _ in },
            current: @escaping () -> Bool) async -> IOSPhoneOutcome {
     guard current(), !Task.isCancelled else { return .failure(IOSPhoneSelfRunnerError.cancelled.message) }
-    // Consume an old expiry before capturing this call's identities, so a fresh
-    // explicit request can ask for a new grant after the old connection closes.
     consent.checkExpiration()
     guard current(), !Task.isCancelled else { return .failure(IOSPhoneSelfRunnerError.cancelled.message) }
     let incomingOwner = Owner(runID: request.runId, sessionID: request.owner.sessionId,
       settingsGeneration: IOSPhoneLink.shared.generation)
     if taskOwner != incomingOwner {
-      // A different conversation cannot inherit either backend's observations,
-      // the previous grant, or its native owner, even when the helper endpoint
-      // remains available. This does not cancel the newly claimed bridge call.
       finish()
       taskOwner = incomingOwner
     }
@@ -208,7 +192,6 @@ final class IOSPhoneRunner {
     progress(.connecting)
 
     if !chooseXCTest, link.enabled {
-      // A new backend cannot race an owner whose teardown is still unknown.
       selfRunner.stop(ownerID: ownerID)
       let stopDeadline = Date().addingTimeInterval(12)
       while !selfRunner.mayUseMacFallback, live(), Date() < stopDeadline {
@@ -219,10 +202,6 @@ final class IOSPhoneRunner {
       guard live(), consent.isGranted else { core.stop(ownerID: ownerID); return .failure(IOSPhoneSelfRunnerError.cancelled.message) }
       switch prepared {
       case .success(let capabilities):
-        // A fresh screen has not captured or dispatched anything yet. When
-        // the native probe reports no input, an already enabled enhancement
-        // can prepare a NEW XCTest observation, with normal approval below.
-        // Never carry a CoreDevice element ID into an XCTest input request.
         let mayEnhance = link.xctestEnabled && !mustCore
           && (explicitApp != nil || !link.appRoutes.values.contains("coredevice"))
         if capabilities["touch"] == false, mayEnhance, method == .screen || method == .open { break }
@@ -246,8 +225,6 @@ final class IOSPhoneRunner {
         if failure.code == "ERR_PHONE_STOP_UNCONFIRMED" || core.isFaulted {
           return .failure(Self.coreStopUnconfirmed)
         }
-        // Preparing transport is the ONLY automatic fallback point. A screen
-        // sharing start or any input is never retried on another backend.
         guard !mustCore, !failure.mayHaveActed, core.maySwitchBackend,
           link.xctestEnabled, !link.appRoutes.values.contains("coredevice"),
           !requiresObservation else {
@@ -257,8 +234,6 @@ final class IOSPhoneRunner {
     }
     guard live(), consent.isGranted else { return .failure(IOSPhoneSelfRunnerError.cancelled.message) }
     guard link.xctestEnabled else { return .failure("XCTest 增强已关闭，没有启动或调用运行器。") }
-    // A fresh, unknown route is not guessed. The XCTest server also checks the
-    // exact live bundle ID against these rules before every observed input.
     if explicitApp == nil, link.appRoutes.values.contains("coredevice"), lastRoute != .xctest {
       return .failure("当前应用身份未核实，不能保证遵守 CoreDevice 专用规则；请先用 CoreDevice，或按准确包名打开目标。")
     }
@@ -280,8 +255,6 @@ final class IOSPhoneRunner {
       switch prepared {
       case .success(let ready): endpoint = ready
       case .failure(let error):
-        // A terminal owner can already have launched a test process. Confirmed
-        // teardown is not proof that bootstrap was free of side effects.
         return .failure(error.message + "\n不会在这次失败后自动转向 Mac 运行器；请核对运行器状态后由用户重新发起。")
       }
     }
@@ -291,8 +264,6 @@ final class IOSPhoneRunner {
     progress(.executing)
     if let returnTarget {
       guard live(), consent.isGranted else { return .failure(IOSPhoneSelfRunnerError.cancelled.message) }
-      // PiP can make XCTest's controller state look foreground. Request the
-      // actual scene activation instead of relying only on activate()'s state shortcut.
       _ = IOSPhoneCoreActions.requestForeground(returnTarget)
       #if DSH_PHONE_SELF_RUNNER_DIAGNOSTICS
       IOSPhoneSelfRunner.diagnostic("target return begin")
@@ -321,8 +292,6 @@ final class IOSPhoneRunner {
       guard !checked.isError, live(), consent.isGranted else {
         return .failure("批准后未能重新核对 XCTest 屏幕，未派发该动作；请重新 screen。")
       }
-      // key accepts an omitted screen in the public API, but the actual RPC
-      // must carry the exact observation validated in this invocation.
       if method == .key { arguments["screen"] = screen }
       lastXCTestScreen = nil
     }
@@ -340,9 +309,6 @@ final class IOSPhoneRunner {
     return outcome
   }
 
-  /// The short route-selection wait never creates a fault. A native or local
-  /// cleanup fault already blocks switching, so fail before sleeping and on
-  /// every iteration rather than spending another twelve seconds on it.
   static func stopCoreForXCTest(_ core: IOSPhoneCoreDevice, ownerID: String,
                                current: () -> Bool) async -> Result<Void, IOSPhoneCoreFailure> {
     guard !Task.isCancelled, current() else { return .failure(.init(code: "ERR_PHONE_CANCELLED")) }
@@ -372,10 +338,6 @@ final class IOSPhoneRunner {
   private func call(_ endpoint: Endpoint, request: IOSPhoneRequest, current: @escaping () -> Bool,
                     method: String? = nil, parameters: [String: Any]? = nil) async -> IOSPhoneOutcome {
     let operation = method ?? request.action.method ?? ""
-    // Open/activate establish the target and can start from our foreground.
-    // Other screen/input RPCs require this controller to be in the background. The open result
-    // reaches its caller only after run() verifies that background transition.
-    // Internal activation stays outside the model tool catalog.
     let needsTarget = operation != "apps" && operation != "activate" && operation != "open"
     let permitted = { !Task.isCancelled && current() && self.consent.isGranted
       && IOSPhoneLink.shared.xctestEnabled && UIApplication.shared.isProtectedDataAvailable
@@ -389,8 +351,6 @@ final class IOSPhoneRunner {
       let controller = Bundle.main.bundleIdentifier, !controller.isEmpty,
       let arguments = parameters ?? (try? JSONSerialization.jsonObject(with: Data((request.action.params ?? "{}").utf8)) as? [String: Any])
     else { return .failure("参数无效。") }
-    // This envelope is native-owned; model parameters cannot select a backend,
-    // change the controlling app, or remove a user's CoreDevice-only route.
     let now = Date().timeIntervalSince1970 * 1000
     let deadline = min(request.expiresAt, now + min(110, consent.remainingSeconds) * 1000)
     guard deadline > now else { return .failure(IOSPhoneSelfRunnerError.cancelled.message) }
@@ -454,8 +414,6 @@ final class IOSPhoneRunner {
     }
   }
 
-  /// The user does something themselves, likely in another app, and comes back to say they did.
-  /// A notification is how they find out when PUA isn't in front. Tapping it only opens the app.
   private func handOver(_ request: IOSPhoneRequest) async -> IOSPhoneOutcome {
     let reason = request.action.text ?? ""
     if UIApplication.shared.applicationState != .active {
@@ -470,7 +428,6 @@ final class IOSPhoneRunner {
           request, title: "AI 请你接手", detail: "\(reason)\n\n可以先切到别的应用去做，做完回来点「继续」。",
           allow: "继续", deny: "停止", waitsForever: true)
         if finished { return .success("用户说做完了。先用 screen 看一下现在的屏幕。") }
-        // Leaving the app dismisses the sheet, which isn't an answer. Asked again on the way back.
         if UIApplication.shared.applicationState == .active { return .failure("用户选择停止。不要自动重试。") }
       }
       try? await Task.sleep(nanoseconds: 1_000_000_000)

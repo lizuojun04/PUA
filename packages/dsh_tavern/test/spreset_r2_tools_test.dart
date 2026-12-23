@@ -314,9 +314,6 @@ void main() {
       final before = await h.turn(active.events);
       final id = before.receiptIds.single;
       expect((await h.engine.readToolReceipt(id))!.status, 'prepared');
-      // A second real SQLite store performs its startup recovery while the
-      // controlled old host call is still pending. This is a recovery race,
-      // not a claim that the App cancellation Future reports later JS success.
       final recovered = ChatStore.fromDatabase(sqlite3.open('${h.root.path}/tavern.sqlite3'));
       try {
         expect(recovered.readToolReceipt(id)!.status, 'unresolved');

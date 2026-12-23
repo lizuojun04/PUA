@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 
 import io.github.ccch1mneyyy.dsh_app.phone.selfcheck.TargetContract.FrameStage
 
-/** The actual local report: fixed values only, no owner, input, tree, image or exception text. */
 internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
     enum class Profile(val wire: String) {
         PROBE_B("probe_b"), TARGET_C1("target_c1"), TARGET_C2("target_c2");
@@ -54,11 +53,9 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         val reason: Reason? = null,
         val durationMs: Long? = null,
     )
-    // The coordinator's short lock owns this model, including serialization.
     private val steps = Stage.entries.associateWith {
         if (profile == Profile.TARGET_C2 && it == Stage.OCR) Step(reason = Reason.NOT_INSTALLED) else Step()
     }.toMutableMap()
-    // Four fixed producer sampling points, each with independent MAIN-vector and global-focus results.
     private val mainSamples = arrayOfNulls<Pair<String?, String?>>(4)
 
     fun update(stage: Stage, state: State, observed: Boolean, reason: Reason? = null, durationMs: Long? = null) {
@@ -80,12 +77,10 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
                     observed && reason == Reason.MAIN_SAMPLES_UNCHANGED))
             if (!wrongMain && !finiteSamples) return
         } else if (!covered) return
-        // A later phase failure cannot erase an earlier actual frame in this same continuity run.
         val observedNow = observed || stage == Stage.CONTINUITY && steps[stage]?.observed == true
         steps[stage] = Step(state, observedNow, reason, durationMs?.coerceIn(0, Int.MAX_VALUE.toLong()))
     }
 
-    /** Exact echoes are checked before any fixed-target reply becomes a local fact. */
     private fun targetReply(
         expectedOwner: String, expectedRun: String, expectedNonce: String,
         owner: Any?, run: Any?, nonce: Any?, version: Any?, ok: Any?, error: Any?,
@@ -94,7 +89,6 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         version is Int && version == 1 && ok is Boolean &&
         !(ok && error != null)
 
-    /** A returned ID is permission for the coordinator's fixed local launch, never a caller's ID. */
     fun acceptTargetCreate(
         expectedOwner: String, expectedRun: String, expectedNonce: String,
         owner: Any?, run: Any?, nonce: Any?, version: Any?, ok: Any?, error: Any?,
@@ -113,7 +107,6 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         return if (ok == true) displayId as Int else null
     }
 
-    /** Lifecycle callbacks do not enter here: all three values come from the real target read. */
     fun acceptTargetRead(
         expectedOwner: String, expectedRun: String, expectedNonce: String,
         owner: Any?, run: Any?, nonce: Any?, version: Any?, ok: Any?, error: Any?,
@@ -139,7 +132,6 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         update(Stage.TREE, State.UNKNOWN, false, reason, durationMs)
     }
 
-    /** attempted is independent of a post-read verdict: unknown after send never means no input. */
     fun acceptTargetTap(
         expectedOwner: String, expectedRun: String, expectedNonce: String,
         owner: Any?, run: Any?, nonce: Any?, version: Any?, ok: Any?, error: Any?,
@@ -164,7 +156,6 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         return ok == true
     }
 
-    /** Fixed native text only; accepted survives a failed post-read or connection cleanup. */
     fun acceptTargetText(
         stage: Stage, expectedOwner: String, expectedRun: String, expectedNonce: String,
         owner: Any?, run: Any?, nonce: Any?, version: Any?, ok: Any?, error: Any?,
@@ -192,7 +183,6 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         return ok == true
     }
 
-    /** Each sample belongs to the coordinator's fixed loop; only its third verified continuation finishes it. */
     fun acceptTargetFrame(
         frame: FrameStage, expectedOwner: String, expectedRun: String, expectedNonce: String,
         owner: Any?, run: Any?, nonce: Any?, version: Any?, ok: Any?, error: Any?,
@@ -213,7 +203,6 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         return ok == true
     }
 
-    /** Called only after the shared physical receipt has independently been accepted. */
     fun acceptFinalMain(
         expectedOwner: String, expectedRun: String, expectedNonce: String,
         owner: Any? = null, run: Any? = null, nonce: Any? = null, version: Any? = null,
@@ -245,7 +234,6 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         }
     }
 
-    /** Validate the actual fixed begin reply before accepting any display or delivery PASS. */
     fun acceptProbe(
         expectedOwner: String, owner: Any?, version: Any?, ok: Any?, displayReady: Any?,
         injectOk: Any?, error: Any?, injectError: Any?, durationMs: Long,

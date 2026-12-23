@@ -3,8 +3,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
-/// An `hsl()` colour as the author's canvas strings carry it: hue in degrees,
-/// saturation and lightness in percent, each rounded to one decimal.
 class Hsl {
   const Hsl(this.h, this.s, this.l);
 
@@ -24,7 +22,6 @@ class Hsl {
   int get hashCode => Object.hash(h, s, l);
 }
 
-/// 0–255 channels of a colour.
 (double, double, double) rgbOf(Color c) => (c.r * 255, c.g * 255, c.b * 255);
 
 double _lin255(double v) {
@@ -32,7 +29,6 @@ double _lin255(double v) {
   return x <= 0.03928 ? x / 12.92 : math.pow((x + 0.055) / 1.055, 2.4).toDouble();
 }
 
-/// Relative luminance (WCAG), 0–1.
 double luminance(Color color) {
   final (r, g, b) = rgbOf(color);
   return 0.2126 * _lin255(r) + 0.7152 * _lin255(g) + 0.0722 * _lin255(b);
@@ -41,7 +37,6 @@ double luminance(Color color) {
 const darkInk = Color(0xFF1E1A33);
 const lightInk = Color(0xFFF7F5F2);
 
-/// Face ink for a body colour: dark ink, or light ink on a dark body.
 Color autoInk(Color color) => luminance(color) < 0.13 ? lightInk : darkInk;
 
 (double, double, double) _rgbToHsl(double r, double g, double b) {
@@ -82,9 +77,6 @@ Color autoInk(Color color) => luminance(color) < 0.13 ? lightInk : darkInk;
 double _clamp01(double v) => v < 0 ? 0 : (v > 1 ? 1 : v);
 double _round1(double v) => (v * 10).roundToDouble() / 10;
 
-/// A shade of a colour: `dl` moves the lightness (−1..1), `ds` the
-/// saturation. Darker shades get a touch more saturation so they stay rich
-/// instead of going grey, the way a painted surface falls into shadow.
 Hsl shade(Color color, double dl, [double ds = 0]) {
   final (r, g, b) = rgbOf(color);
   final (h, s, l) = _rgbToHsl(r, g, b);
@@ -95,11 +87,9 @@ Hsl shade(Color color, double dl, [double ds = 0]) {
   );
 }
 
-/// Interpolates the numbers of two hsl colours, as the author's `mixCss`.
 Hsl mixHsl(Hsl a, Hsl b, double t) =>
     Hsl(_round1(a.h + (b.h - a.h) * t), _round1(a.s + (b.s - a.s) * t), _round1(a.l + (b.l - a.l) * t));
 
-/* OKLab, for moving a colour along its own hue (Björn Ottosson's) */
 double _toLinear(double u) => u <= 0.04045 ? u / 12.92 : math.pow((u + 0.055) / 1.055, 2.4).toDouble();
 double _toSrgb(double u) => u <= 0.0031308 ? 12.92 * u : 1.055 * math.pow(u, 1 / 2.4) - 0.055;
 double _cbrt(double v) => v < 0 ? -math.pow(-v, 1 / 3).toDouble() : math.pow(v, 1 / 3).toDouble();
@@ -129,10 +119,6 @@ double _cbrt(double v) => v < 0 ? -math.pow(-v, 1 / 3).toDouble() : math.pow(v, 
 bool _inGamut((double, double, double) c) =>
     c.$1 >= -1e-4 && c.$1 <= 1 + 1e-4 && c.$2 >= -1e-4 && c.$2 <= 1 + 1e-4 && c.$3 >= -1e-4 && c.$3 <= 1 + 1e-4;
 
-/// A more vivid version of a colour, `t` 0–1: its chroma raised along its own
-/// hue (in OKLab) by up to half again. Where the screen cannot show that at the
-/// same lightness, the colour deepens a little — by at most 15% of its
-/// lightness — and the chroma stops at whatever the screen can show.
 Color richer(Color color, double t) {
   if (!(t > 0)) return color;
   final (r, g, b) = rgbOf(color);
@@ -154,7 +140,6 @@ Color richer(Color color, double t) {
         hi = mid;
       }
     }
-    /* deeper only for what it gains: each step must buy real chroma */
     if (lo > bestC + 0.004 * k) {
       bestC = lo;
       best = _fromOklab(lk, ua * lo, ub * lo);
@@ -166,8 +151,6 @@ Color richer(Color color, double t) {
   return Color.fromARGB(255, ch(best.$1), ch(best.$2), ch(best.$3));
 }
 
-/// The body colour the author's component derives from a picked colour, its
-/// brightness and saturation: a shade, then [richer] past saturation 1.5.
 Color bodyColor(Color picked, {double brightness = 1, double saturation = 1.5}) {
   final vivid = saturation.clamp(1.5, 2.5) - 1.5;
   final base = brightness == 1 && saturation == 1

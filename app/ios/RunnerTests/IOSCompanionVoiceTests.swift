@@ -27,12 +27,6 @@ private final class CompanionTestAudioBackend: IOSAudioSessionBackend {
   }
 }
 
-/// The production engine and audio lease, with recording output/session
-/// adapters. Utterances are real AVSpeechUtterance objects, never spoken by
-/// these adapters. Two loader tests construct a player from synthetic bytes but
-/// never call play. These tests cannot establish audible speech, OS activation,
-/// microphone-dialog absence, interruption timing, codec coverage or PiP
-/// coexistence on a device. Apple execution is a separate acceptance gate.
 @MainActor
 final class IOSCompanionVoiceTests: XCTestCase {
   private enum Failure: Error { case synthetic }
@@ -152,7 +146,7 @@ final class IOSCompanionVoiceTests: XCTestCase {
 
   func testInvalidArgumentsDoNotFlushAcceptedSpeechOrTouchAudio() {
     let f = Fixture(); defer { f.engine.dispose() }
-    XCTAssertFalse(f.say("v0")) // ready has not selected a voice.
+    XCTAssertFalse(f.say("v0"))
     f.ready(); XCTAssertTrue(f.say("v1"))
     let initialStops = f.speech.stops
     let invalid: [[String: Any]] = [
@@ -194,7 +188,7 @@ final class IOSCompanionVoiceTests: XCTestCase {
     XCTAssertFalse(f.speech.made[0].utterance === f.speech.made[1].utterance)
     f.speech.send(0, .start); f.speech.send(0, .done)
     XCTAssertEqual(f.speech.submitted.map(\.speechString), ["first", "second"])
-    f.speech.send(0, .cancelled) // Already completed; cannot terminate v2.
+    f.speech.send(0, .cancelled)
     f.speech.send(1, .start); f.speech.send(1, .done); f.speech.send(1, .done)
     XCTAssertEqual(f.events.map(\.type), ["start", "done", "start", "done"])
     XCTAssertEqual(f.session.activations, [true, false])
@@ -247,7 +241,7 @@ final class IOSCompanionVoiceTests: XCTestCase {
     XCTAssertTrue(f.terminals("v3").isEmpty)
     XCTAssertEqual(f.speech.submitted.count, 2)
     f.speech.send(1, .done)
-    XCTAssertEqual(f.session.activations, [true]) // Clip still owns our shared use.
+    XCTAssertEqual(f.session.activations, [true])
     clip.end()
     XCTAssertEqual(f.session.activations, [true, false])
   }
@@ -417,14 +411,14 @@ final class IOSCompanionVoiceTests: XCTestCase {
   func testForwardUTF16ProgressExtendsSpeechStallDeadlineButRepeatedOrBackwardRangesDoNot() {
     let f = Fixture(); defer { f.engine.dispose() }
     f.ready(); XCTAssertTrue(f.say("voice", "abcd"))
-    f.time = 101; f.speech.send(0, .start) // deadline 401
-    f.time = 390; f.speech.send(0, .range(NSRange(location: 0, length: 1))) // deadline 690
-    f.time = 450; f.engine.poll() // Cross the old deadline while real progress keeps it live.
+    f.time = 101; f.speech.send(0, .start)
+    f.time = 390; f.speech.send(0, .range(NSRange(location: 0, length: 1)))
+    f.time = 450; f.engine.poll()
     XCTAssertTrue(f.terminals("voice").isEmpty)
-    f.time = 680; f.speech.send(0, .range(NSRange(location: 1, length: 1))) // deadline 980
-    f.time = 700; f.speech.send(0, .range(NSRange(location: 1, length: 1))) // repeat
-    f.time = 970; f.speech.send(0, .range(NSRange(location: 0, length: 1))) // backward
-    f.speech.send(0, .start) // duplicate start is not progress either.
+    f.time = 680; f.speech.send(0, .range(NSRange(location: 1, length: 1)))
+    f.time = 700; f.speech.send(0, .range(NSRange(location: 1, length: 1)))
+    f.time = 970; f.speech.send(0, .range(NSRange(location: 0, length: 1)))
+    f.speech.send(0, .start)
     f.time = 980; f.engine.poll()
     XCTAssertEqual(f.terminals("voice").map(\.type), ["error"])
     XCTAssertEqual(f.terminals("voice").first?.code, "timeout")
@@ -453,7 +447,7 @@ final class IOSCompanionVoiceTests: XCTestCase {
       f.ready(); XCTAssertFalse(f.say("voice"))
       f.play("clip")
       XCTAssertEqual(f.answers.last?.1, false)
-      XCTAssertTrue(f.loader.requests.isEmpty) // Admission precedes even decoder construction.
+      XCTAssertTrue(f.loader.requests.isEmpty)
       XCTAssertEqual(f.session.configuration, configuration)
       XCTAssertTrue(f.session.configurations.isEmpty)
       XCTAssertTrue(f.session.activations.isEmpty)
@@ -470,7 +464,7 @@ final class IOSCompanionVoiceTests: XCTestCase {
       mode: .spokenAudio, options: .duckOthers)
     f.engine.poll()
     XCTAssertEqual(f.terminals("voice").map(\.type), ["stopped"])
-    XCTAssertEqual(f.session.activations, [true]) // Never deactivate the newer media owner.
+    XCTAssertEqual(f.session.activations, [true])
     XCTAssertEqual(f.session.configurations, [.sharedOutput])
     XCTAssertEqual(f.session.configuration.mode, .spokenAudio)
   }
@@ -679,7 +673,7 @@ final class IOSCompanionVoiceTests: XCTestCase {
   func testResetWithoutAnyLeaseRequiresExplicitEntryRecoveryBeforeAutomaticWork() {
     let f = Fixture(); defer { f.engine.dispose() }
     f.coordinator.mediaServicesReset()
-    f.ready() // Capability/voice readiness never clears the audio reset gate.
+    f.ready()
     XCTAssertFalse(f.say("before"))
     f.play("beforeClip")
     f.coordinator.retry(userInitiated: false)
@@ -688,8 +682,6 @@ final class IOSCompanionVoiceTests: XCTestCase {
     XCTAssertTrue(f.loader.requests.isEmpty)
     XCTAssertTrue(f.session.activations.isEmpty)
     XCTAssertEqual(f.coordinator.blocker(for: .companion), .userActionRequired)
-    // This models the policy used after valid native Voice/Media entry guards.
-    // It is not a Flutter permission-flow or physical-user-tap test.
     f.coordinator.retry(userInitiated: true)
     XCTAssertTrue(f.say("newEntry"))
     XCTAssertEqual(f.speech.submitted.count, 1)
@@ -719,7 +711,7 @@ final class IOSCompanionVoiceTests: XCTestCase {
     let recording = IOSAudioSessionLease(role: .recording, coordinator: f.coordinator)
     try recording.acquire(); recording.release()
     let activations = f.session.activations
-    let old = Clip(); f.loader.finish(0, old) // No engine.poll() was needed.
+    let old = Clip(); f.loader.finish(0, old)
     XCTAssertEqual(f.answers.map { $0.1 }, [false])
     XCTAssertEqual(old.plays, 0)
     XCTAssertEqual(old.stops, 1)
@@ -855,7 +847,7 @@ final class IOSCompanionVoiceTests: XCTestCase {
       } else { XCTFail("cancelled synthetic read must fail") }
       returned.fulfill()
     }
-    cancel.cancel() // Logical cancellation does not release the physical slot.
+    cancel.cancel()
     var busyAnswers = 0
     replacement.load(id: "v1", path: file.path, cancellation: IOSCompanionVoiceCancellation()) { result in
       busyAnswers += 1
@@ -879,7 +871,6 @@ final class IOSCompanionVoiceTests: XCTestCase {
   func testProductionLoaderConstructsSyntheticPCMWithoutPlayingIt() async throws {
     let root = try cache(); defer { try? FileManager.default.removeItem(at: root) }
     let file = root.appendingPathComponent("companion-voice-v1.wav")
-    // 50 ms of silent 16 kHz mono PCM16, generated here, never played.
     let samples = 800, count = samples * 2
     var bytes = Data()
     func tag(_ value: String) { bytes.append(contentsOf: value.utf8) }

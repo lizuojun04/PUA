@@ -1,17 +1,3 @@
-// GitHub's OAuth device flow, how authors sign in to the Creative Workshop:
-// the App needs neither a client secret nor a redirect back into itself.
-//
-//   requestCode()  POST github.com/login/device/code → a short code the person
-//                  types at github.com/login/device
-//   pollToken()    POST github.com/login/oauth/access_token, every `interval`,
-//                  until they approve, decline, or the code expires
-//   user()         GET api.github.com/user → the account's id and login
-//
-// The workshop asks for no scope, so its token can only read the public
-// profile, which is all the Worker checks; the pull request account asks for
-// `repo` (state/pull_request/). Both hosts go through the workshop's no-redirect
-// transport, one per origin, and no token appears in an error or toString.
-
 import 'dart:convert';
 
 import 'workshop_client.dart' show workshopResponseJson, workshopTransportError;
@@ -25,7 +11,6 @@ final _token = RegExp(r'^[A-Za-z0-9_]{1,255}$');
 class GitHubDeviceCode {
   const GitHubDeviceCode({required this.deviceCode, required this.userCode,
     required this.verificationUri, required this.expiresIn, required this.interval});
-  /// Whoever holds this and the public client id can collect the token.
   final String deviceCode;
   final String userCode;
   final Uri verificationUri;
@@ -39,7 +24,6 @@ enum GitHubPollStatus { pending, slowDown, expired, denied, token }
 class GitHubTokenPoll {
   const GitHubTokenPoll._(this.status, [this.token]);
   final GitHubPollStatus status;
-  /// Set only for [GitHubPollStatus.token].
   final String? token;
   @override
   String toString() => 'GitHubTokenPoll(${status.name})';
@@ -111,12 +95,6 @@ class GitHubDeviceFlow {
     }
   }
 
-  /// Checks whether the authenticated user has starred [ownerRepo] (`owner/repo`).
-  ///
-  /// GitHub answers `204 No Content` when starred and `404 Not Found` when not;
-  /// even a zero-scope (`scope: ""`) OAuth token can read public star status.
-  /// When `204` confirms the star, a best-effort single-page read with
-  /// `application/vnd.github.star+json` extracts the exact `starred_at` instant.
   Future<({bool starred, int? starredAtMs})> checkRepoStarred(String token, String ownerRepo) async {
     try {
       final response = await _api.request(
@@ -173,8 +151,6 @@ class GitHubDeviceFlow {
     }
   }
 
-  /// OAuth answers its errors in a JSON body, with 200 from GitHub and 400 per
-  /// RFC 8628; anything else (a redirect, an outage page) is not an answer.
   Future<Map<String, Object?>> _form(String path, Map<String, String> fields) async {
     try {
       final response = await _web.request('POST', githubWebOrigin.resolve(path), headers: {

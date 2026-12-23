@@ -10,7 +10,6 @@ import android.os.Looper
 import android.os.SystemClock
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 
-/** One asynchronous UI coordinator for native SafetyGate and structured engine requests. */
 class PhonePrompts(
     private val app: Context,
     private val tasks: PhoneTasks,
@@ -51,9 +50,6 @@ class PhonePrompts(
         ticket.onFinished {
             onMain {
                 val result = ticket.finalResult()
-                // OPEN is a choice plus a navigation attempt, not proof of OS visibility.
-                // Dispatch the exact route before replying: Dart may immediately cancel
-                // its completed request in finally, and that must not erase a valid OPEN.
                 if (result.outcome == PromptOutcome.OPEN) reopen(request.sessionId, request.host)
                 reply(result.toMap())
             }
@@ -74,14 +70,12 @@ class PhonePrompts(
         val taskOwner = request.owner ?: task.activeOwner() ?: return Decision.STOP
         if (!task.isCurrent(taskOwner)) return Decision.STOP
         val shown = request.copy(sentence = labelled(sessionId, request.sentence))
-        // A plan grant must show every package it will approve, including after the session label.
         val text = if (shown.appPackages.isEmpty()) shown.sentence.take(4096) else shown.sentence
         val ticket = arbiter.begin(null, task,
             PromptContent(PromptKind.NATIVE_CONFIRM, text, shown, sessionId = sessionId), request.timeoutMs.coerceIn(1, 120_000),
             { enabled() && !locked() && task.isCurrent(taskOwner) }) ?: return Decision.UNAVAILABLE
         schedule(ticket)
         val result = ticket.await()
-        // Revocation/lock is not a user STOP. Reuse the worker interruption path.
         if (result.outcome == PromptOutcome.STOPPED && result.reason != null) throw InterruptedException()
         return when (result.outcome) {
             PromptOutcome.ALLOW_ONCE -> Decision.ALLOW_ONCE
@@ -116,7 +110,6 @@ class PhonePrompts(
             timeoutMs.coerceIn(1, 600_000), { enabled() && !locked() && task.isCurrent(taskOwner) }) ?: return HandoffResult.UNAVAILABLE
         schedule(ticket)
         val result = ticket.await()
-        // Revocation/lock is not a user STOP. Reuse the worker interruption path.
         if (result.outcome == PromptOutcome.STOPPED && result.reason != null) throw InterruptedException()
         return when (result.outcome) {
             PromptOutcome.CONTINUE -> { onUserIntervened(taskOwner); HandoffResult.CONTINUE }
@@ -127,11 +120,9 @@ class PhonePrompts(
         }
     }
 
-    /** A chat's id says which conversation asks; her `companion:` run id is no chat and means nothing to the person. */
     private fun labelled(sessionId: String?, text: String) =
         if (sessionId == null || sessionId.startsWith("companion:")) text else "[$sessionId]\n$text"
 
-    /** One UI arbiter, but every native ticket retains its own task and conversation. */
     fun scoped(task: PhoneTasks, sessionId: String?, enabled: () -> Boolean = this.enabled): UserGate = object : UserGate {
         override fun confirm(request: ConfirmRequest): Decision = confirmFor(task, sessionId, request, enabled)
         override fun handoff(reason: String, timeoutMs: Long): HandoffResult =
@@ -166,7 +157,6 @@ class PhonePrompts(
         onMain {
             var accepted = false
             ifCurrent { accepted = true }
-            // A ticket, not a reusable task reference; callbacks/UI run outside the task lock.
             if (accepted) captured?.stop()
         }
     }
@@ -231,7 +221,6 @@ class PhonePrompts(
         ticket.onFinished { main.removeCallbacks(wait) }
     }
 
-    /** Activity PendingIntent, not a receiver/service launching an Activity on a notification tap. */
     fun handleOpenIntent(intent: Intent): Boolean {
         if (intent.action != ACTION_OPEN) return false
         val nonce = intent.getStringExtra(EXTRA_NONCE) ?: return true

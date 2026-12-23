@@ -1,5 +1,3 @@
-/* Apple resolver configuration; no claim of system split-DNS equivalence.
- * API source: Apple OSS libresolv/resolv.h. Apple SDK execution unverified. */
 #include "guest_dns.h"
 #include "kernel/fs.h"
 #include "kernel/errno.h"
@@ -33,7 +31,6 @@ int dsh_dns_format(const char *const *servers, size_t count, char *out, size_t c
 
 #if defined(__APPLE__) || defined(DSH_GUEST_DNS_TEST)
 #ifdef DSH_GUEST_DNS_TEST
-/* Defined only by the separate test fixture; absent from production builds. */
 extern int dsh_dns_test_config(char *out, size_t capacity);
 #define host_config dsh_dns_test_config
 #else
@@ -53,8 +50,6 @@ static int host_config(char *out, size_t capacity) {
     else if (family == AF_INET6 && ntohs(addresses[i].sin6.sin6_port) == 53 &&
              addresses[i].sin6.sin6_scope_id == 0)
       bytes = &addresses[i].sin6.sin6_addr;
-    // Scoped IPv6 and non-standard ports cannot be faithfully represented by
-    // this guest resolv.conf. Never substitute a guessed/public DNS server.
     if (bytes && inet_ntop(family, bytes, text[used], sizeof text[used])) {
       servers[used] = text[used];
       ++used;
@@ -78,12 +73,7 @@ static int root_path_only(const char *path) {
 static int write_config(const char *config) {
   const char *target = "/etc/resolv.conf";
   char pending[80];
-  // Serialized by the backend gate. Restarted processes begin at zero and
-  // skip existing names; neither pid uniqueness nor cleanup of old files is
-  // required for ordinary crash recovery.
   static uint64_t sequence;
-  // No guest threads run here. Reject both the parent and terminal symlinks,
-  // mount redirection and non-regular targets before any write/create.
   struct statbuf st;
   if (generic_statat(AT_PWD, "/etc", &st, false) < 0 || !S_ISDIR(st.mode)) return EPERM;
   if (root_path_only("/etc") || root_path_only(target)) return EPERM;
@@ -100,7 +90,7 @@ static int write_config(const char *config) {
     if (PTR_ERR(fd) != _EEXIST) return EIO;
     fd = NULL;
   }
-  if (!fd) return EEXIST; // Bounded work; old/unknown entries stay untouched.
+  if (!fd) return EEXIST;
   int error = 0;
   if (fd->mount != current->fs->root->mount || fd->mount->fs != &fakefs || !S_ISREG(fd->type)) error = EPERM;
   size_t length = strlen(config), written = 0;
@@ -122,14 +112,11 @@ int dsh_dns_sync(void) {
   char config[1024];
   int e = host_config(config, sizeof config);
   if (e == EHOSTUNREACH) {
-    // Preserve offline execution, but never retain a previous network's DNS.
-    // This is configuration only: no network-ready capability is reported.
     strcpy(config, "# No usable system DNS servers; name resolution is unavailable.\n");
     e = 0;
   }
   return e ? e : write_config(config);
 #else
-  // Linux is a portability/verification target; it has no Apple resolver API.
   return 0;
 #endif
 }

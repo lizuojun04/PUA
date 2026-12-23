@@ -1,18 +1,3 @@
-/// 伙伴小屋's state on the Host, through the pua bridge
-/// (runtime/bridge/pua-bridge/lib/companion/, contract in
-/// docs/design/companion.md):
-///
-/// * `GET  /pua/v1/companion`: identity, versions and her state now;
-/// * `POST /pua/v1/companion/events`: `visit` / `pet` / `snack` / `play` /
-///   `rest`, with the store id and revision as read;
-/// * `GET  /pua/v1/companion/memories`, `POST .../memories` (add or replace
-///   one, by a client-made id), `POST .../memories/delete`, `.../clear`.
-///
-/// Writes carry `storeId` + `expectedRevision`; a 409 means someone else wrote
-/// first: read again, never replay with the new revision. HTTP carriers reach
-/// the bridge; screen lines also have a typed RPC branch for relay carriers.
-/// A 404 without a code means an older bridge. Bridge refusals throw
-/// [DshRemoteException] `companion/<code>`.
 library;
 
 import 'carrier.dart';
@@ -27,7 +12,6 @@ import 'session_api.dart';
 
 const dshGoCompanionPath = '/pua/v1/companion';
 
-/// Her state as the Host projects it at [asOf].
 class CompanionVitals {
   const CompanionVitals({
     required this.valence,
@@ -55,16 +39,12 @@ class CompanionVitals {
     );
   }
 
-  /// 0–1: how pleased she is right now (rule variable, not a measurement).
   final double valence;
 
-  /// 0–1: how lively.
   final double energy;
 
-  /// 0–1: how well she knows the person; never decays with absence.
   final double closeness;
 
-  /// `idle` / `snack` / `play` / `rest`; unknown names read as idle.
   final String activity;
   final DateTime? activityUntil;
   final DateTime? lastVisitAt;
@@ -105,11 +85,8 @@ class CompanionSnapshot {
   final int memoryRevision;
   final CompanionVitals vitals;
 
-  /// The Host's clock when it projected [vitals].
   final DateTime? asOf;
 
-  /// How long her current activity has left, on the Host's own clock (never
-  /// the phone's: the two can disagree).
   Duration get activityLeft {
     final until = vitals.activityUntil;
     final now = asOf;
@@ -118,14 +95,11 @@ class CompanionSnapshot {
     return left.isNegative ? Duration.zero : left;
   }
 
-  /// The Host keeps confirmed memories.
   final bool memories;
 
-  /// The Host puts them in front of her by itself (not yet: false).
   final bool automaticRecall;
 }
 
-/// Provenance supplied by the confirming UI, not proof of user approval.
 class CompanionMemorySource {
   const CompanionMemorySource({this.kind = 'manual', this.sessionId, this.messageId});
 
@@ -148,7 +122,6 @@ class CompanionMemorySource {
   };
 }
 
-/// One thing she remembers, as the person confirmed it.
 class CompanionMemory {
   const CompanionMemory({
     required this.id,
@@ -183,7 +156,6 @@ class CompanionMemory {
   final String id;
   final String text;
 
-  /// `fact` / `preference` / `episode`.
   final String kind;
   final List<String> keywords;
   final bool pinned;
@@ -192,7 +164,6 @@ class CompanionMemory {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
-  /// What a write sends: the server owns the timestamps.
   Map<String, Object?> toWrite() => {
     'id': id,
     'kind': kind,
@@ -224,7 +195,6 @@ class CompanionMemories {
   final List<CompanionMemory> memories;
 }
 
-/// A complete v1 read that can be used to migrate, unlike the tolerant UI DTO.
 class CompanionMigrationSnapshot extends CompanionMemories {
   const CompanionMigrationSnapshot._({
     required super.storeId,
@@ -275,7 +245,6 @@ class CompanionMigrationSnapshot extends CompanionMemories {
     );
   }
 
-  /// Advance only from the acknowledgement for our own conditional deletion.
   CompanionMigrationSnapshot afterDeletion(String id, Object? value) {
     final map = asMap(value);
     final deleted = map?['deleted'];
@@ -377,8 +346,6 @@ DateTime? _time(Object? value) {
   return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
 }
 
-/// The bridge's process identity and this session's setting revision. Clear
-/// locally acknowledged settings whenever instanceId changes or on reconnect.
 class CompanionPromptCapability {
   const CompanionPromptCapability({
     required this.instanceId,
@@ -398,30 +365,18 @@ class CompanionPromptCapability {
   final int profileRevision;
   final bool? profileAccepted;
 
-  /// Older prompt-context hosts omit this field and use query sidecars.
-  /// `automatic` means C902 is the sole memory provider for this target;
-  /// it is not a claim that a recall binding is still ready.
   final String memoryMode;
 
-  /// Host-owned memory generation, when advertised. Clients may suppress an
-  /// unnecessary query but cannot grant or restore memory using this value.
   final int? memoryEpoch;
 
-  /// The runtime can attach the phone's already selected block to this
-  /// request without writing it into the Session or system projections.
   final bool phoneMemory;
 
-  /// v3 preserves the phone's selected layers and source labels, and supports deviceContext.
   final int phoneMemoryVersion;
 
-  /// This bridge accepts a shared page in the matching request-only sidecar.
   final bool selectedPage;
 
-  /// This bridge takes the hive tools of the phone and what she heard of her rooms.
   final bool hive;
 
-  /// Owner-only observations for marked ordinary chat calls. This is not
-  /// complete billing coverage for background, compaction, or other agents.
   final bool chatUsage;
 
   static CompanionPromptCapability? fromJson(Object? value) {
@@ -469,10 +424,6 @@ class CompanionPromptCapability {
   }
 }
 
-/// Ownership captured when a synchronized session/follow subscription accepts
-/// events, before any asynchronous UI delivery. Never construct a new scope to
-/// label a late event from an old subscription. [sessionScope] is the App's
-/// actual target/watch identity, replaced on mode/target changes (also A→B→A).
 final class CompanionPromptScope {
   const CompanionPromptScope({
     required this.client,
@@ -504,11 +455,6 @@ final class CompanionPromptScope {
       sessionId == other.sessionId;
 }
 
-/// Matches one prepared event snapshot to the Host's durable human commit.
-/// This does not subscribe, send, or consume anything. Supply events from the
-/// synchronized session/follow log (or its validated snapshot), not inbox or
-/// optimistic UI messages. POST ACK and prompt/chat.send success only mean
-/// preparation/acceptance and cannot call this path as a commit.
 final class CompanionPromptCommit {
   CompanionPromptCommit({required this.scope, required this.requestId, required Iterable<String> eventIds})
     : eventIds = List.unmodifiable(eventIds) {
@@ -526,10 +472,6 @@ final class CompanionPromptCommit {
   final String requestId;
   final List<String> eventIds;
 
-  /// [from] belongs to the original event callback; [current] is the current
-  /// selected target. A typed user/message alone carries no session identity,
-  /// so both ownership proofs are required. The caller already established
-  /// that this is an actual durable event, not a locally fabricated DTO.
   List<String> committedEventIds(
     DshEvent event, {
     required CompanionPromptScope from,
@@ -546,8 +488,6 @@ final class CompanionPromptCommit {
         event.requestId != requestId) {
       return const [];
     }
-    // Queue edits legitimately change text while preserving rpcId and the
-    // physical-event snapshot. Text comparison would discard that receipt.
     return eventIds;
   }
 }
@@ -558,8 +498,6 @@ bool _promptIdentity(String value) =>
 extension CompanionApi on DshClient {
   DshConnection get _bridge => (carrier as DshHttpCarrier).connection;
 
-  /// Null only for a carrier/old bridge without this route. Authentication,
-  /// invalid sessions, malformed success and network failures are not fallback.
   Future<CompanionPromptCapability?> companionPromptCapability(String sessionId) async {
     if (!canReachDshGo) return null;
     const path = '$dshGoCompanionPath/prompt-context';
@@ -570,11 +508,6 @@ extension CompanionApi on DshClient {
     return _promptCapability(path, response, sessionId);
   }
 
-  /// Keep an already spoken screen line in its bound conversation, without
-  /// another model request. Only a pre-admission schema refusal permits sending
-  /// the original five fields to an older bridge. [canRetry] rechecks that
-  /// the caller still owns this delivery after the refusal arrives. [retryText]
-  /// can supply corrected words, or null when the original has left history.
   Future<void> appendCompanionScreenLine({
     required String sessionId,
     required String id,
@@ -607,8 +540,6 @@ extension CompanionApi on DshClient {
       return true;
     }
     if (!canReachDshGo) {
-      // No ordinary prompt fields: an older codec must reject this branch
-      // before it could admit a user message or start a model turn.
       Future<Object?> append() => rpc.call('session/prompt', {
         'request': {'kind': 'companion-screen-line', ...line},
       }, const Duration(seconds: 8));
@@ -628,7 +559,6 @@ extension CompanionApi on DshClient {
     var response = await _bridge.postJson(path, line, timeout: const Duration(seconds: 8));
     if (line.containsKey('saw') && response.statusCode == 400 && response.contentType == 'application/json' &&
         _codeOf(response) == 'companion/invalid-request' && prepareRetry()) {
-      // The old bridge rejects unknown fields before it resolves the Agent or admits the line.
       response = await _bridge.postJson(path, line, timeout: const Duration(seconds: 8));
     }
     if (response.statusCode != 200 && response.statusCode != 202) throw companionHttpError(path, response);
@@ -637,9 +567,6 @@ extension CompanionApi on DshClient {
     }
   }
 
-  /// Bind a clean room to the phone archive before it can receive screen lines.
-  /// No user request, context lease or usage receipt is prepared. False means
-  /// an older bridge/engine or relay; other failures throw for caller policy.
   Future<bool> bindCompanionPhoneMemory({
     required String sessionId,
     required String archiveId,
@@ -653,14 +580,6 @@ extension CompanionApi on DshClient {
     historyAfterSeq: historyAfterSeq,
   );
 
-  /// Explicitly adopt an existing full-mode companion session into the phone
-  /// archive so it can continue receiving phone memory across restarts. When
-  /// [ifUnowned] is true, the bridge refuses to overwrite an existing different
-  /// phone ownership (used for automatic pre-1.7.0 legacy adoption). When
-  /// [ifOwned] is true, it only moves a session this archive already holds at
-  /// the same history cutoff to a newer control revision; an older bridge
-  /// refuses the field (400). False means an older bridge/engine or relay;
-  /// other failures throw for caller policy.
   Future<bool> rebindCompanionPhoneMemory({
     required String sessionId,
     required String archiveId,
@@ -710,9 +629,6 @@ extension CompanionApi on DshClient {
     return true;
   }
 
-  /// Restore a replaced companion session without changing the Host default.
-  /// An old bridge or relay can already have the desired default. If it does
-  /// not, keep the requested model for a later retry on an upgraded host.
   Future<void> restoreCompanionSessionModel(String sessionId, ModelSelection model) async {
     bool same(ModelSelection? selected) =>
         selected?.provider == model.provider &&
@@ -736,10 +652,6 @@ extension CompanionApi on DshClient {
     throw const DshRemoteException('companion/model-restore-unavailable', 'Select the previous model on this host');
   }
 
-  /// Send the pure App plan's update, then prompt with the SAME requestId.
-  /// Retry an uncertain HTTP outcome with identical bytes/id; never a new id.
-  /// The acknowledgement prepares context; it is not a human user/message
-  /// commit and must not consume the App's local event snapshot.
   Future<CompanionPromptCapability> prepareCompanionPromptContext(Map<String, Object?> update) async {
     if (!canReachDshGo) throw const DshProtocolException('Companion context needs an HTTP bridge');
     const path = '$dshGoCompanionPath/prompt-context';
@@ -760,8 +672,6 @@ extension CompanionApi on DshClient {
     return value;
   }
 
-  /// `GET /pua/v1/companion`. Null when this Host can't keep her state:
-  /// the relay, or a bridge without these routes.
   Future<CompanionSnapshot?> companionSnapshot({Duration timeout = const Duration(seconds: 8)}) async {
     if (!canReachDshGo) return null;
     final response = await _bridge.get(dshGoCompanionPath, timeout: timeout);
@@ -769,7 +679,6 @@ extension CompanionApi on DshClient {
     return _snapshot(dshGoCompanionPath, response);
   }
 
-  /// `POST /pua/v1/companion/events`.
   Future<CompanionSnapshot> companionEvent(
     CompanionSnapshot read,
     String type, {
@@ -810,7 +719,6 @@ extension CompanionApi on DshClient {
     return read.afterDeletion(id, tryDecodeJson(response.text));
   }
 
-  /// Adds [memory], or replaces the one with its id. Returns the new revision.
   Future<int> saveCompanionMemory(String storeId, int revision, CompanionMemory memory) async {
     const path = '$dshGoCompanionPath/memories';
     final response = await _bridge.postJson(path, {
@@ -862,7 +770,6 @@ extension CompanionApi on DshClient {
 
 String? _codeOf(DshHttpResponse response) => asString(asMap(asMap(tryDecodeJson(response.text))?['error'])?['code']);
 
-/// A refusal as its `companion/<code>` (`companion/http-<status>` without one).
 DshRemoteException companionHttpError(String path, DshHttpResponse response) {
   final error = asMap(asMap(tryDecodeJson(response.text))?['error']);
   final code = asString(error?['code']);

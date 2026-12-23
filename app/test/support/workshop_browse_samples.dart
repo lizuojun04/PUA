@@ -61,8 +61,6 @@ Future<WorkshopCatalogState> browseFilteredByName() => _browseLoaded(query: ' EV
 Future<WorkshopCatalogState> browseFilteredByAuthor() => _browseLoaded(query: '阿澄');
 Future<WorkshopCatalogState> browseNoSearchResults() => _browseLoaded(query: '不存在的角色名');
 
-/// Fresh disabled projections omit companion entries, rather than showing an
-/// imaginary disabled companion entry that the current Worker never publishes.
 Future<WorkshopCatalogState> browseCompanionDisabled() => _browseLoaded(
   entries: _textEntries().where((entry) => entry.metadata.kind == 'pet').toList(),
   companion: false, kind: WorkshopKindFilter.theme);
@@ -139,7 +137,6 @@ Future<WorkshopCatalogState> browseUnconfigured() async {
   } finally { harness.dispose(); }
 }
 
-/// The item comes from the production family provider, never from visibleItems.
 class WorkshopDetailSample {
   const WorkshopDetailSample({required this.catalog, required this.identity, this.item});
   final WorkshopCatalogState catalog;
@@ -174,7 +171,6 @@ Future<WorkshopDetailSample> detailVersionRewritten() => _detail(
 Future<WorkshopDetailSample> detailOtherOriginIsNotCurrentInstall() => _detail(
   installed: [workshopSampleInstalled(origin: otherStateOrigin)]);
 
-/// Forward-compatible catalog contract, not a kind the bundled Worker emits.
 Future<WorkshopDetailSample> detailFutureKindUnsupported() => _detail(
   entry: workshopSampleEntry(kind: 'future-kind'));
 

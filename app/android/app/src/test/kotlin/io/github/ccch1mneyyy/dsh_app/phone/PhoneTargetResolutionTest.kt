@@ -5,7 +5,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The real observation ledger around the same native resolution API used by Core. */
 class PhoneTargetResolutionTest {
     private class Driver : PhoneDriver {
         override val screen = PhoneScreen.MAIN

@@ -1,10 +1,3 @@
-// The new conversation's options on the empty state: the agent preset it
-// starts with, its permissions and the drawer folder it is filed in. One light
-// row under the workspace chip; each item opens a short sheet. (The model is
-// the header's model chip.) Preset and permission picks are held in
-// pendingNewChatModesProvider and applied when the first message creates the
-// session (chat_screen.dart `_ensureSession`), before the prompt.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -29,16 +22,8 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart' show DshThemeStyle, ThemeEmptyLayout;
 import 'empty_actions.dart';
 
-/// The longest a single option may grow before its label is cut.
 const _itemMaxWidth = 200.0;
 
-/// The preset a new session is created in for [picked] (null: the offered
-/// default), given the Host's whole list [all]. A pick the Host no longer
-/// offers falls back to the default, as its chip already shows. When the
-/// Host's own default is not offered — a hidden preset, or one gone with the
-/// plugin that declared it (#3685) — the offered default is named
-/// explicitly: the session would otherwise start in the hidden one, or not
-/// at all. Null keeps the Host default.
 String? newChatPresetToApply(List<AgentPresetInfo>? all, String? picked) {
   if (all == null) return picked;
   final presets = newChatPresets(all);
@@ -48,8 +33,6 @@ String? newChatPresetToApply(List<AgentPresetInfo>? all, String? picked) {
   return fallback != null && fallback.broken == null ? fallback.id : null;
 }
 
-/// The permission to apply to a new session for [picked]: null (keep the
-/// effective default) when nothing is picked or the Host no longer offers it.
 String? newChatPermissionToApply(PermissionState? state, String? picked) {
   if (picked == null || state == null) return picked;
   return state.options.any((o) => o.value == picked) ? picked : null;
@@ -63,10 +46,6 @@ IconData presetIcon(String id) => switch (id) {
   _ => AppIcons.configure,
 };
 
-/// The permission a new session gets without a pick: on this device with
-/// 自动批准命令 on (and outside safe mode) session creation switches to full
-/// access (sessions_state.dart `createForConnection`); elsewhere the Host's
-/// default for new sessions.
 String effectiveNewChatPermission(
   PermissionState state, {
   required bool local,
@@ -74,7 +53,6 @@ String effectiveNewChatPermission(
   required bool safeMode,
 }) => local && autoApprove && !safeMode ? 'danger-full-access' : state.hostDefault;
 
-/// [effectiveNewChatPermission] for this screen, read once (callbacks).
 String _readEffectivePermission(WidgetRef ref, PermissionState state) => effectiveNewChatPermission(
   state,
   local: ref.read(activeConnectionProvider).value?.isLocal ?? false,
@@ -82,10 +60,6 @@ String _readEffectivePermission(WidgetRef ref, PermissionState state) => effecti
   safeMode: ref.read(localRuntimeProvider).status.inSafeMode,
 );
 
-/// The options row: the agent preset, the permissions and (with folders) the
-/// drawer folder this new chat starts with — light items in one centred line.
-/// The preset and permission items appear once the Host has said what it
-/// offers, and only when there is a real choice.
 class NewChatOptions extends ConsumerWidget {
   const NewChatOptions({super.key, this.folderLabel, this.onFolder}) : panel = false, under = false;
 
@@ -94,7 +68,6 @@ class NewChatOptions extends ConsumerWidget {
   final bool panel;
   final bool under;
 
-  /// The drawer-folder item, when there are folders.
   final String? folderLabel;
   final VoidCallback? onFolder;
 
@@ -152,8 +125,6 @@ class NewChatOptions extends ConsumerWidget {
     }
 
     final items = <Widget>[
-      // Which engine the chat runs on, where this Host can run agents. Asked
-      // of the connection, not the Host: looking for agents starts them.
       if (ref.watch(activeConnectionProvider.select((c) => c.value?.client.canReachAgentBackends ?? false)))
         item(
           const ValueKey('new-chat-engine'),
@@ -183,13 +154,10 @@ class NewChatOptions extends ConsumerWidget {
     ];
     if (items.isEmpty) return const SizedBox.shrink();
     if (panel) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: items);
-    // The editorial empty state is set left; a centred second line would step off its left line.
     final editorial = DshThemeStyle.of(context).emptyState.layout == ThemeEmptyLayout.editorial;
     return Wrap(alignment: editorial ? WrapAlignment.start : WrapAlignment.center, spacing: 2, children: items);
   }
 
-  /// A pick belongs to the screen it was made on: the same host/connection
-  /// and still no session.
   static bool Function() _owner(WidgetRef ref) {
     final scope = ref.read(modelSelectionScopeProvider);
     return () => identical(ref.read(modelSelectionScopeProvider), scope) && ref.read(currentSessionProvider) == null;
@@ -220,7 +188,6 @@ class NewChatOptions extends ConsumerWidget {
         selected: selected,
       ),
     );
-    // The options may be gone by now (a session opened): `ref` with them.
     if (pick == null || !context.mounted || !current()) return;
     ref.read(pendingNewChatModesProvider.notifier).selectPreset(pick == fallback.id ? null : pick);
   }
@@ -252,7 +219,6 @@ class NewChatOptions extends ConsumerWidget {
       ),
     );
     if (pick == null || pick == selected || !context.mounted || !current()) return;
-    // Full access and auto review ask once, as on the 权限 page.
     if (pick != fallback && !await confirmPermission(context, pick)) return;
     if (!context.mounted || !current()) return;
     ref.read(pendingNewChatModesProvider.notifier).selectPermission(pick == fallback ? null : pick);
@@ -277,7 +243,6 @@ class _Choice {
   final bool enabled;
 }
 
-/// One short list to pick from: the rows, a check on the selected one.
 class _ChoiceSheet extends StatelessWidget {
   const _ChoiceSheet({required this.title, required this.rows, required this.selected});
 

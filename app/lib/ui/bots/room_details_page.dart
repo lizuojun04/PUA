@@ -1,7 +1,3 @@
-// 群聊详情: members and the admin, how
-// the group answers, its notice, members at work (with 「停下」), approvals
-// waiting, the group memory.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -119,7 +115,6 @@ class RoomDetailsPage extends ConsumerWidget {
     Feel.thud();
     final navigator = Navigator.of(context);
     await _update(context, ref, scope, (api) => api.deleteRoom(room.id));
-    // Removal is expected after success; only connection identity may govern navigation.
     if (context.mounted && scope.connected(context, ref) && ref.read(dsBotProvider).team?.room(room.id) == null) {
       navigator.popUntil((route) => route.isFirst);
     }

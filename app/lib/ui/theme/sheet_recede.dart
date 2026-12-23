@@ -1,7 +1,3 @@
-// iOS's page sheet: while a sheet is up, the page under it sits back a little, its corners round
-// off and the status bar turns light over the dark edge that shows. It follows the sheet, finger
-// included. On the fluid tier and on phones only, and nothing at all on other platforms.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -14,13 +10,9 @@ import 'shapes.dart';
 
 bool get _available => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-/// Sheets take over the whole screen's attention on a phone. A tablet's float in the middle and
-/// leave the page where it is, as the system's do.
 bool _sitsBack(BuildContext context) => AppMotion.fluid(context) && MediaQuery.sizeOf(context).shortestSide < 600;
 
-/// How far the open sheets have the page sat back, from 0 to 1.
 abstract final class SheetRecede {
-  /// How small the page gets, all the way back.
   static const scale = 0.94;
 
   static final _sheets = <Animation<double>>{};
@@ -34,13 +26,11 @@ abstract final class SheetRecede {
     for (final sheet in _sheets) {
       most = math.max(most, sheet.value);
     }
-    // The same rise as the sheet, which only takes a curve through its own animation style.
     _amount.value = AppMotion.sheetRise.transform(most.clamp(0.0, 1.0));
   }
 
   static void _add(Animation<double> sheet) {
     if (_sheets.add(sheet)) sheet.addListener(_update);
-    // A sheet comes and goes during a build, which can't rebuild the page.
     scheduleMicrotask(_update);
   }
 
@@ -50,8 +40,6 @@ abstract final class SheetRecede {
   }
 }
 
-/// Around a page. The tree stays the same whatever the amount, so nothing in the page rebuilds or
-/// loses its state.
 class SheetRecedePage extends StatelessWidget {
   const SheetRecedePage({super.key, required this.child});
 
@@ -70,7 +58,6 @@ class SheetRecedePage extends StatelessWidget {
         final scale = 1 - (1 - SheetRecede.scale) * t;
         return Transform(
           alignment: Alignment.topCenter,
-          // Below the status bar, whose text stays on the dark edge.
           transform: Matrix4.translationValues(0, top * t, 0)..scaleByDouble(scale, scale, 1, 1),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppShape.lg * t),
@@ -83,7 +70,6 @@ class SheetRecedePage extends StatelessWidget {
   }
 }
 
-/// Inside a sheet: tells the page how far up it is.
 class SheetRecedeSheet extends StatefulWidget {
   const SheetRecedeSheet({super.key, required this.child});
 
@@ -123,9 +109,6 @@ class _SheetRecedeSheetState extends State<SheetRecedeSheet> {
   @override
   Widget build(BuildContext context) {
     if (!_available) return widget.child;
-    // The status bar reads the topmost region at its own height, which is outside the sheet's
-    // clip, so this one goes on the overlay, above the sheet. It turns once the page has sat back
-    // far enough to show the dark edge.
     final sits = _sitsBack(context);
     return OverlayPortal(
       controller: _statusBar,

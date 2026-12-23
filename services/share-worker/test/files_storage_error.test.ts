@@ -1,5 +1,3 @@
-// Real Worker routing with R2 binding fault injection. The numeric suffixes
-// follow the R2 Workers API error contract; this is not a live R2 outage test.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../src/index';

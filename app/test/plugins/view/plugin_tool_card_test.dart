@@ -1,7 +1,3 @@
-// Tool cards: a plugin tool's `presentationMeta` returns
-// {"pua/view": View}; DSH stores it as `tool/result.data.meta`; the app
-// draws it in the tool row (docs/design/native-plugins-views.md §8).
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -59,7 +55,6 @@ Future<void> expand(WidgetTester tester, String id) async {
 
 Finder inRow(String id, Finder f) => find.descendant(of: find.byKey(ValueKey(id)), matching: f);
 
-/// The events DSH writes for one plugin tool call.
 List<SessionLogEvent> events(Object? meta) => [
   for (final (seq, type, data) in [
     (1, 'turn/start', {'turn': 1}),
@@ -101,7 +96,6 @@ List<SessionLogEvent> events(Object? meta) => [
 
 ToolChatItem replayed(Object? meta) {
   final transcript = ChatTranscript();
-  // Round-trip through JSON: what a reload of the session log hands the app.
   for (final e in events(meta)) {
     transcript.apply(
       SessionLogEvent.fromJson(
@@ -162,15 +156,12 @@ void main() {
       expect(inRow('card', find.byType(PluginToolCard)), findsOneWidget);
       expect(inRow('card', find.text('最高')), findsOneWidget);
       expect(inRow('card', find.text('21°')), findsOneWidget);
-      // The title is on the card; the row says what was asked.
       expect(inRow('card', find.text('东京 · 未来 3 天')), findsOneWidget);
       expect(inRow('card', find.text('东京')), findsOneWidget);
-      // Parameters and result wait under 「详情」.
       expect(inRow('card', find.byType(ToolDetail)), findsNothing);
       await tester.tap(inRow('card', find.text('详情')));
       await pumpFrames(tester, 12);
       expect(inRow('card', find.byType(ToolDetail)), findsOneWidget);
-      // Closing the row folds the whole thing; the row takes the title.
       await expand(tester, 'card');
       expect(inRow('card', find.text('最高')), findsNothing);
       expect(inRow('card', find.text('东京 · 未来 3 天')), findsOneWidget);
@@ -186,7 +177,6 @@ void main() {
       await pumpRows(tester, [done]);
       await pumpFrames(tester, 12);
       expect(inRow('late', find.text('最高')), findsOneWidget);
-      // Closed by hand: it stays closed while the row updates.
       await expand(tester, 'late');
       await pumpRows(tester, [
         weather('late', meta: {'pua/view': weatherCard, 'n': 2}),
@@ -212,7 +202,6 @@ void main() {
       ], card: ToolCardPlacement.cardOnly);
       expect(inRow('out', find.text('最高')), findsOneWidget);
       expect(inRow('out', find.text('东京 · 未来 3 天')), findsOneWidget);
-      // No tool line, no 「详情」.
       expect(inRow('out', find.byType(StreamRowFrame)), findsNothing);
       expect(inRow('out', find.text('详情')), findsNothing);
       final row = tester.getRect(find.byKey(const ValueKey('out')));
@@ -275,7 +264,6 @@ void main() {
         ),
         weather('f'),
       ]);
-      // a, d and e draw a card: open already. b, c and f open by hand.
       for (final id in ['b', 'c', 'f']) {
         await expand(tester, id);
       }
@@ -312,9 +300,6 @@ void main() {
     });
 
     testWidgets('a session log written by DSH 0.2.1-rc.2', (tester) async {
-      // fixtures/live_tool_card.jsonl: a real `dsh headless` run (fake model,
-      // a plugin tool with presentationMeta), system prompts and paths
-      // removed. The tool result's data.meta is presentationMeta's value.
       final transcript = ChatTranscript();
       for (final line in File('test/plugins/view/fixtures/live_tool_card.jsonl').readAsLinesSync()) {
         if (line.trim().isEmpty) continue;

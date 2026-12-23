@@ -141,7 +141,7 @@ test('HTTP clone在worker显式走O5传输，jitless/无WASM下读取真实Git p
   const calls = [];
   const server = createServer(async (request, response) => {
     calls.push(request.method + ' ' + new URL(request.url, 'http://fixture').pathname);
-    for await (const _ of request) { /* consume negotiation */ }
+    for await (const _ of request) {  }
     if (request.url === '/repo/info/refs?service=git-upload-pack') {
       response.writeHead(200, { 'content-type': 'application/x-git-upload-pack-advertisement' });
       response.end(Buffer.concat([packet('# service=git-upload-pack\n'), Buffer.from('0000'),
@@ -226,7 +226,7 @@ for (const stage of ['reserved', 'created', 'identified', 'before-write', 'after
     try {
       await entered.promise;
       handle.terminate();
-      await exiting.promise; // Runtime invokes parent finish only after real Worker exit.
+      await exiting.promise;
       assert.equal(settled, false, 'parent I/O remains held after Worker exit');
       await assert.rejects(lstat(join(f.work, 'successor')), { code: 'ENOENT' });
     } finally { resume.resolve(); }
@@ -260,7 +260,7 @@ async function served(f, fn) {
   let interceptor;
   const server = createServer(async (request, response) => {
     calls.push(request.method + ' ' + new URL(request.url, 'http://fixture').pathname);
-    for await (const _ of request) { /* consume negotiation */ }
+    for await (const _ of request) {  }
     if (await interceptor?.(request, response)) return;
     if (request.url === '/repo/info/refs?service=git-upload-pack') {
       response.writeHead(200, { 'content-type': 'application/x-git-upload-pack-advertisement' });

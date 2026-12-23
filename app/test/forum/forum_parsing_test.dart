@@ -1,7 +1,3 @@
-// Reading Discourse JSON (fixtures captured from meta.discourse.org and the
-// pua forum, anonymised: user01… usernames, no real names or avatars, filler
-// prose; shapes, ids, counts, emoji and code kept) and cooked post HTML.
-
 import 'package:dsh_app/forum/discourse_client.dart';
 import 'package:dsh_app/forum/emoji.dart';
 import 'package:dsh_app/forum/forum_models.dart';
@@ -170,7 +166,6 @@ void main() {
       final markdown = blocks.whereType<CookedMarkdown>().map((b) => b.markdown).join('\n\n');
       expect(markdown, contains('| Non | Qui cillum ullamco |'));
       expect(markdown, contains('| `serif_text` |'));
-      // Heading anchors are dropped, the heading text stays.
       expect(markdown, contains('### Do sit'));
       expect(markdown, isNot(contains('#p-2052276')));
     });

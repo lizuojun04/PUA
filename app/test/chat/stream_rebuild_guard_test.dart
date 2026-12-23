@@ -1,8 +1,3 @@
-// Work-count guard for streaming: while a reply or a tool call's arguments
-// stream in, only the row being written may rebuild, and the row model is not
-// derived again per delta. Transport is the only fake: the transcript, the
-// controller and the list are real. Counts, not frame times.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -46,8 +41,6 @@ class _Client extends DshClient {
 const _session = 's';
 const _deltas = 20;
 
-/// Three finished turns (each a prompt, a tool call and an answer), then a
-/// running fourth turn that has already finished one tool call.
 List<Map<String, Object?>> _history() {
   final log = <Map<String, Object?>>[];
   var time = DateTime(2026, 11, 10, 9).millisecondsSinceEpoch;
@@ -139,7 +132,6 @@ class _Guard {
 
   ChatState get state => container.read(chatProvider(_session));
 
-  /// The history, with [queued] waiting in the inbox for the next turn.
   void snapshot({List<String> queued = const []}) {
     client.events.add(
       parseFollowFrame(_session, {
@@ -178,7 +170,6 @@ class _Guard {
 
   var _logged = 0;
 
-  /// A durable event after the history.
   void log(String type, Map<String, Object?> data) {
     final at = seq + ++_logged;
     client.events.add(
@@ -213,8 +204,6 @@ class _Guard {
     }
   }
 
-  /// Unmounts and disposes before the test ends: the controller's timers
-  /// go with the container.
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     dispose();
@@ -244,8 +233,6 @@ final class _MediaPathsObserver extends ProviderObserver {
   }
 }
 
-/// Builds of row widgets during [body], split into the row being written
-/// (a streaming reply or tool call) and every other row.
 Future<({int done, int live, int derivations})> _count(Future<void> Function() body) async {
   var done = 0;
   var live = 0;
@@ -362,7 +349,6 @@ void main() {
     g.chunk(const TextDeltaChunk(0, '开始'));
     await g.settle(tester);
 
-    // The Positioned that owns the floating button stays in both trees.
     final overlay = tester.element(find.ancestor(of: find.byType(PetAvoid), matching: find.byType(Positioned)).first);
     var builds = 0;
     final previous = debugOnRebuildDirtyWidget;
@@ -440,7 +426,6 @@ void main() {
     expect(counts.live, greaterThan(0));
     expect(initialMediaBuilds, 0);
     expect(media.builds, 0, reason: 'observe without keeping the auto-disposed projection alive');
-    // A literal image marker exercises the observer without loading an image.
     g.chunk(const TextDeltaChunk(0, ' 这里有 ![未闭合'));
     await g.settle(tester);
     expect(media.builds, greaterThan(0));
@@ -608,7 +593,6 @@ void main() {
     addTearDown(g.dispose);
     final media = <Set<String>>[];
     final modes = <SessionModes>[];
-    // A new set each time it is worked out: every recompute reaches the listener.
     g.container.listen(sessionMediaPathsProvider(_session), (_, next) => media.add(next), fireImmediately: true);
     g.container.listen(sessionModesProvider(_session), (_, next) => modes.add(next), fireImmediately: true);
     g.snapshot();
@@ -624,7 +608,6 @@ void main() {
     }
     debugPrint('[GUARD] text stream, deltas=$_deltas: media paths worked out ${media.length} times');
     expect(media, isEmpty, reason: 'media comes with a result, a log event');
-    // The log still moves them.
     g.log('permission/preset', {'preset': 'danger-full-access'});
     await tester.pump(const Duration(milliseconds: 40));
     expect(modes.map((m) => m.preset), ['danger-full-access']);
@@ -659,8 +642,6 @@ void main() {
     expect(find.text('立即发送'), findsOneWidget);
     expect(find.text('撤回'), findsOneWidget);
 
-    // As app.dart does: switch, then rebuild every element (no inherited
-    // change, and nothing in the chat changed).
     AppLocale.use(AppLocale.en);
     void mark(Element element) {
       element.markNeedsBuild();

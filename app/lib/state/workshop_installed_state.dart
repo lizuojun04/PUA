@@ -9,8 +9,6 @@ import 'workshop_dependencies.dart';
 
 enum WorkshopMutationKind { install, uninstall }
 
-/// One local mutation at a time per ProviderContainer. The token belongs to
-/// the started operation, including its post-commit refresh, not to a page.
 class WorkshopMutation {
   WorkshopMutation({required this.kind, required this.identity});
   final WorkshopMutationKind kind;
@@ -111,14 +109,10 @@ class WorkshopInstalledController extends Notifier<WorkshopInstalledListState> {
       if (!_current(generation)) return;
       if (previous?.origin != next.origin || !identical(previous?.snapshot, next.snapshot)) {
         final catalogRead = ++_catalogRead;
-        // A deferred catalog must not leave an old projection marked known
-        // if the independent local read fails. Keep the local rows instead.
         if (_readingLocal || previous?.origin != next.origin || next.snapshot == null) {
           state = state.copyWith(rows: [for (final row in state.rows) WorkshopInstalledRow(local: row.local)],
             catalogStale: null, catalogError: next.refreshError);
         }
-        // A catalog event must not discard an independent local read. The
-        // latter publishes its rows first and then takes the latest catalog.
         if (!_readingLocal) unawaited(_enrich(generation, _read, catalogRead));
       } else if (previous?.refreshError != next.refreshError) {
         state = state.copyWith(catalogError: next.refreshError);
@@ -135,7 +129,6 @@ class WorkshopInstalledController extends Notifier<WorkshopInstalledListState> {
   }
   bool _currentRead(int generation, int read) => _current(generation) && read == _read;
 
-  /// Clears a displayed terminal result without starting or changing a mutation.
   bool acknowledgeRemoval() {
     if (!ref.mounted) {
       return false;
@@ -215,8 +208,6 @@ class WorkshopInstalledController extends Notifier<WorkshopInstalledListState> {
     }
   }
 
-  /// Returns false if another mutation owns the gate. A trusted receipt with
-  /// a local issue is still removable; an issue-only row never reaches remove.
   Future<bool> uninstall(WorkshopLocalEntry entry) async {
     if (!ref.mounted) return false;
     final _ = state;
@@ -238,8 +229,6 @@ class WorkshopInstalledController extends Notifier<WorkshopInstalledListState> {
       String? refreshError;
       try { await changed(entry, removed: true); }
       on Object { refreshError = 'workshop_local_refresh'; }
-      // The mutation already committed. List errors have their own fields and
-      // cannot turn this result into a failed/rolled-back uninstall.
       try {
         await refresh();
         await catalogController.reloadLocal();

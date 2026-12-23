@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {VirtualSubprocessRuntime} from '../../ohos/process/runtime.mjs';
 let root,work,runtime;
-const input='甲🙂e\u0301\t乙\n'; // 15 UTF-8 bytes, 7 code points, 1 newline, 2 words.
+const input='甲🙂e\u0301\t乙\n';
 before(async()=>{root=await mkdtemp(join(tmpdir(),'ohos-wc-'));work=join(root,'work');const temp=join(root,'temp');await mkdir(work);await mkdir(temp);await writeFile(join(work,'input.txt'),input);await writeFile(join(work,'second.txt'),'x\n');await writeFile(join(work,'empty.txt'),'');runtime=new VirtualSubprocessRuntime({workspaceRoots:[work],temporaryRoot:temp});});
 after(async()=>{await runtime?.dispose();await rm(root,{recursive:true,force:true});});
 async function run(command){

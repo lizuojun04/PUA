@@ -7,8 +7,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'plugins_state.dart' show BundleGroup, bundleGroup;
 import 'providers_state.dart' show ProvidersSnapshot, ProviderHealth;
 
-/// Only these closed projections can be admitted to the display cache. A
-/// rejected projection leaves the live/authoritative response untouched.
 sealed class ReadListData {
   const ReadListData();
   Map<String, Object?> toJson();
@@ -29,10 +27,6 @@ sealed class ReadListData {
   }
 }
 
-// A conservative preflight bounds temporary projection work as well as the
-// final encoded entry. JSON may need six bytes per UTF-16 code unit; row
-// charges also bound empty-string/object-heavy responses. Oversize results
-// still render live but are not copied into the cache.
 class _DisplayBudget {
   int remaining = 256 * 1024;
 
@@ -93,7 +87,6 @@ final class CachedModels extends ReadListData {
             ),
       routableProviders: List.unmodifiable([for (final p in source.routableProviders) budget.text(p, 256)]),
       groups: List.unmodifiable(groups),
-      // Raw failure messages can include endpoints or credentials.
       failures: const [],
     );
   }
@@ -170,7 +163,6 @@ final class CachedProviders extends ReadListData {
 
 class CachedPlugin {
   const CachedPlugin(this.bundle, this.group);
-  // A display-only copy: no source, rows, overrides, install target or error.
   final PluginBundle bundle;
   final BundleGroup group;
   Map<String, Object?> toJson() => {
@@ -231,8 +223,6 @@ final class CachedPlugins extends ReadListData {
   };
 }
 
-/// Membership/path changes are a different workspace version. The digest
-/// does not preserve a workspace path in a cached display row.
 String? readWorkspaceVersion(Workspace workspace) {
   if (workspace.workspaceId.length > 256 ||
       workspace.path.length > 4096 ||

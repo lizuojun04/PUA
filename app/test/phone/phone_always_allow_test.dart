@@ -1,6 +1,3 @@
-// 始终允许: the two wire fields, the copies that must carry them, the
-// controller write, and the page (danger notice first, list and removal).
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/phone_state.dart';
@@ -114,7 +111,6 @@ void main() {
       final args = native.callsOf('setPolicies').single.arguments as Map;
       expect(args['alwaysAllowEnabled'], isTrue);
       expect(args['alwaysAllowPackages'], ['com.taobao.taobao']);
-      // The other policy fields still go along, as before.
       expect(args['denyPackages'], defaultPolicies()['denyPackages']);
       expect(args['confirmMode'], 'ask');
       final s = c.read(phoneProvider);

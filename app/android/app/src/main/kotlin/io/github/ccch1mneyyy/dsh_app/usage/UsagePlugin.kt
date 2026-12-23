@@ -11,15 +11,6 @@ import io.github.ccch1mneyyy.dsh_app.update.ApkInstaller
 import java.io.File
 import java.util.Locale
 
-/**
- * What anonymous usage statistics say about the phone: MethodChannel `dsh/usage` (see
- * lib/usage/usage_net.dart).
- *
- * - `device` → `{versionName, versionCode, sdk, abi, maker, model, rom}`.
- *
- * Only facts shared by every phone of a kind: the model (`Build.MODEL`) and the maker's system
- * with its version, never a serial, the Android ID, an advertising ID or a build fingerprint.
- */
 class UsagePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private var methods: MethodChannel? = null
@@ -81,30 +72,18 @@ class UsagePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL = "dsh/usage"
 
-        /** A system property, or null; android.os.SystemProperties isn't public API. */
         private fun systemProperty(name: String): String? = runCatching {
             Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, name) as? String
         }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
     }
 }
 
-/** The pieces of [UsagePlugin.device] that are pure functions. */
 object UsageDevice {
-    /** The installer's library folder names (`lib/arm64`) by Android ABI name. */
     private val ABIS = mapOf("arm64" to "arm64-v8a", "arm" to "armeabi-v7a", "x86_64" to "x86_64", "x86" to "x86")
 
-    /**
-     * The ABI this APK runs as, in Android's naming (`arm64-v8a`): from its native library
-     * folder, else the phone's first supported ABI. Empty when neither says.
-     */
     fun abiOf(libraryDir: String?, supported: List<String>): String =
         ABIS[libraryDir] ?: supported.firstOrNull()?.takeIf { it.isNotBlank() } ?: ""
 
-    /**
-     * `Build.MANUFACTURER` the way the share host takes it: lower case, ASCII letters, digits,
-     * spaces and `. _ -` only, starting with a letter or digit, 32 at most (`vivo`); `unknown`
-     * when nothing is left. lib/usage/usage_ledger.dart `usageMaker` does the same.
-     */
     fun makerOf(manufacturer: String?): String {
         val kept = manufacturer.orEmpty().lowercase(Locale.ROOT)
             .replace(Regex("[^a-z0-9 ._-]"), "")
@@ -114,11 +93,6 @@ object UsageDevice {
         return kept.ifEmpty { "unknown" }
     }
 
-    /**
-     * The maker's system and its version from [property] (a system property by name), the way
-     * [makerOf] cleans text: `originos 5.0`, `hyperos os2.0`, `coloros v15.0.0`. `android` when
-     * none of the known ones is set. OnePlus phones report ColorOS's property under OxygenOS too.
-     */
     fun romOf(property: (String) -> String?): String {
         fun named(name: String, key: String) = property(key)?.let { "$name $it" }
         val vivo = property("ro.vivo.os.name")?.let { name -> "$name ${property("ro.vivo.os.version").orEmpty()}" }

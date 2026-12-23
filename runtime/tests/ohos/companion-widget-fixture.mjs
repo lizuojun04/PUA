@@ -1,5 +1,3 @@
-// Actual ETS bodies and Entry registration. Real Linux files/flock; explicit
-// FormKit, UTF-8 and Flutter messenger boundaries. Never a simulated data store.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -47,8 +45,6 @@ export async function widgetFixture(t, options = {}) {
       const fd = await promisify(fs.open)(path, flags, 0o600).catch(translate); fds.set(fd, path);
       return { fd, path, tryLock(exclusive) {
         assert.equal(exclusive, true); calls.push(['tryLock', fd]);
-        // The inherited descriptor shares the same open file description. flock
-        // survives this helper's exit until the product closes its real FD.
         const held = spawnSync('python3', ['-c', 'import fcntl; fcntl.flock(3, fcntl.LOCK_EX | fcntl.LOCK_NB)'],
           { stdio: ['ignore', 'pipe', 'pipe', fd], timeout: 5000 });
         if (held.status !== 0) throw Error('Linux flock busy: ' + held.stderr);

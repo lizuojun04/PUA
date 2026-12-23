@@ -6,7 +6,6 @@ import 'connection_state.dart';
 import 'hosts_state.dart';
 import 'sessions_state.dart';
 
-/// UI provenance only. Native independently binds its original attachment/root.
 class PhoneSkillUseOrigin {
   const PhoneSkillUseOrigin._(this.client, this.generation, this.sessionId, this.selectionRevision);
   final DshClient client;
@@ -36,7 +35,6 @@ class PhoneSkillUseOrigin {
   }
 }
 
-/// One prepared choice, handed to the composer without replacing its source.
 class PreparedPhoneSkill {
   const PreparedPhoneSkill({required this.origin, required this.ready, required this.channel, required this.text});
   final PhoneSkillUseOrigin origin;

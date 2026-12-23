@@ -1,11 +1,7 @@
-// Ported from MagicalAstrogy/MagVarUpdate, src/function/update_variables.ts,
-// commit d03b7dc8a6ebf9bd611c7e2dc91f3b35462deebc.
 // Copyright (c) 2025 MagicalAstrogy & StageDog. MIT; see THIRD_PARTY_NOTICES.md.
 
 part of 'mvu.dart';
 
-/// Computes an independent MVU candidate without storage I/O.
-/// Expansion and phase callbacks are awaited and can have their own effects.
 Future<MvuResult> updateMvu(
   String message,
   MvuJson previous, {
@@ -42,8 +38,6 @@ Future<MvuResult> updateMvu(
   final expanded = expand == null ? message : await expand(message);
   final issues = <MvuIssue>[];
   var commands = _mvuExtractCommands(expanded, issues, blocksOnly: blocksOnly);
-  // Named array properties are not JSON. Only map roots expose this transient
-  // channel; every root retains its actual value and presence.
   final state = data['stat_data'];
   if (state is MvuJson) {
     state[r'$internal'] = <String, Object?>{if (displayExists) 'display_data': display, 'delta_data': delta};
@@ -55,9 +49,6 @@ Future<MvuResult> updateMvu(
     data = _mvuJson(phase.data) as MvuJson;
     reconnectDerived(hadChannel);
   }
-  // Strict flags are frozen after started. The JSON feedback profile reconnects
-  // the executable schema to parsed's returned value; it cannot distinguish a
-  // JavaScript in-place schema mutation from replacing the same JSON object.
   var schema = data['schema'];
   final options = schema is MvuJson ? schema : const <String, Object?>{};
   final strictSet = _mvuTruthy(options['strictSet']);
@@ -66,8 +57,6 @@ Future<MvuResult> updateMvu(
   Map<String, ({String type, List<Object?> args})>? commentedCalls;
   for (final command in commands) {
     command.type = _mvuCommandType(command.type);
-    // A legacy reason can also be named json_patch. A listener may rebuild
-    // the same call, or reuse its label for a different command.
     if (command.reason == 'json_patch' && command.fullMatch.startsWith('_.')) {
       (commentedCalls ??= {})[command.fullMatch] = (type: command.type, args: List.of(command.args));
     }
@@ -127,7 +116,6 @@ Future<MvuResult> updateMvu(
         _mvuSetAt(delta, dataPath, result);
       }
     } on FormatException catch (error) {
-      // Input/protocol failures are per-command; unexpected failures propagate.
       _mvuCommandIssue(issues, command, 'invalid_command', error.message);
     }
   }
@@ -205,8 +193,6 @@ String _mvuFixPath(String path) {
   });
 }
 
-/// Shared lodash-style tokens. Empty input is the schema root; data operations
-/// separately retain the empty-string property's original semantics.
 List<String> _mvuPath(String path) {
   if (path.isEmpty) {
     return const [];
@@ -340,7 +326,7 @@ bool _mvuUnsetAt(Object? root, List<String> segments) {
   if (parent is List<Object?>) {
     final index = _mvuArrayIndex(path.last);
     if (index != null && index < parent.length) {
-      parent[index] = null; // lodash unset's array hole serializes as JSON null.
+      parent[index] = null;
       return true;
     }
   }
@@ -362,7 +348,6 @@ String? _mvuExecuteCommand(
   required bool concatArrays,
 }) {
   final state = data['stat_data'];
-  // The parser serializes structured operations as objects.
   final patchKeys = patchPath && command.fullMatch.startsWith('{');
   final found = _mvuAt(state, dataPath);
   final reason = command.reason.isEmpty ? '' : '(${command.reason})';
@@ -403,8 +388,6 @@ String? _mvuExecuteCommand(
         if (number == null) {
           return reject('command_value', 'The numeric value cannot be converted to a finite number.');
         }
-        // The numeric-root/string branch calls lodash.set on the primitive,
-        // rather than replacing the root. Preserve that historical no-op.
         if (path.isNotEmpty && !_mvuSetAt(state, dataPath, number)) {
           return reject('command_target', 'The path does not have a writable JSON container.');
         }
@@ -431,7 +414,6 @@ String? _mvuExecuteCommand(
         return reject('command_target', 'Insertion requires an existing collection or null target: $path.');
       }
       final keyArg = command.args.length >= 3 ? command.args[1] : null;
-      // Numeric JSON Pointer tokens are still literal names on objects.
       final key = patchKeys && existing.value is! List<Object?> && keyArg is String && RegExp(r'^\d+$').hasMatch(keyArg)
           ? keyArg
           : _mvuParseArgument(keyArg);
@@ -529,7 +511,6 @@ String? _mvuExecuteCommand(
       return description;
 
     case 'delete':
-      // This shortcut precedes schema checks and display/delta writes upstream.
       if (command.args.length == 1 && dataPath.isNotEmpty && RegExp(r'^\d+$').hasMatch(dataPath.last)) {
         final parentPath = dataPath.sublist(0, dataPath.length - 1);
         final container = _mvuAt(state, parentPath).value;
@@ -690,7 +671,5 @@ DateTime? _mvuIsoDate(String value) {
       hour == 24 && (minute != 0 || second != 0 || RegExp(r'[1-9]').hasMatch(fraction))) {
     return null;
   }
-  // Keep the source's day-of-month rollover (for example February 31) and
-  // exactly 24:00, while rejecting overflow in the other ISO components.
   return DateTime.tryParse(value)?.toUtc();
 }

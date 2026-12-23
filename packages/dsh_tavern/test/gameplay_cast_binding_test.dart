@@ -13,7 +13,7 @@ void main() {
   test('real cast receipts join scope CAS, old empty replay and version-preserving mappings', () async {
     final h = await ScriptFixture.open();
     const scope = TavernPackScopeTarget(kind: TavernGameplayScope.global);
-    const localCastId = 'card'; // A cast ID is not an alias name.
+    const localCastId = 'card';
     final one = await h.engine.importGameplayPack(_pack('one', 'Original cast'));
     final imported = await h.engine.importDshgoCastMember(
       TavernCastSource.pack(packRef: one.ref),
@@ -45,7 +45,6 @@ void main() {
       final request = jsonDecode(row['request_json']! as String) as Map<String, Object?>;
       final edit = (request['edits']! as List<Object?>).single! as Map<String, Object?>;
       expect(edit.containsKey('castImports'), isFalse);
-      // A real pre-3F receipt has no castImports member in its binding snapshots.
       final oldReceipt = jsonDecode(row['result_json']! as String) as Map<String, Object?>;
       final snapshot = oldReceipt['snapshot']! as Map<String, Object?>;
       for (final raw in snapshot['bindings']! as List<Object?>) {
@@ -262,8 +261,6 @@ void main() {
     expect(temporary.authoringRootStateData().hasPending, isFalse);
     expect(temporary.authoringRootStateData().protectedArtifacts, isEmpty);
 
-    // Removing the original durable evidence leaves the stored reference
-    // unresolved; capture/bootstrap never fabricate a replacement character.
     sourceDb.execute('DELETE FROM authoring_operations WHERE domain_id = ? AND operation_id = ?', [
       ref.domainId,
       ref.operationId,

@@ -2,8 +2,6 @@ import Foundation
 import UIKit
 import UserNotifications
 
-/// A bounded transition delay, not a claim that screenshot pixels are stable.
-/// It owns no screen observation and never grants or dispatches a phone action.
 struct IOSPhoneTargetWait {
   enum Decision: Equatable { case waiting, ready, refused }
   private let deadline: TimeInterval
@@ -28,9 +26,6 @@ struct IOSPhoneTargetWait {
   }
 }
 
-/// One native task grant, bound to this engine/session for at most thirty minutes.
-/// Ordinary calls in that task keep working while the target app is foreground.
-/// A new owner, expiry or explicit retirement needs a new foreground grant.
 @MainActor
 final class IOSPhoneTaskConsent {
   private struct Owner: Equatable {
@@ -47,12 +42,7 @@ final class IOSPhoneTaskConsent {
   private var grantID = UUID()
   private var expiryWatcher: Task<Void, Never>?
   private var generation = UUID()
-  /// Called synchronously, once, after the exact current grant has been cleared.
-  /// No request/presenter closure is retained for the thirty-minute lifetime.
   var onExpiration: ((String, String) -> Void)?
-  /// The runner installs an exact-invocation cleanup closure. A clipboard
-  /// confirmation snapshots it before awaiting UI; a later invocation cannot
-  /// donate its cleanup hook to an older answer. This never revokes a grant.
   var onClipboardRefusal: (() -> Void)?
   private(set) var targetWaitFailureMessage = "等待目标界面超时，没有派发动作。"
 
@@ -87,7 +77,6 @@ final class IOSPhoneTaskConsent {
       lastGrantSample = sample
       return until - sample
     }
-    // Clear identity and cancel the timer before the owner callback can reenter.
     retire()
     onExpiration?(owner.runID, owner.sessionID)
     return 0
@@ -96,8 +85,6 @@ final class IOSPhoneTaskConsent {
   private func watchGrant() {
     expiryWatcher?.cancel()
     let id = UUID(); grantID = id
-    // This runs only while the app/actor is scheduled. The continuous clock
-    // includes sleep; every admission also checks it synchronously on return.
     expiryWatcher = Task { [weak self] in
       while !Task.isCancelled {
         do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
@@ -118,8 +105,6 @@ final class IOSPhoneTaskConsent {
     if grantOwner == owner && isGranted {
       return live() && UIApplication.shared.isProtectedDataAvailable
     }
-    // Only the first grant requires our UI. Reusing an owned task must not
-    // wait for this app and pull the person out of the target again.
     guard live(), await waitForForeground(request, current: live), live() else { return false }
     let granted = await actions.confirm(request, title: "允许 AI 操控这台手机？",
       detail: "授权本次对话接下来最多 30 分钟的手机操控任务。AI 可读取屏幕、打开应用、点击、滚动和输入普通文字；本任务内不再逐次弹窗，也不需要反复返回 PUA。\n\n密码、验证码和支付步骤仍交给你处理。关闭连接、暂停或结束任务会撤销授权；切到其他 App 后由系统持续任务接续，系统仍可能中断后台工作。\n\n首次动作：\n" + detail,
@@ -135,8 +120,6 @@ final class IOSPhoneTaskConsent {
     await waitForForeground(request, current: current)
   }
 
-  /// A focus check in the target must precede this additional staging sheet.
-  /// Returning to PUA alone does not authorize a clipboard replacement.
   func prepareClipboard(_ request: IOSPhoneRequest, current: @escaping () -> Bool) async -> Bool {
     guard (try? IOSPhoneOperation(request))?.usesClipboard == true else { return false }
     let operation = generation
@@ -159,8 +142,6 @@ final class IOSPhoneTaskConsent {
     return admitted
   }
 
-  /// Waiting for the user to choose a target is not an automatic app switch.
-  /// A protected-data lock or retired task stops admission immediately.
   func waitForTarget(_ request: IOSPhoneRequest, current: () -> Bool) async -> Bool {
     let operation = generation
     targetWaitFailureMessage = "等待目标界面超时，没有派发动作。"
@@ -190,8 +171,6 @@ final class IOSPhoneTaskConsent {
         #endif
         return false
       case .ready:
-        // Core/XCTest must still capture and validate a fresh frame after this
-        // delay. Do not consume or replace the approved observation here.
         return true
       case .waiting:
         do { try await Task.sleep(nanoseconds: 50_000_000) } catch { return false }
@@ -212,7 +191,6 @@ final class IOSPhoneTaskConsent {
       let content = UNMutableNotificationContent()
       content.title = "手机操控等待你确认"
       content.body = notificationBody
-      // No action/category identifiers and no tool arguments or clipboard data.
       try? await center.add(UNNotificationRequest(identifier: request.id, content: content, trigger: nil))
     }
     defer { center.removeDeliveredNotifications(withIdentifiers: [request.id]) }

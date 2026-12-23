@@ -1,11 +1,3 @@
-/// Plugin management (`pluginManager/*`) and plugin market index format 1.
-///
-/// Verified against DSH 0.2.1-rc.2 (`@deepseek-ai/dsh-plugin-manager`,
-/// `@deepseek-ai/dsh-plugin-market-index`). The manager is the only write
-/// path: install, remove, enable and disable go through it on every host.
-/// Market indexes are third-party JSON documents read by the app itself;
-/// [parseMarketIndex] follows the official validator but skips bad entries
-/// instead of rejecting the whole index.
 library;
 
 import 'dart:convert';
@@ -15,19 +7,12 @@ import 'json.dart';
 import 'models.dart';
 import 'session_api.dart';
 
-// -----------------------------------------------------------------------------
-// Localized text
-// -----------------------------------------------------------------------------
 
-/// A plain string or a map of language id to text (`{en, zh, ...}`).
 class LocalizedText {
   const LocalizedText(this.values);
 
-  /// Text without language information (stored under the empty key).
   LocalizedText.plain(String text) : values = {'': text};
 
-  /// Lenient reader: a non-blank string, or a map whose non-blank string
-  /// members are kept. `null` when nothing usable remains.
   static LocalizedText? fromJson(Object? json) {
     if (json is String) return json.trim().isEmpty ? null : LocalizedText.plain(json);
     final map = asMap(json);
@@ -39,22 +24,12 @@ class LocalizedText {
     return values.isEmpty ? null : LocalizedText(values);
   }
 
-  /// `zh_CN` → `zh-cn`: plugins spell language ids both ways (schemastery
-  /// takes whatever keys `.i18n()` is given).
   static String _tag(String id) => id.toLowerCase().replaceAll('_', '-');
 
   static final _han = RegExp(r'[\u3400-\u9fff]');
 
-  /// Language id (lowercase, `zh`, `zh-cn`, ...) or `''` for plain text.
   final Map<String, String> values;
 
-  /// Best text for [locale]: exact id, then its language, then any variant
-  /// of that language, then plain text written in it, then English (`en`,
-  /// then any variant), then plain text, then the first value.
-  ///
-  /// Plain text is what `.description()` gave before `.i18n()` added
-  /// languages (schemastery keeps it under `''`): a Chinese plugin that only
-  /// translated into English must still read in Chinese for a Chinese UI.
   String resolve([String locale = 'zh']) {
     final tagged = {for (final MapEntry(:key, :value) in values.entries) _tag(key): value};
     final wanted = _tag(locale);
@@ -62,13 +37,10 @@ class LocalizedText {
     String? of(String language) =>
         tagged[language] ?? tagged.entries.where((e) => e.key.startsWith('$language-')).map((e) => e.value).firstOrNull;
     final plain = tagged[''];
-    // Chinese is told apart by its characters; anything else counts as the
-    // other UI language.
     final plainMatches = plain != null && _han.hasMatch(plain) == (language == 'zh');
     return tagged[wanted] ?? of(language) ?? (plainMatches ? plain : null) ?? of('en') ?? plain ?? values.values.first;
   }
 
-  /// Every variant, for search.
   Iterable<String> get all => values.values;
 
   Object toJson() => values.length == 1 && values.containsKey('') ? values['']! : values;
@@ -77,11 +49,7 @@ class LocalizedText {
   String toString() => resolve();
 }
 
-// -----------------------------------------------------------------------------
-// pluginManager results
-// -----------------------------------------------------------------------------
 
-/// Display metadata of a bundle or a row (`meta`).
 class PluginDisplayMeta {
   const PluginDisplayMeta({this.title, this.description, this.icon, this.error});
 
@@ -99,14 +67,11 @@ class PluginDisplayMeta {
   final LocalizedText? title;
   final LocalizedText? description;
 
-  /// Base64 image `data:` URL (render as an image, never as markup).
   final String? icon;
 
-  /// Local metadata diagnostic; the plugin stays manageable.
   final String? error;
 }
 
-/// A package the running DSH version rejects (`incompatible-version`).
 class PluginIncompatibility {
   const PluginIncompatibility({
     required this.name,
@@ -132,11 +97,9 @@ class PluginIncompatibility {
   final String version;
   final String runtimeVersion;
 
-  /// Unmet requirements keyed `engines.dsh` or by DSH peer package name.
   final Map<String, String> requirements;
 }
 
-/// `error` of a management result or a listed bundle.
 class PluginManagerError {
   const PluginManagerError(this.code, {this.diagnostic, this.incompatible = const []});
 
@@ -150,16 +113,11 @@ class PluginManagerError {
     );
   }
 
-  /// `management-required`, `unaddressable`, `unknown-plugin`,
-  /// `invalid-spec`, `already-installed`, `ambiguous-install`, `not-bundle`,
-  /// `not-removable`, `stop-profile`, `bundle-in-use`, `stale-approval`,
-  /// `incompatible-version`, `operation-error`.
   final String code;
   final String? diagnostic;
   final List<PluginIncompatibility> incompatible;
 }
 
-/// One row a bundle's patch inserts.
 class PluginBundleRow {
   const PluginBundleRow({required this.rowId, required this.moduleName, this.meta, this.entryId});
 
@@ -177,11 +135,9 @@ class PluginBundleRow {
   final String moduleName;
   final PluginDisplayMeta? meta;
 
-  /// Loader entry carrying this row (for [PluginsApi.setPluginEnabled]).
   final String? entryId;
 }
 
-/// One `pluginManager/listBundles` item.
 class PluginBundle {
   const PluginBundle({
     required this.name,
@@ -229,35 +185,26 @@ class PluginBundle {
 
   final String name;
 
-  /// Project-maintained optional bundle or on-demand catalog entry.
   final bool official;
 
-  /// `profile`, `installation` or `missing`.
   final String availability;
 
-  /// Exact target offered for an on-demand official entry (not installed yet).
   final String? installTargetSpec;
   final String? installTargetVersion;
   final String? version;
   final PluginDisplayMeta? meta;
 
-  /// Untranslated `package.json` description.
   final String? description;
 
-  /// Selected in the profile manifest (a load error may still skip it).
   final bool enabled;
 
-  /// The profile declares this dependency.
   final bool installed;
 
-  /// `pnpm add` spec of a profile dependency.
   final String? source;
 
-  /// Shipped with the installation for the person to switch on; never removable.
   final bool optional;
   final bool removable;
 
-  /// `management-required` or `unaddressable`: switches are not available.
   final String? readOnlyReason;
   final PluginManagerError? error;
   final List<PluginBundleRow> rows;
@@ -270,7 +217,6 @@ class PluginBundle {
   String? summary([String locale = 'zh']) => meta?.description?.resolve(locale) ?? description;
 }
 
-/// One `pluginManager/listPlugins` entry.
 class PluginEntry {
   const PluginEntry({
     required this.entryId,
@@ -300,13 +246,11 @@ class PluginEntry {
   final PluginDisplayMeta? meta;
   final bool enabled;
 
-  /// `failed`, `pending`, `active`, `loading`, `unloading` or null.
   final String? fiberPhase;
   final String? patchId;
   final String? readOnlyReason;
 }
 
-/// How a management operation took effect.
 enum PluginApplication {
   applied('applied'),
   restartRequired('restart-required'),
@@ -322,7 +266,6 @@ enum PluginApplication {
       values.firstWhere((v) => v.wire == value && v != unknown, orElse: () => unknown);
 }
 
-/// The last pnpm run of an operation (`packageResult`).
 class PluginPackageRun {
   const PluginPackageRun({
     this.exitCode,
@@ -353,15 +296,11 @@ class PluginPackageRun {
   final bool truncated;
   final String? logPath;
 
-  /// Present when the run failed: `network`, `timeout`, `integrity`,
-  /// `pnpm-missing`, `not-found`, `no-matching-version`, `disk-full`,
-  /// `permission`, `build-blocked`, `unknown`.
   final String? kind;
   final bool timedOut;
   final List<PluginIncompatibility> incompatible;
 }
 
-/// Result of install / remove / enable operations.
 class PluginOperationResult {
   const PluginOperationResult({
     this.changed = false,
@@ -405,11 +344,8 @@ class PluginOperationResult {
   final bool changed;
   final PluginApplication application;
 
-  /// With `restart-required`: `no-hmr`, `package-moved`, `host-module`,
-  /// `unmanaged-plugin`, `module-comparison`.
   final String? restartReason;
 
-  /// `remove`, `install` or `enable`.
   final String? stage;
   final String target;
   final bool? enabled;
@@ -417,21 +353,15 @@ class PluginOperationResult {
   final List<String> warnings;
   final PluginPackageRun? packageResult;
 
-  /// Bundle an installation added.
   final String? bundle;
 
-  /// Installed manifest version (may lag the newest release because of
-  /// pnpm's `minimumReleaseAge`).
   final String? version;
 
-  /// Packages whose build scripts pnpm blocked; retry with `approvedBuilds`.
   final List<String> pendingBuilds;
   final List<String> approvedBuilds;
 
-  /// Registries asked, in order (`null` = pnpm's own configuration).
   final List<String?> registries;
 
-  /// `registry` or `spec-host`: what the last failed run could not reach.
   final String? failedAt;
 
   bool get succeeded =>
@@ -441,11 +371,9 @@ class PluginOperationResult {
 
   bool get needsRestart => application == PluginApplication.restartRequired;
 
-  /// `packageResult.kind` of a failed run.
   String? get failureKind => packageResult?.kind;
 }
 
-/// `pluginManager/inspect`: what a spec names, before installing it.
 sealed class PluginInspection {
   const PluginInspection();
 
@@ -481,16 +409,13 @@ final class PluginInspectionAccepted extends PluginInspection {
     this.host,
   });
 
-  /// `registry`, `path`, `git` or `tarball`.
   final String kind;
   final String? name;
   final String? version;
   final String? description;
 
-  /// Declares a bundle patch; null when the spec's form does not say.
   final bool? bundle;
 
-  /// Registry that answered (null = pnpm's own configuration).
   final String? registry;
   final String? host;
 }
@@ -498,8 +423,6 @@ final class PluginInspectionAccepted extends PluginInspection {
 final class PluginInspectionRefused extends PluginInspection {
   const PluginInspectionRefused({required this.problem, required this.reason, this.registries = const []});
 
-  /// `network`, `unknown`, `invalid-spec`, `already-installed`, `not-found`,
-  /// `not-a-package`, `not-a-bundle`.
   final String problem;
   final String reason;
   final List<String?> registries;
@@ -507,7 +430,6 @@ final class PluginInspectionRefused extends PluginInspection {
 
 enum PluginCancelStatus { cancelled, notRunning, tooLate }
 
-/// `pluginManager/registries`.
 class PluginRegistries {
   const PluginRegistries({this.registry, this.fallbackRegistries = const [], this.resolved});
 
@@ -525,15 +447,10 @@ class PluginRegistries {
   final String? resolved;
 }
 
-// -----------------------------------------------------------------------------
-// plugin-manager/* host events
-// -----------------------------------------------------------------------------
 
-/// `plugin-manager/*` items of the `$events` stream (forwarded by the Host).
 sealed class PluginManagerEvent {
   const PluginManagerEvent();
 
-  /// Maps a [HostEvent]; `null` for anything that is not `plugin-manager/*`.
   static PluginManagerEvent? fromHostEvent(HostEvent event) {
     if (event is! UnknownHostEvent || !event.event.startsWith('plugin-manager/')) return null;
     final args = asListOrEmpty(event.raw['args']);
@@ -566,7 +483,6 @@ sealed class PluginManagerEvent {
   }
 }
 
-/// `installing` (once per registry asked), `cancelling` or `applying`.
 final class PluginInstallStateEvent extends PluginManagerEvent {
   const PluginInstallStateEvent({
     required this.requestId,
@@ -579,13 +495,11 @@ final class PluginInstallStateEvent extends PluginManagerEvent {
   final String requestId;
   final String phase;
 
-  /// Registry of this attempt (`null` = pnpm's own configuration).
   final String? registry;
   final int? attemptIndex;
   final int? attemptTotal;
 }
 
-/// One chunk of pnpm output; [finished] marks the run's last chunk.
 final class PluginInstallLogEvent extends PluginManagerEvent {
   const PluginInstallLogEvent({
     this.requestId,
@@ -597,7 +511,6 @@ final class PluginInstallLogEvent extends PluginManagerEvent {
     this.finished = false,
   });
 
-  /// Absent for runs without a request id (removals).
   final String? requestId;
   final String jobId;
   final List<String> argv;
@@ -607,7 +520,6 @@ final class PluginInstallLogEvent extends PluginManagerEvent {
   final bool finished;
 }
 
-/// Some management operation completed (`install`, `remove`, `bundle`, ...).
 final class PluginManagerChangedEvent extends PluginManagerEvent {
   const PluginManagerChangedEvent(this.reason);
   final String? reason;
@@ -619,20 +531,11 @@ final class PluginManagerOtherEvent extends PluginManagerEvent {
   final List<Object?> args;
 }
 
-// -----------------------------------------------------------------------------
-// Client wrappers
-// -----------------------------------------------------------------------------
 
-/// `pluginManager/*` on [DshClient].
-///
-/// Over the ds-harness-remote relay only the list and enable endpoints are
-/// allowed; check [canInstallPlugins] before offering installs.
 extension PluginsApi on DshClient {
-  /// Whether this carrier lets install/remove calls through.
   bool get canInstallPlugins =>
       supportsEndpoint('pluginManager/installBundle') && supportsEndpoint('pluginManager/removeBundle');
 
-  /// `plugin-manager/*` host events (install progress, changes).
   Stream<PluginManagerEvent> get pluginManagerEvents =>
       hostEvents.map(PluginManagerEvent.fromHostEvent).where((e) => e != null).cast<PluginManagerEvent>();
 
@@ -650,18 +553,14 @@ extension PluginsApi on DshClient {
     return asListOrEmpty(await rpc.call('pluginManager/listPlugins')).map(PluginEntry.fromJson).toList(growable: false);
   }
 
-  /// Selects or deselects a bundle layer; installed files stay.
   Future<PluginOperationResult> setBundleEnabled(String name, bool enabled) async => PluginOperationResult.fromJson(
     await rpc.call('pluginManager/setBundleEnabled', {'name': name, 'enabled': enabled}),
   );
 
-  /// Enables or disables one Loader entry ([PluginEntry.entryId]).
   Future<PluginOperationResult> setPluginEnabled(String entryId, bool enabled) async => PluginOperationResult.fromJson(
     await rpc.call('pluginManager/setPluginEnabled', {'id': entryId, 'enabled': enabled}),
   );
 
-  /// `pluginManager/inspect`: reads what [spec] names (registry asked first:
-  /// [registry]; absent, the configured one).
   Future<PluginInspection> inspectPlugin(String spec, {String? registry}) async => PluginInspection.fromJson(
     await rpc.call('pluginManager/inspect', {
       'spec': spec,
@@ -669,10 +568,6 @@ extension PluginsApi on DshClient {
     }),
   );
 
-  /// `pluginManager/installBundle`. Resolves only after the whole run (pnpm
-  /// plus activation), so the call gets a long [timeout]; pass a
-  /// [requestId] to follow [pluginManagerEvents], [cancelInstall] or
-  /// recover with [waitForInstall] after a lost response.
   Future<PluginOperationResult> installBundle(
     String spec, {
     String? requestId,
@@ -696,7 +591,6 @@ extension PluginsApi on DshClient {
     return PluginOperationResult.fromJson(value);
   }
 
-  /// Stops an installation; `cancelled` once its files are restored.
   Future<PluginCancelStatus> cancelInstall(String requestId) async {
     final value = asMapOrEmpty(
       await rpc.call('pluginManager/cancelInstall', {'requestId': requestId}, const Duration(minutes: 5)),
@@ -708,8 +602,6 @@ extension PluginsApi on DshClient {
     };
   }
 
-  /// Waits for an active installation's result; `null` when no installation
-  /// with [requestId] is running (that says nothing about how it ended).
   Future<PluginOperationResult?> waitForInstall(
     String requestId, {
     Duration timeout = const Duration(minutes: 30),
@@ -718,7 +610,6 @@ extension PluginsApi on DshClient {
     return value == null ? null : PluginOperationResult.fromJson(value);
   }
 
-  /// Unloads and removes a profile-owned bundle.
   Future<PluginOperationResult> removeBundle(String name, {Duration timeout = const Duration(minutes: 10)}) async =>
       PluginOperationResult.fromJson(await rpc.call('pluginManager/removeBundle', {'name': name}, timeout));
 
@@ -726,11 +617,7 @@ extension PluginsApi on DshClient {
       PluginRegistries.fromJson(await rpc.call('pluginManager/registries'));
 }
 
-// -----------------------------------------------------------------------------
-// Market index format 1
-// -----------------------------------------------------------------------------
 
-/// The index could not be read at all (not JSON, not format 1, no plugin list).
 class MarketIndexException implements Exception {
   const MarketIndexException(this.path, this.reason);
   final String path;
@@ -740,7 +627,6 @@ class MarketIndexException implements Exception {
   String toString() => 'MarketIndexException: $path $reason';
 }
 
-/// An entry or member dropped while reading an index.
 class MarketIndexIssue {
   const MarketIndexIssue(this.path, this.reason);
   final String path;
@@ -750,7 +636,6 @@ class MarketIndexIssue {
   String toString() => '$path $reason';
 }
 
-/// A declared category or label.
 class MarketDeclaration {
   const MarketDeclaration(this.id, this.title);
   final String id;
@@ -771,7 +656,6 @@ sealed class MarketSource {
 final class MarketNpmSource extends MarketSource {
   const MarketNpmSource({this.registry});
 
-  /// Registry to ask first; null = the host's configured one.
   final String? registry;
 }
 
@@ -782,7 +666,6 @@ final class MarketGitSource extends MarketSource {
   final String? path;
 }
 
-/// What to pass to [PluginsApi.installBundle].
 class MarketInstallTarget {
   const MarketInstallTarget(this.spec, {this.registry});
   final String spec;
@@ -792,16 +675,12 @@ class MarketInstallTarget {
 class MarketVersion {
   const MarketVersion({required this.version, required this.published, required this.source, this.enginesDsh});
 
-  /// Exact SemVer.
   final String version;
   final DateTime published;
   final MarketSource source;
 
-  /// `engines.dsh` range, unvalidated.
   final String? enginesDsh;
 
-  /// `name@version` for npm (with the source registry), or a commit-pinned
-  /// `git+<url>.git#<commit>[&path:/<dir>]` for git (`marketInstallTarget`).
   MarketInstallTarget installTarget(String name) => switch (source) {
     MarketNpmSource(:final registry) => MarketInstallTarget('$name@$version', registry: registry),
     MarketGitSource(:final url, :final commit, :final path) => MarketInstallTarget(
@@ -827,27 +706,22 @@ class MarketPlugin {
     required this.versions,
   });
 
-  /// npm package name (unique in the index).
   final String name;
   final LocalizedText? title;
   final LocalizedText? description;
 
-  /// Absolute https URL (or same-origin URL) or an image `data:` URL.
   final String? icon;
   final String? author;
   final String? homepage;
   final String? repositoryUrl;
   final String? repositoryDirectory;
 
-  /// Declared category id.
   final String? category;
   final List<String> keywords;
 
-  /// Declared label ids.
   final List<String> labels;
   final Map<String, num> sortKeys;
 
-  /// Non-empty, newest (highest SemVer precedence) first.
   final List<MarketVersion> versions;
 
   MarketVersion get latest => versions.first;
@@ -873,13 +747,11 @@ class MarketIndex {
   final LocalizedText title;
   final LocalizedText? description;
 
-  /// In declaration order.
   final Map<String, MarketDeclaration> categories;
   final Map<String, MarketDeclaration> labels;
   final Map<String, MarketSortKey> sortKeys;
   final List<MarketPlugin> plugins;
 
-  /// Entries and members that were dropped (an empty list for a valid index).
   final List<MarketIndexIssue> issues;
 }
 
@@ -897,14 +769,10 @@ final RegExp _dataIcon = RegExp(
   r'^data:(?:image/svg\+xml|image/png|image/jpeg|image/webp);base64,([A-Za-z0-9+/]*={0,2})$',
 );
 
-/// Largest decoded payload of an inline `data:` icon, in bytes.
 const int maxInlineIconBytes = 32 * 1024;
 
-/// Whether [version] is one exact SemVer 2.0.0 version.
 bool isExactSemver(String version) => _semver.hasMatch(version);
 
-/// SemVer precedence: negative when [a] < [b]. Invalid versions sort lowest
-/// (and compare as strings among themselves).
 int compareSemver(String a, String b) {
   final ma = _semver.firstMatch(a);
   final mb = _semver.firstMatch(b);
@@ -920,7 +788,7 @@ int compareSemver(String a, String b) {
   final pb = mb.group(4);
   if (pa == null || pb == null) {
     if (pa == null && pb == null) return 0;
-    return pa == null ? 1 : -1; // a release outranks its prereleases
+    return pa == null ? 1 : -1;
   }
   final xa = pa.split('.');
   final xb = pb.split('.');
@@ -931,7 +799,7 @@ int compareSemver(String a, String b) {
     if (na != null && nb != null) {
       c = na.compareTo(nb);
     } else if (na != null || nb != null) {
-      c = na != null ? -1 : 1; // numeric identifiers rank lower
+      c = na != null ? -1 : 1;
     } else {
       c = xa[i].compareTo(xb[i]);
     }
@@ -940,14 +808,6 @@ int compareSemver(String a, String b) {
   return xa.length.compareTo(xb.length);
 }
 
-/// Reads a format-1 index ([json] already decoded) fetched from [indexUrl].
-///
-/// Lenient where the official validator is strict: a plugin that breaks a
-/// rule is skipped (recorded in [MarketIndex.issues]), an invalid optional
-/// member is dropped, versions that break a rule are dropped (the plugin is
-/// skipped only when none remain), undeclared category/label/sort-key
-/// references are ignored. Throws [MarketIndexException] only when the
-/// document is not a format-1 index at all.
 MarketIndex parseMarketIndex(Object? json, Uri indexUrl) {
   final root = asMap(json);
   if (root == null) throw const MarketIndexException(r'$', 'must be an object');
@@ -1017,7 +877,6 @@ MarketIndex parseMarketIndex(Object? json, Uri indexUrl) {
   );
 }
 
-/// Decodes JSON text and reads it with [parseMarketIndex].
 MarketIndex parseMarketIndexText(String text, Uri indexUrl) {
   final Object? json;
   try {
@@ -1028,8 +887,6 @@ MarketIndex parseMarketIndexText(String text, Uri indexUrl) {
   return parseMarketIndex(json, indexUrl);
 }
 
-/// LocalizedText as format 1 defines it (a map must contain `en` and use
-/// language ids); `null` when it does not qualify.
 LocalizedText? _strictLocalized(Object? value) {
   if (value is String) return value.trim().isEmpty ? null : LocalizedText.plain(value);
   final map = asMap(value);

@@ -49,7 +49,6 @@ void main() {
     }),
   );
 
-  // Build and subscribe inside testWidgets' virtual clock.
   void setUpChat() {
     seq = 0;
     client = _Client();
@@ -116,7 +115,6 @@ void main() {
 
   testWidgets('admission failures without host ids still have an inline result', (tester) async {
     setUpChat();
-    // Lets the chat settle what it follows (its panels) before the test drives it.
     await tester.pump(Duration.zero);
     final running = chat().runCommand('/unknown');
     client.calls.single.complete(const CommandResult(null, false, 'Unknown command'));

@@ -1,7 +1,3 @@
-// Uses the staging/rename and serialized-operation approach of
-// app/lib/pets/pet_library.dart at PUA 1c5b220093295f8d069f6bfb06d8b4fc97b9e9c2.
-// Pure Dart: the Flutter provider and image work stay outside the UI isolate.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -20,7 +16,6 @@ import '../io/card_codec.dart';
 import '../regex_library.dart';
 import '../worldinfo/world_info.dart';
 
-/// Detached media supplied by a seed or read under the current source queue.
 final class AuthoringCardMedia {
   const AuthoringCardMedia({
     required this.sourceFormat,
@@ -38,8 +33,6 @@ final class AuthoringCardMedia {
   final String? fileName;
 }
 
-/// The selected avatar declaration without reading image bytes or observing
-/// an authority revision. A missing character remains distinct from no avatar.
 final class CharacterAvatarMetadata {
   const CharacterAvatarMetadata({required this.snapshot, this.file, this.sha256});
   final AuthoringResourceSnapshot snapshot;
@@ -48,15 +41,12 @@ final class CharacterAvatarMetadata {
   bool get hasAvatar => file != null;
 }
 
-/// Owned bytes of the image selected by [metadata], or explicit absence.
 final class CharacterAvatarCapture {
   const CharacterAvatarCapture({required this.metadata, this.bytes});
   final CharacterAvatarMetadata metadata;
   final Uint8List? bytes;
 }
 
-/// A queued, read-only preview dependency. [snapshot] is what the files said;
-/// [ledger] is the separately recorded authority evidence, if an owner exists.
 final class AuthoringCharacterCapture {
   const AuthoringCharacterCapture({
     required this.snapshot,
@@ -92,16 +82,12 @@ class StoredCharacter {
   final DateTime importedAt;
   final String? avatarPath;
 
-  /// The published character directory, used only for runtime asset paths.
-  /// It is never written into the card, library metadata or summary index.
   final String? directoryPath;
   final Set<String>? _assetPaths;
   final bool? _hasPng;
 
-  /// Safe manifest paths under `resources/`, available even on metadata-only reads.
   Set<String> get assetPaths => _assetPaths ?? Set<String>.unmodifiable(card.assets.keys);
 
-  /// Whether `source.png` exists on disk, available even on metadata-only reads.
   bool get hasPng => _hasPng ?? card.png != null;
 
   TavernCharacter toCharacter({
@@ -137,8 +123,6 @@ class StoredCharacter {
   }
 }
 
-/// The small, immutable projection used by character lists. Full card text,
-/// original bytes, resource bytes and compatibility reports are read on demand.
 class StoredCharacterSummary {
   StoredCharacterSummary({
     required this.id,
@@ -164,8 +148,6 @@ class StoredCharacterSummary {
   final int scriptCount;
   final bool hasLorebook;
 
-  /// Detail-only fields keep their empty defaults; use [CharacterLibrary.read]
-  /// for description, greetings, creator notes, theme or declared assets.
   TavernCharacter toCharacter({int chatCount = 0, DateTime? lastChatAt}) => TavernCharacter(
     id: id,
     name: name,
@@ -182,11 +164,6 @@ class StoredCharacterSummary {
   );
 }
 
-/// File-backed character library. [root] is `<app support>/tavern`.
-///
-/// Each import creates a new id. A complete directory is published by rename,
-/// so interrupted writes never become visible as a half-imported character.
-/// Only one instance should own a root, just as one Tavern owns the app store.
 class CharacterLibrary {
   CharacterLibrary(this.root, {DateTime Function()? now, this.authority}) : _now = now ?? DateTime.now {
     if (authority != null && !authority!.ownsRoot(root)) {
@@ -194,8 +171,6 @@ class CharacterLibrary {
     }
   }
 
-  /// Allows nullable facade lookups to reject unknown identifiers without
-  /// opening paths. Strict file operations still call [_requireId].
   static bool isValidId(String id) => _idPattern.hasMatch(id);
 
   final Directory root;
@@ -207,8 +182,6 @@ class CharacterLibrary {
   final _runtimeAvatars =
       <String, ({_CharacterFileVersion card, _CharacterFileVersion identity, CharacterAvatarMetadata metadata})>{};
 
-  /// Internal synchronous notification of the authoritative card-file commit.
-  /// The observer must not throw, write, await, or depend on the derived index.
   void Function(String id, Map<String, Object?> data)? cardCommitted;
   void Function(String id)? cardRemoved;
 
@@ -237,7 +210,6 @@ class CharacterLibrary {
     try {
       return (authority?.pendingState() ?? AuthoringAuthority.inspectRootReadOnly(root)).protectedArtifacts;
     } catch (_) {
-      // A failed ledger probe cannot authorize removal of recovery evidence.
       return null;
     }
   }
@@ -264,15 +236,11 @@ class CharacterLibrary {
     return AuthoringResourceSnapshot(present: true, rawText: raw.rawText, identityText: identity.rawText);
   }
 
-  /// Reads only raw card/identity text and the selected image declaration.
-  /// It neither tidies files nor creates an authoring observation.
   Future<CharacterAvatarMetadata> readAvatarMetadata(String id) => _exclusive(() async {
     _requireId(id);
     return _avatarMetadata(await _readAuthoringResource(id));
   });
 
-  /// Runtime-only projection. Authoring and avatar CAS continue using fresh
-  /// reads; unchanged runtime callers can reuse the same metadata object.
   Future<CharacterAvatarMetadata> readRuntimeAvatarMetadata(String id) => _exclusive(() async {
     _requireId(id);
     final path = '${_characters.path}/$id';
@@ -298,8 +266,6 @@ class CharacterLibrary {
     _runtimeAvatars.remove(id);
   }
 
-  /// Reads only the actual selected avatar, without loading original imports
-  /// or walking the resource manifest. The returned bytes belong to this read.
   Future<CharacterAvatarCapture> readAvatar(String id) => _exclusive(() async {
     _requireId(id);
     return _readAvatar(id);
@@ -334,9 +300,6 @@ class CharacterLibrary {
     }
   }
 
-  /// [png] is the caller's detached, validated PNG. [prepare] checks its
-  /// expected token once against the fresh physical capture in this queue.
-  /// Notifications are synchronous; callers wait for host/cache work outside.
   Future<CharacterAvatarCapture> replaceAvatar(
     String id,
     Uint8List png, {
@@ -409,7 +372,6 @@ class CharacterLibrary {
       if (ticket != null) {
         owner!.prepare(ticket, check: check);
       }
-      // A readable summary must not describe the old avatar after adoption.
       await _invalidateSummary(id);
       await pending.writeAsString(after.identityText!, flush: true);
       if (!await _avatarStillCurrent(id, before)) {
@@ -443,8 +405,6 @@ class CharacterLibrary {
       }
       rethrow;
     }
-    // Keep immutable bytes and any pending metadata as real recovery evidence.
-    // Neither a failed notification nor an unconfirmed rename restores a pointer.
   });
 
   Future<void> _observeCharacter(String id) async {
@@ -460,7 +420,6 @@ class CharacterLibrary {
   }) => _exclusive(() async {
     _checkManagedWriter();
     await _tidy();
-    // Decode/ZIP inflate/portrait conversion cannot stall Flutter's isolate.
     final decoded = await _decodeImport(bytes);
     final (card, portrait) = decoded;
     await beforeSave?.call(card);
@@ -471,8 +430,6 @@ class CharacterLibrary {
     return saved.record;
   });
 
-  /// Creates a new card in this same physical queue. Current-source media is
-  /// read only after its saved authority and raw identity still match.
   Future<TavernAuthoringSaveAsReceipt> importAuthoringEnvelope(
     String rawText, {
     required String domainId,
@@ -663,8 +620,6 @@ class CharacterLibrary {
       if (report != null) {
         await File('${staging.path}/import-report.json').writeAsString(jsonEncode(report.toJson()), flush: true);
       }
-      // Keep the source from this decode, even if the caller reuses its input
-      // buffer while the completed card is being inspected or published.
       await File('${staging.path}/original.${card.sourceFormat.name}').writeAsBytes(card.originalBytes!, flush: true);
       if (card.png != null) await File('${staging.path}/source.png').writeAsBytes(card.png!, flush: true);
       if (portrait != null) await File('${staging.path}/portrait.png').writeAsBytes(portrait, flush: true);
@@ -678,7 +633,6 @@ class CharacterLibrary {
         await file.writeAsBytes(entry.value, flush: true);
       }
       await File('${staging.path}/library.json').writeAsString(identityText, flush: true);
-      // Never overwrite an existing import, even on a random-id collision.
       if (await FileSystemEntity.type(destination.path, followLinks: false) != FileSystemEntityType.notFound) {
         throw const FileSystemException('Character id already exists');
       }
@@ -724,8 +678,6 @@ class CharacterLibrary {
           );
         }
       }
-      // An orphaned derived index must never describe a new import, even if a
-      // random id happens to be reused. Invalidate before publishing the card.
       await _invalidateSummary(id);
       ticket?.enteredEffect = true;
       await staging.rename(destination.path);
@@ -763,8 +715,6 @@ class CharacterLibrary {
     return _read(id, includeMedia: includeMedia);
   });
 
-  /// Reads only `library.json` and `card.json` without loading `resources/*`,
-  /// `source.png`, avatar override bytes, or `original.*` into memory.
   Future<StoredCharacter?> readMetadata(String id) => read(id, includeMedia: false);
 
   Future<TavernImportReport?> readImportReport(String id) => _exclusive(() async {
@@ -778,8 +728,6 @@ class CharacterLibrary {
     if (!await file.exists()) return null;
     final report = TavernImportReport.fromJson(jsonDecode(await file.readAsString()) as Map<String, Object?>);
     if (report.kind != TavernImportKind.character) throw const FormatException('Invalid character import report.');
-    // Staleness needs JSON and the resource manifest, not original/portrait or
-    // embedded file bytes. Opening the report must not load every card asset.
     final json = jsonDecode(await File('${directory.path}/card.json').readAsString()) as Map<String, Object?>;
     final metadata = jsonDecode(await File('${directory.path}/library.json').readAsString()) as Map<String, Object?>;
     if (metadata['version'] != 1 || metadata['resources'] is! List<Object?>) {
@@ -791,8 +739,6 @@ class CharacterLibrary {
     );
   });
 
-  /// The same queue protects edits/deletion and the inspected snapshot, so a
-  /// slow compatibility probe cannot publish a report for a newer revision.
   Future<TavernImportReport> recheckImport(String id, Future<TavernImportReport> Function(TavernCard card) inspect) =>
       _exclusive(() async {
         _requireId(id);
@@ -813,17 +759,12 @@ class CharacterLibrary {
         return report;
       });
 
-  /// Returns the complete V3 `data` object, detached from the stored card.
-  /// Unknown and read-only fields stay available to a character editor.
   Future<Map<String, Object?>?> readFields(String id) async {
     final record = await readMetadata(id);
     if (record == null) return null;
     return jsonDecode(jsonEncode(record.card.data)) as Map<String, Object?>;
   }
 
-  /// Internal raw bridge read. The synchronous projection runs under the real
-  /// character queue so its data and observed target token cannot be mixed
-  /// with another adoption. It never opens the import/media for a raw read.
   Future<T?> readAuthority<T>(String id, T Function(Map<String, Object?> data) project) => _exclusive(() async {
     _requireId(id);
     await _tidy();
@@ -832,9 +773,6 @@ class CharacterLibrary {
     return project(envelope['data']! as Map<String, Object?>);
   });
 
-  /// Internal runtime read of the authority JSON. The projection must not
-  /// mutate its data: unchanged file revisions share this private parse tree.
-  /// Writes and CAS use [readAuthority] or [readAuthoringSnapshot] instead.
   Future<T?> readRuntimeAuthority<T>(String id, T Function(Map<String, Object?> data) project) => _exclusive(() async {
     _requireId(id);
     final directory = '${_characters.path}/$id';
@@ -858,8 +796,6 @@ class CharacterLibrary {
     return project(data);
   });
 
-  /// Complete source for a persistent authoring base, without loading or
-  /// upgrading original/media bytes. The caller owns the returned JSON.
   Future<
     ({
       Map<String, Object?> document,
@@ -909,9 +845,6 @@ class CharacterLibrary {
     );
   });
 
-  /// Reads the complete source and the manifest's actual media once under the
-  /// character queue. Unlike a persistent authoring base this neither tidies
-  /// artifacts nor observes a new authority revision.
   Future<AuthoringCharacterCapture> readAuthoringCapture(String id) => _exclusive(() async {
     _requireId(id);
     authority?.checkWritable('character:$id');
@@ -981,8 +914,6 @@ class CharacterLibrary {
     );
   });
 
-  /// Only the files read by this dependency are compared. The engine performs
-  /// its final synchronous ledger check after all resource I/O has drained.
   Future<bool> recheckAuthoringCapture(String id, AuthoringCharacterCapture captured) => _exclusive(() async {
     _requireId(id);
     try {
@@ -1005,11 +936,6 @@ class CharacterLibrary {
     }
   });
 
-  /// Internal full-data/embedded-book writer. [prepare] is synchronous and is
-  /// called once against current authoritative data inside the queue. It owns
-  /// expected-version checks; it must neither await nor perform external I/O.
-  /// The adopted data is reported immediately after the real rename, before
-  /// the fallible derived summary. Original bytes and source format stay put.
   Future<StoredCharacter> updateAuthority(
     String id,
     Map<String, Object?> Function(Map<String, Object?> current) prepare, {
@@ -1036,8 +962,6 @@ class CharacterLibrary {
     return result.record;
   });
 
-  /// Internal authoring adoption. The complete validated envelope is written
-  /// exactly as supplied; runtime defaults never enter the authoritative file.
   Future<TavernAuthoringReceipt> writeAuthoringEnvelope(
     String id,
     String rawText, {
@@ -1099,17 +1023,8 @@ class CharacterLibrary {
     return const CardCodec().decodeAuthority(await File('${directory.path}/card.json').readAsBytes());
   }
 
-  /// Changes only the supplied editable fields. Empty strings/lists clear a
-  /// field; null, unknown keys and values of the wrong type are rejected.
-  ///
-  /// A nonempty patch updates `modification_date` in Unix seconds. An empty
-  /// patch reads the existing record without rewriting it. The original
-  /// import, portrait, resources, metadata and every other JSON value remain
-  /// intact. Publish the complete JSON by rename so an interrupted write
-  /// cannot expose a truncated card.
   Future<StoredCharacter> updateFields(String id, Map<String, Object?> fields) async {
     _requireId(id);
-    // Snapshot and validate before queueing: callers may reuse their form map.
     final updates = _fieldUpdates(fields);
     return _exclusive(() async {
       _checkManagedWriter(id);
@@ -1127,12 +1042,6 @@ class CharacterLibrary {
     });
   }
 
-  /// Internal bridge persistence: only the two existing helper carriers may
-  /// change. Other card extensions, assets, original bytes and identity stay
-  /// intact. The engine supplies the latest detached extension document while
-  /// owning its character queue; this does not broaden updateFields.
-  /// Persist from authority; decoder defaults belong only to the returned
-  /// runtime view, including defaults in an unrelated embedded book.
   Future<StoredCharacter> updateScriptStorage(
     String id,
     Map<String, Object?> extensions, {
@@ -1168,9 +1077,6 @@ class CharacterLibrary {
     });
   }
 
-  /// Adds one CC book entry, assigning an unused integer id. Input is copied
-  /// before queueing. The caller cannot supply `id`; omitted known fields use
-  /// ordinary CC defaults. A missing book starts with an empty entries array.
   Future<StoredCharacter> addBookEntry(String id, Map<String, Object?> entry) async {
     _requireId(id);
     final updates = _bookEntryUpdates(entry);
@@ -1193,11 +1099,6 @@ class CharacterLibrary {
     });
   }
 
-  /// Patches the entry at its stored array [index], not its potentially
-  /// duplicate id. Extensions merge recursively; other supplied fields
-  /// replace their old value. Unknown omitted JSON values remain intact.
-  /// An empty patch validates the target and returns the unchanged character
-  /// without writing.
   Future<StoredCharacter> updateBookEntry(String id, int index, Map<String, Object?> fields) async {
     _requireId(id);
     final updates = _bookEntryUpdates(fields);
@@ -1217,11 +1118,6 @@ class CharacterLibrary {
     });
   }
 
-  /// Removes only the addressed array entry. Non-null existing ids, including
-  /// duplicates, retain their original order and values. Before a real edit,
-  /// missing/null ids are fixed to their old fallback array index so deletion
-  /// cannot shift the logical identities of later entries. Normalizing a
-  /// stored null can change that entry's native ST timer key and hash.
   Future<StoredCharacter> deleteBookEntry(String id, int index) async {
     _requireId(id);
     return _editBook(id, (entries) {
@@ -1318,7 +1214,6 @@ class CharacterLibrary {
       } else {
         check?.call();
       }
-      // No committed source revision may retain a readable older index.
       await _invalidateSummary(record.id);
       if (request == null) check?.call();
       await pending.writeAsString(text, flush: true);
@@ -1332,7 +1227,6 @@ class CharacterLibrary {
       } finally {
         onCommitted?.call();
       }
-      // fail() also records this known return if either notification throws.
       if (ticket != null) owner!.adopted(ticket);
       await _writeSummary(summary);
       return (record: updated, receipt: ticket == null ? null : owner!.publish(ticket));
@@ -1344,16 +1238,10 @@ class CharacterLibrary {
         if (await pending.exists()) {
           await pending.delete();
         }
-      } on FileSystemException {
-        // The complete JSON candidate is already in the journal; this file
-        // does not contain the import/media evidence kept in staging/trash.
-      }
+      } on FileSystemException catch (_) {}
     }
   }
 
-  /// Reads only derived summaries for current character directories. Old or
-  /// damaged indexes are rebuilt from library.json and card.json, without
-  /// opening the original import, images or embedded resource files.
   Future<List<StoredCharacterSummary>> list() => _exclusive(() async {
     await _tidy();
     final records = <StoredCharacterSummary>[];
@@ -1380,8 +1268,6 @@ class CharacterLibrary {
     return _encodeCard(card, format, modifiedAt);
   });
 
-  /// The Tavern layer deletes this character's chats as part of its operation.
-  /// This method owns only the files; it cannot reach an unrelated character.
   Future<void> delete(String id) => _exclusive(() async {
     _requireId(id);
     _checkManagedWriter(id);
@@ -1394,8 +1280,6 @@ class CharacterLibrary {
     final type = await FileSystemEntity.type(directory.path, followLinks: false);
     if (type == FileSystemEntityType.notFound) {
       try {
-        // type() also hides lookup errors. Only confirmed absence may let the
-        // facade remove this character's chats without renaming its directory.
         await FileSystemEntity.identical(directory.path, directory.path);
       } on PathNotFoundException catch (error) {
         final code = error.osError?.errorCode;
@@ -1418,8 +1302,6 @@ class CharacterLibrary {
 
   Future<void> _deleteManaged(String id) async {
     final owner = authority!;
-    // Deletion records source text without asking a JSON codec to accept it.
-    // An unreadable/missing carrier is not a fabricated empty before-image.
     final before = await _readAuthoringResource(id);
     final trash = Directory('${_characters.path}/.trash-${_newId()}');
     final ticket = AuthoringWriteTicket(
@@ -1454,22 +1336,14 @@ class CharacterLibrary {
   Future<StoredCharacterSummary> _readSummary(String id) async {
     final directory = Directory('${_characters.path}/$id');
     try {
-      // A cache is optional. Ignore links and non-files rather than following
-      // them or recursively removing something that is not our index file.
       if (await FileSystemEntity.type(_indexes.path, followLinks: false) == FileSystemEntityType.directory) {
         final file = _indexFile(id);
         if (await FileSystemEntity.type(file.path, followLinks: false) == FileSystemEntityType.file) {
           return _summaryFromJson(jsonDecode(await file.readAsString()), id, directory.path);
         }
       }
-    } on FileSystemException {
-      // Source JSON below remains authoritative when the cache is unreadable.
-    } on FormatException {
-      // Includes invalid JSON/UTF-8, wrong versions and wrong summary types.
-    }
+    } on FileSystemException catch (_) {} on FormatException catch (_) {}
 
-    // Validate the same stored metadata contract as _read, but do not load
-    // any file named in the resource manifest or the original/image flags.
     final value = jsonDecode(await File('${directory.path}/library.json').readAsString());
     if (value is! Map<String, Object?> || value['version'] != 1) {
       throw const TavernImportError('资料库元数据版本无效。');
@@ -1507,32 +1381,23 @@ class CharacterLibrary {
     final type = await FileSystemEntity.type(file.path, followLinks: false);
     if (type != FileSystemEntityType.file) {
       if (type != FileSystemEntityType.notFound) return;
-      // type also reports lookup errors as notFound. On Linux, delete can
-      // remap the same error to ENOENT, so probe with a read-only open first.
       final RandomAccessFile probe;
       try {
         probe = await file.open(mode: FileMode.read);
       } on PathNotFoundException catch (error) {
         final code = error.osError?.errorCode;
-        // Accept only ENOENT / Windows file-or-path-not-found. Other Windows
-        // PathNotFoundException codes include unavailable network paths.
         if (code == 2 || (Platform.isWindows && code == 3)) return;
         rethrow;
       }
       await probe.close();
     }
-    // A readable index must be removed before source publication. Close and
-    // delete failures must not be mistaken for absence by the open catch.
     await file.delete();
   }
 
   Future<void> _discardSummary(String id) async {
     try {
       await _invalidateSummary(id);
-    } on FileSystemException {
-      // Membership comes from committed card directories, so an orphaned
-      // derived file cannot resurrect a deleted character.
-    }
+    } on FileSystemException catch (_) {}
   }
 
   Future<void> _writeSummary(StoredCharacterSummary summary) async {
@@ -1551,18 +1416,13 @@ class CharacterLibrary {
       cleanPending = true;
       await pending.writeAsString(jsonEncode(_summaryJson(summary)), flush: true);
       await pending.rename(file.path);
-    } on FileSystemException {
-      // Derived-cache failure cannot undo a successfully committed card or
-      // turn a successful source-JSON read into a failed list operation.
-    } finally {
+    } on FileSystemException catch (_) {} finally {
       try {
         if (cleanPending &&
             await FileSystemEntity.type(pending.path, followLinks: false) == FileSystemEntityType.file) {
           await pending.delete();
         }
-      } on FileSystemException {
-        // A later write can replace a leftover uncommitted regular file.
-      }
+      } on FileSystemException catch (_) {}
     }
   }
 
@@ -1706,8 +1566,6 @@ Future<void> _writeImmutableAvatar(File file, Uint8List bytes) async {
   final pending = File('${file.path}.${_newId()}.writing');
   await pending.create(exclusive: true);
   await pending.writeAsBytes(bytes, flush: true);
-  // Do not expose a partially written content-addressed filename. A failed
-  // staging write remains unreferenced and cannot poison a later retry.
   final current = await FileSystemEntity.type(file.path, followLinks: false);
   if (current == FileSystemEntityType.file) {
     if (!_sameAuthoringCaptureBytes(await file.readAsBytes(), bytes)) {
@@ -1735,8 +1593,6 @@ bool _sameAuthoringCaptureBytes(List<int> left, List<int> right) {
 }
 
 StoredCharacterSummary _summarize(StoredCharacter record) {
-  // Project only list fields. Do not clone theme, greetings or asset DTOs just
-  // to discard them while recovering an old library's missing summary index.
   final card = record.card;
   final data = card.data;
   final tags = data['tags'];
@@ -1762,8 +1618,6 @@ Map<String, Object?> _summaryJson(StoredCharacterSummary summary) => {
   'creator': summary.creator,
   'tags': summary.tags,
   'importedAt': summary.importedAt.toIso8601String(),
-  // Derive the path from the current root when loading, so moving a complete
-  // library does not leave absolute paths pointing at its previous location.
   'hasPortrait': summary.avatarPath != null,
   if (summary.avatarPath != null && _name(File(summary.avatarPath!)) != 'portrait.png')
     'avatarFile': _name(File(summary.avatarPath!)),
@@ -1885,8 +1739,6 @@ Map<String, Object?> _editableBook(Object? value) {
   if (entries == null) {
     value['entries'] = <Object?>[];
   } else if (entries is! List<Object?> || entries.any((entry) => entry is! Map<String, Object?>)) {
-    // Native ST maps remain readable by WorldInfoBook. This editor addresses
-    // CC array indices and must not silently convert or drop a native map.
     throw ArgumentError.value(entries, 'entries', 'Book editing requires an array of entry objects');
   }
   return value;
@@ -1899,8 +1751,6 @@ void _requireBookIndex(int index, List<Object?> entries) {
 }
 
 int _nextBookEntryId(List<Object?> entries) {
-  // Use the same JS-string identity as T6, including numeric 1.0 == 1 and
-  // existing unusual ids. Never write the normalized execution view back.
   final occupied = WorldInfoBook.fromJson(
     id: 'library-edit',
     source: WorldInfoSource.character,
@@ -1982,8 +1832,6 @@ Map<String, Object?> _mergeBookExtensions(Map<String, Object?> current, Map<Stri
         : entry.value,
 };
 
-// Top-level helpers keep an isolate callback from capturing the library's
-// operation queue (and its unsendable Futures) through a surrounding closure.
 Future<(Map<String, Object?>, Map<String, Object?>)> _decodeAuthoringImport(Uint8List bytes) => Isolate.run(() {
   const codec = CardCodec();
   try {
@@ -2027,14 +1875,9 @@ String _name(FileSystemEntity entity) => entity.uri.pathSegments.lastWhere((part
 Future<void> _discard(Directory directory) async {
   try {
     await directory.delete(recursive: true);
-  } on FileSystemException {
-    // The rename already made deletion final. Retry residual cleanup on the
-    // next operation; never restore a character the user deleted.
-  }
+  } on FileSystemException catch (_) {}
 }
 
-/// Reuses only prepared result metadata. Caller parameters must still pass the
-/// authority's ordinary operation-id comparison before any result is decoded.
 TavernAuthoringSaveAsReceipt? replayAuthoringSaveAs(
   AuthoringAuthority authority,
   String domainId,

@@ -37,7 +37,6 @@ function upstream(data = docs()) {
       Response.json(String(input).endsWith('index.json') ? data.index : data.sidecar),
     );
 }
-// A request and its freshness assertion share one reference time.
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-30T04:00:00Z'));
 });
@@ -148,7 +147,6 @@ describe('market routes', () => {
     expect(html).toContain('&lt;script&gt;');
     expect(html).not.toContain('<script>');
     expect(html).toContain('执行命令');
-    // Preserves deep-link compatibility with shipped v1.6.1 clients while v1.6.2+ accepts both hosts.
     expect(html).toContain('pua://go.dshtui.com/p/%40scope%2Fplugin');
     expect(html).toContain('href="/download"');
     expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
@@ -354,7 +352,6 @@ describe('market routes', () => {
   });
   it.each(['install-scripts', 'shell'])('rejects a JSON array masquerading as the %s risk flag', async (flag) => {
     const c = setup(), d = docs();
-    // Upstream JSON is untrusted: an array also stringifies to a known flag.
     Object.assign(d.sidecar.plugins['@scope/plugin'].risk, { level: 'low', flags: [[flag]] });
     upstream(d);
     const r = await worker.fetch(request('/market/pua.json'), c.env, c.ctx);

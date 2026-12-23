@@ -40,7 +40,6 @@ export async function createFixture(prefix, text, maxReadBytes = 256 * 1024) {
   } finally {globalThis.setTimeout = virtualTimeout;try {monotonicMock?.mock.restore();} finally {mock.timers.reset();}}
   const chunks = Array.isArray(text) ? ['\n', ...text] : ['\n'+text];
   for (const chunk of chunks) output.emit('data', Buffer.from(chunk));
-  // End the controlled PTY producer to close its real emulator and all output work.
   await terminal.terminate();
   await terminal.done;
   await Promise.resolve();

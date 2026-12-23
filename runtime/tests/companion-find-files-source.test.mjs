@@ -1,4 +1,3 @@
-// Actual pinned FS provider bodies and real Linux IO; controlled faults are labelled.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Dir} from 'node:fs';

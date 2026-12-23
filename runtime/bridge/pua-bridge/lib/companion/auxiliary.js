@@ -1,6 +1,4 @@
 import { requestAdmission } from './request-admission.js';
-// Owner-only, process-local transport. The phone owns proposals and the durable
-// budget ledger. No prompt, output, Session history or credential is persisted.
 import { createHash, randomUUID } from 'node:crypto';
 import { CompanionError, fields, isObject } from './schema.js';
 import { contextId, FULL_PRESET } from './prompt-context.js';
@@ -10,7 +8,6 @@ const MAX_BYTES = 65536;
 const MAX_SCREEN_BYTES = 2 * 1024 * 1024;
 const MAX_RECEIPTS = 4096;
 const DEADLINE_MS = 90000;
-// The pinned Cordis getTraceable wrapper publishes this original identity.
 const raw = value => value?.[Symbol.for('cordis.original')] ?? value;
 const failure = (status, code, message) => new CompanionError(status, `auxiliary-${code}`, message);
 const text = value => typeof value === 'string' && value.trim() !== '' &&
@@ -76,16 +73,12 @@ function validateAgent(value) {
   return Object.fromEntries(keys.map(key => [key, value[key]]));
 }
 
-// Only the phone's model-facing history crosses this boundary. The Host Session
-// contributes selection/currentness, never its transcript or tool execution.
 function agentInput(body) {
   const messages = [];
   for (const message of body.messages) {
     const blocks = typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : message.content;
     if (message.role === 'assistant') {
       messages.push({ id: randomUUID(), role: 'assistant',
-        // Old phone text has no historical route. This is a local absence
-        // marker, not attribution to the currently selected model.
         source: message.source ?? { kind: 'model', provider: 'unknown', model: 'unknown' },
         content: blocks.map(block => block.type === 'thinking' ? { type: 'reasoning', text: block.thinking }
           : block.type === 'tool_use' ? { type: 'tool-call', id: block.id, name: block.name, arguments: JSON.stringify(block.input) }
@@ -149,7 +142,6 @@ function validateScreen(value) {
       typeof image.data !== 'string' || image.data.length < 4 || image.data.length > 1398104) {
     throw failure(400, 'invalid-request', 'Invalid transient screen request');
   }
-  // The selected adapter validates encoded JPEG dimensions before any fetch.
   return Object.fromEntries(keys.filter(key => value[key] !== undefined).map(key => [key, value[key]]));
 }
 
@@ -167,15 +159,11 @@ export function usageReceipt(record) {
     start_event: record.startUsage === null ? null : 'message_start',
     final_event: record.finalUsage === null ? null : 'message_delta',
     usage_semantics: record.rawUsageAvailable ? 'cumulative' : 'unknown',
-    // A final cumulative frame replaces, rather than adds to, the start frame.
-    // Missing final fields remain unknown even if the start reported them.
     input_uncached: count('input_tokens'), input_cache_read: count('cache_read_input_tokens'),
     input_cache_write: count('cache_creation_input_tokens'), output_tokens: count('output_tokens'),
     stop_reason: record.stopReason, terminal: record.terminal,
     complete: record.complete, http_status: record.httpStatus,
     ...(record.initialProviderRejection ? { initial_provider_rejection: record.initialProviderRejection } : {}),
-    // These are runtime-normalized observations, never provider raw JSON.
-    // Retain their own event boundaries; unknown raw components stay null.
     ...record.rawUsageAvailable ? {} : {
       runtime_normalized_usage: record.normalizedUsage,
       runtime_normalized_usage_semantics: 'runtime-normalized-events',
@@ -187,8 +175,6 @@ export function usageReceipt(record) {
 
 export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId = randomUUID(), timeoutMs = DEADLINE_MS } = {}) {
   const receipts = new Map();
-  // Full receipts are bounded; exact replay protection lasts for this instance.
-  // This smaller index still grows with the number of accepted request IDs.
   const requestDigests = new Map();
   let closed = false, active;
 
@@ -248,7 +234,6 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
 
   function snapshot(record) {
     return { v: 1, instanceId, requestId: record.requestId, phase: record.finished ? 'finished' : 'accepted',
-      // An active pre-fetch request can still dispatch later: never prove false.
       dispatched: record.finished ? record.dispatched : record.dispatched === true ? true : null,
       dispatchAtMs: record.dispatchAtMs, ...(record.finish ? { finish: record.finish } : {}) };
   }
@@ -269,8 +254,6 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
       throw error;
     }
     if (body.kind !== 'agent' && active) throw failure(409, 'busy', 'Another companion auxiliary request is still active');
-    // Agent rounds have independent captured requests. Never evict a live
-    // request (or its cancellation handle) to make room for another one.
     if (receipts.size === MAX_RECEIPTS) {
       const finished = [...receipts].find(([, record]) => record.finished);
       if (!finished) throw failure(409, 'busy', 'Companion model requests are still active');
@@ -295,15 +278,12 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
         catch { controller.abort(new Error('Auxiliary response closed')); }
       }
     };
-    // A provider completion event is not yet acceptance by the bridge guard.
     let providerComplete = false;
     const observe = event => {
       if (event.type === 'dispatch') {
         record.dispatched = true; record.dispatchAtMs = event.atMs;
         emit({ type: 'dispatch', atMs: event.atMs, boundary: 'fetch-invoked' });
       } else if (event.type === 'handoff') {
-        // Entering adapter.stream cannot prove that its transport sent or did
-        // not send. The phone already reserved before handing this HTTP over.
         record.dispatched = null; record.handoffAtMs = event.atMs;
       } else if (event.type === 'http') record.httpStatus = event.status;
       else if (event.type === 'initial_provider_rejection') record.initialProviderRejection = event.kind;
@@ -330,8 +310,6 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
       record.rawUsageAvailable = target.capability.rawUsage === 'deepseek-messages-cumulative';
       guard = () => { controller.signal.throwIfAborted(); target.guard(); };
       guard();
-      // DeepSeek's verified extraction path disables thinking. Other models
-      // retain the selected effort/default; do not impose an unsupported knob.
       const reasoningEffort = body.kind === 'screen' || body.kind === 'agent' ? target.selected.reasoningEffort
         : record.rawUsageAvailable ? 'off' : target.selected.reasoningEffort;
       const call = await target.llm.prepareCompanionAuxiliaryCall({ provider: body.provider, model: body.model,
@@ -364,7 +342,6 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
           emit({ type: 'runtime-usage', semantics: 'runtime-normalized', usage: value });
         }
       }
-      // The iterator may finish without yielding another guarded chunk.
       guard();
       record.complete = (!record.rawUsageAvailable || providerComplete) && (body.kind === 'agent'
         ? ['stop', 'tool-calls'].includes(finish?.kind)
@@ -380,7 +357,6 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
         failureCode = errorCode(finish.failure);
         const rejection = finish.failure?.[Symbol.for('pua.initialAnthropicRejection')];
         if (rejection === 'rate_limit_error' || rejection === 'overloaded_error') {
-          // The Messages parser verified HTTP 200 and the order of the provider's SSE frames.
           record.httpStatus = 200;
           record.initialProviderRejection = rejection;
         }
@@ -395,8 +371,6 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
       }
     } catch (error) {
       record.complete = false;
-      // Complete empty/refusal responses keep their finite proposal outcome,
-      // but only while this same owner/model still accepts the attempt.
       const agentEmpty = body.kind === 'agent' && errorCode(error) === 'EMPTY_RESPONSE' &&
         error?.[Symbol.for('pua.emptyResponseCompleted')] === true;
       const completeProposal = body.kind !== 'agent' && providerComplete && ['EMPTY_RESPONSE', 'REFUSAL', 'CONTENT_REFUSED'].includes(errorCode(error));
@@ -412,7 +386,6 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
           }
         } catch (stale) { error = stale; }
       }
-      // An adapter may wrap cancellation in its own error. Preserve a model change observed by this Host.
       failureCode = errorCode(controller.signal.reason instanceof CompanionError ? controller.signal.reason : error);
       record.terminal = controller.signal.aborted ? 'cancelled' : record.dispatched === false ? 'preflight_error'
         : record.httpStatus >= 400 ? 'http_error' : failureCode === 'STREAM_CLOSED' ? 'incomplete'
@@ -435,8 +408,6 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
     }
   }
 
-  // These hooks cancel promptly; the synchronous physical guard remains the
-  // final check if a switch/disposal happens during asynchronous preparation.
   const removeDisposed = ctx?.on?.('agent/disposed', ({ agent }) => {
     for (const record of receipts.values()) if (!record.finished && record.agent === agent) record.controller.abort();
   });

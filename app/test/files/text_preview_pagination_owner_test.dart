@@ -127,7 +127,6 @@ void main() {
     expect(workspace.pages, hasLength(2));
     await workspace.pages.last.succeed();
     await pumpFrames(tester, 4);
-    // The page's newer version reloads from the top instead of mixing versions.
     expect(find.textContaining('new line 500', findRichText: true), findsWidgets);
     expect(find.textContaining('old line 500', findRichText: true), findsNothing);
     await _nearEnd(tester);

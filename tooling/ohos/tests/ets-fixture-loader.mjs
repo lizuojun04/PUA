@@ -1,6 +1,3 @@
-// Test-only loader: Node's built-in .mts stripping needs WebAssembly, which is
-// disabled by --jitless. Compile the same ETS boundary fixture bodies with the
-// supplied pinned TypeScript compiler; do not install this in a product runtime.
 import { registerHooks, createRequire } from 'node:module';
 import { readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';

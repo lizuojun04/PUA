@@ -4,22 +4,12 @@ import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
-// dsh/launch, after ohos/.../LaunchPlugin.ets, and dsh/launch_clip, after
-// android/.../launch/LaunchClipPlugin.kt. See lib/launch/launch_state.dart.
-//
-// iOS's own launch screen is a fixed storyboard: here a blank page in the system's background
-// colour (LaunchImage is one transparent pixel), which can't play or change anything. What
-// moves is Dart's launch screen, whose first frame paints that same page. So `systemIcon` is
-// false, Dart brings the icon in with its motion, and there is no system splash to hand over.
 
 final class LaunchChannel {
-  /// The icon's square: Android's 160 dp, in points.
   private static let iconPoints: CGFloat = 160
 
-  /// What `UIBezierPath` needs to come close to the shape the home screen cuts icons to.
   private static let iconCorner: CGFloat = 0.2237
 
-  /// By the alternate icon's name (LauncherIconChannel in DshPlugin.swift).
   private static let launchIcons = [
     "AppIconNight": "LaunchIconNight",
     "AppIconFrost": "LaunchIconFrost",
@@ -51,7 +41,6 @@ final class LaunchChannel {
     let dark = (scene?.traitCollection ?? UITraitCollection.current).userInterfaceStyle == .dark
     let scale = scene?.screen.scale ?? UIScreen.main.scale
     let side = Int((iconPoints * scale).rounded())
-    // systemBackgroundColor at the launch screen's level.
     let page = dark ? 0xFF00_0000 : 0xFFFF_FFFF
     var reply: [String: Any] = [
       "active": true,
@@ -62,16 +51,12 @@ final class LaunchChannel {
       "background": page,
       "backgroundBottom": page,
       "dark": dark,
-      // As on HarmonyOS: the engine lives in this process and Dart starts it, so at a cold
-      // start it isn't running yet. Dart reads this only while the active host is this phone.
       "coldEngine": EngineChannel.isBundled,
     ]
     if let pixels = iconPixels(side: side) { reply["icon"] = FlutterStandardTypedData(bytes: pixels) }
     return reply
   }
 
-  /// The chosen icon as Dart's motion draws it: RGBA, premultiplied, cut to the home screen's
-  /// shape since the file itself is a plain square. Nil leaves the motion without one.
   private static func iconPixels(side: Int) -> Data? {
     guard side > 0, let icon = chosenIcon()?.cgImage else { return nil }
     var pixels = Data(count: side * side * 4)
@@ -97,22 +82,13 @@ final class LaunchChannel {
     return drawn ? pixels : nil
   }
 
-  /// Image sets of their own: an app icon's set isn't a dependable source for `UIImage(named:)`.
   private static func chosenIcon() -> UIImage? {
     let name = UIApplication.shared.alternateIconName.flatMap { launchIcons[$0] } ?? "LaunchIconMist"
     return UIImage(named: name)
   }
 }
 
-// MARK: - dsh/launch_clip
 
-/// The app's clips on a Flutter texture: a custom launch screen's, played once (the last frame
-/// stays), and a video wallpaper, looping without a seam (AVPlayerLooper). A clip is heard at its volume only while the session is
-/// ambient (the silent switch keeps it quiet, and it mixes with what else plays); when speech or
-/// picture-in-picture has made it `.playback`, which ignores the switch, or at volume 0, it is
-/// muted. Paused, a clip gives its session membership back (background protection may need it); a
-/// looping one whose membership is taken (dictation) holds still and tries again each second.
-/// AVFoundation doesn't read WebM, so a WebM file is refused at `probe`.
 final class LaunchClipChannel {
   private static let posterSide: CGFloat = 1440
 
@@ -192,8 +168,6 @@ final class LaunchClipChannel {
     textures.unregisterTexture(id)
   }
 
-  /// The length and the frame as shown (rotation applied), with the first frame written as a PNG
-  /// at `poster`; nil when it isn't a video this phone can play. Blocks while the file is read.
   private static func probe(path: String, poster: String) -> [String: Any]? {
     let asset = AVURLAsset(url: URL(fileURLWithPath: path))
     guard asset.isPlayable, let track = asset.tracks(withMediaType: .video).first else { return nil }
@@ -230,16 +204,11 @@ private final class LaunchClip: NSObject, FlutterTexture {
 
   private let asset: AVURLAsset
   private let loop: Bool
-  /// A queue player: a looping clip plays copies of its item one after another
-  /// (AVPlayerLooper), the next one buffered before the seam, so the loop has no pause.
   private let player = AVQueuePlayer()
   private var looper: AVPlayerLooper?
 
-  /// Each item that plays has its own output (an output belongs to one item): the looper's copies
-  /// take turns, and the frame comes from the one playing.
   private var outputs: [ObjectIdentifier: AVPlayerItemVideoOutput] = [:]
 
-  /// `latest` is read on the raster thread.
   private let lock = NSLock()
   private var latest: CVPixelBuffer?
 
@@ -254,14 +223,12 @@ private final class LaunchClip: NSObject, FlutterTexture {
   private var showing = false
   private var over = false
 
-  /// 0–1; at 0 the player is muted.
   var volume: Float = 0 {
     didSet { applyVolume() }
   }
 
   private var retry: Timer?
 
-  /// [volume], heard only in the ambient session.
   private func applyVolume() {
     player.volume = min(max(volume, 0), 1)
     player.isMuted = volume <= 0 || AVAudioSession.sharedInstance().category != .ambient
@@ -276,12 +243,10 @@ private final class LaunchClip: NSObject, FlutterTexture {
       self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: nil)
   }
 
-  /// The session's category may have changed (speech, picture-in-picture): heard or muted again.
   @objc private func routeChanged() {
     onMain { [weak self] in self?.applyVolume() }
   }
 
-  /// Joins the output group; false when something exclusive (recording) holds it.
   private func takeSession() -> Bool {
     if audio.isHeld, audio.isValid { return true }
     if audio.isHeld { audio.release() }
@@ -291,7 +256,6 @@ private final class LaunchClip: NSObject, FlutterTexture {
     return audio.isValid
   }
 
-  /// The membership was taken: a launch clip is over; a wallpaper holds still and tries again.
   private func revoked() {
     guard loop, !over else { return finish() }
     player.pause()
@@ -324,7 +288,6 @@ private final class LaunchClip: NSObject, FlutterTexture {
 
   func prepare(_ done: @escaping (Bool) -> Void) {
     answer = done
-    // The duration too: AVPlayerLooper reads it, and would load it on the main thread.
     asset.loadValuesAsynchronously(forKeys: ["playable", "tracks", "duration"]) { [weak self] in
       onMain { self?.assetLoaded() }
     }
@@ -337,7 +300,6 @@ private final class LaunchClip: NSObject, FlutterTexture {
       && asset.statusOfValue(forKey: "duration", error: &failure) == .loaded && asset.isPlayable
     guard loaded, let track = asset.tracks(withMediaType: .video).first else { return reply(false) }
     let item = AVPlayerItem(asset: asset)
-    // A phone records turned, with the turn in the track: the texture needs it upright.
     if !track.preferredTransform.isIdentity {
       item.videoComposition = AVVideoComposition(propertiesOf: asset)
     }
@@ -360,7 +322,6 @@ private final class LaunchClip: NSObject, FlutterTexture {
     }
   }
 
-  /// [item]'s output, added the first time it is asked for.
   private func output(for item: AVPlayerItem) -> AVPlayerItemVideoOutput {
     if let output = outputs[ObjectIdentifier(item)] { return output }
     let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
@@ -398,7 +359,6 @@ private final class LaunchClip: NSObject, FlutterTexture {
     wantPlay = true
     guard prepared, !over else { return }
     if started {
-      // After [pause]: on from where it stopped, back in the output group.
       guard takeSession() else { return waitForSession() }
       link?.isPaused = false
       player.play()
@@ -414,23 +374,18 @@ private final class LaunchClip: NSObject, FlutterTexture {
     guard started, !over else { return }
     player.pause()
     link?.isPaused = true
-    // Out of the output group while it holds still.
     audio.release()
   }
 
   private func start() {
     guard !started, !over else { return }
     started = true
-    // With no other user this is ambient. When speech/PiP already owns an
-    // output group, join without changing its configuration or activation.
-    // Recording/exclusive media wins; this muted startup clip may be skipped.
     let joined = takeSession()
     if !joined, !loop { finish(); return }
     let link = CADisplayLink(target: self, selector: #selector(tick))
     link.add(to: .main, forMode: .common)
     self.link = link
     if !joined {
-      // A wallpaper waits for the group to be free.
       link.isPaused = true
       return waitForSession()
     }
@@ -468,13 +423,10 @@ private final class LaunchClip: NSObject, FlutterTexture {
     }
   }
 
-  /// Posted on any thread: a clip that can't go on stops where it is, looping or not.
   @objc private func failed() {
     onMain { [weak self] in self?.finish() }
   }
 
-  /// Posted on any thread: a launch clip has played to its end (a looping one goes round in the
-  /// looper and never gets here).
   @objc private func ended() {
     onMain { [weak self] in self?.finish() }
   }
@@ -492,7 +444,6 @@ private final class LaunchClip: NSObject, FlutterTexture {
     retry = nil
     link?.invalidate()
     link = nil
-    // Stop the output before releasing the session membership.
     player.pause()
     audio.release()
   }
@@ -515,9 +466,7 @@ private final class LaunchClip: NSObject, FlutterTexture {
   }
 }
 
-// MARK: - Startup watch
 
-/// dsh/startup: how far Dart has got (lib/launch/startup_trace.dart).
 final class StartupChannel {
   private let channel: FlutterMethodChannel
 
@@ -537,10 +486,6 @@ final class StartupChannel {
   }
 }
 
-/// A launch that never gets to the app is a blank page, and a TestFlight build has no console to
-/// read. If Flutter hasn't drawn anything after a few seconds, or the launch screen is still up
-/// well after that, this says on the screen how far things got, so a photo is enough to tell.
-/// It goes away by itself if the app gets there. Main thread only.
 final class StartupWatch {
   static let shared = StartupWatch()
 
@@ -565,7 +510,6 @@ final class StartupWatch {
     note?.removeFromSuperview()
   }
 
-  /// From the scene, once it's active.
   func arm(_ window: UIWindow?) {
     guard armedAt == nil, let window else { return }
     armedAt = Date()

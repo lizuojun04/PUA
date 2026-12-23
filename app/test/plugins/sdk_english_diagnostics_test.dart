@@ -1,5 +1,3 @@
-// Compare the two real parsers live, including generated English plurals.
-// No generated expectation file is changed by this test.
 import 'dart:convert';
 import 'dart:io';
 
@@ -29,8 +27,6 @@ process.stdout.write(JSON.stringify(cases.map(c => ({name:c.name, ...checkView(c
         inputs.path,
       ]);
     } on ProcessException catch (error) {
-      // ENOENT: this optional cross-runtime check needs a Node executable.
-      // Permission errors and a Node process that starts but fails stay errors.
       if (error.errorCode != 2) rethrow;
       markTestSkipped('Node.js executable "node" is unavailable on PATH; live SDK/App parity needs Node.');
       return;

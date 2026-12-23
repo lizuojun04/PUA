@@ -7,8 +7,6 @@ import 'support/t24_engine_harness.dart' show T24Model, t24Card;
 
 void main() {
   test('datetimeformat ordinary tokens avoid unused day-of-year work at valid clock boundaries', () {
-    // Eight literal inputs from the sole fixed-ST/Moment 2.30.1 probe.
-    // Its separate lower-bound DDD/NaN observations are not this fix's oracle.
     const rows = <(String, int, String, String, String)>[
       ('ordinary_clock_control', 1704112496789, 'MM-DD HH:mm:ss', '01-01 12:34:56', '01-01 12:34:56'),
       ('lower_exact_instant', -8640000000000000, 'MM-DD HH:mm:ss', '04-20 00:00:00', '04-20 00:00:00'),
@@ -100,8 +98,6 @@ void main() {
     now = DateTime.utc(-271821, 4, 20, 12, 34, 56, 789);
     stdout.writeln('DATETIMEFORMAT_BOUNDARY_READY');
     final boundary = await facade.sendOnly(chatId, input);
-    // First target assertion. Raw097 source predicts the complete unchanged
-    // input after its unused January 1 construction throws; no Dart run yet.
     const targetBody = 'LEFT04-20 12:34:56RIGHT';
     expect(boundary.text, targetBody);
     const targetEpoch = -8639999954703211;

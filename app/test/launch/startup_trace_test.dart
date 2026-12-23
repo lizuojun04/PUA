@@ -1,5 +1,3 @@
-// On iOS nothing before the first frame can keep the app from starting.
-
 import 'dart:async';
 
 import 'package:dsh_app/launch/launch_state.dart';

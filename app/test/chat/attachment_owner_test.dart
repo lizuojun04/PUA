@@ -48,7 +48,6 @@ class _PendingPicker extends FakePicker {
   }
 }
 
-// Uses the real DshMux handshake, with controlled frames and no socket.
 class _HistoryCarrier extends FakeRpcCarrier {
   _HistoryCarrier() : super({});
   _HistoryLink? latest;
@@ -306,7 +305,6 @@ void main() {
   });
 
   testWidgets('a send that did not go out comes back after a new mux generation on the same client', (tester) async {
-    // #1416: the upload settled after the reconnect, so the prompt was never sent.
     final carrier = _HistoryCarrier();
     final rig = _Rig(carrier: carrier);
     await rig.pump(tester);

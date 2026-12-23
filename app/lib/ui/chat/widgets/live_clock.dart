@@ -1,16 +1,9 @@
-// A ticking elapsed-time leaf, so live timers repaint a few glyphs once a
-// second instead of the list or the screen around them.
-
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// The wall clock live timers read (tests freeze it).
 DateTime Function() runClock = DateTime.now;
 
-/// Rebuilds only [builder]'s subtree once per elapsed second since [since]
-/// (a Host timestamp; [skew] is device minus Host clock). Stops ticking when
-/// removed, backgrounded, or disabled by TickerMode; never ticks when [since] is null.
 class LiveElapsed extends StatefulWidget {
   const LiveElapsed({super.key, required this.since, required this.builder, this.skew = Duration.zero});
 
@@ -18,7 +11,6 @@ class LiveElapsed extends StatefulWidget {
   final Duration skew;
   final Widget Function(BuildContext context, Duration? elapsed) builder;
 
-  /// Elapsed time since [since] on the Host clock, never negative.
   static Duration elapsedSince(DateTime since, Duration skew) {
     final elapsed = runClock().subtract(skew).difference(since);
     return elapsed.isNegative ? Duration.zero : elapsed;
@@ -71,7 +63,6 @@ class _LiveElapsedState extends State<LiveElapsed> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// Next tick on the next whole second of elapsed time.
   void _schedule() {
     _timer?.cancel();
     _timer = null;

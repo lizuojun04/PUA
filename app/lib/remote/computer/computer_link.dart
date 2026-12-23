@@ -7,7 +7,6 @@ import '../../l10n/l10n.dart';
 import '../link_status.dart';
 import 'computer_road.dart';
 
-/// A local or paired computer connects through its agent host.
 class ComputerLink implements HostLink {
   ComputerLink({
     required ComputerRoad road,
@@ -26,10 +25,8 @@ class ComputerLink implements HostLink {
   final Backoff _backoff;
   final Duration probeEvery;
 
-  /// False for "test the connection": report the first failure instead of retrying.
   final bool retryFirstOpen;
 
-  /// The computer's own name, for messages.
   final String name;
 
   final _statuses = StreamController<HostLinkStatus>.broadcast(sync: true);
@@ -47,10 +44,8 @@ class ComputerLink implements HostLink {
   int _missed = 0;
   bool _closed = false;
 
-  /// Where the agents of that computer are, while connected.
   DshConnection? get agents => _status.isConnected ? _agents : null;
 
-  /// For [DshClient.agentHost].
   Future<DshConnection?> agentHost() async =>
       agents ?? (throw const DshTransportException('the computer is not connected'));
 
@@ -228,7 +223,6 @@ class ComputerLink implements HostLink {
     unawaited(_recover(reason).then((_) {}, onError: (_) {}));
   }
 
-  /// Reconnect loop with backoff. Resolves with the (possibly new) client.
   Future<DshClient> _recover(HostLinkError reason) {
     final pending = _recovery;
     if (pending != null) return pending;
@@ -290,7 +284,6 @@ class ComputerLink implements HostLink {
     if (_closed) return;
     switch (_status.phase) {
       case HostLinkPhase.connected:
-        // The network may have changed under the gateway: a quick question tells whether it survived.
         unawaited(() async {
           if (!await _ping(const Duration(seconds: 5))) {
             _backoff.reset();

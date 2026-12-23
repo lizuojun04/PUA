@@ -255,8 +255,6 @@ void main() {
       final replacement = corruption == 'cycle' ? sourceId : (await h.engine.path(otherChat)).last.nodeId;
       h.database((db) => db.execute('UPDATE nodes SET parent_id = ? WHERE id = ?', [replacement, sourceId]));
       try {
-        // Both pointers satisfy the physical FK; the corruption is in the
-        // same-chat, acyclic path contract, not in a tool identity or body.
         expect(h.database((db) => db.select('PRAGMA foreign_key_check')), isEmpty);
         await expectLater(
           h.engine.readToolTurn(proposal.logicalTurnId),
@@ -276,8 +274,6 @@ void main() {
       }
       expect((await h.engine.readToolTurn(proposal.logicalTurnId))!.proposals.single.toJson(), proposal.toJson());
       await h.engine.close();
-      // The repair does not classify the engine lifecycle's programming error
-      // as a bad persisted tree merely because it too is a StateError.
       await expectLater(h.engine.readToolTurn(proposal.logicalTurnId), throwsStateError);
     });
   }

@@ -116,7 +116,6 @@ dsh_file *dsh_file_open(dsh_root *r, const char *p, size_t n, int flags,
   int access = (flags & O_ACCMODE) | (flags & O_APPEND) | O_NOFOLLOW |
                O_CLOEXEC | O_NONBLOCK | O_NOCTTY;
   if (flags & O_CREAT) {
-    // Exclusive creation never follows or truncates a pre-existing leaf.
     fd = openat(parent, leaf, access | O_CREAT | O_EXCL, mode);
     if (fd < 0 && (errno != EEXIST || (flags & O_EXCL)))
       goto fail;
@@ -128,7 +127,6 @@ dsh_file *dsh_file_open(dsh_root *r, const char *p, size_t n, int flags,
     if (fd < 0)
       goto fail;
   }
-  // No truncation, payload write or metadata mutation precedes this check.
   if (regular(fd) < 0 || link_policy(r, fd) < 0)
     goto fail;
   if ((flags & O_TRUNC) && ftruncate(fd, 0) < 0)
@@ -228,7 +226,6 @@ int dsh_file_times(dsh_file *f, const struct timespec t[2]) {
 int dsh_file_sync(dsh_file *f) { return fsync(f->fd); }
 void *dsh_file_map_private(dsh_file *f, size_t n, int prot, int flags,
                            off_t o) {
-  // No shared file-backed mapping is exposed, even if initially PROT_READ.
   if (f->reject_multilink || flags != MAP_PRIVATE ||
       (prot & ~(PROT_READ | PROT_WRITE))) {
     errno = ENOTSUP;
@@ -304,9 +301,6 @@ int dsh_file_symlink(dsh_root *r, const char *target, size_t length,
     return -1;
   }
   if (target[0] == '/') { errno = EPERM; return -1; }
-  // Deliberately narrow: relative text with no parent component. Do not infer
-  // a permanent target boundary from the link's current directory depth;
-  // links and their parent directories may subsequently be renamed.
   size_t start = 0;
   for (size_t i = 0; i <= length; ++i) {
     if (i != length && target[i] != '/') continue;
@@ -363,7 +357,6 @@ dsh_directory *dsh_directory_open(dsh_root *r, const char *p, size_t n) {
   }
   int fd;
   if (n == 0) {
-    // Fresh open description: dup would share iteration offsets across callers.
     fd = openat(r->fd, ".", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
   } else {
     int parent;
@@ -466,7 +459,6 @@ int dsh_directory_remove(dsh_root *r, const char *p, size_t n) {
   char leaf[NAME_MAX + 1];
   if (dsh_bound_parent(r->fd, p, n, &parent, leaf, sizeof leaf) < 0)
     return -1;
-  // AT_REMOVEDIR cannot follow a symlink or unlink a regular file.
   int result = unlinkat(parent, leaf, AT_REMOVEDIR), e = errno;
   close(parent);
   errno = e;
@@ -524,8 +516,6 @@ static int descriptor_path(int fd, char path[PATH_MAX]) {
   if (n < 0)
     return -1;
   path[n] = 0;
-  // proc renders a suffix for unlinked descriptors, but the same text is a
-  // valid live filename. Verify the named inode instead of guessing by text.
   struct stat opened, named;
   if (fstat(fd, &opened) < 0)
     return -1;

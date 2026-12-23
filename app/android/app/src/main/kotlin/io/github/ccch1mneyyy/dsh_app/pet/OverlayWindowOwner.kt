@@ -2,9 +2,7 @@ package io.github.ccch1mneyyy.dsh_app.pet
 
 import java.util.UUID
 
-/** Main-thread ownership, independent of Android's later View attachment notification. */
 internal class OverlayWindowOwner(private val nonce: String = UUID.randomUUID().toString()) {
-    /** [ASK]: 问一句's input bar, the one window that takes focus (for the keyboard), only while open. */
     enum class Role { PET, TARGET, BUBBLE, MENU, ASK }
 
     class Ticket internal constructor(val generation: Long, val sequence: Long, val role: Role)
@@ -25,10 +23,8 @@ internal class OverlayWindowOwner(private val nonce: String = UUID.randomUUID().
     val pendingRemovals: Int get() = entries.values.count { !it.live }
     val registeredWindows: Int get() = entries.values.count { it.remove != null }
 
-    /** A host is an actual Context instance, not just its application/accessibility type. */
     fun isHost(value: Any) = host === value
 
-    /** Retirement must be confirmed before another generation can reserve any window. */
     fun begin(value: Any): Boolean {
         if (host === value) return true
         if (host != null || entries.isNotEmpty()) return false
@@ -44,10 +40,6 @@ internal class OverlayWindowOwner(private val nonce: String = UUID.randomUUID().
         return ticket
     }
 
-    /**
-     * Remember the exact manager/view cleanup before add: an add which throws may have partially
-     * registered its window. A successful add owns the slot even before isAttachedToWindow.
-     */
     fun install(ticket: Ticket, remove: () -> Boolean, add: () -> Unit): Boolean {
         val entry = entries[ticket.role]
         check(host != null && entry?.ticket == ticket && entry.live && entry.remove == null)
@@ -75,13 +67,11 @@ internal class OverlayWindowOwner(private val nonce: String = UUID.randomUUID().
         reap(entry)
     }
 
-    /** A platform detach can arrive inside WindowManager removal; defer re-entrant cleanup. */
     fun revoke(ticket: Ticket?) {
         val entry = ticket?.let { entries[it.role] } ?: return
         if (entry.ticket == ticket) entry.live = false
     }
 
-    /** Revoke all callbacks first; a failed platform removal remains owned and blocks begin. */
     fun retire() {
         host = null
         entries.values.forEach { it.live = false }
@@ -103,17 +93,11 @@ internal class OverlayWindowOwner(private val nonce: String = UUID.randomUUID().
         if (removed && entries[entry.ticket.role] === entry) entries.remove(entry.ticket.role)
     }
 
-    /** Old notification intents also expire across a whole application-process restart. */
     fun openToken(): String? = entries[Role.PET]?.ticket?.takeIf(::owns)?.let { "$nonce:$generation:${it.sequence}" }
 
     fun acceptsOpen(token: String?) = token != null && token == openToken()
 }
 
-/**
- * removeViewImmediate may defer during traversal. A successful request must cross a main-loop
- * boundary and observe detachment before the registration can be forgotten. Exceptions leave
- * the request unconfirmed, so the owner retains it for a later bounded retry.
- */
 internal class OverlayRemoval(
     private val request: () -> Unit,
     private val detached: () -> Boolean,
@@ -133,7 +117,6 @@ internal class OverlayRemoval(
     }
 }
 
-/** A detached old Flutter binding must never revoke a newer producer. */
 internal class OverlayProducerOwner {
     private var next = 0L
     private var current: Long? = null

@@ -32,7 +32,6 @@ test("host and browser entries register the overlay and three common page slots"
   });
   assert.equal(plugin.name, "pua-example-overlay");
 
-  // Only declared owners activate injections; 0.3 removed settings.plugins.tab.
   const declared = new Set([
     "shell.overlay", "sidebar.footer.action", "settings.section", "plugins.detail.section",
   ]);

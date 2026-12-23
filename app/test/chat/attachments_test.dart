@@ -37,7 +37,6 @@ void main() {
       expect(inlineImageType(Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0])), 'image/jpeg');
       expect(inlineImageType(Uint8List.fromList('GIF89a'.codeUnits)), 'image/gif');
       expect(inlineImageType(Uint8List.fromList('RIFF\x00\x00\x00\x00WEBPVP8 '.codeUnits)), 'image/webp');
-      // HEIC and friends are not inline types: they go as files.
       expect(inlineImageType(Uint8List.fromList('\x00\x00\x00\x18ftypheic'.codeUnits)), isNull);
       expect(DraftAttachment.sniff('photo.png', Uint8List.fromList('not a png'.codeUnits)).isImage, isFalse);
       expect(DraftAttachment.sniff('scan', tinyPng).isImage, isTrue);
@@ -176,7 +175,6 @@ void main() {
       expect(find.byType(SentAttachments), findsOneWidget);
       expect(find.text('report.pdf'), findsOneWidget);
       expect(find.text('帮我看看'), findsOneWidget);
-      // Images sit above the text, not inside the bubble.
       final image = tester.getCenter(find.bySemanticsLabel('图片').first);
       final text = tester.getCenter(find.text('帮我看看'));
       expect(image.dy, lessThan(text.dy));

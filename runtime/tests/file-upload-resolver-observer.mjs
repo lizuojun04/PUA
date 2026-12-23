@@ -1,4 +1,3 @@
-// Actual Host observer and loopback-only preloader; no replacement services.
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { syncBuiltinESMExports } from 'node:module';

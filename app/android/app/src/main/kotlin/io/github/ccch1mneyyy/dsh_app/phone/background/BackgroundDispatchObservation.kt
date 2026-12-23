@@ -6,11 +6,9 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWait
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillClippedSources
 
-/** Optional facts from an ordinary action's existing tree, never an admission gate or a new read. */
 internal object BackgroundDispatchObservation {
     data class LabelSource(val label: String, val source: String?, val indent: Int, val scrollable: Boolean)
 
-    /** Only the actual target and its list ancestors contribute; no second tree read is needed. */
     fun clippedSources(elements: List<LabelSource>, targetId: Int): List<PhoneSkillClippedSources.Fact> {
         val target = elements.getOrNull(targetId - 1) ?: return emptyList()
         val ancestors = mutableListOf<Int>()
@@ -54,7 +52,6 @@ internal object BackgroundDispatchObservation {
         return readableTree(expected.packageName, value)
     }
 
-    /** The same bounded, typed native rows and their read sources also accompany target refusals. */
     fun readableTree(expectedPackage: String, value: (String) -> Any?): Boolean {
         if (value(Proto.TREE_COMPLETE) !is Boolean ||
             value(Proto.SECURE)?.let { it != false } == true ||
@@ -85,8 +82,6 @@ internal object BackgroundDispatchObservation {
         return sources.map { it as String }.toSet()
     }
 
-    /** No acknowledgement or malformed/missing facts means unknown. A serialized prefix
-     * may prove a positive match, but cannot provide complete negative evidence. */
     fun <T> accept(wait: RuntimeWait?, expected: PhoneAppIdentity, acknowledged: Any?,
                    attachment: () -> T?, value: (T, String) -> Any?, frame: (T) -> RuntimeFrame) {
         val accept = wait?.onDispatchObservation ?: return
@@ -103,7 +98,6 @@ internal object BackgroundDispatchObservation {
         accept(before)
     }
 
-    /** Extra serialization runs after the original action. Its failure cannot rewrite that receipt. */
     fun <T> attach(encode: () -> T?, publish: (T) -> Unit) {
         try { encode()?.let(publish) }
         catch (error: InterruptedException) { Thread.currentThread().interrupt() }

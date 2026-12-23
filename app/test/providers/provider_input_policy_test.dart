@@ -1,6 +1,3 @@
-// Actual form -> EditableText -> TextInput channel policy. No device IME is
-// instantiated; the emitted configurations are also fed to the pinned Android
-// embedding contract probe in the G53 evidence bundle.
 import 'dart:convert';
 
 import 'package:dsh_app/state/android_features.dart';

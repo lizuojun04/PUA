@@ -146,7 +146,6 @@ void main() {
     c.dispose();
     bridge.snapshots.single.complete(RuntimeLogSnapshot([_entry(1)], 1));
     await _settle();
-    // tearDown receives a fresh container; the disposed one is not reused.
     c = ProviderContainer();
   });
 

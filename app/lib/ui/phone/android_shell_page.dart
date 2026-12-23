@@ -42,7 +42,6 @@ String androidShellErrorText(L10n l10n, String code) => switch (code) {
   _ => l10n.androidShellErrorUnknown,
 };
 
-/// Setup is separate from screen control; only its master switch gates enabling.
 class AndroidShellPage extends ConsumerStatefulWidget {
   const AndroidShellPage({super.key});
 
@@ -143,7 +142,6 @@ class _AndroidShellPageState extends ConsumerState<AndroidShellPage> {
     await _run(() => pairing ? _channel.pair(input.code!, port: input.port) : _channel.connect(port: input.port));
   }
 
-  /// Stop remains available while a pairing/connection request is pending.
   Future<void> _stop() async {
     if (_stopping) return;
     final operation = ++_operation;
@@ -355,7 +353,6 @@ class _AdbInput {
   final int? port;
 }
 
-/// Pairing and connection use separate short-lived forms and port controllers.
 class _AdbInputDialog extends StatefulWidget {
   const _AdbInputDialog({required this.pairing});
 
@@ -432,7 +429,6 @@ class _AdbInputDialogState extends State<_AdbInputDialog> {
           onPressed: _readInput() == null
               ? null
               : () {
-                  // Input may change after this button was built but before the next frame.
                   final input = _readInput();
                   if (input == null) return;
                   _code.clear();

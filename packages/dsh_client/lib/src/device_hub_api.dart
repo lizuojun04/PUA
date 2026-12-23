@@ -1,4 +1,3 @@
-/// The Host's device directory, issuer logout outcomes and live presence.
 library;
 
 import 'dart:async';
@@ -75,7 +74,6 @@ class DeviceInfo {
 
   final String id;
 
-  /// Includes kinds supplied by separately compiled Host plugins.
   final String kind;
   final bool secure;
   final List<DevicePresenceState> states;
@@ -84,7 +82,6 @@ class DeviceInfo {
   final String? platformVersion;
   final DeviceBrowserInfo? browser;
 
-  /// Latest reported login time in Unix milliseconds.
   final int? lastLoginAt;
   final JsonMap? attributes;
 
@@ -138,10 +135,8 @@ class DeviceLogoutIssuer {
 
   final String issuer;
 
-  /// revoked, partial, failed or unsupported. Preserve future issuer states.
   final String state;
 
-  /// Issuer-defined public JSON; this is not necessarily an object.
   final Object? details;
 }
 
@@ -210,7 +205,6 @@ extension DeviceHubApi on DshClient {
       return DeviceHubList.fromJson(await rpc.call(endpoint));
     } on Object catch (error) {
       if (isRemoteEndpointAbsent(error, endpoint)) return null;
-      // A remote tunnel can deny this route before the Host's Gateway sees it.
       if (carrier.kind == 'remote-relay' && error is DshRemoteException && error.code == 'METHOD_NOT_ALLOWED') {
         return null;
       }
@@ -218,13 +212,9 @@ extension DeviceHubApi on DshClient {
     }
   }
 
-  /// A failed issuer may already have revoked some credentials. Never replay
-  /// this operation or remove a row optimistically from the directory.
   Future<DeviceLogoutResult> requestDeviceLogout(String deviceId) async =>
       DeviceLogoutResult.fromJson(await rpc.call('deviceHub/requestLogout', {'deviceId': deviceId}));
 
-  /// One presence stream. Transport loss remains visible to its owner, which
-  /// can reopen using the Host's poll interval.
   Stream<DeviceHubPresence> watchDevicePresence() {
     final controller = StreamController<DeviceHubPresence>();
     controller.onListen = () {
@@ -242,8 +232,6 @@ extension DeviceHubApi on DshClient {
               onDone: controller.close,
               cancelOnError: true,
             );
-        // Cancellation must reach MuxStream even while no item is arriving.
-        // An async* await-for can remain suspended before its finally block.
         controller
           ..onPause = subscription.pause
           ..onResume = subscription.resume

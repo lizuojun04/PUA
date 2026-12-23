@@ -137,7 +137,6 @@ class RuntimeSafMaintenanceTest {
                 assertTrue(share.rootMaintenanceEnabled)
                 assertTrue(share.runtimeBlocked)
                 assertFalse(share.rootMaintenanceReady)
-                // A separate document caller can take access; this callback may take the runtime monitor.
                 val workspace = pool.submit<Int> { share.withAccess("workspace", { false }) { 9 } }
                 assertEquals(9, workspace.get(5, TimeUnit.SECONDS))
                 recovery.clear()
@@ -163,7 +162,6 @@ class RuntimeSafMaintenanceTest {
             }
             assertTrue(sweeping.await(5, TimeUnit.SECONDS))
             assertThrows(RootMaintenanceActiveException::class.java) { share.requireRuntimeAvailable() }
-            // The stop check can wait on /proc; live workspace callbacks still have their gate.
             assertEquals(5, share.withAccess("workspace", { false }) { 5 })
             release.countDown()
             enabled.get(5, TimeUnit.SECONDS)

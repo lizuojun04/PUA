@@ -1,5 +1,3 @@
-// Two computers meeting through the device that is connected to both, over two real hosts.
-
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -28,7 +26,6 @@ void main() {
     expect(known, contains(idB));
     expect((await b.connection.gatewayState()).devices.map((d) => d.id), contains(idA));
 
-    // Not again, not even by a new run of the app.
     expect(await introducer.run({idA: a.connection, idB: b.connection}), isEmpty);
     expect(await ComputerIntroducer().run({idA: a.connection, idB: b.connection}), isEmpty);
   }, skip: skip);
@@ -50,7 +47,6 @@ void main() {
     addTearDown(a.stop);
     final introducer = ComputerIntroducer();
     expect(await introducer.run({'only': a.connection}), isEmpty);
-    // The other one is a connection that goes nowhere.
     final nowhere = DshConnection(Uri.parse('http://127.0.0.1:1'));
     addTearDown(nowhere.close);
     expect(await introducer.run({'a': a.connection, 'b': nowhere}), isEmpty);

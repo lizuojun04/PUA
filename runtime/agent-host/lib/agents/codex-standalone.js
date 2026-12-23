@@ -6,8 +6,6 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { runManager } from './package-install.js';
 
-// Use the standalone installer's official package and checksums. Running
-// "codex update" would fetch a shell installer and may edit the user's profile.
 export async function updateStandalone({ file, spec, env }, signal, onProgress) {
   const root = join(env.CODEX_HOME || join(homedir(), '.codex'), 'packages/standalone');
   const current = join(root, 'current');

@@ -97,7 +97,6 @@ class _PerformancePageState extends ConsumerState<PerformancePage> {
               ),
           ],
         ),
-        // iOS paces frames itself (RefreshRateService leaves it alone).
         if (ref.watch(operatingSystemProvider) != 'ios')
           SettingsSection(
             footer: Text(ohos ? l10n.performanceRefreshHintOhos : l10n.performanceRefreshHint),
@@ -143,7 +142,6 @@ class _PerformancePageState extends ConsumerState<PerformancePage> {
               value: !defaults.reduceMotion,
               onChanged: (value) => unawaited(notifier.setAnimations(value)),
             ),
-            // A finer choice inside animations: with them off there is nothing to choose.
             if (!defaults.reduceMotion && !MediaQuery.disableAnimationsOf(context)) ...[
               SettingsSwitchTile(
                 key: const ValueKey('performance-fluid'),
@@ -224,7 +222,6 @@ class _PerformancePageState extends ConsumerState<PerformancePage> {
               ),
           ],
         ),
-        // 大字号下最后一行也要能整个滚进视野:滚动到底时留出一点余量。
         const SizedBox(height: 72),
       ],
     );

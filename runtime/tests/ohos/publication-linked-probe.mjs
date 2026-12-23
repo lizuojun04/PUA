@@ -5,8 +5,6 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { spawnSync } from 'node:child_process';
 
-// The Linux test launcher registers the module before Node initializes. There is
-// deliberately no require('.node') fallback: this probe verifies the linked path.
 assert.equal(process.version, 'v24.22.1');
 const strict = process.argv.includes('--strict');
 if (strict) {

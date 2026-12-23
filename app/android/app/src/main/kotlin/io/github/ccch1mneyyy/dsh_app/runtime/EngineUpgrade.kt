@@ -9,7 +9,6 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption
 
-/** An upgrade must never fall back to rebuilding an existing user system. */
 internal class RuntimeUpgradeBlocked(reason: String) : IllegalStateException("runtime_upgrade_blocked:$reason")
 
 internal val ENGINE_PATHS = listOf(
@@ -27,11 +26,6 @@ internal data class EngineUpgradeSpec(val baseId: String, val ubuntuVersion: Str
     }
 }
 
-/**
- * A forward-only, durable transaction. Its new payload and old engine are outside
- * staging, which install may discard. User files never enter the transaction.
- * A killed install resumes before staging is touched, even across APK versions.
- */
 internal class EngineUpgrade(
     private val base: File,
     private val sync: () -> Unit,
@@ -48,7 +42,6 @@ internal class EngineUpgrade(
 
     fun isPending(): Boolean = present(pending)
 
-    /** Old payload from a committed upgrade; never resumes or discards an unfinished one. */
     fun cleanupCommitted() = remove(done)
 
     fun activate(version: String, spec: EngineUpgradeSpec) {
@@ -56,7 +49,6 @@ internal class EngineUpgrade(
         validateVersion(version)
         recover()
         val staging = File(base, "staging")
-        // Validate every path before the first mutation of the active tree.
         for (path in spec.paths) {
             safePath(root, path)
             val source = safePath(staging, path)
@@ -78,9 +70,7 @@ internal class EngineUpgrade(
         recover()
     }
 
-    /** The version completed by this call, or null when no published journal needed recovery. */
     fun recover(): String? {
-        // Committed transactions are retired atomically before their cleanup.
         cleanupCommitted()
         if (!present(pending)) {
             remove(preparing)
@@ -112,8 +102,6 @@ internal class EngineUpgrade(
                     move(target, old)
                     afterStep("backup:$path")
                 }
-                // With an old copy already present, target can only be the new
-                // entry from an interrupted rename. Do not delete unknown data.
                 if (present(target)) throw RuntimeUpgradeBlocked("transaction")
                 ensureParent(target)
                 move(next, target)
@@ -148,8 +136,6 @@ internal class EngineUpgrade(
 
     private fun move(from: File, to: File) {
         check(from.renameTo(to)) { "could not move engine upgrade entry" }
-        // Persist the destination before the source removal: a power cut must
-        // not make an entry unreachable from both sides of a cross-dir rename.
         syncDirectory(to.parentFile!!)
         if (from.parentFile != to.parentFile) syncDirectory(from.parentFile!!)
     }
@@ -161,8 +147,6 @@ internal class EngineUpgrade(
     private fun present(file: File): Boolean = Files.exists(file.toPath(), NOFOLLOW_LINKS)
 
     private fun safePath(tree: File, relative: String): File {
-        // Managed leaf symlinks are moved as links, never followed. A user's
-        // symlinked parent must not redirect an upgrade outside the system.
         var parent: File? = File(tree, relative).parentFile
         while (parent != null) {
             if (Files.isSymbolicLink(parent.toPath())) throw RuntimeUpgradeBlocked("symlink")
@@ -184,7 +168,6 @@ internal class EngineUpgrade(
     }
 }
 
-/** Publish only a complete marker, after its caller has synced the runtime data. */
 internal fun publishRuntimeVersion(base: File, version: String, syncDirectory: (File) -> Unit) {
     val temporary = File(base, "rootfs.version.next")
     Files.deleteIfExists(temporary.toPath())

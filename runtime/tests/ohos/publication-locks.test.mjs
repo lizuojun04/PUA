@@ -129,7 +129,7 @@ test('close releases only after its promise settles, even if close event fired e
   const gate = deferred();
   const close = first.close;
   first.close = async () => {
-    first.emit('close'); // Node 24 emits this before pending operations drain.
+    first.emit('close');
     await gate.promise;
     await close();
   };

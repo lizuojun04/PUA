@@ -1,5 +1,3 @@
-// Production preset's native filesystem, command and web tools, executing inside
-// the pinned AgentLoop. Only model decisions and the web page are local fixtures.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
@@ -35,7 +33,6 @@ async function mountHostTools(f) {
   await f.ctx.plugin((await f.engine.load('dsh-web')).WebRuntime, {}).await();
   await f.ctx.plugin(await f.engine.load('dsh-web-fetch-http'), {}).await();
 
-  // Use the shipped rows/config. This fixture exercises these three tools, not every plugin in the profile.
   const yaml = createRequire(join(f.engine.prefix, 'package.json'))('js-yaml');
   const schema = yaml.DEFAULT_SCHEMA.extend([new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar' })]);
   const source = await readFile(new URL('../bridge/pua-bridge/cordis.patch.yml', import.meta.url), 'utf8');
@@ -44,7 +41,7 @@ async function mountHostTools(f) {
     const row = preset.config.plugins.find(plugin => plugin.id === id);
     assert(row, 'Missing companion preset plugin: ' + id);
     if (row.disabled !== undefined) {
-      assert.equal(row.disabled, "process.platform === 'win32'"); // Linux/Unix test, see skip below.
+      assert.equal(row.disabled, "process.platform === 'win32'");
     }
     return { id, config: row.config, name: pathToFileURL(join(f.engine.base,
       row.name.slice('@deepseek-ai/'.length), 'lib/index.js')).href };
@@ -82,7 +79,6 @@ test('companion reads a file, writes and runs code, then fetches a fixture web p
     }
   } });
   t.after(() => f.dispose());
-  // Preserve the fixture's fake model and allow only this test's local page.
   const modelFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const address = new URL(input instanceof Request ? input.url : input);
@@ -107,8 +103,6 @@ test('companion reads a file, writes and runs code, then fetches a fixture web p
   assert.equal(pageReads, 1);
 });
 
-// These turns use the production registration, HTTP bridge and Inbox claim.
-// The phone answers from fixtures, without an Android device or real photos.
 async function offerPhone(f, agent, requestId, definitions, httpFetch, signal) {
   f.ctx.provide('connection', { admit: req => req.headers.authorization === 'fixture-owner'
     ? { peer: { principal: { kind: 'owner' } } } : { rejection: 403 } });

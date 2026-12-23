@@ -1,9 +1,3 @@
-// Goldens of the native engine settings (light + dark): the curated pages,
-// the generated form of a plugin, a number sheet, a locked page, the plugin
-// inventory and its detail sheet, and the hub.
-//
-//   flutter test --update-goldens test/engine_settings
-
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/engine_settings/engine_settings_hub.dart';
 import 'package:dsh_app/ui/engine_settings/engine_settings_page.dart';
@@ -46,7 +40,6 @@ void engineGolden(
   }
 }
 
-/// The recorded Host with a few of the user's own values.
 FakeSettingsHost customized() {
   final host = FakeSettingsHost()..bundles = recordedBundles();
   host.namespaces['ui-chat']!.user = {'linkOpening': 'new-tab'};

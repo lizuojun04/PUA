@@ -33,7 +33,6 @@ void _report(WorkshopReportSample sample) {
   final state = sample.report;
   expect(state.session, same(sample.access.session));
   expect(state.busy, state.phase == WorkshopReportPhase.sending);
-  // Reporting remains available when both upload feature switches are off.
   expect(sample.access.uploadsEnabled, isFalse);
   expect(sample.access.canSubmit('companion'), isFalse);
   expect(sample.access.canAuthenticate, isTrue);
@@ -80,7 +79,6 @@ void main() {
         expect(item.reviewReason, isNotEmpty);
       }
       if (status == WorkshopSubmissionStatus.withdrawn) expect(item.withdrawalReason, isNotEmpty);
-      // An approved submission has no "current public release" field here.
     });
   }
   _sample('submissionsEmpty', submissionsEmpty, (sample) {
@@ -132,7 +130,7 @@ void main() {
   _sample('submissionsDetailLoaded', submissionsDetailLoaded, (sample) {
     _submissions(sample); expect(sample.submissions.detail, isNotNull);
     expect(sample.submissions.detailError, isNull);
-    expect(sample.submissions.items, isEmpty); // A detail read does not insert an out-of-page row.
+    expect(sample.submissions.items, isEmpty);
   });
   _sample('submissionsDetailFailedKeepsValue', submissionsDetailFailedKeepsValue, (sample) {
     _submissions(sample); expect(sample.submissions.detail, isNotNull);

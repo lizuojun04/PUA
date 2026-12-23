@@ -1,7 +1,3 @@
-// 4 Distinct, Collision-Verified Spatial Floor Layouts for the 5.8 x 5.8 Room
-// Floor spans x in [-2.85, +2.85], z in [-2.85, +2.85].
-// Back wall interior at z = -2.84; left wall interior at x = -2.84 (window sill protrudes to x = -2.62 at y = 1.08..1.15).
-
 export const ROOM_LAYOUTS = {
   classic_studio: {
     desk: { pos: [0.74, 0, -2.26], rotY: 0, footprint: [2.16, 0.96] },
@@ -41,7 +37,6 @@ export const ROOM_LAYOUTS = {
   },
 
   window_desk: {
-    // Desk runs along the left window wall (monitors face +X toward camera, cleanly 0.08 in front of sill)
     desk: { pos: [-2.06, 0, -0.15], rotY: Math.PI / 2, footprint: [0.96, 2.16] },
     deskChair: { model: 'chair_A', pos: [-1.02, 0, -0.06], rotY: -Math.PI / 2 + 0.28, scale: 0.82, footprint: [0.66, 0.64] },
     primaryCabinet: { model: 'cabinet_small', pos: [2.08, 0, -2.38], rotY: 0, scale: 0.80, topY: 0.80, footprint: [0.80, 0.80] },
@@ -79,7 +74,6 @@ export const ROOM_LAYOUTS = {
   },
 
   cozy_loft: {
-    // 2-seater sofa & low wooden coffee table anchor the window lounge; desk tucks back-right
     desk: { pos: [0.94, 0, -2.26], rotY: 0, footprint: [2.16, 0.96] },
     deskChair: { model: 'chair_A', pos: [0.84, 0, -1.24], rotY: Math.PI + 0.28, scale: 0.82, footprint: [0.64, 0.66] },
     primaryCabinet: { model: 'cabinet_medium', pos: [-1.62, 0, -2.42], rotY: 0, scale: 0.78, topY: 0.78, footprint: [1.56, 0.78] },
@@ -117,7 +111,6 @@ export const ROOM_LAYOUTS = {
   },
 
   collector_gallery: {
-    // Symmetric museum gallery: Star shadowbox + credenza dead center, desk along front-left, armchair right, hero prop beside credenza (zero occlusion of whale!)
     desk: { pos: [-2.10, 0, 1.28], rotY: Math.PI / 2, footprint: [0.96, 2.16] },
     deskChair: { model: 'chair_B_wood', pos: [-1.12, 0, 1.32], rotY: -Math.PI / 2 - 0.16, scale: 0.82, footprint: [0.64, 0.66] },
     primaryCabinet: { model: 'cabinet_medium', pos: [-0.22, 0, -2.42], rotY: 0, scale: 0.80, topY: 0.80, footprint: [1.60, 0.80] },
@@ -156,10 +149,6 @@ export const ROOM_LAYOUTS = {
   },
 };
 
-/**
- * Validates that no floor-level furniture AABBs overlap or breach the room walls.
- * Returns `{ ok: boolean, issues: string[] }`.
- */
 export function validateAllLayouts() {
   const issues = [];
   const BOUND = 2.86;
@@ -190,7 +179,6 @@ export function validateAllLayouts() {
     pushBox('plantSlot', lay.plantSlot.pos, lay.plantSlot.footprint);
     pushBox('heroFloorSlot', lay.heroFloorSlot.pos, lay.heroFloorSlot.footprint);
 
-    // Also verify moonLamp clears the folded blanket mounted at nestPos + (0.62, 0.54)
     const bx = lay.whaleZone.nestPos[0] + 0.62;
     const bz = lay.whaleZone.nestPos[2] + 0.54;
     const mx = lay.whaleZone.moonPos[0];
@@ -204,7 +192,6 @@ export function validateAllLayouts() {
       for (let j = i + 1; j < boxes.length; j++) {
         const a = boxes[i];
         const b = boxes[j];
-        // moonLamp intentionally snuggles just outside the circular knit nest rim (check radial clearance)
         if ((a.id === 'whaleNest' && b.id === 'moonLamp') || (a.id === 'moonLamp' && b.id === 'whaleNest')) {
           const dist = Math.hypot(
             lay.whaleZone.nestPos[0] - lay.whaleZone.moonPos[0],

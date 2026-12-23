@@ -17,8 +17,6 @@ WorkshopInstallSample _readInstall(_LocalSample harness, WorkshopEntry entry) =>
 Future<WorkshopInstalled> _sampleCommit(_LocalSample harness, StateInstallCall call) async {
   final saved = await harness.repository.commit(call);
   if (saved.receipt.kind != 'pet') return saved;
-  // Keep the existing seam's call recording, but use PetLibrary's real prefix
-  // instead of StatePackages' arbitrary local label in page-facing samples.
   final local = WorkshopInstalled(localId: 'user-${saved.receipt.id}', receipt: saved.receipt);
   harness.packages.rows = [for (final row in harness.packages.rows) identical(row, saved) ? local : row];
   return local;
@@ -63,8 +61,6 @@ Future<WorkshopInstallSample> _installInFlight({int? received, int? total,
 Future<WorkshopInstallSample> installPreparing() => _installInFlight();
 Future<WorkshopInstallSample> installDownloadingStarted() => _installInFlight(received: 0, total: 4);
 Future<WorkshopInstallSample> installDownloadingHalf() => _installInFlight(received: 2, total: 4);
-/// The notifier's nullable progress contract. The current repository normally
-/// supplies metadata.size to its downloader, so this is a seam-level sample.
 Future<WorkshopInstallSample> installDownloadingUnknownTotal() => _installInFlight(received: 2);
 Future<WorkshopInstallSample> installVerifying() => _installInFlight(received: 4, total: 4, verifying: true);
 Future<WorkshopInstallSample> installCancelling() => _installInFlight(received: 2, total: 4, cancelling: true);
@@ -89,8 +85,6 @@ Future<WorkshopInstallSample> _installFinished({String? error, bool refreshFailu
     call.onVerifying?.call();
     if (error != null && !call.replaceExisting) throw WorkshopException(error);
     final result = await _sampleCommit(harness, call);
-    // Model cancellation after the installer has committed, not cancellation
-    // before the repository's last cancellation check.
     if (cancel && committedDespiteCancel) await gate.wait();
     return result;
   };
@@ -128,9 +122,6 @@ Future<WorkshopInstallSample> installSucceededRefreshFailed() => _installFinishe
 Future<WorkshopInstallSample> installCancelled() => _installFinished(cancel: true);
 Future<WorkshopInstallSample> installCancelledButCommitted() => _installFinished(cancel: true, committedDespiteCancel: true);
 
-/// This uses the REAL repository preflight with an old selected entry. The
-/// fresh catalog no longer contains that entry. _current rejects before any
-/// downloader/filesystem work, rather than a fake inventing the rejection.
 Future<WorkshopInstallSample> _installOldSelection({required bool companionDisabled}) async {
   final entry = workshopSampleEntry(kind: companionDisabled ? 'companion' : 'pet');
   final old = workshopSampleInstalled(kind: entry.metadata.kind);

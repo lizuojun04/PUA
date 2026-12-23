@@ -1,9 +1,3 @@
-// The official market's copy on the phone (docs/design/plugin-seams.md):
-// read from the public bucket first, then the Worker; kept six hours without
-// asking, then revalidated with its ETags (304); a pull or 重试 always asks;
-// offline uses the copy. And over real HTTP: a 304, and the 302 that sends
-// released apps from go.chimneys.ai to the bucket.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,8 +11,6 @@ import 'support/fake_plugin_host.dart';
 const _dl = 'https://dl.chimneys.ai/market/';
 const _go = 'https://go.chimneys.ai/market/';
 
-/// Both bases with the fixtures; a file missing for a base is 404. ETags are
-/// the body's hash; [down] bases throw like an unreachable host.
 class _Server {
   _Server() {
     for (final base in [_dl, _go]) {
@@ -30,7 +22,6 @@ class _Server {
   final files = <String, String>{};
   final down = <String>{};
 
-  /// Every GET: `<url>`, or `<url> <etag>` when one was sent.
   final requests = <String>[];
 
   Future<MarketFile> get(Uri url, {String? etag}) async {
@@ -42,7 +33,6 @@ class _Server {
     return (text: tag == etag ? null : body, etag: tag);
   }
 
-  /// [url]'s sidecar with [name] pinned at another version than the index.
   void bump(String url, String name) {
     final sidecar = jsonDecode(files[url]!) as Map<String, Object?>;
     ((sidecar['plugins']! as Map)[name] as Map)['version'] = '9.9.9';
@@ -50,7 +40,6 @@ class _Server {
   }
 }
 
-/// Moves the copy's fetch time [age] into the past.
 Future<void> _age(Duration age) async {
   final prefs = await SharedPreferences.getInstance();
   final copy = jsonDecode(prefs.getString('market.official')!) as Map<String, Object?>;
@@ -86,7 +75,6 @@ void main() {
       final unchanged = await fetchOfficialMarket(get: server.get);
       expect(server.requests, ['${_dl}pua.json ${tags['pua.json']}', '${_dl}index.json ${tags['index.json']}']);
       expect(unchanged.byName['@pua/media']!.section, MarketSection.official);
-      // The 304s renewed it.
       server.requests.clear();
       await fetchOfficialMarket(get: server.get);
       expect(server.requests, isEmpty);
@@ -127,7 +115,6 @@ void main() {
     });
 
     test('keeps only a pair that agrees on every pinned version', () async {
-      // The edge can serve a new index.json beside an old pua.json for a few minutes.
       final server = _Server()..bump('${_dl}pua.json', '@pua/media');
       final mixed = await fetchOfficialMarket(get: server.get);
       expect(mixed.byName['@pua/media']!.listing, isNull);
@@ -154,7 +141,6 @@ void main() {
   });
 
   group('over HTTP', () {
-    /// A local server: [handle] answers each request.
     Future<HttpServer> serve(void Function(HttpRequest request) handle) async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));

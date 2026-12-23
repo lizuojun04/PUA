@@ -1,18 +1,3 @@
-// 设置 › 主题 › 桌面图标 › 图片快捷方式: the user's own picture as a home-screen shortcut
-// that opens the app (lib/state/icon_shortcut_state.dart says why it's a shortcut and not the
-// icon). Pick a picture, place it in the launcher's own icon shape, name it, add it.
-//
-// ╭──────────────────────────────────────────╮
-// │ 图片快捷方式                          ×  │
-// │              ╭────────╮                   │  the picture in the launcher's mask,
-// │              │  ▒▒▒▒  │                   │  drag / pinch inside it
-// │              ╰────────╯                   │
-// │           拖动或双指缩放 · 换一张           │
-// │  名称  [ PUA                       ]   │
-// │  系统不允许…部分桌面会在它的角上加一个小标  │
-// │  [            添加到桌面               ]  │
-// ╰──────────────────────────────────────────╯
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -38,7 +23,6 @@ import '../../theme/theme.dart';
 import '../settings_widgets.dart';
 import 'app_icon_picker.dart';
 
-/// The row under the launcher icons.
 class IconShortcutTile extends StatelessWidget {
   const IconShortcutTile({super.key});
 
@@ -57,7 +41,6 @@ Future<void> showIconShortcutSheet(BuildContext context) => showAppSheet<void>(
   builder: (_) => const IconShortcutSheet(),
 );
 
-/// Reads one picture with the system photo picker: its bytes, or null when cancelled.
 typedef PicturePicker = Future<Uint8List?> Function();
 
 final shortcutPicturePickerProvider = Provider<PicturePicker>((ref) => _pickPicture);
@@ -85,13 +68,10 @@ Future<Uint8List?> _pickPicture() async {
 class IconShortcutSheet extends ConsumerStatefulWidget {
   const IconShortcutSheet({super.key});
 
-  /// The crop well's side at most.
   static const well = 216.0;
 
-  /// The shortcut bitmap: the 108 dp adaptive layer at xxxhdpi.
   static const output = 432;
 
-  /// Pictures are decoded no larger than this on the long side (plenty for a zoomed crop).
   static const decodeSide = 1600;
 
   @override
@@ -129,7 +109,6 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
     super.dispose();
   }
 
-  /// The picture's size in the well: covering it.
   Size get _childSize {
     final p = _picture!;
     final scale = math.max(_side / p.width, _side / p.height);
@@ -205,7 +184,6 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
     return recorder.endRecording().toImage(w, h);
   }
 
-  /// What the well shows, in the picture's pixels.
   Rect get _crop {
     final inv = Matrix4.inverted(_transform.value);
     final topLeft = MatrixUtils.transformPoint(inv, Offset.zero);
@@ -297,7 +275,6 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
                       l10n.iconShortcutConfirm,
                       style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface),
                     ),
-                    // HarmonyOS asks before the request returns: nothing to allow afterwards.
                     if (ref.watch(operatingSystemProvider) != 'ohos') ...[
                       const SizedBox(height: 4),
                       Row(
@@ -407,14 +384,9 @@ class _Outline extends CustomPainter {
   bool shouldRepaint(_Outline old) => old.path != path || old.color != color;
 }
 
-/// The shortcut's bitmap: the 108 dp adaptive layer, [IconShortcutSheet.output] square, with
-/// [crop] (picture pixels) in its middle 72 — what the launcher shows — and the picture carrying
-/// on around it (the launcher's mask and parallax reach a little further), on [fill] where the
-/// picture ends.
 Future<Uint8List> shortcutBitmap(ui.Image picture, Rect crop, Color fill) async {
   const out = IconShortcutSheet.output;
   final side = out.toDouble();
-  // 72 of 108: the visible middle grows by a quarter of the crop on each side.
   final src = crop.inflate(crop.width / 4);
   final bounds = Rect.fromLTWH(0, 0, picture.width.toDouble(), picture.height.toDouble());
   final clipped = src.intersect(bounds);

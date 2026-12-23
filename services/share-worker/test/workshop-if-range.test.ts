@@ -1,4 +1,3 @@
-// Small original synthetic archive; no real model, account, credential or load.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { workshop } from '../src/workshop';
 import { assetUrl } from '../src/workshop-common';
@@ -13,7 +12,6 @@ afterEach(() => vi.restoreAllMocks());
 
 async function published() {
   const bucket = new PetBucket();
-  // HTTP Last-Modified has seconds, while R2 uploaded can have milliseconds.
   bucket.now = () => new Date('2026-11-11T00:00:00.789Z');
   const { env } = makeEnv({ BUCKET: bucket as unknown as R2Bucket }), bytes = pet(), meta = metaFor(bytes);
   const call = (path: string, method = 'GET', body?: object | Uint8Array, admin = false, headers = {}) => workshop(new Request('https://workshop.invalid' + path, {

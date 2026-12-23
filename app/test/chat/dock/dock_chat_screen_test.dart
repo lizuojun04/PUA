@@ -1,7 +1,3 @@
-// The dock in the chat screen: it sits in the composer column above the
-// activity strip, and the list follows the column frame by frame while a bar
-// rises, sinks or the checklist opens (no seam, no jump).
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/goal_dock_state.dart';
 import 'package:dsh_app/ui/chat/widgets/live_clock.dart';
@@ -40,13 +36,10 @@ double _lastRowBottom(WidgetTester tester) {
 double _columnTop(WidgetTester tester) =>
     tester.getRect(find.ancestor(of: find.byType(Composer), matching: find.byType(SafeArea)).first).top;
 
-/// 0 when the last row sits 8 above the composer column.
 double _seam(WidgetTester tester) => _columnTop(tester) - 8 - _lastRowBottom(tester);
 
 Future<FakeChatController> _open(WidgetTester tester, ChatState state) async {
   usePhoneView(tester);
-  // Bottom-seam assertions require overflowing content. Short transcripts
-  // intentionally align at the top, including while dock bars change height.
   tester.view.physicalSize = const Size(780, 1200);
   final harness = ChatHarness(session: 's1', states: {'s1': state});
   final backend = FakeGoalBackend(canRead: false);
@@ -99,12 +92,10 @@ void main() {
     for (final r in [goal, strip]) {
       expect(r.right, composer.right);
     }
-    // The top bar makes room for the fold button, which ends where the composer does.
     final fold = tester.getRect(find.byKey(const ValueKey('dock-fold')));
     expect(fold.top, todo.top);
     expect(fold.right, composer.right);
     expect(fold.left - todo.right, DockStackMetrics.accessoryGap);
-    // The strip does not repeat the count the todo bar shows.
     expect(find.textContaining('进度 '), findsNothing);
     expect(_seam(tester), moreOrLessEquals(0, epsilon: 0.5));
   });
@@ -133,7 +124,6 @@ void main() {
     expect(goal.top - todo.top, moreOrLessEquals(DockStackMetrics.peek, epsilon: 0.01));
     expect(strip.left, composer.left);
     expect(strip.right, composer.right);
-    // The todo bar is behind: the strip says the count instead.
     expect(find.textContaining('进度 '), findsOneWidget);
     expect(_seam(tester), moreOrLessEquals(0, epsilon: 0.5));
 

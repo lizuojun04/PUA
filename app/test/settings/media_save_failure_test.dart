@@ -14,8 +14,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 enum _Write { success, refused, throwsError }
 
-/// Android's commit may update its memory before reporting a disk failure.
-/// Reloading that backend is deliberately different from a cold reopen.
 class _Preferences extends SharedPreferencesStorePlatform {
   _Preferences(Map<String, Object> saved) : durable = Map.of(saved), cached = Map.of(saved);
 
@@ -115,8 +113,6 @@ void main() {
         await prefs.reload();
         expect(jsonDecode(prefs.getString(key)!)['path'], next.path, reason: 'reload still sees the platform cache');
         if (write == _Write.refused) {
-          // Framing an existing picture keeps its established per-run behavior:
-          // a refused preference write must not become an uncaught exception.
           if (wallpaper) {
             await container.read(customWallpaperProvider.notifier).frame(zoom: 2, alignX: 0, alignY: 0);
           } else {
@@ -125,7 +121,6 @@ void main() {
         }
         if (failed) expect(store.durable['flutter.$key'], saved);
 
-        // A fresh platform cache and provider read only the persisted values.
         SharedPreferencesStorePlatform.instance = _Preferences(store.durable);
         SharedPreferences.resetStatic();
         final reopened = ProviderContainer();

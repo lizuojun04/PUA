@@ -97,7 +97,6 @@ void main() {
     await make(delayOwner: true);
     await end('s1');
     expect(native.callsOf('finishTask'), isEmpty);
-    // This is the initial request's delayed response, not a new post-end scan.
     client.ownerSnapshot.complete([notify.session('s1', running: true)]);
     await notify.settle();
     expect(native.callsOf('finishTask'), hasLength(1));

@@ -1,5 +1,3 @@
-// 手机技能 (docs/design/phone-control.md): the skills page, a draft's
-// 收下 / 不要, and the draft card in the chat the task ran in.
 import 'dart:async';
 
 import 'package:dsh_app/phone/phone_skill.dart';
@@ -282,7 +280,6 @@ void main() {
       ));
       await tester.pump();
       expect(tester.widget<TextField>(input).controller!.value.composing, const TextRange(start: 0, end: 2));
-      // A completed IME edit may also deliberately return the text to the opening value.
       tester.testTextInput.enterText(_sections['entry']!);
       await tester.pump();
       expect(requests.single.method, saved ? 'skills.save' : 'skills.accept');
@@ -373,7 +370,6 @@ void main() {
     expect(tester.widget<Switch>(toggle).value, isTrue);
     final reads = native.callsOf('skills.list').length;
 
-    // The store already committed the suspension. Only a subsequent list exposes it to the page.
     native.skills[name] = _skill(state: 'suspended');
     native.results['skills.setEnabled'] = {'error': 'io', 'detail': 'Phone skill storage is unavailable.'};
     await tester.tap(toggle);
@@ -552,7 +548,6 @@ void main() {
     final native = FakePhoneNative()..drafts['d1'] = _draft();
     tester.view.viewInsets = const FakeViewPadding(bottom: 900);
     addTearDown(tester.view.resetViewInsets);
-    // Like ChatScreen, rebuild from above the Scaffold when the keyboard moves.
     await pumpPhone(
       tester,
       Builder(
@@ -589,7 +584,6 @@ void main() {
       );
       final discard = find.byKey(const ValueKey('phone-skill-draft-discard'));
       for (var i = 0; i < presses; i++) {
-        // The same enabled row can receive another pointer event before its next frame.
         await tester.tap(discard);
       }
       await tester.pumpAndSettle();
@@ -601,7 +595,6 @@ void main() {
         await tester.tap(find.text('撤销'));
         await tester.pumpAndSettle();
       }
-      // Drive both potential windows, including their enter and exit animations.
       for (var i = 0; i < 2; i++) {
         await tester.pump(const Duration(seconds: 6));
         await tester.pumpAndSettle();
@@ -673,7 +666,7 @@ void main() {
     Navigator.of(tester.element(find.byType(PhoneSkillsPage))).pop();
     await tester.pumpAndSettle();
 
-    native.drafts['d1'] = _draft(); // No event was delivered while the page was closed.
+    native.drafts['d1'] = _draft();
     await tester.tap(find.byKey(const ValueKey('open-skills')));
     await tester.pumpAndSettle();
     expect(native.callsOf('skills.list').length, reads + 1);

@@ -104,7 +104,6 @@ void main() {
               ],
             },
           },
-          // The capability must still describe the current main connection.
           'custom_api': {'source': 'custom', 'apiurl': 'https://request.invalid/v1', 'model': 'request-model'},
         }),
       );

@@ -1,8 +1,3 @@
-// 添加 / 编辑渠道: validation in place, fetch → pick → save calls the engine
-// in the right order with the right shapes, edit keeps the stored key, keys
-// stay on the engine they were typed for. Geometry: equal insets around the
-// fields, the protocol capsule, the pinned button and the picker.
-
 import 'dart:async';
 
 import 'package:dsh_app/phone/operator/phone_operator_credentials.dart';
@@ -22,7 +17,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../shell/golden_harness.dart' show goldenApp, loadGoldenFonts;
 import 'support.dart';
 
-/// Opens the form from a plain page so the pop result can be read.
 class _Opener extends StatefulWidget {
   const _Opener({this.existing});
 
@@ -64,7 +58,6 @@ Future<void> _open(
   double height = 1400,
   FakeProviderBackend? Function()? backendFor,
 }) async {
-  // Real glyph widths: the capsule's fit depends on them.
   await tester.runAsync(loadGoldenFonts);
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = Size(390 * 2, height * 2);
@@ -78,7 +71,6 @@ Future<void> _open(
       overrides: backendFor == null
           ? providerOverrides(backend, vault: vault)
           : [
-              // The support helper's first override is the backend being switched.
               ...providerOverrides(backend, vault: vault).skip(1),
               providerBackendProvider.overrideWith((ref) => backendFor()),
             ],
@@ -503,7 +495,6 @@ void main() {
       expect(find.text('至少添加一个模型'), findsOneWidget);
       expect(backend.callNames.where((c) => c != 'read'), isEmpty);
 
-      // Typing clears that field's error only.
       await _type(tester, 'Base URL', 'https://gw.example.com/v1');
       expect(find.text('填写 Base URL'), findsNothing);
       expect(find.text('填写 API Key'), findsOneWidget);
@@ -589,7 +580,6 @@ void main() {
       await tester.tap(find.text('获取模型'));
       await settle(tester);
 
-      // Three candidates, all ticked; untick glm-4.6.
       expect(find.byType(ModelPickerSheet), findsOneWidget);
       expect(find.text('添加 3 个模型'), findsOneWidget);
       await tester.tap(find.text('glm-4.6'));
@@ -653,14 +643,12 @@ void main() {
       expect(find.byType(ModelPickerSheet), findsOneWidget);
       await tester.tap(find.byTooltip('关闭'));
       await settle(tester);
-      // The notice sits right under the field it is about.
       final note = tester.getRect(find.text('已补全为 https://gw.example.com/v1'));
       final field = tester.getRect(_field('Base URL'));
       final keyLabel = tester.getRect(find.text('API Key'));
       expect(note.top, greaterThan(field.bottom));
       expect(note.bottom, lessThan(keyLabel.top));
       expect(tester.widget<TextField>(_field('Base URL')).controller!.text, 'https://gw.example.com/v1');
-      // Editing the URL again drops it.
       await _type(tester, 'Base URL', 'https://gw.example.com/v2');
       expect(find.textContaining('已补全为'), findsNothing);
     });
@@ -691,8 +679,6 @@ void main() {
       await settle(tester);
       expect(find.text('模型 · 1'), findsOneWidget);
 
-      // Anthropic drops a pasted /v1; the hand-added model is saved with the
-      // image / thinking defaults.
       await tester.tap(find.text('Anthropic'));
       await _type(tester, 'Base URL', 'https://relay.example.cn/v1/');
       await _type(tester, 'API Key', 'sk-ant-1');
@@ -895,11 +881,9 @@ void main() {
         final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
 
         final card = tester.getRect(find.ancestor(of: find.text('名称'), matching: find.byType(GlassSurface)).first);
-        // Cards sit 16 from both screen edges.
         expect(card.left, moreOrLessEquals(16, epsilon: tol));
         expect(width - card.right, moreOrLessEquals(16, epsilon: tol));
 
-        // Every input and the capsule: 16 inside the card on both sides.
         for (final rect in [
           tester.getRect(_field('名称')),
           tester.getRect(_field('Base URL')),
@@ -910,7 +894,6 @@ void main() {
           expect(card.right - rect.right, moreOrLessEquals(SettingsMetrics.inset, epsilon: tol));
         }
 
-        // The protocol capsule's three segments are equal and fit unscaled.
         final segments = [
           for (final label in ['OpenAI', 'Anthropic', 'Responses'])
             tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(Expanded)).first),
@@ -920,14 +903,12 @@ void main() {
         for (final label in ['OpenAI', 'Anthropic', 'Responses']) {
           final fitted = find.ancestor(of: find.text(label), matching: find.byType(FittedBox)).first;
           final inner = tester.getSize(find.text(label));
-          // One line always; at the default size nothing is shrunk to fit.
           expect(inner.height, lessThan(30 * scale));
           if (scale == 1.0) {
             expect(tester.getSize(fitted).width, greaterThanOrEqualTo(inner.width - tol), reason: '$label not shrunk');
           }
         }
 
-        // The pinned button: 16 from both edges, like the cards.
         final button = tester.getRect(find.widgetWithText(FilledButton, '保存'));
         expect(button.left, moreOrLessEquals(16, epsilon: tol));
         expect(width - button.right, moreOrLessEquals(16, epsilon: tol));
@@ -939,15 +920,11 @@ void main() {
       final card = tester.getRect(find.ancestor(of: find.text('获取模型'), matching: find.byType(GlassSurface)).first);
       final icon = tester.getRect(find.byIcon(AppIcons.modelItem).first);
       final close = tester.getRect(find.byIcon(AppIcons.close).first);
-      // The icon's 32 slot starts 16 in; the remove glyph's box ends 16 in,
-      // where a settings row's chevron or switch ends.
       expect(icon.left - card.left, moreOrLessEquals(SettingsMetrics.inset, epsilon: tol));
       expect(icon.width, moreOrLessEquals(SettingsMetrics.icon, epsilon: tol));
       expect(close.width, moreOrLessEquals(SettingsMetrics.lineGlyph, epsilon: tol));
       expect(card.right - close.right, moreOrLessEquals(SettingsMetrics.inset, epsilon: tol));
-      // Vertically the two glyphs share the row's centre line.
       expect(close.center.dy, moreOrLessEquals(icon.center.dy, epsilon: tol));
-      // Rows: one line 52, two lines 64.
       final fetchRow = tester.getRect(find.ancestor(of: find.text('获取模型'), matching: find.byType(InkWell)).first);
       expect(fetchRow.height, moreOrLessEquals(SettingsMetrics.rowHeight, epsilon: tol));
       final modelRow = tester.getRect(
@@ -993,7 +970,6 @@ void main() {
       expect(sheet.right - all.right, moreOrLessEquals(inset, epsilon: tol));
       expect(button.left - sheet.left, moreOrLessEquals(inset, epsilon: tol));
       expect(sheet.right - button.right, moreOrLessEquals(inset, epsilon: tol));
-      // A long list starts unticked; search narrows it.
       expect(find.text('添加'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, '搜索模型'), 'qwen');
       await settle(tester);

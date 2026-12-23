@@ -1,4 +1,3 @@
-// The two speech outputs share playback; prewarming a TTS engine does not claim it.
 export interface SpeechPlaybackOwner {
   stopPlayback: () => Promise<void>;
 }
@@ -57,7 +56,6 @@ export class OhosSpeechPlayback {
       await work;
       if (OhosSpeechPlayback.owner === owner) OhosSpeechPlayback.owner = null;
     } finally {
-      // A failed shutdown keeps the owner so the next claim/stop can retry it.
       if (OhosSpeechPlayback.closing === work) OhosSpeechPlayback.closing = null;
     }
   }

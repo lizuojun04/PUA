@@ -12,7 +12,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhoneTraceDrainTest {
-    /** Real worker, registry and core; only device reads, time and persistence are substituted. */
     private class Fixture : AutoCloseable {
         val time = AtomicLong(100)
         val reads = AtomicInteger()
@@ -27,7 +26,6 @@ class PhoneTraceDrainTest {
         val store = PhoneTraceStore({ encoded }, { encoded = it; true })
         val trace = PhoneTrace(time::get, { store.append(it); completed.countDown() },
             "00000000-0000-0000-0000-000000000001")
-        // Keep real cancellation/abandonment, without waiting the host's one-second grace.
         val worker = SerialWorker("trace-drain-device", time::get) { it.count == 0L }
         private val callers = Executors.newSingleThreadExecutor { r ->
             Thread(r, "trace-drain-caller").apply { isDaemon = true }
@@ -41,7 +39,7 @@ class PhoneTraceDrainTest {
                 reads.incrementAndGet()
                 entered.countDown()
                 while (release.count != 0L) {
-                    try { release.await() } catch (_: InterruptedException) { /* blocked platform call */ }
+                    try { release.await() } catch (_: InterruptedException) {   }
                 }
                 exited.countDown()
                 return ScreenSnapshot("s1", "synthetic screen", "Fixture", "fixture.app")
@@ -80,7 +78,6 @@ class PhoneTraceDrainTest {
         fun start(admission: PhoneTaskSessions.Admission) {
             reply = callers.submit<ToolOutput> { sessions.run(admission, "screen", emptyMap()) }
         }
-        // Real-time bounds only guard deadlocks; all measured endpoints use the fake clock.
         fun awaitReply(): ToolOutput = checkNotNull(reply).get(3, TimeUnit.SECONDS)
         fun await(latch: CountDownLatch) = assertTrue("fixture callback did not arrive", latch.await(3, TimeUnit.SECONDS))
         fun watchBody(task: PhoneTaskSessions.Task) {
@@ -115,7 +112,7 @@ class PhoneTraceDrainTest {
         f.time.set(returnedAt + 50)
         f.release.countDown()
         f.await(f.drained)
-        val record = f.record() // onSettled can precede the trace ticket's final callback.
+        val record = f.record()
         assertTrue("completed trace persisted while the device body was active", beforeDrain.isEmpty())
         assertEquals("a previously returned snapshot changed after body drain", frozenSnapshot, Json.write(returnedSnapshot))
         assertEquals(returnedAt, f.call(returnedSnapshot)["end_ms"])

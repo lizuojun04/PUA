@@ -21,7 +21,6 @@ for (const direct of [false, true]) test(`native PTY preserves argv and cwd with
   const bin = join(rootfs, 'direct/bin');
   const executable = join(rootfs, 'usr/bin/direct-pty-fixture');
   await Promise.all([mkdir(cwd, { recursive: true }), mkdir(bin, { recursive: true }), mkdir(join(rootfs, 'usr/bin'), { recursive: true })]);
-  // This native exec wrapper is the explicit guest boundary; no PRoot or Android claim.
   await writeFile(join(bin, 'guest'), '#!/bin/sh\nexec "$@"\n', { mode: 0o755 });
   await writeFile(executable, '#!/bin/sh\nprintf "cwd=%s\\narg=%s\\nvalue=%s\\n" "$PWD" "$1" "$DIRECT_PTY_VALUE"\n', { mode: 0o755 });
   const ctx = new Context();

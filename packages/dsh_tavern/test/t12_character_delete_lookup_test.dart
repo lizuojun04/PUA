@@ -21,8 +21,6 @@ void main() {
     final fault = _LookupFault(h.cardDirectory, probeError: denied);
     final attempt = await h.attempt(fault);
 
-    // Reopen both products normally: a warm character cache cannot conceal
-    // that the old delete kept the original directory but removed its chats.
     await h.reopen();
     expect(
       <String, Object?>{'deleteSucceeded': attempt.succeeded, 'reopened': await h.snapshot()},
@@ -33,7 +31,6 @@ void main() {
     expect(await h.cardFile.readAsBytes(), orderedEquals(cardBytes));
     expect(fault.probes, 1);
 
-    // A later successful public delete removes both A and its chats, leaving B.
     await h.engine.deleteCharacter(h.characterA);
     await h.reopen();
     expect(await h.engine.character(h.characterA), isNull);
@@ -46,8 +43,6 @@ void main() {
     final h = await _Fixture.open();
     addTearDown(h.dispose);
     final before = await h.snapshot();
-    // The target type is hidden, but the identity query remains native and
-    // really finds A. Reject the unknown type before any chat deletion.
     final fault = _LookupFault(h.cardDirectory);
     final attempt = await h.attempt(fault);
     await h.reopen();
@@ -97,7 +92,6 @@ void main() {
       );
       expect(attempt.error, same(error));
     }
-    // These are classification boundaries, not real symlink/socket fixtures.
     for (final type in [
       FileSystemEntityType.directory,
       FileSystemEntityType.file,
@@ -113,7 +107,6 @@ void main() {
       );
       expect(attempt.error, same(error));
     }
-    // The same owner's deletion marker and library queue must be usable again.
     final appended = await h.engine.sendOnly(h.chatA, 'after the failed deletes');
     expect((await h.engine.path(h.chatA)).last.nodeId, appended.nodeId);
     await h.engine.deleteCharacter(h.characterA);

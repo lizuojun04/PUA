@@ -1,4 +1,3 @@
-// Dynamically import ONLY after the trusted App owner confirms installation.
 import { lstatSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createRootWriteGrants } from './root-grants.mjs';
@@ -8,7 +7,6 @@ import { deliverGuestOutput } from './delivery.mjs';
 import { guestFilePath } from './file-paths.mjs';
 import { guestDescription } from './metadata.mjs';
 import { createCleanupBudget } from './cleanup-budget.mjs';
-// The fixed installer marker is state evidence, never a replacement for native admission.
 export function readGuestInstallation(root) {
   try {
     const directory = lstatSync(root), data = lstatSync(root + '/data'), database = lstatSync(root + '/meta.db');

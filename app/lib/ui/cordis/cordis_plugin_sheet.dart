@@ -1,9 +1,3 @@
-// One dynamic plugin (a row of the official Cordis panel): what it is, its
-// state, and what can be done from the phone — open its panel in DSH Web,
-// stop it, remove it. Running a version with an interface, and answering a
-// run request, happen in DSH Web: the official runner executes that code in
-// the page.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -31,18 +25,13 @@ import '../common/brief_notice.dart';
 Future<void> showCordisPluginSheet(BuildContext context, CordisPlugin plugin) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => CordisPluginSheet(initial: plugin));
 
-/// Opens DSH Web on a target; tests swap it for a recorder. (The same shape
-/// as 全部功能's opener, kept here so this sheet doesn't pull in the catalog.)
 final cordisWebOpenerProvider = Provider<void Function(BuildContext context, WidgetRef ref, DshWebTarget target)>(
   (ref) =>
       (context, ref, target) => openDshWeb(context, ref, target: target),
 );
 
-/// Where 「在网页版打开」 lands: the owning conversation, with the Cordis
-/// panel open.
 DshWebTarget cordisWebTarget(CordisPlugin plugin) => DshWebTarget(sessionId: plugin.agentId, panel: DshWebPanel.cordis);
 
-/// 「后台和界面」: which halves the shown version has.
 String cordisMakeup(CordisPackage package) => switch ((package.hasHostHalf, package.hasClientHalf)) {
   (true, true) => appL10n.catalogCordisHostClient,
   (true, false) => appL10n.catalogCordisHostOnly,
@@ -55,7 +44,6 @@ enum _Busy { stop, remove }
 class CordisPluginSheet extends ConsumerStatefulWidget {
   const CordisPluginSheet({super.key, required this.initial});
 
-  /// The row as the list showed it; the sheet follows the live inventory.
   final CordisPlugin initial;
 
   @override
@@ -205,7 +193,6 @@ class _CordisPluginSheetState extends ConsumerState<CordisPluginSheet> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  // The plugin's interactive region, when it can show here.
                   CordisIslandSeat(plugin: plugin),
                   RecoveryActions(
                     primaryLabel: l10n.commonOpenInWeb,
@@ -239,7 +226,6 @@ class _CordisPluginSheetState extends ConsumerState<CordisPluginSheet> {
   }
 }
 
-/// What failed, in words, with the Host's own message behind 「详情」.
 class _FailureLine extends StatelessWidget {
   const _FailureLine({required this.text, required this.detail, required this.open, required this.onToggle});
 
@@ -256,7 +242,6 @@ class _FailureLine extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The whole line toggles; icon and label sit on the two edges.
         Semantics(
           button: detail.isNotEmpty,
           expanded: detail.isEmpty ? null : open,

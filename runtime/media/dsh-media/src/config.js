@@ -17,8 +17,6 @@ export const HARD_LIMITS = Object.freeze({
   maxTotalImageBytes: 64 * 1024 * 1024,
   maxVideoBytes: 300 * 1024 * 1024,
 });
-// Legacy general defaults stay first so old configs keep their exact meaning;
-// the image/video pairs are chosen by selectedRequest per tool kind.
 export const DEFAULT_FIELD_NAMES = Object.freeze([
   'serviceId', 'modelId', 'imageServiceId', 'imageModelId', 'videoServiceId', 'videoModelId',
 ]);
@@ -35,14 +33,9 @@ function invalid() {
   throw new Error('图像服务配置无效，请检查服务、模型和凭据引用。');
 }
 
-// Reuse the message formatter so catalog values cannot advertise parameters
-// that the shared v1 grammar cannot represent. This is syntax validation only;
-// validating a video row here does not enable a video provider or tool.
 export function validateCatalogHeaderModel(model) {
   try {
     const value = { kind: model.kind, prompt: '目录校验', model: { label: model.label } };
-    // Check the label without a marker as well: a marker must not hide a label
-    // that the grammar classifies as an aspect, count, duration or resolution.
     formatGenerationMessage(value);
     formatGenerationMessage({ ...value,
       model: { ...value.model, serviceId: 'catalog', id: model.id },
@@ -85,7 +78,6 @@ for (const model of rawCatalog.models) {
   }
   catalogIds.add(model.id);
 }
-// Presets are optional for backwards-compatible catalogues (0.2.x had none).
 if (rawCatalog.presets !== undefined) validatePresets(rawCatalog.presets);
 export const CATALOG = freeze(rawCatalog);
 
@@ -106,9 +98,6 @@ function boundedText(value, maximum) {
     && Buffer.byteLength(value, 'utf8') <= maximum;
 }
 
-// Service rows and provider presets share one HTTPS/root rule: a native
-// profile only accepts its verified hosts (or documented workspace suffix),
-// and no URL may smuggle credentials, query or fragment.
 function validateBaseUrl(baseUrl, profileName) {
   let url;
   try { url = new URL(baseUrl); } catch { invalid(); }
@@ -120,12 +109,6 @@ function validateBaseUrl(baseUrl, profileName) {
       && url.hostname.endsWith(profile.workspaceHostSuffix))))) invalid();
 }
 
-/**
- * Provider presets are plugin-authored catalogue metadata, not user config.
- * They stay optional so older catalogues keep loading, and App clients may
- * ignore them entirely. Each preset only advertises values that the installed
- * model catalogue already serves under the same profile and kind.
- */
 export function validatePresets(presets) {
   if (!Array.isArray(presets) || presets.length > 16) invalid();
   const ids = new Set();
@@ -154,8 +137,6 @@ export function validatePresets(presets) {
       seen.add(id);
       models.push(model);
     }
-    // The same whitelist validateServices applies later: a preset must not
-    // advertise a response format its models were not verified with.
     if (models.some(model => model.responseFormats !== undefined
       && !model.responseFormats.includes(responseFormat))) invalid();
     ids.add(preset.id);
@@ -181,8 +162,6 @@ export function validateServices(services) {
     if (service.profile !== 'openai-compatible' && service.responseFormat) invalid();
     const models = modelIdsOf(service).map(catalogModel);
     if (models.some(model => model.profile !== service.profile)) invalid();
-    // A catalog whitelist requires an explicit evidenced response format.
-    // An absent list leaves the profile's existing rules in force.
     if (models.some(model => model.responseFormats !== undefined
       && !model.responseFormats.includes(service.responseFormat))) invalid();
     ids.add(service.id);
@@ -208,9 +187,6 @@ const Service = z.object({
     .description('凭据名（任意已配置的凭据，如 DSH_MEDIA_ARK_API_KEY；旧版固定槽仍可用）'),
 });
 
-// Exact-empty validation with a fixed error avoids Schemastery's const "got"
-// diagnostic echoing a misplaced secret. Keep a transform leaf: f87 treats
-// intersect nodes as groups before checking their secret role.
 const SecretSentinel = z.transform(z.any(), value => {
   if (value !== '') throw new Error('密钥只能通过凭据服务写入。');
   return '';
@@ -229,7 +205,6 @@ const Credentials = z.object(Object.fromEntries(
 ));
 
 export const Config = z.object({
-  // Deployment-only. It is intentionally not volatile or editable via settings.
   dshHome: z.string().description('DSH 数据根（仅主机部署配置）'),
   services: z.transform(z.array(Service).max(8), validateServices, true)
     .default([]).volatile()

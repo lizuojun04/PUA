@@ -123,8 +123,6 @@ void main() {
     final second = create('second', envelope: {'foreign': 'kept'});
     milliseconds = 2000;
     final last = create('last');
-    // Malformed fixture bytes distinguish a metadata-only query from loading
-    // full records and then throwing their JSON away.
     database.execute('UPDATE presets SET raw_json = ?, envelope_json = ? WHERE id = ?', [
       '{malformed',
       '{also malformed',
@@ -367,9 +365,7 @@ void main() {
           store.setDefaultPreset(saved.id);
           throw StateError('abort nested');
         });
-      } on StateError {
-        // The enclosing edit is still allowed after this savepoint rollback.
-      }
+      } on StateError catch (_) {}
       store.updateChat(chat, title: 'committed chat only');
     });
     expect(store.listPresets(), isEmpty);
@@ -395,9 +391,7 @@ void main() {
           store.setDefaultPreset(discarded.id);
           throw StateError('abort nested');
         });
-      } on StateError {
-        // The first creation still needs its one committed notification.
-      }
+      } on StateError catch (_) {}
     });
     expect(store.listPresets().map((item) => item.name), ['kept']);
     expect(store.preset(id)!.raw, {'temperature': 0.7});

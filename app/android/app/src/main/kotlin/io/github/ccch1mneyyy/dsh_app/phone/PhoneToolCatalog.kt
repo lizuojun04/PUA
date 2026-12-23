@@ -1,13 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-/**
- * The FIXED tool set the bridge serves. The model sees `mcp__phone__<name>`.
- *
- * Never make this depend on permission state: names, descriptions and schemas enter every
- * request, and any change invalidates DeepSeek's KV cache from the first changed token.
- * A call that can't run right now returns an actionable explanation instead. Tests cover the
- * fixed schema served through MCP and its actual Core parsing; change it only on purpose.
- */
 object PhoneToolCatalog {
     const val APPS = "apps"
     const val OPEN = "open"
@@ -319,12 +311,10 @@ object PhoneToolCatalog {
 
     val names: List<String> = tools.map { it.name }
 
-    // The engine owns task attribution. The companion keeps its existing single-step catalog.
     private val task = Tool(TASK,
         "连续操作多个界面时交给 task，提供目标和可选提示；简单的一步直接用相应工具。", // l10n:keep agent tool catalog
         linkedMapOf("goal" to str("任务目标"), "hint" to str("可选的操作提示")), listOf("goal")) // l10n:keep agent tool catalog
 
-    /** The Flutter preference stores only the explicitly selected provider/model identifiers. */
     internal fun hasOperatorModel(stored: String?): Boolean {
         if (stored == null) return false
         val choice = try { Json.parse(stored) as? Map<*, *> } catch (_: Json.JsonException) { null }
@@ -333,6 +323,5 @@ object PhoneToolCatalog {
 
     fun listJson(): List<Map<String, Any?>> = tools.map { it.toJson() } + task.toJson()
 
-    /** Tools that act on a screen through a [PhoneDriver] (need accessibility or the background display). */
     val SCREEN_TOOLS = setOf(SCREEN, COLLECT, TAP, TYPE, SCROLL, KEY, TAP_XY, HANDOFF, RUN)
 }

@@ -103,8 +103,6 @@ def main():
         ROOT / 'tooling/ohos/research/tinyemu-clint-deadline/timer-boundary.c', *no_temu,
         *wraps, '-Wl,--gc-sections', '-lm', '-o', unsigned]).check_returncode()
     check('existing-unsigned-clint', unsigned, [], 14)
-    # Compile the same actual source without TEMU_EMBED. This must not introduce
-    # any reference to the embedded-only microsecond entry point.
     nonembed = out / 'temu-nonembed.o'
     run('compile-nonembed-temu', [args.cc, *flags, '-UTEMU_EMBED', '-Dmain=tinyemu_cli_main',
         '-c', source / 'temu.c', '-o', nonembed]).check_returncode()

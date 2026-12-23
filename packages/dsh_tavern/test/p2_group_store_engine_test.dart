@@ -7,8 +7,6 @@ import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Real engine, card files, SQLite, JSONL and backup. No model result is supplied:
-// these operations must never invoke the model or request an API key.
 void main() {
   test('chat summaries read ordered rosters in one snapshot and retain empty groups', () async {
     final db = sqlite3.openInMemory();
@@ -276,9 +274,6 @@ void main() {
     expect(initial.nodeId, isNull);
     expect(initial.values, {'count': 7});
     expect(await h.engine.readAgentRuns(id), isEmpty);
-    // This fixture replaces the card source while the engine is closed. The
-    // public field editor intentionally does not edit extensions. A later card
-    // init must not replace the group's already saved host state on reopen.
     await h.reopen(
       whileClosed: () async {
         final file = File('${h.root.path}/characters/$host/card.json');
@@ -290,8 +285,6 @@ void main() {
     expect((await h.engine.readState(id)).values, {'count': 7});
     expect(await h.engine.tree(id), isEmpty);
 
-    // The actor has its own different initial value (99), while the changed
-    // host source now says 42. Neither may reset the saved value of 7.
     final first = await h.engine.sendOnly(id, 'first user line');
     expect(first.role, TavernRole.user);
     expect(first.speakerCharacterId, isNull);
@@ -484,7 +477,6 @@ class _Fixture {
   static Future<_Fixture> open({void Function(Directory)? beforeOpen}) async {
     final root = await Directory.systemTemp.createTemp('dsh-p2-group-store-');
     final fixture = _Fixture(root);
-    // Registered before the first database open, including fixture preparation.
     addTearDown(fixture.dispose);
     beforeOpen?.call(root);
     await fixture._open();
@@ -634,9 +626,6 @@ T _inspect<T>(Directory root, T Function(Database) action) {
 void _writeVersionSix(Directory root) {
   final db = sqlite3.open('${root.path}/tavern.sqlite3');
   try {
-    // Genuine frozen v4 SQL plus the fixed v5/v6 DDL, before inserting data.
-    // There are no rows for the v5 reported-usage backfill to transform. This
-    // does not create a current database and relabel its version as old.
     db.execute(File('test/fixtures/t24_schema_v4.sql').readAsStringSync());
     db.execute(_versionFiveAndSix);
     expect(db.select('PRAGMA user_version').single['user_version'], 6);
@@ -670,8 +659,6 @@ void _writeVersionSix(Directory root) {
   }
 }
 
-// Schema 5 and 6 add these objects to the frozen empty v4 fixture. Keep this
-// input independent of ChatStore.schemaVersion and its current migration map.
 const _versionFiveAndSix = '''
 ALTER TABLE chats ADD COLUMN tree_revision INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE deleted_subtrees (

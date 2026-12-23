@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../chat/support/harness.dart';
 
-/// The digits at rest, left to right: one glyph sits on the line in each place
-/// (the place's width comes from a hidden 0 beside it).
 String _shown(WidgetTester tester) => tester
     .widgetList<Text>(
       find.descendant(
@@ -17,7 +15,6 @@ String _shown(WidgetTester tester) => tester
     .map((text) => text.data)
     .join();
 
-/// Whether each place is fading its edges.
 Iterable<bool> fades(WidgetTester tester) => tester
     .widgetList<RollFade>(find.descendant(of: find.byType(SlidingNumber), matching: find.byType(RollFade)))
     .map((fade) => fade.active);
@@ -39,18 +36,15 @@ void main() {
 
     await tester.pumpWidget(number(103));
     await tester.pump(const Duration(milliseconds: 40));
-    // On the way: some place is between two digits.
     final rolling = tester.widgetList<FractionalTranslation>(
       find.descendant(of: find.byType(SlidingNumber), matching: find.byType(FractionalTranslation)),
     );
     expect(rolling.any((t) => t.translation.dy != 0 && t.translation.dy.abs() != 1), isTrue);
-    // A rolling place fades its digits out past its edges rather than cutting them there.
     expect(fades(tester), contains(true));
 
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('103'), findsOneWidget);
     expect(_shown(tester), '103');
-    // At rest: no fade, no blur, no layers to pay for.
     expect(fades(tester), everyElement(isFalse));
     expect(
       tester

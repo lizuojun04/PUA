@@ -1,4 +1,3 @@
-// Phone ACP startup gets a longer probe window; native and desktop probes keep theirs.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

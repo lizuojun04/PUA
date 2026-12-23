@@ -1,5 +1,3 @@
-// Linux host regression: real child_process/Node/sh, private wrapper stand-ins.
-// This does not run the generated Android wrappers, PRoot, or the guest suite.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -67,7 +65,6 @@ const results = rows.map(row => {
 console.log(JSON.stringify({ rootfs, bin, rows: results }));
 `;
 
-// Isolate installCommands' global child_process/execPath changes in one worker.
 let run;
 try {
   run = spawnSync(process.execPath, ['--input-type=module', '-e', worker], {

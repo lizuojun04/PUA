@@ -44,9 +44,6 @@ export class RuntimePlugin implements FlutterPlugin, MethodCallHandler, StreamHa
     if (this.engineBinding !== binding) return;
     this.onCancel(null);
     try { this.phone?.retire(); } catch (_) {
-      // Detach must still remove the only local consume/finish channel. No raw
-      // owner is retained locally and the native record remains fail-closed at
-      // lifecycle retirement/deadline; do not report OS cancellation success.
     }
     this.phone = null;
     if (this.owner !== null) this.controller?.managedSkills.detachOwner(this.owner);
@@ -78,7 +75,6 @@ export class RuntimePlugin implements FlutterPlugin, MethodCallHandler, StreamHa
   }
 
   onMethodCall(call: MethodCall, result: MethodResult): void {
-    // Method names and error codes only: arguments can carry keys and paths.
     const traced = !POLLED.includes(call.method);
     const began = Date.now();
     if (traced) hilog.info(0x3F00, 'DshRuntime', '%{public}s begin', call.method);
@@ -96,7 +92,6 @@ export class RuntimePlugin implements FlutterPlugin, MethodCallHandler, StreamHa
     if (this.controller === null) throw new RuntimeChannelError('ohos_detached', '运行时通道已解除连接。');
     const controller = this.controller;
     if (call.method === 'backgroundProtection') { result.success(await controller.backgroundProtection()); return; }
-    // TASK_KEEPING eligibility comes from the signed build/ACL, not an App settings toggle.
     if (call.method === 'openBackgroundProtectionSettings') { result.success(false); return; }
     if (call.method === 'setBackgroundProtection') {
       const enabled: Any = call.argument('taskEnabled');
@@ -173,11 +168,9 @@ export class RuntimePlugin implements FlutterPlugin, MethodCallHandler, StreamHa
       try { this.phone?.retire(); } finally { await controller.reset(keep as string[], reinstall); }
       return;
     }
-    // Preview must not trigger pending recovery writes through initialization.
     if (call.method === 'lastKnownGood') { result.success(await controller.lastKnownGood()); return; }
     if (call.method === 'thirdPartyPlugins') { result.success(await controller.thirdPartyPlugins()); return; }
     if (call.method === 'reminderAccess') { result.success(controller.reminderAccess()); return; }
-    // Linux status is read-only and never enters installer/recovery initialization.
     if (call.method === 'getLinuxStatus') { result.success(await controller.getLinuxStatus()); return; }
     if (call.method === 'setLinuxEnabled') {
       const enabled: Any = call.argument('enabled');
@@ -203,7 +196,6 @@ export class RuntimePlugin implements FlutterPlugin, MethodCallHandler, StreamHa
       if (values.has('noProxy')) proxy.noProxy = values.get('noProxy') as string;
       result.success(await controller.setLinuxProxy(proxy)); return;
     }
-    // User-confirmed in the app; deletes only the retained Linux instance.
     if (call.method === 'discardLinuxRetained') { result.success(await controller.discardLinuxRetained()); return; }
     if (call.method === 'runLinuxPrivateGuest') {
       const instance: Any = call.argument('instanceId'); const attempt: Any = call.argument('attemptId');
@@ -220,15 +212,12 @@ export class RuntimePlugin implements FlutterPlugin, MethodCallHandler, StreamHa
         if (typeof key !== 'string' || typeof value !== 'string') throw new RuntimeChannelError('ohos_linux_arguments', 'Linux 环境值必须是字符串。');
         environmentFields.push(JSON.stringify(key) + ':' + JSON.stringify(value));
       });
-      // JSON parsing creates own data properties, including a legal __proto__
-      // environment name; assigning that name to {} would silently discard it.
       const environment = JSON.parse('{' + environmentFields.join(',') + '}') as Record<string, string>;
       const request: LinuxRunRequest = { v: 1, instanceId: instance, attemptId: attempt,
         action: 'runPrivateGuest', requestId: id, argv: argv as string[], cwd: cwd, env: environment, stdin: input };
       result.success(await controller.runLinuxPrivateGuest(request)); return;
     }
     await controller.initialize().catch((error: Error): void => {
-      // Recovery failures must remain inspectable while mutating calls stay closed.
       if (!['getStatus', 'getLogs', 'getLogSnapshot', 'failureLog'].includes(call.method)) throw error;
     });
     switch (call.method) {

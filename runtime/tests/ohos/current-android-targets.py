@@ -141,7 +141,6 @@ def main():
             report['temporaryCopies'].append({'action': 'remove-completed-copy', 'path': str(prefix),
                                               'manifestSHA256': sha(out / (label + '-tree.json')), 'timeUTC': utc()})
             save('report.json', report)
-        # First keep both independent Android trees for the original byte-by-byte comparison.
         for label, root in [('base', base), ('candidate', candidate)]:
             prefix = clone(label, pristine)
             assert helper.tree_manifest(prefix) == initial
@@ -154,14 +153,12 @@ def main():
         report['androidDifferences'] = changes
         assert not changes, changes
         retire('base')
-        # Upgrade an independent candidate copy, save its whole-tree evidence, then release it.
         upgraded = clone('upgraded', out / 'candidate-prefix')
         assert helper.tree_manifest(upgraded) == trees['candidate']
         run('candidate-upgraded', candidate, upgraded, 'ohos')
         trees['upgraded'] = helper.tree_manifest(upgraded)
         save('upgraded-tree.json', trees['upgraded'])
         retire('upgraded')
-        # Fresh OH is separately copied from pristine; keep it and Android for downstream full gates.
         prefix = clone('ohos', pristine)
         assert helper.tree_manifest(prefix) == initial
         run('ohos', candidate, prefix, 'ohos')

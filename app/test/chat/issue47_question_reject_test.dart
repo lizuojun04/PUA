@@ -60,7 +60,6 @@ void main() {
       ),
     );
     expect(declined, 0);
-    // Decline and submit mirror each other like the approval card's pair.
     final card = tester.getRect(find.byType(QuestionCard));
     final decline = tester.getRect(find.widgetWithText(OutlinedButton, '不回答'));
     final submit = tester.getRect(find.widgetWithText(FilledButton, '提交'));

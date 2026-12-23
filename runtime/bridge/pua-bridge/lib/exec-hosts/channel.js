@@ -23,7 +23,6 @@ export function execHostError(code) {
 function pending() {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
-  // Setup may fail before a consumer has received its channel.
   promise.catch(() => {});
   return { promise, resolve, reject };
 }
@@ -51,7 +50,6 @@ function hostsOf(raw) {
 
 const identity = host => JSON.stringify([host.host, host.port, host.user, host.hostKeyType, host.hostKeyFingerprint]);
 
-/** One app connection owns its host registrations and every byte channel opened through it. */
 export class AppExecHostBroker extends EventEmitter {
   #socket;
   #hosts = new Map();
@@ -121,7 +119,6 @@ export class AppExecHostBroker extends EventEmitter {
     }
     if (typeof message.id !== 'string') throw new Error('invalid channel id');
     const request = this.#channels.get(message.id);
-    // A cancelled request can still have frames in flight; ids are never reused.
     if (!request) return;
     if (message.type === 'opened') {
       if (request.opened || request.cancelled) return;
@@ -203,7 +200,6 @@ export class AppExecHostBroker extends EventEmitter {
     request.input?.reject(error);
     request.channel.stdin.destroy(error);
     this.#send({ type: 'cancel', id: request.id });
-    // done waits for the app's terminal reply; disconnect is an error, never an invented exit.
   }
 
   #finish(request, error, outcome) {

@@ -1,32 +1,4 @@
 #!/usr/bin/env bash
-# End-to-end check of dsh_remote against the real upstream stack, fully
-# isolated in a temp dir (own DSH_HOME, loopback only):
-#
-#   ds-harness-remote apps/server (self-hosted, password login, Relay only)
-#     <- Host: `dsh web` + ds-harness-remote@$PLUGIN_VERSION plugin from npm
-#     <- Client: test/live_remote_test.dart (this package), no model prompts
-#
-# Usage: tool/e2e/run_e2e.sh [--keep]
-# Env:   UPSTREAM   ds-harness-remote checkout (default ../../.refs/ds-harness-remote-upstream)
-#        DSH_BIN    dsh launcher for the Host (default: dsh on PATH)
-#        PLUGIN_VERSION (default 0.5.23)
-#        PLUGIN_SPEC  anything `dsh plugin add` accepts, e.g. a packed upstream
-#                     tarball (default ds-harness-remote@$PLUGIN_VERSION)
-#        RELAY_ATTACH=1  mount tool/e2e/relay-node.ts on the Server so it offers
-#                     `transport.relay.attach` (the open-source Server has no
-#                     Relay node); needs Host plugin >= 0.6.0, and the run fails
-#                     unless both sides attached and frames crossed the node
-#        RELAY_CLIENT_HOST=10.0.2.2  advertise an emulator-reachable Relay node to clients
-#        WEBRTC=1     let the Server negotiate LAN / P2P / TURN and forward
-#                     WebRTC signaling like the hosted one (tool/e2e/patch-webrtc.mjs;
-#                     no STUN / TURN servers). The Dart test has no WebRTC stack
-#                     and stays on the Relay; pair it with SERVE=1 for a client
-#                     that has one (tool/e2e/p2p_emulator.sh)
-#        SERVE=1      skip the Dart test: write SERVER_URL / ACCOUNT / PASSWORD to
-#                     $WORK/serve.env and keep the stack up until $WORK/stop exists
-#        PLUGIN_OPTIONAL=1  install the plugin's optional dependencies too
-#                     (@roamhq/wrtc, the Host's native WebRTC; without it werift)
-# Needs: node >= 22, npm, network access to the npm registry, dart.
 set -euo pipefail
 
 PKG="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -54,12 +26,11 @@ cleanup() {
 trap cleanup EXIT
 
 log() { printf '[e2e] %s\n' "$*"; }
-wait_for() { # file pattern seconds
+wait_for() {
   for _ in $(seq 1 $(( $3 * 4 ))); do grep -q "$2" "$1" 2>/dev/null && return 0; sleep 0.25; done
   echo "timed out waiting for '$2' in $1" >&2; tail -20 "$1" >&2; return 1
 }
 
-# 1. Self-hosted Server, bundled from the upstream sources.
 log "building self-hosted Server from $UPSTREAM"
 mkdir -p "$WORK/server/src/server" "$WORK/server/src/protocol" "$WORK/home" "$WORK/dsh-home" "$WORK/work"
 cp "$UPSTREAM"/apps/server/src/*.ts "$WORK/server/src/server/"
@@ -90,7 +61,6 @@ SERVER_PID=$!
 wait_for "$WORK/server.log" "listening" 20
 log "Server at $SERVER_URL"
 
-# 2. Host: isolated DSH profile with the plugin pointed at the local Server.
 export DSH_HOME="$WORK/dsh-home"
 log "installing $PLUGIN_SPEC into an isolated profile"
 (cd "$WORK" && "$DSH_BIN" plugin --profile web add -w $OPTIONAL_FLAG "$PLUGIN_SPEC" >"$WORK/plugin-install.log" 2>&1) \
@@ -122,7 +92,6 @@ if [[ "$SERVE" == 1 ]]; then
   exit 0
 fi
 
-# 3. Client: the live test through the Relay.
 log "running test/live_remote_test.dart"
 (cd "$PKG" && DSH_REMOTE_LIVE_SERVER="$SERVER_URL" DSH_REMOTE_LIVE_EMAIL="$ACCOUNT" DSH_REMOTE_PASSWORD="$PASSWORD" \
   DSH_REMOTE_LIVE_CWD="$WORK/work" dart test -t live test/live_remote_test.dart -r expanded)

@@ -1,5 +1,3 @@
-/// Pure, branch-local story progress. Callers publish a candidate only in the
-/// same transaction as the successful main turn. Reading never settles a turn.
 library;
 
 import 'dart:convert';
@@ -10,7 +8,6 @@ import '../state/state_engine.dart' show evaluateStateExpression;
 
 typedef _Json = Map<String, Object?>;
 
-/// A detached view for the user and director. It is not a main-model prompt.
 class StorySnapshot {
   StorySnapshot._({
     required this.defined,
@@ -62,8 +59,6 @@ class StorySnapshot {
   };
 }
 
-/// A candidate, never a storage command. [runtimeExists] distinguishes a
-/// missing runtime from a preserved explicit null or otherwise invalid value.
 class StoryResult {
   StoryResult._({
     required this.valid,
@@ -128,8 +123,6 @@ class _Ending {
   final int index;
 }
 
-/// Compiles declarations without evaluating their conditions. Unknown JSON
-/// annotations remain in [raw] and in the definition fingerprint.
 class StoryDefinition {
   StoryDefinition.parse(Object? rawStory, {Object? version = 1}) : _raw = _copy(rawStory), _version = _copy(version) {
     final finite = _finiteJson(_raw) && _finiteJson(_version);
@@ -222,8 +215,6 @@ class StoryDefinition {
   }
 
   void _condition(Object? expression, String path) {
-    // The shared compiler visits both branches, while evaluation chooses the
-    // literal false branch. No user condition runs during parse or inspect.
     final check = evaluateStateExpression({
       'if': [false, expression, false],
     }, null);
@@ -319,8 +310,6 @@ class StoryDefinition {
     }
   }
 
-  /// Reads the saved progress without evaluating any condition, initializing
-  /// any runtime, or producing effects. Explicit invalid values stay invalid.
   StorySnapshot inspect({required bool runtimeExists, Object? runtime}) => _inspect(runtimeExists, runtime, const []);
 
   List<_Json> _runtimeIssues(bool exists, Object? runtime) {
@@ -436,9 +425,6 @@ class StoryDefinition {
     );
   }
 
-  /// Settles exactly one successful, authorized main invocation. The owner
-  /// supplies the final card state and sets [countTurn] false for every other
-  /// path. This method never writes that state or re-evaluates card-state rules.
   StoryResult settle({
     required Object? state,
     required bool runtimeExists,

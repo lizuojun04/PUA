@@ -81,7 +81,7 @@ test('unsupported rate and malformed options fail before renderer creation; abse
   assert.deepEqual(await call(fixture, 'open', { rate: 24000 }), { value: false });
   assert.equal(fixture.streams.length, 0);
   assert.deepEqual(await call(fixture, 'callStart', { bargeIn: true }), { value: 'unavailable' });
-  assert.deepEqual(await call(fixture, 'callSpeaker', { on: true }), { value: true }); // next-call preference, no renderer
+  assert.deepEqual(await call(fixture, 'callSpeaker', { on: true }), { value: true });
   for (const method of ['callStop', 'callMute', 'callBargeIn', 'callPlaying']) success(await call(fixture, method, { on: true }));
   assert.deepEqual(await call(fixture, 'capabilities'), { missing: true }, 'do not invent an unconsumed capability protocol');
   assert.equal(fixture.streams.length, 0);
@@ -150,7 +150,7 @@ test('same plugin engine replacement never emits late old events into the new me
   const next = fixture.attach(fixture.plugin);
   assert.deepEqual(await fixture.call(next.methods, 'open', { id: 'ds1' }).done, { value: true });
   const before = fixture.events.length; old.startEvent(); old.late('error');
-  fixture.plugin.onDetachedFromEngine(fixture.engine); // late detach for the old binding
+  fixture.plugin.onDetachedFromEngine(fixture.engine);
   assert.equal(fixture.events.length, before);
   assert.equal(fixture.streams.at(-1).current(), true);
   success(await fixture.call(next.methods, 'stop').done);
@@ -177,8 +177,6 @@ test('retired event transport and method reply do not trigger a second reply or 
   assert.equal(stopped.replies.length, 1); assert.equal(fixture.streams[0].closed, true);
 });
 
-// This coordinator is a DESIGN MODEL only. The pinned dd130b31 Dart source does
-// not await native open before synthesize; these cases cannot certify that app.
 class PreflightDesignModel {
   constructor(fixture) { this.fixture = fixture; this.pending = null; this.cancelled = false; this.syntheses = 0; }
   async synthesize() {

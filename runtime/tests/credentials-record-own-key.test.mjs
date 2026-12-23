@@ -49,8 +49,6 @@ for (const item of [
       await second.credentials.modifyRecord(key, async () => after);
       const disk = await readFile(filename, 'utf8');
       assert.deepEqual(parseCredentialsDocument(disk, filename).records.get(key), after);
-      // The public no-op mutation reads under the real document lock and
-      // reconciles external edits, then declines its own write/notification.
       await first.credentials.modifyRecord(key, async current => {
         assert.deepEqual(current, after);
         return undefined;

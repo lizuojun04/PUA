@@ -1,6 +1,5 @@
 part of '../plugins_state.dart';
 
-// ── Failures ─────────────────────────────────────────────────────────────────
 
 enum PluginFailureKind {
   network,
@@ -14,7 +13,6 @@ enum PluginFailureKind {
   permission,
   integrity,
 
-  /// The registry's version isn't the one the official market checked.
   mismatch,
   buildBlocked,
   alreadyInstalled,
@@ -28,7 +26,6 @@ enum PluginFailureKind {
   unknown,
 }
 
-/// A failed plugin operation in plain Chinese.
 class PluginFailure {
   const PluginFailure(this.kind, this.title, this.message, {this.detail, this.pendingBuilds = const []});
 
@@ -36,10 +33,8 @@ class PluginFailure {
   final String title;
   final String message;
 
-  /// pnpm / Host diagnostic for the expandable detail.
   final String? detail;
 
-  /// Packages whose build scripts pnpm blocked (offer an explicit approval).
   final List<String> pendingBuilds;
 
   bool get canApproveBuilds => kind == PluginFailureKind.buildBlocked && pendingBuilds.isNotEmpty;
@@ -76,8 +71,6 @@ String _requirementText(List<PluginIncompatibility> incompatible) {
 PluginFailure _installRefusedFailure() =>
     PluginFailure(PluginFailureKind.unsupported, appL10n.marketInstallRefused, appL10n.harmonyPluginRefusedHint);
 
-/// Maps a failed (or cancelled) [result] to user copy. [published] is the
-/// version's index publish time, used to explain pnpm's 24-hour cooldown.
 PluginFailure describeOperationFailure(
   PluginOperationResult result, {
   required bool isLocal,
@@ -87,12 +80,8 @@ PluginFailure describeOperationFailure(
   final run = result.packageResult;
   final detail = [?result.error?.diagnostic, if (run != null && run.output.trim().isNotEmpty) run.output].join('\n\n');
   final d = detail.isEmpty ? null : detail;
-  // The engine refused before doing anything: its diagnostic isn't a message.
   if (d != null && d.contains('OHOS_PLUGIN_INSTALL_UNAVAILABLE')) return _installRefusedFailure();
   if (result.application == PluginApplication.cancelled) {
-    // The host stopped an operation that had already started, so it may have
-    // written something. Only a job cancelled before it ran (the queue's
-    // describeCancelled) can promise that nothing changed.
     return PluginFailure(
       PluginFailureKind.cancelled,
       appL10n.statePluginInstallCancelled,
@@ -256,7 +245,6 @@ PluginFailure describeOperationFailure(
   );
 }
 
-/// Maps an exception from a plugin call to user copy.
 PluginFailure describePluginError(Object error) {
   switch (error) {
     case DshRemoteException(code: 'METHOD_NOT_ALLOWED'):

@@ -61,8 +61,6 @@ Map<String, Object?> _listing(Map<String, Object?> skill) => {
   'archived': <String>[],
 };
 
-// Exact wire replies and pending requests, not an implementation of native
-// parameter renaming. The real page, controller and PhoneChannel run unchanged.
 class _RenameNative extends FakePhoneNative {
   Map<String, Object?> current = _skill('query');
   Future<Map<String, Object?>>? renameReply;
@@ -243,8 +241,6 @@ void main() {
       expect(await _tryRename(tester, 'query', 'tmp'), isTrue);
       expect(find.text('〔query〕'), findsOneWidget);
 
-      // Both stale rows remain on screen while the first FIFO request is pending.
-      // Without serialization these enqueue scope -> query, then old query -> desired.
       final second = await _tryRename(tester, 'scope', 'query');
       final third = await _tryRename(tester, 'query', 'desired');
       expect([second, third], [false, false]);
@@ -297,7 +293,7 @@ void main() {
       expect(await _tryRename(tester, 'query', 'tmp'), isTrue);
       final gets = native.callsOf('skills.get').length;
       detail.complete(native.current);
-      await tester.idle(); // Finish the reply and continuations without building a new frame.
+      await tester.idle();
       final current = containerOf(tester).read(phoneSkillDetailProvider(_name));
       expect(current.value!.script!.parameters.first.name, 'tmp');
       expect(find.text('〔query〕'), findsOneWidget);

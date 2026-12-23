@@ -3,7 +3,6 @@ import 'json.dart';
 import 'session_api.dart';
 import 'workspaces_api.dart';
 
-/// A registered execution host. Local execution is represented by no selection.
 class ExecHostInfo {
   const ExecHostInfo({required this.handle, required this.displayName});
 
@@ -30,7 +29,6 @@ class ExecHostSelection {
 
   final String host;
 
-  /// Absolute path in the execution host's syntax, independent of local cwd.
   final String cwd;
 }
 
@@ -47,7 +45,6 @@ class ExecHostState {
     throw const FormatException('execHostOption/state: invalid state');
   }
 
-  /// Registration order; the local machine is never listed here.
   final List<ExecHostInfo> hosts;
   final ExecHostSelection? selection;
 }
@@ -92,8 +89,6 @@ class ExecHostDirectoryListing {
 }
 
 extension ExecHostsApi on DshClient {
-  /// Requires a created Session. Null means the option is not exported or the
-  /// carrier cannot reach it; connection, permission and lifecycle errors throw.
   Future<ExecHostState?> execHostState(String sessionId) async {
     const endpoint = 'execHostOption/state';
     if (!supportsEndpoint(endpoint)) return null;
@@ -105,14 +100,11 @@ extension ExecHostsApi on DshClient {
     }
   }
 
-  /// Omit [path] for this execution host's home, not the DSH Host's home.
   Future<ExecHostDirectoryListing> listExecHostDirectories(String handle, {String? path}) async =>
       ExecHostDirectoryListing.fromJson(
         await rpc.call('execHostOption/listDirectories', {'handle': handle, 'path': ?path}),
       );
 
-  /// Returns the Host's committed selection. Refusals (including a locked
-  /// worktree session) retain their error code and recovery reason.
   Future<ExecHostSelection> setExecHostSelection(
     String sessionId, {
     required String handle,

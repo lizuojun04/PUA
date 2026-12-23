@@ -10,7 +10,6 @@ export default class OhSubprocessRuntime extends SubprocessRuntime {
     super(ctx);
     const onSpillFailure = error => ctx.logger.error('鸿蒙虚拟进程无法保留完整输出', error);
     this.linux = createLinuxControl();
-    // Agent and plugin commands such as gh, python3 and pip run in the App's Linux.
     this.backend = new CommandRouter({ ...config, onSpillFailure },
       { linux: roots => createLinuxCommandBackend({ control: this.linux, ...roots, onSpillFailure }) });
     this.pluginProcess = createChildProcessFacade(spec => this.backend.spawnPlugin(spec));

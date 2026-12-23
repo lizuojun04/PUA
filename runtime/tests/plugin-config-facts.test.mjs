@@ -1,4 +1,3 @@
-// Real installed schemas, modeled editor/source services; HTTP Host evidence is separate.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {writeFileSync} from 'node:fs';

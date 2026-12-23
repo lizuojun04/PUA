@@ -1,8 +1,5 @@
 // Portions derived from Libraries.dev Gooey (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// The expected numbers come from running the original TypeScript (spring.ts
-// `simulate`, LiquidItem.tsx `mapMove` / `mapBend`, observer.ts `writeBlob`'s
-// move branch) in node on the same inputs.
 
 import 'package:dsh_app/ui/fx/gooey/liquid.dart';
 import 'package:dsh_app/ui/fx/gooey/liquid_engine.dart';
@@ -34,7 +31,6 @@ void main() {
       expect(LiquidTransition.bouncy.resolve(reduced: true).duration, Duration.zero);
       expect(LiquidMenu.open.resolve().duration, const Duration(milliseconds: 550));
       expect(LiquidMenu.close.resolve(reduced: true).duration, Duration.zero);
-      // cubic-bezier(0.34, 1.56, 0.64, 1) overshoots.
       expect(LiquidMenu.open.curve.transform(0.5), greaterThan(1));
     });
 
@@ -81,8 +77,6 @@ void main() {
   });
 
   group('move body', () {
-    // A 60×30 pill (radius 15): still for a frame, then slid right 120 px and
-    // down 40 px over 15 frames, then resting.
     List<LiquidBody> run(LiquidMoveOptions o, {int every = 1}) {
       final body = LiquidBody();
       final out = <LiquidBody>[];
@@ -96,7 +90,6 @@ void main() {
 
     test('trails, stretches and strings a tail like writeBlob', () {
       final rows = run(const MoveTuning().resolve());
-      // cx, cy, tailX, tailY, tailR, stretch, angle, moving
       const expected = [
         (2, [30.844444, 15.281481, 30.039877, 15.013292, 0.506208, 0.032044, 0.32, 1]),
         (5, [42.06635, 19.022117, 31.426575, 15.475525, 4.8741, 0.18, 0.32, 1]),
@@ -119,7 +112,6 @@ void main() {
         expect(b.bending, isFalse);
         expect(b.paintR, closeTo(15, 1e-9));
       }
-      // The mid-droplets of the tail.
       const mids = [
         (5, [37.144883, 17.826857, 34.128056, 16.237563]),
         (10, [65.817839, 27.76203, 54.144454, 24.445616]),
@@ -182,7 +174,6 @@ void main() {
       }
       expect(rows[8].bending, isTrue);
       expect(rows[40].bending, isFalse);
-      // Bowing down: the bottom edge's middle sags below the rect.
       final bounds = _bowed().bendPath.getBounds();
       expect(bounds.bottom, greaterThan(15));
     });
@@ -215,7 +206,6 @@ LiquidBody _bowed() {
   return body;
 }
 
-/// A frozen copy of the values a body paints with.
 class _Snapshot extends LiquidBody {
   _Snapshot(LiquidBody b) {
     cx = b.cx;

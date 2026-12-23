@@ -1,16 +1,3 @@
-// The code a phone scans to pair with this computer: how long it holds, the same link to
-// copy, and the moment a phone takes it, the code turns into that phone.
-//
-// ```
-//   ╭──────────────────────╮
-//   │   ▛▀▀▀▜  ▄ ▀▄  ▛▀▀▀▜  │        ╭──────────────────╮
-//   │   ▌ ■ ▐ ▀▄█▀▄  ▌ ■ ▐  │   →    │        ▯         │
-//   │   ▙▄▄▄▟ ▄▀ ▄▀  ▙▄▄▄▟  │        │     小米 14      │
-//   ╰──────────────────────╯        │     ✓ 已连上     │
-//   4:32 后失效          换一个     ╰──────────────────╯
-//   ( pua://pair?v=1&k=…   ⧉ )         再连一台
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -26,16 +13,13 @@ import '../../ui/theme/theme.dart';
 import '../this_computer.dart';
 import 'desktop_bits.dart';
 
-/// The present; tests set it.
 DateTime Function() pairClock = DateTime.now;
 
 class PairCard extends ConsumerStatefulWidget {
   const PairCard({super.key, this.size = 208, this.onArrived});
 
-  /// The code's side.
   final double size;
 
-  /// A device took the code.
   final ValueChanged<GatewayDevice>? onArrived;
 
   @override
@@ -45,7 +29,6 @@ class PairCard extends ConsumerStatefulWidget {
 class _PairCardState extends ConsumerState<PairCard> {
   Timer? _tick;
 
-  /// The devices known while the code was up: one more is the one that scanned it.
   Set<String>? _before;
   GatewayDevice? _arrived;
   bool _asked = false;
@@ -54,7 +37,6 @@ class _PairCardState extends ConsumerState<PairCard> {
   @override
   void initState() {
     super.initState();
-    // Opening the card is what opens the computer to pairing (docs/design/desktop.md).
     WidgetsBinding.instance.addPostFrameCallback((_) => _ask());
   }
 
@@ -100,7 +82,6 @@ class _PairCardState extends ConsumerState<PairCard> {
   void _watch(ThisComputer? before, ThisComputer next) {
     final gateway = next.gateway;
     if (next.phase != ThisComputerPhase.ready || gateway == null) {
-      // Host is starting/restarting: drop previous code tracking so returning ready requests a fresh code.
       _asked = false;
       _hadCode = false;
       _before = null;
@@ -112,12 +93,10 @@ class _PairCardState extends ConsumerState<PairCard> {
       _hadCode = false;
       _before = null;
     }
-    // Whichever side of the change had the code up, the devices then were the ones known.
     final shown = (!restarted && before?.gateway?.pairing != null)
         ? before!.gateway
         : (gateway.pairing != null ? gateway : null);
     if (shown != null) _before ??= {for (final device in shown.devices) device.id};
-    // The one that took the code was removed again: a new code, not a device that is gone.
     if (_arrived case final arrived? when !gateway.devices.any((device) => device.id == arrived.id)) {
       _again();
       return;
@@ -146,7 +125,6 @@ class _PairCardState extends ConsumerState<PairCard> {
     final expiredCleared = ready && pairing == null && _hadCode;
     final canRenew = ready && (pairing != null || _hadCode);
     final arrived = _arrived;
-    // Only tick the countdown while this tab is active and a live pairing code is shown.
     _syncTick(TickerMode.valuesOf(context).enabled && arrived == null && live);
     final small = TextButton.styleFrom(
       minimumSize: const Size(0, 28),
@@ -232,7 +210,6 @@ class _PairCardState extends ConsumerState<PairCard> {
   }
 }
 
-/// Light modules on a white plate in either theme: phones read dark on light.
 class _Code extends StatelessWidget {
   const _Code({super.key, required this.link, required this.size, required this.faded});
 

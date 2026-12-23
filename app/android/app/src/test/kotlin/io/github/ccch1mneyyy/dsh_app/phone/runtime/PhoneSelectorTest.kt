@@ -111,7 +111,7 @@ class PhoneSelectorTest {
             button("继续", 200, "$longId.second", ref = 2))
         val element = screen.elements.single { it.ref == 2 }
         val result = found(PhoneSelector.resolve(PlanSelector.Id("s1", element.id), screen, "s1"))
-        assertNull(result.resolved.viewId) // Omitting an unrepresentable attribute must not truncate-match it.
+        assertNull(result.resolved.viewId)
         assertEquals(1, result.resolved.index)
         assertEquals(2, found(PhoneSelector.resolve(parseTap(result.resolved), screen)).element.ref)
     }

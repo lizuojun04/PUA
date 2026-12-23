@@ -1,5 +1,3 @@
-// Explicit host type surface only. These declarations are not SDK headers and
-// cannot establish ArkTS/API-26/HAP compatibility or phone audio behavior.
 declare module '@ohos.app.ability.common' {
   namespace common {
     interface UIAbilityContext {

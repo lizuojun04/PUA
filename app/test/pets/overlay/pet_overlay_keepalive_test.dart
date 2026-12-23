@@ -33,8 +33,6 @@ Widget _app(ValueNotifier<_View> view, List<PetState> pushes) => testApp(
     ),
   ),
   overrides: [
-    // Actual production PetStage and overlay bridge. Isolate its visual
-    // layer and independent native side effects, not the bridge listener.
     petPrefsProvider.overrideWith(() => FixedPetPrefs(const PetPrefs(packId: noPetId, loaded: true))),
     petScopedStateProvider.overrideWith((ref, scope) => const PetState()),
     petStateProvider.overrideWith((ref) => ref.watch(_state)),

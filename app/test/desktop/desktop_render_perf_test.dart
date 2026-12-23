@@ -1,10 +1,3 @@
-// Regression tests for desktop Windows Skia render/GPU/fold/idle optimizations:
-// - ProgressiveBlur desktop Skia soft veil (0 BackdropFilters vs 7-layer mobile fallback)
-// - GlassSurface desktop Skia shared unbounded blur filter + RRect shadow/edge painting
-// - DesktopFrame sidebar fold & resize rebuild isolation (ChatViewport, Theme, Offstage tabs, _Chats preservation)
-// - DesktopHover / StatusDot RepaintBoundary isolation and desktop 15 Hz StatusDot pulse
-// - PetLayer settled post-frame polling (no infinite idle poll loop) and PetSprite minFrameMs striding
-
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/desktop/platform.dart';
@@ -51,7 +44,6 @@ void main() {
     testWidgets('desktop Skia uses a gradient veil with zero BackdropFilters; mobile keeps stepped fallback', (
       tester,
     ) async {
-      // Test binding runs on Skia (!isShaderFilterSupported).
       expect(ui.ImageFilter.isShaderFilterSupported, isFalse);
 
       Widget harness({required double occludedEdge}) => MaterialApp(
@@ -74,19 +66,16 @@ void main() {
         ),
       );
 
-      // Mobile / non-desktop Skia keeps 7-layer BackdropFilter fallback unchanged.
       debugDesktop = false;
       await tester.pumpWidget(harness(occludedEdge: 0));
       expect(find.byType(BackdropFilter), findsNWidgets(ProgressiveBlur.maxFallbackLayers));
 
-      // Desktop Skia replaces 7 stacked BackdropFilters with a single gradient veil.
       debugDesktop = true;
       addTearDown(() => debugDesktop = false);
       await tester.pumpWidget(harness(occludedEdge: 0));
       expect(find.byType(BackdropFilter), findsNothing);
       expect(find.descendant(of: find.byType(ProgressiveBlur), matching: find.byType(DecoratedBox)), findsOneWidget);
 
-      // Fully occluded edge renders nothing.
       await tester.pumpWidget(harness(occludedEdge: 56));
       expect(find.byType(BackdropFilter), findsNothing);
       expect(find.descendant(of: find.byType(ProgressiveBlur), matching: find.byType(DecoratedBox)), findsNothing);
@@ -153,10 +142,8 @@ void main() {
       await tester.pump();
 
       expect(chromeA?.filter, isNotNull);
-      // Direct ui.ImageFilter (not bounded per-pill), enabling BackdropGroup pass sharing.
       expect(chromeA!.filter!.filter, isNotNull);
       expect(identical(chromeA!.filter, chromeB!.filter), isTrue);
-      // Chrome sigma=18 / saturation=1.3 collapses to the capped sigma=10 / saturation=1 config.
       expect(identical(chromeA!.filter, cappedRef!.filter), isTrue);
       expect(tester.takeException(), isNull);
     });
@@ -173,7 +160,6 @@ void main() {
       final chatProbe = Builder(
         builder: (context) {
           chatBuilds++;
-          // Subscribe to both Theme and ChatViewport (what ChatScreen depends on).
           Theme.of(context);
           final vp = ChatViewport.of(context);
           return ColoredBox(
@@ -202,7 +188,6 @@ void main() {
       final sessionListElementBefore = tester.element(find.byType(DrawerSessionList));
       expect(tester.getSize(find.byType(DesktopSidebar)).width, DesktopLayout.defaultWidth);
 
-      // Reset build counter after initial settle, then trigger sidebar fold via Ctrl+B.
       chatBuilds = 0;
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
@@ -216,10 +201,8 @@ void main() {
 
       expect(widths.last, DesktopLayout.foldedWidth);
       expect(widths.any((w) => w < DesktopLayout.defaultWidth && w > DesktopLayout.foldedWidth), isTrue);
-      // Chat subtree must NOT rebuild on fold ticks when breakpoint & Theme are unchanged.
       expect(chatBuilds, 0, reason: 'sidebar fold must not rebuild chat or invalidate memoized desktop theme');
 
-      // Unfold back and verify DrawerSessionList element was preserved (never torn down).
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -284,21 +267,18 @@ void main() {
         find.descendant(of: find.byType(StatusDot), matching: find.byType(RepaintBoundary)),
         findsOneWidget,
       );
-      // Desktop stepped pulse uses a 66ms timer instead of continuous 120 Hz vsync ticks.
       expect(tester.binding.hasScheduledFrame, isFalse);
       final anim = tester.widget<FadeTransition>(fadeFinder).opacity;
       final initial = anim.value;
       await tester.pump(const Duration(milliseconds: 200));
       expect(anim.value, lessThan(initial));
 
-      // Disabling TickerMode (hidden Offstage tab) stops stepping.
       ticking.value = false;
       await tester.pump();
       final paused = anim.value;
       await tester.pump(const Duration(milliseconds: 300));
       expect(anim.value, paused);
 
-      // Returning to busy reuses the exact same Animation instance.
       ticking.value = true;
       tone.value = StatusTone.ok;
       await tester.pump();
@@ -325,7 +305,6 @@ void main() {
         ),
       );
       final container = ProviderScope.containerOf(tester.element(find.byType(ChatBottomHarness)));
-      // Let initial mount + 3 settle frames finish.
       for (var i = 0; i < 8; i++) {
         await tester.pump();
       }
@@ -336,7 +315,6 @@ void main() {
       expect(petLayer(tester).perch, PerchKind.composer);
       expect(petLayer(tester).isPolling, isFalse, reason: 'must not keep an infinite post-frame poll loop at rest');
 
-      // Mounting the run strip immediately wakes polling, hops onto strip, then settles again.
       container.read(harnessConfigProvider.notifier).set(const HarnessConfig(strip: true));
       await tester.pump();
       await tester.pump();
@@ -367,11 +345,9 @@ void main() {
       final state = tester.state<PetSpriteState>(find.byType(PetSprite));
       expect(state.frame, 0);
 
-      // 100ms is below the 150ms strided step (3 × 50ms), so frame stays 0.
       await tester.pump(const Duration(milliseconds: 100));
       expect(state.frame, 0);
 
-      // At 150ms total, advances directly to frame 3 (exact same wall-clock pace as 3 × 50ms).
       await tester.pump(const Duration(milliseconds: 50));
       expect(state.frame, 3);
 

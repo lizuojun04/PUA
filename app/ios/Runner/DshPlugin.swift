@@ -5,9 +5,6 @@ import QuickLook
 import UIKit
 import UserNotifications
 
-/// Resolves localized strings from Runner's `.lproj` bundles following an explicit locale
-/// override, `flutter.app_language` (`lib/state/locale_state.dart`), or system languages,
-/// falling back to English when unsupported.
 enum AppLocalizer {
   private static func lprojName(for code: String) -> String? {
     let lower = code.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -41,11 +38,6 @@ enum AppLocalizer {
   }
 }
 
-// The app's own platform channels on iOS. The Android side of each is under
-// android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/. A channel nobody
-// registers reaches Dart as MissingPluginException, which already means "not on
-// this platform": `dsh/runtime` (no local engine), `dsh/update`, `dsh/phone`,
-// `dsh/pet_overlay` and the rest stay that way until there is something to say.
 
 final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
   private static var instance: DshPlugin?
@@ -89,8 +81,6 @@ final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
       NativeFilesChannel(messenger: messenger),
       NativeMediaChannel(messenger: messenger),
       IslandsChannel(registrar: registrar),
-      // In a build without the engine, the runtime controller subscribes before it learns
-      // there is none, and activating a stream with no handler reports an error to Flutter.
       EngineChannel.isBundled
         ? EngineChannel(messenger: messenger) as AnyObject
         : SilentEvents(name: "dsh/runtime/events", messenger: messenger) as AnyObject,
@@ -98,8 +88,6 @@ final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
     super.init()
   }
 
-  // Optional requirements, called by selector: spelled out, since a Swift name that
-  // missed one would compile and simply never be called.
   @objc(scene:willConnectToSession:options:)
   func scene(
     _ scene: UIScene,
@@ -117,7 +105,6 @@ final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
     return !URLContexts.isEmpty
   }
 
-  /// A share left while the app was away; the wake-up address isn't always what brought it back.
   @objc(sceneWillEnterForeground:)
   func sceneWillEnterForeground(_ scene: UIScene) {
     shares.drain()
@@ -146,7 +133,6 @@ final class DshPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
   }
 }
 
-/// An event channel that never sends anything.
 private final class SilentEvents: NSObject, FlutterStreamHandler {
   private let channel: FlutterEventChannel
 
@@ -169,7 +155,6 @@ func onMain(_ work: @escaping () -> Void) {
   DispatchQueue.main.async(execute: work)
 }
 
-// MARK: - dsh/app
 
 private final class AppChannel {
   private let channel: FlutterMethodChannel
@@ -179,7 +164,6 @@ private final class AppChannel {
     channel.setMethodCallHandler { call, result in
       switch call.method {
       case "getTimeZoneId": result(TimeZone.current.identifier)
-      // iOS doesn't let an app bring itself forward.
       case "bringToFront": result(nil)
       default: result(FlutterMethodNotImplemented)
       }
@@ -187,11 +171,7 @@ private final class AppChannel {
   }
 }
 
-// MARK: - dsh/links
 
-/// Incoming `pua://` links and files opened with the app. Files are copied into
-/// the cache on one serial queue, so links reach Dart in the order they arrived even
-/// when a large file comes before a small one.
 private final class LinksChannel {
   private let channel: FlutterMethodChannel
   private let copies = DispatchQueue(label: "dsh.links")
@@ -207,7 +187,6 @@ private final class LinksChannel {
       self.held.removeAll()
       result(true)
     }
-    // New opened files queue after old cached copies are removed.
     copies.async {
       let manager = FileManager.default
       if let caches = manager.urls(for: .cachesDirectory, in: .userDomainMask).first {
@@ -230,8 +209,6 @@ private final class LinksChannel {
     }
   }
 
-  /// Keeps the sender's file name in a folder of its own. The access granted for an
-  /// opened file ends with this call, so the copy is what Dart gets.
   private static func copied(_ url: URL) -> [String: String] {
     let name = url.lastPathComponent
     let scoped = url.startAccessingSecurityScopedResource()
@@ -250,10 +227,7 @@ private final class LinksChannel {
   }
 }
 
-// MARK: - dsh/shortcuts
 
-/// The home screen's quick actions. 新对话 and 语音输入 are declared in Info.plist, the
-/// latest conversations are set from Dart, and the system shows four in all.
 private final class ShortcutsChannel {
   private static let prefix = "io.github.ccch1mneyyy.dshgo."
   private static let recentShown = 2
@@ -281,7 +255,6 @@ private final class ShortcutsChannel {
     SystemEntries.attach { [weak self] in self?.send($0) }
   }
 
-  /// False for an item that isn't the app's.
   func perform(_ item: UIApplicationShortcutItem) -> Bool {
     guard let entry = Self.entry(item) else { return false }
     send(entry)
@@ -323,12 +296,7 @@ private final class ShortcutsChannel {
   }
 }
 
-// MARK: - dsh/launcher_icon
 
-/// 桌面图标. The default icon is the primary one and the rest are the asset catalog's
-/// alternates (ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES). The system says so with
-/// an alert of its own when one changes, and there's no mask to report: Dart's
-/// rounded square is close enough to iOS's.
 private final class LauncherIconChannel {
   private static let primary = "mist"
   private static let alternates = ["night": "AppIconNight", "frost": "AppIconFrost", "ink": "AppIconInk"]
@@ -368,10 +336,7 @@ private final class LauncherIconChannel {
   }
 }
 
-// MARK: - dsh/files
 
-/// Only the engine's committed, private migration record authorizes old-root aliases.
-/// No history text is rewritten, and callers still validate the resolved file.
 private enum RelocatedGuestPaths {
   private struct Marker: Decodable {
     let version: Int
@@ -414,8 +379,6 @@ private enum RelocatedGuestPaths {
     guard let marker = try? JSONDecoder().decode(Marker.self, from: data), marker.version == 1,
       validRoot(marker.currentRoot), marker.previousRoots.allSatisfy(validRoot)
     else { return path }
-    // A second move can occur before JS updates currentRoot. Both it and the
-    // older roots therefore map to the native root of this launch.
     let aliases = ([marker.currentRoot] + marker.previousRoots).sorted { $0.count > $1.count }
     for old in aliases where path == old || path.hasPrefix(old + "/") {
       return root + path.dropFirst(old.count)
@@ -424,8 +387,6 @@ private enum RelocatedGuestPaths {
   }
 }
 
-/// iOS tool paths are already absolute sandbox paths, not Android guest paths.
-/// This is a point-in-time lookup; the Dart caller opens the returned path later.
 private struct LocalEngineFiles {
   let guestRoot: URL
 
@@ -447,8 +408,6 @@ private struct LocalEngineFiles {
     return file
   }
 
-  /// Same directory advertised by EngineChannel's managed AGENTS.md. Results
-  /// carry engine-visible absolute paths and epoch milliseconds, as Dart expects.
   func outputs(depth: Int) -> [[String: Any]] {
     guard let root = canonical(guestRoot.path) else { return [] }
     let manager = FileManager.default
@@ -460,12 +419,10 @@ private struct LocalEngineFiles {
         at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
       else { return }
       for entry in entries.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-        // Bound both returned files and work in a directory-heavy tree.
         guard rows.count < 500, visited < 5000 else { return }
         visited += 1
         guard let values = try? manager.attributesOfItem(atPath: entry.path) else { continue }
         let type = values[.type] as? FileAttributeType
-        // Never recurse into or publish a symlink from the output scan.
         if type == .typeDirectory {
           if level < maxDepth { walk(entry, level: level + 1, expected: expected) }
         } else if type == .typeRegular, let path = resolve(entry.path),
@@ -476,7 +433,6 @@ private struct LocalEngineFiles {
         }
       }
     }
-    // Earlier conversations still reference the original output paths.
     for name in ["PUA", "PUA"] {
       let expected = root + "/root/workspace/" + name
       guard canonical(expected) == expected else { continue }
@@ -486,7 +442,6 @@ private struct LocalEngineFiles {
   }
 }
 
-/// Opening, saving and previewing the files a turn produced.
 private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
   private let channel: FlutterMethodChannel
   private let pdfQueue = DispatchQueue(label: "dsh.pdf")
@@ -528,8 +483,6 @@ private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
     }
   }
 
-  /// Match EngineChannel's application-support root and fallback exactly. Resolve
-  /// aliases only when reading, after the engine has prepared its root.
   private var localFiles: LocalEngineFiles {
     let base =
       (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
@@ -537,7 +490,6 @@ private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
     return LocalEngineFiles(guestRoot: base.appendingPathComponent("runtime/rootfs", isDirectory: true))
   }
 
-  // Open
 
   private func open(path: String, name: String?, chooser: Bool, result: FlutterResult) {
     guard FileManager.default.isReadableFile(atPath: path), let top = topViewController() else {
@@ -566,8 +518,6 @@ private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
     result(nil)
   }
 
-  /// The preview and other apps go by the file's extension, and the cache may not
-  /// have it under the name the file should show.
   private func named(_ url: URL, as name: String?) throws -> URL {
     guard let name, !name.isEmpty, name != url.lastPathComponent else { return url }
     let manager = FileManager.default
@@ -586,11 +536,7 @@ private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
     (previewing ?? URL(fileURLWithPath: "/")) as NSURL
   }
 
-  // Save
 
-  /// Into the app's Documents, which the Files app shows under the app's name
-  /// (UIFileSharingEnabled, LSSupportsOpeningDocumentsInPlace). No dialog, like the
-  /// save on Android; returns where it landed.
   private func save(path: String, name: String?, result: @escaping FlutterResult) {
     DispatchQueue.global(qos: .userInitiated).async {
       let manager = FileManager.default
@@ -609,7 +555,6 @@ private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
     }
   }
 
-  /// `report.pdf`, then `report (1).pdf`, the first name not taken.
   private static func free(in folder: URL, name: String) -> URL {
     let manager = FileManager.default
     let plain = folder.appendingPathComponent(name)
@@ -624,7 +569,6 @@ private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
     }
   }
 
-  // PDF preview
 
   private func document(_ path: String) -> PDFDocument? {
     if let pdf, pdf.path == path { return pdf.document }
@@ -633,7 +577,6 @@ private final class FilesChannel: NSObject, QLPreviewControllerDataSource {
     return document
   }
 
-  /// A page's size as it is shown: rotated pages swap width and height.
   private static func size(of page: PDFPage) -> CGSize {
     let box = page.bounds(for: .mediaBox).size
     return page.rotation % 180 == 0 ? box : CGSize(width: box.height, height: box.width)
@@ -692,7 +635,6 @@ func openAppSettings(_ address: String, result: @escaping FlutterResult) {
   UIApplication.shared.open(url) { result($0) }
 }
 
-// MARK: - dsh/media
 
 private final class MediaChannel {
   private let channel: FlutterMethodChannel
@@ -752,7 +694,6 @@ private final class MediaChannel {
     }
   }
 
-  /// Add-only access: saving doesn't need to read the rest of the library.
   private static func save(_ data: Data, name: String, result: @escaping FlutterResult) {
     PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
       guard status == .authorized || status == .limited else {
@@ -775,20 +716,7 @@ private final class MediaChannel {
   }
 }
 
-// MARK: - dsh/notify
 
-/// Notifications posted by the app itself. They only cover what happens while the
-/// app is running: once iOS suspends it nothing here runs, and telling the person a
-/// turn ended then takes a push from the host. A countdown's 时间到 (`scheduleTimer`)
-/// is the exception: its time is known ahead, so the system holds it.
-///
-/// Registers `UNNotificationCategory` categories (`dsh_approval`, `dsh_done`,
-/// `dsh_failed`, `dsh_attention_readonly`, `dsh_chat`) with
-/// `hiddenPreviewsBodyPlaceholder` (and `.hiddenPreviewsShowTitle` omitted) for
-/// lock-screen privacy, sets `.timeSensitive` / `relevanceScore` on iOS 15+,
-/// clears badges on foreground and cancel, re-alerts delivered notifications on
-/// fresh turns, and routes inline approval actions to `dsh/notify/actions`.
-/// The live activity (`live`) is IOSLiveActivity's.
 final class NotifyChannel {
   static let approvalCategoryId = "dsh_approval"
   static let doneCategoryId = "dsh_done"
@@ -847,8 +775,6 @@ final class NotifyChannel {
     }
   }
 
-  /// Derives Dart's `notifyGroup(host, sessionId)` (`<kind>:<id>|<sessionId>`) from
-  /// an encoded `HostRef` JSON string so action payloads stay wire-compatible.
   static func group(host: String, sessionId: String) -> String {
     if let data = host.data(using: .utf8),
       let map = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -860,11 +786,6 @@ final class NotifyChannel {
     return "\(host)|\(sessionId)"
   }
 
-  /// Registers `dsh_approval` (with authentication-required Allow/Deny actions),
-  /// `dsh_done`, `dsh_failed`, `dsh_attention_readonly`, and `dsh_chat` categories
-  /// with safe `hiddenPreviewsBodyPlaceholder` copy and without
-  /// `.hiddenPreviewsShowTitle` so lock-screen redaction hides raw conversation
-  /// details for every type without cross-category clobbering.
   static func registerCategories(
     approveLabel: String? = nil,
     declineLabel: String? = nil,
@@ -990,7 +911,6 @@ final class NotifyChannel {
         onMain { result(nil) }
       }
     case "cancelAll":
-      // Chat notifications only: a countdown's 时间到 stays until its card withdraws it.
       let chat = { (id: String) in !id.hasPrefix(NotifyChannel.timerPrefix) }
       center.getPendingNotificationRequests { pending in
         center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter(chat))
@@ -1001,7 +921,6 @@ final class NotifyChannel {
         }
       }
     case "openSettings": openNotificationSettings(center, result: result)
-    // The 实时活动 switch is on the app's own page in Settings, not under notifications.
     case "openLiveSettings": openAppSettings(UIApplication.openSettingsURLString, result: result)
     case "live":
       IOSLiveActivity.shared.live(args)
@@ -1043,8 +962,6 @@ final class NotifyChannel {
     timerPrefix + (args["id"] as? String ?? "")
   }
 
-  /// 「时间到」 of a live card's countdown (lib/notify/timer_alarms.dart), left with the
-  /// system so it comes while the app is suspended or gone; the same id replaces it.
   private static func scheduleTimer(
     _ center: UNUserNotificationCenter,
     _ args: [String: Any],
@@ -1054,7 +971,6 @@ final class NotifyChannel {
     content.title = args["title"] as? String ?? ""
     content.body = args["text"] as? String ?? ""
     content.sound = .default
-    // NotifyTaps hands a tap with a conversation to Dart, which opens it.
     var info = ["kind": "timer"]
     if let session = args["sessionId"] as? String, let host = args["host"] as? String {
       info["sessionId"] = session
@@ -1062,7 +978,6 @@ final class NotifyChannel {
     }
     content.userInfo = info
     let atMs = (args["atMs"] as? NSNumber)?.doubleValue ?? 0
-    // A time interval must be positive: an end already passed rings at once.
     let trigger = UNTimeIntervalNotificationTrigger(
       timeInterval: max(1, atMs / 1000 - Date().timeIntervalSince1970), repeats: false)
     center.add(UNNotificationRequest(identifier: timerIdentifier(args), content: content, trigger: trigger)) { error in
@@ -1082,8 +997,6 @@ final class NotifyChannel {
     return "\(group)|\(key)"
   }
 
-  /// Not asked yet reads as off: nothing can post, and first run's dialog is what
-  /// [requestPermission] is for.
   private static func status(_ center: UNUserNotificationCenter, result: @escaping FlutterResult) {
     center.getNotificationSettings { settings in
       let status = settings.authorizationStatus
@@ -1092,8 +1005,6 @@ final class NotifyChannel {
     }
   }
 
-  /// Settings has no notifications page for an app that hasn't asked yet, so the
-  /// first time this is the question itself.
   private static func openNotificationSettings(
     _ center: UNUserNotificationCenter,
     result: @escaping FlutterResult
@@ -1180,12 +1091,9 @@ final class NotifyChannel {
     content.userInfo = info
     let id = identifier(args)
     if reAlert {
-      // Clear any prior delivered item sharing this identifier (e.g. `group|turn` or `group|dsbot`)
-      // so Turn 2+ completions and failures always trigger a fresh banner and sound.
       center.removeDeliveredNotifications(withIdentifiers: [id])
       Self.addNotification(center, id: id, content: content, result: result)
     } else {
-      // Reconnect reconciliation must not re-alert an already-delivered notification.
       center.getDeliveredNotifications { delivered in
         if delivered.contains(where: { $0.request.identifier == id }) {
           onMain { result(nil) }
@@ -1214,8 +1122,6 @@ final class NotifyChannel {
   }
 }
 
-/// Inline approval actions tapped on notifications or the Live Activity, buffered until
-/// Flutter subscribes to `dsh/notify/actions`.
 final class NotifyActions: NSObject, FlutterStreamHandler {
   static let shared = NotifyActions()
 
@@ -1246,16 +1152,12 @@ final class NotifyActions: NSObject, FlutterStreamHandler {
   }
 }
 
-/// Set as the notification center's delegate at launch, before there is a Flutter
-/// engine, so the tap or approval action that launched the app is held until Dart listens.
 final class NotifyTaps: NSObject, UNUserNotificationCenterDelegate, FlutterStreamHandler {
   static let shared = NotifyTaps()
 
   private var sink: FlutterEventSink?
   private var held: [[AnyHashable: Any]] = []
 
-  /// On screen, Dart shows its own banner. Countdowns (`timer`) and Settings test
-  /// notifications (`test`) have no in-app chat banner, so iOS presents them directly.
   func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     willPresent notification: UNNotification,
@@ -1302,7 +1204,6 @@ final class NotifyTaps: NSObject, UNUserNotificationCenterDelegate, FlutterStrea
     deliver(info, then: completionHandler)
   }
 
-  /// A tap to open a conversation: a notification's, or the live activity's.
   func deliver(_ tap: [AnyHashable: Any], then done: (() -> Void)? = nil) {
     onMain {
       if let sink = self.sink {

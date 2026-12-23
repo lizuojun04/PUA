@@ -12,7 +12,6 @@ import '../theme/theme.dart';
 import 'recovery_actions.dart';
 import 'safe_mode_actions.dart';
 
-/// Why safe mode is on, in one sentence.
 String safeModeReasonText(RuntimeStatus status) {
   final culprits = status.mainFailure?.culprits ?? const <String>[];
   return switch (status.safeReason) {
@@ -25,12 +24,9 @@ String safeModeReasonText(RuntimeStatus status) {
   };
 }
 
-/// The engine page's safe-mode section: why we are here, home-level files to move
-/// aside, and the ways out. Renders nothing outside safe mode.
 class SafeModeCard extends ConsumerWidget {
   const SafeModeCard({super.key, this.onRepair, this.padding = EdgeInsets.zero});
 
-  /// 「帮我修复」. Default: queue the repair prompt and go back to the chat.
   final VoidCallback? onRepair;
   final EdgeInsetsGeometry padding;
 

@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'voice_model_assets_test.dart' show rc2Lock;
 
-// The default carrier still uses Dart's real sockets under Flutter's binding.
 class _RealHttp extends HttpOverrides {}
 
 class _Local extends LocalConnectionController {
@@ -40,9 +39,6 @@ class _Files implements VoiceModelPlatform {
   Future<void> notice(String? text, {int? progress}) async => notices.add((text, progress));
 }
 
-// Models the pinned Host contract at the RPC boundary, not a live recognizer:
-// cancel joins the old preparation first. Only its already-settled HTTP reply
-// is held, while other requests use the carrier's normal concurrent sockets.
 class _Host {
   _Host(this.server, this.phase) {
     server.listen((request) {
@@ -188,8 +184,6 @@ class _Rig {
       if (next.status == VoiceModelStatus.absent && !absent.isCompleted) absent.complete();
     });
     try {
-      // The actual VoiceModelHost.onShow entry. Once this refresh observes
-      // cancelled, VoiceModelCard exposes its download action again.
       controller.setForeground(true);
       await absent.future;
     } finally {
@@ -211,7 +205,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    // These cases explicitly refresh through real HTTP, not a polling clock.
     VoiceModelController.pollEvery = const Duration(hours: 1);
     VoiceModelController.noticeEvery = Duration.zero;
   });

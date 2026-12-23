@@ -170,8 +170,6 @@ fn framed_block(mut body: Lines, label: &str, width: usize, border: Color) -> Li
     if body.is_empty() {
         body.push(Line::default());
     }
-    // Wrap styled content before adding the sides so continuation lines also
-    // close in the same display column, including after wide graphemes.
     for mut row in body.into_iter().flat_map(|l| wrap(l, inner)) {
         let pad = " ".repeat(inner - row.width());
         row.spans.insert(0, "│ ".fg(border));
@@ -377,8 +375,6 @@ fn markdown(s: &str, width: usize) -> Lines {
     }
     out
 }
-// One cell carries two vertical modules. Keep the quiet zone opaque even in
-// transparent terminals, and never fall back to displaying the pairing URI.
 fn pairing(data: &str, width: usize) -> Lines {
     let Ok(code) = qrcode::QrCode::new(data) else {
         return vec!["Pairing code too large".into()];

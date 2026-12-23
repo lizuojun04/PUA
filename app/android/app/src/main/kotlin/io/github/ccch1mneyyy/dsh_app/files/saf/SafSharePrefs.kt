@@ -11,7 +11,6 @@ import android.system.OsConstants
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/** Android persistence and URI grants; policy and callback serialization live in [state]. */
 class SafSharePrefs private constructor(private val app: Context) {
     private val prefs = app.getSharedPreferences("dsh_runtime", Context.MODE_PRIVATE)
     val state = SafShareState(
@@ -78,7 +77,7 @@ class SafSharePrefs private constructor(private val app: Context) {
             val (ids, overflow) = drainTrackedIds("rootfs")
             revokeScopePermissions(app, "rootfs", ids, forceAll = overflow || !state.workspaceEnabled)
         },
-        changed = {}, // RuntimeController publishes after releasing its admission barrier.
+        changed = {},
         onEnabled = onEnabled,
     )
 
@@ -104,7 +103,6 @@ class SafSharePrefs private constructor(private val app: Context) {
             context.contentResolver.notifyChange(DocumentsContract.buildRootsUri(authority(context)), null)
         }
 
-        /** An entire runtime namespace is retiring; both scopes and all their old URI forms retire together. */
         fun revokeAllDocumentPermissions(context: Context) {
             val root = Uri.Builder().scheme("content").authority(authority(context)).build()
             context.revokeUriPermission(root, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -135,8 +133,6 @@ class SafSharePrefs private constructor(private val app: Context) {
                     uris += DocumentsContract.buildTreeDocumentUri(authority, id)
                 }
             }
-            // A document ID is one encoded URI segment: revoking the root document
-            // alone does not match a separately persisted child document or child tree.
             var failure: Exception? = null
             try {
                 for (grant in context.contentResolver.outgoingPersistedUriPermissions) {
@@ -156,7 +152,6 @@ class SafSharePrefs private constructor(private val app: Context) {
             failure?.let { throw it }
         }
 
-        /** Pin each directory before mkdir: the live guest may replace /root concurrently. */
         fun ensureWorkspace(context: Context) {
             val rootfs = File(context.filesDir, "runtime/rootfs")
             try { Os.lstat(rootfs.path) }

@@ -86,8 +86,6 @@ private struct CompanionView: View {
   }
 }
 
-/// The extension's widgets. It runs on iOS 15, and a bundle can't name the live
-/// activity behind `if #available` there, so each OS gets a bundle of its own.
 @main
 enum DSHWidgets {
   @MainActor

@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 
 import java.io.File
 
-/** Host harness calls the production Android launch planner, not a second implementation. */
 fun main(args: Array<String>) {
     require(args.size in 6..7) { "rootfs abi argv-nul env-nul output-directory host-shell [direct|proot]" }
     val requested = args.getOrElse(6) { "direct" }

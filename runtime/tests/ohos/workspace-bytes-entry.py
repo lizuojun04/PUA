@@ -253,7 +253,6 @@ def main():
     except Exception as error:
         result['classification'] = 'UNEXPECTED_RUNNER_ERROR' if result['executed'] else 'SETUP_ERROR'
         result['error'] = error_info(error)
-        # Preserve every available input identity even for preparation failures.
         save(output / 'PREPARATION-STATE.json', {'filesRecorded': before, 'payloadFilesRead': payload_checked_before_failure,
                                                'commandPrepared': command,
                                                'error': error_info(error)})

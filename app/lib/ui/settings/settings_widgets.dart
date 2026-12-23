@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'package:flutter/material.dart';
 
@@ -19,47 +18,26 @@ import 'index/spots.dart';
 export 'index/spot_anchor.dart' show SpotAnchor, SpotKey;
 export 'index/spots.dart' show SettingSpot, SettingsIndex, SettingsPageId, Spots;
 
-/// Page-level group spacing: groups sit 24 apart,
-/// flush with the 16 page gutter.
 const kSettingsGroupMargin = EdgeInsets.fromLTRB(16, 0, 16, 24);
 
-/// The measured geometry every settings-style row shares. Change it here and in
-/// `test/settings/settings_geometry_test.dart` together.
-///
-/// ```
-/// |16| (32) |12| 标题 / 副标题 …… 值 |4| ›   |16 到字形|
-/// |16| (32) |12| 标题 …………………………  [ 开关轨道 ] |16|
-/// |16| 标签 ………………………………………………………… 值 |16|
-/// ```
 abstract final class SettingsMetrics {
-  /// Card edge → icon disc / plain label on the left, and → switch track,
-  /// chevron ink, segmented pill or a bare value on the right.
   static const inset = 16.0;
 
-  /// Right padding of a row ending in a switch or chevron: the switch's track
-  /// sits 4 inside its box, the chevron is nudged out by
-  /// [OverviewChevron.nudge] — both end at [inset].
   static const trailingPad = ListPageRow.trailingPad;
   static const icon = 32.0;
   static const iconGlyph = 18.0;
 
-  /// Line icon on secondary pages (no tinted disc), centred in the [icon] slot.
   static const lineGlyph = 20.0;
   static const iconGap = 12.0;
 
-  /// Where titles start in rows with an icon.
   static const textStart = inset + icon + iconGap;
   static const rowHeight = 52.0;
   static const rowHeightTwoLine = 64.0;
 }
 
-/// Title style of every settings row (15 / 1.4).
 TextStyle? settingsTitleStyle(BuildContext context) =>
     Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 15, height: 1.4);
 
-/// Round tinted icon for a settings row. [tint] picks one of the 8 fixed identity
-/// pairs (pastel container + deep glyph). On hub pages every row of a group uses
-/// the group's one tint.
 class SettingsIcon extends StatelessWidget {
   const SettingsIcon(this.icon, {super.key, this.tint = 0, this.danger = false});
 
@@ -82,8 +60,6 @@ class SettingsIcon extends StatelessWidget {
   }
 }
 
-/// A 20dp line icon in the secondary colour, centred in the 32dp icon slot:
-/// how rows on secondary pages show an icon.
 class SettingsLineIcon extends StatelessWidget {
   const SettingsLineIcon(this.icon, {super.key, this.danger = false});
 
@@ -104,11 +80,6 @@ class SettingsLineIcon extends StatelessWidget {
   }
 }
 
-/// One row: icon · title (+ subtitle) · value · chevron/trailing.
-///
-/// Single-line rows are 52 tall, rows with a subtitle 64; the whole row is the
-/// tap target (a soft highlight, no ripple). A [Switch] passed as [trailing]
-/// is drawn without its extra tap padding so switch rows are as tall as the rest.
 class SettingsTile extends StatelessWidget {
   const SettingsTile({
     super.key,
@@ -128,38 +99,27 @@ class SettingsTile extends StatelessWidget {
     this.titleMaxLines,
   }) : assert(title != null || spot != null);
 
-  /// Null for a plain row that lines up with [InfoRow]s.
   final IconData? icon;
 
-  /// Drawn in the icon's 32dp slot instead of [icon] (a badge, an avatar).
   final Widget? leading;
 
-  /// Defaults to [spot]'s title.
   final String? title;
 
-  /// The row in the settings index: its anchor (key, search landing) and,
-  /// unless [title] says otherwise, its title.
   final SettingSpot? spot;
   final String? subtitle;
 
-  /// Current value, right-aligned in the secondary colour.
   final Widget? value;
 
-  /// Replaces the chevron (switches, spinners).
   final Widget? trailing;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final int tint;
   final bool danger;
 
-  /// Defaults to "has onTap and no trailing".
   final bool? chevron;
 
-  /// False draws [icon] as a 20dp line icon ([SettingsLineIcon]) instead of a
-  /// tinted disc: the default for rows on secondary pages.
   final bool tinted;
 
-  /// Lines the title may take, cut with an ellipsis; null: as many as it needs.
   final int? titleMaxLines;
 
   @override
@@ -174,7 +134,6 @@ class SettingsTile extends StatelessWidget {
     return anchorSpot(
       spot,
       InkWell(
-        // Felt as a tap unless the row's own handler feels it (a switch's toggle).
         onTap: feelTap(onTap),
         onLongPress: feelPress(onLongPress),
         splashFactory: rowSplash(context),
@@ -244,7 +203,6 @@ class SettingsTile extends StatelessWidget {
   }
 }
 
-/// Row with a switch; the whole row toggles.
 class SettingsSwitchTile extends StatelessWidget {
   const SettingsSwitchTile({
     super.key,
@@ -260,7 +218,6 @@ class SettingsSwitchTile extends StatelessWidget {
 
   final IconData? icon;
 
-  /// Defaults to [spot]'s title.
   final String? title;
   final SettingSpot? spot;
   final String? subtitle;
@@ -291,8 +248,6 @@ class SettingsSwitchTile extends StatelessWidget {
   }
 }
 
-/// Plain label/value row for read-only facts (about, diagnostics): the label
-/// where a plain row's title starts, the value ending 16 from the card edge.
 class InfoRow extends StatelessWidget {
   const InfoRow({super.key, required this.label, required this.value, this.mono = false});
 
@@ -333,10 +288,6 @@ class InfoRow extends StatelessWidget {
   }
 }
 
-/// A group of rows with a small, faint title above the card and an optional
-/// one-line footnote under it (title → card 8, card → footnote 8, groups 24
-/// apart). Titles and footnotes start 24 from the
-/// screen edge, under the page's large title.
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
     super.key,
@@ -350,18 +301,13 @@ class SettingsSection extends StatelessWidget {
   final String? title;
   final List<Widget> children;
 
-  /// The card as one place in the settings index (界面's 网页版): its rows
-  /// light together, inside the card's rounded edge.
   final SettingSpot? spot;
 
-  /// A short note under the card (secondary colour). Keep it to a sentence.
   final Widget? footer;
   final EdgeInsetsGeometry margin;
 
-  /// Style of section titles, for places that draw one without a card.
   static TextStyle? titleStyle(BuildContext context) => groupTitleStyle(context);
 
-  /// Space between the card and its [footer].
   static const footerGap = 8.0;
 
   @override
@@ -383,7 +329,6 @@ class SettingsSection extends StatelessWidget {
             children: spot == null
                 ? children
                 : [
-                    // One child keeps SheetGroup's 2dp between rows inside it.
                     SpotAnchor(
                       spot: spot!,
                       child: Column(mainAxisSize: MainAxisSize.min, spacing: 2, children: children),
@@ -404,18 +349,6 @@ class SettingsSection extends StatelessWidget {
   }
 }
 
-/// A title with its value at the right, the slider under it, the track running from the title's
-/// edge to the value's (16 from the card on both sides, as a switch track ends). Neutral, like
-/// every slider in settings: the page's accent stays with the switches.
-///
-/// ```
-/// |16| 模糊 …………………………………………………… 30% |16|
-/// |16| ━━━━━━━━━●──────────────────────── |16|
-/// ```
-///
-/// [value] is 0–1 and lands on [steps] even steps (no tick marks: the track stays one quiet
-/// line); [label] reads a value, a percent unless told otherwise. [onChanged] follows the
-/// finger, [onChangeEnd] is the value let go on.
 class SettingsSliderTile extends StatelessWidget {
   const SettingsSliderTile({
     super.key,
@@ -429,17 +362,14 @@ class SettingsSliderTile extends StatelessWidget {
 
   final String title;
 
-  /// 0–1.
   final double value;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onChangeEnd;
   final int steps;
   final String Function(double value) label;
 
-  /// 5% steps.
   static const defaultSteps = 20;
 
-  /// `0.3` as `30%`.
   static String percent(double v) => '${(v * 100).round()}%';
 
   double _snap(double v) => (v * steps).round() / steps;
@@ -473,11 +403,9 @@ class SettingsSliderTile extends StatelessWidget {
               label: title,
               child: Slider(
                 value: v,
-                // No inset for the thumb's halo: the track ends where the text does.
                 padding: EdgeInsets.zero,
                 activeColor: scheme.onSurfaceVariant,
                 inactiveColor: scheme.onSurface.withValues(alpha: 0.1),
-                // What the value is, not the step it would land on: a saved 37% reads 37%.
                 semanticFormatterCallback: label,
                 onChanged: (raw) {
                   final next = _snap(raw);
@@ -495,9 +423,6 @@ class SettingsSliderTile extends StatelessWidget {
   }
 }
 
-/// 设置里的分段选择行(主题、字号这类二到四选一):放得下就和标题排一行、
-/// 控件靠右;放不下(窄屏、系统大字号)就把控件放到标题下面整行显示,
-/// 选项不会被挤成竖排。左右内边距与 [SettingsTile] 相同,胶囊右缘与开关轨道对齐。
 class SettingsSegmentTile<T> extends StatelessWidget {
   const SettingsSegmentTile({
     super.key,
@@ -517,20 +442,16 @@ class SettingsSegmentTile<T> extends StatelessWidget {
   final IconData? icon;
   final int tint;
 
-  /// Defaults to [spot]'s title.
   final String? title;
   final SettingSpot? spot;
 
-  /// A line under the control (so the control stays put when it comes and goes).
   final String? subtitle;
 
-  /// Something to tap right after [subtitle]; on the next line when it doesn't fit.
   final Widget? subtitleAction;
   final List<PillSegment<T>> segments;
   final T selected;
   final ValueChanged<T>? onChanged;
 
-  /// See [SegmentedPill.onReselect].
   final ValueChanged<T>? onReselect;
   final bool tinted;
 

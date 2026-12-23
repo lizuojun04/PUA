@@ -3,8 +3,6 @@ import 'package:test/test.dart';
 
 import 'support/fixtures.dart';
 
-// Actual rc.1 Mistral parser, AgentLoop and Tool Batch, with a loopback model peer.
-// The native provider synthesizes the same nonempty ID for each step's index 0.
 void main() {
   final frames = loadJsonl('follow_tool_call_identity.jsonl');
   const sessionId = 'tool-call-identity-fixture';

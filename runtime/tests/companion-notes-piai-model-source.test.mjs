@@ -1,5 +1,3 @@
-// Actual fixed notes runner, Domain/JSON/FS, LlmRuntime, PiAiAdapter and locked SDK.
-// Provider configuration, task-agent ownership and loopback responses are controlled.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash, randomUUID} from 'node:crypto';
@@ -57,7 +55,6 @@ async function source(t, status, response) {
   await mountPiAi(ctx, {[provider]: {api: 'anthropic-messages', baseURL: origin, apiKeyEnv: key,
     models: [{id: model, input: ['text'], contextWindow: 64000, maxTokens: 4096}],
     streamIdleTimeoutMs: 5000,
-    // This public profile makes SDK attempts bounded; runner wake is checked separately.
     retryPolicy: {mode: 'normal', maxRetries: 0}}});
   const f = await fixture(t, {selected: {provider, model}, llm: ctx.get('llm')});
   return {...f, requests, async run() {

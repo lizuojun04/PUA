@@ -1,5 +1,3 @@
-// Executes the real PastePrompt lifecycle class. Only the ArkUI @Builder render
-// body and platform objects are seams; this cannot grant device authorization.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';

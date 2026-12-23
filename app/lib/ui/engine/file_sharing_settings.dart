@@ -11,8 +11,6 @@ import '../../state/engine_control.dart';
 import '../settings/settings_widgets.dart';
 import 'file_sharing_actions.dart';
 
-/// Host-side Android SAF controls for exposing `/root/workspace` and full
-/// `rootfs` maintenance mode. Works even when the guest container fails to boot.
 class FileSharingSettings extends ConsumerStatefulWidget {
   const FileSharingSettings({super.key});
 
@@ -65,7 +63,6 @@ class _FileSharingSettingsState extends ConsumerState<FileSharingSettings> {
     final runtime = ref.watch(localRuntimeProvider);
     final status = runtime.status;
     if (!status.safShareAvailable) return const SizedBox.shrink();
-    // Hide only before any runtime has ever been unpacked (unless already active).
     if (status.phase == RuntimePhase.notInstalled &&
         status.installedVersion == null &&
         !status.rootMaintenanceEnabled &&

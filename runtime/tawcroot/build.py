@@ -231,7 +231,6 @@ def default_ndk(runtime):
     if not sdk and properties.is_file():
         for line in properties.read_text(encoding="utf-8").splitlines():
             if line.startswith("sdk.dir="):
-                # local.properties uses Java escapes; environment paths do not.
                 sdk = re.sub(
                     r"(?:\\u[0-9a-fA-F]{4})+|\\([\\: =#!])",
                     lambda escaped: escaped[1] if escaped[1] is not None else

@@ -38,8 +38,6 @@ function pausePatchContext(t, ctx, name) {
   t.after(() => { gate.resolve(); detach(); });
   return { entered: entered.promise, release: () => gate.resolve() };
 }
-// create's public type omits id. Capture the actual Entry through its public event;
-// after create returns its promise, ensureId/update have assigned the generated id.
 function startEntry(ctx, loader, name) {
   let entry;
   const detach = ctx.on('loader/entry-init', current => { entry = current; });
@@ -104,7 +102,6 @@ test('same-id replacement keeps only the new official plugin owner', options, as
   const { creating: oldCreating, entry: oldEntry, id } = startEntry(ctx, loader, timer);
   assert.equal(await gate.entered, oldEntry);
   loader.remove(id);
-  // Configuration reload accepts explicit ids through the public EntryOptions[] type.
   await loader.root.update([{ id, name: timer }]);
   const current = loader.resolve(id);
   assert.notEqual(current, oldEntry);

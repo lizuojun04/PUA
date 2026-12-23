@@ -247,7 +247,6 @@ void main() {
   testWidgets('answer receipts keep the existing credential masking', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
-      // Synthetic fixture, not a credential.
       final value = 'sk-${'a1' * 16}';
       await tester.pumpWidget(
         testApp(

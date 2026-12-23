@@ -1,5 +1,3 @@
-// Files the App hands a live session land under its folder's .pua/uploads,
-// in one piece or in chunks, and nowhere else.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -72,11 +70,10 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
   });
 
   test(`${name}: failed file publication stays cleanup-owned without accepting another chunk`, {
-    // This real I/O fixture relies on Linux's UTF-8 file-name byte limit.
     skip: process.platform !== 'linux',
   }, async t => {
     const f = await fixture(t, Hub, commands, run);
-    const fileName = `${'文'.repeat(86)}.txt`; // 90 characters pass the API; 262 bytes cannot be renamed here.
+    const fileName = `${'文'.repeat(86)}.txt`;
     const { upload } = ok(await f.put({ name: fileName, data: b64('first'), more: true }));
     const final = await f.put({ name: fileName, data: b64('last'), upload });
     fails(final, 'failed');

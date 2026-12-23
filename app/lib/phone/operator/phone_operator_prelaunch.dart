@@ -12,8 +12,6 @@ typedef PhoneOperatorOpenRecovery = ({
   String notice,
 });
 
-/// Match only complete, unfiltered native listings. An app named in quoted data
-/// or a negative clause does not authorize an optimistic open.
 PhoneLaunchApp? phoneLaunchApp(String goal, String text) => phoneLaunchSelection(goal, text)?.app;
 
 ({PhoneLaunchApp app, List<PhoneLaunchApp> installed})? phoneLaunchSelection(String goal, String text) {
@@ -27,7 +25,6 @@ PhoneLaunchApp? phoneLaunchApp(String goal, String text) => phoneLaunchSelection
     r"""“[^”]*(?:”|$)|「[^」]*(?:」|$)|《[^》]*(?:》|$)|"[^"]*(?:"|$)|‘[^’]*(?:’|$)|(?<![A-Za-z])'[^']*(?:'|$)""",
   );
   final raw = goal.trim();
-  // Keep quote offsets while hiding all quoted words from the destination-prefix grammar.
   final shape = raw.replaceAllMapped(quotes, (m) => '"${' ' * (m.end - m.start - 1)}');
   final start = RegExp('(?:$directPrefix|$searchPrefix)', caseSensitive: false).firstMatch(shape)?.end;
   final quotedToken = start == null ? null : quotes.matchAsPrefix(raw, start)?[0];
@@ -40,8 +37,6 @@ PhoneLaunchApp? phoneLaunchApp(String goal, String text) => phoneLaunchSelection
   final instruction = quotedToken == null
       ? outside.trim()
       : raw.replaceAllMapped(quotes, (m) => m.start == start ? quotedToken : ' ').trim();
-  // Speculate only on an affirmative first action. Let the model interpret
-  // conditions, prohibitions, questions and explicit ordering on the original screen.
   if (RegExp(
     r"""不要|不得|不许|不(?:用|要|必|需|能|可|准)|别|禁止|无需|如果|假如|若|除非|否则|先|再|之前|待我|等我|稍后|待会|晚点|以后|明天|下周|[?？()（）]|\b(?:if|unless|before|after|not|never|don['’]t|without|avoid|except|otherwise|when|once|first|later|tomorrow)\b"""
     r'|\b(_*)next\s+week\1\b',
@@ -61,14 +56,10 @@ PhoneLaunchApp? phoneLaunchApp(String goal, String text) => phoneLaunchSelection
     final operand = quotedToken ?? literal;
     if (instruction == literal) return true;
     final target = '(${word(operand)})';
-    // “在微信里查看…” / “打开 Maps，然后…”. In particular, a leading
-    // subordinate “打开 Maps 前，…” does not identify the first action.
     final direct = RegExp(directPrefix + target, caseSensitive: false).firstMatch(instruction);
     if (direct?.group(1) == operand) {
       final tail = instruction.substring(direct!.end).trim();
       if (tail.isEmpty || RegExp(r'^[。.!！]$').hasMatch(tail)) return true;
-      // A comma or conjunction alone does not authorize opening immediately.
-      // Limit this fast path to an explicit next operation or in-app operation.
       return RegExp(
         r'^(?:[，,]?\s*(?:然后|并|and\b|then\b|to\b)|里|内|中)?\s*'
         r'(?:查看|查找|搜索|点击|点|发送|search\b|find\b|tap\b|click\b|check\b|read\b)'
@@ -76,7 +67,6 @@ PhoneLaunchApp? phoneLaunchApp(String goal, String text) => phoneLaunchSelection
         caseSensitive: false,
       ).hasMatch(tail);
     }
-    // A simple search in a named app is also an explicit destination.
     return RegExp(searchPrefix + target + r'\s*[.!]?$', caseSensitive: false).firstMatch(instruction)?.group(1) ==
         operand;
   }
@@ -103,8 +93,6 @@ PhoneLaunchApp? phoneLaunchApp(String goal, String text) => phoneLaunchSelection
   // l10n:keep-end
 }
 
-/// One speculative request. The HTTP client starts the native call only after
-/// send() has been invoked. No model command crosses a failed native receipt.
 class PhoneOperatorPrelaunch {
   PhoneOperatorPrelaunch(this.app, this.open, {this.installedApps = const []});
   final PhoneLaunchApp app;
@@ -113,7 +101,6 @@ class PhoneOperatorPrelaunch {
   final _sent = Completer<void>();
   Future<PhoneOperatorStepResult>? _opening;
 
-  // Match SystemApi.AppMatch on the complete listing already used to authorize this prelaunch.
   bool _matchesApp(Object? target) {
     if (target is! String || target.trim().isEmpty) return false;
     final query = target.trim();
@@ -135,7 +122,7 @@ class PhoneOperatorPrelaunch {
   void modelSent() {
     if (_sent.isCompleted) return;
     _opening = Future.sync(open);
-    _opening!.ignore(); // The parser can fail or the parent can cancel before we await this.
+    _opening!.ignore();
     _sent.complete();
   }
 
@@ -201,7 +188,6 @@ class PhoneOperatorPrelaunch {
             ));
             return;
           }
-          // The attested native open already ran. Only its verified tail is eligible for dispatch.
         } else {
           if (command is PhoneOperatorStep && _numbered(command.json)) return;
           yield command;
@@ -215,7 +201,6 @@ class PhoneOperatorPrelaunch {
       try {
         await commands.cancel();
       } catch (_) {
-        /* The selected native result takes precedence. */
       }
     }
   }

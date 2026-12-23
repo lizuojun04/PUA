@@ -49,7 +49,6 @@ test('App exports become the VM\'s 9P devices; jobs mount only those, and only o
   assert.deepEqual([config.fs0, config.fs1, config.fs2], [{ tag: 'dsh0', file: f.directory }, { tag: 'dsh1', file: f.assets }, undefined]);
   const spec = tag => ({ argv: ['true'], cwd: f.directory, graceMs: 1000, mounts: [{ tag, source: '', target: f.directory, readOnly: false }],
     stdio: { stdin: 'ignore', stdout: { maxBytes: 0 }, stderr: { maxBytes: 0 } } });
-  // This peer's opened frame does not offer mounts, as a 931 agent would not.
   for (const tag of ['dsh0', 'dsh2']) assert.throws(() => backend.spawn(spec(tag)), { code: 'ERR_OHOS_LINUX_WORKSPACE_UNAVAILABLE' });
   assert.throws(() => backend.spawn({ ...spec('dsh0'), mounts: [] }), { code: 'ERR_OHOS_LINUX_WORKSPACE_UNAVAILABLE' });
 });

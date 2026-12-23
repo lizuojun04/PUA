@@ -1,6 +1,3 @@
-// Actual 0.3 Agent, Session/JSONL, ApprovalService, Gateway and API Remotes.
-// Only the remote peer identity, synthetic network endpoint and explicit task
-// owner/CAS observer are fixture boundaries; no extracted or replacement driver.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
@@ -263,8 +260,6 @@ integration('disposed fixed work drains its callback and never wakes the queued 
 integration('an explicit task owner CAS rejects a stale real grant before the fixed effect', async t => {
   const f = await fixture(t); let currentRev = 2, effects = 0;
   const captured = Object.freeze({ taskId: 'notes-1', taskRev: 2, step: 'publish' });
-  // The task-owner revision boundary is explicit here. TaskStore's concrete
-  // revision and approval ownership are exercised by task-execution-source.
   const guard = () => { if (currentRev !== captured.taskRev) throw new Error('task revised'); };
   const running = f.agent.dshGoRunTaskTurn(async signal => {
     guard();
@@ -289,9 +284,6 @@ integration('actual public sandbox escalation delegates to original approval wit
       justification: 'Synthetic fixed notes publish', subject: 'operation' }, {
       agent: f.agent, toolName: 'companion.notes-to-todos.publish', signal,
       approver: { async request(request) {
-        // The public helper supplies an absent optional callId as undefined.
-        // This explicit facade follows the production task owner: omit that
-        // property before the actual lossless JSON Remote boundary.
         assert.equal(request.callId, undefined);
         const normalized = { ...request }; delete normalized.callId;
         binding = await f.approved(signal, {}, normalized); return binding.outcome;
@@ -312,8 +304,6 @@ integration('0.3 narrower escalation keeps effective policy and non-grants remai
   const f = await fixture(t), { approveEscalation } = await f.engine.load('dsh-sandbox'); let asks = 0;
   await f.mount('dsh-sandbox-policy', { mode: 'workspace-write', workspaceRoot: f.home });
   const policy = f.agent.ctx.get('sandboxPolicy'), standing = policy.resolve({ session: f.agent.session });
-  // Official 0.3 changed this from a rejection to retaining the effective mode;
-  // a narrower request never narrows an existing operation or triggers approval.
   assert.equal(await approveEscalation({ requestedMode: 'read-only', effectiveMode: standing.mode, subject: 'operation' },
     { agent: f.agent, approver: { request() { asks++; } } }), 'workspace-write');
   assert.equal(asks, 0);
@@ -322,8 +312,6 @@ integration('0.3 narrower escalation keeps effective policy and non-grants remai
     { agent: f.agent, approver: { request() { asks++; } } }), /unsupported sandbox escalation/);
   assert.equal(asks, 0);
   for (const result of ['rejected', 'cancelled', 'unavailable']) {
-    // Controlled outcome is the public EscalationApprover interface, not a
-    // replacement approval engine. Actual policy and transport are tested above.
     await assert.rejects(approveEscalation({ requestedMode: 'workspace-write', effectiveMode: 'read-only',
       justification: 'Synthetic fixed work', subject: 'operation' }, {
       agent: f.agent, approver: { async request() { return result; } },

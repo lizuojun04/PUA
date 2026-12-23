@@ -5,7 +5,6 @@ import java.io.File
 internal enum class SafHostAccess { METADATA, READ, LIST, WRITE }
 internal data class SafHostPath(val segments: List<String>, val pool: Boolean)
 
-/** Host paths accepted by the native adapter, relative to the trusted app files directory. */
 internal class SafHostPaths(rootfs: File) {
     val rootfs: File = rootfs.absoluteFile.toPath().normalize().toFile()
     val base: File = this.rootfs.parentFile.parentFile

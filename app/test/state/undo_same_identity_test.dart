@@ -146,8 +146,6 @@ void main() {
       commit: outer.commitNow,
       windowClosed: outer.windowClosed,
     );
-    // The actual archive UI recognizes this as non-owning duplicate and returns
-    // without cancel or release; null would take its release branch instead.
     expect(identical(outerLease, innerLease), isTrue);
     expect(outer.canUndo, isTrue);
     expect(outer.owned, isTrue);
@@ -157,8 +155,6 @@ void main() {
     expect(host.argsOf('workspace/archiveSession'), hasLength(1));
     expect((await outer.done)!.archived, ['s1']);
     expect(outer.owned, isTrue);
-    // While the inner owner still holds its result lease, a Host round trip
-    // must retire it. Premature outer release would remove this tracking.
     final originalHost = container.read(activeHostProvider);
     container.read(activeHostProvider.notifier).select(const HostRef.ssh('fixture-other'));
     container.read(activeHostProvider.notifier).select(originalHost);

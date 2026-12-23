@@ -72,8 +72,6 @@ test('real Cordis reload can start a replacement while old teardown awaits a pro
   let retired = false;
   const disposal = a.fiber.dispose(); disposal.catch(() => {}).finally(() => { retired = true; });
   await providerStarted.promise;
-  // Cordis logs effect failures while settling its Fiber; the router's own
-  // idempotent disposal promise retains the provider failure for its owner.
   const backendDisposal = a.service.backend.dispose(); backendDisposal.catch(() => {});
   assert.equal(a.service.backend.closed, true, 'owner admission closes before waiting for its provider');
   assert.throws(() => a.service.backend.spawnPlugin(spec(a.work)), { code: 'ERR_OHOS_PROCESS_CLOSED' });

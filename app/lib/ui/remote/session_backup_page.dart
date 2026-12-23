@@ -148,7 +148,6 @@ class _SessionBackupPageState extends ConsumerState<SessionBackupPage> {
           }
           if (mounted) _message = context.l10n.backupSaved(count);
         } finally {
-          // Closing a read-only export cannot invalidate already verified backups.
           try {
             await transfer.closeExport(export);
           } on RemoteRpcException {
@@ -245,7 +244,6 @@ class _SessionBackupPageState extends ConsumerState<SessionBackupPage> {
       await store.saveRestore(restore);
       if (mounted && !restore.pending) _message = _resultText(context.l10n, restore);
     } catch (_) {
-      // Even a partial session ID must remain visible if saving it fails.
       if (mounted) _message = '${_resultText(context.l10n, restore)}\n${context.l10n.backupRecordFailed}';
     }
   }

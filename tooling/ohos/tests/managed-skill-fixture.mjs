@@ -1,5 +1,3 @@
-// Actual Linux filesystem implementation of the public OH calls used by the
-// production skill adapter. Explicit hooks inject cancellation and IO failures.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { promisify } from 'node:util';

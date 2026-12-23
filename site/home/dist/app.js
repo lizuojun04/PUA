@@ -47,8 +47,6 @@ syncMotionPreference();
 
 const dialog = document.querySelector('#info-dialog');
 
-// Three identical groups allow dragging either way through a continuous ribbon.
-// Only the original group is exposed to assistive technology.
 const gallery = document.querySelector('.feature-gallery');
 const track = gallery.querySelector('.gallery-track');
 const group = track.querySelector('.gallery-group');
@@ -166,7 +164,6 @@ gallery.addEventListener('pointerdown', event => {
 gallery.addEventListener('pointermove', event => {
   if (mouseDrag) {
     const delta = event.clientX - mouseDrag.x;
-    // A click keeps the existing hover state. Only an intentional drag changes it.
     if (!mouseDrag.dragging) {
       if (Math.abs(delta) < 6) return;
       mouseDrag.dragging = true;
@@ -174,7 +171,6 @@ gallery.addEventListener('pointermove', event => {
       gallery.classList.add('is-dragging');
     }
     gallery.scrollLeft = mouseDrag.scroll - delta;
-    // Rebase a long drag at each seam so it never hits the finite strip edge.
     if (gallery.scrollLeft < cycleWidth || gallery.scrollLeft >= cycleWidth * 2) {
       const shift = gallery.scrollLeft < cycleWidth ? cycleWidth : -cycleWidth;
       gallery.scrollLeft += shift;
@@ -236,7 +232,6 @@ function stepGallery(direction) {
     const progress = Math.min(1, (time - galleryStep.time) / 380);
     const eased = 1 - Math.pow(1 - progress, 4);
     const next = galleryStep.start + (galleryStep.target - galleryStep.start) * eased;
-    // Wrap start and destination together, keeping the interpolation continuous.
     const wrapped = cycleWidth + ((next - cycleWidth) % cycleWidth + cycleWidth) % cycleWidth;
     const shift = wrapped - next;
     galleryStep.start += shift;

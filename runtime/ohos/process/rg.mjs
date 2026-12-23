@@ -2,10 +2,8 @@ import { isUtf8 } from 'node:buffer';
 import { isRgFilesystemError, rgDiagnostic, selectRgFiles, validateRgGlobs } from './rg-select.mjs';
 const unsupported = (detail, path) => ({ stdout: '', stderr: `rg: ${path === undefined ? '' : JSON.stringify(path) + ': '}鸿蒙本机尚不支持${detail}，可以连接电脑执行\n`, exitCode: 2 });
 const flags = new Set(['--files', '--json', '--no-ignore', '--hidden', '--case-sensitive', '--ignore-case', '-i', '-s', '-n', '--line-number', '-F', '--fixed-strings', '--text', '-a']);
-// UTF-8 字节预算：先检查，再展开为 RE2JS 的 number[]；不降低原 JSON 输出预算。
 const maxJsonLineBytes = 4 * 1024 * 1024;
 
-// 先覆盖 DSH 的批量搜索模板；未等价实现的语义明确拒绝，不能悄悄给出漏项。
 async function executeRgBody(args, ctx) {
   const normalized = ['--case-sensitive'];
   const globs = [], paths = [], rawPatterns = [];
@@ -64,7 +62,6 @@ async function executeRgBody(args, ctx) {
   normalized.push(...globs.map(value => `--glob=${value}`));
   for (const path of paths) {
     if (!files && !json && path.includes('\n')) return unsupported('含换行符的搜索路径');
-    // just-bash 3.6.0 不接受 --；绝对化以短横开头的字面路径，防止再解析成选项。
     normalized.push(path.startsWith('-') ? ctx.fs.resolvePath(ctx.cwd, path) : path);
   }
   if (!files && !json && !options.includes('--text') && !options.includes('-a')) {
@@ -82,17 +79,11 @@ async function executeRgBody(args, ctx) {
   if (result.exitCode !== 0 && result.stderr) result.exitCode = 2;
   return result;
 }
-// 仅本 OHOS rg 使用的私有源码构建；不改原 npm 包或其他使用者，见 runtime/ohos/process/README.md。
 import { RE2JS } from './build/re2js-unicode.mjs';
 
-// Reuse the same ordered glob/ignore walker as JSON search. Keep path records
-// NUL-separated internally: a filename can contain newlines, including while
-// --sort=modified gathers metadata. One vanished file must not erase its peers.
 async function listFiles({ ctx, options, globs, paths, sort, nullPaths }) {
   validateRgGlobs(globs);
   if (sort === 'path') {
-    // Native ascending path order preserves operands and sorts each directory
-    // before descending; sorting complete paths changes the bounded prefix.
     const selected = await selectRgFiles(ctx, options, globs, paths.map(path => path === '.' ? './' : path), true);
     return { ...selected, stdout: nullPaths ? selected.stdout : selected.stdout.replaceAll('\0', '\n') };
   }
@@ -142,14 +133,11 @@ async function searchJson({ ctx, options, rawPatterns, fixed, globs, paths }) {
     const patterns = rawPatterns.map(value => fixed ? value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : value);
     regex = RE2JS.compile(patterns.length === 1 ? patterns[0] : patterns.map(value => `(?:${value})`).join('|'), ignoreCase ? RE2JS.CASE_INSENSITIVE : 0);
   } catch (error) { return { stdout: '', stderr: `rg: regex parse error: ${error.message}\n`, exitCode: 2 }; }
-  // Line mode may omit LF from a class, but cannot satisfy an LF-only atom.
-  // Inspect the pinned private compiler's rune instructions after normalization.
   if (regex.re2().prog.inst.some(inst => inst.constructor.isRuneOp(inst.op) &&
       inst.runes.length && inst.runes.every(rune => rune === 10))) {
     return { stdout: '', stderr: 'rg: the literal "\\n" is not allowed in a regex\n', exitCode: 2 };
   }
   validateRgGlobs(globs);
-  // 显式文件不受 glob / 隐藏 / ignore 过滤；目录采用有序 override 与 ignore 优先级。
   const explicit = [], directories = [], inputDiagnostics = [];
   for (const path of paths) {
     try {
@@ -162,15 +150,12 @@ async function searchJson({ ctx, options, rawPatterns, fixed, globs, paths }) {
   }
   const selected = paths.length && !directories.length ? { stdout: '', stderr: '', exitCode: 0 }
     : await selectRgFiles(ctx, options, globs, directories.map(path => path.startsWith('-') ? ctx.fs.resolvePath(ctx.cwd, path) : path));
-  // Invalid explicit roots must neither discard other roots nor fall back to cwd.
   if (inputDiagnostics.length) {
     selected.stderr = inputDiagnostics.join('') + selected.stderr;
     selected.exitCode = 2;
   }
   if (selected.exitCode === 1 && !paths.length) return { stdout: '', stderr: "rg: No files were searched, which means ripgrep probably applied a filter you didn't expect.\nRunning with --debug will show why files are being skipped.\n", exitCode: 2 };
   if (selected.exitCode === 1 && !explicit.length) return selected;
-  // Selection errors retain already-selected files. A nonempty result with
-  // an error remains exit 2; it must not look like a complete successful search.
   const records = [], diagnostics = selected.stderr ? [selected.stderr] : [];
   let outputBytes = 0, failed = selected.exitCode > 1;
   const rejectFile = (path, detail) => {
@@ -189,23 +174,18 @@ async function searchJson({ ctx, options, rawPatterns, fixed, globs, paths }) {
       diagnostics.push(rgDiagnostic(error));
       continue;
     }
-    // IFileSystem 的公开返回类型为 Uint8Array；使用同一 backing store，不再复制整文件。
     let bytes = Buffer.from(content.buffer, content.byteOffset, content.byteLength);
-    // rg 的 UTF-8 BOM 探测仅移除文件最前的一枚 BOM；JSON 坐标以解码后字节计。
     if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) bytes = bytes.subarray(3);
     if (!options.includes('--text') && !options.includes('-a') && bytes.includes(0)) {
       if (fileIndex < explicit.length) rejectFile(path, '默认二进制文件搜索；可明确使用 --text');
       continue;
     }
-    // 公开 API 只验证编码，不为验证分配整文件的临时 UTF-16 字符串。
     if (!isUtf8(bytes)) { rejectFile(path, '非 UTF-8 文件的 JSON 文本搜索'); continue; }
     let displayPath = path;
     for (const literal of paths.filter(value => value.startsWith('-'))) {
       const absolute = ctx.fs.resolvePath(ctx.cwd, literal);
       if (path === absolute || path.startsWith(absolute + '/')) { displayPath = literal + path.slice(absolute.length); break; }
     }
-    // Rejecting a file discards only that file's rows and output charge.
-    // Other readable files remain useful as an explicitly incomplete search.
     const recordStart = records.length, bytesStart = outputBytes;
     for (let start = 0, number = 1; start < bytes.length; number++) {
       const newline = bytes.indexOf(10, start), end = newline < 0 ? bytes.length : newline;
@@ -219,7 +199,6 @@ async function searchJson({ ctx, options, rawPatterns, fixed, globs, paths }) {
       while (matcher.find()) {
         matched = true;
         const from = matcher.start(), to = matcher.end();
-        // Rust regex 不报告紧邻非空匹配后的空匹配；rg JSON 也不列出 EOF 空子匹配。
         if (from === to && (from === nonemptyEnd || (newline < 0 && from === line.length))) continue;
         if (submatches.length >= ctx.limits.maxArrayElements) throw new Error('rg: 单行匹配数超过解释器上限');
         submatches.push({ match: { text: line.subarray(from, to).toString('utf8') }, start: from, end: to });

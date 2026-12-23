@@ -68,11 +68,6 @@ def transforms():
         '\t\treturn this.dshGoDeletion.acquireWriter(id, dir);')
     add('dsh-session-persistence-jsonl', '\t\treturn this.acquireLease(header.id, header.cwd);',
         '\t\treturn this.dshGoDeletion.acquireWriter(header.id, sessionDir(this.root, header.cwd, header.id), header);')
-    # A live first write must enter the mutation fence before publishing a drain
-    # that a fenced Schedule delivery can join. The empty-buffer flush pair also
-    # needs one fence: its second half materializes the header through run().
-    # A completed empty drain can still own its Promise. Recheck the buffer
-    # and first-write fence together before every subsequent drain.
     add('dsh-session-persistence-jsonl', '\tdrainLive() {\n\t\treturn this.draining', '''\tdshGoFlushLive() {
 \t\tconst flush = async () => {
 \t\t\tawait this.drainLive();
@@ -230,7 +225,6 @@ def transforms():
 \t}
 \tconstructor(ctx, config = {}) {
 \t\tsuper(ctx, "workspaceRegistry");''')
-    # Any older cached whole-file domain snapshot must not re-publish deleted references.
     add('dsh-storage-json', '\t\tthis.open.set(descriptor.name, unit);',
         '\t\tunit.dshGoDeletion = () => this.dshGoDeletion?.();\n\t\tthis.open.set(descriptor.name, unit);')
     add('dsh-storage-json', '\tconst backend = new JsonStorageBackend(config.root);',

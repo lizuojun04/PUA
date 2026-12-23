@@ -1,10 +1,3 @@
-// 系统操作 (HarmonyOS): the local engine's phone tools reach the system through
-// one [DshPhoneSession], which this controller opens and closes. It lives while
-// the switch is on, the local engine is connected and PUA is on screen; the
-// engine refuses new work off screen anyway. A call already under way is left to
-// finish when the app goes away (`open` itself sends it away; a handoff waits for
-// the person to come back), and the session goes once that call has ended.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -19,14 +12,10 @@ import '../runtime/phone_callback_bridge.dart';
 import '../runtime/runtime_state.dart';
 import 'connection_state.dart';
 
-/// [OhosPhoneNative]; tests swap it.
 final systemActionsNativeProvider = Provider<DshPhoneNative>((ref) => const OhosPhoneNative());
 
-/// Whether this build and device can set alarms and timers. Even then the service
-/// can say no when asked: it may not be turned on, or be at its limit.
 enum ReminderAccess { available, notThisBuild, notThisDevice }
 
-/// Null while it's being asked, or if the native side couldn't say.
 final reminderAccessProvider = FutureProvider<ReminderAccess?>((ref) async {
   try {
     return switch (await ref.read(runtimeBridgeProvider).reminderAccess()) {
@@ -40,24 +29,18 @@ final reminderAccessProvider = FutureProvider<ReminderAccess?>((ref) async {
   }
 });
 
-/// Where the switch stands right now.
 enum SystemActionsLink {
   off,
 
-  /// On, without a connected local engine.
   waitingEngine,
 
-  /// On, and PUA isn't on screen: nothing new can start.
   offScreen,
   connecting,
 
-  /// A session is taking the engine's calls.
   ready,
 
-  /// The session wouldn't open or dropped; trying again.
   unavailable,
 
-  /// This build has no native side for it; trying again wouldn't help.
   unsupported,
 }
 
@@ -71,16 +54,13 @@ class SystemActionsState {
     this.log = const [],
   });
 
-  /// False until the saved switch is read.
   final bool loaded;
   final bool enabled;
   final bool disclosureAccepted;
   final SystemActionsLink link;
 
-  /// The call waiting for the person to press continue or stop.
   final DshPhoneRequest? handoff;
 
-  /// Newest first; what ran and how it came out, never its arguments.
   final List<PhoneLogEntry> log;
 
   SystemActionsState copyWith({
@@ -101,8 +81,6 @@ class SystemActionsState {
   );
 }
 
-/// The action log's word for [result]: only what is known. Opening a page isn't
-/// the job done, and a continue press proves the press.
 String phoneResultDecision(DshPhoneResult result) => switch (result.status) {
   DshPhoneStatus.succeeded when result.evidence == DshPhoneEvidence.userConfirmed => 'continue',
   DshPhoneStatus.succeeded when result.evidence == DshPhoneEvidence.openedUi => 'opened_ui',
@@ -121,8 +99,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
   static const logKey = 'system_actions_log';
   static const logLimit = 200;
 
-  /// A session that lasted this long says the link works: the next failure
-  /// starts its wait over.
   static const _settled = Duration(seconds: 30);
 
   DshPhoneSession? _session;
@@ -130,7 +106,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
   StreamSubscription<DshPhoneUpdate>? _updates;
   DateTime? _openedAt;
 
-  /// The call the session claimed and hasn't reported yet.
   DshPhoneRequest? _current;
   String? _failure;
   bool _visible = true;
@@ -179,7 +154,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
           PhoneLogEntry.fromMap((jsonDecode(line) as Map).cast<Object?, Object?>()),
       ];
     } catch (_) {
-      // Nothing readable: off, which is the safe side.
     }
     if (!r.mounted) return;
     state = state.copyWith(loaded: true, enabled: enabled, disclosureAccepted: accepted, log: log);
@@ -194,7 +168,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
     } catch (_) {}
   }
 
-  /// False when it couldn't be saved (nothing changes).
   Future<bool> setEnabled(bool enabled) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -208,8 +181,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
     return true;
   }
 
-  /// The person pressed continue: the only thing that can make a handoff
-  /// succeed. False when it didn't count; the prompt says what's next.
   Future<bool> continueHandoff() async {
     final (session, request) = (_session, state.handoff);
     if (session == null || request == null) return false;
@@ -231,8 +202,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
     }
   }
 
-  /// Whatever just changed (the switch, the engine, back on screen) gets a
-  /// fresh attempt, without the wait left over from earlier failures.
   void _startOver() {
     _retry?.cancel();
     _retry = null;
@@ -241,8 +210,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
     _sync();
   }
 
-  /// One step at a time: opening and closing wait for the native side, and
-  /// what changes meanwhile is looked at once they're done.
   void _sync() {
     if (_syncing) {
       _again = true;
@@ -284,7 +251,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
     if (!_visible) return _link(SystemActionsLink.offScreen);
     if (_unsupported) return _link(SystemActionsLink.unsupported);
     if (_retry?.isActive ?? false) return;
-    // Retrying stays 「正在重试」 rather than flickering between the two.
     if (_failures == 0) _link(SystemActionsLink.connecting);
     final DshPhoneSession session;
     try {
@@ -309,7 +275,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
     if (state.link != link) state = state.copyWith(link: link);
   }
 
-  /// Off screen is nothing to wait out: the next show starts over.
   void _failed(String code) {
     if (code == 'unsupported') {
       _unsupported = true;
@@ -338,11 +303,9 @@ class SystemActionsController extends Notifier<SystemActionsState> {
         _current = update.request;
         if (state.handoff?.requestId != update.request?.requestId) state = state.copyWith(handoff: update.request);
       case DshPhonePhase.finished:
-        // No result: it was stopped, expired or cancelled while it waited.
         _record(_current, update.result == null ? 'stopped' : phoneResultDecision(update.result!));
         _current = null;
         state = state.copyWith(clearHandoff: true);
-        // Not from inside the session's own update: it hasn't finished its step.
         scheduleMicrotask(_sync);
       case DshPhonePhase.failed:
         _failure = update.code ?? 'callback_unavailable';
@@ -375,7 +338,6 @@ class SystemActionsController extends Notifier<SystemActionsState> {
     unawaited(_saveLog());
   }
 
-  /// In order, one write at a time, the latest last.
   Future<void> _saving = Future.value();
   Future<void> _saveLog() => _saving = _saving.then((_) async {
     try {

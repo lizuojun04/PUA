@@ -1,4 +1,3 @@
-// Real 0.3 Agent factory, Session publication and independent JSONL durability.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture, interruptedSeed, events } from './fixtures/input-recovery-runtime.mjs';

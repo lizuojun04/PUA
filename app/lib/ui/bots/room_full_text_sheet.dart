@@ -13,8 +13,6 @@ import '../theme/app_icons.dart';
 import 'bot_file_text_body.dart';
 import 'bot_action_scope.dart';
 
-/// Opens the owning sheet before reading, so a delayed file never opens a new
-/// route over a conversation the user has since moved to.
 Future<void> showRoomFullText(
   BuildContext context,
   WidgetRef ref,
@@ -78,7 +76,6 @@ class _FullTextState extends ConsumerState<_FullText> {
   void initState() {
     super.initState();
     if (!_sameTarget()) _retired = true;
-    // Remember retirement, even if the user returns A -> B -> A before a read ends.
     _status = ref.listenManual(dsBotProvider, (_, _) {
       if (!_sameTarget()) _retire();
     });

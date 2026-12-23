@@ -8,7 +8,6 @@ internal object PhoneSkillDrafter {
     data class Target(val document: PhoneSkillDocument, val base: PhoneSkillBase)
     data class Proposal(val document: PhoneSkillDocument, val target: PhoneSkillBase?)
 
-    /** The engine supplies the original goal and final answer as user input to the same auxiliary call. */
     fun prepare(template: String, english: Boolean, trace: PhoneTaskTrace.Snapshot, targets: List<Target>): Request? {
         if (trace.textDraftSkip != null) return null
         val apps = trace.steps.filter { it.receipt == PhoneTaskTrace.Receipt.RETURNED_OK }
@@ -75,7 +74,6 @@ internal object PhoneSkillDrafter {
 
     private val modelFields = setOf("name", "display", "description", "when-to-use", "apps", "source", "updates")
 
-    // The store supplies validated single-line metadata. Bound each hint without splitting a Unicode character.
     private fun shortHint(value: String): String =
         value.substring(0, value.offsetByCodePoints(0, minOf(96, value.codePointCount(0, value.length))))
 }

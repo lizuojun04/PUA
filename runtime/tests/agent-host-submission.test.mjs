@@ -1,5 +1,3 @@
-// A clientMessageId is admitted at most once for the lifetime of a live session.
-// Losing the reply never means that an input is safe to send again.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';

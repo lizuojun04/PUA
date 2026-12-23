@@ -1,4 +1,3 @@
-// Real loopback sockets; only the public get() header deadline is manual.
 import 'dart:async';
 import 'dart:io';
 
@@ -66,7 +65,6 @@ class _Loopback {
             if (path == '/start') {
               socket.write('HTTP/1.1 302 Found\r\nLocation: $redirectTo\r\nContent-Length: 0\r\n\r\n');
             } else if (path == '/stall') {
-              // Keep the connection open but send no response headers.
               stalled.complete((closed: closed.future));
             } else if (path == '/body') {
               socket.write('HTTP/1.1 200 OK\r\nContent-Length: ${_lateBody.length}\r\n\r\n');
@@ -76,7 +74,7 @@ class _Loopback {
             }
           }
         },
-        onError: (Object _) {}, // A peer reset may precede onDone.
+        onError: (Object _) {},
         onDone: closed.complete,
       );
     });
@@ -134,7 +132,6 @@ void main() {
             await result;
             final closedByTimeout = await _closedWithin(stalled.closed);
 
-            // Exercise recovery and cleanup even when checking the old implementation.
             final next = await http.get(target.url('/ok'), timeout: _budget).timeout(_watchdog);
             final nextText = await next.text(timeout: _watchdog);
             overrides.close();
@@ -172,7 +169,6 @@ void main() {
           expect(response.contentLength, _lateBody.length);
           expect(deadlines.where((timer) => timer.isActive), isEmpty);
 
-          // get() already returned; no body byte was available until now.
           sender.write(_lateBody);
           expect(await response.text(timeout: _watchdog), _lateBody);
         }),
@@ -207,8 +203,6 @@ void main() {
           await result;
           final closedByTimeout = await _closedWithin(stalled.closed);
 
-          // The first response still owns a live connection after the other
-          // GET has timed out. Closing a shared client would truncate it.
           sender.write(_lateBody);
           expect(await response.text(timeout: _watchdog), _lateBody);
           expect(closedByTimeout, isTrue, reason: 'the redirected request must also be retired');

@@ -1,4 +1,3 @@
-// Actual product ETS after TypeScript erasure; OS and Flutter are explicit test doubles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,8 +16,6 @@ const plain = value => value instanceof Map || Object.prototype.toString.call(va
   ? Object.fromEntries(value) : value;
 const failure = code => Object.assign(new Error('bundle manager'), { code });
 
-// `enabled`: the alternate icon the system reports on. Alternate names are the
-// app.json5 ones; `mist` is the app's own icon, so it never appears.
 function fixture({ enabled = null, set, get } = {}) {
   const channels = [], sets = [];
   const state = { enabled };

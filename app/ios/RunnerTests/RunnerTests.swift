@@ -2,18 +2,12 @@ import UIKit
 import WebKit
 import XCTest
 
-/// The browser and the system tools on the real frameworks, in the app's own process, with nothing
-/// mocked but the person tapping the sheet. tools-check.mjs grants the permissions first and puts
-/// each answer through the same checks the engine applies. The tools' sources are compiled into
-/// this bundle, so it needs nothing of Flutter. photos_select isn't here: its picker runs in
-/// another process, out of reach of a test in this one.
 @MainActor
 final class NativeToolsTests: XCTestCase {
   private enum Expect: String {
     case ok, refused, either
   }
 
-  /// A call and its deadline: whichever finishes first decides.
   private final class Race {
     private var taken = false
     var call: Task<Void, Never>?
@@ -56,14 +50,12 @@ final class NativeToolsTests: XCTestCase {
     }
   }
 
-  /// Stands in for the person: answers every sheet as `saying` says, once it's fully on screen.
   private func startTapping() {
     tapping = Task { @MainActor [weak self] in
       while !Task.isCancelled {
         if let self, let sheet = Self.top() as? IOSPhoneApproval, sheet.viewIfLoaded?.window != nil,
           !sheet.isBeingPresented, !sheet.isBeingDismissed
         {
-          // Deny comes first on the sheet, allow second.
           let choices = Self.buttons(in: sheet.view)
           if let choice = self.saying ? choices.last : choices.first {
             choice.sendActions(for: .touchUpInside)
@@ -101,8 +93,6 @@ final class NativeToolsTests: XCTestCase {
     try handle.close()
   }
 
-  /// A permission prompt nobody is there for would otherwise hold the whole run. Running out of
-  /// time fails the test whatever answer it wanted, since a refusal can't be told from a hang.
   private func timed(
     _ group: String, _ name: String, _ args: [String: Any], _ expect: Expect, seconds: Double = 60,
     _ body: @escaping @MainActor () async -> IOSPhoneOutcome
@@ -159,15 +149,12 @@ final class NativeToolsTests: XCTestCase {
     return value
   }
 
-  // Compiles the actual intent implementation into this test bundle. The receiver observes
-  // the handoff consumed by DshPlugin; this does not exercise Siri dispatch or Flutter.
   func testSiriPerformHandoff() async throws {
     guard #available(iOS 16.0, *) else { throw XCTSkip("AppIntents requires iOS 16") }
     defer { SystemEntries.attach { _ in } }
     var received: [[String: String]] = []
     var ask = AskDshIntent()
     ask.text = "测试 DSH\nsecond line"
-    // Nothing has attached to this bundle's SystemEntries yet: a cold app launch.
     _ = try await ask.perform()
     _ = try await ask.perform()
     _ = try await VoiceInputIntent().perform()
@@ -183,7 +170,6 @@ final class NativeToolsTests: XCTestCase {
     try note(["group": "siri", "name": "queued", "args": [String: String](), "expect": "ok",
       "isError": queued != expected, "text": "perform before attach", "ms": 0, "entries": queued])
 
-    // Attaching again must not replay the drained queue.
     received.removeAll()
     SystemEntries.attach { received.append($0) }
     XCTAssertTrue(received.isEmpty)
@@ -196,7 +182,6 @@ final class NativeToolsTests: XCTestCase {
       "isError": received != expected, "text": "perform after attach; no replay", "ms": 0, "entries": received])
   }
 
-  /// Real NSItemProvider file loading and the extension's original copy/seal path, without UI.
   func testShareFileCollection() async throws {
     let manager = FileManager.default
     let root = manager.temporaryDirectory.appendingPathComponent("share-test-" + UUID().uuidString)
@@ -222,8 +207,6 @@ final class NativeToolsTests: XCTestCase {
     let input = NSExtensionItem()
     input.attributedTitle = NSAttributedString(string: "  Shared files  ")
     input.attributedContentText = NSAttributedString(string: "synthetic share")
-    // Oversized rejection must not use an accepted-file slot. Duplicate names must
-    // remain distinct, and the reserved manifest filename must not overwrite metadata.
     input.attachments = [provider(large, name: "large.bin")]
       + (0..<10).map { provider(source, name: $0 == 0 ? "manifest.json" : "same.bin") }
     let inbox = root.appendingPathComponent("inbox")
@@ -238,7 +221,6 @@ final class NativeToolsTests: XCTestCase {
     XCTAssertEqual(folders.count, 1)
     let folder = try XCTUnwrap(folders.first)
     XCTAssertFalse(folder.lastPathComponent.hasPrefix(ShareInbox.unfinishedPrefix))
-    // Decode from disk after collection, just as a later app launch must do.
     let manifest = try JSONDecoder().decode(ShareInbox.Manifest.self,
       from: Data(contentsOf: folder.appendingPathComponent(ShareInbox.manifestName)))
     XCTAssertEqual(manifest.subject, "Shared files")
@@ -303,7 +285,6 @@ final class NativeToolsTests: XCTestCase {
       "files": manifest.files.count, "bytes": total, "skipped": manifest.skipped.map(\.reason)])
   }
 
-  // MARK: The system tools
 
   @discardableResult
   private func system(
@@ -329,7 +310,6 @@ final class NativeToolsTests: XCTestCase {
     let tools = IOSSystemTools(actions: actions, presenter: { NativeToolsTests.top() })
     defer { tools.retire() }
 
-    // Saying no writes nothing.
     let declined = "DSH tools check declined \(UUID().uuidString.prefix(8))"
     saying = false
     try await system(tools, "reminders_create", ["title": declined], expect: .refused)
@@ -350,7 +330,6 @@ final class NativeToolsTests: XCTestCase {
     if let id = row?["id"] as? String, let version = row?["version"] as? String {
       let done = try await system(tools, "reminders_complete", ["id": id, "version": version, "completed": true])
       XCTAssertEqual((done["item"] as? [String: Any])?["completed"] as? Bool, true)
-      // The version it was checked against has gone, so a second go at the same one is refused.
       try await system(tools, "reminders_complete", ["id": id, "version": version, "completed": false], expect: .refused)
       let open = try await system(tools, "reminders_list", ["query": title, "limit": 5, "include_completed": false])
       XCTAssertEqual(ids(open), [])
@@ -371,7 +350,6 @@ final class NativeToolsTests: XCTestCase {
     XCTAssertEqual(place["latitude"] as? Double ?? 0, 31.2304, accuracy: 0.01)
     XCTAssertEqual(place["longitude"] as? Double ?? 0, 121.4737, accuracy: 0.01)
 
-    // What photos_select leaves behind, from a picture with text on it.
     let picture = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 300)).pngData { context in
       UIColor.white.setFill()
       context.fill(CGRect(x: 0, y: 0, width: 900, height: 300))
@@ -391,7 +369,6 @@ final class NativeToolsTests: XCTestCase {
     try await system(tools, "vision_ocr", ["image_handle": handle, "max_bytes": 8192], session: "session-b", expect: .refused)
   }
 
-  // MARK: The browser tools
 
   @discardableResult
   private func web(
@@ -422,7 +399,6 @@ final class NativeToolsTests: XCTestCase {
     element(page) { $0["name"] as? String == name }
   }
 
-  /// Picks the second choice in a list, by what the model is told to call it.
   private func choose(_ browser: IOSBrowser, _ name: String, in page: [String: Any]) async throws {
     let list = named(name, page)
     let options = (list?["state"] as? [String: Any])?["options"] as? [[String: Any]] ?? []
@@ -436,8 +412,6 @@ final class NativeToolsTests: XCTestCase {
     try await view.callAsyncJavaScript("return eval(source)", arguments: ["source": source], in: nil, contentWorld: .page)
   }
 
-  /// Exercise the real handoff sheet and its Done action, then wait for UIKit to dismiss it.
-  /// As with approval sheets, only the person's tap is supplied by the test.
   private func completeHandoff(_ browser: IOSBrowser, view: WKWebView) async throws {
     let home = try XCTUnwrap(view.superview, "the agent web view is not attached")
     let host = try XCTUnwrap(Self.top(), "no presenter for handoff")
@@ -450,7 +424,6 @@ final class NativeToolsTests: XCTestCase {
         if let sheet = Self.top() as? IOSBrowserSheet, sheet.viewIfLoaded?.window != nil,
           !sheet.isBeingPresented, !sheet.isBeingDismissed
         {
-          // Never complete a fake sheet or a replacement web view.
           guard browser.webView === view, view.isDescendant(of: sheet.view),
             view.isUserInteractionEnabled
           else { return false }
@@ -465,13 +438,11 @@ final class NativeToolsTests: XCTestCase {
     }
     defer {
       doneTap.cancel()
-      // Failure cleanup only: a timed-out handoff must not leave its continuation or sheet live.
       browser.enteredBackground()
     }
     try await web(browser, "handoff", ["text": "Synthetic fixture: finish the handoff without entering personal data."], seconds: 15)
     let tapped = await doneTap.value
     XCTAssertTrue(tapped, "the real handoff sheet and its unique Done button were not observed")
-    // handOver resumes when Done is handled, before the dismissal animation finishes.
     for _ in 0..<50 {
       if Self.top() === host, host.presentedViewController == nil { break }
       try await Task.sleep(nanoseconds: 100_000_000)
@@ -543,20 +514,16 @@ final class NativeToolsTests: XCTestCase {
     scroll["direction"] = "down"
     try await web(browser, "scroll", scroll)
 
-    // The one link leaves for a site nobody has approved: it stays put and says so.
     page = try await read(browser)
     let clicked = try await web(browser, "click", try target(element(page) { $0["role"] as? String == "link" }, page))
     try await Task.sleep(nanoseconds: 3_000_000_000)
     let answer = try await web(browser, "read", ["maxBytes": 49152])
-    // Whichever call comes next after the blocked jump carries the note, and only that one.
     XCTAssertTrue((clicked.text + answer.text).contains("还没有批准"), "no note about the blocked link: \(clicked.text.prefix(300))")
     XCTAssertEqual(parsed(answer)["title"] as? String, "Example Domain")
 
-    // A page of ours, with a clock ticking in it the way ads and tickers do.
     try await fixture(browser)
     let view = try XCTUnwrap(browser.webView)
     try await completeHandoff(browser, view: view)
-    // The same page and the agent's isolated content world still work after the sheet returns.
     page = try await read(browser)
     let seen = page["text"] as? String ?? ""
     XCTAssertTrue(seen.contains("Fixture"), "read: \(seen.prefix(400))")
@@ -573,7 +540,6 @@ final class NativeToolsTests: XCTestCase {
     let plain = try await script(view, "document.getElementById('plain').value") as? String
     XCTAssertEqual(plain, "b")
 
-    // Native controls laid invisibly over something the page draws are what a person taps.
     page = try await read(browser)
     try await choose(browser, "Veiled", in: page)
     let veiled = try await script(view, "document.getElementById('veiled').value") as? String
@@ -583,7 +549,6 @@ final class NativeToolsTests: XCTestCase {
     let checked = try await script(view, "document.getElementById('box').checked") as? Bool
     XCTAssertEqual(checked, true)
 
-    // Something else on the page changing, and scrolling, leave the rest of it usable.
     page = try await read(browser)
     _ = try await script(view, "document.body.insertAdjacentHTML('beforeend', '<p>arrived late</p>'); window.scrollTo(0, 40); 1")
     try await web(browser, "click", try target(named("Go", page), page))
@@ -594,7 +559,6 @@ final class NativeToolsTests: XCTestCase {
     down["direction"] = "down"
     try await web(browser, "scroll", down)
 
-    // What the model was told about the thing it's acting on has to still be true.
     page = try await read(browser)
     _ = try await script(view, "document.getElementById('renamed').textContent = 'After'; 1")
     let renamed = try await web(browser, "click", try target(named("Before", page), page), expect: .refused)
@@ -610,7 +574,6 @@ final class NativeToolsTests: XCTestCase {
     let kept = try await web(browser, "fill", secret, expect: .refused)
     XCTAssertEqual(kept.text, "SENSITIVE_TARGET")
 
-    // A person can't tap through a dialog, so neither can the model; off screen it has to scroll.
     _ = try await script(view, "window.scrollTo(0, 0); document.body.insertAdjacentHTML('beforeend', '<div id=\"cover\" style=\"position:fixed;inset:0;background:#0003\"></div>'); 1")
     page = try await read(browser)
     let covered = try await web(browser, "click", try target(named("Go", page), page), expect: .refused)
@@ -620,7 +583,6 @@ final class NativeToolsTests: XCTestCase {
     var away = try target(element(page) { $0["role"] as? String == "document" }, page)
     away["direction"] = "down"
     try await web(browser, "scroll", away)
-    // The web view does the scrolling, and the page only hears of it a moment later.
     var scrolled = 0.0
     for _ in 0..<25 where scrolled < 300 {
       try await Task.sleep(nanoseconds: 200_000_000)
@@ -632,13 +594,11 @@ final class NativeToolsTests: XCTestCase {
     XCTAssertEqual(gone.text, "TARGET_OBSCURED_OR_NOT_IN_VIEW")
     _ = try await script(view, "window.scrollTo(0, 0); 1")
 
-    // Another address in the same page is another page.
     page = try await read(browser)
     _ = try await script(view, "history.pushState({}, '', '#moved'); 1")
     let moved = try await web(browser, "click", try target(named("Go", page), page), expect: .refused)
     XCTAssertEqual(moved.text, "STALE_SNAPSHOT")
 
-    // Someone else's site, live. Being unable to reach it isn't a failure.
     let opened = try await web(browser, "open", ["url": "https://www.wikipedia.org/"], expect: .either)
     if !opened.isError {
       let isBox: ([String: Any]) -> Bool = { ($0["role"] as? String) == "searchbox" || ($0["role"] as? String) == "textbox" }

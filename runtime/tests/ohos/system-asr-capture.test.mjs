@@ -1,6 +1,3 @@
-// Cumulative 1303+1304: actual capture/tap and ASR service/channel bodies.
-// The small forwarding function is the explicit Flutter/Dart transport boundary;
-// actual Dart consumer ownership and reset behavior run separately under Flutter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { asrFixture } from './system-asr-fixture.mjs';

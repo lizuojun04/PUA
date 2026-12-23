@@ -1,19 +1,3 @@
-// The channel form's folded advanced part: how agents reach the channel
-// (through the Host's gateway, which translates protocols, switches without
-// a restart and fails over; or directly), Claude Code's model per tier, the
-// key's header, the channels to fall back to, extra request headers and
-// environment variables for custom agents.
-//
-// ```
-//   高级配置                                         ⌄
-//   接入方式   (( 本地网关（推荐） )   直连   )
-//   分档模型   默认   [ deepseek-chat        ]
-//             Opus   [                       ] …
-//   鉴权头     ( 自动 ) ( Bearer ) ( x-api-key ) …
-//   故障转移   ( Kimi ) ( OpenRouter )
-//   请求头     [ name ] [ value ] ×            + 添加
-// ```
-
 import 'package:dsh_client/dsh_client.dart' hide SettingsSection;
 import 'package:flutter/material.dart';
 
@@ -28,7 +12,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'channel_draft.dart';
 
-/// At most this many channels to fall back to: more only hides a broken one longer.
 const _fallbackLimit = 2;
 
 class ChannelAdvancedSection extends StatefulWidget {
@@ -43,7 +26,6 @@ class ChannelAdvancedSection extends StatefulWidget {
   final ChannelDraft draft;
   final bool enabled;
 
-  /// The Host's other channels, to fall back to.
   final List<ModelChannel> others;
   final bool initiallyOpen;
 
@@ -206,7 +188,6 @@ class _ChannelAdvancedSectionState extends State<ChannelAdvancedSection> {
   }
 }
 
-/// Name = value rows, each with its ×; 「添加」 in the label row.
 class _Pairs extends StatelessWidget {
   const _Pairs({
     required this.label,

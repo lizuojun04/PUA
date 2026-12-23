@@ -1,7 +1,3 @@
-// ACP process-tree teardown on Windows, unanswered session/cancel timeout
-// recovery, and byte-identity of the vendored agent-backends bundle across
-// agent-host and bridge.
-//   node --test runtime/tests/agent-host-acp-lifecycle.test.mjs
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -45,7 +41,6 @@ async function startHeldAcp(t, wrapper = false) {
   const pidFile = join(root, 'pids');
   t.after(async () => {
     await hub.dispose();
-    // Release fixture processes even when the tree-reaping assertion fails.
     rmSync(agent, { force: true });
     await remove();
   });

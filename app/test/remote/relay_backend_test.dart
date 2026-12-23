@@ -1,6 +1,3 @@
-// The dsh_remote adapter's failure mapping, and RelayHostLink following the
-// relay client's own reconnect states.
-
 import 'dart:async';
 
 import 'package:dsh_app/remote/link_status.dart';
@@ -14,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_relay.dart';
 import 'support/wait.dart';
 
-/// Lets a test push relay states after the connect resolved.
 class _StatefulRelay extends FakeRelayBackend {
   _StatefulRelay() : super(user: sampleRelayUser);
 
@@ -59,7 +55,6 @@ void main() {
         expect(e.message, '版本不匹配，请更新 PUA 和主机上的远程插件');
         expect(e.detail, contains(code));
       }
-      // Explicit incompatibility is final even when the transport called it retryable.
       for (final code in ['PROTOCOL_MISMATCH', 'UNSUPPORTED_VERSION', 'CAPABILITY_NOT_SUPPORTED']) {
         final e = map(code, retryable: true);
         expect(e.retryable, isFalse, reason: code);
@@ -252,13 +247,11 @@ void main() {
         const remote.RemoteFailure('CONNECTION_FAILED', 'Control channel closed (1002).', retryable: true),
       );
 
-      // The client is backing off on its own: the new network goes now.
       relay.onState!(RelayConnectionState.reconnecting, dropped);
       network.add(null);
       await pumpEventQueue();
       expect(relay.reconnected, [client]);
 
-      // Stopped while the phone had no network: the next network restarts it.
       relay.onState!(RelayConnectionState.failed, dropped);
       network.add(null);
       await pumpEventQueue();

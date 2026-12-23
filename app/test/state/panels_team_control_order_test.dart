@@ -15,8 +15,6 @@ const _id = 'panels-team-probe';
 
 enum _Kind { panels, team }
 
-// Production controllers and SDK over loopback HTTP/WS. The fixture contains
-// actual upstream module snapshots; response delivery is deliberately held.
 class _Probe {
   _Probe(this.kind, this.raw, this.host, this.client, this.hold);
   final _Kind kind;

@@ -1,12 +1,7 @@
-// The spring tokens and how a release lands on them.
-//
-//   flutter test test/theme/motion_test.dart
-
 import 'package:dsh_app/ui/theme/motion.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Where [simulation] goes, sampled at 240 Hz until it says it is done.
 List<double> _path(Simulation simulation) {
   var t = 0.0;
   final path = <double>[];

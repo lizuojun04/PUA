@@ -42,7 +42,7 @@ class PhoneSkillBundleReaderTest {
     private fun publish(dir: File, md: ByteArray = markdown, rt: ByteArray = route, mf: ByteArray = manifest(md, rt)) {
         File(dir, "route.json").writeBytes(rt)
         File(dir, "revision.json").writeBytes(mf)
-        File(dir, "SKILL.md").writeBytes(md) // This test fixture publishes last, like the specified installer.
+        File(dir, "SKILL.md").writeBytes(md)
     }
     private fun read(root: File, expected: String? = revision) = PhoneSkillBundleReader.read(root, name, expected, descriptors)
 
@@ -53,7 +53,7 @@ class PhoneSkillBundleReaderTest {
         assertEquals(digest(markdown), staged.skillSha256)
         publish(dir)
         assertEquals(staged, accepted(read(root)))
-        assertEquals(staged, accepted(read(root, null))) // Discovery is still not a private prepare grant.
+        assertEquals(staged, accepted(read(root, null)))
         rejected(PhoneSkillBundleReader.Reason.REVISION, read(root, "0".repeat(32)))
     }
 
@@ -64,7 +64,7 @@ class PhoneSkillBundleReaderTest {
         File(dir, "route.json").delete(); File(dir, "revision.json").delete()
         File(dir, "SKILL.md").writeBytes(markdown)
         rejected(PhoneSkillBundleReader.Reason.UNAVAILABLE, read(root))
-        assertArrayEquals(markdown, File(dir, "SKILL.md").readBytes()) // Reader never migrates or rewrites a template.
+        assertArrayEquals(markdown, File(dir, "SKILL.md").readBytes())
     }
 
     @Test fun eachContentDigestBindsExactBytesWithoutNormalizingJson() = withRoot { root, dir ->
@@ -72,7 +72,7 @@ class PhoneSkillBundleReaderTest {
         File(dir, "SKILL.md").appendText("changed")
         rejected(PhoneSkillBundleReader.Reason.INTEGRITY, read(root))
         publish(dir)
-        File(dir, "route.json").appendText(" ") // Same JSON meaning, different bundle bytes.
+        File(dir, "route.json").appendText(" ")
         rejected(PhoneSkillBundleReader.Reason.INTEGRITY, read(root))
         publish(dir)
         File(dir, "revision.json").writeText(String(manifest(), Charsets.UTF_8)
@@ -168,9 +168,9 @@ class PhoneSkillBundleReaderTest {
         assertTrue(PhoneSkillBundleInstaller.matches(identity, accepted(read(root))))
         val changedMarkdown = "# a different confirmed document\n".toByteArray()
         publish(dir, md = changedMarkdown)
-        val rewritten = accepted(read(root)) // All three current files are self-consistent.
+        val rewritten = accepted(read(root))
         assertFalse(PhoneSkillBundleInstaller.matches(identity, rewritten))
-        val changedRoute = route + "\n".toByteArray() // Same typed route, distinct exact raw bytes.
+        val changedRoute = route + "\n".toByteArray()
         publish(dir, rt = changedRoute)
         assertFalse(PhoneSkillBundleInstaller.matches(identity, accepted(read(root))))
         publish(dir)

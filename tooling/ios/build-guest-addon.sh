@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Builds the N-API owner separately from the iSH C kernel.
-# build-guest-addon.sh iphoneos|iphonesimulator OUTPUT_DIR
-# Produces unsigned DshGuestBridge.framework beside DshGuest.framework.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SDK="${1:?iphoneos or iphonesimulator}"
@@ -19,8 +16,6 @@ NODE="$ENGINE/NodeMobile.xcframework/$SLICE"
   printf 'Run tooling/ios/prepare-engine.sh first (matching NodeMobile SDK slice required)\n' >&2
   exit 1
 }
-# This verifies the kernel receipt, sources and SDK before linking the owner.
-# build-ish does not call this script: callers explicitly build both products.
 "$ROOT/tooling/ios/build-ish.sh" "$SDK" "$OUT"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"

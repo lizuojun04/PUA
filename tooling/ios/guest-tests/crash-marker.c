@@ -1,4 +1,3 @@
-// POSIX execution fixture for the production marker helper, without an iSH VM.
 #define _GNU_SOURCE
 #include <assert.h>
 #include <errno.h>
@@ -60,7 +59,6 @@ int main(int argc, char **argv) {
       assert(fstat(record_fd, &st) == 0 && (st.st_mode & 0777) == 0600);
       assert(dsh_crash_check(directory, &guard, &suspended) == 0 && !suspended);
       assert(exists(directory) == 1);
-      // A later queue entry/Worker cannot replace, clear or resume this owner.
       assert(dsh_crash_begin(&guard, directory, id + 1, 0) == EBUSY);
       assert(dsh_crash_settle(&guard, id + 1) == ESTALE);
       assert(dsh_crash_resume(directory, &guard) == EBUSY);
@@ -87,7 +85,6 @@ int main(int argc, char **argv) {
     fail_sync_call = 0;
     assert(dsh_crash_resume(directory, &guard) == 0);
     assert(exists(directory) == 0);
-    // The pause classification is an operation result, not a late file probe.
     assert(error == EOWNERDEAD);
   } else if (!strcmp(mode, "replaced")) {
     assert(dsh_crash_begin(&guard, directory, 45, 0) == 0);
@@ -100,11 +97,8 @@ int main(int argc, char **argv) {
     assert(dsh_crash_resume(directory, &guard) == 0);
   } else if (!strcmp(mode, "unsettled")) {
     assert(dsh_crash_begin(&guard, directory, 46, 0) == 0);
-    // Quarantine passes no live owner to status, while keeping the actual
-    // guard open: status is suspended, and resume cannot clear active state.
     assert(exists(directory) == 1);
     assert(dsh_crash_resume(directory, &guard) == EBUSY);
-    // Simulate process exit (no settle): release closes only descriptors.
     dsh_crash_release(&guard);
     assert(exists(directory) == 1);
   } else abort();

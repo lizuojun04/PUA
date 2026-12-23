@@ -15,14 +15,8 @@ import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 
-/**
- * The adb RSA identity for self-ADB, persisted in the app's private files (0600). libadb-android
- * needs a real [PrivateKey] + self-signed [Certificate]; BouncyCastle builds the certificate.
- * Generated once, then reused so a paired device stays paired.
- */
 class AdbKeyStore(context: Context) {
     private companion object {
-        // Display and Android Shell use independent managers but the same private identity.
         val identityLock = Any()
     }
 
@@ -71,9 +65,6 @@ class AdbKeyStore(context: Context) {
         var createdKey = false
         var createdCert = false
         try {
-            // A failed write can leave two regular files, which load() would
-            // thereafter treat as a complete identity. Roll back only names
-            // created by this attempt; existing files retain the old policy.
             createdKey = keyFile.createNewFile()
             keyFile.writeBytes(keyBytes)
             createdCert = certFile.createNewFile()

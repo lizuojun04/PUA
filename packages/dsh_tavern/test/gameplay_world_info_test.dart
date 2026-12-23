@@ -159,7 +159,6 @@ void main() {
     expect(timer['cooldownOnStickyEnd'], '4');
     expect(_entry(saved, 'a')['matches'], 1);
 
-    // Same-count unprotected timers disappear; one prior match is not "keep".
     final sameCount = await _evaluate(
       [first],
       sources: _sources(first, a, '1'),

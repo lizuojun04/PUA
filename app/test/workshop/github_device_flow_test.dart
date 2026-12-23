@@ -127,7 +127,6 @@ void main() {
     expect(starred.starred, isTrue);
     expect(starred.starredAtMs, DateTime.utc(2026, 12, 1, 8, 30).millisecondsSinceEpoch);
 
-    // 204 still succeeds even if the optional starred_at feed is unavailable.
     http.route = (method, url, headers, body) {
       if (url.path == '/user/starred/lizuojun04/PUA') {
         return UpdateHttpResponse(status: 204, headers: const {}, body: const Stream.empty());
@@ -136,12 +135,10 @@ void main() {
     };
     expect(await flow.checkRepoStarred('gho_test_token_1', 'lizuojun04/PUA'), (starred: true, starredAtMs: null));
 
-    // 404 means the account has not starred the repository yet.
     http.route = (method, url, headers, body) =>
         UpdateHttpResponse(status: 404, headers: const {}, body: const Stream.empty());
     expect(await flow.checkRepoStarred('gho_test_token_1', 'lizuojun04/PUA'), (starred: false, starredAtMs: null));
 
-    // 401 surfaces expired/revoked OAuth credential cleanly.
     http.route = (method, url, headers, body) => workshopJsonResponse({'message': 'Bad credentials'}, status: 401);
     await expectLater(
       flow.checkRepoStarred('gho_test_token_1', 'lizuojun04/PUA'),

@@ -29,7 +29,7 @@ class JsonTest {
         assertEquals(Long.MIN_VALUE, Json.parseStrict("-9223372036854775808"))
         for (raw in listOf("1.0", "1e0", "1E+0")) {
             val value = Json.parseStrict(raw)
-            assertTrue(value is Double) // A route integer validator must not coerce this to Long.
+            assertTrue(value is Double)
             assertEquals(1.0, value as Double, 0.0)
         }
         assertEquals(-0.125, Json.parseStrict("-1.25e-1") as Double, 0.0)
@@ -77,7 +77,6 @@ class JsonTest {
             strictRejects("null$space")
         }
         for (value in 0..31) strictRejects("\"${value.toChar()}\"")
-        // Valid characters inside a string are not mistaken for whitespace or malformed bytes.
         assertEquals("\u2028\ufffd", Json.parseStrict("\"\u2028\ufffd\""))
     }
 
@@ -85,7 +84,7 @@ class JsonTest {
         fun nested(n: Int, leaf: String) = "[".repeat(n) + leaf + "]".repeat(n)
         assertNotNull(Json.parseStrict(nested(8, "0")))
         strictRejects(nested(9, "0"))
-        assertNotNull(Json.parseStrict(nested(8, "[]"))) // Deepest empty array is at depth 8.
+        assertNotNull(Json.parseStrict(nested(8, "[]")))
         strictRejects(nested(9, "[]"))
         assertEquals(emptyMap<String, Any?>(), Json.parseStrict("{}", 0))
         assertEquals(emptyList<Any?>(), Json.parseStrict("[]", 0))

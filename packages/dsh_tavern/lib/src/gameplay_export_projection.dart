@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// Export identities are separate from runtime/branch identities. This object
-/// only edits an owned prospective JSON value and records every changed ID.
 final class _GameplayExportProjection {
   _GameplayExportProjection(this.resolution, this.issues) {
     for (final source in resolution.sources) {
@@ -138,7 +136,6 @@ final class _GameplayExportProjection {
     _destinations[(_sourceKey(source), from)] = to;
   }
 
-  /// A reference in a shadowed declaration has no destination in this export.
   String? destination(Map<String, Object?> source, String pointer) {
     final key = _sourceKey(source);
     String? result;
@@ -334,8 +331,6 @@ final class _GameplayExportProjection {
       }
     }
 
-    // Event names were handled while their original registry/rule positions
-    // were still known. Other references use the same resolved source table.
     for (final ref in _references.values) {
       if (ref['kind'] != 'component' || ref['resolved'] != true) {
         continue;

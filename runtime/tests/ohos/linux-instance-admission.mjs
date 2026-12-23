@@ -11,7 +11,6 @@ if (mode === 'hold') {
   await new Promise(resolve => process.stdin.once('data', resolve));
   await file.close();
 } else if (mode === 'discard') {
-  // The production composition: owner.mjs takes the lock captured by the sole preload.
   const { discardLinuxInstallation } = await import(pathToFileURL(join(source, 'runtime/ohos/linux/owner.mjs')));
   let removed = null, errorCode = null;
   try { ({ removed } = await discardLinuxInstallation({ directory })); } catch (error) { errorCode = error.code ?? 'unknown'; }

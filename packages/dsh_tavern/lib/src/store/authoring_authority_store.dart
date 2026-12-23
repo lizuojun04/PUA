@@ -13,8 +13,6 @@ final class StoredAuthoringResource {
   final int? rawTextId;
 }
 
-/// Synchronous primitives used by the authority on this same connection.
-/// Mutations belong to its existing FULL transaction; no file I/O runs there.
 extension AuthoringAuthorityStore on ChatStore {
   ({String? domainId, bool hasPending, Set<String> protectedArtifacts}) authoringRootStateData() {
     _ensureOpen();
@@ -214,8 +212,6 @@ extension AuthoringAuthorityStore on ChatStore {
               resourceId,
             ]).single['raw_text_id']
             as int?;
-    // A legacy inline resource is converted only when it next participates in
-    // a write. Opening a large old library does not rewrite its history.
     if (beforeTextId == null && before['rawText'] != null) {
       beforeTextId = _insertAuthoringPayload(before['rawText'] as String);
       _db.execute('UPDATE authoring_resources SET raw_text = NULL, raw_text_id = ? WHERE physical_resource_id = ?', [
@@ -333,8 +329,6 @@ extension AuthoringAuthorityStore on ChatStore {
   }
 }
 
-/// Shared read-only probe for an open owner and a closed root. It does not
-/// create tables, migrate a database, or guess an outcome from file contents.
 ({String? domainId, bool hasPending, Set<String> protectedArtifacts}) inspectAuthoringDatabase(Database database) {
   if (database.select("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'authoring_domain'").isEmpty) {
     return (domainId: null, hasPending: false, protectedArtifacts: <String>{});

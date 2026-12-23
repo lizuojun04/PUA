@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Recording proxy for the pua bridge wire: HTTP requests / responses and WebSocket text
-// frames pass through unchanged (Host rewritten to the upstream) and are appended to a JSONL
-// file for scripts/validate-wire.mjs. Test tooling only.
-//
-//   node scripts/wire-capture.mjs <listen-port> <upstream-port> <out.jsonl>
 import { appendFileSync } from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
@@ -25,7 +20,6 @@ const server = http.createServer((req, res) => {
   req.on('data', (c) => chunks.push(c))
   req.on('end', () => {
     const body = Buffer.concat(chunks)
-    // Identity encoding, so the recorded bodies are readable JSON.
     const headers = { ...req.headers, host: `${UP.host}:${UP.port}` }
     delete headers['accept-encoding']
     const up = http.request({ ...UP, method: req.method, path: req.url, headers }, (ur) => {
@@ -49,7 +43,6 @@ const server = http.createServer((req, res) => {
   })
 })
 
-/** Incremental RFC 6455 frame reader: calls onText(string) for each complete text message. */
 function frameReader(onText) {
   let buf = Buffer.alloc(0)
   let parts = []

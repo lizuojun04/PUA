@@ -1,4 +1,3 @@
-// A shared session may have been opened by a client in another language.
 const effortLabels = new Map([
   ['', 'Provider default'],
   ['default', 'Default'],
@@ -31,7 +30,6 @@ const modes = new Map([
 ]);
 
 export function permissionOption(id, label, description) {
-  // Codex uses the same ID for two very different permission policies.
   if (id === 'auto' && label === '审批（无沙箱）') {
     return ['Approval (no sandbox)', 'Commands and edits require approval. No system sandbox.'];
   }
@@ -39,8 +37,6 @@ export function permissionOption(id, label, description) {
   return [name, english(description) ?? (id === 'full-access' ? 'Disable sandbox and approvals' : '')];
 }
 
-// A shared Codex process can emit the UI language of another client.
-// Only localize host messages. Keep model content and upstream error details verbatim.
 const noticeLabels = new Map([
   ['codex-model-stalled', 'The model is taking a long time to respond. Press Esc to interrupt.'],
   ['codex-hint:auth', 'Codex credentials are invalid or expired. Run `codex login` to sign in again.'],

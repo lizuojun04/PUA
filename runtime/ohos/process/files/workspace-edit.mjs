@@ -9,7 +9,6 @@ import { borrowProcessGrantAuthority, processWorkspaceGrant, isLogicalWorkspaceP
 const fail = (code, message = code) => Object.assign(new Error(message), { code });
 let binding, moveBinding, wholeBinding, unavailable;
 
-// Evaluated by the sole preload before plugins. No writable global bridge.
 if (isMainThread && process.platform === 'openharmony') {
   try {
     borrowProcessGrantAuthority();
@@ -48,14 +47,10 @@ async function turn(signal) {
   checkAbort(signal);
 }
 
-// The trusted sandbox provider supplies its checked target and the same policy.
-// Creation acquires nothing; LocalFileSystem invokes the closure under its lock.
 function workspaceOperationScope(target, policy, requestSignal, destination) {
   if (process.platform !== 'openharmony' || !isLogicalWorkspacePath(String(target.targetKey))) return;
   return async action => {
     let commitPhase = false;
-    // Move's original last cancellation check is before the entire destination
-    // publication/source-removal section. This private view has no listeners.
     const signal = destination ? {
       get aborted() { return !commitPhase && !!requestSignal?.aborted; },
       get reason() { return requestSignal?.reason; },
@@ -104,8 +99,6 @@ function workspaceOperationScope(target, policy, requestSignal, destination) {
       return { ...grantFileObservation(info, grant), mode: info.mode & 0o777 };
     }
 
-    // Private FileHandle shape for the existing bounded diff reader. Its stat
-    // reports the same input FD's initial fstat captured by OpenEditInput.
     async function openDiffInput(path = relative) {
       await turn(signal);
       const size = BigInt(binding.openEditInput(handle, path));
@@ -142,13 +135,8 @@ function workspaceOperationScope(target, policy, requestSignal, destination) {
       if (cleanupFailed) throw fail('ERR_WORKSPACE_DRAIN', 'workspace input close was not confirmed');
       await turn(signal);
       publicationAttempted = true;
-      // Single-file unlink only: never select AT_REMOVEDIR or recursive rm.
-      // A throw may occur after the native unlink, so keep the attempted fact.
       try { binding.mutate(handle, 'remove', relative, false); }
       catch (error) {
-        // These current ABI errors arise before successful unlink. In
-        // particular, permission failures keep the original permission result.
-        // N-API return-value construction is not in this known-rejection list.
         if (['ENOENT', 'EEXIST', 'ENOTDIR', 'EISDIR', 'ENOTEMPTY', 'ELOOP', 'EACCES', 'EPERM', 'EIO',
           'ERR_WORKSPACE_LEASE', 'ERR_WORKSPACE_ARGUMENT', 'ERR_WORKSPACE_PATH', 'ERR_WORKSPACE_RETIRED',
           'ERR_WORKSPACE_CLOSE_FAILED', 'ERR_WORKSPACE_TASK_RETIRED', 'ERR_WORKSPACE_READ_ONLY',
@@ -165,7 +153,6 @@ function workspaceOperationScope(target, policy, requestSignal, destination) {
         const sizeText = binding.openEditInput(handle, relative);
         opened = true;
         const exactSize = BigInt(sizeText);
-        // Node v24.22.1 default fs/promises.readFile checks the initial stat size.
         if (exactSize > 2147483647n) throw Object.assign(
           new RangeError(`File size (${sizeText}) is greater than 2 GiB`), { code: 'ERR_FS_FILE_TOO_LARGE' });
         const size = Number(exactSize);
@@ -177,7 +164,6 @@ function workspaceOperationScope(target, policy, requestSignal, destination) {
             const part = binding.readEditInput(handle, Math.min(size - total, 524288));
             part.copy(bytes, total);
             total += part.length;
-            // A known positive size <=512 KiB also finishes on a positive short read.
             if (part.length === 0 || total === size || size <= 524288) {
               content = bytes.subarray(0, total);
               break;
@@ -221,18 +207,14 @@ function workspaceOperationScope(target, policy, requestSignal, destination) {
       binding.closeEdit(handle);
       await turn(signal);
       publicationAttempted = true;
-      // A normal return confirms rename. The bool concerns only directory removal.
       binding.publishEdit(handle);
       committed = true;
     }
 
-    // Whole-write is an independent optional ABI group. Never use Move's
-    // synchronous fallback or commit shield when the original signal applies.
     async function writeWhole(content, mode, options = {}) {
       if (!wholeBinding) throw fail('ERR_WORKSPACE_WHOLE_ABI');
       await turn(signal);
       wholeAttempted = true;
-      // Explicit policy: mode 0 remains a valid preserved existing-file mode.
       wholeBinding.beginWholeOutput(handle, relative, mode === undefined ? 1 : 0,
         mode === undefined ? 0 : mode, options.createIfAbsent === true);
       const bytes = Buffer.from(content, 'utf8');
@@ -272,9 +254,7 @@ function workspaceOperationScope(target, policy, requestSignal, destination) {
           step.effect === 1 && [2, 3].includes(step.continuation) && !step.stagingRemoved;
         if (!valid) throw fail('ERR_WORKSPACE_WHOLE_ABI');
         observe(step.effect);
-        if (committed) return; // stagingRemoved is diagnostic, never a retire claim.
-        // Body complete: preserve the original sync/mode/close tail without
-        // a new late-cancellation point. All other steps yield to the signal.
+        if (committed) return;
         if (step.continuation !== 3) await turn(signal);
       }
     }
@@ -389,8 +369,6 @@ export function workspaceMoveScope(source, destination, policy, signal) {
   return workspaceOperationScope(source, policy, signal, destination);
 }
 
-// Patched DSH reaches this through a registered symbol, like workspace-paths,
-// so the provider loads the same way in every runtime layout.
 if (isMainThread && process.platform === 'openharmony') {
   Object.defineProperty(globalThis, Symbol.for('dsh.go.ohos.workspace-edit'), {
     value: Object.freeze({ workspaceEditScope, workspaceMoveScope }), writable: false, configurable: false,

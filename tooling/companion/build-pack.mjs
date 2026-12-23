@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Builds the companion asset pack (docs/design/companion.md): the Live2D runtime
-// plus one character, as one zip. None of it lives in this repository: Cubism
-// Core is Live2D's proprietary code and the framework and the model have their
-// own terms, so the pack is built from local copies and hosted apart.
-//
-//   node tooling/companion/build-pack.mjs \
-//     --core <live2dcubismcore.min.js> --framework <CubismWebFramework checkout> \
-//     --character <dir with *.model3.json> --config <character.json> --out <pack.zip>
-//
-// Prints the runtime digest for `companionRuntimeDigest` in
-// app/lib/companion/companion_pack.dart, and the zip's size and SHA-256.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -31,7 +20,6 @@ const framework = resolve(args.framework);
 const work = mkdtempSync(join(tmpdir(), 'companion-pack-'));
 
 try {
-  // Runtime: Core, the bundled framework, its shaders and licences.
   const runtime = join(work, 'runtime');
   mkdirSync(join(runtime, 'shaders'), { recursive: true });
   cpSync(args.core, join(runtime, 'live2dcubismcore.min.js'));
@@ -55,7 +43,6 @@ try {
     { stdio: 'inherit', shell: process.platform === 'win32' },
   );
 
-  // Character: model data only. The app refuses scripts in this folder.
   const character = join(work, 'character');
   const output = resolve(args.out);
   cpSync(args.character, character, { recursive: true, filter: (source) => resolve(source) !== output });
@@ -66,7 +53,6 @@ try {
   mkdirSync(dirname(resolve(args.out)), { recursive: true });
   writeFileSync(args.out, zip);
 
-  // Same recipe as runtimeDigest() in companion_pack.dart.
   const digest = createHash('sha256');
   for (const file of files.filter((f) => relative(work, f).startsWith(`runtime${sep}`))) {
     const name = relative(work, file).split(sep).join('/');
@@ -91,10 +77,10 @@ function makeZip(files) {
     const stored = deflated.length >= data.length;
     const body = stored ? data : deflated;
     const head = Buffer.alloc(26);
-    head.writeUInt16LE(20, 0); // version needed
-    head.writeUInt16LE(0x0800, 2); // UTF-8 names
+    head.writeUInt16LE(20, 0);
+    head.writeUInt16LE(0x0800, 2);
     head.writeUInt16LE(stored ? 0 : 8, 4);
-    head.writeUInt32LE(0x00210000, 6); // fixed time: same input, same zip
+    head.writeUInt32LE(0x00210000, 6);
     head.writeUInt32LE(crc32(data), 10);
     head.writeUInt32LE(body.length, 14);
     head.writeUInt32LE(data.length, 18);

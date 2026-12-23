@@ -1,10 +1,3 @@
-// The forum's app links, registered for as long as the home shell is up (so a
-// sign-in that returns after Android killed the app still lands):
-//
-//   pua://forum/auth?payload=…   Discourse's User API Key redirect
-//   pua://forum/t/<id>[/<n>]     a topic (and post) in the app
-//   pua://forum                  the forum's home
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,7 +11,6 @@ import 'forum_home_page.dart';
 import 'forum_topic_page.dart';
 import '../common/brief_notice.dart';
 
-/// Draws nothing. Put it once in the home shell's stack, next to `LinkHost`.
 class ForumLinkHost extends ConsumerStatefulWidget {
   const ForumLinkHost({super.key});
 
@@ -69,12 +61,10 @@ class _ForumLinkHostState extends ConsumerState<ForumLinkHost> {
   }
 }
 
-/// The page for a `pua://forum/…` link; null for paths it doesn't know.
 Route<void>? forumRouteFor(Uri uri) {
   final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   if (segments.isEmpty) return ForumHomePage.route();
   if (segments.first == 't') {
-    // /t/<id>, /t/<id>/<post>, /t/<slug>/<id>[/<post>] (the web's shape).
     final numbers = [for (final s in segments.skip(1)) ?int.tryParse(s)];
     if (numbers.isEmpty) return null;
     return ForumTopicPage.route(topicId: numbers.first, postNumber: numbers.length > 1 ? numbers[1] : null);

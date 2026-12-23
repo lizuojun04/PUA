@@ -4,10 +4,6 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// The pet's live activity, drawn from what Runner/IOSLiveActivity.swift tells
-/// ActivityKit: the pet doing what DSH does, how long it has been at it, and the one
-/// thing that matters when it needs you. One accent from the app's theme; amber only
-/// for 等你处理, red only for an error.
 @available(iOS 16.2, *)
 struct DSHLiveActivityWidget: Widget {
   var body: some WidgetConfiguration {
@@ -71,7 +67,6 @@ struct DSHLiveActivityWidget: Widget {
   }
 }
 
-// MARK: - Colour and symbols
 
 @available(iOS 16.2, *)
 private enum LiveTone {
@@ -86,7 +81,6 @@ private enum LiveTone {
     }
   }
 
-  /// What a finished or waiting turn shows where a running one has its clock.
   static func symbol(_ state: DSHLiveAttributes.ContentState) -> String? {
     switch state.kind {
     case "waiting": return "hand.raised.fill"
@@ -102,9 +96,7 @@ private enum LiveTone {
   }
 }
 
-// MARK: - Pieces
 
-/// The pet, from the still the app left; without one, a quiet symbol in the accent.
 @available(iOS 16.2, *)
 private struct LivePet: View {
   let state: DSHLiveAttributes.ContentState
@@ -131,9 +123,6 @@ private struct LivePet: View {
   }
 }
 
-/// Counting up while it runs; how long it took once done; else its symbol. Once the
-/// app has stopped updating a running turn, a pause: a clock that may have stopped doesn't tick on.
-/// Waiting states always show their urgent symbol and never dim or degrade to a pause.
 @available(iOS 16.2, *)
 private struct LiveClock: View {
   let state: DSHLiveAttributes.ContentState
@@ -169,9 +158,6 @@ private struct LiveClock: View {
   }
 }
 
-/// The collapsed island's right side: 待确认 / 待回答 in amber when waiting on you (checked BEFORE
-/// stale so an urgent approval never degrades to gray pause), the clock while running, a mark once
-/// over, and a pause only when a running turn stops updating.
 @available(iOS 16.2, *)
 private struct LiveCompactStatus: View {
   let state: DSHLiveAttributes.ContentState
@@ -199,7 +185,6 @@ private struct LiveCompactStatus: View {
   }
 }
 
-/// When several apps share the island: the pet alone, with an amber dot when it needs you.
 @available(iOS 16.2, *)
 private struct LiveMinimal: View {
   let state: DSHLiveAttributes.ContentState
@@ -218,7 +203,6 @@ private struct LiveMinimal: View {
   }
 }
 
-/// Compact +N pill for concurrent active runs or pending requests.
 @available(iOS 16.2, *)
 private struct LiveBadge: View {
   let count: Int
@@ -236,7 +220,6 @@ private struct LiveBadge: View {
   }
 }
 
-/// 停止: ends the turn without opening the app (iOS 17 and later).
 @available(iOS 16.2, *)
 private struct LiveStop: View {
   let state: DSHLiveAttributes.ContentState
@@ -258,7 +241,6 @@ private struct LiveStop: View {
   }
 }
 
-/// Inline Decline / Allow actions for a waiting approval (iOS 17 and later).
 @available(iOS 16.2, *)
 private struct LiveApprovalButtons: View {
   let state: DSHLiveAttributes.ContentState
@@ -303,9 +285,6 @@ private struct LiveApprovalButtons: View {
   }
 }
 
-/// The lock screen: the pet, conversation title and status/preview text (both marked
-/// `.privacySensitive()` so iOS redacts private details while locked), clock/badge,
-/// and inline Stop or Allow/Deny.
 @available(iOS 16.2, *)
 private struct LiveLockScreen: View {
   let state: DSHLiveAttributes.ContentState

@@ -1,11 +1,3 @@
-// The message stream lines up on two edges: every process row (thinking,
-// tool, group, notice, command) puts its 24dp glyph on the answer text's left
-// edge and its trailing status on the right edge, while the tap highlight
-// bleeds 8dp past both; expanded content starts at the text column (32). The
-// cards share one anatomy (16 all round, title icon 20 + 8), the approval
-// card's two buttons are equal and mirrored, and the reply actions' first
-// icon sits on the text edge with the footnote's chevron on the right one.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/turn_summary.dart';
 import 'package:dsh_app/ui/chat/widgets/approval_card.dart';
@@ -31,7 +23,6 @@ Future<void> _noRespond(ApprovalRequest r, ApprovalDecision d) async {}
 Future<void> _noAllowAll(ApprovalRequest r) async {}
 Future<void> _noAnswer(UserQuestionRequest r, List<QuestionAnswer> a) async {}
 
-/// The column every row is laid into (as in the chat list: 16 gutter).
 const _column = Key('column');
 
 Future<void> _pump(WidgetTester tester, List<Widget> children) async {
@@ -89,7 +80,6 @@ void main() {
     Rect glyphIn(String key, Finder glyph) =>
         _rect(tester, find.descendant(of: find.byKey(ValueKey(key)), matching: glyph).first);
 
-    // Every lead glyph is 24 square, on the column's left edge.
     final leads = {
       'think': glyphIn('think', find.ancestor(of: find.byType(ThinkGlyph), matching: find.byType(SizedBox))),
       'run': glyphIn('run', find.byType(ToolGlyph)),
@@ -104,12 +94,9 @@ void main() {
       _near(value.height, 24, '$key glyph is 24 high');
     }
 
-    // Labels start at the text column (24 + 8).
     final label = _rect(tester, find.text('运行'));
     _near(label.left, column.left + 32, 'verb at the text column');
 
-    // Trailing status: the spinner, the diff count and the chevrons end on
-    // the column's right edge.
     final spinner = _rect(
       tester,
       find.descendant(of: find.byKey(const ValueKey('run')), matching: find.byType(CircularProgressIndicator)).first,
@@ -125,7 +112,6 @@ void main() {
       _near(chevron.right, column.right, '$key chevron on the right edge');
     }
 
-    // The ink bleeds 8 past both edges.
     final ink = _rect(
       tester,
       find.descendant(of: find.byKey(const ValueKey('run')), matching: find.byType(InkWell)).first,
@@ -203,7 +189,6 @@ void main() {
       _near(title.width, 20, 'title icon is 20');
     }
 
-    // Question options and the submit button share the card's 16 insets.
     final card = _rect(tester, find.byType(QuestionCard));
     final submit = _rect(tester, find.byType(FilledButton));
     _near(submit.left - card.left, 16, 'submit left inset');
@@ -217,7 +202,6 @@ void main() {
       _near(option.right, submit.right, 'option $i right matches submit');
     }
 
-    // Change card: the title counts and every row's counts end 16 in.
     final change = _rect(tester, find.byType(ChangeCard));
     final counts = find.descendant(of: find.byType(ChangeCard), matching: find.byType(DiffCounts));
     for (var i = 0; i < counts.evaluate().length; i++) {

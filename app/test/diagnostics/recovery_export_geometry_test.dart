@@ -1,7 +1,3 @@
-// The failure card's two quiet links, 「查看日志」 and 「导出诊断包」: mirrored
-// halves under the buttons (or stacked when they don't fit), 50 tall, on the
-// same edges as the primary button.
-
 import 'package:dsh_app/ui/safe_mode/recovery_actions.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';

@@ -268,8 +268,6 @@ void main() {
       final entered = Completer<void>(), nextEntered = Completer<void>();
       final oldReply = Completer<Object?>(), nextReply = Completer<Object?>();
       var starts = 0;
-      // Native already computed the old successful acknowledgement. Only its
-      // delivery is delayed; no stale native owner is made to succeed again.
       const oldAcknowledgement = 'ok';
       rig.starting = () {
         if (++starts == 1) {
@@ -286,8 +284,6 @@ void main() {
       final next = rig.controller();
       final nextStart = next.start();
       await nextEntered.future;
-      // The new start has been sent, but its acknowledgement need not overtake
-      // the old one. An extra global stop here is after that new start request.
       oldReply.complete(oldAcknowledgement);
       await oldStart;
       await pumpEventQueue();

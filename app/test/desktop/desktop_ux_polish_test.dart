@@ -1,11 +1,3 @@
-// Falsifiable widget & unit tests for desktop UX intuition fixes:
-// - CJK IME composition safety across composer, desktopNewLine, MentionPicker, and DesktopShortcuts Esc
-// - Mobile-only copy & feature isolation on desktop (tips, activity strip, Settings, Interface, Search, ChatHeader, PlusPanel, ReadAloud)
-// - Right-click vs text-selection non-collision inside MessageSelection
-// - Ctrl+K SessionSearchPage keyboard navigation (autofocus, ↑/↓, Enter, Esc + IME guard)
-// - Alt+Left, kBackMouseButton, DesktopTitleBar double-click/tooltips, DesktopWindow live maximize query
-// - DevicesPage Windows Firewall elevation UI (missing, blocked, allowed, null, cancelled, failed), inline rename IME Esc, PairCard copy feedback & expired hit-test guard
-
 import 'dart:async';
 
 import 'package:dsh_app/desktop/platform.dart';
@@ -220,7 +212,6 @@ void main() {
       focus.requestFocus();
       await tester.pump();
 
-      // Active Pinyin composition: Shift+Enter must NOT strip composing or inject a newline.
       input.value = const TextEditingValue(
         text: 'nihao',
         selection: TextSelection.collapsed(offset: 5),
@@ -234,7 +225,6 @@ void main() {
       expect(input.value.composing, const TextRange(start: 0, end: 5));
       expect(focus.hasFocus, isTrue);
 
-      // Committed text: Shift+Enter and Shift+NumpadEnter insert newlines cleanly without losing focus.
       input.value = const TextEditingValue(text: '你好', selection: TextSelection.collapsed(offset: 2));
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -274,7 +264,6 @@ void main() {
       await tester.pump();
       expect(find.byTooltip('发送'), findsOneWidget);
 
-      // Composing active: plain Enter and Ctrl+Enter must NOT send.
       input.value = const TextEditingValue(
         text: 'nihao',
         selection: TextSelection.collapsed(offset: 5),
@@ -286,7 +275,6 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       expect(sends, 0);
 
-      // Commit text: Enter sends once.
       input.value = const TextEditingValue(text: '你好', selection: TextSelection.collapsed(offset: 2));
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(sends, 1);
@@ -315,7 +303,6 @@ void main() {
       expect(picker.isOpen, isTrue);
       expect(picker.highlightedItem?.label, 'main.dart');
 
-      // Start IME composition at the end of `@main` -> keys must be ignored by MentionPicker.
       input.value = const TextEditingValue(
         text: '@main',
         selection: TextSelection.collapsed(offset: 5),
@@ -394,14 +381,11 @@ void main() {
       await tester.pumpWidget(desktopApp(overrides: desktopOverrides()));
       await _settle(tester);
 
-      // No Voice Call button in ChatHeader on desktop.
       expect(find.byKey(const ValueKey('chat-call')), findsNothing);
 
-      // Open Settings via Ctrl+,.
       await _command(tester, LogicalKeyboardKey.comma);
       expect(find.byType(SettingsScreen), findsOneWidget);
 
-      // Mobile-only rows are absent on desktop.
       expect(find.text('手机操控'), findsNothing);
       expect(find.text('系统操作'), findsNothing);
       expect(find.text('通知'), findsNothing);
@@ -410,7 +394,6 @@ void main() {
       expect(find.text('系统权限'), findsNothing);
       expect(find.text('引擎'), findsNothing);
 
-      // Close-to-tray switch is present and wired to DesktopWindow.instance.closeToTray.
       final scrollable = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
       final closeToTray = find.byKey(const ValueKey('settings-close-to-tray'));
       await tester.scrollUntilVisible(closeToTray, 250, scrollable: scrollable);
@@ -422,7 +405,6 @@ void main() {
       await _settle(tester, 10);
       expect(DesktopWindow.instance.closeToTray.value, isFalse);
 
-      // Open InterfacePage and check mobile-only rows are absent while desktop rows remain.
       await tester.scrollUntilVisible(find.text('界面'), -250, scrollable: scrollable);
       await tester.ensureVisible(find.text('界面'));
       await _settle(tester, 5);
@@ -550,14 +532,12 @@ void main() {
       );
       await tester.pump();
 
-      // Drag left mouse button across text to create a selection.
       final rect = tester.getRect(find.text('Selectable desktop text'));
       final drag = await tester.startGesture(rect.centerLeft + const Offset(4, 0), kind: PointerDeviceKind.mouse);
       await drag.moveTo(rect.centerRight - const Offset(4, 0));
       await drag.up();
       await tester.pump();
 
-      // Right-click on the selected text: must NOT bypass SelectionArea via onMore.
       await tester.tapAt(rect.center, buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
       await tester.pump();
       expect(menuCalls, 0);
@@ -599,13 +579,11 @@ void main() {
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.focusNode!.hasFocus, isTrue);
 
-      // Type query -> first result is highlighted.
       await tester.enterText(find.byType(TextField), '登录');
       await tester.pump(SessionSearchController.debounce);
       await _settle(tester, 6);
       expect(find.byType(SearchResultTile), findsNWidgets(4));
 
-      // Move down to the second result ('登录页加上记住密码', id 's2') and press Enter.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -613,7 +591,6 @@ void main() {
       expect(picked, 's2');
       expect(find.byType(SessionSearchPage), findsNothing);
 
-      // Reopen search: Esc while IME composing stays open; Esc after committing closes it.
       picked = null;
       await tester.tap(find.text('open-search'));
       await _settle(tester);
@@ -667,7 +644,6 @@ void main() {
       await tester.tap(find.text('open-search'));
       await _settle(tester);
 
-      // Search '登录' and move highlight down to index 1 ('s2').
       await tester.enterText(find.byType(TextField), '登录');
       await tester.pump(SessionSearchController.debounce);
       await _settle(tester, 6);
@@ -676,7 +652,6 @@ void main() {
       var tiles = tester.widgetList<SearchResultTile>(find.byType(SearchResultTile)).toList();
       expect(tiles.where((t) => t.highlighted).map((t) => t.result.session.sessionId).toList(), ['s2']);
 
-      // Edit query to '加' -> produces new list [s2, s3, s4]; highlight must reset to index 0 ('s2'), not stale index 1 ('s3').
       await tester.enterText(find.byType(TextField), '加');
       await tester.pump(SessionSearchController.debounce);
       await _settle(tester, 6);
@@ -685,7 +660,6 @@ void main() {
       final highlightedIds = tiles.where((t) => t.highlighted).map((t) => t.result.session.sessionId).toList();
       expect(highlightedIds, ['s2']);
 
-      // Pressing Enter opens the exact visually highlighted session.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await _settle(tester);
       expect(picked, highlightedIds.single);
@@ -699,7 +673,6 @@ void main() {
       await tester.pumpWidget(desktopApp(overrides: desktopOverrides()));
       await _settle(tester);
 
-      // Open Settings, navigate back with Alt+Left.
       await _command(tester, LogicalKeyboardKey.comma);
       expect(find.byType(SettingsScreen), findsOneWidget);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
@@ -708,14 +681,12 @@ void main() {
       await _settle(tester);
       expect(find.byType(SettingsScreen), findsNothing);
 
-      // Open Settings again, navigate back with mouse side back button (kBackMouseButton).
       await _command(tester, LogicalKeyboardKey.comma);
       expect(find.byType(SettingsScreen), findsOneWidget);
       await tester.tapAt(const Offset(640, 400), buttons: kBackMouseButton, kind: PointerDeviceKind.mouse);
       await _settle(tester);
       expect(find.byType(SettingsScreen), findsNothing);
 
-      // Open Settings -> SettingsSearchPage: Esc while IME composing must NOT pop the page.
       await _command(tester, LogicalKeyboardKey.comma);
       await tester.tap(find.byKey(const ValueKey('settings-search')));
       await _settle(tester);
@@ -730,7 +701,6 @@ void main() {
       await _settle(tester, 10);
       expect(find.byKey(const ValueKey('settings-search-field')), findsOneWidget);
 
-      // After composition ends, Esc pops SettingsSearchPage back to SettingsScreen.
       searchField.controller!.value = const TextEditingValue(text: '深色', selection: TextSelection.collapsed(offset: 2));
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -764,7 +734,6 @@ void main() {
       expect(find.byTooltip('关闭'), findsOneWidget);
       expect(find.byTooltip('搜索对话  Ctrl K'), findsOneWidget);
 
-      // Double-click empty area of the title bar (between fold button and search pill).
       const emptyArea = Offset(140, 20);
       await tester.tapAt(emptyArea);
       await tester.pump(const Duration(milliseconds: 50));
@@ -792,7 +761,6 @@ void main() {
         messenger.setMockMethodCallHandler(wmChannel, null);
       });
 
-      // Cache says false, but Windows natively snapped/maximized the window -> must unmaximize!
       expect(DesktopWindow.instance.isMaximized.value, isFalse);
       DesktopWindow.instance.toggleMaximize();
       await pumpEventQueue();
@@ -887,7 +855,6 @@ void main() {
       await tester.pumpWidget(devicesHarness(fake));
       await _settle(tester, 10);
 
-      // Click name -> enter edit mode -> type text -> IME composing Esc keeps editing -> committed Esc cancels.
       await tester.tap(find.text('书房电脑'));
       await tester.pump();
       final field = tester.widget<TextField>(find.byType(TextField));
@@ -908,7 +875,6 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(find.text('书房电脑'), findsOneWidget);
 
-      // Click again, type new name, submit with Enter -> saves new name.
       await tester.tap(find.text('书房电脑'));
       await tester.pump();
       await tester.enterText(find.byType(TextField), '工作室电脑');
@@ -961,7 +927,6 @@ void main() {
       await _settle(tester);
       expect(find.byTooltip('复制链接').hitTestable(), findsOneWidget);
 
-      // Host disconnects/restarts: must show waiting spinner, never expired icon or Renew button.
       fake.state = const ThisComputer();
       await _settle(tester);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -969,7 +934,6 @@ void main() {
       expect(find.text('已失效'), findsNothing);
       expect(find.text('换一个'), findsNothing);
 
-      // Host comes back ready with no pairing code yet: must request a fresh code and stay waiting until it arrives.
       fake.state = ThisComputer(phase: ThisComputerPhase.ready, gateway: sampleGateway(pairing: null), hostEpoch: 2);
       await _settle(tester, 10);
       expect(fake.calls, ['pair', 'pair']);
@@ -999,7 +963,6 @@ void main() {
       await _settle(tester, 10);
       expect(find.text('已复制'), findsOneWidget);
 
-      // Expired pairing: copy link field must ignore pointer hits.
       final expiredFake = FakeComputer(
         ThisComputer(
           phase: ThisComputerPhase.ready,

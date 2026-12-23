@@ -143,7 +143,6 @@ for (const patches of [[], ['./first.yml', './second.yml']]) {
     const dir = f.put(name);
     fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, dsh: { bundle: { patch: patches } } }));
     fs.writeFileSync(join(dir, 'first.yml'), '[]\n');
-    // Loader expressions are parsed data, never evaluated while enabling.
     fs.writeFileSync(join(dir, 'second.yml'), '- id: test\n  config: !!js "(() => { throw new Error(\'must not execute\'); })()"\n');
     const beforePatch = fs.readFileSync(join(dir, 'second.yml'), 'utf8');
     const result = f.run([name]);

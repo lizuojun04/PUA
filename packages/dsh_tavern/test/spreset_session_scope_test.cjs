@@ -41,8 +41,6 @@ async function output(scope) { return runtime.evaluate(request(scope, 'output:1'
   assert.equal(message.value, 'counter');
   await assert.rejects(action('old-run',oldTool), /unavailable/);
 
-  // Direct older callers omit sessionScope: their original generation prefix
-  // remains accepted. The engine never omits the new private scope.
   const legacyTool = await registry('unused-legacy-scope', true);
   assert.equal((await action('reused',legacyTool)).value, 3);
   console.log('SPreset session scopes: late release isolation, UUID closure reuse, tool registry/callback agreement and legacy requests passed. Actual adapter in Node VM; no WebView claim.');

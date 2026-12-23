@@ -13,7 +13,6 @@ const load = name => import(pathToFileURL(require.resolve('@deepseek-ai/' + name
 const [{ Context }, { SystemPrompt }, { defineTool }, { AgentRegistry }, { createAssistantMessage }, timeout, { SessionProjectionRegistry }] = await Promise.all([
   'cordis', 'dsh-system-prompt', 'dsh-tools', 'dsh-agent', 'dsh-llm', 'dsh-timeout', 'dsh-session-projection',
 ].map(load));
-// Same real registry and sibling dependencies, different public pipeline bytes.
 const original = await loadActualScheduler({ sourcePath: resolve(process.env.DSH_LIFECYCLE_BASE_PIPELINE) });
 const changed = await loadActualScheduler();
 const key = Symbol.for('dsh.go.ohos.lifecycle');

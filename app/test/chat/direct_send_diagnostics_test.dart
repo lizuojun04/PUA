@@ -46,8 +46,6 @@ class _PeerTable extends Notifier<Map<HostRef, _Peer>> {
 
 final _peers = NotifierProvider<_PeerTable, Map<HostRef, _Peer>>(() => _PeerTable(const {}));
 
-// The transport supplies RPC results and mux frames. DshClient, its real
-// watch/follow epochs, ChatController and the diagnostic collector are real.
 class _Carrier extends DshCarrier {
   final calls = <(String, Map<String, Object?>)>[];
   final links = <_Link>[];
@@ -637,7 +635,6 @@ void main() {
           final selected = h.container.read(activeHostProvider.notifier);
           selected.select(_relay);
           selected.select(_ssh);
-        // No intervening read, pump, or microtask drain before resolving A.
         case 'replacement_client':
           final replacement = _Peer(_ssh);
           h.extraPeers.add(replacement);
@@ -652,8 +649,6 @@ void main() {
           await h.flush(tester);
           expect(old.client.mux.generation, isNull);
           expect(h.state.controlReady, isFalse);
-          // The real follow can request a reconnect even with mux automatic
-          // backoff disabled. Hold and release only its ready wire frame.
           old.carrier.links.last.ready();
           await old.client.mux.start();
           await h.flush(tester);
@@ -682,7 +677,6 @@ void main() {
       }
       expect(_added(before), isEmpty);
       expect(old.carrier.prompts, hasLength(1));
-      // End the real SDK timers before the widget binding checks invariants.
       await h.closeClients();
       await tester.pump();
     });

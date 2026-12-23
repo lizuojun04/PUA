@@ -1,10 +1,3 @@
-// Golden screenshots of the chat screen. Regenerate with
-// `flutter test --update-goldens test/chat`.
-//
-// Real fonts are loaded (support/harness.dart): Roboto, Material Icons,
-// JetBrains Mono, and Noto Sans CJK when the machine has it, so the PNGs show
-// actual glyphs. Goldens are pixel-exact to this toolchain and font set.
-
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/empty_state.dart';
 import 'package:dsh_app/ui/chat/widgets/live_clock.dart';
@@ -21,11 +14,9 @@ void main() {
     await loadTestFonts();
     await WhaleSprites.load();
     chatClock = () => DateTime(2026, 10, 23, 15, 20);
-    // The activity pill's copy follows the date (holidays, weekends).
     runClock = () => DateTime(2026, 10, 23, 15, 20);
   });
 
-  // English smoke goldens (i18n): the same screens in English, light only.
   testWidgets('empty new chat (en)', (tester) async {
     useEnglish();
     usePhoneView(tester);
@@ -63,7 +54,6 @@ void main() {
       await expectLater(find.byType(ChatScreen), matchesGoldenFile('goldens/conversation_$suffix.png'));
     });
 
-    // The whole conversation on one tall canvas: every row type at once.
     testWidgets('conversation, full transcript ($suffix)', (tester) async {
       usePhoneView(tester);
       tester.view.physicalSize = const Size(780, 3000);

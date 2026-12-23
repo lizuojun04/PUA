@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.web
 import java.net.URI
 import java.util.Locale
 
-/** Parsing only: no filesystem reads, grants or Android dependencies. */
 internal object WebFilePolicy {
     private val mime = Regex("""^[a-z0-9!#$&^_.+-]+/([a-z0-9!#$&^_.+-]+|[*])$""")
 

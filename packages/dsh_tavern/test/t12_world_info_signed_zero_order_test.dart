@@ -12,8 +12,6 @@ void main() {
     final worker = RegexWorker();
     addTearDown(worker.close);
     final engine = WorldInfoEngine(worker: worker);
-    // Literal order/winner oracles from fixed-ST sortFn and inclusion groups.
-    // Original A/B are the native numeric uid 0/1 here; no candidate helper builds an oracle.
     const rows = <(String, String, String, List<String>, String)>[
       ('negative zero first', '-0.0', '0', ['0', '1'], '0'),
       ('negative zero second', '0', '-0.0', ['0', '1'], '0'),
@@ -40,7 +38,7 @@ void main() {
             books: [book],
             messages: const [WorldInfoMessage('H')],
             maxContext: 10000,
-            tokenCount: (text) => text.length, // Explicit UTF-16 toy counter, with ample budget.
+            tokenCount: (text) => text.length,
             settings: WorldInfoSettings.fromJson(_settings),
             random: () {
               draws++;
@@ -218,7 +216,6 @@ void main() {
       final done = events.whereType<TavernTurnDone>().single;
       expect((done.message.text, done.finishReason), ('OK', 'stop'));
       expect(requests, hasLength(expectedBodies.length + 1));
-      // Deep-copy a complete ordinary wire body; the second chat differs only in zero sign.
       final ordinaryBody = _copy(requests.last.body);
       expect(ordinaryBody['messages'], _messages(position));
       expect(ordinaryBody['model'], 'wi-order-oracle');
@@ -236,7 +233,7 @@ void main() {
       ownedEngine = engine;
       facade = engine;
       await checkSaved(ordinary, done.message.nodeId, ordinaryBody);
-      await checkBook(target); // The imported -0.0 remains negative after a real reopen.
+      await checkBook(target);
       expect((await facade.path(target.chatId)).map((message) => (message.nodeId, message.text)), [
         (target.greetingId, 'G'),
       ]);
@@ -245,7 +242,6 @@ void main() {
       if (position == 5) stdout.writeln('WI_SIGNED_ZERO_READY');
 
       final targetEvents = await facade.send(target.chatId, 'H').toList();
-      // First target assertion: complete finalized HTTP bodies. Raw097 swaps NEG/POS.
       expect(requests.map((request) => request.body).toList(), [...expectedBodies, ordinaryBody]);
       expect(targetEvents.whereType<TavernTurnFailed>(), isEmpty);
       final targetDone = targetEvents.whereType<TavernTurnDone>().single;

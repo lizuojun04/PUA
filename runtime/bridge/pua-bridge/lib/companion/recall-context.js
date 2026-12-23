@@ -1,6 +1,3 @@
-// The existing full-context provider registers its actual scoped lifetime here.
-// This registry carries no persona text, session data or recall authorization.
-// A new mount is a new identity, even when it uses the same preset and scope.
 export function createRecallContexts() {
   const mounts = new Set();
   let active = true;

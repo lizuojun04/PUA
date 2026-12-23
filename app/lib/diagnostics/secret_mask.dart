@@ -1,17 +1,11 @@
 // SPDX-FileCopyrightText: 2026 DeepSeek
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Local changes: one forward pass over the whole text; Flutter rendering (an
-// inline mono chip per value, marks painted at the middle of the line).
 
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show immutable;
 
-/// 已发送用户文本里的一段可识别凭据:原文 `text[start, end)` 和它的显示形式。
-///
-/// 遮挡只改显示:消息原文、复制、编辑、发给模型的内容都不变。
 @immutable
 class SecretSpan {
   const SecretSpan(this.start, this.end, this.masked);
@@ -19,8 +13,6 @@ class SecretSpan {
   final int start;
   final int end;
 
-  /// 密钥 / 令牌保留前八个字符,私钥块保留 BEGIN / END 两行,地址里的密码
-  /// 全遮;换行原样保留,其余每个字符(代码点)一个 `*`。
   final String masked;
 
   @override
@@ -34,16 +26,6 @@ class SecretSpan {
   String toString() => 'SecretSpan($start, $end, $masked)';
 }
 
-/// [text] 里所有可识别的凭据,按位置排列、互不重叠。
-///
-/// 范围同官方:`sk-…`(至少一个数字)、`AIza…`、`ghp_` `github_pat_`
-/// `glpat-` `npm_` `hf_`、`AKIA` `ASIA` `LTAI` `AKID`、`xoxb-` `sk_live_`
-/// `rk_test_` `whsec_`、JWT、`-----BEGIN … PRIVATE KEY-----` 块、
-/// `scheme://user:password@host` 的密码。`password=…` 这类赋值没有公开格式,
-/// 不遮。
-///
-/// 线性:字面量扫描找候选起点,格式检查只做有界比较和"一类字符的连续段",
-/// 段尾、下一个数字、下一个 `END` 行按文本记忆,没有可回溯的部分。
 List<SecretSpan> findSecrets(String text) {
   final spans = <SecretSpan>[];
   final scanner = _Scanner(text);
@@ -53,8 +35,6 @@ List<SecretSpan> findSecrets(String text) {
   return spans;
 }
 
-/// [text] 的显示形式:每段凭据换成 [SecretSpan.masked],遮挡的字符画成
-/// [mark]。
 String maskSecrets(String text, {List<SecretSpan>? secrets, String mark = '*'}) {
   secrets ??= findSecrets(text);
   if (secrets.isEmpty) return text;
@@ -70,20 +50,17 @@ String maskSecrets(String text, {List<SecretSpan>? secrets, String mark = '*'}) 
   return out.toString();
 }
 
-// ---------------------------------------------------------------------------
-// 格式表
 
-// ASCII code unit classes, as bits.
-const _key = 1; // [A-Za-z0-9_-]
-const _alnum = 2; // [A-Za-z0-9]
-const _word = 4; // \w
-const _alnumDash = 8; // [A-Za-z0-9-]
-const _upperAlnum = 16; // [A-Z0-9]
-const _label = 32; // [A-Z0-9 ]
-const _scheme = 64; // [a-z0-9+.-]
-const _lower = 128; // [a-z]
-const _user = 256; // [^\s/:@?#]
-const _password = 512; // [^\s/@?#]
+const _key = 1;
+const _alnum = 2;
+const _word = 4;
+const _alnumDash = 8;
+const _upperAlnum = 16;
+const _label = 32;
+const _scheme = 64;
+const _lower = 128;
+const _user = 256;
+const _password = 512;
 
 final Uint16List _classes = () {
   final classes = Uint16List(128);
@@ -92,7 +69,6 @@ final Uint16List _classes = () {
     final lower = c >= 0x61 && c <= 0x7A;
     final digit = c >= 0x30 && c <= 0x39;
     final alnum = upper || lower || digit;
-    // `\s / @ ? #` end an address's user name and password; `:` ends the name.
     final authority = !((c >= 9 && c <= 13) || c == 0x20 || c == 0x2F || c == 0x40 || c == 0x3F || c == 0x23);
     classes[c] =
         (alnum || c == 0x5F || c == 0x2D ? _key : 0) |
@@ -110,30 +86,22 @@ final Uint16List _classes = () {
 }();
 
 enum _Kind {
-  /// A private key block from its `-----BEGIN` line.
   keyBlock,
 
-  /// The password of an address that carries credentials.
   address,
 
-  /// A provider key or token after its fixed prefix.
   prefixed,
 }
 
 enum _Shape {
-  /// The whole run, at least `min`.
   run,
 
-  /// `min` to `max`, then `\b`.
   bounded,
 
-  /// At least `min`, with a digit among the first 256.
   sk,
 
-  /// Exactly `min`.
   google,
 
-  /// Three runs joined by `.eyJ` and `.`.
   jwt,
 }
 
@@ -142,19 +110,15 @@ class _Format {
 
   const _Format.prefixed(this.literal, this.shape, this.run, this.min, [this.max = 0]) : kind = _Kind.prefixed;
 
-  /// ASCII literal the candidate begins with; no literal occurs inside another.
   final String literal;
   final _Kind kind;
   final _Shape shape;
 
-  /// Class bit of the run after the literal.
   final int run;
   final int min;
   final int max;
 }
 
-/// Every prefixed format matches more than the 8 characters a mask leaves
-/// readable.
 const _formats = <_Format>[
   _Format('-----BEGIN ', _Kind.keyBlock),
   _Format('://', _Kind.address),
@@ -186,7 +150,6 @@ const _formats = <_Format>[
   _Format.prefixed('eyJ', _Shape.jwt, _key, 8, 2048),
 ];
 
-/// Formats by the first code unit of their literal.
 final List<List<int>?> _byFirst = () {
   final table = List<List<int>?>.filled(128, null);
   for (var i = 0; i < _formats.length; i++) {
@@ -195,9 +158,6 @@ final List<List<int>?> _byFirst = () {
   return table;
 }();
 
-/// Length of the longest proper suffix of each literal that begins a literal.
-/// The scan resumes there, so a key block whose first dash ends `sk-` is
-/// still seen.
 final Uint8List _overlap = Uint8List.fromList([for (final format in _formats) _suffixOverlap(format.literal)]);
 
 int _suffixOverlap(String literal) {
@@ -208,11 +168,8 @@ int _suffixOverlap(String literal) {
   return 0;
 }
 
-/// Prefixed formats leave this many leading characters readable.
 const _visiblePrefix = 8;
 
-// Memo layout: four `[A-Za-z0-9_-]` run pairs replaced in turn, then one pair
-// per other run class, the next digit, and the next key-block `END` line.
 const _keySlots = 0;
 const _keyNext = 8;
 const _alnumSlot = 9;
@@ -227,11 +184,9 @@ const _blockFrom = 23;
 const _blockEndStart = 24;
 const _blockEnd = 25;
 
-/// Start of the password that the last address check accepted.
 const _candidateStart = 26;
 const _memoSize = 27;
 
-/// `\s` above ASCII.
 bool _isWideSpace(int c) =>
     c == 0xA0 ||
     c == 0x1680 ||
@@ -243,9 +198,6 @@ bool _isWideSpace(int c) =>
     c == 0x3000 ||
     c == 0xFEFF;
 
-/// One text's scanning state. Run ends, the next digit and the next key-block
-/// `END` line are memoized, so each is measured once per text and the queries
-/// of one pass cost, together, time linear in the text.
 class _Scanner {
   _Scanner(this.text) : length = text.length;
 
@@ -253,17 +205,8 @@ class _Scanner {
   final int length;
   final Int32List _memo = Int32List(_memoSize)..fillRange(0, _memoSize, -1);
 
-  /// Format of the literal [_nextLiteral] found last.
   int _found = 0;
 
-  /// The nearest credential at or after [from]. Overlapping candidates of any
-  /// format join the earliest one and take its mask, so no credential is drawn
-  /// half masked. Candidates arrive in start order; an address password waits
-  /// until the scan passes its start, and no other `://` can occur before
-  /// then, because a user name and a password exclude `/`. A password that
-  /// starts inside a range also ends inside it: the range holds the `:` before
-  /// the password, so it is a key block, whose `END` line has spaces, or one
-  /// that runs to the end of the text.
   SecretSpan? match(int from) {
     var start = -1;
     var end = -1;
@@ -316,8 +259,6 @@ class _Scanner {
     return SecretSpan(start, end, _masked(kind, plain, start, end));
   }
 
-  /// Offset of the first literal at or after [from], or -1; sets [_found].
-  /// At most one literal starts at any offset.
   int _nextLiteral(int from) {
     for (var i = from; i < length; i++) {
       final c = text.codeUnitAt(i);
@@ -334,19 +275,15 @@ class _Scanner {
     return -1;
   }
 
-  /// Code unit at [index]; -1 out of range.
   int _codeAt(int index) => index >= 0 && index < length ? text.codeUnitAt(index) : -1;
 
-  /// `\w` at [index]; out of range is not a word character.
   bool _isWordAt(int index) {
     final c = _codeAt(index);
     return c >= 0 && c < 128 && _classes[c] & _word != 0;
   }
 
-  /// `[^\s/:@?#]` for one code unit.
   bool _isUserCode(int c) => c < 128 ? _classes[c] & _user != 0 : !_isWideSpace(c);
 
-  /// Offset after the run of [cls] characters at [start].
   int _runEnd(int cls, int start) {
     var i = start;
     if (cls == _user || cls == _password) {
@@ -365,8 +302,6 @@ class _Scanner {
     return i;
   }
 
-  /// End of the `[A-Za-z0-9_-]` run at [start], through four memo pairs
-  /// replaced in turn (a JWT measures three runs).
   int _keyRunEnd(int start) {
     for (var slot = _keySlots; slot < _keyNext; slot += 2) {
       if (_memo[slot] <= start && start <= _memo[slot + 1]) {
@@ -381,7 +316,6 @@ class _Scanner {
     return end;
   }
 
-  /// End of the run of [cls] at [start], through the memo pair at [slot].
   int _memoRunEnd(int cls, int slot, int start) {
     if (_memo[slot] <= start && start <= _memo[slot + 1]) {
       return _memo[slot + 1];
@@ -400,7 +334,6 @@ class _Scanner {
     _ => _memoRunEnd(cls, _upperAlnumSlot, start),
   };
 
-  /// Offset of the first digit at or after [start], or the text length.
   int _nextDigit(int start) {
     if (_memo[_digitFrom] <= start && start <= _memo[_digitAt]) {
       return _memo[_digitAt];
@@ -416,8 +349,6 @@ class _Scanner {
     return i;
   }
 
-  /// Offset after `[A-Z0-9 ]{0,40}PRIVATE KEY-----` at [start], or -1; reads
-  /// at most 52 characters.
   int _labelEnd(int start) {
     final limit = math.min(length, start + 52);
     var i = start;
@@ -430,9 +361,6 @@ class _Scanner {
     return i < start + 52 && tail >= start && text.startsWith('PRIVATE KEY-----', tail) ? tail + 16 : -1;
   }
 
-  /// End of the `-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----` block at [at]:
-  /// after its first complete `END` line, or the end of the text; -1 for an
-  /// invalid header.
   int _keyBlockEnd(int at) {
     final header = _labelEnd(at + 11);
     if (header < 0) return -1;
@@ -452,8 +380,6 @@ class _Scanner {
     return _memo[_blockEnd];
   }
 
-  /// Whether `\b[a-z][a-z0-9+.-]{1,15}` ends at [at]; reads at most 16
-  /// characters back.
   bool _schemeBefore(int at) {
     for (var start = at - 1; start >= 0 && start >= at - 16; start--) {
       final c = text.codeUnitAt(start);
@@ -466,10 +392,6 @@ class _Scanner {
     return false;
   }
 
-  /// The password in `\b[a-z][a-z0-9+.-]{1,15}://[^\s/:@?#]{0,256}:[^\s/@?#]+@`
-  /// for the `://` at [at]; neither part crosses `?` or `#`, where the
-  /// authority ends. Returns the password end with its start in the memo, or
-  /// -1.
   int _addressPassword(int at) {
     if (!_schemeBefore(at)) return -1;
     final userStart = at + 3;
@@ -482,9 +404,6 @@ class _Scanner {
     return end;
   }
 
-  /// The address password at or after [from] whose `://` starts before
-  /// [from], as [_addressPassword] returns it. The walk back over the user
-  /// name runs only when a `:`, a password and `@` follow.
   int _addressBefore(int from) {
     if (from < 3) return -1;
     if (text.startsWith('://', from - 1)) return _addressPassword(from - 1);
@@ -513,7 +432,6 @@ class _Scanner {
     return index >= 2 && text.startsWith('://', index - 2) ? _addressPassword(index - 2) : -1;
   }
 
-  /// End of the prefixed credential whose literal starts at [at], or -1.
   int _prefixedEnd(_Format format, int at) {
     if (_isWordAt(at - 1)) return -1;
     final start = at + format.literal.length;
@@ -548,12 +466,7 @@ class _Scanner {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // 遮挡
 
-  /// The display form of `text[start, end)`, whose earliest candidate has
-  /// [kind]; [plain]: the range holds only prefixed-format characters (ASCII
-  /// without line breaks).
   String _masked(_Kind kind, bool plain, int start, int end) {
     switch (kind) {
       case _Kind.address:
@@ -566,8 +479,6 @@ class _Scanner {
     }
   }
 
-  /// Keep the `BEGIN` line, the `END` line when present, and every line
-  /// break; a block written on one line is masked whole.
   String _keyBlock(int start, int end) {
     var bodyStart = start;
     for (var i = start; i < end; i++) {
@@ -586,8 +497,6 @@ class _Scanner {
     return text.substring(start, bodyStart) + _marks(bodyStart, bodyEnd) + text.substring(bodyEnd, end);
   }
 
-  /// `text[start, end)` with every character except line breaks replaced by
-  /// `*`; a surrogate pair is one character.
   String _marks(int start, int end) {
     final out = StringBuffer();
     var count = 0;

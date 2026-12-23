@@ -68,7 +68,6 @@ int main(void) {
               error.quality == 0 && error.capacity == 0, "success error state");
       for (size_t j = 0; j < output.length; ++j)
         require(output.data[j] == (uint8_t)t->quality, "chosen bytes changed");
-      /* Reusing a still-owned result must reject without replacing its bytes. */
       uint8_t *owned = output.data;
       struct dsh_image_encode_error rejected = {0};
       require(dsh_image_encode_ladder(pack, &p, 1, &output, &rejected) ==

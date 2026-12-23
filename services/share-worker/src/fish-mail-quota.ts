@@ -1,5 +1,3 @@
-// A single rolling hour across all recipients and Cloudflare locations.
-// Only the digest used to name the object leaves the ingress Worker.
 import { json } from './api';
 
 const HOUR = 3_600_000;
@@ -15,8 +13,6 @@ export class FishMailQuota {
 
   private window(): { live: Delivery[]; now: number; pruned: boolean } {
     const deliveries = this.state.storage.kv.get<Delivery[]>('deliveries') ?? [];
-    // Stored order is admission order. Older objects may contain raw clock
-    // readings from before a correction; never age a later admission first.
     let last = -Infinity;
     for (const d of deliveries) {
       d.at = Math.max(last, d.at);
@@ -27,7 +23,6 @@ export class FishMailQuota {
     return { live, now, pruned: live.length < deliveries.length };
   }
 
-  // The Worker calls this only after accepting a non-empty, bounded frame.
   async fetch(request: Request): Promise<Response> {
     const bytes = Number(await request.text());
     const { live, now, pruned } = this.window();
@@ -38,7 +33,6 @@ export class FishMailQuota {
       if (pruned || live.length === 1) await this.state.storage.setAlarm(live[0]!.at + HOUR);
     }
     if (allowed) return new Response(null, { status: 204 });
-    // Backoff is relative to wall time, not the clamped admission clock.
     const retryAfter = Math.max(1, Math.ceil((live[0]!.at + HOUR - this.now()) / 1000));
     return json(429, { error: 'rate_limited' }, { 'Retry-After': String(retryAfter) });
   }

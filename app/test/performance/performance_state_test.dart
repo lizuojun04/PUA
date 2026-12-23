@@ -267,7 +267,6 @@ void main() {
       await prefs.ready;
       await container.read(performanceProvider.notifier).ready;
       PerformanceDefaults defaults() => container.read(performanceDefaultsProvider);
-      // A low device keeps animations off by default, and fluid needs them.
       expect(defaults().reduceMotion, isTrue);
       expect(defaults().fluidMotion, isFalse);
       await prefs.setAnimations(true);
@@ -289,20 +288,17 @@ void main() {
       await container.read(performanceProvider.notifier).ready;
       PerformanceDefaults defaults() => container.read(performanceDefaultsProvider);
 
-      // High tier enables progressiveBlur, textShimmer, dynamicToolbar, and keeps textScramble off.
       expect(defaults().progressiveBlur, isTrue);
       expect(defaults().textShimmer, isTrue);
       expect(defaults().textScramble, isFalse);
       expect(defaults().dynamicToolbar, isTrue);
 
-      // Turning blur off gates progressiveBlur even if explicitly enabled.
       await prefs.setProgressiveBlur(true);
       await prefs.setBlur(false);
       expect(defaults().progressiveBlur, isFalse);
       await prefs.setBlur(true);
       expect(defaults().progressiveBlur, isTrue);
 
-      // Explicit overrides persist and appear in diagnostics.
       await prefs.setTextShimmer(false);
       await prefs.setTextScramble(true);
       await prefs.setDynamicToolbar(false);
@@ -317,14 +313,12 @@ void main() {
       expect(store.getBool(PerformancePrefsController.textScrambleKey), isTrue);
       expect(store.getBool(PerformancePrefsController.dynamicToolbarKey), isFalse);
 
-      // Turning animations off gates all 4 motion details.
       await prefs.setAnimations(false);
       expect(defaults().progressiveBlur, isFalse);
       expect(defaults().textShimmer, isFalse);
       expect(defaults().textScramble, isFalse);
       expect(defaults().dynamicToolbar, isFalse);
 
-      // Reset clears all 4 overrides and their persisted keys.
       await prefs.resetEffects();
       final after = container.read(performancePrefsProvider);
       expect(after.hasEffectOverrides, isFalse);

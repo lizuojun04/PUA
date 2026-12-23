@@ -1,8 +1,4 @@
-// Hosted conversation links opened in the app.
 // `https://go.chimneys.ai/c/<id>#k=<key>` — an App Link, shared text
-// (lib/links/share_intake.dart → the link router) or the web viewer's
-// `pua://go.dshtui.com/c/…` — is fetched, decrypted on the phone and opened
-// in the replay page.
 
 import 'dart:async';
 import 'dart:convert';
@@ -20,22 +16,18 @@ import '../../share_hosted/hosted_link.dart';
 import '../../share_hosted/hosted_links_state.dart';
 import '../replay/replay_page.dart' show openConversationReplay;
 
-/// Short copy for a hosted link that can't be opened.
 String hostedOpenError(Object error) => switch (error) {
   HostedShareException(:final message) => message,
   ShareFormatException(reason: 'newer format') => appL10n.remoteHostedUpdateRequired,
   _ => appL10n.remoteHostedCannotOpen,
 };
 
-/// Fetches [uri]'s conversation and opens its replay. Errors become a toast.
-/// False when [uri] isn't a hosted link on one of our hosts.
 Future<bool> openHostedLink(BuildContext context, Uri uri) async {
   final l10n = context.l10n;
   if (!isHostedLink(uri)) return false;
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.maybeOf(context);
   final ref = parseHostedUrl(uri.toString())!;
-  // Quiet unless it takes a moment.
   var hinted = false;
   final hint = Timer(const Duration(milliseconds: 600), () {
     if (!context.mounted) return;
@@ -62,9 +54,6 @@ Future<bool> openHostedLink(BuildContext context, Uri uri) async {
 DecodedConversation _decodeConversation((Uint8List, String) input) =>
     decodeConversationFile(utf8.decode(input.$1), fallbackTitle: input.$2);
 
-/// Registers `<share host>/c` with [router] — https and `pua://` links
-/// alike — so hosted links open in the replay page. [LinkHost] calls it.
-/// Returns the unregister function.
 VoidCallback registerHostedLinks(LinkRouter router) {
   Future<bool> open(Uri uri) async {
     final ui = router.context;

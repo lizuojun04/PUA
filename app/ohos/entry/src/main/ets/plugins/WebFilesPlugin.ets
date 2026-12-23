@@ -1,5 +1,3 @@
-// Only the system picker supplies result URIs.
-// Dart owns page/navigation validity; this layer cannot prove WebView visibility.
 import picker from '@ohos.file.picker';
 import uniformTypeDescriptor from '@ohos.data.uniformTypeDescriptor';
 import {
@@ -14,8 +12,6 @@ class WebPickPending {
   constructor(owner: string, result: MethodResult) { this.owner = owner; this.result = result; }
 }
 
-// Shared by plugin instances in this Ark module. Cancelling a callback does not
-// dismiss DocumentViewPicker, which has no public cancellation API.
 let activePicker: WebPickPending | null = null;
 
 export default class WebFilesPlugin implements FlutterPlugin, AbilityAware {

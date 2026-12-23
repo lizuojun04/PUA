@@ -1,11 +1,3 @@
-// 设置 › 能力 › 图像与视频 (docs/design/media-generation.md §5.8): the curated
-// page over the media plugin's settings (ui/settings/media/), found under the
-// namespace whose schema carries the catalogue (the host may rename the
-// instance), else the plugin's own name. The schema form is not drawn here
-// any more: services, keys, defaults and the cost guard are curated rows.
-// Without the plugin on this host: 「在此主机上安装」, which installs the
-// official market's media plugin (docs/design/plugin-seams.md).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -39,7 +31,6 @@ class MediaSettingsPage extends ConsumerWidget {
         mediaSettingsNamespaces.where((n) => namespaces?.containsKey(n) ?? false).firstOrNull;
     final plugin = ref.watch(mediaPluginProvider);
     if (ns != null) return MediaSettingsHomePage(ns: ns);
-    // Still reading what the host has: the scaffold's own loading state.
     if (namespaces == null && plugin == MediaPluginState.ready) {
       return MediaSettingsHomePage(ns: mediaSettingsNamespaces.first);
     }
@@ -47,17 +38,11 @@ class MediaSettingsPage extends ConsumerWidget {
   }
 }
 
-/// 「图像与视频」 · 「这台主机还没有图像与视频插件」 · 「在此主机上安装」, which
-/// installs the official market's media plugin on this host, its progress in
-/// place. Where that can't happen from here (a relay host, safe mode, an app
-/// too old for it) the plugin's market page says why; without a market entry,
-/// or with the plugin installed but off, the plugin pages take over.
 class MediaInstallPrompt extends ConsumerWidget {
   const MediaInstallPrompt({super.key, this.compact = false, this.onInstalled});
 
   final bool compact;
 
-  /// The plugin is on this host now (the sheet closes).
   final VoidCallback? onInstalled;
 
   Future<void> _install(BuildContext context, WidgetRef ref, MarketEntry? entry) async {
@@ -76,8 +61,6 @@ class MediaInstallPrompt extends ConsumerWidget {
       await showMarketPluginSheet(context, entry);
       return;
     }
-    // This consumer closes its sheet; the shared install result may still be
-    // returned after its Host or route has lost ownership.
     final container = ProviderScope.containerOf(context, listen: false);
     final originHost = container.read(activeHostProvider);
     final route = ModalRoute.of(context);
@@ -85,8 +68,6 @@ class MediaInstallPrompt extends ConsumerWidget {
     final hostChanges = container.listen(activeHostProvider, (_, next) {
       if (next != originHost) retired = true;
     });
-    // A display PluginHost can disappear/rebuild while this same client
-    // recovers a lost install response. Only a replacement client retires it.
     final connectionChanges = container.listen(activeConnectionProvider, (_, next) {
       final client = next.value?.client;
       if (client != null && !identical(client, host.client)) retired = true;
@@ -112,7 +93,6 @@ class MediaInstallPrompt extends ConsumerWidget {
     final l10n = context.l10n;
     final entry = ref.watch(mediaMarketEntryProvider);
     final job = entry == null ? null : ref.watch(pluginInstallsProvider.select((jobs) => jobs[entry.name]));
-    // Installed and off still has the plugin pages to go to; otherwise this engine has no way to get it.
     final refused =
         (ref.watch(pluginHostProvider)?.installRefused ?? false) &&
         !(ref
@@ -147,14 +127,9 @@ class MediaInstallPrompt extends ConsumerWidget {
   }
 }
 
-/// The plugin market, where the media plugin is installed on this host (or
-/// [tab]: the installed list, where it is updated).
 Future<void> openMediaPluginMarket(BuildContext context, {PluginsTab tab = PluginsTab.market}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PluginsScreen(initialTab: tab)));
 
-/// 生成 where the plugin runs but its catalogue is missing, damaged or of a
-/// version this app doesn't know (§4.3): no generation mode, and a word that
-/// chat works as usual. The installed plugins (to update it) are one tap away.
 Future<void> showMediaUnavailableSheet(BuildContext context) => showAppSheet<void>(
   context,
   builder: (sheet) => SafeArea(
@@ -176,8 +151,6 @@ Future<void> showMediaUnavailableSheet(BuildContext context) => showAppSheet<voi
   ),
 );
 
-/// 生成 on a host without the plugin (§2.2, M7): the same prompt as a sheet,
-/// closed once the plugin is installed.
 Future<void> showMediaInstallSheet(BuildContext context) => showAppSheet<void>(
   context,
   builder: (sheet) => SafeArea(

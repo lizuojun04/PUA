@@ -16,8 +16,6 @@ final _closedFinish = '$_openFinish\n';
 final _openDone = '${_prefix}data: [DONE]\n';
 final _closedDone = '$_openDone\n';
 
-// Production HTTP/SSE, engine, files and SQLite. No synthetic ModelDelta
-// producer, private hooks, external provider or account is involved.
 void main() {
   for (final line in <(String, String)>[('LF', '\n'), ('CRLF', '\r\n'), ('CR', '\r')]) {
     for (final bytewise in [false, true]) {
@@ -30,8 +28,6 @@ void main() {
         const first = '{"text":\n"前半句🐋"}';
         for (final payload in ['{"finish_reason":"stop"}', '[DONE]']) {
           final pending = 'data: $payload';
-          // A complete JSON value (or DONE marker) is still an incomplete
-          // SSE event, both without a line ending and with only one.
           for (final suffix in ['', end]) {
             expect(await _decode('$prefix$pending$suffix', bytewise: bytewise), [first]);
           }
@@ -96,8 +92,6 @@ void main() {
       expect(events.whereType<TavernTurnStarted>(), hasLength(1));
       expect(events.whereType<TavernTextDelta>().single.text, _partial);
 
-      // This is the old-product semantic oracle: the original parser emits
-      // a real successful Done here. A timeout or a fixture error is not it.
       expect(
         events.whereType<TavernTurnDone>(),
         isEmpty,
@@ -264,26 +258,17 @@ class _Endpoint {
       requests.add(jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, Object?>);
       final bytes = utf8.encode(wire);
       request.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
-      // The HTTP message is complete even when its final SSE event is not.
-      // A deliberately short Content-Length body would test a different
-      // transport exception and would not prove the pending-frame bug.
       request.response.contentLength = bytes.length;
       request.response.persistentConnection = false;
       request.response.add(bytes);
       try {
         await request.response.close();
-      } on SocketException {
-        // All bytes were supplied. A client can close its peer on DONE.
-        // The exact client outcome and body assertions remain mandatory.
-      } on HttpException {
-        // Only this final close may race the client's completed response.
-      }
+      } on SocketException catch (_) {} on HttpException catch (_) {}
     } catch (error) {
       errors.add(error);
       try {
         await request.response.close();
       } catch (_) {
-        // Preserve the original handler failure for verifyOneRequest.
       }
     }
   }

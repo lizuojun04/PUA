@@ -1,5 +1,3 @@
-// CSV / TSV and XLSX reading for the table preview.
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -51,7 +49,6 @@ void main() {
         ['1', '2'],
       ]);
       expect(cut.truncated, isTrue);
-      // A cut row without quotes goes too: it may be missing cells.
       expect(parseDelimited('a,b\n1,2\n3,4', partial: true).rows.length, 2);
     });
 
@@ -135,10 +132,8 @@ void main() {
       expect(rows[1], ['华东', '120', '25.60%', '2026-10-24', 'TRUE', '']);
       expect(rows[2], ['华南', '98.5', '-3.10%', '2026-01-02 09:30', 'FALSE', '']);
       expect(rows[3], ['内联', '1234567', '0.3', '', '地区!', '']);
-      // Sparse cells keep their place; empty rows in between stay.
       expect(rows[6][5], '远处');
       expect(rows[4].every((c) => c.isEmpty), isTrue);
-      // Rich runs joined, the phonetic hint left out.
       expect(rows[98][0], '富文本');
       expect(sheets[1].rows, [
         ['只有一格'],
@@ -184,7 +179,6 @@ void main() {
           sparse: {'D4': 'far'},
         ),
       ]);
-      // The original fixture also writes A99; the sparse sheet is 99 by 4.
       final grid = parseXlsx(sparse, maxCells: 200, maxRows: 100).single;
       expect(grid.rows.length * grid.columns, lessThanOrEqualTo(200));
       expect(grid.rows.length, 50);

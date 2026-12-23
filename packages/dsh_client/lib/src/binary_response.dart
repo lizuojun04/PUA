@@ -1,18 +1,6 @@
 // SPDX-FileCopyrightText: 2026 DeepSeek
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
-/// Binary Remote results over HTTP (`workspaceFiles/readBytes`,
-/// `officeToPdf/render`).
-///
-/// The Host's Connection (`@deepseek-ai/dsh-client-connection`,
-/// `fullResponse`) answers a result carrying byte attachments as
-/// `multipart/form-data`: a `metadata` field holding the usual
-/// `server-response` envelope, with `null` placeholders where bytes go, plus
-/// an `attachments` table `[{path, codec: 'bytes', part}]`; each `part` names
-/// one more field with the raw bytes. [decodeBinaryResponse] puts the bytes
-/// back as [Uint8List]s, the way the official client's `parseBinaryResponse`
-/// (`@deepseek-ai/dsh-client-connection`) does.
 library;
 
 import 'dart:convert';
@@ -21,7 +9,6 @@ import 'dart:typed_data';
 import 'errors.dart';
 import 'json.dart';
 
-/// One `multipart/form-data` body split into its fields (name → bytes).
 Map<String, Uint8List> parseFormData(Uint8List body, String boundary) {
   final delimiter = ascii.encode('--$boundary');
   final fields = <String, Uint8List>{};
@@ -29,7 +16,6 @@ Map<String, Uint8List> parseFormData(Uint8List body, String boundary) {
   if (at < 0) throw const DshProtocolException('multipart body without its boundary');
   while (true) {
     var start = at + delimiter.length;
-    // `--boundary--` closes the body.
     if (start + 1 < body.length && body[start] == 0x2d && body[start + 1] == 0x2d) break;
     start = _skipLineBreak(body, start);
     final headerEnd = _indexOf(body, const [13, 10, 13, 10], start);
@@ -47,8 +33,6 @@ Map<String, Uint8List> parseFormData(Uint8List body, String boundary) {
   return fields;
 }
 
-/// The `server-response` envelope of a binary result, its byte placeholders
-/// filled in. Throws [DshProtocolException] for anything malformed.
 Map<String, Object?> decodeBinaryResponse(Uint8List body, String boundary) {
   final fields = parseFormData(body, boundary);
   final metadata = fields.remove('metadata');

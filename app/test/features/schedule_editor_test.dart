@@ -1,9 +1,3 @@
-// 新建 / 编辑自动化任务: the run-time builder, the requests behind saving
-// (`schedule/update` with `change`; creation through the conversation's
-// `schedule_create`), 立即运行, symmetry of the weekday keys, and goldens
-// (light + dark). Regenerate the goldens with
-// `flutter test --update-goldens test/features/schedule_editor_test.dart`.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -35,7 +29,6 @@ import '../chat/support/harness.dart';
 import '../plugins/support/fake_plugin_host.dart';
 import '../notify/schedule_authorization_checks.dart';
 
-/// Saturday 2026-10-24 15:20 in Shanghai.
 final _now = DateTime.utc(2026, 10, 24, 7, 20);
 
 SessionSummary _session(String id, String title) => SessionSummary(
@@ -333,7 +326,6 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpFrames(tester);
       expect((carrier.argsOf(r'$events/result').single['outcome']! as Map)['kind'], 'rejected');
-      // Let the existing creation wait release its timers after leaving.
       await tester.pump(const Duration(minutes: 2, seconds: 1));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

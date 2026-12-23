@@ -1,10 +1,3 @@
-// Plugs the share host (app/lib/share_hosted/) into the share panel's 「链接」
-// (ui/replay/conversation_out.dart):
-//
-//   conversationLinkMakerProvider.overrideWith(hostedConversationLinkMaker)
-//
-// Every link made this way is kept in 「我的分享链接」.
-
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,7 +17,6 @@ class HostedConversationLinkMaker implements ConversationLinkMaker {
     LinkExpiry.forever => HostedTtl.forever,
   };
 
-  /// Throws [HostedShareException]; its `message` is ready to show.
   @override
   Future<ConversationLink> upload(Uint8List fileBytes, LinkExpiry expiry, {required String title}) async {
     final link = await _links.publish(fileBytes, title: title, ttl: ttlOf(expiry));
@@ -36,8 +28,6 @@ class HostedConversationLinkMaker implements ConversationLinkMaker {
     );
   }
 
-  /// Hidden from 「我的分享链接」 at once, deleted on the host after the
-  /// undo window (as a delete there).
   @override
   Future<void> revoke(ConversationLink link) async {
     if (link.id == null) {
@@ -59,6 +49,5 @@ class HostedConversationLinkMaker implements ConversationLinkMaker {
   Duration get undoWindow => HostedLinksController.undoWindow;
 }
 
-/// For `conversationLinkMakerProvider.overrideWith(...)`, or as its body.
 ConversationLinkMaker? hostedConversationLinkMaker(Ref ref) =>
     HostedConversationLinkMaker(ref.watch(hostedLinksProvider.notifier));

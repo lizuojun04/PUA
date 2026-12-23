@@ -7,11 +7,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome
 import java.io.File
 import java.nio.file.Files
 
-/**
- * An explicitly invoked B-profile experiment, never an automatically run JUnit test.
- * Training uses the unchanged read-plan requests and public-response assertions. The
- * second device receives only the real compiler's script and bound synthetic inputs.
- */
 object PhoneReplayBenchmark {
     private const val MAIN_DELAY_MS = 2_000L
     private const val FAST_DELAY_MS = 500L
@@ -80,15 +75,12 @@ object PhoneReplayBenchmark {
                 val measured = Calls(fixture, skills)
                 val failures = mutableListOf<String>()
                 for (request in requests) {
-                    // Model inputs contain only literals and already returned public observations.
                     val constructed = try {
                         when (request) {
                             is BenchmarkRequest.Single -> request.step.tool to model.request(request.step)
                             is BenchmarkRequest.Plan -> PhoneToolCatalog.RUN to model.requestPlan(request.steps, request.strategy)
                         }
                     } catch (failure: IllegalStateException) {
-                        // A missing/ambiguous public target is this task's original model
-                        // assertion, not a compiler or infrastructure failure. No tool was sent.
                         failures += "training request: ${failure.message ?: failure.javaClass.simpleName}"
                         break
                     }
@@ -100,14 +92,12 @@ object PhoneReplayBenchmark {
                             result.steps.size == request.steps.size && result.steps.all { it.completed })
                     }
                     checked(failures, "training response") { model.receive(output, request.steps.last()) }
-                    if (failures.isNotEmpty()) break // The original runner stops at its first failed checkpoint.
+                    if (failures.isNotEmpty()) break
                 }
                 checked(failures, "training device and gate completion") {
                     fixture.finish(measured.count, measured.outputChars)
                 }
                 val metrics = measured.metrics(failures, complete = measured.count == requests.size)
-                // This drains the genuine task recorder exactly once. Compiler/store CPU time
-                // is not represented by the synthetic device clock or reported as zero cost.
                 val compilation = skills.compileTraining(failures.isEmpty())
                 return Training(metrics, compilation, requests)
             }
@@ -139,8 +129,6 @@ object PhoneReplayBenchmark {
                 var failures: List<String> = initialFailures.toList()
                 var recoveryCalls = 0
                 if (!uninterrupted) {
-                    // A public handback has no verified action prefix. Observe once, never
-                    // replay a tap/type or use private settled-step data to pick a new action.
                     val screenArguments = scenario.model.firstOrNull { it.tool == PhoneToolCatalog.SCREEN }
                         ?.args ?: emptyMap()
                     val observed = measured.call("recovery", PhoneToolCatalog.SCREEN, screenArguments)
@@ -170,11 +158,6 @@ object PhoneReplayBenchmark {
         }
     }
 
-    /**
-     * A single public replay result cannot establish a vanished intermediate screen.
-     * Keep such checkpoints explicitly unverified; collection-only step.output and the
-     * driver's private future frames are not substitutes for original public responses.
-     */
     private fun checkOriginalGoal(failures: MutableList<String>, output: ToolOutput,
         requests: List<BenchmarkRequest>) {
         for ((index, request) in requests.dropLast(1).withIndex()) {
@@ -189,7 +172,6 @@ object PhoneReplayBenchmark {
         }
     }
 
-    /** Only benchmark assertions are caught. Build, store, compiler and execution exceptions escape. */
     private inline fun checked(failures: MutableList<String>, context: String, assertion: () -> Unit) {
         try { assertion() }
         catch (failure: IllegalStateException) { failures += "$context: ${failure.message ?: failure.javaClass.simpleName}" }
@@ -225,8 +207,6 @@ object PhoneReplayBenchmark {
                 "main_tool_output_chars" to outputChars, "fast_observation_chars" to 0,
                 "elapsed_ms" to fixture.clock.now - 1, "time_accounting_ms" to fixture.clock.timeTotals(),
             )
-            // If an original request was never reached, these are observed prefix costs,
-            // not the cost of the full read-plan sequence. Keep the missing totals unknown.
             return linkedMapOf<String, Any?>(
                 "goal_verified" to failures.isEmpty(), "assertion_failures" to failures.toList(),
                 "timing_complete" to complete,

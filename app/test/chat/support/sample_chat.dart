@@ -93,8 +93,6 @@ const _newSubmit = '''Future<void> submit() async {
   }
 }''';
 
-/// A finished exchange: reasoning, two tool rows, Markdown with code, an
-/// edit with a diff count, the Android sandbox refusal and a pending approval.
 ChatState conversationState() {
   final items = <ChatItem>[
     user(1, '登录按钮连点会重复提交,帮我看看是哪里的问题,顺便修一下。'),
@@ -150,7 +148,6 @@ ChatState conversationState() {
   );
 }
 
-/// Mid-stream: a collapsed tool group, then an answer still arriving.
 ChatState streamingState() {
   final items = <ChatItem>[
     user(1, '这个项目的测试是怎么组织的?'),
@@ -175,7 +172,6 @@ ChatState streamingState() {
   );
 }
 
-/// The same conversation after "本对话都允许": the pending call runs on.
 ChatState autoApproveState() {
   final base = conversationState();
   return ChatState(

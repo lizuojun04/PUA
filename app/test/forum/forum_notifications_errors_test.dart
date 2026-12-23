@@ -33,7 +33,6 @@ class _NotificationsApi extends FakeForumApi {
       return ForumNotificationPage(notifications: items.take(2).toList(), hasMore: true);
     }
     if (moreFailure case final error?) throw error;
-    // Deliberately repeats the last row of page one to keep deduplication covered.
     return ForumNotificationPage(notifications: items.skip(1).toList());
   }
 }
@@ -52,8 +51,6 @@ Future<ProviderContainer> _open(WidgetTester tester, _NotificationsApi api) asyn
 }
 
 void _nearEnd(WidgetTester tester) {
-  // Exercise the production scroll listener without depending on a device's
-  // overscroll physics when the short fixture fits on screen.
   ScrollUpdateNotification(
     metrics: FixedScrollMetrics(
       minScrollExtent: 0,

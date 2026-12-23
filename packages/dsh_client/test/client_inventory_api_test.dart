@@ -5,9 +5,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// The boot graph as DSH 0.2.1-rc.2 serves it (`dsh-client-modules` graph,
-/// trimmed), with a string that carries every character the scanner must
-/// skip.
 const _graph = {
   'rev': 'g1',
   'release': {'version': '0.2.1-rc.2', 'commit': '9f2c1d0'},
@@ -39,8 +36,6 @@ const _graph = {
   ],
 };
 
-/// What `dsh-host-webserver` renders for a `global` row: the JSON with `<`
-/// escaped, after the module queue script and the batch scripts.
 String _indexHtml(Object? graph, {String assignment = 'globalThis["__DSH_BOOT__"] = '}) {
   final json = jsonEncode(graph).replaceAll('<', r'<');
   return '<!doctype html><html><head><base href="./">'
@@ -144,7 +139,6 @@ void main() {
       ]) {
         expect(parseWebBootGraph(_indexHtml(_graph, assignment: assignment))?.rev, 'g1', reason: assignment);
       }
-      // Statements after the literal on the same line.
       final trailing = _indexHtml(
         _graph,
         assignment: 'window.__DSH_BOOT__ = ',
@@ -162,12 +156,9 @@ void main() {
       expect(parseWebBootGraph(''), isNull);
       expect(parseWebBootGraph(_indexHtml({'rev': 'x'})), isNull, reason: 'no entries array');
       expect(parseWebBootGraph(_indexHtml(['not', 'an', 'object'])), isNull);
-      // Cut off in the middle of the literal.
       final cut = _indexHtml(_graph);
       expect(parseWebBootGraph(cut.substring(0, cut.indexOf('dsh-pet'))), isNull);
-      // A raw `<` outside a string: the script ended before the object did.
       expect(parseWebBootGraph('<script>window.__DSH_BOOT__ = {"rev": "x", </script><p>"entries": []}'), isNull);
-      // Too large to search.
       expect(parseWebBootGraph(' ' * (webBootMaxPageBytes + 1) + _indexHtml(_graph)), isNull);
     });
 
@@ -270,7 +261,6 @@ void main() {
       final pet = inventory.packages['dsh-pet']!;
       expect((pet.hasClient, pet.rev, pet.official, pet.enabled, pet.installed), (true, 'p1', false, true, true));
       expect(inventory.packages['novel-writer']!.hasClient, isFalse);
-      // Client packages that are no bundle are listed after the bundles.
       final chat = inventory.packages['@deepseek-ai/dsh-client-ui-chat']!;
       expect((chat.hasClient, chat.official, chat.enabled, chat.installed), (true, true, true, false));
       expect(inventory.packages.keys.last, '@deepseek-ai/dsh-client-ui-chat');
@@ -569,7 +559,6 @@ void main() {
       expect(inventory.tier, ClientInventoryTier.bridge);
       expect(inventory.routeGuard, isTrue);
 
-      // A broken page and a broken bridge only lower the tier.
       host.indexStatus = 500;
       host.bridgeStatus = 500;
       inventory = await client.readClientInventory();
@@ -612,7 +601,6 @@ class _Request {
 }
 
 /// `dsh web` as far as these calls go: launch-token login, cookie check on
-/// the index page, `pluginManager/listBundles`, and an optional bridge route.
 class _FakeHost {
   _FakeHost._(this._server);
 
@@ -705,7 +693,6 @@ class _FakeHost {
   }
 }
 
-/// The relay tunnel as these calls see it: RPC only.
 class _RelayCarrier extends DshCarrier {
   @override
   String get kind => 'remote-relay';

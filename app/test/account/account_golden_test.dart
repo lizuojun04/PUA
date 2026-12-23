@@ -1,7 +1,3 @@
-// Golden screenshots of the account sign-in surfaces, light and dark.
-//
-//   flutter test --update-goldens test/account
-
 import 'package:dsh_app/state/account_state.dart';
 import 'package:dsh_app/ui/account/account_page.dart';
 import 'package:dsh_app/ui/account/account_widgets.dart';
@@ -35,7 +31,6 @@ const _waiting = AccountState(
 const _signedIn = AccountState(phase: AccountPhase.signedIn, connected: true, links: links, profile: sampleProfile);
 
 void main() {
-  // ── Onboarding ──
   goldenBoth(
     'connect_choose',
     () => OnboardingProgress(step: 4, steps: 4, child: ConnectPage(onDone: () {})),
@@ -67,7 +62,6 @@ void main() {
     overrides: () => _fixed(_waiting.copyWith(browserHint: BrowserHint.returned)),
   );
 
-  // ── Account page ──
   goldenBoth('account_signed_in', () => const AccountPage(), overrides: () => _fixed(_signedIn));
 
   goldenBoth(
@@ -78,11 +72,9 @@ void main() {
 
   goldenBoth('account_signing_in', () => const AccountPage(), overrides: () => _fixed(_waiting));
 
-  // ── Settings row ──
   goldenBoth('account_tile', () => const _TileGallery(), overrides: accountOverrides);
 }
 
-/// The tile in its three common states, each in its own scope.
 class _TileGallery extends StatelessWidget {
   const _TileGallery();
 

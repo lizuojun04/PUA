@@ -19,7 +19,6 @@ WorkshopEntry _other() => WorkshopEntry.fromJson(
   ),
 );
 
-/// A page with one button that opens the report sheet for 小猫 1.0.0.
 Future<ProviderContainer> _open(WidgetTester tester, WorkshopPageWorld world) async {
   await tester.pumpWidget(
     world.app(
@@ -61,7 +60,6 @@ void main() {
     expect(find.text('0/2000'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
     expect(find.text(zh.workshopReportSubmit), findsOneWidget);
-    // 只说审核员会看，不许诺结果。
     expect(find.text(zh.workshopReportNote), findsOneWidget);
     expectNoCodes(tester);
   });
@@ -171,7 +169,6 @@ void main() {
     expect(find.text(zh.workshopReportDone), findsNothing);
     expectNoCodes(tester);
 
-    // 服务端不收这段原因：错在字段下面。
     world.client.sendReport = (kind, id, version, reason) async => throw const WorkshopException('workshop_bad_reason');
     await tester.tap(find.text(zh.workshopReportSubmit));
     await settle(tester, 3);
@@ -196,7 +193,6 @@ void main() {
     await settle(tester, 3);
     expect(find.text(zh.workshopReportUnknownTitle), findsOneWidget);
     expect(find.text(zh.workshopReportUnknownMessage), findsOneWidget);
-    // 没有表单，没有「提交举报」，没有重试，也没说成功。
     expect(find.byType(TextField), findsNothing);
     expect(find.text(zh.workshopReportSubmit), findsNothing);
     expect(find.text(zh.commonRetry), findsNothing);
@@ -208,7 +204,6 @@ void main() {
     final shown = container.read(workshopReportProvider).attempt;
     await tester.tap(find.text(zh.workshopReportUnknownAgain));
     await settle(tester, 3);
-    // 只是开始新的一次：原来写的还在，什么都没发。
     expect(container.read(workshopReportProvider).phase, WorkshopReportPhase.idle);
     expect(shown, isNotNull);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '抄了别人的图');
@@ -237,7 +232,6 @@ void main() {
     expect(find.text(zh.workshopReportSubmit), findsNothing);
     expect(world.client.reports, hasLength(1));
 
-    // 说明后回到表单，带回上次写的原因。
     await tester.tap(find.text(zh.workshopReportUnknownAgain));
     await settle(tester, 3);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '抄了别人的图');
@@ -262,7 +256,6 @@ void main() {
 
     await tester.tap(find.text(zh.workshopReportUnknownAgain));
     await settle(tester, 3);
-    // 这一张表单是给小猫的，不带别的作品的原因。
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
     expect(world.client.reports, hasLength(1));
   });
@@ -276,7 +269,6 @@ void main() {
     final container = await _open(tester, world);
     await tester.enterText(find.byType(TextField), '抄了别人的图');
 
-    // 表单开着时，另一条举报还没有结果：按钮停用，什么也不发。
     unawaited(container.read(workshopReportProvider.notifier).submit(_other(), '别的问题'));
     await settle(tester);
     expect(world.client.reports, hasLength(1));
@@ -285,7 +277,6 @@ void main() {
     await tester.pump();
     expect(world.client.reports, hasLength(1));
 
-    // 那一条结束了（成功）：它不是这一项的举报，弹层不收，也不挡这一条。
     gate.complete('r-1');
     await settle(tester);
     expect(find.byType(WorkshopReportSheet), findsOneWidget);

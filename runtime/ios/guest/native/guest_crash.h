@@ -1,8 +1,6 @@
 #ifndef DSH_GUEST_CRASH_H
 #define DSH_GUEST_CRASH_H
 
-// Private POSIX helper. The backend gate serializes every call. A live record
-// is owned by its open inode and generation, never by a reusable process ID.
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -33,8 +31,6 @@ static void dsh_crash_release(struct dsh_crash_guard *guard) {
   *guard = (struct dsh_crash_guard)DSH_CRASH_GUARD_INIT;
 }
 
-// Presence is enough: an empty/truncated record is also an interrupted write.
-// NULL live means no in-process task is entitled to claim the record as active.
 static int dsh_crash_check(const char *path,
     const struct dsh_crash_guard *live, int *suspended) {
   if (!suspended) return EINVAL;
@@ -59,9 +55,6 @@ static int dsh_crash_check(const char *path,
   return e;
 }
 
-// The caller must not enter any kernel code unless this succeeds. On a partial
-// write/fsync failure, leave the record for an explicit user resume; never run
-// unprotected or silently overwrite an earlier interrupted task.
 static int dsh_crash_begin(struct dsh_crash_guard *guard, const char *path,
                            uint64_t generation, int initializing) {
   if (!generation) return EINVAL;
@@ -91,18 +84,12 @@ static int dsh_crash_begin(struct dsh_crash_guard *guard, const char *path,
   if (!e) e = dsh_crash_sync(directory);
   if (e) {
     close(record); close(directory);
-    // This call has already created a pause record. Decide that outcome while
-    // the backend gate is held: an explicit resume may remove it before N-API
-    // dispatch, but cannot turn this old engine's failed entry into a retry.
-    // The original I/O errno is deliberately not carried through this ABI.
     return EOWNERDEAD;
   }
   *guard = (struct dsh_crash_guard){directory, record, generation};
   return 0;
 }
 
-// Only a genuinely settled owner may clear its exact record. Failed starts
-// after kernel mutation and cleanup timeouts retain it until process restart.
 static int dsh_crash_settle(struct dsh_crash_guard *guard, uint64_t generation) {
   if (!generation || guard->record < 0 || guard->generation != generation)
     return ESTALE;

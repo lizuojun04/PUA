@@ -27,8 +27,6 @@ Future<void> network(WidgetTester tester) async {
   await flush(tester);
 }
 
-// Positive waits follow an observable response/UI result. Negative no-write
-// checks below keep network()'s original real observation window.
 Future<void> voiceReady(WidgetTester tester, bool Function() complete, String label) async {
   final elapsed = Stopwatch()..start();
   do {
@@ -217,7 +215,6 @@ void main() {
         );
       } else {
         container.read(selectedVoiceHost.notifier).state = mode == 'loading-with-old-data'
-            // Model Riverpod retaining prior data during a pending host rebuild.
             // ignore: invalid_use_of_internal_member
             ? const AsyncLoading<HostConnection?>().copyWithPrevious(AsyncData(source))
             : AsyncData(HostConnection(client: otherClient, isLocal: true, hostId: 'B'));

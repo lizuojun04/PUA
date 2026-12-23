@@ -12,7 +12,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Real filesystem faults. A privileged runner that bypasses the requested permissions must fail the precondition. */
 class PhoneSkillArchivePruneTest {
     @get:Rule val folder = TemporaryFolder()
     private var now = 1000L
@@ -119,7 +118,6 @@ class PhoneSkillArchivePruneTest {
             assertTrue(pending.isFile)
             assertArrayEquals(oldRecord, record.readBytes())
             assertArrayEquals(oldScript, File(live, "script.json").readBytes())
-            // A new non-authoritative pair may already exist; the five committed pairs must survive.
             assertRetained(oldPairs)
         }
         val foreign = "Externally edited after the failed publication"
@@ -224,7 +222,6 @@ class PhoneSkillArchivePruneTest {
         assertTrue(target.mkdir())
         File(target, "keep").writeText("Independent restore-target content")
         assertTrue(ioFailure { Files.delete(target.toPath()) } is DirectoryNotEmptyException)
-        // The new archive must not reuse the consumed version's obstructed timestamp.
         now = before.history.maxOrNull()!! + 1
         val restored = store().restore(name)
         assertEquals(script("query4"), restored.script)

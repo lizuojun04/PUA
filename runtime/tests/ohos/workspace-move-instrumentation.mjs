@@ -1,4 +1,3 @@
-// Test-only setup and transparent public method observations. No fs/private probe override.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,7 +29,7 @@ export function observeProviderReadMove(LocalFileSystem) {
         if (method === 'moveFile') returned.then(
           value => { record.outcome = { status: 'fulfilled', value: structuredClone(value) }; },
           error => { record.outcome = { status: 'rejected', error: { name: error.name, code: error.code, message: error.message } }; });
-        return returned; // The original Promise is returned unchanged.
+        return returned;
       };
       Object.defineProperty(LocalFileSystem.prototype, method, { ...descriptor, value: wrapper });
       restorers.push(() => {

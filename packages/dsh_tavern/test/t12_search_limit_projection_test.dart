@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Performance-only structure change: these semantic assertions must pass with
-// both product versions. No time threshold or expected old-product failure.
 void main() {
   test('limited facade search retains full sibling metadata across wide swipes and reopen', () async {
     final h = await T24Harness.open();
@@ -44,8 +42,6 @@ void main() {
       hidden: true,
     );
 
-    // Delete inactive branches. Quiet and hidden siblings still count; deleted
-    // siblings do not. The current root -> child C -> leaf path stays selected.
     await h.engine.deleteFrom(chat, roots[61].nodeId);
     await h.engine.deleteFrom(chat, a.nodeId);
     final expected = [
@@ -97,8 +93,6 @@ void main() {
     final snapshot = all.map(_view).toList();
     expect(h.model.generated, 0);
 
-    // Opening purges soft-deleted rows. The same public results and all message
-    // fields must survive, including BOM/NUL channels, IDs and sibling counts.
     await h.reopen();
     expect((await h.engine.searchChat(chat, 'needle', limit: 100)).map(_view).toList(), snapshot);
     expect((await h.engine.path(chat)).map(_view).toList(), selected);
@@ -107,8 +101,6 @@ void main() {
   });
 
   test('limited store search preserves selected JSON failures and ignores unselected payloads', () {
-    // The store owns this one in-memory connection. Controlled corruption is
-    // a storage-error fixture, not data claimed to come from normal JSONL.
     final database = sqlite3.openInMemory();
     final store = ChatStore.fromDatabase(database, clock: () => T24Harness.at);
     addTearDown(store.close);

@@ -10,8 +10,6 @@ import '../io/regex_intake.dart';
 import '../regex/regex_types.dart';
 import '../regex_library.dart';
 
-/// Managed global scripts. Legacy inline settings remain a separate earlier
-/// global source; importing here never rewrites those settings implicitly.
 final class RegexLibrary {
   RegexLibrary(this.root, this.worker, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
   final Directory root;
@@ -21,7 +19,6 @@ final class RegexLibrary {
   List<TavernRegexScript> _scripts = const [];
   Future<void> _queue = Future.value();
 
-  /// Synchronous cache notification after the real runtime collection adopts.
   void Function()? committedObserver;
   File get _file => File('${root.path}/regex-library.json');
 
@@ -29,14 +26,12 @@ final class RegexLibrary {
     final file = _file;
     final String text;
     try {
-      // A failed existence lookup can hide a committed library; read it.
       text = await file.readAsString();
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
       if (code != 2 && (!Platform.isWindows || code != 3)) {
         rethrow;
       }
-      // A known non-file can also fail to open with a missing-path error.
       if (await FileSystemEntity.type(file.path) != FileSystemEntityType.notFound) {
         rethrow;
       }
@@ -50,7 +45,6 @@ final class RegexLibrary {
     committedObserver?.call();
   }
 
-  /// Uses the same stored-record parser as initialize and whole-library writes.
   static List<TavernRegexScript> decodeScripts(Map<String, Object?> document) {
     if (document['version'] != 1 || document['scripts'] is! List<Object?>) {
       throw const FormatException('Unsupported regex library.');
@@ -97,8 +91,6 @@ final class RegexLibrary {
     return result;
   }
 
-  /// Captures the complete physical library, including fields not represented
-  /// by runtime script records. An absent library has an explicit empty base.
   Future<({Map<String, Object?> document, String? rawText, bool present})> readAuthoringSnapshot() =>
       _exclusive(() async {
         final source = await _readAuthoringText();
@@ -112,8 +104,6 @@ final class RegexLibrary {
         return (document: document, rawText: source.rawText, present: true);
       });
 
-  /// Preview seal compares the original text without parsing a changed file
-  /// or updating the runtime collection.
   Future<bool> recheckAuthoringSnapshot({required bool present, required String? rawText}) => _exclusive(() async {
     final source = await _readAuthoringText();
     return present == (source != null) && rawText == source?.rawText;
@@ -180,8 +170,6 @@ final class RegexLibrary {
     });
   }
 
-  /// Replaces one physical library. A null result means its exact before-image
-  /// changed. The caller owns the detached input and maps that conflict.
   Future<({Map<String, Object?> document, String rawText, List<TavernRegexScript> scripts})?> replaceScripts(
     List<({String? engineId, Map<String, Object?> raw})> items, {
     required bool expectedPresent,

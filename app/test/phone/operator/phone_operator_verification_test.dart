@@ -82,7 +82,6 @@ void main() {
           '  [1] 文本 Saved',
           true,
         ),
-        // The Send button was already there before the tap: its presence cannot show the tap worked.
         (
           {
             'exists': {'text': 'Send'},

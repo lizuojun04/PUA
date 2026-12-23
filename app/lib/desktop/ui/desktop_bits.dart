@@ -1,27 +1,19 @@
-// What the desktop screens are made of: a surface that answers the pointer and the
-// keyboard, a small key, key caps.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../ui/theme/theme.dart';
 import 'right_click.dart';
 
-/// The fill under a hovered row or key: the same faint ink in every place.
 Color desktopHoverFill(BuildContext context, {bool pressed = false}) =>
     Theme.of(context).colorScheme.onSurface.withValues(alpha: pressed ? 0.08 : 0.045);
 
-/// A field set into the page: a touch darker in light, lighter in dark.
 Color desktopWell(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return scheme.onSurface.withValues(alpha: scheme.brightness == Brightness.dark ? 0.06 : 0.045);
 }
 
-/// The ring around whatever the keyboard is on.
 Color desktopFocusRing(BuildContext context) => Theme.of(context).colorScheme.primary.withValues(alpha: 0.55);
 
-/// A surface that answers the pointer (fill on hover, a little more while pressed), the
-/// keyboard (a ring while focused, Enter and Space press it) and a right click.
 class DesktopHover extends StatefulWidget {
   const DesktopHover({
     super.key,
@@ -40,19 +32,15 @@ class DesktopHover extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
 
-  /// A right click; where it lands, for a menu.
   final void Function(Offset global)? onSecondary;
   final String? semanticLabel;
   final bool selected;
   final BorderRadius borderRadius;
 
-  /// The fill when nothing is on it.
   final Color? rest;
 
-  /// Quiet hairline border at rest (overridden by the keyboard focus ring when focused).
   final BorderSide? border;
 
-  /// Optional border when hovered or pressed while enabled and unselected.
   final BorderSide? hoverBorder;
 
   final MouseCursor? cursor;
@@ -118,7 +106,6 @@ class _DesktopHoverState extends State<DesktopHover> {
   }
 }
 
-/// A 28 square key with one icon: title bar, sidebar, list headers.
 class DesktopKey extends StatelessWidget {
   const DesktopKey({super.key, required this.icon, required this.tooltip, required this.onPressed, this.size = 28});
 
@@ -145,7 +132,6 @@ class DesktopKey extends StatelessWidget {
   );
 }
 
-/// 「Ctrl K」 in small caps: what to press, quietly.
 class KeyCaps extends StatelessWidget {
   const KeyCaps(this.keys, {super.key});
 
@@ -171,14 +157,11 @@ class KeyCaps extends StatelessWidget {
   }
 }
 
-/// Shift+Enter breaks the line in any text field with more than one line, whatever its
-/// Enter does (sends, mostly). IME composition is never interrupted.
 KeyEventResult desktopNewLine(FocusNode node, KeyEvent event) {
   if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
   final key = event.logicalKey;
   if (key != LogicalKeyboardKey.enter && key != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
   if (!HardwareKeyboard.instance.isShiftPressed) return KeyEventResult.ignored;
-  // The field's focus node is built inside its EditableText.
   final editable = FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
   if (editable == null || editable.widget.maxLines == 1 || editable.widget.readOnly) return KeyEventResult.ignored;
   final value = editable.textEditingValue;
@@ -196,7 +179,6 @@ KeyEventResult desktopNewLine(FocusNode node, KeyEvent event) {
   return KeyEventResult.handled;
 }
 
-/// Whether the currently focused text editor has an active IME composition (e.g. Pinyin/Kana).
 bool desktopImeComposing() {
   final editable = FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
   final composing = editable?.textEditingValue.composing;

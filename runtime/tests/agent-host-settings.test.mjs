@@ -1,4 +1,3 @@
-// Host settings are persisted before taking effect and read before admission.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -205,7 +204,6 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
       f.sessions[0].status = 'running';
       entered.resolve();
       await prepared.promise;
-      // ACP prompt preparation can refuse and restore idle without a status event.
       f.sessions[0].status = 'idle';
       return { accepted: false, reason: 'synthetic preparation failure', dropped: true };
     };

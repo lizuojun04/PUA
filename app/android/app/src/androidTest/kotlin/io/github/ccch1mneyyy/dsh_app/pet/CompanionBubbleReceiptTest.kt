@@ -5,7 +5,6 @@ import android.test.InstrumentationTestCase
 import io.flutter.embedding.engine.loader.ApplicationInfoLoader
 import java.util.concurrent.FutureTask
 
-/** Run on an unlocked test emulator with the app's overlay permission enabled. */
 @Suppress("DEPRECATION")
 class CompanionBubbleReceiptTest : InstrumentationTestCase() {
     private fun <T> onMain(block: () -> T): T {
@@ -52,7 +51,6 @@ class CompanionBubbleReceiptTest : InstrumentationTestCase() {
         onMain {
             assertTrue(say("old"))
             PetOverlay.clearCompanion()
-            // Window removal confirms on the next main turn. This attempt has no window.
             assertFalse(say("declined"))
         }
         awaitWindow("the old window must release its slot") { PetOverlay.debugState()["pendingRemovals"] == 0 }

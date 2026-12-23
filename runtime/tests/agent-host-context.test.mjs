@@ -1,5 +1,3 @@
-// How full the context is reaches clients that only listen: after every
-// response, and from the backend's own count at open and when a turn ends.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

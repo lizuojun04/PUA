@@ -13,7 +13,7 @@ import '../../state/hosts_state.dart';
 import '../common/app_sheet.dart';
 import '../common/sheet_title_bar.dart';
 import '../common/status_chip.dart';
-import '../hive/hive_entry.dart';
+import '../hive/hive_page.dart';
 import '../onboarding/local_install.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
@@ -21,11 +21,8 @@ import '../theme/theme.dart';
 import 'agent_backend_section.dart';
 import 'host_key_dialog.dart';
 import 'host_status.dart';
-import 'host_jobs.dart';
 import 'host_hive_links.dart';
 
-/// Drawer-header chip: `● 本机 · 运行中 ⌄` / `● 电脑 · 已连接 ⌄`. Opens the
-/// host sheet.
 class HostChip extends ConsumerWidget {
   const HostChip({super.key, required this.onTap});
 
@@ -72,9 +69,6 @@ class HostChip extends ConsumerWidget {
   }
 }
 
-/// "切换主机": 本机, saved SSH hosts and the DSH Remote account's hosts, each
-/// with its state; picking one makes it active. [onManage] opens the remote
-/// page.
 Future<void> showHostSheet(BuildContext context, {required VoidCallback onManage}) {
   unawaited(ProviderScope.containerOf(context, listen: false).read(hostsProvider.notifier).ready);
   return showAppSheet<void>(context, isScrollControlled: true, builder: (sheet) => HostSheet(onManage: onManage));
@@ -108,9 +102,6 @@ class HostSheet extends ConsumerWidget {
       if (ok && navigator.mounted) navigator.pop();
     }
 
-    // 本机 without its runtime: the row installs it, and switches to it once
-    // installed (leaving the install page keeps the current host). A build
-    // without the runtime has no 本机 row at all.
     final localMissing = ref.watch(localRuntimeProvider.select((s) => s.status.runtimeMissing));
     final localAvailable = ref.watch(localRuntimeProvider.select((s) => s.available));
     void installLocal() {
@@ -197,10 +188,14 @@ class HostSheet extends ConsumerWidget {
               SheetGroup(
                 margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
                 children: [
-                  // The hive is a tap from the drawer: all the agents of all Hosts, and their rooms.
-                  if (!isDesktop) const HiveEntryTile(),
+                  if (!isDesktop)
+                    SettingsTile(
+                      icon: AppIcons.hive,
+                      title: l10n.hiveTitle,
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HivePage())),
+                    ),
                   if (active.kind == HostKind.ssh || active.kind == HostKind.computer) ...[
-                    SettingsTile(icon: AppIcons.jobs, title: l10n.puaJobs, onTap: () => showHostJobs(context, ref)),
                     SettingsTile(
                       icon: AppIcons.subagents,
                       title: l10n.puaHiveLinks,
@@ -254,9 +249,6 @@ class _HostRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    // Live state for 本机 and the active remote host; presence for relay
-    // hosts; nothing for idle SSH hosts (connecting just to show a dot
-    // would cost a login).
     final HostStatusView? view = host.isLocal || active
         ? watchHostStatus(ref, host)
         : relay != null

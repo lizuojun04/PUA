@@ -1,6 +1,3 @@
-// Windows firewall status detection (lib/gateway/firewall.js) and on-demand refresh via
-// `/pua/v1/gateway` (`action: "firewall"`). Never binds non-loopback sockets and never mutates
-// host firewall rules.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,7 +75,6 @@ test('firewall: firewallState skips non-Windows and passes normalized program on
 test('gateway: action firewall refreshes state and notifies SSE watchers without probing loopback', async t => {
   const undo = cleanup(t);
 
-  // 1. Loopback gateway never probes Windows firewall even on explicit refresh.
   const loopRoot = mkdtempSync(join(tmpdir(), 'gw-fw-loop-'));
   let loopChecks = 0;
   const loopHost = await startAgentHost({
@@ -102,7 +98,6 @@ test('gateway: action firewall refreshes state and notifies SSE watchers without
   assert.equal((await loopRes.json()).firewall, null);
   assert.equal(loopChecks, 0);
 
-  // 2. Non-loopback gateway (idle, no socket bound) transitions missing -> blocked -> allowed and pushes SSE.
   const lanRoot = mkdtempSync(join(tmpdir(), 'gw-fw-lan-'));
   const answers = ['missing', 'blocked', 'allowed'];
   let idx = 0;
@@ -124,7 +119,6 @@ test('gateway: action firewall refreshes state and notifies SSE watchers without
     body: JSON.stringify(body),
   }).then(async r => ({ status: r.status, body: await r.json() }));
 
-  // Watch SSE stream while refreshing firewall state.
   const watch = await fetch(`${lanUrl.origin}/pua/v1/gateway?watch=1`, {
     headers: { authorization: `Bearer ${lanToken}` },
   });
@@ -155,7 +149,6 @@ test('gateway: action firewall refreshes state and notifies SSE watchers without
   const third = await post({ action: 'firewall' });
   assert.equal(third.body.firewall, 'allowed');
 
-  // Wait briefly for SSE flush and verify every transition arrived.
   for (let i = 0; i < 50 && seen.at(-1)?.firewall !== 'allowed'; i++) {
     await new Promise(r => setTimeout(r, 20));
   }
@@ -177,8 +170,7 @@ test('gateway: closing immediately after a state change does not write to ended 
     headers: { authorization: `Bearer ${token}` },
   });
   const reader = watch.body.getReader();
-  await reader.read(); // initial snapshot
-  // Trigger a microtask-batched change, then immediately close the host.
+  await reader.read();
   host.gateway.rename('closing-now');
   await host.close();
   await reader.cancel().catch(() => {});

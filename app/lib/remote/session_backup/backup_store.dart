@@ -39,7 +39,6 @@ class BackupPeer {
 
   String get hostIdentity => jsonEncode([server, hostId, fingerprint]);
 
-  // A pending commit may only be queried with its original device and Host.
   String get identity => jsonEncode([server, hostId, fingerprint, deviceId]);
   Map<String, Object?> toJson() => {
     'server': server,
@@ -129,7 +128,6 @@ class BackupRestore {
   final String requestId;
   final String? sessionId;
 
-  /// The Host created a session, but its history still needs manual verification.
   final String? partialSessionId;
   final bool? workspaceAttached;
   bool get pending => sessionId == null;
@@ -173,8 +171,6 @@ class BackupRestore {
   };
 }
 
-/// Encrypted catalog and gzip blobs in application-private storage. The random
-/// AES key lives in the platform secret store, never beside the files.
 class SessionBackupStore {
   SessionBackupStore._(this.directory, this._key);
 
@@ -201,7 +197,6 @@ class SessionBackupStore {
       if (await FileSystemEntity.type(catalog.path) != FileSystemEntityType.notFound) rethrow;
     }
     if (encoded == null) {
-      // Do not replace a lost key and make existing backups look empty.
       if (catalogBytes != null) throw StateError('BACKUP_KEY_MISSING');
       final key = await DartAesGcm.with256bits().newSecretKey();
       encoded = base64Encode(await key.extractBytes());
@@ -238,9 +233,7 @@ class SessionBackupStore {
   Future<void> _deleteUncommitted(File file) async {
     try {
       await file.delete();
-    } on FileSystemException {
-      // Keep the original write failure when cleanup is also refused.
-    }
+    } on FileSystemException catch (_) {}
   }
 
   Future<void> _save(List<SessionBackup> backups, List<BackupRestore> restores) async {
@@ -265,7 +258,6 @@ class SessionBackupStore {
     try {
       await _save([backup, ..._backups], _restores);
     } catch (_) {
-      // Only this newly created payload is waiting for its first catalog entry.
       if (!existed) await _deleteUncommitted(blob);
       rethrow;
     }
@@ -284,8 +276,6 @@ class SessionBackupStore {
       _save(_backups, _restores.where((e) => e.requestId != restore.requestId).toList());
 
   Future<void> delete(SessionBackup backup) async {
-    // Remove the published entry first; an interrupted delete leaves only an
-    // encrypted orphan, never a catalog entry whose file is already missing.
     await _save(
       _backups.where((e) => e.id != backup.id).toList(),
       _restores.where((e) => e.backupId != backup.id).toList(),

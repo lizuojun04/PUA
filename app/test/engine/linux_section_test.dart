@@ -1,6 +1,3 @@
-// 本机引擎 → Linux 环境 (iOS): what the section offers in each state, and what it asks the
-// installer to do.
-
 import 'dart:async';
 
 import 'package:dsh_app/runtime/ios_guest.dart';
@@ -126,7 +123,6 @@ void main() {
     await tester.pump();
     expect(installer.calls, ['install', 'cancel']);
 
-    // Past the point of no return there's nothing to cancel.
     installer.emit({'type': 'progress', 'step': 'publish', 'done': 0, 'total': 1});
     await tester.pump();
     await tester.pump();

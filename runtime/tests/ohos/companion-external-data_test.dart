@@ -32,8 +32,6 @@ const _preset = CompanionVoiceSettings(
 
 class _LocalHttp extends HttpOverrides {}
 
-// No global override: use the SDK's real HttpClient only for this exact local
-// listener. A preset uses a separate explicit MockClient and never leaves host.
 class _LoopbackClient extends http.BaseClient {
   _LoopbackClient(this.origin)
     : inner = IOClient(

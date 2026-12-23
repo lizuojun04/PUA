@@ -1,5 +1,3 @@
-// A single same-origin document. The Worker hashes this exact script string
-// for CSP; no template interpolates submission data or the administrator key.
 export const WORKSHOP_ADMIN_SCRIPT = String.raw`
 'use strict';
 /* WORKSHOP_ADMIN_LOGIC_START */

@@ -1,8 +1,3 @@
-// Not a check: renders every card the goldens cover at the export's 3× into
-// $SHARE_PREVIEW_DIR (for side-by-side review). Skipped unless it is set.
-//
-//   SHARE_PREVIEW_DIR=/path flutter test test/share/share_preview_render_test.dart
-
 import 'dart:io';
 import 'dart:ui' as ui;
 

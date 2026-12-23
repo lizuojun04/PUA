@@ -1,9 +1,3 @@
-// Golden screenshots of the remote UI: the Remote page (signed in / out /
-// failed link), the host sheet, the SSH host form with its test progress, the
-// host-key dialog and the drawer on an SSH host.
-//
-//   flutter test --update-goldens test/remote/remote_golden_test.dart
-
 import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/link_status.dart';
 import 'package:dsh_app/remote/secret_store.dart';
@@ -94,7 +88,6 @@ void main() {
     overrides: () => _remote(hosts: const [], active: HostRef.local, relay: FakeRelayBackend()),
   );
 
-  // Relay turned off: "即将接入".
   goldenBoth(
     'remote_relay_pending',
     () => const RemoteScreen(),
@@ -225,8 +218,6 @@ void main() {
   );
 }
 
-/// Scrolls a page to its end. SliverList over-estimates the extent of unbuilt
-/// rows, so the position settles back over a few frames.
 Future<void> _scrollToEnd(WidgetTester tester) async {
   for (var i = 0; i < 3; i++) {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
@@ -236,8 +227,6 @@ Future<void> _scrollToEnd(WidgetTester tester) async {
   }
 }
 
-/// A page with a button that opens the host sheet (so the real modal route
-/// and glass sheet are rendered).
 class _SheetLauncher extends StatelessWidget {
   const _SheetLauncher();
 

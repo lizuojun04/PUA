@@ -1,5 +1,3 @@
-/// The OHOS phone callback on the existing authenticated local Host listener.
-/// The separate owner capability comes only from the local MethodChannel.
 library;
 
 import 'dart:convert';
@@ -64,8 +62,6 @@ bool _sameJson(Object? a, Object? b) {
   return a == b;
 }
 
-/// An in-memory capability for one native engine / Ability / Flutter owner.
-/// Do not persist it, put it in generic runtime status, or include it in logs.
 final class DshPhoneOwner {
   DshPhoneOwner._(this.engineId, this.bridgeGeneration, this.baseUri, this._owner);
 
@@ -90,7 +86,6 @@ final class DshPhoneOwner {
   final Uri baseUri;
   final String _owner;
 
-  /// Identity for the local native channel; the HTTP owner secret stays private.
   Map<String, Object?> get nativeScope => {'engineId': engineId, 'bridgeGeneration': bridgeGeneration};
   Map<String, Object?> get _control => {'v': 1, ...nativeScope, 'owner': _owner};
 
@@ -100,7 +95,6 @@ final class DshPhoneOwner {
   String toString() => 'DshPhoneOwner(generation: $bridgeGeneration)';
 }
 
-/// An immutable request. Its deadline is native BOOTTIME, never wall-clock time.
 final class DshPhoneRequest {
   DshPhoneRequest._(
     this.engineId,
@@ -175,13 +169,11 @@ final class DshPhoneRequest {
   String toString() => 'DshPhoneRequest($tool)';
 }
 
-/// One claim attempt. A lost claim response is never retried as a new action.
 final class DshPhoneClaim {
   DshPhoneClaim._(this.request, this.executionNonce);
   final DshPhoneRequest request;
   final String executionNonce;
 
-  /// No tool arguments: native code retrieves its immutable claim by identity.
   Map<String, Object?> get nativeIdentity => {
     'engineId': request.engineId,
     'bridgeGeneration': request.bridgeGeneration,
@@ -270,7 +262,6 @@ final class DshPhoneResult {
   final String message;
 
   void validateFor(DshPhoneRequest request) {
-    // Validate constructed results too, before any capability-bearing HTTP call.
     DshPhoneResult.fromJson(toJson());
     if (status != DshPhoneStatus.succeeded) {
       if (effect != DshPhoneEffect.none || evidence != DshPhoneEvidence.unknown) _invalid();
@@ -295,7 +286,6 @@ final class DshPhoneResult {
     if (!dispatched || effect != expected.$1 || evidence != expected.$2) _invalid();
   }
 
-  /// Field order is part of the native completion encoding contract.
   Map<String, Object?> toJson() => {
     'status': status.wire,
     'effect': effect.wire,
@@ -315,7 +305,6 @@ final class DshPhoneReceipt {
   final DshPhoneResult result;
 }
 
-/// An error includes no raw response, token, arguments or native exception text.
 final class DshPhoneException implements Exception {
   const DshPhoneException(this.code, this.httpStatus);
   final String code;
@@ -324,10 +313,6 @@ final class DshPhoneException implements Exception {
   String toString() => 'DshPhoneException($httpStatus, $code)';
 }
 
-/// Owns a bounded local HTTP connection, while using the current signed cookie
-/// from [authenticated]. Closing it aborts its long poll without closing the
-/// application's normal DSH connection. No redirect, tunnel, proxy override or
-/// remote endpoint may receive the native owner capability.
 final class DshPhoneClient {
   factory DshPhoneClient(DshConnection authenticated, DshPhoneOwner owner) {
     _checkConnection(authenticated, owner);
@@ -396,7 +381,6 @@ final class DshPhoneClient {
         final value = raw is Map && raw['error'] is Map ? raw['error']['code'] : null;
         if (value is String && RegExp(r'^[a-z][a-z0-9_]{0,63}$').hasMatch(value)) code = value;
       } catch (_) {
-        /* An error body never becomes user-visible raw data. */
       }
       throw DshPhoneException(code, response.statusCode);
     }

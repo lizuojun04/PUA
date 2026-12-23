@@ -1,4 +1,3 @@
-// Real native registry, local subprocess, packaged ripgrep and filesystem.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp, mkdir, writeFile, readdir, lstat, utimes, rm } from 'node:fs/promises';
@@ -166,8 +165,6 @@ test('a real exit-2 traversal keeps complete path records and partial diagnostic
   const f = await fixture(t), name = 'split\none.txt';
   await f.file(name);
   const spawn = f.ctx.subprocess.spawn.bind(f.ctx.subprocess);
-  // Add a missing traversal root at the provider boundary. The actual packaged
-  // rg produces both the valid directory's stdout and its exit-2 diagnostic.
   t.mock.method(f.ctx.subprocess, 'spawn', spec => spawn({
     ...spec, argv: [...spec.argv, 'synthetic-missing-traversal-root'],
   }));

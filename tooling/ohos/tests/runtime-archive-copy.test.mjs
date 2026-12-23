@@ -8,9 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { setImmediate } from 'node:timers/promises';
 import { prepareArchiveModules, makeArchive, observation, resetObservation, activeInflaters } from './runtime-archive-fixture.mjs';
 
-// Actual ETS methods, Linux files and native libz. ResourceManager/fs/zlib are
-// explicit platform boundaries; these deterministic ZIP members are test data.
-// Buffer identities measure a live JS copy window, never process RSS or PSS.
 const root = process.env.OHOS_ARCHIVE_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const temporary = await fs.mkdtemp(path.join(process.env.OHOS_ARCHIVE_TEST_DIR ?? os.tmpdir(), 'archive-copy-'));
 const { OhosRuntimeStorage, RuntimeInstaller } = await prepareArchiveModules(root, path.join(temporary, 'modules'));
@@ -110,8 +107,6 @@ async function eightPendingWrites(c, rejectFirst = false) {
 
 function eightFiles() {
   const files = { ...baseFiles };
-  // Different hashes keep eight real RuntimeInstaller lanes distinct. Each
-  // member has two full output blocks and a short final block.
   for (let i = 0; i < 8; i++) files['000-lane-' + i + '.bin'] = Buffer.alloc(2 * CHUNK + 37, 0x61 + i);
   return files;
 }
@@ -151,8 +146,6 @@ test('storage honors a valid byte count smaller than the supplied callback buffe
   const storage = new OhosRuntimeStorage({}, directory);
   const buffer = new ArrayBuffer(91); new Uint8Array(buffer).fill(0x71);
   new Uint8Array(buffer, 37).fill(0x7a);
-  // Explicit archive callback boundary for the declared (buffer,count) API;
-  // the real inflater above already slices a short final block before writing.
   storage.archive = { async extract(_file, write) { await write(buffer, 37); } };
   const file = { path: 'range.bin', size: 37, sha256: sha(buffer.slice(0, 37)) };
   const target = path.join(directory, 'range.bin');

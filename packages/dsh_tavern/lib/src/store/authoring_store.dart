@@ -1,7 +1,5 @@
 part of 'chat_store.dart';
 
-/// Internal serialized draft storage. The facade validates JSON and changes at
-/// admission; reading this database row is the persistence boundary.
 final class StoredAuthoringDraft {
   const StoredAuthoringDraft({
     required this.id,
@@ -19,8 +17,6 @@ final class StoredAuthoringDraft {
 }
 
 extension AuthoringStore on ChatStore {
-  /// The simulator copies an unselected default too. Retain its SQL columns
-  /// without parsing JSON that native preset precedence would not inspect.
   Map<String, Map<String, Object?>?> readAuthoringSimulationPresetRows(Iterable<String> ids) {
     _ensureOpen();
     final result = <String, Map<String, Object?>?>{};
@@ -50,8 +46,6 @@ extension AuthoringStore on ChatStore {
     return result;
   }
 
-  /// Installs already captured inputs into the simulator's new, exclusively
-  /// owned database. Existing append owns physical depth/state/selection.
   String bootstrapAuthoringSimulation({
     required StoredChat chat,
     required List<StoredNode> history,
@@ -78,8 +72,6 @@ extension AuthoringStore on ChatStore {
       );
       hasPresets = true;
     }
-    // The real FK keeps the copied default tied to its original identity;
-    // setDefaultPreset would parse an otherwise unselected row.
     _db.execute('UPDATE preset_preferences SET default_preset_id = ? WHERE singleton = 1', [defaultPresetId]);
     if (hasPresets || defaultPresetId != null) {
       _presetsChanged = true;
@@ -118,8 +110,6 @@ extension AuthoringStore on ChatStore {
     return id;
   });
 
-  /// Keeps current JSON columns intact, including unknown report fields that
-  /// the runtime report DTO does not expose. sourceText remains archival.
   Map<String, Object?>? readAuthoringPresetData(String id) {
     _ensureOpen();
     final rows = _db.select(

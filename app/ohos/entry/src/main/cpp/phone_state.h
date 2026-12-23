@@ -19,8 +19,6 @@ struct PhoneSnapshot {
   uint64_t generation = 0;
   int64_t now = -1;
 };
-// Only Ark can Attach/Inspect/Consume/Finish. The Node C ABI exposes the other
-// methods. Every operation locks lifecycle -> phone; never the reverse.
 class PhoneState {
  public:
   explicit PhoneState(LifecycleState& lifecycle) : lifecycle_(lifecycle) {}
@@ -38,7 +36,6 @@ class PhoneState {
     return Access([&](const auto& life) -> uint64_t {
       if (!life.available || !life.foreground || engine != life.engine_generation ||
           owner != life.owner_generation || bound_engine_ != engine || engine_id_.empty() || !Hex(hash) || generation_ >= 9007199254740991ULL) return 0;
-      // No caller-controlled generation, and no owner restoration after retirement.
       Disable(); owner_ = owner; owner_hash_ = hash; enabled_ = true; return ++generation_;
     });
   }
@@ -79,8 +76,6 @@ class PhoneState {
       slot_->consumed = true; return true;
     });
   }
-  // -1 unknown; 0 definitely never consumed; 1 definitely consumed. Finished
-  // receipts retain the consumed bit so a lost HTTP result cannot become "none".
   int Revoke(const PhoneRequest& key) {
     return Access([&](const auto&) {
       if (slot_ && Match(slot_->request, key)) {
@@ -95,8 +90,6 @@ class PhoneState {
   bool Finish(const PhoneRequest& key, const std::string& result) {
     return Access([&](const auto&) {
       if (!slot_ || !Match(slot_->request, key) || result.empty() || result.size() > 16384) return false;
-      // An unconsumed action may finish a permission/validation failure. Ark
-      // validates the result's dispatched field against this stored state.
       slot_->result = result; Archive(); return true;
     });
   }
@@ -148,7 +141,6 @@ class PhoneState {
     return false;
   }
   void Archive() {
-    // Receipts need no original tool arguments, only identity/result/consumed.
     std::string().swap(slot_->request.json); recent_.push_back(std::move(*slot_)); slot_.reset();
     if (recent_.size() > 64) recent_.pop_front();
   }
@@ -164,4 +156,4 @@ class PhoneState {
   std::optional<Entry> slot_;
   std::deque<Entry> recent_;
 };
-} // namespace dsh
+}

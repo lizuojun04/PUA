@@ -1,8 +1,3 @@
-// 「安装运行环境」 after first run — for a phone that started on a remote host, or
-// after an uninstall. Every install entry (the engine page, the host switcher,
-// the empty chat and drawer, the web page) opens this one page; a build without
-// the runtime (LocalRuntimeState.available) opens the host list instead.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -24,8 +19,6 @@ import 'connect_page.dart';
 import 'onboarding_scaffold.dart';
 import 'runtime_setup_page.dart';
 
-/// Opens the install page over whatever is showing; the host list on a build
-/// without the runtime.
 Future<void> openLocalInstall(BuildContext context, {bool useWhenDone = false}) {
   final available = ProviderScope.containerOf(context, listen: false).read(localRuntimeProvider).available;
   return Navigator.of(context).push(
@@ -35,23 +28,13 @@ Future<void> openLocalInstall(BuildContext context, {bool useWhenDone = false}) 
   );
 }
 
-/// What a 本机 entry says with no runtime: install it, or on a build without
-/// one, use a remote host. Both actions go through [openLocalInstall].
 ({String title, String action}) localMissingCopy(L10n l10n, {required bool available}) => available
     ? (title: l10n.localEnvNotInstalled, action: l10n.phoneEngineInstallRuntime)
     : (title: l10n.localEnvUnavailable, action: l10n.localEnvUseRemote);
 
-/// What installing costs and one 「安装」; then the same progress as first
-/// run. Once installed the engine starts, and a phone with no model yet goes
-/// on to 「连接 DeepSeek」.
-///
-/// The back key leaves at any point: an install already running carries on
-/// in the background (its notification shows the progress) and this page
-/// picks it up again when reopened.
 class LocalInstallPage extends ConsumerStatefulWidget {
   const LocalInstallPage({super.key, this.useWhenDone = false});
 
-  /// Make 本机 the active host once installed (opened from the host list).
   final bool useWhenDone;
 
   @override
@@ -73,7 +56,6 @@ class _LocalInstallPageState extends ConsumerState<LocalInstallPage> {
     await navigator.pushReplacement<void, void>(
       MaterialPageRoute(builder: (context) => ConnectPage(onDone: () => Navigator.of(context).pop())),
     );
-    // Left without a key or a sign-in: don't bring the step back at launch.
     if (!container.read(settingsProvider).hasModelAccess) {
       await container.read(onboardingPrefsProvider.notifier).setKeySkipped(true);
     }

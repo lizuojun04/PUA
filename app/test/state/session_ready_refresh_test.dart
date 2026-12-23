@@ -85,8 +85,6 @@ void main() {
   testWidgets('post-ready successful refresh covers the earlier ready-only debounce', (tester) async {
     final h = await _Harness.start(tester);
     await h.firstCompletes(tester);
-    // This request is explicitly started after ready, not merely completed
-    // after it. It has also been successfully adopted before the timer fires.
     await h.freshCompletes(tester);
     await h.deadline(tester);
     expect(h.reads, hasLength(2));
@@ -169,8 +167,6 @@ void main() {
 
   testWidgets('a later mux generation ready is not covered by the earlier fresh read', (tester) async {
     final h = await _Harness.start(tester);
-    // Retire the first ready timer while its initial list is still pending,
-    // preserving the baseline's existing slow-read behavior in this control.
     await h.deadline(tester);
     await h.firstCompletes(tester);
     await h.freshCompletes(tester);

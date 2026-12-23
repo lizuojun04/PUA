@@ -1,4 +1,3 @@
-// Host directory selection uses the existing folders/update endpoints only.
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,7 +124,6 @@ class _WorkingFolderSheetState extends ConsumerState<WorkingFolderSheet> {
       } else {
         await _scope.api!.setRoomWorkDir(widget.roomId!, selected);
       }
-      // The successful write changes workDir; use identity, not the original value.
       if (!mounted || !_scope.connected(context, ref)) return;
       await ref.read(dsBotProvider.notifier).refresh();
       if (mounted && _scope.connected(context, ref)) Navigator.pop(context);

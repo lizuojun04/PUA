@@ -1,4 +1,3 @@
-// Two explicitly bound originals, a complete deterministic comparison, one optional model call.
 import {performance} from 'node:perf_hooks';
 import {COMPARE_KIND} from './task-schema.js';
 import {compareDraftTexts, COMPARE_DRAFT_SOURCE_BYTES} from './compare-drafts-content.js';
@@ -62,7 +61,6 @@ export function createCompareDraftRunner({ctx, store, execution}) {
   if (!compareDraftSupported(fs)) throw stopped('compare_filesystem_unavailable');
   const queue = new Set();
   let closed = false, drain = null, active = null;
-  // read = store.stored for checks that discard the record (once per streamed model chunk).
   function guard(id, rev, signal, owner, read = store.read) {
     signal?.throwIfAborted();
     const record = read.call(store, id);
@@ -75,7 +73,6 @@ export function createCompareDraftRunner({ctx, store, execution}) {
   }
   function clock(claim, controller) {
     const budget = new AbortController(), timers = [];
-    // The reserve is capped at the deadline, so both can fire together; the deadline is the real reason.
     const spent = () => stopped(claim.deadlineAtMs !== null && store.now() >= claim.deadlineAtMs ? 'deadline_expired' : 'execution_budget_exhausted');
     const timer = setTimeout(() => budget.abort(spent()),claim.reserveMs);
     timer.unref?.(); timers.push(timer);
@@ -246,7 +243,7 @@ export function createCompareDraftRunner({ctx, store, execution}) {
       const record=store.read(id);
       if (record.kind!==COMPARE_KIND) continue;
       const controller=new AbortController();active={id,rev:record.taskRev,controller};
-      try {await run(id,controller);} catch { /* Original claims remain durable and queryable. */ }
+      try {await run(id,controller);} catch {  }
       finally {active=null;controller.abort();}
     }
   }

@@ -17,14 +17,11 @@ class McpDraftRow {
   final String value;
   final bool secret;
 
-  /// Keep this reference when editing a secret without entering a replacement.
   final String? ref;
 
   Map<String, Object?> toJson() => {'key': key, 'value': value, 'secret': secret, 'ref': ?ref};
 }
 
-/// The official form's wire draft. The Host owns validation, reference naming,
-/// credential writes and cleanup; this object must not be persisted or logged.
 class McpServerDraft {
   const McpServerDraft({
     required this.name,
@@ -42,8 +39,6 @@ class McpServerDraft {
     this.scope = '',
   });
 
-  /// Mirrors the Host form's draftFromEntry. Stored credential references stay
-  /// references; leaving their values blank keeps them during an edit.
   factory McpServerDraft.fromEntry(String name, Map<String, Object?> raw) {
     final headers = asMapOrEmpty(raw['headers']);
     final authorization = headers.keys.where((key) => key.toLowerCase() == 'authorization').firstOrNull;

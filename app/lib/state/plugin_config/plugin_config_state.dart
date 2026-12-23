@@ -1,21 +1,3 @@
-// The native plugin configuration of the active Host (docs/design/
-// plugin-config.md): every plugin entry's form, edits to live fields sent at
-// once, edits to the rest held until 保存 and applied together with a reload,
-// the apply's progress, and a failed apply that can be retried, put back or
-// dropped.
-//
-// The Host owns the values. A live write is optimistic and per namespace in
-// order, each against the revision the previous one returned; held edits sit
-// on top of what the Host confirmed until they are saved or dropped. What the
-// Host confirmed (the form and its revision) is kept apart from the writes in
-// flight: a re-read always replaces it. A live write refused because the
-// entry changed re-reads it and goes again against the new revision only when
-// its fields still hold what the person saw.
-//
-// Only plugins (PluginConfigScope: rows of a bundle the person chose, from
-// `pluginManager/listBundles`): the Host lists DSH's core too, and none of
-// it is listed, read or written here, by the state or by the Host interface.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -36,23 +18,12 @@ export 'plugin_config_api.dart';
 export 'plugin_config_bridge.dart' show BridgePluginConfigApi;
 export 'plugin_config_scope.dart';
 
-/// The active Host's plugins: rows of the bundles the person chose
-/// ([PluginConfigScope.owns]), from the plugin list only while it is the
-/// Host's latest confirmed answer on this connection and identity. The list
-/// stays on screen through a refresh, a failed one, or an optimistic switch;
-/// it grants nothing then:
-/// [PluginConfigScope.none] while being read or not yet confirmed,
-/// [PluginConfigScope.failed] after a failed read, [PluginConfigScope.offline]
-/// without a plugin manager to ask.
 final pluginConfigScopeProvider = Provider<PluginConfigScope>((ref) {
   final host = ref.watch(pluginHostProvider);
   if (host == null) return PluginConfigScope.offline;
   final source = ref.watch(installedPluginsProvider);
   final identity = ref.watch(readListIdentityProvider);
   final cache = ref.watch(readListCacheProvider);
-  // A refresh starts and ends in the cache, not in the list (a failed one
-  // keeps it): ask again on every change. (The cache's change stream emits
-  // the same value each time, so watching it as a provider misses some.)
   final changes = cache.changes.listen((_) => ref.invalidateSelf());
   ref.onDispose(changes.cancel);
   final bundles = source.value;
@@ -60,17 +31,12 @@ final pluginConfigScopeProvider = Provider<PluginConfigScope>((ref) {
   if (source.hasError || activity?.failed == true) return PluginConfigScope.failed;
   if (bundles == null || source.isLoading || activity?.pending == true) return PluginConfigScope.none;
   final origin = cache.origin(bundles);
-  // Read over this connection, for this identity, and a Host answer rather
-  // than an optimistic patch of one.
   if (origin == null || !origin.confirmed || !cache.current(bundles, identity, host.client)) {
     return PluginConfigScope.none;
   }
   return PluginConfigScope.of(bundles);
 });
 
-/// The Host interface the page runs on: the pua bridge's complete plugin
-/// configuration where the Host has it, else the live fields DSH serves
-/// through the engine settings (the relay never reaches the bridge).
 final pluginConfigApiProvider = Provider<PluginConfigApi?>((ref) {
   final changes = StreamController<void>.broadcast();
   ref.onDispose(changes.close);
@@ -86,10 +52,6 @@ final pluginConfigApiProvider = Provider<PluginConfigApi?>((ref) {
   return bridge;
 });
 
-/// [PluginConfigApi] over DSH 0.2.1's `settings/describe` and
-/// `settings/mutate`, through [engineSettingsProvider] (one read shared with
-/// the engine pages, its ordered optimistic writes and conflict retry): only
-/// `.volatile()` fields, every one of them live.
 class EngineSettingsPluginConfigApi implements PluginConfigApi {
   EngineSettingsPluginConfigApi(this._ref, this.changes);
 
@@ -110,13 +72,11 @@ class EngineSettingsPluginConfigApi implements PluginConfigApi {
     );
   }
 
-  /// [ns] is a plugin's entry: else nothing is asked or sent for it.
   void _ensureInScope(String ns) {
     final scope = _ref.read(pluginConfigScopeProvider);
     if (!scope.allows(ns)) throw scope.refusal();
   }
 
-  /// The credentials plugin namespaces in scope declare.
   Future<Set<String>> _credentialsInScope(PluginConfigScope scope) async {
     if (!scope.confirmed) return const {};
     final settings = await _ref.read(engineSettingsProvider.future);
@@ -126,8 +86,6 @@ class EngineSettingsPluginConfigApi implements PluginConfigApi {
     };
   }
 
-  /// [ref] is a credential a plugin namespace in scope declares: else it is
-  /// not written.
   Future<void> _ensureCredentialInScope(String ref) async {
     final scope = _ref.read(pluginConfigScopeProvider);
     if (!(await _credentialsInScope(scope)).contains(ref)) throw scope.refusal();
@@ -143,7 +101,6 @@ class EngineSettingsPluginConfigApi implements PluginConfigApi {
   Stream<PluginConfigEvent> apply(String ns, List<SettingsOp> ops, {Object? revision}) async* {
     _ensureInScope(ns);
     yield const PluginConfigProgress(PluginConfigStep.saving);
-    // The plugin list may have changed while the step was shown.
     _ensureInScope(ns);
     final fields = [for (final op in ops) FieldRef(ns, op.path)];
     final ok = await _ref.read(engineSettingsProvider.notifier).write(ns, ops, fields: fields);
@@ -197,22 +154,17 @@ class EngineSettingsPluginConfigApi implements PluginConfigApi {
   }
 }
 
-/// A save of one plugin's held edits.
 @immutable
 class PluginConfigJob {
   const PluginConfigJob({this.step, this.failure, this.done = false, this.ops = const [], this.undo = const []});
 
-  /// Where the Host is while it runs.
   final PluginConfigStep? step;
   final PluginConfigFailure? failure;
 
-  /// Took effect (shown briefly, then cleared).
   final bool done;
 
-  /// What was sent.
   final List<SettingsOp> ops;
 
-  /// What puts the previous values back (secrets excepted: never read).
   final List<SettingsOp> undo;
 
   bool get running => failure == null && !done;
@@ -226,7 +178,6 @@ class PluginConfigJob {
   );
 }
 
-/// The plugin forms as the page reads them.
 @immutable
 class PluginConfigState {
   PluginConfigState({
@@ -247,40 +198,27 @@ class PluginConfigState {
     this.scope = PluginConfigScope.none,
   }) : entries = entries ?? {for (final ns in forms.keys) ns: PluginConfigEntry(ns)};
 
-  /// What the Host confirmed, by namespace: every form, or (with [lazy])
-  /// the ones read so far. Only a plugin's is handed out ([operator []]).
   final Map<String, PluginConfigForm> forms;
 
-  /// Every entry the Host lists, in its order: DSH's core included (its
-  /// curated pages and the reasons an entry can't be set read it).
   final Map<String, PluginConfigEntry> entries;
 
-  /// Which entries are plugins: the only ones listed, read or written here.
   final PluginConfigScope scope;
 
-  /// Forms are read when their page opens ([PluginConfigController.load]).
   final bool lazy;
 
-  /// Why a form could not be read, by namespace.
   final Map<String, String> loadErrors;
   final bool writable;
 
-  /// The Host serves fields that need a reload, not only live ones.
   final bool complete;
 
-  /// Held edits (fields that take effect on a reload), per namespace, in order.
   final Map<String, List<SettingsOp>> drafts;
 
-  /// Live writes in flight, applied optimistically.
   final Map<String, List<SettingsOp>> pending;
 
-  /// [FieldRef.key]s with a live write in flight.
   final Set<String> saving;
 
-  /// Last failure by [FieldRef.key], in words.
   final Map<String, String> errors;
 
-  /// A save per namespace (running, failed, or just done).
   final Map<String, PluginConfigJob> jobs;
   final Map<String, CredentialStatus> credentials;
   final bool local;
@@ -288,13 +226,8 @@ class PluginConfigState {
 
   final Map<String, EngineSettings> _snapshots = {};
 
-  /// [ns] is a plugin's entry ([scope], narrowed by what the Host lists:
-  /// its package and bundle must match the bundle row's when it names them,
-  /// its R7 owner must be a plugin's).
   bool isPlugin(String ns) => scope.admits(ns, entries[ns]);
 
-  /// [ns]'s form, for a plugin only: an entry out of scope has none here,
-  /// whatever the Host served.
   PluginConfigForm? operator [](String ns) => isPlugin(ns) ? forms[ns] : null;
 
   List<SettingsOp> draftOf(String ns) => drafts[ns] ?? const [];
@@ -305,8 +238,6 @@ class PluginConfigState {
 
   bool isApplying(String ns) => jobs[ns]?.running ?? false;
 
-  /// The namespace as its form shows it: confirmed values, live writes in
-  /// flight and held edits on top; read-only while a save runs.
   EngineSettings settingsFor(String ns) => _snapshots[ns] ??= _snapshot(ns);
 
   EngineSettings _snapshot(String ns) {
@@ -373,8 +304,6 @@ class PluginConfigState {
   );
 }
 
-/// [ops] with [op] added: an earlier edit of the same field (or of a field
-/// inside it) gives way.
 List<SettingsOp> _withOp(List<SettingsOp> ops, SettingsOp op) {
   bool inside(List<String> path) =>
       path.length >= op.path.length && listEquals(path.sublist(0, op.path.length), op.path);
@@ -385,9 +314,6 @@ List<SettingsOp> _withOp(List<SettingsOp> ops, SettingsOp op) {
   ];
 }
 
-/// Held edits that would change nothing against [confirmed] are dropped (an
-/// edit taken back by hand). A secret is never read back, so setting one
-/// always counts.
 List<SettingsOp> _effective(SettingsNamespaceView confirmed, List<SettingsOp> ops) {
   bool changes(SettingsOp op) {
     final slot = confirmed.secrets.where((slot) => listEquals(slot.path, op.path)).firstOrNull;
@@ -402,13 +328,6 @@ List<SettingsOp> _effective(SettingsNamespaceView confirmed, List<SettingsOp> op
   ];
 }
 
-/// Puts [paths] of [confirmed]'s user layer back as they were.
-///
-/// Inferred from the user layer the Host last returned, not a transaction or
-/// a full snapshot of the file: it restores plain values set or unset. An
-/// unset of one array element is not idempotent, and a value the read masks
-/// (an expression in the profile) can't be written back from what shows; the
-/// page edits arrays only as whole-array sets, so neither is sent from here.
 List<SettingsOp> _undoOf(SettingsNamespaceView confirmed, List<SettingsOp> ops) {
   final secretPaths = {for (final slot in confirmed.secrets) slot.path.join('\u0000')};
   return [
@@ -429,7 +348,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
   Timer? _refreshTimer;
   final Map<String, Timer> _doneTimers = {};
 
-  /// How long 「已生效」 stays.
   static const doneFor = Duration(milliseconds: 1600);
 
   bool _accepts(Object origin) => ref.mounted && identical(origin, _origin);
@@ -447,8 +365,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     final sub = api.changes.listen((_) {
       if (_accepts(origin)) _scheduleRefresh();
     });
-    // The plugin list changed (installed, removed, switched): the same
-    // entries, another scope. Held edits stay.
     ref.listen(pluginConfigScopeProvider, (_, next) {
       final current = _current;
       if (_accepts(origin) && current != null && current.scope != next) _set(current.copyWith(scope: next));
@@ -497,15 +413,12 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     _refreshTimer = Timer(const Duration(milliseconds: 250), () => unawaited(refresh().catchError((Object _) {})));
   }
 
-  /// Reads [ns]'s form when the Host serves forms one at a time (its page
-  /// opened); a listed entry that cannot be configured is not asked for.
   Future<void> load(String ns) async {
     final api = _api;
     final origin = _origin;
     final current = _current;
     if (api == null || current == null || !current.lazy || current.forms.containsKey(ns)) return;
     if (current.entries[ns] case final entry? when !entry.configurable) return;
-    // Not a plugin: its form is not asked for.
     if (!current.isPlugin(ns)) return;
     if (!_loading.add(ns)) return;
     try {
@@ -530,8 +443,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     }
   }
 
-  /// Re-reads every entry (and every form read so far); held edits stay on
-  /// top, and go when their plugin does.
   Future<void> refresh() async {
     final api = _api;
     final origin = _origin;
@@ -558,9 +469,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     if (!_accepts(origin) || current == null) return;
     state = AsyncData(
       current.copyWith(
-        // What the Host confirmed, revision included. Live writes in flight
-        // stay in [PluginConfigState.pending] and show on top of it; they
-        // never hold the form at the revision they started from.
         forms: forms,
         entries: catalog.entries,
         lazy: catalog.lazy,
@@ -576,8 +484,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     );
   }
 
-  /// [form] is what the Host now confirms for [ns] (a fresh read): it becomes
-  /// the base everything else sits on, and held edits it already has go.
   void _confirm(String ns, PluginConfigForm form) {
     final current = _current;
     if (current == null) return;
@@ -594,8 +500,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     if (ref.mounted) state = AsyncData(next);
   }
 
-  /// Sets one field: at once when it is live, held for 保存 otherwise. A
-  /// value equal to what the field inherits clears the user's own instead.
   Future<bool> set(FieldRef field, Object? value, {Object? fallback}) {
     final current = _current;
     if (current == null || current[field.ns] == null) return Future.value(false);
@@ -609,7 +513,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     return _edit(field, SettingsOp.set(field.path, value));
   }
 
-  /// Back to the inherited value.
   Future<bool> reset(FieldRef field) => _edit(field, SettingsOp.unset(field.path));
 
   Future<bool> _edit(FieldRef field, SettingsOp op) {
@@ -628,7 +531,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     final form = current[ns]!;
     final ops = _effective(form.view, _withOp(current.draftOf(ns), op));
     final jobs = {...current.jobs};
-    // A new edit after a failed save starts over.
     if (jobs[ns]?.running == false) jobs.remove(ns);
     _set(
       current.copyWith(
@@ -664,13 +566,9 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     return completer.future;
   }
 
-  /// [form] (what the Host confirms) still holds in [fields] what the person
-  /// saw ([seen]) when making the edit.
   static bool _holds(PluginConfigForm form, List<FieldRef> fields, Map<String, Object?> seen) =>
       fields.every((f) => jsonEquals(lookupPath(form.view.value, f.path).$2, seen[f.key]));
 
-  /// Sends [ops] against [revision] (by default the confirmed form's). [seen]
-  /// is what the person saw in [fields] before this edit.
   Future<bool> _sendLive(
     PluginConfigApi api,
     String ns,
@@ -685,9 +583,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     PluginConfigForm? applied;
     final base = _current?[ns];
     if (!retried && base != null && !_holds(base, fields, seen)) {
-      // Made on top of unconfirmed state: an earlier in-flight edit was
-      // refused, or a newer read brought someone else's value. Do not reuse
-      // its revision; surface the Host's current value and earlier reason.
       error = [for (final f in fields) ?_current?.errors[f.key]].firstOrNull ?? appL10n.stateSettingsRefreshed;
     } else {
       try {
@@ -696,14 +591,9 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
         }
       } on PluginConfigFailure catch (failure) {
         if (failure.kind == PluginConfigFailureKind.conflict && !retried && _accepts(origin)) {
-          // The Host moved on. What this read returns is the new base, revision
-          // and all, whether or not the edit goes again; it goes again only when
-          // the fields still hold what the person saw (someone changed something
-          // else), never over someone else's value for the same field.
           final fresh = await api.read(ns).then<PluginConfigForm?>((f) => f, onError: (Object _) => null);
           if (_accepts(origin)) {
             if (fresh == null) {
-              // Gone or unreadable: the next full read says which.
               _scheduleRefresh();
             } else {
               _confirm(ns, fresh);
@@ -735,19 +625,14 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     return error == null;
   }
 
-  /// Clears a field's failure (the person is editing it again).
   void clearError(FieldRef field) {
     final current = _current;
     if (current == null || !current.errors.containsKey(field.key)) return;
     _set(current.copyWith(errors: {...current.errors}..remove(field.key)));
   }
 
-  /// Stores a secret: in the credential store when the field names a
-  /// reference, otherwise with the plugin's values (held when it needs a
-  /// reload). Throws [EngineSettingsFailure].
   Future<void> setSecret(FieldRef field, String value) => _secret(field, value);
 
-  /// Removes a secret. Throws [EngineSettingsFailure].
   Future<void> clearSecret(FieldRef field) => _secret(field, null);
 
   Future<void> _secret(FieldRef field, String? value) async {
@@ -755,7 +640,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     final current = _current;
     if (api == null || current == null) throw EngineSettingsFailure(appL10n.commonEngineUnreachable);
     final snapshot = current.settingsFor(field.ns);
-    // A bare secret would land in the profile file: not written here (§5).
     if (snapshot.secretUnbound(field)) throw EngineSettingsFailure(appL10n.pluginConfigSecretUnbound);
     final credential = snapshot.credentialRefOf(field);
     if (credential != null) {
@@ -765,7 +649,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
       } catch (error) {
         throw EngineSettingsFailure(pluginConfigFailureOf(error).message);
       }
-      // Another Host (or a rebuilt one) in the meantime: its statuses are its own.
       if (!_accepts(origin)) return;
       final statuses = await _credentials(api, _current?.forms ?? const {});
       final latest = _current;
@@ -777,8 +660,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     if (!ok) throw EngineSettingsFailure(_current?.errors[field.key] ?? appL10n.commonSaveFailed);
   }
 
-  /// Every field of [ns] back to its default (live ones at once, the rest
-  /// held). Secrets stay.
   Future<void> resetAll(String ns) async {
     final current = _current;
     final form = current?[ns];
@@ -817,7 +698,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     }
   }
 
-  /// Applies [ns]'s held edits together. True when they took effect.
   Future<bool> save(String ns) {
     final current = _current;
     final form = current?[ns];
@@ -826,8 +706,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     return _run(ns, ops, undo: _undoOf(form.view, ops));
   }
 
-  /// Puts back what [ns] had before a save the Host could not undo, and drops
-  /// the held edits.
   Future<bool> rollback(String ns) async {
     final current = _current;
     final job = current?.jobOf(ns);
@@ -841,10 +719,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     return ok;
   }
 
-  /// Runs a failed save again: the held edits, or what was sent when the
-  /// Host kept it (nothing is held any more then). After a dropped
-  /// connection the entry is read first, and nothing is sent again when the
-  /// write had landed.
   Future<bool> retry(String ns) async {
     var current = _current;
     var job = current?.jobOf(ns);
@@ -863,7 +737,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     return _run(ns, job.ops, undo: job.undo);
   }
 
-  /// [discard] unless a save of [ns] is running (its page was left).
   void discardIfIdle(String ns) {
     if (!ref.mounted) return;
     final current = _current;
@@ -872,7 +745,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
     discard(ns);
   }
 
-  /// Drops [ns]'s held edits and any failed save.
   void discard(String ns) {
     final current = _current;
     if (current == null) return;
@@ -919,7 +791,6 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
         }
       }
       if (!_accepts(origin)) return false;
-      // The form is read-only while a save runs: nothing else was held.
       job = job.copyWith(done: true);
       publish(applied: applied, clearDrafts: true);
       _doneTimers[ns] = Timer(doneFor, () {
@@ -932,15 +803,12 @@ class PluginConfigController extends AsyncNotifier<PluginConfigState?> {
       if (!_accepts(origin)) return false;
       final failure = pluginConfigFailureOf(error);
       job = job.copyWith(failure: failure);
-      // The field the Host named carries the reason too.
       final latest = _current;
       publish(
         errors: failure.path == null || latest == null
             ? null
             : {...latest.errors, FieldRef(ns, failure.path!).key: failure.message},
       );
-      // The Host has moved on (a conflict, a reload that changed things):
-      // read it again under the held edits.
       unawaited(refresh().catchError((Object _) {}));
       return false;
     }
@@ -952,7 +820,6 @@ final pluginConfigProvider = AsyncNotifierProvider<PluginConfigController, Plugi
   retry: (_, _) => null,
 );
 
-/// Writes a plugin form's fields through [PluginConfigController].
 class PluginConfigEditor implements SettingsEditor {
   const PluginConfigEditor(this.controller);
 

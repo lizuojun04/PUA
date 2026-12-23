@@ -148,7 +148,6 @@ test('deny missing versions, oversized package, integrity mismatch, high advisor
 test('schema rejects spoofed tiers, ranges, urls, unknown fields and invalid tags/keywords', () => {
   const e = entry('test-plugin', '1.2.3');
   assert.deepEqual(validateEntry(e), []);
-  // Tags and keywords remain optional for backwards compatibility with legacy PRs.
   assert.deepEqual(
     validateEntry({
       name: 'legacy-plugin',
@@ -277,7 +276,6 @@ test('native adaptation uses existing v1 schema including newer surfaces and act
     }).dshGo.adapted,
     false,
   );
-  // Newer surfaces (composer.tools, session.actions, turn.note) count as native slots and share the ID namespace.
   for (const [surface, item] of [
     ['composer.tools', { id: 'tool1', label: 'Tool' }],
     ['session.actions', { id: 'sess1', label: 'Export' }],
@@ -299,7 +297,6 @@ test('native adaptation uses existing v1 schema including newer surfaces and act
     }).dshGo.adapted,
     false,
   );
-  // Contribution IDs are shared across all 10 surfaces, including media/micro/overlays.
   for (const [resourceSurface, resourceItem] of [
     ['media', { id: 'shared' }],
     ['micro', { id: 'shared' }],
@@ -357,7 +354,6 @@ test('tar reader rejects invalid gzip', async () => {
   await assert.rejects(unpack(Buffer.from('not a tar archive')));
 });
 
-// Deliberately modified archives supplement the unchanged real npm fixtures.
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -445,7 +441,6 @@ test('actual package manifest controls licensing and bundle identity; install sc
   assert.equal(report.status, 'passed');
   assert.equal(report.risk.level, 'high');
   assert(report.warnings.includes('install-scripts'));
-  // dsh-app-boot accepts one patch file or an ordered list; keep the market gate in sync.
   const arrayPatch = await modifiedArchive((p) => {
     p.dsh.bundle.patch = ['./cordis.patch.yml'];
   });

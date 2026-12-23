@@ -187,7 +187,6 @@ void main() {
     expect(meta.toJson()['category'], 'minimal');
     expect(WorkshopPublication(withMeta).category, 'minimal');
 
-    // Invalid category for a kind is rejected on submission.
     expect(
       () => WorkshopMetadata.fromJson({...workshopMeta(kind: 'theme'), 'category': 'animal'}),
       workshopError('workshop_bad_metadata'),
@@ -196,7 +195,6 @@ void main() {
       () => WorkshopMetadata.fromJson({...workshopMeta(kind: 'pet'), 'category': 'glass'}),
       workshopError('workshop_bad_metadata'),
     );
-    // Blank category stays omitted for backward wire compatibility.
     expect(WorkshopMetadata.fromJson({...workshopMeta(), 'category': ''}).category, isNull);
     expect(WorkshopMetadata.fromJson({...workshopMeta(), 'category': ''}).toJson().containsKey('category'), isFalse);
 
@@ -208,9 +206,7 @@ void main() {
     expect(entry.metadata.category, 'minimal');
     expect(entry.publishedAt, DateTime.utc(2026, 12, 1, 8, 0));
     expect(entry.updatedAt, DateTime.utc(2026, 12, 9, 12, 30));
-    // Prefer publishedAt so metadata-only patch-meta bumps do not flatten timelines.
     expect(entry.effectiveUpdatedAt, DateTime.utc(2026, 12, 1, 8, 0));
-    // Fall back to updatedAt when publishedAt is absent.
     final updatedOnly = WorkshopEntry.fromJson({
       ...workshopEntryJson(metadata: withMeta),
       'updatedAt': '2026-12-09T12:30:00.000Z',
@@ -221,7 +217,6 @@ void main() {
     expect(restored.publishedAt, entry.publishedAt);
     expect(restored.updatedAt, entry.updatedAt);
 
-    // Legacy entries without category / timestamps remain valid.
     final legacy = WorkshopEntry.fromJson(workshopEntryJson());
     expect(legacy.metadata.category, isNull);
     expect(legacy.publishedAt, isNull);

@@ -1,6 +1,3 @@
-// Persistent per-session permission modes and bypass helpers.
-// Remembers each session's chosen permission mode across eviction, close and resume,
-// and defines which modes enable hub-side auto-approval fallback.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -13,7 +10,6 @@ export const SYNTHETIC_BYPASS_OPTION = Object.freeze({ id: 'bypassPermissions', 
 
 export const isBypassMode = mode => typeof mode === 'string' && BYPASS_MODES.has(mode);
 
-/** True only for regular tool permission prompts (never questions or plan approvals). */
 export function isAutoApprovablePermission(request) {
   if (!request || typeof request.requestId !== 'string' || !request.requestId) return false;
   if (request.kind === 'plan' || request.kind === 'question') return false;

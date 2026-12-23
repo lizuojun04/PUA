@@ -10,25 +10,11 @@ import '../turn_summary.dart';
 import 'chat_card.dart';
 import '../../common/brief_notice.dart';
 
-/// 一轮结束时的**改动卡**:改了哪些文件、各自 +/−,是改动详情页的入口。
-///
-/// ```
-/// ┌──────────────────────────────────────┐
-/// │ ▤ 改动了 5 个文件              +31 −6 │  ChatCard 标题行
-/// │ ▢ login_controller.dart  app/l… +18 −4│  每行 40,行间不画线
-/// │ ▢ README.md  新建                  +6 │
-/// │ ▢ CHANGELOG.md                  +1 −1 │
-/// │ 查看改动            还有 2 个文件  ›  │  ChatCardFooter
-/// └──────────────────────────────────────┘
-/// ```
-///
-/// 最多列 [shownCount] 个文件;点文件直接打开那个文件,点底栏从第一个看起。
 class ChangeCard extends StatelessWidget {
   const ChangeCard({super.key, required this.files});
 
   final List<FileChange> files;
 
-  /// 卡片上最多列几个文件。
   static const shownCount = 3;
 
   void _open(BuildContext context, int index) {
@@ -46,7 +32,6 @@ class ChangeCard extends StatelessWidget {
     return ChatCard(
       icon: AppIcons.diff,
       title: l10n.chatChangedFiles(files.length),
-      // One file: its row already carries the counts.
       trailing: files.length > 1 ? DiffCounts(added: added, removed: removed) : null,
       children: [
         for (final (i, file) in shown.indexed) _FileRow(file: file, onTap: () => _open(context, i)),
@@ -61,7 +46,6 @@ class ChangeCard extends StatelessWidget {
   }
 }
 
-/// 一行一个文件:文件名、目录(弱化、可省略)、+/−。
 class _FileRow extends StatelessWidget {
   const _FileRow({required this.file, required this.onTap});
 
@@ -98,8 +82,6 @@ class _FileRow extends StatelessWidget {
                   color: file.created ? dsh.success : dsh.textTertiary,
                 ),
                 const SizedBox(width: 8),
-                // One line: the name, then the directory, which gives way
-                // first when the line runs out.
                 Expanded(
                   child: Text.rich(
                     TextSpan(
@@ -134,7 +116,6 @@ class _FileRow extends StatelessWidget {
   }
 }
 
-/// 等宽数字的 `+18 −4`;一侧为 0 时省掉那一侧(两侧都为 0 显示 `+0`)。
 class DiffCounts extends StatelessWidget {
   const DiffCounts({super.key, required this.added, required this.removed});
 
@@ -164,7 +145,6 @@ class DiffCounts extends StatelessWidget {
   }
 }
 
-/// 复制完整路径并给一句轻提示。
 Future<void> copyPath(BuildContext context, String path) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);

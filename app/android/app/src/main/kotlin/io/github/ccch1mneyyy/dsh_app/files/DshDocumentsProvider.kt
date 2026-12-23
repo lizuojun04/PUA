@@ -39,7 +39,6 @@ import io.github.ccch1mneyyy.dsh_app.runtime.RuntimeController
 import java.io.FileNotFoundException
 import java.io.IOException
 
-/** Android cursors, caller grants and proxy descriptors around the shared document core. */
 class DshDocumentsProvider : DocumentsProvider() {
     private lateinit var app: Context
     private lateinit var authority: String
@@ -149,7 +148,6 @@ class DshDocumentsProvider : DocumentsProvider() {
         val renamed = documents.rename(documentId, displayName, callerAccess())
         SafSharePrefs.get(app).rememberDocumentId(renamed)
         notifyDocuments(documentId, renamed)
-        // The framework transfers the old exact grant before revoking the old ID.
         renamed.takeIf { it != documentId }
     }
 
@@ -284,7 +282,6 @@ class DshDocumentsProvider : DocumentsProvider() {
     }
 
     private inline fun <T> documentCall(block: () -> T): T = try {
-        // A cold persisted maintenance gate waits for the controller's worker verification.
         if (SafSharePrefs.get(app).state.rootMaintenanceEnabled) RuntimeController.get(app)
         block()
     }

@@ -8,23 +8,18 @@ import org.junit.Test
 class SpeechGateTest {
     private var now = 0L
 
-    /** Feeds [frames] frames at [db]; the edges they made. */
     private fun SpeechGate.feed(db: Double, frames: Int): List<Edge> =
         (0 until frames).map { consume(db, now).also { now += SpeechGate.FRAME_MS } }.filter { it != Edge.NONE }
 
     @Test fun quietRoomThenSpeechStartsAndEnds() {
         val g = SpeechGate()
-        assertEquals(emptyList<Edge>(), g.feed(-62.0, 100)) // 2 s of room noise
-        // 100 ms of speech is a cough, not speech.
+        assertEquals(emptyList<Edge>(), g.feed(-62.0, 100))
         assertEquals(emptyList<Edge>(), g.feed(-30.0, 5))
         assertEquals(emptyList<Edge>(), g.feed(-62.0, 10))
-        // 120 ms makes a start, once.
         assertEquals(listOf(Edge.START), g.feed(-30.0, 40))
         assertTrue(g.isSpeaking)
-        // A short pause inside the sentence does not end it.
         assertEquals(emptyList<Edge>(), g.feed(-62.0, 20))
         assertEquals(emptyList<Edge>(), g.feed(-30.0, 10))
-        // A second of quiet does (适中).
         assertEquals(emptyList<Edge>(), g.feed(-62.0, 49))
         assertEquals(listOf(Edge.END), g.feed(-62.0, 1))
     }
@@ -43,9 +38,7 @@ class SpeechGateTest {
         val g = SpeechGate(echoCancelled = true)
         g.feed(-62.0, 100)
         g.setPlaying(true, now)
-        // Residual echo 20 dB over the floor: below the playing margin (24 dB), never speech.
         assertEquals(emptyList<Edge>(), g.feed(-42.0, 200))
-        // A voice close to the phone, well over it, still is.
         assertEquals(listOf(Edge.START), g.feed(-25.0, 20))
     }
 
@@ -53,9 +46,8 @@ class SpeechGateTest {
         val g = SpeechGate()
         g.feed(-62.0, 100)
         g.setPlaying(true, now)
-        g.feed(-42.0, 500) // 10 s of loud clip
+        g.feed(-42.0, 500)
         g.setPlaying(false, now)
-        // Back to quiet: ordinary speech at the ordinary margin starts at once.
         assertEquals(listOf(Edge.START), g.feed(-44.0, 10))
     }
 
@@ -63,7 +55,6 @@ class SpeechGateTest {
         val g = SpeechGate()
         g.feed(-62.0, 100)
         g.setPlaying(true, now)
-        // The echo canceller is still adapting: even loud frames don't count yet.
         assertEquals(emptyList<Edge>(), g.feed(-20.0, (SpeechGate.SETTLE_MS / SpeechGate.FRAME_MS).toInt()))
         assertEquals(listOf(Edge.START), g.feed(-20.0, SpeechGate.PLAY_START_FRAMES))
     }
@@ -73,7 +64,7 @@ class SpeechGateTest {
         g.feed(-62.0, 100)
         g.setPlaying(true, now)
         g.feed(-62.0, 30)
-        assertEquals(emptyList<Edge>(), g.feed(-35.0, 100)) // 27 dB over the floor
+        assertEquals(emptyList<Edge>(), g.feed(-35.0, 100))
         assertEquals(listOf(Edge.START), g.feed(-28.0, 20))
     }
 

@@ -60,9 +60,6 @@ function buildBookRow(width, height, colors, seed = 42) {
   return grp;
 }
 
-// ============================================================================
-// Zone 2: Hearth & Library Corner (Fireplace with live flames + bookshelves)
-// ============================================================================
 export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
   const { dna, daysTogether } = config;
   const theme = THEME_PRESETS[dna.theme] || THEME_PRESETS.cream_studio;
@@ -81,7 +78,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
   const brickMat = new THREE.MeshStandardMaterial({ color: '#5c3127', roughness: 0.88 });
   const sootMat = new THREE.MeshStandardMaterial({ color: '#1b1615', roughness: 0.95 });
 
-  // Central sculpted fireplace surround, firebox & live flames (clickable stoke zone!)
   const fireplaceGroup = new THREE.Group();
   fireplaceGroup.name = 'hearth_fireplace';
   group.add(fireplaceGroup);
@@ -96,7 +92,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
   surround.castShadow = true; surround.receiveShadow = true;
   fireplaceGroup.add(surround);
 
-  // Dark recessed firebox opening + brick lining
   const fireboxBack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.58, 0.08), sootMat);
   fireboxBack.position.set(0, 0.36, 0.11);
   const archTop = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.08, 0.09, 2, 0.012), brickMat);
@@ -108,7 +103,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
   }
   fireplaceGroup.add(fireboxBack, archTop);
 
-  // Stacked birch logs & glowing ember coals inside the firebox
   const logMat = new THREE.MeshStandardMaterial({ color: '#523422', roughness: 0.92 });
   for (const [lx, ly, lz, rz] of [[-0.10, 0.14, 0.19, 0.14], [0.09, 0.14, 0.20, -0.16], [0, 0.21, 0.18, 0.04]]) {
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.34, 10), logMat);
@@ -127,7 +121,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
   emberBed.position.set(0, 0.12, 0.21);
   fireplaceGroup.add(emberBed);
 
-  // 3 Layered animated 3D hearth flames + warm halo sprite + hearth floor light pool
   const flameOuterMat = new THREE.MeshBasicMaterial({ color: '#ff7e29', transparent: true, opacity: 0.92, toneMapped: false });
   const flameInnerMat = new THREE.MeshBasicMaterial({ color: '#ffe384', transparent: true, opacity: 0.96, toneMapped: false });
   const flames = [];
@@ -164,13 +157,11 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
   hearthPool.userData.nonInteractive = true;
   group.add(hearthPool);
 
-  // Thick carved oak mantelpiece shelf
   const mantelTop = new THREE.Mesh(new RoundedBoxGeometry(1.24, 0.085, 0.62, 3, 0.018), darkWood);
   mantelTop.position.set(0, mantelH + 0.02, -0.12);
   mantelTop.castShadow = true; mantelTop.receiveShadow = true;
   group.add(mantelTop);
 
-  // Mantel keepsakes: flip calendar, brass candlestick, & steaming cocoa mug
   const cal = buildMiniFlipCalendar(daysTogether, darkWood, brassMat);
   cal.position.set(-0.36, mantelH + 0.06, -0.06);
   cal.rotation.y = 0.22;
@@ -193,7 +184,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
     steamMats.push(sm);
   }
 
-  // Flanking built-in bookcases (tall full library on solid back wall; waist-high beside window!)
   const bookColors = [...accent.vinylSleeves, '#e6d7bd', '#4f6d63', '#a65446', '#4c5c7a', '#d4a359'];
   const shelfLevels = isWindowWall ? [0.16, 0.56] : [0.16, 0.56, 0.96, 1.36, 1.76];
   const caseH = isWindowWall ? 1.00 : 2.18;
@@ -223,7 +213,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
     group.add(caseGrp);
   }
 
-  // Upper brass arched mantel mirror + leaning brass library ladder (solid back wall only!)
   if (!isWindowWall) {
     const mirror = new THREE.Group();
     mirror.position.set(0, mantelH + 0.64, -0.34);
@@ -235,7 +224,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
     mirror.add(mRim, mGlass);
     group.add(mirror);
 
-    // Slender leaning brass library ladder on the right bookcase
     const ladder = new THREE.Group();
     ladder.position.set(0.84, 0, 0.14);
     ladder.rotation.x = -0.14;
@@ -253,7 +241,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
     group.add(ladder);
   }
 
-  // Braided knit reading pouf in the chairSlot instead of an office chair!
   const pouf = new THREE.Group();
   pouf.position.set(...chairSlot.pos);
   const poufMat = createKnitMaterial(accent.primaryFabric, accent.blanketSheen, [8, 3]);
@@ -330,9 +317,6 @@ export function buildHearthLibraryZone(parent, deskSlot, chairSlot, config) {
   };
 }
 
-// ============================================================================
-// Zone 3: Pour-Over Coffee & Matcha Tea Bar Counter
-// ============================================================================
 export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
   const { dna, serialNo, handle, daysTogether, starLit } = config;
   const theme = THEME_PRESETS[dna.theme] || THEME_PRESETS.cream_studio;
@@ -352,14 +336,12 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
     color: '#f2f8ff', roughness: 0.08, clearcoat: 1.0, transparent: true, opacity: 0.44, depthWrite: false,
   });
 
-  // Craftsman slatted timber bar counter (h = 0.92)
   const barH = 0.92;
   const body = new THREE.Mesh(new RoundedBoxGeometry(2.02, barH - 0.07, 0.78, 3, 0.015), darkWood);
   body.position.set(0, (barH - 0.07) / 2, -0.02);
   body.castShadow = true; body.receiveShadow = true;
   group.add(body);
 
-  // Decorative vertical oak slats along the front apron
   for (let i = -11; i <= 11; i++) {
     const slat = new THREE.Mesh(new THREE.BoxGeometry(0.048, barH - 0.14, 0.024), midWood);
     slat.position.set(i * 0.084, (barH - 0.07) / 2, 0.38);
@@ -370,7 +352,6 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
   top.castShadow = true; top.receiveShadow = true;
   group.add(top);
 
-  // Subtle warm under-counter glow strip
   const underLedMat = new THREE.MeshStandardMaterial({
     color: '#fff2cc', emissive: new THREE.Color('#ffad48'), emissiveIntensity: 1.8, toneMapped: false,
   });
@@ -378,7 +359,6 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
   underLed.position.set(0, barH - 0.082, 0.40);
   group.add(underLed);
 
-  // Brass gooseneck pour-over kettle + rising steam
   const kettle = new THREE.Group();
   kettle.position.set(-0.62, barH, 0.02);
   const kBody = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.105, 0.16, 20), brassMat);
@@ -410,7 +390,6 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
     steamMats.push(sm);
   }
 
-  // Wooden pour-over V60 dripper stand + glass carafe filled with amber coffee
   const drip = new THREE.Group();
   drip.position.set(-0.24, barH, 0.02);
   const dBase = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.022, 0.18, 2, 0.005), darkWood);
@@ -431,7 +410,6 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
   drip.add(dBase, dPost, dRing, cone, carafe, coffee);
   group.add(drip);
 
-  // Japanese Ceramic Matcha Bowl (chawan) + Bamboo Whisk (chasen) on wood tray
   const teaTray = new THREE.Group();
   teaTray.position.set(0.20, barH, 0.08);
   const tray = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.02, 0.30, 2, 0.005), darkWood);
@@ -454,7 +432,6 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
   teaTray.add(tray, bowl, matcha, whisk);
   group.add(teaTray);
 
-  // Two-tier bakery pastry stand with wagashi mochi & croissants
   const stand = new THREE.Group();
   stand.position.set(0.72, barH, -0.02);
   const sPost = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.26, 10), brassMat);
@@ -483,13 +460,11 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
   stand.add(topCrois);
   group.add(stand);
 
-  // Wooden flip calendar on left corner
   const cal = buildMiniFlipCalendar(daysTogether, darkWood, brassMat);
   cal.position.set(-0.88, barH, -0.22);
   cal.rotation.y = 0.35;
   group.add(cal);
 
-  // Warm café counter lamp & hanging chalkboard menu (chalkboard on solid back wall only!)
   const barPoolMat = createSoftGlowMaterial('#ffb24c', 0.34);
   const barPool = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.85), barPoolMat);
   barPool.rotation.x = -Math.PI / 2;
@@ -513,7 +488,6 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
     group.add(board);
   }
 
-  // Craftsman wooden café barstool in chairSlot
   const stool = new THREE.Group();
   stool.position.set(...chairSlot.pos);
   const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.21, 0.048, 22), midWood);
@@ -555,9 +529,6 @@ export function buildTeaCoffeeBarZone(parent, deskSlot, chairSlot, config) {
   };
 }
 
-// ============================================================================
-// Zone 4: Artist Easel & Lo-Fi Music Atelier Corner
-// ============================================================================
 export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
   const { dna, daysTogether } = config;
   const theme = THEME_PRESETS[dna.theme] || THEME_PRESETS.cream_studio;
@@ -572,7 +543,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
   const darkWood = createWoodMaterial(dna.theme, { dark: true, roughness: 0.40 });
   const brassMat = new THREE.MeshStandardMaterial({ color: theme.metal.frameColor, roughness: 0.24, metalness: 0.90 });
 
-  // Left half: Sculpted Wooden Tripod Painter's Easel + Framed Theme Oil Painting!
   const easel = new THREE.Group();
   easel.position.set(-0.66, 0, 0.04);
   easel.rotation.y = 0.28;
@@ -595,7 +565,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
   ledge.position.set(0, 0.62, 0.13);
   easel.add(ledge);
 
-  // Framed oil canvas resting on the easel
   const canvasHolder = new THREE.Group();
   canvasHolder.position.set(0, 0.96, 0.09);
   canvasHolder.rotation.x = -0.10;
@@ -609,7 +578,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
   canvasHolder.add(cFrame, cPaint);
   easel.add(canvasHolder);
 
-  // Artist paint palette & brush jar resting on the easel ledge
   const pal = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.012, 16), midWood);
   pal.scale.set(1.25, 1, 0.85);
   pal.position.set(-0.20, 0.65, 0.14);
@@ -625,7 +593,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
     easel.add(dot);
   });
 
-  // Right half: Mid-century Wooden Studio Upright Electric Piano + Sheet Music + Warm Lamp!
   const piano = new THREE.Group();
   piano.position.set(0.36, 0, -0.06);
   group.add(piano);
@@ -635,7 +602,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
   pBody.castShadow = true; pBody.receiveShadow = true;
   piano.add(pBody);
 
-  // 4 Tapered mid-century legs with brass ferrules
   for (const [lx, lz] of [[-0.48, -0.17], [0.48, -0.17], [-0.48, 0.17], [0.48, 0.17]]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.016, 0.70, 10), midWood);
     leg.position.set(lx, 0.35, lz);
@@ -645,7 +611,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
     piano.add(leg, cap);
   }
 
-  // White & black piano keys
   const whiteMat = new THREE.MeshStandardMaterial({ color: '#faf6ec', roughness: 0.28 });
   const blackMat = new THREE.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.35 });
   const keyBed = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.032, 0.17), whiteMat);
@@ -658,7 +623,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
     piano.add(bk);
   }
 
-  // Sheet music stand + pages + brass studio clip lamp
   const musicPage = new THREE.Mesh(
     new RoundedBoxGeometry(0.42, 0.28, 0.012, 2, 0.003),
     new THREE.MeshStandardMaterial({ color: '#f7f0e2', roughness: 0.86 }),
@@ -684,7 +648,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
   cal.rotation.y = 0.28;
   piano.add(cal);
 
-  // Acoustic guitar resting beside the piano on right edge
   const guitar = new THREE.Group();
   guitar.position.set(0.96, 0.02, -0.04);
   guitar.rotation.set(-0.18, -0.45, 0.06);
@@ -706,7 +669,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
   studioPool.position.set(0.32, 0.895, 0.02);
   group.add(studioPool);
 
-  // Round swivel wooden artist/piano stool in chairSlot
   const stool = new THREE.Group();
   stool.position.set(...chairSlot.pos);
   const cushion = new THREE.Mesh(
@@ -744,7 +706,6 @@ export function buildAtelierMusicZone(parent, deskSlot, chairSlot, config) {
       studioPoolMat.opacity = 0.32 * s;
     },
     animate() {
-      // Static artisan studio craft
     },
   };
 }

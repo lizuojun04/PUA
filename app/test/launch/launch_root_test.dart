@@ -1,6 +1,3 @@
-// 启动画面 at the app root: RootGate says "ready" the frame its first page is up (no waiting
-// for the engine), and the layer over the app comes and goes without the page under it losing
-// its state.
 
 import 'package:dsh_app/app.dart';
 import 'package:dsh_app/launch/launch_state.dart';
@@ -42,7 +39,6 @@ class _CounterState extends State<_Counter> {
   );
 }
 
-/// Builds the app root again a moment later, as a provider changing does.
 Future<void> _rebuildRoot(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 100));
   tester.element(find.byType(DshApp)).markNeedsBuild();
@@ -79,14 +75,10 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(channel.marks, contains('ready'));
-    // The engine was asked to start, and nobody waited for it.
     expect(runtime.starts, ['start']);
     await tester.pump(const Duration(seconds: 1));
   });
 
-  // Riverpod stops a consumer under a TickerMode that is off from hearing its providers: the app
-  // under the launch screen was under one (#2286), so RootGate never saw the engine's state arrive,
-  // never said it was ready, and the launch screen waited for a tap after the whale.
   testWidgets('RootGate under the launch screen: the state it waits for comes mid-motion, the layer goes', (
     tester,
   ) async {
@@ -250,7 +242,6 @@ void main() {
     expect(LaunchController.active.value, isNull);
   });
 
-  // iOS: `coldEngine` is true whenever the engine is bundled, and on a first run nothing starts it.
   testWidgets('a cold start with no engine coming: the layer still goes', (tester) async {
     usePhone(tester);
     final c = LaunchController(
@@ -266,7 +257,6 @@ void main() {
     );
     await tester.pump();
     c.ready();
-    // Providers settling at launch build the root again, mid-motion.
     await _rebuildRoot(tester);
     await _rebuildRoot(tester);
     for (var t = 0; t < WhaleMotion.total.inMilliseconds + 700; t += 20) {
@@ -275,8 +265,6 @@ void main() {
     expect(LaunchController.active.value, isNull);
   });
 
-  // MaterialApp builds Theme for AnimationStyle.noAnimation and AnimatedTheme for anything else:
-  // what the app's builder holds has to survive that swap, as the navigator does.
   testWidgets('the theme cross-fade coming on or off keeps the layers over the navigator', (tester) async {
     usePhone(tester);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -287,7 +275,6 @@ void main() {
       ),
     );
     final first = tester.state(find.byType(ThemeRevealHost));
-    // Long enough for the stored appearance to arrive and the cross-fade to come on.
     for (var i = 0; i < 10; i++) {
       await _rebuildRoot(tester);
     }
@@ -311,8 +298,6 @@ void main() {
     await tester.pump();
     expect(find.byType(LaunchOverlay), findsOneWidget);
     expect(c.phase, LaunchPhase.playing);
-    // The page is there but not painted under it. A tap skips the launch screen, and doesn't
-    // reach the page.
     expect(find.text('taps 0'), findsNothing);
     expect(find.text('taps 0', skipOffstage: false), findsOneWidget);
     await tester.tap(find.byKey(LaunchOverlay.skipKey));

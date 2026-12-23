@@ -10,8 +10,6 @@ import '../../ui/theme/app_icons.dart';
 import 'desktop_layout_state.dart';
 import 'desktop_title_bar.dart';
 
-/// The same messenger covers nested navigators, dialogs and the desktop
-/// title bar. Mobile keeps Flutter's standard scaffold placement.
 class DesktopNotices extends ScaffoldMessenger {
   DesktopNotices({super.key, required Widget child})
     : super(
@@ -149,7 +147,6 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A custom floating card already supplies its own surface and actions.
     if (bar.backgroundColor == Colors.transparent) return bar.content;
     final messenger = ScaffoldMessenger.of(context);
     final theme = Theme.of(context), colors = theme.colorScheme;

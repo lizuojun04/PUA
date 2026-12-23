@@ -1,6 +1,3 @@
-// What a reply inside the replay page belongs to, for the actions that would
-// otherwise look at the open chat (「分享」).
-
 import 'package:flutter/widgets.dart';
 
 import '../../share_code/conversation_share.dart';
@@ -18,7 +15,6 @@ class ReplayScope extends InheritedWidget {
   final ConversationShare share;
   final ReplayFrames frames;
 
-  /// The file's pictures by asset id.
   final Map<String, ConversationAsset> assets;
 
   static ReplayScope? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<ReplayScope>();

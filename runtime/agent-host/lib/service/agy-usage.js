@@ -11,11 +11,9 @@ export async function agyUsage(hub) {
   const env = { ...process.env, AGY_ENABLE_SHARED_SERVER: '1' };
   delete env.GEMINI_API_KEY;
   delete env.GOOGLE_GEMINI_BASE_URL;
-  // The CLI envelope includes account data and unrelated token counters.
   let result;
   try {
     const command = run(agent.executablePath, ['usage', '--json'], { env, timeout: 15000 });
-    // agy waits for EOF when its input is a pipe.
     command.child.stdin.end();
     result = JSON.parse((await command).stdout);
   } catch {

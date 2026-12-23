@@ -1,4 +1,3 @@
-// Exercise the same owner command on Android and the standalone SSH host, without DSH.
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

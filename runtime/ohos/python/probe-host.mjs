@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 
 const reject = (code, message) => { throw Object.assign(new Error(message), { code }); };
-/** Explicit desktop/device measurement seam. Not registered by product startup. */
 export function createPythonProbeHost(addon) {
   const native = createRequire(import.meta.url)(addon);
   const worker = new Worker(new URL('./probe-worker.mjs', import.meta.url), { workerData: { addon } });

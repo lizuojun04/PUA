@@ -27,7 +27,6 @@ class NativeTrialTest {
     @Test fun aMarkLeftBehindBlocksThatVersionForGoodButNotTheNext() {
         val marks = Marks()
         NativeTrial(marks, "ort-1.23.2").begin()
-        // The app died there; the next call finds the mark.
         assertTrue(NativeTrial(marks, "ort-1.23.2").blocked())
         assertTrue(NativeTrial(marks, "ort-1.23.2").blocked())
         assertFalse(NativeTrial(marks, "ort-1.27.0").blocked())

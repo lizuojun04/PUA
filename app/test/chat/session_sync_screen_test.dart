@@ -24,7 +24,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/harness.dart';
 import 'support/session_sync_host.dart';
 
-// Peripheral catalogs are unrelated to the first history snapshot.
 class _NoFormatSettings extends EngineSettingsController {
   @override
   Future<EngineSettings?> build() async => null;

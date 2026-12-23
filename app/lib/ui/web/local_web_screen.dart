@@ -25,19 +25,13 @@ import 'web_view_page.dart';
 Uri localWebUri(String baseUrl, String token) =>
     Uri.parse(baseUrl).replace(path: '/', queryParameters: {'token': token});
 
-/// The official DSH Web UI served by the local engine: the fallback for anything
-/// the native UI doesn't do yet (plugins, advanced settings…).
 class LocalWebScreen extends ConsumerWidget {
   const LocalWebScreen({super.key, this.target, this.handle, this.link, this.onSession});
 
-  /// Page to land on (a session, a panel, a settings section…).
   final DshWebTarget? target;
 
-  /// 网页模式: the page is the app's home; [handle] takes the back button's
-  /// seat (and a place in the engine page's bar while the engine is down).
   final Widget Function(double size)? handle;
 
-  /// See [WebViewPage.link] and [WebViewPage.onSession].
   final DshWebLink? link;
   final ValueChanged<String?>? onSession;
 
@@ -47,8 +41,6 @@ class LocalWebScreen extends ConsumerWidget {
     final phoneLayout = ref.watch(settingsProvider.select((s) => s.webPhoneLayout));
     if (status != null) {
       return WebViewPage(
-        // A restart issues a new token, and the layout switch applies on
-        // load: rebuild the WebView for either.
         key: ValueKey((status.token, phoneLayout)),
         url: localWebUri(status.baseUrl, status.token),
         title: context.l10n.webTitle,
@@ -79,8 +71,6 @@ class _NotRunning extends ConsumerWidget {
     final busy = phase == RuntimePhase.starting || phase == RuntimePhase.installing;
     final canStart = phase == RuntimePhase.installed || phase == RuntimePhase.error;
     final failed = phase == RuntimePhase.error;
-    // Nothing on this phone: the one way forward is installing it (or, on a
-    // build without the runtime, a remote host).
     final missing = state.status.runtimeMissing;
     final missingCopy = localMissingCopy(context.l10n, available: state.available);
     return AppPage(
@@ -91,7 +81,6 @@ class _NotRunning extends ConsumerWidget {
         GlassIconButton(
           icon: AppIcons.engine,
           tooltip: context.l10n.webEngineStatus,
-          // As the home (网页模式) it stays underneath; as a page it gives way.
           onPressed: () {
             final route = MaterialPageRoute<void>(builder: (_) => const EngineScreen());
             final navigator = Navigator.of(context);

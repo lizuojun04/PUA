@@ -276,7 +276,6 @@ class PhoneTraceTest {
                 advance(10)
                 Decision.DENY
             }
-            // Its admission overlaps the previous user's wait, but this is a different invocation.
             trace.call(tasks, caller.copy(callId = "second"), "screen", 105) {
                 trace.bind(checkNotNull(tasks.activeOwner()))
                 advance(5)

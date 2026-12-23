@@ -1,4 +1,3 @@
-// The plain Linux parent controls only its own strict OH simulation child.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';

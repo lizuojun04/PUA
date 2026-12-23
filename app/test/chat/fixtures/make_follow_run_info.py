@@ -4,7 +4,7 @@ session in DSH 0.2 follow-frame shape with realistic timing (step markers,
 timed assistant streams, an approval wait, todo writes, usage)."""
 import difflib, json, sys
 
-T0 = 1792720800000  # fixed epoch ms
+T0 = 1792720800000
 WS = "/root/workspace"
 seq = 0
 lines_out = []
@@ -154,7 +154,6 @@ E(ev(-5000, "permission/preset", {"preset": "workspace-write"}))
 E(ev(-5000, "approval/policy", {"policy": "ask"}))
 E(ev(-4990, "model/selection", {"provider": "deepseek-official", "model": "deepseek-flash", "reasoningEffort": "high"}))
 E(ev(-10, "session/title", {"title": "修复登录重复提交", "source": {"kind": "provider"}}))
-# ---- turn 1
 E(ev(0, "turn/start", {"turn": 1}))
 E(ev(2, "user/message", {"id": "u-1", "role": "user", "content": [{"type": "text", "text": "登录按钮连点会重复提交,帮我修一下,顺便补个测试。"}], "source": {"kind": "user", "rpcId": "rpc-1"}}))
 E(ev(60, "step/start", {"turn": 1, "step": 1}))
@@ -209,7 +208,6 @@ E(message(82890, 1, 5, "m-1-5", reply, "可以总结了。", [], usage(612, 1689
 E(ev(82895, "step/end", {"turn": 1, "step": 5}))
 E(ev(82900, "turn/end", {"turn": 1, "reason": {"kind": "completed"}}))
 turn1_end = seq
-# ---- turn 2 (still running)
 B = 140000
 E(ev(B, "turn/start", {"turn": 2}))
 E(ev(B + 2, "user/message", {"id": "u-2", "role": "user", "content": [{"type": "text", "text": "README 里的运行说明也更新一下,写上要先 flutter pub get。"}], "source": {"kind": "user", "rpcId": "rpc-2"}}))

@@ -13,7 +13,6 @@ List<SessionLogEvent> _events() => [
     if (parseFollowFrame('s', frame) case final SessionLogEvent event) event,
 ];
 
-/// Unary calls only, scripted per endpoint.
 class _BytesCarrier extends DshCarrier {
   _BytesCarrier(this.handlers, {this.allowed});
 
@@ -101,7 +100,6 @@ void main() {
       expect(transcript.header?.cwd, '/root/workspace');
       final byTurn = presentedByTurn(transcript.events);
       expect(byTurn[1], hasLength(3));
-      // The present call itself is an ordinary tool row.
       final present = transcript.items.whereType<ToolChatItem>().where((t) => t.name == 'present');
       expect(present, hasLength(3));
       expect(present.first.status, ToolStatus.succeeded);
@@ -288,12 +286,12 @@ void main() {
       final bytes = Uint8List.fromList(List.generate(fileWindowBytes + 7, (i) => (i * 7) % 256));
       final carrier = _BytesCarrier(
         {
-          'officeToPdf/render': (_) => {
+          'officeKit/render': (_) => {
             'data': base64Encode(bytes),
             'missingFonts': ['Calibri', '思源宋体'],
           },
         },
-        allowed: {'officeToPdf/render'},
+        allowed: {'officeKit/render'},
       );
       final client = DshClient.withCarrier(carrier);
       addTearDown(client.close);
@@ -301,7 +299,7 @@ void main() {
       final rendered = await client.renderOfficePdf('s', 'deck.pptx');
       expect(rendered.pdf, bytes);
       expect(rendered.missingFonts, ['Calibri', '思源宋体']);
-      expect(carrier.calls.map((call) => call.$1), ['officeToPdf/render']);
+      expect(carrier.calls.map((call) => call.$1), ['officeKit/render']);
       expect(carrier.calls.single.$2, {'workspaceFileScopeId': 's', 'path': 'deck.pptx', 'priority': 'foreground'});
     });
 
@@ -328,7 +326,7 @@ void main() {
         } else {
           final Uint8List bytes;
           final Map<String, Object?> value;
-          if (endpoint == 'officeKit/render' || endpoint == 'officeToPdf/render') {
+          if (endpoint == 'officeKit/render') {
             bytes = Uint8List.fromList(utf8.encode('%PDF-1.7 fake'));
             value = {
               ...stat,
@@ -345,7 +343,6 @@ void main() {
             bytes = content.sublist(offset, end);
             value = {...stat, 'offset': offset, 'eof': end >= content.length, 'data': null};
           }
-          // The Host's Connection answer: undici's FormData encoding.
           const boundary = '----formdata-undici-0123456789';
           final metadata = jsonEncode({
             'type': 'server-response',

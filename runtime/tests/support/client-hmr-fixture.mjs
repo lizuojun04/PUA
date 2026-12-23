@@ -1,4 +1,3 @@
-// Real 0.3 registry, pluginEvents service and files; only the poll clock is controlled.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';

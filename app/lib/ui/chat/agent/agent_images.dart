@@ -11,7 +11,6 @@ import '../../theme/theme.dart';
 import '../dsh_ui/dsh_ui_blocks.dart' show ViewerPicture;
 import '../media/media_viewer.dart' show openPictureViewer;
 
-/// An agent image's bytes, fetched from the Host's bridge once per session.
 final agentImageProvider = FutureProvider.autoDispose.family<Uint8List?, (String, String)>((ref, key) async {
   final bytes = await ref.read(agentChatProvider.notifier).image(key.$2);
   if (bytes == null) return null;
@@ -19,7 +18,6 @@ final agentImageProvider = FutureProvider.autoDispose.family<Uint8List?, (String
   return Uint8List.fromList(bytes);
 });
 
-/// A row of an agent message's pictures; a tap opens the app's viewer.
 class AgentImageStrip extends ConsumerWidget {
   const AgentImageStrip({super.key, required this.images});
 

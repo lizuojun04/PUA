@@ -69,9 +69,6 @@ auth_path = args.dsh_prefix.resolve() / 'node_modules/@deepseek-ai/dsh-client-co
 auth_source = auth_path.read_text()
 assert 'from "./' not in auth_source and "from './" not in auth_source
 (output / 'actual-browser-auth.mjs').write_text(auth_source + '\nexport { BrowserAuth };\n')
-# The production guest protocol inherits scrubbed parent environment values.
-# Research wire logs must therefore originate from an explicit non-secret
-# environment, never a filtered copy of the coordinator's environment.
 child_home, child_tmp = output / 'child-home', output / 'child-tmp'
 for directory in [child_home, child_tmp]:
     directory.mkdir(mode=0o700)
@@ -165,7 +162,6 @@ compare = output / 'compare'
 compare.mkdir()
 program = "import {readFile,writeFile} from 'node:fs/promises';import {compareWitnessResults} from './guest-witness.mjs';const [a,b,c]=process.argv.slice(1);const value=compareWitnessResults(JSON.parse(await readFile(a)),JSON.parse(await readFile(b)));await writeFile(c,JSON.stringify(value,null,2)+'\\n');"
 argv = [node, '--input-type=module', '-e', program, output / 'write/WITNESS.json', output / 'read/WITNESS.json', output / 'WITNESS-COMPARISON.json']
-# Resolve the comparison helper relative to this fixed output, not the repo.
 prior = Path.cwd()
 try:
     os.chdir(output)

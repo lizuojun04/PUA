@@ -1,8 +1,3 @@
-// 「论坛」, the forum's home (a list page): 最新 / 热门 / the categories as capsules,
-// topics below, pull to refresh, more as you scroll. Signed out it reads public
-// categories; signing in (account button) adds posting, replies, likes and
-// notifications.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -44,7 +39,6 @@ class _ForumHomePageState extends ConsumerState<ForumHomePage> {
   @override
   void initState() {
     super.initState();
-    // Fresh unread count for the bell.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(forumAuthProvider.notifier).refreshUser());
     });
@@ -217,8 +211,6 @@ class _ForumHomePageState extends ConsumerState<ForumHomePage> {
   }
 }
 
-/// The account key in the bar: the user's avatar in a 44 glass circle
-/// (signed in), a person glyph otherwise.
 class _AccountButton extends StatelessWidget {
   const _AccountButton({required this.auth});
 
@@ -257,7 +249,6 @@ class _AccountButton extends StatelessWidget {
   }
 }
 
-/// 「搜索话题和帖子」: a capsule that opens search (the plugin market's look).
 class _SearchEntry extends StatelessWidget {
   const _SearchEntry({required this.onTap});
 
@@ -300,7 +291,6 @@ class _SearchEntry extends StatelessWidget {
   }
 }
 
-/// The count on the bell: a small red capsule.
 class _UnreadBadge extends StatelessWidget {
   const _UnreadBadge({required this.count});
 
@@ -324,7 +314,6 @@ class _UnreadBadge extends StatelessWidget {
   }
 }
 
-/// 「发帖」: the page's one primary control, floating bottom-right.
 class ForumComposeButton extends StatelessWidget {
   const ForumComposeButton({super.key, required this.onPressed});
 

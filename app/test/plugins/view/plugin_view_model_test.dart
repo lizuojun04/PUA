@@ -1,6 +1,3 @@
-// Parser, bindings and limits of plugin views
-// (docs/design/native-plugins-views.md §2–§6).
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -193,7 +190,6 @@ void main() {
       expect(resolvePluginBinding(bind('window.x'), data), isNull);
       expect(resolvePluginBinding(bind('data..a'), data), isNull);
       expect(resolvePluginBinding(bind('data.${List.filled(17, 'x').join('.')}'), data), isNull);
-      // Not a binding: two keys, or a non-string path.
       final two = {r'$': 'data.n', 'x': 1};
       expect(resolvePluginBinding(two, data), same(two));
       expect(resolvePluginBinding({r'$': 3}, data), {r'$': 3});
@@ -298,7 +294,6 @@ void main() {
         expect(view.root, isA<DshUiEmpty>(), reason: '$node');
         expect(view.issues, isEmpty, reason: '$node');
       }
-      // Table columns are not data: none at all is an error.
       expect(
         invalid({
           'type': 'table',
@@ -452,12 +447,10 @@ void main() {
 
     test('too big, bad bytes, pixel bombs', () {
       final huge = 'data:image/png;base64,${'A' * 70000}';
-      // The view itself is capped (32 KiB), so a big image arrives as data.
       final viaData = parsed({'type': 'image', 'src': bind('data.src')}, data: {'src': huge});
       expect(only<DshUiImage>(viaData).source, isNull);
       expect(viaData.issues.single.message, contains('65536'));
       expect(only<DshUiImage>(parsed({'type': 'image', 'src': 'data:image/png;base64,!!!'})).source, isNull);
-      // A valid PNG header claiming 20000 × 20000.
       final bomb = Uint8List.fromList([...duskBytes]);
       bomb.buffer.asByteData().setUint32(16, 20000);
       bomb.buffer.asByteData().setUint32(20, 20000);
@@ -471,8 +464,8 @@ void main() {
       final gif = Uint8List.fromList([...'GIF89a'.codeUnits, 0x40, 0x01, 0xF0, 0x00, 0, 0, 0]);
       expect(dshUiImageSize(gif), (320, 240));
       final jpeg = Uint8List.fromList([
-        0xFF, 0xD8, // SOI
-        0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, // APP0, length 4
+        0xFF, 0xD8,
+        0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00,
         0xFF,
         0xC0,
         0x00,
@@ -482,7 +475,7 @@ void main() {
         0xE0,
         0x02,
         0x80,
-        0x03, // SOF0 480 × 640
+        0x03,
         0, 0, 0, 0, 0, 0, 0, 0, 0,
       ]);
       expect(dshUiImageSize(jpeg), (640, 480));
@@ -497,7 +490,6 @@ void main() {
         ..setAll(0, 'RIFF'.codeUnits)
         ..setAll(8, 'WEBPVP8L'.codeUnits)
         ..[20] = 0x2F;
-      // width-1 = 63, height-1 = 31: bits = 63 | 31 << 14.
       final bits = 63 | (31 << 14);
       webpL
         ..[21] = bits & 0xFF

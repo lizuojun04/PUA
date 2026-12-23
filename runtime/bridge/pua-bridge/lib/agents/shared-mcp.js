@@ -1,12 +1,8 @@
-// A separate, untrusted stdio endpoint for each granted server. The backend
-// sees neither the upstream command nor its environment and HTTP credentials.
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const { url, token } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const name = process.argv[3];
-// Some agents block session/new on every tools/list. Keep the server
-// addressable by name without booting its package during the handshake.
 const managed = process.argv[4] === '--lazy';
 let catalog;
 const discovery = [
@@ -32,7 +28,6 @@ async function forward(id, method, params) {
       return;
     }
     if (method === 'tools/catalog') {
-      // Keep the same tool names for this client even after first discovery.
       catalog ??= body.tools.length ? body.tools : discovery;
       send({ id, result: { tools: catalog } });
       return;

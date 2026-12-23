@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.shell
 
-/** Runtime implementation details must not leak into the user's final sh environment. */
 internal fun shellEnvironment(inherited: Map<String, String> = System.getenv()): Map<String, String> = buildMap {
     put("PATH", "/system/bin:/system/xbin:/vendor/bin")
     put("HOME", "/data/local/tmp")
@@ -14,7 +13,6 @@ internal fun shellEnvironment(inherited: Map<String, String> = System.getenv()):
     }
 }
 
-/** app_process needs the platform boot paths to avoid trying to rebuild protected dalvik caches. */
 internal fun shellHelperEnvironment(
     classpath: String,
     inherited: Map<String, String> = System.getenv(),

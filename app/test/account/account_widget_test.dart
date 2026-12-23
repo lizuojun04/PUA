@@ -1,6 +1,3 @@
-// Onboarding choice, signing-in state and account page, driven through the UI
-// with the real controller against an in-memory Host.
-
 import 'package:dsh_app/state/account_state.dart';
 import 'package:dsh_app/state/onboarding_state.dart';
 import 'package:dsh_app/ui/account/account_page.dart';

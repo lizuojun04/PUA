@@ -15,7 +15,6 @@ export function apply(ctx) {
       path: '/pua/v1/runtime-capabilities',
       auth: 'required',
       handler(req, res) {
-        // WebServer admits the authenticated Peer before this read-only handler.
         const status = req.method === 'GET' ? 200 : 405;
         const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
           'content-type': status === 200 ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8' };
@@ -25,9 +24,6 @@ export function apply(ctx) {
           res.end(req.method === 'HEAD' ? undefined : `${STATUS_CODES[status]}\n`);
           return;
         }
-        // Read on every request. No discovery, syscall trial, or persistence is
-        // performed here. A missing service stays unknown rather than being
-        // inferred from a package or the App's platform.
         const body = runtimeCapabilities(webCtx, bootId);
         res.writeHead(200, headers);
         res.end(JSON.stringify(body));

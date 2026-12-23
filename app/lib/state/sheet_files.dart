@@ -1,29 +1,19 @@
-// Reading CSV / TSV text and XLSX workbooks into plain string grids for the
-// phone's table preview. The official preview parses them in the browser too
-// (PapaParse, ExcelJS) instead of asking the Host's Office converter; this
-// keeps to what a table preview needs — saved values, shared / inline / rich
-// strings, number and date formats, sheet names — and no package beyond
-// `dart:io`'s inflater.
-
 import 'dart:convert';
 import 'dart:io' show ZLibDecoder;
 import 'dart:typed_data';
 
-/// One sheet: [rows] of cell text, ragged rows padded to [columns].
 class SheetGrid {
   const SheetGrid({required this.name, required this.rows, this.truncated = false});
 
   final String name;
   final List<List<String>> rows;
 
-  /// Rows past the preview's limit were left out.
   final bool truncated;
 
   int get columns => rows.fold(0, (widest, row) => row.length > widest ? row.length : widest);
   bool get isEmpty => rows.every((row) => row.every((cell) => cell.isEmpty));
 }
 
-/// Why a sheet could not be read.
 class SheetFormatException implements Exception {
   const SheetFormatException(this.message);
   final String message;
@@ -32,9 +22,7 @@ class SheetFormatException implements Exception {
   String toString() => 'SheetFormatException: $message';
 }
 
-// ── CSV / TSV ───────────────────────────────────────────────────────────────
 
-/// Text of a delimited file: UTF-8 (BOM dropped) or BOM-marked UTF-16.
 String decodeTableText(Uint8List bytes) {
   if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return _utf16(bytes.sublist(2), little: true);
   if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) return _utf16(bytes.sublist(2), little: false);
@@ -50,10 +38,6 @@ String _utf16(Uint8List bytes, {required bool little}) {
   return String.fromCharCodes(units);
 }
 
-/// RFC 4180 rows: quoted fields may hold the delimiter, `""` and line
-/// breaks; rows may differ in length; values stay literal strings. A quote
-/// left open is a [SheetFormatException] unless [partial] (the text was cut
-/// at a byte limit: the unfinished last row is dropped instead).
 SheetGrid parseDelimited(String text, {String delimiter = ',', int maxRows = 5000, bool partial = false}) {
   final rows = <List<String>>[];
   var row = <String>[];
@@ -123,10 +107,8 @@ SheetGrid parseDelimited(String text, {String delimiter = ',', int maxRows = 500
   if (!truncated) {
     if (quoted) {
       if (!partial) throw const SheetFormatException('unterminated quoted field');
-      // Cut inside a quoted field: the half row goes.
     } else if (field.isNotEmpty || row.isNotEmpty || fieldStarted) {
       if (partial) {
-        // The last line may be cut short; keep only whole rows.
       } else {
         endRow();
       }
@@ -135,11 +117,7 @@ SheetGrid parseDelimited(String text, {String delimiter = ',', int maxRows = 500
   return SheetGrid(name: '', rows: rows, truncated: truncated || partial);
 }
 
-// ── XLSX ────────────────────────────────────────────────────────────────────
 
-/// Reads an XLSX workbook's visible sheets (saved values, not recalculated).
-/// [maxCells] bounds the returned rectangles, including empty cells, across
-/// the whole workbook; [maxRows] bounds each sheet.
 List<SheetGrid> parseXlsx(Uint8List bytes, {int maxCells = 250000, int maxRows = 5000}) {
   final zip = _Zip(bytes);
   String? part(String name) {
@@ -303,7 +281,6 @@ SheetGrid _sheet(
     for (final c in cells[r]?.keys ?? const <int>[]) {
       if (c > widest) widest = c;
     }
-    // A row that would overflow the budget ends the sheet without widening it.
     if ((r + 1) * (widest + 1) > maxCells) {
       truncated = true;
       break;
@@ -350,16 +327,11 @@ String _cellText(
   return formatSheetNumber(number, styles.formatOf(style), date1904: date1904);
 }
 
-// ST_Xstring belongs to each text element. Decode once before joining rich
-// runs: _x005F_x0041_ is literal _x0041_, not A; separate runs must not create
-// a new escape by concatenation. XML attributes/entities are unchanged.
 String _xstring(String value) => value.replaceAllMapped(
   RegExp(r'_x([0-9a-fA-F]{4})_'),
   (match) => String.fromCharCode(int.parse(match.group(1)!, radix: 16)),
 );
 
-/// A saved number as its cell's number format shows it (the common cases:
-/// dates and times, percentages, fixed decimals, thousands separators).
 String formatSheetNumber(double value, String? format, {bool date1904 = false}) {
   final code = format ?? 'General';
   final kind = _formatKind(code);
@@ -433,7 +405,6 @@ String _fixed(double value, int decimals, {required bool grouped}) {
   return '${negative ? '-' : ''}$out$rest';
 }
 
-/// Excel's General: integers plainly, others to 10 significant digits.
 String _general(double value) {
   if (value == value.roundToDouble() && value.abs() < 1e15) return value.toInt().toString();
   var text = value.toStringAsPrecision(10);
@@ -442,7 +413,6 @@ String _general(double value) {
   return text;
 }
 
-/// `B12` → 1 (zero-based column).
 int? _column(String? ref) {
   if (ref == null) return null;
   var col = 0;
@@ -455,15 +425,12 @@ int? _column(String? ref) {
   return any ? col - 1 : null;
 }
 
-/// `B12` → 11 (zero-based row).
 int? _rowOf(String ref) {
   final digits = RegExp(r'\d+').firstMatch(ref)?.group(0);
   final n = digits == null ? null : int.tryParse(digits);
   return n == null ? null : n - 1;
 }
 
-/// Shared strings: each `<si>`'s text (rich runs joined, phonetic hints
-/// left out).
 List<String> _sharedStrings(String? xml) {
   if (xml == null) return const [];
   final out = <String>[];
@@ -501,7 +468,6 @@ List<String> _sharedStrings(String? xml) {
   return out;
 }
 
-/// Number formats by cell style index.
 class _Styles {
   _Styles(this._formats);
 
@@ -568,7 +534,6 @@ class _Rel {
   final String target;
 }
 
-/// A `.rels` part: id → (type, target resolved against [base]).
 Map<String, _Rel> _relationships(String? xml, String base) {
   if (xml == null) return const {};
   final out = <String, _Rel>{};
@@ -595,7 +560,6 @@ String _resolve(String base, String target) {
   return parts.join('/');
 }
 
-// ── Minimal XML tokens ──────────────────────────────────────────────────────
 
 sealed class _Token {
   const _Token();
@@ -604,7 +568,6 @@ sealed class _Token {
 class _Tag extends _Token {
   const _Tag(this.name, this.attrs, {this.closing = false, this.selfClosing = false});
 
-  /// Local name (namespace prefix dropped).
   final String name;
   final Map<String, String> attrs;
   final bool closing;
@@ -616,8 +579,6 @@ class _Text extends _Token {
   final String text;
 }
 
-/// Just enough XML for OOXML parts: elements, attributes, text, entities,
-/// CDATA; comments, declarations and processing instructions skipped.
 class _Xml {
   _Xml(this.source);
 
@@ -659,7 +620,6 @@ class _Xml {
     }
   }
 
-  /// The `>` closing the tag at [start], skipping quoted attribute values.
   static int _tagEnd(String s, int start) {
     String? quote;
     for (var i = start + 1; i < s.length; i++) {
@@ -718,7 +678,6 @@ class _Xml {
   }
 }
 
-// ── ZIP (stored and deflated entries, no ZIP64) ─────────────────────────────
 
 class _Zip {
   _Zip(this.bytes) {
@@ -754,7 +713,6 @@ class _Zip {
   final Uint8List bytes;
   final Map<String, ({int method, int compressed, int size, int local})> _entries = {};
 
-  /// Entry [name] (case-insensitive, no leading `/`); null when missing.
   Uint8List? read(String name) {
     final entry = _entries[(name.startsWith('/') ? name.substring(1) : name).toLowerCase()];
     if (entry == null) return null;

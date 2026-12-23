@@ -1,10 +1,3 @@
-// Her voice. Off until the person turns it on (Pro C205/C309: first silent).
-// The source is theirs to pick (companion_voice_source.dart): the phone's own
-// text-to-speech, or an external speech API whose audio the app fetches
-// sentence by sentence and plays in order. Both play through the native side
-// (android CompanionVoicePlugin.kt, channel `dsh/companion_voice`); the app
-// keeps no audio once a sentence has played.
-
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -28,7 +21,6 @@ enum CompanionVoiceEventType {
   stopped,
   error,
 
-  /// The external voice failed for this sentence; the phone's own reads it.
   fallback,
 }
 
@@ -38,16 +30,12 @@ class CompanionVoiceEvent {
   final CompanionVoiceEventType type;
   final String id;
 
-  /// For [CompanionVoiceEventType.range]: the characters being spoken now.
   final int? start;
   final int? end;
 
-  /// For [CompanionVoiceEventType.start] of fetched WAV audio: how open her
-  /// mouth should be every 40 ms (companionLoudness).
   final List<double>? loudness;
 }
 
-/// The native side, as it is.
 class CompanionVoice {
   CompanionVoice([MethodChannel? channel]) : _channel = channel ?? const MethodChannel('dsh/companion_voice') {
     _channel.setMethodCallHandler(_heard);
@@ -56,7 +44,6 @@ class CompanionVoice {
   final MethodChannel _channel;
   final _events = StreamController<CompanionVoiceEvent>.broadcast();
 
-  /// Her pitch and pace in the phone's own voice: a little higher than its default.
   static const pitch = 1.12;
   static const rate = 1.0;
 
@@ -74,7 +61,6 @@ class CompanionVoice {
     );
   }
 
-  /// Whether the phone's engine can speak [language] (starting it the first time).
   Future<bool> ready({String language = 'zh-CN'}) async {
     try {
       return await _channel.invokeMethod<bool>('ready', {'language': language}) ?? false;
@@ -83,7 +69,6 @@ class CompanionVoice {
     }
   }
 
-  /// Queues [text] under [id] in the phone's voice, or replaces what it is saying with [flush].
   Future<bool> speak(String id, String text, {bool flush = false, bool ohosCall = false}) async {
     try {
       return await _channel.invokeMethod<bool>('speak', {
@@ -100,7 +85,6 @@ class CompanionVoice {
     }
   }
 
-  /// Plays one fetched sentence from [path] under [id].
   Future<bool> play(String id, String path) async {
     try {
       return await _channel.invokeMethod<bool>('play', {'id': id, 'path': path}) ?? false;
@@ -112,9 +96,7 @@ class CompanionVoice {
   Future<void> stop() async {
     try {
       await _channel.invokeMethod<void>('stop');
-    } on Object {
-      // Nothing was speaking, or there is no engine.
-    }
+    } on Object catch (_) {}
   }
 
   void dispose() => unawaited(_events.close());
@@ -126,7 +108,6 @@ final companionVoiceProvider = Provider<CompanionVoice>((ref) {
   return voice;
 });
 
-/// Where fetched requests go out, and where their audio waits to be played; tests answer both.
 final companionVoiceClientProvider = Provider<http.Client Function()>((ref) => http.Client.new);
 final companionVoiceFolderProvider = Provider<Future<Directory> Function()>((ref) => getTemporaryDirectory);
 
@@ -139,8 +120,6 @@ class _Line {
   final Future<CompanionVoiceAudio?> audio;
 }
 
-// A configured HTTP voice can answer with a second URL. A late response from
-// a closed transport must not start a new request for an abandoned sentence.
 class _VoiceDownload extends http.BaseClient {
   _VoiceDownload(this.client);
 
@@ -167,10 +146,6 @@ class _VoiceDownload extends http.BaseClient {
   }
 }
 
-/// Her lines, in whichever voice is chosen, in order. External sentences are
-/// fetched as soon as they are queued, so the next is ready while one plays; a
-/// sentence that can't be fetched or played is read in the phone's own voice
-/// when it has one. Events carry the loudness of fetched WAV audio for her mouth.
 class CompanionSpeaker {
   CompanionSpeaker(
     this._voice,
@@ -188,13 +163,9 @@ class CompanionSpeaker {
   final http.Client Function() _client;
   final Future<Directory> Function() _folder;
 
-  /// Who pays for DeepSeek's voice, asked per sentence (an account may sign in or out).
   final DeepSeekSpeechResolver? _deepseek;
-  // OH's system TTS needs communication usage for call audio. Android's
-  // native payload remains unchanged; this optional route is only wired on OH.
   final bool Function()? _ohosCall;
   final Object? Function()? _ohosOutput;
-  // OH's ordinary companion uses system TTS; fetched files have no player.
   final bool _ohos;
   late final StreamSubscription<CompanionVoiceEvent> _native;
   final _events = StreamController<CompanionVoiceEvent>.broadcast();
@@ -204,9 +175,7 @@ class CompanionSpeaker {
   bool _phoneReady = false;
   Future<void> _phoneLines = Future.value();
   int _generation = 0;
-  // The room and shared voice settings use the same native player and cache.
   static int _previews = 0;
-  // Private native receipts distinguish the parts of a single failed external line.
   static const _fallbackPrefix = 'companion-fallback-';
   static int _fallbackSerial = 0;
   void Function(CompanionVoiceEvent)? _fallbackReceipt;
@@ -218,21 +187,16 @@ class CompanionSpeaker {
   final _files = <String, File>{};
   var _cut = Completer<void>();
 
-  /// Why the last fetched sentence failed, for the settings page.
   String? lastError;
 
   Stream<CompanionVoiceEvent> get events => _events.stream;
-  /// A preview or another caller can stop a sentence before native playback knows its ID.
   Stream<void> get stops => _stops.stream;
 
-  /// The settings to speak with from now on; a different source cuts what is under way.
   set settings(CompanionVoiceSettings next) {
     if (next.source != _settings.source) stop();
     _settings = next;
   }
 
-  /// Whether [next] can speak now: the engine for the phone's voice; for an
-  /// external one, that it is filled in (and the phone's voice warms up as its stand-in).
   Future<bool> ready(CompanionVoiceSettings next) async {
     settings = next;
     if (next.source == CompanionVoiceSource.system) return _phoneReady = await _voice.ready();
@@ -245,16 +209,11 @@ class CompanionSpeaker {
     return next.configured;
   }
 
-  /// Starts the phone's engine, leaving what is under way alone (a voice
-  /// chosen while she reads: [ready] would cut her off).
   Future<bool> warmPhone() async => _phoneReady = await _voice.ready();
 
-  /// Queues [text] under [id]; [flush] first drops whatever she is saying.
   void speak(String id, String text, {bool flush = false}) {
     if (flush) stop();
     if (_settings.source == CompanionVoiceSource.system) {
-      // In order, each after the engine is up; a line it won't take ends as
-      // an error, or whoever waits for its end would wait for good.
       final generation = _generation;
       final ohosCall = _ohosCall?.call() ?? false;
       final ohosOutput = _ohosOutput?.call();
@@ -273,10 +232,8 @@ class CompanionSpeaker {
     unawaited(_pump());
   }
 
-  /// Silence now: nothing queued plays, nothing on its way is waited for.
   void stop() {
     _generation++;
-    // A retired native admission can answer after the next generation has started.
     _phoneLines = Future.value();
     _queue.clear();
     for (final download in _downloads) {
@@ -293,8 +250,6 @@ class CompanionSpeaker {
     unawaited(_voice.stop());
   }
 
-  /// Says [text] with [next] at once, for the person to hear what they set up.
-  /// Null when it played; else why not.
   Future<String?> preview(CompanionVoiceSettings next, String text) async {
     settings = next;
     stop();
@@ -322,8 +277,6 @@ class CompanionSpeaker {
     } on CompanionVoiceError catch (error) {
       return generation == _generation ? error.reason : 'cancelled';
     } finally {
-      // Android has opened the descriptor and iOS has loaded the clip before
-      // play answers. A refusal or a later stop may send no terminal event.
       _finish(id);
     }
   }
@@ -383,8 +336,6 @@ class CompanionSpeaker {
         if (line.generation != _generation) continue;
         final cut = _cut.future;
         CompanionVoiceAudio? audio;
-        // Complete with nothing: the long-lived cut keeps every race's result
-        // until the next stop, and the audio bytes shouldn't stay with it.
         await Future.any([
           line.audio.then<void>((a) {
             audio = a;
@@ -410,7 +361,6 @@ class CompanionSpeaker {
           }
           if (line.generation != _generation) continue;
           if (!started && !_phoneReady) {
-            // The phone may still be starting when the first external line fails.
             await Future.any([warmPhone(), cut]);
             if (line.generation != _generation) continue;
           }
@@ -437,14 +387,10 @@ class CompanionSpeaker {
     }
   }
 
-  /// One paid request has already failed. Admit one short native utterance at
-  /// a time; the page and any reader keep the original ID until the last one.
   Future<void> _speakLongFallback(_Line line) async {
     var announced = false;
     var offset = 0;
     try {
-      // Use the reader's normal group size under the existing one-minute
-      // watchdog. A 3999-unit utterance can take many minutes to say.
       for (final part in companionSystemSpeechParts(line.text, limit: SpeechChunker().target)) {
         final nativeId = '$_fallbackPrefix${++_fallbackSerial}';
         final end = _ends[line.id] = Completer<void>();
@@ -570,17 +516,13 @@ final speechSpeakerProvider = Provider<CompanionSpeaker>((ref) {
   return speaker;
 });
 
-// Android 9 rejects even exactly getMaxSpeechInputLength() (4000 UTF-16 units).
 const _systemSpeechLimit = 3999;
-// Only an utterance with audible content may replace the sentences already queued.
 final companionSpokenContent = RegExp(r'[^\s\p{P}\p{Cc}\p{Default_Ignorable_Code_Point}~～]', unicode: true);
 final companionSentenceEnd = RegExp(r'[。！？!?…~～]');
 final _speechBreaks = RegExp(r'[。！？!?…~～\n\v\f\u2028\u2029]+');
 final _speechSelectors = RegExp(r'\p{Variation_Selector}', unicode: true);
 final _clausePause = RegExp(r'[,，;；:：、]');
 
-/// Lossless, bounded text for the phone synthesizer. Keep a written character
-/// in one utterance when it fits, preferring complete sentences.
 Iterable<String> companionSystemSpeechParts(String text, {int limit = _systemSpeechLimit}) sync* {
   for (var start = 0; start < text.length;) {
     var end = text.length;
@@ -591,7 +533,6 @@ Iterable<String> companionSystemSpeechParts(String text, {int limit = _systemSpe
         final stop = companionSentenceEnd.allMatches(text.substring(start, whole)).lastOrNull;
         end = stop == null ? whole : text.length - CharacterRange.at(text, start + stop.end).stringAfterLength;
       } else if ((text.codeUnitAt(end - 1) & 0xfc00) == 0xd800) {
-        // One grapheme exceeds the native limit. Keep its Unicode scalars intact.
         end--;
       }
     }
@@ -600,7 +541,6 @@ Iterable<String> companionSystemSpeechParts(String text, {int limit = _systemSpe
   }
 }
 
-// A late selector extends the written stop that was already spoken.
 int? _extendedStopEnd(String words, int from) {
   final current = CharacterRange.at(words, from);
   final left = current.stringBeforeLength;
@@ -608,9 +548,6 @@ int? _extendedStopEnd(String words, int from) {
   return words.length - current.stringAfterLength;
 }
 
-/// The offset occupied by already queued words in the Host's current text.
-/// A stop's presentation selector can change when the streamed text is saved;
-/// letters, accents and other graphemes still have to agree.
 int? companionSpokenPrefixEnd(String words, String queued) {
   if (words.startsWith(queued)) return queued.length;
   if (!_speechSelectors.hasMatch(queued) && !_speechSelectors.hasMatch(words)) return null;
@@ -629,8 +566,6 @@ int? companionSpokenPrefixEnd(String words, String queued) {
   return words.length - current.stringAfterLength;
 }
 
-/// The sentences ready to be read aloud in [words] after [from]: up to the last
-/// sentence end, or all of it once [final_] (a reply that has finished).
 (String, int) companionSpeakable(String words, int from, {required bool final_}) {
   if (from >= words.length) return ('', words.length.clamp(0, from));
   final extended = _extendedStopEnd(words, from);
@@ -641,8 +576,6 @@ int? companionSpokenPrefixEnd(String words, String queued) {
   final range = CharacterRange.at(words, start + end);
   if (range.stringBeforeLength == start + end) range.moveBack();
   final stop = _speechBreaks.matchAsPrefix(range.current);
-  // A presentation selector may disappear in the Host's committed text.
-  // It does not belong to the stable prefix kept by the room's speech queue.
   final to = stop != null
       ? range.stringBeforeLength + stop.end
       : words.length - range.stringAfterLength;
@@ -653,10 +586,6 @@ enum _StepEvidence { provisional, observedStop, retained }
 
 typedef _StepCut = ({int offset, _StepEvidence evidence});
 
-/// One reply's words while she works on the phone, line by line as she goes:
-/// the [line] since her last step for her bubble, and what to [say] now. Whole
-/// sentences as they come; the rest once she starts a step (what she said
-/// before it is done) or the reply is in.
 class CompanionPhoneLines {
   int _steps = 0;
   int _said = 0;
@@ -673,7 +602,6 @@ class CompanionPhoneLines {
     }
     final left = CharacterRange.at(previous, same).stringBeforeLength;
     final right = CharacterRange.at(words, same).stringBeforeLength;
-    // Removing the selector from an already heard stop does not make the stop new.
     if (right == same && left < same && _speechBreaks.matchAsPrefix(previous, left) != null) return same;
     return min(left, right);
   }
@@ -691,8 +619,6 @@ class CompanionPhoneLines {
     final replacement = CharacterRange.at(words, same)..moveNext();
     final firstEnd = words.length - replacement.stringAfterLength;
     if (closed) {
-      // If the last completed sentence survived, it still locates the split
-      // after prefix edits, with or without an already observed tail.
       final beforeStop = previous.substring(0, last.stringBeforeLength);
       final sentence = _speechBreaks.allMatches(beforeStop).lastOrNull?.end ?? 0;
       if (sentence >= same && sentence < beforeStop.length) {
@@ -708,15 +634,11 @@ class CompanionPhoneLines {
           }
         }
       }
-      // A unique tail still abutting the word before the old stop anchors both sides.
-      // If text was inserted before that tail, it may belong to the current step.
       final lastLetter = CharacterRange.at(beforeStop, beforeStop.length);
       final lastWord = lastLetter.moveBack() ? lastLetter.current : null;
       if (foundTail && lastWord != null) {
         final beforeTail = words.substring(0, tailAt);
         final inner = _speechBreaks.allMatches(beforeTail).lastOrNull?.end;
-        // Deleting the final letters of the old step can still leave a unique
-        // run between an interior stop and the already observed tail.
         final run = inner == null ? '' : beforeTail.substring(inner);
         final at = run.isEmpty ? -1 : beforeStop.indexOf(run);
         final retainedRun = at >= 0 && beforeStop.indexOf(run, at + 1) < 0 && beforeTail.indexOf(run) == inner;
@@ -724,15 +646,11 @@ class CompanionPhoneLines {
           return (offset: CharacterRange.at(words, tailAt).stringBeforeLength, evidence: _StepEvidence.retained);
         }
       }
-      // The stop at the original split takes precedence over punctuation
-      // in an appended sentence or in the middle of a rewritten step.
       final here = CharacterRange.at(words, fixed)..moveBack();
       var end = _speechBreaks.matchAsPrefix(words, here.stringBeforeLength)?.end;
       final next = _speechBreaks.firstMatch(words.substring(same));
       if (end == null && next != null) {
         final stop = same + next.end;
-        // A changed stop can mark the end of a wholly rewritten step. A pause
-        // before it can separate later speech, so keep the existing split there.
         final prefix = words.substring(0, same + next.start);
         final replacedEnd = next.group(0) != _speechBreaks.matchAsPrefix(last.current)?.group(0) &&
             lastWord != null && !prefix.contains(lastWord) && !_clausePause.hasMatch(prefix);
@@ -747,8 +665,6 @@ class CompanionPhoneLines {
     } else if (last.stringBeforeLength == same) {
       return (offset: firstEnd, evidence: _StepEvidence.provisional);
     } else {
-      // A retained ending can move an unpunctuated step. Repeated text is
-      // ambiguous, so keep its previous position instead of the first match.
       var old = previous.length;
       var next = words.length;
       while (old > same && next > same && previous.codeUnitAt(old - 1) == words.codeUnitAt(next - 1)) {
@@ -768,21 +684,15 @@ class CompanionPhoneLines {
   ({String line, String say}) read(String words, {required int steps, required bool running, bool endsHardLine = false}) {
     final stepped = steps > _steps;
     _steps = steps;
-    // What was read holds up to the first change. A retry can take words
-    // back, and what was said stays said; the Host's saved reply can rewrite
-    // them ("东。" saved as "西。"), and that is read again from the change.
     final appended = words.startsWith(_words);
     final extendedStep = appended && _lineFrom == _words.length ? _extendedStopEnd(words, _lineFrom) : null;
     final read = min(max(_said, _lineFrom), min(words.length, _words.length));
     final same = _commonPrefix(_words, words, read);
     var lineStart = CharacterRange.at(words, min(_lineFrom, same)).stringBeforeLength;
-    // A prefix rollback can end inside the finished step. Its intact text
-    // still identifies that step when the stream restores or edits it.
     final rollback = _rollbackLength;
     final continuesSpoken = appended || (rollback != null && words.startsWith(_words.substring(0, rollback)));
     final visiblePrefix = rollback == null ? null : _commonPrefix(_words, words, min(rollback, words.length));
     final rolledBack = !stepped && words.length < _lineFrom && _words.startsWith(words);
-    // Keep the step anchor, but show the words restored since the last visible frame.
     _rollbackLength = rolledBack ? words.length : null;
     if (!rolledBack) {
       final extendingEdit = _beforeEdit != null && words.startsWith(_words);
@@ -790,7 +700,6 @@ class CompanionPhoneLines {
         if (same < _lineFrom) {
           _beforeEdit = (text: _words, cut: _lineFrom, mapped: null);
         } else if (_beforeEdit?.mapped case final known? when known.evidence != _StepEvidence.provisional) {
-          // Only the current line changed. Later words cannot remap its already confirmed start.
           _beforeEdit = null;
         }
       }
@@ -798,22 +707,17 @@ class CompanionPhoneLines {
       if (before != null) {
         var mapped = _mappedLineStart(before.text, before.cut, words);
         final earlier = before.mapped;
-        // Appending a sentence can repeat the old ending or put a new stop at
-        // the old offset. Neither displaces a split already identified more precisely.
         if (extendingEdit && earlier != null && earlier.evidence != _StepEvidence.provisional &&
             (mapped == null || earlier.evidence.index >= mapped.evidence.index)) {
-          // A selector can extend the stop's written character across the old offset.
           mapped = (offset: words.length - CharacterRange.at(words, earlier.offset).stringAfterLength,
               evidence: earlier.evidence);
         }
         final cut = mapped?.offset ?? earlier?.offset ?? before.cut;
         _lineFrom = CharacterRange.at(words, min(cut, words.length)).stringBeforeLength;
         if (mapped != null) _beforeEdit = (text: before.text, cut: before.cut, mapped: mapped);
-        // New chunks can supply the missing end of the same correction.
         if (extendingEdit) lineStart = _lineFrom;
       }
       if (extendedStep != null) {
-        // The completed step includes the selector; a decoration alone starts no new bubble.
         lineStart = extendedStep;
         _lineFrom = extendedStep;
       }

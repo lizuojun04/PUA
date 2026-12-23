@@ -89,11 +89,9 @@ for (const before of ['peer-fin', 'peer-reset', 'live']) {
       for (const socket of sockets) socket.destroy();
       await new Promise(resolve => server.close(resolve));
     });
-    // Peer for the awaited Connection guard. HTTP parsing, FIN/RST, socket
-    // terminal state, native upgrade and connection accounting are real.
     server.on('upgrade', (req, socket, head) => {
       sockets.push(socket);
-      socket.on('error', () => socket.destroy()); // Existing WebServer ownership.
+      socket.on('error', () => socket.destroy());
       arrived.resolve({req, socket, head});
     });
     server.listen(0, '127.0.0.1'); await once(server, 'listening');

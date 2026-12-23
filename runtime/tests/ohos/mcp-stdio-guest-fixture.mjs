@@ -1,6 +1,3 @@
-// Explicit guest/session boundary: real child pipes and a real Python server,
-// with the production Linux backend decoding a localhost TCP guest protocol.
-// No VM, mount namespace, 9p, SDK or native retirement is claimed here.
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { once } from 'node:events';
@@ -37,7 +34,6 @@ export async function createProcessGuest({ python, command, cwd, record }) {
     }
   };
   const complete = async (state, code, signal) => {
-    // 'close' is the real child event after both output pipes have closed.
     state.close = { code, signal };
     record('server-process-close', { job: state.id, pid: state.child.pid, code, signal });
     for (const stream of ['stdout', 'stderr']) {
@@ -65,8 +61,6 @@ export async function createProcessGuest({ python, command, cwd, record }) {
         assert.deepEqual(message.argv, command);
         assert.equal(message.cwd, cwd);
         assert([...jobs.values()].every(state => state.close && state.completed), 'one actual server process at a time');
-        // Resolve python only at this explicit host boundary. Never rewrite a
-        // production command or replace its MCP response in the parent process.
         const child = spawn(python, message.argv.slice(1), { cwd: message.cwd, env: message.env,
           stdio: ['pipe', 'pipe', 'pipe'], shell: false });
         const state = { id: message.job, child, sent: { stdout: 0, stderr: 0 }, acked: { stdout: 0, stderr: 0 },

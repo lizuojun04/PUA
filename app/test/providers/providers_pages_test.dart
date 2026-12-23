@@ -1,6 +1,3 @@
-// 模型渠道 list and 渠道详情: what each state shows, where taps go, delete
-// with confirmation, the connection test, and measured row geometry.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/state/providers_state.dart';
@@ -128,8 +125,6 @@ void main() {
         final rect = tester.getRect(find.byWidget(row));
         final two = row.subtitle != null && row.subtitle!.isNotEmpty;
         if (row.subtitleMaxLines > 1) {
-          // The new-defaults row explains disabled states on multiple lines;
-          // provider rows below keep their existing 52/64dp anatomy.
           expect(rect.height, greaterThanOrEqualTo(64));
           continue;
         }
@@ -139,8 +134,6 @@ void main() {
       for (final dot in dots.skip(1)) {
         expect(dot.right, moreOrLessEquals(dots.first.right, epsilon: 0.6));
       }
-      // Every row leads with a 32 monogram tile 16 in; 「添加渠道」's glyph
-      // shares the tiles' centre line.
       final tiles = [for (final e in find.byType(Monogram).evaluate()) tester.getRect(find.byWidget(e.widget))];
       expect(tiles, hasLength(4));
       for (final tile in tiles) {
@@ -223,7 +216,6 @@ void main() {
       );
       expect(find.widgetWithText(FilledButton, '填写 API Key'), findsOneWidget);
       final primary = tester.getRect(find.widgetWithText(FilledButton, '填写 API Key'));
-      // The theme's primary-button height, like every other primary action.
       final theme = Theme.of(tester.element(find.byType(ProviderDetailPage)));
       expect(primary.height, theme.filledButtonTheme.style!.minimumSize!.resolve({})!.height);
       expect(primary.left, 16);

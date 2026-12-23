@@ -1,10 +1,5 @@
-// Persona precedence and description placement follow SillyTavern 1.19.0:
-// public/scripts/personas.js and public/scripts/openai.js, commit
-// 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
 import 'dart:convert';
 
-/// ST's numeric persona-description positions. Only [inPrompt] belongs in the
-/// personaDescription marker. Other placements have their own injection path.
 abstract final class PersonaDescriptionPosition {
   static const inPrompt = 0;
   static const topAuthorNote = 2;
@@ -13,9 +8,6 @@ abstract final class PersonaDescriptionPosition {
   static const none = 9;
 }
 
-/// An immutable user persona. Description macros remain unevaluated here.
-/// [avatarPath] is a reference owned by the caller; deleting a persona does not
-/// remove that file. Unknown JSON fields survive read/modify/write operations.
 class TavernPersona {
   factory TavernPersona({
     required String id,
@@ -53,7 +45,6 @@ class TavernPersona {
       throw const FormatException('Persona descriptionPosition must be an integer.');
     }
     data['description'] ??= '';
-    // Fixed ST migrates its deprecated AFTER_CHAR (1) placement to IN_PROMPT.
     data['descriptionPosition'] = position == 1 ? PersonaDescriptionPosition.inPrompt : position.toInt();
     return TavernPersona._(data);
   }
@@ -69,7 +60,6 @@ class TavernPersona {
 
   Map<String, Object?> toJson() => _copy(_json);
 
-  /// Null means unchanged, except [clearAvatar] explicitly removes the path.
   TavernPersona copyWith({
     String? name,
     String? description,
@@ -95,8 +85,6 @@ class TavernPersona {
 
 enum PersonaSelectionSource { chat, globalDefault, none }
 
-/// An effective persona snapshot for a new turn. A null [boundPersonaId] means
-/// the chat inherits its global default; dangling ids are treated as unbound.
 class PersonaSelection {
   const PersonaSelection({
     required this.persona,

@@ -1,9 +1,6 @@
-// Synthetic MCP peer: no phone access. Only tests consume the echoed metadata.
 import { appendFileSync, closeSync, openSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
-// `--first-end=<exit|refuse|drop>:<marker>`: the first run end this fixture sees across reconnected
-// processes (claimed by creating the marker) is lost before any ACK, or answered with a peer error.
 const firstEnd = process.argv.find(arg => arg.startsWith('--first-end='))?.slice('--first-end='.length);
 const acceptedCall = process.argv.find(arg => arg.startsWith('--accepted-call='))?.slice('--accepted-call='.length);
 const claimFirstEnd = () => {
@@ -40,7 +37,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     case 'tools/call':
       if (acceptedCall !== undefined && request.params.name === 'task' && request.params.arguments?.goal === 'accepted-once') {
         appendFileSync(acceptedCall, JSON.stringify({ pid: process.pid, callId: request.params._meta?.['pua/phone-caller']?.callId }) + '\n');
-        process.exit(0); // The effect was accepted before the transport lost its response.
+        process.exit(0);
       }
       if (button) {
         const { name, arguments: args, _meta } = request.params;
@@ -58,7 +55,6 @@ for await (const line of createInterface({ input: process.stdin })) {
         caller: request.params._meta?.['pua/phone-caller'] ?? null,
       }) }] };
       if (request.params.arguments?.exit === true) {
-        // Reply, then retire this connection as a relay or bridge loss would.
         process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }) + '\n', () => process.exit(0));
         continue;
       }
@@ -68,7 +64,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       if (fault === 'exit') process.exit(0);
       if (fault === 'drop') {
         dropped.push(request.params);
-        continue; // Keep this transport live; the host must retry without another owned call.
+        continue;
       }
       if (fault === 'refuse') {
         refused.push(request.params);
@@ -76,7 +72,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         continue;
       }
       ends.push(request.params);
-      result = {}; // ACK records intent only; this fixture has no device work.
+      result = {};
       break;
     }
     case 'ping':

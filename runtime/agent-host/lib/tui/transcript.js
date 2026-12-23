@@ -26,8 +26,6 @@ export function textOf(e) {
   );
 }
 
-// Codex also sends settings diagnostics under its generic "warning" key.
-// Keep connection, sandbox, permission and retry notices in the conversation.
 function startupDiagnostic({ key, text, level }) {
   if (level !== 'warning') return false;
   return (
@@ -37,7 +35,6 @@ function startupDiagnostic({ key, text, level }) {
   );
 }
 
-// The final canonical message replaces the streamed attempt in place.
 export class Transcript {
   rows = [];
   attempts = new Map();
@@ -142,8 +139,7 @@ export class Transcript {
           break;
         case 'notice':
           if (startupDiagnostic(e)) {
-            // Older Hosts can still send the upstream name when reattaching.
-            this.diagnostics.set(e.key || e.text, noticeText(e.text, e.key).replace(/dsh-tui/gi, 'PUA'));
+            this.diagnostics.set(e.key || e.text, noticeText(e.text, e.key));
             break;
           }
           if (e.text && ['warning', 'error'].includes(e.level)) {

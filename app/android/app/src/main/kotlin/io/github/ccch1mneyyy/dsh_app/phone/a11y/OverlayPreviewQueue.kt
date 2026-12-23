@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
-/** Main-thread decode ownership: one running image and only the newest waiting image. */
 internal class OverlayPreviewQueue {
     class Ticket internal constructor(val epoch: Long, val bytes: ByteArray)
     private var epoch = 0L
@@ -19,7 +18,6 @@ internal class OverlayPreviewQueue {
     fun clear() {
         epoch++
         latest = null
-        // An old physical decode retains its slot until it actually completes.
     }
 
     fun finish(ticket: Ticket): Boolean {

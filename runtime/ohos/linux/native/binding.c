@@ -31,7 +31,7 @@ static napi_value fail(napi_env env, const char *code, const char *message) {
 static int stopping(void *data) { return atomic_load(&((Owner *)data)->stop); }
 static int close_owned(int *owned) {
     int fd = *owned;
-    *owned = -1; /* Never retry a possibly reused integer, including EINTR. */
+    *owned = -1;
     return fd >= 0 && close(fd) ? errno : 0;
 }
 static void stop_and_notify(Owner *owner) {
@@ -55,7 +55,7 @@ static void *machine(void *data) {
     owner->wait_error = dsh_temu_wait_error;
     owner->peer_close_error = close_owned(&owner->peer);
     pthread_mutex_lock(&owner->wake_mutex);
-    owner->body_returned = 1; /* Join admission only, never proof of thread exit. */
+    owner->body_returned = 1;
     owner->read_close_error = close_owned(&owner->wake_read);
     pthread_mutex_unlock(&owner->wake_mutex);
     return NULL;
@@ -63,8 +63,6 @@ static void *machine(void *data) {
 static void finalize(napi_env env, void *data, void *hint) {
     (void)env; (void)hint;
     stop_and_notify(data);
-    /* The VM allocations and owner remain quarantined, including after GC.
-       Finalization is not join or cleanup completion. Library is NODELETE. */
 }
 static void cleanup(void *data) { stop_and_notify(data); }
 static napi_value request_stop(napi_env env, napi_callback_info info) {
@@ -133,7 +131,6 @@ static napi_value join_result(napi_env env, Owner *owner) {
         integer(env, ram, "errorCode", owner->ram_retirement.error_code);
         napi_set_named_property(env, out, "ramRetirement", ram);
     } else {
-        /* No successful pthread_join: do not read machine-thread fields. */
         napi_set_named_property(env, out, "retirementError", unknown);
         napi_set_named_property(env, out, "apiResult", unknown);
         napi_set_named_property(env, out, "fatalReason", unknown);
@@ -164,7 +161,7 @@ static napi_value join_owner(napi_env env, napi_callback_info info) {
             return fail(env, "ERR_OHOS_LINUX_JOIN", "Join already started; cannot retrieve its Promise");
         return promise;
     }
-    stop_and_notify(owner); /* Also serializes a concurrent cleanup notification. */
+    stop_and_notify(owner);
     pthread_mutex_lock(&owner->wake_mutex);
     int notify_failed = owner->notification == -1;
     pthread_mutex_unlock(&owner->wake_mutex);
@@ -174,7 +171,7 @@ static napi_value join_owner(napi_env env, napi_callback_info info) {
             napi_create_reference(env, promise, 1, &owner->promise) != napi_ok)
             return fail(env, "ERR_OHOS_LINUX_JOIN", "Cannot retain failed notification result; owner remains quarantined");
         napi_resolve_deferred(env, owner->deferred, out);
-        return promise; /* No pthread_join or async worker after failed notification. */
+        return promise;
     }
     if (napi_create_promise(env, &owner->deferred, &promise) != napi_ok ||
         napi_create_string_utf8(env, "TinyEMU explicit stop join", NAPI_AUTO_LENGTH, &name) != napi_ok ||
@@ -185,7 +182,7 @@ static napi_value join_owner(napi_env env, napi_callback_info info) {
         napi_delete_async_work(env, owner->work); owner->work = NULL;
         return fail(env, "ERR_OHOS_LINUX_JOIN", "Cannot retain join Promise; no join was queued");
     }
-    owner->promise = reference; /* Cache before queueing; no duplicate join. */
+    owner->promise = reference;
     if (napi_queue_async_work(env, owner->work) != napi_ok) {
         napi_delete_reference(env, owner->promise); owner->promise = NULL;
         napi_delete_async_work(env, owner->work); owner->work = NULL;
@@ -234,7 +231,6 @@ static napi_value create(napi_env env, napi_callback_info info) {
     if (error) {
         errno = error; goto failed;
     }
-    /* Ownership transfer occurs only on successful return. */
     return out;
 failed:
     if (wrapped) { void *removed; wrapped = napi_remove_wrap(env, out, &removed) != napi_ok; }

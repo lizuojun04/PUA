@@ -1,14 +1,3 @@
-// Runs assets/web/dsh_web_open.js in a minimal page (node, no DOM library)
-// and prints what it did as JSON. Used by test/web/web_open_bridge_test.dart.
-//
-//   node open_bridge_harness.mjs <bridge.js> <scenario JSON>
-//
-// Scenario: {href, stored, pending, open, shown}
-//   href     the page's address
-//   stored   the stored conversation (`dsh.sessions.current`)
-//   pending  a hop's pending target in sessionStorage (this load came from it)
-//   open     the target the app opens (window.__dshAppOpen), if any
-//   shown    whether a conversation is on screen
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -56,8 +45,6 @@ const document = {
 const window = {
   DshAppOpen: { postMessage: (m) => out.reports.push(JSON.parse(m)) },
 };
-// A virtual clock: every look at it is 100 ms later, so the bridge's polls
-// (up to 15 s) run out in a few ticks.
 let now = 0;
 const clock = { now: () => (now += 100) };
 const context = vm.createContext({
@@ -68,7 +55,6 @@ const context = vm.createContext({
 vm.runInContext(fs.readFileSync(bridgePath, 'utf8'), context);
 if (scenario.open) window.__dshAppOpen(scenario.open);
 if (window.__dshAppOpening) await window.__dshAppOpening;
-// Let the short polls of a failing wait run out.
 await new Promise((r) => setTimeout(r, 200));
 out.stored = localStorage.dump()['dsh.sessions.current'] || null;
 out.pending = sessionStorage.dump()['dsh-app-open-pending'] || null;

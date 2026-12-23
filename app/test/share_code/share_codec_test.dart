@@ -55,7 +55,6 @@ void main() {
     });
 
     test('reads a code made by another implementation (zlib raw deflate + SHA-256)', () {
-      // Made with Python's zlib / hashlib, as the landing page's JS reads it.
       const code =
           'q1YqU7Iy1FHKzsxLUbJSKsgpTc_MU9KBMayqlfISc1OBMg6Jybmp-inFGbp5-SWpxUAlxfmlRckgqbyCXBC3IDUZU52DoZ6JnhFQuiy1qDgzH2iiEkwkM68kNb0os6QSKFackWhqaKRrYuicmZadbpZqEVKZE1yQUhJSkOoT5ltYFuzkGlYVUlLiUeYa5GJuYqhdkBdl4ehXZmBgYOIb5GNiHOgd4JLjbZnsXuZXYOYXFR4V6pST5B4RWVGRl25rC7StJLMkB-TYF-t3P9m57PmaKS_WbQAKJ5aWZOQXAcUdgc5WeLp96ZO9c56uWwLyT2lubmIRyHHPurqert_5Yv3cZ1O3PJ_Q9qxjArIh7_f0POvpfL56wYuupqd7Jz1buFipthYA.5oqXnV13';
       final plugin = (decodeShareCode(code) as PluginShare).plugin;
@@ -101,7 +100,6 @@ void main() {
       expect(json['kind'], 'profile');
       expect(json['name'], '写作配置');
       expect((decodeShareFile(text) as ProfileShare).name, '写作配置');
-      // A bare code saved as a file works too.
       expect(decodeShareFile(encodeShareCode(const PluginShare(_plugin))), isA<PluginShare>());
       expect(() => decodeShareFile('{"hello": 1}'), throwsA(isA<ShareDecodeException>()));
     });

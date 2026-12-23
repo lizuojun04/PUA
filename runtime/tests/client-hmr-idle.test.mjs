@@ -1,4 +1,3 @@
-// Actual 0.3 Remote service, registry and file changes. No SSE fallback exists.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './support/client-hmr-fixture.mjs';
@@ -15,7 +14,6 @@ test('an empty-subscriber minute has no timer wakes; the first baseline includes
   assert.notEqual(fresh, before);
   assert.equal(live.baseline.graph.rev, fresh);
   assert.equal(f.intervals(), 1);
-  // No pre-baseline rebuild may be replayed after the newer baseline.
   const pending = live.stream.next();
   await f.change();
   f.tick(500);

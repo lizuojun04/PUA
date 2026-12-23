@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// New public protocol tests, not recovery of the unavailable historical tests.
-// Oracles are master D.8/P.9 and the fixed public effect/ownership contract.
 void main() {
   test('input sends typed fields and distinguishes answers cancellation and malformed replies', () async {
     final h = await slashFixture();

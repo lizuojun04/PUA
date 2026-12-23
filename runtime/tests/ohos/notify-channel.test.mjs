@@ -1,5 +1,3 @@
-// Executes the actual ETS after TypeScript erasure. Crypto and persistence are
-// real Node HMAC/SHA256 and private Linux files; OS/Flutter remain test doubles.
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -277,7 +275,6 @@ test('the permission dialog needs a live ability, answers from the system and bl
   assert.equal((await f.call('status')).value.enabled, false);
   f.state.enabled = true; release.resolve();
   assert.deepEqual(await asked, { value: true });
-  // Dismissed without an answer: the call resolved, the switch is still off.
   f.hooks.request = undefined; f.state.enabled = false;
   assert.deepEqual(await f.call('requestPermission'), { value: false });
 });
@@ -312,7 +309,6 @@ test('untrusted, tampered and oversize Wants never enter the tap stream', async 
   const huge = clone(want); huge.parameters.dshNotifyPayload = 'x'.repeat(8193);
   for (const item of [{ ...want, action: 'other' }, { action: want.action }, tampered, wrongMac, huge]) f.plugin.onNewWant(item, {});
   await f.drainTaps(); assert.deepEqual(taps.values, []);
-  // A malformed signed route is rejected too: the persisted key is test-only.
   const key = Buffer.from(JSON.parse(readFileSync(f.storeFile)).hmacKey, 'hex');
   for (const route of [{ ...post, sessionId: '' }, { ...post, host: 1 }, null]) {
     const payload = JSON.stringify(route), invalid = clone(want);

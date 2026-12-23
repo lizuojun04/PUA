@@ -1,7 +1,4 @@
 #!/bin/sh
-# Xcode build phase: puts the engine into the app when tooling/ios/prepare-engine.sh
-# has run. The engine isn't linked at launch: the app dlopens it on first start, so
-# someone who only uses remote hosts doesn't pay for 90 MB of Node.
 set -eu
 
 ROOT="$(cd "$SRCROOT/../.." && pwd)"
@@ -10,8 +7,6 @@ if [ ! -f "$ENGINE/.ready" ]; then
   echo "note: app/ios/Engine isn't prepared; this build connects to remote hosts only."
   exit 0
 fi
-# A stale prepared runtime would still load loose .so names after native rebuild.
-# Reject it before compiling or copying anything; prepare remains an explicit step.
 python3 - "$ENGINE/runtime.zip" <<'PYZIP'
 import sys, zipfile
 try:
@@ -44,15 +39,12 @@ INPUTS="$(cat "$ROOT/runtime/ios/host/"* "$ROOT/runtime/ohos/host/publication_bi
 if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$INPUTS" ] ||
    [ ! -f "$BUILT/DshFlock.framework/DshFlock" ] ||
    [ ! -f "$BUILT/DshRequireBuiltin.framework/DshRequireBuiltin" ]; then
-  # Xcode's environment selects its own SDK and target, which would override these.
   env -i PATH="$PATH" HOME="$HOME" DEVELOPER_DIR="${DEVELOPER_DIR:-}" \
     /bin/bash "$ROOT/tooling/ios/build-engine-native.sh" "$PLATFORM_NAME" "$BUILT"
   printf '%s' "$INPUTS" >"$STAMP"
 fi
 
 GUEST_BUILT="$BUILT/guest"
-# The guest has separate source/toolchain inputs and checks its own cache. It is
-# bundled, but no kernel starts until the user installs Linux and runs a guest job.
 env -i PATH="$PATH" HOME="$HOME" DEVELOPER_DIR="${DEVELOPER_DIR:-}" \
   /bin/bash "$ROOT/tooling/ios/build-guest-addon.sh" "$PLATFORM_NAME" "$GUEST_BUILT"
 
@@ -70,7 +62,6 @@ cp -R "$BUILT/DshNodeHost.framework" "$FRAMEWORKS/"
 cp -R "$BUILT/DshFlock.framework" "$BUILT/DshRequireBuiltin.framework" "$FRAMEWORKS/"
 cp -R "$GUEST_BUILT/DshGuest.framework" "$GUEST_BUILT/DshGuestBridge.framework" "$FRAMEWORKS/"
 cp "$ENGINE/runtime.zip" "$RESOURCES/dsh-runtime/runtime.zip"
-# The phone tools' backend is iOS's own, so it isn't in the archive runtime/ohos composes.
 mkdir -p "$RESOURCES/dsh-runtime/phone"
 for file in actions.mjs bridge.mjs plugin.mjs descriptions.mjs catalog.json; do
   cp "$ROOT/runtime/ios/phone/$file" "$RESOURCES/dsh-runtime/phone/"

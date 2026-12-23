@@ -6,8 +6,6 @@ import { performance } from 'node:perf_hooks';
 import { setImmediate as yieldTurn } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
-// The real backend and headless parser run; only the documented process handle
-// and clocks are controlled. No readiness implementation or private field access.
 export async function createReadinessFixture(t, prefix, label, options = {}) {
   const trace = { case: label, steps: [], output: [], writes: [], inspections: [], timeouts: [], fixtureFailures: [] };
   const watched = [];
@@ -26,16 +24,12 @@ export async function createReadinessFixture(t, prefix, label, options = {}) {
   function watch(promise, name) {
     const item = { name, state: 'pending', value: undefined };
     watched.push(item);
-    // Attach both handlers immediately; a rejected product promise is a fixture
-    // failure, never one of the expected clock assertions.
     item.observed = promise.then(value => { item.state = 'fulfilled'; item.value = value; }, error => {
       item.state = 'rejected'; item.error = error; fail(name, error);
     });
     return item;
   }
   async function pump() {
-    // Headless WriteBuffer schedules a zero-delay write, then resolves parser
-    // callbacks/microtasks. setImmediate yields a turn without a real sleep.
     for (let turn = 0; turn < 3; turn++) {
       t.mock.timers.tick(0);
       for (let n = 0; n < 20; n++) await Promise.resolve();
@@ -59,7 +53,6 @@ export async function createReadinessFixture(t, prefix, label, options = {}) {
       if (!session && opening?.state === 'fulfilled') session = opening.value;
     });
     await attempt('session.close', async () => { if (session) await session.close('clock fixture complete'); });
-    // Also covers setup failing before backend.spawn returns its session.
     await attempt('terminal.terminate', async () => { if (terminal) await terminal.terminate(); });
     await attempt('pending delivery', async () => {
       if (timersEnabled) await pump();
@@ -68,8 +61,6 @@ export async function createReadinessFixture(t, prefix, label, options = {}) {
     await attempt('ctx.fiber.dispose', async () => { if (ctx) await ctx.fiber.dispose(); });
     for (const restore of restores.reverse()) await attempt(restore.name, restore.run);
     await attempt('timers.reset', () => { if (timersEnabled) t.mock.timers.reset(); });
-    // This explicit array is required even when a body AssertionError is the
-    // first error: Node may otherwise hide an after-hook error behind it.
     t.diagnostic(`TERMINAL_CLOCK_TRACE ${JSON.stringify(trace)}`);
     assert.deepEqual(trace.fixtureFailures, [], 'TERMINAL_CLOCK_FIXTURE cleanup/setup failures');
   });
@@ -113,15 +104,11 @@ export async function createReadinessFixture(t, prefix, label, options = {}) {
     const performanceMock = t.mock.method(performance, 'now', () => mono);
     restores.push({ name: 'performance.now.restore', run: () => performanceMock.mock.restore() });
     const virtualTimeout = globalThis.setTimeout;
-    // Same omitted-delay adapter as the existing tail fixture. Node MockTimers
-    // otherwise stores undefined+now, while headless legitimately omits delay.
     const timeoutAdapter = (fn, delay = 0, ...args) => {
       trace.timeouts.push({ ...stamp(), delay });
       return virtualTimeout(fn, delay, ...args);
     };
     globalThis.setTimeout = timeoutAdapter;
-    // Keep this adapter outside MockTracker: its automatic second restore must
-    // not resurrect a captured virtual timer after timers.reset().
     restores.push({ name: 'setTimeout.restore', run: () => { globalThis.setTimeout = virtualTimeout; } });
     opening = watch(backend.spawn({ owner, sessionId: `terminal-${label}`, cwd: '/fixture', signal: openingAbort.signal }), 'startup');
     await pump();

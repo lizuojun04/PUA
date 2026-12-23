@@ -15,8 +15,6 @@ function metadata(absolutePath, info) {
   return { absolutePath, version, bytes: Number(info.size) };
 }
 
-// Only advertise links to readable workspace files. Never recurse through
-// a directory alias (it can point to an ancestor). Reads resolve again.
 async function linkedFile(root, path) {
   try {
     const target = await realpath(path);
@@ -57,7 +55,6 @@ async function search(root, query) {
   return { matches };
 }
 
-// Only retain the requested page, including when a file has no line breaks.
 async function textPage(file, offset, limit) {
   if (!Number.isSafeInteger(offset) || offset < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 5000) {
     throw failure('bad-request');

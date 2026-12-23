@@ -16,8 +16,6 @@ import 'read_list_cache.dart';
 import 'read_list_identity.dart';
 import 'sessions_state.dart';
 
-/// Test seam; production always uses the authenticated Host bridge, never
-/// direct phone filesystem access or archive as a substitute for deletion.
 abstract interface class SessionDeletionBackend {
   Future<bool> supported(DshClient client);
   Future<void> delete(DshClient client, String sessionId);
@@ -33,21 +31,11 @@ class _HostSessionDeletion implements SessionDeletionBackend {
 
 final sessionDeletionBackendProvider = Provider<SessionDeletionBackend>((ref) => const _HostSessionDeletion());
 
-/// What this App knows about the Host's permanent-deletion capability.
-///
-/// [unknown] is a real answer and is not a refusal: the App may simply not have
-/// a live connection yet, or the mux may not have a ready generation. Only a
-/// Host that answered is [supported] or [unsupported]; the UI must never turn
-/// "not asked yet" into "this host does not support it".
 enum SessionDeletionSupport { unknown, supported, unsupported }
 
 final sessionDeletionAvailableProvider = FutureProvider.autoDispose<SessionDeletionSupport>((ref) async {
   final connection = ref.watch(readListLiveConnectionProvider);
   if (connection == null) return SessionDeletionSupport.unknown;
-  // A new ready generation may answer differently (reconnect, Host restart).
-  // This listener is registered before the readiness check on purpose: the
-  // "not ready yet" answer below must be re-probed as soon as the mux is up,
-  // even though the connection object itself does not change.
   final ready = connection.client.mux.generations.listen((_) => ref.invalidateSelf());
   ref.onDispose(() => unawaited(ready.cancel()));
   if (connection.client.mux.generation == null) return SessionDeletionSupport.unknown;
@@ -56,13 +44,6 @@ final sessionDeletionAvailableProvider = FutureProvider.autoDispose<SessionDelet
   return supported ? SessionDeletionSupport.supported : SessionDeletionSupport.unsupported;
 });
 
-/// Consent captured before an action sheet/confirmation, re-checked at every
-/// destructive step.
-///
-/// It survives a mux reconnect: deleting is one HTTP request, not an operation
-/// on the event stream, so a network blip must not turn into "host changed".
-/// A real departure still retires it for good, so A -> B -> A cannot revive an
-/// old confirmation: a host switch or a replaced connection is remembered.
 class SessionDeletionOwner {
   SessionDeletionOwner._(this.container, this.connection, this.host);
 
@@ -120,7 +101,6 @@ class SessionDeletionResult {
   const SessionDeletionResult({this.deleted = const [], this.failures = const {}, this.retired = false});
   final List<String> deleted;
 
-  /// Session id -> stable, localizable reason; never raw Host messages/paths.
   final Map<String, String> failures;
   final bool retired;
 }
@@ -145,9 +125,6 @@ class SessionDeletionController extends Notifier<bool> {
     state = true;
     try {
       if (!owned()) return const SessionDeletionResult(retired: true);
-      // No pre-flight capability call: the delete request itself answers
-      // `unavailable` on a Host without the route, and that is the only place
-      // that answer is needed. One intent, one request.
       for (final id in ids) {
         if (!owned()) break;
         final sessions = ref.read(sessionsProvider.notifier);
@@ -159,14 +136,11 @@ class SessionDeletionController extends Notifier<bool> {
         try {
           if (!owned()) break;
           await backend.delete(client, id);
-          // Disk cleanup must not delay an acknowledged deletion or the next
-          // item in the batch. It belongs to the captured Host, even if retired.
           unawaited(
             snapshots.removeSession(snapshotHost, id).catchError((Object error) {
               debugPrint('Image snapshot cleanup failed: ${error.runtimeType}');
             }),
           );
-          // A late response belongs to its old Host, never to a new screen.
           if (!owned()) break;
           deleted.add(id);
           ref.read(readListCacheProvider).invalidateKind(ReadListKind.sessions, identity);
@@ -175,8 +149,6 @@ class SessionDeletionController extends Notifier<bool> {
           ref.read(composerQuoteProvider.notifier).clear(id);
           if (!owned()) break;
           sessions.confirmDeleted(id);
-          // "本对话都允许" keeps its controller (and the whole transcript)
-          // alive for good; a deleted session has nothing left to approve.
           if (ref.exists(chatProvider(id))) ref.read(chatProvider(id).notifier).setAutoApprove(false);
           if (!owned()) break;
           if (ref.read(currentSessionProvider) == id) ref.read(currentSessionProvider.notifier).select(null);
@@ -184,14 +156,10 @@ class SessionDeletionController extends Notifier<bool> {
           await ref.read(drawerViewProvider.notifier).forgetSessions({id}, isCurrent: owned);
         } catch (error) {
           if (!owned()) break;
-          // A cleanup failure must not relabel an acknowledged deletion as a
-          // failed destructive request. UI refresh can recover local metadata.
           if (!deleted.contains(id)) {
             final code = _failureCode(error);
             failures[id] = code;
             if (code == 'connection-lost' || code == 'protocol-error') {
-              // The server may have committed before its reply was lost. Stop
-              // the batch; further deletes require another explicit intent.
               for (final remaining in ids.skip(ids.indexOf(id) + 1)) {
                 failures[remaining] = 'not-attempted';
               }

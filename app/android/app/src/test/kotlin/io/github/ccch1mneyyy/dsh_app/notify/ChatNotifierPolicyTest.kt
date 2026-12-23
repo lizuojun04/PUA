@@ -56,7 +56,6 @@ class ChatNotifierPolicyTest {
         assertEquals(Notification.CATEGORY_REMINDER, attention.category)
         assertFalse(attention.onlyAlertOnce)
 
-        // Attention flag wins even if a notice carries kind="failed".
         val attentionWins = computeAlertDelivery(
             kind = "failed",
             attention = true,
@@ -70,7 +69,6 @@ class ChatNotifierPolicyTest {
     }
 
     @Test fun reAlertControlsOnlyAlertOnceAndChannelSwitchCancel() {
-        // Fresh Turn 2 done over existing Turn 1 done re-alerts on same channel.
         val turn2Done = computeAlertDelivery(
             kind = "done",
             attention = false,
@@ -83,7 +81,6 @@ class ChatNotifierPolicyTest {
         assertFalse(turn2Done.onlyAlertOnce)
         assertFalse(turn2Done.cancelExistingFirst)
 
-        // Fresh Turn 2 failed over existing Turn 1 done cancels first so Android routes to CHANNEL_FAILED cleanly.
         val doneToFailed = computeAlertDelivery(
             kind = "failed",
             attention = false,
@@ -97,7 +94,6 @@ class ChatNotifierPolicyTest {
         assertFalse(doneToFailed.onlyAlertOnce)
         assertTrue(doneToFailed.cancelExistingFirst)
 
-        // Fresh Turn 3 done over existing Turn 2 failed cancels first to return cleanly to CHANNEL_DONE.
         val failedToDone = computeAlertDelivery(
             kind = "done",
             attention = false,
@@ -111,7 +107,6 @@ class ChatNotifierPolicyTest {
         assertFalse(failedToDone.onlyAlertOnce)
         assertTrue(failedToDone.cancelExistingFirst)
 
-        // Reconnect re-announcement (reAlert = false) stays silent and never cancels.
         val redelivery = computeAlertDelivery(
             kind = "approval",
             attention = true,
@@ -124,7 +119,6 @@ class ChatNotifierPolicyTest {
         assertTrue(redelivery.onlyAlertOnce)
         assertFalse(redelivery.cancelExistingFirst)
 
-        // Lock-screen unlock reveal stays silent even when Post.reAlert is true.
         val unlockReveal = computeAlertDelivery(
             kind = "failed",
             attention = false,
@@ -137,7 +131,6 @@ class ChatNotifierPolicyTest {
         assertTrue(unlockReveal.onlyAlertOnce)
         assertFalse(unlockReveal.cancelExistingFirst)
 
-        // In-flight approval processing update stays silent.
         val processing = computeAlertDelivery(
             kind = "approval",
             attention = true,
@@ -179,19 +172,13 @@ class ChatNotifierPolicyTest {
         val speaks = ResultSilence.petSpeaks(Visibility.SHOWN, attached = true, systemShown = true, quiet = false)
         assertTrue(speaks)
 
-        // Failed turns ALWAYS alert loudly even when the floating pet is active and audible.
         assertFalse(ResultSilence.silenced(attention = false, petSpeaks = speaks, kind = "failed", petFeedbackEnabled = true))
-        // Test notifications ALWAYS alert loudly.
         assertFalse(ResultSilence.silenced(attention = false, petSpeaks = speaks, kind = "test", petFeedbackEnabled = true))
-        // Approvals/questions ALWAYS alert loudly.
         assertFalse(ResultSilence.silenced(attention = true, petSpeaks = speaks, kind = "approval", petFeedbackEnabled = true))
 
-        // Done IS silenced when floating pet speaks AND will actually provide feedback.
         assertTrue(ResultSilence.silenced(attention = false, petSpeaks = speaks, kind = "done", petFeedbackEnabled = true))
-        // Done is NOT silenced when PetAlert feedback is disabled (prevents zero-sound + zero-heads-up).
         assertFalse(ResultSilence.silenced(attention = false, petSpeaks = speaks, kind = "done", petFeedbackEnabled = false))
 
-        // PetAlert feedback rule across Feel prefs and ringer/channel states.
         assertTrue(ResultSilence.petWillGiveFeedback(feelSounds = true, feelHaptics = true, ringerNormal = true, channelHasSound = true))
         assertFalse(ResultSilence.petWillGiveFeedback(feelSounds = false, feelHaptics = true, ringerNormal = true, channelHasSound = true))
         assertFalse(ResultSilence.petWillGiveFeedback(feelSounds = false, feelHaptics = false, ringerNormal = false, channelHasSound = false))
@@ -200,16 +187,13 @@ class ChatNotifierPolicyTest {
     }
 
     @Test fun finishActionCancelsShadeWhenAnsweredFromAnotherSurface() {
-        // Shade's own button was tapped -> show allowed/declined/expired/failed status on shade.
         assertEquals(FinishActionMode.SHOW_RESULT, decideFinishAction(hasOwnDecision = true, result = "handled"))
         assertEquals(FinishActionMode.SHOW_RESULT, decideFinishAction(hasOwnDecision = true, result = "gone"))
         assertEquals(FinishActionMode.SHOW_RESULT, decideFinishAction(hasOwnDecision = true, result = "failed"))
 
-        // Answered/expired via LiveActivity (no shade decision) -> cancel shade notification immediately.
         assertEquals(FinishActionMode.CANCEL_SHADE, decideFinishAction(hasOwnDecision = false, result = "handled"))
         assertEquals(FinishActionMode.CANCEL_SHADE, decideFinishAction(hasOwnDecision = false, result = "gone"))
 
-        // Failed on another surface -> keep shade notification intact so user can retry.
         assertEquals(FinishActionMode.IGNORE, decideFinishAction(hasOwnDecision = false, result = "failed"))
     }
 }

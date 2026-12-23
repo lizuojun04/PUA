@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'hosts_state.dart';
 
-/// A version's real session and the durable human prompt for that reply.
 typedef ReplyVersion = ({String sessionId, int promptSeq});
 typedef ReplyVersionSelection = ({List<ReplyVersion> versions, int index, bool hasEdits});
 
@@ -33,14 +32,13 @@ class ReplyVersionsState {
 
   final HostRef host;
   final Map<String, _ReplyFork> _forks;
-  final List<String> _recent; // Least to most recently selected.
+  final List<String> _recent;
 
   late final _roots = _buildRoots();
   late final _turns = _buildTurns();
 
   Map<String, String> _buildRoots() {
     final roots = <String, String>{};
-    // Forks are kept in creation order; a child cannot be a parent first.
     for (final fork in _forks.values) {
       final parent = fork.parent.sessionId;
       roots[fork.childSessionId] = roots[parent] ??= parent;
@@ -60,9 +58,6 @@ class ReplyVersionsState {
     return (versions: versions, edited: edited);
   }
 
-  // The Host copies the log prefix with the original seqs. A prompt before
-  // the replaced one is inherited, except the child's own resend (whose seq
-  // can differ due to fork markers, queue edits and turn/step events).
   ReplyVersion _authorOf(ReplyVersion prompt) {
     var author = prompt;
     while (true) {
@@ -84,8 +79,6 @@ class ReplyVersionsState {
     }
   }
 
-  /// Versions of exactly this turn, first answer first. For an inherited
-  /// reply the active index is its authoring version, not the current session.
   ReplyVersionSelection? selectionFor(String sessionId, int promptSeq, {Set<String>? availableSessionIds}) {
     final author = _authorOf((sessionId: sessionId, promptSeq: promptSeq));
     final root = _turnRoot(author);
@@ -118,22 +111,16 @@ class ReplyVersionsState {
       return null;
     }
 
-    // Return to the extension of this exact reply the user last opened. If
-    // its author has gone, a surviving prefix can still carry the version.
     return inheriting(_recent.reversed) ?? (available(author.sessionId) ? author : inheriting(_roots.keys));
   }
 
-  /// The session is a newly opened version waiting for its first human input.
   bool needsPrompt(String sessionId) {
     final fork = _forks[sessionId];
     return fork != null && fork.childPromptSeq == null;
   }
 
-  /// Stable identity of a reply-version group, not an action target.
   String drawerGroupId(String sessionId) => _roots[sessionId] ?? sessionId;
 
-  /// Known real session ids in this drawer group (or just [sessionId] for an
-  /// ordinary conversation). The host inventory determines availability.
   Set<String> sessionIdsFor(String sessionId) {
     final root = _roots[sessionId];
     if (root == null) return {sessionId};
@@ -143,9 +130,6 @@ class ReplyVersionsState {
     };
   }
 
-  /// [rows] are already newest first and eligible for this list. If the last
-  /// selection isn't among them, keep an eligible version instead of hiding
-  /// the whole group (e.g. a fork has not yet sent its prompt).
   List<SessionSummary> collapse(List<SessionSummary> rows) {
     if (_forks.isEmpty) return rows;
     final available = {for (final row in rows) row.sessionId};
@@ -223,8 +207,6 @@ class ReplyVersionsState {
 }
 
 class ReplyVersionsController extends AsyncNotifier<ReplyVersionsState> {
-  // Each host's load and mutations share a chain: a late read/write can't
-  // undo a newer choice, even when the user switches away and back.
   final _byHost = <HostRef, Future<ReplyVersionsState>>{};
   late HostRef _host;
 
@@ -265,7 +247,6 @@ class ReplyVersionsController extends AsyncNotifier<ReplyVersionsState> {
     await next;
   }
 
-  /// Records an edit or regenerate, not a manual fork of a finished turn.
   Future<void> recordFork(
     HostRef host, {
     required String parentSessionId,
@@ -280,7 +261,6 @@ class ReplyVersionsController extends AsyncNotifier<ReplyVersionsState> {
     ),
   );
 
-  /// The child's first durable resent human prompt is authoritative.
   Future<void> bindChildPrompt(HostRef host, String childSessionId, int childPromptSeq) =>
       _update(host, (index) => index._bind(childSessionId, childPromptSeq));
 

@@ -7,7 +7,6 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
-/** A launchable app. */
 data class PhoneAppIdentity(val packageName: String, val uid: Int) {
     init { require(packageName.isNotBlank() && uid >= 0) }
 }
@@ -16,33 +15,25 @@ data class AppEntry(val label: String, val identity: PhoneAppIdentity) {
     val packageName: String get() = identity.packageName
 }
 
-/** The handler being requested, not proof of the foreground app or a completed operation. */
 sealed interface SystemTarget {
     data class Known(val app: AppEntry) : SystemTarget
     data object UserChoice : SystemTarget
-    /** PM could not name the handler; the Intent is sent as it is, after a one-time confirmation. */
     data object Unknown : SystemTarget
 }
 
-/** Android keeps the Intent private; Core checks its prepared target and explicit package for approval. */
 interface SystemLaunch {
     val target: SystemTarget
-    /** The fixed Intent's explicit package, when known; this does not certify a UID. */
     val packageName: String? get() = null
 }
 
-/** target is present only once a platform start was attempted, including a throwing start. */
 class SysResult(val ok: Boolean, val message: String, val target: SystemTarget? = null,
-    /** A returned platform start still needs the person to check its actual effect. */
     val requiresReview: Boolean = false) {
     val appLabel: String? get() = (target as? SystemTarget.Known)?.app?.label
 }
 
-/** System actions consumed by Core, implemented by Android and faked at the same boundary in tests. */
 interface SystemApi {
     fun apps(): List<AppEntry>
     fun isInstalled(pkg: String): Boolean
-    /** A named package can have notification settings without a launcher activity. */
     fun notificationSettingsPackage(pkg: String): AppEntry? = null
     fun prepareLaunch(app: AppEntry): Either<String, SystemLaunch>
     fun prepareUrl(url: String): Either<String, SystemLaunch>
@@ -55,21 +46,18 @@ interface SystemApi {
         SysResult(false, "CALENDAR_UNAVAILABLE")
 }
 
-/** PM adapter data. No package-name heuristic can identify every platform/OEM resolver. */
 internal data class SystemHandler(val packageName: String, val component: String, val uid: Int)
 internal sealed interface SystemResolution {
     data class Known(val handler: SystemHandler) : SystemResolution
     data object Choice : SystemResolution
 }
 
-/** Classifies PM facts during Android preparation. Null means the target identity is unknown. */
 internal object SystemHandlers {
-    /** ActivityInfo.enabled may still be the manifest flag for a runtime-enabled launcher alias. */
     fun componentEnabled(manifestEnabled: Boolean, readSetting: () -> Int): Boolean = try {
         when (readSetting()) {
-            0 -> manifestEnabled // PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-            1 -> true // PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else -> false // Explicitly disabled or unknown: never fall back to the manifest.
+            0 -> manifestEnabled
+            1 -> true
+            else -> false
         }
     } catch (_: Exception) { false }
 
@@ -85,13 +73,11 @@ internal object SystemHandlers {
         if (!valid(candidates, packageName) || resolved == null || resolved.packageName.isBlank() ||
             resolved.component.isBlank() || resolved.uid < 0) return null
         if (resolved in candidates) return SystemResolution.Known(resolved)
-        // A conflicting UID for the same component is not a reason to launch a chooser.
         if (candidates.any { it.packageName == resolved.packageName && it.component == resolved.component }) return null
         return if (allowChoice) SystemResolution.Choice else null
     }
 }
 
-/** The fixed `intent` kinds (no arbitrary Intents: they could carry any component or extra). */
 sealed interface IntentSpec {
     data class Alarm(val hour: Int, val minute: Int, val message: String?, val days: List<Int>) : IntentSpec
     data class Timer(val seconds: Int, val message: String?) : IntentSpec
@@ -110,7 +96,6 @@ sealed interface IntentSpec {
     data class Settings(val page: String, val app: String?) : IntentSpec
 
     companion object {
-        /** Parses `intent` arguments; [Either.Left] is the message for the model. */
         fun parse(a: Args, zone: ZoneId): Either<String, IntentSpec> {
             // l10n:keep agent tool validation
             val kind = a.str("kind") ?: return Either.Left("intent 需要 kind：${PhoneToolCatalog.INTENT_KINDS.joinToString(" / ")}")
@@ -205,7 +190,6 @@ sealed interface IntentSpec {
 
         class Time(val ms: Long, val dateOnly: Boolean)
 
-        /** `2026-10-24T19:00`, `2026-10-24 19:00[:ss]`, with an optional offset, or a bare date. */
         fun parseTime(text: String, zone: ZoneId): Time? {
             val t = text.trim().replace(' ', 'T')
             try {
@@ -232,7 +216,6 @@ sealed interface IntentSpec {
     }
 }
 
-/** Deep-link builders for `intent kind=navigate` (高德 URI API / 百度 / geo:). */
 object NavUris {
     const val AMAP = "com.autonavi.minimap"
     const val BAIDU = "com.baidu.BaiduMap"
@@ -275,7 +258,6 @@ object NavUris {
     }
 }
 
-/** Which URLs `open` may hand to the system: no `intent:` (arbitrary components), no local files. */
 object UrlPolicy {
     private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.\\-]*):")
     private val BLOCKED = setOf("intent", "file", "content", "javascript", "data", "android-app", "about", "chrome", "jar", "vnd.youtube.launch")
@@ -293,7 +275,6 @@ object UrlPolicy {
     }
 }
 
-/** Finds an app by package or name. */
 object AppMatch {
     sealed interface Result {
         class Found(val app: AppEntry) : Result
@@ -341,14 +322,10 @@ sealed interface Either<out L, out R> {
     class Right<R>(val value: R) : Either<Nothing, R>
 }
 
-/** Lenient typed access to tool arguments (models send "7" for 7 and 7.0 for 7). */
 class Args(internal val map: Map<String, Any?>) {
     fun has(key: String) = map[key] != null
-    /** Presence differs from the existing non-null has(): explicit null must not request AUTO. */
     fun provided(key: String) = map.containsKey(key)
-    /** Disclosure choices require an actual JSON boolean, not a coerced string or number. */
     fun strictBool(key: String) = map[key] as? Boolean
-    /** Focus input preserves the actual JSON string; existing type coercion is unchanged. */
     fun strictText(key: String) = map[key] as? String
     fun strictInt(key: String): Int? = when (val value = map[key]) {
         is Int -> value
@@ -363,7 +340,6 @@ class Args(internal val map: Map<String, Any?>) {
         else -> null
     }
 
-    /** The raw string, untrimmed (text to type). */
     fun text(key: String): String? = when (val v = map[key]) {
         is String -> v
         is Number -> v.toString()

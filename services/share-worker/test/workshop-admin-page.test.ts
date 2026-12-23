@@ -3,9 +3,6 @@ import { createHash, webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { WORKSHOP_ADMIN_HTML, WORKSHOP_ADMIN_SCRIPT } from '../src/workshop-admin-page';
 
-// Exercise the exact inline script served to the browser, not a test-side
-// implementation of its request or state rules. No browser, network or package
-// renderer is used by these tests.
 const delivered = /<script>([\s\S]*?)<\/script>/.exec(WORKSHOP_ADMIN_HTML)![1]!;
 function section(name: string) {
   const start = `/* WORKSHOP_ADMIN_${name}_START */`, end = `/* WORKSHOP_ADMIN_${name}_END */`;
@@ -37,8 +34,6 @@ function detail(id = SID, status = 'pending'): any {
     summary: { validator: 'synthetic-validator', files: 2, expandedBytes: 2345 }, checks: [{ level: 'pass', code: 'package_validation_passed', message: special }],
     files: [file()], nextFileCursor: null } };
 }
-// A complete synthetic 1x1 RGBA PNG. The controlled DOM below still does not
-// decode pixels: each test explicitly supplies the browser load/error event.
 const publicPng = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNwaDjwHwAFBAKAPJ4DgAAAAABJRU5ErkJggg==', 'base64'));
 const publicHash = createHash('sha256').update(publicPng).digest('hex');
 function publicDetail(id = SID, status = 'pending'): any {
@@ -48,8 +43,6 @@ function publicDetail(id = SID, status = 'pending'): any {
     sha256: publicHash, size: publicPng.length, width: 1, height: 1 };
   return value;
 }
-// Synthetic 4x2 PNGs with eXIf orientation and density metadata. Tests below
-// supply browser callbacks; no claim is made that this fake DOM decodes EXIF.
 const orientationPng = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAGmVYSWZJSSoACAAAAAEAEgEDAAEAAAAGAAAAAAAAALdIESkAAAASSURBVHicY3BoOPAfGTOgCwAASbUT+UK3jwUAAAAASUVORK5CYII=', 'base64'));
 const densityPng = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAbGVYSWZJSSoACAAAAAQAGgEFAAEAAAA+AAAAGwEFAAEAAABGAAAAKAEDAAEAAAACAAAAaYcEAAEAAABOAAAAAAAAAJAAAAABAAAAkAAAAAEAAAACAAKgBAABAAAAAgAAAAOgBAABAAAAAQAAAAAAAABVIRXPAAAAEklEQVR4nGNwaDjwHxkzoAsAAEm1E/lCt48FAAAAAElFTkSuQmCC', 'base64'));
 function publicDetailForPng(bytes: Uint8Array, width: number, height: number): any {
@@ -183,8 +176,6 @@ describe('delivered admin document and pure contracts', () => {
   });
   it('requires a permitted image type and matching signature before making a Blob', () => {
     const L = logic(), png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-    // This is only the browser-side type/signature guard. Server validation is
-    // separately required; these header bytes are not a complete valid image.
     expect(L.previewBytes(png, 'image/png')).toBe(true); expect(L.previewBytes(png, 'image/jpeg')).toBe(false);
     expect(L.previewBytes(new Uint8Array([60, 115, 118, 103, 62]), 'image/svg+xml')).toBe(false);
     expect(L.previewBytes(new Uint8Array([255, 216, 255]), 'image/jpeg')).toBe(true);
@@ -246,7 +237,7 @@ class FakeDocument {
     return this.getElementById(match[1]!).querySelectorAll(match[2]!);
   }
   addEventListener(type: string, listener: Listener) { this.listeners.set(type, [...(this.listeners.get(type) || []), listener]); }
-  changed() { /* No rendering engine; event promises are the completion gates. */ }
+  changed() {  }
 }
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -273,8 +264,6 @@ function browser(handler: (path: string, init: any) => Promise<any> | any) {
   const document = new FakeDocument(), windowEvents = new Map<string, Listener>(), calls: { path: string; init: any }[] = [];
   const tasks: Promise<unknown>[] = [], timers = new Map<number, () => void>(), urls: string[] = [], revoked: string[] = [];
   const fileReads: { result: string; onload: null | (() => void); onerror: null | (() => void) }[] = [];
-  // Include numbered HTML headings (especially h2#confirm-title). The fixture
-  // maps this fixed document; it is not a general-purpose HTML parser.
   for (const match of WORKSHOP_ADMIN_HTML.matchAll(/<([a-z][a-z0-9]*)\b([^>]*\bid="([^"]+)"[^>]*)>/g)) {
     const element = document.createElement(match[1]!); element.hidden = /\bhidden\b/.test(match[2]!); document.elements.set(match[3]!, element);
   }
@@ -465,8 +454,6 @@ describe('same delivered script with controlled DOM and fetch', () => {
     try {
       await f.login(); await f.open(); f.byId('review-reason').value = reason;
       await f.byId('approve').fire('click'); expect(f.calls.filter(call => call.init.method === 'POST')).toHaveLength(0);
-      // Preserve the original lookup Error/stack even if the page catches it
-      // and displays only its generic public error notice.
       expect(f.document.lookupErrors).toEqual([]);
       expect(f.byId('confirm').hidden).toBe(false); expect(f.byId('confirm-target').textContent).toContain(SID);
       expect(f.byId('confirm-title').tagName).toBe('h2'); expect(f.byId('confirm-reason').textContent).toBe(reason);

@@ -1,5 +1,3 @@
-// Explicit test-only EntryAbility import contract. Real plugin/SDK targets stay
-// in each consumer fixture; this module never loads or replaces product code.
 export const entryAbilityImports = Object.freeze({
   '../plugins/PastePlugin': ['default'],
   '../plugins/AppLinksPlugin': ['default'],
@@ -96,7 +94,6 @@ export function createEntryAbilityImports(overrides = {}) {
     const names = entryAbilityImports[specifier];
     if (!specifier.startsWith('.') || !names) throw new Error('Unregistered EntryAbility import: ' + specifier);
     if (Object.hasOwn(overrides, specifier)) return overrides[specifier]();
-    // NativeHost is an actual host boundary, never silently stubbed by this map.
     if (specifier === '../runtime/NativeHost') throw new Error('EntryAbility NativeHost requires explicit boundary');
     const exports = Object.fromEntries(names.map(name => [name, EntryPluginStub]));
     return new Proxy(Object.freeze(exports), {

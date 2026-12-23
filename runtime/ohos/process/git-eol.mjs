@@ -1,5 +1,3 @@
-// Byte-level autocrlf behavior, checked against Git 2.51.1 native oracles and
-// its convert.c rules. This is not a text decoder or a .gitattributes engine.
 function automaticText(bytes) {
   let linePairs = 0, ordinary = 0, controls = 0;
   for (let index = 0; index < bytes.length; index++) {
@@ -16,7 +14,6 @@ function automaticText(bytes) {
   return { text: controls <= Math.floor(ordinary / 128), linePairs };
 }
 
-/** Preserve binary, existing index CRLF and every non-newline byte verbatim. */
 export function normalizeAutoCrlf(bytes, indexBytes) {
   const work = automaticText(bytes);
   if (!work.text || !work.linePairs) return bytes;

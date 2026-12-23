@@ -37,8 +37,6 @@ void main() {
       TavernModelClient.endpoint(config(deepseek: false, baseUrl: 'https://example.test/v1/chat/completions')),
       Uri.parse('https://example.test/v1/chat/completions'),
     );
-    // Removing a fragment must preserve the service's query, including an
-    // explicitly empty query, for both path construction and a complete URL.
     for (final row in const [
       (
         true,

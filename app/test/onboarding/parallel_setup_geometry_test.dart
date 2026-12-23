@@ -1,8 +1,3 @@
-// Measured, not eyeballed: the unpack capsule's insets and centring, its slot
-// that never moves the page, the status sheet's buttons, and every first-run
-// page that runs beside the unpack at 320 dp with 1.3× and 2× text, in both
-// languages, without an overflow or a cut-off line.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/performance/performance_state.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -39,7 +34,6 @@ const _slot = ValueKey('setup-capsule-slot');
 Widget _beside(Widget page, {int step = 2}) =>
     OnboardingProgress(step: step, steps: 3, runtime: true, onRemote: () {}, child: page);
 
-/// [goldenApp] in either language, with the text size the platform reports.
 Widget _app(Widget home, {required Locale locale, required List<Override> overrides}) => ProviderScope(
   overrides: [
     localConnectionProvider.overrideWith(FakeConnection.new),
@@ -58,7 +52,6 @@ Widget _app(Widget home, {required Locale locale, required List<Override> overri
     theme: withTestFonts(buildLightTheme()),
     locale: locale,
     supportedLocales: AppLocale.supported,
-    // No L10n delegate, as in goldenApp: text follows AppLocale (appL10n).
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -98,7 +91,6 @@ Future<UnpackingRuntime> _pump(
   return fake;
 }
 
-/// No line anywhere cut short by its line limit.
 void _expectNothingCut(WidgetTester tester, String where) {
   for (final paragraph in tester.allRenderObjects.whereType<RenderParagraph>()) {
     expect(paragraph.didExceedMaxLines, isFalse, reason: '$where: "${paragraph.text.toPlainText()}" is cut');
@@ -127,11 +119,9 @@ void main() {
         final mark = tester.getRect(find.byKey(const ValueKey('setup-capsule-mark')));
         expect(mark.center.dy, moreOrLessEquals(pill.center.dy, epsilon: 0.01));
         if (scale == 1) {
-          // The ring sits concentric with the rounded end.
           expect(mark.center.dx - pill.left, moreOrLessEquals(pill.height / 2, epsilon: 0.5));
           expect(mark.height, moreOrLessEquals(content.height, epsilon: 0.01));
         }
-        // Centred on the page, the same distance from both edges.
         expect(pill.left, moreOrLessEquals(390 - pill.right, epsilon: 0.01));
         expect(tester.takeException(), isNull);
       });
@@ -241,7 +231,6 @@ void main() {
         unpackingState(0.68),
         const [],
         (tester) async {
-          // At a large text size the page scrolls: bring the sign-in in first.
           final signIn = find.byType(FilledButton).first;
           await tester.ensureVisible(signIn);
           await tester.pump();
@@ -289,7 +278,6 @@ void main() {
             if (then != null) await then(tester);
             expect(tester.takeException(), isNull);
             _expectNothingCut(tester, label);
-            // The capsule, where there is one, stays inside the page.
             final capsule = find.byKey(_capsule);
             if (capsule.evaluate().isNotEmpty) {
               final rect = tester.getRect(capsule);

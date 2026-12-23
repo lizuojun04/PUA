@@ -1,5 +1,3 @@
-// Actual 0.3 prefix Schemastery plus native service Config graphs; no replaced serializers.
-// DSH_PREFIX=/path/to/patched-prefix node --test runtime/tests/schemastery-json-context.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
@@ -135,7 +133,6 @@ for (const [name, z] of modules) {
     await api.handle({ method: 'GET' }, {}, '/pua/v1/plugin-config/broken');
     assert.equal(response.status, 404);
     assert.equal(response.body.error.code, 'entry-unavailable');
-    // No test-side cleanup between the failed and successful public operations.
     await api.handle({ method: 'GET' }, {}, '/pua/v1/plugin-config/healthy');
     assert.equal(response.status, 200);
     assert.deepEqual(response.body.value, { visible: 'healthy' });
@@ -144,8 +141,6 @@ for (const [name, z] of modules) {
   });
 }
 
-// These are the selected 0.3 runtime's real schemas, including the native Agent
-// factory's maxParallelToolCalls option. No test copy of their schema is used.
 for (const [name, z] of modules) {
   test(`${name}: actual 0.3 service Config graphs recover and round-trip after metadata failure`, t => {
     isolate(t);
@@ -160,8 +155,6 @@ for (const [name, z] of modules) {
       const graph = graphOf(schema);
       assert.deepEqual(graph, healthy[index], 'the real consumer graph is unchanged by a failed unrelated root');
       const restored = z(graph)(input), native = schema(input);
-      // 0.3 Config parsing returns new Volatile references; compare their public
-      // snapshots, while checking that reconstruction preserves the reference kind.
       for (const key of volatileKeys) {
         assert.equal(isVolatile(restored[key]), true);
         assert.equal(isVolatile(native[key]), true);

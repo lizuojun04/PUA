@@ -1,4 +1,3 @@
-// 数据扩展；配套卡片页面、图片与 profile 由本机接线。没有常驻任务/定时器。
 import Want from '@ohos.app.ability.Want';
 import common from '@ohos.app.ability.common';
 import { FormExtensionAbility, formBindingData, formInfo, formProvider } from '@kit.FormKit';
@@ -13,7 +12,6 @@ export default class CompanionFormAbility extends FormExtensionAbility {
   onAddForm(want: Want): formBindingData.FormBindingData {
     const identity: Object | undefined = want.parameters?.[formInfo.FormParam.IDENTITY_KEY];
     if (typeof identity === 'string' && identity.length > 0) this.refresh(identity);
-    // Documented asynchronous-add path: no disk state is invented here.
     return formBindingData.createFormBindingData(widgetView(new WidgetValues(), new Date(), false));
   }
 
@@ -31,7 +29,6 @@ export default class CompanionFormAbility extends FormExtensionAbility {
       if (this.stopped || this.tickets.get(formId) !== ticket) return;
       await formProvider.updateForm(formId, formBindingData.createFormBindingData(widgetView(values, new Date())));
     }).catch((): void => {
-      // Keep the last displayed value; surface the failure without logging private text.
       console.error('Companion form data refresh failed');
     }).finally((): void => {
       if (this.tickets.get(formId) === ticket) this.tickets.delete(formId);

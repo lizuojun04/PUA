@@ -1,4 +1,3 @@
-// Actual current ETS and real Linux persistence; HiAppEvent delivery is an explicit fixture.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { resolve } from 'node:path';

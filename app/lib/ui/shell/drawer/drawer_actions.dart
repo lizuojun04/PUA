@@ -1,10 +1,3 @@
-// What the drawer's folder and multi-select controls do:
-// the flows behind the sheets, bulk 归档 / 置顶 / 移到文件夹, and the undo
-// toasts. Archiving follows the single-row archive in sessions_drawer.dart
-// (hide at once; stop running work and archive when the undo window ends).
-// Permanent session deletion lives in session_deletion.dart and has no undo;
-// deleting a folder here keeps its conversations and can be undone.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show SessionSummary;
@@ -36,7 +29,6 @@ void _toast(ScaffoldMessengerState? messenger, String text, {String? undoLabel, 
   );
 }
 
-/// 「对话列表」: the sheet, then what was picked in it.
 Future<void> openDrawerViewOptions(BuildContext context, WidgetRef ref, {VoidCallback? onClose}) async {
   final action = await showDrawerViewSheet(context);
   if (!context.mounted || action == null) return;
@@ -55,7 +47,6 @@ Future<void> openDrawerViewOptions(BuildContext context, WidgetRef ref, {VoidCal
   }
 }
 
-/// 新建文件夹, filing [sessionIds] in it. Returns the new folder's id.
 Future<String?> createFolderFlow(BuildContext context, WidgetRef ref, {List<String> sessionIds = const []}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final owner = container.read(activeHostProvider);
@@ -80,7 +71,6 @@ Future<String?> createFolderFlow(BuildContext context, WidgetRef ref, {List<Stri
   }
 }
 
-/// 编辑 a folder's name and mark.
 Future<void> editFolderFlow(BuildContext context, WidgetRef ref, DrawerFolder folder) async {
   final view = ref.read(drawerViewProvider.notifier);
   final draft = await showFolderEditor(
@@ -92,8 +82,6 @@ Future<void> editFolderFlow(BuildContext context, WidgetRef ref, DrawerFolder fo
   await view.updateFolder(folder.id, name: draft.name, tint: () => draft.tint, emoji: () => draft.emoji);
 }
 
-/// Long press on a folder: start a chat, edit, or delete the folder.
-/// Deleting keeps its conversations; undo puts the folder back.
 Future<void> folderActionsFlow(
   BuildContext context,
   WidgetRef ref,
@@ -135,8 +123,6 @@ Future<void> folderActionsFlow(
           },
         );
         await notice.closed;
-        // Keep the lease through restore's own await, even if the action closes
-        // its Snackbar first. Container disposal closes the subscription itself.
         await undo;
     }
   } finally {
@@ -144,8 +130,6 @@ Future<void> folderActionsFlow(
   }
 }
 
-/// 移到文件夹 for [sessionIds] (one row, or the multi-select). Ends multi-select
-/// once something moved.
 Future<void> moveToFolderFlow(BuildContext context, WidgetRef ref, List<String> sessionIds) async {
   if (sessionIds.isEmpty) return;
   final view = ref.read(drawerViewProvider);
@@ -178,7 +162,6 @@ Future<void> moveToFolderFlow(BuildContext context, WidgetRef ref, List<String> 
     case PickNoFolder():
       target = null;
     case PickNewFolder():
-      // The editor files them; undo takes them back out (the folder stays).
       final folderOf = view.folderOf;
       final before = {for (final id in ids) id: folderOf[id]};
       final id = await createFolderFlow(context, ref, sessionIds: ids);
@@ -198,8 +181,6 @@ Future<void> moveToFolderFlow(BuildContext context, WidgetRef ref, List<String> 
   );
 }
 
-/// Bulk 置顶: pins the chosen conversations, or unpins them when all are
-/// pinned already.
 Future<void> pinSelectionFlow(BuildContext context, WidgetRef ref) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final chosen = container.read(drawerSelectionProvider);
@@ -217,8 +198,6 @@ Future<void> pinSelectionFlow(BuildContext context, WidgetRef ref) async {
   final selection = container.read(drawerSelectionProvider.notifier);
   final pinned = container.read(workspacesProvider).pinnedSessionIds.toSet();
   final unpin = ids.every(pinned.contains);
-  // A return to A cannot revive a batch retired while B was selected. Keep
-  // ownership independent of the drawer widget, which can close mid-request.
   var retired = false;
   final hostChanges = container.listen(activeHostProvider, (_, next) {
     if (next != selectedHost) retired = true;
@@ -239,8 +218,6 @@ Future<void> pinSelectionFlow(BuildContext context, WidgetRef ref) async {
           identical(connection.client.mux.generation, generation) &&
           connection.client.mux.lastReadyGenerationNumber == ready;
     } on StateError {
-      // A synchronous dependency notification can dispose the scope while a
-      // subscription read is flushing. An unavailable owner cannot continue.
       retired = true;
       return false;
     }
@@ -248,7 +225,6 @@ Future<void> pinSelectionFlow(BuildContext context, WidgetRef ref) async {
 
   var done = 0;
   try {
-    // Pinned last ends up first: preserve the original bottom-up order.
     for (final id in unpin ? ids : ids.reversed.where((id) => !pinned.contains(id))) {
       if (!owned()) return;
       try {
@@ -257,12 +233,10 @@ Future<void> pinSelectionFlow(BuildContext context, WidgetRef ref) async {
         done++;
       } catch (_) {
         if (!owned()) return;
-        // Count a same-owner failure below and continue the requested batch.
       }
     }
     if (!owned() || !identical(container.read(drawerSelectionProvider), chosen)) return;
     selection.end();
-    // Ending selection may synchronously create a new selection or switch Host.
     if (!owned() ||
         container.read(drawerSelectionProvider) != null ||
         !context.mounted ||
@@ -282,8 +256,6 @@ Future<void> pinSelectionFlow(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Bulk 归档: one undo window for the selected batch; running work stops when
-/// it is archived.
 Future<void> archiveSelectionFlow(BuildContext context, WidgetRef ref) async {
   final selection = ref.read(drawerSelectionProvider);
   final ids = selection?.toList() ?? const <String>[];
@@ -300,8 +272,6 @@ Future<void> archiveSelectionFlow(BuildContext context, WidgetRef ref) async {
   final generation = connection?.client.mux.generation;
   final readyGeneration = connection?.client.mux.lastReadyGenerationNumber;
   unawaited(scheduleArchiveNotice(context, ref, ids, text));
-  // Scheduling clears the current conversation synchronously. A listener may
-  // change Host or start a new selection, even with exactly the same IDs.
   if (!context.mounted ||
       ref.read(activeHostProvider) != host ||
       !identical(ref.read(activeConnectionProvider).value, connection) ||

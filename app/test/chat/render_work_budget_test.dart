@@ -1,4 +1,3 @@
-// Work-count contracts, not host wall-time or Android frame-rate claims.
 import 'dart:async';
 import 'dart:collection';
 

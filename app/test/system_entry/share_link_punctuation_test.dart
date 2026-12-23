@@ -161,7 +161,6 @@ void codecCases() {
         isNull,
       );
       expect(IncomingShare(text: valid, skipped: const [SkippedShare(ShareSkipReason.unreadable)]).shareLink, isNull);
-      // The general parser deliberately keeps its previous contract.
       expect(ShareLink.find('（$valid）')!.code, endsWith('）'));
     } finally {
       debugDefaultTargetPlatformOverride = null;

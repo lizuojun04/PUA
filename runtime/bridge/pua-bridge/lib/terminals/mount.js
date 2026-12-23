@@ -5,8 +5,6 @@ import { createHostTerminalRemote, HOST_TERMINAL_REMOTE_METADATA } from './remot
 const ORIGINAL = Symbol.for('cordis.original');
 const raw = value => value?.[ORIGINAL] ?? value;
 
-// The active service's owning fiber holds the validated configuration. Raw
-// loader options and another isolated controller are not this Host's policy.
 function configuration(ctx) {
   const controller = raw(ctx.get('terminalController'));
   for (const entry of ctx.get('loader').entries()) {
@@ -33,8 +31,6 @@ export function mountHostTerminals(ctx) {
   ctx.inject(['terminalController', 'loader', 'subprocess', 'fs', 'workingDirectory'], scope => {
     const binding = {ctx: scope, active: true};
     let ready;
-    // Register invalidation before waiting for earlier cleanup. A dependency
-    // can disappear while that wait is pending; it must not publish a late pool.
     scope.effect(() => async () => {
       binding.active = false;
       if (current === binding) current = undefined;
@@ -42,12 +38,8 @@ export function mountHostTerminals(ctx) {
       await binding.manager?.dispose();
     }, 'pua-bridge: Host terminal owner');
     ready = (async () => {
-      // A failed terminate retains the previous owner. Replacement services
-      // cannot erase its allocations by starting a fresh empty Host pool.
       if (previous) await previous.dispose();
       if (scope.get('subprocess').capabilities?.pty === false) return;
-      // The one place that decides whether this engine can host terminals:
-      // without its helpers no manager is published and the capability stays off.
       const helpers = await (engine ??= loadTerminalEngine(ctx.get('profileContext')?.installAnchor));
       if (!helpers || !binding.active || disposed) return;
       binding.manager = createHostTerminalManager({

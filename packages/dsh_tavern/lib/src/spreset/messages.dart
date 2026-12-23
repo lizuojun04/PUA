@@ -249,8 +249,6 @@ Future<List<SPresetTool>> resolveSPresetTools(
   if (registryMode == 'sync' && bindings.isEmpty && !synchronizeEmpty) return const [];
   final result = <SPresetTool>[];
   try {
-    // One registry synchronization preserves UUID sharing, the transient
-    // evaluation cache, unregister/prune order and retained registrations.
     final response = await evaluate(
       'ToolBindings',
       '',

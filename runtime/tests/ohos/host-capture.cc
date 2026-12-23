@@ -1,5 +1,3 @@
-// Actual Host threads and descriptors; only the embedded Node runner is fake.
-// Link-time poll observation measures wakeups without a product test hook.
 #include "host_core.h"
 #include <poll.h>
 #include <unistd.h>
@@ -103,7 +101,7 @@ dsh::HostOptions Options(const std::filesystem::path& base) {
   }
   return options;
 }
-}  // namespace
+}
 
 extern "C" int __real_poll(pollfd*, nfds_t, int);
 extern "C" int __wrap_poll(pollfd* fds, nfds_t count, int timeout) {
@@ -119,7 +117,6 @@ extern "C" int __wrap_poll(pollfd* fds, nfds_t count, int timeout) {
 
 extern "C" int __real_pipe(int*);
 extern "C" int __wrap_pipe(int* fds) {
-  // Stop deterministically before Capture has installed any reader/control fd.
   if (scenario == "stop-before-capture" && !gated_pipe.exchange(true))
     Until([] { return release_pipe.load(); });
   return __real_pipe(fds);
@@ -139,7 +136,6 @@ int main(int argc, char** argv) {
   } else if (scenario == "stop-race") {
     Until([] { return entered.load(); });
     host.Stop();
-    // No output and no new Stop call when the runner later becomes active.
     std::this_thread::sleep_for(std::chrono::milliseconds(140));
     release_runner = true;
   } else {
@@ -156,7 +152,7 @@ int main(int argc, char** argv) {
     runner_cv.notify_all();
   }
   const auto closing = Clock::now();
-  host.Wait();  // Must finish even while both duplicated writers remain open.
+  host.Wait();
   const auto close_ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - closing).count();
   for (const int fd : held_writers) if (fd >= 0) close(fd);
   const auto state = host.State();
@@ -179,7 +175,7 @@ int main(int argc, char** argv) {
     assert(out_tail && err_tail);
   }
   if (scenario == "stop-race") assert(stop_inactive >= 1 && stop_active >= 1);
-  host.Stop();  // No stale control fd survives Capture, including exception exit.
+  host.Stop();
   const bool pass = !idle || (idle_timeouts == 0 && idle_returns == 0);
   std::cout << "{\"case\":\"" << scenario << "\",\"status\":\"" << (pass ? "PASS" : "FAIL")
       << "\",\"idleWindowMs\":" << (idle ? 500 : 0) << ",\"idlePollTimeouts\":" << idle_timeouts

@@ -35,7 +35,7 @@ def tree(root, ignored=()):
         for path in pending.pop().iterdir():
             relative = path.relative_to(root).as_posix()
             if relative in ignored:
-                continue  # Do not traverse generated dependency or build directories.
+                continue
             mode = path.lstat().st_mode
             if stat.S_ISDIR(mode):
                 pending.append(path)
@@ -93,8 +93,6 @@ def prepare(name, source, output, config, config_sha):
     for target, hashes in config['targets'].items():
         if sha((source / target).read_bytes()) != hashes['beforeSha256']:
             raise ValueError('input target SHA256 mismatch: ' + target)
-    # git apply runs outside every repository and checks the entire patch before
-    # applying it. The only mutable input is this fresh private package copy.
     with tempfile.TemporaryDirectory(prefix='dsh-ohos-fork-') as temporary:
         temporary = Path(temporary)
         package = temporary / 'package'
@@ -152,9 +150,6 @@ def verify_resolved(path, output, entries, after_build=False):
 
 
 def installed_root(project, package):
-    # Match hvigor's OHPM resolver: the first visible package alias wins,
-    # starting at the importing entry module, then its ancestors. Do not scan
-    # .ohpm for a copy whose contents happen to match our pins.
     importer = project.resolve(strict=True) / 'entry'
     searched = []
     for directory in (importer, *importer.parents):

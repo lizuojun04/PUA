@@ -1,19 +1,3 @@
-// Signing in to the forum with a Discourse User API Key, the mechanism the
-// official DiscourseHub app uses.
-//
-// ```text
-// signIn() ─► key pair (made once, kept in secure storage) + nonce
-//          ─► Custom Tab: <forum>/user-api-key/new?public_key=…&nonce=…
-//               &auth_redirect=pua://forum/auth&scopes=…&padding=oaep
-//             the user logs in (GitHub / LINUX DO / Gitee / e-mail) and approves
-//          ─► pua://forum/auth?payload=<base64 RSA>   (lib/links router)
-// handleRedirect() ─► decrypt, check the nonce, keep the key ─► /session/current.json
-// signOut() ─► POST /user-api-key/revoke, forget the key
-// ```
-//
-// The pending nonce is stored too: Android may kill the app while the browser
-// is up, and the redirect then cold-starts it.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -31,7 +15,6 @@ import 'forum_crypto.dart';
 import 'forum_models.dart';
 import 'forum_state.dart';
 
-/// Platform secure storage for the forum's key pair and API key.
 class SecureForumStore implements SecretStore {
   SecureForumStore([FlutterSecureStorage? storage]) : _storage = AppSecureStorage(storage);
 
@@ -51,15 +34,12 @@ class SecureForumStore implements SecretStore {
 
 final forumSecretStoreProvider = Provider<SecretStore>((ref) => SecureForumStore());
 
-/// Makes (or, in tests, hands out) the install's RSA key pair.
 final forumKeyPairFactoryProvider = Provider<Future<ForumKeyPair> Function()>((ref) => generateForumKeyPair);
 
 enum ForumAuthPhase {
-  /// Reading the stored key at startup.
   restoring,
   signedOut,
 
-  /// The browser is open on the approval page.
   waiting,
   signedIn,
 }
@@ -70,15 +50,12 @@ class ForumAuthState {
   final ForumAuthPhase phase;
   final ForumCredentials? credentials;
 
-  /// Null right after sign-in until `/session/current.json` answers.
   final ForumCurrentUser? user;
 
-  /// The last sign-in problem, one short line.
   final String? error;
 
   bool get signedIn => phase == ForumAuthPhase.signedIn && credentials != null;
 
-  /// The number on the bell.
   int get unread => user?.allUnread ?? 0;
 
   ForumAuthState copyWith({
@@ -95,7 +72,6 @@ class ForumAuthState {
   );
 }
 
-/// Storage keys (namespaced `forum.` by [SecureForumStore]).
 abstract final class _Keys {
   static const keyPair = 'rsa';
   static const clientId = 'client';
@@ -112,8 +88,6 @@ class ForumAuthController extends Notifier<ForumAuthState> {
   @override
   ForumAuthState build() {
     _base = ref.watch(forumBaseUrlProvider);
-    // A rebuild keeps this object: on HarmonyOS, where saved credentials can be
-    // cleared, the pair is read again rather than remembered past that.
     if (ref.read(operatingSystemProvider) == 'ohos') _keys = null;
     unawaited(_restore(_base));
     return const ForumAuthState();
@@ -148,7 +122,6 @@ class ForumAuthController extends Notifier<ForumAuthState> {
       final keys = raw == null ? null : ForumKeyPair.fromJson(jsonDecode(raw));
       if (keys != null && keys.bits >= 2048) return _keys = keys;
     } catch (_) {
-      // Unreadable: make a new pair.
     }
     final keys = await ref.read(forumKeyPairFactoryProvider)();
     await _store.write(_Keys.keyPair, jsonEncode(keys.toJson()));
@@ -163,7 +136,6 @@ class ForumAuthController extends Notifier<ForumAuthState> {
     return id;
   }
 
-  /// The approval page for a fresh nonce.
   Future<Uri> authorizeUrl() async {
     final keys = await _keyPair();
     final clientId = await _clientId();
@@ -185,7 +157,6 @@ class ForumAuthController extends Notifier<ForumAuthState> {
     );
   }
 
-  /// Opens the approval page in a Custom Tab. False when no browser opened.
   Future<bool> signIn() async {
     state = state.copyWith(phase: ForumAuthPhase.waiting, clearError: true);
     try {
@@ -203,14 +174,12 @@ class ForumAuthController extends Notifier<ForumAuthState> {
     return false;
   }
 
-  /// Back from the browser without a key.
   void cancel() {
     if (state.phase == ForumAuthPhase.waiting) {
       state = state.copyWith(phase: ForumAuthPhase.signedOut, clearError: true);
     }
   }
 
-  /// `pua://forum/auth?payload=…`. True when it signed the user in.
   Future<bool> handleRedirect(Uri uri) async {
     final payload = uri.queryParameters['payload'];
     if (payload == null || payload.isEmpty) return false;
@@ -229,7 +198,7 @@ class ForumAuthController extends Notifier<ForumAuthState> {
       await _store.write(_Keys.session(base), jsonEncode({'key': credentials.key, 'client': credentials.clientId}));
       await _store.delete(_Keys.pending);
       if (!ref.mounted) return true;
-      if (base != _base) return true; // Signed in to a forum the app has since moved away from.
+      if (base != _base) return true;
       state = ForumAuthState(phase: ForumAuthPhase.signedIn, credentials: credentials);
       unawaited(refreshUser());
       return true;
@@ -246,7 +215,6 @@ class ForumAuthController extends Notifier<ForumAuthState> {
     }
   }
 
-  /// Re-reads the signed-in user (unread counts). A dead key signs out.
   Future<void> refreshUser() async {
     final base = _base;
     final credentials = state.credentials;
@@ -267,13 +235,11 @@ class ForumAuthController extends Notifier<ForumAuthState> {
   bool _isCurrent(String base, ForumCredentials? credentials) =>
       ref.mounted && base == _base && identical(state.credentials, credentials);
 
-  /// The badge after reading notifications here.
   void setUnread(int count) {
     final user = state.user;
     if (user != null) state = state.copyWith(user: user.copyWith(allUnread: count < 0 ? 0 : count));
   }
 
-  /// The key stopped working (revoked on the web, expired): forget it.
   Future<void> expire() async {
     final base = _base;
     final credentials = state.credentials;
@@ -283,7 +249,6 @@ class ForumAuthController extends Notifier<ForumAuthState> {
     }
   }
 
-  /// Revokes the key on the forum (best effort) and forgets it.
   Future<void> signOut() async {
     final credentials = state.credentials;
     state = const ForumAuthState(phase: ForumAuthPhase.signedOut);
@@ -292,7 +257,6 @@ class ForumAuthController extends Notifier<ForumAuthState> {
       try {
         await _api(credentials).revokeKey();
       } catch (_) {
-        // Offline or already revoked: the key is gone from the phone either way.
       }
     }
   }

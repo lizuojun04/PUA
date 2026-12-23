@@ -10,7 +10,6 @@ import 'memory_workspace.dart';
 
 export 'memory_workspace.dart';
 
-/// Overrides that put [workspace] behind the 文件 page and previews.
 List<Override> workspaceOverrides(MemoryWorkspace workspace, {bool knownRoot = true, HostConnection? connection}) => [
   workspaceSourceProvider.overrideWith((ref, id) => workspace),
   workspaceRootProvider.overrideWith((ref, id) => knownRoot ? workspace.root : null),
@@ -18,7 +17,6 @@ List<Override> workspaceOverrides(MemoryWorkspace workspace, {bool knownRoot = t
   artifactThumbnailProvider.overrideWith((ref, key) async => null),
 ];
 
-/// [home] in the test app, with [workspace] behind it.
 Widget filesApp(
   Widget home,
   MemoryWorkspace workspace, {
@@ -35,7 +33,6 @@ Widget filesApp(
   ],
 );
 
-/// A small project used by the page tests and goldens.
 MemoryWorkspace sampleWorkspace() => MemoryWorkspace(
   files: {
     'README.md': '# 登录演示\n\n一个最小的 Flutter 登录页。\n\n## 运行\n\nflutter pub get\nflutter run\n',

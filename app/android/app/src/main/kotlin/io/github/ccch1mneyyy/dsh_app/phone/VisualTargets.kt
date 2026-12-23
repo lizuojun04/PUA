@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-/** Native-only scope facts. A continuity token is renewed after any intervening unknown scope. */
 sealed interface VisualScope {
     val screen: PhoneScreen
     val packageName: String
@@ -15,7 +14,6 @@ sealed interface VisualScope {
     }
 }
 
-/** A null scope carries target rules/app attribution only, never ordinary visual permission. */
 data class VisualTarget(val scope: VisualScope?, val target: TargetInfo, val unreadable: Boolean = false)
 
 data class VisualBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
@@ -25,7 +23,6 @@ data class VisualBounds(val left: Int, val top: Int, val right: Int, val bottom:
     fun overlaps(other: VisualBounds) = valid && other.valid && left < other.right && right > other.left && top < other.bottom && bottom > other.top
 }
 
-/** One bounded raw tree transaction; parentIndex is real recursion, never formatted indent. */
 data class VisualNode(
     val parentIndex: Int, val className: String?, val bounds: VisualBounds,
     val visible: Boolean, val enabled: Boolean, val clickable: Boolean, val actionClick: Boolean,
@@ -34,7 +31,6 @@ data class VisualNode(
     val text: String?, val description: String?, val hint: String?, val viewId: String?,
 )
 
-/** Conservative ordinary Button subset, shared by the two real screen drivers. */
 object VisualTargets {
     private val containers = setOf("android.widget.FrameLayout", "android.widget.LinearLayout", "android.widget.RelativeLayout")
     private fun ordinary(n: VisualNode): Boolean {
@@ -45,7 +41,6 @@ object VisualTargets {
     fun eligible(nodes: List<VisualNode>, viewport: VisualBounds, complete: Boolean): List<Int> {
         if (!complete || nodes.isEmpty() || nodes.size > 600 || !viewport.valid) return emptyList()
         if (nodes.indices.any { nodes[it].parentIndex !in -1 until it || nodes[it].rawChildCount < 0 }) return emptyList()
-        // Missing children cannot become a leaf merely because getChild failed.
         val children = IntArray(nodes.size)
         nodes.forEach { if (it.parentIndex >= 0) children[it.parentIndex]++ }
         if (nodes.indices.any { children[it] != nodes[it].rawChildCount }) return emptyList()

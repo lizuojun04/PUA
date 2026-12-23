@@ -32,8 +32,6 @@ class JsonPeerTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         async def callback(method, arguments):
             self.assertEqual("callback", method)
-            # The peer must read this nested request before the original outer
-            # request can finish. A sequential read/callback loop deadlocks here.
             return await self.peer.request("child", arguments)
 
         self.peer = await JsonPeer.start([sys.executable, "-u", "-c", PEER], callback)

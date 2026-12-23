@@ -26,12 +26,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 
-/**
- * The control's colours: the app's 雾蓝 (mist) neutrals, accent and brick-rose danger
- * (app/lib/ui/theme/palette.dart, surfaces.dart). Every surface is solid — the chrome glass's
- * no-blur fill, made opaque — with the glass's hairline, top rim and cool-ink shadow, so it reads
- * the same over any page and its text keeps its contrast (ink ≥ 13 : 1, faint ≥ 4.6 : 1).
- */
 internal class OverlayPalette(
     val surfaceTop: Int, val surfaceBottom: Int, val hairline: Int, val rim: Int, val shadow: Int,
     val ink: Int, val muted: Int, val faint: Int,
@@ -39,16 +33,9 @@ internal class OverlayPalette(
     val tonal: Int, val field: Int, val ripple: Int, val outline: Int,
     val danger: Int, val dangerSoft: Int, val onDangerSoft: Int,
     val dark: Boolean,
-    /** The running beam round the island's edge (empty: no beam); the screen edge's own tones. */
     val beam: IntArray = IntArray(0),
 ) {
     companion object {
-        /**
-         * The island: the capsule, the card, the ball and the background-screen window are one dark
-         * object in light and dark themes alike (a Dynamic-Island-like 灵动岛), so it reads the same
-         * over any app. Its accent is the app's [seed] lifted for a dark ground; its beam runs in the
-         * screen edge's tones (EdgeBeamPalette.edge).
-         */
         fun island(seed: Int): OverlayPalette {
             val (h, s, _) = EdgeBeamPalette.hsl(seed)
             val accent = EdgeBeamPalette.fromHsl(h, s.coerceIn(0.45f, 0.8f), 0.76f)
@@ -65,7 +52,6 @@ internal class OverlayPalette(
             )
         }
 
-        /** [over] laid on opaque [under] at [share] (opaque result). */
         private fun blend(under: Int, over: Int, share: Float): Int {
             fun ch(shift: Int) = ((under shr shift and 0xFF) * (1 - share) + (over shr shift and 0xFF) * share).roundToInt()
             return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
@@ -92,32 +78,23 @@ internal class OverlayPalette(
     }
 }
 
-/** What the mark in the ball and at the capsule's start says. */
 internal enum class MarkLook { RUNNING, PAUSED, WAITING, STOPPED }
 
 internal object OverlayMotion {
-    /** The app's emphasized curve (AppMotion.emphasized, M3 0.2 / 0 / 0 / 1). */
     val emphasized = PathInterpolator(0.2f, 0f, 0f, 1f)
 
-    /** iOS-style long tail for things that travel (AppMotion.glide). */
     val glide = PathInterpolator(0.32f, 0.72f, 0f, 1f)
 
-    /** Structural changes: fold, unfold, capsule ↔ card (AppMotion.emphasized). */
     const val MORPH_MS = 340L
 
-    /** The capsule following a longer or shorter line (AppMotion.standard). */
     const val RESIZE_MS = 240L
 
-    /** Cross-fades of text and marks (AppMotion.quick). */
     const val QUICK_MS = 160L
 
-    /** The running mark's breath (AppMotion.breath). */
     const val BREATH_MS = 2_400L
 
-    /** 系统设置 → 移除动画 sets the animator scale to 0. */
     fun on(): Boolean = if (Build.VERSION.SDK_INT >= 26) ValueAnimator.areAnimatorsEnabled() else true
 
-    /** The 闲置时不透明度 fade of a whole form: [view] to [alpha], over [durationMs] when [animated]. */
     fun fadeIdle(view: View, alpha: Float, animated: Boolean, durationMs: Long) {
         view.animate().cancel()
         if (!animated || !on()) {
@@ -132,10 +109,6 @@ internal fun Context.dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMP
 
 internal fun Context.dpf(v: Float): Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
 
-/**
- * The control's line glyphs, on a 24-unit grid, drawn with a round-capped 1.75-unit stroke unless
- * filled: Phosphor-like, the weight of the app's own icons.
- */
 internal enum class Glyph(val filled: Boolean) {
     PAUSE(true), PLAY(true), STOP(true), CHEVRON(false), LOCK(false), SEND(false), BALL(false), BACK(false), SPARK(true),
     MINIMIZE(false);
@@ -147,7 +120,6 @@ internal enum class Glyph(val filled: Boolean) {
                 addRoundRect(RectF(13.5f, 5.5f, 17f, 18.5f), 1.5f, 1.5f, Path.Direction.CW)
             }
             PLAY -> {
-                // A rounded triangle, its optical centre on the grid's centre.
                 moveTo(9f, 6.2f)
                 cubicTo(9f, 5.4f, 9.9f, 4.9f, 10.6f, 5.4f)
                 lineTo(18.2f, 10.8f)
@@ -161,7 +133,6 @@ internal enum class Glyph(val filled: Boolean) {
                 moveTo(6f, 9.5f); lineTo(12f, 15.5f); lineTo(18f, 9.5f)
             }
             LOCK -> {
-                // An open padlock: the shackle swung up off the right post.
                 addRoundRect(RectF(5f, 11f, 19f, 20.5f), 2.5f, 2.5f, Path.Direction.CW)
                 moveTo(8.5f, 11f); lineTo(8.5f, 7.5f)
                 cubicTo(8.5f, 3.5f, 14.5f, 2.8f, 15.4f, 6.6f)
@@ -172,10 +143,8 @@ internal enum class Glyph(val filled: Boolean) {
                 moveTo(6.5f, 11f); lineTo(12f, 5.5f); lineTo(17.5f, 11f)
             }
             BALL -> addCircle(12f, 12f, 6.5f, Path.Direction.CW)
-            // 最小化: a short bar low in the square, the window's own minimise sign.
             MINIMIZE -> { moveTo(7f, 15f); lineTo(17f, 15f) }
             BACK -> {
-                // 回到 PUA: a U-turn arrow back to the upper left (Phosphor's ArrowUUpLeft).
                 moveTo(7.5f, 12.75f); lineTo(3.5f, 8.75f); lineTo(7.5f, 4.75f)
                 moveTo(3.5f, 8.75f); lineTo(15f, 8.75f)
                 cubicTo(17.9f, 8.75f, 20.5f, 11.1f, 20.5f, 14f)
@@ -183,7 +152,6 @@ internal enum class Glyph(val filled: Boolean) {
                 lineTo(8.5f, 19.25f)
             }
             SPARK -> {
-                // What DSH thinks: a four-pointed sparkle, its sides drawn in.
                 moveTo(12f, 2.5f)
                 cubicTo(12.7f, 8.1f, 15.9f, 11.3f, 21.5f, 12f)
                 cubicTo(15.9f, 12.7f, 12.7f, 15.9f, 12f, 21.5f)
@@ -199,7 +167,6 @@ internal enum class Glyph(val filled: Boolean) {
         private val m = Matrix()
         private val out = Path()
 
-        /** Draws [g] [size] px square centred on ([cx], [cy]) with [paint] (its colour and alpha as set). */
         fun draw(canvas: Canvas, g: Glyph, cx: Float, cy: Float, size: Float, paint: Paint, rotation: Float = 0f) {
             val base = cache.getOrPut(g) { g.path() }
             val s = size / 24f
@@ -221,17 +188,11 @@ internal enum class Glyph(val filled: Boolean) {
     }
 }
 
-/**
- * The state mark, shared by the ball and the capsule's start so the two read as one object: a
- * ring with a dot that breathes while DSH works (the engine page's ring), two bars when paused,
- * three dots when it waits for the person, a rounded square when stopped. 22 dp across.
- */
 internal class MarkPainter(private val context: Context) {
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val rect = RectF()
 
-    /** [phase] 0–1: the breath (1 = full ring). [alpha] multiplies everything. */
     fun draw(canvas: Canvas, cx: Float, cy: Float, look: MarkLook, c: OverlayPalette, phase: Float, alpha: Float) {
         if (alpha <= 0f) return
         fun a(v: Float) = (255 * v * alpha).roundToInt().coerceIn(0, 255)
@@ -283,11 +244,6 @@ internal class MarkPainter(private val context: Context) {
         }
     }
 
-    /**
-     * The state as a small badge on an app icon's corner, centred on ([cx], [cy]): a disc of the
-     * surface with, inside, a breathing accent dot (working), two bars (paused), three dots
-     * (waiting) or a square (stopped).
-     */
     fun drawBadge(canvas: Canvas, cx: Float, cy: Float, look: MarkLook, c: OverlayPalette, phase: Float, alpha: Float) {
         if (alpha <= 0f) return
         fun a(v: Float) = (255 * v * alpha).roundToInt().coerceIn(0, 255)
@@ -330,12 +286,6 @@ internal class MarkPainter(private val context: Context) {
     }
 }
 
-/**
- * An app's icon as the island shows it: [sizePx] square, a rounded square whatever the launcher's
- * shape — its corners rounded to [CORNER] of its side — centred on ([cx], [cy]). An adaptive icon
- * is drawn from its layers (they reach a quarter of the side past each edge, as the system lays
- * them out) under that mask, not the system's own (often a circle); any other icon is cut to it.
- */
 internal class IconPainter {
     private val clip = Path()
     private val box = RectF()
@@ -367,7 +317,6 @@ internal class IconPainter {
             icon.draw(canvas)
         }
         canvas.restoreToCount(save)
-        // A hairline round it, so a white icon still has an edge on the dark island.
         rim.strokeWidth = sizePx / 40f
         rim.color = 0x26FFFFFF
         rim.alpha = (0x26 * alpha).roundToInt()
@@ -377,18 +326,12 @@ internal class IconPainter {
     }
 
     companion object {
-        /** iOS-like: a little under a quarter of the side. */
         const val CORNER = 0.235f
 
-        /** An adaptive icon's layers are 108 dp for a 72 dp face: 18 dp, a quarter of it, past each edge. */
         const val ADAPTIVE_BLEED = 0.25f
     }
 }
 
-/**
- * Paints the solid surface into a rounded rect: a faint top-to-bottom fall of the surface colour,
- * a top rim of light (the glass's highlight, which gives the dark surface its edge) and a hairline.
- */
 internal class SurfacePainter(private val context: Context) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -399,18 +342,15 @@ internal class SurfacePainter(private val context: Context) {
     private var shadedWith: OverlayPalette? = null
 
     fun draw(canvas: Canvas, rect: RectF, radius: Float, c: OverlayPalette) {
-        // The fall of colour is over the capsule's own height, so a card is no darker at its foot.
         val top = rect.top
         if (c !== shadedWith) {
             val span = context.dpf(CapsuleMetrics.HEIGHT_DP.toFloat())
             fill.shader = LinearGradient(0f, 0f, 0f, span, c.surfaceTop, c.surfaceBottom, Shader.TileMode.CLAMP)
-            // The rim: light on the upper edge, gone by a third of the capsule's height.
             rim.shader = LinearGradient(0f, 0f, 0f, span / 3, c.rim, c.rim and 0x00FFFFFF, Shader.TileMode.CLAMP)
             shadedWith = c
             shadedTop = Float.NaN
         }
         if (top != shadedTop) {
-            // The card grows up: the top moves every frame of the morph, the gradients follow it.
             shift.setTranslate(0f, top)
             fill.shader.setLocalMatrix(shift)
             rim.shader.setLocalMatrix(shift)
@@ -432,17 +372,11 @@ internal class SurfacePainter(private val context: Context) {
     private var beamWith: IntArray? = null
     private val turnM = Matrix()
 
-    /**
-     * Border beam on the island (Libraries.dev Border beam's rotate): a bright arc of [c]'s beam
-     * tones running round the edge, [turn] 0–1 of a lap, with a softer, wider glow inside it. The
-     * surface clips to its outline, so the glow only shows inward. [alpha] fades it in and out.
-     */
     fun drawBeam(canvas: Canvas, rect: RectF, radius: Float, c: OverlayPalette, turn: Float, alpha: Float) {
         if (alpha <= 0f || c.beam.size < 3) return
         if (beamWith !== c.beam) {
             val t = Color.TRANSPARENT
             val b = c.beam
-            // Two arcs half a lap apart, each fading in from nothing and out again.
             val colours = intArrayOf(t, b[0], b[3 % b.size], b[6 % b.size], t, t, b[1], b[4 % b.size], b[7 % b.size], t, t)
             val stops = floatArrayOf(0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1f)
             val shader = android.graphics.SweepGradient(0f, 0f, colours, stops)
@@ -466,11 +400,6 @@ internal class SurfacePainter(private val context: Context) {
     }
 }
 
-/**
- * The beam's lap and fade for one island surface: turns while [running] (one lap in
- * [LAP_MS]), fades in and out with it, and asks [view] for frames only while it shows. Without
- * animations it never turns or shows.
- */
 internal class IslandBeam(private val view: View) {
     private var spin: ValueAnimator? = null
     private var fade: ValueAnimator? = null
@@ -519,7 +448,6 @@ internal class IslandBeam(private val view: View) {
             addUpdateListener { alpha = it.animatedValue as Float; view.invalidate() }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
-                    // Faded out (and still wanted out: a cancelled fade-out may have been overtaken).
                     if (!(running && shown)) { spin?.cancel(); spin = null }
                 }
             })
@@ -528,12 +456,10 @@ internal class IslandBeam(private val view: View) {
     }
 
     companion object {
-        /** One lap: Border beam's 1.96 s for a card, a little slower for the larger window. */
         const val LAP_MS = 2_800L
     }
 }
 
-/** A soft cool-ink shadow for a view with an outline (API 28+ tints it; older ones draw grey). */
 internal fun View.softShadow(c: OverlayPalette, elevationDp: Float) {
     elevation = context.dpf(elevationDp)
     if (Build.VERSION.SDK_INT >= 28) {
@@ -543,10 +469,6 @@ internal fun View.softShadow(c: OverlayPalette, elevationDp: Float) {
     }
 }
 
-/**
- * 暂停 / 继续 / 停止: a 48 dp touch target with a [discDp] disc and a glyph, a ripple over the
- * disc and a small press. Changing the glyph cross-fades it.
- */
 internal class RoundKey(context: Context, private val discDp: Int, private val glyphDp: Int) : View(context) {
     private val discPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -562,7 +484,6 @@ internal class RoundKey(context: Context, private val discDp: Int, private val g
     var glyph: Glyph = Glyph.PAUSE
         private set
 
-    /** 0–1: the hold-to-stop ring round the disc, in [holdColor]. */
     var hold = 0f
         set(v) { val x = v.coerceIn(0f, 1f); if (field != x) { field = x; invalidate() } }
     var holdColor: Int = Color.RED
@@ -625,11 +546,6 @@ internal class RoundKey(context: Context, private val discDp: Int, private val g
     }
 }
 
-/**
- * 暂停 doubles as 停止: a tap pauses or resumes ([View.performClick]); held still for a second it
- * stops ([onStop]) — the ball's [HoldToStop], a ring filling round the disc first, letting go
- * cancels. Screen readers get the stop as an action ([stopLabel]).
- */
 internal fun RoundKey.holdToStop(stopLabel: () -> CharSequence?, onStop: () -> Unit) {
     val key = this
     val hold = HoldToStop()
@@ -664,7 +580,6 @@ internal fun RoundKey.holdToStop(stopLabel: () -> CharSequence?, onStop: () -> U
             }
             android.view.MotionEvent.ACTION_MOVE -> if (hold.state != HoldToStop.State.DRAGGING &&
                 (kotlin.math.abs(e.x - downX) > slop || kotlin.math.abs(e.y - downY) > slop)) {
-                // Sliding off is neither a tap nor a stop.
                 hold.moved()
                 key.removeCallbacks(tick)
                 key.hold = 0f
@@ -703,14 +618,12 @@ internal fun RoundKey.holdToStop(stopLabel: () -> CharSequence?, onStop: () -> U
     }
 }
 
-/** A glyph on its own (the lock, the chevron, the steer field's send arrow), [sizeDp] square. */
 internal class GlyphView(context: Context, private val glyph: Glyph, private val sizeDp: Float) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     var color: Int = Color.BLACK
         set(v) { if (field != v) { field = v; invalidate() } }
 
-    /** Degrees; the chevron turns over as the card opens. */
     var turn: Float = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
 
@@ -721,10 +634,6 @@ internal class GlyphView(context: Context, private val glyph: Glyph, private val
     }
 }
 
-/**
- * The mark at the capsule's start, the ball's twin: breathes while DSH works and visible,
- * cross-fades between looks.
- */
 internal class MarkView(context: Context, private val palette: OverlayPalette) : View(context) {
     private val painter = MarkPainter(context)
     private var breath: ValueAnimator? = null
@@ -737,7 +646,6 @@ internal class MarkView(context: Context, private val palette: OverlayPalette) :
     var look: MarkLook = MarkLook.RUNNING
         private set
 
-    /** The mark's own opacity, under the view's (the fold fades the row, not this). */
     var markAlpha = 1f
         set(v) { val x = v.coerceIn(0f, 1f); if (field != x) { field = x; invalidate() } }
 
@@ -796,7 +704,6 @@ internal class MarkView(context: Context, private val palette: OverlayPalette) :
         }
     }
 
-    /** The app DSH works in: drawn in the mark's place, the state as a badge on its corner. Null: the mark alone. */
     var icon: android.graphics.drawable.Drawable? = null
         set(v) { if (field !== v) { field = v; invalidate() } }
 
@@ -821,12 +728,10 @@ internal class MarkView(context: Context, private val palette: OverlayPalette) :
     }
 
     companion object {
-        /** The app icon in the capsule's mark column (48 dp): a 30 dp rounded square. */
         const val ICON_DP = 30f
     }
 }
 
-/** The breath: 1 → 0 → 1 over [OverlayMotion.BREATH_MS], eased at both ends (a cosine). */
 internal fun breathing(onPhase: (Float) -> Unit): ValueAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
     duration = OverlayMotion.BREATH_MS
     repeatCount = ValueAnimator.INFINITE

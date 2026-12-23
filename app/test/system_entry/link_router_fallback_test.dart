@@ -1,7 +1,3 @@
-// LinkRouter's file fallback: files opened with the app that no feature
-// registered an extension for go to the new-chat composer instead of the
-// 「无法打开这个文件」 toast; registered extensions (.dshgo) still win.
-
 import 'dart:async';
 
 import 'package:dsh_app/links/app_links.dart';
@@ -41,7 +37,6 @@ void main() {
     expect(others.map((u) => u.pathSegments.last), ['notes.md', 'README']);
     expect(toasts, isEmpty);
 
-    // Links are not files: the fallback never sees them.
     links.add(Uri.parse('pua://nowhere'));
     await tester.pump();
     expect(others, hasLength(2));

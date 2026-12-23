@@ -34,7 +34,6 @@ PendingPrompt prompt(
   resendable: resendable,
 );
 
-/// The pending line's text actions, left to right.
 List<String> pendingActions(WidgetTester tester) {
   final buttons = find.descendant(of: find.byType(UserBubble), matching: find.byType(TextButton)).evaluate().toList()
     ..sort(
@@ -52,14 +51,12 @@ void main() {
     expect(find.text('生成中 · 可直接插话'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '用 pnpm 别用 npm');
-    // Let the stop key finish turning into ↑ before tapping it.
     await pumpFrames(tester, 2);
     await tester.tap(find.byIcon(AppIcons.send));
     await pumpFrames(tester);
 
     final c = harness.controllers['s1']!;
     expect(c.sent, ['用 pnpm 别用 npm']);
-    // The controller turns "now" into steering while a turn runs.
     expect(c.sentModes, [SendMode.now]);
   });
 
@@ -114,7 +111,6 @@ void main() {
     await tester.tap(find.text('撤回'));
     await pumpFrames(tester);
     expect(c.withdrawn, ['r1']);
-    // Back in the composer for editing.
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, '顺便把 README 也改了');
     expect(find.text('已撤回，可修改后再发'), findsOneWidget);

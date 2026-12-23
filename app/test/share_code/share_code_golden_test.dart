@@ -1,7 +1,3 @@
-// Goldens of the share-code sheets, light and dark:
-//
-//   flutter test --update-goldens test/share_code/share_code_golden_test.dart
-
 import 'dart:io';
 
 import 'package:dsh_app/share_code/guest_fs.dart';
@@ -216,7 +212,6 @@ void main() {
   }
 }
 
-/// A profile too large for a link: the file state of the panel.
 Future<void> showSharePluginSheetLarge(BuildContext context) {
   final big = ProfileShare(
     skills: [

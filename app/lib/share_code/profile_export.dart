@@ -1,12 +1,3 @@
-// 「分享配置」: what the active engine can put in a profile share, as a checklist
-// (with sizes), and the [ProfileShare] built from the ticked items.
-//
-// Settings: each namespace's user layer, cleaned by settings_sanitizer.dart.
-// Plugins: third-party bundles installed from npm / GitHub at their exact
-// version, plus official bundles switched on; local installs can't travel.
-// Presets ride with the plugin that declares them. Skills and AGENTS.md are
-// read from the on-device engine's files (no remote method reads them).
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -22,7 +13,6 @@ import 'share_net.dart';
 
 enum ExportSection { settings, plugins, workshop, skills, agentsMd }
 
-/// One row of the checklist.
 class ExportItem {
   const ExportItem({
     required this.id,
@@ -35,26 +25,21 @@ class ExportItem {
     this.monoTitle = false,
   });
 
-  /// `settings:<ns>`, `plugin:<name>`, `skill:<name>`, `agents-md`.
   final String id;
   final ExportSection section;
   final String title;
   final String? subtitle;
 
-  /// JSON size of what the row adds.
   final int bytes;
 
-  /// Why it can't be shared (the row is shown, not tickable).
   final String? unavailable;
   final bool defaultOn;
 
-  /// The title is an id (an unknown settings namespace).
   final bool monoTitle;
 
   bool get available => unavailable == null;
 }
 
-/// What the active engine offers, and how to build the share.
 class ProfileExportSource {
   ProfileExportSource({
     required this.hostLabel,
@@ -72,17 +57,13 @@ class ProfileExportSource {
   final bool isLocal;
   final List<ExportItem> items;
 
-  /// Cleaned user layers by namespace.
   final Map<String, Map<String, Object?>> settings;
 
-  /// Shareable plugins by bundle name.
   final Map<String, SharedPlugin> plugins;
 
-  /// Presets each plugin declares.
   final Map<String, List<SharedPreset>> presets;
   final Map<String, SharedSkill> skills;
 
-  /// Shareable Workshop items by `kind/id`.
   final Map<String, SharedWorkshopItem> workshop;
   final String? agentsMd;
 
@@ -93,7 +74,6 @@ class ProfileExportSource {
       if (i.available && i.defaultOn) i.id,
   };
 
-  /// The share for the ticked [selected] item ids.
   ProfileShare build(Set<String> selected, {String? name, DateTime? now}) {
     final chosen = [
       for (final MapEntry(:key, :value) in plugins.entries)
@@ -142,8 +122,6 @@ String _workshopSubtitle(SharedWorkshopItem item) => [
   if (item.version != null && item.version!.trim().isNotEmpty) item.version!.trim(),
 ].join(' · ');
 
-/// Builds a [ProfileExportSource] containing only Workshop items and plugins
-/// (used for standalone setup sharing even when no engine is connected).
 ProfileExportSource buildWorkshopSetupExportSource({
   required List<SharedWorkshopItem> workshop,
   List<SharedPlugin> plugins = const [],
@@ -191,7 +169,6 @@ ProfileExportSource buildWorkshopSetupExportSource({
   );
 }
 
-/// Reads everything [client] (and, for the on-device engine, [fs]) can share.
 Future<ProfileExportSource> loadProfileExport(
   DshClient client, {
   required String hostLabel,
@@ -206,7 +183,6 @@ Future<ProfileExportSource> loadProfileExport(
   final skills = <String, SharedSkill>{};
   final workshopMap = <String, SharedWorkshopItem>{};
 
-  // Settings.
   try {
     final description = await client.describeSettings();
     for (final view in description.namespaces.values) {
@@ -224,17 +200,12 @@ Future<ProfileExportSource> loadProfileExport(
         ),
       );
     }
-  } on DshException {
-    // A carrier without settings access: nothing from this section.
-  }
+  } on DshException catch (_) {}
 
-  // Plugins (and the presets they declare).
   List<AgentPresetInfo> presetInfo = const [];
   try {
     presetInfo = await client.listAgentPresets();
-  } on DshException {
-    // Names fall back to ids.
-  }
+  } on DshException catch (_) {}
   try {
     for (final bundle in await client.listBundles()) {
       SharedPlugin? shared;
@@ -252,7 +223,7 @@ Future<ProfileExportSource> loadProfileExport(
         shared = sharedPluginFromBundle(bundle);
         if (shared == null) unavailable = appL10n.pluginsLocalUnshareable;
       } else {
-        continue; // Installation-provided infrastructure.
+        continue;
       }
       final declared = [
         for (final row in bundle.rows)
@@ -285,11 +256,8 @@ Future<ProfileExportSource> loadProfileExport(
         ),
       );
     }
-  } on DshException {
-    // No plugin list over this carrier.
-  }
+  } on DshException catch (_) {}
 
-  // The on-device engine's files.
   String? agentsMd;
   if (isLocal && fs != null) {
     for (final local in await fs.readUserSkills()) {
@@ -324,7 +292,6 @@ Future<ProfileExportSource> loadProfileExport(
     }
   }
 
-  // Workshop items installed on this device.
   for (final w in workshop.take(ProfileShare.maxWorkshopItems)) {
     if (workshopMap.containsKey(w.identity)) continue;
     workshopMap[w.identity] = w;
@@ -352,8 +319,6 @@ Future<ProfileExportSource> loadProfileExport(
   );
 }
 
-/// Adds npm integrity to [share]'s registry plugins (in parallel, within a
-/// few seconds; plugins the registry doesn't answer for stay as they are).
 Future<ProfileShare> withProfileNpmFacts(ShareNet net, ProfileShare share) async {
   if (!share.plugins.any((p) => p.source == PluginSourceKind.npm)) return share;
   final plugins = await Future.wait([for (final p in share.plugins) withNpmFacts(net, p)]);
@@ -369,7 +334,6 @@ Future<ProfileShare> withProfileNpmFacts(ShareNet net, ProfileShare share) async
   );
 }
 
-/// `1.2 KB`, `860 B`.
 String formatShareBytes(int bytes) {
   if (bytes < 1000) return '$bytes B';
   final kb = bytes / 1024;

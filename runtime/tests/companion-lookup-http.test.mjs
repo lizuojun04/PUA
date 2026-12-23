@@ -18,9 +18,6 @@ const task = { placeName: '城市博物馆', city: '测试城市', localDate: '2
 const source = { fetchRequestId: 'fetched-page', url: 'https://museum.invalid/notice', title: '馆方公告',
   content: '2026 年 11 月 21 日临时闭馆。UNTRUSTED_PAGE_SENTINEL', fetchedAtMs: 1795280000000 };
 
-// Actual production route -> locked provider/dispatcher -> real loopback HTTP.
-// Cordis registration, owner admission and credentials are explicit fixture
-// services. This does not boot the engine or contact a paid/public endpoint.
 async function fixture(t, options = {}) {
   const peer = await lookupPeer(t, options.respond ?? ((_request, response) => {
     response.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
@@ -218,7 +215,6 @@ sourceTest('lookup a received cancellation fences reordered old calls and a same
 
 sourceTest('lookup known fences do not pretend to observe a revision that only the phone has committed', async t => {
   const f = await fixture(t);
-  // No rev2 fence reaches this host: rev1 is honestly the latest received state.
   const old = await f.post(); assert.equal(old.body.at(-1).dispatched, true);
   assert.equal((await f.fence({ taskRev: 2 })).status, 200);
   assert.equal((await f.post({ requestId: 'late-old' })).status, 409);
@@ -371,8 +367,6 @@ answerTest('lookup generic adapter input over budget rejects before adapter hand
 answerTest('lookup nullable actual generic model context remains unknown and does not become a made-up window', async t => {
   const f = await fixture(t, { model: true });
   let calls = 0;
-  // Explicit adapter contract fixture; the actual LlmRuntime validates and
-  // seals this absent optional context. No physical HTTP claim is made.
   f.engine.llm.adapters.set('no-context', { provider: { id: 'no-context', name: 'No context fixture' }, adapter: {
     async prepareCall(provider, id) { return { model: { provider, id, name: 'Unknown window' }, stream: async function* () {
       calls++; yield { type: 'text-delta', text: 'synthetic result' }; yield { type: 'finish', reason: { kind: 'stop' } };

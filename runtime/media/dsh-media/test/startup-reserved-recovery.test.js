@@ -19,7 +19,7 @@ test('plugin startup releases a killed producer reservation before registering t
     try { for (const dispose of disposers.reverse()) await dispose(); }
     finally { await rm(directory, { recursive: true, force: true }); }
   });
-  Date.now = () => now; // Both processes must use the same Shanghai budget day.
+  Date.now = () => now;
   const workspace = join(directory, 'workspace');
   await mkdir(workspace);
   const dshHome = join(directory, 'home');
@@ -67,7 +67,6 @@ test('plugin startup releases a killed producer reservation before registering t
     systemPrompt: { section: () => () => {} },
   };
   await apply(ctx, config);
-  // refresh catches registration errors, so these assertions must stay outside it.
   assert.ok(registered.has('generate_image'));
   assert.ok(registrationStates.length > 0);
   assert.ok(registrationStates.every(state => state === 'released'));

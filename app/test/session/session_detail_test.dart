@@ -1,8 +1,3 @@
-// 对话详情: entry from the chat header, tab switching, the changes and files
-// tabs, and goldens (light + dark) of every tab over the synthetic timed
-// session (test/chat/support/run_info_fixture.dart). Regenerate with
-// `flutter test --update-goldens test/session/session_detail_test.dart`.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/adaptive_layout_state.dart' show SessionDetailTabController, sessionDetailTabProvider;
@@ -28,7 +23,6 @@ import '../chat/support/harness.dart';
 import '../chat/support/run_info_fixture.dart';
 import '../files/support/memory_workspace.dart';
 
-/// Serves fixed projections instead of watching the Host.
 class FakePanels extends SessionPanelsController {
   FakePanels(super.sessionId, this.panels);
   final SessionPanels panels;
@@ -37,7 +31,6 @@ class FakePanels extends SessionPanelsController {
   SessionPanels build() => panels;
 }
 
-/// An in-memory workspace (test/files/support/memory_workspace.dart).
 class FakeWorkspaceFiles extends MemoryWorkspace {
   FakeWorkspaceFiles()
     : super(
@@ -49,11 +42,9 @@ class FakeWorkspaceFiles extends MemoryWorkspace {
           'pubspec.yaml': 'name: login_demo\n',
         },
         folders: {'app/lib', 'test'},
-        // Another year: the row shows a date, whatever day the test runs.
         modified: DateTime(2024, 3, 2, 10),
       );
 
-  /// Folders listed, in order ('' = the workspace root).
   List<String> get requested => [
     for (final call in calls)
       if (call.startsWith('list ')) call.substring(5),
@@ -76,7 +67,6 @@ const _goal = SessionGoal(objective: '修好登录的重复提交,并让测试�
 
 late FakeWorkspaceFiles _files;
 
-/// 后台 left selected on another chat.
 class _RememberedJobs extends SessionDetailTabController {
   @override
   SessionTab build() => SessionTab.jobs;
@@ -135,12 +125,9 @@ void main() {
       await tester.tap(find.text('修复登录重复提交'));
       await pumpFrames(tester, 8);
       expect(find.byType(SessionDetailPage), findsOneWidget);
-      // The hero: rounds and the figures.
       expect(find.text('共 2 轮 · 进行中'), findsOneWidget);
       expect(find.text('改动文件'), findsOneWidget);
-      // No subagent was ever called: no such tab.
       expect(find.text('子代理'), findsNothing);
-      // Newest turn first and open; the older one is collapsed.
       expect(find.text('第 2 轮'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('第 1 轮'),
@@ -155,7 +142,6 @@ void main() {
       expect(find.text('跑一遍测试确认'), findsOneWidget);
       expect(find.text('4/5'), findsOneWidget);
 
-      // A screen reader's tap switches too (#157).
       final semantics = tester.ensureSemantics();
       tester.semantics.tap(find.semantics.byLabel('轨迹'));
       await pumpFrames(tester, 8);
@@ -197,7 +183,6 @@ void main() {
         200,
         scrollable: find.descendant(of: find.byType(TrajectoryTab), matching: find.byType(Scrollable)).first,
       );
-      // Finished turns start folded.
       final steps = find.byType(TrajectoryList);
       final open = tester.widgetList(steps).length;
       final card = tester.getRect(find.ancestor(of: collapsed, matching: find.byType(Material)).first);

@@ -1,7 +1,3 @@
-// Measured symmetry of the Cordis plugin sheet: the facts card and the
-// buttons on the sheet's 20 gutter, the secondary pair mirrored, every
-// button 50 tall; and at 360 wide with large text nothing overflows.
-
 import 'package:dsh_app/ui/cordis/cordis_page.dart';
 import 'package:dsh_app/ui/cordis/cordis_plugin_sheet.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
@@ -55,7 +51,6 @@ void main() {
         expect(button.height, 50);
       }
       if ((stop.top - remove.top).abs() < .5) {
-        // Side by side: equal halves, 8 apart, mirrored about the centre.
         expect(stop.left, closeTo(gutter, .5));
         expect(remove.right, closeTo(width - gutter, .5));
         expect(stop.width, closeTo(remove.width, .5));
@@ -67,7 +62,6 @@ void main() {
           expect(button.right, closeTo(width - gutter, .5));
         }
       }
-      // The facts card and the buttons share both edges.
       expect(card.left, closeTo(open.left, .5));
       expect(card.right, closeTo(open.right, .5));
     });
@@ -80,10 +74,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
     final row = find.ancestor(of: find.text('桌面时钟'), matching: find.byType(CordisPluginRow));
-    // The card's glass (its margin is outside).
     final card = tester.getRect(find.ancestor(of: row, matching: find.byType(GlassSurface)).first);
     final dot = tester.getRect(find.descendant(of: row, matching: find.byType(StatusDot)));
-    // Card at 16; row content 16 in; a 32 glyph column.
     expect(card.left, 16);
     expect(card.right, 390 - 16);
     expect(dot.center.dx, closeTo(card.left + ListPageRow.horizontal + ListPageRow.glyphSlot / 2, .5));

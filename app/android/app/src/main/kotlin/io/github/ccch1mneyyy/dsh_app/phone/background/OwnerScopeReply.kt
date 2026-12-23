@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Shared exact envelope predicates; an absent/contradictory first ACK never discharges a pin. */
 internal object OwnerScopeReply {
     fun matches(expected: String, version: Any?, owner: Any?): Boolean = version is Int && version == 1 && owner == expected
     fun first(expected: String, version: Any?, owner: Any?, accepted: Any?, ok: Any?): Boolean? {

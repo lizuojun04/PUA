@@ -6,7 +6,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// No widget binding or frame pumping: observe actual periodic timer ownership.
 class _Periodic implements Timer {
   _Periodic(this.callback);
   final void Function(Timer) callback;

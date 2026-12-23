@@ -1,4 +1,3 @@
-// Public Cordis services with own synthetic sessions; warm searches only.
 import assert from 'node:assert/strict';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';

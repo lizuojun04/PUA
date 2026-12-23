@@ -1,7 +1,3 @@
-// The Claude Agent SDK is not bundled (it ships the Claude Code runtime and
-// weighs far more than everything else here): it is installed on the host the
-// first time someone picks Claude Code, into the bridge's own data directory,
-// and the bundled backend is pointed at it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,12 +17,10 @@ function installedManifest(dir) {
   }
 }
 
-/** Synchronous version of the host-installed Claude Agent SDK, or undefined when missing. */
 export function claudeSdkInstalledVersion(dataRoot) {
   return installedManifest(claudeSdkDir(dataRoot))?.version;
 }
 
-/** The Claude Code runtime an installed SDK carries for this platform; it signs in a host that has no `claude` of its own. */
 export function bundledClaude(dataRoot) {
   const scope = join(claudeSdkDir(dataRoot), 'node_modules', '@anthropic-ai');
   return ['', '-musl']
@@ -34,14 +28,11 @@ export function bundledClaude(dataRoot) {
     .find(existsSync);
 }
 
-/** Point the bundled backend at an installed SDK; false when none is installed. */
 export function useInstalledClaudeSdk(module, dataRoot) {
   const dir = claudeSdkDir(dataRoot);
   const manifest = installedManifest(dir);
   const version = manifest?.version;
   if (version === undefined) return false;
-  // A query on a re-exporting shim leaves its SDK import cached. Bind the
-  // version to the implementation URL itself, including import-only exports.
   const spec = manifest.exports?.['.'] ?? manifest.exports;
   const entry = typeof spec === 'string' ? spec : spec?.import?.default ?? spec?.import ?? spec?.default;
   const url = pathToFileURL(join(dir, 'node_modules', PACKAGE, entry ?? manifest.main ?? 'index.js'));

@@ -1,10 +1,3 @@
-// The chat page's pet layer, measured (docs/design/pets.md §2.2, §2.5, §11):
-// the foot line on the topmost capsule's top edge within 0.5 px (also every
-// frame while the keyboard rises, in landscape and on a wide window), hops
-// between perches, the default spot, drags and the keep-out area, taps that
-// fall through everywhere but the body, panels that send it away, reactions,
-// sleep, the menu and the bubble.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -62,7 +55,6 @@ Future<void> pumpPet(
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-/// Shows other bars (same container: the pet keeps its state).
 Future<void> rebuild(
   WidgetTester tester, {
   bool strip = false,
@@ -78,14 +70,12 @@ Future<void> rebuild(
 
 Rect composerRect(WidgetTester tester) => tester.getRect(find.byType(Composer));
 
-/// The pet's foot line on screen (canvas top + baseline × scale).
 double footY(WidgetTester tester, PetPack pack, [PetSize size = PetSize.medium]) =>
     petCanvas(tester).top + pack.baseline * petScaleOn(tester, pack, size);
 
 double footX(WidgetTester tester, PetPack pack, [PetSize size = PetSize.medium]) =>
     petCanvas(tester).left + pack.anchorX * petScaleOn(tester, pack, size);
 
-/// The body's hit box on screen.
 Rect hitBox(WidgetTester tester, PetPack pack, [String anim = 'idle']) {
   final s = petScaleOn(tester, pack);
   final box = pack.hitBoxFor(pack.animations[anim]!);
@@ -98,13 +88,11 @@ Rect hitBox(WidgetTester tester, PetPack pack, [String anim = 'idle']) {
   );
 }
 
-/// The shipped Deepy pack with parts of its pack.json replaced (reactions, bonus).
 PetPack deepyWith(Map<String, Object?> changes) => PetPack.parse({
   ...jsonDecode(File('assets/pets/deepy-whale/pack.json').readAsStringSync()) as Map<String, Object?>,
   ...changes,
 });
 
-/// A [math.Random] that always draws zero: any chance is hit and index 0 picked.
 class _ZeroRandom implements math.Random {
   @override
   bool nextBool() => false;
@@ -284,15 +272,12 @@ void main() {
       );
       final canvas = petCanvas(tester);
       final body = hitBox(tester, deepy);
-      // Inside the canvas, outside the body (its top-left corner).
       await tester.tapAt(canvas.topLeft + const Offset(2, 2));
       await tester.pump(const Duration(milliseconds: 500));
       expect(list, hasLength(1));
-      // Just under the foot line: the composer.
       await tester.tapAt(Offset(body.center.dx, composerRect(tester).top + 3));
       await tester.pump(const Duration(milliseconds: 500));
       expect(composerTaps, 1);
-      // The body: the pet, not the list.
       await tester.tapAt(body.center);
       await tester.pump(const Duration(milliseconds: 100));
       expect(list, hasLength(1));
@@ -471,7 +456,6 @@ void main() {
           'thinking': {'anims': ['error'], 'chance': 0.5},
         },
       });
-      // A die that always draws zero: the chance is hit, the lone extra picked.
       PetLayer.random = _ZeroRandom();
       await pumpPet(tester, pack: pack, warm: ['thinking', 'error']);
       container
@@ -535,7 +519,6 @@ void main() {
       for (var i = 0; i < 330 && !walked; i++) {
         await tester.pump(const Duration(seconds: 1));
         clock.advance(const Duration(seconds: 1));
-        // Keep it awake: a touch somewhere on the page every so often.
         if (i % 30 == 0) container.read(petInteractionProvider.notifier).touch();
         walked = petLayer(tester).walking;
       }
@@ -583,7 +566,6 @@ void main() {
       expect(find.text('修复登录重复提交'), findsOneWidget);
       expect(find.text('出错了'), findsOneWidget);
       final r = tester.getRect(bubble);
-      // Over the body and over what the state holds up (error's sparks).
       final top = math.min(deepy.contentBox.top, deepy.animFor(PetStateName.error).box.top);
       final head = petCanvas(tester).top + top * petScaleOn(tester, deepy);
       expect((r.bottom - (head - PetBubbleMetrics.lift)).abs(), lessThanOrEqualTo(0.5));

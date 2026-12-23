@@ -1,13 +1,3 @@
-// Checks the web viewer against the app, with small node stubs for display helpers:
-//   - it opens a conversation file the app wrote (checksum, schema, pictures);
-//   - its replay schedule equals the app's (app/test/replay/fixtures/timeline.json,
-//     written by app/test/replay/replay_timeline_test.dart);
-//   - it decrypts a hosted blob in the agreed format (DSG1 + IV + AES-GCM of gzip);
-//   - broken or tampered input fails with the right short message.
-// The opener check records async delivery at mount; it does not render a page.
-//
-//   node site/share/test/viewer_test.mjs
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -75,7 +65,6 @@ await test('completed turns keep trailing commands visible in order', async () =
     window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} },
     setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {},
   };
-  // Use the actual public mount and its rows; the nodes do not model layout or animation.
   runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
   const viewer = context.window.DshgoViewer;
   const walk = (n) => [n, ...n.children.flatMap(walk)];
@@ -141,8 +130,6 @@ await test('replay prefixes retain code-point units for thinking and plain text'
     },
     window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} }, clearTimeout() {},
   };
-  // Public read/mount/seek with explicit code-point units, not grapheme clusters.
-  // Nodes record rendered text; they do not model browser layout or frame timing.
   runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
   const viewer = context.window.DshgoViewer;
   const units = ['A', '😀', '\ud800', 'x', '\udc00', 'e', '\u0301', '👩', '\u200d', '💻', 'Z'];
@@ -153,7 +140,6 @@ await test('replay prefixes retain code-point units for thinking and plain text'
   assert.equal(conv.entries[0].plain, shown);
   assert.equal(conv.entries[0].think, shown);
   const plan = JSON.parse(JSON.stringify(viewer.timeline(conv.entries)));
-  // Three source code points and eleven thinking units determine the existing schedule.
   assert.deepEqual(plan, { beats: [{ start: 0, think: 1100, end: 1400 }], turnEnds: {}, duration: 1400 });
   const host = node('div');
   const control = viewer.mount(host, conv, { download: false, autoplay: false });
@@ -245,7 +231,6 @@ await test('initial autoplay respects full-text and pause choices', () => {
       requestAnimationFrame: (fn) => { const id = nextId++; frames.set(id, fn); return id; },
       cancelAnimationFrame: (id) => frames.delete(id),
     };
-    // Real mount/click/key handlers; controlled order is not browser dispatch, elapsed time, or layout.
     runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
     const viewer = context.window.DshgoViewer;
     const conv = viewer.readConversation(conversation({ entries: [
@@ -275,7 +260,7 @@ await test('initial autoplay respects full-text and pause choices', () => {
       assert.equal(body.hidden, true);
       const event = space(line);
       line.listeners.keydown(event);
-      documentKeydown(event); // Same native Event, in target-then-document bubbling order.
+      documentKeydown(event);
       keyboard = { hidden: body.hidden, prevented: event.defaultPrevented, time: control.time, frames: frames.size };
     }
     if (action === 'shortcut') {
@@ -340,7 +325,7 @@ await test('closed turn processes build on disclosure and preserve seek state', 
       const event = new Event('keydown', { bubbles: true, cancelable: true });
       Object.defineProperties(event, { key: { value: activation }, target: { value: line } });
       line.listeners.keydown(event);
-      documentKeydown(event); // Explicit target-then-document delivery of the same native Event.
+      documentKeydown(event);
       assert.equal(event.defaultPrevented, true);
     }
     control.showAll();
@@ -403,7 +388,6 @@ await test('todo dock keyboard activation stays on the disclosure', async () => 
     requestAnimationFrame: (fn) => { const id = nextId++; frames.set(id, fn); return id; },
     cancelAnimationFrame: (id) => frames.delete(id),
   };
-  // Public App fixture/openFile/mount/seek; focus is recorded, not browser-dispatched.
   runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
   const control = context.window.DshgoViewer.mount(host, conversation, { assets, download: false, autoplay: false });
   control.seek(5000);
@@ -419,7 +403,7 @@ await test('todo dock keyboard activation stays on the disclosure', async () => 
     Object.defineProperties(event, { key: { value: key }, target: { value: before } });
     before.listeners.keydown?.(event);
     const locallyPrevented = event.defaultPrevented;
-    documentKeydown(event); // Same native Event, explicit target-then-document order.
+    documentKeydown(event);
     keyboard.push({ key, ...snapshot(), locallyPrevented, prevented: event.defaultPrevented,
       focused: viewerNode.activeElement === row(), preventScroll: viewerNode.focusOptions?.preventScroll ?? null });
   }
@@ -451,7 +435,6 @@ await test('closing an image releases its document keyboard listener', async () 
     removeEventListener(type, listener) { if (type === 'keydown') keydown.delete(listener); },
   };
   const context = { document, window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} }, clearTimeout() {} };
-  // Real public mount and image handlers; nodes record removal/listeners, not layout or heap use.
   runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
   const control = context.window.DshgoViewer.mount(host, conversation, { assets, download: false, autoplay: false });
   control.showAll();
@@ -474,7 +457,6 @@ await test('closing an image releases its document keyboard listener', async () 
   for (const listener of [...keydown]) listener({ key: 'Escape', target: host });
   assert.equal(document.querySelector('.dv-lightbox'), null);
   assert.equal(keydown.size, baseline);
-  // Destroy after a completed close; ownership of a still-open overlay is a separate concern.
   control.destroy();
   assert.equal(keydown.size, 0);
   assert.deepEqual(afterClick, [baseline, baseline, baseline]);
@@ -493,7 +475,6 @@ await test('destroying a viewer releases only its window scroll listener', () =>
     },
     window, clearTimeout() {},
   };
-  // Public mount/destroy and native event dispatch; this records callbacks, not layout or heap use.
   runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
   const viewer = context.window.DshgoViewer;
   const conv = viewer.readConversation(conversation({ entries: [
@@ -526,7 +507,6 @@ await test('a tampered file or picture is refused', async () => {
   const { assets } = await V.openFile(JSON.stringify(swapped));
   assert.deepEqual(assets, {});
   await assert.rejects(V.openFile('{"hello":1}'), /format/);
-  // A reserved DEFLATE block type fails after the stream was constructed.
   await assert.rejects(V.decodeCode('Bw.AAAAAAAA'), (error) => {
     assert.equal(error.message, 'format');
     assert.equal(V.errorText(error), '这个文件不完整或已损坏');
@@ -559,7 +539,6 @@ await test('unsupported raw decompression asks for a newer browser', async () =>
   try {
     globalThis.DecompressionStream = undefined;
     await assert.rejects(V.openFile(fixture.file), browserError);
-    // Model an API that supports gzip/deflate but rejects deflate-raw.
     globalThis.DecompressionStream = class {
       constructor(format) {
         if (format === 'deflate-raw') throw new TypeError('Unsupported compression format');
@@ -675,7 +654,6 @@ await test('paragraph-ending backslashes remain literal while hard breaks still 
     };
   }
   const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
-  // The public renderer runs unchanged; nodes record text and explicit line breaks.
   runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
   const cases = [
     { source: 'Path C:\\', blocks: [['p', 'Path C:\\', 0]] },
@@ -744,7 +722,6 @@ await test('markdown headings keep literal trailing hashes', () => {
   });
   const expected = cases.map(({ tag, text }) => [[tag, text]]);
   assert.deepEqual(actual, expected);
-  // A long whitespace run inside a heading is parsed in one pass (no backtracking across it).
   const long = node('div');
   context.DshgoViewer.markdown('# ' + ' '.repeat(200000) + 'x', long);
   assert.deepEqual(long.children.map((block) => [block.tagName, block.textContent]), [['H1', 'x']]);
@@ -814,7 +791,6 @@ await test('markdown preserves underscore boundaries and escaped table separator
 });
 
 await test('export filename keeps complete Unicode pairs after existing cleaning', () => {
-  // Expose the actual private function only in this VM, without a product API change.
   const source = readFileSync(join(here, '..', 'viewer.js'), 'utf8');
   const anchor = 'root.DshgoViewer = {';
   assert.equal(source.split(anchor).length, 2);
@@ -838,7 +814,6 @@ await test('thinking preview keeps complete Unicode pairs and the full body', ()
       appendChild(child) { this.children.push(child); return child; } };
   }
   const context = { document: { documentElement: {}, createElement: node, createElementNS: node } };
-  // Enter the real nested renderer in this VM without mounting the replay controls.
   runInNewContext(source.replace(anchor, anchor + '\n var openKeys = {}; return thinkRow("preview", opts.text, false, 0);'), context);
   for (const [text, expected] of [
     ['a'.repeat(161), 'a'.repeat(160)],
@@ -861,7 +836,6 @@ await test('only the latest file selection may deliver a result', async () => {
   const end = "    document.addEventListener('drop', drop);\n  }";
   assert.equal(source.split(mount).length, 2);
   assert.equal(source.split(end).length, 2);
-  // Keep the real take/openFile; only expose its promise and record mount's inputs.
   const bridged = source
     .replace(mount, mount + '\n    host.mounts.push({ conv: conv, assets: opts.assets, fileText: opts.fileText }); return;')
     .replace(end, "    document.addEventListener('drop', drop);\n    return take;\n  }");
@@ -885,7 +859,7 @@ await test('only the latest file selection may deliver a result', async () => {
     const old = take({ size: code.length, text: () => new Promise((resolve) => { release = resolve; }) });
     await take({ size: tooLarge ? 32 * 1024 * 1024 + 1 : fixture.file.length, text: async () => fixture.file });
     release(lateText);
-    await old; // Observe the old completion, not just the instant B finishes.
+    await old;
     results.push({
       mounts: host.mounts.map(({ conv, assets, fileText }) => ({
         title: conv.title, entries: conv.entries.length, images: Object.keys(assets).length, latestText: fileText === fixture.file,
@@ -953,7 +927,6 @@ await test('code fences close only with the same marker and sufficient length', 
     };
   }
   const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
-  // Real markdown/codeBlock run unchanged; nodes record text and block membership, not layout.
   runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
   const cases = [
     { lines: ['```text', 'alpha', '```', 'outside'], language: 'text', body: 'alpha' },
@@ -1006,10 +979,8 @@ await test('code fence indentation agrees in rendering and streaming repair', ()
 });
 
 await test('streaming repair treats fences the way the renderer does', () => {
-  // A shorter fence inside a longer one is code, so its text is left alone.
   assert.equal(V.repairStream('````text\n```\nvalue **'), '````text\n```\nvalue **');
   assert.equal(V.repairStream('```text\n~~~\nvalue **'), '```text\n~~~\nvalue **');
-  // Once the block is closed, an unfinished bold run outside it is completed.
   assert.equal(V.repairStream('````text\n```\n````\nvalue **'), '````text\n```\n````\nvalue ****');
 });
 

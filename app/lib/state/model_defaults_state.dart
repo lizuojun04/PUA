@@ -33,9 +33,6 @@ bool canEditDefaultModelMode(EngineSettings settings) =>
     supportsDefaultModelMode(settings) &&
     !schemaPathDisabled(settings[defaultModelSettingsNs]!.schema, defaultModelRememberField.path);
 
-/// A route and effort are one selection, not independent edits. Unsetting the
-/// effort drops the previous user override; the caller verifies the resolved
-/// value afterwards, including any inherited deployment effort.
 List<SettingsOp> defaultModelOps(ModelSelection selection, {bool? rememberLastSelection}) => [
   SettingsOp.set(defaultModelProviderField.path, selection.provider),
   SettingsOp.set(defaultModelIdField.path, selection.model),

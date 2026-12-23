@@ -107,32 +107,27 @@ void main() {
         expect(requests, hasLength(1));
         expect(timers.single.delay, const Duration(milliseconds: 30000));
 
-        // Ack after 100ms reschedules a single timer for the remaining 24.9s renew window.
         mono += 100;
         wall += 100;
         expect(lease.acknowledge({...requests.single, 'ticket': 't1', 'leaseMs': controlLeaseMs}), isTrue);
         expect(timers.first.isActive, isFalse);
         expect(timers.last.delay, const Duration(milliseconds: 24900));
 
-        // Renewal fires at exact 25s without intermediate 1s ticks.
         mono += 24900;
         wall += 24900;
         timers.last.fire();
         expect(requests, hasLength(2));
         expect(timers.last.delay, const Duration(milliseconds: 30000));
 
-        // Unacknowledged request retries after exact 30s ack timeout.
         mono += 30000;
         wall += 30000;
         timers.last.fire();
         expect(requests, hasLength(3));
         expect(timers.last.delay, const Duration(milliseconds: 30000));
 
-        // Control loss parks until expiry deadline rather than spinning every 1ms/1s.
         lease.controlLost();
         expect(timers.last.delay, const Duration(milliseconds: controlLeaseMs - 55000));
 
-        // Wall-clock advance across OS sleep (monotonic paused) expires immediately on check/wakeup.
         wall += controlLeaseMs;
         expect(lease.isValid, isFalse);
         expect(expired, 1);

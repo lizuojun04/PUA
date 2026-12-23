@@ -10,7 +10,6 @@ test('real OH PluginManager inspects, installs, updates and removes a registry J
   const { manager, invoke, manifestPath, registry, facts, dir } = f;
   const before = await readFile(manifestPath, 'utf8');
   const inspection = await invoke('inspect', name + '@1.0.0', { registry }, new AbortController().signal);
-  // Make the actual installation call even if inspection was refused, preserving business-red evidence.
   const installed = await invoke('installBundle', name + '@1.0.0', { registry, enabled: false, requestId: 'ohos-own-install' });
   facts.beforeManifest = hash(before);
   facts.afterInstallManifest = hash(await readFile(manifestPath, 'utf8'));
@@ -69,7 +68,6 @@ test('cancelInstall waits for a held tar download to stop and restores the profi
   const f = await fixture(t), id = 'owned-cancel-download';
   const before = await f.snapshot(); f.holdTar('1.0.0');
   const pending = f.invoke('installBundle', name + '@1.0.0', { registry: f.registry, enabled: true, requestId: id });
-  // Fail promptly if installation ends before it can reach the real held response.
   await Promise.race([f.tarEntered.promise, pending.then(result => { throw new Error('Install ended before held tar: ' + JSON.stringify(result)); })]);
   const cancelled = await f.invoke('cancelInstall', id);
   assert.equal(cancelled.status, 'cancelled');

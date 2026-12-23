@@ -1,10 +1,7 @@
-// Test-only native plugin (runtime/tests/native-bridge.mjs): invoke handlers and every kind of
-// misbehaviour the bridge must contain (throws, timeouts, bad effects, oversize views, bad data).
 export const name = "pua-fixture-quick";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const seen = [];
-// Shared with native-usage's /native-fixture/state so the test can see aborts.
 const Q = (globalThis.__dshGoFixtureQuick ??= { aborted: [] });
 
 export function apply(ctx) {
@@ -30,7 +27,6 @@ export function apply(ctx) {
         garbage: () => 42,
         throws: () => { throw new Error("handler boom"); },
         echo: (scope, event) => ({ toast: `${event.action}:${JSON.stringify(event.value)}:${scope.draft ?? "nodraft"}` }),
-        // deferred results (protocol §4.7)
         later: () => ({
           pending: { label: "翻译中，请稍候片刻马上就好了呢呢呢", timeoutMs: 5000 },
           result: sleep(600).then(() => [{ insert: "later" }, { toast: "完成" }, { link: "https://x.example" }, { patch: { note: "deferred" } }]),

@@ -89,7 +89,6 @@ class BackgroundObserveTargetTest {
     @Test fun aDuplicateOutsideTheOutputPrefixStillPreventsUniqueMatching() {
         val current = listOf(element(bounds = right), element(2, bounds = third))
         assertEquals(BackgroundObserveTarget.Result.Ambiguous(2), match(current, emitted = 1))
-        // Even exact matches must count the full native tail before applying the output cap.
         val exactDuplicates = listOf(element(), element(2))
         assertEquals(BackgroundObserveTarget.Result.Ambiguous(2),
             match(exactDuplicates, complete = false, emitted = 1))

@@ -1,6 +1,3 @@
-// The live activity in words (lib/notify/live_activity.dart): the pet's mood,
-// the conversation it names, the chip, and when it says nothing.
-
 import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -117,7 +114,6 @@ void main() {
     expect(live.chip, '干活中');
     expect(live.publicText, 'DSH 正在干活');
     expect(live.mood, PetStateName.working);
-    // The subagent started first: the conversation has been at it since then.
     expect(live.since, _t0.add(const Duration(seconds: 2)));
     expect(live.target, a);
   });
@@ -209,7 +205,6 @@ void main() {
       ),
       isNull,
     );
-    // Another conversation still runs: back to that, keeping its real target, title, and clock.
     final bTarget = const PetTarget(_local, 'b');
     final other = liveActivityOf(
       pet: _pet(PetStateName.attention, target: a, foreground: true),
@@ -394,7 +389,6 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    // Let async localConnectionProvider resolve.
     await container.read(localConnectionProvider.future);
     final pending = container.read(petPendingProvider);
 
@@ -431,7 +425,6 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    // Null focus keeps all hostPending items plus uncovered fallback entries.
     final withoutFocus = container.read(petPendingProvider);
     expect(withoutFocus.map((p) => (p.sessionId, p.key)), [
       ('s-focus', 'ev-1'),
@@ -439,7 +432,6 @@ void main() {
       ('s-fallback', 'question'),
     ]);
 
-    // Focused session without a waitingKey takes the same non-dedup path as null focus.
     container.read(petFocusProvider.notifier).report(const PetFocus(host: _local, sessionId: 's-focus'));
     final withoutOwn = container.read(petPendingProvider);
     expect(withoutOwn.map((p) => (p.sessionId, p.key)), [
@@ -448,7 +440,6 @@ void main() {
       ('s-fallback', 'question'),
     ]);
 
-    // Focused waiting item leads the list, carries matched host detail, and is not duplicated.
     container.read(petFocusProvider.notifier).report(
       const PetFocus(
         host: _local,

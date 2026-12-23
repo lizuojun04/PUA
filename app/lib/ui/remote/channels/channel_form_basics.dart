@@ -1,18 +1,4 @@
-// The channel form's first half: a preset to start from (it only fills the
-// fields), the name and an optional note, the addresses per protocol (an
-// aggregator lists several and one key serves every agent), and the key.
-//
-// ```
-//   快捷预设  ( DeepSeek ) ( Anthropic ) … ( 自定义 )
-//   名称      [ DeepSeek                    ]
-//   备注      [                              ]
-//     接口地址
-//   Anthropic 地址                       删除
 //   [ https://api.deepseek.com/anthropic ]
-//   添加其他协议地址  ( + OpenAI ) ( + Gemini )
-//   API Key                              粘贴
-//   [ sk-…                           👁 ]
-// ```
 
 import 'package:flutter/material.dart';
 
@@ -45,11 +31,9 @@ class ChannelBasicsSection extends StatelessWidget {
   final bool enabled;
   final bool isNew;
 
-  /// An existing channel whose key the Host no longer has.
   final bool keyLost;
   final String? keyTail;
 
-  /// What is wrong with the address of [badProtocol].
   final String? endpointError;
   final String? badProtocol;
   final String? keyError;
@@ -137,7 +121,6 @@ class ChannelBasicsSection extends StatelessWidget {
                             onPressed: enabled ? () => draft.removeEndpoint(endpoint) : null,
                           )
                         : null,
-                    // One address: its protocol can still be changed in place.
                     below: draft.endpoints.length == 1
                         ? OptionGrid(
                             children: [

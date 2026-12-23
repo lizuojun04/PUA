@@ -1,10 +1,3 @@
-// The 社区 hub: goldens (light + dark, with and without the forum hook, the
-// group sheet), and its flows — a prompt opens a new conversation with the
-// text in the composer, a group shows its QR code and copies its number, a
-// picked plugin opens the market's install sheet.
-//
-//   flutter test --update-goldens test/community/community_page_test.dart
-
 import 'dart:convert';
 
 import 'package:dsh_app/state/community_state.dart';
@@ -97,7 +90,6 @@ void main() {
     expect(find.text('论坛'), findsNothing);
     expect(find.text('PUA'), findsOneWidget);
     expect(find.text('开源项目，欢迎点星'), findsOneWidget);
-    // The brand glyph sits on its visual centre in the avatar circle.
     final mark = tester.getRect(find.byType(BrandMark));
     final circle = tester.getRect(find.ancestor(of: find.byType(BrandMark), matching: find.byType(DecoratedBox)).first);
     final centre =

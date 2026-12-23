@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Prepare the shared Rust CoreDevice/XCTest owner for the iOS app.
-# --check runs portable Rust tests without an Apple SDK or enabling the app feature.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 NATIVE="$ROOT/tooling/ios/phone-self-runner"
@@ -10,8 +8,6 @@ if [[ "$MODE" != build && "$MODE" != --check ]]; then
   printf 'Usage: %s [--check]\n' "$0" >&2
   exit 2
 fi
-# CI keeps the built library under the hash of what it is built from (ios-compile.yml). When
-# it has restored the copy for this checkout's inputs it says so: nothing is left to build.
 if [[ "$MODE" == build && -n "${DSH_PHONE_SELF_RUNNER_RESTORED:-}" && -s "$OUT/PhoneSelfRunner.xcconfig" ]]; then
   printf 'Shared CoreDevice/XCTest native owner restored for these inputs; nothing to build.\n'
   exit 0
@@ -43,8 +39,6 @@ trap cleanup EXIT
 for spec in 'aarch64-apple-ios:iphoneos:arm64' 'aarch64-apple-ios-sim:iphonesimulator:arm64' 'x86_64-apple-ios:iphonesimulator:x86_64'; do
   IFS=: read -r target platform arch <<< "$spec"
   rustup target add "$target"
-  # Emit native objects: the selected Xcode may not understand the pinned
-  # Rust toolchain's newer LLVM bitcode.
   CARGO_PROFILE_RELEASE_LTO=false cargo build --release --locked --target "$target" --target-dir "$NATIVE/target"
   mkdir -p "$STAGE/$platform/$arch"
   cp "$NATIVE/target/$target/release/libdsh_phone_self_runner.a" "$STAGE/$platform/$arch/"
@@ -62,7 +56,6 @@ SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DSH_PHONE_SELF_RUNNER
 DSH_PHONE_SELF_RUNNER_LIBRARY = $(SRCROOT)/PhoneSelfRunnerNative/$(PLATFORM_NAME)/$(CURRENT_ARCH)/libdsh_phone_self_runner.a
 OTHER_LDFLAGS = $(inherited) -force_load "$(DSH_PHONE_SELF_RUNNER_LIBRARY)" -framework Security -framework CoreFoundation -framework SystemConfiguration -lc++ -lresolv -lz -liconv
 CONFIG
-# Publish the opt-in config last: a failed first build cannot enable missing slices.
 for platform in iphoneos iphonesimulator; do
   mkdir -p "$OUT/$platform"
   cp -R "$STAGE/$platform/". "$OUT/$platform/"

@@ -165,7 +165,6 @@ void main() {
     final servers = (await client.scanMcpImports()).last.servers;
     final results = await client.importMcpServers(servers.take(2).toList());
     expect(results.map((r) => (r.id, r.imported, r.message)), [('docs-id', true, null), ('local-id', false, 'refused')]);
-    // The previewed command lines and Host refusals stay out of the trace.
     expect(jsonEncode(traces.map((e) => e.toJson()).toList()).contains('server.mjs'), isFalse);
   });
 
@@ -413,7 +412,7 @@ void main() {
       final before = jsonEncode(payload);
       final trace = DshTraceEntry(direction, channel, payload);
       expect(jsonEncode(trace.data).contains(secret), isFalse);
-      expect(jsonEncode(payload), before); // Trace copies must never mutate wire traffic.
+      expect(jsonEncode(payload), before);
     }
     final ordinary = {
       'type': 'item',

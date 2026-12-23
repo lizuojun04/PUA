@@ -1,7 +1,3 @@
-// A dsh-ui card while its fence is still being written: what of the source
-// counts as finished, and on the phone the finished parts show one by one in
-// the card they will stay in, with a placeholder for the part in progress.
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -24,7 +20,6 @@ void main() {
       expect(readDshUiPartial(''), isNull);
       expect(readDshUiPartial('{"title":"概览","type":"stack","children":['), isNull);
       expect(readDshUiPartial('{"type":"stack","children":[{"type":"metric","label":"本月","value":12'), isNull);
-      // No type yet: it could be anything.
       expect(readDshUiPartial('{"children":[$_metric,'), isNull);
     });
 
@@ -67,7 +62,6 @@ void main() {
       final items = ((partial.json['children'] as List).single as Map)['items'] as List;
       expect([for (final i in items) (i as Map)['label']], ['概览', '明细']);
       expect((items[1] as Map)['children'], hasLength(1));
-      // A section whose label is still being written waits.
       final cut = readDshUiPartial(
         '{"type":"stack","children":[{"type":"accordion","items":[{"label":"一","children":[$_metric]},{"label":"二',
       )!;
@@ -76,7 +70,6 @@ void main() {
         '{"type":"stack","children":[{"type":"grid","columns":2,"children":[$_metric,$_metric,{"type"',
       )!;
       expect(((grid.json['children'] as List).single as Map)['children'], hasLength(2));
-      // What is kept still parses as a card.
       expect(parseDshUiUncached(jsonEncode(partial.json)), isA<DshUiParsed>());
     });
 
@@ -132,7 +125,6 @@ void main() {
       expect(find.byType(DshUiGhostParts), findsNothing);
       expect(find.text('本月'), findsOneWidget);
       expect(find.byType(DshUiChartView), findsOneWidget);
-      // The same card throughout: nothing already shown was built again.
       expect(tester.state(find.byType(DshUiCard)), same(card));
     });
 

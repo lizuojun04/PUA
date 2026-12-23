@@ -7,8 +7,6 @@ import 'package:dsh_client/companion.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-/// Windows SQLite handles do not share delete access. On Linux the same
-/// condition can be checked against the SQLite file descriptors in this process.
 class _JournalWithoutDeleteSharing implements File {
   _JournalWithoutDeleteSharing(this.file, {this.beforeRename});
   final File file;
@@ -226,7 +224,6 @@ void main() {
         if (access == 'removed hard link' || access == 'deleted name collides') {
           File(alias).deleteSync();
           if (access == 'deleted name collides') {
-            // procfs appends this suffix to the unrelated file that the peer still has open.
             expect((await Process.run('ln', [path, '$alias (deleted)'])).exitCode, 0);
           }
         }
@@ -439,7 +436,6 @@ void main() {
       try {
         alias.deleteSync();
         if (!sameFile) {
-          // The kernel's display name for this unrelated descriptor now names the journal.
           expect((await Process.run('ln', [journal.path, '${alias.path} (deleted)'])).exitCode, 0);
         }
         store.retryDeferredHostChatUsage();
@@ -509,7 +505,6 @@ void main() {
     test(name, () {
       final path = '${store.databasePath}.screen-usage.sqlite';
       final broken = File(path)..writeAsBytesSync(List.filled(1024, 0x51));
-      // A crash after a checkpoint can leave the WAL at zero bytes.
       if (staleWal) {
         File('$path-wal').createSync();
       }
@@ -537,7 +532,7 @@ void main() {
     former.execute('CREATE TABLE previous(value)');
     former.select('PRAGMA wal_checkpoint(TRUNCATE)');
     former.execute('INSERT INTO previous VALUES(1)');
-    former.config.setIntConfig(1006, 1); // SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE
+    former.config.setIntConfig(1006, 1);
     former.close();
     final wal = File('$path-wal').readAsBytesSync();
     expect(wal, isNotEmpty);
@@ -623,7 +618,6 @@ void main() {
           model: 'model', usage: {'terminal': 'complete', 'output_tokens': 2}), isTrue);
       final path = '${store.databasePath}.screen-usage.sqlite';
       if (invalid) {
-        // Older writers could sign a time that submitMessage cannot accept.
         final saved = sqlite3.open(path);
         final fields = [store.archiveId, request, question['id'], question['source_rev'], control, words, -1, 0];
         saved.execute('UPDATE completed_chat_replies SET said_at=-1,checksum=? WHERE request_id=?',
@@ -1155,7 +1149,6 @@ void main() {
 
   for (final opportunity in ['owner', 'user', 'release', 'cold', 'assistant', 'bound', 'story', 'malformed']) {
     test('a new room leaves only live earlier phone writes to their owner before $opportunity', () {
-      // The second writer opened before the display, so it cannot have replayed it at startup.
       final peer = CompanionMemoryStore(sqlite3.open(store.databasePath), nowMilliseconds: () => now);
       const earlier = 'screen::old-room', other = 'screen::peer', fresh = 'screen::new-room';
       final line = (history: (id: store.archiveId, cutoff: store.archive['history_after_seq']! as int),
@@ -1316,7 +1309,6 @@ void main() {
     }
     final writer = sqlite3.open(store.databasePath)..execute('BEGIN IMMEDIATE');
     try {
-      // Measure the normal writer wait on this handle and machine first.
       final oneWrite = busyWait(() => database.execute('BEGIN IMMEDIATE'));
       expect(busyWait(poll), lessThan(oneWrite + timeout * 3 ~/ 4));
       expect(database.select('PRAGMA busy_timeout').single.values.single, timeout);
@@ -1723,7 +1715,6 @@ void main() {
 
     final side = sqlite3.open(path);
     try {
-      // Only the screen table's delete trigger needs the missing order table.
       side.execute('DROP TABLE original_receipt_order');
       expect(side.select('SELECT request_id FROM receipts'), hasLength(1));
       say('user::reply', '都看到了。', role: 'user');
@@ -1864,7 +1855,6 @@ void main() {
         side.execute('INSERT INTO confirmed_host_replies VALUES(?,?,?,?,?,?,?,?,?)',
             [archive, 'user::old', 'request', 1, 0, '旧回复。', now, 0, 'invalid']);
       }
-      // Earlier journals had no cross-table order or triggers.
       for (final row in side.select("SELECT name FROM sqlite_schema WHERE type='trigger'")) {
         side.execute('DROP TRIGGER ${row['name']}');
       }
@@ -2043,7 +2033,6 @@ void main() {
       store.deferConfirmedHostReply(source: second, requestId: 'second', controlRevision: revision, text: '有帆。', saidAt: at),
       isTrue,
     );
-    // The wall clock went back before the next reply in the same table was journaled.
     now = start + 12;
     expect(
       store.deferConfirmedHostReply(
@@ -2313,7 +2302,6 @@ void main() {
             text: '灯还亮着。', saidAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true), provider: 'local',
             model: 'model', usage: {'terminal': 'complete'}), isTrue);
       }
-      // Wall time can move backward between two inserts in the same table.
       if (order == 'unknown across tables') now -= 2;
       deferScreen('screen::last');
       store.close();
@@ -2369,7 +2357,6 @@ void main() {
               expectedSourceRev: 1, text: '改过的问题。');
         }
         final currentControl = store.archive['control_revision']! as int;
-        // A late Host callback may hold the old source even after it sees newer controls.
         final replyControl = change == 'source' ? currentControl : originalControl;
         final currentSource = store.messages().firstWhere((row) => row['id'] == question['id']);
         expect(currentSource['source_rev'] == question['source_rev'], change == 'none' || change == 'controls');
@@ -2437,7 +2424,6 @@ void main() {
             provider: 'local', model: 'model', usage: {'terminal': 'complete'}), isTrue);
         expect(store.deferConfirmedHostReply(source: question, requestId: 'host', controlRevision: control,
             text: '北岸。', saidAt: DateTime.fromMillisecondsSinceEpoch(start + 10, isUtc: true)), isTrue);
-        // Its own table recorded this line second, even though the wall clock moved backwards.
         now = start + 5;
         deferScreen('screen::last');
         final side = sqlite3.open('${store.databasePath}.screen-usage.sqlite');
@@ -3006,8 +2992,6 @@ void main() {
         controlRevision: store.archive['control_revision']! as int,
         text: '在港口。', saidAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true)), isTrue);
     store.close();
-    // The previous writer knows only its original table and checksum. It can
-    // open while the journal is unavailable and write later without replaying.
     final older = sqlite3.open('$path.screen-usage.sqlite');
     try {
       older.execute('''CREATE TABLE IF NOT EXISTS shown_screen_lines (
@@ -3153,7 +3137,6 @@ void main() {
       say(healthy, '左边的蓝灯亮了。', offset: 0);
       say(bad, '旧记录。', offset: 0);
       say(user, '我看到了。', role: 'user', offset: 0);
-      // SQLite can still read a structurally valid record whose text cell lost its storage type.
       database.execute("UPDATE memory_messages SET text=CAST(text AS BLOB) WHERE id=?", [bad]);
       store.close();
       open();
@@ -3680,7 +3663,6 @@ void main() {
       store.closeAgentTurn(turn['id']! as String);
       final screen = say('screen:host:old', '鲸鱼，\u2060');
       store.deleteCard(id: card.targetId!, expectedRowRev: 1);
-      // Earlier writers retained the exclusions but left this event pending.
       database.execute("UPDATE memory_events SET state='pending', reason=NULL WHERE seq=?", [screen['event_seq']]);
       store.close();
       open();
@@ -3969,8 +3951,6 @@ void main() {
           everyElement('done'));
       expect(store.messages().where((row) => row['role'] == 'assistant').map((row) => row['extraction_reason']),
           everyElement('not_real_user'));
-      // One predecessor lookup per original is enough, including the empty
-      // lookup before the first user. No wall-clock performance threshold.
       expect(reads, greaterThan(0));
       expect(reads, lessThanOrEqualTo(originals.length));
     });
@@ -4064,7 +4044,6 @@ void main() {
         final short = measure();
         addRounds(120);
         final long = measure();
-        // A fixed number of statements can still visit every ordinary message.
         expect(long.statements, lessThanOrEqualTo(short.statements * 2));
         expect(long.pages, lessThanOrEqualTo(short.pages * 2));
       });
@@ -4080,8 +4059,6 @@ void main() {
       for (var i = 3; i < 6; i++) {
         originals.addAll(round(i));
       }
-      // The conversation lasts over an hour; each adjacent gap is still short.
-      // Extraction time must not replace these captured speaking times.
       now += const Duration(days: 2).inMilliseconds;
       store.close();
       open();
@@ -4358,8 +4335,6 @@ void main() {
       store.finishAgentMaintenance(turnId: earlier['id']! as String, complete: true);
       now += sample.gap;
       say(sample.user, '好，下一集我们以后再看。', role: 'user');
-      // Delay maintenance and reopen the real archive. Pairing belongs to
-      // when the two sources were said, not this later extraction clock.
       now += const Duration(days: 2).inMilliseconds;
       store.close();
       open();
@@ -4511,7 +4486,6 @@ void main() {
       var request = dispatch();
       String? savedCard;
       if (committed) {
-        // The Worker settles the first physical answer before executing its tool.
         store.finishRequest(request, terminal: 'complete');
         final saved = write(turn, 'first-remember', 'remember', {
           'source': 'served-user',
@@ -4534,7 +4508,6 @@ void main() {
         'turn_closed',
       );
       store.finishRequest(request, terminal: 'cancelled');
-      // Both Worker finally and the adapter close settle this same old turn.
       store.finishAgentMaintenance(turnId: turnId, complete: false);
       store.finishAgentMaintenance(turnId: turnId, complete: false);
       final rows = {for (final row in store.messages()) row['id']! as String: row};
@@ -4589,7 +4562,6 @@ void main() {
           final parent = claim(kind: kind);
           expect(parent['scope_characters'], [if (kind == 'organize') null, activeRole, waitingRole]);
           if (kind == 'organize') {
-            // The shared daily scope is complete before the first private role.
             final shared = begin(parent);
             store.finishAgentMaintenance(turnId: shared['id']! as String, complete: true);
           }
@@ -4605,7 +4577,6 @@ void main() {
           )!;
           store.markRequestSent(request);
 
-          // The provider is in flight, before its first tool call.
           store.setScreenMemoryEnabled(false);
           expect(store.isAgentTurnCurrent(turnId), isTrue);
           final retained = claim(kind: kind);
@@ -4721,7 +4692,6 @@ void main() {
         for (final card in (waiting['cards'] as List).cast<MemoryRow>()) card['id']! as String: card['row_rev']! as int,
       },
     );
-    // A keeper may examine an existing card without inventing new evidence.
     final cardRequest = store.reserveAgentMaintenanceRequest(
       turnId: waiting['id']! as String,
       provider: 'deepseek',
@@ -4776,7 +4746,6 @@ void main() {
     expect(store.messages().singleWhere((row) => row['id'] == 'served-user')['extraction_state'], 'pending');
 
     now += const Duration(days: 1).inMilliseconds;
-    // The real Worker tries local exact merging before the next daily claim.
     expect(store.mergeAgentExactDuplicates(), 0);
     expect(
       store.nextAgentMaintenance(
@@ -4845,8 +4814,6 @@ void main() {
         var parent = claim(kind: 'organize');
         finish(begin(parent));
         if (carried) {
-          // A previous process finished shared work but never reached the private
-          // scope. The following parent legitimately captures that same revision.
           store.close();
           open();
           now += const Duration(hours: 25).inMilliseconds;
@@ -4859,8 +4826,6 @@ void main() {
         expect(store.isAgentTurnCurrent(unsent['id']! as String), isFalse);
         expect(store.messages().map((row) => row['extraction_state']), ['done', 'done']);
         store.setScreenMemoryEnabled(true);
-        // The exclusion belongs to the captured work, so it must survive a real
-        // file reopen without deleting either source or changing its done state.
         store.close();
         open();
         now += const Duration(hours: 25).inMilliseconds;
@@ -4919,7 +4884,6 @@ void main() {
             store.setScreenMemoryEnabled(false);
             store.setScreenMemoryEnabled(true);
           }
-          // No day or rolling permit was spent by that unsent organize.
           final restored = claim(kind: 'organize');
           expect(restored['id'], isNot(parent['id']));
           expect(restored['local_day'], parent['local_day']);
@@ -5026,8 +4990,6 @@ void main() {
       expect(saved.applied, isTrue);
       finish(completed);
       final waiting = begin(parent, role: character);
-      // Older releases can persist an off preference while these done source
-      // captures remain. Reopen with that preference, without calling off again.
       store.close();
       open(screenMemoryEnabled: false);
       expect(store.screenMemoryEnabled, isFalse);
@@ -5113,7 +5075,6 @@ void main() {
           'done',
         ]);
 
-        // The first day's shared writes exhaust the parent budget before B runs.
         final earlier = claim(kind: 'organize');
         final shared = begin(earlier);
         store.finishRequest(dispatch(shared), terminal: 'complete');
@@ -5143,8 +5104,6 @@ void main() {
         expect(retained['id'], parent['id']);
         expect(retained['completed_scopes'], ['', completedRole]);
         expect(retained['scope_characters'], [null, completedRole, activeRole, if (mixedWaiting) waitingRole]);
-        // Both screen events were already done. Re-enable while A is active
-        // to check retired C stays out without losing completed B's identity.
         store.setScreenMemoryEnabled(true);
         store.finishRequest(activeRequest, terminal: 'complete');
         expect(

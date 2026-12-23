@@ -71,7 +71,6 @@ class Report:
             return 'NOT_RUN', self.issue or f'expected one named test; observed {len(found)}'
         item = found[0]
         done = item.get('done', {})
-        # A proved failure survives an interrupted run or a later malformed line.
         if item['errors'] or done.get('result') in ('failure', 'error'):
             return 'FAIL', 'test error; see raw reporter events'
         if not self.complete:
@@ -145,8 +144,6 @@ class BatchReport:
                     if encoded is not None and not isinstance(encoded, str):
                         raise ValueError('invalid batch reporter bytes')
                     report = Report(path, None if encoded is None else base64.b64decode(encoded, validate=True))
-                    # Remember proof before rejecting a duplicate/unknown result.
-                    # A later structural error must not erase an earlier failure.
                     self.observed.append((identifier, report))
                     failed = failed or report.success is False or any(
                         item['errors'] or item.get('done', {}).get('result') in ('failure', 'error')
@@ -293,8 +290,6 @@ def checkout_identity(root):
         except (OSError, subprocess.CalledProcessError) as error:
             raise ValueError('cannot read checkout source identity') from error
 
-    # diff deliberately trusts these index flags, so it cannot identify the
-    # working bytes beneath them. Reject, without changing the owner's index.
     entries = git('ls-files', '-v', '-z').split(b'\0')
     if any(entry[:1].islower() or entry.startswith(b'S ') for entry in entries):
         raise ValueError('checkout contains assume-unchanged or skip-worktree entries')
@@ -346,8 +341,6 @@ def collect(data, reports, run_id, fixture_issue=None, fixture_sha256=None):
                            'source_file': check.get('file'), 'scope': check.get('scope')})
         checks.extend({'id': gap['id'], 'status': 'NOT_RUN', 'reason': gap['reason']}
                       for gap in case.get('required_gaps', []))
-        # The Dart guard does not run inside the engine process. Its required
-        # synthetic-peer observations must also finish before asserting zero.
         guarded = bool(guard_results) and all(status == 'PASS' for status in guard_results) and all(
             check['status'] == 'PASS' for check in checks if check.get('suite') == 'engine')
         rows.append({
@@ -366,7 +359,6 @@ def collect(data, reports, run_id, fixture_issue=None, fixture_sha256=None):
 
 
 def unique_test_counts(rows):
-    # Several acceptance groups can cite one physical test. Count it once.
     tests = {(check['suite'], check['test_name']): check['status']
              for row in rows for check in row['checks'] if 'test_name' in check}
     return dict(Counter(tests.values()))
@@ -388,7 +380,6 @@ def windows_command(command, environment, comspec=None):
             variables.append(variable)
         prefix = f'"{comspec}" /d /v:off /s /c "'
         raw = prefix + ' '.join(f'"%{variable}%"' for variable in variables) + '"'
-        # Substitute this launch's values once, without rescanning literal %.
         expanded = prefix + ' '.join(f'"{value}"' for value in command) + '"'
         units = [len(value.encode('utf-16-le')) // 2 + 1 for value in (raw, expanded)]
         return {'args': raw, 'options': {'executable': comspec, 'shell': False, 'env': child},
@@ -458,7 +449,6 @@ def run_windows_suite(root, key, suite, cases, output, log):
         comspec = os.path.abspath(comspec)
     folder = Path(tempfile.mkdtemp(prefix=f'{key}-replay-'))
     try:
-        # Resolve the actual temporary paths before measuring any command.
         batches = windows_batches(key, suite, cases, folder, executable, environment, comspec)
         codes = []
         with (output / f'{key}.jsonl').open('w', encoding='utf-8', newline='\n') as canonical:
@@ -497,7 +487,6 @@ def run_windows_suite(root, key, suite, cases, output, log):
 
 
 def run_suite(root, key, suite, cases, output):
-    # A failed new launch must never reuse a previous run's green report.
     (output / f'{key}.jsonl').unlink(missing_ok=True)
     names = set(suite['guards'])
     names.update(check['name'] for case in cases for check in case['checks'] if check['suite'] == key)
@@ -544,9 +533,6 @@ def run_suites(root, data, output, engine_report=None):
                 except OSError as error:
                     exits[key] = None
                     log.write(f'NOT_RUN: {error}\n')
-    # The SDK and app suites share nothing but the checkout, each writes its own report
-    # and log, and each costs a compile: side by side the replay takes the longer one.
-    # Windows keeps them in turn, as its batched launches always did.
     workers = 1 if os.name == 'nt' else max(1, len(others))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         launched = {key: pool.submit(run_suite, root, key, suite, data['cases'], output)
@@ -572,8 +558,6 @@ def main():
     now = datetime.now(timezone.utc).isoformat()
 
     def reject_collection(issue):
-        # A rejected collection has not acquired the destination for writing.
-        # Report this attempt on stdout; retain every original evidence byte.
         summary = {'run_id': now, 'mode': 'offline', 'case_counts': {'NOT_RUN': 15},
                    'execution_status': 'NOT_RUN', 'acceptance_status': 'NOT_RUN',
                    'fixture_issue': issue, 'reports_considered': False,
@@ -621,7 +605,6 @@ def main():
         checkout = checkout_identity(root)
         if args.reports:
             inputs = json.loads((report_dir / 'run-inputs.json').read_text(encoding='utf-8'))
-            # Capture before invalidating the destination, including in-place collection.
             raw_reports = report_bytes(report_dir, data['suites'])
             if not isinstance(inputs.get('run_id'), str):
                 raise ValueError('imported reports have no original run identifier')
@@ -646,9 +629,6 @@ def main():
         fixture_issue = f'replay inputs not verified: {error}'
     if fixture_issue and in_place_collection:
         return reject_collection(fixture_issue)
-    # No old completion may describe partially replaced reports. The original
-    # input record and bytes above are retained, and an in-place collection has
-    # passed every input check before it may replace its original evidence.
     for name in ('summary.json', 'results.jsonl', 'run-inputs.json'):
         (output / name).unlink(missing_ok=True)
     if fixture_issue:
@@ -656,7 +636,7 @@ def main():
             for key in data['suites']:
                 target = output / report_name(key)
                 if args.engine_report and target == args.engine_report.resolve():
-                    continue  # This is an explicitly supplied input, not a prior output.
+                    continue
                 target.unlink(missing_ok=True)
     else:
         pending = {**inputs, 'execution_complete': False}
@@ -680,7 +660,6 @@ def main():
             if raw is None:
                 target.unlink(missing_ok=True)
             else:
-                # Publish exactly the bytes parsed above, never reread a moving source.
                 target.write_bytes(raw)
     (output / 'results.jsonl').write_text(''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows),
                                         encoding='utf-8')

@@ -28,7 +28,6 @@ test('manifest, invoke, stream, contributions defs resolve across files', () => 
 })
 
 test('string length counts code points', () => {
-  // toast text ≤ 40 characters: 40 CJK characters are 40, not 120 bytes.
   ok({ v: 1, effects: [{ type: 'toast', text: '字'.repeat(40) }] }, 'invoke.schema.json', '/$defs/response')
   bad({ v: 1, effects: [{ type: 'toast', text: '字'.repeat(41) }] }, 'invoke.schema.json', '/$defs/response')
 })

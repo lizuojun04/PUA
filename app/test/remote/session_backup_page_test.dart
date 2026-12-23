@@ -341,7 +341,6 @@ void main() {
       Uint8List? catalogBeforeFailure;
       rpc.beforeResult = () async {
         catalogBeforeFailure = await File('${root.path}/catalog.enc').readAsBytes();
-        // A directory at the temporary-file path fails writes even as root.
         await Directory('${root.path}/catalog.enc.tmp').create();
       };
       await invoke(tester);
@@ -449,7 +448,6 @@ void main() {
   ) async {
     await pump(tester);
     await openRestore(tester);
-    // Deliberately emit no stream event: _stopped must sample the carrier.
     carrier.session = null;
     await tester.tap(find.widgetWithText(TextButton, appL10n.commonConfirm));
     await _until(

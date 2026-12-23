@@ -5,19 +5,6 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-/// Builds a release's APK from the installed one and a `DSHDLT01` patch
-/// (docs/release.md). Big-endian throughout:
-///
-/// ```text
-/// header  "DSHDLT01" · SHA-256 of the base APK (32 bytes) · SHA-256 of the target (32) · target length (u64)
-/// ops     0x01 COPY  base offset (u64) · length (u64)    that many bytes of the base APK
-///         0x02 DATA  length (u64) · that many bytes       literal bytes
-///         0x00 END
-/// ```
-///
-/// The patch is read front to back and the base by offset, both through
-/// 64 KiB buffers, and the output is hashed as it is written: memory stays
-/// flat whatever the APK's size.
 class DeltaPatch {
   DeltaPatch._(this._base, this._patch, this._out, this._targetLength);
 
@@ -41,11 +28,6 @@ class DeltaPatch {
   final _digest = _DigestSink();
   late final _hash = sha256.startChunkedConversion(_digest);
 
-  /// Writes to [out] what [patch] builds from [base]. Throws a
-  /// [FormatException] when the patch isn't one from [baseSha256] to
-  /// [targetSha256] ([targetSize] bytes, when known), is cut short or
-  /// malformed, or builds anything but exactly that target; [out] is gone
-  /// then. Synchronous: [applyDeltaPatch] runs it off the UI isolate.
   static void apply({
     required File base,
     required File patch,
@@ -115,7 +97,6 @@ class DeltaPatch {
     }
   }
 
-  /// [length] more bytes still fit in the target.
   int _bounded(int length) {
     if (length > _targetLength - _written) throw const FormatException('the patch builds past the target length');
     return length;
@@ -127,7 +108,6 @@ class DeltaPatch {
     _written += length;
   }
 
-  /// At least one unread byte of the patch in [_patchBuffer].
   void _fill() {
     if (_patchStart < _patchEnd) return;
     _patchStart = 0;
@@ -148,8 +128,6 @@ class DeltaPatch {
     return _size(value);
   }
 
-  /// An offset or a length. No file is 2^63 bytes: one that wraps negative is
-  /// a broken patch.
   static int _size(int value) => value < 0 ? throw const FormatException('the patch has a size out of range') : value;
 
   static String _hex(Uint8List bytes, int start) => Digest(Uint8List.sublistView(bytes, start, start + 32)).toString();
@@ -165,7 +143,6 @@ class _DigestSink implements Sink<Digest> {
   void close() {}
 }
 
-/// [DeltaPatch.apply] off the UI isolate: it reads and writes a whole APK.
 Future<void> applyDeltaPatch({
   required File base,
   required File patch,

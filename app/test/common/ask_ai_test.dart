@@ -1,8 +1,3 @@
-// 「问 AI」 (state/ask_ai.dart, ui/common/ask_ai.dart): what goes into the new
-// conversation's composer on each kind of host, that every entry closes the
-// pages above the chat and queues its own question, that the bar key mirrors
-// the back key, and that 网页模式 shows no entry at all.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -33,7 +28,6 @@ import '../phone/support.dart' show FixedActiveHost;
 import '../plugins/support/fake_plugin_host.dart';
 import '../shell/golden_harness.dart';
 
-/// The bundled guide pages, as a map (tests don't read the asset bundle).
 Future<String> _pages(String asset) async => switch (asset) {
   'assets/skills/pua-guide/zh-04-phone-control.md' => '# 手机操控\n让 DSH 看屏幕。',
   'assets/skills/pua-guide/en-04-phone-control.md' => '# Phone control\nLet DSH read the screen.',
@@ -94,7 +88,6 @@ void main() {
 
     test('every topic names a guide page that ships with the app', () {
       final manifest = jsonDecode(
-        // Read from disk: the same file the asset bundle carries.
         File('assets/skills/pua-guide/manifest.json').readAsStringSync(),
       );
       final files = (manifest as Map)['files'] as Map;
@@ -182,7 +175,6 @@ void main() {
     testWidgets('not in 网页模式', (tester) async {
       await pumpPage(tester, overrides: [askAiAvailableProvider.overrideWithValue(false)]);
       expect(find.byTooltip('问 AI'), findsNothing);
-      // The title stays centred on the bar.
       final title = tester.getRect(find.descendant(of: find.byType(NavigationToolbar), matching: find.text('远程主机')));
       expect(title.center.dx, moreOrLessEquals(195, epsilon: .5));
     });
@@ -301,7 +293,6 @@ void main() {
       await pick();
       await tester.tap(find.byKey(const ValueKey('risk-confirm')));
       await tester.pumpAndSettle();
-      // On this phone, 完全权限 for new conversations is the app's own switch.
       expect(_container(tester).read(settingsProvider).autoApproveCommands, isTrue);
     });
 
@@ -315,7 +306,6 @@ void main() {
       expect(find.text('让 AI 访问手机文件？'), findsOneWidget);
       expect(find.text('AI 能读取和修改相册、下载、文档等手机文件，引擎会重启一次。'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '允许读写'), findsOneWidget);
-      // 问 AI from here: the switch stays off, the question goes to the chat.
       await tester.tap(find.text('不确定？问 AI'));
       await tester.pumpAndSettle();
       expect(find.byType(RiskNoticeSheet), findsNothing);

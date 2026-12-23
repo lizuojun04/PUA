@@ -7,7 +7,6 @@ import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Path
 import java.util.UUID
 
-/** Filesystem operations use resolved parents and never recurse through a link. */
 class SafFileOps(
     val resolver: SafPathResolver,
     val permissions: SafPermissionStore = SafPermissionStore(),
@@ -25,7 +24,6 @@ class SafFileOps(
         deleteEntry(id, entry, entry.file)
     }
 
-    /** Verify the entire subtree has representable, mutable entries before unlinking any sibling. */
     private fun preflightDelete(id: SafDocumentId, entry: SafEntry, boundary: File) {
         checkActive()
         requireWithin(entry.file, boundary)
@@ -83,7 +81,6 @@ class SafFileOps(
         }
     }
 
-    /** Materialize only the guest name; the shared object is always opened read-only. */
     fun prepareWrite(
         id: SafDocumentId,
         mode: SafOpenMode,
@@ -226,7 +223,6 @@ class SafFileOps(
             posix.chmod(destinationFile, mode)
         } else {
             val node = resolver.resolve(sourceId)
-            // The top directory grants copying its ordinary descendants, not outside link targets.
             if (stat.kind == SafNodeKind.SYMLINK) checkTarget(node, write = false)
             else {
                 requireWithin(node.file, sourceRoot)
@@ -248,7 +244,6 @@ class SafFileOps(
         }
     }
 
-    /** Applies only to a newly published ordinary node, never a symlink target. */
     fun applyMode(id: SafDocumentId) {
         val entry = resolver.entry(id)
         checkEntry(entry, write = true)
@@ -295,7 +290,6 @@ class SafFileOps(
             }
             posix.chmod(temp, SafPermissionPolicy.mode(path, false, mode, prefix(temp, path)))
             val published = posix.lstat(temp) ?: throw FileNotFoundException("Replacement disappeared")
-            // Check the actual writable handle while the replacement is still private.
             beforePublish(temp, published, path)
             val current = posix.lstat(entry.file)
             if (current == null || entry.stat?.sameNode(current) != true) throw FileNotFoundException("Document changed")
@@ -311,7 +305,6 @@ class SafFileOps(
             SafNodeKind.REGULAR, SafNodeKind.DIRECTORY -> stat.permissionBits
             SafNodeKind.SYMLINK -> try {
                 val node = resolver.resolve(entry.id)
-                // Remembering mode bits does not read the object's contents.
                 try { checkTarget(node, write = false) }
                 catch (_: SecurityException) { checkTarget(node, write = true) }
                 node.takeIf { it.stat.kind == SafNodeKind.REGULAR }?.stat?.permissionBits

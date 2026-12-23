@@ -1,5 +1,3 @@
-// @pua/plugin-kit — author kit for pua native plugins. Zero runtime
-// dependencies. Docs: docs/plugins/ in the pua repository.
 export {
   stack, row, text, metric, chart, compare, steps, callout, options, confirm,
   list, keyValue, progress, table, actions, image,

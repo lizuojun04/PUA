@@ -36,8 +36,6 @@ impl Edit {
         self.images.iter().map(|m| m.id).collect()
     }
 
-    // Only marked spans represent attachments. Typing or quoting "[Image #1]"
-    // in a question must leave that text intact.
     pub fn prompt(&self) -> String {
         let mut text = self.text.clone();
         for m in self.images.iter().rev() {

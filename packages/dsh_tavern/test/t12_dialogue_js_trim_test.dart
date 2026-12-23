@@ -3,10 +3,6 @@ import 'dart:convert';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// ST 7e8663cd9c184a550b37238218bdd32c6efc68e9: parseMesExamples,
-// parseExampleIntoIndividual, populateDialogueExamples and getChat.
-// The 17 native rows below transcribe the saved original-function probe's
-// independent literal expectations. No probe or research file runs in this test.
 const _counter = _MessageCounter();
 
 final class _MessageCounter implements PromptTokenCounter {
@@ -116,7 +112,6 @@ void main() {
     final before = _snapshot(input);
     print('DIALOGUE_EXAMPLES_READY');
     final result = assembler.assemble(input);
-    // The complete public messages array is the first target assertion.
     expect(result.body['messages'], const <Map<String, Object?>>[
       {'role': 'system', 'content': '\u0085X\u0085', 'name': 'example_user'},
       {'role': 'user', 'content': 'H'},
@@ -138,8 +133,6 @@ void main() {
 
   test('native dialogue source matrix and explicit-role bypass retain messages and origins', () {
     const assembler = PromptAssembler(counter: _counter);
-    // WI inputs start at the already activated native-example boundary.
-    // This exercises assembly, not WI scanning, import or HTTP transport.
     for (final row in _cases) {
       final input = _input(
         row.card,
@@ -158,8 +151,6 @@ void main() {
       expect(_snapshot(input), before, reason: row.id);
     }
 
-    // Existing local CCV3 contract, separate from the 17 original-ST rows:
-    // an explicit role bypasses native speaker parsing for the entire body.
     final input = _input(
       '',
       worldExamples: const [

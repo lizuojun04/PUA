@@ -1,8 +1,3 @@
-// Flows of the native engine settings pages against the fake Host: what is
-// written for each control, inline errors, locks, the secret sheet, the
-// subagent models, the web-search switch, the plugin detail's 设置 row and
-// the plugin inventory.
-
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/common/status_chip.dart';
 import 'package:dsh_app/ui/engine_settings/engine_settings_hub.dart';
@@ -161,7 +156,6 @@ void main() {
 
   testWidgets('a refusal from the engine shows under the row and the value goes back', (tester) async {
     final fake = FakeSettingsHost();
-    // The engine checks something the form does not know about.
     fake.beforeMutate = (ns) => throw const DshRemoteException(
       'settings/rejected',
       r'invalid config:\n  - $.maxParallelToolCalls expected number <= 4 but got 6 (at maxParallelToolCalls)',
@@ -480,8 +474,6 @@ void main() {
     expect(find.text('@deepseek-ai/dsh-bash-sandbox'), findsNothing, reason: 'a Chinese one-liner instead');
     await tester.enterText(find.byType(TextField), '');
     await settle(tester);
-    // No English on the page: components without Chinese copy fold into
-    // 「系统组件」 and read by package id.
     expect(find.textContaining('Method-level'), findsNothing);
     await tester.scrollUntilVisible(find.text('系统组件'), 300, scrollable: find.byType(Scrollable).first);
     await settle(tester);

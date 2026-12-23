@@ -1,6 +1,3 @@
-// Random networks: links appear, break with frames in flight, and nodes restart.
-// When things calm down, every reader must hold what the writer holds, and every
-// message must have been acted on exactly once, in order.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Feed } from '../agent-host/lib/hive/feed.js';
@@ -11,7 +8,6 @@ const MAX = Number(process.env.NODES ?? 5);
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const random = seed => { let s = (seed * 2654435761 + 97) % 2147483646 + 1; const r = () => (s = (s * 48271) % 2147483647) / 2147483647; return { r, int: n => Math.floor(r() * n) }; };
 
-/** A wire between two nodes: ordered, fast or slow; cutting it loses what is on it. */
 function connect(world, a, b) {
   const wire = { a: a.id, b: b.id, queues: [[], []], up: true };
   const ends = [a.link(b.id, f => wire.queues[0].push(JSON.stringify(f))), b.link(a.id, f => wire.queues[1].push(JSON.stringify(f)))];
@@ -50,17 +46,15 @@ async function run(seed, { crash }) {
     else if (what < .95) { const [x, y] = pair(); if (!wired(x, y)) connect(world, nodes.get(x), nodes.get(y)); }
     else if (what < .975) { const ws = [...world.wires]; if (ws.length) { ws[int(ws.length)].cut(); switches++; } }
     else if (crash === 'restore' && what < .982) {
-      // A only sends; now and then its disk goes back to an earlier day.
       if (r() < .4) backup = structuredClone(journals.get('A'));
       else if (backup) { journals.set('A', structuredClone(backup)); down('A'); restored++; }
     } else if (crash && what < .985) down(names[int(names.length)]);
     if (r() < .3) await tick();
   } catch (error) {
     if (!error.died) throw error;
-    armed = false; midway++; down(error.died); armed = true; // stored, then the process died before acting
+    armed = false; midway++; down(error.died); armed = true;
   }
   armed = false;
-  // Calm: a chain, so most pairs are several hops apart.
   for (const w of [...world.wires]) w.cut();
   for (let i = 1; i < names.length; i++) connect(world, nodes.get(names[i - 1]), nodes.get(names[i]));
   for (let quiet = 0, n = 0; quiet < 6; n++) {
@@ -78,8 +72,6 @@ async function run(seed, { crash }) {
   }
   for (const name of names) for (const row of journals.get(name).flat()) if (row.act) { const k = row.act + name; acted.set(k, [...(acted.get(k) ?? []), row.effect]); }
   for (const [k, count] of sent) if (restored && k[0] === 'A') {
-    // What was lost with the disk may be missing; nothing is told twice or out of order,
-    // and everything the disk still has arrived.
     const got = (acted.get(k) ?? []).map(m => +m.split('#')[1]), has = journals.get('A').flat().filter(row => row.feed === `to/${k[1]}`).map(row => +row.body.split('#')[1]);
     assert.deepEqual(got, [...new Set(got)].sort((a, b) => a - b), `seed ${seed} messages ${k} once, in order`);
     for (const n of has) assert(got.includes(n), `seed ${seed} messages ${k}: #${n} arrived`);

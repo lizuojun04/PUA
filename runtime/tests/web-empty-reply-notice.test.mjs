@@ -1,6 +1,3 @@
-// 只执行已安装 bundle 的真实投影、组件和折叠分支；React/slot 是无浏览器边界适配。
-// 不代表真实 React 订阅、DOM 布局或真机验证；每次显式渲染读取最新数据源。
-// DSH_TEST_PREFIX=<已补丁前缀> node --test runtime/tests/web-empty-reply-notice.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,8 +9,6 @@ if (!prefix) throw Error('请设置 DSH_TEST_PREFIX 或 DSH_PREFIX，指向已�
 const bundle = join(resolve(prefix), 'node_modules/@deepseek-ai/dsh-client-ui-chat/lib/client.js');
 const source = readFileSync(bundle, 'utf8');
 assert.equal(source.split('return module.exports}').length, 2, 'unique factory return');
-// Only expose existing internal bindings after the complete real factory has loaded.
-// No projection or component implementation is copied or replaced.
 const program = new vm.Script(source.replace('return module.exports}', `return {__test:{
 TurnTailNodeView, TurnProcessNodeView, ChatNodeSeat, turnProcessDefinition,
 updateProcessState, processSpec, tailData, toAssistantBlocks, hasAssistantReplyContent,
@@ -111,7 +106,6 @@ function fixture(locale = 'zh') {
       turn: 1, status, start, ...(status === 'closed' ? { end } : {}),
       steps: [], data: new Map(),
     };
-    // 数据源只提供读边界，内容判定与计数均由实际 bundle 生成。
     value.data.source = key => ({ subscribe: () => () => {}, getSnapshot: () => value.data.get(key) });
     let state = api.turnProcessDefinition.start(undefined, { event: start });
     const events = [start];

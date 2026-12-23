@@ -5,7 +5,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// Newly authored tests. These do not recover the unavailable earlier 29 tests.
 void main() {
   test('a genuine scoped closure survives public pipe projection and runs exactly once', () async {
     final h = await slashFixture();

@@ -44,7 +44,6 @@ def dex_classes(data: bytes) -> set[str]:
         if string_id >= strings:
             raise ApkJniError("Invalid DEX descriptor string index")
         pos = struct.unpack_from("<I", data, string_ids + string_id * 4)[0]
-        # A string_data_item starts with its UTF-16 length encoded as ULEB128.
         for _ in range(5):
             if pos >= len(data):
                 raise ApkJniError("Truncated DEX descriptor")
@@ -58,7 +57,6 @@ def dex_classes(data: bytes) -> set[str]:
             end = data.index(0, pos)
         except ValueError as error:
             raise ApkJniError("Unterminated DEX descriptor") from error
-        # Required JNI names are ASCII; do not need a full MUTF-8 decoder for other classes.
         result.add(data[pos:end].decode("ascii", errors="replace"))
     return result
 

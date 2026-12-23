@@ -1,5 +1,3 @@
-// Small original PNGs with independent expected RGBA pixels. The writer can
-// exercise every accepted PNG color/depth pair, Adam7 and all five row filters.
 import { deflateSync } from 'node:zlib';
 import { crc32 } from '../src/workshop-archive';
 

@@ -47,8 +47,6 @@ def canonical(data):
 
 
 def expression(value):
-    # Generator casts constants to a 64-bit unsigned long for the ARM64 path.
-    # Accept this one fixed cast; unfamiliar C syntax remains an error.
     value = value.replace("(unsigned long)", "")
     operations = {ast.Add: operator.add, ast.Sub: operator.sub, ast.BitOr: operator.or_,
                   ast.BitAnd: operator.and_, ast.LShift: operator.lshift,
@@ -82,7 +80,6 @@ def parse_program(source):
 
 
 def execute(program, syscall_nr, flags=0, arch=0xc00000b7, first_arg=0):
-    # seccomp_data: nr:int32, arch:uint32, IP:uint64, six uint64 arguments.
     data = struct.pack("<iI7Q", syscall_nr, arch, 0, first_arg, 0, 0, 0, flags, 0)
     accumulator, pc = 0, 0
     memory, trace, loads = {}, [], []
@@ -149,7 +146,6 @@ def main():
             raise ValueError("Source identity mismatch: " + item["name"])
         source[item["name"]] = path
     assert re.search(r"#define\s+APP_UID_START\s+\(10000\)", source["seccomp-policy-constants.h"].read_text())
-    # Verify the constants and data layout against the pinned target UAPI.
     audit_header = source["kernel-uapi-audit.h"].read_text()
     elf_header = source["kernel-uapi-elf-em.h"].read_text()
     seccomp_header = source["kernel-uapi-seccomp.h"].read_text()
@@ -234,15 +230,11 @@ def main():
     chains = []
     profiles = []
     for name, _, _ in FILTERS[1:]:
-        # SECCOMP_PRIVILEGE compiles out the appspawn UID/GID filter.
-        # The app_privilege selection itself requires that same macro.
         if name != "app_privilege":
             profiles.append((name, False, ["appspawn", name]))
         profiles.append((name, True, [name]))
     for name, privilege_build, chain in profiles:
         for flags in FLAGS:
-            # init explicitly skips appspawn; extra ancestor/vendor/runtime filters
-            # are not modeled. Child name is the result of the selection branches.
             actions = [execute(programs[layer], 276, flags)["action"] for layer in chain]
             assert all(action == CONSTANTS["SECCOMP_RET_ALLOW"] for action in actions)
             chains.append({"selectedPolicy": name, "WITH_SECCOMP": True,

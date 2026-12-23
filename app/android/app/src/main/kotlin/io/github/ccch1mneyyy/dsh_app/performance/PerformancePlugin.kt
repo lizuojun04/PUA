@@ -12,7 +12,6 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Facts are read on one worker; thermal state and channel delivery are serialized on main. */
 class PerformancePlugin : FlutterPlugin, EventChannel.StreamHandler {
     private val main = Handler(Looper.getMainLooper())
     private var methods: MethodChannel? = null

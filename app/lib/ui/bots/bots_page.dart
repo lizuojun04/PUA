@@ -1,8 +1,3 @@
-// Bot 首页: the DS Bot team of the active
-// host. Main Bots pinned first, the other Bots by latest activity, then the
-// group chats; each row says who it is, what it said or does, and whether
-// something is unread. Without a usable DS Bot, the install card.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,7 +57,6 @@ class BotsPage extends ConsumerWidget {
   }
 }
 
-/// 「本机 · 4 个 Bot · 2 个群聊」.
 String _summary(DsBotStatus status) {
   final team = status.team;
   if (!status.ready || team == null) return status.hostLabel;
@@ -137,8 +131,6 @@ class _Team extends ConsumerWidget {
   }
 }
 
-/// A Bot: avatar (with a dot while it works), name with a 「主」 tag, its last
-/// words or what it is doing, the time and an unread count.
 class BotRow extends StatelessWidget {
   const BotRow({super.key, required this.bot, required this.team, required this.live, required this.inbox});
 
@@ -199,7 +191,6 @@ class BotRow extends StatelessWidget {
   }
 }
 
-/// A group chat: members stacked, its name, the last line or who works.
 class RoomRow extends StatelessWidget {
   const RoomRow({super.key, required this.room, required this.team, required this.live, required this.inbox});
 
@@ -251,7 +242,6 @@ class RoomRow extends StatelessWidget {
   }
 }
 
-/// Count of unread messages: a primary capsule, round for one digit.
 class UnreadBadge extends StatelessWidget {
   const UnreadBadge(this.count, {super.key});
 
@@ -285,7 +275,6 @@ class UnreadBadge extends StatelessWidget {
   }
 }
 
-/// A small quiet tag after a name (「主」「管理员」).
 class BotTag extends StatelessWidget {
   const BotTag(this.text, {super.key});
 

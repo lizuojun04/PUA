@@ -18,7 +18,6 @@ class PuaEndpoint extends AgentHostPlace {
   final String? home;
 }
 
-/// Why the agent host could not be set up on a computer.
 enum AgentHostFailure { noNode, oldNode, noShell, failed }
 
 class AgentHostException implements Exception {
@@ -26,22 +25,15 @@ class AgentHostException implements Exception {
 
   final AgentHostFailure kind;
 
-  /// The Node version found ([AgentHostFailure.oldNode]), else what the computer printed.
   final String? detail;
 
   @override
   String toString() => 'AgentHostException(${kind.name}): $detail';
 }
 
-/// The agent host of one computer, over the SSH connection the app already has:
-/// finds it, installs and starts it, and forwards a local port to it. DSH on
-/// that computer has no part in it (docs/design/agent-host.md).
-///
-/// Its scripts remove nothing: the host tidies up its own folder.
 class AgentHostLink {
   AgentHostLink(this._transport);
 
-  /// The live SSH connection, waiting for a reconnect when there is none.
   final Future<SshTransport> Function() _transport;
 
   LocalForwarder? _forwarder;
@@ -49,15 +41,10 @@ class AgentHostLink {
   DshConnection? _connection;
   bool _closed = false;
 
-  /// The host last connected to; null once its port refused a connection.
   DshConnection? get connection => _connection;
 
-  /// The next request looks for the host again.
   void forget() => _connection = null;
 
-  /// What is installed, and the host itself when it runs (then connected to).
-  /// `host.json` outlives a crash, so a host counts only when it answers; one
-  /// that is restarting is given a moment to.
   Future<({AgentHostInstalled? installed, AgentHostService? service})> find() async {
     final lines = _tagged(
       await _run(r'''
@@ -68,8 +55,6 @@ printf 'DSHAPP host %s\n' "$(tr -d '\n' < "$H/agents/host.json" 2>/dev/null)"
     return (installed: AgentHostInstalled.parse(lines['state']), service: await _connectTo(lines['host']));
   }
 
-  /// A live host may belong to a different client. Only read its address here.
-  /// The forwarded, authenticated ping decides whether this record is still live.
   Future<PuaEndpoint?> runningPua() async {
     final info = _tagged(
       await _run(r'''
@@ -128,7 +113,6 @@ printf 'DSHAPP host %s\n' "$(printf '%s\n' "$OUT"|tail -n 1)"
     return PuaEndpoint(host, info['home']);
   }
 
-  /// Starts the version installed as [hash] and connects to it.
   Future<AgentHostService> start(String hash) async {
     final lines = _tagged(
       await _run('''
@@ -140,10 +124,7 @@ printf 'DSHAPP host %s\\n' "\$(printf '%s\\n' "\$OUT" | tail -n 1)"
     return await _connectTo(lines['host']) ?? (throw const AgentHostException(AgentHostFailure.failed));
   }
 
-  /// Puts [package] on the computer. A host that runs moves to it by itself
-  /// once no agent works.
   Future<void> install(AgentHostPackage package) async {
-    // Before the files: a computer without Node gets none.
     await _run(_findNode, const Duration(seconds: 20));
     final name = 'incoming-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
     await _upload('$name.tgz', package.archive());
@@ -154,7 +135,6 @@ OUT=\$(mkdir -p "\$H/$name" && cd "\$H" && tar -xzf "$name.tgz" -C "$name" 2>&1 
 ''', const Duration(minutes: 2));
   }
 
-  /// Ends the host if it runs and takes its program and login item away.
   Future<void> uninstall(String hash) async {
     await _run('''
 $_findNode
@@ -167,7 +147,6 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1)
 
   Future<AgentHostService> setAutostart(bool on) => _connected.changeAgentHost(autostart: on);
 
-  /// Ends the host and the agents it runs.
   Future<void> stop() async {
     await _connected.changeAgentHost(action: 'stop');
     _connection = null;
@@ -179,11 +158,9 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1)
     await _forwarder?.close();
   }
 
-  // ---------------------------------------------------------------------------
 
   DshConnection get _connected => _connection ?? (throw const DshTransportException('the agent host is not connected'));
 
-  /// Forwards to the host that [hostJson] (`host.json`) names; null when it does not answer.
   Future<AgentHostService?> _connectTo(String? hostJson) async {
     final place = AgentHostPlace.parse(hostJson);
     if (place == null) return null;
@@ -196,7 +173,6 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1)
         _connection = connection;
         return service;
       } on DshException catch (error) {
-        // Changing over: not there, or closing (503). Anything else is not ours.
         final between = error is DshTransportException || error is DshHttpException && error.statusCode == 503;
         if (!between || attempt == 2 || _closed) return null;
         await Future<void>.delayed(const Duration(seconds: 1));
@@ -217,7 +193,6 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1)
   Future<RemoteExecResult> _run(String script, Duration timeout) async {
     final transport = await _transport();
     final full = '$_prelude$script';
-    // A site login profile can contain Bash-only syntax; deployment needs only POSIX sh.
     final result = transport is DartSshTransport
         ? await transport.runBootstrap(full, timeout: timeout, login: false)
         : transport is RemoteBootstrapShell
@@ -267,8 +242,6 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1)
     }
   }
 
-  /// `$H`, where everything of it is: Node for Windows goes by USERPROFILE, not Git Bash's HOME,
-  /// and Git Bash leaves a `/c/…` argument as it is when there is a quote in it.
   static const _prelude = r'''
 umask 077
 H="$HOME/.pua"
@@ -277,7 +250,6 @@ fail() { printf '%s\n' "$OUT" | sed 's/^/DSHAPP log /'; printf 'DSHAPP failed\n'
 printf 'DSHAPP ready\n'
 ''';
 
-  /// `$NODE`, 22 or newer: a non-interactive SSH shell often lacks the PATH from `~/.bashrc`.
   static const _findNode = r'''
 NODE=""; OLD=""
 for c in "$H/runtime/bin/node" "$(command -v node 2>/dev/null)" "$HOME"/.nvm/versions/node/*/bin/node \

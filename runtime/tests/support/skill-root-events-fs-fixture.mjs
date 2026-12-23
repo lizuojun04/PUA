@@ -1,4 +1,3 @@
-// Strictly local import fixture. No node:fs export or global builtin is replaced.
 import { watch as nativeWatch, renameSync, mkdirSync, symlinkSync } from 'node:fs';
 import { stat as nativeStat } from 'node:fs/promises';
 export { lstatSync, watchFile, unwatchFile } from 'node:fs';
@@ -35,7 +34,6 @@ export function watch(path, options, listener) {
   if (boundary.mode === 'ancestor-moves-before-open' && !boundary.injected) {
     boundary.injected = true;
     renameSync(path, path + '.moved');
-    // The real fs.watch below now throws ENOENT; no fabricated missing-path result.
   }
   const aba = boundary.mode === 'ancestor-ABA-around-open' && !boundary.injected;
   if (aba) {
@@ -51,13 +49,11 @@ export function watch(path, options, listener) {
   if (aba) {
     renameSync(path, path + '.temporary');
     renameSync(path + '.original', path);
-    // Both probes see A, while this actual native handle watches moved B.
   }
   if (boundary.mode === 'ancestor-replaced-after-open' && !boundary.injected) {
     boundary.injected = true;
     renameSync(path, path + '.moved');
     mkdirSync(path);
-    // The real handle is still bound to the former inode at the same path.
   }
   if (boundary.mode === 'loop-after-open' && !boundary.injected) {
     boundary.injected = true;

@@ -1,8 +1,3 @@
-// The regrouped hub, measured: every card 16 from both screen edges, every
-// group's icon discs in one column 16 inside the cards, titles in one column,
-// group headings on the 24 line, rows 52 tall, the search capsule over the
-// overview card on the same edges; a group's discs share its hue.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -59,14 +54,12 @@ void main() {
       final heading = (section.widget as SettingsSection).title!;
       expect(tester.getRect(find.text(heading)).left, moreOrLessEquals(24, epsilon: _tol), reason: heading);
 
-      // One hue per group.
       final discs = tester.widgetList<SettingsIcon>(
         find.descendant(of: find.byWidget(section.widget), matching: find.byType(SettingsIcon)),
       );
       expect({for (final d in discs) d.tint}.length, 1, reason: heading);
     }
 
-    // Every disc in one column, 16 in; every title in one column.
     for (final disc in find.byType(SettingsIcon).evaluate()) {
       expect(tester.getRect(find.byWidget(disc.widget)).left, moreOrLessEquals(32, epsilon: _tol));
     }

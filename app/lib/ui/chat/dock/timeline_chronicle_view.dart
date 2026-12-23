@@ -1,19 +1,11 @@
 part of 'timeline_sheet.dart';
 
-// The chronicle tab: days down a slim axis, each entry a mark on it (a dot
-// for a report, a square for task updates, a ring for a discussion) with its
-// time beside the mark and its card under the time, so the cards keep the
-// phone's width. Cards open in place; their headers and rows lead to the
-// report's or task's own page.
 
-/// The axis column, the space after it, the time line's height and the gap
-/// under it; the mark sits on the time line.
 const _axis = 14.0;
 const _axisGap = 8.0;
 const _timeLine = 18.0;
 const _markY = _timeLine / 2;
 
-/// An entry still this fresh breathes on the axis.
 const _live = Duration(minutes: 20);
 
 String _clock(L10n l10n, int ms) => DateFormat.Hm(l10n.localeName).format(DateTime.fromMillisecondsSinceEpoch(ms));
@@ -25,7 +17,6 @@ String _dayLabel(L10n l10n, int ms, DateTime now) {
   return (day.year == now.year ? DateFormat.MMMEd(l10n.localeName) : DateFormat.yMMMEd(l10n.localeName)).format(day);
 }
 
-/// 「15m」「1h」「4h」「1d」: a period on a badge.
 String _periodBadge(int ms) {
   final (unit, size) = ms >= 86400000
       ? ('d', 86400000)
@@ -38,7 +29,6 @@ String _periodBadge(int ms) {
   return '${value == value.roundToDouble() ? value.round() : value.toStringAsFixed(1)}$unit';
 }
 
-/// 「58s」「12m」「1h5m」: work time small enough for the gutter.
 String _compactSpan(int ms) {
   final s = (ms / 1000).round();
   if (s < 60) return '${s}s';
@@ -48,8 +38,6 @@ String _compactSpan(int ms) {
   return h < 10 && m % 60 > 0 ? '${h}h${m % 60}m' : '${h}h';
 }
 
-/// 「7 天 10 小时」「17 小时」「3 小时 05 分」「45 分钟」: a long stretch, to the
-/// minute only while it is under a day.
 String _longSpan(L10n l10n, int ms) {
   final minutes = ms ~/ 60000;
   final hours = minutes ~/ 60;
@@ -62,7 +50,6 @@ String _longSpan(L10n l10n, int ms) {
   return minutes % 60 == 0 ? l10n.chatTimelineReportHours(hours) : formatSpan(Duration(minutes: minutes));
 }
 
-/// 「15 分钟」「4 小时」: the cadence in words.
 String _periodWords(L10n l10n, int ms) {
   final minutes = (ms / 60000).round();
   return minutes >= 60 && minutes % 60 == 0
@@ -70,11 +57,9 @@ String _periodWords(L10n l10n, int ms) {
       : l10n.chatTimelineReportMinutes(minutes);
 }
 
-/// 「周期报告 · 15 分钟」.
 String _reportName(L10n l10n, TimelineReport report) =>
     [l10n.chatTimelineChronicleReports, if (report.periodMs case final period?) _periodWords(l10n, period)].join(' · ');
 
-/// 「12/2 20:40 – 21:05」, the date once when both ends share it.
 String _range(L10n l10n, int start, int end) {
   final a = DateTime.fromMillisecondsSinceEpoch(start);
   final b = DateTime.fromMillisecondsSinceEpoch(end);
@@ -85,20 +70,17 @@ String _range(L10n l10n, int start, int end) {
       : '${day.format(a)} ${clock.format(a)} – ${day.format(b)} ${clock.format(b)}';
 }
 
-/// 「67→65%」 when a task's completion moved, else its state in a word.
 String _moveLabel(L10n l10n, ChronicleTaskEvent e) => e.moved
     ? '${(e.from! * 100).round()}→${_pct(e.to)}'
     : e.from == null && e.status != 'done' && e.to > 0
     ? _pct(e.to)
     : timelineStatusLabel(l10n, e.status);
 
-/// Reports are blue: the short ones sky, roll-ups the theme's own blue.
 Color _levelColor(BuildContext context, TimelineReport report) {
   final short = report.periodMs == null ? report.level == 0 : report.periodMs! <= 15 * 60 * 1000;
   return short ? DshColors.of(context).info : Theme.of(context).colorScheme.primary;
 }
 
-/// Discussions take the theme's third colour (dusk violet by default).
 Color _talkColor(BuildContext context) => Theme.of(context).colorScheme.tertiary;
 
 Color _statusColor(BuildContext context, String status) {
@@ -111,7 +93,6 @@ Color _statusColor(BuildContext context, String status) {
   };
 }
 
-/// Whether [text] runs past [maxLines] at [width].
 bool _overflows(BuildContext context, String text, TextStyle style, double width, int maxLines) {
   final painter = TextPainter(
     text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
@@ -398,7 +379,6 @@ class _ChronicleViewState extends State<_ChronicleView> {
   }
 }
 
-/// 「12月2日周三 ─────────」
 class _DayHeader extends StatelessWidget {
   const _DayHeader(this.label, {required this.top});
 
@@ -429,7 +409,6 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
-/// 「┊ 休止 7 天 10 小时」: an idle stretch, the axis dashed through it.
 class _GapRow extends StatelessWidget {
   const _GapRow({required this.text});
 
@@ -459,8 +438,6 @@ class _GapRow extends StatelessWidget {
   }
 }
 
-/// The mark on the axis: a dot, a square or a ring, gliding between colours;
-/// the newest entry, while fresh, sends out a slow ripple.
 class _Mark extends StatelessWidget {
   const _Mark.dot(this.color, {this.live = false}) : _shape = 0;
   const _Mark.square(this.color, {this.live = false}) : _shape = 1;
@@ -508,8 +485,6 @@ class _Mark extends StatelessWidget {
   }
 }
 
-/// One entry on the axis: its mark with its time (and work time) beside it,
-/// its card under them, the axis running on above and below as the day goes.
 class _AxisRow extends StatelessWidget {
   const _AxisRow({
     required this.time,
@@ -592,8 +567,6 @@ class _AxisRow extends StatelessWidget {
   }
 }
 
-/// The axis through a row: above the mark, below it, or (dashed) the whole
-/// way down for an idle stretch.
 class _Axis extends CustomPainter {
   const _Axis({
     required this.x,
@@ -623,7 +596,6 @@ class _Axis extends CustomPainter {
       }
       return;
     }
-    // The axis stops short of the mark, so a ring stays a ring.
     if (above) canvas.drawLine(Offset(x, 0), Offset(x, y - 8), paint);
     if (below) canvas.drawLine(Offset(x, y + 8), Offset(x, size.height), paint);
   }
@@ -638,9 +610,6 @@ class _Axis extends CustomPainter {
       old.color != color;
 }
 
-/// The card shell: [raised] for a report, quieter for the rest, with an
-/// optional strip of colour down the left edge. A tap reads it in full; a
-/// press sinks it a hair.
 class _Card extends StatelessWidget {
   const _Card({required this.child, this.raised = false, this.accent, this.tint, this.onTap});
 
@@ -648,8 +617,6 @@ class _Card extends StatelessWidget {
   final bool raised;
   final Color? accent;
 
-  /// A breath of colour in the fill and edge, for the cards that aren't
-  /// reports.
   final Color? tint;
   final VoidCallback? onTap;
 
@@ -686,7 +653,6 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// Text whose line limit lifts when read in full, its height gliding there.
 class _Clamped extends StatelessWidget {
   const _Clamped({required this.child});
 
@@ -701,8 +667,6 @@ class _Clamped extends StatelessWidget {
   );
 }
 
-/// A card's top line: what it is, then what it holds on the right. A
-/// [onTap] makes it the way to the full page, with a chevron to say so.
 class _CardHeader extends StatelessWidget {
   const _CardHeader({required this.title, this.lead, this.trailing = const [], this.onTap});
 
@@ -736,7 +700,6 @@ class _CardHeader extends StatelessWidget {
   }
 }
 
-/// 「15m」「4h」: a report's cadence, deeper tints for longer periods.
 class _LevelBadge extends StatelessWidget {
   const _LevelBadge(this.report, {this.small = false});
 
@@ -764,7 +727,6 @@ class _LevelBadge extends StatelessWidget {
   }
 }
 
-/// A line of a report with a small round mark before it.
 class _Bullet extends StatelessWidget {
   const _Bullet(this.text, {this.maxLines, this.mark});
 
@@ -803,7 +765,6 @@ class _Bullet extends StatelessWidget {
   }
 }
 
-/// 「待你处理：…」 in a line, the label in its colour.
 class _Flagged extends StatelessWidget {
   const _Flagged({required this.label, required this.text, required this.color, this.maxLines});
 
@@ -833,8 +794,6 @@ class _Flagged extends StatelessWidget {
   }
 }
 
-/// A tinted block of lines under a label: what needs you, what is unsure.
-/// [fill] is the block's own container colour, else a wash of [color].
 class _Callout extends StatelessWidget {
   const _Callout({required this.label, required this.lines, required this.color, this.fill});
 
@@ -869,7 +828,6 @@ class _Callout extends StatelessWidget {
   }
 }
 
-/// 「时间线功能演示 67→65%」: a task a report moved, a way to its page.
 class _TaskLink extends StatelessWidget {
   const _TaskLink(this.event, {required this.onTap});
 
@@ -908,15 +866,12 @@ class _TaskLink extends StatelessWidget {
   }
 }
 
-/// One task in a burst of updates: its state, its title and what moved,
-/// with its latest note under it.
 class _EventRow extends StatelessWidget {
   const _EventRow(this.event, {required this.onTap, this.full = false});
 
   final ChronicleTaskEvent event;
   final VoidCallback onTap;
 
-  /// The whole note, not its first line.
   final bool full;
 
   @override
@@ -988,8 +943,6 @@ class _EventRow extends StatelessWidget {
   }
 }
 
-/// A report under another: its cadence, when, its first line and how long
-/// the agent worked; a tap opens it.
 class _ReportLine extends StatelessWidget {
   const _ReportLine(this.report, {required this.onTap, this.depth = 0});
 
@@ -1033,9 +986,6 @@ class _ReportLine extends StatelessWidget {
   }
 }
 
-/// A report: its cadence and the calls it covered, the first two lines of
-/// progress, what it asks of you, the tasks it moved, and below a fold the
-/// reports it sums up. A tap reads it all in place; the header opens its page.
 class _ReportCard extends StatelessWidget {
   const _ReportCard({
     required this.entry,
@@ -1081,7 +1031,6 @@ class _ReportCard extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          // Whether a tap would show anything more.
           final more =
               report.progress.length > _shown ||
               report.userActions.length > 1 ||
@@ -1122,9 +1071,6 @@ class _ReportCard extends StatelessWidget {
                   ],
                 ),
               ),
-              // Read in full: the rest of the progress, and what is unsure
-              // and what needs you in their own blocks, in place of the
-              // one-line flag.
               ExpandReveal(
                 open: read,
                 child: Column(
@@ -1236,7 +1182,6 @@ class _ReportCard extends StatelessWidget {
   }
 }
 
-/// A burst of task updates: the first three, the rest on a tap.
 class _MilestoneCard extends StatelessWidget {
   const _MilestoneCard({required this.entry, required this.read, required this.onRead, required this.onTask});
 
@@ -1299,7 +1244,6 @@ class _MilestoneCard extends StatelessWidget {
   }
 }
 
-/// What a discussion is about, in a few words.
 String _targetLabel(L10n l10n, TimelineView view, TimelineAnnotation note) {
   final target = note.target;
   if (target.kind == 'report') {
@@ -1311,8 +1255,6 @@ String _targetLabel(L10n l10n, TimelineView view, TimelineAnnotation note) {
   return tree?.task(target.taskId!)?.title ?? l10n.chatTimelineMsgTask;
 }
 
-/// Where a discussion stands: a pause or resume's receipt, answered, or
-/// waiting for the agent.
 class _NoteState extends StatelessWidget {
   const _NoteState(this.note);
 
@@ -1328,8 +1270,6 @@ class _NoteState extends StatelessWidget {
   }
 }
 
-/// A discussion: what it is about and where it stands, your words, and the
-/// agent's reply; the whole of both on a tap.
 class _DiscussionCard extends StatelessWidget {
   const _DiscussionCard({
     required this.note,
@@ -1344,7 +1284,6 @@ class _DiscussionCard extends StatelessWidget {
   final bool read;
   final VoidCallback onRead;
 
-  /// Opens the task or report it is about.
   final VoidCallback? onTarget;
 
   @override

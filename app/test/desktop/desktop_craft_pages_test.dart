@@ -1,7 +1,3 @@
-// Falsifiable widget tests for desktop page craftsmanship, frosted-glass cohesion,
-// non-overlapping ChatHeader / ChatList / ActivityStrip geometry, sequenced tip
-// crossfade, and desktop hover/cursor micro-interactions.
-
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/desktop_bits.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
@@ -140,11 +136,8 @@ void main() {
           final stripRect = tester.getRect(find.byType(ActivityStrip));
           final composerRect = tester.getRect(find.byType(Composer));
 
-          // ChatList viewport starts strictly at or below the bottom of ChatHeader:
-          // scrolled turn footnotes / metrics can never bleed behind header action pills.
           expect(listRect.top, greaterThanOrEqualTo(headerRect.bottom - 0.1));
           expect(listRect.top, greaterThanOrEqualTo(titlePillRect.bottom));
-          // A narrow desktop with the sidebar expanded has no room for the detail panel.
           if (size.width == 880) {
             expect(panelButton, findsNothing);
           } else {
@@ -154,12 +147,10 @@ void main() {
             expect(stripRect.overlaps(panelRect), isFalse);
           }
 
-          // ActivityStrip sits cleanly above Composer and strictly below ChatHeader.
           expect(stripRect.top, greaterThanOrEqualTo(headerRect.bottom));
           expect(stripRect.overlaps(headerRect), isFalse);
           expect(stripRect.bottom, lessThanOrEqualTo(composerRect.top + 0.5));
 
-          // ActivityStrip text and clock fit inside its pill bounds with zero clipping.
           final stripTexts = find.descendant(of: find.byType(ActivityStrip), matching: find.byType(Text));
           expect(stripTexts, findsWidgets);
           for (final e in stripTexts.evaluate()) {
@@ -170,7 +161,6 @@ void main() {
             expect(rect.right, lessThanOrEqualTo(stripRect.right + 0.5));
           }
 
-          // TopFade on desktop uses the 18dp feather below the solid header height.
           final topFades = find.descendant(of: find.byType(ChatHeader), matching: find.byType(TopFade));
           if (topFades.evaluate().isNotEmpty) {
             expect(tester.widget<TopFade>(topFades).feather, 18.0);
@@ -193,7 +183,6 @@ void main() {
       final cards = find.byType(SuggestionCard);
       expect(cards, findsNWidgets(defaultSuggestions.length));
 
-      // Each desktop starter card uses GlassSurface(tier: GlassTier.card) with 0 BackdropFilters.
       for (var i = 0; i < defaultSuggestions.length; i++) {
         final card = cards.at(i);
         final glassFinder = find.descendant(of: card, matching: find.byType(GlassSurface));
@@ -209,7 +198,6 @@ void main() {
         expect(detector.mouseCursor, SystemMouseCursors.click);
       }
 
-      // Hovering the first starter card lifts its hairline border without throwing.
       final firstGlassBefore = tester
           .widget<GlassSurface>(find.descendant(of: cards.first, matching: find.byType(GlassSurface)))
           .style!;
@@ -223,13 +211,11 @@ void main() {
           .style!;
       expect(firstGlassHover.hairline, isNot(firstGlassBefore.hairline));
 
-      // TipLine on desktop wraps with DesktopHover + click cursor + ClipRect.
       final tipLine = find.byType(TipLine);
       expect(tipLine, findsOneWidget);
       expect(find.descendant(of: tipLine, matching: find.byType(DesktopHover)), findsOneWidget);
       expect(find.descendant(of: tipLine, matching: find.byType(ClipRect)), findsAtLeastNWidgets(1));
 
-      // AgentEmptyState also uses frosted glass starter cards cleanly.
       await tester.pumpWidget(
         ProviderScope(
           overrides: desktopOverrides(session: null, panelOpen: false),
@@ -269,7 +255,6 @@ void main() {
       await tester.tap(find.byType(TipLine));
       await tester.pump();
 
-      // Step every 16ms through the entire transition: at NO frame may both tips have opacity > 0.
       for (var elapsed = 0; elapsed <= 360; elapsed += 16) {
         await tester.pump(const Duration(milliseconds: 16));
         final fades = tester.widgetList<FadeTransition>(
@@ -312,16 +297,13 @@ void main() {
             expect(surface.tier, GlassTier.card, reason: key);
             expect(surface.borderRadius, AppShape.radiusXl, reason: key);
           }
-          // Zero live BackdropFilter blur passes on DevicesPage (GlassTier.card has blurSigma == 0).
           expect(find.byType(BackdropFilter), findsNothing);
 
-          // QR plate stays pure white for reliable camera scanning.
           final qrPlate = tester.widget<Container>(
             find.ancestor(of: find.byType(QrCodeView), matching: find.byType(Container)).first,
           );
           expect((qrPlate.decoration! as ShapeDecoration).color, Colors.white);
 
-          // Side-by-side at >=720px aligns pair pane and device list cards flush at top.
           final pairRect = tester.getRect(find.byKey(const ValueKey('devices-pair-pane')));
           final listRect = tester.getRect(find.byKey(const ValueKey('devices-list-card')));
           expect(pairRect.top, closeTo(listRect.top, 0.5));
@@ -355,7 +337,6 @@ void main() {
       );
       expect(detector.mouseCursor, SystemMouseCursors.click);
 
-      // Hovering remove icon transitions its icon tint to DshColors.danger.
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
@@ -365,7 +346,6 @@ void main() {
       final danger = DshColors.of(tester.element(removeFinder)).danger;
       expect(icon.color, danger);
 
-      // Empty device list renders cleanly inside the same frosted glass card.
       final emptyFake = FakeComputer(
         ThisComputer(
           phase: ThisComputerPhase.ready,
@@ -404,7 +384,6 @@ void main() {
       );
       expect(detector.mouseCursor, SystemMouseCursors.click);
 
-      // Dot and quick-use pill are vertically centered on the same row midline.
       final row = find.ancestor(of: useClaude, matching: find.byType(Row)).first;
       final dotRect = tester.getRect(find.descendant(of: row, matching: find.byType(ProviderDot)));
       final pillRect = tester.getRect(useClaude);

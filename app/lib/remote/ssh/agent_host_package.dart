@@ -5,9 +5,6 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 
-/// The agent host this app carries (the `dsh_agent_host` asset package) and
-/// installs on a computer. [hash] names its content the way the host names its
-/// own (runtime/agent-host/lib/service/install.js).
 class AgentHostPackage {
   AgentHostPackage({required this.id, required this.files}) : hash = _hashOf(files);
 
@@ -15,7 +12,6 @@ class AgentHostPackage {
 
   static Future<AgentHostPackage> load(AssetBundle bundle, {required String id}) async {
     final assets = (await AssetManifest.loadFromAssetBundle(bundle)).listAssets().where((a) => a.startsWith(_prefix));
-    // Awaited one by one: Future.wait skips a future that completes on the spot, as a bundle's may.
     final files = <String, Uint8List>{};
     for (final asset in assets) {
       final data = await bundle.load(asset);
@@ -24,18 +20,14 @@ class AgentHostPackage {
     return AgentHostPackage(id: id, files: files);
   }
 
-  /// The app version that carries it (`2.0.0+12161200`): what decides which of two is newer.
   final String id;
   final String hash;
 
-  /// By path inside the package, `/`-separated.
   final Map<String, Uint8List> files;
 
-  /// Whether app version [candidate] should replace [installed].
   static bool isVersionNewer(String candidate, String? installed) =>
       installed == null || _compare(candidate, installed) > 0;
 
-  /// Whether this one should replace [installed], another app's version of it.
   bool isNewerThan(String? installed) => isVersionNewer(id, installed);
 
   static int _compare(String a, String b) {
@@ -61,7 +53,6 @@ class AgentHostPackage {
     return sha256.convert(bytes.takeBytes()).toString().substring(0, 16);
   }
 
-  /// A `.tar.gz` of the package.
   Uint8List archive() {
     final archive = Archive();
     for (final MapEntry(:key, :value) in files.entries) {

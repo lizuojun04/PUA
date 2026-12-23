@@ -1,23 +1,3 @@
-// The plugin settings on a bridge R7 Host (runtime r14), from what a real one
-// answered (backend stack R7 on DSH 0.2.1-rc.4, with the voice-input kit and
-// session search switched on, a local bundle with covered and uncovered rows,
-// the App's phone control and an observer as overlays):
-//
-//   fixtures/bridge_catalog_r14.json          GET /pua/v1/plugin-config
-//   fixtures/plugin_bundles_r14.json          pluginManager/listBundles, same
-//                                             moment (icons cut to "<icon>",
-//                                             the run's paths to /root/plugins)
-//   fixtures/bridge_entry_r14_sensevoice.json GET …/speech-to-text-sensevoice,
-//                                             covered by a command-line overlay
-//
-// What R7 adds and the App now reads: per entry `owner`, `bundle`, `kind`,
-// `source`, `writable`, and a `label` that is the bundle's title. Covered
-// entries say so in the list (「由配置文件固定」); `owner` core or overlay never
-// makes an entry configurable here, whatever the bundle list says, and the
-// bundle list still has to say so too; entries of one bundle get names
-// apart; a list without the new fields (r13) works as before. The screens:
-// plugin_config_r7_widgets_test.dart.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -31,7 +11,6 @@ import 'fake_bridge.dart';
 
 Object? _fixture(String name) => jsonDecode(File('test/plugin_config/fixtures/$name').readAsStringSync());
 
-/// The recorded list's raw items.
 List<Map<String, Object?>> _raw([String name = 'bridge_catalog_r14.json']) =>
     ((_fixture(name)! as Map)['entries'] as List).cast<Map<String, Object?>>();
 
@@ -46,8 +25,6 @@ List<PluginBundle> _bundles([List<Map<String, Object?>>? raw]) => [
   for (final b in raw ?? _rawBundles()) PluginBundle.fromJson(b),
 ];
 
-/// The page's state on that Host: the bridge's list (forms read one at a
-/// time), scoped by [bundles].
 PluginConfigState _state(
   List<PluginBundle>? bundles, {
   List<Map<String, Object?>>? raw,
@@ -60,12 +37,10 @@ PluginConfigState _state(
   scope: PluginConfigScope.of(bundles),
 );
 
-/// [raw] with [change] applied to the item of [entryId].
 List<Map<String, Object?>> _with(List<Map<String, Object?>> raw, String entryId, Map<String, Object?> change) => [
   for (final e in raw) e['entryId'] == entryId ? {...e, ...change} : e,
 ];
 
-/// The entries the App offers on the recorded r14 Host, in the Host's order.
 const _r14Plugins = [
   'speech-to-text',
   'speech-to-text-sensevoice',
@@ -77,12 +52,10 @@ const _r14Plugins = [
   'flag-only',
   'ambiguous',
   'race',
-  // dsh-media: in the bundle, but 设置 › 图像与视频 is its page.
   'error-entry',
   'optional-tool-session-query',
 ];
 
-/// Of those, the ones an overlay covers.
 const _covered = ['speech-to-text-sensevoice', 'home-covered', 'home-same', 'cli-covered'];
 
 const _voice = ['speech-to-text', 'speech-to-text-sensevoice', 'api-speech-to-text'];
@@ -117,7 +90,6 @@ void main() {
         owners.update(e.owner, (n) => n + 1, ifAbsent: () => 1);
       }
       expect(owners, {'core': 191, 'installed': 11, 'overlay': 10, 'optional': 6});
-      // The Host itself never offers core or an overlay.
       for (final e in listed.where((e) => e.owner == 'core' || e.owner == 'overlay')) {
         expect((e.configurable, e.writable), (false, false), reason: e.entryId);
       }
@@ -135,7 +107,6 @@ void main() {
           'overridden',
         ),
       );
-      // The label is the bundle's title: the kit's three entries share one.
       expect({for (final id in _voice) byId[id]!.label!.resolve('zh')}, {'语音输入'});
     });
 
@@ -172,7 +143,6 @@ void main() {
           throwsA(isA<PluginConfigFailure>().having((f) => f.kind, 'kind', PluginConfigFailureKind.rejected)),
         );
         expect(host.requests.where((r) => r.$2.startsWith('$dshGoPluginConfigPath/')), isEmpty);
-        // The same entry as listed goes out (404 here: the fake has no form).
         await expectLater(api.read('flag-only'), completion(isNull));
         expect(host.requests.where((r) => r.$2 == dshGoPluginConfigEntryPath('flag-only')), hasLength(1));
       });
@@ -193,7 +163,6 @@ void main() {
         for (final e in raw)
           if (e['owner'] == 'core' || e['owner'] == 'overlay') e,
       ];
-      // A local bundle whose rows claim every one of them, by id and package.
       final claim = {
         'name': 'claims-everything',
         'source': 'file:/root/plugins/claims-everything',
@@ -210,10 +179,6 @@ void main() {
         expect(state.isPlugin(e['entryId']! as String), isFalse, reason: '${e['entryId']} (${e['owner']})');
       }
       expect(pluginConfigEntries(state), _r14Plugins);
-      // Control: the same list without what R7 adds. Core ids are refused
-      // by the bundle list too (the core layers declare them as well); an
-      // overlay row no other bundle declares gets through, so for those the
-      // owner is what refuses them.
       final older = _state(
         bundles,
         raw: [
@@ -296,17 +261,14 @@ void main() {
         expect(await api.describeCredentials({'SENSEVOICE_KEY'}), isEmpty);
       }
 
-      // R7 says plugin, the plugin list failed: refused.
       scope = PluginConfigScope.failed;
       await refused('插件清单读取失败，稍后重试');
-      // The list confirmed again, R7 now says an overlay owns it: refused.
       scope = confirmed;
       host.listed = [
         {...item, 'owner': 'overlay', 'kind': 'overlay', 'bundle': null},
       ];
       await api.describe();
       await refused('暂不支持在这里设置');
-      // Only the one read while both agreed reached the Host.
       expect(host.requests.where((r) => r.$2.startsWith('$dshGoPluginConfigPath/')), hasLength(1));
       expect(host.writes(), isEmpty);
       expect(host.requests.where((r) => r.$2 == '/api/credentials/set'), isEmpty);
@@ -323,7 +285,6 @@ void main() {
         expect(state.entries[id]!.readOnly, _covered.contains(id), reason: id);
       }
       expect(pluginConfigReadOnlyNote(state, 'home-covered', l10n: _en), 'Set by configuration file');
-      // Not a plugin's: nothing to say about it here.
       expect(pluginConfigReadOnlyNote(state, 'dsh-app-phone'), isNull);
     });
 
@@ -367,12 +328,9 @@ void main() {
           'Voice input · Speech transcription API',
         ],
       );
-      // Session search: one entry to set (the other is core's module).
       expect(zh('optional-tool-session-query'), '会话搜索');
       expect(en('optional-tool-session-query'), 'Session search');
       expect(zh('error-entry'), 'wave10-r7-error');
-      // The local bundle's rows all carry one module title: the ids tell
-      // them apart.
       expect(zh('normal'), 'R7 自装套件 · Normal');
       expect(zh('home-covered'), 'R7 自装套件 · Home covered');
       expect(en('flag-only'), 'R7 installed bundle · Flag only');
@@ -473,7 +431,6 @@ void main() {
         [for (final id in _voice) pluginConfigEntryName(id, bundles, state: state, l10n: _zh)],
         ['语音识别', 'SenseVoice 本地识别', '语音转写接口'],
       );
-      // A row titled with its package name says nothing: the table's name.
       expect(
         bundles
             .expand((b) => b.rows)
@@ -521,13 +478,11 @@ void main() {
           ['语音识别', 'SenseVoice 本地识别', '语音转写接口', 'pua-fixture-local-notes'],
         );
       }
-      // The R7 Host's own list: named by bundle.
       expect(pluginConfigNamedByBundle(_state(_bundles()), 'speech-to-text'), isTrue);
     });
   });
 }
 
-/// The bridge answers here; the fallback is never asked.
 class _NoFallback implements PluginConfigApi {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('fallback asked: ${invocation.memberName}');

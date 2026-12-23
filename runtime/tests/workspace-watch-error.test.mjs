@@ -1,5 +1,3 @@
-// Real rc1 filesystem/service with controlled watcher failure and metadata boundary.
-// DSH_PREFIX=/path/to/patched-rc1 node --test runtime/tests/workspace-watch-error.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';

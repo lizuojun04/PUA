@@ -87,8 +87,6 @@ export async function runAdd13Contract({ base, cookie, exchange, out, server, ex
     assert.ok(BigInt(closed.monotonicNs) >= BigInt(report.cancelRequested.monotonicNs), 'Server close must follow the explicit owner cancellation');
     assert.equal(server.activeHolds(), 0);
     report.cancellation = { opened, closed, job: settled.jobs.find(job => job.id === hold.id) };
-    // This fixed interval spans more than the unchanged default first retry delay (500 ms).
-    // Source review, not this interval alone, establishes the new permanent-failure branch.
     report.quietWindow = { startedUtc: new Date().toISOString(), milliseconds: 1200 };
     await new Promise(resolve => setTimeout(resolve, 1200));
     report.quietWindow.endedUtc = new Date().toISOString();

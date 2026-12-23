@@ -1,6 +1,3 @@
-// The line under the DSH Remote card: who provides the service, with the
-// upstream project as a link to its GitHub page.
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -17,23 +14,11 @@ import '../common/project_links.dart' show starLinkOpenerProvider;
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 
-/// 「服务由 liguobao/ds-harness-remote 提供」. Only the project name and its
-/// glyph open the project page, in the browser app as 给项目点 Star does
-/// (signed in to GitHub there, a star is one tap away).
-/// They take taps up to 48dp tall by reaching into the empty space above and
-/// below their line: never into the card above, the next section or the rest
-/// of the line.
-///
-/// The footer of a [SettingsSection] laid out with [sectionMargin]: the
-/// credit carries the section's bottom margin itself, so the link can reach
-/// into it while the page lays out exactly as with [kSettingsGroupMargin].
 class RelayCredit extends ConsumerStatefulWidget {
   const RelayCredit({super.key, this.server});
 
-  /// A self-hosted server, named after the credit.
   final String? server;
 
-  /// The margin of the section this is the footer of.
   static final sectionMargin = kSettingsGroupMargin.copyWith(bottom: 0);
 
   @override
@@ -54,7 +39,6 @@ class _RelayCreditState extends ConsumerState<RelayCredit> {
     if (mounted && _pressed != down) setState(() => _pressed = down);
   }
 
-  /// No browser: the address goes to the clipboard and a line says so.
   Future<void> _open() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -63,7 +47,6 @@ class _RelayCreditState extends ConsumerState<RelayCredit> {
     try {
       opened = await ref.read(starLinkOpenerProvider)(url);
     } catch (_) {
-      // No browser: handled below.
     }
     if (opened) return;
     var copied = true;
@@ -93,12 +76,10 @@ class _RelayCreditState extends ConsumerState<RelayCredit> {
 
     final color = Theme.of(context).colorScheme.primary.withValues(alpha: _pressed ? 0.6 : 1);
     final before = text.substring(0, at);
-    // The word joiner keeps the glyph on the name's line.
     const name = '$project\u2060';
     return _LinkHitArea(
       start: before.length,
       textEnd: before.length + name.length,
-      // + the glyph's placeholder.
       end: before.length + name.length + 1,
       above: SettingsSection.footerGap,
       below: kSettingsGroupMargin.bottom,
@@ -132,11 +113,6 @@ class _RelayCreditState extends ConsumerState<RelayCredit> {
   }
 }
 
-/// Passes taps in the link's area to the link span of the [Text] below it.
-/// The area is the link's text and glyph, on the first line taken up to
-/// [above] higher and on the last line up to [below] lower, until it is
-/// [kMinInteractiveDimension] tall. The ancestors must let taps there through:
-/// [above] lies in the padding above this box, [below] inside it.
 class _LinkHitArea extends SingleChildRenderObjectWidget {
   const _LinkHitArea({
     required this.start,
@@ -147,8 +123,6 @@ class _LinkHitArea extends SingleChildRenderObjectWidget {
     required super.child,
   });
 
-  /// The link in the paragraph's text: [start]–[textEnd] the words, up to
-  /// [end] with the glyph.
   final int start;
   final int textEnd;
   final int end;
@@ -170,7 +144,6 @@ class _LinkHitArea extends SingleChildRenderObjectWidget {
   }
 }
 
-/// See [_LinkHitArea].
 class _RenderLinkHitArea extends RenderProxyBox {
   _RenderLinkHitArea({
     required this.start,
@@ -180,7 +153,6 @@ class _RenderLinkHitArea extends RenderProxyBox {
     required this.below,
   });
 
-  // Read on each hit test; nothing to lay out or paint again.
   int start;
   int textEnd;
   int end;
@@ -195,8 +167,6 @@ class _RenderLinkHitArea extends RenderProxyBox {
     return node is RenderParagraph ? node : null;
   }
 
-  /// Where the link takes taps, in this box's coordinates: one area per line
-  /// it is on, each with the point on its words a tap there goes to.
   List<({Rect area, Offset anchor})> get _targets {
     final paragraph = _paragraph;
     if (paragraph == null || !paragraph.hasSize) return const [];
@@ -226,7 +196,6 @@ class _RenderLinkHitArea extends RenderProxyBox {
     final height = paragraph.size.height;
     final targets = <({Rect area, Offset anchor})>[];
     for (final line in lines) {
-      // The glyph alone on a line has no words to pass the tap to.
       final word = words.where((w) => sameLine(w, line)).firstOrNull;
       if (word == null) continue;
       final first = firstLine != null && sameLine(line, firstLine);
@@ -249,7 +218,6 @@ class _RenderLinkHitArea extends RenderProxyBox {
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     for (final target in _targets) {
       if (target.area.contains(position)) {
-        // As if the words themselves were tapped: their recognizer takes it.
         child!.hitTest(result, position: target.anchor);
         result.add(BoxHitTestEntry(this, position));
         return true;

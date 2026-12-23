@@ -1,4 +1,3 @@
-// Actual 0.3 controller, Agent, attachment store and JSONL; only storage timing and model I/O are controlled.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

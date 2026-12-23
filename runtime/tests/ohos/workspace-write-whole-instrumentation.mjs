@@ -1,4 +1,3 @@
-// Transparent PUBLIC provider observations and existing OH test-platform setup only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -45,7 +44,7 @@ export function observeWrite(LocalFileSystem, SandboxedFileSystem) {
           catch (error) { row.observationError = errorValue(error); } },
           error => { try { row.outcome = { status: 'rejected', error: errorValue(error) }; }
             catch (failure) { row.observationError = errorValue(failure); } });
-        return returned; // Preserve original receiver, arguments, Promise, body and result.
+        return returned;
       };
       Object.defineProperty(owner.prototype, method, { ...descriptor, value: wrapper });
       restorers.push(() => { assert.equal(Object.getOwnPropertyDescriptor(owner.prototype, method)?.value, wrapper);
@@ -56,15 +55,13 @@ export function observeWrite(LocalFileSystem, SandboxedFileSystem) {
     restore() { for (const restore of restorers.reverse()) restore(); } });
 }
 
-// A transparent observation of the real new Native group, installed before
-// the sole production preload captures the five methods. No fabricated result.
 const require = createRequire(join(config.payload, 'package.json'));
 const native = require('@pua/ohos-native').load('workspace-grants').binding;
 const wholeMethods = ['beginWholeOutput', 'writeWholeOutput', 'closeWholeOutput', 'stepWholeOutput', 'abortWholeOutput'];
 const nativeCalls = [], nativeRestores = [], leaseIds = new Map();
 function nativeInput(method, args) {
   if (!leaseIds.has(args[0])) leaseIds.set(args[0], leaseIds.size + 1);
-  const input = { leaseId: leaseIds.get(args[0]) }; // opaque ordinal, never a host FD
+  const input = { leaseId: leaseIds.get(args[0]) };
   if (method === 'beginWholeOutput') Object.assign(input, { relative: args[1], policy: args[2], priorMode: args[3], createIfAbsent: args[4] });
   if (method === 'writeWholeOutput') Object.assign(input, { bytes: args[1].length, hex: args[1].toString('hex') });
   return input;
@@ -80,7 +77,7 @@ try {
       try { value = Reflect.apply(original, this, args); }
       catch (error) { row.outcome = { status: 'threw', error: errorValue(error) }; throw error; }
       row.outcome = { status: 'returned', value: plain(value) };
-      return value; // original result object/receiver/arguments, no return-value stub
+      return value;
     };
     Object.defineProperty(native, method, { ...descriptor, value: wrapper });
     nativeRestores.push(() => { assert.equal(native[method], wrapper); Object.defineProperty(native, method, descriptor); });

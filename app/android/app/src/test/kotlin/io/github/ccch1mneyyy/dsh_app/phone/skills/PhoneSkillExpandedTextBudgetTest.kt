@@ -12,7 +12,6 @@ import java.io.File
 class PhoneSkillExpandedTextBudgetTest {
     @get:Rule val temp = TemporaryFolder()
 
-    /** Captures and accepted native writes are fixtures; the interpreter creates the conditions. */
     private class InputHost(private val owner: PhoneTasks.Owner, private val trace: PhoneTaskTrace) : RuntimeHost {
         private var sequence = 0
         private var clock = 1_000L

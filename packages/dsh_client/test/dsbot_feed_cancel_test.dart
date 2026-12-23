@@ -47,8 +47,6 @@ void main() {
 
   setUp(() async {
     host = _Host(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
-    // Real connection-pool admission holds openUrl pending without a sleep or
-    // a replacement HTTP implementation. All requests use this one origin.
     http = HttpClient()..maxConnectionsPerHost = 1;
     connection = DshConnection(
       host.base,
@@ -72,9 +70,6 @@ void main() {
   }
 
   Future<void> barrier() async {
-    // A later acquisition cannot overtake an earlier queued acquisition in
-    // dart:io's single-slot pool. The finite SSE response also lets the
-    // unfixed implementation reach this observation boundary naturally.
     final request = await http.getUrl(host.base.resolve('/barrier'));
     await (await request.close()).drain<void>();
   }

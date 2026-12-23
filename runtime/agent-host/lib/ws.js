@@ -1,12 +1,9 @@
-// Minimal RFC 6455 WebSocket server side (text messages, ping/pong, close; no extensions), so the
-// host stays dependency-free.
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
-/** Encodes one unmasked, final server frame. */
 function encodeFrame(opcode, payload) {
   const body = typeof payload === 'string' ? Buffer.from(payload, 'utf8') : payload;
   const len = body.length;
@@ -17,10 +14,6 @@ function encodeFrame(opcode, payload) {
   return Buffer.concat([Buffer.from(head), body]);
 }
 
-/**
- * Completes the handshake on a live upgrade request. Returns a WsConnection, or undefined if
- * the socket has ended or after answering 400 for an invalid version-13 WebSocket upgrade.
- */
 export function acceptUpgrade(req, socket, head, { maxMessage }) {
   if (socket.destroyed || socket.readableEnded) {
     socket.destroy();
@@ -57,7 +50,6 @@ export class WsConnection extends EventEmitter {
     this.#maxMessage = maxMessage;
     socket.on('data', (chunk) => this.#onData(chunk));
     socket.on('close', () => { clearTimeout(this.#closeTimer); this.#finish(1006); });
-    // An upgraded HTTP socket may remain half-open after peer FIN. Release owners now.
     socket.on('end', () => {
       socket.end();
       this.#closeTimer ??= setTimeout(() => this.#socket.destroy(), 1000);
@@ -99,8 +91,6 @@ export class WsConnection extends EventEmitter {
     if (this.closed) return;
     const previous = this.#buf;
     const size = previous.length + chunk.length;
-    // Keep complete socket chunks borrowed. Only partial frames need owned storage.
-    // The cap is one maximum frame, not a limit on a TCP chunk containing many frames.
     const capacity = this.#maxMessage + 14;
     if (previous.length === 0) this.#buf = chunk;
     else if (size > capacity) this.#buf = Buffer.concat([previous, chunk]);
@@ -154,7 +144,6 @@ export class WsConnection extends EventEmitter {
         if (opcode === 0x0 && this.#fragments.length === 0) return this.close(1002, 'unexpected continuation');
         this.#fragmentBytes += payload.length;
         if (this.#fragmentBytes > this.#maxMessage) return this.close(1009, 'message too big');
-        // Keep the first fragment as the message marker, without accumulating empty continuations.
         if (payload.length > 0 || this.#fragments.length === 0) this.#fragments.push(payload);
         if (!fin) return;
         const whole = this.#fragments.length === 1 ? this.#fragments[0] : Buffer.concat(this.#fragments);

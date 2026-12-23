@@ -1,8 +1,6 @@
 part of 'mvu.dart';
 
-// Dart port of jsonrepair 3.15.0's regular parser and string utilities.
 // Copyright (c) 2020-2026 Jos de Jong. ISC; see THIRD_PARTY_NOTICES.md.
-// Source commit: 4a80ed87fb1155db064945bc2aa4f6b4f4e89c27.
 
 String _repairMvuJson(String source) => _MvuJsonRepair(source).run();
 
@@ -102,7 +100,6 @@ String _jrInsertBeforeWhitespace(String text, String insert) {
     }
     digits = digits.substring(1);
   }
-  // Number.parseInt accepts a valid prefix, including a hexadecimal 0x prefix.
   if (hex && (digits.startsWith('0x') || digits.startsWith('0X'))) {
     digits = digits.substring(2);
   }

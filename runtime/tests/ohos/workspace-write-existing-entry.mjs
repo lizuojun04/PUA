@@ -1,4 +1,3 @@
-// Two ordinary existing-file after-only default-write cases. Draft349 is NOT_RUN.
 import { isMainThread } from 'node:worker_threads';
 import { createSession, installMemorySessions } from './session-fixture.mjs';
 if (isMainThread) {
@@ -64,7 +63,6 @@ if (isMainThread) {
     report.hostWorkspacesBefore = await hostRoot(); assert.deepEqual(report.hostWorkspacesBefore, { exists: false });
     assert.equal(globalThis[Symbol.for('dsh.go.direct')], undefined); report.noSeparateDirectMapping = true;
     assert.equal(typeof globalThis[Symbol.for('dsh.go.ohos.workspace-edit')]?.workspaceEditScope, 'function');
-    // Normal setup; sequential loading avoids introducing a parallel ESM/CJS driver race.
     const { Context } = await load('cordis'); const { Session } = await load('dsh-session-store');
     const { SystemPrompt } = await load('dsh-system-prompt'); const { SessionProjectionRegistry } = await load('dsh-session-projection');
     const { SandboxPolicyService } = await load('dsh-sandbox-policy'); const { SandboxedFileSystem } = await load('dsh-fs-sandbox');

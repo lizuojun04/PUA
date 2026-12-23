@@ -1,7 +1,3 @@
-/* Actual product temu translation unit, slirp adapters and initialized VirtIO
- * devices. Only CPU packet generation, the guest console ring and IRQ delivery
- * are declared fixtures. Socket readiness and console reads are real syscalls.
- * Diagnostic auto-variable pattern/UBSan are not production build flags. */
 #include "temu.c"
 #include "slirp/slirp.h"
 
@@ -91,14 +87,14 @@ static uint8_t *prepare_console_ring(PhysMemoryMap *map, uint64_t device, int av
     memset(data, 0, 4096);
     put_le64(data, address + 0x300);
     put_le32(data + 8, 4);
-    put_le16(data + 12, 2); /* VIRTQ_DESC_F_WRITE. */
+    put_le16(data + 12, 2);
     put_le16(data + 0x102, available ? 1 : 0);
     put_le16(data + 0x104, 0);
     PhysMemoryRange *range = get_phys_mem_range(map, device);
     assert(range && !range->is_ram);
-    mmio_write(range, 0x070, 1);  /* ACKNOWLEDGE */
-    mmio_write(range, 0x070, 3);  /* DRIVER */
-    mmio_write(range, 0x030, 0);  /* RX queue */
+    mmio_write(range, 0x070, 1);
+    mmio_write(range, 0x070, 3);
+    mmio_write(range, 0x030, 0);
     mmio_write(range, 0x038, 8);
     mmio_write(range, 0x080, (uint32_t)address);
     mmio_write(range, 0x084, 0);
@@ -107,7 +103,7 @@ static uint8_t *prepare_console_ring(PhysMemoryMap *map, uint64_t device, int av
     mmio_write(range, 0x0a0, (uint32_t)(address + 0x200));
     mmio_write(range, 0x0a4, 0);
     mmio_write(range, 0x044, 1);
-    mmio_write(range, 0x070, 15); /* DRIVER_OK and FEATURES_OK. */
+    mmio_write(range, 0x070, 15);
     return data;
 }
 
@@ -125,7 +121,7 @@ int main(int argc, char **argv)
     int rx_descriptor = console_only || both || eof;
     int send_reply = !no_ready && !console_only && !eof;
 
-    embed_controlled = 1; /* Exercise the real raw controlled-console path. */
+    embed_controlled = 1;
     EthernetDevice *net = slirp_open(); assert(net);
     network = net->opaque;
     PhysMemoryMap *map = phys_mem_map_init(); assert(map);
@@ -187,8 +183,6 @@ int main(int argc, char **argv)
     assert(embed_input_failed == eof);
     printf("{\"case\":\"%s\",\"passed\":true,\"selectCalls\":%u,\"actualReadyCalls\":%u,\"actualUdpReadyCalls\":%u,\"cpuBatches\":%u,\"consoleReads\":%u,\"queuedReplyPackets\":%d,\"guestInstructions\":false}\n",
            name, select_calls, ready_calls, udp_ready_calls, batches, console_reads, so->so_queued);
-    /* Each case is a separate process. No polling or final product shutdown is
-       inferred from the process-local network queue retained at this boundary. */
     close(peer_fd); close(console_pair[0]); close(console_pair[1]); close(udp_fd);
     return 0;
 }

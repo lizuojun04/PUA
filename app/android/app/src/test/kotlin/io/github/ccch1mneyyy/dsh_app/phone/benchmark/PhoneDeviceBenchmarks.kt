@@ -13,11 +13,9 @@ internal data class ModelStep(
     val thinkMs: Long = 200,
     val expectError: Boolean = false,
     val expectInOrder: List<String> = emptyList(),
-    /** This response must expose a transient state before a later request observes completion. */
     val intermediateResponse: Boolean = false,
 )
 
-/** Only receives the text returned to the model. It cannot inspect the device's next frame. */
 internal class ScriptedPhoneModel {
     private var screenId: String? = null
     private val visible = sortedMapOf<Int, String>()
@@ -134,7 +132,6 @@ internal object PhoneDeviceBenchmarks {
                     if (!output.isError) check(result.outcome == PlanOutcome.DONE &&
                         result.steps.size == request.steps.size && result.steps.all { it.completed })
                 }
-                // Plan constructors permit omission only of intermediate checks that were absent.
                 model.receive(output, request.steps.last())
                 received(tool, args, output)
             }

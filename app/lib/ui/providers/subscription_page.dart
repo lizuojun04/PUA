@@ -1,8 +1,3 @@
-// 订阅详情 (a detail page): who is signed in, the models the subscription brings
-// (its catalog group), 「退出登录」. 「暂无模型」 only when the catalog was read and
-// lists none for it; a failed read is an error with 「重试」, no connection is
-// the offline message.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,9 +88,6 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
     }
   }
 
-  /// The catalog couldn't say which models the subscription brings: [error]
-  /// when the read failed, null when the catalog reported this provider failing
-  /// (its message is the engine's own text, not shown).
   Widget _modelsFailed(Object? error) {
     final title = context.l10n.engineSubscriptionModelsFailed;
     void retry() => ref.invalidate(modelCatalogProvider);
@@ -104,7 +96,6 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
         : FeatureMessage.error(title: title, error: error, onRetry: retry);
   }
 
-  /// 「上下文长度」: one model's override of the catalog's figure.
   void _openContext(ModelInfo model, ModelOverride? current) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -130,17 +121,11 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
     final signedIn = !signOutPending && (status?.signedIn ?? false);
     final catalog = ref.watch(modelCatalogProvider);
     final wire = widget.subscription.wire;
-    // The pi-ai route this subscription declared: the model overrides hang off
-    // it (`providers.<route>.modelOverrides`). Null before sign-in or while the
-    // bridge is declaring it.
     final profile = _official ? null : ref.watch(subscriptionProfileProvider(widget.subscription)).value;
     final models = [
       for (final group in catalog.value?.groups ?? const [])
         if (group.id == wire) ...group.models,
     ];
-    // The read failed, or the catalog says this subscription's provider did:
-    // that doesn't show it has no models. (Other providers' failures don't
-    // count against this one.)
     final failed = catalog.hasError || (catalog.value?.failures.any((f) => f.provider == wire) ?? false);
     if (_official &&
         signedIn &&
@@ -204,7 +189,6 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
               const FeatureOffline()
             else
               ListPageCard(
-                // Models kept from before a failed refresh: shown, marked as such.
                 title: failed ? readListHeading(modelsTitle, ReadListStatus.failed) : modelsTitle,
                 children: [
                   if (catalog.isLoading && models.isEmpty)
@@ -242,18 +226,13 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
   }
 }
 
-/// 订阅模型的一行：名字 + 渠道模型 id，右侧是它生效的上下文长度（有覆盖时
-/// 是覆盖值，没有时写「默认」= 跟随目录）。点开可改。
 class _ModelRow extends StatelessWidget {
   const _ModelRow({required this.model, required this.modelOverride, required this.showContext, required this.onTap});
 
   final ModelInfo model;
 
-  /// The model's override, when it has one.
   final ModelOverride? modelOverride;
 
-  /// Whether the route profile is known: only then can the row say which
-  /// context length is in effect (「默认」 or the override).
   final bool showContext;
   final VoidCallback? onTap;
 

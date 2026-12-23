@@ -1,6 +1,3 @@
-// The reasoning translation controller: one fragment at a time, cached by
-// text, the streaming tail left alone, failures keep the original.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/cot_translation_state.dart';
@@ -22,7 +19,6 @@ void main() {
     expect(asked, ['One.', 'Two.']);
     expect(translation.text, '【One.】\n\n【Two.】\n\nThr');
     expect(translation.pending, isFalse);
-    // The tail completes: only it goes out.
     translation.update('One.\n\nTwo.\n\nThree.', running: false);
     await pumpEventQueue();
     expect(asked, ['One.', 'Two.', 'Three.']);
@@ -44,7 +40,6 @@ void main() {
     await pumpEventQueue();
     expect(translation.failed, isTrue);
     expect(translation.text, 'Alpha.\n\nBeta.');
-    // Updates don't hammer a failing service.
     translation.update('Alpha.\n\nBeta.', running: false);
     await pumpEventQueue();
     expect(translation.failed, isTrue);

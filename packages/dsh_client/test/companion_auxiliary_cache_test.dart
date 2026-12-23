@@ -75,17 +75,14 @@ void main() {
     expect(identical(first, second), isTrue);
     expect(paths, hasLength(1));
 
-    // Scope change invalidates cache.
     final afterSelection = await client.readCompanionAuxiliaryCapability(_session, cacheScope: scopeB);
     expect(afterSelection, isNotNull);
     expect(paths, hasLength(2));
 
-    // Unscoped read always bypasses cache (used by interactive agent.say).
     final fresh = await client.readCompanionAuxiliaryCapability(_session);
     expect(fresh, isNotNull);
     expect(paths, hasLength(3));
 
-    // Unsupported capability is not cached so Host-side credential fixes surface immediately.
     final scopeC = Object();
     handler = (req) => writeJson(req, capabilityPayload(supported: false));
     final unsupported = await client.readCompanionAuxiliaryCapability(_session, cacheScope: scopeC);
@@ -95,12 +92,10 @@ void main() {
     expect(recovered?.supported, isTrue);
     expect(paths, hasLength(5));
 
-    // Explicit invalidation clears cached entry for that session.
     client.invalidateCompanionAuxiliaryCapability(_session);
     await client.readCompanionAuxiliaryCapability(_session, cacheScope: scopeB);
     expect(paths, hasLength(6));
 
-    // A new DshClient (reconnect) starts with an empty cache even with the same scope.
     final reconnected = connectClient();
     addTearDown(reconnected.close);
     await reconnected.readCompanionAuxiliaryCapability(_session, cacheScope: scopeB);

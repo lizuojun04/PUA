@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.shell
 
 import android.os.Process
 
-/** Standalone app_process probe. Uses only synthetic commands and does not install/grant anything. */
 object AndroidShellDeviceProbe {
     @JvmStatic fun main(args: Array<String>) {
         val output = java.io.PrintStream(java.io.FileOutputStream(java.io.FileDescriptor.out), true, "UTF-8")

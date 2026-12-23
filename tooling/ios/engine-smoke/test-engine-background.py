@@ -34,7 +34,6 @@ class Peer(BaseHTTPRequestHandler):
         assert self.headers['Cookie'] == 'dsh-auth-test=synthetic'
         assert self.path == '/pua/v1/lifecycle'
         posts[value['revision']] = value
-        # The bridge normalizes foreground observations to no background grant.
         host = {**value, 'computePermission': (
             'granted' if not value['foreground'] and value['computePermission'] == 'granted' else 'denied')}
         response = json.dumps({

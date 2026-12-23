@@ -1,4 +1,3 @@
-/// A current PackageManager choice supplied by private native inspection.
 class PhoneSkillReplayApp {
   const PhoneSkillReplayApp({required this.packageName, required this.uid, required this.label});
   final String packageName;

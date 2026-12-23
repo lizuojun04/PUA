@@ -1,10 +1,8 @@
 import 'api.dart';
 import 'prompt/prompt_types.dart';
 
-/// Reading a recorded attempt never evaluates its prompt again.
 enum TavernInspectionStatus { preparing, ready, completed, failed }
 
-/// Assembly is not proof that HTTP was sent (for example, a key may be absent).
 class TavernTurnInspection {
   factory TavernTurnInspection({
     required String chatId,
@@ -85,34 +83,22 @@ class TavernTurnInspection {
   final String chatId;
   final String? logicalTurnId;
 
-  /// Null for ephemeral impersonation or an attempt that stored no output.
   final String? nodeId;
 
-  /// The pre-existing context leaf, before this attempt appended a user line.
-  /// For an ephemeral attempt this anchors deletion without inventing a reply
-  /// node; deleting the anchor also clears the chat's latest snapshot.
   final String? contextNodeId;
   final String generationType;
   final DateTime startedAt;
   final DateTime? finishedAt;
   final TavernInspectionStatus status;
 
-  /// Null if failure occurred before a complete assembly was available.
   final PromptAssembly? prompt;
 
-  /// Actual WI admission trace, including entry ids and match reasons.
   final Map<String, Object?> worldInfo;
 
-  /// Recorded state preparation and settlement. Empty for ordinary legacy
-  /// cards; detailed accepted/rejected operations remain in agent runs.
   final Map<String, Object?> state;
 
-  /// The captured prior result and actual beat/prefetch preparation, never
-  /// the private helper input or notes. Empty keeps the legacy wire intact.
   final Map<String, Object?> director;
 
-  /// Null until THIS call reports usage. It is never inferred from estimates
-  /// or the previous portion of a continued message. Zero is a reported value.
   final TavernUsage? reportedUsage;
   final TavernFailure? failure;
   final String? detail;

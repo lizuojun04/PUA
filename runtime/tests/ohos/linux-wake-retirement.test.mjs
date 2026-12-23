@@ -7,8 +7,6 @@ import { discardLinuxInstallation, loadLinuxInstallationManifest } from '../../o
 import { openLinuxInstance } from '../../ohos/linux/instance.mjs';
 import { ownerFixture, until } from './linux-control-fixture.mjs';
 
-// Native outcomes are an explicit boundary here. Actual NAPI/FD/VM failures are
-// exercised separately; these tests use real sockets, files and native flock.
 const notification = { attempted: true, notified: true, unnecessary: false, errorCode: 0 };
 const retiredFds = { retired: true, consoleError: 0, wakeReadError: 0, wakeWriteError: 0 };
 const fdDebt = () => ({ joined: true, joinAttempted: true, joinError: 0,

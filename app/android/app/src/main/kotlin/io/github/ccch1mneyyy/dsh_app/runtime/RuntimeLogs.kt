@@ -10,7 +10,6 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-/** Process-wide log ordering and batching; only the writer touches the rolling file. */
 class RuntimeLogs(
     private val file: File,
     private val monotonicMillis: () -> Long,
@@ -37,7 +36,6 @@ class RuntimeLogs(
 
         fun add(entry: Entry) {
             val size = entry.bytes.size
-            // A warning may itself be lost, but must not evict data and generate another warning.
             if (entry.warning && (size + bytes > QUEUE_BYTES || entries.size >= QUEUE_LINES)) return
             if (size > QUEUE_BYTES) {
                 if (!entry.warning) { dropped++; totalDropped++ }
@@ -68,7 +66,6 @@ class RuntimeLogs(
     private var flushThrough = 0L
     private val flushes = mutableListOf<Pair<Long, CompletableFuture<Unit>>>()
 
-    /** Live entries retain the token-only mask; only the disk copy uses full diagnostics rules. */
     fun accept(line: String, stream: String, storageLine: String = line) {
         val liveLine = CrashClassifier.redact(line)
         val diskLine = LogRedactor.redact(storageLine)
@@ -98,7 +95,6 @@ class RuntimeLogs(
         }
     }
 
-    /** Complete after the captured disk prefix has been attempted and its handle closed. */
     fun flush(): CompletableFuture<Unit> = synchronized(guard) {
         val result = CompletableFuture<Unit>()
         flushes.add(sequence to result)
@@ -179,10 +175,6 @@ class RuntimeLogs(
         } finally { output?.close() }
     }
 
-    /**
-     * Stops disk writes for a reset, which deletes the log directory: false if the batch being
-     * written didn't close within 5 s. The runtime worker calls [resumeDisk] afterwards either way.
-     */
     fun pauseDisk(): Boolean {
         synchronized(guard) {
             diskPaused = true
@@ -193,7 +185,6 @@ class RuntimeLogs(
                 if (left <= 0) return false
                 TimeUnit.NANOSECONDS.timedWait(guard, left)
             }
-            // The reset deletes these lines with the old file; the ring still has them.
             while (disk.entries.firstOrNull()?.let { it.seq <= cutoff } == true) disk.removeFirst()
             completeFlushes()
             return true

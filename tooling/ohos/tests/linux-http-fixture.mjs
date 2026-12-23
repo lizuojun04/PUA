@@ -1,5 +1,3 @@
-// Explicit SDK boundary for the exact LinuxControl ETS body. Requests use real
-// localhost TCP; this does not implement or certify the OH SDK's networking.
 import { request as nodeRequest } from 'node:http';
 
 export const calls = [];

@@ -1,6 +1,6 @@
 # PUA
 
-PUA 让手机、电脑和服务器以对等主机协作，每个任务单独指定主代理。通过 SSH 连接时，应用自动复用、部署或启动 PUA Host，无需安装 DSH。详见[远程主机与命令行](runtime/agent-host/README.md)。
+PUA 在蜂巢中展示手机、电脑和服务器上的 Agent 状态。通过 SSH 连接时，应用自动复用、部署或启动 PUA Host，无需安装 DSH。详见[远程主机与命令行](runtime/agent-host/README.md)。
 
 [完整中文说明](README.md) · [English](README.en.md)
 

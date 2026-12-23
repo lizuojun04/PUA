@@ -1,6 +1,3 @@
-// Goldens (light + dark) for the 文件 page and the file previews. Regenerate
-// with `flutter test --update-goldens test/files/files_golden_test.dart`.
-
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -40,7 +37,6 @@ Future<void> _preview(
   await pumpFrames(tester, 10);
 }
 
-/// A song a little way in, as the player reports it.
 class _Player extends MediaVideoChannel {
   @override
   Future<MediaVideoHandle> open(String path, {bool audio = false}) async =>
@@ -63,7 +59,6 @@ class _Player extends MediaVideoChannel {
   Future<bool> speed(int texture, double speed) async => true;
 }
 
-/// Hands the player a path; the fake player never reads it.
 class _Files extends ArtifactFiles {
   _Files() : super(connection: null, channel: const FilesChannel());
 
@@ -77,7 +72,6 @@ class _Files extends ArtifactFiles {
   }) async => File('/tmp/${artifact.name}');
 }
 
-/// A built site, zipped.
 Uint8List _site() {
   final archive = Archive()
     ..add(ArchiveFile.string('index.html', '<!doctype html><title>官网</title>' * 40))
@@ -163,7 +157,6 @@ void main() {
           artifactFilesProvider.overrideWithValue(_Files()),
         ],
       );
-      // The cover settles to its playing size.
       await tester.pump(const Duration(milliseconds: 500));
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/preview_audio_$suffix.png'));
     });

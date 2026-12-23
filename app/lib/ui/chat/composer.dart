@@ -1,9 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Local changes: chrome-tier glass with a 28 radius; a solid primary send
-// key; model picking lives in the header chip; one send action, since DSH
-// queues prompts sent mid-turn.
 
 import 'dart:async';
 import 'dart:io' show Platform;
@@ -32,19 +28,8 @@ import 'voice/voice_controller.dart';
 import 'voice/voice_widgets.dart';
 import 'widgets/quote_chip.dart' show ClosingTrayChild;
 
-/// The editor's line height, as a multiple of its font size.
 const _lineHeight = 1.45;
 
-/// 输入条:chrome 玻璃 + 28 圆角,1–6 行自动增高,右下角发送 / 停止。
-///
-/// 两颗 36 圆键是胶囊的"端盖":四周都留 [_keyGap],单行时胶囊高 48、
-/// 圆角 28 = 键半径 20 + 8,圆键与胶囊两端同心;文字在 40 高里居中。
-/// 一行放不下时文字独占上面的整宽,键在下面自成一排,底边和侧边仍是 8。
-///
-/// 语音([voice]):空输入框或麦克风按住说、松手停;麦克风、发送、停止共用右边
-/// 这一颗键,有草稿时长按它([onSendOptions])接着说。
-/// 听写时 ＋ 换成 ✕(取消)、发送键换成主色的停止键,中间文字处显示
-/// 识别结果,停止键左边是音量条。
 class Composer extends StatefulWidget {
   const Composer({
     super.key,
@@ -85,107 +70,62 @@ class Composer extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode? focusNode;
 
-  /// The main conversation can move its field out of the bottom dock.
   final bool fullscreen;
   final ValueChanged<bool>? onFullscreenChanged;
 
-  /// The text field and its attached controls share this tap region.
   final Object groupId;
 
-  /// 已连上 DSH。没连上时可以先打字,但发不出去。
   final bool connected;
 
-  /// 本轮正在生成:输入为空时发送键变成停止键。
   final bool running;
 
-  /// 正在建会话 / 提交中:挡住连点。
   final bool busy;
 
-  /// Stop was asked for: the stop key turns busy until the turn ends.
   final bool stopping;
 
-  /// Ordinary send/stop controls require an applied session snapshot.
   final bool sessionReady;
   final VoidCallback onSend;
   final VoidCallback onStop;
 
-  /// 发送键左边的小件,40dp 高,底对齐。
   final Widget? accessory;
 
-  /// 输入框左边的 40dp 件(＋ 附件)。
   final Widget? leading;
 
-  /// 输入框上方的一条(引文、待发送的附件):出现时展开,拿掉时收起。
   final Widget? tray;
 
-  /// 有附件时,没有文字也能发送。
   final bool hasAttachments;
 
-  /// 长按发送键:生成中可选插话 / 停下先处理 / 排队。
   final VoidCallback? onSendOptions;
 
-  /// 语音输入;null 或不可用时没有麦克风。
   final VoiceInputController? voice;
 
-  /// Hardware keys in the text field first go here (the `@` picker's
-  /// arrows / Enter / Esc).
   final FocusOnKeyEventCallback? onKeyEvent;
 
-  /// The idle hint (「给 Chief 发消息…」 in a Bot chat); 「给 DSH 发消息…」
-  /// by default.
   final String? placeholder;
 
-  /// An approval or a question is waiting: the stop key steps back (the
-  /// card's button is the one primary key) and the hint stops saying the
-  /// turn is generating.
   final bool waiting;
 
-  /// What the placeholder says while [waiting] (「等你回答」); null keeps the
-  /// plain one.
   final String? waitHint;
 
-  /// What the placeholder says while a turn runs; null: the message can be
-  /// told to it (「可直接插话」).
   final String? runningHint;
 
-  /// Persistent send intent, separate from the placeholder that typing hides.
   final String? modeLabel;
 
-  /// Images from the keyboard (screenshots, stickers); null takes none.
   final ValueChanged<KeyboardInsertedContent>? onContentInserted;
 
-  /// Visible editor lines. Multiline text remains scrollable when limited.
   final int maxLines;
 
-  /// Opt-in physical Enter-to-send; never changes the software IME action.
   final bool hardwareEnterSends;
 
-  /// An empty box sends too (the tavern: the character speaks next). The key
-  /// is drawn quietly then, and labelled [emptySendLabel]; the mic, when
-  /// there is one, still comes first.
   final bool sendWhenEmpty;
   final String? emptySendLabel;
 
-  /// The send key plays the send sound with its haptic. Off where the page plays it itself, only
-  /// once something really goes (the work chat: not for a slash command or an @ pick).
   final bool sendSound;
 
-  /// Shown beside the keys while the field is being typed in: the capsule opens into a
-  /// rounded rectangle, the text on a line of its own and the keys and this in a row
-  /// below. It closes again when the keyboard goes, unless the draft takes more than
-  /// one line between the keys. Null: only such a draft opens it.
   final Widget? footer;
 
-  /// The keyboard's height, from a page that still knows it: how [footer] tells the
-  /// keyboard going down from the field losing focus.
   final double keyboardInset;
 
-  /// Editor lines for a page whose [pageContext] still carries the keyboard
-  /// inset: six, or as many as fit in two fifths of the height above the
-  /// keyboard at the current text size, never under two (two keep newlines
-  /// and the field's own scrolling). A phone on its side with the keyboard
-  /// up, or very large text, would otherwise push the chat to nothing; an
-  /// upright phone under a tall keyboard keeps six up to about 1.2× text.
   static int linesFor(BuildContext pageContext) {
     final available = MediaQuery.sizeOf(pageContext).height - MediaQuery.viewInsetsOf(pageContext).bottom;
     final line = MediaQuery.textScalerOf(pageContext).scale(_fontSize) * _lineHeight;
@@ -193,9 +133,6 @@ class Composer extends StatefulWidget {
     return (available * 0.4 / line).floor().clamp(2, 6);
   }
 
-  /// Clears remembered editor focus before a [footer] sheet opens while the
-  /// keyboard is already down, so closing the sheet does not pop the keyboard
-  /// back up.
   static void prepareFooterAction(BuildContext context) =>
       context.findAncestorStateOfType<_ComposerState>()?._clearHiddenKeyboardFocus();
 
@@ -206,16 +143,12 @@ class Composer extends StatefulWidget {
 const double _keySize = 36;
 const double _keyGap = 6;
 
-/// Under this height above the keyboard (a sliver of a split screen) the text
-/// stays between the keys: a row of their own would push it off the top.
 const double _rowsMinHeight = 150;
 
-/// The composer's own text, a step under body text.
 const double _fontSize = 15.0;
 
 class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin {
   Duration? _lastEscape;
-  // Keep the editor and its input connection when the footer changes the layout.
   final _fieldKey = GlobalKey();
   late final _draftEmpty = ValueNotifier(widget.controller.text.trim().isEmpty);
 
@@ -224,8 +157,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     if (!_typing) _syncOpen(fromDraft: true);
   }
 
-  // One value for everything that moves when the composer opens: the corners, the text's
-  // width, the height, the keys and the footer's fade. One motion, not several in step.
   late final AnimationController _openController = AnimationController(vsync: this, duration: AppMotion.collapse);
   late final CurvedAnimation _open = CurvedAnimation(parent: _openController, curve: AppMotion.collapseCurve);
   late final CurvedAnimation _footerFade = CurvedAnimation(
@@ -235,22 +166,15 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   );
   String? _lastModeLabel;
 
-  /// The keyboard went down with the field still focused.
   bool _keyboardDown = false;
   double _keyboardPeak = 0;
 
-  /// Width the field would have on one row, between the leading and trailing keys.
-  /// Updated by [_RenderComposerRows.performLayout].
   double? _restWidth;
 
-  /// Guards against queueing duplicate post-frame draft-wrap checks in one frame.
   bool _measureScheduled = false;
 
-  /// Set when a draft or width update arrives mid-frame while a post-frame check
-  /// is already queued, so we re-measure once the new text has actually rendered.
   bool _recheckAfterMeasure = false;
 
-  /// Being typed in, which opens a composer with a [Composer.footer] to show.
   bool get _typing => widget.footer != null && (widget.focusNode?.hasFocus ?? false) && !_keyboardDown;
 
   void _clearHiddenKeyboardFocus() {
@@ -268,8 +192,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     }
   }
 
-  /// Whether the draft wraps past one line if laid out at the collapsed single-row width.
-  /// Must run post-frame so `RenderEditable` already holds the latest text and inline chips.
   bool _draftWrapsOnOneRow() {
     final rest = _restWidth;
     if (rest == null || rest <= 0 || widget.maxLines <= 1) return false;
@@ -313,8 +235,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
 
   void _syncOpen({bool canMeasure = false, bool fromDraft = false}) {
     if (!mounted || widget.fullscreen) return;
-    // A page or sheet over it (the model sheet) takes the focus and the keyboard for a
-    // moment: they come back with it, and the composer waits as it is.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     if (_typing) {
       _applyOpen(true);
@@ -348,7 +268,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
       _keyboardDown = false;
       if (inset > _keyboardPeak) _keyboardPeak = inset;
     } else if (inset < _keyboardPeak * 0.5) {
-      // Most of the way down, so not the keyboard just changing height.
       _keyboardDown = true;
       _keyboardPeak = 0;
     }
@@ -373,10 +292,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     widget.onStop();
   }
 
-  /// Hardware keyboards: Ctrl/⌘+Enter sends; optionally plain Enter does too.
-  /// Shift+Enter remains a new line. IME composition never sends.
-  /// Two consecutive Esc presses within 500 ms stop the turn. The pair is
-  /// local to the focused, eligible editor; a single Esc never leaves it.
   KeyEventResult _hardwareKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
     final composing = widget.controller.value.composing;
@@ -386,7 +301,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     }
     final keys = HardwareKeyboard.instance;
     final key = event.logicalKey;
-    // Enter is always for editing here. Esc closes instead of stopping the turn.
     if (widget.fullscreen) {
       if (key != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
       if (event is KeyDownEvent) widget.onFullscreenChanged!(false);
@@ -454,7 +368,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     }
     if (oldWidget.keyboardInset != widget.keyboardInset) _keyboardMoved(oldWidget.keyboardInset);
     if (oldWidget.fullscreen != widget.fullscreen) {
-      // Resizing a long draft changes the visible lines without a selection event.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !widget.controller.selection.isValid) return;
         final editor = widget.focusNode?.context?.findAncestorStateOfType<EditableTextState>();
@@ -513,7 +426,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   void _startVoice({bool hold = false}) {
     final voice = widget.voice;
     if (voice == null) return;
-    // Dictation shows the text in the field; the keyboard only covers it.
     (widget.focusNode ?? FocusManager.instance.primaryFocus)?.unfocus();
     unawaited(voice.start(hold: hold));
   }
@@ -524,8 +436,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     final theme = Theme.of(context);
     final dsh = DshColors.of(context);
     final textStyle = theme.textTheme.bodyLarge?.copyWith(fontSize: _fontSize, height: _lineHeight);
-    // One line centred in the keys' 40: the padding that makes it so, at
-    // the current text size (very large text just grows the row).
     final line = MediaQuery.textScalerOf(context).scale(_fontSize) * _lineHeight;
     final textPad = math.max(4.0, (_keySize - line) / 2);
     final voice = widget.voice;
@@ -533,15 +443,11 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     final themeStyle = DshThemeStyle.of(context);
     final themeHint = themeStyle.localized(themeStyle.components.composerHint);
 
-    // The chat page's pet stands on the composer's top edge (outside a pet
-    // stage this is a plain pass-through).
     return PetPerch(
       kind: PerchKind.composer,
       child: _ComposerGlass(
         open: _open,
         child: ListenableBuilder(
-          // The editor listens to text, selection and composing changes itself.
-          // Its surrounding controls only need the draft's empty/nonempty edge.
           listenable: Listenable.merge([_draftEmpty, ?voice]),
           builder: (context, _) {
             final fullscreen = widget.fullscreen;
@@ -590,7 +496,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                 (showStop && widget.stopping) ||
                 phase == VoicePhase.transcribing ||
                 phase == VoicePhase.starting;
-            // Keep the same recognizer until release, even after partial text arrives.
             final holdTarget = voice?.holding == true || (_draftEmpty.value && micAvailable && !keyBusy);
 
             final leadingKey = leading == null
@@ -670,7 +575,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
               );
             }
             if (fullscreen) {
-              // Reparent the keyed editor in this frame: no second input connection or draft.
               return FullscreenDraft(
                 groupId: widget.groupId,
                 onDone: () => widget.onFullscreenChanged!(false),
@@ -725,7 +629,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
             );
             final actions = <Widget>[
               accessorySlot,
-              // Holding the mic talks, as holding the empty field does.
               VoicePressTarget(
                 onStart: voice?.holding == true || (mode == _KeyMode.mic && !keyBusy)
                     ? () => _startVoice(hold: true)
@@ -737,8 +640,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
             final row = _ComposerRows(
               open: _open,
               onRestWidthChanged: _onRestWidthChanged,
-              // A new line grows the glass here: opening is its own motion, with no
-              // second one chasing it.
               text: SmoothSize(
                 duration: AppMotion.of(context, AppMotion.quick),
                 curve: AppMotion.std,
@@ -756,16 +657,12 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                         child: footer,
                       ),
                     ),
-              // Exactly a key tall, whatever sits beside the key: the row's height is
-              // what keeps the gaps around it even.
               trailing: SizedBox(
                 height: _keySize,
                 child: Row(mainAxisSize: MainAxisSize.min, children: actions),
               ),
             );
             if (widget.modeLabel case final label?) _lastModeLabel = label;
-            // The tray unfolds above the text and folds away again: the
-            // glass grows and shrinks, the text row never jumps.
             final content = Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -805,9 +702,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
               borderRadius: radius,
               child: const SizedBox.expand(),
             );
-            // Dictating: the pet steps away from the voice controls, and a soft light
-            // (Libraries.dev Voice) rises from the glass's bottom edge with the voice,
-            // under the text and keys.
             return PetCover(
               active: dictating,
               child: voice == null
@@ -834,8 +728,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   }
 }
 
-/// The composer's glass. With [open], its corners tighten as the composer opens, from
-/// the capsule into a rounded rectangle.
 class _ComposerGlass extends StatelessWidget {
   const _ComposerGlass({required this.open, required this.child});
 
@@ -876,7 +768,6 @@ class _ComposerGlass extends StatelessWidget {
         ? variantStyle
         : (variantStyle ?? DshSurfaces.of(context).chrome).copyWith(
             fill: fill,
-            // Without blur the fill has to be opaque: flattened onto the page.
             fallbackFill: fill == null ? null : Color.alphaBlend(fill, scheme.surface),
             hairline: border,
           );
@@ -893,15 +784,6 @@ class _ComposerGlass extends StatelessWidget {
   }
 }
 
-/// A phone's composer, between one row and two, as [open] goes from 0 to 1:
-///
-/// ```
-/// (+) text…          (key)      →      text…
-///                                      (+) (footer)      (key)
-/// ```
-///
-/// It lays out rather than rebuilds on every step, and the keys travel with the bottom
-/// edge, so they slide down as the text takes the width.
 class _ComposerRows extends MultiChildRenderObjectWidget {
   _ComposerRows({
     required this.open,
@@ -936,16 +818,12 @@ class _RenderComposerRows extends RenderBox
 
   ValueChanged<double>? onRestWidthChanged;
 
-  /// Beside the text, on one row.
   static const _gap = 8.0;
 
-  /// Between the pieces of the second row: what the glass leaves around them.
   static const _rowGap = _keyGap;
 
-  /// The text's own inset once it has the line to itself.
   static const _inset = 8.0;
 
-  /// Between the text and the row under it.
   static const _rows = 2.0;
 
   Animation<double> _open;
@@ -974,7 +852,6 @@ class _RenderComposerRows extends RenderBox
     if (child.parentData is! _ComposerRowsParentData) child.parentData = _ComposerRowsParentData();
   }
 
-  /// The footer answers and is read out once it is mostly there.
   bool get _footerLive => _open.value > 0.5;
 
   double _restWidth(double width, double leading, double trailing) =>
@@ -1017,7 +894,6 @@ class _RenderComposerRows extends RenderBox
     final keys = math.max(math.max(leading.size.height, trailing.size.height), footer.size.height);
     final restTop = math.max(0.0, math.max(text.size.height, keys) - text.size.height);
     place(text, ui.lerpDouble(restX, _inset, t)!, ui.lerpDouble(restTop, 0, t)!);
-    // On one centre line, whatever their heights.
     double centred(RenderBox child) => size.height - keys + (keys - child.size.height) / 2;
     place(leading, 0, centred(leading));
     place(footer, leading.size.width + _rowGap, centred(footer));
@@ -1056,23 +932,16 @@ class _RenderComposerRows extends RenderBox
   }
 }
 
-/// What the right-hand key does.
 enum _KeyMode {
-  /// ↑ send.
   send,
 
-  /// ■ stop the running turn.
   stopRun,
 
-  /// 🎙 start dictating (draft empty).
   mic,
 
-  /// ■ stop dictating and keep the text.
   stopVoice,
 }
 
-/// 40 圆键:↑ 发送 / ■ 停止(实心主色);🎙 麦克风是 ＋ 键那样的淡底圆。
-/// 禁用时是 onSurface 12% 的底。
 class _SendButton extends StatefulWidget {
   const _SendButton({
     required this.mode,
@@ -1086,10 +955,8 @@ class _SendButton extends StatefulWidget {
 
   final _KeyMode mode;
 
-  /// In place of 发送, for what sending does just now.
   final String? sendLabel;
 
-  /// Drawn like the mic key (something else on screen is primary).
   final bool quiet;
   final bool busy;
   final bool enabled;
@@ -1141,7 +1008,6 @@ class _SendButtonState extends State<_SendButton> {
                   ? colors.onPrimaryContainer
                   : colors.onPrimary))
         : colors.onSurface.withValues(alpha: 0.38);
-    // The outline belongs to the filled state: the mic and the disabled key keep their own look.
     final outline = outlinedKey && !inkMic && !mic && active
         ? BorderSide(color: colors.primary, width: 1.5)
         : BorderSide.none;
@@ -1219,8 +1085,6 @@ class _SendButtonState extends State<_SendButton> {
   }
 }
 
-/// The fluid send key's icon swap: the plane that was sent flies off up and to the
-/// right, and what comes next pops in on a spring.
 class _FluidKeySwap extends StatelessWidget {
   const _FluidKeySwap({required this.animation, required this.child});
 

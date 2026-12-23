@@ -25,13 +25,8 @@ export '../remote/ssh/ssh_transport.dart' show PresentedHostKey;
 export '../remote/relay/relay_backend.dart' show RelayHost, RelayTrust, RelayUser;
 export '../remote/ssh/ssh_host_config.dart';
 
-/// The kinds of host the app can talk to: this phone's engine, an SSH or relay (DSH Remote) computer, or
-/// a computer with an agent host of its own, this one or one paired through its gateway.
 enum HostKind { local, ssh, relay, computer }
 
-/// Identifies a host: the on-device engine, a saved SSH host, a relay
-/// (ds-harness-remote) device, or a computer (`this`, or a paired one by its key hash). Equality is by kind + id; [name] is only a
-/// cached display name for relay hosts (their list lives on the server).
 class HostRef {
   const HostRef._(this.kind, this.id, [this.name]);
 
@@ -43,7 +38,6 @@ class HostRef {
 
   const HostRef.computer(String id) : this._(HostKind.computer, id);
 
-  /// The computer the app runs on (desktop).
   static const thisComputer = HostRef.computer('this');
 
   final HostKind kind;
@@ -55,7 +49,6 @@ class HostRef {
 
   String encode() => jsonEncode({'kind': kind.name, 'id': id, if (name != null) 'name': name});
 
-  /// [fallback] for nothing stored or anything unreadable.
   static HostRef decode(String? raw, [HostRef fallback = local]) {
     if (raw == null || raw.isEmpty) return fallback;
     try {
@@ -86,7 +79,6 @@ class HostRef {
   String toString() => 'HostRef(${kind.name}:$id)';
 }
 
-/// Chat-header label for a connection: "本机", "电脑 · SSH", "家里的 Mac · 远程".
 String hostLabel(HostKind kind, String? name) => switch (kind) {
   HostKind.local => isDesktop ? appL10n.desktopThisComputer : appL10n.commonThisPhone,
   HostKind.ssh => '${_short(name ?? appL10n.stateSshHost)} · SSH',
@@ -99,12 +91,9 @@ String _short(String name) {
   return t.length <= 14 ? t : '${t.substring(0, 13)}…';
 }
 
-// ── Secrets ──────────────────────────────────────────────────────────────────
 
-/// Keystore-backed in the app; tests override with [MemorySecretStore].
 final secretStoreProvider = Provider<SecretStore>((ref) => SecureSecretStore());
 
-// ── Saved SSH hosts ──────────────────────────────────────────────────────────
 
 class HostsState {
   const HostsState({this.ssh = const [], this.loaded = false, this.readError});
@@ -121,7 +110,6 @@ class HostsState {
   }
 }
 
-/// Saved SSH hosts: configs in SharedPreferences, secrets in [SecretStore].
 class HostsController extends Notifier<HostsState> {
   static const prefsKey = 'remote_ssh_hosts';
 
@@ -134,7 +122,6 @@ class HostsController extends Notifier<HostsState> {
     return const HostsState();
   }
 
-  /// Shares the current read. A failed read is retried on the next request.
   Future<void> get ready => _loadAttempt ??= _load();
 
   Future<void> _load() async {
@@ -143,7 +130,6 @@ class HostsController extends Notifier<HostsState> {
     try {
       raw = (await SharedPreferences.getInstance()).getString(prefsKey);
     } catch (error, stack) {
-      // An unreadable store may still contain hosts. Keep that distinct from a missing host.
       if (owner.mounted) {
         _loadAttempt = null;
         state = HostsState(readError: AsyncError(error, stack));
@@ -158,7 +144,6 @@ class HostsController extends Notifier<HostsState> {
         if (list is List) hosts = list.map(SshHostConfig.fromJson).whereType<SshHostConfig>().toList();
       }
     } catch (_) {
-      // Keep the existing fallback for corrupt JSON in a readable store.
     }
     if (owner.mounted) state = HostsState(ssh: hosts, loaded: true);
   }
@@ -179,11 +164,6 @@ class HostsController extends Notifier<HostsState> {
     }
   }
 
-  /// Adds or replaces [config]. With [secrets], stores the one matching the
-  /// auth method and deletes the other kind, so a host never keeps a stale
-  /// password next to its key.
-  /// Returns the preferences write result. A false result does not undo the
-  /// in-memory config or any completed secret operations.
   Future<bool> saveSsh(SshHostConfig config, {SshSecrets? secrets}) async {
     if (!await _waitForSnapshot()) return false;
     return _saveLoaded(config, secrets: secrets);
@@ -222,11 +202,9 @@ class HostsController extends Notifier<HostsState> {
       await put(SshSecrets.passphraseKey(id), key ? secrets.passphrase : null);
       await _secrets.delete(SshSecrets.passwordKey(id));
     }
-    // Old SSH profiles kept a separate DSH Web token. Never read it into PUA.
     await _secrets.delete('ssh.$id.attachToken');
   }
 
-  /// Editors need a complete read before writing the loaded credentials back.
   Future<SshSecrets> loadSecrets(String id, {bool throwOnReadError = false}) async {
     Future<String?> get(String key) async {
       try {
@@ -244,8 +222,6 @@ class HostsController extends Notifier<HostsState> {
     );
   }
 
-  /// Removes the host and its secrets; switches back to 本机 if it was active.
-  /// Returns whether the host list was saved; credential cleanup remains best effort.
   Future<bool> removeSsh(String id) async {
     if (!await _waitForSnapshot()) return false;
     final saved = await _persist([...state.ssh.where((h) => h.id != id)]);
@@ -263,7 +239,6 @@ class HostsController extends Notifier<HostsState> {
     return saved;
   }
 
-  /// Trust on first use: remembers the key the person accepted.
   Future<void> pinHostKey(String id, PresentedHostKey key) async {
     if (!await _waitForSnapshot()) return;
     final host = state.sshById(id);
@@ -271,7 +246,6 @@ class HostsController extends Notifier<HostsState> {
     await _saveLoaded(host.copyWith(hostKeyType: () => key.type, hostKeyFingerprint: () => key.fingerprint));
   }
 
-  /// Forgets the pinned key (after the person confirmed the machine changed).
   Future<void> resetHostKey(String id) async {
     if (!await _waitForSnapshot()) return;
     final host = state.sshById(id);
@@ -282,10 +256,7 @@ class HostsController extends Notifier<HostsState> {
 
 final hostsProvider = NotifierProvider<HostsController, HostsState>(HostsController.new);
 
-// ── Active host ──────────────────────────────────────────────────────────────
 
-/// Whether a cold start restores the last host. Manual connects and their
-/// short-network-outage recovery are independent of this preference.
 class RemoteAutoConnectController extends Notifier<bool> {
   static const prefsKey = 'remote_auto_connect_on_startup';
   late Future<void> _loaded;
@@ -315,8 +286,6 @@ class RemoteAutoConnectController extends Notifier<bool> {
 
 final remoteAutoConnectProvider = NotifierProvider<RemoteAutoConnectController, bool>(RemoteAutoConnectController.new);
 
-/// Reduces history payloads on supporting Remote Hosts, never live events.
-/// Changes apply to the next client, so an active turn is not interrupted.
 class RemoteCompactHistoryController extends Notifier<bool> {
   static const prefsKey = 'remote_compact_history';
   late Future<void> _loaded;
@@ -350,10 +319,8 @@ final remoteCompactHistoryProvider = NotifierProvider<RemoteCompactHistoryContro
   RemoteCompactHistoryController.new,
 );
 
-/// The host before any choice is made: this phone's engine; on a computer, the computer.
 final defaultHostProvider = Provider<HostRef>((ref) => HostRef.local);
 
-/// Which host the chat, session list and new chats use. Persisted.
 class ActiveHostController extends Notifier<HostRef> {
   static const prefsKey = 'active_host';
   bool _touched = false;
@@ -361,15 +328,11 @@ class ActiveHostController extends Notifier<HostRef> {
 
   @override
   HostRef build() {
-    // Read the startup preference now, so the remote hosts page shows the
-    // stored value from its first frame.
     ref.read(remoteAutoConnectProvider);
     _loaded = _restore();
     return ref.read(defaultHostProvider);
   }
 
-  /// The startup host choice has settled, including a disabled auto-connect
-  /// preference or an earlier explicit selection.
   Future<void> get ready => _loaded;
 
   Future<void> _restore() async {
@@ -380,12 +343,9 @@ class ActiveHostController extends Notifier<HostRef> {
       final autoConnect = prefs.getBool(RemoteAutoConnectController.prefsKey) ?? true;
       if (!_touched && owner.mounted && autoConnect) state = restored;
     } catch (_) {
-      // No preferences backend (tests): stay on 本机.
     }
   }
 
-  /// Switches hosts. The open conversation belongs to the old host, so the
-  /// chat goes back to "新对话".
   void select(HostRef host) {
     _touched = true;
     if (host == state && host.name == state.name) return;
@@ -399,9 +359,6 @@ class ActiveHostController extends Notifier<HostRef> {
     );
   }
 
-  /// Hosts matching [gone] no longer exist (a deleted SSH host, a signed-out
-  /// relay account): leave one in use for 本机, and drop one only saved for
-  /// the next launch (with 连接上次使用的主机 off, this launch never used it).
   Future<void> forget(bool Function(HostRef host) gone) async {
     final fallback = ref.read(defaultHostProvider);
     if (gone(state)) {
@@ -417,10 +374,7 @@ class ActiveHostController extends Notifier<HostRef> {
 
 final activeHostProvider = NotifierProvider<ActiveHostController, HostRef>(ActiveHostController.new);
 
-// ── DSH Remote (relay) account ───────────────────────────────────────────────
 
-/// The DSH Remote server: null for the hosted dsh.r2049.cn, else a
-/// self-hosted origin with its own sign-in methods.
 class RelayServerController extends Notifier<String?> {
   static const prefsKey = 'remote_relay_server';
   bool _touched = false;
@@ -450,22 +404,14 @@ class RelayServerController extends Notifier<String?> {
     } catch (_) {}
   }
 
-  /// Back to dsh.r2049.cn (each server keeps its own sign-in).
   Future<void> useDefault() => ref.read(_relayServerActionsProvider).useDefault();
 
-  /// Switches to [server] after the person selects it or agrees to a pairing code;
-  /// each Server keeps its own sign-in. Throws [HostLinkError] when invalid.
   Future<void> useServer(String server) => ref.read(_relayServerActionsProvider).useServer(server);
 
-  /// Switches to [server] (normalized; throws [HostLinkError] when invalid)
-  /// and signs in there with email + password.
   Future<void> loginWithPassword({required String server, required String email, required String password}) =>
       ref.read(_relayServerActionsProvider).loginWithPassword(server: server, email: email, password: password);
 }
 
-// Commands need their own Ref: the backend watches the server state, so the
-// server notifier cannot read/invalidate its downstream providers. This provider
-// does not watch the selection and remains alive when a login sheet closes.
 final _relayServerActionsProvider = Provider<_RelayServerActions>(_RelayServerActions.new);
 
 class _RelayServerActions {
@@ -497,15 +443,11 @@ class _RelayServerActions {
     final selection = origin == defaultRelayServer ? null : origin;
     final operation = ++_operation;
     await ref.read(relayServerProvider.notifier)._set(selection);
-    // Persistence may yield to another server action, including A -> B -> A.
-    // Never resolve a retired request against the newly selected backend.
     if (!_owns(operation, selection)) {
       throw HostLinkError(HostLinkErrorKind.other, appL10n.remoteSignInCancelled);
     }
     final backend = ref.read(relayBackendProvider);
     await backend.loginWithPassword(email.trim(), password);
-    // The captured account may have completed successfully after selection
-    // changed. Keep that result, but do not rebuild/cancel its successor login.
     if (_owns(operation, selection) && identical(backend, ref.read(relayBackendProvider))) {
       ref.invalidate(relayAccountProvider);
     }
@@ -516,16 +458,12 @@ const defaultRelayServer = 'https://dsh.r2049.cn';
 
 final relayServerProvider = NotifierProvider<RelayServerController, String?>(RelayServerController.new);
 
-/// The relay client (`packages/dsh_remote`) for the chosen server. Tests
-/// override with a fake; [UnavailableRelayBackend] turns the native relay off.
 final relayBackendProvider = Provider<RelayBackend>((ref) {
   final history = ref.read(remoteCompactHistoryProvider.notifier);
   final backend = DshRemoteRelayBackend(
     secrets: ref.watch(secretStoreProvider),
     serverUrl: ref.watch(relayServerProvider),
     clientVersion: AppInfo.version.split('+').first,
-    // flutter_webrtc has no HarmonyOS implementation: straight to the relay,
-    // not two handshakes that fail on the way there.
     peerConnector: ref.watch(webRtcAvailableProvider) ? flutterPeerConnector : null,
     loadCompactHistory: () async {
       await history.ready;
@@ -537,7 +475,6 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
     (_, enabled) => backend.compactHistory = enabled,
     fireImmediately: true,
   );
-  // The old default-off preference no longer controls automatic transport selection.
   unawaited(
     SharedPreferences.getInstance().then((prefs) => prefs.remove('remote_direct_p2p')).catchError((_) => false),
   );
@@ -545,13 +482,10 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
   return backend;
 });
 
-/// Opens the login page: a Custom Tab on Android (Google sign-in refuses
-/// WebViews), the browser elsewhere.
 typedef UrlOpener = Future<bool> Function(Uri url);
 
 final urlOpenerProvider = Provider<UrlOpener>(
   (ref) => (url) async {
-    // HarmonyOS's url_launcher answers the in-app mode with a developer's toast.
     if (Platform.operatingSystem == 'ohos') return launchUrl(url, mode: LaunchMode.externalApplication);
     try {
       return await launchUrl(url, mode: LaunchMode.inAppBrowserView);
@@ -580,17 +514,12 @@ class RelayAccountState {
   final RelayUser? user;
   final List<RelayHost> hosts;
 
-  /// Providers the Server offers for browser sign-in ([RelayAuthProvider.id]
-  /// is what [RelayAccountController.login] takes).
   final List<RelayAuthProvider> providers;
 
-  /// A browser login is waiting for the account to authorize this device.
   final bool loggingIn;
   final Uri? loginUrl;
   final bool refreshing;
 
-  /// The last host listing failed: [hosts] is stale, or empty without
-  /// meaning "no hosts".
   final bool hostsFailed;
   final String? error;
 
@@ -626,7 +555,6 @@ class RelayAccountState {
   );
 }
 
-/// DSH Remote account: login via browser + polling, host list with presence.
 class RelayAccountController extends AsyncNotifier<RelayAccountState> {
   RelayLoginSession? _login;
   int _epoch = 0;
@@ -644,7 +572,6 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     try {
       user = await backend.currentUser();
     } catch (_) {
-      // Unreadable credentials (or no Keystore, in tests): signed out.
       return base;
     }
     if (user == null) return base.copyWith(providers: await _loginProviders(backend));
@@ -674,8 +601,6 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     if (_isCurrent(epoch, backend)) state = AsyncData(_now.copyWith(providers: providers));
   }
 
-  /// The Server's sign-in providers; an unreachable Server (or one too old
-  /// to list them) just means the email sign-in path.
   static Future<List<RelayAuthProvider>> _loginProviders(RelayBackend backend) async {
     try {
       return await backend.loginProviders();
@@ -684,8 +609,6 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     }
   }
 
-  /// Opens the sign-in page of [providerId] (default: the Server's first
-  /// provider) and waits for the account to authorize this device.
   Future<void> login({String? providerId}) async {
     if (_now.loggingIn) return;
     final backend = _backend;
@@ -694,8 +617,6 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     state = AsyncData(_now.copyWith(loggingIn: true, error: () => null));
     try {
       final session = await backend.login(providerId: providerId);
-      // Cancellation may finish this future before the browser returns, or
-      // while an obsolete login is still creating its server session.
       session.completed.ignore();
       if (!_isCurrent(epoch, backend)) {
         session.cancel();
@@ -749,8 +670,6 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     await _signedOut(epoch, backend);
   }
 
-  /// After the relay refused the login: back to the login card if the
-  /// account really is signed out.
   Future<void> recheck() async {
     if (_now.loggingIn) return;
     final backend = _backend;
@@ -759,7 +678,7 @@ class RelayAccountController extends AsyncNotifier<RelayAccountState> {
     try {
       user = await backend.currentUser();
     } catch (_) {
-      return; // unreadable credentials don't prove a sign-out
+      return;
     }
     if (_isCurrent(epoch, backend) && user == null) await _signedOut(epoch, backend);
   }

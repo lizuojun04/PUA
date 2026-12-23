@@ -1,5 +1,3 @@
-// Exactly two ordinary own-file read -> patch cases. Not a production save implementation.
-// Actual in-memory SessionStore/Session; Agent carrier and SDK chooser are explicit fixtures.
 import { isMainThread } from 'node:worker_threads';
 import { createSession, installMemorySessions } from './session-fixture.mjs';
 
@@ -45,8 +43,6 @@ if (isMainThread) {
       exactStat: { dev: String(info.dev), ino: String(info.ino), size: String(info.size),
         mtimeNs: String(info.mtimeNs), ctimeNs: String(info.ctimeNs) } };
   }
-  // Independent node:fs bigint stat over the owned backing file, never a product helper.
-  // Matches the fixed 941 exact-stat version contract; not a new wire format.
   function independentVersion(info, grant) {
     const s = info.exactStat;
     if (!grant) return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(':');
@@ -173,13 +169,12 @@ if (isMainThread) {
           entry.nativeBefore = nativeStatus();
           assert.equal(entry.nativeBefore.active, true);
           assert.equal(entry.nativeBefore.leases, 0);
-          entry.grant = processWorkspaceGrant(directory); // Read an existing grant; never issue a ticket.
+          entry.grant = processWorkspaceGrant(directory);
           assert.equal(entry.grant.mountPoint, directory);
           assert.equal(entry.grant.writable, true);
           assert.equal(f.fds.size, 0);
         }
 
-        // This is a prerequisite for patch, not a replacement fs/observed event.
         caseStage = 'read-precondition';
         const readId = '278-read-' + entry.name;
         readMark = observer.mark();
@@ -269,7 +264,6 @@ if (isMainThread) {
             assert.deepEqual(patchResult.value, { phase: 'commit', cancelled: false, affectedPaths: [path], operations: [{ index: 0, kind: 'update', path, patchLine: 2, status: 'completed', changes: [{ path, before: BEFORE, after: AFTER }] }] });
             assert.deepEqual(patchResult.content, [{ type: 'text', text:
               `Success. Updated the following files:\nM ${path}` }]);
-            // An independent one-line diff oracle; never reuse the read presentation shape.
             assert.deepEqual(patchResult.meta, { diffs: [{ path, oldText: 'FIRST', newText: 'SECOND' }], stopped: false });
             assert.equal(Object.hasOwn(patchResult, 'error'), false);
             entry.patchObservation = observedFor(patchId, path);
@@ -283,7 +277,7 @@ if (isMainThread) {
         try {
           if (entry.knownProductRejection) assert.deepEqual(entry.markerAfterPatch, entry.markerBefore);
           else {
-            assertContents(entry.markerAfterPatch, AFTER); // Atomic publication may change inode.
+            assertContents(entry.markerAfterPatch, AFTER);
             entry.independentPatchVersion = independentVersion(entry.markerAfterPatch, logical ? entry.grant : undefined);
             assert.equal(entry.patchObservation?.observed.version, entry.independentPatchVersion);
             assert.notEqual(entry.independentPatchVersion, entry.independentReadVersion);
@@ -299,7 +293,6 @@ if (isMainThread) {
         if (patchMark !== undefined && !entry.patchProviderCalls) entry.patchProviderCalls = observer.since(patchMark);
         if (entry.patchProviderCalls) entry.patchProviderEntered = entry.patchProviderCalls.some(call =>
           call.method === 'patchText' && call.targetKey === path && call.displayPath === path);
-        // Preserve actual own-file bytes even if an earlier assertion did not reach the normal readback.
         if (entry.markerBefore && !entry.markerAfterPatch) {
           try { entry.markerAfterInterruption = await ownedMarker(marker); }
           catch (error) { entry.evidenceReadbackError = errorInfo(error); }
@@ -346,7 +339,6 @@ if (isMainThread) {
       row = attached.value.workspaces[0];
       assert.equal(row.nativeGrant, 'ready');
       assert.equal(f.fds.size, 0);
-      // Only owned fixture setup/readback use backing; tools receive marker.txt and logical cwd.
       logicalMarker = await prepareMarker(f.uriPaths.get(uri));
       report.logicalMarkerBefore = await ownedMarker(logicalMarker);
       report.published = { logicalRoot: '/workspaces/' + id, nativeGrant: row.nativeGrant,
@@ -373,7 +365,6 @@ if (isMainThread) {
         report.hostWorkspacesUnchanged = true;
       }
     } catch (error) { report.cleanupErrors.push({ stage: 'final-owned-marker-readback', ...errorInfo(error) }); }
-    // Ordinary teardown only, with no subsequent operation or reselect scenario.
     try {
       f?.background();
       if (row) {

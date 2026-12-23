@@ -322,8 +322,6 @@ class SetupToolchainTest(unittest.TestCase):
 
     def test_first_installer_failure_stops_before_configuration(self):
         result = self.assert_stopped("jdk-failure", 23)
-        # A conditional install_jdk invocation would disable its own errexit,
-        # execute java -version after tar failed, and falsely turn it successful.
         self.assertFalse(any(c["command"] == "java" for c in result["calls"]))
 
     def test_second_installer_failure_stops_before_configuration(self):

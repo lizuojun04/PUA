@@ -1,6 +1,3 @@
-// Actual Host manager and the installed engine's screen helpers; dependency
-// transitions are controlled public Context callbacks, not a complete Cordis
-// engine or a native PTY.
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

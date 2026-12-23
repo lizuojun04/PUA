@@ -12,9 +12,6 @@ import 'spreset_engine_test.dart' show SPresetHost, preset, toolExtension;
 import 'support/stage1_engine_harness.dart';
 import 'support/t24_engine_harness.dart' show T24Events;
 
-// These core tests use the real engine/host lifecycle. Mirrors only select the
-// private Helper prompt-path entry before the separate Helper DTO patch lands;
-// they do not claim end-to-end coverage of the new public Helper API.
 class _EntryHost extends SPresetHost {
   int conditionCalls = 0;
   final conditionEntered = Completer<void>();
@@ -122,8 +119,6 @@ Future<Stage1Active> _startChat(Stage1Harness h, String chatId) async {
 }
 
 void _releaseModels(Stage1Harness h) {
-  // Also settle the real engine on the pre-fix red assertion path. The test
-  // owns these synthetic sources; no production timeout/drain is changed.
   addTearDown(() async {
     for (final call in h.model.allCalls) {
       if (call.cancellation == null) {
@@ -165,7 +160,6 @@ void main() {
     expect(raw.tools, isEmpty);
     await raw.close();
     expect(host.conditionCalls, 1);
-    // Helper completion/close does not clear the active native decision map.
     final stillActive = _CorePath(h, 'helperPreset');
     expect(_enabled(await stillActive.prepare()), isFalse);
     await stage1Finish(native.call, content: 'done');

@@ -17,7 +17,6 @@ import '../chat/support/harness.dart';
 const _code = 'https://dsh.r2049.cn/pair#v1.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
 const _fingerprint = '0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0';
 
-/// The pairing half of the Remote backend, scripted by the test.
 class _Backend extends UnavailableRelayBackend implements RelayPairingBackend {
   _Backend();
 
@@ -88,7 +87,6 @@ void main() {
       backend = _Backend();
       container = ProviderContainer(overrides: [relayBackendProvider.overrideWithValue(backend)]);
       addTearDown(container.dispose);
-      // Keep the auto-dispose flow alive for the whole test.
       container.listen(remotePairingProvider, (_, _) {}, fireImmediately: true);
     });
 
@@ -252,7 +250,6 @@ void main() {
       expect(find.text('电脑已确认，正在完成绑定…'), findsOneWidget);
       expect(clipboard, isEmpty, reason: 'the code never reaches the clipboard');
 
-      // Leaving gives the code up.
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       expect(backend.cancels, 1);

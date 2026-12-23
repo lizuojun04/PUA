@@ -19,9 +19,6 @@ import '../plugins/support/fake_plugin_host.dart';
 import '../shell/golden_harness.dart' show FakeSettings;
 import 'read_list_refresh_test.dart' show FixedHost, ListHost;
 
-// Regression of the independently found runtime teardown race. Only the
-// carrier, decoded platform events and platform metadata are fixtures; runtime,
-// connection, account API/controller, mux, catalog and cache stay production.
 class _Carrier extends FakePluginCarrier {
   _Carrier() {
     handlers['models/catalog'] = (_) => holdModels ? _hold(models) : ListHost.models(label);
@@ -162,8 +159,6 @@ class _RuntimeHarness {
         settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
       ],
     );
-    // The runtime, local connection, account API, account state, identity and
-    // model providers are all the actual product implementations.
     c.listen(modelListViewProvider, (_, _) {});
     addTearDown(() async {
       c.dispose();
@@ -216,8 +211,6 @@ void main() {
             second.ready();
             expect(h.client.mux.generation!.number, 2);
           }
-          // A close can clear current generation before provider disposal.
-          // Do not await: queued states callbacks must not run before stop/read.
           final closing = closeBeforeStop ? h.client.close() : null;
           if (closeBeforeStop) expect(h.client.mux.generation, isNull);
           h.bridge.reportStopped();

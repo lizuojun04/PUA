@@ -21,7 +21,7 @@ test('idle feed updates data and revision without serializing an unsent patch', 
   const f = setup(t);
   f.emit({ n: 1, nested: { keep: 'k' } }); flush(t);
   const old = f.feed.rev;
-  f.feed.pin(); f.feed.unpin(); // GET view releases its pin without a stream subscriber.
+  f.feed.pin(); f.feed.unpin();
   f.emit({ n: 2, nested: { keep: 'k' } });
   assert.equal(serializations(t, () => flush(t)), 0, 'no receiver requires no patch JSON round-trip');
   assert.notEqual(f.feed.rev, old);
@@ -87,7 +87,7 @@ test('idle null transitions and burst coalescing preserve latest state', t => {
 
 test('idle optimization retains linger cancellation and late callbacks stay stopped', async t => {
   const f = setup(t);
-  await Promise.resolve(); // producer hands its synchronous cancel back through call().
+  await Promise.resolve();
   f.feed.pin(); f.emit({ n: 0 }); flush(t); f.feed.unpin();
   f.emit({ n: 1 }); flush(t);
   t.mock.timers.tick(30000);

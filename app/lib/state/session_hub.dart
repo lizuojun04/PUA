@@ -7,14 +7,11 @@ import 'attachments.dart';
 import 'chat_state.dart';
 import 'hosts_state.dart';
 
-/// A pushed detail route keeps its identity even after another chat opens.
 final agentSessionIdProvider = Provider.autoDispose<String?>((ref) {
   final key = ref.watch(agentChatProvider.select((view) => view.conversationKey));
   return key == null ? null : agentWorkspaceId(ref.watch(activeHostProvider), key);
 });
 
-/// Both transcript adapters already emit ChatItem and TurnTrace. Only the
-/// native history currently supports fetching earlier pages on demand.
 typedef SessionTimeline = ({
   List<ChatItem> items,
   List<TurnTrace> turns,
@@ -45,8 +42,6 @@ final sessionTimelineProvider = Provider.autoDispose.family<SessionTimeline, Str
   );
 });
 
-/// The composer always submits the same draft and receives the same delivery
-/// acknowledgment. A native stop can also return unsent queued prompts.
 class SessionActions {
   SessionActions.native(ChatController chat) : send = chat.send, stop = chat.cancel;
 

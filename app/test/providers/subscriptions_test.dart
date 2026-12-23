@@ -1,7 +1,3 @@
-// ChatGPT / Claude sign-in: the 「订阅」 rows (hidden without the bridge), each
-// step of the sign-in sheet against a fake bridge, polling that stops with
-// the sheet, and the signed-in page's sign-out.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/account_state.dart' show accountBrowserProvider;
 import 'package:dsh_app/state/android_features.dart';
@@ -66,7 +62,6 @@ final _officialCatalog = ModelCatalog(
   failures: const [],
 );
 
-/// A page with one button that opens the sign-in sheet and shows its result.
 class _Opener extends StatefulWidget {
   const _Opener();
 
@@ -108,7 +103,6 @@ Future<void> _pump(WidgetTester tester, Widget home, List<Override> overrides, {
   await settle(tester);
 }
 
-/// Opens the sheet against [bridge]; returns the browser fake.
 Future<FakeBrowser> _openSheet(WidgetTester tester, FakeSubscriptionBackend bridge, {String? os}) async {
   final browser = FakeBrowser();
   await _pump(tester, const _Opener(), [
@@ -142,7 +136,6 @@ void main() {
           FakeProviderBackend(
             profiles: const [
               gateway,
-              // The bridge's own route: shown as the subscription, not again.
               ProviderProfile(route: 'openai-codex', displayName: 'ChatGPT'),
             ],
             credentials: const {'CUSTOM_MYGW_API_KEY': 'k'},
@@ -158,7 +151,6 @@ void main() {
           row.title ?? row.spot?.title(appL10n),
       ];
       expect(titles, [appL10n.viewModelSelect, 'DeepSeek', 'ChatGPT', 'Claude', 'My Gateway', '添加渠道']);
-      // Plain letters, no brand marks: 「G」 and 「C」.
       expect(find.text('G'), findsOneWidget);
       expect(find.text('C'), findsOneWidget);
     });
@@ -410,7 +402,6 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(find.text('复制链接'), findsOneWidget);
 
-      // Closing stops polling and cancels the attempt.
       await tester.tap(find.byTooltip('关闭'));
       await settle(tester);
       expect(bridge.calls, contains('cancel:att-1'));
@@ -608,8 +599,6 @@ void main() {
         expect(bridge.polls, 3);
         expect(find.text('登录没有完成'), findsOneWidget);
 
-        // A local transport failure did not report a terminal Host step.
-        // Cancelling as soon as polling is abandoned is also valid.
         await tester.tap(find.byTooltip('关闭'));
         await settle(tester);
         await Future.wait(bridge.cancellations);
@@ -639,7 +628,6 @@ void main() {
         expect(session.answering, isFalse);
         expect(bridge.polls, 1);
 
-        // Do not advance the existing polling timer before this close.
         session.close();
         session.close();
         await Future.wait(bridge.cancellations);
@@ -847,7 +835,6 @@ class _UnconfirmedRevocationBridge extends FakeSubscriptionBackend {
   }
 }
 
-/// Polls fail [failures] times, then the attempt is done.
 class _FlakyBridge extends FakeSubscriptionBackend {
   _FlakyBridge({required this.failures});
 
@@ -860,7 +847,6 @@ class _FlakyBridge extends FakeSubscriptionBackend {
   }
 }
 
-/// The existing backend seam, with only ordinary transport errors added.
 class _CancellationBridge extends FakeSubscriptionBackend {
   _CancellationBridge({super.steps, this.failPoll = false, this.failAnswer = false});
 

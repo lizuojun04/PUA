@@ -1,24 +1,3 @@
-// 「登录 Codex」: how an external agent's CLI signs in on the Host. The ways it
-// can are rows of one card, as 模型渠道 lists its accounts; the current one
-// has the check. What a way needs next opens under the card: Codex's device
-// code, the field for the code Google shows agy's sign-in in the browser, the
-// command Claude Code or agy runs on the Host, or why it failed.
-//
-// ```
-//   登录 Codex
-//   已用账号登录
-//     登录方式
-//   ╭──────────────────────────────────╮
-//   │ ◯ 用账号登录                     ✓ │
-//   │   已登录                           │
-//   │ ⚿ 用 API Key                    › │
-//   ╰──────────────────────────────────╯
-//   ╭ ⇄ 换个账号 ──────────────────────╮
-//   ╭ ● 在浏览器里登录，然后输入这串代码 ──╮
-//   │        ( ABCD-EFGH ⧉ )           │
-//   ╰─────────── 取消  [打开登录页] ──────╯
-// ```
-
 import 'dart:async';
 
 import '../../state/mobile_runtime.dart';
@@ -56,15 +35,12 @@ import 'agent_api_keys_page.dart';
 import 'agent_providers_page.dart';
 import 'model_channels_page.dart';
 
-/// How new chats with [backend] sign in, in a few words, with its dot: the
-/// API key they run on, the account, or neither. [auth] overrides detection.
 ({String text, StatusTone tone}) agentSignInSummary(
   L10n l10n,
   AgentBackendInfo backend, {
   AgentApiKeys? keys,
   String? auth,
 }) {
-  // A channel the Host routes it through comes before its own sign-in.
   if (backend.activeChannel case final channel?) {
     return (text: l10n.modelChannelsRunsOn(channel.name), tone: StatusTone.ok);
   }
@@ -83,10 +59,8 @@ import 'model_channels_page.dart';
   };
 }
 
-/// Claude, Codex and agy (a Gemini key) can run on an API key instead of their account.
 bool agentTakesKeys(String backend) => backend == 'claude' || backend == 'codex' || backend == 'acp:agy';
 
-/// Where [backend]'s API keys come from, under the rows that lead to them.
 String agentApiKeyHint(L10n l10n, String backend) => switch (backend) {
   'claude' => l10n.agentApiKeyClaudeHint,
   'acp:agy' => l10n.agentApiKeyGeminiHint,
@@ -111,7 +85,6 @@ Future<void> openAgentSignIn(BuildContext context, WidgetRef ref, String backend
 class AgentSignInPage extends ConsumerStatefulWidget {
   const AgentSignInPage({super.key, required this.backendId, this.choose = false});
 
-  /// An agent that signs in to many services (pi) has its own page of them.
   static Route<void> route(String backendId, {bool choose = false}) => MaterialPageRoute<void>(
     builder: (_) => agentSignsInPerService(backendId)
         ? AgentProvidersPage(backendId: backendId, choose: choose)
@@ -120,15 +93,12 @@ class AgentSignInPage extends ConsumerStatefulWidget {
 
   final String backendId;
 
-  /// Opened to start using the agent (from the host sheet): once it can run,
-  /// it becomes the chat's agent and the page closes; 「仍然使用」 does so at once.
   final bool choose;
 
   @override
   ConsumerState<AgentSignInPage> createState() => _AgentSignInPageState();
 }
 
-/// What opens under the card.
 enum _Flow { none, starting, waiting, onHost, signedIn, failed }
 
 class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
@@ -138,26 +108,20 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
   var _checking = true;
   String? _checkError;
 
-  /// The Host's sign-in for this CLI; null when it has none (most ACP agents:
-  /// detection is all there is).
   AgentBackendAuthView? _view;
 
   var _flow = _Flow.none;
 
-  /// The running login: its id cancels it, and polls follow it.
   Future<AgentBackendAuthView>? _login;
   AgentBackendAuthView? _job;
   String? _problem;
   List<String> _tail = const [];
 
-  /// Going back to the account from a key.
   var _busy = false;
   Timer? _timer;
   Timer? _copiedTimer;
   var _copied = false;
 
-  /// agy's sign-in: what the user brings back from the browser, and the
-  /// login whose page has been opened (once each).
   final _code = TextEditingController();
   final _done = FocusNode();
   String? _codeError;
@@ -167,10 +131,9 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
 
   String get _id => widget.backendId;
 
-  /// The command that signs it in on the Host; an older Host has no status for Claude Code.
   String? get _command => switch (_view?.command) {
     final command? when command.isNotEmpty => command,
-    _ => _id == 'claude' ? 'claude login' : null,
+    _ => null,
   };
 
   @override
@@ -200,16 +163,13 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
 
   bool get _running => _flow == _Flow.starting || _flow == _Flow.waiting;
 
-  /// Waiting for the code agy's Google page shows.
   bool get _pasting => _flow == _Flow.waiting && _job?.input == 'code';
 
-  /// A login left running keeps the Host refusing new ones until its code expires.
   Future<void> _release(AgentChannel channel, Future<AgentBackendAuthView>? login) async {
     try {
       final id = (await login)?.loginId;
       if (id != null) await channel.cancelBackendLogin(_id, id);
-    } on DshException {
-      // It had already ended.
+    } on DshException catch (_) {
     } finally {
       await channel.dispose();
     }
@@ -247,14 +207,11 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     }
   }
 
-  /// How the account stands: the Host's answer when it knows, else
-  /// detection's, which while a key is on describes the key's route instead.
   String? _auth(AgentBackendInfo backend, {required bool keyActive}) => switch (_view?.auth) {
     'ok' || 'missing' => _view!.auth,
     _ => keyActive ? null : backend.auth,
   };
 
-  /// Whether the Host's channels go to this agent (DSH's own adapter is not one).
   bool _hasChannels(ModelChannels? all) => all?.targets.any((target) => target.backend == _id) ?? false;
 
   void _changed() {
@@ -296,7 +253,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     } on DshRemoteException catch (error) {
       _failWith(error);
     } on DshException {
-      // A dropped link: the channel reconnects on the next poll, the login goes on meanwhile.
       if (mounted) _timer = Timer(_pollEvery, _poll);
     }
   }
@@ -310,7 +266,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
           _job = job;
           _flow = job.state == 'waiting' ? _Flow.waiting : _Flow.starting;
         });
-        // Google refuses sign-in inside an embedded page: the system browser it is.
         if (_pasting && _opened != job.loginId) {
           _opened = job.loginId;
           _openBrowser();
@@ -321,7 +276,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
       case 'cancelled':
         setState(() => _flow = _Flow.none);
       case _ when job.error == 'auth-output-unsupported':
-        // This Codex prints its device prompt differently: sign in on the Host instead.
         setState(() => _flow = _Flow.onHost);
       case 'timed-out':
         _fail(l10n.agentLoginExpired);
@@ -341,9 +295,7 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     try {
       final id = (await login)?.loginId;
       if (id != null) await _channel!.cancelBackendLogin(_id, id);
-    } on DshException {
-      // It had already ended.
-    }
+    } on DshException catch (_) {}
   }
 
   void _signedIn() {
@@ -372,8 +324,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     _tail = tail;
   });
 
-  /// The account, from a key or not yet signed in: switch to it, then sign it
-  /// in when the Host can tell it is not.
   Future<void> _useAccount({required bool keyActive}) async {
     if (keyActive) {
       setState(() => _busy = true);
@@ -386,9 +336,8 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
           ?.activeChannel
           ?.id;
       try {
-        // Off the channel the Host routes it through, else off its own API key.
         if (channel != null) {
-          await switchAgentChannel(ref, backend: _id, current: channel);
+          await switchAgentChannel(ref, backend: _id);
         } else {
           await _channel!.useApiKey(_id, null);
         }
@@ -417,7 +366,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     }
   }
 
-  /// Codex signs the current account out before the new one is in.
   Future<void> _switchAccount(String label) async {
     final l10n = context.l10n;
     final ok = await showAppDialog<bool>(
@@ -435,7 +383,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
   }
 
   Future<void> _openKeys() async {
-    // A Host with channels for this agent has every route on one page; else its keys.
     final channels = _hasChannels(ref.read(modelChannelsProvider).value);
     await Navigator.of(context).push(channels ? ModelChannelsPage.route(_id) : AgentApiKeysPage.route(_id));
     if (!mounted || !widget.choose) return;
@@ -464,7 +411,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
   }
 
   void _openPage() {
-    // The page asks for the code next: have it ready to paste.
     _copyCode();
     _openBrowser();
   }
@@ -472,23 +418,17 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
   void _openBrowser() =>
       unawaited(launchUrl(Uri.parse(_job!.url!), mode: LaunchMode.externalApplication).catchError((_) => false));
 
-  /// Back from the browser: what was just copied there, when it is the code
-  /// (or agy's callback URL), goes in the field. Never submitted, never read
-  /// otherwise.
   Future<void> _pasteOnReturn() async {
-    // HarmonyOS reads the clipboard only through its own paste button.
     if (!_pasting || _submitting || ref.read(operatingSystemProvider) == 'ohos') return;
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
     final plain = text.isNotEmpty && !text.contains(RegExp(r'\s'));
     final callback = text.contains('antigravity.google/oauth-callback') && text.length < 4096;
-    // Google's codes start 4/; Claude's page shows code#state.
     final code =
         text.length < 512 &&
         (_id == 'claude' ? RegExp(r'^[\w-]{16,}#[\w-]{16,}$').hasMatch(text) : text.startsWith('4/'));
     if (!mounted || !_pasting || _submitting || !plain || !(callback || code) || text == _code.text.trim()) return;
     _code.text = text;
     setState(() => _codeError = null);
-    // 完成 takes focus once this frame has enabled it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _done.requestFocus();
     });
@@ -519,7 +459,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
         _failWith(error);
       }
     } on DshException catch (error) {
-      // The link dropped: the login may have taken the code, which the next poll tells.
       if (!mounted) return;
       setState(() {
         _submitting = false;
@@ -535,7 +474,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     final snapshot = ref.watch(agentBackendsProvider);
     final backend = snapshot.value?.backends.where((b) => b.id == _id).firstOrNull;
     final keysAsync = agentTakesKeys(_id) ? ref.watch(agentApiKeysProvider(_id)) : null;
-    // Kept alive while the page is up: the routes row and [_openKeys] read it.
     ref.watch(modelChannelsProvider);
     final keys = keysAsync?.value;
     final label = backend?.label ?? _id;
@@ -576,8 +514,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     final auth = _auth(backend, keyActive: keyActive);
     final accountOk = auth == 'ok';
     final command = _command;
-    // agy and Claude Code read a pasted code: the App brings it back from the
-    // browser, or (on a Host older than that) only a terminal on the Host will do.
     final paste = view?.method == 'paste-code';
     final terminal = view?.requiresTerminal == true;
     final account = !terminal && (view?.canLogin == true || command != null);
@@ -598,7 +534,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
               : view?.canLogin == true
               ? (paste ? l10n.agentSignInGoogleHint : l10n.agentApiKeyAccountBrowser)
               : l10n.agentSignInRunOnHost(command!),
-          // A check when new chats use it; 「登录」 when it is known to need one.
           trailing: _busy
               ? const AgentRowSpinner()
               : accountOk
@@ -629,13 +564,11 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
           chevron: true,
           onTap: idle ? () => unawaited(_openKeys()) : null,
         ),
-      // Last: the way that needs the Host's own terminal.
       if (paste)
         ListPageRow(
           icon: AppIcons.terminal,
           title: l10n.agentSignInTerminal,
           subtitle: terminal && accountOk ? l10n.agentApiKeyAccountSignedIn : l10n.agentSignInTerminalOnce,
-          // agy on a Gemini key: the key row has the check; with the Google row, that one does.
           trailing: terminal && accountOk && !keyActive ? const SelectedMark() : null,
           chevron: false,
           onTap: terminal || !idle
@@ -645,7 +578,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
                   setState(() => _flow = _Flow.onHost);
                 },
         ),
-      // No sign-in the Host runs: what detection could tell.
       if (!account && !terminal && !agentTakesKeys(_id))
         ListPageRow(
           icon: accountOk ? AppIcons.success : AppIcons.info,
@@ -661,8 +593,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
         ),
     ];
 
-    // Switching signs Codex out first; a pasted-code sign-in keeps the
-    // account it has until the new one is in.
     final switchable = accountOk && (view?.canLogin == true || command != null);
     return [
       ListPageCard(title: l10n.agentSignInMethods, children: methods),
@@ -900,7 +830,6 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
   }
 }
 
-/// A row's quiet spinner, where its check or menu goes while it works.
 class AgentRowSpinner extends StatelessWidget {
   const AgentRowSpinner({super.key});
 
@@ -911,7 +840,6 @@ class AgentRowSpinner extends StatelessWidget {
   );
 }
 
-/// A failed sign-in's last lines from the Host, folded away under 「详细信息」.
 class _TailBlock extends StatefulWidget {
   const _TailBlock({required this.lines});
 
@@ -977,7 +905,6 @@ class _TailBlockState extends State<_TailBlock> {
   }
 }
 
-/// The one-time code, large enough to read across to another screen.
 class AgentCodePill extends StatelessWidget {
   const AgentCodePill({super.key, required this.code, required this.copied, required this.onTap});
 
@@ -1027,7 +954,6 @@ class AgentCodePill extends StatelessWidget {
   }
 }
 
-/// A Host-side command in a copyable mono box.
 class AgentCommandBox extends ConsumerWidget {
   const AgentCommandBox({super.key, required this.command});
 
@@ -1062,7 +988,6 @@ class AgentCommandBox extends ConsumerWidget {
             ),
           ),
         ),
-        // Typed into the terminal for them; Enter is theirs to press.
         FormSmallButton(
           label: context.l10n.terminalRunThere,
           onPressed: () => unawaited(openTerminal(context, ref, command: command)),

@@ -1,5 +1,3 @@
-// Real 0.3 WebServer, Connection, Peer, Cordis disposal and WebSocket transport.
-// Only the local credential verifier and public upgrade middleware wait are controlled.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';

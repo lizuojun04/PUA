@@ -1,7 +1,3 @@
-// Parameter header v1 (docs/design/media-generation.md §4.6): the shared
-// golden set, case by case, both ways — the dsh-media plugin runs the same
-// file. Then what the app writes from its own values.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,7 +9,6 @@ final _golden =
 
 List<Map<String, Object?>> _group(String name) => [for (final c in _golden[name]! as List) c as Map<String, Object?>];
 
-/// What [read] parsed, in the golden's (the plugin parser's) shape.
 Map<String, Object?> _wire(GenerateRead read) => read.header!.wire(read.description!);
 
 String? _formatCode(Map<String, Object?> value) {
@@ -34,11 +29,9 @@ void main() {
         expect(read, isNotNull, reason: 'a generation message');
         expect(read!.error, isNull);
         expect(_wire(read), c['expected']);
-        // Back to text and parsed again: the same values.
         final again = GenerateHeader.formatWire(c['expected']! as Map<String, Object?>);
         if (c['canonical'] != false) expect(again, text);
         expect(_wire(GenerateHeader.read(again)!), c['expected']);
-        // The convenience reader agrees.
         final parsed = GenerateHeader.parse(text)!;
         expect(parsed.header, read.header);
         expect(parsed.description, read.description);
@@ -62,7 +55,6 @@ void main() {
         expect(read, isNotNull, reason: 'recognised as a generation message');
         expect(read!.error, c['code']);
         expect(read.header, isNull);
-        // Never hidden.
         expect(GenerateHeader.parse(c['text']! as String), isNull);
       });
     }

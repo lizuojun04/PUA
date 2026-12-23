@@ -6,11 +6,7 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real public JSONL import, files, SQLite and reopen. No SQL writes or model
-// events create these messages; JSON encodes the embedded NUL as field data.
 void main() {
-  // Stable owner negative-control name. All premises before the first search
-  // assertion hold on the old product; its LIKE query then misses both bodies.
   test('facade literal search finds body and speaker suffixes after NUL', () async {
     final h = await _open();
     final imported = await _import(h, [
@@ -28,7 +24,6 @@ void main() {
     expect(before[1].speaker, 'voice\u0000SpeakerSuffix');
     await h.engine.setHidden(chat, before.first.nodeId, true);
 
-    // The first defect oracle is the public result, not SQL/call instrumentation.
     final bodies = await h.engine.searchChat(chat, 'NEEDLESUFFIX');
     expect(_ids(bodies), [before[2].nodeId, before[0].nodeId]);
     expect(bodies.last.hidden, isTrue);
@@ -60,7 +55,6 @@ void main() {
     final chat = imported.chatId;
     final before = imported.messages;
     expect(before.map((message) => message.text), ['needle', 'Needle\u0000REAL', 'unrelated text']);
-    // Old LIKE treats this pattern as "%needle" and returns the shorter bodies.
     expect(await h.engine.searchChat(chat, 'needle\u0000absent'), isEmpty);
     expect(_ids(await h.engine.searchChat(chat, 'needle\u0000real')), [before[1].nodeId]);
     expect(_ids(await h.engine.searchChat(chat, 'Alias\u0000speakerkey')), [before[2].nodeId]);

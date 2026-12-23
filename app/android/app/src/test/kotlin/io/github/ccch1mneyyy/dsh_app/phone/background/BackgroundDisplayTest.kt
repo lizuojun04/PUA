@@ -74,10 +74,9 @@ class BackgroundDisplayTest {
         @Suppress("UNCHECKED_CAST")
         val io = BackgroundDisplay::class.java.getDeclaredField("resourceIo")
             .apply { isAccessible = true }.get(display) as BackgroundDisplayIo<PrivilegedChannel>
-        io.call { io.startResource(peer, { commit -> commit() }) { true } } // The opened resource's pin.
+        io.call { io.startResource(peer, { commit -> commit() }) { true } }
         val calls = PrivilegedCalls(); val sent = AtomicInteger(); val running = AtomicBoolean(true)
         val pool = Executors.newCachedThreadPool()
-        // Another channel use (e.g. a shared-channel grant) holds the only slot while this input queues.
         fun queued(meanwhile: () -> Unit): Future<String?> {
             val holding = CountDownLatch(1); val release = CountDownLatch(1); val waiting = CountDownLatch(1)
             pool.submit { calls.execute { holding.countDown(); release.await() } }
@@ -93,9 +92,7 @@ class BackgroundDisplayTest {
         }
         try {
             assertEquals("reply", queued {}.get(3, TimeUnit.SECONDS)); assertEquals(1, sent.get())
-            // Paused or stopped after the IO body's own check: nothing is sent, reported as not allowed.
             assertNull(queued { running.set(false) }.get(3, TimeUnit.SECONDS)); running.set(true)
-            // Sealed after the IO body's own check: the resource refuses before any transport write.
             val sealed = assertThrows(ExecutionException::class.java) { queued { display.seal() }.get(3, TimeUnit.SECONDS) }
             assertTrue(sealed.cause is IllegalStateException)
             assertEquals(1, sent.get()); assertEquals("next", calls.execute { "next" })
@@ -133,7 +130,6 @@ class BackgroundDisplayTest {
 
         display.requireObservation(true, null, null)
 
-        // The decoder, not this response guard, replaces successful snapshots.
         assertNotNull(display.target("b7", 1))
     }
 
@@ -207,7 +203,6 @@ class BackgroundDisplayTest {
             assertNotNull(display.target("b1", 1))
             assertNull(display.nativeReference("b1") { true })
         }
-        // An inactive supplied reference cannot fall back to an ordinary resident id.
         setNativeScreens(display, "b1")
         open = false
         assertNotNull(display.target("b1", 1))
@@ -246,7 +241,6 @@ class BackgroundDisplayTest {
         val display = withLastElement()
         val entered = CountDownLatch(1)
         val resume = CountDownLatch(1)
-        // Hold the lookup after it has selected the retained screen, before it reads row 1.
         val original = object : AbstractList<Element>() {
             override val size = 1
             override fun get(index: Int): Element {
@@ -271,7 +265,6 @@ class BackgroundDisplayTest {
         } finally { resume.countDown(); pool.shutdownNow() }
     }
 
-    /** Seed already-published native facts; these cases exercise real lookup/revocation, not Bundle decoding. */
     private fun setNativeScreens(display: BackgroundDisplay, vararg ids: String, packageName: String = "example.opened",
                                  rows: (String) -> List<Element> = { listOf(Element(1, "按钮", "确定", Region.MIDDLE,
                                      packageName = packageName)) }) {
@@ -310,7 +303,6 @@ class BackgroundDisplayTest {
             admitUse = { action -> action(); true },
             channelProvider = { error("a refused key must not reach the privileged channel") },
         )
-        // An app is open on the background screen (set directly: opening one needs the channel).
         BackgroundDisplay::class.java.getDeclaredField("currentTarget").apply {
             isAccessible = true
             set(display, PhoneAppIdentity("example.opened", 10123))

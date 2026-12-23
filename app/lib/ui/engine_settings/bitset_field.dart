@@ -34,7 +34,6 @@ Future<void> showBitsetFieldSheet(
   ),
 );
 
-/// Named flags from the actual schema. Unknown stored bits survive edits.
 class BitsetFieldSheet extends StatefulWidget {
   const BitsetFieldSheet({
     super.key,

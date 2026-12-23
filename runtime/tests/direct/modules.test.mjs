@@ -1,5 +1,3 @@
-// Run with the locked rootfs loader and --test-isolation=none, without preload.
-// The actual production helper is installed once after all test imports.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -104,14 +102,10 @@ test('source changed during the next load step is refused before evaluation', as
     load(url, context, nextLoad) {
       if (url !== pathToFileURL(file).href) return nextLoad(url, context);
       const result = nextLoad(url, context);
-      // A hook after ours can already execute arbitrary JS. This test does not
-      // claim to sandbox it; it verifies a second guard around the load chain.
       fs.appendFileSync(file, '\n// changed');
       return result;
     },
   });
-  // Install the exact helper again so this guard surrounds the controlled
-  // next-load mutation and sees the changed inode metadata before compilation.
   const priorDlopen = process.dlopen;
   const outer = installModules(createPaths(root));
   try {

@@ -2,9 +2,6 @@ import CoreGraphics
 import ImageIO
 import UIKit
 
-/// The exact bundled PNG cells, not a re-created mascot. At most two decoded
-/// sheets are kept; a pack is never fully decoded. All methods are main-thread
-/// confined by IOSPetOverlay (the simulator capture fixture uses them likewise).
 final class PetOverlayFrameRenderer {
   typealias AssetURL = (String) -> URL?
   private let assetURL: AssetURL
@@ -21,8 +18,6 @@ final class PetOverlayFrameRenderer {
       throw PetOverlayPackFailure("overlay_pack_missing")
     }
     let parsed = try PetOverlayPack(data: Data(contentsOf: url), expectedID: packID)
-    // Decode before replacing the old pack, so a malformed/missing first sheet
-    // cannot leave an apparently usable, empty video source.
     let idle = parsed.primary(state: "idle", tier: 0)
     _ = try sheet(pack: parsed, animation: idle)
     pack = parsed
@@ -61,8 +56,6 @@ final class PetOverlayFrameRenderer {
       reach.height * k <= Double(size.height - headerHeight - footerHeight) else {
       throw PetOverlayPackFailure("overlay_render_too_small")
     }
-    // Stable anchor/baseline across animation changes. The reach includes every
-    // state/tier/idle frame, so clouds, notes, shadows and jumps remain visible.
     let originX = (Double(size.width) / 2 - pack.anchorX * k).rounded()
     let belowFoot = max(0, reach.bottom - pack.baseline) * k
     let footY = Double(size.height - margin - footerHeight) - belowFoot
@@ -82,8 +75,6 @@ final class PetOverlayFrameRenderer {
       background.setFill()
       context.fill(CGRect(origin: .zero, size: size))
       let cg = context.cgContext
-      // PetSprite's current painter uses nearest-neighbour for pixelArt,
-      // including the lossless 5x Deepy sheets; no tint, outline or mirroring.
       cg.interpolationQuality = pack.pixelArt ? .none : .medium
       cg.setShouldAntialias(false)
       UIImage(cgImage: cropped).draw(in: destination)

@@ -31,8 +31,6 @@ it.each([
   });
   publish('1.0.0', 'ab'.repeat(32), initialRoutes);
 
-  // Only the DOM members used by the delivered script are supplied. Reset
-  // radio state from the real response markup when it replaces the card.
   let submit!: (event: { preventDefault(): void }) => void;
   let click!: (event: { preventDefault(): void; target: unknown }) => void;
   let markup = '', selected: string | undefined, focused: string | undefined;
@@ -83,9 +81,6 @@ it.each([
     if (replies.length === 1) now += delay;
     return response;
   })();
-  // Keep the browser's clock separate from the server's, including time spent
-  // waiting for the response. No actual wait is needed for these boundaries.
-  // Its wall clock is an hour behind and never moves: only the steady clock counts.
   runInNewContext(PAGE_SCRIPT, { document: { getElementById: (id: string) => elements[id] },
     fetch, location, performance: { now: () => now + offset }, Date: { now: () => start - 3_600_000 } });
 
@@ -96,7 +91,7 @@ it.each([
   expect(selected).toBe(initialRoutes.length > 1 ? 'cn' : undefined);
   expect(focused).toBe(initialRoutes.length > 1 ? 'cn' : 'global');
   const globalRadio = radios.find(radio => radio.value === 'global');
-  if (globalRadio) globalRadio.checked = true; // Choose Global over the country default when a choice exists.
+  if (globalRadio) globalRadio.checked = true;
 
   now = start + 300_000;
   const normalClick = vi.fn();

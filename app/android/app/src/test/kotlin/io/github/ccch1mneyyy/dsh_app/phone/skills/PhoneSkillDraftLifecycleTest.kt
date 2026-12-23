@@ -16,9 +16,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Real session admission, Core receipts, host end, Runs drain and Service ticket creation.
- * Device IO and the task's Dart/model client are simulated; no trace or completion is supplied
- * by the fixture. A ticket is not yet a generated/accepted draft or a visible Flutter card. */
 class PhoneSkillDraftLifecycleTest {
     @Test fun individualOpenTapTypeToolsProduceADraftTicketAfterTheHostTurnEnds() = Fixture().use { f ->
         val model = ScriptedPhoneModel()
@@ -66,9 +63,6 @@ class PhoneSkillDraftLifecycleTest {
                 bridge.step(client, invocation, name, args) { reply.complete(it) }
                 return reply.get(5, TimeUnit.SECONDS).also { assertFalse(it.text, it.isError) }
             }
-            // The current Dart bridge performs apps/openPackage prelaunch, then _runOne sends
-            // one model step per native RUN. Only that client/message boundary is substituted;
-            // the native task bridge, its child admissions and every device action are real.
             assertTrue(step(PhoneToolCatalog.APPS, emptyMap()).text.contains(DeviceFrame.PACKAGE))
             val opened = step("openPackage", mapOf("app" to DeviceFrame.PACKAGE, "background" to false))
             assertEquals(DeviceFrame.PACKAGE, opened.openedPackage)
@@ -128,7 +122,7 @@ class PhoneSkillDraftLifecycleTest {
             override fun backgroundUnavailable() = "No background device in this main-screen task"
             override fun zone() = ZoneId.of("UTC")
             override fun notifyFix(kind: String) = error("Unexpected unavailable device")
-            override fun onTaskStarted(owner: PhoneTasks.Owner) {} // Sessions alone starts the managed scope.
+            override fun onTaskStarted(owner: PhoneTasks.Owner) {}
             override fun recordPlanRun(owner: PhoneTasks.Owner, plan: PhonePlan, result: PhonePlanResult,
                                        traceStart: Int?, traceEnd: Int?) =
                 runs.recordPlan(owner, plan, result, traceStart, traceEnd)
@@ -194,8 +188,6 @@ class PhoneSkillDraftLifecycleTest {
             assertEquals(EXPECTED_ACTIONS, before.steps.map { it.action })
             val args = mapOf("op" to "finish", "runLifecycle" to 1L, "sessionId" to SESSION,
                 "runId" to RUN, "completion" to "completed", "observationComplete" to true, "draft" to true)
-            // Same native finish ordering as PhoneControl.prepareSkillRpc: admit the exact
-            // host end, settle the worker, then drain the run before entering the Store worker.
             val key = service.runKey(args)
             val ending = checkNotNull(sessions.admitSkillEnd(key.session, key.run, "completed") { runs.epoch() == epoch })
             assertEquals(PhoneTaskTrace.key(owner), PhoneTaskTrace.key(checkNotNull(ending.skillScope?.endOwner)))

@@ -1,5 +1,3 @@
-// Frontend observer, imported after the sole product preload and before the real
-// DSH bin. No product method, ticket issuer, or positive shell Worker is replaced.
 import { isMainThread } from 'node:worker_threads';
 if (isMainThread) {
   const assert = (await import('node:assert/strict')).default;
@@ -97,8 +95,6 @@ if (isMainThread) {
       const state = { ctx, label, medium, sessions, writes: [], closed: false }; contexts.add(state);
       ctx.provide('sessions', { list: () => [...sessions.values()], get: id => sessions.get(id) });
       ctx.provide('sessionPersistence', { list: async () => [...sessions.values()].map(session => ({ header: structuredClone(session.header) })) });
-      // Only the storage unit is controlled. DomainFacility validation, write
-      // ordering and WorkspaceRegistry operations are their actual modules.
       ctx.provide('storage', { backend: { get: () => ({ kv: { open: async () => ({
         loadAll: async () => structuredClone(medium), close: async () => {},
         setGlobal: async value => { medium.global = structuredClone(value); state.writes.push('global'); },
@@ -107,8 +103,6 @@ if (isMainThread) {
       }) } }) } });
       state.facility = new DomainFacility(ctx, { backend: 'controlled-storage-unit' });
       ctx.provide('storageDomain', state.facility);
-      // Controlled projection replay invokes the actual definition registered
-      // by WorkingDirectoryService; it is not the production Session registry.
       ctx.provide('sessionProjections', { async register(definition) {
         return { stateOf(session) {
           let value = definition.init(session.header);
@@ -134,8 +128,6 @@ if (isMainThread) {
     };
     const shellAfterEnsure = async (state, agent, script, expected) => {
       const cwd = await state.ctx.workingDirectory.ensure(agent);
-      // The only request token is produced by the public product factory.
-      // No native issue/consume call or alternate positive Worker exists here.
       const argv = state.ctx.subprocess.prepare(['bash', '-c', script],
         { mode: 'read-only', workspaceRoot: agent.session.header.cwd });
       const child = state.ctx.subprocess.spawn({ argv, cwd, env: {}, graceMs: 200,
@@ -178,8 +170,6 @@ if (isMainThread) {
 
     logicalContext = await makeContext('logical');
     await check('logical-registry-default-create-status-without-host-directory', async () => {
-      // Probe real create first in a separate empty registry. On the old host-
-      // realpath implementation it rejects before default can attempt mkdir.
       const probe = await makeContext('logical-create-probe');
       const directlyCreated = await probe.ctx.workspaceRegistry.create(logicalRoot, '933 logical create probe');
       assert.equal(directlyCreated.path, logicalRoot); assert.equal(await directlyCreated.status(), 'ok');

@@ -1,8 +1,3 @@
-// A dependency slice of the integrity-verified locked source. This runs the
-// byte-for-byte LlmRuntime/adapter classes, serializer, SSE parser,
-// translator, timeout and value helpers. Only Cordis service/decorator setup,
-// the unrelated recall gate and the credential/network seams are replaced.
-// It is NOT a full engine boot; companion-auxiliary-integration tests own that.
 import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -39,11 +34,7 @@ export async function loadAuxiliarySource(root, fetch) {
     Remote() {}, __esDecorate() {}, __runInitializers() {},
     ReasoningEffortId: value => value, ProviderRequestId: value => value, ToolCallId: value => value,
     LlmAdapter: class {},
-    // This slice accepts no attachments; its transport failures are ordinary
-    // Error objects, never the attachment package's error class.
     isAttachmentError: () => false,
-    // No AgentLoop/sessionId exists in this entry point. The separate full
-    // engine fixture verifies composition with the real existing recall gate.
     dshGoRecall: { async beforeFetch() {}, guardFetch() {}, chatUsage() {}, chatObserve() {} },
   };
   const source = [
@@ -60,8 +51,6 @@ export async function loadAuxiliarySource(root, fetch) {
 }
 
 async function evaluate(source, globals) {
-  // Preserve module syntax (the untouched class has an unused import.meta in
-  // provider discovery) without rewriting any runtime method under test.
   const key = `companion-auxiliary-source-${randomUUID()}`;
   globalThis[Symbol.for(key)] = globals;
   try {
@@ -86,8 +75,6 @@ export async function piAiSourceFixture(root, engine, options = {}) {
     ['anthropic-messages', anthropic],
   ]) assert.equal(createHash('sha256').update(value).digest('hex'),
     legacyPiAiSourcePins[`${name}.js`]);
-  // The owner supplies this complete pinned package and its normal dependencies.
-  // Import the real Models/catalog/protocol chain, never a synthetic streamSimple.
   const [timeouts, catalog, completionApi, responseApi, anthropicApi, overflow] = await Promise.all([
     import(pathToFileURL(join(root, 'dsh-timeout/lib/index.js')).href),
     import(pathToFileURL(join(upstream, 'dist/providers/all.js')).href),
@@ -129,8 +116,6 @@ export async function piAiSourceFixture(root, engine, options = {}) {
     const streamSimple = actual.streamSimple;
     actual.streamSimple = (model, context, requestOptions) => {
       calls.push({ model, context, options: requestOptions });
-      // Only the final network seam is supplied for ordinary text. Preserve the
-      // production private fetch wrapper for images; this spy is no send proof.
       return streamSimple(model, context, { ...requestOptions, fetch: requestOptions.fetch ?? fetch });
     };
   };
@@ -226,7 +211,6 @@ export async function sourceFixture(root, options = {}) {
       if (options.authError) throw new engine.LlmError('Synthetic missing credential', 'MISSING_CREDENTIAL');
       return { headers: { authorization: 'synthetic-test-only' } };
     },
-    // Auxiliary transport must not run optional Session extension plugins.
     prepareExtensions() { throw new Error('Auxiliary request entered extension plugins'); },
     resolveUserId: () => 'synthetic-user',
   });

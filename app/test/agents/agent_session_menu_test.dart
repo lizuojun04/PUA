@@ -3,7 +3,6 @@ import 'package:flutter/gestures.dart';
 import 'package:dsh_app/ui/chat/widgets/message_selection.dart';
 import 'package:dsh_app/state/agent_branch.dart';
 import 'package:dsh_app/ui/chat/agent_chat_list.dart';
-import 'package:dsh_app/ui/hive/second_look_sheet.dart';
 import 'package:dsh_app/ui/shell/drawer/agent_session_list.dart';
 import 'package:dsh_app/ui/shell/drawer/agent_session_menu.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -60,7 +59,7 @@ void main() {
     expect(picked, SessionAction.fork);
   });
 
-  testWidgets('each message forks and an earlier reply can be independently reviewed', (tester) async {
+  testWidgets('each message forks', (tester) async {
     debugDesktop = true;
     addTearDown(() => debugDesktop = false);
     final items = <ChatItem>[
@@ -78,7 +77,6 @@ void main() {
             running: false,
             scrollable: false,
             onFork: (i) => picked = i,
-            onSecondLook: (i) => picked = i,
           ),
         ),
       ),
@@ -103,40 +101,5 @@ void main() {
     await tester.tap(find.text('从这里 Fork'));
     await tester.pumpAndSettle();
     expect(picked, items[1]);
-    picked = null;
-    await menu();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('叫别的 Agent 看看'));
-    await tester.pumpAndSettle();
-    expect(picked, items[1]);
-  });
-
-  testWidgets('review picker returns selected agent ids and optional focus', (tester) async {
-    ReviewSelection? review;
-    await tester.pumpWidget(
-      testApp(
-        Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () async {
-                review = await chooseReviewers(context, 'one');
-              },
-              child: const Text('review'),
-            ),
-          ),
-        ),
-        overrides: [
-          secondLookProvider('one').overrideWithValue(const [(id: 'two', name: 'Two'), (id: 'three', name: 'Three')]),
-        ],
-      ),
-    );
-    await tester.tap(find.text('review'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Three'));
-    await tester.enterText(find.byType(TextField), 'scope');
-    await tester.tap(find.text('请它看看'));
-    await tester.pumpAndSettle();
-    expect(review?.targets, ['two', 'three']);
-    expect(review?.focus, 'scope');
   });
 }

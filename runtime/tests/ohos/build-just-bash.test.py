@@ -67,8 +67,6 @@ def main():
         root = Path(directory)
         package = root / "input"
         package.mkdir()
-        # Original dependencies stay read-only. Mutations below replace clone
-        # entries with new inodes; never write through these initial hardlinks.
         for name in ("package.json", "LICENSE"):
             os.link(source / name, package / name)
         shutil.copytree(source / "dist/bundle", package / "dist/bundle", copy_function=os.link)
@@ -79,7 +77,6 @@ def main():
         def fresh():
             result = builder.build(package, output, config)
             assert result["status"] == "built"
-            # The kept bundle files plus the private package.json, LICENSE and PROVENANCE.
             assert result["files"] == len(pins["bundleFiles"]) - len(pins["omitFromPrivateEsm"]) + 3
             for name, expected in pins["changedAfter"].items():
                 assert sha((output / name).read_bytes()) == expected

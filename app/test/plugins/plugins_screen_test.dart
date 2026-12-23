@@ -82,7 +82,7 @@ void main() {
     await tester.tap(find.text('允许构建脚本并重试'));
     await tester.pumpAndSettle();
 
-    tester.view.physicalSize = const Size(1440, 720); // 720 × 360 logical, still at 2×.
+    tester.view.physicalSize = const Size(1440, 720);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final body = find.descendant(of: find.byType(AlertDialog), matching: find.byType(SingleChildScrollView));
@@ -491,7 +491,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('更新「Approval Gate」？'), findsOneWidget);
         expect(find.textContaining('会先卸载 0.3.0，再装 0.4.0'), findsOneWidget);
-        // The dialog's button (the row's 更新 capsule sits under it).
         await tester.tap(find.widgetWithText(FilledButton, '更新').last);
         await tester.pumpAndSettle();
         final order = [
@@ -499,8 +498,6 @@ void main() {
             if (e != 'pluginManager/listBundles') e,
         ];
         expect(order, ['pluginManager/removeBundle', 'pluginManager/installBundle']);
-        // The Host answered `applied`, but the running engine keeps the old
-        // code until it restarts: the restart offer appears, nothing restarts.
         expect(find.text('已安装「Approval Gate」'), findsNothing);
         if (remote) {
           expect(find.text('已安装「Approval Gate」，重启电脑上的 DSH 后生效'), findsOneWidget);

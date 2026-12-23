@@ -1,15 +1,3 @@
-// The chat header's schedule clock (official `dsh-client-ui-schedule`: an
-// icon-only clock in the session header while the open session has active
-// reminders; one task opens its detail, more open a list).
-//
-// Here the clock is a round key inside the title pill, concentric with its
-// trailing end, so the header keeps its four mirrored pieces. It reads the
-// conversation itself ([headerSchedulesProvider]); the header only places it
-// where the pill's own right padding would be. Tapping opens a compact sheet:
-// the task's name, rule and next runs, 「立即运行」 and 「管理」 (the native
-// detail page). The Host has no pause: the official README states the page
-// offers neither pause nor run-now, and the record has no paused state.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -34,12 +22,9 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'header_schedule_format.dart';
 
-/// Rebuilds the moment a time on screen would read differently (a distance
-/// drops a unit, a day turns over).
 mixin _Retick<T extends StatefulWidget> on State<T> {
   Timer? _retick;
 
-  /// From `build`: rebuild once more after [wait].
   void retickIn(Duration wait) {
     _retick?.cancel();
     _retick = Timer(wait, () {
@@ -59,41 +44,19 @@ mixin _Retick<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// The title pill's trailing end: a clock key while the conversation has
-/// automation tasks, else the pill's own [padding].
-///
-/// ```
-/// ( 修复登录重复提交      )        ( 修复登录重复提交  (◷) )
-/// ( ● 本机                )   →    ( ● 本机               )
-///                       ↑ 16                    ↑ gap  ↑ inset
-/// ```
-///
-/// The key is a [size] circle with the same [insetFor] gap above, below and
-/// to the right, so it sits concentric with the pill's round end at any text
-/// size; its touch area is the pill's whole height from [gap] on. When the
-/// bar is too tight to keep the title's floor beside it, the header leaves
-/// it out (unpainted, untouchable, not read out) rather than shorten the
-/// title further; the tasks stay one tap away on 自动化任务.
 class HeaderScheduleCap extends ConsumerStatefulWidget {
   const HeaderScheduleCap({super.key, required this.pillHeight});
 
-  /// The title pill's height ([ChatHeader.pillHeightOf]).
   final double pillHeight;
 
-  /// The key's diameter.
   static const size = 36.0;
 
-  /// Between the title and status lines and the key.
   static const gap = 8.0;
 
-  /// The pill's own side padding, which the cap stands in for.
   static const padding = 16.0;
 
-  /// Above, below and to the right of the key: concentric with the pill's
-  /// end.
   static double insetFor(double pillHeight) => math.max(0.0, (pillHeight - size) / 2);
 
-  /// How much wider the pill is with the key than with its plain padding.
   static double extraFor(double pillHeight) => gap + size + insetFor(pillHeight) - padding;
 
   @override
@@ -119,7 +82,6 @@ class _HeaderScheduleCapState extends ConsumerState<HeaderScheduleCap> with _Ret
       child = const SizedBox(key: ValueKey('plain'), width: HeaderScheduleCap.padding);
     } else {
       final now = ref.watch(scheduleClockProvider)();
-      // The read-out says 「今天 / 明天」: refresh it at midnight.
       retickIn(untilNextDay(now));
       child = _key(context, schedules, now);
     }
@@ -136,7 +98,6 @@ class _HeaderScheduleCapState extends ConsumerState<HeaderScheduleCap> with _Ret
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
     final inset = HeaderScheduleCap.insetFor(widget.pillHeight);
-    // The quiet well of the sheet's round keys; deeper while pressed.
     final alpha = switch ((dark, _pressed)) {
       (false, false) => 0.06,
       (false, true) => 0.12,
@@ -184,10 +145,6 @@ class _HeaderScheduleCapState extends ConsumerState<HeaderScheduleCap> with _Ret
   }
 }
 
-/// Opens [sessionId]'s automation tasks: a single task on its own page (the
-/// official clock opens that task's detail directly), more as a list.
-/// 「管理」 closes the sheet and pushes the task's detail page where
-/// [context] lives.
 Future<void> showHeaderSchedules(BuildContext context, {required String sessionId, required List<ScheduleTask> tasks}) {
   final navigator = Navigator.of(context);
   return showAppSheet<void>(
@@ -202,16 +159,13 @@ Future<void> showHeaderSchedules(BuildContext context, {required String sessionI
   );
 }
 
-/// The header clock's sheet: [single]'s page, or the conversation's tasks.
 class HeaderScheduleSheet extends StatelessWidget {
   const HeaderScheduleSheet({super.key, required this.sessionId, required this.onManage, this.single});
 
   final String sessionId;
 
-  /// Opens straight on this task's page.
   final ScheduleTask? single;
 
-  /// After the sheet closes: show the task's detail page.
   final ValueChanged<ScheduleTask> onManage;
 
   @override
@@ -226,8 +180,6 @@ class HeaderScheduleSheet extends StatelessWidget {
   );
 }
 
-/// 「没能刷新 · 重试」 under the tasks while the latest read failed (the last
-/// ones read stay on screen).
 class _RefreshFailed extends ConsumerWidget {
   const _RefreshFailed({required this.sessionId});
 
@@ -247,7 +199,6 @@ class _RefreshFailed extends ConsumerWidget {
   );
 }
 
-/// The conversation's tasks, soonest first; a row opens its page.
 class ScheduleTaskSheetList extends ConsumerStatefulWidget {
   const ScheduleTaskSheetList({super.key, required this.sessionId, required this.onManage});
 
@@ -325,30 +276,14 @@ class _ScheduleTaskSheetListState extends ConsumerState<ScheduleTaskSheetList> w
   }
 }
 
-/// One task: its rule, its next runs on this phone's clock (the first with
-/// how far off it is), 「立即运行」 and 「管理」.
-///
-/// ```
-///   日报提醒                         (×)
-///   每天 21:30
-///     接下来
-///   ┌────────────────────────────────┐
-///   │ 今天 21:30            6 小时后 │
-///   │ 明天 21:30                     │
-///   │ 周一 21:30                     │
-///   └────────────────────────────────┘
-///   [  立即运行  ]  [     管理     ]
-/// ```
 class ScheduleTaskSheetPage extends ConsumerStatefulWidget {
   const ScheduleTaskSheetPage({super.key, required this.sessionId, required this.initial, required this.onManage});
 
   final String sessionId;
 
-  /// The task as last seen; the live copy replaces it while it is listed.
   final ScheduleTask initial;
   final ValueChanged<ScheduleTask> onManage;
 
-  /// The actions' height.
   static const actionHeight = 48.0;
 
   @override
@@ -374,7 +309,6 @@ class _ScheduleTaskSheetPageState extends ConsumerState<ScheduleTaskSheetPage> w
       await runScheduleNow(client, _task, timeZone: ref.read(deviceTimeZoneProvider).value);
       if (!mounted) return;
       Feel.tick();
-      // The instruction lands in this conversation, right under the sheet.
       Navigator.of(context).pop();
     } on Object catch (error) {
       if (!mounted) return;
@@ -401,7 +335,6 @@ class _ScheduleTaskSheetPageState extends ConsumerState<ScheduleTaskSheetPage> w
     final listed = read.value;
     final live = listed?.where((t) => t.id == _task.id).firstOrNull;
     if (live != null) _task = live;
-    // Read and no longer listed: delivered (a one-shot) or deleted.
     final ended = listed != null && live == null;
     final task = _task;
     final now = ref.watch(scheduleClockProvider)();
@@ -445,8 +378,6 @@ class _ScheduleTaskSheetPageState extends ConsumerState<ScheduleTaskSheetPage> w
                   )
                 else ...[
                   SheetSectionLabel(l10n.viewScheduleUpcoming),
-                  // The next run says how far off it is; the ones after it
-                  // already read as 「明天」「周一」.
                   SheetGroup(
                     children: [
                       for (final (i, at) in runs.indexed)

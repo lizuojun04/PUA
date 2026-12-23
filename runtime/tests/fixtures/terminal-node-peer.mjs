@@ -1,4 +1,3 @@
-// Real child process for the public SubprocessTerminalHandle contract.
 let signals = 0;
 let phase = 'idle';
 let pending = '';

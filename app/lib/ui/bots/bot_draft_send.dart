@@ -1,5 +1,3 @@
-// A failed send may restore the editor only while it still belongs to the
-// same connection and conversation. Drafts are not moved between targets.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,8 +27,6 @@ Future<void> sendBotDraft(
       (botId == null || (status.team?.bot(botId) != null && status.team?.bot(botId)?.sessionId == part)) &&
       (roomId == null || status.team?.room(roomId) != null);
   var retired = false;
-  // Retirement is permanent even if the same part or entity reappears before
-  // the pending request completes, including changes between rendered frames.
   final subscription = ref.listenManual<DsBotStatus>(dsBotProvider, (_, status) {
     if (!sameTarget(status)) retired = true;
   });
@@ -38,8 +34,6 @@ Future<void> sendBotDraft(
     final draft = ref.read(botDraftQuoteProvider((host: origin.host, botId: botId, roomId: roomId)).notifier);
     final sent = draft.take();
     var block = withQuote(sent.quote ?? '', '');
-    // The group router scans even blockquotes for @mentions. Escape them after
-    // formatting so invisible word joiners don't spend the quote's length budget.
     if (roomId != null) block = block.replaceAll(RegExp(r'@(?!\u2060)'), '@\u2060');
     input.clear();
     final ok = await send(block.isEmpty ? text : '$block\n\n$text');

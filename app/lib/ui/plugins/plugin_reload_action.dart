@@ -12,7 +12,6 @@ import '../common/brief_notice.dart';
 import '../common/list_page_row.dart';
 import '../theme/app_icons.dart';
 
-/// A local development shortcut, with the full restart made explicit.
 class PluginReloadAction extends ConsumerWidget {
   const PluginReloadAction({super.key, required this.bundle});
 

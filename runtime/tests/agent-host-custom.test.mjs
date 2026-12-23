@@ -1,6 +1,3 @@
-// Custom ACP registration is durable host configuration, not a live process.
-// Failed writes must leave it unchanged; removing it must not close a session.
-//   node --test runtime/tests/agent-host-custom.test.mjs
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -131,7 +128,6 @@ for (const [name, Hub] of [['host', AgentHub], ['bridge', BridgeAgentHub]]) {
       await assert.rejects(hub.addCustomAgent(spec('New agent')), { code: 'custom-agents-invalid' });
       assert.equal(readFileSync(path, 'utf8'), original);
     }
-    // A rejected file is not cached: fixing it takes effect on the next read.
     writeFileSync(path, `${JSON.stringify([stored])}\n`);
     assert.deepEqual(await hub.customAgents(), [{ id: 'acp:custom-persisted', ...spec('Saved agent') }]);
   });

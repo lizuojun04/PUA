@@ -1,11 +1,7 @@
-// What the person chose about the desktop window's columns, kept across launches: how wide
-// the sidebar is and whether it is folded, and which part of the app is in front.
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The four places the sidebar leads to, in the order of Ctrl+1…4.
 enum DesktopSection { chat, hive, devices, agents }
 
 @immutable
@@ -66,11 +62,9 @@ class DesktopLayoutController extends Notifier<DesktopLayout> {
         loaded: true,
       );
     } catch (_) {
-      // No preferences backend: the defaults, for this run.
     }
   }
 
-  /// While dragging; [keep] once the hand lets go.
   void resize(double width) =>
       state = state.copyWith(sidebarWidth: width.clamp(DesktopLayout.minWidth, DesktopLayout.maxWidth));
 
@@ -109,7 +103,6 @@ class DesktopSectionController extends Notifier<DesktopSection> {
 
 final desktopSectionProvider = NotifierProvider<DesktopSectionController, DesktopSection>(DesktopSectionController.new);
 
-/// The first run is over (or was skipped) on this computer.
 class DesktopFirstRunController extends Notifier<bool?> {
   static const key = 'desktop_first_run_done';
 
@@ -136,5 +129,4 @@ class DesktopFirstRunController extends Notifier<bool?> {
   }
 }
 
-/// Null until read.
 final desktopFirstRunDoneProvider = NotifierProvider<DesktopFirstRunController, bool?>(DesktopFirstRunController.new);

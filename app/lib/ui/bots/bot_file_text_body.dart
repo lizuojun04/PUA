@@ -6,7 +6,6 @@ import '../chat/render/markdown_body.dart';
 import '../theme/theme.dart';
 import 'bot_text_count.dart';
 
-/// The Host may return only a prefix; never infer completeness from its length.
 class BotFileTextBody extends StatelessWidget {
   const BotFileTextBody({super.key, required this.value});
   final DsBotFileText value;

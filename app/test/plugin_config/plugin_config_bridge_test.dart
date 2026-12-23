@@ -1,13 +1,3 @@
-// The plugin configuration on the pua bridge's routes (PLUGIN-CONFIG-
-// CONTRACT R1), against a fake Host over real HTTP: the capability probe and
-// its fallback, entries read one at a time, the opaque revision sent back,
-// held edits in one write, and every refusal with its rollback path —
-// 400 invalid-operation, 404 entry-unavailable, 409 conflict / overridden /
-// apply-failed, 422 invalid-config, 503 host-unavailable, 500
-// recovery-failed, a dropped connection — then bound and bare secrets, and
-// the scope: DSH's own entries, listed and configurable on the Host, are
-// never read or written from here.
-
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'plugin_config_memory.dart';
 import 'package:dsh_app/state/plugin_config/plugin_config_state.dart';
@@ -63,8 +53,6 @@ Future<_Rig> _rig({
   return (host: host, c: c, controller: c.read(pluginConfigProvider.notifier));
 }
 
-/// Waits for [done]: a state reached over real HTTP, never a fixed number of
-/// event-loop turns, which a loaded machine outruns.
 Future<void> _until(bool Function() done, {String what = 'the condition'}) async {
   for (var i = 0; i < 500; i++) {
     if (done()) return;
@@ -74,8 +62,6 @@ Future<void> _until(bool Function() done, {String what = 'the condition'}) async
   fail('timed out waiting for $what');
 }
 
-/// The plugin list is in and confirmed, so the state knows which entries are
-/// plugins.
 Future<void> _scoped(ProviderContainer c) async {
   await c.read(installedPluginsProvider.future);
   await _until(() => c.read(pluginConfigProvider).value?.scope.confirmed ?? false, what: 'a confirmed plugin list');
@@ -83,14 +69,11 @@ Future<void> _scoped(ProviderContainer c) async {
 
 PluginConfigApi _api(_Rig rig) => rig.c.read(pluginConfigApiProvider)!;
 
-/// A failed save re-reads the Host in the background: wait until the form
-/// has the Host's revision (or the entry is gone).
 Future<void> _reread(_Rig rig) => _until(() {
   final entry = rig.host.entries[_ns];
   return entry == null || _state(rig).forms[_ns]?.revision == 'r${entry.revision}';
 }, what: 'the re-read after the failure');
 
-/// Every request that named [entryId]'s own route.
 List<(String, String, Object?)> _touched(_Rig rig, String entryId) => [
   for (final r in rig.host.requests)
     if (r.$2 == dshGoPluginConfigEntryPath(entryId)) r,
@@ -116,7 +99,6 @@ void main() {
       expect(state[_ns], isNull, reason: 'DSH 0.2.1 lists no ordinary-only plugin');
       expect((rig.c.read(pluginConfigApiProvider)! as BridgePluginConfigApi).supported, isFalse);
       expect(rig.host.requests.where((r) => r.$2 == '/api/settings/describe'), isNotEmpty);
-      // Asked once; a refresh does not knock again.
       final asked = rig.host.requests.where((r) => r.$2 == dshGoPluginConfigPath).length;
       await rig.controller.refresh();
       expect(rig.host.requests.where((r) => r.$2 == dshGoPluginConfigPath).length, asked);
@@ -216,8 +198,6 @@ void main() {
     });
 
     test('500 recovery-failed and the plugin did not come back (R3): the form goes, nothing to put back', () async {
-      // The case above is the fake's kindest one; on R3 the entry can turn
-      // failed with its detail answering 404, as a review run against rc4 saw.
       final rig = await _rig();
       await _open(rig);
       await rig.controller.set(_threads, 4);
@@ -301,7 +281,6 @@ void main() {
       expect(await rig.controller.save(_ns), isFalse);
       expect(_failure(rig).kind, PluginConfigFailureKind.unknown);
       expect(_failure(rig).message, '连接中断，已重新读取');
-      // The write reached the Host (and landed) before its answer was lost.
       await _until(() => rig.host.writes().length == 1, what: 'the write at the Host');
       expect(await rig.controller.retry(_ns), isTrue);
       expect(rig.host.writes(), hasLength(1), reason: 'the unset/array ops are not replayed blindly');
@@ -316,7 +295,6 @@ void main() {
       rig.host.next = BridgeOutcome.lostBeforeWrite;
       await rig.controller.save(_ns);
       expect(_failure(rig).kind, PluginConfigFailureKind.unknown);
-      // The write reached the Host, which refuses it after the client gave up.
       await _until(() => rig.host.writes().length == 1, what: 'the write at the Host');
       expect(await rig.controller.retry(_ns), isTrue);
       expect(rig.host.writes(), hasLength(2));
@@ -381,7 +359,6 @@ void main() {
       await rig.controller.refresh();
       await _open(rig);
       final api = _api(rig);
-      // Straight to the Host interface, as a page or a bug might.
       await expectLater(
         api.apply('webserver', const [
           SettingsOp.set(['host'], '0.0.0.0'),
@@ -389,7 +366,6 @@ void main() {
         throwsA(isA<PluginConfigFailure>().having((f) => f.kind, 'kind', PluginConfigFailureKind.rejected)),
       );
       await expectLater(api.read('webserver'), throwsA(isA<PluginConfigFailure>()));
-      // And through the controller.
       const host = FieldRef('webserver', ['host']);
       expect(await rig.controller.set(host, '0.0.0.0'), isFalse);
       expect(await rig.controller.save('webserver'), isFalse);
@@ -397,14 +373,12 @@ void main() {
       expect(_touched(rig, 'webserver'), isEmpty);
       expect(rig.host.writes(), isEmpty);
       expect(rig.host.entries['webserver']!.user, isEmpty);
-      // The plugin next to it still writes.
       expect(await rig.controller.set(_language, 'zh'), isTrue);
       expect(rig.host.writes(), hasLength(1));
     });
 
     test('the package the Host names must be the bundle row\'s', () async {
       final rig = await _rig();
-      // A core entry under a plugin row's id: the id alone does not make it one.
       rig.host.entries[_ns] = BridgeEntry(_ns, webserverEntry().schema, package: '@deepseek-ai/dsh-host-webserver');
       await rig.controller.refresh();
       expect(_state(rig).isPlugin(_ns), isFalse);

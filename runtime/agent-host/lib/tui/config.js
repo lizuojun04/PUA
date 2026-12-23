@@ -69,7 +69,6 @@ export async function saveLayout(name) {
     const [window, id, geometry] = line.split(' ');
     const state = read(paneFile(id));
     if (!state.target) continue;
-    // A command typed at a prompt is a child of the pane's shell.
     try {
       process.kill(state.pid, 0);
     } catch {

@@ -1,7 +1,3 @@
-// A tour of the main screens, for looking at them on the iOS Simulator: real fonts, real blur, real
-// safe areas, the fluid tier on. tooling/ios/ui-tour.mjs takes a screenshot at each stop and records
-// the whole run. Not a test: `flutter build ios --simulator --debug -t test/ios_tour/tour_main.dart`.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -35,17 +31,13 @@ import '../shell/golden_harness.dart';
 
 const _settle = Duration(milliseconds: 1400);
 
-/// Everything goes through this file, which the driver reads from the app's container.
 final _log = File('${Directory.systemTemp.path}/dsh-ui-tour.log');
 var _shots = 0;
 
 void _say(String line) => _log.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
 
-/// The second pass, for the video: real time, no stops for screenshots.
 final _recording = File('${Directory.systemTemp.path}/dsh-ui-tour-mode').readAsStringSync().trim() == 'video';
 
-/// Asks the driver for a screenshot and waits until it has it. One can take a good while on a CI
-/// machine, and going on without it would put the next screen under this name.
 Future<void> _shot(String name) async {
   if (_recording) return;
   final number = ++_shots;
@@ -119,7 +111,6 @@ Future<void> _push(BuildContext context, String suffix) async {
   await Future<void>.delayed(_settle);
 }
 
-/// Takes a screenshot of a transition partway through, with time slowed enough to catch it.
 Future<void> _slowly(VoidCallback start, String name) async {
   if (_recording) {
     start();
@@ -163,7 +154,6 @@ final _stops = <_Stop>[
   _Stop('remote', () => const RemoteScreen()),
 ];
 
-/// Behind the drawer, so its glass has something to blur.
 class _Backdrop extends StatelessWidget {
   const _Backdrop();
 

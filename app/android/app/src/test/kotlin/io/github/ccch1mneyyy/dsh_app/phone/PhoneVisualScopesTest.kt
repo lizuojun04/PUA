@@ -13,7 +13,7 @@ class PhoneVisualScopesTest {
         tasks.syncVisualScope(owner, PhoneScreen.BACKGROUND, a)
         assertTrue(tasks.confirmVisualIfCurrent(owner, a)); assertTrue(tasks.hasVisualGrant(owner, a))
         tasks.syncVisualScope(owner, PhoneScreen.BACKGROUND, b)
-        assertFalse(tasks.confirmVisualIfCurrent(owner, a)) // Late A card cannot rebuild its revoked slot.
+        assertFalse(tasks.confirmVisualIfCurrent(owner, a))
         tasks.syncVisualScope(owner, PhoneScreen.BACKGROUND, a)
         assertFalse(tasks.hasVisualGrant(owner, a))
         assertTrue(tasks.confirmVisualIfCurrent(owner, a))

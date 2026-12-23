@@ -75,7 +75,6 @@ internal class SelfUpdateShizuku private constructor(
     }
 
     companion object {
-        // A wedged SDK Binder call occupies at most one daemon thread, never the main thread.
         private val sdk = ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(4),
             { task -> Thread(task, "dsh-update-shizuku-sdk").apply { isDaemon = true } }).apply { allowCoreThreadTimeOut(true) }
         private const val REQUEST_CODE = 4612
@@ -147,7 +146,6 @@ internal class SelfUpdateShizuku private constructor(
             } finally {
                 if (result == null) {
                     valid.set(false)
-                    // Never destroy an older service which may still be committing an earlier request.
                     detach(args, listener, false)
                 }
             }

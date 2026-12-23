@@ -12,7 +12,6 @@ const fail = (code, message, cause) => Object.assign(new Error(message, { cause 
 const corrupt = (message, cause) => fail('ERR_OHOS_LIFECYCLE_CORRUPT', message, cause);
 const same = (a, b) => a.dev === b.dev && a.ino === b.ino;
 
-/** Copy only lossless JSON data; never invoke a getter while recording a result. */
 export function snapshot(value) {
   const ancestors = new Set();
   function copy(input) {
@@ -67,11 +66,6 @@ function decode(bytes) {
   return { records, corruption: records.length ? null : { offset: 0, reason: 'missing-header' } };
 }
 
-/**
- * One main-engine append journal, protected by a real flock on a fixed inode.
- * No truncation, implicit repair, compaction or filename-prefix cleanup occurs.
- * fs/onStage are explicit fault-test seams, never supplied by a tool or HTTP.
- */
 export async function openBoundaryJournal({ directory, lockExclusive, fs = nodeFs, onStage = () => {} }) {
   if (!isMainThread) throw fail('ERR_OHOS_LIFECYCLE_MAIN_THREAD', 'Boundary journal belongs to the main engine');
   if (typeof directory !== 'string' || !isAbsolute(directory) || resolve(directory) !== directory

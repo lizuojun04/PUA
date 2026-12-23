@@ -8,7 +8,6 @@ typedef PhoneOperatorTaskKey = ({MuxGeneration generation, String sessionId, Str
 typedef PhoneOperatorStepProgress = ({int ordinal, String action, PhoneOperatorOutcome? outcome});
 typedef PhoneOperatorProgressEvent = ({PhoneOperatorTaskKey task, PhoneOperatorStepProgress? step});
 
-/// Active steps from the local engine. Consumers can take a snapshot when opening an already running card.
 class PhoneOperatorProgress {
   PhoneOperatorProgress(this.generation);
   final MuxGeneration generation;
@@ -19,7 +18,6 @@ class PhoneOperatorProgress {
   Map<PhoneOperatorTaskKey, PhoneOperatorStepProgress> get active => Map.unmodifiable(_active);
   Stream<PhoneOperatorProgressEvent> get events => _events.stream;
 
-  /// Each admitted invocation gets its own updater. A null update releases only that invocation.
   void Function(PhoneOperatorStepProgress?)? bind(String sessionId, Object? runId, Object? callId, int taskId) {
     if (_events.isClosed ||
         taskId <= 0 ||

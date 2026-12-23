@@ -1,5 +1,3 @@
-//! Private pairing input shared by CoreDevice and XCTest. Never formatted or
-//! included in an ABI event. This module performs no pairing setup or repair.
 use std::path::Path;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -13,8 +11,6 @@ use crate::{Failure, PAIRING};
 pub(crate) const MAX_PAIRING: usize = 64 * 1024;
 pub(crate) const MAX_PAIRING_BASE64: usize = 4 * MAX_PAIRING.div_ceil(3);
 
-/// Each owned field cleans itself even when deserialization fails before the
-/// surrounding ConfigWire/PairingWire has been completely constructed.
 pub(crate) struct SecretString(Zeroizing<String>);
 impl From<String> for SecretString {
     fn from(value: String) -> Self { Self(Zeroizing::new(value)) }
@@ -47,8 +43,6 @@ impl Drop for SecretData {
     }
 }
 
-/// The persistent signing key already implements ZeroizeOnDrop in the pinned
-/// dependency. The constructor below enforces that feature at compile time.
 pub(crate) struct PairingRecord(RpPairingFile);
 impl std::ops::Deref for PairingRecord {
     type Target = RpPairingFile;
@@ -61,7 +55,6 @@ impl Drop for PairingRecord {
     fn drop(&mut self) {
         self.0.identifier.zeroize();
         if let Some(irk) = &mut self.0.alt_irk { irk.zeroize(); }
-        // SigningKey's own ZeroizeOnDrop runs when the inner record is dropped.
         #[cfg(test)] record_clear("record", self.0.identifier.is_empty()
             && self.0.alt_irk.as_ref().is_none_or(|irk| irk.is_empty()));
     }
@@ -69,13 +62,10 @@ impl Drop for PairingRecord {
 
 pub(crate) enum PairingInput {
     Memory(PairingRecord),
-    // Compatibility for the old XCTest ABI only. New Swift callers use Memory.
     LegacyFile(String),
 }
 
 impl PairingInput {
-    /// Borrow only for synchronous validation. The typed record owns the key
-    /// fields; no raw plist, base64 or caller pointer is retained.
     pub(crate) fn from_bytes(bytes: &[u8]) -> Option<Self> {
         Some(Self::Memory(validate(bytes).ok()?))
     }
@@ -86,8 +76,6 @@ impl PairingInput {
                 if encoded.0.is_empty() || encoded.0.len() > MAX_PAIRING_BASE64 {
                     return None;
                 }
-                // Decode into our own guarded buffer so a partial decode error
-                // also clears bytes already written by the base64 decoder.
                 let mut bytes = SecretData::new(vec![0; base64::decoded_len_estimate(encoded.0.len())]);
                 let used = STANDARD.decode_slice(encoded.0.as_bytes(), bytes.0.as_mut_slice()).ok()?;
                 bytes.0.truncate(used);
@@ -119,8 +107,6 @@ impl PairingInput {
                 if !metadata.is_file() || metadata.len() > MAX_PAIRING as u64 {
                     return Err(PAIRING);
                 }
-                // Reserve the complete bounded read, including its oversize
-                // sentinel, before any pairing bytes enter this allocation.
                 let mut bytes = SecretData::new(Vec::with_capacity(MAX_PAIRING + 1));
                 #[cfg(test)]
                 let allocation = (bytes.0.capacity(), bytes.0.as_ptr() as usize);
@@ -150,9 +136,6 @@ fn validate(bytes: &[u8]) -> Result<PairingRecord, Failure> {
     if bytes.is_empty() || bytes.len() > MAX_PAIRING {
         return Err(PAIRING);
     }
-    // A typed flat record rejects duplicate keys and nested arrays/dictionaries
-    // before building a recursive generic Value. The upstream parser alone
-    // accepts unbounded identifiers and arbitrary alt_irk lengths.
     let mut value: PairingWire = plist::from_bytes(bytes).map_err(|_| PAIRING)?;
     if value.private_key.0.len() != 32 || value.public_key.0.len() != 32
         || value.identifier.0.is_empty() || value.identifier.0.len() > 128 || value.identifier.0.contains('\0') {

@@ -142,7 +142,6 @@ try {
     update = ctx.pluginManager.updateBundle(name, '2.0.0', { registry: origin, ...approval ? { approvedBuilds: ['own-build'] } : {} });
     await entered.promise;
     if (externalChange || externalRemove) {
-      // A cooperating external writer changes real profile files while registry inspection is pending.
       await withFileLock(join(dir, 'package.json'), async () => {
         const saved = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));
         if (externalChange) {

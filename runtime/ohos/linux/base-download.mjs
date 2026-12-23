@@ -27,11 +27,9 @@ async function verify(path, artifact, signal) {
   } finally { await file.close(); }
 }
 
-// Caller supplies a trusted, pinned build manifest and an App-private directory.
-// A verified base is data only: this does not install, boot or mark Linux READY.
 export async function downloadLinuxBase({ directory, artifact, signal, onProgress = () => {} }, internals = {}) {
   let url;
-  try { url = new URL(artifact.url); } catch { /* validated below */ }
+  try { url = new URL(artifact.url); } catch {  }
   if (!url || url.protocol !== 'https:' || url.username || url.password || url.hash ||
       !Number.isSafeInteger(artifact.bytes) || artifact.bytes <= 0 || !/^[a-f0-9]{64}$/.test(artifact.sha256) ||
       !isAbsolute(directory)) {
@@ -82,8 +80,6 @@ export async function downloadLinuxBase({ directory, artifact, signal, onProgres
       if (done !== artifact.bytes || hash.digest('hex') !== artifact.sha256) throw integrity();
       await file.sync();
     } finally {
-      // Cancel on disk/progress failure too; an already failed stream may reject
-      // cancellation, which must not replace the original transfer error.
       await reader.cancel().catch(() => {});
       reader.releaseLock();
       await file?.close();
@@ -91,7 +87,6 @@ export async function downloadLinuxBase({ directory, artifact, signal, onProgres
     signal?.throwIfAborted();
     try { await rename(staging, destination); }
     catch (error) {
-      // Concurrent preparation may publish the same pinned base first.
       if (!['EEXIST', 'ENOTEMPTY'].includes(error.code)) throw error;
       await verify(path, artifact, signal);
     }

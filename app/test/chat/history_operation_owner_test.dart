@@ -64,7 +64,6 @@ class _Peer {
       };
     };
     host.onOpen = (socket, id, endpoint, _) {
-      // The chat's panels follow session/control too; this host sends none.
       if (endpoint == 'session/control') return;
       if (endpoint != 'session/follow') throw StateError(endpoint);
       final snapshot = syncSnapshot(1);
@@ -249,7 +248,7 @@ void main() {
         'fresh generation and snapshot',
       );
       expect(p.state.loadingOlder, isFalse);
-      p.a.hold.endpoint = null; // The first response remains held; a new read is independent.
+      p.a.hold.endpoint = null;
       await p.chat.loadOlder();
       expect(p.a.pages, 2);
       expect(p.texts, ['older-A-2', 'current-A']);

@@ -1,12 +1,3 @@
-// Global Whale Island registry: sequential numbering and DNA deduplication
-// backed by a singleton SQLite Durable Object (WhaleIslandRegistry).
-//
-//   POST /api/island/claim   verify GitHub Bearer token + 204 star on
-//                            lizuojun04/PUA, then atomically claim or
-//                            return the user's permanent numbered island,
-//                            attested for the requested fishId
-//   GET  /api/island/stats   public count of claimed islands (no PII)
-
 import { failureCategory, json } from './api';
 import type { Env } from './env';
 import { burstAllowed, clientKey, hashKey } from './limits';
@@ -95,8 +86,6 @@ function cancelBody(response: Response): void {
   void response.body?.cancel().catch(() => {});
 }
 
-/** Verifies the GitHub OAuth token and confirms the user has starred
- *  `lizuojun04/PUA` (HTTP 204). Never logs or echoes the token. */
 export async function verifyGitHubStargazer(
   token: string,
   fetcher: GitHubFetch = (input, init) => fetch(input, init),
@@ -105,7 +94,6 @@ export async function verifyGitHubStargazer(
 
   let userRes: Response;
   try {
-    // Manual redirects prevent the Bearer credential from leaving api.github.com.
     userRes = await fetcher(`${GITHUB_API_ORIGIN}/user`, {
       method: 'GET',
       headers,
@@ -164,17 +152,13 @@ export async function verifyGitHubStargazer(
   return { ok: false, status: 502, error: 'github_upstream_error' };
 }
 
-/** Singleton SQLite Durable Object (bound as WHALE_ISLAND_REGISTRY).
- *  Internal routes: POST /claim, GET /stats. */
 export class WhaleIslandRegistry {
   private initialized = false;
   private cachedSaltHex: string | null = null;
   private cachedTotal?: number;
 
-  /** Injectable clock for deterministic tests. */
   now = () => Date.now();
 
-  /** Injectable DNA derivation hook for deterministic collision tests. */
   deriveDna: (githubId: number, saltHex: string, attempt?: number) => Promise<WhaleIslandDerivedDna> =
     deriveWhaleIslandDna;
 
@@ -264,8 +248,6 @@ export class WhaleIslandRegistry {
   ): RegistryClaim | 'dna_collision' {
     const sql = this.state.storage.sql;
     return this.state.storage.transactionSync(() => {
-      // Re-check inside the atomic write transaction in case a concurrent
-      // request for the same github_id completed while crypto.subtle awaited.
       const existing = sql
         .exec<IslandRow>(
           'SELECT serial_no, github_id, github_login, dna_hash, dna_json, claimed_at FROM islands WHERE github_id = ?',
@@ -422,8 +404,6 @@ export async function claimWhaleIsland(
     return json(429, { error: 'rate_limited' }, { 'Retry-After': '60' });
   }
 
-  // Builds released before social cards post an empty body. They still get
-  // their island; only a request naming a fishId receives a proof.
   const raw = await request.text();
   let fishId: unknown;
   if (raw !== '') {

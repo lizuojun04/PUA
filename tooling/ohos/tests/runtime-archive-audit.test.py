@@ -38,8 +38,6 @@ def pack(items):
 
 
 def inner(files=None, change_manifest=None, extra=(), omit=()):
-    # Every non-contract test starts from a manifest accepted by the actual
-    # Host/Core entry contract. A missing entry must not mask its intended fault.
     payload = {name: b'fixture' for name in AUDIT.required_entries()}
     if files is None:
         files = {'node_modules/@deepseek-ai/dsh/lib/bin.js': b'bin', 'runtime/ohos/preload.mjs': b'preload',

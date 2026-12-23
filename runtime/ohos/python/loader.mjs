@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 import { createPythonHost } from './host.mjs';
 import { createPythonRuntimeBackend } from '../process/python-backend.mjs';
 
-/** Called once by the trusted OH command router after RuntimeInstaller is ready. */
 export function loadPythonRuntime({ runtimeRoot, workspaceRoots, temporaryRoot, readOnly, createCollector }) {
   const directory = realpathSync(join(runtimeRoot, 'runtime/ohos/python/assets'));
   const manifest = JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8'));

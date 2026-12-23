@@ -10,20 +10,13 @@ import android.os.Parcel
 import java.io.InputStream
 import java.io.OutputStream
 
-// The one request/response contract the privileged engine speaks, independent of how
-// it is reached: a Shizuku Binder (IPrivilegedDisplay) or an adb `app_process` stdin/
-// stdout stream (PrivilegedDisplayMain). Both carry the same [Bundle]; the engine
-// ([PrivilegedDisplayCore]) only ever sees a Bundle in and a Bundle out. The engine
-// accepts only this fixed verb set — no shell commands, paths or display ids from callers.
 
 object Proto {
     const val REPLAY_NAVIGATION = "replayNavigation"
     const val OP_REPLAY_NAVIGATION = "replayNavigation"
     const val NAVIGATION = "navigation"
-    // A running service whose revision differs is refused at connect and replaced (see the starters).
     const val REVISION = "dsh-vdisplay-12"
 
-    // request keys
     const val OP = "op"
     const val OWNER = "owner"
     const val OWNER_SCOPE_VERSION = "ownerScopeVersion"
@@ -47,7 +40,6 @@ object Proto {
     const val EXPECT_ROLE = "expectRole"
     const val EXPECT_LABEL = "expectLabel"
     const val EXPECT_VIEW_ID = "expectViewId"
-    /** Optional real native identity, independent of screenshot coordinate receipts. */
     const val ELEMENT_MATCH_VERSION = "elementMatchVersion"
     const val EXPECT_WINDOW_ID = "expectWindowId"
     const val EXPECT_BOUNDS = "expectBounds"
@@ -57,7 +49,6 @@ object Proto {
     const val EXPECT_MATCH_COUNT = "expectMatchCount"
     const val EXPECT_CAPTURE_COMPLETE = "expectCaptureComplete"
     const val EXPECT_LABEL_HASH = "expectLabelHash"
-    /** OP_OBSERVE only: match this native reference on the same read, without input authorization. */
     const val OBSERVE_TARGET_VERSION = "observeTargetVersion"
     const val OBSERVE_TARGET_RESULT = "observeTargetResult"
     const val OBSERVE_TARGET_INDEX = "observeTargetIndex"
@@ -67,7 +58,6 @@ object Proto {
     const val OBSERVE_TARGET_REPLACED_LABEL = "observeTargetReplacedLabel"
     const val DISPATCH_SELECTOR = "dispatchSelector"
     const val DISPATCH_TARGET_AUTHORIZATION = "dispatchTargetAuthorization"
-    /** The peer has selected this current target but has not dispatched any input. */
     const val DISPATCH_TARGET_RECHECK = "dispatchTargetRecheck"
     const val DISPATCH_TARGET_INDEX = "dispatchTargetIndex"
     const val DISPATCH_TARGET_FACTS = "dispatchTargetFacts"
@@ -76,27 +66,20 @@ object Proto {
     const val DISPATCH_TARGET_MISSING = "dispatchTargetMissing"
     const val TEXT = "text"
     const val SUBMIT = "submit"
-    /** `text` only: submit consent depended on this same field remaining search. */
     const val REQUIRE_SEARCH_SUBMIT = "requireSearchSubmit"
-    /** Prepared `text` only: G1 must retain the original target and it must remain focused. */
     const val REQUIRE_PREPARED_FOCUS = "requirePreparedFocus"
-    /** One native text call awaiting ordinary submit consent; returned and consumed only once. */
     const val PENDING_SEARCH_SUBMIT = "pendingSearchSubmit"
     const val SEARCH_SUBMIT_INPUT_APPLIED = "searchSubmitInputApplied"
     const val SEARCH_SUBMIT_TARGET = "searchSubmitTarget"
 
-    /** `text` only: the person allowed password / code inputs (absent, as from an older app: no). */
     const val ALLOW_SECRET = "allowSecret"
     const val LONG = "long"
     const val DIR = "dir"
     const val WANT_IMAGE = "image"
     const val DETAIL = "detail"
-    /** Private auxiliary tap only; integer 1 requests revalidation on its existing fresh tree. */
     const val LOCAL_DISMISS = "localDismiss"
-    /** Absolute elapsedRealtime in the same device boot, never a duration to restart at receipt. */
     const val ACTION_DEADLINE_ELAPSED_MS = "actionDeadlineElapsedMs"
 
-    // ops
     const val OP_PREVIEW = "preview"
     const val PREVIEW_VERSION = "previewVersion"
     const val PREVIEW_ENABLED = "previewEnabled"
@@ -139,12 +122,9 @@ object Proto {
     const val OP_CREATE = "create"
     const val OP_LAUNCH = "launch"
     const val OP_OBSERVE = "observe"
-    // Optional local summary only; independent of image delivery.
     const val LOCAL_VISUAL = "localVisual"
     const val AFTER_LOCAL_VISUAL = "afterLocalVisual"
-    /** Opt-in: the App runs the shared waiter instead of the peer's fixed post-action sleep. */
     const val RUNTIME_WAIT = "runtimeWait"
-    /** Ordinary element actions only: reuse their existing native tree for a passive diagnostic. */
     const val CAPTURE_DISPATCH_OBSERVATION = "captureDispatchObservation"
     const val DISPATCH_OBSERVATION = "dispatchObservation"
     const val DISPATCH_OBSERVATION_VERSION = "dispatchObservationVersion"
@@ -166,7 +146,6 @@ object Proto {
     const val COORDINATE_OBSERVATION = "coordinateObservation"
     const val COORDINATE_WIDTH = "coordinateWidth"
     const val COORDINATE_HEIGHT = "coordinateHeight"
-    // Response-only same-request native tree captured before coordinate injection.
     const val COORDINATE_BEFORE = "coordinateBefore"
     const val COORDINATE_BEFORE_VERSION = "coordinateBeforeVersion"
     const val OP_COORDINATE = "coordinate"
@@ -190,41 +169,32 @@ object Proto {
     const val IME_PID = "imePid"
     const val IME_REQUESTED_AT = "imeRequestedAt"
 
-    /** 自动恢复无障碍: grants [APP_PACKAGE] WRITE_SECURE_SETTINGS in [USER]; nothing else is grantable. */
     const val OP_GRANT_SECURE_SETTINGS = "grantSecureSettings"
     const val USER = "user"
     const val APP_PACKAGE = BuildConfig.APPLICATION_ID
 
     const val INJECT_OK = "injectOk"
-    /** Gate only, with INJECT_OK false: the failing injection's [ERROR] code. Older cores omit it. */
     const val INJECT_ERROR = "injectError"
-    /** With [ERROR] deviceUnavailable: the failing step's exception type, never its message. Older cores omit it. */
     const val ERROR_DETAIL = "errorDetail"
 
-    // response keys
     const val OK = "ok"
     const val ERROR = "error"
     const val DISPLAY_ID = "displayId"
     const val UID = "uid"
     const val SECURE = "secure"
-    /** Optional observation after an accepted action; no image or element content accompanies it. */
     const val FRAME_NOT_READY = "frameNotReady"
     const val POOR = "poorTree"
     const val PORTRAIT = "portrait"
     const val KEYBOARD_UP = "keyboardUp"
     const val IMAGE_OMITTED = "imageOmitted"
-    /** Capture produced no usable image; the same observation still has native elements. */
     const val IMAGE_UNAVAILABLE = "imageUnavailable"
     const val APP_LABEL = "appLabel"
     const val FG_PKG = "foregroundPkg"
-    // The app the task opened (request), and where it is when it is not the one on top (reply:
-    // a TargetIdentity.Placement wire value).
     const val OPENED_PKG = "openedPkg"
     const val SHOWN_NOTE = "shownNote"
     const val ACCEPTED = "accepted"
     const val READBACK = "readback"
     const val COUNT = "n"
-    // parallel element arrays (index i ↔ element id i+1)
     const val A_ROLE = "role"
     const val A_LABEL = "label"
     const val A_LABEL_HASH = "labelHash"
@@ -232,20 +202,17 @@ object Proto {
     const val A_MATCH_COUNT = "matchCount"
     const val A_INPUT_LABEL = "inputLabel"
     const val A_VIEW_ID = "viewId"
-    const val A_STATES = "states"       // states joined by \u0001
-    const val A_FLAGS = "flags"         // bit0 password, 1 secret, 2 editable, 3 clickable,
-    //                                     4 longClickable, 5 scrollable, 6 sensitiveWord, 7 focused
-    const val A_REGION = "region"       // 0 top, 1 middle, 2 bottom
+    const val A_STATES = "states"
+    const val A_FLAGS = "flags"
+    const val A_REGION = "region"
     const val A_INDENT = "indent"
-    /** Optional observation fields. Absence on older peers means unknown; bounds remain detail-only. */
-    const val A_BOUNDS = "bounds" // flattened left, top, right, bottom for each emitted element
+    const val A_BOUNDS = "bounds"
     const val A_WINDOW_ID = "nativeWindowId"
     const val A_NATIVE_BOUNDS = "nativeBounds"
-    /** -1 is not checkable; 0/1 are the actual native unchecked/checked state. */
     const val A_CHECKED = "nativeChecked"
-    const val ELEMENT_OVERFLOW = "elementOverflow" // read primary elements minus emitted prefix
-    const val TREE_COMPLETE = "treeComplete" // bounded accessibility/privacy scan only
-    const val NATIVE_READ = "nativeRead" // optional local traversal coverage, not image/coordinate evidence
+    const val ELEMENT_OVERFLOW = "elementOverflow"
+    const val TREE_COMPLETE = "treeComplete"
+    const val NATIVE_READ = "nativeRead"
 
     const val FLAG_PASSWORD = 1
     const val FLAG_SECRET = 1 shl 1
@@ -255,15 +222,12 @@ object Proto {
     const val FLAG_SCROLLABLE = 1 shl 5
     const val FLAG_SENSITIVE = 1 shl 6
     const val FLAG_FOCUSED = 1 shl 7
-    /** Positive raw description check, emitted only from a complete single window without secrets. */
     const val FLAG_DISMISS_DESCRIPTION_SAFE = 1 shl 8
     const val FLAG_SEARCH_FIELD = 1 shl 9
 }
 
-/** Stable reason codes → one short Chinese sentence for the model (after Phase's set). */
 object Reasons {
     fun of(code: String?, detail: String?, textAccepted: Boolean = false, actionAttempted: Boolean? = null): String {
-        // Only this native matching failure supplies a complete, already masked sentence.
         if (code == "targetMatchRefused" && !textAccepted && actionAttempted == false && detail != null) return detail
         if (textAccepted) {
             // l10n:keep agent input receipt
@@ -281,14 +245,12 @@ object Reasons {
                 // l10n:keep agent input receipt
                 else -> "后续核验或提交未确认"
             }
-            // No text/readback is included, and an accepted request is not a verified write.
             // l10n:keep agent input receipt
             return "输入框已接受文字请求，但$after。请先重新观察，不要自动重复输入或提交。"
         }
         if (actionAttempted == true && code in setOf("staleSnapshot", "foregroundChanged", "targetMatchRefused", "inputNotDispatched"))
             return of("inputRejected")
         if (code == "deadlineReached") {
-            // Focus alone can have happened even when SET_TEXT was never accepted.
             // l10n:keep agent action receipt
             return if (actionAttempted != false) "已到截止时间，已停止后续操作；此前操作可能已有部分效果，请先核对，不要自动重试。"
                 // l10n:keep agent action receipt
@@ -408,14 +370,11 @@ object Reasons {
     }
 }
 
-/** Length-prefixed frames for the adb stream transport. Pure java.io, JVM-testable. */
 object Frames {
     const val MAX = 8 * 1024 * 1024
 
-    /** Written once before the first frame so the reader can skip leading shell/stderr noise. */
     val MAGIC = byteArrayOf('D'.code.toByte(), 'S'.code.toByte(), 'H'.code.toByte(), 'V'.code.toByte())
 
-    /** Reads and discards input until [MAGIC] is matched; false at end of stream. */
     fun syncToMagic(input: InputStream): Boolean {
         var matched = 0
         while (matched < MAGIC.size) {
@@ -435,7 +394,6 @@ object Frames {
         out.flush()
     }
 
-    /** Blocks for a full frame; null at clean end of stream. */
     fun read(input: InputStream): ByteArray? {
         val header = readFully(input, 4) ?: return null
         val n = ((header[0].toInt() and 0xff) shl 24) or ((header[1].toInt() and 0xff) shl 16) or
@@ -456,7 +414,6 @@ object Frames {
     }
 }
 
-/** Bundle ↔ bytes via Parcel (Android only). Requests/responses hold primitives, String[] and byte[]. */
 object Bundles {
     fun marshal(bundle: Bundle): ByteArray {
         val parcel = Parcel.obtain()

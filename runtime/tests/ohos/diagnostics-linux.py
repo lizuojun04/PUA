@@ -74,8 +74,6 @@ sources = [
     'zlibAddon': {'path': env['OHOS_TEST_ZLIB_ADDON'],
                   'sha256': hashlib.sha256(Path(env['OHOS_TEST_ZLIB_ADDON']).read_bytes()).hexdigest()},
 }, indent=2) + '\n')
-# This executor denies Node child-process creation, including the --test default
-# subprocess isolation. node:test executes the same registered tests in-process.
 status = run([node, 'runtime/tests/ohos/diagnostics.test.mjs'], 'node-test')
 if status == 0:
     for mode in ['write', 'read']:

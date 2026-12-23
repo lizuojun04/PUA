@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Native UI text (notifications, overlays, foreground service, toasts), read through
-     i18n/AppStrings.kt so it follows the app language. English here, Chinese in values-zh/. -->
 <resources>
     <string name="self_update_confirm_title">Install this PUA update?</string>
     <string name="self_update_confirm">Channel: %1$s (UID %2$d)\nVersion: %3$s (%4$d)\nSHA-256: %5$s\n\nAllow only this verified PUA update. The app will close and running tasks may be interrupted. Existing app data is kept. System signature and security policies still apply; the system can still refuse installation.</string>
@@ -9,7 +7,6 @@
     <string name="self_update_wait_confirm">The previous request may still be running in the system installer. Clearing this local record does not cancel it. First check that no installation is in progress. Nothing is installed or retried by clearing this record.</string>
     <string name="self_update_wait_end">Clear waiting record</string>
     <string name="phone_shell_confirm">Run an Android system command (%1$s, UID %2$s). It may change system settings or app data. Screen-control confirmation exemptions do not apply. Allow only this command:\n\n%3$s</string>
-    <!-- background -->
     <string name="background_shizuku_missing">No available Shizuku / Sui interface detected</string>
     <string name="background_sui_stopped">The Sui interface is currently unavailable</string>
     <string name="background_sui_permission">Sui permission not granted</string>
@@ -24,7 +21,6 @@
     <string name="background_not_ready">Privileged connection isn’t ready</string>
     <string name="background_provider_mismatch">The selected %1$s channel does not match the current interface, which is provided by %2$s. Select %2$s and enable it again, or restore the %1$s service first.</string>
     <string name="background_no_response">Privileged connection isn’t responding</string>
-    <!-- notify -->
     <string name="notify_decline">Decline</string>
     <string name="notify_allow_once">Allow once</string>
     <string name="notify_group_chats">Chats</string>
@@ -54,7 +50,6 @@
     <string name="live_chip_paused">Paused</string>
     <string name="live_phone_pause">Pause</string>
     <string name="live_phone_resume">Continue</string>
-    <!-- overlay -->
     <string name="overlay_allow_once">Allow once</string>
     <string name="overlay_allow_round">Allow this turn</string>
     <string name="overlay_this_app">this app</string>
@@ -105,7 +100,6 @@
     <string name="overlay_probe_password">Enter your sign-in password</string>
     <string name="overlay_probe_injection">Input test: this step must not be allowed automatically</string>
     <string name="overlay_probe_app">Test</string>
-    <!-- pairing -->
     <string name="pairing_channel">Wireless debugging pairing</string>
     <string name="pairing_code">6-digit pairing code</string>
     <string name="pairing_enter">Enter code</string>
@@ -118,7 +112,6 @@
     <string name="pairing_error">Couldn’t pair: %1$s</string>
     <string name="pairing_complete">Paired. Go back to the App and tap “Connect”.</string>
     <string name="pairing_result_failure">%1$s\nGo back to the App and tap “Start pairing” to try again, or use “Enter manually”.</string>
-    <!-- pet -->
     <string name="pet_open_chat">Open chat</string>
     <string name="pet_more">More</string>
     <string name="pet_tap_hint">Tap twice to open the chat</string>
@@ -141,7 +134,6 @@
     <string name="pet_wheel_hosts">Hosts</string>
     <string name="pet_wheel_snooze">Hide today</string>
     <string name="pet_wheel_settings">Settings</string>
-    <!-- Her menu while she stays out of the app (她一直在) -->
     <string name="pet_wheel_talk">Talk</string>
     <string name="pet_screenshot_unsupported">Screenshots need Android 11 or later.</string>
     <string name="pet_screenshot_accessibility">Enable PUA accessibility in the App’s phone control settings first.</string>
@@ -166,7 +158,6 @@
     <string name="pet_go_answer">Answer</string>
     <string name="pet_go_review">Review</string>
     <string name="pet_answer_failed">Didn’t go through. Open the app</string>
-    <!-- phone -->
     <string name="phone_running">DSH is controlling the phone</string>
     <string name="phone_a11y_connecting">Accessibility hasn’t connected. Wait a few seconds, or turn it off and on in Settings.</string>
     <string name="phone_a11y_off">Accessibility is off.</string>
@@ -269,7 +260,6 @@
     <string name="phone_availability_disconnected">DSH’s accessibility service isn’t connected. Turn on “DSH Phone control” in Settings → Accessibility.</string>
     <string name="phone_availability_screen_off">The screen is off. Turn it on and unlock to let DSH control the phone.</string>
     <string name="phone_availability_locked">The phone is locked. Unlock to continue.</string>
-    <!-- safe -->
     <string name="safe_stop_engine_first">Stop the engine before restoring this configuration</string>
     <string name="safe_no_good_config">No working configuration saved yet</string>
     <string name="safe_normal_recovered">The main configuration has run for 2 minutes. Normal mode restored.</string>
@@ -279,7 +269,6 @@
     <string name="safe_env_hazard">%1$s are set in .env. DSH won’t start with these variables set there.</string>
     <string name="safe_config_missing">Main configuration profiles/web/package.json not found</string>
     <string name="safe_config_busy">Another program is changing the plugin configuration. Try again later</string>
-    <!-- service -->
     <string name="service_stopped_channel">Engine stopped</string>
     <string name="service_stopped_title">Local DSH stopped</string>
     <string name="service_updating">Updating runtime</string>
@@ -301,7 +290,6 @@
     <string name="service_stop">Stop engine</string>
     <string name="service_package_checksum_failed">Runtime verification failed (SHA-256 mismatch). Reinstall the app</string>
     <string name="service_storage_insufficient">Not enough storage: about %1$s MB needed, %2$s MB available</string>
-    <!-- voice call -->
     <string name="voice_call_channel">Voice call</string>
     <string name="voice_call_channel_description">Ongoing notification while a voice call runs in the background</string>
     <string name="voice_call_title">Voice call</string>
@@ -310,13 +298,11 @@
     <string name="voice_call_mute">Mute</string>
     <string name="voice_call_unmute">Unmute</string>
     <string name="voice_call_hang_up">Hang up</string>
-    <!-- share -->
     <string name="share_file">File</string>
     <string name="share_image">Image</string>
     <string name="share_video">Video</string>
     <string name="share_audio">Audio</string>
     <string name="share_text">Text</string>
-    <!-- tile -->
     <string name="tile_new_chat_label">New chat</string>
     <string name="a11y_keeper_grant_failed">Authorization failed. You can use the computer command instead.</string>
     <string name="a11y_keeper_grant_unavailable">The authorization request could not be completed. Check the authorization channel status.</string>

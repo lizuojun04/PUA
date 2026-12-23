@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
-/** Native snapshots tied to the capture lifetime. The UI can abort without waiting for a tree walk. */
 internal class MainScreenPublications<T : Any> {
     @Volatile var generation = 0L
         private set

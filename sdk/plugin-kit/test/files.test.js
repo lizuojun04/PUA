@@ -51,7 +51,6 @@ test('SDK test-host runs the real negotiation and gesture validator', async () =
   assert.equal((await host.invoke('choose')).effects.length, 0)
   const result = await host.invoke('choose', { userGesture: true })
   assert.equal(result.effects[0].type, 'pickFile')
-  // The author harness validates effects; production HTTP/WS tests cover upload authority.
   assert.equal(result.effects[0].request, undefined)
   assert.throws(() => host.dshGo.readPickedFile('made-up'), /production bridge upload routes/)
   host.dispose()

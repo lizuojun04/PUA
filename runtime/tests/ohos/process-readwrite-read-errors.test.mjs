@@ -27,8 +27,6 @@ async function fixture(t, failRead = 0) {
   await writeFile(path, initial);
   const reads = [], filesystem = createFilesystem([cwd], { mode: 'workspace-write' });
   assert.equal(typeof filesystem.fs.readFileBytes, 'function');
-  // Only this instance's existing IFileSystem method is controlled. The first
-  // <> read and every other filesystem operation still use the real backend.
   const counted = new Proxy(filesystem.fs, { get(target, key) {
     const value = target[key];
     if (key === 'readFileBytes') return async (...args) => {
@@ -54,8 +52,6 @@ async function fixture(t, failRead = 0) {
 async function execute(t, f, script) {
   const result = await f.bash.exec('bash', { args: ['-c', script], cwd: f.cwd, rawScript: true });
   const file = await readFile(f.path);
-  // Record actual results before any semantic assertion, including expected
-  // command failure. These diagnostics also make the b566 comparison reviewable.
   t.diagnostic(JSON.stringify({ script, result: { exitCode: result.exitCode,
     stdout: result.stdout, stderr: result.stderr }, reads: f.reads,
     initialHex: initial.toString('hex'), finalHex: file.toString('hex') }));

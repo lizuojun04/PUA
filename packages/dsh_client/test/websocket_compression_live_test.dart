@@ -1,4 +1,3 @@
-/// Explicitly enabled against a disposable 0.2.2 Host with default deflate.
 @Tags(['live'])
 library;
 
@@ -16,8 +15,6 @@ void main() {
     }
     final socket = await client.connection.connectWebSocket('/api/remote.mux');
     addTearDown(socket.close);
-    // Dart 3.13 WebSocket.extensions is hardcoded empty; the live runner
-    // independently records negotiated headers and RSV1 frames without payloads.
     socket.add(
       jsonEncode({
         'type': 'open',

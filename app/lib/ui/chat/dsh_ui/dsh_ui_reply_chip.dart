@@ -1,18 +1,8 @@
-// How a dsh-ui answer (`[dsh-ui reply] …`) reads in the conversation: a small
-// right-aligned tag instead of the raw reply text.
-
 import 'package:flutter/material.dart';
 
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-/// 用户点选视图后发出的那条消息,在对话里画成一枚靠右的小标签:
-///
-/// ```
-///                         ( ✓ 已选择：方案 A )
-/// ```
-///
-/// [pending] 时(还没回显)标签半透明。
 class DshUiReplyChip extends StatelessWidget {
   const DshUiReplyChip({super.key, required this.label, this.pending = false});
 

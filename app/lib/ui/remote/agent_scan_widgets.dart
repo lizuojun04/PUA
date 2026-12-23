@@ -1,7 +1,3 @@
-// Scan transparency & control widgets shared by AgentsPage, AgentSettingsPage,
-// and DesktopFirstRun: path truncation, source labels, rescan button, WSL
-// summary card, WSL inline badge, and built-in custom CLI path override sheet.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -23,8 +19,6 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Middle-truncates a long executable path while preserving its root/drive
-/// prefix and executable filename (e.g. `C:\Users\…\npm\claude.cmd`).
 String truncateCliPath(String path, {int maxChars = 48}) {
   final trimmed = path.trim();
   if (trimmed.length <= maxChars || maxChars < 12) return trimmed;
@@ -41,7 +35,6 @@ String truncateCliPath(String path, {int maxChars = 48}) {
   return '${trimmed.substring(0, keepHead)}…${trimmed.substring(trimmed.length - keepTail)}';
 }
 
-/// Human-readable source label for a discovered CLI, or null when generic.
 String? agentSourceLabel(L10n l10n, String? source) => switch (source?.trim().toLowerCase()) {
   null || '' || 'other' => null,
   'override' => l10n.agentScanSourceOverride,
@@ -67,7 +60,6 @@ String? agentSourceLabel(L10n l10n, String? source) => switch (source?.trim().to
   final other => other,
 };
 
-/// Top-bar rescan icon button with a restrained inline spinner while scanning.
 class AgentRescanAction extends ConsumerWidget {
   const AgentRescanAction({super.key, this.buttonKey});
 
@@ -97,7 +89,6 @@ class AgentRescanAction extends ConsumerWidget {
   }
 }
 
-/// Compact inline badge `WSL · <distro>` (with `+N` when found in multiple distros).
 class AgentWslTag extends StatelessWidget {
   const AgentWslTag(this.matches, {super.key});
 
@@ -141,7 +132,6 @@ class AgentWslTag extends StatelessWidget {
   }
 }
 
-/// Compact WSL summary section on [AgentsPage]: toggle + running/asleep distros.
 class AgentWslCard extends ConsumerStatefulWidget {
   const AgentWslCard({super.key, required this.wsl});
 
@@ -217,8 +207,6 @@ class _AgentWslCardState extends ConsumerState<AgentWslCard> {
   }
 }
 
-/// CLI path, source, Off-PATH note, WSL matches, and built-in custom path
-/// override row on [AgentSettingsPage].
 class AgentCliDetailsSection extends ConsumerWidget {
   const AgentCliDetailsSection({super.key, required this.backend, required this.allowOverride});
 
@@ -291,7 +279,6 @@ class AgentCliDetailsSection extends ConsumerWidget {
   }
 }
 
-/// Modal sheet to configure or clear a built-in agent's custom CLI path override.
 Future<void> showCustomCliPathSheet(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
   await showAppSheet<void>(
     context,

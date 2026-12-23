@@ -1,6 +1,3 @@
-// Actual 0.3 SessionData, SessionStore and projection modules. The final case
-// also mounts the actual JSONL backend and closes/reopens its write handle.
-// No AgentLoop, model request, HTTP route or format migration is exercised.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';

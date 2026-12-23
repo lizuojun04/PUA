@@ -681,12 +681,6 @@ void main() {
       h.inspect((db) => db.execute('DROP TRIGGER IF EXISTS p2_persistent_source_phase'), writable: true);
     });
     final chatLiteral = chat.replaceAll("'", "''");
-    // Only DDL is installed through inspect. The metadata changes below occur
-    // inside the engine's real chat-variable SQL statements and outer COMMIT.
-    // That path writes node state first and updateChat(variables) last; _touch
-    // follows without replacing metadata, so the AFTER result reaches the
-    // ordinary committedObserver. The trigger's inner UPDATE does not name
-    // variables and therefore cannot recursively fire this OF-variables hook.
     h.inspect(
       (db) => db.execute('''
       CREATE TRIGGER p2_persistent_source_phase AFTER UPDATE OF variables ON chats
@@ -782,8 +776,6 @@ void main() {
     expect(result.origin.chatId, chat);
     expect(result.origin.nodeAnchor, isNull);
     expect(result.origin.emptyChatAnchor, isFalse);
-    // Both text outlets are closed, but these filter-true sources still
-    // participate in version acceptance and the same once claim.
     expect(generationMessages(request), [
       {'role': 'user', 'content': 'Q'},
     ]);

@@ -1,8 +1,3 @@
-// The mini app card's parts: the card itself (glass behind, the app's page
-// over it, nothing of Flutter's painted on top of the WebView), its header,
-// the skeleton, the still placeholder, the error pill and panel, and the
-// source fallbacks.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -17,8 +12,6 @@ import '../render/code_block.dart';
 import 'dsh_ui_app_document.dart' show DshAppLimits;
 import 'dsh_ui_style.dart';
 
-/// The card: glass under a header, an optional panel and the body. The body
-/// runs to the card's edges; its bottom corners are the card's.
 class DshAppFrame extends StatelessWidget {
   const DshAppFrame({super.key, required this.header, required this.body, this.panel});
 
@@ -31,8 +24,6 @@ class DshAppFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      // Behind, not around: a WebView under Flutter paint costs an extra
-      // layer on iOS.
       const Positioned.fill(
         child: GlassSurface(tier: GlassTier.card, borderRadius: AppShape.radiusLg),
       ),
@@ -48,7 +39,6 @@ class DshAppFrame extends StatelessWidget {
   );
 }
 
-/// The app's mark, its name and what goes at the end (status or actions).
 class DshAppHeader extends StatelessWidget {
   const DshAppHeader({super.key, required this.title, this.trailing});
 
@@ -100,7 +90,6 @@ class DshAppHeader extends StatelessWidget {
   }
 }
 
-/// 「正在编写 · 42 行」 at the header's end while the fence streams.
 class DshAppWriting extends StatelessWidget {
   const DshAppWriting({super.key, required this.lines});
 
@@ -123,7 +112,6 @@ class DshAppWriting extends StatelessWidget {
   }
 }
 
-/// A small icon action in the header.
 class DshAppAction extends StatelessWidget {
   const DshAppAction({super.key, required this.icon, required this.tooltip, required this.onPressed});
 
@@ -146,14 +134,11 @@ class DshAppAction extends StatelessWidget {
   );
 }
 
-/// The body while the app is written or loads: soft blocks, breathing
-/// slowly (still when animations are off).
 class DshAppGhost extends StatefulWidget {
   const DshAppGhost({super.key, this.height = DshAppLimits.placeholderHeight, this.breathing = true});
 
   final double height;
 
-  /// False: still (a card not started yet must not tick off screen).
   final bool breathing;
 
   @override
@@ -234,7 +219,6 @@ class _DshAppGhostState extends State<DshAppGhost> with SingleTickerProviderStat
         child: AnimatedBuilder(
           animation: _pulse,
           child: body,
-          // 0.55 ↔ 1, like the dsh-ui skeleton.
           builder: (context, child) =>
               Opacity(opacity: 0.775 + 0.225 * math.cos(_pulse.value * 2 * math.pi), child: child),
         ),
@@ -243,8 +227,6 @@ class _DshAppGhostState extends State<DshAppGhost> with SingleTickerProviderStat
   }
 }
 
-/// The body when the app isn't running here: 「点按运行」 (with [onTap]) or
-/// a note (running full screen).
 class DshAppStill extends StatelessWidget {
   const DshAppStill({super.key, required this.height, required this.icon, required this.label, this.onTap});
 
@@ -275,7 +257,6 @@ class DshAppStill extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       label: label,
-      // The inner gesture's semantics are excluded: the tap goes here.
       onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
@@ -290,7 +271,6 @@ class DshAppStill extends StatelessWidget {
   }
 }
 
-/// 「2 个错误」 in the header: quiet, tap to see them.
 class DshAppErrorPill extends StatelessWidget {
   const DshAppErrorPill({super.key, required this.count, required this.open, required this.onTap});
 
@@ -333,8 +313,6 @@ class DshAppErrorPill extends StatelessWidget {
   }
 }
 
-/// The errors under the header: each on a few lines, copy, and 「让 AI 修复」
-/// when the reply can be answered.
 class DshAppErrorPanel extends StatelessWidget {
   const DshAppErrorPanel({super.key, required this.errors, this.onFix, this.busy = false});
 
@@ -402,8 +380,6 @@ class DshAppErrorPanel extends StatelessWidget {
   }
 }
 
-/// Not running: a line saying why, then the source (inline, or behind a
-/// button when it is too long to lay out in the reply).
 class DshAppSourceNote extends StatelessWidget {
   const DshAppSourceNote({
     super.key,
@@ -454,7 +430,6 @@ class DshAppSourceNote extends StatelessWidget {
   }
 }
 
-/// The app's source in a sheet (copy from the code block's header).
 Future<void> showDshAppSource(BuildContext context, {required String title, required String source}) =>
     showAppSheet<void>(
       context,

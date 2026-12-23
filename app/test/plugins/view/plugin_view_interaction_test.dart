@@ -1,6 +1,3 @@
-// Taps in plugin views become invokes (docs/design/native-plugins-views.md
-// §4); read-only views draw no buttons; the pieces are measured, not eyed.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -78,7 +75,6 @@ void main() {
       expect(r.calls.single.args, {'id': 's1'});
       expect(r.calls.single.source, PluginActionSource.row);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      // A second tap while waiting is ignored.
       await tester.tap(find.text('重构登录流程'));
       await tester.pump();
       expect(r.calls, hasLength(1));
@@ -98,7 +94,6 @@ void main() {
       await pumpFrames(tester);
       expect(r.calls.single.args, {'value': 'year'});
       expect(r.calls.single.source, PluginActionSource.option);
-      // The plugin said no: back to what it last pushed.
       expect(picked('近 30 天'), isTrue);
       expect(picked('今年'), isFalse);
     });
@@ -169,7 +164,6 @@ void main() {
     expect(find.text('暂无数据'), findsNothing);
     final top = tester.getRect(find.text('上'));
     final bottom = tester.getRect(find.text('下'));
-    // One gap (16) between the two texts, as if the group were not there.
     expect(bottom.top - top.bottom, lessThan(24));
   });
 
@@ -286,7 +280,6 @@ void main() {
       expect(a.left - block.left, moreOrLessEquals(block.right - b.right, epsilon: 0.01));
       expect(b.left - a.right, moreOrLessEquals(12, epsilon: 0.01));
       expect(a.top, b.top);
-      // Three or more: stacked, full width, 8 apart.
       final rows = find.byType(DshUiActionButton);
       final c = tester.getRect(rows.at(2));
       final d = tester.getRect(rows.at(3));

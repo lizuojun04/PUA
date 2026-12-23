@@ -2,8 +2,6 @@ part of 'engine.dart';
 
 class _ScriptGenerationRecord implements TavernScriptGeneration {
   _ScriptGenerationRecord(this.owner, this.id, this.context, this.request, this.config, this.at, {this.slashSpec}) {
-    // Observe rejection immediately without replacing the caller's future.
-    // A caller may first await result long after the hot operation has failed.
     unawaited(_result.future.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
   }
   final _ScriptCoordinator owner;
@@ -30,7 +28,6 @@ class _ScriptGenerationRecord implements TavernScriptGeneration {
   TavernScriptGenerationStatus status = TavernScriptGenerationStatus.preparing;
   TavernScriptGenerationEvent? terminal;
 
-  // Known prior effects are separate from this request's own receipt carriers.
   bool get committed =>
       receipt.committed || terminal?.error?.committed == true || hookIssues.any((issue) => issue.committed);
 
@@ -59,8 +56,6 @@ class _ScriptGenerationRecord implements TavernScriptGeneration {
 
   @override
   Stream<TavernScriptGenerationEvent> get events => Stream<TavernScriptGenerationEvent>.multi((observer) {
-    // Snapshot and registration are one synchronous section. This snapshot is
-    // private to this observer, never rebroadcast as a logical engine event.
     final ended = terminal;
     if (ended != null) {
       observer.add(_event(ended.kind, error: ended.error, snapshot: true));
@@ -78,7 +73,6 @@ class _ScriptGenerationRecord implements TavernScriptGeneration {
   void emit(TavernScriptGenerationEventKind kind, {String? delta}) {
     if (terminal != null) return;
     seq++;
-    // A late observer gets the current sequence and buffered text in its own snapshot.
     if (observers.isEmpty) return;
     final event = _event(kind, delta: delta);
     for (final observer in observers.toList()) {
@@ -219,9 +213,6 @@ extension _ScriptGenerationOperations on _ScriptCoordinator {
     );
     _generations[id] = record;
     if (_helperOptions(request) != null) _helperControl.changed();
-    // Start now, independently of observations. Storage ownership is acquired
-    // before returning the handle, so backup cannot pass between admission and
-    // the first asynchronous read.
     unawaited(_runGeneration(record));
     return record;
   }
@@ -231,7 +222,6 @@ extension _ScriptGenerationOperations on _ScriptCoordinator {
       final prepared = await _prepareGenerationOwned(record);
       record.cancellation.check();
       _context(record.context.value.id);
-      // The pure transport phase is not a backup storage barrier.
       final helperBody = record.helper?.applyWire(prepared.body);
       final body =
           await record.spreset?.request(
@@ -245,8 +235,6 @@ extension _ScriptGenerationOperations on _ScriptCoordinator {
       await _consumeGeneration(record, body);
     } catch (error) {
       if (record.terminal == null) record.finish(error: _generationFailure(record, error));
-      // All hot task failures have a structured result and an internal error
-      // observer. No detached error is sent to the isolate's uncaught zone.
     } finally {
       final spreset = record.spreset;
       if (spreset != null) {
@@ -262,7 +250,6 @@ extension _ScriptGenerationOperations on _ScriptCoordinator {
   Future<_ScriptPreparedGeneration> _prepareGenerationOwned(_ScriptGenerationRecord record) {
     final completed = Completer<_ScriptPreparedGeneration>();
     final owned = engine._trackOperation(completed.future);
-    // Register before dispatch can synchronously reenter backup()/close().
     unawaited(() async {
       try {
         if (record.helper == null) {
@@ -417,9 +404,6 @@ extension _ScriptGenerationOperations on _ScriptCoordinator {
       generationId: record.id,
       args: args,
     );
-    // A stopped generation still publishes its new terminal notification.
-    // Its delivery is independently cancelled by owner/host shutdown instead
-    // of inheriting the already cancelled token that ended the model work.
     unawaited(
       _deliver(
         record.context,
@@ -433,8 +417,6 @@ extension _ScriptGenerationOperations on _ScriptCoordinator {
               },
       ).then<void>((issues) {
         if (record.terminal == null) {
-          // This aggregate also contains engine-generated delivery issues. It
-          // propagates known occurrences; it is not another host observation.
           slashSpec?.owner.observeIssues(issues);
           record.hookIssues.addAll(issues);
         }
@@ -463,8 +445,6 @@ extension _ScriptGenerationOperations on _ScriptCoordinator {
       try {
         await subscription?.cancel();
       } catch (_) {
-        // This cancellation future is still owned through its actual terminal;
-        // late cleanup cannot replace the already fixed logical result.
       } finally {
         release();
       }
@@ -665,8 +645,6 @@ extension _ScriptGenerationOperations on _ScriptCoordinator {
       );
       unawaited(
         record.cancellation.whenCancelled.then<void>((_) async {
-          // A Helper output macro may already own a file/SQL carrier. Preserve
-          // its real adoption facts and drain before publishing cancellation.
           final pendingOutput = record.helper?.outputPending;
           if (pendingOutput != null) await pendingOutput;
           if (record.terminal == null) {

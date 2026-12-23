@@ -7,7 +7,6 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** AndroidManifest.xml and res/ against [LauncherIcons] (Gradle runs unit tests in app/android/app). */
 class LauncherManifestTest {
     private val main = File("src/main")
     private val ns = "io.github.ccch1mneyyy.dsh_app"
@@ -41,33 +40,27 @@ class LauncherManifestTest {
             assertEquals(alias.toString(), alias.enabledByManifest.toString(), element.getAttribute("android:enabled"))
             assertEquals("true", element.getAttribute("android:exported"))
             assertTrue(alias.toString(), element.isLauncher())
-            // Long-press shortcuts follow the entry.
             assertTrue(element.children("meta-data").any {
                 it.getAttribute("android:name") == "android.app.shortcuts" &&
                     it.getAttribute("android:resource") == "@xml/shortcuts"
             })
-            // Nothing but the launcher entry: shares, links and the tile stay on their activities.
             assertEquals(1, element.children("intent-filter").size)
         }
         val activities = app.children("activity")
         assertTrue(activities.none { it.isLauncher() })
         val mainActivity = activities.single { it.getAttribute("android:name") == ".MainActivity" }
-        // Read by MainActivity.getMetaData for every alias.
         assertTrue(mainActivity.children("meta-data").any { it.getAttribute("android:name") == "flutter_deeplinking_enabled" })
     }
 
     @Test fun thePhoneShowsTheAppAsDshGo() {
         val app = manifest().children("application").single()
-        // The name comes from build.gradle.kts: PUA, PUA 测试 (--side), or DSH Run (--run).
         assertEquals("\${appLabel}", app.getAttribute("android:label"))
         val gradle = File("build.gradle.kts").readText()
         assertTrue(gradle.contains("manifestPlaceholders[\"appLabel\"] = when {"))
         assertTrue(gradle.contains("runBuild -> \"DSH Run\""))
         assertTrue(gradle.contains("sideBuild -> \"PUA 测试\""))
         assertTrue(gradle.contains("else -> \"PUA\""))
-        // Notification titles say the same name.
         assertEquals("PUA", AppStrings.APP_NAME)
-        // Launcher entries, Recents and the share sheet all take the application's label.
         for (element in app.children("activity") + app.children("activity-alias")) {
             assertEquals(element.getAttribute("android:name"), "", element.getAttribute("android:label"))
         }

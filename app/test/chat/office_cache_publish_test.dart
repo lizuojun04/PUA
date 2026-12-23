@@ -8,7 +8,6 @@ import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Valid one-page PDF; both concurrent render requests return identical bytes.
 List<int> blankPdf() {
   final out = StringBuffer('%PDF-1.4\n');
   final offsets = <int>[0];
@@ -29,8 +28,6 @@ List<int> blankPdf() {
   return ascii.encode(out.toString());
 }
 
-// Same steps as SDK file_impl.dart writeAsBytes, with only a scheduling gate
-// after the real open. No byte changes, fake write failure or fake filesystem.
 class _WriteGateFile implements File {
   _WriteGateFile(this.inner, this.opened, this.release);
   final File inner;

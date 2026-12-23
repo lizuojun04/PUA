@@ -18,8 +18,6 @@ import '../engine_settings/support.dart';
 import '../shell/golden_harness.dart' show goldenApp;
 import '../support/semantics_tap_check.dart';
 
-// Public market metadata, trimmed without rewriting titles/descriptions. The
-// metadata failure below is deliberate fault injection, not a real package fault.
 final entries = (jsonDecode(File('test/plugins/fixtures/wave7-voice-market.json').readAsStringSync()) as List)
     .cast<Map<String, dynamic>>();
 const metadataFailure =
@@ -48,7 +46,6 @@ void main() {
               ],
             },
           );
-          // Installed from the market: its row is a plugin's.
           if (hasSchema) {
             host.bundles = [
               {
@@ -105,14 +102,12 @@ void main() {
             await tester.tap(find.text(appL10n.commonSettings));
             await flush(tester);
             expect(find.byType(PluginConfigPage), findsOneWidget);
-            // Main's collapse groups are cards whose first row is the header.
             await tester.tap(find.byType(SchemaCollapsedGroup).first);
             await settle(tester);
             final displayName = find.byWidgetPredicate(
               (w) => w is SchemaFieldTile && w.spec.path.last == 'displayName',
             );
             await tester.ensureVisible(displayName);
-            // The scroll lands on the next frame (the page opens with a search).
             await tester.pump();
             await tester.tap(displayName);
             await settle(tester);

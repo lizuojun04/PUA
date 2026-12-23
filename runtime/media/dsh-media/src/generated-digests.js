@@ -3,12 +3,6 @@ import { createHash } from 'node:crypto';
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const unknown = () => ({ status: 'unknown' });
 
-/**
- * Query optional content evidence from a trusted private index record.
- * The caller owns safe index loading and session/workspace authorization; a
- * model-provided record is never provenance. This function reads no paths and
- * does not migrate or bless historical files whose index has no digest.
- */
 export function queryGeneratedDigest(index, { sessionId, rid, path } = {}) {
   if (!record(index) || index.schemaVersion !== 1 || typeof sessionId !== 'string' || !sessionId
     || typeof rid !== 'string' || !/^m_[a-f0-9-]{36}$/.test(rid) || typeof path !== 'string' || !path
@@ -31,7 +25,6 @@ export function queryGeneratedDigest(index, { sessionId, rid, path } = {}) {
   return evidence ? { status: 'available', bytes: evidence.bytes, sha256: evidence.sha256 } : unknown();
 }
 
-/** Verify already-captured bytes, never re-open a mutable path. Not upload authorization. */
 export function verifyGeneratedDigest(index, selector, bytes) {
   const expected = queryGeneratedDigest(index, selector);
   if (expected.status !== 'available' || !(bytes instanceof Uint8Array)) return unknown();

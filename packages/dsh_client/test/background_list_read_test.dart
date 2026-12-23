@@ -155,8 +155,6 @@ void main() {
       });
 
       test('plugin bundle and entry metadata preserve localized and optional fields', () async {
-        // Same captured shape as plugins_api_test; the identifiers here are
-        // deliberately synthetic, and do not assert an installed live plugin.
         final row = {
           'name': 'test-bundle',
           'entryId': 'include:test-plugin',

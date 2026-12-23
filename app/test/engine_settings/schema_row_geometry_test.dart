@@ -1,8 +1,3 @@
-// Measured layout of the schema form's rows at 320dp and large text: a
-// title keeps priority over its value, and the local fallback row says
-// 「在网页版编辑此项」 in full under its title with the open-external glyph
-// on the chevrons' column.
-
 import 'package:dsh_app/ui/common/overview_card.dart' show OverviewChevron;
 import 'package:dsh_app/ui/engine_settings/engine_settings_page.dart';
 import 'package:dsh_app/ui/engine_settings/field_row.dart';
@@ -16,7 +11,6 @@ import '../shell/golden_harness.dart' show goldenApp;
 import 'form_catalog_scenarios.dart' show catalogFixture, formCatalogScenes, pumpCatalogScene;
 import 'support.dart';
 
-/// The catalog fields [values] names (plus `visible`), 320 wide at [scale].
 Future<void> pumpCatalogFields(WidgetTester tester, Map<String, Object?> values, {required double scale}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(320, 900);
@@ -49,7 +43,6 @@ Future<void> pumpCatalogFields(WidgetTester tester, Map<String, Object?> values,
 
 Finder rowOf(String title) => find.ancestor(of: find.text(title), matching: find.byType(EngineFieldRow)).first;
 
-/// Where a trailing glyph's ink ends on screen, from its glyph's geometry.
 double inkRight(WidgetTester tester, Finder row, IconData icon, double inkFraction) {
   final glyph = tester.getRect(find.descendant(of: row, matching: find.byIcon(icon)));
   return glyph.left + inkFraction * glyph.width;
@@ -72,8 +65,6 @@ void main() {
       expect(tester.getSize(find.text(title)).height, line, reason: '$title on one line');
       widths(title, value);
     }
-    // A short title leaves its value the rest of the line, more than the
-    // share it keeps against a long title.
     expect(tester.getSize(find.text('Text')).height, line);
     final (value, text) = widths('Text', long);
     expect(
@@ -103,7 +94,6 @@ void main() {
         final boxes = paragraph.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: word.length));
         expect(boxes.map((box) => box.top).toSet(), hasLength(1), reason: '「$title」 keeps 「$word」 on one line');
       }
-      // A title longer than its line keeps it: its value has its share only.
       final row = rowOf('Deepgram base url');
       final value = find.descendant(
         of: row,

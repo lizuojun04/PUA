@@ -1,14 +1,3 @@
-// What the host can generate with (media-generation §4.3, §4.6.5;
-// CR-722ae3f must-fix 1): the catalogue from the plugin's settings/describe
-// metadata — services.meta.extra["pua/media/catalog"], under whatever
-// namespace — crossed with the services really configured and keys really
-// there. Missing, broken or unknown catalogues give no generation mode; there
-// is no built-in model table to fall back on.
-//
-// fixtures/settings_describe_media_m0.json is the M0 candidate's namespace as
-// settings/describe serves it (schemastery {uid, refs}, the catalogue on the
-// services transform's meta), derived from its source, not recorded live.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,13 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 Map<String, Object?> _m0() =>
     jsonDecode(File('test/media/fixtures/settings_describe_media_m0.json').readAsStringSync()) as Map<String, Object?>;
 
-/// The fixture's media namespace, editable.
 Map<String, Object?> _ns(Map<String, Object?> describe) =>
     (describe['namespaces']! as List).single as Map<String, Object?>;
 
 Map<String, Object?> _value(Map<String, Object?> describe) => _ns(describe)['value']! as Map<String, Object?>;
 
-/// The catalogue inside the schema graph.
 Map<String, Object?> _catalog(Map<String, Object?> describe) {
   final refs = (_ns(describe)['schema']! as Map)['refs']! as Map;
   for (final node in refs.values) {
@@ -311,7 +298,6 @@ void main() {
       final params = GenerateParams.fromHeader(header, twoServices);
       expect(twoServices.resolve(params.model, GenerateKind.image)?.service.id, 'home');
       expect((params.aspect, params.count, params.quality), ('2:3', 2, 'medium'));
-      // Round trip: the same header again.
       expect(params.tryMessage('猫').text, '〔生成图像 · 2:3 · 2 张 · 质量=medium · GPT Image 2〈home/gpt-image-2〉〕\n猫');
     });
 
@@ -321,7 +307,6 @@ void main() {
       expect(twoServices.resolve(params.model, GenerateKind.image), isNull);
       expect(params.model?.label, 'GPT Image 2');
       expect(params.aspect, '3:2');
-      // fitTo leaves an unresolved choice alone; it does not pick the first.
       expect(twoServices.resolve(params.fitTo(twoServices).model, GenerateKind.image), isNull);
     });
 
@@ -383,7 +368,6 @@ void main() {
       expect(old.model, isNull);
       final fitted = old.fitTo(twoServices);
       expect(fitted.model?.id, 'gpt-image-2');
-      // 3:4 and 2k aren't this model's: its own first ratio, quality left to the host.
       expect((fitted.aspect, fitted.count, fitted.quality), ('1:1', 2, null));
     });
   });
@@ -490,8 +474,6 @@ void main() {
         'modelId': 'gpt-image-2',
         'imageModelId': 'gpt-image-2.5-flare',
       };
-      // No kind service: the legacy service stays; a kind model it can't
-      // serve falls back to the legacy model, as in the plugin.
       final legacy = _read(describe).defaultFor(GenerateKind.image);
       expect((legacy?.service.id, legacy?.model.id), ('office', 'gpt-image-2'));
     });

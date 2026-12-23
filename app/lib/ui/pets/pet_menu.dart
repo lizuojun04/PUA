@@ -1,6 +1,3 @@
-// The pet's long-press menu (换宠物 · 藏起来 1 小时 · 宠物设置), in the same sheet as the
-// message menu.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,7 +14,6 @@ import '../theme/app_icons.dart';
 import 'pet_picker.dart';
 import 'pet_settings_page.dart';
 
-/// What the menu offers, in its order.
 enum PetMenuAction {
   swap,
   hide,
@@ -36,7 +32,6 @@ enum PetMenuAction {
   };
 }
 
-/// How long 「藏起来」 lasts.
 const petHideFor = Duration(hours: 1);
 
 Future<void> showPetMenu(BuildContext context, {required PetPack pack}) async {
@@ -74,8 +69,6 @@ Future<void> showPetMenu(BuildContext context, {required PetPack pack}) async {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SheetTitleBar(context.l10n.botsPetChange),
-              // Brought pets add rows: past the sheet's height the grid
-              // scrolls under the title instead of pushing 不显示 off.
               Flexible(
                 child: SingleChildScrollView(
                   child: PetPicker(

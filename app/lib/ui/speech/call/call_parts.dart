@@ -1,7 +1,3 @@
-// The call page's smaller pieces: glass keys that give under the finger, the
-// red hang-up key, the line saying what is happening (with breathing dots),
-// the clock, what was heard, and her words arriving character by character.
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -13,8 +9,6 @@ import '../../../feel/feel.dart';
 import '../../theme/theme.dart';
 import 'call_visuals.dart';
 
-/// A round key on frosted glass; [on] fills it white. Gives a little under
-/// the finger and springs back.
 class CallKey extends StatefulWidget {
   const CallKey({
     super.key,
@@ -116,7 +110,6 @@ class _CallKeyState extends State<CallKey> {
   }
 }
 
-/// The red key that ends the call, glowing softly; its receiver tips down when pressed.
 class HangUpKey extends StatefulWidget {
   const HangUpKey({super.key, required this.icon, required this.label, required this.onTap, this.size = 74});
 
@@ -187,7 +180,6 @@ class _HangUpKeyState extends State<HangUpKey> {
   }
 }
 
-/// What is happening, sliding in when it changes; [dots] breathe after it.
 class CallStatus extends StatelessWidget {
   const CallStatus({super.key, required this.text, this.dots = false, this.color});
 
@@ -267,7 +259,6 @@ class _DotsState extends State<_Dots> with SingleTickerProviderStateMixin {
   }
 }
 
-/// mm:ss since the call connected, with a breathing live dot; ticks on its own.
 class CallTimer extends StatefulWidget {
   const CallTimer({super.key, required this.since, required this.live});
 
@@ -290,7 +281,6 @@ class _CallTimerState extends State<CallTimer> with SingleTickerProviderStateMix
     _next();
   }
 
-  /// The next second on the clock, as it turns.
   void _next() {
     _tick?.cancel();
     _tick = Timer(Duration(milliseconds: 1000 - _elapsed().inMilliseconds % 1000), () {
@@ -350,8 +340,6 @@ class _CallTimerState extends State<CallTimer> with SingleTickerProviderStateMix
   }
 }
 
-/// What the person said: up to [lines] lines, larger while they are still
-/// speaking ([speaking]) and stepping back once she answers.
 class HeardLine extends StatelessWidget {
   const HeardLine({super.key, required this.text, this.speaking = false, this.lines = 3});
 
@@ -378,7 +366,6 @@ class HeardLine extends StatelessWidget {
           child: child,
         ),
       ),
-      // A new thing said comes in; words added to the same one just grow.
       child: KeyedSubtree(
         key: ValueKey(text.isEmpty ? '' : text.substring(0, math.min(4, text.length))),
         child: text.isEmpty
@@ -399,8 +386,6 @@ class HeardLine extends StatelessWidget {
   }
 }
 
-/// [span] centred in as many lines as it needs, at most [lines]: longer text
-/// keeps its end in view, the top line fading out.
 class CaptionWindow extends StatefulWidget {
   const CaptionWindow({super.key, required this.span, required this.lines});
 
@@ -412,8 +397,6 @@ class CaptionWindow extends StatefulWidget {
 }
 
 class _CaptionWindowState extends State<CaptionWindow> {
-  // Kept across builds: words that only fade in (a color change) keep the
-  // last layout, so the reveal's every tick doesn't lay the caption out again.
   final _painter = TextPainter(textAlign: TextAlign.center);
 
   @override
@@ -464,26 +447,20 @@ class _CaptionWindowState extends State<CaptionWindow> {
   );
 }
 
-/// [i] moved back off the middle of a surrogate pair: half an emoji in a
-/// span of its own is not text, and draws as a replacement mark.
 int _whole(String text, int i) =>
     i > 0 && i < text.length && (text.codeUnitAt(i) & 0xFC00) == 0xDC00 && (text.codeUnitAt(i - 1) & 0xFC00) == 0xD800
     ? i - 1
     : i;
 
-/// Her words as they arrive: the newest characters fade in one after another;
-/// past [lines] lines the oldest fade out at the top.
 class RevealText extends StatefulWidget {
   const RevealText({super.key, required this.text, this.style, this.lines = 5, this.window = 220, this.done = false});
 
   final String text;
 
-  /// No more is coming: the last characters settle in.
   final bool done;
   final TextStyle? style;
   final int lines;
 
-  /// At most this many of the last characters are shown.
   final int window;
 
   @override
@@ -495,12 +472,8 @@ class _RevealTextState extends State<RevealText> with SingleTickerProviderStateM
   double _shown = 0;
   Duration _last = Duration.zero;
 
-  /// How many characters fade in together.
   static const _tail = 8;
 
-  /// Where the reveal is headed: the end, its newest characters still coming
-  /// in; once [RevealText.done], past it, so they come in whole. Nothing to
-  /// reveal holds it at the start, for the words that come next.
   double get _target => widget.text.isEmpty ? 0 : widget.text.length + (widget.done ? _tail.toDouble() : 0.0);
 
   @override
@@ -526,7 +499,6 @@ class _RevealTextState extends State<RevealText> with SingleTickerProviderStateM
     final dt = _last == Duration.zero ? 0.016 : (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
     final target = _target;
-    // Catch up faster the further behind: never more than a second late.
     final rate = math.max(26.0, (target - _shown) * 2.2);
     _shown = math.min(target, _shown + rate * dt);
     if (!AppMotion.reduced(context)) setState(() {});
@@ -544,7 +516,6 @@ class _RevealTextState extends State<RevealText> with SingleTickerProviderStateM
     final text = widget.text;
     final shown = AppMotion.reduced(context) ? text.length + _tail.toDouble() : _shown;
     final end = _whole(text, shown.ceil().clamp(0, text.length));
-    // Past an emoji's first half, not back before it: the window stays [window] long.
     final cut = math.max(0, end - widget.window);
     final start = _whole(text, cut) == cut ? cut : cut + 1;
     final base = widget.style ?? DefaultTextStyle.of(context).style;
@@ -565,7 +536,6 @@ class _RevealTextState extends State<RevealText> with SingleTickerProviderStateM
       i = next;
     }
     if (spans.isEmpty) return const SizedBox(width: double.infinity);
-    // The newest lines in view: the words grow upward, as tall as they need.
     return CaptionWindow(
       span: TextSpan(children: spans),
       lines: widget.lines,

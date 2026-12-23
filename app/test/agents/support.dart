@@ -1,14 +1,9 @@
-// Shared fixtures for the multi-agent tests: a host session list shaped like
-// DSH 0.2.1-rc.2's `session/list` (checked against a throwaway `dsh web`
-// running a scripted model), a team, and fakes for the team panel.
-
 import 'package:dsh_app/state/agents_state.dart';
 import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
-/// Frozen "now" for live timers.
 final agentsNow = DateTime(2026, 10, 24, 14, 30);
 
 const parentId = 'session-parent';
@@ -38,8 +33,6 @@ Map<String, Object?> _identity(String label) => {'mode': 'continuable', 'label':
 
 int _ms(DateTime t) => t.millisecondsSinceEpoch;
 
-/// A parent with three children (finished, running, failed), one of which
-/// delegated once more.
 Map<String, SessionSummary> sampleAgentSessions({bool withTeam = false}) {
   final rows = [
     _summary(
@@ -203,7 +196,6 @@ List<TeamMessage> sampleMessages() => [
   ),
 ];
 
-/// Serves a fixed team instead of watching the Host.
 class FakeTeam extends TeamController {
   FakeTeam(super.leadId, this.team);
 
@@ -216,7 +208,6 @@ class FakeTeam extends TeamController {
   Future<void> refresh() async {}
 }
 
-/// The installed bundles, recording switches.
 class FakeInstalled extends InstalledPluginsController {
   FakeInstalled(this.bundles);
 
@@ -238,7 +229,6 @@ class FakeInstalled extends InstalledPluginsController {
 
 const teamBundleOff = PluginBundle(name: agentTeamBundle, official: true, optional: true, availability: 'installation');
 
-/// Overrides for a page that reads the agents state of [sessions].
 List<Override> agentsOverrides(
   Map<String, SessionSummary> sessions, {
   TeamSnapshot? team,

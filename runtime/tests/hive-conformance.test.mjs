@@ -1,6 +1,3 @@
-// What one node does with what reaches it, step by step, in random networks. The
-// Dart node (packages/dsh_client/lib/src/hive) replays the same steps and must answer
-// with the same frames. Run with UPDATE_HIVE_CONFORMANCE=1 after changing the kernel.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -21,7 +18,6 @@ async function record(seed, steps) {
     me.node = new Node(name, { journal, now: () => at, clock: () => ++me.clock, mint: () => `${name}${++me.minted}`, onMessage: (from, body) => { told('message', from, body); return body; } });
     me.read = feed => me.node.subscribe(feed, {}, (entries, change) => told('entries', feed, entries, change.reset, change.head ?? null), { onGone: () => told('gone', feed) });
   };
-  /** One step at one node, settled; what the watched one did and answered is kept. */
   const step = async (name, what, run) => {
     at += 1 + int(40); out = [];
     run(peers.get(name));

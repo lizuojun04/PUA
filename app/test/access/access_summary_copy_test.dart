@@ -1,7 +1,3 @@
-// The first-run summary names where things live in 设置; the names must be
-// the way there as the settings hub has it (系统权限 and 语音 sit under
-// 通用), in both languages (0.9.8 smoke 02w).
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/settings/index/spots.dart';
 import 'package:flutter_test/flutter_test.dart';

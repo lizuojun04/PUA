@@ -1,12 +1,3 @@
-// 语音通话: one page over the conversation, lit like Siri but quieter: a
-// sphere of clear glass with soft colour drifting inside, the same colour
-// running faintly round the screen's edge, all of it made from the theme's
-// colour and following its light or dark (call/call_visuals.dart). Behind it a dark field, the person's own picture,
-// or 伙伴小屋's character mouthing the reply (call/call_backdrop.dart). What was
-// heard and what she says arrive underneath; mute, hang up and loudspeaker sit
-// at the bottom; an approval or question the conversation waits on comes up
-// above them and is answered right here.
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -55,8 +46,6 @@ import 'call/call_transcript.dart';
 import 'call/call_visuals.dart';
 import 'speech_ui.dart';
 
-/// Opens a call with the main chat's conversation. [session] gives its id,
-/// creating it for a new chat; [title] heads the page.
 Future<void> openChatCall(
   BuildContext context, {
   required String title,
@@ -66,8 +55,6 @@ Future<void> openChatCall(
   await openVoiceCall(context, title: title, conversation: ChatCallConversation(container, session));
 }
 
-/// Opens a call with [conversation]; [backdrop], when given, is the picture
-/// behind it whatever the call settings say (her room's call shows her).
 Future<void> openVoiceCall(
   BuildContext context, {
   required String title,
@@ -85,7 +72,6 @@ Future<void> openVoiceCall(
       pageBuilder: (_, _, _) => VoiceCallPage(title: title, conversation: conversation, backdrop: backdrop),
       transitionsBuilder: (_, animation, _, child) {
         final curve = CurvedAnimation(parent: animation, curve: AppMotion.enter, reverseCurve: AppMotion.exit);
-        // Opening: the page rises out of the dark.
         return FadeTransition(
           opacity: curve,
           child: ScaleTransition(scale: Tween(begin: 1.06, end: 1.0).animate(curve), child: child),
@@ -93,7 +79,6 @@ Future<void> openVoiceCall(
       },
     ),
   );
-  // Off the call: its conversation is no longer the one being heard (ChatCallConversation set it).
   container.read(callChatProvider.notifier).set(null);
 }
 
@@ -103,7 +88,6 @@ class VoiceCallPage extends ConsumerStatefulWidget {
   final String title;
   final CallConversation conversation;
 
-  /// The picture behind the call instead of the one in the call settings.
   final CallBackdrop? backdrop;
 
   @override
@@ -126,15 +110,10 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
   String? _imageChecked;
   bool _imageExists = false;
 
-  /// A finger on the light: it gives a little.
   bool _pressed = false;
 
-  /// The system asks for less motion (read each build): the light holds still
-  /// and the page comes in without its staggered rise.
   bool _still = false;
 
-  /// What [build] shows of the call. Not the audio levels: the light reads those
-  /// itself each frame, so they alone (some 25 updates a second) leave the page as it is.
   Object _shows() => (
     _call.phase,
     _call.ended,
@@ -151,7 +130,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     },
   );
 
-  /// [_shows] as of the last build.
   Object? _built;
 
   @override
@@ -160,7 +138,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     WidgetsBinding.instance.addObserver(this);
     final callSettings = ref.read(callSettingsProvider.notifier);
     final voices = ref.read(speechVoiceSettingsProvider.notifier);
-    // The chosen voice, as soon as the settings have been read (the first reply comes later).
     _voice = ref.read(speechVoiceSettingsProvider) ?? voices.defaults;
     final speaker = ref.read(speechSpeakerProvider);
     final audio = ref.read(speechAudioProvider);
@@ -170,7 +147,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
       audio: audio,
       conversation: widget.conversation,
       recognizer: () async {
-        // The phone's own voice warms up while the call starts, not when changed mid-reply.
         await _settleVoice(warm: _call.phase == CallPhase.starting);
         if (!mounted) return null;
         return ref.read(callRecognizerProvider)();
@@ -184,7 +160,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
         levels: true,
         gap: ref.read(deepSeekSpeechGapProvider),
       ),
-      // The saved ones, not the defaults shown while they load (a first call after launch).
       choices: () async {
         final saved = await callSettings.ready();
         return (
@@ -197,32 +172,25 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
       permission: () async => await bridge.requestPermission() == VoicePermission.granted,
       cutNote: (heard) => appNote(heard.isEmpty ? appL10n.speechCallCutEarly : appL10n.speechCallCutNote(heard)),
       thinkingCue: () async {
-        // Asked again after the settings: her voice may have begun meanwhile.
         if ((await callSettings.ready()).cue && _call.cueStill) await playThinkingCue(audio);
       },
       keepInBackground: () async => (await callSettings.ready()).background,
       callTitle: widget.title,
     )..addListener(_changed);
-    // Changed in 通话设置 (or anywhere) during the call: from the next sentence on.
     ref.listenManual(speechVoiceSettingsProvider, (_, _) => unawaited(_settleVoice()));
     ref.listenManual(voiceSettingsProvider, (_, _) => unawaited(_call.refreshRecognizer()));
     ref.listenManual(cloudAsrProvider, (_, _) => unawaited(_call.refreshRecognizer()));
     ref.listenManual(callSettingsProvider.select((s) => s.pause), (_, pause) => _call.setPause(pause));
     ref.listenManual(callSettingsProvider.select((s) => s.background), (_, on) => unawaited(_call.setBackground(on)));
-    // Felt only: the call's sounds are the microphone's own, as it opens and closes (_arrived).
     Feel.haptic(Haptic.press);
     _enter.forward();
     unawaited(_start());
   }
 
-  /// Live captions, once the call listens, when the streaming model is on the phone.
   LiveWords? _live;
 
-  /// Her voice for the next reply.
   late CompanionVoiceSettings _voice;
 
-  /// [_voice] from the settings: DeepSeek's with nobody to pay for it here
-  /// becomes the phone's own; the phone's own warms up.
   Future<void> _settleVoice({bool warm = false}) async {
     final mine = ++_settling;
     var next = await ref.read(speechVoiceSettingsProvider.notifier).ready();
@@ -235,11 +203,7 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
         speech.close();
       }
     }
-    // A later choice has the last word, whichever answer comes back first.
     if (!mounted || mine != _settling) return;
-    // Setting the speaker up would cut a reply it is reading: that only as the
-    // call starts; a change later only starts the phone's engine, and takes
-    // effect with the next reply.
     if (next.source != CompanionVoiceSource.deepseek) {
       final speaker = ref.read(speechSpeakerProvider);
       unawaited(warm ? speaker.ready(next) : speaker.warmPhone());
@@ -280,7 +244,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
         StreamingPcmSource.call,
         _call.live,
         trial: chosen.trial,
-        // Captions that stop mid-call leave the call itself going.
         onFailure: (_) {
           if (identical(_live, live)) _live = null;
         },
@@ -293,7 +256,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
         unawaited(created.stop());
       }
     } on Object {
-      // Without live captions the call goes on as before.
       if (live == null || identical(_live, live)) _live = null;
     } finally {
       _startingLive = false;
@@ -313,8 +275,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
   void _changed() {
     if (!mounted) return;
     final phase = _call.phase;
-    // Listening only proves the microphone opened. A received assistant
-    // reply proves the call's conversation path actually worked.
     if (_callConnect != null && phase == CallPhase.speaking) {
       _callConnect?.call(UsageOutcome.ready);
       _callConnect = null;
@@ -329,8 +289,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
       _callConnect = null;
       _callSession?.call(why == CallEnd.failed ? UsageOutcome.failed : UsageOutcome.ready);
       _callSession = null;
-      // The captions' recognizer (its models) goes with the call, not with the
-      // page: in the background the page only leaves once the app is back.
       final live = _live;
       _live = null;
       unawaited(live?.stop());
@@ -341,14 +299,11 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
       _shown = phase;
     }
     if (phase == CallPhase.ended && _leave == null) {
-      // Hung up: the light sinks away first. Ended for a reason: the reason stays a moment.
       _leave = Timer(
         _call.ended == CallEnd.hungUp ? const Duration(milliseconds: 380) : const Duration(milliseconds: 2600),
         () {
           if (!mounted) return;
-          // The call page itself, not a sheet open over it (字幕, 背景).
           final route = ModalRoute.of(context);
-          // Already left (Back just before this): nothing of anyone else's is closed.
           if (route == null || !route.isActive) return;
           final navigator = Navigator.of(context);
           if (!route.isCurrent) navigator.popUntil((r) => r == route);
@@ -359,13 +314,11 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     if (_shows() != _built) setState(() {});
   }
 
-  /// A new phase: a touch under the finger, and her mood when she is there.
   void _arrived(CallPhase phase) {
     switch (phase) {
       case CallPhase.listening when _since == null:
         _since = DateTime.now();
         Feel.moment(Haptic.micOn, Cue.micOn);
-        // Anonymous usage statistics: a call got through (the microphone is on).
         ref.read(usageStatsProvider.notifier).count(UsageCount.call);
       case CallPhase.hearing:
         Feel.tick();
@@ -417,7 +370,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
   }
 
   void _hangUp() {
-    // Heard as the microphone closing (_arrived).
     Feel.haptic(Haptic.thud);
     _call.hangUp();
   }
@@ -456,8 +408,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     };
   }
 
-  /// The light in the middle: Libraries.dev's voice ring (its ribbon or its single line),
-  /// listening to the person, speaking with her voice, turning while it thinks; or the glass orb.
   Widget _light(CallVisual visual, CallPalette palette, bool dark, double size) {
     if (visual == CallVisual.glass) {
       return CallLight(key: const ValueKey('glass'), scene: _scene, palette: palette, size: size);
@@ -483,7 +433,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     );
   }
 
-  /// [child] coming in with the page: a fade and a short rise, starting at [from] (0–1).
   Widget _rise(double from, Widget child, {double distance = 18}) {
     if (_still) return child;
     final curve = _enter.drive(CurveTween(curve: Interval(from, math.min(1, from + 0.5), curve: Curves.easeOutCubic)));
@@ -497,7 +446,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     );
   }
 
-  /// The light, which gives a little under the finger; tapped while she speaks, she skips ahead.
   Widget _lightKey(L10n l10n, String status, CallVisual visual, CallPalette palette, bool dark, double size) {
     return Semantics(
       button: _call.phase == CallPhase.speaking,
@@ -527,7 +475,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     );
   }
 
-  /// [child] growing and shrinking smoothly as its words come and go (at once with less motion).
   Widget _grow(Widget child) => _still
       ? child
       : AnimatedSize(
@@ -551,11 +498,8 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     final settings = ref.watch(callSettingsProvider);
     final performance = ref.watch(performanceDefaultsProvider);
     final blur = performance.blur;
-    // The keys sit over a field that moves every frame, so their frosting is redone every
-    // frame too: more than HarmonyOS's renderer, or the light mode, can spare.
     final keyBlur = blur && !performance.lightweight && ref.watch(operatingSystemProvider) != 'ohos';
     final ended = _call.phase == CallPhase.ended;
-    // Looked up once per picture, not on each of the 25 level updates a second.
     if (settings.image != _imageChecked) {
       _imageChecked = settings.image;
       _imageExists = settings.image.isNotEmpty && File(settings.image).existsSync();
@@ -572,10 +516,8 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     final lightSize = math.min(340.0, width * 0.86);
     final hearing = _call.phase == CallPhase.hearing;
     final heard = ended ? '' : _call.heard;
-    // While the person speaks, her last words step aside for theirs.
     final reply = hearing ? '' : speakable(_call.caption).replaceAll('\n', ' ');
     final failing = ended ? null : error;
-    // Light or dark as the theme is; a picture or her behind always reads as dark.
     final dark = theme.brightness == Brightness.dark || image != null;
     final palette = CallPalette.of(theme.colorScheme, light: !dark);
     final ink = CallInk(dark: dark, child: const SizedBox());
@@ -592,7 +534,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
               fit: StackFit.expand,
               children: [
                 CallField(scene: _scene, palette: palette, center: 0.4),
-                // A new backdrop fades in over the old one.
                 AnimatedSwitcher(
                   duration: AppMotion.of(context, AppMotion.slow),
                   switchInCurve: AppMotion.enter,
@@ -602,7 +543,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
                     _ => const SizedBox.expand(key: ValueKey('sea')),
                   },
                 ),
-                // The screen's edge glows only with the glass orb; the ring is light enough on its own.
                 if (settings.visual == CallVisual.glass) CallEdgeGlow(scene: _scene, palette: palette),
                 SafeArea(
                   child: Column(
@@ -617,14 +557,12 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
                           onTranscript: _openTranscript,
                           onBackdrop: ended
                               ? null
-                              // Trying voices out plays on her speaker: she stops this reply first.
                               : () => unawaited(showCallBackdropSheet(context, inCall: true, beforeVoice: _call.skip)),
                         ),
                         distance: -14,
                       ),
                       Expanded(
                             child: LayoutBuilder(
-                                // The words below take the room they need; the light gives way (to 56 % at least).
                                 builder: (context, box) => Center(
                                   child: Transform.scale(
                                     scale: (box.maxHeight / (lightSize * 1.04)).clamp(0.56, 1.0),
@@ -646,7 +584,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
                         ),
                       ),
                       const SizedBox(height: 14),
-                      // What is being said, as much of it as fits; a tap opens all of it.
                       Semantics(
                         button: _call.turns.isNotEmpty,
                         hint: _call.turns.isNotEmpty ? l10n.speechCallTranscriptHint : null,
@@ -749,8 +686,6 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
   }
 }
 
-/// The top bar: the clock and the conversation's name in one frosted capsule,
-/// between two frosted round keys, 字幕 and 背景, all three the same height.
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.title,
@@ -835,8 +770,6 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// Frosted glass 40 high in [shape]: the call's glass tint and hairline over a
-/// blur of what is behind ([blur], as the performance setting allows).
 class _Frosted extends StatelessWidget {
   const _Frosted({required this.shape, required this.blur, required this.child, this.width});
 
@@ -865,7 +798,6 @@ class _Frosted extends StatelessWidget {
   }
 }
 
-/// A small round glass key in the top bar; gives a little under the finger.
 class _RoundKey extends StatefulWidget {
   const _RoundKey({super.key, required this.icon, required this.label, required this.blur, required this.onTap});
 

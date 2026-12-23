@@ -23,8 +23,6 @@ it('rejects truncated/trailing JPEG and a frame-free stream without decoding pix
   }
 });
 it('checks both the existing 4096 side limit and the 16MiB RGBA geometry limit', () => {
-  // Only header policy is under test; these changed headers are not claimed
-  // to match or validate the sample's compressed pixel data.
   const source = jpeg(), frame = source.indexOf(Buffer.from([255, 192])); expect(frame).toBeGreaterThan(0);
   const within = Buffer.from(source); within.writeUInt16BE(4096, frame + 7);
   expect(previewImage(within, 'wide.jpg').width).toBe(4096);

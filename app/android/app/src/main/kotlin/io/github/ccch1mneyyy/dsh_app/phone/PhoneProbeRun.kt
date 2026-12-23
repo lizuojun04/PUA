@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-/** One debuggable service binding owns its run; input extras cannot supply another run's identity. */
 internal class PhoneProbeRun(
     private val sessions: PhoneTaskSessions,
     private val server: McpServer,
@@ -59,7 +58,6 @@ internal class PhoneProbeRun(
             calls > 0
         }
         if (started) {
-            // The same lock orders the final live check before admission and this existing-record-only end.
             val task = synchronized(launchLock) { sessions.admitSkillEnd(session, run, "unknown", currentLaunch) }
             if (task != null) settle(task)
         }

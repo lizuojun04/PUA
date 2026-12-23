@@ -1,5 +1,3 @@
-// Synthetic producer fixtures. Generated callbacks are an explicit producer
-// action; ordinary configuration input does not automatically become source.
 export const INPUT='SYNTH_CB_R1_INPUT_';
 export const SOURCE='SYNTH_CB_R1_SOURCE_';
 export const PUBLIC='SYNTH_CB_R1_PUBLIC_';
@@ -57,8 +55,6 @@ export function makeCases(z){
 
 export function makeHostSchema(z){
  const cases=makeCases(z);
- // The ordinary validation callback captures this error string; it does not
- // embed its value in source. This separates error response from source tests.
  const validationError=ERROR;
  const count=z.transform(z.number().default(1),value=>{
   if(value===13)throw Error(validationError);

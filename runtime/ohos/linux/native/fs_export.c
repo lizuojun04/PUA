@@ -1,19 +1,3 @@
-/*
- * An App-owned host directory exported to the guest over virtio-9p (9P2000.L).
- *
- * Replaces TinyEMU's fs_disk in the embedded build. fs_disk keeps a host path
- * string per fid and lets the host resolve it, so a symlink the guest made, or
- * a directory it renamed under an open fid, leads the host anywhere the App can
- * reach. Here every operation resolves its root-relative path again from the
- * export root, one component at a time with O_NOFOLLOW: the guest kernel
- * resolves its own symlinks, the host never follows one. Names are single
- * components; "." and ".." are refused.
- *
- * Every object is reported as owned by the fixed unprivileged guest job
- * identity, so host permission bits apply to it as the owner. Errors keep their
- * Linux errno, which 9P2000.L carries unchanged between these Linux hosts and
- * the riscv64 guest.
- */
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -34,13 +18,13 @@
 
 typedef struct {
     FSDevice common;
-    int root; /* O_PATH directory of the export */
+    int root;
 } FSExport;
 
 struct FSFile {
-    char *rel;  /* "" for the export root, else validated names joined by '/' */
-    int fd;     /* opened regular file or -1 */
-    DIR *dir;   /* opened directory or NULL */
+    char *rel;
+    int fd;
+    DIR *dir;
 };
 
 static int host_error(void)
@@ -66,7 +50,6 @@ static char *join(const char *rel, const char *name)
     return path;
 }
 
-/* The directory at rel, never through a symlink. */
 static int open_dir(FSExport *fs, const char *rel)
 {
     char *copy = strdup(rel), *save = NULL, *name;
@@ -88,7 +71,6 @@ static int open_dir(FSExport *fs, const char *rel)
     return fd;
 }
 
-/* The directory holding rel and its last name ("." for the root). */
 static int open_parent(FSExport *fs, const char *rel, const char **leaf)
 {
     const char *slash = strrchr(rel, '/');
@@ -226,7 +208,6 @@ static const int open_flags[][2] = {
     { P9_O_DSYNC, O_DSYNC }, { P9_O_SYNC, O_SYNC },
 };
 
-/* O_NONBLOCK: a FIFO in the export must not stall the VM thread on open. */
 static int host_flags(uint32_t flags)
 {
     int ret = (flags & P9_O_NOACCESS) | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC;
@@ -237,7 +218,6 @@ static int host_flags(uint32_t flags)
     return ret;
 }
 
-/* A directory is read through DIR; anything else through its fd. */
 static int adopt(FSFile *f, int fd, FSQID *qid)
 {
     struct stat st;
@@ -334,13 +314,11 @@ static int set_attributes(int parent, const char *leaf, uint32_t mask, uint32_t 
 
     if (fstatat(parent, leaf, &st, AT_SYMLINK_NOFOLLOW))
         return host_error();
-    /* Everything already belongs to the guest identity; no other owner exists. */
     if (((mask & P9_SETATTR_UID) && uid != GUEST_ID) || ((mask & P9_SETATTR_GID) && gid != GUEST_ID))
         return -EPERM;
     if (mask & P9_SETATTR_MODE) {
         if (S_ISLNK(st.st_mode))
             return -EOPNOTSUPP;
-        /* Checked and changed on one object: never follows a link swapped in meanwhile. */
         if (fchmodat(parent, leaf, mode, AT_SYMLINK_NOFOLLOW))
             return host_error();
     }
@@ -535,7 +513,6 @@ static int ex_unlinkat(FSDevice *fs1, FSFile *f, const char *name)
         return -EINVAL;
     if ((fd = open_dir((FSExport *)fs1, f->rel)) < 0)
         return host_error();
-    /* Like remove(3): Tunlinkat names files and directories alike. */
     ret = unlinkat(fd, name, 0);
     if (ret && errno == EISDIR)
         ret = unlinkat(fd, name, AT_REMOVEDIR);

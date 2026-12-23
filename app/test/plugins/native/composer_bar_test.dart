@@ -1,9 +1,3 @@
-// The row above the composer: ui.json's capsules and the plugins' in one
-// row, the plugins' status line above it, and what a tap does — insert,
-// never send; static effects without asking the plugin; the 3 s window;
-// the one-time 「要读取剪贴板」; deferred results with a working capsule
-// that a tap cancels.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/android_features.dart';
@@ -33,7 +27,6 @@ const _quick = [
   UiQuickAction(label: '压缩', action: UiCommandAction('compact')),
 ];
 
-/// The bar over a stand-in composer, at the bottom of a phone screen.
 Widget bar(
   FakeBridge bridge, {
   FakeComposer? composer,
@@ -310,7 +303,6 @@ void main() {
     final capsule = find.widgetWithText(ComposerCapsule, '译成英文');
     final before = tester.getRect(capsule);
 
-    // 1. Done: the result lands in the composer.
     await tester.tap(capsule);
     await pumpFrames(tester, 3);
     expect(find.byKey(const ValueKey('capsule-ring')), findsOneWidget);
@@ -332,7 +324,6 @@ void main() {
     expect(composer.inserted, ['Hello']);
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    // 2. A tap on the working capsule cancels; no note for that.
     await tester.tap(capsule);
     await pumpFrames(tester, 3);
     await tester.tap(capsule);
@@ -343,7 +334,6 @@ void main() {
     expect(find.text('没完成'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    // 3. Void (timed out on the host): one short note.
     await tester.tap(capsule);
     await pumpFrames(tester, 3);
     bridge.socket.push({'t': 'void', 'pending': 'p3', 'reason': 'timeout'});
@@ -369,13 +359,11 @@ void main() {
     expect(first.left - lead.right, CapsuleMetrics.gap);
     expect(composer.top - lead.bottom, CapsuleMetrics.below);
 
-    // Scrolled to the end, the pill stays where it was.
     await tester.drag(find.byType(SingleChildScrollView), const Offset(-2000, 0));
     await pumpFrames(tester);
     expect(tester.getRect(find.byKey(const ValueKey('pill'))), lead);
     expect(tester.getRect(find.byType(ComposerCapsule).first).left, lessThan(lead.right));
 
-    // No capsules at all: the pill still has its row.
     await tester.pumpWidget(bar(FakeBridge(), quick: const [], leading: pill));
     await pumpFrames(tester);
     expect(tester.getSize(find.byType(NativeComposerBar)).height, CapsuleMetrics.height + CapsuleMetrics.below);
@@ -423,7 +411,6 @@ void main() {
     expect(find.descendant(of: strip, matching: tint), findsOneWidget);
     expect(capsules, findsWidgets);
     expect(find.descendant(of: capsules, matching: tint), findsNWidgets(capsules.evaluate().length));
-    // The pinned control still samples the backdrop: blur is not globally off.
     expect(find.descendant(of: row, matching: filters), findsOneWidget);
   });
 

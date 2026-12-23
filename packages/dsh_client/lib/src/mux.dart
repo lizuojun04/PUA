@@ -1,31 +1,3 @@
-/// The `/api/remote.mux` WebSocket: many logical streams over one socket.
-///
-/// Frames (JSON text, one per WebSocket message):
-/// ```text
-/// client -> host  {"type":"open","streamId":"<uuid>","endpoint":"session/follow","payload":{"args":{...}}}
-///                 {"type":"item","streamId":"..","value":...}     uplink item
-///                 {"type":"end","streamId":".."}                  uplink half-close
-///                 {"type":"cancel","streamId":".."}
-/// host -> client  {"type":"item","streamId":"..","value":...}
-///                 {"type":"end","streamId":".."}
-///                 {"type":"error","streamId":"..","error":{"code","message","details"}}
-/// ```
-/// The Gateway-internal `$events` stream (payload `{"args":{}}`) opens every
-/// connection generation: its first item must be
-/// `{"type":"ready","clientId":"..","host":{"home":".."}}`, after which it
-/// carries `emit`, `waterfall` and `cancel` items.
-///
-/// The physical link comes from a [DshCarrier]: the `/api/remote.mux`
-/// WebSocket for [DshHttpCarrier] (`dart:io` answers server pings), or an
-/// encrypted tunnel connection for remote carriers. This
-/// class owns everything above one link: ready handshake, generations,
-/// reconnect backoff and pending-request bookkeeping.
-///
-/// Nothing is replayed across sockets: one-way notifications sent while
-/// disconnected are lost, pending waterfalls (approvals, questions) are
-/// redelivered with the same `eventId`, and every logical stream must be
-/// reopened (follow streams start with a fresh snapshot). Settled requests are
-/// neither replayed nor cancelled: watches reconcile them after Host ready.
 library;
 
 import 'dart:async';
@@ -41,33 +13,24 @@ import 'models.dart';
 const String remoteMuxPath = '/api/remote.mux';
 const String hostEventsEndpoint = r'$events';
 
-/// One established connection generation (a socket whose `$events` stream
-/// delivered `ready`).
 class MuxGeneration {
   const MuxGeneration(this.number, this.clientId, this.home);
 
-  /// Increments on every successful (re)connect, starting at 1.
   final int number;
 
-  /// Must accompany `$events/result` replies sent during this generation.
   final String clientId;
   final String home;
 }
 
-/// One caller's ready wait; cancelling it leaves the shared mux running.
 class MuxReadyWait {
   MuxReadyWait._(this.future, this._cancel);
 
-  /// The ready generation, or null when this wait is cancelled first.
   final Future<MuxGeneration?> future;
   final void Function() _cancel;
 
-  /// Releases a pending wait. Repeated calls and settled waits are unchanged.
   void cancel() => _cancel();
 }
 
-/// Metadata-only receipt captured before asynchronous event delivery. It does
-/// not retain event content, approval arguments, titles or messages.
 final class MuxEventProvenance {
   MuxEventProvenance._(this.mux, this.generation)
     : observedAt = DateTime.now().toUtc(),
@@ -102,22 +65,12 @@ class MuxOptions {
     this.autoReconnect = true,
   });
 
-  /// Deadline for the `ready` item after the socket opens (Host default 15 s).
   final Duration readyTimeout;
 
-  /// Client ping cadence on non-loopback or forwarded WebSocket links; a
-  /// missing pong closes the socket (dead-link detection). Tunnel carriers run
-  /// their own health checks.
   final Duration? pingInterval;
 
-  /// Client ping cadence on direct loopback links (`127.0.0.1` / `::1` /
-  /// `localhost` without a forwarded [DshConnection.hostHeader]). Null skips
-  /// redundant client pings; kernel TCP EOF/RST and server heartbeats cover
-  /// local links.
   final Duration? loopbackPingInterval;
 
-  /// Backoff caps per attempt (50-100 % jitter), the last one repeats; same
-  /// schedule as the official web client.
   final List<Duration> retryCaps;
   final bool autoReconnect;
 }
@@ -156,7 +109,6 @@ class DshMux {
   DshConnectionState get state => _state;
   Stream<DshConnectionState> get states => _states.stream;
 
-  /// Parsed `$events` items after `ready` (broadcast; not replayed).
   Stream<HostEvent> get hostEvents => _hostEvents.stream;
   Stream<MuxEventReceipt> get hostEventReceipts => _hostReceipts.stream;
   MuxEventProvenance? provenanceFor(HostEvent event) => _provenance[event];
@@ -171,28 +123,17 @@ class DshMux {
     if (!_hostEvents.isClosed) _hostEvents.add(event);
   }
 
-  /// Fires on every new ready generation: reopen your logical streams.
   Stream<MuxGeneration> get generations => _generations.stream;
   MuxGeneration? get generation => _state == DshConnectionState.connected ? _generation : null;
 
-  /// Number of the last accepted ready on this mux, or 0 before its first.
-  /// Updated synchronously and retained across loss and close, so teardown can
-  /// detect an unseen successor even if it cancels queued state notifications.
-  /// This is connection history, not live authority: use [generation] for the
-  /// current ready connection. A different mux starts its own history at 0.
   int get lastReadyGenerationNumber => _generationCounter;
 
   Object? get lastError => _lastError;
 
-  /// Approval/question requests delivered in the current generation and not
-  /// yet answered or cancelled, in arrival order.
   List<HostEvent> get pendingRequests => List.unmodifiable(_pendingRequests.values);
 
-  /// Starts connecting (if needed) and resolves with the first ready generation.
   Future<MuxGeneration> start({Duration? timeout}) => ready(timeout: timeout);
 
-  /// Resolves once a generation is ready, starting the connection if idle.
-  /// Fails immediately while [state] is `unauthorized` or after [close].
   Future<MuxGeneration> ready({Duration? timeout}) {
     final waiter = Completer<MuxGeneration>();
     _registerReady(waiter);
@@ -206,7 +147,6 @@ class DshMux {
     );
   }
 
-  /// Like [ready], but an owner can retire just its own pending wait.
   MuxReadyWait waitReady() {
     final waiter = Completer<MuxGeneration?>();
     _registerReady(waiter);
@@ -236,9 +176,6 @@ class DshMux {
     _ensureConnecting();
   }
 
-  /// Drops the current socket (if any) and starts a fresh attempt now,
-  /// resetting the backoff. Also the way out of `unauthorized` after a new
-  /// login.
   void reconnect() {
     if (_closed) return;
     _running = true;
@@ -247,17 +184,11 @@ class DshMux {
       _handleLoss(link, const DshCarrierLostException('reconnect requested'));
       unawaited(link.close(4000, 'reconnect requested'));
     }
-    // The loss above queues a backed-off retry; an explicit reconnect goes now.
-    // An attempt still starting (reconnect() from inside link.start) cannot be
-    // replaced yet, so it keeps that queued retry.
     _attempt = 0;
     if (_connecting == null) _retryTimer?.cancel();
     _ensureConnecting();
   }
 
-  /// Opens one logical stream. The `open` frame is sent once a generation is
-  /// ready; if the socket drops first, or later, [MuxStream.items] fails with
-  /// [DshCarrierLostException] and the caller decides whether to reopen.
   MuxStream open(String endpoint, Map<String, Object?> args) {
     if (_closed) throw const DshClosedException('mux closed');
     final stream = MuxStream._(this, uuidV4(), endpoint, {'args': args});
@@ -272,8 +203,6 @@ class DshMux {
     return stream;
   }
 
-  /// Forget a pending request locally (after this client answered it; the
-  /// Host only sends `cancel` to the *other* clients).
   void resolvePendingRequest(String eventId) {
     _pendingRequests.remove(eventId);
     _publishHostEvent(HostRequestCancelledEvent(eventId));
@@ -300,15 +229,12 @@ class DshMux {
     _generation = null;
     if (link != null) await link.close(1000, 'client closed');
     _setState(DshConnectionState.closed);
-    // Closing broadcasts stops new events immediately. Their done delivery is
-    // owned by listeners, and a paused listener must not hold transport teardown.
     unawaited(_states.close());
     unawaited(_hostEvents.close());
     unawaited(_hostReceipts.close());
     unawaited(_generations.close());
   }
 
-  // ---------------------------------------------------------------------------
 
   void _setState(DshConnectionState state) {
     if (_state == state || _states.isClosed) return;
@@ -357,7 +283,7 @@ class DshMux {
         _handleLoss(link, failure);
       },
     );
-    if (_link != link) return; // lost while starting
+    if (_link != link) return;
     final eventsId = uuidV4();
     _eventsStreamId = eventsId;
     _trace({
@@ -377,7 +303,6 @@ class DshMux {
     });
   }
 
-  /// Stops reconnecting until [reconnect]: the carrier needs user action.
   void _refuse(DshException error) {
     _running = false;
     _setState(DshConnectionState.unauthorized);
@@ -397,7 +322,6 @@ class DshMux {
   void _onEventsFrame(DshMuxLink link, Map<String, Object?> frame) {
     final type = frame['type'];
     if (type != 'item') {
-      // `$events` ended or failed: this generation is no longer valid.
       final failure = type == 'error'
           ? DshRemoteException.fromJson(frame['error'])
           : const DshCarrierLostException(r'$events ended');
@@ -459,7 +383,6 @@ class DshMux {
     unawaited(link.close(4002, 'invalid Remote stream frame'));
   }
 
-  /// Cleans up after [link] is gone; ignores links already replaced.
   void _handleLoss(DshMuxLink link, DshException failure) {
     if (link != _link) return;
     _link = null;
@@ -523,20 +446,14 @@ class DshMux {
 
   void _traceOut(Map<String, Object?> frame) => _trace(frame);
 
-  /// Records an outgoing frame for carriers that do not trace themselves.
   void _trace(Map<String, Object?> frame) {
-    if (carrier is DshHttpCarrier) return; // traced by the WebSocket link
+    if (carrier is DshHttpCarrier) return;
     carrier.tracer?.call(DshTraceEntry('out', 'mux', frame));
   }
 
   bool _isLive(DshMuxLink? link) => link != null && link == _link;
 }
 
-/// One logical stream on the mux.
-///
-/// [items] emits each `item` value, closes on `end`, and fails with
-/// [DshRemoteException] on an `error` frame or [DshCarrierLostException] when
-/// the socket drops. Cancelling the subscription sends `cancel`.
 class MuxStream {
   MuxStream._(this._mux, this.streamId, this.endpoint, this._payload) {
     _controller = StreamController<Object?>(onCancel: () => cancel());
@@ -556,14 +473,8 @@ class MuxStream {
   Stream<Object?> get items => _controller.stream;
   bool get isClosed => _terminal || _cancelled;
 
-  /// Whether this stream's carrier supports uplink items ([send],
-  /// [endUplink]). Remote tunnels do not.
   bool get supportsUplink => _mux.carrier.supportsUplink;
 
-  /// Queues one uplink item (endpoints that read `ctx.invocation.uplink()`).
-  ///
-  /// Throws [UnsupportedError] when the carrier has no uplink (remote
-  /// tunnels), [StateError] when the stream is closed.
   void send(Object? value) {
     if (!supportsUplink) {
       throw UnsupportedError('uplink items are not supported by the ${_mux.carrier.kind} carrier');
@@ -573,14 +484,12 @@ class MuxStream {
     _flushUplink();
   }
 
-  /// Half-closes the uplink (a no-op on carriers without uplink).
   void endUplink() {
     if (isClosed || !supportsUplink) return;
     _uplink.add({'type': 'end', 'streamId': streamId});
     _flushUplink();
   }
 
-  /// Stops the stream: sends `cancel` unless the Host already finished it.
   Future<void> cancel() async {
     if (isClosed) return;
     _cancelled = true;
@@ -591,7 +500,6 @@ class MuxStream {
       _mux._traceOut({'type': 'cancel', 'streamId': streamId});
       link!.cancel(streamId);
     }
-    // Not awaited: `close()` on a never-listened controller never completes.
     if (!_controller.isClosed) unawaited(_controller.close());
   }
 

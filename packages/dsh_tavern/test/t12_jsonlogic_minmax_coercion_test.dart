@@ -3,8 +3,6 @@ import 'package:test/test.dart';
 
 typedef _Json = Map<String, Object?>;
 
-// Two keys keep this a literal JSON object rather than a JsonLogic op.
-// All input values are finite JSON; only numeric conversion produces NaN.
 _Json _coercionAfterNaN(String op) => {
   '!': {
     op: [
@@ -19,7 +17,6 @@ void main() {
     for (final op in ['min', 'max']) {
       final result = evaluateStateExpression(_coercionAfterNaN(op), null);
 
-      // The old product returns valid=true/value=true here: ! consumes NaN.
       expect(result.valid, isFalse, reason: '$op must convert the later literal');
       expect(result.value, isNull, reason: op);
       expect(result.issues.map((issue) => issue['code']), ['logic_coercion'], reason: op);

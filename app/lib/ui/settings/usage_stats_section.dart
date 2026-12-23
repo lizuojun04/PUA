@@ -1,6 +1,3 @@
-// 设置 › 隐私与分享 › 改进 PUA: the switch for anonymous usage statistics
-// (lib/usage/usage_stats.dart) and, under it, what goes out.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -22,7 +19,6 @@ class _UsageStatsSectionState extends ConsumerState<UsageStatsSection> {
   @override
   void initState() {
     super.initState();
-    // The switch and its sentence on screen count as being told.
     unawaited(ref.read(usageStatsProvider.notifier).markNoticed());
   }
 
@@ -30,7 +26,6 @@ class _UsageStatsSectionState extends ConsumerState<UsageStatsSection> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final enabled = ref.watch(usageStatsProvider.select((s) => s.enabled));
-    // Its report isn't in a shape the server takes yet: every day would be dropped.
     final os = ref.watch(operatingSystemProvider);
     final ohos = os == 'ohos';
     return SettingsSection(

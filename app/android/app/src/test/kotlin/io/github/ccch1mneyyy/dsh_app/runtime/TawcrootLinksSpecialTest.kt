@@ -37,7 +37,6 @@ class TawcrootLinksSpecialTest {
         return name(path, "1")
     }
 
-    /** The consumed format-1 layout after mkfifo p; ln p p2, without opening a writer. */
     private fun fifoNames(directory: String): List<File> {
         val fifo = File(store, "link/2").apply { parentFile.mkdirs() }
         val maker = ProcessBuilder("mkfifo", "--", fifo.path).inheritIO().start()
@@ -62,8 +61,6 @@ class TawcrootLinksSpecialTest {
     }
 
     private fun assertRejectedWithoutConversion(normal: File, pipes: List<File>, within: List<String>? = null) {
-        // With no space, the old code returns NotEnoughSpace instead of opening the FIFO.
-        // This exercises the real migration without leaving a blocked native reader in CI.
         assertThrows(IOException::class.java) {
             TawcrootLinks(root, { flushes++ }, { 0L }, within).run()
         }

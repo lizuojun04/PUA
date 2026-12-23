@@ -1,32 +1,3 @@
-// The side panel while an external agent's conversation is open (Claude Code,
-// Codex, an ACP agent) instead of a DSH one: the agent's mark and name, 信息,
-// then 进度 (the goal, the to-do list, the plans put up for approval), 子代理
-// (as a tree, with what they told each other) and 改动 once the conversation
-// has any, 用量 once the agent reports any, the shortcuts at the foot. Made of [ConversationPanel]'s parts; nothing in it reads the DSH
-// conversation behind it.
-//
-// ```
-//   [✳] Claude Code                     ◷  ✎
-//   (ⓘ 信息) (☑ 进度) (⑂ 子代理) (± 改动) (◔ 用量)
-//
-//     把登录迁到新接口
-//     共 3 轮 · 进行中
-//   ╭ 用时  步骤  改动文件  tokens/秒 ──╮
-//   │ 上下文 ▬▬▬▬▬▬▬▬▬            34% │
-//   ╰──────────────────────────────────╯
-//   ╭ 工作区 · 主机 · 模型 · 权限模式 … ╮
-//   ╰ 换个 Agent 接着做              › ╯
-//     进度 ›     子代理 ›
-// ```
-//
-// A new chat (no session yet) shows what is known — where it will run, the
-// agent's version — and the shortcuts as a list, as 快捷入口 does without a
-// conversation.
-//
-// The chat's title opens it as 对话详情 does DSH's ([openAgentDetail]): the
-// column beside the chat on a wide window, a sheet on a medium one, a page
-// ([AgentDetailPage]) on a phone.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -92,7 +63,6 @@ import 'conversation_panel.dart';
 import 'session_detail_page.dart';
 import 'workspace_files.dart';
 
-/// The pane showing; it comes back as it was left (信息 once that one has gone).
 class AgentPaneController extends Notifier<String> {
   @override
   String build() => AgentConversationPanel.info;
@@ -102,12 +72,9 @@ class AgentPaneController extends Notifier<String> {
 
 final agentPaneProvider = NotifierProvider<AgentPaneController, String>(AgentPaneController.new);
 
-/// The external agent's conversation ([agentChatProvider]) as the side panel shows it.
 class AgentConversationPanel extends ConsumerWidget {
   const AgentConversationPanel({super.key, this.onOpen});
 
-  /// Opens a shortcut; null lists none (beside the chat on a wide window, where the
-  /// conversation list has them).
   final ValueChanged<DrawerDestination>? onOpen;
 
   static const info = 'info';
@@ -133,7 +100,6 @@ class AgentConversationPanel extends ConsumerWidget {
     final files = sessionChangesOf(view.items.whereType<ToolChatItem>());
     final todos = [for (final todo in view.transcript.todos) TodoItem(todo.content, todo.status)];
     final goal = view.transcript.goal;
-    // Newest first.
     final lanes = view.transcript.lanes.values.toList().reversed.toList();
     final plans = view.transcript.plans.reversed.toList();
     final transcript = view.transcript;
@@ -169,7 +135,6 @@ class AgentConversationPanel extends ConsumerWidget {
       ref.read(agentPaneProvider.notifier).select(id);
     }
 
-    // What changes the conversation slides the phone's panel away, to the chat.
     void toChat() {
       if (context.mounted) ConversationPanelClose.of(context);
     }
@@ -215,7 +180,6 @@ class AgentConversationPanel extends ConsumerWidget {
         todos: todos,
         lanes: lanes,
         onPane: show,
-        // A new chat has little to show yet: the shortcuts are a list, as on 快捷入口.
         shortcuts: started ? const [] : destinations,
         onOpen: onOpen,
       ),
@@ -276,7 +240,6 @@ class AgentConversationPanel extends ConsumerWidget {
             ),
           ),
         Expanded(
-          // Not the chat's scroll controller, which a tap on the status bar goes to.
           child: PrimaryScrollController.none(
             child: AnimatedSwitcher(
               duration: AppMotion.of(context, AppMotion.quick),
@@ -291,8 +254,6 @@ class AgentConversationPanel extends ConsumerWidget {
   }
 }
 
-/// 对话详情 beside the chat on a wide window while an external agent's conversation
-/// is open: the column's bar on the chat header's line, then [AgentConversationPanel].
 class AgentDetailPanel extends StatelessWidget {
   const AgentDetailPanel({super.key});
 
@@ -307,9 +268,6 @@ class AgentDetailPanel extends StatelessWidget {
   );
 }
 
-/// Opens 对话详情 of the agent's conversation in the window's form, as
-/// [SessionDetailPage.open] does DSH's: beside the chat (folded when [toggle]
-/// and it already shows), the sheet, or a page. [pane] picks the pane first.
 void openAgentDetail(BuildContext context, {String? pane, bool toggle = false}) {
   final container = ProviderScope.containerOf(context, listen: false);
   if (pane != null) container.read(agentPaneProvider.notifier).select(pane);
@@ -348,8 +306,6 @@ void openAgentDetail(BuildContext context, {String? pane, bool toggle = false}) 
   }
 }
 
-/// 对话详情 on a phone: SessionDetailPage's bar (‹, the name), then
-/// [AgentConversationPanel]; what takes you back to the chat closes it.
 class AgentDetailPage extends StatelessWidget {
   const AgentDetailPage({super.key});
 
@@ -390,7 +346,6 @@ class AgentDetailPage extends StatelessWidget {
                             ),
                           ),
                         ),
-                        // Mirrors the back key: the title stays centred.
                         const SizedBox(width: 8 + 44),
                       ],
                     ),
@@ -411,7 +366,6 @@ class AgentDetailPage extends StatelessWidget {
   );
 }
 
-/// 对话详情 in the medium window's sheet: its title (which drags it), then the panel.
 class _AgentDetailSheet extends StatelessWidget {
   const _AgentDetailSheet();
 
@@ -432,8 +386,6 @@ class _AgentDetailSheet extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 信息
 
 class _Overview extends StatelessWidget {
   const _Overview({
@@ -451,7 +403,6 @@ class _Overview extends StatelessWidget {
 
   final AgentChatView view;
 
-  /// The agent's name.
   final String label;
   final String? version;
   final bool started;
@@ -502,7 +453,6 @@ class _Overview extends StatelessWidget {
   }
 }
 
-/// The conversation's title and how far it has come; a new chat says where it runs.
 class _Title extends ConsumerWidget {
   const _Title({required this.view, required this.label, required this.started});
 
@@ -547,15 +497,12 @@ class _Title extends ConsumerWidget {
   }
 }
 
-/// Time, steps, changed files and output speed, then the context window and the
-/// tokens spent.
 class _Figures extends StatelessWidget {
   const _Figures({required this.view, required this.files, required this.onChanges});
 
   final AgentChatView view;
   final int files;
 
-  /// To 改动; null without changes.
   final VoidCallback? onChanges;
 
   @override
@@ -638,10 +585,6 @@ class _Figures extends StatelessWidget {
   }
 }
 
-/// Where and how it runs: workspace, host, model, thinking depth, permission mode,
-/// usage limits, cost and the agent's version, its settings page; then writing its
-/// instruction file and handing it to another agent. The settable ones open their
-/// sheet (model, mode, usage).
 class _Basics extends ConsumerWidget {
   const _Basics({required this.view, required this.version, required this.onFiles});
 
@@ -650,14 +593,12 @@ class _Basics extends ConsumerWidget {
   final AgentChatView view;
   final String? version;
 
-  /// 「换个 Agent 接着做」.
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final caps = view.capabilities;
     final transcript = view.transcript;
-    // A new chat starts in the drawer's workspace when one is picked.
     final cwd = view.conversationKey == null ? ref.watch(agentNewChatCwdProvider) : view.cwd;
     final workspace = folderLabel(cwd) ?? (view.conversationKey == null ? l10n.desktopPickFolder : null);
     final connection = ref.watch(activeConnectionProvider).value;
@@ -719,7 +660,6 @@ class _Basics extends ConsumerWidget {
               title: l10n.shellPanelHost,
               value: connection?.label ?? l10n.commonThisPhone,
             ),
-            // Its official sign-in or a channel: a tap switches.
             if (agentHasChannels(backendInfo))
               setting(
                 key: const ValueKey('agent-overview-channel'),
@@ -774,7 +714,6 @@ class _Basics extends ConsumerWidget {
                 title: l10n.commonVersion,
                 value: version,
               ),
-            // The same terminal as a DSH chat's, opened in this chat's folder.
             setting(
               key: const ValueKey('agent-overview-terminal'),
               icon: AppIcons.terminal,
@@ -792,7 +731,6 @@ class _Basics extends ConsumerWidget {
                 key: const ValueKey('agent-overview-init'),
                 icon: AppIcons.instructions,
                 title: l10n.agentControlInit(view.backendId == 'claude' ? 'CLAUDE.md' : 'AGENTS.md'),
-                // It writes in the chat: back there to watch.
                 onTap: view.running
                     ? null
                     : () {
@@ -801,7 +739,6 @@ class _Basics extends ConsumerWidget {
                         ConversationPanelClose.of(context);
                       },
               ),
-            // Its process on the Host stops; what was said stays.
             if (view.session case final session?)
               setting(
                 key: const ValueKey('agent-overview-end'),
@@ -826,7 +763,6 @@ class _Basics extends ConsumerWidget {
   }
 }
 
-/// 进度: the goal, and what is left on the to-do list.
 class _Progress extends StatelessWidget {
   const _Progress({required this.goal, required this.todos, required this.onMore});
 
@@ -861,7 +797,6 @@ class _Progress extends StatelessWidget {
   }
 }
 
-/// 子代理: who the agent sent out, and how each is doing.
 class _Subagents extends StatelessWidget {
   const _Subagents({required this.lanes, required this.onMore});
 
@@ -887,8 +822,6 @@ class _Subagents extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 进度 · 子代理 in full (改动 is [ChangesList])
 
 const _paneListPadding = EdgeInsets.only(top: 4, bottom: 16);
 
@@ -900,7 +833,6 @@ class _ProgressPane extends StatelessWidget {
   final AgentGoal? goal;
   final List<TodoItem> todos;
 
-  /// Newest first.
   final List<AgentPlan> plans;
 
   @override
@@ -942,8 +874,6 @@ class _SubagentsPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // Each subagent under the one that sent it out; the newest of the main
-    // agent's first.
     final families = <List<({AgentLane lane, int indent})>>[];
     for (final row in transcript.laneTree) {
       row.indent == 0 ? families.add([row]) : families.last.add(row);
@@ -1000,8 +930,6 @@ String? _relayState(L10n l10n, String state) => switch (state) {
   _ => null,
 };
 
-/// A plan the agent put up for approval: when, whether it still waits, and
-/// its text (the latest one open, older ones folded).
 class _PlanCard extends StatefulWidget {
   const _PlanCard({super.key, required this.plan, required this.latest});
 
@@ -1048,14 +976,11 @@ class _PlanCardState extends State<_PlanCard> {
   }
 }
 
-/// A subagent: what it was asked, how it is doing, what it has used; it opens
-/// its own conversation.
 class _LaneRow extends StatelessWidget {
   const _LaneRow({required this.lane, this.indent = 0});
 
   final AgentLane lane;
 
-  /// How deep under the subagent that sent it out.
   final int indent;
 
   @override
@@ -1096,14 +1021,12 @@ class _LaneRow extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
 
 String? _blockedReason(AgentGoal goal) => switch (goal.blocked?.trim()) {
   final reason? when reason.isNotEmpty && goal.phase == 'blocked' => reason,
   _ => null,
 };
 
-/// The budget spent and the time taken, when the agent reports them.
 String? _goalMeta(L10n l10n, AgentGoal goal) {
   final parts = [
     if (goal.tokenBudget case final budget? when budget > 0)

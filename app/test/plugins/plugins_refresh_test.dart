@@ -1,9 +1,3 @@
-// 设置 › 插件 keeps up with what the engine has: a list read earlier is read
-// again on entering, pulling down reads it again, and so does a change in
-// the engine's plugins (the contributions coming back changed). Rows and the
-// detail sheet name a plugin by its own title, the package name only as the
-// quiet line in the sheet.
-
 import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/state/market_stats.dart';
 import 'package:dsh_app/state/plugins_state.dart';
@@ -38,8 +32,6 @@ void main() {
 
   tearDown(() => client.close());
 
-  /// A home that has read the list already (as the chat page does), with a
-  /// button into 设置 › 插件.
   Future<void> pumpHome(WidgetTester tester, {FakeBridge? bridge}) async {
     usePhoneView(tester);
     await tester.pumpWidget(

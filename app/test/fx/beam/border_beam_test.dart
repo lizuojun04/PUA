@@ -89,7 +89,7 @@ void main() {
     expect(activated, 1);
     final t = _frame(tester).t;
     await tester.pump(const Duration(milliseconds: 500));
-    expect(_frame(tester).t, greaterThan(t)); // the beam keeps moving
+    expect(_frame(tester).t, greaterThan(t));
     expect(SchedulerBinding.instance.transientCallbackCount, greaterThan(0));
 
     await tester.pumpWidget(_app(beam(false)));
@@ -101,7 +101,6 @@ void main() {
     expect(deactivated, 1);
     expect(SchedulerBinding.instance.transientCallbackCount, 0);
 
-    // Switching back on fades in again from nothing.
     await tester.pumpWidget(_app(beam(true)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

@@ -1,6 +1,3 @@
-// The real binding, driven by hand: widget tests have their own binding with fake
-// time, which never goes through SteadyFrameBinding. So no testWidgets in this file.
-
 import 'package:dsh_app/clipboard/paste_button_messenger.dart';
 import 'package:dsh_app/ui/theme/frame_clock.dart';
 import 'package:flutter/scheduler.dart';
@@ -20,7 +17,6 @@ void main() {
       binding.handleDrawFrame();
     }
 
-    /// The biggest step a fresh ticker's clock takes across a stalled frame.
     Duration biggestStep() {
       final seen = <Duration>[];
       final ticker = Ticker(seen.add);
@@ -45,7 +41,6 @@ void main() {
     FrameClock.instance.enabled = true;
     expect(biggestStep(), FrameClock.instance.maxStep);
 
-    // Idle for a minute with nothing running: the next animation starts from zero.
     raw += const Duration(minutes: 1);
     expect(biggestStep(), FrameClock.instance.maxStep);
   });

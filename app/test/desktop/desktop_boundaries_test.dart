@@ -168,7 +168,6 @@ void main() {
     final row = find.byKey(ValueKey('computer-${desk.id}'));
     expect(row, findsOneWidget);
 
-    // Rename fails when SharedPreferences refuses the write -> shows SnackBar and keeps original name.
     await tester.tap(find.descendant(of: row, matching: find.byTooltip('编辑')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'renamed');
@@ -178,7 +177,6 @@ void main() {
     expect(find.text('没能保存，请重试'), findsOneWidget);
     expect(container.read(computersProvider).computers.single.name, 'desk');
 
-    // Remove fails when SharedPreferences throws -> shows SnackBar and keeps the computer.
     store.fail = true;
     await tester.tap(find.descendant(of: row, matching: find.byTooltip('编辑')));
     await tester.pumpAndSettle();
@@ -223,12 +221,10 @@ void main() {
     final gate = Completer<void>();
     store.gate = gate;
     final removing = controller.remove(desk.id);
-    // Wait until remove() is blocked inside SharedPreferences.setValue.
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
     expect(store.writes, 1);
 
-    // Concurrent dial succeeds on the fallback address while removal is still persisting.
     await controller.dial(desk);
     gate.complete();
     await removing;

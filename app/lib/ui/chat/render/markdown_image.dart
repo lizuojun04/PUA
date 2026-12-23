@@ -1,8 +1,3 @@
-// Images in replies. `![…](chart.png)` usually names a file the agent just
-// made in the session's workspace, so it is read the way the artifact card
-// reads files (local engine: in place; remote Host: downloaded once into the
-// cache); web and `data:` images load directly.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -28,17 +23,10 @@ import '../media/media_paths.dart';
 import '../widgets/image_actions.dart';
 import '../widgets/image_gallery.dart' show ViewerImage;
 
-/// Largest workspace image a reply downloads from a remote Host just to show
-/// it inline (the Host's own image limit is 20 MiB).
 const maxMarkdownImageBytes = 20 * 1024 * 1024;
 
-/// Tallest an image is drawn in the reply; taller ones keep their aspect
-/// ratio and get narrower. A tap opens the full image.
 const maxMarkdownImageHeight = 480.0;
 
-/// [source] decoded no larger than it is drawn inline (the reading width and
-/// [maxMarkdownImageHeight], or a smaller size hint), in physical pixels; small images are not scaled up.
-/// The full-screen viewer gets the original.
 ImageProvider inlineImageProvider(ImageProvider source, double dpr, Size? hint) => ResizeImage(
   source,
   width: (math.min(hint?.width ?? AppSpace.readingWidth, AppSpace.readingWidth) * dpr).round(),
@@ -46,41 +34,31 @@ ImageProvider inlineImageProvider(ImageProvider source, double dpr, Size? hint) 
   policy: ResizeImagePolicy.fit,
 );
 
-// -----------------------------------------------------------------------------
-// Where an image comes from
 
-/// Where the bytes of a Markdown image come from.
 sealed class ImageSource {
   const ImageSource();
 }
 
-/// `http(s)://…`.
 class WebImageSource extends ImageSource {
   const WebImageSource(this.url);
   final String url;
 }
 
-/// `data:image/png;base64,…`.
 class DataImageSource extends ImageSource {
   const DataImageSource(this.url);
   final String url;
 }
 
-/// A file the session can see: absolute (`/root/workspace/x.png`), or
-/// relative to the session's working directory (`test-image.jpg`).
 class WorkspaceImageSource extends ImageSource {
   const WorkspaceImageSource(this.path);
 
-  /// The local URI path, percent-escapes decoded once.
   final String path;
 }
 
-/// A scheme that is not an image address (`javascript:`, `intent:`…).
 class UnsupportedImageSource extends ImageSource {
   const UnsupportedImageSource();
 }
 
-/// Classifies a Markdown image destination.
 ImageSource imageSourceOf(String url) {
   var target = url.trim();
   if (target.startsWith('<') && target.endsWith('>')) {
@@ -91,25 +69,15 @@ ImageSource imageSourceOf(String url) {
     return WebImageSource(target);
   }
   if (lower.startsWith('data:')) return DataImageSource(target);
-  // Windows drive paths included: the same rules as links and artifact cards.
   final path = resolveWorkspaceLink(url);
   return path == null ? const UnsupportedImageSource() : WorkspaceImageSource(path);
 }
 
-/// [path] (a workspace image as written) as the path to read.
-///
-/// Relative paths join [baseDir] (the folder of a previewed Markdown file),
-/// else the session's working directory [cwd], else — on the local engine,
-/// whose sessions all start there — [localWorkspaceDir]. On a remote Host
-/// without a known working directory the path stays relative: the Host
-/// resolves it against the session's own.
 String workspaceImagePath(String path, {String? baseDir, String? cwd, bool local = false}) {
   final base = baseDir ?? cwd ?? (local ? localWorkspaceDir : null);
   return resolveSessionPath(path, cwd: base);
 }
 
-/// The file name to show for [url] (`test-image.jpg`), never a whole
-/// `data:` payload.
 String imageDisplayName(String url) {
   final source = imageSourceOf(url);
   final path = switch (source) {
@@ -122,21 +90,14 @@ String imageDisplayName(String url) {
   return name.isEmpty ? appL10n.chatImage : name;
 }
 
-// -----------------------------------------------------------------------------
-// Session context
 
-/// Which session's files a reply's images come from, for Markdown shown
-/// outside the chat list (a previewed `.md` file; tests). Without one, the
-/// conversation open in the chat ([currentSessionProvider]) is used.
 class MarkdownImageScope extends InheritedWidget {
   const MarkdownImageScope({super.key, required this.sessionId, this.baseDir, this.turn, required super.child});
 
   final String sessionId;
 
-  /// Where relative paths start; null: the session's working directory.
   final String? baseDir;
 
-  /// Null outside a chat turn: standalone file previews remain live.
   final int? turn;
 
   static MarkdownImageScope? maybeOf(BuildContext context) =>
@@ -147,9 +108,6 @@ class MarkdownImageScope extends InheritedWidget {
       sessionId != oldWidget.sessionId || baseDir != oldWidget.baseDir || turn != oldWidget.turn;
 }
 
-/// A single rendered Markdown body, never the entire chat or another reply.
-/// Images are collected in element order on tap, including HTML/reference images
-/// already parsed by the Markdown renderer, without scanning Markdown source.
 class MarkdownGalleryScope extends InheritedWidget {
   const MarkdownGalleryScope({super.key, required super.child});
 
@@ -179,10 +137,7 @@ class MarkdownGalleryScope extends InheritedWidget {
   bool updateShouldNotify(MarkdownGalleryScope oldWidget) => false;
 }
 
-// -----------------------------------------------------------------------------
-// Reading workspace images
 
-/// A decoded-ready workspace image.
 sealed class LoadedImage {
   const LoadedImage();
 }
@@ -197,19 +152,14 @@ class SvgImageBytes extends LoadedImage {
   final Uint8List bytes;
 }
 
-/// Reads one image file of a session.
 abstract interface class WorkspaceImageReader {
   Future<LoadedImage> read(String sessionId, String path);
 }
 
-/// Too big to fetch just to draw it inline.
 class ImageTooLarge implements Exception {
   const ImageTooLarge();
 }
 
-/// Reads through [ArtifactFiles]: the local engine's file in place, a remote
-/// Host's file downloaded once into the artifact cache (refetched only when
-/// the Host reports a new version).
 class ArtifactImageReader implements WorkspaceImageReader {
   const ArtifactImageReader(this.files, {this.turn});
 
@@ -220,7 +170,6 @@ class ArtifactImageReader implements WorkspaceImageReader {
   Future<LoadedImage> read(String sessionId, String path) async {
     if (files.connection == null) throw const ArtifactError('offline');
     if (!files.canFetchFor(sessionId)) throw const ArtifactError('unsupported');
-    // materialize checks the size against the Host's current version itself.
     final file = await files
         .materialize(
           sessionId,
@@ -236,21 +185,16 @@ class ArtifactImageReader implements WorkspaceImageReader {
   }
 }
 
-/// Remembers each image per (session, path) while the connection lasts, so
-/// scrolling a reply back into view draws it at once instead of reading the
-/// file again. A failed read is forgotten, so the next attempt reads afresh.
 class CachedImageReader implements WorkspaceImageReader {
   CachedImageReader(this.inner, {this.capacity = 64, this.keeps});
 
   final WorkspaceImageReader inner;
   final int capacity;
 
-  /// Whether a read image is worth holding; null holds all of them.
   final bool Function(LoadedImage image)? keeps;
   final _pending = <(String, String), Future<LoadedImage>>{};
   final _done = <(String, String), LoadedImage>{};
 
-  /// The image when it has already been read; null while it is not.
   LoadedImage? peek(String sessionId, String path) {
     final key = (sessionId, path);
     final hit = _done.remove(key);
@@ -270,7 +214,6 @@ class CachedImageReader implements WorkspaceImageReader {
     request.complete(
       Future.sync(() => inner.read(sessionId, path)).then(
         (image) {
-          // Another tile can retry this path before the old read completes.
           if (!identical(_pending[key], request.future)) return image;
           _pending.remove(key);
           if (keeps?.call(image) == false) return image;
@@ -289,16 +232,12 @@ class CachedImageReader implements WorkspaceImageReader {
     return request.future;
   }
 
-  /// Forgets [path] so it is read again (a retry after a failure).
   void forget(String sessionId, String path) {
     _pending.remove((sessionId, path));
     _done.remove((sessionId, path));
   }
 }
 
-/// Reads images the connected engine serves itself, such as a plugin's
-/// `/api/…` assets: they need the session's cookie, which NetworkImage can't
-/// send. [path] is the image's full URL or root-relative API path.
 class EngineImageReader implements WorkspaceImageReader {
   const EngineImageReader(this.client);
 
@@ -313,13 +252,8 @@ class EngineImageReader implements WorkspaceImageReader {
   }
 }
 
-/// Largest engine image held in memory between reads. These hold their bytes,
-/// unlike workspace images (a file handle): small assets such as emoji repeat
-/// in a chat, and anything bigger is read again when it scrolls back.
 const maxHeldEngineImageBytes = 256 * 1024;
 
-/// Images from the engine's own address; one cache per connection, at most
-/// 8 MiB of bytes.
 final engineImageReaderProvider = Provider<CachedImageReader>(
   (ref) => CachedImageReader(
     EngineImageReader(ref.watch(artifactFilesProvider).connection?.client),
@@ -332,17 +266,14 @@ final engineImageReaderProvider = Provider<CachedImageReader>(
   ),
 );
 
-/// The reader reply images use; one cache per connection.
 final workspaceImageReaderProvider = Provider<CachedImageReader>(
   (ref) => CachedImageReader(ArtifactImageReader(ref.watch(artifactFilesProvider))),
 );
 
-/// A separate decoded-ready cache per turn; immutable files survive its disposal.
 final turnWorkspaceImageReaderProvider = Provider.autoDispose.family<CachedImageReader, int>(
   (ref, turn) => CachedImageReader(ArtifactImageReader(ref.watch(artifactFilesProvider), turn: turn)),
 );
 
-/// A short sentence for a failed image (shown under its file name).
 String imageErrorText(Object error) {
   final code = switch (error) {
     ImageTooLarge() || ImageSnapshotTooLarge() => 'too-large',
@@ -362,11 +293,7 @@ String imageErrorText(Object error) {
   };
 }
 
-// -----------------------------------------------------------------------------
-// The image in a reply
 
-/// Natural sizes of images already drawn, so the placeholder of an image
-/// coming back into view has the right shape and nothing below it moves.
 final _knownSizes = <String, Size>{};
 
 void _rememberSize(String key, Size size) {
@@ -377,7 +304,6 @@ void _rememberSize(String key, Size size) {
   }
 }
 
-/// `data:` images decoded once per address.
 final _dataImages = <String, Uint8List?>{};
 
 Uint8List? _dataBytes(String url) {
@@ -399,14 +325,9 @@ Uint8List? _dataBytes(String url) {
   return bytes;
 }
 
-/// The gpt_markdown image builder: [MarkdownImage] for every `![…](…)` and
-/// `<img>`. [width] / [height] come from a `WxH` alt text.
 Widget markdownImageBuilder(BuildContext context, String url, double? width, double? height) =>
     MarkdownImage(url: url, width: width, height: height);
 
-/// The image-builder callback has no text style argument. Carry the body or
-/// heading's unscaled em through the built tree; gpt_markdown's WidgetSpan
-/// applies the text scaler once around the image.
 class MarkdownImageFont extends InheritedWidget {
   const MarkdownImageFont({super.key, required this.size, required super.child});
 
@@ -423,7 +344,6 @@ bool _inlineEmoji(String url) {
   final uri = Uri.tryParse(url);
   if (uri == null || uri.fragment == 'dsh-emoji-block') return false;
   final parts = uri.pathSegments;
-  // Current pack/version/file and the plugin's legacy pack/file route.
   return (parts.length == 5 || parts.length == 6) &&
       parts[0] == 'api' &&
       parts[1] == 'dsh-emoji' &&
@@ -431,10 +351,6 @@ bool _inlineEmoji(String url) {
       parts.skip(3).every((part) => part.isNotEmpty);
 }
 
-/// One image in a reply: no wider than the column, its own aspect ratio,
-/// rounded like the code wells beside it. While it loads, a calm box of the
-/// right (or a 4:3) shape; when it cannot be shown, its file name and why.
-/// A tap opens it full screen.
 class MarkdownImage extends ConsumerStatefulWidget {
   const MarkdownImage({super.key, required this.url, this.width, this.height});
 
@@ -449,7 +365,6 @@ class MarkdownImage extends ConsumerStatefulWidget {
 class _MarkdownImageState extends ConsumerState<MarkdownImage> {
   late ImageSource _source = imageSourceOf(widget.url);
 
-  /// Workspace images: the session and the path read.
   String? _sessionId;
   String? _path;
   int? _turn;
@@ -457,14 +372,12 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
   CachedImageReader get _workspaceReader =>
       ref.read(_turn == null ? workspaceImageReaderProvider : turnWorkspaceImageReaderProvider(_turn!));
 
-  /// An image the connected engine serves itself: read with its cookie.
   String? _engineUrl;
   Future<LoadedImage>? _future;
   LoadedImage? _loaded;
   Object? _error;
   double? _emojiSide;
 
-  /// Bumped by a retry, so a failed web image is fetched again.
   int _attempt = 0;
 
   String get _sizeKey => '${_sessionId ?? ''}\n${_turn ?? ''}\n${_path ?? widget.url}';
@@ -530,8 +443,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     _load();
   }
 
-  /// The session's working directory, when the app knows it. Only a chat
-  /// already open is asked: reading one would start watching the session.
   String? _cwdOf(String sessionId) {
     final chat = chatProvider(sessionId);
     final header = ref.exists(chat) ? ref.read(chat.notifier).header : null;
@@ -562,13 +473,10 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     );
   }
 
-  /// The resized provider last drawn: a retry evicts it as well.
   ImageProvider? _inlineProvider;
 
-  /// Original provider for a rendered bitmap; hidden/error/SVG tiles stay out.
   ImageProvider? _galleryImage;
 
-  /// Pending workspace bitmaps can be opened lazily by the artifact preview.
   bool _workspaceGallery = false;
 
   void _retry() {
@@ -584,7 +492,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
         _load();
       } else if (source is WebImageSource) {
         PaintingBinding.instance.imageCache.evict(NetworkImage(source.url));
-        // The connection may have arrived since this image was first drawn.
         _resolve();
       }
     });
@@ -594,12 +501,9 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     final source = _source;
     final sessionId = _sessionId;
     final path = _path;
-    // Workspace previews stay live; chat turns keep their immutable read,
-    // including share and file actions.
-    // They form their own gallery, separate from web/data images in this body.
     if (source is WorkspaceImageSource && sessionId != null && path != null) {
       final group = image == null
-          ? <_MarkdownImageState>[] // Preserve the single large-image fallback.
+          ? <_MarkdownImageState>[]
           : MarkdownGalleryScope._imagesOf(context)
                 .where((state) => state._source is WorkspaceImageSource && state._sessionId == sessionId)
                 .toList();
@@ -658,13 +562,10 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
   @override
   Widget build(BuildContext context) {
     if (_turn case final turn?) ref.watch(turnWorkspaceImageReaderProvider(turn));
-    // A replaced connection has its own cookie and cache: read through it again.
     ref.listen(artifactFilesProvider.select((files) => files.connection?.client), (_, _) {
       if (_source is! WebImageSource && _source is! WorkspaceImageSource) return;
       setState(() {
         _engineUrl = null;
-        // A workspace path can stay the same across clients. Retire its read
-        // before resolving it, including a completion still in flight.
         _future = null;
         _loaded = null;
         _error = null;
@@ -683,8 +584,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
         : null;
     _galleryImage = null;
     _workspaceGallery = false;
-    // A media card above already shows this file: not a second time. Only
-    // for a conversation already open (a previewed file never starts one).
     if (_source is WorkspaceImageSource &&
         _sessionId != null &&
         _path != null &&
@@ -701,7 +600,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
           );
     Widget failed(Object? error) {
       final message = error == null ? l10n.chatImageDisplayFailed : imageErrorText(error);
-      // Too big to draw inline, but the full-screen preview can still show it.
       if (error is ImageTooLarge) {
         return _ImageError(name: name, message: message, action: l10n.chatImageTapToView, onTap: () => _open(null));
       }
@@ -714,7 +612,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
       if (loaded == null) return placeholder();
       return switch (loaded) {
         RasterImage(:final provider) => _raster(provider, placeholder: placeholder, failed: failed),
-        // The preview page shows bitmaps only.
         SvgImageBytes(:final bytes) => _framed(
           memorySvg(bytes, fit: BoxFit.contain, error: (_) => failed(null)),
           onTap: null,
@@ -777,9 +674,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     required Widget Function(Object? error) failed,
   }) {
     _galleryImage = provider;
-    // Emoji packs cap both axes at 512px but permit e.g. 512×1. Resizing that
-    // to an em-sized fit box can round the short axis to zero. Keep its source
-    // decode and fit it at paint time; the gallery also retains the original.
     final resized = _emojiSide != null
         ? provider
         : inlineImageProvider(provider, MediaQuery.devicePixelRatioOf(context), _hint);
@@ -805,9 +699,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     );
   }
 
-  /// [image] constrained to the column and [maxMarkdownImageHeight] (or the
-  /// alt text's `WxH`), clipped to the well radius with a hairline edge so a
-  /// white image still has a shape on a white page.
   Widget _framed(Widget image, {required VoidCallback? onTap, VoidCallback? onLongPress}) {
     if (_emojiSide case final side?) {
       return GestureDetector(
@@ -841,9 +732,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     return framed;
   }
 
-  /// Long-press on a drawn picture: 「保存到相册」 / 「分享」 with its own bytes
-  /// (the workspace file, the web image, the `data:` payload), not the
-  /// smaller copy drawn inline. Wins over the reply's own long-press menu.
   void _actions(ImageProvider provider) => showImageActions(
     context,
     image: provider,
@@ -852,7 +740,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
   );
 }
 
-/// Listens to [provider] once to learn its natural size (for [_knownSizes]).
 class _SizeProbe extends StatefulWidget {
   const _SizeProbe({required this.provider, required this.sizeKey, required this.child});
 
@@ -895,8 +782,6 @@ class _SizeProbeState extends State<_SizeProbe> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// A calm box where an image is about to be: the image's own shape when it
-/// has been seen before (or the alt text says `WxH`), 4:3 otherwise.
 class _ImagePlaceholder extends StatelessWidget {
   const _ImagePlaceholder({this.size, this.hint});
 
@@ -934,15 +819,12 @@ class _ImagePlaceholder extends StatelessWidget {
   }
 }
 
-/// An image that cannot be shown: a small icon, its file name and why, on
-/// the code-well tone — never a grey box with a broken-image glyph.
 class _ImageError extends StatelessWidget {
   const _ImageError({required this.name, required this.message, this.action, this.onTap});
 
   final String name;
   final String message;
 
-  /// What a tap does (`轻点重试`), appended to [message].
   final String? action;
   final VoidCallback? onTap;
 

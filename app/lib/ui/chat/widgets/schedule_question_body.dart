@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
 
-/// The schedule Host sends a warning followed by the complete reviewed task.
-/// Keep every field, including unfamiliar ones, and keep the choices outside
-/// this scroll area. Rendering never changes the question or its answer.
 class ScheduleQuestionBody extends StatelessWidget {
   const ScheduleQuestionBody({super.key, required this.text});
 
@@ -19,9 +16,7 @@ class ScheduleQuestionBody extends StatelessWidget {
     if (split >= 0) {
       try {
         details = jsonDecode(text.substring(split + 2));
-      } on FormatException {
-        // Older or changed Host formats remain available in their entirety.
-      }
+      } on FormatException catch (_) {}
     }
     final body = details is Map<String, dynamic>
         ? Column(
@@ -81,9 +76,6 @@ class ScheduleQuestionBody extends StatelessWidget {
     };
   }
 
-  // JSON decoding restores the Host's escaped formatting controls. Keep those
-  // controls visible again, in both keys and values; only real line feeds are
-  // displayed as line breaks. Never render task instructions as Markdown.
   static String _visible(String value) => value.replaceAllMapped(
     RegExp(r'[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]'),
     (match) => r'\u' + match[0]!.codeUnitAt(0).toRadixString(16).padLeft(4, '0'),

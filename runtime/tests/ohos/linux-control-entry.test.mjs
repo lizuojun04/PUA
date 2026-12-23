@@ -22,7 +22,6 @@ test('the actual OH subprocess entry registers a read-only Linux control route',
   await routes.get('/pua/v1/linux')(req, { writeHead(code) { status = code; }, end(bytes) { body = JSON.parse(bytes); } });
   assert.equal(status, 200); assert.equal(body.state, 'disabled'); assert.equal(body.admission, false);
   assert.equal(body.ownerRetained, false); assert.equal(body.attemptId, null); assert.equal(body.workspaceLease, false);
-  // 940: the owner installs the Linux command backend; it exports only this runtime's roots and installs nothing.
   const linux = ctx.subprocess.backend.linux, { realpath } = await import('node:fs/promises');
   assert.ok(linux instanceof LinuxCommandBackend);
   assert.equal(ctx.subprocess.capabilities.pluginProcesses.linux, true);

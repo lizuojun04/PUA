@@ -70,7 +70,6 @@ async function bridgePage(t, { failFirst = true } = {}) {
   });
   vm.runInNewContext(client, {
     window, location: { hash: '' }, document: { baseURI: origin }, URL, console, queueMicrotask,
-    // Keep the real debounce timer; observe its completion even when lastSent suppresses fetch.
     setTimeout(fn, ms) {
       const timer = setTimeout(() => {
         pending.delete(timer);
@@ -106,7 +105,6 @@ async function bridgePage(t, { failFirst = true } = {}) {
     get stored() { return stored; },
     reset: () => { for (const fn of listeners.get('connection/reset') || []) fn(); },
     slotsChanged: () => { for (const fn of listeners.get('slots/changed') || []) fn('shell.overlay'); },
-    // Replace the HTTP fixture's memory while retaining the actual browser client closure.
     async restart() { await close(); await start(port); },
     async nextReport() {
       const [error] = await once(completed, 'report', { signal: AbortSignal.timeout(6000) });
@@ -135,7 +133,6 @@ test('connection reset restores unchanged occupancy after failed fetch or lost s
   assert.equal(page.reportRuns, 3);
   assert.equal(page.posts.length, 2);
 
-  // Explicit report is a force-report API; ordinary slot notifications remain deduped.
   await page.api.report();
   assert.equal(page.posts.length, 3);
   assert.deepEqual(page.posts[2], page.posts[1]);

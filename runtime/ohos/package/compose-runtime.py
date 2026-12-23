@@ -59,12 +59,8 @@ def zip_entry(name: str, method: int, size: int) -> zipfile.ZipInfo:
 def write_zip_file(bundle: zipfile.ZipFile, name: str, source: Path, method: int):
     entry = zip_entry(name, method, source.stat().st_size)
     if method == zipfile.ZIP_DEFLATED:
-        # Use the public per-member compresslevel API. ZipFile.open(ZipInfo)
-        # does not inherit the archive's compresslevel on Python 3.11.
         bundle.writestr(entry, source.read_bytes(), compress_type=method, compresslevel=9)
         return
-    # The output is a regular seekable file. ZIP32 headers are updated in place;
-    # data descriptors, ZIP64 and encryption are never needed or permitted.
     with source.open('rb') as reader, bundle.open(entry, 'w') as writer:
         shutil.copyfileobj(reader, writer, 1024 * 1024)
 
@@ -217,7 +213,6 @@ class Composer:
         relative = source.relative_to(source_root).as_posix()
         mode = source.lstat().st_mode
         if stat.S_ISLNK(mode):
-            # npm executable links and the development-only DSH link are not a payload.
             if '/.bin/' not in '/' + relative and relative != 'node_modules/@deepseek-ai':
                 raise ValueError(f'Unexpected input symlink: {label}/{relative}')
             self.inputs.append({'source': label, 'path': relative, 'link': os.readlink(source),
@@ -303,8 +298,6 @@ def compose_linux_assets(composer, directory):
         copied = composer.payload[destination]
         if copied['size'] != row['size'] or copied['sha256'] != row['sha256']:
             raise ValueError('Linux asset changed between validation and composition')
-    # Verify the actual private payload, including decompressed identities.
-    # The trusted source directory is not a substitute for the bytes published.
     if assets.verify_assets(composer.files / assets.DIRECTORY) != verified:
         raise ValueError('Composed Linux assets differ from the verified input')
     return verified
@@ -400,7 +393,7 @@ def deletion_variants(repo: Path, prefix: Path, output: Path):
         generated.append((data, {'source': source, 'sourceSize': len(raw), 'sourceSha256': before,
                                 'destination': destination, 'file': name,
                                 'size': len(data), 'sha256': after}))
-    output.mkdir(parents=True)  # a prior result is not an input
+    output.mkdir(parents=True)
     for data, row in generated:
         target = output / row['file']
         target.write_bytes(data)
@@ -464,7 +457,6 @@ def assemble(args):
         deletion_paths = {row['destination'] for row in deletion['files']}
         deletion_reason = 'OH 原子删除使用已核源差分生成的专用模块；共享 Android 输入保持原字节'
         dsh_file_rules = {**config['dshRemoveFiles'], deletion['files'][0]['destination']: deletion_reason}
-        # Only the npm prefix's node_modules, never a prior staged runtime subtree.
         composer.dependencies(dsh, 'dsh', '', packages['dsh'], config['dshRemovePackages'], dsh_file_rules)
         composer.add(dsh / 'package.json', dsh, 'dsh', 'package.json')
         composer.dependencies(process, 'process-dependencies', 'runtime/ohos/process',
@@ -560,15 +552,13 @@ def assemble(args):
         (staging / 'input-files.json').write_bytes(json_bytes(composer.inputs))
         (staging / 'payload-files.json').write_bytes(json_bytes(payload))
         (staging / 'input-packages.json').write_bytes(json_bytes(packages))
-        # The expanded staging tree remains outside HAP rawfile. It is deleted
-        # by default after the complete archive has passed every member hash.
         expanded = staging / 'expanded/dsh-runtime'
         expanded.parent.mkdir()
         os.rename(raw, expanded)
         raw.mkdir()
         runtime_archive = raw / 'runtime.zip'
         container = write_runtime_archive(expanded, runtime_archive)
-        (staging / 'manifest.json').write_bytes(json_bytes(manifest))  # build/test metadata only
+        (staging / 'manifest.json').write_bytes(json_bytes(manifest))
         archive = staging / 'dsh-runtime-rawfile.zip'
         write_transport_archive(runtime_archive, archive)
         if not args.keep_expanded:

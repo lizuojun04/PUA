@@ -6,8 +6,6 @@ extension _GameplayBindingOperations on TavernEngine {
     if (scope.kind != TavernGameplayScope.character || await _record(scope.targetId!) != null) {
       return snapshot;
     }
-    // Character existence belongs to the file owner, not the SQL scope.
-    // Keep the binding identity and report the observed missing target.
     return TavernPackScopeSnapshot(
       scope: snapshot.scope,
       token: snapshot.token,
@@ -38,8 +36,6 @@ extension _GameplayBindingOperations on TavernEngine {
   });
 }
 
-/// Only the four collection-bearing variants need a detached collection.
-/// Scalars and version refs already have immutable typed fields.
 List<TavernPackBindingEdit> _captureGameplayBindingEdits(List<TavernPackBindingEdit> edits) => [
   for (final edit in edits)
     switch (edit) {

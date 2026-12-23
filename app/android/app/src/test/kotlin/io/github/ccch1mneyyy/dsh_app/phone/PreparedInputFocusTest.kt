@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Exercises the same last gate called by both native drivers, without Android node substitutes. */
 class PreparedInputFocusTest {
     @Test fun ordinaryTypingDoesNotReadOrRequireAnExistingFocus() {
         val gate = PreparedInputFocus(required = false)
@@ -17,8 +16,8 @@ class PreparedInputFocusTest {
         var checks = 0
         var writes = 0
         fun current() = focused.also { checks++ }
-        assertTrue(gate.permits(::current)) // Earlier target/consent validation.
-        focused = false // Another input acquired focus before the physical write.
+        assertTrue(gate.permits(::current))
+        focused = false
         if (gate.permits(::current)) writes++
         assertEquals(0, writes)
         assertEquals(2, checks)

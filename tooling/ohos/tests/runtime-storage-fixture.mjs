@@ -22,7 +22,6 @@ export const fileIo = {
   },
   async lstat(path) {
     try { return await fsp.lstat(path); } catch (error) {
-      // Actual OH file.fs lstat uses BusinessError numeric errno values.
       if (error.code === 'ENOENT') error.code = 13900002;
       if (error.code === 'ENOTDIR') error.code = 13900018;
       throw error;
@@ -50,7 +49,6 @@ export const fileIo = {
     return (await promisify(fs.write)(fd, Buffer.from(buffer), 0, buffer.byteLength, options.offset)).bytesWritten;
   },
   async listFile(path, options) { return (await fsp.readdir(path)).slice(0, options.listNum || undefined); },
-  // OH's rmdir is recursive. The production adapter must check for foreign entries first.
   async rmdir(path) { await fsp.rm(path, { recursive: true }); },
 };
 
@@ -94,9 +92,6 @@ export class PackedResources {
   }
 }
 
-// A real ZIP32 member inside a Stored outer ZIP slot. The outer file is an
-// explicit ResourceManager offset/length double, not a compiled/signed HAP.
-// Inflation uses the shared native libz fixture, never a JS decompression mock.
 export async function makePack(path, files, version = 'v1', adjustManifest) {
   const names = Object.keys(files).sort();
   const manifest = { schema: 1, runtimeVersion: version, dshVersion: '0.2.1-rc.4', nodeVersion: '24.22.1', files: [] };

@@ -1,4 +1,3 @@
-// Exercise the public archive flow during a synchronous selection notification.
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';

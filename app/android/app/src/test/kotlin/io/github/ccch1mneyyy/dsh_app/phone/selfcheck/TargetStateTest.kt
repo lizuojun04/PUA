@@ -100,11 +100,10 @@ class TargetStateTest {
         val original = Any()
         assertTrue(state.register(original, 7, 12))
         state.destroyed(original, finishing = false, changingConfiguration = true)
-        // The relaunch is still in flight: an empty read cannot stand in for the replacement.
         empty(state)
         assertTrue(state.facts().cleanupPending)
         val replacement = Any()
-        assertFalse(state.register(replacement, 7, 12)) // Sealed: tracked, but it must not draw.
+        assertFalse(state.register(replacement, 7, 12))
         assertSame(replacement, state.instance())
         assertFalse(state.register(Any(), 7, 12))
         assertSame(replacement, state.instance())
@@ -209,7 +208,6 @@ class TargetStateTest {
         assertNull(state.taskReadStamp())
         assertFalse(state.facts().closed)
         state.teardownCompleted(activity)
-        // The barrier also invalidates any pre-barrier structural result.
         assertFalse(state.facts().closed)
         empty(state)
         assertTrue(state.facts().closed)

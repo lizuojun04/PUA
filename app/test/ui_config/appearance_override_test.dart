@@ -124,7 +124,6 @@ void main() {
     await tester.pumpAndSettle();
     await _open(tester);
 
-    // This preview is intentionally disabled while the file decides.
     await tester.tapAt(tester.getCenter(_mode('浅色')));
     await tester.pumpAndSettle();
     expect(container.read(settingsProvider).themeMode, ThemeMode.system);

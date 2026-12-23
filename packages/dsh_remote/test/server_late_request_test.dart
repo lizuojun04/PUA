@@ -82,8 +82,6 @@ void main() {
         await occupying;
       }
 
-      // The same one-connection pool must process the late acquisition
-      // before this subsequent request can finish; no quiet-time guess.
       await f.api.health();
       expect(f.server.requests, ['GET /api/v1/auth/me', 'GET /health']);
       expect(f.server.refreshCount, 0);

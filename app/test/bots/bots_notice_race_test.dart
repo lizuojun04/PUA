@@ -83,11 +83,9 @@ void main() {
     final container = await start(fake);
     fake.emit('hello', {'revision': 7, 'api': 1, 'boot': 'boot-1', 'seq': 8});
     await settle();
-    // A real plugin restart changes both HTTP hello and the newly opened feed.
     fake.handlers['hello'] = (_) => {...fake.helloAnswer(), 'boot': 'boot-2'};
     fake.emit('hello', {'revision': 7, 'api': 1, 'boot': 'boot-2', 'seq': 0});
     await settle(12);
-    // This fake disables automatic feed hello; send the replacement feed's hello.
     fake.emit('hello', {'revision': 7, 'api': 1, 'boot': 'boot-2', 'seq': 0});
     await settle(12);
     pending.complete({
@@ -126,11 +124,9 @@ void main() {
   test('a restarted feed uses its new boot for subsequent live cursor writes', () async {
     final fake = FakeDsBotTransport()..helloOnFeed = false;
     await start(fake);
-    // A real plugin restart changes both HTTP hello and the newly opened feed.
     fake.handlers['hello'] = (_) => {...fake.helloAnswer(), 'boot': 'boot-2'};
     fake.emit('hello', {'revision': 7, 'api': 1, 'boot': 'boot-2', 'seq': 0});
     await settle(12);
-    // This fake disables automatic feed hello; send the replacement feed's hello.
     fake.emit('hello', {'revision': 7, 'api': 1, 'boot': 'boot-2', 'seq': 0});
     await settle(12);
     fake.emit('notice', notice(1));

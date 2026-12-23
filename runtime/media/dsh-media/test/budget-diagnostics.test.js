@@ -10,8 +10,6 @@ import { createBudgetLedger } from '../src/budget-ledger.js';
 import { apply, installMedia, selectedRequest } from '../src/index.js';
 import { MediaError } from '../src/errors.js';
 
-// Real ledger and plugin entry points; host services and directory sync errors
-// are controlled. No provider or platform durability claim follows from this.
 const marker = 'SYNTHETIC_DIRECTORY_SYNC_DETAIL';
 const storageMessage = '主机存储无法完成媒体数据的可靠写入，请检查存储空间、权限与文件系统支持。';
 

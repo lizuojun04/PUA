@@ -195,7 +195,6 @@ void main() {
     other.dispose();
     release.complete();
     await Future.wait(results);
-    // A disposed container fails anew; it must not return the old pending result.
     await expectLater(LocalUninstall.run(other), throwsStateError);
     expect(resetCount, 2);
     expect(container.read(onboardingPrefsProvider).localDeclined, isTrue);

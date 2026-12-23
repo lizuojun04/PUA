@@ -89,7 +89,6 @@ class _Response extends StreamView<List<int>> implements HttpClientResponse {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-// The request, its response headers and its body each become ready separately.
 class _Exchange {
   final request = _AcceptedRequest();
   final body = StreamController<List<int>>();

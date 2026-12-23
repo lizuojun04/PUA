@@ -14,8 +14,6 @@ import '../../theme/theme.dart';
 import '../agent_chat_list.dart';
 import '../tool_view.dart';
 
-/// A subagent's own conversation (Claude's Agent tool, Codex's collab
-/// agents): what it was asked, what it ran and said, how it ended.
 class AgentLanePage extends ConsumerStatefulWidget {
   const AgentLanePage({super.key, required this.callId});
 
@@ -28,8 +26,6 @@ class AgentLanePage extends ConsumerStatefulWidget {
 }
 
 class _AgentLanePageState extends ConsumerState<AgentLanePage> {
-  /// The subagent's saved conversation, read when a resumed session has none
-  /// of it: the pages so far, oldest first.
   final _events = <Map<String, Object?>>[];
   AgentSubagentPage? _page;
   AgentTranscript? _saved;
@@ -63,7 +59,6 @@ class _AgentLanePageState extends ConsumerState<AgentLanePage> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
-    // Every push rebuilds the lane from the live transcript.
     ref.watch(agentChatProvider.select((v) => v.revision));
     final lane = ref.read(agentChatProvider).transcript.lanes[callId];
     final tool = ref

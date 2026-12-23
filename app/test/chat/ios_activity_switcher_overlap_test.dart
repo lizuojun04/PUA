@@ -29,8 +29,6 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
-    // The real queue/withdraw/interrupt chain first exposed this overlap.
-    // This focused test advances Flutter's animation clock, without a model or network gate.
     for (final next in [
       RunActivity(kind: ActivityKind.stopping, title: '正在停止', since: now, turnStart: now),
       writing,

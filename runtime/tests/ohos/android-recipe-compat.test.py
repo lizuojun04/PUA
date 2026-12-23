@@ -32,7 +32,6 @@ def edited(path, data):
 
 
 def run_recipe(runtime, fixtures, abi, stream=False, revision='r14', engine=None):
-    # The standalone historical fixture keeps its original versions; current callers pass composition.
     if engine is None:
         engine = {'dshVersion': '0.2.2-rc.1', 'nodeVersion': '24.22.1'}
     source = (runtime / "build-runtime.sh").read_text()

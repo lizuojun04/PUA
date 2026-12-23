@@ -11,9 +11,7 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    // Before launch finishes, or the tap that launched the app is lost.
     UNUserNotificationCenter.current().delegate = NotifyTaps.shared
-    // 停止 on the live activity can launch the app in the background.
     IOSLiveActivity.shared.prepare()
     forgetPreviousInstall()
     #if DSH_PHONE_SELF_RUNNER_DIAGNOSTICS
@@ -47,8 +45,6 @@ import UserNotifications
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  /// The Keychain outlives an uninstall and UserDefaults doesn't. On a fresh install
-  /// anything in there belongs to the last one, and must not sign this one in.
   private func forgetPreviousInstall() {
     let marker = "dsh.installed"
     let defaults = UserDefaults.standard

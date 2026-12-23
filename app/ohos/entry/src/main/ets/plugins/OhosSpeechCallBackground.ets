@@ -1,4 +1,3 @@
-// Continuous background task lease (audioRecording + audioPlayback) for an active voice call.
 import common from '@ohos.app.ability.common';
 import wantAgent, { WantAgent } from '@ohos.app.ability.wantAgent';
 import backgroundTaskManager from '@ohos.resourceschedule.backgroundTaskManager';

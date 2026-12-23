@@ -88,7 +88,6 @@ void main() {
     final saving = out.save(_red);
     final source = await entered.future;
     try {
-      // Keep the sort deterministic on filesystems with coarse timestamps.
       await source.setLastModified(DateTime(2000));
       for (var i = 0; i < 5; i++) {
         now = now.add(const Duration(seconds: 1));

@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// A response-only view of packets already parsed by the production decoder.
-/// This does not supply tool identity, permission, receipts, or replay evidence.
 class _SPresetResponseMetadata {
   _SPresetResponseMetadata({required this.source, required this.streamingToolsSupported});
   final String source;
@@ -40,12 +38,7 @@ class _SPresetResponseMetadata {
         }
       }
     }
-    // getStreamingReply records signatures before ToolManager's support gate.
-    // A later catalog update can enable a tool referring to an earlier frame.
     if (!(toolsSupported ?? streamingToolsSupported)) {
-      // Match the production decoder's _firstChoice, including a non-map row
-      // becoming an empty primary choice. Filtering such rows would invent a
-      // blocked native fragment that the decoder never emitted.
       Map<String, Object?> primary = const {};
       final rawChoices = frame['choices'];
       if (rawChoices is List<Object?>) {
@@ -58,17 +51,12 @@ class _SPresetResponseMetadata {
         }
       }
       final calls = _spMap(primary['delta'])['tool_calls'];
-      // The production decoder emits native fragments for every non-null
-      // nonempty envelope, including malformed ones requiring rejection. Do
-      // not hide that validation/replay path after formatting a different call.
       if (calls != null && (calls is! List<Object?> || calls.isNotEmpty)) {
         hasBlockedPrimaryToolFragments = true;
       }
       return;
     }
     for (final choice in choices) {
-      // ToolManager requires a numeric choice index. Array properties that
-      // are not JavaScript array indices do not enter its formatting traversal.
       final rawChoiceIndex = choice['index'];
       if (rawChoiceIndex is! num) continue;
       final choiceIndex = _spresetArrayIndex(rawChoiceIndex);
@@ -85,8 +73,6 @@ class _SPresetResponseMetadata {
         final target = calls.putIfAbsent(index, () => {});
         _spresetApplyToolDelta(target, delta);
         final id = target.containsKey('id') ? presetString(target['id']) : 'undefined';
-        // ST applies an encrypted signature only while processing a tool
-        // delta. A later reasoning-only packet does not rewrite prior calls.
         if (_toolSignatures.containsKey(id)) target['signature'] = _toolSignatures[id];
       }
     }
@@ -136,9 +122,6 @@ void _spresetApplyToolDelta(Map<String, Object?> target, Map<String, Object?> de
 }
 
 extension _SPresetResponseConsumption on _SPresetGeneration {
-  /// OAI-compatible fetch consumption. A later choice failing leaves the
-  /// caller's original complete response untouched; formatter effects already
-  /// performed remain real and are not retried or declared rolled back.
   Future<Map<String, Object?>?> consumeResponseTools(Map<String, Object?> response, Map<String, Object?> output) async {
     final next = _captureScriptObject(response);
     var consumed = false;

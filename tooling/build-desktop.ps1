@@ -1,8 +1,3 @@
-# Builds the Windows desktop app and zips it: tooling/build-desktop.ps1 [-Out dist] [-Entry <dart file>]
-# -Entry builds another entry point (app/integration_test/desktop_real.dart, for tooling/desktop/run-real.ps1 -Exe) and
-# names the zip with -entry; the shipped zip is the build without it.
-# The zip holds a clean staging of the release folder plus data/node/node.exe (Node 22 LTS, win-x64, the host's runtime).
-# An installer comes later.
 param(
   [string]$Out = (Join-Path $PSScriptRoot '../dist'),
   [string]$Entry = '',
@@ -10,7 +5,6 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# nodejs.org/dist/v22.24.0/SHASUMS256.txt
 $NodeVersion = '22.24.0'
 $NodeZipSha256 = '4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366'
 
@@ -18,7 +12,6 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $app = Join-Path $repo 'app'
 $release = Join-Path $app 'build/windows/x64/runner/Release'
 
-# Clean previous Release output so stale binaries, assets or cross-Entry leftovers never leak into the build.
 if (Test-Path -LiteralPath $release) {
   Remove-Item -LiteralPath $release -Recurse -Force
 }

@@ -46,7 +46,6 @@ Future<ProviderContainer> _start(WidgetTester tester, _Client client) async {
     }
     await client.close();
   });
-  // Lets the chat settle what it follows (its panels) before the test drives it.
   await tester.pump(Duration.zero);
   return container;
 }

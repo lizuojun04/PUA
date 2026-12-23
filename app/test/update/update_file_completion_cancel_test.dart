@@ -17,7 +17,6 @@ final _bytes = utf8.encode('PK a complete update awaiting its file operation');
 
 enum _Operation { close, rename }
 
-/// Holds delivery of one real file operation's completion, not its result.
 class _CompletionGate {
   final entered = Completer<void>();
   final release = Completer<void>();
@@ -119,8 +118,6 @@ void main() {
         },
       }),
     });
-    // The existing HTTP seam supplies finite bytes. File writes, close,
-    // rename, and the resumed download's isolated SHA-256 are all real.
     final http = FakeHttp({_url: fileRoute(_bytes)});
     final installer = FakeInstaller();
     final container = ProviderContainer(

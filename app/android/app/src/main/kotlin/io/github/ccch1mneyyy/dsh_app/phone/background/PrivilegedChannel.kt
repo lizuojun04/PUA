@@ -3,21 +3,12 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import android.os.Bundle
 import io.github.muntashirakon.adb.AdbStream
 
-/**
- * One live link to the privileged engine. Three implementations, one contract: the driver
- * sends a request Bundle and gets a response Bundle, never caring whether the engine is
- * reached over a Shizuku binder or an adb stream. Agent calls have priority over optional
- * preview polls on each live channel; [execute] blocks, [tryExecute] skips a busy channel.
- */
 interface PrivilegedChannel {
-    /** Slots this live link carries ([backgroundRequestLimit]); 0 once it is closed. No IPC here. */
     val backgroundLimit: Int
     fun execute(request: Bundle): Bundle = execute(request) {}
-    /** Actual admission commits the original resource pin before any transport write. */
     fun execute(request: Bundle, beforeSend: () -> Unit): Bundle
     fun tryExecute(request: Bundle): Bundle? = null
     fun alive(): Boolean
-    /** Positive evidence that this peer no longer holds displays. A lost transport alone cannot establish that. */
     val resourcesGone: Boolean get() = false
     fun close()
 }
@@ -47,7 +38,6 @@ class ShizukuChannel(private val remote: IPrivilegedDisplay, private val peer: S
     } catch (error: Exception) { close(); throw error }
 }
 
-/** Same candidate owns its streams from plain PROBE through the complete mux handshake. */
 class AdbChannel(private val stream: AdbStream) : PrivilegedChannel {
     private val setup = Any()
     @Volatile private var calls = PrivilegedCalls()
@@ -98,10 +88,5 @@ class AdbChannel(private val stream: AdbStream) : PrivilegedChannel {
     }
 }
 
-/**
- * Slots one connected link can carry: the multiplexed protocol carries three, a plain one one.
- * Optional PROBE fields never zero this: the service is this same APK (the starters refuse
- * another revision), and a device that cannot do something fails the real operation instead.
- */
 internal fun backgroundRequestLimit(ok: Any?, multiplexed: Boolean): Int =
     if (ok != true) 0 else if (multiplexed) 3 else 1

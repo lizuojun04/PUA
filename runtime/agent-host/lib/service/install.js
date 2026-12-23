@@ -1,5 +1,3 @@
-// The host's program files on this computer (docs/design/agent-host.md): versions side
-// by side under ~/.pua/host, named by what is in them, and which one to run.
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -18,18 +16,14 @@ const stateFile = join(PROGRAM_ROOT, 'state.json');
 const versions = join(PROGRAM_ROOT, 'versions');
 export const RUNNER = join(PROGRAM_ROOT, 'run.mjs');
 
-/** `{current: {id, hash}, previous?, failed?}`, or undefined when nothing is installed. */
 export async function readInstalled() {
   try { return JSON.parse(await readFile(stateFile, 'utf8')); } catch { return undefined; }
 }
 
-/** What a version is: its paths and bytes. The App computes the same for the one it carries. */
 export async function contentHash(root = PACKAGE) {
   return (await packageBuilds(root)).build;
 }
 
-// Keep the archive identity shared with Flutter. A new terminal client can use
-// the same running Host without invalidating its sessions.
 export async function packageBuilds(root = PACKAGE) {
   const listed = await Promise.all(PARTS.map(async part => {
     const full = join(root, part);
@@ -55,7 +49,6 @@ export async function packageBuilds(root = PACKAGE) {
 export const SERVICE_PATH = '/pua/v1/agent-host';
 const ask = (running, action) => callHost(running, SERVICE_PATH, { method: 'POST', body: JSON.stringify({ action }) });
 
-/** Puts [text] at [file] in one step, for whoever reads it meanwhile. */
 async function replace(file, text) {
   const next = `${file}.${randomUUID()}`;
   await writeFile(next, text, { mode: 0o600 });
@@ -67,7 +60,6 @@ function absent(failure) {
   throw failure;
 }
 
-/** Publish the client immediately. The Host switches only when safe to detach. */
 export async function install({ id, dataRoot }) {
   await mkdir(versions, { recursive: true, mode: 0o700 });
   const release = await claimInstall(join(PROGRAM_ROOT, 'install.lock'));
@@ -94,36 +86,27 @@ async function publish(id, dataRoot) {
   if (process.platform !== 'win32') {
     const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
     await mkdir(dirname(launcher), { recursive: true, mode: 0o700 });
-    // Resolve the active build at launch time, including after runner rollback.
     const loader = "const h=process.argv[1],v=require(h+'/state.json').current.hash;process.argv[1]=h+'/versions/'+v+'/bin/pua.js';import(require('node:url').pathToFileURL(process.argv[1]))";
     await replace(launcher, `#!/bin/sh\nexec ${quote(process.execPath)} -e ${quote(loader)} -- ${quote(PROGRAM_ROOT)} "$@"\n`);
     await chmod(launcher, 0o700);
   }
-  // Best-effort refresh: a restricted registry/cron policy must not block installation.
   await refreshAutostart(RUNNER).catch(() => {});
   const running = await findHost(dataRoot);
-  // Hosts without hostBuild can drop attached chats at the end of a turn.
-  // Leave the new package staged for their next normal start.
-  if (running?.hostBuild && running.hostBuild !== hostBuild) await ask(running, 'restart-idle');
-  // Only published versions: a staging directory is not ours to remove.
+  if (running?.build && running.hostBuild !== hostBuild) await ask(running, 'restart-idle');
   const kept = new Set([hash, previous?.hash, running?.build]);
   for (const name of await readdir(versions)) if (/^[0-9a-f]{16}$/.test(name) && !kept.has(name)) await rm(join(versions, name), { recursive: true, force: true }).catch(() => {});
-  // What the app sent to get here, and uploads that were cut short (app/lib/remote/ssh/agent_host_link.dart).
   for (const name of await readdir(dirname(PROGRAM_ROOT))) {
     if (!/^incoming-[0-9a-f]{1,16}(\.tgz)?$/.test(name)) continue;
     const path = join(dirname(PROGRAM_ROOT), name);
-    // Another phone may be sending its own right now.
     const own = name.replace('.tgz', '') === basename(PACKAGE);
     if (own || Date.now() - (await stat(path)).mtimeMs > 3600_000) await rm(path, { recursive: true, force: true }).catch(() => {});
   }
   return { id, hash };
 }
 
-/** Starts the installed host in the background unless it runs, and answers where it is. */
 export async function start(dataRoot, args = []) {
   let running = await findHost(dataRoot);
   if (running) return running;
-  // Best-effort refresh: a restricted registry/cron policy must never prevent cold-starting the host.
   await refreshAutostart(RUNNER).catch(() => {});
   const child = spawn(process.execPath, [RUNNER, ...args], { detached: true, stdio: 'ignore', windowsHide: true, cwd: homedir() });
   let ended;
@@ -138,7 +121,6 @@ export async function start(dataRoot, args = []) {
   return running;
 }
 
-/** Ends the host, with its agents, and waits until it is gone. */
 export async function stop(dataRoot) {
   if (await readInstalled()) await writeFile(join(PROGRAM_ROOT, 'stop'), '');
   const running = await findHost(dataRoot);
@@ -150,7 +132,6 @@ export async function stop(dataRoot) {
   }
 }
 
-/** Takes the program and its login item off this computer; the agents' data stays. */
 export async function uninstall(dataRoot) {
   await stop(dataRoot);
   if ((await readAutostart()).on) await setAutostart(false, RUNNER);

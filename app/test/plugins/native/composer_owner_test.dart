@@ -1,5 +1,3 @@
-// Production ChatScreen and its lent composer; only the bridge transport is
-// scripted. A plugin answer belongs to the conversation where the tap began.
 import 'dart:async';
 
 import 'package:dsh_app/state/sessions_state.dart';
@@ -173,7 +171,6 @@ void main() {
     final bridge = FakeBridge(contributions([quickPlugin()]))..answer = (_) => _insert();
     final container = await _mount(tester, bridge, 's1');
     container.read(currentSessionProvider.notifier).select('s2');
-    // No frame has rebuilt the capsule closure; it still carries scope s1.
     await tester.tap(find.text('译成英文'));
     await pumpFrames(tester, 2);
     expect(bridge.invocations, isEmpty);

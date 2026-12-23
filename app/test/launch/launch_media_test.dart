@@ -1,6 +1,3 @@
-// Real GIF decoding through LaunchMedia: the final frame belongs to the round,
-// including its hold time. These fixtures are tiny, synthetic, and asset-free.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -18,7 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-/// A 1 x 1 GIF, alternating red and blue, with delays in centiseconds.
 Uint8List _gif(List<int> delays) {
   final bytes = <int>[...ascii.encode('GIF89a'), 1, 0, 1, 0, 0x80, 0, 0, 255, 0, 0, 0, 0, 255];
   for (var i = 0; i < delays.length; i++) {
@@ -51,7 +47,6 @@ Uint8List _gif(List<int> delays) {
   return Uint8List.fromList([...bytes, 0x3b]);
 }
 
-/// Observes, but does not replace, the production decoder, timers or view.
 class _ObservedMedia extends LaunchMedia {
   _ObservedMedia(this.inner, this.custom, this.durations) {
     inner.addListener(_changed);
@@ -97,7 +92,6 @@ Future<_ObservedMedia> _open(WidgetTester tester, List<int> delays) async {
   addTearDown(() => dir.deleteSync(recursive: true));
   final file = File('${dir.path}/frames.gif')..writeAsBytesSync(_gif(delays));
   final media = (await tester.runAsync(() async {
-    // Check the fixture using Flutter's real codec, independent of LaunchMedia.
     final codec = await ui.instantiateImageCodec(file.readAsBytesSync());
     final durations = <int>[];
     expect(codec.frameCount, delays.length);
@@ -118,8 +112,6 @@ Future<_ObservedMedia> _open(WidgetTester tester, List<int> delays) async {
   return media;
 }
 
-/// Native image decoding needs a real event loop. This wait never advances the
-/// test clock: the deadline assertions below still land at exact milliseconds.
 Future<void> _frame(WidgetTester tester, _ObservedMedia media, int number, int elapsedMs) async {
   await tester.pump(Duration(milliseconds: elapsedMs));
   for (var i = 0; i < 100 && media.frameChanges < number; i++) {
@@ -129,8 +121,6 @@ Future<void> _frame(WidgetTester tester, _ObservedMedia media, int number, int e
   expect(media.frameChanges, number, reason: 'The real codec must deliver the requested frame.');
 }
 
-// Give the leave animation frame ticks, including its first and completion
-// frames; the media deadlines themselves are asserted at exact milliseconds.
 Future<void> _finishLeaving(WidgetTester tester) async {
   for (var ms = 0; ms < LaunchMotion.leave.inMilliseconds + 40; ms += 20) {
     await tester.pump(const Duration(milliseconds: 20));
@@ -237,7 +227,6 @@ void main() {
             durationMs: 1000,
           ),
         );
-        // The native `open` it started without waiting has answered.
         await Future<void>.delayed(Duration.zero);
         return opened;
       }))!;
@@ -281,7 +270,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     expect(media.completions, 1);
     debugPrint('GIF at 2100 ms completions=${media.completions}');
-    // Repeated play does not start a second round or schedule a second callback.
     media.play();
     await tester.pump(const Duration(seconds: 5));
     expect(media.completions, 1);
@@ -351,7 +339,6 @@ void main() {
         previous?.call(image);
         if (prefetched != null || image.width != 1 || image.height != 1) return;
         prefetched = image;
-        // The codec has made the handle but has not completed getNextFrame yet.
         if (disposeOnDecode) media.dispose();
       };
       try {

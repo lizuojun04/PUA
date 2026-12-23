@@ -34,26 +34,6 @@ import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 import kotlin.concurrent.thread
 
-/**
- * Images from chats into the phone's gallery (「保存到相册」): MethodChannel `dsh/media`.
- *
- * - `saveImage {bytes, name, mime}` → where it landed, as the gallery shows it
- *   (`Pictures/PUA/x.png`). Android 10+: MediaStore Images under `Pictures/PUA`,
- *   which needs no permission for the app's own pictures. Android 8–9: the public
- *   Pictures directory plus a media scan, after asking for the storage permission
- *   (this app targets SDK 28, so it is a runtime grant). On 10+ the permission is
- *   asked for only if MediaStore turns the app away; asked once per save.
- * - `saveVideoFile {path, name}` streams a local file into MediaStore Video
- *   under Movies/PUA, sharing the image permission queue and retry flow.
- * - `openSettings` → the app's system settings page (to grant storage after a
- *   "don't ask again").
- * - `recentPhotos {limit}` → the newest gallery pictures (id, name, taken_at_ms, album,
- *   width, height); `readPhoto {id, maxEdge}` → one of them as a JPEG no longer than
- *   maxEdge on either side, upright. Both ask for the photo permission the usual way.
- *
- * Errors: `invalid` (no bytes, not an image type), `permission` (storage write
- * refused, or photo access refused), `missing` (no such photo), `failed`.
- */
 class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler,
     PluginRegistry.RequestPermissionsResultListener {
 
@@ -80,7 +60,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         binding.addRequestPermissionsResultListener(this)
     }
 
-    /** A rotation: the permission answer still arrives, at the recreated activity. */
     override fun onDetachedFromActivityForConfigChanges() {
         activity?.removeRequestPermissionsResultListener(this)
         activity = null
@@ -90,7 +69,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     override fun onDetachedFromActivity() {
         onDetachedFromActivityForConfigChanges()
-        // The engine outlives the activity: a request left open would never be answered.
         permissions.retire()
         reads.retire()
     }
@@ -106,10 +84,7 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    // ---------------------------------------------------------------------------------------------
-    // Read (伙伴看相册)
 
-    /** Asks Android for photo access the normal way when it is missing, then reads off the main thread. */
     private fun withPhotoAccess(result: MethodChannel.Result, read: () -> Any?) {
         val run = {
             thread(name = "dsh-media-read", isDaemon = true) {
@@ -175,11 +150,9 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         val decoded = resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: throw MediaError("failed", "photo could not be decoded")
-        // Floor each side so neither ends up past the edge the caller can send on.
         val scale = minOf(1.0, edge.toDouble() / maxOf(decoded.width, decoded.height))
         val scaled = Bitmap.createScaledBitmap(decoded, maxOf(1, (decoded.width * scale).toInt()),
             maxOf(1, (decoded.height * scale).toInt()), true)
-        // The same EXIF handling as shared photos, mirrored orientations included.
         val turn = ShareImages.upright(Matrix(), ShareImages.orientation(resolver, uri))
         val upright = if (turn.isIdentity) scaled
             else Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, turn, true)
@@ -190,8 +163,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         return mapOf("bytes" to bytes, "width" to upright.width, "height" to upright.height, "mime_type" to "image/jpeg")
     }
 
-    // ---------------------------------------------------------------------------------------------
-    // Save
 
     private fun saveImage(call: MethodCall, result: MethodChannel.Result) {
         val bytes = call.argument<ByteArray>("bytes")
@@ -210,11 +181,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         } else saveOrAsk(result, asked = false, owner = owner, write = write)
     }
 
-    /**
-     * Saves on a worker thread. Android 8–9 need the storage permission for the
-     * public Pictures directory, so it is asked for first; on 10+ it is asked for
-     * only if MediaStore refuses this (targetSdk 28) app.
-     */
     private fun saveOrAsk(result: MethodChannel.Result, asked: Boolean, owner: Any, write: () -> String) {
         if (!permissions.isCurrent(owner)) return result.error("permission", "storage permission denied", null)
         val retry = { saveOrAsk(result, asked = true, owner = owner, write = write) }
@@ -298,7 +264,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     private fun ask(result: MethodChannel.Result, owner: Any, then: () -> Unit) {
         val denied = { result.error("permission", "storage permission denied", null) }
-        // A rotation may temporarily remove the Activity while its permission request remains live.
         val host = activity?.activity
         if (!permissions.waiting && host == null) {
             return result.error("permission", "no activity to ask for permission", null)
@@ -347,7 +312,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$ALBUM")
-            // Galleries sort by when a picture was taken: put it with today's.
             put(MediaStore.Images.Media.DATE_TAKEN, now)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -362,7 +326,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             resolver.delete(uri, null, null)
             throw e
         }
-        // MediaStore renames on collision ("chart (1).png"): report the name it kept.
         val shown = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: name
@@ -376,7 +339,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Environment.isExternalStorageLegacy()
     }
 
-    // ---------------------------------------------------------------------------------------------
 
     private fun openSettings(): Boolean {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -398,17 +360,13 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
     companion object {
         const val CHANNEL = "dsh/media"
 
-        /** The gallery album: `Pictures/PUA`, the app's name as galleries show it (downloads go to
-         *  `Download/PUA`, a path the agent types). */
         private const val ALBUM = "PUA"
         private const val STORAGE_REQUEST = 0x5d7
         private const val READ_REQUEST = 0x5d8
 
-        /** Own the chosen name before writing; another save must choose its own target. */
         internal fun writeUnique(dir: File, name: String, bytes: ByteArray): File =
             writeUnique(dir, name) { it.write(bytes) }
 
-        /** Stream only after CREATE_NEW grants ownership of the destination. */
         internal fun writeUnique(dir: File, name: String, write: (OutputStream) -> Unit): File {
             while (true) {
                 val target = FilesPlugin.unique(dir, name)
@@ -431,7 +389,6 @@ class MediaPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             }
         }
 
-        /** What a gallery takes, by MIME type → file extension. */
         private val IMAGE_TYPES = mapOf(
             "image/png" to "png",
             "image/jpeg" to "jpg",

@@ -65,7 +65,7 @@ def info(name, method):
     result.create_system = 3
     result.external_attr = 0o100644 << 16
     result.compress_type = method
-    result._compresslevel = 9  # ZipInfo's writer-level field in our Python 3.12.
+    result._compresslevel = 9
     return result
 
 
@@ -142,8 +142,6 @@ def build(raw, output, mode):
                    'transmissionSHA256': sha(transmission), 'hapSHA256': sha(hap),
                    'scope': 'runtime-only HAP-shaped ZIP fixture; not a build-hap output or signed HAP'}
     write_json(output / 'description.json', description)
-    # One canonical inner is already inside each measured wrapper. Keep the
-    # transmission artifact for audit/rebuild; remove only this redundant copy.
     inner.unlink()
     return description
 
@@ -154,8 +152,6 @@ def run_measured(command, env, log, report):
     proc_pid = None
     samples = 0
     try:
-        # In the executor /proc is mounted in an ancestor PID namespace. The
-        # Popen PID is not necessarily the directory name in this /proc mount.
         proc_parent = int(os.readlink('/proc/self'))
     except (OSError, ValueError):
         proc_parent = os.getpid()
@@ -164,9 +160,6 @@ def run_measured(command, env, log, report):
         while process.poll() is None:
             try:
                 if proc_pid is None:
-                    # Some Linux kernels omit /proc/.../task/.../children.
-                    # The measured worker records its own proc-mount identity;
-                    # verify both namespaces and parent before reading memory.
                     identity = json.loads(Path(str(report) + '.identity.json').read_text())
                     candidate = int(identity['procPID'])
                     fields = dict(line.split(':', 1) for line in Path(f'/proc/{candidate}/status').read_text().splitlines() if ':' in line)
@@ -209,7 +202,7 @@ def main():
                         help='reuse a previous measured actual/scale/upgrade wrapper after verifying its recorded SHA256')
     parser.add_argument('--keep-actual-tree', action='store_true')
     args = parser.parse_args()
-    args.output.mkdir()  # Refuse to overwrite previous evidence.
+    args.output.mkdir()
     source_root = args.source_root or args.repo
     inputs = args.output / 'input-sources'
     source_rows = []
@@ -229,7 +222,6 @@ def main():
         shutil.copy2(source, target)
         source_rows.append({'path': relative.as_posix(), 'source': str(source), 'sha256': sha(target)})
     write_json(args.output / 'input-sources.json', source_rows)
-    # Every measured worker imports these immutable test/source snapshots.
     tests = inputs / 'tooling/ohos/tests'
     addon = args.output / 'zlib-boundary.node'
     compile_command = [args.compiler, '-std=c++17', '-shared', '-fPIC', '-O2', '-I' + str(args.node_headers),
@@ -271,8 +263,6 @@ def main():
         target = args.output / (kind + '-application')
         for mode in ['interrupt', 'resume', 'fresh', 'repeat']:
             if mode == 'fresh':
-                # Recovery is already verified; reset only this generated test
-                # application's tree to measure an uninterrupted first install.
                 remove_generated_tree(target)
             report = args.output / kind / (mode + '.json')
             log = args.output / kind / (mode + '.log')
@@ -314,8 +304,6 @@ def main():
             summaries.append({'kind': 'upgrade', 'mode': 'upgrade', **result})
             print(json.dumps({'completed': 'upgrade/upgrade', **result}), flush=True)
         if kind == 'scale' or not args.keep_actual_tree:
-            # Release this generated application before allocating the next
-            # scale tree. Input archives and all source/report evidence remain.
             remove_generated_tree(target)
     write_json(args.output / 'report.json', {'runs': summaries, 'rawInput': str(args.raw),
         'rawManifestSHA256': sha(args.raw / 'manifest.json'), 'environment': 'Linux separate real Node PIDs, real libz/fs, exact ETS method bodies',

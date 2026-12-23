@@ -1,6 +1,3 @@
-// Inventory rows shaped like `dynamicCordisRunner/inventory` on DSH
-// 0.2.1-rc.2 (`DynamicCordisInventoryRow`), and the pages' fixed overrides.
-
 import 'package:dsh_app/state/cordis_state.dart';
 import 'package:dsh_app/state/read_list_identity.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -42,8 +39,6 @@ Map<String, Object?> attempt(String packageId, String status, {Map<String, Objec
   'error': ?error,
 };
 
-/// Four plugins over three conversations: running (two versions), waiting
-/// for approval, failed, stopped.
 final sampleCordisRows = <Map<String, Object?>>[
   cordisRow(
     'clock-a1b2',
@@ -101,13 +96,10 @@ SessionSummary _session(String id, String title) => SessionSummary(
 
 final cordisSessions = [_session('s1', '做一个桌面时钟插件'), _session('s2', '划词翻译'), _session('s3', '天气卡片')];
 
-/// Fixed inventory (goldens): no client calls.
 List<Override> cordisOverrides({List<CordisPlugin>? plugins, CordisReach reach = CordisReach.available}) => [
   cordisReachProvider.overrideWithValue(reach),
   cordisInventoryProvider.overrideWith((ref) async => plugins ?? samplePlugins),
   sessionsProvider.overrideWith(() => FakeSessions(cordisSessions)),
   currentSessionProvider.overrideWith(() => FakeCurrentSession('s1')),
-  // The plugin detail sheet reads live plugins, not the read-list display
-  // cache (whose identity would read the unfaked local runtime).
   readListIdentityProvider.overrideWithValue(null),
 ];

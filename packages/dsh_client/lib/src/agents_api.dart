@@ -1,46 +1,18 @@
-/// Multi-agent surfaces of the official web client, natively:
-///
-/// * **Subagents** (`@deepseek-ai/dsh-client-ui-subagent`): the parent-owned
-///   `subagentCatalog` projection, the child's `subagentTiming` and `subagent`
-///   identity projections, and continuing a continuable child through its
-///   exact parent (`subagents/prompt`, `subagents/interruptByParent`).
-/// * **Agent teams**: the Lead Session's `agentTeam` projection (shared task
-///   board, plus historical rosters) and team messages in member inboxes.
-///
-/// A subagent Session is owned by subagent routing: `session/follow`,
-/// `session/page`, `session/prompt` and `session/cancel` reject it under a
-/// plain `{kind: session}` address (`session/agent-busy`). [SubagentsApi]
-/// keeps a per-client route table so [DshClient.watch], [DshClient.history],
-/// [DshClient.prompt] and [DshClient.cancel] address a routed child through
-/// its parent transparently.
-///
-/// Verified against DSH 0.2.1-rc.2 (`dsh-subagent` client types and typert
-/// remote client, `dsh-api-session-controller` address validation,
-/// `dsh-experimental-agent-team` client types).
 library;
 
-import 'endpoint_compat.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'models.dart';
 import 'session_api.dart';
 
-// -----------------------------------------------------------------------------
-// Subagent catalog and identity
-// -----------------------------------------------------------------------------
 
-/// Lifecycle of one catalog child.
 enum SubagentMode {
-  /// A terminal one-shot child: read-only history.
   oneShot('one-shot'),
 
-  /// A resumable conversation: takes follow-up messages through its parent.
   continuable('continuable'),
 
-  /// An external execution without a local Session (never openable).
   external('external'),
 
-  /// Recorded without a known mode; resolved when the child history is read.
   unknown('unknown');
 
   const SubagentMode(this.wire);
@@ -50,7 +22,6 @@ enum SubagentMode {
       values.firstWhere((m) => m.wire == value, orElse: () => SubagentMode.unknown);
 }
 
-/// One direct child in a parent's `subagentCatalog` projection.
 class SubagentCatalogEntry {
   const SubagentCatalogEntry({required this.id, required this.mode, this.label, this.name, this.createdAt});
 
@@ -69,25 +40,19 @@ class SubagentCatalogEntry {
     );
   }
 
-  /// The catalog rows of a projection value; unusable rows are dropped.
   static List<SubagentCatalogEntry> listFrom(Object? json) => [
     for (final row in asListOrEmpty(json)) ?SubagentCatalogEntry.fromJson(row),
   ];
 
-  /// Child session id (or the external task id).
   final String id;
   final SubagentMode mode;
 
-  /// Durable creation label (the `description` the parent gave the task).
   final String? label;
 
-  /// Stable sibling name, distinct from the task description. Older hosts omit it.
   final String? name;
   final DateTime? createdAt;
 }
 
-/// The child's `subagentTiming` projection: active-turn time and whether the
-/// latest closed turn completed normally.
 class SubagentTiming {
   const SubagentTiming({this.settled = Duration.zero, this.activeSince, this.activeThrough, this.lastTurnCompleted});
 
@@ -103,21 +68,14 @@ class SubagentTiming {
     );
   }
 
-  /// Time accumulated across closed turns.
   final Duration settled;
 
-  /// Start of the turn still open at this projection cut (Host clock).
   final DateTime? activeSince;
 
-  /// Latest event folded into the open turn (Host clock).
   final DateTime? activeThrough;
 
-  /// True: the latest closed turn completed; false: it ended otherwise
-  /// (failed, cancelled, refused, out of tokens); null: none closed yet or a
-  /// turn is open.
   final bool? lastTurnCompleted;
 
-  /// Active time at the projection cut (the open turn up to its last event).
   Duration get total {
     final since = activeSince;
     final through = activeThrough;
@@ -126,8 +84,6 @@ class SubagentTiming {
   }
 }
 
-/// The child's own `subagent` identity projection (folded from its
-/// `subagent/descriptor`); null when the descriptor is missing or invalid.
 class SubagentIdentity {
   const SubagentIdentity(this.mode, this.label);
 
@@ -142,9 +98,6 @@ class SubagentIdentity {
   final String? label;
 }
 
-/// Durable parent/child browsing address (`SessionAddress` of kind
-/// `subagent`). Only `one-shot`, `continuable` and `unknown` are valid modes
-/// on the wire; anything else travels as `unknown`.
 class SubagentAddress {
   const SubagentAddress({
     required this.parentSessionId,
@@ -180,8 +133,6 @@ class SubagentAddress {
   int get hashCode => Object.hash(parentSessionId, childSessionId, mode);
 }
 
-/// A one-shot child (or one whose parent cannot take it back) refused a
-/// follow-up message. [toString] is the user-facing reason.
 final class SubagentReadOnlyException implements Exception {
   const SubagentReadOnlyException(this.message);
 
@@ -191,9 +142,7 @@ final class SubagentReadOnlyException implements Exception {
   String toString() => message;
 }
 
-/// Typed readers for the multi-agent projections.
 extension AgentProjections on SessionProjections {
-  /// Direct children (`subagentCatalog`); null when the projection is absent.
   List<SubagentCatalogEntry>? get subagentCatalog =>
       has('subagentCatalog') ? SubagentCatalogEntry.listFrom(values['subagentCatalog']) : null;
 
@@ -201,22 +150,15 @@ extension AgentProjections on SessionProjections {
 
   SubagentIdentity? get subagentIdentity => SubagentIdentity.fromJson(values['subagent']);
 
-  /// The Team rooted at this Session; null when the Agent Teams bundle is off
-  /// (no such projection) or the value is unreadable.
   TeamSnapshot? get agentTeam => TeamSnapshot.fromJson(values['agentTeam']);
 }
 
-// -----------------------------------------------------------------------------
-// Routing and continuation
-// -----------------------------------------------------------------------------
 
 final Expando<Map<String, SubagentAddress>> _routes = Expando('subagentRoutes');
 
 extension SubagentsApi on DshClient {
   Map<String, SubagentAddress> get _table => _routes[this] ??= <String, SubagentAddress>{};
 
-  /// Addresses [address]'s child through its parent from now on (follow,
-  /// history, prompt, cancel). A known mode is never downgraded to unknown.
   void routeSubagent(SubagentAddress address) {
     final known = _table[address.childSessionId];
     if (known != null &&
@@ -228,16 +170,11 @@ extension SubagentsApi on DshClient {
     _table[address.childSessionId] = address;
   }
 
-  /// The parent route of [sessionId], when it is a routed subagent child.
   SubagentAddress? subagentRoute(String sessionId) => _table[sessionId];
 
-  /// The durable `address` for `session/follow` and `session/page`.
   Map<String, Object?> sessionAddressOf(String sessionId) =>
       _table[sessionId]?.toJson() ?? {'kind': 'session', 'sessionId': sessionId};
 
-  /// After [error] from a plain-addressed read of [sessionId]: when the Host
-  /// says the Session belongs to subagent routing, finds its parent in
-  /// `session/list` and routes it. True when a new route was added (retry).
   Future<bool> adoptSubagentRoute(String sessionId, Object error) async {
     if (error is! DshRemoteException || error.code != 'session/agent-busy') return false;
     if (_table.containsKey(sessionId)) return false;
@@ -262,7 +199,6 @@ extension SubagentsApi on DshClient {
     return false;
   }
 
-  /// Resolves an unknown route mode from the child's `subagent` identity.
   Future<SubagentAddress> resolveSubagentMode(SubagentAddress route) async {
     if (route.mode != SubagentMode.unknown) return route;
     final identity = (await projections(route.childSessionId))?.subagentIdentity;
@@ -272,11 +208,6 @@ extension SubagentsApi on DshClient {
     return resolved;
   }
 
-  /// `subagents/prompt`: one human message for a continuable child, delivered
-  /// through its exact live parent. Returns the request id (echoed like a
-  /// `session/prompt` one). One-shot children throw
-  /// [SubagentReadOnlyException]; Host refusals keep their codes
-  /// (`subagent/parent-unavailable`, `subagent/not-resumable`, …).
   Future<String> promptSubagent(
     SubagentAddress route,
     String text, {
@@ -315,36 +246,15 @@ extension SubagentsApi on DshClient {
     return id;
   }
 
-  /// Stops a continuable child's current turn (an idle or finished child is
-  /// an accepted no-op). Acceptance does not confirm that the turn has settled.
   Future<void> interruptSubagent(SubagentAddress route) async {
     final resolved = await resolveSubagentMode(route);
     if (resolved.mode == SubagentMode.oneShot) return;
-    const legacy = 'subagents/interruptByParent';
     const current = 'subagents/interruptByUser';
-    // Old remote plugins only admit the parent endpoint. A refusal or an
-    // uncertain outcome must not turn into a second interrupt attempt.
-    if (carrier.allowsEndpoint(legacy) || !carrier.allowsEndpoint(current)) {
-      try {
-        await rpc.call(legacy, {
-          'childSessionId': resolved.childSessionId,
-          'parentSessionId': resolved.parentSessionId,
-          'mode': SubagentMode.continuable.wire,
-        });
-        return;
-      } catch (error) {
-        if (!isRemoteEndpointAbsent(error, legacy) || !carrier.allowsEndpoint(current)) rethrow;
-      }
-    }
     await rpc.call(current, {'childSessionId': resolved.childSessionId});
   }
 }
 
-// -----------------------------------------------------------------------------
-// Agent teams
-// -----------------------------------------------------------------------------
 
-/// One roster row of the `agentTeam` projection.
 class TeamMember {
   const TeamMember({required this.id, required this.name, required this.lead, required this.phase, this.error});
 
@@ -361,20 +271,15 @@ class TeamMember {
     );
   }
 
-  /// The member's Session id (the Lead's is the Team id).
   final String id;
 
-  /// Permanent lower-case name (`reviewer`); the Lead's is `lead`.
   final String name;
   final bool lead;
 
-  /// Durable lifecycle: `provisioning`, `active` or `failed`. Turn activity
-  /// comes from the member Session's status.
   final String phase;
   final String? error;
 }
 
-/// One shared task (`TeamTaskView`).
 class TeamTask {
   const TeamTask({
     required this.id,
@@ -411,29 +316,23 @@ class TeamTask {
     );
   }
 
-  /// `task-<n>`.
   final String id;
   final int revision;
   final String subject;
   final String description;
 
-  /// `pending`, `in_progress` or `completed`.
   final String status;
 
-  /// Stable owning Session identity; [ownerName] is its captured agent path.
   final String? ownerId;
   final String? ownerName;
 
-  /// Pending and every dependency completed.
   final bool ready;
   final List<String> blockedBy;
   final List<String> writeScopes;
 
-  /// Overlaps with other in-progress tasks' write scopes (advisory).
   final List<String> warnings;
 }
 
-/// The `agentTeam` projection of a Lead Session.
 class TeamSnapshot {
   const TeamSnapshot({this.enabled, this.members = const [], this.tasks = const [], this.failure});
 
@@ -450,15 +349,11 @@ class TeamSnapshot {
 
   static const empty = TeamSnapshot();
 
-  /// Saved Team mode in 0.3; null when a historical projection omits it.
   final bool? enabled;
 
-  /// Historical roster. In 0.3 the roster lives in `subagentCatalog`.
   final List<TeamMember> members;
   final List<TeamTask> tasks;
 
-  /// The first rejected persisted Team record; members and tasks then stay at
-  /// the last valid state.
   final String? failure;
 
   List<TeamMember> get teammates => [
@@ -466,13 +361,9 @@ class TeamSnapshot {
       if (!m.lead) m,
   ];
 
-  /// Nothing to show beyond the Lead itself.
   bool get isEmpty => teammates.isEmpty && tasks.isEmpty;
 }
 
-/// One message a team member received in its inbox (`agent-message` source
-/// whose first block is `Team message from <name>:`, or the historical
-/// `team-message` source).
 class TeamMessage {
   const TeamMessage({
     required this.recipientId,
@@ -489,13 +380,10 @@ class TeamMessage {
   final String text;
   final DateTime time;
 
-  /// Seq in the recipient's log.
   final int seq;
 
   static final _prefix = RegExp(r'^Team message from (.+?):\s*$');
 
-  /// Reads a team message out of a recipient's `user/message`; null for
-  /// anything else.
   static TeamMessage? fromEvent(String recipientId, SessionLogEvent event) {
     if (event is! UserMessageEvent) return null;
     final message = event.message;
@@ -509,7 +397,6 @@ class TeamMessage {
         name ??= match.group(1);
         texts.removeAt(0);
       } else if (source.kind == 'agent-message' && name == null) {
-        // A plain adjacent-agent message (subagent control), not a team one.
         return null;
       }
     }

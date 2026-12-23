@@ -131,7 +131,7 @@ class PhonePeriodicTickAndStatusTest {
         for ((mode, shizuku) in listOf(
             "off" to shizukuFacts,
             "shizuku" to shizukuFacts,
-            "shizuku" to suiFacts, // mismatch path previously called shizuku.status() 3x
+            "shizuku" to suiFacts,
             "sui" to suiFacts,
             "sui" to shizukuFacts,
             "adb" to shizukuFacts,

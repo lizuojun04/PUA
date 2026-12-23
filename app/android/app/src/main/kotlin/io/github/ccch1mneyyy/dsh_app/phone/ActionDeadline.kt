@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-/** One call's absolute elapsedRealtime deadline, checked only before a new physical action. */
 internal class ActionDeadline(
     val deadlineElapsedMs: Long?,
     private val nowElapsedMs: () -> Long,
@@ -23,7 +22,6 @@ internal class ActionDeadline(
         if (!permits()) throw Reached(actionAttempted)
     }
 
-    /** Call before the first event only; an admitted DOWN keeps its existing MOVE/UP sequence. */
     fun beforeAction() {
         check()
         actionAttempted = true

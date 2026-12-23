@@ -168,7 +168,6 @@ void main() {
         ),
       );
 
-      // Explicit text promotes the draft reasoning through its internal row fallback.
       const finalText = '\ufefffinalword';
       final first = store.updateMessage(chat, saved.nodeId, text: finalText);
       expect([first.text, first.reasoning], [finalText, draftReasoning]);
@@ -177,7 +176,6 @@ void main() {
         _bodyBytes(speaker: speaker, text: finalText, reasoning: draftReasoning),
       );
 
-      // Explicit reasoning promotes the draft text through the other fallback.
       store.writeStreamingBody(chat, saved.nodeId, text: draft, reasoning: draftReasoning);
       const finalReasoning = '\ufeff\ufeffedited reason';
       final second = store.updateMessage(chat, saved.nodeId, reasoning: finalReasoning);

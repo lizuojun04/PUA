@@ -1,9 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Direct data plane (LAN / P2P / TURN): the client side of upstream
-// packages/webrtc/src/adaptive-transport.ts (tryWebRtc, negotiate) and
-// rtc-data-channel.ts (initiator), over a platform [RemotePeerConnection].
 library;
 
 import 'dart:async';
@@ -16,8 +12,6 @@ import 'relay_transport.dart';
 import 'rtc_chunking.dart';
 import 'transport.dart';
 
-/// WebRTC failed before connecting the secure channel. If the DataChannel
-/// opened, the Host may already have bound this tunnel to RTC.
 class WebRtcUnavailable implements Exception {
   const WebRtcUnavailable(
     this.message, {
@@ -34,33 +28,9 @@ class WebRtcUnavailable implements Exception {
   String toString() => 'WebRtcUnavailable: $message';
 }
 
-/// Noise ciphertext over an ordered DataChannel `dsh` to the Host, with the
-/// Control socket of [RelayTransport] for signaling, the Noise handshake and
-/// the Server heartbeat.
-///
-/// Order, as upstream: `connect.accepted` → ICE servers → `signal.offer` →
-/// `signal.answer` / `signal.ice` both ways → DataChannel open →
-/// `transport.selected` (`lan` / `p2p` / `turn`) → Noise handshake on the
-/// Control socket → ciphertext as binary DataChannel messages (`RTCH`
-/// chunks above 8 KiB). An active DataChannel closing ends the connection;
-/// a reconnect negotiates a new one with a new Noise session. Control loss can
-/// recover while its authorization lease and the DataChannel remain valid.
 class WebRtcTransport implements LeaseAwareTransport {
   WebRtcTransport._(this._control);
 
-  /// Negotiates a DataChannel for [control], which must have returned from
-  /// [RelayTransport.connect] with non-empty [RelayTransport.directTransports].
-  ///
-  /// [iceServers] fetches the connection's STUN / TURN servers; when it fails
-  /// or exceeds [iceServersTimeout] (10 s by default), direct candidates are
-  /// still tried. Each new attempt fetches its own credentials. TURN is
-  /// dropped unless `transport.turn` was negotiated. [timeout] is the local
-  /// negotiation deadline when the Server does not supply
-  /// `webrtcFallbackTimeoutMs`; server budgets stay within 15 s.
-  ///
-  /// Throws [WebRtcUnavailable] when no DataChannel opened, and the
-  /// [RemoteTransportException] of the Control socket when that one failed.
-  /// Only a Control failure closes [control].
   static Future<WebRtcTransport> negotiate({
     required RelayTransport control,
     required RemotePeerConnector connector,
@@ -76,7 +46,6 @@ class WebRtcTransport implements LeaseAwareTransport {
     } on Object catch (error) {
       transport.checkControlHealth();
       await transport._abort(closeControl: error is RemoteTransportException || transport._pendingClose != null);
-      // A simultaneous Control failure must not become transport fallback.
       if (transport._pendingClose != null) transport._check();
       if (error is RemoteTransportException || error is ProtocolError) rethrow;
       if (error is WebRtcUnavailable) {
@@ -102,8 +71,6 @@ class WebRtcTransport implements LeaseAwareTransport {
   bool _answered = false;
   final List<JsonMap> _remoteCandidates = [];
 
-  /// Local candidates the stack produced before the offer went out: the Host
-  /// drops ICE for a connection it has no offer for.
   List<JsonMap>? _earlyCandidates = [];
   bool _closed = false;
   bool _closedNotified = false;
@@ -121,8 +88,6 @@ class WebRtcTransport implements LeaseAwareTransport {
   Duration? get roundTripTime => _roundTripTime;
   RemotePeerNetworkInfo? get peerNetwork => _peerNetwork;
 
-  /// Reads native stats only; no network probe, and a stalled platform call
-  /// cannot hold up the caller. Stats after close are never consulted.
   Future<void> inspectNetwork() async {
     final peer = _peer;
     if (_closed || peer == null) return;
@@ -149,13 +114,10 @@ class WebRtcTransport implements LeaseAwareTransport {
     Duration iceServersTimeout,
   ) async {
     final opening = _opening = Completer<void>();
-    // Awaited below; failures may land before that.
     opening.future.ignore();
     _control
       ..onSignal = _onSignal
       ..listen(
-        // A Host bound to WebRTC sends nothing on the Relay; stray frames
-        // must not enter the Noise receive order.
         onData: (_, _) {},
         onHandshake: (step, data) => _deliver(() => _onHandshake!(step, data)),
         onClosed: _onControlClosed,
@@ -164,14 +126,8 @@ class WebRtcTransport implements LeaseAwareTransport {
     var servers = const <RemoteIceServer>[];
     try {
       servers = await fetchIceServers(connectionId).timeout(iceServersTimeout);
-    } on Object {
-      // No STUN / TURN: host candidates can still reach a Host on the LAN.
-    }
-    // Preserve authorization/Control failures that arrived during the REST
-    // request before a missing TURN configuration can trigger fallback.
+    } on Object catch (_) {}
     _check();
-    // The first attempt must give direct ICE its own window. Even a remote
-    // relay candidate could otherwise make TURN win before P2P was tried.
     if (!_relayOnly) servers = stunOnlyIceServers(servers);
     if (_relayOnly &&
         (!_control.directTransports.contains('turn') ||
@@ -183,20 +139,12 @@ class WebRtcTransport implements LeaseAwareTransport {
     final timeout = serverTimeout == null ? localTimeout : (serverTimeout > ceiling ? ceiling : serverTimeout);
     final RemotePeerConnection peer;
     try {
-      // The deadline includes native creation and offer generation: either
-      // platform call can stall before there is a DataChannel to wait for.
       final creating = _openPeer(connector, servers, opening);
       peer = await Future.any<RemotePeerConnection>([
         creating,
-        // Surface Control/auth/ICE failures even while the platform has not
-        // returned from creation or createOffer. Successful open still waits
-        // for the ordinary native setup sequence to finish.
         opening.future.then((_) => creating),
       ]).timeout(timeout);
     } on TimeoutException {
-      // A terminal Control error can arrive while native creation or offer
-      // generation is stalled. It must not be relabeled as an ICE timeout
-      // and accidentally bypass authorization through transport fallback.
       _check();
       throw WebRtcUnavailable('No DataChannel within ${timeout.inMilliseconds} ms.', timedOut: true);
     }
@@ -211,13 +159,10 @@ class WebRtcTransport implements LeaseAwareTransport {
       throw const WebRtcUnavailable('A non-relay pair was selected during the TURN attempt.');
     }
     final direct = _control.directTransports;
-    // A Host on an older Server that only knows p2p still gets a LAN path.
     final selected = path ?? (_relayOnly ? RemoteTransportMode.turn : RemoteTransportMode.p2p);
     final wire = selected == RemoteTransportMode.lan && !direct.contains('lan') ? RemoteTransportMode.p2p : selected;
     if (!direct.contains(wire.name)) throw WebRtcUnavailable('WebRTC selected unnegotiated transport ${wire.name}.');
     _mode = wire;
-    // Before the handshake: the Host binds the Noise channel to the data
-    // plane this names.
     _control.sendSignal('transport.selected', {'transport': wire.name});
     _control.confirmWebRtcDataPlane(() => !_closed && _peer != null);
     _opening = null;
@@ -252,7 +197,6 @@ class WebRtcTransport implements LeaseAwareTransport {
           if (_closed) return;
           if (_opening != null) {
             if (!opening.isCompleted) opening.completeError(WebRtcUnavailable(reason));
-            // Even after onOpen, stats/selection still belong to this attempt.
             unawaited(_abort());
           } else {
             _fail(RemoteTransportClosed('CONNECTION_FAILED', 'The direct connection closed: $reason'));
@@ -260,7 +204,6 @@ class WebRtcTransport implements LeaseAwareTransport {
         },
       ),
     );
-    // A native creation can finish after the deadline closed this attempt.
     if (_closed) {
       unawaited(_closePeer(peer));
       _check();
@@ -279,7 +222,6 @@ class WebRtcTransport implements LeaseAwareTransport {
     return peer;
   }
 
-  /// Trickle ICE is only needed until this attempt selects its data plane.
   void _signal(String type, JsonMap payload) {
     if (_closed || _pendingClose != null || _opening == null) return;
     try {
@@ -291,7 +233,6 @@ class WebRtcTransport implements LeaseAwareTransport {
     }
   }
 
-  /// Throws when the Control socket failed meanwhile.
   void _check() {
     checkControlHealth();
     if (_pendingClose case final reason?) {
@@ -305,23 +246,18 @@ class WebRtcTransport implements LeaseAwareTransport {
     if (_closed) throw const WebRtcUnavailable('The direct connection closed during negotiation.');
   }
 
-  /// Native stacks can open the DataChannel a moment before the selected
-  /// pair shows up in the stats; ask a few times before settling on `p2p`.
   Future<RemoteTransportMode?> _selectedPath(RemotePeerConnection peer) async {
     RemoteTransportMode? path;
     for (var attempt = 0; attempt < 6; attempt++) {
       if (attempt > 0) await Future<void>.delayed(const Duration(milliseconds: 50));
       _check();
       try {
-        // A native getStats() that stalls must not hold up the connect.
         final stats = await peer.stats().timeout(const Duration(milliseconds: 250));
         if (_closed || _pendingClose != null) break;
         path = selectedPeerPath(stats) ?? path;
         _roundTripTime = selectedPeerRoundTripTime(stats);
         _peerNetwork = selectedPeerNetworkInfo(stats);
-      } on Object {
-        // Stats are diagnostics: the path still works without them.
-      }
+      } on Object catch (_) {}
       if (path != null && path != RemoteTransportMode.p2p) break;
     }
     return path;
@@ -346,7 +282,6 @@ class WebRtcTransport implements LeaseAwareTransport {
           _remoteCandidates.add(candidate);
         }
       default:
-        // The Host's own transport.selected confirms what we chose.
         break;
     }
   }
@@ -374,7 +309,6 @@ class WebRtcTransport implements LeaseAwareTransport {
     _remoteCandidates.clear();
     for (final candidate in buffered) {
       if (_closed) return;
-      // A candidate the stack refuses is skipped; ICE uses the others.
       await peer.addIceCandidate(candidate).catchError((Object _) {});
     }
   }
@@ -450,8 +384,6 @@ class WebRtcTransport implements LeaseAwareTransport {
   @override
   Future<void> sendHandshake(int step, Uint8List data) => _control.sendHandshake(step, data);
 
-  /// [counter] only matters to the Relay: the DataChannel is ordered and
-  /// the Host reads Noise nonces in arrival order.
   @override
   Future<void> send(Uint8List ciphertext, {required int counter}) async {
     final peer = _peer;
@@ -483,7 +415,6 @@ class WebRtcTransport implements LeaseAwareTransport {
     _control.onSignal = null;
     _incoming.reset();
     _outgoing.reset();
-    // Native failure and negotiation abort can both release the same attempt.
     final peer = _peer;
     _peer = null;
     if (peer != null) unawaited(_closePeer(peer));
@@ -493,14 +424,11 @@ class WebRtcTransport implements LeaseAwareTransport {
   Future<void> _closePeer(RemotePeerConnection peer) async {
     try {
       await peer.close();
-    } on Object {
-      // Platform teardown must not interrupt the remaining cleanup.
-    }
+    } on Object catch (_) {}
   }
 
   Future<void> _abort({bool closeControl = false}) async {
     _closed = true;
-    // Native teardown must not hold up the next same-tunnel attempt.
     _release(closeControl: closeControl);
   }
 

@@ -66,7 +66,6 @@ void main() {
       await frames(tester);
       expect(find.text(appL10n.botsMobileUnsupportedTitle), findsOneWidget);
       expect(find.text(appL10n.botsMobileApiRequired), findsOneWidget);
-      // The copy names no release: none with the mobile API has shipped yet.
       expect(find.textContaining(RegExp(r'v\d+\.\d+')), findsNothing);
       expect(fake.feedOpens, 0);
       expect(fake.endpoints, ['hello']);

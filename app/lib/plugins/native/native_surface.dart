@@ -1,10 +1,3 @@
-// The live view and data of one surface instance (a status line, a panel):
-// docs/design/native-plugins-protocol.md §4.2–§4.5.
-// A panel reads its view and initial data (`GET views`), then follows the
-// stream from that data's revision; a status line only follows the stream.
-// The stream hands over whole snapshots (it applies the merge patches), so
-// this only swaps data in.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -15,7 +8,6 @@ import '../../state/hosts_state.dart';
 import 'native_model.dart';
 import 'native_state.dart';
 
-/// One surface instance: a plugin's strip or panel in a conversation.
 @immutable
 class NativeSurfaceKey {
   const NativeSurfaceKey({
@@ -28,15 +20,12 @@ class NativeSurfaceKey {
 
   final String package;
 
-  /// [NativeSurface.composerStrip], [NativeSurface.panel] or [NativeSurface.turnNote].
   final NativeSurface surface;
   final String id;
   final DshGoScope scope;
 
-  /// The plugin pushes data: follow the stream.
   final bool live;
 
-  /// Prefix of this surface's runtime issues (`/runtime/usage`).
   String get pointer => '/runtime/$id';
 
   @override
@@ -55,8 +44,6 @@ class NativeSurfaceKey {
   String toString() => 'NativeSurfaceKey($package/$id, $scope)';
 }
 
-/// The plugins' notes on one turn (`turn.note`), for its footnote; null without any. A
-/// conversation with no such plugin subscribes to nothing.
 final nativeTurnNoteProvider = Provider.autoDispose.family<NativeTurnNotes?, (String, int)>((ref, key) {
   final (sessionId, turn) = key;
   final plugins = ref.watch(nativeContributionsProvider).plugins;
@@ -86,28 +73,20 @@ final nativeTurnNoteProvider = Provider.autoDispose.family<NativeTurnNotes?, (St
   return notes.isEmpty ? null : NativeTurnNotes(notes);
 });
 
-/// What a surface shows right now.
 @immutable
 class NativeSurfaceState {
   const NativeSurfaceState({this.view, this.data, this.title, this.loading = true, this.offline = false, this.failure});
 
-  /// The plugin's view tree (panels; null until read).
   final Object? view;
 
-  /// The data model (null: nothing yet).
   final Object? data;
 
-  /// The panel's title as the bridge gave it.
   final String? title;
 
-  /// Waiting for the first view (panel) or data (strip).
   final bool loading;
 
-  /// The bridge can't be reached (no route on this host, the socket is down).
   final bool offline;
 
-  /// Why the plugin can't show this now: a protocol code (`not-found`,
-  /// `degraded`, `timeout`, `plugin-error` …).
   final String? failure;
 
   bool get hasView => view != null;
@@ -140,12 +119,9 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
   StreamSubscription<DshGoLink>? _links;
   String? _rev;
 
-  /// What [_rev] stands for: a new subscription from that revision gets no data back (`sync`).
   Object? _data;
   int _reads = 0;
 
-  /// Changes whenever a view read starts or this subscription is replaced.
-  /// An invoke may use it to reject effects belonging to an older surface.
   int get generation => _reads;
   HostRef? _host;
   NativeSurfaceState? _retained;
@@ -193,11 +169,8 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
     } else {
       return const NativeSurfaceState(loading: false);
     }
-    // A v2 form keeps its local widget and drafts during reconnect. Editing
-    // resumes only after the new bridge has returned a current view.
     final retained = _retained?.copyWith(loading: false, offline: true);
     if (retained != null) return retained;
-    // A strip or note the bridge has answered before may hear only `sync`: it keeps what it has.
     return _panel || _rev == null ? const NativeSurfaceState() : NativeSurfaceState(data: _data, loading: false);
   }
 
@@ -211,7 +184,6 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
   void _issue(String code) =>
       _diagnostics.report(key.package, key.pointer, [NativeIssue('', nativeIssueText(code), code: code)]);
 
-  /// Reads the panel's view (and initial data); then follows the stream.
   Future<void> _read() async {
     if (!ref.mounted) return;
     final client = ref.read(nativeBridgeProvider);
@@ -266,7 +238,6 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
               : state.copyWith(data: data, loading: false, clearFailure: true),
         );
       case DshGoStale():
-        // Only a panel has a view to read again; a strip or note just keeps following.
         if (_panel) unawaited(_read());
       case DshGoEnded(:final reason):
         _stop();
@@ -275,15 +246,11 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
     }
   }
 
-  /// A `patch` effect: merged in now (the bridge merges it into the source
-  /// too, so the next snapshot agrees).
   void patch(Object? data) {
     _data = mergePatch(state.data, data);
     _set(state.copyWith(data: _data, loading: false));
   }
 
-  /// A `refresh` effect, or 重试: read the view again (a panel), or follow
-  /// the stream again (a strip).
   void refresh() {
     if (!ref.mounted) return;
     if (ref.read(nativeBridgeProvider) == null) {

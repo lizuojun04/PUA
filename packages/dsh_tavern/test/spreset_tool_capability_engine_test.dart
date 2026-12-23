@@ -72,7 +72,6 @@ Future<_Fixture> _fixture(
     stream: stream,
     calling: calling,
   ).raw;
-  // Saved connection settings must not select the capability source or model.
   raw['chat_completion_source'] = 'openai';
   raw['openai_model'] = 'gpt-6-astra';
   await h.engine.setPreset(ChatPreset(raw));
@@ -117,9 +116,6 @@ Future<_Active> _start(_Fixture fixture) async {
 List<TavernSPresetEvaluationRequest> _formats(SPresetHost host) =>
     host.evaluations.where((request) => request.stage == 'ToolCallFormatter').toList();
 
-// Explicit old-client fixture: no HTTP decoder; its native fragment ABI remains
-// available. With observe=true the callback is invoked without an async wrapper,
-// so tests can detect any gratuitous Future added to a synchronous observation.
 class _FragmentClient extends TavernModelClient {
   _FragmentClient({this.observe = false});
   final bool observe;
@@ -272,8 +268,6 @@ void main() {
     );
     _frame(active.response, id: 'third', index: 2);
     active.response.finish();
-    // A successful partial formatter must not swallow the unformatted native
-    // call. Legacy background generation visibly rejects native tool replay.
     expect((await generationFailure(active.generation)).code, TavernScriptErrorCode.unsupportedCapability);
     expect(host.lookups, hasLength(4));
     final calls = (scriptMap(_formats(host).single.arguments.single)['calls']! as List).map(scriptMap).toList();
@@ -382,9 +376,6 @@ void main() {
       } else {
         expect((await generation!.result).text, 'body\nformatted');
       }
-      // The production decoder selects the leading non-map as an empty primary
-      // choice. It never accepts not-decoded, so the unsupported frame must not
-      // restore the already formatted first call to the native replay path.
       final calls = (scriptMap(_formats(host).single.arguments.single)['calls']! as List).map(scriptMap).toList();
       expect(calls.map((call) => call['id']), ['first']);
       expect(host.lookups, hasLength(3));

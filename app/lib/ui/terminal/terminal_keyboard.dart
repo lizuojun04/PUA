@@ -1,18 +1,6 @@
-// The soft-keyboard bridge of the terminal page.
-//
-// xterm's own text input maps Enter only from TextInputAction.done (Android
-// sends newline or an Enter key, fixed upstream after 4.0.0) and offers no hook
-// for sticky modifiers, so the emulator runs with `hardwareKeyboardOnly` and
-// this client owns the IME connection. It keeps two spaces before the caret, as
-// xterm's delete detection does, so the IME always has something to delete: a
-// shorter value is a Backspace, extra text is typing, and the value is put back
-// after every change.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Opens the soft keyboard while [focusNode] has focus and [enabled], and
-/// turns IME edits into terminal input.
 class TerminalKeyboard extends StatefulWidget {
   const TerminalKeyboard({
     super.key,
@@ -30,13 +18,10 @@ class TerminalKeyboard extends StatefulWidget {
   final bool enabled;
   final bool deferAfterAndroidInsetLoss;
 
-  /// Committed text (Enter inside it already turned into [onEnter]).
   final ValueChanged<String> onText;
   final VoidCallback onBackspace;
   final VoidCallback onEnter;
 
-  /// Text the IME is still composing (pinyin before a candidate is picked);
-  /// null when nothing is pending.
   final ValueChanged<String?> onComposing;
   final Widget child;
 
@@ -52,7 +37,6 @@ class TerminalKeyboardState extends State<TerminalKeyboard> with TextInputClient
   double _imeInset = 0;
   bool _deferAutomaticShow = false;
 
-  /// The IME holds unfinished text: hardware-style key events must wait.
   bool get composing => _value.composing.isValid && !_value.composing.isCollapsed;
 
   bool get hasConnection => _connection?.attached ?? false;
@@ -74,9 +58,6 @@ class TerminalKeyboardState extends State<TerminalKeyboard> with TextInputClient
   void didChangeMetrics() {
     final inset = View.of(context).viewInsets.bottom;
     if (widget.deferAfterAndroidInsetLoss && widget.focusNode.hasFocus) {
-      // Back and docked-to-floating both remove a bottom inset. Avoid an
-      // automatic reopen on later focus changes, but don't detach a client
-      // (and lose composition) just because its keyboard stopped resizing us.
       if (inset > 0) {
         _deferAutomaticShow = false;
       } else if (_imeInset > 0) {
@@ -104,8 +85,6 @@ class TerminalKeyboardState extends State<TerminalKeyboard> with TextInputClient
     super.dispose();
   }
 
-  /// Brings the keyboard back on explicit user input. Keep a visible or
-  /// composing connection intact, even for a floating IME with no inset.
   void show() {
     if (!widget.enabled) return;
     _deferAutomaticShow = false;
@@ -122,8 +101,6 @@ class TerminalKeyboardState extends State<TerminalKeyboard> with TextInputClient
     _open();
   }
 
-  /// Sends what the IME is still composing as typed text and ends the
-  /// composition, so a key from the key row lands after it (`git ch` + Tab).
   void flushComposing() {
     if (!composing) return;
     final text = _value.composing.textInside(_value.text);
@@ -152,7 +129,6 @@ class TerminalKeyboardState extends State<TerminalKeyboard> with TextInputClient
         inputAction: TextInputAction.newline,
         keyboardAppearance: Brightness.dark,
         autocorrect: false,
-        // Disabling suggestions sets Android's visible-password input type.
         enableSuggestions: true,
         enableIMEPersonalizedLearning: false,
         smartDashesType: SmartDashesType.disabled,
@@ -161,8 +137,6 @@ class TerminalKeyboardState extends State<TerminalKeyboard> with TextInputClient
     );
     _connection = connection;
     _value = _sentinel;
-    // On Android, setEditingState triggers restartInput for a new client.
-    // Ask the IME to show after that request, not on the previous editor.
     connection
       ..setEditingState(_sentinel)
       ..show();
@@ -181,7 +155,6 @@ class TerminalKeyboardState extends State<TerminalKeyboard> with TextInputClient
     _connection?.setEditingState(_sentinel);
   }
 
-  // ── TextInputClient ──
 
   @override
   TextEditingValue? get currentTextEditingValue => _value;
@@ -212,7 +185,6 @@ class TerminalKeyboardState extends State<TerminalKeyboard> with TextInputClient
     _reset();
   }
 
-  /// Splits committed text at line breaks: each one is an Enter.
   void _emit(String text) {
     final lines = text.replaceAll('\r\n', '\n').split(RegExp('[\r\n]'));
     for (var i = 0; i < lines.length; i++) {

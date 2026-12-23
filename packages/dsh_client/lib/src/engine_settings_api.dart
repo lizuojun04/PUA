@@ -1,25 +1,3 @@
-/// Schema-driven settings forms (`settings/describe` with each namespace's
-/// schemastery schema, `settings/mutate`) and the read-only plugin inventory
-/// (`pluginInventory/list`).
-///
-/// Verified against DSH 0.2.1-rc.2 (`@deepseek-ai/dsh-settings`,
-/// `dsh-api-settings-controller`, `dsh-config-editor`,
-/// `dsh-host-plugin-inventory`, `@deepseek-ai/schemastery`) and a throwaway
-/// `dsh web`:
-/// * a namespace is one Loader entry (`entry.options.id`, the bundle row id);
-///   its `schema` is `schema.toJSON()` — `{uid, refs: {uid: node}}` where a
-///   node's `dict` / `list` / `inner` / `sKey` hold uids;
-/// * `value` is the resolved config, `base` the composition beneath the
-///   profile (defaults resolved), `user` the profile's own override;
-/// * a home patch or command-line overlay sits above the profile: then
-///   `value` differs from what `base` + `user` give, and every write to that
-///   namespace is refused (`settings/rejected`, "overridden by a home patch");
-/// * `unset` drops the field from the user layer; a write that leaves the user
-///   layer equal to `base` removes it entirely; the revision only moves when
-///   the stored entry changes;
-/// * `role('secret')` fields never come back: [SettingsNamespaceView.secrets]
-///   says which slots hold a value. A sibling `role('credential-ref')` field
-///   names the credential the secret is read from instead.
 library;
 
 import 'dart:collection';
@@ -30,11 +8,7 @@ import 'json.dart';
 import 'plugins_api.dart';
 import 'session_api.dart';
 
-// -----------------------------------------------------------------------------
-// Schemastery
-// -----------------------------------------------------------------------------
 
-/// `meta` of one schemastery node: UI and validation hints.
 class SchemaMeta {
   const SchemaMeta({
     this.defaultValue,
@@ -86,52 +60,37 @@ class SchemaMeta {
     );
   }
 
-  /// `.default(v)`; objects and arrays get `{}` / `[]` implicitly.
   final Object? defaultValue;
   final bool hasDefault;
   final bool required;
   final bool hidden;
   final bool disabled;
 
-  /// Request initially collapsed rendering of a nested form group.
   final bool collapse;
 
-  /// Invalid input falls back to the default instead of failing.
   final bool loose;
 
-  /// `.volatile()`: the field (and everything under it) takes effect without
-  /// remounting the plugin. `settings/describe` strips it, since every field
-  /// it serves is live; a complete schema keeps it on the live nodes.
   final bool volatile;
 
-  /// Renderer role: `secret`, `credential-ref`, `slider`, `textarea`, ….
   final String? role;
   final Object? extra;
 
-  /// A name the schema gives itself (`meta.title`; the pua bridge keeps
-  /// it). Rare: a plugin's Config usually only has a description.
   final LocalizedText? title;
   final LocalizedText? description;
   final String? comment;
   final String? link;
 
-  /// Regular expression a string must match (JavaScript syntax).
   final String? pattern;
   final String? patternFlags;
 
-  /// Inclusive bounds of a number, or of a string's / collection's length.
   final num? min;
   final num? max;
 
-  /// A number must be `min + k·step`.
   final num? step;
 
-  /// `deprecated`, `experimental`.
   final List<String> badges;
 }
 
-/// One node of a schemastery schema, children linked (cycles possible for
-/// `lazy` schemas: walk with a depth limit).
 class SchemaNode {
   SchemaNode._(this.type, this.meta, {this.value, this.hasValue = false, this.bits = const {}});
 
@@ -140,10 +99,8 @@ class SchemaNode {
       if (entry.value case final num mask when mask.isFinite) entry.key: mask.toInt().toSigned(32),
   });
 
-  /// A node no reader understands (missing ref, malformed JSON).
   factory SchemaNode.unknown() => SchemaNode._('unknown', const SchemaMeta());
 
-  /// Reads `schema.toJSON()`: the `{uid, refs}` envelope, or one inline node.
   factory SchemaNode.fromJson(Object? json) {
     final map = asMap(json);
     if (map == null) return SchemaNode.unknown();
@@ -202,17 +159,12 @@ class SchemaNode {
     return node;
   }
 
-  /// `object`, `dict`, `array`, `tuple`, `union`, `intersect`, `const`,
-  /// `string`, `number`, `boolean`, `transform`, `lazy`, `any`, `never`, ….
   final String type;
   final SchemaMeta meta;
 
-  /// The constant of a `const` node.
   final Object? value;
   final bool hasValue;
 
-  /// Named bit masks declared by Schema.bitset(); JavaScript bitwise values
-  /// are signed 32-bit integers, including combined masks.
   final Map<String, int> bits;
 
   final Map<String, SchemaNode> _dict = {};
@@ -220,20 +172,14 @@ class SchemaNode {
   SchemaNode? _inner;
   SchemaNode? _sKey;
 
-  /// Properties of an `object` (declaration order).
   Map<String, SchemaNode> get dict => UnmodifiableMapView(_dict);
 
-  /// Members of a `union`, `intersect` or `tuple`.
   List<SchemaNode> get list => UnmodifiableListView(_list);
 
-  /// Item of an `array` / `dict`; wrapped schema of `transform` / `lazy`.
   SchemaNode? get inner => _inner;
 
-  /// Key schema of a `dict`.
   SchemaNode? get sKey => _sKey;
 
-  /// `transform` and `lazy` resolve to what they wrap (meta of the wrapper
-  /// kept where the wrapped node has none).
   SchemaNode get effective {
     var node = this;
     for (var i = 0; i < 8 && (node.type == 'transform' || node.type == 'lazy') && node._inner != null; i++) {
@@ -248,18 +194,13 @@ class SchemaNode {
 
   bool get isCredentialRef => meta.role == 'credential-ref';
 
-  /// Members of a union without the `null` constant (an optional enum's
-  /// "nothing").
   List<SchemaNode> get members => [
     for (final m in _list)
       if (!m.effective.isNullConst) m.effective,
   ];
 
-  /// A union admits `null` explicitly.
   bool get nullable => type == 'union' && _list.any((m) => m.effective.isNullConst);
 
-  /// The constants of an enum-like union (`union(['a', 'b'])`), or of a lone
-  /// `const`; null when any member is not a constant.
   List<Object?>? get enumValues {
     final node = effective;
     if (node.type == 'const') return [node.value];
@@ -269,8 +210,6 @@ class SchemaNode {
     return [for (final m in members) m.value];
   }
 
-  /// Properties of an `object`, or of every object member of an `intersect`
-  /// (later members win). Null for anything else.
   Map<String, SchemaNode>? get fields {
     final node = effective;
     if (node.type == 'object') return node.dict;
@@ -290,11 +229,7 @@ class SchemaNode {
   String toString() => 'SchemaNode($type)';
 }
 
-// -----------------------------------------------------------------------------
-// Values
-// -----------------------------------------------------------------------------
 
-/// Whether [path] exists in [root] (a JSON object tree), and its value.
 (bool, Object?) lookupPath(Object? root, List<String> path) {
   Object? node = root;
   for (final key in path) {
@@ -312,7 +247,6 @@ class SchemaNode {
   return (true, node);
 }
 
-/// A copy of [root] with [value] at [path] (intermediate objects created).
 Map<String, Object?> withPath(Map<String, Object?>? root, List<String> path, Object? value) {
   if (path.isEmpty) return asMap(value) ?? {};
   final copy = Map<String, Object?>.of(root ?? const {});
@@ -335,7 +269,6 @@ Map<String, Object?> withPath(Map<String, Object?>? root, List<String> path, Obj
   return copy;
 }
 
-/// A copy of [root] without [path] (empty parents kept).
 Map<String, Object?> withoutPath(Map<String, Object?>? root, List<String> path) {
   final copy = Map<String, Object?>.of(root ?? const {});
   if (path.isEmpty) return {};
@@ -349,7 +282,6 @@ Map<String, Object?> withoutPath(Map<String, Object?>? root, List<String> path) 
   return copy;
 }
 
-/// Structural equality of JSON values (`1 == 1.0`, maps unordered).
 bool jsonEquals(Object? a, Object? b) {
   if (a is num && b is num) return a == b;
   if (a is Map && b is Map) {
@@ -369,23 +301,15 @@ bool jsonEquals(Object? a, Object? b) {
   return a == b;
 }
 
-// -----------------------------------------------------------------------------
-// settings/describe
-// -----------------------------------------------------------------------------
 
-/// One schema-declared secret slot (`SettingsSecretView`): never the value.
 class SettingsSecretSlot {
   const SettingsSecretSlot(this.path, {required this.set});
 
-  /// From the section root.
   final List<String> path;
 
-  /// The slot holds a value.
   final bool set;
 }
 
-/// One namespace of `settings/describe` with its schema
-/// (`SettingsNamespaceView`).
 class SettingsNamespaceView {
   const SettingsNamespaceView({
     required this.ns,
@@ -417,28 +341,21 @@ class SettingsNamespaceView {
     );
   }
 
-  /// Profile entry id (the bundle row id: `subagent`, `cot-translation`).
   final String ns;
   final SchemaNode schema;
 
-  /// Resolved value (secrets removed).
   final Map<String, Object?> value;
 
-  /// Composition beneath the profile, defaults resolved.
   final Map<String, Object?>? base;
 
-  /// The profile's own override; a field here is the user's.
   final Map<String, Object?>? user;
   final int revision;
 
-  /// The plugin did not opt out of a generated page.
   final bool autoGenerate;
   final List<SettingsSecretSlot> secrets;
 
-  /// From the describe envelope: the profile accepts writes.
   final bool writable;
 
-  /// The same namespace as the schema-less [SettingsSection].
   SettingsSection get section =>
       SettingsSection(ns: ns, value: value, revision: revision, writable: writable, user: user, base: base);
 
@@ -460,7 +377,6 @@ class SettingsNamespaceView {
   );
 }
 
-/// `settings/describe` (`SettingsDescribeValue`).
 class SettingsDescription {
   const SettingsDescription({required this.namespaces, this.writable = true, this.hasDocument = false});
 
@@ -478,21 +394,14 @@ class SettingsDescription {
     );
   }
 
-  /// False under a read-only profile: every write is refused.
   final bool writable;
 
-  /// The Host owns a local settings document (its path is not exposed).
   final bool hasDocument;
 
-  /// By namespace, in the Host's order.
   final Map<String, SettingsNamespaceView> namespaces;
 }
 
-// -----------------------------------------------------------------------------
-// pluginInventory/list
-// -----------------------------------------------------------------------------
 
-/// One non-group Loader entry (`PluginInventoryEntry`).
 class PluginInventoryEntry {
   const PluginInventoryEntry({
     required this.entryId,
@@ -513,27 +422,18 @@ class PluginInventoryEntry {
     );
   }
 
-  /// Loader-tree id: `include:subagent` for a bundle row, a hash for a
-  /// hand-written profile row.
   final String entryId;
 
-  /// Module the Loader imports (`@deepseek-ai/dsh-subagent`, `cordis:include`).
   final String moduleName;
   final PluginDisplayMeta? meta;
 
-  /// Effective enablement, disabled ancestor groups included.
   final bool enabled;
 
-  /// `pending`, `loading`, `active`, `failed`, `unloading`, or null when no
-  /// root fiber lives.
   final String? fiberPhase;
 
-  /// The row id a bundle declared (`subagent` for `include:subagent`): also
-  /// the entry's settings namespace.
   String get rowId => entryId.startsWith('include:') ? entryId.substring('include:'.length) : entryId;
 }
 
-/// One plugin row of an agent preset's composition (`AgentPresetPluginRow`).
 class PresetPluginRow {
   const PresetPluginRow({
     required this.moduleName,
@@ -563,15 +463,12 @@ class PresetPluginRow {
   final PluginDisplayMeta? meta;
   final bool enabled;
 
-  /// `enabled: 'conditional'`: a `!!js` expression no live session decided.
   final bool conditional;
 
-  /// The row's own disabled expression.
   final String? condition;
   final String? fiberPhase;
 }
 
-/// One agent preset's composition (`AgentPresetPluginGroup`).
 class PresetPlugins {
   const PresetPlugins({required this.id, this.name, this.isDefault = false, this.broken, this.rows = const []});
 
@@ -590,12 +487,10 @@ class PresetPlugins {
   final String? name;
   final bool isDefault;
 
-  /// Why the composition could not be read; [rows] is empty then.
   final String? broken;
   final List<PresetPluginRow> rows;
 }
 
-/// `pluginInventory/list` (`PluginInventorySnapshot`).
 class PluginInventory {
   const PluginInventory({required this.entries, this.presets = const [], this.managementAvailable = false});
 
@@ -614,8 +509,6 @@ class PluginInventory {
     );
   }
 
-  /// Built from `pluginManager/listPlugins` where the inventory Remote is not
-  /// reachable (the relay allow-list): no preset compositions.
   factory PluginInventory.fromEntries(List<PluginEntry> entries) => PluginInventory(
     entries: [
       for (final e in entries)
@@ -632,29 +525,19 @@ class PluginInventory {
 
   final bool managementAvailable;
 
-  /// Loader order.
   final List<PluginInventoryEntry> entries;
 
-  /// Present when an agent-preset roster is composed.
   final List<PresetPlugins> presets;
 }
 
-// -----------------------------------------------------------------------------
-// Calls
-// -----------------------------------------------------------------------------
 
 extension EngineSettingsApi on DshClient {
-  /// `settings/describe`: every configurable entry with its schema and layers
-  /// (secrets redacted).
   Future<SettingsDescription> describeSettings() async {
     final read = tryBackgroundListRead(BackgroundListKind.settings);
     if (read != null) return (await read) as SettingsDescription;
     return SettingsDescription.fromJson(await rpc.call('settings/describe'));
   }
 
-  /// `settings/mutate` with the namespace's new view (schema included). A
-  /// stale [expectedRevision] fails with `settings/conflict`; validation, a
-  /// read-only profile or a home-patch override with `settings/rejected`.
   Future<SettingsNamespaceView> mutateSettingsView(
     String ns,
     List<SettingsOp> ops, {
@@ -669,7 +552,6 @@ extension EngineSettingsApi on DshClient {
     return SettingsNamespaceView.fromJson(result, writable: writable);
   }
 
-  /// `pluginInventory/list`.
   Future<PluginInventory> pluginInventory() async {
     final read = tryBackgroundListRead(BackgroundListKind.inventory);
     if (read != null) return (await read) as PluginInventory;

@@ -1,7 +1,3 @@
-// HarmonyOS's phone tools in the chat: a row says what is known. An opened page
-// isn't the job done, an unknown isn't a failure, and a press isn't the app's
-// success. Android's phone tools answer in prose and stay as they are.
-
 import 'dart:convert';
 
 import 'package:dsh_app/l10n/l10n.dart';

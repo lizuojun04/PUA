@@ -7,9 +7,6 @@ import { pathToFileURL } from 'node:url';
 import { getEnvironmentData, Worker } from 'node:worker_threads';
 import { VirtualSubprocessRuntime } from '../../ohos/process/runtime.mjs';
 
-// This is an actual DSH registration and actual Worker test. The native addon
-// and strict simulation are supplied by the caller's existing fixture, never
-// copied into an internal command's environment by this test.
 const registrationKey = '@deepseek-ai/dsh-app-boot/profile-resolution';
 const prefix = resolve(process.env.DSH_PREFIX);
 const load = name => import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai', name, 'lib/index.js')));

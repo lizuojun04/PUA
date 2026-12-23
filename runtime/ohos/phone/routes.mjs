@@ -33,13 +33,11 @@ function readControl(req) {
   });
 }
 
-/** Existing listener and signed-cookie policy, plus the separately bound native bridge owner. */
 export function registerPhoneRoutes(ctx, queue) {
   let poll = null;
   const next = (auth, res) => {
     const request = queue.next(auth);
     if (request) return Promise.resolve({ v: 1, request });
-    // Reconnects replace the previous read, not the task or its execution identity.
     poll?.(fail('poll_replaced', 409));
     return new Promise((resolve, reject) => {
       let settled = false, timer, unsubscribe = () => {};

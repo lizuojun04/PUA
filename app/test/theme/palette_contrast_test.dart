@@ -1,13 +1,7 @@
-// Every palette (the six presets, custom picks across the hue circle, odd
-// picks) keeps the contrast rules of docs/design/polish-guide.md §1.1, in
-// light and dark. Mist stays byte-identical to the original Mist Glass tokens.
-
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Everything a palette can be: presets, a custom pick every 15°, and picks
-/// that stress the guard (near white, near black, grey, loud primaries).
 final _palettes = <AppAccent>[
   ...AppAccent.presets,
   for (var h = 0; h < 360; h += 15) AppAccent.derive(AppAccent.hueColor(h.toDouble())),
@@ -81,13 +75,11 @@ void main() {
         final card = Color.alphaBlend(s.card.fill, s.backdropTop);
         final grounds = [s.backdropTop, s.backdropBottom, card, scheme.surface, scheme.surfaceContainerHighest];
 
-        // The guard: accent ≥ 3:1 on every ground, text on it ≥ 4.5:1.
         for (final g in grounds) {
           expect(contrastRatio(scheme.primary, g), greaterThanOrEqualTo(3), reason: 'primary on $g');
         }
         expect(contrastRatio(scheme.onPrimary, scheme.primary), greaterThanOrEqualTo(4.5));
         expect(contrastRatio(scheme.onPrimaryContainer, scheme.primaryContainer), greaterThanOrEqualTo(7));
-        // Text tiers keep their steps on the page whatever the tint.
         for (final g in [s.backdropTop, s.backdropBottom, card]) {
           expect(contrastRatio(scheme.onSurface, g), greaterThanOrEqualTo(10), reason: 'onSurface on $g');
           expect(contrastRatio(scheme.onSurfaceVariant, g), greaterThanOrEqualTo(6), reason: 'variant on $g');
@@ -96,7 +88,6 @@ void main() {
         expect(contrastRatio(s.onUserBubble, s.userBubble), greaterThanOrEqualTo(7));
         expect(contrastRatio(c.codeWellFg, c.codeWellBg), greaterThanOrEqualTo(10));
         expect(contrastRatio(c.lineNumberFg, c.codeWellBg), greaterThanOrEqualTo(3));
-        // The page stays quiet: neutrals are near-grey, not coloured.
         for (final g in [s.backdropTop, s.backdropBottom, scheme.surface]) {
           expect(Oklch.fromColor(g).c, lessThan(0.025), reason: 'quiet page $g');
         }
@@ -133,7 +124,6 @@ void main() {
   });
 
   test('guard only moves lightness, and only as far as needed', () {
-    // Already fine: returned as is.
     const ok = Oklch(0.5, 0.1, 250);
     final kept = AppAccent.guard(
       ok,
@@ -142,7 +132,6 @@ void main() {
       onAccent: const Color(0xFFFFFFFF),
     );
     expect(kept, ok.toColor());
-    // Too light for white text: darkened to just past 4.5:1, hue kept.
     const pale = Oklch(0.8, 0.1, 90);
     final fixed = AppAccent.guard(
       pale,

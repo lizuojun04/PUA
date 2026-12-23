@@ -92,8 +92,6 @@ void main() {
         expect(nodes.map((n) => n.id), [for (var j = 0; j < count; j++) 'child-$j']);
       }
       final sorted = [...samples]..sort();
-      // Component timing, not a frame, ANR or memory claim.
-      // Structured output for this opt-in benchmark, never application logging.
       // ignore: avoid_print
       print('LINEAGE_MEASURE ${jsonEncode({'children': count, 'samples_us': samples, 'median_us': sorted[3]})}');
     }

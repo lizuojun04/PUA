@@ -108,8 +108,6 @@ void main() {
     final page = route.builder(tester.element(find.byType(MarkdownBody))) as ArtifactPreviewPage;
     expect(page.sessionId, 'new-session');
     expect(page.artifact.path, '/root/new/lesson01-demo.js');
-    // Unmount before the preview builds: this checks dispatch without engine,
-    // file bytes, platform channels, bundled fonts, or screenshot assertions.
     await tester.pumpWidget(const SizedBox.shrink());
     cachedTap('lesson01-demo.js', 'file');
     expect(tester.takeException(), isNull);
@@ -197,7 +195,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(workspace.calls, ['stat example.com']);
     expect(find.text('在浏览器打开 example.com？'), findsOneWidget);
-    // The browser prompt only: no 「文件不存在」 preview behind it.
     expect(observer.pushed.skip(count).whereType<PageRoute<dynamic>>(), isEmpty);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();

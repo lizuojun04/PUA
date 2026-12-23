@@ -39,14 +39,10 @@ enum IOSPhoneSelfRunnerError: Error {
   }
 }
 
-/// Owns one optional, on-device testmanagerd session. The existing Mac runner is
-/// independent: this owner prepares an endpoint, but never replays a phone action.
 @MainActor
 final class IOSPhoneSelfRunner {
   typealias EventSink = @MainActor (String, Int32, String) -> Void
   struct NativeClient {
-    // Pairing is a separate synchronous byte input. nil is only the legacy
-    // file-config seam; production supplies the in-memory store's Data.
     let start: @MainActor (String, Data, Data?, @escaping EventSink) -> UInt64
     let stop: @MainActor (UInt64) -> Void
   }
@@ -128,7 +124,6 @@ final class IOSPhoneSelfRunner {
       pairingAvailable: { IOSPhonePairingStore.shared.hasRecord })
   }
 
-  /// Internal test seam: the production client is nil unless the build opted in.
   init(native: NativeClient?, pairingURL: URL, runnerBundleId: String, targetBundleId: String,
        configuredPort: UInt16? = nil, configurationValid: Bool = true,
        startupTimeout: TimeInterval = 95, stopTimeout: TimeInterval = 12,
@@ -151,10 +146,6 @@ final class IOSPhoneSelfRunner {
 
   var isConfigured: Bool {
     guard native != nil else { return false }
-    // Status must not read/normalize private-key bytes. In-memory providers
-    // supply an independent availability query; only begin() loads the record.
-    // Presence is a route-selection hint, not proof of loadability or readiness.
-    // A later load failure remains .setup; Runner does not retry it on the Mac.
     if pairingData != nil { return pairingAvailable?() ?? false }
     var directory: ObjCBool = false
     return FileManager.default.fileExists(atPath: pairingURL.path, isDirectory: &directory) && !directory.boolValue
@@ -178,7 +169,6 @@ final class IOSPhoneSelfRunner {
     defer {
       if let run = observed {
         run.waiters.remove(waiter)
-        // A cancelled caller does not take down a startup another live caller needs.
         let abandonedReady = !run.accepted && (Task.isCancelled || !current())
         if run.waiters.isEmpty, run.endpoint == nil || abandonedReady, !run.terminal, !run.stopRequested {
           stop(run, reason: .cancelled)
@@ -199,8 +189,6 @@ final class IOSPhoneSelfRunner {
           return .failure(.timedOut)
         }
       } else if let run = active {
-        // A new engine generation takes over only after the old native owner
-        // has stopped. Late retire/cancel calls remain bound to their owner ID.
         if run.ownerID != ownerID, !run.stopRequested, !run.terminal { stop(run, reason: .cancelled) }
         if run.stopRequested, !run.terminal {
           if case .faulted? = run.failure { return .failure(.faulted) }
@@ -227,7 +215,6 @@ final class IOSPhoneSelfRunner {
     }
   }
 
-  /// Cancelling a tool waiting for startup must not leave a later ready callback actionable.
   func cancelPreparation(ownerID: String? = nil) {
     guard let run = active, run.endpoint == nil, ownerID == nil || run.ownerID == ownerID else { return }
     stop(run, reason: .cancelled)
@@ -249,7 +236,6 @@ final class IOSPhoneSelfRunner {
     starter = nil
     if run.handle != 0 {
       native?.stop(run.handle)
-      // The native terminal event is the resource barrier before any new start.
     } else {
       run.terminal = true
       active = nil
@@ -276,9 +262,6 @@ final class IOSPhoneSelfRunner {
           if let count = record?.count, count == 0 || count > IOSPhonePairingRecord.maximumBytes {
             throw IOSPhonePairingError.tooLarge
           }
-          // Do not base64/JSON encode the record or reset a possibly shared
-          // Data value (which can allocate another CoW copy). Native borrows it
-          // only until this call returns; store/Keychain retention is separate.
           return native.start(run.id, bytes, record) { [weak self] id, kind, payload in
             self?.receive(runId: id, kind: kind, payload: payload)
           }
@@ -321,8 +304,6 @@ final class IOSPhoneSelfRunner {
         run.handshake = nil
       } catch { stop(run, reason: .invalidHandshake) }
     case 4:
-      // Native transport ended without proving the device Runner exited. The
-      // poisoned native slot can only be reset by restarting this app process.
       run.failure = .faulted
       run.stopRequested = true
       run.stopDeadline = now()
@@ -364,8 +345,6 @@ final class IOSPhoneSelfRunner {
           }
         }
       } else {
-        // Existing file-only callers remain compatible. This metadata contains
-        // a path and public launch fields, never the pairing record itself.
         guard let text = String(data: config, encoding: .utf8) else {
           nativeCallbacks.removeValue(forKey: runId)
           return 0
@@ -389,8 +368,6 @@ final class IOSPhoneSelfRunner {
   #endif
 }
 
-/// Resolves the developer-service advertisement on the main run loop. The
-/// address remains the device's LocalDevVPN loopback; only the port is discovered.
 @MainActor
 final class PhoneRemotePairingPort: NSObject, @preconcurrency NetServiceBrowserDelegate, @preconcurrency NetServiceDelegate {
   private let browser = NetServiceBrowser()
@@ -404,7 +381,6 @@ final class PhoneRemotePairingPort: NSObject, @preconcurrency NetServiceBrowserD
       resolver.browser.delegate = resolver
       resolver.browser.schedule(in: .main, forMode: .default)
       resolver.browser.searchForServices(ofType: "_remotepairing._tcp.", inDomain: "local.")
-      // Retain through the deadline even when the advertisement arrives early.
       DispatchQueue.main.asyncAfter(deadline: .now() + 4) { resolver.finish(49152) }
     }
   }
@@ -416,8 +392,6 @@ final class PhoneRemotePairingPort: NSObject, @preconcurrency NetServiceBrowserD
   }
 
   func netServiceDidResolveAddress(_ sender: NetService) {
-    // A nearby iPhone can advertise the same service. Its port says nothing
-    // about this device's 10.7.0.1 endpoint, so only accept local addresses.
     let local = Self.localAddresses()
     guard (1...65535).contains(sender.port), sender.addresses?.contains(where: { data in
       guard data.count >= MemoryLayout<sockaddr>.size, data.count <= MemoryLayout<sockaddr_storage>.size else { return false }

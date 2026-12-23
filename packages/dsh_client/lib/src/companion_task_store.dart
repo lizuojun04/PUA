@@ -1,7 +1,5 @@
 part of 'companion_memory_store.dart';
 
-/// A concrete reminder or the specific missing fields awaiting a new command.
-/// Regional time rules are resolved by the native platform before persistence.
 class CompanionReminderSpec {
   const CompanionReminderSpec({
     this.text,
@@ -81,8 +79,6 @@ const _taskInvalid = DshRemoteException('companion/task-invalid-request', 'Inval
   'status': 400,
 });
 
-/// User agreements use the existing phone database and owning isolate.
-/// Native execution in its separate process writes receipts, never these heads.
 extension CompanionTaskStore on CompanionMemoryStore {
   MemoryRow createReminderFromMessage({
     required String messageId,
@@ -295,8 +291,6 @@ extension CompanionTaskStore on CompanionMemoryStore {
     return [for (final row in rows) Map<String, Object?>.from(row)];
   }
 
-  /// Search all current reminders, including alarms already registered on the
-  /// phone; newer unrelated tasks must not hide an older future reminder.
   int? nextReminderAt(int nowMs) {
     final rows = _db.select(
       '''
@@ -311,7 +305,6 @@ extension CompanionTaskStore on CompanionMemoryStore {
     return rows.single['next_at'] as int?;
   }
 
-  /// Two matching current reminders are enough to establish ambiguity.
   List<MemoryRow> reminderTargets({required String sourceSessionId, String? text}) {
     final rows = _db.select(
       '''

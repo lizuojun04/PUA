@@ -1,7 +1,3 @@
-// The genui dialect of the ```dsh-ui fence (docs/design/plugin-seams.md):
-// `@changfenhuang/dsh-genui` writes its own JSON under the same fence.
-// Its blocks become a read-only plugin view, never 「格式有误 + 让它重发」.
-
 import 'dart:convert';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -15,7 +11,6 @@ import '../support/harness.dart';
 
 String j(Object json) => jsonEncode(json);
 
-/// A status report the way genui's SKILL.md teaches it.
 final report = j({
   'title': '本周构建',
   'items': [
@@ -121,7 +116,6 @@ void main() {
       );
       expect(steps.items[1].detail, '第 2 个分片失败');
 
-      // A callout is a tinted panel: the title in the tone's colour, then the words.
       final texts = [for (final n in view.nodes.whereType<DshUiText>()) n.text];
       expect(
         texts,

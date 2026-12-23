@@ -7,13 +7,8 @@ import 'p2_script_test_support.dart';
 
 export 'p2_script_test_support.dart';
 
-// The same real directory/card/settings/SQLite/production HTTP fixture. A
-// distinct marker identifies only B2 fixtures whose actual cleanup completed.
 Future<ScriptFixture> generationFixture({bool allowModel = true}) async {
   final fixture = await ScriptFixture.open(allowModel: allowModel, cleanupMarker: 'P2_B2_CLEANUP');
-  // Registered after ScriptFixture.dispose, so this runs first even when an
-  // assertion fails. The synthetic peer cannot abort an idle SSE source.
-  // Release the test-owned source before engine.close awaits the true drain.
   addTearDown(() async {
     for (final plan in fixture.plans) {
       await plan.dispose();
@@ -47,9 +42,6 @@ ScriptResponsePlan generationJsonResponse(ScriptFixture h, ScriptJson body, {int
   return plan;
 }
 
-// Feed actual encoded SSE bytes into the production decoder. The caller must
-// wait for plan.listening before emitting. This is an HTTP boundary, not a
-// fake ModelDelta stream or a claim about socket-level abort behavior.
 void generationSse(ScriptResponsePlan plan, ScriptJson payload, {int? splitAt}) {
   final bytes = utf8.encode('data: ${jsonEncode(payload)}\n\n');
   final source = plan.source!;

@@ -1,6 +1,3 @@
-// The forum's notifications (a list page): replies, mentions, quotes, likes,
-// badges; unread ones carry a dot.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -143,8 +140,6 @@ class _ForumNotificationsPageState extends ConsumerState<ForumNotificationsPage>
   }
 }
 
-/// What a notification says, by Discourse type (names from `/site.json`;
-/// the numbers are core's own and stable).
 (IconData, String) describeForumNotification(ForumNotification n, String? typeName) {
   final who = n.actor ?? appL10n.remoteForumSomeone;
   final type = typeName ?? _coreTypes[n.type];

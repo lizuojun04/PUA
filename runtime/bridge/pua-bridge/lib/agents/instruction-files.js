@@ -1,5 +1,3 @@
-// Synchronous file I/O keeps the live-session permission check and publication
-// in one event-loop segment. Only paths already authorized by the Hub reach here.
 import { randomUUID } from 'node:crypto';
 import { closeSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -18,7 +16,6 @@ export function writeInstructionFile(path, text, { cwd, scope, allowedPaths } = 
     : 'Instruction symlink target is outside the authorized workspace.';
   const parent = dirname(path);
   const boundary = scope === 'user' ? homedir() : cwd;
-  // Compare resolved parent paths so a linked directory or junction cannot redirect publication.
   if (boundary && inside(resolve(boundary), resolve(parent))) {
     let realParent;
     try { realParent = realpathSync.native(parent); }
@@ -35,7 +32,6 @@ export function writeInstructionFile(path, text, { cwd, scope, allowedPaths } = 
       if (error?.code === 'ENOENT') throw new Error('Instruction symlink target does not exist.');
       throw error;
     }
-    // User-scope files (e.g. ~/.claude/CLAUDE.md -> ~/dotfiles/...) live outside the workspace.
     const roots = scope === 'user' ? [parent, homedir()] : [cwd ?? parent];
     const allowed = roots.some(root => {
       try { return inside(realpathSync.native(root), target); }
@@ -45,7 +41,6 @@ export function writeInstructionFile(path, text, { cwd, scope, allowedPaths } = 
     file = lstatSync(target);
     if (!file.isFile()) throw new Error('Instruction symlink target is not a regular file.');
     if (scope !== 'user') {
-      // A workspace symlink must resolve to another listed instruction file, not an arbitrary repo file.
       const listed = Array.isArray(allowedPaths) && allowedPaths.some(candidate => {
         if (candidate === path) return false;
         try { return realpathSync.native(candidate) === target; }
@@ -57,7 +52,6 @@ export function writeInstructionFile(path, text, { cwd, scope, allowedPaths } = 
   }
   const mode = file ? file.mode & 0o777 : 0o600;
   const temporary = join(dirname(path), `.pua-instruction-${randomUUID()}.tmp`);
-  // The existing parent is required. Exclusive creation owns exactly this file.
   let fd = openSync(temporary, 'wx', mode);
   try {
     writeFileSync(fd, text, 'utf8');

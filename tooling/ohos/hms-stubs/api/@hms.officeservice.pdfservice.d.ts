@@ -1,4 +1,3 @@
-// Non-official HMS PDFKit stubs for caller type-checking only; not an official HMS SDK declaration.
 import image from '@ohos.multimedia.image';
 declare namespace pdfService {
   enum ParseResult { PARSE_SUCCESS=0, PARSE_ERROR_FILE=1, PARSE_ERROR_FORMAT=2, PARSE_ERROR_PASSWORD=3, PARSE_ERROR_HANDLER=4, PARSE_ERROR_CERT=5 }

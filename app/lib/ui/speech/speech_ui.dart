@@ -1,6 +1,3 @@
-// What the speech features say when something goes wrong, and the one way
-// every 朗读 button starts reading.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,8 +10,6 @@ import '../../speech/read_aloud.dart';
 import '../chat/secret_mask.dart';
 import '../common/brief_notice.dart';
 
-/// Why speech failed, in a sentence. [listening] for 语音输入 / 通话 (a
-/// refused recording means it heard nothing), else 朗读.
 String speechErrorText(L10n l10n, Object error, {bool listening = false}) => switch (error) {
   ReadAloudNotSetUp() => l10n.speechNotSetUp,
   CallSendFailed() => l10n.speechCallSendFailed,
@@ -35,7 +30,6 @@ String speechErrorText(L10n l10n, Object error, {bool listening = false}) => swi
   _ => listening ? l10n.speechListenFailed : l10n.speechReadFailed,
 };
 
-/// Reads the reply [id] ([markdown]) aloud, or stops it; failures as a brief notice.
 void readAloudReply(BuildContext context, String id, String markdown) {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -44,7 +38,6 @@ void readAloudReply(BuildContext context, String id, String markdown) {
         .read(readAloudProvider.notifier)
         .toggle(
           id,
-          // Keys and tokens in a reply are neither sent to a voice nor spoken.
           maskSecrets(markdown, mark: ''),
           onError: (error) => messenger?.showBriefNotice(speechErrorText(l10n, error)),
         ),

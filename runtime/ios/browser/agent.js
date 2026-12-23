@@ -1,7 +1,3 @@
-/* Self-authored DOM adapter. Install in a Host-owned isolated WKContentWorld.
- * No navigation, network, approval, account/session access, or persistence here.
- * Host authorization and navigation-generation checks are required separately.
- */
 (() => {
   'use strict';
   const VERSION = 2;
@@ -34,13 +30,11 @@
   }
   function hidden(el, child = null) {
     for (let at = el; at; child = at, at = at.assignedSlot || parent(at) || at.ownerDocument.defaultView?.frameElement) {
-      // Closed details content can retain layout boxes while its anonymous content is hidden.
       if (child && tag(at) === 'details' && !at.open && child !== at.querySelector(':scope > summary') &&
           at.ownerDocument.defaultView.getComputedStyle(at, '::details-content').contentVisibility === 'hidden') return true;
       if (at.hidden || at.inert || attr(at, 'aria-hidden') === 'true') return true;
       const style = at.ownerDocument.defaultView.getComputedStyle(at);
       if (style.display === 'none' || (style.display !== 'contents' && style.contentVisibility === 'hidden') || ((at === el || tag(at) === 'iframe') && (style.visibility === 'hidden' || style.visibility === 'collapse'))) return true;
-      // A native control laid invisibly over something the page draws is still what a person taps.
       if (style.display !== 'contents' && Number(style.opacity) === 0 && !(at === el && ['input', 'select'].includes(tag(el)))) return true;
     }
     return false;
@@ -49,8 +43,6 @@
     if (!el.isConnected || hidden(el)) return false;
     return Array.from(el.getClientRects()).some(r => r.width > 0 && r.height > 0);
   }
-  // DOM click() bypasses pointer hit testing. Check one visible point immediately before
-  // dispatch; do not scroll the page or invalidate unrelated dynamic page content.
   function hitAt(root, x, y) {
     let hit = root.elementFromPoint(x, y);
     while (hit?.shadowRoot?.elementFromPoint) {
@@ -62,7 +54,6 @@
   }
   function hitsControl(hit, el) {
     for (let at = hit; at; at = at.assignedSlot || parent(at)) if (at === el) return true;
-    // A transparent native checkbox may be activated through its associated label.
     const label = hit?.closest?.('label');
     if (!label || label.control !== el) return false;
     for (let at = hit; at && at !== label; at = parent(at)) {
@@ -71,8 +62,6 @@
     return true;
   }
   function axisAlignedFrame(frame) {
-    // A bounding rectangle cannot map a rotated, mirrored or perspective frame's point.
-    // Refuse those layouts instead of guessing; ordinary translation/positive scale works.
     for (let at = frame; at; at = parent(at)) {
       const style = at.ownerDocument.defaultView.getComputedStyle(at);
       if (style.perspective !== 'none' || (style.rotate && style.rotate !== 'none')) return false;
@@ -171,7 +160,6 @@
     if (own) return own;
     const form = el.form || el.closest('form');
     if (form) {
-      // Form-wide refusal prevents submitting a previously filled sensitive field.
       if (form.elements.length > 512) return 'uninspected-form';
       const controls = Array.from(form.elements || []);
       for (const control of controls) {
@@ -196,26 +184,20 @@
     if (tag(el) === 'select') value.multiple = el.multiple;
     return value;
   }
-  // What the model was told about an element, and so what has to still be true to act on it. The
-  // rest of a live page changes all the time, and that's no reason to refuse. Scrolling a region
-  // doesn't depend on what's in it, and neither scrolling nor a shifting layout changes a target.
   function submissionAction(el) {
     const submitter = (tag(el) === 'button' && el.type === 'submit') ||
       (tag(el) === 'input' && ['submit', 'image'].includes(el.type));
     if (!submitter || !el.form) return null;
-    // Compare the effective destination, including a submitter override. Kept internal.
     return el.hasAttribute('formaction') ? el.formAction : el.form.action;
   }
   function fingerprint(el, region = false) {
     if (region) return JSON.stringify({ tag: tag(el), document: el.ownerDocument.location.href });
     const { inViewport, ...steady } = state(el);
-    // A list can reuse a row's nodes for another item: the same Remove button, a different thing to remove.
     const row = el.closest?.('li, tr, dialog, [role=row], [role=listitem], [role=dialog], [role=alertdialog]');
     const article = el.closest?.('article, [role=article]');
     return JSON.stringify({ submissionAction: submissionAction(el), tag: tag(el), role: role(el), name: name(el), type: el.type || '',
       state: steady, sensitive: sensitive(el), row: row ? textSnippet(row, 400) : null,
       article: article ? textSnippet(article, 400) : null,
-      // Values remain internal and are never returned/logged. Sensitive values aren't read.
       value: sensitive(el) ? null : (['input', 'textarea', 'select'].includes(tag(el)) ? el.value.slice(0, 16385) : null),
       href: tag(el) === 'a' ? el.href : null,
       options: tag(el) === 'select' && !sensitive(el) ? Array.from(el.options).slice(0, 256).map(o => ({
@@ -295,13 +277,11 @@
       else if (scrollable(el)) add(el, context, 'scroll-region');
       if (tag(el) === 'iframe') {
         try {
-          // contentDocument is exposed only when SOP permits access; unlike
-          // location.origin strings this also handles inherited srcdoc origins.
           const child = el.contentDocument;
           if (child && child.documentElement) {
             walkRoot(child, context + '/frame');
           }
-        } catch { /* Cross-origin frames intentionally unavailable. */ }
+        } catch {  }
         return;
       }
       if (['input', 'textarea', 'select'].includes(tag(el))) return;
@@ -315,14 +295,12 @@
       if (seen.has(root)) return;
       seen.add(root);
       if (root.nodeType === Node.DOCUMENT_NODE) {
-        // A frame reloading only matters to what's in it, and those targets check for themselves.
         if (root === document) { listen(window, 'pagehide'); listen(window, 'popstate'); }
         if (root.scrollingElement) add(root.scrollingElement, context, 'document');
       }
       for (const child of root.childNodes) walk(child, context);
     }
     walkRoot(document, 'main');
-    // Reserve room was checked after each addition; true is shorter than false.
     return result;
   }
   function perform(request) {
@@ -335,7 +313,6 @@
     if (!record) return error('TARGET_UNAVAILABLE');
     const el = record.el;
     if (!el.isConnected || el.ownerDocument !== record.document) return error('TARGET_UNAVAILABLE');
-    // The top-level viewport can scroll even when an all-absolute page's root box is empty.
     const visible = record.specialRole === 'document' && record.document === document
       ? el === document.scrollingElement && !hidden(el) : rendered(el);
     if (!visible) return error('TARGET_UNAVAILABLE');
@@ -400,15 +377,12 @@
     try { return perform(request); }
     catch { current = null; records.clear(); invalidate(); return error('PAGE_CHANGED_OR_UNAVAILABLE'); }
   }
-  // Codable's Int wire accepts positive JS-safe integers. Random per read/page; not an authorization secret.
   const epochFor = () => current?.epoch ?? null;
   function read(options = {}) {
     if (!options || typeof options !== 'object' || Array.isArray(options) || Object.keys(options).some(k => k !== 'maxBytes')) return error('INVALID_ARGUMENT');
     const observed = snapshot(options);
     if (!observed.ok) return observed;
     const maxBytes = options.maxBytes ?? 49152;
-    // Host has the authoritative navigation URL. Avoid echoing query/fragment
-    // tokens in this untrusted page observation; no URL is used for authorization.
     const visibleUrl = ['http:', 'https:'].includes(location.protocol) ? location.origin + location.pathname : location.protocol;
     const result = { url: bounded(visibleUrl, 256), title: bounded(document.title, 200),
       text: observed.text,
@@ -454,7 +428,6 @@
       if (!['up', 'down', 'left', 'right'].includes(request.direction)) return error('INVALID_ARGUMENT');
       const el = records.get(request.ref)?.el;
       if (!el) return error('TARGET_UNAVAILABLE');
-      // One bounded page step within the selected document/scroll region.
       const width = Math.max(1, Math.min(10000, el.clientWidth * 0.8));
       const height = Math.max(1, Math.min(10000, el.clientHeight * 0.8));
       internal.dx = request.direction === 'left' ? -width : request.direction === 'right' ? width : 0;

@@ -1,8 +1,3 @@
-// The 「问 AI」 entries: a glass key for page bars ([AskAiButton]), the quiet
-// link under a risk notice ([AskAiLink]), and [askAi], which both call. The
-// question goes into a new conversation's composer and waits for the person
-// to send it (lib/state/ask_ai.dart).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -20,14 +15,9 @@ import 'discard_guard.dart';
 
 export '../../state/ask_ai.dart' show AskAiTopic;
 
-/// Back to the chat — pages and sheets above it closed, unsaved edits only
-/// with the person's say-so — with [topic]'s question in a new conversation's
-/// composer, focused and not sent.
 Future<void> askAi(BuildContext context, AskAiTopic topic) =>
     askAiQuestion(context, topic.question, guidePage: topic.guidePage);
 
-/// [askAi] with a question of the person's own (settings search with no
-/// result): [guidePage] rides along where the host takes files.
 Future<void> askAiQuestion(BuildContext context, String question, {String guidePage = freeQuestionGuidePage}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   if (!await DiscardGuard.confirmLeave(context) || !context.mounted) return;
@@ -44,14 +34,10 @@ Future<void> askAiQuestion(BuildContext context, String question, {String guideP
     read: container.read(guidePageReaderProvider),
   );
   if (!context.mounted) return;
-  // The chat first, then the fill: the composer takes focus on the route
-  // that is on top by then.
   Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
   container.read(composeInboxProvider.notifier).push(request);
 }
 
-/// ✦ in a page's top bar ([AppPage.actions]): the same 44 glass circle as
-/// the back key it mirrors. Nothing in 网页模式.
 class AskAiButton extends ConsumerWidget {
   const AskAiButton(this.topic, {super.key});
 
@@ -69,28 +55,20 @@ class AskAiButton extends ConsumerWidget {
   }
 }
 
-/// 「✦ 不确定？问 AI」: a quiet text key, centred under a sheet's main
-/// button. Equal room on both sides of its content: the sparkle's own air
-/// ([leadingAir]) comes off the leading padding.
 class AskAiLink extends StatelessWidget {
   const AskAiLink({super.key, required this.onPressed, this.label});
 
   final VoidCallback onPressed;
 
-  /// Defaults to 「不确定？问 AI」.
   final String? label;
 
-  /// Side padding inside the key.
   static const inset = 12.0;
 
-  /// Room the sparkle leaves inside its box at [iconSize].
   static const leadingAir = 1.0;
 
-  /// At 1× text; the sparkle grows with the words beside it.
   static const iconSize = 16.0;
   static const gap = 6.0;
 
-  /// The sparkle's size under [scaler].
   static double iconSizeFor(TextScaler scaler) => scaler.scale(iconSize);
 
   @override

@@ -13,7 +13,6 @@ import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermissions
 
-/** POSIX JVM implementation; Android uses OsSafPosix for native errno and stat values. */
 class NioSafPosix : SafPosix {
     override fun lstat(file: File): SafStat? = try {
         val attrs = Files.readAttributes(file.toPath(), "unix:mode,size,lastModifiedTime,dev,ino", NOFOLLOW_LINKS)

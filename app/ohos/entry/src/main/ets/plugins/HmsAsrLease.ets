@@ -1,4 +1,3 @@
-// Core Speech recognition has one physical owner, including idle/prewarmed engines.
 export class HmsAsrToken {}
 
 export class HmsAsrLease {

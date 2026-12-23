@@ -15,16 +15,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 
-/**
- * Web islands, Android side: MethodChannel `dsh/islands` (lib/ui/plugins/islands/island_platform.dart).
- *
- * - `device` → `{totalMem, availMem, lowRam, webView}` for the island budget.
- * - `attach {id, dark, textZoom}` takes over webview_flutter's WebView `id`
- *   (`AndroidWebViewController.webViewIdentifier`): dark mode, text zoom, renderer-crash guard.
- * - `setDark`, `setTextZoom`, `pause`, `resume`, `destroy` `{id, …}`; `appPss` → kB.
- *
- * Calls back `rendererGone {id, crashed}` and `trimMemory {level}`.
- */
 class IslandsPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ComponentCallbacks2 {
     private var binding: FlutterPlugin.FlutterPluginBinding? = null
     private var methods: MethodChannel? = null

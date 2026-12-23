@@ -19,7 +19,6 @@ class ScreenDigestAlignmentTest {
             listOf(UiWindow(windowId, WindowKind.APP, pkg, null, frame, UiNode(bounds = frame, children = nodes))), charBudget = budget, previousKeys = previousKeys))
     private fun digest(before: FormattedScreen, after: FormattedScreen) = ScreenDigest.text("s7", before, "s8", after, observationChanged = true)
 
-    /** Check the existing unchanged-id claim against the actual current element table. */
     private fun assertStableIds(before: FormattedScreen, after: FormattedScreen, text: String) {
         val printed = text.lines().flatMap { line ->
             val first = Regex("""^\s*(?:列表\s+|[+⚠]*)\[(\d+)]""").find(line)?.groupValues?.get(1)?.toIntOrNull()

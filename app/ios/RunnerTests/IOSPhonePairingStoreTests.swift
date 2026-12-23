@@ -3,9 +3,6 @@ import CryptoKit
 import XCTest
 @testable import Runner
 
-/// Exercises the real parser/store with newly generated synthetic signing keys
-/// and an in-memory Keychain adapter. It never touches the production service,
-/// serializes a credential into test output, or claims to test iOS Keychain ACLs.
 @MainActor
 final class IOSPhonePairingStoreTests: XCTestCase {
   @MainActor
@@ -61,7 +58,6 @@ final class IOSPhonePairingStoreTests: XCTestCase {
 
   private func assertLoads(_ store: IOSPhonePairingStore, _ expected: Data,
                            file: StaticString = #filePath, line: UInt = #line) throws {
-    // XCTAssertEqual(Data, Data) would disclose key bytes in a failure report.
     let actual = try store.load()
     XCTAssertTrue(try recordsEqual(actual, expected), "loaded the wrong synthetic record", file: file, line: line)
   }
@@ -69,8 +65,6 @@ final class IOSPhonePairingStoreTests: XCTestCase {
   private func recordsEqual(_ lhs: Data, _ rhs: Data) throws -> Bool {
     guard let left = try PropertyListSerialization.propertyList(from: lhs, options: [], format: nil) as? NSDictionary,
       let right = try PropertyListSerialization.propertyList(from: rhs, options: [], format: nil) as? NSDictionary else { return false }
-    // Binary plist key order is not part of the store's credential contract.
-    // A Boolean assertion compares all decoded fields without printing keys.
     return left.isEqual(right)
   }
 
@@ -95,7 +89,6 @@ final class IOSPhonePairingStoreTests: XCTestCase {
     XCTAssertEqual((fields["private_key"] as? Data)?.count, 32)
     XCTAssertEqual((fields["public_key"] as? Data)?.count, 32)
     XCTAssertEqual((fields["alt_irk"] as? Data)?.count, 16)
-    // The second normalization must preserve the authenticated, minimal record.
     XCTAssertTrue(try recordsEqual(IOSPhonePairingRecord.normalized(canonical), canonical))
   }
 
@@ -143,7 +136,6 @@ final class IOSPhonePairingStoreTests: XCTestCase {
     XCTAssertTrue(keychain.value == nil)
     XCTAssertEqual(store.status()["storage"] as? String, "session")
     try assertLoads(store, expected)
-    // A fresh store has no reference to the first store's process-memory copy.
     let fresh = IOSPhonePairingStore(keychain: keychain)
     XCTAssertFalse(fresh.hasRecord)
     XCTAssertThrowsError(try fresh.load())
@@ -161,7 +153,6 @@ final class IOSPhonePairingStoreTests: XCTestCase {
     XCTAssertEqual(store.status()["storage"] as? String, "device")
     try assertLoads(store, expected)
     try assertLoads(IOSPhonePairingStore(keychain: keychain), expected)
-    // Clearing a former session must not change the chosen persistent record.
     store.clearSession()
     try assertLoads(store, expected)
   }

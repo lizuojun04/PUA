@@ -3,8 +3,6 @@ import UIKit
 import XCTest
 @testable import Runner
 
-/// Synthetic pixels and injected times exercise the production helper. These
-/// are not screenshots, real foreground-app evidence or a device control run.
 @MainActor
 final class IOSPhoneXCTestObservationTests: XCTestCase {
   private let target = "test.synthetic.target"
@@ -102,7 +100,6 @@ final class IOSPhoneXCTestObservationTests: XCTestCase {
     let far = try context(duration: 86_400)
     XCTAssertNoThrow(try far.check(now: 219.999))
     expect(.expired) { try far.check(now: 220) }
-    // No Date is consulted again by check: even a sleeping process expires.
     expect(.expired) { try far.check(now: 1000) }
     expect(.expired) { try far.check(now: 99) }
     expect(.expired) { try far.check(now: nil) }
@@ -189,7 +186,6 @@ final class IOSPhoneXCTestObservationTests: XCTestCase {
     try cache.validate(screen: "s1", fresh: observed, context: call, consume: false)
     expect(.changed) { _ = try cache.validate(screen: "s1", fresh: frame(changedPixel: 0), context: call, consume: true) }
     XCTAssertNil(cache.latest)
-    // Returning the old pixels afterwards cannot put a consumed grant back.
     expect(.stale) { _ = try cache.validate(screen: "s1", fresh: observed, context: call, consume: true) }
   }
 
@@ -280,14 +276,11 @@ final class IOSPhoneXCTestObservationTests: XCTestCase {
       try cache.remember(screen: "s1", frame: observed, context: call, capturedAt: 100)
       XCTAssertNoThrow(try cache.validate(screen: "s1", fresh: observed, context: call, consume: true))
     }
-    // The test image is 16x12 (landscape): unknown, face up and face down read as landscape (3),
-    // so against a portrait observation they are a change, as is any other direction.
     for direction in [0, 2, 5, 6] {
       try cache.remember(screen: "s2", frame: frame(), context: call, capturedAt: 100)
       expect(.orientation) { _ = try cache.validate(screen: "s2", fresh: frame(orientation: direction), context: call, consume: true) }
       XCTAssertNil(cache.latest)
     }
-    // Lying flat while the interface stays landscape is the same frame.
     for direction in [0, 5, 6] {
       try cache.remember(screen: "s3", frame: frame(orientation: 3), context: call, capturedAt: 100)
       XCTAssertNoThrow(try cache.validate(screen: "s3", fresh: frame(orientation: direction), context: call, consume: true))
@@ -303,7 +296,6 @@ final class IOSPhoneXCTestObservationTests: XCTestCase {
     let read = try context(cancellation: cancellation)
     try cache.remember(screen: "s1", frame: observed, context: read, capturedAt: 100)
     cancellation.cancel()
-    // The record retains binding data, not the already-completed HTTP context.
     XCTAssertNoThrow(try cache.validate(screen: "s1", fresh: observed, context: context(), consume: true))
   }
 
@@ -340,7 +332,6 @@ final class IOSPhoneXCTestObservationTests: XCTestCase {
     for value in ["密码自动填充", "短信验证码", "银行卡号", "支付", "Password", "Security code", "PIN", "PIN码", "OTP", "CVV", "AutoFill", "passkey", "Keychain", "•••", "* * *", "●●●"] {
       XCTAssertTrue(PhoneRunnerTextRules.hasSensitiveHint(value), value)
     }
-    // Negative examples check the heuristic's exact behavior, not field safety.
     for value in ["Display name", "shipping address", "普通备注", "a.b", "*", "●●"] {
       XCTAssertFalse(PhoneRunnerTextRules.hasSensitiveHint(value), value)
     }
@@ -360,7 +351,6 @@ final class IOSPhoneXCTestObservationTests: XCTestCase {
     let escaping = String(repeating: "\0", count: PhoneRunnerOutputBudget.textBytes)
     XCTAssertEqual(escaping.utf8.count, PhoneRunnerOutputBudget.textBytes)
     expect(.output) { try PhoneRunnerOutputBudget.validate(["text": escaping]) }
-    // Synthetic bytes exercise only transport limits, not JPEG validity.
     let maximum = Data(repeating: 0, count: PhoneRunnerOutputBudget.jpegBytes)
     XCTAssertNoThrow(try PhoneRunnerOutputBudget.validate(["text": "synthetic", "image": maximum.base64EncodedString()]))
     expect(.output) { try PhoneRunnerOutputBudget.validate(["image": (maximum + Data([0])).base64EncodedString()]) }
@@ -392,18 +382,15 @@ final class IOSPhoneXCTestObservationTests: XCTestCase {
     let clock = Clock(), call = try context()
     let cache = PhoneRunnerObservation(now: { clock.value })
     let observed = try screenFrame(darkBlock: nil)
-    // 400 of 120,000 pixels: a scroll indicator, a caret, the clock.
     let faded = try screenFrame(darkBlock: (20, 20))
     XCTAssertNotEqual(observed.digest, faded.digest)
     XCTAssertTrue(observed.matches(faded))
     try cache.remember(screen: "s1", frame: observed, context: call, capturedAt: 100)
     XCTAssertNoThrow(try cache.validate(screen: "s1", fresh: faded, context: call, consume: true))
-    // 2,400 pixels (2%): something appeared.
     let covered = try screenFrame(darkBlock: (60, 40))
     XCTAssertFalse(observed.matches(covered))
     try cache.remember(screen: "s2", frame: observed, context: call, capturedAt: 100)
     expect(.changed) { _ = try cache.validate(screen: "s2", fresh: covered, context: call, consume: true) }
-    // Test-sized images stay exact.
     XCTAssertFalse(try frame().matches(try frame(changedPixel: 0)))
   }
 

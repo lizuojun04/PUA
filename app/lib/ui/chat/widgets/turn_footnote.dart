@@ -1,6 +1,3 @@
-// The quiet per-turn footnote (duration, steps, cost, tokens) that opens the
-// turn's trajectory.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
@@ -12,22 +9,16 @@ import '../../theme/theme.dart';
 import '../run_info.dart';
 import '../usage_sheet.dart' show formatTokens;
 
-/// 一轮结束后的**回合脚注**:`47 秒 · 12 步 · 约 ¥0.03 · 36 万 tokens · 117 tokens/秒 ›`。
-///
-/// 放不下时依次省掉 tokens、速度、步数、花费,时长总在。点开本轮轨迹。
 class TurnFootnote extends StatelessWidget {
   const TurnFootnote({super.key, required this.trace, this.onTap, this.notes, this.showTokens = true});
 
   final TurnTrace trace;
   final VoidCallback? onTap;
 
-  /// What plugins say about this turn (`turn.note`): the first thing to go when it doesn't fit.
   final NativeTurnNotes? notes;
 
-  /// Whether to show token count and speed segments (`ui.json` `hide: ["tokenCount"]`).
   final bool showTokens;
 
-  /// 从全到简的几种写法(第一种放得下就用它)。
   static List<String> variants(TurnTrace trace, {String? note, bool showTokens = true}) {
     final duration = trace.duration;
     final time = duration == null ? appL10n.commonInProgress : formatSpan(duration);
@@ -66,8 +57,6 @@ class TurnFootnote extends StatelessWidget {
         customBorder: Squircle.border(AppShape.sm),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 36),
-          // 放进 Bleed(8) 的操作行里:左 8 让文字贴正文左缘;右 4 是光学补偿,
-          // 箭头字形在 16 的格子里右侧自带约 5 的空白,补完后笔画贴正文右缘。
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
             child: LayoutBuilder(
@@ -93,7 +82,6 @@ class TurnFootnote extends StatelessWidget {
     );
   }
 
-  /// [text] ends with the notes: each in the tone its plugin asked for, the rest as it always is.
   static Widget _noted(String text, NativeTurnNotes notes, TextStyle style, DshColors dsh) => Text.rich(
     TextSpan(
       children: [

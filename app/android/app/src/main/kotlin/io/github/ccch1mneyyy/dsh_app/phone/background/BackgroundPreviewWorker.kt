@@ -4,7 +4,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Core serializes access. Shutdown retains the original encoder until it really terminates. */
 internal class BackgroundPreviewWorker {
     private var worker: ExecutorService? = null
     fun acquire(): ExecutorService? {
@@ -13,7 +12,6 @@ internal class BackgroundPreviewWorker {
         return Executors.newSingleThreadExecutor { job -> Thread(job, "dsh-preview").apply { isDaemon = true } }
             .also { worker = it }
     }
-    /** Release receipts observe the encoder's real termination, not just a queued shutdown. */
     fun stop() {
         val old = worker ?: return
         old.shutdown()
@@ -28,7 +26,6 @@ internal class BackgroundPreviewWorker {
         return true
     }
 
-    /** A short, bounded wait: the caller's own interrupt must survive the best-effort drain. */
     private fun awaitQuietly(old: ExecutorService, timeoutMs: Long) {
         try { old.awaitTermination(timeoutMs, TimeUnit.MILLISECONDS) }
         catch (_: InterruptedException) { Thread.currentThread().interrupt() }

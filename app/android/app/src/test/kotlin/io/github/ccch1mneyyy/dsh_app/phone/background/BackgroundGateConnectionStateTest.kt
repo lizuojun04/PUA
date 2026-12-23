@@ -4,7 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackgroundGateConnectionStateTest {
-    // Values stand in for the two existing localized error resource IDs.
     private val notReady = 1
     private val noResponse = 2
 

@@ -1,5 +1,3 @@
-// Test-only platform setup and transparent public-method observation.
-// Exact original arguments, receiver and return value/promise are preserved.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,9 +15,6 @@ function valueEvidence(value) {
   if (value === undefined) return { kind: 'undefined' };
   if (value instanceof Uint8Array) return { kind: 'bytes', isBuffer: Buffer.isBuffer(value),
     byteLength: value.byteLength, hex: Buffer.from(value).toString('hex'), data: Array.from(value) };
-  // Complete JSON representation of these ordinary public return objects.
-  // API byte JSON retains Buffer's type/data or Uint8Array indices; the actor
-  // separately checks the actual Uint8Array before any serialization.
   return { kind: value === null ? 'null' : typeof value,
     value: JSON.parse(JSON.stringify(value)) };
 }
@@ -35,7 +30,6 @@ export function observeBytesCalls(LocalFileSystem, WorkspaceFiles) {
         outcome: 'pending', returned: false, rejected: false };
       calls.push(call);
       const settle = (outcome, value) => {
-        // Observation never changes the original fulfillment/rejection.
         try {
           call.outcome = outcome;
           call.settleOrder = ++sequence;
@@ -49,8 +43,6 @@ export function observeBytesCalls(LocalFileSystem, WorkspaceFiles) {
       try { returned = Reflect.apply(original, this, args); }
       catch (error) { settle('threw', error); throw error; }
       if (returned instanceof Promise) {
-        // Return the original Promise, not the observation child. Both handlers
-        // catch their own evidence errors and never throw or replace a value.
         returned.then(value => settle('fulfilled', value), error => settle('rejected', error));
       } else settle('fulfilled', returned);
       return returned;

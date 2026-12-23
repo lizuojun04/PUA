@@ -1,8 +1,5 @@
 import 'dart:convert';
 
-/// A saved leaf's state panel. Reading never initializes or runs card rules.
-/// Schema and values are separate: [initialValues] is only a read-only preview
-/// when no saved DSH value exists. JSON getters return detached copies.
 class TavernStateSnapshot {
   TavernStateSnapshot({
     required this.chatId,
@@ -32,8 +29,6 @@ class TavernStateSnapshot {
   final String chatId;
   final String? nodeId;
 
-  /// True only when the card has no state schema. Values then describe the
-  /// saved ST local variables; global variables are never part of this view.
   final bool legacy;
   final bool initialized;
   final bool valueExists;
@@ -52,16 +47,11 @@ class TavernStateSnapshot {
   Object? get values => _clone(_values);
   Object? get initialValues => _clone(_initialValues);
 
-  /// Own invocation changes, never inherited from the parent message. Each
-  /// entry has a JSON Pointer path, old/new existence flags and values, and
-  /// the final actor. Detailed operation receipts are in [TavernAgentRun].
   List<Map<String, Object?>> get changes => _rows(_changes);
   List<Map<String, Object?>> get effects => _rows(_effects);
   List<Map<String, Object?>> get issues => _rows(_issues);
 }
 
-/// A manual edit can be accepted without changing a value. Rejected edits do
-/// not erase the leaf's previous successful changes/effects panel.
 class TavernStateEditResult {
   TavernStateEditResult({
     required this.applied,
@@ -81,8 +71,6 @@ class TavernStateEditResult {
   List<Map<String, Object?>> get issues => _rows(_issues);
 }
 
-/// Persistent execution audit. A permanently deleted node leaves [nodeId]
-/// null; such rows are not silently reassigned to the current leaf.
 class TavernAgentRun {
   TavernAgentRun({
     required this.id,

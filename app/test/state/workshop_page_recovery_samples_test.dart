@@ -62,7 +62,7 @@ void main() {
     expect(state.phase, WorkshopPublishPhase.failed);
     expect(state.working, isFalse);
     expect(state.pendingChecked, isFalse);
-    expect(state.hasPending, isFalse); // An unreadable journal is not a trusted pending record.
+    expect(state.hasPending, isFalse);
     expect(state.preferenceError!.code, 'workshop_preferences');
     expect(state.error, same(state.preferenceError));
     expect(state.recoveryError, isNull);

@@ -86,7 +86,6 @@ function fixture({ exchange, revoke = () => new Response(null), keys = () => Res
   return { oauth: open(), open, calls, saves, record: () => record }
 }
 
-// Only the 127.0.0.1 browser callback uses a socket. OpenAI requests are injected.
 function hit(url, options) {
   return new Promise((resolve, reject) => {
     const req = request(url, { agent: false, ...options }, (res) => {
@@ -330,7 +329,7 @@ test('only rejection of the current access token forces a shared refresh on the 
     if (++attempts === 1) throw new Error('mock network failure')
     return rotation()
   } })
-  f.oauth.rejectAccess('old-access') // Not loaded yet: do not affect the saved grant.
+  f.oauth.rejectAccess('old-access')
   assert.equal(await f.oauth.token(), 'old-access')
   f.oauth.rejectAccess('unrelated-access')
   assert.equal(await f.oauth.token(), 'old-access')
@@ -340,7 +339,7 @@ test('only rejection of the current access token forces a shared refresh on the 
   assert.equal(f.record().refreshToken, 'old-refresh')
   assert.deepEqual(await f.oauth.status(), IN)
   assert.deepEqual(await Promise.all([f.oauth.token(), f.oauth.token()]), ['rotated-access', 'rotated-access'])
-  f.oauth.rejectAccess('old-access') // Late response from the original request.
+  f.oauth.rejectAccess('old-access')
   assert.equal(await f.oauth.token(), 'rotated-access')
   assert.equal(attempts, 2)
 })

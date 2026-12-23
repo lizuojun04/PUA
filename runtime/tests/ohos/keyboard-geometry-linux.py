@@ -21,8 +21,6 @@ def main():
         src=repo/'app/ohos/entry/src/main/ets/plugins'/(name+'.ets');dst=stage/'plugins'/(name+'.ts');dst.write_bytes(src.read_bytes());assert sha(src)==sha(dst)
     (stage/'globals.d.ts').write_bytes((repo/'runtime/tests/ohos/keyboard-geometry-host.d.ts').read_bytes())
     (stage/'diagnostic-common.d.ts').write_bytes((repo/'runtime/tests/ohos/diagnostic-evidence-host.d.ts').read_bytes())
-    # Unchanged adjacent modules: type surfaces only. Runtime tests execute their real
-    # bodies separately in the existing diagnostics gate, never these declarations.
     (stage/'plugins/OhosDeviceFacts.d.ts').write_text('export function ohosDeviceIdentity(): Map<string, unknown>; export function systemMemoryBytes(): number | null;\n')
     (stage/'runtime/PersistedRuntimeLog.d.ts').write_text('export class PersistedRuntimeLog { static get(filesDir: string): PersistedRuntimeLog; tail(limit: number): Promise<Array<string>>; facts(): Map<string, unknown>; }\n')
     (stage/'runtime/RuntimeCore.d.ts').write_text('export interface RuntimeFile { size: number; } export interface RuntimeManifest { runtimeVersion: string; dshVersion: string; nodeVersion: string; files: Array<RuntimeFile>; }\n')

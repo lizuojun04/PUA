@@ -34,7 +34,7 @@ function installedPackage(prefix, name) {
   try {
     const manifest = JSON.parse(readFileSync(join(prefix, 'lib/node_modules', name, 'package.json'), 'utf8'));
     if (manifest.name === name) return manifest.version;
-  } catch { /* externally installed command */ }
+  } catch {  }
 }
 
 function targetOf(row, module, root, env) {
@@ -62,8 +62,6 @@ function targetOf(row, module, root, env) {
   if (packages) return { ...base, packages, prefix: managed ? installPrefix : undefined };
 }
 
-// Only installed harnesses are checked, on demand. Concurrent windows share the
-// same request. Nothing on the launch or prompt path waits for the registry.
 export class HarnessUpdates {
   #cache = new Map();
   async #latest(key, refresh) {

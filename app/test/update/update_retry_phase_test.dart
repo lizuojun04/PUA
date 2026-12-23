@@ -54,7 +54,6 @@ void main() {
             request.response.add(bytes.sublist(600 * 1024));
             await request.response.close();
           } catch (e) {
-            // A deliberately cancelled HTTP response may close at the server.
             if (stop == 'complete' || e is! HttpException && e is! SocketException) errors.add(e);
           } finally {
             if (!serverFinished.isCompleted) serverFinished.complete();

@@ -1,4 +1,3 @@
-// Catalog queries own transient processes even when no session or HTTP response does.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -57,7 +56,6 @@ function fixture(t, [, Hub, vendor], { native = false, holdLoad = false } = {}) 
   });
   return { root, hub, query, entered, loadRelease, release,
     get nativeCalls() { return nativeCalls; }, get sharedCloses() { return sharedCloses; },
-    // Resolves when the fixture records session/list for `cwd`; fails if `query` settles first.
     listing(cwd, query) {
       return new Promise((resolve, reject) => {
         const check = () => {
@@ -85,7 +83,6 @@ for (const implementation of implementations) {
     const cwd = join(f.root, 'one');
     const query = f.query(cwd), row = await f.listing(cwd, query);
     let outcome;
-    // No HTTP response is keeping the host alive for this query.
     const disposal = f.hub.dispose().then(() => { outcome = 'closed'; }, error => { outcome = error; });
     await turn();
     assert.equal(outcome, undefined);

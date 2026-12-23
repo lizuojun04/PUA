@@ -1,5 +1,3 @@
-// A real offline pnpm install: store on tmpfs, project on the app/rootfs fs.
-// Run with the generated direct node wrapper. Outputs measurements as JSON.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,7 +33,6 @@ try {
   const project = path.join(base, 'project'); fs.mkdirSync(project);
   fs.writeFileSync(path.join(fixture, 'package.json'), JSON.stringify({ name: 'direct-copy-fixture', version: '1.0.0', main: 'index.js' }));
   fs.writeFileSync(path.join(fixture, 'index.js'), 'module.exports = 42;\n');
-  // Deterministic non-sparse bytes, large enough that allocation differences are visible.
   const blob = Buffer.alloc(1024 * 1024);
   for (let offset = 0; offset < blob.length; offset += 32) createHash('sha256').update(String(offset)).digest().copy(blob, offset);
   fs.writeFileSync(path.join(fixture, 'blob.bin'), blob);

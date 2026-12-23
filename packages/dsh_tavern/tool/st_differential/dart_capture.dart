@@ -1,5 +1,3 @@
-// Captures the actual T4 HTTP serialization after the T8/T9 integration path.
-// The HTTP adapter returns a synthetic response and never opens a connection.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -197,7 +195,6 @@ Future<Map<String, Object?>> _capture(Map<String, Object?> fixture, Directory ou
     for (final binding in bindings.entries) {
       await tavern.bindLorebooks(binding.value, source: binding.key, chatId: chatId);
     }
-    // These ST fixtures exercise prompt assembly without tools.
     await tavern.setToolPolicy({
       'roll': {'allow': false},
       'remember': {'allow': false},
@@ -236,8 +233,6 @@ Future<Map<String, Object?>> _capture(Map<String, Object?> fixture, Directory ou
     if (capture.method != 'POST' || Uri.parse(capture.url).path != '/beta/chat/completions') {
       throw StateError('Unexpected transport endpoint: ${capture.method} ${capture.url}');
     }
-    // Keep the actual request available if later state/inspection checks fail.
-    // Only a successful capture report can accompany a valid byte comparison.
     await output.create(recursive: true);
     await _writeExclusive(File('${output.path}/001.request.raw.json'), capture.bytes);
     final requestBody = _object(jsonDecode(utf8.decode(capture.bytes, allowMalformed: false)), 'wire body');

@@ -1,5 +1,3 @@
-// Chinese titles and enum labels for popular plugins, checked against the published version
-// noted on each namespace. Copy only: no defaults, aliases or units.
 import 'schema_fields.dart';
 
 // l10n:keep-begin Chinese-only data; namespace_copy excludes this table in English.
@@ -17,7 +15,6 @@ const pluginNamespaceTitlesZh = <String, String>{
 };
 
 const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
-  // dsh-context 0.78.2; bundle row: dsh-context.
   'dsh-context': {
     'maxRequestSteps': FieldCopy(label: '请求步骤保留上限'),
     'maxKeptTurns': FieldCopy(label: '对话轮次保留上限'),
@@ -80,7 +77,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     'promptPrefix': FieldCopy(label: '系统提示词前缀', hint: '拼接在系统提示词之前'),
     'promptSuffix': FieldCopy(label: '系统提示词后缀', hint: '拼接在系统提示词之后'),
   },
-  // @dickpy/dsh-imagegen 1.10.0; bundle row: imagegen.
   'imagegen': {
     'enabled': FieldCopy(label: '启用插件', hint: '关闭后生图面板不可用'),
     'announceToAgent': FieldCopy(label: '向 Agent 播报本插件', hint: '将能力写入系统提示词'),
@@ -98,7 +94,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     'storageEnabled': FieldCopy(label: '启用对象存储同步', hint: '本地图片异步同步到对象存储'),
     'storageEndpoint': FieldCopy(label: '接口地址（含存储桶）'),
   },
-  // dsh-auto-review 0.15.0; bundle row: auto-review.
   'auto-review': {
     'enableByDefault': FieldCopy(label: '默认启用自动审查'),
     'toolsPolicy.default': FieldCopy(
@@ -116,7 +111,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     'contextBudget.maxChars': FieldCopy(label: '审查上下文字符数上限'),
     'language': FieldCopy(label: '审查语言', choices: {'en': '英语', 'zh': '中文'}),
   },
-  // @furongjun1999/dsh-memory 0.9.17; bundle row: furongjun1999-dsh-memory.
   'furongjun1999-dsh-memory': {
     'serverName': FieldCopy(label: '记忆服务名称'),
     'python': FieldCopy(label: 'Python 程序路径'),
@@ -138,7 +132,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     ),
     'toolCallTimeoutMs': FieldCopy(label: '工具调用超时'),
   },
-  // @nanmicoder/dsh-agent-teams 0.1.27; bundle row: agent-teams.
   'agent-teams': {
     'stateDir': FieldCopy(label: '团队状态目录', hint: '保存团队与消息状态'),
     'memberProvider': FieldCopy(label: '成员启动方式'),
@@ -150,7 +143,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     'profiles': FieldCopy(label: '团队配置方案'),
     'slashCommand': FieldCopy(label: '斜杠命令入口'),
   },
-  // dsh-mobile 0.7.0; bundle row: mobile-access.
   'mobile-access': {
     'listenHost': FieldCopy(label: '监听地址'),
     'listenPort': FieldCopy(label: '监听端口'),
@@ -165,7 +157,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     'maxConnections': FieldCopy(label: '连接数量上限'),
     'upstreamTimeoutMs': FieldCopy(label: '上游请求超时'),
   },
-  // @cocofhu/anime-find 0.1.12; bundle row: anime-find.
   'anime-find': {
     'mikanHost': FieldCopy(label: 'Mikan 站点'),
     'anibtHost': FieldCopy(label: 'AniBT 站点'),
@@ -177,7 +168,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     'streamEnabled': FieldCopy(label: '启用流媒体在线播放'),
     'streamRules': FieldCopy(label: '流媒体规则', hint: 'CSS、XPath 或取址脚本'),
   },
-  // @ccch1mneyyy/dsh-media 0.2.1; bundle row: dsh-media.
   'dsh-media': {
     'services': FieldCopy(label: '媒体服务'),
     'defaults.serviceId': FieldCopy(label: '默认服务 ID', hint: '留空使用首个已配置服务'),
@@ -188,7 +178,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     'limits.maxResponseBytes': FieldCopy(label: '服务响应字节上限'),
     'limits.maxTotalImageBytes': FieldCopy(label: '单次原件总字节上限'),
   },
-  // dsh-univer-office 0.3.9; bundle row: univer.
   'univer': {
     'autoOpenLivePreview': FieldCopy(label: '自动打开实时预览'),
     'conversationReviewCards': FieldCopy(label: '会话审阅卡片'),
@@ -201,7 +190,6 @@ const pluginNamespaceCopyZh = <String, Map<String, FieldCopy>>{
     'browserExecutablePath': FieldCopy(label: '浏览器程序路径'),
     'resourceCacheRoot': FieldCopy(label: '资源缓存目录'),
   },
-  // @deepseek-ai/dsh-experimental-speech-to-text-sensevoice 未知（所属bundle为0.2.1-rc.4）; bundle row: speech-to-text-sensevoice.
   'speech-to-text-sensevoice': {
     'providerId': FieldCopy(label: '识别服务 ID'),
     'dataRoot': FieldCopy(label: '识别服务数据目录'),

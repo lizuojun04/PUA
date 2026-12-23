@@ -1,7 +1,3 @@
-// A scripted terminal Host for the terminal page tests: real
-// TerminalAttachment protocol handling over in-memory pipes, frames shaped like
-// DSH 0.2.1-rc.2's (recorded from a throwaway `dsh web`).
-
 import 'dart:async';
 
 import 'package:dsh_app/state/terminal_state.dart';
@@ -36,7 +32,6 @@ Map<String, Object?> infoJson(
   'exitCode': exitCode,
 };
 
-/// One `terminal/attach` stream as the fake Host sees it.
 class FakeAttach {
   FakeAttach(this.id);
 
@@ -47,7 +42,6 @@ class FakeAttach {
   bool cancelled = false;
   bool autoAck = true;
 
-  /// Everything written so far, in order.
   String get written => [
     for (final c in sent)
       if (c['type'] == 'write') c['data']! as String,
@@ -99,7 +93,6 @@ class FakeTerminalBackend implements TerminalBackend {
   @override
   bool offOnHost = false;
 
-  /// Terminals the Host keeps (id → info JSON).
   final Map<String, Map<String, Object?>> host = {};
   final calls = <String>[];
   final attaches = <FakeAttach>[];
@@ -109,10 +102,8 @@ class FakeTerminalBackend implements TerminalBackend {
     TerminalShell(path: '/usr/bin/fish', name: 'fish', args: ['-i']),
   ];
 
-  /// Screens the next snapshot of each terminal shows.
   final Map<String, String> screens = {};
 
-  /// Screen of terminals created through the page.
   String createdScreen = '';
 
   TerminalEnvironment env = const TerminalEnvironment(cwd: '/root/work/dsh-app');
@@ -205,7 +196,6 @@ List<Override> terminalOverrides(FakeTerminalBackend backend) => [
   terminalBackendProvider.overrideWith((ref, sessionId) => backend),
 ];
 
-/// A prompt and a short listing, as bash would leave the screen.
 const sampleScreen =
     '\x1b[1;32mroot@phone\x1b[0m:\x1b[1;34m~/work/dsh-app\x1b[0m\$ git status --short\r\n'
     ' M app/lib/ui/terminal/terminal_page.dart\r\n'
@@ -214,7 +204,6 @@ const sampleScreen =
     'README.md  \x1b[1;34mapp\x1b[0m  \x1b[1;34mdocs\x1b[0m  \x1b[1;34mpackages\x1b[0m  pubspec.yaml\r\n'
     '\x1b[1;32mroot@phone\x1b[0m:\x1b[1;34m~/work/dsh-app\x1b[0m\$ ';
 
-/// The terminal page on the phone surface of the golden harness.
 Future<void> pumpTerminalPage(
   WidgetTester tester,
   FakeTerminalBackend backend, {
@@ -222,8 +211,6 @@ Future<void> pumpTerminalPage(
   double textScale = 1,
   List<Override> overrides = const [],
 }) async {
-  // Real fonts: the key row measures its labels (the test font draws every
-  // glyph 1em wide).
   await tester.runAsync(loadGoldenFonts);
   usePhoneSurface(tester);
   await tester.pumpWidget(
@@ -240,7 +227,6 @@ Future<void> pumpTerminalPage(
   await settleTerminal(tester);
 }
 
-/// Lets the fake Host's microtasks and the page's frames run.
 Future<void> settleTerminal(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump();

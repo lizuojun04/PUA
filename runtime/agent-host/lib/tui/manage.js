@@ -126,7 +126,6 @@ async function agentAction(app, b, list, choice) {
       return maintenance(app, b, list, choice === 'reload');
     case 'install':
       if (b.installed) return maintenance(app, b, list);
-      // fall through
     case 'uninstall': {
       const remove = choice === 'uninstall';
       const action = remove ? 'Uninstall' : 'Install or update';

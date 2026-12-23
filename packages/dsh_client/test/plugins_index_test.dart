@@ -266,7 +266,6 @@ void main() {
       expect(untitled.title.resolve(), 'api.dshfind.com');
     });
 
-    // A snapshot of the real dshfind index, when one was downloaded locally.
     final snapshot = Platform.environment['DSH_MARKET_INDEX_FILE'];
     test(
       'real index snapshot parses without dropping entries',

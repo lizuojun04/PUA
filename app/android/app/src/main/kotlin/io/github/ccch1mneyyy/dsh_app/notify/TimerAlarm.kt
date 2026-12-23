@@ -17,11 +17,6 @@ import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneNotificationMarker
 import io.github.ccch1mneyyy.dsh_app.theme.ThemeAccent
 
-/**
- * 「时间到」 of a live card's countdown (lib/notify/timer_alarms.dart): `scheduleTimer` /
- * `cancelTimer` on `dsh/notify`. The alarm's intent carries the whole notification, so it is
- * posted even when the process that set it is gone. A reboot drops it, as it drops the timer.
- */
 internal object TimerAlarm {
     private const val CHANNEL = "dsh-timer"
     private val texts = listOf("title", "text", "publicText", "sessionId", "host")
@@ -29,7 +24,6 @@ internal object TimerAlarm {
     fun schedule(context: Context, call: MethodCall) {
         val id = requireNotNull(call.argument<String>("id")?.takeIf { it.isNotEmpty() }) { "id is required" }
         val at = requireNotNull(call.argument<Number>("atMs")) { "atMs is required" }.toLong()
-        // Named by Flutter in the app's language; made again on every start, so a new language reaches it.
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, call.argument<String>("channelName") ?: AppStrings.APP_NAME,
                 NotificationManager.IMPORTANCE_HIGH),
@@ -39,8 +33,6 @@ internal object TimerAlarm {
         val alarm = PendingIntent.getBroadcast(context, 0, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val alarms = context.getSystemService(AlarmManager::class.java)
-        // As the companion's reminders do: without exact-alarm access (never the case at
-        // targetSdk 28) it still rings, maybe late.
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
         } else {
@@ -61,14 +53,12 @@ internal object TimerAlarm {
 
     private fun tag(id: String) = "dsh-timer|$id"
 
-    /** The alarm went off: post what [schedule] packed into it. */
     class Receiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val id = intent.data?.lastPathSegment ?: return
             val session = intent.getStringExtra("sessionId")
             val host = intent.getStringExtra("host")
             val code = tag(id).hashCode()
-            // A tap opens the card's conversation, as a chat notification's does; else just the app.
             val open = if (!session.isNullOrEmpty() && host != null) {
                 ChatNotifier(context).sessionIntent(session, host, "timer", null, code)
             } else {

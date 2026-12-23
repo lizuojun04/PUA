@@ -1,5 +1,3 @@
-// Exact pinned-engine bridge. A provider name or client-supplied session id is
-// never enough to certify a recall route. Unrecognized compositions stay off.
 import { createRequire } from 'node:module';
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -47,7 +45,6 @@ async function loadEngine(ctx) {
     original: cordis.symbols.original };
 }
 
-/** Uses the current installation anchor; never imports another Host's engine. */
 export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
   if (typeof contexts?.registerContext !== 'function' || typeof contexts?.current !== 'function') throw unavailable();
   let closed = false;
@@ -63,7 +60,6 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
     if (marked === record) marked = undefined;
     coordinator()?.retireAgent(record.agent, reason);
   };
-  // Register disposal BEFORE either module loading or projection backfill awaits.
   ctx.effect(() => () => {
     closed = true;
     if (marked) marked.invalidated = true;
@@ -76,8 +72,6 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
   const projectionRegistry = ctx.get('sessionProjections');
   if (typeof projectionRegistry?.register !== 'function') throw unavailable();
   const definition = {
-    // v1 checkpoints treated C740 persona records as clean. Refold their full
-    // history under this stricter policy; an old eligible:true is not evidence.
     key: 'dshGoCompanionRecallClean', stateVersion: 2,
     stateSchema: { parse(value) {
       if (!fields(value, ['v', 'sessionId', 'eligible']) || value.v !== 1
@@ -88,8 +82,6 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
       eligible: header.isSeeded === false && header.parentSession === undefined }),
     apply(state, event) {
       if (!state.eligible || CONFIG_RECORDS.has(event.type)) return state;
-      // Persona/profile is owned by the existing context provider. Legacy
-      // C740 plugin records and unknown history do not make a clean session.
       return { ...state, eligible: false };
     },
   };
@@ -159,7 +151,6 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
     let executor;
     if (engine.NativeToolRegistry) {
       const tools = raw(service.tools);
-      // New runtimes allocate a pipeline per batch; the root no longer owns one.
       if (!exact(tools, engine.ToolsService) || !unchanged(engine.ToolExecutionPipeline)
         || !liveFiber(tools.ctx?.fiber)) return denied('executor-unsupported');
       executor = tools.dshGoRecallRoot(agent);
@@ -184,7 +175,7 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
     try {
       const result = inspect(target.agent, target.scope, record);
       if (result.supported) return true;
-    } catch { /* The current runtime identity can no longer be proved. */ }
+    } catch {  }
     retire(record, 'engine-changed');
     return false;
   }
@@ -194,7 +185,6 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
       const { agent } = target;
       const state = projection.stateOf(agent.session);
       const history = agent.session.toolHistory();
-      // A claimed input already committed inbox/turn events and lost eligibility.
       return state.sessionId === agent.id && state.eligible && !agent.session.dshGoRecallHistory
         && agent.status === 'idle' && agent.phase.kind === 'idle' && agent.session.inheritedEventCount === 0
         && agent.inbox.nextTurn.length === 0 && agent.inbox.nextStep.length === 0
@@ -227,9 +217,6 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
         || raw(ctx.get('sessionController')) !== raw(controller)) throw unavailable();
       const agent = resolved.agent;
       const previous = records.get(agent);
-      // A failed preflight has not granted recall access. A later explicit bind
-      // may capture the current route, but a record that entered markBound is
-      // permanently pinned, including when its synchronous append failed.
       const pinned = previous?.bound === true;
       const result = inspect(agent, agent, pinned ? previous : undefined);
       if (!result.supported) { retire(previous, 'engine-changed'); throw unavailable(); }
@@ -239,7 +226,6 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
       }
       return { agent, scope: agent };
     },
-    // The loop retains assembly-object provenance; SystemPrompt uses its public waterfall.
     assemblySection(context) {
       if (closed) throw unavailable();
       return engine.dshGoRecall.section(context);

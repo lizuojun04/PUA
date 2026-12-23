@@ -1,6 +1,3 @@
-// Public OH filesystem adapter. UNCOMPILED_SDK / NOT_RUN_DEVICE.
-// Parent checks prevent static link escapes; like the Android implementation,
-// this is not a sandbox against an unrelated writer replacing parents mid-IO.
 import fs from '@ohos.file.fs';
 import util from '@ohos.util';
 import { BusinessError } from '@ohos.base';
@@ -32,8 +29,6 @@ export class OhosManagedSkillStorage implements ManagedSkillStorage {
     try {
       const file = await fs.open(path, fs.OpenMode.READ_ONLY | fs.OpenMode.DIR);
       try {
-        // File.path canonicalizes the original string; it is used only for
-        // admission equality, never represented as descriptor containment.
         return file.path;
       } finally { await fs.close(file); }
     } catch (error) {
@@ -67,8 +62,6 @@ export class OhosManagedSkillStorage implements ManagedSkillStorage {
 
   private temporary(path: string): string {
     const index = path.lastIndexOf('/');
-    // A leading dot cannot occur in a request path component. This reserved
-    // sibling therefore cannot collide with another supplied bundle file.
     return path.substring(0, index + 1) + '.pua-tmp-' + path.substring(index + 1);
   }
 
@@ -140,8 +133,6 @@ export class OhosManagedSkillStorage implements ManagedSkillStorage {
     let opened = false;
     try {
       requireManagedSkillCurrent(current);
-      // A leftover regular staging entry may be a hard link. Replace its name
-      // before opening, so TRUNC cannot modify a different name for that inode.
       try { await fs.unlink(temporary); }
       catch (error) { if ((error as BusinessError).code !== 13900002) throw error as Error; }
       requireManagedSkillCurrent(current);
@@ -172,8 +163,6 @@ export class OhosManagedSkillStorage implements ManagedSkillStorage {
       finally { await fs.close(parent); }
     } finally {
       if (opened) {
-        // Like Android's delete() in finally, cleanup is best effort; a later
-        // managed attempt can replace its own uncommitted temporary file.
         try { await fs.unlink(temporary); } catch (_) {}
       }
     }

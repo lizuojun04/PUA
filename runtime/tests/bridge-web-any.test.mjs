@@ -1,5 +1,3 @@
-// Execute the production head script in Node VM page realms with controlled
-// API availability and real abort events. These are not WebView/Host tests.
 import assert from 'node:assert/strict';
 import {getEventListeners} from 'node:events';
 import {test} from 'node:test';
@@ -10,7 +8,6 @@ const nativeAny = AbortSignal.any;
 const listeners = signal => getEventListeners(signal, 'abort').length;
 
 function page({native = false, missingPromise = false} = {}) {
-  // Shadow the static method per page without changing the process global.
   class PageAbortSignal extends AbortSignal {}
   Object.defineProperty(PageAbortSignal, 'any', native
     ? {value: nativeAny, configurable: false, writable: false, enumerable: true}
@@ -64,7 +61,6 @@ test('64 successful calls share source listeners and all fresh outputs cancel wh
   for (let completed = 1; completed <= 64; completed++) {
     const signal = Signal.any([mount.signal, caller.signal, mount.signal]);
     outputs.push(signal);
-    // A completed operation does not abort either long-lived source.
     await Promise.resolve();
     signal.throwIfAborted();
     assert.equal(listeners(mount.signal), 1);
@@ -77,7 +73,6 @@ test('64 successful calls share source listeners and all fresh outputs cancel wh
   assert.ok(outputs.every(signal => signal.aborted && signal.reason === reason));
   assert.equal(listeners(mount.signal), 0);
   assert.equal(listeners(caller.signal), 0);
-  // Retaining outputs permits exact listener inspection, not a heap or GC claim.
   t.diagnostic(JSON.stringify({completedAndNativeListeners: counts, afterAbort: [0, 0]}));
 });
 

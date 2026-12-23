@@ -24,7 +24,6 @@ function api() {
 function digest(value) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
-// Recorded through the unchanged public renderer; no private algorithm is used as an oracle.
 const file = (content, displayPath = 'AGENTS.md') => ({absolutePath:'/own/'+displayPath,displayPath,content});
 const cases = [
   {name:'full Unicode and lone units unchanged',files:[file('中文🙂 é \uD800 x \uDC00')],options:{maxBytes:4096}},

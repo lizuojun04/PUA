@@ -1,11 +1,3 @@
-// A plugin's configuration page end to end over the in-memory Host
-// interface: live fields at once, the rest held with the save bar, the
-// reload's progress, a failed reload retried or put back, write-only keys,
-// a plugin's own web page beside its native fields, search, 全部恢复默认,
-// leaving with held edits; and where the page is reached from — the detail
-// sheet (official, market) and 设置 › 引擎参数 › 插件 — with no entry for a
-// plugin that has nothing to set.
-
 import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -163,7 +155,6 @@ void main() {
   testWidgets('a Host that reads forms one at a time: the page reads its own', (tester) async {
     final api = MemoryPluginConfigApi([translatorEntry()], lazy: true)
       ..unavailable['nested'] = ('unsupported', 'nested-include')
-      // A market plugin (configBundles) that is switched off.
       ..unavailable['clock'] = ('inactive', 'not-active');
     await _open(tester, 'translator', api);
     expect(api.calls, contains(('read', 'translator')));

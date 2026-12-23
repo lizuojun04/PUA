@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-// Deseret letters have real case pairs above the BMP. Each letter occupies
-// two UTF-16 units in a title/query, unlike the uncased emoji control.
 const _upper = '\u{10400}\u{10401}\u{10427}';
 const _lower = '\u{10428}\u{10429}\u{1044F}';
 const _changedQueries = [
@@ -69,9 +67,6 @@ void main() {
     expect(sameSearchQuery('a b', 'b a'), isFalse);
   });
 
-  // The Host uses a literal FTS phrase: two occurrences of the same folded
-  // word can find fewer documents than one. Local title terms may deduplicate,
-  // but the controller must ask again when the phrase's multiplicity changes.
   for (final (label, previous, query) in _changedQueries) {
     testWidgets('changing $label requests content again', (tester) async {
       const two = (sessionId: 'two', snippet: 'two word occurrences');

@@ -19,19 +19,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * [UserGate] without the accessibility overlay: a heads-up notification with
- * 允许一次 / 拒绝 / 停止 (120 s → timeout), and for `handoff` 继续 / 停止.
- *
- * The buttons fire broadcasts to a receiver registered for this one question, under an action
- * name that carries a fresh random nonce. Shared presentations also bind that nonce to the
- * current request, task lifetime and deadline. Native confirm/handoff wait on their bridge
- * worker; engine requests stay asynchronous. Taps inside SystemUI remain refused by
- * [SafetyRules]. The shared coordinator owns cancellation and presentation cleanup.
- */
 class NotificationGate(
     private val app: Context,
-    /** The one-line status ("DSH 正在操作 · …"); the app shows it on the engine's notification. */
     private val onStatus: (String?, (() -> Unit) -> Boolean) -> Unit,
 ) : UserGate, PhonePromptPresenter {
     private val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -54,8 +43,6 @@ class NotificationGate(
     override fun confirm(request: ConfirmRequest): Decision {
         PhoneRegistry.promptGate?.let { return it.confirm(request) }
         if (!available()) return Decision.UNAVAILABLE
-        // A heads-up fits three answers: 允许一次 / 本轮允许 / 取消. A visual scope only ever
-        // authorizes one step, so it gets the two-answer form instead of a 本轮 grant.
         val round = request.allowRound && request.visualScope == null
         val buttons = buildList {
             if (request.appPackages.isEmpty()) add(AppStrings.get(app, R.string.overlay_allow_once) to "allow")
@@ -87,7 +74,6 @@ class NotificationGate(
         val limit = timeoutMs.coerceIn(10_000, 600_000)
         val deadline = System.currentTimeMillis() + limit
         val title = cause?.let { PhonePromptUi.handoffCause(app, it) } ?: AppStrings.get(app, R.string.overlay_handoff_phone)
-        // Re-post if the person swipes it away: the buttons are the only way to answer.
         repeat(3) {
             val left = deadline - System.currentTimeMillis()
             if (left <= 0) return HandoffResult.TIMEOUT
@@ -106,7 +92,6 @@ class NotificationGate(
 
     override fun status(text: String?, ifCurrent: (() -> Unit) -> Boolean) = onStatus(text, ifCurrent)
 
-    /** Announce an overlay/app prompt without duplicating its buttons or exposing request text. */
     fun showWaiting(p: PromptPresentation) = p.showNotice {
         if (!available()) return@showNotice null
         val id = ids.incrementAndGet()
@@ -120,7 +105,6 @@ class NotificationGate(
         }.getOrNull()
     }
 
-    /** Non-blocking presentation for the shared arbiter. Open uses an Activity PendingIntent. */
     override fun showPrompt(presentation: PromptPresentation): (() -> Unit)? {
         val p = presentation
         if (!p.live || !available()) return null
@@ -173,7 +157,6 @@ class NotificationGate(
         } catch (_: Exception) { close(); null }
     }
 
-    /** A distinct result notification, independent of ordinary chat notification preferences. */
     fun notifyFinished(taskId: Long, sessionId: String?, host: String?): Boolean =
         notifyResult(taskId, sessionId, host, null)
 
@@ -188,7 +171,6 @@ class NotificationGate(
         if (!channelAvailable(channel, NotificationManager.IMPORTANCE_MIN)) return false
         val intent = if (sessionId != null) EntryActivity.openChat(app, sessionId, host, draftId) else EntryActivity.openApp(app)
         val key = (if (display == null) "" else "skill-") + resultTag(taskId, sessionId, host)
-        // A replacement draft may have the same task and notification tag. Its tap has a new identity.
         intent.data = Uri.fromParts("dsh-phone-result", key, draftId)
         val pi = PendingIntent.getActivity(app, RESULT_ID, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -203,7 +185,6 @@ class NotificationGate(
     private fun builder(channel: String): Notification.Builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(app, channel)
         else @Suppress("DEPRECATION") Notification.Builder(app).setPriority(Notification.PRIORITY_HIGH)
 
-    /** Posts the question and blocks for a button; null on timeout. */
     private fun ask(
         title: String,
         text: String,
@@ -263,7 +244,7 @@ class NotificationGate(
                 b.addAction(Notification.Action.Builder(null, PhoneNotificationMarker.label(label), pending(choice, i)).build())
             }
             nm.notify(TAG, id, b.build())
-            latch.await(timeoutMs, TimeUnit.MILLISECONDS) // InterruptedException = stop: propagate
+            latch.await(timeoutMs, TimeUnit.MILLISECONDS)
             return answer.get()
         } finally {
             runCatching { app.unregisterReceiver(receiver) }
@@ -286,7 +267,6 @@ class NotificationGate(
         const val CHANNEL_CONFIRM = "dsh-phone-confirm"
         const val CHANNEL_RESULT = "dsh-phone-result"
         private const val RESULT_TAG = "dsh-phone-result"
-        // Keep the full Long identity: truncating to a notification Int id can collide.
         internal fun resultTag(taskId: Long, sessionId: String?, host: String?): String =
             "$RESULT_TAG:$taskId:${sessionId?.length ?: -1}:${sessionId.orEmpty()}:${host?.length ?: -1}:${host.orEmpty()}"
         private const val RESULT_ID = 4300

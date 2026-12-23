@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Runs the route-guard regression test against a DSH npm prefix on the build host, without
-# assembling a rootfs: boots `dsh web` from <dsh-prefix> with a throwaway HOME/DSH_HOME, the
-# route-probe test plugin and (unless --no-bridge) runtime/bridge/pua-bridge, then runs
-# runtime/tests/route-guard.mjs. Never touches ~/.dsh.
-#
-#   runtime/tests/run-guard-tests.sh <dsh-prefix> [--port N] [--no-bridge] [--guard native|patched|bridge|none]
-#                                    [--expect-unguarded]
-#
-# <dsh-prefix> is an `npm --prefix` tree such as runtime/.work/x86_64/dsh-prefix after
-# `rtbuild.py patch-dsh` (build-runtime.sh patches it in place).
 set -euo pipefail
 HERE="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUNTIME="$(dirname "$HERE")"
@@ -26,7 +16,6 @@ done
 NODE_VERSION="${NODE_VERSION:-$(sed -nE 's/^NODE_VERSION="\$\{NODE_VERSION:-(.+)\}"$/\1/p' "$RUNTIME/build-runtime.sh")}"
 NODE="$RUNTIME/.cache/host-node/node-v$NODE_VERSION-linux-x64/bin/node"
 [[ -x "$NODE" ]] || NODE="$(command -v node)"
-# Several CI runners can share one machine: take a free port unless one was given.
 [[ -n "$PORT" ]] || PORT="$("$NODE" -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/dsh-guard-test.XXXXXX")"
 DSH_PID=""
@@ -41,7 +30,7 @@ printf -- '- insert:\n    - id: dsh-app-route-probe\n      name: %s\n' "$HERE/ro
 PATCHES=(--patch "$TMP/probe.patch.yml")
 if [[ "$BRIDGE" == 1 ]]; then
   printf -- '- insert:\n    - id: pua-bridge\n      name: %s\n' "$RUNTIME/bridge/pua-bridge/lib/index.js" > "$TMP/bridge.patch.yml"
-  if [[ " ${EXTRA[*]} " == *" --guard none "* ]]; then   # bridge without its fallback guard
+  if [[ " ${EXTRA[*]} " == *" --guard none "* ]]; then
     printf '      config:\n        guardRoutes: false\n' >> "$TMP/bridge.patch.yml"
   fi
   PATCHES+=(--patch "$TMP/bridge.patch.yml")

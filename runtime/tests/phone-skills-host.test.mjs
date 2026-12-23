@@ -1,5 +1,3 @@
-// Real pinned AgentLoop, skill registry/tool, request projection, and auxiliary LlmRuntime.
-// Native persistence/physical actions are the explicit RPC boundary of this test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
@@ -59,12 +57,10 @@ async function fixture(t, { script = [], skills = [item()], nativeFailure, restr
     if (message.type === 'warn') warnings.push(message.args.map(String).join(' '));
   } }));
   if (omitCaller) ctx.on('tools/pre-execute', (exec, next) => {
-    // Only the legacy metadata boundary is simulated; AgentLoop and tool execution stay real.
     if (exec.name.startsWith('mcp__phone__')) delete exec.phoneCaller;
     return next();
   });
   if (replacePreStepSignal) ctx.on('agent/pre-step', (event, next) => {
-    // Only observer metadata changes; the loop keeps its own signal for requests and tools.
     event.signal = AbortSignal.any([event.signal]);
     return next();
   });
@@ -320,7 +316,6 @@ for (const source of ['tool', 'slash']) {
     assert.deepEqual(visible(await nextTurn()), original);
     assert.deepEqual(f.actions, [1, 2]);
 
-    // Use the real Session replacement boundary, not a mutation of frozen request options.
     const replaceContent = content => {
       const data = source === 'tool'
         ? { ...current.data, message: { ...current.data.message, content } }
@@ -337,7 +332,6 @@ for (const source of ['tool', 'slash']) {
     assert.deepEqual(visible(await nextTurn()), original);
     assert.deepEqual(f.actions, [1, 2, 2, 3]);
 
-    // Remove the paired skill call as well as its result so the remaining tool history is valid.
     const start = source === 'tool' ? f.events.find(event => event.type === 'assistant/message' &&
       event.data.message.content.some(block => block.type === 'tool-call' && block.id === call.id)) : current;
     assert(start);
@@ -395,7 +389,6 @@ test('slash witnesses keep distinct approved versions until their messages leave
   assert(originalMessage);
   assert.deepEqual(f.actions, [1]);
 
-  // Native snapshots model a normal edit, then a restore of the same approved body.
   skills[0] = revised;
   const second = await nextTurn('/phone-search');
   const revisedMessage = second.messages.find(message => message.source?.kind === 'skill-invocation' &&
@@ -490,7 +483,6 @@ test('native refusal of a retained witness preserves the later action and disabl
     [tool('mcp__phone__tap')], [{ type: 'text', text: 'Finished.' }],
     [tool('mcp__phone__tap')], [{ type: 'text', text: 'Finished again.' }],
   ], nativeFinish: {}, nativeRead() {
-    // Current-version/suspension checks stay native; exercise their existing refusal boundary here.
     return ++reads === 1 ? {} : { error: 'changed' };
   } });
   await f.send('/phone-search');
@@ -541,7 +533,6 @@ test('a slash get that observes suspension preserves the other skill in the same
       return snapshot;
     }
     if (name === 'phone-contacts' && reenableDuringContactsGet) {
-      // Release an older suspended reply after the newer active get from this same step.
       const entered = Promise.withResolvers(), release = Promise.withResolvers();
       holdBrowserReply = { entered, release };
       const late = f.ctx.skills.get('phone-browser', { scope: f.agent });
@@ -646,13 +637,11 @@ test('known invalid historical witnesses do not block a freshly read skill from 
     ], nativeFinish: {}, nativeGet({ name }) {
       const index = skills.findIndex(skill => skill.name === name);
       if (name === 'phone-contacts') {
-        // The slash get follows this step's catalog. Its newer definition must remain eligible.
         skills[index] = { ...skills[index], readFingerprint: 'c'.repeat(64),
           body: skills[index].body.replace('Search and verify.', 'Find the contact and verify.') };
       }
       return skills[index];
     }, nativeRead({ reads }) {
-      // Model the existing atomic native refusal boundary, not native usage accounting.
       const changed = reads.some(read => {
         const current = skills.find(skill => skill.name === read.name);
         return !current || current.state === 'suspended' || current.readFingerprint !== read.fingerprint;
@@ -888,8 +877,6 @@ test('a rejected offer releases its known ticket without resubmitting the propos
     const f = await fixture(t, { script: [[tool('mcp__phone__tap')], [{ type: 'text', text: finalAnswer }]],
       nativeOffer: params => {
         assert.equal(params.ticket, 'ticket');
-        // Native persistence is this test's RPC boundary. Both delivery outcomes reject
-        // the same host request; the original proposal must never be submitted again.
         if (params.response !== null) {
           assert.equal(params.response, 'SKIP');
           if (consumedBeforeFailure) ticketAvailable = false;

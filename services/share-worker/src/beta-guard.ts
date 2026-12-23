@@ -1,15 +1,3 @@
-// Wrong access keys, counted per client.
-//
-// One Durable Object per client (named by a hash of its IP, never the IP):
-// a single-threaded, strongly consistent counter. The Rate Limiting bindings
-// are approximate per location and let 15 wrong keys in a row through in
-// production; KV caches reads for up to a minute, so a counter there never
-// gets past 1. This doesn't have either problem.
-//
-// A client gets FAIL_LIMIT wrong keys; each restarts a BLOCK_SECONDS window.
-// The next wrong key blocks it for BLOCK_SECONDS. An alarm clears the object
-// once both have run out, so nothing is kept for long.
-
 import type { Env } from './env';
 
 export const FAIL_LIMIT = 5;
@@ -17,9 +5,7 @@ export const BLOCK_SECONDS = 10 * 60;
 
 interface Counter {
   count: number;
-  /** ms; the count resets after this. */
   resetAt: number;
-  /** ms; 0 = not blocked. */
   blockedUntil: number;
 }
 
@@ -28,14 +14,12 @@ export interface GuardAnswer {
   blocked: boolean;
 }
 
-/** The Durable Object (bound as BETA_GUARD). POST /check, POST /fail. */
 export class BetaGuard {
   constructor(
     private readonly state: DurableObjectState,
     _env?: unknown,
   ) {}
 
-  /** For tests. */
   now = () => Date.now();
 
   async fetch(request: Request): Promise<Response> {
@@ -71,7 +55,6 @@ async function clientName(ip: string): Promise<string> {
   return [...new Uint8Array(digest).slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Asks the client's guard; null when there's no binding or it failed (fail open). */
 export async function guard(env: Env, ip: string, action: 'check' | 'fail'): Promise<GuardAnswer | null> {
   const ns = env.BETA_GUARD;
   if (!ns) return null;

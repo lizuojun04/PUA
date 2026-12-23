@@ -1,15 +1,3 @@
-// A conversation view's island (island.js `then.view`, CR-7881a22), run
-// against a model of DSH Web's conversation page under node
-// (test/plugins/islands/support/island_page_harness.mjs). View tabs carry
-// no ids, so a name only picks the control to press; the view counts as
-// open when the client's own record of the conversation's view
-// (`dsh.conversation.<id>` `view`) is the cell asked for and the slot draws
-// it. A longer name that starts with this one is not this one; two views
-// under one name, another view by this name already on screen, or a pick
-// the client never recorded: the island says `empty` and the app falls back
-// to 在网页版打开, never `ready` over another view. Needs `node` on PATH;
-// skipped without it.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -49,7 +37,6 @@ void main() {
   List<Object?> messages(Map<String, Object?> out) => out['messages']! as List<Object?>;
   Map<String, Object?> stored(Map<String, Object?> out) => out['stored']! as Map<String, Object?>;
 
-  /// `ready` for the cell asked for, with the slot drawing it.
   void opened(Map<String, Object?> out) {
     expect(messages(out), [
       {'t': 'ready', 'slot': 'conversation.view', 'cell': 'gallery-target', 'release': null, 'found': 1, 'load': 1},
@@ -57,8 +44,6 @@ void main() {
     expect(out['shown'], 'gallery-target');
   }
 
-  /// No `ready`: one `empty` (the slot is there, the view isn't), which
-  /// falls back to DSH Web.
   void fellBack(Map<String, Object?> out) {
     expect(messages(out), [
       {'t': 'empty', 'slot': 'conversation.view', 'code': 'empty', 'detail': 'navigation', 'load': 1},

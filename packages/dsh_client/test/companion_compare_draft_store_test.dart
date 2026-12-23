@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 MemoryRow _copy(MemoryRow value) => jsonDecode(jsonEncode(value)) as MemoryRow;
 
-// These SQLite cases use synthetic Host envelopes. The exact difference ranges
-// come from the actual pure comparator, not an imitation of its algorithm.
 void main() {
   final fixture =
       jsonDecode(File('test/fixtures/companion_compare_draft/comparator-output.json').readAsStringSync()) as MemoryRow;

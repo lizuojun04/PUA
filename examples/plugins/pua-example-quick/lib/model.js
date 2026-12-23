@@ -1,12 +1,3 @@
-// One short, tool-free model call with the default model the person picked in
-// DSH (the one new chats start with). Used by 「译成英文」 through a deferred
-// result: the tap answers at once, the translation lands up to 60 s later.
-//
-// Services (both from DSH, looked up per call so a model change applies at once):
-//   ctx.agentDefaultModel.currentSelection() → { provider, model, reasoningEffort? }
-//   ctx.llm.prepareCall({ provider, model, reasoningEffort?, maxTokens }, signal) → { config, stream(options) }
-
-/** The model route, or undefined when this host has no LLM service. */
 export function defaultModel(ctx) {
   try {
     const selection = ctx.get('agentDefaultModel')?.currentSelection?.()
@@ -19,11 +10,6 @@ export function defaultModel(ctx) {
   }
 }
 
-/**
- * Ask the model once: `system` + one user message, no history, no tools.
- * Resolves with the reply text; rejects on a provider error or when `signal`
- * aborts (the bridge aborts it when the person cancels or time runs out).
- */
 export async function complete(route, system, text, signal) {
   const prepared = await route.llm.prepareCall({
     provider: route.provider, model: route.model, maxTokens: 2048,

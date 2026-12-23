@@ -20,17 +20,17 @@ class TargetFramePatternTest {
 
     @Test fun wireIndependentKnownBitsIncludeHeaderUuidAndPhase() {
         fun bit(index: Int) = TargetFramePattern.colorAt(run, 4, index % 20, index / 20)
-        assertEquals(TargetFramePattern.LIGHT, bit(0)) // 0xd3 begins 11010011.
+        assertEquals(TargetFramePattern.LIGHT, bit(0))
         assertEquals(TargetFramePattern.LIGHT, bit(1))
         assertEquals(TargetFramePattern.DARK, bit(2))
-        assertEquals(TargetFramePattern.DARK, bit(24)) // UUID starts hex 1 = 0001.
+        assertEquals(TargetFramePattern.DARK, bit(24))
         assertEquals(TargetFramePattern.LIGHT, bit(27))
-        assertEquals(TargetFramePattern.LIGHT, bit(56)) // UUID nibble 8 = 9, after first hyphen.
-        assertEquals(TargetFramePattern.LIGHT, bit(72)) // UUID nibble 12 = d.
-        assertEquals(TargetFramePattern.DARK, bit(88)) // UUID nibble 16 = 1.
-        assertEquals(TargetFramePattern.DARK, bit(104)) // UUID nibble 20 = 5.
-        assertEquals(TargetFramePattern.DARK, bit(151)) // Last UUID nibble 0.
-        assertEquals(TargetFramePattern.LIGHT, bit(157)) // Phase 4 = 00000100.
+        assertEquals(TargetFramePattern.LIGHT, bit(56))
+        assertEquals(TargetFramePattern.LIGHT, bit(72))
+        assertEquals(TargetFramePattern.DARK, bit(88))
+        assertEquals(TargetFramePattern.DARK, bit(104))
+        assertEquals(TargetFramePattern.DARK, bit(151))
+        assertEquals(TargetFramePattern.LIGHT, bit(157))
         assertEquals(TargetFramePattern.DARK, bit(159))
     }
 
@@ -69,7 +69,7 @@ class TargetFramePatternTest {
         val pixels = rendered(run, 1)
         assertFalse(TargetFramePattern.matches(run, 1, 320, 128) { x, y -> pixels[y * 320 + 319 - x] })
         assertFalse(TargetFramePattern.matches(run, 1, 320, 128) { x, y -> pixels[(127 - y) * 320 + x] })
-        pixels[8 * 320 + 8] = TargetFramePattern.DARK // Corrupt fixed top-left format bit.
+        pixels[8 * 320 + 8] = TargetFramePattern.DARK
         assertFalse(matches(pixels))
     }
 

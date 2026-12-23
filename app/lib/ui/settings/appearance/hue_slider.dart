@@ -1,19 +1,14 @@
-// The hue track of the custom accent, shared with the Theme Studio's colour pickers.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../theme/theme.dart';
 
-/// The hue wheel and the hue track: guarded colours every 15°, per brightness.
 List<Color> hueWheelColors(Brightness brightness) => _wheels[brightness] ??= [
   for (var h = 0; h <= 360; h += 15) AppAccent.guardedSeed(AppAccent.hueColor(h % 360.0), brightness),
 ];
 
 final _wheels = <Brightness, List<Color>>{};
 
-/// 色相条:一条守卫后的色相渐变,一颗圆钮(里面是当前色)。拖动时圆钮
-/// 跟手,主题每 ~100ms 跟一次,松手落定。
 class HueSlider extends StatefulWidget {
   const HueSlider({super.key, required this.hue, required this.brightness, required this.onChanged});
 

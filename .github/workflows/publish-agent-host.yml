@@ -1,9 +1,3 @@
-# Publishes runtime/agent-host to npm at its package.json version, on an
-# agent-host-v<version> tag or by hand from main:
-#
-#   gh workflow run publish-agent-host.yml --ref main
-#
-# NPM_TOKEN must allow publishing with provenance without a second factor.
 name: Publish agent host
 
 on:

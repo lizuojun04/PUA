@@ -1,5 +1,3 @@
-// ACP admits one prompt at a time. The local DSH profile can also deliver
-// text to the running agent's own inbox without cancelling its tools.
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer, createConnection } from 'node:net';
 import { join } from 'node:path';
@@ -21,7 +19,6 @@ export function apply(ctx, { dir }) {
       socket.setEncoding('utf8').on('data', part => { text += part; });
       socket.on('end', () => {
         if (text === '?') {
-          // DSH implements session/resume without ACP's session/load replay.
           const events = [];
           for (const event of agent.session.snapshotEvents()) {
             const row = sessionEvent(event);
@@ -39,7 +36,6 @@ export function apply(ctx, { dir }) {
         }
       });
     });
-    // A crashed CLI may leave its socket in this Hub's private directory.
     try { unlinkSync(path); } catch (error) { if (error.code !== 'ENOENT') throw error; }
     servers.set(agent, server);
     server.listen(path).unref();
@@ -58,8 +54,6 @@ export const steerDsh = (dir, id, text) => request(dir, id, '+' + text);
 
 export async function dshReplay(dir, id) {
   const events = JSON.parse(await request(dir, id, '?'));
-  // ACP numbers a resumed run from one. Keep its new rows distinct from
-  // restored native turns, including when the session is attached again.
   let turn = 0, seq = 0;
   for (const e of events) {
     if (e.turn > turn) turn = e.turn;

@@ -1,6 +1,3 @@
-// Actual fixed runner, Domain/JSON/FS and locked LlmRuntime/DeepSeek request path.
-// Agent ownership/framework services and a synthetic loopback SSE peer are supplied.
-// This is SOURCE_HTTP_IO, not a full engine boot or a model-semantic evaluation.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createServer} from 'node:http';

@@ -1,5 +1,3 @@
-/// Opt-in stock HTTP read-only list reads. Each worker owns its HTTP client,
-/// including redirect hops and gzip decoding; it never closes shared RPC IO.
 library;
 
 import 'dart:async';
@@ -21,12 +19,9 @@ import 'providers_api.dart';
 import 'rpc.dart';
 import 'rpc_envelope.dart';
 
-/// Fixed read-only operations. The tag, not an arbitrary decoder closure,
-/// crosses the isolate boundary; each branch constructs the existing DTOs.
 enum BackgroundListKind {
   sessions('session/list'),
   models('models/catalog'),
-  legacyModels('session/modelCatalog'),
   providers('llm/listProviders'),
   configurableProviders('llm/listConfigurableProviders'),
   providerSettings('settings/describe'),
@@ -40,8 +35,6 @@ enum BackgroundListKind {
   final String endpoint;
 }
 
-/// Immutable request snapshot; no HttpClient, tracer or closure crosses into
-/// the worker. Not exported by the package's public entrypoint.
 final class BackgroundListRequest {
   const BackgroundListRequest({
     required this.uri,
@@ -64,11 +57,7 @@ final class BackgroundListRequest {
   final Duration requestTimeout;
 }
 
-/// A connection's non-reusable ownership scope. Retiring it settles callers
-/// immediately; active slots remain reserved until matching worker exits.
 final class BackgroundListReads {
-  /// Reads go through the calling isolate's shared [BackgroundReadScheduler]
-  /// unless a test hands in its own.
   BackgroundListReads({BackgroundReadScheduler? scheduler}) : _queue = scheduler ?? _scheduler;
 
   final BackgroundReadScheduler _queue;
@@ -89,40 +78,21 @@ final class BackgroundListReads {
   }
 }
 
-// These are opt-in client resource policies, not engine protocol limits or
-// process-wide/RSS bounds. Statics are shared only in this calling isolate.
 const _maxActive = 2;
-// Four concurrent App lists can fan out to three provider metadata reads
-// before their completed worker's onExit releases the physical slot. Keep a
-// bounded reserve for that measured startup chain instead of dropping metadata.
 const _maxPending = 8;
-// Waiting for the one parse slot, and parsing in it. Waiting for an active
-// slot gets the request's own timeout, as the HTTP read does: on a slow cold
-// start (proot, ~5 s a read) two slots take well over ten seconds to reach
-// the last of a full queue.
 const _stageTimeout = Duration(seconds: 10);
-// A long-used host's list (hundreds of sessions with their context headers)
-// passes 10 MiB; this only stops a runaway response.
 const _maxBodyBytes = 64 * 1024 * 1024;
 const _maxRows = 100000;
 const _maxNodes = 500000;
 const _maxDepth = 64;
 final _scheduler = BackgroundReadScheduler();
 
-/// One running worker, as the scheduler drives it.
 abstract interface class BackgroundReadWorker {
-  /// Grants the one parse slot: the worker may decode its body now.
   void parse();
 
-  /// Stops the worker. It still reports [BackgroundReadEvents.exited], and
-  /// keeps its slot until then.
   void kill();
 }
 
-/// What one worker reports, in order: [bodyReady] once its body is read,
-/// then [result] or [failure], and [exited] last — only that frees its
-/// slot. [crashed] is an uncaught error on the way; [spawnFailed] means no
-/// worker ever ran.
 final class BackgroundReadEvents {
   BackgroundReadEvents._(this._scheduler, this._job);
 
@@ -137,7 +107,6 @@ final class BackgroundReadEvents {
   void exited() => _scheduler._exited(_job);
 }
 
-/// Starts the worker for [request], which reports through [events].
 typedef BackgroundWorkerSpawn =
     BackgroundReadWorker Function(BackgroundListRequest request, BackgroundReadEvents events);
 
@@ -156,10 +125,6 @@ final class _ReadJob {
   }
 }
 
-/// Admission and stage timeouts of the list reads: at most [_maxActive]
-/// workers and [_maxPending] waiting (beyond that a read fails at once), one
-/// body parsed at a time. Every reader in an isolate shares one; a test may
-/// drive its own over a fake [spawn].
 final class BackgroundReadScheduler {
   BackgroundReadScheduler({BackgroundWorkerSpawn spawn = _IsolateWorker.new}) : _spawn = spawn;
 
@@ -212,8 +177,6 @@ final class BackgroundReadScheduler {
     if (!job.retired && !job.owner._closed && !job.result.isCompleted) {
       job.result.complete(value);
     }
-    // Isolate.exit sends the result, followed by exit notification on the
-    // same port. The result alone never releases active/parse ownership.
   }
 
   void _failure(_ReadJob job, Object error, StackTrace stack) {
@@ -224,7 +187,6 @@ final class BackgroundReadScheduler {
 
   void _crashed(_ReadJob job, Object? error) {
     if (job.exited) return;
-    // Uncaught VM/user worker error; still wait for onExit to free slots.
     _retire(job, DshTransportException('${job.request.kind.endpoint}: worker failed', error.toString()));
   }
 
@@ -233,7 +195,6 @@ final class BackgroundReadScheduler {
       DshTransportException('${job.request.kind.endpoint}: cannot start background worker', error.toString()),
       stack,
     );
-    // A real spawn failure proves no worker user code owns this slot.
     _finish(job);
   }
 
@@ -270,8 +231,6 @@ final class BackgroundReadScheduler {
     }
     _ready.remove(job);
     job.worker?.kill();
-    // kill is a request, not exit evidence. Keep both physical slots until
-    // _finish receives this job's exit, including the late-handle case.
   }
 
   void _finish(_ReadJob job) {
@@ -288,13 +247,9 @@ final class BackgroundReadScheduler {
   }
 }
 
-/// The real worker: an isolate that owns the read's whole HTTP chain and
-/// decode, reporting over one port.
 final class _IsolateWorker implements BackgroundReadWorker {
   _IsolateWorker(BackgroundListRequest request, this._events) {
     _port.listen(_message);
-    // onExit/onError are installed before user code starts. A late spawn
-    // handle belongs only to this job and is killed if already retired.
     Future.sync(
       () => Isolate.spawn<_WorkerInput>(
         _sessionReadWorker,
@@ -430,8 +385,6 @@ Future<void> _sessionReadWorker(_WorkerInput input) async {
       }
       bytes.add(chunk);
     }
-    // No text/JSON/DTO work until this caller isolate grants the one parse
-    // slot. Network/gzip work remains isolated even while another job parses.
     input.reply.send(const _BodyReady());
     await command.first;
     final data = bytes.takeBytes();
@@ -464,8 +417,6 @@ Future<void> _sessionReadWorker(_WorkerInput input) async {
     };
     outcome = _WorkerResult(_readListValue(request.kind, value));
   } catch (error, stack) {
-    // Socket/TLS errors may carry native objects. Preserve their typed
-    // transport failure without sending a native resource to the caller.
     final safe = switch (error) {
       SocketException() => DshTransportException('POST ${request.uri.path} failed: ${error.message}', error.toString()),
       HttpException() => DshTransportException('POST ${request.uri.path} failed: ${error.message}', error.toString()),
@@ -514,8 +465,6 @@ void _checkStructure(Object? root, String endpoint) {
 }
 
 Object? _readListValue(BackgroundListKind kind, Object? value) {
-  // Preserve the original forgiving DTO readers. The resource policy rejects
-  // oversized collections, but never drops valid rows to manufacture success.
   void rows(int length) {
     if (length > _maxRows) throw DshProtocolException('${kind.endpoint}: row budget exceeded');
   }
@@ -527,7 +476,6 @@ Object? _readListValue(BackgroundListKind kind, Object? value) {
       rows(items.length);
       return items.map(SessionSummary.fromJson).toList(growable: false);
     case BackgroundListKind.models:
-    case BackgroundListKind.legacyModels:
       final groups = asListOrEmpty(map['groups']);
       rows(groups.length);
       var count = 0;

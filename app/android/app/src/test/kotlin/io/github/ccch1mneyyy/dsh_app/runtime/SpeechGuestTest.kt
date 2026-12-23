@@ -19,7 +19,6 @@ class SpeechGuestTest {
     }
 
     @Test fun chainsAfterTheOtherOverlays() {
-        // Message search and the auth bridge come first (DshProcess order); this one is appended after the web patch.
         val searched = SessionSearchGuest.launchArg(launch)!!
         val both = SpeechGuest.launchArg(searched)!!
         assertTrue(both.contains("--patch /opt/dsh-app/search.patch.yml"))
@@ -35,7 +34,6 @@ class SpeechGuestTest {
     @Test fun overlayTargetsTheRecognizerAndKeepsItsDataRoot() {
         val yaml = SpeechGuest.PATCH_YAML
         assertTrue(yaml.contains("- id: speech-to-text-sensevoice\n  config:\n"))
-        // A patch row replaces the whole config: the bundle's dataRoot must be repeated.
         assertTrue(yaml.contains("    dataRoot: !!js dshHomePath('speech-to-text', 'sensevoice')\n"))
         assertTrue(yaml.contains("    idleTimeoutMs: 90000\n"))
         assertTrue(yaml.contains("    threads: 2\n"))

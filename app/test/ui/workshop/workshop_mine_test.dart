@@ -34,7 +34,6 @@ Future<void> _openDetail(WidgetTester tester) async {
   expect(find.text(zh.workshopMineDetailTitle), findsOneWidget);
 }
 
-/// Opens the reason field, types [reason] and presses 继续.
 Future<void> _askWithdraw(WidgetTester tester, String reason) async {
   await tester.tap(find.text(zh.workshopMineWithdraw));
   await settle(tester);
@@ -55,7 +54,6 @@ void main() {
     expect(world.client.pages, isEmpty);
     expectNoCodes(tester);
 
-    // 登录走 GitHub 的设备码弹层。
     await tester.tap(find.text(zh.workshopSignInTitle));
     await settle(tester);
     expect(world.accountController.signInStarts, 1);
@@ -79,7 +77,6 @@ void main() {
     expect(find.text('github.com'), findsOneWidget);
     expect(world.preferences.writes, 0);
 
-    // 「暂不」什么都不记。
     await tester.tap(find.text(zh.workshopDisclosureDecline));
     await settle(tester);
     expect(world.preferences.writes, 0);
@@ -144,7 +141,6 @@ void main() {
     expect(find.text('${zh.workshopKindPet} · 1.0.0'), findsNWidgets(3));
     final chips = tester.widgetList<StatusChip>(find.byType(StatusChip)).map((chip) => chip.label).toList();
     expect(chips, [zh.workshopMineStatusPending, zh.workshopMineStatusRejected, zh.workshopMineStatusWithdrawn]);
-    // 一个投稿入口，没有第二个实心按钮。
     expect(find.text(zh.workshopMinePublish), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.text(zh.workshopKindAll), findsOneWidget);
@@ -158,7 +154,6 @@ void main() {
     await _open(tester, world);
 
     expect(find.text(zh.workshopMineEmptyTitle), findsOneWidget);
-    // 空状态自己带投稿，顶上不再放一个。
     expect(find.text(zh.workshopMinePublish), findsOneWidget);
     expect(find.text(zh.workshopKindAll), findsNothing);
     expect(world.client.pages, hasLength(1));
@@ -235,7 +230,6 @@ void main() {
     expect(find.byType(WorkshopSubmissionRow), findsOneWidget);
     await tester.tap(find.text(zh.workshopMineLoadMore));
     await tester.pump();
-    // 下一页在路上：按钮让位给一个小环，筛选不被接纳。
     expect(find.text(zh.workshopMineLoadMore), findsNothing);
     await tester.tap(find.text(zh.workshopMineStatusRejected));
     await tester.pump();
@@ -374,7 +368,6 @@ void main() {
       expect(world.client.details, [personalFirstId]);
       expect(world.client.pages, hasLength(1));
       expect(find.text(zh.workshopMineAboutApproved), findsOneWidget);
-      // 详情里的状态和它后面列表里那一行。
       expect(find.widgetWithText(StatusChip, zh.workshopMineStatusApproved), findsNWidgets(2));
     });
 
@@ -400,7 +393,6 @@ void main() {
       await _open(tester, world);
       await _openDetail(tester);
 
-      // 没写原因：字段下面一句话，不弹确认。
       await _askWithdraw(tester, '');
       expect(find.text(zh.workshopMineReasonEmpty), findsOneWidget);
       expect(find.text(zh.workshopMineWithdrawConfirmTitle), findsNothing);
@@ -446,7 +438,6 @@ void main() {
       expect(find.text(zh.workshopMineWithdrawDone), findsNothing);
       expectNoCodes(tester);
 
-      // 服务端不收这段原因：错在字段下面。
       world.client.withdrawSubmission = (id, reason) async => throw const WorkshopException('workshop_bad_reason');
       await tester.tap(find.text(zh.commonContinue));
       await settle(tester);
@@ -471,7 +462,6 @@ void main() {
 
       expect(find.text(zh.workshopMineWithdrawUnknown), findsOneWidget);
       expect(find.text(zh.workshopMineWithdrawQuery), findsOneWidget);
-      // 没有第二次盲撤的入口，也没有把它说成已撤回。
       expect(find.text(zh.workshopMineWithdraw), findsNothing);
       expect(find.text(zh.commonContinue), findsNothing);
       expect(find.text(zh.workshopMineWithdrawDone), findsNothing);
@@ -479,14 +469,12 @@ void main() {
       expect(world.client.withdrawals, hasLength(1));
       expectNoCodes(tester);
 
-      // 查询本身失败：还是未知，还是只能查询。
       world.client.readSubmission = (id) async => throw const WorkshopException('workshop_network');
       await tester.tap(find.text(zh.workshopMineWithdrawQuery));
       await settle(tester);
       expect(find.text(zh.workshopMineWithdrawQuery), findsOneWidget);
       expect(find.text(zh.workshopMineWithdraw), findsNothing);
 
-      // 查到它还在：这时再撤回不是盲撤。
       world.client.readSubmission = (id) async => personalRow(id: id);
       await tester.tap(find.text(zh.workshopMineWithdrawQuery));
       await settle(tester);
@@ -641,7 +629,6 @@ void main() {
 
       final world = WorkshopPageWorld()
         ..client.readPage = (cursor, status) async => WorkshopSubmissionPage([
-          // Two approved versions of pet/cat should count as 1 unique work without double-counting stats.
           approvedRow(
             sid: personalFirstId,
             kind: 'pet',
@@ -687,7 +674,6 @@ void main() {
       );
       await settle(tester);
 
-      // Creator stats card renders deduplicated totals: 2 works, 120 downloads, 23 likes.
       expect(find.byKey(const ValueKey('workshop-creator-stats-card')), findsOneWidget);
       expect(find.text(zh.workshopMineCreatorStats), findsOneWidget);
       expect(find.text('2'), findsOneWidget);

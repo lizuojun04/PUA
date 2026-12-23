@@ -15,7 +15,6 @@ class FocusInputObservationTest {
         val names = mapOf(4 to searchId, 5 to messageId)
         state.start(token, search, 0, 0)
         assertEquals(search, state.editorFor(editor.packageName, searchId, 7) { _, id -> names[id] })
-        // The node changed before the new startInput callback: old SEARCH cannot authorize it.
         assertNull(state.editorFor(editor.packageName, messageId, 7) { _, id -> names[id] })
         assertNull(state.editorFor("another.editor", searchId, 7) { _, id -> names[id] })
         state.start(token, editor.copy(fieldId = 5, imeOptions = 4), 0, 0)

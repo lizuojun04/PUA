@@ -1,4 +1,3 @@
-// Actual fixed attachment/preload/NAPI/scanner/ladder; existing explicit host SDK pixels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile, rm } from 'node:fs/promises';

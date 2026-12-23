@@ -1,4 +1,3 @@
-// Exercise the published WebServer and Connection with provider-owned Peer scopes.
 import assert from 'node:assert/strict';
 import {request} from 'node:http';
 import {createRequire} from 'node:module';
@@ -140,7 +139,6 @@ for (const [method, route, status] of [
 for (const revoke of [false, true]) test(`native companion keeps its admitted Peer across await, revoke=${revoke}`, {skip: !prefix}, async t => {
   const entered = Promise.withResolvers(), release = Promise.withResolvers();
   t.after(() => release.resolve());
-  // Session/model selection is controlled; the carrier and admission remain real.
   const host = await fixture(t, ctx => {
     const selected = {provider: 'fixture-provider', model: 'fixture-model'};
     const agent = {id: 'fixture-session', session: {id: 'fixture-session'},

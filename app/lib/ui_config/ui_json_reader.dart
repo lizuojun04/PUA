@@ -1,13 +1,6 @@
-// A strict JSON reader for ui.json. `jsonDecode` would do, except that it gives
-// no line and column for a mistake, silently keeps the last of two equal keys,
-// and cannot tell `1` from `1.0`; the skill's `check.mjs` has a line-for-line
-// twin of this reader, so both report the same position and words for the same
-// file (test/ui_config/fixtures/).
-
 import '../l10n/l10n.dart';
 import 'ui_config_schema.dart';
 
-/// A file that is not strict JSON: where (1-based, UTF-16 columns) and why.
 class UiJsonSyntaxError implements Exception {
   const UiJsonSyntaxError(this.line, this.column, this.reason);
 
@@ -21,10 +14,6 @@ class UiJsonSyntaxError implements Exception {
   String toString() => 'UiJsonSyntaxError($message)';
 }
 
-/// What [readUiJson] returns: the value (objects as insertion-ordered maps,
-/// integer literals of up to nine digits as `int`, every other number as
-/// `double`) and the JSON Pointers of keys that appeared twice in one
-/// object (the later value wins, in the first one's place).
 class UiJsonDocument {
   const UiJsonDocument(this.value, this.duplicateKeys);
 
@@ -32,11 +21,8 @@ class UiJsonDocument {
   final List<String> duplicateKeys;
 }
 
-/// RFC 6901 escaping of one reference token.
 String escapePointerToken(String token) => token.replaceAll('~', '~0').replaceAll('/', '~1');
 
-/// Reads [text] as strict JSON (no comments, no trailing commas, double
-/// quotes only; a leading BOM is skipped). Throws [UiJsonSyntaxError].
 UiJsonDocument readUiJson(String text) {
   final reader = _Reader(text);
   final value = reader.document();

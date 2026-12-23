@@ -13,24 +13,19 @@ import android.os.SystemClock
 import android.view.Display
 import java.util.UUID
 
-/** Core owns injection and the receipt matcher; a normal app Activity owns the receiving window. */
 internal class BackgroundInputProbe(private val context: Context, private val display: Display) : AutoCloseable {
     private val ui = Handler(Looper.getMainLooper())
     private val probe = InputProbe(display.displayId, SystemClock::uptimeMillis)
     private val session = ProbeActivitySession()
     private val nonce = UUID.randomUUID().toString()
-    private var connected = false // Callback looper only.
-    private var armed = false // Callback looper only; never replace an armed target.
+    private var connected = false
+    private var armed = false
     var failureDetail: String? = null
         private set
 
     private val receiver = object : ResultReceiver(ui) {
         override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
             val data = resultData ?: return
-            // CREATED carries the Activity's finish receiver, an App subclass of ResultReceiver.
-            // A Binder-delivered Bundle has no class loader, and the default one cannot find App
-            // classes in this privileged process: reading it threw BadParcelableException, and every
-            // probe failed as inputWindowNotReady. Set the App's loader before reading any value.
             data.classLoader = javaClass.classLoader
             if (data.get(ProbeActivityContract.NONCE) != nonce) return
             try {
@@ -86,7 +81,6 @@ internal class BackgroundInputProbe(private val context: Context, private val di
                 putExtra(ProbeActivityContract.RECEIVER, receiver)
             }
             val options = ActivityOptions.makeBasic().apply { launchDisplayId = display.displayId }
-            // Binder endpoints stay in Android's Intent delivery, never in Bundles.marshal's byte stream.
             val pending = PendingIntent.getActivity(context.createDisplayContext(display), display.displayId,
                 intent, PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE)
             try {

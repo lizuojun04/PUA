@@ -1,48 +1,36 @@
-// A tiny XLSX writer for tests: the parts Excel writes (content types,
-// relationships, workbook, shared strings, styles, sheets) zipped with
-// deflate, so the phone's reader sees what a real workbook looks like.
-
 import 'dart:convert';
 import 'dart:io' show ZLibEncoder;
 import 'dart:typed_data';
 
-/// A percentage cell (style `0.00%`).
 class Pct {
   const Pct(this.value);
   final double value;
 }
 
-/// An inline-string cell (`t="inlineStr"`).
 class Inline {
   const Inline(this.text);
   final String text;
 }
 
-/// Separate text elements in an inline rich string.
 class InlineRuns {
   const InlineRuns(this.runs);
   final List<String> runs;
 }
 
-/// A formula cell with its saved string result (`t="str"`).
 class Formula {
   const Formula(this.formula, this.result);
   final String formula;
   final String result;
 }
 
-/// One sheet for [buildXlsx].
 class TestSheet {
   const TestSheet(this.name, this.rows, {this.hidden = false, this.sparse = const {}});
 
   final String name;
 
-  /// Cell values: String, num, bool, DateTime, [Pct], [Inline], [InlineRuns], [Formula],
-  /// null (no cell).
   final List<List<Object?>> rows;
   final bool hidden;
 
-  /// Extra cells by reference (`D9`), written after [rows].
   final Map<String, Object?> sparse;
 }
 
@@ -59,8 +47,6 @@ String _col(int i) {
   return String.fromCharCodes(out.reversed);
 }
 
-/// The workbook as XLSX bytes. [richText] supplies separate runs for the
-/// extra shared string; by default it has two runs and a phonetic hint.
 Uint8List buildXlsx(List<TestSheet> sheets, {bool date1904 = false, bool stored = false, List<String>? richText}) {
   final shared = <String>[];
   int sharedIndex(String s) {
@@ -154,7 +140,6 @@ Uint8List buildXlsx(List<TestSheet> sheets, {bool date1904 = false, bool stored 
   for (final (i, xml) in sheetXml.indexed) {
     files['xl/worksheets/sheet${i + 1}.xml'] = xml;
   }
-  // The rich string is referenced from the first sheet's A99.
   files['xl/worksheets/sheet1.xml'] = files['xl/worksheets/sheet1.xml']!.replaceFirst(
     '</sheetData>',
     '<row r="99"><c r="A99" t="s"><v>$richIndex</v></c></row></sheetData>',

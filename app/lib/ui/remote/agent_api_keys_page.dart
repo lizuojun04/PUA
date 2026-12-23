@@ -1,8 +1,3 @@
-// 「API 配置」: the API keys Claude Code or Codex can run on instead of its
-// account, listed as 模型渠道 lists providers. The one new chats use has the
-// check; a tap moves new chats to another, the menu edits or deletes one.
-// The Host keeps the keys and only ever sends their last four characters.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -33,7 +28,6 @@ class AgentApiKeysPage extends ConsumerStatefulWidget {
   static Route<void> route(String backendId) =>
       MaterialPageRoute<void>(builder: (_) => AgentApiKeysPage(backendId: backendId));
 
-  /// `claude`, `codex` or `acp:agy`; with `acp:pi`, its custom endpoints.
   final String backendId;
 
   @override
@@ -41,17 +35,12 @@ class AgentApiKeysPage extends ConsumerStatefulWidget {
 }
 
 class _AgentApiKeysPageState extends ConsumerState<AgentApiKeysPage> {
-  /// The key being switched to or removed; '' while going back to the account.
   String? _busy;
 
   String get _id => widget.backendId;
 
-  /// pi: each saved row is an endpoint of its own, all of them on offer at
-  /// once; there is no one key new chats run on, and no account to go back to.
   late final _endpoints = agentSignsInPerService(_id);
 
-  /// Runs [change] on the Host, then reads the keys again; the row keeps its
-  /// spinner until the list shows the outcome.
   Future<bool> _run(String busy, Future<void> Function(AgentChannel channel) change) async {
     final connection = ref.read(activeConnectionProvider).value;
     if (connection == null || _busy != null) return false;
@@ -80,7 +69,6 @@ class _AgentApiKeysPageState extends ConsumerState<AgentApiKeysPage> {
     try {
       await ref.read(agentApiKeysProvider(_id).future);
     } catch (_) {
-      // The page shows the failure itself.
     }
   }
 
@@ -109,7 +97,6 @@ class _AgentApiKeysPageState extends ConsumerState<AgentApiKeysPage> {
     if (await _run(key.id, (channel) => channel.removeApiKey(_id, key.id))) Feel.thud();
   }
 
-  /// Adds a key, or replaces [existing]'s; the saved one is what new chats use.
   Future<void> _edit(AgentApiKeys keys, [AgentApiKey? existing]) async {
     final saved = await Navigator.of(context).push(
       MaterialPageRoute<AgentApiKeys>(
@@ -230,8 +217,6 @@ class _AgentApiKeysPageState extends ConsumerState<AgentApiKeysPage> {
   }
 }
 
-/// A saved key: its service, its last characters and model, the check when
-/// new chats use it, and 编辑 / 删除 behind a menu.
 class _KeyRow extends StatelessWidget {
   const _KeyRow({
     required this.apiKey,
@@ -268,7 +253,6 @@ class _KeyRow extends StatelessWidget {
       child: ListPageRow(
         leading: Monogram(apiKey.name),
         title: apiKey.name,
-        // The model without its context-window tag (「[1m]」), which only crowds the line.
         subtitle: [
           'API Key${apiKey.keyTail == null ? '' : ' …${apiKey.keyTail}'}',
           ?apiKey.model?.replaceFirst(RegExp(r'\[[^\]]*\]$'), ''),
@@ -278,7 +262,6 @@ class _KeyRow extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (active) const SelectedMark(),
-            // The menu's glyph ends on the rows' 16 edge, as a chevron's does.
             Transform.translate(
               offset: const Offset(9, 0),
               child: SizedBox.square(dimension: 36, child: busy ? const Center(child: AgentRowSpinner()) : menu),

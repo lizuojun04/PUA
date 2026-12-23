@@ -10,8 +10,6 @@ import java.nio.file.Files
 
 class TarExtractorTest {
     @Test fun zeroPagesBecomeHolesWithoutChangingContentOrLength() {
-        // Zero pages inside and across the 64 KiB copy chunk, a page that is zero but for its last
-        // byte; one file ends in an unaligned tail, the other in a run of zero pages.
         val unaligned = ByteArray(3 * 65_536 + 12_345).also { it[5_000] = 1; it[65_536 + 4_095] = 2; it[131_072 + 7] = 3 }
         val trailing = ByteArray(3 * 65_536 + 8_192).also { it[70_000] = 4 }
         val tar = entry("a", unaligned) + entry("b", trailing) + ByteArray(1024)
@@ -20,7 +18,6 @@ class TarExtractorTest {
             TarExtractor(dir) {}.extractDecoded(ByteArrayInputStream(tar))
             assertArrayEquals(unaligned, File(dir, "a").readBytes())
             assertArrayEquals(trailing, File(dir, "b").readBytes())
-            // On Linux (CI, GNU stat): b's two non-zero pages are all that is allocated.
             if (System.getProperty("os.name") == "Linux") {
                 val blocks = ProcessBuilder("/usr/bin/stat", "-c", "%b", File(dir, "b").path).start()
                     .inputStream.bufferedReader().readText().trim().toLong()
@@ -46,7 +43,6 @@ class TarExtractorTest {
             assertArrayEquals("second".toByteArray(), File(dir, "sub/dir/second.txt").readBytes())
             assertFalse(outside.exists())
 
-            // Non-empty target directory must fall back safely even if cleanTarget = true.
             val tar2 = entry("sub/dir/second.txt", "overwritten".toByteArray()) + ByteArray(1024)
             TarExtractor(dir, cleanTarget = true) {}.extractDecoded(ByteArrayInputStream(tar2))
             assertArrayEquals("overwritten".toByteArray(), File(dir, "sub/dir/second.txt").readBytes())

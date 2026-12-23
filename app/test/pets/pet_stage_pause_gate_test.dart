@@ -1,7 +1,3 @@
-// The stage's pause gate for a hidden pet: the sprite keeps playing while the
-// body fades out, freezes once it is fully transparent, and resumes before a
-// fade-in. Component state only, not pixels or timing. A synthetic three-cell
-// sheet with one-minute frames keeps the sprite's own clock out of the way.
 import 'package:dsh_app/pets/pet_overlay_bridge.dart';
 import 'package:dsh_app/pets/pet_pack.dart';
 import 'package:dsh_app/pets/pet_prefs.dart';
@@ -39,7 +35,6 @@ const deepy = PetPack(
   },
 );
 
-/// A 3×1 PNG for the sheet.
 class _Bundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async => ByteData.sublistView(
@@ -75,7 +70,7 @@ class _Bundle extends CachingAssetBundle {
       0,
       27,
       224,
-      20, //
+      20,
       180,
       0,
       0,
@@ -101,7 +96,7 @@ class _Bundle extends CachingAssetBundle {
       134,
       255,
       255,
-      1, //
+      1,
       35, 233, 5, 251, 180, 33, 71, 134, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
     ]),
   );
@@ -167,7 +162,6 @@ Future<void> _mountStage(WidgetTester tester, ValueNotifier<_Controls> controls)
       ),
     ),
   );
-  // Registry geometry and ready notifications intentionally cross frame boundaries.
   for (var i = 0; i < 5; i++) {
     await tester.pump();
   }
@@ -177,8 +171,8 @@ PetSprite _body(WidgetTester tester) => tester.widget<PetSprite>(find.byType(Pet
 
 Future<void> _setCover(WidgetTester tester, ValueNotifier<_Controls> controls, bool cover) async {
   controls.value = (cover: cover, reduced: controls.value.reduced);
-  await tester.pump(); // Registry mutation is observed after this frame.
-  await tester.pump(); // Stage updates its actual AnimatedOpacity target.
+  await tester.pump();
+  await tester.pump();
 }
 
 void main() {
@@ -206,7 +200,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(_body(tester).paused, isFalse);
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.pump(); // onEnd's post-frame state reaches the child here.
+    await tester.pump();
     expect(_body(tester).paused, isTrue);
     await _setCover(tester, controls, false);
     expect(_body(tester).paused, isFalse, reason: 'resume before completing fade-in');
@@ -326,7 +320,6 @@ void main() {
     expect(find.byType(PetSprite), findsOneWidget);
     expect(container.read(petLayerShownProvider), isTrue);
 
-    // Covering the route disables TickerMode and stops idle/roam timers without walking.
     tickerEnabled.value = false;
     await tester.pump();
     final layerState = tester.state<PetLayerState>(find.byType(PetLayer));
@@ -336,7 +329,6 @@ void main() {
     tickerEnabled.value = true;
     await tester.pump();
 
-    // Hiding dynamically keeps PetSprite mounted during fade-out, then unmounts once hidden.
     prefsController.set(PetPrefs(packId: 'phase-test', loaded: true, hiddenUntil: DateTime(2026, 1, 1, 1)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
@@ -410,7 +402,6 @@ void main() {
     expect(container.read(petHeadroomProvider), greaterThan(0));
     expect(registry.occupied.value, PerchKind.composer);
 
-    // 1. App inactive (_appVisible = false, frames still enabled): disabling pack clears published state immediately.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     prefsController.set(const PetPrefs(packId: noPetId, loaded: true));
@@ -423,7 +414,6 @@ void main() {
     expect(registry.occupied.value, isNull);
     expect(registry.leading.value, isFalse);
 
-    // 2. Resume and re-enable pet, then disable while TickerMode is false (forcing a rebuild while offstage).
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     prefsController.set(const PetPrefs(packId: 'phase-test', loaded: true));
     for (var i = 0; i < 5; i++) {
@@ -436,7 +426,7 @@ void main() {
     tickerEnabled.value = false;
     await tester.pump();
     prefsController.set(const PetPrefs(packId: noPetId, loaded: true));
-    aside.value = true; // Trigger PetLayer rebuild while TickerMode is still false.
+    aside.value = true;
     await tester.pump();
     await tester.pump();
 
@@ -446,7 +436,6 @@ void main() {
     expect(registry.occupied.value, isNull);
     expect(registry.leading.value, isFalse);
 
-    // Returning visible keeps cleared state and does not restore stale values.
     tickerEnabled.value = true;
     await tester.pump();
     expect(container.read(petLayerShownProvider), isFalse);

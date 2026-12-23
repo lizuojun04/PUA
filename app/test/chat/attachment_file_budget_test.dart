@@ -217,7 +217,6 @@ void main() {
   });
 
   test('known oversize is rejected before opening, while later valid files survive', () async {
-    // 500 MiB is metadata only. The fixture would yield at most 1 MiB.
     final large = _File('video.mp4', _megabytes(1), reportedLength: 500 * _mib);
     final good = _small('notes.txt');
     picker.selected = [large, good];
@@ -251,7 +250,6 @@ void main() {
   });
 
   test('a multi-file pick stops at the message byte budget', () async {
-    // 150 MiB each with known sizes: two fit (300 MiB), the third would pass 400 MiB.
     final files = [
       for (var i = 0; i < 3; i++) _File('part$i.bin', _megabytes(150), reportedLength: 150 * _mib),
     ];
@@ -272,7 +270,6 @@ void main() {
   });
 
   test('a streamed aggregate overflow reports the total-size limit', () async {
-    // Unknown length, so the guard fires while streaming, not on metadata.
     final file = _File('extra.bin', _megabytes(20));
     picker.selected = [file];
     final result = await device.pickFiles(heldBytes: maxMessageBytes - 10 * _mib);

@@ -1,5 +1,3 @@
-// Regression cases discovered by the independent F1 review.
-// The original failing evidence remains in the delivery review-evidence directory.
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -69,8 +67,6 @@ void expectRealTargets(WidgetTester tester) {
     expect(inset, EdgeInsets.all(inset.left));
     expect(inset.left, inInclusiveRange(0, 16));
     final padded = tester.getRect(find.byWidget(widget));
-    // Measure constraints realized by the layout; do not just inspect the
-    // leaf's nominal ConstrainedBox minimum.
     expect(padded.width - inset.horizontal, greaterThanOrEqualTo(48));
   }
   expect(tester.takeException(), isNull);
@@ -171,7 +167,6 @@ void main() {
         percentForeground.withValues(alpha: faded.opacity),
         Color(0xFF000000 | background),
       );
-      // Print measurements before the required invariant, so both themes remain inspectable on failure.
       debugPrint(
         jsonEncode({
           'case': 'donutLegend',

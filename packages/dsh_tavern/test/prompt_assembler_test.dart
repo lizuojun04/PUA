@@ -203,8 +203,6 @@ void main() {
       ],
       'tokens': 1,
     };
-    // Explicit chronological expectations: do not derive these from reversed
-    // history or replay the expansion callback to construct the oracle.
     final expected = [
       segment('main', 'system', 'MAIN', 'preset', 'main', label: 'Main Prompt'),
       segment('newMainChat', 'system', 'NEW 群聊🐋', 'control', 'new_group_chat_prompt'),
@@ -235,7 +233,6 @@ void main() {
       },
     ]);
     expect(result.budget, 20);
-    // Ten nonempty messages plus the existing three-token assembly overhead.
     expect(result.remainingBudget, 7);
     expect(result.exactTokenCounts, isFalse);
     expect(result.counterName, 'synthetic one token per message');
@@ -481,7 +478,6 @@ void main() {
     expect(_contents(result).last, 'A\nZ');
     expect(calls, isNot(contains(' Z ')));
     expect(calls, isNot(contains(' A ')));
-    // One extension-registry expansion, then one history prepare expansion.
     expect(calls.where((text) => text == 'A\nZ'), hasLength(2));
   });
 
@@ -561,7 +557,7 @@ void main() {
             .replaceAll('{{original}}', overrides['original'] ?? '{{original}}');
       },
     );
-    expect(x, 2); // eager field 1, fresh ordinary macro environment 2.
+    expect(x, 2);
     expect(_contents(result), contains('2'));
     expect(calls.any((values) => values.containsKey('original')), isTrue);
     expect(calls.expand((values) => values.keys).toSet(), {'original'});
@@ -745,7 +741,6 @@ void main() {
         ),
       ],
     );
-    // The final replacement participates in ST's known loop and extension loop.
     expect(_contents(known).take(2), ['REPLACED', 'REPLACED']);
     expect(_contents(known), isNot(contains('NOTE')));
   });

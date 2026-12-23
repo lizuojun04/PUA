@@ -13,7 +13,7 @@ test('glob 路径保留为独立 UTF-16 文本，复制量受展示条数上限�
   applyGlobTool({
     tools: { register(tool) { glob = tool; } },
     systemPrompt: { section() {}, getSectionOrder() { return 0; } },
-    inject() {}, // No exec-host service in this presentation-only fixture.
+    inject() {},
     on() {},
   }, { maxResults: 3, maxMetaBytes: 1, sampleOverCapGlobResults: false });
   const original = Buffer.from;

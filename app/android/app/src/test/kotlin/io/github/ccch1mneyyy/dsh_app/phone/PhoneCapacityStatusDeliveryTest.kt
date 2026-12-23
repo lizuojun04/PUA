@@ -28,7 +28,6 @@ class PhoneCapacityStatusDeliveryTest {
         assertSame(unknown, capacityStatusForDelivery(unknown, 1))
         val oldThree = mapOf<String, Any?>("background" to mapOf("parallelism" to mapOf(
             "configuredLimit" to 3, "effectiveLimit" to 3, "heldSlots" to 2)))
-        // This helper cannot infer 3 -> 1 -> 3; the existing capture actor owns statusRevision.
         assertSame(oldThree, capacityStatusForDelivery(oldThree, 3))
     }
 }

@@ -1,6 +1,3 @@
-// One smoke check per kind of theme-pack field that reaches the screen:
-// tokens, shapes, typography, and each chat component that reads them.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/chat_header.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
@@ -33,7 +30,6 @@ import '../support/test_fonts.dart';
 const _red = 0xFFCC2200;
 const _green = 0xFF117733;
 
-/// A pack that sets one of everything this file checks.
 const _pack = ThemePack(
   id: 'seams',
   name: 'Seams',
@@ -144,7 +140,6 @@ void main() {
     final surfaces = theme.extension<DshSurfaces>()!;
     final plain = _theme(const ThemePack(id: 'plain', name: 'Plain')).extension<DshSurfaces>()!;
     expect(surfaces.card.fill, const Color(0x80FFFFFF));
-    // The no-blur fill is flattened onto the page, never left translucent.
     expect(surfaces.card.fallbackFill.a, 1);
     expect(surfaces.chrome.fill, const Color(0xFFEEEEFF));
     expect(surfaces.sheet.fill, const Color(0xFFEEFFEE));
@@ -171,7 +166,6 @@ void main() {
     expect(theme.textTheme.titleMedium!.fontWeight, FontWeight.w600);
     expect(style.codeTextStyle(AppType.mono()).fontSize, closeTo(13 * 1.2, 0.001));
     expect(style.headerTitleTextStyle(const TextStyle(fontSize: 15)).fontFamily, AppType.monoFamily);
-    // Unset fields leave the styles alone.
     const plain = DshThemeStyle(
       pack: ThemePack(id: 'plain', name: 'Plain'),
     );
@@ -185,7 +179,6 @@ void main() {
   test('shapes: one corner style, absolute radii, an uneven bubble', () {
     final style = _theme(_pack).extension<DshThemeStyle>()!;
     final card = style.cardShape() as BeveledRectangleBorder;
-    // Half the radius, capped at 10: a chamfer, not a diamond.
     expect(card.borderRadius, const BorderRadius.all(Radius.circular(10)));
     final bubble = style.bubbleShape() as BeveledRectangleBorder;
     expect(
@@ -208,7 +201,6 @@ void main() {
         bottomLeft: Radius.circular(6),
       ),
     );
-    // The defaults are the shapes drawn before these fields existed.
     final plain = of(const ThemeShapeSpec());
     expect(plain.cardShape(), AppShape.card);
     expect(plain.bubbleShape(), AppShape.bubble);
@@ -226,7 +218,6 @@ void main() {
     final text = tester.getRect(find.text('你好'));
     expect(text.left - bubble.left, 20);
     expect(text.top - bubble.top, 12);
-    // The label sits 4 above the bubble, its right end on the bubble's.
     final label = tester.getRect(find.text('旅人'));
     expect(bubble.top - label.bottom, 4);
     expect(label.right, bubble.right);
@@ -248,7 +239,6 @@ void main() {
     expect((quote.border! as Border).left.color, const Color(_red));
     final card = tester.getSize(find.descendant(of: find.byType(AssistantMessage), matching: find.byType(Stack)).first);
     expect(card.width, tester.getSize(find.byType(AssistantMessage)).width);
-    // The optional outline takes the assistantBorder token.
     final outline = _decorationOf<ShapeDecoration>(tester, find.byType(AssistantMessage));
     expect((outline.shape as BeveledRectangleBorder).side.color, const Color(_green));
   });
@@ -353,7 +343,6 @@ void main() {
       return found;
     }
 
-    // Same accent, so the neutral cells match and only the named role differs.
     final plain = await styles(_pack.copyWith(palette: const ThemePaletteSpec()));
     final themed = await styles(_pack);
     expect(themed['final']!.color, const Color(_red));
@@ -361,7 +350,6 @@ void main() {
     expect(themed['"x"'], plain['"x"']);
     expect(themed['// note'], plain['// note']);
     expect(themed['// note']!.fontStyle, FontStyle.italic);
-    // A pack that names none of them highlights with the default map itself.
     final unset = _theme(const ThemePack(id: 'plain', name: 'Plain')).extension<DshThemeStyle>()!.syntax;
     expect(unset, isNull);
     expect(dshHighlightTheme(Brightness.light, AppAccent.mist, unset), same(dshHighlightTheme(Brightness.light)));
@@ -375,7 +363,6 @@ void main() {
     expect(markdownTheme.linkColor, const Color(_red));
     expect(markdownTheme.inlineCode.color, const Color(_red));
     expect(markdownTheme.inlineCode.backgroundColor, const Color(0xFFFFEEDD));
-    // The heading token, the pack's weight and tracking, the scale on h2's own size.
     expect(markdownTheme.h2!.color, const Color(_green));
     expect((markdownTheme.h2!.fontWeight, markdownTheme.h2!.letterSpacing), (FontWeight.w800, 2));
     expect(markdownTheme.h2!.fontSize, closeTo(18 * 1.2, 0.001));
@@ -387,11 +374,9 @@ void main() {
       const BorderSide(color: Color(_red), width: 3),
     );
     expect(find.byType(ListItem).first, paints..rect());
-    // Inside a card or quote reply the block gives up its own outline.
     final block = _decorationOf<ShapeDecoration>(tester, find.byType(CodeBlock));
     expect((block.shape as OutlinedBorder).side, BorderSide.none);
 
-    // The same pack, a document page: none of it.
     await _pump(tester, _pack, const MarkdownBody(text: source, selectable: false));
     final plain = GptMarkdownTheme.of(tester.element(find.byType(GptMarkdown).first));
     final scheme = Theme.of(tester.element(find.byType(MarkdownBody))).colorScheme;
@@ -426,7 +411,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     final withDivider = await rows(_pack);
     expect(withDivider, without);
-    // Only the second turn's first message: nothing above the first one.
     expect(divided(), findsOneWidget);
     expect(find.descendant(of: divided(), matching: find.text('第二问', findRichText: true)), findsWidgets);
   });
@@ -449,14 +433,12 @@ void main() {
     expect(tester.getSize(find.ancestor(of: find.text('墨'), matching: find.byType(SizedBox)).first).width, 56 * 1.5);
     expect(find.ancestor(of: find.text('墨'), matching: find.byType(Transform)), findsWidgets);
 
-    // Greeting, subtitle, the chip's fill and the first card's badge share the line.
     final line = tester.getRect(find.text('见字如面')).left;
     expect(tester.getRect(find.text('落笔吧')).left, line);
     expect(tester.getRect(find.byType(QuietChip)).left, line);
     final card = tester.getRect(find.byType(SuggestionCard).first);
     expect(card.left + SuggestionCardMetrics.padH, line);
     expect(tester.getRect(find.byIcon(AppIcons.tip).last).left, line);
-    // Not connected: the pack's subtitle gives way to the connection state.
     await _pump(tester, _pack, ChatEmptyState(connected: false, connecting: true, onSuggestion: (_) {}));
     expect(find.text('落笔吧'), findsNothing);
   });

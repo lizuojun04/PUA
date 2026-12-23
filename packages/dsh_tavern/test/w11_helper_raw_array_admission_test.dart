@@ -1,4 +1,3 @@
-// Fixed Helper raw Message.createAsync parts admission, with its original plain reserve.
 import 'dart:convert';
 import 'dart:io';
 
@@ -27,7 +26,6 @@ void main() {
   const counter = EstimatedTokenCounter();
   for (final row in (oracle['results']! as List<Object?>).cast<ScriptJson>()) {
     test('explicit raw array admission: ${row['name']}', () async {
-      // This change does not replace the public/default token counter.
       expect(counter.countMessage(_plain), oracle['measuredPlainCost']);
       expect(counter.countMessage(_parts), oracle['measuredNativePartsCost']);
       final h = await generationFixture();

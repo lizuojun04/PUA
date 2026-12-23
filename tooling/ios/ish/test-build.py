@@ -53,7 +53,7 @@ class ReceiptTests(unittest.TestCase):
                        ('xcrun', '--sdk', 'iphoneos', '--show-sdk-version'): 'fixture-sdk',
                        ('xcrun', '--sdk', 'iphoneos', '--find', 'clang'): '/Xcode/clang',
                        ('/Xcode/clang', '--version'): 'Apple clang fixture'}
-            return replies[tuple(args)]  # Any Meson/LLVM probe fails this test.
+            return replies[tuple(args)]
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(build, 'output', side_effect=xcode_output).start()
         self.identity = build.target_identity('iphoneos')
@@ -104,7 +104,6 @@ class ReceiptTests(unittest.TestCase):
 
 
 def load_tests(loader, tests, pattern):
-    # Existing CI invokes this file; keep the compatibility checks on that path.
     spec = importlib.util.spec_from_file_location('ish_extract_tests', pathlib.Path(__file__).with_name('test-extract.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

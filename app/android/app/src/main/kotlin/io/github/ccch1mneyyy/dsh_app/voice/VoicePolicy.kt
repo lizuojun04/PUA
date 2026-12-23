@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.voice
 
 import java.security.MessageDigest
 
-/** Content-free facts about the recognizer selected by Android. */
 data class VoiceEnvironment(
     val sdk: Int,
     val osBuild: String,
@@ -13,7 +12,6 @@ data class VoiceEnvironment(
     val recognizerAvailable: Boolean,
     val onDeviceAvailable: Boolean?,
 ) {
-    // An unobservable/default-less service must not acquire a permanent failure mark.
     val identity: String? get() {
         if (osBuild.isBlank() || osBuild == "unknown" || service.isNullOrBlank() || servicePackage.isNullOrBlank() ||
             serviceVersion == null || serviceUpdatedAt == null
@@ -36,12 +34,9 @@ data class VoiceEnvironment(
     )
 }
 
-/** No audio, text, arbitrary exception message, or request object enters this policy. */
 object VoicePolicy {
     const val MAX_FAILURES = 20
 
-    // ERROR_CLIENT may also follow cancel(). The plugin retires that listener BEFORE cancel(),
-    // so an explicit user cancellation never reaches this classification.
     fun serviceFailure(code: Int): Boolean = code != 6 && code != 7 && code != 9
 
     fun isUnreliable(environment: VoiceEnvironment, remembered: String?): Boolean =

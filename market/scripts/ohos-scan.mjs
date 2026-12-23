@@ -1,4 +1,3 @@
-// Static screening only. No package module or lifecycle script is executed.
 import { createHash } from 'node:crypto';
 
 export const OHOS_SCANNER = 'pua-ohos-static/1';
@@ -34,8 +33,6 @@ function excluded(values, target) {
 export function runtimeDependencies(pkg) {
   const rows = new Map();
   for (const [name, range] of Object.entries(pkg.dependencies ?? {})) rows.set(name, { name, range, kind: 'dependency' });
-  // Optional entries override matching dependencies; a separately mandatory
-  // peer remains a required part of the host contract.
   for (const name of Object.keys(pkg.optionalDependencies ?? {})) rows.delete(name);
   for (const [name, range] of Object.entries(pkg.peerDependencies ?? {})) {
     if (!pkg.peerDependenciesMeta?.[name]?.optional && !rows.has(name)) rows.set(name, { name, range, kind: 'peer' });
@@ -78,7 +75,6 @@ export function scanOhos(files, pkg) {
   }
   for (const key of ['preinstall', 'install', 'postinstall']) {
     if (typeof pkg.scripts?.[key] === 'string' && pkg.scripts[key].trim()) {
-      // Commands are code, not instructions to this scanner. Never execute them.
       add('install-script', 'package.json', key);
     }
   }
@@ -93,8 +89,6 @@ export function scanOhos(files, pkg) {
     if (/\.wasm$/i.test(path) || bytes.subarray(0, 4).equals(wasmMagic)) add('wasm', path, 'Wasm file');
     if (!/\.(?:[cm]?js|jsx|tsx?|sh)$/i.test(path) || /\.d\.[cm]?ts$/i.test(path)) continue;
     const source = bytes.toString('utf8');
-    // These are references, not a reachability proof. Comments/string literals
-    // may produce conservative findings; indirect/computed calls can be missed.
     const patterns = [
       ['child-process', /\b(?:from\s*|import\s*\(?\s*|require\s*\(\s*)['"](?:node:)?child_process['"]|\b(?:child_process|process)\s*\.\s*(?:spawn|exec|execFile|fork)\s*\(/g],
       ['native-loader', /\bprocess\s*\.\s*dlopen\s*\(|\b(?:from\s*|import\s*\(?\s*|require\s*\(\s*)['"](?:bindings|node-gyp-build|@mapbox\/node-pre-gyp|ffi-napi)['"]/g],
@@ -137,8 +131,6 @@ export function scanOhos(files, pkg) {
   };
 }
 
-// A caller that scanned a fixed installed graph may close the dependency scope.
-// Reachability is intentionally not inferred from a package manifest.
 export function withDependencyCoverage(report, { missing = [], findings = [], packages = 0, lockSha256 }) {
   const reasons = report.reasons.filter(row => row.code !== 'unresolved-dependencies');
   if (missing.length) reasons.push({ code: 'unresolved-dependencies', message: meanings['unresolved-dependencies'], evidence: missing });

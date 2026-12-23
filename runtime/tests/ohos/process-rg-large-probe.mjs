@@ -1,4 +1,3 @@
-// A host-launched probe. The virtual rg still runs in its unmodified 256 MiB Worker.
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -49,8 +48,6 @@ try {
     const input = Buffer.alloc(bytes, 0x61);
     await writeFile(join(work, 'large.txt'), input);
     Object.assign(report, { inputBytes: bytes, inputSHA256: sha(input), pattern: 'z', inputLF: false, collectorMaxBytes: 64 * 1024 * 1024 });
-    // A fatal V8 OOM can abort the whole process before finally runs. Save the
-    // exact owned fixture before starting the Worker so a host can clean it up.
     if (process.env.M4_LARGE_PRE_REPORT) await writeFile(process.env.M4_LARGE_PRE_REPORT, JSON.stringify({ ...report, ownedFixture: root }, null, 2) + '\n');
     const { VirtualSubprocessRuntime } = await import(new URL('runtime.mjs', processRoot));
     runtime = new VirtualSubprocessRuntime({ workspaceRoots: [work], temporaryRoot: temp });

@@ -1,7 +1,3 @@
-// The official session-log download (`/export`, "下载 Session 日志") for the
-// app: the Host's ZIP of a conversation, handed to the share sheet or the
-// phone's Downloads instead of a browser download.
-
 import 'dart:io';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -34,12 +30,8 @@ class SessionLogExporter {
     await SharePlus.instance.share(params);
   }
 
-  /// False over the relay tunnel: the download is an HTTP route.
   bool get supported => connection?.client.canExportSessionLog ?? false;
 
-  /// The system share sheet with this export's own archive. share_plus gives
-  /// data-backed files unique temporary paths; its result is not a receipt
-  /// that the native worker has finished reading the source.
   Future<void> share(String sessionId) async {
     final conn = connection;
     if (conn == null) throw const DshTransportException('offline');
@@ -53,15 +45,12 @@ class SessionLogExporter {
     );
   }
 
-  /// Copies the archive into the phone's Downloads; returns where.
   Future<String> saveToDownloads(String sessionId) async {
     final conn = connection;
     if (conn == null) throw const DshTransportException('offline');
     final bytes = await conn.client.exportSessionLog(sessionId);
     final root = await _cacheRoot();
     final exports = await Directory('${root.path}/exports').create(recursive: true);
-    // The page can be closed and reopened while the native worker still reads
-    // its source. Each save owns an immutable path until that worker replies.
     final operation = await exports.createTemp('save-');
     try {
       final name = sessionLogZipName(sessionId);
@@ -69,18 +58,14 @@ class SessionLogExporter {
       await file.writeAsBytes(bytes, flush: true);
       return await channel.saveToDownloads(file.path, name: name, mime: mime);
     } finally {
-      // FilesPlugin replies after copying (or reporting failure). Cleanup must
-      // neither turn a completed save into failure nor mask its original error.
       try {
         await operation.delete(recursive: true);
       } catch (_) {
-        // An undeletable temporary directory remains in the app cache.
       }
     }
   }
 }
 
-/// What went wrong, in words.
 String sessionExportErrorText(Object error) {
   final code = switch (error) {
     DshRemoteException(:final code) => code,

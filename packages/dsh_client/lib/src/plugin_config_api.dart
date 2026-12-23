@@ -1,21 +1,3 @@
-/// A plugin entry's complete configuration through the pua bridge
-/// (docs/design/plugin-config.md):
-///
-/// * `GET  /pua/v1/plugin-config`: the profile's entries, each with
-///   whether its complete Config can be edited (and why not);
-/// * `GET  /pua/v1/plugin-config/<entryId>`: one entry's schemastery
-///   schema (`{uid, refs}`, live nodes keep `meta.volatile`), its redacted
-///   layers, secret facts and an opaque revision;
-/// * `POST /pua/v1/plugin-config/<entryId>`: `{revision, ops}` with the
-///   `set` / `unset` path edits of `settings/mutate`, ordinary fields
-///   included; answered once the Host reconciled, with the new entry.
-///
-/// Refusals are an HTTP status plus a stable code: 400 `invalid-operation`,
-/// 404 `entry-unavailable`, 409 `conflict` / `overridden` / `apply-failed`
-/// (the previous configuration was restored), 422 `invalid-config`, 503
-/// `host-unavailable`, 500 `recovery-failed` (it could not be). A 404 of the
-/// list itself means the Host has no such routes. Secrets never cross: bound
-/// ones go through `credentials/*`.
 library;
 
 import 'carrier.dart';
@@ -30,14 +12,8 @@ import 'session_api.dart';
 
 const dshGoPluginConfigPath = '/pua/v1/plugin-config';
 
-/// One entry's route: the profile id, percent-encoded as one segment.
 String dshGoPluginConfigEntryPath(String entryId) => '$dshGoPluginConfigPath/${Uri.encodeComponent(entryId)}';
 
-/// One entry of `GET /pua/v1/plugin-config`.
-///
-/// Newer bridges also report ownership and writability ([owner], [bundle],
-/// [kind], [source], [writable]) and label entries with the declaring bundle's
-/// title; older bridges leave these null and label entries by id.
 class PluginConfigEntrySummary {
   const PluginConfigEntrySummary({
     required this.entryId,
@@ -75,49 +51,28 @@ class PluginConfigEntrySummary {
     );
   }
 
-  /// The profile id: the only write target.
   final String entryId;
   final String? package;
 
-  /// R7: the declaring bundle's `meta.title` (a string or `{en, zh}`), else
-  /// the entry id. An older bridge: the entry id.
   final LocalizedText? label;
 
-  /// `active`, `inactive`, `failed`, `unsupported`.
   final String state;
 
-  /// Its complete Config can be read and edited.
   final bool configurable;
 
-  /// Why not: `no-schema`, `not-active`, `ambiguous-id`, `nested-include`,
-  /// `unsupported-schema`; R7 also `entry-unavailable` (not a plugin's).
-  /// R7 on a configurable entry that is not [writable]: `overridden` (a host
-  /// or command-line overlay sets its whole config) or `host-unavailable`.
   final String? reason;
 
-  /// R7: `core` (the installation's own layers), `optional` (an official
-  /// optional bundle), `installed` (a package the profile installed) or
-  /// `overlay` (no single enabled bundle is proven to declare it: home and
-  /// command-line patches, the App's own rows). A description, not a grant.
   final String? owner;
 
-  /// R7: the enabled bundle declaring the entry; null when none is proven.
   final String? bundle;
 
-  /// R7: `plugin`, `core` or `overlay`.
   final String? kind;
 
-  /// R7: `official-optional-bundle`, `installed-bundle` or `unverified`.
   final String? source;
 
-  /// R7: a write would be taken. False on an entry that is not configurable
-  /// and on a configurable one an overlay covers. Null from an older bridge,
-  /// which only says so once the entry is read.
   final bool? writable;
 }
 
-/// A secret position of an entry: whether it holds a value and how it can be
-/// written (never the value).
 class PluginConfigSecretFact {
   const PluginConfigSecretFact(this.path, {this.configured = false, this.credentialRef, this.writable = false});
 
@@ -132,7 +87,6 @@ class PluginConfigSecretFact {
       path,
       configured: map['configured'] == true || map['set'] == true,
       credentialRef: ref,
-      // A bare secret (no credential binding) is not written in v1.
       writable: writable is bool ? writable && ref != null : ref != null,
     );
   }
@@ -140,12 +94,10 @@ class PluginConfigSecretFact {
   final List<String> path;
   final bool configured;
 
-  /// The credential it is bound to (`credentials/set` writes it).
   final String? credentialRef;
   final bool writable;
 }
 
-/// `GET /pua/v1/plugin-config/<entryId>` (and a successful write's answer).
 class PluginConfigEntryDetail {
   const PluginConfigEntryDetail({
     required this.entryId,
@@ -179,7 +131,6 @@ class PluginConfigEntryDetail {
 
   final String entryId;
 
-  /// Opaque: sent back as is with the next write.
   final String revision;
   final SchemaNode schema;
   final Map<String, Object?> value;
@@ -188,7 +139,6 @@ class PluginConfigEntryDetail {
   final List<PluginConfigSecretFact> secrets;
   final bool writable;
 
-  /// The same entry as the settings forms read one.
   SettingsNamespaceView get view => SettingsNamespaceView(
     ns: entryId,
     schema: schema,
@@ -204,9 +154,6 @@ class PluginConfigEntryDetail {
 extension PluginConfigBridgeApi on DshClient {
   DshConnection get _bridge => (carrier as DshHttpCarrier).connection;
 
-  /// `GET /pua/v1/plugin-config`. Null when the Host has no such routes
-  /// (404: no bridge, or an older one) or this carrier cannot reach the
-  /// bridge (the relay). Throws [DshRemoteException] `plugin-config/<code>`.
   Future<List<PluginConfigEntrySummary>?> listPluginConfig({Duration timeout = const Duration(seconds: 10)}) async {
     if (!canReachDshGo) return null;
     final response = await _bridge.get(dshGoPluginConfigPath, timeout: timeout);
@@ -218,7 +165,6 @@ extension PluginConfigBridgeApi on DshClient {
     return [for (final e in list) ?PluginConfigEntrySummary.fromJson(e)];
   }
 
-  /// `GET /pua/v1/plugin-config/<entryId>`.
   Future<PluginConfigEntryDetail> readPluginConfig(
     String entryId, {
     Duration timeout = const Duration(seconds: 10),
@@ -228,9 +174,6 @@ extension PluginConfigBridgeApi on DshClient {
     return _detail(path, response);
   }
 
-  /// `POST /pua/v1/plugin-config/<entryId>` with [revision] as read.
-  /// Answers once the Host has reconciled; a timeout leaves the outcome
-  /// unknown (read the entry again before writing again).
   Future<PluginConfigEntryDetail> writePluginConfig(
     String entryId, {
     required String revision,
@@ -260,8 +203,6 @@ Map<String, Object?>? _errorOf(DshHttpResponse response) {
 
 String? _codeOf(DshHttpResponse response) => asString(_errorOf(response)?['code']);
 
-/// A refusal as `plugin-config/<code>` (`plugin-config/http-<status>` without
-/// one); `details` carry the status and the field `path` when given.
 DshRemoteException pluginConfigHttpError(String path, DshHttpResponse response) {
   final error = _errorOf(response);
   final code = asString(error?['code']);

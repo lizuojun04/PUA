@@ -4,9 +4,6 @@ import XCTest
 import UIKit
 @testable import Runner
 
-/// The real Swift owner with a recording transport and fresh synthetic keys.
-/// No tunnel, DDI, device service or input is claimed to work by this fixture.
-/// Pairing bytes and launch configurations never enter assertion messages.
 @MainActor
 final class IOSPhoneCoreDeviceTests: XCTestCase {
   @MainActor
@@ -312,7 +309,6 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
     defer { pending.cancel() }
     try await wait { native.launches.count == 1 }
     pending.cancel()
-    // No await here: readiness arrives before the cancelled poll can resume.
     native.launches[0].ready()
     let result = await bounded(pending)
     assertFailure(result, code: "ERR_PHONE_CANCELLED")
@@ -338,7 +334,7 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
     assertFailure(result, code: "ERR_PHONE_STOP_UNCONFIRMED", acted: true)
     XCTAssertFalse(value.owner.maySwitchBackend)
     launch.ready()
-    launch.stopped() // A retained sink must not clear an already faulted owner.
+    launch.stopped()
     XCTAssertFalse(value.owner.isReady)
     XCTAssertFalse(value.owner.maySwitchBackend)
     let next = await bounded(Task { await value.owner.prepare(ownerID: "owner-b", current: { true }) })
@@ -369,7 +365,7 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
     call.dispatched()
     let firstResult = await bounded(first)
     XCTAssertEqual(try firstResult.get().metadata.outcome, "dispatched")
-    call.dispatched() // Duplicate completion is inert.
+    call.dispatched()
     XCTAssertTrue(value.owner.isReady)
     XCTAssertEqual(value.native.requests.count, 1)
   }
@@ -462,8 +458,6 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
       call.result(call.handle, call.id, 0, "{\"outcome\":\"completed\",\"code\":\"OK\"}", nil)
     }
     let result = await bounded(Task { await value.owner.request(["op": "tap"], ownerID: "owner-a", current: { true }) })
-    // Protocol failure retires the owner; delivery's cancellation fence then
-    // returns the conservative unconfirmed outcome rather than any success.
     assertFailure(result, code: "ERR_PHONE_ACTION_UNCONFIRMED", acted: true)
     XCTAssertEqual(value.native.requests.count, 1)
     XCTAssertEqual(value.native.stops, [101])
@@ -528,8 +522,6 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
     let lifecycle = value.lifecycle
     value.owner.stop(ownerID: "owner-a")
     clock.value = 1_010
-    // The notification itself must pause accounting, even while the injected
-    // applicationState query still says active during willResignActive.
     lifecycle.notifications.post(name: UIApplication.willResignActiveNotification, object: nil)
     let pausedReads = clock.reads
     clock.value = 1_000_000
@@ -551,7 +543,6 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
     try await wait { clock.reads > resumedReads }
     XCTAssertEqual(value.owner.state["phase"] as? String, "stopping")
     clock.value = 2_035
-    // A duplicate active notification must not throw away the last interval.
     lifecycle.notifications.post(name: UIApplication.didBecomeActiveNotification, object: nil)
     try await wait { value.owner.isFaulted }
     XCTAssertFalse(value.owner.maySwitchBackend)
@@ -623,7 +614,6 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
       }
       value.owner.stop(ownerID: "owner-a")
       clock.value = 1_045
-      // No await: the watcher has not had a turn at the boundary.
       let first = value.native.launches[0]
       first.event(first.handle, first.runID, kind, "{\"cleanupConfirmed\":true}")
       XCTAssertTrue(value.owner.maySwitchBackend)
@@ -784,8 +774,6 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
     let first = value.native.launches[0]
     first.event(first.handle, first.runID, 4,
       "{\"code\":\"ERR_PHONE_STOP_UNCONFIRMED\",\"cleanupConfirmed\":false}")
-    // The four-second harness bound would fail if the production function
-    // spent its twelve-second transition wait on an already faulted owner.
     let result = await bounded(Task {
       await IOSPhoneRunner.stopCoreForXCTest(value.owner, ownerID: "owner-a", current: { true })
     })
@@ -853,7 +841,6 @@ final class IOSPhoneCoreDeviceTests: XCTestCase {
     XCTAssertEqual(clock.reads, 0)
     XCTAssertFalse(value.owner.isFaulted)
     XCTAssertEqual(value.owner.state["phase"] as? String, "stopping")
-    // An ACK is accepted while inactive without consulting a broken clock.
     value.native.launches[0].stopped()
     XCTAssertTrue(value.owner.maySwitchBackend)
     XCTAssertEqual(value.owner.state["phase"] as? String, "idle")

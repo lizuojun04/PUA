@@ -1,11 +1,3 @@
-// 设置 › 主题: the palette follows the pick app-wide and is stored; custom
-// colours are guarded; the wallpaper row only exists when the system has a
-// wallpaper colour; the swatch row and the mode tiles are measured. Goldens:
-//
-//   flutter test --update-goldens test/settings/appearance_page_test.dart
-//
-// The goldens show the whole page, tile styles, launcher icons and launch screen included.
-
 import 'package:dsh_app/app.dart';
 import 'package:dsh_app/state/app_icon_state.dart';
 import 'package:dsh_app/state/appearance_state.dart';
@@ -44,7 +36,6 @@ class _FixedAppearance extends AppearanceController {
   AppearanceSettings build() => initial;
 }
 
-/// The launcher shows the default icon.
 class _Launcher extends LauncherIconChannel {
   const _Launcher();
 
@@ -59,8 +50,6 @@ List<Override> _overrides({Color? wallpaper, AppSettings settings = const AppSet
   dynamicColorChannelProvider.overrideWithValue(_Wallpaper(wallpaper)),
 ];
 
-/// The real app shell (themes follow [accentProvider]) around the page; tall
-/// enough that every group is laid out.
 Future<ProviderContainer> _pumpApp(WidgetTester tester, {Color? wallpaper}) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(390 * 2, 1700 * 2);
@@ -79,7 +68,6 @@ Future<ProviderContainer> _pumpApp(WidgetTester tester, {Color? wallpaper}) asyn
 
 ColorScheme _scheme(WidgetTester tester) => Theme.of(tester.element(find.byType(AppearancePage))).colorScheme;
 
-/// Golden app: real fonts, the theme of [accent].
 Widget _goldenApp(Widget home, Brightness brightness, AppAccent accent, List<Override> overrides) => ProviderScope(
   overrides: overrides,
   child: MaterialApp(
@@ -138,14 +126,12 @@ void main() {
     expect(primary, AppAccent.guardedSeed(pick, Brightness.light));
     expect(contrastRatio(Colors.white, primary), greaterThanOrEqualTo(4.5));
 
-    // Dragging the hue track lands on the hue under the finger.
     final track = tester.getRect(find.byType(HueSlider));
     await tester.tapAt(Offset(track.left + HueSlider.knob / 2 + (track.width - HueSlider.knob) * 0.5, track.center.dy));
     await tester.pumpAndSettle();
     final hue = Oklch.fromColor(Color(container.read(appearanceProvider).customColor)).h;
     expect(hue, closeTo(180, 2));
 
-    // Back to a preset: the panel folds away, the custom colour is kept.
     await tester.tap(find.bySemanticsLabel('配色：雾蓝'));
     await tester.pumpAndSettle();
     expect(find.byType(HueSlider), findsNothing);
@@ -202,7 +188,6 @@ void main() {
     Rect cardOf(Type picker) =>
         tester.getRect(find.ancestor(of: find.byType(picker), matching: find.byType(GlassSurface)).first);
 
-    // Mode previews and tile-style previews: same three columns.
     final modeCard = cardOf(ThemeModePicker);
     final modes = [
       for (final m in ['浅色', '深色', '跟随系统']) tester.getRect(find.byKey(ValueKey('theme-mode-$m'))),
@@ -210,7 +195,6 @@ void main() {
     final styles = [for (final s in TileStyle.values) tester.getRect(find.byKey(ValueKey('tile-style-${s.name}')))];
     expect(modes.first.left - modeCard.left, moreOrLessEquals(PickerGrid.inset, epsilon: 0.6));
     expect(modeCard.right - modes.last.right, moreOrLessEquals(PickerGrid.inset, epsilon: 0.6));
-    // Top: the same as the tile styles' (the card adds 4 above every group).
     expect(
       modes.first.top - modeCard.top,
       moreOrLessEquals(styles.first.top - cardOf(TileStylePicker).top, epsilon: 0.6),
@@ -220,7 +204,6 @@ void main() {
       expect(modes[i].width, moreOrLessEquals(styles[i].width, epsilon: 0.6), reason: 'column $i');
       if (i > 0) expect(modes[i].left - modes[i - 1].right, moreOrLessEquals(PickerGrid.gap, epsilon: 0.6));
     }
-    // The name sits as far under its preview as the tile styles' do.
     final modeLabel = tester.getRect(find.text('浅色'));
     final styleLabel = tester.getRect(find.text(TileStyle.values.first.label));
     expect(modeLabel.top - modes.first.bottom, moreOrLessEquals(styleLabel.top - styles.first.bottom, epsilon: 0.6));
@@ -241,7 +224,6 @@ void main() {
     ];
     expect(discs.first.left - card.left, moreOrLessEquals(PickerGrid.inset, epsilon: 0.6));
     expect(card.right - discs.last.right, moreOrLessEquals(PickerGrid.inset, epsilon: 0.6));
-    // 16 under the card's own 4 at the top, like every other picker.
     expect(discs.first.top - card.top, moreOrLessEquals(PickerGrid.inset + 4, epsilon: 0.6));
     final gaps = [for (var i = 1; i < discs.length; i++) discs[i].center.dx - discs[i - 1].center.dx];
     for (final g in gaps) {
@@ -291,7 +273,6 @@ void main() {
     expect(find.byType(HueSlider), findsOneWidget);
   });
 
-  // ── Goldens ────────────────────────────────────────────────────────────
 
   for (final (name, accent, state) in [
     ('appearance', AppAccent.mist, const AppearanceSettings(loaded: true)),
@@ -306,7 +287,6 @@ void main() {
       testWidgets('golden $name ($mode)', (tester) async {
         await tester.runAsync(loadGoldenFonts);
         usePhoneSurface(tester);
-        // The whole page, down to the wallpaper.
         tester.view.physicalSize = const Size(390 * 2, 2060 * 2);
         await tester.pumpWidget(
           _goldenApp(const AppearancePage(), brightness, accent, [
@@ -323,7 +303,6 @@ void main() {
     }
   }
 
-  // English smoke golden (i18n), light.
   testWidgets('golden appearance (en)', (tester) async {
     useEnglish();
     await tester.runAsync(loadGoldenFonts);

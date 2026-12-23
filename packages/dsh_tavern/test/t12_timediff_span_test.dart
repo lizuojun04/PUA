@@ -10,16 +10,12 @@ String _expand(String input, MacroContext context, bool legacy) =>
 
 void main() {
   test('timeDiff preserves finite long spans and existing submillisecond contexts in both modes', () {
-    // Fixed ST 7e8663cd + Moment 2.30.1: four pairs, en/zh-cn, both original
-    // entry points. All operands are valid ISO dates with zero host fallback.
     const sourceCases = [
       ('+200000-01-01T00:00:00Z', '-200000-01-01T00:00:00Z', 'in 400000 years', '400000 年后'),
       ('-200000-01-01T00:00:00Z', '+200000-01-01T00:00:00Z', '400000 years ago', '400000 年前'),
       ('+146138-01-01T00:00:00Z', '-146138-01-01T00:00:00Z', 'in 292276 years', '292276 年后'),
       ('+146139-01-01T00:00:00Z', '-146139-01-01T00:00:00Z', 'in 292278 years', '292278 年后'),
     ];
-    // These protect the existing public MacroContext extension. Their literal
-    // expectations come from the old product, not another ST/Node experiment.
     const contextCases = [
       (-500, '2024-01-01T00:00:00', '2024-01-01T00:00:00Z', 'in a few seconds'),
       (-500, '2024-01-01T00:00:00Z', '2024-01-01T00:00:00', 'a few seconds ago'),
@@ -121,8 +117,6 @@ void main() {
       chatId,
       'LEFT{{timeDiff::+200000-01-01T00:00:00Z::-200000-01-01T00:00:00Z}}RIGHT',
     );
-    // First target assertion. Raw097 VM source predicts LEFT184554 years agoRIGHT
-    // after its microsecond difference wraps; this is not a prior Dart run.
     const targetBody = 'LEFTin 400000 yearsRIGHT';
     expect(boundary.text, targetBody);
     final expected = [...beforeTarget, (boundary.nodeId, ordinary.nodeId, TavernRole.user, targetBody)];

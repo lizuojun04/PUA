@@ -1,4 +1,3 @@
-// Permanent deletion is separate from archive and never has an undo window.
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show SessionSummary;
@@ -14,12 +13,6 @@ import '../../common/app_dialog.dart';
 import '../../theme/app_icons.dart';
 import '../sessions_drawer.dart' show sessionTitle;
 
-/// A disabled destructive control always explains why it cannot be used.
-///
-/// Three distinct situations, three different answers: still finding out
-/// ("checking" / "temporarily unavailable"), the Host's own refusal, and a
-/// deletion that is fine to offer. "Not answered yet" is never reported as
-/// "this host does not support it".
 String? sessionDeletionDisabledReason(
   BuildContext context, {
   required AsyncValue<SessionDeletionSupport> available,
@@ -31,12 +24,8 @@ String? sessionDeletionDisabledReason(
   if (busy) return l10n.shellDeletingChats;
   if (available.hasError) return l10n.shellDeleteUnavailable;
   if (available.isLoading) return l10n.shellDeleteChecking;
-  // Exhaustive on purpose: a new capability state must decide its copy here,
-  // and "not asked yet" can never quietly borrow the Host's refusal.
   final String? capability = switch (available.value) {
     null || SessionDeletionSupport.unknown =>
-      // No live connection or no ready mux generation: nothing was asked, so
-      // say "try again once connected", not "unsupported".
       l10n.shellDeleteUnavailable,
     SessionDeletionSupport.supported => null,
     SessionDeletionSupport.unsupported => l10n.shellDeleteUnsupported,
@@ -61,7 +50,6 @@ class SessionDeleteTile extends ConsumerWidget {
   final VoidCallback onTap;
   final SessionDeletionOwner? owner;
 
-  /// Validate against the live archive instead of the drawer's visible rows.
   final bool archived;
 
   @override
@@ -102,8 +90,6 @@ Future<void> deleteSelectionFlow(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// [owner] must predate every sheet in the intent (including a row's action
-/// sheet). Its irrevocable lease prevents A -> B -> A from reviving consent.
 Future<void> deleteSessionsFlow(
   BuildContext context,
   WidgetRef ref,
@@ -129,8 +115,6 @@ Future<void> deleteSessionsFlow(
     context: context,
     builder: (dialog) => Consumer(
       builder: (context, ref, _) {
-        // Rebuild on capability/connection changes; confirmation itself still
-        // checks the lease synchronously immediately before it returns consent.
         final available = ref.watch(sessionDeletionAvailableProvider);
         final busy = ref.watch(sessionDeletionBusyProvider);
         final scope = ref.watch(drawerScopeProvider);
@@ -174,10 +158,7 @@ Future<void> deleteSessionsFlow(
     ),
   );
   if (!context.mounted || confirmed != true || !owner.isCurrent(ref)) return;
-  // Do not reinterpret an old selection as a newly created selection with the
-  // same IDs while the confirmation was open.
   if (selection != null && !identical(ref.read(drawerSelectionProvider), selection)) return;
-  // One thud for the lot, however many were picked.
   Feel.thud();
   final navigator = Navigator.of(context, rootNavigator: true);
   final progress = DialogRoute<void>(
@@ -210,7 +191,6 @@ Future<void> deleteSessionsFlow(
     deleted = const [];
     failures = {for (final id in ids) id: 'failed'};
   } finally {
-    // Remove only our own route, never a host switcher's or another dialog.
     if (navigator.mounted && progress.isActive) navigator.removeRoute(progress);
   }
   if (!context.mounted || !owner.isCurrent(ref)) return;
@@ -220,8 +200,6 @@ Future<void> deleteSessionsFlow(
     if (failures.isEmpty) {
       notifier.end();
     } else {
-      // Successful rows disappear only after server acknowledgement. Failed
-      // rows stay selected so they can be inspected or explicitly retried.
       notifier.setAll(failures.keys);
     }
     if (!context.mounted || !owner.isCurrent(ref)) return;
@@ -260,8 +238,6 @@ Future<void> deleteSessionsFlow(
   );
 }
 
-// This receipt belongs at the top: a bottom snackbar covers the composer
-// as soon as the person closes the drawer to continue chatting.
 void _showDeletionReceipt(BuildContext context, int count) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;

@@ -209,7 +209,6 @@ test('the pipeline asks the decoder for what the store asked for', async t => {
   };
   t.after(() => { process._linkedBinding = original; });
   const source = jpeg(frame(40, 30));
-  // A view into something larger, the way the store's Uint8Arrays can be.
   const holder = Buffer.alloc(16 + source.length);
   source.copy(holder, 16);
   const view = new Uint8Array(holder.buffer, holder.byteOffset + 16, source.length);

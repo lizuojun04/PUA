@@ -1,18 +1,3 @@
-// 按住确认: the main key of 解除限制's confirmation page. A tap does nothing;
-// holding it for [HoldToConfirmButton.hold] fills it from the left and then
-// confirms. Letting go early drains it back.
-//
-// ```
-// ╭──────────────────────────────────────────╮
-// │████████████  我了解风险，开启              │  52, stadium, danger
-// ╰──────────────────────────────────────────╯
-// ```
-//
-// Raw pointers, not a gesture recogniser: there is no tap or long-press
-// semantics action to fire it with, so neither an accessibility action (the
-// phone agent's own service included) nor a stray tap can confirm. A screen
-// reader's double-tap-and-hold is a real hold and works.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -31,13 +16,10 @@ class HoldToConfirmButton extends StatefulWidget {
 
   final String label;
 
-  /// Read with the label: how to use it (「按住按钮约 1.5 秒」).
   final String hint;
   final VoidCallback onConfirmed;
   final bool enabled;
 
-  /// How long to hold. Not shortened when animations are off: it is the
-  /// friction, not a decoration.
   static const hold = Duration(milliseconds: 1500);
   static const height = 52.0;
 
@@ -46,14 +28,12 @@ class HoldToConfirmButton extends StatefulWidget {
 }
 
 class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTickerProviderStateMixin {
-  // preserve: with the system's 移除动画 on, a normal controller runs at 5% (a 75 ms "hold").
   late final AnimationController _fill = AnimationController(
     vsync: this,
     duration: HoldToConfirmButton.hold,
     animationBehavior: AnimationBehavior.preserve,
   )..addStatusListener(_onStatus);
 
-  /// The finger holding it; others are ignored.
   int? _pointer;
   bool _done = false;
 
@@ -63,7 +43,6 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
     if (!widget.enabled) {
       _release();
     } else if (!old.enabled && _done) {
-      // Confirmed, and what that started gave the key back (it failed): hold again.
       _done = false;
       _fill.value = 0;
     }
@@ -97,7 +76,6 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
   void _release() {
     _pointer = null;
     if (_done) return;
-    // Drains back quicker than it filled.
     unawaited(_fill.animateBack(0, duration: AppMotion.of(context, AppMotion.standard)));
   }
 
@@ -149,8 +127,6 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
                     fit: StackFit.expand,
                     children: [
                       face(colors.danger.withValues(alpha: 0.12), colors.danger),
-                      // The filled face, revealed from the left as the hold goes on;
-                      // its label sits exactly over the one below.
                       ClipRect(
                         clipper: _LeftPart(_fill.value),
                         child: face(colors.danger, colors.onDanger),
@@ -167,7 +143,6 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
   }
 }
 
-/// The left [fraction] of the box.
 class _LeftPart extends CustomClipper<Rect> {
   const _LeftPart(this.fraction);
 

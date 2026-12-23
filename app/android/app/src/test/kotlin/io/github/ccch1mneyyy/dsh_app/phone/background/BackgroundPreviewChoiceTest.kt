@@ -10,7 +10,6 @@ class BackgroundPreviewChoiceTest {
     @Test fun visibleAppWinsBeforeItsTargetIsReadyAndDoesNotConsultReadyOrder() {
         val requests = listOf(overlay(1), app(2))
         assertEquals(2L, choosePreviewTask(requests, 1))
-        // No ready-target input exists in this production selector: late A readiness cannot win.
         assertEquals(2L, choosePreviewTask(requests, 2))
     }
 

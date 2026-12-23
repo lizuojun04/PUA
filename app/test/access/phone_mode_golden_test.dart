@@ -1,8 +1,3 @@
-// Goldens for first run's 确认方式 sheet over 「想让 PUA 帮你做哪些事」:
-// nothing chosen yet, and 全程自动 chosen with what stays with the person.
-//
-//   flutter test --update-goldens test/access/phone_mode_golden_test.dart
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/phone_state.dart';
@@ -35,7 +30,6 @@ void main() {
       testWidgets('$name ($mode)', (tester) async {
         if (english) useEnglish();
         await tester.runAsync(loadGoldenFonts);
-        // The disclosure was accepted already: picking 手机操控 goes straight to the choice.
         SharedPreferences.setMockInitialValues({PhoneController.disclosureKey: true});
         FakePhoneNative(status: phoneStatus(enabled: false)).install();
         usePhoneSurface(tester);
@@ -53,7 +47,6 @@ void main() {
             ],
           ),
         );
-        // Read now, so the accepted disclosure is known before the tap.
         ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(phoneProvider);
         await _frames(tester);
         await tester.tap(find.byKey(const ValueKey('access-feature-phone')));

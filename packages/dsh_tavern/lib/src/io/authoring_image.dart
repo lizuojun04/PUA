@@ -5,8 +5,6 @@ import 'package:image/image.dart' as image;
 import '../authoring.dart';
 import '../authoring_render.dart';
 
-/// The result DTO already owns immutable bytes. Validate only at this host
-/// boundary: a matching signature alone is not successful image decoding.
 void validateAuthoringImage(TavernAuthoringRenderResult result, TavernAuthoringHostBinding binding) {
   final bytes = result.bytes;
   final width = result.pixelWidth, height = result.pixelHeight;

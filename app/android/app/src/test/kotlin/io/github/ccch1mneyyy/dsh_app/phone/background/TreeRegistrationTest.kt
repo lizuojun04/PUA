@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Exercises production retention with controlled RPC outcomes; not an Android Binder test. */
 class TreeRegistrationTest {
     @Test fun failedRegisterReplyRetainsTheOriginalClientForCleanup() {
         val original = Any()
@@ -39,9 +38,8 @@ class TreeRegistrationTest {
         }
         registration.register(original) { }
         assertFalse(registration.close { registration.unregister() })
-        assertEquals(1, removed.size) // No automatic second attempt in this close.
+        assertEquals(1, removed.size)
         failure = false
-        // Models the documented subsequent UiAutomation DISCONNECTED early return.
         assertTrue(registration.close { })
         assertEquals(2, removed.size)
         removed.forEach { assertSame(original, it) }

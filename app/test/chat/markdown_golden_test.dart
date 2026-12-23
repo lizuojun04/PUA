@@ -1,7 +1,3 @@
-// Goldens for reply rendering: maths with workspace images (loaded and
-// missing), the text constructs, the block constructs, and a reply caught
-// mid-stream.
-
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -19,7 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/harness.dart';
 import 'support/markdown_samples.dart';
 
-/// `chart.png` is a real picture; anything else is missing.
 class _Reader implements WorkspaceImageReader {
   _Reader(this.chart);
 
@@ -32,7 +27,6 @@ class _Reader implements WorkspaceImageReader {
   }
 }
 
-/// A 640×400 bar chart, drawn here so the golden shows a real image.
 Future<Uint8List> _chartPng() async {
   const size = Size(640, 400);
   final recorder = ui.PictureRecorder();

@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.files.saf
 
-/** Modes recently removed from canonical guest paths, shared by both document scopes. */
 class SafPermissionStore(
     private val ttlMs: Long = 60_000,
     private val capacity: Int = 2048,

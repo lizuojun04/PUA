@@ -1,9 +1,3 @@
-// The pet and the plugins' bars above the composer: the
-// capsule row and the status line are perches too. The pet stands on the
-// topmost one — its foot line on the row's top edge within 0.5 px, its body
-// clear of every capsule, the capsules still taking their taps — hops up
-// when a bar appears and back down to the composer when the bars give way.
-
 import 'dart:math' as math;
 
 import 'package:dsh_app/pets/pet_sheets.dart';
@@ -26,11 +20,8 @@ import 'support.dart';
 
 late TestClock clock;
 
-/// Whether the bars show (false: a reply generating).
 final _visible = ValueNotifier<bool>(true);
 
-/// The bottom of the chat page: the plugins' bars over the composer, under
-/// the pet stage, as chat_screen.dart lays them out.
 Widget _page(FakeComposer composer) => Scaffold(
   backgroundColor: Colors.transparent,
   body: AppBackdrop(
@@ -89,11 +80,9 @@ Future<void> _pump(WidgetTester tester, FakeBridge bridge, FakeComposer composer
       ],
     ),
   );
-  // The contributions arrive, the row rises, the pet hops up onto it.
   await _settle(tester);
 }
 
-/// Lets a bar's rise and then the hop it causes finish.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 2; i++) {
     await tester.pump();
@@ -104,7 +93,6 @@ Future<void> _settle(WidgetTester tester) async {
 
 double _footY(WidgetTester tester) => petCanvas(tester).top + deepy.baseline * petScaleOn(tester, deepy);
 
-/// The body's hit box on screen (what takes the pet's taps).
 Rect _body(WidgetTester tester) {
   final s = petScaleOn(tester, deepy);
   final box = deepy.hitBoxFor(deepy.animations['idle']!);
@@ -144,13 +132,11 @@ void main() {
     for (final c in capsules) {
       expect(body.intersect(c).isEmpty || body.intersect(c).height <= 0.5, isTrue, reason: '$body over $c');
     }
-    // Default spot: a quarter along the row, so right above a capsule.
     final under = capsules.firstWhere(
       (c) => c.left <= body.center.dx && body.center.dx <= c.right,
       orElse: () => capsules.first,
     );
 
-    // The capsules keep their taps, the one under the pet first.
     for (final c in [under, ...capsules.where((c) => c != under)]) {
       await tester.tapAt(c.center);
       await tester.pump(const Duration(milliseconds: 200));
@@ -177,8 +163,6 @@ void main() {
     expect((_footY(tester) - strip.top).abs(), lessThanOrEqualTo(0.5), reason: 'on the topmost bar');
     expect(_body(tester).bottom, lessThanOrEqualTo(strip.top + 0.5));
 
-    // A reply generating: both bars sink behind the composer; the pet goes
-    // back to it (the bars on their way out are no perch).
     _visible.value = false;
     await _settle(tester);
     expect(petLayer(tester).perch, PerchKind.composer);

@@ -1,4 +1,3 @@
-// Opaque control colours for view-v2, derived from each node's own surface.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -22,15 +21,6 @@ double _luminance(int rgb) {
   return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
 }
 
-/// Every colour a v2 control paints, computed from the node's actual opaque
-/// surface, ink and accent (the styles interpreter has already corrected the
-/// accent against that surface). Fills are opaque mixes, never alpha; each
-/// text colour is re-checked at 4.5:1 against the fill it sits on, and each
-/// state boundary (input outline, selected outline, rating star) at 3:1.
-///
-/// Selection and primary actions use a tonal accent fill with an accent
-/// outline. Nothing here is a solid accent fill with inverse text: that is the
-/// app's own approval and permission button, which plugin content never gets.
 @immutable
 class DshUiPluginTones {
   const DshUiPluginTones._({
@@ -75,34 +65,25 @@ class DshUiPluginTones {
     );
   }
 
-  /// The node's own background and text.
   final Color surface;
   final Color ink;
   final Color muted;
 
-  /// Accent text and graphics on [surface] (≥ 4.5:1).
   final Color accent;
 
-  /// Quiet edge of a button or option; its label identifies it.
   final Color hairline;
 
-  /// Edge of an input (≥ 3:1 against [surface]).
   final Color line;
 
-  /// A recessed neutral fill: segmented track, code header, neutral buttons.
   final Color well;
   final Color wellInk;
   final Color wellMuted;
 
-  /// Tonal accent fill of a selected option or a primary action.
   final Color tint;
 
-  /// Accent text on [tint] (≥ 4.5:1).
   final Color onTint;
 
-  /// Selected / primary outline (≥ 3:1 against [tint] and [well]).
   final Color accentLine;
 
-  /// Graphics of a control that cannot act right now.
   final Color inactive;
 }

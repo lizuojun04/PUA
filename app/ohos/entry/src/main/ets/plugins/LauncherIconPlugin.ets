@@ -1,5 +1,3 @@
-// 桌面图标：bundleManager 的备用图标（API 26）。app.json5 的 alternateIcons 按 Dart 的图标名
-// 声明，mist 是应用自己的图标，所以它等于没有备用图标。
 import bundleManager from '@ohos.bundle.bundleManager';
 import { BusinessError } from '@ohos.base';
 import {
@@ -8,7 +6,6 @@ import {
 
 const DEFAULT_ICON: string = 'mist';
 const ALTERNATE_ICONS: string[] = ['night', 'frost', 'ink'];
-// 取消备用图标时本来就没有启用的：已经是默认图标。
 const NO_ALTERNATE_ENABLED: number = 17700309;
 
 function iconReply(current: string): Map<string, Any> {
@@ -32,7 +29,6 @@ export default class LauncherIconPlugin implements FlutterPlugin, MethodCallHand
     this.channel = undefined;
   }
 
-  // 系统的 mask 没有公开接口可读，不答 mask：Dart 用自己的圆角方形画预览。
   private async current(): Promise<string> {
     const enabled = (await bundleManager.getAlternateIcons()).filter((icon: bundleManager.AlternateIconInfo) => icon.enabled);
     if (enabled.length === 0) return DEFAULT_ICON;

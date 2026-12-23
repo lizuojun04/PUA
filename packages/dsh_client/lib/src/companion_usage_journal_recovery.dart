@@ -1,8 +1,5 @@
 part of 'companion_memory_store.dart';
 
-/// A healthy writer opens the actual journal first. Once recovery has created
-/// its guard, keep a shared SQLite lock until that journal handle is closed.
-/// This also covers the gap where Windows requires the probe to be closed.
 Database? _usageWriterGuard(String path) {
   final guardPath = '$path.recovery-lock';
   if (!File(guardPath).existsSync()) return null;
@@ -20,12 +17,8 @@ Database? _usageWriterGuard(String path) {
 bool _damagedUsagePage(SqliteException error) =>
     error.resultCode == SqlError.SQLITE_CORRUPT || error.resultCode == SqlError.SQLITE_NOTADB;
 
-// SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE keeps SQLite from discarding a committed
-// WAL when the last handle closes on a database with an unreadable header.
 const _noCheckpointOnClose = 1006;
 
-// unix-excl locks the database at the first read, before SQLite parses a
-// malformed header. POSIX process locks still permit another local connection.
 ({Database? probe, bool otherHandle}) _claimDamagedJournal(String path) {
   Database? probe;
   var otherHandle = false;
@@ -88,10 +81,8 @@ int? _journalHandleCount(String path) {
         }
         if (sameFile && ++matches > 1) return matches;
       } on PathNotFoundException {
-        // The enumeration itself can have already closed its directory handle.
         continue;
       } on FileSystemException {
-        // Other entries can still prove that a second reader is present.
         incomplete = true;
       }
     }
@@ -101,8 +92,6 @@ int? _journalHandleCount(String path) {
   }
 }
 
-// An idle SQLite connection holds no transaction lock. On Linux its open
-// descriptor still names the original inode even after an exclusive probe succeeds.
 bool _linuxPeerHoldsJournal(String path) {
   final String target, self;
   final List<FileSystemEntity> processes, ownHandles;
@@ -114,8 +103,6 @@ bool _linuxPeerHoldsJournal(String path) {
   } on FileSystemException {
     return false;
   }
-  // An unlinked hard link has no usable name. Compare the device and inode
-  // reported for the descriptors without opening the SQLite file again.
   final ownId = _openJournalIdentity(self, ownHandles, target);
   for (final process in processes.whereType<Directory>()) {
     if (process.path == self || int.tryParse(process.path.substring('/proc/'.length)) == null) {
@@ -132,13 +119,9 @@ bool _linuxPeerHoldsJournal(String path) {
           if (name == target || (name.startsWith('/') && FileSystemEntity.identicalSync(name, target))) {
             return true;
           }
-        } on FileSystemException {
-          // The descriptor closed or became inaccessible after the listing.
-        }
+        } on FileSystemException catch (_) {}
       }
-    } on FileSystemException {
-      // Kernel threads and processes outside this user's view may not expose fds.
-    }
+    } on FileSystemException catch (_) {}
   }
   return false;
 }
@@ -199,8 +182,6 @@ _JournalUsage? _journalUsage(String table, Row row) {
   }
 }
 
-/// Fetch by rowid so an unreadable overflow chain in one body cannot conceal
-/// a sibling row whose complete receipt is still retrievable.
 Iterable<Row> _readableUsageRows(Database journal, String table, {bool includeSlot = false}) sync* {
   final columns = includeSlot ? 'rowid AS receipt_slot,*' : '*';
   final slots = <int>{};
@@ -223,9 +204,6 @@ Iterable<Row> _readableUsageRows(Database journal, String table, {bool includeSl
 
   final tableSlots = 'SELECT rowid FROM $table NOT INDEXED ORDER BY rowid';
   if (!scan(tableSlots)) {
-    // A leaf can stop a walk before its readable suffix. The key index has
-    // a different physical order; sorting it by rowid in SQL would buffer
-    // all keys and lose even its readable prefix on a later error.
     scan('$tableSlots DESC');
     try {
       final keys = journal.select("SELECT name FROM pragma_index_list(?) WHERE origin IN ('pk','u')", [table]);
@@ -245,8 +223,6 @@ Iterable<Row> _readableUsageRows(Database journal, String table, {bool includeSl
     }
   }
 
-  // Replay proven slots in journal order, regardless of which walk found them.
-  // Never probe the integer distances between unrelated rowids.
   for (final slot in slots.toList()..sort()) {
     try {
       final rows = journal.select('SELECT $columns FROM $table NOT INDEXED WHERE rowid=?', [slot]);
@@ -257,8 +233,6 @@ Iterable<Row> _readableUsageRows(Database journal, String table, {bool includeSl
   }
 }
 
-// A broken receipt-table index does not invalidate a separately stored order.
-// An unreadable or duplicated mapping cannot prove a position.
 Map<(String, int), int?> _readOriginalSequences(Database journal) {
   final result = <(String, int), int?>{};
   for (final row in _readableUsageRows(journal, 'original_receipt_order', includeSlot: true)) {
@@ -311,7 +285,6 @@ bool _recoverableReply(_JournalReply reply) =>
       final String? label] when id.startsWith('screen:') && checksum is String) {
     final parts = checksum.split(':');
     final grant = parts.length == 3 && parts.first == 'v2' ? int.tryParse(parts[1]) : null;
-    // A legacy digest proves the original words, with no permission to extract them.
     final digest = grant == null ? _screenUsageChecksum(fields) : 'v2:$grant:${_screenUsageChecksum([...fields, grant])}';
     if (checksum == digest) {
       return (line: (history: (id: archive, cutoff: cutoff), id: id, sessionId: session, characterId: role,

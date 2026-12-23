@@ -1,8 +1,3 @@
-// The media card (media-generation §5.1–§5.4), against the synthetic v1
-// fixtures: parsing, placement in the chat (cardOnly after a folded turn),
-// the reply's same-path image left out, geometry, the metadata line, save /
-// share from the original bytes, the viewer, and goldens.
-
 import 'package:dsh_app/ui/fx/image_gen/image_generation.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/features_state.dart' show jobsProvider;
@@ -29,7 +24,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/support/harness.dart';
 import 'support.dart';
 
-/// The chat page on [fixture]'s conversation, its pictures served.
 Future<ChatHarness> pumpConversation(
   WidgetTester tester,
   String fixture, {
@@ -153,7 +147,6 @@ void main() {
       expect(find.text('图像 · 3:4 · 2 张'), findsOneWidget);
       expect(find.byType(MediaCard), findsOneWidget);
       expect(find.byType(MediaCell), findsNWidgets(2));
-      // The reply names cat-1.png too: drawn once, in the card.
       expect(find.descendant(of: find.byType(MarkdownImage), matching: find.byType(Image)), findsNothing);
       expect(
         find.descendant(of: find.byType(MediaMetaLine), matching: find.text('AI 生成 · Seedream 5.0 · 3:4 · 约 ¥0.60')),
@@ -189,7 +182,6 @@ void main() {
         expect(meta.left, moreOrLessEquals(cell.left, epsilon: 0.5));
         final row = tester.getRect(find.byType(MediaActionRow));
         expect(row.top - meta.bottom, moreOrLessEquals(MediaCardMetrics.actionsGap, epsilon: 0.5));
-        // The first icon's glyph sits on the text edge (the bar bleeds 8).
         final save = tester.getRect(
           find.descendant(of: find.byType(MediaActionRow), matching: find.byIcon(AppIcons.save)),
         );
@@ -241,11 +233,9 @@ void main() {
     testWidgets('a running video waits in its shape', (tester) async {
       await pumpConversation(tester, 'synthetic_video_running');
       expect(find.text('生成中'), findsOneWidget);
-      // What was asked; 「AI 生成」 is for what was made.
       expect(find.descendant(of: find.byType(MediaMetaLine), matching: find.textContaining('AI 生成')), findsNothing);
       expect(find.descendant(of: find.byType(MediaMetaLine), matching: find.textContaining('5 秒')), findsOneWidget);
       expect(find.byType(MediaActionRow), findsNothing);
-      // 16:9 at the column's width.
       final box = tester.getRect(find.descendant(of: find.byType(MediaCard), matching: find.byType(ImageGeneration)));
       expect(box.width / box.height, moreOrLessEquals(16 / 9, epsilon: 0.01));
     });
@@ -386,7 +376,6 @@ void main() {
       expect(find.text('图像 · 1:1 · 1 张'), findsOneWidget);
     });
 
-    // CR-722ae3f suggestion 1: only a whole, valid header is hidden.
     for (final text in [
       '〔生成图像的方法〕示例',
       '〔生成图像的方法〕\n示例',
@@ -409,7 +398,6 @@ void main() {
   group('titles', () {
     test('a title that starts with a request shows what follows; a cut-short one, the kind', () {
       expect(chatTitleShown('〔生成图像 · 3:4 · 2 张 · Seedream 5.0〕 画一只橘猫'), '画一只橘猫');
-      // DSH's fallback: the first message's leading eight words.
       expect(chatTitleShown('〔生成图像 · 3:4 · 2 张 · Seedream'), '生成图像');
       expect(chatTitleShown('〔生成视频 · 5 秒 · 720p〕'), '生成视频');
       expect(chatTitleShown('窗台上的橘猫'), '窗台上的橘猫');

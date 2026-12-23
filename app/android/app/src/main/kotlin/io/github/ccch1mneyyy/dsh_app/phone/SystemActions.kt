@@ -30,7 +30,6 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Whether one of this app's activities is resumed (the clipboard and background-start rules care). */
 object AppVisibility : Application.ActivityLifecycleCallbacks {
     private val resumed = AtomicInteger()
     private val resumedActivities = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Activity, Boolean>())
@@ -60,7 +59,6 @@ object AppVisibility : Application.ActivityLifecycleCallbacks {
     override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
 }
 
-/** System tools on Android: no permission beyond what the app already has, plus SET_ALARM (normal). */
 class SystemActions(private val app: Context) : SystemApi {
     override fun calendarList(start: java.time.LocalDate, until: java.time.LocalDate, zone: java.time.ZoneId) =
         readCalendar(app, start, until, zone)
@@ -99,7 +97,6 @@ class SystemActions(private val app: Context) : SystemApi {
         false
     }
 
-    /** Fresh facts for named skill apps only; unavailable metadata never adds an execution gate. */
     @Suppress("DEPRECATION")
     internal fun currentSkillApps(packages: Set<String>): List<PhoneSkillScript.App> = packages.mapNotNull { pkg ->
         val info = try {
@@ -153,7 +150,6 @@ class SystemActions(private val app: Context) : SystemApi {
         return out
     }
 
-    /** PM facts classify the target; missing identity does not make the original Intent invalid. */
     private fun prepare(intent: Intent, noticeWhat: String, flags: Int = PackageManager.MATCH_DEFAULT_ONLY,
                         allowChoice: Boolean = true, forceChoice: Boolean = false): Either<String, SystemLaunch> {
         if (forceChoice) {
@@ -189,7 +185,6 @@ class SystemActions(private val app: Context) : SystemApi {
     override fun prepareLaunch(app: AppEntry): Either<String, SystemLaunch> = try {
         val intent = pm.getLaunchIntentForPackage(app.packageName)
         if (intent == null) prepareFailed() else {
-            // Launcher Intents need not match CATEGORY_DEFAULT. Keep the PM's exact launcher.
             intent.setPackage(app.packageName)
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             prepare(intent, AppStrings.get(this.app, R.string.phone_notice_open_app, app.label),
@@ -246,7 +241,6 @@ class SystemActions(private val app: Context) : SystemApi {
         }
     } catch (_: Exception) { prepareFailed() }
 
-    /** Fallback is preparation only, before any safety decision or platform start. */
     private fun navigate(spec: IntentSpec.Navigate): Either<String, SystemLaunch> {
         val choices = when (spec.map) {
             "amap" -> listOf(NavUris.amap(spec) to NavUris.AMAP)
@@ -295,7 +289,6 @@ class SystemActions(private val app: Context) : SystemApi {
 
     override fun launch(plan: SystemLaunch, dispatch: PhoneTasks.SystemDispatch): SysResult {
         val native = plan as NativeLaunch
-        // Core checks the current prepared target before dispatch. Stop can still revoke this start.
         if (!dispatch.commitStart()) throw InterruptedException(PhoneTasks.STOPPED_MESSAGE)
         try {
             app.startActivity(native.intent)
@@ -305,8 +298,6 @@ class SystemActions(private val app: Context) : SystemApi {
         val attempted = AppStrings.get(app, R.string.phone_system_start_attempted, native.noticeWhat)
         val exempt = AppVisibility.visible || PhoneRegistry.mainDriver != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
         if (exempt) return SysResult(true, attempted, native.target)
-        // A separate commitment: a stop during startActivity must not start a new review.
-        // The Core uses its existing task-owned handoff; this never replays the original Intent.
         if (!dispatch.commitNotice()) {
             Thread.currentThread().interrupt()
             return SysResult(true, attempted, native.target)
@@ -369,7 +360,6 @@ class SystemActions(private val app: Context) : SystemApi {
             }
         }
         val limit = 20_000
-        // Keep a complete surrogate pair out of the preview when it crosses the limit.
         val end = if (text.length > limit && text[limit - 1].isHighSurrogate() && text[limit].isLowSurrogate()) limit - 1 else limit
         // l10n:keep agent tool result
         val shown = if (text.length > limit) text.take(end) + "\n…（后面还有 ${text.length - end} 字）" else text
@@ -388,7 +378,7 @@ class SystemActions(private val app: Context) : SystemApi {
         main.post(task)
         try {
             if (!done.await(3, TimeUnit.SECONDS)) {
-                task.cancel(false) // Revoke queued work; an operation already running is not interrupted.
+                task.cancel(false)
             }
         } catch (e: InterruptedException) {
             task.cancel(false)

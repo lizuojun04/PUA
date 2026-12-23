@@ -1,10 +1,7 @@
 import 'dart:math' as math;
 
-/// How an SSH host authenticates. The secret itself lives in the
-/// [SecretStore] under [SshSecrets] keys, never in this config.
 enum SshAuthMethod { password, privateKey, openSsh }
 
-/// One saved SSH host. Persisted as JSON in SharedPreferences (no secrets).
 class SshHostConfig {
   const SshHostConfig({
     required this.id,
@@ -19,23 +16,18 @@ class SshHostConfig {
     this.hostKeyFingerprint,
   });
 
-  /// Stable id (`ssh-<hex>`); also the secret-store namespace.
   final String id;
 
-  /// What the person calls it ("电脑", "家里的 Mac").
   final String name;
   final String host;
   final int port;
   final String user;
   final SshAuthMethod auth;
 
-  /// Negotiate delayed SSH compression when supported by the server.
   final bool compression;
 
-  /// Default cwd for new conversations. Expand ~ against the remote home.
   final String? workingDirectory;
 
-  /// The remote shell can be Git Bash while the host uses Windows paths.
   String? resolvedDirectory(String? home) {
     final p = workingDirectory?.trim();
     if (p == null || p.isEmpty) return null;
@@ -51,8 +43,6 @@ class SshHostConfig {
     return p;
   }
 
-  /// Pinned host key (trust on first use), e.g. `ssh-ed25519` and the
-  /// OpenSSH `SHA256:…` fingerprint. Null until the person accepts it.
   final String? hostKeyType;
   final String? hostKeyFingerprint;
 
@@ -64,12 +54,8 @@ class SshHostConfig {
       ? '$user@$host'
       : '$user@$host:$port';
 
-  /// Fields that require a new SSH session when they change (name and the
-  /// pinned key don't).
   String get connectionKey => [host, port, user, auth.name, compression].join('\u0000');
 
-  /// Changing where we connect forgets the pinned key: it belonged to the old
-  /// machine.
   SshHostConfig copyWith({
     String? name,
     String? host,
@@ -157,13 +143,11 @@ class SshHostConfig {
       Object.hash(id, name, host, port, user, auth, compression, workingDirectory, hostKeyType, hostKeyFingerprint);
 }
 
-/// The secret material for one SSH host, loaded from the [SecretStore].
 class SshSecrets {
   const SshSecrets({this.password, this.privateKey, this.passphrase});
 
   final String? password;
 
-  /// PEM text (OpenSSH, PKCS#1 RSA or SEC1 EC).
   final String? privateKey;
   final String? passphrase;
 

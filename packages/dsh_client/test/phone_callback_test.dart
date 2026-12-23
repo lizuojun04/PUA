@@ -319,7 +319,6 @@ void main() {
       try {
         await request.response.close();
       } catch (_) {
-        /* Bounded receiver aborted. */
       }
     };
     await expectLater(client.next(), throwsA(isA<DshProtocolException>()));

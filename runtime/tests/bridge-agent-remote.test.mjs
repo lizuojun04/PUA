@@ -1,5 +1,3 @@
-// Node-only Remote handler and iterator behavior. The actual Cordis/Gateway
-// boundary is tested separately in bridge-agent-remote-engine.test.mjs.
 import assert from 'node:assert/strict';
 import { homedir } from 'node:os';
 import { join } from 'node:path';

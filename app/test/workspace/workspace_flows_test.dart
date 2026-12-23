@@ -1,8 +1,3 @@
-// Workspace flows against the in-memory host: the drawer's switcher filters
-// the list and pins conversations, 「添加工作区」 walks the folder picker
-// (browse, new folder, add), the management page renames, pins, groups and
-// removes, and remote hosts only get what their carrier serves.
-
 import 'dart:ui' show Tristate;
 
 import 'package:dsh_app/state/connection_state.dart';
@@ -41,7 +36,6 @@ Future<ProviderContainer> _pump(WidgetTester tester, Widget home, List<Override>
   return ProviderScope.containerOf(tester.element(find.byType(home.runtimeType).first));
 }
 
-/// A registry whose first baseline arrives only when the test says so.
 class _LateWorkspaces extends WorkspacesController {
   @override
   WorkspacesState build() => const WorkspacesState(status: WorkspacesStatus.loading);
@@ -59,7 +53,6 @@ class _RemoteHost extends ActiveHostController {
   HostRef build() => HostRef.ssh(id);
 }
 
-/// The real phone-side view (shared preferences), starting empty.
 List<Override> _live(FakeWorkspaceHost host) => workspaceOverrides(host, livePrefs: true);
 
 Finder _tileTitles() => find.descendant(of: find.byType(SessionTile), matching: find.byType(Text));
@@ -93,13 +86,11 @@ void main() {
       expect(_titles(tester), ['写一篇 proot 入门']);
       expect(container.read(workspacePrefsProvider).selected, 'ws-2');
 
-      // New conversations now start there.
       await container.read(sessionsProvider.notifier).create();
       expect(host.argsOf('session/create').last, {
         'request': {'workspaceId': 'ws-2'},
       });
 
-      // An empty workspace says so.
       await _openSwitcher(tester);
       await tester.tap(find.text('notes'));
       await _settle(tester);
@@ -147,7 +138,6 @@ void main() {
       expect(find.text('4'), findsOneWidget);
       expect(find.text('Studio'), findsOneWidget);
       expect(find.text('其他'), findsNothing);
-      // Studio stays ahead of Web even though the first Studio row no longer matches.
       await check('/SDCARD/doc', ['博客', 'Launch Pad']);
       await check('手机存储/DOC', ['博客', 'Launch Pad']);
       expect(host.calls, hasLength(calls));
@@ -240,7 +230,6 @@ void main() {
       await tester.tap(find.text('code'));
       await _settle(tester);
       expect(host.argsOf('directoryPicker/list').last, {'path': '/root/code'});
-      // Dot folders wait behind a toggle.
       expect(find.text('.cache'), findsNothing);
       await tester.tap(find.text('显示 1 个隐藏文件夹'));
       await _settle(tester);
@@ -257,7 +246,6 @@ void main() {
       expect(host.argsOf('directoryPicker/createDirectory').single, {'path': '/root/code', 'name': 'new-app'});
       expect(find.text('添加「new-app」'), findsOneWidget);
 
-      // Back goes up one level before it leaves the browser.
       await tester.tap(find.byTooltip('返回'));
       await _settle(tester);
       expect(find.text('添加「code」'), findsOneWidget);
@@ -274,7 +262,6 @@ void main() {
       final prefs = container.read(workspacePrefsProvider);
       expect(container.read(workspacesProvider).byId(prefs.selected)?.path, '/root/code/new-app');
       expect(prefs.recent, ['/root/code']);
-      // The drawer now shows the new, empty workspace.
       expect(find.text('这里还没有对话'), findsOneWidget);
     });
 
@@ -299,12 +286,10 @@ void main() {
       await tester.tap(find.text('前往'));
       await _settle(tester);
       expect(host.argsOf('directoryPicker/list').last, {'path': '/sdcard/Documents'});
-      // Phone storage reads as such in the crumbs.
       expect(find.widgetWithText(BreadcrumbCapsule, '手机存储'), findsOneWidget);
       expect(find.text('blog'), findsOneWidget);
     });
 
-    // A Windows host (#1309): its drive paths go as typed, the root keeps its slash.
     for (final path in ['C:/Users/me/project', 'C:/']) {
       testWidgets('a Windows host path goes to the host as typed: $path', (tester) async {
         final host = sampleWorkspaceHost();
@@ -340,7 +325,6 @@ void main() {
         await _settle(tester);
       }
 
-      // Rename: a clash is refused, a new name lands.
       await openSheet('notes');
       await tester.tap(find.text('重命名'));
       await _settle(tester);
@@ -359,7 +343,6 @@ void main() {
       });
       expect(find.text('笔记'), findsOneWidget);
 
-      // Pin: a 置顶 section on top.
       await openSheet('笔记');
       await tester.tap(find.text('置顶'));
       await _settle(tester);
@@ -368,7 +351,6 @@ void main() {
       await _settle(tester);
       expect(find.text('置顶'), findsOneWidget);
 
-      // Group: a new group becomes a section.
       await openSheet('博客');
       await tester.tap(find.text('分组'));
       await _settle(tester);
@@ -386,10 +368,9 @@ void main() {
       expect(container.read(workspacePrefsProvider).groups, {'ws-2': '个人'});
       Navigator.of(tester.element(find.text('移除工作区'))).pop();
       await _settle(tester);
-      expect(find.text('个人'), findsOneWidget); // the section title
+      expect(find.text('个人'), findsOneWidget);
       expect(find.text('其他'), findsOneWidget);
 
-      // Remove: asks first; cancelling keeps it.
       await openSheet('dsh-app');
       await tester.tap(find.text('移除工作区'));
       await _settle(tester);

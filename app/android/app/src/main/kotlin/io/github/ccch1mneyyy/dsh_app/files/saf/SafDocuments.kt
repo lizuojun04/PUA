@@ -5,7 +5,6 @@ import java.io.FileNotFoundException
 import java.nio.file.FileAlreadyExistsException
 import java.util.Locale
 
-/** Framework-free document callbacks. Every operation shares the runtime's admission gate. */
 class SafDocuments(
     private val resolver: SafPathResolver,
     private val state: SafShareState,
@@ -45,7 +44,7 @@ class SafDocuments(
                 val entry = resolver.entry(child)
                 if (entry.file.parentFile != directory.file) throw SecurityException("Parent document changed")
                 result += information(entry, access, listed = true)
-            } catch (_: FileNotFoundException) { /* A child may disappear while the guest is running. */ }
+            } catch (_: FileNotFoundException) {   }
         }
         result
     }
@@ -248,7 +247,7 @@ class SafDocuments(
         for (directory in listOf(File(resolver.rootfs, "root"), resolver.scopeRoot(SafScope.WORKSPACE))) {
             if (posix.lstat(directory) == null) {
                 try { posix.mkdir(directory, SafPermissionPolicy.DIRECTORY) }
-                catch (_: FileAlreadyExistsException) { /* A guest mkdir may have won the race. */ }
+                catch (_: FileAlreadyExistsException) {   }
             }
             if (posix.lstat(directory)?.kind != SafNodeKind.DIRECTORY) throw SecurityException("Workspace anchor is not a real directory")
         }

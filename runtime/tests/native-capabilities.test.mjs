@@ -1,6 +1,3 @@
-// v1.2 capability tests for pua-bridge (docs/design/native-plugins-protocol.md §11): real HTTP and
-// WebSocket through the bridge's apply(), with a fake loader. No DSH needed.
-//   node --test runtime/tests/native-capabilities.test.mjs
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { test } from 'node:test';
@@ -47,7 +44,6 @@ async function fixture(t, declaration = manifest) {
         const end = res.end;
         res.end = function (body, ...args) {
           if (this.statusCode !== 200) return end.call(this, body, ...args);
-          // Keep a real HTTP response unfinished without depending on socket buffer sizes.
           assert.ok(body instanceof Uint8Array && body.byteLength > 1);
           this.write(body.subarray(0, 1));
           return this;
@@ -157,8 +153,6 @@ test('media disconnected before dispatch leaves its plugin slot available', asyn
   f.service.media('clip', () => { calls++; return { body: Buffer.from('audio'), contentType: 'audio/wav' }; });
   f.service.on('go', () => ({ type: 'audio', op: 'play', instance: 'a', src: 'media:clip' }));
   const w = await f.ws(['audio']), effect = (await f.invoke(w)).effects[0], path = f.mediaPath(effect);
-  // Peer for the WebServer's awaited Connection guard; the request, close event,
-  // lease, dispatch and subsequent retry use the real HTTP/native implementation.
   const gate = f.holdNextMediaRoute();
   const socket = connect(f.port, '127.0.0.1'); t.after(() => socket.destroy());
   await once(socket, 'connect');
@@ -202,24 +196,20 @@ test('speechStart clears audio role while voice survives; speech edges are paced
   f.service.media('clip', () => ({ body: Buffer.from('a'), contentType: 'audio/wav' })); f.service.onCapability((s, e) => events.push(e.event));
   f.service.on('go', () => [{ type: 'audio', op: 'play', instance: 'owner', src: 'media:clip' }, { type: 'voice', op: 'start', instance: 'owner' }]);
   const w = await f.ws(['audio', 'voice']); const r = await f.invoke(w); assert.equal(r.effects.length, 2); const lease = r.effects[0].lease; assert.equal(r.effects[1].lease, lease);
-  // Hold elapsed time after connection setup; socket waits and their timeouts stay real.
   let now = Math.ceil(performance.now());
   t.mock.method(performance, 'now', () => now);
   w.send({ t: 'cap.event', lease, seq: 1, event: 'voice.speechStart' });
   w.send({ t: 'ping', at: 1 }); await w.next(m => m.t === 'pong' && m.at === 1);
   assert.deepEqual(events, ['voice.speechStart']); assert.equal((await f.request(f.mediaPath(r.effects[0]))).status, 404);
-  // At one logical instant only four edges fit, including the first speechStart.
   for (let seq = 2; seq <= 6; seq++) w.send({ t: 'cap.event', lease, seq, event: seq % 2 ? 'voice.speechStart' : 'voice.speechEnd' });
   w.send({ t: 'ping', at: 2 }); await w.next(m => m.t === 'pong' && m.at === 2);
   const burst = ['voice.speechStart', 'voice.speechEnd', 'voice.speechStart', 'voice.speechEnd'];
   assert.deepEqual(events, burst);
-  // 10 edges/second replenishes one slot after 100ms, not another whole burst.
   now += 100;
   w.send({ t: 'cap.event', lease, seq: 7, event: 'voice.speechEnd' });
   w.send({ t: 'cap.event', lease, seq: 8, event: 'voice.speechStart' });
   w.send({ t: 'ping', at: 3 }); await w.next(m => m.t === 'pong' && m.at === 3);
   assert.deepEqual(events, [...burst, 'voice.speechEnd']);
-  // The empty edge budget cannot drop the terminal, and the retired role stays closed.
   w.send({ t: 'cap.event', lease, seq: 9, event: 'voice.stopped' });
   w.send({ t: 'ping', at: 4 }); await w.next(m => m.t === 'pong' && m.at === 4);
   assert.deepEqual(events, [...burst, 'voice.speechEnd', 'voice.stopped']);
@@ -349,7 +339,6 @@ async function unfinishedMedia(t, f, effect, producerReady) {
   socket.pause(); socket.write(`GET /pua/v1/${f.mediaPath(effect)} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer test\r\nConnection: close\r\n\r\n`);
   if (producerReady) {
     await producerReady;
-    // Let the actual transfer continuation write its headers and first body byte.
     await new Promise(resolve => setImmediate(resolve));
     assert.ok(f.responses.length > count && f.responses[count].headersSent, 'media headers were not produced');
   } else await until(() => f.responses.length > count && f.responses[count].headersSent, 'media headers were not produced');
@@ -386,7 +375,6 @@ test('NJS3 total media deadline includes the slow response, not only producer', 
   assert.equal(held.res.destroyed, true, 'shared media deadline destroys the unfinished response');
   assert.equal(held.res.writableFinished, false); assert.equal(signal.aborted, true);
   t.mock.timers.reset();
-  // Replace the callback after timeout to establish that the old slot was released.
   f.service.media('clip', () => ({ body: Buffer.from('next'), contentType: 'audio/wav' }));
   const next = (await f.invoke(w)).effects[0]; assert.equal((await f.request(f.mediaPath(next))).status, 200);
 });
@@ -406,8 +394,6 @@ for (const mode of ['dispose', 'replace']) {
     let signal, remove;
     remove = f.service.media('clip', (scope, event) => {
       signal = event.signal;
-      // The service's ordinary disposer/re-registration happens before this
-      // callback returns; no private runtime mutation or timer is involved.
       if (mode === 'dispose') remove();
       else f.service.media('clip', next);
       return { body: Buffer.from(`retired audio: ${mode}`), contentType: 'audio/wav' };
@@ -465,7 +451,6 @@ for (const [mode, role] of [['replace', 'voice'], ['dispose', 'overlay'], ['unre
     f.service.onCapability((scope, event) => events.push(event.event));
     f.service.on('go', () => {
       if (!second) return { type: 'audio', op: 'play', instance: 'owner', src: 'media:clip' };
-      // Ordinary plugin registration work completes before this invoke returns.
       if (mode === 'replace') f.service.media('clip', audio);
       else if (mode === 'dispose') remove();
       else f.service.micro('caption', { data() {} })();
@@ -481,7 +466,6 @@ for (const [mode, role] of [['replace', 'voice'], ['dispose', 'overlay'], ['unre
     assert.deepEqual(result.issues, []);
     const added = result.effects[0];
     const terminal = role === 'voice' ? 'voice.stopped' : 'overlay.closed';
-    // A round trip allows the already queued registration sweep to run.
     w.send({ t: 'ping', at: 1 }); await w.next(m => m.t === 'pong' && m.at === 1);
     w.send({ t: 'cap.event', lease: added.lease, seq: 1, event: terminal });
     w.send({ t: 'ping', at: 2 }); await w.next(m => m.t === 'pong' && m.at === 2);
@@ -511,8 +495,6 @@ for (const mode of ['dispose', 'replace', 'callback-only']) {
       setImmediate(() => { afterTurn = true; });
     });
     const effect = (await f.invoke(w)).effects[0];
-    // Valid messages can arrive together. The actual WS decoder dispatches them
-    // in order, including plugin registration work, before its data turn ends.
     w.socket.write(Buffer.concat([
       { t: 'cap.event', lease: effect.lease, seq: 1, event: 'voice.speechStart' },
       { t: 'cap.event', lease: effect.lease, seq: 2, event: 'voice.stopped' },
@@ -526,10 +508,8 @@ for (const mode of ['dispose', 'replace', 'callback-only']) {
   });
 }
 
-// §11.5 is a source send budget; network receive timestamps cannot measure it.
 test('micro source clock enforces 100ms latest-only budget and cancels pending work', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
-  // The feed paces on the monotonic clock; let it follow the mocked one.
   t.mock.method(performance, 'now', () => Date.now());
   let emit, starts = 0, cancels = 0;
   const sent = [];

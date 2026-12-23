@@ -24,7 +24,6 @@ ArchiveFile _manifest({String name = _name, bool withBundle = true}) => ArchiveF
 List<int> _pack(List<ArchiveFile> manifests, {String patch = '{}\n'}) {
   final output = OutputMemoryStream();
   final tar = TarEncoder()..start(output);
-  // Write entries directly: Archive.add would replace a duplicate manifest.
   for (final manifest in manifests) {
     tar.add(manifest);
   }

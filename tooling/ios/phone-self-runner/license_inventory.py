@@ -8,8 +8,6 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 NOTICE_NAME = re.compile(r'^(licen[cs]e|copying|notice|copyright|authors|patents?)([._-].*)?$', re.I)
-# Auto-discovery is a filename heuristic, not source-code or license parsing.
-# Keep suffixes such as .txt/.md/.rst and license identifiers such as .APACHE.
 SOURCE_SUFFIXES = {'.rs', '.c', '.cc', '.cpp', '.cxx', '.h', '.hpp', '.py',
                    '.js', '.jsx', '.ts', '.tsx', '.go', '.java', '.kt', '.swift'}
 MAX_NOTICE_BYTES = 2 * 1024 * 1024
@@ -84,8 +82,6 @@ def license_inputs(package):
     supplements = json.loads((HERE / 'notice-supplements.json').read_text())
     supplement = supplements.get(name + '@' + version)
     if supplement:
-        # A missing upstream file is not silently replaced for a later version.
-        # Bind every exception to the exact published manifest and VCS identity.
         original = (root / 'Cargo.toml.orig').read_bytes()
         vcs = json.loads((root / '.cargo_vcs_info.json').read_text())
         if (digest(original) != supplement['manifest_sha256']
@@ -97,7 +93,6 @@ def license_inputs(package):
             if path.is_symlink() or not path.resolve(strict=True).is_relative_to(root):
                 raise ValueError('Supplement original escapes package')
             result.append((filename, read_notice(path), 'crate-original'))
-        # Both sides resolved: a temporary directory under /var is /private/var on macOS.
         texts = (HERE / 'notice-texts').resolve(strict=True)
         for document in supplement['documents']:
             path = HERE / 'notice-texts' / document['file']

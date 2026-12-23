@@ -1,6 +1,3 @@
-// Real published services and disk locks in an isolated Loader profile.
-// Registry discovery and pnpm are explicit offline peers. This is not an
-// Android/App or default dsh web end-to-end run.
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage, createHook } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
@@ -87,8 +84,6 @@ try {
   const layer = editor.configuration().find(row => row.entry === entry);
   let bTransitionsBeforeSave = 0;
   ctx.on('internal/status', value => {if (value === fiber && !enteredAuthorizer) bTransitionsBeforeSave++;});
-  // Only the external package-run boundary is controlled. The real manager
-  // discovers the installed bundle and executes change/configure/reload.
   manager.registries = async () => ({registry:null,resolved:null,fallbackRegistries:[]});
   manager.runPnpm = async args => {
     assert.deepEqual(args, ['add', `${aName}@1.0.0`]);

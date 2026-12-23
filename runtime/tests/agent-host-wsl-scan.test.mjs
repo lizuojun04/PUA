@@ -1,4 +1,3 @@
-// Windows WSL three-layer anti-cold-start discovery (wsl-scan.js) and AgentHub integration.
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,7 +33,6 @@ function toUtf16Le(text, { bom = true } = {}) {
   return bom ? Buffer.concat([Buffer.from([0xff, 0xfe]), body]) : body;
 }
 
-// ── Decoding & parsing unit tests ─────────────────────────────────────────────
 
 test('decodeWslOutput handles UTF-16LE with BOM, UTF-16LE without BOM, UTF-8 BOM, and plain UTF-8', () => {
   assert.equal(decodeWslOutput(toUtf16Le('Ubuntu\r\nDebian\r\n', { bom: true })), 'Ubuntu\r\nDebian\r\n');
@@ -109,7 +107,6 @@ test('isWindowsMountedPath and parseWslBatchOutput reject Windows drvfs/9p paths
   ]);
 });
 
-// ── WslScanner three-layer anti-cold-start tests ──────────────────────────────
 
 test('Layer 1 hard gate: 0 registered distros or enabled=false makes ZERO wsl.exe calls', async t => {
   const root = makeTempDir(t);
@@ -179,7 +176,6 @@ test('Layer 2 & 3: probes ONLY running distros once, persists cache, and serves 
     },
   });
 
-  // First scan: Ubuntu is running (probed once), Debian is asleep (never woken).
   const first = await scanner.scan();
   assert.equal(first.available, true);
   assert.equal(first.enabled, true);
@@ -196,12 +192,10 @@ test('Layer 2 & 3: probes ONLY running distros once, persists cache, and serves 
   assert.equal(existsSync(cacheFile), true);
   assert.equal(JSON.parse(readFileSync(cacheFile, 'utf8')).distros.Ubuntu.clis.length, 2);
 
-  // Fast mode returns cached snapshot with ZERO additional wsl.exe invocations.
   const fastSnapshot = await scanner.scan({ fast: true });
   assert.equal(wslInvocations.length, 2);
   assert.equal(fastSnapshot.distros[0].clis.length, 2);
 
-  // Now Ubuntu stops -> fresh scanner reads wsl-scan-cache.json and returns Ubuntu as asleep with cached CLIs, never calling `wsl -d Ubuntu`.
   runningNames = [];
   now += 60_000;
   const afterStop = await scanner.scan({ refresh: true });
@@ -240,12 +234,10 @@ test('Layer 2 circuit breaker skips wsl.exe for cooldown window after slow >=5s 
   await scanner.scan();
   assert.equal(wslCalls, 1);
 
-  // 10s later (past 3s running TTL, still within 30s circuit breaker): must NOT invoke wsl.exe.
   now += 10_000;
   await scanner.scan();
   assert.equal(wslCalls, 1, 'circuit breaker must hold off slow failing wsl.exe');
 
-  // After 31s cooldown expires: retries wsl.exe.
   now += 25_000;
   await scanner.scan();
   assert.equal(wslCalls, 2);
@@ -285,7 +277,6 @@ test('Layer 2 & 3 resilience: truncated/failed probe preserves cached CLIs, fast
           timedOut: false,
         };
       }
-      // Simulated truncated error output (no END sentinel) or timeout.
       return { ok: false, stdout: Buffer.from('wsl: error mounting distro\n'), elapsedMs: 100, timedOut: false };
     },
   });
@@ -293,7 +284,6 @@ test('Layer 2 & 3 resilience: truncated/failed probe preserves cached CLIs, fast
   const healthy = await scanner.scan();
   assert.equal(healthy.distros[0].clis.length, 1);
 
-  // Failed/truncated refresh must preserve prior cached CLIs instead of overwriting with [].
   phase = 'broken-output';
   now += 60_000;
   const preserved = await scanner.scan({ refresh: true });
@@ -301,7 +291,6 @@ test('Layer 2 & 3 resilience: truncated/failed probe preserves cached CLIs, fast
   assert.equal(preserved.distros[0].clis[0].version, '2.4.0');
   assert.equal(JSON.parse(readFileSync(join(root, 'wsl-scan-cache.json'), 'utf8')).distros.Ubuntu.clis.length, 1);
 
-  // Fast non-zero exit from `wsl -l --running -q` (e.g. 0 running distros) caches empty set for 3s.
   phase = 'no-running-nonzero';
   now += 60_000;
   const beforeCalls = listCalls;
@@ -311,7 +300,6 @@ test('Layer 2 & 3 resilience: truncated/failed probe preserves cached CLIs, fast
   assert.equal(listCalls, beforeCalls + 1, 'fast non-zero exit must be cached for RUNNING_TTL_MS');
 });
 
-// ── AgentHub + routes + commands WSL integration (both host & bridge) ─────────
 
 for (const [name, Hub, commandsFactory, routesFactory] of [
   ['host', HostHub, hostCommands, hostRoutes],
@@ -375,7 +363,6 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     }]);
     assert.equal(wsRes.backends.find(b => b.id === 'codex').wslMatches, undefined);
 
-    // HTTP ?wsl=0 omits WSL snapshot.
     let reply;
     const route = routesFactory({ getHub: () => hub, send: (_res, status, body) => { reply = { status, body }; } });
     t.after(() => route.dispose());
@@ -383,7 +370,6 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(reply.status, 200);
     assert.equal(reply.body.wsl, undefined);
 
-    // Standalone WSL refresh (`only: [], wsl: true`) still attaches wslMatches even on unknown rows.
     const hubFresh = new Hub({
       dataRoot: root,
       cliEnv: stubCliEnv,
@@ -403,7 +389,6 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(wslOnly.backends.find(b => b.id === 'claude').unknown, true);
     assert.equal(wslOnly.backends.find(b => b.id === 'claude').wslMatches?.length, 1);
 
-    // Persisting scanWsl: false keeps available=true, enabled=false, distros=[] with zero WSL matches.
     await commands.settings({ scanWsl: false });
     const disabled = await commands.list({});
     assert.deepEqual(disabled.wsl, { available: true, enabled: false, distros: [] });

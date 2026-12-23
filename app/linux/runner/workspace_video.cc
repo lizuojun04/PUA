@@ -3,8 +3,6 @@
 #include <map>
 #include <memory>
 
-// The streaming thread publishes samples. Flutter's raster thread keeps the
-// last mapping alive until the next copy_pixels callback.
 struct VideoTexture {
   FlPixelBufferTexture parent;
   GMutex lock;

@@ -7,8 +7,6 @@ import { RecoveryStorage } from './RuntimeRecovery';
 
 const REMOVE_LANES = 16;
 
-// Only this private reset transaction may remove these two fixed runtime roots.
-// Existing RuntimeStorage remains the owner of atomic metadata writes.
 export class OhosRecoveryStorage implements RecoveryStorage {
   private root: string;
   private metadata: OhosRuntimeStorage;
@@ -123,7 +121,6 @@ export class OhosRecoveryStorage implements RecoveryStorage {
   }
 
   private async removeOwned(path: string): Promise<void> {
-    // Recheck every child. A symlink is unlinked, never traversed.
     const stat = await fs.lstat(path);
     if (!stat.isDirectory() || stat.isSymbolicLink()) { await fs.unlink(path); return; }
     while (true) {
@@ -132,7 +129,6 @@ export class OhosRecoveryStorage implements RecoveryStorage {
       for (const name of entries) {
         if (name === '' || name === '.' || name === '..' || name.includes('/') || name.includes('\0')) this.invalid();
       }
-      // A reset clears ~12k runtime files; one at a time took the phone close to a minute.
       for (let i = 0; i < entries.length; i += REMOVE_LANES) {
         await Promise.all(entries.slice(i, i + REMOVE_LANES).map((name: string): Promise<void> => this.removeOwned(path + '/' + name)));
       }

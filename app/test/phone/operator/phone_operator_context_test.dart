@@ -163,7 +163,6 @@ void main() {
   });
 
   test('identity retains plus signs in numbered OCR text', () {
-    // Complete frames produced by ScreenFormat and LocalOcrVisual.numbered.
     const withPlus =
         '屏幕 s41·Example·竖屏·键盘收起·共 1 项（歧义原文加引号）\n'
         '提示：本页文字很少（游戏、自绘界面常见）。能看图的模型可以 screen 加 image；否则请用户协助。\n'

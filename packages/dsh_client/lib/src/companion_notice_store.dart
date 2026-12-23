@@ -1,7 +1,5 @@
 part of 'companion_memory_store.dart';
 
-/// Only validated summaries enter this port. Notification text is never a
-/// memory_message, proof quote, tool source or request body in this database.
 extension CompanionNoticeStore on CompanionMemoryStore {
   MemoryRow? rememberNotice({
     required String eventId,
@@ -30,7 +28,6 @@ extension CompanionNoticeStore on CompanionMemoryStore {
     return _transaction(() {
       final at = _checkedNow();
       if (archive['control_revision'] != expectedControlRevision) throw _conflict;
-      // Keep the original publication time for attribution and ordering across a phone clock correction.
       final start = lifetimeStartMs ?? observedAtMs;
       if (observedAtMs < 0 || start > at || at - start >= _noticeLifetimeMs) return null;
       if (noticeSuppressed(eventId)) return null;
@@ -77,8 +74,6 @@ extension CompanionNoticeStore on CompanionMemoryStore {
   bool noticeSuppressed(String eventId) =>
       _db.select('SELECT 1 FROM memory_notice_tombstones WHERE event_id=?', [eventId]).isNotEmpty;
 
-  /// The same opaque event is not proposed again after "leave this alone".
-  /// No sender name, notification text or model wording is retained here.
   void dismissNotice(String eventId) {
     _noticeIdentity(eventId);
     _transaction(() {
@@ -92,7 +87,6 @@ extension CompanionNoticeStore on CompanionMemoryStore {
     });
   }
 
-  /// A single control transaction also invalidates a batch already in flight.
   void clearNoticeMemories() => _transaction(() {
     final ids = {for (final row in _db.select('SELECT card_id FROM memory_notice_sources')) row['card_id'] as String};
     if (ids.isNotEmpty) {
@@ -102,8 +96,6 @@ extension CompanionNoticeStore on CompanionMemoryStore {
     _bumpControl();
   });
 
-  /// The summary may stay on the memory page for deletion, but is never
-  /// eligible for recall after its original seven-day window.
   List<MemoryRow> noticeMemories() => [
     for (final row in _db.select('''
       SELECT c.*,t.mode AS topic_mode FROM memory_cards c JOIN memory_topics t ON t.id=c.topic_id
@@ -131,8 +123,6 @@ extension CompanionNoticeStore on CompanionMemoryStore {
     [cardId],
   );
 
-  /// Called in the shared initiative reservation transaction, before writing
-  /// any spend. A notice debit is a normal signal debit with these extra gates.
   bool _noticeMaySpeak({required String eventId, String? personId, required int nowMs}) {
     if (personId == null || noticeSuppressed(eventId)) return false;
     final spent = _db.select(
@@ -147,15 +137,10 @@ extension CompanionNoticeStore on CompanionMemoryStore {
     return !spent.any((row) => nowMs - (row['at'] as int) < 7200000 && row['person_id'] == personId);
   }
 
-  /// Used to avoid repeatedly offering a ticket whose narrower quota is full.
-  /// reserveInitiative still repeats the check atomically at presentation.
   bool canSpeakNotice({required String eventId, String? personId, required int nowMs}) =>
       _noticeMaySpeak(eventId: eventId, personId: personId, nowMs: nowMs);
 
   void _migrateNotices() {
-    // Rebuilding the CHECK for the new collection must not cascade-delete
-    // proofs/tasks in other tables. This connection holds the write lock for
-    // the complete rebuild and checks every foreign key before committing.
     _db.execute('PRAGMA foreign_keys=OFF');
     try {
       _migrateTo(17, () {
@@ -188,8 +173,6 @@ final _noticeSecret = RegExp(
   r'验证码|校验码|校驗碼|动态码|動態碼|口令|密码|密碼|驗證碼|\bone[- ]time\b|\b(?:otp|passcode|password|verification code)\b',
   caseSensitive: false,
 );
-// A second, deterministic boundary for recognizable sensitive source or output.
-// The prompt also restricts semantic classification to mundane, affirmative topics.
 final _noticeSensitive = RegExp(
   r'健康|医疗|醫療|医院|醫院|门诊|門診|看病|诊断|診斷|病历|病歷|药物|藥物|用药|用藥|治疗|治療|体检|體檢|血压|血壓|血糖|抑郁|抑鬱|怀孕|懷孕|自杀|自殺|'
   r'财务|金融|银行|銀行|账单|帳單|余额|餘額|信用卡|还款|還款|贷款|貸款|转账|轉帳|交易|账户|帳戶|投资|投資|工资|工資|薪资|薪資|薪水|'
@@ -202,8 +185,6 @@ final _noticeSensitive = RegExp(
   caseSensitive: false,
 );
 
-// Both the triage boundary and the database write port share these rules.
-// They reject recognizable terms; they do not prove semantic completeness.
 String _noticePlain(String text) =>
     text.replaceAll(RegExp(r'[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]'), '');
 bool companionNoticeContainsSecret(String text) => _noticeSecret.hasMatch(_noticePlain(text));

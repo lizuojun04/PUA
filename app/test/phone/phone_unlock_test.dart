@@ -1,8 +1,3 @@
-// 设置 › 手机操控 › 解除限制 and what points at it: the three rules off by
-// default, turning one on only through the confirmation page and a 1.5 s
-// hold (never during a task), off in one tap; 确认方式's 「这些由你来操作」;
-// the main page's 「已解除限制」 tag.
-
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/ui/phone/app_rules_page.dart';
 import 'package:dsh_app/ui/phone/hold_to_confirm.dart';
@@ -21,7 +16,6 @@ Map<String, Object?> lifted({bool system = false, bool secrets = false, bool own
   'unlocks': {'systemPages': system, 'secretFields': secrets, 'ownApp': ownApp},
 };
 
-/// The selected task (12) has ended; another conversation's (13) is [other].
 Map<String, Object?> twoSessions(Map<String, Object?> other) => {
   ...phoneStatus(a11y: true),
   'taskProtocol': 1,
@@ -42,7 +36,6 @@ List<Object?> unlockWrites(FakePhoneNative native) => [
 
 Future<void> hold(WidgetTester tester, Duration how) async {
   final gesture = await tester.startGesture(tester.getCenter(find.byType(HoldToConfirmButton)));
-  // The fill's clock starts on the first frame after the press.
   await tester.pump();
   await tester.pump(how);
   await gesture.up();
@@ -106,7 +99,6 @@ void main() {
       expect(unlockWrites(h.native!), [
         {'secretFields': true},
       ]);
-      // Nothing else rides along with it.
       expect((h.native!.callsOf('setPolicies').single.arguments as Map).keys, ['unlocks']);
       expect(find.byType(PhoneUnlockConfirmPage), findsNothing);
       expect(switchOf(tester, PhoneUnlock.secretFields).value, isTrue);
@@ -222,7 +214,6 @@ void main() {
 
     testWidgets('a task that started since the last read: the write is refused at the last moment', (tester) async {
       final h = await pumpPhone(tester, const PhoneUnlockConfirmPage(unlock: PhoneUnlock.secretFields));
-      // The native side knows; no event reached the page yet.
       h.native!.status = phoneStatus(a11y: true, taskActive: true);
       await hold(tester, const Duration(milliseconds: 1600));
       expect(unlockWrites(h.native!), isEmpty);
@@ -246,7 +237,6 @@ void main() {
       await pumpPhone(tester, const PhoneControlScreen());
       expect(find.byType(UnlockedTag), findsNothing);
       expect(find.text('均未开启'), findsOneWidget);
-      // The self-check panel makes the lazy list taller; build the footer by scrolling to it.
       final footnote = find.text('密码、验证码、付款和系统设置都由你来');
       await tester.scrollUntilVisible(footnote, 200, scrollable: find.byType(Scrollable).first);
       await settlePhone(tester);

@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual Sessions -> Core -> owner ledger -> driver; only device services are synthetic. */
 class PhoneMainLoanTest {
     private class Fixture : AutoCloseable {
         val time = AtomicLong(1_000)
@@ -135,7 +134,6 @@ class PhoneMainLoanTest {
     @Test fun recordedFactWaitsForActualBodyExitAndTheNextOpenReacquiresMain() {
         Fixture().use { f ->
             val recorded = CountDownLatch(1); val exit = CountDownLatch(1)
-            // setApp is the real Core boundary AFTER recording the driver's confirmed fact.
             f.onTask = { _, state -> if (state.app == "A" && recorded.count > 0L) { recorded.countDown(); awaitUninterruptibly(exit) } }
             val a = f.pool.submit<ToolOutput> { f.open("A") }
             try {
@@ -150,7 +148,6 @@ class PhoneMainLoanTest {
                 assertFalse(a.get(5, TimeUnit.SECONDS).isError)
                 assertTrue(bgWaiting.await(5, TimeUnit.SECONDS))
                 f.onTask = { _, _ -> }
-                // A's next open has to borrow MAIN again; a no-evidence reply keeps this new loan.
                 f.open = { ActionResult(true, "old peer") }
                 assertFalse(f.open("A").isError)
                 assertEquals("main", f.sessions.snapshot().single { it["sessionId"] == "B" }["waitingForScreen"])
@@ -201,7 +198,6 @@ class PhoneMainLoanTest {
                 exit.countDown(); assertTrue(cleaning.await(5, TimeUnit.SECONDS))
                 assertEquals("main", f.sessions.snapshot().single { it["sessionId"] == "B" }["waitingForScreen"])
                 f.onTask = { _, _ -> }; f.cleanup = {}
-                // B deliberately keeps its own new MAIN. No old A callback may remove it.
                 f.open = { ActionResult(true, "old peer") }
                 cleanExit.countDown(); assertTrue(a.get(5, TimeUnit.SECONDS).isError)
                 assertFalse(b.get(5, TimeUnit.SECONDS).isError)

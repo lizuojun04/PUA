@@ -9,9 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../packages/dsh_client/test/support/fake_dsh.dart';
 
-// The baseline/snapshot JSON is emitted by the real fixed Cordis services,
-// SessionStore, SessionProjectionRegistry, SessionControlController and
-// sessionStats definition. Transport is controlled loopback, not a full Host.
 void main() {
   for (final cold in [false, true]) {
     test('same client real mux reconnect repairs ${cold ? 'cold' : 'resident'} stats', () async {
@@ -24,7 +21,6 @@ void main() {
         DshHttpCarrier(connection),
         muxOptions: const MuxOptions(retryCaps: [Duration(milliseconds: 20)]),
       );
-      // The App's connection dials the link as it is made; the panels follow it.
       await client.mux.ready();
       var reopened = false;
       var seeds = 0;
@@ -71,7 +67,6 @@ void main() {
       await until(() => opens == 2 && client.mux.lastReadyGenerationNumber > ready);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       await container.pump();
-      // Diagnostic output for this controlled transport regression.
       // ignore: avoid_print
       print(
         'B26 cold=$cold opens=$opens seeds=$seeds turns=${container.read(sessionUsageProvider(id)).turns} generation=${client.mux.lastReadyGenerationNumber}',

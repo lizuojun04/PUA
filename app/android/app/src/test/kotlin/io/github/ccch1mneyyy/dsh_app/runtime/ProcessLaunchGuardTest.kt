@@ -4,18 +4,9 @@ import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * API 26 configuration fds rely on the Java child launcher closing inherited fds.
- * Keep both native and Dart entry points here. Run after the Android time-zone
- * channel change: the old Dart getprop call deliberately fails this test.
- *
- * This is a source guard for explicit launch APIs, not whole-program analysis:
- * dependency binaries, reflection and C preprocessor aliases need separate review.
- */
 class ProcessLaunchGuardTest {
     private data class Token(val text: String, val offset: Int)
 
-    /** Comments/literal text cannot launch; interpolated expressions can. */
     private class Code(private val source: String, private val language: String) {
         val tokens = mutableListOf<Token>()
         private var at = 0
@@ -114,19 +105,12 @@ class ProcessLaunchGuardTest {
     private val updateJavaOwner = "app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/update/privileged/SelfUpdateInstallerService.kt"
     private val allowedNative = setOf(
         "app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/DshProcess.kt",
-        // The explicit root channel's `su -c <fixed command>` (argv from RootCommands): also a
-        // Java ProcessBuilder child, which closes inherited fds like DshProcess's launches.
         "app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/background/RootProcess.kt",
-        // Explicitly authorized Android Shell: Java-owned helper and its bounded child shell.
         "app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/shell/AndroidShellProcess.kt",
-        // The bounded privileged logcat reader also uses Java's fd-closing launcher.
-        // The test below restricts this owner to one fixed-command ProcessBuilder.
         diagnosticJavaOwner,
-        // Only the standard fixed-argv self-update command, separately constrained below.
         updateJavaOwner,
     )
     private val localHelper = "app/lib/remote/ssh/remote_shell.dart"
-    // Desktop-only Dart launchers (never invoked on Android, so outside API 26 fd-closing scope).
     private val allowedDesktopDart = setOf(
         "app/lib/desktop/local_computer.dart",
         "app/lib/desktop/native/files_channel.dart",
@@ -135,8 +119,6 @@ class ProcessLaunchGuardTest {
     private fun nativeCalls(source: String, language: String): List<Token> {
         val t = Code(source, language).read()
         val imports = t.indices.filter { t[it].text == "import" }.map { i ->
-            // Consume the qualified name and optional Kotlin alias, not the
-            // rest of the line: legal Kotlin statements can follow a semicolon.
             var end = i + 1
             if (t.getOrNull(end)?.text == "static") end++
             check(end < t.size) { "Incomplete import" }
@@ -156,14 +138,11 @@ class ProcessLaunchGuardTest {
             val name = t[i].text
             val previous = t.getOrNull(i - 1)?.text
             val imported = imports.any { i in it }
-            // Type aliases and parameters can start a builder elsewhere without
-            // spelling its constructor. A new non-import type use needs review.
             val builderReference = name in aliases + "ProcessBuilder" && !imported
             val callableReference = name in names && !imported &&
                 (previous == ":" || (language in cLanguages && previous == "&"))
             val call = name in names && t.getOrNull(i + 1)?.text == "(" &&
                 previous !in setOf("fun", "class", "interface") &&
-                // A preceding type denotes a Java/C declaration, not an invocation.
                 !(previous != null && previous.matches(Regex("[A-Za-z_][A-Za-z_0-9]*")) &&
                     previous !in setOf("new", "return", "throw", "await", "else"))
             builderReference || callableReference || call
@@ -208,13 +187,8 @@ class ProcessLaunchGuardTest {
         return t.indices.filter { i ->
             val process = t[i].text == "Process" && t.getOrNull(i + 1)?.text == "." &&
                 t.getOrNull(i + 2)?.text in setOf("run", "runSync", "start")
-            // Disallow tear-offs as well as immediate calls: a saved launcher is
-            // still a new launch entry point. Likewise no production reference
-            // to the test-only helper beyond its class/constructor declaration.
             val helperUse = path.startsWith("app/lib/") && t[i].text == "LocalProcessShell" &&
                 i != className && i != constructor
-            // Dart permits P.run after `typedef P = Process`. Reject at the
-            // alias definition, even if the eventual use is in another part.
             ((process || i in typedefTargets) && (helper == null || i !in helper)) || helperUse
         }.map { t[it] }
     }
@@ -232,7 +206,6 @@ class ProcessLaunchGuardTest {
 
     @Test fun nativeLaunchesOnlyUseTheReviewedJavaOwner() {
         val root = repository()
-        // JVM tests start host tools (java, sh, mkfifo) on the build machine; they never ship.
         val jvmTests = File(root, "app/android/app/src/test").toPath()
         val sourceFiles = files(File(root, "app/android")).filter {
             it.extension in nativeLanguages && !it.toPath().startsWith(jvmTests)

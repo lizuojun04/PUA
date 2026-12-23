@@ -2,10 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.skills
 
 import io.github.ccch1mneyyy.dsh_app.phone.Json
 
-/** WIP leaf accounting, not a replay executor. Call outside registry/task/driver locks.
- * One App-private preference value owns counts and in-flight receipts together. Neither
- * callbacks nor records contain actions, parameters, screen text or guest paths.
- * begin is only for a freshly claimed native invocation; this is not an invocation registry. */
 internal class PhoneSkillOutcomes(
     private val read: () -> String?,
     private val commit: (String) -> Boolean,
@@ -29,7 +25,6 @@ internal class PhoneSkillOutcomes(
 
     init { require(id(process)) }
 
-    /** Unknown/corrupt storage is never replaced with an empty successful state. */
     fun load(): Boolean = synchronized(lock) { loadLocked() }
 
     private fun loadLocked(): Boolean {
@@ -44,7 +39,6 @@ internal class PhoneSkillOutcomes(
         val counts = LinkedHashMap(decoded.counts)
         val active = LinkedHashMap(decoded.active)
         for (entry in old) {
-            // A durable dispatch marker is uncertainty, never a resume instruction.
             counts[entry.key] = counts.getValue(entry.key).copy(
                 last = if (entry.dispatched) Outcome.UNKNOWN else Outcome.NOT_STARTED)
             active.remove(entry.invocation)
@@ -52,7 +46,6 @@ internal class PhoneSkillOutcomes(
         return write(State(counts, active)) == Result.SAVED
     }
 
-    /** Includes records not yet durably settled; only immutable count values are exposed. */
     fun counts(key: Key): Counts? = synchronized(lock) {
         if (!loaded || readFailed || pending != null) null else state.counts[key]
     }
@@ -69,7 +62,6 @@ internal class PhoneSkillOutcomes(
         write(State(counts, state.active + (invocation to Active(invocation, process, key, false))))
     }
 
-    /** Caller must see SAVED/UNCHANGED before crossing the first actual dispatch boundary. */
     fun markDispatch(invocation: String): Result = synchronized(lock) {
         if (!loadLocked() || pending != null) return Result.BLOCKED
         val entry = state.active[invocation]?.takeIf { it.process == process } ?: return Result.INVALID
@@ -77,9 +69,6 @@ internal class PhoneSkillOutcomes(
         write(state.copy(active = state.active + (invocation to entry.copy(dispatched = true))))
     }
 
-    /** The executor has frozen a typed terminal result. ToolOutput/LLM prose never enters here.
-     * BLOCKED means the caller MUST retain that invocation's frozen accountingPending result.
-     * It must retry after retryStorage, without re-evaluating or dispatching the route again. */
     fun settle(invocation: String, outcome: Outcome): Result = synchronized(lock) {
         if (!loadLocked() || pending != null) return Result.BLOCKED
         val entry = state.active[invocation] ?: return Result.UNCHANGED
@@ -95,9 +84,6 @@ internal class PhoneSkillOutcomes(
         write(State(state.counts + (entry.key to next), state.active - invocation))
     }
 
-    /** Recommit EXACT next bytes, never recompute +1 or write the previously published state.
-     * No callback to an invocation registry under this leaf lock. The caller drains its own
-     * retained terminal results after this returns true and releases the storage lock. */
     fun retryStorage(): Boolean = synchronized(lock) {
         val next = pending
         if (next != null) return publish(next)
@@ -107,7 +93,7 @@ internal class PhoneSkillOutcomes(
 
     private fun write(next: State): Result {
         val value = Pending(next, encode(next))
-        pending = value // Even a false/throwing commit may have changed durable storage.
+        pending = value
         return if (publish(value)) Result.SAVED else Result.BLOCKED
     }
 

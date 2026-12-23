@@ -1,7 +1,3 @@
-// The inline reference chip (after DSH's `ReferenceChip`: file / folder /
-// conversation icon + label), shared by the composer and the sent bubble, and
-// the bubble's text with chips in it.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -9,26 +5,16 @@ import '../../theme/app_icons.dart';
 import '../secret_mask.dart';
 import 'mention_syntax.dart';
 
-/// 行内引用签:图标 + 名字,很淡的中性底,和一行文字同高。
-///
-/// ```
-/// 看看 ( ▤ main.dart ) 为什么报错
-/// ```
-///
-/// 图标是主色的小线性图标,名字是正文色;太长的名字截断。
 class MentionChip extends StatelessWidget {
   const MentionChip({super.key, required this.kind, required this.label, this.style});
 
   final MentionKind kind;
   final String label;
 
-  /// The surrounding text's style; the chip sizes itself to one line of it.
   final TextStyle? style;
 
   static const maxWidth = 200.0;
 
-  /// The rest of a reference's characters in the composer: drawn with no
-  /// width, so the chip stands in for all of them.
   static const hiddenStyle = TextStyle(
     color: Color(0x00000000),
     fontSize: 0.01,
@@ -37,8 +23,6 @@ class MentionChip extends StatelessWidget {
     decoration: TextDecoration.none,
   );
 
-  /// Dictated text that is not final yet: secondary ink, a step lighter
-  /// than the text and darker than the hint.
   static TextStyle provisionalStyle(BuildContext context, TextStyle? base) =>
       TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
@@ -95,16 +79,12 @@ class MentionChip extends StatelessWidget {
   }
 }
 
-/// 已发送消息的文字:引用画成 [MentionChip],其余照常。
-///
-/// 含凭据的消息整段交给 [SecretText](遮挡优先,不画签)。
 class ReferenceText extends StatelessWidget {
   const ReferenceText(this.text, {super.key, required this.style, this.interactive = false});
 
   final String text;
   final TextStyle style;
 
-  /// Passed through to [SecretText] (the eye on masked values).
   final bool interactive;
 
   @override
@@ -113,8 +93,6 @@ class ReferenceText extends StatelessWidget {
     if (tokens.isEmpty || findSecrets(text).isNotEmpty) {
       return SecretText(text, style: style, interactive: interactive);
     }
-    // A canonical mention in an optimistic bubble: remember its label, the
-    // echoed message carries it as plain `@label`.
     for (final t in tokens) {
       if (t.kind == MentionKind.session) MentionLabels.add(t.label);
     }

@@ -1,5 +1,3 @@
-// Host-only DeepSeek speech proxy. Credentials never enter a client payload,
-// bridge state, persistence or logging. Requires only Node >= 20 built-ins.
 import { once } from "node:events";
 
 const ROOT = "/pua/v1/speech";
@@ -31,15 +29,11 @@ const withdrawn = (credential) => new SpeechError(401,
   "The DeepSeek speech credential is no longer available");
 const interrupted = () => new Error("Speech request interrupted");
 
-// Race host credential lookups as well as I/O against the request lifetime. A
-// late resolver must not start a billable request after the App has disconnected.
 function abortable(promise, signal) {
   const pending = Promise.resolve(promise);
   return new Promise((resolve, reject) => {
     const cleanup = () => signal.removeEventListener("abort", abort);
     const abort = () => { cleanup(); reject(interrupted()); };
-    // The caller may already have started I/O. Always consume its rejection,
-    // even when the signal was cancelled before this helper was entered.
     pending.then((value) => { cleanup(); resolve(value); }, (error) => { cleanup(); reject(error); });
     if (signal.aborted) return abort();
     signal.addEventListener("abort", abort, { once: true });
@@ -47,7 +41,6 @@ function abortable(promise, signal) {
 }
 
 function credentialValue(value) {
-  // These are HTTP header credentials, never arbitrary objects or multiline data.
   return typeof value === "string" && value.trim() && !/[\x00-\x20\x7f-\uffff]/.test(value)
     ? value : undefined;
 }
@@ -80,8 +73,6 @@ async function keyCredentialFor(ctx, apiKeyEnv, signal) {
 }
 
 async function publicCredentialFor(ctx, auth, destination, keyRef, signal) {
-  // The bridge has always preferred the account. Public auth's auto billing
-  // prefers a key outside a model route, so select each kind explicitly.
   for (const kind of ["account", "api-key"]) {
     if (kind === "api-key" && !keyRef) continue;
     const request = { consumer: "pua-bridge", accepts: [kind], billing: kind, destination };
@@ -89,9 +80,6 @@ async function publicCredentialFor(ctx, auth, destination, keyRef, signal) {
     if (!candidate) continue;
     if ("unresolved" in candidate) throw protocolError();
     if (kind === "api-key") {
-      // Use the public deployment, but keep the bridge's exact key contract:
-      // one credentials.resolve, no trimming and no ambient-environment fallback.
-      // 0.3's key candidate adds neither revocation nor rejection callbacks.
       const credential = await keyCredentialFor(ctx, keyRef, signal);
       return credential ? { ...credential, endpoint: candidate.endpoint } : undefined;
     }
@@ -102,8 +90,6 @@ async function publicCredentialFor(ctx, auth, destination, keyRef, signal) {
       }), signal);
     } catch {
       if (signal.aborted) throw interrupted();
-      // Preserve the bridge's credential-store failure fallback, without
-      // treating an unresolved deployment above as an absent credential.
       continue;
     }
     if (!authorization) continue;
@@ -182,9 +168,6 @@ function ttsPayload(bytes) {
   return { text: value.text, voice_id: voice, format: "pcm", filter_markdown: true };
 }
 
-// Only JSON/error bodies are collected, and each has a fixed memory bound.
-// An oversized error is discarded in full, not returned as a possibly partial
-// credential cut off at the size boundary.
 async function boundedBody(body, limit, signal) {
   if (!body) return undefined;
   const reader = body.getReader();
@@ -217,10 +200,6 @@ function safeReason(bytes, secrets) {
     message = typeof value === "string" ? value : value?.error?.message ?? value?.message ?? value?.detail ?? value?.error ?? "";
   } catch {}
   if (typeof message !== "string") return "";
-  // Redact before clipping. JSON decoding above also catches escaped credentials;
-  // these encodings cover common plain-text upstream diagnostics.
-  // Include overlapping starts: a raw key can begin before its encoded header.
-  // Merge their spans on the original text; never scan replacement markers.
   const forms = [...new Set(secrets.flatMap(secret => [...secretForms(secret)]))]
     .sort((a, b) => b.length - a.length);
   if (forms.length) {
@@ -266,13 +245,10 @@ async function upstreamError(response, credential, signal, lifetime = signal) {
   return new SpeechError(mapped, code, `DeepSeek speech request failed (HTTP ${status})${reason ? `: ${reason}` : ""}`);
 }
 
-// Read exactly one chunk at a time; never read the next chunk until the outgoing
-// response has drained. Headers are committed only once there is actual audio.
 async function relayPcm(response, res, signal) {
   if (!response.body) throw protocolError();
   const reader = response.body.getReader();
   let started = false;
-  // A source failure must also interrupt a response currently waiting for drain.
   reader.closed.catch(() => { if (started) res.destroy(); });
   try {
     for (;;) {
@@ -291,20 +267,15 @@ async function relayPcm(response, res, signal) {
   }
 }
 
-// The injectable transport is a host test seam, never a request-body option.
-// The caller must mount this behind the bridge's existing rejectionOf guard.
 export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fetch, apiKeyEnv = "DEEPSEEK_API_KEY" }) {
   const active = new Set();
   let disposed = false;
   let publicAuthSeen = false;
-  // Fail closed on malformed host configuration; never guess another secret.
   const keyRef = typeof apiKeyEnv === "string" && apiKeyEnv.trim() ? apiKeyEnv.trim() : undefined;
   const credentialFor = async (operation, signal) => {
     const auth = ctx.get("deepseekAuth"), account = ctx.get("deepseekAccount");
     publicAuthSeen ||= !!auth || typeof account?.resolveRequestCredential === "function";
     if (publicAuthSeen) {
-      // A modern account without its auth service is not a legacy host. In
-      // particular, public refusal must never unlock a private-token fallback.
       if (!auth) return undefined;
       return publicCredentialFor(ctx, auth, operation ? { path: `/v1/tools/${operation}` }
         : { url: STATUS_URL }, keyRef, signal);
@@ -329,7 +300,6 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
       const requestClose = () => { if (!req.complete) abort(); };
       const responseClose = () => { if (!res.writableFinished) abort(); };
       const requestAborted = () => {
-        // Node may emit ECONNRESET after 'aborted', including after our finally.
         req.once("error", () => {});
         abort();
       };
@@ -349,8 +319,6 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
         }
         if (statusOnly) {
           req.resume();
-          // Contract #1 deliberately specifies this canonical URL, even when a
-          // host's inferenceOrigin is different (see speech1-notes.md).
           credential = await credentialFor(undefined, signal);
           if (!signal.aborted) send(res, 200, { v: 1,
             credential: credential?.revoked?.aborted ? null : credential?.kind ?? null });
@@ -382,8 +350,6 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
         if (!response.ok) throw await upstreamError(response, credential, ioSignal, signal);
         if (tts) {
           const type = (response.headers.get("content-type") ?? "").split(";", 1)[0].trim().toLowerCase();
-          // Do not relay a JSON/text error (including an echoed credential) as
-          // audio just because a gateway mistakenly returned a success status.
           if (type && !PCM_TYPES.has(type)) throw await upstreamError(response, credential, ioSignal, signal);
           await relayPcm(response, res, ioSignal);
         }
@@ -395,8 +361,6 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
           catch { throw protocolError(); }
           if (typeof value?.text !== "string" || typeof value?.duration_ms !== "number" ||
               !Number.isFinite(value.duration_ms) || value.duration_ms < 0) throw protocolError();
-          // A malformed upstream must not smuggle our request credential back
-          // through an otherwise valid transcript. Preserve real text verbatim.
           if (credential.secrets.some(secret => [...secretForms(secret)].some(valuePart => value.text.includes(valuePart)))) {
             throw protocolError();
           }
@@ -404,7 +368,7 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
         }
       } catch (error) {
         if (!res.destroyed && !signal.aborted) {
-          if (res.headersSent) res.destroy(); // A partial PCM stream must fail, never end normally or append JSON.
+          if (res.headersSent) res.destroy();
           else {
             const failure = error instanceof SpeechError ? error : credential?.revoked?.aborted
               ? withdrawn(credential) : new SpeechError(502,

@@ -1,7 +1,3 @@
-// Test bed for the native plugin slots: a fake bridge (contributions, views,
-// taps, a stream over a fake socket that says `welcome`), and the overrides
-// every slot test shares.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -15,8 +11,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
-/// A socket that answers `hello` with `welcome` (conn `c1`) and records
-/// what the app sent.
 class FakeSocket implements DshGoSocket {
   FakeSocket({this.conn = 'c1'});
 
@@ -45,11 +39,9 @@ class FakeSocket implements DshGoSocket {
     if (!_in.isClosed) _in.add(jsonEncode(message));
   }
 
-  /// The last `sub` frame for [id], if any.
   Map<String, Object?>? subOf(String id) => sent.where((m) => m['t'] == 'sub' && m['id'] == id).lastOrNull;
 }
 
-/// The host's pua bridge, scripted.
 class FakeBridge implements NativeBridge {
   FakeBridge([this.raw]);
 
@@ -59,7 +51,6 @@ class FakeBridge implements NativeBridge {
   final sockets = <FakeSocket>[];
   int contributionReads = 0;
 
-  /// What a tap answers; nothing by default.
   FutureOr<DshGoInvokeResult> Function(DshGoInvocation invocation)? answer;
 
   FakeSocket get socket => sockets.last;
@@ -107,11 +98,9 @@ class LocalHost extends ActiveHostController {
   HostRef build() => HostRef.local;
 }
 
-/// Contributions from protocol-shaped JSON plugins.
 DshGoContributions contributions(List<Map<String, Object?>> plugins, {String rev = 'r1'}) =>
     DshGoContributions.fromJson({'v': 1, 'bridge': '0.3.0', 'rev': rev, 'limits': {}, 'plugins': plugins})!;
 
-/// One plugin as the bridge lists it.
 Map<String, Object?> plugin(
   String pkg, {
   String? title,
@@ -154,7 +143,6 @@ Map<String, Object?> plugin(
   'issues': issues,
 };
 
-/// The quick-actions plugin of the examples: two capsules, two menu items.
 Map<String, Object?> quickPlugin({List<String> wants = const []}) => plugin(
   'pua-example-quick',
   title: '快捷指令',
@@ -176,7 +164,6 @@ Map<String, Object?> quickPlugin({List<String> wants = const []}) => plugin(
   ],
 );
 
-/// The usage plugin of the examples: a status line and a panel.
 Map<String, Object?> usagePlugin({List<String> placement = const ['session.tab', 'features']}) => plugin(
   'pua-example-usage',
   title: '用量',
@@ -189,7 +176,6 @@ Map<String, Object?> usagePlugin({List<String> placement = const ['session.tab',
   ],
 );
 
-/// The overrides a slot test needs.
 List<Override> nativeOverrides(
   FakeBridge bridge, {
   List<UiQuickAction>? quick,
@@ -208,7 +194,6 @@ List<Override> nativeOverrides(
   if (clock != null) nativeClockProvider.overrideWithValue(clock),
 ];
 
-/// A composer the controls can write into.
 class FakeComposer implements NativeComposerHost {
   FakeComposer({this.sessionId = 's1', this.draft = ''});
 
@@ -228,7 +213,6 @@ class FakeComposer implements NativeComposerHost {
   BuildContext? get context => hostContext;
 }
 
-/// [child] under a [NativeComposerScope] lending [composer].
 Widget withComposer(FakeComposer composer, Widget child) => Consumer(
   builder: (context, ref, _) {
     composer.hostContext = context;
@@ -236,5 +220,4 @@ Widget withComposer(FakeComposer composer, Widget child) => Consumer(
   },
 );
 
-/// Lets a widget subtree build [child] with a [WidgetRef].
 Widget withRef(Widget Function(WidgetRef ref) child) => Consumer(builder: (context, ref, _) => child(ref));

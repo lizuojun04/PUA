@@ -1,7 +1,3 @@
-// A small harness for plugin-view widget tests: themed MaterialApp, phone
-// view, real fonts. Kept apart from test/chat/support/harness.dart so these
-// tests only compile what plugin views use.
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/common/side_insets.dart';
@@ -21,7 +17,6 @@ ThemeData testTheme(Brightness brightness) {
   return withTestFonts(base.copyWith(textTheme: base.textTheme.apply(fontFamilyFallback: const [cjkFamily])));
 }
 
-/// Phone-sized view (390 × 844 logical, dpr 2).
 void usePhoneView(WidgetTester tester) {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(780, 1688);

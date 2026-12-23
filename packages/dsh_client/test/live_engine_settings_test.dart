@@ -1,13 +1,4 @@
-/// Live settings forms against a running `dsh web`: describe, a write and its
-/// undo, a stale revision, a refused value and the plugin inventory.
-///
-/// Skipped unless `DSH_LIVE_URL` holds the launch URL (with `?token=`). It
-/// writes `subagent.maxDepth` (and puts it back), so point it at a throwaway
-/// `HOME`:
-/// ```sh
-/// env -i PATH=... HOME=/tmp/x/home dsh web --port 0 --no-open
 /// DSH_LIVE_URL='http://127.0.0.1:41629/?token=...' dart test test/live_engine_settings_test.dart
-/// ```
 @Tags(['live'])
 library;
 

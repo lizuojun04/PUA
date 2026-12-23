@@ -1,6 +1,3 @@
-// 宠物设置's 「App 外显示」 group and the overlay flavour of the restricted-settings
-// guide (docs/design/pets.md §6.4, §8).
-
 import 'package:dsh_app/ui/common/risk_notice.dart';
 import 'package:dsh_app/ui/pets/overlay_settings_tile.dart';
 import 'package:dsh_app/ui/phone/restricted_settings_guide.dart';
@@ -34,7 +31,6 @@ Future<void> _pump(
   await settlePhone(tester);
 }
 
-/// 「悬浮窗里显示」 and 「取景」.
 Future<void> _turnOnThroughNotice(WidgetTester tester) async {
   await tester.tap(find.text('App 外显示'));
   await settlePhone(tester);
@@ -69,7 +65,6 @@ void main() {
     await tester.tap(find.text('App 外显示'));
     await settlePhone(tester);
     await tester.pumpAndSettle();
-    // Already allowed: nothing to say first.
     expect(find.byType(RiskNoticeSheet), findsNothing);
     expect(native.enabled, isTrue);
     expect(_switchOn(tester), isTrue);
@@ -84,11 +79,9 @@ void main() {
 
   testWidgets('refused: back off, 「未授权」, then the restricted-settings guide', (tester) async {
     final native = FakeOverlayNative(sdk: 34)..install();
-    // Tall enough for the whole guide page.
     await _pump(tester, height: 2400);
     await _turnOnThroughNotice(tester);
     expect(native.methods, contains('requestPermission'));
-    // Back from system settings without it.
     await leaveAndResume(tester);
     await tester.pumpAndSettle();
     expect(_switchOn(tester), isFalse);
@@ -107,7 +100,6 @@ void main() {
   testWidgets('failed accessibility overlay offers permission and recovers', (tester) async {
     final native = FakeOverlayNative(permission: 'accessibility', enabled: true, sdk: 32)..install();
     await _pump(tester);
-    // A normally hidden window (the fake reports showing=false) still has permission.
     expect(_switchOn(tester), isTrue);
     expect(find.text('未授权'), findsNothing);
 
@@ -120,7 +112,6 @@ void main() {
     expect(native.enabled, isTrue);
     expect(native.methods, isNot(contains('requestPermission')));
 
-    // The existing cooldown ending or a service reconnect clears the refusal.
     native.permission = 'accessibility';
     await native.emitStatus();
     await settlePhone(tester);
@@ -169,7 +160,6 @@ void main() {
     await leaveAndResume(tester);
     await tester.pumpAndSettle();
 
-    // 不再提示 was ticked: the next try goes to system settings at once.
     native.calls.clear();
     await tester.tap(find.text('App 外显示'));
     await settlePhone(tester);

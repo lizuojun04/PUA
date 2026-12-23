@@ -12,8 +12,6 @@ import 'p2_script_generation_test_support.dart';
 final _at = DateTime.utc(2026, 11, 12, 5);
 const _deadline = Duration(seconds: 10);
 
-// Real SQLite, files, regex worker and production model transport. Only the
-// model response and one actual file read are controlled by these fixtures.
 void main() {
   test('captured preparation matches native assembly without adopting macros, resources or a turn', () async {
     final h = await generationFixture();
@@ -140,8 +138,6 @@ void main() {
     expect(randomCalls, 0);
     h.expectNoGeneration();
 
-    // The saved candidate remains the preview overlay if its live book is
-    // absent. Current absence is separate captured evidence, never an observe.
     final bookFile = File('${h.root.path}/lorebooks/global.json');
     final bookBytes = await bookFile.readAsBytes();
     try {
@@ -170,8 +166,6 @@ void main() {
       await bookFile.writeAsBytes(bookBytes);
     }
 
-    // Adopt only after proving that preparation itself wrote nothing. Native
-    // send then sees exactly the selected candidate that the preview used.
     final applied = await h.engine.applyAuthoringChanges(
       draft.id,
       draftRevision: draft.draftRevision,
@@ -203,8 +197,6 @@ void main() {
       await h.engine.putLorebook('actor-world', {..._book('AUTOMATIC_ACTOR_WORLD'), 'name': 'Actor world'});
       final other = await h.card('Other');
       final chat = await h.engine.createGroupChat([actor, other], hostCharacterId: host, addGreetings: false);
-      // Native explicit selection can choose a muted actor. Preview must use
-      // that actor for USER_INPUT, rather than the host or automatic selection.
       await h.engine.updateGroupMember(chat, actor, muted: true);
       await h.engine.setPreset(scriptPreset(main: 'MAIN {{char}} {{group}} {{groupNotMuted}}'));
       await h.engine.importRegexScripts(
@@ -314,8 +306,6 @@ void main() {
         final file = File('${h.root.path}/regex-library.json');
         final document = scriptMap(jsonDecode(await file.readAsString()));
         final record = scriptMap((document['scripts']! as List<Object?>).single);
-        // A valid externally edited raw rule does not silently discard the
-        // persisted incompatible diagnostic when the native library reopens.
         scriptMap(record['raw'])['findRegex'] = r'/^INPUT$/';
         await file.writeAsString(jsonEncode(document));
       },
@@ -464,8 +454,6 @@ void main() {
     final chat = await h.emptyChat(character);
     final draft = await h.engine.createAuthoringDraft([_characterTarget(character)]);
     final host = GenerationHost();
-    // Attach before opening a context: attaching to an existing one itself
-    // schedules a cache dispatch, independently of any preview request.
     h.bridge.attachHost(host);
     final context = await h.context(chat, characterId: character);
     final deliveries = host.deliveries.length;
@@ -563,8 +551,6 @@ void main() {
     expect(_databaseState(h), database);
     expect(await _persistentFiles(h.root), files);
 
-    // The ordinary native turn rejects the same stored input before a key
-    // lookup or model request; preview must not silently enable its defaults.
     final events = await h.engine.send(chat, 'Q').toList();
     expect(events.whereType<TavernTurnStarted>(), isEmpty);
     expect(events.whereType<TavernTurnDone>(), isEmpty);
@@ -577,8 +563,6 @@ void main() {
   test('a managed card ABA during a later queued book read invalidates the whole capture', () async {
     final h = await generationFixture(allowModel: false);
     final character = await h.card('Guide', description: 'A');
-    // Establish the normal writer's modification_date before the ABA. The
-    // fixture clock is fixed, so the second A really restores identical bytes.
     await h.engine.updateCharacterFields(character, {'description': 'A'});
     final chat = await h.emptyChat(character);
     await h.engine.putLorebook('gate', _book('GATED_BOOK'));
@@ -618,8 +602,6 @@ void main() {
     expect(await h.engine.path(chat), isEmpty);
     h.expectNoGeneration();
 
-    // A second real read is still owned when cancellation stops logical
-    // preparation. Neither the task nor engine close may claim it drained.
     final cancelledGate = _ReadGate();
     await _withReadGate(File('${h.root.path}/lorebooks/gate.json'), cancelledGate, () async {
       final task = h.engine.previewAuthoringPrompt(
@@ -756,8 +738,6 @@ void main() {
     final presetDatabase = _databaseState(h);
     final presetFiles = await _persistentFiles(h.root);
 
-    // An explicit sample reference selects the saved candidate even though
-    // the live preset row has been deleted. It never recreates that row.
     final savedPreset = await _preview(
       h,
       presetDraft,
@@ -769,8 +749,6 @@ void main() {
     expect(savedPreset.origin['presetId'], preset.id);
     expect(_promptText(savedPreset.assembly!.body), contains('SAVED_PRESET_MAIN'));
 
-    // Deletion really cleared this chat's binding; merely having P in the
-    // draft must not restore that old selection for a real chat preview.
     final unbound = await _preview(
       h,
       presetDraft,
@@ -889,8 +867,6 @@ Future<Map<String, List<int>>> _persistentFiles(Directory root) async {
       continue;
     }
     final path = entity.path.substring(root.path.length + 1);
-    // Compare every logical DB table above; SQLite reader lock/WAL files are
-    // not source documents and may change merely when a connection opens.
     if (const {'tavern.sqlite3', 'tavern.sqlite3-wal', 'tavern.sqlite3-shm'}.contains(path)) {
       continue;
     }

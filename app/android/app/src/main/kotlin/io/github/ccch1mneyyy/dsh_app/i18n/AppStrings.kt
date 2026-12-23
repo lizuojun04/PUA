@@ -6,19 +6,7 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import java.util.Locale
 
-/**
- * Native text in the language the app shows (设置 → 语言), not the system's.
- *
- * The Flutter side stores the choice in SharedPreferences as `app_language`
- * (`system` / `zh` / `en`, lib/state/locale_state.dart);
- * here it is `flutter.app_language` in `FlutterSharedPreferences`. `values/` holds
- * English, and `values-zh/` holds the localized catalogs, so "follow the
- * system" is plain Android resource resolution with English fallback for unsupported
- * system languages, matching AppLocale.resolve in Dart.
- */
 object AppStrings {
-    /** The app's name as the phone shows it (`android:label` in AndroidManifest.xml), in every
-     *  language: notification titles and their fallbacks. */
     const val APP_NAME = "PUA"
 
     private const val PREFS = "FlutterSharedPreferences"
@@ -31,13 +19,11 @@ object AppStrings {
 
     @Volatile private var cache: Pair<String, Context>? = null
 
-    /** Normalizes a raw locale tag to one of the two supported app language codes, or null. */
     fun supportedLanguage(raw: String?): String? {
         val code = raw?.trim()?.lowercase(Locale.ROOT)?.substringBefore('-')?.substringBefore('_') ?: return null
         return code.takeIf { it in LOCALES }
     }
 
-    /** `zh`, `en`, or null to follow the system. */
     fun language(ctx: Context): String? =
         supportedLanguage(
             (ctx.applicationContext ?: ctx)
@@ -45,11 +31,9 @@ object AppStrings {
                 .getString(KEY, null),
         )
 
-    /** True for non-Chinese locales where bilingual-only assets fall back to English. */
     fun isEnglish(ctx: Context): Boolean =
         context(ctx).resources.configuration.locales[0].language != "zh"
 
-    /** A context whose resources are in the app language. */
     fun context(ctx: Context): Context {
         val app = ctx.applicationContext ?: ctx
         val lang = language(app) ?: return app
@@ -63,7 +47,6 @@ object AppStrings {
 
     fun get(ctx: Context, @StringRes id: Int, vararg args: Any): String = context(ctx).getString(id, *args)
 
-    /** Resolves [id] using an explicit [localeOverride] when supported, else [get]. */
     fun getForLocale(ctx: Context, localeOverride: String?, @StringRes id: Int): String {
         val lang = supportedLanguage(localeOverride) ?: return get(ctx, id)
         val app = ctx.applicationContext ?: ctx

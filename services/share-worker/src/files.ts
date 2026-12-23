@@ -1,13 +1,7 @@
-// Serving a file from R2: Range (206) for resumed downloads, ETag /
-// Last-Modified, and an edge copy (Cache API) for files that never change.
-// Callers decide who may read; this only serves.
-
 import type { Env } from './env';
 
-/** Bigger than this isn't put in the edge cache (Cache API limit 512 MB). */
 const CACHE_MAX_BYTES = 500 * 1024 * 1024;
 
-/** What an edge copy is stored with, so the Cache API keeps it. */
 const CACHED = 'public, max-age=31536000, immutable';
 
 export const COMMON: Record<string, string> = {
@@ -28,7 +22,6 @@ export function plain(status: number, text: string, extra: Record<string, string
   });
 }
 
-/** Content-Type and Content-Disposition for a release file. */
 export function fileHeaders(name: string): Record<string, string> {
   const lower = name.toLowerCase();
   if (lower.endsWith('.apk')) {
@@ -42,7 +35,6 @@ export function fileHeaders(name: string): Record<string, string> {
   return { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${name}"` };
 }
 
-/** `Range: bytes=a-b | a- | -n` (one range); null for none or anything else. */
 export function parseRange(header: string | null): R2Range | null {
   const m = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null;
   if (!m || (m[1] === '' && m[2] === '')) return null;
@@ -55,7 +47,6 @@ export function parseRange(header: string | null): R2Range | null {
 
 const warming = new Set<string>();
 
-/** Fills the edge cache with the whole file, off the request's path. */
 async function warm(env: Env, key: string, cacheKey: string, headers: Headers): Promise<void> {
   if (warming.has(key)) return;
   warming.add(key);
@@ -68,25 +59,18 @@ async function warm(env: Env, key: string, cacheKey: string, headers: Headers): 
     h.delete('X-Cache');
     await caches.default.put(new Request(cacheKey), new Response(object.body, { status: 200, headers: h }));
   } catch {
-    // Next full download tries again.
   } finally {
     warming.delete(key);
   }
 }
 
 export interface ServeOptions {
-  /** R2 key. */
   key: string;
-  /** File name for the headers. */
   name: string;
-  /** Sent to the client. */
   cacheControl: string;
-  /** Keeps an edge copy under this URL (an internal one: callers check access
-   *  before every lookup). Only for files that never change. */
   edgeKey?: string;
 }
 
-/** Syntax only. The cursor only advances, including through empty list members. */
 function validTagList(value: string, tags?: string[]): boolean {
   if (value === '*') return true;
   let i = 0;
@@ -111,21 +95,12 @@ function validTagList(value: string, tags?: string[]): boolean {
   return found;
 }
 
-/** Weak cache comparison of complete opaque tags. A comma or '*' inside one
- *  quoted tag is data, not a list separator or wildcard. Keep the same syntax
- *  parser used by R2 conditional reads; malformed lists never partially match.
- */
 export function matchesEtag(value: string | null | undefined, etag: string): boolean {
   if (value == null) return false;
   const text = value.replace(/^[ \t]+|[ \t]+$/g, ''), tags: string[] = [];
   return validTagList(text, tags) && (text === '*' || tags.includes(etag.replace(/^W\//, '')));
 }
 
-/** RFC 9110 sections 5.6.7/13.1.3: HTTP-date has three wire formats, not the
- *  arbitrary ISO/year strings accepted by Date.parse. Calendar/weekday semantics
- *  follow RFC 5322 section 3.3; RFC 850's short year uses the future-50-year rule.
- *  Existing streamed R2 responses continue to use R2's condition evaluator.
- */
 export function parseHttpDate(value: string | null, now = Date.now()): number | null {
   if (value === null) return null;
   const text = value.replace(/^[ \t]+|[ \t]+$/g, '');
@@ -159,13 +134,10 @@ export function parseHttpDate(value: string | null, now = Date.now()): number | 
   return date.getTime() + (second === 60 ? 1000 : 0);
 }
 
-/** Only cache validators: other preconditions must not become a 304. */
 export function validators(request: Request): Headers | undefined {
   const headers = new Headers();
   const tag = request.headers.get('If-None-Match')?.replace(/^[ \t]+|[ \t]+$/g, '');
   if (tag !== undefined) {
-    // R2 rejects malformed ETags. Ignore those as before; comparison itself
-    // (including weak tags, quoted commas and empty list members) belongs to R2.
     if (!validTagList(tag)) return;
     headers.set('If-None-Match', tag);
   } else {
@@ -179,7 +151,6 @@ export function validators(request: Request): Headers | undefined {
 export function matchesIfRange(value: string, etag: string | null, modified: string | null, immutable: boolean): boolean {
   const text = value.trim();
   if (text.startsWith('"')) return text === etag;
-  // A date is a strong validator only under the caller's immutable-file contract.
   const date = immutable ? parseHttpDate(text) : null;
   return date !== null && date === parseHttpDate(modified);
 }
@@ -225,7 +196,6 @@ export async function serveObject(request: Request, env: Env, ctx: Ctx, options:
   try {
     object = await env.BUCKET.get(key, { ...(range ? { range } : {}), ...(onlyIf ? { onlyIf } : {}) });
   } catch (error) {
-    // Only R2 InvalidRange (10039) belongs to the 416/reset path.
     if (!range || !(error instanceof Error) || !error.message.endsWith('(10039)')) throw error;
     const meta = await env.BUCKET.head(key);
     if (!meta) return plain(404, 'Not found');

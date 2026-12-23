@@ -16,7 +16,6 @@ class RuntimeInstallerRecoveryTest {
     private val spec = EngineUpgradeSpec("a".repeat(64), "24.04.5", ENGINE_PATHS)
     private class SpaceCheckReached : AssertionError("archive-space reservation reached")
     private val spaceCheck = SpaceCheckReached()
-    // Observe the real installer's archive reservation without pretending to fill a disk.
     private val spaceFiles = object : File(files.path) {
         override fun getUsableSpace(): Long = throw spaceCheck
     }

@@ -1,8 +1,3 @@
-// First run on this phone sets up while the runtime unpacks. Shared here: the
-// one way an unpack starts, where it stands in first-run terms, the time-left estimate,
-// and the quiet capsule + status sheet that keep it in view on the pages that
-// run beside it.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -22,23 +17,13 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'runtime_setup_page.dart' show showRuntimeLogSheet;
 
-// ── State ────────────────────────────────────────────────────────────────────
 
-/// The one way the app starts unpacking the runtime. A request while another
-/// is on its way, or while Android is already unpacking, is that same request:
-/// paging through first run, or coming back to it, never starts a second one
-/// (the native `install_busy` check stays as the second line).
-///
-/// The state is whether the last request failed before Android reported
-/// anything (a bridge that never got going); every other failure Android
-/// reports itself, as `phase: error`.
 class RuntimeInstallController extends Notifier<bool> {
   Future<void>? _pending;
 
   @override
   bool build() => false;
 
-  /// [dropKept]: give up what a reset kept but cannot put back.
   Future<void> install({bool dropKept = false}) {
     if (_pending case final pending?) return pending;
     if (ref.read(localRuntimeProvider).status.phase == RuntimePhase.installing) return Future.value();
@@ -50,7 +35,6 @@ class RuntimeInstallController extends Notifier<bool> {
 
   Future<void> _run(bool dropKept) async {
     state = false;
-    // Installing means wanting it here: launches without it no longer skip setup.
     unawaited(ref.read(onboardingPrefsProvider.notifier).setLocalDeclined(false));
     try {
       final runtime = ref.read(localRuntimeProvider.notifier);
@@ -63,16 +47,12 @@ class RuntimeInstallController extends Notifier<bool> {
 
 final runtimeInstallProvider = NotifierProvider<RuntimeInstallController, bool>(RuntimeInstallController.new);
 
-/// Where the runtime stands for first run.
 enum SetupRuntime {
-  /// Not there and not being unpacked (yet).
   absent,
   unpacking,
 
-  /// Installed and current (the engine may be anywhere from stopped to running).
   ready,
 
-  /// The unpack stopped: Android's error, or a request that never got going.
   failed,
 }
 
@@ -82,7 +62,6 @@ SetupRuntime setupRuntimeOf(RuntimeStatus status, {bool launchFailed = false}) =
   RuntimePhase.starting ||
   RuntimePhase.running ||
   RuntimePhase.stopping => SetupRuntime.ready,
-  // An engine error with a current runtime is the engine's business, not setup's.
   RuntimePhase.error =>
     status.installedVersion != null && status.installedVersion == status.bundledVersion
         ? SetupRuntime.ready
@@ -97,9 +76,6 @@ final setupRuntimeProvider = Provider<SetupRuntime>(
   ),
 );
 
-/// Rough time left for the unpack, from how fast it has gone since the first
-/// progress report this provider saw; null until there is enough to go on.
-/// One estimate for every place that shows the unpack, so they agree.
 class InstallEtaController extends Notifier<Duration?> {
   DateTime? _t0;
   double _f0 = 0;
@@ -107,7 +83,6 @@ class InstallEtaController extends Notifier<Duration?> {
   @override
   Duration? build() {
     ref.listen(localRuntimeProvider.select((s) => s.progress), (_, next) => _track(next));
-    // A new unpack (a retry) starts its own samples.
     ref.listen(localRuntimeProvider.select((s) => s.status.phase == RuntimePhase.installing), (was, now) {
       if (now && was == false) _reset();
     });
@@ -134,7 +109,6 @@ class InstallEtaController extends Notifier<Duration?> {
     if (gained < 0.04 || elapsed < const Duration(seconds: 3)) return;
     final perUnit = elapsed.inMilliseconds / gained;
     final next = Duration(milliseconds: (perUnit * (1 - f)).round());
-    // Smooth the estimate so it doesn't jitter with each chunk.
     final eta = state;
     state = eta == null
         ? next
@@ -144,7 +118,6 @@ class InstallEtaController extends Notifier<Duration?> {
 
 final installEtaProvider = NotifierProvider<InstallEtaController, Duration?>(InstallEtaController.new);
 
-/// 「48 / 120 MB · 约 30 秒」: what is under the unpack's progress.
 String? installMetaLine(L10n l10n, RuntimeProgressEvent? progress, Duration? eta) {
   if (progress == null) return null;
   String mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(0);
@@ -163,15 +136,9 @@ String? installMetaLine(L10n l10n, RuntimeProgressEvent? progress, Duration? eta
   return line.isEmpty ? null : line;
 }
 
-/// The unpack finished in view: what the hand feels and the ear hears as the
-/// check lands. Once, though more than one place may show it landing (the
-/// capsule and its status sheet a moment apart).
 void feelSetupReady() => Feel.finished(once: #setupReady);
 
-// ── Pieces ───────────────────────────────────────────────────────────────────
 
-/// The percentage inside a progress halo: display figures that roll as it
-/// climbs, with a smaller `%`.
 class SetupPercent extends StatelessWidget {
   const SetupPercent({super.key, required this.value, this.size = 40});
 
@@ -181,7 +148,6 @@ class SetupPercent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Already display-sized, inside a fixed ring: grows with the font only so far.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.5,
       child: Row(
@@ -190,7 +156,6 @@ class SetupPercent extends StatelessWidget {
         textBaseline: TextBaseline.alphabetic,
         children: [
           SlidingNumber(
-            // 0.29 × 100 is 28.999…: that is 29.
             (value * 100 + 1e-6).floor(),
             style: AppType.display(size: size, color: theme.colorScheme.onSurface),
           ),
@@ -202,11 +167,6 @@ class SetupPercent extends StatelessWidget {
   }
 }
 
-/// The middle of a setup halo: the percentage as the ring draws it ([value],
-/// from [ProgressHalo.builder]); once [done] and the ring is full it stays at
-/// 100 for [hold], while its digits land, then gives way to [check], felt and
-/// heard ([feelSetupReady]). Already done when it comes up: the check at once,
-/// quietly; under reduced motion: the check at once.
 class SetupFigure extends StatefulWidget {
   const SetupFigure({super.key, required this.value, required this.done, required this.check, this.size = 40});
 
@@ -214,7 +174,6 @@ class SetupFigure extends StatefulWidget {
   final bool done;
   final Widget check;
 
-  /// The figures' size ([SetupPercent.size]).
   final double size;
 
   static const hold = Duration(milliseconds: 400);
@@ -247,7 +206,6 @@ class _SetupFigureState extends State<SetupFigure> {
       return;
     }
     if (_landed || widget.value < 1) return;
-    // Reduced motion, even mid-hold: the check now, no timer left behind.
     if (AppMotion.reduced(context)) {
       _hold?.cancel();
       _hold = null;
@@ -284,8 +242,6 @@ class _SetupFigureState extends State<SetupFigure> {
   }
 }
 
-/// A small progress ring: a quiet track, the accent arc as far round as
-/// [value]; null turns a short arc slowly (still under reduced motion).
 class SetupRing extends StatefulWidget {
   const SetupRing({super.key, this.value, this.size = 16, this.stroke = 2});
 
@@ -365,7 +321,6 @@ class _RingPainter extends CustomPainter {
   final Color arc;
   final double stroke;
 
-  /// Arc length and start, in turns (0–1), clockwise from the top.
   final double sweep;
   final double start;
 
@@ -393,27 +348,10 @@ class _RingPainter extends CustomPainter {
       old.track != track || old.arc != arc || old.stroke != stroke || old.sweep != sweep || old.start != start;
 }
 
-// ── Capsule ──────────────────────────────────────────────────────────────────
 
-/// Keeps the unpack in view on the first-run pages that run beside it, never
-/// in the way: a glass capsule centred at the bottom.
-///
-/// ```
-///   ( ◌ 准备运行环境 )     asked for, no progress yet
-///   ( ◔ 运行环境 42% )     unpacking: the ring as far round as the unpack
-///   ( ✓ 运行环境已就绪 )    done: felt and heard, stays [readyHold], then fades
-///   ( ! 安装未完成 )        failed: stays, in the danger colour
-/// ```
-///
-/// [inset] on every side of one line; the mark, round in every state, is as
-/// tall as that line (up to 1.5× its 1× size), so at the usual text size it
-/// sits concentric with the rounded end. A capsule that was already done when it came up stays
-/// hidden. Hidden or not, it keeps its size, so nothing around it moves.
-/// Tap: [showSetupStatusSheet].
 class SetupProgressCapsule extends ConsumerStatefulWidget {
   const SetupProgressCapsule({super.key, this.onRemote});
 
-  /// 「改用远程主机」 in the status sheet when the unpack failed.
   final VoidCallback? onRemote;
 
   static const inset = 10.0;
@@ -425,7 +363,6 @@ class SetupProgressCapsule extends ConsumerStatefulWidget {
 }
 
 class _SetupProgressCapsuleState extends ConsumerState<SetupProgressCapsule> {
-  /// Showing the done state: set when the unpack finishes in view.
   bool _celebrating = false;
   Timer? _hold;
 
@@ -505,8 +442,6 @@ class _SetupProgressCapsuleState extends ConsumerState<SetupProgressCapsule> {
           SizedBox.square(
             key: const ValueKey('setup-capsule-mark'),
             dimension: markSize,
-            // The ring gives way to the check (or the mark of a failure) as the
-            // figure in the middle of a halo does: faded and grown in, not swapped.
             child: AnimatedSwitcher(
               duration: AppMotion.of(context, AppMotion.emphasized),
               switchInCurve: AppMotion.enter,
@@ -542,11 +477,7 @@ class _SetupProgressCapsuleState extends ConsumerState<SetupProgressCapsule> {
   }
 }
 
-// ── Status sheet ─────────────────────────────────────────────────────────────
 
-/// Where the unpack stands, from the capsule: progress and time left, or what
-/// went wrong with 重试 / 改用远程主机; the log one tap away. A glance, not a
-/// task: it sizes to its content and closes by its handle (drag or tap).
 Future<void> showSetupStatusSheet(BuildContext context, {VoidCallback? onRemote}) => showAppSheet<void>(
   context,
   dismissal: SheetDismissal.drag,
@@ -655,8 +586,6 @@ class _SetupStatusSheet extends ConsumerWidget {
             ],
             Center(
               child: TextButton(
-                // One sheet at a time: this one goes, the log comes up from
-                // the page underneath.
                 onPressed: () {
                   navigator.pop();
                   unawaited(showRuntimeLogSheet(navigator.context, title: l10n.shellInstallLogs));
@@ -672,16 +601,11 @@ class _SetupStatusSheet extends ConsumerWidget {
   }
 }
 
-/// What to do about a stopped unpack: 「改用远程主机」 and 「重试」 as twins
-/// side by side when both names fit on one line, as the platform's own
-/// dialogs do; else stacked full width, 重试 on top. Without a remote way,
-/// just 重试.
 class _FailedActions extends StatelessWidget {
   const _FailedActions({required this.onRetry, this.onRemote});
 
   static const gap = 12.0;
 
-  /// Between stacked buttons, as on the first-run pages.
   static const stackGap = 10.0;
 
   final VoidCallback onRetry;
@@ -708,7 +632,6 @@ class _FailedActions extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final half = (constraints.maxWidth - gap) / 2;
-        // Label width plus the button's own side padding (app_theme).
         bool fits(String label, ButtonStyle? style) {
           final painter = TextPainter(
             text: TextSpan(

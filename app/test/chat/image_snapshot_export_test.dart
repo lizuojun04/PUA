@@ -97,7 +97,6 @@ void main() {
       expect(path, startsWith('${cache.path}/image-snapshot-export-'));
       expect(path, isNot(startsWith('${support.path}/')));
       expect(File(path).uri.pathSegments.last, 'chart.png');
-      // The real Harmony handlers copy before settling their Dart Future.
       nativeCopies.add(await File(path).copy('${root.path}/native-${nativeCopies.length}.png'));
     };
 

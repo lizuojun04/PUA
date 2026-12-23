@@ -36,8 +36,6 @@ async function canvasAllocation(search, pixelRatio = 3, recording) {
         Option: class {}, CubismFramework: { startUp() {}, initialize() {} },
       },
     },
-    // Stop at the external model boundary, after the real context and resize
-    // paths run. This fixture does not claim to render Cubism or emulate a GPU.
     fetch: async () => ({ ok: true, json: async () => ({}) }),
   });
   vm.runInContext(float, context);
@@ -75,7 +73,6 @@ test('she starts at the resolution her last visit settled on, never below half',
   for (const [given, width] of [['0.7', 819], ['0.1', 585], ['2', 1170], ['nope', 1170]]) {
     const { canvases } = await canvasAllocation(`?quality=${given}`);
     assert.equal(canvases.stage.width, width, `quality=${given}`);
-    // Her marks keep their own density.
     assert.equal(canvases.fx.width, 780);
   }
 });
@@ -89,8 +86,6 @@ test('a low GPU budget takes the blur and blend layers away before the first pai
 });
 
 test('nothing in the room animates on a clock of its own', () => {
-  // A CSS animation keeps the page compositing at the screen's full rate, and
-  // Flutter re-blurring its glass over it, while she idles at 30 (stage.js `water`).
   const css = readFileSync(new URL('../../app/assets/companion/stage.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /@keyframes|\banimation\s*:/);
 });
@@ -184,7 +179,6 @@ test("settled in the full log's window she draws at thirty, even while she speak
     model, clock: { now: () => now }, schedule: (callback) => { nextFrame = callback; return 1; },
   });
   assert.equal(ready, '1');
-  // Frames offered every 20 ms: how many of them she draws.
   const drawn = (offered) => {
     let count = 0;
     for (let i = 0; i < offered; i++) {
@@ -211,8 +205,6 @@ test("her ball centres on what it shows of her, then on where the person moved h
   let nextFrame;
   const recorded = new Error('stop at the draw');
   const emptyModel = { parameters: { count: 0 }, drawables: { count: 0 }, parts: { count: 0 } };
-  // Her body across -0.5…0.5 from her feet (-1) to the top of her head (1),
-  // and a tail far out to one side near her feet, under what the ball shows.
   const drawables = [[-0.5, -1, 0.5, -1, 0.5, 1, -0.5, 1], [0.4, -0.95, 1.5, -0.9, 1.5, -0.8]];
   let view = null;
   const model = {
@@ -245,8 +237,6 @@ test("her ball centres on what it shows of her, then on where the person moved h
       }
     }
     assert.ok(view, 'a frame was drawn');
-    // Model space to the stage's CSS pixels (390 x 844), for her centre line
-    // and a point at the top of her head.
     const [sx, , , , , sy, , , , , , , tx, ty] = view;
     return { x: ((sx * 0 + tx + 1) / 2) * 390, top: ((1 - (sy * 1 + ty)) / 2) * 844, scale: sx };
   };

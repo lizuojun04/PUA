@@ -1,5 +1,3 @@
-// Counting downloads, update checks and the app's usage reports, and what is
-// (not) kept: src/stats.ts, src/usage.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../src/index';
@@ -11,7 +9,6 @@ import { COUNT_LIMITS, COUNT_LIMITS_V3, resetUsageMemo, validateReport } from '.
 import { FakeCache, makeCtx, makeEnv } from './fakes';
 
 const ORIGIN = 'https://go.dshtui.com';
-// Keep requests, per-day keys, and expected dates on the same test day.
 const testNow = Date.parse('2026-10-30T04:00:00Z');
 const VERSION = '0.9.8';
 const APK = `pua-${VERSION}-arm64.apk`;
@@ -64,7 +61,6 @@ function req(path: string, init: { method?: string; headers?: Record<string, str
   return r;
 }
 
-/** Runs the request and whatever it left for after the response. */
 async function run(env: Env, request: Request) {
   const { ctx, settle } = makeCtx();
   const res = await worker.fetch(request, env, ctx);
@@ -85,7 +81,6 @@ describe('download buttons', () => {
     expect(downloads.points.map((p) => p.blobs.slice(0, 4))).toEqual(
       ['cn', 'global', 'github'].map((via) => [statsDay(), via, VERSION, 'CN']),
     );
-    // One device, one code (same IP and browser, same day).
     const codes = new Set(downloads.points.map((p) => p.blobs[4]));
     expect(codes.size).toBe(1);
     expect([...codes][0]).toMatch(/^[0-9a-f]{16}$/);
@@ -176,9 +171,7 @@ describe('daily device codes', () => {
     expect(await code(IP)).toBe(morning);
     expect(await code('203.0.113.78')).not.toBe(morning);
     expect(await code(IP, 'dsh-app-updater')).not.toBe(morning);
-    // IPv6: the /64, like the rate limits.
     expect(await code(IP6)).toBe(await code('2001:db8:abcd:12:9999::1'));
-    // 2026-10-31 in UTC+8 starts at 16:00 UTC: a new salt, a new code.
     now = Date.parse('2026-10-30T16:00:01Z');
     const next = await code(IP);
     expect(next).not.toBe(morning);
@@ -197,21 +190,18 @@ describe('daily device codes', () => {
     expect(first.salt).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(storage.alarm).toBe(nextDayStart(now));
     expect(new Date(storage.alarm!).toISOString()).toBe('2026-10-30T16:00:00.000Z');
-    // The alarm, a little early: kept; at the day's end: gone.
     now = storage.alarm! - 1000;
     await salt.alarm();
     expect(storage.data.size).toBe(1);
     now = storage.alarm!;
     await salt.alarm();
     expect(storage.data.get('salt')).toEqual({ minDay: statsDay(now) });
-    // A fresh one the next day, not yesterday's.
     resetStatsMemo();
     await deviceCode(env, req('/'), now);
     expect((storage.data.get('salt') as { salt: string }).salt).not.toBe(first.salt);
   });
 });
 
-// ── The app's usage report ───────────────────────────────────────────────
 
 const IID = 'q1w2e3r4t5y6u7i8o9p0aQ';
 const today = statsDay(testNow);
@@ -314,7 +304,6 @@ describe('usage reports', () => {
     const { env, usage } = await setup();
     expect((await run(env, post(report()))).status).toBe(204);
     expect((await run(env, post(report({ counts: { turns: 20, voice: 1, phone: 0, share: 2, gen: 0, plugins: 3 } })))).status).toBe(204);
-    // Padded base64url is the same install.
     expect((await run(env, post(report({ iid: `${IID}==` })))).status).toBe(204);
     expect(usage.points).toHaveLength(1);
     expect((await run(env, post(report({ day: addDays(today, -1) })))).status).toBe(204);
@@ -366,7 +355,7 @@ describe('usage reports', () => {
   });
 
   it('take days from the last week (UTC+8), or tomorrow for phones ahead', () => {
-    const now = Date.parse('2026-10-30T04:00:00Z'); // 12:00 on the 30th in UTC+8
+    const now = Date.parse('2026-10-30T04:00:00Z');
     const day = (d: string) => () => validateReport(report({ day: d }), now);
     for (const ok of ['2026-10-30', '2026-10-23', '2026-10-31']) expect(day(ok)).not.toThrow();
     for (const bad of ['2026-10-22', '2026-11-01', '2026-02-30', '2026-13-01', '2026-1-30', '30-10-2026']) expect(day(bad), bad).toThrow();
@@ -381,7 +370,6 @@ describe('usage reports', () => {
     expect((await run(env, post(report(), { headers: { 'Content-Type': 'text/plain' } }))).status).toBe(415);
     expect((await run(env, req('/api/usage/v1'))).status).toBe(405);
     expect(usage.points).toHaveLength(0);
-    // Exactly at the limit is fine.
     const padded = JSON.stringify(report());
     expect((await run(env, post(null, { raw: padded + ' '.repeat(2048 - padded.length) }))).status).toBe(204);
   });

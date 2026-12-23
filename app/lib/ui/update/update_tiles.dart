@@ -11,18 +11,14 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'update_sheet.dart';
 
-/// 设置 → 关于: 「检查更新」 (marked when a new version is waiting) and the
-/// daily automatic check switch. Plain rows, lined up with the [InfoRow]s.
 class AppUpdateTiles extends ConsumerWidget {
   const AppUpdateTiles({super.key, this.tint});
 
-  /// The group hue on the settings hub (rows get icons); null for plain rows.
   final int? tint;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final update = ref.watch(appUpdateProvider);
-    // No way to check at all; HarmonyOS checks, and its sheet only offers a page.
     if (!update.checkable) return const SizedBox.shrink();
     final controller = ref.read(appUpdateProvider.notifier);
     final tint = this.tint;
@@ -82,8 +78,6 @@ class AppUpdateTiles extends ConsumerWidget {
   }
 }
 
-/// The "new version" mark: a dot and a short label on a tinted pill.
-/// 「新版本」: a small pill of liquid metal (Libraries.dev Metal), the one on the page.
 class UpdateBadge extends StatelessWidget {
   const UpdateBadge(this.text, {super.key});
 

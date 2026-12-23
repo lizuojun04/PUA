@@ -7,7 +7,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real facade, files, SQLite and both macro engines. Only the model is scripted.
 void main() {
   test('legacy manual variable names keep NEL keys distinct through persistence', () async {
     final h = await _open(mode: 'legacy');
@@ -25,7 +24,6 @@ void main() {
         'variables': {'KEY': 'A', '\u0085KEY': 'B'},
       },
     );
-    // Legacy executes whole passes in set/add/inc/dec/get order.
     final arithmetic = await h.engine.sendOnly(
       h.chatId,
       '{{setvar::COUNT::plain}}{{setvar::\u0085COUNT::2}}{{addvar::\u0085COUNT::3}}'
@@ -95,8 +93,6 @@ void main() {
       final nel = await h.engine.sendOnly(h.chatId, '{{random::\u0085KEY}}');
       expect(nel.text.codeUnits, [133, 75, 69, 89]);
 
-      // Identical comma choices leave JS whitespace inside the modern
-      // parser's outer slice, so the list helper itself still has to trim.
       final spaces = await h.engine.sendOnly(
         h.chatId,
         '{{random::\u00a0\ufeffKEY\ufeff\u00a0,\u00a0\ufeffKEY\ufeff\u00a0}}',
@@ -105,8 +101,6 @@ void main() {
       final inside = await h.engine.sendOnly(h.chatId, '{{random::K\u0085EY}}');
       expect(inside.text, 'K\u0085EY');
 
-      // The single-colon form reaches modern's one-argument list splitter.
-      // Legacy deliberately preserves spaces in its remaining :: branch.
       final split = await h.engine.sendOnly(h.chatId, '{{random: \u0085KEY :: \u0085KEY }}');
       final splitText = mode == 'legacy' ? ' \u0085KEY ' : '\u0085KEY';
       expect(split.text, splitText);
@@ -134,7 +128,6 @@ void main() {
       expect(ready.text, 'READY');
       final input = mode == 'legacy' ? '{{datetimeformat N|y|YYYY}}' : '{{datetimeformat::N|y|YYYY}}';
       final era = await facade.sendOnly(h.chatId, input);
-      // T24's fixed UTC clock is 2026-11-10; unsupported N/y remain literal on S2.
       expect(era.text, 'AD|2026|2026');
       final expected = [(greeting.nodeId, 'G'), (ready.nodeId, 'READY'), (era.nodeId, 'AD|2026|2026')];
       expect((await facade.path(h.chatId)).map((message) => (message.nodeId, message.text)), expected);
@@ -152,7 +145,6 @@ void main() {
       final ready = await facade.sendOnly(h.chatId, 'READY');
       expect(ready.text, 'READY');
       final month = await facade.sendOnly(h.chatId, dateMacro(r'\MM'));
-      // The old one-character escape produces M plus a month number, never MM.
       expect(month.text, 'MM');
       final literals = await facade.sendOnly(h.chatId, dateMacro(r'\YYYY|\LLLL'));
       expect(literals.text, 'YYYY|LLLL');
@@ -212,10 +204,6 @@ void main() {
         final greeting = (await facade.path(h.chatId)).single;
         const input = ' \tRAW {{getvar::inputPhase}}/{{incvar::once}}|{{input}} \n';
         final message = await facade.sendOnly(h.chatId, input);
-        // Regex replacement prepares inputPhase before the whole-body getter.
-        // Swapping those stages would render the getter while still unset.
-        // A second whole-body expansion would evaluate the macro text inserted
-        // by input and increment once again in both macro engines.
         expect(message.text, ' \tDONE ready/1|$input \n');
         expect(message.role, TavernRole.user);
         expect(message.speaker, 'Selected Persona');
@@ -288,8 +276,6 @@ void main() {
       expect(first.hidden, isFalse);
       final rawInput = '$edge{{input}}$edge';
       final inserted = await h.engine.narrate(h.chatId, rawInput);
-      // Trim applies before expansion only. Whitespace returned by a macro
-      // remains in the saved body instead of being trimmed a second time.
       expect(inserted.text, rawInput);
       expect(inserted.parentId, first.nodeId);
       final nelText = '\u0085${edge}NARRATE$edge\u0085';
@@ -323,8 +309,6 @@ void main() {
     await h.engine.updateCharacterFields(h.characterId, {'description': '\u0085D'});
     expect((await h.engine.characterFields(h.characterId))!['description'], '\u0085D');
     h.engine.configure(TavernModelConfig(apiKey: () async => 'fixture-key', model: 'fixture-model', deepseek: false));
-    // The ordinary Q has no card macro. The enabled t24Preset description
-    // marker must receive prepareCharacterFields, not a lazy macro getter.
     final call = h.model.prepare();
     final events = T24Events(h.engine.send(h.chatId, 'Q'));
     await Future.any<void>([call.listening.future, events.done.future]);
@@ -422,8 +406,6 @@ void main() {
     expect((await h.engine.path(chat)).first.text, rawHistory);
     final state = await _currentState(h.engine, chat);
     expect(state['stChatId'], 'LegacyStable');
-    // Existing legacy semantics treat cached zero as falsy and compute the
-    // same identity hash even when the text contains no pick macro.
     expect(state['stChatIdHash'], MacroEngine.stringHash('LegacyStable'));
     expect(h.model.generated, 0);
     expect(await h.engine.inspectTurn(chat), isNull);
@@ -448,8 +430,6 @@ void main() {
       call.add(const ModelUsage(TavernUsage(promptTokens: 13, completionTokens: 2)));
       await t24Pump();
       final reply = events.values.whereType<TavernTurnStarted>().single.message;
-      // path returns the persisted checkpoint, not uncheckpointed live text.
-      // The event proves that the model's partial body was already received.
       expect(events.values.whereType<TavernTextDelta>().map((event) => event.text).join(), 'PARTIAL');
       final manual = await h.engine.sendOnly(h.chatId, '{{incvar::n}}manual|{{lastMessage}}');
       await events.done.future;
@@ -598,7 +578,6 @@ void main() {
       _expectRegexFailure(failure.error);
       expect(failure.stack.toString().trim(), isNotEmpty);
       expect(h.engine.globalVariables, {'g': 1});
-      // Verify the disk before close: a later unrelated write cannot satisfy it.
       expect(await _diskGlobals(h), {'g': 1});
       expect(h.engine.variables(h.chatId), {'local': 'saved'});
       expect(_snapshot(h), before);
@@ -624,8 +603,6 @@ void main() {
       final blocker = Directory('${h.root.path}/settings.json.writing');
       await blocker.create();
 
-      // The first script only matches ax. With x, the same real capture error
-      // occurs before globals change; the blocked save must never be attempted.
       final unchanged = await _failure(h.engine.sendOnly(h.chatId, 'x'));
       _expectRegexFailure(unchanged.error);
       expect(unchanged.error.toString(), isNot(contains('Saving global variables also failed')));
@@ -652,7 +629,6 @@ void main() {
       expect(_inspection(await h.engine.inspectTurn(h.chatId)), inspection);
       expect(h.model.generated, 1);
 
-      // close waits for the failed queue but does not silently retry the write.
       await h.engine.close();
       expect(await _diskGlobals(h), {'g': 0});
       await blocker.delete();
@@ -749,7 +725,6 @@ void main() {
       expect(_snapshot(h), before);
       expect(h.model.generated, 0);
       await h.engine.close();
-      // Admission may throw before returning a Future, so capture both forms.
       await expectLater(Future<TavernMessage>.sync(() => h.engine.sendOnly(h.chatId, 'manual')), throwsStateError);
       await expectLater(Future<TavernMessage>.sync(() => h.engine.narrate(h.chatId, 'manual')), throwsStateError);
       expect(_snapshot(h), before);

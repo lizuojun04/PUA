@@ -1,6 +1,3 @@
-// ACP agents the owner registers on this host (label, command, args), kept in
-// custom-acp.json. Changes are serialized and saved before they take effect;
-// live sessions keep the backend they opened with.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

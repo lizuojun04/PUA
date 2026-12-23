@@ -39,8 +39,6 @@ void main() {
     final claim = next(store)!;
     final turn = begin(store, claim);
     _charge(store, turn);
-    // Fill the call table with normal read receipts. The failing write and
-    // its recovery metadata both need an additional page in this database.
     final pages = database.select('PRAGMA page_count').single.values.single as int;
     database.execute('PRAGMA max_page_count=$pages');
     var reachedLimit = false;
@@ -152,8 +150,6 @@ void main() {
         now += Duration.millisecondsPerDay + 1;
         db = sqlite3.open(path);
         if (legacy) {
-          // This is the earlier candidate's call journal: it had no frozen
-          // per-call reference table. Keep all its real cards and receipts.
           db.execute('DROP TABLE IF EXISTS memory_agent_organize_references');
         }
         store = CompanionMemoryStore(db, nowMilliseconds: () => now);
@@ -163,8 +159,6 @@ void main() {
         }
         expect(begin(), turn);
         _charge(store, turn);
-        // Pinning can update a stored card reference without invalidating the
-        // parent. Read the current card just as a fresh recall grant would.
         final revision = store.cards().singleWhere((r) => r['id'] == plan)['row_rev'] as int;
         store.grantAgentCards(turnId: turn, cardRevisions: {plan: revision});
         final result = write('next-day', 'remember', input);
@@ -279,7 +273,6 @@ void main() {
       expect([recovered.applied, recovered.replayed, recovered.callId, recovered.targetId], [true, true, id, card]);
       expect(store.cards().map((row) => row['text']), ['船票收在蓝信封。']);
       store.finishAgentMaintenance(turnId: turn, complete: true);
-      // The retry has its own physical identity even after the turn is closed.
       final replay = write(id, 'remember', create);
       expect([replay.applied, replay.replayed, replay.callId, replay.targetId], [true, true, id, card]);
       expect(
@@ -376,8 +369,6 @@ void main() {
         expect(next()?['id'], retry == 'same' ? isNot(claim['id']) : equals(claim['id']));
         return;
       }
-      // End the process without a normal finish. Neither post-rollback record
-      // could be written in the second case.
       store.close();
       now += Duration.millisecondsPerDay + 1;
       db = sqlite3.open(path);
@@ -417,8 +408,6 @@ void main() {
     final claim = store.nextAgentMaintenance(kind: 'organize', offsetMinutes: 0, estimateTokens: (_) => 1)!;
     final turn = store.beginAgentMaintenance(kind: 'organize', claimId: claim['id'] as String)['id'] as String;
     _charge(store, turn);
-    // Reproduce the prior reader's schema, including when this file was
-    // first created with the new version.
     db.execute("CREATE TABLE IF NOT EXISTS memory_organize_repair (turn_id TEXT PRIMARY KEY, phase TEXT NOT NULL)");
     var entered = false;
     db.createFunction(functionName: 'enter_tool', argumentCount: const AllowedArgumentCount(0), function: (_) {
@@ -435,7 +424,6 @@ void main() {
     expect(entered, isTrue);
     expect(db.select("SELECT 1 FROM memory_agent_calls WHERE code='storage_full'"), isEmpty);
     expect(db.select("SELECT 1 FROM memory_organize_repair WHERE turn_id=? AND phase='full'", [turn]), hasLength(1));
-    // A v24 reader deletes its slot after serving or discarding this turn.
     db.execute('DELETE FROM memory_organize_repair WHERE turn_id=?', [turn]);
     expect(db.select('SELECT 1 FROM memory_organize_write_outcomes WHERE turn_id=?', [turn]), isEmpty);
   });
@@ -513,8 +501,6 @@ void main() {
     final claim = next()!;
     final turn = store.beginAgentMaintenance(kind: 'organize', claimId: claim['id'] as String)['id'] as String;
     _charge(store, turn);
-    // Both the diary call and its failure receipt need a page. A second
-    // writer takes the file between that rollback and the phase update.
     _fillTool(db, 'BEFORE INSERT ON memory_agent_calls');
     db.execute('PRAGMA busy_timeout=0');
     db.trace = SqliteTraceCallback(
@@ -618,7 +604,6 @@ void main() {
     final claim = next()!;
     final turn = store.beginAgentMaintenance(kind: 'organize', claimId: claim['id']! as String)['id']! as String;
     _charge(store, turn);
-    // A v24 writer committed this slot immediately before its tool transaction.
     db.execute("CREATE TABLE IF NOT EXISTS memory_organize_repair (turn_id TEXT PRIMARY KEY, phase TEXT NOT NULL)");
     db.execute("INSERT OR REPLACE INTO memory_organize_repair VALUES(?,'full')", [turn]);
     expect(db.select("SELECT 1 FROM memory_agent_calls WHERE code='storage_full'"), isEmpty);

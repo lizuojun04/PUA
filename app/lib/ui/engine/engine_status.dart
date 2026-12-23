@@ -9,14 +9,10 @@ import '../common/status_dot.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// The local start failure currently being cleaned up or reported. This wire
-/// prefix is separate from ordinary classified exits, whose failure stays useful.
 bool isLocalStartupFailure(RuntimeStatus status) =>
     (status.phase == RuntimePhase.stopping || status.phase == RuntimePhase.error) &&
     (status.error?.trim().startsWith('start failed:') ?? false);
 
-/// How the local engine's state reads in the UI. Colour is never the
-/// only signal: every dot comes with one of these labels.
 class EngineStatusView {
   const EngineStatusView(this.tone, this.label);
 
@@ -76,8 +72,6 @@ class EngineStatusView {
   }
 }
 
-/// Turns a known native error into one human sentence; anything else is null
-/// (callers show their own line) and the raw text stays in the logs.
 String? humanizeRuntimeError(String? raw) {
   if (raw == null || raw.trim().isEmpty) return null;
   var text = raw.trim();
@@ -99,8 +93,6 @@ String? humanizeRuntimeError(String? raw) {
   }
   // l10n:keep native engine error prefix
   if (text == '存储空间不足') return appL10n.commonStorageFull;
-  // RuntimeInstaller supplies integer MB values. Unknown exception text must
-  // not be echoed just because it begins like this known native message.
   // l10n:keep native engine error format
   final sizes = RegExp(r'^存储空间不足：需要约 ([0-9]+) MB，当前可用 ([0-9]+) MB$').firstMatch(text);
   if (sizes != null) return appL10n.phoneEngineStorageDetails(sizes.group(1)!, sizes.group(2)!);
@@ -118,7 +110,6 @@ String? humanizeRuntimeError(String? raw) {
   return null;
 }
 
-/// Compact status chip: `● 本机 · 运行中`.
 class EngineStatusChip extends StatelessWidget {
   const EngineStatusChip({super.key, required this.state, this.onTap, this.prefix});
 
@@ -164,20 +155,14 @@ class EngineStatusChip extends StatelessWidget {
   }
 }
 
-/// The engine page's status ring: a thin ring around the
-/// DSH mark. Running: the primary colour, breathing slowly; starting / stopping:
-/// a short arc going round; safe mode: amber; failed: red; stopped: a quiet
-/// grey track. Colours glide between states; reduced motion holds still.
 class EngineRing extends StatefulWidget {
   const EngineRing({super.key, required this.tone, this.size = 56, this.child});
 
   final StatusTone tone;
   final double size;
 
-  /// The glyph in the middle; defaults to a chip icon.
   final Widget? child;
 
-  /// Ring stroke width.
   static const stroke = 2.5;
 
   static Color colorFor(BuildContext context, StatusTone tone) {
@@ -296,7 +281,6 @@ class _RingPainter extends CustomPainter {
       case StatusTone.busy:
         canvas.drawArc(rect, -math.pi / 2 + raw * 2 * math.pi, math.pi / 2, false, paint..color = color);
       case StatusTone.ok:
-        // Breathes between 55% and full strength.
         canvas.drawArc(rect, 0, 2 * math.pi, false, paint..color = color.withValues(alpha: color.a * (1 - 0.45 * t)));
       case StatusTone.warn || StatusTone.error:
         canvas.drawArc(rect, 0, 2 * math.pi, false, paint..color = color);

@@ -103,8 +103,6 @@ def main():
     shutil.copy2(source / 'processes.test.mjs', fixture / 'processes.test.mjs')
     shutil.copy2(source / 'timing.mjs', fixture / 'timing.mjs')
     (fixture / 'probe.patch.yml').write_text('- insert:\n    - id: dsh-app-direct-host-probe\n      name: /tmp/direct-tests/fixture.mjs\n')
-    # Linux proot intentionally uses only the supported common flags. The
-    # production DirectLaunch still consumes the fully composed argv afterward.
     l2s = root / 'root/.l2s'; l2s.mkdir(exist_ok=True)
     host_env = {'PATH': '/usr/bin:/bin', 'HOME': str(out), 'PROOT_L2S_DIR': str(l2s)}
     if args.disable_proot_seccomp:
@@ -131,8 +129,6 @@ def main():
     run_id = uuid.uuid4().hex[:12]
     modes = ['proot', 'direct'] if args.mode == 'both' else [args.mode]
     for sample in range(args.samples):
-        # Alternate order so a fixed direct-second ordering does not masquerade
-        # as a launch-method effect. Both share precisely this rootfs input.
         order = modes if sample % 2 == 0 else list(reversed(modes))
         for mode in order:
             plan = out / f'{sample}-{mode}'; plan.mkdir(exist_ok=True)
@@ -159,8 +155,6 @@ def main():
             environment = dict(value.split('=', 1) for value in nul_read(plan / 'env.nul'))
             cwd = (plan / 'cwd.txt').read_text()
             selection = json.loads((plan / 'selection.json').read_text())
-            # Instrument the actual mode after the production planner decides.
-            # A fresh default PRoot no longer exposes physical rootfs aliases.
             if selection['actual'] == 'direct':
                 environment['NODE_OPTIONS'] = environment.get('NODE_OPTIONS', '') + f' --import={fixture}/timing.mjs'
             else:
@@ -299,9 +293,6 @@ def main():
                 remaining = process.stdout.read().decode(errors='replace')
                 if remaining: log.append(re.sub(r'token=[A-Za-z0-9._~%-]+', 'token=<redacted>', remaining))
                 if not args.keep_profiles:
-                    # PRoot owns its fake-link reference counts. Remove only the
-                    # two uniquely named fixtures we created, through PRoot;
-                    # never clear the global backing store or other profiles.
                     cleanup = subprocess.run(prefix + ['/usr/bin/env', '-i', 'PATH=/usr/bin:/bin',
                                              '/bin/rm', '-rf', '--', home, probe_file], env=host_env,
                                              text=True, capture_output=True, timeout=10)

@@ -1,10 +1,3 @@
-// Pages and the settings index agree: every settings page, pumped with
-// everything it can show, carries exactly the rows the index lists for it —
-// each once, each titled as the index says in Chinese and in English — and
-// no settings row goes unlisted (choices in a list and rows that come and go
-// with a moment's state are named below). Add a row without registering it,
-// or drop one and leave it in the index, and this fails.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -50,10 +43,7 @@ import '../../plugins/support/fake_plugin_host.dart';
 import '../../providers/support.dart' as providers;
 import '../../shell/golden_harness.dart';
 
-/// Rows that carry no spot on purpose, by page: a choice in a list (the
-/// list's spot covers it) or a row that only shows for a moment.
 final Map<SettingsPageId, List<String Function(L10n)>> _unlisted = {
-  // The author's profiles are links, not settings to look up.
   SettingsPageId.about: [
     (_) => AppInfo.author,
     (l) => l.hubAboutWebsite,
@@ -71,12 +61,8 @@ final Map<SettingsPageId, List<String Function(L10n)>> _unlisted = {
   SettingsPageId.remote: [(l) => l.remoteWebConsole],
 };
 
-/// Entries whose row shows the thing itself rather than the page's name
-/// (the overview card shows who is signed in).
 const _ownTitle = {'page:account'};
 
-/// Spots drawn as a section of the page (a picker, a card of choices): the
-/// title is the section's heading, above the anchor.
 const _sections = {
   'dark-mode',
   'accent',
@@ -93,14 +79,11 @@ const _sections = {
   'web-app',
 };
 
-/// An entry may also sit on another page than its home (one page, more
-/// than one way in; the name is the same).
 const _aliases = {
   SettingsPageId.phone: {'page:background'},
   SettingsPageId.engine: {'page:background', 'page:diagnostics'},
 };
 
-/// Pumps the page in Chinese, checks it, then again in English.
 Future<void> _check(
   WidgetTester tester,
   SettingsPageId page,
@@ -117,7 +100,6 @@ Future<void> _check(
   }
 }
 
-/// Folded rows are still real entries; open them before asserting reachability.
 Future<void> _expandFolds(WidgetTester tester) async {
   for (var i = 0; i < find.byType(PhoneOptionsFold, skipOffstage: false).evaluate().length; i++) {
     final header = find
@@ -135,7 +117,6 @@ Future<void> _expandFolds(WidgetTester tester) async {
 
 void _verify(WidgetTester tester, SettingsPageId page, L10n l10n, {required Set<String> absent}) {
   final lang = l10n.localeName;
-  // A plugin's own form is a row the host decides on (not in the table).
   final anchors = tester
       .widgetList<SpotAnchor>(find.byType(SpotAnchor, skipOffstage: false))
       .where((a) => !a.spot.id.startsWith(pluginFormPrefix))
@@ -186,7 +167,6 @@ void _verify(WidgetTester tester, SettingsPageId page, L10n l10n, {required Set<
   }
 }
 
-/// A tall phone, so each page is built top to bottom without scrolling.
 Future<void> _app(WidgetTester tester, Widget home, List<Override> overrides) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(390 * 2, 3200 * 2);
@@ -226,7 +206,6 @@ void main() {
           ),
         ],
       ),
-      // HarmonyOS's own pages: 系统操作 stands in for 手机操控, Linux 环境 is extra.
       absent: {'page:systemActions', 'page:linuxEnvironment'},
     );
   });
@@ -236,7 +215,6 @@ void main() {
       tester,
       SettingsPageId.personalization,
       () => _app(tester, const PersonalizationPage(), _running()),
-      // Only with this phone's engine files at hand.
       absent: {'page:replyPrefs'},
     );
   });
@@ -254,7 +232,6 @@ void main() {
       tester,
       SettingsPageId.pets,
       () => _app(tester, const PetSettingsPage(), _running()),
-      // Once 「App 外显示」 is on.
       absent: {'pet-display-when', 'pet-overlay-fade', 'pet-overlay-shows', 'pet-overlay-framing'},
     );
   });
@@ -264,7 +241,6 @@ void main() {
       tester,
       SettingsPageId.performance,
       () => _app(tester, const PerformancePage(), _running()),
-      // Only with animations on, which tests run without.
       absent: {'fluid-motion', 'progressive-blur', 'text-shimmer', 'text-scramble', 'dynamic-toolbar'},
     );
   });
@@ -364,7 +340,6 @@ void main() {
       tester,
       SettingsPageId.remote,
       () => _app(tester, const RemoteScreen(), _running()),
-      // Once there is a host to come back to; 直连优先 once signed in to DSH Remote.
       absent: {'remote-auto-connect', 'remote-direct'},
     );
   });

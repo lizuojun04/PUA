@@ -9,10 +9,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real facade, files, SQLite transactions and automatic helper jobs. The only
-// provider replacement is the existing controlled delta stream. SQL triggers
-// reject genuine product writes; late-admission fixtures move byte-identical
-// rows produced by genuine helper jobs, never invent a capability or receipt.
 typedef _Json = Map<String, Object?>;
 typedef _Active = ({T24Call call, T24Events events});
 
@@ -87,8 +83,6 @@ class _Fixture {
   late final TavernAgentRun proposal;
 }
 
-// The first test observes SQLite synchronously at generate() entry. Waiting
-// only for stream onListen could miss an implementation that commits too late.
 class _BindingModel extends T24Model {
   void Function()? atEntry;
 
@@ -161,7 +155,6 @@ Future<void> _settings(_Fixture f, int every) => f.h.engine.setSettings({
 Future<_Fixture> _ready({bool release = false}) async {
   final h = await _BindingHarness.open();
   addTearDown(h.dispose);
-  // A continuation must actually offer update_state in the terminal SQL case.
   await h.engine.setPreset(ChatPreset({...t24Preset().raw, 'continue_prefill': false}));
   final card = _map(jsonDecode(utf8.decode(t24Card())));
   _map(card['data'])['extensions'] = {
@@ -338,8 +331,6 @@ Future<TavernAgentRun> _proposeFromTick(_Fixture f, String fact) async {
   return proposal;
 }
 
-// This genuine ordinary request obtains the product's full source/card/persona
-// fingerprint without admitting a main turn or publishing a secret proposal.
 Future<TavernDirectorRun> _manualSnapshot(_Fixture f) async {
   final call = f.h.model.prepare();
   final result = f.h.engine.runDirector(f.chatId);
@@ -503,8 +494,6 @@ void main() {
     expect(jsonEncode(trace), isNot(contains('bindReceiptId')));
     expect(jsonEncode(trace), isNot(contains('"committed"')));
 
-    // A selected candidate changes the authenticated card. It must not
-    // rewrite the old proposal fingerprint merely to obtain a local proof.
     final changed = await f.h.engine
         .previewAuthoringPrompt(
           TavernAuthoringPromptRequest(
@@ -631,7 +620,6 @@ void main() {
         'mutated-during-preparation',
         reason: 'The real macro must mutate G after B was committed.',
       );
-      // DTO getters are detached; mutating them must not mutate the B fallback.
       final exposed = await f.h.engine.readState(f.chatId);
       _map(_map(exposed.values)['private'])['fact'] = 'caller mutation';
       active.call.fail(TavernFailure.network, 'controlled empty continuation failure');
@@ -693,7 +681,6 @@ void main() {
                 "BEGIN SELECT RAISE(ABORT, 'controlled secret bind audit failure'); END";
       _db(f, (db) => db.execute(sql));
       try {
-        // Do not prepare a provider call: reaching generate is itself a failure.
         final events = T24Events(f.h.engine.continueReply(f.chatId, f.sourceId));
         final failure = await _failed(events);
         expect(failure.kind, TavernFailure.server);
@@ -709,7 +696,6 @@ void main() {
       } finally {
         _db(f, (db) => db.execute('DROP TRIGGER reject_secret_binding'));
       }
-      // Same unchanged real proposal succeeds after removing only the SQL fault.
       final retry = await _start(f, f.h.engine.continueReply(f.chatId, f.sourceId));
       await _expectBound(f);
       await _finish(retry, text: ' retried');
@@ -833,8 +819,6 @@ void main() {
       await _finish(active);
       expect(_success(active).nodeId, f.sourceId);
       expect(_node(f, child.nodeId)['parent_id'], f.sourceId);
-      // Remove the real future through public APIs; the unchanged source and
-      // unchanged proposal then become eligible, making the child guard decisive.
       if (token != null) expect(await f.h.engine.undoDeleteFrom(f.chatId, token), isTrue);
       await f.h.engine.deleteMessage(f.chatId, child.nodeId);
       await f.h.engine.selectNode(f.chatId, f.sourceId);
@@ -870,8 +854,6 @@ void main() {
 
   test('a cold admission queued behind a public same-description edit does not bind across its revision', () async {
     final f = await _ready();
-    // Empty beat/prefetch leaves ordinary main generation available even when
-    // the old helper's knowledge authorization is rejected before sending.
     final before = await _manualSnapshot(f);
     expect(before.sourceFingerprint, f.proposal.result['sourceFingerprint']);
     final fields = (await f.h.engine.characterFields(f.characterId))!;
@@ -880,9 +862,6 @@ void main() {
     await f.h.reopen();
     final gate = _QueuedEditGate();
     await _withReadGate(f, gate, () async {
-      // A nonempty public patch performs a real publication and revision bump
-      // even when the description string equals its current value. Its first
-      // card read owns the library queue; the main's cold _record waits behind.
       final editing = gate.edit(() => f.h.engine.updateCharacterFields(f.characterId, {'description': description}));
       await gate.entered.future.timeout(_deadline);
       final call = f.h.model.prepare();
@@ -891,9 +870,6 @@ void main() {
       expect(call.listening.isCompleted, isFalse);
       expect(gate.byteReads, 1);
       gate.releaseEdit();
-      // The writer also reads its authority before-image. Identify the queued
-      // main by its operation zone, then hold its real new bytes until the
-      // public edit future has completed, making the order explicit.
       await gate.mainRead.future.timeout(_deadline);
       expect((await editing.timeout(_deadline)).id, f.characterId);
       expect(call.listening.isCompleted, isFalse);
@@ -913,8 +889,6 @@ void main() {
       final currentFields = (await f.h.engine.characterFields(f.characterId))!;
       expect(currentFields['description'], description);
       expect({...currentFields}..remove('modification_date'), {...fields}..remove('modification_date'));
-      // This is the product's actual canonical fingerprint, not a copied hash
-      // implementation. A changed source/card fingerprint cannot explain denial.
       final current = await _manualSnapshot(f);
       expect(current.sourceFingerprint, before.sourceFingerprint);
       expect(current.sourceFingerprint, f.proposal.result['sourceFingerprint']);
@@ -926,7 +900,7 @@ void main() {
     final f = await _ready();
     final proposal = _runRow(f, f.proposal.id);
     _removeRun(f, f.proposal.id);
-    await f.h.reopen(); // Force the real character file read after onListen.
+    await f.h.reopen();
     final gate = _ReadGate();
     await _withReadGate(f, gate, () async {
       final call = f.h.model.prepare();
@@ -1058,10 +1032,6 @@ class _ReadGate {
   Future<Uint8List> readBytes(Future<Uint8List> Function() operation) => read(operation);
 }
 
-// Hold the public edit's first card read, admit the cold main behind it, and
-// then hold the main's first card read. Additional reads within the writer
-// (including its authority before-image) retain its zone and cannot be
-// mistaken for the queued main or deadlock the shared library queue.
 class _QueuedEditGate extends _ReadGate {
   final mainRead = Completer<void>();
   final _editReleased = Completer<void>();

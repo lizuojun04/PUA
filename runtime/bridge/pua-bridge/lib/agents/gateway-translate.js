@@ -1,7 +1,3 @@
-// Bidirectional request, response, and SSE stream translation across
-// Anthropic Messages, OpenAI Responses, OpenAI Chat Completions, and Gemini.
-// Uses a hub-and-spoke Canonical IR so each protocol only needs one decoder
-// and one encoder instead of 12 pairwise adapters.
 import { randomBytes } from 'node:crypto';
 
 export class TranslateError extends Error {
@@ -104,7 +100,6 @@ function pushMessage(messages, role, parts) {
   }
 }
 
-/** Heuristic token count for Anthropic `/v1/messages/count_tokens` when upstream cannot serve it. */
 export function estimateAnthropicInputTokens(body) {
   const payload = JSON.stringify({
     system: body?.system ?? null,
@@ -128,7 +123,6 @@ const GEMINI_STRIP_KEYS = new Set([
   'uniqueItems', 'contentMediaType', 'contentEncoding',
 ]);
 
-/** Strips JSON Schema keywords rejected by Gemini REST API / older Gemini relays. */
 export function sanitizeGeminiSchema(schema) {
   if (!isObj(schema)) return { type: 'object', properties: {} };
   const out = {};
@@ -177,9 +171,6 @@ export function sanitizeGeminiSchema(schema) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Request decoders -> Canonical IR
-// ---------------------------------------------------------------------------
 
 function normalizeResponsesInputItems(input) {
   if (typeof input === 'string') {
@@ -279,7 +270,6 @@ function decodeResponsesRequest(body, opts = {}) {
       continue;
     }
 
-    // Reasoning items: encrypted_content is OpenAI-specific and must be stripped cross-protocol.
     if (type === 'reasoning') {
       const summaryText = Array.isArray(item.summary)
         ? item.summary.map(s => s?.text ?? '').filter(Boolean).join('\n')
@@ -290,7 +280,6 @@ function decodeResponsesRequest(body, opts = {}) {
     }
   }
 
-  // Filter to function tools only; strip Codex/OpenAI server-side tools (web_search, custom, etc.).
   const tools = [];
   if (Array.isArray(body.tools)) {
     for (const t of body.tools) {
@@ -392,13 +381,11 @@ function decodeAnthropicRequest(body, opts = {}) {
             isError: Boolean(block.is_error),
           });
         }
-        // thinking / redacted_thinking carry Anthropic-bound signatures; strip cross-protocol.
       }
     }
     pushMessage(messages, role, parts);
   }
 
-  // Filter out Anthropic server-side tools (which lack `input_schema`).
   const tools = [];
   if (Array.isArray(body.tools)) {
     for (const t of body.tools) {
@@ -490,7 +477,6 @@ function decodeOpenAIChatRequest(body, opts = {}) {
       continue;
     }
 
-    // user
     const parts = [];
     if (typeof msg.content === 'string') {
       parts.push({ type: 'text', text: msg.content });
@@ -579,7 +565,7 @@ function decodeGeminiRequest(body, opts = {}) {
     const parts = [];
     for (const part of Array.isArray(content.parts) ? content.parts : []) {
       if (!isObj(part)) continue;
-      if (part.thought === true) continue; // Strip foreign thinking blocks cross-protocol.
+      if (part.thought === true) continue;
       if (typeof part.text === 'string') {
         parts.push({ type: 'text', text: part.text });
       } else if (isObj(part.inlineData ?? part.inline_data)) {
@@ -694,9 +680,6 @@ export function decodeRequest(protocol, body, opts = {}) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Request encoders: Canonical IR -> Target Protocol
-// ---------------------------------------------------------------------------
 
 function encodeOpenAIChatRequest(ir, opts = {}) {
   const messages = [];
@@ -792,7 +775,6 @@ function encodeAnthropicRequest(ir, opts = {}) {
   for (const msg of ir.messages) {
     const blocks = [];
     if (msg.role === 'user') {
-      // Anthropic expects tool_result blocks ahead of trailing text/image blocks in a user message.
       for (const p of msg.parts) {
         if (p.type === 'tool_result') {
           blocks.push({
@@ -869,7 +851,6 @@ function encodeAnthropicRequest(ir, opts = {}) {
     if (maxTokens <= budget) maxTokens = budget + 4096;
     out.max_tokens = maxTokens;
     out.thinking = { type: 'enabled', budget_tokens: budget };
-    // Anthropic rejects temperature/top_p when extended thinking is enabled.
   } else {
     if (ir.temperature !== undefined) out.temperature = ir.temperature;
     if (ir.topP !== undefined) out.top_p = ir.topP;
@@ -1054,9 +1035,6 @@ export function translateRequest(fromProtocol, toProtocol, body, opts = {}) {
   return { ir, body: encoded };
 }
 
-// ---------------------------------------------------------------------------
-// Non-streaming response decode -> CanonicalResponse -> encode
-// ---------------------------------------------------------------------------
 
 function normalizeFinishReason(reason, hasToolCalls) {
   if (hasToolCalls) return 'tool_calls';
@@ -1343,9 +1321,6 @@ export function translateResponse(fromProtocol, toProtocol, body, opts = {}) {
   return encodeResponse(toProtocol, canonical, opts);
 }
 
-// ---------------------------------------------------------------------------
-// SSE frame parser
-// ---------------------------------------------------------------------------
 
 export function createSseParser(onFrame) {
   let buffer = '';
@@ -1394,9 +1369,6 @@ export function createSseParser(onFrame) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Upstream SSE decoders -> CanonicalEvent[]
-// ---------------------------------------------------------------------------
 
 export function createUpstreamStreamDecoder(protocol, opts = {}) {
   const sigStore = opts.thoughtSignatureStore;
@@ -1412,7 +1384,7 @@ export function createUpstreamStreamDecoder(protocol, opts = {}) {
   };
 
   if (protocol === 'openai') {
-    const openTools = new Map(); // tcIndex -> { id, name }
+    const openTools = new Map();
     return {
       push(frame) {
         const events = [];
@@ -1465,7 +1437,6 @@ export function createUpstreamStreamDecoder(protocol, opts = {}) {
             }
           }
           if (choice.finish_reason) {
-            // Defer terminal finish until [DONE]/EOF so trailing stream_options usage chunk is captured.
             for (const [idx, state] of openTools) {
               events.push({ type: 'tool_call_end', index: idx, id: state.id });
             }
@@ -1490,7 +1461,7 @@ export function createUpstreamStreamDecoder(protocol, opts = {}) {
   }
 
   if (protocol === 'anthropic') {
-    const blocks = new Map(); // blockIndex -> { type, id }
+    const blocks = new Map();
     return {
       push(frame) {
         const events = [];
@@ -1581,7 +1552,7 @@ export function createUpstreamStreamDecoder(protocol, opts = {}) {
   }
 
   if (protocol === 'responses') {
-    const openCalls = new Map(); // output_index/item_id -> { id, index, sawDelta }
+    const openCalls = new Map();
     return {
       push(frame) {
         const events = [];
@@ -1722,9 +1693,6 @@ export function createUpstreamStreamDecoder(protocol, opts = {}) {
   throw new TranslateError(500, 'unsupported_protocol', `unsupported upstream stream protocol: ${protocol}`);
 }
 
-// ---------------------------------------------------------------------------
-// Downstream SSE encoders: CanonicalEvent -> SSE frames[]
-// ---------------------------------------------------------------------------
 
 export function createDownstreamStreamEncoder(protocol, opts = {}) {
   const model = opts.model || '';
@@ -1744,8 +1712,8 @@ export function createDownstreamStreamEncoder(protocol, opts = {}) {
     let done = false;
     let outputIndex = 0;
     const completedItems = [];
-    let activeText = null; // { kind: 'reasoning' | 'message', outputIndex, itemId, text }
-    const openTools = new Map(); // key -> { outputIndex, itemId, callId, name, arguments }
+    let activeText = null;
+    const openTools = new Map();
 
     const emit = (type, payload) => `event: ${type}\ndata: ${JSON.stringify({ type, sequence_number: seq++, ...payload })}\n\n`;
 
@@ -1920,10 +1888,9 @@ export function createDownstreamStreamEncoder(protocol, opts = {}) {
     let started = false;
     let done = false;
     let blockIndex = 0;
-    let activeBlock = null; // { kind: 'thinking'|'text'|'tool_use', index, key?, id?, name?, signature?, sawArgs? }
+    let activeBlock = null;
     let hasToolUse = false;
-    // OpenAI Chat can interleave parallel tool_calls; Anthropic requires strictly sequential blocks.
-    const pendingTools = new Map(); // key -> { id, name, chunks: string[], ended: boolean }
+    const pendingTools = new Map();
 
     const emit = (type, payload) => `event: ${type}\ndata: ${JSON.stringify({ type, ...payload })}\n\n`;
 
@@ -2048,7 +2015,6 @@ export function createDownstreamStreamEncoder(protocol, opts = {}) {
           closeActive(out);
           for (const pq of pendingTools.values()) pq.ended = true;
           flushPendingTools(out);
-          // Force tool_use whenever any tool_use block was emitted (guards relays returning finish_reason:"stop").
           const stopReason = hasToolUse ? 'tool_use'
             : ev.reason === 'length' ? 'max_tokens' : 'end_turn';
           out.push(emit('message_delta', { delta: { stop_reason: stopReason, stop_sequence: null }, usage: { output_tokens: usage.outputTokens } }));
@@ -2228,7 +2194,6 @@ export function createDownstreamStreamEncoder(protocol, opts = {}) {
   throw new TranslateError(500, 'unsupported_protocol', `unsupported downstream stream protocol: ${protocol}`);
 }
 
-/** Convenience pipeline wiring SSE parser -> upstream decoder -> downstream encoder. */
 export function createStreamTranslator(fromProtocol, toProtocol, opts = {}) {
   const decoder = createUpstreamStreamDecoder(fromProtocol, opts);
   const encoder = createDownstreamStreamEncoder(toProtocol, opts);

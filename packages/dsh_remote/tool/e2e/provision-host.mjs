@@ -1,7 +1,3 @@
-// Pre-provisions a ds-harness-remote Host identity + device credentials for
-// the isolated E2E DSH_HOME, using the self-hosted Server's password login
-// (the plugin CLI only offers QR / registration-code login).
-// Usage: node provision-host.mjs <serverUrl> <account> <password> <dshHome> <deviceName>
 import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

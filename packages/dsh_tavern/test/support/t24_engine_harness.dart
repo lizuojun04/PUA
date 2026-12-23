@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:dsh_tavern/dsh_tavern.dart';
 
-/// Real engine/files/SQLite; only model events, clock and random are synthetic.
 class T24Harness {
   T24Harness._(this.root, this.model, this.config, this.engine, this.characterId, this.chatId);
 

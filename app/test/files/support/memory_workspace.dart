@@ -1,7 +1,3 @@
-// An in-memory workspace behind [WorkspaceSource]: files by path, versions
-// shaped like the Host's (`dev:ino:size:mtimeNs:ctimeNs`), and watches that
-// fire when a test writes or deletes something.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -23,7 +19,6 @@ class MemoryWorkspace implements WorkspaceSource {
     _folders.addAll(folders);
   }
 
-  /// The workspace's absolute path.
   final String root;
   final DateTime _modified;
 
@@ -32,19 +27,15 @@ class MemoryWorkspace implements WorkspaceSource {
   final Set<String> _folders = {};
   final Map<String, List<StreamController<DshWorkspaceWatchFrame>>> _watches = {};
 
-  /// Every call, as `method path`.
   final List<String> calls = [];
 
-  /// Errors to throw per `method path`.
   final Map<String, Object> failures = {};
 
-  /// Search answers per query (default: names containing it).
   final Map<String, List<FileReferenceCandidate>> searches = {};
 
   int _ino = 100;
   final Map<String, int> _inodes = {};
 
-  /// Workspace-relative form of [path] ('' = root).
   String rel(String path) {
     if (path == '.' || path == root) return '';
     if (path.startsWith('$root/')) return path.substring(root.length + 1);
@@ -92,7 +83,6 @@ class MemoryWorkspace implements WorkspaceSource {
       if (rest.contains('/')) continue;
       entries[rest] = DshWorkspaceEntry(name: rest, type: DshWorkspaceEntryType.file, size: value.length);
     }
-    // The backend's own order is by name, case-sensitive.
     final names = entries.keys.toList()..sort();
     return DshWorkspaceListing(path: dir, entries: [for (final n in names) entries[n]!]);
   }
@@ -175,7 +165,6 @@ class MemoryWorkspace implements WorkspaceSource {
     return controller.stream;
   }
 
-  /// How many watches are open on [path].
   int watching(String path) => _watches[rel(path)]?.length ?? 0;
 
   @override
@@ -191,9 +180,7 @@ class MemoryWorkspace implements WorkspaceSource {
     ];
   }
 
-  // ── Test controls ─────────────────────────────────────────────────────────
 
-  /// Writes [path] (text or bytes) and tells the watches, as the Host would.
   void write(String path, Object content, {DateTime? at}) {
     final created = !_files.containsKey(path);
     _files[path] = content is Uint8List ? content : Uint8List.fromList(utf8.encode('$content'));
@@ -208,7 +195,6 @@ class MemoryWorkspace implements WorkspaceSource {
     _notify(_parent(path), absent: false);
   }
 
-  /// A reconnect: every watch says `ready` again.
   void reconnect() {
     for (final list in _watches.values) {
       for (final c in [...list]) {

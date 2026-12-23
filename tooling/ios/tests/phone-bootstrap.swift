@@ -1,6 +1,5 @@
 import Foundation
 
-/// Run with the production helper and Apple's Security framework; no fake crypto.
 @main
 struct PhoneBootstrapChecks {
   static func expectThrows(_ body: () throws -> Void) throws {

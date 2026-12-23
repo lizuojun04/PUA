@@ -108,8 +108,6 @@ impl Form {
             (lines.len() - 1).min(visible.saturating_sub(1).min(4))
         });
         let height = visible - extra;
-        // Keep scrolling and hit testing in terminal rows, including section
-        // dividers, breathing room and a wrapped editor.
         let roomy = a.height >= 40 || a.height as usize >= self.fields.len() * 2 + 3;
         let (cells, total) = crate::grid::layout(&self.fields, available.into(), roomy);
         self.cells = cells;

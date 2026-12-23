@@ -1,9 +1,3 @@
-// ui.json's one quiet line in settings and the sheet behind it: 「界面配置 · 2
-// 处没生效」, and on tap what did not apply, with the JSON Pointer of each. No
-// banners, no notifications. Without a ui.json the line is not there — except
-// on a remote host without the pua-ui skill, where it offers to install it
-// (when the app's wiring provides an installer).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -22,21 +16,17 @@ import '../ui_config_state.dart';
 import '../ui_skill.dart';
 import '../../ui/common/brief_notice.dart';
 
-/// The row's value: 「2 处没生效」「已应用 12 项」「没有生效」.
 String uiConfigSummary(UiConfigLoad load) {
   if (load.fatal) return appL10n.shellConfigNotApplied;
   final dropped = load.notAppliedCount;
   return dropped > 0 ? appL10n.shellConfigDroppedCount(dropped) : appL10n.shellConfigAppliedCount(load.appliedCount);
 }
 
-/// 「界面配置」 for the active host; nothing when it has no ui.json.
 class UiConfigStatusTile extends ConsumerWidget {
   const UiConfigStatusTile({super.key, this.icon, this.tinted = false, this.tint = 0});
 
   final IconData? icon;
 
-  /// As [SettingsTile.tinted]: a tinted disc on hub pages, a line icon
-  /// elsewhere.
   final bool tinted;
   final int tint;
 
@@ -79,7 +69,6 @@ class UiConfigStatusTile extends ConsumerWidget {
   }
 }
 
-/// Asks before the skill goes onto a remote host.
 Future<bool?> confirmUiSkillInstall(BuildContext context) => showAppSheet<bool>(
   context,
   builder: (context) {
@@ -127,7 +116,6 @@ Future<bool?> confirmUiSkillInstall(BuildContext context) => showAppSheet<bool>(
   },
 );
 
-/// What the active host's ui.json did and did not apply.
 Future<void> showUiConfigIssues(BuildContext context) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => const UiConfigIssuesSheet());
 
@@ -220,7 +208,6 @@ class UiConfigIssuesSheet extends ConsumerWidget {
   }
 }
 
-/// A pointer (small, mono, quiet) over what it says.
 class _IssueRow extends StatelessWidget {
   const _IssueRow({required this.pointer, required this.text});
 

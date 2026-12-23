@@ -1,4 +1,3 @@
-// Extract only the pinned public pure functions; never execute the full runtime.
 const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto');

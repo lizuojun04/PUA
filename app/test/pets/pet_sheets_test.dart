@@ -1,6 +1,3 @@
-// PetSheets.forget against decodes already running: a brought pet imported
-// again must never show the old file's picture.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -11,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'pet_library_test.dart' show png;
 
-/// Each sheet read waits until the test hands it bytes.
 class _GatedBundle extends CachingAssetBundle {
   final reads = <Completer<ByteData>>[];
 
@@ -50,7 +46,6 @@ const _pack = PetPack(
   },
 );
 
-/// Every sheet reads at once.
 class _ReadyBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async => ByteData.sublistView(png(8, 8));
@@ -84,7 +79,6 @@ void main() {
       await pumpEventQueue();
       expect(bundle.reads, hasLength(1));
 
-      // Imported again: the next load reads the new file, it doesn't join the old read.
       sheets.forget(_pack.id);
       final after = sheets.load(_pack, _anim, bundle);
       await pumpEventQueue();
@@ -95,7 +89,6 @@ void main() {
       expect(fresh.width, 16);
       fresh.dispose();
 
-      // The old file's decode finishes last: it must not replace the new picture.
       bundle.give(0, png(8, 8));
       final late = await before;
       expect(late.width, 16, reason: 'whoever waited on the old read gets the new picture');
@@ -113,7 +106,6 @@ void main() {
       final before = sheets.load(_pack, _anim, bundle);
       await pumpEventQueue();
       sheets.forget(_pack.id);
-      // The old files went away under the read.
       bundle.fail(0);
       await pumpEventQueue();
       expect(bundle.reads, hasLength(2), reason: 'read again');

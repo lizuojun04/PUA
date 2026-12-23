@@ -70,9 +70,6 @@ async function runCase(root, kind) {
         behavior = 'tool_call_success'; toolName = 'generate_' + kind;
         toolArguments = JSON.stringify({ prompt: '一个蓝色圆形。', serviceId: 'probe', modelId: model, n: 1 });
       } else if (kind === 'video' && llmCalls.length === 2) {
-        // rc4 headless is one-shot and does not keep generic jobs alive after idle.
-        // Hold the next LLM response while the real job settles; never jobs.wait,
-        // which would suppress tool-jobs completion delivery as already awaited.
         let settled;
         for (let i = 0; i < 1000 && !settled; i++) {
           try { settled = JSON.parse(await readFile(join(capture, 'job-settled.json'))); }

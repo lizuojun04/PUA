@@ -1,5 +1,3 @@
-// Actual SpeechPlugin/CallCapture/VoicePcmTap bodies. Only Flutter/OS audio,
-// permission, window and monotonic-clock boundaries come from the existing fixture.
 import assert from 'node:assert/strict';
 import readline from 'node:readline';
 import { captureFixture, pcm, settle } from './call-capture-fixture.mjs';

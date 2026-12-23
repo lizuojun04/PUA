@@ -67,7 +67,6 @@ void main() {
       final pauseDelivered = Completer<void>();
       final prefsLoaded = Completer<Map<String, Object>>();
       final originalStore = SharedPreferencesStorePlatform.instance;
-      // Repository OH tests live outside Dart's conventional test/ directory.
       // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.resetStatic();
       SharedPreferencesStorePlatform.instance = MethodChannelSharedPreferencesStore();
@@ -91,7 +90,6 @@ void main() {
         conversation: FakeConversation(),
         recognizer: () async => FakeCloud(),
         voice: FakeOut.new,
-        // Same actual settings provider and await order used by VoiceCallPage.
         choices: () async {
           final saved = await settings.ready();
           return (bargeIn: saved.bargeIn, speaker: saved.speaker, spokenHint: null, pause: saved.pause);
@@ -109,8 +107,6 @@ void main() {
         }
         final starting = call.start();
         if (!duringLoad) await native.request('permission.entered');
-        // The in-call settings sheet uses this exact notifier.edit operation.
-        // Its menu is available while phase is starting; no UI implementation is replaced.
         final editing = settings.edit((saved) => saved.copyWith(pause: CallPause.patient));
         if (duringLoad) prefsLoaded.complete(loaded);
         await editing;
@@ -150,7 +146,6 @@ void main() {
         messenger.setMockMethodCallHandler(_channel, null);
         messenger.setMockMethodCallHandler(_prefsChannel, null);
         SharedPreferencesStorePlatform.instance = originalStore;
-        // Test-only cleanup in the same required external OH test directory.
         // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.resetStatic();
         await native.close();

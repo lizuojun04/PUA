@@ -46,7 +46,6 @@ export function createCompanionTaskRoutes({ctx, send, readJson}) {
         if (!res.destroyed) await delivered;
       } finally {res.removeListener('drain', drained);}
     } finally {
-      // Withdraw synchronously before awaiting the original task's observations.
       abort(); unwatch(); await completed;
       req.removeListener('aborted', abort); res.removeListener('close', abort);
     }

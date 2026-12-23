@@ -15,8 +15,6 @@ assert sha(a.source_archive)==lock['archiveSha256']
 for name, digest in lock['files'].items(): assert sha(HERE/name)==digest, name
 (out/'INPUTS.json').write_text(json.dumps({'archiveSha256':sha(a.source_archive),'files':{str(f.relative_to(HERE)):sha(f) for f in HERE.rglob('*') if f.is_file()}},indent=2)+'\n')
 commands=[]
-# Test harness constants do not change baseline library; candidate ABI declaration
-# is included only to compile the caller against optional dlsym lookup.
 
 def run(argv,label,cwd=out):
     r=subprocess.run(list(map(str,argv)),cwd=cwd,capture_output=True,timeout=180)
@@ -25,7 +23,6 @@ def run(argv,label,cwd=out):
     (out/'commands.json').write_text(json.dumps(commands,indent=2)+'\n')
     return r
 
-# Guest emits bytes through actual HTIF, then waits forever (WFI).
 def addi(rd,value): return ((value&4095)<<20)|(rd<<7)|0x13
 def sw(rs,offset): return (rs<<20)|(1<<15)|(2<<12)|(offset<<7)|0x23
 marker=b'900-BEFORE-POWEROFF\n'

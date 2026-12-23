@@ -7,7 +7,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
-/** Each case runs in a fresh JVM: LaunchStart is deliberately once per process. */
 fun main(args: Array<String>) {
     check(Thread.currentThread() === MainQueue.owner)
     val case = args.single()

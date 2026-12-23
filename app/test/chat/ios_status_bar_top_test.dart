@@ -1,5 +1,3 @@
-// On iOS a tap on the status bar goes to the top of the conversation.
-
 import 'package:dsh_app/ui/chat/chat_list.dart' show StatusBarTop;
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/widgets/whale_tail.dart';
@@ -23,7 +21,6 @@ void main() {
     await pumpFrames(tester, 10);
   }
 
-  /// The conversation's list: the vertical scroller with the most to scroll.
   ScrollPosition list(WidgetTester tester) {
     final positions = [
       for (final element in find.byType(Scrollable).evaluate())

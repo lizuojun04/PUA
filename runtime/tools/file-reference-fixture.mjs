@@ -1,7 +1,6 @@
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Exercise the public provider; its search implementation is no longer exported.
 export async function createFileSearch(root, config) {
   const base = join(resolve(process.env.DSH_PREFIX), 'node_modules/@deepseek-ai');
   const load = name => import(pathToFileURL(join(base, name, 'lib/index.js')));

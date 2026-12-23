@@ -1,17 +1,3 @@
-// Runs the real assets/web/dsh_web_open.js against the settings page model.
-// No DOM library; navigation and label resolution belong to the bridge.
-//
-//   node settings_page_harness.mjs <bridge.js> <scenario JSON>
-//
-// DSH Web: sidebar Settings, or Account menu -> Settings; a portal dialog
-// [data-shortcut-modal=settings] with nav buttons (labels in spans, no ids).
-// Selecting a section updates aria-current and the section content later.
-//
-// Scenario: open, sections [{id, label, icon?}], entry ('direct' | 'account' | 'none'),
-// locale ('zh' | 'en'), opened, active, bootMs, entryMs, menuMs, dialogMs,
-// sectionsMs (since boot), selectMs, ignoreClicks, occupants [{cell, label}],
-// sectionButtons [labels], outsideButtons [labels], touchAt, touchType,
-// reopenAt, reopen, untilMs. Null menuMs/dialogMs means it never renders.
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -30,8 +16,6 @@ function setTimer(fn, ms) {
 const clearTimer = (id) => timers.delete(id);
 const elapsed = () => now - t0;
 
-// The same small selector vocabulary as plugins_page_harness.mjs. Unsupported
-// selectors are exposed: waitFor in the real bridge otherwise catches them.
 function splitOutside(text, sep) {
   const parts = [''];
   let depth = 0;

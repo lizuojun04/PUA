@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../../l10n/l10n.dart';
 import '../../phone/phone_channel.dart';
 
-/// A fixed, visible dialog surface. It owns decoded images, bypassing ImageCache.
 class PhoneBackgroundPreviewDialog extends StatefulWidget {
   const PhoneBackgroundPreviewDialog({required this.channel, required this.taskId, this.enabled = true, super.key});
 
@@ -48,7 +47,6 @@ class _PhoneBackgroundPreviewDialogState extends State<PhoneBackgroundPreviewDia
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // ModalRoute.of establishes a dependency on isCurrent; a covering route stops capture.
     _routeCurrent = ModalRoute.of(context)?.isCurrent == true;
     _syncVisibility();
   }
@@ -72,11 +70,7 @@ class _PhoneBackgroundPreviewDialogState extends State<PhoneBackgroundPreviewDia
     _subscription = null;
     try {
       await old?.cancel();
-    } on MissingPluginException {
-      // A detached native engine has no remaining consumer to remove.
-    } on PlatformException {
-      // Native task/engine retirement also clears its preview consumer.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 
   void _syncVisibility() {
@@ -88,7 +82,6 @@ class _PhoneBackgroundPreviewDialogState extends State<PhoneBackgroundPreviewDia
     _nativeGeneration = -1;
     _nativeSequence = -1;
     setState(() => _state = 'waiting');
-    // Wait for the old EventChannel cancel before listening again on the same channel.
     _transition = _transition.then((_) async {
       await _cancelSubscription();
       if (!mounted || !_visible || _epoch != epoch) return;
@@ -124,7 +117,7 @@ class _PhoneBackgroundPreviewDialogState extends State<PhoneBackgroundPreviewDia
       setState(() => _state = frame.state);
       return;
     }
-    _pending = frame; // one latest pending frame; a slow decoder never accumulates a queue
+    _pending = frame;
     unawaited(_decodeLatest());
   }
 
@@ -144,7 +137,6 @@ class _PhoneBackgroundPreviewDialogState extends State<PhoneBackgroundPreviewDia
               targetHeight: frame.height, allowUpscaling: false);
           decoded = (await codec.getNextFrame()).image;
         } catch (_) {
-          // No exception details or image bytes enter logs or diagnostics.
           if (mounted && _visible && _epoch == epoch && _imageRevision == revision && _pending == null) {
             _clearImage();
             setState(() => _state = 'unavailable');

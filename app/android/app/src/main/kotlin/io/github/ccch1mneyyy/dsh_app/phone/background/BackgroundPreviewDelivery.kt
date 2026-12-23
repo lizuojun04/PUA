@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Main-thread publication state. App events and privileged-frame acknowledgements are independent. */
 internal class BackgroundPreviewDelivery {
     var generation = 0L
         private set
@@ -20,11 +19,10 @@ internal class BackgroundPreviewDelivery {
     fun initial(task: Long): Map<String, Any?> =
         message?.takeIf { taskId == task } ?: event(task, "off")
 
-    /** Non-selected consumers never read the selected task's cached JPEG. */
     fun placeholder(task: Long, inUse: Boolean): Map<String, Any?> = event(task, if (inUse) "inUse" else "off")
 
     fun failure(): Map<String, Any?>? {
-        afterSequence = -1 // Re-fetch cached pixels even when the core sequence has not changed.
+        afterSequence = -1
         if (message?.get("state") == "unavailable") return null
         return event(checkNotNull(taskId), "unavailable").also { message = it }
     }

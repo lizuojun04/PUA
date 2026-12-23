@@ -5,7 +5,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual selection -> posted status cleanup -> fold lifecycle; no Android window is simulated. */
 class RepeatedStatusOwnershipTest {
     private var now = 0L
     private val selection = PhoneDisplaySelection()
@@ -22,12 +21,12 @@ class RepeatedStatusOwnershipTest {
         val guard = selection.guard(ticket)
         selection.status("reading", guard)
         assertTrue(shown.publish(guard) { selection.controls(stop) })
-        fold.start(now) // Idempotent while ControlOverlay's existing pill remains attached.
+        fold.start(now)
     }
 
     private fun postedClear(): Boolean {
         val removed = shown.takeStale()
-        if (removed) fold.reset() // ControlOverlay.clearStatus -> removePill.
+        if (removed) fold.reset()
         return removed
     }
 
@@ -88,11 +87,11 @@ class RepeatedStatusOwnershipTest {
         val a = task(); val b = task()
         val first = select(a)
         publish(first)
-        selection.select(b, (b.begin() as PhoneTasks.Begin.Go).owner) // apps-only B publishes nothing.
+        selection.select(b, (b.begin() as PhoneTasks.Begin.Go).owner)
         val third = select(a)
         assertEquals(first.owner.taskId, third.owner.taskId)
         assertEquals(first.owner.lifecycle, third.owner.lifecycle)
-        assertTrue(postedClear()) // The queued B cleanup only now reaches the UI.
+        assertTrue(postedClear())
         assertFalse(fold.running)
         assertFalse(shown.publish(selection.guard(first)) { selection.controls(stop) })
         publish(third)

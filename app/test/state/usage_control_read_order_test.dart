@@ -12,8 +12,6 @@ import '../chat/support/session_sync_host.dart' show HeldReplyCarrier, ReplyHold
 
 const _id = 'cold-projection-probe';
 
-// Actual module snapshots, with controlled network ordering. This does not
-// claim a full Host persistence/restart integration.
 class _Probe {
   _Probe(this.raw, this.host, this.client, this.hold);
   final Map raw;
@@ -40,7 +38,6 @@ class _Probe {
       HeldReplyCarrier(DshHttpCarrier(connection), hold),
       muxOptions: const MuxOptions(retryCaps: [Duration(milliseconds: 20)]),
     );
-    // The App's connection dials the link as it is made; the panels follow it.
     await client.mux.ready();
     final p = _Probe(raw, host, client, hold);
     if (emptyInitial) {

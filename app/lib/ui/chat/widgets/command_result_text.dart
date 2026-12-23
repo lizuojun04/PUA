@@ -1,16 +1,8 @@
-// Chinese copy for the results of DSH's built-in slash commands. The English
-// strings are the official packages' own (0.2.1-rc.2: command-compact,
-// command-goal, command-feedback, plan-mode, permission-presets); only a
-// whole-result match is replaced, so a plugin command with the same name keeps
-// its own text.
-
 import '../../../l10n/l10n.dart';
 import '../../../state/chat_state.dart';
 import '../../features/feature_format.dart' show permissionName;
 import '../usage_sheet.dart' show formatTokens;
 
-/// 内置斜杠指令执行结果的中文说法;认不出的(插件、新版本的措辞)返回 null,
-/// 照原文显示。
 String? commandResultCopy(CommandNotice notice) {
   final text = notice.text?.trim();
   if (text == null) return null;

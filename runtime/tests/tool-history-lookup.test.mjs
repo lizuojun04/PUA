@@ -1,4 +1,3 @@
-// 0.3 pooled tool history; admission and restore use the real Session.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSession, createDeveloperMessage } from './fixtures/session-header-runtime.mjs';
@@ -47,7 +46,7 @@ test('single first/last addition and text/removal-only keep exact history', asyn
     message(s, headerSeq, [{ type: 'text', text: 'context' }, { type: 'tool-removal', toolName: name }]);
     const removal = comparisons(t, () => s.toolHistory());
     assert.equal(removal.comparisons, 0);
-    assert.deepEqual(removal.value.tools, defs); // existing fallback while active/available disagree.
+    assert.deepEqual(removal.value.tools, defs);
   }
 });
 

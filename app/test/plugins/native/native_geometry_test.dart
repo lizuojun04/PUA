@@ -1,8 +1,3 @@
-// Measured, not eyeballed: the capsules' insets are equal left and right,
-// their content sits on the centre line, the row lines up with the
-// composer, a working capsule keeps its size; the status line's mark is
-// concentric with its left end; a panel card keeps the page's gutters.
-
 import 'package:dsh_app/plugins/native/native_model.dart';
 import 'package:dsh_app/ui/plugins/native/composer_capsules.dart';
 import 'package:dsh_app/ui/plugins/native/composer_strip.dart';
@@ -89,8 +84,6 @@ void main() {
       }
       expectClose(composer.top - rects.first.bottom, CapsuleMetrics.below, 'row to composer');
 
-      // The status line: across the composer's width, its mark concentric
-      // with the left end.
       final strip = tester.getRect(find.byType(ComposerStrip));
       final mark = tester.getRect(find.byKey(const ValueKey('strip-mark')));
       expectClose(strip.left, composer.left, 'strip left');

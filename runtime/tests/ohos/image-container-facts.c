@@ -1,7 +1,3 @@
-/* Finite host fixtures for the private container scanner, not codec fixtures.
- * WebP compressed bytes are opaque header fixtures; no pixel decode is claimed.
- * Original test construction; no external implementation or pixel decoder.
- */
 #include "container_facts.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -91,7 +87,6 @@ static const uint8_t exif6[] = {
 };
 static void make_png(Buffer *b, unsigned variant) {
     const uint8_t ihdr[] = {0,0,0,1,0,0,0,1,8,2,0,0,0};
-    /* zlib stored block containing filter byte plus three zero RGB samples. */
     const uint8_t idat[] = {0x78,0x01,0x01,0x04,0x00,0xfb,0xff,0,0,0,0,0,0x04,0,0x01};
     const uint8_t trns[] = {0,0,0,0,0,0};
     const uint8_t srgb[] = {0};
@@ -117,7 +112,7 @@ static void make_jpeg(Buffer *b, unsigned variant) {
     if (!leading_exif) jpeg_segment(b, 0xe0, jfif, sizeof(jfif));
     if (variant == 1 || leading_exif) {
         add(&ex, "Exif\0\0", 6); add(&ex, exif6, sizeof(exif6));
-        if (variant == 6) ex.b[6 + 18] = 0; /* IFD0 Orientation SHORT. */
+        if (variant == 6) ex.b[6 + 18] = 0;
         jpeg_segment(b, 0xe1, ex.b, ex.n);
     }
     if (variant == 2 || variant == 5) jpeg_segment(b, 0xe3, "opaque", 6);
@@ -127,11 +122,10 @@ static void make_jpeg(Buffer *b, unsigned variant) {
     jpeg_segment(b, 0xc0, sof, sizeof(sof));
     jpeg_segment(b, 0xc4, huffman, sizeof(huffman));
     jpeg_segment(b, 0xda, sos, sizeof(sos));
-    byte(b, 3); /* three DC0/EOB pairs, followed by one-bit entropy padding. */
+    byte(b, 3);
     if (variant == 3) jpeg_segment(b, 0xfe, "comment-after-scan", 18);
     byte(b, 255); byte(b, 0xd9);
 }
-/* Header-only compressed-body fixtures. They are NOT codec-success oracles. */
 static const uint8_t vp8[] = {0x30,0,0,0x9d,1,0x2a,1,0,1,0,0,0};
 static const uint8_t vp8l[] = {0x2f,0,0,0,0,0};
 static void make_webp(Buffer *b, unsigned variant) {

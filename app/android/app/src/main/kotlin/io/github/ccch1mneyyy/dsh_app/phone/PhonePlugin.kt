@@ -31,10 +31,6 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import java.util.concurrent.Executors
 
-/**
- * Flutter bridge for phone control: MethodChannel `dsh/phone`, EventChannel `dsh/phone/events`.
- * Anything that may block runs off the main thread.
- */
 class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler, EventChannel.StreamHandler, PluginRegistry.NewIntentListener {
     private lateinit var methods: MethodChannel
     private lateinit var settingsObservingChannel: MethodChannel
@@ -98,7 +94,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
-        // Register in-memory activity visibility tracking before MainActivity.onResume() so lazy PhoneControl never misses foreground state.
         (appContext as? Application)?.let(AppVisibility::register)
         messenger = binding.binaryMessenger
         promptOwner = Any()
@@ -162,7 +157,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 }
             })
         }
-        // Only warm PhoneControl/kept channels off-main when Phone Control is enabled.
         PhoneControl.prewarmIfEnabled(appContext) { ctrl ->
             main.post { if (attached) bindControl(ctrl) }
         }
@@ -181,7 +175,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             traceMethodChannel = null
             val real = PhoneTraceChannel(target, main, ctrl.traceIo, ctrl::traceRecords, ctrl.traceSelfCheck::read)
             traceChannel = real
-            // Dispatch this first call through the exact same trace logic.
             if (call.method !in setOf("list", "read", "readSelfCheck")) {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -296,7 +289,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         return ctrl.prompts.handleOpenIntent(intent)
     }
 
-    /** Runs [block] on the plugin thread and answers on the main thread. */
     private fun async(result: MethodChannel.Result, shortControl: Boolean = false, block: () -> Any?) {
         (if (shortControl) controlIo else io).execute {
             val value = try {
@@ -308,7 +300,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    /** Both async control work and the status capture lane finish on the original main handler. */
     private fun complete(result: MethodChannel.Result, value: Result<Any?>) {
         main.post {
             value.fold(
@@ -357,7 +348,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         operatorClient = client
         operatorChannel = channel
         channel.setMethodCallHandler { call, result ->
-            // Register once after Dart has installed its handler. A cold engine must not read a screen.
             if (call.method == "operatorReady") {
                 val ready = attached && operatorClient === client && call.argument<Boolean>("ready") != false
                 if (ready) ensureControl().operatorBridge.attach(client)
@@ -466,7 +456,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 if (ticket == null) result.success(control.background.keepFailure(failure!!))
                 else async(result, shortControl = true) { control.background.saveKeep(ticket) }
             }
-            // A newer choice drops a queued grant: it must not run through whatever is chosen then.
             "grantSecureSettings" -> {
                 val live = stillWanted(privilegedActions.snapshot())
                 async(result) {
@@ -501,7 +490,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 val mode = call.argument<String>("mode") ?: "off"
                 control.stopSelfChecks()
                 val live = stillWanted(privilegedActions.select())
-                // A mode intent revokes keep before it waits behind any older long operation.
                 control.background.clearKeepForMode(mode)?.let { cleared ->
                     controlIo.execute { control.background.saveKeep(cleared) }
                 }
@@ -570,14 +558,10 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 val id = call.argument<String>("requestId")
                 result.success(id != null && id.length in 1..200 && control.prompts.cancel(id))
             }
-            // 设置 → 手机操控 → 悬浮条: {idleOpacity 0.3–1, autoCollapse, edgeGlow, systemIsland}; a showing overlay follows at once.
             "overlayPrefs" -> result.success(OverlayPrefs.read(appContext).toMap())
             "setOverlayPrefs" -> result.success(OverlayPrefs.write(appContext, call.arguments as? Map<*, *>).toMap())
-            // Whether the phone has its own island for the task (「用系统灵动岛显示」 shows only then). Off the main thread: a binder call on HyperOS.
             "systemIsland" -> async(result) { LiveActivity.islandSupport(appContext) }
-            // {packages}: each installed app's name and icon (PNG, 96 px, unmasked) for the skills page; missing apps are left out.
             "appInfo" -> async(result) { PhoneAppInfo.read(appContext, call.argument<List<String>>("packages").orEmpty()) }
-            // {sessionId, text}: what DSH last said in the conversation driving the phone, for the island's card; null text forgets it.
             "setPhoneThought" -> {
                 val session = call.argument<String>("sessionId")?.takeIf { it.length in 1..200 }
                 if (session != null) PhoneThoughts.set(session, call.argument<String>("text"))
@@ -590,7 +574,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    /** Only this local attachment can admit a run; physical work has its own coordinator worker. */
     private fun selfCheckCall(call: MethodCall, result: MethodChannel.Result) {
         val owner = promptOwner
         val live = { attached && promptOwner === owner }
@@ -636,7 +619,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         } else control.traceSelfCheck.cancel(owner, args["run_handle"] as String))
     }
 
-    /** Capture this attachment, never borrow the Client from a newer engine when queued work runs. */
     private fun replayRejected(reason: String): Map<String, Any?> = mapOf("kind" to "rejected", "reason" to reason)
 
     private fun skillReplayLive(value: SkillInspection): Boolean = attached && skillClient === value.client &&
@@ -739,17 +721,8 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
     private fun cancelledSelection(): Map<String, Any?> =
         mapOf("ok" to false, "reason" to AppStrings.get(appContext, R.string.background_selection_cancelled))
 
-    /** Whether the UI action that took [ticket] still counts when the worker reaches it. */
     private fun stillWanted(ticket: Long): () -> Boolean = { attached && privilegedActions.current(ticket) }
 
-    /**
-     * `finishTask {taskId, sessionId?, host?, reopen}`: the linked turn ended. Closes the
-     * overlay; with [reopen] and the app in the background, brings it forward on that conversation
-     * and waits up to 3 seconds to see its real host resumed. Answers also include `notified`
-     * and `current`: closed remains a fact if a successor retires delayed return permission.
-     * `busy` — not closed while a phone call runs (not proof of ownership); `opened` — the app
-     * is on screen now; `launched` — the start adapter returned true, not proof of visibility.
-     */
     private fun finishTask(call: MethodCall, result: MethodChannel.Result) {
         val pluginOwner = promptOwner
         val rawTask = call.argument<Any>("taskId")

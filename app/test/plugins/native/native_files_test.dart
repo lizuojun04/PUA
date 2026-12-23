@@ -76,7 +76,6 @@ class _Transport implements NativeFileTransport {
   VoidCallback? afterUpload;
   Object? uploadError;
 
-  /// Thrown once, by the next complete.
   Object? completeError;
   DshGoInvokeResult response = const DshGoInvokeResult();
   @override
@@ -319,7 +318,6 @@ void main() {
     await _execute(b);
     expect(other.picks, 1);
     expect(platform.cancels, isNotEmpty);
-    // A system reply arriving after cancellation cannot read or upload anything.
     platform.delayed!.complete([
       platform.file([1]),
     ]);
@@ -391,7 +389,6 @@ void main() {
             ]),
           )
           ..answer = (_) {
-            // The person switched away before the bridge answered.
             current = false;
             return const DshGoInvokeResult(effects: [_wire]);
           };

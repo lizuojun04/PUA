@@ -1,6 +1,3 @@
-// A text field's own 粘贴 reads through flutter/platform. On HarmonyOS that one message is
-// answered through the system's paste button; everything else, and every other OS, is untouched.
-
 import 'package:dsh_app/clipboard/paste_button_messenger.dart';
 import 'package:dsh_app/clipboard/paste_reader.dart';
 import 'package:flutter/material.dart';
@@ -128,7 +125,6 @@ void main() {
   testWidgets('a field\'s own paste puts the text at the cursor, and leaves it alone when there is none', (
     tester,
   ) async {
-    // The framework's real path, answered the way the messenger answers it.
     final messenger = PasteButtonMessenger(
       _Inner(),
       read: () async => const PasteResult(PasteStatus.text, text: 'key'),

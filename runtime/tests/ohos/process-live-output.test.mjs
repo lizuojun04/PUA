@@ -121,8 +121,6 @@ test('new routing diagnostic bytes are charged exactly once', async t => {
   assert.equal(tooSmall.exitCode, 126);
 });
 
-// Same four inputs and byte predicates as the independent public-API probe.
-// The Latin-pair stderr cases regress in v3; their stdout counterparts predate it.
 for (const input of ['Ã©', 'Â¢', '中文', 'é']) {
   for (const target of ['stdout', 'stderr']) {
     test(`explicit text output survives the public result boundary: ${JSON.stringify(input)} ${target}`, async () => {

@@ -3,8 +3,6 @@ import { test } from 'node:test'
 import { evaluateFormula } from '../lib/formula.js'
 import { checkView } from '../lib/view-check.js'
 
-// JSON arrays expose indexes in the App's data path language, not JavaScript
-// object properties. Objects may still have their own field named `length`.
 const cases = [
   { name: 'nonempty array length is missing', source: 'data.rows.length', data: { rows: [2, 3] }, value: null },
   { name: 'empty array length is missing', source: 'data.rows.length', data: { rows: [] }, value: null },
@@ -22,8 +20,6 @@ for (const entry of cases) {
   test(entry.name, () => {
     const view = { v: 2, type: 'metric', label: 'Count', value: { '=': entry.source } }
     const checked = checkView(view, { data: entry.data, lang: 'zh' })
-    // Ignore unrelated theme notes; the formula's own value location must
-    // match the App's existing missing-value diagnostic.
     const formulaPaths = checked.issues.filter(issue => issue.path === 'view.value').map(issue => issue.path)
     assert.deepEqual({ value: evaluateFormula(entry.source, entry.data), formulaPaths }, {
       value: entry.value,

@@ -11,14 +11,10 @@ import '../common/pressable.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Display order of the 6 reaction tags on plugin detail sheets.
 const pluginReactionOrder = <String>['stable', 'adapted', 'useful', 'polished', 'fun', 'cute'];
 
-/// Display order of the 6 reaction tags on Creative Workshop detail sheets.
 const workshopReactionOrder = <String>['cute', 'polished', 'fun', 'adapted', 'stable', 'useful'];
 
-/// Compact locale-aware count formatting (`999`, `1.2k`, `1.5w` in zh / `15k`
-/// in en, `1.2M` in en).
 String formatCompactCount(int n, {String? locale}) {
   if (n <= 0) return '0';
   if (n < 1000) return '$n';
@@ -39,7 +35,6 @@ String formatCompactCount(int n, {String? locale}) {
   return '${(n / 1000000).round()}M';
 }
 
-/// Localized label for a [MarketSort] choice.
 String marketSortLabel(L10n l10n, MarketSort sort) => switch (sort) {
   MarketSort.defaultOrder => l10n.marketSortDefault,
   MarketSort.trending => l10n.marketSortTrending,
@@ -48,7 +43,6 @@ String marketSortLabel(L10n l10n, MarketSort sort) => switch (sort) {
   MarketSort.newest => l10n.marketSortNewest,
 };
 
-/// Localized label for one of the 6 fixed reaction tag IDs.
 String marketReactionLabel(L10n l10n, String tag) => switch (tag) {
   'stable' => l10n.marketReactionStable,
   'adapted' => l10n.marketReactionAdapted,
@@ -59,8 +53,6 @@ String marketReactionLabel(L10n l10n, String tag) => switch (tag) {
   _ => tag,
 };
 
-/// Quiet single-line downloads & likes indicator for market and workshop cards.
-/// Collapses to zero size when both counts are 0 so cold-start lists stay clean.
 class EngagementInlineRow extends StatelessWidget {
   const EngagementInlineRow({
     super.key,
@@ -106,7 +98,6 @@ class EngagementInlineRow extends StatelessWidget {
   }
 }
 
-/// Quiet installs readout placed beside [EngagementLikeButton] on detail sheets.
 class EngagementDownloadsBadge extends StatelessWidget {
   const EngagementDownloadsBadge({super.key, required this.downloads});
 
@@ -133,7 +124,6 @@ class EngagementDownloadsBadge extends StatelessWidget {
   }
 }
 
-/// Interactive like capsule for plugin and workshop detail sheets.
 class EngagementLikeButton extends ConsumerWidget {
   const EngagementLikeButton({
     super.key,
@@ -144,7 +134,6 @@ class EngagementLikeButton extends ConsumerWidget {
 
   final String target;
 
-  /// Optional baseline stats; local optimistic overrides still layer on top.
   final ItemEngagementStats? stats;
   final bool compact;
 
@@ -227,7 +216,6 @@ class EngagementLikeButton extends ConsumerWidget {
   }
 }
 
-/// Interactive 「大家怎么看」 structured reaction capsules (0..2 picks per device).
 class EngagementReactionsSection extends ConsumerWidget {
   const EngagementReactionsSection({
     super.key,
@@ -238,10 +226,8 @@ class EngagementReactionsSection extends ConsumerWidget {
 
   final String target;
 
-  /// Optional baseline stats; local optimistic overrides still layer on top.
   final ItemEngagementStats? stats;
 
-  /// Picks the workshop-first or plugin-first ordering of the 6 shared tags.
   final bool isWorkshop;
 
   Future<void> _toggleTag(
@@ -411,7 +397,6 @@ class _ReactionChip extends StatelessWidget {
   }
 }
 
-/// Restrained sort menu capsule for plugin market and workshop filter bars.
 class MarketSortBar extends StatelessWidget {
   const MarketSortBar({
     super.key,

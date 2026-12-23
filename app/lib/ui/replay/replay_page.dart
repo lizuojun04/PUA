@@ -1,13 +1,3 @@
-// 「对话回放」 — a shared conversation, read-only, played back the way it happened.
-// Opened from a `.dshgo` file (system share, 「打开方式」) or as the share sheet's
-// preview.
-//
-//   (‹) (  修复登录重复提交      ) (≡)     ← back · title · 全文
-//   ( ▶  ━━━━━●─────────  0:42 / 3:10  1× )
-//   … the conversation, drawn by the chat's own rows …
-//   [ todo / goal bars, as in the chat ]
-//   [              接着聊              ]
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -40,8 +30,6 @@ import 'replay_frame.dart';
 import 'replay_list.dart';
 import 'replay_scope.dart';
 
-/// Opens the replay of [conversation] over the current page. [preview]: the
-/// sharer looking before sending (no 「接着聊」).
 Future<void> openConversationReplay(BuildContext context, DecodedConversation conversation, {bool preview = false}) {
   Feel.tick();
   return Navigator.of(context).push(
@@ -62,14 +50,11 @@ class ReplayPage extends ConsumerStatefulWidget {
 
   final ConversationShare share;
 
-  /// Asset id → picture.
   final Map<String, ConversationAsset> assets;
   final bool preview;
 
-  /// Start playing once the page is up.
   final bool autoplay;
 
-  /// Speeds 「1×」「2×」「4×」.
   static const speeds = [1, 2, 4];
 
   @override
@@ -131,7 +116,6 @@ class _ReplayPageState extends ConsumerState<ReplayPage> with SingleTickerProvid
     _last = elapsed;
     final next = math.min(_duration, _position.value + math.min(dt, 250) * _speed);
     _position.value = next;
-    // Rows at most ~30 times a second; the progress bar every frame.
     if (next >= _duration || next - _drawnAt >= 33 * _speed) _draw(live: true);
     if (next >= _duration) _stop();
   }
@@ -186,7 +170,6 @@ class _ReplayPageState extends ConsumerState<ReplayPage> with SingleTickerProvid
   void _continue() {
     final request = continueChatRequest(widget.share);
     if (ref.read(uiModeProvider).web) {
-      // The web home has no native composer: the page opens a new chat with it.
       ref.read(webOpenProvider.notifier).request(const DshWebTarget(newSession: true), compose: request);
     } else {
       ref.read(composeInboxProvider.notifier).push(request);
@@ -203,7 +186,6 @@ class _ReplayPageState extends ConsumerState<ReplayPage> with SingleTickerProvid
     final todos = TodoDockSummary.of(frame.todos, running: frame.running);
     final goal = frame.goal;
     return ProviderScope(
-      // The bubbles' pictures come from the file, not from an engine.
       overrides: [
         sessionImageProvider.overrideWith((ref, key) async {
           final asset = assets[key.$2.attachmentId];
@@ -220,7 +202,6 @@ class _ReplayPageState extends ConsumerState<ReplayPage> with SingleTickerProvid
           child: AppBackdrop(
             child: Scaffold(
               backgroundColor: Colors.transparent,
-              // A phone on its side: clear of the cutout on both sides.
               body: SideSafeArea(
                 child: CustomMultiChildLayout(
                   delegate: _ReplayLayout(_veil),
@@ -333,7 +314,6 @@ class _ReplayPageState extends ConsumerState<ReplayPage> with SingleTickerProvid
     canChange: false,
   );
 
-  /// 「10 月 24 日 · 12 分钟」, or the rounds of a part.
   static String _subtitle(ReplayFrames frames) {
     final share = frames.share;
     final start = share.start.toLocal();
@@ -347,7 +327,6 @@ class _ReplayPageState extends ConsumerState<ReplayPage> with SingleTickerProvid
   }
 }
 
-/// 「12 秒」「12 分钟」「1 小时 5 分钟」.
 String formatReplaySpan(Duration d) {
   if (d.inSeconds < 60) return appL10n.viewReplaySeconds(math.max(1, d.inSeconds));
   final minutes = (d.inSeconds / 60).round();
@@ -356,14 +335,11 @@ String formatReplaySpan(Duration d) {
   return rest == 0 ? appL10n.viewReplayHours(minutes ~/ 60) : appL10n.viewReplayHoursMinutes(minutes ~/ 60, rest);
 }
 
-/// 「0:42」.
 String formatReplayClock(double ms) {
   final s = (ms / 1000).round();
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
-/// The top of the replay: back, the title, 「全文」; under them the transport
-/// capsule — play / pause, the progress bar, the time, the speed.
 class ReplayHeader extends StatelessWidget {
   const ReplayHeader({
     super.key,
@@ -393,17 +369,14 @@ class ReplayHeader extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onSpeed;
 
-  /// Null once everything shows.
   final VoidCallback? onShowAll;
   final VoidCallback onSeekStart;
   final ValueChanged<double> onSeek;
   final VoidCallback onSeekEnd;
   final ValueListenable<double>? scrolledUnder;
 
-  /// Round keys on the bar, the capsule's height.
   static const keySize = 44.0;
 
-  /// Keys inside the capsule, and the even inset around them.
   static const innerKey = 36.0;
   static const inset = (keySize - innerKey) / 2;
 
@@ -594,7 +567,6 @@ class ReplayHeader extends StatelessWidget {
   }
 }
 
-/// A 36 tall key inside the capsule: a soft round (or stadium) fill.
 class _InnerKey extends StatelessWidget {
   const _InnerKey({super.key, required this.label, required this.onTap, required this.child, this.minWidth});
 
@@ -631,7 +603,6 @@ class _InnerKey extends StatelessWidget {
   }
 }
 
-/// The progress bar: a thin track, a small knob, drag or tap to seek.
 class _Progress extends StatelessWidget {
   const _Progress({required this.value, required this.onStart, required this.onChanged, required this.onEnd});
 
@@ -666,7 +637,6 @@ class _Progress extends StatelessWidget {
   }
 }
 
-/// The 对话字号 setting on the conversation only (as the chat does).
 class _ChatTextScale extends ConsumerWidget {
   const _ChatTextScale({required this.child});
 
@@ -704,8 +674,6 @@ class _Scaler extends TextScaler {
 
 enum _Slot { body, veil, header, bottom }
 
-/// The chat's layout: the bottom bar first; the list ends just under its top
-/// edge, the veil fills in behind it.
 class _ReplayLayout extends MultiChildLayoutDelegate {
   _ReplayLayout(this.veilHeight);
 

@@ -34,21 +34,11 @@ part 'plugins/installed_plugins.dart';
 part 'plugins/plugin_failures.dart';
 part 'plugins/plugin_install_queue.dart';
 
-/// Plugin management and the plugin market for the active host.
-///
-/// Writes go through `pluginManager/*` (the only write path DSH has, the same
-/// on every host). The market is a format-1 index read by the app itself, so
-/// it works on hosts without the experimental `pluginMarket` bundle and over
-/// the relay.
 
-/// Default community discovery index: DSH Market Pro (MIT, Bruce Van).
 const dshMarketProIndexUrl = 'https://dsh-market-pro.com/index.json';
 
-/// Alternate community discovery index: dshfind's format-1 index.
 const dshfindIndexUrl = 'https://api.dshfind.com/market/dsh-index.json';
 
-/// Profile `dsh web` runs with; the app starts every host it drives that way.
 const pluginProfile = 'web';
 
-/// Install command for hosts the app cannot install on (relay).
 String pluginInstallCommand(String spec) => 'dsh plugin --profile $pluginProfile add $spec';

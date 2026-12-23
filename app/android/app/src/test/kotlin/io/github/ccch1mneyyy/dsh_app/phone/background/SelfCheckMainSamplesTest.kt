@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real production sampler/comparator, not simulated ATMS or a platform-release assertion. */
 class SelfCheckMainSamplesTest {
     private val row = SelfCheckMainSamples.Task(1, 0, 0, "local/component", 0, true, true)
     private val focus = SelfCheckMainSamples.Focus(0, 1)

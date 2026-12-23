@@ -38,7 +38,7 @@ for (const code of ['TOOL_TIMEOUT', 'BASH_TIMEOUT']) test(`actual ${code} deadli
 test('a late logical pause cannot resurrect a deadline already elapsed during blocked JS', t => {
   const clock = fixture(t), limit = deadline(undefined, 30, 'TOOL_TIMEOUT');
   const until = performance.now() + 70;
-  while (performance.now() < until) { /* actual occupied event loop */ }
+  while (performance.now() < until) {  }
   assert.equal(limit.signal.aborted, false, 'timer callback has not run yet');
   clock.pause();
   assert.equal(timeoutOf(limit.signal)?.code, 'TOOL_TIMEOUT');
@@ -95,12 +95,10 @@ test('pause publishes one active cutoff before synchronous expiry listeners, pre
   overdue.signal.addEventListener('abort', () => {
     observed.listenerStart = sample();
     const until = performance.now() + 220;
-    while (performance.now() < until) { /* bounded artificial synchronous cancellation work */ }
+    while (performance.now() < until) {  }
     observed.listenerEnd = sample();
   }, { once: true });
-  // Leave A's real timer queued while advancing beyond its latest possible end.
-  // Guard B's setup separately so a delayed setup is not the target failure.
-  while (clock.now() < aEndUpper + 8) { /* actual occupied event loop */ }
+  while (clock.now() < aEndUpper + 8) {  }
   observed.beforePause = sample();
   assert.equal(overdue.signal.aborted, false, 'A timer has not run before pause');
   assert.equal(pending.signal.aborted, false);

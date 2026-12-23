@@ -1,4 +1,3 @@
-// SDK 26 HTTP calls follow the existing lifecycle transport. Device validation is pending.
 import http from '@ohos.net.http';
 import { RuntimeChannelError } from './RuntimeCore';
 
@@ -101,7 +100,6 @@ export class LinuxControl {
   private session: LinuxSession | null = null;
 
   private host(baseUrl: string, token: string): LinuxSession {
-    // Both values come from NativeHost, never from a MethodChannel argument.
     const match = /^http:\/\/127\.0\.0\.1:([0-9]{1,5})\/?$/.exec(baseUrl);
     if (match === null || Number(match[1]) < 1 || Number(match[1]) > 65535 || token.length === 0) {
       throw failure('ohos_linux_endpoint');
@@ -165,7 +163,7 @@ export class LinuxControl {
       try {
         const value: LinuxErrorResponse = JSON.parse(response.result) as LinuxErrorResponse;
         if (typeof value.error?.code === 'string' && /^ERR_OHOS_[A-Z0-9_]+$/.test(value.error.code)) code = value.error.code;
-      } catch (_) { /* Keep the local code; do not surface arbitrary server text. */ }
+      } catch (_) {  }
       throw failure(code);
     }
     decodeStatus(response.result);
@@ -185,14 +183,9 @@ export class LinuxControl {
     const current = decodeStatus(await this.getStatus(baseUrl, token));
     const request: LinuxRequest = { v: 1, instanceId: current.instanceId, attemptId: current.attemptId,
       action: 'setProxy', proxy: proxy };
-    // Session-only settings are sent directly to the trusted Node endpoint.
-    // They are never persisted or included in status/error messages.
     return this.exchange(baseUrl, token, JSON.stringify(request));
   }
 
-  // 重新安装 Linux: Node deletes the retained instance before it replies, so
-  // this one waits longer than the 202 calls. A timeout is not a failure of
-  // the deletion; the caller reads the status again.
   async discardRetained(baseUrl: string, token: string): Promise<string> {
     const current = decodeStatus(await this.getStatus(baseUrl, token));
     const request: LinuxRequest = { v: 1, instanceId: current.instanceId, attemptId: current.attemptId,
@@ -201,7 +194,6 @@ export class LinuxControl {
   }
 
   runPrivateGuest(baseUrl: string, token: string, request: LinuxRunRequest): Promise<string> {
-    // Preserve the caller's request identity. A transport retry must not allocate a new job.
     return this.exchange(baseUrl, token, JSON.stringify(request));
   }
 
@@ -212,10 +204,8 @@ export class LinuxControl {
       const request: LinuxRequest = { v: 1, instanceId: instance, attemptId: current.attemptId, action: 'shutdown' };
       current = decodeStatus(await this.exchange(baseUrl, token, JSON.stringify(request)));
     }
-    // This is a bounded observation window, never a synthetic completion ACK.
     const deadline = Date.now() + 180000;
     while (!current.shutdownComplete) {
-      // Earlier installation cleanup is not the final shutdown acknowledgement.
       if (current.instanceId !== instance ||
           (current.retirement !== null && !current.retirement.resourcesRetired) || Date.now() >= deadline) {
         throw failure('ohos_linux_shutdown_unconfirmed');

@@ -1,30 +1,8 @@
 part of '../engine.dart';
 
-// Handlebars 4.7.9 fresh-environment bias consumer.
-// Source: handlebars-lang/handlebars.js, tag v4.7.9; ST 7e8663c,
-// public/script.js 3140-3163. The backend deliberately uses the fallback
-// SourceNode representation and source-declaration function arities. It does
-// not expose browser globals or fabricate function source/name reflection.
-//
 // Copyright (C) 2011-2019 by Yehuda Katz
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-// of the Software, and to permit persons to whom the Software is furnished to
-// do so, subject to the following conditions:
-//
 // The above copyright notice and this permission notice shall be included in
-// all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 // AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-// THE SOFTWARE.
 
 String _slashExtractMessageBias(String text) {
   if (text.isEmpty) return '';
@@ -36,14 +14,10 @@ String _slashExtractMessageBias(String text) {
   } on _HbFault {
     return '';
   } on StackOverflowError {
-    // Recursive partials have the same whole-invocation failure boundary as
-    // the fixed consumer's actual JavaScript stack overflow.
     return '';
   }
 }
 
-// Only errors established by the fixed parser/compiler/runtime use this
-// channel. Deliberate structured reflection failures are never caught above.
 final class _HbFault implements Exception {
   const _HbFault(this.message);
   final String message;
@@ -53,8 +27,6 @@ Never _hbFail(String message) => throw _HbFault(message);
 Object get _hbUndefined => ScriptCoercion.undefined;
 const Object _hbNotSupplied = Object();
 bool _hbNullish(Object? value) => value == null || ScriptCoercion.isUndefined(value);
-// proto-access.js owns this cache at module scope, outside Handlebars.create().
-// Only primitive property keys are retained; no template objects escape a call.
 final Set<String> _hbLoggedProperties = <String>{};
 
 final class _HbSpan {
@@ -80,8 +52,6 @@ final class _HbToken {
   final _HbSpan span;
 }
 
-// This scanner implements the exclusive mu/emu/com/raw states of the fixed
-// lexer. Strings intentionally unescape only their matching quote.
 final class _HbLexer {
   _HbLexer(this.source);
   final String source;
@@ -115,9 +85,6 @@ final class _HbLexer {
   _HbToken _take(String kind, int end, {String? text}) {
     final start = offset, startLine = line, startColumn = column;
     final original = source.substring(start, end);
-    // The published 4.7.9 Jison lexer updates locations per matched token.
-    // Its dot is not dotAll: preserve even the resulting U+2028/U+2029 tail
-    // quirk instead of substituting a more conventional character counter.
     final lines = RegExp(r'(?:\r\n?|\n).*').allMatches(original).toList();
     if (lines.isEmpty) {
       column += original.length;
@@ -199,7 +166,6 @@ final class _HbLexer {
         return _take('content', next);
       }
 
-      // mu state. The order is the fixed lexer's rule order, not longest ID.
       if (_at('(')) return _take('sexprOpen', offset + 1);
       if (_at(')')) return _take('sexprClose', offset + 1);
       if (_at('{{{{')) return _take('rawOpen', offset + 4);
@@ -297,8 +263,6 @@ final class _HbLexer {
       }
       if (_at('"') || _at("'")) {
         final quote = source[offset];
-        // Select the fixed lexer's whole match before stripping/unescaping:
-        // its non-quote branch also accepts a backslash during backtracking.
         final pattern = quote == '"' ? RegExp(r'"(\\["]|[^"])*"') : RegExp(r"'(\\[']|[^'])*'");
         final match = pattern.matchAsPrefix(source, offset);
         if (match == null) _hbFail('Unclosed string');
@@ -1138,10 +1102,6 @@ final class _HbCompiledProgram {
   late final _HbGeneratedCode generated;
 }
 
-// The fixed JavaScriptCompiler emits only these buffer/control statements
-// around already-compiled template expressions. Keeping the source fragments
-// separate retains repeated mergeSource effects without evaluating arbitrary
-// JavaScript or turning an empty generated fragment into a fabricated value.
 final class _HbSourceLine {
   _HbSourceLine(this.parts, {this.appendToBuffer = false});
   final List<Object> parts;
@@ -1765,8 +1725,6 @@ final class _HbPlanBuilder {
           final unknown = name == 'invokeHelper';
           final nonHelper = unknown ? _pop() : null;
           final helperName = args[1], simple = !unknown || args[2] == true;
-          // setupHelper constructs its name lookup even when the emitted
-          // invocation ultimately selects only the non-helper expression.
           lookupPropertyUsed = true;
           final plan = _options(helperName, args[0], opcode.span);
           final key = _lookupKey(helperName);
@@ -1823,7 +1781,7 @@ final class _HbPlanBuilder {
             }, invalidSyntax: plan.invalidSyntax() || value.invalidSyntax || (value.emptySource && !value.literal)),
           );
         case 'ambiguousBlockValue':
-          _options('', 0, opcode.span); // Duplicate option expressions are not emitted.
+          _options('', 0, opcode.span);
           final value = _pop(), name = lastHelper!, register = nextRegister++;
           _flushContent();
           _addInstruction(
@@ -1921,10 +1879,6 @@ final class _HbPlanBuilder {
         default:
           if (env.sourceRuntime != null) {
             final rt = env.sourceRuntime!;
-            // A Compiler.opcode AST dispatch supplies the node as the opcode
-            // property key and an empty argument array. These branches model
-            // those actual no-argument calls; they are not alternate opcodes
-            // exposed by the public template language.
             switch (name) {
               case 'nameLookup':
               case 'internalNameLookup':
@@ -2105,8 +2059,6 @@ final class _HbContainer extends _HbObject {
   final _HbRuntime runtime;
 }
 
-// The value model retains own/non-enumerable fields, prototype identity and
-// actual callable closures. It never encodes a function as a placeholder string.
 final class _HbRuntime {
   _HbRuntime() {
     objectPrototype = _HbObject(null);
@@ -2177,8 +2129,6 @@ final class _HbRuntime {
       function((receiver, args) => method(receiver, 'toString', []), 0, constructible: false),
       enumerable: false,
     );
-    // The guard reads inherited values before deciding access. The AST visitor
-    // also dispatches inherited Object methods directly, without that guard.
     for (final entry in const {
       'constructor': 1,
       '__defineGetter__': 2,
@@ -2510,7 +2460,6 @@ final class _HbRuntime {
           } else {
             final search = string(pattern);
             start = source.indexOf(search);
-            // Native replace converts a non-function replacement even on a miss.
             final converted = replacement is _HbFunction ? null : string(replacement);
             if (start < 0) return source;
             end = start + search.length;
@@ -2765,7 +2714,6 @@ final class _HbRuntime {
   }
 
   Object? lookup(Object? receiver, Object? field) {
-    // The fixed runtime reads the property before the own/prototype guard.
     final value = raw(receiver, field);
     if (_hbNullish(value) || owns(receiver, propertyKey(field))) return value;
     final access = _templateSpec == null ? protoAccessControl : raw(container, 'protoAccessControl');
@@ -2779,7 +2727,6 @@ final class _HbRuntime {
     }
     if (!_hbLoggedProperties.contains(propertyKey(field))) {
       _hbLoggedProperties.add(propertyKey(field));
-      // The warning interpolates the original value even with no console.
       string(field);
     }
     return _hbUndefined;
@@ -3025,7 +2972,6 @@ final class _HbRuntime {
 
     register('helperMissing', (receiver, args) {
       if (args.length == 1) return _hbUndefined;
-      // The actual error message reads options.name before throwing.
       add('Missing helper: "', raw(_argument(args, args.length - 1), 'name'));
       _hbFail('Missing helper');
     }, 0);
@@ -3112,7 +3058,6 @@ final class _HbRuntime {
           set(data, 'last', last);
           if (truthy(contextPath)) set(data, 'contextPath', add(contextPath, field));
         }
-        // Both context[field] reads and the argument evaluation order are kept.
         final value = raw(context, field);
         final block = blockArguments([raw(context, field), field], [add(contextPath, field), null]);
         final child = invoke(fn, _hbUndefined, [
@@ -3128,8 +3073,6 @@ final class _HbRuntime {
           if (_has(context, '$count')) iteration(count, count, count == context.length - 1);
         }
       } else if (context is _HbObject && context is! _HbFunction) {
-        // Fresh template values have no Symbol keys or externally supplied
-        // iterators. Arrays take the prior branch, as in the fixed helper.
         final names = keys(context);
         String? prior;
         for (final name in names) {
@@ -3159,8 +3102,6 @@ final class _HbRuntime {
         final index = const ['debug', 'info', 'warn', 'error'].indexOf(normalized);
         if (index < 0) ScriptCoercion.parseInt10(level);
       }
-      // logger.lookupLevel is evaluated. With no ambient console, its guarded
-      // console branch is not entered; this leaf does not fabricate App logs.
       return _hbUndefined;
     }, 0);
     register('bias', (receiver, args) {
@@ -3183,7 +3124,6 @@ final class _HbRuntime {
             final original = raw(actualContainer, 'partials');
             set(actualContainer, 'partials', extend(object(), [original, raw(props, 'partials')]));
             final rendered = invoke(fn, _hbUndefined, [_argument(values, 0), _argument(values, 1)]);
-            // The fixed inline decorator intentionally has no finally here.
             set(actualContainer, 'partials', original);
             return rendered;
           }, 2);
@@ -3382,9 +3322,6 @@ final class _HbRuntime {
     var result = value is _HbFunction ? invoke(value, _hbUndefined, [context, options]) : _hbUndefined;
     if (_hbNullish(result)) {
       if (_hbNullish(value) || (value is! String && raw(value, 'type') != 'Program')) {
-        // The fixed compiler formats the rejected input in its exception.
-        // A reached function-source conversion still follows the explicit D
-        // reflection boundary, even when it occurs while building an error.
         add('You must pass a string or Handlebars AST to Handlebars.compile. You passed ', value);
         _hbFail('Invalid partial compiler input');
       }
@@ -3780,8 +3717,6 @@ Object? _hbLoadJson(_HbRuntime rt, Object? value) {
   if (value is Map<String, Object?>) {
     final result = rt.object();
     for (final entry in value.entries) {
-      // JSON is emitted directly into generated JavaScript, rather than fed to
-      // JSON.parse; an own __proto__ literal therefore sets its prototype.
       rt.set(result, entry.key, _hbLoadJson(rt, entry.value));
     }
     return result;
@@ -3797,8 +3732,6 @@ void _hbCheckSourceLocation(_HbSpan span) {
   rt.raw(start, 'column');
 }
 
-// The official compile fallback also accepts pre-parsed Program objects. These
-// are real values constructed by a template, not trusted parser DTOs.
 void _hbValidateInputAst(_HbRuntime rt, Object? node) {
   if (_hbNullish(node)) return;
   if (node is _HbArray) {
@@ -4103,8 +4036,6 @@ final class _HbRawWhitespace {
   }
 }
 
-// This is the fixed Compiler visitor on live AST objects. It deliberately
-// preserves the separate validation, whitespace and compiler mutation phases.
 final class _HbRawCompiler {
   _HbRawCompiler(this.rt) : state = rt.object();
   final _HbRuntime rt;
@@ -4258,8 +4189,6 @@ final class _HbRawCompiler {
           _emit('assignToHash', [rt.raw(rt.raw(pairs, '$i'), 'key')]);
         }
         _emit('popHash');
-      // Object.prototype methods can be named by an AST node. Their returned
-      // value is ignored by Program, exactly like the fixed visitor dispatch.
       case 'constructor':
       case 'toString':
       case 'toLocaleString':
@@ -4298,7 +4227,6 @@ final class _HbRawCompiler {
       case 'compileProgram':
         _child(node);
       case 'compile':
-        // This method is invoked with no options argument by accept(node).
         _hbFail('Compiler options are undefined');
       case 'equals':
         _equals(env, node);
@@ -4460,8 +4388,6 @@ final class _HbRawCompiler {
   }
 
   void _pushParam(Object? value) {
-    // Even with both optional compiler flags false, the original reads these
-    // fields before it dispatches the parameter node.
     final literal = rt.raw(value, 'value');
     if (_hbNullish(literal)) rt.raw(value, 'original');
     _accept(value);
@@ -4517,14 +4443,11 @@ final class _HbRawCompiler {
   }
 }
 
-// Backend D: decode only a single static primitive at the actual generated
-// program-expression argument slot. This is not a JavaScript evaluator. The
-// String conversion is intentionally before classification of its source.
 Object? _hbProgramArgument(_HbRuntime rt, Object? value, {required bool followedByArgument}) {
   final source = _hbTrimSourceComments(_hbNullish(value) ? '' : rt.string(value));
   if (source.isEmpty) {
     if (followedByArgument) _hbFail('Empty generated argument before another argument');
-    return _hbUndefined; // Legal final trailing comma in the generated call.
+    return _hbUndefined;
   }
   if (source == 'null') return null;
   if (source == 'undefined') return _hbUndefined;
@@ -4615,7 +4538,6 @@ String _hbTrimSourceComments(String source) {
         close++;
       }
       if (close == source.length) {
-        // It also comments out the generated closing parenthesis.
         _hbFail('Generated line comment consumes the closing call');
       }
       result.write(' ');
@@ -4685,7 +4607,6 @@ String? _hbJsStringLiteral(String source) {
       result.writeCharCode(code);
       continue;
     }
-    // Sloppy generated Functions permit non-escape characters, including 8/9.
     result.writeCharCode(unit);
   }
   _hbFail('Unterminated generated string literal');

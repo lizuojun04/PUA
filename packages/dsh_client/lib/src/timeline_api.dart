@@ -1,5 +1,3 @@
-/// Timeline edits use Connection RPC `/timeline` + `edit`, whose payload is
-/// the edit itself. Typert `/api/<endpoint>` and its `{args}` are different.
 library;
 
 import 'dart:convert';
@@ -16,8 +14,6 @@ import 'timeline_models.dart';
 export 'timeline_models.dart';
 
 extension TimelineApi on DshClient {
-  /// Transport capability only. An unregistered Timeline plugin still
-  /// returns null when an edit receives HTTP 404. No write is used to probe.
   bool get canEditTimeline => carrier is DshHttpCarrier;
 
   Future<TimelineImportResult?> importTimelineTree(
@@ -43,9 +39,6 @@ extension TimelineApi on DshClient {
     return value == null ? null : TimelineRemoveResult.fromJson(value);
   }
 
-  /// Saves a pause/resume request. The caller follows [TimelineControlResult.dispatch]
-  /// with a normal Session prompt and [setTimelineDelivery]. It must not
-  /// report the work as paused/resumed merely because this edit succeeded.
   Future<TimelineControlResult?> controlTimeline(
     String sessionId, {
     required TimelineTarget target,
@@ -65,15 +58,11 @@ extension TimelineApi on DshClient {
     return value == null ? null : TimelineControlResult.fromJson(value);
   }
 
-  /// A prompt may fail after it was admitted. Record unknown instead of
-  /// resending it. Null means this transport/Host lacks the channel.
   Future<bool?> setTimelineDelivery(String sessionId, {required String id, required TimelineDelivery delivery}) async =>
       await _timelineEdit({'action': 'delivery', 'sessionId': sessionId, 'id': id, 'delivery': delivery.name}) == null
       ? null
       : true;
 
-  /// Saves the discussion. Agent notification is a separate normal prompt;
-  /// a notification failure does not undo this committed annotation.
   Future<TimelineAnnotationResult?> annotateTimeline(
     String sessionId, {
     required TimelineTarget target,

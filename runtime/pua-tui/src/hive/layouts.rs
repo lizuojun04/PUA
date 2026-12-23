@@ -5,7 +5,6 @@ use unicode_width::UnicodeWidthStr;
 
 pub(super) struct Board<'a> {
     pub devices: &'a [Value],
-    pub room: &'a Value,
     pub accent: Color,
 }
 
@@ -13,20 +12,24 @@ fn agents(device: &Value) -> &[Value] {
     device["agents"].as_array().unwrap()
 }
 
-fn heading(device: &Value, local: bool) -> String {
-    format!(
-        "{} {}",
-        if local { "" } else { "" },
-        string(&device["name"])
-    )
+fn empty_label(device: &Value) -> &'static str {
+    if device["error"].is_string() {
+        "Unavailable"
+    } else {
+        "No agents"
+    }
 }
 
-fn empty(device: &Value) -> &'static str {
-    if device["ssh"] == true {
-        "SSH only · Link to Hive"
-    } else {
-        "No agents available"
-    }
+fn heading(device: &Value) -> String {
+    format!(
+        "{} {}",
+        if device["local"] == true {
+            ""
+        } else {
+            ""
+        },
+        string(&device["name"])
+    )
 }
 
 fn centered(label: &str, width: usize) -> String {
@@ -41,30 +44,17 @@ fn append(target: &mut Line<'static>, mut part: Line<'static>, width: usize) {
     target.push_span(" ".repeat(pad));
 }
 
-fn status(room: &Value, agent: &Value, accent: Color) -> (&'static str, &'static str, Color) {
-    let id = &agent["id"];
-    let has = |key: &str| room[key].as_array().is_some_and(|ids| ids.contains(id));
-    let lead = room["members"][0] == *id;
-    if has("waiting") {
-        (
-            if lead { " " } else { "" },
-            "Waiting",
-            Color::LightYellow,
-        )
-    } else if has("working") {
-        (if lead { " " } else { "" }, "Working", Color::LightGreen)
-    } else if lead {
-        ("", "Lead", accent)
-    } else if has("members") {
-        ("", "Member", Color::LightBlue)
-    } else {
-        ("", "Ready", Color::Gray)
+pub(super) fn status(agent: &Value) -> (&'static str, &'static str, Color) {
+    match agent["state"].as_str() {
+        Some("Waiting") => ("", "Waiting", Color::LightYellow),
+        Some("Working") => ("", "Working", Color::LightGreen),
+        _ => ("", "Ready", Color::Gray),
     }
 }
 
 impl Board<'_> {
     fn badge(&self, a: &Value) -> (String, Color) {
-        let (icon, _, color) = status(self.room, a, self.accent);
+        let (icon, _, color) = status(a);
         (format!("{icon} {}", string(&a["label"])), color)
     }
 
@@ -91,9 +81,8 @@ impl Board<'_> {
             lines[2].push_span("⟩".fg(edge));
             lines[3].push_span(" ╲".fg(edge));
             if with_host {
-                let local = device == &self.devices[0];
-                let host = heading(device, local);
-                lines[3].push_span(centered(&host, size - 4).fg(if local {
+                let host = heading(device);
+                lines[3].push_span(centered(&host, size - 4).fg(if device["local"] == true {
                     Color::Rgb(150, 180, 250)
                 } else {
                     Color::Rgb(200, 173, 255)
@@ -108,7 +97,7 @@ impl Board<'_> {
     }
 
     pub fn honeycomb(&self, width: usize) -> Lines {
-        let mut cells: Vec<_> = self
+        let cells: Vec<_> = self
             .devices
             .iter()
             .flat_map(|d| agents(d).iter().map(move |a| (d, a)))
@@ -126,15 +115,6 @@ impl Board<'_> {
                 widths.push(cells.len() / rows + usize::from((start..start + extra).contains(&i)));
             }
         }
-        if let Some(lead) = cells
-            .iter()
-            .position(|(_, a)| a["id"] == self.room["members"][0])
-        {
-            let mid = widths.len() / 2;
-            let index = widths[..mid].iter().sum::<usize>() + widths[mid] / 2;
-            let cell = cells.remove(lead);
-            cells.insert(index, cell);
-        }
         let mut at = 0;
         for n in widths {
             lines.extend(self.hex_row(&cells[at..at + n], size, true));
@@ -142,7 +122,7 @@ impl Board<'_> {
         }
         for d in self.devices.iter().filter(|d| agents(d).is_empty()) {
             lines.push(
-                format!("{} · {}", string(&d["name"]), empty(d))
+                format!("{} · {}", string(&d["name"]), empty_label(d))
                     .gray()
                     .into(),
             );
@@ -152,11 +132,7 @@ impl Board<'_> {
 
     fn cluster(&self, device: &Value, width: usize) -> Lines {
         let mut lines = vec![
-            Line::from(
-                centered(&heading(device, device == &self.devices[0]), width)
-                    .light_blue()
-                    .bold(),
-            ),
+            Line::from(centered(&heading(device), width).light_blue().bold()),
             Line::default(),
         ];
         let cols = ((width + 1) / 18).max(1);
@@ -170,7 +146,7 @@ impl Board<'_> {
             }
         }
         if agents(device).is_empty() {
-            lines.push(centered(empty(device), width).gray().into());
+            lines.push(centered(empty_label(device), width).gray().into());
         }
         lines
     }
@@ -186,7 +162,7 @@ impl Board<'_> {
         };
         let mut lines = vec![
             Line::from(format!("╭{bar}╮").dark_gray()),
-            border(&heading(d, d == &self.devices[0]), Color::LightBlue),
+            border(&heading(d), Color::LightBlue),
         ];
         for a in agents(d) {
             let (text, c) = self.badge(a);
@@ -194,7 +170,7 @@ impl Board<'_> {
             lines.push(border(&text, c));
         }
         if agents(d).is_empty() {
-            lines.push(border(empty(d), Color::Gray));
+            lines.push(border(empty_label(d), Color::Gray));
         }
         lines.push(border("", Color::Gray));
         lines.push(format!("╰{bar}╯").dark_gray().into());
@@ -203,29 +179,18 @@ impl Board<'_> {
 
     pub fn groups(&self, width: usize, hub: bool) -> Lines {
         let mut lines = Lines::new();
-        let room_name = if self.room["members"].is_array() {
-            string(&self.room["label"])
-        } else {
-            "Hive".into()
-        };
-        let summary = if let Some(n) = self.room["members"].as_array().map(Vec::len) {
-            super::count(n, "member")
-        } else {
-            super::count(self.devices.len(), "device")
-        };
+        let title = "Hive";
+        let summary = super::count(self.devices.len(), "device");
         let link = if width >= 79 { 10 } else { 2 };
         let join = if hub { 19 + 2 * link } else { 9 };
         let role = |device: &Value| {
             let list = agents(device);
-            if list.iter().any(|a| a["id"] == self.room["members"][0]) {
-                "Lead"
-            } else if list
-                .iter()
-                .any(|a| status(self.room, a, self.accent).1 != "Ready")
-            {
-                "Workers"
+            if list.iter().any(|a| status(a).1 == "Waiting") {
+                "Waiting"
+            } else if list.iter().any(|a| status(a).1 == "Working") {
+                "Working"
             } else {
-                ""
+                "Ready"
             }
         };
         let pair = width >= join + 2 * 17;
@@ -246,7 +211,7 @@ impl Board<'_> {
             if !double {
                 if hub {
                     lines.push(
-                        clip(format!("  {room_name} · {summary}"), width as u16, false)
+                        clip(format!("  {title} · {summary}"), width as u16, false)
                             .fg(self.accent)
                             .into(),
                     );
@@ -284,7 +249,7 @@ impl Board<'_> {
                             format!(
                                 "{}│{}│{}",
                                 caption(&group[0]),
-                                centered(&room_name, 17),
+                                centered(title, 17),
                                 caption(&group[1])
                             )
                         }
@@ -331,23 +296,16 @@ impl Board<'_> {
             let w = ((width - key_width) / group.len()).min(24);
             let mut header = Line::from(centered("Agent", key_width).light_blue().bold());
             let mut rule = "─".repeat(key_width);
-            let mut totals = Line::from(centered("Members", key_width).gray());
+            let mut totals = Line::from(centered("Active", key_width).gray());
             for device in group {
                 rule.push_str(&format!("┼{}", "─".repeat(w - 1)));
                 header.push_span("│".dark_gray());
-                header.push_span(
-                    centered(&heading(device, device == &self.devices[0]), w - 1)
-                        .light_blue()
-                        .bold(),
-                );
+                header.push_span(centered(&heading(device), w - 1).light_blue().bold());
                 let all = agents(device);
-                let n = all
-                    .iter()
-                    .filter(|a| status(self.room, a, self.accent).1 != "Ready")
-                    .count();
+                let n = all.iter().filter(|a| status(a).1 != "Ready").count();
                 totals.push_span("│".dark_gray());
-                let text = if device["ssh"] == true {
-                    "SSH only".into()
+                let text = if all.is_empty() {
+                    empty_label(device).to_owned()
                 } else {
                     format!("{n} / {}", all.len())
                 };
@@ -360,7 +318,7 @@ impl Board<'_> {
                 for d in group {
                     row.push_span("│".dark_gray());
                     if let Some(a) = agents(d).iter().find(|a| backend(a) == *key) {
-                        let (icon, state, c) = status(self.room, a, self.accent);
+                        let (icon, state, c) = status(a);
                         row.push_span(centered(&format!("{icon} {state}"), w - 1).fg(c));
                     } else {
                         row.push_span(centered("—", w - 1).dark_gray());

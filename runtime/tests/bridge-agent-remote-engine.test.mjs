@@ -1,6 +1,3 @@
-// Actual installed 0.3 Cordis, Registry, Gateway, Connection codec and Peer.
-// The agent hub is an explicit sink; no real Agent CLI or external Remote
-// Host allowlist is exercised. Run with DSH_PREFIX pointing at the runtime.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -42,8 +39,6 @@ async function fixture(t) {
     if (Date.now() >= deadline) throw new Error('agent Remote endpoints did not register');
     await tick();
   }
-  // This grant admits the synthetic guest at the generic Gateway. The agent
-  // service must still require the real invocation peer to be an owner.
   ctx.get('remoteAccess').registerPolicy('synthetic-guest', { bindings: () => [{
     resource: { kind: 'global' }, role: { name: 'agent-fixture', resource: 'global', actions: ['agentBackends/call', 'agentBackends/watch', 'agentBackends/image'] },
   }] });

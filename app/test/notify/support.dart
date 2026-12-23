@@ -1,5 +1,3 @@
-// Fakes shared by the notification tests.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';
@@ -7,7 +5,6 @@ import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/notify_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 
-/// Lets queued microtasks and zero-length timers run.
 Future<void> settle() async {
   for (var i = 0; i < 20; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -46,14 +43,12 @@ TurnOutcome outcome(int seq, String kind, {String? reply, String? title, LlmFail
       title: title,
     );
 
-/// A connected host whose `$events` the test drives by hand.
 class FakeAlertSource implements AlertSource {
   final _events = StreamController<HostEvent>.broadcast(sync: true);
   List<HostEvent> pending = [];
   bool isConnected = true;
   List<SessionSummary> sessions = [];
 
-  /// Next answer of [lastTurn] per session (null: unreadable).
   final Map<String, TurnOutcome?> outcomes = {};
   final Map<String, ToolCallPart> approvalCalls = {};
   int listCalls = 0;
@@ -86,7 +81,6 @@ class FakeAlertSource implements AlertSource {
   }
 }
 
-/// Records what would reach the native side.
 class FakeNotifyChannel extends NotifyChannel {
   FakeNotifyChannel({this.system = const NotifySystemStatus()});
 
@@ -165,7 +159,6 @@ class FakeNotifyChannel extends NotifyChannel {
       actionResults.add((action, result));
 }
 
-/// A connection object that is never used: [FakeAlertSource] stands in.
 HostConnection fakeHostConnection({bool local = true, HostKind kind = HostKind.local, String? hostId}) =>
     HostConnection(
       client: DshClient(DshConnection(Uri.parse('http://127.0.0.1:9'))),

@@ -57,8 +57,6 @@ void main() {
       };
       final fa = FakeDsBotTransport(team: team())..helloOnFeed = false;
       final fb = FakeDsBotTransport(team: team())..helloOnFeed = false;
-      // Keep pending approvals on unchanged state reads too; the generic
-      // support transport otherwise projects an empty approval list.
       fa.handlers['state'] = (_) => team();
       fb.handlers['state'] = (_) => team();
       var reconnected = false;
@@ -190,9 +188,6 @@ void main() {
     });
   }
 
-  // A feed hello from a restarted host re-opens the connection (W2-09), so the
-  // old card's closure and its late reply die with the old API; a compatible
-  // restart shows the approval again on the new API only.
   for (final compatible in [true, false]) {
     testWidgets('group approval after a host restart, compatible=$compatible', (t) async {
       usePhoneView(t);

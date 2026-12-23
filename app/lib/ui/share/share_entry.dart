@@ -1,7 +1,3 @@
-// The ways into 「分享」 (share_panel.dart): a reply (the key under it, the
-// long-press menu, a reply in a replay), a whole conversation (the drawer), a
-// delivered file; and the plugin card the plugin share sheet offers as 「图片」.
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -23,9 +19,6 @@ import '../session/workspace_files.dart' show formatBytes;
 import 'share_content.dart';
 import 'share_panel.dart';
 
-/// 「分享」 on a reply: the panel at 「这条回复」. A reply in a replayed
-/// conversation shares from the replay, not from the chat that happens to be
-/// open.
 Future<void> shareReply(BuildContext context, AssistantChatItem reply) async {
   if (ReplayScope.maybeOf(context) case final replay?) {
     final end = replay.frames.end;
@@ -53,8 +46,6 @@ Future<void> shareReply(BuildContext context, AssistantChatItem reply) async {
   return showSharePanel(context, ConversationSubject(sessionId: sessionId, reply: reply));
 }
 
-/// An external agent's conversation: 「分享」 inside it shares it, never the
-/// DSH chat behind it. Read when 分享 is tapped, so it does not rebuild rows.
 class AgentShareScope extends InheritedWidget {
   const AgentShareScope({
     super.key,
@@ -81,21 +72,13 @@ class AgentShareScope extends InheritedWidget {
   bool updateShouldNotify(AgentShareScope oldWidget) => false;
 }
 
-/// 「分享」 on a conversation (the drawer): the panel at 「整段对话」. Works for
-/// a conversation that is not open yet: the panel waits for it.
 Future<void> shareConversation(BuildContext context, String sessionId) =>
     showSharePanel(context, ConversationSubject(sessionId: sessionId), scope: ShareScope.whole);
 
-/// The title of [sessionId] from the session list, when it is loaded (no
-/// live subscription; never starts loading it).
 String? _sessionTitle(ProviderContainer container, String sessionId) => container.exists(sessionsProvider)
     ? container.read(sessionsProvider).value?.where((s) => s.sessionId == sessionId).firstOrNull?.projections.title
     : null;
 
-/// 「分享」 on a delivered file: the panel with the file's card (the picture
-/// for images, the first lines for Markdown and text, otherwise the file
-/// tile) and the file itself. The panel opens at once with the tile; the
-/// picture / lines arrive when fetched.
 Future<void> shareArtifact(BuildContext context, {required String sessionId, required Artifact artifact}) {
   final container = ProviderScope.containerOf(context, listen: false);
   final title = shareTitleText(_sessionTitle(container, sessionId));
@@ -157,17 +140,12 @@ Future<ShareContent?> _artifactExtras(
   }
 }
 
-/// A market plugin as a card: what the plugin share sheet's 「图片」 draws.
 ShareContent pluginCardContent(BuildContext context, MarketEntry entry, {String? webLink}) {
   final plugin = entry.plugin;
   final stars = plugin.sortKeys['stars'];
   final published = plugin.latest.published.toLocal();
   return ShareContent(
     title: null,
-    // The share-code landing link when it can travel. It carries the whole
-    // plugin, usually too long to scan at the card's size: the card then goes
-    // without a QR code (ShareCard.qrFor); the text shared with it carries the
-    // install command and the plugin page.
     link: webLink ?? marketPluginShareWebLink(plugin) ?? dshGoProjectUrl,
     blocks: [
       SharePlugin(
@@ -186,8 +164,6 @@ ShareContent pluginCardContent(BuildContext context, MarketEntry entry, {String?
   );
 }
 
-/// What goes with a plugin card: name, one line, the install command and
-/// where to read more.
 String pluginShareText(MarketEntry entry, {String? webLink}) {
   final plugin = entry.plugin;
   final page =

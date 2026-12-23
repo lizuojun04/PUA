@@ -5,7 +5,6 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executor
 
-/** Separate read-only channel: no phone arguments, policy changes, or execution entry point. */
 class PhoneTraceChannel(messenger: BinaryMessenger, private val main: Handler, private val io: Executor,
     private val read: () -> List<Map<String, Any?>>,
     private val readSelfCheck: (String) -> Map<String, Any?>?) {

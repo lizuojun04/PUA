@@ -2,10 +2,6 @@ import Flutter
 import ImageIO
 import UniformTypeIdentifiers
 
-// dsh/share, after android/.../share/SharePlugin.kt: what the share extension left in
-// the inbox becomes one `share` call, with its files copied into the app's cache and
-// photos sized as ShareImages.kt sizes them. A share leaves the inbox only once Dart
-// has answered that call: killed before then, it's delivered again next time.
 
 final class ShareChannel {
   private static let keepSlots = 4
@@ -17,11 +13,8 @@ final class ShareChannel {
   private let work = DispatchQueue(label: "dsh.share")
   private var ready = false
 
-  /// Shares on their way to Dart, by folder. Only touched on [work].
   private var delivering = Set<String>()
 
-  /// Dart acknowledges queueing, before the composer reads and removes the files.
-  /// Keep this channel's nonempty slots until consumption, even across later shares.
   private var readingSlots = Set<String>()
 
   init(messenger: any FlutterBinaryMessenger) {
@@ -34,8 +27,6 @@ final class ShareChannel {
     }
   }
 
-  /// Delivers whatever is waiting, in the order it came. Until Dart is ready the
-  /// shares simply stay in the inbox.
   func drain() {
     guard ready else { return }
     work.async { [weak self] in
@@ -77,7 +68,6 @@ final class ShareChannel {
     return items.sorted { created($0) < created($1) }
   }
 
-  /// The extension was killed while writing this one, and nothing will finish it.
   private static func removeIfAbandoned(_ folder: URL) {
     guard created(folder).timeIntervalSinceNow < -abandonedAfter else { return }
     try? FileManager.default.removeItem(at: folder)
@@ -118,8 +108,6 @@ final class ShareChannel {
     }
   }
 
-  /// Only previous-channel leftovers are subject to the slot-count limit. A live
-  /// share can wait behind a page with unsaved edits after its delivery was ACKed.
   private func prune(_ root: URL) {
     let manager = FileManager.default
     let slots = Self.oldestFirst(in: root)
@@ -151,10 +139,6 @@ final class ShareChannel {
     return ["path": file.path, "name": file.lastPathComponent, "mime": mime, "size": size]
   }
 
-  /// A re-encoded copy of a photo, which also turns HEIC into JPEG, applies the
-  /// rotation and leaves the metadata behind. Nil when the original goes as it is: PNG,
-  /// JPEG and WebP that fit stay untouched, GIFs keep their animation, and what can't
-  /// be decoded here is sent anyway.
   private static func sized(_ source: URL, mime: String?, in slot: URL) -> (url: URL, mime: String)? {
     guard let mime, mime.hasPrefix("image/"), mime != "image/gif", !mime.hasPrefix("image/svg"),
       let image = CGImageSourceCreateWithURL(source as CFURL, nil),

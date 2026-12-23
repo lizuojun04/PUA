@@ -15,7 +15,6 @@ import io.flutter.plugin.common.PluginRegistry
 import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 
-/** A foreground web upload: system-selected content URIs, no persistent grant or cache copy. */
 class WebFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler,
     PluginRegistry.ActivityResultListener {
     private data class Pending(
@@ -26,8 +25,6 @@ class WebFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHan
     private var activity: ActivityPluginBinding? = null
     private var channel: MethodChannel? = null
     private var pending: Pending? = null
-    // Cancelling the owner does not dismiss the system picker. Do not let a
-    // late result satisfy a new request with the same Activity request code.
     private var waiting = false
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {

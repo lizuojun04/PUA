@@ -1,13 +1,9 @@
-// Only the bundled DSH process has this IPC channel. The parent owns session
-// lifetimes and loans a fresh set of scoped MCP clients to each agent.
 import { createSessionDeletion } from '../session-deletion.js';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { mcpEntries } from '../agents/mcp-access.js';
 import { modelId, sessionEvent, streamEvent } from '../agents/dsh-events.js';
 
-// The SDK snapshots the launch environment once. Supply the real credential
-// only to requests for this session's route, never to child tools or settings.
 function bindChannel(scope, provider, channel) {
   const { api, baseURL } = channel.provider;
   scope.get('piAiProviders').register(provider, channel.provider);
@@ -101,7 +97,6 @@ export function mountMobileChild(ctx, skips = () => false) {
     if (live.delete(id)) emit(id, status('disposed'));
   });
 
-  // The initiating Hub session is the only UI answering these requests.
   function hold(event, kind) {
     ctx.on(event, (request, next) => {
       const { agent, signal, toolName, callId, reason, questions } = request;
@@ -189,7 +184,6 @@ export function mountMobileChild(ctx, skips = () => false) {
       case 'effort':
       case 'model': {
         const next = op === 'effort' ? { ...item.handle.agent.model.current(), reasoningEffort: msg.effort } : parseModel(msg.model);
-        // Session routes must not overwrite the engine's persisted default.
         let selected;
         if (item.channel) {
           if (op === 'model' && (next.provider !== 'pua' || !item.channel.models.some(m => m.id === next.model))) throw new Error('invalid-model');

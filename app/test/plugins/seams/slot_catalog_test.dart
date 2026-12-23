@@ -15,8 +15,6 @@ void main() {
   });
 
   test('the table matches the extracted catalog', () {
-    // Extracted from DSH's client runner (docs/design/plugin-seams.md, appendix A);
-    // key / kind / scope / replaceRisk only. A DSH bump brings a new extract.
     final file = File('test/plugins/seams/fixtures/slot-catalog-$slotCatalogRelease.json');
     final rows = (jsonDecode(file.readAsStringSync()) as List).cast<Map<String, Object?>>();
     expect(rows.length, 151);
@@ -153,7 +151,6 @@ void main() {
     expect(seatPolicyOf(Slots.bundleConfig).inference, SlotInference.bundleConfig);
     expect(seatPolicyOf(Slots.rowConfig).inference, SlotInference.rowConfig);
     expect(seatPolicyOf(Slots.dshGoPanel).webLink, isFalse);
-    // Every island-capable slot is one the app seats.
     for (final info in slotCatalog.values) {
       if (info.policy.islands.isNotEmpty) expect(info.seatable, isTrue, reason: info.key);
     }

@@ -14,7 +14,6 @@ class PhoneSkillReplayRequestTest {
         assertEquals("example.app", parsed.packageName); assertEquals(10001, parsed.uid)
         assertEquals("s1", parsed.session)
         assertEquals(parsed, PhoneSkillReplaySelections.Request.parse(arguments(10001L)))
-        // Parsing is not PM verification and cannot register this arbitrary package.
         assertTrue(PhoneSkillReplayApps.descriptors.isEmpty())
     }
     @Test fun rejectsUnknownParameterNamespacesValuesAndExecutionClaims() {

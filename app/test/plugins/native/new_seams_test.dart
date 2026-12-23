@@ -1,7 +1,3 @@
-// Extended native plugin surfaces: the ＋ panel's tools,
-// a conversation's actions in 信息, per-turn notes, a panel on the plugin's own page and a panel
-// that opens as a sheet. Older bridges send none of them.
-
 import 'package:dsh_app/plugins/native/native_model.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/plugins/native/native_surface.dart';
@@ -268,7 +264,6 @@ void main() {
       scope: DshGoScope(sessionId: 's1'),
     );
 
-    /// A note showing on turn 3, from revision 1.
     Future<(FakeBridge, ProviderContainer, Object?)> showing(WidgetTester tester) async {
       final bridge = FakeBridge(
         contributions([

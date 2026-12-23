@@ -7,7 +7,6 @@ import 'support/fake_dsh.dart';
 
 const fastMux = MuxOptions(readyTimeout: Duration(seconds: 2), retryCaps: [Duration(milliseconds: 20)]);
 
-/// Shapes captured from DSH 0.2.1-rc.2 (`pluginManager/*`, throwaway DSH_HOME).
 const _novelWriterBundle = {
   'name': 'novel-writer',
   'official': false,
@@ -400,8 +399,6 @@ void main() {
       expect(LocalizedText.fromJson('plain')!.toJson(), 'plain');
     });
 
-    // What schemastery 3.18.5 `.description('…').i18n({…})` serializes:
-    // mergeDesc keeps the plain description under '' beside each locale.
     test('plain text written in the UI language beats English', () {
       final retries = LocalizedText.fromJson({'': '最大重试次数', 'en': 'Maximum retries'})!;
       expect(retries.resolve('zh'), '最大重试次数');
@@ -420,7 +417,6 @@ void main() {
       expect(region.resolve('zh_CN'), '区域');
       expect(region.resolve('en'), 'Region');
       expect(LocalizedText.fromJson({'ja': 'リトライ', 'en-US': 'Retries'})!.resolve('zh'), 'Retries');
-      // Strict market text keeps its keys as written; resolving still matches.
       expect(const LocalizedText({'en': 'Weather', 'zh-CN': '天气'}).resolve('zh'), '天气');
     });
   });

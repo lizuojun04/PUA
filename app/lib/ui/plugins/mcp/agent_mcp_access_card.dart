@@ -11,7 +11,7 @@ import '../../../state/mobile_runtime.dart';
 import '../../../state/primary_agent.dart';
 import '../../../state/mcp_host_servers_state.dart';
 import '../../chat/agent/agent_mark.dart';
-import '../../chat/widgets/peer_message.dart' show peerName;
+import '../../chat/agent/agent_name.dart' show mcpAgentName;
 import '../../common/app_sheet.dart';
 import '../../common/brief_notice.dart';
 import '../../common/list_page_row.dart';
@@ -31,7 +31,6 @@ String _toolName(L10n l10n, AgentMcpAccess row) => row.source == 'official'
     : row.source != 'builtin'
     ? row.name
     : switch (row.name) {
-        'peers' => l10n.mcpDelegateTool,
         'phone' => l10n.mcpControlTool,
         'web_search' => l10n.mcpSearchTool,
         _ => row.name,
@@ -91,7 +90,7 @@ class AgentMcpAccessCard extends ConsumerWidget {
       final names = [
         if (row.dsh || row.agents.contains("dsh")) l10n.agentBackendDsh,
         for (final id in row.agents)
-          if (id != "dsh") labels[id] ?? peerName(id),
+          if (id != "dsh") labels[id] ?? mcpAgentName(id),
       ];
       return [
         names.isEmpty ? l10n.agentMcpNone : names.join(' · '),
@@ -109,7 +108,6 @@ class AgentMcpAccessCard extends ConsumerWidget {
             for (final row in servers)
               ListPageRow(
                 icon: switch ((row.source, row.name)) {
-                  ('builtin', 'peers') => AppIcons.subagents,
                   ('builtin', 'phone') => AppIcons.phoneStorage,
                   ('builtin', 'web_search') => AppIcons.search,
                   _ => AppIcons.plugin,
@@ -207,7 +205,6 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
     if (client == null) return;
     setState(() => saving = true);
     try {
-      // Remove access before granting it elsewhere. The two Host APIs are independent.
       if (!dsh && widget.server.dsh) await _setDsh(false);
       if (accessChanged) await saveAgentMcpAccess(client, widget.server, agents, shared);
       if (!mounted || !identical(client, ref.read(activeConnectionProvider).value?.client)) return;
@@ -236,7 +233,7 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
         if (agent.key != 'dsh' || const {'mobile', 'builtin', 'official'}.contains(widget.server.source))
           agent.key: agent.value,
       for (final id in widget.server.agents)
-        if (id != 'dsh') id: widget.labels[id] ?? peerName(id),
+        if (id != 'dsh') id: widget.labels[id] ?? mcpAgentName(id),
     };
     final preferred = ref.watch(primaryAgentProvider).value;
     final ordered = labels.entries.toList();
@@ -262,14 +259,12 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
                 child: Text(
                   [
                     if (widget.server.origin case final origin?)
-                      '${l10n.mcpFromAgent} · ${labels[origin] ?? peerName(origin)}',
+                      '${l10n.mcpFromAgent} · ${labels[origin] ?? mcpAgentName(origin)}',
                     if (widget.server.packageName case final name?) '$name@${widget.server.packageVersion}',
                   ].join('\n'),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-            if (widget.server.name == 'peers')
-              Padding(padding: const EdgeInsets.all(16), child: Text(l10n.agentDelegateHint)),
             if (widget.account case final account?)
               account
             else if (widget.server.source == 'official')

@@ -1,6 +1,3 @@
-// Standalone Simulator harness for the production kernel, no Node/model. Use
-// only a disposable copy of a rootfs published by GuestRootfsInstaller.
-// guest-kernel-probe <fakefs root> <workspace> <temporary> <shell script>
 #include "guest_backend.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -36,7 +33,6 @@ int main(int argc, char **argv) {
       .argv = args, .argc = 3, .env = env, .envc = 3,
       .cwd = "/workspace", .workspace = argv[2], .temporary = argv[3],
   };
-  // Explicit trusted fixture grant, never changes the app approval path.
   error = dsh_guest_start_with_permissions(&request, output, NULL, &job, 1, NULL, NULL);
   if (error) { fprintf(stderr, "start: %s\n", strerror(error)); return 1; }
   pthread_t watchdog;

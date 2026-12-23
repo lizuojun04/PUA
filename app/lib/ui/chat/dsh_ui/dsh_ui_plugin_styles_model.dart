@@ -1,8 +1,5 @@
-// Bounded view-v2 styles. The interpreter owns both opaque backgrounds and
-// text colours, so contrast diagnostics describe the colours actually drawn.
 part of 'dsh_ui_model.dart';
 
-/// Colour values are opaque 24-bit sRGB. Alpha is never author controlled.
 final class DshUiColorPair {
   const DshUiColorPair(this.light, this.dark);
 
@@ -12,14 +9,11 @@ final class DshUiColorPair {
 }
 
 abstract final class DshUiPluginPalette {
-  // The existing card palette's neutral anchors. V2 paints these explicitly;
-  // it does not estimate the colour underneath a translucent parent card.
   static const surface = DshUiColorPair(0xF8FAFE, 0x272A33);
   static const elevated = DshUiColorPair(0xF0F3F9, 0x30343F);
   static const ink = DshUiColorPair(0x20242B, 0xF1F4F9);
   static const muted = DshUiColorPair(0x586372, 0xB5BDCA);
   static const defaultAccent = 0x3D6FD6;
-  // Original category palette, corrected only when a v2 background is used.
   static const chart = [
     DshUiColorPair(0x3D6FD6, 0x5B8EE6),
     DshUiColorPair(0xDC6530, 0xD9692F),
@@ -43,11 +37,6 @@ abstract final class DshUiPluginPalette {
   };
 }
 
-/// The person's accent (设置 › 主题) for a view that asks for `accent: "app"`
-/// (docs/design/plugin-seams.md): the light seed of the palette; the
-/// dark side is derived like any requested colour, by the contrast search.
-/// The app sets it whenever the palette changes; the plugin-view parse cache
-/// starts over when [revision] moves. The default is 雾蓝, the app's default.
 abstract final class DshUiAppAccent {
   static const fallback = 0x4B67B4;
   static int _rgb = fallback;
@@ -64,7 +53,6 @@ abstract final class DshUiAppAccent {
   }
 }
 
-/// WCAG 2.2 relative luminance and ratio, without rounding the threshold.
 double dshUiContrast(int foreground, int background) {
   double luminance(int rgb) {
     double channel(int shift) {
@@ -85,8 +73,6 @@ int _mixPluginColor(int from, int to, double amount) {
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
 
-/// Search only two bounded, monotone sRGB segments. Every returned candidate
-/// was tested after 8-bit quantisation; 4.499 never counts as 4.5.
 int dshUiReadableColor(int requested, int background, {double minimum = 4.5}) {
   if (dshUiContrast(requested, background) >= minimum) return requested;
   var best = requested;
@@ -198,8 +184,6 @@ final class DshUiPluginStyle {
   final List<DshUiColorPair> chartColors;
   final DshUiColorPair? chartOther;
 
-  // Colours survive both enlargement and reduction of the system text size.
-  // The stronger 4.5 floor also exceeds WCAG's 3.0 floor for large text.
   double get minimumContrast => _pluginMinimumContrast(size, weight);
 }
 

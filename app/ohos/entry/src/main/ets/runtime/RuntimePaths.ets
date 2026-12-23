@@ -1,4 +1,3 @@
-// Runtime paths derived strictly from the saved application Context.
 export class RuntimePaths {
   readonly guestRoot: string;
   readonly home: string;

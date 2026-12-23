@@ -7,8 +7,6 @@ import 'support/t24_engine_harness.dart';
 
 void main() {
   test('both macro engines format example blocks with JavaScript whitespace and preserve raw fields', () {
-    // Literal oracles from the original fixed-ST card-field preparation and
-    // parseMesExamples functions. The last value is the optional chat override.
     const rows = <(String, String, String, String, String?)>[
       ('empty', '', '', '', null),
       ('exact START', '<START>', '<START>', '', null),
@@ -122,8 +120,6 @@ void main() {
 
     final boundary = await facade.sendOnly(chatId, template);
     const boundaryBody = 'F[<START>\n\u0085X\u0085\n]|R[<START>\n\u0085X\u0085]';
-    // First target assertion. Raw097 instead returns (escaped NEL):
-    // F[<START>\nX\n]|R[<START>\n\u0085X\u0085]. This is a source prediction.
     expect(boundary.text, boundaryBody);
     expect(boundary.role, TavernRole.user);
     expect(boundary.parentId, ordinary.nodeId);

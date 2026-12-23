@@ -1,7 +1,5 @@
 part of 'companion_memory_store.dart';
 
-/// One fixed geo handoff. The native adapter rechecks the selected PM identity;
-/// these fields are never interpreted as an arbitrary Intent or navigation URI.
 class CompanionMapSpec {
   const CompanionMapSpec({
     required this.address,
@@ -56,12 +54,7 @@ const _mapInvalid = DshRemoteException('companion/task-invalid-request', 'Invali
   'status': 400,
 });
 
-/// The owning isolate writes agreements only. Native owns every map.handoff
-/// claim and result in the same SQLite database; MethodChannel ACKs are not receipts.
 extension CompanionMapStore on CompanionMemoryStore {
-  /// Close the native-created scope before queueing a platform close message.
-  /// This same-database write serializes with native's final handoff transaction;
-  /// it grants nothing and does not create a task revision or execution receipt.
   void closeMapHandoffScope({required String scopeId, required String sourceSessionId}) {
     _transaction(() {
       _db.execute('UPDATE companion_map_scopes SET closed=1 WHERE scope_id=? AND source_session_id=?', [
@@ -197,9 +190,6 @@ extension CompanionMapStore on CompanionMemoryStore {
         throw _conflict;
       }
       final at = _checkedNow();
-      // Native's final current-revision check and synchronous start are in one
-      // short write transaction. This commit fences every later old-rev start.
-      // Any earlier, possibly performed handoff remains in its original receipt.
       _insertMapRevision(
         taskId,
         expectedTaskRev + 1,
@@ -222,7 +212,6 @@ extension CompanionMapStore on CompanionMemoryStore {
     });
   }
 
-  /// A new explicit user action; this never retries or rewrites the old attempt.
   MemoryRow reopenMapOpenFromMessage({
     required String oldTaskId,
     required int expectedTaskRev,
@@ -235,8 +224,6 @@ extension CompanionMapStore on CompanionMemoryStore {
       throw _mapInvalid;
     }
     return _transaction(() {
-      // A retry reads the accepted command's immutable map, even if the old
-      // task was subsequently amended or deleted. It does not re-resolve a target.
       final accepted = _db.select(
         '''
         SELECT m.* FROM companion_task_revisions r JOIN companion_map_revisions m

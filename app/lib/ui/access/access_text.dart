@@ -1,7 +1,3 @@
-// Names, icons and one-line reasons for the system-permission items
-// (lib/state/access_state.dart). The makers' switches are named as each
-// maker names them, with where they live.
-
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/l10n.dart';
@@ -31,7 +27,6 @@ extension AccessFeatureText on AccessFeature {
     AccessFeature.systemActions => l10n.systemActionsTitle,
   };
 
-  /// What it needs, in one line.
   String needs(L10n l10n) => switch (this) {
     AccessFeature.files => l10n.accessFeatureFilesNeeds,
     AccessFeature.pet => l10n.accessFeaturePetNeeds,
@@ -56,7 +51,6 @@ extension AccessItemText on AccessItem {
     AccessItem.overlay => AppIcons.overlayPermission,
   };
 
-  /// The switch as the system (or [vendor]'s ROM) names it.
   String title(L10n l10n, {String? vendor}) => switch (this) {
     AccessItem.mic => l10n.accessMicTitle,
     AccessItem.storage => l10n.accessStorageTitle,
@@ -74,8 +68,6 @@ extension AccessItemText on AccessItem {
     AccessItem.overlay => l10n.accessOverlayTitle,
   };
 
-  /// Why, in one line. On HarmonyOS and iOS an alert can only go out while the
-  /// app runs.
   String why(L10n l10n, {required String os}) => switch (this) {
     AccessItem.mic => l10n.accessMicWhy,
     AccessItem.storage => l10n.accessStorageWhy,
@@ -88,8 +80,6 @@ extension AccessItemText on AccessItem {
     AccessItem.overlay => l10n.accessOverlayWhy,
   };
 
-  /// Where a maker's switch lives, for when its own page doesn't open and
-  /// the app's details page does; null for the system's items.
   String? path(L10n l10n, {String? vendor, String? app}) {
     final name = app ?? AppInfo.name;
     return switch ((this, vendor)) {

@@ -13,8 +13,6 @@ const { default: Registry } = await load('dsh-typert-registry');
 const { default: Access } = await load('dsh-api-remote-access');
 const { default: Gateway } = await load('dsh-api-gateway');
 
-// Actual Gateway, Remote service and file operations; no package process is
-// needed for an invalid spec or a bundle that was never installed.
 for (const strict of [false, true]) {
   test(`plugin mutations retain public Remote arguments (${strict ? 'generated' : 'SRC'})`, async t => {
     const dir = await mkdtemp(join(tmpdir(), 'plugin-manager-remote-'));

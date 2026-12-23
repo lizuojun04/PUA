@@ -79,7 +79,7 @@ test('a writer actually blocked before midnight samples the day after acquiring 
   const advanced = message('advanced');
   const outcome = message('outcome');
   const closed = new Promise(resolve => child.once('close', (code, signal) => resolve({ code, signal })));
-  await blocked; // Observed a real EEXIST from the active writer lock.
+  await blocked;
   child.send({ type: 'clock', value: afterShanghaiMidnight });
   await advanced;
   release();

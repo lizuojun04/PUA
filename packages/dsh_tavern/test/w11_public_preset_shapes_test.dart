@@ -133,7 +133,6 @@ void main() {
     expect(preset.raw['function_calling'], isTrue);
     expect(preset.raw['tool_call_recurse_limit'], 5);
     expect(preset.raw['custom_prompt_post_processing'], 'strict');
-    // Raw retention is deliberately not an assertion that these fields execute.
   });
 
   test('SPreset shadow regex and active preset regex remain separate source collections', () {
@@ -147,7 +146,6 @@ void main() {
     expect(shadow.apply('token', placement: 2, phase: RegexPhase.display), 'token');
     expect(_object(spreset['ChatSquash'])['enabled'], isFalse);
     expect(spreset['MacroNest'], isFalse);
-    // Binding selection is a separate SPreset runtime test, not inferred here.
   });
 
   test('eight markers expand card, persona, history and supplied world-info fragments', () {
@@ -171,6 +169,5 @@ void main() {
     }
     expect(joined.indexOf('WORLD_BEFORE'), lessThan(joined.indexOf('CARD_OVERRIDE')));
     expect(joined.indexOf('WORLD_AFTER'), greaterThan(joined.indexOf('CARD_OVERRIDE')));
-    // World-book binding/activation and MVU scripts are outside this assembler fixture.
   });
 }

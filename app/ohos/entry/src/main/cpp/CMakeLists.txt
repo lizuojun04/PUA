@@ -39,10 +39,8 @@ add_library(dsh_host SHARED host_core.cpp napi_host.cpp workspace_grants.cpp)
 target_compile_features(dsh_host PRIVATE cxx_std_17)
 target_compile_options(dsh_host PRIVATE -fvisibility=hidden -fexceptions -frtti)
 target_link_libraries(dsh_host PRIVATE libace_napi.z.so libhilog_ndk.z.so Threads::Threads dsh_node)
-# The HAP loads from its own library directory; a build-tree RUNPATH would leak the host's paths.
 set_target_properties(dsh_host PROPERTIES SKIP_BUILD_RPATH ON)
 target_link_options(dsh_host PRIVATE -Wl,-z,defs -Wl,-z,nodelete)
-# No Node include path or rename -include is present in this Ark target.
 add_custom_command(TARGET dsh_host POST_BUILD
   COMMAND "${Python3_EXECUTABLE}" "${DSH_NAPI_VERIFY}" ${DSH_NAPI_INPUTS}
           --role ark --consumer "$<TARGET_FILE:dsh_host>"

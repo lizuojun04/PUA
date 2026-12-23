@@ -1,4 +1,3 @@
-// Real model selection and LLM dispatch; the native test host and provider stream are controlled.
 import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'

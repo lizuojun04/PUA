@@ -1,5 +1,3 @@
-// Mount the actual 0.3 provider plugin through Cordis and Loader. Tests may
-// replace transport boundaries; provider registration and config stay real.
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,4 +21,3 @@ export async function mountPiAi(ctx, providers = {}, id = 'llm-pi-ai') {
   await entry.fiber.await();
   return entry;
 }
-

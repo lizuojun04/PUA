@@ -1,7 +1,3 @@
-// An engine that takes no market installs (HarmonyOS's own) says so: nothing is
-// offered to fail, no relay command is shown, and a refusal that still gets
-// through never shows its raw diagnostic. On Android none of this changes.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/bots_state.dart';
@@ -24,7 +20,6 @@ import 'support/fake_plugin_host.dart';
 
 final _zh = lookupL10n(AppLocale.zhCN);
 
-/// What HarmonyOS's engine answers when asked.
 const _refuses = RuntimeCapabilities(plugins: RuntimePluginCapabilities(marketInstall: RuntimeSupport.unsupported));
 
 void main() {

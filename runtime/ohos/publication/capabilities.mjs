@@ -1,5 +1,3 @@
-// Read only the installed service. This does not probe a syscall, recover the
-// ledger, or authorize an operation. A route must apply its own existing guard.
 const publicationSymbol = Symbol.for('dsh.go.ohos.publication');
 const atomicStates = new Set(['untried', 'trying', 'available', 'unsupported', 'disabled-after-crash']);
 const validVersion = value => typeof value === 'string' && value.length > 0

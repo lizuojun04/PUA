@@ -1,6 +1,3 @@
-// The launch screen's fixed colours are the Android launch window's (res/values{,-night}/colors.xml):
-// a drift would show as a colour step at the hand-over.
-
 import 'dart:io';
 import 'dart:ui';
 

@@ -11,16 +11,13 @@ import io.github.ccch1mneyyy.dsh_app.pet.Side
 import io.github.ccch1mneyyy.dsh_app.pet.SafeArea
 
 class OverlayModelTest {
-    // The core's own formats (values-zh/i18n_strings.xml, values/i18n_strings.xml).
     private val zh = StatusLines("免确认 · %1\$s", "DSH 正在操作 · %1\$s")
     private val en = StatusLines("No approval needed · %1\$s", "DSH is acting · %1\$s")
 
-    // ---- 状态行：胶囊只说正在做的事 ------------------------------------------------------------------
 
     @Test fun theCapsuleShowsTheActionWithoutTheCoresPrefixes() {
         assertEquals(StatusLine("点「发送」", waived = false, acting = true), zh.parse("DSH 正在操作 · 点「发送」"))
         assertEquals(StatusLine("点「发送」", waived = true, acting = true), zh.parse("免确认 · DSH 正在操作 · 点「发送」"))
-        // Keys come through the same prefix (phone_status_press).
         assertEquals("按返回", zh.parse("DSH 正在操作 · 按返回").text)
         assertEquals(StatusLine("Tap “Send”", waived = true, acting = true), en.parse("No approval needed · DSH is acting · Tap “Send”"))
     }
@@ -40,19 +37,15 @@ class OverlayModelTest {
         assertEquals("A ", StatusLines.prefixOf("A %s"))
         assertNull(StatusLines.prefixOf("%1\$s · B"))
         assertNull(StatusLines.prefixOf("%1\$s"))
-        // A broken translation takes nothing off rather than the wrong thing.
         assertEquals("DSH 正在操作 · 点「发送」", StatusLines("x", "y").parse("DSH 正在操作 · 点「发送」").text)
     }
 
-    // ---- 最近几步 ------------------------------------------------------------------------------------
 
     @Test fun theCardListsTheActionsBeforeTheLineNewestFirst() {
         val h = StepHistory()
         val lines = listOf("DSH 正在看屏幕", "DSH 正在操作 · 点「搜索」", "DSH 正在看屏幕", "DSH 正在操作 · 输入「张三」", "DSH 正在看屏幕")
         lines.forEach { h.add(zh.parse(it)) }
-        // The header reads the screen: both actions are behind it.
         assertEquals(listOf("输入「张三」", "点「搜索」"), h.before(zh.parse("DSH 正在看屏幕"), 3))
-        // The header is the newest action: it isn't listed twice.
         val now = zh.parse("DSH 正在操作 · 点「张三」")
         h.add(now)
         assertEquals(listOf("输入「张三」", "点「搜索」"), h.before(now, 3))
@@ -70,26 +63,22 @@ class OverlayModelTest {
         assertEquals(emptyList<String>(), h.before(null, 3))
     }
 
-    // ---- 头部：暂停（按住停止）和回到 PUA，位置不变 -------------------------------------------------
 
     @Test fun pauseAndBackAreTheKeysAndNeverMove() {
         val running = CapsuleMetrics.slots(stopped = false)
         assertEquals(listOf(Slot.MARK, Slot.LINE, Slot.PAUSE, Slot.BACK), running)
-        // 回到 PUA at the right end, 暂停 (held a second: 停止) beside it, the same in the capsule and the card.
         assertEquals(Slot.BACK, running.last())
-        // Once stopped there is nothing left to pause or go back from here.
         assertEquals(listOf(Slot.MARK, Slot.LINE), CapsuleMetrics.slots(stopped = true))
     }
 
     @Test fun stepsAreCountedPastWhatIsKept() {
         val h = StepHistory()
         for (i in 1..5) h.add(StatusLine("点「$i」", acting = true, waived = false))
-        // Only the last few are kept for the card, but the island counts them all.
         assertEquals(5, h.count)
         h.add(StatusLine("点「5」", acting = true, waived = false))
-        assertEquals(5, h.count) // the same line again is the same step
+        assertEquals(5, h.count)
         h.add(StatusLine("正在看屏幕", acting = false, waived = false))
-        assertEquals(5, h.count) // looking isn't a step
+        assertEquals(5, h.count)
         h.clear()
         assertEquals(0, h.count)
     }
@@ -103,14 +92,11 @@ class OverlayModelTest {
         assertTrue(Elapsed.WIDEST.length >= Elapsed.format(59 * 60_000L + 59_000).length)
     }
 
-    // ---- 后台屏小窗 ---------------------------------------------------------------------------------
 
     @Test fun theScreenWindowFollowsTheBackgroundScreensShape() {
         assertEquals(240, ScreenWindow.viewHeight(120, 2f, 1000))
-        // Unknown or nonsense shapes fall back to a 9 : 20 phone.
         assertEquals((120 * 20f / 9f).roundToInt(), ScreenWindow.viewHeight(120, Float.NaN, 1000))
         assertEquals((120 * 20f / 9f).roundToInt(), ScreenWindow.viewHeight(120, 10f, 1000))
-        // Never taller than the room, never flatter than half its width.
         assertEquals(200, ScreenWindow.viewHeight(120, 2.2f, 200))
         assertEquals(60, ScreenWindow.viewHeight(120, 2.2f, 10))
         assertTrue(ScreenWindow.LARGE_DP > ScreenWindow.SMALL_DP)
@@ -122,10 +108,8 @@ class OverlayModelTest {
         assertEquals(1080 - 30 - 400, ScreenWindow.left(Side.RIGHT, a, 400, 30))
         val top = ScreenWindow.top(0.4f, a, 800, 30)
         assertEquals(0.4f, ScreenWindow.fractionFor(top, a, 800), 0.01f)
-        // Clamped clear of the bars.
         assertEquals(96 + 30, ScreenWindow.top(0f, a, 800, 30))
         assertEquals(2400 - 63 - 30 - 800, ScreenWindow.top(1f, a, 800, 30))
-        // Dropped: the nearer side, unless flung.
         assertEquals(Side.LEFT, ScreenWindow.sideFor(100, 400, 1080, 0f))
         assertEquals(Side.RIGHT, ScreenWindow.sideFor(600, 400, 1080, 0f))
         assertEquals(Side.RIGHT, ScreenWindow.sideFor(100, 400, 1080, 2000f))
@@ -135,12 +119,10 @@ class OverlayModelTest {
     @Test fun everyKeyIsABigEnoughTarget() {
         assertTrue(CapsuleMetrics.KEY_DP >= 48)
         assertTrue(CapsuleMetrics.HEIGHT_DP >= CapsuleMetrics.KEY_DP)
-        // The disc sits concentric with the capsule's round end.
         assertEquals(CapsuleMetrics.HEIGHT_DP - CapsuleMetrics.DISC_DP, CapsuleMetrics.KEY_DP - CapsuleMetrics.DISC_DP)
         assertTrue(CapsuleMetrics.KEY_GAP_DP > 0)
     }
 
-    // ---- 宽度：跟着这行字，长了立刻长，短了过一会儿再缩 ------------------------------------------------
 
     private val d = 2.625f
     private val screen = 1080
@@ -148,15 +130,12 @@ class OverlayModelTest {
     @Test fun widthsAreWholeStepsWithinTheRange() {
         val w = CapsuleMetrics.widthPx(CapsuleMetrics.contentDp(57f, lock = false, stopped = false) * d, screen, d)
         assertEquals(0, Math.round(w / d) % CapsuleMetrics.STEP_DP)
-        // A one-glyph-longer line keeps the same width.
         val w2 = CapsuleMetrics.widthPx(CapsuleMetrics.contentDp(58f, lock = false, stopped = false) * d, screen, d)
         assertEquals(w, w2)
-        // Never past the screen's sides less the gap, nor the cap.
         val huge = CapsuleMetrics.widthPx(10_000f, screen, d)
         assertEquals(screen - Math.round(2 * CapsuleMetrics.EDGE_DP * d), huge)
         val tablet = CapsuleMetrics.widthPx(10_000f, 2560, 2f)
         assertEquals(CapsuleMetrics.MAX_DP * 2, tablet)
-        // A stopped capsule (no keys) can be small, but not a sliver.
         assertEquals(Math.round(CapsuleMetrics.MIN_DP * d), CapsuleMetrics.widthPx(10f, screen, d))
     }
 
@@ -182,7 +161,6 @@ class OverlayModelTest {
         assertFalse(w.offer(500, 1_000))
         assertEquals(800, w.width)
         assertEquals(1_000 + CapsuleWidth.SHRINK_AFTER_MS, w.shrinkAt)
-        // The agent alternates lines: still the widest since they got narrower.
         assertFalse(w.offer(600, 1_500))
         assertFalse(w.offer(500, 2_000))
         assertTrue(w.offer(500, 1_000 + CapsuleWidth.SHRINK_AFTER_MS))
@@ -192,7 +170,6 @@ class OverlayModelTest {
     @Test fun theAlternatingLinesKeepItSteady() {
         val w = CapsuleWidth(slack = 60)
         w.offer(800, 0)
-        // 「正在看屏幕」, 「点「…」」, every second: a wide line back in time keeps the width.
         var t = 0L
         repeat(10) {
             t += 500
@@ -223,7 +200,6 @@ class OverlayModelTest {
         assertEquals(0, w.width)
     }
 
-    // ---- 按住小球停止 ---------------------------------------------------------------------------------
 
     private val arm = HoldToStop.ARM_MS
     private val full = HoldToStop.ARM_MS + HoldToStop.FILL_MS
@@ -256,12 +232,10 @@ class OverlayModelTest {
         val h = HoldToStop()
         h.down(0)
         h.tick(arm + 10)
-        // Neither a stop nor a tap.
         assertEquals(Release.CANCELLED, h.up(full - 100))
     }
 
     @Test fun aReleaseAfterTheSecondStillCounts() {
-        // The frame that would have fired never came (a busy main thread): the release stops it.
         val h = HoldToStop()
         h.down(0)
         assertEquals(Release.STOP, h.up(full + 5))
@@ -287,28 +261,22 @@ class OverlayModelTest {
         assertEquals(Release.NONE, h.up(10 * full))
     }
 
-    // ---- 卡片列几步 -----------------------------------------------------------------------------------
 
     @Test fun aShortScreenListsOneStepATallOneFive() {
         assertEquals(1, CapsuleMetrics.steps(411f))
         assertEquals(3, CapsuleMetrics.steps(640f))
         assertEquals(5, CapsuleMetrics.steps(914f))
-        // Five kept, plus the one the header may be showing.
         val h = StepHistory()
         for (i in 1..9) h.add(zh.parse("DSH 正在操作 · 点「$i」"))
         assertEquals(listOf("点「8」", "点「7」", "点「6」", "点「5」", "点「4」"), h.before(zh.parse("DSH 正在操作 · 点「9」"), 5))
     }
 
-    // ---- 确认卡 / 交还卡的窗口宽度 ---------------------------------------------------------------------
 
     @Test fun theCardsFitTheScreenAndStopAtTheCap() {
         val density = 2.525f
-        // 472 dp would be 1192 px here: the 1080 px display decides (the cold-start bug took 1192).
         assertEquals(1050, CardMetrics.windowWidthPx(1080, density, CardMetrics.CONFIRM_DP))
-        // A wide screen leaves the cap in charge; the handoff card at the top has its own.
         assertEquals(1192, CardMetrics.windowWidthPx(2207, density, CardMetrics.CONFIRM_DP))
         assertEquals(1242, CardMetrics.windowWidthPx(2207, density, CardMetrics.HANDOFF_DP))
-        // A tablet at 2x density: still the cap.
         assertEquals(944, CardMetrics.windowWidthPx(2560, 2f, CardMetrics.CONFIRM_DP))
     }
 }

@@ -18,8 +18,6 @@ class _SlashInvocation {
   Object? argument(String name) => language.argument(name);
 }
 
-/// The concrete record, rather than its reusable string id, owns cancellation,
-/// child generations and all facts admitted before its first terminal result.
 class _SlashExecutionOwner {
   _SlashExecutionOwner(this.coordinator, this.context, this.id);
   final _ScriptCoordinator coordinator;
@@ -125,8 +123,6 @@ class _SlashExecutionOwner {
     }
   }
 
-  /// Accepted real I/O drains before cancellation is reported, so its actual
-  /// adoption callback can enter the ledger. This never waits for arbitrary App work.
   Future<T> storage<T>(Future<T> future) async {
     record.waiting(TavernSlashWaitKind.storage);
     try {

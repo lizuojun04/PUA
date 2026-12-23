@@ -39,7 +39,6 @@ internal data class PhoneSkillSaved(
     val script: Map<String, Any?>? = null,
 ) {
     val body get() = document.render(status.state, source, from)
-    // An outcome may promote a skill while another turn is using the same approved instructions.
     val readFingerprint get() = skillContentFingerprint(document.render("trial", "learned", null), script)
     fun targetSnapshot(): PhoneSkillBase {
         val rendered = body
@@ -85,7 +84,6 @@ internal data class PhoneSkillPending(
         "original" to original, "baseFingerprint" to baseFingerprint, "script" to script)
 }
 
-/** Keep old document-only identities while binding scripted uses and updates to both artifacts. */
 internal fun skillContentFingerprint(body: String, script: Map<String, Any?>?): String =
     skillFingerprint(if (script == null) body else Json.write(listOf(body, script)))
 
@@ -97,7 +95,6 @@ internal data class PhoneSkillListing(val skills: List<PhoneSkillSaved>, val dra
 
 internal data class PhoneSkillResult(val skill: PhoneSkillSaved, val change: String?)
 
-/** Line LCS with linear auxiliary space. Changes on either side of unchanged lines stay separate. */
 internal fun skillLineDiff(original: String, updated: String): List<Map<String, String>> {
     val old = original.trimEnd('\n').lines()
     val new = updated.trimEnd('\n').lines()

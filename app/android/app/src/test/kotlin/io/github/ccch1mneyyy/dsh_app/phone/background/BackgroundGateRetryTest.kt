@@ -10,7 +10,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
-/** The gate now waits for a receiver instead of replaying taps on an empty display (#362). */
 class BackgroundGateRetryTest {
     private val point = InputProbe.Target(11, 180, 400)
     private fun ready() = InputProbe(11).also { it.ready(point) }
@@ -45,7 +44,7 @@ class BackgroundGateRetryTest {
             assertEquals(1L, sent.count)
             probe.ready(point)
             assertTrue(sent.await(1, TimeUnit.SECONDS))
-            assertFalse(task.isDone) // Injection alone cannot complete the probe.
+            assertFalse(task.isDone)
             gesture(probe, point, 100L)
             task.get(1, TimeUnit.SECONDS)
         } finally {

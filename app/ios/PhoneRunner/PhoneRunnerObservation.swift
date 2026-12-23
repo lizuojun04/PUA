@@ -4,8 +4,6 @@ import CryptoKit
 import Darwin
 import UIKit
 
-/// One bounded HTTP request, shared with source-level unit fixtures. No
-/// streaming, chunking or pipelining is added by the observation protocol.
 enum PhoneRunnerHTTPEnvelope {
   static let bodyLimit = 192 * 1024
   static let headerLimit = 8192
@@ -16,7 +14,6 @@ enum PhoneRunnerHTTPEnvelope {
     let body: Data
   }
 
-  /// Nil for an incomplete or rejected request. In either case no tool runs.
   static func parse(_ data: Data) -> Request? {
     guard data.count <= bodyLimit + headerLimit,
       let end = data.range(of: Data("\r\n\r\n".utf8)),
@@ -36,8 +33,6 @@ enum PhoneRunnerHTTPEnvelope {
   }
 }
 
-/// Sleep-inclusive monotonic time, available since iOS 10. No wall-clock
-/// fallback: an unavailable or reversed clock refuses admission.
 enum PhoneRunnerObservationClock {
   private static let secondsPerTick: Double? = {
     var info = mach_timebase_info_data_t(numer: 0, denom: 0)
@@ -71,8 +66,6 @@ enum PhoneRunnerObservationError: Error, Equatable {
   }
 }
 
-/// Match the receiving bridge before performing another collect scroll. These
-/// limits apply to the whole result, including warning and JSON escaping.
 enum PhoneRunnerOutputBudget {
   static let textBytes = 512 * 1024
   static let jpegBytes = 880 * 1024
@@ -90,7 +83,6 @@ enum PhoneRunnerOutputBudget {
         throw PhoneRunnerObservationError.output
       }
     }
-    // NaN, infinity or a non-JSON value raises an Objective-C exception that `try?` can't catch.
     guard JSONSerialization.isValidJSONObject(result),
       let data = try? JSONSerialization.data(withJSONObject: result), data.count <= jsonBytes else {
       throw PhoneRunnerObservationError.output
@@ -98,8 +90,6 @@ enum PhoneRunnerOutputBudget {
   }
 }
 
-/// Network callbacks and the main-thread tool runner share only this flag.
-/// It can stop subsequent primitives, not revoke an already-entered XCTest call.
 final class PhoneRunnerCallCancellation: @unchecked Sendable {
   private let lock = NSLock()
   private var cancelled = false
@@ -111,8 +101,6 @@ final class PhoneRunnerCallCancellation: @unchecked Sendable {
   }
 }
 
-/// These values come from the authenticated RPC envelope, never model params.
-/// Convert the remaining wall deadline once; wall-clock changes cannot extend it.
 struct PhoneRunnerCallContext: Sendable {
   let controllerBundleID: String?
   let deniedBundleIDs: Set<String>
@@ -164,8 +152,6 @@ struct PhoneRunnerCallContext: Sendable {
   }
 }
 
-/// The runner repeats the immutable plan's whole-string refusal at its input
-/// boundary. No prefix is ever typed before discovering an unsupported scalar.
 enum PhoneRunnerTextRules {
   static func permits(_ text: String) -> Bool {
     guard !text.isEmpty, text.utf8.count <= 4096,
@@ -180,7 +166,6 @@ enum PhoneRunnerTextRules {
     return !((3...8).contains(numeric.count) && numeric.allSatisfy { CharacterSet.decimalDigits.contains($0) })
   }
 
-  /// Conservative hints only. No match is not a claim that a field is safe.
   static func hasSensitiveHint(_ text: String) -> Bool {
     let lower = text.lowercased()
     let words = ["密码", "口令", "验证码", "动态码", "安全码", "校验码", "一次性", "支付", "付款", "银行卡", "卡号",
@@ -192,8 +177,6 @@ enum PhoneRunnerTextRules {
   }
 }
 
-/// Latest observation only, kept in memory. Main thread only in PhoneTools.
-/// Pixel equality is a conservative change detector, not proof of a frozen UI.
 final class PhoneRunnerObservation {
   struct Frame: Equatable {
     let appBundleID: String
@@ -204,10 +187,8 @@ final class PhoneRunnerObservation {
     let scale: Double
     let pointSize: CGSize
     let digest: Data
-    /// Per-pixel luminance, kept to tell a real change from a fading scroll indicator (see [matches]).
     let luma: [UInt8]
 
-    /// Below this many pixels (test images) only identical pixels match.
     static let tolerantPixels = 100_000
 
     init(appBundleID: String, orientation: Int, image: UIImage) throws {
@@ -253,8 +234,6 @@ final class PhoneRunnerObservation {
       }
     }
 
-    /// How two same-sized frames differ: pixels changed by more than a faint shade, the largest
-    /// change, and the box around them (in pixels). For diagnostics.
     func difference(_ other: Frame) -> String {
       guard pixelWidth == other.pixelWidth, pixelHeight == other.pixelHeight,
         luma.count == other.luma.count, !luma.isEmpty else {
@@ -274,10 +253,6 @@ final class PhoneRunnerObservation {
       return "\(changed)/\(luma.count) pixels, largest \(largest), box \(box), size \(pixelWidth)x\(pixelHeight)"
     }
 
-    /// The same screen to act on: the same app, direction and geometry, and either identical
-    /// pixels or, on a screen-sized image, at most 1% of pixels changed by more than a faint
-    /// shade. That lets a scroll indicator fade, the clock tick or a caret blink; a dialog, a
-    /// banner, the keyboard or anything that moves the layout changes far more.
     func matches(_ other: Frame) -> Bool {
       guard appBundleID == other.appBundleID, orientation == other.orientation,
         pixelWidth == other.pixelWidth, pixelHeight == other.pixelHeight,
@@ -314,10 +289,6 @@ final class PhoneRunnerObservation {
   private let now: () -> TimeInterval?
   private(set) var latest: Record?
 
-  /// XCUIDevice reports the device's physical orientation: face up or down for a phone lying
-  /// flat, and unknown on the simulator. The interface keeps its last orientation then, so those
-  /// readings fall back to the screenshot's shape (portrait 1, landscape 3). A rotation between
-  /// observation and action still changes the shape or the reading and is refused.
   static func interfaceOrientation(device: Int, pixelWidth: Int, pixelHeight: Int) -> Int {
     (1...4).contains(device) ? device : (pixelHeight >= pixelWidth ? 1 : 3)
   }
@@ -337,8 +308,6 @@ final class PhoneRunnerObservation {
       hasRoutingPolicy: context.hasRoutingPolicy, capturedAt: capturedAt)
   }
 
-  /// consume=true retires the matching observation BEFORE any fallible checks;
-  /// failure never puts it back. A stale token cannot consume a newer screen.
   @discardableResult
   func validate(screen: String, fresh: Frame, context: PhoneRunnerCallContext, consume: Bool) throws -> Record {
     guard let record = latest, record.screen == screen else { throw PhoneRunnerObservationError.stale }
@@ -354,7 +323,6 @@ final class PhoneRunnerObservation {
       throw PhoneRunnerObservationError.orientation
     }
     guard record.frame.matches(fresh) else {
-      // Numbers only, for working out what moves on a real screen; never pixels or text.
       print("[phone-runner] frame changed: \(record.frame.difference(fresh))")
       throw PhoneRunnerObservationError.changed
     }

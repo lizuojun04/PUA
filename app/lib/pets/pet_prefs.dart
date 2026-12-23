@@ -1,8 +1,3 @@
-// 宠物设置 (docs/design/pets.md §2.1, §7), kept in SharedPreferences like the
-// other appearance settings: which pet (or none), its size, quiet mode, where
-// it stands, and 「藏起来 1 小时」. The overlay keeps its own switches natively.
-
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,10 +6,8 @@ import '../performance/performance_state.dart';
 import 'pet_library.dart';
 import 'pet_state.dart';
 
-/// The pets that ship with the app, in picker order.
 const builtInPets = ['deepy-whale', 'whale-girl', 'pink-fish'];
 
-/// The default pet.
 const defaultPetId = 'deepy-whale';
 
 @immutable
@@ -31,32 +24,22 @@ class PetPrefs {
     this.loaded = false,
   });
 
-  /// Where a new pet stands: a quarter along its perch, clear of the
-  /// jump-to-bottom key on the right.
   static const defaultPosition = 0.25;
 
-  /// The chosen pet, or [noPetId] (「不显示」).
   final String packId;
   final bool packExplicit;
   final PetSize size;
 
-  /// 自定义's body height, dp, within [PetSize.customMin]–[PetSize.customMax].
-  /// Kept while a preset is chosen, so going back to 自定义 finds it again.
   final double customHeight;
 
-  /// The body height to draw at, dp.
   double get bodyHeight => size == PetSize.custom ? customHeight : size.bodyHeight;
 
-  /// 「安静模式」: moves only, no bubbles.
   final bool quiet;
 
-  /// Where its foot stands along its perch, as a share of the perch's width.
   final double position;
 
-  /// 「藏起来 1 小时」 until then.
   final DateTime? hiddenUntil;
 
-  /// 「闲着时变淡」: out of the app, the pet fades back when nothing goes on.
   final bool fade;
   final bool loaded;
 
@@ -127,7 +110,6 @@ class PetPrefsController extends Notifier<PetPrefs> {
     return const PetPrefs(packExplicit: false);
   }
 
-  // Some preference stores return whole numbers as int, even for double settings.
   static double? _readDouble(SharedPreferences prefs, String key) => switch (prefs.get(key)) {
     num value => value.toDouble(),
     _ => null,
@@ -140,8 +122,6 @@ class PetPrefsController extends Notifier<PetPrefs> {
       await performanceReady(ref);
       if (!ref.mounted) return;
       final pack = prefs.getString(keys.pack);
-      // A brought pet stays chosen; removing it here picks the default
-      // (UserPetsController.remove).
       final explicit = pack == noPetId || builtInPets.contains(pack) || (pack != null && isUserPet(pack));
       final hidden = prefs.getInt(keys.hidden);
       state = PetPrefs(
@@ -160,12 +140,10 @@ class PetPrefsController extends Notifier<PetPrefs> {
         loaded: true,
       );
     } catch (_) {
-      // No preferences backend (tests): defaults.
       if (ref.mounted) state = state.copyWith(loaded: true);
     }
   }
 
-  /// Applies once the stored values are in, so a late load can't undo a change.
   Future<void> _save(PetPrefs Function(PetPrefs) apply, Future<void> Function(SharedPreferences) write) async {
     await _loaded;
     if (!ref.mounted) return;
@@ -173,25 +151,18 @@ class PetPrefsController extends Notifier<PetPrefs> {
     try {
       await write(await SharedPreferences.getInstance());
     } catch (_) {
-      // Kept for this run only.
     }
   }
 
-  /// A pet, or [noPetId]. Choosing one also brings a hidden pet back.
   Future<void> setPack(String id) =>
       _save((s) => s.copyWith(packId: id, packExplicit: true, clearHidden: true), (p) async {
         await p.setString(keys.pack, id);
         await p.remove(keys.hidden);
       });
 
-  /// The pet changed for the person, not by them (theirs is being removed):
-  /// unlike [setPack], 「藏起来 1 小时」 stays as it was.
   Future<void> replacePack(String id) =>
       _save((s) => s.copyWith(packId: id, packExplicit: true), (p) => p.setString(keys.pack, id));
 
-  /// First run's 「桌宠与悬浮窗」 was picked: the default pet, unless a pet
-  /// (or 「不显示」) was chosen already. Without it a light phone, whose
-  /// default is no pet, would turn on 「App 外显示」 with nothing to show.
   Future<void> adoptDefault() async {
     await _loaded;
     if (!ref.mounted || state.packExplicit) return;
@@ -200,7 +171,6 @@ class PetPrefsController extends Notifier<PetPrefs> {
 
   Future<void> setSize(PetSize v) => _save((s) => s.copyWith(size: v), (p) => p.setString(keys.size, v.name));
 
-  /// 自定义's height, dp; clamped to its range.
   Future<void> setCustomHeight(double dp) {
     final h = _customHeight(dp);
     return _save((s) => s.copyWith(customHeight: h), (p) => p.setDouble(keys.customHeight, h));
@@ -215,7 +185,6 @@ class PetPrefsController extends Notifier<PetPrefs> {
     return _save((s) => s.copyWith(position: x), (p) => p.setDouble(keys.position, x));
   }
 
-  /// 「藏起来 1 小时」.
   Future<void> hideUntil(DateTime until) =>
       _save((s) => s.copyWith(hiddenUntil: until), (p) => p.setInt(keys.hidden, until.millisecondsSinceEpoch));
 

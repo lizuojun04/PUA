@@ -1,8 +1,3 @@
-// The drawer's chrome while choosing conversations: a
-// header (全选 · 已选 N 个 · 完成) in place of the brand row, and an action bar
-// (移到文件夹 · 置顶 · 归档 · 删除) in place of the identity bar, at the same heights
-// so nothing below or above moves.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,20 +10,14 @@ import '../../common/pressable.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-/// Replaces the brand row: 全选 on the 20 line, the count centred on the
-/// drawer, 完成 where 新对话 was (same 36 pill, same 10 edge: the drawer's
-/// one primary element stays in its place).
 class DrawerSelectionHeader extends ConsumerWidget {
   const DrawerSelectionHeader({super.key, this.now});
 
-  /// Clock override for the list's day groups (tests).
   final DateTime? now;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // What 全选 picks: the conversations on screen.
     final selectable = drawerSelectableIds(watchDrawerBlocks(ref, now: now) ?? const []);
-    // Ticking a row rebuilds only the bar, not the sorted, grouped list above.
     return Consumer(builder: (context, ref, _) => _bar(context, ref, selectable));
   }
 
@@ -40,7 +29,6 @@ class DrawerSelectionHeader extends ConsumerWidget {
     final all = selectable.isNotEmpty && selectable.every(selected.contains);
     final count = selected.length;
     return Padding(
-      // Same box as the brand row: 14 above, 10 below, a 36 line.
       padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
       child: SizedBox(
         height: 36,
@@ -75,7 +63,6 @@ class DrawerSelectionHeader extends ConsumerWidget {
   }
 }
 
-/// A text key whose label sits on the 20 line (10 of ink on either side).
 class _TextKey extends StatelessWidget {
   const _TextKey({required this.label, required this.onTap});
 
@@ -113,7 +100,6 @@ class _TextKey extends StatelessWidget {
   }
 }
 
-/// 「完成」: the 36 primary pill in 新对话's place, even padding on both sides.
 class DoneButton extends StatelessWidget {
   const DoneButton({super.key, required this.onTap});
 
@@ -153,8 +139,6 @@ class DoneButton extends StatelessWidget {
   }
 }
 
-/// Replaces the identity bar: four equal keys, icon over label. Off until
-/// something is chosen.
 class SelectionActionBar extends ConsumerWidget {
   const SelectionActionBar({
     super.key,
@@ -169,8 +153,6 @@ class SelectionActionBar extends ConsumerWidget {
   final VoidCallback onArchive;
   final VoidCallback onDelete;
 
-  /// Least key height; the drawer lays the bar over the identity bar, so the
-  /// keys fill that height.
   static const keyHeight = 48.0;
 
   @override

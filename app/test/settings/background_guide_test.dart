@@ -65,7 +65,6 @@ const _makers = [
 ];
 
 void main() {
-  // vivo: its own switch on top.
   goldenBoth(
     'background_guide_vivo',
     () => const BackgroundGuidePage(),
@@ -142,7 +141,6 @@ void main() {
     await tester.tap(find.text('系统电池优化'));
     await tester.pumpAndSettle();
     expect(bridge.requests, 1);
-    // Back from the system dialog.
     bridge.exempt = true;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -178,7 +176,6 @@ void main() {
           brightness: Brightness.light,
           overrides: [
             operatingSystemProvider.overrideWithValue(os),
-            // A phone that would say "not exempt", and a maker to name: none of it shows.
             runtimeBridgeProvider.overrideWithValue(_VendorBridge('huawei')),
             notifyChannelProvider.overrideWithValue(notify),
             localRuntimeProvider.overrideWith(
@@ -226,7 +223,6 @@ void main() {
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
-      // A running turn may carry on under the system's short grant first.
       expect(zh.harmonyBackgroundLocal, contains('短暂运行后'));
       expect(zh.harmonyPausedInBackground, contains('可能'));
       for (final text in [

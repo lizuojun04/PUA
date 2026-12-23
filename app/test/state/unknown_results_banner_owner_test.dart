@@ -38,7 +38,6 @@ class _Chat extends ChatController {
 void main() {
   for (final mode in ['stable', 'dialog-switch', 'refresh-switch', 'refresh-away-back', 'boot', 'calls', 'removed']) {
     testWidgets('unknown acknowledgement owner: $mode', (tester) async {
-      // Real HttpClient is needed: the Flutter test default intentionally returns 400.
       HttpOverrides.global = null;
       final requests = <String>[];
       final entered = Completer<void>();

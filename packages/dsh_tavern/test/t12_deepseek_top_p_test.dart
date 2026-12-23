@@ -10,8 +10,6 @@ import 'support/t24_engine_harness.dart' show t24Card, t24Preset;
 const _key = 'deepseek-top-p-fixture-key';
 final _url = Uri.parse('https://deepseek-top-p.invalid/beta/chat/completions');
 
-// Only the HTTP peer is synthetic. Preset import/binding, SQLite, Tavern.send,
-// request assembly and the production model client's JSON encoding are real.
 void main() {
   test('public imported DeepSeek top_p keeps NaN fallback in final wire through reopen', () async {
     final root = await Directory.systemTemp.createTemp('dsh-t12-deepseek-top-p-');
@@ -108,7 +106,6 @@ void main() {
     expect((peers.single.sends, peers.single.closed), (1, true));
     expect(requests, hasLength(1));
     expect((requests.single.method, requests.single.url), ('POST', _url));
-    // Independent deep copy: later requests cannot alter the ordinary oracle.
     final ordinaryBody = _copy(requests.single.body);
     expect(ordinaryBody['top_p'], 0.5);
     expect(ordinaryBody['stream'], isFalse);
@@ -132,8 +129,6 @@ void main() {
     stdout.writeln('DEEPSEEK_TOP_P_READY');
 
     final target = await facade.send(targetChat, 'Q').toList();
-    // First target assertion compares all final request bodies. The old
-    // product sends null, whereas fixed ST sends the literal epsilon below.
     expect(requests.map((request) => request.body).toList(), [
       ordinaryBody,
       {...ordinaryBody, 'top_p': 2.220446049250313e-16},

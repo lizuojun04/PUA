@@ -1,11 +1,3 @@
-// pua-example-toolbox: the newer native places, each in a few lines.
-//
-//   composer.tools    选模板 opens a panel as a sheet (no host code); 数字数 reads the draft
-//   session.actions   标记这段对话 acts on the whole chat, from the side panel's Info
-//   turn.note         a few characters at the end of each turn's footnote
-//   placement plugin  状态 shows on the plugin's own detail page
-//
-// `caps.surfaces` keeps it honest on an older app, which has none of these.
 export const name = 'pua-example-toolbox'
 
 const TEMPLATES = [
@@ -25,8 +17,6 @@ export function apply(ctx) {
       return { toast: '已标记' }
     })
 
-    // The demo says which turn it is, for the first 20. A real plugin pushes what it measured: cost,
-    // cache hits. Older bridges have no turnNote, and the panels below must still register there.
     if (typeof ctx.dshGo.turnNote === 'function') {
       ctx.dshGo.turnNote('turn', (scope, emit) => {
         emit(Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, { text: `第 ${i + 1} 轮` }])))

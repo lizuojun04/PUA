@@ -1,5 +1,3 @@
-// Actual Cordis provider/dependent teardown and LocalJobRegistry producer lifetime.
-// Other core services are explicit idle interfaces; no AgentLoop/device execution is claimed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';

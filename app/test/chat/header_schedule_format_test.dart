@@ -1,12 +1,7 @@
-// Wording of the header clock and its sheet: run times on the phone's clock,
-// distances in the official rounding, when each next reads differently, the
-// next runs a rule gives, and the rule line with a foreign zone.
-
 import 'package:dsh_app/ui/chat/header_schedule_format.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// A Saturday afternoon, on this machine's clock.
 final _now = DateTime(2026, 10, 24, 15, 20);
 
 ScheduleTask _task(
@@ -69,7 +64,6 @@ void main() {
       const Duration(hours: 1): '1 小时后',
       const Duration(minutes: 59): '59 分钟后',
       const Duration(hours: 23, minutes: 30): '24 小时后',
-      // From a day on: calendar days, agreeing with 「明天 / 周二」.
       const Duration(days: 1, seconds: 1): '1 天后',
       const Duration(hours: 30): '1 天后',
       const Duration(days: 2, hours: 17, minutes: 40): '3 天后',
@@ -200,7 +194,6 @@ void main() {
     test('names a zone only when its clock differs from the phone', () {
       final shanghai = _task('daily', time: '21:30', zone: 'Asia/Shanghai');
       expect(scheduleRuleLine(shanghai, deviceZone: 'Asia/Shanghai'), '每天 21:30');
-      // Same offset, another name: the same clock.
       expect(scheduleRuleLine(shanghai, deviceZone: 'Asia/Hong_Kong', at: _now), '每天 21:30');
       final tokyo = _task('daily', time: '09:00', zone: 'Asia/Tokyo');
       expect(scheduleRuleLine(tokyo, deviceZone: 'Asia/Shanghai', at: _now), '每天 09:00（东京 · UTC+09:00）');

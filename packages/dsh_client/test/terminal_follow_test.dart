@@ -1,7 +1,3 @@
-// The follow route for carriers without uplink items (ds-harness-remote):
-// `terminal/follow` bound to an attachment id plus unary `terminal/write` /
-// `terminal/resize`, which the Host plugin joins into the official attach.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -25,14 +21,11 @@ Map<String, Object?> infoJson({String? controllerId, String state = 'running'}) 
   'controllerId': ?controllerId,
 };
 
-/// The Host's follow frames: the plugin forwards the official attach frames
-/// and stamps `info.controllerId` on the attachment holding input.
 Map<String, Object?> snapshotJson({String? controllerId}) => {
   'type': 'snapshot',
   'sequence': 1,
   'screen': r'$ ',
   'info': infoJson(controllerId: controllerId),
-  // The official attach value for the Host's own attachment, not ours.
   'writable': true,
   'inputWindow': {'maxBytes': 262144, 'frameOverheadBytes': 74},
 };
@@ -76,8 +69,6 @@ void main() {
     return client;
   }
 
-  /// Attaches and plays the snapshot; [controlled] says whether the Host gave
-  /// this attachment input control.
   Future<(TerminalAttachment, List<TerminalFrame>, List<Object>)> attach(
     DshClient client, {
     bool controlled = true,
@@ -272,8 +263,6 @@ void main() {
   });
 }
 
-/// The local carrier as the ds-harness-remote tunnel looks: no uplink items,
-/// a fixed allow-list.
 class _Tunnel extends DshCarrier {
   _Tunnel(this.inner, this.refused, this.capabilities);
 

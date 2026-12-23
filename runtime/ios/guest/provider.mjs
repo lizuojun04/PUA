@@ -13,8 +13,6 @@ export class GuestProvider {
   #readMetadata;
   #temporaryRoot;
 
-  // channel is a trusted main-process native transport, never a model/config
-  // supplied object. Merely creating this provider does not boot the guest.
   constructor({ channel, readMetadata, cleanupDeadline, temporaryRoot, forbiddenRoots = [] } = {}) {
     if (readMetadata !== undefined && typeof readMetadata !== 'function') throw new TypeError('Invalid trusted guest metadata reader');
     this.#readMetadata = readMetadata;
@@ -49,12 +47,9 @@ export class GuestProvider {
       || [...argv].some(value => typeof value !== 'string' || value.includes('\0'))) {
       return fail('ERR_IOS_GUEST_ROUTE: Linux shell 路由仅接受有效的 bash/sh 参数数组。', 2);
     }
-    // Only the policy consumed from a one-use approved confinement ticket may
-    // authorize native work. No direct spawn receives an inferred wider mode.
     if (!policy || !['read-only', 'workspace-write', 'danger-full-access'].includes(policy.mode)) {
       return fail('EACCES: IOS_GUEST_POLICY_REQUIRED: Linux 执行需要现有沙箱审批产生的受限票据。', 126);
     }
-    // Full access cannot widen the native guest's workspace/temp mounts.
     const mode = policy.mode === 'read-only' ? 'read-only' : 'workspace-write';
     const paths = new GuestPaths({ workspaceRoot: policy.workspaceRoot, temporaryRoot: this.#temporaryRoot, forbiddenRoots: this.#forbiddenRoots });
     const guestCwd = paths.toGuest(cwd);

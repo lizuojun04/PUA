@@ -1,8 +1,3 @@
-// Golden screenshots of the notification UI, light and dark: the in-app
-// banner (every kind, and in place over a page) and 设置 → 通知.
-//
-//   flutter test --update-goldens test/notify/notify_golden_test.dart
-
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/notify_state.dart';
 import 'package:dsh_app/ui/common/app_sheet.dart';
@@ -102,7 +97,6 @@ List<Override> _settings({NotifySystemStatus system = const NotifySystemStatus()
   notifyPrefsProvider.overrideWith(() => _FixedPrefs(prefs ?? const NotifyPrefs(loaded: true))),
 ];
 
-/// Every kind of banner on a busy backdrop (so the glass has something to blur).
 class _Gallery extends StatelessWidget {
   const _Gallery();
 
@@ -112,7 +106,6 @@ class _Gallery extends StatelessWidget {
     return AppBackdrop(
       child: Stack(
         children: [
-          // Lines behind the glass.
           Positioned.fill(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 80, 24, 0),
@@ -148,7 +141,6 @@ class _Gallery extends StatelessWidget {
   }
 }
 
-/// 设置 → 对话 → 通知 in its three states, each in its own scope.
 class _TileGallery extends StatelessWidget {
   const _TileGallery();
 
@@ -178,7 +170,6 @@ void main() {
 
   _golden('notify_tile', () => const _TileGallery());
 
-  // The real slot: under the status bar, over whatever page is open.
   _golden(
     'notify_banner_over_page',
     () => const Stack(children: [NotificationSettingsPage(), AlertBannerLayer()]),

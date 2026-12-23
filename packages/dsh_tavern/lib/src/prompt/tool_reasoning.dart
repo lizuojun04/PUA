@@ -1,6 +1,3 @@
-// Pure projection from SillyTavern 1.19.0 public/scripts/openai.js
-// (AGPL-3.0), commit 7e8663cd9c184a550b37238218bdd32c6efc68e9.
-// This internal module is not yet connected to engine history or transport.
 import '../js_string.dart';
 import 'preset.dart';
 
@@ -13,10 +10,6 @@ enum ToolReasoningMode {
   final String value;
 }
 
-/// The preset and actual connection captured by a caller. Tool support is a
-/// separate factual gate; this function neither queries a catalog nor grants
-/// permission to execute a tool. Missing show_thoughts is falsey here, as in
-/// the source function; normal callers will supply resolved preset settings.
 ToolReasoningMode effectiveToolReasoningMode(Map<String, Object?> settings, {required String source}) {
   if (!const {'openrouter', 'custom'}.contains(source) || !presetTruthy(settings['show_thoughts'])) {
     return ToolReasoningMode.disabled;
@@ -29,13 +22,6 @@ ToolReasoningMode effectiveToolReasoningMode(Map<String, Object?> settings, {req
   };
 }
 
-/// One prepared, chronological history candidate, before token admission.
-///
-/// These are JSON-owned rows with object-shaped ToolInvocation records. This
-/// is not a raw chat importer or a validator for arbitrary script objects.
-/// Content/reasoning retain their original JSON types: a non-string content
-/// can stop active_chain even when it would later serialize as text. Unknown
-/// fields and the absence of invocations versus an empty array are retained.
 final class ToolReasoningHistoryRow {
   ToolReasoningHistoryRow.fromJson(Map<String, Object?> value) : _data = _freeze(value) as Map<String, Object?>;
 
@@ -53,10 +39,6 @@ final class ToolReasoningHistoryRow {
   Map<String, Object?> toJson() => _copy(_data) as Map<String, Object?>;
 }
 
-/// Source/model and group checks from setOpenAIMessages. The caller supplies
-/// an already prepared row whose reasoning/signature/invocations came from
-/// the corresponding chat extra fields; name/media conversion happens outside
-/// this function. Unrelated row and invocation fields are preserved.
 ToolReasoningHistoryRow projectToolReasoningProvenance(
   ToolReasoningHistoryRow row, {
   required String source,
@@ -76,8 +58,6 @@ ToolReasoningHistoryRow projectToolReasoningProvenance(
   if (invocations != null) {
     if (!sameModel) {
       for (final invocation in invocations) {
-        // The source only removes this pair when at least one value is
-        // truthy. Preserve a pair of falsey metadata fields verbatim.
         if (presetTruthy(invocation['signature']) || presetTruthy(invocation['reasoning'])) {
           invocation
             ..remove('signature')
@@ -90,9 +70,6 @@ ToolReasoningHistoryRow projectToolReasoningProvenance(
   return ToolReasoningHistoryRow.fromJson(result);
 }
 
-/// Detached invocation clones and the message-level plaintext selected by
-/// Message.setToolCalls. Tool parameters, signatures and action identity are
-/// not converted here. This result carries no token/admission claim.
 final class ToolReasoningProjection {
   ToolReasoningProjection._(List<Map<String, Object?>> invocations, this.reasoning)
     : _invocations = _freeze(invocations) as List<Object?>;
@@ -102,9 +79,6 @@ final class ToolReasoningProjection {
   List<Map<String, Object?>> get invocations => [for (final item in _invocations) _copy(item) as Map<String, Object?>];
 }
 
-/// Select over the complete candidate sequence, including older candidates
-/// which may subsequently fail admission. Ordinary rows and unsupported tools
-/// produce null; an empty invocation array produces an empty projection.
 ToolReasoningProjection? projectToolReasoning(
   List<ToolReasoningHistoryRow> history,
   int index, {
@@ -116,8 +90,6 @@ ToolReasoningProjection? projectToolReasoning(
   final invocations = row.invocations;
   if (invocations == null) return null;
 
-  // populateChatHistory uses messages.indexOf(chatPrompt), which retains the
-  // first identity if an in-memory caller repeats the same candidate object.
   final promptIndex = history.indexOf(row);
   final lastUser = history.lastIndexWhere((candidate) => candidate.role == 'user');
   final eligible = mode != ToolReasoningMode.disabled && promptIndex > lastUser;

@@ -1,16 +1,3 @@
-// v1.2 capabilities of native plugins (docs/design/native-plugins-protocol.md
-// §11): a finite audio clip from the Host, speech activity detected in the app,
-// a small caption channel and one floating caption line.
-//
-// One owner at a time, app-wide: the tap that started it (plugin, instance,
-// bridge lease, session, stream connection). Every async completion checks
-// it is still the owner it started for. Nothing here exists while no plugin
-// declares a capability: no platform call, no event channel, no timer.
-//
-// Speech: the native side detects it, stops the owner's playback itself and
-// only then reports `voice.speechStart` (with `localStopped`); this side
-// tells the plugin afterwards. The network is never on the stopping path.
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -30,19 +17,15 @@ import 'native_platform.dart';
 import 'native_file_platform.dart';
 import 'native_state.dart';
 
-/// An `audio` / `voice` / `overlay` effect from an invoke answer, with the
-/// lease the bridge added.
 @immutable
 class NativeCapabilityEffect {
   const NativeCapabilityEffect(this.type, this.op, this.instance, this.lease, {this.resource, this.key});
 
-  /// `audio`, `voice`, `overlay`.
   final String type;
   final String op;
   final String instance;
   final String lease;
 
-  /// The media id (`audio play`) or the overlay id.
   final String? resource;
   final String? key;
 
@@ -52,8 +35,6 @@ class NativeCapabilityEffect {
 
   static final _key = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
 
-  /// The effect, or null when anything about it is off: an unknown op, a
-  /// source that isn't `media:<id>`, a missing lease, an unknown field.
   static NativeCapabilityEffect? parse(Map<String, Object?> value) {
     final type = value['type'], op = value['op'], instance = value['instance'], lease = value['lease'];
     if (type is! String ||
@@ -95,10 +76,8 @@ class NativeCapabilityEffect {
   }
 }
 
-/// Reads a clip into the app's private cache: `<cache>/native-media/<owner>/clip`.
 typedef NativeMediaDownload = Future<(File, String)> Function(String pkg, NativeCapabilityEffect effect, String owner);
 
-/// [NativeMediaDownload] over the Host's bridge ([DshGoApi.readDshGoMedia]).
 Future<(File, String)> downloadNativeMedia(
   DshClient client,
   String pkg,
@@ -109,7 +88,6 @@ Future<(File, String)> downloadNativeMedia(
   final root = Directory('${(await getTemporaryDirectory()).path}/native-media');
   final directory = Directory('${root.path}/$owner');
   await directory.create(recursive: true);
-  // Left over by a process that died mid-clip.
   try {
     final old = DateTime.now().subtract(const Duration(hours: 1));
     await for (final entry in root.list()) {
@@ -128,9 +106,6 @@ Future<(File, String)> downloadNativeMedia(
   return (file, media.contentType);
 }
 
-/// Asks the person whether [package] may listen for them speaking: true
-/// allowed, false not (and remembered; the switch in its settings turns it
-/// back on).
 typedef NativeVoiceConsent = Future<bool> Function(String package);
 
 const _terminals = {'audio.ended', 'audio.stopped', 'audio.error', 'voice.stopped', 'voice.error', 'overlay.closed'};
@@ -146,19 +121,15 @@ class _Owner {
   final DshGoScope scope;
   final String conn;
 
-  /// Roles running now, roles ever started, roles that have ended.
   final roles = <String>{};
   final claimed = <String>{};
   final ended = <String>{};
 
-  /// Roles being stopped by the app itself (after the audio).
   final stopping = <String>{};
 
-  /// `cap.event`s not sent yet (at most 4, one every 100 ms).
   final events = <(String, String?)>[];
   int seq = 0;
 
-  /// Bumped by stop / speech: a download that finishes later must not play.
   int audioGeneration = 0;
   bool granted = false, denied = false, speaking = false;
   File? file;
@@ -168,7 +139,6 @@ class _Owner {
   Map<String, Object?> get args => {'owner': token, 'generation': generation, 'lease': lease};
 }
 
-/// Runs capability effects for the active host's stream.
 class NativeCapabilityRuntime {
   NativeCapabilityRuntime({
     required this.platform,
@@ -195,7 +165,6 @@ class NativeCapabilityRuntime {
   final NativePlugin? Function(String pkg) plugin;
   final String? Function(String pkg)? pluginTitle;
 
-  /// Where the native indicator and caption start (logical px from the top).
   final double? Function()? overlayTop;
   final String hostIdentity, hostTitle;
   final String? Function() session;
@@ -217,21 +186,16 @@ class NativeCapabilityRuntime {
     return p != null && p.native && o.claimed.every(p.capabilities.contains);
   }
 
-  /// The app is on screen (resumed or inactive) or not; leaving stops all.
   void foreground(bool value) {
     _foreground = value;
     if (!value) unawaited(revoke());
   }
 
-  /// The contributions changed: an owner whose plugin went away or dropped
-  /// a capability it uses stops.
   void revalidate() {
     final o = _owner;
     if (o != null && !_current(o)) unawaited(revoke());
   }
 
-  /// Runs one effect of a tap's answer; true when it was taken. [consent] is
-  /// asked before a plugin first listens (and remembered by it).
   Future<bool> execute(
     NativeCapabilityEffect effect, {
     required String pkg,
@@ -268,7 +232,6 @@ class NativeCapabilityRuntime {
         owner.instance != effect.instance ||
         owner.lease != effect.lease ||
         owner.scope != scope) {
-      // Only a start makes a new owner; it replaces the old one first.
       if (!effect.starts) return false;
       await revoke();
       if (_disposed ||
@@ -310,7 +273,6 @@ class NativeCapabilityRuntime {
       switch (effect.type) {
         case 'audio':
           if (effect.op == 'play') {
-            // One clip per owner: another play is a new tap, a new lease.
             if (o.roles.contains('audio') || o.ended.contains('audio')) return false;
             o.roles.add('audio');
             unawaited(_prepare(o, effect, ++o.audioGeneration));
@@ -330,7 +292,6 @@ class NativeCapabilityRuntime {
               _deny(o, 'declined');
               return false;
             }
-            // The system permission (asked once by Android, then remembered).
             final granted = await platform.call('requestVoiceGrant', o.args);
             if (!_current(o)) return false;
             if (granted != true) {
@@ -342,8 +303,6 @@ class NativeCapabilityRuntime {
             try {
               await platform.call('startVoice', o.args);
             } on PlatformException catch (e) {
-              // No microphone now (dictation has it, it would not open): listening is off,
-              // the clip and the caption go on.
               if (_current(o)) {
                 _terminal(
                   o,
@@ -366,7 +325,6 @@ class NativeCapabilityRuntime {
             try {
               await platform.call('showOverlay', {...o.args, 'text': overlay!.text ?? ''});
             } catch (_) {
-              // No window here (or no room for one): the caption is off, the rest goes on.
               if (_current(o)) _terminal(o, 'overlay.closed', 'unsupported');
               return false;
             }
@@ -427,7 +385,6 @@ class NativeCapabilityRuntime {
       if (_current(o) && o.roles.contains('audio') && o.audioGeneration == audioGeneration) {
         _terminal(o, 'audio.error', 'media');
       }
-      // Once handed over, only a confirmed native close may delete the file.
       if (file != null && !handedToNative) await _delete(file);
     }
   }
@@ -445,18 +402,13 @@ class NativeCapabilityRuntime {
     final kind = value['kind'];
     final reason = value['reason'] is String ? value['reason'] as String : null;
     if (kind == 'owner.revoked') {
-      // The 停止 on the listening indicator, dictation taking the
-      // microphone, the app leaving the screen: the native side has stopped
-      // everything already.
       unawaited(_revokeOwner(o));
       return;
     }
     if (kind == 'voice.speechStart') {
-      // Only with proof that this owner's playback is already stopped.
       if (!o.granted || !o.roles.contains('voice') || o.speaking || value['localStopped'] != true) return;
       o.speaking = true;
       ++o.audioGeneration;
-      // The bridge ends the audio role on speechStart; no audio.stopped follows.
       if (o.roles.remove('audio')) o.ended.add('audio');
       _queue(o, 'voice.speechStart');
       _afterAudio(o);
@@ -482,8 +434,6 @@ class NativeCapabilityRuntime {
     if (role == 'audio') _afterAudio(o);
   }
 
-  /// Listening and the caption go with the owner's clip: once it is over
-  /// (and whatever the person was saying is finished), they stop too.
   void _afterAudio(_Owner o, [String reason = 'audio-ended']) {
     if (!o.claimed.contains('audio') || o.roles.contains('audio')) return;
     if (o.roles.contains('overlay')) unawaited(_stopRole(o, 'overlay', 'audio-ended'));
@@ -504,7 +454,6 @@ class NativeCapabilityRuntime {
   void _queue(_Owner o, String event, [String? reason]) {
     if (o.events.isNotEmpty && o.events.last == (event, reason)) return;
     if (o.events.length >= 4) {
-      // A flood: stop here and now; only the terminals go out.
       unawaited(revoke(terminal: _terminals.contains(event) ? event : null));
       return;
     }
@@ -526,8 +475,6 @@ class NativeCapabilityRuntime {
 
   Future<void> _revokeOwner(_Owner owner) => identical(_owner, owner) ? revoke() : Future.value();
 
-  /// Stops the owner here first (native close), then tells the plugin how
-  /// each of its roles ended — at most three terminals, 100 ms apart.
   Future<void> revoke({String? terminal}) {
     if (_closing != null) return _closing!;
     final o = _owner;
@@ -547,8 +494,6 @@ class NativeCapabilityRuntime {
       try {
         await platform.call('disposeOwner', o.args);
       } catch (_) {
-        // A failed close is no proof of silence: keep the file, switch the
-        // capabilities off, and claim nothing stopped.
         _nativeFailed = true;
         onNativeFailure?.call();
         stream.release();
@@ -582,8 +527,6 @@ class NativeCapabilityRuntime {
   }
 }
 
-/// The native side failed to close an owner: capabilities stay off for
-/// this run.
 class NativePlatformFault extends Notifier<bool> {
   @override
   bool build() => false;
@@ -595,15 +538,11 @@ class NativePlatformFault extends Notifier<bool> {
 
 final nativePlatformFaultProvider = NotifierProvider<NativePlatformFault, bool>(NativePlatformFault.new);
 
-/// What the platform supports (asked once, and only when needed).
 final nativePlatformFeaturesProvider = FutureProvider<Set<String>>((ref) {
   if (ref.watch(nativePlatformFaultProvider)) return Future.value(const {});
   return ref.watch(nativeMediaPlatformProvider).capabilities();
 });
 
-/// Sets the features the app offers: nothing until a plugin on the active
-/// host declares a capability; then `micro` (drawn in Flutter) and what the
-/// platform reports.
 final nativeCapabilityDiscoveryProvider = FutureProvider.autoDispose<void>((ref) async {
   final declarations = ref
       .watch(nativeContributionsProvider)
@@ -613,8 +552,6 @@ final nativeCapabilityDiscoveryProvider = FutureProvider.autoDispose<void>((ref)
       .toSet();
   final media = declarations.any({'audio', 'voice', 'micro', 'overlay'}.contains);
   final bridge = ref.watch(nativeBridgeProvider);
-  // Establish both dependencies before awaiting: a host switch can dispose this
-  // discovery while either platform probe is still pending.
   final mediaProbe = media ? ref.watch(nativePlatformFeaturesProvider.future) : Future.value(<String>{});
   final fileProbe = declarations.contains('files') && bridge is ClientNativeBridge && bridge.client.canReachDshGo
       ? ref.watch(nativeFileSupportedProvider.future)
@@ -625,8 +562,6 @@ final nativeCapabilityDiscoveryProvider = FutureProvider.autoDispose<void>((ref)
   ref.read(nativeFeatureStateProvider.notifier).setFeatures(features);
 });
 
-/// The runtime for the active host's stream; rebuilt (and so stopped) when
-/// the host, the stream or the conversation changes.
 final nativeCapabilityRuntimeProvider = Provider.autoDispose<NativeCapabilityRuntime?>((ref) {
   final bridge = ref.watch(nativeBridgeProvider);
   final stream = ref.watch(nativeStreamProvider);
@@ -649,11 +584,8 @@ final nativeCapabilityRuntimeProvider = Provider.autoDispose<NativeCapabilityRun
     session: () => ref.read(currentSessionProvider),
     foreground: onScreen(WidgetsBinding.instance.lifecycleState),
   );
-  // Inactive (a system dialog such as the microphone permission, the
-  // notification shade) keeps it; hidden / paused stops it.
   final lifecycle = AppLifecycleListener(onStateChange: (s) => runtime.foreground(onScreen(s)));
   ref.listen(nativeContributionsProvider, (previous, next) => runtime.revalidate());
-  // The plugin's 「听你开口」 switch turned off while it listens: stop listening.
   ref.listen(nativeVoiceConsentProvider, (previous, next) {
     final o = runtime._owner;
     if (o != null && o.roles.contains('voice') && next[NativeVoiceConsents.keyOf(host, o.pkg)] != true) {
@@ -667,8 +599,6 @@ final nativeCapabilityRuntimeProvider = Provider.autoDispose<NativeCapabilityRun
   return runtime;
 });
 
-/// Where the native listening indicator and caption start: just under the
-/// chat header (logical px). The chat's capability scope keeps it current.
 class NativeOverlayTop extends Notifier<double?> {
   @override
   double? build() => null;
@@ -680,11 +610,7 @@ class NativeOverlayTop extends Notifier<double?> {
 
 final nativeOverlayTopProvider = NotifierProvider<NativeOverlayTop, double?>(NativeOverlayTop.new);
 
-// ── Listening consent ────────────────────────────────────────────────────────
 
-/// Whether a plugin may listen for the person speaking, per host and plugin:
-/// true allowed, false declined, missing never asked. Turned back on or off
-/// with the plugin's 「听你开口」 switch.
 class NativeVoiceConsents extends Notifier<Map<String, bool>> {
   static const prefsKey = 'native_plugins.voice';
 

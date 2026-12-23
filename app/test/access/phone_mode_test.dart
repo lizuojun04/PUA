@@ -1,9 +1,3 @@
-// First run's 确认方式 for 手机操控: picked right after its disclosure,
-// nothing chosen to begin with, 全程自动 saying what stays with the person;
-// written through the same `setPolicies` as 设置 › 手机操控 › 确认方式, kept
-// when the phone can't take it yet or the write fails, and written on the
-// next read of the policies.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/access_state.dart';
@@ -102,7 +96,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('开启全程自动'), findsOneWidget);
-      // Nothing is written by choosing alone.
       expect(native.callsOf('setPolicies'), isEmpty);
       await _tapText(tester, '开启全程自动');
       expect(find.byType(PhoneModeSheet), findsNothing);
@@ -137,7 +130,6 @@ void main() {
       expect(find.byType(PhoneModeSheet), findsNothing);
       expectPicked(tester, false);
 
-      // The disclosure was accepted: only the choice comes back.
       await _tapText(tester, '手机操控');
       expect(find.text('开启手机操控前'), findsNothing);
       expect(find.byType(PhoneModeSheet), findsOneWidget);
@@ -205,7 +197,6 @@ void main() {
       expect(_modes(native), ['always']);
       expect(c.read(phoneProvider).policies?.confirmMode, PhoneConfirmMode.always);
       expect(await _pending(), isNull);
-      // Written once: the next read leaves it be.
       await c.read(phoneProvider.notifier).refresh();
       await settle();
       expect(_modes(native), ['always']);

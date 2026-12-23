@@ -1,8 +1,3 @@
-// Cloudflare Worker entry for dshgo-share: hosted conversation links, market,
-// workshop, downloads, telemetry, and companion social/island APIs.
-// Route table is defined directly in route() below; static site assets are
-// served via wrangler.jsonc before hitting this Worker.
-
 import { fetchBlob, json, remove, upload } from './api';
 import type { Env } from './env';
 import { beta, isBetaPath } from './beta';
@@ -30,8 +25,6 @@ import { fishPairPage } from './fish-pair-page';
 
 const VIEWER_PATH = /^\/c\/([0-9A-Za-z]{6,32})\/?$/;
 const BLOB_PATH = /^\/api\/v1\/c\/([^/]+)$/;
-/** Paths of the retired public download mirror; 404 (/download is the
- *  public page once DOWNLOAD_ACCESS=public). */
 const RETIRED = /^\/(?:update\.json|download(?:\/.*)?)$/;
 
 async function route(request: Request, env: Env, ctx: Ctx): Promise<Response> {
@@ -72,7 +65,6 @@ async function route(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (path === '/f') return fishPairPage(request);
   if (VIEWER_PATH.test(path)) return viewer(request, env);
   if (path === '/share') return redirect('/share/', 301);
-  // The site's files never get here (wrangler.jsonc assets): no such file, or a hidden one.
   return notFound();
 }
 
@@ -89,8 +81,6 @@ export default {
     const tasks: Promise<void>[] = [publishMarket(env)];
     if (env.PET_MARKET_ENABLED === '1') tasks.push(publishPetMarket(env));
     if (env.MARKET_STATS) tasks.push(publishMarketStats(env));
-    // Independent publication failures must not settle the scheduled handler
-    // while sibling publications are still in flight.
     const results = await Promise.allSettled(tasks);
     for (const result of results) if (result.status === 'rejected') throw result.reason;
   },

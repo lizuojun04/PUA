@@ -1,8 +1,3 @@
-// How a message sent while a turn runs should land (插话 / 停下先处理 / 排队),
-// or more dictated into it first (接着说): the sheet a long press on send opens, or the glass toolbar that rises above
-// the composer instead where `AppMotion.dynamicToolbar` is on. DSH's chat and
-// an external agent's share both.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -15,11 +10,8 @@ import '../../settings/settings_widgets.dart' show SettingsTile;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-/// The ways a message can land on a running DSH turn.
 const allSendModes = {SendMode.steer, SendMode.interrupt, SendMode.queue};
 
-/// The send-mode sheet, offering [modes] and, with [onDictate], 接着说; null
-/// when it was closed without picking a mode.
 Future<SendMode?> showSendModeSheet(
   BuildContext context, {
   Set<SendMode> modes = allSendModes,
@@ -69,17 +61,13 @@ Future<SendMode?> showSendModeSheet(
   ),
 );
 
-/// Compact floating glass capsule expanded directly above the composer when
-/// long-pressing send during a running turn (gated by `AppMotion.dynamicToolbar`).
 class SendModeToolbar extends StatelessWidget {
   const SendModeToolbar({super.key, required this.onPick, this.modes = allSendModes, this.onDictate});
 
   final ValueChanged<SendMode> onPick;
 
-  /// The ways offered: an agent that cannot be told mid-turn has no 插话.
   final Set<SendMode> modes;
 
-  /// 「接着说」; null leaves it out.
   final VoidCallback? onDictate;
 
   @override

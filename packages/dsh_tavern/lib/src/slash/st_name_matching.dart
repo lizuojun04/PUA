@@ -1,20 +1,3 @@
-// Names comparison for the fixed SillyTavern WI consumer (utils.js:2243–2252,
-// 2707–2751, 1342–1346), commit 7e8663cd9c184a550b37238218bdd32c6efc68e9,
-// AGPL-3.0. This is NFD -> remove U+0300..U+036F -> default lowercase,
-// not case folding, compatibility decomposition, or locale-aware casing.
-//
-// The Unicode reference data is explicitly pinned to Unicode 16.0.0 from
-// unicode-org/icu release-77-1, icu4c/source/data/unidata/{UnicodeData.txt,
-// SpecialCasing.txt,DerivedCoreProperties.txt}. Unicode-3.0 license is in
-// UNICODE-NAME-LICENSE.txt. This pin is a project data choice; the original
-// browser's unspecified Unicode runtime has not been executed or compared.
-//
-// Tables below are a literal projection of canonical decompositions (field 5
-// excluding compatibility tags), nonzero combining classes (field 3), simple
-// lowercase (field 13) plus unconditional SpecialCasing lowercase, and the
-// Cased/Case_Ignorable properties. Adjacent equal-property ranges are merged.
-// Hangul decomposition and the only non-locale lower condition, Final_Sigma,
-// are implemented below. No product/runtime code was used to generate data.
 part of '../engine.dart';
 
 bool _slashNamesEqualIgnoreCaseAndAccents(String a, String b) {
@@ -34,7 +17,6 @@ List<int> _slashNameScalars(String text) {
         continue;
       }
     }
-    // Unpaired UTF-16 units remain literal, as in JavaScript strings.
     result.add(first);
   }
   return result;
@@ -119,13 +101,9 @@ String _slashFoldName(String text) {
   }
   flushMarks();
   final stripped = normalized.where((code) => code < 0x300 || code > 0x36f).toList();
-  // Each fixed JS stage produces a String. Removing a mark can make formerly
-  // separated UTF-16 surrogate units adjacent, so lowercase reads that new String.
   return _slashDefaultLowercase(String.fromCharCodes(stripped));
 }
 
-// Fuse uses default lowercase without the Names decomposition/accent removal.
-// Both consumers share the existing Unicode 16.0.0 lowercase and context data.
 String _slashDefaultLowercase(String text) => _slashDefaultLowercaseScalars(_slashNameScalars(text));
 
 String _slashDefaultLowercaseScalars(List<int> scalars) {
@@ -159,7 +137,6 @@ String _slashDefaultLowercaseScalars(List<int> scalars) {
   return String.fromCharCodes(lower);
 }
 
-// Unicode 16.0.0 data, projected without normalization or executing the port.
 const _slashNameCanonicalDecomposition = <int, List<int>>{
   0xc0: [0x41, 0x300],
   0xc1: [0x41, 0x301],

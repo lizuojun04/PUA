@@ -5,16 +5,12 @@ import 'model_client.dart';
 
 const _fields = ['prompt_tokens', 'completion_tokens', 'cache_hit_tokens'];
 
-/// The single persisted usage ledger for a registered request.
 Map<String, Object?> emptyToolUsageLedger() => {
   'version': 1,
   'observations': <Object?>[],
   'reportedUsageObserved': false,
 };
 
-/// Coalesces provider streaming snapshots until the request is sealed. Keep
-/// the last normalized evidence as well: a later null/invalid raw report must
-/// select incomplete fields without erasing the compatibility counters.
 final class StreamingToolUsage {
   ModelUsageReport? _report, _normalizedReport;
   TavernUsage? _normalizedUsage;
@@ -30,8 +26,6 @@ final class StreamingToolUsage {
     if (_report != null && _equal(_report!.toJson(), incoming)) {
       if (normalizedUsage == null || sameNormalized) return false;
     } else if (sameNormalizedReport && (normalizedUsage == null || sameNormalized)) {
-      // Finished may repeat the retained earlier normalized report after a
-      // newer raw-only report. That duplicate cannot select it again.
       return false;
     }
     _report = report;
@@ -73,8 +67,6 @@ Map<String, Object?>? _usageJson(TavernUsage? usage) => usage == null
         'model': usage.model,
       };
 
-/// Appends actual new evidence without changing an earlier observation. A
-/// provider/custom observation index is a correlation hint, not ordering power.
 ({Map<String, Object?> ledger, List<Map<String, Object?>> diagnostics}) recordToolUsageObservation(
   Map<String, Object?> previous, {
   required ModelUsageReport report,
@@ -93,8 +85,6 @@ Map<String, Object?>? _usageJson(TavernUsage? usage) => usage == null
     final sameReport = _equal(oldReport, incoming);
     final oldNormalized = old['normalizedUsage'];
     if (sameReport && (normalized == null || _equal(oldNormalized, normalized))) {
-      // In particular, Finished's report-only duplicate cannot erase the
-      // normalized evidence on the earlier ModelUsage event or select it anew.
       return (ledger: ledger, diagnostics: <Map<String, Object?>>[]);
     }
     if (oldReport['observationIndex'] == report.observationIndex) {
@@ -129,8 +119,6 @@ Map<String, Object?>? _usageJson(TavernUsage? usage) => usage == null
   );
 }
 
-/// Uses one selected report per registered request. Subtotals are exact BigInt
-/// sums; the compatibility int projection is absent on signed-64-bit overflow.
 Map<String, Object?> summarizeToolUsage(Iterable<({int requestIndex, Map<String, Object?> usage})> requests) {
   final ordered = requests.toList()..sort((a, b) => a.requestIndex.compareTo(b.requestIndex));
   final indexes = <int>{};
@@ -190,8 +178,6 @@ Map<String, Object?> summarizeToolUsage(Iterable<({int requestIndex, Map<String,
   return {'version': 1, 'summaryScope': 'selected_reported_values', 'requestCount': selected.length, 'fields': result};
 }
 
-/// Compatibility projection for a multi-request turn. Missing evidence is
-/// never filled with zero, and an incomplete field makes the whole view absent.
 TavernUsage? completeToolUsage(Map<String, Object?> summary, {String? model}) {
   final fields = summary['fields'];
   if (summary['version'] is! int || summary['version'] != 1 || fields is! Map<String, Object?>) {

@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanCandidate
 
-/** Native target identity; labels are the original masked names, before display clipping. */
 object DispatchTargetMatch {
     data class Identity(
         val windowId: Int,
@@ -12,7 +11,6 @@ object DispatchTargetMatch {
         val label: String,
         val checked: Boolean?,
         val labelHash: String? = null,
-        /** Only list containers retain their raw native class; empty means it was unknown. */
         val listClassName: String? = null,
     )
 
@@ -24,7 +22,6 @@ object DispatchTargetMatch {
         data class Replaced(val label: String) : Result<Nothing>
     }
 
-    /** Exact identity and position wins; only a unique unchanged identity may move. */
     fun <T> resolve(
         expected: Identity?,
         previousBounds: Box,
@@ -41,7 +38,6 @@ object DispatchTargetMatch {
         if (exactMatches.size > 1) return Result.Ambiguous(exactMatches.size)
         if (!previousComplete || !currentComplete)
             return Result.Ambiguous(candidates.count { expected != null && identity(it) == expected }, incomplete = true)
-        // Older captures without native identity retain their exact-match behavior.
         if (expected == null) return Result.Missing
         candidates.firstOrNull { candidate ->
             val current = identity(candidate)
@@ -58,7 +54,6 @@ object DispatchTargetMatch {
         }
     }
 
-    /** Each failure says what the new capture established; callers attach that capture. */
     fun refusal(result: Result<*>, label: String): String = when (result) {
         Result.Missing -> "目标「${ScreenFormat.clip(label, 30)}」已不在当前屏幕，没有执行；看新屏幕再选。" // l10n:keep
         is Result.Ambiguous -> when {

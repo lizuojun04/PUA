@@ -39,7 +39,6 @@ class PrivilegedSelfUpdaterPersistenceTest {
             assertEquals("A failed commit must not discard any receipt identity", original, preferences.getAll())
             assertEquals(original, preferences.diskSnapshot())
 
-            // Freeing space permits a later, explicitly acknowledged clear to reach disk.
             preferences.failNextWrites = 0
             val cleared = updater.acknowledgeUnknown()
             val none = mapOf("state" to "none", "canAcknowledge" to false)
@@ -62,11 +61,9 @@ class PrivilegedSelfUpdaterPersistenceTest {
             check(name == "self-update-pending-v1" && mode == Context.MODE_PRIVATE)
             return preferences
         }
-        // Reconciliation must preserve unknown when live package evidence is unavailable.
         override fun getPackageManager(): PackageManager = throw UnsupportedOperationException("package evidence unavailable")
     }
 
-    /** Models the SharedPreferences boundary: commit changes RAM before a disk write can fail. */
     private class MemoryAndDiskPreferences(initial: Map<String, Any>) : SharedPreferences {
         private var memory = copy(initial)
         private var disk = copy(initial)
@@ -121,7 +118,6 @@ class PrivilegedSelfUpdaterPersistenceTest {
                 }
                 changes.clear()
                 cleared = false
-                // The initial reconcile commits unchanged fields. It must not consume the fault.
                 if (diskGeneration == memoryGeneration) return true
                 if (failNextWrites > 0) {
                     failNextWrites--

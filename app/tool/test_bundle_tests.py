@@ -89,7 +89,6 @@ class BundleTests(unittest.TestCase):
         ]
         self.report(events)
         self.assertEqual(self.run_tool(bundle_tests.failed, 'report.json'), ['test/chat/a_test.dart', 'test/state/b_test.dart'])
-        # Thrown after the test was over: its testDone said success.
         self.report(events + [{'type': 'error', 'testID': 3, 'error': 'late'}])
         self.assertIn('test/secrets/c_test.dart', self.run_tool(bundle_tests.failed, 'report.json'))
 
@@ -99,8 +98,6 @@ class BundleTests(unittest.TestCase):
         Path('test/state/c_test.dart').write_text(PLAIN, encoding='utf-8')
         self.run_tool(bundle_tests.shard, 0, 1)
         root = Path.cwd().as_posix()
-        # The reporter names a group when its first test starts, so a file the process never
-        # reached is not in the report at all.
         self.report([
             {'type': 'suite', 'suite': {'id': 0, 'path': f'{root}/test/_bundles/chat_widget_0_test.dart'}},
             {'type': 'suite', 'suite': {'id': 1, 'path': f'{root}/test/_bundles/state_plain_0_test.dart'}},
@@ -113,13 +110,11 @@ class BundleTests(unittest.TestCase):
             {'type': 'group', 'group': {'suiteID': 0, 'name': 'test/chat/y_test.dart', 'testCount': 2}},
             {'type': 'testStart', 'test': {'id': 3, 'name': 'test/chat/y_test.dart x', 'suiteID': 0}},
             {'type': 'testDone', 'testID': 3, 'result': 'success', 'hidden': False},
-            # The other bundle passed, and only b of its two files is in the report.
             {'type': 'group', 'group': {'suiteID': 1, 'name': 'test/state/b_test.dart', 'testCount': 1}},
             {'type': 'testStart', 'test': {'id': 4, 'name': 'test/state/b_test.dart x', 'suiteID': 1}},
             {'type': 'testDone', 'testID': 4, 'result': 'success', 'hidden': False},
             {'type': 'done', 'success': False},
         ])
-        # m failed, y stopped after one of its two tests, z never started; a had finished.
         self.assertEqual(
             self.run_tool(bundle_tests.failed, 'report.json'),
             ['test/chat/m_test.dart', 'test/chat/y_test.dart', 'test/chat/z_test.dart'],
@@ -133,7 +128,6 @@ class BundleTests(unittest.TestCase):
             {'type': 'testStart', 'test': {'id': 1, 'name': 'test/chat/a_test.dart x', 'suiteID': 0}},
             {'type': 'testDone', 'testID': 1, 'result': 'failure', 'hidden': False},
         ]
-        # No failed test; no `done`; a `done` from a runner stopped early.
         for events in ([{'type': 'done', 'success': False}], failure, failure + [{'type': 'done', 'success': None}]):
             self.report(events)
             with self.assertRaises(SystemExit):

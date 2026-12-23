@@ -23,7 +23,7 @@ class ActionDeadlineTest {
         var now = 90L
         val gate = ActionDeadline(100L) { now }
         assertTrue(gate.permits())
-        now = 104L // A fresh tree or focus lookup consumed the parent's remaining time.
+        now = 104L
         val failure = assertThrows(ActionDeadline.Reached::class.java) { gate.beforeAction() }
         assertEquals(100L, gate.deadlineElapsedMs)
         assertFalse(failure.actionAttempted)
@@ -50,7 +50,7 @@ class ActionDeadlineTest {
         val calls = mutableListOf<String>()
         gate.beforeAction()
         calls += "setText"
-        now = 102L // Readback finishes later; it is not a new allowance for Enter.
+        now = 102L
         val failure = assertThrows(ActionDeadline.Reached::class.java) {
             gate.beforeAction()
             calls += "enter"
@@ -63,7 +63,7 @@ class ActionDeadlineTest {
         var now = 99L
         val gate = ActionDeadline(100L) { now }
         gate.beforeAction()
-        now = 101L // Receiving its ACK does not call the next-action gate.
+        now = 101L
         assertFalse(gate.blocked)
         assertEquals(101L, now)
     }

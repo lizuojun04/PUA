@@ -104,7 +104,6 @@ void main() {
       expect(answered.interaction, DshUiInteraction.answered);
       expect(answered.reply!.value, '方案 A');
       expect(dshUiStateFor(items: [view, user(3, '换个思路')], messageId: view.id, running: false), DshUiState.expired);
-      // Only the first user message after the view counts.
       expect(
         dshUiStateFor(items: [view, user(3, '等等'), user(5, reply)], messageId: view.id, running: false),
         DshUiState.expired,
@@ -124,7 +123,6 @@ void main() {
         ),
         DshUiState.expired,
       );
-      // An empty assistant step does not.
       expect(dshUiStateFor(items: [view, assistant(4, '  ')], messageId: view.id, running: false), DshUiState.live);
     });
 
@@ -168,11 +166,9 @@ void main() {
       final typed = dshUiAnswerFor(free, DshUiReply.choice(const [], freetext: '再算一次'));
       expect(typed!.selected, isEmpty);
       expect(typed.freetext, '再算一次');
-      // 选项和「其他」可以一起答。
       final both = dshUiAnswerFor(free, DshUiReply.choice(['方案 A'], freetext: '先别动'));
       expect(both!.selected, ['方案 A']);
       expect(both.freetext, '先别动');
-      // 没开 freetext 的卡不认这句。
       expect(dshUiAnswerFor(titled, DshUiReply.choice(const [], freetext: '再算一次')), isNull);
     });
   });

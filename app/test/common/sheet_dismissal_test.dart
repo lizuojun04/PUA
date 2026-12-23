@@ -232,7 +232,6 @@ void main() {
       expect(find.text('草稿'), findsOneWidget);
       expect(draft.text, '未保存');
       expect(tester.getTopLeft(handle), rest);
-      // From the content too, not only the handle.
       await tester.fling(find.text('草稿'), const Offset(0, 240), 1500);
       await tester.pumpAndSettle();
       await tester.tap(find.text('放弃'));

@@ -1,9 +1,3 @@
-// 不打扰模式's channel picker against the versioned status block: what each
-// channel says about itself, that only an explicit tap picks one (root only
-// after its notice), that a failure shows its own reason, that 保持 is the
-// in-use channel's own switch, and that an old native module keeps the
-// three-way page.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/phone/background_preview.dart';
 import 'package:dsh_app/state/phone_state.dart';
@@ -20,17 +14,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'harness.dart';
 import 'support.dart';
 
-/// The row of channel [title].
 Finder channel(String title) => find.ancestor(of: find.text(title), matching: find.byType(ListPageRow)).first;
 
-/// [text] inside the row of channel [title].
 Finder inRow(String title, String text) => find.descendant(of: channel(title), matching: find.text(text));
 
 ButtonStyleButton button(WidgetTester tester, String label) => tester.widget<ButtonStyleButton>(
   find.ancestor(of: find.text(label), matching: find.bySubtype<ButtonStyleButton>()).first,
 );
 
-/// Calls that would pick a channel, ask for a permission or start su.
 const _acting = {'setBackgroundMode', 'prepareRoot', 'requestShizukuPermission', 'grantSecureSettings'};
 
 Iterable<String> acting(FakePhoneNative native) => native.methods.where(_acting.contains);
@@ -210,7 +201,6 @@ void main() {
     final h = await pumpPhone(tester, const PhoneDndPage(), native: FakePhoneNative(status: privilegedStatus()));
     await open(tester, 'Root');
 
-    // Closing the notice picks nothing.
     await tester.tap(find.text('用 Root 开启'));
     await tester.pumpAndSettle();
     expect(find.byType(RiskNoticeSheet), findsOneWidget);
@@ -265,13 +255,10 @@ void main() {
     expect(find.text('正在使用：Root'), findsOneWidget);
     expect(find.widgetWithText(PhoneNote, reason), findsOneWidget);
     expect(inRow('Root', '未就绪'), findsOneWidget);
-    // Unfolded on its own to the one fix, which is asked for, not taken.
     expect(find.text('重新申请 root 授权'), findsOneWidget);
-    // A working Shizuku is not slipped in instead.
     expect(find.text('Shizuku'), findsNothing);
     expect(acting(h.native!), isEmpty);
 
-    // A refused choice shows the native reason too, once.
     h.native!.results['setBackgroundMode'] = {'ok': false, 'reason': reason};
     await tester.tap(find.text('重新申请 root 授权'));
     await tester.pumpAndSettle();
@@ -330,7 +317,6 @@ void main() {
     await open(tester, 'Shizuku');
     await tester.tap(find.text('用 Shizuku 开启'));
     await tester.pumpAndSettle();
-    // The same wire as before: the old method with an old mode.
     expect(h.native!.callsOf('setBackgroundMode').single.arguments, {'mode': 'shizuku'});
     expect(h.native!.methods, isNot(contains('prepareRoot')));
   });

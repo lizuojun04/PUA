@@ -1,7 +1,3 @@
-// Host type fixture for the public AudioRenderer methods used by OhosPcmStream.
-// This is NOT the HarmonyOS SDK and cannot establish ArkTS/API-26 compatibility.
-// Public signatures: developer.huawei.com/consumer/en/doc/harmonyos-references/
-// arkts-apis-audio-audiorenderer/ and arkts-apis-audio-i/ (checked 2026-11-14).
 declare function canIUse(capability: string): boolean;
 declare function setTimeout(callback: () => void, milliseconds: number): number;
 declare function clearTimeout(id: number): void;
@@ -77,8 +73,6 @@ declare module '@ohos.multimedia.audio' {
       release(): Promise<void>;
     }
     function createAudioCapturer(options: AudioCapturerOptions): Promise<AudioCapturer>;
-    // AudioSessionManager API12 activation and API20 default output, official
-    // arkts-apis-audio-audiosessionmanager; explicit host fixture, not SDK.
     enum AudioConcurrencyMode { CONCURRENCY_DEFAULT = 0 }
     interface AudioSessionStrategy { concurrencyMode: AudioConcurrencyMode; }
     interface AudioSessionDeactivatedEvent { reason: number; }

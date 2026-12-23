@@ -63,8 +63,6 @@ void main() {
 
         container.read(activeHostProvider.notifier).select(HostRef.local);
         container.read(switchConnectionProvider.notifier).set(local.connection);
-        // The local-client replacement deliberately keeps the same display identity:
-        // the response must also belong to the currently live client.
         if (!previousLocal) {
           container.read(switchIdentityProvider.notifier).set(ReadListIdentity.of(['local-source']));
         }
@@ -80,7 +78,6 @@ void main() {
           try {
             await done;
           } catch (_) {
-            // The list error is deliberately retained by AsyncValue.
           }
         } else {
           local.requests['sessions']!.single.complete(ListHost.sessions('new-local', count: 0));

@@ -23,8 +23,6 @@ export class FileSystemSkillProvider extends NativeSkillProvider {
   }
 }
 
-// Use the public provider factory and lifetime. Discovery, parsing, watching and
-// invalidation stay in NativeSkillProvider; local mutation events keep it fresh.
 export function apply(ctx, config = {}) {
   let provider;
   ctx.skills.registerProvider(control => {

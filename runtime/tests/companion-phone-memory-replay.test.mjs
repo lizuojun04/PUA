@@ -1,5 +1,3 @@
-// These are actual patched-engine tests, with synthetic provider responses.
-// No prefix means NOT_RUN; a zero Node exit status after skips is not a pass.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -34,7 +32,6 @@ integration('fixture 7 shared golden reaches actual engine bytes and same HTTP e
   assert.equal((await http.request(phoneEnvelope(capability.body, 'selected'))).status, 200);
   await sendPhone(f, old.agent, 'selected');
   assert.equal(f.requests.length, 1); assertPhoneWire(f.requests[0].body, true, golden.query);
-  // Leave a real unclaimed lease, then block the actual resolver for another POST.
   assert.equal((await http.request(phoneEnvelope(capability.body, 'unclaimed'))).status, 200);
   hold = true;
   const posting = http.request(phoneEnvelope(capability.body, 'late-old-resolver'));

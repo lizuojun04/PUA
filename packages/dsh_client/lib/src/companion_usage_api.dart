@@ -1,5 +1,3 @@
-/// Read-only observations for phone-owned ordinary full-mode chat.
-/// This never sends a model request, follows a redirect or recovers a prompt.
 library;
 
 import 'dart:convert';
@@ -26,7 +24,6 @@ const _terminals = {
   'preflight_error',
 };
 
-/// The immutable phone binding captured when the original prompt was prepared.
 class CompanionChatUsageBinding {
   const CompanionChatUsageBinding._(this._json);
   final Map<String, Object?> _json;
@@ -36,9 +33,6 @@ class CompanionChatUsageBinding {
   Map<String, Object?> toJson() => _json;
 }
 
-/// One physical fetch observation, proven preflight, or generic adapter handoff.
-/// A root prompt may have several receipts. Several same-turn roots may share
-/// this exact receipt, so persist by hostKey + instanceId + receiptId.
 class CompanionChatUsageReceipt {
   const CompanionChatUsageReceipt._(this._json);
   final Map<String, Object?> _json;
@@ -51,8 +45,6 @@ class CompanionChatUsageReceipt {
   String get phase => _json['phase'] as String;
   String get observation => _json['observation'] as String;
 
-  /// A fetch invocation is not proof of provider receipt or billing. Null is
-  /// unknown; only a preflight receipt can prove false for this adapter call.
   bool? get dispatched => _json['dispatched'] as bool?;
   int? get dispatchAtMs => _json['dispatchAtMs'] as int?;
   int? get handoffAtMs => _json['handoffAtMs'] as int?;
@@ -62,8 +54,6 @@ class CompanionChatUsageReceipt {
   int? get httpStatus => _json['httpStatus'] as int?;
   String? get errorCode => _json['errorCode'] as String?;
 
-  /// Original Host snapshot, with nullable raw components and any separately
-  /// named runtime-normalized events. Do not sum cumulative snapshots/events.
   Map<String, Object?> get usage => _json['usage'] as Map<String, Object?>;
   Map<String, Object?> toJson() => _json;
 }
@@ -97,9 +87,6 @@ class CompanionChatUsageSnapshot {
       throw const DshProtocolException('invalid companion chat usage coverage');
     }
     if (state == 'unknown') {
-      // Revision zero is a coverage observation, not a new receipt version.
-      // Persist this gap even when old receipts have higher revisions; retain
-      // those receipts and the original delivery's instanceId unchanged.
       if (map['binding'] != null ||
           map['complete'] != false ||
           map['revision'] != 0 ||
@@ -166,9 +153,6 @@ class CompanionChatUsageSnapshot {
   String get requestId => _json['requestId'] as String;
   String get state => _json['state'] as String;
 
-  /// Only closes coverage of the captured phone-owned main-loop chat calls.
-  /// It says nothing about unmarked background/compaction calls, other Agents,
-  /// answer success, price completeness, or all provider token components.
   bool get complete => _json['complete'] as bool;
   int get revision => _json['revision'] as int;
   List<String> get gaps => (_json['gaps'] as List).cast<String>();
@@ -179,13 +163,6 @@ class CompanionChatUsageSnapshot {
 }
 
 extension CompanionChatUsageApi on DshClient {
-  /// Read the exact previously persisted delivery identity. Never replace its
-  /// instance ID with a freshly discovered capability to recover a missing
-  /// receipt. A different Host instance is accepted only as an empty explicit
-  /// unknown/instance-changed response; it is never evidence of zero cost.
-  ///
-  /// Null denotes a carrier without HTTP or an older unclaimed 404 route.
-  /// Both null and read failures leave existing accounting evidence intact.
   Future<CompanionChatUsageSnapshot?> readCompanionChatUsage({
     required String instanceId,
     required String sessionId,

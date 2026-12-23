@@ -1,10 +1,3 @@
-// The bars above the composer as one deck of cards: the todo bar, the goal
-// bar, the activity strip and a plugin's status line, folded into the front
-// card's row with the others peeking above it, or laid out one above another.
-// A tap on the folded deck spreads it; the round fold button beside the
-// spread deck's top card folds it again (remembered). Swiped up or down, the folded deck brings another card
-// to the front.
-
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals, precisionErrorTolerance;
@@ -20,7 +13,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'dock_pill.dart';
 
-/// 「叠起」 or 「展开」 the dock, remembered; folded by default.
 class DockFoldController extends Notifier<bool> {
   static const key = 'chat_dock_folded';
 
@@ -37,11 +29,9 @@ class DockFoldController extends Notifier<bool> {
       final stored = (await SharedPreferences.getInstance()).getBool(key);
       if (stored != null && ref.mounted) state = stored;
     } catch (_) {
-      // No preferences backend: the default.
     }
   }
 
-  /// Applies after the stored value is in, so a late load can't undo it.
   Future<void> set(bool folded) async {
     await _loaded;
     if (!ref.mounted) return;
@@ -49,51 +39,30 @@ class DockFoldController extends Notifier<bool> {
     try {
       await (await SharedPreferences.getInstance()).setBool(key, folded);
     } catch (_) {
-      // Kept for this run only.
     }
   }
 }
 
 final dockFoldedProvider = NotifierProvider<DockFoldController, bool>(DockFoldController.new);
 
-/// The deck's geometry, shared with its tests.
 abstract final class DockStackMetrics {
-  /// How much of each card behind shows above the one in front of it.
   static const peek = 6.0;
 
-  /// Cards behind the front one that show; the rest hide behind the last.
   static const peeks = 2;
 
-  /// Each card further back is this much smaller.
   static const shrink = 0.05;
 
-  /// And this much fainter.
   static const fade = 0.18;
 
-  /// Between the front card and [DockStack.accessory].
   static const accessoryGap = 8.0;
 
-  /// The round fold button beside the spread deck's top card (as high as a bar).
   static const foldSize = DockMetrics.height;
 
-  /// A swipe this long brings the next card to the front.
   static const turnDistance = 48.0;
 
-  /// A flick this fast does too, however short.
   static const turnVelocity = 300.0;
 }
 
-/// The docked bars, folded or spread ([dockFoldedProvider]).
-///
-/// [cards] are the bars' slots from the top down, each with
-/// [DockMetrics.gap] under it and 0 high while it has nothing to show; the
-/// lowest one showing is the front card, until a swipe on the folded deck
-/// brings another one forward (down: the next one behind; up: the back one).
-/// Cards coming or going put the lowest one in front again. [accessory] sits
-/// right of the front card and is as high as it (「自动允许中」 beside the
-/// activity strip): it stays tappable on the folded deck. With fewer than two
-/// cards showing there is nothing to fold and the deck is the plain column.
-/// Spread, a round fold button sits right of the top card: no row of its own.
 class DockStack extends ConsumerStatefulWidget {
   const DockStack({super.key, required this.cards, this.accessory});
 
@@ -105,20 +74,15 @@ class DockStack extends ConsumerStatefulWidget {
 }
 
 class _DockStackState extends ConsumerState<DockStack> with TickerProviderStateMixin {
-  /// 0 folded, 1 spread. It follows the preference alone: with fewer than two
-  /// cards both layouts are the same column.
   late final AnimationController _spread = AnimationController(
     vsync: this,
     value: ref.read(dockFoldedProvider) ? 0 : 1,
   );
   late final CurvedAnimation _curve = CurvedAnimation(parent: _spread, curve: AppMotion.glide);
 
-  /// Cards brought forward by swipes ([RenderDockStack.turn]); between whole
-  /// numbers while one moves.
   late final AnimationController _turn = AnimationController.unbounded(vsync: this);
   double _swipeFrom = 0;
 
-  /// The cards showing, by index, after the last layout.
   List<int> _shown = const [];
 
   @override
@@ -132,7 +96,6 @@ class _DockStackState extends ConsumerState<DockStack> with TickerProviderStateM
   void _onShown(List<int> shown) {
     if (!mounted || listEquals(shown, _shown)) return;
     setState(() => _shown = shown);
-    // Another set of cards: the lowest one is in front again.
     _turn.value = 0;
   }
 
@@ -144,7 +107,6 @@ class _DockStackState extends ConsumerState<DockStack> with TickerProviderStateM
   }
 
   void _swipe(DragUpdateDetails details) {
-    // Down pulls the next card forward; one card a swipe.
     final next = _turn.value + details.primaryDelta! / DockStackMetrics.turnDistance;
     _turn.value = next.clamp(_swipeFrom - 1, _swipeFrom + 1);
   }
@@ -188,7 +150,6 @@ class _DockStackState extends ConsumerState<DockStack> with TickerProviderStateM
         hasAccessory: accessory != null,
         onShown: _onShown,
         children: [
-          // Folded, the deck takes the tap: the cards neither answer it nor read out.
           for (final card in widget.cards)
             IgnorePointer(
               ignoring: folded,
@@ -202,8 +163,6 @@ class _DockStackState extends ConsumerState<DockStack> with TickerProviderStateM
         ],
       ),
     );
-    // One shape folded or spread, only the callbacks change: a different
-    // parent would mount the cards afresh and replay their rise.
     return Semantics(
       button: folded ? true : null,
       label: folded ? l10n.chatDockFolded(_shown.length) : null,
@@ -227,7 +186,6 @@ class _DockStackState extends ConsumerState<DockStack> with TickerProviderStateM
   }
 }
 
-/// The round fold button beside the spread deck's top card.
 class _FoldButton extends StatelessWidget {
   const _FoldButton({required this.onTap});
 
@@ -245,7 +203,6 @@ class _FoldButton extends StatelessWidget {
         key: const ValueKey('dock-fold'),
         tier: GlassTier.chrome,
         stadium: true,
-        // One backdrop sample with the deck's bars.
         grouped: true,
         onTap: onTap,
         child: SizedBox.square(
@@ -286,14 +243,11 @@ class _DockStackLayout extends MultiChildRenderObjectWidget {
 }
 
 class DockStackParentData extends DockCardParentData {
-  /// Uniform scale about the card's top centre.
   double scale = 1;
   double opacity = 1;
 
-  /// How much of the card shows, from its top (the rest is behind the front card).
   double? clipHeight;
 
-  /// Paint order: the higher, the further back. Null: not drawn (0 high).
   double? depth;
 
   final clipHandle = LayerHandle<ClipRectLayer>();
@@ -308,27 +262,8 @@ class DockStackParentData extends DockCardParentData {
   }
 }
 
-/// Where a card goes in one arrangement of the deck.
 typedef _Place = ({double y, double scale, double opacity, double clip, double depth});
 
-/// Lays the cards out between folded ([spread] 0) and spread (1).
-///
-/// Spread, the cards stand one above another as a column. Folded, the front
-/// card sits at the bottom and each card behind it rises
-/// [DockStackMetrics.peek] above the next one in, [DockStackMetrics.shrink]
-/// smaller and [DockStackMetrics.fade] fainter, cut off where the card in
-/// front of it begins. Every card moves straight between its places; the
-/// deck's height follows.
-///
-/// The front card is the lowest one showing, [turn] cards further round: each
-/// whole turn brings the next card behind it to the front and sends it to the
-/// back. Between two whole turns the folded deck is between those two
-/// arrangements, the card changing places passing behind the others halfway.
-///
-/// The bars grow in and out on their own ([DockSlot], the activity strip's
-/// rise): a card counts by how much of a bar's height it has, so a card
-/// rising to the front slides over the one it replaces instead of the deck
-/// jumping.
 class RenderDockStack extends RenderBox
     with ContainerRenderObjectMixin<RenderBox, DockStackParentData>, RenderBoxContainerDefaultsMixin<RenderBox, DockStackParentData> {
   RenderDockStack({required this._spread, required this._turn, required this._hasAccessory, required this.onShown});
@@ -378,7 +313,6 @@ class RenderDockStack extends RenderBox
     return all;
   }
 
-  /// The cards showing front to back after [turns] whole turns.
   static List<int> order(List<int> shown, int turns) {
     final n = shown.length;
     if (n == 0) return const [];
@@ -394,8 +328,6 @@ class RenderDockStack extends RenderBox
     final accessory = hasAccessory && all.isNotEmpty ? all.removeLast() : null;
     final cards = all;
     for (final card in cards) {
-      // Probe visibility at the last settled width. A full-width probe can
-      // unwrap todo rows and clamp their scroll offset before we narrow again.
       final probeWidth = card.hasSize ? card.size.width.clamp(0.0, width) : width;
       card.layout(BoxConstraints.tightFor(width: probeWidth), parentUsesSize: true);
     }
@@ -410,10 +342,8 @@ class RenderDockStack extends RenderBox
     final to = order(shown, whole + 1);
     final spreadFront = shown.lastOrNull;
     final spreadTop = shown.firstOrNull;
-    // Spread, a deck has its fold button beside the top card.
     final folding = shown.length >= 2 ? t : 0.0;
 
-    // Beside the accessory: the front card folded, the lowest one spread.
     Size? side;
     var accessoryRoom = 0.0;
     if (accessory != null) {
@@ -434,7 +364,6 @@ class RenderDockStack extends RenderBox
     }
     double height(int i) => cards[i].size.height;
 
-    // Spread: a column.
     final spreadY = <double>[];
     var y = 0.0;
     for (final card in cards) {
@@ -482,7 +411,6 @@ class RenderDockStack extends RenderBox
         ..offset = Offset(width - side.width, top)
         ..scale = 1
         ..opacity = mix(mix(a.frontWeight, b.frontWeight, f), spreadFront == null ? 0 : _weight(height(spreadFront)), t)
-        // Clip only while rising. A full-height clip slices off the chip's outer shadow.
         ..clipHeight = visible < side.height ? visible : null
         ..depth = spreadFront == null ? null : -1;
     }
@@ -510,8 +438,6 @@ class RenderDockStack extends RenderBox
     }
   }
 
-  // The risk chip changes from a labelled stadium to a circle. Between it
-  // and the front card, the rear shells are visible below the usual peek.
   void _cutOutFront(List<RenderBox> cards, List<int> order, RenderBox? accessory) {
     final chip = accessory?.parentData as DockStackParentData?;
     final folded = spread == 0 && turn == turn.roundToDouble();
@@ -530,8 +456,6 @@ class RenderDockStack extends RenderBox
         data.cover = null;
         continue;
       }
-      // Convert the union of nearer faces to the local coordinates used by
-      // this card's paint and by the shared backdrop mask.
       final nearer = cards[order[index - 1]];
       final front = nearer.parentData! as DockStackParentData;
       final outline = front.cardOutline(nearer.size).transform(front.transformFor(nearer.size).storage);
@@ -544,10 +468,8 @@ class RenderDockStack extends RenderBox
     }
   }
 
-  /// How much of a bar's slot a card has grown to.
   static double _weight(double height) => (height / (DockMetrics.height + DockMetrics.gap)).clamp(0.0, 1.0);
 
-  /// The folded deck with [order]'s first card in front.
   static ({Map<int, _Place> places, double height, double frontTop, double frontWeight}) _fold(
     List<int> order,
     double Function(int) height,
@@ -563,8 +485,6 @@ class RenderDockStack extends RenderBox
       if (k < DockStackMetrics.peeks) rise += DockStackMetrics.peek * _weight(height(i)) * frontWeight;
       rises.add(rise);
     }
-    // Under the peeks: a bar's height at least while one is behind, so a
-    // front card still growing in rises over it from the bottom.
     var base = height(front);
     for (final i in behind) {
       final h = height(i).clamp(0.0, bar);
@@ -579,13 +499,10 @@ class RenderDockStack extends RenderBox
       final step = (k + 1).clamp(0, DockStackMetrics.peeks) * frontWeight;
       final cardY = rise - rises[k];
       final scale = 1 - DockStackMetrics.shrink * step;
-      // Only its own peek shows: the glass in front is see-through and
-      // samples the chat behind the deck, not the cards under it.
       final nextTop = k == 0 ? frontTop : rise - rises[k - 1];
       places[i] = (
         y: cardY,
         scale: scale,
-        // Beyond the last peek a card hides behind the one before it.
         opacity: k >= DockStackMetrics.peeks ? 1 - frontWeight : 1 - DockStackMetrics.fade * step,
         clip: ((nextTop - cardY) / scale).clamp(0.0, height(i)),
         depth: k + 1.0,
@@ -594,7 +511,6 @@ class RenderDockStack extends RenderBox
     return (places: places, height: deckHeight, frontTop: frontTop, frontWeight: frontWeight);
   }
 
-  /// Back to front: the furthest card first, the accessory last.
   List<RenderBox> get _paintOrder {
     final drawn = [
       for (final child in _children)
@@ -608,8 +524,6 @@ class RenderDockStack extends RenderBox
   final _peekClip = LayerHandle<ClipPathLayer>();
   final _peekFilter = LayerHandle<BackdropFilterLayer>();
 
-  // Sample once in deck coordinates, outside the per-card transforms and
-  // opacity layers. Only the visible slivers may blur the wallpaper.
   void _paintPeekBackdrop(PaintingContext context, Offset offset, List<RenderBox> cards) {
     Path? mask;
     ImageFilterConfig? filter;
@@ -628,8 +542,6 @@ class RenderDockStack extends RenderBox
       _peekFilter.layer = null;
       return;
     }
-    // The whole deck can be shorter than its bottom gap during re-entry.
-    // Keep a full bar of samples even then; the mask still clips the output.
     final bounds = mask.getBounds();
     final bottom = math.max(bounds.top + DockMetrics.height, size.height - DockMetrics.gap);
     final sample = Rect.fromLTRB(bounds.left, bounds.top, bounds.right, bottom);
@@ -686,7 +598,6 @@ class RenderDockStack extends RenderBox
         data.clipHandle.layer = context.pushClipRect(
           needsCompositing,
           offset,
-          // Sideways the glass's shadow may spill; downwards nothing passes the front card.
           Rect.fromLTRB(-size.width, o.dy - size.height, size.width * 2, o.dy + clip * data.scale),
           place,
           oldLayer: data.clipHandle.layer,

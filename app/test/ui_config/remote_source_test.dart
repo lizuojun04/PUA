@@ -1,6 +1,3 @@
-// The remote source against a fake host: DSH home from the skill or $HOME,
-// reads, paging, `workspaceFiles/changes`, the polling fallback, refusals.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -18,7 +15,6 @@ class FakeRemoteHost implements UiRemoteHost {
   @override
   String? userHome = '/home/u';
 
-  /// path → text (absent paths are not found).
   final files = <String, String>{};
   final versions = <String, int>{};
   int pageLines = 5000;
@@ -26,8 +22,6 @@ class FakeRemoteHost implements UiRemoteHost {
   int probes = 0;
   DshRemoteException? refuse;
 
-  /// Older hosts refuse to watch a file that does not exist; DSH 0.2.1
-  /// watches it and reports the creation.
   bool watchMissingFails = false;
   final watchers = <String, StreamController<DshWorkspaceWatchFrame>>{};
   final watchRequests = <String>[];
@@ -342,7 +336,6 @@ void main() {
     expect(await remote.recentSessionId(), 'cached-new');
     expect(carrier.calls.where((c) => c == 'session/list'), isEmpty);
 
-    // Asking again while knownSessions still has the same rejected id falls back to live session/list.
     expect(await remote.recentSessionId(), 'fallback');
     expect(carrier.calls.where((c) => c == 'session/list'), hasLength(1));
   });
@@ -356,8 +349,6 @@ void main() {
   });
 }
 
-/// RPC answers for [DshUiRemoteHost], plus a mux link whose handshake reports
-/// the host's $HOME.
 class _Carrier extends DshCarrier {
   final calls = <String>[];
   final handlers = <String, Object? Function(Map<String, Object?> args)>{};

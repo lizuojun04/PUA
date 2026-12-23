@@ -189,7 +189,6 @@ class _Wire implements DshMuxLink {
   void endUplink(String streamId) {}
 }
 
-// Public HostLink boundary only: the real connection/source/page consumers run.
 class _PublishingLink extends HostLink {
   _PublishingLink(this.currentClient, this.resources) : owned = [currentClient];
   final _Resources resources;
@@ -234,7 +233,6 @@ class _PublishingLink extends HostLink {
   }
 
   Future<void> _close() async {
-    // A already started at replacement; never call its close a second time.
     for (final client in owned) {
       if (client.firstClose == null) unawaited(client.close());
     }
@@ -371,7 +369,6 @@ void main() {
           expect(tester.element(find.byType(ArtifactPreviewPage)), same(page));
           expect(page.mounted, isTrue);
           expect(current.mux.state, DshConnectionState.connected);
-          // First target semantic gate: do not await a nonexistent B watch.
           _watchScope(current.wire.links.last);
           current.wire.text = 'updated preview content';
           current.wire.version = 'v2';
@@ -396,7 +393,6 @@ void main() {
               resources.release('active subscription', () => active?.close());
               resources.release('container', () => container?.dispose());
               resources.release('link close', () => unawaited(link.close()));
-              // A B-created prepare failure can precede publication to the Link.
               final other = b;
               if (other != null && other.firstClose == null) {
                 resources.release('unpublished B', () => unawaited(other.close()));

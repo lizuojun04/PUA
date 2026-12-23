@@ -1,5 +1,3 @@
-// This translation unit uses genuine Ark N-API; never force-include the Node
-// rename header here. The runner inside libnode crosses only a C ABI.
 #include "host_core.h"
 #include "file_access.h"
 #include "workspace_grants.h"
@@ -93,8 +91,6 @@ napi_value Start(napi_env env, napi_callback_info info) {
     Check(napi_get_cb_info(env, info, &count, &argument, nullptr, nullptr));
     if (count != 1) throw dsh::HostError("ERR_OHOS_HOST_ARGUMENT", "Host options are required");
     auto options = Options(env, argument);
-    // The require-builtin addon finds V8 with dlsym(RTLD_DEFAULT). libnode came in
-    // as a local dependency of this library, so its symbols are global only after this.
     if (dlopen("libnode.so", RTLD_NOW | RTLD_NOLOAD | RTLD_GLOBAL) == nullptr) {
       throw dsh::HostError("ERR_OHOS_HOST_NODE_SYMBOLS", "The embedded Node library could not be made global");
     }
@@ -262,7 +258,6 @@ napi_value PhoneOperation(napi_env env,napi_callback_info info) {
     size_t count=3;napi_value a[3];Check(napi_get_cb_info(env,info,&count,a,nullptr,nullptr));
     if(count<2)throw dsh::HostError("ERR_OHOS_PHONE_ARGUMENT","Phone operation and scope required");
     auto operation=String(env,a[0]);auto key=PhoneKey(env,a[1]);napi_value yes,no;
-    // Allocate all boolean return handles before the irreversible consume.
     Check(napi_get_boolean(env,true,&yes));Check(napi_get_boolean(env,false,&no));
     if(operation=="check") {
       const auto state=Host().Phone().Check(key);
@@ -299,9 +294,8 @@ napi_value Initialize(napi_env env, napi_value exports) {
 
 napi_module module = {1, 0, nullptr, Initialize, "dsh_host", nullptr, {nullptr, nullptr, nullptr, nullptr}};
 __attribute__((constructor)) void Register() { napi_module_register(&module); }
-}  // namespace
+}
 
-// The only cross-DSO lifecycle entry is read-only. Ark NAPI owns all mutations.
 extern "C" __attribute__((visibility("default")))
 int dsh_host_lifecycle_snapshot_v1(DshHostLifecycleSnapshotV1* output,uint32_t size) noexcept {
   try { return Host().Lifecycle().Snapshot(output,size); }

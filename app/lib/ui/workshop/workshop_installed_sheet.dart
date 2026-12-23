@@ -1,12 +1,3 @@
-// One installed row, opened: what this phone knows about it, what is wrong
-// with it in plain words, and 更新 / 卸载 (docs/design/workshop.md).
-//
-// Everything shown comes from the local record (the receipt) plus whatever
-// the public catalogue added to the row; a row without a trusted receipt
-// shows its local id and its problem, nothing guessed. The sheet does the
-// asking (卸载 is confirmed here) and hands the choice back; the list is the
-// one that calls the controllers.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -25,40 +16,30 @@ import '../theme/theme.dart';
 import 'workshop_text.dart';
 import 'workshop_widgets.dart';
 
-/// What the person chose in the sheet. The list acts on it after the sheet
-/// has closed.
 sealed class WorkshopInstalledChoice {
   const WorkshopInstalledChoice();
 }
 
-/// 更新: open [entry]'s detail, where installing is done.
 class WorkshopInstalledUpdate extends WorkshopInstalledChoice {
   const WorkshopInstalledUpdate(this.entry);
 
   final WorkshopEntry entry;
 }
 
-/// 卸载, already confirmed: [local] is the row's own object, to be passed on
-/// as it is.
 class WorkshopInstalledUninstall extends WorkshopInstalledChoice {
   const WorkshopInstalledUninstall(this.local);
 
   final WorkshopLocalEntry local;
 }
 
-/// Opens [row]'s sheet. Null when it was just closed.
 Future<WorkshopInstalledChoice?> showWorkshopInstalledSheet(BuildContext context, WorkshopInstalledRow row) {
   return showAppSheet<WorkshopInstalledChoice>(
     context,
-    // As tall as what it has to say (its notes can run to several lines);
-    // past the screen it scrolls.
     isScrollControlled: true,
     builder: (_) => WorkshopInstalledSheet(opened: row),
   );
 }
 
-/// The row's name: the public title when the catalogue has the item, else the
-/// id its receipt carries, else (no trusted receipt) the local id.
 String workshopInstalledTitle(WorkshopInstalledRow row, String languageCode) {
   if (row.publicEntry case final entry?) return workshopTitleOf(entry.metadata, languageCode);
   return switch (row.local) {
@@ -67,13 +48,6 @@ String workshopInstalledTitle(WorkshopInstalledRow row, String languageCode) {
   };
 }
 
-/// What the last uninstall says about [row]: [WorkshopRemovalPhase.idle]
-/// unless it was this row's.
-///
-/// A running or failed removal follows the row through a re-read (same slot,
-/// same receipt). A finished one only marks the very object it removed: a row
-/// that is still listed because the list could not refresh, not a later
-/// install into the same slot.
 WorkshopRemovalPhase workshopInstalledRemovalOf(WorkshopInstalledRow row, WorkshopRemovalState removal) {
   final target = removal.target;
   final local = row.local;
@@ -90,10 +64,6 @@ WorkshopRemovalPhase workshopInstalledRemovalOf(WorkshopInstalledRow row, Worksh
   return mine ? removal.phase : WorkshopRemovalPhase.idle;
 }
 
-/// What kind of local problem a diagnostic code is. Which codes mean "the
-/// package itself is wrong" is the data layer's list
-/// ([workshopPackageValidationCodes]); a code this page has no name for is
-/// [other], never a guess from how it is spelled.
 enum _LocalIssue { broken, unreadable, record, other }
 
 _LocalIssue _localIssue(String code) => switch (code) {
@@ -103,7 +73,6 @@ _LocalIssue _localIssue(String code) => switch (code) {
   _ => _LocalIssue.other,
 };
 
-/// A local problem in a few words, for a row's status line.
 String workshopInstalledIssueLine(L10n l10n, String code) => switch (_localIssue(code)) {
   _LocalIssue.broken => l10n.workshopInstalledIssueBroken,
   _LocalIssue.unreadable => l10n.workshopInstalledIssueUnreadable,
@@ -111,7 +80,6 @@ String workshopInstalledIssueLine(L10n l10n, String code) => switch (_localIssue
   _LocalIssue.other => l10n.workshopInstalledIssueOther,
 };
 
-/// As [workshopInstalledIssueLine], as a sentence.
 String _issueText(L10n l10n, String code) => switch (_localIssue(code)) {
   _LocalIssue.broken => l10n.workshopInstalledNoteBroken,
   _LocalIssue.unreadable => l10n.workshopInstalledNoteUnreadable,
@@ -119,8 +87,6 @@ String _issueText(L10n l10n, String code) => switch (_localIssue(code)) {
   _LocalIssue.other => l10n.workshopInstalledNoteOther,
 };
 
-/// Why the catalogue's side of [row] is not simply "fine", as a sentence;
-/// null when there is nothing to say (or a louder note already says it).
 String? _remoteText(L10n l10n, WorkshopInstalledRow row) => switch (row.remoteUnavailable) {
   null => null,
   'workshop_other_origin' => l10n.workshopInstalledNoteOtherOrigin,
@@ -131,8 +97,6 @@ String? _remoteText(L10n l10n, WorkshopInstalledRow row) => switch (row.remoteUn
   _ => l10n.workshopInstalledNoteUnavailable,
 };
 
-/// The row's square: the item's own tint when its identity is trusted, a
-/// plain mark when all that is known is that something is there.
 class WorkshopInstalledAvatar extends StatelessWidget {
   const WorkshopInstalledAvatar(this.row, {super.key, this.size = 40});
 
@@ -144,7 +108,6 @@ class WorkshopInstalledAvatar extends StatelessWidget {
     if (row.publicEntry case final entry?) return WorkshopEntryAvatar(entry, size: size);
     final local = row.local;
     if (local is WorkshopInstalled) {
-      // The same tint WorkshopAvatar gives this identity.
       return PluginAvatar(name: local.receipt.identity, title: local.receipt.id, size: size);
     }
     final scheme = Theme.of(context).colorScheme;
@@ -161,8 +124,6 @@ class WorkshopInstalledAvatar extends StatelessWidget {
 class WorkshopInstalledSheet extends ConsumerWidget {
   const WorkshopInstalledSheet({super.key, required this.opened});
 
-  /// The row the list showed when the sheet opened. The sheet follows its
-  /// slot (the local id): the catalogue's half may arrive while it is up.
   final WorkshopInstalledRow opened;
 
   Future<void> _askUninstall(BuildContext context, WorkshopInstalledRow row, String title) async {
@@ -189,7 +150,6 @@ class WorkshopInstalledSheet extends ConsumerWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    // The object the person was looking at when they said yes, unchanged.
     Navigator.of(context).pop(WorkshopInstalledUninstall(row.local));
   }
 
@@ -202,10 +162,7 @@ class WorkshopInstalledSheet extends ConsumerWidget {
     final listed = state.rows.where((r) => r.local.localId == opened.local.localId).firstOrNull;
     final row = listed ?? opened;
     final removal = workshopInstalledRemovalOf(row, state.removal);
-    // The list is being read, or could not be: a row missing from it says
-    // nothing about the phone, so what was opened stays, with its actions.
     final unread = listed == null && (state.loading || state.loadError != null);
-    // Removed while the sheet was up, or removed with the list not yet re-read.
     final gone = (listed == null && !unread) || removal == WorkshopRemovalPhase.succeeded;
     final local = row.local;
     final title = workshopInstalledTitle(row, locale);
@@ -225,8 +182,6 @@ class WorkshopInstalledSheet extends ConsumerWidget {
             l10n.workshopInstalledRemoveFailed(workshopErrorLine(l10n, state.removal.error ?? '')),
             tone: WorkshopNoteTone.danger,
             padding: notePadding,
-            // Put away on the person's tap, never from a listener: the row
-            // goes back to what the phone says about it.
             actionLabel: l10n.workshopInstalledDismissFailure,
             onAction: () => ref.read(workshopInstalledProvider.notifier).acknowledgeRemoval(),
           ),
@@ -264,7 +219,6 @@ class WorkshopInstalledSheet extends ConsumerWidget {
                       ListPageRow(title: l10n.commonVersion, value: receipt.version),
                       ListPageRow(title: l10n.workshopInstalledFactOrigin, value: receipt.origin.host),
                     ],
-                    // No trusted receipt: the slot's name is all there is.
                     WorkshopInstallationIssue(:final localId) => [
                       ListPageRow(title: l10n.workshopInstalledFactLocalId, value: localId),
                     ],
@@ -300,7 +254,6 @@ class WorkshopInstalledSheet extends ConsumerWidget {
                       foregroundColor: colors.danger,
                       side: busy ? null : BorderSide(color: colors.danger.withValues(alpha: 0.5)),
                     ),
-                    // One removal at a time; the row shows the one running.
                     onPressed: busy ? null : () => unawaited(_askUninstall(context, row, title)),
                     child: Text(l10n.hubPluginUninstall),
                   ),

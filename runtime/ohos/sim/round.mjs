@@ -69,13 +69,12 @@ if (values['linked-publication-fixture'] !== undefined) {
       scope: 'Linux pre-Start registration fixture; not an OHOS product library' };
   }
 }
-await mkdir(out, { recursive: false }); // A measurement never silently reuses another case's home.
+await mkdir(out, { recursive: false });
 const workspace = join(out, 'workspace');
 await mkdir(workspace);
-// The host supplies an existing private application data directory before imports.
 await mkdir(join(out, 'home'), { mode: 0o700 });
 const require = createRequire(join(prefix, 'package.json'));
-const { WebSocket } = require('ws'); // Already in the locked DSH dependency tree.
+const { WebSocket } = require('ws');
 const modelFactory = values['model-fixture']
   ? (await import(pathToFileURL(resolve(values['model-fixture'])))).startFakeModel : startFakeModel;
 const model = await modelFactory(workspace);
@@ -88,7 +87,7 @@ await writeFile(overlay, JSON.stringify([
   } } } },
   { id: 'agent-default-model', config: { provider: 'ohos-fake', model: 'ohos-script' } },
   { id: 'session-title-llm', disabled: true },
-], null, 2)); // JSON is valid YAML and cannot inject expressions from paths.
+], null, 2));
 
 function exchange(url, { body, cookie } = {}) {
   return new Promise((accept, reject) => {
@@ -127,7 +126,6 @@ const env = {
 };
 if (linkedPublicationFixture) {
   env.LD_PRELOAD = linkedPublicationFixture.path;
-  // On Linux no Ark module hosts the engine, so a fixture in the native directory stands in.
   const host = nativeLibraryDirectory && join(nativeLibraryDirectory, 'libdsh_host.so');
   if (host && await stat(host).then(() => true, () => false)) env.LD_PRELOAD += ':' + host;
 }
@@ -135,7 +133,6 @@ if (nativeLibraryDirectory) env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR = nativeLibraryDi
 if (compileCacheDirectory) env.NODE_COMPILE_CACHE = compileCacheDirectory;
 if (values.mode === 'sim') {
   env.DSH_GO_OHOS_SIM_ADDONS = JSON.stringify(allowedAddons.map((entry) => entry.path));
-  // The exact allowlist must not become a copied native binary in a tmp cache.
   env.NARB_DISABLE_NATIVE_CACHE = '1';
 }
 if (values.platform) env.DSH_GO_OHOS_SIM_PLATFORM = 'openharmony';
@@ -273,7 +270,7 @@ try {
     const force = setTimeout(() => engine.kill('SIGKILL'), 5000);
     engine.kill('SIGTERM'); await engineClosed; clearTimeout(force);
   }
-  await engineClosed; // Includes spawn failure and drains stdout/stderr before writing evidence.
+  await engineClosed;
   await model.close();
   for (const line of engineLog.split('\n')) {
     if (!line.startsWith('[dsh-ohos-loader] ')) continue;

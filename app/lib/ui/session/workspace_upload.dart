@@ -1,7 +1,3 @@
-// 「传文件到电脑」 atop the 「文件」 tab on a Remote computer: files picked on
-// the phone go straight into the conversation's workspace on the computer
-// (ds-harness-remote `workspace.upload.v1`), without sending a message.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,10 +13,6 @@ import '../common/brief_notice.dart';
 import '../common/list_page_row.dart';
 import '../theme/app_icons.dart';
 
-/// One row, shown only while the live connection is a Remote Host whose
-/// plugin declared `workspace.upload.v1`. Files keep their original bytes
-/// (the system file picker, not the gallery's downscaling); the Host puts
-/// them at the workspace root and picks the final name on a clash.
 class WorkspaceUploadRow extends ConsumerStatefulWidget {
   const WorkspaceUploadRow({super.key, required this.sessionId});
 
@@ -61,8 +53,6 @@ class _WorkspaceUploadRowState extends ConsumerState<WorkspaceUploadRow> {
       if (picked.problem case final problem?) showBriefNotice(context, problem);
       return;
     }
-    // Pinned to the connection the user picked on: a Host switch mid-way
-    // ends the batch instead of sending the rest elsewhere.
     final client = ref.read(activeConnectionProvider).value?.client;
     if (client == null || !client.supportsWorkspaceUpload) {
       showBriefNotice(context, l10n.fileUploadFailed);
@@ -93,8 +83,6 @@ class _WorkspaceUploadRowState extends ConsumerState<WorkspaceUploadRow> {
       _total = 0;
       _current = null;
     });
-    // Another Host took over meanwhile: its folder and its page are not
-    // where these files went.
     if (!stillHere()) return;
     if (sent.isNotEmpty) {
       unawaited(ref.read(workspaceDirProvider((widget.sessionId, '')).notifier).refresh());
@@ -107,9 +95,6 @@ class _WorkspaceUploadRowState extends ConsumerState<WorkspaceUploadRow> {
   Widget build(BuildContext context) {
     final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
     if (client == null) return _busy ? _row(context) : const SizedBox.shrink();
-    // The Host may gain or lose the capability on a reconnect in place, which
-    // keeps the same client, and a dropped link has none: look again on every
-    // connection state change.
     return StreamBuilder<Object?>(
       stream: client.mux.states,
       builder: (context, _) => client.supportsWorkspaceUpload || _busy ? _row(context) : const SizedBox.shrink(),

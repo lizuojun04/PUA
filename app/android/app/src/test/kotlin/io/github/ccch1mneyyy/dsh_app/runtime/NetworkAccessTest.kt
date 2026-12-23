@@ -7,7 +7,6 @@ class NetworkAccessTest {
     @Test fun logsOnlyChanges() {
         val access = NetworkAccess()
         val watch = access.startWatch()
-        // The first report after registering is usually "not blocked": nothing to say.
         assertNull(access.onBlocked(watch, nowBlocked = false, inForeground = true))
         assertFalse(access.isBlocked)
 
@@ -16,7 +15,6 @@ class NetworkAccessTest {
         assertTrue(cut!!.contains("blocked this app's network"))
         assertTrue(cut.contains("app in background"))
         assertTrue(access.isBlocked)
-        // Repeated reports (another network, a capability change) stay quiet.
         assertNull(access.onBlocked(watch, nowBlocked = true, inForeground = false))
 
         val back = access.onBlocked(watch, nowBlocked = false, inForeground = true)
@@ -47,7 +45,6 @@ class NetworkAccessTest {
         access.onBlocked(watch, nowBlocked = true, inForeground = false)
         access.reset(watch)
         assertFalse(access.isBlocked)
-        // A new run starts clean: the next block is news again.
         val restartedWatch = access.startWatch()
         assertNotNull(access.onBlocked(restartedWatch, nowBlocked = true, inForeground = false))
     }
@@ -55,7 +52,6 @@ class NetworkAccessTest {
     @Test fun callbackAlreadyDispatchedBeforeRetirementCannotRestoreBlockedState() {
         val access = NetworkAccess()
         val old = access.startWatch()
-        // The callback owns its registration even if invocation/enqueue resumes later.
         val lateCallback = { access.onBlocked(old, true, false, 1000) }
         access.reset(old)
         assertNull(lateCallback())

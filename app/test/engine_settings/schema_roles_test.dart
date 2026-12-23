@@ -14,8 +14,6 @@ import 'support.dart';
 Object roleFixture() => jsonDecode(File('test/engine_settings/fixtures/schemastery-roles.json').readAsStringSync());
 FakeSettingsHost roleHost(String key, Object? value) {
   final root = SchemaNode.fromJson(roleFixture());
-  // Keep the true serialized refs, changing only the root's field selection
-  // so each test can reach a control on a phone without artificial tall views.
   final json = roleFixture() as Map<String, dynamic>;
   final refs = json['refs'] as Map<String, dynamic>;
   final rootJson = refs['${json['uid']}'] as Map<String, dynamic>;

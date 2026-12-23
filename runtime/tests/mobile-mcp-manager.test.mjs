@@ -61,7 +61,7 @@ test('session identity, private ownership, collision, sharing, and durable revok
 
 test('all adapters use session-scoped MCP loans, including native DSH', { skip: !anchor }, async t => {
   const { dir, access } = await setup(t);
-  const server = new PeerServer({}, dir);
+  const server = new PeerServer(dir);
   try {
     for (const id of ['codex','claude','acp:agy','acp:kimi','acp:zcode','acp:custom-example']) {
       const loan = await server.lend(access, id);

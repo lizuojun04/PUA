@@ -1,8 +1,6 @@
 window.__ModuleLoader__.load({
 	id: "pua-bridge",
 	factory: (require) => {
-		// Boot awaits this factory before mounting Markdown, whose file-link parser
-		// calls URL.canParse. Older WebViews have URL but lack that static method.
 		const URLConstructor = URL;
 		if (typeof URLConstructor.canParse !== "function") {
 			Object.defineProperty(URLConstructor, "canParse", {
@@ -12,8 +10,6 @@ window.__ModuleLoader__.load({
 				value: {
 					canParse(url) {
 						if (arguments.length === 0) throw new TypeError("URL.canParse requires a URL argument");
-						// WebIDL converts both arguments before parsing; conversion errors
-						// must escape rather than becoming an invalid-URL result.
 						const urlString = `${url}`;
 						const base = arguments[1];
 						const baseString = base === undefined ? undefined : `${base}`;
@@ -28,22 +24,6 @@ window.__ModuleLoader__.load({
 			});
 		}
 		var module = { exports: {} };
-		// pua-bridge, browser half (docs/design/plugin-seams.md §5.2, §6.1).
-		//
-		// 1. Attribution: prefer the public `module` owner on each slot entry. Older hosts only record
-		//    `registrant` (the plugin's exported name), so retain Loader-entry stamps for them.
-		//    Cordis starts service consumers one microtask after `internal/service` fires; wrapping
-		//    legacy `_register` then captures their entries. Hence no `inject` and
-		//    `dsh.client.immediately`.
-		// 2. Occupancy: reports every slot's entries to POST /pua/v1/occupancy (debounced, deduped).
-		// 3. Island mode (`#pua-island=<slot>[,<slot>...]` or `window.__dshGoBridge.mask([...])`):
-		//    shadows the official entries of those list / keyed slots with empty ones at a lower
-		//    priority. Outlets that render entry components (input dock, header actions) then show only
-		//    third-party entries; menus whose owner draws entry labels itself (sidebar.panellist,
-		//    settings navigation) keep a stub row per masked cell, which the island's CSS must hide.
-		// 4. Right pane tabs: a `sidebar.right.pane.tab(.title)` entry is keyed by a tab type id whose
-		//    name lives in the `sidebarRightTabs` registry, not in the slot. Reports carry that type
-		//    (`tab`, and `label` = its name); `openTab(id)` / `#pua-tab=<id>` opens it on screen.
 		const NAME = "pua-bridge";
 		const ORIGINAL = Symbol.for("cordis.original");
 		const MASK_PRIORITY = -1000000007;
@@ -52,7 +32,6 @@ window.__ModuleLoader__.load({
 		const finite = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 		const raw = (service) => (service && service[ORIGINAL]) || service;
 
-		/** Package of the Loader entry owning `fiber` (walks up to the nearest entry fiber). */
 		function packageOfFiber(fiber) {
 			for (let f = fiber, depth = 0; f && depth < 64; depth++) {
 				const name = f.entry && f.entry.options && f.entry.options.name;
@@ -90,7 +69,6 @@ window.__ModuleLoader__.load({
 		const RIGHT_TAB_SLOTS = new Set(["sidebar.right.pane.tab", "sidebar.right.pane.tab.title"]);
 		const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-		/** One right pane tab type, JSON-safe: what the guide calls it and how to open it. */
 		function tabTypeInfo(definition) {
 			const guide = (Array.isArray(definition.guide) ? definition.guide : []).map((g) => {
 				const entry = { id: String(g.id), order: finite(g.order) };
@@ -109,13 +87,11 @@ window.__ModuleLoader__.load({
 		}
 
 		function apply(ctx) {
-			// StoredEntry -> package. Kept on the page, so a re-applied bridge (HMR, plugin reload)
-			// still knows the entries stamped by its predecessor.
 			const STAMPS = Symbol.for("pua-bridge.stamps");
 			const stamps = window[STAMPS] || (window[STAMPS] = new WeakMap());
-			const masks = new Map();        // `${slot}\0${cell}` -> { entry?, dispose }
-			const maskedSlots = new Map();  // slot -> disposer
-			const filters = new Map();      // slot -> package/cell allowlist (display only)
+			const masks = new Map();
+			const maskedSlots = new Map();
+			const filters = new Map();
 			const syncing = new Set();
 			let wrappedSlots;
 			let stampedFrom = "late";
@@ -151,7 +127,6 @@ window.__ModuleLoader__.load({
 				if (name === "slots" && value !== undefined) wrap(value, "start");
 			});
 
-			/** registrant -> package, for entries registered before attribution started (unique names only). */
 			const nameMap = () => {
 				const byName = new Map();
 				try {
@@ -166,7 +141,6 @@ window.__ModuleLoader__.load({
 				return byName;
 			};
 
-			/** Public owner, else a legacy stamp or unique registrant, else null. */
 			const resolvePackage = (entry, names) => {
 				if (typeof entry.module === "string") return entry.module;
 				const stamped = stamps.get(entry);
@@ -175,7 +149,6 @@ window.__ModuleLoader__.load({
 				return candidates && candidates.size === 1 ? [...candidates][0] : null;
 			};
 
-			/** Right pane tab types in force (the `sidebarRightTabs` registry), or none. */
 			const rightTabTypes = () => {
 				try {
 					const registry = ctx.get("sidebarRightTabs");
@@ -207,8 +180,6 @@ window.__ModuleLoader__.load({
 					} catch {
 						winners = new Set();
 					}
-					// A cell this page shadows (island mode) reports the entry that would win without the
-					// mask: the first remaining one in priority order.
 					const shadowed = new Set();
 					for (const w of winners) if (ownMasks.has(w)) shadowed.add(String((w.options || {}).id ?? (w.options || {}).key ?? ""));
 					const list = [];
@@ -272,7 +243,6 @@ window.__ModuleLoader__.load({
 				lastSent = "";
 				schedule();
 			});
-			// Tab names live in their own registry; a rename or a new type reports too.
 			let tabsWatched;
 			const watchTabs = (registry) => {
 				if (!registry || registry === tabsWatched || typeof registry.subscribe !== "function") return;
@@ -285,11 +255,6 @@ window.__ModuleLoader__.load({
 				if (name === "sidebarRightTabs" && value !== undefined) watchTabs(value);
 			});
 
-			/**
-			 * Open a right pane tab on the on-screen conversation: `target` is a tab type id (the slot
-			 * cell), its kind, or one of its guide entry ids. Waits up to `timeoutMs` (default 15 s) for a
-			 * conversation to be on screen, expands the column and resolves once the tab is active.
-			 */
 			const openTab = async (target, options = {}) => {
 				const deadline = Date.now() + (finite(options.timeoutMs) || 15000);
 				const find = () => {
@@ -358,11 +323,10 @@ window.__ModuleLoader__.load({
 						const pkg = resolvePackage(entry, names);
 						const cell = String((entry.options || {}).id ?? (entry.options || {}).key ?? "");
 						if (allow) {
-							// Keep the original election: never promote a lower-priority allowed plugin.
 							if (seen.has(cell)) continue;
 							seen.add(cell);
 							if (!isOfficial(pkg) && allow.some((a) => a.package === pkg && a.cell === cell)) continue;
-						} else if (!isOfficial(pkg)) continue; // legacy mask leaves unresolved entries visible
+						} else if (!isOfficial(pkg)) continue;
 						const o = entry.options || {};
 						const field = o.id !== undefined ? "id" : o.key !== undefined ? "key" : undefined;
 						if (field === undefined) {
@@ -417,7 +381,6 @@ window.__ModuleLoader__.load({
 				}
 				return true;
 			};
-			// Fail closed for unsupported/malformed requests; [] deliberately hides every entry.
 			const filter = (key, allow) => {
 				if (typeof key !== "string" || !Array.isArray(allow) || allow.some((a) => !a || typeof a.package !== "string" || typeof a.cell !== "string")) return false;
 				if (!ctx.get("slots")) return false;
@@ -440,7 +403,6 @@ window.__ModuleLoader__.load({
 					version: 1,
 					mask: (keys) => mask(Array.isArray(keys) ? keys : [keys]),
 					filter,
-					/** Original report entries; `masked` is local display state, never sent to occupancy. */
 					occupants: (key) => {
 						const collected = collect();
 						const own = new Set([...masks.keys()].filter((id) => id.startsWith(`${key}\u0000`)).map((id) => id.slice(key.length + 1)));
@@ -450,7 +412,6 @@ window.__ModuleLoader__.load({
 						lastSent = "";
 						return report();
 					},
-					/** Right pane tab types on this page: [{id, kind, title?, guide, multiple?}]. */
 					rightPaneTabs: () => rightTabTypes().map(tabTypeInfo),
 					openTab,
 				};

@@ -1,10 +1,3 @@
-// In-memory DSH Host behind a DSH Remote tunnel, for traffic measurements
-// with fake time. It mirrors what `RemoteTunnelCarrier` adds on top of the
-// app's own calls: one session open (Relay hello, Noise IK, capability
-// probe) per link and a `harness.transport.describe` health probe every 25 s
-// while a link is up. Payload shapes follow the fixtures captured from
-// `dsh web` (packages/dsh_client/test/fixtures); sizes are moderate guesses
-// for a real coding session (see [FakeHost] parameters).
 import 'dart:async';
 import 'dart:convert';
 
@@ -23,7 +16,6 @@ String _text(int bytes, [String seed = 'lorem ipsum dolor sit amet ']) {
   return out.toString().substring(0, bytes);
 }
 
-/// The capability probe a Host answers (ds-harness-remote 0.5.20).
 const _capabilities = [
   'transport.relay',
   'harness.remote.v3',
@@ -123,7 +115,6 @@ class FakeSession {
     'projections': {'kind': resident ? 'sequenced' : 'cached', 'asOfSeq': cursor, 'values': projections()},
   };
 
-  /// One finished turn of [steps] tool steps and a closing answer.
   void addTurn({int steps = 5, int toolOutput = 3000}) {
     final turn = ++turns;
     event('turn/start', {'turn': turn});
@@ -213,9 +204,6 @@ class FakeSession {
     });
   }
 
-  /// Records from the turn start that makes the window hold at least
-  /// [minMessages] messages and [minTurns] turns, at most [maxMessages]
-  /// messages (DSH's turn-aligned window), ending before [before].
   (List<Map<String, Object?>>, bool) window({int? before, int minMessages = 50, int minTurns = 2, int maxMessages = 500}) {
     final end = before ?? log.length;
     var start = end;
@@ -237,7 +225,6 @@ class FakeSession {
   }
 }
 
-/// Scriptable Host. Tune the session fleet with the constructor.
 class FakeHost {
   FakeHost({int topLevel = 60, int subagents = 60, int resident = 5, this.longTurns = 40}) {
     for (var i = 0; i < topLevel; i++) {
@@ -263,12 +250,10 @@ class FakeHost {
   final unknown = <String>{};
   bool online = true;
 
-  /// While set, `session/list` answers wait for it (a slow Relay).
   Completer<void>? listsHeld;
   int _generation = 0;
   int connects = 0;
 
-  /// Unary handlers by endpoint; return the `value`.
   final handlers = <String, Object? Function(Map<String, Object?> args)>{};
 
   FakeHostLink? get live {
@@ -289,9 +274,7 @@ class FakeHost {
     }
   }
 
-  // ── Unary ──────────────────────────────────────────────────────────────
 
-  /// Endpoints whose callers are recorded in [callers] (investigation aid).
   final traced = <String>{};
   final callers = <String>[];
 
@@ -326,7 +309,6 @@ class FakeHost {
     }
   }
 
-  // ── Streams ────────────────────────────────────────────────────────────
 
   void onOpen(FakeHostLink link, String streamId, String endpoint, Map<String, Object?> args) {
     switch (endpoint) {
@@ -401,11 +383,10 @@ class FakeHost {
           },
         });
       default:
-        break; // held open
+        break;
     }
   }
 
-  // ── Host behaviour ─────────────────────────────────────────────────────
 
   void emit(String event, List<Object?> args) {
     for (final s in streams(r'$events')) {
@@ -413,8 +394,6 @@ class FakeHost {
     }
   }
 
-  /// Pushes to every follow of [sessionId]; [tokens] only to those that
-  /// asked for the assistant stream.
   void _follow(
     String sessionId,
     Map<String, Object?> Function(FakeHostLink link, String streamId) frame, {
@@ -445,11 +424,6 @@ class FakeHost {
     'frame': {...frame, 'revision': link.revisions[streamId] = (link.revisions[streamId] ?? 0) + 1},
   };
 
-  /// A live turn on [sessionId]: status edges on `$events`, streamed tokens
-  /// (one frame each, [tokens] per step: a reasoning model's step) and
-  /// durable events on every follow, projection frames on every
-  /// `session/control`. [pump] runs before each step's first token and after
-  /// each step.
   Future<void> runTurn(String sessionId, Future<void> Function() pump, {int steps = 3, int tokens = 800}) async {
     final session = sessions[sessionId]!;
     session
@@ -511,7 +485,6 @@ class FakeHost {
       };
       session.log.add(durable);
       _follow(sessionId, (_, _) => durable);
-      // The model's first token takes a moment.
       if (type == 'step/start') await pump();
       if (type == 'step/end') {
         for (final key in ['contextBreakdown', 'contextPressure', 'tokenUsage', 'sessionStats', 'turnOutline']) {
@@ -525,11 +498,9 @@ class FakeHost {
     await pump();
   }
 
-  /// The Relay drops the live link (network change, Server restart).
   void drop() => live?.lose();
 }
 
-/// [DshCarrier] to [FakeHost] that behaves like `RemoteTunnelCarrier`.
 class FakeTunnelCarrier extends DshCarrier {
   FakeTunnelCarrier(this.host, {this.healthInterval = const Duration(seconds: 25)});
 
@@ -555,7 +526,6 @@ class FakeTunnelCarrier extends DshCarrier {
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
     if (_closed) throw const DshClosedException('remote carrier closed');
     if (!host.online) {
-      // No tunnel: the call tries to open one (`api.device` says offline).
       meter.record('rest api.device', up: 300, down: 600, messages: 0);
       throw const DshTransportException('HOST_OFFLINE: The Host is offline.');
     }
@@ -563,7 +533,6 @@ class FakeTunnelCarrier extends DshCarrier {
       return RpcError(DshRemoteException('METHOD_NOT_ALLOWED', 'The endpoint $endpoint is not available.', const {}));
     }
     await Future<void>.delayed(Duration.zero);
-    // Answered when asked; [FakeHost.listsHeld] delays only the delivery.
     final value = host.handle(endpoint, args);
     if (endpoint == 'session/list') await host.listsHeld?.future;
     return RpcOk(value);
@@ -571,14 +540,11 @@ class FakeTunnelCarrier extends DshCarrier {
 
   @override
   Future<DshMuxLink> openLink(MuxOptions options) async {
-    // `api.device` (Server REST) before every session open, online or not.
     meter.record('rest api.device', up: 300, down: 600, messages: 0);
     await Future<void>.delayed(Duration.zero);
     if (_closed) throw const DshClosedException('remote carrier closed');
     if (!host.online) throw const DshTransportException('HOST_OFFLINE: The Host is offline.');
     host.connects++;
-    // Relay hello / connect.request / Noise IK messages 1+2, then the
-    // mandatory capability probe.
     meter.record('connect (hello+noise)', up: 900, down: 700, messages: 6);
     _describe();
     final link = FakeHostLink(host, this);
@@ -636,7 +602,6 @@ class FakeHostLink implements DshMuxLink {
 
   void item(String streamId, Object? value) {
     if (closed || !streams.containsKey(streamId)) return;
-    // Wire round trip: the client never shares the Host's maps.
     _onFrame?.call({'type': 'item', 'streamId': streamId, 'value': jsonDecode(jsonEncode(value))});
   }
 
@@ -675,8 +640,6 @@ class FakeHostLink implements DshMuxLink {
   }
 }
 
-/// [RelayBackend] whose Host connections go to [host] through a metered
-/// fake tunnel, with the mux options of `DshRemoteRelayBackend`.
 class TrafficRelayBackend implements RelayBackend {
   TrafficRelayBackend(this.host);
 

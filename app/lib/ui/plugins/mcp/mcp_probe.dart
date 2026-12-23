@@ -1,6 +1,3 @@
-// 测试连接 / 重启 of one MCP server the Host manages, shared by the
-// connectors list and a custom server's page.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -15,7 +12,6 @@ import '../../theme/app_icons.dart';
 import '../../common/option_grid.dart';
 import '../../theme/theme.dart';
 
-/// Probes [name] and shows what it found.
 Future<void> probeMcpServer(BuildContext context, DshClient client, String name) async {
   Feel.tick();
   McpProbeResult? result;
@@ -38,7 +34,6 @@ Future<void> probeMcpServer(BuildContext context, DshClient client, String name)
   );
 }
 
-/// Restarts [name]; a failure is said in a brief notice.
 Future<void> restartMcpServer(BuildContext context, DshClient client, String name) async {
   Feel.tick();
   try {
@@ -52,8 +47,6 @@ Future<void> restartMcpServer(BuildContext context, DshClient client, String nam
   }
 }
 
-/// What a test connection found: whether it answered and how fast, the
-/// server's name and version, and the tools it offers.
 class McpProbeSheet extends StatelessWidget {
   const McpProbeSheet({super.key, required this.name, required this.result, required this.error});
 

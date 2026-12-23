@@ -3,8 +3,6 @@ import CoreMedia
 import CoreVideo
 import UIKit
 
-// Same signature as the real app's navigation bridge. The fixture records
-// requests only: no chat, agent, phone operation or approval is executed.
 enum SystemEntries {
   static var held: [[String: String]] = []
   static func send(_ entry: [String: String]) { held.append(entry) }
@@ -46,7 +44,6 @@ private final class CaptureController: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .systemBackground
-    // A separate fixture bundle and preferences domain, never production data.
     let owner = IOSPetOverlay.shared
     owner.register(registrar: registrar)
     owner.onTaskPauseRequested = { [weak self] id in self?.record("pause", id: id) }
@@ -145,8 +142,6 @@ private final class CaptureController: UIViewController {
     }
   }
 
-  /// These PNGs are made by the production UIKit renderer with the production
-  /// assets. No audio/PiP capability is activated by automatic capture.
   private func captureFrames() throws {
     try verifySampleOrientation()
     let output = documents.appendingPathComponent("frames", isDirectory: true)

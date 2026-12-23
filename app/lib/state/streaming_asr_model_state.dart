@@ -23,7 +23,6 @@ class StreamingAsrModelState {
 
   final StreamingAsrModelStatus status;
 
-  /// Ready, but it once crashed the app on this phone: live words stay off.
   final bool blocked;
   final int doneBytes;
   final int totalBytes;
@@ -36,7 +35,6 @@ class StreamingAsrModelState {
   };
 }
 
-/// Override for other hosts; the pinned hashes still apply.
 final streamingAsrManifestProvider = Provider<StreamingAsrModelManifest>((ref) => streamingAsrDefaultManifest);
 
 final streamingAsrModelStoreProvider = FutureProvider<StreamingAsrModelStore>((ref) async {

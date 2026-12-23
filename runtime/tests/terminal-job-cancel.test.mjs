@@ -12,8 +12,6 @@ const RESULT = {
   sessionStatus: { kind: 'running' }, truncated: false,
 };
 
-// Capture hooks made by the actual public tool. Jobs and terminal operations
-// are controlled peers; this does not run a registry, terminal backend or PTY.
 function fixture(cancel = () => true) {
   const tools = new Map();
   const starts = [];

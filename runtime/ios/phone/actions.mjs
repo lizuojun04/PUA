@@ -13,7 +13,6 @@ const number = value => {
   return result;
 };
 
-// Catalog schemas remain byte-identical to Android. This is the smaller iOS execution set.
 export function actionFor(name, args) {
   switch (name) {
     case 'open': {
@@ -70,8 +69,6 @@ export function actionFor(name, args) {
   }
 }
 
-// Driving other apps goes through the phone runner (app/ios/PhoneRunner), which checks these
-// again: a password field, say, is refused there, where the screen can be seen.
 function runner(method, args) {
   const params = JSON.stringify(args);
   if (Buffer.byteLength(params) > 16384) throw invalid('参数太长。');

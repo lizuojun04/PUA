@@ -1,6 +1,3 @@
-// Two real hosts over localhost, each with its own temporary data root and home: the gateway's pairing,
-// its tunnels, the hive between two computers, and what happens when connections are cut. Nothing here
-// reads the person's own files.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -17,7 +14,6 @@ import { generateKey, NoiseSession } from '../agent-host/lib/gateway/noise.js';
 import { frame, Messages, PING } from '../agent-host/lib/gateway/wire.js';
 import { startAgentHost } from '../agent-host/lib/server.js';
 
-// Whatever looks at the home directory sees an empty one.
 const home = mkdtempSync(join(tmpdir(), 'gw-home-'));
 const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
 process.env.HOME = process.env.USERPROFILE = home;
@@ -38,7 +34,6 @@ async function until(check, ms = 8000) {
   }
 }
 
-/** Things to undo at the end of a test, last first. */
 function cleanup(t) {
   const undo = [];
   t.after(async () => { for (const run of undo.reverse()) await run(); });
@@ -61,7 +56,6 @@ async function startHost(undo, { dataRoot, name = 'host', gateway, dsh } = {}) {
   return { service, gateway: service.gateway, root, token, url, api, state: () => api('/pua/v1/gateway'), post: body => api('/pua/v1/gateway', body) };
 }
 
-/** A device's side: a key of its own and what it takes to dial a host. */
 function device(undo, name = 'Phone') {
   const identity = generateKey();
   const dial = async (host, { pair, hello, pingMs } = {}) => {
@@ -75,7 +69,6 @@ function device(undo, name = 'Phone') {
   return { identity, dial, id: fingerprint(identity.publicKey) };
 }
 
-/** Opens a pairing: what the link says, and the state that came with it. */
 async function pairing(host) {
   const state = await host.post({ action: 'pair' });
   return { ...parseLink(state.pairing.link), link: state.pairing.link, state };
@@ -83,7 +76,6 @@ async function pairing(host) {
 
 const portOf = address => Number(address.split(':').at(-1));
 
-/** The listener of a phone: each connection to it is a stream of `service` over `wire`. */
 async function forward(undo, wire, service) {
   const server = net.createServer(socket => {
     const stream = wire.open(service);
@@ -107,7 +99,6 @@ const request = (port, path, headers) => new Promise((resolve, reject) => {
   }).on('error', reject);
 });
 
-/** Sits between two computers, so that their connection can be cut, refused and brought back. */
 async function proxy(undo, port) {
   const sockets = new Set();
   let server, accepted = 0;
@@ -141,10 +132,8 @@ async function proxy(undo, port) {
   };
 }
 
-/** The link, but pointing at `address`, for going through a proxy. */
 const through = (link, address) => link.replace(/&a=.*$/, `&a=${address}`);
 
-// ── pairing ──────────────────────────────────────────────────────────────────
 
 test('gateway: nothing listens before a pairing; a device pairs once, comes back by its key, and removing the last one closes the port', TIMEOUT, async t => {
   const undo = cleanup(t), host = await startHost(undo), phone = device(undo);
@@ -164,12 +153,10 @@ test('gateway: nothing listens before a pairing; a device pairs once, comes back
   assert.equal(paired.pairing, null);
   assert.deepEqual(paired.devices.map(({ id, name, kind, online, path }) => ({ id, name, kind, online, path })), [{ id: phone.id, name: 'Phone', kind: 'app', online: true, path: 'lan' }]);
 
-  // The secret is used up; a second device cannot use it, and an unknown one is told so.
   await assert.rejects(device(undo).dial({ ...link, addresses: paired.addresses }, { pair: link.secret }), { code: 'expired' });
   await assert.rejects(device(undo).dial({ ...link, addresses: paired.addresses }), { code: 'unknown' });
   assert.equal((await host.state()).devices.length, 1);
 
-  // Known by its key from now on, also after the connection was dropped.
   wire.close();
   await until(async () => !(await host.state()).devices[0].online);
   const again = await phone.dial({ ...link, addresses: paired.addresses });
@@ -197,7 +184,6 @@ test('gateway: a wrong, expired or reused secret and a foreign host key are all 
   await assert.rejects(device(undo).dial(second, { pair: first.secret }), { code: 'expired' });
   const cancelled = await host.post({ action: 'cancel' });
   assert.deepEqual([cancelled.pairing, cancelled.listening], [null, false]);
-  // A host that is not the one named in the link cannot even be talked to.
   const third = await pairing(host);
   await assert.rejects(device(undo).dial({ ...third, publicKey: generateKey().publicKey.toString('base64url') }, { pair: third.secret }), { code: 'closed' });
   assert.equal((await host.state()).devices.length, 0);
@@ -234,7 +220,7 @@ test('gateway: handshakes are limited in time, size and number', TIMEOUT, async 
   assert.ok(Date.now() - started < 3000, 'a connection that says nothing is dropped');
 
   const big = await open();
-  big.write(Buffer.from([0xea, 0x60])); // a message of 60000 bytes
+  big.write(Buffer.from([0xea, 0x60]));
   await closed(big);
 
   const held = [await open(), await open(), await open()];
@@ -249,16 +235,14 @@ test('gateway: a connection that stops answering is dropped; one that does is no
   const quiet = await phone.dial(first, { pair: first.secret, pingMs: 150 });
   const second = await pairing(host);
   const healthy = await other.dial(second, { pair: second.secret, pingMs: 150 });
-  quiet.socket.pause(); // it hears nothing, so it answers nothing
+  quiet.socket.pause();
   await until(async () => (await host.state()).devices.find(entry => entry.id === phone.id).online === false);
   await sleep(500);
   assert.equal(healthy.wire.closed, false);
   assert.equal((await host.state()).devices.find(entry => entry.id === other.id).online, true);
 });
 
-// ── tunnels ──────────────────────────────────────────────────────────────────
 
-/** A WebSocket client for the channel, over a plain TCP port. */
 function webSocket(port, token) {
   const socket = net.connect(port, '127.0.0.1');
   const frames = [];
@@ -311,7 +295,6 @@ test('gateway: a paired device reaches the host\'s HTTP API and its WebSocket ch
   await until(() => socket.frames.length > 1);
   assert.equal(JSON.parse(socket.frames[1]).error.code, 'unknown-op');
 
-  // A service that does not exist is refused, and the connection carries on.
   const stray = wire.open('nothing');
   await until(() => stray.destroyed);
   assert.equal(stray.resetReason, 'no such service');
@@ -320,7 +303,6 @@ test('gateway: a paired device reaches the host\'s HTTP API and its WebSocket ch
 
 test('gateway: a large transfer is not held up by a stream nobody reads, which is held to its credit', TIMEOUT, async t => {
   const undo = cleanup(t);
-  // A host whose `agents` service is ours: "E" echoes, "F" talks without end.
   const service = net.createServer(socket => {
     socket.on('error', () => {});
     socket.once('data', first => {
@@ -356,16 +338,13 @@ test('gateway: a large transfer is not held up by a stream nobody reads, which i
   assert.equal(digest(Buffer.concat(received)), digest(payload));
   assert.ok(Date.now() - started < 30_000);
   assert.ok(stalled.readableLength <= limit, 'and still holds');
-  // Read, it carries on.
   const before = stalled.readableLength;
   let more = 0;
   stalled.on('data', chunk => { more += chunk.length; });
   await until(() => more > before + 512 * 1024);
 });
 
-// ── two computers ────────────────────────────────────────────────────────────
 
-/** `b` joins `a` through a proxy that can be cut. */
 async function joined(undo, options = {}) {
   const a = await startHost(undo, { name: 'alpha', ...options.a }), b = await startHost(undo, { name: 'beta', ...options.b });
   const link = await pairing(a), cut = await proxy(undo, portOf(link.addresses[0]));
@@ -384,29 +363,27 @@ test('gateway: two computers pair by link, show up as computers on both sides, a
 
   const nodeA = a.gateway.node(), nodeB = b.gateway.node();
   await until(() => nodeA.reaches(nodeB.id) && nodeB.reaches(nodeA.id));
-  nodeA.feed('t/chat').append({ text: 'one' });
+  nodeA.feed('hive').append({ text: 'one' });
   const got = [], gone = [];
-  nodeB.subscribe(`${nodeA.id}/t/chat`, {}, entries => got.push(...entries.map(entry => entry[1].text)));
+  nodeB.subscribe(`${nodeA.id}/hive`, {}, entries => got.push(...entries.map(entry => entry[1].text).filter(Boolean)));
   await until(() => got.length === 1);
-  nodeA.feed('t/chat').append({ text: 'two' });
+  nodeA.feed('hive').append({ text: 'two' });
   await until(() => got.length === 2);
   assert.deepEqual(got, ['one', 'two']);
 
-  // What a phone would not pass on is not passed on here either: a session's feed.
   nodeA.feed('s/secret').append({ type: 'user.message', text: 'private' });
   const peek = [];
   nodeB.subscribe(`${nodeA.id}/s/secret`, {}, entries => peek.push(...entries), { onGone: () => gone.push('s/secret') });
   await until(() => gone.length);
   assert.deepEqual(peek, []);
 
-  // The other way, and feeds of the hive's own (hive + talk).
   nodeB.feed('hive').append({ here: { id: nodeB.id } });
   nodeB.feed('talk').append({ time: 1, from: 'codex/1', to: 'claude/1', kind: 'note', text: 'hi' });
   const seen = [], talks = [];
   nodeA.subscribe(`${nodeB.id}/hive`, {}, entries => seen.push(...entries));
   nodeA.subscribe(`${nodeB.id}/talk`, {}, entries => talks.push(...entries));
-  await until(() => seen.length && talks.length);
-  assert.equal(talks[0][1].text, 'hi');
+  await until(() => seen.length);
+  assert.deepEqual(talks, []);
 });
 
 test('gateway: a computer comes back after the connection is cut, also after being refused for a while', TIMEOUT, async t => {
@@ -414,14 +391,14 @@ test('gateway: a computer comes back after the connection is cut, also after bei
   await until(() => online(a));
   const nodeA = a.gateway.node(), nodeB = b.gateway.node();
   const got = [];
-  nodeB.subscribe(`${nodeA.id}/t/log`, {}, entries => got.push(...entries.map(entry => entry[1])));
-  const log = nodeA.feed('t/log');
+  nodeB.subscribe(`${nodeA.id}/hive`, {}, entries => got.push(...entries.map(entry => entry[1]).filter(Number.isInteger)));
+  const log = nodeA.feed('hive');
   log.append(1);
   await until(() => got.length === 1);
 
   cut.cut();
   await until(async () => !(await online(b)));
-  await until(() => online(b)); // dialled again by itself
+  await until(() => online(b));
   log.append(2);
   await until(() => got.length === 2);
 
@@ -439,14 +416,12 @@ test('gateway: a computer comes back after the connection is cut, also after bei
 
 test('gateway: removing a computer cuts it off at once, and the other side learns it was removed', TIMEOUT, async t => {
   const undo = cleanup(t), { a, b } = await joined(undo), phone = device(undo);
-  // A phone keeps a listening, which is how b can be told.
   const link = await pairing(a);
   await phone.dial(link, { pair: link.secret });
   await until(() => online(a));
   const [{ id }] = (await a.state()).devices;
   await a.post({ action: 'remove', id });
   await until(async () => !(await online(b)));
-  // b dials again, is told it is unknown and forgets a.
   await until(async () => (await b.state()).devices.length === 0);
   assert.equal((await a.state()).devices.length, 1);
 });
@@ -467,21 +442,20 @@ test('gateway: when both computers dial each other there is one connection, also
     await sleep(250);
     assert.equal(toA.live + toB.live, 1, `after cut ${round + 1}`);
   }
-  // And the hive still runs over the one that is left.
   const nodeA = a.gateway.node(), nodeB = b.gateway.node();
   await until(() => nodeA.reaches(nodeB.id));
   const got = [];
-  nodeB.subscribe(`${nodeA.id}/t/x`, {}, entries => got.push(...entries));
-  nodeA.feed('t/x').append('hello');
+  nodeB.subscribe(`${nodeA.id}/hive`, {}, entries => got.push(...entries.filter(e => e[1] === "hello")));
+  nodeA.feed('hive').append('hello');
   await until(() => got.length === 1);
 });
 
 test('gateway: feeds arrive complete and in order through random cuts', TIMEOUT, async t => {
   const undo = cleanup(t), { a, b, cut } = await joined(undo);
   await until(() => online(a));
-  const nodeA = a.gateway.node(), nodeB = b.gateway.node(), feed = nodeA.feed('t/seq');
+  const nodeA = a.gateway.node(), nodeB = b.gateway.node(), feed = nodeA.feed('hive');
   const got = [];
-  nodeB.subscribe(`${nodeA.id}/t/seq`, {}, entries => got.push(...entries.map(entry => entry[1])));
+  nodeB.subscribe(`${nodeA.id}/hive`, {}, entries => got.push(...entries.map(entry => entry[1]).filter(Number.isInteger)));
   let seed = Number(process.env.SEED ?? 12345);
   const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
   let next = 0;
@@ -495,9 +469,7 @@ test('gateway: feeds arrive complete and in order through random cuts', TIMEOUT,
   assert.deepEqual(got, Array.from({ length: next }, (_, i) => i), `seed ${process.env.SEED ?? 12345}`);
 });
 
-// ── DSH ──────────────────────────────────────────────────────────────────────
 
-/** A `dsh` that only says its version and serves a web page with `dsh web` token auth, laid out the way npm does. */
 function fakeDsh(root) {
   const bin = join(root, 'bin'), entry = join(bin, 'node_modules', '@deepseek-ai', 'dsh', 'bin');
   mkdirSync(entry, { recursive: true });
@@ -557,7 +529,6 @@ test('dsh: not installed is said so; a found one is started once, reused, tunnel
   const port = await forward(undo, wire, 'dsh');
   assert.equal((await request(port, '/', { cookie })).body, 'fake dsh');
 
-  // Its settings and keys are the person's: nothing was written to the home directory.
   assert.deepEqual(readdirSync(home).sort(), before);
 });
 
@@ -569,7 +540,6 @@ test('dsh: a dsh stream with nothing running is refused', TIMEOUT, async t => {
   assert.equal(stream.resetReason, 'DSH is not running');
 });
 
-// ── finding it again, and watching it ────────────────────────────────────────
 
 test('gateway: the host answers a discovery request for its own key only, and only while listening', TIMEOUT, async t => {
   const undo = cleanup(t), discoveryPort = 40000 + Math.floor(Math.random() * 20000);
@@ -616,9 +586,7 @@ test('gateway: watching sends the state first and again whenever it changes', TI
   await until(() => states.at(-1).name === 'desk');
 });
 
-// ── review fixes ─────────────────────────────────────────────────────────────
 
-/** A handshake by hand, so that what follows it is ours to decide. `message1` replays a recorded one. */
 async function rawHandshake(undo, link, identity, hello, message1) {
   const socket = net.connect(portOf(link.addresses[0]), '127.0.0.1'), received = [];
   socket.on('error', () => {});
@@ -638,7 +606,7 @@ test('gateway: a rejected stranger that keeps its side open is dropped when the 
   const link = await pairing(host), strangers = [];
   for (let i = 0; i < 2; i++) strangers.push(await rawHandshake(undo, link, generateKey(), {}));
   assert.equal(strangers[0].reply.error, 'unknown');
-  for (const { socket } of strangers) socket.write(randomBytes(4000)); // still talking
+  for (const { socket } of strangers) socket.write(randomBytes(4000));
   await Promise.all(strangers.map(({ socket }) => until(() => socket.destroyed, 3000)));
   const phone = device(undo);
   assert.equal((await phone.dial(link, { pair: link.secret })).reply.id, link.state.id);
@@ -656,10 +624,9 @@ test('gateway: a recorded handshake replayed does not throw the device off', TIM
   const replay = await rawHandshake(undo, link, phone.identity, {}, live.sent);
   assert.ok(replay.received.length === 1);
   assert.equal((await host.state()).devices[0].online, true);
-  await until(() => replay.socket.destroyed, 3000); // it never says anything that decrypts
+  await until(() => replay.socket.destroyed, 3000);
   assert.equal(live.socket.destroyed, false);
   assert.equal((await host.state()).devices[0].online, true);
-  // Garbage as the first message is dropped at once.
   const junk = await rawHandshake(undo, link, phone.identity, {});
   junk.socket.write(frame(randomBytes(40)));
   await until(() => junk.socket.destroyed, 3000);
@@ -695,7 +662,6 @@ test('dsh: the log is private, and another program on the port is not DSH', TIME
   undo(() => rmSync(tools, { recursive: true, force: true }));
   const host = await startHost(undo, { dsh: { env: { PATH: `${fakeDsh(tools)}${delimiter}${dirname(process.execPath)}` } } });
   undo(() => host.service.dsh.stop());
-  // A stale pid file and log that name a port something else answers on, with a 401.
   const other = http.createServer((request, response) => { response.statusCode = 401; response.end(); });
   await new Promise(resolve => other.listen(0, '127.0.0.1', resolve));
   undo(() => other.close());
@@ -719,7 +685,7 @@ test('gateway: a computer that moved is found by asking the network, and its new
     b: { gateway: { discovery: { port: discoveryPort, targets: ['127.0.0.1'] } } },
   });
   await until(() => online(a));
-  await cut.stop(); // the address b knows is gone for good
+  await cut.stop();
   await until(async () => !(await online(b)));
   await until(() => online(b), 10_000);
   const kept = JSON.parse(readFileSync(join(b.root, 'gateway', 'devices.json'), 'utf8'))[0].addresses[0];

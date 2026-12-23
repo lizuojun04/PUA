@@ -50,8 +50,6 @@ def main():
                 frames_checked += 1
                 seen.add((name, i))
             if name in ['idle', 'thinking', 'typing', 'music', 'conducting', 'happy', 'notification', 'sleeping']:
-                # This montage reconstructs the pack's art canvas directly at
-                # source scale. It does not pretend to be a UIKit/PiP capture.
                 frame = anim['frames'][len(anim['frames']) // 2]
                 i = frame['i']
                 x, y = (i % cols) * w, (i // cols) * h

@@ -1,5 +1,3 @@
-// Tool-group summaries and per-turn file changes.
-
 import 'dart:collection';
 import 'dart:convert';
 
@@ -10,7 +8,6 @@ import '../../l10n/l10n.dart';
 import 'render/diff_view.dart';
 import 'tool_view.dart';
 
-/// 工具在摘要里归到哪一类。
 enum ToolKind { command, edit, read, search, web, agent, todo, other }
 
 ToolKind toolKindOf(ToolChatItem tool) {
@@ -36,7 +33,6 @@ ToolKind toolKindOf(ToolChatItem tool) {
   }
 }
 
-/// 一组连续工具调用的计数(文件按路径去重)。
 class ToolSummary {
   const ToolSummary({
     this.commands = 0,
@@ -60,11 +56,9 @@ class ToolSummary {
   final int todos;
   final int other;
 
-  /// 真失败的调用(不含 Android 上"没有沙箱"的第一次拒绝)。
   final int failed;
   final int total;
 
-  /// "执行 3 条命令 · 改了 2 个文件 · 读了 4 个文件"(失败数不在这里)。
   List<String> get segments => [
     if (commands > 0) appL10n.activitySummaryCommands(commands),
     if (editedFiles > 0) appL10n.activitySummaryEditedFiles(editedFiles),
@@ -82,12 +76,6 @@ class ToolSummary {
   }
 }
 
-/// 把一组工具调用数成 [ToolSummary]。
-///
-/// - 文件类按路径去重(同一文件读三次算"读了 1 个文件");路径还没流完的按调用算;
-///   失败 / 被拒 / 被取消的文件调用不算"改了""读了";
-/// - 被沙箱拦下、随后带授权重试的那次 bash 不计(它和重试是同一条命令);
-/// - 流式中 / 运行中的调用照常计入:摘要描述的是"这一组在做什么"。
 ToolSummary summarizeTools(Iterable<ToolChatItem> tools) {
   var commands = 0, searches = 0, web = 0, agents = 0, todos = 0, other = 0;
   var failed = 0, total = 0;
@@ -99,8 +87,6 @@ ToolSummary summarizeTools(Iterable<ToolChatItem> tools) {
     if (view.sandboxBlocked) continue;
     if (tool.status == ToolStatus.failed && (view.phoneResult?.isFault ?? true)) failed++;
     final fileKey = _normalisePath(view.path) ?? '#${tool.callId}';
-    // "改了 / 读了" claim it happened: a failed, refused or abandoned file
-    // call shows up in the failure count (or nowhere), not as a file.
     final happened = switch (tool.status) {
       ToolStatus.failed || ToolStatus.denied || ToolStatus.cancelled => false,
       _ => true,
@@ -138,26 +124,16 @@ ToolSummary summarizeTools(Iterable<ToolChatItem> tools) {
   );
 }
 
-// -----------------------------------------------------------------------------
-// 改动卡
 
-/// 一处改动:增删 / 上下文行,和它在文件里的起始行号(知道时)。
-///
-/// DSH 的 diff meta 不带行号,所以行号要靠同一轮里更早的 `read` 窗口或整
-/// 文件写入对位:旧文本在已知内容里**唯一**出现才算数,对不上就不编号。
 class DiffHunk {
   const DiffHunk({required this.lines, required this.edit, this.oldStart, this.newStart});
 
-  /// 只有 add / del / context。
   final List<DiffLine> lines;
 
-  /// 第几次修改(从 1 起),同一次修改的多处共享。
   final int edit;
 
-  /// 旧文件里的起始行;null = 不知道(或纯新增)。
   final int? oldStart;
 
-  /// 新文件里的起始行;null = 不知道。
   final int? newStart;
 
   bool get numbered => newStart != null;
@@ -166,7 +142,6 @@ class DiffHunk {
   int get newCount => lines.where((l) => l.kind != DiffLineKind.del).length;
 }
 
-/// 一轮里被改过的一个文件:多次修改合并成一份 diff。
 class FileChange {
   const FileChange({
     required this.path,
@@ -179,28 +154,20 @@ class FileChange {
     this.lastCallId,
   });
 
-  /// 工具参数里的原始路径(复制路径用它)。
   final String path;
 
-  /// 本轮第一次碰它时是新建(write create / str_replace_editor create)。
   final bool created;
   final int added;
   final int removed;
 
-  /// 合并后的行级 diff;多次修改之间插一行 hunk 标题。
   final List<DiffLine> lines;
 
-  /// 成功修改的次数。
   final int edits;
 
-  /// 同一份改动按处拆开(带行号时可以画行号栏、拼补丁)。
   final List<DiffHunk> hunks;
 
-  /// 最后一次改它的工具调用(按它找出是哪一轮改的)。
   final String? lastCallId;
 
-  /// 统一 diff 格式的补丁(复制用)。不知道行号的那几处按第 1 行写,
-  /// `patch` 会按上下文找位置。
   String get patch {
     final shown = shownPath;
     final out = StringBuffer()
@@ -219,7 +186,6 @@ class FileChange {
     return out.toString();
   }
 
-  /// 工作区内去掉 `/root/workspace/` 前缀。
   String get shownPath => displayPath(path);
 
   String get fileName {
@@ -228,7 +194,6 @@ class FileChange {
     return slash < 0 ? shown : shown.substring(slash + 1);
   }
 
-  /// 所在目录(工作区根下的文件为空串)。
   String get directory {
     final shown = shownPath;
     final slash = shown.lastIndexOf('/');
@@ -236,11 +201,9 @@ class FileChange {
   }
 }
 
-/// 一轮(两条用户消息之间)的改动。
 class TurnChanges {
   const TurnChanges({required this.afterKey, required this.files});
 
-  /// 这一轮最后一条 transcript 项的 key:改动卡接在它后面。
   final String afterKey;
   final List<FileChange> files;
 
@@ -248,12 +211,6 @@ class TurnChanges {
   int get removed => files.fold(0, (sum, f) => sum + f.removed);
 }
 
-/// 一组工具调用改了哪些文件,按第一次修改的顺序。
-///
-/// 只算**成功**的 write / edit / str_replace_editor(create、str_replace、insert);
-/// diff 优先用结果 meta 里 DSH 算好的 hunk(`meta.diffs`),其次用参数里的
-/// old/new 文本,新建文件按全文计为新增。bash 里的 `sed -i`、重定向等写文件
-/// 的方式看不出来,不在此列。
 List<FileChange> fileChangesOf(Iterable<ToolChatItem> tools) {
   final list = [
     for (final tool in tools)
@@ -262,16 +219,10 @@ List<FileChange> fileChangesOf(Iterable<ToolChatItem> tools) {
   if (list.isEmpty) return const [];
   final language = AppLocale.current.languageCode;
   final last = list.last;
-  // Attach finished turns weakly to their last succeeded ToolChatItem so long
-  // sessions (>200 turns) never thrash the global LRU while still releasing
-  // everything when the conversation's items are garbage-collected.
   final attached = _turnChangesByLast[last];
   if (attached != null && attached.language == language && _sameTools(attached.tools, list)) {
     return attached.changes;
   }
-  // The chat list re-derives its rows every streaming frame and the
-  // transcript rebuilds its items on every event; finished calls keep the
-  // same inputs, so compare those, not the item objects.
   final key = '$language|${list.first.callId}|${last.callId}|${list.length}';
   final hit = _changeCache[key];
   if (hit != null && _sameTools(hit.tools, list)) {
@@ -295,8 +246,6 @@ final _turnChangesByLast = Expando<({String language, List<ToolChatItem> tools, 
 final _changeCache = <String, ({List<ToolChatItem> tools, List<FileChange> changes})>{};
 const _maxCachedTurns = 200;
 
-/// 整个会话改了哪些文件(会话详情的页头和改动页)。会话还在跑时每多一个工具
-/// 就是一组新输入,进上面按轮的缓存会一份份留下整会话的旧结果,所以只留最新一份。
 List<FileChange> sessionChangesOf(Iterable<ToolChatItem> tools) {
   final list = tools.where((tool) => tool.status == ToolStatus.succeeded).toList();
   final language = AppLocale.current.languageCode;
@@ -318,17 +267,13 @@ bool _sameTools(List<ToolChatItem> a, List<ToolChatItem> b) {
 }
 
 List<FileChange> _computeChanges(List<ToolChatItem> tools) {
-  // Read windows only locate a later edit. A read-only turn has no change card.
   if (!tools.any((tool) => toolKindOf(tool) == ToolKind.edit)) return [];
   final byPath = <String, _FileAccumulator>{};
-  // What the turn has seen of each file (read windows, whole writes), kept
-  // in step with its own edits, to give hunks real line numbers.
   final known = <String, _KnownLines>{};
   for (final tool in tools) {
     if (tool.status != ToolStatus.succeeded) continue;
     final kind = toolKindOf(tool);
     if (kind == ToolKind.command) {
-      // A shell command may have rewritten anything.
       known.clear();
       continue;
     }
@@ -362,14 +307,12 @@ List<String> _contentLines(String text) {
   return body.split('\n');
 }
 
-/// 已知的一段连续文件内容(从 [start] 行起)。后面有修改要对位时才拆行。
 class _KnownLines {
   _KnownLines(this.start, this._split);
   final int start;
   final List<String> Function() _split;
   late final List<String> lines = _split();
 
-  /// [needle] 在已知内容里(从 [from] 起)唯一出现的下标;否则 null。
   int? find(List<String> needle, {int from = 0}) {
     if (needle.isEmpty || needle.length > lines.length) return null;
     int? found;
@@ -389,9 +332,6 @@ class _KnownLines {
   }
 }
 
-/// 按用户消息切轮,返回每一轮的改动(没有改动的轮不返回)。
-///
-/// [running] 时最后一轮还没结束,不出卡片。
 List<TurnChanges> turnChanges(List<ChatItem> items, {bool running = false}) {
   final out = <TurnChanges>[];
   var tools = <ToolChatItem>[];
@@ -416,8 +356,6 @@ List<TurnChanges> turnChanges(List<ChatItem> items, {bool running = false}) {
   return out;
 }
 
-/// 一次修改的各处改动。[tracked] = 每一处都在已知内容里对上了位置
-/// (已知内容已同步更新;否则调用方该把它作废)。
 ({bool created, List<DiffHunk> hunks, bool tracked})? _changeOf(
   ToolView view,
   _KnownLines? known,
@@ -431,8 +369,6 @@ List<TurnChanges> turnChanges(List<ChatItem> items, {bool running = false}) {
     if (view.changeBlocks case final blocks? when blocks.isNotEmpty) {
       final hunks = <DiffHunk>[];
       var tracked = known != null;
-      // Within one edit later hunks sit below earlier ones: the window is
-      // updated hunk by hunk, so a match is in "after" coordinates.
       var delta = 0;
       for (final (i, block) in blocks.indexed) {
         final lines = view.blockDiffs![i];
@@ -449,8 +385,6 @@ List<TurnChanges> turnChanges(List<ChatItem> items, {bool running = false}) {
         hunks.add(DiffHunk(lines: lines, edit: 0, oldStart: newStart - delta, newStart: newStart));
         delta += newLines.length - oldLines.length;
       }
-      // A whole-file write states the result: place each hunk's new text in
-      // it (in file order), and the old side follows from the hunks above.
       if (!tracked && after != null) {
         final known = _KnownLines(1, () => _contentLines(after()));
         var from = 0;
@@ -500,7 +434,6 @@ List<TurnChanges> turnChanges(List<ChatItem> items, {bool running = false}) {
   return null;
 }
 
-/// 写入的整份内容。整文件写入算过一次以后,摘要缓存的视图里已经没有正文,改从原始参数取。
 String Function()? _writtenOf(ToolView view) {
   if (_wholeWrites[view] case final lines?) return lines.read;
   final text = view.writtenContent;
@@ -509,8 +442,6 @@ String Function()? _writtenOf(ToolView view) {
 
 final _wholeWrites = Expando<_WholeWriteLines>();
 
-/// 整文件写入的全文新增行。改动卡只用行数,所以先只数行,第一次读行时才生成。
-/// 视图在 [_views] 里常驻,解出来的正文从它的参数里拿掉,要用时再从原始 JSON 解一遍。
 class _WholeWriteLines extends ListBase<DiffLine> {
   _WholeWriteLines(this._length, this.read);
 
@@ -526,7 +457,6 @@ class _WholeWriteLines extends ListBase<DiffLine> {
     return _WholeWriteLines(length, _jsonField(view.item.arguments, key));
   }
 
-  // 另起一个函数,闭包只抓原文和键,不连带上面已经解出来的正文。
   static String Function() _jsonField(String raw, String key) =>
       () => (jsonDecode(raw) as Map<String, Object?>)[key]! as String;
 
@@ -556,7 +486,6 @@ List<DiffLine> _allAdded(String text) {
   return lines;
 }
 
-// 改动卡只数增删行。第一次查看正文时才生成带加号的行，并放开对整篇原文的引用。
 class _AddedLine implements DiffLine {
   _AddedLine(this._text, int start) : _start = start;
   String _text;
@@ -645,15 +574,9 @@ String? _normalisePath(String? path) {
   return displayPath(p);
 }
 
-// ToolView 的 diff 是 LCS,不便宜。transcript 每来一个持久事件就会重建所有
-// ToolChatItem,但结果片段 / meta / 参数都还是同一批对象,所以按 callId 缓存
-// 视图,用 [ToolView.matches] 校验,diff 每次调用只算一遍。
 final _views = <String, ToolView>{};
 const _maxCachedViews = 600;
 
-/// Drops what the caches here hold for [callIds]: one conversation's calls,
-/// when its chat closes. They are global and keep the calls' results (and
-/// diffs) alive until 600 calls / 200 turns of other chats push them out.
 void forgetToolSummaries(Set<String> callIds) {
   if (callIds.isEmpty) return;
   _views.removeWhere((callId, _) => callIds.contains(callId));
@@ -661,7 +584,6 @@ void forgetToolSummaries(Set<String> callIds) {
   if (_sessionChanges?.tools.any((tool) => callIds.contains(tool.callId)) ?? false) _sessionChanges = null;
 }
 
-/// How many calls and turns the caches here hold.
 @visibleForTesting
 ({int views, int turns}) get debugToolSummaryCaches => (views: _views.length, turns: _changeCache.length);
 

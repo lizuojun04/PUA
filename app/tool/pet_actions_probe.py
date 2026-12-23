@@ -66,10 +66,8 @@ def hardware_tap_plan(x, y):
     """Protocol B finger contact; no BTN_TOUCH (not exposed by this device)."""
     if not (0 <= x < SCREEN_WIDTH and 0 <= y < SCREEN_HEIGHT):
         raise ValueError(f'Touch outside dedicated emulator display: {(x, y)}')
-    # InputReader maps the 32768-value range to the whole display extent.
     raw_x = min(32767, round(x * 32768 / SCREEN_WIDTH))
     raw_y = min(32767, round(y * 32768 / SCREEN_HEIGHT))
-    # type=EV_ABS(3): SLOT, TRACKING_ID, TOOL_TYPE(finger=0), X/Y, PRESSURE.
     down = [(3, 47, 0), (3, 57, 1), (3, 55, 0),
             (3, 53, raw_x), (3, 54, raw_y), (3, 58, 512),
             (3, 0, raw_x), (3, 1, raw_y), (0, 0, 0)]
@@ -78,8 +76,6 @@ def hardware_tap_plan(x, y):
     def event(command):
         return f'sendevent {HARDWARE_DEVICE} ' + ' '.join(map(str, command))
 
-    # Release on success/error/signal so a failed host assertion cannot leave a
-    # pressed pointer behind. No user-supplied text enters the shell program.
     release = '; '.join(map(event, up))
     shell = '\n'.join(['set -e', f"trap '{release}' EXIT", "trap 'exit 1' HUP INT TERM",
                        *map(event, down), 'sleep 0.08'])
@@ -152,7 +148,6 @@ def main():
         return wait(stable, reason)[0]
 
     def text_node(*labels):
-        # Use an explicit None check: ElementTree leaf elements are falsey.
         node = find_node(lambda a: a.get('text') in labels or a.get('content-desc') in labels)
         return [node] if node is not None else None
 
@@ -163,9 +158,6 @@ def main():
     def click(*labels, hardware=False):
         node = stable_node(lambda: text_node(*labels), f'UI {labels}')
         if hardware:
-            # PromptInputPolicy intentionally rejects adb input's virtual
-            # deviceId. Enter through the emulator's actual evdev touch device;
-            # the production obscured/injection/arming guards remain intact.
             device = inspect_hardware(adb, args.serial)
             plan = hardware_tap_plan(*map(int, center(node)))
             adb('shell', plan['shell'])
@@ -185,8 +177,8 @@ def main():
             return [node] if node is not None else None
         node = stable_node(input_node, 'native ask EditText')
         adb('shell', 'input', 'tap', *center(node))
-        adb('shell', 'input', 'keycombination', '113', '29')  # Ctrl+A, Android 35
-        adb('shell', 'input', 'keyevent', '67')  # Delete an old persisted draft.
+        adb('shell', 'input', 'keycombination', '113', '29')
+        adb('shell', 'input', 'keyevent', '67')
         adb('shell', 'input', 'text', text.replace(' ', '%s'))
         click('发送', 'Send')
         wait(lambda: control()['promptCount'] == before + 1, 'prompt RPC')
@@ -196,7 +188,6 @@ def main():
     forwarded = False
     report = {'nativeUi': True, 'recognitionModel': False, 'steps': [], 'hardwareTaps': []}
     try:
-        # Validate before forwarding, enabling overlays, or changing the UI.
         report['hardware'] = inspect_hardware(adb, args.serial)
         report['environment'] = {
             'adbdUid': adb('shell', 'id', '-u').strip(),
@@ -209,7 +200,6 @@ def main():
         forwarded = True
         state = control()
         assert state.get('fixture') == 'dsh-pet-actions-probe-v1' and state['ready'], 'Not the dev fixture'
-        # A fresh process is intentional: accumulated results must not satisfy assertions.
         assert state['promptCount'] == state['answerCount'] == state['speechCount'] == 0, 'Restart the probe first'
         broadcast('enable', '--ez', 'on', 'true')
         broadcast('always', '--ez', 'on', 'true')
@@ -228,7 +218,7 @@ def main():
         ]:
             seed = control(path, 'POST')['eventId']
             wait(lambda: (control().get('lastRequest') or {}).get('eventId') == seed, 'bubble token from real tracker')
-            time.sleep(0.8)  # Native approval buttons arm after 600 ms.
+            time.sleep(0.8)
             click(*labels, hardware=True)
             def answered():
                 return next((e for e in control()['events'] if e.get('endpoint') == '$events/result'

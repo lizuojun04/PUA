@@ -23,7 +23,6 @@ import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneNotificationMarker
 
-/** Foreground service that keeps the local DSH process alive in the background. */
 class DshService : Service() {
 
     private val protection by lazy { AndroidBackgroundProtection.get(this) }
@@ -51,11 +50,9 @@ class DshService : Service() {
             ACTION_INSTALL -> if (!controller.rootMaintenanceBlocksRuntime()) {
                 protection.detach(this)
                 controller.clearServiceRecovery()
-                // First unpack or an upgrade: keep the process (and the CPU) up until it is done.
                 ensureChannel(this)
                 installUpgrade = intent.getBooleanExtra("upgrade", false)
                 installPercent = -1
-                // The last unpack's "ready" / "stopped" is old news now.
                 (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(INSTALL_ALERT_ID)
                 foreground(buildInstallNotification(this, installUpgrade, installPercent))
                 activeService = this
@@ -90,19 +87,15 @@ class DshService : Service() {
                 postInstallAlert(this, intent.getBooleanExtra(EXTRA_INSTALL_OK, true))
             }
             ACTION_PHONE_STOP -> {
-                // 「停止操作」 on the notification: stop the task it was shown for, keep the engine.
                 val taskId = intent.data?.takeIf { it.scheme == PHONE_TASK_SCHEME }?.schemeSpecificPart?.toLongOrNull()
                 // l10n:keep agent stop reason
                 if (taskId != null) PhoneControl.get(this).stopShownTask("用户在通知里停止", taskId)
             }
             ACTION_PHONE_PAUSE -> {
-                // 暂停 / 继续 on the live activity (the phone's own island): only the task it was shown for.
                 val taskId = intent.data?.takeIf { it.scheme == PHONE_TASK_SCHEME }?.schemeSpecificPart?.toLongOrNull()
                 if (taskId != null) PhoneControl.get(this).pauseTask(taskId, intent.getBooleanExtra(EXTRA_PAUSE, true))
             }
             ACTION_PHONE_BACK -> {
-                // A tap on the live activity: back to the chat, as the floating bar's 回到 PUA — a task on
-                // the person's own screen pauses first, or it would go on tapping in PUA itself.
                 val taskId = intent.data?.takeIf { it.scheme == PHONE_TASK_SCHEME }?.schemeSpecificPart?.toLongOrNull()
                 if (taskId != null) {
                     val control = PhoneControl.get(this)
@@ -143,7 +136,6 @@ class DshService : Service() {
                 }
             }
         }
-        // A newer accepted command may still be waiting for onStartCommand, including a no-op stop.
         if (!running && installSink == null) stopSelf(startId)
         return if (running && installSink == null && controller.canRecreateService()) START_STICKY else START_NOT_STICKY
     }
@@ -193,7 +185,6 @@ class DshService : Service() {
                 controller.refreshDns(watch, properties)
             }
 
-            // API 29+: the system cut (or restored) this uid's network, e.g. a vendor background policy.
             override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
                 controller.onNetworkBlocked(watch, blocked, MainActivity.inForeground)
             }
@@ -275,20 +266,15 @@ class DshService : Service() {
         private const val EXTRA_STOP_GENERATION = "stopGeneration"
         private const val EXTRA_STOP_OWNER = "stopOwner"
 
-        /** 停止操作 for exactly [taskId]. The id is the intent's data, so every task gets its own
-         * PendingIntent: a newer task's button never rewrites the one still on screen. */
         fun phoneStopIntent(context: Context, taskId: Long): Intent = Intent(context, DshService::class.java)
             .setAction(ACTION_PHONE_STOP).setData(Uri.fromParts(PHONE_TASK_SCHEME, taskId.toString(), null))
 
-        /** 暂停 ([pause]) or 继续 for exactly [taskId], from the live activity. */
         fun phonePauseIntent(context: Context, taskId: Long, pause: Boolean): Intent = Intent(context, DshService::class.java)
             .setAction(ACTION_PHONE_PAUSE).setData(Uri.fromParts(PHONE_TASK_SCHEME, taskId.toString(), null)).putExtra(EXTRA_PAUSE, pause)
 
-        /** A tap on the live activity for [taskId]: back to its chat, the task paused first when it is on the person's screen. */
         fun phoneBackIntent(context: Context, taskId: Long): Intent = Intent(context, DshService::class.java)
             .setAction(ACTION_PHONE_BACK).setData(Uri.fromParts(PHONE_TASK_SCHEME, taskId.toString(), null))
 
-        /** With [ACTION_INSTALL_DONE]: the unpack finished (true) or stopped. */
         const val EXTRA_INSTALL_OK = "ok"
         private const val CHANNEL_ID = "dsh-runtime"
         private const val NOTIFICATION_ID = 3080
@@ -302,7 +288,6 @@ class DshService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        /** The unpack ended while the app was away: ready, or stopped (see [InstallAlert]). */
         private fun postInstallAlert(context: Context, ok: Boolean) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val alert = InstallAlert.choose(ok, MainActivity.inForeground, nm.areNotificationsEnabled()) ?: return
@@ -327,7 +312,6 @@ class DshService : Service() {
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ALERT_ID)
         }
 
-        /** DSH died and won't come back by itself; in the app the failure card says so instead. */
         fun postStoppedAlert(context: Context) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (MainActivity.inForeground || !nm.areNotificationsEnabled()) return
@@ -345,7 +329,6 @@ class DshService : Service() {
             nm.notify(ALERT_ID, notification)
         }
 
-        /** Unpacking the runtime: progress, no 停止 (an interrupted unpack only starts over). */
         private fun buildInstallNotification(context: Context, upgrade: Boolean, percent: Int): Notification =
             Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_dsh)
@@ -362,14 +345,9 @@ class DshService : Service() {
         @Volatile private var running = false
         @Volatile private var activeService: DshService? = null
 
-        /**
-         * A line about the voice model download (texts come from Dart, in the app's language): shown
-         * instead of the engine line, with a bar when [voiceProgress] is 0..100 (-1: indeterminate).
-         */
         @Volatile private var voiceLine: String? = null
         @Volatile private var voiceProgress: Int? = null
 
-        /** Sets (or with null [text] clears) the voice model line and redraws the notification. */
         fun setVoiceLine(context: Context, text: String?, progress: Int?) {
             voiceLine = text?.take(120)
             voiceProgress = if (text == null) null else progress?.coerceIn(-1, 100)
@@ -383,12 +361,10 @@ class DshService : Service() {
             else notificationMain.post { activeService?.syncWakeLock() }
         }
 
-        /** The service is in the foreground (so the controller may start DSH directly). */
         val isRunning: Boolean get() = running
 
         fun updateNotification(context: Context) {
             if (!running) return
-            // Build and publish with Service start/stop on the main looper, without an old snapshot.
             if (Looper.myLooper() != Looper.getMainLooper()) {
                 val app = context.applicationContext
                 notificationMain.post { updateNotification(app) }
@@ -435,7 +411,6 @@ class DshService : Service() {
             } else {
                 @Suppress("DEPRECATION") Notification.Builder(context)
             }
-            // While DSH operates the phone: say what it does and offer 停止操作 for that task.
             val phone = PhoneControl.peek()
             val phoneTask = phone?.liveTask()
             val phoneLine = phoneTask?.let { phone?.foregroundLine(it) }
@@ -446,7 +421,6 @@ class DshService : Service() {
                 )
                 builder.addAction(Notification.Action.Builder(null, PhoneNotificationMarker.label(AppStrings.get(context, R.string.service_stop_phone)), stopPhone).build())
             }
-            // Phone control speaks first; then a voice model download (with its bar).
             val voice = if (phoneLine == null) voiceLine else null
             val progress = voiceProgress
             if (voice != null && progress != null) builder.setProgress(100, progress.coerceAtLeast(0), progress < 0)
@@ -478,11 +452,6 @@ internal fun dshServiceNeedsWakeLock(
     voiceDownloadActive ||
     protectionEnabled
 
-/**
- * Demand-driven WakeLock gate (main-thread / single-threaded caller).
- * Acquires immediately when active, waits [idleGraceMs] after becoming idle before releasing,
- * and releases immediately on [releaseNow] (stop, foreground, or destroy).
- */
 internal class DemandWakeLock(
     private val idleGraceMs: Long,
     private val acquire: () -> Boolean,

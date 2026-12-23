@@ -11,7 +11,6 @@ const LIMIT = 2 * 1024 * 1024;
 const CHUNK = 16 * 1024;
 const wire = (id, result) => JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n';
 
-// Only the relay process is replaced. Production framing consumes actual Node streams.
 function relay(t) {
   const connections = [];
   t.mock.method(childProcess, 'spawn', () => {
@@ -34,7 +33,6 @@ function relay(t) {
 }
 
 function feed(child, text) {
-  // Chunk the wire bytes without splitting a surrogate pair during encoding.
   const bytes = Buffer.from(text);
   for (let at = 0; at < bytes.length; at += CHUNK)
     child.stdout.write(bytes.subarray(at, at + CHUNK));
@@ -91,7 +89,6 @@ test('oversized complete or unterminated replies fail without replaying pending 
     assert.equal(child.kills, 1);
     assert.equal(child.requests.length, 2);
   }
-  // A later independent request may reconnect; neither failed pair is resubmitted.
   const next = bridge.call({ op: 'get', name: 'phone-aa' });
   const child = connections.at(-1);
   feed(child, wire(child.requests[0].id, { operation: 'get' }));

@@ -733,8 +733,6 @@ void main() {
       expect(store.nextFollowup(nowMs: now), isNull);
       expect(store.followups().single['support_quote'], isNull);
 
-      // Reuse the real D4 extraction path: a second current card can make an
-      // already reserved completion ambiguous without changing its identities.
       submit('completed-once-more', '那本册子的校对结束了。');
       final reservedOpportunity = store.nextFollowup(nowMs: now)!;
       expect(reservedOpportunity['support_message_id'], 'completed-once-more');

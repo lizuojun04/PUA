@@ -1,14 +1,3 @@
-// When each conversation was created, for the drawer's 「创建时间」 order.
-//
-// `session/list` rows carry only the latest activity (`updatedAt`); the
-// creation time lives in the log header, which only `session/follow` sends.
-// The first log event carries the same moment, and `session/page` reads it
-// without activating an agent: `throughSeq: 0` is the one-event page ending at
-// seq 0. The answer never changes, so it is fetched once per conversation,
-// only while that order is chosen, and kept per host.
-//
-// A fork copies its source's first events, so it sorts by its source's time.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -18,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
 
-/// Reads one conversation's creation time; null when it can't tell.
 typedef SessionCreatedFetcher = Future<DateTime?> Function(String sessionId);
 
 final sessionCreatedFetcherProvider = Provider<SessionCreatedFetcher?>((ref) {
@@ -33,7 +21,6 @@ final sessionCreatedFetcherProvider = Provider<SessionCreatedFetcher?>((ref) {
   };
 });
 
-/// Conversation id → creation time, for the active host.
 class SessionCreatedController extends Notifier<Map<String, DateTime>> {
   String _key = '';
   bool _loaded = false;
@@ -45,7 +32,6 @@ class SessionCreatedController extends Notifier<Map<String, DateTime>> {
 
   static String keyFor(HostRef host) => 'drawer.created.${host.kind.name}.${host.id}';
 
-  /// Reads in flight at once.
   static const parallel = 2;
 
   @override
@@ -74,7 +60,6 @@ class SessionCreatedController extends Notifier<Map<String, DateTime>> {
         }
       }
     } catch (_) {
-      // Unreadable: fetch again.
     }
     if (_key != key || !ref.mounted) return;
     _loaded = true;
@@ -82,7 +67,6 @@ class SessionCreatedController extends Notifier<Map<String, DateTime>> {
     _pump();
   }
 
-  /// Fetches the creation time of each of [ids] not known yet.
   void ensure(Iterable<String> ids) {
     for (final id in ids) {
       if (state.containsKey(id) || _asking.contains(id) || _failed.contains(id)) continue;
@@ -113,8 +97,6 @@ class SessionCreatedController extends Notifier<Map<String, DateTime>> {
         }
         _workers--;
         if (!ref.mounted) return;
-        // An earlier build only frees its slot: the current queue may use
-        // a new client for the same host and must own its failures too.
         if (owner.mounted) {
           _asking.remove(id);
           if (at == null) {
@@ -138,7 +120,6 @@ class SessionCreatedController extends Notifier<Map<String, DateTime>> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(key, jsonEncode(snapshot));
       } catch (_) {
-        // Kept in memory for this run.
       }
     });
   }

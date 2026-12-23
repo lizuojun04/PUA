@@ -1,5 +1,3 @@
-// Controlled Workshop categories, catalog timestamps (publishedAt/updatedAt),
-// and atomic batch admin metadata patch endpoint (/admin/submissions/patch-meta).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { CATEGORIES, metadata, validMeta } from '../src/workshop-common';
@@ -78,7 +76,6 @@ describe('Workshop controlled category validation', () => {
     for (const cat of CATEGORIES.theme) {
       expect(validMeta({ ...basePet, kind: 'theme', category: cat })).toBe(true);
     }
-    // Cross-kind or malformed categories must fail.
     for (const bad of ['glass', 'dsh', 'unknown', null, 123, 'AI']) {
       expect(validMeta({ ...basePet, category: bad })).toBe(false);
     }
@@ -133,7 +130,6 @@ describe('Workshop catalog projection and admin patch-meta', () => {
     expect(payload.updated).toBe(2);
 
     const afterState = f.state();
-    // Zero extra submissions created, releases and sha256 untouched, 1 patch_meta audit event added.
     expect(afterState.submissions).toHaveLength(beforeSubmissionCount);
     expect(afterState.releases[0]).toEqual(beforeRelease);
     const patchAudit = afterState.audit.filter((e: any) => e.action === 'patch_meta');
@@ -146,7 +142,6 @@ describe('Workshop catalog projection and admin patch-meta', () => {
     expect(petRow).toMatchObject({ category: 'game', tags: ['像素', '同人'], description: '补充简介' });
     expect(compRow).toMatchObject({ category: 'dsh', title: { zh: '小肥鱼', en: 'Little Whale' } });
 
-    // Clearing optional fields omits them cleanly.
     const clearRes = await f.call(`${ADMIN}/submissions/patch-meta`, 'POST', {
       reason: 'Clear optional display fields',
       patches: [{ submissionId: petItem.sid, category: null, tags: [], description: '' }],

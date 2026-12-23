@@ -20,7 +20,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Fixed fixtures for ordinary I/O failures and sequential recovery. */
 class SafFailureRecoveryTest {
     @get:Rule val temp = TemporaryFolder()
     private val root by lazy {
@@ -69,10 +68,9 @@ class SafFailureRecoveryTest {
         assertEquals("tawcroot:link:7", posix.readlink(pool.name))
     }
 
-    /** Independent of document operations, so a product failure cannot become an assumption. */
     private fun requireReadOnlyFileEnforcement() {
         val probe = File(temp.root, "readonly-file-probe").apply { writeText("probe") }
-        posix.chmod(probe, 0x100) // 0400
+        posix.chmod(probe, 0x100)
         val denied = try {
             try {
                 Files.newByteChannel(probe.toPath(), setOf(WRITE, NOFOLLOW_LINKS)).use { }
@@ -84,7 +82,7 @@ class SafFailureRecoveryTest {
 
     private fun requireReadOnlyParentEnforcement() {
         val probe = File(temp.root, "readonly-parent-probe").apply { mkdir() }
-        posix.chmod(probe, 0x140) // 0500
+        posix.chmod(probe, 0x140)
         val denied = try {
             try {
                 Files.createFile(File(probe, "child").toPath())
@@ -109,7 +107,6 @@ class SafFailureRecoveryTest {
         restore(temp.root)
     }
 
-    /** No truncate option: the kernel must finish its checks before requesting truncation. */
     private fun open(file: File, mode: SafOpenMode, expected: SafStat): FixtureHandle {
         val actual = posix.lstat(file)!!
         assertTrue(expected.sameNode(actual))
@@ -172,7 +169,7 @@ class SafFailureRecoveryTest {
 
     @Test fun readOnlyPoolOpenFailureKeepsTheLinkAndCanBeRetriedAfterRepair() {
         requireReadOnlyFileEnforcement()
-        val pool = pool(0x100) // 0400, outside executable and private-SSH paths
+        val pool = pool(0x100)
         val kernel = documents()
         var attempts = 0
         assertThrows(AccessDeniedException::class.java) {
@@ -185,7 +182,6 @@ class SafFailureRecoveryTest {
         assertEquals(0x100, posix.lstat(pool.stored)!!.permissionBits)
         assertPoolUnchanged(pool)
 
-        // Repair the fixed fixture only after the failed call has returned.
         posix.chmod(pool.stored, 0x180)
         lateinit var handle: FixtureHandle
         kernel.open(id("item"), "rw", all) { file, mode, expected ->

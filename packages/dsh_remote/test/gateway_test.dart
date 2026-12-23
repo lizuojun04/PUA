@@ -20,8 +20,6 @@ Map<String, Object?> _shared(String origin) => {
   'deviceWsUrl': '${origin.replaceFirst('http', 'ws')}/ws/v1/connect',
 };
 
-// Capture destinations at the actual HTTP / WS boundary, then use separate
-// loopback listeners instead of relying on DNS or trusted test certificates.
 class _Wire implements HttpClient {
   _Wire(this.ports);
   final Map<String, int> ports;

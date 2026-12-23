@@ -9,7 +9,6 @@ from unittest import mock
 
 
 GENERATOR = Path(__file__).resolve().parents[1] / 'provider-discovery/generate.py'
-# Load the production helper without starting the generation CLI.
 definition = next(node for node in ast.parse(GENERATOR.read_text(encoding='utf-8')).body
                   if isinstance(node, ast.FunctionDef) and node.name == 'publish_patch')
 namespace = {}
@@ -27,7 +26,6 @@ class ProviderDiscoveryPublish(unittest.TestCase):
             write_text = Path.write_text
 
             def interrupted_write(path, text, *args, **kwargs):
-                # Write real partial bytes, without filling the host's disk.
                 write_text(path, text[:12], *args, **kwargs)
                 raise OSError(errno.ENOSPC, 'injected patch write failure')
 

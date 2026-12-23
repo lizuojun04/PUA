@@ -3,8 +3,6 @@ import { readPublicationCapabilities } from '../publication/capabilities.mjs';
 const support = value => value === true ? 'supported' : value === false ? 'unsupported' : 'unknown';
 const choice = (value, allowed) => allowed.includes(value) ? value : 'unknown';
 
-// A registered, live boundary owner is required. A GET only reads its state;
-// it never opens a journal, acknowledges an unknown, or resumes any work.
 function lifecycleCapabilities(ctx) {
   try {
     const owner = ctx.get('ohosLifecycle');
@@ -19,8 +17,6 @@ function lifecycleCapabilities(ctx) {
   return { computePermission: 'unknown', resume: 'none' };
 }
 
-// Read installed services only. This must not load an addon, probe a command,
-// inspect the filesystem, or retry a publication while answering a GET.
 export function runtimeCapabilities(ctx, bootId) {
   const subprocess = ctx.get('subprocess')?.capabilities;
   const shell = ctx.get('shell');
@@ -44,11 +40,8 @@ export function runtimeCapabilities(ctx, bootId) {
     processSpawn: support(subprocess?.processSpawn),
     nodeScripts: choice(subprocess?.nodeScripts, ['worker', 'worker-rebased', 'process', 'none']),
     python: support(subprocess?.python),
-    // Presence alone does not prove that code generation is permitted.
     wasm: typeof globalThis.WebAssembly === 'undefined' ? 'unsupported' : 'unknown',
     plugins: { bundled: bundled ? 'supported' : 'unknown', marketInstall: support(marketInstall) },
-    // The signed HAP's native inventory and per-module load observations are
-    // not yet supplied by the host. Do not turn a package name into "loaded".
     nativeModules: null,
     storage: { sessionLock: choice(storage?.sessionLock, ['kernel', 'main-thread', 'none']) },
     background: { policy: 'may-freeze', ...lifecycleCapabilities(ctx) },

@@ -12,14 +12,12 @@ import 'models_state.dart';
 import 'phone_operator_settings.dart';
 import 'settings_state.dart';
 
-/// Receipts survive local connection and configuration changes until the measurement consumer takes them.
 final phoneOperatorRequestLogProvider = Provider<PhoneOperatorRequestLog>((ref) {
   final log = PhoneOperatorRequestLog();
   ref.onDispose(log.dispose);
   return log;
 });
 
-/// Progress is visible only to subscribers holding the same local mux generation.
 final phoneOperatorProgressProvider = Provider.autoDispose.family<PhoneOperatorProgress, MuxGeneration>((
   ref,
   generation,
@@ -29,7 +27,6 @@ final phoneOperatorProgressProvider = Provider.autoDispose.family<PhoneOperatorP
   return progress;
 });
 
-/// The caller belongs to the on-device engine, even while the user views a remote conversation.
 final phoneOperatorBridgeProvider = Provider<void>((ref) {
   final local = ref.watch(localConnectionProvider);
   if (local.isLoading || local.hasError || local.value == null) return;
@@ -46,7 +43,6 @@ final phoneOperatorBridgeProvider = Provider<void>((ref) {
     if (!identical(generation, client.mux.generation)) invalidate();
   });
   ref.onDispose(() => unawaited(states.cancel()));
-  // The local HTTP client may be published before the first mux welcome establishes its generation.
   if (generation == null) return;
   ref.watch(settingsProvider.select((s) => (s.apiKey, s.customProviderIds)));
   final preference = ref.watch(phoneOperatorModelPreferenceProvider);

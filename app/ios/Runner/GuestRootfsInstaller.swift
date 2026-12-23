@@ -1,20 +1,13 @@
-// Device execution has not been verified (CI compiles it with the Apple SDK).
 import Foundation
 #if os(Linux)
 import FoundationNetworking
 import Glibc
 #endif
 
-/// Implemented by the process-wide I2 owner. Acquiring this lease must atomically
-/// exclude task admission, and must reject once a kernel has started in this app
-/// process until a later I2 implementation proves complete kernel teardown.
 protocol GuestRootfsLease: AnyObject { func release() }
 protocol GuestKernelAccess: AnyObject {
   var available: Bool { get }
-  /// Reads only the crash gate. A marker owned by a live task is not a crash.
   func isSuspended(in directory: URL) throws -> Bool
-  /// Clears the durable gate atomically against native task admission. Existing
-  /// engine snapshots stay unchanged; callers must restart the engine to apply it.
   func resume(in directory: URL) throws
   func reserveRootfsMutation() throws -> GuestRootfsLease
 }
@@ -50,13 +43,11 @@ final class GuestRootfsInstaller {
     return true
   }
 
-  /// Must run while holding the kernel mutation lease, on a background worker.
   func install(cancel: GuestCancellation, progress: @escaping GuestRootfsArchive.Progress) throws {
     if try installed() { return }
     try prepareBase()
     try removeIfPresent(stage)
     try removeIfPresent(trash)
-    // Retry cached bytes only if their identity is the exact fixed archive.
     var verified = false
     if files.fileExists(atPath: archive.path) {
       do { try GuestRootfsArchive.verify(archive, cancel: cancel, progress: progress); verified = true }
@@ -69,7 +60,6 @@ final class GuestRootfsInstaller {
       defer { try? removeIfPresent(downloaded) }
       try GuestDownload().run(to: downloaded, cancel: cancel, progress: progress)
       try GuestRootfsArchive.verify(downloaded, cancel: cancel, progress: progress)
-      // No valid archive exists at this point. Move within the same private base.
       try files.moveItem(at: downloaded, to: archive)
     }
     try cancel.check()
@@ -79,11 +69,9 @@ final class GuestRootfsInstaller {
       try JSONEncoder().encode(GuestInstalled.current).write(to: stage.appendingPathComponent("installed.json"), options: .atomic)
       try cancel.beginPublish()
       progress("publish", 0, 1)
-      // Destination is absent; one rename publishes data, database and marker.
       guard rename(stage.path, root.path) == 0 else { throw posixFailure("Cannot publish Linux installation.") }
       progress("publish", 1, 1)
     } catch {
-      // Preserve the original failure if best-effort staging removal also fails.
       try? removeIfPresent(stage)
       throw error
     }
@@ -91,7 +79,6 @@ final class GuestRootfsInstaller {
 
   func uninstall() throws {
     try prepareBase()
-    // Retry an interrupted deletion before moving the current tree.
     try removeIfPresent(trash)
     if files.fileExists(atPath: root.path) {
       guard rename(root.path, trash.path) == 0 else { throw posixFailure("Cannot detach Linux installation.") }
@@ -102,7 +89,6 @@ final class GuestRootfsInstaller {
     try removeIfPresent(base.appendingPathComponent("download.part"))
   }
 
-  /// Logical bytes of owned files only, never follows guest or host symlinks.
   func usage() throws -> [String: Int64] {
     let installed = try size(root)
     let staging = try size(stage) + size(trash)
@@ -155,8 +141,6 @@ func guestFailure(_ error: Error) -> GuestFailure {
   return GuestFailure("io", "Linux installation storage operation failed.")
 }
 
-/// A worker-blocking adapter around a serial delegate queue. The UI/state queue
-/// stays available for status/cancel; all mutable download state is delegate-owned.
 private final class GuestDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
   private var destination: URL!
   private var progress: GuestRootfsArchive.Progress!

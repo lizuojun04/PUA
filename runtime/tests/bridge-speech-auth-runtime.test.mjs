@@ -1,5 +1,3 @@
-// Real 0.3 auth/account/credential services and the bridge's existing HTTP routes.
-// DSH_PREFIX=<verified 0.3 prefix> node --test runtime/tests/bridge-speech-auth-runtime.test.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -132,8 +130,6 @@ async function fixture(t, options = {}) {
   const bridgeContext = { get(name) {
     const value = ctx.get(name);
     if (name !== 'deepseekAccount' || !value) return value;
-    // Only the bridge sees this facade. The real account owner can call its
-    // private implementation internally when a public method resolves a grant.
     return new Proxy(value, { get(target, key) {
       if (key === 'resolveToken' || key === 'inferenceOrigin') {
         state.privateReads++; throw new Error('bridge read private account member');

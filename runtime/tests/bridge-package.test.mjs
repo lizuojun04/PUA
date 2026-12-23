@@ -1,6 +1,3 @@
-// package.json's "files" decides what npm ships. A file left out still works from a
-// checkout and only fails once installed, so walk the imports against the pack list.
-//   node --test runtime/tests/bridge-package.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -39,6 +36,5 @@ test("the npm package holds everything its entry points import", () => {
     assert.ok(packed.has(file), `${file} is imported but missing from "files"`);
     queue.push(...localImports(file));
   }
-  // The walk must have followed the graph, or it would pass with nothing to check.
   assert.ok(seen.has("lib/session-deletion.js") && seen.has("lib/native/core.js"));
 });

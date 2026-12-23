@@ -84,8 +84,6 @@ it('takes a switched-off daily-activity package: the base row and nothing else',
   expect(v4.points).toEqual([
     { indexes: [device], blobs: [daily.day, device, 'base', daily.app, 'android', '', '', ''], doubles: [1, 0, 1] },
   ]);
-  // Tokens or sources cannot come with the switch off, and a day without a
-  // foreground flag is not an active day.
   expect((await post(env, { ...daily, extra: {} })).status).toBe(400);
   expect((await post(env, { ...daily, base: [0, 0] })).status).toBe(400);
   expect((await post(env, { ...daily, base: [0, 1] })).status).toBe(400);
@@ -109,7 +107,6 @@ it.each([
   ]);
   const body = { ...report, extra };
   expect((await post(env, body)).status).toBe(204);
-  // Engine keeps bits 27/28; crash and anr use 29/30 independently.
   expect(v4.points.map(point => [point.blobs[2], point.doubles])).toEqual([
     ['base', [1, 1, mask]],
     ['chat_log_counts', report.chat_log.counts],

@@ -4,15 +4,12 @@ import { PcmByteQueue } from './PcmByteQueue';
 import { PcmStreamBackend, PcmStreamFailure, PcmStreamListener, PcmStreamOptions,
   PcmTerminalKind } from './PcmStreamTypes';
 
-// A failed native release must keep physical exclusivity across Flutter engines.
 let playbackLease: OhosPcmStream | null = null;
 const MAX_QUEUED_BYTES: number = 2 * 1024 * 1024;
 const MAX_CALLBACK_BYTES: number = 64 * 1024;
 
 interface PcmLevelMark { frame: number; value: number; }
 
-// PCM16LE mono, 24 kHz. API 12+ callback rendering; no deprecated write() API.
-// open() is an actual create/start preflight, not a guarantee of future focus.
 export class OhosPcmStream implements PcmStreamBackend {
   private readonly rate: number;
   private readonly call: boolean;
@@ -70,11 +67,9 @@ export class OhosPcmStream implements PcmStreamBackend {
         event.hintType === audio.InterruptHint.INTERRUPT_HINT_MUTE) {
         this.finish(PcmTerminalKind.Stopped, 'focus');
       }
-      // A resume/unduck hint must never restart an invalidated stream.
     };
     this.stateCallback = (state: audio.AudioState): void => {
       if (!this.live || !this.startAttempted) return;
-      // The platform may deliver its forced stop/pause state before audioInterrupt.
       if (state === audio.AudioState.STATE_PAUSED || state === audio.AudioState.STATE_STOPPED) {
         this.finish(PcmTerminalKind.Stopped, 'renderer-state');
       } else if (state === audio.AudioState.STATE_RELEASED) {
@@ -82,8 +77,6 @@ export class OhosPcmStream implements PcmStreamBackend {
       }
     };
     this.routeCallback = (_event: audio.AudioStreamDeviceChangeInfo): void => {
-      // A route can reset and pass the previous framePos between two polls.
-      // Its event retires the old PCM epoch without inventing a sample offset.
       if (this.live && this.levels && this.submitted) {
         this.finish(PcmTerminalKind.Error, 'playback-route-changed');
       }
@@ -95,7 +88,6 @@ export class OhosPcmStream implements PcmStreamBackend {
     if (this.openResult !== null) return this.openResult;
     if (this.begun) return Promise.resolve(false);
     this.begun = true;
-    // Save the acquisition before any platform hook can synchronously re-enter stop().
     this.opening = Promise.resolve().then((): Promise<void> => this.acquire());
     this.openResult = this.opening.then((): boolean | Promise<boolean> => {
       if (this.live && this.ready && this.current()) return true;
@@ -108,7 +100,7 @@ export class OhosPcmStream implements PcmStreamBackend {
   private async failOpen(kind: PcmTerminalKind, reason: string): Promise<boolean> {
     if (this.terminalKind === null) this.chooseTerminal(kind, reason);
     this.live = false; this.ready = false;
-    try { await this.close(); } catch (_) { /* terminal error and physical lease are retained */ }
+    try { await this.close(); } catch (_) {  }
     return false;
   }
 
@@ -193,8 +185,6 @@ export class OhosPcmStream implements PcmStreamBackend {
     if (queue === null) { this.finish(PcmTerminalKind.Error, 'queue'); return; }
     if (queue.size % 2 !== 0) { this.finish(PcmTerminalKind.Error, 'truncated-sample'); return; }
     if (queue.size === 0 && !this.submitted) this.finish(PcmTerminalKind.Done, '');
-    // Otherwise the next empty callback proves the previous VALID buffer has
-    // left the JS callback and entered the native renderer queue before drain.
   }
 
   private fill(buffer: ArrayBuffer): audio.AudioDataCallbackResult {
@@ -215,8 +205,6 @@ export class OhosPcmStream implements PcmStreamBackend {
       const destination = new Uint8Array(buffer);
       queue.take(destination, take);
       if (this.levels) this.appendLevels(destination, take);
-      // The service consumes the ENTIRE callback buffer when VALID is returned.
-      // Only the final EOF callback may be short; initialise its whole tail.
       if (take < length) destination.fill(0, take);
       this.submitted = true;
       if (!this.startSent) { this.startPending = true; this.deferSignals(); }
@@ -230,8 +218,6 @@ export class OhosPcmStream implements PcmStreamBackend {
 
   private deferSignals(): void {
     if (this.scheduled !== -1) return;
-    // A new event-loop task, not a microtask inside native napi_call_function.
-    // No AudioRenderer API, MethodChannel callback or I/O runs in writeData.
     this.scheduled = setTimeout((): void => {
       this.scheduled = -1;
       if (this.startPending && !this.startSent && this.live && this.current()) {
@@ -269,7 +255,6 @@ export class OhosPcmStream implements PcmStreamBackend {
       let position: number;
       try { position = renderer.getAudioTimestampInfoSync().framePos; }
       catch (error) {
-        // Before the first played frame, the SDK may still reject the timestamp.
         if (this.lastPlayFrame === 0 && (error as BusinessError).code === 6800103) {
           this.scheduleLevels(); return;
         }
@@ -279,8 +264,6 @@ export class OhosPcmStream implements PcmStreamBackend {
         this.finish(PcmTerminalKind.Error, 'playback-position'); return;
       }
       if (position < this.lastPlayFrame) {
-        // A route/flush reset loses the relation to this PCM stream. Do not
-        // invent heard text by treating a new hardware epoch as the old one.
         this.finish(PcmTerminalKind.Error, 'playback-position-reset'); return;
       }
       this.lastPlayFrame = position;
@@ -296,9 +279,6 @@ export class OhosPcmStream implements PcmStreamBackend {
     const renderer = this.renderer;
     if (renderer === null || !this.live) return;
     this.drainReady = false;
-    // The last payload passed the native submission path after a PREVIOUS
-    // callback. Detach empty requests and await the platform drain contract;
-    // this boundary alone does not prove acoustic playback or absence of drops.
     try {
       if (this.writeSubscribed) { renderer.off('writeData', this.writeCallback); this.writeSubscribed = false; }
       const work = renderer.drain();
@@ -378,7 +358,6 @@ export class OhosPcmStream implements PcmStreamBackend {
   }
 
   private pausedOrStopped(renderer: audio.AudioRenderer): boolean {
-    // An asynchronous platform operation can change this readonly API property.
     const state = renderer.state;
     return state === audio.AudioState.STATE_PAUSED || state === audio.AudioState.STATE_STOPPED;
   }
@@ -405,10 +384,6 @@ export class OhosPcmStream implements PcmStreamBackend {
         try { renderer.off('outputDeviceChangeWithInfo', this.routeCallback); } catch (_) {}
         this.routeSubscribed = false;
       }
-      // Native stop may drain its old buffer. An abort first requests pause and
-      // discards that buffer; natural completion has already awaited drain.
-      // Issue pause before awaiting our outstanding drain Promise. The service
-      // may serialise its own operations; do not invent an immediate-device claim.
       if (this.startAttempted && this.terminalKind !== PcmTerminalKind.Done) {
         if (renderer.state === audio.AudioState.STATE_RUNNING) {
           try { await renderer.pause(); }
@@ -427,7 +402,6 @@ export class OhosPcmStream implements PcmStreamBackend {
           if (renderer.state !== audio.AudioState.STATE_STOPPED) await renderer.stop();
           this.stopConfirmed = true;
         } catch (_) {
-          // A forced stop can win after the state read but before stop settles.
           if (renderer.state === audio.AudioState.STATE_STOPPED) this.stopConfirmed = true;
           else this.chooseTerminal(PcmTerminalKind.Error, 'stop');
         }
@@ -450,8 +424,6 @@ export class OhosPcmStream implements PcmStreamBackend {
   private sendTerminal(): void {
     if (this.terminalSent || this.terminalKind === null) return;
     this.terminalSent = true;
-    // current() is an admission check. The plugin separately checks engine and
-    // stream identity before forwarding this final resource result.
     try { this.listener.terminal(this.terminalKind, this.terminalReason); } catch (_) {}
   }
 }

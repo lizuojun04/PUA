@@ -1,8 +1,6 @@
 import { record, validVersion as catalogVersion } from './pet-catalog';
 
 export const UPLOAD_CAP = 50 * 1024 * 1024;
-/** The cap until 2026-11-15. Apps from before then reject a whole catalog
- *  holding a larger entry, so those entries are listed apart (catalog). */
 export const LEGACY_UPLOAD_CAP = 20 * 1024 * 1024;
 export const EXPANDED_CAP = 256 * 1024 * 1024;
 export const MEMBER_CAP = 32 * 1024 * 1024;
@@ -32,8 +30,6 @@ export const hash = (value: unknown): value is string => typeof value === 'strin
 export const validVersion = (value: unknown): value is string => catalogVersion(value) && !/[\r\n]/.test(value);
 export const kind = (value: unknown): value is WorkshopKind => value === 'pet' || value === 'companion' || value === 'theme';
 export const id = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 40 && value.trim() === value;
-// Dart VM String.trim also treats NEXT LINE as whitespace. This predicate
-// checks nonblankness only; metadata and reasons retain their original text.
 const blankText = /^[\s\u0085]*$/u;
 export const text = (value: unknown, cap: number): value is string => typeof value === 'string' && !blankText.test(value) && Array.from(value).length <= cap && !/[\u0000-\u001f\ud800-\udfff]/u.test(value);
 export const whole = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;

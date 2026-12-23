@@ -60,7 +60,6 @@ class FramedMuxServerTest {
     }
 
     @Test fun fileDescriptorWriteFailureAbortsBeforeTerminalOrNextFrame() {
-        // Same throwing output class as Entry, without closing or writing the test runner's stdout.
         val output = FileOutputStream(FileDescriptor())
         val aborts = AtomicInteger(); val decodes = AtomicInteger(); val terminalCalls = AtomicInteger()
         val server = FramedMuxServer(ByteArrayInputStream(frames(1, 2)), output,

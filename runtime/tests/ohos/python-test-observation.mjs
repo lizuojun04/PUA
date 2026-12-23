@@ -1,5 +1,3 @@
-// Test-only observation barrier. A failed real job must not leave a test
-// waiting forever for output or a marker that can no longer be produced.
 export async function beforeJobExit(job, observe, { label, stderr = () => '', signal } = {}) {
   const stop = new AbortController();
   const observationSignal = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;

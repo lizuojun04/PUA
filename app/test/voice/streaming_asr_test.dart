@@ -9,8 +9,6 @@ import 'package:dsh_app/voice/streaming_asr.dart';
 StreamingAsrDecoder _fakeDecoder(StreamingAsrModel model) {
   File(model.tokens).writeAsStringSync('${model.joiner}:loading\n', mode: FileMode.append);
   if (model.encoder == 'slow') {
-    // Held until the test lets it go ([StreamingAsrModel.decoder] names the
-    // file it writes), at most five seconds.
     final release = File(model.decoder);
     final until = DateTime.now().add(const Duration(seconds: 5));
     while (!release.existsSync() && DateTime.now().isBefore(until)) {
@@ -119,7 +117,6 @@ void main() {
     }
     final frame = asr.feed(_pcm(1));
     final stopped = asr.stop(finalize: false);
-    // The load holds the recognition isolate, not this one: a timer still fires.
     await Future<void>.delayed(const Duration(milliseconds: 5));
     release.writeAsStringSync('');
     await Future.wait([started, frame, stopped]);

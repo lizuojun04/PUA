@@ -13,7 +13,6 @@ const { parseEntryYaml } = await load('cordis-plugin-include');
 const { interpolate } = await load('cordis-plugin-loader');
 const { dshHomePath } = await load('dsh-home-paths');
 const source = await readFile(new URL('../../app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/SessionSearchGuest.kt', import.meta.url), 'utf8');
-// writeFiles writes this raw constant unchanged; reject Kotlin interpolation in this extraction.
 const templates = [...source.matchAll(/\bval PATCH_YAML = """([\s\S]*?)"""/gu)];
 assert.equal(templates.length, 1);
 assert.doesNotMatch(templates[0][1], /\$/u);
@@ -47,7 +46,6 @@ test('Android search overlay keeps the guest path and follows the physical Direc
   assert.equal(paths.toHost(expected), expected);
   const direct = interpolate({ dshHomePath }, patch[0].config);
   t.diagnostic(JSON.stringify({ home: process.env.DSH_HOME, path: direct.path, expected }));
-  // Check the contract before opening a database: the old guest literal must never touch /root.
   assert.deepEqual(direct, { path: expected, openAt: 'first-search' });
 
   await mkdir(dirname(direct.path), { recursive: true });

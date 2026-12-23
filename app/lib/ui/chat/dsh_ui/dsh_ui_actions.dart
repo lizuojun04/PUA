@@ -1,25 +1,3 @@
-// Long-press on a dsh-ui card: a small sheet of what can be done with it.
-//
-//   card     保存图片 · 分享图片 · 复制文字 (its one-line summary)
-//   piece    全屏查看 (where full screen adds something) · 保存图片 ·
-//            分享图片 · 复制数据 (CSV, charts and tables) · 复制文字 (model cards)
-//
-// A piece is a chart, plot or table ([DshUiPieceActions], wrapped round it by
-// `DshUiNodeView`), in a model card or a plugin view alike: a plugin view
-// gets full screen this way without the key's band changing its layout.
-// Its pictures are of the piece alone (a wide table whole), under the card's
-// title; the card's are of the card as it is shown.
-//
-// Who gets the press. A piece always: its touch readout or sideways scroll
-// gives way once the finger has rested. The rest of a model card only where
-// nothing under the finger takes touches of its own (an option, a slider, a
-// stepper, a link: a Listener, a hand cursor or a tappable span on the
-// hit-test path): there the press never joins the gesture arena at all,
-// so resting on a slider and then dragging works as before. Inside a card
-// the press wins over the message's text selection (it joined the arena
-// first, from deeper down, so its timer runs out first); outside the card
-// the message's own long-press (select text, its menu) is unchanged.
-
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -40,7 +18,6 @@ import 'dsh_ui_fullscreen.dart';
 import 'dsh_ui_model.dart';
 import 'dsh_ui_widgets.dart' show DshUiNodeView;
 
-/// What a card's or piece's long-press sheet offers, in its order.
 enum DshUiCardAction {
   fullscreen(AppIcons.fullscreen),
   saveImage(AppIcons.save),
@@ -60,7 +37,6 @@ enum DshUiCardAction {
   };
 }
 
-/// The long-press sheet: [preview] quiet on top, then [actions].
 Future<DshUiCardAction?> showDshUiCardMenu(
   BuildContext context, {
   required String preview,
@@ -82,9 +58,6 @@ Future<DshUiCardAction?> showDshUiCardMenu(
   );
 }
 
-/// A model card's content ([child]): a long-press where no control takes
-/// the touch opens the card's sheet, for [view] as it is drawn now (a live
-/// card's edits included).
 class DshUiCardActions extends StatefulWidget {
   const DshUiCardActions({super.key, required this.view, required this.child});
 
@@ -96,11 +69,8 @@ class DshUiCardActions extends StatefulWidget {
 }
 
 class _DshUiCardActionsState extends State<DshUiCardActions> with DshUiPictureTaker {
-  /// [DshUiCardActions.child]'s context: the hit test that tells a control
-  /// from the card starts there, under this widget's own listener.
   BuildContext? _body;
 
-  /// Nothing under [position] takes touches of its own.
   bool _free(Offset position) {
     final box = _body?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return false;
@@ -108,11 +78,7 @@ class _DshUiCardActionsState extends State<DshUiCardActions> with DshUiPictureTa
     box.hitTest(result, position: box.globalToLocal(position));
     return !result.path.any(
       (entry) => switch (entry.target) {
-        // Listener / GestureDetector: a control, or a piece with its own press.
         RenderPointerListener() => true,
-        // A control that shows a hand: a Slider takes its pointers in its own
-        // render object, with no Listener above it. (Not the text cursor:
-        // every Text in a message's selection area shows one.)
         RenderMouseRegion(:final cursor) =>
           cursor != MouseCursor.defer && cursor != SystemMouseCursors.basic && cursor != SystemMouseCursors.text,
         TextSpan(:final recognizer) => recognizer != null,
@@ -121,8 +87,6 @@ class _DshUiCardActionsState extends State<DshUiCardActions> with DshUiPictureTa
     );
   }
 
-  /// The card rebuilt as a still copy; options ticked but not sent yet stay
-  /// ticked in it ([dshUiPictureSeeds]).
   Future<Uint8List> _picture() {
     final view = widget.view;
     final body = _body!;
@@ -164,7 +128,6 @@ class _DshUiCardActionsState extends State<DshUiCardActions> with DshUiPictureTa
     child: withPictures(
       RawGestureDetector(
         behavior: HitTestBehavior.translucent,
-        // The message's own long-press stays what a screen reader offers.
         excludeFromSemantics: true,
         gestures: {
           _RestingPress: GestureRecognizerFactoryWithHandlers<_RestingPress>(
@@ -185,8 +148,6 @@ class _DshUiCardActionsState extends State<DshUiCardActions> with DshUiPictureTa
   );
 }
 
-/// The model card a piece is in, as drawn now. Read when needed, never
-/// depended on: a live card's edits do not rebuild its pieces through it.
 class _ShownCard extends InheritedWidget {
   const _ShownCard({required this.view, required super.child});
 
@@ -198,7 +159,6 @@ class _ShownCard extends InheritedWidget {
   bool updateShouldNotify(_ShownCard old) => false;
 }
 
-/// A long-press that joins only where [allows] says so.
 class _RestingPress extends LongPressGestureRecognizer {
   _RestingPress({super.debugOwner});
 
@@ -210,11 +170,6 @@ class _RestingPress extends LongPressGestureRecognizer {
   bool isPointerAllowed(PointerDownEvent event) => super.isPointerAllowed(event) && allows(event.position);
 }
 
-/// A chart, plot or table ([child], as drawn in its card) with its
-/// long-press sheet. In a model card ([DshUiCardActions] above it) it also
-/// has the key above it that opens it full screen ([DshUiExpandable]); a
-/// plugin view's piece keeps its author's layout exactly. In a picture:
-/// [child] alone.
 class DshUiPieceActions extends StatefulWidget {
   const DshUiPieceActions({super.key, required this.node, required this.child});
 

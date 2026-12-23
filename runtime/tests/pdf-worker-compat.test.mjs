@@ -1,8 +1,3 @@
-// Run the complete installed PDF Worker in a separate Node VM realm. The port
-// and data-only GetDocRequest are controlled boundary inputs, not a browser or
-// real Worker transport. No UI factory, canvas rendering or device is executed.
-// node --test runtime/tests/pdf-worker-compat.test.mjs
-// Ordinary CI has no VM flag: only then, each same case uses a bounded child.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -52,8 +47,6 @@ function workerSource() {
   const declaration = source.slice(start, end + 1);
   const raw = vm.runInNewContext(declaration + '\n_dsh_pdf_worker_default', {}, { timeout: 3000 });
   assert.equal(hash(raw), '8ab0e5e30031b4a06ecfddd5ae9562f0227f830ee7ec9ed1a968b134243d2386');
-  // Execute the actual factory-tail reassignment as well as the original raw
-  // declaration. Extracting only the literal would silently miss the patch.
   const marker = '\n// pua: keep PDF compatibility inside this worker realm.\n';
   const added = source.indexOf(marker);
   let tail = '';

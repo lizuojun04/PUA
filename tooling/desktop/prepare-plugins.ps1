@@ -1,7 +1,5 @@
-# Only a missing Windows symlink privilege can be replaced by junctions.
 param([string]$Flutter, [string]$App)
 $ErrorActionPreference = 'Stop'
-# Windows PowerShell turns native stderr into ErrorRecords even with 2>&1.
 try {
   $ErrorActionPreference = 'Continue'
   $output = & $Flutter pub get 2>&1

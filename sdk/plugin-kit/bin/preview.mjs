@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Developer-only snapshots through the App's real PluginView renderer.
-// No plugin JavaScript is loaded. Requires a prepared Flutter/App checkout.
 import { mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -54,14 +52,11 @@ export function prepare(argv, cwd = process.cwd()) {
   const view = wrapped ? source.value['pua/view'] : source.value
   const data = opts.data ? jsonFile(resolve(cwd, opts.data)).value : null
   const report = checkViewText(source.raw, { budget, lang: opts.lang, target: input })
-  // Tool cards have no data model. Panel/strip bindings use the supplied snapshot.
   if (budget !== 'toolCard') report.views = [{ where: input, ...checkView(view, { budget, lang: opts.lang, data }) }]
   const request = { view, data: budget === 'toolCard' ? null : data, budget, width: opts.width, height: opts.height, scale: opts.scale, themes: opts.theme === 'both' ? ['light', 'dark'] : [opts.theme], lang: opts.lang }
   return { opts, report, request, out: resolve(cwd, opts.out) }
 }
 
-// Windows cannot start flutter.bat (or the bare `flutter` on PATH, which is a .bat)
-// without cmd.exe; anything ending in .exe still starts directly.
 export function flutterCommand(flutter, args, platform = process.platform) {
   if (platform !== 'win32' || /\.exe$/i.test(flutter)) return { file: flutter, args, options: {} }
   const line = [flutter, ...args].map(a => `"${a}"`).join(' ')

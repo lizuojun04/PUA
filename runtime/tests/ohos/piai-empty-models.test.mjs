@@ -1,5 +1,3 @@
-// Actual Cordis, LlmRuntime, pi-ai registration and local HTTP; no global mocks.
-// The Map observations are source-bound state counts, not heap-byte measurements.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -32,8 +30,6 @@ async function fixture(t, providers, credentials) {
     assert(registration.adapter instanceof pi.PiAiAdapter);
     return registration.adapter;
   };
-  // The loader's exact public volatile-ref commit and notification, without
-  // mounting its filesystem loader or claiming a whole Host/UI hot update.
   const update = next => {
     updateVolatile(mounted.ctx.fiber.effectiveConfig.providers, pi.Config({ providers: next }).providers);
     mounted.ctx.emit('loader/volatile-update', [['providers']]);
@@ -57,7 +53,6 @@ test('real builtin route registration retains only the configured provider state
   const f = await fixture(t, { deepseek: { displayName: 'Configured DeepSeek' } });
   assert.deepEqual(f.ctx.llm.listProviders(), [{ id: 'deepseek', name: 'Configured DeepSeek' }]);
   const adapter = f.adapter('deepseek');
-  // registerAdapter -> prepareRoutes -> providerInfo already created it.
   assert(adapter.snapshot, 'snapshot creation is reached by actual registration, without calling current in the test');
   const models = await f.ctx.llm.listModels('deepseek');
   assert(models.length > 0);

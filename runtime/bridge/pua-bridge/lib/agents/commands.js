@@ -1,5 +1,3 @@
-// Shared agent commands. A carrier supplies attachment ownership; commands
-// never reconnect, retry an input, or choose another backend.
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { workspaceFiles } from './workspace.js';
@@ -17,7 +15,6 @@ export const agentString = (value, max = 4096) => (typeof value === 'string' && 
 const str = agentString;
 const bad = message => new AgentError('bad-request', message);
 
-/** Agents start as plain processes: no shell expands `~`, so the bridge does. */
 const folderOf = cwd => (cwd === '~' ? homedir() : cwd?.startsWith('~/') ? join(homedir(), cwd.slice(2)) : cwd);
 
 function targetOf(raw) {
@@ -54,7 +51,6 @@ function serverOf(message) {
   return server;
 }
 
-/** An older page: `count` messages before `skipFromStart`, or the backend's own `sourceCursor` (Codex). */
 function windowOf(raw) {
   if (raw === undefined) return undefined;
   const { count, skipFromStart, sourceCursor } = raw ?? {};
@@ -65,7 +61,6 @@ function windowOf(raw) {
   return { count, skipFromStart, ...(sourceCursor === undefined ? {} : { sourceCursor }) };
 }
 
-/** A reply the channel cannot carry fails here instead of breaking the frame. */
 function fitting(message, result, code, what) {
   if (Buffer.byteLength(JSON.stringify({ id: message.id, ok: true, result })) > MAX_MESSAGE) throw new AgentError(code, `${what} exceeds the channel message limit`);
   return result;
@@ -85,7 +80,6 @@ function channelIdOf(message, optional = false) {
   return id;
 }
 
-/** Default unary snapshot: briefly borrow an attachment and retain no listener. */
 export async function agentSnapshot(hub, key) {
   const attach = await hub.prepareAttachment(key);
   const { detach, ...view } = attach(() => {});
@@ -100,93 +94,7 @@ export function createAgentCommands(hub, {
   catalog = async (backend, { cwd, locale }) => ({ sessions: await hub.sessions(backend, { cwd, locale }) }),
 } = {}) {
   return {
-    /** `defaults`: agent -> {model?, mode?, effort?}, for sessions agents open for each other. */
-    async 'peer-defaults'(message) {
-      const { defaults } = message;
-      if (!defaults || typeof defaults !== 'object' || Array.isArray(defaults) || Object.keys(defaults).length > 64) throw bad('defaults is required');
-      await hub.keepPeerDefaults(defaults);
-      return {};
-    },
-    async job(message) {
-      if (!hub.jobs) throw new AgentError('unsupported', 'jobs require a Linux PUA host');
-      if (!Object.hasOwn(hub.jobs, message.action)) throw bad('unknown job action');
-      try { return { value: await hub.jobs[message.action]({ ...message, id: message.jobId ?? message.id }) }; }
-      catch (e) { throw new AgentError('job-failed', e.message); }
-    },
-    async 'room-read'(message) {
-      return { messages: await hub.rooms.messages(str(message.room, 64), message.detail === true) };
-    },
-    async 'room-list'(message) { return hub.rooms.overview(message.detail === true); },
-    // Rooms (rooms.js): what they look like is read from their feeds.
-    async 'room-open'(message) {
-      const text = str(message.text, 100_000), agents = message.agents;
-      if (!text?.trim() || !Array.isArray(agents) || agents.length > 16 || agents.some(id => !str(id, 128))) throw bad('text and agents are required');
-      const folders = Object.fromEntries(Object.entries(message.folders ?? {}).filter(([host, cwd]) => str(host, 64) && str(cwd)));
-      if (message.modes !== undefined && (!message.modes || typeof message.modes !== 'object' || Array.isArray(message.modes))) {
-        throw bad('modes must be an object');
-      }
-      const modes = Object.fromEntries(Object.entries(message.modes ?? {}).filter(([agent, mode]) => str(agent, 128) && str(mode, 128)));
-      const first = Array.isArray(message.first) ? message.first.filter(id => agents.includes(id)) : [];
-      return { room: await hub.rooms.open({ title: str(message.title, 200)?.trim(), agents, cwd: folderOf(str(message.cwd)) || homedir(), folders, ...(Object.keys(modes).length > 0 ? { modes } : {}), each: message.each === true, first, text }) };
-    },
-    async 'room-say'(message) {
-      const text = str(message.text, 100_000);
-      if (!text?.trim()) throw bad('text is required');
-      // `files`: [{name, mediaType, data}] with base64 data (room-files.js). An older host does not read them.
-      await hub.rooms.say({ room: str(message.room, 64), to: str(message.to, 128), text, ...(message.files === undefined ? {} : { files: message.files }) });
-      return {};
-    },
-    // The bytes of a file said in a room, from the host that kept them.
-    async 'room-file'(message) {
-      const room = str(message.room, 64), id = str(message.file, 64);
-      if (!room || !id) throw bad('room and file are required');
-      return fitting(message, await hub.rooms.file({ room, id }), 'too-large', 'file');
-    },
-    // The bytes of a file a finished task listed as made, from the host where it was made.
-    async 'room-made'(message) {
-      const room = str(message.room, 64), task = str(message.task, 64), path = str(message.path, 4096);
-      if (!room || !task || !path) throw bad('room, task and path are required');
-      return fitting(message, await hub.rooms.made({ room, task, path }), 'too-large', 'file');
-    },
-    async 'room-add'(message) {
-      const title = str(message.title, 1000);
-      if (!title?.trim()) throw bad('title is required');
-      await hub.rooms.add({ room: str(message.room, 64), title: title.trim(), to: str(message.to, 128) });
-      return {};
-    },
-    async 'room-assign'(message) {
-      await hub.rooms.assign({ room: str(message.room, 64), task: str(message.task, 64), to: str(message.to, 128) });
-      return {};
-    },
-    async 'room-answer'(message) {
-      const text = str(message.text, 100_000);
-      if (!text?.trim()) throw bad('text is required');
-      await hub.rooms.answer({ room: str(message.room, 64), task: str(message.task, 64), text });
-      return {};
-    },
-    async 'room-rename'(message) {
-      const room = str(message.room, 64), title = typeof message.title === 'string' ? message.title.trim() : '';
-      if (!room || !str(title, 120) || /[\r\n]/.test(title)) throw bad('room and a title of 1–120 characters are required');
-      await hub.rooms.rename({ room, title });
-      return {};
-    },
-    async 'room-delete'(message) {
-      const room = str(message.room, 64);
-      if (!room) throw bad('room is required');
-      await hub.rooms.delete({ room });
-      return {};
-    },
-    async 'room-stop'(message) {
-      await hub.rooms.stop({ room: str(message.room, 64) });
-      return {};
-    },
-    async 'room-seat-mode'(message) {
-      const room = str(message.room, 64), seat = str(message.seat, 128), mode = str(message.mode, 128);
-      if (!room || !seat || !mode?.trim()) throw bad('room, seat and mode are required');
-      await hub.rooms.setSeatMode({ room, seat, mode: mode.trim() });
-      return {};
-    },
-    // What a session waits for the person to decide (asks.js): `ask` is the id the hive showed.
+    async 'hive-status'() { return hub.hive.snapshot(); },
     async 'ask-answer'(message) {
       const key = str(message.key, 1024), ask = str(message.ask, 1024), option = str(message.option, 512), text = str(message.text, 100_000);
       if (!key || !ask) throw bad('key and ask are required');
@@ -209,9 +117,7 @@ export function createAgentCommands(hub, {
       const { name, baseUrl, key, model, api } = message;
       return hub.saveApiKey(str(message.backend, 128) ?? '', { name, baseUrl, key, model, api });
     },
-    // `keyId`, not `id`: `id` is the channel request's own.
     async 'api-key-use'(message) {
-      // null: back to the account sign-in.
       const keyId = message.keyId === null ? null : str(message.keyId, 128);
       if (keyId === undefined) throw bad('keyId must be a key id or null');
       return hub.useApiKey(str(message.backend, 128) ?? '', keyId);
@@ -219,7 +125,6 @@ export function createAgentCommands(hub, {
     async 'api-key-remove'(message) {
       return hub.removeApiKey(str(message.backend, 128) ?? '', str(message.keyId, 128) ?? '');
     },
-    // `channelId`, not `id`: `id` is the channel request's own.
     async channels() {
       const result = await hub.channels();
       if (result.targets.some(t => t.backend === 'acp:dsh')) result.dshEffortLevels = DSH_EFFORT_LEVELS;
@@ -355,7 +260,6 @@ export function createAgentCommands(hub, {
       return hub.install(backend, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }));
     },
     async auth(message) {
-      // With a backend: sign that CLI in on the host. With a key: a live session's own sign-in.
       if (message.backend !== undefined) {
         if (!['status', 'login', 'cancel', 'submit', 'logout'].includes(message.action)) throw bad('action must be status, login, cancel, submit or logout');
         if (message.type !== undefined && message.type !== 'oauth' && message.type !== 'api_key') throw bad('type must be oauth or api_key');
@@ -370,11 +274,6 @@ export function createAgentCommands(hub, {
       if (!backend || !id) throw bad('backend and sessionId are required');
       return hub.organize(backend, id, message);
     },
-    async review(message) {
-      const key = str(message.key,1024), target = str(message.backend,128);
-      if (!key || !target) throw bad('key and backend are required');
-      return hub.review(key,target,message.messages,str(message.focus),message.lang,signal ?? new AbortController().signal);
-    },
     async open(message) {
       const backendId = str(message.backend, 128);
       if (!backendId) throw bad('backend is required');
@@ -382,7 +281,6 @@ export function createAgentCommands(hub, {
       const key = await hub.start({ backendId, target: targetOf(message.target), locale: message.lang, ...(mode ? { mode } : {}) });
       return message.feed === true ? hub.view(key) : attach(key);
     },
-    // `feed`: the client reads the session's feed over its link, so only the rest is answered.
     async attach(message) {
       const key = str(message.key, 1024) ?? '';
       return message.feed === true ? hub.view(key) : attach(key);
@@ -451,7 +349,6 @@ export function createAgentCommands(hub, {
     },
     async effort(message) {
       const effort = message.effort === null ? null : str(message.effort, 256);
-      // DSH uses the empty ACP level id for the provider default.
       if (effort === undefined || (effort === '' && !str(message.key, 1024)?.startsWith('acp:dsh/'))) throw bad('effort must be a level id or null');
       return (await hub.setEffort(str(message.key, 1024) ?? '', effort)) ?? {};
     },
@@ -495,7 +392,6 @@ export function createAgentCommands(hub, {
     async 'mcp-access-set'(message) {
       if (!hub.mcpAccess) throw new AgentError('unsupported', 'MCP sharing is unavailable');
       const saved = await hub.mcpAccess.save(message);
-      if (message.name === 'peers') hub.peers?.rooms.look();
       return saved;
     },
     async 'mcp-reconnect'(message) {

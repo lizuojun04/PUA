@@ -1,14 +1,9 @@
 import UIKit
 import UniformTypeIdentifiers
 
-// The share sheet's target, after android/.../share/ShareActivity.kt: no sheet of its
-// own, it copies what was shared into the inbox and brings the app forward. The app
-// finds the inbox again whenever it comes to the front, so a share isn't lost if that
-// last step doesn't happen.
 
 @objc(ShareViewController)
 final class ShareViewController: UIViewController {
-  /// The same limits as SharePlugin.kt.
   private static let maxItems = 9
   private static let maxFileBytes: Int64 = 200 * 1024 * 1024
   private static let maxTotalBytes: Int64 = 400 * 1024 * 1024
@@ -45,7 +40,6 @@ final class ShareViewController: UIViewController {
     }
   }
 
-  /// One at a time, so the items keep their order and the limits hold.
   private func read(_ providers: ArraySlice<NSItemProvider>, into folder: URL, then done: @escaping () -> Void) {
     guard let provider = providers.first else { return done() }
     let rest = providers.dropFirst()
@@ -72,7 +66,6 @@ final class ShareViewController: UIViewController {
     readFile(provider, type: type, into: folder, then: next)
   }
 
-  /// A web address or plain text; a file offered under those types is still a file.
   private func take(_ value: NSSecureCoding?, from provider: NSItemProvider, into folder: URL) {
     switch value {
     case let url as URL where url.isFileURL:
@@ -95,7 +88,6 @@ final class ShareViewController: UIViewController {
     into folder: URL,
     then next: @escaping () -> Void
   ) {
-    // The file is only there during this call: copied here, not on the work queue.
     provider.loadFileRepresentation(forTypeIdentifier: type) { [self] url, _ in
       work.sync {
         if let url {
@@ -156,9 +148,6 @@ final class ShareViewController: UIViewController {
     }
   }
 
-  /// A share extension has no API for this and must build with extension-safe APIs
-  /// only, so UIApplication's method is found on the responder chain at run time. If
-  /// it isn't there or does nothing, the share still waits in the inbox.
   private func bringAppForward(then done: @escaping () -> Void) {
     typealias Open = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, @convention(block) (Bool) -> Void) -> Void
     let selector = NSSelectorFromString("openURL:options:completionHandler:")
@@ -180,7 +169,6 @@ final class ShareViewController: UIViewController {
     return text
   }
 
-  /// The type to read as text, for an item with no file of its own to offer.
   private static func textType(_ provider: NSItemProvider) -> String? {
     if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) { return UTType.url.identifier }
     let files = provider.registeredTypeIdentifiers.compactMap { UTType($0) }.filter { !$0.conforms(to: .text) }
@@ -195,7 +183,6 @@ final class ShareViewController: UIViewController {
       ?? provider.registeredTypeIdentifiers.first
   }
 
-  /// The sender's name without any folders, with the extension its type calls for.
   private static func fileName(_ url: URL, suggested: String?, type: String?) -> String {
     let own = url.lastPathComponent
     let base = suggested.map { ($0 as NSString).lastPathComponent } ?? own

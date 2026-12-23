@@ -1,25 +1,18 @@
 // SPDX-FileCopyrightText: 2026 DeepSeek
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
 
-/// 思考的图标:官方 Web 的"原子"(两道交叉轨道 + 中心点),与官方界面一致。
-///
-/// [spinning] 时轨道慢慢转(思考中),慢到不和标签上的扫光抢眼,只表示还活着;
-/// 系统关了动画就静止。
 class ThinkGlyph extends StatefulWidget {
   const ThinkGlyph({super.key, this.size = 16, this.color, this.spinning = false, this.strokeWidth = 1.25});
 
   final double size;
 
-  /// 默认取 [IconTheme] 的颜色,和 [Icon] 一样。
   final Color? color;
   final bool spinning;
 
-  /// 线宽,单位是图标的 16 格坐标(官方 Regular 是 1)。
   final double strokeWidth;
 
   @override
@@ -79,7 +72,6 @@ class _ThinkPainter extends CustomPainter {
   final Color color;
   final double strokeWidth;
 
-  // viewBox 0 0 16 16。
   static const _orbitA =
       'M10.2854 5.71481C12.9673 8.39663 14.1182 11.5938 12.8562 12.8559'
       'C11.5942 14.1179 8.39706 12.9669 5.71518 10.2851'
@@ -95,7 +87,6 @@ class _ThinkPainter extends CustomPainter {
     ..addPath(_parse(_orbitA), Offset.zero)
     ..addPath(_parse(_orbitB), Offset.zero);
 
-  /// 只认 M / C / Z(绝对坐标),这两条路径用到的就这些。
   static Path _parse(String d) {
     final path = Path();
     final tokens = RegExp(r'[MCZ]|-?\d*\.?\d+').allMatches(d).map((m) => m[0]!);
@@ -129,7 +120,6 @@ class _ThinkPainter extends CustomPainter {
         ..color = color
         ..isAntiAlias = true,
     );
-    // 中心点:官方是半径 0.86 的实心圆。
     canvas.drawCircle(const Offset(8.0022, 8.0002), 0.8607, Paint()..color = color);
   }
 

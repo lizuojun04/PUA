@@ -22,10 +22,6 @@ import { getTimeOfDayBucket, createSoftGlowMaterial, mulberry32 } from './materi
 import { buildArchitecture } from './architecture.js';
 import { buildPropsAndWhale } from './whale_and_props.js';
 
-/**
- * Custom 3-mood Cinema Diorama PMREM Studio Environments (generated once at startup -> 0ms/frame!).
- * Replaces sterile white RoomEnvironment so brass, 3D embossed lettering, & waxed oak reflect cinema tones.
- */
 function buildCinemaEnvMaps(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
@@ -34,12 +30,9 @@ function buildCinemaEnvMaps(renderer) {
     night: {
       bg: '#0c1326',
       panels: [
-        // Cool sapphire moonlight softbox on -X (window side)
         { pos: [-10, 4.5, -1], size: [9, 7], rotY: Math.PI / 2, color: '#6b9cff', mult: 3.2 },
-        // Warm honey interior overhead & front-right cozy bounce panels
         { pos: [6, 7.5, 5], size: [9, 6], rotY: -Math.PI * 0.75, color: '#ffbd70', mult: 2.8 },
         { pos: [2, 2.5, 10], size: [10, 4], rotY: Math.PI, color: '#ffa858', mult: 1.9 },
-        // Deep indigo zenith & warm walnut floor bounce
         { pos: [0, 12, 0], size: [18, 18], rotX: Math.PI / 2, color: '#273a6e', mult: 1.4 },
         { pos: [0, -8, 0], size: [18, 18], rotX: -Math.PI / 2, color: '#3b2416', mult: 1.1 },
       ],
@@ -47,22 +40,16 @@ function buildCinemaEnvMaps(renderer) {
     sunset: {
       bg: '#1c1022',
       panels: [
-        // Blazing low molten-apricot sunset softbox on -X
         { pos: [-10, 3.2, -1], size: [10, 7], rotY: Math.PI / 2, color: '#ff8e47', mult: 4.2 },
-        // Warm rose-gold rim panel
         { pos: [7, 6.5, 6], size: [9, 6], rotY: -Math.PI * 0.75, color: '#ffc288', mult: 2.6 },
-        // Cool twilight plum zenith
         { pos: [0, 12, 0], size: [18, 18], rotX: Math.PI / 2, color: '#6c5a9e', mult: 1.6 },
-        // Warm amber floor bounce
         { pos: [0, -8, 0], size: [18, 18], rotX: -Math.PI / 2, color: '#4d281c', mult: 1.2 },
       ],
     },
     morning: {
       bg: '#8ab8df',
       panels: [
-        // Crisp sunlit champagne softbox on -X
         { pos: [-10, 6.5, 1], size: [10, 8], rotY: Math.PI / 2, color: '#fff4d6', mult: 3.6 },
-        // Airy sky-ivory fill panels
         { pos: [8, 7.5, 7], size: [10, 7], rotY: -Math.PI * 0.75, color: '#e6f3ff', mult: 2.3 },
         { pos: [0, 12, 0], size: [18, 18], rotX: Math.PI / 2, color: '#c4e3ff', mult: 2.0 },
         { pos: [0, -8, 0], size: [18, 18], rotX: -Math.PI / 2, color: '#7d624a', mult: 1.2 },
@@ -96,9 +83,6 @@ function buildCinemaEnvMaps(renderer) {
   return out;
 }
 
-/**
- * Single-draw-call GPU outer floating-island atmospheric bokeh starfield (100% D3D11 NaN-safe, zero pow()!).
- */
 function buildOuterAtmosphere(scene) {
   const count = 88;
   const positions = new Float32Array(count * 3);
@@ -318,7 +302,6 @@ function postBridgeMessage(payload) {
       window.WhaleIslandBridge.postMessage(JSON.stringify(payload));
     }
   } catch {
-    // Host bridge unavailable in standalone browser mode
   }
 }
 
@@ -427,7 +410,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     preserveDrawingBuffer: false,
   });
 
-  // Detect integrated GPU (Intel UHD/Iris, AMD APU, mobile Adreno/Mali) to keep desktop & mobile silky 60fps!
   let isIntegratedGpu = false;
   try {
     const gl = renderer.getContext();
@@ -435,7 +417,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     const gpuStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
     isIntegratedGpu = /Intel|UHD|Iris|Radeon\(TM\) Graphics|SwiftShader|Adreno|Mali|Apple GPU/i.test(gpuStr);
   } catch {
-    // Ignore restricted WebGL debug info
   }
   if (!isHeadless && qualitySetting === 'auto' && isIntegratedGpu) {
     activeQuality = 'balanced';
@@ -450,7 +431,7 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
   renderer.setSize(w0, h0);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false; // Static shadow map: re-bake only on rebuild/mood change -> 0 shadow passes during 60fps orbiting!
+  renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -471,7 +452,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
   controls.maxDistance = 17.5;
   controls.maxPolarAngle = Math.PI * 0.495;
 
-  // Post-processing with adaptive MSAA (4x desktop / 2x balanced mobile)
   const maxSamples = renderer.capabilities.maxSamples || 0;
   const getSamples = () => {
     const desired = activeQuality === 'balanced' ? 2 : 4;
@@ -492,7 +472,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     );
     composer = new EffectComposer(renderer, renderTarget);
     composer.addPass(new RenderPass(scene, camera));
-    // Half-res Bloom cuts post-processing GPU fill-rate by 75% with identical soft halation!
     bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5))),
       0.24,
@@ -503,10 +482,8 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     composer.addPass(new OutputPass());
   }
   buildComposer(w0, h0);
-  // Bloom size onResize set, or null while the composer's own sizing stands.
   let liveBloomSize = null;
 
-  // Soft ground shadow below the wood diorama base
   const gShadowCan = document.createElement('canvas');
   gShadowCan.width = 256; gShadowCan.height = 256;
   const gsCtx = gShadowCan.getContext('2d');
@@ -524,14 +501,12 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
   gShadowMesh.position.set(-0.08, -0.585, -0.08);
   scene.add(gShadowMesh);
 
-  // Subtle ethereal floating-island under-plinth rim aura (mood-tinted!)
   const plinthAuraMat = createSoftGlowMaterial('#3f68b8', 0.24);
   const plinthAuraMesh = new THREE.Mesh(new THREE.PlaneGeometry(12.2, 12.2), plinthAuraMat);
   plinthAuraMesh.rotation.x = -Math.PI / 2;
   plinthAuraMesh.position.set(-0.08, -0.592, -0.08);
   scene.add(plinthAuraMesh);
 
-  // Adaptive Light Rig (positions dynamically follow each layout's anchors!)
   const hemiLight = new THREE.HemisphereLight('#6388d9', '#3a261a', 0.48);
   scene.add(hemiLight);
 
@@ -581,7 +556,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
       keyLight.shadow.map?.dispose();
       keyLight.shadow.map = null;
     }
-    // Baked soft Contact AO decals replace expensive 6-face PointLight cube shadows (saves 12 full-scene passes/frame!)
     moonLight.castShadow = false;
     deskLight.castShadow = false;
     renderer.shadowMap.needsUpdate = true;
@@ -619,7 +593,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
       subEl.textContent = `${theme.labelZh} · ${zoneLbl} · ${bedLbl} · ${whalePal.labelZh} · 拖拽 360° / 点鲸鱼或家具互动`;
     }
 
-    // Update personalized red-wax welcome letter modal copy
     const ltTitle = document.getElementById('letterTitle');
     const ltBody1 = document.getElementById('letterBody1');
     const ltBody2 = document.getElementById('letterBody2');
@@ -674,8 +647,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
       ? theme.bgMorning
       : (currentMood === 'sunset' ? theme.bgSunset : theme.bgNight);
 
-    // Subtle ambient lift for dark-walled themes (midnight_galaxy, deepsea_cabin, forest_letter)
-    // so velvet indigo/teal/pine wainscoting stays richly legible instead of crushing to black!
     const darkWallTheme = currentConfig.dna.theme === 'midnight_galaxy'
       || currentConfig.dna.theme === 'deepsea_cabin'
       || currentConfig.dna.theme === 'forest_letter';
@@ -711,9 +682,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
       arch.rainGlassMat.uniforms.uRainAmount.value = noRainVista ? rig.rainAmount * 0.22 : rig.rainAmount;
       arch.shaftMat.uniforms.uColor.value.set(rig.shaftColor);
       arch.shaftMat.uniforms.uOpacity.value = rig.shaftOpacity;
-      // Positive only: the shafts must tilt INTO the room (+X) so they land on the
-      // floor gobo. A negative angle swings them through the wall and leaves a beam
-      // hanging in the air behind the cabin.
       arch.shaftGroup.rotation.z = rig.shaftAngle;
       arch.windowGoboMat.color.set(rig.goboColor);
       arch.windowGoboMat.opacity = rig.goboOpacity;
@@ -756,9 +724,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
       };
     }
 
-    // Portrait narrow viewport (e.g. mobile 390x844, aspect ~0.46):
-    // Pull back gently along target -> pos and shift target.y downward so the full diorama sits
-    // centered & unclipped inside the vertical safe zone above the 2-row frosted bottom dock.
     const clampedAspect = Math.max(0.42, aspect);
     let refAspect = 1.18;
     let maxScale = 2.55;
@@ -807,7 +772,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     lastInteractionMs = performance.now();
     if (instant) {
       camTween = null;
-      // Flush any residual OrbitControls damping inertia before snapping to preset
       controls.enableDamping = false;
       controls.update();
       camera.fov = adapted.fov;
@@ -884,7 +848,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
   async function rebuildRoom(keepCamera = false) {
     if (disposed) return;
 
-    // Cleanly dispose previous room geometry, materials & textures (0 memory leaks!)
     if (props) {
       props.disposeExtra?.();
       scene.remove(props.root);
@@ -900,7 +863,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     arch = buildArchitecture(scene, currentConfig);
     props = await buildPropsAndWhale(scene, arch, currentConfig);
 
-    // Move dynamic lights to exact anchors for this layout
     moonLight.position.set(...props.lightAnchors.moonPos);
     deskLight.position.set(...props.lightAnchors.deskLampPos);
     floorLight.position.set(...props.lightAnchors.floorLampPos);
@@ -929,14 +891,12 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     }
     controls.update();
     outerAtmos.mat.uniforms.uTime.value = simTime;
-    // Subtle organic breathing on warm practical lamps (0ms cost, adds living hearth warmth!)
     const rigNow = MOOD_RIGS[currentMood] || MOOD_RIGS.night;
     const hearthWave = 1.0 + Math.sin(simTime * 1.9) * 0.032 + Math.cos(simTime * 4.3) * 0.014;
     moonLight.intensity = rigNow.moonLampInt * hearthWave;
     fairyLight.intensity = rigNow.fairyAmbientInt * (1.0 + Math.sin(simTime * 1.3 + 0.8) * 0.04);
     arch?.animate(simTime, dt, currentMood, dragging);
     props?.animate(simTime, dt, dragging);
-    // Modulate existing practical lights (floor lamp toggle & fireplace stoke surge — zero extra PointLights!)
     const lampFactor = props?.getFloorLampFactor ? props.getFloorLampFactor() : 1.0;
     floorLight.intensity = rigNow.floorLampInt * lampFactor;
     if (props?.floorLampBulbMat) {
@@ -1007,7 +967,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     postBridgeMessage({ type: 'event', name: 'lamp_toggle', on });
   }
 
-  // Raycast click interactions (whale / welcome letter / vinyl / fireplace / floor lamp / Star shadowbox)
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
   let downPos = null;
@@ -1062,7 +1021,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
         }
         if (cur.name === 'star_shadowbox' || cur.name === 'collector_plaque') {
           if (isEmbeddedMode) {
-            // In embedded Flutter app mode, never allow locally spoofing an unverified Star unlock
             showToast(currentConfig.starLit
               ? '★ 已认证 GitHub Star 鎏金星章'
               : '☆ 在应用内一键点亮 GitHub Star，即可领取专属编号与星章');
@@ -1107,7 +1065,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
   };
   window.addEventListener('resize', onResize);
 
-  // Wire standalone HUD buttons
   const hudCleanups = [];
   const bindClick = (el, fn) => {
     if (!el) return;
@@ -1134,7 +1091,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     api.randomizePreview();
   });
 
-  // Main animation loop with mobile-friendly idle 30fps throttling & instant 60fps interaction!
   let prevRafMs = performance.now();
   let externalPaused = false;
   function stopAnimationLoop() {
@@ -1174,7 +1130,7 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     if (paused) return;
 
     const isActive = dragging || camTween !== null || props?.hasActiveFx() || (nowMs - lastInteractionMs < 1500);
-    const minInterval = isActive ? 0 : 33; // 60fps interactive, 30fps idle to prevent phone heat!
+    const minInterval = isActive ? 0 : 33;
     if (nowMs - lastRenderMs < minInterval) return;
 
     const dt = Math.min(0.05, Math.max(0, (nowMs - prevRafMs) / 1000));
@@ -1184,8 +1140,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     stepFrame(dt);
   }
 
-  // Points the overview angle at the whole diorama, base included, so that its
-  // silhouette fills the frame up to `margin` (in NDC) on the tighter axis.
   function frameWholeDiorama(margin) {
     const box = new THREE.Box3();
     if (arch) box.expandByObject(arch.root);
@@ -1207,7 +1161,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     const right = new THREE.Vector3();
     const up = new THREE.Vector3();
     const p = new THREE.Vector3();
-    // Perspective is not linear in distance, so recentre and rescale a few times.
     for (let i = 0; i < 6; i++) {
       camera.position.copy(target).addScaledVector(dir, dist);
       camera.lookAt(target);
@@ -1230,12 +1183,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     camera.lookAt(target);
   }
 
-  // The poster's cut-out: the whole diorama on a transparent ground, rendered at
-  // exactly w×h pixels rather than cropped from the on-screen canvas, so the card
-  // can stand it on paper of any colour. The floating bokeh and the rim aura are
-  // left out (they read as smudges off a dark backdrop); the soft contact shadow
-  // under the base stays. Resizing, rendering and restoring happen inside this
-  // one task, so the screen never shows the intermediate frame.
   function captureCutout(w, h) {
     const W = Math.max(64, Math.floor(w));
     const H = Math.max(64, Math.floor(h));
@@ -1266,8 +1213,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     out.height = H;
     const ctx = out.getContext('2d');
     ctx.drawImage(renderer.domElement, 0, 0, W, H);
-    // The contact shadow runs past the frame; fade the last few percent of every
-    // edge so it never ends in a hard line on the card.
     ctx.globalCompositeOperation = 'destination-in';
     const feather = Math.round(Math.min(W, H) * 0.06);
     for (const [x0, y0, x1, y1] of [[0, 0, 0, feather], [0, H, 0, H - feather], [0, 0, feather, 0], [W, 0, W - feather, 0]]) {
@@ -1285,8 +1230,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     renderer.setSize(prev.size.x, prev.size.y, false);
     composer.setPixelRatio(prev.pr);
     composer.setSize(prev.size.x, prev.size.y);
-    // composer.setSize resizes bloom with it; put back the smaller buffers a
-    // resize had chosen, so the live room does not keep the larger ones.
     if (liveBloomSize) bloomPass?.setSize(...liveBloomSize);
     camera.aspect = prev.aspect;
     camera.fov = prev.fov;
@@ -1304,11 +1247,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     return dataUrl;
   }
 
-  // Synchronous high-quality WebP snapshot for Flutter static card cache (fallback to PNG if browser lacks WebP)
-  // `cam` renders the shot from a preset instead of wherever the user has dragged to,
-  // so a shared poster never freezes on a half-turned wall. Switching, rendering and
-  // restoring all happen inside this one task, so nothing of it reaches the screen.
-  // `cam === 'cutout'` takes the poster's transparent whole-diorama shot instead.
   function captureWebP(w = 640, h = 460, cam = null) {
     if (disposed) return '';
     if (cam === 'cutout') return captureCutout(w, h);
@@ -1330,13 +1268,11 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     out.height = Math.max(64, Math.floor(h));
     const ctx = out.getContext('2d');
 
-    // Fill backdrop matching current theme + mood so transparent canvas edges look seamless
     const theme = THEME_PRESETS[currentConfig.dna.theme] || THEME_PRESETS.cream_studio;
     const bgHex = currentMood === 'morning' ? '#9cb9d6' : (currentMood === 'sunset' ? '#241628' : '#0b1224');
     ctx.fillStyle = bgHex;
     ctx.fillRect(0, 0, out.width, out.height);
 
-    // Center-crop / cover fit
     const srcRatio = src.width / Math.max(1, src.height);
     const dstRatio = out.width / out.height;
     let sx = 0, sy = 0, sw = src.width, sh = src.height;
@@ -1354,8 +1290,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
       camera.position.copy(restore.pos);
       controls.target.copy(restore.target);
       camera.fov = restore.fov;
-      // applyCamera() sets the zoom-out limit per preset; without this the room
-      // keeps the overview's wider limit after a poster is taken from a close-up.
       controls.maxDistance = restore.maxDistance;
       camera.updateProjectionMatrix();
       controls.update();
@@ -1467,7 +1401,6 @@ export async function mountWhaleIsland(container, initialConfig = {}) {
     try {
       renderer.getContext()?.getExtension('WEBGL_lose_context')?.loseContext();
     } catch {
-      // Ignore if context already lost
     }
     renderer.domElement.remove();
   }

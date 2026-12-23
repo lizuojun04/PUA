@@ -158,8 +158,6 @@ extension _ScriptRegexWriter on _ScriptCoordinator {
           engine._cacheCharacterRecord(id, stored);
           engine._notifyLists();
         case TavernScriptRegexWriteKind.preset:
-          // This delegate owns its real stored/RAM adoption and post-adoption errors.
-          // A whole effective-preset replacement would bake sampling overrides in.
           final preset = await _replaceScriptPresetRegex(
             contextId,
             target.preset!,

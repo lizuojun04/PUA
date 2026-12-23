@@ -29,7 +29,7 @@ void main() {
           books: books,
           messages: [for (final value in fixture['messages'] as List<Object?>) _message(value as Map<String, Object?>)],
           maxContext: fixture['maxContext'] as int? ?? 10000,
-          tokenCount: (text) => text.length, // Explicit toy tokenizer, JS/Dart UTF-16 units.
+          tokenCount: (text) => text.length,
           random: () {
             expect(randomUsed, lessThan(random.length), reason: 'An extra random draw changes ST selection semantics');
             return (random[randomUsed++] as num).toDouble();
@@ -252,8 +252,6 @@ void main() {
         },
       },
     );
-    // 80 messages: oldest (index 0 in chronological order) holds the keyword,
-    // newest 79 do not; scanDepth=2 with minActivations=1 skews across 78 rounds.
     final messages = [
       const WorldInfoMessage('here lies the ancient-relic from long ago'),
       for (var i = 0; i < 79; i++) WorldInfoMessage('filler chat turn $i ' * 12),

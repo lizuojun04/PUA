@@ -1,25 +1,3 @@
-// Agent 设置: one external agent on the active Host, laid out as a 模型渠道
-// detail page. How it signs in and the API keys it can run on, what new chats
-// with it start with, what its open conversation has loaded, and its version.
-//
-// ```
-//   [✳]  Claude Agent                              [用它聊天]
-//        ● 可用 · 2.0.30
-//     账号与登录
-//   ╭ ◯ 登录            API Key …wxyz · DeepSeek ● › ╮
-//   ╰ ⚿ API 配置                     已保存 2 个 Key › ╯
-//     新对话默认值
-//   ╭ ▣ 模型                                   默认 › ╮
-//   │ ◌ 思考深度                                 高 › │
-//   ╰ ⛨ 权限模式                             计划模式 › ╯
-//     扩展与指令                    (agent_inventory_pages.dart)
-//   ╭ ⧉ MCP 服务器                             3 个 › ╮
-//   │ ✦ 技能与子代理                             5 个 › │
-//   ╰ ▤ 指令文件                                1 个 › ╯
-//   ╭ ⓘ 版本                                 2.0.30 ╮
-//   ╰ ↻ 检查更新                                      ╯
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -52,7 +30,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'agent_api_keys_page.dart';
 import 'agent_update_card.dart';
-import 'agent_custom_page.dart';
 import 'agent_launch_args_sheet.dart';
 import 'agent_inventory_pages.dart';
 import 'agent_providers_page.dart' show agentSignsInPerService;
@@ -61,7 +38,6 @@ import 'agent_sign_in_page.dart';
 import 'channels/channel_bits.dart' show agentRouteLabel;
 import 'model_channels_page.dart';
 
-/// The host sheet's dot and word for [backend].
 (StatusTone, String) agentBackendStatus(L10n l10n, AgentBackendInfo backend, {AgentMaintenance? job}) {
   if (job != null && backend.externalEnabled != null) return (StatusTone.busy, l10n.agentExternalUpdating);
   if (backend.externalEnabled == false) return (StatusTone.idle, l10n.agentExternalDisabled);
@@ -76,16 +52,11 @@ import 'model_channels_page.dart';
   return (StatusTone.ok, l10n.agentBackendReady);
 }
 
-/// The agents the Host can install (again) itself; agy only on Linux, which
-/// the Host says when asked.
 const _installable = {'claude', 'codex', 'acp:pi', 'acp:agy', 'acp:kimi', 'acp:zcode'};
 
-/// Whether the Host can install or update [backend] automatically.
 bool agentBackendCanInstall(AgentBackendInfo backend) =>
     _installable.contains(backend.id) || backend.installVersion != null;
 
-/// Installs [backend] on the active Host and says how it went, if whoever
-/// asked is still on screen (the install itself carries on either way).
 Future<void> installAgentWithNotice(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final l10n = context.l10n;
@@ -172,8 +143,6 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
     );
   }
 
-  /// Chats run on this agent from now on; back to the conversation. One that
-  /// still has to sign in does that first.
   Future<void> _use(BuildContext context, AgentBackendInfo backend) async {
     final navigator = Navigator.of(context);
     if (backend.signInMissing) {
@@ -300,7 +269,6 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               gap,
             ],
             if (backend.externalEnabled != false && !backend.installed && !removing) ...[
-              // Nothing else applies until it is on the Host.
               if (isStale && canInstall)
                 ListPageCard(
                   children: [
@@ -378,13 +346,11 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                     chevron: true,
                     onTap: () => openAgentSignIn(context, ref, _id),
                   ),
-                  // The Host's shared channels, where it has them; else the agent's own keys.
                   if (channels?.targets.where((target) => target.backend == _id).firstOrNull case final target?)
                     ListPageRow(
                       key: const ValueKey('agent-settings-channels'),
                       icon: AppIcons.apiKey,
                       title: l10n.agentSettingsChannels,
-                      // What new chats run on now: the official sign-in or a channel.
                       entries: target.many ? usedChannels : const [],
                       subtitle: !target.many
                           ? agentRouteLabel(l10n, backend)
@@ -484,19 +450,6 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                 ],
               ),
             ],
-            if (_id.startsWith('acp:custom-')) ...[
-              gap,
-              ListPageCard(
-                children: [
-                  ListPageRow(
-                    icon: AppIcons.configure,
-                    title: l10n.agentCustomTitle,
-                    subtitle: l10n.agentCustomEntryHint,
-                    onTap: () => push(AgentCustomAgentsPage.route()),
-                  ),
-                ],
-              ),
-            ],
           ],
         ),
       ],
@@ -504,9 +457,6 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
   }
 }
 
-/// 新对话默认值: the model, thinking depth and permission mode a new chat
-/// with this agent starts on, picked from what its last session offered.
-/// Left out once a session has shown the agent offers none of them.
 class _NewChatDefaults extends ConsumerWidget {
   const _NewChatDefaults({required this.backendId, required this.label});
 
@@ -522,7 +472,6 @@ class _NewChatDefaults extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    // The choice sheet: 「默认」 first ('' stands for it; null is a dismissed sheet).
     Future<void> pick({
       required String title,
       required List<AgentOption> options,

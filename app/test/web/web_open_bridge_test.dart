@@ -1,11 +1,3 @@
-// The open bridge's conversation hop (assets/web/dsh_web_open.js), run in a
-// minimal page under node (test/web/support/open_bridge_harness.mjs).
-// location.reload() with a fragment in the URL is a same-document jump in
-// the WebView: nothing loads, and a fresh profile hung on its first 「打开
-// 对话」. The hop loads the page again with a one-off query instead, at most
-// once, and takes the query back out of the address. Needs `node` on PATH;
-// skipped without it.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -47,7 +39,6 @@ void main() {
     expect(url.queryParameters['token'], 't');
     expect(url.queryParameters['pua-hop'], isNotNull);
     expect(url.fragment, '/chat');
-    // The selection the client restores at boot, and the rest for the next load.
     expect(jsonDecode(out['stored'] as String), {'sessionId': 's2'});
     expect(jsonDecode(out['pending'] as String), {'session': 's2', 'hopped': true});
   }, skip: skip);

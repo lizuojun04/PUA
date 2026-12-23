@@ -12,7 +12,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Existing device timeline, with real Core/Interpreter/formatter and an explicit dispatch refresh. */
 class PhoneTargetMatchingBenchmarkTest {
     @Test fun collectionStopsBeforeUsingAnotherListAsAnUntilMatch() {
         fun page(vararg rows: Pair<Int, String>): DeviceFrame {
@@ -35,7 +34,6 @@ class PhoneTargetMatchingBenchmarkTest {
             model.receive(fixture.core.call(read.tool, model.request(read)), read)
             val output = fixture.core.call(collect.tool, model.request(collect))
             assertFalse(output.text, output.isError)
-            // A later public screen can truthfully show B. It must never supply a collected row or until match.
             val body = output.text.substringBefore("\n\n屏幕 ")
             assertEquals(listOf("1. A-first", "2. A-second"), body.lineSequence().filter { ". " in it }.toList())
             assertTrue(body, "读取 2 页" in body)
@@ -94,7 +92,6 @@ class PhoneTargetMatchingBenchmarkTest {
             val scenario = BenchmarkScenario("literal-ambiguous-$refreshMs", original, emptyList(), emptyList())
             PhoneBenchmarkFixture(scenario, BenchmarkWaitPolicy.RUNTIME).use { fixture ->
                 assertFalse(fixture.core.call("screen", mapOf("image" to false)).isError)
-                // 6 ms reaches target(); 11 ms reaches perform() after the first fresh check.
                 fixture.clock.schedule(refreshMs, accessibility = false) { fixture.driver.afterUser(fresh) }
                 val readsBefore = fixture.driver.screenReads
                 val output = fixture.core.call("run", mapOf("steps" to listOf(mapOf("do" to "tap",
@@ -192,7 +189,6 @@ class PhoneTargetMatchingBenchmarkTest {
     }
 }
 
-/** Invoked explicitly for before/after counts; no Android, model service, or wall-clock measurement. */
 internal object PhoneTargetMatchingBenchmark {
     val cases = listOf("translated", "replaced", "duplicates-moved", "duplicate-left-screen", "hidden-duplicate-left-screen", "missing", "exact-before-duplicates", "literal-refreshed")
 
@@ -263,8 +259,6 @@ internal object PhoneTargetMatchingBenchmark {
             }
             var refreshedAtDispatch = false
             if (name == "literal-refreshed") {
-                // The plan reads once, then target() reads once (5 ms each). Refresh only
-                // during perform()'s separate capture, after the old target passed its gate.
                 fixture.clock.schedule(11, accessibility = false) {
                     check(fixture.driver.actions == 0)
                     fixture.driver.afterUser(current)

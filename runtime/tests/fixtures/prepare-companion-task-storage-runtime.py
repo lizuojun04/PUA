@@ -45,8 +45,6 @@ def prepare(prefix, out, *, companion=False, bridge_prefix=None):
         if json.loads((package / 'package.json').read_text())['version'] != expected['version'] \
                 or tree_sha(package) != expected['tree_sha256']:
             raise ValueError('Dependency pin mismatch: ' + name)
-    # Verify the locked PDF test resource before creating any output.
-    # The preparer never downloads packages or installs native canvas.
     pdf_module = None
     if companion:
         spec = importlib.util.spec_from_file_location('bridge_dependencies', runtime / 'lib/bridge_dependencies.py')

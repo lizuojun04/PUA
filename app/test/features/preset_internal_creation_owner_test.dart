@@ -81,8 +81,6 @@ void main() {
               settingsProvider.overrideWith(() => _Settings(!fallback)),
               localRuntimeProvider.overrideWith(StaticRuntime.new),
               deviceTimeZoneProvider.overrideWith((ref) async => 'Asia/Shanghai'),
-              // Deliberately no sessionsProvider override: build, create,
-              // createForConnection and workspace fallback are all production.
             ],
           ));
           await tester.tap(find.text('open real preset editor'));
@@ -130,7 +128,6 @@ void main() {
               expect(permissions.single['line'], '/permission danger-full-access');
             }
           }
-          // Retain 938's external select/prompt ownership, not merely the new boundary.
           expect(carrier.argsOf('agentPresets/select'), hasLength(leave ? 0 : 1));
           expect(carrier.argsOf('session/prompt'), hasLength(leave ? 0 : 1));
           expect(tester.takeException(), isNull);

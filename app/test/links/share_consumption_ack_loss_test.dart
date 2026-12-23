@@ -1,5 +1,3 @@
-// Actual Dart consumer with an explicit transport-fault receiver. This is not
-// a claim that HMS/device packet loss has been measured.
 import 'dart:io';
 
 import 'package:dsh_app/links/share_intake.dart';
@@ -22,8 +20,6 @@ void main() {
       if (call.method != 'consumed') throw MissingPluginException(call.method);
       acks.add(call.arguments);
       final id = (call.arguments as Map)['shareId'] as String;
-      // Explicit boundary behavior: the native owner has consumed its entry
-      // and attempted deletion, but Dart does not receive the successful reply.
       settled.add(id);
       await File(paths[id]!).delete();
       throw PlatformException(code: 'reply_transport_lost');

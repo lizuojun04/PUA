@@ -51,9 +51,6 @@ Map<String, Object?>? _storySnapshot(
   };
 }
 
-/// A helper retains its real input source. Phase is checked separately against
-/// the next main turn's context: ordinary turns within one act can reuse a
-/// result, while an intervening act completion or ending makes it obsolete.
 Map<String, Object?> _storyDirectorPhase(
   story_core.StoryDefinition definition,
   story_core.StorySnapshot snapshot, {
@@ -127,8 +124,6 @@ String? _storyDirectorEligibilityFromState(
   if (current['valid'] != true) {
     return 'director_story_unavailable';
   }
-  // T18a runs did not capture a chapter phase. Keep them readable, without
-  // inventing a phase or retrospectively authorizing story-dependent input.
   if (stored.result['storyPhase'] is! Map<String, Object?>) {
     return 'director_story_context_missing';
   }
@@ -150,9 +145,6 @@ class _StorySettlement {
   final Map<String, Object?>? ownAudit;
 }
 
-/// The caller already owns the main turn. No awaits, mutations, model calls or
-/// public state APIs belong here. This private candidate is installed only by
-/// the existing terminal transaction; failed/partial storage uses the original.
 _StorySettlement? _settleStoryTurn(TavernEngine engine, _Turn turn, Map<String, Object?> before) {
   if (turn.kind == _TurnKind.impersonate || (turn.finishReason != 'stop' && turn.finishReason != 'tool_calls')) {
     return null;
@@ -187,8 +179,6 @@ _StorySettlement? _settleStoryTurn(TavernEngine engine, _Turn turn, Map<String, 
       conditionState = input.value;
     }
   }
-  // No schema means no DSH condition document. In particular, do not silently
-  // reinterpret ST local variables as DSH state or derive defaults on a read.
   story_core.StoryResult? candidate;
   if (issues.isEmpty) {
     candidate = definition.settle(

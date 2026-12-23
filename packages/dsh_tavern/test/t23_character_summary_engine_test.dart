@@ -172,7 +172,6 @@ void main() {
     expect(await engine.character('missing'), isNull);
     expect(await engine.character('../outside'), isNull);
     await expectLater(engine.createChat('missing'), throwsA(isA<TavernImportError>()));
-    // The lower-level file API keeps its pre-existing strict validation.
     await expectLater(CharacterLibrary(root).read('missing'), throwsArgumentError);
   });
 
@@ -195,9 +194,7 @@ void main() {
     engine = await open();
     expect((await engine.watchCharacters().first).single.name, '知更');
     expect(await File('${root.path}/character-index/${imported.id}.json').exists(), true);
-    // Detail reads use metadata-only JSON without touching original or media bytes.
     expect((await engine.character(imported.id))!.name, '知更');
-    // Full export still requires the binary media/original files on disk.
     await expectLater(engine.exportCard(imported.id, format: TavernCardFormat.charx), throwsA(isA<FileSystemException>()));
   });
 
@@ -228,7 +225,6 @@ void main() {
     for (var index = 0; index < 8; index++) {
       await engine.character(imported[index].id);
     }
-    // Refresh zero, so one is the oldest entry before the ninth distinct read.
     await engine.character(imported[0].id);
     final zero = File('${_cardDirectory(root, imported[0].id).path}/card.json');
     final one = File('${_cardDirectory(root, imported[1].id).path}/card.json');

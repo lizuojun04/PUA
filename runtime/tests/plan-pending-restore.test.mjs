@@ -1,4 +1,3 @@
-// Successful queued choices survive JSONL resume; cancelled choices never revive.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, begin, end, modes, boundary } from './fixtures/plan-runtime.mjs';

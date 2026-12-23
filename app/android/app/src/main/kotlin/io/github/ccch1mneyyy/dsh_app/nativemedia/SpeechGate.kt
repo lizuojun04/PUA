@@ -4,16 +4,6 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.sqrt
 
-/**
- * Speech activity from the microphone's level, 20 ms frame by frame: an energy gate over an
- * adaptive noise floor, with hysteresis and a hangover.
- *
- * While the app plays a clip the gate is stricter — a higher margin over the floor learned before
- * the clip, a longer run of loud frames, and the first [SETTLE_MS] ignored while the echo canceller
- * adapts — so the clip's own echo is not taken for the person speaking. That only lowers the risk:
- * on a loud speaker without a working echo canceller the clip can still trip it (and stop itself),
- * and quiet speech over the clip can be missed. Nothing here keeps or sends audio.
- */
 class SpeechGate(
     private val echoCancelled: Boolean = true,
     override var pause: TurnPause = TurnPause.NORMAL,
@@ -26,7 +16,6 @@ class SpeechGate(
     private var speaking = false
     private var playingSince = -1L
 
-    /** The app is playing a clip (or stopped playing one) at [nowMs]. */
     override fun setPlaying(on: Boolean, nowMs: Long) {
         playingSince = if (on) (if (playingSince >= 0) playingSince else nowMs) else -1L
         if (!on) loud = 0
@@ -42,12 +31,9 @@ class SpeechGate(
         speaking = false
     }
 
-    /** One frame's level in dBFS at [nowMs]; the edge it makes, if any. */
     fun consume(levelDb: Double, nowMs: Long): Edge {
         val playing = playingSince >= 0
         if (floor.isNaN()) floor = levelDb.coerceAtMost(QUIET_FLOOR_DB)
-        // The floor falls fast and rises slowly, never while someone speaks, and never with the
-        // clip's echo (it would carry the threshold up with it).
         if (levelDb < floor) floor += (levelDb - floor) * 0.5
         else if (!speaking && !playing) floor += (levelDb - floor) * 0.01
         val start = max(floor + if (playing) playMargin() else MARGIN_DB, if (playing) PLAY_MIN_DB else MIN_DB)
@@ -65,7 +51,6 @@ class SpeechGate(
             }
             return Edge.NONE
         }
-        // Speaking: over when it stays below the start threshold less the hysteresis.
         if (levelDb < start - HYSTERESIS_DB) {
             quietMs += FRAME_MS
             if (quietMs >= pause.hangoverMs) {
@@ -90,11 +75,10 @@ class SpeechGate(
         const val PLAY_MIN_DB = -40.0
         const val QUIET_FLOOR_DB = -60.0
         const val HYSTERESIS_DB = 6.0
-        const val START_FRAMES = 6        // 120 ms
-        const val PLAY_START_FRAMES = 10  // 200 ms
+        const val START_FRAMES = 6
+        const val PLAY_START_FRAMES = 10
         const val SETTLE_MS = 400L
 
-        /** RMS of PCM16 samples in dBFS (−100 for silence). */
         fun levelOf(samples: ShortArray, count: Int): Double {
             if (count <= 0) return -100.0
             var sum = 0.0

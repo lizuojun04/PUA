@@ -1,5 +1,3 @@
-// Real Cordis, WebServer, gateway and WebSockets; only interval time is controlled.
-// Connection admission is an explicit peer fixture, not an authentication test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -168,7 +166,6 @@ test('gateway disposal closes live sockets and cancels its heartbeat', async t =
 
 test('a captured upgrade resumed after gateway disposal cannot restart heartbeat', async t => {
   const f = await fixture(t);
-  // The public waterfall delays dispatch after WebServer captures the real route.
   const upgrade = f.pauseUpgrade();
   const pending = f.open();
   pending.catch(() => {});
@@ -177,7 +174,6 @@ test('a captured upgrade resumed after gateway disposal cannot restart heartbeat
   await f.retireGateway();
   assert.equal(f.ctx.webServer.upgrades.has(REMOTE_STREAM_MUX_PATH), false);
   upgrade.resume();
-  // A retired route may close the carrier or let the closed ws acceptor answer 503.
   await assert.rejects(pending, error => error.code === 'ECONNRESET'
     || error.message === 'Unexpected server response: 503');
   await until(() => f.peers() === 0, 'late upgrade peer was not released');

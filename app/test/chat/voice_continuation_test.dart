@@ -392,7 +392,6 @@ void main() {
     await first;
     expect(rig.voice.phase, VoicePhase.transcribing);
     expect(rig.input.text, isEmpty);
-    // Only moving the caret/composing range still accepts this dictation.
     rig.input.value = const TextEditingValue(
       selection: TextSelection.collapsed(offset: 0),
       composing: TextRange.collapsed(0),

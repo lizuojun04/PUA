@@ -1,9 +1,3 @@
-// Dev-only copies of existing pure-Dart test fixtures. Kept here because package:
-// imports cannot escape lib/ in an Android entry point. Sources (same APIs):
-// packages/dsh_client/test/support/fake_dsh.dart: FakeDsh/FakeMuxSocket
-// app/test/notify/support.dart: session/alert/notification fixtures
-// app/test/chat/support/composer_fakes.dart: silentWav/readySpeechCatalog
-// No Flutter test binding, platform mocking or production entry references.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,9 +7,6 @@ import 'package:dsh_client/dsh_client.dart';
 
 import '../state/notify_state.dart';
 
-/// Minimal in-process imitation of `dsh web` 0.2.0-rc.2's carrier: launch
-/// token login, cookie check, Host/Origin fence, `POST /api/<endpoint>`
-/// envelopes and the `/api/remote.mux` WebSocket with `$events`.
 class FakeDsh {
   FakeDsh._(this._server);
 
@@ -34,19 +25,14 @@ class FakeDsh {
   int get port => _server.port;
   Uri get baseUri => Uri.parse('http://127.0.0.1:$port');
 
-  /// Every HTTP request's method, path, and headers of interest.
   final List<Map<String, Object?>> requests = [];
 
-  /// Decoded RPC envelopes in arrival order.
   final List<Map<String, Object?>> rpcCalls = [];
 
-  /// Business handlers: endpoint -> args -> result (`{ok, value|error}`).
   final Map<String, Map<String, Object?> Function(Map<String, Object?> args)> handlers = {};
 
-  /// Called for each logical stream the client opens (not `$events`).
   void Function(FakeMuxSocket socket, String streamId, String endpoint, Map<String, Object?> payload)? onOpen;
 
-  /// Pending waterfalls redelivered to every new `$events` stream.
   final List<Map<String, Object?>> pendingWaterfalls = [];
   final List<FakeMuxSocket> sockets = [];
   int _generation = 0;
@@ -206,7 +192,6 @@ class FakeMuxSocket {
   }
 }
 
-/// Lets queued microtasks and zero-length timers run.
 Future<void> settle() async {
   for (var i = 0; i < 20; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -244,14 +229,12 @@ TurnOutcome outcome(int seq, String kind, {String? reply, String? title, LlmFail
       title: title,
     );
 
-/// A connected host whose `$events` the test drives by hand.
 class FakeAlertSource implements AlertSource {
   final _events = StreamController<HostEvent>.broadcast(sync: true);
   List<HostEvent> pending = [];
   bool isConnected = true;
   List<SessionSummary> sessions = [];
 
-  /// Next answer of [lastTurn] per session (null: unreadable).
   final Map<String, TurnOutcome?> outcomes = {};
   final Map<String, ToolCallPart> approvalCalls = {};
   int listCalls = 0;
@@ -284,7 +267,6 @@ class FakeAlertSource implements AlertSource {
   }
 }
 
-/// Records what would reach the native side.
 class FakeNotifyChannel extends NotifyChannel {
   FakeNotifyChannel({this.system = const NotifySystemStatus()});
 
@@ -338,7 +320,6 @@ class FakeNotifyChannel extends NotifyChannel {
       actionResults.add((action, result));
 }
 
-/// A canonical 16 kHz mono PCM16 WAV of [seconds] of silence.
 Uint8List silentWav(double seconds) {
   final samples = (seconds * 16000).round();
   final data = samples * 2;
@@ -365,7 +346,6 @@ Uint8List silentWav(double seconds) {
   return bytes.buffer.asUint8List();
 }
 
-/// `speech/catalog` with SenseVoice ready, as the voice-input bundle serves it.
 Map<String, Object?> readySpeechCatalog({String phase = 'standby'}) => {
   'providers': [
     {

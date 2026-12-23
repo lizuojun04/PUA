@@ -5,9 +5,6 @@ import 'dart:typed_data';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// Integration regressions for the origin-name contract. The explicit source
-// hash comes from the WI module whose loader hash has fixed ST oracle tests.
-// These cases verify façade/storage wiring, rather than a second hash port.
 void main() {
   test('the imported filename retains native sticky identity independently of display title after reopen', () async {
     final h = await _open();

@@ -1,10 +1,3 @@
-// 设置 › 主题: light / dark, the palette (six presets,
-// a custom hue, the wallpaper), the feature tile style, the launcher icon (and a
-// picture shortcut) and the launch screen (those two on Android only).
-//
-// Every picker on the page shares one grid: previews start 16 from the card's
-// edges and sit 12 apart, labels 8 under them (TileStylePicker, AppIconPicker).
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -34,11 +27,9 @@ import 'wallpaper_section.dart';
 
 export 'hue_slider.dart' show HueSlider;
 
-/// 设置首页「外观」组的第一行:当前配色的色点 + 名字 · 明暗,点开 [AppearancePage]。
 class AppearanceEntryTile extends ConsumerWidget {
   const AppearanceEntryTile({super.key, this.tint = 0});
 
-  /// The hub group's hue.
   final int tint;
 
   @override
@@ -68,16 +59,9 @@ class AppearanceEntryTile extends ConsumerWidget {
   }
 }
 
-/// 设置 › 主题:明暗、配色(预设 / 自定义 / 跟随壁纸)、功能图标、桌面图标。宠物在
-/// 设置首页自成一行。
-///
-/// 选什么都即时生效:整个 App 的主题随之交叉淡变(`AppMotion.standard`),
-/// 这一页本身就是预览。
 class AppearancePage extends ConsumerWidget {
   const AppearancePage({super.key, this.showThemePacks});
 
-  /// Whether to show the declarative Theme Packs & Workshop section.
-  /// Defaults to true inside the real app shell ([ThemeRevealHost]).
   final bool? showThemePacks;
 
   @override
@@ -85,7 +69,6 @@ class AppearancePage extends ConsumerWidget {
     final l10n = context.l10n;
     final appearance = ref.watch(appearanceProvider);
     final wallpaper = ref.watch(wallpaperAccentProvider).value;
-    // A picture as a launcher shortcut: Android and HarmonyOS, not iOS.
     final pictureShortcut = ref.watch(operatingSystemProvider) != 'ios';
     final includeThemePacks = showThemePacks ?? ThemeRevealHost.presentIn(context);
     return AppPage.list(
@@ -134,15 +117,11 @@ class AppearancePage extends ConsumerWidget {
   }
 }
 
-/// The grid every picker on this page shares, with [TileStylePicker] and
-/// [AppIconPicker]: content 16 from the card's edges, columns 12 apart, the
-/// name 8 under its preview (or under its ring).
 abstract final class PickerGrid {
   static const inset = 16.0;
   static const gap = 12.0;
   static const labelGap = 8.0;
 
-  /// The name under a choice: the accent and heavier when chosen.
   static TextStyle labelStyle(BuildContext context, {required bool selected}) {
     final theme = Theme.of(context);
     return theme.textTheme.labelMedium!.copyWith(
@@ -152,10 +131,7 @@ abstract final class PickerGrid {
   }
 }
 
-// ── 外观模式 ─────────────────────────────────────────────────────────────
 
-/// 三张小样:浅色、深色、跟随系统(左浅右深)。小样用当前配色画,换配色时
-/// 跟着淡变;选中的那张外面一圈主色环。
 class ThemeModePicker extends ConsumerWidget {
   const ThemeModePicker({super.key});
 
@@ -169,9 +145,6 @@ class ThemeModePicker extends ConsumerWidget {
     ];
     final mode = ref.watch(uiThemeModeProvider);
     final (light, dark) = _themesFor(ref.watch(accentProvider), ref.watch(activeThemePackProvider));
-    // The ring sits outside each preview, in [_ModeTile.room]: the padding
-    // and gap leave room for it, so previews land 16 from the card and 12
-    // apart, column for column with the tile styles below.
     const room = _ModeTile.room;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -214,7 +187,6 @@ class ThemeModePicker extends ConsumerWidget {
   }
 }
 
-/// Light and dark themes of [accent] and optional [pack], built once per pair.
 (ThemeData, ThemeData) _themesFor(AppAccent accent, [ThemePack? pack]) {
   final key = (accent, pack);
   final hit = _themeCache[key];
@@ -243,15 +215,12 @@ class _ModeTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool enabled;
 
-  /// Null: that half isn't drawn ([dark] alone fills the tile).
   final ThemeData? light;
   final ThemeData? dark;
 
-  /// Ring stroke and the gap between the ring and the preview.
   static const ring = 2.0;
   static const gap = 3.0;
 
-  /// Room around the preview for the ring.
   static const room = ring + gap;
 
   @override
@@ -295,7 +264,6 @@ class _ModeTile extends StatelessWidget {
                     if (light != null) preview(light),
                     if (dark != null)
                       ClipRect(clipper: light == null ? null : const _RightHalf(), child: preview(dark)),
-                    // Edge of the preview: a hairline, like a card.
                     DecoratedBox(
                       decoration: ShapeDecoration(
                         shape: RoundedSuperellipseBorder(
@@ -311,8 +279,6 @@ class _ModeTile extends StatelessWidget {
           ),
         ),
         const SizedBox(height: PickerGrid.labelGap - room),
-        // A narrow column at a large text size: the name shrinks to fit
-        // rather than losing its end.
         FittedBox(
           fit: BoxFit.scaleDown,
           child: AnimatedDefaultTextStyle(
@@ -349,7 +315,6 @@ class _RightHalf extends CustomClipper<Rect> {
   bool shouldReclip(_RightHalf oldClipper) => false;
 }
 
-/// A ring just outside a rounded rect (the selected mode).
 class _RingPainter extends CustomPainter {
   _RingPainter({required this.color, required this.width, required this.radius});
 
@@ -374,9 +339,6 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.color != color || old.width != width || old.radius != radius;
 }
 
-/// A tiny chat screen in [theme]: the page with its two glows, a header
-/// capsule, two reply lines, the user's bubble and the composer with its
-/// send key.
 class _PhonePainter extends CustomPainter {
   _PhonePainter(this.theme);
 
@@ -413,7 +375,6 @@ class _PhonePainter extends CustomPainter {
       ..color = s.chrome.hairline;
     final unit = w / 100;
 
-    // Header capsule.
     final header = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(w / 2, 12 * unit), width: 44 * unit, height: 9 * unit),
       const Radius.circular(99),
@@ -426,7 +387,6 @@ class _PhonePainter extends CustomPainter {
     RRect bar(double x, double y, double width, double height) =>
         RRect.fromRectAndRadius(Rect.fromLTWH(x, y, width, height), Radius.circular(height / 2));
 
-    // The user's bubble, then the reply under it.
     final bubble = RRect.fromRectAndRadius(
       Rect.fromLTWH(w - 12 * unit - 46 * unit, 30 * unit, 46 * unit, 15 * unit),
       Radius.circular(6 * unit),
@@ -437,7 +397,6 @@ class _PhonePainter extends CustomPainter {
     canvas.drawRRect(bar(12 * unit, 63 * unit, 76 * unit, 4.5 * unit), ink);
     canvas.drawRRect(bar(12 * unit, 72 * unit, 48 * unit, 4.5 * unit), ink);
 
-    // Composer with the send key: the one accent on the screen.
     final composerH = 15 * unit;
     final composer = RRect.fromRectAndRadius(
       Rect.fromLTWH(8 * unit, h - 8 * unit - composerH, w - 16 * unit, composerH),
@@ -458,27 +417,18 @@ class _PhonePainter extends CustomPainter {
   bool shouldRepaint(_PhonePainter old) => old.theme != theme;
 }
 
-// ── 配色 ─────────────────────────────────────────────────────────────────
 
-/// 六套预设 + 自定义(色轮),设置页窄时折行。色点画的是守卫之后、当前明暗下的
-/// 主色;选中的外面一圈同色环,下面是名字。[custom] 为 false 时只有六套
-/// 预设(首次启动的外观页)。
 class PalettePicker extends ConsumerWidget {
   const PalettePicker({super.key, this.custom = true});
 
-  /// The seventh slot, a hue wheel for a colour of one's own.
   final bool custom;
 
-  /// How tall the row is at this text size. It lays out with a
-  /// [LayoutBuilder], which a column measuring intrinsic heights (the
-  /// first-run pages) cannot ask: such a column gives it this height.
   static double heightFor(BuildContext context) {
     final label = PickerGrid.labelStyle(context, selected: true);
     final line = MediaQuery.textScalerOf(context).scale(label.fontSize!) * (label.height ?? 1.35);
     return 2 * PickerGrid.inset + disc + 2 * (ringGap + ringWidth) + PickerGrid.labelGap + line;
   }
 
-  /// Swatch disc, its ring, and the widest a slot (disc + name) gets.
   static const disc = 30.0;
   static const ringGap = 2.5;
   static const ringWidth = 2.0;
@@ -509,8 +459,6 @@ class PalettePicker extends ConsumerWidget {
           onTap: () => unawaited(notifier.selectCustom()),
         ),
     ];
-    // Rings 16 from the card's edges, centres evenly spaced; each slot is as
-    // wide as the spacing allows (up to [slot]) so the names have room.
     return LayoutBuilder(
       builder: (context, constraints) {
         const ringSide = disc + 2 * (ringGap + ringWidth);
@@ -522,7 +470,6 @@ class PalettePicker extends ConsumerWidget {
           padding: EdgeInsets.fromLTRB(side, PickerGrid.inset, side, PickerGrid.inset),
           child: custom
               ? Wrap(alignment: WrapAlignment.spaceBetween, runSpacing: PickerGrid.gap, children: slots)
-              // First-run pages measure this six-palette row with heightFor.
               : Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,7 +495,6 @@ class _Swatch extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
 
-  /// The custom slot: a hue wheel around the chosen colour.
   final bool wheel;
 
   @override
@@ -602,7 +548,6 @@ class _Swatch extends StatelessWidget {
   }
 }
 
-/// What a card looks like on the page (the glass over the backdrop).
 Color _cardColor(BuildContext context) {
   final s = DshSurfaces.of(context);
   return Color.alphaBlend(s.card.fill, Color.lerp(s.backdropTop, s.backdropBottom, 0.5)!);
@@ -613,7 +558,6 @@ class _SwatchPainter extends CustomPainter {
 
   final Color color;
 
-  /// 0–1: how far the selection ring has drawn in.
   final double ring;
   final Color hole;
   final Color edge;
@@ -657,7 +601,6 @@ class _SwatchPainter extends CustomPainter {
       old.color != color || old.ring != ring || old.hole != hole || old.edge != edge || old.wheel != wheel;
 }
 
-/// A small filled circle (the hub row's value, the wallpaper row).
 class AccentDot extends StatelessWidget {
   const AccentDot({super.key, required this.color, this.size = 12});
 
@@ -678,14 +621,10 @@ class AccentDot extends StatelessWidget {
   );
 }
 
-// ── 自定义 ───────────────────────────────────────────────────────────────
 
-/// 自定义:色相条 + 几个推荐色。色相条和色块画的都是守卫后的颜色 —— 看到
-/// 的就是用上的。
 class CustomAccentPanel extends ConsumerWidget {
   const CustomAccentPanel({super.key});
 
-  /// Picks beyond the presets: (hue, chroma, name), at the presets' lightness.
   static List<(double, double, String)> get suggestions => _suggestions(appL10n);
 
   static List<(double, double, String)> _suggestions(L10n l10n) => [
@@ -794,7 +733,6 @@ class _ChipPainter extends CustomPainter {
   bool shouldRepaint(_ChipPainter old) => old.color != color || old.ring != ring || old.edge != edge;
 }
 
-// ── 跟随壁纸 ─────────────────────────────────────────────────────────────
 
 class _WallpaperRow extends ConsumerWidget {
   const _WallpaperRow({required this.wallpaper, required this.on});

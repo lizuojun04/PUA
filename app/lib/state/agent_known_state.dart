@@ -1,8 +1,3 @@
-// The agents the active Host was last seen to have, kept on the phone. The
-// places that only name them (the drawer's engine bar) read this instead of
-// asking the Host: asking detects every agent again, and detecting an ACP
-// agent starts it.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -13,14 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'hosts_state.dart';
 
-/// The ACP wrapper id that agent-host exposes for DSH when running without a bridge.
 const acpDshBackendId = 'acp:dsh';
 
-/// Whether the active host offers native DSH web (local/SSH/relay, or a computer
-/// whose active connection includes DSH). Falls back to true while disconnected.
 bool hostHasNativeDsh({required bool? connectionHasDsh}) => connectionHasDsh ?? true;
 
-/// One engine capsule in the switcher (DSH or an installed external agent).
 @immutable
 class AgentEngineOption {
   const AgentEngineOption({
@@ -30,10 +21,8 @@ class AgentEngineOption {
     this.signInMissing = false,
   });
 
-  /// Passed to `agentBackendChoiceProvider.notifier.select`; null is native DSH.
   final String? backendId;
 
-  /// Passed to `AgentGlyph` / `AgentMark` (`'dsh'`, `'claude'`, `'acp:agy'`, ...).
   final String iconId;
   final String label;
   final bool signInMissing;
@@ -50,17 +39,11 @@ class AgentEngineOption {
   int get hashCode => Object.hash(backendId, iconId, label, signInMissing);
 }
 
-/// Converts a detection snapshot's installed backends into [KnownAgent] entries.
 List<KnownAgent> knownAgentsFromBackends(Iterable<AgentBackendInfo> backends) => [
   for (final b in backends)
     if (b.installed) KnownAgent(id: b.id, label: b.label, signInMissing: b.signInMissing),
 ];
 
-/// Builds the deduplicated switcher list: one DSH entry plus each non-DSH known agent.
-///
-/// When native DSH web is present (`hasNativeDsh`), `acp:dsh` is omitted so DSH never
-/// appears twice. When native DSH is unavailable on a computer and `acp:dsh` is
-/// installed, the single DSH entry targets `acp:dsh` directly.
 List<AgentEngineOption> resolveAgentEngineOptions({
   required List<KnownAgent> known,
   required String dshLabel,
@@ -105,7 +88,6 @@ class KnownAgent {
   int get hashCode => Object.hash(id, label, signInMissing);
 }
 
-/// The installed agents of the active Host, as of the last detection.
 class KnownAgents extends Notifier<List<KnownAgent>> {
   late HostRef _host;
   int _generation = 0;
@@ -133,10 +115,8 @@ class KnownAgents extends Notifier<List<KnownAgent>> {
     return const [];
   }
 
-  /// What a detection just found.
   void keep(List<AgentBackendInfo> backends) {
     ++_generation;
-    // Keep the selected engine in the switcher while a rescan verifies its executable.
     final next = <KnownAgent>[];
     for (final backend in backends) {
       final previous = backend.isChecking ? state.where((agent) => agent.id == backend.id).firstOrNull : null;

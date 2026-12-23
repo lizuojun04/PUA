@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Source-only Linux gate. The supplied rootfs is a disposable test copy, not an
-# installed user runtime. PRoot must come from the pinned production source.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${1:?disposable rootfs required}"
@@ -33,7 +31,6 @@ python3 "$HERE/run-host.py" --rootfs "$ROOT" --manifest "$MANIFEST" --proot "$PR
   --planner "$OUT/host-plan.jar" --ownership-helper "$OUT/host-plan-ownership.jar" \
   --output "$OUT/web" --samples "${DIRECT_SAMPLES:-1}" --port "$PORT" "${EXTRA[@]}"
 
-# A fallback is a successful compatibility outcome, not a successful direct test.
 python3 - "$OUT/web/results.json" <<'PY'
 import json,sys
 rows=json.load(open(sys.argv[1]))
@@ -42,8 +39,6 @@ assert all(row['fixtureCleanup']['exitCode']==0 for row in rows), 'temporary PRo
 assert all(not row['fixtureCleanup']['pathsRemain'] for row in rows), 'temporary test profile/file still exists after cleanup'
 assert all(row['orphanCleanup']['complete'] for row in rows), 'runtime-owned processes remain'
 PY
-# Do not let the surrounding test account conceal a missed guest-path mkdir.
-# Root drops to UID/GID65534 for this gate; other users keep their actual UID.
 python3 "$HERE/nonroot-session.py" --rootfs "$ROOT" --manifest "$MANIFEST" --proot "$PROOT" \
   --planner "$OUT/host-plan.jar" --output "$OUT/nonroot-session" --disposable-rootfs \
   > "$OUT/nonroot-session.log" 2>&1

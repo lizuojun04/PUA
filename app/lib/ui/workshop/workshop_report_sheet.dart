@@ -1,13 +1,3 @@
-// 举报: tell the reviewers what is wrong with one release.
-//
-// A report is sent as the GitHub account, so the sheet first asks for the
-// sign-in and the credential agreement (workshop_mine_access.dart). It has no
-// request id and can't be looked up afterwards: when the answer is lost on
-// the way, nobody can tell whether it arrived. The sheet then says exactly
-// that, and writing another one starts only from a button that names the
-// risk; the controller is handed the very attempt that was on screen
-// (workshopReportProvider, contract §10).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -27,12 +17,10 @@ import 'workshop_mine_text.dart';
 import 'workshop_text.dart';
 import 'workshop_widgets.dart';
 
-/// Opens the report form for [entry] (the release the detail sheet shows).
 Future<void> showWorkshopReportSheet(BuildContext context, WorkshopEntry entry) {
   return showAppSheet<void>(
     context,
     isScrollControlled: true,
-    // Typed text is not lost to a stray drag.
     dismissal: SheetDismissal.button,
     builder: (_) => WorkshopReportSheet(entry: entry),
   );
@@ -50,18 +38,13 @@ class WorkshopReportSheet extends ConsumerStatefulWidget {
 class _WorkshopReportSheetState extends ConsumerState<WorkshopReportSheet> {
   final _reason = TextEditingController();
 
-  /// What is wrong with the typed reason, found before sending.
   String? _reasonError;
 
-  /// The text changed since the last refusal: that refusal is about other
-  /// words now.
   bool _edited = false;
 
   @override
   void initState() {
     super.initState();
-    // An earlier report that ended (received, or refused) is over: this
-    // sheet starts a new one. An unknown one is not cleared this way.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final phase = ref.read(workshopReportProvider).phase;
@@ -77,7 +60,6 @@ class _WorkshopReportSheetState extends ConsumerState<WorkshopReportSheet> {
     super.dispose();
   }
 
-  /// Whether [attempt] is about the release this sheet reports.
   bool _mine(WorkshopReportAttempt? attempt) {
     final meta = widget.entry.metadata;
     return attempt != null && attempt.kind == meta.kind && attempt.id == meta.id && attempt.version == meta.version;
@@ -92,28 +74,21 @@ class _WorkshopReportSheetState extends ConsumerState<WorkshopReportSheet> {
     }
     setState(() => _edited = false);
     final notifier = ref.read(workshopReportProvider.notifier);
-    // A report about something else that ended while this sheet was up is
-    // over: this one starts anew. An unknown one is never cleared this way.
     final last = ref.read(workshopReportProvider);
     if (!_mine(last.attempt) &&
         (last.phase == WorkshopReportPhase.succeeded || last.phase == WorkshopReportPhase.failed)) {
       notifier.beginNewOperation();
     }
-    // The outcome is read from the state (see [_onChanged]); the bool only
-    // says whether this try was taken.
     final accepted = await notifier.submit(widget.entry, _reason.text);
     if (mounted && !accepted) showBriefNotice(context, l10n.workshopErrorBusy);
   }
 
-  /// The person read that the last report may have arrived and chose to write
-  /// another: [shown] is the attempt the warning was about.
   void _writeAgain(WorkshopReportAttempt shown) {
     final accepted = ref.read(workshopReportProvider.notifier).beginNewOperation(confirmedUnknown: shown);
     if (!accepted) {
       showBriefNotice(context, context.l10n.workshopErrorBusy);
       return;
     }
-    // Nothing is sent yet: the form comes back, with what was written.
     if (_mine(shown) && _reason.text.isEmpty) _reason.text = shown.reason;
   }
 

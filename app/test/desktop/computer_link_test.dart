@@ -1,5 +1,3 @@
-// The link to a computer, over a stand-in for its host (an HTTP server) and for the way to it.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -10,7 +8,6 @@ import 'package:dsh_app/remote/link_status.dart';
 import 'package:dsh_remote/dsh_remote.dart' show GatewayException;
 import 'package:flutter_test/flutter_test.dart';
 
-/// The routes of a computer's host that the link uses.
 class _Host {
   _Host._(this.server);
 

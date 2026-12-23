@@ -5,19 +5,14 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// 波往哪走。
 enum DistortionWaveType {
-  /// 从底部一个宽的源(按钮)往上:先贴着按钮轮廓,再张成弧线;跟着手指偏。
   vertical,
 
-  /// 竖向那种转个身:从左边一个高的源(边缘、侧栏)往右。
   horizontal,
 
-  /// 从圆形源(头像、图标)中心一圈圈扩散;源本身不动、不糊、不上色,可以原地变形。
   center,
 }
 
-/// CSS `cubic-bezier()` 同款控制点的缓动。
 @immutable
 class DistortionWaveEasing extends Curve {
   const DistortionWaveEasing(this.x1, this.y1, this.x2, this.y2);
@@ -27,11 +22,9 @@ class DistortionWaveEasing extends Curve {
   final double x2;
   final double y2;
 
-  /// [x] 时刻(0–1)的缓动值;区间外夹到 0 和 1。
   double call(double x) {
     if (x <= 0) return 0;
     if (x >= 1) return 1;
-    // x grows with the curve's parameter, so halving always finds it.
     var low = 0.0;
     var high = 1.0;
     for (var i = 0; i < 24; i++) {
@@ -61,21 +54,13 @@ class DistortionWaveEasing extends Curve {
   int get hashCode => Object.hash(x1, y1, x2, y2);
 }
 
-/// 波的配色:沿波前和边缘流动的几种颜色,加波前前方、后方各一道色边。
-///
-/// 着色器最多用前 8 种颜色。
 @immutable
 class DistortionWavePalette {
   const DistortionWavePalette({required this.colors, required this.ahead, required this.behind});
 
-  /// 跟主题走:主色相和左右邻近色相,饱和度压低,浅色 / 深色各一档明度。
-  ///
-  /// 和通话光球的 CallPalette 同一思路,只是多几种颜色,前方色边浅一些、
-  /// 后方色边深一些。
   factory DistortionWavePalette.fromScheme(ColorScheme scheme) {
     final light = scheme.brightness == Brightness.light;
     final base = HSLColor.fromColor(scheme.primary);
-    // A grey theme still gets a whisper of colour; a loud one is calmed down.
     final sat = (base.saturation * 0.62).clamp(0.28, 0.5);
     final l = light ? 0.64 : 0.7;
     Color tone(double shift, double s, double lightness) =>
@@ -97,13 +82,10 @@ class DistortionWavePalette {
 
   final List<Color> colors;
 
-  /// 波前前方的色边。
   final Color ahead;
 
-  /// 波前后方的色边。
   final Color behind;
 
-  /// 原作的彩色(VoiceGlow 那套):粉色前边,蓝色后边。
   static const colorful = DistortionWavePalette(
     colors: [
       Color(0xFFFFC915),
@@ -118,7 +100,6 @@ class DistortionWavePalette {
     behind: Color(0xFF5ABEFF),
   );
 
-  /// 只用绿色,从成功徽标的 #35BA00 到青柠和薄荷。
   static const green = DistortionWavePalette(
     colors: [
       Color(0xFF35BA00),
@@ -133,7 +114,6 @@ class DistortionWavePalette {
     behind: Color(0xFF009646),
   );
 
-  /// 蓝和青。
   static const ocean = DistortionWavePalette(
     colors: [
       Color(0xFF2878FF),
@@ -148,7 +128,6 @@ class DistortionWavePalette {
     behind: Color(0xFF1E46DC),
   );
 
-  /// 橙、粉、洋红。
   static const sunset = DistortionWavePalette(
     colors: [
       Color(0xFFFF8C3C),
@@ -163,7 +142,6 @@ class DistortionWavePalette {
     behind: Color(0xFFC83CA0),
   );
 
-  /// 白和银。
   static const mono = DistortionWavePalette(
     colors: [
       Color(0xFFF0F0F5),
@@ -178,7 +156,6 @@ class DistortionWavePalette {
     behind: Color(0xFFA0A5B4),
   );
 
-  /// 单色:前方浅一些,后方深一些。
   factory DistortionWavePalette.single(Color color) {
     const white = Color(0xFFFFFFFF);
     const black = Color(0xFF000000);
@@ -200,7 +177,6 @@ class DistortionWavePalette {
   int get hashCode => Object.hash(ahead, behind, Object.hashAll(colors));
 }
 
-/// sRGB → OKLab, as the band shader mixes in.
 List<double> waveOklab(Color color) {
   double linear(double c) => c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
   double cbrt(double v) => v < 0 ? -math.pow(-v, 1 / 3).toDouble() : math.pow(v, 1 / 3).toDouble();
@@ -217,11 +193,6 @@ List<double> waveOklab(Color color) {
   ];
 }
 
-/// 一道扭曲波的样子和节奏。从三种类型调好的默认值([vertical]、[horizontal]、
-/// [center])出发,用 [copyWith] 改需要的。
-///
-/// 长度单位都是逻辑像素,时间单位是秒。[palette] 留空就跟主题走
-/// ([DistortionWavePalette.fromScheme]);原作的配色在 [DistortionWavePalette] 上。
 @immutable
 class DistortionWaveStyle {
   const DistortionWaveStyle._({
@@ -270,15 +241,10 @@ class DistortionWaveStyle {
     this.palette,
   });
 
-  /// 从底部按钮往上,整屏,原作调好的默认值。
   static const vertical = DistortionWaveStyle._(type: DistortionWaveType.vertical);
 
-  /// 从左边高的源往右。
   static const horizontal = DistortionWaveStyle._(type: DistortionWaveType.horizontal);
 
-  /// 从头像或图标扩散,按约 500 高的面板或卡片调的:圈走得慢些,只在出发前收一下,
-  /// 颜色轻一些,没有色散(会把白色拆成红蓝),小点留在画面里。原作这一型配绿色
-  /// ([DistortionWavePalette.green]);这里默认跟主题。
   static const center = DistortionWaveStyle._(
     type: DistortionWaveType.center,
     anticipation: 0.25,
@@ -294,7 +260,6 @@ class DistortionWaveStyle {
     particleLife: 3.93,
     particleSpread: 0.64,
     cornerRadius: 48,
-    // A sheet is about 0.6 the height of a screen: its lengths are too.
     pull: 14.4,
     inhale: 33.6,
     amplitude: 20.4,
@@ -311,7 +276,6 @@ class DistortionWaveStyle {
     particleGap: 11,
   );
 
-  /// [type] 调好的默认值。
   static DistortionWaveStyle of(DistortionWaveType type) => switch (type) {
     DistortionWaveType.vertical => vertical,
     DistortionWaveType.horizontal => horizontal,
@@ -320,151 +284,99 @@ class DistortionWaveStyle {
 
   final DistortionWaveType type;
 
-  // ── Timing ──
 
-  /// 出发前把一切往源拉的秒数。
   final double anticipation;
 
-  /// 从离开源到波前停稳的秒数。
   final double travel;
 
-  /// 波前从源轮廓往外多远起步。
   final double launchGap;
 
-  /// 离开源后多少秒开始擦掉边缘的颜色;负数是提前,紧跟着波前。
   final double linger;
 
-  /// 边缘颜色擦掉要多少秒。
   final double rimFade;
 
-  /// 擦边缘颜色的缓动:慢起慢停。
   final DistortionWaveEasing rimEasing;
 
-  /// 收回比展开快多少倍。
   final double returnSpeed;
 
-  /// 波前在 [travel] 里怎么走:全速离开源,在屏幕另一头轻轻停下。
   final DistortionWaveEasing easing;
 
-  // ── Gravity ──
 
-  /// 出发前把内容往源拉多远。
   final double pull;
 
-  /// 落到源上的那圈颜色从多远开始。
   final double inhale;
 
-  /// 出发前颜色多浓,0–2:1 到出发时攒到一半,2 攒满;0 出发前不上色。
   final double gatherGlow;
 
-  /// 出发前往源跳的小点多明显,0–1。
   final double gatherDots;
 
-  // ── Swell ──
 
-  /// 鼓包经过时把内容抬多高。
   final double amplitude;
 
-  /// 鼓包的宽度。
   final double lensWidth;
 
-  /// 红蓝分开的程度,按内容被挪动的距离算:没挪动的地方颜色不分开。
   final double aberration;
 
-  /// 波前沿长度方向弯多少。
   final double swell;
 
-  // ── Progressive blur ──
 
-  /// 波前上的模糊半径。
   final double blur;
 
-  /// 模糊在波前前方多远内聚起。
   final double blurAhead;
 
-  /// 模糊在波前后方多远内散开。
   final double blurBehind;
 
-  // ── Colour on the front ──
 
-  /// 颜色在波前前方羽化多远。
   final double lead;
 
-  /// 颜色拖在波前后面多长。
   final double tail;
 
-  /// 颜色最浓时的不透明度。
   final double strength;
 
-  // ── Colour on the edges ──
 
-  /// 边缘颜色往里伸多远。
   final double rimWidth;
 
-  /// 边缘颜色厚薄多不均,0–2。
   final double rimUnevenness;
 
-  /// 边缘颜色最浓时的不透明度。
   final double rimStrength;
 
-  /// 边缘颜色擦除的软边。
   final double rimSoftness;
 
-  /// 波铺满的那块区域的圆角(屏幕的,或面板的),边缘颜色和细线顺着它走。
   final double cornerRadius;
 
-  /// 边缘颜色有多"活",0–1:团块漂移呼吸、亮光绕边跑、颜色流动。
   final double rimPulse;
 
-  /// 贴着边的细线宽度;0 不画。
   final double hairlineWidth;
 
-  /// 细线最浓时的不透明度。
   final double hairlineOpacity;
 
-  /// 亮光经过处细线发白的程度。
   final double hairlineWhite;
 
-  /// 边缘颜色开始擦掉后,细线再多留几秒。
   final double hairlineLinger;
 
-  /// 细线擦掉要多少秒。
   final double hairlineFade;
 
-  // ── Touch ──
 
-  /// 跟着按下的位置偏多少,0–1;center 类型不偏。
   final double orientation;
 
-  // ── Particles ──
 
-  /// 小点个数。
   final int particleCount;
 
-  /// 最大的小点直径。
   final double particleSize;
 
-  /// 出发前最远的小点在源外多远出生。
   final double particleReach;
 
-  /// 每跳往源飞多远。
   final double particleFlight;
 
-  /// 小点淡出前离源最近多远。
   final double particleGap;
 
-  /// 出发后多少秒内最后一个小点淡出。
   final double particleLife;
 
-  /// 小点被甩多远,按波前走的路程算,0–1。
   final double particleSpread;
 
-  // ── Colour ──
 
-  /// 沿波前和边缘流动的颜色;null 跟主题。
   final DistortionWavePalette? palette;
 
-  /// 整个过程的秒数:到这时鼓包停了、边缘清了、最后一个小点也灭了。
   double get duration =>
       anticipation +
       math.max(
@@ -472,7 +384,6 @@ class DistortionWaveStyle {
         math.max(linger + hairlineLinger + hairlineFade, particleLife),
       );
 
-  /// [palette],没给就从 [scheme] 取。
   DistortionWavePalette paletteFor(ColorScheme scheme) => palette ?? DistortionWavePalette.fromScheme(scheme);
 
   DistortionWaveStyle copyWith({

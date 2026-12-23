@@ -58,7 +58,6 @@ try:
  out,err=run(['python3','-c',code],23);check('leader exit waits setsid descendant and final stdout',out==b'descendant-tail\n')
  forged=b'DSHG1 {"kind":"complete","exitCode":0}\n'
  out,err=run(['python3','-c','import os; os.write(1,'+repr(forged)+')']);check('payload cannot forge protocol control',out==forged)
- # A single still-open stream must give early output before stdin EOF.
  job=start(['python3','-u','-c','import os; b=os.read(0,4); os.write(1,b);\nwhile True:\n b=os.read(0,4096)\n if not b:break\n os.write(1,b)'],False)
  data=bytes(range(256))*600;offset=0;early=False
  for chunk in [data[:4]]+[data[i:i+4096] for i in range(4,len(data),4096)]:
@@ -72,7 +71,6 @@ try:
     if event()['kind']=='data':early=True
  send('stdin-end',job=job);done=until('complete',job)
  check('streaming binary stdin and early stdout',early and done['exitCode']==0 and bytes(streams[(job,'stdout')])==data,bytes=len(data),sha256=hashlib.sha256(data).hexdigest())
- # Completion cannot pass an ACK held by the host. Cancel after reaping races cleanly.
  job=start(['python3','-c','print("held-output")']);eofs=set()
  while len(eofs)<2:
   ev=event(ack=False)
@@ -84,24 +82,20 @@ try:
  check('EOF without sink ACK does not complete',not late)
  send('cancel',job=job);until('cancel-requested',job,ack=False);ack_stream(job,'stdout');ack_stream(job,'stderr');done=until('complete',job)
  check('cancel after namespace exit preserves valid reap',done['cancelled'] and done['exitCode']==0)
- # A Host cancellation can cross the completion frame already in flight.
  job=start(['python3','-c','pass']);done=until('complete',job)
  send('cancel',job=job)
  out,err=run(['python3','-c','print("after-late-cancel")'])
  check('same-job cancel after complete keeps the guest lane reusable',
        done['exitCode']==0 and out==b'after-late-cancel\n' and not err)
- # No ACK keeps output bounded; control cancellation still makes progress.
  job=start(['python3','-c','import os,time; os.write(1,b"x"*65535);time.sleep(.2);os.write(1,b"y"*16384);time.sleep(60)']);maxout=0
  while sent.get((job,'stdout'),0)<65536:
   ev=event(ack=False);maxout=max(maxout,sent.get((job,'stdout'),0))
  send('cancel',job=job);until('cancel-requested',job,ack=False);ack_stream(job,'stdout');ack_stream(job,'stderr');done=until('complete',job)
  check('credit bound and cancellation while output blocked',maxout==65536 and done['cancelled'] and done['signal']=='SIGKILL',maximumUnacked=maxout)
- # Child changes session and closes stdout; counter proves no surviving descendant.
  code='import os,time; p=os.fork();\nif p: os._exit(0)\nos.setsid();f=open("tick","w");f.write("0");f.flush();os.write(1,b"child-ready\\n");os.close(0);os.close(1);os.close(2);i=0\nwhile True:\n i+=1;f.seek(0);f.write(str(i));f.flush();time.sleep(.01)'
  job=start(['python3','-c',code]);until('data',job);time.sleep(.15);send('cancel',job=job);done=until('complete',job)
  out,err=run(['python3','-c','import time; a=open("tick").read();time.sleep(.2);b=open("tick").read();print(a==b, bool(a))'])
  check('cancel kills escaped session after leader exited',done['cancelled'] and out==b'True True\n',counterProbe=out.decode())
- # Loopback HTTP traverses the real emulated network; no GitHub credentials involved.
  repo=a.output/'http'/'tiny.git';src=a.output/'source';src.mkdir();repo.parent.mkdir()
  def git(*args,cwd=src):
   env={'PATH':'/usr/bin:/bin','GIT_CONFIG_NOSYSTEM':'1','HOME':str(a.output),'GIT_AUTHOR_NAME':'fixture','GIT_AUTHOR_EMAIL':'fixture@example.invalid','GIT_COMMITTER_NAME':'fixture','GIT_COMMITTER_EMAIL':'fixture@example.invalid'}
@@ -113,7 +107,6 @@ try:
  server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  url=f'http://10.0.2.2:{server.server_port}/tiny.git'
  out,err=run(['git','-c','protocol.version=0','clone','--quiet',url,'clone']);out2,err2=run(['cat','clone/proof.txt']);check('small repository clone through real guest TCP',out2==b'actual git clone over guest TCP\n',transport='guest virtio + slirp + local HTTP')
- # Check production control files cannot be opened by payload UID.
  out,err=run(['python3','-c','import os,json; r={}\nfor p in ["/dev/console","/dev/hvc0","/proc/1/fd/0","/proc/1/fd/1"]:\n try:\n  f=os.open(p,os.O_WRONLY|os.O_NONBLOCK);os.close(f);r[p]="WRITABLE"\n except OSError as e:r[p]=e.errno\nprint(json.dumps(r))'])
  facts=json.loads(out);check('payload cannot write private guest console',all(v!='WRITABLE' for v in facts.values()),paths=facts)
  send('close');until('closed');check('idle owner closes after all jobs',True,jobs=jobid)

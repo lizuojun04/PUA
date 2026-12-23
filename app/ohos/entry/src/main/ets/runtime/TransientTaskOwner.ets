@@ -5,11 +5,8 @@ import { NativeHostModule } from './NativeHost';
 import { HostLifecycleAck } from './RuntimeLifecycle';
 import type { HostLifecycleSnapshot } from 'libdsh_host.so';
 
-// Allow the one-second refresh cycle plus bounded ACK/scheduling delay.
 const ACTIVITY_WINDOW_MS: number = 3000;
 
-// Only RuntimeController's real Ability callbacks can reach this owner. No
-// MethodChannel, host cookie, environment option or Node binding exposes writes.
 export class TransientTaskOwner {
   private readonly host: NativeHostModule;
   private readonly continuous: ContinuousTaskOwner | null;
@@ -50,7 +47,6 @@ export class TransientTaskOwner {
     if (this.retired || this.taskEnabled === enabled) return;
     this.taskEnabled = enabled;
     this.continuous?.stop();
-    // Enabling in the background still needs a fresh authenticated busy ACK.
     this.awaitingActivity = enabled && !this.foreground && !this.voiceCallGranted &&
       this.owner !== 0 && this.continuous?.eligible() === true;
     try {
@@ -93,7 +89,6 @@ export class TransientTaskOwner {
     const freshBusy = this.activityBusy && this.activityRevision === before.revision &&
       before.available === 1 && before.nowMs >= this.activityAt && before.nowMs - this.activityAt <= ACTIVITY_WINDOW_MS;
     this.foreground = foreground; this.idleAccepted = false;
-    // Synchronous shared native state changes before any OS cancellation.
     this.host.lifecycleUpdate('foreground', this.owner, 0, foreground ? 1 : 0);
     this.voiceCallGranted = false;
     this.release(); this.activityBusy = false;
@@ -175,8 +170,6 @@ export class TransientTaskOwner {
     }
     if (this.awaitingActivity) {
       this.awaitingActivity = false;
-      // A fresh foreground fact alone can race round completion. Require a
-      // second current background fact before spending any OS quota.
       if (ack.busy && !ack.manualPaused && current.nowMs >= this.requestedAt &&
           current.nowMs - this.requestedAt <= ACTIVITY_WINDOW_MS) this.request();
       return;
@@ -188,9 +181,6 @@ export class TransientTaskOwner {
         this.callbackArrived = true;
         this.host.lifecycleUpdate('drain', this.owner, this.grant, 0); this.wake();
       }
-      // A durable pause ACK is not proof that a model/tool already in flight
-      // finished. Keep the remaining OS budget for completion/checkpointing;
-      // tick() bounds cleanup before the original deadline regardless of ACKs.
     }
   }
 
@@ -279,8 +269,6 @@ export class TransientTaskOwner {
           (state.deadlineMs > 0 && state.nowMs >= state.deadlineMs - 1000)) {
         this.release(); return;
       }
-      // Wakeups may fail, but every Node admission independently reads native
-      // BOOTTIME. The timer is cleanup/activity refresh, never authorization.
       this.wake();
     }
     if (this.grant !== 0 || this.retryableCleanup()) this.schedule();

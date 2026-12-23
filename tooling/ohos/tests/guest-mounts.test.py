@@ -62,7 +62,6 @@ def child(source, root):
     agent = load(source)
     root = Path(root)
     exported = [root / 'export0', root / 'export1']
-    # Each stand-in export is its own filesystem, as each 9P mount is in the guest.
     for path in exported:
         path.mkdir()
         agent.mount('tmpfs', str(path), 'tmpfs', 0)

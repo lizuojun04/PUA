@@ -1,9 +1,3 @@
-// Voice input in the composer: touch shortcuts, draft editing, dictation with
-// the system recognizer (preferred: partials stream into the draft), the
-// engine's recognizer as the fallback when the phone has none (record, then
-// transcribe), cancel, the permission flow, and goldens. Regenerate with
-// `flutter test --update-goldens test/chat/composer_voice_test.dart`.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -37,7 +31,6 @@ class _Rig {
   final FakeVoiceBridge bridge;
   final DshClient? client;
 
-  /// The on-device voice model is downloaded (voice settings).
   final bool modelReady;
   final input = MentionTextController();
   late final voice = VoiceInputController(
@@ -277,7 +270,6 @@ void main() {
     expect(rig.input.tokens.single.label, 'README.md');
     expect(rig.input.provisional, TextRange.empty);
 
-    // The same text delta from a forward delete must still remove the whole chip.
     rig.input.selection = const TextSelection.collapsed(offset: 0);
     rig.input.value = const TextEditingValue(text: 'README.md tail', selection: TextSelection.collapsed(offset: 0));
     expect(rig.input.text, ' tail');
@@ -309,7 +301,6 @@ void main() {
 
   testWidgets('the recorder alone needs the engine recognizer', (tester) async {
     final bridge = FakeVoiceBridge(caps: const VoiceCapabilities(recognizer: false, recorder: true));
-    // Bundle off: `speech/*` is not served.
     final rig = _Rig(bridge: bridge, client: DshClient.withCarrier(FakeRpcCarrier({})));
     await rig.pump(tester);
     expect(_mic, findsNothing);
@@ -416,7 +407,6 @@ void main() {
     await rig.pump(tester);
     await tester.tap(_mic);
     await _settle(tester);
-    // Phone services on Chinese ROMs report themselves available and then fail.
     expect(rig.bridge.calls, ['permission', 'recorder:119']);
     expect(rig.voice.engine, VoiceEngine.engine);
     await tester.tap(_cancel);
@@ -431,7 +421,6 @@ void main() {
     await _settle(tester);
     expect(rig.bridge.calls, ['permission', 'recognizer']);
     expect(rig.voice.engine, VoiceEngine.system);
-    // With a recognizer on the phone and no model of its own the engine is not even asked.
     expect(carrier.calls, isEmpty);
     await tester.tap(_cancel);
     await _settle(tester);
@@ -442,7 +431,6 @@ void main() {
       'speech/catalog': (_) => readySpeechCatalog(),
       'speech/transcribe': (_) => {'text': '把测试再跑一遍', 'audioSeconds': 1.0, 'inferenceSeconds': 0.3},
     });
-    // A ROM without Google: no recognition service.
     final bridge = FakeVoiceBridge(caps: const VoiceCapabilities(recognizer: false, recorder: true))
       ..recording = silentWav(1);
     final rig = _Rig(bridge: bridge, client: DshClient.withCarrier(carrier));

@@ -1,13 +1,3 @@
-// A `chart` full screen: drawn to fill the page (where the page is too short
-// for that, at a least height, and the page scrolls). A bar, line, area or
-// waterfall chart with more categories than fit comfortably (a candlestick
-// chart with more candles) scrolls sideways at a slot width two fingers can
-// pinch wider or narrower; one finger scrolls (the chart's own sliding
-// readout gives way), a tap reads the category. Its key, unit and value axis
-// stay put while the plot scrolls under them. A gantt chart long enough
-// scrolls sideways under its names. Horizontal bars get taller rows, up to a
-// point, then scroll.
-
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -20,10 +10,8 @@ import 'dsh_ui_fullscreen_fill.dart';
 import 'dsh_ui_model.dart';
 import 'dsh_ui_style.dart';
 
-/// More categories than this scroll sideways instead of squeezing.
 const dshUiChartFitCategories = 12;
 
-/// More candles than this scroll sideways.
 const dshUiChartFitCandles = 60;
 
 class DshUiChartFull extends StatelessWidget {
@@ -31,15 +19,12 @@ class DshUiChartFull extends StatelessWidget {
 
   final DshUiChart node;
 
-  /// Horizontal bars: a row never grows past this.
   static const _hbarRow = 56.0;
 
   @override
   Widget build(BuildContext context) {
     final node = this.node;
     final caption = node.caption;
-    // The caption goes along with the chart: on a short page it scrolls
-    // with it rather than squeezing it.
     Widget page(Widget chart) => caption == null
         ? chart
         : Column(
@@ -78,22 +63,17 @@ class DshUiChartFull extends StatelessWidget {
 
   Widget _hbar(DshUiChart node, double available) {
     final n = node.categories.length;
-    // The card's own row height, roomier while they still fit.
     final natural = math.max(DshUiMetrics.hbarRow, (node.stacked ? 1 : node.series.length) * 10.0 + 14);
     final row = (available * 0.85 / n).clamp(natural, math.max(natural, _hbarRow)).toDouble();
     return DshUiChartView(chart: node, height: row * n);
   }
 }
 
-/// A category chart too long for the page: as wide as its slots (and its
-/// axes), scrolled with one finger, the slots pinched with two; its key and
-/// value axis stay where they are.
 class _WideChart extends StatefulWidget {
   const _WideChart({required this.node, required this.height});
 
   final DshUiChart node;
 
-  /// The drawing's, as [DshUiChartView.height].
   final double height;
 
   @override
@@ -105,7 +85,6 @@ class _WideChartState extends State<_WideChart> {
 
   final _scroll = ScrollController();
 
-  /// Width of one category; null until pinched (then [_initialSlot]).
   double? _slot;
   bool _pinching = false;
   bool _used = false;
@@ -113,22 +92,16 @@ class _WideChartState extends State<_WideChart> {
   double _pinchSlot = 0;
   double _pinchSpan = 1;
 
-  /// The category (fractional) under the fingers when the pinch began.
   double _anchor = 0;
 
   double _viewport = 0;
 
-  /// The value axes' room at the drawing's left and right: the slots lie
-  /// between them.
   (double, double) _gutters = (0, 0);
 
   int get _count => widget.node.categories.length;
 
-  /// What the slots share when the drawing is as wide as the page.
   double get _fit => math.max(0.0, _viewport - _gutters.$1 - _gutters.$2) / _count;
 
-  /// Fits the page when that leaves room for a bar of every series (a
-  /// candle, or a dot); otherwise that room, scrolled.
   double get _initialSlot {
     final node = widget.node;
     final room = switch (node.kind) {
@@ -184,7 +157,6 @@ class _WideChartState extends State<_WideChart> {
     });
     _pinchSlot = slot;
     _pinchSpan = math.max(span, 24);
-    // In slots from the first category's left edge (past the axis).
     _anchor = (_scroll.offset + _local(focal) - _gutters.$1) / slot;
   }
 
@@ -194,8 +166,6 @@ class _WideChartState extends State<_WideChart> {
     final offset = (_gutters.$1 + _anchor * slot - _local(focal))
         .clamp(0.0, math.max(0.0, width - _viewport))
         .toDouble();
-    // Ahead of the layout that widens the content: the new offset lies
-    // inside the new extent, which is in place before the frame is painted.
     _scroll.jumpTo(offset);
     setState(() => _slot = slot);
   }
@@ -234,9 +204,6 @@ class _WideChartState extends State<_WideChart> {
                   physics: _pinching ? const NeverScrollableScrollPhysics() : null,
                   child: SizedBox(
                     width: width,
-                    // One finger sideways scrolls: the chart's sliding readout
-                    // never gets far enough to claim the drag, so the scroll
-                    // view does; a tap still reaches the chart.
                     child: MediaQuery(
                       data: media.copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: double.infinity)),
                       child: DshUiChartView(chart: widget.node, height: widget.height, header: false, pinned: _scroll),
@@ -262,8 +229,6 @@ class _WideChartState extends State<_WideChart> {
   }
 }
 
-/// A gantt chart longer than reads well across the page: scrolled sideways
-/// under its names (and key), which stay at the page's left edge.
 class _WideGantt extends StatefulWidget {
   const _WideGantt({required this.node, required this.height});
 
@@ -318,9 +283,6 @@ class _WideGanttState extends State<_WideGantt> {
   }
 }
 
-/// Two fingers down: takes both pointers at once (before either has moved
-/// far enough to scroll or read the chart) and reports their sideways span
-/// and midpoint. One finger never wins it.
 class _PinchRecognizer extends OneSequenceGestureRecognizer {
   void Function(double span, double focal)? onStart;
   void Function(double span, double focal)? onUpdate;
@@ -328,13 +290,10 @@ class _PinchRecognizer extends OneSequenceGestureRecognizer {
 
   final _at = <int, Offset>{};
 
-  /// Claimed both pointers.
   bool _won = false;
 
-  /// Reporting (two fingers on it).
   bool _active = false;
 
-  /// The two fingers reported (the first two down of those still on).
   (int, int)? _pair;
 
   (int, int) get _firstTwo {
@@ -342,8 +301,6 @@ class _PinchRecognizer extends OneSequenceGestureRecognizer {
     return (a, b);
   }
 
-  /// The fingers' span and midpoint; a different two from the last (one
-  /// lifted, a third still down) start again from where the chart is now.
   void _report() {
     final pair = _firstTwo;
     if (pair == _pair) {
@@ -369,7 +326,6 @@ class _PinchRecognizer extends OneSequenceGestureRecognizer {
     super.addAllowedPointer(event);
     _at[event.pointer] = event.position;
     if (_won) {
-      // A third finger during a pinch is the pinch's too.
       resolvePointer(event.pointer, GestureDisposition.accepted);
     } else if (_at.length >= 2) {
       _won = true;
@@ -399,12 +355,9 @@ class _PinchRecognizer extends OneSequenceGestureRecognizer {
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       _at.remove(event.pointer);
       if (_active && _at.length >= 2 && _firstTwo != _pair) {
-        // One of the two lifted, another still down: on from here with it.
         _pair = _firstTwo;
         onStart?.call(_span, _focal);
       } else if (_at.length < 2) {
-        // Down to one finger the claim lapses: another one down starts a
-        // fresh pinch from where the chart is now.
         _won = false;
         if (_active) {
           _active = false;

@@ -4,7 +4,6 @@ import 'package:test/test.dart';
 SessionLogEvent event(int seq, String type, Map<String, Object?> data) =>
     SessionLogEvent.fromJson({'seq': seq, 'time': 1000 + seq, 'type': type, 'data': data});
 
-// Synthetic protocol windows cover running after turn/start leaves the opening.
 SessionSnapshotEvent snapshot(List<SessionLogEvent> events) => SessionSnapshotEvent(
   sessionId: 's',
   header: SessionHeader.fromJson({'id': 's', 'version': 4, 'createdAt': 1000}),

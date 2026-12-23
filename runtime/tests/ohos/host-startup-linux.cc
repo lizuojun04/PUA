@@ -1,6 +1,3 @@
-// Linux/glibc test fixture only. Never link this interception shim into the HAP.
-// The real product node_runner.cpp and publication_binding.cc are compiled in;
-// there is no test constructor that registers the binding for the runner.
 #include <dlfcn.h>
 #include <cstdio>
 #include <cstdlib>

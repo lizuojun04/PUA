@@ -1,7 +1,3 @@
-// Message actions after DSH Web's `MessageIconActions` (copy, branch).
-// The menu every message opens (long-press, or ⋯ in a reply's row) is in
-// `message_menu.dart`.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,7 +15,6 @@ import '../../common/brief_notice.dart';
 
 export 'message_menu.dart';
 
-/// Copies [text]; [toast] confirms it when nothing else on screen does.
 Future<void> copyMessage(BuildContext context, String text, {bool toast = true}) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -30,11 +25,6 @@ Future<void> copyMessage(BuildContext context, String text, {bool toast = true})
   }
 }
 
-/// Quiet icons under the last reply of a turn: copy, share ([onShare], the
-/// share panel), 「朗读」 ([onReadAloud]), branch ([onBranch]), 「重新回答」 ([onRegenerate], the
-/// conversation's last reply only) and ⋯ ([onMore]), which opens the same
-/// menu as a long-press (select, quote…). [trailing] (the turn footnote)
-/// sits at the row's right end.
 class ReplyActionRow extends StatefulWidget {
   const ReplyActionRow({
     super.key,
@@ -50,29 +40,21 @@ class ReplyActionRow extends StatefulWidget {
     this.trailing,
   });
 
-  /// What 「复制」 copies, worked out when it is tapped.
   final String Function() text;
 
-  /// 「分享」: the share panel for this reply.
   final VoidCallback? onShare;
 
-  /// 「朗读」: reads this reply aloud, or stops it while [reading].
   final VoidCallback? onReadAloud;
 
-  /// Where reading this reply aloud is: asking for the voice (转圈), or playing (停止键).
   final ReadAloudPhase reading;
   final VoidCallback? onBranch;
 
-  /// 正在分叉:分叉键转圈,不能再点。
   final bool branching;
 
-  /// 「重新回答」; null leaves the key out.
   final VoidCallback? onRegenerate;
 
-  /// 正在准备重新回答(读原图、分叉):重答键转圈,不能再点。
   final bool regenerating;
 
-  /// ⋯: the message menu.
   final VoidCallback? onMore;
   final Widget? trailing;
 
@@ -106,8 +88,6 @@ class _ReplyActionRowState extends State<ReplyActionRow> {
     final colors = Theme.of(context).colorScheme;
     final muted = DshColors.of(context).textTertiary;
     final fluid = AppMotion.fluid(context);
-    // 36 的圆钮、20 的图标:图标四周各 8,和 Bleed 的 8 一起让第一个图标
-    // 贴正文左缘、脚注的箭头贴正文右缘。
     final style = IconButton.styleFrom(
       minimumSize: const Size.square(_button),
       maximumSize: const Size.square(_button),
@@ -116,7 +96,6 @@ class _ReplyActionRowState extends State<ReplyActionRow> {
       foregroundColor: muted,
       iconSize: 20,
     );
-    // 图标原地换(对勾、转圈):淡入并从 0.7 放大。
     Widget swap(Widget child) => AnimatedSwitcher(
       duration: AppMotion.of(context, AppMotion.quick),
       transitionBuilder: (child, animation) => FadeTransition(
@@ -125,7 +104,6 @@ class _ReplyActionRowState extends State<ReplyActionRow> {
       ),
       child: child,
     );
-    // 进行中:原地转圈,键不能再点。
     Widget busyKey(MessageAction action, VoidCallback onTap, bool busy) => IconButton(
       tooltip: action.label,
       onPressed: busy

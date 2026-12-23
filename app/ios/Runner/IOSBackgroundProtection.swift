@@ -3,7 +3,6 @@ import CoreLocation
 import Foundation
 import UIKit
 
-// BEGIN IOSBackgroundProtectionPolicy: also executed by the macOS fixture.
 struct IOSBackgroundProtectionPolicy {
   var audioEnabled = false
   var locationEnabled = false
@@ -15,10 +14,7 @@ struct IOSBackgroundProtectionPolicy {
   var wantsAudio: Bool { wanted && audioEnabled }
   var wantsLocation: Bool { wanted && locationEnabled }
 }
-// END IOSBackgroundProtectionPolicy
 
-/// Main-thread only. Settings express consent, never a system execution grant.
-/// No location is retained, logged or passed to the engine.
 final class IOSBackgroundProtection: NSObject, CLLocationManagerDelegate, AVAudioPlayerDelegate {
   var onChange: (([String: Any]) -> Void)?
 
@@ -49,7 +45,7 @@ final class IOSBackgroundProtection: NSObject, CLLocationManagerDelegate, AVAudi
     location.pausesLocationUpdatesAutomatically = false
     audio.onRevoked = { [weak self] reason in
       guard let self else { return }
-      self.player = nil // The lease's resource stopper has already stopped playback.
+      self.player = nil
       switch reason {
       case .preempted, .replaced: self.audioError = "ios_background_audio_replaced"
       case .interrupted, .routeLost: self.audioError = "ios_background_audio_interrupted"
@@ -59,7 +55,6 @@ final class IOSBackgroundProtection: NSObject, CLLocationManagerDelegate, AVAudi
     }
   }
 
-  /// Only the foreground settings action calls this; callbacks never request permission.
   func set(audioEnabled: Bool?, locationEnabled: Bool?) -> [String: Any] {
     precondition(Thread.isMainThread)
     guard UIApplication.shared.applicationState == .active else {
@@ -143,7 +138,6 @@ final class IOSBackgroundProtection: NSObject, CLLocationManagerDelegate, AVAudi
       location.showsBackgroundLocationIndicator = true
       locationRequested = true
       location.startUpdatingLocation()
-      // Starting a request is not proof of delivery; the first delegate update grants it.
     }
     if policy.wanted && (policy.audioEnabled || policy.locationEnabled) {
       if timer == nil {
@@ -232,7 +226,6 @@ final class IOSBackgroundProtection: NSObject, CLLocationManagerDelegate, AVAudi
     publish()
   }
 
-  // One second of mono PCM silence in memory; no asset or temporary file.
   private static func silence() -> Data {
     var data = Data()
     func text(_ value: String) { data.append(contentsOf: value.utf8) }

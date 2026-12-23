@@ -260,8 +260,6 @@ void main() {
     stage1Map(raw['data'])['name'] = 'Added member';
     final member = await h.engine.importCard(Uint8List.fromList(utf8.encode(jsonEncode(raw))));
     final group = await h.engine.createGroupChat([h.characterId], addGreetings: false);
-    // Both calls are admitted in this synchronous stack. addGroupMember enters
-    // its library callback later; manual policy is queued behind that callback.
     final adding = h.engine.addGroupMember(group, member.id);
     final manual = h.engine.rollDice(group, actionId: 'queued-policy', dice: 'd6');
     final cancelled = expectLater(

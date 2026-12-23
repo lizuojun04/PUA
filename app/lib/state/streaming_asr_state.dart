@@ -14,8 +14,6 @@ final streamingAsrProvider = Provider<StreamingAsr>((ref) {
 
 enum SystemAsrReadiness { ready, busy, unavailable }
 
-/// A current system-service probe, independent of the downloaded sherpa model.
-/// Native errors remain AsyncError; readiness is not a promise about a later start.
 final ohosStreamingAsrReadyProvider = FutureProvider.autoDispose<SystemAsrReadiness>((ref) async {
   if (ref.watch(operatingSystemProvider) != 'ohos') return SystemAsrReadiness.unavailable;
   if (OhosStreamingAsr.isTransitioning) return SystemAsrReadiness.busy;
@@ -27,7 +25,6 @@ final ohosStreamingAsrReadyProvider = FutureProvider.autoDispose<SystemAsrReadin
   Future<void> close() => closing ??= probe.dispose();
   ref.onDispose(() => unawaited(close().catchError((Object _) {})));
   try {
-    // recognitionMode=1 uses supplied PCM and never opens the microphone.
     await probe.start(const StreamingAsrModel.system());
     if (failure case final error?) throw error;
     return probe.active || OhosStreamingAsr.hasActiveSession

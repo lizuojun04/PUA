@@ -1,8 +1,3 @@
-// 「启用到哪些 Agent」: every agent that could run on the channel, with its
-// switch. A new channel is handed to the ones ticked once it is saved; an
-// existing one's switches act at once. Through the gateway every agent fits,
-// those of another protocol translated on the way.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
@@ -30,15 +25,12 @@ class ChannelUsersSection extends StatelessWidget {
   final ChannelDraft draft;
   final List<ModelChannelTarget> targets;
 
-  /// The saved channel; null while it is new.
   final ModelChannel? channel;
   final Set<String> staged;
   final String? busy;
   final bool enabled;
   final void Function(String backend, bool on) onToggle;
 
-  /// Whether [target] could run on the channel: the Host's word once saved,
-  /// the form's guess before.
   bool fits(ModelChannelTarget target) =>
       channel?.fits.contains(target.backend) ??
       channelCouldServe(

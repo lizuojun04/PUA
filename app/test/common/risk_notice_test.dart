@@ -1,11 +1,3 @@
-// The risk notice (ui/common/risk_notice.dart): when each tier shows, what
-// 「不再提示」 stores, where 「问 AI」 goes, and the sheet's geometry — the main
-// key on both 20 gutters, the checkbox's square on the same edge, the 问 AI
-// key centred with even room inside, the × level with the title's first line —
-// at 320 and 390 wide and 1, 1.3 and 2× text, in light and dark.
-//
-//   flutter test --update-goldens test/common/risk_notice_test.dart
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/ask_ai.dart';
 import 'package:dsh_app/state/compose_inbox.dart';
@@ -47,7 +39,6 @@ class FixedHost extends ActiveHostController {
   HostRef build() => host;
 }
 
-/// Opens the notice from a key; [results] collects what [confirmRisk] said.
 class _Bench {
   _Bench(this.tester, this.results);
 
@@ -131,19 +122,16 @@ void main() {
       expect(find.text('打开 App、点按、发送、删除都直接做，不再问你。'), findsOneWidget);
       expect(find.descendant(of: _confirm, matching: find.text('始终免确认')), findsOneWidget);
       expect(find.byType(Checkbox), findsNothing);
-      // The danger colour, with its own text colour.
       final style = tester.widget<FilledButton>(_confirm).style!;
       final colors = DshColors.of(tester.element(_sheet));
       expect(style.backgroundColor!.resolve({}), colors.danger);
       expect(style.foregroundColor!.resolve({}), colors.onDanger);
-      // Locked: no handle, the × closes.
       expect(find.byType(SheetDragHandle), findsNothing);
       await tester.tap(_close);
       await tester.pumpAndSettle();
       expect(bench.results, [false]);
 
       await bench.open();
-      // System back.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(bench.results, [false, false]);
@@ -176,7 +164,6 @@ void main() {
       expect(find.text('本对话都允许？'), findsOneWidget);
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
       expect(find.text('不再提示'), findsOneWidget);
-      // The primary colour: a bounded risk.
       expect(tester.widget<FilledButton>(_confirm).style!.backgroundColor, isNull);
       await tester.tap(_confirm);
       await tester.pumpAndSettle();
@@ -199,7 +186,6 @@ void main() {
       expect(store.ids, isEmpty);
 
       await bench.open();
-      // The whole line toggles, not just the box.
       await tester.tap(find.text('不再提示'));
       await tester.pump();
       expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
@@ -254,7 +240,6 @@ void main() {
       );
       await bench.open();
       expect(find.byType(AskAiLink), findsNothing);
-      // The notice itself still guards the switch.
       expect(_confirm, findsOneWidget);
     });
 
@@ -274,7 +259,6 @@ void main() {
       expect(RiskNotices.autoReview.ask, isNull);
       expect(RiskNotices.petOverlay.ask, isNull);
       expect(RiskNotices.rootChannel.ask, isNull);
-      // High where a whole class of checks goes; medium where it is bounded.
       expect(
         {
           for (final n in [...notices, RiskNotices.autoReview, RiskNotices.petOverlay, RiskNotices.rootChannel])
@@ -289,7 +273,6 @@ void main() {
           'chat.allow-for-chat': RiskLevel.medium,
           'permission.auto-review': RiskLevel.medium,
           'pets.overlay-permission': RiskLevel.medium,
-          // Only the root manager's own prompt comes next: said once.
           'phone.root': RiskLevel.medium,
         },
       );
@@ -313,12 +296,10 @@ void main() {
 
             final sheet = tester.getRect(_sheet);
             final key = tester.getRect(_confirm);
-            // The main key: 20 from both sides, at least 48 tall.
             expect(key.left - sheet.left, moreOrLessEquals(kSheetGutter, epsilon: .01));
             expect(sheet.right - key.right, moreOrLessEquals(kSheetGutter, epsilon: .01));
             expect(key.height, greaterThanOrEqualTo(RiskNoticeSheet.buttonHeight));
 
-            // Nothing in the sheet is cut short or spills.
             for (final paragraph in tester.renderObjectList<RenderParagraph>(
               find.descendant(of: _sheet, matching: find.byType(RichText)),
             )) {
@@ -328,7 +309,6 @@ void main() {
               expect(box.right, lessThanOrEqualTo(sheet.right + .01), reason: paragraph.text.toPlainText());
             }
 
-            // The title's first line and the × share a centre line.
             final title = tester.renderObject<RenderParagraph>(
               find.descendant(of: find.byType(SheetHeader), matching: find.byType(RichText)).first,
             );
@@ -338,7 +318,6 @@ void main() {
             expect(titleTop + firstLine / 2, moreOrLessEquals(closeCircle.center.dy, epsilon: 1));
             expect(sheet.right - closeCircle.right, moreOrLessEquals(kSheetGutter, epsilon: .01));
 
-            // 问 AI: centred, the same room before the sparkle as after the words.
             final link = tester.getRect(find.byType(AskAiLink));
             expect(link.center.dx, moreOrLessEquals(sheet.center.dx, epsilon: .5));
             final sparkle = tester.getRect(
@@ -348,7 +327,6 @@ void main() {
               find.descendant(of: find.byType(AskAiLink), matching: find.byType(RichText)).last,
             );
             expect(sparkle.center.dy, moreOrLessEquals(words.center.dy, epsilon: 1));
-            // The sparkle grows with the words, and its own air with it.
             expect(sparkle.height, moreOrLessEquals(AskAiLink.iconSize * scale, epsilon: .01));
             final before = sparkle.left + AskAiLink.leadingAir * scale - link.left;
             final after = link.right - words.right;
@@ -356,7 +334,6 @@ void main() {
             expect(link.top - key.bottom, greaterThanOrEqualTo(4));
 
             if (medium) {
-              // The checkbox's square sits on the main key's left edge.
               final box = tester.getRect(find.byType(Checkbox));
               expect(box.center.dx - 9, moreOrLessEquals(key.left, epsilon: .5));
               final label = tester.getRect(find.text('不再提示'));

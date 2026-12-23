@@ -1,4 +1,3 @@
-// Diagnostic only: leave owned fds for Environment teardown; never use application files.
 import fs from 'node:fs';
 import { open as openHandle } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -20,7 +19,6 @@ for(let i=0;i<2;i++) {
 const closed=[];
 for(let i=0;i<8;i++) {const path=join(root,`closed-${round}-${i}`);fs.writeFileSync(path,'probe');closed.push(fs.openSync(path,'r'));}
 for(const fd of closed){fs.closeSync(fd);rows.push(`CLOSED raw ${fd} 0 0`);}
-// After this atomic ready publication JS performs no more file opens/closes.
 fs.writeFileSync(join(root,'ready.tmp'),rows.join('\n')+'\n');
 fs.renameSync(join(root,'ready.tmp'),join(root,'ready.txt'));
 globalThis.__fdProbeKeepHandles=handles;

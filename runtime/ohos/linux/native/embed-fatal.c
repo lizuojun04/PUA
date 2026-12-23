@@ -6,7 +6,6 @@ _Thread_local int dsh_temu_fatal_reason;
 static _Noreturn void fail(int reason) {
     dsh_temu_fatal_reason = reason;
     if (dsh_temu_fatal_active) longjmp(dsh_temu_fatal_jump, 1);
-    /* No process-global signal/exit hook. Unsupported legacy entry stays fatal. */
     _Exit(127);
 }
 _Noreturn void __wrap_exit(int status) { (void)status; fail(1); }

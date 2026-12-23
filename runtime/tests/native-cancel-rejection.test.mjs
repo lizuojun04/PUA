@@ -1,6 +1,3 @@
-// Exercise producer cleanup through the real bridge and WebSocket protocol. Each
-// case has its own Node process, without a handler for unhandled rejections. The
-// loader/context and authorization are fixtures; this does not boot a DSH Host.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -101,8 +98,6 @@ async function probe(kind, timing, outcome, directory) {
     send({ t: kind === 'panel' ? 'sub' : 'micro.sub', sub: 'source', pkg, id: kind === 'panel' ? 'panel' : 'caption' });
     const first = await next(m => m.t === (kind === 'panel' ? 'data' : 'micro.data'));
     assert.equal(first.data.text, 'ready');
-    // This is the service's real disposer. For micro, wait for the actual end
-    // sent by its deferred sweep before handing over a late cancel function.
     remove();
     const end = await next(m => m.t === (kind === 'panel' ? 'end' : 'micro.end'));
     assert.equal(end.reason, 'not-found');
@@ -110,13 +105,10 @@ async function probe(kind, timing, outcome, directory) {
     await entered.promise;
     assert.equal(calls, 1);
     if (outcome !== 'sync-throw') assert.equal(complete, false);
-    // Cleanup is allowed to finish asynchronously; retirement must not await it.
     send({ t: 'ping', at: 1 });
     await next(m => m.t === 'pong' && m.at === 1);
     finish.resolve();
     await finished.promise;
-    // Real HTTP/WS round trips run after the source cleanup has settled. They
-    // also let Node apply its ordinary unhandled-rejection policy in a red run.
     const response = await fetch(`http://127.0.0.1:${port}/pua/v1/contributions?v=1`);
     assert.equal(response.status, 200);
     assert.ok((await response.json()).plugins.some(p => p.pkg === pkg));

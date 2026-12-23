@@ -28,7 +28,6 @@ it.each(['complete', 'truncated'])('checks an actual curl %s Range response', as
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
       !/proxy/i.test(key) && !/^BASH_FUNC_/.test(key) && !['BASH_ENV', 'ENV'].includes(key)));
-    // Execute the real post-publication block without publishing. Only retry waits are skipped.
     const command = `set -euo pipefail\n${die}\nsleep() { :; }\n` +
       'GITHUB=1 LATEST=1 DRY=0\nGITHUB_DOWNLOAD_BASE="$1"\nTAG=v0.0.0\nARM64=fixture.apk\n' +
       'declare -A SIZE=([fixture.apk]=3)\n' + probe;

@@ -1,5 +1,3 @@
-/* Actual RISC-V CPU state and virt_machine_run select boundary.
- * Clock/select/net hooks are explicit test boundaries, not device timing. */
 #define main original_clock_regression_main
 #include "clock-cpu.c"
 #undef main
@@ -80,7 +78,7 @@ static unsigned boundary_tests(void)
             const struct Boundary *c = &boundaries[i];
             RISCVMachine *m = machine(xlen);
             m->timecmp = c->compare;
-            const uint32_t wfi[] = {0x10500073}; /* Real masked WFI; no pending interrupt may wake it. */
+            const uint32_t wfi[] = {0x10500073};
             if (c->waiting) assert(execute(m, wfi, 1));
             if (c->pending) riscv_cpu_set_mip(m->cpu_state, MIP_MTIP);
             set_ticks(&c->now, 1);
@@ -88,7 +86,6 @@ static unsigned boundary_tests(void)
             if (c->network) { net.select_fill = network_fill; net.select_poll = network_poll; m->common.net = &net; }
             net_budget = c->budget; net_advance = c->advance; net_incoming = -1; net_polls = 0;
             selected = 0; selected_fds = 0; expected_fds = c->network ? 18 : 0;
-            /* Keep all real CPU methods/state; isolate the following instruction batch. */
             RISCVCPUCommonState *cpu = (RISCVCPUCommonState *)m->cpu_state;
             const RISCVCPUClass *original = cpu->class_ptr;
             RISCVCPUClass observed = *original;

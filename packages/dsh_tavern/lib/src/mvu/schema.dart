@@ -1,6 +1,3 @@
-// Ported from MagicalAstrogy/MagVarUpdate:
-// src/function/schema.ts and applyTemplate in src/function/update_variables.ts
-// Commit d03b7dc8a6ebf9bd611c7e2dc91f3b35462deebc.
 // Copyright (c) 2025 MagicalAstrogy & StageDog. MIT; see THIRD_PARTY_NOTICES.md.
 
 part of 'mvu.dart';
@@ -41,8 +38,6 @@ MvuJson _mvuSchemaNode(Object? value, Object? previous, bool parentRecursiveExte
     if (markerIndex != -1) {
       extensible = true;
     }
-    // The first metadata object and marker are controls. Only the first
-    // remaining element supplies the schema for the entire array.
     var first = 0;
     while (first == metaIndex || first == markerIndex) {
       first++;

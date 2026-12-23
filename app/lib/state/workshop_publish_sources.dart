@@ -16,14 +16,11 @@ import 'workshop_dependencies.dart';
 import 'workshop_preferences.dart';
 import 'workshop_publication.dart';
 
-/// Recommended starter tags per Workshop kind (augmented by pack features for themes).
 const workshopRecommendedTagsByKind = <String, List<String>>{
   'pet': ['像素', '萌宠', '动漫', '游戏', '原创', '桌面'],
   'theme': ['极简', '毛玻璃', '复古', '纸墨', '浅色', '深色'],
 };
 
-/// Infers a recommended controlled category and tag suggestions from a parsed
-/// [ThemePack]'s surfaces, typography, palette, and text metadata.
 ({String category, List<String> tags}) inferThemeTaxonomy(ThemePack pack) {
   final text = [
     pack.name,
@@ -118,9 +115,6 @@ class WorkshopPublishSource {
   final WorkshopPreviewInput? preview;
   String? get previewSource => preview?.source;
 
-  /// A picked file, unpacked on its own ([workshopFileStagerProvider]): the
-  /// pet is packed from [library], or the theme
-  /// from [themeLibrary], instead of the person's own.
   final PetLibrary? library;
   final ThemeLibrary? themeLibrary;
   bool get fromFile => library != null || themeLibrary != null;
@@ -245,8 +239,6 @@ final workshopPublishSourcesProvider = NotifierProvider.autoDispose<WorkshopPubl
   WorkshopPublishSourcesController.new,
 );
 
-/// The cleanup callback owns only the private directory created for this draft.
-/// A persisted pending request retains it across page/account/app replacement.
 class WorkshopPreparedDraft {
   WorkshopPreparedDraft({required this.upload, required this.directoryName, required this.cleanup});
   final WorkshopPreparedUpload upload;
@@ -259,8 +251,6 @@ class WorkshopPreparedDraft {
     final inProgress = _disposal;
     if (inProgress != null) return inProgress;
     if (_disposed || retained) return Future<void>.value();
-    // Assign before a caller-supplied cleanup can synchronously fail. Its
-    // finally must clear the assigned Future so a later retry can run.
     return _disposal = Future<void>.microtask(_clean);
   }
   Future<void> _clean() async {
@@ -273,8 +263,6 @@ class WorkshopPreparedDraft {
   }
 }
 
-/// Unpacks a picked ZIP through the normal pet or theme importer
-/// in an isolated directory, without changing any installed content.
 typedef WorkshopFileStager = Future<WorkshopPublishSource> Function(File zip);
 
 final workshopFileStagerProvider = Provider<WorkshopFileStager>((ref) {
@@ -293,7 +281,7 @@ final workshopFileStagerProvider = Provider<WorkshopFileStager>((ref) {
       return WorkshopPublishSource(kind: 'pet', localId: installed.id, name: pack.name,
         author: pack.author, license: pack.license, source: pack.source, library: library);
     } on Object {
-      try { await root.delete(recursive: true); } on Object { /* The temporary folder goes with the cache. */ }
+      try { await root.delete(recursive: true); } on Object catch (_) {}
       rethrow;
     }
   };
@@ -318,8 +306,6 @@ typedef WorkshopRestoreDraft = Future<WorkshopPreparedDraft> Function(WorkshopPe
 
 final workshopPrepareDraftProvider = Provider<WorkshopPrepareDraft>((ref) {
   final repository = ref.watch(workshopRepositoryProvider.future);
-  // The page can keep the prepare function before invoking it. Observe an
-  // early factory failure now; invoking the function still reports that error.
   unawaited(repository.then<void>((_) {}, onError: (Object error, StackTrace stack) {}));
   final pets = ref.watch(petLibraryProvider);
   final themes = ref.watch(themeLibraryProvider);
@@ -360,7 +346,7 @@ final workshopPrepareDraftProvider = Provider<WorkshopPrepareDraft>((ref) {
     } on Object catch (error) {
       final failed = owned;
       if (failed != null) {
-        try { if (await failed.exists()) await failed.delete(recursive: true); } on Object { /* Keep the preparation error. */ }
+        try { if (await failed.exists()) await failed.delete(recursive: true); } on Object catch (_) {}
       }
       throw workshopLocalError(error);
     }
@@ -370,7 +356,6 @@ final workshopPrepareDraftProvider = Provider<WorkshopPrepareDraft>((ref) {
 final workshopRestoreDraftProvider = Provider<WorkshopRestoreDraft>((ref) {
   final directory = ref.watch(workshopDirectoryProvider);
   return (pending) async {
-    // Revalidate before deriving a private path; no absolute path is persisted.
     final checked = WorkshopPendingSubmission.fromJson(pending.toJson());
     final root = await directory();
     final draft = Directory('${root.path}/exports/${checked.directoryName}');

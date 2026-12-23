@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
 import android.view.accessibility.AccessibilityWindowInfo
 
-/** Source metadata is usable only with an event-stable capture and the actual screenshot API scope. */
 internal object ImageReadSources {
     fun knownPackages(cap: Capture, shot: Shot, ownPackage: String): Set<String>? {
         if (shot.bytes == null && shot.observation == null) return emptySet()

@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// End-to-end check against a running dshgo-share (local `wrangler dev` or the
-// live domain):
-//
-//   upload a sample ciphertext → fetch it → decrypt with WebCrypto (here and
-//   with site/share/viewer.js) → /c/<id> serves the viewer → /share/ is up →
-//   / is the home page → delete with the token → the blob is 404.
-//   Two fresh fish → hosted cards → opaque visit frames → signed reads/ACK → hidden cards.
-//
 //   node scripts/e2e.mjs https://go.chimneys.ai
 //   node scripts/e2e.mjs http://127.0.0.1:8787 --admin-key-file <file>   (also checks admin delete)
 
@@ -22,7 +14,6 @@ const repo = resolve(here, '../../..');
 
 const b64url = (bytes) => Buffer.from(bytes).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-/** A conversation file: the app-written fixture when present, else a tiny one. */
 export function sampleFile() {
   const fixture = join(repo, 'app/test/replay/fixtures/timeline.json');
   if (existsSync(fixture)) return JSON.parse(readFileSync(fixture, 'utf8')).file;
@@ -62,13 +53,11 @@ export async function runSocial(base, { log = console.log } = {}) {
     const payload = { schema: 'dsh.fish.card.v2', fishId: id, signingKey,
       publicKey: generateKeyPairSync('x25519').publicKey.export({ format: 'jwk' }).x,
       fishName, ownerAlias: '', publicPersona: '远游', greetingLine: '你好', tags: [], whaleIsland: null, updatedAtMs: Date.now() };
-    // This fixture has only scalar fields, an empty tags array, and a null island.
     const canonical = JSON.stringify(Object.fromEntries(Object.keys(payload).sort().map(key => [key, payload[key]])));
     const card = { ...payload, signature: sign(null, Buffer.from(canonical), privateKey).toString('base64url') };
     const url = (action) => `${base}/api/fish/v1/${id}/${action}`;
     let lastTime = 0;
     const request = (method, action, body) => {
-      // Two identical GETs in one millisecond must still have distinct signatures.
       const time = lastTime = Math.max(Date.now(), lastTime + 1);
       const message = `dsh.fish.req.v1\n${method}\n${new URL(url(action)).pathname}\n${time}\n${sha256(body ?? '')}`;
       return fetch(url(action), { method, body, headers: {
@@ -81,8 +70,6 @@ export async function runSocial(base, { log = console.log } = {}) {
   const fish = [identity('小汐'), identity('泡泡')];
   const inbox = async (target) => (await checked(target.request('GET', 'mail'), 200, 'read mail')).json();
   const exchange = async (target, label) => {
-    // Test opaque transport at the frame ceiling. Noise interoperability is
-    // exercised separately by fish-mail-e2e.dart; no plaintext is sent here.
     const bytes = randomBytes(8192);
     await checked(fetch(target.url('mail'), { method: 'POST', body: bytes }), 204, label);
     const { frames } = await inbox(target);

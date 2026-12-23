@@ -1,5 +1,3 @@
-// Owner-only integration fixture. Real boot, Factory, Session/JSONL, Domain,
-// sandbox filesystem and Remote approval. The owner Peer and inputs are test data.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { cp, link, mkdir, readFile, realpath, stat, statfs, symlink, writeFile } from 'node:fs/promises';
@@ -35,8 +33,6 @@ export async function ownerPrerequisites() {
   const pins = JSON.parse(await readFile(new URL('./companion-receipts-engine-pins.json', import.meta.url), 'utf8'));
   assert.equal(pins.engine, engine, 'known owner fixture engine');
   const lock = JSON.parse(await readFile(join(runtime, `locks/dsh-${engine}/package-lock.json`), 'utf8'));
-  // This fixture checks its explicit complete-module entries, not the old
-  // targetSets list or an unverified prefix-provided manifest.
   for (const name of packages) {
     const relative = `node_modules/@deepseek-ai/${name}/lib/index.js`;
     const folder = join(prefix, 'node_modules/@deepseek-ai', name);

@@ -160,9 +160,6 @@ test('refuses symlinked store and metadata paths without writing their targets',
   assert.deepEqual(manifest(outside).dependencies, {});
 });
 
-// The production source is copied verbatim except for its node:fs import
-// specifier. Faults are explicit, scoped to a fresh private profile, and do not
-// simulate actual disk quota, power loss, or HarmonyOS filesystem guarantees.
 async function faultStore(t) {
   const dir = mkdtempSync(join(tmpdir(), 'ohos-store-fault-module-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

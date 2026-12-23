@@ -1,4 +1,3 @@
-// Public provider calls with names that the actual filesystem accepts.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -25,7 +24,6 @@ for (const [label, name] of [
       });
       await ctx.plugin(LocalFileSystem, { cwd: directory });
       const targetPath = join(directory, name);
-      // Establish that the requested leaf itself is valid on this filesystem.
       await writeFile(targetPath, 'before\n');
       const target = await ctx.fs.resolve(name);
       if (operation === 'create') {

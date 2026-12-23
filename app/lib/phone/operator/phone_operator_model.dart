@@ -8,8 +8,6 @@ import 'package:http/http.dart' as http;
 import 'phone_operator_loop.dart';
 import 'phone_operator_receipts.dart';
 
-/// A request-local view of a model already configured by the person. Never
-/// persist this object or include its headers in an error or task transcript.
 final class PhoneOperatorModel {
   const PhoneOperatorModel({
     required this.endpoint,
@@ -32,7 +30,6 @@ final class PhoneOperatorModel {
   final String model;
   final String apiKey;
   final Map<String, String> headers;
-  // Wire settings for the lowest level this configured model offers.
   final Map<String, Object?> thinkingOptions;
   final String maxTokensField;
   final int maxOutputTokens;
@@ -114,7 +111,6 @@ final class PhoneOperatorModelError implements Exception {
   String toString() => 'PhoneOperatorModelError($code${status == null ? '' : ', $status'})';
 }
 
-/// One operator invocation runs requests in sequence against one configured model.
 final class PhoneOperatorModelConnection {
   PhoneOperatorModelConnection([this._createClient]);
   final http.Client Function()? _createClient;
@@ -128,7 +124,6 @@ final class PhoneOperatorModelConnection {
     try {
       client.close();
     } catch (_) {
-      // A transport cleanup error must not replace the request result or its receipt.
     }
   }
 
@@ -140,9 +135,6 @@ final class PhoneOperatorModelConnection {
 
 final _requestClock = Stopwatch()..start();
 
-/// Emits only text deltas. A clean end means the provider explicitly completed
-/// this response; EOF, refusal, tool calls and output truncation are errors.
-/// The caller may already have executed an earlier line when one occurs.
 Stream<String> streamPhoneOperatorModel({
   required PhoneOperatorModel model,
   required String rules,
@@ -182,11 +174,9 @@ Stream<String> streamPhoneOperatorModel({
   Duration? startedAt;
   Duration? abortedAt;
   final removeCancel = cancellation.onCancel(() {
-    // A terminal provider event can precede asynchronous response-body cleanup.
     if (startedAt != null && !wire.complete) abortedAt = readTime();
     transport._discard(client);
   });
-  // Cancelling a subscription at a yielded delta can exit directly through finally.
   var outcome = PhoneOperatorRequestOutcome.cancelled;
   try {
     if (cancellation.isCancelled) return;
@@ -195,13 +185,10 @@ Stream<String> streamPhoneOperatorModel({
     try {
       if (!cancellation.isCancelled) onSend?.call();
     } catch (_) {
-      // The request has already started; a local notification must not alter its receipt.
     }
     final response = await pending.timeout(const Duration(seconds: 30));
     if (cancellation.isCancelled) return;
     if (response.statusCode != 200) {
-      // Upstream bodies can contain credentials or request content. The status
-      // is enough to hand back without copying those bodies into the dialogue.
       throw PhoneOperatorModelError('http_error', response.statusCode);
     }
     await for (final data in _eventData(response.stream.timeout(idleTimeout))) {
@@ -236,8 +223,6 @@ Stream<String> streamPhoneOperatorModel({
         cachedInputTokens: wire.cachedInputTokens,
         cachedInputSource: wire.cachedInputSource,
       );
-      // The observer is invoked immediately. A slow or failed sink cannot replace
-      // the transport outcome or delay delivery of the next model command.
       Future<void>.sync(() => onReceipt(receipt)).ignore();
     }
   }
@@ -257,9 +242,6 @@ Stream<String> _eventData(Stream<List<int>> bytes) async* {
   if (data.isNotEmpty) throw const PhoneOperatorModelError('incomplete');
 }
 
-// Bound the physical bytes before LineSplitter can buffer an unfinished line.
-// Count all fields and delimiters, including an event made of empty data rows.
-// This is a local resource cap, not a claimed provider limit.
 Stream<List<int>> _boundedEvents(Stream<List<int>> source) async* {
   const limit = 256 * 1024;
   var size = 0;
@@ -275,13 +257,11 @@ Stream<List<int>> _boundedEvents(Stream<List<int>> source) async* {
     for (var i = 0; i < chunk.length; i++) {
       final byte = chunk[i];
       if (crAtLimit) {
-        // Only at the exact cap must a final CR wait to distinguish CR from CRLF.
         if (byte == 10) throw const PhoneOperatorModelError('invalid_response');
         yield const [13];
         crAtLimit = false;
       }
       if (afterCr && byte == 10) {
-        // A completed blank line owns its optional LF; never charge it to the next event.
         if (size != 0) countByte();
         afterCr = false;
         continue;
@@ -289,7 +269,6 @@ Stream<List<int>> _boundedEvents(Stream<List<int>> source) async* {
       countByte();
       if (byte == 10 || byte == 13) {
         if (!lineHasContent) {
-          // Let the consumer process this event before inspecting a later one in the same HTTP chunk.
           crAtLimit = byte == 13 && size == limit;
           final end = crAtLimit ? i : i + 1;
           if (end > start) yield start == 0 && end == chunk.length ? chunk : chunk.sublist(start, end);
@@ -326,7 +305,6 @@ final class _PhoneOperatorWire {
     final chat = protocol == ProviderApi.openaiCompletions;
     inputTokens = count(value[chat ? 'prompt_tokens' : 'input_tokens']) ?? inputTokens;
     outputTokens = count(value[chat ? 'completion_tokens' : 'output_tokens']) ?? outputTokens;
-    // Stream snapshots can contain only some fields; successive snapshots are not deltas to sum.
     final detailsKey = chat ? 'prompt_tokens_details' : 'input_tokens_details';
     final details = value[detailsKey];
     final detailedCount = details is Map ? count(details['cached_tokens']) : null;
@@ -406,7 +384,7 @@ final class _PhoneOperatorWire {
     _usage(value['usage']);
     final choices = value['choices'];
     if (choices is! List) throw const PhoneOperatorModelError('invalid_response');
-    if (choices.isEmpty) return null; // An optional usage-only trailer.
+    if (choices.isEmpty) return null;
     if (choices.length != 1 || choices.first is! Map) throw const PhoneOperatorModelError('invalid_response');
     final choice = choices.first as Map;
     final index = choice['index'];
@@ -421,7 +399,6 @@ final class _PhoneOperatorWire {
     if (delta['refusal'] case final String refusal when refusal.isNotEmpty) {
       throw const PhoneOperatorModelError('refused');
     }
-    // The last choice can contain both a final text delta and its finish reason.
     final content = delta['content'];
     final text = content == null ? null : _text(content);
     final reason = choice['finish_reason'];

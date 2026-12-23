@@ -1,5 +1,3 @@
-// Test-only platform/DSO setup and transparent provider-call observations.
-// This module adds no product entry point, grants, fallback path or fault mode.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,8 +10,6 @@ process.env.DSH_GO_OHOS_SIM_ADDONS = JSON.stringify([
 ].map(name => join(config.nativeDirectory, name)));
 await import(pathToFileURL(join(config.source, 'runtime/ohos/sim/preload.mjs')));
 
-// Preserve the actual method, receiver, arguments and return value, including
-// the production async iterator. No method body or returned bytes are replaced.
 export function observeProviderReads(LocalFileSystem) {
   const calls = [], originals = new Map(), wrappers = new Map();
   for (const name of ['readText', 'streamText']) {

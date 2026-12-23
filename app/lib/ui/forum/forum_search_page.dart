@@ -1,6 +1,3 @@
-// Search the forum (titles and posts; Chinese is segmented on the server when
-// the forum's default locale is zh_CN).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -139,7 +136,6 @@ class _ForumSearchPageState extends ConsumerState<ForumSearchPage> {
   }
 }
 
-/// A hit: the topic's title, the matching words, where and when.
 class ForumSearchRow extends StatelessWidget {
   const ForumSearchRow({super.key, required this.hit, this.category, this.onTap});
 

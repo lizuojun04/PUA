@@ -69,7 +69,7 @@ void main() {
     expect(notice.actions.first.style, 'primary');
     expect(notice.data, {'kind': 'example'});
     expect((await client.getAccountNotificationContent('notice-1', client: _metadata))!.title, 'New language');
-    expect(host.rpcCalls, hasLength(2)); // Reading never reports an interaction.
+    expect(host.rpcCalls, hasLength(2));
   });
 
   test('reports only explicit events and preserves Host true/false', () async {
@@ -98,7 +98,7 @@ void main() {
 
   test('signed-out responses and absent old Host endpoints remain null', () async {
     final client = await connect();
-    expect(await client.getAccountNotifications(client: _metadata), isNull); // HTTP 404.
+    expect(await client.getAccountNotifications(client: _metadata), isNull);
     host.handlers['account/getNotifications'] = (_) => {'ok': true, 'value': null};
     expect(await client.getAccountNotifications(client: _metadata), isNull);
     host.handlers['account/getNotificationContent'] = (_) => _absent('account/getNotificationContent');

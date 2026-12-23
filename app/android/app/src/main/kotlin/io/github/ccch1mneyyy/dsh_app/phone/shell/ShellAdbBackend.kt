@@ -12,7 +12,6 @@ import java.security.PrivateKey
 import java.security.cert.Certificate
 import java.util.concurrent.TimeUnit
 
-/** Discovery supplies only ports: all pairing and connect sockets target 127.0.0.1. */
 internal class ShellAdbBackend(private val context: Context, private val onChanged: () -> Unit) {
     private val keys = AdbKeyStore(context)
     private val paired = File(context.filesDir, "phone-adb/paired")
@@ -47,7 +46,6 @@ internal class ShellAdbBackend(private val context: Context, private val onChang
             runCatching { pairMdns?.stop() }; pairMdns = null
             runCatching { connectMdns?.stop() }; connectMdns = null
             pairPort = null; connectPort = null
-            // Wireless debugging can rotate the connect port while the pairing stays valid.
             val serviceType = if (pairing) AdbMdns.SERVICE_TYPE_TLS_PAIRING else AdbMdns.SERVICE_TYPE_TLS_CONNECT
             val mdns = AdbMdns(context, serviceType) { address, port ->
                 publish(ticket, pairing, address, port)
@@ -57,7 +55,6 @@ internal class ShellAdbBackend(private val context: Context, private val onChang
     }
 
     private fun publish(ticket: Long, pairing: Boolean, address: InetAddress?, port: Int) {
-        // Ignore neighboring devices, including a remote mDNS record with an otherwise valid port.
         if (address == null || !(address.isLoopbackAddress || runCatching { NetworkInterface.getByInetAddress(address) != null }.getOrDefault(false))) return
         synchronized(guard) {
             if (ticket != discoveryGeneration) return

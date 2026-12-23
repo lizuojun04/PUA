@@ -9,8 +9,6 @@ const client = readFileSync(new URL('../bridge/pua-bridge/lib/client.js', import
 const root = new URL('../../', import.meta.url);
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-// The renderer elects the lowest-priority live entry of each id/key; raw
-// entries remain its inspection surface. Notifications are microtask-batched.
 function bridgePage({ beforeApply = () => {} } = {}) {
   const records = new Map();
   const subscriptions = new Map();
@@ -229,8 +227,6 @@ test('settings tab click without selected state and missing plugin detail degrad
   }
 });
 
-// The actual island script selects among already drawn business views. The
-// harness models the DOM and clock; this does not execute a Cordis plugin.
 test('Cordis page selects the outlet under its exact business key', () => {
   const out = island({
     target: 'cordis', package: 'dyn/weather-1', cell: 'weather-1.pkg-1',
@@ -264,6 +260,5 @@ test('Cordis page preserves first visible outlet selection without business anch
     ],
   });
   assert.ok(out.messages.some((m) => m.t === 'ready'), JSON.stringify(out));
-  // Preserve the old algorithm; an unanchored DOM does not prove ownership.
   assert.equal(out.island, 'notify-2.pkg-2');
 });

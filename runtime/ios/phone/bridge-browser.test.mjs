@@ -48,7 +48,6 @@ test('a task can claim successive runner observations in the background', async 
     assert.equal(claimed.action.kind, 'runner-call');
     assert.equal(claimed.action.method, 'screen');
     assert.equal(claimed.owner.sessionId, execution.agent.session.id);
-    // Claiming still cannot grant permission or report a successful action.
     assert.equal((await post('/result', {
       id: claimed.id, text: 'screen', isError: false,
     })).status, 409);

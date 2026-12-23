@@ -1,6 +1,3 @@
-// Pieces shared by the 模型渠道 pages: how a provider's state reads, its
-// glyph, and the form's field anatomy.
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -11,7 +8,6 @@ import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Dot colour + one word for a provider's state.
 class ProviderHealthView {
   const ProviderHealthView(this.tone, this.label);
 
@@ -26,8 +22,6 @@ class ProviderHealthView {
   final String label;
 }
 
-/// The list row's second line: what it is when it works, what is wrong when
-/// it does not.
 String providerSummary(CustomProvider provider, ProviderHealth health) {
   if (health != ProviderHealth.ready) return ProviderHealthView.of(health).label;
   final count = provider.models.length;
@@ -37,8 +31,6 @@ String providerSummary(CustomProvider provider, ProviderHealth health) {
   ].join(' · ');
 }
 
-/// A model row's second line: its id when it has a name, then what it can do
-/// (「上下文 256K · 识图 · 思考」). Empty when there is nothing to say.
 String modelSummary(BuildContext context, ProviderModelSpec model, {ModelDefaults defaults = const ModelDefaults()}) {
   final l10n = context.l10n;
   return [
@@ -49,16 +41,12 @@ String modelSummary(BuildContext context, ProviderModelSpec model, {ModelDefault
   ].join(' · ');
 }
 
-/// Round monogram tile: the first letter of a name on a neutral disc. The
-/// one leading graphic of every channel row (32) and detail page (56): no
-/// brand colours, no logos.
 class Monogram extends StatelessWidget {
   const Monogram(this.name, {super.key, this.size = 32, this.letter});
 
   final String name;
   final double size;
 
-  /// Overrides the first letter (「G」 for ChatGPT).
   final String? letter;
 
   static String letterOf(String name) {
@@ -96,8 +84,6 @@ class Monogram extends StatelessWidget {
   }
 }
 
-/// Status dot at the end of a list row, sized like the rows' other glyphs'
-/// visual weight.
 class ProviderDot extends StatelessWidget {
   const ProviderDot(this.tone, {super.key});
 
@@ -107,10 +93,7 @@ class ProviderDot extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedStatusDot(tone: tone, size: 8);
 }
 
-// ── Form anatomy ─────────────────────────────────────────────────────────────
 
-/// 20 round tick of a multiple choice: a thin ring, or the primary disc with
-/// a white check.
 class SelectionTick extends StatelessWidget {
   const SelectionTick({super.key, required this.checked, this.dimmed = false});
 
@@ -145,8 +128,6 @@ class SelectionTick extends StatelessWidget {
   }
 }
 
-/// Fields inside a card: 16 on the sides, 12 above the first label, each field
-/// keeps 16 below itself.
 class FormFieldGroup extends StatelessWidget {
   const FormFieldGroup({super.key, required this.children});
 
@@ -159,11 +140,6 @@ class FormFieldGroup extends StatelessWidget {
   );
 }
 
-/// Label row (at least 28 tall, optional trailing action ending flush with the
-/// field), the field, and one line under it on the label's edge: [error] when
-/// set, else [helper]. Callers keep the field's red outline with
-/// `InputDecoration(error: SizedBox.shrink())` and leave the text to this line.
-/// [below] (quick picks for the field) sits 10 under all of that.
 class FormFieldBlock extends StatelessWidget {
   const FormFieldBlock({
     super.key,
@@ -225,9 +201,6 @@ class FormFieldBlock extends StatelessWidget {
   }
 }
 
-/// A field's label row, the one label style of a form: at least 28 tall, the
-/// label 4 in from the field's edge ([indent]), an optional trailing control
-/// ending flush with the field. The field follows [gap] below.
 class FormFieldLabel extends StatelessWidget {
   const FormFieldLabel(this.label, {super.key, this.trailing});
 
@@ -254,8 +227,6 @@ class FormFieldLabel extends StatelessWidget {
   );
 }
 
-/// A compact text action in a field's label row; its label ends flush with
-/// the field's edge.
 class FormSmallButton extends StatelessWidget {
   const FormSmallButton({super.key, required this.label, required this.onPressed});
 
@@ -276,14 +247,11 @@ class FormSmallButton extends StatelessWidget {
   );
 }
 
-/// The form page's bottom bar: the primary action stays above the page (and
-/// above the keyboard) over a soft fade of the page background.
 class FormBottomBar extends StatelessWidget {
   const FormBottomBar({super.key, required this.child});
 
   final Widget child;
 
-  /// Room to leave at the end of the page so nothing hides under the bar.
   static const height = 88.0;
 
   @override

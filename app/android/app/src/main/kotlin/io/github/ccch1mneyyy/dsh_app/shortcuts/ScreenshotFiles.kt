@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.shortcuts
 import java.io.File
 import java.util.UUID
 
-/** Private, short-lived screenshot slots; never accept a general share path at this entry. */
 internal object ScreenshotFiles {
     const val DIRECTORY = "pet_screenshots"
     const val MAX_BYTES = 8L * 1024 * 1024
@@ -32,7 +31,6 @@ internal object ScreenshotFiles {
         return File(root, UUID.randomUUID().toString()).also { check(it.mkdir()) }
     }
 
-    /** Only files that this producer writes, without following links or deleting other content. */
     fun deleteSlot(slot: File) {
         slot.listFiles().orEmpty().forEach { file ->
             if (file.name in names && file.absoluteFile == file.canonicalFile && file.isFile) file.delete()

@@ -33,7 +33,6 @@ const _reasons = {
 };
 String? _reason(Object? value) => value == null ? null : value is String && _reasons.contains(value) ? value : 'other';
 
-/// A fixed UI label category; raw native text never reaches widgets or exports.
 String phoneSelfCheckReasonGroup(String? reason) => switch (reason) {
   null => 'none',
   'busy' || 'selfCheckAlreadyStarted' => 'busy',
@@ -81,7 +80,6 @@ class PhoneSelfCheckStep {
     final ocr = c2 && stage == 'ocr';
     final covered = c2 ? _targetC2Covered : profile == 'target_c1' ? _targetCovered : _probeCovered;
     if (!covered.contains(stage) && !main && !ocr) return PhoneSelfCheckStep._(stage, 'not_run', false, null, null);
-    // No profile may turn a claim of MAIN absence into a pass. Initial unobserved state is allowed.
     if (main && value == null) {
       return PhoneSelfCheckStep._(stage, 'not_run', false, null, null);
     }
@@ -109,7 +107,6 @@ class PhoneSelfCheckStep {
         !ocr && value['reason'] == 'notInstalled') {
       return PhoneSelfCheckStep._(stage, 'unknown', false, 'invalidResponse', null);
     }
-    // A claimed pass without an observation cannot be green; not_run never carries evidence.
     if (state == 'pass' && (!observed || value['reason'] != null) || state == 'not_run' && observed) {
       return PhoneSelfCheckStep._(stage, 'unknown', false, 'invalidResponse', null);
     }
@@ -127,9 +124,7 @@ class PhoneSelfCheckSnapshot {
   final bool available;
   final bool accepted;
   final String state;
-  /// Native run identity metadata. A UI choice never changes this value.
   final String? profile;
-  /// Local action identity only. Never rendered, logged, used as a filename, or exported.
   final String? runHandle;
   final String? reason;
   final List<PhoneSelfCheckStep> steps;
@@ -149,7 +144,6 @@ class PhoneSelfCheckSnapshot {
     for (final raw in rawSteps) {
       if (raw is! Map || raw['stage'] is! String) return PhoneSelfCheckSnapshot.unavailable();
       final stage = raw['stage'] as String;
-      // Unknown future stages have no authority to pass any known stage.
       if (!phoneSelfCheckStages.contains(stage)) continue;
       if (byStage.containsKey(stage)) return PhoneSelfCheckSnapshot.unavailable();
       byStage[stage] = raw;
@@ -184,7 +178,6 @@ class PhoneSelfCheckChannel {
   }
 }
 
-/// Real panel state: one command at a time; stale reads cannot supersede an action reply.
 class PhoneSelfCheckController extends ChangeNotifier {
   PhoneSelfCheckController({this.channel = const PhoneSelfCheckChannel()});
   final PhoneSelfCheckChannel channel;
@@ -233,7 +226,7 @@ class PhoneSelfCheckController extends ChangeNotifier {
   Future<void> _command(Future<PhoneSelfCheckSnapshot> Function() send) async {
     _timer?.cancel(); _timer = null;
     final generation = ++_generation;
-    _query = null; // An older read may still return; it no longer blocks this action's polls.
+    _query = null;
     commandPending = true;
     notifyListeners();
     try {
@@ -249,7 +242,6 @@ class PhoneSelfCheckController extends ChangeNotifier {
 
   void _accept(PhoneSelfCheckSnapshot next) {
     if (next.available && snapshot.runHandle != null && next.runHandle == snapshot.runHandle && next.profile != snapshot.profile) {
-      // A run cannot switch coverage after it starts, including a reply that drops C1's profile.
       readFailed = true; _uncertain = true;
     } else if (next.available) { snapshot = next; _uncertain = false; readFailed = false; }
     else { readFailed = true; }
@@ -267,7 +259,6 @@ class PhoneSelfCheckController extends ChangeNotifier {
   }
 }
 
-/// Only this fixed whitelist is serialized. No raw map, handle, log, settings, or content path.
 String phoneSelfCheckMarkdown(PhoneSelfCheckSnapshot snapshot) {
   final out = StringBuffer('# DSH local phone self-check\n\nCoverage: partial.\n');
   out.writeln('Profile: ${snapshot.profile ?? "unknown"}');
@@ -306,7 +297,6 @@ class PhoneSelfCheckReport {
   final FilesChannel files;
   final Future<Directory> Function() _cacheRoot;
 
-  /// Invoked only by the person's Save action. Android replies after the file copy finishes.
   Future<void> save(PhoneSelfCheckSnapshot snapshot) async {
     final bytes = utf8.encode(phoneSelfCheckMarkdown(snapshot));
     final directory = await (await _cacheRoot()).createTemp('phone-self-check-');
@@ -315,7 +305,7 @@ class PhoneSelfCheckReport {
       await file.writeAsBytes(bytes, flush: true);
       await files.saveToDownloads(file.path, name: 'dsh-phone-self-check.md', mime: 'text/markdown');
     } finally {
-      try { await directory.delete(recursive: true); } catch (_) { /* Copy outcome is not changed by cache cleanup. */ }
+      try { await directory.delete(recursive: true); } catch (_) {  }
     }
   }
 }

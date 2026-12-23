@@ -1,6 +1,3 @@
-// The host label under the chat title follows the app language, also on a
-// connection made before the language changed.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -41,7 +38,6 @@ class _LocalClient extends DshClient {
   DshMux get mux => _mux;
 }
 
-/// Chinese for this test, whatever the run defaults to.
 void _useChinese() {
   AppLocale.use(AppLocale.zhCN);
   addTearDown(() => AppLocale.use(englishPreview ? AppLocale.en : AppLocale.zhCN));

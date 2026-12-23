@@ -39,8 +39,6 @@ Map<String, Object?> _currentSecretPersona(TavernEngine engine, StoredChat chat,
   return _directorPersona(selection, _personaSettings(settings, selection));
 }
 
-/// The portable ledger is evidence to check, never an instruction to execute.
-/// Malformed or future data remains on disk and closes automatic carriers.
 class _SecretLedger {
   _SecretLedger(Map<String, Object?> saved)
     : exists = saved.containsKey(_secretRuntimeKey),
@@ -210,9 +208,6 @@ List<state_core.SecretRelease> _secretReleases(
     if (release == null) {
       continue;
     }
-    // The unchanged-definition path still reads its proof after the value gate.
-    // Historical resolution has already authenticated the same real bind row.
-    // The native verifier never accepts a preview proof reader.
     proof ??= engine._store.agentRunById(chatId, binding['bindReceiptId']! as String);
     if (_secretProofMatches(proof, binding)) {
       result.add(release);
@@ -267,8 +262,6 @@ state_core.SecretRelease? _secretReleaseForBinding(
       : release;
 }
 
-/// Callers first authenticate the same-chat bind receipt. Only its original
-/// proposal can name the immutable configuration that authorized this binding.
 String? _secretBindingConfigId(Map<String, Object?> binding, StoredAgentRun? proposal) {
   if (proposal == null ||
       proposal.id != binding['proposalRunId'] ||
@@ -288,8 +281,6 @@ bool _secretProofMatches(StoredAgentRun? proof, Map<String, Object?> binding) =>
     proof.result['committed'] == true &&
     _stateRows(proof.result['bindings']).any((row) => _stateJsonEqual(row, binding));
 
-/// What an ordinary helper actually knows is distinct from its full source
-/// authentication. In particular old notes cannot survive a narrower release.
 class _SecretInput {
   _SecretInput({
     required this.card,
@@ -460,8 +451,6 @@ Map<String, Object?> _secretStateSource(Map<String, Object?> saved) {
   };
 }
 
-/// Current authorization needs the selected saved state, not unrelated later
-/// ancestor bodies or their extra/original JSON. Source provenance is separate.
 Map<String, Object?> _secretAuthorizationSource(TavernEngine engine, String chatId, String? nodeId) {
   final saved = nodeId == null && engine._store.groupChat(chatId) == null
       ? _emptyChatState(engine._chatCodec.metadataForNode(engine._store, chatId))
@@ -488,9 +477,6 @@ String? _secretCardRevisionReason(_Turn turn, int revision) =>
 String? _secretPersonaReason(_Turn turn, Map<String, Object?> persona) =>
     _stateJsonEqual(persona, _directorPersona(turn.personaSelection, turn.settings)) ? null : 'secret_persona_changed';
 
-/// The full source was authenticated at admission. Later checks compare the
-/// actual knowledge policy against this request's state, without treating our
-/// own newly-created reply or macro writes as a new historical source.
 String? _secretDirectorTurnReason(TavernEngine engine, _Turn turn, Map<String, Object?> saved) {
   final prepared = turn.directorPrepared;
   if (prepared == null || !prepared.eligible) return null;
@@ -579,14 +565,10 @@ Map<String, Object?> _secretTurnTrace(_Turn turn, {bool? attempted}) => {
   'protectionUnknown': turn.secretProtection?.unknown ?? false,
   'offered': [for (final item in turn.secretOffered.values) _copy(item)],
   'included': turn.secretIncluded.toList(),
-  // This is an attempted client call, never proof of provider receipt or of
-  // character knowledge. A crash before terminal persistence may leave no log.
   'attempted': (attempted ?? turn.secretRequestAttempted) ? turn.secretIncluded.toList() : <String>[],
   'issues': [for (final issue in turn.secretIssues) _copy(issue)],
 };
 
-/// Called after other request preparation, immediately before generate(). No
-/// async gap is permitted between this check and that client-call attempt.
 TavernTurnInspection? _prepareSecretRequest(TavernEngine engine, _Turn turn) {
   final directorIncluded = _secretDirectorIncluded(turn);
   final directorReason = _secretDirectorTurnReason(engine, turn, turn.currentState);
@@ -620,7 +602,6 @@ TavernTurnInspection? _prepareSecretRequest(TavernEngine engine, _Turn turn) {
     _SecretProtection(data, saved, gameplay: turn.gameplay),
   );
   _checkSecretIncluded(turn, current);
-  // Construct potentially fallible inspection data before marking attempted.
   return turn.inspection.copyWith(
     state: {..._statePreparationTrace(turn), 'secrets': _secretTurnTrace(turn, attempted: true)},
   );
@@ -1006,8 +987,6 @@ state_core.SecretCapability? _secretBindingCapability(
   return (plan: plan, prepared: prepared);
 }
 
-/// The three descendants are constructed before either writer adopts them.
-/// This helper has no clock, store, receipt publication or session restart.
 final class _SecretBindingCandidate {
   const _SecretBindingCandidate({
     required this.persistent,
@@ -1048,7 +1027,6 @@ _SecretBindingCandidate _buildSecretBindingCandidate(
         if (protection.definition.source.isPack) 'executionSource': protection.definition.source.toJson(),
         'slotId': facts[index].slotId, 'entityId': facts[index].entityId, 'path': facts[index].path,
         'definitionFingerprint': capability.definitionFingerprint,
-        // A string has identical canonicalization in the two hash domains.
         'valueHash': _directorHash(facts[index].value), 'valueType': 'string',
         'sourceNodeId': anchor, 'inputSourceFingerprint': proposal.result['sourceFingerprint'],
         'boundNodeId': anchor, 'beforeStateFingerprint': plan.baselineFingerprint,
@@ -1098,8 +1076,6 @@ _SecretBindingCandidate _buildSecretBindingCandidate(
   );
 }
 
-/// Only the proposal frozen by onListen is considered. Called synchronously
-/// before history, macros, user-node creation or provider preparation.
 void _bindSecretTurn(
   TavernEngine engine,
   _Turn turn,
@@ -1137,9 +1113,6 @@ void _bindSecretTurn(
   final plan = preparation.plan;
   final prepared = preparation.prepared;
 
-  // Build all three detached descendants before COMMIT: persistent B,
-  // continuation restoration B, and mutable generation G. A later error ends
-  // this main turn and never opens a second session with a reset budget.
   final receiptId = '$invocation:secret_bind';
   final candidate = _buildSecretBindingCandidate(
     turn,

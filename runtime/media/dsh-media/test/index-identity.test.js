@@ -32,7 +32,6 @@ async function fixture(t, secret, id) {
   const workspace = join(root, 'workspace'), hostStateDir = join(root, 'state');
   await mkdir(workspace);
   if (!legacySession) await ctx.plugin((await load('dsh-session-data-persisted')).PersistedSessionDataService);
-  // The marker goes through the host's public Session construction, not a forged record.
   const session = legacySession ? Session.create(id)
     : Session.fromData(await ctx.sessionData.create(id), { mode: 'create' });
   assert.equal(session.id, id);
@@ -63,7 +62,6 @@ async function fixture(t, secret, id) {
     resolveCredential: async () => secret,
     authorizeWorkspace: async () => ({ cwd: workspace, workspaceRoot: workspace, mode: 'workspace-write' }),
     transport(url, options) {
-      // Only a loopback fixture receives these synthetic bytes; no provider account is used.
       assert.equal(url, 'https://api.openai.com/v1/images/generations');
       return local(origin + '/v1/images/generations', options);
     },

@@ -51,7 +51,7 @@ class PhoneConditionWaitBenchmarkTest {
         val (result, row) = action(0)
         assertEquals(PlanOutcome.DONE, result.outcome)
         assertEquals(WaitedFor.EXPECT, result.steps.single().waitedFor)
-        assertEquals(5L, result.steps.single().waitMs) // The existing capture cost, with no sleep.
+        assertEquals(5L, result.steps.single().waitMs)
         assertEquals(0L, row.waitMs)
     }
 

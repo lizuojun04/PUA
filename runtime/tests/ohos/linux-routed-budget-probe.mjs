@@ -1,6 +1,3 @@
-// One isolated child per case. LinuxControl and its proxy/diagnostics are real.
-// Owner/backend/guest completion are the explicit controlled boundary shape
-// already used by linux-job-diagnostics-control.test.mjs. No guest/SDK claim.
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay, setImmediate as tick } from 'node:timers/promises';
@@ -46,7 +43,6 @@ function fixture({ pending = false, bootMode = 'resume' } = {}) {
     const current = control.status();
     return control.command({ v: 1, instanceId: current.instanceId, attemptId: current.attemptId, action, ...fields });
   };
-  // Avoid reading any host proxy credentials through this unrelated fixture.
   command('setProxy', { proxy: { mode: 'direct' } });
   command('setEnabled', { enabled: true });
   if (!pending) installed.resolve();
@@ -91,14 +87,10 @@ try {
   }
   if (name === 'already-ready-expired-budget' || name === 'preaborted-ready') waitMs = resumeMs = -1;
   if (name === 'preaborted-ready') abort.abort(cancellation);
-  // Change Date.now only in this dedicated test process. Timers and
-  // performance.now remain real; no product clock/global is modified.
   Object.defineProperty(Date, 'now', { ...originalDateNow, value: () => wallNow() + wallOffset });
   if (name.endsWith('-forward')) later(20, () => jump(60000));
   if (name.endsWith('-backward') || name === 'abort-during-wait') later(20, () => jump(-60000));
   if (name === 'abort-during-wait') later(50, () => abort.abort(cancellation));
-  // A finite independent real timer prevents a backward-jump baseline from
-  // hanging. It is a fixture guard, never the asserted product error.
   later(1200, () => { guarded = true; abort.abort(guardReason); });
   const start = performance.now(), wallStart = wallNow();
   try {

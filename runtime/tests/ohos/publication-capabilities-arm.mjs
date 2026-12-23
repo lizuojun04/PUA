@@ -1,5 +1,3 @@
-// Test-only crash window: the real guard has durably recorded trying before
-// this synchronous commit callback blocks. The parent sends actual SIGKILL.
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

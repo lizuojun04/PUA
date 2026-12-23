@@ -17,8 +17,6 @@ enum IOSPhonePairingError: Error {
   }
 }
 
-/// Only the fixed idevice RpPairingFile format, not a USB lockdown pairing file.
-/// No caller may serialize this data into a Flutter result, log, or diagnostic.
 enum IOSPhonePairingRecord {
   static let maximumBytes = 65_536
 
@@ -40,7 +38,6 @@ enum IOSPhonePairingRecord {
       guard let irk = value as? Data, irk.count == 16 else { throw IOSPhonePairingError.invalid }
       canonical["alt_irk"] = irk
     }
-    // Drop unrecognized fields instead of retaining unrelated device/user data.
     return try PropertyListSerialization.data(fromPropertyList: canonical, format: .binary, options: 0)
   }
 }
@@ -96,9 +93,6 @@ final class IOSPhoneDeviceKeychain: IOSPhonePairingKeychain {
   }
 
   func write(_ data: Data) throws {
-    // This exact class is not backed up or synchronized, and requires a device
-    // passcode. Other ThisDeviceOnly classes can be backed up to the same device.
-    // Failure must never silently downgrade to a weaker keychain class.
     let attributes: [String: Any] = [
       kSecValueData as String: data,
       kSecAttrAccessible as String: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
@@ -118,8 +112,6 @@ final class IOSPhoneDeviceKeychain: IOSPhonePairingKeychain {
   }
 }
 
-/// The persistent implementation has no file/export interface. Session data is
-/// process memory only. Changing/revoking a record invalidates live native use.
 @MainActor
 final class IOSPhonePairingStore {
   enum Storage: String { case device, session }
@@ -133,8 +125,6 @@ final class IOSPhonePairingStore {
 
   init(keychain: IOSPhonePairingKeychain) { self.keychain = keychain }
 
-  /// Public status describes availability only; no key, identifier, original
-  /// filename, base64, or credential digest leaves this object through status.
   func status() -> [String: Any] {
     if blocked { return ["present": false, "storage": "none", "code": "ERR_PHONE_PAIRING_REVOKED"] }
     if sessionRecord != nil { return ["present": true, "storage": Storage.session.rawValue, "code": "OK"] }
@@ -156,7 +146,6 @@ final class IOSPhonePairingStore {
     return try IOSPhonePairingRecord.normalized(record)
   }
 
-  /// Invoked only after the native import dialog's explicit storage choice.
   func replace(_ input: Data, storage: Storage) throws {
     let record = try IOSPhonePairingRecord.normalized(input)
     blocked = true
@@ -164,15 +153,12 @@ final class IOSPhonePairingStore {
     let change = generation
     clearSession()
     willChange?()
-    // A synchronous listener can revoke or replace again. The older operation
-    // must not overwrite that newer decision or reopen a revoked record.
     guard generation == change else { throw IOSPhonePairingError.superseded }
     switch storage {
     case .device:
       try keychain.write(record)
       clearSession()
     case .session:
-      // A previous remembered record must not reappear after this process exits.
       try keychain.erase()
       clearSession()
       sessionRecord = record
@@ -188,8 +174,6 @@ final class IOSPhonePairingStore {
     clearSession()
     willChange?()
     guard generation == change else { throw IOSPhonePairingError.superseded }
-    // Even a Keychain error leaves this process revoked. Report failure rather
-    // than claiming that a persistent item was deleted successfully.
     try keychain.erase()
   }
 
@@ -197,8 +181,6 @@ final class IOSPhonePairingStore {
     let count = sessionRecord?.count ?? 0
     sessionRecord?.resetBytes(in: 0..<count)
     sessionRecord = nil
-    // Data/FFI can have temporary copies: this is not a claim of universal memory
-    // zeroization. No session copy is deliberately persisted to disk.
   }
 
   private func safeCode(_ error: Error) -> String {

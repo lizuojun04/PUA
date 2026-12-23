@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Stop-time facts, independent of whether a ticker delivered an active sample. */
 class PhoneTasksInterruptedTest {
     @Test fun activeStopReportsInterruptionEvenWhenTheLastDeliveredStateWasCold() {
         val tasks = PhoneTasks(clock = { 1_000L })
@@ -27,7 +26,7 @@ class PhoneTasksInterruptedTest {
         tasks.clearStop()
         tasks.begin()
         time = 11
-        assertTrue(tasks.isActive) // Internal lifetime has not expired yet.
+        assertTrue(tasks.isActive)
         assertFalse(tasks.snapshot().active)
         tasks.stop("idle explicit stop")
         assertTrue(tasks.snapshot().stopped)
@@ -52,10 +51,10 @@ class PhoneTasksInterruptedTest {
         tasks.begin()
         tasks.stop("first")
         time = 9
-        tasks.stop("repeated explicit stop") // Extends the existing hold to 19.
+        tasks.stop("repeated explicit stop")
         assertTrue(tasks.snapshot().interrupted)
         val ambient = tasks.stopActiveDeferred("second screen receiver")
-        assertTrue(ambient.snapshot.interrupted) // Ambient repeat does not extend it.
+        assertTrue(ambient.snapshot.interrupted)
         time = 18
         assertTrue(tasks.snapshot().interrupted)
         time = 19
@@ -68,7 +67,7 @@ class PhoneTasksInterruptedTest {
         val tasks = PhoneTasks(clock = { time }, stopHoldMs = 10)
         tasks.begin()
         tasks.stop("running")
-        time = 10 // No snapshot, ticker, begin or explicit clear since the stop.
+        time = 10
         tasks.stop("later cold stop")
         assertTrue(tasks.snapshot().stopped)
         assertFalse(tasks.snapshot().interrupted)
@@ -132,8 +131,8 @@ class PhoneTasksInterruptedTest {
     @Test fun ambientDecisionAndInterruptionUseOneClockSampleAtTheIdleBoundary() {
         var next = 0L
         val tasks = PhoneTasks(clock = { next++ }, idleMs = 2, stopHoldMs = 10)
-        tasks.begin() // begin=0; its listener snapshot=1.
-        val stopped = tasks.stopActiveDeferred("screen off") // exact decision time=2, still active.
+        tasks.begin()
+        val stopped = tasks.stopActiveDeferred("screen off")
         assertTrue(stopped.snapshot.stopped)
         assertTrue(stopped.snapshot.interrupted)
     }

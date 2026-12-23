@@ -1,6 +1,3 @@
-// A minimal ZIP reader for the diagnostics tests (central directory → local
-// headers → raw inflate → CRC), the way an archive tool extracts.
-
 import 'dart:convert';
 import 'dart:io' show ZLibDecoder;
 import 'dart:typed_data';
@@ -8,10 +5,8 @@ import 'dart:typed_data';
 import 'package:dsh_app/diagnostics/zip_writer.dart' show crc32;
 import 'package:flutter_test/flutter_test.dart';
 
-/// One entry as a reader sees it.
 typedef ReadEntry = ({String name, int method, int flags, int time, int date, Uint8List data});
 
-/// A minimal ZIP reader (no ZIP64): what an archive tool would extract.
 List<ReadEntry> readZip(Uint8List bytes) {
   final view = ByteData.sublistView(bytes);
   var eocd = -1;
@@ -45,7 +40,6 @@ List<ReadEntry> readZip(Uint8List bytes) {
     final local = view.getUint32(at + 42, Endian.little);
     final name = utf8.decode(bytes.sublist(at + 46, at + 46 + nameLength));
 
-    // The local header repeats the same facts.
     expect(view.getUint32(local, Endian.little), 0x04034b50);
     expect(view.getUint16(local + 8, Endian.little), method);
     expect(view.getUint32(local + 14, Endian.little), crc);

@@ -1,15 +1,9 @@
-// A reply as something to listen to, without any speech service: the text cut into clauses with
-// a timeline (about 110 ms a character, a pause after each clause), and a WAV of soft voiced
-// tones that follows it — one per character, its pitch moving with the text. A stand-in for TTS:
-// a real plugin asks its own engine on the Host for the clip and keeps the same timeline idea.
-
 const RATE = 16000
 const CHAR_MS = 110
 const WORD_MS = 260
 const PAUSE_MS = 240
 export const MAX_CHARS = 120
 
-/** The reply as plain text: no code blocks, no dsh-ui cards, no Markdown marks. */
 export function plainText(markdown) {
   if (typeof markdown !== 'string') return ''
   return markdown
@@ -26,10 +20,6 @@ export function plainText(markdown) {
 const CLAUSE = /[^，。！？；：,.!?;:]+[，。！？；：,.!?;:]*/g
 const isCjk = (ch) => /[　-鿿가-힯＀-￯]/.test(ch)
 
-/**
- * The first [MAX_CHARS] characters as clauses on a timeline:
- * `{ clauses: [{ text, start, end, marks: [ms at which each character is reached] }], duration }`.
- */
 export function plan(text) {
   const chars = [...text]
   const cut = chars.length > MAX_CHARS ? `${chars.slice(0, MAX_CHARS).join('').trimEnd()}…` : text
@@ -53,7 +43,6 @@ export function plan(text) {
   return { clauses, duration: t }
 }
 
-/** What the caption says at [ms]: the clause so far, and how far along the whole reply is. */
 export function captionAt(p, ms) {
   if (p.clauses.length === 0) return undefined
   const clause = p.clauses.find((c) => ms < c.end) ?? p.clauses[p.clauses.length - 1]
@@ -62,7 +51,6 @@ export function captionAt(p, ms) {
   return { text, progress: Math.min(1, Math.max(0, Math.round((ms / p.duration) * 100) / 100)) }
 }
 
-/** The timeline as 16 kHz mono PCM16 WAV: a voiced tone per character, silence between clauses. */
 export function synthesize(p) {
   const total = Math.ceil((p.duration / 1000) * RATE)
   const pcm = new Float32Array(total)
@@ -73,7 +61,7 @@ export function synthesize(p) {
       if (!/[\p{L}\p{N}]/u.test(ch)) return
       const next = clause.marks[i + 1] ?? clause.end - PAUSE_MS
       const len = Math.max(40, next - at - 25)
-      const f0 = 150 + ((ch.codePointAt(0) * 37) % 90) // 150–240 Hz: a speaking voice's range
+      const f0 = 150 + ((ch.codePointAt(0) * 37) % 90)
       const from = Math.floor((at / 1000) * RATE)
       const n = Math.floor((len / 1000) * RATE)
       for (let k = 0; k < n && from + k < total; k++) {

@@ -1,6 +1,3 @@
-// Task lists in replies render as read-only boxes without a Material ancestor
-// (the package's default Checkbox threw "No Material widget found").
-
 import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:flutter/material.dart';

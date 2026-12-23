@@ -334,7 +334,6 @@ extension _AuthoringRuns on TavernEngine {
     StackTrace? failureStack;
     var status = TavernAuthoringRunStatus.completed;
     try {
-      // The returned handle can be stopped before any model request is registered.
       await Future<void>.delayed(Duration.zero);
       record.cancellation.check();
       if (record.input['renderContext'] != null && record.renderHost != null) {
@@ -481,7 +480,6 @@ extension _AuthoringRuns on TavernEngine {
         try {
           _store.noteAuthoringRunIssueData(record.runId, record.issues.last);
         } catch (_) {
-          /* The original terminal fact and publication issue remain available in the live handle. */
         }
       }
     } catch (error, stack) {
@@ -501,8 +499,6 @@ extension _AuthoringRuns on TavernEngine {
   }
 
   void _finishAuthoringOwner(_AuthoringRunRecord record, {Object? error, StackTrace? stack}) {
-    // A failed child close stays in its own operation gate. Retain this handle
-    // too so a repeated cancellation cannot claim that cleanup succeeded.
     if (record.cleanupFailure == null &&
         record.snapshot?.status != TavernAuthoringRunStatus.running &&
         record.activeRequest == null) {
@@ -562,8 +558,6 @@ extension _AuthoringRuns on TavernEngine {
     void fail(Object error, StackTrace stack) {
       if (!done.isCompleted) {
         done.completeError(error, stack);
-        // Stop the actual transport wait too; cancelling only the stream
-        // subscription cannot interrupt an accepted body or pending key.
         record.cancellation.cancel();
       }
     }
@@ -787,8 +781,6 @@ extension _AuthoringRuns on TavernEngine {
       result = {'code': 'invalid_change', 'message': 'A tool parameter has an invalid type.'};
     }
     if (promptRequest != null) {
-      // Only argument construction belongs to the rejection catches above.
-      // A real capture/assembler error keeps its original exception and stack.
       final task = _startAuthoringPrompt(promptRequest, cancellation: record.cancellation, host: record.promptHost);
       final preview = await record.waitForChild(task.result, task.drained.future);
       record.cancellation.check();

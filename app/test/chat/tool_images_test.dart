@@ -21,12 +21,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/english_preview.dart';
 import 'support/harness.dart';
 
-// A deterministic blue header on a pale image; generated without external assets.
 final png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAYAAAA/xl1SAAABDElEQVR4nO3SoQ2AQADAwJ+Nddgbg0AinxUggVRw4nxFx36cEyqjDuDfDEjKgKQMSMqApAxIyoCkDEjKgKQMSMqApAxI6taAy7rBIwYkZUBSBiRlQFIGJGVAUgYkZUBSBiRlQFIGJGVAUgYkZUBSBiRlQFIGJGVAUgYkZUBSBiT16oDwFQOSMiApA5IyICkDkjIgKQOSMiApA5IyICkDkjIgKQOSMiApA5IyICkDkjIgKQOSMiApA5IyICkDkjIgKQOSMiApA5IyICkDkjIgKQOSMiApA5IyICkDkjIgKQOSMiApA5IyICkDkjIgKQOSMiApA5IyICkDkjIgKQOSMiApA5IyICkDkjIgqQsZZ3JmhramNAAAAABJRU5ErkJggg==',
 );
 
-// A portrait phone screenshot: letterboxed inside its tile.
 final portrait = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAALQAAAGQCAIAAACI5d3xAAADWElEQVR42u3csQ2AIBBAUYagcBCHc10TO42FhQWxcIFrgQRe8ieA113uUs6LFJY8geAQHIJDcAgOwSE4BIfgEBwSHIJDcAgOdcGxbq8UBofgEByCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkOCQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkPj4Cjlk8LgEByCQ3AIDsEhOASH4BAcgkOCQ3CoFY5KE+HrftQrOASH4BAcggMOOOCAAw444IADDjjggAMOwSE4BIfgEBxwwAEHHHDAAQcccMABh+AQHIJDcAgOOOCAYxYcskgtwSE4BIfgEByCQ3AIDsEhOCSDN4M3OASH4BAcgkNwwAEHHHDAAQcccMABBxyCQ3AIDsEhOOCAAw444IADDjjggAMOwSE4BIfgEBxwwAGHO6SyZS84JDgEh+AQHIJDcAgOwSE4BIfBm8EbHHDAITgEh+AQHIIDDjjggAMOOOCAAw444BAcgkNwCA7BAQcccMABBxxwwAEHHHDAAYfgEByCQ3D4JHdIZctecAgOweEJBIfgEByCQ3AIDsEhd0gN3gze4IADDjjgEByCQ3AIDsEBBxxwwAEHHHDAAQcccMABh+AQHIJDcPgkOOCAAw444IADDjjggAMOwSE4BIfcIZUte8EhOASH4JDgEByCQ3AIDsEhd0gN3kxl4YADDjjggAMOOOAQHIJDcAgOPwQHHHDAAQcccMABBxxwwCE4BIfgEByCAw444IADDjjggAMOOOAQHIJD7pDKlr3gEByCQ3AIDgkOwSE4BIfgkDukBm+msnDAAQcccMABBxxwwAGH4BAcgkNwCA444IADDjjggAMOOOCAQ3AIDsEhOAQHHHDAAQcccMABBxxwwCE45A6pbNkLDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7BIcEhOASH4BAcgkNwCA7BITgEhwSH4BAcgkNwCA7BITgEh+CQ4BAcaoFjP04NFhyCQ3AIDsEhOASH4BAccMABBxxwCA7BITgEh+AQHIJDcMABBxxwwCE4BIfgEByCQ3AIDsHhNeGAAw44BIfgEByCQ3AIDsEhODQVjh9XfsNlv2Yt3wAAAABJRU5ErkJggg==',
 );
@@ -66,7 +64,6 @@ Future<void> openDetails(WidgetTester tester) async {
   await tester.tap(find.byType(ToolRow));
   await tester.pumpAndSettle();
   await tester.runAsync(() async {
-    // Image widgets exist before their first decoded frame makes them tappable.
     for (final element in find.byType(Image).evaluate()) {
       await precacheImage((element.widget as Image).image, element, onError: (_, _) {});
     }
@@ -148,7 +145,6 @@ void main() {
     final second = tester.getRect(find.byType(Image).at(1));
     expect(first.width, second.width);
     expect(second.left - first.right, greaterThanOrEqualTo(8));
-    // Tiles: equal halves with an 8 gap, the grid inset 12 on both sides of the well.
     final well = tester.getRect(find.byType(ToolDetail));
     final grid = tester.getRect(find.byType(ToolImages));
     expect(grid.left - well.left, 12);
@@ -226,8 +222,6 @@ void main() {
     );
   });
 
-  // The expanded card as it sits in a chat: a portrait screenshot, a wide
-  // image and one that failed to load, in both languages and themes.
   for (final english in [false, true]) {
     for (final brightness in Brightness.values) {
       final name = '${english ? 'en_' : ''}tool_images_${brightness.name}';

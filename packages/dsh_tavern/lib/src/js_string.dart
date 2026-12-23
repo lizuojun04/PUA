@@ -1,6 +1,3 @@
-// ECMAScript String.prototype.trim and StringNumericLiteral use the same
-// WhiteSpace and LineTerminator code units. Dart VM String.trim additionally
-// removes U+0085 NEL, which JavaScript must retain.
 String trimJsWhitespace(String value) {
   var start = 0;
   var end = value.length;

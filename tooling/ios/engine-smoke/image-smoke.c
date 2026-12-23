@@ -1,5 +1,3 @@
-// Runs one script on the prepared framework, in the Simulator: nothing but the engine and its
-// linked bindings, which is what the image check needs.
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -37,6 +35,5 @@ int main(int argc, char** argv) {
   char* arguments[] = {"image-probe", "--jitless", "--import", argv[2], argv[3], NULL};
   const int code = start(5, arguments);
   fflush(NULL);
-  // Node's process-global platform outlives the Environment; don't wait for it.
   _exit(code);
 }

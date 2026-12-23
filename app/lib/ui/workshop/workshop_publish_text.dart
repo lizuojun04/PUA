@@ -1,16 +1,9 @@
-// Words only the 投稿 page needs: what is wrong with one field or one picked
-// cover, what a publisher code means, and why a record could not be let go.
-//
-// Everything else goes through workshop_text.dart, so a code reads the same
-// on every workshop page. A code neither file knows gets the generic line.
-
 import '../../l10n/l10n.dart';
 import '../../state/workshop_publication.dart';
 import '../../state/workshop_publish_state.dart';
 import '../../workshop/workshop_models.dart';
 import 'workshop_text.dart';
 
-/// The fields of [WorkshopPublicationInput.errors], by the key it reports.
 abstract final class PublishField {
   static const id = 'id';
   static const version = 'version';
@@ -24,13 +17,9 @@ abstract final class PublishField {
   static const tags = 'tags';
   static const rights = 'rightsConfirmed';
 
-  /// The ones the form draws, top to bottom (the first with a problem is
-  /// scrolled into view).
   static const drawn = [titleZh, titleEn, id, version, author, license, source, category, description, tags];
 }
 
-/// What is wrong with one field, short enough to sit under it. Null when
-/// [code] is null.
 String? workshopFieldErrorText(L10n l10n, String? code) => switch (code) {
   null => null,
   'workshop_bad_title' => l10n.workshopPublishBadTitle,
@@ -46,8 +35,6 @@ String? workshopFieldErrorText(L10n l10n, String? code) => switch (code) {
   _ => l10n.workshopErrorGeneric,
 };
 
-/// A publisher failure in a sentence. An unknown result is never worded as a
-/// failure: the request may have arrived.
 String workshopPublishErrorText(L10n l10n, WorkshopException error) {
   if (error.resultUnknown) return l10n.workshopPublishUnknownTitle;
   return switch (error.code) {
@@ -71,8 +58,6 @@ String workshopPublishErrorText(L10n l10n, WorkshopException error) {
   };
 }
 
-/// Why a picked cover was not taken, short enough to sit under its row. Any
-/// code but the three the cover check gives means the file could not be read.
 String workshopCoverProblemText(L10n l10n, String code) => switch (code) {
   'workshop_preview_size' => l10n.workshopPublishCoverBadSize,
   'workshop_preview_png' => l10n.workshopPublishCoverBadPng,
@@ -80,7 +65,6 @@ String workshopCoverProblemText(L10n l10n, String code) => switch (code) {
   _ => l10n.workshopPublishCoverUnreadable,
 };
 
-/// Why the phone's record could not be let go ([WorkshopPublishState.recoveryError]).
 String workshopRecoveryErrorText(L10n l10n, WorkshopException error) => switch (error.code) {
   'workshop_confirmation_stale' => l10n.workshopPublishLetGoStale,
   'workshop_recovery_unsupported' => l10n.workshopPublishLetGoUnsupported,
@@ -88,9 +72,6 @@ String workshopRecoveryErrorText(L10n l10n, WorkshopException error) => switch (
   _ => l10n.workshopErrorPreferences,
 };
 
-/// "Not now" rather than "it failed": the controller did not start the
-/// command (something else is running, a check has not finished). Said once
-/// in a notice; never left standing on the page.
 bool workshopPublishDeclined(WorkshopException error) =>
     !error.resultUnknown &&
     const {
@@ -100,8 +81,6 @@ bool workshopPublishDeclined(WorkshopException error) =>
       'workshop_source_required',
     }.contains(error.code);
 
-/// The failure a step keeps on screen, if any: not a declined command, and
-/// not "some fields are wrong" while those fields say so themselves.
 WorkshopException? workshopPublishFailure(WorkshopPublishState state) {
   final error = state.error;
   if (error == null || workshopPublishDeclined(error)) return null;
@@ -112,13 +91,9 @@ WorkshopException? workshopPublishFailure(WorkshopPublishState state) {
   return error;
 }
 
-/// An SPDX id as written; the one that is not a public licence gets words.
 String workshopLicenseText(L10n l10n, String license) =>
     license == 'LicenseRef-Author-Permission' ? l10n.workshopPublishLicenseAuthor : license;
 
-/// Tags as one line of text and back. The line is split on commas (either
-/// width) and 、; what is between them is kept as typed apart from the
-/// spaces around it. Checking the result is the state layer's job.
 String workshopTagsLine(List<String> tags) => tags.join(', ');
 
 List<String> workshopTagsOf(String line) => [
@@ -126,7 +101,6 @@ List<String> workshopTagsOf(String line) => [
     if (part.trim().isNotEmpty) part.trim(),
 ];
 
-/// Whether two inputs describe the same release (the rights tick aside).
 bool workshopSameDeclaration(WorkshopPublicationInput a, WorkshopPublicationInput b) =>
     a.id == b.id &&
     a.version == b.version &&

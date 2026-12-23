@@ -1,4 +1,3 @@
-// 宿主测量专用：原生 rg 只作为对照，不进入 OHOS 后端。
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, rm, symlink, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

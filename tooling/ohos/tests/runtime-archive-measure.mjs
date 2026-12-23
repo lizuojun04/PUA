@@ -1,5 +1,3 @@
-// Measurement worker: exact transpiled ETS logic, actual Linux files and libz.
-// It intentionally does not load the TypeScript compiler in this measured PID.
 import fs from 'node:fs/promises';
 import {writeFileSync} from 'node:fs';
 import path from 'node:path';

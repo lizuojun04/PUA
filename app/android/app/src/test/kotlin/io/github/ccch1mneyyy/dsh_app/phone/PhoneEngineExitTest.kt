@@ -9,10 +9,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * Stopping the engine (PhoneControl.onEngineStopped: invalidate owners, close the bridge, retire
- * the worker, end the task) on the actual PhoneCore -> SerialWorker path; Android sides are fakes.
- */
 class PhoneEngineExitTest {
     private val tasks = PhoneTasks()
     private val scrolls = AtomicInteger()
@@ -52,7 +48,6 @@ class PhoneEngineExitTest {
         }
     }, tasks, ActionLog())
 
-    /** Like MainScreenDriver.collect: scroll a page, wait for it to settle (interruptible), repeat. */
     private val listDriver = object : PhoneDriver {
         override val screen = PhoneScreen.MAIN
         override fun availability() = Availability(true)
@@ -64,7 +59,7 @@ class PhoneEngineExitTest {
                 if (Thread.currentThread().isInterrupted) return CollectResult(emptyList(), page - 1, "已停止", null)
                 scrolls.incrementAndGet()
                 scrolling.countDown()
-                CountDownLatch(1).await() // Engine stop interrupts the in-flight page.
+                CountDownLatch(1).await()
             }
             return CollectResult(listOf("item"), maxPages, "达到页数上限", null)
         }
@@ -83,7 +78,6 @@ class PhoneEngineExitTest {
 
     private fun thread(name: String, block: () -> Unit) = Thread(block, name).apply { isDaemon = true; start() }
 
-    /** What PhoneControl.onEngineStopped does to the core (the bridge and status are Android-side). */
     private fun engineStopped() {
         tasks.invalidateOwners()
         core.worker.retire()
@@ -91,7 +85,6 @@ class PhoneEngineExitTest {
     }
 
     private fun awaitQueued(t: Thread) {
-        // Blocked in SerialWorker.run's poll: admitted under the old engine, waiting behind collect.
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (t.state != Thread.State.TIMED_WAITING) {
             assertTrue("call never queued", System.nanoTime() < deadline)
@@ -128,7 +121,6 @@ class PhoneEngineExitTest {
         val fresh = notifyCall()
         assertFalse(fresh.text, fresh.isError)
         assertEquals(1, notifications.get())
-        // Retiring is not abandoning: the new call runs on the same worker thread.
         synchronized(workerThreads) { assertEquals(1, workerThreads.distinct().size) }
     }
 }

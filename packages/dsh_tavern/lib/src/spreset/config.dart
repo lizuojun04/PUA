@@ -1,7 +1,5 @@
 part of '../spreset.dart';
 
-/// Read-only projection: preserving large, unrelated extension scripts needs no
-/// extra serialization. Import/export retains the owner's complete raw preset.
 class SPresetConfig {
   SPresetConfig._(this.value, this.present, {bool external = false}) : _external = external;
   factory SPresetConfig.fromPreset(Map<String, Object?> settings) {
@@ -90,8 +88,6 @@ const _squashDefaults = <String, Object?>{
   're_split': false,
 };
 
-/// ST 1.13.5+ removes the older runtime's global copies after migrating the
-/// preset scope. Keep unrelated global scripts and all source documents intact.
 List<Map<String, Object?>> spresetGlobalRegexes(Object? raw, SPresetConfig config) => [
   for (final script in _spRows(raw))
     if (!config.present ||
@@ -101,7 +97,6 @@ List<Map<String, Object?>> spresetGlobalRegexes(Object? raw, SPresetConfig confi
       script,
 ];
 
-/// SPreset's scope order replaces ST's order only when its runtime is active.
 List<int> spresetRegexOrder(SPresetConfig config, Map<String, Object?> settings) {
   if (!config.present) return const [0, 2, 1];
   final global = _spMap(settings['SPreset'] ?? _spMap(settings['extensions'])['SPreset']);
@@ -112,8 +107,6 @@ List<int> spresetRegexOrder(SPresetConfig config, Map<String, Object?> settings)
   return const [2, 0, 1];
 }
 
-/// A native-owned bootstrap remains inspectable and user selectable. Detection
-/// uses the actual loader URL/path; script names and sizes are not identities.
 bool isSPresetBootstrap(String source) {
   final canonical = StringBuffer();
   var i = 0;
@@ -138,8 +131,6 @@ bool isSPresetBootstrap(String source) {
       final end = source.indexOf(c, i + 1);
       if (end < 0) return false;
       var literal = source.substring(i + 1, end);
-      // Escaped or generated loaders have not been identified by this fixed
-      // source identity. Leave them visible for the user's runtime choice.
       if (literal.contains(r'\')) return false;
       if (literal == 'https://starowo.github.io/regex_bind/inject.js') {
         literal = 'https://jnai2d9kgnbs6xzx5c.com/regex_bind/inject.js';
@@ -152,9 +143,6 @@ bool isSPresetBootstrap(String source) {
     canonical.write(c);
     i++;
   }
-  // Public 702-character regex_bind/index.js at 53bd585..., with comments,
-  // insignificant whitespace and quote spelling normalized. No names/size
-  // heuristic: extra executable code or a quoted loader is not this identity.
   return crypto.sha256.convert(utf8.encode(canonical.toString())).toString() ==
       'a80916e82f38145aa2e14846ed85d2d167598eb1c5104a576d681ad3bd8afc43';
 }
@@ -164,8 +152,6 @@ String? spresetScriptSkipReason(String source, {String runtimeMode = 'native'}) 
     ? 'SPreset bootstrap is owned by the native runtime; select external runtime to run it.'
     : null;
 
-/// FixedPresetName is consumed only by a successful import, never by export or
-/// an ordinary save. The caller owns conflict handling before clearing it.
 void clearSPresetFixedPresetName(Map<String, Object?> preset) {
   final direct = _spMap(preset['extensions'])['SPreset'];
   if (direct is Map<String, Object?>) {
@@ -190,8 +176,6 @@ void clearSPresetFixedPresetName(Map<String, Object?> preset) {
   }
 }
 
-/// Innermost-leftmost evaluation. Braces produced by an expansion are protected
-/// until the entire pass finishes, rather than being recursively re-executed.
 String spresetExpandNested(String content, String Function(String) expandOne) {
   var result = content;
   var steps = 0;
@@ -200,8 +184,6 @@ String spresetExpandNested(String content, String Function(String) expandOne) {
     var replaced = false;
     final stack = <int>[];
     while (cursor < result.length) {
-      // This exact limit is part of the pinned source's macro algorithm
-      // (substituteParamsRecursive), not an added App script-size policy.
       if (++steps > 1000000) {
         throw const SPresetException('MacroNest', 'resolveMacrosSync: exceeded MAX_STEPS');
       }
@@ -241,9 +223,6 @@ class SPresetProvider {
   Map<String, Object?> toJson() => {'adapter': adapter, 'source': source, 'model': model};
 }
 
-/// The first enabled preparePrompt call obtains Prompt's constructor by invoking
-/// the previous implementation, so its normal macro pass has real side effects.
-/// Keep this object for the native runtime's lifetime, including preset changes.
 class SPresetMacroNestRuntime {
   bool _primed = false;
   String expand(String text, String Function(String) expandOne) {
@@ -256,8 +235,6 @@ class SPresetMacroNestRuntime {
   }
 }
 
-/// FixedPresetName reads the legacy prompt when a direct name is absent, even
-/// when other direct SPreset settings are already present.
 String spresetFixedPresetName(Map<String, Object?> preset) {
   final direct = _spMap(_spMap(preset['extensions'])['SPreset']);
   final name = trimJsWhitespace(_spString(direct['FixedPresetName'] ?? direct['fixedPresetName']));
@@ -275,8 +252,6 @@ String spresetFixedPresetName(Map<String, Object?> preset) {
   return '';
 }
 
-/// ST /api/files/sanitize-filename delegates to sanitize-filename 1.6.3.
-/// Mirrors that package's empty replacement and UTF-8 255-byte truncation.
 String spresetSanitizedPresetName(String name) {
   final text = name
       .replaceAll(RegExp(r'[\/\?<>\\:\*\|"]'), '')

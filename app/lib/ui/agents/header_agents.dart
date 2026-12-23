@@ -1,13 +1,3 @@
-// The chat header's multi-agent pieces (DSH Web shows
-// them in its session header: the lineage breadcrumb, 「N 个子代理」 and the
-// Agent Teams action).
-//
-// Each piece reads the current conversation itself, so the header only places
-// them: [HeaderLeadSlot] swaps the drawer key for a breadcrumb back to the
-// parent in a subagent conversation, [HeaderTitleText] names a child by its
-// task, and [HeaderTrailingSlot] adds the agents capsule before the model chip
-// (a child has no model chip: its model belongs to its parent's routing).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,21 +11,17 @@ import '../theme/theme.dart';
 import 'lineage_sheet.dart';
 import 'team_page.dart';
 
-/// What the header shows for the conversation on screen; null for a new chat.
 final _currentAgentsProvider = Provider.autoDispose<(String, HeaderAgents)?>((ref) {
   final sessionId = ref.watch(currentSessionProvider);
   if (sessionId == null) return null;
   return (sessionId, ref.watch(headerAgentsProvider(sessionId)));
 });
 
-/// The left key: [menu] (the drawer), or 「‹ 上级对话」 in a subagent
-/// conversation.
 class HeaderLeadSlot extends ConsumerWidget {
   const HeaderLeadSlot({super.key, required this.menu, this.back});
 
   final Widget menu;
 
-  /// The page this chat was opened over (伙伴小屋): its 「‹」 replaces the menu.
   final HeaderBack? back;
 
   @override
@@ -49,11 +35,8 @@ class HeaderLeadSlot extends ConsumerWidget {
   }
 }
 
-/// Where the header's 「‹」 goes when the chat sits over another page.
 typedef HeaderBack = ({String label, VoidCallback onTap});
 
-/// The title pill's first line: a subagent conversation is named by the task
-/// its parent gave it (its creation label, as DSH Web's breadcrumb does).
 class HeaderTitleText extends ConsumerWidget {
   const HeaderTitleText(this.title, {super.key, this.style});
 
@@ -71,15 +54,11 @@ class HeaderTitleText extends ConsumerWidget {
   }
 }
 
-/// The right side: the agents capsule (when there is one), then [trailing]
-/// (the model chip) except in a subagent conversation.
 class HeaderTrailingSlot extends ConsumerWidget {
   const HeaderTrailingSlot({super.key, this.trailing});
 
-  /// Null on a phone, where the model chip gives its room to the title.
   final Widget? trailing;
 
-  /// Between the header's pieces.
   static const gap = 8.0;
 
   @override
@@ -98,7 +77,6 @@ class HeaderTrailingSlot extends ConsumerWidget {
   }
 }
 
-/// 「‹ 上级对话标题」:回到派出这个子代理的对话。
 class HeaderBackKey extends ConsumerWidget {
   const HeaderBackKey({super.key, required this.parent});
 
@@ -109,7 +87,6 @@ class HeaderBackKey extends ConsumerWidget {
       HeaderBackPill(label: parent.parentTitle, onTap: () => selectConversation(ref, parent.address.parentSessionId));
 }
 
-/// 「‹ 标题」 in the header's lead slot.
 class HeaderBackPill extends StatelessWidget {
   const HeaderBackPill({super.key, required this.label, required this.onTap});
 
@@ -160,10 +137,6 @@ class HeaderBackPill extends StatelessWidget {
   }
 }
 
-/// The agents capsule: the team (members) when the Agent Teams bundle is on,
-/// else the subagents (「N 个子代理」; on a phone the compact form DSH Web
-/// also uses in a narrow header: glyph + count). A breathing dot on the glyph
-/// while any of them runs.
 class HeaderAgentsKey extends StatelessWidget {
   const HeaderAgentsKey({super.key, required this.sessionId, required this.agents});
 
@@ -191,7 +164,6 @@ class HeaderAgentsKey extends StatelessWidget {
       size: glyph,
       color: theme.colorScheme.onSurface,
     );
-    // While any of them runs, a breathing dot sits on the glyph's corner.
     final mark = SizedBox.square(
       dimension: glyph,
       child: Stack(
@@ -204,8 +176,6 @@ class HeaderAgentsKey extends StatelessWidget {
             child: AnimatedOpacity(
               opacity: running ? 1 : 0,
               duration: AppMotion.of(context, AppMotion.quick),
-              // Hidden is not enough: the dot's pulse would keep asking for
-              // frames while nothing runs (#1094).
               child: TickerMode(
                 enabled: running,
                 child: const StatusDot(tone: StatusTone.busy, size: 7),
@@ -257,8 +227,6 @@ class HeaderAgentsKey extends StatelessWidget {
                         mark,
                         const SizedBox(width: 6),
                         Text(
-                          // Phones have room for the count only (next to
-                          // the title and the model chip); tablets say it.
                           MediaQuery.sizeOf(context).width >= 600 && team == null
                               ? l10n.botsSubagentCount(count)
                               : '$count',

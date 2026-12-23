@@ -1,7 +1,3 @@
-// A Control socket that breaks under the WebSocket (Wi-Fi ↔ cellular, a reset)
-// is an outage the client keeps retrying. dart:io reports such a break as its
-// own 1002 with no close reason; a Close frame the Server sent always carries a
-// reason and keeps the Server's verdict.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -30,14 +26,12 @@ const _ack = {
   'capabilities': ['transport.relay'],
 };
 
-/// One unmasked Server text frame (payloads here stay below 64 KiB).
 List<int> _text(String text) {
   final payload = utf8.encode(text);
   final length = payload.length < 126 ? [payload.length] : [126, payload.length >> 8, payload.length & 0xff];
   return [0x81, ...length, ...payload];
 }
 
-/// Closing with SO_LINGER {on, 0 s} sends a TCP reset instead of a FIN.
 void _reset(Socket socket) {
   final linger = Uint8List(Platform.isWindows ? 4 : 8)..[0] = 1;
   final option = Platform.isLinux || Platform.isAndroid ? 13 : 0x80;
@@ -54,8 +48,6 @@ void main() {
     servers.clear();
   });
 
-  /// Connects a relay tunnel over a raw upgraded socket, then lets [breakIt]
-  /// act on that socket and returns why the tunnel closed.
   Future<RemoteTransportClosed> closedAfter(void Function(Socket socket) breakIt) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     servers.add(server);
@@ -99,7 +91,6 @@ void main() {
   });
 
   test('bytes that end the WebSocket without a Close frame are retried', () async {
-    // A reserved opcode fails inside dart:io exactly like a socket error does.
     final closed = await closedAfter((socket) => socket.add(const [0x83, 0x00]));
     expect(closed.closeCode, WebSocketStatus.protocolError);
     expect(closed.code, 'CONNECTION_FAILED');

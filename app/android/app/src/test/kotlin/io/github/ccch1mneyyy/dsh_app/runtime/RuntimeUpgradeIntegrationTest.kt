@@ -53,7 +53,6 @@ class RuntimeUpgradeIntegrationTest {
         for (layered in listOf(false, true)) {
             base.deleteRecursively(); base.mkdirs()
             installed(layered); stage()
-            // A legacy swap can be killed during retired-tree cleanup, after its ready marker.
             write("rootfs.old/usr/bin/retired-tool", "retired user tool")
             activate()
             assertEquals("user gh", File(base, "rootfs/usr/bin/gh").readText())
@@ -181,7 +180,6 @@ class RuntimeUpgradeIntegrationTest {
     @Test fun existingMarkersKeepSameVersionRepairsOnTheNormalInstallRoute() {
         stage(); activate()
         val marker = File(base, "rootfs.version")
-        // A launch error can require reinstalling this engine even with matching metadata.
         assertTrue(File(base, "rootfs/opt/dsh/version").delete())
         for (record in listOf("new", "", "ne", "old")) {
             marker.writeText(record)
@@ -234,7 +232,6 @@ class RuntimeUpgradeIntegrationTest {
             assertFalse(File(base, "rootfs.version").exists())
             assertEquals("saved ui", File(base, "rootfs/root/.dsh/pua/ui.json").readText())
 
-            // The next install sees rootfs already present, so it takes the engine route.
             stage()
             assertThrows(KeepFailed::class.java) { activate(keep) }
             assertFalse(File(base, "rootfs.version").exists())

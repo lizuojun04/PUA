@@ -1,6 +1,3 @@
-// The effect whitelist (protocol §5) and the 3 s window (§4.4): what a
-// plugin may ask for, in either written form, and when it may still run.
-
 import 'package:dsh_app/plugins/native/native_effects.dart';
 import 'package:dsh_app/plugins/native/native_model.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -16,8 +16,6 @@ class _Reply {
   final String? etag;
 }
 
-/// Real TCP and HTTP framing. A truncated reply sends fewer body bytes than
-/// its Content-Length and then closes its write side: no stalled fake Future.
 class _Server {
   _Server(this.socket, this.reply) {
     socket.listen((peer) {
@@ -59,9 +57,7 @@ class _Server {
       peer.add([...ascii.encode(headers), ...body]);
       await peer.flush();
       await peer.close();
-    } on SocketException {
-      // The caller may already have rejected the HTTP status and closed.
-    }
+    } on SocketException catch (_) {}
   }
 
   Future<void> close() async {

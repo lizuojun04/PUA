@@ -18,42 +18,27 @@ def rewrite(inputs):
         if texts[name].count(before) != expected:
             raise ValueError('fixed pinned anchor count mismatch: ' + before[:100])
         texts[name] = texts[name].replace(before, after)
-    # Catch sites: cd, input/readwrite descriptor, direct input redirection, cat.
     index = 'index.js'
     cat = 'chunks/chunk-MHDZERK4.js'
-    # Date loses sub-millisecond differences needed by rg's modified ordering.
     change_many(index, 'mtime:s.mtime,dev:s.dev', 'mtime:s.mtime,mtimeMs:s.mtimeMs,dev:s.dev', 2)
     change(index, 'catch{return T(`bash: cd: ${n}: No such file or directory\n`)}', 'catch(ohosError){return T(`bash: cd: ${n}: ${' + denial('ohosError') + '?"EACCES: Permission denied":"No such file or directory"}\n`)}')
     change(index, 'catch{if(!n)return{error:L("",`bash: ${t}: No such file or directory\n`,1)};', 'catch(ohosError){if(' + denial('ohosError') + ')return{error:L("",`bash: ${t}: EACCES: Permission denied\n`,1)};if(!n)return{error:L("",`bash: ${t}: No such file or directory\n`,1)};')
     change(index, '}catch{return{error:L("",`bash: ${t}: No such file or directory\n`,1)}}}}var Ip=', '}catch(ohosError){return{error:L("",`bash: ${t}: ${' + denial('ohosError') + '?"EACCES: Permission denied":"No such file or directory"}\n`,1)}}}}var Ip=')
     change(index, 'catch{return h(L("",`bash: ${v}: No such file or directory\n`,1),y)}}else if(g.operator==="<>")', 'catch(ohosError){return h(L("",`bash: ${v}: ${' + denial('ohosError') + '?"EACCES: Permission denied":"No such file or directory"}\n`,1),y)}}else if(g.operator==="<>")')
     change(cat, '$(T),h+=`cat: ${y}: No such file or directory\n`,d=1', '$(T),h+=`cat: ${y}: ${' + denial('T') + '?"EACCES: Permission denied":"No such file or directory"}\n`,d=1')
-    # Force skips absent operands, but must report a refused mutation.
-    # Native grants keep errno codes; ReadWriteFs uses errno message prefixes.
     rm = 'chunks/chunk-N6W6FM4N.js'
     change(rm, 'catch(n){if(!a){let o=u(n);',
            'catch(n){let o=u(n);if(!a||!(n?.code==="ENOENT"||n?.code==="ENOTDIR"||(n?.code==null&&/^(ENOENT|ENOTDIR):/.test(o)))){')
-    # A non-directory ancestor is not a confinement failure. Keep its errno
-    # without leaking the physical path from the underlying realpath error.
     change(index, 'catch(n){if(n.code==="ENOENT"){let r=$e.dirname(e);',
            'catch(n){if(n.code==="ENOTDIR")throw Object.assign(new Error("ENOTDIR: path component is not a directory"),{code:"ENOTDIR"});if(n.code==="ENOENT"){let r=$e.dirname(e);')
-    # A failed recursive symlink target keeps its original refusal result.
     change(index, '}catch{}return $e.join(s,$e.basename(e))',
            '}catch(ohosError){if(ohosError?.code==="ENOTDIR")return null}return $e.join(s,$e.basename(e))')
-    # Removing a leaf may succeed before its parent fails. Preserve that
-    # failure and the completed output; the outer loop still visits operands.
     rmdir = 'chunks/chunk-YZH7FUSY.js'
     change(rmdir, 'if(o+=p.stdout,p.exitCode!==0)break;',
            'if(o+=p.stdout,s+=p.stderr,p.exitCode!==0)return{stdout:o,stderr:s,exitCode:p.exitCode};')
     change(index, 'r.appendResult(i,ii(i))', 'r.appendResult(i)')
     change(index, 'n.appendResult(f,ii(f))', 'n.appendResult(f)')
     change(index, 't.stdout=jf(t.stdout),t.stderr=jf(t.stderr),t', 'Kf(t)!=="bytes"&&t.stdoutKind!=="text"&&(t.stdout=jf(t.stdout)),t.stderrKind!=="bytes"&&t.stderrKind!=="text"&&(t.stderr=jf(t.stderr)),t')
-    # The host enters through the single, literal bash/sh command. Its first
-    # nested exec is the requested shell program; only that executeScript call
-    # receives the sink. Captures, pipelines, functions, eval/source and nested
-    # shells retain their normal result-routing semantics. A completed outer
-    # statement is delivered after accounting and redirection, then forgotten
-    # by this accumulator; the shared ExecutionScope budget is never reset.
     change(index, 'async exec(t,n){let r=new jr(this.limits,n?.signal),s;', 'async exec(t,n){if(n?.ohosStatementOutput!==void 0&&(typeof n.ohosStatementOutput!=="function"||(t!=="bash"&&t!=="sh")))throw new TypeError("OHOS statement sink requires a literal bash/sh entry");let r=new jr(this.limits,n?.signal),s;')
     change(index, 'this.execInScope(t,n,r,0,n?.signal,!1,!1)', 'this.execInScope(t,n,r,0,n?.signal,!1,!1,n?.ohosStatementOutput)')
     change(index, 'async execInScope(t,n,r,s,i,o=!1,a=!0){', 'async execInScope(t,n,r,s,i,o=!1,a=!0,ohosStatementOutput){')
@@ -61,56 +46,26 @@ def rewrite(inputs):
     change(index, 'N=await new Nr(k,m).executeScript(b)', 'N=await new Nr(k,m).executeScript(b,s===1?ohosStatementOutput:void 0)')
     change(index, 'async executeScript(t){this.assertDefenseContext("execution");', 'async executeScript(t,ohosStatementOutput){this.assertDefenseContext("execution");')
     change(index, 'r.appendResult(i),n=i.exitCode,this.ctx.state.lastExitCode=n', 'r.appendResult(i),ohosStatementOutput&&(await ohosStatementOutput(r.build(i.exitCode)),r.ohosResetAfterDelivery()),n=i.exitCode,this.ctx.state.lastExitCode=n')
-    # Keep arbitrary bytes through aggregation; return text only for an exact
-    # UTF-8 round trip so existing Unicode compound-command paths retain shape.
     accumulator = 'chunks/chunk-J2OBOJ64.js'
     change(accumulator, 'import{a as i}from"./chunk-GN6CQ3J4.js";', 'import{a as i,d as ohosDecode,e as ohosEncode}from"./chunk-GN6CQ3J4.js";')
     change(accumulator, 's&&(t==="stdout"?this.stdoutChunks:this.stderrChunks).push(s)', 's&&(t==="stdout"?this.stdoutChunks:this.stderrChunks).push(r==="text"?ohosEncode(s):s)')
     change(accumulator, 'build(t,s){return{stdout:this.stdoutChunks.join(""),', 'build(t,s){let ohosRaw=this.stdoutChunks.join(""),ohosText=ohosDecode(ohosRaw),ohosValid=ohosEncode(ohosText)===ohosRaw;return{stdout:ohosValid?ohosText:ohosRaw,')
     change(accumulator, 'exitCode:t,...s,internalOutputAccounting:', 'exitCode:t,...s,stderrKind:"bytes",stdoutKind:ohosValid?"text":"bytes",stdoutEncoding:ohosValid?void 0:"binary",internalOutputAccounting:')
-    # Control-flow transfers use the accumulator's raw byte string. Decoding
-    # belongs at an explicitly textual consumer, never at an error boundary.
     change(accumulator, 'get stderr(){return this.stderrChunks.join("")}', 'ohosResetAfterDelivery(){this.stdoutChunks.length=0,this.stderrChunks.length=0,this.stdoutBytes=0,this.stderrBytes=0}get stderr(){return this.stderrChunks.join("")}')
-    # stderr is a byte string inside the OH interpreter. Text diagnostics enter
-    # through explicit UTF-8 conversion; routing and aggregation never guess
-    # encoding from byte values. No shared/npm built-in is modified.
     change(index, 'async function mn(', 'function ohosStderrBytes(t){return t.stderrKind==="bytes"?t.stderr:Ut(t.stderr)}function ohosStderrResult(t){return t.stderrKind==="bytes"?t:{...t,stderr:ohosStderrBytes(t),stderrKind:"bytes"}}function ohosOutputMetadata(t){return{stdoutKind:Kf(t),stderrKind:t.stderrKind,internalOutputAccounting:t.internalOutputAccounting}}async function mn(')
     change(index, 'let{stdout:l,stderr:c,exitCode:u}=t,d=t.stdoutKind==="bytes"||t.stdoutKind===void 0&&t.stdoutEncoding==="binary"?"binary":"utf8",h=b=>d,', 'let l=_t(t),c=ohosStderrBytes(t),u=t.exitCode,d="binary",h=b=>d,')
     change(index, 'case"file":await k(P,A,N?h(A):Du(A));break;', 'case"file":await k(P,A,"binary");break;')
     change(index, 'case"descriptor":await vo(e,P.source.entry,P.source.descriptors,A,N?h(A):Du(A));break;', 'case"descriptor":await vo(e,P.source.entry,P.source.descriptors,A,"binary");break;')
-    # A dup keeps the prepared open-description identity. In particular,
-    # 2>file 1>&2 must not append stdout and then truncate it with stderr.
-    # Equal path names from two independent opens are deliberately not aliases.
     change(index, 'if(l!==""||c!==""){let b=l,v=c;', 'if(i.get(1)===i.get(2)&&["output","readwrite"].includes(i.get(1)?.kind))p=m=S(1);if(l!==""||c!==""){let b=l,v=c;')
-    # Scoped file redirections have already performed their open/truncate in
-    # prepare. Each independent open starts at offset zero; delivering its
-    # buffered output must preserve a longer tail written by another open.
-    # This is not a path-equality merge and does not change persistent FDs.
     change(index, 'A.append?await e.fs.appendFile(A.path,P,N):await e.fs.writeFile(A.path,P,N)', 'A.append?await e.fs.appendFile(A.path,P,N):await e.fs.writeFile(A.path,P,{encoding:N,ohosOverwriteAtStart:true})')
-    # Node rm rejects directories without recursion. Use a nonrecursive
-    # directory operation so children added after inspection still stop removal.
     change(index,
            'await O.promises.rm(s,{recursive:n?.recursive??!1,force:n?.force??!1})',
            'i.isDirectory()&&!n?.recursive?await O.promises.rmdir(s):await O.promises.rm(s,{recursive:n?.recursive??!1,force:n?.force??!1})')
 
-    # Keep the fixed ReadWriteFs mutation queue, canonical-path validation,
-    # special-file refusal and copy-on-write policy. Empty append isolates a
-    # multiply-linked inode using the existing bounded copy implementation;
-    # the subsequent writable handle starts at zero without truncation. If a
-    # host races in another hard link after isolation, refuse rather than
-    # mutating that linked inode. No additional read permission is needed for
-    # an ordinary single-link write-only file.
     change(index, 'async writeFile(t,n,r){await this.withFilesystemMutation(()=>this.writeFileUnlocked(t,n,r))}', 'async writeFile(t,n,r){await this.withFilesystemMutation(async()=>{r?.ohosOverwriteAtStart===true&&await this.appendFileUnlocked(t,new Uint8Array(),r);await this.writeFileUnlocked(t,n,r)})}')
     change(index, 'await d.truncate(0),await d.writeFile(a)', 'r?.ohosOverwriteAtStart===true||await d.truncate(0),await d.writeFile(a)')
     change(index, 'await this.replaceFile(i,a,u)', 'if(r?.ohosOverwriteAtStart===true&&u!==null)throw new Error(`EACCES: file became multiply-linked during scoped output write, ${t}`);await this.replaceFile(i,a,u)')
-    # The fixed in-memory backend also serves virtual descriptor paths. It
-    # implements the same private write option with its existing allocation
-    # gate; arbitrary custom filesystem implementations are not advertised.
     change(index, 'async writeFile(t,n,r){this.writeFileSync(t,n,r)}', 'async writeFile(t,n,r){if(r?.ohosOverwriteAtStart===true&&await this.exists(t)){let ohosOld=await this.readFileBuffer(t),ohosNew=Ft(n,ot(r));if(ohosOld.byteLength>ohosNew.byteLength){this.assertCanAllocate(this.resolvePathWithSymlinks(t),ohosOld.byteLength);let ohosMerged=ohosOld.slice();ohosMerged.set(ohosNew);n=ohosMerged}}this.writeFileSync(t,n,r)}')
-    # A scoped group/function must route a completed child command before the
-    # next command can truncate the same file. Keep output open descriptions
-    # as private objects: dup and copied descriptor maps share their cursor,
-    # while each new Zn open receives a different object starting at zero.
     change(index, 'function Pp(e){if(e.startsWith(po))', 'function Pp(e){if(e!==null&&typeof e==="object"&&e.kind==="output")return e;if(e.startsWith(po))')
     change(index, 'case"output":return`${e.append?mo:po}${e.path}`;', 'case"output":return e;')
     change(index, 'return{entry:{kind:"output",path:i,append:n}}', 'return{entry:{kind:"output",path:i,append:n,position:0}}')
@@ -120,8 +75,6 @@ def rewrite(inputs):
     change(index, 'if(i.get(1)===i.get(2)&&["output","readwrite"].includes(i.get(1)?.kind))p=m=S(1);', 'i.get(1)?.kind==="output"&&(p=S(1)),i.get(2)?.kind==="output"&&(m=S(2));if(i.get(1)===i.get(2)&&["output","readwrite"].includes(i.get(1)?.kind))p=m=S(1);')
     change(index, 'if(t.kind==="output")return await e.fs.appendFile(t.path,r,s),!0;', 'if(t.kind==="output"){let ohosBytes=s==="binary"?r:Ut(r);if(t.append)await e.fs.appendFile(t.path,ohosBytes,"binary");else{let ohosAt=t.position??0;await e.fs.writeFile(t.path,ohosBytes,{encoding:"binary",ohosWritePosition:ohosAt});t.position=ohosAt+ohosBytes.length}return!0;}')
     change(index, 'n.length>0&&(t=e.executionScope.accountResult(t,"redirection"));', '(n.length>0||e.state.fileDescriptors?.has(1)||e.state.fileDescriptors?.has(2))&&(t=e.executionScope.accountResult(t,"redirection"));')
-    # These are capture boundaries, not inherited file sinks. Restore the
-    # exact descriptor/closed state even when the nested command throws.
     capture = ('async function ohosCaptureOutput(e,fds,run){let saved=new Map,closed=new Map;'
                'for(let fd of fds){pn(e,saved,fd);closed.set(fd,e.state.closedStandardFds?.has(fd)===true);'
                'e.state.closedStandardFds?.delete(fd);ct(e,fd,{kind:"dup-out",sourceFd:fd})}'
@@ -135,21 +88,14 @@ def rewrite(inputs):
     snapshot = ('function ohosSnapshotStandard(e,r,fd){pn(e,r.standardSnapshot,fd);'
                 'r.standardClosedSnapshot.has(fd)||r.standardClosedSnapshot.set(fd,e.state.closedStandardFds?.has(fd)===true);return true}')
     change(index, 'async function mn(', capture + position + pipe_both + snapshot + 'async function mn(')
-    # |& applies its implicit 2>&1 after the command's explicit redirects.
-    # Route it through the same prepared alias, not a later stderr+stdout join.
     change(index, 'N=await n(g,s)', 'N=await(u&&!b?ohosCaptureOutput(e,[1],()=>n((t.pipeStderr?.[y]??!1)?ohosPipeBoth(g):g,s)):n(g,s))')
     change(index, 'e.state.suppressVerbose=!0;try{let h=await e.executeScript(t.body)', 'e.state.suppressVerbose=!0;try{let h=await ohosCaptureOutput(e,[1],()=>e.executeScript(t.body))')
     change(index, 'if(t.direction==="input"){let o=await Jc(e,t.body,void 0)', 'if(t.direction==="input"){let o=await ohosCaptureOutput(e,[1],()=>Jc(e,t.body,void 0))')
-    # Extend the same root-serialized, copy-on-write and no-follow write path.
-    # A position write uses a write-only handle and does not read a whole file.
     change(index, 'r?.ohosOverwriteAtStart===true&&await this.appendFileUnlocked(t,new Uint8Array(),r);await this.writeFileUnlocked(t,n,r)', 'ohosWritePosition(r)!==void 0&&await this.appendFileUnlocked(t,new Uint8Array(),r);await this.writeFileUnlocked(t,n,r)')
     change(index, 'async writeFile(t,n,r){await this.withFilesystemMutation(async()=>{ohosWritePosition(r)!==void 0', 'async writeFile(t,n,r){let ohosAt=ohosWritePosition(r);if(ohosAt!==void 0){n=Ft(n,ot(r));if(!Number.isSafeInteger(ohosAt+n.byteLength))throw new RangeError("OH output position overflow");r={...r,ohosWritePosition:ohosAt}}await this.withFilesystemMutation(async()=>{ohosWritePosition(r)!==void 0')
     change(index, 'r?.ohosOverwriteAtStart===true||await d.truncate(0),await d.writeFile(a);return', 'let ohosAt=ohosWritePosition(r);if(ohosAt===void 0){await d.truncate(0);await d.writeFile(a)}else{if(!Number.isSafeInteger(ohosAt+a.byteLength))throw new RangeError("OH output position overflow");let ohosDone=0;while(ohosDone<a.byteLength){let{bytesWritten:ohosCount}=await d.write(a,ohosDone,a.byteLength-ohosDone,ohosAt+ohosDone);if(ohosCount===0)throw new Error("EIO: OH output write made no progress");ohosDone+=ohosCount}}return')
     change(index, 'if(r?.ohosOverwriteAtStart===true&&u!==null)', 'if(ohosWritePosition(r)!==void 0&&u!==null)')
     change(index, 'async writeFile(t,n,r){if(r?.ohosOverwriteAtStart===true&&await this.exists(t)){let ohosOld=await this.readFileBuffer(t),ohosNew=Ft(n,ot(r));if(ohosOld.byteLength>ohosNew.byteLength){this.assertCanAllocate(this.resolvePathWithSymlinks(t),ohosOld.byteLength);let ohosMerged=ohosOld.slice();ohosMerged.set(ohosNew);n=ohosMerged}}this.writeFileSync(t,n,r)}', 'async writeFile(t,n,r){let ohosAt=ohosWritePosition(r);if(ohosAt!==void 0){let ohosOld=await this.exists(t)?await this.readFileBuffer(t):new Uint8Array,ohosNew=Ft(n,ot(r)),ohosSize=Math.max(ohosOld.byteLength,ohosAt+ohosNew.byteLength);if(!Number.isSafeInteger(ohosSize))throw new RangeError("OH output position overflow");this.assertCanAllocate(this.resolvePathWithSymlinks(t),ohosSize);let ohosMerged=new Uint8Array(ohosSize);ohosMerged.set(ohosOld);ohosMerged.set(ohosNew,ohosAt);n=ohosMerged}this.writeFileSync(t,n,r)}')
-    # Live output has a stable destination identity. Routing consumes the
-    # command's bytes once; compound results cannot reinterpret that identity.
-    # The private WeakMap keeps collector storage out of exposed FD records.
     live = ('var ohosLiveData=new WeakMap;'
             'function ohosNewSink(fd){let s={kind:"dup-out",sourceFd:fd};ohosLiveData.set(s,{chunks:[],bytes:0});return s}'
             'function ohosCreateOutput(){return{stdout:ohosNewSink(1),stderr:ohosNewSink(2)}}'
@@ -212,8 +158,6 @@ def rewrite(inputs):
     errors = 'chunks/chunk-EFORKKSH.js'
     change(errors, 'import{a as c}from"./chunk-GN6CQ3J4.js";', 'import{a as c,e as ohosEncode}from"./chunk-GN6CQ3J4.js";')
     change(errors, 'prependOutput(t,e){this.stdout=t+this.stdout,this.stderr=e+this.stderr,this.internalOutputAccounting.stdout+=c(t),this.internalOutputAccounting.stderr+=c(e)}', 'prependOutput(t,e,k="text",s="text"){let b=k==="bytes"?e:ohosEncode(e),a=s==="bytes"?t:ohosEncode(t);this.stdout=a+(this.stdoutKind==="bytes"||this.stdoutEncoding==="binary"?this.stdout:ohosEncode(this.stdout)),this.stdoutKind="bytes",this.stderr=b+(this.stderrKind==="bytes"?this.stderr:ohosEncode(this.stderr)),this.stderrKind="bytes",this.internalOutputAccounting.stdout+=a.length,this.internalOutputAccounting.stderr+=b.length}')
-    # The published bundle has a fixed set of error/loop transfer sites. Count
-    # every rewrite so an upstream shape change cannot silently omit a path.
     import re
     def counted(pattern, replacement, count):
         value, actual = re.subn(pattern, replacement, texts[index])
@@ -227,9 +171,6 @@ def rewrite(inputs):
     counted(r'append\("stdout",([a-zA-Z]+)\.stdout\)', r'append("stdout",\1.stdout,0,Kf(\1))', 1)
     counted(r'append\("stderr",([a-zA-Z]+)\.stderr,\1\.internalOutputAccounting\.stderr\)', r'append("stderr",\1.stderr,\1.internalOutputAccounting.stderr,\1.stderrKind??"text")', 8)
     counted(r'append\("stderr",([a-zA-Z]+)\.stderr\)', r'append("stderr",\1.stderr,0,\1.stderrKind??"text")', 1)
-    # The older loop accumulator also receives typed command/error results.
-    # Keep both streams as bytes inside it, and preserve already-accounted
-    # byte counts when a multi-level break/continue crosses another loop.
     counted(r'\.append\(([a-zA-Z]+)\.stdout,\1\.stderr\)', r'.append(_t(\1),ohosStderrBytes(\1))', 10)
     counted(r't\+=e\.stdout', 't+=_t(e)', 2)
     counted(r'n\+=e\.stderr', 'n+=ohosStderrBytes(e)', 2)
@@ -240,8 +181,6 @@ def rewrite(inputs):
     change(index, 't.stdout=i.stdout,t.stderr=i.stderr,t.internalOutputAccounting=', 't.stdout=i.stdout,t.stdoutKind=Kf(i),t.stderr=i.stderr,t.stderrKind=i.stderrKind,t.internalOutputAccounting=')
     change(index, 'i.internalOutputAccounting??{stdout:M(i.stdout),stderr:M(i.stderr)}', 'i.internalOutputAccounting??{stdout:_t(i).length,stderr:ohosStderrBytes(i).length}')
     change(index, 'e.errorCause.stdout=e.error.stdout,e.errorCause.stderr=e.error.stderr,e.errorCause', 'e.errorCause.stdout=e.error.stdout,e.errorCause.stdoutKind=Kf(e.error),e.errorCause.stderr=e.error.stderr,e.errorCause.stderrKind=e.error.stderrKind,e.errorCause')
-    # Command substitution is explicitly a textual consumer. Both a caught
-    # exit and a nested exec result may now carry bytes; decode only here.
     change(index, 'c.stdout?.replace(/\\n+$/,"")??""', 'ii(c).replace(/\\n+$/,"")')
     change(index, 'u.stdout.replace(/\\n+$/,"")', 'ii(u).replace(/\\n+$/,"")')
     change_many(index, 'c.stdout.replace(/\\n+$/,"")', 'ii(c).replace(/\\n+$/,"")', 2)
@@ -249,15 +188,8 @@ def rewrite(inputs):
     change(index, 'function Cr(', 'function ohosControlFlowLimit(t,n,r,s){try{cn(t,n,r,s)}catch(e){if(e instanceof $)e.stdoutKind="bytes",e.stderrKind="bytes",e.internalOutputAccounting={stdout:r.length,stderr:s.length};throw e}}function Cr(')
     counted(r'cn\((`[^`]+`),"iterations",([a-zA-Z]+)\.stdout,\2\.stderr\)', r'ohosControlFlowLimit(\1,"iterations",\2.stdout,\2.stderr)', 4)
     change(index, 'stderr:`${n}${s}\n`,exitCode:1', 'stderr:n+Ut(`${s}\n`),stderrKind:"bytes",exitCode:1')
-    # These bytes are created after accountResult(t), so they have no prior
-    # accounting credit. Include them before transfer to any live/file sink.
     change(index, 'c+=`bash: echo: write error: No space left on device\n`,', 'c+=ohosRoutingDiagnostic(e,`bash: echo: write error: No space left on device\n`),')
     change(index, 'v+=`${a?"":"bash: "}${o}: write error: Bad file descriptor\n`,', 'v+=ohosRoutingDiagnostic(e,`${a?"":"bash: "}${o}: write error: Bad file descriptor\n`),')
-    # Preserve the boolean projection of the legacy returned streams before
-    # live routing consumes their strings. No byte buffer, physical descriptor,
-    # cursor, native builtin, or output budget is changed by this history.
-    # Scoped standard redirects affect the enclosing command's return routes;
-    # persistent exec and numeric dup also update the inherited logical source.
     logical = ('function ohosLogicalRoles(e){let s=e.state;if(!s.ohosLogicalRoles){let m=new Map;'
                'for(let[fd,raw]of s.fileDescriptors??[]){let v=s.inputFds?.has(fd)?null:Pp(raw);m.set(fd,v?.kind==="dup-out"?(v.sourceFd===1?1:v.sourceFd===2?2:0):0)}'
                'for(let fd of s.closedStandardFds??[])m.set(fd,0);s.ohosLogicalRoles=m}return s.ohosLogicalRoles}'
@@ -279,16 +211,11 @@ def rewrite(inputs):
                'function ohosLogicalLoopStart(e){let frame=ohosLogicalCurrent(e);return{frame,mark:frame?.stderrMark}}'
                'function ohosLogicalLoopStderr(loop){return!!loop.frame&&loop.frame.stderrMark!==loop.mark}')
     change(index, 'function Cr(', logical + 'function Cr(')
-    # A statement/command commits its projection once to its immediate parent.
-    # A capture suppresses its captured stdout projection while stderr still
-    # belongs to the caller. This state is separate from physical sink drains.
     change(index, 'async executeStatement(t){', 'async executeStatement(t){let f=ohosLogicalPush(this.ctx);try{return await this.ohosExecuteStatement(t)}finally{ohosLogicalPop(this.ctx,f)}}async ohosExecuteStatement(t){')
     change(index, 'async executeCommand(t,n,r=!1){', 'async executeCommand(t,n,r=!1){let f=ohosLogicalPush(this.ctx);try{return await this.ohosExecuteCommand(t,n,r)}finally{ohosLogicalPop(this.ctx,f)}}async ohosExecuteCommand(t,n,r=!1){')
     change(index, 'async function ohosCaptureOutput(e,fds,run){let saved=', 'async function ohosCaptureOutput(e,fds,run){let ohosFrame=ohosLogicalPush(e);let saved=')
     change(index, 'finally{Fs(e,saved);for(let[fd,wasClosed]of closed)', 'finally{ohosLogicalPop(e,ohosFrame,fds);Fs(e,saved);for(let[fd,wasClosed]of closed)')
     change(index, 'ct(e,fd,s)}', 'ct(e,fd,s,fd)}')
-    # The prepared map carries logical return targets in parallel to its
-    # existing physical targets. It never changes table size or entry shape.
     change(index, 'a=new Map([[0,o(0,{kind:"dup-in",sourceFd:0})],[1,o(1,ohosDefaultEntry(e,1))],[2,o(2,ohosDefaultEntry(e,2))]])', 'a=ohosPreparedLogical(e,new Map([[0,o(0,{kind:"dup-in",sourceFd:0})],[1,o(1,ohosDefaultEntry(e,1))],[2,o(2,ohosDefaultEntry(e,2))]]))')
     change(index, 'm=(y,g)=>{y!==null&&y<Se&&(r.policy==="persistent"?(a.set(y,g),e.state.closedStandardFds?.delete(y),ct(e,y,g)):E(y,g))}', 'm=(y,g,role=ohosLogicalEntry(e,g,a.ohosLogicalRoutes))=>{y!==null&&y<Se&&(a.ohosLogicalRoutes.set(y,role),r.policy==="persistent"?(a.set(y,g),e.state.closedStandardFds?.delete(y),ct(e,y,g,role)):E(y,g,role))}')
     change(index, 'E=(y,g)=>{a.set(y,g),pn(e,r.standardSnapshot,y),', 'E=(y,g,role=ohosLogicalEntry(e,g,a.ohosLogicalRoutes))=>{a.set(y,g),a.ohosLogicalRoutes.set(y,role),pn(e,r.standardSnapshot,y),')
@@ -301,8 +228,6 @@ def rewrite(inputs):
     change(index, 't.set(n,{raw:Is(e,n),isInput:', 't.set(n,{ohosLogicalRole:ohosLogicalRole(e,n),raw:Is(e,n),isInput:')
     change(index, 'for(let[r,{raw:s,isInput:i,aliases:o}]of t)', 'for(let[r,{raw:s,isInput:i,aliases:o,ohosLogicalRole:role}]of t)')
     change(index, 'if(s===void 0){Rt(e,r);continue}_s(e,r,s,i);', 'if(s===void 0){Rt(e,r),ohosLogicalSet(e,r,role);continue}ohosLogicalSet(e,r,role);_s(e,r,s,i);')
-    # Aliases retain their logical source at preparation, including an alias
-    # saved before the loop. Ordinary files/input descriptors project to zero.
     change(index, 'let x,C;if(k){let D=P;', 'let x,C,ohosRole=0;if(k){let D=P;')
     change(index, 'C=D,V.kind==="standard"?x=', 'C=D,ohosRole=V.ohosLogicalRole,V.kind==="standard"?x=')
     change(index, 'else x&&ct(e,A,x);C?.move', 'else x&&ct(e,A,x,ohosRole);C?.move')
@@ -311,14 +236,9 @@ def rewrite(inputs):
     change(index, 'sourceFd:P.fd}):m(b,P.entry);if(g.operator==="<&"', 'sourceFd:P.fd},P.ohosLogicalRole):m(b,P.entry,P.ohosLogicalRole);if(g.operator==="<&"')
     change(index, 'a.set(b,{kind:"closed"}),(r.policy', 'a.set(b,{kind:"closed"}),a.ohosLogicalRoutes.set(b,0),(r.policy')
     change(index, 'a.set(A.sourceFd,{kind:"closed"}),(r.policy', 'a.set(A.sourceFd,{kind:"closed"}),a.ohosLogicalRoutes.set(A.sourceFd,0),(r.policy')
-    # Scope copies carry only this small metadata map; real FD copying,
-    # read/write cursor updates and persistent exec behavior remain untouched.
     change(index, 't.nextFd=s.nextFd}', 't.nextFd=s.nextFd;t.ohosLogicalRoles=s.ohosLogicalRoles?new Map(s.ohosLogicalRoles):void 0}')
     change(index, 'nextFd:e.nextFd,readonlyVars:e.readonlyVars', 'nextFd:e.nextFd,ohosLogicalRoles:e.ohosLogicalRoles,readonlyVars:e.readonlyVars')
     change(index, 'e.env=new Map(e.env),e.arrays=', 'e.ohosLogicalRoles=e.ohosLogicalRoles?new Map(e.ohosLogicalRoles):void 0;e.env=new Map(e.env),e.arrays=')
-    # Project at the last point where the command's bytes still exist. The
-    # extra delivery-only mn call has no prepared routes and does not migrate
-    # the already committed projection a second time.
     change(index, 'if(l!==""||c!==""){let b=l,v=c;', 'ohosLogicalRoute(e,t,i,l,c);if(l!==""||c!==""){let b=l,v=c;')
     change(index, 'function ohosControlFlowLimit(t,n,r,s){', 'function ohosControlFlowLimit(t,n,r,s,loop){')
     change(index, 'if(e instanceof $)e.stdoutKind="bytes",e.stderrKind="bytes",e.internalOutputAccounting={stdout:r.length,stderr:s.length};throw e}}', 'if(e instanceof $){if(!s&&ohosLogicalLoopStderr(loop))e.stderr="";e.stdoutKind="bytes",e.stderrKind="bytes",e.internalOutputAccounting={stdout:r.length,stderr:s.length}}throw e}}')
@@ -326,10 +246,6 @@ def rewrite(inputs):
     change(index, 'e.state.loopDepth++;try{for(let o of i)', 'let ohosLoop=ohosLogicalLoopStart(e);e.state.loopDepth++;try{for(let o of i)')
     change(index, 't.init&&await J(e,t.init.expression),e.state.loopDepth++;try{', 't.init&&await J(e,t.init.expression);let ohosLoop=ohosLogicalLoopStart(e);e.state.loopDepth++;try{')
     change_many(index, 'a.owns&&(e.state.groupStdin=a.stdin),e.state.loopDepth++;try{', 'a.owns&&(e.state.groupStdin=a.stdin);let ohosLoop=ohosLogicalLoopStart(e);e.state.loopDepth++;try{', 2)
-    # A loop's legacy accumulator only accepts its body and, for while /
-    # until, its condition statements. Arithmetic/word expansions are not
-    # appended there. Sample the same six awaits, including exceptional return,
-    # without introducing another async call or changing real output delivery.
     change(index, 'f={stdout:false,stderr:false,stderrMark:{}}', 'f={stdout:false,stderr:false,stdoutMark:{},stderrMark:{}}')
     change(index, 'if(f.stdout&&!captured.includes(1))p.stdout=true;', 'if(f.stdout&&!captured.includes(1))p.stdout=true,p.stdoutMark={};')
     change(index, 'function ohosLogicalLoopStart(e){let frame=ohosLogicalCurrent(e);return{frame,mark:frame?.stderrMark}}function ohosLogicalLoopStderr(loop){return!!loop.frame&&loop.frame.stderrMark!==loop.mark}',
@@ -338,8 +254,6 @@ def rewrite(inputs):
            'function ohosLogicalLoopNote(loop,mark){if(loop.frame){loop.stdout=loop.stdout||loop.frame.stdoutMark!==mark.stdout;loop.stderr=loop.stderr||loop.frame.stderrMark!==mark.stderr}}'
            'function ohosLogicalLoopFinish(loop,acc){if(loop.frame){loop.frame.stdout=loop.priorStdout||loop.stdout||!!acc.stdout;loop.frame.stderr=loop.priorStderr||loop.stderr||!!acc.stderr}}'
            'function ohosLogicalLoopStderr(loop){return loop.stderr}')
-    # Preserve any contribution made by preparation before this loop function;
-    # exclude this function's word/init/update/condition arithmetic expansions.
     change_many(index, 'let ohosLoop=ohosLogicalLoopStart(e);', '', 4)
     change(index, 'async function Dm(e,t){let n=new gn(e),r=0,s=0;', 'async function Dm(e,t){let n=new gn(e),ohosLoop=ohosLogicalLoopStart(e),r=0,s=0;')
     change(index, 'let r=new gn(e),s=0,i=0;t.init&&await J(e,t.init.expression);', 'let r=new gn(e),ohosLoop=ohosLogicalLoopStart(e),s=0,i=0;t.init&&await J(e,t.init.expression);')
@@ -354,21 +268,12 @@ def rewrite(inputs):
            'let ohosMark=ohosLogicalLoopMark(ohosLoop),c;try{c=await da(e,t.condition)}finally{ohosLogicalLoopNote(ohosLoop,ohosMark)}if(s.append(_t(c),ohosStderrBytes(c))')
     change(index, 'let f=await e.executeStatement(u);s.append(_t(f),ohosStderrBytes(f))',
            'let ohosMark=ohosLogicalLoopMark(ohosLoop),f;try{f=await e.executeStatement(u)}finally{ohosLogicalLoopNote(ohosLoop,ohosMark)}s.append(_t(f),ohosStderrBytes(f))')
-    # A finished nested loop must return its own accumulator's projection, not
-    # leak excluded arithmetic-expansion history to a surrounding loop.
     change(index, 'finally{e.state.loopDepth--}return n.build(r)}', 'finally{ohosLogicalLoopFinish(ohosLoop,n);e.state.loopDepth--}return n.build(r)}')
     change(index, 'finally{e.state.loopDepth--}return r.build(s)}', 'finally{ohosLogicalLoopFinish(ohosLoop,r);e.state.loopDepth--}return r.build(s)}')
     change_many(index, 'finally{e.state.loopDepth--,a.owns&&(e.state.groupStdin=l)}return s.build(i)}',
            'finally{ohosLogicalLoopFinish(ohosLoop,s);e.state.loopDepth--,a.owns&&(e.state.groupStdin=l)}return s.build(i)}', 2)
-    # A missing non-standard logical role already means zero. Do not retain
-    # closed descriptor numbers as zero-valued historical map entries.
     change(index, 'function ohosLogicalSet(e,fd,role){ohosLogicalRoles(e).set(fd,role)}',
            'function ohosLogicalSet(e,fd,role){let m=ohosLogicalRoles(e);fd>=3&&role===0?m.delete(fd):m.set(fd,role)}')
-    # A readwrite entry is one open-description object, with raw bytes and a
-    # byte cursor. Dup, temporary redirection, and shallow subshell snapshots
-    # retain its identity; rebinding a descriptor creates a different object.
-    # The existing stdin interface remains decoded text, so hn converts its
-    # consumption once. Readwrite progress is already shared across subshells.
     readwrite_helpers = r'''
 var ohosReadwriteDecoder=new TextDecoder("utf-8",{ignoreBOM:true});
 function ohosReadwriteText(e){let b=Ft(e.content.slice(e.position),"binary");return e.position===0?Mt(b):ohosReadwriteDecoder.decode(b)}
@@ -420,9 +325,6 @@ function ohosReadCharEnd(s,count){let end=0,characters=0;while(end<s.length&&cha
     change(index,
            'let a=o.find(l=>n.has(l));a!==void 0&&bo(e,r,a)',
            'let a=o.find(l=>n.has(l)&&(s?.kind!=="readwrite"||n.get(l)===s));a!==void 0&&bo(e,r,a)')
-    # Text units remain the existing interface to hn. For readwrite text only,
-    # -n/-N may not return one half of a supplementary scalar and then charge
-    # the complete four-byte span. Other descriptor input contracts are unchanged.
     change(index, 'let b=i===""?"\\0":i,v="",k=0,A=I=>',
            'let ohosReadChars=(g?y:nt(e,r>=0?r:(!n&&e.state.groupStdin!==void 0?e.state.groupStdinSourceFd??0:0))??nt(e,0))?.kind==="readwrite";let b=i===""?"\\0":i,v="",k=0,A=I=>')
     change(index,
@@ -435,36 +337,22 @@ function ohosReadCharEnd(s,count){let end=0,characters=0;while(end<s.length&&cha
     change(index, old_read_n, new_read_n)
 
 
-    # An explicit nonzero read -u of a readwrite description observes current
-    # authorized path bytes. Keep the open-description object and byte cursor;
-    # the subsequent text view and consumption use this one successful read.
-    # Existing -N precedence, zero-character reads and -t0 remain unchanged.
     change(index, 'function ea(e,t,n,r=-1){', 'async function ea(e,t,n,r=-1){')
     change(index, 'if(g){let I=Ls(e,u);',
            'if(g){if(y?.kind==="readwrite"&&(l>=0?l:a)!==0){try{y.content=await In(e.fs,y.path)}catch(ohosError){return L("",`bash: read: ${u}: ${ohosError.message}\n`,1)}}let I=Ls(e,u);')
 
-    # Plain multi-key uniqueness must include every selected key. Preserve the
-    # complete legacy path for single/no keys, global -b and specialized
-    # comparisons: their normalization rules differ from string equality.
-    # JSON encodes the tuple without separator collisions; retained rows keep
-    # their original text and the existing sorted order.
     change('chunks/chunk-6R4OQQWP.js', 'function E(u,r){',
            'function E(u,r){if(r.keys.length>1&&!r.ignoreLeadingBlanks&&!r.keys.some(n=>["numeric","humanNumeric","versionSort","dictionaryOrder","monthSort"].some(d=>n[d]??r[d]))){let e=new Set;return u.filter(s=>{let i=JSON.stringify(r.keys.map(n=>{let d=v(s,n,r.fieldDelimiter);return(n.ignoreCase??r.ignoreCase)?d.toLowerCase():d}));return e.has(i)?!1:(e.add(i),!0)})}')
-    # Endpoint tolerance must not admit a starting value outside the directed range.
     change('chunks/chunk-RIIUVFUS.js', 'let s=[],q=t=>',
            'if(a>0?d>l:d<l)return{stdout:"",stderr:"",exitCode:0};let s=[],q=t=>')
-    # Scientific notation carries decimal places in its exponent.
     change('chunks/chunk-RIIUVFUS.js', 'q=t=>{let o=String(t),F=o.indexOf(".");return F===-1?0:o.length-F-1}',
            'q=t=>{let[o,F="0"]=String(t).split("e"),n=o.indexOf(".");return Math.max(0,(n===-1?0:o.length-n-1)-Number(F))}')
-    # toFixed is limited to 100 places; retain smaller nonzero values without expansion.
     change_many('chunks/chunk-RIIUVFUS.js', 'h>0?t.toFixed(h):String(Math.round(t))',
                 'h>100?String(t):h>0?t.toFixed(h):String(Math.round(t))', 2)
-    # All-slash operands denote the virtual root; an empty operand must stay empty.
     change('chunks/chunk-ZDPFA4L3.js', 'let e=t.replace(/\\/+$/,"")',
            'let e=t.replace(/\\/+$/,"")||t.slice(0,1)')
     change('chunks/chunk-FX4RBUYU.js', 'let a=n.replace(/\\/+$/,"")',
            'let a=n.replace(/\\/+$/,"")||n.slice(0,1)')
-    # Keep each record's LF when reversing; an unterminated record gets none.
     tac = 'chunks/chunk-LI6PTSPD.js'
     change(tac, 'async function c(t,e){',
            'function ohosTacRecords(t){let n=t.split("\\n");for(let i=0;i<n.length-1;i++)n[i]+="\\n";return n.reverse().join("")}async function c(t,e){')
@@ -472,11 +360,9 @@ function ohosReadCharEnd(s,count){let end=0,characters=0;while(end<s.length&&cha
            'return{stdout:ohosTacRecords(await e.fs.readFile(i))')
     change(tac, 'let n=e.stdin.split(`\n`);n[n.length-1]===""&&n.pop();let o=n.reverse();return{stdout:o.length>0?`${o.join(`\n`)}\n`:""',
            'return{stdout:ohosTacRecords(e.stdin)')
-    # A true OR result must not leave valid following terms unparsed.
     change('chunks/chunk-TUQG2YRH.js', 'if(e!=="0"&&e!=="")return e;e=r',
            'if(e==="0"||e==="")e=r')
 
-    # wc -m and -c are independent columns, including combined options and totals.
     wc = 'chunks/chunk-P5BOIHWV.js'
     change(wc, 'x(r,o,n,c,"",0)', 'x(r,o,n,c,"",0,l,e)')
     change(wc, 'let d=[],m=0,g=0,u=0;', 'let d=[],m=0,g=0,u=0,ohosBytes=0;')
@@ -487,18 +373,12 @@ function ohosReadCharEnd(s,count){let end=0,characters=0;while(end<s.length&&cha
     change(wc, '{lines:l,words:e,third:n}', '{lines:l,words:e,third:n,bytes:o}')
     change(wc, 'function x(a,f,s,o,n,l){', 'function x(a,f,s,o,n,l,ohosBytes,ohosChars){')
     change(wc, 'o&&e.push(String(a.third).padStart(l))', 'o&&ohosChars&&e.push(String(a.third).padStart(l)),o&&ohosBytes&&e.push(String(a.bytes).padStart(l))')
-    # A BOM is a character; preserve the decoder's invalid-byte fallback.
     change(wc, 'n=f?Array.from(b(a)).length:o',
            r'ohosWcText=f?b(a):a,n=f?Array.from(ohosWcText).length+(a.startsWith("\xEF\xBB\xBF")&&ohosWcText!==a?1:0):o')
 
-    # VT and FF end words without increasing the newline count.
     change(wc, 'i===" "||i==="\t"||i==="\\r"?',
            'i===" "||i==="\t"||i==="\\r"||i==="\\v"||i==="\\f"?')
 
-    # Refine every prefix in a tied, finite large Number group. Choosing exact
-    # comparison for only some prefix spellings could make ordering cyclic.
-    # In this group, the finite magnitude bounds the true exponent by the
-    # input length plus the finite decimal range; no exponent-sized allocation.
     sort_module = 'chunks/chunk-6R4OQQWP.js'
     sort_numeric_helpers = r'''function ohosDecimalSpan(text) {
   let at = 0;
@@ -562,22 +442,13 @@ function ohosCompareLargeDecimal(left, right, negative) {
            'if(e.numeric){let i=parseFloat(l)||0,n=parseFloat(s)||0;return i-n}',
            'if(e.numeric){let i=parseFloat(l)||0,n=parseFloat(s)||0;if(i===n&&Number.isFinite(i)&&Math.abs(i)>Number.MAX_SAFE_INTEGER)return ohosCompareLargeDecimal(l,s,i<0);return i-n}')
 
-    # Match SET positions to the codepoints already used for input and deletion.
-    # Repeat the last whole SET2 character; an empty SET2 leaves undefined so
-    # the existing nullish fallback still preserves the input character.
     change('chunks/chunk-7M672HB6.js',
            'let p=new Map;for(let i=0;i<h.length;i++){let O=i<e.length?e[i]:e[e.length-1];p.set(h[i],O)}',
            'let p=new Map,ohosSet2=e[Symbol.iterator](),ohosLast;for(let i of h){let O=ohosSet2.next();if(!O.done)ohosLast=O.value;p.set(i,ohosLast)}')
 
-    # MountableFs routes the link location and target in the same virtual
-    # namespace. ReadWriteFs confines a link to one root; another mounted
-    # filesystem is not a path alias into that root.
     change(index,
            'async symlink(t,n){let{fs:r,relativePath:s}=this.routePath(n);return r.symlink(t,s)}',
            'async symlink(t,n){let{fs:r,relativePath:s}=this.routePath(n),ohosTarget=this.routePath(this.resolvePath(yt(n),t));if(ohosTarget.fs!==r)throw new Error(`EXDEV: cross-mount symlink is not supported, symlink \'${n}\'`);return r.symlink(t.startsWith("/")?ohosTarget.relativePath:t,s)}')
-    # A stored absolute link inside the real root has an absolute virtual
-    # first hop. Keep the existing resolved-target check before exposing it;
-    # relative first hops stay byte-exact after that check; external redaction stays intact.
     change(index,
            'if(Ie(l,this.canonicalRoot)){let c=l.slice(this.canonicalRoot.length)||"/";return o==="/"?',
            'if(Ie(l,this.canonicalRoot)){if(!H.isAbsolute(s))return s;if(H.isAbsolute(s)&&Ie(s,this.canonicalRoot))return s.slice(this.canonicalRoot.length)||"/";let c=l.slice(this.canonicalRoot.length)||"/";return o==="/"?')
@@ -585,40 +456,26 @@ function ohosCompareLargeDecimal(left, right, negative) {
            'async readlink(t){let{fs:n,relativePath:r}=this.routePath(t);return n.readlink(r)}',
            'async readlink(t){let{fs:n,relativePath:r}=this.routePath(t),ohosTarget=await n.readlink(r);if(ohosTarget.startsWith("/")){let ohosPath=W(t);for(let ohosMount of this.mounts.keys())if(ohosPath===ohosMount||ohosPath.startsWith(`${ohosMount}/`))return ohosTarget==="/"?ohosMount:`${ohosMount}${ohosTarget}`}return ohosTarget}')
 
-    # -u selects UTC for a naive -d input as well as its formatted output.
-    # Explicit offsets and epochs retain their existing absolute-time path.
     change('chunks/chunk-5ATEFZLC.js', 'p=t!==null?b(t,l):new Date',
            'p=t!==null?b(t,i?"UTC":l):new Date')
 
-    # Native timestamps can differ within one Date millisecond. Keep the
-    # Date fallback for the in-memory filesystem's existing stat shape.
     change('chunks/chunk-5BMPT6SF.js', '(w.mtime??new Date(0)).getTime()',
            '(w.mtimeMs??(w.mtime??new Date(0)).getTime())')
-    # Strip trailing separators only for an ordinary final source component.
-    # Keep special dot components/root handling and use the same name for -v.
     mv = 'chunks/chunk-VGCXKMXN.js'
     change_many(mv, 't.split("/").pop()||t', 'ohosMoveBasename(t)', 2)
     change(mv, 'var A={name:"mv",',
            'function ohosMoveBasename(t){let n=t.replace(/\\/+$/,"").split("/").pop();return n&&n!=="."&&n!==".."?n:t.split("/").pop()||t}var A={name:"mv",')
-    # When copying into an existing directory, strip trailing separators only
-    # for an ordinary final source component. Keep dot/root fallbacks intact.
     change('chunks/chunk-H42OAUJL.js', 'if(f){let c=t.split("/").pop()||t;r=',
            'if(f){let ohosName=t.replace(/\\/+$/,"").split("/").pop(),c=ohosName&&ohosName!=="."&&ohosName!==".."?ohosName:t.split("/").pop()||t;r=')
-    # The shared gzip wrappers advertise binary stdout. Encode list text once
-    # before it enters that carrier so filenames keep their UTF-8 bytes.
     change('chunks/chunk-MHZF23KB.js',
            'return{stdout:h,stderr:l,exitCode:d}}if(n.test)',
            'return{stdout:b(h),stderr:l,exitCode:d}}if(n.test)')
-    # X tests the mode at the start of each clause, or the actual directory
-    # kind. Both direct operands and recursive entries already have that stat.
     chmod = 'chunks/chunk-T4INBNHX.js'
     change(chmod, 'function p(e,a=420){', 'function p(e,a=420,ohosDirectory=false){')
     change(chmod, '(s.includes("x")||s.includes("X"))&&(u|=1)',
            '(s.includes("x")||s.includes("X")&&(ohosDirectory||(i&73)!==0))&&(u|=1)')
     change(chmod, 'p(r,g.mode)', 'p(r,g.mode,g.isDirectory)')
     change(chmod, 'p(f,o.stat.mode)', 'p(f,o.stat.mode,o.stat.isDirectory)')
-    # A literal '-' uses the existing batch stdin byte carrier. Only ordinary
-    # files add input accounting; metadata headers still need UTF-8 encoding.
     head_tail = 'chunks/chunk-CGI6V2HW.js'
     change(head_tail, 'let p=e.fs.resolvePath(e.cwd,c);if((await e.fs.stat(p)).size>',
            'let p=c==="-"?null:e.fs.resolvePath(e.cwd,c);if(p!==null&&(await e.fs.stat(p)).size>')
@@ -627,14 +484,9 @@ function ohosCompareLargeDecimal(left, right, negative) {
            'g+=d.length,p!==null&&e.executionScope?.consumeInput(d.length,i),B&&')
     change(head_tail, 'o.append(I(`==> ${c} <==\n`))',
            'o.append(I(`==> ${p===null?"standard input":c} <==\n`))')
-    # Case folding is for matching; default output keeps the source join field.
     change('chunks/chunk-B5Z5HTFY.js', 'r=i?.joinKey??l?.joinKey??""',
            'r=(i?i.fields[n.field1-1]:l?.fields[n.field2-1])??""')
 
-    # Avoid one cons-string node per output byte: large valid UTF-8 output
-    # otherwise exhausts the fixed Worker heap before reaching its 64 MiB cap.
-    # Keep the original length checks before allocating and alter only this
-    # verified OH-private module, never global built-ins or the npm package.
     codec = 'chunks/chunk-GN6CQ3J4.js'
     change(codec, 'var u=new TextDecoder', 'import{Buffer as ohosBuffer}from"node:buffer";var u=new TextDecoder')
     change(codec, 'let e=y.encode(t),o="";for(let r=0;r<e.length;r++)o+=String.fromCharCode(e[r]);return o',
@@ -642,8 +494,6 @@ function ohosCompareLargeDecimal(left, right, negative) {
     change(codec, 'let e="";for(let o=0;o<t.length;o++)e+=String.fromCharCode(t[o]);return e',
            'return ohosBuffer.from(t).toString("latin1")')
 
-    # Keep the age predicates' existing mtime input. Only -newer compares
-    # the extra precision carried by ordinary and stat-dependent prune contexts.
     find = 'chunks/chunk-YUFU7O6I.js'
     change(find, 'ne.set(c,p.mtime?.getTime()??Date.now())',
            'ne.set(c,p.mtimeMs??p.mtime?.getTime()??Date.now())')
@@ -654,8 +504,6 @@ function ohosCompareLargeDecimal(left, right, negative) {
     change(find, '{matches:t.mtime>n,pruned:!1,printed:!1}',
            '{matches:(t.mtimeMs??t.mtime)>n,pruned:!1,printed:!1}')
 
-    # File timestamp predicates keep the filesystem's fractional precision;
-    # Date remains the existing fallback when no numeric timestamp is supplied.
     change(index, 'return o!==null&&(a===null||o.mtime>a.mtime)',
            'return o!==null&&(a===null||(o.mtimeMs??o.mtime)>(a.mtimeMs??a.mtime))')
     change(index, 'return a!==null&&(o===null||o.mtime<a.mtime)',

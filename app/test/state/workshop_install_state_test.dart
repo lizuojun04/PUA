@@ -41,7 +41,6 @@ void main() {
       changed: (item, {required removed}) async => notices.add((item: item, removed: removed)));
     final controller = container.read(workshopInstallProvider.notifier);
     final pending = controller.install(stateEntry());
-    // Observe the actual operation before any assertion can fail.
     final operationSettled = stateSettled(pending);
     try {
       await stateSignal(entered, pending);

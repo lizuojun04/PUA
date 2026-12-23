@@ -8,11 +8,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillOutcomes
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTrace
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Per-launch session admission. The registry lock protects attribution, pending calls and screen/App
- * leases only. It is never held across driver work, UI waits, listeners or a worker join.
- * Lease waits happen before the selected screen worker, so a holder can continue and release.
- */
 class PhoneTaskSessions(
     private val clock: () -> Long,
     private val idSource: () -> Long,
@@ -24,22 +19,17 @@ class PhoneTaskSessions(
     private val maxRuns: Int = MAX_RUNS_PER_LAUNCH,
     private val settleResources: (Long) -> Unit = {},
     private val dispatchCleanup: (() -> Unit) -> Unit = { it() },
-    // These leaf callbacks perform bounded trace/draft memory work only; never emit UI or perform IO.
     private val startSkillScope: (PhoneTasks.Owner, String?, String?) -> Long? = { _, _, _ -> null },
     private val completeSkillScope: (PhoneTasks.Owner, Long, String) -> Boolean = { _, _, _ -> false },
-    // Runs outside registry/Tasks locks while this record cannot start or resume another scope.
     private val cancelScope: (Task, PhoneTasks.Snapshot) -> Unit = { task, state ->
         if (state.stopped) task.activeWorker?.interruptCurrent(task.tasks)
     },
     private val journal: PhoneTaskJournal? = null,
     private val createBackgroundWorker: () -> SerialWorker = { SerialWorker("dsh-phone-background") },
-    // Pure in-memory capability/setting snapshot. Never probe a peer or read preferences here.
     private val backgroundCapacity: () -> Int = { 1 },
     private val recoveryReady: () -> Boolean = { false },
-    // Connection preparation precedes any new screen lease and runs outside registry/Tasks locks.
     private val prepareBackground: (Task, PhoneTasks.Owner) -> String? = { _, _ -> null },
     private val trace: PhoneTrace? = null,
-    // Checks and clears the retired driver's local observations. Never performs platform I/O.
     private val parkScreen: ((Long) -> Boolean)? = null,
     private val parkedCleanupChanged: () -> Unit = {},
 ) {
@@ -66,7 +56,6 @@ class PhoneTaskSessions(
         @Volatile internal var resourceTaskId = 0L
         internal var cleanupFailed = false
         internal var cleanupRetryTaskId: Long? = null
-        // Full requested set while waiting; holders can change before this waiter wakes.
         internal var waitingScreens: List<PhoneScreen> = emptyList()
         internal var waitingApps: Set<PhoneAppIdentity> = emptySet()
         internal var waitingUnknownApp = false
@@ -96,17 +85,13 @@ class PhoneTaskSessions(
         internal var takeoverOwner: PhoneTasks.Owner? = null
         internal var moveForUser: (() -> String)? = null
         @Volatile internal var expired = false
-        // Capture the first expiry's clock fact before interrupting its runner.
         @Volatile internal var expiredAt: Long? = null
-        // Ready-plan diagnostics only, published once under this monitor before expiry.
-        // They live with this admission and never change a receipt or a later call.
         @Volatile internal var planWarnings: List<String> = emptyList()
-        // Set only by the operator before dispatch. Publish the original receipt before cleanup observers run.
         internal var operatorReceipt: AtomicReference<ToolOutput>? = null
         internal var operatorWriteRetry: OperatorWriteRetry? = null
         internal var operatorObservationOnly = false
-        internal var takeoverCancelled = false // Protected by this admission.
-        internal var runner: Thread? = null // Protected by this Admission, including interrupt and detach.
+        internal var takeoverCancelled = false
+        internal var runner: Thread? = null
     }
 
     internal fun deadlineMs(a: Admission): Long = minOf(a.startedAt + PhoneCore.MAX_TOTAL_MS, a.parentDeadlineMs ?: Long.MAX_VALUE)
@@ -120,7 +105,6 @@ class PhoneTaskSessions(
                 a.expiredAt = clock()
                 a.expired = true
             }
-            // Do not take a Thread out of this lock: it could return to the pool before interrupt.
             a.runner?.interrupt()
         }
         return deadlineOutput(a)
@@ -141,7 +125,6 @@ class PhoneTaskSessions(
     private var callerLaunch = 0L
     private var modernCallerSeen = false
 
-    /** Only the real runtime launch entry resets capability, never bridge retirement. */
     fun beginCallerLaunch() = synchronized(lock) {
         callerLaunch++
         modernCallerSeen = false
@@ -157,13 +140,11 @@ class PhoneTaskSessions(
     private var legacy = Task(null, null, legacyTasks, legacyCore)
     private val entries = linkedMapOf(Key(null, null) to legacy)
     private val stoppedSessions = HashSet<String?>()
-    // Ambient stops can recover into a new run; an explicit user stop revokes that option.
     private val recoverableStoppedSessions = HashSet<String>()
     private val endedRuns = HashMap<Key, String>()
     private val retainedRuns = HashSet<Key>()
     private val lastAdmitted = mutableMapOf<String?, Task>()
     private var mainHolder: Task? = null
-    // Retired/paused/draining holders remain here until their original cleanup succeeds.
     private val backgroundHolders = linkedSetOf<Task>()
 
     private class Parked(val launch: Long, val session: String, val taskId: Long, var lastRun: String, var idleSince: Long) {
@@ -171,26 +152,21 @@ class PhoneTaskSessions(
         var closeRequested = false
         var cleanupFailed = false
     }
-    // The only physical identifier here is the retired task ID, used for cleanup. No driver or grant.
     private val parked = linkedMapOf<Long, Parked>()
-    // Only session IDs already occupying this launch's bounded run registry are retained here.
     private val removedHostSessions = hashSetOf<String>()
     private fun heldSlotCount() = backgroundHolders.size + parked.size
     fun backgroundHeldSlots(): Int = synchronized(lock) { heldSlotCount() }
 
-    /** Setter barrier: old acquisitions finish before it returns; waiters re-read the new limit. */
     fun backgroundCapacityChanged() {
         synchronized(lock) { lock.notifyAll() }
         changed()
     }
-    // Includes retired records until their original physical cleanup succeeds.
     private val appHolders = linkedSetOf<Task>()
     class SelfCheckLease internal constructor(internal val epoch: Long) {
         internal var sealed = false
     }
     private var selfCheck: SelfCheckLease? = null
 
-    /** Local diagnostic reservation, never a synthetic task or skill scope. */
     fun tryReserveSelfCheck(): SelfCheckLease? = synchronized(lock) {
         if (resetting || selfCheck != null || mainHolder != null || heldSlotCount() != 0 || appHolders.isNotEmpty() || retiring.isNotEmpty()) return null
         if (entries.values.any { it.pending > 0 || it.running || it.closing || it.cancelling ||
@@ -206,13 +182,11 @@ class PhoneTaskSessions(
         if (selfCheck === lease) lease.sealed = true
     }
 
-    /** The original diagnostic owner returns this only after its physical work has drained/released. */
     fun releaseSelfCheck(lease: SelfCheckLease): Boolean = synchronized(lock) {
         if (selfCheck !== lease) false
         else { selfCheck = null; lock.notifyAll(); true }
     }
 
-    /** Local on-device read, without a model task. Null means an existing owner is busy. */
     fun <T> readForSelfCheck(worker: SerialWorker, budgetMs: Long, maxTotalMs: Long, read: () -> T): SerialWorker.Outcome<T>? {
         val lease = tryReserveSelfCheck() ?: return null
         return readReservedForSelfCheck(lease, worker, budgetMs, maxTotalMs) { read() }
@@ -220,7 +194,6 @@ class PhoneTaskSessions(
 
     internal class SelfCheckReadExpired : RuntimeException()
 
-    /** The same local lease, with a per-read guard and the original physical drain callback. */
     internal fun <T> readReservedForSelfCheck(lease: SelfCheckLease, worker: SerialWorker,
         budgetMs: Long, maxTotalMs: Long, onDrained: (Long) -> Unit = {},
         read: (() -> Unit) -> T): SerialWorker.Outcome<T> {
@@ -242,8 +215,6 @@ class PhoneTaskSessions(
             return if (selfCheckCurrent(lease)) result else SerialWorker.Outcome.Interrupted
         } finally {
             accepting.set(false)
-            // Timeout/cancel may return before the original system read. Never release its
-            // reservation until that exact body's finally has run, including across retire.
             worker.afterDrained(lease) {
                 val endedAt = clock()
                 try { releaseSelfCheck(lease) } finally { onDrained(endedAt) }
@@ -251,10 +222,8 @@ class PhoneTaskSessions(
         }
     }
 
-    /** Called while PhoneBridge still holds its launch lock, before dispatch enters its pool. */
     fun admit(attribution: PhoneCaller?, parentDeadlineMs: Long? = null): Admission {
         val startedAt = clock()
-        // Only ambient recovery needs platform state. Bind the out-of-lock read to its stop epoch.
         val readinessEpoch = synchronized(lock) {
             epoch.takeIf { attribution?.runLifecycle == 1 && attribution.sessionId in recoverableStoppedSessions }
         }
@@ -263,10 +232,8 @@ class PhoneTaskSessions(
             if (attribution?.runLifecycle == 1) modernCallerSeen = true
             // l10n:keep agent resource admission
             if (selfCheck != null) return Admission(null, epoch, "本地自检正在占用手机，请稍后重试。", startedAt = startedAt, caller = attribution, parentDeadlineMs = parentDeadlineMs)
-            // Runtime reset / an old task still winding down refuses this one call only.
             if (resetting || retiring.any { it.cancelling })
                 return Admission(null, epoch, "手机操控正在重置，这一条没有执行；稍后再试。", startedAt = startedAt, caller = attribution, parentDeadlineMs = parentDeadlineMs) // l10n:keep agent reset result
-            // B1 attribution alone does not prove the client can deliver an exact run end.
             val caller = attribution?.takeIf { it.runLifecycle == 1 }
             val key = Key(caller?.sessionId, caller?.runId)
             if (caller != null) {
@@ -300,7 +267,6 @@ class PhoneTaskSessions(
         }
     }
 
-    // Registry lock held. Never clear a stopped Task or its old admission/owner fence.
     private fun recoverAmbientStop(key: Key, ambientReady: Boolean): Boolean {
         val sessionId = key.sessionId ?: return false
         if (key in entries || sessionId !in recoverableStoppedSessions || !ambientReady) return false
@@ -308,14 +274,12 @@ class PhoneTaskSessions(
         if (records.any { it.pending > 0 || it.running || it.closing || it.cancelling || it.cleanupFailed ||
                 it.journalFailed || !it.resourcesReleased || it.skillScope?.settled == false ||
                 it.journalRecord != null || it.ending || it.endRequested && !it.endSettled || it.tasks.isActive }) return false
-        // Cold/queued records from before the stop are old runs too.
         records.forEach { it.stopped = true }
         stoppedSessions -= sessionId
         recoverableStoppedSessions -= sessionId
         return true
     }
 
-    /** Join the card's existing admission; queued calls may not resume after the user takes over. */
     internal fun joinTakeover(task: Task, owner: PhoneTasks.Owner): Boolean = synchronized(lock) {
         val running = task.runningAdmission ?: return false
         if (!registered(task) || blocked(task) || task.closing || mainHolder !== task ||
@@ -329,8 +293,6 @@ class PhoneTaskSessions(
 
     internal fun takeoverPending(task: Task): Boolean = synchronized(lock) { task.takeover != null }
 
-    /** Local user control only. Invalidate already queued work; the ordinary registry lane
-     * drains any committed action before acquiring MAIN and the existing background lease. */
     internal fun admitTakeover(task: Task, owner: PhoneTasks.Owner, transfer: () -> String): Admission? = synchronized(lock) {
         if (!registered(task) || blocked(task) || task.closing || task.takeover != null ||
             task !in backgroundHolders || !task.tasks.isCurrent(owner)) return null
@@ -421,8 +383,6 @@ class PhoneTaskSessions(
                 task.runningAdmission = admission
                 running = true
             }
-            // Legacy can start another logical task in this same record. Clean the prior
-            // scope before beginning it, while this call exclusively owns the execution slot.
             if (task.sessionId == null && !task.tasks.isActive && !task.resourcesReleased) {
                 try { releasePhysical(task, task.resourceTaskId) } catch (_: Exception) {
                     synchronized(lock) { task.cleanupFailed = true }
@@ -438,8 +398,6 @@ class PhoneTaskSessions(
                 is PhoneTasks.Begin.Go -> {
                     trace?.bind(b.owner)
                     if (b.newTask) {
-                        // A legacy idle rollover can create a scope before its old inactive
-                        // listener settles. Do not overwrite that old trace/resource identity.
                         val previous = synchronized(lock) { task.skillScope?.takeUnless { it.settled } }
                         if (previous != null) {
                             try {
@@ -466,7 +424,6 @@ class PhoneTaskSessions(
             if (callJournal != null) {
                 val previous = synchronized(lock) { task.journalRecord }
                 if (previous != null && (previous.taskId != owner.taskId || previous.lifecycle != owner.lifecycle)) {
-                    // A real owner replacement (including clearStop) cannot overwrite an old token.
                     try { if (!task.resourcesReleased) releasePhysical(task, task.resourceTaskId) }
                     catch (_: Exception) { synchronized(lock) { task.cleanupFailed = true }; return stopped() }
                     synchronized(lock) {
@@ -519,17 +476,14 @@ class PhoneTaskSessions(
                 if (!admission.expired) admission.planWarnings = call.runtimePlan?.warnings.orEmpty()
             }
             if (remainingMs(admission) <= 0) return deadlineOutput(admission)
-            // Replay already froze an existing ready driver before acquiring its leases.
-            // The ordinary path may bootstrap; replay must never restore/connect/open here.
             if (PhoneScreen.BACKGROUND in call.screens && replay == null && userOwner == null) {
-                // Retire only this session's sealed screens. Never transfer an old driver or grant.
                 val previous = synchronized(lock) {
                     if (!live(admission) || blocked(task) || !task.tasks.isCurrent(owner)) return stopped(admission)
                     if (task in backgroundHolders) emptyList()
                     else parked.values.filter { it.belongsTo(task) && !it.releasing }
                 }
                 for (screen in previous) {
-                    releaseParked(screen) // May wait on the original peer; never hold the registry lock.
+                    releaseParked(screen)
                     if (remainingMs(admission) <= 0) return deadlineOutput(admission)
                 }
                 synchronized(lock) {
@@ -568,14 +522,11 @@ class PhoneTaskSessions(
             Thread.currentThread().interrupt()
             return stopped(admission)
         } finally {
-            // Core closes dispatched calls; admission failures still own the same prepared skill.
             prepared?.closePlan(if (remainingMs(admission) <= 0) io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome.TIMEOUT
                 else io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome.STOPPED, warnings = admission.planWarnings)
             task.tasks.callEnded(owner)
             synchronized(lock) { task.pending--; lock.notifyAll() }
             if (running) {
-                // A timed-out Future can return before its device body. Keep the task's
-                // execution slot and screen leases until that exact owner physically drains.
                 val completedCall = prepared
                 val original = executionWorker
                 val traceDrained = if (original == null) null else trace?.retainUntilDrained()
@@ -588,7 +539,6 @@ class PhoneTaskSessions(
                                 !task.closing && mainHolder === task) {
                                 task.tasks.runIfCurrent(completedCall.owner) { mainHolder = null }
                             }
-                            // Keep this execution slot until the exact original MAIN decision is committed.
                             if (task.takeover === admission) task.takeover = null
                             task.activeWorker = null
                             task.running = false
@@ -601,7 +551,6 @@ class PhoneTaskSessions(
                         traceDrained?.invoke()
                     }
                 }
-                // A later same-task capture must not replace the one awaiting its reply decision.
                 val release = PhoneCallWork.holdUntilReply(drained)
                 if (original == null) release() else original.afterDrained(task.tasks, release)
             } else {
@@ -640,7 +589,6 @@ class PhoneTaskSessions(
     private fun needsBackgroundSlot(task: Task, needed: List<PhoneScreen>): Boolean =
         PhoneScreen.BACKGROUND in needed && task !in backgroundHolders
 
-    /** MAIN/App are mandatory; BG needs any one slot, not every current holder's release. Lock held. */
     private fun closedWaitSetContains(task: Task, limit: Int): Boolean {
         val remaining = entries.values.filterTo(linkedSetOf()) { candidate ->
             val owner = candidate.waitingOwner
@@ -679,8 +627,6 @@ class PhoneTaskSessions(
         val until = started + 30_000
         val task = checkNotNull(a.task)
         fun current() = live(a) && !blocked(task) && task.tasks.isCurrent(call.owner)
-        // Registry -> Admission; expiry never acquires registry. Claim and expiry are ordered
-        // without holding either monitor across platform work.
         fun acquire(): String? = synchronized(a) {
             if (remainingMs(a) <= 0) return@synchronized deadlineOutput().text
             call.borrowedMainForBackgroundOpen = call.borrowsMainForBackgroundOpen &&
@@ -704,7 +650,6 @@ class PhoneTaskSessions(
             if (needsBackgroundSlot(task, needed) && limit == 0) return BACKGROUND_UNAVAILABLE
             if (mandatoryBlockers(task, needed, known, unknown).isEmpty() &&
                 (!needsBackgroundSlot(task, needed) || heldSlotCount() < limit)) return acquire()
-            // Whole request, not the first blocker: another holder can appear before wakeup.
             task.waitingScreens = needed
             task.waitingApps = known
             task.waitingUnknownApp = unknown
@@ -722,7 +667,6 @@ class PhoneTaskSessions(
                     if (needsBackgroundSlot(task, needed) && hasParkedScreen(task)) return PARKED_MESSAGE
                     if (mandatoryBlockers(task, needed, known, unknown).isEmpty() &&
                         (!needsBackgroundSlot(task, needed) || heldSlotCount() < limit)) return acquire()
-                    // Zero means unavailable for new slots, never a zero-threshold waiting cycle.
                     if (closedWaitSetContains(task, limit))
                         return "屏幕或应用资源形成等待环，本次没有操作。请结束或交还另一任务占用的资源后重试。" // l10n:keep agent resource result
                     val left = until - clock()
@@ -740,20 +684,16 @@ class PhoneTaskSessions(
     fun all(): List<Task> = synchronized(lock) { entries.values.toList() }
     fun isBusy(task: Task): Boolean = synchronized(lock) { task.pending > 0 || task.running || task.closing || task.cancelling || task.cleanupFailed }
 
-    /** Policy validation and in-memory publication share admission's linearization point.
-     * Callbacks must only read/publish memory; persistence and notifications belong outside. */
     fun updatePolicies(map: Map<*, *>?, current: () -> PhonePolicies, publish: (PhonePolicies) -> Unit): PhonePolicies? = synchronized(lock) {
         val next = PhonePolicies.update(map, current(), ::anyActive) ?: return@synchronized null
         publish(next)
         next
     }
 
-    /** Any record, selected or not, that may still act: active, an admitted call, or a draining body. */
     fun anyActive(): Boolean = synchronized(lock) {
         (entries.values + retiring).any { it.pending > 0 || it.running || it.retired == null && it.tasks.snapshot().active }
     }
 
-    /** End/stop/idle/retirement all keep physical leases until body AND resource cleanup drain. */
     fun settleInactive(task: Task) { settle(task, explicitFinish = false) }
 
     private fun settle(task: Task, explicitFinish: Boolean, retryTaskId: Long? = null, expected: PhoneTasks.Snapshot? = null): PhoneTasks.Owner? {
@@ -765,13 +705,11 @@ class PhoneTaskSessions(
             if (retryTaskId != null) {
                 if ((task.retired ?: task.tasks.snapshot()).id != retryTaskId) return null
                 if (task.closing) {
-                    // Journal-only closing has already released physical resources.
                     if (!task.resourcesReleased) task.cleanupRetryTaskId = retryTaskId
                     return null
                 }
             }
             if (task.pending > 0 || task.running || task.closing || task.cancelling || task.ending || task.cleanupFailed && !retry || task.journalFailed) return null
-            // Capture only after excluding a new registry run, in registry -> Tasks lock order.
             state = task.retired ?: task.tasks.snapshot()
             if (expected != null && (!registered(task) || state.id != expected.id || state.lifecycle != expected.lifecycle)) return null
             if (retry && !task.cleanupFailed) return null
@@ -787,7 +725,6 @@ class PhoneTaskSessions(
         drainWorker.afterDrained(task.tasks) {
             dispatchCleanup {
                 try {
-                    // finishScope fires listeners. closing prevents their reentrant cleanup/admission.
                     val ended = if (shouldFinish && task.retired == null) task.pendingFinish ?: task.tasks.finishScope(state.id) else null
                     synchronized(lock) { task.pendingFinish = ended }
                     if (!task.resourcesReleased) releasePhysical(task, task.resourceTaskId,
@@ -797,11 +734,8 @@ class PhoneTaskSessions(
                     synchronized(lock) {
                         task.resourcesReleased = true
                         if (task.endRequested) task.endSettled = true
-                        // A concurrent old-scope cancellation may still be outside the lock.
-                        // Its launch fence survives successful physical cleanup until it returns.
                         if (!task.cancelling) retiring.remove(task)
                         settleSkill(task, ended)
-                        // A successful cleanup consumes this retry token; legacy reuses the Task record.
                         task.pendingFinish = null
                         if (task.retired == null && ended != null && task.tasks.isCurrent(ended)) {
                             task.finished = ended
@@ -811,7 +745,6 @@ class PhoneTaskSessions(
                         lock.notifyAll()
                     }
                 } catch (_: Exception) {
-                    // A failed release does not prove the display/body is gone. Keep its physical fence.
                     synchronized(lock) { task.cleanupFailed = true }
                 } finally {
                     val retryTaskId = synchronized(lock) {
@@ -821,8 +754,6 @@ class PhoneTaskSessions(
                         lock.notifyAll()
                         requested?.takeIf { task.cleanupFailed }
                     }
-                    // Consume this explicit request once, before optional status observers.
-                    // The original settle eligibility still protects an active failed handoff.
                     if (retryTaskId != null) retryCleanup(retryTaskId)
                     onSettled(task)
                     changed()
@@ -833,7 +764,7 @@ class PhoneTaskSessions(
     }
     private fun clearJournal(task: Task): Boolean {
         val record = synchronized(lock) { task.journalRecord } ?: return true
-        val ok = checkNotNull(journal).clear(record) // Never called under registry/Tasks locks.
+        val ok = checkNotNull(journal).clear(record)
         synchronized(lock) {
             if (ok) { task.journalRecord = null; task.journalEnded = false }
             task.journalFailed = !ok
@@ -841,7 +772,6 @@ class PhoneTaskSessions(
         return ok
     }
 
-    /** Plugin I/O consumer: only exact tokens whose body/physical cleanup already finished. */
     fun retryJournalStorage(): Boolean {
         val store = journal ?: return true
         if (!store.retryStorage()) { changed(); return false }
@@ -861,7 +791,6 @@ class PhoneTaskSessions(
         return ok
     }
 
-    /** Registry lock held; invoked only after the old body AND its resource cleanup completed. */
     private fun settleSkill(task: Task, finished: PhoneTasks.Owner?) {
         val skill = task.skillScope?.takeUnless { it.settled } ?: return
         val originalEnd = skill.endOwner
@@ -889,7 +818,6 @@ class PhoneTaskSessions(
         if (!stopParked(owner.taskId, peerGone = true)) retryCleanup(owner.taskId)
     }
 
-    /** A user retry only repeats cleanup for the original physical task; it never resumes work. */
     fun retryCleanup(taskId: Long): Boolean {
         val pending = synchronized(lock) { parked[taskId]?.takeIf { it.cleanupFailed } }
         if (pending != null) return releaseParked(pending)
@@ -906,12 +834,10 @@ class PhoneTaskSessions(
     private fun releasePhysical(task: Task, taskId: Long, tryPark: Boolean = false) {
         val session = task.sessionId
         val run = task.runId
-        // Concurrent runs can already own separate slots. Retire each screen under its physical task ID.
         fun eligible() = task in backgroundHolders && registered(task) && task.parkEpoch == epoch && !task.sessionClosed
         val retained = if (tryPark && session != null && run != null && parkScreen != null &&
             synchronized(lock) { eligible() } && parkScreen.invoke(taskId)) {
             synchronized(lock) {
-                // A real delete, stop or retirement may have arrived while the original resource was sealing.
                 if (!eligible()) false else {
                     parked[taskId] = Parked(callerLaunch, session, taskId, run, clock())
                     backgroundHolders.remove(task)
@@ -919,7 +845,7 @@ class PhoneTaskSessions(
                 }
             }
         } else false
-        if (!retained) settleResources(taskId) // Original owner only; may block in platform IPC.
+        if (!retained) settleResources(taskId)
         val retiredWorker = synchronized(lock) {
             task.resourcesReleased = true
             if (mainHolder === task) mainHolder = null
@@ -932,11 +858,9 @@ class PhoneTaskSessions(
             lock.notifyAll()
             lane
         }
-        // Both normal settlement and legacy scope rollover reach this successful cleanup.
         retiredWorker?.shutdown()
     }
 
-    /** Only passive metadata leaves the registry, including after an old run has retired. */
     private fun Parked.status(): Map<String, Any?> = mapOf("taskId" to taskId, "sessionId" to session,
         "launch" to launch, "source" to "engine",
         "cleanupFailed" to cleanupFailed, "releasing" to releasing)
@@ -945,7 +869,6 @@ class PhoneTaskSessions(
 
     fun parkedDisplays(): List<Map<String, Any?>> = synchronized(lock) { parked.values.map { it.status() } }
 
-    /** Actual local host deletion. A stale host generation cannot close a later session. */
     fun sessionRemoved(launch: Long, session: String): Boolean {
         val (tasks, screens) = synchronized(lock) {
             if (launch != callerLaunch) return false
@@ -963,7 +886,6 @@ class PhoneTaskSessions(
         launch == callerLaunch && session == sessionId &&
             !releasing && !cleanupFailed && now - idleSince < PARK_IDLE_MS
 
-    /** One receipt for the start of a local host turn, including a text-only turn. */
     fun localTurnStarted(launch: Long, session: String): Boolean = synchronized(lock) {
         if (launch != callerLaunch) return false
         val now = clock()
@@ -987,7 +909,6 @@ class PhoneTaskSessions(
 
     private fun stopParked(taskId: Long, peerGone: Boolean): Boolean {
         val screen = synchronized(lock) {
-            // The closing owner can have sealed its driver without publishing its parked record yet.
             if (peerGone) backgroundHolders.firstOrNull { it.resourceTaskId == taskId }?.parkEpoch = null
             parked[taskId]
         } ?: return false
@@ -1015,7 +936,6 @@ class PhoneTaskSessions(
                     if (!requested && parked[screen.taskId] === screen) {
                         if (confirmed) parked.remove(screen.taskId) else {
                             screen.cleanupFailed = true
-                            // An occupied display may empty later. Retry on the idle interval, not every tick.
                             screen.idleSince = clock()
                         }
                         screen.releasing = false
@@ -1058,7 +978,6 @@ class PhoneTaskSessions(
         state.toMap() + extra + if (task.retired != null) mapOf("active" to false) else emptyMap()
     }
 
-    /** Short registry -> Tasks commit; callbacks cannot cancel a successor in this record. */
     fun stop(task: Task, owner: PhoneTasks.Owner, reason: String): Boolean =
         stopCommitted(task) { task.tasks.stopForOwner(owner, reason) }
 
@@ -1084,14 +1003,10 @@ class PhoneTaskSessions(
         return true
     }
 
-    /** An old listener snapshot may never interrupt or dismiss work in a later scope. */
     fun onInactive(task: Task, state: PhoneTasks.Snapshot): Boolean {
         if (state.active) return false
         val claimed = synchronized(lock) {
             if (!registered(task) || task.cancelling || task.cancelledLifecycle == state.lifecycle) return false
-            // A registry run may already own the slot but not yet have called begin().
-            // Non-stop idle/end notices cannot cancel that successor reservation. A real
-            // stop advances admissionEpoch, so the reserved old call cannot begin afterward.
             if (!state.stopped && task.running) return false
             task.tasks.runIfInactive(state) { claimCancellation(task, state) }
         }
@@ -1102,7 +1017,6 @@ class PhoneTaskSessions(
 
     private fun registered(task: Task) = entries[Key(task.sessionId, task.runId)] === task && task.retired == null
 
-    // Registry is held after an exact Tasks stop commit (epoch advanced) or inside its inactive guard. Memory only.
     private fun claimCancellation(task: Task, state: PhoneTasks.Snapshot) {
         task.cancelling = true
         task.cancelledLifecycle = state.lifecycle
@@ -1111,7 +1025,6 @@ class PhoneTaskSessions(
                 it.cancelled = true
                 if (state.stopSource == PhoneTasks.StopSource.USER) it.userStopped = true
             }
-            // An accepted run end already fences this run; cleanup must not stop its successor.
             if (task.sessionId != null && !task.endRequested) {
                 if (state.stopSource == PhoneTasks.StopSource.USER) recoverableStoppedSessions -= task.sessionId
                 else if (task.sessionId !in stoppedSessions) recoverableStoppedSessions += task.sessionId
@@ -1135,7 +1048,6 @@ class PhoneTaskSessions(
             if (current.id != expected.id || current.lifecycle != expected.lifecycle) return false
             val records = entries.values.filter { it.sessionId == task.sessionId }
             if (records.any { it.pending > 0 || it.running || it.closing || it.cancelling || it.cleanupFailed || !it.resourcesReleased || it.skillScope?.settled == false || it.journalRecord != null && !it.tasks.isActive }) return false
-            // Commit clearStop/unpause while admission is still fenced. Publication is lock-free.
             val committed = records.map { record ->
                 val expected = record.tasks.snapshot()
                 val change = record.tasks.resumeForSnapshot(expected) ?: return false
@@ -1151,7 +1063,7 @@ class PhoneTaskSessions(
         return true
     }
     fun finish(task: Task, expected: PhoneTasks.Snapshot = task.tasks.snapshot()): PhoneTasks.Owner? {
-        if (task.sessionId != null) return null // Modern completion only accepts exact host run-end.
+        if (task.sessionId != null) return null
         val until = System.nanoTime() + 3_000_000_000L
         synchronized(lock) {
             while (task.closing) {
@@ -1162,18 +1074,15 @@ class PhoneTaskSessions(
         }
         return settle(task, explicitFinish = true, expected = expected)
     }
-    /** Learning observes all engine turns; only a real phone admission consumes a registry end slot. */
     internal fun admitSkillEnd(sessionId: String, runId: String, completion: String, current: () -> Boolean): Task? = synchronized(lock) {
         if (!current()) return null
         if (!entries.containsKey(Key(sessionId, runId))) null else admitEnd(sessionId, runId, completion)
     }
 
-    /** Actual host turn/end, not an inferred idle edge. Keep intent until native calls drain. */
     fun admitEnd(sessionId: String, runId: String, completion: String = "unknown"): Task? = synchronized(lock) {
         val key = Key(sessionId, runId)
         if (!reserve(key)) throw CapacityExceeded()
-        if (endedRuns.putIfAbsent(key, completion) != null) return null // First accepted classification is immutable.
-        // Only this run's end can release its stop. A late or repeated end cannot resume a successor.
+        if (endedRuns.putIfAbsent(key, completion) != null) return null
         val task = entries[key] ?: return null
         task.parkEpoch = epoch.takeUnless { task.stopped || task.tasks.snapshot().stopped || task.sessionClosed }
         task.stopped = false
@@ -1228,17 +1137,12 @@ class PhoneTaskSessions(
             epoch++
             selfCheck?.sealed = true
             entries.values.map { task ->
-                // A prior cancellation keeps responsibility for its external work. Still
-                // invalidate this lifetime now. An idle record must not gain a stop hold or
-                // a session fence merely because the screen/service disappeared.
                 val ownsCancellation = !task.cancelling
                 val change = task.tasks.stopActiveDeferred(reason, source)
                 claimCancellation(task, change.snapshot)
                 PendingStop(task, change, ownsCancellation)
             }
         }
-        // Every pre-existing owner/admission is invalid before the first external callback.
-        // A new record admitted after the batch unlocks is a separate, later admission.
         var failure: Throwable? = null
         for ((task, change, ownsCancellation) in pending) {
             try {
@@ -1252,7 +1156,6 @@ class PhoneTaskSessions(
                     task.tasks.publish(change)
                 }
             } catch (error: Throwable) {
-                // One callback must not strand the other already-claimed cancellations.
                 if (failure == null) failure = error
             }
         }
@@ -1284,7 +1187,6 @@ class PhoneTaskSessions(
                 lock.notifyAll()
             }
         }
-        // Never reset the shared legacy lifecycle after exposing its next launch's admission.
         old.forEach { it.tasks.invalidateOwners(); it.tasks.endTask() }
         workers.forEach { it.retire() }
         synchronized(lock) {
@@ -1293,12 +1195,10 @@ class PhoneTaskSessions(
             resetting = false
             lock.notifyAll()
         }
-        // Holders still point to old records. Their callbacks only remove their own leases.
         old.forEach(::settleInactive)
         oldScreens.forEach(::releaseParked)
         changed()
     }
-    /** The union of active records and ended-before-call fences shares one budget. Lock held. */
     private fun reserve(key: Key): Boolean {
         if (key in retainedRuns) return true
         if (retainedRuns.size >= maxRuns) return false
@@ -1314,7 +1214,6 @@ class PhoneTaskSessions(
         private const val PARKED_MESSAGE = "旧后台屏尚未确认释放，本次没有操作。下次后台请求会自动重试清理，不会重放旧动作。" // l10n:keep agent resource result
         internal const val PARK_IDLE_MS = 10 * 60 * 1000L
         private const val MAX_APPS_PER_SCOPE = 16
-        // An implementation memory bound, not a measured throughput limit. Never evict a fence.
         const val MAX_RUNS_PER_LAUNCH = 256
         // l10n:keep agent lifecycle capacity result
         const val CAPACITY_MESSAGE = "本次引擎保留的手机任务生命周期已达上限，不能安全接收新任务。请重启本地引擎后重试；已有任务仍可结束。"

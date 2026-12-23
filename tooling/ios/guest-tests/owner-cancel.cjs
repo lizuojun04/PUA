@@ -19,7 +19,6 @@ async function held(method){
     if(event.type==='stdout'||event.type==='stderr'){
      events++;assert.equal(events,1,'no output may be delivered after stop');chunk=event;savedData=Buffer.from(event.data);began=performance.now();binding[method](id);
      if(method!=='abandon'){
-      // Already-delivered output finishes late. This must not ACK it natively.
       binding.ack(id,event.type==='stdout'?1:2,event.end);late='ignored-active';
      }
     }
@@ -32,7 +31,6 @@ async function held(method){
  assert.equal(result.error,method==='abandon'?errno.ECANCELED:0);assert.equal(result.resourcesSettled,true);assert.equal(result.abandoned,true);assert.equal(result.exitCode,137);assert.equal(binding.status().state,'ready');
  assert.deepEqual(chunk.data,savedData,'consumer Buffer remains valid after native retirement');
  assert.equal(fs.existsSync(marker),method!=='kill','TERM vs KILL behavior must remain distinct');
- // A retired id stays stale, even while a replacement job is active.
  let nextId;await new Promise((resolve,reject)=>{
   nextId=binding.start(request('printf reuse-after-stop'),event=>{
    try{

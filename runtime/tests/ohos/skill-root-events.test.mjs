@@ -119,7 +119,6 @@ test('same-path empty ancestor replacement retains discovery after its rename ev
   mkdirSync(f.anchor);
   const replacement = statSync(f.anchor, { bigint: true });
   assert.notEqual(before.ino, replacement.ino);
-  // The target remains absent while events for the old inode are delivered.
   await delay(300);
   assert(empty(await f.catalog()));
   await publish(f.root, 'after-inode-replacement');
@@ -168,8 +167,6 @@ test('all default roots stay inside an explicit private project and homes', asyn
   const project = join(directory, 'project'), cwd = join(project, 'nested');
   const dshHome = join(directory, 'user-dsh'), agentsHome = join(directory, 'user-agents');
   const bundle = join(directory, 'empty-bundle');
-  // findProjectRoot's exact contract tests for this entry's presence. This is an
-  // owned marker fixture, not a claim that Git operations were executed.
   for (const path of [join(project, '.git'), cwd, dshHome, agentsHome, bundle]) await fs.mkdir(path, { recursive: true });
   const ctx = new Context();
   await ctx.plugin(SkillRegistry);

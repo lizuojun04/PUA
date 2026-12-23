@@ -1,52 +1,33 @@
-// The official client runner catalog (DSH 0.3.0-rc.2) and the app's seating
-// policies (docs/design/plugin-seams.md). Keep the extracted fixture in sync
-// on an engine upgrade; unknown slots use [SeatPolicy.other].
-
 import 'package:flutter/foundation.dart';
 
-/// DSH release the table was extracted from.
 const slotCatalogRelease = '0.3.0-rc.2';
 
-/// How many occupants a slot holds (`slots.zh.md`, Cardinality).
 enum SlotKind { single, list, keyed, chain, hoc }
 
-/// What a slot's components receive (`root`: global; `session`: always a
-/// conversation; `sessionMaybe`: a conversation when one is open).
 enum SlotScope { root, session, sessionMaybe }
 
-/// The three shapes a web island takes (§6.2), plus the hidden probe that
-/// refreshes the bridge's occupancy table (§5.2).
 enum IslandForm { page, panel, overlay, probe }
 
-/// §3 priority bands.
 enum SeatPriority {
   p0,
   p1,
   p2,
 
-  /// Message-level slots: one platform view per message would sink scrolling
-  /// and memory, so only an "open in DSH Web" entry.
   message,
 
-  /// A slot §3 does not plan for: an "open in DSH Web" entry at most.
   other,
 
-  /// Replacement points of the app's own UI: no seat at all.
   never,
 }
 
-/// How a Tier A host (no occupancy table) can still guess an occupant.
 enum SlotInference {
   none,
 
-  /// `plugins.bundle.config`, keyed by the bundle's package name.
   bundleConfig,
 
-  /// `plugins.row.config`, keyed by `<package>#<row id>`.
   rowConfig,
 }
 
-/// What the planner may do with a slot's third-party occupants.
 @immutable
 class SeatPolicy {
   const SeatPolicy({
@@ -61,24 +42,16 @@ class SeatPolicy {
 
   final SeatPriority priority;
 
-  /// Island forms this slot can be shown in.
   final Set<IslandForm> islands;
 
-  /// The island has to hide the official entries of a list slot, which only
-  /// the bridge can do in island mode (§6.1): Tier B occupants only.
   final bool needsOccupancy;
 
-  /// With [needsOccupancy]: the island hides the slot's official entries.
-  /// Not for a slot DSH Web draws one entry of at a time (a conversation
-  /// view): there the occupancy is only how the island finds its entry.
   final bool masks;
 
   bool get masksOfficial => needsOccupancy && masks;
 
-  /// Islands only when the person (or ui.json) asked for one.
   final bool optIn;
 
-  /// An "open in DSH Web" entry is a meaningful fallback.
   final bool webLink;
   final SlotInference inference;
 
@@ -96,14 +69,10 @@ class SeatPolicy {
     inference: SlotInference.rowConfig,
   );
 
-  /// An entry (icon, label) whose page lives in another slot (`main`).
   static const p0Entry = SeatPolicy(priority: SeatPriority.p0);
   static const p1Panel = SeatPolicy(priority: SeatPriority.p1, islands: {IslandForm.panel}, needsOccupancy: true);
   static const p1MaskedPage = SeatPolicy(priority: SeatPriority.p1, islands: {IslandForm.page}, needsOccupancy: true);
 
-  /// A conversation view (docs/design/plugin-seams.md): a page island,
-  /// found by the name the occupancy reports; DSH Web shows one view at a
-  /// time, so nothing official is hidden.
   static const p1ViewPage = SeatPolicy(
     priority: SeatPriority.p1,
     islands: {IslandForm.page},
@@ -117,14 +86,12 @@ class SeatPolicy {
     optIn: true,
   );
 
-  /// Native only (declarative panels): nothing in DSH Web to fall back to.
   static const p2Native = SeatPolicy(priority: SeatPriority.p2, webLink: false);
   static const message = SeatPolicy(priority: SeatPriority.message);
   static const other = SeatPolicy(priority: SeatPriority.other);
   static const never = SeatPolicy(priority: SeatPriority.never, webLink: false);
 }
 
-/// One slot of the official client.
 @immutable
 class SlotInfo {
   const SlotInfo(
@@ -141,23 +108,18 @@ class SlotInfo {
   final SlotKind kind;
   final SlotScope scope;
 
-  /// `replaceRisk: shadows-shipped-ui` in the catalog.
   final bool replacesShippedUi;
 
-  /// `replaceRisk: wraps-owner-content`: a HOC may omit its owner children.
   final bool wrapsOwnerContent;
   final SeatPolicy policy;
 
-  /// A surface of the app's own (not a DSH slot).
   final bool synthetic;
 
   bool get seatable => policy.seatable;
 
-  /// Components need a conversation: no seat without a session id.
   bool get needsSession => scope == SlotScope.session;
 }
 
-/// Slot keys the app's seats use.
 abstract final class Slots {
   static const settingsSection = 'settings.section';
   static const bundleConfig = 'plugins.bundle.config';
@@ -175,27 +137,19 @@ abstract final class Slots {
   static const headerActions = 'conversation.session.header.actions';
   static const headerUtilities = 'conversation.session.header.utilities';
 
-  /// A plugin's View of a conversation, beside Chat and Trajectory.
   static const conversationView = 'conversation.view';
 
-  /// rc.4's three 「更多」 menus (more conversation views, more panels, more
-  /// tools): rows of a web menu, nothing the app can seat.
   static const headerViewsActions = 'conversation.session.header.views.actions';
   static const panelListActions = 'sidebar.panellist.actions';
   static const guideActions = 'sidebar.right.tab.guide.actions';
   static const generalItem = 'settings.general.item';
   static const shellOverlay = 'shell.overlay';
   static const sidebarFooter = 'sidebar.footer.action';
-  /// The plugin-settings owner exists on older remote hosts.
   static const settingsPluginsTab = 'settings.plugins.tab';
   static const pluginDetailSection = 'plugins.detail.section';
 
-  /// Declarative panels (§4.3): the app's own surface, served by the bridge.
   static const dshGoPanel = 'pua.panel';
 
-  /// Where the app has a seat today (docs/design/plugin-seams.md):
-  /// a plugin's web part anywhere else is listed under 「网页版界面」 in its
-  /// details instead.
   static const seated = {
     settingsSection,
     generalItem,
@@ -204,7 +158,6 @@ abstract final class Slots {
     main,
     panelList,
     rightPaneTab,
-    // SeatPolicy.never; kept here to suppress duplicate WebPlace.rightbar rows since sidebar.right.pane.tab is seated.
     rightPaneTabTitle,
     cordisView,
     dshGoPanel,
@@ -215,12 +168,8 @@ abstract final class Slots {
     ...chatPanel,
   };
 
-  /// The chat page's 「插件」 sheet: one panel island of the app's own
-  /// showing all of [chatPanel] (docs/design/plugin-seams.md). Not a
-  /// DSH slot: only `recipes.json` knows it.
   static const chatSheet = 'pua.chat';
 
-  /// The slots one chat-page panel island shows stacked (§3).
   static const chatPanel = [
     inputDock,
     inputLeft,
@@ -232,13 +181,10 @@ abstract final class Slots {
   ];
 }
 
-/// Current and retained remote-host slots; presence does not imply occupancy.
 SlotInfo? slotInfo(String key) => slotCatalog[key] ?? _legacySlotCatalog[key];
 
-/// The policy for [key]; unknown slots get [SeatPolicy.other].
 SeatPolicy seatPolicyOf(String key) => slotInfo(key)?.policy ?? SeatPolicy.other;
 
-/// Owners removed upstream remain usable when an older host reports them.
 const Map<String, SlotInfo> _legacySlotCatalog = {
   'settings.plugins.tab': SlotInfo(
     'settings.plugins.tab',
@@ -248,7 +194,6 @@ const Map<String, SlotInfo> _legacySlotCatalog = {
   ),
 };
 
-/// Every slot of [slotCatalogRelease] plus the app's own surfaces.
 const Map<String, SlotInfo> slotCatalog = {
   'connectors.actions': SlotInfo('connectors.actions', SlotKind.list, SlotScope.root),
   'connectors.custom': SlotInfo('connectors.custom', SlotKind.single, SlotScope.root, replacesShippedUi: true),

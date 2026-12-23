@@ -1,26 +1,3 @@
-/// The conversation's interactive terminals (`terminal/*`), as the official
-/// right-sidebar terminal uses them.
-///
-/// Verified against DSH 0.2.1-rc.2 (`@deepseek-ai/dsh-api-terminal-controller`
-/// typings and Host source, `dsh-client-ui-sidebar-terminal`, and a throwaway
-/// `dsh web`):
-/// * unary `environment`, `shells`, `create`, `rename`, `close` take
-///   `agentId` (they wake the conversation's Agent); `list` takes `sessionId`
-///   and reads retained terminals without waking anything;
-/// * `retain` is a stream that acknowledges one window hold (`{type:
-///   retained}`) and stays open: a held terminal is never reclaimed as idle;
-/// * `attach` is a duplex stream: it starts with a full `snapshot` of the
-///   screen, then ordered `output`, `state` and `ack` frames; the uplink
-///   carries `write` / `resize` commands numbered from 1 per attachment. The
-///   newest attachment holds input; older ones keep reading output and get
-///   `ack.refusal: read-only`. Input is never replayed across attachments.
-///
-/// Attach needs uplink items, which the ds-harness-remote tunnel does not
-/// carry. There the Host plugin (`harness.terminal.v1`, plugin
-/// `terminal-carrier-compat.ts`) joins a `terminal/follow` stream bound to an
-/// attachment id with unary `terminal/write` / `terminal/resize` calls into
-/// the official attach; [TerminalApi.attachTerminal] picks that route when
-/// the carrier has no uplink (see [_FollowLink]).
 library;
 
 import 'dart:async';
@@ -32,11 +9,7 @@ import 'json.dart';
 import 'mux.dart';
 import 'session_api.dart';
 
-// -----------------------------------------------------------------------------
-// Models
-// -----------------------------------------------------------------------------
 
-/// An installed shell found in the conversation's execution environment.
 class TerminalShell {
   const TerminalShell({required this.path, required this.name, this.args = const []});
 
@@ -51,15 +24,12 @@ class TerminalShell {
     );
   }
 
-  /// Executable path; pass it back to [TerminalApi.createTerminal].
   final String path;
 
-  /// Display name (`bash`, `fish`, `zsh`).
   final String name;
   final List<String> args;
 }
 
-/// The conversation's directory and the Host's terminal limits.
 class TerminalEnvironment {
   const TerminalEnvironment({
     this.cwd = '',
@@ -70,8 +40,6 @@ class TerminalEnvironment {
     this.scrollback = 1000,
   });
 
-  /// The Host defaults, for an attachment opened before `environment` came
-  /// back.
   static const defaults = TerminalEnvironment();
 
   factory TerminalEnvironment.fromJson(Object? json) {
@@ -91,18 +59,14 @@ class TerminalEnvironment {
     );
   }
 
-  /// Logged current directory of the conversation (new terminals start here).
   final String cwd;
 
-  /// Raw UTF-8 bytes in one `write`.
   final int maxInputBytes;
 
-  /// Encoded input frames kept on this side until acknowledged.
   final int maxBufferedBytes;
   final int maxCols;
   final int maxRows;
 
-  /// Rows of history the Host keeps for the screen snapshot.
   final int scrollback;
 }
 
@@ -110,11 +74,9 @@ enum TerminalProcessState {
   running,
   exited,
 
-  /// The PTY or shell could not run (see [TerminalInfo.error]).
   failed,
 }
 
-/// Host-owned metadata of one terminal. Process exit never starts a new shell.
 class TerminalInfo {
   const TerminalInfo({
     required this.id,
@@ -161,11 +123,9 @@ class TerminalInfo {
 
   final String id;
 
-  /// User title; the shell name until renamed.
   final String title;
   final TerminalShell shell;
 
-  /// Directory the shell started in (`cd` inside the shell does not change it).
   final String cwd;
   final int cols;
   final int rows;
@@ -173,14 +133,11 @@ class TerminalInfo {
   final int? exitCode;
   final String? error;
 
-  /// `user` or `agent`; older Hosts do not report terminal ownership.
   final String? origin;
   final String? control;
 
-  /// Once released, an agent terminal cannot be handed back to its Agent.
   final bool? agentReleased;
 
-  /// The starting sandbox mode of an agent terminal; user terminals omit it.
   final String? sandboxMode;
 
   bool get running => state == TerminalProcessState.running;
@@ -202,7 +159,6 @@ class TerminalInfo {
   );
 }
 
-/// The carrier's inbox for buffered uplink frames of one stream.
 class TerminalInputWindow {
   const TerminalInputWindow({required this.maxBytes, required this.frameOverheadBytes});
 
@@ -213,18 +169,14 @@ class TerminalInputWindow {
     return TerminalInputWindow(maxBytes: max, frameOverheadBytes: asInt(map['frameOverheadBytes']) ?? 0);
   }
 
-  /// Encoded frame bytes that may wait for the Host at once.
   final int maxBytes;
 
-  /// Envelope bytes the carrier adds to each JSON item.
   final int frameOverheadBytes;
 }
 
-/// One frame of an attachment ([TerminalAttachment.frames]).
 sealed class TerminalFrame {
   const TerminalFrame();
 
-  /// Null for a frame this client does not know.
   static TerminalFrame? fromJson(Object? json) {
     final map = asMap(json);
     if (map == null) return null;
@@ -253,9 +205,6 @@ sealed class TerminalFrame {
   }
 }
 
-/// The whole bounded screen (escape sequences included) at [sequence]; the
-/// first frame of every attachment. Write it into a fresh emulator sized
-/// [TerminalInfo.cols] × [TerminalInfo.rows].
 final class TerminalSnapshot extends TerminalFrame {
   const TerminalSnapshot({
     required this.sequence,
@@ -269,12 +218,10 @@ final class TerminalSnapshot extends TerminalFrame {
   final String screen;
   final TerminalInfo info;
 
-  /// This attachment holds input and size control.
   final bool writable;
   final TerminalInputWindow? window;
 }
 
-/// Program output after the snapshot; sequences are consecutive.
 final class TerminalOutput extends TerminalFrame {
   const TerminalOutput({required this.sequence, required this.data});
 
@@ -282,7 +229,6 @@ final class TerminalOutput extends TerminalFrame {
   final String data;
 }
 
-/// New metadata (size, title, exit) or a change of input control.
 final class TerminalStatus extends TerminalFrame {
   const TerminalStatus({required this.info, required this.writable});
 
@@ -290,23 +236,17 @@ final class TerminalStatus extends TerminalFrame {
   final bool writable;
 }
 
-/// The Host accepted (or refused) input command [sequence].
 final class TerminalAck extends TerminalFrame {
   const TerminalAck({required this.sequence, this.refusal});
 
   final int sequence;
 
-  /// `read-only` (another attachment took control) or `not-running`.
   final String? refusal;
 }
 
-/// An attachment that cannot go on; the process itself is untouched and a
-/// new attachment recovers the screen.
 class TerminalStreamException implements Exception {
   const TerminalStreamException(this.issue, this.message);
 
-  /// `invalidOutput` (frames out of order) or `inputFull` (input could not
-  /// be buffered), the official client's issue keys.
   final String issue;
   final String message;
 
@@ -314,14 +254,8 @@ class TerminalStreamException implements Exception {
   String toString() => 'TerminalStreamException($issue): $message';
 }
 
-/// A fresh terminal identity (the Host accepts `[\w-]{1,128}`). Keep it
-/// before calling [TerminalApi.createTerminal]: creating again with the same
-/// id is idempotent, a closed id can never be created again.
 String newTerminalId() => uuidV4();
 
-// -----------------------------------------------------------------------------
-// Attachment
-// -----------------------------------------------------------------------------
 
 class _Command {
   _Command(this.value, this.frameBytes);
@@ -331,17 +265,7 @@ class _Command {
   int get sequence => value['sequence']! as int;
 }
 
-/// One physical `terminal/attach` stream: validates the frame order, numbers
-/// and paces input within the Host's budgets, and detaches without touching
-/// the process.
-///
-/// [frames] emits every frame (acks included) and fails with a
-/// [TerminalStreamException], the carrier's [DshCarrierLostException] or a
-/// `terminal/unavailable` [DshRemoteException]; it closes when the Host ends
-/// the stream (the terminal was closed). Reconnect with a new attachment.
 class TerminalAttachment {
-  /// Over any duplex item stream: [items] downlink, [send] uplink, [cancel]
-  /// detaches. [TerminalApi.attachTerminal] wires it to the mux.
   TerminalAttachment.over({
     required Stream<Object?> items,
     required void Function(Object? value) send,
@@ -354,8 +278,6 @@ class TerminalAttachment {
     _sub = items.listen(_onItem, onError: (Object error, StackTrace stack) => _fail(error, stack), onDone: _onDone);
   }
 
-  /// Largest single `write`: big pastes go out as several commands so one
-  /// frame never approaches the carrier window.
   static const chunkBytes = 8192;
 
   final void Function(Object? value) _send;
@@ -379,25 +301,17 @@ class TerminalAttachment {
 
   Stream<TerminalFrame> get frames => _frames.stream;
 
-  /// Latest metadata (null before the snapshot).
   TerminalInfo? get info => _info;
 
-  /// This attachment holds input: the snapshot or a later state said so, the
-  /// process runs and no command was refused since.
   bool get writable => _writable && !_closed;
 
   bool get isClosed => _closed;
 
-  /// Sends [data] to the shell as typed (control characters included).
-  /// False when this attachment cannot write; a buffer overflow fails
-  /// [frames] with `inputFull`.
   bool write(String data) {
     if (!writable || data.isEmpty) return false;
     final limit = _environment.maxInputBytes < chunkBytes ? _environment.maxInputBytes : chunkBytes;
     if (limit < 4) {
       final maxRune = limit == 1 ? 0x7f : (limit == 2 ? 0x7ff : 0xffff);
-      // Reject the whole write before enqueueing any prefix: a code point
-      // larger than the Host's budget cannot be split into valid text frames.
       if (data.runes.any((rune) => rune > maxRune)) {
         _fail(const TerminalStreamException('inputFull', 'terminal input buffer is full'));
         return false;
@@ -410,8 +324,6 @@ class TerminalAttachment {
     return true;
   }
 
-  /// Asks the PTY for [cols] × [rows] (clamped to the Host limits). False
-  /// when not writable or the size is already current.
   bool resize(int cols, int rows) {
     if (!writable) return false;
     final c = cols.clamp(2, _environment.maxCols);
@@ -424,7 +336,6 @@ class TerminalAttachment {
     return true;
   }
 
-  /// Detaches; the terminal keeps running. Idempotent.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
@@ -435,7 +346,6 @@ class TerminalAttachment {
     await _cancel();
   }
 
-  // ---------------------------------------------------------------------------
 
   bool _enqueue(Map<String, Object?> command) {
     final frameBytes = utf8.encode(jsonEncode(command)).length + (_window?.frameOverheadBytes ?? 0);
@@ -529,8 +439,6 @@ class TerminalAttachment {
     if (!_frames.isClosed) unawaited(_frames.close());
   }
 
-  /// Splits [data] into pieces of at most [limit] UTF-8 bytes, never inside a
-  /// code point.
   static Iterable<String> _chunks(String data, int limit) sync* {
     if (data.length * 3 <= limit) {
       yield data;
@@ -558,34 +466,18 @@ class TerminalAttachment {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Remote calls
-// -----------------------------------------------------------------------------
 
-/// The owner of the terminals that belong to the Host itself
-/// (`hostTerminal/*`) rather than to a conversation: goes where a session id
-/// goes. They start in any folder of the Host, and are always followed
-/// (`follow` plus unary `write` / `resize`), never attached duplex.
 const hostTerminalOwner = '@host';
 
 bool _onHost(String owner) => owner == hostTerminalOwner;
 
 String _terminalOp(String owner, String op) => '${_onHost(owner) ? 'hostTerminal' : 'terminal'}/$op';
 
-/// The conversation a call is about; a Host terminal call names none.
 Map<String, Object?> _ownerArg(String owner, [String key = 'agentId']) => _onHost(owner) ? const {} : {key: owner};
 
 extension TerminalApi on DshClient {
-  /// Whether this connection can run terminals: a duplex `terminal/attach`,
-  /// or on a carrier without uplink (ds-harness-remote) `terminal/follow`
-  /// plus unary `terminal/write` / `terminal/resize`. A Remote Host whose
-  /// owner turned the terminal off answers `TERMINAL_DISABLED`.
   bool get supportsTerminals => carrier.supportsUplink ? carrier.allowsEndpoint('terminal/attach') : _followTerminals;
 
-  /// A Remote Host that announced its features without `harness.terminal.v1`:
-  /// its owner turned the terminal off in the Host's local Remote settings
-  /// (or the plugin predates it). Calls answer `TERMINAL_DISABLED` until the
-  /// owner turns it on, which takes effect without reconnecting.
   bool get terminalsOffOnHost =>
       !carrier.supportsUplink &&
       _followTerminals &&
@@ -596,9 +488,6 @@ extension TerminalApi on DshClient {
       carrier.allowsEndpoint('terminal/write') &&
       carrier.allowsEndpoint('terminal/resize');
 
-  /// Whether the Host offers terminals of its own ([hostTerminalOwner]): its
-  /// bridge has them and the engine it runs in can start one. False on a
-  /// Host without them, and on a connection that does not carry them.
   Future<bool> hostTerminalsAvailable() async {
     const needed = ['capabilities', 'create', 'retain', 'follow', 'write', 'resize'];
     if (!needed.every((op) => carrier.allowsEndpoint('hostTerminal/$op'))) return false;
@@ -609,12 +498,9 @@ extension TerminalApi on DshClient {
     }
   }
 
-  /// `terminal/environment`: the conversation's directory and the limits.
   Future<TerminalEnvironment> terminalEnvironment(String sessionId) async =>
       TerminalEnvironment.fromJson(await rpc.call(_terminalOp(sessionId, 'environment'), _ownerArg(sessionId)));
 
-  /// `terminal/shells`: installed shells, the environment's default first.
-  /// The Host's own terminals start its default shell: none to pick from.
   Future<List<TerminalShell>> terminalShells(String sessionId) async => _onHost(sessionId)
       ? const []
       : [
@@ -622,8 +508,6 @@ extension TerminalApi on DshClient {
             ?TerminalShell.fromJson(shell),
         ];
 
-  /// `terminal/list`: terminals the Host keeps for this conversation, exited
-  /// ones included (they count toward the limit until closed).
   Future<List<TerminalInfo>> listTerminals(String sessionId) async => [
     for (final info in asListOrEmpty(
       await rpc.call(_terminalOp(sessionId, 'list'), _ownerArg(sessionId, 'sessionId')),
@@ -631,11 +515,6 @@ extension TerminalApi on DshClient {
       ?TerminalInfo.fromJson(info),
   ];
 
-  /// `terminal/create`: starts [shellPath] (a path from [terminalShells];
-  /// null picks the default) in the conversation's directory. Idempotent for
-  /// an open [id]. Fails with `terminal/limit-reached` (details `limit`) or
-  /// `terminal/unavailable` for a closed id. A Host terminal starts in [cwd]
-  /// (the Host's home when null; a folder that does not exist is refused).
   Future<TerminalInfo> createTerminal(
     String sessionId, {
     required String id,
@@ -664,18 +543,12 @@ extension TerminalApi on DshClient {
         );
   }
 
-  /// `terminal/rename`: 1–120 characters, trimmed by the Host.
   Future<void> renameTerminal(String sessionId, String id, String title) =>
       rpc.call(_terminalOp(sessionId, 'rename'), {..._ownerArg(sessionId), 'id': id, 'title': title});
 
-  /// `terminal/close`: ends the process tree and frees the slot; repeating it
-  /// succeeds. The id can never be created again.
   Future<void> closeTerminal(String sessionId, String id) =>
       rpc.call(_terminalOp(sessionId, 'close'), {..._ownerArg(sessionId), 'id': id});
 
-  /// `terminal/retain`: holds [id] for as long as the subscription lasts
-  /// (one event per acknowledged hold). Fails with `terminal/unavailable`
-  /// when it is gone; ends when it closes.
   Stream<void> retainTerminal(String sessionId, String id) {
     late final StreamController<void> out;
     MuxStream? stream;
@@ -705,8 +578,6 @@ extension TerminalApi on DshClient {
     return out.stream;
   }
 
-  /// `terminal/attach`: one attachment that takes input control from older
-  /// ones. Pass the [environment] for its input limits.
   TerminalAttachment attachTerminal(
     String sessionId,
     String id, {
@@ -736,34 +607,14 @@ extension TerminalApi on DshClient {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Follow route (carriers without uplink items)
-// -----------------------------------------------------------------------------
 
-/// One attachment over ds-harness-remote: a `terminal/follow` stream bound to
-/// a fresh [attachmentId], with input sent as unary calls that carry it. The
-/// Host plugin turns both into the official attach. Mirrors the plugin's own
-/// Desktop client (`openRemoteTerminal`):
-/// * `snapshot` / `state` frames are writable when `info.controllerId` is
-///   this attachment (the Host stamps it on the attachment holding input);
-/// * commands go out one call at a time, in order, and each is acknowledged
-///   here once its call succeeded; a command while read-only is refused
-///   locally without a call;
-/// * a failed call fails the attachment: input is never replayed.
-///
-/// Consecutive writes queued behind a call go out as one `terminal/write`
-/// (then acknowledged together, in order), so typing over a slow relay does
-/// not wait one round trip per key.
 class _FollowLink {
   _FollowLink(this._client, this._sessionId, this._id, {required this.maxInputBytes}) : attachmentId = uuidV4() {
     _items = StreamController<Object?>(onListen: _open, onCancel: cancel);
   }
 
-  /// Largest coalesced `terminal/write` (the Host accepts 64 Ki UTF-16 units).
   static const maxWriteChars = 32 * 1024;
 
-  /// The Host's per-write UTF-8 budget ([TerminalEnvironment.maxInputBytes]):
-  /// a coalesced write stays within it as each command already does.
   final int maxInputBytes;
 
   final DshClient _client;
@@ -803,7 +654,6 @@ class _FollowLink {
         _writable = info['controllerId'] == attachmentId;
         _items.add({...map, 'writable': _writable});
       case 'ack':
-        // The Host settles the official acks itself; ours come from [_drain].
         return;
       default:
         _items.add(map);
@@ -869,7 +719,6 @@ class _FollowLink {
     unawaited(cancel());
   }
 
-  /// Detaches; the terminal keeps running. Idempotent.
   Future<void> cancel() async {
     if (_closed) return;
     _closed = true;

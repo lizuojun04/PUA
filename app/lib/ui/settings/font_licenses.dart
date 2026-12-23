@@ -1,12 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-/// Registers the SIL Open Font License for the bundled fonts: JetBrains Mono,
-/// and the Whale Island card's Noto Serif SC and Cormorant Garamond subsets.
-///
-/// OFL 1.1 requires the licence to travel with the font; the APK bundles the fonts
-/// (pubspec `fonts:`) but not `assets/fonts/OFL.txt`, so the text is embedded here
-/// and shown on the open-source licences page next to the other third-party
-/// notices (`registerThirdPartyLicenses()`).
 void registerFontLicenses() {
   for (final (font, copyright) in const [
     (

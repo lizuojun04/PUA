@@ -1,5 +1,3 @@
-// Actual Agent/Session/JSONL/Approval/Gateway services. Remote principals and the
-// inherited controller/permission selection remain explicit fixture peers.
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, open, realpath, writeFile, utimes } from 'node:fs/promises';
 import { createRequire } from 'node:module';

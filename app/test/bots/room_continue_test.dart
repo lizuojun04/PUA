@@ -63,7 +63,6 @@ void main() {
     expect(fake.calls.lastWhere((call) => call.$1 == 'room-continue').$2, {'roomId': 'r1'});
     pending.complete(true);
     await frames(tester);
-    // The server queues a round; the same pending IDs must not be resumed twice.
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
     expect(fake.endpoints.where((endpoint) => endpoint == 'room-continue'), hasLength(1));
   });

@@ -1,6 +1,3 @@
-// The download routes (China / Global / GitHub), the DOWNLOAD_ACCESS switch,
-// the public download bucket behind Global, and the public /download files
-// (edge copy, Range, cache headers).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import worker from '../src/index';
@@ -83,7 +80,6 @@ function req(path: string, init: ReqInit = {}): Request {
     headers: { 'CF-Connecting-IP': init.ip ?? '198.51.100.9', ...init.headers },
     body: init.body,
   });
-  // What Cloudflare adds; undici's Request has no `cf`.
   if (init.country) Object.defineProperty(r, 'cf', { value: { country: init.country } });
   return r;
 }
@@ -93,7 +89,6 @@ const unlockReq = (init: ReqInit & { lang?: string } = {}) =>
 
 const fetchWorker = (env: Env, request: Request) => worker.fetch(request, env, makeCtx().ctx);
 
-/** The route each radio stands for, and which one is checked. */
 function picker(html: string) {
   const radios = [...html.matchAll(/<input class="sr" type="radio" name="via" id="via-(\d)" value="(\w+)"( checked)?>/g)];
   const links = [...html.matchAll(/<a class="btn primary" href="([^"]+)" data-route="(\w+)"/g)].map((m) => ({ id: m[2], url: m[1]!.replace(/&amp;/g, '&') }));
@@ -154,7 +149,6 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
     const p = picker(html);
     expect(p.ids).toEqual(['cn', 'global', 'github']);
     expect(p.checked).toBe('cn');
-    // Every button counts the click first (src/stats.ts, test/stats.test.ts).
     expect(p.links).toEqual([
       { id: 'cn', url: `/download/get?via=cn&v=${VERSION}` },
       { id: 'global', url: `/download/get?via=global&v=${VERSION}` },
@@ -165,14 +159,12 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
       expect(hop.status).toBe(302);
       expect(hop.headers.get('Location')).toBe({ cn: CN_URL, global: `/download/${VERSION}/${APK}`, github: GITHUB_URL }[id!]);
     }
-    // One SHA-256 and size for all of them; install steps; the disclaimer.
     expect(html.match(new RegExp(SHA, 'g'))).toHaveLength(1);
     expect(html).toContain('各线路相同');
     expect(html).toContain('0.0 MB');
     expect(html).toContain('Android 8.0');
     expect(html).toContain('安装未知应用');
     expect(html).toContain('社区作品，非 DeepSeek 官方应用');
-    // What is counted, and what isn't (src/stats.ts, src/usage.ts).
     expect(html).toContain('隐私：我们只统计下载和更新检查的次数');
     expect(html).toContain('这些统计记录里没有 IP，也不收集账号、对话和文件');
     expect(html).toContain('可在 App 里关闭');
@@ -193,7 +185,6 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
     expect(picker(await (await fetchWorker(env, req('/download?via=cn', { country: 'US' }))).text()).checked).toBe('cn');
     const html = await (await fetchWorker(env, req('/download?via=bogus', { country: 'US' }))).text();
     expect(picker(html).checked).toBe('global');
-    // Radio buttons and labels: every route is one tap away.
     for (let i = 0; i < 3; i++) expect(html).toContain(`<label for="via-${i}">`);
   });
 
@@ -258,7 +249,6 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
       nextRelease.assets.arm64.name = nextName;
       nextRelease.assets.arm64.url = `${ORIGIN}/beta/${nextVersion}/${nextName}`;
       put('beta/update.json', new TextEncoder().encode(JSON.stringify(nextRelease)));
-      // The next request observes the newly published manifest, beyond the old memo.
       resetBetaCache();
 
       const stale = await run(oldButton.url);
@@ -329,7 +319,6 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
     const { url } = await signLink(SECRET, `/beta/${VERSION}/${APK}`);
     expect((await fetchWorker(env, req(url))).status).toBe(200);
     expect((await fetchWorker(env, unlockReq())).status).toBe(200);
-    // The retired mirror's manifest stays gone.
     expect((await fetchWorker(env, req('/update.json'))).status).toBe(404);
   });
 
@@ -364,7 +353,6 @@ describe('the public download bucket (DL_BASE_URL)', () => {
     expect(await hop(env, 'global')).toBe(DL_URL);
     expect(await hop(env, 'cn')).toBe(CN_URL);
     expect(await hop(env, 'github')).toBe(GITHUB_URL);
-    // Links already out there keep working.
     expect((await fetchWorker(env, req(`/download/${VERSION}/${APK}`))).status).toBe(200);
   });
 
@@ -461,7 +449,6 @@ describe('public files', () => {
     expect(full.headers.get('Content-Length')).toBe(String(apkBytes.length));
     expect(new Uint8Array(await full.arrayBuffer())).toEqual(apkBytes);
     await first.settle();
-    // The same edge copy as the beta channel's: one per file, keyed internally.
     expect([...cache.entries.keys()]).toEqual([`${ORIGIN}/__edge/beta/${VERSION}/${APK}`]);
 
     const gets = bucket.gets.length;
@@ -523,7 +510,6 @@ describe('public files', () => {
     for (let i = 0; i < 3; i++) statuses.push((await fetchWorker(env, req(FILE, { headers: { Range: 'bytes=0-0' } }))).status);
     expect(statuses).toEqual([206, 206, 429]);
     expect(readLimit.keys[0]).toBe('dl:198.51.100.9');
-    // The page itself isn't limited.
     expect((await fetchWorker(env, req('/download'))).status).toBe(200);
   });
 });

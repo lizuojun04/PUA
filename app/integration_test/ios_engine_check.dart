@@ -1,8 +1,3 @@
-// A build target of its own (flutter build ios -t), run on the Simulator by
-// tooling/ios/engine-smoke/app-check.mjs: drives the engine through the real channels of
-// the real app bundle, which the smoke test beside it can't, since that one has no app.
-// Results go to a file in the app's temporary directory, which the Simulator shares with the
-// Mac. They never include the token.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -21,7 +16,6 @@ const _toolMarker = 'iOS lifecycle tool fixture';
 Future<void> _report(String step, Map<String, Object?> data) =>
     _reports.writeAsString('${jsonEncode({'step': step, ...data})}\n', mode: FileMode.append, flush: true);
 
-/// A channel that never answers has to end in a report, not in a check that waits forever.
 Future<T> _answer<T>(String method, Future<T> call, [Duration limit = const Duration(seconds: 90)]) =>
     call.timeout(limit, onTimeout: () => throw StateError('dsh/runtime $method: no answer after ${limit.inSeconds} s'));
 
@@ -88,7 +82,6 @@ class _BackgroundCycle with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused && !paused.isCompleted) {
-      // Write before iOS can suspend Dart. The driver then activates this same app.
       _reports.writeAsStringSync('{"step":"background paused"}\n', mode: FileMode.append, flush: true);
       paused.complete();
     }
@@ -219,7 +212,6 @@ Future<void> _check() async {
     await client.setProviderKey('local-simulator-fixture', ref: keyRef);
     sessionId = (await client.createSession(cwd: workspace, agentPreset: 'standard')).sessionId;
     await client.setModel(sessionId, provider: provider, model: model);
-    // The first queued prompt can expose a closed gate even if HTTP startup works.
     await _round(client, sessionId, 'first round');
     final revision = await _foreground(firstToken);
     final cycle = _BackgroundCycle();
@@ -282,7 +274,6 @@ Future<void> _check() async {
   final finalStop = await _until('second stop', (phase) => phase == 'installed', const Duration(minutes: 1));
   await _report('stop again', {'phase': finalStop['phase']});
 
-  // A reset keeps what it's told to and nothing else, and the engine comes back from it.
   final kept = File('$root/root/.dsh/skills/dsh-app-check.txt')..createSync(recursive: true);
   final gone = File('$root/root/workspace/dsh-app-check.txt')..createSync(recursive: true);
   clock.reset();
@@ -316,7 +307,6 @@ Future<void> _check() async {
 }
 
 Future<void> main() async {
-  // First, so that silence later can't be mistaken for Dart never having run.
   await _report('main', {});
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const SizedBox.shrink());

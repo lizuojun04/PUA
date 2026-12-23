@@ -1,9 +1,3 @@
-// Golden of the launcher-shortcut icons and the Quick Settings tile glyph,
-// drawn from the Android resources that ship (support/vector_drawable.dart)
-// and masked the way a launcher shows them: a review aid for icons no Flutter
-// screen draws. Regenerate with
-// `flutter test --update-goldens test/system_entry/launcher_icons_golden_test.dart`.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,7 +13,6 @@ class _IconPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Launchers show the middle 72dp of the 108dp canvas, masked (a circle here).
     final scale = size.width / 72;
     canvas
       ..save()
@@ -54,8 +47,6 @@ class _GlyphPainter extends CustomPainter {
   bool shouldRepaint(_GlyphPainter old) => false;
 }
 
-/// The icons as a launcher's long-press menu and a Quick Settings panel
-/// would hold them (the surroundings are neutral stand-ins).
 class _IconSheet extends StatelessWidget {
   const _IconSheet({required this.dark});
 

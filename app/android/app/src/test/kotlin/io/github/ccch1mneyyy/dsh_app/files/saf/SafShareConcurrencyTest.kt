@@ -27,7 +27,6 @@ class SafShareConcurrencyTest {
         try {
             assertThrows(SecurityException::class.java) { access(state, "workspace") }
             assertEquals(17, access(state, "rootfs"))
-            // An overlapping enable cannot erase a previously published close request.
             set(state, "workspace", true)
             first.close()
             first.close()

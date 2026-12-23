@@ -1,5 +1,3 @@
-// Actual rc.1 public methods; fixture boundaries are installed inventory and
-// an I/O tripwire. No pnpm/network/registry implementation is substituted.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -28,7 +26,6 @@ function fixture() {
   Object.assign(manager, {
     configuredRegistries: { registry: null, fallbackRegistries: ['https://registry.npmjs.org'] },
     installedFrom: new Map(),
-    // Snapshot of an installed third-party registry bundle, before registry I/O.
     listBundles: async () => {
       inventoryReads++;
       return [{ name: 'fixture-plugin', installed: true, availability: 'profile', official: false,

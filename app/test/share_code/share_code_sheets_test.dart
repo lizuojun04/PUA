@@ -1,5 +1,3 @@
-// Behaviour and geometry of the share-code sheets.
-
 import 'dart:io';
 
 import 'package:dsh_app/share_code/profile_export.dart';
@@ -43,7 +41,6 @@ Future<void> _pump(WidgetTester tester, void Function(BuildContext) open, List<d
   await _settle(tester);
 }
 
-/// A profile too large for a link: it goes out as a file, or a Gist link.
 ProfileShare _bigProfile() => ProfileShare(
   skills: [
     for (var i = 0; i < 3; i++)
@@ -131,7 +128,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('share-item-settings:subagent')));
     await tester.pump();
     expect(find.text('已选 8 项 · 可生成二维码'), findsOneWidget);
-    // A local install can't be ticked.
     await tester.tap(find.byKey(const ValueKey('share-item-plugin:my-tools')));
     await tester.pump();
     expect(find.text('已选 8 项 · 可生成二维码'), findsOneWidget);
@@ -215,7 +211,6 @@ void main() {
       expect(typed(), 'ghp_typed');
       expect(tester.getTopLeft(handle), rest, reason: 'the sheet springs back');
 
-      // A drag on the content, not only on the handle.
       await tester.fling(find.byType(ShareHero), const Offset(0, 300), 1500);
       await _settle(tester);
       expect(ask, findsOneWidget);
@@ -223,7 +218,6 @@ void main() {
       await _settle(tester);
       expect(typed(), 'ghp_typed');
 
-      // A short, slow drag springs back without asking, as on any sheet.
       await tester.timedDrag(handle, const Offset(0, 40), const Duration(milliseconds: 600));
       await _settle(tester);
       expect(ask, findsNothing);
@@ -249,14 +243,12 @@ void main() {
       final net = sampleNet();
       await openSheet(tester, net);
 
-      // Open but empty.
       await tester.tap(find.byKey(gist));
       await _settle(tester);
       await drag(tester);
       expect(ask, findsNothing);
       expect(sheet, findsNothing);
 
-      // Typed, then folded away.
       await tester.tap(find.text('open'));
       await _settle(tester);
       await tester.tap(find.byKey(gist));
@@ -268,7 +260,6 @@ void main() {
       expect(ask, findsNothing);
       expect(sheet, findsNothing);
 
-      // Used for a Gist: the link is made and the token kept for the session.
       await tester.tap(find.text('open'));
       await _settle(tester);
       await tester.tap(find.byKey(gist));
@@ -281,7 +272,6 @@ void main() {
       expect(ask, findsNothing);
       expect(sheet, findsNothing);
 
-      // Next time the kept token is already in the field: nothing to lose.
       await tester.tap(find.text('open'));
       await _settle(tester);
       await tester.tap(find.byKey(gist));
@@ -332,7 +322,6 @@ void main() {
         fs: fs,
       ),
     );
-    // Same version already there: shown, nothing to do.
     expect(find.textContaining('无需改动'), findsOneWidget);
     expect(find.text('导入 1 项'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('share-change-skill:weekly')));
@@ -387,7 +376,6 @@ void main() {
       expect(keys[i].center.dx, moreOrLessEquals(cell.center.dx, epsilon: 0.01));
       expect(keys[i].top, moreOrLessEquals(keys.first.top, epsilon: 0.01));
     }
-    // Row spans the gutters; the outer keys sit equally far from the edges.
     expect(cells.first.left, moreOrLessEquals(20, epsilon: 0.01));
     expect(width - cells.last.right, moreOrLessEquals(20, epsilon: 0.01));
     expect(keys.first.left, moreOrLessEquals(width - keys.last.right, epsilon: 0.01));

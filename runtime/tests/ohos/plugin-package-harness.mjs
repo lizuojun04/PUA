@@ -24,8 +24,6 @@ export const selectedPackage = (dir, packageName = name) => readSelectedPackage(
 export function selectedEntry(dir, packageName = name) {
   const selected = selectedPackage(dir, packageName);
   assert.equal(typeof selected, 'string', 'the active manifest must select an installed package');
-  // The linkless layout has no profile/node_modules alias. Observe the actual
-  // selected directory, then let Node resolve its package exports normally.
   return createRequire(join(selected, 'package.json')).resolve(packageName);
 }
 export async function runInstalledTool(dir, expectedVersion) {

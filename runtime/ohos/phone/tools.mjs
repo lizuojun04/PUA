@@ -4,7 +4,6 @@ import { phoneCatalog, phoneResultSchema } from './catalog.mjs';
 
 const rejected = (code, message) => ({ status: 'failed', effect: 'none', evidence: 'unknown', dispatched: false, code, message });
 const render = value => [{ type: 'text', text: JSON.stringify(value) }];
-// handoff is itself a question to the person, so it isn't asked about first.
 const asked = {
   mcp__phone__open: ['打开', 'Open'], mcp__phone__intent: ['系统动作', 'System action'],
   mcp__phone__notify: ['发通知', 'Send a notification'], mcp__phone__clipboard: ['写入剪贴板', 'Write to the clipboard'],
@@ -12,9 +11,6 @@ const asked = {
 const target = args => [args?.url, args?.app, args?.kind, args?.number, args?.title, args?.destination, args?.page, args?.text, args?.set]
   .filter(value => typeof value === 'string' && value.trim()).join(' · ').slice(0, 300);
 
-// Nothing else in the engine asks about these tools outside Auto review, so they ask the
-// way it does: the session's policy and the chat's approval card decide, and a preset
-// that never prompts (full access) runs them unasked as it runs everything else.
 function askBeforeRunning(ctx, queue) {
   return ctx.on('tools/pre-execute', async (exec, next) => {
     const decision = await next();
@@ -35,7 +31,6 @@ export function registerPhoneTools(ctx, queue) {
   for (const definition of phoneCatalog) {
     const outcomes = new WeakMap();
     disposers.push(ctx.tools.register({ ...definition,
-      // Cooperative backstop; the queue/native permit enforce 30s/600s BOOTTIME deadlines.
       timeoutMs: 640_000,
       output: { schema: phoneResultSchema, render: (_args, value) => render(value) },
       async execute(args, exec) {
@@ -68,7 +63,6 @@ export function registerPhoneTools(ctx, queue) {
       finalizeContent(exec, result) {
         const phone = outcomes.get(exec); outcomes.delete(exec);
         if (!phone || !result.isError || result.error.info?.code?.startsWith('OHOS_PHONE_')) return;
-        // Preserve timeout/cancellation/post-policy errors. Add only bounded effect evidence, never arguments.
         const { status, effect, evidence, dispatched, code } = phone;
         return [...result.content, { type: 'text', text: `手机端结果证据：${JSON.stringify({ status, effect, evidence, dispatched, code })}` }];
       },

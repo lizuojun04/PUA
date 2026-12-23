@@ -5,7 +5,6 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.test.AndroidTestCase
 
-/** Real preferences, isolated names: never edits the person's widget state. */
 @Suppress("DEPRECATION")
 class CompanionWidgetMemoryTest : AndroidTestCase() {
     private lateinit var isolated: Context

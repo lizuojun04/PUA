@@ -190,8 +190,6 @@ void main() {
           final input = scriptMap(jsonDecode(jsonEncode(vector['input'])));
           final choices = input['choices']! as List<Object?>;
           if (!choices.map(scriptMap).any((choice) => choice['index'] == null || choice['index'] == 0)) {
-            // Native transport requires a primary choice. Keep the oracle's
-            // non-primary formatter input intact and add an unrelated primary.
             choices.insert(0, {
               'index': 0,
               'message': {'role': 'assistant', 'content': 'primary'},

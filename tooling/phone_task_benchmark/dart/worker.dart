@@ -70,7 +70,6 @@ Future<void> main(List<String> arguments) async {
       'raw_body': raw,
       'request_utf16': raw.length,
       'request_utf8': utf8.encode(raw).length,
-      // Re-sent observation bodies count again. Goal, steps, rules and JSON do not.
       'observation_chars': [...screens, ...collected].fold<int>(0, (sum, text) => sum + text.length),
       'context': context,
     };

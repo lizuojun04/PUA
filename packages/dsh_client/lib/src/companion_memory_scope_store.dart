@@ -7,8 +7,6 @@ String _memoryLayer(String collection) => switch (collection) {
 };
 
 extension CompanionMemoryScopeStore on CompanionMemoryStore {
-  /// The application obtains this key from the actual installed pack. Display
-  /// names, model-supplied role names and package versions are not identities.
   MemoryRow ensureCompanionCharacter({required String sourceKey}) {
     if (sourceKey.isEmpty || sourceKey.trim() != sourceKey || sourceKey.length > 4096 || sourceKey.contains('\u0000')) {
       throw ArgumentError.value(sourceKey, 'sourceKey');
@@ -37,9 +35,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     return rows.isEmpty ? null : Map<String, Object?>.from(rows.single);
   }
 
-  /// Null is an explicit shared-only domain, never an all-characters wildcard.
-  /// This is the input to either automatic ranking or an explicit recall.
-  /// Ranking cannot grant IDs or make stale references current.
   List<MemoryRow> memoryRetrievalCandidates({
     required String? characterId,
     String? input,
@@ -78,8 +73,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     }
   }
 
-  /// A presentation query is deliberately separate from the model's grant
-  /// path. The current character's shared moments remain editable here.
   List<MemoryRow> memoryPageCards({required String? characterId}) {
     _checkMemoryCharacter(characterId);
     return [
@@ -89,10 +82,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     ];
   }
 
-  /// The rows of [memoryPageCards] the agent always carries: [characterId]'s
-  /// impression and the diaries of local days from [fromDay] up to
-  /// [beforeDay]. Narrowed in SQL, since reading and checking a card takes
-  /// several queries of its own and the domain holds every card.
   List<MemoryRow> memoryFixedLayerCards({
     required String? characterId,
     required String fromDay,
@@ -112,8 +101,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     ];
     var explicit = const <String>{};
     if (explicitUserInput != null && fixed.any((card) => card['topic_mode'] == 'never')) {
-      // Only an invitation needs the whole domain to resolve ambiguity. Matching
-      // reads text, keywords and aliases, so the domain need not load evidence.
       Iterable<MemoryRow> domain() sync* {
         yield* _memoryDomainCards(characterId, includeEvidence: false);
       }
@@ -126,8 +113,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     ];
   }
 
-  /// A stale private entry is removable, but its obsolete body must not return
-  /// to a model through a management lookup after a shared fact was forgotten.
   List<MemoryRow> staleMemoryTargets({required String characterId}) {
     _checkMemoryCharacter(characterId);
     return [
@@ -148,7 +133,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     ];
   }
 
-  /// The wording can retire with its source. The provider's physical charge belongs to the original batch.
   void deferWordingUsage({
     required String archiveId,
     required String requestId,
@@ -208,9 +192,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     });
   }
 
-  /// A recent episode or completed-day diary is an optional topic, never an
-  /// ask_later invitation. Like the fixed diary layer, use the last two
-  /// completed local dates. Nothing is queued or consumed by this read.
   MemoryRow? nextMemoryInitiative({
     required int nowMs,
     required int offsetMinutes,
@@ -229,7 +210,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
               "((c.collection='our_story' AND c.source_at_ms>=? AND c.source_at_ms<?) OR "
               "(c.collection='diary' AND c.local_day>=? AND c.local_day<?))",
           args: [
-            // Any recorded offset fits within a day. Check the exact source date below.
             first.millisecondsSinceEpoch - const Duration(days: 1).inMilliseconds,
             today.millisecondsSinceEpoch + const Duration(days: 1).inMilliseconds,
             first.toIso8601String().substring(0, 10),
@@ -270,10 +250,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
 
   int _memoryStoryLocalDay(MemoryRow card, int fallbackOffset) {
     final at = card['source_at_ms']! as int;
-    // Only the source timestamp used by the stored card can supply its offset.
-    // An edit records its instant, but no new offset. Old cards without matching
-    // evidence and simultaneous sources with different offsets keep the caller's clock.
-    // Keep each lookup indexed by the preceding card or source, even after ANALYZE.
     final matches = _db.select('''
       WITH RECURSIVE proofs(id) AS (
         VALUES(?) UNION SELECT r.parent_card_id FROM proofs p CROSS JOIN memory_card_references r ON r.card_id=p.id
@@ -288,9 +264,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     return DateTime.utc(local.year, local.month, local.day).millisecondsSinceEpoch;
   }
 
-  /// Read current wording for a captured topic. A shown receipt does not
-  /// invalidate its existing eight-second display; only selection/reservation
-  /// checks consumption. Correction, forgetting and role changes do fence it.
   MemoryRow? memoryInitiativeCard(MemoryRow captured, {required int nowMs, required String? characterId, int? offsetMinutes}) {
     _checkMemoryCharacter(characterId);
     if (captured['character_id'] != characterId || captured['control_revision'] != archive['control_revision']) return null;
@@ -324,9 +297,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
       isMemoryContextEligible(card, nowMs: at) &&
       _memoryReferencesCurrent(card['id']! as String);
 
-  // The existing spend ID carries a fixed-length, non-text topic identity.
-  // Diary organization may revise the same day repeatedly: one shown day per
-  // recipient stays spent. Stories may supply a new topic after a revision.
   String _memoryInitiativeKey(MemoryRow card, String? characterId) => sha256
       .convert(
         utf8.encode(
@@ -347,8 +317,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     ).isNotEmpty;
   }
 
-  /// A failed candidate is skipped only for the caller's current opportunity;
-  /// it is not marked asked and cannot prevent a later eligible candidate.
   MemoryRow? nextAgentFollowup({
     required int nowMs,
     required String? characterId,
@@ -364,8 +332,6 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     return null;
   });
 
-  /// Recheck both the old receipt/currentness contract and the captured role.
-  /// A shared fact does not grant another role's original invitation.
   bool isAgentFollowupCurrent(MemoryRow captured, {required int nowMs, required String? characterId}) {
     _checkMemoryCharacter(characterId);
     if (!isFollowupCurrent(captured, nowMs: nowMs)) return false;
@@ -420,18 +386,12 @@ extension CompanionMemoryScopeStore on CompanionMemoryStore {
     return {
       ...card,
       'aliases': aliases,
-      // Aliases are model-written names for this exact person card. They aid
-      // the existing lexical fallback, without becoming a merge decision.
       'keywords': <String>{...(card['keywords'] as List<String>), ...aliases}.toList(),
     };
   }
 
   bool _memoryReferencesCurrent(String cardId) => _staleReferenceRoots([cardId]).isEmpty;
 
-  /// The [cardIds] that are missing, or that reach an ancestor which is
-  /// missing, at another revision than referenced, or private to a different
-  /// character than the root. Only current nodes are expanded; UNION keeps
-  /// traversal finite even if an old stored graph contains a cycle.
   Set<Object?> _staleReferenceRoots(List<String> cardIds) => {
     for (final row in _db.select(
       '''

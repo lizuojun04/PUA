@@ -1,7 +1,3 @@
-// File selection uses system UI. These goldens cover its signed plugin entry
-// and the old-client fallback; system chooser UI needs device verification.
-// Generate baselines locally with:
-// flutter test --update-goldens test/plugins/native/native_files_golden_test.dart
 import 'package:dsh_app/plugins/native/native_model.dart';
 import 'package:dsh_app/ui/plugins/native/native_panel.dart';
 import 'package:dsh_client/dsh_client.dart';

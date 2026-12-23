@@ -185,8 +185,6 @@ class Driver:
             if source.is_relative_to(self.generated):
                 assert sha(source) == generated[str(source.relative_to(self.generated))]
             else:
-                # A reused build may have compiled the identical selected native
-                # inputs under its original private root; record that exact path.
                 assert source.name in self.native_inputs and sha(source) == self.native_inputs[source.name]
             compiled[output.name] = {'source': str(source), 'sourceSHA256': sha(source),
                                      'objectSHA256': actual_objects[output.name]}

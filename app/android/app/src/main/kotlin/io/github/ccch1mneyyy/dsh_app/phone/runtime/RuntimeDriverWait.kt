@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.runtime
 
-/** The existing action result plus time already spent inside its driver waits. */
 data class RuntimeDriverResult<T>(
     val value: T,
     val waitMs: Long = 0,
@@ -12,7 +11,6 @@ data class RuntimeDriverResult<T>(
     val yieldedForLocalAction: Boolean = false,
 )
 
-/** Invocation-local requirements; a shared driver must not inherit another worker's condition. */
 internal class RuntimeDriverWait {
     companion object {
         internal const val DEFAULT_CONDITION_MS = 8_000L
@@ -36,7 +34,6 @@ internal class RuntimeDriverWait {
 
         fun recordStop(value: RuntimeStop) { if (stop == null) stop = value }
 
-        /** The retained frame needs host handling; no condition or stability was established. */
         fun recordLocalActionYield() {
             yieldedForLocalAction = true
             waitedFor = WaitedFor.NONE

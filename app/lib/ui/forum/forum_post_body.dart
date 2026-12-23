@@ -1,8 +1,3 @@
-// A forum post's body. The cooked HTML is read into blocks
-// (lib/forum/render/cooked.dart): prose goes through the app's MarkdownBody,
-// exactly like a chat reply; quotes, link previews, pictures, share codes,
-// spoiler-style details and polls get their own native pieces.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -24,13 +19,11 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'forum_widgets.dart';
 
-/// Opens a web address outside the app (http/https only).
 Future<void> openForumLink(Uri url) async {
   if (url.scheme != 'http' && url.scheme != 'https') return;
   try {
     await launchUrl(url, mode: LaunchMode.externalApplication);
   } catch (_) {
-    // No browser: nothing to do.
   }
 }
 
@@ -39,13 +32,10 @@ class ForumPostBody extends ConsumerStatefulWidget {
 
   final String cooked;
 
-  /// The post on the web (polls and other things only the web can show).
   final Uri? postUrl;
 
-  /// A quote from another topic was tapped.
   final void Function(int topicId, int? postNumber)? onOpenTopic;
 
-  /// Quieter type (inside quotes).
   final bool secondary;
 
   @override
@@ -78,7 +68,6 @@ class _ForumPostBodyState extends ConsumerState<ForumPostBody> {
   }
 }
 
-/// Draws already-read blocks (quotes nest through it).
 class ForumBlocks extends StatelessWidget {
   const ForumBlocks({super.key, required this.blocks, this.onOpenTopic, this.secondary = false, this.postUrl});
 
@@ -116,9 +105,7 @@ class ForumBlocks extends StatelessWidget {
   }
 }
 
-// ── Quote ────────────────────────────────────────────────────────────────────
 
-/// `[quote]`: a thin bar, who said it, then their words in quieter type.
 class ForumQuoteBlock extends StatelessWidget {
   const ForumQuoteBlock({super.key, required this.quote, this.onOpenTopic});
 
@@ -174,7 +161,6 @@ class ForumQuoteBlock extends StatelessWidget {
   }
 }
 
-// ── Link preview ─────────────────────────────────────────────────────────────
 
 class ForumOneboxCard extends StatelessWidget {
   const ForumOneboxCard({super.key, required this.onebox});
@@ -262,7 +248,6 @@ class ForumOneboxCard extends StatelessWidget {
   }
 }
 
-// ── Pictures ─────────────────────────────────────────────────────────────────
 
 class ForumPostImage extends StatelessWidget {
   const ForumPostImage({super.key, required this.image, this.gallery, this.initial = 0});
@@ -271,7 +256,6 @@ class ForumPostImage extends StatelessWidget {
   final List<CookedImage>? gallery;
   final int initial;
 
-  /// Tallest a picture is drawn in a post; a tap shows it whole.
   static const maxHeight = 420.0;
 
   @override
@@ -332,7 +316,6 @@ class ForumPostImage extends StatelessWidget {
   }
 }
 
-/// The direct pictures in one post body (quotes and details stay separate).
 class ForumImageViewer extends StatefulWidget {
   const ForumImageViewer({super.key, required this.image, this.gallery, this.initial = 0});
 
@@ -406,9 +389,7 @@ class _ForumImageViewerState extends State<ForumImageViewer> {
   }
 }
 
-// ── Share codes ──────────────────────────────────────────────────────────────
 
-/// A pua share link inside a post: what it is and a one-tap 「安装」.
 class ForumShareCard extends ConsumerWidget {
   const ForumShareCard({super.key, required this.link, this.label});
 
@@ -487,7 +468,6 @@ class ForumShareCard extends ConsumerWidget {
   }
 }
 
-// ── Details, polls, videos ───────────────────────────────────────────────────
 
 class _DetailsBlock extends StatefulWidget {
   const _DetailsBlock({required this.details, this.onOpenTopic});

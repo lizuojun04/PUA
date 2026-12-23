@@ -1,8 +1,6 @@
 import AppIntents
 import Foundation
 
-/// Where a Siri or Shortcuts action hands over to the app. One can run as the system launches
-/// the app, before the plugin exists, so it waits here. Main thread only.
 enum SystemEntries {
   private static var held: [[String: String]] = []
   private static var deliver: (([String: String]) -> Void)?
@@ -22,8 +20,6 @@ enum SystemEntries {
   }
 }
 
-// These open the app and stop at the composer, like a share does. Sending stays the user's
-// tap, so a shortcut someone else wrote can't start a turn on its own.
 
 @available(iOS 16.0, *)
 struct AskDshIntent: AppIntent {
@@ -71,8 +67,6 @@ struct NewChatIntent: AppIntent {
   }
 }
 
-/// What Siri and the Shortcuts app offer without any setup. A free-text message can't be part
-/// of a spoken phrase, so Siri asks for it after "Ask PUA".
 @available(iOS 16.0, *)
 struct DshShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {

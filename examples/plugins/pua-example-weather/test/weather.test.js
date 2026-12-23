@@ -17,7 +17,6 @@ const DAILY = {
   },
 }
 
-/** fetch stand-in: geocoding answer, then the forecast cut to the requested day count. */
 function fakeFetch(calls = []) {
   return async (url) => {
     calls.push(String(url))
@@ -114,7 +113,6 @@ test(`tool definition (${realDshTools ? 'real dsh-tools' : 'stub'}): card in pre
 
 test('a broken view never fails the tool call', async () => {
   const tool = (await registeredTools()).get('weather_forecast')
-  // A value presentationMeta cannot project (days missing) -> no card, no throw.
   assert.deepEqual(tool.output.presentationMeta({}, { city: 'x' }), {})
 })
 
@@ -129,12 +127,10 @@ test('selected execution host keeps public weather requests available', {
   const { Context } = await load('@deepseek-ai/cordis')
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  // No model prompt is rendered; only its tool-registration boundary is supplied.
   ctx.provide('systemPrompt', { tools: () => () => {} })
   await ctx.plugin(ToolsService)
   ctx.tools.setRoot(new NativeToolRegistry())
   await ctx.plugin(await import('../lib/index.js'))
-  // A registry's public binding represents the selection; no SSH or Session is started.
   const tool = {
     ...ctx.tools.get('weather_forecast'),
     resolveHost: () => ({ id: 'app-ssh-synthetic' }),

@@ -1,5 +1,3 @@
-// Actual 0.3 controller module, Agent factory, SessionData, JSONL and prompt admission.
-// Only model output and unused HTTP route registration are fixture boundaries.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -36,7 +34,6 @@ export async function fixture(t) {
     finally { await rm(root, { recursive: true, force: true }); }
   });
   const id = 'input-receipts-' + ++serial;
-  // Append private exports to the full published module; never copy the receipt algorithm.
   await symlink(join(prefix, 'node_modules'), join(root, 'node_modules'), 'dir');
   const controllerFile = join(root, 'actual-api-session-controller.mjs');
   await writeFile(controllerFile,

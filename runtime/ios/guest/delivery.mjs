@@ -1,6 +1,3 @@
-// The transport may acknowledge a chunk only after this Promise fulfils.
-// Fulfilment means acceptance by this Node Writable and relief of its current
-// backpressure, not rendering by the UI or receipt by a remote end user.
 const aborted = () => Object.assign(new Error('Guest output delivery cancelled'), {
   name: 'AbortError', code: 'ABORT_ERR',
 });
@@ -23,9 +20,6 @@ export function deliverGuestOutput(sink, bytes, signal) {
     };
     const fail = (error, pendingWrite = false) => {
       if (!settled) { settled = true; reject(error); }
-      // Cancellation settles our Promise, but an outstanding Writable write
-      // still owns its later error/close lifecycle. Keep those two observers
-      // until its callback succeeds, an error is observed, or it closes.
       if (pendingWrite) stopWaiting();
       else cleanup();
     };
@@ -41,12 +35,8 @@ export function deliverGuestOutput(sink, bytes, signal) {
     const onError = error => fail(error);
     const onClose = () => fail(closed());
     const onAbort = () => {
-      // A synchronous consumer can cancel inside write(); its return value is
-      // not known yet. Decide immediately after that call returns.
       if (issued && !returned) return;
       if (issued && (!needDrain || sawDrain)) {
-        // Bytes already crossed this sink's flow-control boundary. Cancellation
-        // does not undo them, and is not a substitute for their write callback.
         acceptedBeforeAbort = true;
         signal?.removeEventListener('abort', onAbort);
         complete();
@@ -64,8 +54,6 @@ export function deliverGuestOutput(sink, bytes, signal) {
       issued = true;
       needDrain = !sink.write(bytes, error => {
         if (error) {
-          // A failed callback precedes Node's error event. It can arrive after
-          // an earlier close/abort rejection, so ensure its observer exists.
           sink.removeListener('error', onError);
           sink.once('error', onError);
           return fail(error, true);

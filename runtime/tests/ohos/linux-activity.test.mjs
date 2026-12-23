@@ -1,4 +1,3 @@
-// Real LinuxControl/InstallationOwner/backend/TCP protocol, with explicit native and archive boundaries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LinuxControl } from '../../ohos/linux/control.mjs';
@@ -62,7 +61,6 @@ test('ordinary off stays active through command cancellation and becomes idle af
   await until(() => f.control.status().state === 'stopped');
   assert.equal(f.control.status().shutdownComplete, true);
   assert.equal(f.control.hasActiveWork(), false);
-  // Backend and owner both request stop; their shared session joins once.
   assert.deepEqual(f.counts(), { created: 1, stopped: 2, joined: 1 });
 });
 

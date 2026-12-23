@@ -1,5 +1,3 @@
-// Checks observable inputs in the two real ST captures, without rewriting them.
-// This does not replace the capture, state, guard, or full-byte comparison gates.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

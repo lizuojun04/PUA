@@ -1,6 +1,3 @@
-// Every file a session delivered or generated, on the 对话详情 「文件」 tab and its own
-// page (the chat shows them turn by turn).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +10,6 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Newest first, each path once (its latest turn).
 List<Artifact> latestArtifacts(List<TurnArtifacts> groups) {
   final seen = <String>{};
   return [
@@ -23,8 +19,6 @@ List<Artifact> latestArtifacts(List<TurnArtifacts> groups) {
   ];
 }
 
-/// The block atop the 「文件」 tab: the latest few delivered files, and the way
-/// to the full list. Takes no room while the conversation has delivered none.
 class SessionArtifactsSection extends ConsumerWidget {
   const SessionArtifactsSection({super.key, required this.sessionId});
 
@@ -96,7 +90,6 @@ class SessionArtifactsSection extends ConsumerWidget {
   }
 }
 
-/// Every file the conversation delivered, grouped by round, newest first.
 class SessionArtifactsPage extends ConsumerWidget {
   const SessionArtifactsPage({super.key, required this.sessionId});
 

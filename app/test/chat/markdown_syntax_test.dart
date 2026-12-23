@@ -1,6 +1,3 @@
-// Source preparation for the reply renderer: maths delimiters (with the
-// currency guard) and the streaming-tail repair.
-
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui_model.dart';
 import 'package:dsh_app/ui/chat/render/markdown_prepare.dart';
 import 'package:dsh_app/ui/chat/render/math_syntax.dart';
@@ -69,15 +66,10 @@ void main() {
     test('a display formula still streaming becomes a pending block', () {
       const source = '矩阵：\n\n\$\$\n\\begin{pmatrix} a & b';
       expect(normalizeMath(source, streaming: true), '矩阵：\n\n```$pendingMathLanguage\n\\begin{pmatrix} a & b');
-      // Opened mid-line, with text on the opener's line.
       expect(normalizeMath(r'于是 $$x = \frac{1}{', streaming: true), '于是 \n```$pendingMathLanguage\nx = \\frac{1}{');
-      // Inside a quote the fence keeps the quote marker.
       expect(normalizeMath('> \$\$\n> a + b', streaming: true), '> ```$pendingMathLanguage\n> a + b');
-      // `\[` too.
       expect(normalizeMath('\\[\n\\int_0^1', streaming: true), '```$pendingMathLanguage\n\\int_0^1');
-      // A closed one is drawn.
       expect(normalizeMath('\$\$\nx\n\$\$', streaming: true), '\\[\nx\n\\]');
-      // A bare `$$` waits for its body.
       expect(normalizeMath(r'于是 $$', streaming: true), r'于是 $$');
     });
 
@@ -112,7 +104,6 @@ void main() {
       expect(repairStreamingMarkdown('运行 `npm ins'), '运行 `npm ins`');
       expect(repairStreamingMarkdown('运行 `'), '运行');
       expect(repairStreamingMarkdown('`a` and `b'), '`a` and `b`');
-      // Emphasis markers inside code are not emphasis.
       expect(repairStreamingMarkdown('`a **b'), '`a **b`');
     });
 
@@ -127,7 +118,7 @@ void main() {
       expect(repairStreamingMarkdown('前文\n\n| 模型 | 价格 |'), '前文');
       expect(repairStreamingMarkdown('前文\n\n| 模型 | 价格 |\n|---|'), '前文');
       expect(repairStreamingMarkdown('说明：\n| 模型 | 价格 |\n'), '说明：');
-      const ready = '| 模型 | 价格 |\n|---|---|\n| V4 | 4'; // rows stream in as they are
+      const ready = '| 模型 | 价格 |\n|---|---|\n| V4 | 4';
       expect(repairStreamingMarkdown(ready), ready);
     });
 
@@ -170,7 +161,6 @@ void main() {
       const fenced = '```\n| a | b |\n|---|---|\n```';
       expect(boldTableHeaders(fenced), fenced);
       expect(boldTableHeaders('no table - here | really'), 'no table - here | really');
-      // A setext heading, not a table.
       expect(boldTableHeaders('a | b\n---'), 'a | b\n---');
     });
   });
@@ -217,7 +207,6 @@ void main() {
   test('prepareTables is one pass of blankLineBeforeTables then boldTableHeaders', () {
     for (final source in [
       '清单：\n| a | b |\n|---|---|\n| 1 | 2 |',
-      // The blank above the second header cuts the first one off its delimiter.
       '| x | y |\n|---|---|\n|---|---|',
       '| a | b |\n|---|---|\n|---|---|\n|---|---|',
     ]) {
@@ -255,7 +244,6 @@ void main() {
     check('$sealed```sh\necho "\$HOME"\n| A | B |\n|---|---|\n');
     expect(lengths, isEmpty, reason: 'an open code body passes through preparation unchanged');
 
-    // A list step's fence indented up to three spaces is trusted like a flush one.
     const step = '1. Run:\n\n   ```sh\n   echo "\$HOME"\n   ```\n\n';
     check(sealed + step);
     lengths.clear();
@@ -300,13 +288,11 @@ void main() {
     check('${closed}Next \$x\$');
     expect(lengths, [8], reason: 'only the trailing paragraph is prepared after the fence closes');
 
-    // A pipe table flush above a fence without a blank line is still prepared whole.
     final tableCache = StreamingMarkdownPreparation(whole);
     const tableFence = 'Header\n| A | B |\n|---|---|\n```dart\ncode\n';
     expect(tableCache.prepare(tableFence), whole(tableFence));
     expect(tableCache.prepare('$tableFence```\n\nAfter \$y\$'), whole('$tableFence```\n\nAfter \$y\$'));
 
-    // A Windows drive separator split across chunks (`:` then `\`) is still caught.
     final winCache = StreamingMarkdownPreparation(whole);
     expect(winCache.prepare('See [a](C:'), whole('See [a](C:'));
     expect(winCache.prepare(r'See [a](C:\dir\x.png)'), whole(r'See [a](C:\dir\x.png)'));

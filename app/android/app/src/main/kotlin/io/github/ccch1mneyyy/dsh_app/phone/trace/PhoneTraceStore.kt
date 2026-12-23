@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.trace
 
 import io.github.ccch1mneyyy.dsh_app.phone.Json
 
-/** A completed-task ring. The caller runs storage on one IO lane, never in a task listener. */
 class PhoneTraceStore(private val read: () -> String?, private val commit: (String) -> Boolean) {
     private var records: List<Map<String, Any?>>? = null
     var failed = false
@@ -28,15 +27,13 @@ class PhoneTraceStore(private val read: () -> String?, private val commit: (Stri
         }
     }
 
-    /** Older processes contribute disk-only rows. Current rows follow this process's sealing order,
-     * including memory-only records, then its active tasks. Elapsed clocks can reset across boots. */
     internal fun recordsWithCurrent(trace: PhoneTrace): List<Map<String, Any?>> {
         val saved = runCatching { all() }.getOrDefault(emptyList())
         val records = saved.associateByTo(linkedMapOf()) { it["trace_id"] }
         val persisted = records.keys.toSet()
         for (row in trace.current()) {
             val id = row["trace_id"]
-            records.remove(id) // Reinsert even persisted rows at their current position.
+            records.remove(id)
             records[id] = row
         }
         return records.values.toList().takeLast(MAX_TASKS).asReversed().map {
@@ -63,7 +60,6 @@ class PhoneTraceStore(private val read: () -> String?, private val commit: (Stri
         private val WAIT_REASONS = setOf("expect", "expected", "condition", "stable", "settled", "timeout", "none")
         private val WAIT_KINDS = setOf("confirm", "handoff", "pause")
 
-        // Disk is an input boundary too: copying an unknown field here could export application text.
         private fun decode(raw: Map<*, *>): Map<String, Any?> {
             fun number(m: Map<*, *>, key: String, nullable: Boolean = false): Long? {
                 val value = m[key]

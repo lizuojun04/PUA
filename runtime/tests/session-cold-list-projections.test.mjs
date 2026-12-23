@@ -189,8 +189,6 @@ test('a real persistence replacement rereads the same revision and keeps its new
     await entry.update({ disabled: false });
     await ready.promise;
   } finally { await waiter.dispose(); }
-  // Cordis unloads dependent owners with the provider. This is a real lifecycle
-  // boundary, so verify the new owner instead of invoking a disposed list owner.
   assert.notEqual(f.ctx.sessionController.listState, listOwner);
   assert.notEqual(f.ctx.sessionPersistence.identity, old);
   assert.equal((await f.ctx.sessionPersistence.stat(source.id)).revision, revision);

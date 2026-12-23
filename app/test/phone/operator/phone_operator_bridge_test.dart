@@ -949,7 +949,6 @@ void main() {
         return response('{"do":"key","key":"back"}\n{"done":true,"evidence":["[1] 文本 详情"]}\n');
       }),
     )..attach();
-    // Older native bridges always supplied a main-screen observation without a route field.
     final result = await push('operatorStart', start('one')..remove('background')) as Map;
     expect(result['isError'], false);
     expect(result['text'], contains('证据：\n  [1] 文本 详情'));

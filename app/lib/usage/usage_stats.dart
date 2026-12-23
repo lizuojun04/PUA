@@ -1,11 +1,3 @@
-// 发送匿名使用统计: anonymous, per-day counts kept on the phone and sent once
-// each, the day after (contracts v1–v3, usage_ledger.dart, and Android's v4
-// daily ledger). On by default; seeing the switch only records that it was
-// shown. Android daily activity is counted for every install, the switch on or
-// off: switched off, the v4 report carries the foreground flags and nothing
-// else. Off means the rest is neither counted nor uploaded; the local engine
-// lease is revoked and its aggregate discarded.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -36,17 +28,12 @@ class UsageStatsState {
 
   final bool loaded;
 
-  /// The switch. On unless the person turned it off.
   final bool enabled;
 
-  /// The person has seen the switch and what it says.
   final bool noticed;
 
-  /// The person has seen the Android v4 notice (the upgrade toast).
   final bool v4Noticed;
 
-  /// The full statistics: switched on. Android daily activity is counted
-  /// either way (see [UsageStatsController.observesDaily]).
   bool get collecting => loaded && enabled;
 
   UsageStatsState copyWith({bool? loaded, bool? enabled, bool? noticed, bool? v4Noticed}) => UsageStatsState(
@@ -57,7 +44,6 @@ class UsageStatsState {
   );
 }
 
-// Seams: tests set the clock, the network, the phone and the app's front.
 final usageClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 final usageHttpProvider = Provider<UsageHttp>((ref) => const IoUsageHttp());
 final usageEndpointProvider = Provider<Uri>((ref) => usageEndpoint);
@@ -68,18 +54,14 @@ final usageLanguageProvider = Provider<String Function()>(
       () => AppLocale.current.languageCode,
 );
 
-/// Calls back each time the app comes to the front; returns how to stop.
 final usageResumesProvider = Provider<VoidCallback Function(VoidCallback onResume)>(
   (ref) =>
       (onResume) => AppLifecycleListener(onResume: onResume).dispose,
 );
 
-/// A phone control task began between [before] and [now]: a new number, or
-/// active again.
 bool phoneTaskStarted(PhoneTaskStatus before, PhoneTaskStatus now) =>
     now.active && (!before.active || (now.id != null && now.id != before.id));
 
-/// The on-device engine's launch while it runs (`direct`, `proot`).
 String? _engineMode(LocalRuntimeState s) =>
     s.status.phase == RuntimePhase.running ? s.status.currentExecutionMode : null;
 
@@ -94,12 +76,9 @@ class UsageStatsController extends Notifier<UsageStatsState> {
   static const v4NoticeKey = 'usage_stats_v4_noticed';
   static const v4LedgerKey = 'usage_stats_v4_ledger';
 
-  /// After a send failed, the next one waits at least this long.
   static const retryGap = Duration(minutes: 10);
   static const timeout = Duration(seconds: 10);
 
-  /// Hot incremental count / token updates coalesce disk writes over this window;
-  /// foreground, background pause, send, and opt-out flush immediately.
   static const saveDebounce = Duration(seconds: 2);
 
   var _ledger = UsageLedger();
@@ -116,28 +95,21 @@ class UsageStatsController extends Notifier<UsageStatsState> {
   DateTime? _iidSince;
   DateTime? _failedAt;
 
-  /// The newest contract the share host takes: one lower each time it
-  /// refused a body (400), until the app starts again.
   int _contract = usageContract;
 
-  /// The local day the share host said it collects nothing (404).
   String? _closedDay;
   UsageDevice? _device;
   late Future<void> _loaded;
   Future<void> _writes = Future.value();
   Future<void>? _sending;
 
-  /// What was last written, so an unchanged ledger isn't written again.
   (String, String?, DateTime?, DateTime?, String?)? _saved;
 
   DateTime _now() => ref.read(usageClockProvider)();
   bool get _v4Platform => ref.read(operatingSystemProvider) == 'android';
 
-  /// Android's daily activity: counted for every install, whatever the switch
-  /// says. With the switch off only the foreground flags go out.
   bool get observesDaily => UsageBuild.active && _v4Platform;
 
-  /// Model usage and operation results: the full statistics are on.
   bool get observesChatLogUsage => observesDaily && state.collecting;
 
   @override
@@ -156,7 +128,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
         final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
         null => null,
       };
-      // The v4 daily activity survives the switch: only its other rows are off.
       _v4 = UsageV4Ledger.decode(prefs.getString(v4LedgerKey));
       _v4Saved = _v4.encode();
       if (enabled) {
@@ -174,17 +145,12 @@ class UsageStatsController extends Notifier<UsageStatsState> {
         v4Noticed: prefs.getBool(v4NoticeKey) ?? false,
       );
     } catch (_) {
-      // No preferences backend: nothing kept, so nothing collected.
       if (ref.mounted) state = state.copyWith(loaded: true);
     }
   }
 
-  /// Release builds: today counts when the app comes to the front, and the
-  /// days before go out; the engine's launch and phone control tasks are
-  /// noted as they happen.
   void _watch() {
     ref.onDispose(ref.read(usageResumesProvider)(() => unawaited(foreground())));
-    // A cold start comes up in front.
     unawaited(foreground());
     void Function(UsageOutcome, {UsageOperation? actual})? launch;
     ref.listen(localRuntimeProvider.select((s) => s.status), (previous, next) {
@@ -292,7 +258,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     unawaited(() async {
       try {
         final first = await channel.status();
-        // Listening with no native side reports an error: only once it answered.
         if (disposed || !first.ready) return;
         var last = first.task;
         (String, int)? owner;
@@ -323,7 +288,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     }());
   }
 
-  /// One more [c] today.
   void count(UsageCount c) {
     _record((ledger, now) => ledger.count(c, now));
     if (c == UsageCount.turns && _v4Platform && observesChatLogUsage) {
@@ -332,16 +296,13 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     }
   }
 
-  /// A model reply reported its tokens: [input] (cached input included) and
-  /// [output]. Only what the provider said; nothing is estimated.
   void tokens(int input, int output) => _record((ledger, now) => ledger.tokens(input, output, now));
 
   void chatLogUsage(Map<String, Object?>? rawUsage, {bool partial = false, required bool local}) {
-    if (local) return; // Local settlements are owned by the bridge.
+    if (local) return;
     tokenUsage(UsageTokenSource.chatLog, rawUsage, partial: partial);
   }
 
-  // Use the authenticated local carrier. Stock hosts just have no route.
   Future<void> _syncEngineUsage(DshClient client, bool enabled) {
     final ledger = _v4;
     return _engineUsageQueue = _engineUsageQueue.then((_) async {
@@ -369,9 +330,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
           ledger.engineSnapshot(_now(), epoch, days);
           await _saveV4();
         }
-      } on Exception {
-        // A disconnected/restarted host can be read on the next foreground or poll.
-      }
+      } on Exception catch (_) {}
     });
   }
 
@@ -396,12 +355,10 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     };
   }
 
-  /// The host's plugin list was read: [installed] plugins on it.
   void plugins(int installed) => _record((ledger, now) => ledger.plugins(installed, now));
 
   void _record(void Function(UsageLedger ledger, DateTime now) change) {
     if (!UsageBuild.active) return;
-    // The day it happened, even if the ledger is still being read.
     final at = _now();
     unawaited(
       _loaded.then((_) {
@@ -412,8 +369,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     );
   }
 
-  /// The switch was in front of the person (first run, or the settings
-  /// page): noted as told. Counting does not wait for this.
   Future<void> markNoticed() async {
     await _loaded;
     if (!ref.mounted) return;
@@ -427,9 +382,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     unawaited(foreground());
   }
 
-  /// 发送匿名使用统计. Off drops the full statistics and their local data at
-  /// once; Android's daily activity keeps going, carrying just the foreground
-  /// flags (see [observesDaily]).
   Future<void> setEnabled(bool enabled) async {
     await _loaded;
     if (!ref.mounted) return;
@@ -465,8 +417,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     if (enabled) unawaited(foreground());
   }
 
-  /// The app came to the front: today is a day in use, and the days before
-  /// that haven't gone out yet go now.
   Future<void> foreground() async {
     if (!UsageBuild.active) return;
     await _loaded;
@@ -496,7 +446,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     final ledger = _v4;
     final at = _now().millisecondsSinceEpoch;
     final old = ledger.exitCursor;
-    // Start the observation window at opt-in; no historical pre-consent exits.
     if (old == 0) {
       ledger.exitCursor = at;
       await _saveV4();
@@ -523,9 +472,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
         }
       }
       await _saveV4();
-    } on Exception {
-      // Older Android and stale channels provide no authoritative evidence.
-    }
+    } on Exception catch (_) {}
   }
 
   void _cancelSaveTimers() {
@@ -588,7 +535,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     if (!live() || device.app.isEmpty) return;
     final http = ref.read(usageHttpProvider);
     for (final day in due) {
-      // Switched off, the day goes as a daily-activity report: the base row only.
       final body = ledger.days[day]!.seal(day, device, dailyOnly: !state.collecting);
       ledger.sealedThrough = day;
       await _saveV4();
@@ -596,9 +542,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
       int? status;
       try {
         status = await http.post(endpoint, body, timeout: timeout);
-      } on Exception {
-        // Retry the same sealed body after the usual foreground backoff.
-      }
+      } on Exception catch (_) {}
       if (!live()) return;
       switch (status) {
         case 204:
@@ -621,13 +565,9 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     }
   }
 
-  /// Sends the days that are due, oldest first, one request each; stops at
-  /// the first failure (and for the day at a 404). Only one run at a time.
   Future<void> send() => _sending ??= _send().whenComplete(() => _sending = null);
 
   Future<void> _send() async {
-    // A run belongs to the ledger it started with: turning off replaces it,
-    // so off and on again while a request waits leaves the run nothing to do.
     final ledger = _ledger;
     bool live() => ref.mounted && state.collecting && identical(_ledger, ledger);
     if (!UsageBuild.active || !live()) return;
@@ -637,7 +577,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     _closedDay = null;
     final due = _ledger.due(now);
     if (due.isEmpty) {
-      // Days too old or given up may have gone.
       _save();
       return;
     }
@@ -653,7 +592,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
       Map<String, Object> body() =>
           usagePayload(iid: iid, day: day, record: record, device: device, lang: lang, version: _contract);
       var payload = body();
-      // The host would refuse it (400): not worth a request.
       if (usageProblem(payload, now) != null) {
         _ledger.drop(day);
         continue;
@@ -661,20 +599,14 @@ class UsageStatsController extends Notifier<UsageStatsState> {
       int? status;
       try {
         status = await http.post(endpoint, jsonEncode(payload), timeout: timeout);
-        // A host from before v3 refuses its counts, one from before v2 the
-        // model and system: the same day again one contract lower, and that
-        // one for the rest of this run of the app.
         while (status == 400 && (payload['v']! as int) > 1 && live()) {
           _contract = (payload['v']! as int) - 1;
           payload = body();
-          // No answer to the lower one is a failed send, not the earlier 400.
           status = null;
           status = await http.post(endpoint, jsonEncode(payload), timeout: timeout);
         }
       } catch (_) {
-        // Quietly: tried again the next time the app comes to the front.
       }
-      // Turned off meanwhile: everything is gone already.
       if (!live()) return;
       switch (UsageReply.of(status)) {
         case UsageReply.sent:
@@ -696,8 +628,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     _save();
   }
 
-  /// The install id, a new one when there is none or it is
-  /// [usageIidLifetime] old.
   String _currentIid(DateTime now) {
     final since = _iidSince;
     if (_iid == null || since == null || now.difference(since) >= usageIidLifetime) {
@@ -715,11 +645,8 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     final since = _iidSince;
     final failedAt = _failedAt;
     final closedDay = _closedDay;
-    // Coming to the front on a day already noted changes nothing.
     final snapshot = (days, iid, since, failedAt, closedDay);
     if (snapshot == _saved) return;
-    // Only the fields that changed: on Android each write commits the whole
-    // preferences file, and most saves (a sent message) change just the days.
     final old = _saved;
     _saved = snapshot;
     unawaited(
@@ -747,8 +674,6 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     );
   }
 
-  /// Writes in the order asked, so turning off is never undone by a save
-  /// that was already on its way.
   Future<void> _write(Future<void> Function(SharedPreferences prefs) body) => _writes = _writes.then((_) async {
     try {
       await body(await SharedPreferences.getInstance());

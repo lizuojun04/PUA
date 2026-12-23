@@ -1,5 +1,3 @@
-// Unit tests for the pua-bridge native plugin modules (no DSH needed).
-//   node --test runtime/tests/native-unit.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
@@ -37,7 +35,6 @@ function pkgDir(name, dshGo, extra = {}) {
   return { dir, pkg };
 }
 
-// ------------------------------------------------------------------ util
 
 test("resolveText picks exact, language, en, zh, first", () => {
   const t = { zh: "用量", en: "Usage", "zh-hant": "用量（繁）" };
@@ -64,7 +61,6 @@ test("merge diff / apply round trip", () => {
     assert.deepEqual(util.mergeApply(from, patch), to);
   }
   assert.equal(util.mergeDiff({ a: 1 }, { a: 1 }), undefined);
-  // random objects
   const rnd = (d) => {
     const o = {};
     for (let i = 0; i < 4; i++) {
@@ -100,7 +96,6 @@ test("effectiveLimits only overrides the timing knobs", () => {
   assert.equal(l.viewBytes, LIMITS.viewBytes);
 });
 
-// ------------------------------------------------------------------ effects
 
 test("effects: shorthand, whitelist, limits", () => {
   const opts = { panels: new Set(["usage"]), source: "usage" };
@@ -129,7 +124,6 @@ test("effects: shorthand, whitelist, limits", () => {
   assert.equal(r.effects.length, 4);
   assert.equal(r.violation, true);
   assert.equal(normalize(undefined, opts).effects.length, 0);
-  // refresh / patch need a panel when the tap did not come from one
   r = normalize({ refresh: true }, { panels: new Set(["usage"]) });
   assert.equal(r.violation, true);
   assert.ok(validate({ type: "open", page: "panel:other" }, { panels: new Set(["usage"]) }).issue);
@@ -160,7 +154,6 @@ test("effects: overflow diagnostics survive unknown and unnegotiated entries", (
   ]);
 });
 
-// ------------------------------------------------------------------ manifest
 
 test("manifest: valid manifest renders with locale and ready flags", () => {
   const { dir, pkg } = pkgDir("ok-plugin", {
@@ -260,7 +253,6 @@ test("manifest: version, minApp, invalid and oversize", () => {
   assert.equal(renderPlugin(parseManifest(pkg, dir), CAPS, { ...LIVE0, degraded: true }).state, "degraded");
 });
 
-// ------------------------------------------------------------------ core with a fake loader
 
 function fakeHost(plugins) {
   const entries = plugins.map(({ dir }, i) => {
@@ -271,7 +263,7 @@ function fakeHost(plugins) {
   const ctx = { get: (name) => (name === "loader" ? { entries: () => entries } : undefined), logger: { warn() {} } };
   const callerOf = (entry) => {
     const disposers = [];
-    const sub = { parent: { fiber: entry.fiber } };   // a ctx.inject sub-fiber
+    const sub = { parent: { fiber: entry.fiber } };
     return { fiber: sub, effect: (fn) => { const d = fn(); disposers.push(d); return d; }, disposeAll: () => disposers.splice(0).forEach((d) => d()) };
   };
   return { ctx, entries, callerOf };
@@ -429,7 +421,7 @@ test("core: violations degrade after 5 in a row, success resets, reload clears",
   const row = core.contributions(CAPS).plugins[0];
   assert.equal(row.native, false);
   assert.ok(codes(row.issues).includes("degraded@/runtime/degraded"));
-  host.entries[0].fiber.uid = 999;   // plugin reloaded
+  host.entries[0].fiber.uid = 999;
   core.markDirty();
   assert.equal(core.stateOf(core.plugin("deg-a")), "ok");
   core.dispose();
@@ -489,7 +481,6 @@ test("core: feeds coalesce to 4 Hz, send patches, linger then cancel", async () 
   core.dispose();
 });
 
-// ------------------------------------------------------------------ ws codec
 
 class Pipe extends Duplex {
   constructor() { super(); this.out = []; }
@@ -761,7 +752,6 @@ for (const keepOld of [true, false]) test(`core: plugin reload resolves its new 
   const loader = { entries: () => host.entries, internal: { version: "v2", resolveSync(base, request) {
     assert.equal(base, baseUrl);
     assert.equal(request.specifier, pkg);
-    // The live loader is an explicit peer; directory movement and manifest reads are real.
     const url = pathToFileURL(realpathSync(join(link, "index.js"))).href;
     resolved.push(url);
     return { url };

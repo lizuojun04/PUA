@@ -18,8 +18,6 @@ describe('same synthetic fixture corpus as current App validators', () => {
   for (const c of small.png) it(`PNG EOF ${c.name}`, () => expect(accepted(() => validatePng(Buffer.from(c.png, 'base64')))).toBe(c.valid));
   for (const c of fixture('pet-png-v2').cases) it(`PNG chunks/decode ${c.name}`, () => expect(accepted(() => validatePng(Buffer.from(c.base64, 'base64')))).toBe(c.accepted));
   for (const c of fixture('pet-pack-local-v1').cases) it(`App import semantics ${c.name}`, () => {
-    // This corpus tests parser/overlay semantics, not upload provenance. Supply
-    // the workshop's mandatory known metadata without changing geometry.
     const pack = { ...c.pack, id: 'sample', author: 'Synthetic author', license: 'CC0-1.0', source: 'https://example.org/synthetic' };
     const bytes = zip([['pack.json', Buffer.from(JSON.stringify(pack))], ['cat.png', png(16, 16)]]);
     expect(accepted(() => validatePet(bytes, metaFor(bytes)))).toBe(c.appImportValid);
@@ -181,7 +179,6 @@ it('accepts the theme seam fields and rejects out-of-range values, unknown enums
   expect(theme({ surfaces: { backdropImage: 'rain.gif' } }, [['rain.gif', webp]])).toThrow('theme_image_header');
   expect(theme({ components: { userAvatar: 'me.webp' } }, [['me.webp', png(4, 4)]])).toThrow('theme_image_header');
   expect(theme({ components: { userAvatar: 'me.webp' } }, [['me.webp', webpOf(5000, 16)]])).toThrow('theme_image_size');
-  // A first frame larger than the screen the GIF declares: the decoder grows the canvas to fit.
   expect(theme({ surfaces: { backdropImage: 'rain.gif' } }, [['rain.gif', gifOf(1, 8192)]])).toThrow('theme_image_size');
   expect(theme({ surfaces: { backdropImage: 'rain.gif' } }, [['rain.gif', Buffer.concat([Buffer.from('GIF89a'), Buffer.from([1, 0, 1, 0, 0, 0, 0, 0x3b])])]])).toThrow('theme_image_size');
   expect(theme({ emptyState: { heroStyle: 'customImage', heroImage: 'hero.png' } }, [['hero.png', gif]])).toThrow('png_');

@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Shared by the pre-input distance check and the actual injected MOVE coordinates. */
 internal object SwipeGeometry {
     fun steps(duration: Int): Int = (duration / 16).coerceAtLeast(1)
 

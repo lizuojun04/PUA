@@ -8,18 +8,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-/** Launch returns ownership immediately; prepare performs any bounded pre-exec handshake. */
 internal interface ShellOwnedProcess {
     val stdout: InputStream
     val stderr: InputStream
-    /** Returns an error code, or null once the command has permission to start. */
     fun prepare(): String? = null
     fun waitFor(): Int
     fun terminate()
     fun close()
 }
 
-/** Short start/poll/cancel calls. No command or output is logged or persisted. */
 internal class ShellJobCore(private val launch: (String, Long) -> ShellOwnedProcess) {
     private val guard = Any()
     private var closed = false
@@ -50,7 +47,7 @@ internal class ShellJobCore(private val launch: (String, Long) -> ShellOwnedProc
         ShellProtocol.commandError(command)?.let { return ShellProtocol.failure(it) }
         ShellProtocol.timeoutError(timeoutMs)?.let { return ShellProtocol.failure(it) }
         current?.let {
-            if (it.id == id) return snapshot(it).map() // A lost start reply is never a replay.
+            if (it.id == id) return snapshot(it).map()
             if (!it.done) return ShellProtocol.failure("busy")
         }
         if (id in retired) return ShellProtocol.failure("cancelled")
@@ -70,7 +67,7 @@ internal class ShellJobCore(private val launch: (String, Long) -> ShellOwnedProc
     fun cancel(id: String): Map<String, Any?> {
         val job = synchronized(guard) {
             if (!validJobId(id)) return ShellProtocol.failure("invalidArguments")
-            remember(id) // Also prevents a delayed START from racing ahead of cancellation.
+            remember(id)
             current?.takeIf { it.id == id }
         }
         if (job != null) stop(job, timedOut = false)
@@ -95,7 +92,6 @@ internal class ShellJobCore(private val launch: (String, Long) -> ShellOwnedProc
             }
             job.process
         }
-        // Never hold the state lock while killing processes or touching streams.
         runCatching { process?.terminate() }
     }
 
@@ -126,13 +122,11 @@ internal class ShellJobCore(private val launch: (String, Long) -> ShellOwnedProc
                 if (job.error == null) job.error = if (job.started) "executionFailed" else "helperStartFailed"
             }
         } finally {
-            // A script cannot leave persistent work in its owned process group, even on normal exit.
             runCatching { process?.terminate() }.onFailure {
                 synchronized(guard) { job.error = "cleanupFailed" }
             }
             readers.forEach { reader -> runCatching { reader.join(500) } }
             val incomplete = readers.any { it.isAlive }
-            // Some escaped daemon may retain a pipe. Closing must not make the RPC host hang.
             val closer = Thread({ runCatching { process?.close() } }, "dsh-shell-pipe-close").apply {
                 isDaemon = true; start()
             }
@@ -167,10 +161,8 @@ internal class ShellJobCore(private val launch: (String, Long) -> ShellOwnedProc
                         }
                         if (keep < count) job.truncated = true
                     }
-                    // Continue draining both pipes after the shared capture budget is exhausted.
                 }
             } catch (_: Exception) {
-                // Closing owned pipes after cancellation/exit is expected.
             }
         }, if (stdout) "dsh-shell-out" else "dsh-shell-err").apply { isDaemon = true; start() }
 

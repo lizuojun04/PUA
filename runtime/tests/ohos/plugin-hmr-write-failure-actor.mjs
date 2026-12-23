@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url';
 import { fixture, name, executeTool, selectedPackage } from './plugin-package-harness.mjs';
 import { toolSource } from './plugin-package-fixture.mjs';
 
-// A real kernel EFBIG must be observable instead of terminating this fixture.
 process.on('SIGXFSZ', () => {});
 async function barrier(stage) {
   const acknowledged = new Promise(resolve => process.once('message', resolve));
@@ -92,7 +91,6 @@ try {
   console.error(error);
   process.exitCode = 1;
 } finally {
-  // On a red assertion, restore the child's real resource limit before cleanup.
   await barrier('restore');
   await cleanup?.();
   delete globalThis.__pluginCommitBarrier;

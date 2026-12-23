@@ -13,8 +13,6 @@ Uint8List _b64(String s) => base64.decode(s);
 
 void main() {
   group('WebCrypto interop', () {
-    // Made by node's crypto.subtle (fixtures/make_vectors.mjs), the API the
-    // web viewer decrypts with.
     final vectors = (jsonDecode(File('$_fixtures/webcrypto_vectors.json').readAsStringSync())['vectors'] as List)
         .cast<Map<String, Object?>>();
 
@@ -74,7 +72,6 @@ void main() {
     test('a gzip bomb stops at the cap', () {
       final key = newHostedKey();
       final iv = Uint8List(12);
-      // 65 MB of zeros gzips to ~64 KB.
       final bomb = Uint8List.fromList(gzip.encode(Uint8List(hostedMaxPlainBytes + 1024 * 1024)));
       final blob = sealHostedRaw(bomb, key, iv);
       expect(() => openHosted(blob, key), throwsA(isA<HostedFormatException>()));
@@ -82,7 +79,6 @@ void main() {
 
     test('a few MB seal and open in reasonable time', () {
       final key = newHostedKey();
-      // Base64 of pictures dominates big conversations: barely compressible.
       final random = Random(7);
       final file = utf8.encode(base64.encode(List.generate(3 * 1024 * 1024, (_) => random.nextInt(256))));
       final watch = Stopwatch()..start();

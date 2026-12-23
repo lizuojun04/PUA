@@ -6,11 +6,6 @@ import 'dart:ui';
 
 import 'presets.dart';
 
-/// The shader maths of shaders/fx/img_fx_*.frag on the CPU, line for line: the
-/// renderer falls back to it when the fragment programs can't load (widget
-/// tests), and the reveal samples the raw field through it there.
-///
-/// Coordinates follow the shader: uv in 0..1 with the origin at the bottom left.
 class FxField {
   FxField(FxPresetMode mode, FxLook look, {double strength = 1})
     : effect = mode.effectIndex,
@@ -32,7 +27,6 @@ class FxField {
         for (var i = 0; i < 5; i++) ...[look.colors[i].r, look.colors[i].g, look.colors[i].b],
       ]);
 
-  /// renderer.ts: strength above 1 boosts intensity and highlight.
   static double _boost(double strength) => 1 + math.max(0, strength - 1) * 2.2;
 
   final int effect;
@@ -41,7 +35,6 @@ class FxField {
   final double vignette, vigOpacity, highlight, hlScale;
   final Float64List _colors;
 
-  // Scratch for the two-component helpers.
   double _wx = 0, _wy = 0;
 
   static double _fract(double x) => x - x.floorToDouble();
@@ -52,7 +45,6 @@ class FxField {
     return t * t * (3 - 2 * t);
   }
 
-  /// Ashima 2D simplex noise (`snoise`).
   static double snoise(double vx, double vy) {
     const cx = 0.211324865405187, cy = 0.366025403784439, cz = -0.577350269189626, cw = 0.024390243902439;
     final s = (vx + vy) * cy;
@@ -163,8 +155,6 @@ class FxField {
     }
   }
 
-  /// `computeEffect` for the three bundled effects; [cells] is the mosaic grid
-  /// (Gradient Sweep's flicker cells).
   void computeEffect(double u, double v, double aspect, double t, int gx, int gy, Float64List out) {
     final dist = distortion, cpx = complexity, shp = shape;
     var px = (u - 0.5) * scale * aspect;
@@ -226,7 +216,6 @@ class FxField {
 
   final _tap = Float64List(3);
 
-  /// `imgfx_effectColor`: the effect colour with the 5-tap blur.
   void effectColor(double u, double v, double aspect, double t, int gx, int gy, Float64List out) {
     if (blur < 0.01) {
       computeEffect(u, v, aspect, t, gx, gy, out);
@@ -245,7 +234,6 @@ class FxField {
     }
   }
 
-  /// `imgfx_cellHighlight`.
   double cellHighlight(double u, double v, double aspect, double t) {
     if (highlight <= 0.01 && hlScale <= 0.01) return 0;
     final x = (u - 0.5) * scale * aspect, y = (v - 0.5) * scale;
@@ -256,7 +244,6 @@ class FxField {
     return h * h;
   }
 
-  /// Vignette factor at [edgeDistPx] (`imgfx_shade`).
   double vignetteAt(double edgeDistPx) {
     final range = 40 * (1 + vignette * 3);
     final vig = _smoothstep(0, 1, edgeDistPx * edgeDistPx / (range * range));
@@ -268,8 +255,6 @@ class FxField {
     return math.min(math.min(x, size.width - x), math.min(y, size.height - y));
   }
 
-  /// The raw field (u_dotMode 0) sampled on an [n]×[n] grid, row 0 at the top,
-  /// as RGBA bytes: what the reveal reads back from the GPU.
   Uint8List rawSample(int n, Size size, double time, int gx, int gy) {
     final out = Uint8List(n * n * 4);
     final col = Float64List(3);

@@ -11,8 +11,6 @@ import { BrowserAuth, HostConnectionService } from './actual-browser-auth.mjs';
 import { LinuxInstallationOwner, loadLinuxInstallationManifest } from './source/runtime/ohos/linux/owner.mjs';
 
 const [nativeLibraryDirectory, assetsDirectory, archive, directory, output, phase] = process.argv.slice(2);
-// The anonymous pipe carries ephemeral test proxy credentials. It is never
-// copied into a record, request log, environment catalog, argv or error text.
 const settings = JSON.parse(readFileSync(0, 'utf8'));
 const checks = [], cases = []; let owner, downloads = 0, shutdown, stage = 'setup';
 const expect = (pass, name) => { if (!pass) throw Object.assign(new Error(name), { code: 'ERR_PROXY_RESEARCH_ASSERTION' }); checks.push(name); };
@@ -88,7 +86,6 @@ async function run(name, argv, { env = {}, stdin = '', exit = 0, outputCheck = (
   const passed = job.outcome.exitCode === exit && job.outcome.signal === null && !job.outcome.cancelled &&
     !job.stdout.truncated && !job.stderr.truncated && outputCheck(bytes(job.stdout));
   cases.push({ name, startNs, endNs, passed, job: safeJob(job),
-    // Only the first, non-secret original request is compared across sources.
     originalProbeSha256: name === 'inherited-http-original' ? createHash('sha256').update(JSON.stringify(original)).digest('hex') : undefined });
   expect(passed, 'real guest case: ' + name); return current;
 }

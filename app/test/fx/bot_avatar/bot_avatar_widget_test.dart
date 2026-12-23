@@ -45,7 +45,6 @@ void main() {
   });
 
   testWidgets('a working avatar animates, an idle one is a still frame', (tester) async {
-    /* crisp needs no bake, so the still path is taken at once */
     await tester.pumpWidget(_host(const BotAvatar(id: 'a', shading: BotAvatarShading.crisp, size: 48)));
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);
@@ -60,7 +59,6 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
     expect(tester.takeException(), isNull);
 
-    /* back to idle: awake for the switch, then still again */
     await tester.pumpWidget(_host(const BotAvatar(id: 'a', shading: BotAvatarShading.crisp, size: 48)));
     for (var i = 0; i < 200; i++) {
       await tester.pump(const Duration(milliseconds: 16));

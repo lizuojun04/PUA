@@ -87,14 +87,12 @@ void main() {
       expect(_maskOver('思考中'), findsNothing);
       expect(tester.binding.transientCallbackCount, 0);
 
-      // Turning on AppMotion.textShimmer starts sweep after lead.
       await tester.pumpWidget(
         _motionApp(const Scaffold(body: Center(child: ThinkingLabel('思考中', active: true))), textShimmer: true),
       );
       await _advance(tester, const Duration(milliseconds: 601));
       expect(_maskOver('思考中'), findsOneWidget);
 
-      // Reduced motion overrides textShimmer and renders plain Text with zero masks.
       await tester.pumpWidget(
         _motionApp(
           const Scaffold(body: Center(child: ThinkingLabel('思考中', active: true))),
@@ -137,7 +135,6 @@ void main() {
       expect(find.ancestor(of: find.textContaining('flutter test'), matching: find.byType(ShaderMask)), findsNothing);
       expect(_maskOver('0:47'), findsNothing);
 
-      // Waiting state does not shimmer.
       final waiting = RunActivity(
         kind: ActivityKind.approval,
         title: '等你确认',
@@ -156,7 +153,6 @@ void main() {
       await _advance(tester, const Duration(milliseconds: 700));
       expect(_maskOver('等你确认'), findsNothing);
 
-      // Disabled textShimmer renders plain Text even when running.
       await tester.pumpWidget(
         _motionApp(
           Scaffold(
@@ -195,7 +191,6 @@ void main() {
       expect(_maskOver('思考中'), findsOneWidget);
       expect(_maskOver('读取'), findsNothing);
 
-      // Running tool starts 200ms later and takes exclusive shimmer ownership.
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpWidget(
         _motionApp(
@@ -217,7 +212,6 @@ void main() {
       expect(_maskOver('思考中'), findsNothing);
       expect(_maskOver('读取'), findsNothing);
 
-      // When tool succeeds, shimmer stops on it immediately.
       final completed = tool(
         'c-run',
         'bash',
@@ -249,7 +243,6 @@ void main() {
       final view = ToolView.of(tool('c1', 'bash', {'command': 'echo hi'}, result: 'hi'));
 
       for (final brightness in Brightness.values) {
-        // Without wallpaper: solid codeWellBg and codeWellBorder.
         await tester.pumpWidget(
           _motionApp(
             Scaffold(
@@ -268,7 +261,6 @@ void main() {
         expect(plainDec.color, plainDsh.codeWellBg);
         expect((plainDec.shape as RoundedSuperellipseBorder).side.color, plainDsh.codeWellBorder);
 
-        // With wallpaper: softened 0.72 fill and 0.55 border.
         await tester.pumpWidget(
           _motionApp(
             Scaffold(
@@ -321,7 +313,6 @@ void main() {
       usePhoneView(tester);
       final harness = makeHarness();
 
-      // Fluid tier: starts hidden at +10dp offset, rises on popCurve past 0 and settles at 0.
       await tester.pumpWidget(
         _motionApp(
           const Scaffold(body: ChatList(sessionId: 's1', topInset: 24, bottomInset: 6)),
@@ -331,7 +322,6 @@ void main() {
       );
       await pumpFrames(tester);
 
-      // ChatList must never use BouncingScrollPhysics (OverscrollForwarder invariant).
       final physics = tester.widget<CustomScrollView>(find.byType(CustomScrollView)).physics;
       expect(physics, isNot(isA<BouncingScrollPhysics>()));
       expect(jumpTranslateY(tester), closeTo(10.0, 0.01));
@@ -345,12 +335,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
         minY = math.min(minY, jumpTranslateY(tester));
       }
-      // popCurve overshoots past 1.0 slightly, lifting dy slightly above 0 before settling.
       expect(minY, lessThan(0));
       await pumpFrames(tester, 8);
       expect(jumpTranslateY(tester), closeTo(0.0, 0.05));
 
-      // Standard tier: never applies the 10dp vertical fluid offset.
       final stdHarness = makeHarness();
       await tester.pumpWidget(
         _motionApp(
@@ -379,7 +367,6 @@ void main() {
       );
       await pumpFrames(tester);
 
-      // Scroll away from bottom.
       final pos = _scrollPosition(tester);
       pos.jumpTo(pos.maxScrollExtent - 260);
       await pumpFrames(tester, 6);
@@ -387,45 +374,38 @@ void main() {
       final chat = harness.controllers['s1']!;
       expect(find.byType(RollingCount), findsNothing);
 
-      // Prepending older history at the top must not add unread count.
       final withOlder = [user(1, '更早的历史 1'), user(2, '更早的历史 2'), ...initial];
       chat.emit(ChatState(loading: false, items: withOlder));
       await pumpFrames(tester, 4);
       expect(find.byType(RollingCount), findsNothing);
 
-      // 1 new trailing reply -> badge shows '1'.
       final oneNew = [...withOlder, assistant(50, '新回复 1', rowKey: 'm50.1', streaming: true)];
       chat.emit(ChatState(loading: false, running: true, items: oneNew));
       await pumpFrames(tester, 6);
       expect(find.byType(RollingCount), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
 
-      // More tokens on the same streaming reply (same rowKey) must not increment count.
       final sameGrowing = [...withOlder, assistant(50, '新回复 1 继续输出', rowKey: 'm50.1', streaming: true)];
       chat.emit(ChatState(loading: false, running: true, items: sameGrowing));
       await pumpFrames(tester, 4);
       expect(find.text('1'), findsOneWidget);
 
-      // Second new reply -> rolls 1 -> 2 in fluid tier.
       final twoNew = [...sameGrowing, assistant(51, '新回复 2')];
       chat.emit(ChatState(loading: false, running: true, items: twoNew));
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 40));
-      // Mid-roll: RollingCount renders stacked translating old/new digit.
       expect(find.text('1'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       await pumpFrames(tester, 8);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('1'), findsNothing);
 
-      // Adding 100 more messages caps badge at '99+'.
       final burst = [...twoNew, for (var i = 52; i < 152; i++) assistant(i, '批量消息 $i')];
       chat.emit(ChatState(loading: false, items: burst));
       await pumpFrames(tester, 8);
       expect(find.text('99+'), findsOneWidget);
 
-      // Tapping jump button returns to bottom and clears unread badge.
       await tester.tap(find.byIcon(AppIcons.scrollToBottom));
       await pumpFrames(tester, 8);
       expect(find.text('99+'), findsNothing);
@@ -462,11 +442,9 @@ void main() {
       chat.emit(ChatState(loading: false, items: twoNew));
       await tester.pump();
       await tester.pump();
-      // Standard tier updates immediately without mid-roll stacked digits.
       expect(find.text('2'), findsOneWidget);
       expect(find.text('1'), findsNothing);
 
-      // Scrolling back to bottom manually clears unread count.
       pos.jumpTo(pos.maxScrollExtent);
       await pumpFrames(tester, 6);
       expect(find.text('2'), findsNothing);
@@ -511,7 +489,6 @@ void main() {
         expect(find.text('1 项待确认'), findsOneWidget);
         expect(find.bySemanticsLabel('1 项待确认，回到底部'), findsOneWidget);
 
-        // Increase waiting count 1 -> 2: rolls and settles cleanly to '2 项待确认'.
         harness.controllers['s1']!.emit(ChatState(loading: false, items: initial, approvals: [a1, a2]));
         await pumpFrames(tester, 8);
         expect(find.text('2 项待确认'), findsOneWidget);

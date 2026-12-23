@@ -7,7 +7,6 @@ import { selectRecallContext } from "./recall-selector.js";
 import { CompanionError, MAX_FILE_BYTES, MAX_MEMORIES, MAX_TIME, codePoints, corrupt,
   invalid, ioError, uuid, validDocument, validMemory, validateContext, validateWrite } from "./schema.js";
 
-// Includes separate bridge instances in this process. This is not an inter-process lock.
 const queues = new Map();
 function serialized(key, operation) {
   const result = (queues.get(key) ?? Promise.resolve()).then(operation);
@@ -56,8 +55,6 @@ function selectContext(doc, query, limit, now) {
     memories.push(memory);
     textCodePoints += length;
   }
-  // Expiry changes retrieval without a write/revision. Clients should fetch each turn;
-  // this boundary also prevents a revision-only cache from serving expired records.
   const expiries = candidates.map(({ memory }) => memory.expiresAt).filter((at) => at !== null);
   return { ...envelope(doc), memories, truncated, textCodePoints,
     nextExpiryAt: expiries.length === 0 ? null : Math.min(...expiries) };
@@ -65,8 +62,6 @@ function selectContext(doc, query, limit, now) {
 
 export function createCompanionStore({ filePath, now = Date.now, io = fs } = {}) {
   const home = process.env.DSH_HOME?.trim() || join(homedir(), ".dsh");
-  // Keep private memories outside pua/: reset's existing "UI and skills" option
-  // retains that whole directory and must not silently retain personal memories too.
   const path = resolve(filePath ?? join(home, "companion", "state.json"));
   const canCache = io.open === fs.open && io.stat === fs.stat;
   let cached;
@@ -107,11 +102,9 @@ export function createCompanionStore({ filePath, now = Date.now, io = fs } = {})
         const info = await io.stat(path, { bigint: true });
         if (info.isFile() && info.ino !== 0n && info.dev === cached.dev && info.ino === cached.ino
           && info.size === cached.size && info.mtimeNs === cached.mtimeNs && info.ctimeNs === cached.ctimeNs) {
-          // Only pure synchronous projections with detached outputs can borrow the cache.
           return projectOnly ? cached.doc : cloneDoc(cached.doc);
         }
       } catch {
-        // Fall through to authoritative open/read path to handle ENOENT or I/O errors identically.
       }
       cached = undefined;
     }
@@ -121,7 +114,6 @@ export function createCompanionStore({ filePath, now = Date.now, io = fs } = {})
       const stat = canCache ? await handle.stat({ bigint: true }) : await handle.stat();
       const statSize = typeof stat.size === "bigint" ? Number(stat.size) : stat.size;
       if (!stat.isFile() || statSize > MAX_FILE_BYTES) throw corrupt();
-      // Bounded even if an external editor grows the file after stat().
       let buffer = Buffer.alloc(statSize + 1);
       let size = 0;
       while (size < buffer.length) {
@@ -182,8 +174,6 @@ export function createCompanionStore({ filePath, now = Date.now, io = fs } = {})
   }
 
   return {
-    // Internal recall seam: same transaction, schema and authoritative clock
-    // as CRUD. Keep the legacy /context selector and wire response unchanged.
     now: clock,
     getRecallContext() {
       return transaction((doc, at) => ({ ...envelope(doc), storeId: doc.storeId.toLowerCase(),
@@ -213,7 +203,6 @@ export function createCompanionStore({ filePath, now = Date.now, io = fs } = {})
     upsertMemory(input) {
       validateWrite(input, ["memory"]);
       if (!validMemory(input.memory)) throw invalid();
-      // Detach before queuing: callers cannot mutate a pending request after validation.
       const memory = copy(input.memory);
       memory.id = memory.id.toLowerCase();
       const version = { storeId: input.storeId, expectedRevision: input.expectedRevision };
@@ -224,7 +213,6 @@ export function createCompanionStore({ filePath, now = Date.now, io = fs } = {})
         const previous = index < 0 ? undefined : doc.memories[index];
         const record = { ...memory, createdAt: previous?.createdAt ?? at,
           updatedAt: Math.max(at, previous?.updatedAt ?? 0) };
-        // A full replacement with identical content is a no-op, including timestamps.
         const unchanged = previous && ["kind", "text", "pinned", "expiresAt"].every((key) => previous[key] === memory[key])
           && JSON.stringify(previous.keywords) === JSON.stringify(memory.keywords)
           && ["kind", "sessionId", "messageId"].every((key) => previous.source[key] === memory.source[key]);

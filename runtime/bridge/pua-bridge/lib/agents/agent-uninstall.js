@@ -1,5 +1,3 @@
-// Never uninstall a command just because PATH, a CLI override or WSL found it.
-// The bundled phone runtime uses a private /usr/local (opt/node/etc/npmrc).
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';

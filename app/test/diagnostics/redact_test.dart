@@ -1,7 +1,3 @@
-// What leaves the phone in a diagnostics bundle: every line is masked by
-// `redactDiagnostics` (launch tokens as the engine log masks them, API-key
-// shapes, Bearer credentials, secret-named assignments).
-
 import 'package:dsh_app/diagnostics/redact.dart';
 import 'package:flutter_test/flutter_test.dart';
 

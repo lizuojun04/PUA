@@ -1,5 +1,3 @@
-// Real temporary package identities and modeled bundle/Loader services.
-// The public rc4 Host test is separate; this suite does not claim actual HMR.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';

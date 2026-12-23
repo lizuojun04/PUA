@@ -1,6 +1,3 @@
-// Real host recovery: shipped safe-mode constants/helper, public user terminal and file RPCs.
-// DSH_PREFIX=<a prepared prefix> DSH_EVIDENCE_DIR=<new evidence dir> node runtime/tests/safe-home-recovery-live.mjs
-// DSH_SAFE_MODE_SOURCE may select the unmodified Kotlin source for the same-test red control.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -60,8 +57,6 @@ try {
   for (const dir of [originalHome, workspace, safeDir, evidence, join(safeDir, 'agents'), join(safeDir, 'bin')]) await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(join(safeDir, 'overlay.patch.yml'), raw('OVERLAY_YAML'));
   const helper = join(safeDir, 'bin/dsh-app-plugins');
-  // User terminals scrub DSH_* variables. Map only the product's two fixed guest defaults,
-  // so this host probe exercises that fallback without touching the host's /root or using chroot.
   const originalHelper = raw('PLUGINS_SCRIPT');
   let mappedHelper = originalHelper;
   const replacements = [["'/root/.dsh'", originalHome], ["'/var/lib/dsh-app/safe-mode'", safeDir]];
@@ -89,7 +84,6 @@ try {
   await fs.writeFile(join(originalHome, 'credentials/private-fixture'), 'SYNTHETIC_PRIVATE_EXCLUDED');
   const before = await tree(originalHome);
 
-  // Generate the existing production overlay using its real generator, then map only its guest path.
   const py = "import importlib.util,sys\nspec=importlib.util.spec_from_file_location('recovery_rtbuild',sys.argv[1])\nm=importlib.util.module_from_spec(spec);sys.modules[spec.name]=m;spec.loader.exec_module(m)\nsys.stdout.buffer.write(m.overlay_entries({},with_pnpm=True,with_bridge=True)['etc/dsh-app/dsh-web.patch.yml'].data)\n";
   const generated = spawnSync(process.env.PYTHON ?? 'python3', ['-c', py, join(repo, 'runtime/lib/rtbuild.py')], { encoding: 'utf8' });
   assert.equal(generated.status, 0, generated.stderr);

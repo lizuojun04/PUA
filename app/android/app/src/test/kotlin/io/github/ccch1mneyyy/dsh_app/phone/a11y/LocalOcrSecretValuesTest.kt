@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.VisualBounds
 import org.junit.Assert.*
 import org.junit.Test
 
-/** ADD05: every recognized secret label needs its own covered value before an image is retained. */
 class LocalOcrSecretValuesTest {
     private fun line(text: String, left: Int, top: Int, right: Int, bottom: Int) =
         LocalOcrResult.Line(text, left, top, right, bottom)

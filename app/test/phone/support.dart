@@ -1,7 +1,3 @@
-// A fake native side for `dsh/phone` + `dsh/phone/events` (the contract
-// PhonePlugin.kt implements), plus a runtime that records restarts. Widget
-// tests run the real PhoneChannel against it, so parsing is exercised too.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -11,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 const phoneMethods = MethodChannel('dsh/phone');
 const phoneEvents = EventChannel('dsh/phone/events');
 
-/// A `status` map as the native module sends it.
 Map<String, Object?> phoneStatus({
   bool enabled = true,
   bool bridgeListening = true,
@@ -60,9 +55,6 @@ Map<String, Object?> phoneStatus({
   'device': ?device,
 };
 
-/// [phoneStatus] from a native module with the versioned five-channel block
-/// (`background.privileged` v1, `background.root`, the shared API's source),
-/// the old fields projected as it projects them: Sui is Shizuku, root is off.
 Map<String, Object?> privilegedStatus({
   String mode = 'off',
   bool ready = false,
@@ -129,7 +121,6 @@ Map<String, Object?> defaultPolicies() => {
   'confirmEveryWritePackages': ['com.tencent.mm'],
 };
 
-/// Fixed past times so goldens don't depend on today's date.
 List<Map<String, Object?>> sampleLog() => [
   {
     'time': DateTime(2025, 10, 20, 14, 6).millisecondsSinceEpoch,
@@ -180,37 +171,28 @@ class FakePhoneNative {
   List<Map<String, Object?>> log;
   Map<String, Object?> screen = {'ok': true, 'text': sampleScreenText};
 
-  /// Optional barriers for settings writes and their subsequent real channel readback.
   Future<Map<String, Object?>?> Function()? onStatus;
   Future<Map<String, Object?>> Function(Map<String, Object?>)? onSetBackgroundParallelLimit;
 
-  /// Reply of `setEnabled` / `setPolicies`.
   bool accept = true;
 
   Future<Map<String, Object?>?> Function()? onGetPolicies;
   Future<bool> Function(Map<String, Object?>)? onSetPolicies;
 
-  /// Reply of `finishTask`; null: closed, and back in the app exactly when asked to reopen.
   Map<String, Object?>? finish;
 
-  /// Runs when `finishTask` comes in (what the app coming up would do).
   void Function()? onFinish;
 
-  /// Private engine-approval UI; production PhoneChannel still encodes/parses.
   Future<Map<String, Object?>> Function(Map<String, Object?>)? onPresentPrompt;
 
-  /// Gate cleanup's asynchronous native response, without rerunning a probe.
   Future<bool> Function(String)? onAcknowledgeInterruption;
   Future<bool> Function()? onRetryInterruption;
   Future<bool> Function(int)? onRetryCleanup;
 
-  /// The 悬浮条 settings as the native side keeps them.
   Map<String, Object?> overlay = {'idleOpacity': 0.7, 'autoCollapse': false};
 
-  /// Whether the phone has its own island (`systemIsland`): none by default.
   Map<String, Object?> systemIsland = {'vendor': false, 'shows': false};
 
-  /// Replies for `{ok, reason}` methods, by method name (default ok).
   final results = <String, Map<String, Object?>>{};
 
   bool learn = true;
@@ -233,7 +215,6 @@ class FakePhoneNative {
     _messenger.setMockStreamHandler(
       phoneEvents,
       MockStreamHandler.inline(
-        // Block bodies: an arrow would return the sink, which the mock then tries to encode.
         onListen: (_, sink) {
           _sink = sink;
         },
@@ -247,8 +228,6 @@ class FakePhoneNative {
 
   void uninstall() {
     _messenger.setMockMethodCallHandler(phoneMethods, null);
-    // A provider can outlive the fake by a frame at teardown and cancel its event stream
-    // then: leave a quiet handler rather than none (removePhoneNative removes it outright).
     _messenger.setMockStreamHandler(
       phoneEvents,
       MockStreamHandler.inline(onListen: (_, _) {}, onCancel: (_) {}),
@@ -257,13 +236,11 @@ class FakePhoneNative {
 
   bool get listening => _sink != null;
 
-  /// Pushes a status event, as the native side does on every change.
   void push(Map<String, Object?> next) {
     status = next;
     _sink?.success(next);
   }
 
-  /// A domain event shares the native sink without replacing the latest status snapshot.
   void pushSkill(Map<String, Object?> event) => _sink?.success(event);
 
   Map<String, Object?> get _background => (status['background'] as Map).cast<String, Object?>();
@@ -338,7 +315,6 @@ class FakePhoneNative {
         return onGetPolicies != null ? onGetPolicies!() : policies;
       case 'setPolicies':
         if (onSetPolicies != null) return onSetPolicies!(args);
-        // As natively: what isn't sent stays, inside `unlocks` too.
         if (accept) {
           final unlocks = args['unlocks'];
           policies = {
@@ -372,8 +348,6 @@ class FakePhoneNative {
   }
 
   Map<String, Object?> _skill(String method, Map<String, Object?> args) {
-    // Tests supply exact native mutation replies (including validated body, archive, and diff)
-    // without reproducing the native file format and state machine in the test double.
     final result = results[method];
     if (result?.containsKey('error') == true) return result!;
     final name = args['name'] as String?;
@@ -410,9 +384,6 @@ class FakePhoneNative {
 
 }
 
-/// Acts as a build without the native module: every call fails with
-/// MissingPluginException. (Leaving the channel unhandled would hang inside
-/// testWidgets' fake async zone instead.)
 void removePhoneNative() {
   final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   m.setMockMethodCallHandler(phoneMethods, (call) async => throw MissingPluginException(call.method));

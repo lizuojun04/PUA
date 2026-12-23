@@ -1,5 +1,3 @@
-// Fixed-capacity byte ring. The caller owns complete-chunk admission and PCM alignment.
-// It neither retains a caller's backing buffer nor allocates another PCM backing buffer in a read.
 export class PcmByteQueue {
   private readonly bytes: Uint8Array;
   private head: number = 0;

@@ -16,7 +16,6 @@ function fixture(t, preview) {
   });
   const [claude, codex, saved] = ['claude', 'codex', 'acp:saved'].map(backend);
   claude.catalog = { async list() { return []; }, async preview(...args) { calls.push(args); return preview(...args); } };
-  // A catalog without preview: listing works, reading history needs the agent.
   saved.catalog = { async list() { return []; } };
   const hub = new AgentHub({ dataRoot: root, load: async () => ({ claudeBackend: claude, codexBackend: codex, ACP_PRESETS: [saved], createAcpBackend: spec => spec }) });
   t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });

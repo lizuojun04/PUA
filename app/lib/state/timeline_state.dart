@@ -1,7 +1,3 @@
-// DSH 0.3's Timeline (`@deepseek-ai/dsh-timeline`, experimental, off by
-// default): task trees in place of the todo list, and timed reports. The
-// session projection `timeline` carries the view; this reads it and measures
-// progress the way the plugin's own bar does (`src/tasks.ts` measureAll).
 
 import 'dart:convert';
 import 'dart:math' show max;
@@ -13,13 +9,10 @@ List<Object?>? _list(Object? v) => v is List ? v.cast<Object?>() : null;
 String? _str(Object? v) => v is String ? v : null;
 int? _int(Object? v) => v is num && v.isFinite ? v.round() : null;
 
-/// `pending`, `active`, `paused`, `blocked`, `done` or `retired`.
 typedef TimelineStatus = String;
 
 double? _fraction(Object? v) => v is num && v.isFinite ? v.toDouble().clamp(0.0, 1.0) : null;
 
-/// One saved change to a task: what it looked like after the edit, and its
-/// completion before it (null for the task's first record).
 class TimelineRevision {
   const TimelineRevision({
     required this.at,
@@ -55,7 +48,6 @@ class TimelineRevision {
   final String title;
   final String note;
 
-  /// A preview of the details, only when they changed in this edit.
   final String details;
   final String? priority;
 }
@@ -112,25 +104,20 @@ class TimelineTask {
   final String title;
   final TimelineStatus status;
 
-  /// Steps finished out of [total], as the agent last recorded them.
   final double done;
   final double total;
 
-  /// Weight against the siblings under the same parent.
   final double timeShare;
   final String description;
   final String note;
   final String details;
 
-  /// `P0`…`P3`, or null.
   final String? priority;
   final int updatedAt;
   final int createdAt;
 
-  /// A group whose subtasks run side by side rather than one after another.
   final bool parallel;
 
-  /// Every saved change, oldest first.
   final List<TimelineRevision> history;
 }
 
@@ -170,10 +157,8 @@ class TimelineTree {
     return null;
   }
 
-  /// Whether [id] has subtasks still in the plan.
   bool isGroup(String id) => tasks.any((t) => t.parent == id && t.status != 'retired');
 
-  /// The groups above [task], outermost first.
   List<TimelineTask> pathTo(TimelineTask task) {
     final path = <TimelineTask>[];
     final seen = {task.id};
@@ -185,13 +170,11 @@ class TimelineTree {
     return path;
   }
 
-  /// Children in the plan's order; the virtual root is null.
   List<TimelineTask> childrenOf(String? parent) => [
     for (final task in tasks)
       if (task.parent == parent && task.status != 'retired') task,
   ];
 
-  /// The tasks being worked on now: active ones with nothing under them.
   List<TimelineTask> get working {
     final parents = {
       for (final task in tasks)
@@ -203,7 +186,6 @@ class TimelineTree {
     ];
   }
 
-  /// When the agent last touched any task; 0 when none says.
   int get updatedAt => tasks.fold(0, (latest, task) => task.updatedAt > latest ? task.updatedAt : latest);
 }
 
@@ -247,8 +229,6 @@ class TimelineReport {
       uncertainties: lines('uncertainties'),
       userActions: lines('userActions'),
       children: [...?_list(json['children'])?.map(_str).nonNulls],
-      // The host says no-activity when no tool ran; turns without tools
-      // are still work.
       quiet: json['source'] == 'no-activity' && (workMs ?? 0) <= 0 && ranges.isEmpty,
       toolCount: _int(json['toolCount']) ?? 0,
       workMs: workMs,
@@ -259,8 +239,6 @@ class TimelineReport {
 
   final String id;
 
-  /// 0 is the shortest interval (15 minutes by default); each level up sums
-  /// the one below it.
   final int level;
   final int start;
   final int end;
@@ -268,34 +246,24 @@ class TimelineReport {
   final List<String> uncertainties;
   final List<String> userActions;
 
-  /// The reports one level down that this one sums up.
   final List<String> children;
 
-  /// Written for a period with no work in it (`source: no-activity`).
   final bool quiet;
 
-  /// Tool calls the period covered.
   final int toolCount;
 
-  /// Time the agent actually worked in the period, when the Host knew.
   final int? workMs;
 
-  /// The turns inside the period, as start and end times.
   final List<(int, int)> ranges;
 
-  /// The cadence the report was written under, as the plugin saved it.
   final String policy;
 
-  /// When the work it covers actually happened: the latest stretch of turns
-  /// ([burst]), else the whole period, which can run over days of idling.
   ({int start, int end, bool burst}) get window {
     if (ranges.isEmpty) return (start: start, end: end, burst: false);
     final latest = ranges.reduce((a, b) => b.$2 > a.$2 ? b : a);
     return (start: latest.$1, end: latest.$2, burst: true);
   }
 
-  /// The nominal length of its period from the saved cadence (the plugin's
-  /// savedPeriod), else null.
   int? get periodMs {
     try {
       final values = jsonDecode(policy);
@@ -311,7 +279,6 @@ class TimelineReport {
     }
   }
 
-  /// How long the agent worked: the saved figure, else the window's length.
   int get workedMs {
     final w = window;
     return workMs ?? max(0, w.end - w.start);
@@ -327,7 +294,6 @@ class TimelineView {
     this.error,
   });
 
-  /// Null when the session has no Timeline (the plugin is off, or an older host).
   static TimelineView? fromJson(Object? value) {
     final json = _map(value);
     if (json == null) return null;
@@ -343,21 +309,16 @@ class TimelineView {
   final List<TimelineTree> trees;
   final List<TimelineReport> reports;
 
-  /// Notes left on trees, tasks and reports, with the agent's replies and
-  /// pause/resume receipts; oldest first.
   final List<TimelineAnnotation> annotations;
   final String? activeTreeId;
 
-  /// Why the latest report could not be written, until the next one is.
   final String? error;
 
-  /// The notes on one tree (with [task] null) or one task of it.
   List<TimelineAnnotation> notesOn(String tree, [String? task]) => [
     for (final note in annotations)
       if (note.target.treeId == tree && note.target.taskId == task) note,
   ];
 
-  /// The notes on one report.
   List<TimelineAnnotation> notesOnReport(String report) => [
     for (final note in annotations)
       if (note.target.kind == 'report' && note.target.reportId == report) note,
@@ -377,7 +338,6 @@ class TimelineView {
     return null;
   }
 
-  /// The tree the bar shows: the active one, else the newest.
   TimelineTree? get shown {
     for (final tree in trees) {
       if (tree.id == activeTreeId) return tree;
@@ -388,17 +348,14 @@ class TimelineView {
   bool get isEmpty => trees.isEmpty && reports.isEmpty;
 }
 
-/// One task's or group's completion, and the bar's four segments.
 class TimelineMeasure {
   const TimelineMeasure({required this.progress, required this.status, required this.parts, required this.leaves});
 
   final double progress;
   final TimelineStatus status;
 
-  /// Fractions of the bar for `done`, `active`, `pending` and `blocked`; they sum to 1.
   final Map<String, double> parts;
 
-  /// How many leaf tasks fall in each of those four.
   final Map<String, int> leaves;
 }
 
@@ -406,8 +363,6 @@ const timelineSegments = ['done', 'active', 'pending', 'blocked'];
 
 String _remainder(TimelineStatus status) => status == 'active' || status == 'blocked' ? status : 'pending';
 
-/// Every task's and group's measure, the whole tree under the null key; the
-/// plugin's measureAll, so the phone shows the same percentages as the web.
 Map<String?, TimelineMeasure> measureTimeline(TimelineTree tree) {
   final children = <String?, List<TimelineTask>>{};
   for (final task in tree.tasks) {
@@ -468,7 +423,6 @@ Map<String?, TimelineMeasure> measureTimeline(TimelineTree tree) {
         leaves[s] = leaves[s]! + value.leaves[s]!;
       }
     }
-    // The done share follows the capped progress; the rest keeps its proportions.
     parts['done'] = progress;
     final rest = parts['active']! + parts['pending']! + parts['blocked']!;
     for (final s in const ['active', 'pending', 'blocked']) {
@@ -484,7 +438,6 @@ Map<String?, TimelineMeasure> measureTimeline(TimelineTree tree) {
   return result;
 }
 
-/// One note the Host wrote that this App cannot read is left out, not the whole view.
 TimelineAnnotation? _annotation(Object? value) {
   try {
     return TimelineAnnotation.fromJson(value);

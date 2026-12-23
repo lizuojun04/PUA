@@ -112,7 +112,7 @@ class DownscaleTest(unittest.TestCase):
         a = np.zeros((SIZE, SIZE, 4), np.uint8)
         a[:, :, 0] = 200
         a[:, :, 3] = 255
-        a[:144, :, 3] = 0          # top half transparent
+        a[:144, :, 3] = 0
         out = C.down(a)
         self.assertEqual(out.shape, (144, 144, 4))
         self.assertEqual(int(out[10, 10, 3]), 0)
@@ -130,7 +130,6 @@ class RasteriseTest(unittest.TestCase):
             blink = rasterise(path, 'idle', 5.3)
             self.assertEqual(open_.shape, (SIZE, SIZE, 4))
             self.assertGreater(int((open_[:, :, 3] > 0).sum()), 0)
-            # The lids (2 squarish pixels at 12x) are the only difference.
             self.assertGreater(int((np.abs(open_.astype(int) - blink.astype(int)).sum(axis=2) > 0).sum()), 0)
         finally:
             shutil.rmtree(d, ignore_errors=True)
@@ -172,7 +171,6 @@ class MappingTest(unittest.TestCase):
         states = self.pack['states']
         self.assertEqual(states['thinking'], ['think', 'think2'])
         self.assertEqual(states['attention'], ['done', 'done2'])
-        # dizzy is not a PUA state: it must not leak into the pack.
         self.assertNotIn('dizzy', states)
 
     def test_tiers_are_high_first_and_drop_duplicate_variants(self):
@@ -181,7 +179,6 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(self.pack['tiers']['juggling'], [{'min': 1, 'anim': 'jug'}])
 
     def test_bonus_is_only_where_tiers_would_hide_it(self):
-        # juggling has tiers and two animations: the extra one needs an explicit bonus.
         self.assertEqual(self.pack['bonus'], {'juggling': {'anims': ['jug2'], 'chance': 0.3}})
 
     def test_reactions_use_numbered_names(self):
@@ -194,7 +191,6 @@ class MappingTest(unittest.TestCase):
     def test_timings_follow_the_carriers(self):
         timings = self.pack['timings']
         self.assertEqual(timings['minDisplay'], {'attention': 1000, 'error': 1000})
-        # notification holds until handled: no autoReturn.
         self.assertEqual(timings['autoReturn'], {'attention': 1000, 'error': 1000})
         self.assertEqual(timings['wakeMs'], 1000)
 
@@ -210,7 +206,6 @@ class MappingTest(unittest.TestCase):
         anim = self.pack['animations']['think']
         self.assertEqual(len(anim['frames']), 4)
         self.assertEqual([f['ms'] for f in anim['frames']], [70, 70, 70, 70])
-        # One-shot states and reactions must not loop.
         self.assertFalse(self.pack['animations']['wake']['loop'])
         self.assertFalse(self.pack['animations']['hello']['loop'])
         self.assertTrue(self.pack['animations']['think']['loop'])

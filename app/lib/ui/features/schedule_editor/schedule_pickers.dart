@@ -1,6 +1,3 @@
-// Sheets of the run-time editor: a one-choice list (重复 / 对话 / 工作区), the
-// clock and date wheels, the month-day grid and the searchable time-zone list.
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -13,7 +10,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'time_zones.dart';
 
-/// One row of [showChoiceSheet].
 class Choice<T> {
   const Choice(this.value, this.title, {this.subtitle, this.icon, this.meta});
   final T value;
@@ -23,7 +19,6 @@ class Choice<T> {
   final String? meta;
 }
 
-/// A titled list of choices; pops with the tapped value.
 Future<T?> showChoiceSheet<T>(
   BuildContext context, {
   required String title,
@@ -67,7 +62,6 @@ Future<T?> showChoiceSheet<T>(
   },
 );
 
-/// The check at the end of the chosen row.
 class SelectedMark extends StatelessWidget {
   const SelectedMark({super.key});
 
@@ -75,7 +69,6 @@ class SelectedMark extends StatelessWidget {
   Widget build(BuildContext context) => Icon(AppIcons.selected, size: 20, color: Theme.of(context).colorScheme.primary);
 }
 
-/// Wheels follow the app theme, not the platform brightness.
 Widget _wheelTheme(BuildContext context, Widget child) {
   final theme = Theme.of(context);
   return CupertinoTheme(
@@ -119,7 +112,6 @@ Future<T?> _wheelSheet<T>(
   );
 }
 
-/// A 24-hour clock wheel; pops with `(hour, minute)`.
 Future<(int, int)?> showClockSheet(BuildContext context, {required int hour, required int minute}) =>
     _wheelSheet<(int, int)>(
       context,
@@ -133,7 +125,6 @@ Future<(int, int)?> showClockSheet(BuildContext context, {required int hour, req
       ),
     );
 
-/// A date wheel from [first]; pops with the date (UTC midnight).
 Future<DateTime?> showDaySheet(BuildContext context, {required DateTime date, required DateTime first}) =>
     _wheelSheet<DateTime>(
       context,
@@ -149,7 +140,6 @@ Future<DateTime?> showDaySheet(BuildContext context, {required DateTime date, re
       ),
     );
 
-/// Round day key (weekday row, month grid): ink when on, faint when off.
 class DayKey extends StatelessWidget {
   const DayKey({
     super.key,
@@ -162,7 +152,6 @@ class DayKey extends StatelessWidget {
 
   final String label;
 
-  /// Read instead of [label] (`周一`, `15 日`).
   final String? semanticLabel;
   final bool selected;
   final VoidCallback? onTap;
@@ -211,7 +200,6 @@ class DayKey extends StatelessWidget {
   }
 }
 
-/// Days of the month (7 × 5 grid); pops with the chosen set.
 Future<Set<int>?> showMonthDaysSheet(BuildContext context, {required Set<int> days}) {
   final picked = {...days};
   return showAppSheet<Set<int>>(
@@ -263,14 +251,11 @@ Future<Set<int>?> showMonthDaysSheet(BuildContext context, {required Set<int> da
   );
 }
 
-/// `上海 · UTC+08:00`.
 String zoneLabel(String name, {DateTime? at}) {
   final offset = zoneOffset(name, at: at);
   return offset == null ? name : '${zoneCity(name)} · ${formatUtcOffset(offset)}';
 }
 
-/// The searchable zone list: this phone's zone first, then every zone by
-/// its offset [at] (now when null). Pops with the IANA name.
 Future<String?> showZoneSheet(BuildContext context, {required String selected, required String device, DateTime? at}) =>
     showAppSheet<String>(
       context,
@@ -307,7 +292,6 @@ class _ZoneSheetState extends State<_ZoneSheet> {
     final colors = DshColors.of(context);
     final pinned = <String>{widget.device, if (widget.selected != widget.device) widget.selected};
     final searching = _query.trim().isNotEmpty;
-    // Rows: a section label (String) or a zone.
     final shown = <Object>[
       if (searching)
         for (final z in _zones)

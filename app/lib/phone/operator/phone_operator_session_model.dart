@@ -12,8 +12,6 @@ import 'phone_operator_config.dart';
 import 'phone_operator_credentials.dart';
 import 'phone_operator_model.dart';
 
-/// Native session IDs belong to the local engine, independently of which host
-/// or chat is currently visible. Never activate a session to inspect its model.
 Future<PhoneOperatorModel?> loadPhoneOperatorModel(Ref ref, String sessionId) async {
   final connection = ref.read(localConnectionProvider).value;
   if (connection == null) return null;
@@ -56,7 +54,6 @@ Future<PhoneOperatorModelLookup?> _localRoute(
   return bindPhoneOperatorRoute(profile, stored[profile.route], binding, _providerCompat(section, profile.route));
 }
 
-/// Lists models the phone can call directly using this device's configuration.
 Future<List<ModelInfo>> listPhoneOperatorModels(Ref ref) async {
   final connection = ref.watch(localConnectionProvider.future);
   final officialKey = ref.watch(settingsProvider.select((settings) => settings.apiKey));

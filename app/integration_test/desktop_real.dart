@@ -1,17 +1,3 @@
-// The desktop app as it really starts (lib/main.dart: thisComputerOverrides, the real host, the real
-// DshApp), walked from the inside, with nothing sent through the operating system: pointer events go
-// to the Flutter binding, as in desktop_tour.dart. The window stays off the screen.
-//
-//   tooling/desktop/run-real.ps1        builds this entry, gives it a throwaway profile and runs it
-//
-// It reads, from the environment the script sets:
-//   DSH_REAL_OUT    folder for the pictures and real.json (every step and every error)
-//   DSH_REAL_REPO   this checkout: the second host is its runtime/agent-host
-//   DSH_REAL_SPARE  a folder for the second host's home and data
-//   DSH_REAL_SEND   set to 1 to let it send one short message when an agent is signed in already
-//
-// The gateways listen on 127.0.0.1 (PUA_GATEWAY_HOST, set by the script), so the firewall is not asked.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -27,9 +13,6 @@ import 'package:dsh_app/runtime/local_paths.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/connection_state.dart' show activeConnectionProvider;
 import 'package:dsh_app/state/locale_state.dart';
-import 'package:dsh_app/ui/chat/agent/agent_mark.dart' show AgentGlyph;
-import 'package:dsh_app/ui/hive/hive_map.dart' show HiveMap;
-import 'package:dsh_app/ui/hive/hive_panel.dart' show HivePanel;
 import 'package:dsh_app/ui/theme/frame_clock.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/gestures.dart';
@@ -84,7 +67,6 @@ Future<void> main() async {
   exit(alive && _errors.isEmpty ? 0 : 1);
 }
 
-// ── what it does ────────────────────────────────────────────────────────────
 
 Future<bool> _walk() async {
   var alive = true;
@@ -121,7 +103,6 @@ Future<bool> _walk() async {
     await _until(() => _container.read(thisComputerProvider).phase != ThisComputerPhase.starting, 150, 'the host');
     final phase = _container.read(thisComputerProvider);
     if (phase.phase != ThisComputerPhase.ready) throw StateError('the host did not start: ${phase.error}');
-    // The scan lights its rows one by one: give it time to finish.
     await _wait(6000);
     final backends = await _container.read(agentBackendsProvider.future);
     await _shot('01-first-run-computer');
@@ -192,21 +173,6 @@ Future<bool> _walk() async {
     return {'on screen': _texts()};
   });
 
-  await step('a conversation with one agent opens', () async {
-    final hiveAgents = find.descendant(of: find.byType(HiveMap), matching: find.byType(AgentGlyph));
-    await _until(() => _sized(hiveAgents).isNotEmpty, 15, 'an agent cell on the hive map');
-    await _click(_center(_sized(hiveAgents).first));
-    final newChat = find.descendant(of: find.byType(HivePanel), matching: find.text('新对话'));
-    await _until(() => _sized(newChat).isNotEmpty, 10, 'the agent panel');
-    await _wait(1200);
-    await _shot('08-hive-agent');
-    await _click(_center(_sized(newChat).last));
-    await _wait(2500);
-    await _shot('08b-conversation');
-    // Nothing is sent: no agent here is signed in (the profile is new), and a message would be for nothing.
-    return {'connection': _connection(), 'on screen': _texts()};
-  });
-
   await step('the device is removed', () async {
     await _tap('设备');
     await _wait(1500);
@@ -239,7 +205,6 @@ Future<void> _cleanup() async {
   }
 }
 
-/// The host of the spare folder, from this checkout: another computer.
 Future<DshConnection> _startSecond() async {
   final repo = _env['DSH_REAL_REPO'] ?? (throw StateError('DSH_REAL_REPO'));
   final spare = _env['DSH_REAL_SPARE'] ?? (throw StateError('DSH_REAL_SPARE'));
@@ -280,7 +245,6 @@ Map<String, Object?> _connection() {
   };
 }
 
-// ── looking and pressing, from the inside ───────────────────────────────────
 
 ProviderContainer get _container => ProviderScope.containerOf(find.byType(DshApp).evaluate().first);
 
@@ -288,7 +252,6 @@ GatewayState get _computer => _container.read(thisComputerProvider).gateway ?? c
 
 Future<void> _wait([int ms = 500]) => Future<void>.delayed(Duration(milliseconds: ms));
 
-/// Seconds until [done], or null if it did not come.
 Future<double?> _waitFor(bool Function() done, int seconds) async {
   final clock = Stopwatch()..start();
   while (clock.elapsed.inSeconds < seconds) {
@@ -306,7 +269,6 @@ Future<void> _until(bool Function() done, int seconds, String what) async {
   throw StateError('waited $seconds s for $what');
 }
 
-/// Every text on the screen, in the order the tree has them.
 List<String> _texts() {
   final found = <String>[];
   void visit(Element element) {
@@ -335,7 +297,6 @@ Future<void> _shot(String name) async {
       : (_steps.last['pictures'] = <Object?>[...(_steps.last['pictures'] as List? ?? const []), '$name.png']);
 }
 
-/// The widget showing [text] (the first one, or the last), and the centre of it.
 Offset _at(String text, {bool last = false}) {
   final all = find
       .text(text)
@@ -352,19 +313,10 @@ void _send(PointerEvent event) => GestureBinding.instance.handlePointerEvent(eve
 
 Future<void> _tap(String text, {bool last = false}) => _click(_at(text, last: last));
 
-/// A button that has a tooltip and no text.
 Future<void> _tapIcon(String tooltip) async {
   final Finder finder = find.byTooltip(tooltip);
   final box = finder.evaluate().first.renderObject! as RenderBox;
   await _click(box.localToGlobal(box.size.center(Offset.zero)));
-}
-
-Iterable<Element> _sized(Finder finder) =>
-    finder.evaluate().where((e) => e.renderObject is RenderBox && (e.renderObject! as RenderBox).hasSize);
-
-Offset _center(Element element) {
-  final box = element.renderObject! as RenderBox;
-  return box.localToGlobal(box.size.center(Offset.zero));
 }
 
 Future<void> _click(Offset at) async {

@@ -146,8 +146,6 @@ test('background invalidates prior access evidence without inventing OS revocati
   assert.equal(now.persistence, 'persisted'); assert(f.persisted.has(uri)); assert.equal(now.engineAttached, false);
 });
 
-// Real ETS state machine; the delayed Preferences and Ability events remain
-// explicit SDK doubles. Test both async publication boundaries and new records.
 for (const stage of ['put', 'flush']) for (const existing of [false, true]) for (const returnForeground of [false, true]) {
   test(`background during pending ${stage} publication keeps ${existing ? 'existing' : 'new'} record invalidated; foreground=${returnForeground}`, async t => {
     const f = await workspaceFixture(t);
@@ -284,10 +282,9 @@ test('911 cancelling attach during descriptor close retires already-published na
  t.after(()=>blocked.resolve());
  const attach=f.call(f,'attach',{...gesture,id:item.id});await until(()=>f.operations.some(x=>x.op==='closeDirectory'));
  await f.call(f,'cancel').done;assert.equal((await attach.done).error,'cancelled');
- const key=(await f.call(f,'list').done); // physical operation is still busy
+ const key=(await f.call(f,'list').done);
  assert.equal(key.error,'busy');
  const nativeKey=(await f.call(f,'capabilities').done);assert.equal(nativeKey.error,undefined);
- // Boot id is from the actual selection, not guessed by the fixture.
  assert.equal(f.native.workspaceGrant('status',firstBoot+':'+item.id,item.generation).active,false);
  blocked.resolve();await until(()=>f.fds.size===0);
 });

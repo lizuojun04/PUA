@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import java.util.concurrent.Executors
 
-/** Process owner. Construction/settings never enter ML Kit; only an admitted recognize does. */
 internal class MlKitLocalOcr private constructor(context: Context) : LocalOcr {
     private val app = context.applicationContext
     private val gate = Object()
@@ -13,7 +12,6 @@ internal class MlKitLocalOcr private constructor(context: Context) : LocalOcr {
     private var epoch = 0L
     private var generation: Generation? = null
     private var active: Job? = null
-    // Never shut down on driver retirement or OFF: the original SDK Task may finish later.
     private val cleanup = Executors.newSingleThreadExecutor { work ->
         Thread(work, "dsh-local-ocr-close").apply { isDaemon = true }
     }
@@ -33,12 +31,10 @@ internal class MlKitLocalOcr private constructor(context: Context) : LocalOcr {
     }
 
     val enabled: Boolean get() = synchronized(gate) { switchedOn }
-    /** Snapshot for the caller's same-observation read/format boundary; ON does not revive an old epoch. */
     internal fun enabledEpoch(): Long? = synchronized(gate) { if (switchedOn) epoch else null }
     override val unavailableReason: LocalOcrResult.Reason?
         get() = if (enabled) null else LocalOcrResult.Reason.DISABLED
 
-    /** Memory publication only. The settings owner separately orders and checks persistence. */
     fun setEnabled(value: Boolean) {
         val closing = synchronized(gate) {
             if (switchedOn == value) return
@@ -79,7 +75,6 @@ internal class MlKitLocalOcr private constructor(context: Context) : LocalOcr {
             failure(job, deadlineUptimeMs, cancelled)?.let { return finishBeforeSubmit(job, it) }
             val width = bitmap.width
             val height = bitmap.height
-            // Int dimensions cannot overflow this Long product; compare before multiplying by 4.
             if (!acceptsCopyDimensions(width, height))
                 return finishBeforeSubmit(job, LocalOcrResult.Failed(LocalOcrResult.Failure.RESULT_LIMIT))
             if (bitmap.isRecycled)
@@ -90,16 +85,12 @@ internal class MlKitLocalOcr private constructor(context: Context) : LocalOcr {
             if (owned.allocationByteCount.toLong() > MAX_COPY_BYTES)
                 return finishBeforeSubmit(job, LocalOcrResult.Failed(LocalOcrResult.Failure.RESULT_LIMIT))
             failure(job, deadlineUptimeMs, cancelled)?.let { return finishBeforeSubmit(job, it) }
-            // Entry admission, not a claim that OFF can stop an already admitted factory call.
             val entering = synchronized(gate) { acceptingLocked(job) }
             if (!entering) return finishBeforeSubmit(job, resultWhenRevoked(job))
             val session = job.generation.session ?: MlKitSession.create(app).also {
-                // Retain even if OFF happened inside initialize/getClient, so it can be closed.
                 synchronized(gate) { job.generation.session = it }
             }
             failure(job, deadlineUptimeMs, cancelled)?.let { return finishBeforeSubmit(job, it) }
-            // Prepare InputImage synchronously before claiming process admission. Registration
-            // may invoke completion inline; no job state is installed after start returns.
             val started = session.start(owned,
                 beforeProcess = {
                     synchronized(gate) {
@@ -146,7 +137,6 @@ internal class MlKitLocalOcr private constructor(context: Context) : LocalOcr {
     }
 
     private fun failure(job: Job?, deadline: Long, cancelled: () -> Boolean): LocalOcrResult? {
-        // Caller code runs outside our gate and is never retained by an SDK callback.
         val stopped = Thread.currentThread().isInterrupted || cancelled()
         val expired = SystemClock.uptimeMillis() >= deadline
         return synchronized(gate) {
@@ -187,8 +177,6 @@ internal class MlKitLocalOcr private constructor(context: Context) : LocalOcr {
             job.result = null
             if (job.terminalClaimed) return
             if (job.submitted) {
-                // process or listener registration may have taken ownership without returning.
-                // Keep the one slot/copy until a real completion, never invent a release proof.
                 if (uncertain) job.generation.failed = true
                 job.result = result
                 gate.notifyAll()
@@ -198,12 +186,10 @@ internal class MlKitLocalOcr private constructor(context: Context) : LocalOcr {
         if (!submitted) finish(job, result)
     }
 
-    /** Called only before process or from its original Task's terminal callback. */
     private fun finish(job: Job, result: LocalOcrResult) {
         synchronized(gate) {
             if (job.terminalClaimed) return
             job.terminalClaimed = true
-            // A real terminal callback resolves previously unknown submission ownership.
             if (job.submitted) job.generation.failed = false
         }
         try {

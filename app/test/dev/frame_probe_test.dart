@@ -1,7 +1,3 @@
-// The frame-source probe (DSH_FRAME_PROBE): off unless built with the define,
-// and each 5-second report goes out as numbered lines short enough for
-// logcat (about 4 KB per line), which join back into the report's JSON.
-
 import 'dart:async';
 import 'dart:convert';
 

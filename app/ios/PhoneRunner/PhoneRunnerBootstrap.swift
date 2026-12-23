@@ -12,7 +12,6 @@ enum PhoneRunnerAppCatalog {
   }
 }
 
-/// Shared by the app and the XCTest runner. Only encrypted readiness crosses DTX.
 struct PhoneRunnerEndpoint: Codable, Equatable {
   let v: Int
   let port: Int
@@ -34,8 +33,6 @@ struct PhoneRunnerEndpoint: Codable, Equatable {
   }
 }
 
-/// A fresh, nonpersistent key per launch keeps the RPC bearer out of logs,
-/// launch arguments/environment, the App Group and test-result attachments.
 final class PhoneRunnerHandshake {
   static let activityPrefix = "DSH_PHONE_READY_V1:"
   static let publicKeyEnvironment = "DSH_PHONE_PUBLIC_KEY"

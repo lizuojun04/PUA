@@ -1,10 +1,7 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// parseGatewayRoute / isGatewayOrigin, ds-harness-remote 7487b22b.
 part of 'server_api.dart';
 
-/// Apply the same canonical origin check to discovery and cold-start cache hits.
 Uri? gatewayOrigin(Uri server, Object? value) {
   if (value is! String) return null;
   final uri = Uri.tryParse(value);
@@ -25,10 +22,9 @@ Uri _parseHostGateway(Uri server, Object? body) {
   } else if (standard &&
       !route.containsKey('deviceWsUrl') &&
       (!route.containsKey('apiBaseUrl') || api == server.origin)) {
-    return server; // Only a legacy, same-origin standard route can omit the WS endpoint.
+    return server;
   }
 
-  // Only the authenticated endpoint pair chooses the origin, never the ID or lane.
   final origin = gatewayOrigin(server, api);
   if (origin == null || route['deviceWsUrl'] != controlSocketUrl(origin).toString()) throw invalid;
   return origin;

@@ -13,7 +13,6 @@ void *dsh_private_backing(dsh_file *f, size_t length, off_t offset,
     return MAP_FAILED;
   }
   char unused;
-  // Recheck the immutable file policy even for an empty EOF segment.
   if (dsh_file_pread(f, &unused, 0, offset) < 0)
     return MAP_FAILED;
   struct stat s;
@@ -24,7 +23,6 @@ void *dsh_private_backing(dsh_file *f, size_t length, off_t offset,
     return MAP_FAILED;
   }
   uint64_t remaining = offset < s.st_size ? (uint64_t)(s.st_size - offset) : 0;
-  // Anonymous backing has no file writeback, even after guest mprotect.
   void *memory = mmap(NULL, length, PROT_READ | PROT_WRITE,
                       MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (memory == MAP_FAILED)
@@ -44,7 +42,6 @@ void *dsh_private_backing(dsh_file *f, size_t length, off_t offset,
     }
     done += n;
   }
-  // mmap zeroes the partial EOF tail used by an ELF load segment.
   *file_bytes = bytes;
   return memory;
 }
@@ -64,16 +61,10 @@ int dsh_bound_mmap(struct fd *f, struct mem *mem, page_t start, pages_t pages,
   void *memory = dsh_private_backing(f->data, length, offset, &file_bytes);
   if (memory == MAP_FAILED)
     return errno_map();
-  // P_EXEC describes emulated guest permissions, never host PROT_EXEC.
   int result = pt_map(mem, start, pages, memory, 0, prot);
   if (result < 0)
     munmap(memory, length);
   else {
-    // musl reserves the full ELF virtual span before remapping individual
-    // segments, including anonymous BSS. Accept that reservation, but never
-    // expose whole pages beyond EOF as zero-filled file data. The kernel's
-    // translator rejects these pages and delivers guest SIGBUS. mprotect
-    // preserves the guard; MAP_FIXED replacement removes it with the old map.
     pages_t readable = (file_bytes + PAGE_SIZE - 1) / PAGE_SIZE;
     for (pages_t page = readable; page < pages; page++)
       mem_pt(mem, start + page)->flags |= P_FILE_EOF;

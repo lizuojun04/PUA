@@ -1,5 +1,3 @@
-// Conformance: fixtures/protocol-v1 is copied verbatim from ds-harness-remote
-// `fixtures/protocol/v1` (MIT, synthetic data).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -259,7 +257,7 @@ void main() {
       again.decode(fragments[0]);
       expect(() => again.decode(fragments[0]), throwsA(isA<ProtocolError>()), reason: 'duplicate');
       final tampered = Uint8List.fromList(fragments[0]);
-      tampered[16] ^= 0x01; // totalBytes no longer matches total
+      tampered[16] ^= 0x01;
       expect(() => SecureMessageCodec().decode(tampered), throwsA(isA<ProtocolError>()));
     });
 
@@ -322,10 +320,10 @@ void main() {
       }
       expect(isCanonicalBase64Url(''), isFalse);
       expect(isCanonicalBase64Url('A'), isFalse);
-      expect(isCanonicalBase64Url('AR'), isFalse); // non-zero trailing 4 bits
-      expect(isCanonicalBase64Url('AAF'), isFalse); // non-zero trailing 2 bits
-      expect(isCanonicalBase64Url('AQ=='), isFalse); // padded
-      expect(isCanonicalBase64Url('a+b/'), isFalse); // std alphabet
+      expect(isCanonicalBase64Url('AR'), isFalse);
+      expect(isCanonicalBase64Url('AAF'), isFalse);
+      expect(isCanonicalBase64Url('AQ=='), isFalse);
+      expect(isCanonicalBase64Url('a+b/'), isFalse);
 
       for (final bad in ['YQ', 'YR==', 'YWF=', '____', '----', '====', 'A===', 'YQ=A', 'YQ==YQ==', 'YQ= ', 'YQ==\n']) {
         expect(isCanonicalStandardBase64(bad), isFalse, reason: bad);

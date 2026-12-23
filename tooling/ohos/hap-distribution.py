@@ -9,7 +9,6 @@ import subprocess
 import tempfile
 
 RESTRICTED = ('ohos.permission.KEEP_BACKGROUND_RUNNING_SYSTEM', 'ohos.permission.READ_PASTEBOARD',
-              # Needs AGC's agent reminder service before it does anything, so the first install stays without it.
               'ohos.permission.PUBLISH_AGENT_REMINDER')
 
 
@@ -63,7 +62,6 @@ def material():
 
 
 def quote_java(value):
-    # Java launcher @argfile syntax, not shell quoting. Newlines remain values.
     return '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t') + '"'
 
 
@@ -73,7 +71,6 @@ def sign(unsigned, output):
     if not unsigned.is_file() or unsigned == output:
         raise Refused('A separate existing unsigned HAP is required')
     output.parent.mkdir(parents=True, exist_ok=True)
-    # No credentials or signing-tool output are written inside the checkout.
     with tempfile.TemporaryDirectory(prefix='dsh-hap-sign-', dir='/tmp') as temporary:
         work = Path(temporary)
         logging = work / 'log4j2.xml'
@@ -123,7 +120,6 @@ def main():
     except Refused as error:
         parser.exit(1, 'hap-distribution: ' + str(error) + '\n')
     except (ValueError, OSError, KeyError, StopIteration):
-        # Do not print exceptions from parsers/files/tools: inputs may include secrets.
         parser.exit(1, 'hap-distribution: configuration or signing failed; verify input paths, environment and matching signing materials\n')
 
 

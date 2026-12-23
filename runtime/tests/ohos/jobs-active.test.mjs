@@ -50,8 +50,6 @@ async function fixture(t) {
     const fiber = ctx.plugin({ inject: ['agents'], apply(child) { ownerCtx = child; } });
     await fiber;
     const session = await createSession(ctx, `jobs-active-owner-${++serial}`);
-    // register() accepts an already-constructed Agent. Session, Registry,
-    // registration/disposer and owner fiber are real; no AgentLoop/LLM runs.
     const agent = { id: session.id, session, ctx: ownerCtx, status: 'idle' };
     const detach = ownerCtx.agents.register(agent);
     await detach;
@@ -144,7 +142,6 @@ test('query allocates no job view/list and stops scanning at the first active re
   const view = f.jobs.view;
   let listCalls = 0;
   let viewCalls = 0;
-  // Per-instance observation only. No global Map/Array/Node builtin is replaced.
   f.jobs.store.values = function* () {
     for (const record of values.call(this)) { visited++; yield record; }
   };

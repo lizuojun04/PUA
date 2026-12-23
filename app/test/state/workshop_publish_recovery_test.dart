@@ -67,8 +67,6 @@ class _DraftResponseClient extends PublishClient {
   }
 }
 
-/// Only this case supplies a real missing File in a private temporary
-/// directory, so the production client (not a fake storage error) rejects it.
 class _MissingArchiveDrafts extends PublishDrafts {
   _MissingArchiveDrafts(super.events, this.missing);
   final File missing;
@@ -122,7 +120,7 @@ void main() {
         expect(harness.state.abandonOffer, isNull);
         expect(harness.state.error, isNull);
         expect(harness.state.preferenceError, isNull);
-        expect(harness.drafts.probes, isEmpty); // No path from the bad record was opened or cleaned.
+        expect(harness.drafts.probes, isEmpty);
         expect(await platform.raw(recoveryPendingKey), whole ? null : jsonEncode({other: null}));
         expect(harness.client.creates, isEmpty);
         expect(harness.client.uploads, isEmpty);
@@ -527,8 +525,6 @@ void main() {
       try {
         await harness.prepared();
         harness.client.creating = (call) async {
-          // The saved journal becomes unreadable while a known response is
-          // returning; the real _finishKnown clear then fails to parse it.
           await platform.setValue('String', 'flutter.$recoveryPendingKey', '{');
           return publishResult(call.metadata, status: status);
         };
@@ -566,7 +562,7 @@ void main() {
         expect(harness.state.preparedMetadata!.toJson(), result.metadata.toJson());
         expect(harness.state.input.rightsConfirmed, isFalse);
         expect(harness.drafts.probes.single.cleanups, 1);
-        expect(await platform.raw(recoveryRequestsKey), ids); // No implicit retirement.
+        expect(await platform.raw(recoveryRequestsKey), ids);
         expect(harness.client.creates, hasLength(1));
         expect(harness.client.uploads, isEmpty);
         if (status == WorkshopSubmissionStatus.pending) {

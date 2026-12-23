@@ -1,16 +1,3 @@
-/// A node: its own feeds, copies of others' feeds, and links to neighbours. The
-/// Host's copy of this file is `lib/hive/node.js`, which also says why each rule
-/// is there; the two are held together by `test/fixtures/hive_conformance.json`.
-///
-/// Five frames, the same on every link:
-///
-/// * `['node', id, seq, links, boot]`: a node's own card; passed on when newer
-/// * `['open', ch, feed, {epoch, after, mark, done}]`: read `node/name` from a position
-/// * `['data', ch, entries, {head, epoch, floor}?]`: entries. The first answer
-///   names the head, so the reader knows when it is up to date; an epoch means
-///   "start over, from floor"; null instead of entries: there is no such feed
-/// * `['ack', ch, epoch, done]`: done with everything up to here
-/// * `['close', ch]`: no longer reading
 library;
 
 import 'dart:async';
@@ -19,12 +6,8 @@ import 'dart:math';
 import '../json.dart';
 import 'feed.dart';
 
-/// What may be under way on a link follows the link: as much as it carries
-/// without making whatever comes next wait longer than [_delay]. Messages do not
-/// queue behind it.
 const _chunk = 16 * 1024, _delay = 150, _least = 2 * 1024, _most = 1024 * 1024, _messages = 64 * 1024;
 
-/// A node out of reach this long is no longer told about.
 const _forget = 10 * 60 * 1000;
 
 (String, String) _split(String feed) {
@@ -32,8 +15,6 @@ const _forget = 10 * 60 * 1000;
   return (feed.substring(0, i), feed.substring(i + 1));
 }
 
-/// Where reading a feed goes on. [done] trails [after] only at a relay: it has
-/// received more than the addressee has stored.
 class FeedPosition {
   const FeedPosition({this.epoch, this.after = 0, this.mark, int? done}) : done = done ?? after;
 
@@ -55,8 +36,6 @@ class FeedPosition {
   JsonMap toJson() => epoch == null ? {} : {'epoch': epoch, 'after': after, 'mark': ?mark, 'done': done};
 }
 
-/// What came with a batch of entries. [head]: where the feed stood at the first
-/// answer. [reset]: start over, these are the first entries after [floor].
 typedef FeedChange = ({bool reset, String epoch, int? floor, int? head});
 
 class FeedSubscription {
@@ -79,7 +58,6 @@ class FeedSubscription {
   HiveLink? _link;
   int _ch = 0;
 
-  /// Whether some neighbour is being read from now.
   bool get routed => _link != null;
 
   FeedPosition get position => FeedPosition(epoch: epoch, after: after, mark: mark, done: _done);
@@ -113,7 +91,6 @@ class _Reader {
   bool first = true;
   bool over;
 
-  /// Messages, then what is live, then files.
   final int rank;
   var inflight = <({int pos, int bytes, num sent})>[];
   int flight = 0;
@@ -129,11 +106,9 @@ class _Copy {
   final readers = <_Reader>{};
   late FeedSubscription sub;
 
-  /// Null until something has arrived.
   int? head;
 }
 
-/// One neighbour. Hand its frames to [receive]; say when it is gone with [down].
 class HiveLink {
   HiveLink._(this._node, this.peer, this._write, {required this.up});
 
@@ -192,13 +167,11 @@ class HiveNode {
 
   final String id;
 
-  /// What survives a restart; each element is written whole or not at all.
   final List<List<JsonMap>> journal;
   final bool Function(String peer, String feed) _may;
   final Object? Function(String from, Object? body)? _onMessage;
   final void Function(Map<String, NodeCard> cards)? onNodes;
 
-  /// Another node answers to this one's name; this one has stopped.
   final void Function()? onRival;
   final int Function() _clock;
   final num Function() _now;
@@ -207,7 +180,6 @@ class HiveNode {
   String? _rival;
   bool retired = false;
 
-  /// This node's own feeds by name.
   final feeds = <String, Feed>{};
   final links = <String, HiveLink>{};
   final cards = <String, NodeCard>{};
@@ -220,18 +192,15 @@ class HiveNode {
   Feed feed(String name, {String? epoch, int? maxEntries}) =>
       feeds[name] ??= Feed(epoch: epoch ?? _mint(), maxEntries: maxEntries);
 
-  // ── what must survive a restart ────────────────────────────────────────────
 
-  /// Appends to a feed of this node's that is kept on disk.
   int append(String name, Object? body, [JsonMap? notes]) {
     final feed = this.feed(name), marked = <String, Object?>{...?notes, 'b': _boot};
-    _record({'feed': name, 'epoch': feed.epoch, 'body': body, 'notes': marked}); // stored before anyone can read it
+    _record({'feed': name, 'epoch': feed.epoch, 'body': body, 'notes': marked});
     return feed.append(body, marked);
   }
 
   void _record(JsonMap row) => _writing != null ? _writing!.add(row) : journal.add([row]);
 
-  /// Everything [run] writes is stored together, or nothing of it.
   void atOnce(void Function() run) {
     if (_writing != null) return run();
     final rows = _writing = [];
@@ -261,22 +230,19 @@ class HiveNode {
       }
     }
     for (final (from, pos, body, notes) in open.values) {
-      _act(from, pos, body, notes); // stored, never acted on
+      _act(from, pos, body, notes);
     }
   }
 
-  // ── messages ───────────────────────────────────────────────────────────────
 
   int send(String to, Object? body) => append('to/$to', body);
 
-  /// Reads what [from] has for this node; survives either side restarting.
   FeedSubscription listen(String from) =>
       subscribe('$from/to/$id', from: _taken[from]?.$1 ?? const FeedPosition(), (entries, change) {
         for (final entry in entries) {
           final notes = entry.notes!, mark = asString(notes['b'])!;
-          if (entry.pos <= (_taken[from]?.$2[mark] ?? 0)) continue; // told again after a fresh start
+          if (entry.pos <= (_taken[from]?.$2[mark] ?? 0)) continue;
           _take(from, change.epoch, entry.pos, mark);
-          // Stored before it is acknowledged.
           _record({'from': from, 'epoch': change.epoch, 'pos': entry.pos, 'body': entry.body, 'notes': notes});
           _act(from, entry.pos, entry.body, notes);
         }
@@ -287,13 +253,11 @@ class HiveNode {
     _taken[from] = (FeedPosition(epoch: epoch, after: pos, mark: mark), runs..[mark] = pos);
   }
 
-  /// Whatever a message makes this node write is stored together with "acted on".
   void _act(String from, int pos, Object? body, JsonMap notes) => atOnce(() {
     final effect = _onMessage?.call(from, body);
     _record({'act': from, 'pos': pos, 'notes': notes, 'effect': effect});
   });
 
-  // ── who is there ───────────────────────────────────────────────────────────
 
   void _introduce([int minSeq = 0]) {
     final seq = max(max(_clock(), (cards[id]?.seq ?? 0) + 1), minSeq + 1);
@@ -304,9 +268,6 @@ class HiveNode {
     if (retired) return;
     final current = cards[about]?.seq ?? -1;
     if (about == id && from != null && boot != _boot && seq >= current) {
-      // An earlier life still going round is answered once (including a same-ms
-      // seq collision). One that answers back is alive: two nodes with one name
-      // would write the same feeds, so this one stops.
       if (_rival == boot) return _retire();
       _rival = boot;
       return _introduce(seq);
@@ -330,8 +291,6 @@ class HiveNode {
     }
   }
 
-  /// Calls [listener] whenever [cards] updates (new, changed, or dropped links).
-  /// Returns a disposer that removes [listener].
   void Function() listenNodes(void Function(Map<String, NodeCard> cards) listener) {
     _nodesListeners.add(listener);
     return () => _nodesListeners.remove(listener);
@@ -345,8 +304,6 @@ class HiveNode {
     onRival?.call();
   }
 
-  /// The neighbour one step closer to [owner]; a link counts when both ends
-  /// name it, so a node that died is not there.
   HiveLink? _next(String owner) {
     if (links[owner] case final direct?) return direct;
     final seen = {owner};
@@ -367,8 +324,6 @@ class HiveNode {
 
   bool reaches(String other) => other == id || _next(other) != null;
 
-  /// The directly linked neighbour on the route to [other], or null when [other]
-  /// is this node or cannot be reached.
   String? nextHop(String other) => other == id ? null : _next(other)?.peer;
 
   void _reroute() {
@@ -380,9 +335,7 @@ class HiveNode {
     }
   }
 
-  // ── reading ────────────────────────────────────────────────────────────────
 
-  /// Follows [feed] (`node/name`) over whatever route there is.
   FeedSubscription subscribe(
     String feed,
     void Function(List<FeedEntry> entries, FeedChange change) onEntries, {
@@ -413,9 +366,7 @@ class HiveNode {
     sub._link = null;
   }
 
-  // ── links ──────────────────────────────────────────────────────────────────
 
-  /// [write] sends a frame to the neighbour [peer].
   HiveLink link(String peer, void Function(List<Object?> frame) write) {
     links[peer]?.down();
     final link = HiveLink._(this, peer, write, up: !retired);
@@ -438,7 +389,7 @@ class HiveNode {
         _takeData(link, ch, entries as List<Object?>?, asMapOrEmpty(rest.firstOrNull));
       case ['ack', final int ch, final epoch, final int done, ...]:
         final reader = link._serving[ch];
-        if (reader == null || reader.over || epoch != reader.epoch) return; // gone, or about the writer's earlier life
+        if (reader == null || reader.over || epoch != reader.epoch) return;
         while (reader.inflight.isNotEmpty && reader.inflight.first.pos <= done) {
           _landed(link, reader, reader.inflight.removeAt(0));
         }
@@ -455,7 +406,7 @@ class HiveNode {
 
   void _landed(HiveLink link, _Reader reader, ({int pos, int bytes, num sent}) chunk) {
     reader.flight -= chunk.bytes;
-    if (reader.rank == 0) return; // the addressee may take its time
+    if (reader.rank == 0) return;
     final full = link._flight > link._budget / 2, took = _now() - chunk.sent;
     link._flight -= chunk.bytes;
     link._quickest = min(link._quickest, took);
@@ -499,7 +450,6 @@ class HiveNode {
     sub._link?._post(['ack', sub._ch, sub.epoch, pos]);
   }
 
-  // ── serving ────────────────────────────────────────────────────────────────
 
   void _serve(HiveLink link, int ch, String name, FeedPosition from) {
     final (owner, own) = _split(name);
@@ -510,7 +460,6 @@ class HiveNode {
     final copy = mine ? null : _copy(name, from), feed = copy?.feed ?? this.feed(own);
     final agrees = feed.agrees(epoch: from.epoch, after: from.after, mark: from.mark);
     if (mine && !agrees && from.epoch == feed.epoch) {
-      // This node's disk went back in time.
       feed.epoch = _mint();
       _record({'renew': own, 'epoch': feed.epoch});
     }
@@ -535,14 +484,12 @@ class HiveNode {
     _pump(link);
   }
 
-  /// This node's copy of another's feed, reaching back at least as far as this
-  /// reader needs.
   _Copy _copy(String name, FeedPosition from) {
     if (_copies[name] case final held?) {
       final _Copy(:feed, :sub) = held;
       final need = feed.agrees(epoch: from.epoch, after: from.after, mark: from.mark) ? from.after : 0;
       if (need >= feed.floor) return held;
-      final link = sub._link; // an older reader than any so far: read it again from there
+      final link = sub._link;
       feed
         ..restart(feed.epoch, need)
         ..floorMark = need > 0 ? from.mark : null;
@@ -586,7 +533,6 @@ class HiveNode {
     return copy;
   }
 
-  // A second route may still be draining the same addressed feed.
   void _ackCopy(_Copy copy) {
     var through = copy.feed.head;
     for (final reader in copy.readers) {
@@ -612,8 +558,6 @@ class HiveNode {
     _copies.remove(copy.name);
   }
 
-  /// Entries are chosen when there is room to send them: what was superseded
-  /// meanwhile never goes.
   void _pump(HiveLink link) {
     if (link._pumping) return;
     link._pumping = true;
@@ -638,7 +582,7 @@ class HiveNode {
 
   bool _step(HiveLink link, _Reader reader) {
     final _Reader(:feed, :copy, :first) = reader;
-    if (!link.up || (copy != null && copy.head == null)) return false; // a copy nothing has arrived for yet
+    if (!link.up || (copy != null && copy.head == null)) return false;
     final over = reader.over || reader.epoch != feed.epoch || reader.pos < feed.floor;
     if (!over && !first && reader.pos >= feed.head) return false;
     if (over) {

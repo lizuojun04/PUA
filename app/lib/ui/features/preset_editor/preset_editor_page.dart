@@ -1,13 +1,3 @@
-// 新建 / 复制 / 编辑 Agent 预设 (a form page): name, id, description, the
-// preset it starts from, the system prompt (the persona's `prefix`, optionally
-// the whole prompt) and every row of its plugin list as a switch, named with
-// the official package names.
-//
-// The Host has no Remote that writes a preset (`dsh-agent-preset-registry`:
-// "没有任何接口接受 YAML 写回"); the official page hands creation to creator
-// mode. Saving here does the same, with the exact bundle (package.json +
-// cordis.patch.yml) to write and install, then opens that conversation.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -41,11 +31,8 @@ class PresetEditorPage extends ConsumerStatefulWidget {
 
   final PresetEditMode mode;
 
-  /// Duplicate: the preset copied; edit: the preset changed. Null for a new
-  /// preset (it starts from the standard one).
   final AgentPresetInfo? source;
 
-  /// Edit: the bundle that declares [source] now.
   final PluginBundle? bundle;
 
   @override
@@ -69,12 +56,10 @@ class _PresetEditorPageState extends ConsumerState<PresetEditorPage> {
   final _prompt = TextEditingController();
   final _fieldKeys = {for (final f in _F.values) f: GlobalKey()};
 
-  /// The id field follows the name until it is typed into.
   bool _idTouched = false;
 
   late String _base = widget.source?.id ?? 'standard';
 
-  /// The composition loaded for [_base], and the switches over it.
   PresetComposition? _composition;
   String? _loadedBase;
   Set<String> _enabled = const {};
@@ -89,7 +74,6 @@ class _PresetEditorPageState extends ConsumerState<PresetEditorPage> {
 
   bool get _isEdit => widget.mode == PresetEditMode.edit;
 
-  /// The form as opened, to tell an edit from the page as it loaded.
   late String _clean;
   late final Listenable _edits = Listenable.merge([_name, _id, _description, _prompt]);
 
@@ -119,7 +103,6 @@ class _PresetEditorPageState extends ConsumerState<PresetEditorPage> {
     _prompt.text = composition.prompt;
   }
 
-  /// A free id for a copy: `<id>-copy`, `<id>-copy-2`, …
   String _freeId(String stem, Set<String> taken) {
     if (!taken.contains(stem)) return stem;
     for (var n = 2; ; n++) {
@@ -220,8 +203,6 @@ class _PresetEditorPageState extends ConsumerState<PresetEditorPage> {
         return false;
       }
       final current = client.mux.generation;
-      // Local HTTP can already work while its first mux ready is pending.
-      // That first ready is not a reconnect; later generations retire this save.
       return (identical(current, generation) && client.mux.lastReadyGenerationNumber == ready) ||
           (generation == null && ready == 0 && current != null && client.mux.lastReadyGenerationNumber == 1);
     }
@@ -240,7 +221,6 @@ class _PresetEditorPageState extends ConsumerState<PresetEditorPage> {
       selection.close();
       connectionChanges.close();
       unawaited(muxChanges.cancel());
-      // Publication may have retired while this attempt still owns its spinner.
       if (mounted && identical(_saveAttempt, attempt)) setState(() => _saveAttempt = null);
     }
   }
@@ -261,7 +241,6 @@ class _PresetEditorPageState extends ConsumerState<PresetEditorPage> {
       if (widget.mode == PresetEditMode.duplicate && !_idTouched && _id.text.isEmpty) {
         _id.text = _freeId('${widget.source!.id}-copy', taken);
       }
-      // What the first load fills in is the page as opened, not an edit.
       if (firstLoad) _clean = _signature();
     }
     final composition = _loadedBase == _base ? _composition : null;
@@ -474,7 +453,6 @@ class _PresetEditorPageState extends ConsumerState<PresetEditorPage> {
   }
 }
 
-/// The name a preset id shows under.
 String presetLabel(String id, List<AgentPresetInfo> presets) {
   final preset = presets.where((p) => p.id == id).firstOrNull;
   return preset == null ? id : agentPresetName(preset);

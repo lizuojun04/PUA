@@ -27,8 +27,6 @@ class _SlashHostCall {
   }
 }
 
-// Observing this branch does not replace the Future returned to its caller.
-// An owner can already be cancelled when wait() first checks it.
 void _observeSlashWaitError<T>(Future<T> future) {
   unawaited(future.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
 }
@@ -98,8 +96,6 @@ extension _SlashHostOperations on _ScriptCoordinator {
     if (_slashOwnershipRevocation(reason)) {
       call.ownershipRevocationReason ??= reason;
     }
-    // A lifecycle hook can be reentered from inside the actual host method.
-    // In that case the invocation has happened, even before it returns.
     call.noteRequested();
     call.token.cancel(reason);
   }
@@ -171,8 +167,6 @@ extension _SlashHostOperations on _ScriptCoordinator {
         return;
       }
       try {
-        // A real reply can carry known effects even if the following owner
-        // check rejects its value. A settled cancellation goes through late.
         received?.call(value);
         _checkSlashHostCall(invocation, call);
         accepted?.call(value);
@@ -209,7 +203,6 @@ extension _SlashHostOperations on _ScriptCoordinator {
         synchronousError = error;
         synchronousStack = stack;
       } finally {
-        // A synchronous throw still means the method was actually invoked.
         call.noteRequested();
       }
       if (threw) {
@@ -330,8 +323,6 @@ extension _SlashHostOperations on _ScriptCoordinator {
     return TavernResolvedSlash(assetId: result.assetId, version: result.version, source: result.source);
   }
 
-  // Pure validation. The return value identifies the two prescribed UI
-  // confirmations; it does not infer persistence from ordinary user answers.
   bool _inspectSlashUiResult(
     _SlashInvocation invocation,
     String requestId,
@@ -447,8 +438,6 @@ extension _SlashHostOperations on _ScriptCoordinator {
         );
       },
       rejected: (failure) {
-        // A host exception's unspecified known flag belongs to the summary;
-        // only an inspected actual UI confirmation can mark this target true.
         owner.recordEffect(
           kind: TavernSlashEffectKind.ui,
           state: failure.code == TavernScriptErrorCode.cancelled
@@ -463,8 +452,6 @@ extension _SlashHostOperations on _ScriptCoordinator {
       },
       late: (call, result) {
         final actual = _inspectSlashUiResult(invocation, id, kind, fields, result);
-        // This is an observation of the original request, never a new
-        // execution effect or a successful replacement for cancelled work.
         _publishSlashHost(call, result.status, kind: kind, committed: actual);
       },
     );

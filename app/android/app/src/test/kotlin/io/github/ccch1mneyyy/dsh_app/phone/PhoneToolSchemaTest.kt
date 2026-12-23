@@ -6,7 +6,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual Core parsing/gating; only Android device operations are recorded by fixtures. */
 class PhoneToolSchemaTest {
     private val intents = mutableListOf<IntentSpec>()
     private val actions = mutableListOf<PhoneAction>()

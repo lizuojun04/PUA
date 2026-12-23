@@ -1,7 +1,3 @@
-// What can be done to a workspace, shared by the drawer's switcher and the
-// management page: add one (folder picker → `workspace/create`), and the
-// per-workspace sheet (rename, pin, group, new conversation there, remove).
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -26,8 +22,6 @@ import 'text_prompt.dart';
 import 'workspace_format.dart';
 import '../common/brief_notice.dart';
 
-/// Picks a folder and registers it as a workspace, then shows that
-/// workspace in the drawer. Returns it, or null when dismissed or failed.
 Future<Workspace?> addWorkspace(BuildContext context) async {
   final l10n = context.l10n;
   final container = ProviderScope.containerOf(context, listen: false);
@@ -47,7 +41,6 @@ Future<Workspace?> addWorkspace(BuildContext context) async {
   }
 }
 
-/// Conversation counts per workspace among the drawer's conversations.
 final workspaceCountsProvider = Provider<Map<String, int>>((ref) {
   final visible = [for (final s in ref.watch(sessionsProvider).value ?? const <SessionSummary>[]) s.sessionId];
   return {
@@ -55,11 +48,8 @@ final workspaceCountsProvider = Provider<Map<String, int>>((ref) {
   };
 });
 
-/// 「N 个对话」, or 「没有对话」.
 String conversationCountLabel(int n) => n == 0 ? appL10n.remoteWorkspaceNoChats : appL10n.remoteWorkspaceChatCount(n);
 
-/// The per-workspace sheet. [onNewConversation] starts a conversation there
-/// (the caller decides where the chat is).
 Future<void> showWorkspaceActions(BuildContext context, Workspace workspace, {VoidCallback? onNewConversation}) {
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -126,7 +116,6 @@ Future<void> _remove(
   }
 }
 
-/// 「重命名工作区」: the new title, or null.
 Future<String?> askWorkspaceTitle(BuildContext context, String initial) => showTextPrompt(
   context,
   title: context.l10n.remoteWorkspaceRename,
@@ -136,7 +125,6 @@ Future<String?> askWorkspaceTitle(BuildContext context, String initial) => showT
   validate: (v) => v.isEmpty ? context.l10n.remoteWorkspaceNameRequired : null,
 );
 
-/// 「移除「name」？」 — the folder and its conversations stay.
 Future<bool> confirmRemoveWorkspace(BuildContext context, String name) async {
   final l10n = context.l10n;
   final ok = await showAppDialog<bool>(
@@ -183,7 +171,6 @@ class _WorkspaceActions extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
     if (workspace == null) {
-      // Removed elsewhere while the sheet was open.
       return SafeArea(top: false, child: SheetTitleBar(l10n.remoteWorkspace));
     }
     final pinned = prefs.pinned.contains(workspaceId);
@@ -197,7 +184,6 @@ class _WorkspaceActions extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SheetTitleBar(workspaceTitle(workspace)),
-            // Where it is and what's in it, quietly under the title.
             Padding(
               padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 16),
               child: Column(
@@ -270,7 +256,6 @@ class _WorkspaceActions extends ConsumerWidget {
   }
 }
 
-/// 「分组」: no group, the groups in use, or a new one.
 class _GroupPicker extends ConsumerWidget {
   const _GroupPicker({required this.workspaceId});
 
@@ -349,7 +334,6 @@ class _GroupPicker extends ConsumerWidget {
   }
 }
 
-/// 「新建分组」: the group's name, or null.
 Future<String?> askGroupName(BuildContext context) => showTextPrompt(
   context,
   title: context.l10n.remoteWorkspaceNewGroup,
@@ -359,8 +343,6 @@ Future<String?> askGroupName(BuildContext context) => showTextPrompt(
   validate: (v) => v.isEmpty ? context.l10n.remoteWorkspaceNameRequired : null,
 );
 
-/// Shows [workspaceId] in the drawer and opens a new conversation (created
-/// there on the first message).
 void startConversationIn(WidgetRef ref, String workspaceId) {
   unawaited(ref.read(workspacePrefsProvider.notifier).select(workspaceId));
   ref.read(currentSessionProvider.notifier).select(null);

@@ -1,10 +1,3 @@
-// Prerequisites: install the lock selected by runtime/ohos/package/composition.json into a separate npm prefix
-// with npm ci --ignore-scripts, then run rtbuild.py patch-dsh --target ohos
-// --dsh-version <composition.dshVersion> --prefix PREFIX --target-report PREFIX/target-report.json.
-// Build with runtime/ohos/process/build-just-bash.py and build-rg-regex.mjs,
-// then set IOS_GUEST_TEST_PREFIX=PREFIX.
-// This test uses the real generated overrides, parser, Worker, tool and approval
-// services, but a recording native channel. It does not run iSH or Apple code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -16,15 +9,13 @@ import { fileURLToPath } from 'node:url';
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 test('generated iOS overrides preserve real tool approval, tickets and Worker routing', t => {
   assert.ok(process.env.IOS_GUEST_TEST_PREFIX, 'Set IOS_GUEST_TEST_PREFIX to an isolated, OHOS-patched locked DSH prefix');
-  // macOS aliases /var to /private/var. Match the canonical module URLs used
-  // by Node so the inherited product preload passes its exact-path check.
   const temporary = realpathSync(mkdtempSync(join(tmpdir(), 'ios-guest-runtime-')));
   try {
     const fixture = join(temporary, 'runtime');
     execFileSync('python3', ['-I', '-B', join(repo, 'tooling/ios/tests/guest-runtime-fixture.py'),
       resolve(process.env.IOS_GUEST_TEST_PREFIX), fixture], { encoding: 'utf8' });
     const env = { ...process.env };
-    delete env.NODE_TEST_CONTEXT; // The nested Node runner must actually execute its files.
+    delete env.NODE_TEST_CONTEXT;
     for (const flags of [[], ['--jitless']]) {
       const result = spawnSync(process.execPath, [...flags,
         '--import', join(repo, 'runtime/ohos/sim/marker.mjs'),

@@ -12,13 +12,10 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.LocalOcrResult
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.LocalOcrVisual
 import java.io.ByteArrayOutputStream
 
-/** Decodes only the JPEG of this strict observation receipt, never a preview or another capture. */
 internal object BackgroundLocalOcr {
-    // Existing fixed presets plus the legacy 1080 x 3240 bound; not the SDK's clone budget.
     private const val MAX_PIXELS = 1080L * 3240
     private const val MAX_BYTES = MAX_PIXELS * 4
 
-    /** Same dimensions and JPEG MIME as the receipt; null withholds a frame that could not be masked. */
     data class Read(val text: LocalOcrResult, val jpeg: ByteArray?)
 
     internal fun acceptsDimensions(width: Int, height: Int): Boolean = width > 0 && height > 0 &&
@@ -57,8 +54,6 @@ internal object BackgroundLocalOcr {
             val redactions = LocalOcrVisual.redactions(result, bitmap.width, bitmap.height, bitmap.width, bitmap.height)
             if (redactions.omitImage) return Read(result, null)
             if (redactions.redactedBounds.isEmpty()) return unchanged(result)
-            // The OCR engine has returned its borrowed frame. Mask that exact decoded image;
-            // never capture or recognize again, and never return its unmasked bytes on failure.
             return try {
                 val writable = bitmap.takeIf { it.isMutable } ?: bitmap.copy(Bitmap.Config.ARGB_8888, true)
                     ?: return Read(result, null)
@@ -72,7 +67,6 @@ internal object BackgroundLocalOcr {
                 } finally { if (writable !== bitmap) writable.recycle() }
             } catch (_: Exception) { Read(result, null) }
         } finally {
-            // The synchronous LocalOcr contract borrows this frame; ML Kit owns a separate clone.
             bitmap.recycle()
         }
     }

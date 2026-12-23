@@ -1,6 +1,3 @@
-// Explains the required mobile capability and offers the authenticated Web UI
-// when the host has no usable mobile API. Missing plugins can also be installed.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,10 +13,8 @@ import '../common/brief_notice.dart';
 import '../web/dsh_web_launcher.dart';
 import '../web/web_target.dart';
 
-/// The command that adds DS Bot to a `dsh web` profile on a computer.
 const dsBotInstallCommand = 'dsh plugin --profile web add ds-bot';
 
-/// Uses the existing authenticated DSH Web launcher. Tests replace only this edge.
 final dsBotWebOpenerProvider = Provider<void Function(BuildContext context, WidgetRef ref)>(
   (ref) =>
       (context, ref) => openDshWeb(context, ref, target: const DshWebTarget(sidebar: true)),
@@ -86,7 +81,6 @@ class DsBotInstallCard extends ConsumerWidget {
   }
 }
 
-/// A monospace command with a copy key, as the plugin page shows it.
 class _CommandWell extends StatelessWidget {
   const _CommandWell({required this.command});
 

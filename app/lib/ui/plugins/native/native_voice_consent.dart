@@ -1,8 +1,3 @@
-// Asking whether a native plugin may hear the person speak (v1.2 `voice`,
-// docs/design/native-plugins-protocol.md §11.4). Asked once per host and
-// plugin, before Android's own microphone permission; 「不允许」 is remembered, and
-// the plugin's 「听你开口」 switch changes it later.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,8 +7,6 @@ import '../../../plugins/native/native_state.dart';
 import '../../../state/hosts_state.dart';
 import '../../common/app_dialog.dart';
 
-/// True when [package] may listen: allowed before, or allowed now. A
-/// dismissed question is no answer (asked again next time).
 Future<bool> askNativeVoiceConsent(BuildContext context, WidgetRef ref, String package) async {
   final host = ref.read(activeHostProvider);
   final consents = ref.read(nativeVoiceConsentProvider.notifier);

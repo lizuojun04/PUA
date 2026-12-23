@@ -3,7 +3,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-// White-box resource assertion only; do not add a product inspection API.
 #define private public
 #include "../../../app/ohos/entry/src/main/cpp/phone_state.h"
 #undef private
@@ -26,14 +25,14 @@ int main() {
   life.Foreground(owner,false); assert(!phone.Consume(r)); life.Foreground(owner,true);
   assert(phone.Consume(r)); assert(!phone.Consume(r)); assert(phone.Revoke(r)==1);
   auto next=r; next.request_id="request-3"; assert(!phone.Claim(next));
-  assert(phone.Finish(r,"trusted-unknown")); assert(phone.Revoke(r)==1); // Lost HTTP receipt, still dispatched.
+  assert(phone.Finish(r,"trusted-unknown")); assert(phone.Revoke(r)==1);
   assert(!phone.Complete(r,"forged-success")); assert(phone.Complete(r,"trusted-unknown"));
   assert(phone.Claim(next)); now=31000; assert(!phone.Consume(next)); assert(phone.Revoke(next)==0);
   now=32000; next.request_id="request-4";next.deadline=62000;assert(phone.Claim(next));assert(phone.Consume(next));
   assert(phone.Retire(generation)); assert(!phone.Snapshot().available);
   const auto replacement=phone.Attach(std::string(64,'b'),1,owner);assert(replacement>generation);
   auto fresh=next;fresh.scope.generation=replacement;fresh.request_id="request-new";
-  assert(!phone.Claim(fresh)); // Retired consumed SDK still occupies slot.
+  assert(!phone.Claim(fresh));
   assert(phone.Finish(next,"old-settled"));assert(phone.Revoke(next)==1);assert(phone.Claim(fresh));
   auto wrong=fresh;wrong.nonce="forged";assert(!phone.Consume(wrong));assert(!phone.Finish(wrong,"x"));
   life.Retire(owner);assert(!phone.Consume(fresh));assert(!phone.Snapshot().available);

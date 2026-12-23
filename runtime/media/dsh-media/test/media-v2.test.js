@@ -36,7 +36,6 @@ async function fixture(t, profile, behavior = {}) {
     const creating = req.method === 'POST' && !req.url.endsWith('/cancel') && !req.url.endsWith('/status');
     if (creating && behavior.drop) { req.socket.destroy(); return; }
     if (creating && behavior.stall) {
-      // Time out only after submission, not during the preceding filesystem preparation.
       controller.abort(new DOMException('deadline', 'TimeoutError'));
       return;
     }
@@ -520,7 +519,6 @@ test('invalid per-kind defaults fall back to the legacy pair and then the first 
   const video = selectedRequest({ prompt: '猫' }, snapshot, snapshot.services, 'generate_video');
   assert.equal(video.request.service.id, 'vid');
   assert.equal(video.request.model.id, 'doubao-seedance-2-5-260628');
-  // A kind service that exists but cannot serve this tool falls back silently.
   const unsupported = defaultSnapshot({ videoServiceId: 'img' });
   assert.equal(selectedRequest({ prompt: '猫' }, unsupported, unsupported.services, 'generate_video')
     .request.service.id, 'vid');
@@ -531,15 +529,12 @@ test('legacy-only defaults keep the old selection and fail-closed behavior', () 
   const image = selectedRequest({ prompt: '猫' }, snapshot, snapshot.services, 'generate_image');
   assert.equal(image.request.service.id, 'img');
   assert.equal(image.request.model.id, 'gpt-image-2.5-flare');
-  // The legacy service is ready but cannot serve video, so selection moves on.
   const video = selectedRequest({ prompt: '猫' }, snapshot, snapshot.services, 'generate_video');
   assert.equal(video.request.service.id, 'vid');
   assert.equal(video.request.model.id, 'doubao-seedance-2-5-260628');
-  // A missing legacy target still fails closed instead of silently changing service.
   const missing = defaultSnapshot({ serviceId: 'gone', modelId: 'gpt-image-2' });
   assert.throws(() => selectedRequest({ prompt: '猫' }, missing, missing.services, 'generate_image'),
     error => error.code === 'not_configured');
-  // Explicit arguments still win over every default.
   const explicit = selectedRequest({ prompt: '猫', serviceId: 'vid' }, snapshot, snapshot.services, 'generate_video');
   assert.equal(explicit.request.service.id, 'vid');
 });

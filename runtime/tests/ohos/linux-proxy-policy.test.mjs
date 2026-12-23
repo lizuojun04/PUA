@@ -4,8 +4,6 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { bootstrapDshNetwork } from '../../ohos/net/bootstrap.mjs';
 
-// Install through the actual locked public proxy API, in the same startup order
-// as the OHOS launcher. This is policy/env coverage, not a remote-network test.
 const require = createRequire(new URL('../../ohos/process/runtime.mjs', import.meta.url));
 const packageFile = require.resolve('@deepseek-ai/dsh/package.json');
 bootstrapDshNetwork(join(dirname(packageFile), require(packageFile).bin.dsh));

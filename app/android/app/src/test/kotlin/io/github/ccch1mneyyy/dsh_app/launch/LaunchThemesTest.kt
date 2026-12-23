@@ -9,11 +9,6 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/**
- * The system's launch window never shows an icon other than the chosen 桌面图标: each icon's
- * splash theme names the very icon its launcher entry uses, the blank one none, and the theme
- * chosen for the next launches follows the icon and the custom launch screen.
- */
 class LaunchThemesTest {
     private val main = File("src/main")
     private val ns = "io.github.ccch1mneyyy.dsh_app"
@@ -30,7 +25,6 @@ class LaunchThemesTest {
             style.getAttribute("name") to style.children("item").associate { it.getAttribute("name") to it.textContent.trim() }
         }
 
-    /** Each launcher alias's android:icon, by class name. */
     private fun aliasIcons(): Map<String, String> =
         xml(File(main, "AndroidManifest.xml")).children("activity-alias").associate {
             val name = it.getAttribute("android:name")
@@ -44,16 +38,10 @@ class LaunchThemesTest {
             val theme = styles[LaunchThemes.forIcon(alias.variant)] ?: error("no theme for ${alias.variant}")
             val entryIcon = icons.getValue(alias.className)
             assertEquals(alias.toString(), entryIcon, theme["android:windowSplashScreenAnimatedIcon"])
-            // The same resource the launch screen draws in its first frames.
             assertEquals(alias.toString(), "@mipmap/" + LauncherIcons.mipmapOf(alias.variant), entryIcon)
         }
     }
 
-    /**
-     * AOSP (SplashscreenContentDrawer) draws a windowSplashScreenAnimatedIcon 1.2x larger, 192dp
-     * instead of the 160dp square the app's first frame takes over from, when the theme's
-     * windowSplashScreenIconBackgroundColor is transparent or the splash colour itself.
-     */
     @Test fun eachIconsSplashKeepsTheIconInThe160dpSquare() {
         fun colours(dir: String) = xml(File(main, "res/$dir/colors.xml")).children("color")
             .associate { it.getAttribute("name") to it.textContent.trim().uppercase() }
@@ -68,7 +56,6 @@ class LaunchThemesTest {
             assertTrue(styleDir, ground != page)
             assertFalse(styleDir, ground.startsWith("#00"))
         }
-        // The icon themes inherit both from LaunchTheme (light or dark) and set only their icon.
         val styles = styles()
         for (variant in LauncherIcons.variants) {
             val theme = styles.getValue(LaunchThemes.forIcon(variant))
@@ -79,7 +66,6 @@ class LaunchThemesTest {
     @Test fun everyThemeTheSyncCanApplyExists() {
         val styles = styles()
         for (name in LaunchThemes.all) assertTrue(name, name in styles)
-        // The plain ones for a custom launch screen: no icon of their own, their colour.
         for ((name, colour) in listOf(LaunchThemes.WHITE to "@android:color/white", LaunchThemes.BLACK to "@android:color/black")) {
             val theme = styles.getValue(name)
             assertFalse(name, "android:windowSplashScreenAnimatedIcon" in theme)
@@ -101,14 +87,11 @@ class LaunchThemesTest {
         assertEquals(LaunchThemes.BLANK, next("auto"))
         assertEquals(LaunchThemes.WHITE, next("white"))
         assertEquals(LaunchThemes.BLACK, next("black"))
-        // 取自图片: whichever of page, white and black is nearest the picture's edge.
         assertEquals(LaunchThemes.BLACK, next("edge", 0xFF050608.toInt()))
         assertEquals(LaunchThemes.WHITE, next("edge", 0xFFFCFCFC.toInt()))
         assertEquals(LaunchThemes.BLANK, next("edge", 0xFFE8EEFB.toInt()))
         assertEquals(LaunchThemes.BLANK, next("edge", 0xFF1E232D.toInt(), dark = true))
-        // A sky blue is nearer the light page than white or black.
         assertEquals(LaunchThemes.BLANK, next("edge", 0xFF8DB3E2.toInt()))
-        // No colour to take: the page.
         assertEquals(LaunchThemes.BLANK, next("edge", null))
     }
 
@@ -123,11 +106,9 @@ class LaunchThemesTest {
 
     @Test fun onlyTheChosenIconsOwnThemeShowsIt() {
         assertTrue(LaunchThemes.showsIcon("LaunchTheme.Night", LauncherIcons.NIGHT))
-        // Another icon's theme (a switch the system didn't take): not this icon.
         assertFalse(LaunchThemes.showsIcon("LaunchTheme.Mist", LauncherIcons.NIGHT))
         assertFalse(LaunchThemes.showsIcon(LaunchThemes.BLANK, LauncherIcons.NIGHT))
         assertFalse(LaunchThemes.showsIcon(LaunchThemes.WHITE, LauncherIcons.MIST))
-        // Nothing applied yet (Android 12, a first launch): blank.
         assertFalse(LaunchThemes.showsIcon(null, LauncherIcons.MIST))
     }
 

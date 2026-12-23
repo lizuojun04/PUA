@@ -7,8 +7,6 @@
 #include <string>
 
 namespace {
-// Never destroyed: an engine thread can still retire its environment (RetireEnvironment) while
-// the process exits and runs static destructors.
 std::mutex& mutex = *new std::mutex();
 std::string& generation = *new std::string();
 std::array<char, 65> secret{};
@@ -43,7 +41,7 @@ napi_value Consume(napi_env env, napi_callback_info info) {
   if (napi_create_string_utf8(env, secret.data(), 64, &token) != napi_ok) return nullptr;
   auto* owner = new std::string(generation);
   if (napi_add_env_cleanup_hook(env, RetireEnvironment, owner) != napi_ok) { delete owner; return nullptr; }
-  Wipe(); // one-shot native copy; V8/Swift keep only their in-memory copies
+  Wipe();
   return token;
 }
 napi_value Initialize(napi_env env, napi_value exports) {
@@ -54,7 +52,7 @@ napi_value Initialize(napi_env env, napi_value exports) {
 }
 napi_module module = {NAPI_MODULE_VERSION, node::ModuleFlags::kLinked,
   "runtime/ios/host/phone_binding.cc", Initialize, "dsh_ios_phone", nullptr, {nullptr, nullptr, nullptr, nullptr}};
-} // namespace
+}
 
 extern "C" __attribute__((visibility("default")))
 int dsh_ios_phone_arm(const char* run_id, const char* token) {
@@ -75,7 +73,7 @@ extern "C" __attribute__((visibility("default")))
 void dsh_ios_phone_clear(const char* run_id) {
   if (run_id == nullptr) return;
   std::lock_guard<std::mutex> lock(mutex);
-  if (generation != run_id) return; // delayed old owner cannot clear a new generation
+  if (generation != run_id) return;
   Wipe(); generation.clear();
 }
 void RegisterPhoneBinding() { napi_module_register(&module); }

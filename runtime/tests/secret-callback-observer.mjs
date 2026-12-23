@@ -1,4 +1,3 @@
-// Fixture-only observer: normal connection guard, no handler/service replacement.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';

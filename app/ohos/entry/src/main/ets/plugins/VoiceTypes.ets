@@ -1,4 +1,3 @@
-// dsh/voice 使用已有 Dart / Android 的错误数字，不把 HMS 错误号冒充 Android ERROR_*。
 export class VoiceFailure extends Error {
   code: string;
   voiceCode: number;

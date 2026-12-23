@@ -1,5 +1,3 @@
-// Invoked only by the offline test in two separate OS processes. The checkpoint
-// contains synthetic Session events and an old envelope, never provider secrets.
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createFixture, assertNoRealNetwork } from './companion-recall-engine.mjs';
@@ -31,7 +29,6 @@ try {
     const saved = JSON.parse(await readFile(checkpoint, 'utf8'));
     const { agent } = await f.createAgent(saved.envelope.sessionId, { seed: saved.seed });
     assert.equal(f.ctx.agents.get(agent.id), agent, 'Restore the actual target before checking an old instance');
-    // A seed argument replays these same-ID events; it is not a seeded fork.
     assert.equal(agent.session.header.isSeeded, false);
     assert.equal(agent.session.header.parentSession, undefined);
     assert.equal(agent.session.inheritedEventCount, 0);
@@ -44,7 +41,6 @@ try {
     const prepared = await http.request(phoneEnvelope(capability.body, 'prepare-after-history-replay'));
     assert.equal(prepared.status, 200); assert.equal(prepared.body.memoryMode, 'phone');
     assert.equal(f.requests.length, 0);
-    // This different rpcId must not claim the newly prepared phone block.
     await sendPhone(f, agent, 'plain-replayed-history', golden.empty_query);
     assert.equal(f.requests.length, 1);
     assertPhoneWire(f.requests[0].body, false, golden.empty_query);

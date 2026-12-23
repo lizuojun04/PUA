@@ -87,8 +87,6 @@ async function openRuntime() {
       await data.flush(); await data.close();
       return { id, header: session.header, events: await session.readonlyView().readEvents() };
     };
-    // Use the service's real opened Domain tables to make old running/report
-    // fixtures. Their format is unchanged; no fake storage or recovery algorithm.
     const prime = async (ids, reports = []) => {
       const current = await start(undefined, 'off');
       try {

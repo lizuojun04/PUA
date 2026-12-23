@@ -6,7 +6,6 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
-/** Actual production killStrays; only this probe's own children may be signalled. */
 fun main(args: Array<String>) {
     val output = File(args.single()).apply { mkdirs() }
     val scenarios = listOf("readable", "denied-before-capture", "denied-after-capture", "transient-denial", "other-root", "other-uid")

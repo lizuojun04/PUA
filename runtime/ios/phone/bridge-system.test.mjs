@@ -6,7 +6,6 @@ import { createPhoneBridge } from './bridge.mjs';
 import { actionFor, names } from '../system/actions.mjs';
 import { resultFor } from '../system/results.mjs';
 
-// plugin.mjs imports the engine's own MCP package, which isn't here outside the engine.
 const systemAction = (name, args) => ({ kind: `system-${name}`, params: JSON.stringify(actionFor(name, args).args) });
 const id = 'abcdefghijklmnop';
 const version = 'a'.repeat(64);
@@ -106,7 +105,6 @@ test('an answer that doesn\'t match is refused', () => {
   assert.throws(() => resultFor(complete, { committed: true, item: other }));
   assert.throws(() => resultFor(complete, { committed: false, item: { id, version, title: 'a', completed: true } }));
   const search = actionFor('contacts_search', { query: 'A' });
-  // A field nobody asked for doesn't get through.
   assert.throws(() => resultFor(search, { scope: 'full', truncated: false, items: [{ id, display_name: 'Ann', phone: ['1'] }] }));
   assert.throws(() => resultFor(actionFor('reminders_list', {}), { scope: 'full', truncated: false, items: [{ id, version, title: ' ', completed: false }] }));
   assert.throws(() => resultFor(actionFor('location_current', {}), {

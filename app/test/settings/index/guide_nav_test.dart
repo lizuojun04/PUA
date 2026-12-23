@@ -1,10 +1,3 @@
-// The guide and the settings index agree: every path in docs/guide that
-// starts at 设置 (`<!-- nav: commonSettings,… -->`), read through the ARB in
-// its language, is the way to some page or row of the index — so the guide,
-// and the answers AI gives from it, can't point where the app no longer is.
-// HarmonyOS reads its own pages (docs/guide/harmony) over Android's, and only
-// what it has counts there. (tool/guide_sync.py checks the labels themselves.)
-
 import 'dart:convert';
 import 'dart:io';
 

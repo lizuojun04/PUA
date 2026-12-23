@@ -42,12 +42,10 @@ class PhoneOperatorToolOutput {
   String get directNotice => userInterjections.map((text) => '用户插话：「$text」').join('\n\n'); // l10n:keep native receipt
   final int? screenBodyOffset;
 
-  // A successful native SCREEN can attest the UTF-16 boundary after its queued user notices.
   String get screenBody => text.substring(screenBodyOffset ?? 0);
   String? get screenNotice => screenBodyOffset == null ? null : text.substring(0, screenBodyOffset).trimRight();
 }
 
-/// The callback executes one native operation under the enclosing task's owner.
 class PhoneOperatorLegacy {
   PhoneOperatorLegacy({
     required this.call,
@@ -68,7 +66,6 @@ class PhoneOperatorLegacy {
 
   PhoneOperatorScreen? _lastVisualRead;
 
-  // These are the standalone poor-tree notices published by ScreenFormat and BackgroundTree.
   // l10n:keep-begin native observation protocol
   bool _weak(_Frame frame) => const LineSplitter()
       .convert(frame.text)
@@ -84,7 +81,6 @@ class PhoneOperatorLegacy {
     final background = current.id.startsWith('b');
     PhoneOperatorToolOutput output;
     try {
-      // Omitting image lets the driver decide whether this new frame is still poor.
       output = await call('screen', {if (background) 'background': true});
     } catch (_) {
       return (
@@ -94,9 +90,7 @@ class PhoneOperatorLegacy {
     }
     final notice = output.userInterjected || output.text.startsWith('用户插话：「');
     final body = output.screenBody;
-    // A quoted refusal can appear inside a real interjection on an ordinary failed read.
     final restricted = output.readRestricted || !output.isError && _protectedScreen(body);
-    // Only the native offset separates a queued message from this public read.
     final frame = output.isError || notice && (output.screenBodyOffset == null || restricted)
         ? null
         : _Frame.parse(notice ? body : output.text, fromRead: true);
@@ -144,7 +138,6 @@ class PhoneOperatorLegacy {
     return _observe(output, task, last, fromRead: false, background: background);
   }
 
-  /// Confirm this OPEN only from its attested package and same-route post-screen.
   Future<PhoneOperatorStepResult> openForPlan(
     String package,
     PhoneOperatorScreen before,
@@ -173,8 +166,6 @@ class PhoneOperatorLegacy {
               sameRoute,
         );
       }
-      // A completed native OPEN may reach Dart after cancellation. Record its own attested
-      // post-screen; the enclosing task still stops before it can dispatch the buffered plan.
       if (!output.isError &&
           !output.readRestricted &&
           output.openedPackage == package &&
@@ -184,7 +175,6 @@ class PhoneOperatorLegacy {
           if (frame.elements.isEmpty) {
             return PhoneOperatorStepResult(PhoneOperatorOutcome.done, frame, replanAfterOpen: true);
           }
-          // The exact package receipt and its post-screen are the only observations for this OPEN.
           return PhoneOperatorStepResult(
             PhoneOperatorOutcome.done,
             frame,
@@ -226,7 +216,6 @@ class PhoneOperatorLegacy {
     String? interjection,
   }) async {
     if (output.readRestricted) {
-      // A confirmed native disclosure restriction also applies if the parent stopped during this read.
       return PhoneOperatorStepResult(
         task.isCancelled || output.text.startsWith('用户插话：「')
             ? PhoneOperatorOutcome.stopped
@@ -244,10 +233,7 @@ class PhoneOperatorLegacy {
     if (task.isCancelled || notice != null) {
       return PhoneOperatorStepResult(PhoneOperatorOutcome.stopped, frame ?? last, detail: notice ?? '');
     }
-    // SafetyGate can replace an entire screen with a short native refusal, including after a successful action.
     if (legacyNotice && output.text.startsWith('用户插话：「')) {
-      // Every queued interjection is drained into this receipt. A message can
-      // itself contain a closing quote, so take the whole native prefix.
       final screenStart = frame == null ? -1 : output.text.lastIndexOf(frame.text);
       final end = output.text.lastIndexOf('」\n\n', screenStart < 0 ? output.text.length : screenStart);
       final message = interjection ?? (end < 0 ? '用户在任务中插话，请核对后继续' : output.text.substring(0, end + 1)); // l10n:keep
@@ -324,10 +310,6 @@ class PhoneOperatorLegacy {
     final json = step.json;
     final background = before.id.startsWith('b');
     final wait = step.action == 'wait';
-    // MainScreenDriver caps settling at 3000 ms and retries weak captures every 400 ms.
-    // Ordinary postconditions use the already-settled native result without an added delay.
-    // A version-1 host without the private observation call must poll SCREEN only.
-    // Keep the native conditional wait default for these formerly native steps.
     final oldRunVerification = supportsRun && step.verificationOnly && (wait || json.containsKey('expect'));
     final limit = json['timeout_ms'] as int? ?? (oldRunVerification ? 8000 : wait ? 3000 : 0);
     final timeout = Duration(milliseconds: limit);
@@ -338,7 +320,6 @@ class PhoneOperatorLegacy {
     String? data;
     var writeIssued = false;
     Future<PhoneOperatorStepResult> unverifiedWrite() async {
-      // An older bridge cannot request fresh native consent for this retry.
       final fresh = screen is _Frame && screen.fromRead
           ? PhoneOperatorStepResult(PhoneOperatorOutcome.done, screen)
           : await _read(task, screen, background: background);
@@ -368,8 +349,6 @@ class PhoneOperatorLegacy {
       } else if (step.action == 'type') {
         final inputs = before.elements.where((e) => e.role == '输入框');
         final focused = inputs.where((e) => e.focused).toList();
-        // Unescaped quotes can leave the native focus state in an input's unparsed label.
-        // A compact background receipt can omit inputs without an incomplete-tree marker.
         if (json['optional'] == true &&
             !background &&
             focused.isEmpty &&
@@ -398,11 +377,9 @@ class PhoneOperatorLegacy {
         };
         writeIssued = step.action != 'collect';
         final output = await call(step.action, args);
-        // Native confirmation and action settling precede the condition wait.
         started = _now();
         String? interjection;
         if (step.action == 'collect' && !output.isError) {
-          // PhoneCore may prepend several quoted user messages to the completed collection.
           final header = RegExp(r'^(?:(用户插话：「[\s\S]*」)\n\n)?((收集到 \d+ 条（(?:读取|翻了) \d+ 页)，停下原因：[^\n]*）：)(?:\n|$)')
               .firstMatch(output.text);
           if (header != null) {

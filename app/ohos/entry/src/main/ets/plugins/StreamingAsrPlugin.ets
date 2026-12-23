@@ -1,5 +1,3 @@
-// OH extension: existing 16kHz PCM tap -> Core Speech, never a second microphone.
-// Public API only; NOT compiled against HMS SDK or verified on a phone.
 import UIAbility from '@ohos.app.ability.UIAbility';
 import {
   AbilityAware, AbilityPluginBinding, Any, FlutterPlugin, FlutterPluginBinding,
@@ -95,7 +93,6 @@ export default class StreamingAsrPlugin implements FlutterPlugin, AbilityAware {
   private retire(reason: string): void {
     const lease: CaptionLease | null = this.session;
     if (lease === null) return;
-    // Lifecycle failures are explicit before ownership is invalidated.
     const event: Map<string, Any> = new Map<string, Any>([['run', lease.run], ['type', 'error'], ['reason', reason]]);
     if (lease.valid) { try { this.channel?.invokeMethod('event', event); } catch (_) {} }
     lease.valid = false; this.session = null;
@@ -137,7 +134,6 @@ export default class StreamingAsrPlugin implements FlutterPlugin, AbilityAware {
     if (typeof run !== 'number' || !Number.isSafeInteger(run) || run <= 0) throw new Error('arguments');
     if (call.method === 'start') { await this.begin(run, binding); return; }
     const lease: CaptionLease | null = this.session;
-    // A delayed Dart stop/feed cannot touch the newer recognizer.
     if (lease === null || lease.run !== run) {
       const retired: CaptionLease | null = StreamingAsrPlugin.physical;
       if (call.method === 'stop' && retired?.engine === binding && retired.run === run) await this.release(retired);

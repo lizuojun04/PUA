@@ -30,12 +30,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/**
- * The app's 雾蓝 surfaces and ink (app/lib/ui/theme/palette.dart). Cards (the bubble, 问一句's
- * panel) wear phone control's surface (phone/a11y/OverlayLook.kt): a faint fall from [surfaceTop]
- * to [surfaceBottom], a top [rim] of light, a [hairline] and a soft cool-ink [shadow]. On a
- * card, [field] is what sits in it: the input, her lines in the chat, the mic key.
- */
 internal class OverlayPalette(
     val fill: Int, val stroke: Int, val ink: Int, val muted: Int, val pressed: Int,
     val accent: Int, val onAccent: Int, val tonal: Int, val onTonal: Int, val danger: Int,
@@ -67,12 +61,6 @@ internal class OverlayPalette(
 internal fun Context.dp(v: Float): Int =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
 
-/**
- * Rounded card with a small tail pointing at the pet: down when the bubble is above it, up when
- * below, sideways when beside it ([Tail]); [tailAt] is where along that edge, from the card's
- * own corner. Null [tail]: a plain card (问一句's panel). The card is drawn [shade] px inside its
- * bounds on every side, the room its shadow falls into (API 28+ draws it; older ones none).
- */
 internal class BubbleBackground(
     private val palette: OverlayPalette,
     private val radius: Float,
@@ -109,7 +97,6 @@ internal class BubbleBackground(
             b.bottom - inset - (if (pointing == Tail.DOWN) t else 0f),
         )
         if (box.top != shadedTop || box.bottom != shadedBottom) {
-            // The surface falls over the card's height; the rim of light is gone a little way down.
             fill.shader = LinearGradient(0f, box.top, 0f, box.bottom, palette.surfaceTop, palette.surfaceBottom, Shader.TileMode.CLAMP)
             val fade = minOf(box.height() / 3, radius * 1.5f)
             rim.shader = LinearGradient(0f, box.top, 0f, box.top + fade, palette.rim, palette.rim and 0x00FFFFFF, Shader.TileMode.CLAMP)
@@ -131,7 +118,6 @@ internal class BubbleBackground(
                     tailPath.lineTo(tx + tailW / 2, edge)
                 }
                 Tail.LEFT, Tail.RIGHT -> {
-                    // A short card: the tail may start on the corners' curve, the union covers it.
                     val ty = at.coerceIn(box.top + tailW / 2, maxOf(box.top + tailW / 2, box.bottom - tailW / 2))
                     val edge = if (pointing == Tail.RIGHT) box.right - strokeW else box.left + strokeW
                     val tip = if (pointing == Tail.RIGHT) box.right + tailH else box.left - tailH
@@ -164,10 +150,6 @@ internal class BubbleBackground(
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
-/**
- * The bubble: one line, 「标题 · 做完了」; under it 问一句's reply (its first two lines), or a request
- * with its answers (docs/design/pets.md §2.7). Nothing else from a conversation ever shows here.
- */
 @SuppressLint("ViewConstructor")
 internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(context) {
     private val palette = OverlayPalette.of(context)
@@ -189,7 +171,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         ellipsize = TextUtils.TruncateAt.END
     }
 
-    /** The reply's first lines, or what a request asks: under the line. */
     private val detail = TextView(context).apply {
         textSize = 13f
         setTextColor(palette.ink)
@@ -213,13 +194,10 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         setTail(0, Tail.DOWN)
     }
 
-    /** One line fits in 240 dp; a request with its buttons, or her words, get a little more. */
     val maxBubbleWidth: Int get() = context.dp(if (wide) 272f else 240f)
 
-    /** How far the tail reaches out of the card. */
     val tailPx: Int get() = bg.tailH.toInt()
 
-    /** The room round the card for its shadow, on every side: the window is this much larger. */
     val shadePx: Int get() = bg.shade.toInt()
 
     fun bind(b: PetBubble) {
@@ -232,7 +210,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         contentDescription = listOfNotNull(b.line, more).joinToString("\n")
     }
 
-    /** After [measureCard]: the request's text shows whole, nothing cut off at its last line. */
     fun detailWhole(): Boolean {
         val layout = detail.layout ?: return detail.visibility == GONE
         return layout.lineCount <= detail.maxLines && layout.getEllipsisCount(layout.lineCount - 1) == 0
@@ -240,10 +217,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
 
     private val buttons = ArrayList<TextView>()
 
-    /**
-     * Puts [list] under the text, each calling [onAction]. Answers (not 「去回答」) are guarded as
-     * phone control's prompt is: no touch before [armedAt], none through another window, none injected.
-     */
     fun setActions(list: List<BubbleAction>, kind: String?, armedAt: Long, onAction: (BubbleAction) -> Unit) {
         actions.removeAllViews()
         buttons.clear()
@@ -255,7 +228,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         for ((i, a) in list.withIndex()) {
             val primary = a.kind == BubbleAction.Kind.ALLOW
             val label = when (a.kind) {
-                // The notification's own words: one grant, this call only.
                 BubbleAction.Kind.ALLOW -> AppStrings.get(context, R.string.notify_allow_once)
                 BubbleAction.Kind.REJECT -> AppStrings.get(context, R.string.notify_decline)
                 BubbleAction.Kind.CHOOSE -> a.choice.orEmpty()
@@ -266,7 +238,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
                 textSize = 14f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 gravity = Gravity.CENTER
-                // Choice labels are consent: wrap them instead of hiding a suffix.
                 maxLines = if (a.kind == BubbleAction.Kind.CHOOSE) Int.MAX_VALUE else 1
                 ellipsize = if (a.kind == BubbleAction.Kind.CHOOSE) null else TextUtils.TruncateAt.END
                 minHeight = context.dp(40f)
@@ -289,7 +260,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
             }
             row.addView(b, lp)
         }
-        // Guarded answers read as off until they take touches, as on phone control's prompt.
         val wait = (armedAt - SystemClock.uptimeMillis()).coerceAtLeast(0)
         for (b in buttons) {
             if (b !is GuardedButton || wait == 0L) continue
@@ -298,7 +268,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         }
     }
 
-    /** An answer is on its way: [busy]'s button says so, none takes another tap. */
     fun setBusy(busy: BubbleAction?) {
         for (b in buttons) {
             b.isEnabled = busy == null
@@ -306,7 +275,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         }
     }
 
-    /** The answer didn't go through: [message] in place of the request, one button to the chat. */
     fun showFailed(message: String, kind: String?, onOpen: () -> Unit) {
         detail.text = message
         detail.visibility = VISIBLE
@@ -314,10 +282,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         contentDescription = listOfNotNull(text.text, message).joinToString("\n")
     }
 
-    /**
-     * Points the tail [tail]wards, [at] px along that edge of the card; the card grows by [tailPx]
-     * on that side, the window by [shadePx] more on every side.
-     */
     fun setTail(at: Int, tail: Tail) {
         bg.tailAt = at.toFloat()
         bg.tail = tail
@@ -330,7 +294,6 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
         invalidate()
     }
 
-    /** The card's size, the tail and the shadow left out, within [maxBubbleWidth] whichever side the tail is on. */
     fun measureCard(): Pair<Int, Int> {
         val tail = bg.tail ?: Tail.DOWN
         val side = tail == Tail.LEFT || tail == Tail.RIGHT
@@ -346,22 +309,14 @@ internal class BubbleView(context: Context, onTap: () -> Unit) : LinearLayout(co
     }
 
     companion object {
-        /** The bubble's shadow falls this far round it. */
         const val SHADE_DP = 8f
 
-        /** 问一句's reply: its first two lines. */
         private const val DETAIL_LINES = 2
 
-        /** A request: up to four lines, and answered only when it fits them whole. */
         private const val ASK_LINES = 4
     }
 }
 
-/**
- * A bubble's answer key, as careful as phone control's prompt ([PromptInputPolicy]): no touch before
- * [armedAt] (the bubble may pop up under a finger), none through another app's window, none while
- * this app is sending input itself ([PromptInputPolicy] says why that is the line).
- */
 @SuppressLint("ViewConstructor")
 internal class GuardedButton(context: Context, private val armedAt: Long) : TextView(context) {
     private val a11y = context.getSystemService(AccessibilityManager::class.java)
@@ -400,7 +355,6 @@ internal class GuardedButton(context: Context, private val armedAt: Long) : Text
     }
 }
 
-/** The 「×」 at the bottom middle while dragging; [setArmed] grows it when the pet is over it. */
 internal class DismissTargetView(context: Context) : View(context) {
     private val palette = OverlayPalette.of(context)
     private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.fill; style = Paint.Style.FILL }

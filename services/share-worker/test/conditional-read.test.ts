@@ -177,7 +177,6 @@ it.each([false, true])('rechecks actual R2 metadata and preserves validators on 
   let gets = 0;
   c.env.BUCKET = { get: async (objectKey: string, options: R2GetOptions) => {
     gets++;
-    // Change the mutable object before each real read; no HEAD result can select the body.
     await c.bucket.put(objectKey, gets === 1 ? new Uint8Array(32).fill(1) : next);
     const object = await original.get(objectKey, options);
     if (gets === 1 && object && 'body' in object) {

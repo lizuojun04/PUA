@@ -23,7 +23,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneNotificationMarker
 import io.github.ccch1mneyyy.dsh_app.theme.ThemeAccent
 import java.security.SecureRandom
 
-/** Pure delivery plan for one chat notification post, unit-tested on the JVM. */
 internal data class AlertDeliveryPlan(
     val channelId: String,
     val onlyAlertOnce: Boolean,
@@ -48,9 +47,6 @@ internal fun computeAlertDelivery(
         else -> ChatNotifier.CHANNEL_DONE
     }
     val onlyAlertOnce = isReveal || processing || !reAlert
-    // Cancel existing (tag, id) before posting when re-alerting across a channel change
-    // (e.g. done -> failed on key="turn") so Android routes the alert to the new channel
-    // with fresh sound, vibration, and heads-up.
     val cancelExistingFirst = !onlyAlertOnce && previousChannelId != null && previousChannelId != channelId
     val colorArgb = if (failed) ChatNotifier.FAILED_COLOR_ARGB else accentColor
     val category = when {
@@ -67,7 +63,6 @@ internal fun computeAlertDelivery(
     )
 }
 
-/** Selects up to [maxLines] recent visible summary lines, keeping active children in order. */
 internal fun selectSummaryInboxLines(
     linesById: Map<Int, String>,
     activeIds: Set<Int>,
@@ -86,13 +81,9 @@ internal fun selectSummaryInboxLines(
     return filtered.takeLast(maxLines)
 }
 
-/** How [ChatNotifier.finishAction] resolves a Dart `actionResult` callback. */
 internal enum class FinishActionMode {
-    /** This shade notification's own button was tapped: replace with allowed/declined/expired/failed status. */
     SHOW_RESULT,
-    /** Answered from another surface (e.g. LiveActivity) and resolved/expired: cancel matching shade notification. */
     CANCEL_SHADE,
-    /** No in-flight shade decision and action failed/unknown: leave shade notification intact for retry. */
     IGNORE,
 }
 
@@ -102,51 +93,27 @@ internal fun decideFinishAction(hasOwnDecision: Boolean, result: String): Finish
     else -> FinishActionMode.IGNORE
 }
 
-/**
- * Chat notifications: a turn ended, or the agent waits for an approval or an
- * answer. Flutter decides *whether* to notify (settings, foreground, which conversation is open);
- * this class owns the channels, per-conversation grouping, lock-screen redaction and the tap.
- *
- * Identity: one conversation is one group. Every notification of it carries the tag
- * `dsh-chat|<group>` (group = `<host>|<sessionId>`, built by Flutter) and an id derived from
- * its key (`turn`, or the approval / question event id), so a newer turn replaces the older one
- * and a redelivered request updates in place. With two or more in a group a silent summary
- * (id [SUMMARY_ID]) bundles them.
- *
- * Lock screen: every notification is VISIBILITY_PRIVATE with a public version ("PUA · 有一轮完成了"),
- * which Android shows when the person's lock-screen setting hides sensitive content. Posted while
- * the device is locked, the notification itself carries only that public text whatever the
- * setting, and gets its real title and text once the person unlocks (USER_PRESENT), silently.
- *
- * Kept apart from the engine (`dsh-runtime`) and phone-control (`dsh-phone-confirm`) channels.
- */
 class ChatNotifier(private val app: Context) {
 
-    /** One notification as Flutter describes it. */
     data class Post(
         val group: String,
         val key: String,
-        /** Approval or question: the high-importance, heads-up channel. */
         val attention: Boolean,
         val title: String,
         val text: String,
-        /** Lock-screen text ("有一轮完成了"): no session title, no content. */
         val publicText: String,
         val sessionId: String,
-        /** `HostRef.encode()` of the host the conversation lives on. */
         val host: String,
         val kind: String,
         val eventId: String?,
         val canApprove: Boolean = false,
         val fullText: String? = null,
-        /** True for fresh alerts (rings/vibrates/heads-up even if key matches); false for reconnect re-announcements. */
         val reAlert: Boolean = true,
     )
 
     private val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val keyguard = app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
 
-    /** Whether notifications can show at all, per channel. Creates the channels first. */
     fun status(): Map<String, Any> {
         ensureChannels()
         val groupBlocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
@@ -168,7 +135,6 @@ class ChatNotifier(private val app: Context) {
         ensureChannels()
         val tag = tagOf(post.group)
         val id = idOf(post.key)
-        // Redelivery keeps the first decision and the owner of its timeout.
         val processing = post.canApprove && actions[tag to id]?.let {
             it.post.key == post.key && it.decision != null
         } == true
@@ -206,14 +172,12 @@ class ChatNotifier(private val app: Context) {
             .setWhen(postedAt)
             .setShowWhen(true)
             .setAutoCancel(true)
-            // Only suppress re-alerting on unlock reveals, in-flight approval updates, or explicit reAlert == false.
             .setOnlyAlertOnce(plan.onlyAlertOnce)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(public)
             .setGroup(tag)
             .setContentIntent(openIntent(post, tag, id))
         plan.category?.let(builder::setCategory)
-        // The floating pet is out and its bubble says 做完了 (never silences failed or attention).
         if (!isReveal && !processing) {
             io.github.ccch1mneyyy.dsh_app.pet.ResultSilence.apply(
                 builder = builder,
@@ -225,7 +189,6 @@ class ChatNotifier(private val app: Context) {
                 channelId = channel,
             )
         }
-        // Approval buttons, in the approval card's order; not on the lock screen.
         if (!processing) {
             if (post.canApprove) actions[tag to id] = ActionEntry(post, postedAt) else actions.remove(tag to id)
         }
@@ -271,14 +234,12 @@ class ChatNotifier(private val app: Context) {
         } else {
             entry.lines.remove(id)
         }
-        // The new child may not be listed yet: count it explicitly.
         updateSummary(tag, children(tag, exclude = id) + 1, justPostedId = id)
     }
 
     fun cancel(group: String, key: String) {
         val tag = tagOf(group)
         val id = idOf(key)
-        // Answered from its own buttons: the result replaces it (finishAction).
         if (actions[tag to id]?.decision != null) return
         actions.remove(tag to id)
         postedChannels.remove(tag to id)
@@ -306,7 +267,6 @@ class ChatNotifier(private val app: Context) {
         if (empty) unwatchUnlock()
     }
 
-    /** Unlocked: give the notifications posted while locked their real content (no sound). */
     private fun reveal() {
         val pending = synchronized(deferred) { deferred.values.toList().also { deferred.clear() } }
         unwatchUnlock()
@@ -326,8 +286,6 @@ class ChatNotifier(private val app: Context) {
             val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
             val registered = runCatching {
                 if (Build.VERSION.SDK_INT >= 33) {
-                    // SystemUI may use its own UID. USER_PRESENT is protected: only the
-                    // system can send it, so exporting this single-action receiver is safe.
                     app.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
                 } else {
                     @Suppress("UnspecifiedRegisterReceiverFlag")
@@ -357,7 +315,6 @@ class ChatNotifier(private val app: Context) {
         unwatchUnlock()
     }
 
-    /** The system page where the person turns DSH's notifications (or one channel) back on. */
     fun settingsIntent(channel: String?): Intent {
         val id = when (channel) {
             "done" -> CHANNEL_DONE
@@ -374,14 +331,9 @@ class ChatNotifier(private val app: Context) {
         return intent.putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName)
     }
 
-    /** Fallback when a ROM has no notification settings page: the app's info page. */
     fun detailsIntent(): Intent =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))
 
-    /**
-     * The tap payload if [intent] came from one of our notifications, else null. Clears it from
-     * the intent, so re-attaching the activity (rotation) doesn't route twice.
-     */
     fun takeTap(intent: Intent?): Map<String, Any?>? {
         if (intent?.action != ACTION_OPEN) return null
         val ok = intent.getStringExtra(EXTRA_TOKEN) == token()
@@ -393,14 +345,10 @@ class ChatNotifier(private val app: Context) {
         )
         intent.action = null
         intent.replaceExtras(Bundle())
-        // MainActivity is exported: only intents carrying our secret are taps of ours.
         return if (ok && !tap["sessionId"].isNullOrEmpty()) tap else null
     }
 
     fun ensureChannels(localeOverride: String? = null) {
-        // Refresh localized labels; Android preserves user-controlled channel behavior.
-        // An app can't raise a channel's importance once created: the old IMPORTANCE_DEFAULT
-        // "一轮结束" channel goes, and the heads-up one lives under a new id.
         nm.deleteNotificationChannel(LEGACY_CHANNEL_DONE)
         nm.createNotificationChannelGroup(NotificationChannelGroup(GROUP_ID, AppStrings.getForLocale(app, localeOverride, R.string.notify_group_chats)))
         nm.createNotificationChannel(
@@ -430,7 +378,6 @@ class ChatNotifier(private val app: Context) {
     private fun children(tag: String, exclude: Int): Int =
         nm.activeNotifications.count { it.tag == tag && it.id != SUMMARY_ID && it.id != exclude }
 
-    /** Posts, refreshes or removes the group's summary for [count] children (with InboxStyle & tap route). */
     private fun updateSummary(tag: String, count: Int, justPostedId: Int? = null) {
         val entry = summaries[tag]
         if (count < 2 || entry == null) {
@@ -489,11 +436,6 @@ class ChatNotifier(private val app: Context) {
     private fun openIntent(post: Post, tag: String, id: Int): PendingIntent =
         sessionIntent(post.sessionId, post.host, post.kind, post.eventId, 31 * tag.hashCode() + id)
 
-    /**
-     * A tap that opens [sessionId] on [host], the way a chat notification's does (it carries the
-     * secret [takeTap] checks). Full route data distinguishes PendingIntents even when their
-     * [requestCode] hashes collide; extras alone do not participate in identity.
-     */
     fun sessionIntent(sessionId: String, host: String, kind: String, eventId: String?, requestCode: Int): PendingIntent {
         val intent = Intent(app, MainActivity::class.java)
             .setAction(ACTION_OPEN)
@@ -514,7 +456,6 @@ class ChatNotifier(private val app: Context) {
 
     private fun actionIntent(post: Post, decision: String): PendingIntent {
         val intent = Intent(app, NotifyActionReceiver::class.java)
-            // Unique per button, so no two notifications' buttons share a PendingIntent.
             .setData(Uri.Builder().scheme("dsh-notify").authority("action").appendPath(post.group).appendPath(post.key).appendPath(decision).build())
             .putExtra("group", post.group)
             .putExtra("key", post.key)
@@ -522,11 +463,6 @@ class ChatNotifier(private val app: Context) {
         return PendingIntent.getBroadcast(app, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    /**
-     * An approval button was tapped: hand the decision to Flutter, which answers the Host and
-     * reports back through [finishAction]. Buttons of a notification posted by an earlier process
-     * find no entry and do nothing.
-     */
     fun receiveAction(intent: Intent) {
         val group = intent.getStringExtra("group") ?: return
         val key = intent.getStringExtra("key") ?: return
@@ -535,7 +471,6 @@ class ChatNotifier(private val app: Context) {
         val entry = actions[identity] ?: return actionStatus(identity, null, AppStrings.get(app, R.string.notify_action_failed))
         if (entry.decision != null) return
         if (keyguard.isKeyguardLocked) {
-            // Before Android 12 a button can't ask for the unlock: post it again without buttons until then.
             show(entry.post, entry.postedAt, isReveal = true)
             return
         }
@@ -555,7 +490,6 @@ class ChatNotifier(private val app: Context) {
         Handler(Looper.getMainLooper()).postDelayed({ if (actions[identity] === entry) finishAction(group, key, "failed") }, 20_000)
     }
 
-    /** Flutter's answer for a tapped button: `handled`, `gone` (no longer pending) or `failed`. */
     fun finishAction(group: String, key: String, result: String) {
         LiveActivity.clearApprovalIfMatches(app, key)
         val identity = tagOf(group) to idOf(key)
@@ -563,8 +497,6 @@ class ChatNotifier(private val app: Context) {
         when (decideFinishAction(hasOwnDecision = entry != null, result = result)) {
             FinishActionMode.IGNORE -> return
             FinishActionMode.CANCEL_SHADE -> {
-                // Approved or expired from another surface (e.g. LiveActivity): clear the matching shade
-                // notification immediately so stale approval buttons do not linger.
                 cancel(group, key)
                 return
             }
@@ -584,7 +516,6 @@ class ChatNotifier(private val app: Context) {
             postedChannels.remove(identity)
             summaries[tag]?.lines?.remove(identity.second)
             val appCtx = app.applicationContext
-            // Reconcile the group summary shortly after the 1s timeout clears the handled child.
             Handler(Looper.getMainLooper()).postDelayed({
                 runCatching {
                     val refreshed = ChatNotifier(appCtx)
@@ -594,7 +525,6 @@ class ChatNotifier(private val app: Context) {
         }
     }
 
-    /** Replaces an approval notification with a short, silent status; tapping it opens the conversation. */
     private fun actionStatus(identity: Pair<String, Int>, post: Post?, text: String, expire: Boolean = false) {
         ensureChannels()
         val builder = Notification.Builder(app, CHANNEL_ATTENTION)
@@ -606,7 +536,6 @@ class ChatNotifier(private val app: Context) {
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setGroup(identity.first)
-        // A cold action has no Post; retain the existing notification's route.
         val tap = post?.let { openIntent(it, identity.first, identity.second) }
             ?: nm.activeNotifications.firstOrNull { it.tag == identity.first && it.id == identity.second }
                 ?.notification?.contentIntent
@@ -615,7 +544,6 @@ class ChatNotifier(private val app: Context) {
         nm.notify(identity.first, identity.second, builder.build())
     }
 
-    /** Per-install secret proving a launch intent came from our own PendingIntent. */
     private fun token(): String = synchronized(tokenLock) {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.getString(PREF_TOKEN, null)?.let { return@synchronized it }
@@ -638,12 +566,10 @@ class ChatNotifier(private val app: Context) {
         private const val SUMMARY_ID = 0
         private const val SUMMARY_RECONCILE_DELAY_MS = 1_200L
 
-        /** An approval notification with buttons; [decision] is set once one was tapped. */
         private class ActionEntry(val post: Post, val postedAt: Long) {
             var decision: String? = null
         }
 
-        /** Per-group summary metadata (latest child wins) and ordered recent child lines. */
         private class SummaryEntry(
             var title: String,
             var channel: String,
@@ -654,10 +580,8 @@ class ChatNotifier(private val app: Context) {
             val lines: LinkedHashMap<Int, String> = LinkedHashMap(),
         )
 
-        /** Approval notifications of this process, by (tag, id). Main thread only. */
         private val actions = HashMap<Pair<String, Int>, ActionEntry>()
 
-        /** Last channel used for each active `(tag, id)` so channel switches cancel-before-post cleanly. */
         private val postedChannels = HashMap<Pair<String, Int>, String>()
 
         const val ACTION_OPEN = "io.github.ccch1mneyyy.dsh_app.OPEN_SESSION"
@@ -668,19 +592,12 @@ class ChatNotifier(private val app: Context) {
         private const val EXTRA_EVENT = "dsh.notify.event"
         private const val PREFS = "dsh_notify"
         private const val PREF_TOKEN = "tap_token"
-        // The UI notifier and dsh-live worker create different ChatNotifier instances.
         private val tokenLock = Any()
 
-        /**
-         * Per group: conversation metadata and recent lines its summary uses (latest child wins).
-         * Process-wide, so a new Flutter engine still updates the summaries of the old one.
-         */
         private val summaries = HashMap<String, SummaryEntry>()
 
-        /** Posted while locked, shown redacted: (tag, id) → the post and its time. */
         private val deferred = HashMap<Pair<String, Int>, Pair<Post, Long>>()
 
-        /** Process-wide USER_PRESENT receiver, registered on the first locked post. */
         @Volatile private var unlockReceiver: BroadcastReceiver? = null
 
         fun tagOf(group: String) = TAG_PREFIX + group

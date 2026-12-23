@@ -8,8 +8,6 @@ import 'support/t24_engine_harness.dart';
 void main() {
   test('scoped content uses JavaScript whitespace for trim and dedent without changing lazy branches', () {
     const engine = MacroEngine();
-    // Literal oracles from the original fixed-ST trimScopedContent method.
-    // Runtime inputs and expected strings contain actual whitespace code units.
     const rows = <(String, String, String)>[
       ('empty', '', ''),
       ('ordinary trim', ' \t X \t\n', 'X'),
@@ -107,8 +105,6 @@ void main() {
       'P[{{#trim}}\u0085K{{/trim}}]|{{getvar::selected}}/{{getvar::untaken}}',
     );
     const boundaryBody = 'T[\u0085T]|I[\u00851]|P[\u0085K]|1/';
-    // First target assertion. Raw097 instead returns T[T]|I[1]|P[\u0085K]|1/
-    // (escaped NEL; source prediction, not a Dart run).
     expect(boundary.text, boundaryBody);
     expect(boundary.role, TavernRole.user);
     expect(boundary.parentId, ordinary.nodeId);

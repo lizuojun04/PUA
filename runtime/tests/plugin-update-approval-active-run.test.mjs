@@ -10,10 +10,6 @@ import { pathToFileURL } from 'node:url';
 const prefix = resolve(process.env.DSH_PREFIX);
 const { PluginManager } = await import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js')));
 
-// The update, approval, version check and profile lock are real. Inventory,
-// registry discovery and the later replacement are explicit peers. Recorded
-// processes exercise real OS liveness; the final case aborts the same lifetime
-// signal as service disposal, without claiming a full Host disposal test.
 async function fixture(t, { hmr, active, pid = process.pid }) {
   const dir = await mkdtemp(join(tmpdir(), 'plugin-update-approval-'));
   const name = 'fixture-approval-bundle';

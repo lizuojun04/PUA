@@ -1,7 +1,3 @@
-/// One phone-owned auxiliary attempt: full-mode text, a completed Agent message,
-/// or an explicitly selected optional screen-image route.
-/// This uses the existing authenticated HTTP connection, never Session RPC,
-/// Host tool execution, mux recovery, a provider fallback, or an automatic retry.
 library;
 
 import 'dart:convert';
@@ -16,16 +12,11 @@ import 'session_api.dart';
 const _path = '/pua/v1/companion/auxiliary';
 const _maxInputBytes = 65536;
 
-/// Maximum UTF-8 bytes of the complete encoded Agent request body.
 const companionAgentRequestMaxBytes = _maxInputBytes;
 const _maxLineBytes = 192 * 1024;
 const _maxStreamBytes = 8 * 1024 * 1024;
 const _maxSafe = 9007199254740991;
 
-/// The system, messages and tools of one Agent request, JSON-encoded once.
-/// [json] feeds the token estimate; callCompanionAgent splices the same text
-/// into the body it measures and sends, so later changes to the caller's maps
-/// never reach the request.
 final class CompanionAgentInput {
   factory CompanionAgentInput({
     required String system,
@@ -40,15 +31,12 @@ final class CompanionAgentInput {
   final String _system, _tools;
   final bool _fixedValid, _valid;
 
-  /// Exactly `jsonEncode({'system': system, 'messages': messages, 'tools': tools})`.
   final String json;
   late final Uint8List _fields = utf8.encode(json.substring(1, json.length - 1));
 
-  /// The same system and tools with other messages; only the messages are encoded.
   CompanionAgentInput withMessages(List<Map<String, Object?>> messages) =>
       CompanionAgentInput._(_system, _tools, _fixedValid, messages);
 
-  /// UTF-8 size of the body callCompanionAgent sends for this input.
   int requestBytes(CompanionAuxiliaryCapability host, {required String requestId, required int maxTokens}) {
     final (head, tail) = _ends(host, requestId, maxTokens);
     return head.length + _fields.length + tail.length;
@@ -85,8 +73,6 @@ String _agentJson(Object? value) {
   }
 }
 
-/// The actual selection and bridge generation read for one full Session.
-/// Unknown physical dispatch/raw usage does not make a callable route unsupported.
 class CompanionAuxiliaryCapability {
   const CompanionAuxiliaryCapability._({
     required DshClient owner,
@@ -108,19 +94,13 @@ class CompanionAuxiliaryCapability {
   final String model;
   final bool supported;
 
-  /// `fetch-invoked` is an observation of the Host calling fetch, not delivery
-  /// to the provider or proof of billing. `unknown` offers no physical count.
   final String? physicalDispatch;
   final String? rawUsage;
   final int? maxPhysicalRequests;
 
-  /// The Host can return complete tool calls for execution by the phone.
-  /// Older Hosts retain their text-only capability and default to false.
   final bool agentSupported;
 }
 
-/// One explicitly selected image route. It belongs to this client and bridge,
-/// not a Session or the companion's ordinary chat model.
 class CompanionScreenCapability {
   const CompanionScreenCapability._({
     required DshClient owner,
@@ -135,8 +115,6 @@ class CompanionScreenCapability {
   final bool supported;
 }
 
-/// A single transient JPEG produced by the qualified native screen sampler.
-/// It is never submitted through session/attachment or written to a transcript.
 class CompanionScreenImage {
   CompanionScreenImage._(Uint8List bytes, this.width, this.height) : _bytes = Uint8List.fromList(bytes);
 
@@ -190,21 +168,14 @@ class CompanionAuxiliaryResult {
   final String terminal;
   final bool complete;
 
-  /// Only false proves preflight without dispatch. Null must keep the phone's
-  /// reservation and conservative request count, even after a valid finish.
   final bool? dispatched;
   final int? hostDispatchAtMs;
   final int? httpStatus;
   final String? errorCode;
 
-  /// The finish usage object, with the original Host dispatch timestamp added.
-  /// Runtime-normalized observations keep their own names; they are not raw.
   final Map<String, Object?> usage;
 }
 
-/// A completed Host model message, separately from its physical receipt.
-/// Failure, truncation or cancellation can retain a receipt without granting
-/// an executable message. Thinking and replay metadata never enter [text].
 class DshCompanionAgentResult extends CompanionAuxiliaryResult {
   DshCompanionAgentResult._(
     CompanionAuxiliaryResult receipt, {
@@ -227,18 +198,11 @@ class DshCompanionAgentResult extends CompanionAuxiliaryResult {
          usage: receipt.usage,
        );
 
-  /// Anthropic-shaped content and stopReason with the actual Host source.
-  /// This becomes non-null only after the matching successful finish settles.
   final Map<String, Object?>? message;
 
-  /// The provider explicitly completed an empty response on this Agent call.
-  /// Its dispatch and usage evidence are reported separately.
   final bool emptyResponseCompleted;
 }
 
-/// An exchange failure, as distinct from a complete but invalid model answer.
-/// A broken pipe, a missing finish, an old bridge generation and a repeated ID
-/// cannot establish [notSent]. No exception message contains prompt text.
 class CompanionAuxiliaryFailure implements Exception {
   const CompanionAuxiliaryFailure({required this.code, required this.terminal, required this.notSent, this.httpStatus});
 
@@ -254,12 +218,9 @@ class CompanionAuxiliaryFailure implements Exception {
 final _auxiliaryCapabilityCache = Expando<Map<String, ({Object scope, CompanionAuxiliaryCapability? capability})>>(
   'companionAuxiliaryCapabilityCache',
 );
-// Bumped by every invalidation, so a read that was already in flight does not
-// put back what the invalidation removed (a capability names its model).
 final _auxiliaryCapabilityEpoch = Expando<int>('companionAuxiliaryCapabilityEpoch');
 
 extension CompanionAuxiliaryApi on DshClient {
-  /// Clears cached auxiliary capability entries for this client (or [sessionId]).
   void invalidateCompanionAuxiliaryCapability([String? sessionId]) {
     _auxiliaryCapabilityEpoch[this] = (_auxiliaryCapabilityEpoch[this] ?? 0) + 1;
     final cache = _auxiliaryCapabilityCache[this];
@@ -271,13 +232,6 @@ extension CompanionAuxiliaryApi on DshClient {
     }
   }
 
-  /// Discovery does not submit a model request. Null denotes a carrier without
-  /// this HTTP route or an older Host's unclaimed 404, not a model fallback.
-  ///
-  /// When [cacheScope] is supplied, positive capabilities and absent-route 404s
-  /// are cached per `(client, sessionId, cacheScope)` until [cacheScope]
-  /// changes, the client is replaced on reconnect, or any discovery/auxiliary
-  /// request fails.
   Future<CompanionAuxiliaryCapability?> readCompanionAuxiliaryCapability(
     String sessionId, {
     Duration timeout = const Duration(seconds: 8),
@@ -314,9 +268,6 @@ extension CompanionAuxiliaryApi on DshClient {
         }
       }
       final discoveryCode = _map(map?['error'])?['code'];
-      // The original companion bridge claims its namespace but returns this
-      // exact code for an unknown subroute. An auxiliary-specific 404 is still
-      // an error from an existing route, not an older Host without the route.
       if (response.statusCode == 404 && (discoveryCode == null || discoveryCode == 'companion/not-found')) {
         remember(null);
         return null;
@@ -372,7 +323,6 @@ extension CompanionAuxiliaryApi on DshClient {
       if (supported) {
         remember(capability);
       } else if (cacheScope != null) {
-        // Leave unsupported responses uncached so Host-side credential fixes surface immediately.
         invalidateCompanionAuxiliaryCapability(sessionId);
       }
       return capability;
@@ -382,8 +332,6 @@ extension CompanionAuxiliaryApi on DshClient {
     }
   }
 
-  /// No model request or image is sent during this discovery. An unsupported
-  /// adapter/model may keep the existing text observation before any handoff.
   Future<CompanionScreenCapability?> readCompanionScreenCapability(
     ModelSelection selection, {
     Duration timeout = const Duration(seconds: 8),
@@ -449,14 +397,6 @@ extension CompanionAuxiliaryApi on DshClient {
     );
   }
 
-  /// Reserve durably before calling. [onDispatchUncertain] runs synchronously
-  /// before the POST can open a socket. [onSent] runs only after a validated
-  /// physical observation, at most once. [onUsage] runs once after handoff,
-  /// including on interruption; a complete finish is passed through unchanged
-  /// apart from `host_dispatch_at_ms`. Partial streams retain known raw events.
-  ///
-  /// This call never refreshes [host], repeats a POST, or follows a redirect.
-  /// A caller must not resend an uncertain attempt with a new capability.
   Future<CompanionAuxiliaryResult> callCompanionAuxiliary(
     CompanionAuxiliaryCapability host, {
     required String requestId,
@@ -522,9 +462,6 @@ extension CompanionAuxiliaryApi on DshClient {
     }
   }
 
-  /// One model round on the full companion Session's captured Host selection.
-  /// Tools are returned to the phone, never executed by this endpoint. Text
-  /// deltas are immediate; a message is released only after its finish receipt.
   Future<DshCompanionAgentResult> callCompanionAgent(
     CompanionAuxiliaryCapability host, {
     required String requestId,
@@ -576,7 +513,6 @@ extension CompanionAuxiliaryApi on DshClient {
       rethrow;
     }
     if (result.errorCode != null) invalidateCompanionAuxiliaryCapability(host.sessionId);
-    // onSent/onUsage can retire the owner while the final receipt settles.
     return DshCompanionAgentResult._(
       result,
       message: abort.isAborted ? null : receipt.message,
@@ -584,8 +520,6 @@ extension CompanionAuxiliaryApi on DshClient {
     );
   }
 
-  /// One image attempt on the captured route. Failure, cancellation or unknown
-  /// dispatch never starts another text request; the same receipt still settles.
   Future<CompanionAuxiliaryResult> callCompanionScreen(
     CompanionScreenCapability host, {
     required String requestId,
@@ -669,8 +603,6 @@ Future<CompanionAuxiliaryResult> _postAuxiliary(
   if (abort.isAborted) {
     throw const CompanionAuxiliaryFailure(code: 'cancelled', terminal: 'cancelled', notSent: true);
   }
-  // The durable phone write must complete before this exact HTTP handoff.
-  // Callback exceptions propagate; they must prevent the POST.
   onDispatchUncertain();
   final receipt = observation ?? _Receipt(instanceId, provider, model, requestId, onSent);
   DshHttpStreamResponse? response;
@@ -689,13 +621,9 @@ Future<CompanionAuxiliaryResult> _postAuxiliary(
         Map<String, Object?>? map;
         try {
           map = _map(jsonDecode(utf8.decode(bytes)));
-        } on FormatException {
-          // Malformed metadata cannot prove dispatch or erase the observed HTTP status.
-        }
+        } on FormatException catch (_) {}
         final error = _map(map?['error']);
         final code = error?['code'];
-        // These refer to an earlier request/generation. Even a malformed
-        // response claiming false may not release that earlier reservation.
         final uncertainId = const {
           'companion/auxiliary-instance-changed',
           'companion/auxiliary-request-used',
@@ -839,10 +767,7 @@ class _Receipt {
           (frame.containsKey('error') && (error == null || error['code'] is! String))) {
         _protocol();
       }
-      // Keep the complete receipt even if the owner cancels in onSent.
       _finishUsage = Map<String, Object?>.unmodifiable({...value, 'host_dispatch_at_ms': atMs});
-      // A final observation may establish dispatch even if no earlier dispatch
-      // callback ran; no entry into a stream is itself treated as a send.
       if (dispatched == true && _dispatchAtMs == null) {
         _dispatchAtMs = atMs as int;
         onSent();
@@ -858,8 +783,6 @@ class _Receipt {
         usage: _finishUsage!,
       );
     }
-    // Future non-terminal observations are ignored without altering the
-    // billing proof; request identity, framing and byte limits still apply.
     return null;
   }
 
@@ -905,7 +828,6 @@ class _AgentReceipt extends _Receipt {
 
   @override
   CompanionAuxiliaryResult? add(Map<String, Object?> frame) {
-    // Validate the same accepted/request/route identity and settle usage first.
     final result = super.add(frame);
     if (frame['type'] == 'text') {
       if (!abort.isAborted) onText(frame['text'] as String);
@@ -914,7 +836,6 @@ class _AgentReceipt extends _Receipt {
       _messageSeen = true;
       _pendingMessage = _agentMessage(frame['message'], provider, model);
       if (_pendingMessage == null) _invalidMessage = true;
-      // Keep reading the actual final usage even when the message is invalid.
     }
     if (result != null &&
         !_messageSeen &&
@@ -1025,7 +946,6 @@ Map<String, Object?>? _agentMessage(Object? value, String provider, String model
   });
 }
 
-// Oversized error bodies provide no metadata; the caller keeps the HTTP status.
 Future<Uint8List?> _boundedBytes(Stream<Uint8List> body, int limit) async {
   final result = BytesBuilder(copy: false);
   await for (final chunk in body) {
@@ -1053,7 +973,6 @@ Stream<String> _lines(Stream<Uint8List> body) async* {
     if (pending.length + chunk.length - start > _maxLineBytes) _protocol();
     pending.add(chunk.sublist(start));
   }
-  // A cut-off final JSON object is not a terminal NDJSON receipt.
   if (pending.isNotEmpty) _protocol();
 }
 

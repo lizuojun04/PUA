@@ -35,7 +35,6 @@ void main() {
     );
     expect(await h.bridge.resolveBook(context.id, 'Shared'), TavernScriptBookRef.standalone(bookId: 'existing'));
 
-    // A cached snapshot reads no book directory/files on message-only refresh.
     final away = await folder.rename('${h.root.path}/lorebooks-away');
     final blocker = File(folder.path);
     await blocker.writeAsString('directory read would fail');
@@ -124,8 +123,6 @@ void main() {
       throwsA(scriptError(TavernScriptErrorCode.notFound)),
     );
 
-    // Deletion preserves existing dangling bindings rather than claiming a
-    // cross-file transaction that the underlying store does not provide.
     await h.engine.bindLorebooks([ref.bookId]);
     await h.bridge.deleteBook(context.id, ref, expectedVersion: renamed.version);
     expect(await physical.exists(), isFalse);

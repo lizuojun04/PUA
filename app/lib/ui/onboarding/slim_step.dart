@@ -1,7 +1,3 @@
-// First run, right after 本机 or 远程主机 (工作): 要精简一点吗? 完整 keeps
-// everything; 精简 goes on to what won't be used, and that is put away
-// (lib/state/slim_mode_state.dart). 设置 › 界面 › 精简模式 changes it after.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -16,8 +12,6 @@ import '../theme/app_icons.dart';
 import 'onboarding_scaffold.dart';
 import 'runtime_choice.dart' show RuntimeOptionCard;
 
-/// 完整 is chosen to begin with, so 继续 changes nothing; on the second page
-/// nothing is ticked until the person ticks it.
 class SlimStepPage extends ConsumerStatefulWidget {
   const SlimStepPage({super.key, required this.onDone});
 

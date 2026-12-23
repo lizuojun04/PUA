@@ -18,8 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
 
-// ---------------------------------------------------------------------------
-// A scripted Host: unary calls through a carrier, events through watch().
 
 class _Carrier extends DshCarrier {
   final Map<String, RpcResult Function(Map<String, Object?> request)> handlers = {};
@@ -87,7 +85,6 @@ Map<String, Object?> _reply(int seq, String text, {int turn = 1}) => _wire(seq, 
   },
 });
 
-/// Two finished turns as DSH 0.2.1 writes them.
 final _log = [
   _wire(0, 'permission/preset'),
   _wire(1, 'sandbox/mode'),
@@ -118,8 +115,6 @@ final _log = [
   }),
 ];
 
-// ---------------------------------------------------------------------------
-// Widget helpers.
 
 UserChatItem _user(int seq, String text) =>
     UserChatItem(seq: seq, time: DateTime(2026, 10, 23, 9), text: text, images: const [], files: const []);
@@ -140,7 +135,6 @@ List<String> _composerTexts(WidgetTester tester) => [
   for (final field in tester.widgetList<TextField>(find.byType(TextField))) field.controller?.text ?? '',
 ];
 
-/// Records what reaches the clipboard and the share sheet.
 ({List<String> copied, List<String> shared}) _platform(WidgetTester tester) {
   final copied = <String>[];
   final shared = <String>[];
@@ -201,8 +195,6 @@ void main() {
         ],
       );
       container.listen(chatProvider('s1'), (_, _) {});
-      // Production watch() begins with a baseline before admitting actions.
-      // Model the same G54 contract in this scripted transport.
       client.events.add(
         SessionSnapshotEvent.fromJson('s1', {
           'header': {'id': 's1'},
@@ -238,7 +230,6 @@ void main() {
       final outcome = await chat().forkBeforePrompt(prompt(17));
       expect(outcome?.sessionId, 'fork');
       expect(carrier.last('session/fork'), {'sessionId': 's1', 'atSeq': 12});
-      // The first prompt keeps only the opening settings.
       await chat().forkBeforePrompt(prompt(8));
       expect(carrier.last('session/fork'), {'sessionId': 's1', 'atSeq': 2});
     });
@@ -258,7 +249,6 @@ void main() {
 
     test('refusals land in the error banner', () async {
       await play(_log.where((e) => (e['seq'] as int) <= 18));
-      // The turn has not ended yet: nothing to branch from.
       expect(chat().branchPointAfter(reply(18)), isNull);
       expect(await chat().branchAfter(reply(18)), isNull);
       expect(state().error, contains('已完成'));
@@ -276,7 +266,6 @@ void main() {
       final platform = _platform(tester);
       final harness = ChatHarness(session: 's1', states: {'s1': _conversation()});
       await _pump(tester, harness);
-      // Not branchable (the fake reports nothing): copy only.
       expect(find.byTooltip('复制'), findsOneWidget);
       expect(find.byTooltip('从这里 Fork'), findsNothing);
 
@@ -286,7 +275,6 @@ void main() {
       chat.emit(_conversation());
       await pumpFrames(tester);
       expect(find.byTooltip('从这里 Fork'), findsOneWidget);
-      // A stored reply id no longer brings 👍 / 👎.
       expect(find.byTooltip('好的回答'), findsNothing);
       expect(find.byTooltip('有问题的回答'), findsNothing);
 
@@ -319,7 +307,6 @@ void main() {
       await pumpFrames(tester, 2);
       expect(platform.copied, [dshUiPlainText(reply)]);
       expect(platform.copied.single, isNot(contains('{')));
-      // The key shows 「已复制」 for a moment.
       await tester.pump(const Duration(seconds: 2));
     });
 
@@ -347,8 +334,6 @@ void main() {
       expect(platform.copied, ['是**超时重试**多发了一次请求。']);
       expect(find.text('已复制'), findsOneWidget);
 
-      // 分享: the share panel at this reply (its 文字 sends what the old
-      // menu item did).
       await menu();
       await tester.tap(find.widgetWithText(SettingsTile, '分享'));
       await pumpFrames(tester);

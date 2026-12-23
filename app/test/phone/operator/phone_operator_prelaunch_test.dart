@@ -146,7 +146,6 @@ void main() {
   });
 
   test('an attested background detail frame retains partial rows and releases the key without another read', () async {
-    // Matches BackgroundCompactCompletenessTest's real detailed renderer rows and coordinates.
     const detail =
         '屏幕 b2 · 后台屏 · Maps · 竖屏 · 键盘收起 · 共 5 项\n中部\n'
         '  [1] 按钮 Item 1 @[0,10,100,20]\n'
@@ -156,7 +155,7 @@ void main() {
         '  [5] 按钮 Item 5 @[0,50,100,60]';
     for (final (status, complete) in [
       ('\n（树扫描完整；已读元素全列出）', true),
-      ('', false), // Old detail has no positive scan/serialization evidence.
+      ('', false),
       ('\n（树扫描未知；已读元素省略数未知）', false),
       ('\n（树扫描未完整；已读元素全列出）\n（控件树扫描未完整结束；未读取的节点数量未知）', false),
       ('\n（树扫描完整；另有 3 项已读元素未列出）\n（本次已读取的元素中另有 3 项未列出；未列出的元素没有可用编号）', false),
@@ -258,7 +257,6 @@ void main() {
     await f.opening.future;
     f.server.addError(StateError('first model stream failed'));
     await f.server.close();
-    // Let the buffered read finish its error path while the native OPEN is held.
     await Future<void>(() {});
     f.release.complete(const PhoneOperatorToolOutput(canvas, openedPackage: 'com.tencent.mm'));
     final result = await running;
@@ -459,7 +457,7 @@ void main() {
           release,
         ),
       (page, exists, true),
-      (page, missing, false), // Both the intended page and the unrelated resumed page can have a Next button.
+      (page, missing, false),
       (page, oldNumber, false),
       (
         page,
@@ -494,7 +492,7 @@ void main() {
         },
         false,
       ),
-      (page, {'changed': true}, false), // The receipt contains no native pre-dispatch baseline.
+      (page, {'changed': true}, false),
       (partial, exists, true),
       (
         partial,

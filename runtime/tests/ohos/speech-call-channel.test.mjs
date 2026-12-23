@@ -30,7 +30,7 @@ test('late speaker route cannot overwrite newer preference or return stale succe
   const f=captureFixture(options),s=f.speech();await s.request('callStart',{pause:'normal'});
   await s.request('open',{id:'old',rate:24000,call:true});
   const old=s.request('callSpeaker',{on:false});await settle();
-  const stop=s.request('stop');await settle(); // playback may stop while the call's app route is pending
+  const stop=s.request('stop');await settle();
   const latest=s.request('callSpeaker',{on:true});await settle();
   route.resolve();assert.equal((await old).error,'speech-output');assert.deepEqual(await latest,{value:true});await stop;
   assert.deepEqual(await s.request('open',{id:'new',rate:24000,call:true}),{value:true});
@@ -70,7 +70,6 @@ test('background voice call starts recording+playback continuous task, survives 
   const taskId=f.bgTasks.started[0].id;
   s.background();await settle();
   assert.equal(f.capturers[0].releases,0);
-  // Call audio playback and utterance capture continue while backgrounded.
   assert.deepEqual(await s.request('open',{id:'bg-reply',rate:24000,call:true,levels:true}),{value:true});
   assert.deepEqual(await s.request('open',{id:'bg-read',rate:24000,call:false}),{value:false});
   const r=f.capturers[0];

@@ -79,11 +79,9 @@ class PetActionsTest {
 
     @Test fun imeUsesWindowOverlapAndRepeatedInsetsDoNotAccumulatePendingMoves() {
         val area = SafeArea(720, 1280, left = 0, top = 48, right = 0, bottom = 48)
-        // Observed API 35: bar [679, 871], keyboard begins at 682; local inset is 189.
         assertEquals(474, AskPlace.lift(679, 679, 189, 16, area, 16))
         assertEquals(474, AskPlace.lift(679, 679, 189, 16, area, 16))
         assertEquals(474, AskPlace.lift(679, 474, 0, 16, area, 16))
-        // Fully covered bars converge after the next measured inset, too.
         val first = AskPlace.lift(800, 800, 192, 16, area, 16)
         assertEquals(474, AskPlace.lift(800, first, 102, 16, area, 16))
     }

@@ -9,10 +9,6 @@ import '../theme/theme.dart';
 import 'onboarding_scaffold.dart';
 import 'usage_notice_row.dart';
 
-/// First screen on a fresh install: mostly empty space, the brand mark easing
-/// in, one sentence and one button. Over the button, the one thing everyone
-/// is told on first run: anonymous usage statistics, with their switch. The
-/// slogan sits quietly at the bottom.
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key, required this.onStart});
 
@@ -30,8 +26,6 @@ class WelcomePage extends StatelessWidget {
         const SizedBox(height: 36),
         FadeSlideIn(
           delay: const Duration(milliseconds: 180),
-          // Letter spacing also trails the last letter: pad the leading side
-          // by the same amount so the word sits on the centre line.
           child: Padding(
             padding: const EdgeInsets.only(left: 3),
             child: Text(
@@ -44,7 +38,6 @@ class WelcomePage extends StatelessWidget {
         const SizedBox(height: 10),
         FadeSlideIn(
           delay: const Duration(milliseconds: 220),
-          // The one metal word on this page (Libraries.dev Metal).
           child: MetalText(
             l10n.shellWelcomeMessage,
             textAlign: TextAlign.center,
@@ -69,8 +62,6 @@ class WelcomePage extends StatelessWidget {
   }
 }
 
-/// The brand mark (the colour glyph) over a soft glow, easing in (fade + a slight
-/// grow) the first time the page shows. Still under reduced motion.
 class _BrandArrival extends StatefulWidget {
   const _BrandArrival();
 
@@ -106,7 +97,6 @@ class _BrandArrivalState extends State<_BrandArrival> with SingleTickerProviderS
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
     return SizedBox(
-      // Layout keeps the mark's size; the glow spills around it unclipped.
       width: _mark * BrandMark.aspect,
       height: _mark,
       child: AnimatedBuilder(
@@ -120,7 +110,6 @@ class _BrandArrivalState extends State<_BrandArrival> with SingleTickerProviderS
           alignment: Alignment.center,
           children: [
             Positioned.fill(
-              // The glow centres on the glyph's visual centre, not its box.
               child: Transform.translate(
                 offset: -BrandMark.opticalShift(_mark),
                 child: OverflowBox(

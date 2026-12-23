@@ -79,8 +79,6 @@ void main() {
     });
 
     test('unknown scoped fallback follows fixed ST rawInner reconstruction', () {
-      // This surprising closing-brace result is derived from ST's scoped
-      // argument entry being outside the opening macro's inner range.
       expect(expand('{{unknown}}x{{user}}{{/unknown}}'), '{{unknown}}xU}}');
       expect(expand('{{unknown}}{{/unknown}}'), '{{unknown}}');
     });
@@ -345,7 +343,6 @@ void main() {
         engine.expand('{{charPrompt}}|{{original}}', c, overrides: {'original': 'OVERRIDE'}),
         '{{original}}|OVERRIDE',
       );
-      // An explicitly requested base-mode call can still supply its own value.
       expect(
         engine.expand('{{original}}|{{original}}', MacroContext(replaceCharacterCard: false, original: 'BASE')),
         'BASE|',
@@ -517,7 +514,6 @@ void main() {
         '{{datetimeformat::$pattern}}',
         MacroContext(now: DateTime.utc(2024, 2, 29, 18, 7, 8, 123), timeZoneOffset: Duration.zero, locale: locale),
       );
-      // Moment 2.30.1 expands aliases before the basic formatting-token pass.
       for (final row in const [('en', 'LT1|6:07:08 PM'), ('zh-cn', 'LT1|18:07:08')]) {
         expect(
           formatted(r'\LTS|LTS', locale: row.$1),
@@ -545,8 +541,6 @@ void main() {
             MacroContext(now: instant, timeZoneOffset: offset, locale: locale, random: () => 0.5),
           );
       const all = 'N|NN|NNN|NNNN|NNNNN|y|yy|yyy|yyyy|yo|YYYY';
-      // Moment 2.30.1 era.js/en.js define the names and widths; zh-cn has no
-      // era override and its ordinal for unit y is the number without a suffix.
       final rows = [
         (
           DateTime.utc(2024, 2, 29),
@@ -589,8 +583,6 @@ void main() {
           reason: '$locale: ordinary tokens use longest boundaries, not repeated single letters',
         );
       }
-      // These are the approved same-Context policy, not Moment observations
-      // with separately cached host-local era anchors and an instance offset.
       expect(
         formatted('N|y|YYYY-MM-DD HH:mm|Z', DateTime.utc(0, 12, 31, 16, 30), offset: const Duration(hours: 8)),
         'AD|1|0001-01-01 00:30|+08:00',

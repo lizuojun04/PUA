@@ -1,6 +1,3 @@
-// Self-ADB (wireless debugging) path to a shell-uid process, the Shizuku-free way; ADB protocol,
-// TLS pairing and mDNS come from libadb-android. This side adds discovery, key storage, the
-// pairing flow and the app_process launch.
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
@@ -17,7 +14,6 @@ import java.security.PrivateKey
 import java.security.cert.Certificate
 import java.util.concurrent.TimeUnit
 
-/** wirelessDebugging / paired / connected for the status Map. */
 data class AdbStatus(
     val wirelessDebugging: Boolean?,
     val paired: Boolean,
@@ -57,7 +53,6 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
         var published = false
         var whenAvailable: (() -> Unit)? = null
     }
-    // The slot is held until the last manager call (including cleanup) has returned.
     private var operation: Operation? = null
 
     fun status(): AdbStatus = AdbStatus(wirelessDebugging(), pairedFlag.exists(), channel?.alive() == true)
@@ -75,13 +70,10 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
     }
 
     private fun wirelessDebugging(): Boolean? = runCatching {
-        // Reported as unknown from API 36 (Android 16) on. AOSP 17 redacts `adb_enabled` to 0 for
-        // third-party apps; `adb_wifi_enabled` is still readable there, so this cutoff is conservative.
         if (Build.VERSION.SDK_INT >= 36) return@runCatching null
         Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
     }.getOrDefault(null)
 
-    /** Begins mDNS discovery of the pairing service so [pair] can target the live port. */
     fun startPairing(): Map<String, Any?> {
         stopMdns()
         val pairTicket = pairDiscovery.begin()
@@ -95,7 +87,6 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
         return mapOf("ok" to true)
     }
 
-    /** Pairs with the 6-digit code. [port] overrides mDNS (for the App's manual fallback dialog). */
     fun pair(code: String, port: Int?): Map<String, Any?> {
         if (!code.matches(Regex("\\d{6}"))) return fail(AppStrings.get(context, R.string.pairing_invalid_code))
         val discovered = pairDiscovery.current()
@@ -114,12 +105,10 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
         }
     }
 
-    /** Short ownership read; never reconnects, probes, or waits for transport work. */
     internal fun isPublished(expected: PrivilegedChannel): Boolean = synchronized(guard) {
         channel === expected && operation == null
     }
 
-    /** Connects to the local adbd. mayStart is a nonblocking lease, checked before publication. */
     fun connect(port: Int? = null, whenAvailable: (() -> Unit)? = null, mayStart: () -> Boolean = { true }): PrivilegedChannel? {
         if (port != null && port !in 1..65535) return null
         val op = synchronized(guard) {
@@ -139,8 +128,6 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
             manager.disconnect()
             if (!wanted(op)) return null
             val connected = if (port != null) {
-                // The connect port on Wireless debugging's main page is different
-                // from its short-lived pairing port. Manual input targets this device.
                 manager.connect("127.0.0.1", port)
             } else if (discovered != null) {
                 val cached = runCatching {
@@ -148,7 +135,6 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
                 }.getOrDefault(false)
                 if (!wanted(op)) return null
                 if (cached) true else {
-                    // Toggling wireless debugging or changing networks rotates the port.
                     connectDiscovery.discard(discovered)
                     manager.disconnect()
                     if (!wanted(op)) return null
@@ -185,8 +171,6 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
     private fun wanted(op: Operation): Boolean = synchronized(guard) { op.valid && op.mayStart() }
 
     private fun finish(op: Operation, preserve: Boolean) {
-        // Clearing the slot and deciding whether cleanup is needed are one handoff. A disconnect
-        // after this handoff claims its own cleanup slot; before it, this worker owns cleanup.
         var available: (() -> Unit)? = null
         val cleanup = synchronized(guard) {
             if (preserve && op.valid) {
@@ -200,8 +184,6 @@ class AdbStarter(private val context: Context, private val onChanged: () -> Unit
             if (managerLazy.isInitialized()) runCatching { manager.disconnect() }
             synchronized(guard) { operation = null; available = op.whenAvailable }
         }
-        // Only a connect rejected by this slot registered a waiter. Its captured keep ticket
-        // decides whether it is still wanted; ordinary failures do not schedule their own retry.
         available?.invoke()
     }
 

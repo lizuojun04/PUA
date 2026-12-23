@@ -1,10 +1,7 @@
-// Test-only native plugin (runtime/tests/native-capabilities-live.mjs): a 0.3 s WAV made on the
-// Host, a caption channel that emits much faster than 10 Hz, and a record of capability events.
 export const name = "pua-fixture-voice";
 
 const V = (globalThis.__dshGoFixtureVoice ??= { events: [], media: 0, keys: [] });
 
-/** 16 kHz mono PCM16 sine, as a WAV file. */
 function wav(ms = 300, hz = 440) {
   const n = Math.round(16000 * ms / 1000);
   const b = Buffer.alloc(44 + n * 2);

@@ -1,4 +1,3 @@
-// Real drawer folder actions and persisted per-Host views. UNRUN fixture.
 import 'dart:convert';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -144,8 +143,6 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    // Android's floating pet is available after Home backgrounds the app.
-    // Use its real action handler; it changes Host without popping the sheet.
     expect(
       await container
           .read(petOverlayActionsProvider)
@@ -188,7 +185,6 @@ void main() {
     final (container, bView) = await _start(tester, sameFolderId: true);
     await _openFolderActions(tester);
     await _switchB(tester, container, bView);
-    // The still-visible old sheet is the real user entry, not a retained callback.
     expect(find.text('删除文件夹').hitTestable(), findsOneWidget);
     await tester.tap(find.text('删除文件夹'));
     await _settle(tester);

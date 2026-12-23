@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'model_client.dart';
 
-/// A complete transport snapshot, not permission to execute a tool. The
-/// engine separately checks the actual request, mode and terminal outcome.
 class ModelToolCall {
   ModelToolCall._({
     required this.index,
@@ -77,9 +75,6 @@ class ModelToolBatch {
   final List<ModelToolCall> calls;
   final String _issues;
 
-  /// False on either resource limit. Otherwise individual call.valid decides
-  /// structural usability; an unassigned bad fragment cannot poison a valid
-  /// independent call with its own explicit index.
   final bool eligibleStructure;
   final bool rollNameObserved;
   final bool resourceOverflow;
@@ -121,8 +116,6 @@ class ModelToolBatch {
   };
 }
 
-/// One accumulator per response. Only arguments concatenate; id/type/name
-/// must agree whenever repeated. Malformed calls remain inspectable.
 class ModelToolAccumulator {
   static const maxCalls = 64;
   static const maxArgumentBytes = 1024 * 1024;
@@ -142,8 +135,6 @@ class ModelToolAccumulator {
     if (_finished != null) {
       throw StateError('A finished tool batch cannot accept more fragments.');
     }
-    // This O(1) fact survives invalid indexes, resource drops and capped
-    // diagnostics. It is a candidate observation, never authorization.
     _rollNameObserved = _rollNameObserved || fragment.name == 'roll';
     final structure = fragment.structure;
     _unsupportedEnvelope = _unsupportedEnvelope || (structure?.unsupportedEnvelope ?? false);
@@ -201,14 +192,10 @@ class ModelToolAccumulator {
       return true;
     }
     final remaining = maxArgumentBytes - _argumentBytes;
-    // UTF-8 never needs fewer bytes than these UTF-16 code units. The cheap
-    // check also avoids allocating an arbitrarily large temporary byte list.
     if (arguments.length > remaining) {
       _overflowArguments();
       return false;
     }
-    // Each isolated surrogate costs three bytes. Joining the previous lead
-    // with this tail makes one four-byte code point in this call's arguments.
     final joinsPair = afterLeadSurrogate && arguments.isNotEmpty && (arguments.codeUnitAt(0) & 0xfc00) == 0xdc00;
     final bytes = utf8.encode(arguments).length - (joinsPair ? 2 : 0);
     if (bytes > remaining) {
@@ -235,8 +222,6 @@ class ModelToolAccumulator {
     _issues.add(issue);
   }
 
-  /// Idempotent. Returned containers and JSON snapshots cannot mutate the
-  /// accumulator. No argument prefix is decoded after a resource overflow.
   ModelToolBatch finish() => _finished ??= _finish();
 
   ModelToolBatch _finish() {
@@ -278,8 +263,6 @@ class ModelToolAccumulator {
         try {
           final decoded = jsonDecode(arguments);
           if (decoded is Map<String, Object?>) {
-            // Also rejects numbers outside Dart's finite JSON representation.
-            // Never let a later toJson() throw while recording a rejected call.
             parameters = jsonDecode(jsonEncode(decoded)) as Map<String, Object?>;
           } else {
             call.issues.add(
@@ -336,8 +319,6 @@ class ModelToolAccumulator {
     final issues = _issues.snapshot();
     final resourceIssue = _resourceIssue;
     if (resourceIssue != null && !issues.any((issue) => issue['code'] == resourceIssue['code'])) {
-      // A custom transport cannot bury the batch-wide refusal under a full
-      // diagnostic bag. Preserve its bounded omission marker as well.
       if (issues.length == _IssueBag._limit) {
         issues[0] = resourceIssue;
       } else {
@@ -405,8 +386,6 @@ class _CallBuffer {
   }
 }
 
-/// Parser codes are fixed, but the public fragment constructor may also be
-/// used by a custom transport. Keep both deduplication and storage bounded.
 class _IssueBag {
   _IssueBag({this.global = false});
   static const _limit = 32;

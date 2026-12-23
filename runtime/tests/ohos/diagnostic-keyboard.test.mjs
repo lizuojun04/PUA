@@ -1,5 +1,3 @@
-// One real DiagnosticsPlugin: fault journal I/O and own-window geometry coexist.
-// Real Linux persistence; only HiAppEvent, Window and Flutter are SDK boundaries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';

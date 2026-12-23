@@ -60,7 +60,6 @@ class MediaPermissionQueueTest {
         val owner = queue.owner
         var retried = 0
         assertTrue(queue.enqueue(owner, { retried++ }, { fail("denied") }))
-        // Config detach only changes the Activity binding, not this queue or its owner.
         assertSame(owner, queue.owner)
         assertFalse(queue.enqueue(owner, { retried++ }, { fail("denied") }))
         queue.resolve(true)

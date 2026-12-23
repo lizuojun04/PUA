@@ -62,7 +62,6 @@ Future<void> checkExpiry(
     } else {
       expect(emitted, ios ? isEmpty : hasLength(1), reason: 'only iOS expires its unsent compose');
     }
-    // Navigation retains its existing queue semantics; this fix only expires the paste.
     expect(platform.controller.scripts.where((s) => s.startsWith('window.__dshAppOpen &&')), hasLength(1));
   } finally {
     await tester.pumpWidget(const SizedBox());

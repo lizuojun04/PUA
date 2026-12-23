@@ -1,9 +1,3 @@
-// The dock above the composer (light + dark): every state of the todo and
-// goal bars, the whole stack over the activity strip and the composer, and
-// the goal sheet and its 清除 confirmation.
-// Regenerate with
-// `flutter test --update-goldens test/chat/dock/dock_golden_test.dart`.
-
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/goal_dock_state.dart';
@@ -25,7 +19,6 @@ import '../support/harness.dart';
 import 'support/dock_harness.dart';
 import 'support/goal_fakes.dart';
 
-/// Chat text behind the glass, so the blur has something to show.
 Widget _behind(BuildContext context) {
   final theme = Theme.of(context);
   return Padding(
@@ -200,7 +193,6 @@ void main() {
           await expectLater(image, matchesGoldenFile('goldens/dock_android_${name}_$suffix.png'));
         }
 
-        // Keep the glass probe for shadow clipping, and compare the actual chat chip.
         final disabled = debugDisableShadows;
         debugDisableShadows = false;
         try {

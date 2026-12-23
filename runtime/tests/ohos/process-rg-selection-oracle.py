@@ -86,8 +86,6 @@ def main():
         ]
         for name, limit, keep in [('glob-before-first', {'maxGlobOperations': 1}, []), ('glob-after-first', {'maxGlobOperations': 2}, ['a.txt'])]:
             cases.append({'name': name, 'cwd': str(files), 'args': argv + ['--', '.'], 'limits': limit, 'comparison': 'private-budget', 'keep': keep})
-        # The global array budget also bounds expanded shell argv. Use a larger
-        # real fixture so Bash reaches rg before this file-selection budget.
         for limit in (8, 9):
             cases.append({'name': f'array-after-{limit}', 'cwd': str(array_files),
                           'args': argv + ['--', '.'], 'limits': {'maxArrayElements': limit},

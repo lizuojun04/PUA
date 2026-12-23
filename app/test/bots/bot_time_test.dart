@@ -1,4 +1,3 @@
-// TZ=America/New_York flutter test test/bots/bot_time_test.dart
 import 'dart:io';
 
 import 'package:dsh_app/ui/bots/bot_format.dart';

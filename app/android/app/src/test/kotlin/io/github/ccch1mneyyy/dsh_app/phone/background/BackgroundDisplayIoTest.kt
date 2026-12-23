@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real production resource I/O gate + SerialWorker; no Android Bundle stubs are executed. */
 class BackgroundDisplayIoTest {
     private fun await(latch: CountDownLatch) = assertTrue(latch.await(5, TimeUnit.SECONDS))
     private fun join(thread: Thread) { thread.join(5_000); assertFalse(thread.isAlive) }
@@ -132,7 +131,7 @@ class BackgroundDisplayIoTest {
             reply.countDown(); await(drained)
             assertFalse(ioInterrupted.get()); assertTrue(callerInterrupted.get()); assertEquals(0, laterDispatch.get())
             assertSame(peer, scope.peer())
-            assertFalse(scope.release { false }) // a real unconfirmed result retains the same peer
+            assertFalse(scope.release { false })
             assertTrue(scope.release { assertSame(peer, it); true })
         } finally { reply.countDown(); pool.shutdownNow(); worker.shutdown() }
     }

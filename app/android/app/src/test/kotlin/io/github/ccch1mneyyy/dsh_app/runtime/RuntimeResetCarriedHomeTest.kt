@@ -56,7 +56,6 @@ class RuntimeResetCarriedHomeTest {
                     val original = File(root, path)
                     val intermediate = File(store, ".l2s.${original.name}0001").toPath()
                     val stored = File(store, "${intermediate.fileName}.0002").toPath()
-                    // The actual two host-absolute symlinks created by a successful PRoot link.
                     Files.move(original.toPath(), stored)
                     Files.createSymbolicLink(intermediate, stored)
                     Files.createSymbolicLink(original.toPath(), intermediate)

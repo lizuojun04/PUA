@@ -1,5 +1,3 @@
-// Run with TZ=America/New_York to exercise real 23/25-hour local days:
-// TZ=America/New_York flutter test test/drawer/drawer_calendar_test.dart
 import 'dart:io';
 
 import 'package:dsh_app/state/drawer_view_state.dart';
@@ -10,8 +8,6 @@ void main() {
   test('the requested New York timezone has real spring and autumn transitions', () {
     final springHours = DateTime(2026, 3, 9).difference(DateTime(2026, 3, 8)).inHours;
     final autumnHours = DateTime(2026, 11, 2).difference(DateTime(2026, 11, 1)).inHours;
-    // These checks fail, rather than skip, if an explicitly requested DST
-    // process does not use its timezone. Ordinary CI can also run this file.
     if (Platform.environment['TZ'] == 'America/New_York') {
       expect(springHours, 23);
       expect(autumnHours, 25);

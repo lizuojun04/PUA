@@ -7,7 +7,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanCondition
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.SelectorResolution
 
-/** Independent historical facts: coexisting features and verified close-control text, never actions. */
 internal object PhoneSkillPageKnowledge {
     const val MAX_BYTES = 32 * 1024
     private val fields = listOf("text", "desc", "view_id", "role")
@@ -18,8 +17,6 @@ internal object PhoneSkillPageKnowledge {
     data class Knowledge(val apps: Map<String, List<Group>> = emptyMap(),
         val closedControls: Map<String, List<String>> = emptyMap())
 
-    /** Null lacks a witness for the required positive leaves. An empty list certifies all candidates.
-     * Mixed captures keep one ownership bit per candidate in observation order, without labels or ids. */
     fun candidateOwners(frame: RuntimeFrame?, required: PlanCondition?, alternatives: List<PlanCondition>): List<Boolean>? {
         if (required !is PlanCondition.AllOf &&
             !(required is PlanCondition.Exists && alternatives.any { it is PlanCondition.Exists })) return null
@@ -35,7 +32,6 @@ internal object PhoneSkillPageKnowledge {
             }
             return owner == pkg
         }
-        // Flat background rows carry their selected window's owner in the same-capture native read.
         if (read != null && read.elements.size == screen.elements.size &&
             screen.elements.first().packageName == null && screen.elements.all(::witnessed)) return emptyList()
         fun belongs(condition: PlanCondition): Boolean = when (condition) {
@@ -48,7 +44,7 @@ internal object PhoneSkillPageKnowledge {
                 }
                 SelectorResolution.NotFound -> false
             }
-            else -> true // project() only keeps positive exists leaves outside any.
+            else -> true
         }
         if (!belongs(required)) return null
         val owners = alternatives.map(::belongs)
@@ -61,8 +57,6 @@ internal object PhoneSkillPageKnowledge {
         else -> 0
     }
 
-    /** Only call for one admitted, finally sanitized step's native satisfied expectation.
-     * Dropping input references, scope and index weakens existence; ancestor attributes stay out. */
     fun project(screen: String, expect: Any?, maxPositiveLeaves: Int = Int.MAX_VALUE): Group? {
         if (maxPositiveLeaves < 2) return null
         val root = expect as? Map<*, *> ?: return null
@@ -79,7 +73,6 @@ internal object PhoneSkillPageKnowledge {
                     val flat = fields.mapNotNull { field -> (selector[field] as? String)?.let { field to it } }.toMap()
                     if (flat.isNotEmpty()) selectors += flat
                 }
-                // In particular, never visit any's unobserved alternatives.
                 else -> Unit
             }
         }
@@ -100,7 +93,6 @@ internal object PhoneSkillPageKnowledge {
         "apps" to apps.toSortedMap().mapValues { (_, groups) -> normalized(groups).map(Group::toMap) },
         "closedControls" to closedControls.toSortedMap().mapValues { (_, labels) -> normalizedControls(labels) })
 
-    /** Strict private file boundary. Unknown versions or fields are preserved by the caller. */
     fun decode(value: Any?): Knowledge {
         val root = value as? Map<*, *> ?: error("Expected page knowledge")
         when (root["version"]) {

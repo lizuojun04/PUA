@@ -1,6 +1,5 @@
 part of 'state_engine.dart';
 
-/// Stable across definition edits: an existing slot/entity binding stays bound.
 String secretBindingKey(
   String slotId,
   String entityId, {
@@ -15,7 +14,6 @@ String secretBindingKey(
       })
     : _fingerprint([slotId, entityId]);
 
-/// Fixed declarations only. Model output cannot choose paths or release policy.
 class SecretDefinition {
   SecretDefinition.parse(
     Object? rawRegistry, {
@@ -164,7 +162,6 @@ class SecretDefinition {
       }
     }
     _secretSlotUnknown(raw, const {'v', 'slots'}, '', _issues);
-    // A malformed member disables the whole declaration, never a silent subset.
     _executable = valid;
     if (!valid) _slots.clear();
   }
@@ -265,8 +262,6 @@ class SecretDefinition {
     );
   }
 
-  /// Current-state policy only. The host must authenticate the binding ledger,
-  /// same-chat bind run, definition, recipient and value hash before using this.
   SecretRelease? releaseFor({
     required String slotId,
     required String entityId,

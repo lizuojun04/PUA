@@ -1,8 +1,3 @@
-// Goldens (light + dark) of the header's schedule clock: the pill with its
-// end-cap key at three text sizes, a single task's sheet and the list of
-// several. Regenerate with
-// `flutter test --update-goldens test/chat/header_schedule_golden_test.dart`.
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/header_schedule_state.dart';
@@ -20,10 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
 
-/// A Saturday afternoon on this machine's clock.
 final _now = DateTime(2026, 10, 24, 15, 30);
 
-/// This machine's zone: rules in it read the same on the local clock.
 late String _zone;
 
 ScheduleTask _daily() => ScheduleTask(
@@ -67,7 +60,6 @@ ScheduleTask _overdue() => ScheduleTask(
 
 Widget _header({double scale = 1, bool top = true}) => Builder(
   builder: (context) => MediaQuery(
-    // Only the first header sits under the status bar.
     data: MediaQuery.of(context).removePadding(removeTop: !top).copyWith(textScaler: TextScaler.linear(scale)),
     child: ChatHeader(
       title: '每天的构建检查',
@@ -88,7 +80,6 @@ Future<void> _pump(WidgetTester tester, Widget body, List<ScheduleTask> tasks, B
       brightness: brightness,
       overrides: [
         activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
-        // The model list follows the host, which reads the on-device engine: no native runtime in tests.
         localConnectionProvider.overrideWith(NoLocalEngine.new),
         localRuntimeProvider.overrideWith(StaticRuntime.new),
         sessionsProvider.overrideWith(FakeSessions.new),

@@ -80,13 +80,11 @@ test('gallery, emptyState, ring and trend: builders, schema, stand-ins for older
   const own = checkView(album).issues.filter((i) => !/\.(accent|palette|style)\b/.test(i.path) && i.path !== 'view.accent')
   assert.deepEqual(own, [])
 
-  // An older v2 app: a grid of the pictures, a notice with its button kept.
   const older = kit.adaptView(album, { components: kit.COMPONENTS.filter((c) => c !== 'gallery' && c !== 'emptyState') })
   assert.equal(older.v, 2)
   assert.deepEqual([...kit.walkView(older)].map((n) => n.type), ['stack', 'progress', 'metric', 'grid', 'image', 'image', 'stack', 'callout', 'actions'])
   assert.equal(older.children[2].columns, 3)
   assert.deepEqual(older.children[3].children[1].items, [{ label: '导入', action: 'import' }])
-  // A v1 app: no grid either, so a stack of them; the view drops to v1 and checks clean.
   const v1 = kit.adaptView(album, undefined)
   assert.equal(v1.v, 1)
   assert.deepEqual([...kit.walkView(v1)].map((n) => n.type), ['stack', 'progress', 'metric', 'stack', 'image', 'image', 'stack', 'callout', 'actions'])

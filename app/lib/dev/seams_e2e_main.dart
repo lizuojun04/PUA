@@ -1,14 +1,4 @@
-// Development entry point (plugin seats end to end): the real app, with its
-// on-device engine swapped for a DSH reached through `adb reverse` — a staged
-// runtime (route guard + pua-bridge) running on the build machine. Not part
-// of any release.
-//
-//   tooling/build-apk.sh --debug -f x64 -t lib/dev/seams_e2e_main.dart
-//
-// The engine's address and launch token come from `files/seams_e2e.json`
-// (`adb shell run-as … sh -c 'cat > files/seams_e2e.json'`):
 //   {"url": "http://127.0.0.1:38095", "token": "…"}
-// Without it the app runs as usual.
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,7 +11,6 @@ import '../app.dart';
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
 
-/// The engine on the build machine, always running.
 class _HostEngine extends LocalRuntimeController {
   _HostEngine(this.status);
 

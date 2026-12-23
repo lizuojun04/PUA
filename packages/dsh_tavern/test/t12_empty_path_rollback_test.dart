@@ -4,12 +4,7 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Every empty selection below is created through public facade operations.
-// SQLite is read only to compare surviving raw rows and remembered edges;
-// this file neither writes selection columns nor calls a new store helper.
 void main() {
-  // Keep this exact name unique: the owner can reverse only the product
-  // patch and run this facade case as the old-implementation negative control.
   test('empty failed send restores an explicit empty selection with retained roots', () async {
     final h = await _open();
     final retained = await _emptySelection(h);
@@ -65,12 +60,8 @@ void main() {
     active.call.fail(TavernFailure.network, 'inactive continuation without any new output');
     final failed = await _failed(active.events);
     expect(failed.kind, TavernFailure.network);
-    // A failed continuation returns its original target, even with no new
-    // output. Its non-null partial is not evidence of a newly committed path.
     expect(failed.partial!.nodeId, retained.target);
     expect(failed.partial!.text, 'A1');
-    // Restoring the continuation writes the old body once. Body revisions
-    // remain monotonic even when the restored bytes equal the original.
     final targetRow = (retained.payload['nodes']! as List<Map<String, Object?>>).singleWhere(
       (node) => node['id'] == retained.target,
     );
@@ -91,8 +82,6 @@ void main() {
     final retained = await _emptySelection(h, descendants: true);
     await h.engine.setPreset(_overflowPreset(), chatId: h.chatId);
     final generated = h.model.generated;
-    // No prepared provider call: preparation must fail before generate, after
-    // recording the inactive prefix's remembered selection for rollback.
     final events = T24Events(h.engine.regenerate(h.chatId, retained.target));
     final failed = await _failed(events);
     expect(failed.kind, TavernFailure.contextTooLong);
@@ -243,8 +232,6 @@ Future<_Retained> _emptySelection(T24Harness h, {bool descendants = false}) asyn
 }
 
 Future<void> _expectEmpty(T24Harness h, _Retained retained) async {
-  // On the unpatched product, the core regression fails here because deleting
-  // this attempt's temporary root activates the retained root as a fallback.
   expect(await h.engine.path(h.chatId), isEmpty);
   final tree = await h.engine.tree(h.chatId);
   expect(tree.map((node) => node.nodeId), retained.path);

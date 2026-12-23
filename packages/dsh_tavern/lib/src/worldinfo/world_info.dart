@@ -1,9 +1,3 @@
-// Port of SillyTavern 1.19.0 public/scripts/world-info.js (AGPL-3.0),
-// commit 7e8663cd9c184a550b37238218bdd32c6efc68e9: WorldInfoBuffer,
-// getSortedEntries, checkWorldInfo, inclusion groups and convertCharacterBook.
-// Selection order stays here; protected regex work uses a caller-owned
-// executor. IO, UI and persistence remain outside the evaluator.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -22,13 +16,8 @@ enum WorldInfoSource { global, character, chat, persona, memory }
 
 enum WorldInfoStrategy { evenly, characterFirst, globalFirst }
 
-/// Local book identity and the loader-normalized entry uid. Display titles and
-/// ST source names are not interchangeable with this reference.
 typedef WorldInfoEntryRef = (String bookId, String uid);
 
-// Engine cache comparison without exposing either private raw map. Remapped
-// pack books are freshly allocated each turn even when their captured source
-// is identical; public inspection getters must still return detached JSON.
 bool sameWorldInfoBook(WorldInfoBook left, WorldInfoBook right) =>
     identical(left, right) ||
     (left.id == right.id &&
@@ -62,10 +51,8 @@ bool _sameBookJson(Object? left, Object? right) {
   return left == right;
 }
 
-/// Per-evaluation external requests and their result rows are bounded together.
 const worldInfoExternalActivationLimit = 64;
 
-/// The indices are ST's persisted position values, including AN before depth.
 enum WorldInfoPosition {
   before,
   after,
@@ -81,8 +68,6 @@ enum WorldInfoRole { system, user, assistant }
 
 enum WorldInfoScanPhase { initial, recursion, minActivations }
 
-/// Keeps the complete original book, including fields this wave does not use.
-/// A character book is the card's `data.character_book`, not the whole card.
 class WorldInfoBook {
   WorldInfoBook._(this.id, this.source, this._raw, this.stWorldName, {bool shared = false}) : _shared = shared {
     final original = _raw['entries'];
@@ -154,7 +139,6 @@ class WorldInfoBook {
     String? stWorldName,
   }) => WorldInfoBook._(id, source, jsonDecode(jsonEncode(json)) as Map<String, Object?>, stWorldName ?? id);
 
-  /// A reusable execution view. Public inspection still receives detached JSON.
   factory WorldInfoBook.cached({
     required String id,
     required WorldInfoSource source,
@@ -164,7 +148,6 @@ class WorldInfoBook {
 
   final String id;
 
-  /// ST's world filename/name, not the display title. Local IDs may differ.
   final String stWorldName;
   final WorldInfoSource source;
   final Map<String, Object?> _raw;
@@ -179,13 +162,11 @@ class WorldInfoEntry {
   final WorldInfoBook book;
   final String uid;
 
-  /// The original object location, before V3 uid deduplication and sorting.
   final String sourcePointer;
   final Map<String, Object?> _raw;
   Map<String, Object?> get raw => book._shared ? _copyTimedValue(_raw)! as Map<String, Object?> : _raw;
   final Map<String, Object?> _fields;
 
-  /// Actual loader declarations: absence and explicit null remain distinct.
   Map<String, Object?> get timerDeclarations =>
       _copyTimedValue({
             for (final key in const ['sticky', 'cooldown'])
@@ -193,7 +174,6 @@ class WorldInfoEntry {
           })!
           as Map<String, Object?>;
 
-  /// Delay is a current-scan threshold, not part of the timer policy.
   Map<String, Object?> get delayDeclaration =>
       _copyTimedValue({if (_fields.containsKey('delay')) 'delay': _fields['delay']})! as Map<String, Object?>;
 
@@ -231,7 +211,6 @@ class WorldInfoEntry {
   bool? get useGroupScoring => _boolean(_fields['useGroupScoring']);
   List<String> get triggers => _strings(_fields['triggers']);
 
-  /// Exact ST loader hash, including field order and the original ST decorator parser.
   int get stHash => book._shared ? (_entryHashes[this] ??= _entryHash(this)) : _entryHash(this);
   String get stKey =>
       '${_fields.containsKey('world') ? _jsString(_fields['world']) : book.stWorldName}.'
@@ -242,7 +221,6 @@ final _entryHashes = Expando<int>('world info entry hashes');
 final _entryKeys = Expando<List<String>>('world info entry keys');
 final _entrySecondaryKeys = Expando<List<String>>('world info entry secondary keys');
 
-/// Engine-only runtime view. The stored book and all loader fields stay intact.
 WorldInfoBook remapWorldInfoBook(
   WorldInfoBook book, {
   required String id,
@@ -250,10 +228,6 @@ WorldInfoBook remapWorldInfoBook(
   required Map<String, String> entryUidsByPointer,
 }) => WorldInfoBook._remapped(book, id, stWorldName, entryUidsByPointer);
 
-/// Exports one selected effective pack entry through the existing loader.
-/// Same-form exports change only the execution id. Cross-form exports retain
-/// unknown fields where they stay inert; callers retain the complete original
-/// entry in export provenance. Runtime identities and saved ledgers do not move.
 Map<String, Object?> exportGameplayWorldInfoEntry(
   WorldInfoEntry entry, {
   required String id,
@@ -282,9 +256,6 @@ Map<String, Object?> exportGameplayWorldInfoEntry(
     }
     result['id'] = id;
     result['enabled'] = !entry.disabled;
-    // Native position values belong in the existing V3 extension, not in the
-    // before_char/after_char top-level slot. A missing/nonrepresentable native
-    // position is rejected by the real-loader comparison below.
     result.remove('position');
     final extensions = _object(_copyTimedValue(result['extensions']));
     for (final pair in _gameplayCharacterExtensionFields.entries) {
@@ -293,13 +264,9 @@ Map<String, Object?> exportGameplayWorldInfoEntry(
         extensions[pair.value] = _copyTimedValue(fields[pair.key]);
       }
     }
-    // ST's missing/null useProbability is false; V3's nullish default is true.
-    // Preserve that actual gate explicitly instead of enabling a new RNG path.
     extensions['useProbability'] = entry.useProbability;
     result['extensions'] = extensions;
   } else {
-    // A raw V3 row may contain ignored ST-shaped keys. Do not activate those
-    // shadows after changing form (notably characterFilter and disable).
     for (final field in {
       'uid',
       'world',
@@ -338,8 +305,6 @@ Map<String, Object?> exportGameplayWorldInfoEntry(
   return result;
 }
 
-/// Names accepted by the existing _convertCharacterEntry loader. Values still
-/// pass through that loader; this table neither parses nor normalizes them.
 const _gameplayCharacterExtensionFields = <String, String>{
   'position': 'position',
   'excludeRecursion': 'exclude_recursion',
@@ -374,9 +339,6 @@ const _gameplayCharacterExtensionFields = <String, String>{
   'ignoreBudget': 'ignore_budget',
 };
 
-/// Every per-entry value used by selection, scoring, output, decorators and
-/// timer gates. Hash/display order and book/source identity are intentionally
-/// excluded: export creates new identities and does not migrate runtime state.
 Map<String, Object?> _gameplayWorldInfoExecution(WorldInfoEntry entry) {
   final fields = entry._fields;
   final filter = fields['characterFilter'];
@@ -389,7 +351,6 @@ Map<String, Object?> _gameplayWorldInfoExecution(WorldInfoEntry entry) {
     'disabled': entry.disabled,
     'selective': entry.selective,
     'selectiveLogic': entry.selectiveLogic,
-    // Activation defaults nullish logic; inclusion-group scoring does not.
     'secondaryScoringHasLogic':
         entry.keys.isNotEmpty && entry.secondaryKeys.isNotEmpty && fields['selectiveLogic'] != null,
     'order': entry.order,
@@ -429,15 +390,12 @@ Map<String, Object?> _gameplayWorldInfoExecution(WorldInfoEntry entry) {
             'tags': _strings(filter['tags']),
           }
         : null,
-    // Timers use JavaScript truthiness/Number on these original JSON values,
-    // including strings, arrays and objects. Do not rebuild integer defaults.
     for (final field in const ['sticky', 'cooldown', 'delay']) field: fields[field],
   };
 }
 
 String _worldInfoPointerToken(String value) => value.replaceAll('~', '~0').replaceAll('/', '~1');
 
-/// Typed consumption identity; content version is provenance, never the key.
 final class WorldInfoPackSource {
   const WorldInfoPackSource({
     required this.source,
@@ -452,9 +410,6 @@ final class WorldInfoPackSource {
 
 typedef _PackWorldInfoEntryKey = (state_core.StateExecutionSource, String, String);
 
-/// Static input for import diagnostics. A dynamic pattern must be deferred
-/// until normal runtime expansion. Conditional header inputs are conservatively
-/// listed, including fallback lines, without deciding their runtime eligibility.
 class WorldInfoRegexInput {
   const WorldInfoRegexInput({
     required this.bookId,
@@ -482,7 +437,6 @@ class WorldInfoRegexInput {
   final bool conditional;
   final bool isFallback;
 
-  /// One-based line in content; [path] still points to the actual JSON string.
   final int? line;
   final String? decorator;
   final int? keyIndex;
@@ -504,9 +458,6 @@ class WorldInfoRegexInput {
   };
 }
 
-/// Extracts stored user regex inputs, including entries shadowed by duplicate
-/// V3 ids. It never expands, compiles, matches, changes a book or disables an
-/// entire entry. The caller can compile static inputs through its executor.
 List<WorldInfoRegexInput> worldInfoRegexInputs(WorldInfoBook book) {
   final result = <WorldInfoRegexInput>[];
   for (final original in _regexInspectionEntries(book)) {
@@ -521,10 +472,6 @@ List<WorldInfoRegexInput> worldInfoRegexInputs(WorldInfoBook book) {
       String? decorator,
       int? keyIndex,
     }) {
-      // Native activation trims after macro expansion; inspect that same
-      // possible regex even if its stored key has surrounding whitespace.
-      // V3 inputs retain their pattern text. The runtime scorer still reads
-      // untrimmed raw keys independently, exactly as before this inspection.
       if (!entry.useRegex) pattern = trimJsWhitespace(pattern);
       final dynamicPattern = pattern.contains('{{') || _worldInfoMacroAlias.hasMatch(pattern);
       if (!entry.useRegex && !dynamicPattern && !isNativeRegexLiteral(pattern)) return;
@@ -579,9 +526,6 @@ List<WorldInfoRegexInput> worldInfoRegexInputs(WorldInfoBook book) {
 
 final _worldInfoMacroAlias = RegExp(r'<(?:USER|BOT|CHAR|GROUP|CHARIFNOTGROUP)>', caseSensitive: false);
 
-/// Original stored rows with their source paths and the loader's exact UID
-/// normalization, including rows shadowed by duplicate V3 IDs. This inspection
-/// does not change [book] or evaluate its entries.
 Iterable<({WorldInfoEntry entry, String path})> worldInfoStoredEntries(WorldInfoBook book) =>
     _regexInspectionEntries(book);
 
@@ -677,9 +621,6 @@ class WorldInfoMessage {
   final String speaker;
 }
 
-/// All dependencies are explicit. Callers supply only prompt-eligible messages
-/// (for example, remove hidden nodes) in oldest-to-newest order. Random values
-/// must be in [0, 1); tokenCount must be a deterministic non-negative counter.
 class WorldInfoInput {
   const WorldInfoInput({
     required this.books,
@@ -718,8 +659,6 @@ class WorldInfoInput {
   final List<WorldInfoMessage> messages;
   final int? _messageCount;
 
-  /// Complete prompt-eligible history length when [messages] is a scan suffix.
-  /// Hidden and ST-system messages are excluded from both counts.
   int get messageCount => _messageCount ?? messages.length;
   final int maxContext;
   final int Function(String) tokenCount;
@@ -727,13 +666,8 @@ class WorldInfoInput {
   final String Function(String) expand;
   final WorldInfoSettings settings;
 
-  /// Requests activation of already-loaded entries. The evaluator snapshots
-  /// at most [worldInfoExternalActivationLimit] references before its first
-  /// await. Gates, groups, probability and budget still apply. A duplicate uid
-  /// in one effective book is ambiguous and receives no external privilege.
   final Set<WorldInfoEntryRef> externalActivations;
 
-  /// Engine-only sidecars for the same remapped entries used by every WI consumer.
   final Map<WorldInfoEntryRef, WorldInfoPackSource> packSources;
   final state_core.StatePackWorldInfoSnapshot? packWorldInfo;
   final List<String> scanInjections;
@@ -745,47 +679,30 @@ class WorldInfoInput {
   final String creatorNotes;
   final String trigger;
 
-  /// ST's character filename identifier, without its image extension.
   final String characterName;
 
-  /// Null means ST has no tag-map entry; an empty list means a known empty one.
   final List<String>? characterTags;
 
-  /// The selected branch's chat_metadata.timedWorldInfo, before this evaluation.
   final Map<String, Object?> timedWorldInfo;
 
-  /// ST preview semantics: ignore sticky/cooldown, still check delay, do not add timers.
   final bool dryRun;
 
-  /// Proven prior V3 admissions for this selected branch, keyed by ST entry hash.
   final Map<String, Object?> decoratorState;
 
-  /// Null means unavailable: count-dependent decorators are ignored, including fallbacks.
   final int? assistantMessageCount;
   final int? greetingIndex;
 
-  /// V3 asset name, never inferred from an avatar filesystem path.
   final String? userIconName;
 
-  /// Null means the caller cannot determine full-prompt capacity. False also
-  /// allows an assembler to honor ignore_on_max_context by trimming first.
   final bool? contextAtCapacity;
 
-  /// ST applies world-info prompt regex after admission and recursion, in
-  /// descending insertion order. Only an at-depth entry receives a depth.
   final String Function(WorldInfoEntry entry, String content, int? depth)? postProcessContent;
 
-  /// Actual enabled card slots in the current preset. Null leaves section
-  /// availability to the supplied nonempty character fields for standalone use.
   final Set<String>? availablePromptSections;
 
-  /// Called before/after protected work and before owner-side callbacks. The
-  /// caller's cancellation exception propagates instead of skipping an entry.
   final void Function()? checkCancelled;
 }
 
-/// A required keyword could not be decided safely. This is not a negative
-/// match, and cannot activate an entry through NOT or exclusion conditions.
 class WorldInfoRegexDiagnostic {
   const WorldInfoRegexDiagnostic({
     required this.bookId,
@@ -818,10 +735,6 @@ class WorldInfoRegexDiagnostic {
   };
 }
 
-/// The last actual decision for one bounded external request. This is not a
-/// replay of the scan and does not assert that a provider received the content.
-/// An ambiguous reference reports its resolution failure independently of any
-/// ordinary keyword/sticky admission with the same identity.
 class WorldInfoExternalActivation {
   const WorldInfoExternalActivation({
     required this.bookId,
@@ -839,11 +752,8 @@ class WorldInfoExternalActivation {
   final String uid;
   final bool resolved;
 
-  /// Admitted by the WI scan before the optional final filter.
   final bool admitted;
 
-  /// Still present after [WorldInfoResult.withoutEntries]. This alone does not
-  /// prove consumption of an outlet or inclusion by the prompt assembler.
   final bool retained;
   final String? reason;
   final String? code;
@@ -865,7 +775,6 @@ class WorldInfoExternalActivation {
   };
 }
 
-/// One admitted entry, including both original and macro-expanded content.
 class WorldInfoHit {
   const WorldInfoHit({
     required this.entry,
@@ -886,7 +795,7 @@ class WorldInfoHit {
   });
   final WorldInfoEntry entry;
   final String content;
-  final String reason; // constant, keywords, sticky, external or a force decorator.
+  final String reason;
   final String? primaryKey;
   final List<String> secondaryMatches;
   final WorldInfoScanPhase phase;
@@ -899,7 +808,6 @@ class WorldInfoHit {
   final String? disabledUiPrompt;
   final bool ignoreOnMaxContext;
 
-  /// Explicit V3 assistant role at raw depth zero, before depth clamping.
   final bool assistantPrefill;
   int? get position => positionOverride ?? entry.position;
   int get depth => depthOverride ?? entry.depth;
@@ -1006,12 +914,9 @@ class WorldInfoResult {
   final List<Map<String, Object?>> packIssues;
   final List<WorldInfoExternalActivation> externalActivations;
 
-  /// References beyond the bounded input prefix, not evaluated externally.
   final int externalActivationsOmitted;
   final WorldInfoResult Function(List<WorldInfoHit>) _finalize;
 
-  /// Finalize state after the prompt assembler drops optional V3 entries.
-  /// This never rescans, expands a macro, consumes entropy, or admits a new hit.
   WorldInfoResult withoutEntries(Set<(String, String)> identities) => identities.isEmpty
       ? this
       : _finalize(activated.where((hit) => !identities.contains(hit.entry.identity)).toList());
@@ -1022,18 +927,14 @@ class WorldInfoResult {
 }
 
 class WorldInfoEngine {
-  /// Borrows the executor; its owner controls the persistent worker lifetime.
   const WorldInfoEngine({required RegexExecutor worker}) : _worker = worker;
   final RegexExecutor _worker;
 
   Future<WorldInfoResult> evaluate(WorldInfoInput input) async {
     input.checkCancelled?.call();
-    // Capture the bounded request set before awaited work can publish a
-    // different director result or mutate the caller's collection.
     final external = _ExternalActivations(input.externalActivations);
     final packSources = Map<WorldInfoEntryRef, WorldInfoPackSource>.of(input.packSources);
     final settings = input.settings;
-    // JS Math.round rounds ties toward +infinity, unlike Dart for negatives.
     var budget = (settings.budgetPercent * input.maxContext / 100 + 0.5).floor();
     if (budget == 0) budget = 1;
     if (settings.budgetCap > 0 && budget > settings.budgetCap) budget = settings.budgetCap;
@@ -1149,8 +1050,6 @@ class WorldInfoEngine {
             }
           }
           if ((reason?.kind == 'sticky' || reason?.kind == 'external') && entry.useRegex) {
-            // Sticky and external activation are extensions, not V3 IN ANY
-            // CASE decorators. They bypass a match, not primary regex validity.
             final keys = entry.keys.map(buffer.expand).toList();
             for (var index = 0; index < keys.length; index++) {
               await buffer.validate(keys[index], entry, phase, _keywordPath(entry, false, index));
@@ -1162,8 +1061,6 @@ class WorldInfoEngine {
             reasons[item] = reason;
           }
         } on _IndeterminateWorldInfoEntry {
-          // Keep preceding decisions and effects. Never convert this failure
-          // into false inside a NOT/exclusion expression.
           continue;
         }
       }
@@ -1187,7 +1084,6 @@ class WorldInfoEngine {
         if (overflowed && !entry.ignoreBudget) {
           external.reject(entry.identity, 'world-budget', 'budget', phase, rounds);
           if (ignoresBudget > 0) continue;
-          // The remaining ordinary candidates are skipped by this same break.
           external.rejectRemaining(candidates, item, phase, rounds);
           break;
         }
@@ -1228,9 +1124,6 @@ class WorldInfoEngine {
         external.admit(entry.identity, reason.kind, phase, rounds);
       }
 
-      // ST removes only probability failures from this "successful" list.
-      // Budget-skipped candidates can enter the buffer when delayed recursion
-      // forces another pass; the original book remains untouched.
       final recursiveEntries = candidates
           .where((item) => !failedProbability.contains(item) && !item.entry.preventRecursion)
           .toList();
@@ -1273,9 +1166,6 @@ class WorldInfoEngine {
         buffer.checkCancelled();
       }
     }
-    // Keep the post-expiry, pre-admission state. Optional V3 entries can later
-    // be removed by the full-prompt budget without repeating this scan or any
-    // macro/regex/random side effect, or accidentally retaining their timers.
     WorldInfoResult finalize(List<WorldInfoHit> hits) {
       final packCandidate = pack.fork();
       final effects = timed.fork(packCandidate)..finish(hits);
@@ -1321,8 +1211,6 @@ class _MatchReason {
   final List<String> secondary;
 }
 
-/// A bounded snapshot and one final decision per requested identity. No
-/// expanded content, regex result, entropy or per-round history is retained.
 class _ExternalActivations {
   _ExternalActivations(Set<WorldInfoEntryRef> requests)
     : _decisions = {
@@ -1418,8 +1306,6 @@ final _worldInfoGroupSeparator = RegExp(r',\s*');
 const _worldInfoPlainPatternLimit = 1000;
 final _worldInfoPlainPatterns = <String, RegExp>{};
 
-// The needle is already case-normalized by _plainMatches. Escaping keeps this
-// cache separate from user regex programs, which remain in the regex worker.
 RegExp _worldInfoPlainPattern(String needle) {
   final cached = _worldInfoPlainPatterns.remove(needle);
   if (cached != null) {
@@ -1444,8 +1330,6 @@ class _ScanText {
 
   String get lower => raw.isEmpty ? '' : (_lower ??= lowercaseWorldInfoPlain(raw));
 
-  /// Exact necessary condition: if `false`, [needle] cannot occur anywhere as a
-  /// contiguous UTF-16 substring of the target text (zero false negatives).
   bool mayContain(String needle, {required bool caseSensitive}) {
     final nLen = needle.length;
     if (nLen < 2) return true;
@@ -1517,8 +1401,6 @@ class _ScanBuffer {
 
   void checkCancelled() => input.checkCancelled?.call();
 
-  /// Releases the previous round's joined scan buffers so multi-round
-  /// `minActivations` skewing retains only one round's text in memory.
   void clearScanCache() => _scanCache.clear();
 
   String expand(String text) {
@@ -1700,7 +1582,6 @@ class _ScanBuffer {
 
   Future<int> score(WorldInfoEntry entry, WorldInfoScanPhase phase, {int? scanDepth}) async {
     final text = getText(entry, phase, scanDepth: scanDepth);
-    // ST scoring does not substitute or trim keys, unlike activation matching.
     final keys = entry.keys;
     final secondaryKeys = entry.secondaryKeys;
     var primary = 0;
@@ -1716,7 +1597,6 @@ class _ScanBuffer {
       if (found) secondary++;
     }
     if (keys.isEmpty) return 0;
-    // ST defaults nullish logic during activation, but not during scoring.
     if (secondaryKeys.isNotEmpty &&
         entry._fields['selectiveLogic'] != null &&
         (entry.selectiveLogic == 0 || (entry.selectiveLogic == 3 && secondary == secondaryKeys.length))) {
@@ -1828,15 +1708,10 @@ Future<void> _filterGroups(
       (groups[group] ??= []).add(item);
     }
   }
-  // JS uses splice(indexOf(entry), 1), including -1 for entries already removed
-  // by another group. Preserve its candidate-only effect for ST parity; see the
-  // independent overlapping-group fixture. No original book data is removed.
   void remove(_RuntimeEntry item, String code) {
     if (candidates.isEmpty) return;
     final index = candidates.indexOf(item);
     final removed = candidates.removeAt(index < 0 ? candidates.length - 1 : index);
-    // In an overlapping group the actual victim can differ from item. Record
-    // what the preserved ST splice(-1) operation really removed.
     external.reject(removed.entry.identity, code, 'group', phase, buffer.round);
   }
 
@@ -1850,8 +1725,6 @@ Future<void> _filterGroups(
       }
       stickyGroups.add(key);
     }
-    // ST also removes sticky entries if they are simultaneously on cooldown.
-    // This group-specific behavior intentionally differs from candidate filtering.
     for (final item in group) {
       if (timed.isActive('cooldown', item)) remove(item, 'group-cooldown');
     }
@@ -1859,10 +1732,6 @@ Future<void> _filterGroups(
       if (timed.isActive('delay', item)) remove(item, 'group-delay');
     }
   }
-  // Scoring is pure: it expands no macros and draws no random values. Resolve
-  // each needed entry before pruning groups so an undecidable entry cannot
-  // first defeat another candidate in an overlapping group. The ordinary ST
-  // splice(-1) behavior below is retained only for ordinary group decisions.
   final scoreByEntry = <_RuntimeEntry, int>{};
   for (final key in _objectKeys(groups.keys)) {
     final group = groups[key]!;
@@ -1873,9 +1742,7 @@ Future<void> _filterGroups(
       try {
         scoreByEntry[item] = await buffer.score(item.entry, phase, scanDepth: item.decorators.scanDepth);
         buffer.checkCancelled();
-      } on _IndeterminateWorldInfoEntry {
-        // The diagnostic and whole-evaluation skip were recorded by buffer.
-      }
+      } on _IndeterminateWorldInfoEntry catch (_) {}
     }
   }
   candidates.removeWhere((item) => buffer.skippedEntries.contains(item.entry.identity));
@@ -1916,7 +1783,6 @@ Future<void> _filterGroups(
     if (priority.isNotEmpty) {
       winner = priority.first;
     } else {
-      // ST accumulates both totals as Number; native integer sums can wrap.
       final weight = group.fold<double>(0.0, (sum, item) => sum + item.entry.groupWeight);
       final roll = _random(input) * weight;
       var current = 0.0;
@@ -1936,17 +1802,12 @@ Future<void> _filterGroups(
   }
 }
 
-/// The same effective book selection and insertion order used by evaluation.
-/// This keeps native duplicate uids visible so callers can diagnose ambiguity;
-/// V3 duplicate ids have already been resolved by [WorldInfoBook]. No macros,
-/// conditions or regexes are evaluated to construct this immutable view.
 List<WorldInfoEntry> worldInfoExecutionEntries(
   List<WorldInfoBook> books, {
   WorldInfoStrategy strategy = WorldInfoStrategy.evenly,
 }) => List.unmodifiable(_sortedEntries(books, strategy));
 
 List<WorldInfoEntry> _sortedEntries(List<WorldInfoBook> books, WorldInfoStrategy strategy) {
-  // Loading deduplicates by book identity before applying insertion priorities.
   final bySource = {for (final source in WorldInfoSource.values) source: <WorldInfoEntry>[]};
   final seen = <String>{};
   for (final source in [
@@ -1984,7 +1845,6 @@ bool _characterAllowed(WorldInfoEntry entry, WorldInfoInput input) {
 
 Map<String, Object?> _convertCharacterEntry(Map<String, Object?> raw, int index) {
   final extensions = _object(raw['extensions']);
-  // Property insertion order is ST's template order. It participates in timer hashes.
   final result = <String, Object?>{
     'key': <Object?>[],
     'keysecondary': <Object?>[],
@@ -2070,14 +1930,12 @@ Map<String, Object?> _convertCharacterEntry(Map<String, Object?> raw, int index)
     'triggers': extensions['triggers'] ?? <Object?>[],
     'ignoreBudget': extensions['ignore_budget'] ?? false,
   });
-  // JSON.stringify omits undefined assignments in converted incomplete cards.
   for (final pair in [('keys', 'key'), ('insertion_order', 'order')]) {
     if (!raw.containsKey(pair.$1)) result.remove(pair.$2);
   }
   return result;
 }
 
-// ST subtraction treats signed zeros as a tie; order getters admit only finite numbers.
 int _compareWorldOrder(num a, num b) => a == b ? 0 : b.compareTo(a);
 
 List<T> _stableSort<T>(List<T> items, int Function(T, T) compare) {
@@ -2089,7 +1947,6 @@ List<T> _stableSort<T>(List<T> items, int Function(T, T) compare) {
   return [for (final item in indexed) item.$2];
 }
 
-/// JavaScript Object.keys enumerates array-index keys before other keys.
 List<String> _objectKeys(Iterable<String> keys) {
   final indexes = <int>[];
   final others = <String>[];

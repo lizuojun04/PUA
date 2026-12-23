@@ -1,33 +1,3 @@
-// Risk notices: what happens before an action that widens what AI may do on
-// its own, or hands it private data.
-//
-//   high    每次确认  every time; the main key in the danger colour, nothing
-//                     to silence it
-//   medium  首次确认  until confirmed with 「不再提示」 ticked — ticked by
-//                     default, so it shows once unless the person unticks it
-//
-// The third tier, 就地说明, is a line next to the control (a tile's subtitle,
-// a page footnote, `PluginTrustNote`) and needs nothing from here. Deletions
-// keep their centred confirm dialogs: an object with a name and one verb.
-//
-// Both tiers look the same: a locked sheet (`SheetDismissal.button`: × and
-// back mean no), the question as its title, the consequence in a sentence,
-// one main key that names the action, and 「✦ 不确定？问 AI」 under it where
-// the guide covers the topic.
-//
-// ```
-// ╭────────────────────────────────────────╮
-// │ 始终免确认？                        (×) │
-// │ 打开 App、点按、发送、删除都直接做，     │
-// │ 不再问你。                              │
-// │ ☑ 不再提示                (medium only) │
-// │ ┌────────────────────────────────────┐ │
-// │ │             始终免确认              │ │  48, 20 from both sides
-// │ └────────────────────────────────────┘ │
-// │            ✦ 不确定？问 AI              │  centred
-// ╰────────────────────────────────────────╯
-// ```
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -42,14 +12,11 @@ import 'app_sheet.dart';
 import 'ask_ai.dart';
 
 enum RiskLevel {
-  /// 每次确认.
   high,
 
-  /// 首次确认, with 「不再提示」.
   medium,
 }
 
-/// One notice: what it asks, what the main key says, and where 「问 AI」 goes.
 @immutable
 class RiskNotice {
   const RiskNotice({
@@ -61,27 +28,19 @@ class RiskNotice {
     this.ask,
   });
 
-  /// Stable: 「不再提示」 is stored under it.
   final String id;
   final RiskLevel level;
 
-  /// The question, read whole (it wraps rather than being cut).
   final String title;
 
-  /// The consequence, in a sentence.
   final String body;
 
-  /// The main key: the action itself (「允许读写」), never 「确定」.
   final String action;
 
-  /// The question 「不确定？问 AI」 asks; none where the guide is silent.
   final AskAiTopic? ask;
 }
 
-/// Every notice in one place, so the ids stay stable and the copy is read
-/// together.
 abstract final class RiskNotices {
-  /// 手机操控 › 确认方式 › 始终免确认.
   static RiskNotice get phoneConfirmAlways => RiskNotice(
     id: 'phone.confirm-always',
     level: RiskLevel.high,
@@ -91,7 +50,6 @@ abstract final class RiskNotices {
     ask: AskAiTopic.phoneAlways,
   );
 
-  /// 应用名单: 不碰 → 照常 ([fromDeny]) or 每一步都确认 → 照常.
   static RiskNotice appRule(String app, {required bool fromDeny}) => RiskNotice(
     id: fromDeny ? 'phone.app-rule.allow' : 'phone.app-rule.skip-steps',
     level: RiskLevel.high,
@@ -101,7 +59,6 @@ abstract final class RiskNotices {
     ask: AskAiTopic.appRules,
   );
 
-  /// 设置 › 自动执行命令, and the 完全权限 preset.
   static RiskNotice get fullAccess => RiskNotice(
     id: 'permission.full-access',
     level: RiskLevel.high,
@@ -111,7 +68,6 @@ abstract final class RiskNotices {
     ask: AskAiTopic.fullAccess,
   );
 
-  /// The 自动审查 preset: the model still checks each action.
   static RiskNotice get autoReview => RiskNotice(
     id: 'permission.auto-review',
     level: RiskLevel.medium,
@@ -120,7 +76,6 @@ abstract final class RiskNotices {
     action: appL10n.riskAutoReviewAction,
   );
 
-  /// 设置 › 访问手机文件.
   static RiskNotice get phoneFiles => RiskNotice(
     id: 'settings.phone-files',
     level: RiskLevel.high,
@@ -130,7 +85,6 @@ abstract final class RiskNotices {
     ask: AskAiTopic.phoneFiles,
   );
 
-  /// The same, picked on first run: no engine runs yet, nothing restarts.
   static RiskNotice get phoneFilesFirstRun => RiskNotice(
     id: 'settings.phone-files',
     level: RiskLevel.high,
@@ -140,7 +94,6 @@ abstract final class RiskNotices {
     ask: AskAiTopic.phoneFiles,
   );
 
-  /// The approval card's 本对话都允许: this conversation only, until restart.
   static RiskNotice get allowForChat => RiskNotice(
     id: 'chat.allow-for-chat',
     level: RiskLevel.medium,
@@ -150,7 +103,6 @@ abstract final class RiskNotices {
     ask: AskAiTopic.allowForChat,
   );
 
-  /// Hive ask's 本房间放行 `[name]`: this room member only, reversible from member permissions.
   static RiskNotice allowForRoom(String name) => RiskNotice(
     id: 'hive.allow-for-room',
     level: RiskLevel.medium,
@@ -159,8 +111,6 @@ abstract final class RiskNotices {
     action: appL10n.riskAllowForRoomAction(name),
   );
 
-  /// 不打扰模式 › Root and 自动恢复无障碍's 申请 root 授权: the root manager's
-  /// own prompt comes next.
   static RiskNotice get rootChannel => RiskNotice(
     id: 'phone.root',
     level: RiskLevel.medium,
@@ -169,7 +119,6 @@ abstract final class RiskNotices {
     action: appL10n.phonePrivilegedRootPrepare,
   );
 
-  /// 宠物 › App 外显示, before the trip to 「显示在其他应用上层」.
   static RiskNotice get petOverlay => RiskNotice(
     id: 'pets.overlay-permission',
     level: RiskLevel.medium,
@@ -179,21 +128,14 @@ abstract final class RiskNotices {
   );
 }
 
-/// What the sheet was left with (null: × or back).
 enum RiskChoice {
-  /// The main key.
   proceed,
 
-  /// The main key with 「不再提示」 ticked.
   proceedSilenced,
 
-  /// 「不确定？问 AI」.
   ask,
 }
 
-/// Shows [notice] (a medium one only until it was confirmed with 「不再提示」)
-/// and resolves true to go ahead. 「问 AI」 resolves false and opens the
-/// question in a new conversation.
 Future<bool> confirmRisk(
   BuildContext context,
   RiskNotice notice, {
@@ -225,16 +167,13 @@ Future<bool> confirmRisk(
   }
 }
 
-/// The notice's sheet; pops a [RiskChoice].
 class RiskNoticeSheet extends StatefulWidget {
   const RiskNoticeSheet({super.key, required this.notice, this.canAsk = false});
 
   final RiskNotice notice;
 
-  /// Shows 「不确定？问 AI」 (the notice has a question and 问 AI is available).
   final bool canAsk;
 
-  /// The main key's height at 1× text (it grows with larger text).
   static const buttonHeight = 48.0;
 
   @override
@@ -305,15 +244,12 @@ class _RiskNoticeSheetState extends State<RiskNoticeSheet> {
   }
 }
 
-/// 「☑ 不再提示」: the box's visible square on the sheet's 20 gutter, the
-/// whole line one tap target.
 class SilenceToggle extends StatelessWidget {
   const SilenceToggle({super.key, required this.value, required this.onChanged});
 
   final bool value;
   final ValueChanged<bool> onChanged;
 
-  /// The compact, shrink-wrapped checkbox is 32 square around its 18 box.
   static const boxInset = (32 - 18) / 2;
 
   @override

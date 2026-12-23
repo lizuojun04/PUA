@@ -20,8 +20,6 @@ async function fixture(t) {
 }
 
 async function limitedWriter(filename) {
-  // Positional arguments avoid interpolation; stdout stays a pipe so RLIMIT_FSIZE
-  // cannot prevent the child from reporting its actual filesystem result.
   const { stdout, stderr } = await execute('bash', ['-c', 'ulimit -S -f 0; exec "$@"', '_',
     process.execPath, child, filename], { env: process.env });
   assert.equal(stderr, '');

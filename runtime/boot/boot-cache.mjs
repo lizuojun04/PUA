@@ -1,16 +1,3 @@
-// dsh-app boot cache for `dsh web`, preloaded by the /usr/local/bin/dsh shim (`--import`).
-//
-// Under proot every path lookup traps into the tracer. While DSH boots, its plugin loader
-// canonicalizes and probes the same read-only package tree thousands of times (realpath walks
-// every component, `existsSync` probes each node_modules level, the same package.json is read
-// again and again). Until the server prints its URL line, those calls for paths below ROOTS are
-// answered from a per-component cache: one lstat per path component, misses remembered. Other
-// paths, other call shapes, and everything after boot go straight to node:fs.
-//
-// ROOTS only holds trees nothing writes to while DSH runs (the runtime replaces them only while
-// DSH is stopped; the app's own files under /opt/dsh-app are written before the launch, and are
-// not cached anyway). Symbolic links are followed only into ROOTS; ambiguous path
-// spellings and links outside those trees fall back to node:fs.
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { posix } from 'node:path';
@@ -18,24 +5,16 @@ import { isMainThread } from 'node:worker_threads';
 
 export const ROOTS = ['/opt/dsh/', '/opt/node/', '/opt/pua/'];
 
-/** Answer for "not cacheable here": the caller uses node:fs. */
 export const PASS = Symbol('pass');
 
-/**
- * The cache itself, over an fs-like object (lstatSync, realpathSync and its native, readFileSync).
- * `real(p)` returns the canonical path, `{code, at}` when component `at` is missing, or PASS.
- */
 export function createBootCache({ roots = ROOTS, fsImpl = fs } = {}) {
   const lstat = fsImpl.lstatSync.bind(fsImpl);
   const canonical = fsImpl.realpathSync.native.bind(fsImpl.realpathSync);
   const logical = fsImpl.realpathSync.bind(fsImpl);
-  // "<canonical parent>/<name>" -> its canonical path (key itself unless a link) | {link} | {code, at}
   const components = new Map();
-  // Full eligible paths that resolved to an ENOENT/ENOTDIR ancestor miss, for O(1) repeat misses.
   const missPaths = new Map();
-  const manifests = new Map(); // package.json path -> text
+  const manifests = new Map();
   const inRoots = (p) => roots.some((r) => (p + '/').startsWith(r));
-  // Components inside ROOTS, and the directories above them (/opt).
   const cacheable = (p) => inRoots(p) || roots.some((r) => r.startsWith(p + '/'));
   const eligible = (p) => typeof p === 'string' && p.startsWith('/') && !p.endsWith('/') &&
     !/(?:^|\/)\.{1,2}(?:\/|$)/u.test(p) && inRoots(p);
@@ -128,10 +107,6 @@ const utf8 = (o) =>
   o === 'utf8' || o === 'utf-8' || (o !== null && typeof o === 'object' && /^utf-?8$/i.test(o.encoding ?? '') && o.flag === undefined);
 const stringResult = (o) => o === undefined || o === 'utf8' || o === 'utf-8' || (o !== null && typeof o === 'object' && (o.encoding === undefined || /^utf-?8$/i.test(o.encoding)));
 
-/**
- * Patches fsImpl's realpathSync (and .native), existsSync and readFileSync until the URL line
- * reaches `stdout` (or `maxMs` passes), then puts the originals back. Returns `uninstall`.
- */
 export function install({ roots = ROOTS, fsImpl = fs, stdout = process.stdout, maxMs = 120_000 } = {}) {
   const cache = createBootCache({ roots, fsImpl });
   const original = {
@@ -147,7 +122,6 @@ export function install({ roots = ROOTS, fsImpl = fs, stdout = process.stdout, m
     if (active && stringResult(options)) {
       const hit = cache.real(p);
       if (typeof hit === 'string') return hit;
-      // node:fs's JS realpath reports the first missing component, from lstat.
       if (hit !== PASS) throw missing(hit.code, 'lstat', hit.at);
     }
     return Reflect.apply(original.realpathSync, this, arguments);
@@ -188,8 +162,6 @@ export function install({ roots = ROOTS, fsImpl = fs, stdout = process.stdout, m
     if (fsImpl.existsSync === existsSync) fsImpl.existsSync = original.existsSync;
     if (fsImpl.readFileSync === readFileSync) fsImpl.readFileSync = original.readFileSync;
     if (stdout.write === watch) stdout.write = original.write;
-    // ESM named imports taken during boot keep the wrappers, which now pass straight through;
-    // not re-syncing leaves whatever else patched node builtins meanwhile as it was.
   }
   function watch(chunk, ...rest) {
     const result = Reflect.apply(original.write, this, [chunk, ...rest]);
@@ -210,12 +182,10 @@ export function install({ roots = ROOTS, fsImpl = fs, stdout = process.stdout, m
   return uninstall;
 }
 
-// Preloaded by the shim for `dsh web` only; inert anywhere else (workers, other commands).
 if (isMainThread && process.argv[2] === 'web' && process.env.DSH_GO_BOOT_CACHE !== '0') {
   try {
     const root = globalThis[Symbol.for('dsh.go.direct')]?.root;
     install({ roots: root ? ROOTS.map((path) => root + path) : ROOTS });
   } catch {
-    // Never in the way of the launch: without the cache DSH just boots slower.
   }
 }

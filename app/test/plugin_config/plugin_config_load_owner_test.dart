@@ -87,15 +87,11 @@ void main() {
       final container = _container(tester);
       final controller = container.read(pluginConfigProvider.notifier);
 
-      // The same open page follows a replacement active connection/API. The
-      // real notifier rebuilds; the public page starts its new lazy read.
       await pumpConfigPage(tester, const PluginConfigPage(ns: 'translator'), current, host: currentHost);
       await _until(tester, () => current.reads.length == 1);
       expect(container.read(pluginConfigProvider.notifier), same(controller));
       expect(container.read(pluginConfigProvider).value!['translator'], isNull);
 
-      // A confirmed plugin-list refresh notifies the page again. While its
-      // current read is pending, the public consumer must not start another.
       await _refreshPluginList(tester, container, currentHost);
       expect(current.reads, hasLength(1));
 

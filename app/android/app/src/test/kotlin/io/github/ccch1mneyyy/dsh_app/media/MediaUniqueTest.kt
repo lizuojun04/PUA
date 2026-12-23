@@ -37,7 +37,6 @@ class MediaUniqueTest {
                 MediaPlugin.writeUnique(dir, "same.png", secondBytes)
             })
             start.countDown()
-            // Join both real actions before checking either result, including a failed save.
             val firstResult = runCatching { first.get() }
             val secondResult = runCatching { second.get() }
             val a = firstResult.getOrThrow()

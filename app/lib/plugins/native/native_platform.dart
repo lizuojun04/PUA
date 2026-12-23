@@ -1,4 +1,3 @@
-// Optional native adapter: absence is unsupported, never simulated success.
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

@@ -17,8 +17,6 @@ String _idle(MacroContext context, bool legacy) => legacy
 
 void main() {
   test('idleDuration preserves long spans, history selection and microsecond contexts in both modes', () {
-    // Eight inputs from the sole fixed-ST 7e8663cd/Moment 2.30.1 idle probe.
-    // Epochs, history flags and en/zh-cn literals are from its actual records.
     const ordinary = 1704110400000;
     const early = -6373557619200000;
     const late = 6249223180800000;
@@ -82,8 +80,6 @@ void main() {
           expect(_idle(context, legacy), 'LEFT${expected}RIGHT', reason: 'fixed ST: $id locale=$locale legacy=$legacy');
         }
       }
-      // Local compatibility controls, not ST microsecond observations.
-      // Both truncated differences have magnitude 44499ms, below the minute threshold.
       for (final (nowUs, sentAtUs) in [(44499000, -500), (-500, 44499000)]) {
         final context = MacroContext(
           now: DateTime.fromMicrosecondsSinceEpoch(nowUs, isUtc: true),
@@ -197,7 +193,6 @@ void main() {
       expect(keyReads, 0);
     }
 
-    // Restore the negative-year anchor from real SQLite before the old core.
     await facade.close();
     ownedEngine = null;
     engine = await open();
@@ -207,8 +202,6 @@ void main() {
     now = DateTime.utc(200000, 1, 1);
     stdout.writeln('IDLE_SPAN_READY');
     final boundary = await facade.sendOnly(chatId, input);
-    // First target assertion. Raw118 idle source predicts LEFT184554 yearsRIGHT;
-    // this is not an idle Dart run or borrowed from the timeDiff runtime.
     const targetBody = 'LEFT400000 yearsRIGHT';
     expect(boundary.text, targetBody);
     final expected = [...beforeTarget, (boundary.nodeId, tail.nodeId, TavernRole.user, targetBody, 6249223180800000)];

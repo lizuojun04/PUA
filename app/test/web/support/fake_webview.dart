@@ -1,9 +1,3 @@
-// A WebView platform for widget tests: no web engine, just a box where the
-// page would be, a record of what the app asked of it, and the navigation
-// callbacks so a test can finish a load or fail one.
-
-// The platform interface is what webview_flutter itself builds on; the app
-// only depends on webview_flutter.
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:async';
@@ -38,10 +32,8 @@ class FakeWebViewController extends PlatformWebViewController {
 
   static int _nextId = 1;
 
-  /// As webview_flutter_android's: the native WebView's id (WebViewGuard).
   final int webViewIdentifier;
 
-  /// Platform calls in order, for checks like "guarded after the delegate".
   final calls = <String>[];
 
   final loads = <Uri>[];
@@ -50,7 +42,6 @@ class FakeWebViewController extends PlatformWebViewController {
   int reloads = 0;
   FakeNavigationDelegate? delegate;
 
-  /// The last insets script the page got (it styles `#dsh-app-insets`).
   String? get insetsScript => scripts.lastWhere((s) => s.contains('dsh-app-insets'), orElse: () => '');
 
   @override
@@ -78,11 +69,9 @@ class FakeWebViewController extends PlatformWebViewController {
   Future<void> addJavaScriptChannel(JavaScriptChannelParams javaScriptChannelParams) async =>
       channels[javaScriptChannelParams.name] = javaScriptChannelParams;
 
-  /// The page posts [message] to the app's [channel].
   void post(String channel, String message) =>
       channels[channel]!.onMessageReceived(JavaScriptMessage(message: message));
 
-  /// Answers for `runJavaScriptReturningResult` (none: null).
   Object Function(String script)? results;
 
   @override
@@ -91,7 +80,6 @@ class FakeWebViewController extends PlatformWebViewController {
   @override
   Future<void> runJavaScript(String javaScript) async => scripts.add(javaScript);
 
-  /// Entries in the WebView's own history (back pops one).
   int history = 0;
   int goBacks = 0;
 
@@ -110,13 +98,10 @@ class FakeWebViewController extends PlatformWebViewController {
   @override
   Future<String?> currentUrl() async => loads.isEmpty ? null : loads.last.toString();
 
-  /// A load of the last requested page started.
   void start() => delegate!.onPageStarted?.call(loads.last.toString());
 
-  /// The page finished loading.
   void finish() => delegate!.onPageFinished?.call(loads.last.toString());
 
-  /// The page failed to load.
   void fail() => delegate!.onWebResourceError?.call(
     const WebResourceError(errorCode: -2, description: 'net::ERR_CONNECTION_REFUSED', isForMainFrame: true),
   );
@@ -159,7 +144,6 @@ class FakeNavigationDelegate extends PlatformNavigationDelegate {
   Future<void> setOnSSlAuthError(SslAuthErrorCallback onSslAuthError) async {}
 }
 
-/// Where the page would be.
 const fakeWebViewKey = ValueKey('fake-webview');
 
 class _FakeWebViewWidget extends PlatformWebViewWidget {
@@ -169,8 +153,6 @@ class _FakeWebViewWidget extends PlatformWebViewWidget {
   Widget build(BuildContext context) => const SizedBox.expand(key: fakeWebViewKey);
 }
 
-/// The islands' platform side (IslandsPlugin.kt) as WebViewGuard uses it:
-/// records what was attached and destroyed; [gone] plays a renderer loss.
 class FakeIslandPlatform extends IslandPlatform {
   final attached = <({int id, bool dark, int textZoom})>[];
   final destroyed = <int>[];
@@ -179,7 +161,6 @@ class FakeIslandPlatform extends IslandPlatform {
   final darkCalls = <(int, bool)>[];
   final _events = StreamController<IslandPlatformEvent>.broadcast();
 
-  /// The renderer of every WebView is gone.
   void gone({int webViewId = 0, bool crashed = true}) =>
       _events.add(IslandRendererGone(webViewId: webViewId, crashed: crashed));
 

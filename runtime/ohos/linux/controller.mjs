@@ -6,8 +6,6 @@ export function offset(value) {
   if (typeof value !== 'string' || !/^(0|[1-9][0-9]{0,19})$/.test(value)) throw failure('ERR_OHOS_LINUX_PROTOCOL', 'Invalid byte offset');
   const n = BigInt(value); if (n > 18446744073709551615n) throw failure('ERR_OHOS_LINUX_PROTOCOL', 'Byte offset overflow'); return n;
 }
-// Private transport framing. Every listener is attached before the VM can emit
-// the first agent frame. Ordinary boot text is bounded and never a READY signal.
 export class LinuxController extends EventEmitter {
   constructor(socket, epoch) {
     super();

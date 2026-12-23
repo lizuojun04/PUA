@@ -139,7 +139,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await channel.events.close();
     expect(tester.takeException(), isNull);
-    // The framework also verifies that no timer survives this test's widget tree.
   });
 
   testWidgets('light defaults drive both theme blur and the existing motion path', (tester) async {
@@ -200,7 +199,6 @@ void main() {
     Navigator.of(tester.element(find.text('page'))).pop();
     await tester.pumpAndSettle();
 
-    // And off again: the transition is back.
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures();
     await tester.pump();
     expect(AppMotion.reduced(tester.element(find.text('push'))), isFalse);
@@ -243,7 +241,6 @@ void main() {
     await tester.pumpAndSettle();
     NavigatorState navigator() => tester.state<NavigatorState>(find.byType(Navigator).first);
 
-    // On: both take their time.
     await tester.tap(find.text('push'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
@@ -263,7 +260,6 @@ void main() {
     navigator().pop();
     await tester.pumpAndSettle();
 
-    // Off, the switch from the settings page: the first frame is the last one.
     await c.read(performancePrefsProvider.notifier).setAnimations(false);
     await tester.pumpAndSettle();
     expect(AppMotion.reduced(tester.element(find.text('push'))), isTrue);
@@ -358,7 +354,6 @@ void main() {
       expect(scoped(tester), isFalse);
       final fluid = find.byKey(const ValueKey('performance-fluid'));
       expect(fluid, findsNothing);
-      // Light mode leaves animations off; asking for them brings the finer choice.
       await c.read(performancePrefsProvider.notifier).setAnimations(true);
       await c.read(performancePrefsProvider.notifier).setFluid(true);
       await tester.pumpAndSettle();
@@ -406,7 +401,6 @@ void main() {
       expect(find.descendant(of: details, matching: find.text('3/4')), findsOneWidget);
       expect(find.byKey(const ValueKey('performance-text-scramble')), findsNothing);
 
-      // Expand and toggle text scramble on.
       await tester.tap(details);
       await tester.pumpAndSettle();
       final scramble = find.byKey(const ValueKey('performance-text-scramble'));
@@ -419,7 +413,6 @@ void main() {
       expect(scope(tester).textScramble, isTrue);
       expect(find.descendant(of: details, matching: find.text('4/4')), findsOneWidget);
 
-      // Turning blur off also disables progressiveBlur.
       final blur = find.byKey(const ValueKey('performance-blur'));
       await tester.ensureVisible(blur);
       await tester.tap(blur);
@@ -427,7 +420,6 @@ void main() {
       expect(scope(tester).progressiveBlur, isFalse);
       expect(find.descendant(of: details, matching: find.text('3/4')), findsOneWidget);
 
-      // Reset returns to profile defaults.
       final reset = find.byKey(const ValueKey('performance-reset-effects'));
       await tester.ensureVisible(reset);
       await tester.tap(reset);

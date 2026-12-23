@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'speech_fakes.dart';
 
-// The native audio stream can change volume only after playback has opened.
 class _OpeningVoice extends FakeOut {
   bool opened = false;
 
@@ -35,7 +34,6 @@ class _Rig {
     bool bargeIn = true,
     Duration confirmAfter = const Duration(milliseconds: 60),
     Duration cueAfter = const Duration(milliseconds: 40),
-    // 快: the timings these tests were written for.
     CallPause pause = CallPause.quick,
     bool background = false,
     String? title,
@@ -64,10 +62,8 @@ class _Rig {
   final FakeAudio audio;
   final FakeCloud cloud;
 
-  /// What the recognition setting names now, when changed during the call.
   FakeCloud? next;
 
-  /// Or, answered later: the recognizer as the provider would find it.
   Future<FakeCloud> Function()? pick;
   final conversation = FakeConversation();
   final outs = <FakeOut>[];
@@ -154,7 +150,6 @@ void main() {
     rig.outs.single.emit(const SpeechOutDone());
     expect(rig.call.phase, CallPhase.listening);
 
-    // The next message goes without the hint.
     rig.cloud.text = '那上海呢';
     await rig.say();
     expect(rig.conversation.sent.last, '那上海呢');
@@ -368,7 +363,6 @@ void main() {
     expect(rig.conversation.interrupts, 1);
     expect(rig.conversation.sent, hasLength(1));
     expect(rig.call.phase, CallPhase.listening);
-    // What she was still writing is no longer read.
     rig.conversation.reply('好的，我来详细说一说。第一点', done: true);
     expect(rig.outs, hasLength(1));
 
@@ -378,7 +372,6 @@ void main() {
   });
 
   test('talking on over her takes the turn before the words are known', () async {
-    // Long enough that a busy machine cannot reach it before the first check.
     final rig = await speaking(confirmAfter: const Duration(milliseconds: 500));
     rig.audio.emit(const SpeechStart(over: true));
     await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -524,7 +517,6 @@ void main() {
     rig.conversation.reply('一段很长的回答。');
     rig.outs.single.emit(const SpeechOutStarted());
     rig.audio.emit(const SpeechStart(over: true));
-    // Past confirmAfter, within 耐心's extra second: still waiting for the words.
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(rig.outs.single.stopped, isFalse);
     rig.cloud.text = '嗯嗯';
@@ -572,7 +564,6 @@ void main() {
     rig.conversation.reply('北京晴，最高二十度。', done: true);
     expect(rig.outs.single.added, ['北京晴，']);
 
-    // Before any text: none comes to her voice either.
     await rig.say();
     rig.call.skip();
     rig.conversation.reply('好的。', done: true);
@@ -597,7 +588,6 @@ void main() {
     expect(rig.outs, isEmpty);
     expect(rig.call.phase, CallPhase.listening);
 
-    // The next one is read again.
     rig.cloud.wait = null;
     await rig.say();
     rig.conversation.reply('好的。');
@@ -622,7 +612,6 @@ void main() {
       ..emit(const SpeechOutDone());
     expect(rig.call.phase, CallPhase.listening);
 
-    // Notification controls sync mute and hang-up without loops.
     rig.audio.emit(const CallActionEvent('mute', muted: true));
     expect(rig.call.muted, isTrue);
     rig.audio.emit(const CallActionEvent('hangUp'));

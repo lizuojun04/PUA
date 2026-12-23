@@ -1,4 +1,3 @@
-// dsh/media_video: local materialized chat videos, unchanged Android/Dart wire.
 import UIAbility from '@ohos.app.ability.UIAbility';
 import common from '@ohos.app.ability.common';
 import {
@@ -127,8 +126,6 @@ export default class MediaVideoPlugin implements FlutterPlugin, AbilityAware {
     for (let i: number = 1; i < parts.length; i++) {
       if (parts[i] === '' || parts[i] === '.' || parts[i] === '..') throw new MediaVideoError('invalid');
     }
-    // Match FilesMediaPlugin's existing materialized-file roots. Whole filesDir
-    // and LaunchClip's private launch directory are not added to this authority.
     const roots: string[] = [new RuntimePaths(context.filesDir).workspace, context.cacheDir, context.tempDir];
     const ui: common.UIAbilityContext | undefined = this.ability?.getAbility().context;
     if (ui !== undefined) { roots.push(ui.cacheDir, ui.tempDir); }
@@ -161,8 +158,6 @@ export default class MediaVideoPlugin implements FlutterPlugin, AbilityAware {
       resource = owned; MediaVideoPlugin.opening = owned;
       reply.onCancel = (): void => { owned.close().catch((): void => {}); };
       await owned.start(local[0], local[1], this.textures, async (): Promise<void> => {
-        // Native FD validation has completed. Invalid input must leave the
-        // current clip playing, as Android checks localFile before closeAll.
         const previous: OhosMediaVideo | null = MediaVideoPlugin.playback;
         if (previous !== null) await previous.close();
         if (reply.cancelled || generation !== this.generation || request !== this.openGeneration) throw new MediaVideoError('closed');

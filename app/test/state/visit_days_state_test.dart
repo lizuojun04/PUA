@@ -37,7 +37,6 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('visits.lit'), 20261209);
 
-    // Past midnight, back in front: the new day counts too.
     now = DateTime(2026, 12, 10, 0, 5);
     container.read(appForegroundProvider.notifier).set(false);
     container.read(appForegroundProvider.notifier).set(true);
@@ -58,6 +57,6 @@ void main() {
     now = DateTime(2026, 12, 10, 0, 0, 2);
     await tester.pump(const Duration(seconds: 62));
     expect(container.read(visitDaysProvider).days, {20261209, 20261210});
-    container.dispose(); // Its next midnight goes with it.
+    container.dispose();
   });
 }

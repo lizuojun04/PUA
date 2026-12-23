@@ -1,7 +1,3 @@
-// Switching 设置 → 语言 in the running app: everything on screen follows at
-// once, also text read through appL10n (no BuildContext dependency), and the
-// choice is stored for the next launch and for the native side.
-
 import 'package:dsh_app/app.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/appearance_state.dart';
@@ -22,7 +18,6 @@ class _NoWallpaper extends DynamicColorChannel {
   Future<Color?> wallpaperAccent() async => null;
 }
 
-/// Reads appL10n in build: nothing tells it the language changed.
 class _Plain extends StatelessWidget {
   const _Plain();
 

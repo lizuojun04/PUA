@@ -131,8 +131,6 @@ for name in programs:
 save('SYNTAX.json', checks)
 argv = [str(node), '--test', '--test-reporter=tap', str(output / 'proxy-fixture.test.mjs')]
 preflight = subprocess.run(argv, env=environment, capture_output=True, timeout=45)
-# This preflight's only assertions have fixed labels/booleans and known public
-# nonce/certificate facts. It never prints settings, random Basic auth or keys.
 (output / 'preflight.stdout.log').write_bytes(preflight.stdout)
 (output / 'preflight.stderr.log').write_bytes(preflight.stderr)
 save('PREFLIGHT.json', {'argv': argv, 'exitCode': preflight.returncode})

@@ -1,14 +1,3 @@
-// The chat page's pet (docs/design/pets.md §2). [PetStage] lays a layer over
-// the page (the list's layout untouched); the pet stands on the top edge of the
-// topmost capsule above the composer ([PetPerch]), following it through a layer
-// link in the same frame, hops when that changes, walks about now and then,
-// sleeps when left alone, reacts to taps, drags and long presses, and raises a
-// bubble when a turn ends or something waits in another conversation. Only its
-// body takes touches.
-//
-// Interaction: tap left / right, a quick run of taps tickles, drag, sleep
-// after 60 s idle. The overlay twin lives in Kotlin.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -42,58 +31,38 @@ import 'pet_menu.dart';
 import 'pet_perch.dart';
 import 'pet_sprite.dart';
 
-/// Geometry and timing shared with the tests.
 abstract final class PetMetrics {
-  /// The body keeps this far from either end of its perch.
   static const inset = 16.0;
 
-  /// Areas the pet keeps out of grow by this on each side.
   static const avoidGap = 8.0;
 
-  /// The bubble keeps this far from the page's edges.
   static const bubbleMargin = 16.0;
 
-  /// The highest point of a hop above the straight line.
   static const hopHeight = 18.0;
   static const hop = Duration(milliseconds: 380);
 
-  /// Walking speed along the perch, logical px per second.
   static const walkSpeed = 28.0;
 
-  /// How far a walk goes, as a share of the perch.
   static const walkMin = 0.08;
   static const walkMax = 0.2;
 
-  /// Between walks: 45 s – 5 min, about 2 min on average.
   static const roamEvery = PetEvery();
 
-  /// The lift while held.
   static const dragLift = 10.0;
 
-  /// A drag starts after this much movement.
   static const dragSlop = 6.0;
 
-  /// A tickle: this many taps within [tickleWithin].
   static const tickleTaps = 3;
   static const tickleWithin = Duration(milliseconds: 1100);
 
-  /// Tapping on through a tickle into this many taps annoys it, when the pack
-  /// has an `annoyed` reaction.
   static const annoyedTaps = 6;
 }
 
-/// The pet over the chat page. Wrap the page body; capsules inside report
-/// with [PetPerch], panels that should send it away with [PetCover], areas
-/// it keeps out of with [PetAvoid].
 class PetStage extends ConsumerStatefulWidget {
   const PetStage({super.key, this.sessionId, this.aside = false, required this.child});
 
-  /// The conversation the page shows (null: a new chat). The pet reads what
-  /// it is doing from here.
   final String? sessionId;
 
-  /// A phone on its side is typing: the bars fold away, the pet stays on
-  /// the composer.
   final bool aside;
   final Widget child;
 
@@ -113,8 +82,6 @@ class _PetStageState extends ConsumerState<PetStage> {
     super.dispose();
   }
 
-  /// Go and look: the conversation on screen scrolls to what waits (or its
-  /// newest reply); another conversation opens.
   Future<void> _reveal(PetTarget target, PetBubbleKind kind) async {
     final here = ref.read(activeHostProvider) == target.host && ref.read(currentSessionProvider) == target.sessionId;
     if (here) {
@@ -126,7 +93,6 @@ class _PetStageState extends ConsumerState<PetStage> {
     ref.read(currentSessionProvider.notifier).select(target.sessionId);
   }
 
-  /// Brings the waiting card (or the latest reply) into view.
   void _scrollTo(PetBubbleKind kind) {
     final root = _content.currentContext;
     if (root == null) return;
@@ -149,7 +115,6 @@ class _PetStageState extends ConsumerState<PetStage> {
       unawaited(Scrollable.ensureVisible(card, alignment: 1, duration: duration, curve: AppMotion.std));
       return;
     }
-    // The newest content: the bottom of the conversation's list.
     ScrollableState? list;
     var tallest = 0.0;
     void find(Element e) {
@@ -176,7 +141,6 @@ class _PetStageState extends ConsumerState<PetStage> {
 
   @override
   Widget build(BuildContext context) {
-    // The overlay outside the app hears every state while the chat lives.
     ref.listen<void>(petOverlayBridgeProvider, (_, _) {});
     return PetPerchScope(
       registry: _registry,
@@ -215,7 +179,6 @@ class _PetStageState extends ConsumerState<PetStage> {
   }
 }
 
-/// What the page's conversation is doing, for [_FocusReporter] (null: a new chat).
 final _pageFocusProvider = Provider.autoDispose.family<PetFocus?, String?>((ref, id) {
   if (id == null) return null;
   final host = ref.watch(activeHostProvider);
@@ -224,14 +187,6 @@ final _pageFocusProvider = Provider.autoDispose.family<PetFocus?, String?>((ref,
   return ref.watch(chatProvider(id).select((s) => petFocusOf(host, id, s, activity, compacting: compacting)));
 });
 
-/// Tells the pet what the conversation on screen is doing (its activity,
-/// compaction, an open card), from the page's own chat state.
-///
-/// Through a subscription, not this widget's builds: with the app in the
-/// background there are no frames, and the pet out there still has to see the
-/// turn end. A frozen 「running」 would keep it working and swallow the turn's
-/// 做完了 (a new round, as far as it could tell), while the notification stays
-/// silent for the pet to say it (`ResultSilence`).
 class _FocusReporter extends ConsumerStatefulWidget {
   const _FocusReporter({required this.sessionId, required this.child});
 
@@ -265,7 +220,6 @@ class _FocusReporterState extends ConsumerState<_FocusReporter> {
   }
 
   void _report(PetFocus? focus) {
-    // Not while building (the first report comes from initState): right after.
     scheduleMicrotask(() {
       if (mounted) _focus.report(focus);
     });
@@ -275,7 +229,6 @@ class _FocusReporterState extends ConsumerState<_FocusReporter> {
   void dispose() {
     _sub?.close();
     final focus = _focus;
-    // The page is gone: nothing on screen.
     scheduleMicrotask(() => focus.report(null));
     super.dispose();
   }
@@ -284,21 +237,16 @@ class _FocusReporterState extends ConsumerState<_FocusReporter> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// The pet itself, over the whole stage. Hit tests only on its body and its
-/// bubble.
 class PetLayer extends ConsumerStatefulWidget {
   const PetLayer({super.key, required this.registry, this.aside = false, this.scrolling, this.onReveal});
 
   final PerchRegistry registry;
   final bool aside;
 
-  /// The page's list is scrolling (no walks then).
   final ValueListenable<bool>? scrolling;
 
-  /// Go and look at [target] (a tapped bubble, a tap while it rings).
   final void Function(PetTarget target, PetBubbleKind kind)? onReveal;
 
-  /// Dice for walks, idle rotation and celebrations (tests seed it).
   static math.Random random = math.Random();
 
   @override
@@ -306,14 +254,12 @@ class PetLayer extends ConsumerStatefulWidget {
 }
 
 class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixin, WidgetsBindingObserver {
-  // ── Where it stands ──
   PerchSpot? _spot;
   Size _stage = Size.zero;
   Offset _stageGlobal = Offset.zero;
   List<Rect> _avoid = const [];
   bool _covered = false;
 
-  /// Its foot point at the last check, in stage coordinates (a hop starts there).
   Offset? _lastFoot;
   bool _polling = false;
   int _settleRemaining = 0;
@@ -321,7 +267,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
   bool? _lastPublishedShown;
   double? _lastPublishedHeadroom;
 
-  /// Number of settled frames remaining in the geometry poll (tests).
   @visibleForTesting
   bool get isPolling => _polling;
 
@@ -329,7 +274,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     ..addListener(_tick);
   Offset _hopFrom = Offset.zero;
 
-  // ── Walking ──
   late final AnimationController _walk = AnimationController(vsync: this)
     ..addListener(_tick)
     ..addStatusListener(_walked);
@@ -339,14 +283,12 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
   bool _walking = false;
   bool _walkRight = false;
 
-  // ── Held ──
   bool _dragging = false;
   double _dragFoot = 0;
   double _lift = 0;
   late final AnimationController _drop = AnimationController(vsync: this, value: 1)..addListener(_tick);
   double _dropFrom = 0;
 
-  // ── One-offs ──
   PetAnimation? _reaction;
   Timer? _reactionTimer;
   PetAnimation? _variant;
@@ -361,11 +303,9 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
   PetPack? _statePack;
   PetPack? _pinned;
 
-  /// Where the foot stands now, in stage coordinates (tests).
   @visibleForTesting
   Offset? get foot => _spot == null ? null : _spot!.rect.topLeft + Offset(_footX(_spot!), 0);
 
-  /// The perch it stands on (tests).
   @visibleForTesting
   PerchKind? get perch => _spot?.kind;
 
@@ -375,12 +315,10 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
   @visibleForTesting
   bool get walking => _walking;
 
-  /// The animation playing now (tests).
   @visibleForTesting
   PetAnimation? get playing => _anim;
   PetAnimation? _anim;
 
-  /// In the tree (not parked by a moving global key or a closing route).
   bool _active = true;
   bool _appVisible = true;
   bool _tickerEnabled = true;
@@ -509,7 +447,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
 
   DateTime get _now => ref.read(petClockProvider)();
 
-  // ── Geometry ───────────────────────────────────────────────────────────────
 
   void _schedulePoll() {
     if (!mounted || !_active) return;
@@ -526,9 +463,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     }
   }
 
-  /// After every frame that happens: which perch is topmost, how wide it
-  /// is, what to keep out of. Changes rebuild; the vertical position needs
-  /// none (the layer link carries it, without a frame of lag).
   void _poll(Duration _) {
     _polling = false;
     if (!mounted || !_active) return;
@@ -571,7 +505,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
         covered != _covered ||
         !_sameRects(avoid, _avoid);
     if (moved && top != null && old != null && _lastFoot != null) {
-      // Hop from where it stood to the new perch.
       _spot = top;
       _hopFrom = _lastFoot! - (top.rect.topLeft + Offset(_footX(top), 0));
       if (AppMotion.reduced(context) || _hopFrom.distance < 1 || !_visible) {
@@ -593,8 +526,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     final spot = _spot;
     _lastFoot = spot == null ? null : spot.rect.topLeft + Offset(_footX(spot), 0);
     final shown = _visible && _ready;
-    // Perches lead their links once there is a pet to draw (and keep leading
-    // while it fades out when covered or hidden).
     final leading = _ready && _pack != null;
     if (widget.registry.leading.value != leading) widget.registry.leading.value = leading;
     final occupied = shown ? spot?.kind : null;
@@ -608,8 +539,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
       _lastPublishedHeadroom = headroom;
       ref.read(petHeadroomProvider.notifier).set(headroom);
     }
-    // Keep polling while geometry is still moving or animating, then stop once
-    // settled; perches, avoids, metrics, and stage resizes re-arm _schedulePoll.
     final moving = changed || spot == null || _hop.isAnimating || _walk.isAnimating || _drop.isAnimating || _dragging;
     if (moving) {
       _settleRemaining = _settleFrames;
@@ -641,11 +570,9 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     return petScale(pack, prefs.size, _dpr, customHeight: prefs.customHeight);
   }
 
-  /// Body extents left and right of the foot point, logical px.
   (double, double) _extents(PetPack pack, double s) =>
       ((pack.anchorX - pack.contentBox.left) * s, (pack.contentBox.right - pack.anchorX) * s);
 
-  /// The range the foot may take along [spot] (its own coordinates).
   (double, double) _range(PerchSpot spot) {
     final pack = _pack;
     final w = spot.rect.width;
@@ -657,7 +584,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     return (lo, hi);
   }
 
-  /// Steps [x] out of the areas it keeps out of, to the nearer side.
   double _clear(PerchSpot spot, double x) {
     final pack = _pack;
     final (lo, hi) = _range(spot);
@@ -667,7 +593,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     final height = (pack.baseline - pack.contentBox.top) * s;
     for (final area in _avoid) {
       final r = area.shift(-spot.rect.topLeft);
-      // Only what sits beside the body: above the perch, within its height.
       if (r.bottom < -height || r.top > 0) continue;
       if (x + right <= r.left || x - left >= r.right) continue;
       final before = r.left - right;
@@ -683,7 +608,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     return x.clamp(lo, hi);
   }
 
-  /// Where the foot stands along [spot].
   double _footX(PerchSpot spot) {
     final (lo, hi) = _range(spot);
     if (_dragging) return _dragFoot.clamp(lo, hi);
@@ -707,7 +631,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
 
   PetScope get _scope => _spot?.kind == PerchKind.strip ? PetScope.focus : PetScope.global;
 
-  // ── Play ───────────────────────────────────────────────────────────────────
 
   void _onState(PetStateName next) {
     if (!mounted || !_active) return;
@@ -724,19 +647,15 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
         _walking = false;
       }
     }
-    // Now and then a state plays one of its extras: a celebration's confetti,
-    // ultrathink while thinking, one of the working-day scenes.
     final bonus = next == PetStateName.idle ? null : pack.bonusOf(next);
     if (bonus != null && PetLayer.random.nextDouble() < bonus.chance) {
       _startVariant(pack.animations[bonus.anims[PetLayer.random.nextInt(bonus.anims.length)]]);
     }
-    // Touching a sleeper only wakes it.
     if (next == PetStateName.sleeping || next == PetStateName.waking) _clearReaction();
     if (next == PetStateName.idle) _armIdle();
     setState(() {});
   }
 
-  /// Plays [anim] over the state's own animation for one pass, then back.
   void _startVariant(PetAnimation? anim) {
     if (anim == null) return;
     final pack = _pack;
@@ -749,7 +668,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
 
   bool get _reduced => AppMotion.reduced(context);
 
-  /// Idle: now and then an idle extra, now and then a walk.
   void _armIdle() {
     _idleTimer?.cancel();
     _roamTimer?.cancel();
@@ -775,7 +693,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     _roamTimer = Timer(PetMetrics.roamEvery.draw(PetLayer.random.nextDouble()), _roam);
   }
 
-  /// Plays one idle extra (weighted pick, for its ms), then back to idle.
   void _idleTick() {
     if (!mounted || !_active) return;
     final pack = _pack;
@@ -813,7 +730,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     return ctx.widget is EditableText || ctx.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
-  /// Walks a little way along the perch (and back home the next time).
   void _roam() {
     if (!mounted || !_active) return;
     final spot = _spot;
@@ -833,7 +749,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
                   (r.nextBool() ? 1 : -1) *
                       (PetMetrics.walkMin + r.nextDouble() * (PetMetrics.walkMax - PetMetrics.walkMin)))
               .clamp(0.0, 1.0);
-    // Not into an area it keeps out of, not past the perch's ends.
     final (lo, hi) = _range(spot);
     final endX = _clear(spot, (to * spot.rect.width).clamp(lo, hi));
     final startX = _footX(spot);
@@ -881,16 +796,13 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     _reaction = null;
   }
 
-  // ── Touch ──────────────────────────────────────────────────────────────────
 
   void _onTapUp(TapUpDetails details) {
     final pack = _pack;
     if (pack == null) return;
     ref.read(petInteractionProvider.notifier).touch();
     final pet = ref.read(petScopedStateProvider(_scope));
-    // Asleep: the touch wakes it, no poke on top of the yawn.
     if (pet.state == PetStateName.sleeping || pet.state == PetStateName.waking) return;
-    // Ringing: a tap goes to see what waits, like the bubble.
     if (pet.state == PetStateName.notification && pet.target != null) {
       Feel.tick();
       final question = ref.read(petPendingProvider).where((p) => p.target == pet.target).firstOrNull?.question ?? false;
@@ -902,14 +814,12 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
       ..removeWhere((t) => now.difference(t) > PetMetrics.tickleWithin)
       ..add(now);
     if (_taps.length >= PetMetrics.annoyedTaps && pack.reactions.containsKey('annoyed')) {
-      // Tapped through a whole tickle and on: that is enough (felt; the knock is for deletes).
       _taps.clear();
       Feel.haptic(Haptic.thud);
       _play(pack.reactionOutOf('annoyed', PetLayer.random));
       return;
     }
     if (_taps.length >= PetMetrics.tickleTaps) {
-      // Tapping on keeps the tickle going.
       Feel.tap();
       _play(pack.reactionOutOf('tickle', PetLayer.random));
       return;
@@ -950,7 +860,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     final (lo, hi) = _range(spot);
     setState(() {
       _dragFoot = (_dragFoot + details.delta.dx).clamp(lo, hi);
-      // Held up a little; pulling up lifts it further, with some give.
       _lift = (_lift + details.delta.dy * 0.4).clamp(-PetMetrics.dragLift * 4, -PetMetrics.dragLift * 0.5);
     });
   }
@@ -983,9 +892,7 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     await showPetMenu(context, pack: pack);
   }
 
-  // ── Build ──────────────────────────────────────────────────────────────────
 
-  /// [origin] moved so the canvas's top-left lands on a device pixel.
   Offset _snap(PerchSpot spot, Offset origin) {
     final dpr = _dpr;
     final global = _stageGlobal + spot.rect.topLeft + origin;
@@ -1017,7 +924,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     }
 
     final pet = ref.watch(petScopedStateProvider(_scope));
-    // A new state (or the pack just arrived): arm what goes with it.
     if (pet.state != _lastState || !identical(pack, _statePack)) {
       _lastState = pet.state;
       _statePack = pack;
@@ -1042,7 +948,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     final canvas = Size(pack.canvas.width * s, pack.canvas.height * s);
     final footX = _footX(spot);
 
-    // Hop: from the old foot point to the new along an arc.
     final t = _hop.value;
     final eased = Curves.easeInOut.transform(t);
     final hop = _hopFrom * (1 - eased) + Offset(0, t < 1 ? -PetMetrics.hopHeight * 4 * t * (1 - t) : 0);
@@ -1056,8 +961,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     _anim = anim;
     final flip = _walking && pack.mirrorWalking(right: _walkRight);
 
-    // Only the body takes touches: the animation's hit box, never below the
-    // foot line (the capsule under it keeps its taps).
     final box = pack.hitBoxFor(anim);
     final mirrored = flip
         ? Rect.fromLTRB(2 * pack.anchorX - box.right, box.top, 2 * pack.anchorX - box.left, box.bottom)
@@ -1070,11 +973,8 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     );
     final shown = visible && _ready;
     final fadeDuration = AppMotion.of(context, AppMotion.standard);
-    // Resume before the first visible fade-in frame; a reversed fade keeps running.
     if (shown) _bodyFullyHidden = false;
     final pauseSprite = !visible && (_bodyFullyHidden || fadeDuration == Duration.zero);
-    // On desktop Skia, stride high-rate ambient idle/sleeping loops to preserve exact
-    // real-time cycle duration without presenting 20 full-window frames per second.
     final ambientIdle =
         isDesktop &&
         !_dragging &&
@@ -1099,20 +999,16 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
           duration: fadeDuration,
           curve: AppMotion.std,
           onEnd: () {
-            // A show request may have arrived since the fade began.
             if (shown) return;
-            // Zero-duration completion may happen while widgets are updating.
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted || (_visible && _ready) || _bodyFullyHidden) return;
               setState(() => _bodyFullyHidden = true);
             });
           },
           child: MediaQuery(
-            // A drag starts after 6dp (the default slop is far more).
             data: MediaQuery.of(context)
                 .copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: PetMetrics.dragSlop / 2)),
             child: GestureDetector(
-              // The pet follows the finger from where it went down.
               dragStartBehavior: DragStartBehavior.down,
               onTapUp: _onTapUp,
               onLongPress: _menu,
@@ -1135,7 +1031,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
                       minFrameMs: spriteMinFrameMs,
                       onShown: () {
                         if (_ready) return;
-                        // Shown during a frame: ready right after it.
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted && !_ready) setState(() => _ready = true);
                         });
@@ -1152,8 +1047,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
 
     final bubble = shown && !_dragging ? pet.bubble : null;
     const room = 160.0;
-    // Over the head, and over what the state holds up (Deepy's 「!」, a
-    // thought cloud): the higher of the body and the state's own art.
     final stateAnim = _variant ?? pack.animFor(pet.state, tier: pet.tier);
     final headArt = math.min(pack.contentBox.top, stateAnim.box.top) * s;
     final bubbleBox = Size(math.max(0, _stage.width - 2 * PetMetrics.bubbleMargin), room);
@@ -1206,11 +1099,9 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
   }
 }
 
-/// Places the bubble over the pet's head, kept inside the page.
 class _BubbleLayout extends SingleChildLayoutDelegate {
   _BubbleLayout(this.centre);
 
-  /// The pet's centre, in the box's coordinates.
   final double centre;
 
   @override
@@ -1226,7 +1117,6 @@ class _BubbleLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(_BubbleLayout old) => old.centre != centre;
 }
 
-/// An upward flick sends the bubble away without opening anything.
 class _Swipe extends StatelessWidget {
   const _Swipe({super.key, required this.onSwipeUp, required this.child});
 
@@ -1242,7 +1132,6 @@ class _Swipe extends StatelessWidget {
   );
 }
 
-/// Takes touches only inside [rect].
 class _HitRect extends SingleChildRenderObjectWidget {
   const _HitRect({required this.rect, super.child});
 

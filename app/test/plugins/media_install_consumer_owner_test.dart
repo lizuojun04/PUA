@@ -16,7 +16,6 @@ import '../chat/support/harness.dart';
 import '../state/read_list_refresh_test.dart' show FixedHost, SwitchConnection, switchConnectionProvider;
 import 'support/fake_plugin_host.dart';
 
-// Gate only reconnection establishment; preserve the real DshMux state machine.
 class _RecoveryCarrier extends FakePluginCarrier {
   Completer<void>? reopen;
 
@@ -85,8 +84,6 @@ void main() {
       expect(a.argsOf('pluginManager/installBundle'), hasLength(1));
       expect(sheetRoute.isCurrent, isTrue);
       if (scenario == 'first-ready') {
-        // HTTP/plugin RPCs can be pending before the first mux is started.
-        // Cross that boundary while the real install is still unresolved.
         expect(ac.mux.generation, isNull);
         expect(ac.mux.lastReadyGenerationNumber, 0);
         expect(reply.isCompleted, isFalse);
@@ -116,7 +113,6 @@ void main() {
         container.read(activeHostProvider.notifier).select(const HostRef.ssh('fake-host'));
         container.read(switchConnectionProvider.notifier).set(bh);
         if (scenario == 'roundtrip') {
-          // No frame between A -> B -> A: final equality cannot prove ownership.
           container.read(activeHostProvider.notifier).select(HostRef.local);
           container.read(switchConnectionProvider.notifier).set(ah);
         }
@@ -124,7 +120,6 @@ void main() {
         expect(sheetContext.mounted, isTrue);
       }
       if (scenario == 'client') {
-        // Same selected Host, but a different underlying client owns the screen.
         container.read(switchConnectionProvider.notifier).set(fakeHost(bc, label: 'Replacement A'));
         await tester.pump();
       }
@@ -134,8 +129,6 @@ void main() {
         final originalHost = container.read(pluginHostProvider)!;
         final originalGeneration = ac.mux.generation;
         final running = container.read(pluginInstallsProvider).values.single;
-        // Observe the actual controller result via its existing duplicate waiter.
-        // This does not submit another RPC.
         recoveredJob = container.read(pluginInstallsProvider.notifier).install(running.request);
         a.handlers['pluginManager/waitForInstall'] = (_) => recoveredReply.future;
         a.reopen = Completer<void>();
@@ -151,7 +144,6 @@ void main() {
         await tester.pump();
         expect(a.argsOf('pluginManager/waitForInstall'), hasLength(1));
         expect(a.argsOf('pluginManager/waitForInstall').single['requestId'], running.requestId);
-        // The reconnect backoff advances in the widget clock; openLink stays gated.
         await tester.pump(const Duration(seconds: 1));
         a.reopen!.complete();
         await tester.pump();

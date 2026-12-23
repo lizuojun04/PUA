@@ -80,7 +80,6 @@ extension _GameplayCastOperations on TavernEngine {
           message: 'The source pack version does not exist.',
         );
       }
-      // Tombstones retain immutable originals and remain explicit import sources.
       if (captured.kind == TavernCastSourceKind.packManifest) {
         text = jsonEncode(_gameplayCastMember(version.manifest['dshgo'], localCastId));
       } else {
@@ -108,8 +107,6 @@ extension _GameplayCastOperations on TavernEngine {
       mediaRefs = assets.keys.toList();
       media = assets.isEmpty ? TavernAuthoringMediaSelection.none : TavernAuthoringMediaSelection.seedCaptured;
       if (assets.isNotEmpty) {
-        // This internal supplied-media branch is also used by saved seeds.
-        // Its bytes here are the selected immutable pack files, not a new seed.
         capturedMedia = AuthoringCardMedia(
           sourceFormat: TavernCardFormat.json,
           originalBytes: Uint8List.fromList(utf8.encode(text)),
@@ -241,8 +238,6 @@ Map<String, Object?> _gameplayCastMember(Object? dshgo, String localCastId) {
   if (selected == null) {
     throw const TavernGameplayException(code: 'cast_not_found', message: 'The selected cast member does not exist.');
   }
-  // The same actual CardCodec authority intake used by prepared imports validates
-  // the complete data. It does not adopt the runtime-defaulted projection.
   return {'spec': 'chara_card_v3', 'spec_version': '3.0', 'data': selected['card']};
 }
 

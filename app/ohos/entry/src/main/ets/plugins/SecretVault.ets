@@ -10,7 +10,6 @@ export class SecretStorageError extends Error {
   constructor(code: string, message: string) { super(message); this.code = code; }
 }
 
-// These failures describe the service call, not invalid ciphertext or key material.
 class RetryableSecretStorageError extends SecretStorageError {
   constructor() { super('secrets_unavailable', '系统安全密钥暂不可用，请重试。'); }
 }
@@ -21,8 +20,6 @@ class SecretRecord {
   constructor(key: string, value: string) { this.key = key; this.value = value; }
 }
 
-// Only ciphertext is written to the app-private directory. The key stays in HUKS.
-// One queue spans plugin/engine instances in this process; it is not a cross-process lock.
 export class SecretVault {
   private static tail: Promise<void> = Promise.resolve();
   private static durabilityWarned: boolean = false;
@@ -71,7 +68,6 @@ export class SecretVault {
       { tag: huks.HuksTag.HUKS_TAG_PADDING, value: huks.HuksKeyPadding.HUKS_PADDING_NONE },
       { tag: huks.HuksTag.HUKS_TAG_BLOCK_MODE, value: huks.HuksCipherMode.HUKS_MODE_GCM },
       { tag: huks.HuksTag.HUKS_TAG_AUTH_STORAGE_LEVEL, value: huks.HuksAuthStorageLevel.HUKS_AUTH_STORAGE_LEVEL_CE },
-      // API 20+, within this app's API 26 minimum. Never replace an existing key.
       { tag: huks.HuksTag.HUKS_TAG_KEY_OVERRIDE, value: false }
     ];
   }
@@ -100,16 +96,11 @@ export class SecretVault {
     ] };
     try { return await huks.isKeyItemExist(SecretVault.alias, options); }
     catch (error) {
-      // The public Promise API reports an absent alias by rejection, not only false.
       if ((error as BusinessError).code === 12000011) return false;
       throw error as Error;
     }
   }
 
-  // A failed recovery can leave an unusable alias after the ciphertext is gone.
-  // Probe the existing key without generating one or publishing any ciphertext.
-  // Only a failure of the key itself says so: a key service or random source that
-  // can't answer may pass, and clearing here costs nothing, as no ciphertext is left.
   private async probeKey(current: () => void): Promise<void> {
     let nonce: Uint8Array;
     try {
@@ -184,13 +175,10 @@ export class SecretVault {
       finished = true;
       if (result.outData) parts.push(result.outData);
       current();
-      // In particular, no partial decryption is exposed before GCM authentication succeeds.
       return this.join(parts);
     } catch (error) {
       if (error instanceof SecretStorageError) throw error;
       const code = (error as BusinessError).code;
-      // Public HUKS API: IPC communication failure / insufficient memory.
-      // A later attempt can succeed with exactly the same key and ciphertext.
       if (code === 12000005 || code === 12000014) throw new RetryableSecretStorageError();
       if (encrypt) throw this.unavailable();
       throw this.unreadable();
@@ -287,7 +275,6 @@ export class SecretVault {
       catch (error) { if ((error as BusinessError).code !== 13900015) throw error as Error; }
       await this.directoryExists();
     }
-    // Public fs has mkdtemp, not an invented EXCL flag. The staging directory is private and unique.
     const staging = await fs.mkdtemp(this.directory + '/write-XXXXXX');
     const temporary = staging + '/ciphertext';
     let published = false;
@@ -317,7 +304,6 @@ export class SecretVault {
     }
   }
 
-  // Only called after rename/unlink commits. Failure affects durability, not visibility.
   private async syncDirectory(path: string): Promise<void> {
     try {
       const directory = await fs.open(path, fs.OpenMode.READ_ONLY | fs.OpenMode.DIR | fs.OpenMode.NOFOLLOW);
@@ -330,7 +316,6 @@ export class SecretVault {
     }
   }
 
-  // Deliberately does not load/decrypt: the confirmed recovery must work on corrupt data.
   recover(current: () => void): Promise<void> {
     return this.queue(async (): Promise<void> => {
       current();
@@ -339,13 +324,10 @@ export class SecretVault {
         const insideDirectory = stat.isDirectory() && !stat.isSymbolicLink();
         current();
         let removed = false;
-        // Remove only the fixed entry if it is a file/link, never follow its target.
         try { await fs.unlink(insideDirectory ? this.path : this.directory); removed = true; }
         catch (error) { if ((error as BusinessError).code !== 13900002) throw error as Error; }
         if (removed) await this.syncDirectory(insideDirectory ? this.directory : this.filesDir);
       }
-      // Clear ciphertext first: a failed unlink must not destroy its usable key.
-      // Do not query key existence: an existing but unusable alias also needs deletion.
       current();
       const options: huks.HuksOptions = { properties: [
         { tag: huks.HuksTag.HUKS_TAG_AUTH_STORAGE_LEVEL, value: huks.HuksAuthStorageLevel.HUKS_AUTH_STORAGE_LEVEL_CE }

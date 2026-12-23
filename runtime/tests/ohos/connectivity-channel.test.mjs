@@ -1,5 +1,3 @@
-// Runs the actual ArkTS channel body after TypeScript erasure with controlled
-// OS/Flutter boundaries. This is not an ArkTS compiler or a device test.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

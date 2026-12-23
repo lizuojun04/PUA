@@ -1,4 +1,3 @@
-// External 16kHz PCM captions via Core Speech Kit (compiled via --hms-stubs; verify on device).
 import type { speechRecognizer } from '@kit.CoreSpeechKit';
 import { loadSpeechKit, SpeechKit } from './HmsKits';
 import { HmsVoiceRecognizer } from './HmsVoiceRecognizer';
@@ -61,7 +60,6 @@ export class HmsStreamingAsr {
 
   private async acquire(): Promise<void> {
     if (!canIUse('SystemCapability.AI.SpeechRecognizer')) throw new Error('unavailable');
-    // A prewarmed ordinary dictation engine may be released; an active one may not.
     await HmsVoiceRecognizer.releaseIdle();
     if (!this.live || !this.current()) return;
     if (!HmsAsrLease.claim(this.token)) throw new Error('busy');
@@ -109,7 +107,6 @@ export class HmsStreamingAsr {
     if (result.result.length > 200000) { this.fail('text-limit'); return; }
     this.latest = result.isFinal ? '' : result.result;
     this.emit({ type: result.isFinal ? 'final' : 'partial', text: result.result });
-    // isFinal is a sentence boundary, isLast is not a physical release signal.
   }
 
   failed(id: string, code: number): void {
@@ -121,7 +118,6 @@ export class HmsStreamingAsr {
     if (this.latest.length > 0) this.emit({ type: 'final', text: this.latest });
     this.latest = ''; this.ready = false; this.sessionId = '';
     if (this.rotating && (!this.finishing || this.queue.length > 0)) {
-      // Never call the service again from its own result/completion listener.
       Promise.resolve().then((): void => {
         if (this.live && this.current()) this.startSession();
       }).catch((error: Error): void => this.fail(error.message));
@@ -145,7 +141,6 @@ export class HmsStreamingAsr {
       if (this.finishing) this.requestFinish();
       return;
     }
-    // Core Speech specifies 640 bytes per 20ms. No burst catch-up after a pause.
     this.timer = setTimeout((): void => {
       this.timer = -1;
       const engine: speechRecognizer.SpeechRecognitionEngine | null = this.engine;
@@ -154,8 +149,6 @@ export class HmsStreamingAsr {
       try { engine.writeAudio(this.sessionId, pcm); }
       catch (_) { this.fail('write'); return; }
       this.samples += 320;
-      // The writeAudio API still states 60s even though long mode permits 8h.
-      // Bound each input session; transition latency remains in the finite queue.
       if (this.samples >= 55000 * 16 && !this.finishing) {
         this.rotating = true; this.ready = false; this.requestFinish(); return;
       }
@@ -213,8 +206,6 @@ export class HmsStreamingAsr {
       const engine: speechRecognizer.SpeechRecognitionEngine | null = this.engine;
       if (engine !== null) {
         if (this.sessionId.length > 0) { try { engine.cancel(this.sessionId); } catch (_) {} }
-        // Successful shutdown is the physical release boundary. A failure keeps
-        // engine and token for stop retry and prevents a second ASR allocation.
         engine.shutdown(); this.engine = null;
       }
       HmsAsrLease.release(this.token);

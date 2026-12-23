@@ -8,8 +8,6 @@ import '../features/feature_widgets.dart';
 import '../theme/app_icons.dart';
 import 'install_card.dart';
 
-/// The same connection states as the team home, for a directly opened Bot or
-/// room page. Only a ready team can establish that an entity is gone.
 class DsBotUnavailableMessage extends ConsumerWidget {
   const DsBotUnavailableMessage({super.key, required this.status, required this.goneIcon, required this.goneTitle});
 

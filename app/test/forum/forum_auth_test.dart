@@ -1,7 +1,3 @@
-// User API Key sign-in: the RSA half against OpenSSL (the library Discourse's
-// Ruby uses), the authorize URL, the redirect, sign-out; and the HTTP client's
-// headers, paths and error mapping.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -31,9 +27,6 @@ void main() {
 
   group('RSA', () {
     test('decrypts what OpenSSL encrypted with OAEP and with PKCS#1 v1.5', () {
-      // `openssl pkeyutl -encrypt -pkeyopt rsa_padding_mode:oaep|pkcs1` with
-      // the fixture's public key, base64 with line breaks (like Ruby's
-      // Base64.encode64).
       expect(utf8.decode(decryptForumPayload(fixtureText('rsa_oaep.b64'), _keys)), _payload);
       expect(utf8.decode(decryptForumPayload(fixtureText('rsa_pkcs1.b64'), _keys)), _payload);
     });
@@ -120,7 +113,6 @@ void main() {
       expect(q['public_key'], _keys.publicPem);
       expect(q['nonce'], hasLength(32));
       expect(q['client_id'], hasLength(32));
-      // The pending nonce survives the app being killed.
       final pending = jsonDecode((await store.read('pending'))!) as Map;
       expect(pending['nonce'], q['nonce']);
     });
@@ -131,7 +123,6 @@ void main() {
       await c.read(forumAuthProvider.notifier).signIn();
       final nonce = browser.opened.single.queryParameters['nonce'];
       final payload = jsonEncode({'key': 'user-api-key-1', 'nonce': nonce, 'push': false, 'api': 4});
-      // Ruby's Base64.encode64 breaks lines every 60 characters.
       final b64 = base64.encode(encryptForumPayload(utf8.encode(payload), _keys));
       final wrapped = [for (var i = 0; i < b64.length; i += 60) b64.substring(i, (i + 60).clamp(0, b64.length))]
           .join('\n');
@@ -149,7 +140,6 @@ void main() {
       expect(saved['key'], 'user-api-key-1');
       expect(built.last.$2?.key, 'user-api-key-1');
 
-      // A new container (app restart) restores the session.
       final again = container();
       await settled(again);
       expect(again.read(forumAuthProvider).signedIn, isTrue);
@@ -182,7 +172,7 @@ void main() {
       expect(await store.read('session:$forumDefaultBaseUrl'), isNull);
 
       await store.write('session:$forumDefaultBaseUrl', jsonEncode({'key': 'k2', 'client': 'c1'}));
-      api.user = null; // currentUser → forbidden, as with a revoked key
+      api.user = null;
       final d = container();
       await settled(d);
       expect(d.read(forumAuthProvider).signedIn, isFalse);
@@ -208,7 +198,6 @@ void main() {
         await settled(c);
         await c.read(forumAuthProvider.notifier).authorizeUrl();
         expect(pairs, 1);
-        // What a failed read of the store looks like from here: the saved pair is gone.
         await store.delete('rsa');
         c.invalidate(forumAuthProvider);
         await settled(c);

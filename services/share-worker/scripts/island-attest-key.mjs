@@ -1,4 +1,3 @@
-// node scripts/island-attest-key.mjs /outside/the/repo/island.pk8
 import { generateKeyPairSync } from 'node:crypto';
 import { realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';

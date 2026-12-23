@@ -1,5 +1,3 @@
-// Actual FilesMediaPlugin + HmsPdfPages + PdfInput; only platform/Flutter boundaries
-// are doubles. Linux descriptors and Poppler oracle bytes are real.
 import assert from 'node:assert/strict';
 import fsp from 'node:fs/promises';
 import { join } from 'node:path';

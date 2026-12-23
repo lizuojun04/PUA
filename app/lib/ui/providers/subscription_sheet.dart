@@ -1,7 +1,3 @@
-// 订阅登录 (a sheet): ChatGPT / Claude sign-in through the engine's bridge. One
-// body per step of the attempt: preparing, finish in the browser, enter a code,
-// paste a code, signed in, not completed.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,14 +15,11 @@ import '../common/smooth_size.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// A subscription's monogram letter (a plain letter, no brand mark).
 String subscriptionLetter(Subscription s) => switch (s) {
   Subscription.chatgpt || Subscription.chatgptOfficial => 'G',
   Subscription.claude => 'C',
 };
 
-/// Opens the sign-in sheet; true once signed in. Closing it cancels the
-/// attempt.
 Future<bool> showSubscriptionLogin(BuildContext context, Subscription subscription, {bool newAccount = false}) async {
   final signedIn = await showAppSheet<bool>(
     context,
@@ -48,10 +41,8 @@ class SubscriptionLoginSheet extends ConsumerStatefulWidget {
   final Subscription subscription;
   final bool newAccount;
 
-  /// Poll interval (tests shorten it).
   final Duration interval;
 
-  /// How long 「已登录」 stays before the sheet closes.
   static const doneDwell = Duration(milliseconds: 900);
 
   @override
@@ -62,11 +53,9 @@ class _SubscriptionLoginSheetState extends ConsumerState<SubscriptionLoginSheet>
   LoginSession? _session;
   final _answer = TextEditingController();
 
-  /// The URL already handed to the browser for this attempt.
   String? _opened;
   bool _browserFailed = false;
 
-  /// Which button just copied (its label reads 「已复制」 for a moment).
   String? _copied;
   Timer? _copiedTimer;
   Timer? _doneTimer;
@@ -104,7 +93,6 @@ class _SubscriptionLoginSheetState extends ConsumerState<SubscriptionLoginSheet>
       unawaited(_open(step.url!));
     }
     if (step.phase == LoginPhase.done && _doneTimer == null) {
-      // Signed in through the browser: close its tab and come back here.
       if (_opened != null) unawaited(ref.read(appForegroundProvider)());
       refreshAfterSubscriptionChange(ref);
       _doneTimer = Timer(SubscriptionLoginSheet.doneDwell, () {
@@ -218,7 +206,6 @@ class _SubscriptionLoginSheetState extends ConsumerState<SubscriptionLoginSheet>
   }
 }
 
-/// A quiet ring and one line.
 class _Waiting extends StatelessWidget {
   const _Waiting({super.key, required this.label, this.tall = false});
 
@@ -244,7 +231,6 @@ class _Waiting extends StatelessWidget {
   }
 }
 
-/// 64 round badge, like [EmptyView]'s.
 class _Badge extends StatelessWidget {
   const _Badge({required this.icon, this.color, this.fill});
 
@@ -271,7 +257,6 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// Badge, a title, a line under it: the head of every step.
 class _Head extends StatelessWidget {
   const _Head({required this.badge, required this.title, this.line});
 
@@ -295,7 +280,6 @@ class _Head extends StatelessWidget {
   }
 }
 
-/// Two equal buttons side by side.
 class _Pair extends StatelessWidget {
   const _Pair({required this.left, required this.right});
 
@@ -422,11 +406,9 @@ class _DeviceBody extends StatelessWidget {
   }
 }
 
-/// Chinese text: the flow's own words are shown only when already localized.
 // l10n:keep detects Chinese engine text
 final _cjk = RegExp(r'[\u4e00-\u9fff]');
 
-/// What a prompt asks for, from the flow's wording: a redirect URL or a code.
 String promptTitle(String? message) {
   final m = message?.toLowerCase() ?? '';
   // l10n:keep matches the engine’s prompt wording
@@ -467,7 +449,6 @@ class _PromptBodyState extends State<_PromptBody> with FieldPaste<_PromptBody> {
   @override
   void didUpdateWidget(_PromptBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Another question on the same field: a paste still waiting was for the last one.
     if (oldWidget.helper != widget.helper || oldWidget.hint != widget.hint) cancelPaste();
   }
 

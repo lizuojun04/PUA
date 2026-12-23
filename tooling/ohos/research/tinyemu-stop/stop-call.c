@@ -61,9 +61,8 @@ int main(int argc, char **argv) {
     printf("{\"controlled\":%s,\"joined\":%s,\"joinError\":%d,\"apiResult\":%d,\"inputFlagsUnchanged\":%s,\"flagsUnchanged\":%s,\"callbacks\":%d}\n",
         controlled?"true":"false",joined?"false":"true",joined,result,fcntl(in_fd,F_GETFL)==input_flags?"true":"false",fcntl(out_fd,F_GETFL)==flags?"true":"false",atomic_load(&polls));
     fflush(stdout);
-    if(joined) return 1; /* Own test process exit; no product cleanup claim. */
+    if(joined) return 1;
     if(controlled && controlled(config,in_fd,out_fd,initialized,stopping,NULL)!=TEMU_EMBED_OWNER_UNRELEASED) return 72;
     close(input[1]);close(in_fd);close(out_fd);if(!closed)close(peer[1]);
-    /* Library and VM allocations deliberately retained until test process end. */
     return result==(closed?TEMU_EMBED_OUTPUT_UNRELEASED:TEMU_EMBED_CANCELLED_UNRELEASED) && fcntl(out_fd,F_GETFL)==-1 ? 0:2;
 }

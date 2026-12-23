@@ -1,9 +1,3 @@
-// Daily token ledger: what every session used per local day and per model,
-// kept in $DSH_HOME/cache/pua-example-usage/days.json (last 30 days).
-// Calls are counted live from `session/event`s, and a session's earlier calls
-// (made before the plugin was watching) once when it is first looked at.
-// Each session's last counted event `seq` is kept, so a call is never
-// counted twice: not live and again from the log, not again after a restart.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -26,15 +20,11 @@ function cleanTotals(raw) {
 }
 
 export class Ledger {
-  /** @param {{ path?: string | null, now?: () => number }} [options] path null = memory only (tests). */
   constructor(options = {}) {
     this.path = options.path === undefined ? defaultLedgerPath() : options.path
     this.now = options.now ?? Date.now
-    /** @type {Record<string, { totals: import('./tally.js').Totals, models: Record<string, number> }>} */
     this.days = {}
-    /** @type {Record<string, { seq: number, day: string }>} sessionId -> last counted event. */
     this.marks = {}
-    /** Calls before this were possibly counted by a ledger that kept no marks (v1): not taken from logs. */
     this.backfillFrom = 0
     this.timer = undefined
     this.load()
@@ -59,14 +49,9 @@ export class Ledger {
         this.days[day] = { totals: cleanTotals(entry.totals), models }
       }
     } catch {
-      // First run, or a damaged file: start empty.
     }
   }
 
-  /**
-   * Count one model call at epoch-ms `time`. With the `session` id and the
-   * event's `seq`, a call already counted is skipped. Returns whether it counted.
-   */
   add(time, totals, model, session, seq) {
     const day = dayKey(time)
     if (typeof session === 'string' && Number.isInteger(seq)) {
@@ -83,11 +68,6 @@ export class Ledger {
     return true
   }
 
-  /**
-   * A session's calls from its log (`events`, the first `inherited` belong
-   * to the session it was forked from): those within the kept days that are
-   * not counted yet.
-   */
   backfill(session, events, inherited = 0) {
     const oldest = lastDays(this.today(), KEEP_DAYS)[0]
     for (let i = inherited; i < events.length; i++) {
@@ -99,7 +79,6 @@ export class Ledger {
     }
   }
 
-  /** @returns {{ totals: import('./tally.js').Totals, models: Record<string, number> }} */
   day(key) {
     return this.days[key] ?? { totals: emptyTotals(), models: {} }
   }
@@ -131,7 +110,6 @@ export class Ledger {
       writeFileSync(`${this.path}.tmp`, JSON.stringify({ v: 2, days: this.days, marks: this.marks, backfillFrom: this.backfillFrom }))
       renameSync(`${this.path}.tmp`, this.path)
     } catch {
-      // Read-only home: keep counting in memory.
     }
   }
 

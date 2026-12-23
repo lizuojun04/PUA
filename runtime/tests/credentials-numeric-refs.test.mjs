@@ -1,5 +1,3 @@
-// Real engine parser and Cordis credential service; synthetic files, no engine account or network.
-// DSH_TEST_PREFIX=/private/locked/prefix node --test runtime/tests/credentials-numeric-refs.test.mjs
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -86,7 +84,6 @@ test('real service activates without rewriting and preserves numeric entries acr
     await writeFile(filename, original, { mode: 0o600 });
     await ctx.credentials.reconcileFromDisk();
     assert.equal((await ctx.credentials.resolve('QQBOT_CRED_APP_ID')).value, '00012345');
-    // An external malformed edit must block the lock-protected write, preserving every byte.
     const broken = original.replace('KEY: "synthetic-key"', 'KEY: {nested: synthetic-secret}');
     await writeFile(filename, broken, { mode: 0o600 });
     await assert.rejects(ctx.credentials.set('OTHER', 'next'), /must be a string/);

@@ -1,6 +1,3 @@
-// Owner-run pinned-engine coverage. No real model network: the existing fixture
-// captures the actual direct adapter's POST and returns synthetic SSE replies.
-// DSH_PREFIX must include companion-phone-memory-request.diff.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFixture, requestSystemText } from './fixtures/companion-recall-engine.mjs';
@@ -100,8 +97,6 @@ integration('actual Session replay and compaction contain no request-only phone 
   fail(() => f.prepare(restored, 'reuse-history'), 'memory-context-stale');
   await f.send(restored, 'plain-replay');
   assert.doesNotMatch(JSON.stringify(f.requests.at(-1).body.messages), /A03_PHONE_SELECTED/);
-  // Only token pricing is controlled. The maintained Session surface, actual
-  // compactor, summary channel and provider serialization remain pinned code.
   f.ctx.provide('tokenMeter', {
     measure(session) { const nodes = session.surface.nodes.map(seq => ({ seq, tokens: 1024, heuristicTokens: 1024 }));
       return { nodes, totalTokens: nodes.length * 1024 }; },

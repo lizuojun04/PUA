@@ -28,8 +28,6 @@ void main() {
       deleteError: PathNotFoundException(saved.file.path, const OSError('Linux delete folded lookup error', 2)),
     );
     await _expectRejected(h, saved, fault, denied);
-    // These algorithm-specific checks deliberately follow the public outcome
-    // oracle. The old product must first fail with acknowledged=true / A.
     expect(fault.opens, 1);
     expect(fault.deletes, 0);
     expect(fault.followLinks, [true]);
@@ -111,8 +109,6 @@ void main() {
   });
 
   test('a managed regular file requires a readable source before deletion', () async {
-    // Cover both the original exists=true route and a file revealed by the
-    // follow-up type lookup after exists had returned false.
     for (final hiddenExists in [false, true]) {
       final saved = await h.importA();
       final denied = PathAccessException(
@@ -153,9 +149,6 @@ void main() {
     expect(await marker.readAsString(), 'not a lorebook file');
 
     final saved = await h.importA();
-    // Remove only the real source to create a genuine missing leaf while the
-    // public reads still have the imported A / source name / report cached.
-    // No private cache or SQL writes are used to establish this condition.
     await saved.file.delete();
     expect(await h.engine.lorebook(saved.id), saved.raw);
     expect(await h.engine.readImportReport(TavernImportKind.lorebook, saved.id), isNotNull);
@@ -188,17 +181,12 @@ Future<Object> _expectRejected(
     } catch (error) {
       failure = error;
     }
-    // Keep the lookup fault active while observing the public cache views.
-    // Clearing a cache before a failed delete would make these reads absent.
     whileFaulted = await h.snapshot(saved.id);
   });
   final sourceAfter = await saved.file.readAsBytes();
   await h.reopen();
   final reopened = await h.engine.lorebook(saved.id);
 
-  // First defect-specific assertion: old code acknowledges deletion, yet an
-  // actual engine reopen still returns A. Missing new open() calls, timing,
-  // compile errors and failure to reach an injected gate are not this oracle.
   expect(
     <String, Object?>{'deleteAcknowledged': failure == null, 'reopenedName': reopened?['name']},
     {'deleteAcknowledged': false, 'reopenedName': 'A'},
@@ -430,8 +418,6 @@ class _DeleteFault {
         },
       );
     } finally {
-      // Test cleanup cannot conceal a leaked product handle: count every
-      // descriptor that only the test, rather than probe.close(), releases.
       for (final handle in handles) {
         if (!handle.released) {
           cleanupCloses++;

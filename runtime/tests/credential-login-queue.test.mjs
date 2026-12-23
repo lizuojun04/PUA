@@ -1,5 +1,3 @@
-// Synthetic built-in API-key login; actual Cordis/authorization/local store, no network.
-// DSH_PREFIX=<isolated actual prefix> node --test credential-login-queue.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -32,11 +30,9 @@ for (const cancel of [false, true]) test(`builtin API-key login ${cancel ? 'canc
   let updated = 0;
   const unwatch = ctx.on('credentials/record-updated', observed => { if (observed === key) updated++; });
   t.after(unwatch);
-  // An admitted actual mutation holds the real document lock and the provider queue.
   const holding = provider.modifyRecord('synthetic/hold', async () => { entered.resolve(); await release.promise; return undefined; });
   await Promise.race([entered.promise, holding.then(() => { throw Error('hold ended before entering mutation'); })]);
   const enqueue = provider.enqueue;
-  // Observation only: delegate unchanged to the actual queue before exposing the barrier.
   t.mock.method(provider, 'enqueue', function(work) { const result = enqueue.call(this, work); queued.resolve(); return result; });
   let prompts = 0;
   const running = ctx.authorization.begin({ key, method: 'api-key', interaction: {
@@ -56,7 +52,6 @@ for (const cancel of [false, true]) test(`builtin API-key login ${cancel ? 'canc
   t.mock.restoreAll();
   release.resolve();
   await holding;
-  // Real later mutation is a complete queue/lock drain barrier, not a time delay.
   await provider.modifyRecord('synthetic/drain', async () => undefined);
   const result = await outcome;
   assert.equal(result.error, undefined);

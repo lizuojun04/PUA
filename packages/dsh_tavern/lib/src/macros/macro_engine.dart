@@ -1,7 +1,4 @@
-// Port of SillyTavern 1.19.0's new macro engine and common definitions.
 // Source: https://github.com/SillyTavern/SillyTavern
-// Commit: 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
-// The deterministic PRNG below also carries David Bau's MIT notice.
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -13,7 +10,6 @@ part 'legacy_macro_engine.dart';
 part 'message_variable_macros.dart';
 part 'script_macro_adapter.dart';
 
-/// A message on the active chat path. Message ids are indices in this path.
 class MacroMessage {
   const MacroMessage({
     required this.text,
@@ -31,14 +27,10 @@ class MacroMessage {
   final int? swipeId;
   final int? swipeCount;
 
-  /// Distinguishes an explicit ST null from an absent swipe_id for legacy
-  /// currentSwipeId. Ignored when [swipeId] is present, and by [MacroEngine].
   final bool swipeIdIsNull;
   final DateTime? sentAt;
 }
 
-/// Detached history inputs for display. Positions retain the full physical
-/// path's indices; only messages actually read by history macros need bodies.
 class MacroHistorySnapshot {
   const MacroHistorySnapshot({required this.length, this.last, this.user, this.character, this.previousUser});
   final int length;
@@ -54,19 +46,6 @@ class MacroHistorySnapshot {
       : character;
 }
 
-/// Explicit environment for a single turn; no globals or I/O are consulted.
-///
-/// Variable maps are retained by reference and mutated synchronously. The
-/// caller owns persistence. [card] is the character card's raw data object.
-/// [MacroEngine] expands its fields lazily; [LegacyMacroEngine] prepares all
-/// fields eagerly. Character-field/value caches belong to a single expand call.
-/// [replaceCharacterCard] implements ST's baseChatReplace mode: when false,
-/// new character-field macros return empty text; legacy ones remain literal.
-/// Names and [original] are independent of that switch.
-///
-/// Supply [now], [timeZoneOffset], [locale], and [random] for reproducibility.
-/// Localized date formats and relative time support en and zh-cn. A random
-/// callback must return a finite number in [0, 1). Pick has its own ST PRNG.
 class MacroContext {
   MacroContext({
     Map<String, Object?>? localVariables,
@@ -128,10 +107,6 @@ class MacroContext {
   final Map<String, Object?> localVariables;
   final Map<String, Object?> globalVariables;
 
-  /// The message-variable carrier captured by the caller for this expansion.
-  /// Presence is separate from null. A missing or non-object carrier leaves
-  /// message-variable macros unresolved; an existing nested null is a value.
-  /// The reader never queries storage or mutates this caller-owned snapshot.
   final Object? messageVariables;
   final bool messageVariablesExists;
   final String userName;
@@ -172,27 +147,12 @@ class MacroContext {
   final String locale;
   final double Function() random;
 
-  /// Raw ST chat identity, retained for the legacy engine's falsy cached hash
-  /// fallback. The new engine continues to honor an explicitly supplied zero.
   final String chatId;
   final num chatIdHash;
 
-  /// Observes the hash used at ST's getChatIdHash call sites. The new engine
-  /// calls this for each evaluated pick with a nonempty list; the legacy
-  /// engine calls it while preparing every nonempty expansion's pick pass,
-  /// even if that expansion has no pick. Internal card expansions participate
-  /// in source order. This does not mutate the context: the caller decides
-  /// whether to persist the value and provide it to later contexts.
   final void Function(num)? onChatIdHash;
   final Object? pickRerollSeed;
 
-  /// Observes a character source actually consumed by a macro: `name` or a
-  /// card-field key (`charDepthPrompt` names the nested depth prompt). Supplied
-  /// names, group lists, per-call constants and selected settings overrides do
-  /// not read that source. Legacy eager field preparation alone is not a use;
-  /// macros executed inside a prepared field still report their own reads.
-  /// An observer failure escapes compatibility fallback as its original error.
-  /// Omit this hook to retain ordinary native macro behavior.
   final void Function(String)? onCharacterDependency;
 
   void _observeCharacterDependency(String field) {
@@ -206,27 +166,15 @@ class MacroContext {
   }
 }
 
-// Keep a caller's dependency failure distinguishable from an ordinary invalid
-// macro or post-process failure while it crosses compatibility catch blocks.
 class _MacroDependencyFailure implements Exception {
   const _MacroDependencyFailure(this.error, this.stack);
   final Object error;
   final StackTrace stack;
 }
 
-/// Synchronous AST-based new-macro expansion, with lazy conditional branches.
 class MacroEngine {
   const MacroEngine();
 
-  /// Expands one document. [postProcess] runs on each successfully resolved
-  /// ordinary macro, including nested calls, before insertion into the text.
-  /// Unknown calls, invalid calls and variable shorthand bypass it. If the
-  /// hook throws, the successful macro result is kept. A null hook result
-  /// becomes empty text; other JSON-owned values use JavaScript ToString.
-  /// Internal base expansion of character fields does not inherit the hook.
-  /// [replaceCharacterCard] and [characterOverride] apply only to this call.
-  /// The latter supplies char/group/groupNotMuted, including nested card
-  /// preparation, without changing the shared context or its notChar value.
   String expand(
     String text,
     MacroContext context, {
@@ -249,7 +197,6 @@ class MacroEngine {
     }
   }
 
-  /// ST utils.js getStringHash (cyrb53), including UTF-16 code-unit iteration.
   static int stringHash(String text, [int seed = 0]) {
     const mask = 0xffffffff;
     var h1 = (0xdeadbeef ^ seed) & mask;
@@ -432,7 +379,6 @@ class _Document {
   final List<_Call> calls;
 }
 
-/// Keeps source offsets in UTF-16 units, like Chevrotain and JavaScript.
 class _Parser {
   _Parser(this.text);
   final String text;
@@ -447,7 +393,6 @@ class _Parser {
     while (i + 1 < len) {
       final open = text.indexOf('{{', i);
       if (open < 0) break;
-      // Chevrotain treats surplus opening braces as ordinary text.
       i = open;
       while (i + 2 < len && text.codeUnitAt(i + 2) == 0x7b) {
         i++;
@@ -601,7 +546,6 @@ class _Parser {
   }
 
   void _pairScopes(List<_Call> calls) {
-    // Lists without closing calls need no pairing; avoid quadratic scans.
     if (!calls.any((call) => call.closing)) return;
     final matched = <int>{};
     for (var i = 0; i < calls.length; i++) {
@@ -642,7 +586,6 @@ class _Parser {
 
 const _elseMarker = '\u0000\u001fELSE\u001f\u0000';
 
-// Grammar-only patterns are shared; match objects and evaluation state are not.
 final _macroTimeUtcAlias = RegExp(r'{{time_(UTC[+-]\d+)}}', caseSensitive: false);
 final _macroAngleNames = RegExp(r'<(USER|BOT|CHAR|GROUP|CHARIFNOTGROUP)>', caseSensitive: false);
 final _macroEscapedBraces = RegExp(r'\\([{}])');
@@ -689,7 +632,6 @@ class _Evaluation {
 
   final MacroContext context;
   final String _original;
-  // Pick seeds use the raw input, even after earlier passes change the text.
   late final int contentHash = MacroEngine.stringHash(_original);
   final Map<String, String> overrides;
   final bool replaceCharacterCard;
@@ -742,8 +684,6 @@ class _Evaluation {
     return processors ? _finishText(result) : result;
   }
 
-  // Only a real scoped resolver result may introduce a private callable.
-  // Ordinary macro outputs are String and can never be decoded into one.
   Object evaluateScript(String text) {
     text = _prepareText(text);
     final document = _Parser(text).parse();
@@ -803,9 +743,6 @@ class _Evaluation {
       arguments.add(value);
     }
 
-    // Preserve separators and source whitespace, replacing only argument
-    // ranges. This also mirrors ST's rawInner reconstruction for unknown
-    // scoped calls (including its unusual closing-brace fallback).
     final raw = StringBuffer('{{');
     var cursor = call.start + 2;
     for (var i = 0; i < slices.length; i++) {
@@ -843,13 +780,10 @@ class _Evaluation {
     final callback = postProcess;
     if (callback == null) return result;
     try {
-      // MacroCstWalker coerces a hook's nullish result to the empty string.
       return _jsString(callback(result) ?? '');
     } on _MacroDependencyFailure {
       rethrow;
     } catch (_) {
-      // ST catches postProcess separately from the macro handler. A failed
-      // callback keeps the successful, unprocessed result and its effects.
       return result;
     }
   }
@@ -995,8 +929,6 @@ class _Evaluation {
       case 'charfirstmessage':
         final rawIndex = args.isEmpty ? '0' : trimJsWhitespace(args[0]);
         if (!_macroIntegerArgument.hasMatch(rawIndex)) throw ArgumentError.value(rawIndex);
-        // ST validates integer syntax, then uses Number without an int64 bound.
-        // Out-of-range indexes still resolve the lazy alternatives below.
         final index = double.parse(rawIndex);
         if (index == 0) return _cardField('first_mes');
         if (!replaceCharacterCard) return '';
@@ -1085,7 +1017,7 @@ class _Evaluation {
       case 'outlet':
         return context.outlets[args[0]] ?? '';
       case 'banned':
-        return ''; // Chat Completion has no textgen banned-word list.
+        return '';
       case 'hasextension':
         return '${context.extensions.contains(args[0])}';
       case 'lastgenerationtype':
@@ -1209,10 +1141,7 @@ class _Evaluation {
     final sides = int.tryParse(match[2]!);
     final modifier = match[3] == null ? 0 : int.tryParse(match[3]!);
     if (count == null || sides == null || modifier == null) return '';
-    // Fixed ST 1.19.0 (7e8663cd) uses droll 0.2.1 (MIT):
     // https://github.com/thebinarypenguin/droll/blob/v0.2.1/droll.js
-    // This tag supplied the semantics; npm tarball bytes were not compared.
-    // Each die and the dice sum use binary64; add the modifier only once, last.
     final doubleSides = sides.toDouble();
     var total = 0.0;
     for (var i = 0; i < count; i++) {
@@ -1408,7 +1337,6 @@ String _normalize(Object? value) {
 Object? _decodeJsJson(Object? value) =>
     jsonDecode(_jsString(value), reviver: (_, child) => child is num ? child.toDouble() : child);
 
-/// JSON.stringify ordering and finite-number handling for JSON-owned values.
 String _jsJson(Object? value) {
   if (value == null || identical(value, _undefined)) return 'null';
   if (value is num) return value.isFinite ? _numberString(value) : 'null';
@@ -1458,11 +1386,7 @@ Object? _getVariable(Map<String, Object?> vars, String name, [String? index]) {
       if (value == null || value is List<Object?> || value is Map<Object?, Object?>) {
         value = _jsJson(value);
       }
-    } on FormatException {
-      // ST retains the value reached before parsing/indexing failed.
-    } on ArgumentError {
-      // In particular, parsing "null" succeeds before indexing it fails.
-    }
+    } on FormatException catch (_) {} on ArgumentError catch (_) {}
   }
   final number = _number(value);
   if ((value is String && value.trim().isEmpty) || number.isNaN) {
@@ -1483,8 +1407,6 @@ void _setVariable(Map<String, Object?> vars, String name, Object? value, [String
     final key = number.isNaN ? index : _numberString(number);
     parsed ??= number.isNaN ? <String, Object?>{} : <Object?>[];
     if (parsed is Map<String, Object?>) {
-      // Assignment to the inherited __proto__ setter does not create an own
-      // JSON property. Existing JSON-owned properties keep normal semantics.
       if (key != '__proto__' || parsed.containsKey(key)) parsed[key] = value;
     } else if (parsed is List<Object?>) {
       if (key == 'length') {
@@ -1497,17 +1419,12 @@ void _setVariable(Map<String, Object?> vars, String name, Object? value, [String
           if (parsed.length <= position) parsed.length = position + 1;
           parsed[position] = value;
         }
-        // Other array properties are omitted by JSON.stringify.
       }
     } else {
-      return; // Strict-mode JavaScript cannot assign to a primitive.
+      return;
     }
     vars[name] = _jsJson(parsed);
-  } on FormatException {
-    // Invalid JSON leaves the original variable intact.
-  } on ArgumentError {
-    // Invalid array length / unsupported JSON value likewise leaves it intact.
-  }
+  } on FormatException catch (_) {} on ArgumentError catch (_) {}
 }
 
 Object? _addVariable(Map<String, Object?> vars, String name, Object? value) {
@@ -1520,9 +1437,7 @@ Object? _addVariable(Map<String, Object?> vars, String name, Object? value) {
       _setVariable(vars, name, _jsJson(parsed));
       return parsed;
     }
-  } on FormatException {
-    // Non-arrays follow the numeric/string branches.
-  }
+  } on FormatException catch (_) {}
   final increment = _number(value);
   final base = _number(current);
   if (increment.isNaN || base.isNaN) {
@@ -1536,27 +1451,9 @@ Object? _addVariable(Map<String, Object?> vars, String name, Object? value) {
   return result;
 }
 
-// Translation of seedrandom 3.0.5, string seed + default double generator.
 // Copyright 2019 David Bau.
-//
-// Permission is hereby granted, free of charge, to any person obtaining
-// a copy of this software and associated documentation files (the
-// "Software"), to deal in the Software without restriction, including
-// without limitation the rights to use, copy, modify, merge, publish,
-// distribute, sublicense, and/or sell copies of the Software, and to
-// permit persons to whom the Software is furnished to do so, subject to
-// the following conditions:
-//
 // The above copyright notice and this permission notice shall be
-// included in all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 // IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-// CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-// TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-// SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 class _SeedRandom {
   _SeedRandom(String seed) {
     final key = <int>[];
@@ -1575,14 +1472,11 @@ class _SeedRandom {
       _s[i] = _s[j];
       _s[j] = t;
     }
-    // Drop the first 256 bytes without accumulating an unused giant integer.
     for (var i = 0; i < 256; i++) {
       _g(1);
     }
   }
 
-  // seedrandom 3.0.5 flatten(number, 3) appends NUL before mixkey. String
-  // seeds do not, so legacy picks must not reuse the new engine's seed text.
   _SeedRandom.numeric(num seed) : this('${_numberString(seed)}\u0000');
 
   final List<int> _s = List.generate(256, (i) => i);
@@ -1620,31 +1514,9 @@ class _SeedRandom {
   }
 }
 
-// Moment 2.30.1 format conventions and duration thresholds; common en/zh-cn
-// tokens are translated here so the pure-Dart engine does not consult a
-// platform locale or an implicit timezone.
 // Copyright (c) JS Foundation and other contributors
-//
-// Permission is hereby granted, free of charge, to any person
-// obtaining a copy of this software and associated documentation
-// files (the "Software"), to deal in the Software without
-// restriction, including without limitation the rights to use,
-// copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the
-// Software is furnished to do so, subject to the following
-// conditions:
-//
 // The above copyright notice and this permission notice shall be
-// included in all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
-// OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
 // NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
-// HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-// WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-// OTHER DEALINGS IN THE SOFTWARE.
 class _MacroClock {
   _MacroClock(this.instant, this.offset, String locale)
     : locale = locale.toLowerCase().replaceAll('_', '-'),
@@ -1656,9 +1528,6 @@ class _MacroClock {
   final String locale;
   bool get chinese => locale == 'zh-cn';
 
-  // Moment 2.30.1 src/lib/units/era.js and src/lib/locale/en.js define these outputs.
-  // src/locale/zh-cn.js has no eras, so era.js falls back to en.
-  // Boundaries use this context's fixed-offset local calendar, not hidden host anchors.
   int get _eraYear => local.year >= 1 ? local.year : 1 - local.year;
 
   void _checkLocale() {
@@ -1787,15 +1656,12 @@ class _MacroClock {
     'x',
   ]..sort((a, b) => b.length.compareTo(a.length));
 
-  // Moment 2.30.1 src/lib/format/format.js expands aliases before rendering.
-  // Escapes consume its full lexical token, including unsupported output tokens.
   static final _longFormatTokens = RegExp(r'(\[[^\[]*\])|(\\)?(LTS|LT|LL?L?L?|l{1,4})');
   static final _formatTokens = RegExp(
     r'(\[[^\[]*\])|\\(?:'
     r'[Hh]mm(?:ss)?|Mo|MM?M?M?|Do|DDDo|DD?D?D?|ddd?d?|do?|w[o|w]?|W[o|W]?|Qo?|N{1,5}|'
     r'YYYYYY|YYYYY|YYYY|YY|y{2,4}|yo?|gg(?:ggg?)?|GG(?:GGG?)?|e|E|a|A|hh?|HH?|kk?|mm?|ss?|'
     r'S{1,9}|x|X|zz?|ZZ?|.)|(?:'
-    // Moment's unescaped w[o|w]? / W[o|W]? also consumes a literal pipe.
     r'[wW]\||'
     '${_tokens.map(RegExp.escape).join('|')}|.)',
   );
@@ -1807,7 +1673,6 @@ class _MacroClock {
 
   String _format(String pattern) {
     final longFormats = chinese ? _longZh : _longEn;
-    // The fixed locale definitions contain no further long-format aliases.
     final expanded = pattern.replaceAllMapped(_longFormatTokens, (match) => longFormats[match[0]] ?? match[0]!);
     final result = StringBuffer();
     for (final match in _formatTokens.allMatches(expanded)) {
@@ -1990,7 +1855,7 @@ class _MacroClock {
             '${token == 'Z' ? ':' : ''}${_pad(minutes.abs() % 60)}';
       case 'z':
       case 'zz':
-        return ''; // Moment local/fixed-offset inputs have no zone name.
+        return '';
       case 'X':
         return '${(instant.millisecondsSinceEpoch / 1000).floor()}';
       case 'x':
@@ -2000,20 +1865,14 @@ class _MacroClock {
     }
   }
 
-  /// ISO calendar dates/timestamps, with optional timezone and milliseconds.
-  /// Locale-dependent free-form Date parsing is intentionally not delegated to
-  /// the host. Invalid calendar dates are rejected rather than normalized.
   DateTime? parse(String input) {
     var match = _macroIsoDate.firstMatch(input.trim());
     if (match == null && input.endsWith('Z')) {
-      // Only complete Moment ISO calendar forms gain pre-Z whitespace. Do not
-      // promote legacy arguments with trailing whitespace into the ISO path.
       final utcGap = _macroIsoUtcGap.firstMatch(trimJsWhitespace(input));
       if (utcGap != null) match = _macroIsoDate.firstMatch('${utcGap[1]}Z');
     }
     if (match == null) return null;
     final year = int.parse(match[1]!);
-    // Reject impossible years before DateTime's microsecond arithmetic can wrap.
     if (year < -271821 || year > 275760) return null;
     final month = int.parse(match[2] ?? '1');
     final day = int.parse(match[3] ?? '1');
@@ -2022,7 +1881,6 @@ class _MacroClock {
     final second = int.parse(match[6] ?? '0');
     final millis = int.parse((match[7] ?? '').padRight(3, '0').substring(0, 3));
     if (month < 1 || month > 12) return null;
-    // A synthetic month end can exceed DateTime's range even for a valid day.
     final leapYear = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
     final daysInMonth = switch (month) {
       2 => leapYear ? 29 : 28,
@@ -2050,7 +1908,6 @@ class _MacroClock {
       }
     }
     try {
-      // Moment constructs the wall date first; an offset cannot rescue it.
       return DateTime.utc(year, month, day, hour, minute, second, millis).subtract(zone);
     } on ArgumentError {
       return null;
@@ -2059,8 +1916,6 @@ class _MacroClock {
 
   String humanize(DateTime left, DateTime right, {bool suffix = false}) {
     _checkLocale();
-    // Epoch milliseconds use floor. Correct the quotient toward zero
-    // without forming a microsecond difference that can overflow int64.
     final differenceMilliseconds = left.millisecondsSinceEpoch - right.millisecondsSinceEpoch;
     final remainder = left.microsecond - right.microsecond;
     final wholeMilliseconds = differenceMilliseconds > 0 && remainder < 0
@@ -2139,7 +1994,6 @@ class _MacroClock {
   }
 }
 
-// Moment keeps a valid date but can derive NaN from an unavailable year start.
 int? _dayOfYear(DateTime date) {
   try {
     return DateTime.utc(date.year, date.month, date.day).difference(DateTime.utc(date.year)).inDays + 1;

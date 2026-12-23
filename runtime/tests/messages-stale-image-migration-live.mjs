@@ -10,8 +10,6 @@ import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// Manual migration gate: supply DSH_OLD_PREFIX, DSH_PREFIX and DSH_SOURCE; all peers are local.
-// All model/phone peers are synthetic and local. No Android or remote inference claim.
 assert.ok(process.env.DSH_PREFIX, 'set DSH_PREFIX to a private patched rc.1 prefix');
 const prefix = resolve(process.env.DSH_PREFIX);
 assert.ok(process.env.DSH_OLD_PREFIX, 'set DSH_OLD_PREFIX to a private patched rc.4 prefix');

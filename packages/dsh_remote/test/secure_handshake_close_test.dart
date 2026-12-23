@@ -85,8 +85,6 @@ void main() {
                 'retryable': false,
               }),
             );
-            // Tracer runs inside the real frame handler; this continuation runs
-            // after that handler has stored the terminal reason, with no fake state.
             await errorReceived.future;
           }
           final establishing = SecureChannel.establish(

@@ -1,7 +1,3 @@
-// The chat's one quiet line about background running
-// (runtime/background_net.dart decides when): a glass capsule under the chat
-// header, 「后台联网被系统限制」 + 「去放行」, gone with a tap.
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,9 +9,6 @@ import '../settings/background_guide_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Put it once inside the home route (the home shell does). It tells the controller when the
-/// app leaves the screen and comes back, and shows the line in the root overlay while the chat
-/// is the current route. Draws nothing here.
 class BackgroundNetHost extends ConsumerStatefulWidget {
   const BackgroundNetHost({super.key});
 
@@ -33,7 +26,6 @@ class _BackgroundNetHostState extends ConsumerState<BackgroundNetHost> {
   @override
   void initState() {
     super.initState();
-    // hidden ⇄ shown: Home, the recents switcher, another app on top. Not the notification shade.
     _lifecycle = AppLifecycleListener(
       onHide: () => _controller.setVisible(false),
       onShow: () => _controller.setVisible(true),
@@ -48,7 +40,6 @@ class _BackgroundNetHostState extends ConsumerState<BackgroundNetHost> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Rebuilt by the route whenever a page is pushed over the chat or popped.
     final current = ModalRoute.of(context)?.isCurrent ?? true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _chatOnScreen.value = current;
@@ -66,17 +57,14 @@ class _BackgroundNetHostState extends ConsumerState<BackgroundNetHost> {
 
   @override
   Widget build(BuildContext context) {
-    // Keeps the controller (and its turn-end subscription) alive with the shell.
     ref.watch(backgroundNetProvider.select((_) => null));
     return const SizedBox.shrink();
   }
 }
 
-/// The line's slot in the root overlay, just under the chat header.
 class BackgroundNetLayer extends ConsumerWidget {
   const BackgroundNetLayer({super.key, required this.onScreen});
 
-  /// The chat is the current route; the line waits while a page covers it.
   final ValueListenable<bool> onScreen;
 
   @override
@@ -108,11 +96,9 @@ class BackgroundNetLayer extends ConsumerWidget {
   }
 }
 
-/// Where such a line sits in the root overlay, and how it comes and goes.
 class BackgroundLineSlot extends StatelessWidget {
   const BackgroundLineSlot({super.key, required this.child});
 
-  /// The line; null: none.
   final Widget? child;
 
   @override
@@ -139,7 +125,6 @@ class BackgroundLineSlot extends StatelessWidget {
   );
 }
 
-/// Android's line: why the network was cut, and 「去放行」.
 class BackgroundNetPill extends StatelessWidget {
   const BackgroundNetPill({super.key, required this.reason, required this.onDismiss, required this.onOpen});
 
@@ -159,7 +144,6 @@ class BackgroundNetPill extends StatelessWidget {
   );
 }
 
-/// One line in a glass capsule: glyph, what happened, maybe an action. A tap anywhere else dismisses.
 class BackgroundLinePill extends StatelessWidget {
   const BackgroundLinePill({
     super.key,
@@ -176,10 +160,8 @@ class BackgroundLinePill extends StatelessWidget {
   final String? action;
   final VoidCallback? onAction;
 
-  /// Glyph and label sit this far from their ends of the capsule.
   static const inset = 12.0;
 
-  /// The action's own horizontal padding (part of the [inset] on its side).
   static const actionPad = 8.0;
 
   static const minHeight = 40.0;

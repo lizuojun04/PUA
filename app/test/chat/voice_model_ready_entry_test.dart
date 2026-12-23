@@ -1,5 +1,3 @@
-// Model changes must reach the already-open composer on the same local host.
-// Keep the real ChatScreen/Composer/controller; only native and RPC IO is fake.
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';
@@ -90,7 +88,6 @@ class _Rig {
         overrides: [
           _hostProvider.overrideWith(() => host),
           activeConnectionProvider.overrideWith((ref) => AsyncData(ref.watch(_hostProvider))),
-          // Replace the harness's first override (its fixed connection).
           ...harness.overrides.skip(1),
           voiceBridgeProvider.overrideWithValue(bridge),
           voiceModelProvider.overrideWith(() => model),
@@ -211,7 +208,6 @@ void main() {
     rig.carrier.phase = 'standby';
     rig.model.change(VoiceModelStatus.ready);
     await pumpFrames(tester);
-    // The old response was computed before the model became ready.
     pending.complete(readySpeechCatalog(phase: 'unprepared'));
     await pumpFrames(tester);
 
@@ -240,7 +236,6 @@ void main() {
     expect(rig.voice(tester).available, isFalse);
     expect(_mic, findsNothing);
     expect(rig.carrier.probes, 1);
-    // This probe belongs to the host switch, not the previous local model.
     expect(remote.probes, 1);
   });
 

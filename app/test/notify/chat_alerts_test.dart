@@ -1,6 +1,3 @@
-// Which host events become alerts, and when they are withdrawn
-// (lib/notify/chat_alerts.dart).
-
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/notify_state.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -63,7 +60,6 @@ void main() {
       expect(alert.title, '修复登录按钮');
       expect(alert.text, '等你确认：运行命令 · escalate to full access');
 
-      // Redelivered (reconnect) with the same eventId: no second alert.
       source.emit(approval('e1', 's1'));
       await settle();
       expect(out.alerts, hasLength(1));
@@ -83,7 +79,6 @@ void main() {
       await settle();
       source.emit(const HostRequestCancelledEvent('e1'));
       expect(out.withdrawn, [('s1', 'e1')]);
-      // Unknown ids (another client's, or never alerted) are ignored.
       source.emit(const HostRequestCancelledEvent('zzz'));
       expect(out.withdrawn, hasLength(1));
     });
@@ -129,7 +124,7 @@ void main() {
       source.emit(approval('e2', 's2'));
       await settle();
       source.emit(const HostReadyEvent('client-2', '/root'));
-      source.emit(approval('e2', 's2')); // still pending
+      source.emit(approval('e2', 's2'));
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(out.withdrawn, [('s1', 'e1')]);
       expect(out.alerts, hasLength(2), reason: 'the redelivered one does not alert again');
@@ -149,13 +144,11 @@ void main() {
       expect(alert.key, turnKey);
       expect(alert.text, '已完成 · 好了 登录按钮已改成 防抖。');
 
-      // A repeated idle edge reporting the same turn/end: deduped by seq.
       source.emit(const SessionStatusEvent('s1', true));
       source.emit(const SessionStatusEvent('s1', false));
       await settle();
       expect(out.alerts, hasLength(1));
 
-      // The next turn alerts again.
       source.outcomes['s1'] = outcome(29, 'completed', reply: 'OK');
       source.emit(const SessionStatusEvent('s1', true));
       source.emit(const SessionStatusEvent('s1', false));
@@ -226,7 +219,7 @@ void main() {
       source.sessions = [session('s1', title: '长任务', running: true)];
       source.outcomes['s1'] = outcome(40, 'completed', reply: '全部测试通过');
       start();
-      await settle(); // seeded: s1 running
+      await settle();
       source.sessions = [session('s1', title: '长任务')];
       source.emit(const HostReadyEvent('client-2', '/root'));
       await settle();
@@ -248,14 +241,11 @@ void main() {
     await settle();
     source.emit(const SessionRemovedEvent('s1'));
     expect(out.gone, ['s1']);
-    // Its request is forgotten: a late cancel withdraws nothing more.
     source.emit(const HostRequestCancelledEvent('e1'));
     expect(out.withdrawn, isEmpty);
   });
 
   group('outcomeFromEvents', () {
-    // Shapes captured from a live `dsh web` 0.2.1-rc.2: a one-message tail
-    // of session/page at the projections cut.
     SessionLogEvent ev(int seq, String type, Map<String, Object?> data) =>
         SessionLogEvent.fromJson({'seq': seq, 'time': 1792712155483, 'type': type, 'data': data});
 
@@ -384,7 +374,6 @@ void main() {
       expect(alertTitle(null), '未命名对话');
       expect(alertTitle('  '), '未命名对话');
       expect(alertTitle(' 修 bug '), '修 bug');
-      // A generation request's header stays out, as in the drawer.
       expect(alertTitle('〔生成图像 · 3:4 · 2 张 · Seedream'), '生成图像');
       expect(alertTitle('〔生成图像 · 1:1 · 1 张〕 橘猫'), '橘猫');
     });
@@ -420,17 +409,15 @@ void main() {
       source.sessions = [session('s1', title: '后台任务', updatedAt: DateTime(2026, 10, 24, 10, 0))];
       source.outcomes['s1'] = outcome(55, 'completed', reply: '断网期间完成了');
       start();
-      await settle(); // seeded while idle
+      await settle();
       expect(out.alerts, isEmpty);
 
-      // Turn started and finished while disconnected: still idle on reconnect, but updatedAt advanced.
       source.sessions = [session('s1', title: '后台任务', updatedAt: DateTime(2026, 10, 24, 10, 2))];
       source.emit(const HostReadyEvent('client-2', '/root'));
       await settle();
       expect(out.alerts, hasLength(1));
       expect(out.alerts.single.text, '已完成 · 断网期间完成了');
 
-      // Reconnecting again without another turn is deduped by seq.
       source.sessions = [session('s1', title: '后台任务', updatedAt: DateTime(2026, 10, 24, 10, 3))];
       source.emit(const HostReadyEvent('client-3', '/root'));
       await settle();
@@ -444,7 +431,6 @@ void main() {
       await settle();
       expect(out.alerts, hasLength(1));
 
-      // Second turn fails before running=true arrives, after prompt was sent.
       source.outcomes['s1'] = outcome(12, 'error', error: const LlmFailure(message: 'quota', code: 'RATE_LIMIT'));
       tracker.markPromptActivity('s1');
       source.emit(const SessionStatusEvent('s1', false));
@@ -509,7 +495,6 @@ void main() {
       expect(calls, 1);
       expect(out.alerts, isEmpty);
 
-      // Reconnecting with the session still idle and unchanged must not re-query it.
       permanent.sessions = [session('s1', title: '已删任务')];
       permanent.emit(const HostReadyEvent('client-2', '/root'));
       await settle();

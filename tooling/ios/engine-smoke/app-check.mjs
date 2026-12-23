@@ -1,12 +1,3 @@
-// Installs a built app on the Simulator and checks it, in one of two ways.
-//
-//   node app-check.mjs --simulator <udid> --app <Runner.app> --mode engine
-//     The bundle built from integration_test/ios_engine_check.dart reports each step here.
-//   node app-check.mjs --simulator <udid> --app <Runner.app> --mode launch --shot <file.png>
-//     The real app: it has to come up and still be alive a while later.
-//
-// Failures become annotations, which can be read without signing in to GitHub. So does a
-// small copy of the screenshot, since the artifact can't be.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -46,7 +37,6 @@ function launch(environment = {}) {
   const printed = execFileSync('xcrun', ['simctl', 'launch', '--terminate-running-process',
     `--stdout=${stdoutFile}`, `--stderr=${stderrFile}`, values.simulator, bundleId],
   { encoding: 'utf8', env: { ...process.env, ...environment } });
-  // Prints "<bundle id>: <pid>"; on the Simulator that's an ordinary Mac process.
   return Number(printed.trim().split(': ').pop());
 }
 
@@ -54,7 +44,6 @@ function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch { return false; }
 }
 
-/** The path each thread is waiting in, deepest frame first. */
 function threads(pid) {
   const file = join(scratch, 'sample.txt');
   execFileSync('/usr/bin/sample', [String(pid), '2', '-file', file], { stdio: 'ignore', timeout: 90000 });
@@ -72,7 +61,6 @@ function threads(pid) {
     }
     const frame = line.match(/^([\s+!:|]*)\d+\s+(.*)$/);
     if (!frame || !thread || thread.done) continue;
-    // The first way down the tree is the heaviest path; a shallower line starts another.
     if (frame[1].length <= thread.indent) { thread.done = true; continue; }
     thread.indent = frame[1].length;
     thread.frames.push(frame[2].replace(/\s+\+ \d+.*$/, '').replace(/\s+\[0x.*$/, '').trim());
@@ -94,7 +82,6 @@ function annotateChunks(title, lines, report = notice, limit = 4) {
   if (chunk && sent < limit) report(title, chunk);
 }
 
-/** Everything that says why the app stopped answering. */
 function explain(pid) {
   for (const crash of crashes()) fail('app crash', crash);
   notice('app process', `pid ${pid}, ${isAlive(pid) ? 'still running' : 'gone'}`);
@@ -117,7 +104,6 @@ function screenshot(file) {
   }
 }
 
-/** Every reported observation is a gate: "done" alone says only that Dart got to the end. */
 function engineProblem(steps) {
   const expected = ['main', 'guest root', 'status', 'install', 'install again', 'start', 'login', 'capabilities',
     'first round', 'background ready', 'background paused', 'foreground round', 'logs', 'stop', 'restart',
@@ -159,18 +145,14 @@ if (values.mode === 'launch') {
   await new Promise((done) => setTimeout(done, 30000));
   const up = isAlive(pid);
   if (values.shot) quietly(() => screenshot(values.shot));
-  // Xcode extracts these at build time and Siri reads only this. Without it they silently don't exist.
   const metadata = join(values.app, 'Metadata.appintents', 'extract.actionsdata');
   const intents = existsSync(metadata) ? readFileSync(metadata, 'utf8') : '';
   const missing = ['AskDshIntent', 'VoiceInputIntent', 'NewChatIntent'].filter((name) => !intents.includes(name));
   if (missing.length) fail('siri', `Not in the app's intent metadata: ${missing.join(', ')}`);
-  // Without them the app runs fine and simply has no browser tools.
   const absent = ['agent.js', 'actions.mjs', 'catalog.json'].filter((name) => !existsSync(join(values.app, 'dsh-runtime/browser', name)));
   if (absent.length) fail('browser', `Not in the app bundle: ${absent.join(', ')}`);
   const noSystem = ['actions.mjs', 'results.mjs', 'catalog.json'].filter((name) => !existsSync(join(values.app, 'dsh-runtime/system', name)));
   if (noSystem.length) fail('system', `Not in the app bundle: ${noSystem.join(', ')}`);
-  // Alive isn't enough: a launch screen that never leaves is a white screen over a working app.
-  // The app notes each startup stage ([dsh-startup], lib/launch/startup_trace.dart).
   const said = [stdoutFile, stderrFile].map((file) => (existsSync(file) ? readFileSync(file, 'utf8') : ''))
     .concat(quietly(() => simctl('spawn', values.simulator, 'log', 'show', '--last', '5m', '--style', 'compact',
       '--predicate', 'process == "Runner" AND eventMessage CONTAINS "[dsh-startup]"'))).join('\n');
@@ -194,7 +176,6 @@ if (values.mode === 'launch') {
   process.exit(passed ? 0 : 1);
 }
 
-// The app writes one JSON line per step, into a container an earlier build may have used.
 const appTemp = join(simctl('get_app_container', values.simulator, bundleId, 'data').trim(), 'tmp');
 mkdirSync(appTemp, { recursive: true });
 const reports = join(appTemp, 'dsh-app-check.jsonl');
@@ -211,7 +192,6 @@ let last = null;
 while (!last) {
   await new Promise((done) => setTimeout(done, 1000));
   const text = existsSync(reports) ? readFileSync(reports, 'utf8') : '';
-  // Only whole lines: the last one may still be being written.
   const lines = text.slice(0, text.lastIndexOf('\n') + 1).split('\n').filter(Boolean);
   for (const line of lines.slice(steps.length)) {
     const step = JSON.parse(line);
@@ -229,7 +209,6 @@ while (!last) {
       }
     }
   }
-  // The app's own limits are shorter, so these only end a check that nothing else will.
   const quiet = Date.now() - lastStepAt;
   if (last) break;
   if (!isAlive(pid)) last = { step: 'failed', error: 'the app exited before finishing' };

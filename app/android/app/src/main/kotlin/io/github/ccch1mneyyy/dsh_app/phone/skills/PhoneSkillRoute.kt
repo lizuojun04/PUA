@@ -7,9 +7,6 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.util.Collections
 
-/** Finite, data-only v1 reader. No files, actions, permissions or invocation issuance.
- * Descriptors are native reviewed constants, never parsed from a bundle or model arguments.
- * Acceptance proves structure and that exact relation, not current App/page/target eligibility. */
 internal object PhoneSkillRoute {
     enum class Op(val wire: String) {
         OPEN_APP("open_app"), TAP_NAVIGATION("tap_navigation"), SET_CHECKED("set_checked"),
@@ -32,8 +29,6 @@ internal object PhoneSkillRoute {
     data class Step(val op: Op, val appSlot: String, val screen: PhoneScreen,
         val page: String? = null, val target: String? = null, val value: Value? = null, val post: Post)
 
-    /** Full Step equality includes op, slot, screen, page, target, value/ref and post.
-     * Independent membership in several bags of strings never grants a relation. */
     class Descriptor(val id: String, slots: Set<String>, parameters: List<Parameter>, steps: Set<Step>) {
         internal val slots: Set<String> = Collections.unmodifiableSet(LinkedHashSet(slots))
         internal val parameters: Map<String, Parameter>
@@ -182,7 +177,7 @@ internal object PhoneSkillRoute {
         return when (op) {
             Op.SET_CHECKED -> Value.BooleanLiteral(map["literal"] as? Boolean ?: invalid())
             Op.SELECT_OPTION -> Value.OptionLiteral(string(map["literal"]))
-            else -> invalid() // Input text never has a persistent literal.
+            else -> invalid()
         }
     }
 

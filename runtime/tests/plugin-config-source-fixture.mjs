@@ -1,5 +1,3 @@
-// Unit fixtures model the package/resolver services with real temporary files.
-// They do not claim to exercise the actual Node interception or Host Loader.
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';

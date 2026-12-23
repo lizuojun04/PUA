@@ -1,6 +1,3 @@
-// The side panel's 「PR」 row and its sheet: what the row says for each lookup,
-// and what the sheet lists and opens.
-
 import 'dart:convert';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -177,7 +174,6 @@ void main() {
       );
       expect(find.text('#12 · CI 1/3 · 要求修改'), findsOneWidget);
       expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '有检查失败'), findsOneWidget);
-      // The state is the glyph: the PR one, green, read out as 开着.
       final glyph = find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '开着');
       expect(glyph, findsOneWidget);
       final icon = tester.widget<Icon>(find.descendant(of: glyph, matching: find.byType(Icon)));
@@ -189,7 +185,6 @@ void main() {
       expect(find.text('#12 Add the PR row'), findsOneWidget);
       expect(find.text('开着 · feat/x → main · octo/app'), findsOneWidget);
       expect(find.text('检查 · 1 项失败 · 1 项进行中 · 1 项通过 · 1 项跳过'), findsOneWidget);
-      // Only the failed check until the rest are asked for.
       expect(find.text('test'), findsOneWidget);
       for (final name in ['lint', 'build', 'docs']) {
         expect(find.text(name), findsNothing);

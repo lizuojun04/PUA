@@ -1,7 +1,3 @@
-// D5: 订阅详情的模型卡只在目录真的读到、且这个订阅确实没有模型时才说「暂无模型」。
-// 读取失败（首读失败、刷新失败、目录里这个渠道报错）是错误态加重试；没连上引擎
-// 是离线态。Started from the 023 counterexample.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/ui/providers/subscription_page.dart';
@@ -24,9 +20,6 @@ ModelCatalog _catalog({
 }) => ModelCatalog(defaultSelection: null, routableProviders: const [], groups: groups, failures: failures);
 
 void main() {
-  /// The ChatGPT page, signed in; each catalog read takes the next answer
-  /// from [reads] (a [ModelCatalog], null for "not connected", or an error
-  /// to throw). Returns the number of reads so far.
   Future<int Function()> pumpPage(WidgetTester tester, List<Object?> reads) async {
     await tester.runAsync(loadGoldenFonts);
     tester.view.devicePixelRatio = 2;

@@ -1,12 +1,9 @@
-// One bounded, read-only observer. Capabilities may await; attach plus the
-// first retained snapshot is synchronous, before the next backend delta.
 import { AgentError } from './hub.js';
 import { agentFailure } from './commands.js';
 
 const MAX_QUEUED_BYTES = 4 * 1024 * 1024;
 const DONE = Object.freeze({ value: undefined, done: true });
 
-// Public Typert RemoteError uses this structural marker across realms/bundles.
 export function remoteAgentError(error) {
   const { code, message } = agentFailure(error);
   return Object.assign(new AgentError(code, message), { isDSHRemoteError: true, details: {} });

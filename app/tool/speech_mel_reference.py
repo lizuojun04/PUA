@@ -23,7 +23,6 @@ def waveform(name):
         values[-1] = 0.75
         return values
     if name == "varying":
-        # Integer arithmetic gives identical inputs on Python and the JVM.
         carrier = (((i * 97) % 4096) - 2048).astype(np.float32)
         envelope = ((i // 1600) % 7 + 1).astype(np.float32)
         return carrier * envelope / 32768 + np.float32(0.125)
@@ -31,7 +30,6 @@ def waveform(name):
 
 
 def log_mel(audio):
-    # The upstream extractor normalizes after the caller has left-padded to 8 s.
     audio = ((audio - audio.mean()) / np.sqrt(audio.var() + np.float32(1e-7))).astype(np.float32)
     padded = np.pad(audio, (FFT // 2, FFT // 2), mode="reflect")
     frames = np.lib.stride_tricks.sliding_window_view(padded, FFT)[::HOP][:-1]
@@ -71,7 +69,6 @@ def main():
             error = np.max(np.abs(features - expected))
             np.testing.assert_allclose(features, expected, atol=2e-5, rtol=0)
             print(f"{name}: transformers max error {error:.9g}")
-        # Every time frame and mel band, plus boundary frames in every band.
         positions = {(time * 17 % MELS, time) for time in range(800)}
         positions.update((band, time) for band in range(MELS) for time in (0, 1, 599, 600, 601, 798, 799))
         for band, time in sorted(positions):

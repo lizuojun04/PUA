@@ -259,7 +259,6 @@ void main() {
       );
       expect(find.ancestor(of: find.byType(BackdropFilter), matching: find.byType(Pressable)), findsNothing);
       expect(find.descendant(of: find.byType(BackdropFilter), matching: find.byType(Pressable)), findsOneWidget);
-      // On the padding too, where nothing but the InkWell would be hit.
       final gesture = await tester.startGesture(
         tester.getTopLeft(find.byKey(const ValueKey('glass'))) + const Offset(6, 6),
       );

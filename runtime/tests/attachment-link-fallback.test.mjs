@@ -1,4 +1,3 @@
-// Public attachment storage with controlled link denial and real temporary-file I/O.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';

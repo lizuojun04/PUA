@@ -8,16 +8,12 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.attribute.BasicFileAttributes
 
-/** Explicit glibc loader launch; no ELF or user-profile mutation. Pure JVM/testable. */
 object DirectLaunch {
     const val PRELOAD = "opt/pua/direct/preload.mjs"
-    /** PRoot's Node gets Direct's per-family DNS resolver through this import (runtime/direct/proot-dns.mjs). */
     const val PROOT_DNS = "/opt/pua/direct/proot-dns.mjs"
     private const val OWNED = "opt/dsh-app/direct"
 
-    /** Fallback reason: Direct already failed to launch here with this runtime. */
     const val FAILED = "directFailed"
-    /** Fallback reasons around PRoot's fake hard links: still there; no room or an error tidying them ([L2sMigration]). */
     const val INCOMPATIBLE = "incompatibleFiles"
     const val NOT_ENOUGH_SPACE = "notEnoughSpace"
     const val MIGRATION_FAILED = "migrationFailed"
@@ -26,21 +22,12 @@ object DirectLaunch {
     data class Selection(val direct: Boolean, val fallbackReason: String? = null)
     data class Mount(val host: String, val guest: String)
 
-    /**
-     * The saved launch method. [saved] is the user's explicit choice (null until they make one);
-     * [failedRuntime] the runtime version Direct last failed to launch with.
-     */
     data class Preference(val saved: Boolean?, val available: Boolean, val failedRuntime: String?, val runtime: String?) {
-        /** Off until the user turns it on: Android's seccomp filter kills glibc's loader on some
-         * phones (Android 16, x86_64), so Direct stays opt-in for now. */
         val requested: Boolean get() = (saved ?: false) && available
-        /** Compatible launch until the runtime changes or the user turns Direct on again. */
         val failed: Boolean get() = failedRuntime != null && failedRuntime == runtime
-        /** What the switch shows: whether the next normal start tries Direct. */
         val enabled: Boolean get() = requested && !failed
     }
 
-    /** Only mounts in the final launch authorize a host path (not a fixed /sdcard allowlist). */
     fun mounts(argv: List<String>, root: String): List<Mount> {
         val found = linkedMapOf<String, Mount>()
         var at = 0
@@ -69,7 +56,6 @@ object DirectLaunch {
         return Selection(reason == null, reason)
     }
 
-    /** NODE_OPTIONS for a PRoot launch: the caller's flags (heap, DNS order) plus [PROOT_DNS]. */
     fun prootNodeOptions(nodeOptions: String?): String =
         listOfNotNull(nodeOptions?.ifEmpty { null }, "--import=$PROOT_DNS").joinToString(" ")
 
@@ -88,11 +74,8 @@ object DirectLaunch {
         else -> null
     }
 
-    /** Locked DSH addons use these directories for native dependencies. Loading
-     * the addon itself through a verified FD cannot retain its original $ORIGIN.
-     * Never add user profile directories to the process-wide library search. */
     fun libraryDirectories(abi: String): List<String> {
-        loaderPath(abi) // reject an unknown ABI before choosing any package name
+        loaderPath(abi)
         val triplet = if (abi == "x86_64") "x86_64-linux-gnu" else "aarch64-linux-gnu"
         val arch = if (abi == "x86_64") "x64" else "arm64"
         return listOf("usr/lib/$triplet", "lib/$triplet", "usr/lib", "lib",
@@ -100,13 +83,6 @@ object DirectLaunch {
             "opt/dsh/node_modules/sherpa-onnx-linux-$arch")
     }
 
-    /**
-     * PRoot's fake hard links need its lstat/rename/link-count semantics; a
-     * Direct start turns them into real files first ([L2sMigration]) rather
-     * than broadening the filesystem sandbox. Recheck immediately before spawn;
-     * an unreadable backing store is unknown, not evidence that direct
-     * execution is compatible.
-     */
     fun compatibilityReason(rootfs: File): String? = try {
         val backing = File(rootfs, "root/.l2s").toPath()
         val attributes = Files.readAttributes(backing, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
@@ -115,7 +91,6 @@ object DirectLaunch {
     } catch (_: NoSuchFileException) { null }
     catch (_: Exception) { INCOMPATIBLE }
 
-    /** Physical cwd/links from an opted-in direct run remain readable on rollback. */
     fun samePathBind(rootfs: File): String {
         val path = rootfs.canonicalPath
         require(':' !in path && '\n' !in path && '\u0000' !in path) { "direct engine: invalid rootfs path" }
@@ -138,9 +113,6 @@ object DirectLaunch {
             marker.length() <= 4096 && marker.readText() == markerText(rootfs)
     }.getOrDefault(false)
 
-    /** Keep only the path-compatibility fact with /root, which survives archive
-     * replacement. Also recognizes an R3 configuration before its /opt is lost.
-     * This marker is not account, permission or process-ownership evidence. */
     fun preservePhysicalAlias(rootfs: File, home: File = File(rootfs, "root"), retiredRootfs: File? = null) {
         if (!hasGeneratedConfig(rootfs) && retiredRootfs?.let(::hasGeneratedConfig) != true &&
             !hasAliasMarker(rootfs, home)) return
@@ -149,10 +121,6 @@ object DirectLaunch {
         write(File(home, ALIAS_MARKER), markerText(rootfs))
     }
 
-    /** Fresh default-mode installs do not need the physical alias. An App-owned
-     * direct configuration or carried marker records a prior preparation that
-     * may have persisted physical paths; retain its alias without migrating data.
-     * Only remove this exact legacy bind, and only before the guest command. */
     fun prootArguments(rootfs: File, argv: List<String>, direct: Boolean): List<String> {
         val envAt = argv.indexOf("/usr/bin/env")
         if (envAt < 1) return argv
@@ -179,7 +147,6 @@ object DirectLaunch {
         return result
     }
 
-    /** Reject an unknown future shell template rather than interpreting shell syntax ourselves. */
     fun webArguments(command: String): List<String> {
         val prefix = "echo \$\$ > /tmp/dsh-web.pid; exec /usr/local/bin/dsh "
         require(command.startsWith(prefix)) { "direct engine: unsupported launch template" }
@@ -217,11 +184,6 @@ object DirectLaunch {
         return "'" + value.replace("'", "'\\''") + "'"
     }
 
-    /**
-     * Consume the one fully expanded proot argv/env: overlays, performance defaults,
-     * and explicit caller settings have already been composed by DshProcess.
-     * hostShell is /system/bin/sh on Android and /bin/sh only in the host harness.
-     */
     fun prepare(rootfs: File, abi: String, argv: List<String>, hostEnv: Map<String, String>, hostShell: String = "/system/bin/sh"): Plan {
         check(unavailable(rootfs, abi) == null) { "direct engine: ${unavailable(rootfs, abi)}" }
         check(compatibilityReason(rootfs) == null) { "direct engine: proot hard-link backing files require compatible launch" }
@@ -245,7 +207,6 @@ object DirectLaunch {
         val node = File(root, "opt/node/bin/node").path
         val preload = File(root, PRELOAD).path
         val owned = File(root, OWNED)
-        // These are App-owned generated files, never a user profile or configuration.
         for (relative in listOf("opt", "opt/dsh-app", OWNED, "$OWNED/bin")) {
             val dir = File(root, relative)
             require(!Files.isSymbolicLink(dir.toPath())) { "direct engine: generated directory is a symlink" }
@@ -285,8 +246,6 @@ object DirectLaunch {
         val rgArch = if (abi == "x86_64") "x64" else "arm64"
         val rg = File(root, "opt/dsh/node_modules/@vscode/ripgrep-linux-$rgArch/bin/rg")
         require(rg.isFile) { "direct engine: packaged ripgrep missing" }
-        // The manifest records this per ABI; the current pinned binaries are
-        // static PIE. The host test audits PT_INTERP, rather than guessing by name.
         val dynamic = elfHasInterpreter(rg)
         val values = linkedMapOf("rootfs" to rootPath, "bin" to bin, "loader" to loader, "libraryPath" to libraries,
             "node" to node, "hostShell" to hostShell)
@@ -321,7 +280,6 @@ object DirectLaunch {
         return Plan(launch, directEnv, File(root, "root"))
     }
 
-    /** Minimal ELF64 PT_INTERP check; malformed/other-class inputs fail closed. */
     fun elfHasInterpreter(file: File): Boolean {
         RandomAccessFile(file, "r").use { input ->
             val header = ByteArray(64).also(input::readFully)

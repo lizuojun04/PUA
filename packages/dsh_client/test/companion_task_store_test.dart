@@ -29,7 +29,7 @@ void main() {
   late Directory directory;
   late Database database;
   late CompanionMemoryStore store;
-  var now = 1793634900000; // 2026-11-02 23:55 at UTC+08:00.
+  var now = 1793634900000;
 
   void open() {
     database = sqlite3.open('${directory.path}/memory.sqlite');
@@ -102,8 +102,6 @@ void main() {
 
   Matcher error(String code) => throwsA(isA<DshRemoteException>().having((value) => value.code, 'code', code));
 
-  // Native-shaped persisted receipt fixtures verify only SDK readback/foreign
-  // keys. They do not execute the Kotlin runner or prove any Android effect.
   void receipt(
     String taskId, {
     int revision = 1,
@@ -365,7 +363,6 @@ void main() {
       receipt(id, event: 'returned', outcome: 'succeeded');
       database.execute("UPDATE companion_task_revisions SET state='done' WHERE task_id=? AND task_rev=1", [id]);
       now = _eight.epochMs! + 1000;
-      // Native-shaped stored facts only: this does not execute Android delivery.
       database.execute(
         '''
         UPDATE companion_task_revisions SET notification_claim_id='notification-one',notification_claimed_at_ms=?
@@ -529,7 +526,6 @@ void main() {
       receipt(id);
       database.execute("UPDATE companion_task_revisions SET state='unknown' WHERE task_id=? AND task_rev=1", [id]);
       say('amend', text: '改到 ${unresolved.date} ${unresolved.time}。');
-      // The native resolver owns this classification; this checks storage only.
       final task = amend(
         id,
         'amend',
@@ -676,7 +672,6 @@ void main() {
     final firstSeq = store.taskReceipts(id).single['runner_receipt_seq'] as int;
     say('amend', text: '改到八点半。');
     amend(id, 'amend');
-    // This fixture writes the old revision, as the native transaction must.
     receipt(id, event: 'returned', outcome: 'succeeded', at: now - 1000);
     database.execute("UPDATE companion_task_revisions SET state='done' WHERE task_id=? AND task_rev=1", [id]);
     reopen();

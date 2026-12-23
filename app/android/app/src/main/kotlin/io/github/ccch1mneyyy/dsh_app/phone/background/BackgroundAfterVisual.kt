@@ -1,13 +1,11 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Versioned attachment only: never changes the dispatched action's acknowledgement. */
 internal object BackgroundAfterVisual {
     fun supported(value: Any?): Boolean = value is Int && value == 1
 
     fun validRequest(op: String?, present: Boolean, value: Any?): Boolean = !present ||
         supported(value) && op in setOf(Proto.OP_TAP, Proto.OP_SCROLL, Proto.OP_KEY, Proto.OP_TEXT, Proto.OP_COORDINATE)
 
-    // No ACK, identity, nonce, coordinate targets, or pixel bytes may be projected over the original reply.
     val legacyKeys = setOf(Proto.DISPLAY_ID, Proto.FG_PKG, Proto.PORTRAIT, Proto.APP_LABEL,
         Proto.SECURE, Proto.POOR, Proto.COUNT, Proto.FRAME_NOT_READY, Proto.IMAGE_OMITTED, Proto.IMAGE_UNAVAILABLE,
         Proto.KEYBOARD_UP, Proto.A_ROLE, Proto.A_LABEL, Proto.A_INPUT_LABEL, Proto.A_VIEW_ID, Proto.A_STATES,

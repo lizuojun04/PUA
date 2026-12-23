@@ -21,7 +21,6 @@ class PartialGoneConditionsTest {
         data object Unread : Slot
     }
 
-    /** Uses the production slot tracker; empty children alone never creates a completion fact. */
     private fun captured(bounds: Box, text: String? = null, id: String? = null,
                          scrollable: Boolean = false, slots: List<Slot> = emptyList()): UiNode {
         val read = SubtreeRead(slots.size)

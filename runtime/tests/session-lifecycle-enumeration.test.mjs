@@ -50,7 +50,6 @@ test('a real deletion marker still hides an owned leftover log and rejects ID re
  const f=await fixture(t),ctx=await f.context(),id='session-0',file=f.files.get(id),saved=await fs.readFile(file);
  await ctx.sessionPersistence.dshGoDeletion.delete(id,{validate:async()=>{},dispose:async()=>{},inspectTasks:async()=>false,cleanup:async()=>{}});
  assert.equal(ctx.sessionPersistence.dshGoDeletion.deleted(id),true);
- // Model a leftover original artifact after the durable deletion marker, not a forged marker.
  await fs.writeFile(file,saved);
  const ids=(await ctx.sessionPersistence.list()).map(row=>row.header.id).sort();
  assert.deepEqual(ids,f.ids.filter(value=>value!==id).sort());

@@ -1,7 +1,3 @@
-// Runs byte-for-byte locked LlmRuntime, AgentRegistry AsyncLocal methods and
-// the direct adapter serializer/fetch/SSE/translator plus the production bridge.
-// Cordis installation and a non-automatic recall marker filesystem boundary
-// are explicit seams. This is not a complete AgentLoop/Session engine boot.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
@@ -33,15 +29,11 @@ export async function loadChatSource(root, fetch, lookupWindow = false) {
     import(pathToFileURL(join(root, 'dsh-timeout/lib/index.js')).href),
     import(pathToFileURL(join(root, 'eventsource-parser/dist/stream.js')).href),
   ]);
-  // The lookup-window copy is the file at the end of the Android chain (later
-  // patches, such as the screen-image ones, keep changing it); the chat-usage
-  // copy is the file right after its own patch.
   for (const [name, value] of [['dsh-llm', llm], ['dsh-llm-deepseek', deepseek]]) {
     assert.equal(createHash('sha256').update(value).digest('hex'),
       name === 'dsh-llm' ? legacyLlmSourcePins[sourceFile]
         : legacyDeepseekSourcePins[sourceFile]);
   }
-  // The original lock package provenance is recorded in A03-upstream-provenance.
   assert.equal(createHash('sha256').update(agent).digest('hex'), '8673b5cfadfbb6e6ce0bcb341d0ea2877adc2986eab1c2b6c8baf32726534c92');
   const globals = { ...values, ...timeouts, ...sse, fetch, randomUUID, AsyncLocalStorage, isPromise,
     recallHash: createHash, recallJoin: join, recallResolve: resolve, recallHomedir: () => '/synthetic-unused-home',

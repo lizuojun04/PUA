@@ -1,9 +1,3 @@
-// The `chart` component: its data and its lenient reader. Model cards (live
-// ones too) also get scatter / bubble, radar, gauge and heatmap, stacked bars
-// and areas, lines over bars on their own right-hand axis, gantt, funnel,
-// waterfall, box plot and candlestick. A plugin view keeps the v1 kinds: its
-// SDK schema does not change.
-
 part of 'dsh_ui_model.dart';
 
 enum DshUiChartKind {
@@ -23,14 +17,12 @@ enum DshUiChartKind {
   candlestick,
 }
 
-/// Limits of the kinds only model cards have.
 abstract final class DshUiChartLimits {
   static const scatterPoints = 300;
   static const radarMinAxes = 3;
   static const radarMaxAxes = 12;
   static const radarSeries = 4;
 
-  /// A 7 × 53 contribution calendar fits.
   static const heatCells = 400;
   static const heatColumns = 60;
   static const heatRows = 31;
@@ -42,28 +34,22 @@ abstract final class DshUiChartLimits {
   static const boxValues = 2000;
   static const boxOutliers = 200;
 
-  /// The most recent ones are kept.
   static const candles = 250;
 }
 
-/// 图表的一组数据。[values] 与类别一一对应；缺的或不是有限数的位置是 null。
 final class DshUiSeries {
   const DshUiSeries({this.name, this.values = const [], this.line = false, this.right = false, this.points = const []});
 
   final String? name;
   final List<double?> values;
 
-  /// In a bar chart: drawn as a line over the bars.
   final bool line;
 
-  /// Read on the right-hand axis ([DshUiChart.unitRight]).
   final bool right;
 
-  /// A scatter chart's points.
   final List<DshUiPoint> points;
 }
 
-/// A point of a scatter chart; a [size] makes it a bubble (sized by area).
 final class DshUiPoint {
   const DshUiPoint(this.x, this.y, {this.size, this.label});
 
@@ -73,8 +59,6 @@ final class DshUiPoint {
   final String? label;
 }
 
-/// A stretch of a gauge's track, from the band before it (or the minimum)
-/// up to [to].
 final class DshUiGaugeBand {
   const DshUiGaugeBand(this.to, this.tone);
 
@@ -90,13 +74,10 @@ final class DshUiGauge {
   final double max;
   final double? target;
 
-  /// Ascending by [DshUiGaugeBand.to], inside [min]..[max].
   final List<DshUiGaugeBand> bands;
   final String? label;
 }
 
-/// A heatmap's grid: one row of [values] per [rows] label, one value per
-/// [columns] label; null is an empty cell. Labels may be empty.
 final class DshUiHeatmap {
   const DshUiHeatmap({required this.columns, required this.rows, required this.values});
 
@@ -105,8 +86,6 @@ final class DshUiHeatmap {
   final List<List<double?>> values;
 }
 
-/// A task of a gantt chart. Times are wall-clock times kept in UTC (a day is
-/// always 24 hours); a date alone runs to the end of that day.
 final class DshUiGanttTask {
   const DshUiGanttTask({
     required this.name,
@@ -120,10 +99,8 @@ final class DshUiGanttTask {
   final String name;
   final DateTime start;
 
-  /// [start] for a milestone.
   final DateTime end;
 
-  /// 0..1.
   final double? progress;
   final String? group;
   final bool milestone;
@@ -132,25 +109,19 @@ final class DshUiGanttTask {
 final class DshUiGantt {
   const DshUiGantt({required this.tasks, this.today, this.showToday = true, this.timed = false});
 
-  /// One per [DshUiChart.categories] entry (its name).
   final List<DshUiGanttTask> tasks;
 
-  /// Where the today line goes; null for now (drawn when inside the plan).
   final DateTime? today;
   final bool showToday;
 
-  /// Some time has a time of day: hours on the axis and in the readouts.
   final bool timed;
 
-  /// The groups, in the order they first come.
   List<String> get groups => {
     for (final t in tasks)
       if (t.group != null) t.group!,
   }.toList();
 }
 
-/// A box of a box plot: the whiskers' ends, the quartiles and the median,
-/// and the values past the whiskers.
 final class DshUiBox {
   const DshUiBox({
     required this.min,
@@ -169,22 +140,18 @@ final class DshUiBox {
   final double q3;
   final double max;
 
-  /// The outliers drawn: at most [DshUiChartLimits.boxOutliers].
   final List<double> outliers;
 
-  /// How many outliers there are, when more than are drawn.
   final int? outlierTotal;
 
   int get outlierCount => outlierTotal ?? outliers.length;
 
-  /// How many values it was worked out from (null when given as five).
   final int? count;
 }
 
 final class DshUiBoxplot {
   const DshUiBoxplot({required this.boxes, this.horizontal = false});
 
-  /// One per [DshUiChart.categories] entry.
   final List<DshUiBox> boxes;
   final bool horizontal;
 }
@@ -202,18 +169,13 @@ final class DshUiCandle {
 final class DshUiCandles {
   const DshUiCandles({required this.candles, this.riseRed = true});
 
-  /// One per [DshUiChart.categories] entry (its time).
   final List<DshUiCandle> candles;
 
-  /// A rise is red and a fall green (the Chinese convention), or the other
-  /// way round.
   final bool riseRed;
 
   bool get volume => candles.any((c) => c.volume != null);
 }
 
-/// `chart`：柱状 / 横向柱状 / 折线 / 面积 / 环形；模型卡另有散点（气泡）、
-/// 雷达、仪表、热力图、甘特图、漏斗、瀑布、箱线图和 K 线。
 final class DshUiChart extends DshUiNode {
   const DshUiChart({
     required super.path,
@@ -243,24 +205,18 @@ final class DshUiChart extends DshUiNode {
   final List<String> categories;
   final List<DshUiSeries> series;
 
-  /// The y unit (of the left axis when there are two).
   final String? unit;
   final String? caption;
 
-  /// Bars / areas of the left axis stand on each other (a bar chart's lines
-  /// do not).
   final bool stacked;
   final String? unitRight;
 
-  /// Scatter axes.
   final String? xLabel;
   final String? yLabel;
   final String? xUnit;
 
-  /// Scatter: a least-squares line per series.
   final bool trend;
 
-  /// Radar: the rings' range; heatmap: the colour scale's.
   final double? min;
   final double? max;
   final DshUiGauge? gauge;
@@ -269,18 +225,13 @@ final class DshUiChart extends DshUiNode {
   final DshUiBoxplot? boxplot;
   final DshUiCandles? candles;
 
-  /// A waterfall's steps that show the running total (their value, if any,
-  /// sets it) rather than a change.
   final List<bool> totals;
 
-  /// Some point has a size.
   bool get bubble => kind == DshUiChartKind.scatter && series.any((s) => s.points.any((p) => p.size != null));
 
-  /// A right-hand axis is drawn.
   bool get dual => series.any((s) => s.right);
 }
 
-/// The kinds a plugin view knows (its SDK schema).
 DshUiChartKind? _pluginChartKind(Object? raw) => switch (raw) {
   null || DshUiMissing() || 'bar' || 'column' || 'columns' => DshUiChartKind.bar,
   'hbar' || 'barh' || 'horizontal' || 'horizontalBar' => DshUiChartKind.hbar,
@@ -290,7 +241,6 @@ DshUiChartKind? _pluginChartKind(Object? raw) => switch (raw) {
   _ => null,
 };
 
-/// A model card's kinds, and whether the name says stacked.
 (DshUiChartKind, bool)? _modelChartKind(Object? raw) => switch (raw) {
   'scatter' || 'bubble' || 'points' => (DshUiChartKind.scatter, false),
   'radar' || 'spider' => (DshUiChartKind.radar, false),
@@ -343,7 +293,6 @@ DshUiNode _chart(Map<String, Object?> raw, String path, _Ctx ctx) {
   if (kind == DshUiChartKind.candlestick) return _candles(raw, path, ctx, unit: unit, caption: caption);
 
   final rawCategories = raw['categories'];
-  // Too few or too many axes for a radar: the same data reads as bars.
   if (kind == DshUiChartKind.radar &&
       rawCategories is List &&
       rawCategories.isNotEmpty &&
@@ -365,10 +314,8 @@ DshUiNode _chart(Map<String, Object?> raw, String path, _Ctx ctx) {
     notes.add(appL10n.viewUiFirstPoints(DshUiLimits.points));
   }
 
-  // 宽松：series 写成单个对象，或者 values 直接写在 chart 上。
   var rawSeries = raw['series'];
   if (rawSeries is Map) rawSeries = [rawSeries];
-  // 宽松：series 直接写成一组数字。
   if (rawSeries is List && rawSeries.isNotEmpty && rawSeries.every((e) => e == null || e is num || e is String)) {
     rawSeries = [
       {'values': rawSeries},
@@ -388,7 +335,6 @@ DshUiNode _chart(Map<String, Object?> raw, String path, _Ctx ctx) {
   for (var i = 0; i < rawSeries.length; i++) {
     final item = rawSeries[i];
     final at = '$path.series[$i]';
-    // 宽松：series 里的一项直接是数字数组。
     final Object? values = item is Map ? item['values'] : item;
     if (values is! List) {
       ctx.note('$at.values', appL10n.viewUiSkippedSeries);
@@ -433,7 +379,6 @@ DshUiNode _chart(Map<String, Object?> raw, String path, _Ctx ctx) {
     return ctx.broken('$path.series', appL10n.viewUiNoFiniteValues, type: 'chart');
   }
   final rightUnit = _clip(_string(raw['unitRight'] ?? raw['rightUnit'])?.trim(), 12);
-  // Everything on the right is just one axis, on the left (with its unit).
   if (kept.every((s) => s.right)) {
     kept = [for (final s in kept) DshUiSeries(name: s.name, values: s.values, line: s.line)];
     if (rightUnit != null && rightUnit.isNotEmpty) unit = rightUnit;
@@ -463,7 +408,6 @@ DshUiNode _chart(Map<String, Object?> raw, String path, _Ctx ctx) {
   );
 }
 
-/// 图表值：有限数；数字字符串里的千分位逗号和末尾的 % 也认。
 double? _chartValue(Object? value, void Function() onBad) {
   if (value is DshUiMissing) return null;
   if (value is num) {
@@ -481,7 +425,6 @@ double? _chartValue(Object? value, void Function() onBad) {
   return null;
 }
 
-// ── scatter ──────────────────────────────────────────
 
 bool _looksLikePoint(Object? p) =>
     (p is List && p.length >= 2 && p.length <= 4 && p[0] is! List) ||
@@ -491,7 +434,6 @@ DshUiNode _scatter(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
   var rawSeries = raw['series'];
   if (rawSeries is Map) rawSeries = [rawSeries];
   if (rawSeries == null && raw['points'] is List) rawSeries = [raw['points']];
-  // 宽松：series 直接写成一串点。
   if (rawSeries is List && rawSeries.isNotEmpty && rawSeries.every(_looksLikePoint)) rawSeries = [rawSeries];
   if (rawSeries is! List || rawSeries.isEmpty) {
     return ctx.broken('$path.series', appL10n.viewUiExpectedSeries('{name?, points: [[x, y]]}'), type: 'chart');
@@ -552,7 +494,6 @@ DshUiNode _scatter(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
   );
 }
 
-/// `[x, y]`, `[x, y, size]`, `[x, y, size, label]` or `{x, y, size?, label?}`.
 DshUiPoint? _scatterPoint(Object? p) {
   Object? x;
   Object? y;
@@ -579,7 +520,6 @@ DshUiPoint? _scatterPoint(Object? p) {
   return DshUiPoint(px, py, size: s != null && s > 0 ? s : null, label: _clip(_string(label), 40));
 }
 
-// ── gauge ────────────────────────────────────────────
 
 DshUiNode _gauge(Map<String, Object?> raw, String path, _Ctx ctx, {String? unit, String? caption}) {
   final values = raw['values'];
@@ -588,9 +528,7 @@ DshUiNode _gauge(Map<String, Object?> raw, String path, _Ctx ctx, {String? unit,
   var min = _number(raw['min'], '$path.min', ctx) ?? 0;
   final givenMax = _number(raw['max'], '$path.max', ctx);
   var max = givenMax ?? (value > 100 && min < value ? _niceCeil(value) : 100);
-  // A nice ceiling past what a double holds: as far as it goes.
   if (!max.isFinite) max = double.maxFinite;
-  // No max, a min at or past 100: the arc still starts at that min.
   if (givenMax == null && max <= min) (min, max) = _rangeFrom(min);
   if (max <= min) {
     (min, max) = max < min ? (max, min) : _rangeFrom(min);
@@ -610,7 +548,6 @@ DshUiNode _gauge(Map<String, Object?> raw, String path, _Ctx ctx, {String? unit,
       }
     }
     bands.sort((a, b) => a.to.compareTo(b.to));
-    // A band that ends where the one before it did has no length.
     for (var i = bands.length - 1; i > 0; i--) {
       if (bands[i].to <= bands[i - 1].to) bands.removeAt(i);
     }
@@ -644,15 +581,12 @@ DshUiTone? _bandTone(Object? raw) => switch (raw) {
   _ => null,
 };
 
-/// [min] and a finite max above it (as high again, or 1 above); at the very
-/// top of what a double holds, a range that ends there.
 (double, double) _rangeFrom(double min) {
   final up = min + math.max(min.abs(), 1);
   if (up.isFinite) return (min, up);
   return min < double.maxFinite ? (min, double.maxFinite) : (min / 2, min);
 }
 
-/// The smallest 1, 2, 2.5 or 5 × 10ⁿ at or above [value] (> 0).
 double _niceCeil(double value) {
   final magnitude = math.pow(10, (math.log(value) / math.ln10).floor()).toDouble();
   for (final step in const [1.0, 2.0, 2.5, 5.0, 10.0]) {
@@ -661,7 +595,6 @@ double _niceCeil(double value) {
   return 10 * magnitude;
 }
 
-// ── heatmap ──────────────────────────────────────────
 
 DshUiNode _heatmap(Map<String, Object?> raw, String path, _Ctx ctx, {String? unit, String? caption}) {
   final rawValues = raw['values'] ?? raw['data'] ?? raw['matrix'];
@@ -676,7 +609,6 @@ DshUiNode _heatmap(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
   if (rawValues.every((r) => r is List)) {
     grid = [for (final r in rawValues) r as List];
   } else if (columnLabels.isNotEmpty) {
-    // 宽松：一维数组按列数折成行。
     final n = columnLabels.length;
     grid = [for (var i = 0; i < rawValues.length; i += n) rawValues.sublist(i, math.min(i + n, rawValues.length))];
   } else {
@@ -730,7 +662,6 @@ DshUiNode _heatmap(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
   );
 }
 
-// ── gantt ────────────────────────────────────────────
 
 final _dateTime = RegExp(
   r'^\s*(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?'
@@ -738,11 +669,8 @@ final _dateTime = RegExp(
   r'\s*(?:Z|[+-]\d{2}:?\d{2})?\s*$',
 );
 
-/// [raw] read as [_date] does (for a candlestick's times on its axis).
 (DateTime, bool)? dshUiParseDate(Object? raw) => _date(raw);
 
-/// `2026-12-01`, `2026-12-01T09:30`, `2026/12/1 9:30`, `2026年12月1日` as
-/// wall-clock time kept in UTC, and whether a time of day was given.
 (DateTime, bool)? _date(Object? raw) {
   if (raw is! String) return null;
   final m = _dateTime.firstMatch(raw);
@@ -750,14 +678,11 @@ final _dateTime = RegExp(
   int at(int i) => int.parse(m.group(i) ?? '0');
   final (y, mo, d, h, mi, sec) = (at(1), at(2), at(3), at(4), at(5), at(6));
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 24 || mi > 59 || sec > 59) return null;
-  // 2月30日 rolls over into March: not a date.
   if (DateTime.utc(y, mo, d).day != d) return null;
-  // 24:00 is the midnight that ends the day; 24:01 is no time.
   if (h == 24 && (mi > 0 || sec > 0)) return null;
   return (DateTime.utc(y, mo, d, h, mi, sec), m.group(4) != null);
 }
 
-/// The longest a task given in days is drawn (a hundred years).
 const _longestTaskDays = 36500;
 
 DshUiNode _gantt(Map<String, Object?> raw, String path, _Ctx ctx, {String? caption}) {
@@ -785,20 +710,15 @@ DshUiNode _gantt(Map<String, Object?> raw, String path, _Ctx ctx, {String? capti
     timed |= start.$2;
     var from = start.$1;
     DateTime? to;
-    // A date alone means the whole of that day: it ends at the next midnight.
     DateTime endOf(DateTime t, bool withTime) => withTime ? t : t.add(const Duration(days: 1));
     if (_date(item['end'] ?? item['to'] ?? item['finish'] ?? item['due']) case (final end, final withTime)) {
       timed |= withTime;
-      // Before the start (a date alone: on an earlier day; the same day as
-      // the start is that whole day): the other way round, each end keeping
-      // how precisely it was given.
       final backwards = withTime ? end.isBefore(from) : end.isBefore(DateTime.utc(from.year, from.month, from.day));
       if (backwards) swapped++;
       (from, to) = backwards ? (end, endOf(from, start.$2)) : (from, endOf(end, withTime));
     } else if (_chartValue(item['days'] ?? item['duration'], () {}) case final days? when days > 0) {
       var minutes = (math.min(days, _longestTaskDays) * 24 * 60).round();
       if (days > _longestTaskDays) long++;
-      // At least a minute; part of a day ends at a time of day.
       if (minutes == 0) minutes = 1;
       if (minutes % (24 * 60) != 0) timed = true;
       to = from.add(Duration(minutes: minutes));
@@ -806,7 +726,6 @@ DshUiNode _gantt(Map<String, Object?> raw, String path, _Ctx ctx, {String? capti
     final milestone = _flag(item['milestone']) || to == null;
     final rawProgress = item['progress'] ?? item['done'] ?? item['percent'];
     var progress = _chartValue(rawProgress, () {});
-    // "40%" (and "1%") is a percentage; a number past 1 is one too.
     if (progress != null && (progress > 1 || (rawProgress is String && rawProgress.trim().endsWith('%')))) {
       progress /= 100;
     }
@@ -843,11 +762,7 @@ DshUiNode _gantt(Map<String, Object?> raw, String path, _Ctx ctx, {String? capti
   );
 }
 
-// ── funnel / waterfall ───────────────────────────────
 
-/// `[{label, value, …}]`, `[[label, value]]`, or `categories` with `values`
-/// (or a first series): each entry's label, value (null when it is not a
-/// finite number) and object (null for a pair).
 List<(String, double?, Map<Object?, Object?>?)>? _labelled(
   Map<String, Object?> raw,
   List<String> keys,
@@ -926,8 +841,6 @@ DshUiNode _waterfall(Map<String, Object?> raw, String path, _Ctx ctx, {String? u
     for (final (_, _, item) in entries)
       item != null && (_flag(item['total']) || _flag(item['isTotal']) || item['type'] == 'total'),
   ];
-  // A change with no number counts as none; a total without one shows the
-  // sum. Each such step (or one written wrong) is told once.
   final unread = {
     for (var i = 0; i < entries.length; i++)
       if (bad.contains(i) || (entries[i].$2 == null && !totals[i])) i,
@@ -950,11 +863,9 @@ DshUiNode _waterfall(Map<String, Object?> raw, String path, _Ctx ctx, {String? u
   );
 }
 
-/// Each step's bar, from and to, and the running total after it.
 List<(double, double)> dshUiWaterfallBars(DshUiChart chart) {
   final values = chart.series.first.values;
   var level = 0.0;
-  // Past what a double holds, the total stops at its end.
   double add(double a, double b) => (a + b).clamp(-double.maxFinite, double.maxFinite);
   return [
     for (var i = 0; i < values.length; i++)
@@ -965,10 +876,7 @@ List<(double, double)> dshUiWaterfallBars(DshUiChart chart) {
   ];
 }
 
-// ── box plot ─────────────────────────────────────────
 
-/// Quartiles by linear interpolation, whiskers to the furthest values within
-/// 1.5 IQR of the box, the rest outliers. [sorted] is ascending, not empty.
 DshUiBox _boxOf(List<double> sorted) {
   double q(double p) {
     final at = (sorted.length - 1) * p;
@@ -976,12 +884,10 @@ DshUiBox _boxOf(List<double> sorted) {
     final f = at - i;
     if (i + 1 >= sorted.length || f == 0) return sorted[i];
     final gap = sorted[i + 1] - sorted[i];
-    // Values of opposite sign as large as a double holds: weighted instead.
     return gap.isFinite ? sorted[i] + gap * f : sorted[i] * (1 - f) + sorted[i + 1] * f;
   }
 
   final (q1, median, q3) = (q(0.25), q(0.5), q(0.75));
-  // A box as wide as a double holds: fences past its ends (none left out).
   var reach = (q3 - q1) * 1.5;
   if (!reach.isFinite) reach = (q3 / 2 - q1 / 2) * 3;
   final low = q1 - reach;
@@ -1011,7 +917,6 @@ DshUiNode _boxplot(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
   var rawBoxes = raw['boxes'] ?? raw['series'] ?? raw['groups'] ?? raw['data'];
   if (rawBoxes is Map) rawBoxes = [rawBoxes];
   if (rawBoxes == null && raw['values'] is List) rawBoxes = [raw['values']];
-  // 宽松：一组数直接写成数组。
   if (rawBoxes is List && rawBoxes.isNotEmpty && rawBoxes.every((v) => v is num || v is String)) rawBoxes = [rawBoxes];
   if (rawBoxes is! List || rawBoxes.isEmpty) {
     return ctx.broken('$path.boxes', appL10n.viewChartExpectedBoxes, type: 'chart');
@@ -1097,7 +1002,6 @@ DshUiNode _boxplot(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
   );
 }
 
-// ── candlestick ──────────────────────────────────────
 
 DshUiNode _candles(Map<String, Object?> raw, String path, _Ctx ctx, {String? unit, String? caption}) {
   final rawCandles = raw['candles'] ?? raw['data'] ?? raw['ohlc'] ?? raw['series'] ?? raw['values'];
@@ -1105,7 +1009,6 @@ DshUiNode _candles(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
     return ctx.broken('$path.candles', appL10n.viewChartExpectedCandles, type: 'chart');
   }
   final notes = <String>[];
-  // The most recent are kept.
   final skip = math.max(0, rawCandles.length - DshUiChartLimits.candles);
   if (skip > 0) {
     ctx.note('$path.candles', appL10n.viewChartItemLimit(rawCandles.length, DshUiChartLimits.candles));
@@ -1167,8 +1070,6 @@ DshUiNode _candles(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
   );
 }
 
-/// The first start and the last end of [g], as a person reads them (a plan
-/// of whole days ends on its last day, not at midnight after it).
 (DateTime, DateTime) dshUiGanttSpan(DshUiGantt g) {
   var from = g.tasks.first.start;
   var to = dshUiGanttLastDay(g, g.tasks.first);
@@ -1180,22 +1081,17 @@ DshUiNode _candles(Map<String, Object?> raw, String path, _Ctx ctx, {String? uni
   return (from, to);
 }
 
-/// Where [t] ends as written: a plan of whole days ends on a task's last
-/// day (not at midnight after it); a milestone on its day.
 DateTime dshUiGanttLastDay(DshUiGantt g, DshUiGanttTask t) {
   if (g.timed || t.milestone || !t.end.isAfter(t.start)) return t.end;
   return t.end.subtract(const Duration(days: 1));
 }
 
-/// The change of candle [i] since the close before it (since its own open
-/// for the first), as a fraction.
 double? dshUiCandleChange(DshUiCandles c, int i) {
   final base = i > 0 ? c.candles[i - 1].close : c.candles[i].open;
   if (base == 0) return null;
   return (c.candles[i].close - base) / base.abs();
 }
 
-/// `+1.25%`, `−0.8%`, or — for null.
 String dshUiSignedPercent(double? fraction) {
   if (fraction == null || !fraction.isFinite) return '—';
   final text = formatDshUiNumber((fraction * 100).abs());
@@ -1208,15 +1104,12 @@ String _signed(double? v, String? unit) {
   return v > 0 ? '+$text' : (v < 0 ? '−$text' : text);
 }
 
-/// [t] as a short date: `12/1`, with the year when [year], with the time
-/// when [timed].
 String dshUiDateLabel(DateTime t, {bool timed = false, bool year = false}) {
   final day = year ? '${t.year}/${t.month}/${t.day}' : '${t.month}/${t.day}';
   if (!timed) return day;
   return '$day ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 }
 
-// ── summary ──────────────────────────────────────────
 
 String _withUnit(double? v, String? unit) {
   if (v == null) return '—';
@@ -1225,7 +1118,6 @@ String _withUnit(double? v, String? unit) {
   return unit == '%' ? '$n%' : '$n $unit';
 }
 
-/// The chart's line of [dshUiSummary].
 String _chartSummary(DshUiChart chart) => appL10n.viewUiSummaryChart(switch (chart) {
   DshUiChart(gauge: final g?) =>
     g.label == null ? _withUnit(g.value, chart.unit) : '${g.label}=${_withUnit(g.value, chart.unit)}',

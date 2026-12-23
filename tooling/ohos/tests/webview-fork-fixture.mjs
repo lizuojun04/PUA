@@ -1,7 +1,3 @@
-// Loads webview_flutter_ohos's actual ETS after TypeScript erasure, with ArkWeb
-// and the embedding as doubles. Set DSH_WEBVIEW_FORK to the prepared package and
-// OHOS_TYPESCRIPT_PREFIX to runtime/ohos/process after its npm ci. This is not an
-// ArkTS compiler or a device test.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,11 +13,9 @@ const ets = 'ohos/src/main/ets/io.flutter.plugins/webview_flutter';
 
 export const forkSource = name => readFileSync(join(root, ets, name), 'utf8');
 
-/** The public enum of OpenHarmony SDK 26 `ets/component/web.d.ts`. */
 export const RenderExitReason = Object.freeze({ ProcessAbnormalTermination: 0, ProcessWasKilled: 1,
   ProcessCrashed: 2, ProcessOom: 3, ProcessExitUnknown: 4 });
 
-/** Evaluates one ETS module; [imports] is everything it may reach at run time. */
 export function loadEts(source, imports, globals = {}) {
   const { outputText } = ts.transpileModule(source, { compilerOptions: {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
@@ -35,7 +29,6 @@ export function loadEts(source, imports, globals = {}) {
   return module.exports;
 }
 
-/** As documented: every call but construction needs a bound Web component. */
 export class ControllerDouble {
   bound = true;
   calls = [];
@@ -50,7 +43,6 @@ export class ControllerDouble {
 
 const log = { default: { i() {}, d() {}, w() {}, e() {} } };
 
-/** The fork's real InstanceManager and WebViewPlatformView. */
 export function forkClasses() {
   const { InstanceManager } = loadEts(forkSource('InstanceManager.ets'), {
     '@ohos/flutter_ohos/src/main/ets/util/Log': log,

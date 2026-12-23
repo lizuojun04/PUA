@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
 import java.security.MessageDigest
 
-/** Facts from this native traversal, independent of public numbering and image coverage. */
 class NativeReadObservation internal constructor(
     internal val nodes: List<Node>,
     internal val elements: Map<Int, Int>,
@@ -17,7 +16,6 @@ class NativeReadObservation internal constructor(
     internal data class Node(val key: Key, val parent: Int, val complete: Boolean,
                     val outputComplete: Boolean = true, val value: Value? = null)
 
-    /** Parent indices share one linear array; no per-node copies of ancestor paths. */
     internal class Builder {
         private val nodes = ArrayList<Node>()
         private val elements = LinkedHashMap<Int, Int>()
@@ -41,7 +39,6 @@ class NativeReadObservation internal constructor(
 
         fun build(): NativeReadObservation {
             val result = nodes.toMutableList()
-            // A failed child or an omitted row affects its ancestors, never its completed siblings.
             for (index in result.indices.reversed()) {
                 val child = result[index]
                 if (!child.complete && child.value?.subtree != null)
@@ -57,7 +54,6 @@ class NativeReadObservation internal constructor(
         }
     }
 
-    /** Compare only a unique common native region and values with the same source layout. */
     internal fun changedFrom(before: NativeReadObservation): Boolean {
         val old = before.uniqueNodes()
         return uniqueNodes().any { (key, node) ->
@@ -85,7 +81,6 @@ class NativeReadObservation internal constructor(
 
     internal fun uniqueNodes(): Map<Key, Node> = unique
 
-    /** The union of known targets' ancestor regions, once per condition, without old text/values. */
     internal data class Region(val key: Key, val parent: Int, val unique: Boolean)
     internal data class Targets(val regions: List<Region>, val indices: List<Int>)
 
@@ -139,8 +134,6 @@ class NativeReadObservation internal constructor(
     }
 
     companion object {
-        /** Fixed-size retained evidence. Different digests prove different fields; equal digests
-         * supply no positive change evidence. UTF-16 preserves even unpaired native code units. */
         internal fun digestFields(values: List<Any?>): String {
             val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(1024)
@@ -165,7 +158,6 @@ class NativeReadObservation internal constructor(
     }
 }
 
-/** Tracks actual child-slot results; child counts or a nonempty rectangle alone prove nothing. */
 internal class SubtreeRead(private val childSlots: Int) {
     private var visited = 0
     private var childrenComplete = true

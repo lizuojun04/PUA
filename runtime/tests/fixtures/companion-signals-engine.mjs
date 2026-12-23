@@ -1,8 +1,3 @@
-// Real pinned bash tool, native pipeline, LocalBashExecutor and
-// LocalSubprocessRuntime. Only the Session cwd lookup is a controlled fixture
-// boundary. The subprocess spawn hook removes Node's parent test-runner marker
-// so nested `node --test` runs use their normal exit contract; it still delegates
-// to the real child_process.spawn. No process result is stubbed; no model calls.
 import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -11,19 +6,10 @@ import { createFixture } from './companion-recall-engine.mjs';
 import { createCompanionSignals } from '../../bridge/pua-bridge/lib/companion/signals.js';
 
 export async function createSignalsFixture(options = {}) {
-  // Under `node --test` this process carries NODE_TEST_CONTEXT, and a nested
-  // `node --test` that inherits it reports to a parent instead of exiting
-  // non-zero on failure: the fixture's failing test would read as a success.
-  // Not every spawn path the bash tool takes goes through the hook below, so
-  // it goes from this process's environment too. Deleted here, inside a
-  // running test, and not at module load: by now this process's own
-  // reporting mode is fixed.
   delete process.env.NODE_TEST_CONTEXT;
   const f = await createFixture({ prefix: process.env.DSH_PREFIX, withRecall: false });
   try {
     if (options.sandbox) {
-      // Exercise the actual SandboxBashExecutor/classifier while the OS
-      // confinement boundary deliberately passes through the harmless argv.
       f.ctx.provide('sandboxPolicy', { defaultMode: 'workspace-write', resolve: () => ({ mode: 'workspace-write' }) });
       f.ctx.provide('sandbox', { confine: async (argv) => ({ argv, enforcement: 'synthetic-pass-through',
         denialSignatures: ['permission denied'], runnerFailureRules: [] }) });
@@ -66,7 +52,6 @@ export async function createSignalsFixture(options = {}) {
         }] });
         return { result: result.results[0].result, position, callId };
       } finally {
-        // A Session-swap adversarial test restores the original before return.
         session.append('step/end', position);
         session.append('turn/end', { turn, reason: { kind: 'completed' } });
       }

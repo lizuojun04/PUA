@@ -53,7 +53,6 @@ export async function nativeMultipart(input) {
   form.set('expires_after[anchor]', 'created_at');
   form.set('expires_after[seconds]', String(input.expiresAfterSeconds));
   form.set('file', new Blob([Uint8Array.from(input.data).buffer], { type: input.mediaType }), input.filename);
-  // Independent platform wire reference, never a replacement for the product client.
   const request = new Request('http://multipart-reference.invalid', { method: 'POST', body: form });
   return { contentType: request.headers.get('content-type'),
     body: Buffer.from(await request.arrayBuffer()) };

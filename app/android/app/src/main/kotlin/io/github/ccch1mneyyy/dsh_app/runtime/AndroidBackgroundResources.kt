@@ -14,14 +14,12 @@ import android.os.Build
 import android.os.Looper
 import android.util.Log
 
-/** Each service owns its own resources. Main thread only. */
 internal class SilentBackgroundAudio {
     private var audio: AudioTrack? = null
     val isPlaying get() = audio?.playState == AudioTrack.PLAYSTATE_PLAYING
 
     fun start(): Boolean {
         if (audio != null) return true
-        // No worker, audio focus, microphone, or media service type.
         val rate = 16_000
         var candidate: AudioTrack? = null
         return try {
@@ -51,7 +49,6 @@ internal class SilentBackgroundAudio {
     }
 }
 
-/** Owns a coarse provider subscription without inspecting or retaining coordinates. Main thread only. */
 internal class ApproximateBackgroundLocation(
     private val app: Context,
     private val setForegroundType: (Boolean) -> Boolean,
@@ -72,7 +69,7 @@ internal class ApproximateBackgroundLocation(
         (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
     private fun granted(permission: String): Boolean = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    @SuppressLint("MissingPermission") // Callers check both grants; concurrent revocation is caught below.
+    @SuppressLint("MissingPermission")
     fun start(): Boolean {
         if (isRegistered) return true
         val providers = location.getProviders(true)

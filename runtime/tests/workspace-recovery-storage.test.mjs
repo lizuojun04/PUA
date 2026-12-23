@@ -1,5 +1,3 @@
-// Actual DomainFacility + JsonStorageBackend; no copied implementation or timers.
-// DSH_PREFIX selects the same pinned main45 modules before/after the patch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';

@@ -1,12 +1,3 @@
-// The ways in from outside the app other than links and
-// shares — the launcher icon's long-press shortcuts (新对话, 语音输入, the
-// three latest conversations), the Quick Settings tile (新对话), and a
-// screenshot taken explicitly from the floating pet. Native
-// side: android/.../shortcuts/ (EntryActivity, ShortcutsPlugin — MethodChannel
-// `dsh/shortcuts`) and tile/NewChatTileService.kt. Routed by
-// lib/ui/shell/system_entry_host.dart. HarmonyOS has the two static shortcuts
-// (ohos/.../ShortcutsPlugin.ets): no tile, and no public API for recent ones.
-
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,11 +8,9 @@ import '../state/hosts_state.dart';
 import '../state/sessions_state.dart';
 import 'native_inbox.dart';
 
-/// Where a launcher shortcut or the tile asked to go.
 sealed class LauncherEntry {
   const LauncherEntry();
 
-  /// One `entry` call's arguments; null for anything malformed.
   static LauncherEntry? parse(Object? raw) {
     if (raw is! Map) return null;
     final sessionId = raw['sessionId'];
@@ -49,7 +38,6 @@ sealed class LauncherEntry {
 
 }
 
-/// A new conversation; [voice] starts dictation in its composer.
 class NewChatEntry extends LauncherEntry {
   const NewChatEntry({this.voice = false, this.text = ''});
 
@@ -58,15 +46,12 @@ class NewChatEntry extends LauncherEntry {
   final bool voice;
 }
 
-/// A pet screenshot in the app's private cache, authenticated by the native
-/// entry bridge. It is attached to a new-chat draft, never sent automatically.
 class ScreenshotEntry extends LauncherEntry {
   const ScreenshotEntry(this.path);
 
   final String path;
 }
 
-/// One of the recent conversations.
 class OpenChatEntry extends LauncherEntry {
   const OpenChatEntry(this.host, this.sessionId, {this.draftId});
 
@@ -75,7 +60,6 @@ class OpenChatEntry extends LauncherEntry {
   final String? draftId;
 }
 
-/// A conversation as a launcher shortcut.
 class RecentShortcut {
   const RecentShortcut({required this.sessionId, required this.title, required this.host});
 
@@ -97,21 +81,16 @@ class RecentShortcut {
   int get hashCode => Object.hash(sessionId, title, host);
 }
 
-/// The native bridge: entries in, recent conversations out.
 class LauncherBridge extends NativeInbox<LauncherEntry> {
   LauncherBridge({MethodChannel? channel})
     : super(channel ?? const MethodChannel('dsh/shortcuts'), method: 'entry', parse: LauncherEntry.parse);
 
   Stream<LauncherEntry> get entries => stream;
 
-  /// What the launcher has, as far as this run knows.
   List<RecentShortcut>? _published;
 
-  /// Publishes not answered yet: one of them may still replace [_published].
   int _sending = 0;
 
-  /// Publishes [recents] (newest first) unless the launcher already has
-  /// them. True when the launcher has them now.
   Future<bool> setRecent(List<RecentShortcut> recents) async {
     if (_sending == 0 && _published != null && listEquals(_published, recents)) return true;
     _sending++;
@@ -119,7 +98,6 @@ class LauncherBridge extends NativeInbox<LauncherEntry> {
       final ok = await channel.invokeMethod<bool>('setRecent', {
         'items': [for (final r in recents) r.toJson()],
       });
-      // Refused while rate-limited: the next change tries again.
       if (ok ?? false) _published = List.unmodifiable(recents);
       return ok ?? false;
     } on MissingPluginException {
@@ -138,12 +116,8 @@ final launcherBridgeProvider = Provider<LauncherBridge>((ref) {
   return bridge;
 });
 
-/// At most this many conversations on the launcher.
 const maxRecentShortcuts = 3;
 
-/// The active host's latest conversations, for the launcher. Null while that
-/// isn't known (not connected, the list loading): the launcher keeps what it
-/// shows rather than being emptied by a stopped engine.
 final recentShortcutsProvider = Provider<List<RecentShortcut>?>((ref) {
   final connected = ref.watch(activeConnectionProvider.select((c) => c.value != null));
   if (!connected) return null;
@@ -156,7 +130,6 @@ final recentShortcutsProvider = Provider<List<RecentShortcut>?>((ref) {
     for (final s in sessions.value!.take(maxRecentShortcuts))
       RecentShortcut(
         sessionId: s.sessionId,
-        // The drawer's fallback (ui/shell/sessions_drawer.dart `sessionTitle`).
         title: switch (s.title?.trim()) {
           final t? when t.isNotEmpty => t,
           _ => appL10n.commonUntitledChat,

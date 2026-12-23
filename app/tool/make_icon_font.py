@@ -55,18 +55,12 @@ OUT_DART = os.path.join(APP, 'lib', 'ui', 'theme', 'dsh_glyphs.dart')
 
 FAMILY = 'DshIcons'
 PHOSPHOR_VERSION = '2.1.1'
-GRID = 256  # Phosphor's design grid
-STROKE = 16  # Phosphor Regular's stroke in that grid
+GRID = 256
+STROKE = 16
 EM = 1024
-OPTICAL = 1.10  # see the docstring
+OPTICAL = 1.10
 FIRST_CODEPOINT = 0xE000
 
-# Glyphs whose meaning follows reading direction: mirrored under RTL, as their Material
-# counterparts were (arrow_back, chevron_right, reply, open_in_new, send, short_text…).
-# Per-glyph optical corrections on top of OPTICAL, where one Phosphor glyph sits in a
-# place its grid size doesn't suit. stopFill is the square inside the composer's round
-# send/stop key: at Phosphor's 75 % of the em it fills the key; 55 % matches the
-# arrow it replaces in weight.
 OPTICAL_BY_GLYPH = {'stopFill': 0.80}
 
 MIRRORED = {
@@ -75,7 +69,6 @@ MIRRORED = {
 }
 
 
-# ── Geometry on Phosphor's grid (y down) ─────────────────────────────────────────────
 
 def path_from_d(d):
     path = pathops.Path()
@@ -154,12 +147,9 @@ def unit(v):
     return (v[0] / n, v[1] / n)
 
 
-# Phosphor's slash runs from (48, 40) to (208, 216) in every *-slash glyph.
 SLASH_FROM, SLASH_TO = (48.0, 40.0), (208.0, 216.0)
 SLASH_D = unit((SLASH_TO[0] - SLASH_FROM[0], SLASH_TO[1] - SLASH_FROM[1]))
-SLASH_N = (SLASH_D[1], -SLASH_D[0])  # points to the upper-right side
-# The parts above the slash stop short of it: their centre line ends 32 from the slash's
-# centre line, i.e. a clear gap of one stroke between the slash and the round cap.
+SLASH_N = (SLASH_D[1], -SLASH_D[0])
 SLASH_END = 32.0
 
 
@@ -244,11 +234,8 @@ def slash(base, above_d=None):
         return union(below, line, stroked(above_d))
     above = meet(base, band(SLASH_END - STROKE / 2, 1000))
     for m, t in stroke_ends(base):
-        # Square the stroke off across itself at m, then round it.
         behind = meet(disk(m, 2 * STROKE), band(-1000, 0, normal=t, origin=m))
         above = union(minus(above, behind), disk(m, STROKE / 2))
-    # What is left inside the gap without reaching out of it is debris of strokes that run
-    # along the cut; it goes, with any hole inside it.
     clear = band(SLASH_END + STROKE / 2 + 2, 1000)
     contours = sorted(above.contours, key=lambda c: -abs(c.area))
     outer_turn = contours[0].clockwise if contours else True
@@ -272,8 +259,8 @@ def puzzle_slash_above():
     """puzzle-piece's centre lines above the slash, cap to cap."""
     (kx, ky), _ = end_on_circle((136, 52), 28, -1)
     (nx, ny), _ = end_on_circle((204, 140), 28, -1)
-    joint = 140 - math.sqrt(28 ** 2 - 12 ** 2)  # where the notch leaves the right side
-    knob = 136 + math.sqrt(28 ** 2 - 12 ** 2)  # where the knob lands on the top edge
+    joint = 140 - math.sqrt(28 ** 2 - 12 ** 2)
+    knob = 136 + math.sqrt(28 ** 2 - 12 ** 2)
     return (f'M{kx:.3f},{ky:.3f}A28,28,0,1,1,{knob:.3f},64H208A8,8,0,0,1,216,72'
             f'V{joint:.3f}A28,28,0,0,0,{nx:.3f},{ny:.3f}')
 
@@ -283,27 +270,14 @@ def folder_body_mark(mark_d):
     return union(phosphor('folder'), stroked(mark_d))
 
 
-# Drawn glyphs. Each is built from Phosphor's own outlines and its 16-unit round stroke,
-# following an existing Phosphor family (*-slash, magnifying-glass-plus, folder-plus).
 CUSTOM = {
-    # *-slash: key_off, folder_off, extension_off
     'keySlash': lambda: slash(phosphor('key')),
-    # The tab's slope runs along the cut, so folder's part above it is given as a centre
-    # line: the body's top edge (y 80) from its cap, round the corner, down the right side.
     'folderSlash': lambda: slash(phosphor('folder'), above_d=folder_slash_above()),
-    # The top knob (centre line r 28 about (136, 52)) meets the top edge right at the cut.
-    # Above the slash: knob, top edge, right side, notch (r 28 about (204, 140)) to its cap;
-    # the notch's lower lip would be a lone hook between two gaps, so it goes.
     'puzzlePieceSlash': lambda: slash(phosphor('puzzle-piece'), above_d=puzzle_slash_above()),
-    # search_off. The slash would run along the handle, so the mark goes inside the lens,
-    # where magnifying-glass-plus / -minus put theirs.
     'magnifyingGlassX': lambda: union(
         phosphor('magnifying-glass'), stroked('M88,88L136,136M136,88L88,136')),
-    # drive_file_move: folder-plus with an arrow (file-arrow-up's proportions) for the plus.
     'folderArrowRight': lambda: folder_body_mark('M96,144H160M136,120L160,144L136,168'),
-    # The detail panel opens on the right; sidebar-simple has its bar on the left.
     'sidebarSimpleRight': lambda: phosphor('sidebar-simple').transform(-1, 0, 0, 1, GRID, 0),
-    # wrap_text: text-align-left's lines, the middle one turning back under itself.
     'textWrap': lambda: union(
         stroked('M40,64H216'),
         stroked('M40,128H176A32,32,0,0,1,176,192H136M160,168L136,192L160,216'),
@@ -311,7 +285,6 @@ CUSTOM = {
 }
 
 
-# ── Sources ──────────────────────────────────────────────────────────────────────────
 
 def kebab(name):
     return re.sub(r'([A-Z])', lambda m: '-' + m.group(1).lower(), name)
@@ -331,7 +304,6 @@ def vendored(stem, weight):
 def vendor(names, package):
     """Copies missing Phosphor sources in from the package; fails on what it cannot find."""
     stems = {source_of(n) for n in names if n not in CUSTOM}
-    # The drawn glyphs are built from these.
     stems |= {('regular', s) for s in ('key', 'folder', 'puzzle-piece', 'magnifying-glass', 'sidebar-simple')}
     missing = []
     for weight, stem in sorted(stems):
@@ -355,7 +327,7 @@ def glyph_names():
     seen = []
     for line in open(TOKENS, encoding='utf-8'):
         if line.lstrip().startswith('//'):
-            continue  # doc examples
+            continue
         for name in re.findall(r'DshGlyphs\.(\w+)', line):
             if name not in seen:
                 seen.append(name)
@@ -369,14 +341,12 @@ def outline(name):
     return phosphor(stem, weight)
 
 
-# ── Font ─────────────────────────────────────────────────────────────────────────────
 
 def ttglyph(path, optical=OPTICAL):
     """`path` from the 256 grid (y down) into the em (y up), scaled by `optical` about the centre."""
     s = EM / GRID * optical
     c = GRID / 2
     pen = TTGlyphPen(None)
-    # The y flip reverses every contour; reversing again keeps TrueType's clockwise outers.
     flip = TransformPen(Cu2QuPen(pen, max_err=0.5, reverse_direction=True),
                         (s, 0, 0, -s, EM / 2 - c * s, EM / 2 + c * s))
     path.draw(flip)
@@ -397,7 +367,7 @@ def assign_codepoints(names):
 
 
 def build_font(names, codepoints):
-    names = sorted(names, key=lambda n: codepoints[n])  # bytes depend on the set, not token order
+    names = sorted(names, key=lambda n: codepoints[n])
     order = ['.notdef'] + names
     glyphs = {'.notdef': TTGlyphPen(None).glyph()}
     for name in names:
@@ -425,17 +395,15 @@ def build_font(names, codepoints):
                        'made by tool/make_icon_font.py.',
     })
     fb.setupOS2(version=4, sTypoAscender=EM, sTypoDescender=0, sTypoLineGap=0,
-                usWinAscent=EM, usWinDescent=0, fsSelection=0x80 | 0x40,  # USE_TYPO_METRICS | REGULAR
+                usWinAscent=EM, usWinDescent=0, fsSelection=0x80 | 0x40,
                 achVendID='DSH ', fsType=0)
     fb.setupPost(keepGlyphNames=True)
     fb.setupMaxp()
-    # Fixed dates keep the bytes reproducible.
     fb.font['head'].created = fb.font['head'].modified = timestampFromString('Sat Oct 24 00:00:00 2026')
     os.makedirs(os.path.dirname(OUT_FONT), exist_ok=True)
     fb.save(OUT_FONT)
 
 
-# ── Dart ─────────────────────────────────────────────────────────────────────────────
 
 def write_dart(names, codepoints):
     lines = [

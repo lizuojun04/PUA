@@ -1,4 +1,3 @@
-// Offline diagnostics only: synthetic EventEmitters/chunks, no engine or sockets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -48,7 +47,6 @@ test('guest diagnostics keeps the first mux failure and both server errors throu
 
 test('guest diagnostics keeps an error across a pending RPC with no frame waiter', async () => {
   const f = fixture(); f.round.setPhase('prompt');
-  // No Promise/waiter exists when these transport events arrive.
   f.send(f.errorFrame('gateway/internal'));
   const first = f.round.error;
   f.socket.emit('close', 1011, Buffer.from('Remote stream failure could not be delivered'));

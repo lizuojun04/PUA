@@ -1,5 +1,3 @@
-// AppGallery custom-resource shortcuts. SDK declarations/phone behaviour still
-// require local verification; see docs/design/harmonyos/platform-channels.md.
 import type { productViewManager } from '@kit.AppGalleryKit';
 import type common from '@ohos.app.ability.common';
 import type Want from '@ohos.app.ability.Want';
@@ -9,7 +7,7 @@ import image from '@ohos.multimedia.image';
 import util from '@ohos.util';
 import deviceInfo from '@ohos.deviceInfo';
 
-const ICON_LIMIT: number = 100000; // Conservative interpretation of the API's 100 KB.
+const ICON_LIMIT: number = 100000;
 const SLOT_LIMIT: number = 16;
 const RETIRE_AGE_MS: number = 24 * 60 * 60 * 1000;
 const SLOT_NAME: RegExp = /^[0-9]{13}-[0-9a-f]{32}$/;
@@ -50,7 +48,6 @@ export function pictureShortcutSupported(): boolean {
 function noRequest(supported: boolean = true): PictureShortcutOutcome { return { supported: supported, requested: false }; }
 function missing(error: Error): boolean { return (error as BusinessError).code === 13900002; }
 
-// Android uses 24 Unicode code points, not 24 UTF-16 code units.
 export function pictureShortcutLabel(value: string): string {
   const cleaned: string = value.replace(/\s+/g, ' ').trim() || 'PUA';
   let end: number = 0;
@@ -106,7 +103,7 @@ export class PictureShortcutAttempt {
           reported.add(item.shortcutId);
         });
         pinned = reported;
-      } catch (_) { /* Failure is not evidence that any installed shortcut disappeared. */ }
+      } catch (_) {  }
       this.current();
     }
     const names: string[] = await fs.listFile(root); this.current();
@@ -128,7 +125,7 @@ export class PictureShortcutAttempt {
           await fs.unlink(slot + '/icon.png');
         }
         await fs.rmdir(slot); retained--;
-      } catch (_) { /* Keep uncertain files and count them toward the fixed budget. */ }
+      } catch (_) {  }
       this.current();
     }
     if (retained >= SLOT_LIMIT) throw new Error('Shortcut icon storage is full');
@@ -187,7 +184,6 @@ export class PictureShortcutAttempt {
     this.current();
     const name: string = await this.directoryFor(kit); this.current();
     const data: ArrayBuffer = await this.encodedIcon(); this.current();
-    // No system prompt while codec resources have an unresolved release failure.
     if (!(await this.releaseImages())) throw new Error('Shortcut image release failed');
     this.current(); await this.writeIcon(data); this.current();
     const want: Want = { bundleName: this.context.abilityInfo.bundleName,
@@ -199,8 +195,6 @@ export class PictureShortcutAttempt {
       (checked.expired !== undefined && (!Number.isFinite(checked.expired) || checked.expired <= 0))) return noRequest();
     this.submitted = true;
     await kit.request(this.context, checked.tid);
-    // The official flow returns the adding result only after the user's decision.
-    // Preserve the icon even if the old engine detached during that system dialog.
     this.keepIcon = true;
     return { supported: true, requested: true };
   }
@@ -239,8 +233,6 @@ export class PictureShortcutAttempt {
   }
 }
 
-// One physical user dialog/resource owner across engine replacements. Failed
-// release retains its handles and can be retried by the next explicit request.
 export async function pinPictureShortcut(attempt: PictureShortcutAttempt): Promise<PictureShortcutOutcome> {
   if (active !== null) {
     const previous: PictureShortcutAttempt = active;
@@ -250,7 +242,7 @@ export async function pinPictureShortcut(attempt: PictureShortcutAttempt): Promi
   if (attempt.cancelled) return noRequest();
   active = attempt;
   let outcome: PictureShortcutOutcome = noRequest();
-  try { outcome = await attempt.execute(); } catch (_) { /* Android reports supported=true/requested=false. */ }
+  try { outcome = await attempt.execute(); } catch (_) {  }
   attempt.finished = true;
   if (await attempt.release()) { if (active === attempt) active = null; }
   return outcome;

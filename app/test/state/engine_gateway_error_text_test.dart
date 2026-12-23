@@ -17,9 +17,6 @@ void main() {
   });
   tearDown(() => AppLocale.use(AppLocale.zhCN));
 
-  // The main45 real Host probe with duplicate workspace paths returned this
-  // error for session/create. HTTP login had succeeded. No credentials or
-  // workspace paths are needed to preserve this response's error semantics.
   test('real unavailable session controller is not a version failure', () {
     final error = DshRemoteException.fromJson({
       'code': 'gateway/service-unavailable',
@@ -107,7 +104,6 @@ void main() {
       describeSettingsError(const DshRemoteException('gateway/internal', 'expected number >= 2')),
       appL10n.stateSettingsMinimum('2'),
     );
-    // A bound that is not a number is never copied into the sentence.
     expect(
       describeSettingsError(const DshRemoteException('gateway/internal', privateMessage)),
       isNot(contains('private-key')),

@@ -22,7 +22,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'pet_library_test.dart' show packJson, png;
 import 'support.dart';
 
-/// The overlay's channel, minus the native side: which pets it was told to read again.
 class _Overlay extends PetOverlayChannel {
   final reloaded = <String>[];
 
@@ -30,7 +29,6 @@ class _Overlay extends PetOverlayChannel {
   Future<void> reloadPack(String id) async => reloaded.add(id);
 }
 
-/// A library whose removals fail (a file held open, storage gone).
 class _StuckLibrary extends PetLibrary {
   _StuckLibrary(super.root);
 
@@ -38,7 +36,6 @@ class _StuckLibrary extends PetLibrary {
   Future<void> remove(String id, {WorkshopReceipt? expectedWorkshop}) async => throw const FileSystemException('busy');
 }
 
-/// A library whose removals wait until the test lets them go.
 class _GatedRemoval extends PetLibrary {
   _GatedRemoval(super.root);
 
@@ -51,7 +48,6 @@ class _GatedRemoval extends PetLibrary {
   }
 }
 
-/// A library whose first listing is slow: read before an import, back after it.
 class _SlowFirstList extends PetLibrary {
   _SlowFirstList(super.root);
 
@@ -67,7 +63,6 @@ class _SlowFirstList extends PetLibrary {
   }
 }
 
-/// Brought pets already there, as many as a test needs.
 class _FixedPets extends UserPetsController {
   _FixedPets(this.packs);
 
@@ -91,7 +86,6 @@ void main() {
     return file;
   }
 
-  /// Lets the real file work (unzip, write, read back) finish.
   Future<void> settle(WidgetTester tester, bool Function() done) async {
     for (var i = 0; i < 100 && !done(); i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
@@ -162,14 +156,10 @@ void main() {
     expect(find.text('小猫'), findsOneWidget);
     expect(container.read(petPrefsProvider).packId, 'user-cat');
     expect(find.textContaining('阿周 · CC0'), findsOneWidget);
-    // Success is visible before the asynchronous picked-copy cleanup ends.
-    // Keep the deletion oracle; the original bounded helper waits for the file.
     await settle(tester, () => !file.existsSync());
     expect(file.existsSync(), isFalse);
-    // The overlay reads it from disk, not from what it had under that id.
     expect(overlay.reloaded, ['user-cat']);
 
-    // Long press: gone, and the default is back.
     await tester.longPress(find.text('小猫'));
     await tester.pumpAndSettle();
     expect(find.text('删除「小猫」？'), findsOneWidget);
@@ -263,7 +253,6 @@ void main() {
     await container.read(userPetsProvider.notifier).import(file);
     expect(container.read(userPetsProvider).value!.map((p) => p.id), ['user-cat']);
 
-    // The first listing (read before the import: nothing) comes back now.
     library.firstBack.complete();
     await container.read(userPetsProvider.future);
     await pumpEventQueue();

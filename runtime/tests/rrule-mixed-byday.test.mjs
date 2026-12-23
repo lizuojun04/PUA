@@ -1,5 +1,3 @@
-// Exercise the real recurrence API without a Host, timers, or clock replacement.
-// DSH_PREFIX=<isolated patched prefix> node --test runtime/tests/rrule-mixed-byday.test.mjs
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -115,7 +113,6 @@ test('other BY parts still intersect mixed weekdays and UNTIL ends enumeration',
   const first = '2027-03-01T09:00:00.000Z';
   const second = '2027-03-02T09:00:00.000Z';
   const third = '2027-03-09T09:00:00.000Z';
-  // March 8 matches BYMONTHDAY but is neither the first Monday nor a Tuesday.
   assert.equal(rule.next(Date.parse(first) - 1), first);
   assert.equal(rule.next(Date.parse(first)), second);
   assert.equal(rule.next(Date.parse(second)), third);

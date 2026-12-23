@@ -6,8 +6,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// The public read is deliberately narrower than the old runtime getter:
-// only the selected node's saved local snapshot is shown.
 void main() {
   test('saved greeting variables exclude globals and survive reopening', () async {
     final h = await T24Harness.open();
@@ -77,8 +75,6 @@ void main() {
     final h = await T24Harness.open();
     addTearDown(h.dispose);
     final leaf = await h.engine.sendOnly(h.chatId, '{{setvar::saved::runtime}}body');
-    // Deliberately distinguish all three persisted/runtime views; a getter
-    // that merely returns chat.variables or the live cache must fail here.
     _inspect(h, (db) {
       db.execute('UPDATE chats SET variables = ? WHERE id = ?', [
         jsonEncode({'chatCache': 'different'}),

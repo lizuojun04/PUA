@@ -8,14 +8,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Whether the next local start uses the rescue profile. */
 enum class SafeState(val wire: String) {
     OFF("off"),
 
-    /** Starts use the safe profile until the user asks for normal mode. */
     ON("on"),
 
-    /** Back in normal mode on trial: a counted failure within the first two minutes returns to [ON]. */
     PROBATION("probation");
 
     companion object {
@@ -23,22 +20,16 @@ enum class SafeState(val wire: String) {
     }
 }
 
-/** The safe-mode state machine, free of Android so it can be checked on the JVM. */
 object SafePolicy {
     const val STRIKE_LIMIT = 2
     const val HEALTHY_MS = 120_000L
 
-    /**
-     * Delay before restarting a run that was killed from outside after more than a minute up, or
-     * null: at most three tries (5 s, 15 s, 45 s) in ten minutes. [recent] holds the earlier tries.
-     */
     fun autoRestartDelay(kind: FailureKind, exitCode: Int, upMs: Long?, recent: List<Long>, now: Long): Long? {
         if (kind != FailureKind.KILLED || exitCode == 0 || upMs == null || upMs <= 60_000L) return null
         val count = recent.count { now - it < 600_000L }
         return listOf(5_000L, 15_000L, 45_000L).getOrNull(count)
     }
 
-    /** [mode] is what the caller asked for: "safe", "normal", or null to keep the current mode. */
     fun onStartRequest(state: SafeState, mode: String?): SafeState = when (mode) {
         "safe" -> SafeState.ON
         "normal" -> if (state == SafeState.ON) SafeState.PROBATION else state
@@ -48,10 +39,8 @@ object SafePolicy {
     data class Outcome(
         val state: SafeState,
         val strikes: Int,
-        /** Start again right away in safe mode. */
         val restartSafe: Boolean,
         val notice: String?,
-        /** New value for the "why are we in safe mode" field; null keeps it. */
         val reason: String?,
     )
 
@@ -60,7 +49,6 @@ object SafePolicy {
         probationNotice: String = "正常模式还是起不来，已回到安全模式。", // l10n:keep test default
         autoNotice: String = "DSH 连续两次启动失败，已用安全模式启动。你的对话都在。", // l10n:keep test default
     ): Outcome {
-        // Safe-mode runs never count against the main profile; uncounted kinds change nothing.
         if (failure.safeMode || !failure.kind.counts) return Outcome(state, strikes, false, null, null)
         val next = strikes + 1
         return when {
@@ -72,26 +60,14 @@ object SafePolicy {
         }
     }
 
-    /**
-     * A direct run that could not launch (the classifier's direct-only launch errors): start again
-     * with PRoot instead of failing. Says nothing about plugins, so it never reaches [onFailure].
-     */
     fun directLaunchFailed(failure: RunFailure, direct: Boolean): Boolean =
         direct && failure.kind == FailureKind.LAUNCH_FAILED
 
-    /**
-     * A tawcroot launch that exited before reporting ready should fall back to PRoot only when
-     * tawcroot actually started and the failure is not a full disk or a recognized DSH startup fatal.
-     */
     fun tawcLaunchFailed(failure: RunFailure, tawc: Boolean, launchAttempted: Boolean): Boolean =
         tawc && launchAttempted &&
             failure.kind != FailureKind.NO_SPACE &&
             failure.kind != FailureKind.STARTUP_FAILED
 
-    /**
-     * A synchronous exception during process setup should mark tawcroot as failed only once
-     * tawcroot-specific launch steps began, and never when host storage is full.
-     */
     fun tawcStartExceptionFailed(error: Throwable, tawc: Boolean, launchAttempted: Boolean): Boolean =
         tawc && launchAttempted && !CrashClassifier.isNoSpaceError(error)
 
@@ -100,16 +76,10 @@ object SafePolicy {
     const val REASON_PROBATION = "probation"
 }
 
-/** A file in the shared DSH home that also applies to the safe profile. */
 data class Hazard(val path: String, val kind: String, val detail: String) {
     fun toMap(): Map<String, Any?> = mapOf("path" to path, "kind" to kind, "detail" to detail)
 }
 
-/**
- * The rescue profile: rebuilt from DSH's shipped `web` template on every safe start, with the
- * app's overlay turning off plugin management and live recomposition, plus a briefing that tells
- * the agent what broke and how to repair the main profile.
- */
 object SafeMode {
     const val PROFILE = "dsh-app-safe"
     const val GUEST_DIR = "/var/lib/dsh-app/safe-mode"
@@ -119,14 +89,12 @@ object SafeMode {
     const val AGENTS_HOME = "$GUEST_DIR/agents"
     const val TOOL = "$GUEST_DIR/bin/dsh-app-plugins"
 
-    /** Optional launch-template placeholder; templates without it get [LEGACY_NORMAL] rewritten. */
     const val PROFILE_ARGS_PLACEHOLDER = "{DSH_PROFILE_ARGS}"
     const val NORMAL_PROFILE_ARGS = "web"
     const val SAFE_PROFILE_ARGS = "--profile $PROFILE --from-default-profile web --patch $OVERLAY"
     private const val LEGACY_NORMAL = "/usr/local/bin/dsh web "
     private const val LEGACY_SAFE = "/usr/local/bin/dsh $SAFE_PROFILE_ARGS "
 
-    /** Extra guest environment for safe starts only. */
     val GUEST_ENV: Map<String, String> = linkedMapOf(
         "DSH_HOME" to HOME, "DSH_APP_ORIGINAL_HOME" to ORIGINAL_HOME,
         "DSH_AGENTS_HOME" to AGENTS_HOME, "DSH_APP_SAFE_MODE" to "1",
@@ -153,11 +121,6 @@ object SafeMode {
   disabled: true
 """
 
-    /**
-     * The launch argument with the profile selection for this mode, or null when [arg] selects
-     * no profile (then it is used as is). A safe start whose template yields no rewrite must be
-     * refused by the caller.
-     */
     fun profileArg(arg: String, safe: Boolean): String? {
         if (arg.contains(PROFILE_ARGS_PLACEHOLDER)) {
             return arg.replace(PROFILE_ARGS_PLACEHOLDER, if (safe) SAFE_PROFILE_ARGS else NORMAL_PROFILE_ARGS)
@@ -168,12 +131,9 @@ object SafeMode {
         return arg.replace(LEGACY_NORMAL, LEGACY_SAFE)
     }
 
-    // ── Preflight ───────────────────────────────────────────────────────────────────
 
-    /** Files that move aside on request; nothing else is ever renamed. */
     val MOVABLE = listOf("/root/.dsh/cordis.patch.yml", "/root/.dsh/.env", "/root/.env")
 
-    /** DSH 0.2.1's bootstrap-only names (`isBootstrapOnly` in dsh-app-boot): a `.env` setting one stops every profile. */
     private val BOOTSTRAP_NAMES = setOf(
         "PATH", "HOME", "USERPROFILE", "SHELL", "NODE_OPTIONS", "NODE_PATH", "NODE_EXTRA_CA_CERTS",
         "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "BASH_ENV", "ENV", "SHELLOPTS", "BASHOPTS",
@@ -188,13 +148,11 @@ object SafeMode {
     private val HOME_PROXY_NAMES = setOf("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY")
     private val ENV_NAME = Regex("^\\s*(?:export\\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\\s*=")
 
-    /** A patch layer that is only comments, blank lines or `[]`. */
     fun isTrivialPatch(text: String): Boolean {
         val body = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.joinToString("")
         return body.isEmpty() || body == "[]"
     }
 
-    /** Names in a `.env` that DSH refuses to start with ([home] = the `$DSH_HOME/.env`, which may set proxies). */
     fun launchOnlyNames(text: String, home: Boolean): List<String> = text.lineSequence()
         .mapNotNull { ENV_NAME.find(it)?.groupValues?.get(1) }
         .filter { name ->
@@ -235,7 +193,6 @@ object SafeMode {
 
     data class MoveAsideResult(val moved: List<Pair<String, String>>, val failure: IOException? = null)
 
-    /** Stops at a failed rename; earlier successful moves remain available for the repair briefing. */
     fun moveAside(rootfs: File, guestPaths: List<String>, stamp: String): MoveAsideResult {
         val moved = ArrayList<Pair<String, String>>()
         for (path in guestPaths.distinct()) {
@@ -253,24 +210,18 @@ object SafeMode {
         return MoveAsideResult(moved)
     }
 
-    // ── Guest files ─────────────────────────────────────────────────────────────────
 
     data class Briefing(
-        /** The main profile's last failure (not a safe-mode one), if any. */
         val failure: RunFailure?,
-        /** [SafePolicy.REASON_AUTO], [SafePolicy.REASON_PROBATION], [SafePolicy.REASON_MANUAL] or null. */
         val reason: String?,
-        /** `from → to` guest paths moved aside before this start. */
         val moved: List<String>,
         val lkgAt: Long?,
         val lkgBundles: List<String>,
         val lkgVersions: Map<String, String>,
-        /** Output around the failure, tokens already masked. */
         val failureLog: List<String>,
         val timeZone: TimeZone = TimeZone.getDefault(),
     )
 
-    /** Writes the overlay, the agent briefing, the failure data and the repair tool under [GUEST_DIR]. */
     fun prepare(rootfs: File, briefing: Briefing) {
         val dir = realDir(guestFile(rootfs, GUEST_DIR))
         val home = File(dir, "home")
@@ -475,11 +426,9 @@ object SafeMode {
     fun formatTime(at: Long, zone: TimeZone = TimeZone.getDefault()): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).apply { timeZone = zone }.format(Date(at))
 
-    /** `yyyyMMdd-HHmmss`, for `.off-` / `.bak-` suffixes. */
     fun stamp(at: Long = System.currentTimeMillis()): String =
         SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(at))
 
-    // ── Small file helpers (plain java.io, so this file runs on the JVM too) ────────
 
     fun guestFile(rootfs: File, guestPath: String): File = File(rootfs, guestPath.removePrefix("/"))
 
@@ -489,8 +438,6 @@ object SafeMode {
         null
     }
 
-    // Preflight precedes the safe launch's tawc materialization. Resolve bytes for reading;
-    // moveAside must still rename the original guest name, never its shared store object.
     private fun readableFile(rootfs: File, guestPath: String): File? = try {
         guestFile(rootfs, guestPath).takeIf { it.isFile }
             ?: io.github.ccch1mneyyy.dsh_app.files.GuestFiles.resolve(rootfs, guestPath, phoneRoot = PhoneStorage.GUEST_PATH)
@@ -498,7 +445,6 @@ object SafeMode {
         null
     }
 
-    /** A real directory at [dir]: a symlink or file planted there is removed first (never followed). */
     private fun realDir(dir: File): File {
         if (Files.isSymbolicLink(dir.toPath()) || (dir.exists() && !dir.isDirectory)) {
             if (!dir.delete()) throw IOException("could not remove ${dir.path}")
@@ -507,7 +453,6 @@ object SafeMode {
         return dir
     }
 
-    /** Writes a sibling temp file and renames it over [file] (replacing, not following, a symlink). */
     fun writeAtomic(file: File, text: String) {
         val tmp = File(file.parentFile, ".${file.name}.dsh-app-${System.nanoTime()}.tmp")
         try {
@@ -518,7 +463,6 @@ object SafeMode {
         }
     }
 
-    /** Minimal JSON for the guest-side data files (strings, numbers, booleans, lists, maps). */
     fun json(value: Any?): String = when (value) {
         null -> "null"
         is String -> quote(value)
@@ -544,10 +488,6 @@ object SafeMode {
         append('"')
     }
 
-    /**
-     * `bin/dsh-app-plugins`, the agent's repair tool (list / disable / enable / blame / trial).
-     * Written without `$` so the raw string needs no escaping; verified on a PC DSH 0.2.1 home.
-     */
     // l10n:keep agent repair briefing
     const val PLUGINS_SCRIPT = """#!/usr/bin/env node
 // dsh-app safe mode helper. The PUA App rewrites this file on every safe start.

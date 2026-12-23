@@ -222,15 +222,13 @@ void main() {
     final topic = old['topic_id'] as String;
     store.applyControl(topicIds: [topic], kind: 'never');
     store.editMessage(id: 'old', expectedSourceRev: 1, text: '我周六复诊。');
-    restoreOldMemorySchema(database, 8); // Real old schema has already lost the sole keyword.
+    restoreOldMemorySchema(database, 8);
     reopen();
     expect(database.select('PRAGMA user_version').single['user_version'], 25);
     expect(database.select('SELECT mode FROM memory_topics WHERE id=?', [topic]).single['mode'], 'never');
     expect(anchors(topic), isEmpty);
     expect(store.cards(), isEmpty);
     expect(store.cards(includeInactive: true).single['keywords'], isEmpty);
-    // This is a disclosed non-recoverable legacy state, not a promise that
-    // unknown associations or already-created normal cards were repaired.
   });
 
   test('merging two less topics preserves both explicit control vocabularies', () {

@@ -1,18 +1,8 @@
-// 「导出为网页」: one `.html` file that opens anywhere, offline, and replays the
-// conversation. The page is the shared viewer (site/share/viewer.js) inlined at
-// build time (replay_viewer.g.dart); the conversation file goes inside it as
-// JSON.
-
 import 'replay_viewer.g.dart';
 
-/// MIME type of the exported page.
 const conversationHtmlMime = 'text/html';
 
-/// The self-contained page for a conversation file's text ([fileText], what
-/// `encodeConversationFile` wrote).
 String conversationHtml(String fileText, {required String title}) {
-  // JSON inside <script>: no `<` may end the block early (`\u003c` is the
-  // same character to JSON.parse).
   final data = fileText
       .trim()
       .replaceAll('<', r'\u003c')

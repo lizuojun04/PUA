@@ -1,10 +1,5 @@
-// Adapted from SillyTavern public/scripts/openai.js, src/constants.js and
-// src/endpoints/backends/chat-completions.js (AGPL-3.0).
-// Source commit: 7e8663cd9c184a550b37238218bdd32c6efc68e9 (1.19.0).
 import 'preset.dart';
 
-/// Reasoning fields for the engine's OpenAI-compatible transport. [source]
-/// describes the active connection; imported connection fields do not select it.
 Map<String, Object?> genericReasoningFields(Map<String, Object?> settings, String model, String source) {
   final show = presetTruthy(settings['show_thoughts']);
   final effort = _resolveEffort(settings['reasoning_effort'], model, source, show);
@@ -13,9 +8,6 @@ Map<String, Object?> genericReasoningFields(Map<String, Object?> settings, Strin
       'reasoning': {'exclude': !show, if (presetTruthy(effort)) 'effort': effort},
     };
   }
-  // Azure applies its fixed-model mapping even when auto omitted the effort.
-  // Unlike the OpenAI/custom branch, it also preserves explicitly null/falsy
-  // effort values for other supported models.
   if (source == 'azure_openai') {
     if (!_openAiReasoningModels.contains(model)) return const {};
     if (model == 'gpt-5.3-chat-latest') return const {'reasoning_effort': 'medium'};

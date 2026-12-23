@@ -38,7 +38,6 @@ void main() {
     final initial = tester.getRect(close);
     final title = find.byWidgetPredicate((w) => w is Text && (w.textSpan?.toPlainText().startsWith('本轮轨迹') ?? false));
     expect(initial.center.dy, closeTo(tester.getCenter(title).dy, 0.5));
-    // The 44px hit target contains a centered 32px visible circle.
     expect(initial.right - 6, closeTo(390 - 20, 0.5));
     harness.controllers['s1']!.emit(state(false));
     await pumpFrames(tester, 4);

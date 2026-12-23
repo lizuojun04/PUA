@@ -9,7 +9,6 @@ import '../../phone/trace/phone_trace_self_check_commands.dart';
 import '../common/list_page_row.dart';
 import 'phone_widgets.dart';
 
-/// The local three-read diagnostic is separate from the background self-check report.
 class PhoneTraceSelfCheckPanel extends StatefulWidget {
   const PhoneTraceSelfCheckPanel({super.key});
 
@@ -50,9 +49,7 @@ class _PhoneTraceSelfCheckPanelState extends State<PhoneTraceSelfCheckPanel> {
   Future<void> _cancelQuietly(String handle) async {
     try {
       await _commands.cancel(handle);
-    } on Exception {
-      /* A failed command is not a cancellation receipt. */
-    }
+    } on Exception catch (_) {}
   }
 
   @override
@@ -71,7 +68,6 @@ class _PhoneTraceSelfCheckPanelState extends State<PhoneTraceSelfCheckPanel> {
     setState(() {
       _pending = true;
       if (_snapshot?.active == false) _handle = null;
-      // An unresolved older handle can still be polled and cancelled after a refused start.
       _handleForLatestStart = false;
       _snapshot = null;
       _reason = null;

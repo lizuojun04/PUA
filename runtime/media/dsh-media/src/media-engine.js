@@ -72,8 +72,6 @@ export async function generateMedia(request, context) {
   const meta = mediaMeta(request, rid, 'done', context.job?.id);
   try {
     checkAbort(signal);
-    // An interrupted publication may have left an owned-looking file without its index.
-    // A recovery attempt gets new names: never overwrite or delete uncertain leftovers.
     store = await prepareImageStore({ ...context, signal, rid, date: outputDate,
       publicationSuffix: context.resumeTaskId ? randomUUID() : undefined }).catch(storageFailure);
     const maximumItems = Array.from({ length: request.n ?? 1 }, (_, i) => ({
@@ -85,7 +83,6 @@ export async function generateMedia(request, context) {
     let refs = context.resumeTaskId ? [] : context.references?.sources ?? await readReferences(request.refs, { ...context, signal });
     secret = await context.resolveCredential();
     if (typeof secret !== 'string' || secret.length < 1 || secret.length > 8192 || /[\r\n]/.test(secret)) fail('credential');
-    // Request fields and the private index identity must not repeat credential bytes.
     if (containsSecret({ request, sessionId: context.sessionId, cwd: store.cwd }, secret)) fail('credential');
     await store.recheck();
     await validateReferencePins(context.references?.pins);
@@ -99,9 +96,8 @@ export async function generateMedia(request, context) {
       checkAbort(signal);
       await context.admission?.begin();
     }
-    submitted = true; // Intent may have reached the provider, even if the response is lost.
+    submitted = true;
     const created = context.resumeTaskId ? { taskId: context.resumeTaskId } : await performCreate();
-    // The background job shares captured inputs with its caller. Polling needs only the task ID.
     if (context.references) context.references.sources = undefined;
     refs = undefined;
     performCreate = undefined;
@@ -112,7 +108,6 @@ export async function generateMedia(request, context) {
         let bytes;
         if (source.b64_json) { base64DecodedLength(source.b64_json, context.limits.maxImageBytes); bytes = Buffer.from(source.b64_json, 'base64'); }
         else {
-          // Public-address checks and DNS pinning are performed by the transport. Never forward credentials.
           let url = source.url;
           for (let hops = 0; ; hops++) {
             const result = await transport(url, { method: 'GET', headers: { accept: 'image/*', 'accept-encoding': 'identity' }, signal, maxBytes: context.limits.maxImageBytes });
@@ -141,7 +136,7 @@ export async function generateMedia(request, context) {
         if (task.state === 'unknown') fail('remote_may_continue');
         if (task.state === 'cancelled') { cancelledRemote = 'cancelled'; fail('cancelled'); }
         if (task.state === 'succeeded') {
-          remoteSucceeded = true; // Later download/storage failures do not make this outcome unknown.
+          remoteSucceeded = true;
           context.job?.updateProgress('正在保存视频原件');
           const staged = await (context.stageDownload ?? createStreamStager())(task.url, {
             directory: store.stagingDirectory, signal, maxBytes: context.limits.maxVideoBytes,
@@ -163,14 +158,12 @@ export async function generateMedia(request, context) {
     return { meta, text: 'AI 生成' + (request.model.kind === 'video' ? '视频' : '图片') + '已保存：\n' + meta.items.map(item => item.path).join('\n') };
   } catch (error) {
     if (providerTask && signal.aborted && !cancelledRemote) {
-      // Cancellation needs its own short deadline; the job signal is already aborted.
       try { cancelledRemote = await client.cancel(request, providerTask, secret, { signal: AbortSignal.timeout(20_000) }); }
       catch { cancelledRemote = 'unconfirmed'; }
     }
     try {
       if (!submitted) await context.admission?.releaseUnsent();
     } finally {
-      // A failed ledger release must not leave the prepared store behind.
       const cleaned = store ? await store.abort().catch(() => false) : true;
       if (!cleaned) throw new MediaError('cleanup_failed');
     }

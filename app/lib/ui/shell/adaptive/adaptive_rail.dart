@@ -1,6 +1,3 @@
-// The folded conversation list of a wide window: a
-// column of round keys, like DSH Web's 56px sidebar rail.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -16,20 +13,6 @@ import '../../theme/app_icons.dart';
 import '../page_frame.dart' show GlassIconButton;
 import 'adaptive_layout.dart';
 
-/// The rail: ≡ (the whole list) and search on top, level with the chat
-/// header's keys; the host, 网页版 and 设置 at the bottom, level with the
-/// composer's lower edge — the same three the drawer's identity bar holds.
-///
-/// ```
-///  (≡)  ( 修复登录重复提交 )
-///  (⌕)
-///
-///  (▢)
-///  (◎)
-///  (⚙)  ( 输入消息…        )
-/// ```
-///
-/// No strip behind the keys: they float on the page like the header's.
 class AdaptiveRail extends ConsumerWidget {
   const AdaptiveRail({
     super.key,
@@ -48,12 +31,9 @@ class AdaptiveRail extends ConsumerWidget {
   final VoidCallback onWeb;
   final VoidCallback onSettings;
 
-  /// Top of the first key: centred on the chat header's bar.
   static double topOf(BuildContext context) =>
       MediaQuery.paddingOf(context).top + (ChatHeader.barHeightOf(context) - AdaptiveMetrics.key) / 2;
 
-  /// Gap under the last key: the composer's (8 above the gesture bar, or the
-  /// screen edge, plus its own 8).
   static double bottomOf(BuildContext context) => math.max(MediaQuery.paddingOf(context).bottom, 8) + 8;
 
   @override
@@ -70,8 +50,6 @@ class AdaptiveRail extends ConsumerWidget {
         AdaptiveMetrics.edge,
         bottomOf(context),
       ),
-      // Two groups pinned to the ends (no Spacer: a very short window
-      // overlaps them instead of overflowing).
       child: BackdropGroup(
         child: Stack(
           children: [

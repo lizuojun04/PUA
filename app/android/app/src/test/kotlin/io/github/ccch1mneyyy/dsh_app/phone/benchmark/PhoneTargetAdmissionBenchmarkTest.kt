@@ -6,7 +6,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core confirmations and literal dispatch, using the existing device clock and driver seam. */
 class PhoneTargetAdmissionBenchmarkTest {
     private fun frame(text: String, id: String) = DeviceFrame(listOf(UiWindow(1, WindowKind.APP,
         DeviceFrame.PACKAGE, null, DeviceFrame.DISPLAY, UiNode(bounds = DeviceFrame.DISPLAY, children = listOf(
@@ -190,7 +189,6 @@ class PhoneTargetAdmissionBenchmarkTest {
     @Test fun aReplacementDiagnosticDoesNotPublishANewLabelAfterReadPermissionChanges() {
         val privateLabel = "PRIVATE_NEW_LABEL"
         val outputs = listOf(1L, 6L).map { changeAfterMs ->
-            // The two captures are the Core target lookup and the final driver dispatch lookup.
             val scenario = BenchmarkScenario("replacement-read-revoked", frame("Continue", "original"), emptyList(), emptyList())
             PhoneBenchmarkFixture(scenario, BenchmarkWaitPolicy.RUNTIME).use { fixture ->
                 var policy = PhonePolicies(autoDismissEnabled = false)

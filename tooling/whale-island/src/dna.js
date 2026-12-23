@@ -1,6 +1,3 @@
-// Unified WhaleIslandDNA v1 Schema & Visual Preset Catalog
-// Must stay 100% identical (names & ordering) with worker-registry and app-ui.
-
 export const SCHEMA_VERSION = 1;
 
 export const THEMES = [
@@ -106,7 +103,6 @@ export function normalizeDna(input = {}) {
   };
 }
 
-// Deterministic FNV-1a 64-bit-like hex digest for preview fingerprinting
 export function computeDnaHash(dnaInput) {
   const d = normalizeDna(dnaInput);
   const canonical = [
@@ -648,10 +644,6 @@ export const HERO_PROP_LABELS = {
   retro_arcade: { zh: '复古迷你街机', en: 'Retro Mini Arcade' },
 };
 
-// ============================================================================
-// Rich Deterministic Sub-Traits Derived from Canonical WhaleIslandDNA v1
-// Keeps wire schema 100% compatible while multiplying dramatic visual variety!
-// ============================================================================
 export const ZONE_STYLES = ['geek_desk', 'hearth_library', 'tea_coffee_bar', 'atelier_music'];
 export const BED_STYLES = ['knit_nest', 'cloud_cushion', 'rattan_basket', 'shell_pillow'];
 export const NIGHT_LAMP_STYLES = ['crescent_moon', 'mushroom_lamp', 'star_projector', 'camp_lantern'];

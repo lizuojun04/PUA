@@ -12,22 +12,10 @@ import 'wave_stage.dart';
 
 export 'distortion_wave_style.dart';
 
-/// 系统要求减少动画、或着色器不可用时,波换成这么长的淡入淡出。
 const _plainDuration = Duration(milliseconds: 300);
 
 Duration _seconds(double s) => Duration(microseconds: (s * Duration.microsecondsPerSecond).round());
 
-/// 一道彩色的扭曲波:从触发它的源(按钮、屏幕边缘、头像)出发,把一屏带进另一屏。
-///
-/// 先一切往源落一下,带着细小的白点;然后波前离开源,一道柔和的鼓包往外走,
-/// 经过处抬起、弯折内容,渐进模糊和色散在波前上最强;颜色留在边缘,贴着一道
-/// 细线,中间清空后再擦掉。
-///
-/// 翻 [isRevealed] 让波出去,翻回来让它收回源。[source] 用本组件自己的坐标。
-/// 两边都要有不透明背景。系统要求减少动画时是 0.3 秒的淡入淡出。
-///
-/// 整个过程约 3.6 秒(竖向默认),但波前一秒左右就扫过屏幕,之后只剩边缘的
-/// 颜色在淡出;过程中两边都不接收触摸,结束后 [revealed] 才接收。
 class DistortionWave extends StatefulWidget {
   const DistortionWave({
     super.key,
@@ -41,30 +29,22 @@ class DistortionWave extends StatefulWidget {
     required this.revealed,
   });
 
-  /// 翻成 true 波出去,翻回 false 收回。
   final bool isRevealed;
 
-  /// 波从哪个框出发;null 用类型默认的(底部宽按钮、左边竖条、正中头像)。
   final Rect? source;
 
-  /// 源上被按下的位置,波按 [DistortionWaveStyle.orientation] 往那边偏。
   final Offset? focus;
 
   final DistortionWaveStyle style;
 
-  /// 把波定在这个进度(0–1),不播动画:截图、预览用。
   final double? scrub;
 
-  /// 波走完、边缘清空,或收回完时调用;中途被再次翻转打断的那次不调。
   final VoidCallback? onFinish;
 
-  /// 波出发前的那一屏。
   final Widget content;
 
-  /// 波带进来的那一屏。
   final Widget revealed;
 
-  /// 提前加载着色器(App 启动时调一次),第一道波就不会退成淡入淡出。
   static Future<void> precache() => WavePrograms.load();
 
   @override
@@ -104,8 +84,6 @@ class _DistortionWaveState extends State<DistortionWave> with SingleTickerProvid
   }
 
   void _start(bool revealing) {
-    // The touch the wave leans with is taken only from rest: changing it
-    // mid-wave would make everything on screen jump.
     if (_atRest) _heldFocus = widget.focus;
     _atRest = false;
     final run = ++_run;
@@ -118,8 +96,6 @@ class _DistortionWaveState extends State<DistortionWave> with SingleTickerProvid
     } else if (revealing) {
       going = _controller.animateTo(1, duration: _seconds(style.duration));
     } else {
-      // On the wave's easing too, quick through the end of its life where
-      // little is on screen: the collapse answers the tap at once.
       going = _controller.animateBack(0, duration: _seconds(style.duration / style.returnSpeed), curve: style.easing);
     }
     unawaited(
@@ -134,7 +110,6 @@ class _DistortionWaveState extends State<DistortionWave> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     final scrub = widget.scrub;
-    // A side out of sight keeps still.
     final contentShown = scrub == null ? !_controller.isCompleted : scrub < 1;
     final revealedShown = scrub == null ? !_controller.isDismissed : scrub > 0;
     return WaveStage(
@@ -152,16 +127,6 @@ class _DistortionWaveState extends State<DistortionWave> with SingleTickerProvid
   }
 }
 
-/// 用扭曲波推入的整页路由:波从 [source] 出发,把底下那一页带进 [builder] 这一页;
-/// 返回时收回源。
-///
-/// 底下那一页在过场开始后的第一帧截成图(之前那一帧什么都不画,露出底下真实的
-/// 页面),收回时再截一次。所以推入前,底下那一页上不要盖着正在退场的弹层,
-/// 否则弹层会在第二帧突然消失;要从弹层里切页,先等弹层关完再推。
-///
-/// 系统要求减少动画、或着色器还没加载好([DistortionWave.precache])时,是 0.3 秒
-/// 的淡入淡出;底下不是整页([PageRoute])、截不到图时,在原时长里只做淡入淡出。
-/// 新页在波前扫过整屏后(竖向默认约 1.3 秒)就接收触摸,不等边缘的颜色淡完。
 class DistortionWaveRoute<T> extends PageRoute<T> {
   DistortionWaveRoute({
     required this.builder,
@@ -177,10 +142,8 @@ class DistortionWaveRoute<T> extends PageRoute<T> {
   final WidgetBuilder builder;
   final DistortionWaveStyle style;
 
-  /// 波从哪个框出发,用导航器的坐标(通常就是全屏坐标);null 用类型默认的。
   final Rect? source;
 
-  /// 源上被按下的位置。
   final Offset? focus;
 
   Route<dynamic>? _previous;
@@ -201,7 +164,6 @@ class DistortionWaveRoute<T> extends PageRoute<T> {
   @override
   Duration get reverseTransitionDuration => _plain ? _plainDuration : _seconds(style.duration / style.returnSpeed);
 
-  /// Asked afresh for each way: the system setting may change while the page is up.
   bool get _plainNow => WavePrograms.ready == null || AppMotion.reduced(navigator!.context);
 
   @override
@@ -223,7 +185,6 @@ class DistortionWaveRoute<T> extends PageRoute<T> {
     super.didChangePrevious(previousRoute);
   }
 
-  /// The page underneath stays still: the wave carries it.
   @override
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;
 
@@ -254,7 +215,6 @@ class _WaveRouteTransition extends StatefulWidget {
 class _WaveRouteTransitionState extends State<_WaveRouteTransition> {
   late final _progress = _RouteProgress(widget.animation, widget.route.style.easing);
 
-  /// The page underneath, as it was when the wave set off.
   ui.Image? _outgoing;
   var _cannotCapture = false;
 
@@ -276,12 +236,9 @@ class _WaveRouteTransitionState extends State<_WaveRouteTransition> {
   void _onStatus(AnimationStatus status) {
     if (widget.route._plain) return;
     switch (status) {
-      // The page underneath is drawn again from the next frame on (the route is
-      // no longer opaque): it is taken once that frame is out.
       case AnimationStatus.forward || AnimationStatus.reverse:
         WidgetsBinding.instance.addPostFrameCallback((_) => _capture());
       case AnimationStatus.completed:
-        // Hidden until the way back, which takes it afresh.
         final outgoing = _outgoing;
         if (outgoing == null) return;
         setState(() => _outgoing = null);
@@ -324,8 +281,6 @@ class _WaveRouteTransitionState extends State<_WaveRouteTransition> {
   }
 }
 
-/// The wave's progress from the route's animation: linear on the way out; on
-/// the way back on the wave's easing, from wherever it was when it turned.
 class _RouteProgress extends Animation<double> with AnimationWithParentMixin<double> {
   _RouteProgress(this.parent, this.easing) {
     parent.addStatusListener(_onStatus);
@@ -337,7 +292,6 @@ class _RouteProgress extends Animation<double> with AnimationWithParentMixin<dou
 
   var _reversing = false;
 
-  /// The progress and the parent's value when the direction last changed.
   var _from = 0.0;
   var _start = 0.0;
 

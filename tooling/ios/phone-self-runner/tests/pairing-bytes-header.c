@@ -1,4 +1,3 @@
-/* Compile with -fsyntax-only. This fixture never links or starts an owner. */
 #include "dsh_phone_self_runner.h"
 
 int main(void) {

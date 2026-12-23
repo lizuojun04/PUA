@@ -1,6 +1,3 @@
-// Real pinned Inbox/Session/AgentLoop with the production context, recall,
-// store, marker and HTTP code. Model transport and owner admission are the
-// same explicitly controlled boundaries as the C902 integration fixture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -196,8 +193,6 @@ integration('bind clears pending/current query memory and a failed publication c
   const body = f.body('old', { events: [f.event('pet-old')],
     profile: { persona: 'RETAIN_PROFILE', name: '', callMe: '', moves: '' }, expectedProfileRevision: 0 });
   s.prepare(agent, body, [{ text: 'OLD_CURRENT', expiresAt: null }]);
-  // Direct context claim models a cached current slot; the actual binding
-  // still independently proves a clean real Session and empty real Inbox.
   s.claim(agent, f.message('old'), 1); assert.match(s.render(agent), /OLD_CURRENT/);
   f.markers.write = async () => { throw new Error('synthetic marker publication failure'); };
   await assert.rejects(f.bind(agent.id));

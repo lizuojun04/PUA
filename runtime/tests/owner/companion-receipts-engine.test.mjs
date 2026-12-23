@@ -1,5 +1,3 @@
-// Full engine integration, intentionally outside the default source-test glob.
-// Owner execution only. No model account, network, fake Factory or statfs override.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
@@ -111,7 +109,7 @@ test('J owner engine: closed Host and JSONL writer resume the same task Agent wi
     const asked = await approval(first, body); await first.answer(asked.frame, 'allowed-once');
     await stageEntered.promise;
     const firstRegistry = first.ctx.agents, firstAgent = first.ctx.agents.get(asked.binding.agentId);
-    await first.store.stop(); // Real runner stop drains the turn and disposes its actual Agent handle.
+    await first.store.stop();
     assert.equal(first.ctx.agents.get(asked.binding.agentId), undefined);
     const oldSnapshot = first.store.snapshot(body.taskId), oldLog = await first.persisted(asked.binding.agentId);
     const oldWrite = oldSnapshot.steps.findLast(step => step.stepKey === 'writeSheet');
@@ -121,7 +119,7 @@ test('J owner engine: closed Host and JSONL writer resume the same task Agent wi
     assert.equal(oldLog.events.filter(event => event.type === 'turn/start').length,
       oldLog.events.filter(event => event.type === 'turn/end').length);
     noModel(first);
-    await first.close(); // Release Domain/backend ownership before booting another Host.
+    await first.close();
     const second = await fixture.open();
     assert.notEqual(second.ctx.agents, firstRegistry);
     const result = await completed(second, body);

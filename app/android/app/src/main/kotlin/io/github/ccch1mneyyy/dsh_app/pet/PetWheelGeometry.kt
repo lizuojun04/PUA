@@ -9,12 +9,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/**
- * Screen-space geometry shared by drawing and the original pet window's pointer stream: a fan of
- * round buttons on a half circle around the pet, each with its label on the outer side.
- */
 internal class PetWheelGeometry private constructor(
-    /** The window: the fan, its labels and the mist behind them, clipped to the safe area. */
     val bounds: ScreenRect,
     val side: Side,
     val centerX: Float,
@@ -24,19 +19,15 @@ internal class PetWheelGeometry private constructor(
     val buttonHeight: Int,
     val centers: List<Pair<Float, Float>>,
     val density: Float,
-    /** A scrollable, full-label click alternative when a readable fan cannot fit. */
     val list: Boolean,
-    /** How far from the centre the mist behind the fan reaches before it has faded out. */
     val mist: Float = 0f,
 ) {
     val direction: Float get() = if (side == Side.LEFT) 1f else -1f
     val orb: Float get() = buttonWidth / 2f
     val step: Double get() = PI / centers.size.coerceAtLeast(1)
 
-    /** Nearer the pet than this is "back on the pet": nothing is chosen, releasing cancels. */
     val dead: Float get() = maxOf(52f * density, radius * 0.5f)
 
-    /** Past the longest label the finger has left the wheel. */
     val limit: Float get() = maxOf(radius + orb + 96f * density, mist - 24f * density)
 
     fun angle(index: Int): Double = -PI / 2 + (index + 0.5) * step
@@ -51,22 +42,14 @@ internal class PetWheelGeometry private constructor(
         val distance = hypot(dx, dy)
         if (dx < 0 || distance < dead || distance > limit) return null
         val theta = atan2(dy, dx).toDouble()
-        // A little angular hysteresis keeps a held boundary from flickering between two actions.
         if (previous != null && previous in centers.indices && abs(theta - angle(previous)) < step / 2 + PI / 60) return previous
         return ((theta + PI / 2) / step).toInt().coerceIn(0, centers.lastIndex)
     }
 
-    /**
-     * A tap on the fan left open: only a button or its label counts, not the whole sector a slide
-     * may pick from, so a touch on the empty mist closes the menu instead of running something.
-     * The label is the horizontal box PetMenuView draws at rest: [labelWidth] wide, [labelHalf]
-     * high either side of its centre.
-     */
     fun tap(x: Float, y: Float, labelHalf: Float, labelWidth: (Int) -> Float): Int? {
         if (list || x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return null
         var onLabel: Int? = null
         for ((i, c) in centers.withIndex()) {
-            // Half the arc one button owns: neighbours' targets touch but never overlap.
             if (hypot(x - c.first, y - c.second) <= 31f * density) return i
             if (onLabel != null) continue
             val ux = direction * cos(angle(i)).toFloat()
@@ -79,7 +62,6 @@ internal class PetWheelGeometry private constructor(
     }
 
     companion object {
-        /** [labelWidth]: the widest short label as drawn, in pixels. */
         fun fit(
             count: Int, side: Side, anchorX: Float, anchorY: Float, area: SafeArea, density: Float, fontScale: Float,
             labelWidth: Float = 64f * density.coerceAtLeast(0.1f),
@@ -92,10 +74,9 @@ internal class PetWheelGeometry private constructor(
             val right = (area.screenW - area.right - pad).coerceAtLeast(left + 1)
             val bottom = (area.screenH - area.bottom - pad).coerceAtLeast(top + 1)
             val size = (52 * d).roundToInt()
-            // 62dp of arc per button: room for the chosen one to grow and push its neighbours.
             val radius = maxOf(112f, count * 62f / PI.toFloat()) * d
-            val grown = size / 2f * 1.24f + 9 * d // the chosen button, scaled and pushed outward
-            val label = 16 * d + 22 * d * fontScale.coerceAtLeast(1f) // the gap and the label's pill
+            val grown = size / 2f * 1.24f + 9 * d
+            val label = 16 * d + 22 * d * fontScale.coerceAtLeast(1f)
             val halfH = radius * cos(PI / (2 * count)).toFloat() + grown + label
             val inwardW = radius + grown + 24 * d + labelWidth
             val list = fontScale > 1.3f || bottom - top < 2 * halfH || right - left < inwardW + 32 * d
@@ -113,7 +94,6 @@ internal class PetWheelGeometry private constructor(
                 val a = -PI / 2 + (i + 0.5) * PI / count
                 (cx + sign * radius * cos(a).toFloat()) to (cy + radius * sin(a).toFloat())
             }
-            // The mist fades out past the longest label and reaches back over the pet's own edge.
             val mist = maxOf(radius + 150 * d, inwardW + 40 * d)
             val back = 72 * d
             val x0 = if (side == Side.LEFT) cx - back else cx - mist
@@ -129,7 +109,6 @@ internal class PetWheelGeometry private constructor(
     }
 }
 
-/** Selection belongs to one physical pointer stream; cancellation can never return an action. */
 internal class PetWheelGesture(private val originX: Float, private val originY: Float, private val slop: Float) {
     private var moved = false
     var selected: Int? = null
@@ -139,11 +118,6 @@ internal class PetWheelGesture(private val originX: Float, private val originY: 
     private var pinX = 0f
     private var pinY = 0f
 
-    /**
-     * A tap on the open fan landed on [index]'s button or label. A label can reach into the
-     * neighbouring sector, so that stays the choice until the finger slides off the spot; only
-     * then does the sector under it decide.
-     */
     fun pin(index: Int, x: Float, y: Float) {
         pinned = true
         pinX = x
@@ -163,10 +137,6 @@ internal class PetWheelGesture(private val originX: Float, private val originY: 
         return selected
     }
 
-    /**
-     * A long press let go where it began: the menu stays for a tap (and, as a list, for native
-     * scrolling). Having moved away and come back is a cancel like any other.
-     */
     fun staysOpen(cancelled: Boolean): Boolean = !ended && !cancelled && !moved
 
     fun finish(cancelled: Boolean): Int? {
@@ -176,16 +146,11 @@ internal class PetWheelGesture(private val originX: Float, private val originY: 
     }
 }
 
-/**
- * A damped spring stepped by the wheel's one frame loop: pointer moves only change [target], so
- * motion keeps its velocity instead of restarting an animator at touch-sampling frequency.
- */
 internal class PetSpring(var x: Float, var stiffness: Float, var damping: Float) {
     var velocity = 0f
         private set
     var target = x
 
-    /** Advances by [seconds]; false once it rests on the target. */
     fun step(seconds: Float): Boolean {
         var n = ceil(seconds / 0.004f).toInt().coerceIn(1, 16)
         val h = seconds / n

@@ -415,8 +415,6 @@ void _busyAfterWarmup(SendPort replies) {
       _reply(replies, command);
       return;
     }
-    // A finite synchronous workload checks kill/event-loop isolation without
-    // embedding an attack pattern or relying on a specific regex JIT engine.
     final clock = Stopwatch()..start();
     while (clock.elapsed < const Duration(seconds: 10)) {}
     _reply(replies, command);

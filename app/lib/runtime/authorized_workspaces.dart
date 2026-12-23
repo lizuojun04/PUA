@@ -1,4 +1,3 @@
-// OHOS protocol v1: folder selection/authorization only, no engine workspace admission.
 enum WorkspaceAuthorization {
   selected,
   activated,
@@ -111,7 +110,6 @@ class AuthorizedWorkspace {
   }
   final String id;
 
-  /// Trusted App data only; never an authorization token for the Agent.
   final String uri;
   final String name;
   final String? candidatePath;
@@ -121,12 +119,8 @@ class AuthorizedWorkspace {
   final WorkspaceNativeGrant nativeGrant;
   final int nativeGeneration;
 
-  /// Identity only: cannot create a native lease or bypass task policy.
   final String? nativeKey;
 
-  /// Coordinates for DSH's existing FD-backed file provider, never a host path
-  /// or an authorization token. The engine still checks the current native
-  /// generation and each task's policy; a saved snapshot cannot renew a lease.
   String? get logicalRoot {
     if (nativeGrant != WorkspaceNativeGrant.ready ||
         generation <= 0 ||
@@ -176,7 +170,6 @@ class AuthorizedWorkspacesSnapshot {
   final String bootId;
   final List<AuthorizedWorkspace> workspaces;
 
-  /// Present and false for local forget; it must not be displayed as OS revocation.
   final bool? osGrantChanged;
   bool get engineAttached => false;
 }
@@ -195,7 +188,6 @@ typedef AuthorizedWorkspaceInvoke = Future<Object?> Function(
   Map<String, Object?> arguments,
 );
 
-/// Data/transport layer only. UI must supply the user's current foreground gesture.
 class AuthorizedWorkspacesClient {
   const AuthorizedWorkspacesClient(this._invoke);
   final AuthorizedWorkspaceInvoke _invoke;

@@ -15,8 +15,6 @@ import 'workshop_publish_sources.dart';
 
 enum WorkshopPublishPhase { idle, checking, preparing, ready, creating, uploading, awaitingResponse, complete, failed }
 
-/// The page must explain the local loss and possible server submission, then
-/// return this exact offer. It is not a server cancellation authorization.
 class WorkshopPendingAbandonOffer {
   const WorkshopPendingAbandonOffer._({required this.range, required this.worker,
     required this.account, required this.accountId});
@@ -25,9 +23,6 @@ class WorkshopPendingAbandonOffer {
   final int accountId;
 }
 
-/// Page state deliberately excludes credentials, authorization objects, files,
-/// private directory names, and absolute paths. A completed upload is not a
-/// completed submission until the server response has been checked.
 class WorkshopPublishState {
   WorkshopPublishState({required this.session, this.source, WorkshopPublicationInput? input,
     this.phase = WorkshopPublishPhase.idle, this.busy = false,
@@ -119,8 +114,6 @@ class _PublishIntent {
   final WorkshopPendingSubmission pending;
   final _DraftLease lease;
   bool saved, cleared = false;
-  // A preflight rejection proves only the current create was not sent. Once
-  // any earlier attempt may have been sent, later preflights cannot erase it.
   bool mayHaveDispatched;
   String? submissionId;
   WorkshopSubmission? result;
@@ -152,9 +145,6 @@ bool _sameMetadata(WorkshopMetadata left, WorkshopMetadata right) =>
     jsonEncode(_canonical(left.toJson())) == jsonEncode(_canonical(right.toJson()));
 String _fingerprint(String scope, WorkshopMetadata metadata) => _digest([scope, metadata.toJson()]);
 
-/// One publisher per container. The operation gate survives account rebuilds:
-/// a replacement session cannot restore/borrow an old operation's draft until
-/// that operation has settled. It does not claim cross-process coordination.
 class WorkshopPublishController extends Notifier<WorkshopPublishState> {
   _PublishContext? _context;
   Object? _operation;
@@ -177,7 +167,7 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
 
   bool _current(_PublishContext context) {
     if (!ref.mounted || context.closed) return false;
-    final current = state; // Flush Riverpod's possibly pending session rebuild.
+    final current = state;
     return identical(_context, context) && identical(current.session, context.session);
   }
 
@@ -203,8 +193,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
     if (!identical(_operation, token)) return;
     _operation = null;
     if (!ref.mounted) return;
-    // Even an old session may release the gate, but none of its form/result
-    // fields are copied into the replacement session.
     state = state.copyWith(busy: false, waitingForPreviousOperation: false);
   }
 
@@ -242,9 +230,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
   }
 
   Future<bool> _clean(_PublishContext context, _DraftLease lease) async {
-    // A skipped cleanup is not evidence that disposal succeeded. In
-    // particular, do not remove the retry entry merely because a borrower
-    // happened to finish while this async caller was yielding.
     if (!lease.retired || lease.borrowers != 0 || lease.draft.retained) return true;
     final error = await lease.clean();
     if (lease.borrowers != 0 || lease.draft.retained) return true;
@@ -262,8 +247,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
     return cleaned;
   }
 
-  /// Read-only, explicit initialization/recovery. No create or upload is sent.
-  /// A successful check is reused for subsequent synchronous form edits.
   Future<void> restorePending() async {
     final current = state;
     final context = _context!;
@@ -329,8 +312,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
     return true;
   }
 
-  /// A preview change is an archive/content change. Keep the author's text,
-  /// invalidate the old prepared ZIP, and require a fresh rights confirmation.
   bool setPreview(WorkshopPreviewInput? preview) {
     final current = state;
     final context = _context!;
@@ -455,7 +436,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
         result.ownerOrigin != authorization.credential.account || result.ownerId != authorization.accountId) {
       throw const WorkshopException('workshop_bad_response', resultUnknown: true);
     }
-    // A request id is the client's idempotency token, not a submission id.
     intent.submissionId = result.id;
   }
 
@@ -475,8 +455,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
     if (_current(context)) state = state.copyWith(hasPending: false, pendingKnownUnsent: false, clearPreferenceError: true);
   }
 
-  /// Every retry uses the same persisted metadata/request id. In particular,
-  /// create precedes opening the archive when recovering an unknown result.
   Future<void> submit() async {
     final current = state;
     final context = _context!;
@@ -499,9 +477,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
     try {
       final preferences = ref.read(workshopPreferencesProvider);
       var intent = context.intent;
-      // A known result needs only local journal/cleanup work. Revoking the
-      // checkbox cannot undo it, and this branch never requests credentials
-      // or sends another create/upload.
       final completed = intent;
       if (completed != null && completed.result != null) {
         final result = completed.result!;
@@ -526,8 +501,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
         context.intent = intent;
       }
       if (!intent.saved) {
-        // A platform setter can report failure after a write reached disk.
-        // Retention is deliberately conservative before the first attempt.
         lease.draft.retained = true;
         state = state.copyWith(hasPending: true, pendingKnownUnsent: !intent.mayHaveDispatched);
         try {
@@ -585,7 +558,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
           pendingKnownUnsent: context.intent != null && !context.intent!.mayHaveDispatched,
           preferenceError: mapped.code == 'workshop_preferences' ? mapped : null,
           phase: WorkshopPublishPhase.failed);
-        // The journal keeps the request id, so signing in again resumes it.
         workshopForgetRefusedAccount(ref, mapped);
       }
     } finally {
@@ -596,8 +568,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
 
   Future<void> retrySubmission() => submit();
 
-  /// Only reads the local journal. No remote preflight or mutation is needed
-  /// after this session has captured a confirmed public account identity.
   Future<void> requestPendingAbandonment() async {
     final current = state;
     final context = _context!;
@@ -630,8 +600,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
     }
   }
 
-  /// Explicitly loses local recovery linkage, not a remote draft/submission.
-  /// The store compares the offered raw version before any journal write.
   Future<void> confirmPendingAbandonment(WorkshopPendingAbandonOffer offered) async {
     final current = state;
     final context = _context!;
@@ -651,16 +619,12 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
       await binding.store.abandonPendingRecovery(binding.snapshot);
       context.abandonment = null;
       if (result != null) {
-        // The server result was already checked. Repair only its blocked
-        // local finish, preserving the explicit rejected/withdrawn restart.
         intent!.cleared = true;
       } else {
         context.intent = null;
         context.prepared = null;
       }
       context.checked = true;
-      // A corrupt record never constructed a lease. Only the controller's
-      // already validated private directory may enter the cleanup queue.
       if (lease != null) {
         lease.draft.retained = false;
         _retire(context, lease);
@@ -695,10 +659,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
     }
   }
 
-  /// Leaves only a locally saved intent whose entire observed history is
-  /// known not to have dispatched create. A restored journal has no such
-  /// proof. The request-id binding is kept, so identical metadata reuses it.
-  /// No authorization refresh, create, upload, or server deletion is sent.
   Future<void> discardUnsentSubmission() async {
     final current = state;
     final context = _context!;
@@ -735,8 +695,6 @@ class WorkshopPublishController extends Notifier<WorkshopPublishState> {
     }
   }
 
-  /// A new id for identical metadata is an explicit action, available only
-  /// after a known rejected/withdrawn result and successful journal removal.
   Future<void> startNewSubmission() async {
     final current = state;
     final context = _context!;

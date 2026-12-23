@@ -1,16 +1,3 @@
-// The first time the app opens on a computer: what it found here (the agents light up one
-// by one, ready, wanting a sign-in, or ready to install), the code for a phone (which can
-// wait), and in. Neither DSH nor an API key is asked for.
-//
-// ```
-//   ●───○───○
-//   这台电脑上的 Agent
-//   ✳ Claude Code        2.1.346 · 可用       ✓
-//   ◎ Codex              0.177.4 · 要登录    登录
-//   A Antigravity        可以装上            安装
-//                                         [下一步]
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -69,8 +56,6 @@ class _DesktopFirstRunState extends ConsumerState<DesktopFirstRun> {
       type: MaterialType.transparency,
       child: LayoutBuilder(
         builder: (context, box) {
-          // The bare 40px title bar sits above this body; a slight upward shift balances
-          // top and bottom margins against the full window frame.
           final lift = box.maxHeight >= 560 ? 20.0 : 0.0;
           return SingleChildScrollView(
             child: ConstrainedBox(
@@ -142,7 +127,6 @@ ButtonStyle _secondaryButtonStyle(ThemeData theme) => TextButton.styleFrom(
   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
 );
 
-/// Three short lines, the one in hand drawn in, those behind filled.
 class _Steps extends StatelessWidget {
   const _Steps({required this.step, required this.labels});
 
@@ -228,7 +212,6 @@ class _ScanState extends ConsumerState<_Scan> {
   @override
   void initState() {
     super.initState();
-    // Watching the list activates CLI discovery. Paint the welcome card first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() => _started = true);
@@ -324,12 +307,9 @@ class _ScanState extends ConsumerState<_Scan> {
   }
 }
 
-/// How far the look round has got: a hairline that fills, a quiet sweep while nothing is
-/// known yet, gone once it is over.
 class _ScanLine extends StatefulWidget {
   const _ScanLine({required this.progress});
 
-  /// Null: still waiting for the host.
   final double? progress;
 
   @override
@@ -420,8 +400,6 @@ class _ScanLineState extends State<_ScanLine> with SingleTickerProviderStateMixi
   }
 }
 
-/// One thing found: a quiet place while unseen; lit, its mark, what it is and what it
-/// needs, rising a little into place.
 class _FoundRow extends StatelessWidget {
   const _FoundRow({required this.lit, this.mark, this.label, this.about = '', this.trailing});
 
@@ -511,7 +489,6 @@ class _FoundRow extends StatelessWidget {
   }
 }
 
-/// One agent the host found: ready, wanting a sign-in, or one it can install.
 class _AgentRow extends ConsumerWidget {
   const _AgentRow({required this.backend, required this.lit});
 

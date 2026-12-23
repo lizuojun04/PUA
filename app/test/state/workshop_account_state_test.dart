@@ -12,8 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../workshop/support.dart';
 import 'workshop_auth_test_support.dart' show AuthClient;
 
-/// The real controller over an in-memory store, a scripted GitHub and a
-/// pause between polls that the test releases (or skips).
 class _World {
   _World({Map<String, String>? stored, String? clientId = 'Iv1.test', this.manualWait = false, MemorySecretStore? store})
     : store = store ?? MemorySecretStore(stored) {
@@ -36,7 +34,6 @@ class _World {
   final waits = <Duration>[];
   Completer<void>? release;
   late final ProviderContainer container;
-  /// GitHub's answers, in order, keyed by path.
   final answers = <String, List<Object?>>{};
   late final http = FakeWorkshopHttp((method, url, headers, body) {
     final next = answers[url.path]!.removeAt(0);
@@ -195,7 +192,6 @@ void main() {
   });
 }
 
-/// Holds the first write open until the test lets it finish.
 class _GatedStore extends MemorySecretStore {
   final writing = Completer<void>(), gate = Completer<void>();
 

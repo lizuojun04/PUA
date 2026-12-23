@@ -3,14 +3,10 @@ import Flutter
 import Speech
 import UIKit
 
-// dsh/voice and its events, after android/.../voice/VoicePlugin.kt: the system's
-// recognizer with partial results, and a 16 kHz PCM recorder for the engine's own
-// recognizer. Everything but the audio tap runs on the main thread.
 
 private typealias VoiceEmit = ([String: Any]) -> Void
 
 private protocol VoiceSession: AnyObject {
-  /// The `VoiceError` code for losing the microphone.
   var audioFailure: Int { get }
   func start() throws
   func finish(_ result: @escaping FlutterResult)
@@ -36,8 +32,6 @@ final class VoiceChannel: NSObject, FlutterStreamHandler {
   }
 
   deinit {
-    // Keep the already-created session alive until main-thread discard. Its
-    // microphone's revocation handler remains effective while cleanup waits.
     let old = session
     IOSAudioMainThreadCleanup { old?.discard() }.perform()
   }
@@ -81,9 +75,6 @@ final class VoiceChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  /// The microphone is what's asked for; the recognizer's own question comes with
-  /// it, so dictating doesn't stop for a second dialog. Refused, the recorder works
-  /// without it and `capabilities` stops offering the recognizer.
   private func requestPermission(_ result: @escaping FlutterResult) {
     let audio = AVAudioSession.sharedInstance()
     switch audio.recordPermission {
@@ -128,10 +119,6 @@ final class VoiceChannel: NSObject, FlutterStreamHandler {
     guard AVAudioSession.sharedInstance().recordPermission == .granted else {
       return result(Self.failure("permission", code: 9))
     }
-    // A valid foreground start entry may retry after reset. Dart's existing
-    // system->recorder fallback also calls startRecorder; this ABI has no
-    // origin field and cannot prove a new physical tap. Queries and automatic
-    // foreground callbacks do not clear reset; invalid input returns above.
     let activeStartEntry = UIApplication.shared.applicationState == .active
       && UIApplication.shared.isProtectedDataAvailable
     if activeStartEntry { IOSAudioSessionCoordinator.shared.retry(userInitiated: true) }
@@ -164,8 +151,6 @@ final class VoiceChannel: NSObject, FlutterStreamHandler {
     sessionId = nil
   }
 
-  /// The phone's language, then the others the person reads: `en_CN` and the like
-  /// have no recognizer of their own.
   private static func recognizer(_ language: String?) -> SFSpeechRecognizer? {
     if let language { return SFSpeechRecognizer(locale: Locale(identifier: language)) }
     return SFSpeechRecognizer()
@@ -177,7 +162,6 @@ final class VoiceChannel: NSObject, FlutterStreamHandler {
   }
 }
 
-// MARK: - The system's recognizer
 
 private final class RecognizerSession: VoiceSession {
   let audioFailure = 3
@@ -202,7 +186,6 @@ private final class RecognizerSession: VoiceSession {
 
   func start() throws {
     request.shouldReportPartialResults = true
-    // On the phone when it can be: what's said stays here.
     request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
     try microphone.start { [request = self.request, emit = self.emit] buffer in
       request.append(buffer)
@@ -214,7 +197,6 @@ private final class RecognizerSession: VoiceSession {
     }
   }
 
-  /// The final text arrives as an event, as it does on Android.
   func finish(_ result: @escaping FlutterResult) {
     microphone.stop()
     request.endAudio()
@@ -243,19 +225,16 @@ private final class RecognizerSession: VoiceSession {
     emit(["type": "end"])
   }
 
-  /// `kAFAssistantErrorDomain`'s codes as the `SpeechRecognizer.ERROR_*` ones Dart's
-  /// messages are keyed on.
   private static func code(_ error: Error) -> Int {
     switch (error as NSError).code {
-    case 1110: return 7  // No speech detected.
-    case 1700: return 9  // Not authorized.
-    case 203: return 2  // Retry: the service couldn't be reached.
+    case 1110: return 7
+    case 1700: return 9
+    case 203: return 2
     default: return 5
     }
   }
 }
 
-// MARK: - The recorder
 
 private final class RecorderSession: VoiceSession {
   let audioFailure = 100
@@ -300,7 +279,6 @@ private final class RecorderSession: VoiceSession {
 
   func finish(_ result: @escaping FlutterResult) {
     microphone.stop()
-    // Queued behind what the tap had already sent here.
     onMain { [self] in
       over = true
       result(pcm.isEmpty ? nil : FlutterStandardTypedData(bytes: Self.wav(pcm)))
@@ -345,7 +323,6 @@ private final class RecorderSession: VoiceSession {
     return Data(bytes: samples, count: Int(out.frameLength) * bytesPerSample)
   }
 
-  /// 16 kHz mono PCM16, what the engine's recognizer reads.
   private static func wav(_ pcm: Data) -> Data {
     var data = Data()
     func tag(_ text: String) { data.append(contentsOf: text.utf8) }
@@ -370,12 +347,9 @@ private final class RecorderSession: VoiceSession {
   }
 }
 
-// MARK: - The microphone
 
 private struct NoMicrophone: Error {}
 
-/// A main-thread recording lease. The coordinator retains the original App
-/// baseline; a preempted PiP tuple is never saved here and later resurrected.
 private final class Microphone {
   var onRevoked: (() -> Void)?
   private let engine = AVAudioEngine()
@@ -392,18 +366,14 @@ private final class Microphone {
     }
   }
 
-  /// [tap] runs on the audio thread.
   func start(tap: @escaping (AVAudioPCMBuffer) -> Void) throws {
     precondition(Thread.isMainThread)
     guard !running, !audio.isHeld else { throw NoMicrophone() }
     do {
-      // Kept by the coordinator independently of this object's weak callback.
-      // It stops capture before reconfiguration even while deinit is queued.
       audio.setOutputStop { [engine] in engine.stop() }
       try audio.acquire()
       let input = engine.inputNode
       let format = input.outputFormat(forBus: 0)
-      // installTap raises on a format like this, with nothing to catch it.
       guard format.sampleRate > 0, format.channelCount > 0 else { throw NoMicrophone() }
       input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in tap(buffer) }
       tapInstalled = true
@@ -440,7 +410,6 @@ private final class Microphone {
   }
 }
 
-/// 0 (silence) to 1, over the range speech covers at the phone's microphone.
 private func inputLevel(_ buffer: AVAudioPCMBuffer) -> Double {
   guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
   let count = Int(buffer.frameLength)
@@ -451,8 +420,6 @@ private func inputLevel(_ buffer: AVAudioPCMBuffer) -> Double {
   return Double(min(max((decibels + 50) / 40, 0), 1))
 }
 
-/// Network PCM chunks are byte-framed, not sample-framed. A 16-bit sample may
-/// straddle two chunks; dropping either chunk turns speech into stutter.
 struct IOSPCMChunkJoiner {
   private var carry: UInt8?
   private(set) var oddChunks = 0
@@ -470,9 +437,6 @@ struct IOSPCMChunkJoiner {
   }
 }
 
-// The call UI uses dsh/speech, while dictation uses dsh/voice above. Keep a
-// single native input/output graph for calls so the microphone and reply can
-// coexist under iOS voice processing. Android's channel owns the same wire ABI.
 final class IOSSpeechChannel: NSObject {
   private final class Playback {
     let id: String
@@ -505,8 +469,6 @@ final class IOSSpeechChannel: NSObject {
   private var utterance = Data()
   private var oldIdleTimer = false
 
-  /// Main-thread observation for EngineChannel so the local Node engine stays alive
-  /// while an active voice call keeps the audio session running in the background.
   static var onBackgroundCallChanged: ((Bool) -> Void)?
   static private(set) var isBackgroundCallActive = false
 
@@ -517,7 +479,6 @@ final class IOSSpeechChannel: NSObject {
     Self.onBackgroundCallChanged?(active)
   }
 
-  /// A bounded, content-free record of where native playback stopped.
   private func trace(_ stage: String) {
     guard let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
     let file = directory.appendingPathComponent("dsh-speech.log")
@@ -680,8 +641,6 @@ final class IOSSpeechChannel: NSObject {
     stopPlayback(phase: "stopped")
     do {
       if !callActive {
-        // A read-aloud tap is a fresh foreground action after a previous call
-        // or route interruption; it may explicitly clear coordinator recovery.
         if UIApplication.shared.applicationState == .active && UIApplication.shared.isProtectedDataAvailable {
           IOSAudioSessionCoordinator.shared.retry(userInitiated: true)
         }
@@ -737,8 +696,6 @@ final class IOSSpeechChannel: NSObject {
 
   private func startPlaybackIfReady(force: Bool = false) {
     guard let playback, !playback.started else { return }
-    // Network TTS arrives in small PCM chunks. Starting with the first one
-    // makes every network pause audible; keep a short queue before resuming.
     let ready = playback.format.sampleRate * 2 * 0.35
     guard force || Double(playback.pending) >= ready else { return }
     playback.started = true

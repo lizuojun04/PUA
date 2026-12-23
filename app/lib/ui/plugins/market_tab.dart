@@ -21,8 +21,6 @@ import 'plugin_detail_sheet.dart';
 import 'plugin_widgets.dart';
 import 'plugins_screen.dart';
 
-/// 「插件市场」: shared search, decoupled dual-view switch (「PUA 市场」 /
-/// 「社区目录」), independent category & tag filters per view, and 提交插件.
 class MarketSliver extends ConsumerStatefulWidget {
   const MarketSliver({super.key});
 
@@ -447,7 +445,6 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
     return [sourceBar, ...body];
   }
 
-  /// One card in segments, so rows stay lazily built.
   static Widget _cards(List<MarketEntry> entries) => SliverList.builder(
     itemCount: entries.length,
     itemBuilder: (context, i) {
@@ -477,7 +474,6 @@ class _MarketSliverState extends ConsumerState<MarketSliver> {
   );
 }
 
-/// The market repository's submission guide (GitHub), at the bottom.
 const marketSubmitUrl = 'https://github.com/lizuojun04/PUA/tree/main/market#提交插件';
 
 class _SubmitPlugin extends StatelessWidget {
@@ -552,7 +548,6 @@ class _FilterChip extends StatelessWidget {
   );
 }
 
-/// Multi-select tag capsule with a quiet `#` marker that keeps [label] exact.
 class _TagChip extends StatelessWidget {
   const _TagChip({required this.label, required this.selected, required this.onSelected});
 
@@ -605,8 +600,6 @@ class _TagChip extends StatelessWidget {
   }
 }
 
-/// One market entry, app-store style: icon · name / author · category · summary ·
-/// the 获取 capsule, inside the lazily built segmented card.
 class MarketCard extends ConsumerWidget {
   const MarketCard({super.key, required this.entry});
 
@@ -638,9 +631,6 @@ class MarketCard extends ConsumerWidget {
     ];
     void open() => unawaited(showMarketPluginSheet(context, entry));
 
-    // Entries with multiple badges, official metadata, or engagement counts
-    // place their meta strip below the summary so translated labels never
-    // squeeze out the plugin name.
     if (entry.listing != null || badges.length > 1 || itemStats.hasCounts) {
       return InkWell(
         onTap: open,

@@ -1,7 +1,3 @@
-// Test-only DSH plugin (never shipped): registers one route of each kind the way third-party
-// plugins do (no auth of their own) and lists every registered route, so the route-guard test
-// can probe them all. Loaded with an extra `dsh web --patch` by runtime/tests/run-guard-tests.sh
-// and runtime/test-host.sh.
 export const name = "dsh-app-route-probe";
 
 const ORIGINAL = Symbol.for("cordis.original");

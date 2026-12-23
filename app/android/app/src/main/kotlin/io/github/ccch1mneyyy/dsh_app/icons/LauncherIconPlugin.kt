@@ -22,20 +22,6 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.launch.LaunchThemeSync
 import io.github.ccch1mneyyy.dsh_app.shortcuts.ShortcutsPlugin
 
-/**
- * 桌面图标: MethodChannel `dsh/launcher_icon`. The rules are [LauncherIcons]'s.
- *
- * - `state` → `{current: mist | night | frost | ink, mask: [x0, y0, x1, y1, …]?}`: the icon on the
- *   launcher, and the system's adaptive-icon mask as a closed outline in 0…1 (null if unknown) so
- *   the picker cuts its previews like the launcher does.
- * - `set {id}` → `{current}`: switches the launcher entry (DONT_KILL_APP; new one first), moving
- *   the recent-conversation shortcuts over before the old entry goes off.
- *
- * When the original entry has to wait (a task of ours was opened through it), it is switched off
- * as soon as the app is in the background with nothing of another app on top — or at the next
- * start, if the process ends first. The foreground screen and external pickers are left alone.
- * Old entries also wait if recent-shortcut migration fails; later lifecycle events try again.
- */
 class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private lateinit var context: Context
@@ -44,7 +30,6 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private var callbacks: Application.ActivityLifecycleCallbacks? = null
     private var probe: LauncherIconProbe? = null
 
-    /** Activities of ours that are started (visible); the app is in the background when none. */
     private val started = HashSet<Activity>()
 
     @Volatile private var visible = false
@@ -65,8 +50,6 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             callbacks = watcher
         }
         probe = LauncherIconProbe.register(context, this)
-        // Repair a switch left waiting by a process that ended. lifecycleReady protects the
-        // first activity while it starts; if Home already ran, do not wait for another Stop.
         ShortcutsPlugin.worker.execute { settle(context, background = true) }
     }
 
@@ -104,15 +87,12 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 ShortcutsPlugin.worker.execute {
                     val now = try {
                         val icon = switchTo(context, id)
-                        // Home can race the worker: onStopped may have run before `waiting`
-                        // became true, so every completed switch also checks the background.
                         settle(context, background = true)
                         icon
                     } catch (_: Exception) {
                         null
                     }
                     main.post {
-                        // The next launches' splash shows the new icon (Android 13+).
                         MainActivity.current?.get()?.let { LaunchThemeSync.sync(it) }
                         if (now != null) result.success(mapOf("current" to now)) else result.error("failed", null, null)
                     }
@@ -134,8 +114,6 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             started.remove(activity)
             visible = started.isNotEmpty()
             if (!visible && !activity.isChangingConfigurations && waiting) {
-                // Finish pending switches when Home appears. The worker checks visibility/task tops
-                // again, so another activity starting first still protects its task.
                 main.post(settleInBackground)
             }
         }
@@ -156,11 +134,6 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    /**
-     * Brings the entries in line with the saved choice: finishes a waiting switch-off, and repairs
-     * an interrupted switch or component-state rollback after reboot. [background]: may close our task
-     * (it is out of sight), if nothing of another app sits on top of it.
-     */
     private fun settle(context: Context, background: Boolean) {
         try {
             val stateOf = stateReader(context)
@@ -189,13 +162,10 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         private const val PREFS = "launcher_icon"
         private const val KEY_CHOSEN = "chosen"
 
-        /** Points on the mask outline sent to Dart. */
         private const val MASK_POINTS = 240
 
-        /** AdaptiveIconDrawable's mask space (config_icon_mask is drawn in 100 × 100). */
         private const val MASK_SIZE = 100f
 
-        /** Old entries wait for safe removal or successful recent-shortcut migration. */
         @Volatile private var waiting = false
 
         private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -212,7 +182,6 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
         fun current(context: Context): String = LauncherIcons.current(stateReader(context), chosen(context))
 
-        /** The launcher alias that is the entry now (what the recent shortcuts belong to). */
         fun entry(context: Context): ComponentName? = try {
             val stateOf = stateReader(context)
             val alias = LauncherIcons.aliasFor(LauncherIcons.current(stateOf, chosen(context)), stateOf)
@@ -221,12 +190,10 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             null
         }
 
-        /** On [ShortcutsPlugin.worker]. Returns the icon now on the launcher. */
         private fun switchTo(context: Context, id: String): String {
             val preferences = prefs(context)
             val previous = preferences.getString(KEY_CHOSEN, null)
             if (!preferences.edit().putString(KEY_CHOSEN, id).commit()) {
-                // commit changes memory even when the disk write fails.
                 preferences.edit().putString(KEY_CHOSEN, previous).apply()
                 throw IllegalStateException("could not save launcher icon")
             }
@@ -240,7 +207,6 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             if (plan.isEmpty) return
             val pm = context.packageManager
             for (step in plan.enable) set(pm, context, step)
-            // Before the old entry goes off: the system would delete them with it.
             if (!ShortcutsPlugin.rebind(context, component(context, plan.target))) {
                 waiting = true
                 return
@@ -256,14 +222,13 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             )
         }
 
-        /** A task of ours was opened through the original entry (switching it off would close it). */
         private fun originalInUse(context: Context): Boolean =
             tasks(context)?.let(LauncherIcons::originalInUse) ?: true
 
         private fun tasks(context: Context): List<LauncherIcons.Task>? = try {
             context.getSystemService(ActivityManager::class.java)?.appTasks?.map { task ->
                 val info = task.taskInfo
-                @Suppress("DEPRECATION") // RecentTaskInfo.taskId was added only in API 29; minSdk is 26.
+                @Suppress("DEPRECATION")
                 val id = info.id
                 LauncherIcons.Task(
                     listOf(info.baseIntent.component?.className, info.origActivity?.className),
@@ -276,7 +241,6 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             null
         }
 
-        /** The system's icon mask as a closed outline, x and y in 0…1. */
         private fun maskOutline(): List<Double>? = try {
             val mask: Path = AdaptiveIconDrawable(ColorDrawable(0), ColorDrawable(0)).iconMask
             val measure = PathMeasure(mask, true)

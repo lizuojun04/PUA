@@ -1,9 +1,3 @@
-// 桌面图标: the picker switches the launcher icon through the native side and
-// says so; the row is measured; the previews match the shipped icon layers.
-// Goldens:
-//
-//   flutter test --update-goldens test/settings/app_icon_picker_test.dart
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -40,7 +34,6 @@ class _FakeLauncher extends LauncherIconChannel {
   }
 }
 
-/// A circle (a Pixel's mask), [n] points.
 List<double> _circle([int n = 240]) => [
   for (var i = 0; i < n; i++) ...[0.5 + 0.5 * math.cos(2 * math.pi * i / n), 0.5 + 0.5 * math.sin(2 * math.pi * i / n)],
 ];
@@ -145,7 +138,6 @@ void main() {
       await _pump(tester, launcher);
       await tester.tap(find.text('夜幕'));
       await tester.pump();
-      // Shown at once, before the launcher answers.
       expect(_chosen(tester), AppIcon.night);
       await tester.tap(find.text('墨'));
       await tester.pump();
@@ -186,21 +178,17 @@ void main() {
       ];
       final labels = [for (final icon in AppIcon.values) tester.getRect(find.text(icon.label))];
 
-      // Same size everywhere, at most a launcher's own, ring room on every side.
       for (final (i, box) in boxes.indexed) {
         expect(box.width, closeTo(boxes.first.width, 1e-6));
         expect(box.height, closeTo(box.width, 1e-6));
         expect(icons[i].width, closeTo(icons[i].height, 1e-6));
         expect(icons[i].width, lessThanOrEqualTo(AppIconPicker.maxIcon));
         expect(box.width, closeTo(AppIconPicker.extent(icons[i].width), 1e-6));
-        // Icon and ring share a centre.
         expect((icons[i].center - box.center).distance, lessThan(1e-6));
-        // Label centred under its icon, all on one line.
         expect(labels[i].center.dx, closeTo(box.center.dx, 0.01));
         expect(labels[i].top, closeTo(labels.first.top, 1e-6));
         expect(labels[i].top - box.bottom, closeTo(AppIconPicker.labelGap, 1e-6));
       }
-      // Evenly spread; the row mirrors (as far in from the left as from the right).
       final step = boxes[1].center.dx - boxes[0].center.dx;
       for (var i = 1; i < boxes.length; i++) {
         expect(boxes[i].center.dx - boxes[i - 1].center.dx, closeTo(step, 1e-6));
@@ -302,7 +290,6 @@ void main() {
         final frame = await (await ui.instantiateImageCodec(bytes)).getNextFrame();
         return (await frame.image.toByteData())!;
       });
-      // Inside the body (108 grid (53.5, 70)), at 4 px per unit.
       final at = (280 * 432 + 214) * 4;
       final pixel = [for (var i = 0; i < 4; i++) rgba!.getUint8(at + i)];
       final mono = AppIconArt.of(AppIcon.ink).mono!;

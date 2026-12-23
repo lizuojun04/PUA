@@ -42,7 +42,6 @@ def main():
         raise ValueError('NODE_OPTIONS must be unset')
     node, python = Path(shutil.which(args.node)).absolute(), Path(shutil.which(args.python)).absolute()
     node_version = subprocess.check_output([str(node), '--version'], text=True).strip()
-    # ADD5 fixes the major/minor toolchain family, not the patch release.
     if not node_version.startswith('v24.22.'):
         raise ValueError('Node 24.22.x is required')
     python_version = subprocess.check_output([str(python), '--version'], text=True).strip()

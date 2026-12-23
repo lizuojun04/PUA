@@ -8,7 +8,6 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Real start/cleanup and child process; /proc visibility is limited to this probe's own fixtures. */
 fun main(args: Array<String>) {
     val realUid = File("/proc/self/status").readLines().first { it.startsWith("Uid:") }
         .substringAfter(':').trim().substringBefore('\t').trim().toInt()
@@ -34,7 +33,6 @@ fun main(args: Array<String>) {
     }.start()
     val pid = child.pid().toInt()
     Os.permittedSignalPids += pid
-    // The app in this fixture has one unrelated process. Never inspect/signal the phone's real engine.
     Os.beforeStat = { observed -> if (observed != null && observed != pid && observed != 2147483647) Os.foreignUid += observed }
     if (unknown) Os.denyStatPids += pid
     if (case == "pid-denied") Os.denyStatPids += 2147483647

@@ -19,8 +19,6 @@ async function copyAsset(asset,destination,signal){
   const check=new Transform({transform(chunk,_enc,callback){count+=chunk.length;if(count>asset.bytes)return callback(error('ERR_OHOS_LINUX_IMAGE_INTEGRITY','Asset exceeds pinned size'));hash.update(chunk);callback(null,chunk);},flush(callback){callback(count===asset.bytes&&hash.digest('hex')===asset.sha256?null:error('ERR_OHOS_LINUX_IMAGE_INTEGRITY','Asset SHA256/size mismatch'));}});
   await pipeline(createReadStream(asset.path,{flags:constants.O_RDONLY|constants.O_NOFOLLOW}),check,createWriteStream(destination,{flags:'wx',mode:0o600}),{signal});
 }
-// One owner, one native VM lifetime. Only the trusted application composition
-// supplies manifests/native paths; ordinary argv/env cannot select these inputs.
 export class LinuxInstallationOwner {
   state='idle';backend=undefined;active=undefined;nativeRetirement=undefined;
   #options;#internals;#promise;#session;#backend;#instance;#attempt;#epoch;#persistentId=null;#bootMode=null;#abort=new AbortController();#cleanup;#published=false;#retainedExisting=false;#disposed=false;#transportDebt=false;#creationQuarantined=false;
@@ -33,8 +31,6 @@ export class LinuxInstallationOwner {
   get persistentInstanceId(){return this.#persistentId;}
   get bootMode(){return this.#bootMode;}
   get nativeOwnerCreated(){return !!this.#session;}
-  // Progress is an observation. A display callback cannot invalidate verified
-  // image bytes, kill a guest, or turn successful publication into rollback.
   #progress(stage,detail={}){try{this.#options.onProgress({stage,...detail});}catch{}}
   install({signal}={}){
     if(this.#disposed)return Promise.reject(error('ERR_OHOS_LINUX_OWNER_CLOSED','A stopped owner cannot create another VM'));
@@ -64,19 +60,15 @@ export class LinuxInstallationOwner {
       }
       const config={version:1,machine:'riscv64',memory_size:512,bios:paths.bios,kernel:paths.kernel,cmdline:`console=hvc0 root=/dev/vda ${store.existing?'rw':'ro'} init=/sbin/dsh-init dsh.epoch=${epoch} dsh.time=${Math.floor(Date.now()/1000)}`,
         ...(store.existing?{drive0:{file:store.target}}:{drive0:{file:images.bootstrap,readOnly:true},drive1:{file:images.archive,readOnly:true},drive2:{file:store.target},drive3:{file:paths.tools,readOnly:true}}),eth0:{driver:'user'},
-        // App-owned host directories over virtio-9p; each job mounts only its own.
         ...Object.fromEntries(exports.map((item,index)=>['fs'+index,{tag:item.tag,file:item.path}]))};
       const configPath=await store.config(store.existing?'resume.cfg':'guest.cfg',config);
       signal.throwIfAborted();
-      // Consuming clean is a confirmed file+directory commit BEFORE native can
-      // open the writable target. A crashed process leaves booting, never clean.
       await store.booting(epoch);await store.verify();
       signal.throwIfAborted();this.state='booting';this.#progress('boot-start');
       let raw;
       try{raw=(this.#internals.createSession??(path=>loadLinuxNative({nativeLibraryDirectory}).create(path)))(configPath);}
       catch(cause){this.#creationQuarantined=cause.code==='ERR_OHOS_LINUX_CREATE_QUARANTINED';this.#transportDebt=cause.linuxUnsettledFd!==undefined;if(cause.linuxJoin){this.#session={socket:{destroy(){}},requestStop(){},join:async()=>{const result=await cause.linuxJoin;this.nativeRetirement=result;return result;}};}throw cause;}
       let joining;this.#session={socket:raw.socket,requestStop:()=>raw.requestStop(),join:()=>joining??=(async()=>{const result=await raw.join();this.nativeRetirement=result;return result;})()};
-      // Observe only fixed, bounded installer markers; these never imply READY.
       let line='';const installFailure=deferred();const observe=bytes=>{
         try{line+=bytes.toString('utf8');let index;while((index=line.indexOf('\n'))>=0){const item=line.slice(0,index).trim();line=line.slice(index+1);if(item==='__DSH_INSTALL_FAILED__')throw error('ERR_OHOS_LINUX_INSTALL_GUEST','Guest installer failed');if(/^__DSH_INSTALL_(BEGIN|BASE|TOOLS|PIVOT)__$/.test(item))this.#progress('guest-install',{step:item.slice(14,-2).toLowerCase()});}if(line.length>131072)line=line.slice(-131072);}catch(cause){installFailure.reject(cause);}
       };raw.socket.on('data',observe);
@@ -85,8 +77,6 @@ export class LinuxInstallationOwner {
       const timer=setTimeout(()=>installFailure.reject(error('ERR_OHOS_LINUX_INSTALL_TIMEOUT','Guest did not confirm opening before install deadline')),bootTimeoutMs);
       try{await Promise.race([this.#backend.opened,cancelled.promise,installFailure.promise]);}finally{clearTimeout(timer);signal.removeEventListener('abort',onAbort);raw.socket.removeListener('data',observe);}
       signal.throwIfAborted();
-      // Publication is data, and happens only after actual 903 opened. It does
-      // not authorize workspace mounts or assert full VM deallocation/restart.
       const descriptor={version:2,persistentInstanceId:this.#persistentId,bootMode:this.#bootMode,epoch,directory:this.#attempt,target:store.target,archiveSha256:manifest.archive.sha256,state:'opened-private-guest',workspaceLease:false};
       signal.throwIfAborted();await store.active();this.#published=true;signal.throwIfAborted();
       this.active=Object.freeze(descriptor);this.backend=this.#backend;this.state='active';this.#progress('opened-private-guest');return {backend:this.backend,active:this.active};
@@ -99,8 +89,6 @@ export class LinuxInstallationOwner {
       if(this.#session){try{closed=await this.#backend?.dispose();}catch(cause){fault=cause;}try{this.#session.requestStop();await this.#session.join();}catch(cause){fault??=cause;}this.#session.socket.destroy();}
       let retired=!this.#creationQuarantined&&!this.#transportDebt&&(!this.#session||(this.nativeRetirement?.joined===true&&this.nativeRetirement.retirementError===false&&(this.nativeRetirement.fdRetirement===undefined||this.nativeRetirement.fdRetirement?.retired===true)));
       this.backend=undefined;this.active=undefined;this.state='quarantined';
-      // Unpublished attempts can be removed only after native retirement.
-      // Published writable instances belong to the user and survive shutdown.
       let filesRemoved=false,cleanCheckpoint=false;
       const guestClose=closed?.closed===true&&cleanGuestClose(closed.guestClose,this.#epoch)?Object.freeze({...closed.guestClose}):null;
       try{
@@ -116,16 +104,11 @@ export class LinuxInstallationOwner {
 }
 export const createLinuxInstallationOwner=(options)=>new LinuxInstallationOwner(options);
 
-// The explicit 重新安装 Linux: deletes every retained instance under the same
-// trusted root and real flock an owner would take; no VM, download or manifest.
-// Callers must first know that no owner of this process holds the data.
 export function discardLinuxInstallation({directory},internals={}){
   if(!isAbsolute(directory??''))throw new TypeError('Trusted private directory is required');
   return discardLinuxInstance({directory,lockExclusive:internals.lockExclusive??linuxHostLock()},internals.instance);
 }
 
-// Fixed signed-resource layout. Only the host runtime publication supplies this
-// directory; a manifest cannot select arbitrary host files for guest block IO.
 export async function loadLinuxInstallationManifest({assetsDirectory}){
   if(typeof assetsDirectory!=='string'||!isAbsolute(assetsDirectory)||assetsDirectory.includes('\0'))throw new TypeError('Trusted Linux asset directory required');
   const file=await open(join(assetsDirectory,'install-manifest.json'),constants.O_RDONLY|constants.O_NOFOLLOW);let manifest;

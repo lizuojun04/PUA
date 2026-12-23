@@ -1,11 +1,6 @@
-// Where everything on the hive map is. The whole map is one honeycomb: a device is a
-// few cells side by side, a link runs in the gaps between cells, and so does whatever
-// is said. Pure geometry, worked out once for a size and a set of devices.
-
 import 'dart:math';
 import 'dart:ui';
 
-/// A way along the gaps, as points with how far each is from the start.
 class HivePath {
   HivePath._(this.points, this.links) : _at = [0] {
     for (var i = 1; i < points.length; i++) {
@@ -13,7 +8,6 @@ class HivePath {
     }
   }
 
-  /// [corners] with every turn rounded.
   factory HivePath._through(List<Offset> corners, Set<int> links) {
     final points = [corners.first];
     for (var i = 1; i < corners.length - 1; i++) {
@@ -30,7 +24,6 @@ class HivePath {
   final List<Offset> points;
   final List<double> _at;
 
-  /// The links it goes along.
   final Set<int> links;
 
   double get length => _at.last;
@@ -58,10 +51,8 @@ class HivePath {
   }
 }
 
-/// A cell nobody is in; [fade] is how much of it shows this far from anybody.
 typedef HiveGhost = ({Offset at, double fade, double edge});
 
-/// One corner of the honeycomb.
 class _Corner {
   _Corner(this.at);
   final Offset at;
@@ -76,11 +67,9 @@ class HiveLayout {
 
   final Size size;
 
-  /// From a cell's middle to its corners.
   final double radius;
   final cells = <String, Offset>{};
 
-  /// Where each device's name goes.
   final names = <Offset>[];
   final links = <HivePath>[];
   final ghosts = <HiveGhost>[];
@@ -93,7 +82,6 @@ class HiveLayout {
 
   static final _sqrt3 = sqrt(3);
 
-  /// Where devices go, by how many there are, as parts of the map.
   static const _places = [
     [Offset(0.5, 0.44)],
     [Offset(0.3, 0.74), Offset(0.64, 0.26)],
@@ -110,15 +98,9 @@ class HiveLayout {
     ],
   ];
 
-  /// A device's cells round its first one, as steps along the honeycomb.
   static const _comb = [(0, 0), (1, 0), (0, 1), (1, 1), (-1, 1), (2, 0), (1, -1), (0, -1), (2, -1), (-1, 0)];
   static const most = 10;
 
-  /// [devices]: the cells of each, in order. [joined]: which devices are linked.
-  ///
-  /// [largest]: the biggest a cell gets; [spread]: how much of the map the devices are
-  /// placed over, round its middle (a wide window keeps them together); [across]: how many
-  /// cells' radii the map is wide, fewer for a hive of few cells so they are drawn larger.
   factory HiveLayout.of(
     Size size,
     List<List<String>> devices,
@@ -127,7 +109,6 @@ class HiveLayout {
     double spread = 1,
     double across = 15.2,
   }) {
-    // A crowded hive has smaller cells.
     final most = min(size.width / across, largest > 31 ? size.height / 10 : double.infinity).clamp(22.0, largest);
     late HiveLayout layout;
     for (var part = 1.0; part > 0.5; part -= 0.08) {
@@ -144,7 +125,6 @@ class HiveLayout {
 
   Offset _corner(Offset cell, int k) => cell + Offset.fromDirection(pi / 180 * (60 * k - 90), radius);
 
-  /// Two names for the same corner never differ by more than a rounding.
   int _key(Offset at) => (at.dx + 0.013).round() * 100000 + (at.dy + 0.013).round();
 
   final _grounds = <Offset>[];
@@ -166,7 +146,6 @@ class HiveLayout {
     }
   }
 
-  /// False when somebody had to be put where there was no room.
   bool _place(List<List<String>> devices) {
     final places = _places[min(devices.length, _places.length) - 1];
     final taken = <Offset>[];
@@ -185,7 +164,6 @@ class HiveLayout {
           at.dy < size.height - radius - 30;
       bool free(Offset at) => taken.every((other) {
         final apart = at - other;
-        // Room for a name under whatever is above.
         return apart.distance > radius * 2.6 && (apart.dy.abs() > radius * 2.5 || apart.dx.abs() > radius * 3);
       });
       final order = [..._grounds]..sort((a, b) => (a - aim).distanceSquared.compareTo((b - aim).distanceSquared));
@@ -259,7 +237,6 @@ class HiveLayout {
 
   static (int, int) _edge(int a, int b) => a < b ? (a, b) : (b, a);
 
-  /// The way from one cell to another: along the links, else round the cells between.
   HivePath route(String from, String to) => _routes[(from, to)] ??= () {
     final a = _cornersOf[from] ?? const [], b = _cornersOf[to] ?? const [];
     if (a.isEmpty || b.isEmpty) return HivePath._([cells[from] ?? cells[to] ?? Offset.zero], const {});
@@ -279,7 +256,6 @@ class HiveLayout {
     );
   }();
 
-  /// The cheapest way from any of [from] to any of [to].
   List<int> _walk(Set<int> from, Set<int> to, double Function(int, int) cost) {
     final far = {for (final key in from) key: 0.0}, came = <int, int>{}, open = {...from};
     while (open.isNotEmpty) {
@@ -308,7 +284,6 @@ class HiveLayout {
   String? hit(Offset at) => cells.entries.where((cell) => (cell.value - at).distance < radius).firstOrNull?.key;
 }
 
-/// A cell's outline, its corners rounded by [soft] of a side.
 Path hiveHexagon(Offset at, double radius, {double soft = 0.26}) {
   final corners = [for (var k = 0; k < 6; k++) at + Offset.fromDirection(pi / 180 * (60 * k - 90), radius)];
   final path = Path();

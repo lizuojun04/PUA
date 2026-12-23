@@ -1,5 +1,3 @@
-// Owner-run full pinned engine. The real adapter's fetch is intercepted only at
-// the synthetic .invalid provider. This test never calls a live model service.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
@@ -195,7 +193,6 @@ for (const shape of ['delta', 'terminal', 'refusal', 'partial', 'split terminal'
       assert.deepEqual(messages.map(event => event.message.content), [[{ type: 'text', text: wording }]]);
       assert.equal(finish.usage.runtime_normalized_usage[0].outputTokens, 8);
 
-      // Screen checks and photo descriptions collect text frames from the image route.
       const image = { mediaType: 'image/jpeg', width: 1, height: 1, data: '/9j/wAALCAABAAEBAREA/9k=' };
       const screen = await f.http('POST', { v: 1, instanceId: common.instanceId, requestId: 'image-check',
         kind: 'screen', provider, model: id, system: '描述这张图片。', input: '画面里有什么？',

@@ -1,11 +1,3 @@
-// Signing an agent CLI in from PUA before any session exists. Codex has a
-// device-code flow: the hub runs `codex login --device-auth` and hands the App
-// the link and one-time code it prints; the code never enters a session log.
-// agy (`agy acp --login`) and Claude Code (`claude auth login`) print a
-// sign-in link and read a code back: the App opens the link, and the code the
-// user brings back goes to the CLI's stdin. pi's CLI needs a terminal, so the
-// hub drives pi's own SDK through pi-auth.js: one sign-in per provider, its
-// prompts relayed to the App and answered from there.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { accessSync, closeSync, constants, existsSync, openSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -18,7 +10,7 @@ import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
 const DEVICE_URL = 'https://auth.openai.com/codex/device';
-const LOGIN_TIMEOUT_MS = 15 * 60_000; // how long Codex 0.177.4's device code lives
+const LOGIN_TIMEOUT_MS = 15 * 60_000;
 const MAX_OUTPUT = 64 * 1024;
 const STOP_GRACE_MS = 1000;
 const GROUPED = process.platform !== 'win32';
@@ -28,16 +20,13 @@ const AGY = { backend: 'acp:agy', method: 'paste-code', command: 'agy acp --logi
 const PI = { backend: 'acp:pi', method: 'providers', command: 'pi auth login', login: true };
 const VIEWS = { codex: CODEX, claude: CLAUDE, 'acp:agy': AGY, 'acp:pi': PI };
 const PI_HELPER = fileURLToPath(new URL('./pi-auth.js', import.meta.url));
-// Compatible endpoints api-keys.js keeps in pi's models.json; listed there, not here.
 const PI_OWNED = 'pua-';
 const PI_LIST_TIMEOUT_MS = 30_000;
 const PI_LINE_MAX = 1 << 20;
-// Where a paste-code CLI may send the user: its vendor's own sign-in pages.
 const SIGN_IN_HOSTS = { claude: ['claude.com', 'claude.ai', 'platform.claude.com'], 'acp:agy': ['accounts.google.com'] };
 const outputTail = output => output.split(/\r?\n/).map(cleanAgentDiagnostic)
   .filter(line => line.trim()).slice(-20);
 
-// npm's CLI wrapper and its native child share a group, including inherited pipes.
 function stopOnAbort(child, signal, timeoutMs) {
   let killTimer, closed = false, stopped = false, finish;
   const done = new Promise(resolve => { finish = resolve; });
@@ -69,7 +58,6 @@ function stopOnAbort(child, signal, timeoutMs) {
     closed = true;
     clearTimeout(timeout);
     signal.removeEventListener('abort', stop);
-    // A wrapper can close its pipes before the rest of its group has stopped.
     if (killTimer && GROUPED && child.pid && groupAlive()) { killTimer.ref?.(); return; }
     clearTimeout(killTimer);
     finish();
@@ -98,7 +86,7 @@ function unwrapWindowsShim(file, shimEntry) {
   } catch {
     return undefined;
   } finally {
-    if (fd !== undefined) { try { closeSync(fd); } catch { /* ignore */ } }
+    if (fd !== undefined) { try { closeSync(fd); } catch {  } }
   }
   const dirWithSep = dir + sep;
   const expanded = text
@@ -136,7 +124,6 @@ function launchableFromFile(file, shimEntry) {
   }
 }
 
-/** A CLI's executable; npm's Windows shim runs through its JS entry, never a shell. */
 function hostCommand(name, label, shimEntry, { overridePath, env, locateExecutable } = {}) {
   const isWin = process.platform === 'win32';
   if (overridePath) {
@@ -159,7 +146,7 @@ function hostCommand(name, label, shimEntry, { overridePath, env, locateExecutab
         const resolved = launchableFromFile(candidate, shimEntry);
         if (resolved) return resolved;
       }
-    } catch { /* fall through to manual PATH scan */ }
+    } catch {  }
   }
   const names = isWin ? [`${name}.exe`, `${name}.cmd`, `${name}.bat`] : [name];
   for (const directory of splitPathEnv(rawPath)) {
@@ -172,7 +159,6 @@ function hostCommand(name, label, shimEntry, { overridePath, env, locateExecutab
   throw new AgentError('not-installed', `install ${label} on this host before signing in`);
 }
 
-/** `bundledClaude()`: the runtime an installed Claude SDK carries, for a host with no `claude` of its own. */
 function commandOf(backend, bundledClaude, options = {}) {
   if (backend === 'codex') return hostCommand('codex', 'Codex', ['node_modules', '@openai', 'codex', 'bin', 'codex.js'], options);
   if (backend === 'acp:agy') return hostCommand('agy', 'agy', undefined, options);
@@ -180,7 +166,6 @@ function commandOf(backend, bundledClaude, options = {}) {
     const piShim = ['node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js'];
     if (options.overridePath) {
       const base = basename(options.overridePath).toLowerCase();
-      // `acp:pi` runs `pi-acp`, while host login drives `pi`: check sibling `pi` beside `pi-acp` first, then auto-discover `pi`.
       if (/^pi-acp(?:\.(?:exe|cmd|bat|ps1|[cm]?js))?$/.test(base)) {
         const dir = dirname(options.overridePath);
         const siblingNames = process.platform === 'win32' ? ['pi.exe', 'pi.cmd', 'pi.bat'] : ['pi'];
@@ -203,17 +188,14 @@ function commandOf(backend, bundledClaude, options = {}) {
   }
 }
 
-/** Whether an agent other than DSH is on this host, from what is on disk. */
 export function anyAgentInstalled(dataRoot, options = {}) {
   return ['codex', 'acp:agy', 'claude'].some(backend => {
     try { return Boolean(commandOf(backend, () => bundledClaude(dataRoot), options)); } catch { return false; }
   });
 }
 
-/** Runs a sign-in check; `job` holds its process so a cancel can stop it. */
 async function checkStatus(backend, [file, ...args], signal, job, env) {
   const effectiveEnv = env ?? process.env;
-  // `login status` leaves out keys in the environment, which Codex uses too.
   if (backend === 'codex' && ['OPENAI_API_KEY', 'CODEX_API_KEY'].some(name => effectiveEnv[name]?.trim())) return 'ok';
   const argv = backend === 'codex' ? ['login', 'status'] : backend === 'claude' ? ['auth', 'status'] : ['login', '--status'];
   const spawnEnv = injectNodeDir(effectiveEnv);
@@ -237,7 +219,6 @@ async function checkStatus(backend, [file, ...args], signal, job, env) {
       let auth = 'unknown';
       if (!failed && !stopping.stopped) {
         if (code === 0) auth = 'ok';
-        // agy and Claude Code exit 1 when signed out; a kill or spawn failure tells nothing.
         else if (backend === 'codex'
           ? code === 1 && stripVTControlCharacters(`${stdout}${stderr}`).trim() === 'Not logged in'
           : code === 1) auth = 'missing';
@@ -247,17 +228,14 @@ async function checkStatus(backend, [file, ...args], signal, job, env) {
   });
 }
 
-/** The link and code from Codex's device prompt, once both lines are complete. */
 function deviceChallenge(output) {
   const text = stripVTControlCharacters(output);
   const url = /Open this link in your browser[^\n]*\n[ \t]+(\S+)[ \t]*\r?\n/.exec(text)?.[1];
   const code = /Enter this one-time code[^\n]*\n[ \t]+(\S+)[ \t]*\r?\n/.exec(text)?.[1];
   if (url === undefined || code === undefined) return undefined;
-  // Only the official device page is ever shown to the user.
   return url === DEVICE_URL && /^[A-Za-z0-9-]{1,128}$/.test(code) ? { url, code } : null;
 }
 
-/** A paste-code CLI's first complete link, which must be one of its vendor's own sign-in pages. */
 const linkChallenge = hosts => output => {
   const url = /(https?:\/\/\S+)[ \t]*\r?\n/.exec(stripVTControlCharacters(output))?.[1];
   if (url === undefined) return undefined;
@@ -270,7 +248,6 @@ const FLOWS = {
   'acp:agy': { args: ['acp', '--login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS['acp:agy']) },
 };
 
-/** What the CLI reads back: the code (for agy also the whole callback URL), one printable line. */
 function pastedCode(value) {
   const code = typeof value === 'string' ? value.trim() : '';
   if (!/^[\x20-\x7e]+$/.test(code) || code.length >= 4096) {
@@ -279,37 +256,32 @@ function pastedCode(value) {
   return code;
 }
 
-/** Lines a pi-auth.js process writes, each to `read` as an object. */
 function readLines(stream, read) {
   let rest = '';
   stream.setEncoding('utf8').on('data', text => {
     const lines = (rest + text).split('\n');
     rest = lines.pop().slice(-PI_LINE_MAX);
     for (const line of lines) {
-      try { read(JSON.parse(line)); } catch { /* Not one of the helper's lines. */ }
+      try { read(JSON.parse(line)); } catch {  }
     }
   });
 }
 
-/** pi's providers as the App lists them, from the helper's `list` line. */
 function piProviders(line) {
   const rows = Array.isArray(line?.providers) && line.providers.every(row => typeof row?.id === 'string') ? line.providers : undefined;
   if (rows === undefined) return { auth: 'unknown', providers: [] };
-  // A hub-owned endpoint makes pi usable, but the API key list shows it.
   return { auth: rows.some(row => row.state === 'ready') ? 'ready' : 'missing', providers: rows.filter(row => !row.id.startsWith(PI_OWNED)) };
 }
 
 const httpsUrl = url => (typeof url === 'string' && url.startsWith('https://') && URL.canParse(url) ? url : undefined);
 const plain = text => (typeof text === 'string' ? stripVTControlCharacters(text) : undefined);
 
-/** What the App shows for one of pi's prompts; `manual_code` asks for a pasted code or redirect URL. */
 const piPrompt = ({ type, message, placeholder, options }) => ({
   type: type === 'manual_code' ? 'code' : type, message: plain(message),
   ...(placeholder ? { placeholder: plain(placeholder) } : {}),
   ...(type === 'select' ? { options: options.map(({ id, label, description }) => ({ id, label: plain(label), ...(description ? { description: plain(description) } : {}) })) } : {}),
 });
 
-/** A sign-in event: the page to open, a device code, or the provider's latest words. */
 function piEvent(job, event) {
   if (event.type === 'auth_url' || event.type === 'device_code') {
     const url = httpsUrl(event.type === 'auth_url' ? event.url : event.verificationUri);
@@ -336,10 +308,10 @@ const view = job => ({ ...VIEWS[job.backend], loginId: job.id, state: job.state,
 const unfinished = job => job?.state === 'starting' || job?.state === 'waiting';
 
 export class AgentLogin {
-  #jobs = new Map(); // backend -> its latest login
+  #jobs = new Map();
   #checks = new Set();
-  #piList; // pi's latest providers, for views between two listings
-  #piAsksMore = new Set(); // providers whose key login asked for more than the key
+  #piList;
+  #piAsksMore = new Set();
   #onComplete;
   #bundledClaude;
   #resolveOverride;
@@ -386,7 +358,6 @@ export class AgentLogin {
     return unfinished(this.#jobs.get(backend));
   }
 
-  /** Whether the CLI is on this host, found without running it. */
   installed(backend) {
     try { return Boolean(commandOf(backend, this.#bundledClaude, this.#options(backend))); } catch { return false; }
   }
@@ -417,7 +388,6 @@ export class AgentLogin {
         auth = await check;
         this.#checks.delete(check);
       }
-      // A login may start while a standalone status check is still running.
       const active = this.#jobs.get(backend);
       return unfinished(active) ? { ...view(active), auth: 'unknown' } : { ...VIEWS[backend], auth };
     }
@@ -426,12 +396,10 @@ export class AgentLogin {
     const job = { id: randomUUID(), backend, state: 'starting', env: options.env };
     this.#jobs.set(backend, job);
     if (FLOWS[backend].stdin === 'pipe') {
-      // The link is printed at once: answer with it rather than have the App poll for it.
       this.#start(job, command);
       await Promise.race([job.prompted, job.done]);
       return view(job);
     }
-    // A device login drops Codex's current sign-in first.
     job.checking = checkStatus(backend, command, this.#stop.signal, job, options.env);
     const auth = await job.checking;
     if (this.#stop.signal.aborted) throw new AgentError('disposed', 'agent login is closed');
@@ -457,17 +425,14 @@ export class AgentLogin {
     return view(job);
   }
 
-  /** Hands the CLI the pasted code once, then reports how its login ended. */
   async #submit(job, value) {
     if (FLOWS[job.backend].stdin !== 'pipe') throw new AgentError('unsupported', 'this login takes no code');
     const code = pastedCode(value);
     if (job.state !== 'waiting') return view(job);
-    // A second submit waits for the first code's answer.
     if (!job.submitted) {
       job.submitted = true;
-      // The CLI may repeat a rejected code in its error; the tail never carries it.
       let param = null;
-      try { param = new URL(code).searchParams.get('code'); } catch { /* A bare code. */ }
+      try { param = new URL(code).searchParams.get('code'); } catch {  }
       job.secrets = [code, param].filter(Boolean);
       job.child.stdin.end(`${code}\n`);
     }
@@ -500,7 +465,6 @@ export class AgentLogin {
     job.child = child;
     const stopping = stopOnAbort(child, this.#stop.signal, LOGIN_TIMEOUT_MS);
     job.stop = stopping.stop;
-    // A code written after the CLI has exited fails here; its exit reports the login.
     child.stdin?.on('error', () => {});
     let output = '';
     let prompted;
@@ -543,7 +507,6 @@ export class AgentLogin {
     });
   }
 
-  /** pi's sign-in: every view carries its providers; a login also its current step. */
   async #pi(action, loginId, code, provider, type) {
     const entry = commandOf('acp:pi', undefined, this.#options('acp:pi')).at(-1);
     if (loginId !== undefined || action === 'submit' || action === 'cancel') {
@@ -555,7 +518,6 @@ export class AgentLogin {
     }
     if (action === 'status') {
       this.#piList = await this.#piListing(entry);
-      // A reopened panel finds the login still running.
       const running = this.#jobs.get('acp:pi');
       return piView(this.#piList, unfinished(running) ? running : undefined);
     }
@@ -574,7 +536,6 @@ export class AgentLogin {
     if (offered === undefined) throw new AgentError('unknown-provider', `pi has no sign-in for ${provider}`);
     const method = type ?? (offered.signIn ? 'oauth' : 'api_key');
     if (!(method === 'oauth' ? offered.signIn : offered.apiKey)) throw new AgentError('bad-request', `${provider} has no ${method} login`);
-    // Another request may have started a login while the list was read.
     if (unfinished(this.#jobs.get('acp:pi'))) throw new AgentError('auth-busy', 'acp:pi is already signing in');
     const job = this.#piStart(entry, provider, method);
     await Promise.race([job.step, job.done]);
@@ -583,14 +544,12 @@ export class AgentLogin {
 
   async #piCancel(job) {
     job.cancelled = true;
-    // The helper cancels pi's login when its input ends; a flow deaf to that is stopped.
     job.child.stdin.end();
     const deaf = setTimeout(job.stop, STOP_GRACE_MS * 5);
     await job.done;
     clearTimeout(deaf);
   }
 
-  /** The providers pi signs in to with a key alone, as far as this host knows; undefined when it cannot tell. */
   async piKeyProviders() {
     let entry;
     try { entry = commandOf('acp:pi', undefined, this.#options('acp:pi')).at(-1); } catch { return undefined; }
@@ -599,10 +558,6 @@ export class AgentLogin {
     return new Set(this.#piList.providers.filter(row => row.apiKey && !this.#piAsksMore.has(row.id)).map(row => row.id));
   }
 
-  /**
-   * pi's own API key login for `provider`, answered with `key`: false, and
-   * nothing stored, when the provider asks for more than the key.
-   */
   async piApiKey(provider, key) {
     const entry = commandOf('acp:pi', undefined, this.#options('acp:pi')).at(-1);
     if (unfinished(this.#jobs.get('acp:pi'))) throw new AgentError('auth-busy', 'acp:pi is already signing in');
@@ -618,7 +573,6 @@ export class AgentLogin {
     return true;
   }
 
-  /** Answers the current prompt, then waits for the next step or the end. */
   async #piAnswer(job, value) {
     if (job.state !== 'waiting') return;
     if (typeof value !== 'string' || value.length > 16 * 1024) throw new AgentError('bad-request', 'code must be a string under 16 KB');
@@ -627,9 +581,8 @@ export class AgentLogin {
     if (prompt.type === 'select') {
       if (!prompt.options.some(option => option.id === value)) throw new AgentError('bad-request', 'code must be one of the prompt\'s option ids');
     } else if (value) {
-      // pi may repeat a rejected key or code in its error; a pasted redirect URL carries the code.
       let param = null;
-      try { param = new URL(value).searchParams.get('code'); } catch { /* A bare code or key. */ }
+      try { param = new URL(value).searchParams.get('code'); } catch {  }
       job.secrets.push(...[value, value.trim(), param].filter(Boolean));
     }
     delete job.prompt;
@@ -682,7 +635,6 @@ export class AgentLogin {
     return job;
   }
 
-  /** The helper's last line for a one-shot command. */
   #piRun(entry, args) {
     const run = new Promise(resolve => {
       const child = spawn(process.execPath, [PI_HELPER, entry, ...args],

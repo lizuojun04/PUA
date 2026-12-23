@@ -26,8 +26,6 @@ async function fixture(t, transition, config = {}) {
     const item = { watcher, closes: 0 };
     opened.push(item);
     watcher.close = () => { item.closes++; return close(); };
-    // Change the actual filesystem only when the actual watcher reports ready.
-    // The original listener and all watch/probe/close operations still run.
     watcher.once = function (event, listener) {
       if (event !== 'ready' || transitioned || transition === undefined) return once.call(this, event, listener);
       return once.call(this, event, (...values) => {
@@ -42,7 +40,6 @@ async function fixture(t, transition, config = {}) {
   t.after(async () => {
     chokidar.watch = watch;
     await ctx.fiber.dispose();
-    // Rescue original-product orphan handles after assertions, so a red test exits.
     for (const item of opened) if (!item.watcher.closed) await item.watcher.close();
     await fs.rm(temp, { recursive: true, force: true });
   });
@@ -110,8 +107,6 @@ test('a missing-root polling handle is also released when the second probe sees 
   const manager = f.ctx.skills.layers.global.providers.get('filesystem').provider.watchManager;
   const open = manager.openAncestorWatcher;
   const records = [];
-  // Scope the ordering fixture to this owned provider instance. The actual
-  // watchFile/unwatchFile calls run; no Node builtin is replaced process-wide.
   manager.openAncestorWatcher = function (...args) {
     const handle = open.apply(this, args), close = handle.close.bind(handle);
     const record = { handle, closes: 0 };
@@ -130,7 +125,6 @@ test('a missing-root polling handle is also released when the second probe sees 
     await f.plugin.dispose();
     assert.equal(records[0].closes, 1);
   } finally {
-    // Explicit harness rescue for the original-product orphan, after assertions.
     for (const record of records) if (record.closes === 0) record.handle.close();
     manager.openAncestorWatcher = open;
   }

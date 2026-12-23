@@ -1,9 +1,6 @@
 part of '../plugins_state.dart';
 
-// ── Install queue ────────────────────────────────────────────────────────────
 
-/// What to install. [replaceInstalled] removes the installed copy first
-/// (DSH has no in-place upgrade).
 class PluginInstallRequest {
   const PluginInstallRequest({
     required this.name,
@@ -25,19 +22,12 @@ class PluginInstallRequest {
   final bool localArchive;
   final bool replaceInstalled;
 
-  /// A retry of an update whose first attempt already removed the old copy.
   final bool finishesUpdate;
   final List<String> approvedBuilds;
   final DateTime? published;
 
-  /// What the official market recorded for the npm version being installed:
-  /// checked against what the registry reports before anything is removed or
-  /// installed ([PluginInstallPhase.verifying]).
   final ({String version, String integrity})? integrity;
 
-  /// An update needs an engine restart even when the Host answers `applied`:
-  /// the running engine keeps executing the old module (Node's module cache)
-  /// until it restarts.
   bool needsRestartAfter(PluginOperationResult result) =>
       result.needsRestart || ((replaceInstalled || finishesUpdate) && result.application == PluginApplication.applied);
 
@@ -73,12 +63,10 @@ class PluginInstallJob {
   final String requestId;
   final PluginInstallPhase phase;
 
-  /// Registry of the current attempt (`null` = the host's default).
   final String? registry;
   final int? attempt;
   final int? attempts;
 
-  /// Tail of the pnpm output streamed so far.
   final String log;
   final PluginOperationResult? result;
   final PluginFailure? failure;
@@ -98,7 +86,6 @@ class PluginInstallJob {
     return result != null && request.needsRestartAfter(result);
   }
 
-  /// Cancellable until the bundle is being applied.
   bool get cancellable =>
       phase == PluginInstallPhase.queued ||
       phase == PluginInstallPhase.verifying ||
@@ -143,8 +130,6 @@ class PluginInstallJob {
   );
 }
 
-/// Per-plugin installs on the active host, run one at a time (DSH holds a
-/// profile lock anyway). Keyed by package name.
 class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
   static const _logLimit = 16 * 1024;
   static final _random = Random();
@@ -165,8 +150,6 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
     return const {};
   }
 
-  /// Queues [request]; resolves with the finished job. A plugin that is
-  /// already being installed returns its running job.
   Future<PluginInstallJob> install(PluginInstallRequest request) {
     if (ref.exists(installedPluginsProvider)) {
       final removals = ref.read(installedPluginsProvider.notifier);
@@ -214,7 +197,6 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
     return done.future;
   }
 
-  /// Stops a queued or running install (no effect once it is being applied).
   Future<void> cancel(String name) async {
     final job = state[name];
     final host = _host;
@@ -225,7 +207,6 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
       return;
     }
     if (job.phase == PluginInstallPhase.removing && host.isLocal && ref.read(operatingSystemProvider) == 'ohos') {
-      // Removal has no install request to abort. Stop before the next install.
       _cancelledRemovals.add(job.requestId);
       _put(job.copyWith(phase: PluginInstallPhase.cancelling));
       return;
@@ -241,7 +222,6 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
     }
   }
 
-  /// Forgets a finished job (the card goes back to its plain state).
   void dismiss(String name) {
     final job = state[name];
     if (job == null || job.isActive) return;
@@ -300,8 +280,6 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
     PluginInstallJob finish(PluginInstallJob Function(PluginInstallJob) change) {
       _update(name, requestId, change);
       final current = ref.mounted ? state[name] : null;
-      // A newer host may be installing the same package. Its visible job is
-      // never the result of this request, including duplicate callers.
       final finished = current?.requestId == requestId ? current! : change(job);
       _settle(finished);
       settleUsage?.call(switch (finished.phase) {
@@ -315,8 +293,6 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
 
     try {
       if (job.request.localArchive) {
-        // A tarball with the same name but a different path can replace an
-        // existing dependency in pnpm. This action is an install, not an update.
         final bundles = await client.listBundles();
         if (_cancelledQueued.remove(requestId) || generation != _generation || !ref.mounted) {
           return finish((j) => j.copyWith(phase: PluginInstallPhase.cancelled, failure: describeCancelled));
@@ -444,8 +420,6 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
     }
   }
 
-  /// The install response was lost (timeout, dropped tunnel): ask the Host
-  /// for the running install's result, then fall back to the bundle list.
   Future<PluginOperationResult> _recover(
     DshClient client,
     String requestId,
@@ -463,16 +437,13 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
         await Future<void>.delayed(Duration(seconds: 2 * (attempt + 1)));
       }
     }
-    // Inventory cannot establish the outcome of a retired OH local request.
     if (requireResult) throw const _InstallResultUnknown();
     try {
       final bundles = await client.listBundles();
       if (bundles.any((b) => b.name == name && b.installed)) {
         return PluginOperationResult(application: PluginApplication.applied, target: name, bundle: name);
       }
-    } on DshException {
-      // fall through
-    }
+    } on DshException catch (_) {}
     throw const _InstallResultUnknown();
   }
 

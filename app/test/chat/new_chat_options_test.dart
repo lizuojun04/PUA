@@ -1,8 +1,3 @@
-// The new chat's preset and permission chips: what they show before any
-// pick, what a pick holds, and that the first send applies both to the new
-// session before its prompt — and does not send under defaults the person
-// did not choose when applying fails, not even after a restart.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';
@@ -23,8 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/composer_fakes.dart' show FakeRpcCarrier;
 import 'support/harness.dart';
 
-/// A Host with three presets (one hidden from new chats) and three
-/// permission presets; commands succeed unless [failPermission] says not.
 class _Host {
   _Host({bool companionDefault = false, bool defaultGone = false})
     : presets = [
@@ -33,7 +26,6 @@ class _Host {
         {'id': 'pua-companion-full', 'name': 'Companion', 'isDefault': companionDefault},
       ];
 
-  /// What `agentPresets/list` answers (a test may change it).
   List<Map<String, Object?>> presets;
   var failPermission = false;
   late final carrier = FakeRpcCarrier({
@@ -184,7 +176,6 @@ void main() {
     expect(harness.sessions.createdPresets, ['minimal']);
 
     host.failPermission = false;
-    // The notice sits over the composer for a moment; the message waits in it.
     await tester.pump(const Duration(seconds: 5));
     await pumpFrames(tester, 4);
     expect(find.byType(SnackBar), findsNothing);
@@ -232,7 +223,6 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await pumpFrames(tester, 4);
 
-    // The app starts again on the session that was created.
     await tester.pumpWidget(const SizedBox());
     await pumpFrames(tester, 2);
     host.failPermission = false;
@@ -290,7 +280,6 @@ void main() {
     final host = _Host();
     final harness = ChatHarness(created: 'fresh', newChatCatalogs: true);
     await _pump(tester, harness, host);
-    // On a phone too: the new chat's header has room for the model chip.
     expect(find.byType(ModelChip), findsOneWidget);
     expect(find.byKey(const ValueKey('new-chat-model')), findsNothing);
 
@@ -300,7 +289,7 @@ void main() {
     await tester.tap(find.text('V41 Flash'));
     await pumpFrames(tester, 2);
     expect(_container(tester).read(pendingModelProvider)?.model, 'deepseek-flash');
-    await tester.tapAt(const Offset(20, 120)); // dismiss the sheet
+    await tester.tapAt(const Offset(20, 120));
     await pumpFrames(tester, 4);
     expect(find.descendant(of: find.byType(ModelChip), matching: find.textContaining('V41 Flash')), findsOneWidget);
 

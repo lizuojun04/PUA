@@ -1,4 +1,3 @@
-// Fixed local receipt rules. Absence of a match is never evidence of absence on the original.
 export const RECEIPT_LIMITS = Object.freeze({files: 4, fileBytes: 4194304, pdfPages: 5,
   textBytes: 4194304, textLines: 100000, workbookBytes: 262144});
 export const receiptFields = Object.freeze(['date', 'item', 'amount']);
@@ -18,7 +17,6 @@ export function receiptTextLines(bytes) {
   let text;
   try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); }
   catch { throw new ReceiptTaskError('input_not_utf8'); }
-  // A bounded scanner rejects excessive lines before constructing a huge split array.
   const lines = []; let start = 0;
   for (let cursor = 0; cursor <= text.length; cursor++) {
     if (cursor !== text.length && text[cursor] !== '\r' && text[cursor] !== '\n') continue;
@@ -50,7 +48,6 @@ function money(value) {
   const code = currency.get((found[1] ?? found[4]).toUpperCase()), numeric = found[2] ?? found[3];
   if (!code) return null;
   const [whole, decimal = ''] = numeric.split('.');
-  // String arithmetic preserves exact decimal text; there is no floating-point sum or conversion.
   return `${code} ${whole.replace(/^0+(?=\d)/u, '')}.${decimal.padEnd(2, '0')}`;
 }
 const patterns = {

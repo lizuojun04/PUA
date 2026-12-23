@@ -53,7 +53,6 @@ def main():
         assert sha(target) == sha(origin)
     (stage / 'host.d.ts').write_bytes((repo / 'runtime/tests/ohos/diagnostic-evidence-host.d.ts').read_bytes())
     (stage / 'window.d.ts').write_bytes((repo / 'runtime/tests/ohos/keyboard-geometry-host.d.ts').read_bytes())
-    # Type-only surfaces for unchanged neighbors. Runtime tests load their real bodies.
     (plugins / 'OhosDeviceFacts.d.ts').write_text('export declare function ohosDeviceIdentity(): Map<string, unknown>;\nexport declare function systemMemoryBytes(): number | null;\n')
     (runtime / 'RuntimeCore.d.ts').write_text('export interface RuntimeFile {size: number;}\nexport interface RuntimeManifest {runtimeVersion: string; dshVersion: string; nodeVersion: string; files: RuntimeFile[];}\n')
     (runtime / 'OhosRuntimeStorage.d.ts').write_text("import {RuntimeManifest} from './RuntimeCore';\nexport declare class OhosRuntimeStorage {constructor(resources: object, filesDir: string); readBundledManifest(): Promise<RuntimeManifest>;}\n")

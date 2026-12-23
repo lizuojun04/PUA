@@ -1,7 +1,3 @@
-// A waterfall: each step a bar from the running total before it to the one
-// after it (a rise in the good tone, a fall in the bad), a total from zero
-// in a neutral grey, dashed steps between them.
-
 part of 'dsh_ui_chart.dart';
 
 List<double> _waterfallTicks(DshUiChart chart) => dshUiValueAxis([
@@ -19,7 +15,6 @@ String _signedText(double? v, String? unit) {
   return v > 0 ? '+$text' : (v < 0 ? '−$text' : text);
 }
 
-/// What does not change with the width: the axis and every number.
 class _WaterfallText implements _Disposable {
   _WaterfallText(this.chart, _Styles styles) : frame = _FrameText(_waterfallTicks(chart), chart.categories, styles) {
     final bars = dshUiWaterfallBars(chart);
@@ -54,7 +49,6 @@ class _WaterfallGeometry implements _Disposable {
   final _Frame frame;
   late final List<double> scale;
 
-  /// Rise, fall, total.
   late final (Color, Color, Color) colors;
 
   DshUiChart get chart => text.chart;
@@ -64,7 +58,6 @@ class _WaterfallGeometry implements _Disposable {
   Color colorOf(DshUiChart chart, int i, (double, double) bar) =>
       _isTotal(chart, i) ? colors.$3 : (bar.$2 >= bar.$1 ? colors.$1 : colors.$2);
 
-  /// The top of step [index]'s bar (a tooltip keeps off it).
   double topAt(int index) {
     final (a, b) = dshUiWaterfallBars(chart)[index];
     return frame.y(scale)(math.max(a, b));
@@ -185,7 +178,6 @@ class _WaterfallPainter extends CustomPainter {
       final y1 = y(from * (1 - grow) + to * grow);
       final dim = styles.fadeUnselected && active != null && active != i;
       final color = geo.colorOf(chart, i, bars[i]).withValues(alpha: dim ? 0.3 : 1);
-      // No change still shows, as a hairline at its level.
       final rect = Rect.fromLTRB(
         x - w / 2,
         math.min(y0, y1),

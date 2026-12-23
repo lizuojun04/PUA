@@ -7,7 +7,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// Newly authored from the accepted B3 D.2/A1 contract, not recovered old tests.
 void main() {
   test('variable getter keeps missing null whitespace and indexed JSON projections distinct', () async {
     final h = await slashFixture();

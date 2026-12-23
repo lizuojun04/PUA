@@ -8,8 +8,6 @@ import 'regex_types.dart';
 export 'regex_program.dart' show isNativeRegexLiteral;
 export 'regex_types.dart';
 
-/// Injectable transport for deterministic lifecycle tests. Production uses a
-/// top-level entry point and plain command data, never an application closure.
 typedef RegexWorkerSpawner =
     Future<Isolate> Function(void Function(SendPort) entryPoint, SendPort replies, SendPort errors, SendPort exits);
 
@@ -81,9 +79,6 @@ final class RegexDisplayBatchResult {
   final String? workerErrorMessage;
 }
 
-/// One long-lived worker, with sequential bounded requests and fresh epochs
-/// after termination. A deadline stops the owner's wait and requests immediate
-/// kill; no replacement worker starts until the old worker's exit is observed.
 final class RegexWorker implements RegexExecutor {
   RegexWorker({this.limits = const RegexLimits(), RegexWorkerSpawner? spawner}) : _spawner = spawner ?? _spawnWorker {
     if (limits.maxRules < 0 ||
@@ -151,9 +146,6 @@ final class RegexWorker implements RegexExecutor {
     );
   }
 
-  /// Finds only the referenced groups. The caller expands trim/replacement
-  /// macros afterwards, in the original order. Intermediate display input may
-  /// reach maxOutputBytes; the pipeline checks its external input separately.
   Future<RegexCaptureResult> findCaptures(
     String pattern,
     String text, {
@@ -210,9 +202,6 @@ final class RegexWorker implements RegexExecutor {
     );
   }
 
-  /// Executes a contiguous slice of pure (macro-free) display rules in a single
-  /// Isolate round-trip while enforcing per-rule caps, soft yield budgeting,
-  /// and exact warning attribution.
   Future<RegexDisplayBatchResult> runDisplayBatch(
     String text, {
     required List<RegexDisplayBatchRule> rules,
@@ -332,8 +321,6 @@ final class RegexWorker implements RegexExecutor {
     final existing = _session;
     if (existing != null) {
       if (existing.retiring) {
-        // All queued calls share one bounded exit wait, rather than each
-        // adding another timeout or spawning a replacement prematurely.
         await existing.retireWait;
         if (existing.exited.isCompleted && !_closed) {
           return _readySession();
@@ -362,7 +349,6 @@ final class RegexWorker implements RegexExecutor {
         },
         onError: (Object _, StackTrace _) {
           _retire(session, 'worker-start-failed', '无法启动正则 worker。');
-          // A failed spawn has no live isolate whose exit must be awaited.
           _exited(session);
         },
       ),
@@ -446,8 +432,6 @@ final class RegexWorker implements RegexExecutor {
       _retire(session, 'worker-closed', '正则服务已关闭。');
     }
     await _queue;
-    // A stuck VM must not make the owner's close future wait forever. The
-    // exit listener stays alive for eventual cleanup; closed never respawns.
     await session?.retireWait;
   }
 }
@@ -558,8 +542,6 @@ Map<String, Object?> _captureReply(
   final maxMatches = command['maxMatches']! as int;
   final maxBytes = command['maxCaptureBytes']! as int;
   final output = <Map<String, Object?>>[];
-  // Descriptor overhead is included, so zero-length captures cannot create an
-  // unbounded object graph despite contributing no text bytes.
   var bytes = 32;
   final matches = program.global ? program.regex!.allMatches(text) : program.regex!.allMatches(text).take(1);
   for (final match in matches) {
@@ -764,8 +746,6 @@ Map<String, Object?> _displayBatchReply(
                 input: text,
                 maximum: maxOutputBytes,
               );
-        // A captured group may introduce macro syntax from the message itself;
-        // yield cleanly before committing this rule so the host runs `expand`.
         if (checkMacroTriggers && references.isNotEmpty && hasDisplayMacroSyntax(replacement)) {
           warnings.length = warningBase;
           return {

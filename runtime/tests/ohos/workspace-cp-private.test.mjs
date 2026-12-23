@@ -181,7 +181,6 @@ check('public subviews and valueOf conversion/error remain on the original snaps
   const f = fixture(t), nfs = direct(f), bytes = new Uint8Array([99, 65, 66, 99]);
   await nfs.writeFile('/subview', bytes.subarray(1, 3)); assert.equal(fs.readFileSync(path.join(f.selected, 'subview'), 'utf8'), 'AB');
   let valueOfCalls = 0; const value = new Uint8Array([88]); value.valueOf = () => { valueOfCalls++; return Buffer.from('V'); };
-  // Record the real current Buffer.from contract before the public operation; do not override the builtin.
   const expected = Buffer.from(value); valueOfCalls = 0; await nfs.writeFile('/converted', value);
   assert.deepEqual(fs.readFileSync(path.join(f.selected, 'converted')), expected); facts.valueOfCalls = valueOfCalls;
   facts.converted = [...expected]; facts.subview = [65, 66];

@@ -1,4 +1,3 @@
-// Real bridge HTTP dispatch with modeled Cordis/Connection services; no DSH prefix.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {readFileSync} from 'node:fs';
@@ -88,8 +87,6 @@ for (const route of ['occupancy', 'plugin-config']) for (const timing of ['befor
       fiber: {state: 2, runtime: {Config: schema}, config: {count: 0}}};
     const request = await fixture(t, route === 'plugin-config' ? {entries: [entry]} : {});
     const path = `/pua/v1/${route}${route === 'plugin-config' ? '/sample' : ''}`;
-    // Peer for the production WebServer's wait while Connection is absent.
-    // Partial HTTP input, abort, bridge dispatch and subsequent retry are real.
     const gate = request.holdNextRoute(path); t.after(gate.resume);
     const socket = connect(request.port, '127.0.0.1'); t.after(() => socket.destroy());
     await once(socket, 'connect');
@@ -192,7 +189,6 @@ test('inventory marks an earlier page report stale until the current graph repor
   assert.equal(first.currentRev, 'g1');
   assert.equal(first.occupancy.stale, false);
 
-  // A plugin change replaces the graph before another page reports its slots.
   currentRev = 'g2';
   const stale = await snapshot();
   assert.equal(stale.bootRev, 'g1');
@@ -206,7 +202,6 @@ test('inventory marks an earlier page report stale until the current graph repor
   assert.equal(refreshed.currentRev, 'g2');
   assert.equal(refreshed.occupancy.stale, false);
 
-  // An already open g1 page may still post after the g2 page.
   await report('g1');
   const earlierPage = await snapshot();
   assert.equal(earlierPage.bootRev, 'g1');

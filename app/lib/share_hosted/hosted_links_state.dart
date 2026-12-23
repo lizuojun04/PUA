@@ -1,7 +1,3 @@
-// 「我的分享链接」, the hosted links made on this phone. Each holds its
-// decryption key and delete token, so the list lives in the Keystore-backed
-// secure storage, like the API keys (settings_state.dart).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -52,7 +48,6 @@ final hostedShareClientProvider = Provider<HostedShareClient>((ref) {
   return client;
 });
 
-/// A delete that didn't go through; the link is back in the list.
 class HostedDeleteFailure {
   const HostedDeleteFailure(this.link, this.error);
   final HostedLink link;
@@ -70,7 +65,6 @@ class HostedStorageException implements Exception {
 class HostedLinksState {
   const HostedLinksState({this.links = const [], this.loaded = false, this.failure, this.storageError});
 
-  /// Newest first, including links waiting out the undo window.
   final List<HostedLink> links;
   final bool loaded;
   final HostedDeleteFailure? failure;
@@ -79,7 +73,6 @@ class HostedLinksState {
   HostedLinksState copyWith({List<HostedLink>? links, bool? loaded, HostedDeleteFailure? failure}) =>
       HostedLinksState(links: links ?? this.links, loaded: loaded ?? this.loaded, failure: failure ?? this.failure);
 
-  /// What 「我的分享链接」 shows.
   List<HostedLink> get visible => [
     for (final l in links)
       if (!l.deleting) l,
@@ -87,10 +80,8 @@ class HostedLinksState {
 }
 
 class HostedLinksController extends Notifier<HostedLinksState> {
-  /// How long a deleted link can be brought back.
   static const undoWindow = Duration(seconds: 4);
 
-  /// Expired links stay listed (as 已过期) this long, then drop off.
   static const keepExpired = Duration(days: 30);
 
   final _timers = <String, Timer>{};
@@ -106,7 +97,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
 
   bool get isHarmonyOS => _harmony;
 
-  // Only local read/modify/save operations belong here. Never await HTTP here.
   Future<T> _local<T>(Future<T> Function() action) {
     final next = _tail.then((_) => action());
     _tail = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
@@ -132,7 +122,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
     return const HostedLinksState();
   }
 
-  /// Completes once the saved list is in.
   Future<void> get ready => _ready;
   bool isPersisted(String id) => _harmony ? !_unsaved.contains(id) : _plainPersisted.contains(id);
 
@@ -167,7 +156,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
     }
   }
 
-  /// Opening the page or the next operation retries an unsuccessful read.
   Future<bool> ensureLoaded() async {
     await _ready;
     if (!_harmony) return ref.mounted;
@@ -176,7 +164,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
     return _local(() async => ref.mounted && (state.loaded || await _load()));
   }
 
-  /// Also persists a session-only undo or a newly uploaded, unsaved link.
   Future<bool> retry() async {
     await _ready;
     if (!_harmony) return false;
@@ -207,8 +194,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
     return null;
   }
 
-  /// Encrypts and uploads [file] (a `.dshgo` file's bytes), keeps the link and
-  /// returns it. Throws [HostedShareException].
   Future<HostedLink> publish(Uint8List file, {required String title, HostedTtl ttl = HostedTtl.fallback}) async {
     if (_harmony && !await ensureLoaded()) throw const HostedStorageException();
     final link = await ref.read(hostedShareClientProvider).upload(file, ttl, title: title);
@@ -241,9 +226,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
     });
   }
 
-  /// On HarmonyOS [id] hides only once saved; elsewhere it hides for this session
-  /// even if saving fails. Both delete on the host after [undoWindow] without
-  /// [undo]. The result reports persistence, not whether the row hid.
   Future<bool> remove(String id) async {
     if (!_harmony) {
       await _ready;
@@ -280,7 +262,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
       _markPlain(id, false);
       return await _savePlain() ? HostedUndoResult.restored : HostedUndoResult.sessionOnly;
     }
-    // Cancel immediately, even if an earlier local write is still outstanding.
     _timers.remove(id)?.cancel();
     _cancelled.add(id);
     if (!await ensureLoaded()) return HostedUndoResult.unavailable;
@@ -311,7 +292,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
     await _local(() async {
       _deleting.remove(id);
       if (!ref.mounted || (_revisions[id] ?? 0) != revision) return;
-      // Merge into the current list: uploads and unrelated edits may have finished.
       if (failure == null) {
         _put([
           for (final l in state.links)
@@ -328,7 +308,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
     });
   }
 
-  // Off HarmonyOS a failed save stays session-only, with no recovery to offer.
   Future<void> _loadPlain() async {
     final List<HostedLink> saved;
     try {
@@ -353,7 +332,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
   }
 
   Future<bool> _savePlain() async {
-    // Never replace a collection this run could not read.
     if (!ref.mounted || !_canSave) return false;
     final links = state.links;
     try {
@@ -363,7 +341,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
         ..addAll(links.map((link) => link.id));
       return true;
     } catch (_) {
-      // The in-memory operation stands even when persistence fails.
       return false;
     }
   }
@@ -393,6 +370,4 @@ class HostedLinksController extends Notifier<HostedLinksState> {
 
 final hostedLinksProvider = NotifierProvider<HostedLinksController, HostedLinksState>(HostedLinksController.new);
 
-/// The time expired links are counted from; tests pin it, as the page's own
-/// clock is pinned, so a link's 已过期 row does not drop off with the date.
 final hostedLinksClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

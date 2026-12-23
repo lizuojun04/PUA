@@ -1,7 +1,5 @@
 import { findHost } from '../instance.js';
 
-// Each view owns a subscription. A new watch replaces it only after the Host
-// acknowledges the replacement snapshot. No user input is replayed on reconnect.
 export async function connect(alias = '', host = findHost()) {
   host = await host;
   if (!host) throw Error('PUA Host is offline');

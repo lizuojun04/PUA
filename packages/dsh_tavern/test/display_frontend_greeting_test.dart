@@ -5,10 +5,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-/// A front-end card as the community ships them: the greeting carries only
-/// tags, and the card's display regexes (AI output, Markdown only) turn them
-/// into whole pages — one in an ```html block, one in a block with no
-/// language — and a variable update into a <div>/<style> panel.
 Uint8List _frontendCard() => Uint8List.fromList(
   utf8.encode(
     jsonEncode({
@@ -92,8 +88,6 @@ void main() {
     }
 
     final first = await shown(0);
-    // Both tags replaced; the macro in the replacement filled in; a $1 with
-    // no group to take is dropped, as SillyTavern drops it.
     expect(first, startsWith('```html\n<!DOCTYPE html>'));
     expect(first, contains("var who='User';"));
     expect(first, contains("s=s.replace(/x/g,'<b></b>');"));
@@ -101,7 +95,6 @@ void main() {
     expect(first, isNot(contains('<StatusPlaceHolderImpl/>')));
     expect(first, isNot(contains('\r')));
 
-    // The other greeting: the variable update a <div>/<style> panel too.
     final second = await shown(1);
     expect(second, contains('<div><details><summary>变量</summary>[{"op":"replace"}]'));
     expect(second, contains('```\n<!DOCTYPE html>\n<html><body><div>状态</div>'));

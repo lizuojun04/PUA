@@ -1,7 +1,3 @@
-// The terminal workspace against a scripted Host: restore, create, input,
-// resize, exit, drops and reconnects, close, rename, shell memory and the
-// font size.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/terminal_state.dart';
@@ -57,7 +53,6 @@ void main() {
     expect(backend.created.single['id'], tab.id);
     expect((backend.created.single['cols'], backend.created.single['rows']), (80, 24));
     expect(backend.created.single['shellPath'], isNull);
-    // Hold first, then attach.
     expect(backend.calls.indexOf('retain:${tab.id}'), lessThan(backend.calls.indexOf('attach:${tab.id}')));
   });
 
@@ -89,7 +84,6 @@ void main() {
     await _settle();
     expect(attach.written, 'ls -la\r');
     expect(attach.resizes.single, {'type': 'resize', 'sequence': 2, 'cols': 52, 'rows': 30});
-    // Output lands in the screen without a state change.
     final before = read();
     attach.output('hello\r\n');
     await _settle();
@@ -107,7 +101,6 @@ void main() {
     expect(backend.created.last, containsPair('cols', 47));
     expect(backend.created.last, containsPair('rows', 31));
     expect(backend.created.last, containsPair('shellPath', '/usr/bin/fish'));
-    // The choice is remembered for the next one while it is installed.
     await workspace.newTerminal();
     await _settle();
     expect(backend.created.last['shellPath'], '/usr/bin/fish');
@@ -213,7 +206,7 @@ void main() {
   test('a terminal the Host no longer has turns missing', () async {
     final workspace = await open(FakeTerminalBackend(terminals: [infoJson('a')]));
     backend.attachOf('a').lose();
-    backend.host.remove('a'); // the engine restarted
+    backend.host.remove('a');
     await _settle();
     workspace.reconnect('a');
     await _settle();

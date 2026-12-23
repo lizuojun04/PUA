@@ -53,8 +53,6 @@ def main():
     args.output.mkdir()
     target = args.output / 'files'
     target.mkdir()
-    # The measurement's one-file upgrade changes only this path by rename.
-    # Pin its old inode first; every copied inode is verified independently.
     ordered = sorted(expected, key=lambda name: (name != 'runtime/ohos/preload.mjs', name))
     for name in ordered:
         source = args.tree / name

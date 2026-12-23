@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 import org.junit.Assert.*
 import org.junit.Test
 
-/** #75's explicit V8 heap failure, not a generic Android low-memory kill. */
 class Issue75HeapOomTest {
     private val oom = "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory"
     private fun failure(ready: Long? = null, now: Long = 180_000L, code: Int = 134,
@@ -16,7 +15,7 @@ class Issue75HeapOomTest {
         assertEquals(oom, f.summary)
         assertTrue(f.kind.counts)
         assertNull(f.upSeconds)
-        assertTrue(f.suspects.isEmpty()) // The marker proves no particular plugin's identity.
+        assertTrue(f.suspects.isEmpty())
     }
 
     @Test fun onlyTheTwoKnownV8HeapFatalFormsAreAccepted() {

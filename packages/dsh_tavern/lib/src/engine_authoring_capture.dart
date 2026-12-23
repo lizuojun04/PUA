@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// Owned preview inputs. A fresh file snapshot and its existing ledger row
-/// remain separate facts: capture never observes a new authority version.
 final class _AuthoringCapturedResource {
   const _AuthoringCapturedResource({
     required this.target,
@@ -27,7 +25,6 @@ final class _AuthoringCapturedResource {
   final AuthoringResourceSnapshot snapshot;
   final List<String> mediaRefs;
 
-  /// Root-relative within the captured card, or the seed's stored blob names.
   final Map<String, Uint8List> media;
   final AuthoringResourceVersion? ledger;
   final StoredCharacter? character;
@@ -39,8 +36,6 @@ final class _AuthoringCapturedResource {
 }
 
 extension _AuthoringResourceCapture on TavernEngine {
-  /// The caller owns dependency de-duplication. Assembly may still use the
-  /// same captured book more than once with different WorldInfoSource values.
   Future<_AuthoringCapturedResource> _captureAuthoringResource(
     TavernAuthoringTarget target, {
     StoredAuthoringDraft? seedDraft,
@@ -108,8 +103,6 @@ extension _AuthoringResourceCapture on TavernEngine {
           );
         });
       case TavernAuthoringTargetKind.regexLibrary:
-        // The getter copies the list, not its stable record objects. Capture
-        // before waiting so a managed edit while this read is queued conflicts.
         final records = _regexLibrary.scripts;
         final captured = await _regexLibrary.readAuthoringSnapshot();
         return _AuthoringCapturedResource(
@@ -130,8 +123,6 @@ extension _AuthoringResourceCapture on TavernEngine {
                 : document['envelope'] == null
                 ? 'st-json'
                 : 'dsh-preset-enhance',
-            // Presets have current database columns rather than one raw file.
-            // Include the whole row, never just its archived sourceText.
             snapshot: AuthoringResourceSnapshot(
               present: document != null,
               rawText: document == null ? null : jsonEncode(document),
@@ -141,9 +132,6 @@ extension _AuthoringResourceCapture on TavernEngine {
     }
   }
 
-  /// Called after the reader has closed dependency admission. Queued file
-  /// comparisons precede one synchronous ledger/database/caller check. This
-  /// does not claim an atomic snapshot of externally edited filesystem paths.
   Future<void> _recheckCapturedAuthoringResources(
     Iterable<_AuthoringCapturedResource> values, {
     void Function()? check,
@@ -179,8 +167,6 @@ extension _AuthoringResourceCapture on TavernEngine {
           break;
       }
     }
-    // No await in this final block: a managed mutation cannot fall between
-    // its resource token check and the caller's draft/chat/host seal.
     for (final resource in captured) {
       final target = resource.target;
       final ledger = resource.ledger;

@@ -1,5 +1,3 @@
-// ADD6 routing policy on b27b1dd. Existing factory leaves are composed into
-// nested objects; no new schema type/role or server protocol is introduced.
 import 'package:dsh_app/plugins/seams/seams.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/engine_settings_state.dart';

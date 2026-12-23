@@ -1,5 +1,3 @@
-// The normal real DSH five-tool/two-approval round, with its bash step executing
-// the actual Node backend. The model peer remains deterministic test input.
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { startFakeModel as standardModel } from '../../ohos/sim/fake-model.mjs';

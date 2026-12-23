@@ -73,7 +73,6 @@ test('an aborted waiter does not clear a still pending successful owner open', a
   const f = await fixture(t), entered = Promise.withResolvers(), release = Promise.withResolvers();
   const open = f.query._open;
   let opens = 0;
-  // Complete the real SQLite open, then hold its completion; no fake database or I/O error.
   t.mock.method(f.query, '_open', async function (...args) {
     opens++;
     await open.apply(this, args);

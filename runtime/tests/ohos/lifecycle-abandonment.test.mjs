@@ -122,8 +122,6 @@ test('cancel beginning after one durable acknowledgement prevents acknowledging 
       assert.equal(f.journal.records.filter(row => row.body.basis === basis).length, 1);
       await assert.rejects(f.coordinator.gate(proof.id), { code: 'ERR_OHOS_LIFECYCLE_CANCELLED' });
     } finally { releaseCancel.resolve(); await cancel; }
-    // Only the normally matching untracked row remains. Its established ack
-    // contract must not acquire the new Session-read prerequisite.
     f.coordinator.readEvents = async () => { throw new Error('Normal acknowledgement must not read Session evidence'); };
     await f.coordinator.acknowledgeUnknown(proof.id);
     await f.coordinator.gate(proof.id);

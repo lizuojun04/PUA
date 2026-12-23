@@ -1,4 +1,3 @@
-// Explicit annotation/type boundary; no widgets or Flutter runtime.
 export 'dart:typed_data';
 class _TestingMarker {
   const _TestingMarker();

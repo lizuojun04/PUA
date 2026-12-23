@@ -46,8 +46,6 @@ function required(args: Map<string, Object>, key: string): string {
 
 function unsupported(message: string): never { throw new PhoneEffectDenied('unsupported', message); }
 
-// Validate the calendar fields before Date parsing; Date.parse alone normalizes
-// invalid days such as February 30. Local date-times use the phone's time zone.
 function timestamp(value: string): number {
   const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})?$/.exec(value);
   if (!match) throw new PhoneEffectDenied('invalid_arguments', '日程时间格式无效。');
@@ -68,7 +66,6 @@ function timestamp(value: string): number {
   return result;
 }
 
-// Bare dates are phone-local civil dates, never Date.parse's UTC date-only form.
 function calendarTimestamp(value: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return timestamp(value);
   const result = timestamp(value + 'T00:00');
@@ -92,9 +89,6 @@ function nextLocalDay(value: number): number {
   return date.getTime();
 }
 
-// The caller validates the Android-compatible schema, owns the Ability lifetime,
-// and supplies a synchronous native permit check. This class never owns a queue,
-// retries an effect, reads the clipboard, or interprets UI launch as completion.
 export class PhoneEffects {
   private context: common.UIAbilityContext;
   private static notificationSequence: number = 0;
@@ -137,7 +131,6 @@ export class PhoneEffects {
           content: { notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
             normal: { title, text: body } }
         };
-        // publish creates a missing slot itself; no pre-permit addSlot mutation.
         dispatch();
         await notificationManager.publish(request);
         return outcome('succeeded', true, 'notification_published', '通知已发布，未确认用户已看到。', 'notification_published');
@@ -188,9 +181,6 @@ export class PhoneEffects {
         if (allDay && exclusiveEnd === beginTime) {
           throw new PhoneEffectDenied('invalid_arguments', '全天日程结束必须晚于开始。');
         }
-        // Calendar Kit expands an all-day endTime to 24:00 of its own date.
-        // The wire end is exclusive: midnight therefore belongs to the previous day.
-        // editEvent uses the phone time zone and does not accept Event.timeZone.
         const startTime = allDay ? localDayStart(beginTime) : beginTime;
         const endTime = allDay ? exclusiveEnd - 1 : exclusiveEnd;
         const event: calendarManager.Event = { type: calendarManager.EventType.NORMAL, title, startTime, endTime,

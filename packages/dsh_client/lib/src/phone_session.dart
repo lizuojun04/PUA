@@ -1,5 +1,3 @@
-/// Data orchestration for the OHOS callback. The application owns the UI and
-/// explicitly opens/closes this session when the local phone setting changes.
 library;
 
 import 'dart:async';
@@ -58,9 +56,6 @@ final class DshPhoneUpdate {
   final int? nowMs;
 }
 
-/// One local owner, one sequential consumer. There is no automatic effect retry.
-/// An uncertain HTTP acknowledgement is a failed session; reopening can receive
-/// only unclaimed work, never re-execute the old request.
 final class DshPhoneSession {
   DshPhoneSession._(this._native, this._client);
 
@@ -175,7 +170,6 @@ final class DshPhoneSession {
       final check = await _native.check(claim).timeout(const Duration(seconds: 5));
       if (_closed || _answering || !identical(_active, claim) || _handoff?.isCompleted != false) return;
       if (!check.pending) {
-        // Expiry, cancellation, or another terminal native state; no invented success.
         _emit(const DshPhoneUpdate(DshPhonePhase.finished, code: 'no_longer_pending'));
         _releaseHandoff();
       } else {
@@ -201,7 +195,6 @@ final class DshPhoneSession {
     }
   }
 
-  /// Only this explicit current button can produce user_confirmed evidence.
   Future<DshPhoneReceipt> continueHandoff(String requestId) async {
     final claim = _current(requestId, handoff: true);
     _answering = true;
@@ -216,8 +209,6 @@ final class DshPhoneSession {
       _releaseHandoff();
       return receipt;
     } catch (error) {
-      // A platform reply can disappear after consume. Keep the button locked
-      // until the native authority proves it is still unconsumed and pending.
       DshPhoneCheck? retryable;
       if (!consumed && !_closed) {
         try {
@@ -229,7 +220,6 @@ final class DshPhoneSession {
             retryable = check;
           }
         } catch (_) {
-          /* No proof that retrying confirmation remains valid. */
         }
       }
       if (retryable == null && !_closed) {
@@ -253,8 +243,6 @@ final class DshPhoneSession {
     }
   }
 
-  /// Revoke locally first, then settle the Node waiter. A lost network reply
-  /// cannot authorize a late native effect or erase a consumed action.
   Future<void> stop(String requestId) async {
     final claim = _current(requestId);
     _answering = true;
@@ -292,8 +280,6 @@ final class DshPhoneSession {
       problem = 'owner_retire_unconfirmed';
     }
     _active = null;
-    // Closing owns only the callback; a consumed SDK operation may still be
-    // settling in native code and keeps its execution slot until it exits.
     _emit(DshPhoneUpdate(DshPhonePhase.closed, code: problem ?? _state.code));
     unawaited(_updates.close());
   }

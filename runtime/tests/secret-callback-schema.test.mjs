@@ -1,5 +1,3 @@
-// Actual rc4 Schemastery and production bridge, modeled services, no Host/network.
-// DSH_PREFIX=/fixed/prefix node runtime/tests/secret-callback-schema.test.mjs
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {resolve,join} from 'node:path';

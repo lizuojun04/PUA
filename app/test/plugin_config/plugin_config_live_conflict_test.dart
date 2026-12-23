@@ -1,8 +1,3 @@
-// CR-33caa7c B1: a live field refused with 409 conflict (the entry changed
-// since it was read). Over the real BridgePluginConfigApi, DshClient and the
-// HTTP fake bridge. Started from the review's counterexample, where both edits
-// went out against r1 four times and never landed.
-
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'package:dsh_app/state/plugin_config/plugin_config_state.dart';
 import 'package:dsh_app/state/plugins_state.dart' show installedPluginsProvider;
@@ -33,8 +28,6 @@ void main() {
     final sub = c.listen(pluginConfigProvider, (_, _) {});
     addTearDown(sub.close);
     await c.read(pluginConfigProvider.future);
-    // The plugin list is in and confirmed (the fake's voice-input bundle):
-    // the entry is a plugin's, so its form is read (PLUGIN-CONFIG-ALLOW).
     await c.read(installedPluginsProvider.future);
     for (var i = 0; i < 500 && !(c.read(pluginConfigProvider).value?.isPlugin(_ns) ?? false); i++) {
       await pumpEventQueue();
@@ -78,17 +71,14 @@ void main() {
   });
 
   test('the next edit is not stuck on the old revision', () async {
-    // After a conflict that was not retried …
     host.entries[_ns]!
       ..user = {'language': 'ja'}
       ..revision += 1;
     expect(await controller.set(_language, 'zh'), isFalse);
-    // … the person picks again, against what the Host has now.
     expect(await controller.set(_language, 'en'), isTrue);
     expect(revisions(), ['r1', 'r2']);
     expect(host.entries[_ns]!.user, {'language': 'en'});
 
-    // And after one that was: the review's sequence, two edits in a row.
     host.entries[_ns]!
       ..user = {'language': 'en', 'threads': 4}
       ..revision += 1;
@@ -100,7 +90,7 @@ void main() {
   });
 
   test('a re-read while a live write is in flight takes the Host’s form; the edit stays on top', () async {
-    host.next = BridgeOutcome.lostAfterWrite; // written at once, answered late
+    host.next = BridgeOutcome.lostAfterWrite;
     final writing = controller.set(_language, 'zh');
     for (var i = 0; i < 200 && host.writes().isEmpty; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -113,17 +103,11 @@ void main() {
     expect(shown(_language), 'zh');
   });
 
-  // CR-e0b8ece B1: an edit already queued when the one before it met a
-  // same-field conflict. Started from the review's counterexample, where the
-  // second edit went out on the revision the first one's re-read confirmed and
-  // overwrote 'ja' with 'en'.
   group('an edit waiting behind another goes out only on what the person saw', () {
     test('the same field changed elsewhere: the edit queued behind the refused one is not sent either', () async {
       host.entries[_ns]!
         ..user = {'language': 'ja'}
         ..revision += 1;
-      // Both edits are made before either answer: the second one on top of
-      // the first's 'zh', neither having seen 'ja'.
       final first = controller.set(_language, 'zh');
       expect(shown(_language), 'zh');
       final second = controller.set(_language, 'en');
@@ -137,7 +121,6 @@ void main() {
       expect(state().saving, isEmpty);
       expect(state().pending, isEmpty);
 
-      // The person picks again, now on 'ja': that one goes out.
       expect(await controller.set(_language, 'en'), isTrue);
       expect(revisions(), ['r1', 'r2']);
       expect(host.entries[_ns]!.user, {'language': 'en'});
@@ -157,7 +140,6 @@ void main() {
     });
 
     test('a queued edit of another live field still goes out after the refusal', () async {
-      // Threads made live for this case: two live fields in one entry.
       final entry = sensevoiceEntry();
       (((entry.schema['refs']! as Map)['3']! as Map)['meta']! as Map)['volatile'] = true;
       host.entries[_ns] = entry;

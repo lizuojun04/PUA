@@ -12,7 +12,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWait
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Runs the production loop and the real native matcher/receipt codec; no Android Bundle shell. */
 class BackgroundCollectTest {
     private val app = PhoneAppIdentity("example.app", 12345)
     private val oldBounds = ElementBounds(0, 0, 400, 300)
@@ -174,7 +173,7 @@ class BackgroundCollectTest {
             assertEquals(items, result.items)
             assertEquals(1, result.pages)
             assertEquals("pageLimit", result.stopReason)
-            assertEquals(1, h.requests.size) // Previously latest single-page collection used zero reads.
+            assertEquals(1, h.requests.size)
             assertSame(h.snapshots.single(), result.screen)
             assertTrue(h.scrolls.isEmpty())
         }

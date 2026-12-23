@@ -12,7 +12,6 @@ import org.junit.Test
 class SerialWorkerQueueTest {
     @Test fun shutdownCompletesEveryRemovedFutureWithoutRunningItsBody() {
         val worker = SerialWorker("queue-close-test")
-        // Observe the real owned executor; do not replace it or change the worker's clock.
         val executor = SerialWorker::class.java.getDeclaredField("executor").apply {
             isAccessible = true
         }.get(worker) as ExecutorService
@@ -25,7 +24,6 @@ class SerialWorkerQueueTest {
                 release.await()
             }
             assertTrue(entered.await(5, TimeUnit.SECONDS))
-            // submit has returned for both Futures while the sole worker is still held.
             val queued = List(2) { executor.submit(Callable { ran.incrementAndGet() }) }
             assertTrue(queued.all { !it.isDone })
 

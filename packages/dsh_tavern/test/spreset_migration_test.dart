@@ -35,8 +35,6 @@ void main() {
       }
       expect(after, before[table], reason: '$table must survive byte-for-byte fields');
     }
-    // The expanded CHECK is exercised on the migrated table, not only a fresh
-    // database. The unique turn/index identity and audit columns remain real.
     final fifth = {...before['tool_requests']!.single, 'id': 'fixture-request-5', 'request_index': 5};
     final keys = fifth.keys.toList();
     db.execute(

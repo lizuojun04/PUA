@@ -52,8 +52,6 @@ export function apply(ctx){ctx.dshGo.micro('caption',{data(scope,emit){
  const send=m=>ws.send(JSON.stringify(m));
  await once(ws,'open');send({t:'hello',v:[1],features:['micro']});await next(m=>m.t==='welcome');
  send({t:'micro.sub',sub:'old',pkg:PKG,id:'caption'});const first=await next(m=>m.t==='micro.data'&&m.sub==='old');
- // Advance the real production debounce under Node's fake clock; keep
- // actual Loader, files and sockets. No elapsed-time wait or private state.
  t.mock.timers.tick(300);
  await firstChanged;
  const before=core.plugin(PKG),registration=core.registration(PKG,'micro','caption');

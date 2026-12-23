@@ -1,17 +1,3 @@
-// Generation mode on the composer (docs/design/media-generation.md §4.2): the
-// mode capsule on the composer's top-left edge — where the permission pill
-// sits, and beside it (as a 34 round ⚠) when both show — and the 首帧 / 尾帧
-// labels on a video's reference pictures.
-//
-// ```
-//  ╭──────────────────────────╮
-//  │ ◧  视频 · 5 秒 · 720p  × │   34 high, 12 in on both sides
-//  ╰──────────────────────────╯
-//  ╭────────────────────────────────────╮
-//  │ (＋)  描述画面和镜头…          (↑) │
-//  ╰────────────────────────────────────╯
-// ```
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -20,21 +6,15 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'media_format.dart';
 
-/// The capsule's measured geometry; `test/media/generate_mode_test.dart`.
 abstract final class GenerateCapsuleMetrics {
-  /// As high as the plugin capsules beside it.
   static const height = 34.0;
 
-  /// Capsule edge → the type icon, and → the ×'s circle.
   static const inset = 12.0;
   static const icon = 16.0;
 
-  /// Permission ⚠ → capsule.
   static const gap = 8.0;
 }
 
-/// 「图像 · 3:4 · 2 张」: what the capsule says (no model: it lives in the
-/// sheet).
 String generateSummary(GenerateParams params) => mediaParamsLine(
   video: params.isVideo,
   aspect: params.aspect,
@@ -43,7 +23,6 @@ String generateSummary(GenerateParams params) => mediaParamsLine(
   resolution: params.resolution,
 );
 
-/// The mode capsule: a tap opens the parameter sheet, × leaves the mode.
 class GenerateCapsule extends StatelessWidget {
   const GenerateCapsule({super.key, required this.params, required this.onTap, required this.onExit});
 
@@ -138,8 +117,6 @@ class GenerateCapsule extends StatelessWidget {
   }
 }
 
-/// 「首帧」 / 「尾帧」 on a reference picture: a small label, radius 8, 6 in
-/// from the bottom-left corner. [dimmed]: the model takes no such frame.
 class FrameLabel extends StatelessWidget {
   const FrameLabel({super.key, required this.text, this.dimmed = false});
 
@@ -164,7 +141,6 @@ class FrameLabel extends StatelessWidget {
   }
 }
 
-/// The labels a video's tray shows, by position: 首帧, 尾帧, then none.
 List<FrameLabel?> frameLabels(GenerateParams? params, MediaModel? model, int count) {
   if (params == null || !params.isVideo) return List.filled(count, null);
   return [

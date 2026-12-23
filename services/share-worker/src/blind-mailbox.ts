@@ -1,4 +1,3 @@
-// One public card and one bounded queue of opaque ciphertext per fishId.
 import { failureCategory, json, jsonText, readCapped } from './api';
 import type { Env } from './env';
 import { FISH_CARD_LIMIT, canonicalJson, decodeFishBase64, fishIdFromKey, verifyFishCard } from './fish-canonical';
@@ -78,7 +77,6 @@ export async function fishMailbox(request: Request, env: Env): Promise<Response>
       return await ns.get(ns.idFromName(fishId)).fetch(url, { method, headers: { 'X-Fish-Source': client }, body: bytes });
     }
 
-    // Even a queue of 65,536 one-byte frames fits in a single ack of UUIDs.
     const limit = action === 'mail/ack' ? 4 * 1024 * 1024 : method === 'PUT' ? 16 * 1024 : 0;
     const signed = await signedBody(request, fishId, limit);
     if (signed instanceof Response) return signed;
@@ -103,7 +101,6 @@ export async function fishMailbox(request: Request, env: Env): Promise<Response>
     stage = 'mailbox';
     return await ns.get(ns.idFromName(fishId)).fetch(url, { method, headers, body });
   } catch (cause) {
-    // Keep only bounded runtime flags; exception text can contain request data.
     console.error('fish mailbox failed', { method, action, stage, category: failureCategory(cause) });
     return error(503, 'internal');
   }
@@ -122,8 +119,6 @@ export class BlindMailbox {
     const sql = this.state.storage.sql;
     sql.exec('CREATE TABLE IF NOT EXISTS frames (id TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL, bytes INTEGER NOT NULL)');
     sql.exec('CREATE INDEX IF NOT EXISTS frame_time ON frames(at)');
-    // Keep the four-column frame table readable and writable by prior versions.
-    // Legacy rows have no source mapping and still count toward total capacity.
     sql.exec('CREATE TABLE IF NOT EXISTS frame_sources (id TEXT PRIMARY KEY REFERENCES frames(id) ON DELETE CASCADE, source TEXT NOT NULL) WITHOUT ROWID');
     sql.exec('CREATE INDEX IF NOT EXISTS frame_sources_source ON frame_sources(source)');
     sql.exec('CREATE TABLE IF NOT EXISTS seen (sig TEXT PRIMARY KEY, until INTEGER NOT NULL) WITHOUT ROWID');
@@ -131,8 +126,6 @@ export class BlindMailbox {
     this.initialized = true;
   }
 
-  // Rebuild from SQLite on each cold start, including after a rollback to a
-  // version that knows only the frame rows. Warm admissions need no tally I/O.
   private usedBytes(): number {
     return this.frameBytes ??= this.state.storage.sql
       .exec<{ used: number }>('SELECT COALESCE(SUM(bytes),0) AS used FROM frames').one().used;
@@ -141,7 +134,6 @@ export class BlindMailbox {
   private transaction<T>(apply: () => T): T {
     try { return this.state.storage.transactionSync(apply); }
     catch (error) {
-      // A failed SQL commit must also discard any tentative in-memory total.
       this.frameBytes = undefined;
       throw error;
     }
@@ -160,7 +152,6 @@ export class BlindMailbox {
   }
 
   private expire(now: number): void {
-    // A known future minimum leaves no expired rows in either table.
     if (this.scheduledAlarm !== undefined && this.scheduledAlarm > now) return;
     const sql = this.state.storage.sql;
     this.removeFrames('at <= ?', now - WEEK);
@@ -169,7 +160,6 @@ export class BlindMailbox {
 
   private async schedule(now?: number, minLifetime = WINDOW + 1): Promise<void> {
     const previous = this.scheduledAlarm;
-    // A future minimum survives when this request cannot add an earlier deadline.
     if (now !== undefined && previous !== undefined && now < previous && previous <= now + minLifetime) return;
     this.scheduledAlarm = undefined;
     const { next } = this.state.storage.sql.exec<{ next: number | null }>(
@@ -181,7 +171,6 @@ export class BlindMailbox {
       }
       this.scheduledAlarm = next;
     } else if (this.state.storage.kv.get('card') === undefined) {
-      // Dropping individual rows leaves billable SQLite metadata behind.
       this.initialized = false;
       this.frameBytes = undefined;
       this.scheduledAlarm = undefined;
@@ -190,15 +179,12 @@ export class BlindMailbox {
   }
 
   async alarm(): Promise<void> {
-    // Delivery consumes the persisted alarm, even if the clock moved backward.
     this.scheduledAlarm = undefined;
     this.schema();
     this.transaction(() => this.expire(this.now()));
     await this.schedule();
   }
 
-  // Only fishMailbox can send requests to the binding. Its internal headers
-  // carry verified signature/time or the ingress-derived source digest.
   async fetch(request: Request): Promise<Response> {
     const action = new URL(request.url).pathname;
     const method = request.method;
@@ -237,7 +223,6 @@ export class BlindMailbox {
       if (Math.abs(now - time) > WINDOW) return error(401, 'stale_request');
       const sig = request.headers.get('X-Fish-Sig')!;
       if (sql.exec('SELECT 1 FROM seen WHERE sig = ?', sig).toArray().length) return error(401, 'bad_signature');
-      // Future-dated signatures remain replayable through their own inclusive time window.
       const until = Math.max(now, time) + WINDOW + 1;
       sql.exec('INSERT INTO seen VALUES (?, ?)', sig, until);
       minLifetime = until - now;
@@ -246,7 +231,6 @@ export class BlindMailbox {
         else storage.kv.delete('card');
       } else if (action === '/mail/ack') {
         const ids = JSON.parse(data) as string[];
-        // Keep each SQLite bound value well below its 2 MiB limit.
         for (let offset = 0; offset < ids.length; offset += 500) {
           removedMinimum = this.removeFrames('id IN (SELECT value FROM json_each(?))', JSON.stringify(ids.slice(offset, offset + 500))) || removedMinimum;
         }

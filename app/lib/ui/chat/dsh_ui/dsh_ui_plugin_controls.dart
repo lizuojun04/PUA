@@ -1,4 +1,3 @@
-// Native, bounded view-v2 inputs and content. Geometry is owned by the app.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -29,23 +28,14 @@ class PluginControlsScope extends InheritedNotifier<PluginDraftController> {
       context.dependOnInheritedWidgetOfExactType<PluginControlsScope>()?.notifier;
 }
 
-/// How much a plugin control button asks for attention.
 enum DshUiButtonTone {
-  /// A quiet outlined button on the node's surface.
   neutral,
 
-  /// The one main action of a form: a tonal accent fill with an accent
-  /// outline. Deliberately never a solid accent fill with inverse text,
-  /// which is the app's own approval / permission button.
   primary,
 
-  /// No visible edge, for a button that sits inside another field.
   quiet,
 }
 
-/// Every action uses equal padding on all four sides and at least 48 dp.
-/// Its label may wrap; no fixed height competes with system text scaling.
-/// Focus, hover and press thicken the outline instead of tinting the fill.
 class DshUiControlButton extends StatelessWidget {
   const DshUiControlButton({
     super.key,
@@ -73,25 +63,18 @@ class DshUiControlButton extends StatelessWidget {
   final String? semanticLabel;
   final IconData? trailingIcon;
 
-  /// Drawn before the label text.
   final IconData? leadingIcon;
   final Widget? leadingWidget;
 
-  /// Drawn instead of the label text (the label stays the semantics).
   final IconData? icon;
   final Widget? iconWidget;
 
-  /// Mirror [icon] horizontally (a glyph that must point the other way in
-  /// right-to-left text but does not mirror by itself).
   final bool mirrorIcon;
   final DshUiButtonTone tone;
 
-  /// An opaque fill for a button placed on another control's surface.
   final Color? fill;
   final EdgeInsets padding;
 
-  /// A secondary label size for a button inside a strip (code header); the
-  /// target stays 48 dp.
   final bool small;
 
   @override
@@ -176,8 +159,6 @@ class DshUiControlButton extends StatelessWidget {
   }
 }
 
-/// Equal columns and equal heights per row, including wrapped 2x labels.
-/// Every row uses the same element structure, whatever the column count.
 class DshUiControlChoices extends StatelessWidget {
   const DshUiControlChoices({
     super.key,
@@ -193,7 +174,6 @@ class DshUiControlChoices extends StatelessWidget {
   final double gap;
   final double? runGap;
 
-  /// The column count that keeps each cell at least [minimum] wide.
   static int fit({
     required int count,
     required int columns,
@@ -225,8 +205,6 @@ class DshUiControlChoices extends StatelessWidget {
         children: [
           for (var start = 0; start < buttons.length; start += count) ...[
             if (start != 0) SizedBox(height: runGap ?? gap),
-            // A partial final row spans the full width, keeping both outer
-            // margins equal.
             DshUiEqualRow(
               gap: gap,
               flex: List.filled(math.min(count, buttons.length - start), 1),
@@ -397,7 +375,6 @@ class _DshUiInputViewState extends State<DshUiInputView> {
               builder: (context, box) {
                 final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 2.0);
                 if (box.maxWidth >= 120 + 64 * scale) {
-                  // One input-shaped field: − value +, the buttons inside it.
                   return _FieldFrame(
                     key: ValueKey('stepper-field:${node.path}'),
                     child: Row(
@@ -443,7 +420,6 @@ class _DshUiInputViewState extends State<DshUiInputView> {
             min: node.min,
             max: node.max,
             divisions: divisions,
-            // The range track already insets by the (thumb-sized) overlay.
             padding: EdgeInsets.symmetric(vertical: _sliderPadding.vertical / 2),
             labels: RangeLabels(formatDshUiNumber(a), formatDshUiNumber(b)),
             semanticFormatterCallback: (v) => '${node.label}: ${dshUiInputShown(node, formatDshUiNumber(v))}',
@@ -747,8 +723,6 @@ TextEditingValue _limitText(TextEditingValue value, int max) {
   );
 }
 
-// Keep the exact representable value: display rounding must never rewrite
-// a valid bound. A direction with no representable progress is disabled above.
 double _step(double value, double change, DshUiInput node) => (value + change).clamp(node.min, node.max);
 
 class _ControlPadding extends StatelessWidget {
@@ -765,12 +739,8 @@ class _ControlPadding extends StatelessWidget {
   );
 }
 
-/// The thumb sits flush with the field edges at both ends; the slider stays
-/// a 48 dp target.
 const _sliderPadding = EdgeInsets.symmetric(horizontal: 10, vertical: 14);
 
-/// No drop shadow under the thumb (it read as a dark ring), and no tick dots
-/// once there are more steps than the eye can count.
 SliderThemeData _sliderTheme(BuildContext context, DshUiPluginTones tones, int divisions) {
   final base = SliderTheme.of(context);
   return base.copyWith(
@@ -789,10 +759,8 @@ SliderThemeData _sliderTheme(BuildContext context, DshUiPluginTones tones, int d
   );
 }
 
-/// Where a text field's typed text starts (12 dp padding + 4 dp input gap).
 const _fieldInset = 16.0;
 
-/// The input outline shared by text fields, pickers and the stepper.
 class _FieldFrame extends StatelessWidget {
   const _FieldFrame({super.key, required this.child});
   final Widget child;
@@ -813,9 +781,6 @@ class _FieldFrame extends StatelessWidget {
   }
 }
 
-/// A select, date or time value drawn as an input: the value at the start in
-/// the text-field style, a trailing icon, the same outline, height and focus
-/// treatment as a text field. Semantically it is a labelled button.
 class DshUiPickerField extends StatefulWidget {
   const DshUiPickerField({
     super.key,
@@ -873,8 +838,6 @@ class _DshUiPickerFieldState extends State<DshUiPickerField> {
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
               key: const ValueKey('plugin-field-padding'),
-              // A text field's value sits at its 12 dp content padding plus
-              // Flutter's 4 dp outline gap; the picker value and icon match.
               padding: const EdgeInsets.symmetric(horizontal: _fieldInset, vertical: 12),
               child: ExcludeSemantics(
                 child: Row(
@@ -898,10 +861,6 @@ class _DshUiPickerFieldState extends State<DshUiPickerField> {
   }
 }
 
-/// A toggle row: the label starts at the same edge as every other field
-/// label, the switch track ends at the same edge as every input. The whole
-/// row is one labelled toggle; focus thickens and darkens the track outline
-/// instead of washing the row, so the verified switch colours never change.
 class _PluginToggle extends StatefulWidget {
   const _PluginToggle({super.key, required this.label, required this.value, required this.focusNode, this.onChanged});
   final String label;
@@ -976,7 +935,6 @@ class _PluginToggleState extends State<_PluginToggle> {
       ),
     );
     final label = Text(widget.label, style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface));
-    // The row and its switch alike: the toggle felt either way.
     final change = feelToggle(widget.onChanged);
     final toggle = Switch.adaptive(
       key: const ValueKey('plugin-toggle-switch'),
@@ -1041,14 +999,12 @@ class _ControlError extends StatelessWidget {
   );
 }
 
-/// A field's name above its control: one size and weight for every input.
 class _FieldLabel extends StatelessWidget {
   const _FieldLabel(this.text);
   final String text;
   @override
   Widget build(BuildContext context) => Text(
     text,
-    // In a live chat card every field is titled alike, quietly.
     style: DshUiLiveMarker.of(context)
         ? Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)
         : Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
@@ -1072,7 +1028,6 @@ class _DshUiControlContainerViewState extends State<DshUiControlContainerView> {
     if (widget.node.expanded) _open.add(0);
   }
 
-  /// Fields of a form breathe a little more than content in a section.
   Widget content(Iterable<DshUiNode> nodes, {double gap = 12}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
@@ -1142,7 +1097,6 @@ class _DshUiControlContainerViewState extends State<DshUiControlContainerView> {
                   color: tones.surface,
                   shape: Squircle.border(AppShape.md, side: BorderSide(color: tones.hairline)),
                 ),
-                // Cells share the row height; their content starts at the top.
                 child: DshUiCellFill(
                   child: _ControlPadding(
                     path: child.path,
@@ -1158,8 +1112,6 @@ class _DshUiControlContainerViewState extends State<DshUiControlContainerView> {
         final sections = node.kind == 'collapsible'
             ? [(node.label ?? context.l10n.commonDetails, node.children)]
             : [for (final section in node.sections) (section.label, section.children)];
-        // One outlined group: a header row per section (title, caret), the
-        // open section's content directly under its header.
         return DecoratedBox(
           key: ValueKey('plugin-fold:${node.path}'),
           position: DecorationPosition.foreground,
@@ -1188,7 +1140,6 @@ class _DshUiControlContainerViewState extends State<DshUiControlContainerView> {
                       open: _open.contains(i),
                       child: Padding(
                         key: ValueKey('plugin-fold-body:${node.path}:$i'),
-                        // The header's own 12 dp bottom space is above.
                         padding: EdgeInsets.fromLTRB(inset, 0, inset, inset),
                         child: content(children),
                       ),
@@ -1247,7 +1198,6 @@ class _DshUiControlContainerViewState extends State<DshUiControlContainerView> {
         final theme = Theme.of(context);
         final title = theme.textTheme.titleMedium!;
         final line = MediaQuery.textScalerOf(context).scale(title.fontSize!) * title.height!;
-        // A numbered dot on the first line of each step's title.
         final dot = math.max(24.0, line);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1312,9 +1262,6 @@ class _DshUiControlContainerViewState extends State<DshUiControlContainerView> {
   }
 }
 
-/// A fold's header row: the section title at the content edge, a caret at
-/// the far edge that turns when the section opens. One labelled button with
-/// its expanded state; focus, hover and press draw an inset outline.
 class _FoldHeader extends StatelessWidget {
   const _FoldHeader({super.key, required this.label, required this.open, required this.inset, required this.onTap});
   final String label;
@@ -1368,9 +1315,6 @@ class _FoldHeader extends StatelessWidget {
   }
 }
 
-/// A light pager under a carousel: quiet ‹ › targets around page dots (or
-/// "2 / 7" when the dots do not fit). The arrows carry the screen-reader
-/// labels; the title above announces the page.
 class _CarouselPager extends StatelessWidget {
   const _CarouselPager({
     required this.path,
@@ -1473,8 +1417,6 @@ class DshUiControlDisplayView extends StatelessWidget {
         );
       case 'badge':
       case 'tag':
-        // A quiet tonal label, never an outlined box that reads as a button.
-        // 4 dp above and below the 12 sp line looks as wide as the 8 dp sides.
         final tones = DshUiPluginTones.of(context);
         return Align(
           alignment: AlignmentDirectional.topStart,
@@ -1506,8 +1448,6 @@ class DshUiControlDisplayView extends StatelessWidget {
   }
 }
 
-/// The ordinary image fallback includes text; an avatar uses an icon so its
-/// bounded 48 dp square also fits when a resource is missing or undecodable.
 class _PluginAvatar extends StatelessWidget {
   const _PluginAvatar({required this.image});
   final DshUiImage image;
@@ -1543,8 +1483,6 @@ class _PluginAvatar extends StatelessWidget {
   }
 }
 
-/// Reuses the chat highlighter and its cache. The plugin's copy affordance has
-/// the same 48 dp minimum and all-side padding as its other controls.
 class _PluginCodeBlock extends StatefulWidget {
   const _PluginCodeBlock({required this.path, required this.code, this.language});
   final String path;
@@ -1567,8 +1505,6 @@ class _PluginCodeBlockState extends State<_PluginCodeBlock> {
     final theme = Theme.of(context);
     final tones = DshUiPluginTones.of(context);
     final copied = _copied;
-    // Header strip: language at the content edge, copy at the far edge,
-    // both centred on one 48 dp line (as in the chat code block).
     final header = ColoredBox(
       key: ValueKey('plugin-code-header:${widget.path}'),
       color: tones.well,
@@ -1577,7 +1513,6 @@ class _PluginCodeBlockState extends State<_PluginCodeBlock> {
           final inset = dshUiPluginAdaptivePadding(context, requested: 12, availableWidth: box.maxWidth).left;
           final label = copied ? context.l10n.commonCopied : context.l10n.commonCopy;
           final drawCheck = copied && AppMotion.fluid(context);
-          // Narrow: the copy target keeps its glyph and drops the word.
           final compact = box.maxWidth < dshUiPluginContentMinWidth(context) + 48;
           return ConstrainedBox(
             constraints: const BoxConstraints(minHeight: DshUiControlButton.minimumHeight),
@@ -1660,8 +1595,6 @@ class _PluginCodeBlockState extends State<_PluginCodeBlock> {
   }
 }
 
-// Retain the existing highlighter's tokens and cache, while its source palette
-// is corrected against the exact opaque surface painted by this code block.
 TextSpan _readableCodeSpan(TextSpan span, Color background) {
   final color = span.style?.color;
   final actualBackground = span.style?.backgroundColor ?? background;

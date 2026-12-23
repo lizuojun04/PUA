@@ -33,8 +33,6 @@ for (const [name, text, repeated, copies] of [
     }]);
     assert.equal((await f.query.readSurface(f.source.id)).events[0].data.content[0].text, text);
     t.diagnostic(JSON.stringify({ name, calls: sample.calls, encodedBytes: sample.bytes }));
-    // ASCII takes two outer searches because the notice's newline expands in JSON.
-    // The optimization only shares bytes within each existing binary search.
     assert.equal(sample.calls, copies);
     assert.equal(sample.bytes, Buffer.byteLength(text) * copies);
   });

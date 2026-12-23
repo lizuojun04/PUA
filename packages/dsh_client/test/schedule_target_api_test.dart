@@ -128,8 +128,6 @@ void main() {
     expect(host.rpcCalls.where((call) => call['method'] == 'session/prompt'), isEmpty);
   });
 
-  // Synthetic FakeDsh protocol inputs matching the Host's successful run entry.
-  // These exercise SDK receipt preservation, not Host target creation.
   for (final kind in ['new_once', 'new']) {
     test('run preserves the updated $kind target and actual delivery recipient', () async {
       final original = {...task(kind), 'scheduledAt': '2026-11-05T01:00:00.000Z'};
@@ -153,7 +151,6 @@ void main() {
         });
       };
       final client = await connect();
-      // Resolve the extension statically, but allow the former void result.
       final dynamic run = client.runScheduledTask;
       final Object? value = await run(model);
       expect(value, isA<ScheduleTask>());

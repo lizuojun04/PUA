@@ -1,5 +1,3 @@
-// Model selection and session-panel animation use these before any user action.
-// Keep copies dense without invoking an input array's iterator or species.
 function installArrayCopies() {
   const methods = {
     toSorted(compareFn) {

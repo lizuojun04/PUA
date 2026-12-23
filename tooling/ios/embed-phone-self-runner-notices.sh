@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# The standard build prepares this shared CoreDevice/XCTest library. Direct
-# Xcode/config-only callers without generated native inputs retain a clean skip.
 set -euo pipefail
 [[ "${DSH_PHONE_SELF_RUNNER_ENABLED:-NO}" == YES ]] || exit 0
 : "${SRCROOT:?Xcode SRCROOT required}"

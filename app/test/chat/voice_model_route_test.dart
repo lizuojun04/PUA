@@ -1,7 +1,3 @@
-// Automatic mode and the on-device voice model: a ready model is used first
-// (no detour through a phone service that fails on Chinese ROMs); without it
-// the phone service runs, and its failures fall back to the model.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/voice_settings.dart';
 import 'package:dsh_app/ui/chat/voice/voice_bridge.dart';
@@ -91,7 +87,6 @@ void main() {
     await settleVoice(tester);
     expect(bridge.calls, contains('recognizer'));
     expect(voice.engine, VoiceEngine.system);
-    // The phone service is not held up by an engine probe.
     expect(carrier.calls, isEmpty);
     await voice.cancel();
   });
@@ -118,7 +113,6 @@ void main() {
     await voice.start();
     await settleVoice(tester);
     expect(voice.engine, VoiceEngine.system);
-    // The model finished downloading meanwhile (or the service is Xiaomi's without its own permission).
     phase = 'standby';
     bridge.emit(const VoiceError(VoiceError.permission));
     bridge.emit(const VoiceEnd());

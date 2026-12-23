@@ -1,16 +1,7 @@
-// A small JSON Schema (draft 2020-12) validator for the plugin-kit schemas. Zero
-// dependencies. Covers the keywords those files use: $ref (local and cross-file),
-// type, enum, const, properties, required, additionalProperties,
-// unevaluatedProperties (with annotations from allOf / anyOf / oneOf / if-then-else
-// / $ref), propertyNames, minProperties, items, minItems, maxItems, uniqueItems,
-// minLength, maxLength (code points), pattern (ECMA-262, unicode), minimum,
-// exclusiveMinimum, maximum, allOf, anyOf, oneOf, if / then / else. Unknown keywords (description,
-// default, x-*) are ignored, as the spec says.
 import { readFileSync } from 'node:fs'
 
 const SCHEMA_FILES = ['view', 'manifest', 'invoke', 'contributions', 'stream']
 
-/** Load the plugin-kit schemas: { 'view.schema.json': {...}, … }. */
 export function loadSchemas(dir = new URL('../schema/', import.meta.url)) {
   const out = {}
   for (const name of SCHEMA_FILES) {
@@ -50,12 +41,10 @@ function regex(pattern) {
 }
 
 export class SchemaSet {
-  /** @param {Record<string, object>} schemas file name → schema */
   constructor(schemas = loadSchemas()) {
     this.schemas = schemas
   }
 
-  /** Resolve `$ref` from `file` → { file, schema }. */
   resolve(ref, file) {
     const [target, fragment = ''] = ref.split('#')
     const f = target === '' ? file : target
@@ -71,10 +60,6 @@ export class SchemaSet {
     return { file: f, schema: node }
   }
 
-  /**
-   * Validate `value` against `file#pointer` (pointer like '/$defs/viewResponse', '' for the root).
-   * @returns {{ path: string, schemaPath: string, message: string }[]} errors; empty when valid.
-   */
   validate(value, file, pointer = '') {
     const { schema } = pointer === '' ? { schema: this.schemas[file] } : this.resolve(`#${pointer}`, file)
     const errors = []
@@ -82,7 +67,6 @@ export class SchemaSet {
     return errors
   }
 
-  /** Returns the set of evaluated property names (for unevaluatedProperties), or null when invalid. */
   #check(schema, value, file, path, spath, errors) {
     if (schema === true || schema === undefined) return new Set()
     if (schema === false) {
@@ -145,7 +129,6 @@ export class SchemaSet {
       }
     }
 
-    // Applicators that contribute annotations.
     const tryAll = (list, keyword) => list.map((s, i) => {
       const scratch = []
       const r = this.#check(s, value, file, path, `${spath}/${keyword}/${i}`, scratch)
@@ -195,7 +178,6 @@ export class SchemaSet {
   }
 }
 
-/** The closest alternative's first error, to make anyOf / oneOf failures readable. */
 function bestHint(results) {
   const best = [...results].sort((a, b) => a.errors.length - b.errors.length)[0]
   const e = best?.errors[0]

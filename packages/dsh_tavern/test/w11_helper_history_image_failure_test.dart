@@ -1,4 +1,3 @@
-// Fixed ST addImage changes the content shape before its caught network/base64 failure.
 import 'dart:convert';
 import 'dart:io';
 

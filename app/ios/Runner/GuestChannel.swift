@@ -1,4 +1,3 @@
-// Apple SDK compilation and device execution have not been verified.
 import Flutter
 import Foundation
 
@@ -9,15 +8,12 @@ final class GuestChannel: NSObject, FlutterStreamHandler {
   private let installer: GuestRootfsInstaller?
   private let supportFailure: GuestFailure?
   private let queue = DispatchQueue(label: "dsh.guest.installation")
-  // sink is used only on the main thread. All other mutable state lives on queue.
   private var sink: FlutterEventSink?
   private var operation: String?
   private var phase: String?
   private var cancellation: GuestCancellation?
   private var lastError: GuestFailure?
 
-  /// I2 must supply a process-wide capability/admission owner; no file-presence
-  /// probe and no product switch is substituted for that owner.
   init(messenger: FlutterBinaryMessenger, kernel: GuestKernelAccess, support: Result<URL, Error>) {
     self.kernel = kernel
     switch support {
@@ -100,9 +96,6 @@ final class GuestChannel: NSObject, FlutterStreamHandler {
         try mutate("uninstall", result: result)
       case "usage":
         guard operation == nil else { throw GuestFailure("busy", "Linux storage is changing; retry usage after completion.") }
-        // Keep enumeration off the state queue. Reserve the mutation slot so the
-        // installer cannot replace the tree during traversal. Guest writes can still
-        // change file sizes; usage is an observation, not a storage transaction.
         guard let installer else { throw GuestFailure("storage_unavailable", "The app support directory is unavailable.") }
         operation = "usage"
         DispatchQueue.global(qos: .utility).async { [self] in

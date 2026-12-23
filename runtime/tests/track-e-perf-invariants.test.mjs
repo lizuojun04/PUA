@@ -22,7 +22,6 @@ test('recall markers cache validated reads, fast-path missing root, and fail clo
   const dir = path.join(tmp, 'recall-sessions');
   const markers = createRecallMarkers({ directory: dir });
 
-  // Missing root dir fast-path returns null repeatedly, then immediately detects dir+marker creation.
   assert.equal(markers.readSync('plain-1'), null);
   assert.equal(markers.readSync('plain-2'), null);
 
@@ -35,16 +34,13 @@ test('recall markers cache validated reads, fast-path missing root, and fail clo
 
   const first = markers.readSync(sid);
   assert.equal(first.storeId, STORE_UUID);
-  // Mutating the returned object must not poison the cached marker.
   first.storeId = '00000000-0000-4000-8000-000000000000';
   const second = markers.readSync(sid);
   assert.equal(second.storeId, STORE_UUID);
 
-  // Tampering invalidates cache and fails closed.
   fs.writeFileSync(file, '{corrupt', 'utf8');
   assert.throws(() => markers.readSync(sid), { code: 'companion/recall-tag-unavailable' });
 
-  // Restoring valid marker works; deleting it invalidates cache and reports absence.
   fs.writeFileSync(file, JSON.stringify({
     schema: RECALL_MARKER_SCHEMA, v: 1, sessionId: sid, storeId: STORE_UUID, protocol: RECALL_SELECTOR,
   }), 'utf8');
@@ -75,7 +71,6 @@ test('companion store caches unchanged state reads, returns detached copies, and
     },
   });
 
-  // First read populates cache; second hits stat cache and must still be detached.
   const m1 = await store.getMemories();
   const m2 = await store.getMemories();
   assert.deepEqual(m2.memories, [saved.memory]);
@@ -85,7 +80,6 @@ test('companion store caches unchanged state reads, returns detached copies, and
   assert.equal(m3.memories[0].text, 'Cached fact');
   assert.deepEqual(m3.memories[0].keywords, ['cache']);
 
-  // Write invalidates cache immediately.
   now += 60_000;
   const cleared = await store.clearMemories({ storeId: saved.storeId, expectedRevision: saved.revision });
   assert.equal(cleared.deletedCount, 1);
@@ -147,11 +141,9 @@ test('bridge index defers companion tasks when companion_tasks.json is absent an
     await new Promise((resolve) => server.close(resolve));
   });
 
-  // Boot did not open companion_tasks when file is absent.
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(openCalls, 0);
 
-  // Lazy routes still work identically on first hit.
   const cap = await fetch(`${webServer.getOrigin()}/pua/v1/capabilities`).then((r) => r.json());
   assert.ok(cap.capabilities.includes('plugin-config'));
   assert.ok(cap.capabilities.includes('speech'));
@@ -186,13 +178,11 @@ test('direct/dns pure-JS option validation matches Node error codes and TTL cach
   const adapter = createLookup({ resolvConf, hostsFile, Resolver: TtlResolver, watch: false, cache: true });
   t.after(() => adapter.close());
 
-  // Option validation parity
   assert.throws(() => adapter.lookup('example.test', { family: 9 }, () => {}), { code: 'ERR_INVALID_ARG_VALUE' });
   assert.throws(() => adapter.lookup('example.test', { all: 1 }, () => {}), { code: 'ERR_INVALID_ARG_TYPE' });
   await assert.rejects(adapter.promiseLookup('example.test', { family: 'IPv4' }), { code: 'ERR_INVALID_ARG_VALUE' });
   await assert.rejects(adapter.promiseLookup('example.test', { order: 'invalid' }), { code: 'ERR_INVALID_ARG_VALUE' });
 
-  // Cache hit, immutability, error non-caching, and refresh flush
   const first = await adapter.promiseLookup('cached.test', { family: 4, all: true });
   assert.deepEqual(first, [{ address: '192.0.2.10', family: 4 }]);
   assert.equal(calls, 1);
@@ -243,7 +233,6 @@ test('boot-cache fast-paths repeated direct and deep ENOENT misses without extra
   assert.equal(lstats, afterDeep);
   assert.equal(cache.real('/outside/file'), PASS);
 
-  // clear() flushes both component and miss-path caches.
   cache.clear();
   present.add(directMiss);
   assert.equal(cache.real(directMiss), directMiss);

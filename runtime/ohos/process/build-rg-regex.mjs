@@ -1,4 +1,3 @@
-// Build-time only. The original npm package and its other consumers stay unchanged.
 import { createRequire } from 'node:module';
 import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -25,7 +24,6 @@ for (let i = 0; i < sourceMap.sources.length; i++) {
   originals.set(name.slice(3), sourceMap.sourcesContent[i]); sources.set(name.slice(3), sourceMap.sourcesContent[i]);
 }
 const patch = await readFile(join(here, 'regex-src/re2js-unicode.diff'), 'utf8');
-// A strict, zero-fuzz applicator for this pinned non-generated-source patch.
 for (const section of patch.split(/(?=^--- a\/)/m).filter(Boolean)) {
   const lines = section.trimEnd().split('\n');
   const name = lines.shift().slice(6);

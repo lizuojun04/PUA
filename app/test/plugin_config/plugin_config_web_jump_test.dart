@@ -1,10 +1,3 @@
-// From a plugin's native configuration page to DSH Web, which edits the same
-// configuration through its own page: never while a save is reloading the
-// plugin (it would land on a plugin in the middle of its reload), held edits
-// asked about and dropped before going (kept, a later 保存 would write them
-// over what was set there), and the form's own 「在网页版编辑此项」 rows going
-// the same way, to the plugin's card rather than to an entry id no card has.
-
 import 'dart:async';
 
 import 'plugin_config_memory.dart';
@@ -28,11 +21,8 @@ const _web = ValueKey('plugin-config-web');
 const _primary = ValueKey('plugin-config-primary');
 const _status = ValueKey('plugin-config-status');
 
-/// The weather plugin's card on DSH Web's Plugins page.
 const _card = ['天气', 'Weather', '@acme/dsh-weather'];
 
-/// 天气 with one more field the app can't draw (a number or a word): DSH
-/// Web edits it.
 MemoryPluginEntry _weatherWithWebField() => MemoryPluginEntry(
   ns: 'weather',
   autoGenerate: false,
@@ -67,7 +57,6 @@ Future<List<DshWebTarget>> _open(WidgetTester tester, MemoryPluginConfigApi api)
   return opened;
 }
 
-/// A held edit: 单位 → imperial (applies on a reload).
 Future<void> _holdEdit(WidgetTester tester) async {
   await tester.tap(find.text('单位'));
   await settle(tester);
@@ -171,7 +160,6 @@ void main() {
       tester,
       Consumer(
         builder: (context, ref, _) {
-          // The plugin list the launcher names cards from.
           ref.watch(installedPluginsProvider);
           return Center(
             child: TextButton(

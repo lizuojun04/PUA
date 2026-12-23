@@ -1,7 +1,3 @@
-// 伙伴小屋 on the home screen, as Android's companion_widget.xml draws it: the pixel whale,
-// her name and how well she knows you, what she is doing, the last thing she said.
-// CompanionFormAbility binds widgetView's fields; tapping opens the room.
-
 const storage: LocalStorage = new LocalStorage();
 
 @Entry(storage)
@@ -54,7 +50,6 @@ struct CompanionCard {
           }
         }
         .width('100%')
-        // Until the saved room is read, only her name and the waiting line show.
         Text(this.ready ? this.statusText() : $r('app.string.companion_widget_waiting'))
           .fontSize(12)
           .fontColor('#FF9FD8F2')
@@ -78,7 +73,6 @@ struct CompanionCard {
     .height('100%')
     .padding({ left: 10, top: 8, right: 16, bottom: 8 })
     .alignItems(VerticalAlign.Center)
-    // The room's deep water, as on the stage at night.
     .linearGradient({ angle: 180, colors: [['#FF1C5A8C', 0], ['#FF0D2F55', 1]] })
     .onClick((): void => {
       postCardAction(this, { action: 'router', uri: this.openUri, params: {} });

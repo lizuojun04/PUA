@@ -25,9 +25,6 @@ Map<String, Object?> _release({String version = '1.2.0'}) => {
   },
 };
 
-/// Holds only the startup directory walk. Once released, it enumerates the
-/// real directory, and the real cleaner deletes its entries normally.
-/// Subsequent directory lookups return the actual directory straight away.
 class _HeldCleanup implements Directory {
   _HeldCleanup(this.actual);
 
@@ -103,8 +100,6 @@ class _Rig {
   }
 }
 
-// The preferences, fake manifest and native-info replies have only microtask
-// continuations before the next directory lookup. No wall-clock timer is used.
 Future<void> _drainMicrotasks() async {
   for (var i = 0; i < 64; i++) {
     await Future<void>.value();
@@ -119,10 +114,6 @@ void main() {
       final downloading = r.checkAndDownload();
       await _drainMicrotasks();
 
-      // Exercise the destructive ordering if the old cleanup permits it:
-      // finish the real download/hash before releasing the old directory
-      // walk. A serialized controller has not asked for a download directory
-      // yet, so its cleanup can finish first and then unblock the download.
       if (r.directoryReads > 1) {
         await downloading;
         expect(r.state.task, UpdateTaskPhase.ready);

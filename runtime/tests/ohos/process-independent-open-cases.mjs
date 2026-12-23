@@ -36,8 +36,6 @@ export const independentOpenCases = [
   { name: 'discard-control', command: `${text} > /dev/null 2> result.bin` },
 ];
 
-// Existing broader limitations are measured separately; a local file-write
-// repair must not silently claim persistent FD or interstream-order parity.
 export const independentOpenAdjacentCases = [
   { name: 'stderr-first-buffered-group', command: '{ printf 123 >&2; printf ABCDEFGHI; } > result.bin 2> result.bin' },
   { name: 'persistent-standard-fds', command: 'exec > result.bin 2> result.bin; printf ABCDEFGHI; printf 123 >&2' },

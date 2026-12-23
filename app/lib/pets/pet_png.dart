@@ -1,7 +1,5 @@
 part of 'pet_pack_validator.dart';
 
-/// Header probe retained for callers; import validation always checks the
-/// complete PNG, including CRCs, bounded IDAT and an actual pixel decode.
 (int, int)? pngSize(Uint8List bytes) {
   const signature = [137, 80, 78, 71, 13, 10, 26, 10];
   if (bytes.length < 24) return null;
@@ -13,8 +11,6 @@ part of 'pet_pack_validator.dart';
   return (data.getUint32(16), data.getUint32(20));
 }
 
-/// Whether a sheet passes the same complete, bounded check used on import.
-/// Retained for existing callers; there is only one PNG validation path.
 bool pngIntact(Uint8List bytes) {
   try {
     _validatePng(bytes, 'sheet');
@@ -48,9 +44,6 @@ bool pngIntact(Uint8List bytes) {
   _require(depths[color]?.contains(depth) ?? false, 'png-format', path);
   _require(bytes[26] == 0 && bytes[27] == 0 && interlace <= 1, 'png-format', path);
   final idat = BytesBuilder(copy: false);
-  // The shared rules define a pixel decode of rendering chunks only. Every
-  // original chunk's CRC and compressed metadata are still checked first;
-  // unrelated ancillary handling must not differ between Pillow and Dart.
   final rendering = BytesBuilder(copy: false)..add(Uint8List.sublistView(bytes, 0, 8));
   var at = 8, paletteEntries = 0, metadataBytes = 0;
   var ended = false, sawIdat = false, idatEnded = false, sawTransparency = false;
@@ -127,7 +120,7 @@ bool pngIntact(Uint8List bytes) {
   }
   _require(ended && sawIdat, 'png-truncated', path);
   final bitsPerPixel = channels[color]! * depth;
-  final rows = <(int, int)>[]; // row byte count, pass height
+  final rows = <(int, int)>[];
   if (interlace == 0) {
     rows.add(((w * bitsPerPixel + 7) ~/ 8, h));
   } else {

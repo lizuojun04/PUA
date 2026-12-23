@@ -69,7 +69,6 @@ interface IAndroidShell : IInterface {
     }
 }
 
-/** Shizuku instantiates this Binder, not an Android Service. */
 @androidx.annotation.Keep
 class AndroidShellService(context: Context) : IAndroidShell.Stub() {
     private val appUid = context.applicationInfo.uid
@@ -90,7 +89,6 @@ class AndroidShellService(context: Context) : IAndroidShell.Stub() {
     }
 }
 
-/** Self-ADB stdin/stdout control channel; EOF is an owned-process cancellation, not detachment. */
 @androidx.annotation.Keep
 object AndroidShellMain {
     @JvmStatic
@@ -106,7 +104,6 @@ object AndroidShellMain {
                 if (request.getString("op") == "destroy") break
             }
         } catch (_: Exception) {
-            // Protocol loss retires this host; never print command data into the control stream.
         } finally { host.destroy() }
     }
 }

@@ -6,8 +6,6 @@ import 'package:flutter/rendering.dart';
 
 import '../../common/edge_fade.dart';
 
-/// The Markdown package's tableBuilder only receives plain text. Keep its
-/// original cells (links, code, maths, images) and resize the rendered grid.
 class MarkdownTableScrollBehavior extends EdgeFadeScrollBehavior {
   const MarkdownTableScrollBehavior();
 
@@ -17,9 +15,6 @@ class MarkdownTableScrollBehavior extends EdgeFadeScrollBehavior {
     if (axisDirectionToAxis(details.direction) != Axis.horizontal) return viewport;
     final colors = Theme.of(context).colorScheme;
     final grid = _ColumnHandles(color: colors.primary, child: viewport);
-    // gpt_markdown reserves 8px under desktop tables, but its local ScrollbarTheme
-    // hides the thumb after scrolling. Reuse that strip and its controller.
-    // The package uses material_ui's Scrollbar, which shares Flutter's raw state.
     final bar = context.findAncestorStateOfType<RawScrollbarState<RawScrollbar>>();
     if (bar == null || bar.widget.controller != details.controller) return grid;
     return NotificationListener<ScrollNotification>(
@@ -41,8 +36,6 @@ class MarkdownTableScrollBehavior extends EdgeFadeScrollBehavior {
   }
 }
 
-// Each header cell belongs to exactly one column, including when two tables
-// have identical content. Widths follow the cell through relayouts.
 final _widths = Expando<double>();
 double? manualColumnWidth(RenderBox cell) => _widths[cell];
 

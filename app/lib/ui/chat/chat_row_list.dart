@@ -1,29 +1,8 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Local changes: chat_list.dart's viewport, following and row frames for rows
-// that are not a DSH session's (an external agent's conversation).
 
 part of 'chat_list.dart';
 
-/// Rows drawn, scrolled and animated the way [ChatList] does it, for a
-/// conversation that is not a DSH session (an external agent's).
-///
-/// The same centre-anchored viewport: what was there when the list opened
-/// grows up from the center, what arrives later grows down from it, so a reply
-/// streaming in never moves what is being read further up. The same following
-/// ([_Following]): pinned to the bottom, new content is followed in the layout
-/// it arrives in (glided to on the fluid tier); a finger on the list makes it
-/// wait; leaving the bottom brings the jump button with its unread count. The
-/// same rows: [ChatList]'s frames, gaps and the pack's turn dividers, rows
-/// fading in once as they arrive, and a turn ending in front of the reader
-/// settling into its fold.
-///
-/// [rows] are [deriveRows]'s. Hand over the same list (identical) while
-/// nothing they are made of changed, as [ChatList] does: then a tap that opens
-/// a row is not taken for new content. [buildRow] draws a row's content; the
-/// list frames it, and draws [TurnProcessRow]s itself (with [buildRow] for the
-/// rows folded inside).
 class ChatRowList extends ConsumerStatefulWidget {
   const ChatRowList({
     super.key,
@@ -41,28 +20,18 @@ class ChatRowList extends ConsumerStatefulWidget {
   final List<ChatRow> rows;
   final Widget Function(ChatRow row) buildRow;
 
-  /// The conversation's turns: where the running one starts (it stays below
-  /// the center), and which one just ended.
   final List<TurnTrace> turns;
 
-  /// Approvals and questions waiting on the person: the jump button names them.
   final int waiting;
 
-  /// As [ChatList.topInset]: the header's height.
   final double topInset;
 
-  /// As [ChatList.bottomInset]: how far the viewport reaches below the
-  /// composer's top edge.
   final double bottomInset;
 
-  /// As [ChatList.scrolledUnder].
   final ValueNotifier<double>? scrolledUnder;
 
-  /// False: a plain column of the same rows for a page that scrolls itself
-  /// (no following, no insets).
   final bool scrollable;
 
-  /// As [ChatList.toTop]: the status bar's tap goes to the top (iOS).
   final StatusBarTop? toTop;
 
   @override
@@ -79,18 +48,15 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
   double _anchorPixels = 0;
   double? _lastViewport;
 
-  /// [ChatRowList.rows] as last taken.
   List<ChatRow>? _taken;
   List<ChatRow> _rows = const [];
   Map<String, int> _index = const {};
   List<TurnTrace> _turns = const [];
 
-  /// As [ChatList]'s: the last row before the center (null: none).
   String? _splitKey;
   bool _splitChosen = false;
   int _lastPendingCount = 0;
 
-  /// As [ChatList]'s: fold rows to settle, rows to fade in (by their order).
   final Set<String> _settling = {};
   final Map<String, int> _fresh = {};
 
@@ -100,7 +66,6 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
   @override
   ValueNotifier<double>? get _scrolledUnder => widget.scrolledUnder;
 
-  /// See [ChatList]'s: the center's real leading edge for a short history.
   double? _leadingBoundary() {
     final before = _beforeKey.currentContext?.findRenderObject();
     if (before is! RenderSliver) return null;
@@ -145,8 +110,6 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
     return i == null ? 0 : i + 1;
   }
 
-  /// [ChatList._deriveRows] for rows made elsewhere: what is new, what
-  /// settles, where the center is, and whether to follow.
   void _take(List<ChatRow> rows, List<TurnTrace> turns) {
     if (identical(rows, _taken)) return;
     _taken = rows;
@@ -160,7 +123,6 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
     _turns = turns;
     _index = {for (var i = 0; i < rows.length; i++) rows[i].key: i};
 
-    // Another conversation in the same place: it opens as if new.
     if (previousRows.isNotEmpty && rows.isNotEmpty && !previousRows.any((row) => _index.containsKey(row.key))) {
       _splitChosen = false;
       _splitKey = null;
@@ -177,7 +139,6 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
         _newCount.value = 0;
       });
     } else if (_pinned && hadSplit) {
-      // 只在眼前这一轮结束时平滑收起。
       _settling.addAll(_ChatListState._turnsSettling(previousTurns, turns));
     }
     if (_settling.isNotEmpty) _ChatListState._settlePieces(_settling, _rows, _index, _afterFrame);
@@ -187,7 +148,6 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
 
     final pending = rows.whereType<PendingRow>().length;
     if (pending > _lastPendingCount) {
-      // 自己刚发了消息:无论之前翻到哪,都回到底部。
       _pinned = true;
       _goingUp = false;
       _followNow = true;
@@ -205,7 +165,6 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
       _splitKey = _ChatListState._lastStableKeyIn(_rows, beforeSeq: running);
       _snapNext = true;
     } else if (_splitKey != null && !_index.containsKey(_splitKey)) {
-      // 锚点行被替换(重新同步后结构变了):重新分界,贴底时跟上。
       final folded = _rows.whereType<TurnProcessRow>().where((row) => row.rows.any((child) => child.key == _splitKey));
       _splitKey = folded.isEmpty ? _ChatListState._lastStableKeyIn(_rows, beforeSeq: running) : folded.first.key;
     }
@@ -272,12 +231,10 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
       builder: (context, constraints) {
         final viewport = constraints.maxHeight;
         if (_lastViewport != null && _lastViewport != viewport && _pinned) _follow();
-        // The last line stops clear of the composer, and of a pet standing on it.
         final bottomPad = widget.bottomInset + AppSpace.sm + headroom;
         final anchor = viewport <= 0 ? 1.0 : ((viewport - bottomPad) / viewport).clamp(0.0, 1.0);
         final anchorPixels = viewport * anchor;
         if (_lastViewport != null && !_pinned && _scroll.hasClients) {
-          // The composer can shrink when a turn ends: the same history stays in view.
           final shift = anchorPixels - _anchorPixels;
           if (shift != 0) _scroll.position.correctBy(shift);
         }
@@ -289,7 +246,6 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
             Listener(
               onPointerDown: (_) {
                 _fingers++;
-                // The list stops where it is, under the finger.
                 if (_gliding) {
                   _stopGlide();
                   _followWaiting = true;

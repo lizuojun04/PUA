@@ -1,17 +1,3 @@
-// The pua-ui skill that teaches a host's agent to edit ui.json. The files
-// ship in assets/skills/pua-ui/ (flat; manifest.json maps each to its place
-// in the skill folder).
-//
-// - On-device engine: written into `$DSH_HOME/skills/pua-ui/` each time the
-//   engine comes up. DSH watches that root, so the skill appears without a
-//   restart. The app keeps the folder current while SKILL.md carries the
-//   managed line (a YAML comment inside the front matter — DSH only reads a
-//   skill whose first line is `---`); once the person deletes that line the
-//   folder is theirs.
-// - Remote hosts: only after the person confirms ([UiSkillRemoteInstaller]):
-//   over SSH with [uiSkillShellScript], elsewhere by handing the agent
-//   [uiSkillInstallPrompt] to send.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -31,41 +17,21 @@ import 'ui_config_state.dart';
 const uiSkillName = 'pua-ui';
 const uiSkillAssetDir = 'assets/skills/pua-ui/';
 
-/// The second skill the app ships: teaches a host's agent to write a small
-/// local native plugin (sdk/plugin-kit/skill, built into
-/// assets/skills/pua-plugin/ by sdk/plugin-kit/scripts/sync-skill.mjs).
-/// Installed and kept current exactly like [uiSkillName], in its own folder.
 const pluginSkillName = 'pua-plugin';
 
-/// The third: the app's own user guide (docs/guide, built into
-/// assets/skills/pua-guide/ by tool/guide_sync.py), so the agent can answer
-/// how to use the app. Read-only; installed and kept current the same way.
 const guideSkillName = 'pua-guide';
 
-/// The fourth: troubleshooting and bug-report playbook. Reads the diagnostics
-/// snapshot the app writes into the engine (`$DSH_HOME/dsh-app/diagnostics.md`)
-/// and turns a symptom into a redacted environment summary / issue draft.
 const supportSkillName = 'pua-support';
 
 
-/// The fifth: turns a clawd-on-desk theme into an importable pet pack. The converter
-/// and its friends ship as text next to SKILL.md (app/tool/pet_theme_convert.py is
-/// the source of truth) and are written to the skill folder's scripts/ so the agent
-/// can run them on the host.
 const petThemeSkillName = 'pet-theme';
 
-/// The full manual for visual replies (```dsh-ui cards, ```dsh-app mini apps).
-/// Installed whatever the 可视化回复 setting: a folder the app wrote is never
-/// taken back, so the setting gates it in the skill's own `whenToUse` and in
-/// the AGENTS.md section that points to it (written only while it is on).
 const visualSkillName = 'pua-visual';
 
-/// The managed line inside SKILL.md's front matter.
 const uiSkillManagedMarker = '# pua:managed';
 
 final _safePath = RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$');
 
-/// The skill's files: path inside the skill folder → text.
 class UiSkillBundle {
   UiSkillBundle(Map<String, String> files, {this.name = uiSkillName})
     : files = Map.unmodifiable({
@@ -75,12 +41,10 @@ class UiSkillBundle {
 
   final Map<String, String> files;
 
-  /// The skill's folder name under `$DSH_HOME/skills/`.
   final String name;
 
   String get skillMd => files['SKILL.md'] ?? '';
 
-  /// SKILL.md last, so DSH never sees the skill before its files.
   List<MapEntry<String, String>> get writeOrder => [
     ...files.entries.where((e) => e.key != 'SKILL.md'),
     ...files.entries.where((e) => e.key == 'SKILL.md'),
@@ -89,17 +53,11 @@ class UiSkillBundle {
 
 typedef UiAssetReader = Future<String> Function(String key);
 
-/// Reads a bundled skill (manifest first): [uiSkillName] unless [name] says
-/// otherwise.
 Future<UiSkillBundle> loadUiSkillBundle([UiAssetReader? read, String name = uiSkillName, String? os]) async {
-  // Read once per engine start: kept in the bundle's cache, the skills'
-  // text (about 1 MiB) would stay in memory for the whole run.
   final reader = read ?? (String key) => rootBundle.loadString(key, cache: false);
   final assetDir = 'assets/skills/$name/';
   final manifest = jsonDecode(await reader('${assetDir}manifest.json'));
   final files = (manifest as Map)['files'] as Map;
-  // What HarmonyOS says differently takes the same path, so nothing of Android's
-  // is left behind when it installs over an earlier copy.
   final harmony = os == 'ohos' ? manifest['harmony'] as Map? : null;
   final assets = {
     for (final MapEntry(key: asset, value: target) in files.entries) '$target': '$asset',
@@ -113,7 +71,6 @@ Future<UiSkillBundle> loadUiSkillBundle([UiAssetReader? read, String name = uiSk
   return UiSkillBundle(Map.fromEntries(loaded), name: name);
 }
 
-/// Whether [skillMd] still carries the managed line in its front matter.
 bool isManagedUiSkill(String skillMd) {
   final match = RegExp(r'^---\r?\n([\s\S]*?)\r?\n---').firstMatch(skillMd);
   if (match == null) return false;
@@ -121,27 +78,17 @@ bool isManagedUiSkill(String skillMd) {
 }
 
 enum UiSkillInstallResult {
-  /// Written for the first time.
   installed,
 
-  /// Some files were out of date and were rewritten.
   updated,
 
-  /// Already current.
   unchanged,
 
-  /// The person took the folder over (managed line removed): left alone.
   userOwned,
 
-  /// DSH home doesn't exist yet (the engine never ran).
   noHome,
 }
 
-/// Writes [bundle] into `<rootfs>/root/.dsh/skills/<bundle.name>/`. Files are
-/// replaced atomically and only when their text differs. This synchronous IO
-/// reference helper requires exclusive ownership of [rootfs]. The running
-/// Android engine's auto-installer uses the native serialized transaction;
-/// this is never a fallback around that runtime lifecycle boundary.
 Future<UiSkillInstallResult> installUiSkill(Directory rootfs, UiSkillBundle bundle) async {
   final home = Directory('${rootfs.path}/root/.dsh');
   if (!home.existsSync()) return UiSkillInstallResult.noHome;
@@ -173,13 +120,11 @@ Future<UiSkillInstallResult> installUiSkill(Directory rootfs, UiSkillBundle bund
   return changed ? UiSkillInstallResult.updated : UiSkillInstallResult.unchanged;
 }
 
-// ── On-device auto-install ──────────────────────────────────────────────────
 
 typedef UiSkillBundleLoader = Future<UiSkillBundle> Function();
 
 final uiSkillBundleLoaderProvider = Provider<UiSkillBundleLoader>((ref) => loadUiSkillBundle);
 
-/// The other skills installed next to [uiSkillName] on each engine start.
 final extraSkillLoadersProvider = Provider<List<UiSkillBundleLoader>>((ref) {
   final os = ref.watch(operatingSystemProvider);
   return [
@@ -191,11 +136,6 @@ final extraSkillLoadersProvider = Provider<List<UiSkillBundleLoader>>((ref) {
   ];
 });
 
-/// Installs the skill each time the on-device engine comes up (and at launch
-/// when it is already running); the state is the last result (null before
-/// the first run). The app root (`RootGate`, ui/shell/root_gate.dart) keeps it alive with
-/// `ref.listen(uiSkillAutoInstallProvider, (_, _) {})`. Each run compares
-/// every file's text, so an app update brings its skills at the next start.
 class UiSkillAutoInstaller extends Notifier<UiSkillInstallResult?> {
   _UiSkillDrain? _drain;
 
@@ -221,12 +161,9 @@ class UiSkillAutoInstaller extends Notifier<UiSkillInstallResult?> {
     return null;
   }
 
-  /// The active batch and its one coalesced successor, if any (tests await it).
   Future<void>? get running => _drain?.running;
 }
 
-/// Each build owns its Ref, bridge and loaders. Retired async continuations can
-/// finish but cannot acquire a new run's write permission or publish its state.
 class _UiSkillDrain {
   _UiSkillDrain(
     this.ref, {
@@ -277,8 +214,6 @@ class _UiSkillDrain {
 
   bool _current(_UiSkillBatch batch) {
     if (_disposed || !ref.mounted || batch.retired || batch.epoch != _epoch || !identical(_active, batch)) return false;
-    // Check the actual provider too: an async continuation may run before the
-    // listened status notification has retired this batch.
     final status = ref.read(localRuntimeProvider).status;
     return status.isRunning &&
         status.token == batch.token &&
@@ -323,8 +258,6 @@ class _UiSkillDrain {
           } catch (_) {}
         }
       } catch (_) {
-        // Missing native bridge, rejected transaction or failed assets: next
-        // engine start retries. Never write the live root from this isolate.
       } finally {
         if (identical(_active, batch)) _active = null;
       }
@@ -371,23 +304,13 @@ final uiSkillAutoInstallProvider = NotifierProvider<UiSkillAutoInstaller, UiSkil
   UiSkillAutoInstaller.new,
 );
 
-// ── Remote hosts ────────────────────────────────────────────────────────────
 
-/// Installs the skill on a remote host after the person agreed. The app's
-/// wiring provides one (SSH: [uiSkillShellScript] over the host's shell;
-/// relay: [uiSkillInstallPrompt] into the composer for the person to send);
-/// without one, no install entry is shown.
 abstract interface class UiSkillRemoteInstaller {
-  /// Returns whether the skill was written (or the message handed over).
   Future<bool> install(BuildContext context, HostRef host, UiSkillBundle bundle);
 }
 
 final uiSkillRemoteInstallerProvider = Provider<UiSkillRemoteInstaller?>((ref) => null);
 
-/// A POSIX `sh` script that writes [bundle] to
-/// `${DSH_HOME:-$HOME/.dsh}/skills/pua-ui/` (leaving a folder the person
-/// took over alone) and prints `DSHAPP skill=installed` or
-/// `DSHAPP skill=user-owned`.
 String uiSkillShellScript(UiSkillBundle bundle) {
   final out = StringBuffer()
     ..writeln('set -e')
@@ -419,8 +342,6 @@ String uiSkillShellScript(UiSkillBundle bundle) {
   return out.toString();
 }
 
-/// A message for the remote agent: the skill's working files and where to
-/// put them. The person sends it themself.
 String uiSkillInstallPrompt(UiSkillBundle bundle) {
   final out = StringBuffer()
     ..writeln(appL10n.shellSkillInstallPrompt(uiSkillName))

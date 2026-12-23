@@ -1,4 +1,3 @@
-// Explicit unused keystore boundary, not production storage.
 class FlutterSecureStorage {
   const FlutterSecureStorage();
   Future<String?> read({required String key}) => throw UnimplementedError();

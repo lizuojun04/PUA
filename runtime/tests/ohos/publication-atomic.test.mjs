@@ -8,8 +8,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createAtomicPublisher, cleanupOwnedTemporary } from '../../ohos/publication/atomic.mjs';
 import { openOwnershipLedger } from '../../ohos/publication/ledger.mjs';
 
-// This suite requires the real native syscall fixture or the target linked
-// module. Missing native support is a failure, never a skipped test.
 const native = process._linkedBinding('dsh_ohos_publication');
 assert.equal(typeof native.renameNoReplace, 'function');
 const denyLink = async () => { throw Object.assign(new Error('test: link unavailable'), { code: 'EACCES' }); };
@@ -183,7 +181,6 @@ test('a close failure after commit cannot delete the complete final or source', 
   await sourceUnchanged(f); await noTemporary(f.directory);
 });
 
-// Control records opt out of the legacy partial-final fallback; default calls above retain it.
 test('requireAtomic uses real no-replace and refuses both native/fuse unsupported paths', async t => {
   const f = await fixture(t);
   assert.deepEqual(await publisher(f)(f.source, f.target, { requireAtomic: true }), { method: 'rename-noreplace' });

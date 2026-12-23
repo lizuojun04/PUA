@@ -27,7 +27,6 @@ PhoneOperatorModel? officialPhoneOperatorModel(ModelInfo model, String key, {req
 bool keyedPhoneOperatorRoute(ProviderProfile profile) =>
     profile.handDeclared && (profile.apiKeyEnv?.trim().isNotEmpty ?? false);
 
-/// Verify this local credential once per route. Each lookup takes an entry from the actual host catalog.
 typedef PhoneOperatorModelLookup = PhoneOperatorModel? Function(ModelInfo model);
 
 PhoneOperatorModelLookup? bindPhoneOperatorRoute(
@@ -41,7 +40,6 @@ PhoneOperatorModelLookup? bindPhoneOperatorRoute(
   if (endpoint == null) return null;
   final protocol = profile.protocol!;
   final compat = {..._knownCompatibility(endpoint), ...providerCompat};
-  // First declared model wins, as in the engine settings lookup.
   final declaredById = {for (final item in profile.models.reversed) item.id: item};
   return (model) {
     final declared = declaredById[model.id];
@@ -93,8 +91,6 @@ PhoneOperatorModelLookup? bindPhoneOperatorRoute(
   };
 }
 
-// Match known endpoint defaults of the locked pi-ai adapter; explicit route
-// and model compatibility settings always take precedence.
 Map<String, Object?> _knownCompatibility(Uri endpoint) {
   final host = endpoint.host.toLowerCase();
   return switch (host) {
@@ -131,7 +127,6 @@ Map<String, Object?> _knownCompatibility(Uri endpoint) {
   };
 }
 
-// A missing catalog declaration leaves the existing route behavior intact.
 String? _requiredThinking(ModelInfo model) {
   final offered = model.efforts.map((effort) => effort.id).toSet();
   if (offered.isEmpty || offered.contains('off')) return null;
@@ -160,7 +155,6 @@ String? _requiredThinking(ModelInfo model) {
         limit: limit,
       );
     }
-    // Extended thinking shares the output ceiling with the answer and needs at least 1024 budget tokens.
     if (ceiling <= 1024) return (fields: null, limit: limit);
     final budget = switch (level) {
       'minimal' => 1024,
@@ -225,7 +219,6 @@ Map<String, Object?>? _thinkingOff(
         'https://api.deepseek.com/chat/completions',
         'https://api.deepseek.com/v1/chat/completions',
       }.contains(endpoint.toString())) {
-    // Thinking is on by default on the official API, including when the profile omits a thinking map.
     return const {
       'thinking': {'type': 'disabled'},
     };
@@ -240,8 +233,6 @@ Map<String, Object?>? _thinkingOff(
           }
         : null;
   }
-  // These are the configured wire formats of the locked pi-ai adapter. More
-  // complex chat-template mappings remain unavailable instead of enabling thought.
   return switch (compat['thinkingFormat'] ?? 'openai') {
     'qwen' => {'enable_thinking': false},
     'qwen-chat-template' => {
@@ -267,8 +258,6 @@ Map<String, Object?>? _thinkingOff(
   };
 }
 
-/// An official route name can still point at a configured gateway. A missing
-/// baseURL also inherits DEEPSEEK_BASE_URL, so its absence must be read back.
 bool phoneOperatorUsesOfficialEndpoint(Map<String, Object?> settings, {required bool baseEnvironmentAbsent}) {
   final keyRef = settings['apiKeyEnv'];
   if (keyRef != null && keyRef != 'DEEPSEEK_API_KEY') return false;
@@ -298,8 +287,6 @@ Uri? phoneOperatorEndpoint(ProviderApi api, String baseUrl) {
   return base.replace(path: path);
 }
 
-/// The old key vault is route-only. Record the destination when a key is
-/// actually saved on this phone, so a later host edit cannot redirect it.
 final class PhoneOperatorCredentialBinding {
   const PhoneOperatorCredentialBinding(this.endpoint, this.api, this.keyRef, this.digest, this.headersDigest);
   final String endpoint;

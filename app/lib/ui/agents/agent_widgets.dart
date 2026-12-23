@@ -1,7 +1,3 @@
-// The shared pieces of the multi-agent pages: agent
-// avatars, the state chip, and the lineage tree used by the conversation
-// details' 子代理 tab and the header's lineage sheet.
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -22,19 +18,14 @@ StatusTone agentTone(AgentRunState state) => switch (state) {
   AgentRunState.idle => StatusTone.idle,
 };
 
-/// 智能体的头像:按名字固定一只 Libraries.dev 小机器人(形状、颜色跟主题色),
-/// 运行中会跳动干活,其余时候是一帧静止画面。「+3」这种余数仍是一个圆里写字。
 class AgentAvatar extends StatelessWidget {
   const AgentAvatar(this.name, {super.key, this.size = 28, this.ring, this.working = false});
 
   final String name;
   final double size;
 
-  /// A ring in the surface colour (overlapping avatars in a stack): the bot
-  /// then sits on a disc of it, so the stack still reads as separate faces.
   final Color? ring;
 
-  /// The agent is running: the bot hops while it works.
   final bool working;
 
   static String letterOf(String name) {
@@ -50,7 +41,6 @@ class AgentAvatar extends StatelessWidget {
       id: name.trim(),
       size: disc == null ? size : size * 0.82,
       state: working ? fx.BotAvatarState.working : fx.BotAvatarState.idle,
-      // Glossy plastic: drawn on the first frame; plush fur bakes in the background.
       shading: fx.BotAvatarShading.plastic,
       excludeFromSemantics: true,
     );
@@ -65,7 +55,6 @@ class AgentAvatar extends StatelessWidget {
   }
 }
 
-/// 余数「+3」:中性色圆 + 字。
 class _LetterAvatar extends StatelessWidget {
   const _LetterAvatar(this.text, {required this.size, this.ring});
 
@@ -104,7 +93,6 @@ class _LetterAvatar extends StatelessWidget {
   }
 }
 
-/// 一行的副标题:模式 · 用时 · 下级。运行中的用时每秒走。
 class _NodeSubtitle extends StatelessWidget {
   const _NodeSubtitle({required this.node});
 
@@ -133,8 +121,6 @@ class _NodeSubtitle extends StatelessWidget {
   }
 }
 
-/// 一个智能体的一行(谱系和团队成员共用):左头像、标题(可带小标签)、
-/// 副标题,右边状态胶囊和 ›;不能点的行在 › 的位置留白,胶囊仍在一列。
 class AgentRow extends StatelessWidget {
   const AgentRow({
     super.key,
@@ -148,25 +134,19 @@ class AgentRow extends StatelessWidget {
     this.onTap,
   });
 
-  /// Whose initial the avatar shows.
   final String name;
   final String title;
   final Widget subtitle;
   final StatusTone tone;
   final String stateLabel;
 
-  /// Small widget right after the title (「当前」).
   final Widget? badge;
 
-  /// Tree level: each one indents by [indent].
   final int depth;
   final VoidCallback? onTap;
 
-  /// Indent per level: the avatar column of the level above.
   static const indent = 20.0;
 
-  /// The › column (4 + glyph 20, as in [ListPageRow]); kept on rows without
-  /// one so every status chip ends on the same edge.
   static const chevronSlot = 24.0;
 
   @override
@@ -237,14 +217,12 @@ class AgentRow extends StatelessWidget {
   }
 }
 
-/// 谱系里的一行:缩进表示层级。
 class SubagentRow extends StatelessWidget {
   const SubagentRow({super.key, required this.node, this.depth = 0, this.current = false, this.onOpen});
 
   final SubagentNode node;
   final int depth;
 
-  /// The conversation on screen (no ›, says so).
   final bool current;
   final ValueChanged<SubagentNode>? onOpen;
 
@@ -266,8 +244,6 @@ class SubagentRow extends StatelessWidget {
   }
 }
 
-/// 一棵谱系:直接下级在前,下级的下级缩进跟在各自下面(都展开;默认委派深度
-/// 只有一层,深树很少见)。
 class SubagentTreeCard extends StatelessWidget {
   const SubagentTreeCard({
     super.key,
@@ -306,7 +282,6 @@ class SubagentTreeCard extends StatelessWidget {
   }
 }
 
-/// 「3 个子代理」「其中 1 个运行中」。
 String lineageTitle(List<SubagentNode> nodes) => appL10n.botsSubagentCount(nodes.length);
 
 String? lineageSubtitle(List<SubagentNode> nodes) {
@@ -322,7 +297,6 @@ String? lineageSubtitle(List<SubagentNode> nodes) {
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
-/// The tree's header facts as a quiet one-liner with a state dot.
 class LineageSummary extends StatelessWidget {
   const LineageSummary({super.key, required this.nodes});
 

@@ -1,8 +1,3 @@
-// Native mirror of the official skill catalog (`dsh-client-ui-skill`, the
-// skill group of the "/" menu): skills the user can call with `/name` in a
-// conversation, from `skills/list`. A skill's sheet puts `/name ` into this
-// conversation's composer or a new one (skill_use.dart).
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,7 +18,6 @@ import 'skill_use.dart';
 class SkillsPage extends ConsumerWidget {
   const SkillsPage({super.key, required this.sessionId});
 
-  /// Project skills depend on the conversation's directory.
   final String sessionId;
 
   @override

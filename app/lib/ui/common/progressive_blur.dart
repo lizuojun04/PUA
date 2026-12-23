@@ -10,18 +10,6 @@ import '../theme/motion.dart';
 import '../theme/surfaces.dart';
 import 'ui_trace.dart';
 
-/// 边缘渐进模糊原语：
-/// - **Impeller 路径（Android / iOS 真机）**：使用单 Pass 逐像素变量模糊片段着色器
-///   （`shaders/fx/progressive_blur.frag` + `ui.ImageFilter.shader`）直接采样背景，
-///   在清晰外边缘处模糊半径数学上连续收敛至 `0.0`，彻底消除阶梯横线与硬边界。
-/// - **Skia / 测试回退路径**：使用 7 层 `t^2.2` 缓入阶梯裁剪 [BackdropFilter]（最外层
-///   起始 σ 仅约 `0.11dp`），同样不包 [ShaderMask] / 外层 [Opacity] 以免离屏隔离背景采样。
-///
-/// 性能与降级约定：
-/// - 滚动淡入通过 [intensity]（0..1）直接缩放模糊半径，不使用外层 `Opacity`；
-/// - 当 [enabled] 为 false、等效 σ ≤ 0.08、主题模糊关闭（`!DshSurfaces.of(context).blurEnabled`）、
-///   系统高对比度、`uiTraceNoBlur`、`AppMotion.reduced(context)` 或 `!AppMotion.progressiveBlur(context)` 时，
-///   不创建任何模糊层，直接透传 [child]（无 [child] 时返回空盒）。
 class ProgressiveBlur extends StatelessWidget {
   const ProgressiveBlur({
     super.key,
@@ -35,35 +23,22 @@ class ProgressiveBlur extends StatelessWidget {
     this.child,
   });
 
-  /// Skia/OHOS 回退路径最多叠加的阶梯 [BackdropFilter] 层数（保持与既有 7 层渐进曲线一致）。
   static const maxFallbackLayers = 7;
 
-  /// 模糊增强的方向：
-  /// - [AxisDirection.up]：靠近顶边最模糊、向下渐清（用于顶栏）；
-  /// - [AxisDirection.down]：靠近底边最模糊、向上渐清（用于底栏）；
-  /// - [AxisDirection.left] / [AxisDirection.right]：向左右边缘渐增。
   final AxisDirection direction;
 
-  /// 渐进模糊带的厚度（垂直方向为高度，水平方向为宽度）。
   final double height;
 
-  /// 最贴边处叠加后的目标等效模糊半径 σ（逻辑像素）。
   final double maxSigma;
 
-  /// Skia 回退路径的阶梯模糊层数（默认 7 层，受 [maxFallbackLayers] 封顶，与着色器共用 `t^2.2` 缓入曲线）。
   final int layers;
 
-  /// 模糊强度（0..1），供滚动状态平滑驱动，避免外包 `Opacity` 切断背景采样。
   final double intensity;
 
-  /// 贴边侧已被完全不透明遮罩盖住的逻辑像素厚度：裁出绘制区域以跳过被挡住的重采样像素，
-  /// 同时保持整条渐进模糊带的 `t^2.2` 起止坐标不变。
   final double occludedEdge;
 
-  /// 调用方按滚动状态动态启停（如列表未滚到栏下时传 false 避免额外离屏层）。
   final bool enabled;
 
-  /// 可选被遮罩内容；传入时将渐进模糊叠在其对应边缘之上，否则作为独立贴边带渲染。
   final Widget? child;
 
   static const _shaderAsset = 'shaders/fx/progressive_blur.frag';
@@ -72,7 +47,6 @@ class ProgressiveBlur extends StatelessWidget {
   static final ValueNotifier<ui.FragmentProgram?> _shaderProgram = ValueNotifier<ui.FragmentProgram?>(null);
   static bool _shaderRequested = false;
 
-  /// 启动阶段预热片段着色器，避免首次滚动才加载时短暂回退到多层 [BackdropFilter]。
   static void warmUp() => _ensureShaderLoaded();
 
   static void _ensureShaderLoaded() {
@@ -92,8 +66,6 @@ class ProgressiveBlur extends StatelessWidget {
     return _filterCache[key] = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: ui.TileMode.clamp);
   }
 
-  /// 计算 Skia 回退路径中第 [index] 层（从最宽最浅的 0 到最窄最深的 [count]-1）的增量模糊 σ，
-  /// 使逐层叠加后的等效半径 `sqrt(Σ σ_k²)` 按 `t^2.2` 从近零平滑缓入至 [maxSigma]。
   @visibleForTesting
   static double layerSigma(int index, int count, double maxSigma) {
     final prevTarget = index == 0 ? 0.0 : maxSigma * math.pow(index / count, _rampExponent).toDouble();
@@ -101,7 +73,6 @@ class ProgressiveBlur extends StatelessWidget {
     return math.sqrt(math.max(0.0, nextTarget * nextTarget - prevTarget * prevTarget));
   }
 
-  /// 计算第 [index] 层占整条模糊带的长度比例（1.0 递减至 1/[count]）。
   @visibleForTesting
   static double layerFraction(int index, int count) => 1.0 - (index / count);
 
@@ -145,9 +116,6 @@ class ProgressiveBlur extends StatelessWidget {
         },
       );
     } else if (isDesktop) {
-      // Desktop Skia lacks fragment-shader backdrop filters; stacking 7 full-width
-      // BackdropFilters per edge (14 passes across top + bottom) stalls scrolling.
-      // Use a single eased backdrop-tinted veil instead.
       strip = _buildDesktopSoftVeil(context, clampedIntensity);
     } else {
       strip = _buildSteppedStrip(effectiveSigma);
@@ -225,8 +193,6 @@ class ProgressiveBlur extends StatelessWidget {
         gradient: LinearGradient(
           begin: begin,
           end: end,
-          // Follows the same t^2.2 ease-in curve as the shader/stepped ramp so
-          // scrolling text dissolves into the bar without a hard boundary.
           colors: [
             base.withValues(alpha: 0),
             base.withValues(alpha: maxAlpha * 0.10),
@@ -275,8 +241,6 @@ Rect _visibleRect(Size size, AxisDirection direction, double occludedEdge) {
   };
 }
 
-/// Impeller 单 Pass 逐像素渐进模糊渲染层：在 `paint` 阶段按实时全局物理坐标更新
-/// 着色器起止边界，确保键盘弹起、输入栏增高与滚动过渡时外缘始终严格从 `radius = 0` 缓入。
 class _ShaderProgressiveStrip extends SingleChildRenderObjectWidget {
   const _ShaderProgressiveStrip({
     required this.program,

@@ -1,7 +1,3 @@
-// How the app gets to the agent host of a computer (docs/design/desktop.md): straight to its
-// loopback on this computer, or through its gateway on a paired one. Past this the two are the
-// same HTTP and WebSocket interface.
-
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -11,14 +7,12 @@ import '../host_lease.dart';
 import '../ssh/local_forward.dart';
 import '../ssh/ssh_transport.dart' show TunnelChannel;
 
-/// Where the host answers, for the app: an address on this device, and the token it asks for.
 class AgentsAddress {
   const AgentsAddress({required this.uri, required this.token});
 
   final Uri uri;
   final String token;
 
-  /// A connection of its own: closing it closes nothing else.
   DshConnection connect() => DshConnection(
     uri,
     cookie: DshCookie(name: 'pua-auth', value: token, authority: '${uri.host}:${uri.port}'),
@@ -26,19 +20,15 @@ class AgentsAddress {
 }
 
 abstract interface class ComputerRoad {
-  /// Told when the way is gone while the link is up (a gateway session that ended).
   set onBroken(void Function(GatewayException reason)? listener);
 
-  /// One attempt at the way to the host: [GatewayException] when the computer cannot be reached.
   Future<AgentsAddress> connectAgents();
 
-  /// Cuts what runs over the way now, so its readers notice and try again.
   void dropConnections();
 
   Future<void> close();
 }
 
-/// This computer: its host is on the loopback, [place] reads where.
 class LoopbackRoad implements ComputerRoad {
   LoopbackRoad(this._place);
 
@@ -62,7 +52,6 @@ class LoopbackRoad implements ComputerRoad {
   static Uri _loopback(int port) => Uri(scheme: 'http', host: '127.0.0.1', port: port);
 }
 
-/// A computer already paired by the desktop daemon uses its existing wire.
 class DaemonRoad implements ComputerRoad {
   DaemonRoad(this._place, this.id);
 
@@ -119,8 +108,6 @@ class DaemonRoad implements ComputerRoad {
   }
 }
 
-/// A paired computer: a gateway session, and a local port for each service that ends in a stream
-/// of it. The ports outlive sessions, so what is built on them stays across a reconnect.
 class GatewayRoad implements ComputerRoad {
   GatewayRoad(this._dial);
 
@@ -164,7 +151,6 @@ class GatewayRoad implements ComputerRoad {
     onBroken?.call(reason);
   }
 
-  /// Waits (bounded) for a live session: the sockets a reader opens while it reconnects.
   Future<TunnelChannel> _open() async {
     final session = _session ?? await _ready.future.timeout(const Duration(seconds: 20));
     if (session.closed) throw const GatewayException('closed');
@@ -186,7 +172,6 @@ class GatewayRoad implements ComputerRoad {
   }
 }
 
-/// A gateway stream as the byte pipe the local forward expects.
 class GatewayTunnel implements TunnelChannel {
   GatewayTunnel(this._stream);
 

@@ -1,23 +1,3 @@
-/// Thin client for the Host-owned DeepSeek account service (`account/*` Remote
-/// namespace, `@deepseek-ai/dsh-deepseek-account` on DSH 0.3).
-///
-/// The Host owns PKCE, the `/oauth/callback` route on its webserver, the
-/// credential store and the `deepseek-account` model route. This client only
-/// starts/cancels attempts, follows the state stream and reads display-safe
-/// profile and wallet data; tokens never reach the app.
-///
-/// Wire (unary `POST /api/account/<method>`, stream on `/api/remote.mux`):
-/// ```text
-/// account/getState                                  -> AccountView
-/// account/watch            (stream, args {})        -> AccountUpdate (older Hosts: AccountView)
-/// account/startSignIn      {client, callbackOrigin, loginSource} -> AccountView
-/// account/cancelSignIn     {attemptId}              -> AccountView
-/// account/signOut          {client}                 -> AccountView
-/// account/getProfile       {client}                 -> {status:'ready', value:{id,name,contact,avatarUrl}} | {status:'failed'} | null
-/// account/getBalance       {client}                 -> {status:'ready', value:[wallet], bonusWallets:[wallet]} | {status:'failed'} | null
-/// account/hasRunningAccountTasks                    -> bool
-/// models/initializeDefaultModel                     -> void (older Hosts: session namespace)
-/// ```
 library;
 
 import 'dart:async';
@@ -27,12 +7,9 @@ import 'package:dsh_client/dsh_client.dart';
 import '../l10n/l10n.dart';
 import 'app_info.dart';
 
-// ── Wire values ──────────────────────────────────────────────────────────────
 
-/// `AccountView.status`: a stored grant is not a claim the server still accepts it.
 enum AccountStatus { signedOut, credentialStored }
 
-/// `SignInAttemptView.phase`.
 enum SignInPhase {
   initializing,
   waitingBrowser,
@@ -58,9 +35,6 @@ enum SignInPhase {
   bool get isActive => this == initializing || this == waitingBrowser || this == exchanging || this == committing;
 }
 
-/// `SignInErrorCode`: `no-response` = fetch got no Response (offline, DNS,
-/// timeout); `network` = HTTP failure; `protocol` = invalid response or a
-/// business refusal; `expired` = attempt deadline; `storage` = local credential store.
 enum SignInErrorCode {
   noResponse,
   network,
@@ -80,11 +54,6 @@ enum SignInErrorCode {
   };
 }
 
-/// Which client started the attempt. The Host appends it to Platform's
-/// completion URL and uses it for the failed-exchange response: `web` renders a
-/// short "sign-in failed, close this tab" page in the browser tab, `desktop`
-/// answers an empty 204. A phone's Custom Tab needs the visible page, and the
-/// app is not a desktop client, so the app always reports `web`.
 enum LoginSource {
   web('web'),
   desktop('desktop');
@@ -99,7 +68,6 @@ class SignInAttempt {
   final String id;
   final SignInPhase phase;
 
-  /// Platform authorization page; present while waiting for the browser.
   final String? authorizeUrl;
   final DateTime? expiresAt;
   final SignInErrorCode? errorCode;
@@ -120,7 +88,6 @@ class SignInAttempt {
   }
 }
 
-/// Browser destinations derived from the Host's `platformOrigin`; never carry tokens.
 class AccountLinks {
   const AccountLinks({required this.usageUrl, required this.topUpUrl});
 
@@ -142,10 +109,8 @@ class AccountView {
   final AccountStatus status;
   final AccountLinks? links;
 
-  /// Latest attempt, including its terminal outcome until the next attempt.
   final SignInAttempt? attempt;
 
-  /// A stored credential changed even if the account remains signed in.
   final bool credentialsChanged;
 
   bool get signedIn => status == AccountStatus.credentialStored;
@@ -169,7 +134,6 @@ class AccountView {
   }
 }
 
-/// Display identity; [contact] keeps Platform's masking (`138****5678`, `a***@x.com`).
 class AccountProfile {
   const AccountProfile({this.id, this.name, this.contact, this.avatarUrl});
 
@@ -178,7 +142,6 @@ class AccountProfile {
   final String? contact;
   final String? avatarUrl;
 
-  /// Name, else the masked contact, else a neutral label (same order as DSH's sidebar).
   String get displayName {
     final n = name?.trim() ?? '';
     if (n.isNotEmpty) return n;
@@ -197,7 +160,6 @@ class AccountProfile {
   }
 }
 
-/// One wallet; [balance] is Platform's decimal string, kept verbatim (`0E-16`, `5.0000000000000000`).
 class AccountWallet {
   const AccountWallet({required this.currency, required this.balance});
 
@@ -213,7 +175,6 @@ class AccountWallet {
   }
 }
 
-/// Recharge (`normal_wallets`) and bonus (`bonus_wallets`) balances, kept apart.
 class AccountBalance {
   const AccountBalance({this.recharge = const [], this.bonus = const []});
 
@@ -221,7 +182,6 @@ class AccountBalance {
   final List<AccountWallet> bonus;
 }
 
-/// Platform could not answer a profile or balance query (the grant is kept).
 class AccountQueryFailed implements Exception {
   const AccountQueryFailed(this.field);
   final String field;
@@ -230,13 +190,9 @@ class AccountQueryFailed implements Exception {
   String toString() => 'AccountQueryFailed($field)';
 }
 
-/// Identity of the calling UI for one Platform-bound operation; the Host derives
-/// the `x-client-version`, `x-client-locale` and `x-client-timezone-offset`
-/// headers from it (`x-client-platform` is the Host's own: `web` outside DSH Desktop).
 class AccountClientMetadata {
   const AccountClientMetadata({required this.version, required this.locale, required this.timezoneOffsetSeconds});
 
-  /// The app's build (`1.0.0`), the way dsh-TUI reports its own version.
   factory AccountClientMetadata.current() => AccountClientMetadata(
     version: AppInfo.version.split('+').first,
     locale: AppLocale.current.toLanguageTag(),
@@ -254,45 +210,31 @@ class AccountClientMetadata {
   };
 }
 
-// ── API ──────────────────────────────────────────────────────────────────────
 
-/// The account operations the app uses; [DshAccountApi] talks to a Host, tests fake it.
 abstract interface class AccountApi {
   /// `http://127.0.0.1:<port>`: where the browser on this phone reaches the Host's
-  /// `/oauth/callback`. The Host only accepts loopback HTTP origins with a port.
   String get callbackOrigin;
 
   Future<AccountView> getState();
 
-  /// Complete snapshots: one on (re)subscribe, then one per change. Survives
-  /// socket reconnects (each new generation starts with a fresh snapshot).
   Stream<AccountView> watch();
 
-  /// Starts a browser attempt, or joins the one already running.
   Future<AccountView> startSignIn({LoginSource source = LoginSource.web});
 
-  /// Cancels only the named attempt; an attempt already committing settles first.
   Future<AccountView> cancelSignIn(String attemptId);
 
-  /// Removes the local grant (API keys stay); Platform revocation runs in the background.
   Future<AccountView> signOut();
 
-  /// Null when signed out or the grant changed during the query.
   Future<AccountProfile?> getProfile();
 
-  /// Null when signed out; throws [AccountQueryFailed] when Platform did not answer.
   Future<AccountBalance?> getBalance();
 
-  /// Whether running agents are using the account route (sign-out would cancel them).
   Future<bool> hasRunningAccountTasks();
 
-  /// Saves the first available account model as the default when no API key is configured.
   Future<void> initializeDefaultModel();
 }
 
 class DshAccountApi implements AccountApi {
-  /// [callbackOrigin] must be the loopback origin the phone's browser can reach
-  /// (see [loopbackCallbackOrigin]); only the on-device engine qualifies.
   DshAccountApi(this.client, {required this.callbackOrigin, AccountClientMetadata Function()? metadata})
     : _metadata = metadata ?? AccountClientMetadata.current;
 
@@ -334,7 +276,6 @@ class DshAccountApi implements AccountApi {
             }
           }
           if (stopped) break;
-          // The Host ended the stream (shutting down or replaced): reopen shortly.
           await Future<void>.delayed(const Duration(milliseconds: 500));
         } on DshCarrierLostException {
           continue;
@@ -403,8 +344,6 @@ class DshAccountApi implements AccountApi {
 }
 
 /// `http://127.0.0.1:<port>` for a local engine base URL, or null when the Host
-/// would refuse it as a callback origin (it accepts only loopback HTTP
-/// `localhost` / `127.0.0.1` / `[::1]` with an explicit port, no path).
 String? loopbackCallbackOrigin(String? baseUrl) {
   final uri = baseUrl == null ? null : Uri.tryParse(baseUrl);
   if (uri == null || uri.scheme != 'http' || !uri.hasPort || uri.port == 0) return null;
@@ -414,19 +353,13 @@ String? loopbackCallbackOrigin(String? baseUrl) {
   return 'http://$host:${uri.port}';
 }
 
-// ── JSON helpers (local: the client package keeps its own private) ──────────
 
 Map<String, Object?>? _asMap(Object? value) => value is Map ? value.cast<String, Object?>() : null;
 Map<String, Object?> _asMapOrEmpty(Object? value) => _asMap(value) ?? const {};
 List<Object?> _asListOrEmpty(Object? value) => value is List ? value.cast<Object?>() : const [];
 String? _asString(Object? value) => value is String ? value : null;
 
-// ── Display helpers ──────────────────────────────────────────────────────────
 
-/// Platform Web's money format: two decimals with grouping, positive amounts
-/// truncated to cents, positive sub-cent amounts as `<0.01`, negative amounts
-/// rounded with a minimum magnitude of 0.01. Works on the decimal string so
-/// `0E-16` and 18-digit fractions never pass through a double.
 String formatWalletAmount(String raw) {
   final parsed = _Decimal.tryParse(raw);
   if (parsed == null) return raw;
@@ -447,7 +380,6 @@ String currencySymbol(String currency) => switch (currency) {
   _ => '$currency ',
 };
 
-/// Sum of [wallets] in [currency] as a decimal string, or null when none match.
 String? sumWallets(List<AccountWallet> wallets, String currency) {
   _Decimal? total;
   for (final w in wallets) {
@@ -470,7 +402,6 @@ String _groupCents(BigInt cents) {
   return '$grouped.$frac';
 }
 
-/// Exact decimal: unscaled magnitude × 10^-scale.
 class _Decimal {
   const _Decimal(this.negative, this.digits, this.scale);
 

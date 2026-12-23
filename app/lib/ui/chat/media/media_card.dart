@@ -1,21 +1,3 @@
-// The card a generated batch gets in the chat (docs/design/media-generation.md
-// §5.1–§5.3): the pictures in their grid, 「AI 生成 · 模型 · 比例 · 约 ¥x」 under
-// them, then save · share · regenerate · ⋯. The files are the host's; they are
-// read like reply images (in place on this phone's engine, downloaded once
-// from a remote host), drawn at their shown size, and saved and shared from
-// the original bytes.
-//
-// ```
-//  ╭────────────────────────────────────╮
-//  │               （图片）             │   H = min(480, 0.6 × window)
-//  ╰────────────────────────────────────╯
-//  AI 生成 · Seedream 5.0 · 1:1 · 约 ¥0.30   8 below, 13, tertiary
-//  ⤓    ⇪    ↻    ⋯                          4 below, 20 icons 16 apart
-// ```
-//
-// Video uses a supplied or locally extracted poster and opens the native viewer.
-// A remote video is downloaded only after the user opens it, never for scrolling.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -50,22 +32,15 @@ import 'media_image_feedback.dart';
 import 'media_viewer.dart';
 import 'media_video_viewer.dart';
 
-/// What the chat lends a card: generate again, or take a picture back into
-/// generation mode. Null fields leave their actions out.
 class MediaCardActions extends InheritedWidget {
   const MediaCardActions({super.key, this.regenerate, this.revise, this.edit, this.makeVideo, required super.child});
 
-  /// ↻: the same request again.
   final void Function(MediaMeta meta)? regenerate;
 
-  /// 修改 on a refused description: it goes back into the composer, in
-  /// generation mode.
   final void Function(MediaMeta meta)? revise;
 
-  /// ⋯ › 编辑: into generation mode with [MediaItem] in the tray.
   final void Function(MediaMeta meta, MediaItem item)? edit;
 
-  /// ⋯ › 做成视频: video mode, the picture as its first frame.
   final void Function(MediaMeta meta, MediaItem item)? makeVideo;
 
   static MediaCardActions? maybeOf(BuildContext context) =>
@@ -79,27 +54,20 @@ class MediaCardActions extends InheritedWidget {
       makeVideo != oldWidget.makeVideo;
 }
 
-/// The card's measured spacing; `test/media/media_card_test.dart` checks it.
 abstract final class MediaCardMetrics {
-  /// Grid → metadata line.
   static const metaGap = 8.0;
 
-  /// Metadata line → action row.
   static const actionsGap = 4.0;
 
-  /// Action buttons: 36 round, 20 icons (16 between icons), bled 8 so the
-  /// first icon lines up with the reply text.
   static const button = 36.0;
   static const icon = 20.0;
 }
 
-/// A generated batch.
 class MediaCard extends ConsumerWidget {
   const MediaCard({super.key, required this.meta, this.sessionId});
 
   final MediaMeta meta;
 
-  /// The conversation whose host has the files; defaults to the chat's.
   final String? sessionId;
 
   @override
@@ -170,8 +138,6 @@ class MediaCard extends ConsumerWidget {
   }
 }
 
-/// One picture of a batch: a calm box of its shape until it has loaded, then
-/// the picture fading in; a tap opens the viewer at it.
 class MediaCell extends ConsumerStatefulWidget {
   const MediaCell({
     super.key,
@@ -209,7 +175,6 @@ class _MediaCellState extends ConsumerState<MediaCell> {
 
   MediaItem get _item => widget.meta.items[widget.index];
 
-  /// What the cell draws: the picture, or a video's poster.
   String? get _imagePath => _item.isVideo ? _item.poster : _item.path;
 
   @override
@@ -272,7 +237,6 @@ class _MediaCellState extends ConsumerState<MediaCell> {
         if (mounted && identical(_posterFuture, future)) setState(() => _videoPoster = poster);
       },
       onError: (Object _) {
-        /* A missing thumbnail never prevents playback. */
       },
     );
   }
@@ -450,8 +414,6 @@ class _MediaCellState extends ConsumerState<MediaCell> {
   }
 }
 
-/// A one-group menu sheet (the image menu's look) that answers with the
-/// picked item's id.
 Future<String?> showAppSheetMenu(
   BuildContext context, {
   required Widget preview,
@@ -470,14 +432,11 @@ Future<String?> showAppSheetMenu(
   ),
 );
 
-/// 「视频 · 0:05」.
 String videoBadgeText(MediaItem item) {
   final duration = item.duration;
   return duration == null ? appL10n.mediaKindVideo : '${appL10n.mediaKindVideo} · ${formatClip(duration)}';
 }
 
-/// A small label over a picture: 60% black, white text, radius 8, 20 high —
-/// readable on any picture, the same in both themes.
 class MediaOverlayLabel extends StatelessWidget {
   const MediaOverlayLabel({super.key, required this.text});
 
@@ -490,7 +449,6 @@ class MediaOverlayLabel extends StatelessWidget {
     final style = AppType.tabular(
       Theme.of(context).textTheme.labelSmall!.copyWith(color: Colors.white, height: 1.2, fontSize: 11.5),
     );
-    // Hugs its text wherever it is put (no alignment: that would stretch it).
     return Container(
       height: height,
       padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -500,7 +458,6 @@ class MediaOverlayLabel extends StatelessWidget {
   }
 }
 
-/// A cell the provider didn't fill (3 of 4 made).
 class _Missing extends StatelessWidget {
   const _Missing({required this.radius});
 
@@ -527,7 +484,6 @@ class _Missing extends StatelessWidget {
   }
 }
 
-/// Running or failed: the target shape, a quiet ring or a warning, one line.
 class _StateBox extends StatelessWidget {
   const _StateBox({required this.meta, required this.layout, this.progress});
 
@@ -542,7 +498,6 @@ class _StateBox extends StatelessWidget {
     final failed = meta.status == MediaStatus.failed;
     final cancelled = failed && meta.error?.code == 'cancelled';
     final text = switch (meta.status) {
-      // The job's own line (「排队中」, 「生成中 · 42%」) when the host has one.
       MediaStatus.running => switch (progress?.trim()) {
         final p? when p.isNotEmpty => p,
         _ => context.l10n.mediaGenerating,
@@ -555,8 +510,6 @@ class _StateBox extends StatelessWidget {
       style: AppType.tabular(theme.textTheme.labelMedium!.copyWith(color: dsh.textTertiary)),
     );
     if (!failed) {
-      // Being made: a churning mosaic of the theme's colours fills the final shape
-      // (Libraries.dev Image), the job's line on top.
       return SizedBox.fromSize(
         size: layout.size,
         child: ImageGeneration(
@@ -599,8 +552,6 @@ class _StateBox extends StatelessWidget {
     );
   }
 
-  /// The way on from a failure (§5.3): 修改 for a refused description,
-  /// 去设置 for a key or a limit. Elsewhere ↻ below the card is the way.
   Widget? _failureAction(BuildContext context) {
     final l10n = context.l10n;
     final (String label, VoidCallback onPressed) action;
@@ -633,9 +584,6 @@ class _StateBox extends StatelessWidget {
   }
 }
 
-/// 「AI 生成 · Seedream 5.0 · 1:1 · 约 ¥0.30」: one line; the model's name gives
-/// way first when it doesn't fit. 「AI 生成」 is always on what was made; a
-/// batch still coming, or refused, says what was asked: 「Seedream 5.0 · 2 张」.
 class MediaMetaLine extends StatelessWidget {
   const MediaMetaLine({super.key, required this.meta});
 
@@ -657,8 +605,6 @@ class MediaMetaLine extends StatelessWidget {
             lead: meta.status == MediaStatus.done ? l10n.mediaAiGenerated : null,
             model: model,
             tail: tail,
-            // Measured as the Text draws it: the inherited style and the
-            // locale (which picks the 「·」 glyph).
             style: DefaultTextStyle.of(context).style.merge(style),
             textScaler: MediaQuery.textScalerOf(context),
             locale: Localizations.maybeLocaleOf(context),
@@ -671,9 +617,6 @@ class MediaMetaLine extends StatelessWidget {
   }
 }
 
-/// The metadata line in one paragraph (one look for every 「·」): whole when it
-/// fits, else with the model's name cut short in its place mid-line —
-/// [lead] (「AI 生成」) and what follows the model always show.
 String fitMediaMetaLine({
   required String? lead,
   required String? model,
@@ -701,7 +644,6 @@ String fitMediaMetaLine({
   final full = compose(model);
   if (model == null || model.isEmpty || width(full) <= maxWidth) return full;
   final chars = model.characters.toList();
-  // The longest start of the name that still fits with 「…」.
   var lo = 0;
   var hi = chars.length - 1;
   var best = -1;
@@ -717,8 +659,6 @@ String fitMediaMetaLine({
   return best <= 0 ? compose(null) : compose('${chars.take(best).join().trimRight()}…');
 }
 
-/// Save · share · regenerate · ⋯, the reply action bar's look. Several
-/// pictures: save and share take them all.
 class MediaActionRow extends ConsumerStatefulWidget {
   const MediaActionRow({super.key, required this.meta, required this.sessionId});
 
@@ -834,7 +774,6 @@ class _MediaActionRowState extends ConsumerState<MediaActionRow> {
   }
 }
 
-/// The original bytes of [item] (a picture), read where the host keeps it.
 Future<Uint8List> mediaItemBytes(
   WidgetRef ref,
   String sessionId,
@@ -848,8 +787,6 @@ Future<Uint8List> mediaItemBytes(
   };
 }
 
-/// 「保存到相册」 for a batch: one says 「已保存到相册」 as usual; several say
-/// how many. Videos stream from local materialized files into the gallery.
 Future<void> saveMediaItems(BuildContext context, WidgetRef ref, String sessionId, List<MediaItem> items) async {
   final pictures = items.where((i) => !i.isVideo).toList();
   final videos = items.where((i) => i.isVideo).toList();
@@ -873,7 +810,6 @@ Future<void> saveMediaItems(BuildContext context, WidgetRef ref, String sessionI
       await saveToGallery(media, await mediaItemBytes(ref, sessionId, item), name: item.name);
       saved++;
     } on GallerySaveException catch (e) {
-      // Backed out of the system's window: stop asking, and nothing to report for it.
       backedOut = e.code == 'cancelled';
       if (backedOut) break;
       failure ??= e.code;
@@ -891,7 +827,6 @@ Future<void> saveMediaItems(BuildContext context, WidgetRef ref, String sessionI
       await media.saveVideoFile(file.path, name: item.name);
       saved++;
     } on PlatformException catch (error) {
-      // Backed out of HarmonyOS's album window: stop asking, nothing to report.
       if (saveWindowDismissed(error)) break;
       failure ??= error.code;
     } catch (_) {
@@ -907,7 +842,6 @@ Future<void> saveMediaItems(BuildContext context, WidgetRef ref, String sessionI
   }
 }
 
-/// 「分享」 a batch: the share sheet with every file of it, as stored.
 Future<void> shareMediaItems(BuildContext context, WidgetRef ref, String sessionId, List<MediaItem> items) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -935,7 +869,6 @@ Future<void> shareMediaItems(BuildContext context, WidgetRef ref, String session
   }
 }
 
-/// 「在其他应用中打开」: a video until the app plays them itself.
 Future<void> openMediaElsewhere(BuildContext context, WidgetRef ref, String sessionId, MediaItem item) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   try {

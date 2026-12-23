@@ -1,4 +1,3 @@
-// The Noise implementation against the vectors of packages/dsh_remote (the Dart side checks the same file).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -52,7 +51,6 @@ test('noise: tampering, replay, other prologue and a wrong host key fail', () =>
   assert.throws(() => host.writeHandshake(), { code: 'NOISE_HANDSHAKE_ORDER' });
 });
 
-// ── the vectors for the Dart side (fixtures/gateway/v1.json) ───────────────────
 
 import { writeFileSync } from 'node:fs';
 import { fingerprint } from '../agent-host/lib/gateway/gateway.js';

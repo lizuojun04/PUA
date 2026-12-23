@@ -1,10 +1,3 @@
-// The inputs of a live chat card, in the card's own quiet style rather than a
-// plugin view's high-contrast boxes: a soft slider with its value beside the
-// label, a stepper pill at the end of its row, a segmented track whose
-// selection slides, a switch. Same drafts and checks as the plugin inputs
-// (`PluginDraftController`); only the drawing differs. A plugin view never
-// reaches this file.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -19,7 +12,6 @@ import 'dsh_ui_plugin_controls.dart' show PluginControlsScope;
 import 'dsh_ui_rolling.dart';
 import 'dsh_ui_style.dart';
 
-/// Marks a live chat card: its inputs, stats and form button take this file's style.
 class DshUiLiveMarker extends InheritedWidget {
   const DshUiLiveMarker({super.key, required super.child});
 
@@ -29,7 +21,6 @@ class DshUiLiveMarker extends InheritedWidget {
   bool updateShouldNotify(DshUiLiveMarker old) => false;
 }
 
-/// Kinds drawn here; the rest keep the plugin rendering.
 bool dshUiLiveStyled(DshUiInput node) => switch (node.kind) {
   'slider' => !node.range,
   'stepper' || 'toggle' => true,
@@ -78,7 +69,6 @@ class DshUiLiveInput extends StatelessWidget {
 TextStyle _labelStyle(BuildContext context) =>
     Theme.of(context).textTheme.bodyMedium!.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
-// ───────────────────────── slider ─────────────────────────
 
 class _LiveSlider extends StatefulWidget {
   const _LiveSlider({required this.node, required this.value, required this.onChanged});
@@ -115,7 +105,6 @@ class _LiveSliderState extends State<_LiveSlider> {
             children: [
               Expanded(child: Text(node.label, style: _labelStyle(context))),
               const SizedBox(width: 12),
-              // While held, the value lifts into a tinted pill: what the finger changes.
               AnimatedContainer(
                 duration: duration,
                 curve: AppMotion.std,
@@ -172,7 +161,6 @@ class _LiveSliderState extends State<_LiveSlider> {
                     },
             ),
           ),
-          // The ends of the scale, under the ends of the track.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
@@ -189,8 +177,6 @@ class _LiveSliderState extends State<_LiveSlider> {
   }
 }
 
-/// A white thumb with a soft shadow and a thin accent ring; it grows a
-/// little while held.
 class _SoftThumb extends SliderComponentShape {
   const _SoftThumb({required this.ring});
 
@@ -231,7 +217,6 @@ class _SoftThumb extends SliderComponentShape {
   }
 }
 
-/// Decimals [n] is written with (0.25 → 2, 1.01e-9 → 11, 3 → 0).
 int _decimals(double n) {
   final text = n.abs().toString();
   final e = text.indexOf('e');
@@ -242,13 +227,8 @@ int _decimals(double n) {
   return math.max(0, fraction - exponent);
 }
 
-/// [n] without binary noise (0.1 + 0.2 is 0.3): 15 significant digits, the
-/// most a double always keeps, at any size.
 double _clean(double n) => n.isFinite ? double.parse(n.toStringAsPrecision(15)) : n;
 
-/// A slider's or stepper's [value] as the card shows it and a form sends it:
-/// every decimal it has (a 0.25 step shows 100.25, not 100), with its prefix
-/// and unit.
 String dshUiLiveNumber(DshUiInput input, double value) {
   final clean = _clean(value);
   final places = _decimals(clean).clamp(0, 15);
@@ -258,7 +238,6 @@ String dshUiLiveNumber(DshUiInput input, double value) {
   return dshUiInputShown(input, fixed);
 }
 
-// ───────────────────────── stepper ─────────────────────────
 
 class _LiveStepper extends StatelessWidget {
   const _LiveStepper({required this.node, required this.value, required this.onChanged});
@@ -267,8 +246,6 @@ class _LiveStepper extends StatelessWidget {
   final double value;
   final ValueChanged<Object?>? onChanged;
 
-  /// One step from [from], as the plugin stepper does (6 by 10 is 16), with
-  /// float noise rounded away and kept within the ends.
   double _step(double from, double by) => _clean(from + by).clamp(node.min, node.max);
 
   @override
@@ -347,8 +324,6 @@ class _RoundButton extends StatelessWidget {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final on = onTap != null;
-    // Pressable carries the label with its tap action, so a screen reader
-    // can press it.
     return Pressable(
       enabled: on,
       onTap: onTap,
@@ -360,7 +335,6 @@ class _RoundButton extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: ShapeDecoration(
-          // The live button stands up from the well a little.
           color: on ? (dark ? colors.onSurface.withValues(alpha: 0.1) : Colors.white) : Colors.transparent,
           shape: const CircleBorder(),
           shadows: on && !dark
@@ -373,7 +347,6 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
-// ───────────────────────── segmented ─────────────────────────
 
 class _LiveSegmented extends StatelessWidget {
   const _LiveSegmented({required this.node, required this.value, required this.onChanged});
@@ -406,7 +379,6 @@ class _LiveSegmented extends StatelessWidget {
               final width = box.maxWidth / options.length;
               return Stack(
                 children: [
-                  // The selection is one piece that slides to its place.
                   if (selected >= 0)
                     AnimatedPositioned(
                       duration: duration,
@@ -468,7 +440,6 @@ class _LiveSegmented extends StatelessWidget {
   }
 }
 
-// ───────────────────────── chips ─────────────────────────
 
 class _LiveChips extends StatelessWidget {
   const _LiveChips({required this.node, required this.value, required this.onChanged});
@@ -535,7 +506,6 @@ class _LiveChips extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // The check grows in beside the label; nothing jumps.
                             AnimatedSize(
                               duration: duration,
                               curve: AppMotion.std,
@@ -571,7 +541,6 @@ class _LiveChips extends StatelessWidget {
   }
 }
 
-// ───────────────────────── toggle ─────────────────────────
 
 class _LiveToggle extends StatelessWidget {
   const _LiveToggle({required this.node, required this.value, required this.onChanged});
@@ -602,10 +571,7 @@ class _LiveToggle extends StatelessWidget {
   }
 }
 
-// ───────────────────────── stats ─────────────────────────
 
-/// A row of metrics in a live card: one quiet panel, the numbers side by
-/// side between hairlines, each rolling as the inputs move it.
 class DshUiStatStrip extends StatelessWidget {
   const DshUiStatStrip({super.key, required this.metrics});
 
@@ -617,7 +583,6 @@ class DshUiStatStrip extends StatelessWidget {
     final colors = theme.colorScheme;
     final dsh = DshColors.of(context);
     final hairline = colors.outlineVariant.withValues(alpha: 0.6);
-    // Two fit large; more come down a size so the row still reads at a glance.
     final big = metrics.length <= 2;
     Widget stat(DshUiMetric m) {
       final tone = switch (m.tone) {
@@ -692,7 +657,6 @@ class DshUiStatStrip extends StatelessWidget {
   }
 }
 
-/// The one strong button of a live card: a form's send.
 class DshUiLiveSubmit extends StatelessWidget {
   const DshUiLiveSubmit({super.key, required this.label, required this.busy, required this.onPressed});
 

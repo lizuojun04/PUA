@@ -138,7 +138,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(handoff.hitTestable(), findsOneWidget);
 
-    // Changing the picker source after preview must not change the confirmed content.
     file.chunks[0] = Uint8List.fromList(utf8.encode('Changed after preview'));
     final before = native.methods.length;
     await tester.tap(find.text('确认导入'));
@@ -199,7 +198,6 @@ void main() {
       ..results['skills.importMarkdown'] = {'error': 'io', 'detail': 'Storage unavailable.'};
     await _openImport(tester, _PickedMarkdown.text(), native: native);
     final before = native.callsOf('skills.list').length;
-    // The authoritative record may exist even though the native write reported an error.
     native.skills[_name] = _saved;
     await tester.tap(find.text('确认导入'));
     await tester.pumpAndSettle();

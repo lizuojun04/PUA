@@ -1,30 +1,3 @@
-// 「登录 Pi」: an agent that runs on many model services signs in to each of
-// them here. What is connected comes first; under it the services that take
-// an account (a plan already paid for), then the ones that take an API key,
-// then a custom address. A tap opens that service's sign-in, which the Host
-// runs: the page shows what it asks for, step by step, and nothing is typed
-// into a terminal.
-//
-// ```
-//   登录 Pi
-//   已连接 2 个服务
-//     已连接
-//   ╭──────────────────────────────────╮
-//   │ D  DeepSeek            API Key ✓ │
-//   │ C  ChatGPT                账号 ✓ │
-//   ╰──────────────────────────────────╯
-//     用账号登录
-//   ╭──────────────────────────────────╮
-//   │ G  GitHub Copilot              › │
-//   ╰──────────────────────────────────╯
-//     用 API Key
-//   ╭──────────────────────────────────╮
-//   │ A  Anthropic                   › │
-//   │ ⌄  全部服务商（38）               │
-//   │ ⛓  自定义地址                  › │
-//   ╰──────────────────────────────────╯
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -51,14 +24,11 @@ import '../providers/provider_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import 'agent_api_keys_page.dart';
 import 'agent_sign_in_page.dart' show AgentCodePill, AgentRowSpinner;
 import 'model_channels_page.dart';
 
-/// An agent whose sign-in is a list of services rather than one account.
 bool agentSignsInPerService(String backend) => backend == 'acp:pi';
 
-/// Shown before 「全部服务商」, in this order, where the agent offers them.
 const _common = [
   'deepseek',
   'openai',
@@ -77,8 +47,6 @@ class AgentProvidersPage extends ConsumerStatefulWidget {
 
   final String backendId;
 
-  /// Opened to start using the agent: once a service is connected it becomes
-  /// the chat's agent and the page closes.
   final bool choose;
 
   @override
@@ -92,7 +60,6 @@ class _AgentProvidersPageState extends ConsumerState<AgentProvidersPage> {
   String? _checkError;
   var _all = false;
 
-  /// The service being disconnected.
   String? _busy;
 
   String get _id => widget.backendId;
@@ -131,7 +98,6 @@ class _AgentProvidersPageState extends ConsumerState<AgentProvidersPage> {
       });
     } on DshException catch (error) {
       if (!mounted || quiet) return;
-      // Not installed on the Host: the page says so in its own words.
       final absent = error is DshRemoteException && error.code == 'agent-backends/not-installed';
       setState(() {
         _checking = false;
@@ -184,10 +150,8 @@ class _AgentProvidersPageState extends ConsumerState<AgentProvidersPage> {
     }
   }
 
-  /// The Host's shared channels reach pi as custom endpoints; an older Host has pi's own list.
   Future<void> _openEndpoints() async {
-    final shared = ref.read(modelChannelsProvider).value != null;
-    await Navigator.of(context).push(shared ? ModelChannelsPage.route(_id) : AgentApiKeysPage.route(_id));
+    await Navigator.of(context).push(ModelChannelsPage.route(_id));
     if (mounted) ref.read(agentBackendsRefreshProvider.notifier).refresh();
   }
 
@@ -264,7 +228,6 @@ class _AgentProvidersPageState extends ConsumerState<AgentProvidersPage> {
                     ? const AgentRowSpinner()
                     : const AnimatedStatusDot(tone: StatusTone.ok, size: 8),
                 chevron: false,
-                // What an environment variable on the Host supplies is not the App's to remove.
                 onTap: idle && provider.source == 'stored' ? () => unawaited(_disconnect(provider)) : null,
               ),
           ],
@@ -325,7 +288,6 @@ class _AgentProvidersPageState extends ConsumerState<AgentProvidersPage> {
     ];
   }
 
-  /// How a connected service is connected, in a few words.
   static String _how(L10n l10n, AgentAuthProvider provider) => switch ((provider.via, provider.source)) {
     ('oauth', _) => l10n.agentProvidersViaAccount,
     ('api_key', 'stored') => 'API Key',
@@ -335,15 +297,12 @@ class _AgentProvidersPageState extends ConsumerState<AgentProvidersPage> {
   };
 }
 
-/// One service's sign-in, as the Host runs it: its page to open, the code to
-/// type there, what it asks to be typed here.
 class _ProviderLoginPage extends ConsumerStatefulWidget {
   const _ProviderLoginPage({required this.backendId, required this.provider, required this.type});
 
   final String backendId;
   final AgentAuthProvider provider;
 
-  /// `oauth` or `api_key`.
   final String type;
 
   @override
@@ -365,10 +324,8 @@ class _ProviderLoginPageState extends ConsumerState<_ProviderLoginPage> {
   var _submitting = false;
   String? _answerError;
 
-  /// The prompt the field is for: a new one starts empty.
   String? _asked;
 
-  /// The sign-in page opened by itself (once).
   String? _opened;
   var _copied = false;
   Timer? _copiedTimer;
@@ -398,12 +355,10 @@ class _ProviderLoginPageState extends ConsumerState<_ProviderLoginPage> {
     super.dispose();
   }
 
-  /// A sign-in left running would keep the Host refusing the next one.
   Future<void> _release(AgentChannel channel, String? loginId) async {
     try {
       if (loginId != null) await channel.cancelBackendLogin(_id, loginId);
-    } on DshException {
-      // It had already ended.
+    } on DshException catch (_) {
     } finally {
       await channel.dispose();
     }
@@ -464,7 +419,6 @@ class _ProviderLoginPageState extends ConsumerState<_ProviderLoginPage> {
             _answer.masked = job.prompt?.type == 'secret';
           }
         });
-        // A sign-in with only a page to visit: there is nothing to read first.
         final url = job.url;
         if (url != null && job.code == null && _opened != url) {
           _opened = url;
@@ -483,7 +437,6 @@ class _ProviderLoginPageState extends ConsumerState<_ProviderLoginPage> {
     } on DshRemoteException catch (error) {
       _fail(error.message);
     } on DshException {
-      // The link dropped (the browser has the screen): asked again shortly.
       if (mounted) _timer = Timer(_pollEvery, _poll);
     }
   }
@@ -510,7 +463,6 @@ class _ProviderLoginPageState extends ConsumerState<_ProviderLoginPage> {
       });
       _timer = Timer(_pollEvery, _poll);
     } on DshException catch (error) {
-      // It may have gone through: the next poll tells.
       if (!mounted) return;
       setState(() {
         _submitting = false;
@@ -650,7 +602,6 @@ class _ProviderLoginPageState extends ConsumerState<_ProviderLoginPage> {
               line(busyDot, prompt?.type == 'code' ? l10n.agentProviderPasteHint : l10n.agentProviderBrowserHint)
             else if (prompt == null)
               line(const AgentRowSpinner(), job.message ?? l10n.agentProviderWorking),
-            // Beside a code to type, the service's own word is only that it is waiting.
             if (job.message case final message?
                 when message.isNotEmpty && code == null && (url != null || prompt != null))
               Padding(

@@ -27,9 +27,6 @@ export function readSystemBuildIdentity(getter) {
     return Object.freeze(value);
   };
   try {
-    // A changing value must not silently create a new epoch on each startup.
-    // This checks same-start consistency; stability across upgrades still comes
-    // from the pinned platform APIs, not from this two-read observation alone.
     const identity = read(), encoded = JSON.stringify(identity);
     if (JSON.stringify(read()) !== encoded) throw new Error('The native system build identity changed during startup');
     return Object.freeze({ identity,
@@ -39,8 +36,6 @@ export function readSystemBuildIdentity(getter) {
   }
 }
 
-// This fixed record is independent of ownership ledger schema 2. Both records
-// are protected by the same existing ledger lock and serialized queue.
 export function decodeAtomicState(text) {
   let value;
   try { value = JSON.parse(text); }
@@ -57,18 +52,11 @@ export function decodeAtomicState(text) {
 }
 
 export function encodeAtomicState(value) {
-  // Snapshot before an asynchronous operation can observe a caller mutation.
   const text = JSON.stringify(value);
   decodeAtomicState(text);
   return text + '\n';
 }
 
-/**
- * One fuse per live ledger. storage.transaction owns the entire operation in
- * the existing ledger queue; its io.read/commit do not enqueue recursively.
- * A new process re-arms even a same-version "available" record. Unsupported
- * and disabled records suppress native calls until the system version changes.
- */
 export async function openAtomicFuse({ storage, ownerId, systemVersion } = {}) {
   if (!storage || typeof storage.transaction !== 'function'
       || !bounded(ownerId, 256) || !bounded(systemVersion, 4096)) {
@@ -91,7 +79,6 @@ export async function openAtomicFuse({ storage, ownerId, systemVersion } = {}) {
   await storage.transaction(async io => {
     const previous = await io.read();
     if (previous !== null) {
-      // The real storage validates too; validate injected test stores equally.
       const valid = decodeAtomicState(JSON.stringify(previous));
       if (valid.systemVersion === systemVersion) state = valid.state;
     }
@@ -124,8 +111,6 @@ export async function openAtomicFuse({ storage, ownerId, systemVersion } = {}) {
           throw original;
         };
 
-        // Keep the actual ownership check and native commit adjacent in this
-        // JS turn. Pre-commit exceptions cannot be mistaken for native EINVAL.
         try {
           if (beforeCommit() !== undefined) throw new TypeError('beforeCommit must synchronously return undefined');
         } catch (error) { return rejectReturned(error); }
@@ -143,8 +128,6 @@ export async function openAtomicFuse({ storage, ownerId, systemVersion } = {}) {
         if (armed) {
           try { await persist(io, 'available'); }
           catch (cause) {
-            // The final file is already committed. This is never permission to
-            // copy again or remove that final file.
             throw Object.assign(failure('ERR_OHOS_PUBLICATION_COMMITTED_STATE', 'Publication committed but its atomic state could not be recorded', cause),
               { committed: true });
           }

@@ -1,12 +1,9 @@
 import { activity, savedSessions, mergeSessions, orderSessions, target } from './sessions.js';
 
-// Home and the picker share one in-flight enumeration per host.
 function fresh(link) {
   return link.catalog && Date.now() - link.scannedAt < 60000;
 }
 
-// Some ACP sessions publish their automatic title only in the backend's
-// history. Re-read that agent on a live transition, without probing all CLIs.
 export async function refreshTitles(app) {
   const { link, agent } = app;
   if (!app.current?.resumable || link.scanning || link.readingTitles) return;

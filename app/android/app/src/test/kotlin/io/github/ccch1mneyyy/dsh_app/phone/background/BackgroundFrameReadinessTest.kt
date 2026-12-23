@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Production capture policy only; no Android frame, transport, or snapshot behavior is simulated. */
 class BackgroundFrameReadinessTest {
     @Test fun aNonblackFirstFrameIsReadyWithoutAnExtraFrame() {
         assertEquals(BackgroundFrameReadiness.Next.READY,

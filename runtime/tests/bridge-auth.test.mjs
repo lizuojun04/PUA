@@ -1,4 +1,3 @@
-// Loopback bridge dispatch against the old and current WebServer admission contracts.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';

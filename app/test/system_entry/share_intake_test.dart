@@ -54,7 +54,6 @@ void main() {
       expect(const IncomingShare(text: '看看 https://a.com', subject: '标题').composedText, '看看 https://a.com');
       expect(const IncomingShare(text: '一篇文章 https://a.com', subject: '一篇文章').composedText, '一篇文章 https://a.com');
       expect(const IncomingShare(text: '  正文  ').composedText, '正文');
-      // A subject next to files only (a mail subject, a file name) stays out.
       expect(
         const IncomingShare(
           subject: 'IMG_1.jpg',
@@ -92,7 +91,6 @@ void main() {
       expect(link, isNotNull);
       final share = IncomingShare(text: '试试这个插件：${link!.webLink}');
       expect(share.shareLink?.webLink, link.webLink);
-      // With files it's a message about them.
       expect(
         IncomingShare(
           text: link.webLink,
@@ -122,7 +120,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(calls, ['ready']);
 
-      // A push from the native side before anyone listens.
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
         'dsh/share',
         const StandardMethodCodec().encodeMethodCall(const MethodCall('share', {'text': '先到的'})),

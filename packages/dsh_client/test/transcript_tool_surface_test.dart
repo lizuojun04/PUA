@@ -3,8 +3,6 @@ import 'package:test/test.dart';
 
 import 'support/fixtures.dart';
 
-// Captured from the actual rc.1 pruner, HistoryController and WebController.
-// Pruning changes model input; the human tool card retains its append-origin result.
 void main() {
   final frames = loadJsonl('follow_tool_pruned.jsonl');
   final opening = parseFollowFrame('tool-result-surface-fixture', frames.first) as SessionSnapshotEvent;

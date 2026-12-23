@@ -1,16 +1,3 @@
-// A stand-in for DSH + the pua bridge, for unit tests of a plugin's host
-// half and for `check --load`. It runs your `apply(ctx)` against a fake
-// cordis context, records what you register through `ctx.dshGo`, and answers
-// like the bridge: the same manifest parse, the same `ready` / `no-handler` /
-// `undeclared` issues and the same effect normalization (lib/bridge/ is the
-// bridge's own code). Zero dependencies.
-//
-//   const host = createTestHost({ dir })            // reads <dir>/package.json
-//   plugin.apply(host.ctx)
-//   host.contributions()                            // the row the app would get
-//   await host.invoke('translate', { context: { clipboard: '你好' } })
-//   await host.view('usage', { sessionId: 's1' })   // { view, stats, issues }
-//   const feed = host.subscribe('usage', { sessionId: 's1' })  // feed.data, feed.history
 import { AUDIO_TYPES, CAP_LIMITS, microModel } from './bridge/capabilities.js'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -22,7 +9,6 @@ import { chars, cleanLine, isPlainObject, sanitizeNotes, toJson, truncateChars, 
 const CONTEXT_FOR = { 'composer.actions': ['draft', 'clipboard'], 'composer.tools': ['draft', 'clipboard'], 'message.actions': ['message'] }
 const SURFACE_OF = { 'composer.actions': 'composer.actions', 'message.actions': 'message.actions', 'composer.strip': 'composer.strip', panel: 'panels', 'composer.tools': 'composer.tools', 'session.actions': 'session.actions' }
 
-/** The caps an up-to-date app sends (protocol §3.1). */
 export function defaultCaps(overrides = {}) {
   return {
     protocol: PROTOCOL,
@@ -46,7 +32,6 @@ function stripValue(d) {
 
 const recordFailure = (feed) => (error) => { feed.errors.push(String(error?.message ?? error)) }
 
-/** A feed's cleanup as the bridge runs it: it may be async, and no failure of it escapes. */
 function runCleanup(fn, failed) {
   try {
     Promise.resolve(fn()).catch(failed)
@@ -63,12 +48,6 @@ class HostError extends Error {
   }
 }
 
-/**
- * @param {{ dir?: string, pkg?: object, services?: Record<string, unknown>, caps?: object, bridge?: boolean, config?: unknown }} [options]
- *   dir: plugin directory (package.json is read from it); pkg: package.json object instead;
- *   services: other cordis services by name (e.g. { sessions }); bridge: false simulates a host
- *   without pua-bridge (the dshGo service never appears).
- */
 export function createTestHost(options = {}) {
   const dir = resolve(options.dir ?? '.')
   const pkgJson = options.pkg ?? JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
@@ -101,8 +80,6 @@ export function createTestHost(options = {}) {
     }
   }
 
-  // As the bridge does: replacing or removing a registration ends its feeds, and the disposer of
-  // one that was replaced leaves its successor alone.
   const addFeedSource = (map, id, reg) => {
     if (map.has(id)) stopFeeds(id)
     map.set(id, reg)
@@ -175,7 +152,6 @@ export function createTestHost(options = {}) {
 
   const has = (name) => (name === 'dshGo' ? options.bridge !== false : name in services)
 
-  /** A minimal cordis-like context. */
   function makeCtx(extra = {}) {
     const ctx = {
       ...services,
@@ -245,12 +221,6 @@ export function createTestHost(options = {}) {
   const pendings = new Map()
   let pendingSeq = 0
 
-  /**
-   * A deferred result (protocol §4.7) like the bridge runs it: the invoke answers at once with
-   * `pending`; `settled` resolves with { t: 'done', effects, issues } or { t: 'void', reason }.
-   * Only insert / copy / toast / patch are allowed in the result; the work gets an AbortSignal
-   * that fires on timeout or cancel.
-   */
   function startPending(id, deferred, panels, source) {
     if (!deferred.ok) {
       violations.push({ id, issues: deferred.issues })
@@ -303,9 +273,7 @@ export function createTestHost(options = {}) {
     caps,
     logs,
     violations,
-    /** Callbacks waiting for services the host does not provide. */
     pending,
-    /** What the host half registered: ids by kind (for checkManifest's `handlers` etc.). */
     registrations() {
       return {
         panels: [...regs.panels.keys()],
@@ -315,15 +283,10 @@ export function createTestHost(options = {}) {
         dataPanels: [...regs.panels].filter(([, r]) => typeof r.data === 'function').map(([id]) => id),
       }
     },
-    /** The plugin's row in GET /pua/v1/contributions for `caps`. */
     contributions(capsOverride = {}) {
       const c = { ...caps, ...capsOverride }
       return renderPlugin(parsed, { versions: [c.protocol ?? PROTOCOL], app: c.app, locale: c.locale, surfaces: c.surfaces, features: c.features }, live())
     },
-    /**
-     * POST /pua/v1/invoke. Resolves { effects, issues } like the bridge; rejects with
-     * { status, code } where the bridge would answer an error.
-     */
     async invoke(id, request = {}) {
       const surface = request.surface ?? findSurface(id)
       if (surface === undefined) throw new HostError(404, 'not-found', `${parsed.pkg} declares no contribution ${id}`)
@@ -358,7 +321,6 @@ export function createTestHost(options = {}) {
       if (norm.violation) violations.push({ id, issues: norm.issues })
       return { effects: norm.effects, issues: norm.issues }
     },
-    // Direct callback probes, not HTTP authorization/lease or scheduling simulations.
     async media(id, scope = {}, options = {}) {
       const fn = regs.media.get(id)
       if (!parsed.capabilities?.includes('audio') || !(parsed.items.media ?? []).some(x => x.id === id) || !fn) throw new HostError(404, 'not-found', 'no media')
@@ -382,13 +344,9 @@ export function createTestHost(options = {}) {
       return feed
     },
     async capabilityEvent(scope, event) {
-      // Explicit test injection only; callback returns never become effects.
-      // This probe has no lease lifecycle; its standalone signal does not model terminal revocation.
       await regs.capability.get('events')?.({ ...scope }, { signal: new AbortController().signal, ...event })
     },
-    /** Deferred results still running (each settles once: done, timeout, cancelled or error). */
     pendings,
-    /** GET /pua/v1/views/<pkg>/<id>: the view your panel(id) returns for `scope`, with stats. */
     async view(id, scope = {}, capsOverride = {}) {
       const item = parsed.items.panels.find((p) => p.id === id)
       if (item === undefined) throw new HostError(404, 'not-found', `${parsed.pkg} declares no panel ${id}`)
@@ -406,14 +364,7 @@ export function createTestHost(options = {}) {
       if (json.bytes > LIMITS.viewBytes) throw new HostError(500, 'invalid-view', `view(${id}) exceeds ${LIMITS.viewBytes} bytes`)
       return { view: json.value, stats: { bytes: json.bytes, ...viewStats(json.value) }, source: reg !== undefined ? 'registered' : 'file' }
     },
-    /**
-     * Start the data function of panel, strip or turn note `id` for `scope`. `feed.data` is the
-     * latest value as the app would hold it (nulls dropped, strip text cut to 24); `feed.history`
-     * all of them; `feed.settled` resolves once the data function has finished starting. Removing
-     * or replacing the registration stops the feed. No 4 Hz throttling here: every emit is recorded.
-     */
     subscribe(id, scope = {}) {
-      // As the bridge does: the manifest says what this id is, whatever else is registered under it.
       const kind = parsed.ids.get(id)
       const reg = { 'composer.strip': regs.strips, 'turn.note': regs.notes, panels: regs.panels }[kind]?.get(id)
       const dataFn = reg?.data
@@ -455,7 +406,6 @@ export function createTestHost(options = {}) {
       try {
         const result = dataFn({ ...scope }, emit, { protocol: caps.protocol, locale: caps.locale })
         if (typeof result === 'function') cancel = result
-        // A cleanup that arrives after stop() still has to run.
         else feed.settled = Promise.resolve(result).then((fn) => {
           if (typeof fn !== 'function') return
           if (stopped) runCleanup(fn, failed)
@@ -467,11 +417,9 @@ export function createTestHost(options = {}) {
       feeds.add(feed)
       return feed
     },
-    /** Fire a host event to the plugin's ctx.on listeners, e.g. emitEvent('session/event', session, event). */
     emitEvent(name, ...args) {
       for (const fn of listeners.get(name) ?? []) fn(...args)
     },
-    /** Run the plugin's effect disposers. */
     dispose() {
       for (const p of [...pendings.values()]) p.cancel()
       for (const feed of feeds) feed.stop()

@@ -1,6 +1,3 @@
-// Full pinned 0.3 Cordis, LlmRuntime, AgentRegistry and DeepSeekAdapter modules,
-// actual fetch and loopback HTTP. Agent/coordinator, auth and Files-store peers
-// are controlled. This is not a full AgentLoop, paid provider or upload test.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -14,8 +11,6 @@ import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes
 import { FULL_PRESET } from '../bridge/pua-bridge/lib/companion/prompt-context.js';
 
 const prefix = process.env.DSH_COMPANION_DEEPSEEK_PREFIX;
-// Runtime pins identify the current complete core package followed by companion.
-// Other packages retain their individually declared scope; this is not a full Host.
 const integration = (name, run) => test(name, {
   skip: !prefix && 'Set DSH_COMPANION_DEEPSEEK_PREFIX to the verified 0.3 companion prefix',
   concurrency: false, timeout: 15000,
@@ -150,8 +145,6 @@ async function admit(f, { retirePermit } = {}) {
       const permit = { input }; permits.push(permit);
       if (permits.length === retirePermit) {
         queued = true;
-        // The first microtask precedes beforeFetch's await continuation; the
-        // second follows it but precedes the provider's next continuation.
         queueMicrotask(() => queueMicrotask(() => { order.push('retire'); retired = true; }));
       }
       return permit;

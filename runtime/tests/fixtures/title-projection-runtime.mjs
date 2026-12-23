@@ -1,4 +1,3 @@
-// Independent real services share JSONL and per-record storage; no copied projection folds.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -22,7 +21,6 @@ export async function fixture(t) {
     finally { await rm(root, { recursive: true, force: true }); }
   });
   const id = 'title-projection-' + ++serial;
-  // Export the full published controller's private class, without recreating its algorithm.
   await symlink(join(prefix, 'node_modules'), join(root, 'node_modules'), 'dir');
   const controllerFile = join(root, 'actual-api-session-controller.mjs');
   await writeFile(controllerFile,

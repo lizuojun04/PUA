@@ -1,9 +1,3 @@
-// The second half of every 「分享…」 sheet — the code made, then its ways out in
-// one row of round keys, as on the share panel: 复制链接 · 二维码 · (图片) · 分享,
-// and for a profile 存为文件. A plugin's link always fits, so it has no file key;
-// a profile too large for a link goes out as a `.dshgo` file, or as a Gist link
-// when a GitHub token is given.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -29,20 +23,15 @@ import '../theme/theme.dart';
 import 'share_code_widgets.dart';
 import 'share_out.dart';
 
-/// The link (or file) for [payload], and the ways out.
 class ShareCodePanel extends ConsumerStatefulWidget {
   const ShareCodePanel({super.key, required this.payload, required this.title, this.onImage, this.webLink});
 
   final SharePayload payload;
 
-  /// What the link is called in the share text and under the QR code.
   final String title;
 
-  /// 「图片」: a picture card of it (a plugin the market knows).
   final VoidCallback? onImage;
 
-  /// A link of its own (a plugin's page in the official market) copied,
-  /// shown and shared instead of the share code's.
   final String? webLink;
 
   @override
@@ -98,7 +87,6 @@ class _ShareCodePanelState extends ConsumerState<ShareCodePanel> {
     });
   }
 
-  /// The link that goes out: [ShareCodePanel.webLink], else the code's.
   String? get _web => widget.webLink ?? _link?.webLink;
 
   String get _shareText {
@@ -137,7 +125,6 @@ class _ShareCodePanelState extends ConsumerState<ShareCodePanel> {
     }
   }
 
-  /// It went out (usage statistics).
   void _shared() {
     if (mounted) ref.read(usageStatsProvider.notifier).count(UsageCount.share);
   }
@@ -274,8 +261,6 @@ class _ShareCodePanelState extends ConsumerState<ShareCodePanel> {
   }
 }
 
-/// For a profile too large to inline: 「生成链接」 through a secret Gist with
-/// the person's GitHub token (kept for this app session only).
 class _GistLink extends ConsumerStatefulWidget {
   const _GistLink({required this.fileName, required this.fileText, required this.made, required this.onMade});
 
@@ -289,7 +274,6 @@ class _GistLink extends ConsumerStatefulWidget {
 }
 
 class _GistLinkState extends ConsumerState<_GistLink> {
-  /// The token kept from an earlier Gist this app session: not lost on close.
   late final String _kept = ref.read(gistTokenProvider) ?? '';
   late final TextEditingController _token = TextEditingController(text: _kept);
   bool _open = false;
@@ -302,8 +286,6 @@ class _GistLinkState extends ConsumerState<_GistLink> {
     super.dispose();
   }
 
-  /// A token typed into the open field and not yet used: closing the sheet
-  /// (drag, scrim, back) asks first. Empty, folded or used, it closes as is.
   bool _unsaved() {
     if (!_open || widget.made) return false;
     final token = _token.text.trim();
@@ -373,7 +355,6 @@ class _GistLinkState extends ConsumerState<_GistLink> {
               if (!widget.made)
                 TextButton(
                   key: const ValueKey('share-code-gist'),
-                  // Text flush with the gutter, like the field below it.
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(0, 44),
@@ -431,14 +412,12 @@ class _GistLinkState extends ConsumerState<_GistLink> {
   }
 }
 
-/// The QR code of a share link, large, on a white card (scans in both themes).
 class ShareQrPage extends StatelessWidget {
   const ShareQrPage({super.key, required this.link, required this.title});
 
   final String link;
   final String title;
 
-  /// Side of the code; the card adds [padding] around it.
   static const size = 248.0;
   static const padding = 16.0;
 

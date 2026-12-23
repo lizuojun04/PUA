@@ -1,5 +1,3 @@
-// Real NativeHost ETS body after TS erasure. Only the unavailable native module
-// boundary is supplied by this fixture; check-arkts separately validates ArkTS.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +38,6 @@ function fixture(boundary, gate = {}) {
       return boundary();
     },
   });
-  // RuntimeController owns this gate in the app, and these tests have no reset to wait for.
   module.exports.configureNativeRecovery({ prepare: async () => {}, check() {}, begin: async () => 'load', finish: async () => {}, ...gate });
   return { api: module.exports, get loads() { return loads; } };
 }

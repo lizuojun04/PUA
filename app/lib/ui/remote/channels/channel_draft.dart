@@ -1,7 +1,3 @@
-// What the channel form holds while it is being filled: every field, the
-// preset it was last filled from (a hint only: nothing is locked by it), and
-// a signature to tell whether anything changed.
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -12,7 +8,6 @@ import '../../../state/model_channels_state.dart';
 import '../../../state/providers_state.dart' show normalizeProviderKey;
 import '../../common/masked_text_controller.dart';
 
-/// One address of the channel: a protocol and its base URL.
 class EndpointDraft {
   EndpointDraft(this.protocol, String url) : url = TextEditingController(text: url);
 
@@ -21,7 +16,6 @@ class EndpointDraft {
   final key = UniqueKey();
 }
 
-/// One name = value pair (a header, an environment variable).
 class PairDraft {
   PairDraft([String name = '', String value = ''])
     : name = TextEditingController(text: name),
@@ -53,7 +47,6 @@ class ChannelDraft extends ChangeNotifier {
       for (final slot in channelModelSlots) {
         slots[slot]!.text = channel.modelSlots[slot] ?? '';
       }
-      // A slot this form has no field for (a newer Host's) is saved back as it was.
       _otherSlots = {
         for (final entry in channel.modelSlots.entries)
           if (!channelModelSlots.contains(entry.key)) entry.key: entry.value,
@@ -69,11 +62,8 @@ class ChannelDraft extends ChangeNotifier {
     }
   }
 
-  /// The preset the addresses match; null for an address of the person's own.
   ChannelPreset? preset;
 
-  /// pi's own provider for the key: the matched preset's, or the saved
-  /// channel's while its addresses are unchanged. Any other address is not it.
   String? piProvider;
   Map<String, String>? _savedEndpoints;
   String? _savedPi;
@@ -92,8 +82,6 @@ class ChannelDraft extends ChangeNotifier {
 
   List<Listenable> get _fields => [name, note, key, ...slots.values];
 
-  /// Fills the form from [preset] (null: an empty address of the person's own);
-  /// what was typed for the name, key and note stays.
   void fill(ChannelPreset? preset) {
     final named = name.text.trim();
     if (named.isEmpty || named == this.preset?.name) name.text = preset?.name ?? '';
@@ -117,8 +105,6 @@ class ChannelDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Follows the addresses: an edited preset is an address of one's own, and
-  /// one typed back to a preset's is that preset again.
   void _rematch() {
     final map = endpointMap;
     final match = presetOfEndpoints(map);
@@ -165,7 +151,6 @@ class ChannelDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The protocols not yet given an address.
   List<String> get freeProtocols => [
     for (final protocol in channelProtocols)
       if (!endpoints.any((endpoint) => endpoint.protocol == protocol)) protocol,
@@ -186,14 +171,12 @@ class ChannelDraft extends ChangeNotifier {
       if (pair.name.text.trim().isNotEmpty) pair.name.text.trim(): pair.value.text,
   };
 
-  /// The name to save: what was typed, else the preset's, else the address's host.
   String get resolvedName {
     final typed = name.text.trim();
     if (typed.isNotEmpty) return typed;
     return preset?.name ?? channelHostOf(endpointMap) ?? endpointMap.values.firstOrNull ?? '';
   }
 
-  /// The first address that is not well formed, by its protocol.
   String? get badEndpoint {
     for (final MapEntry(key: protocol, value: url) in endpointMap.entries) {
       if (url.isEmpty ? protocol != 'gemini' : Uri.tryParse(url)?.hasAuthority != true) return protocol;

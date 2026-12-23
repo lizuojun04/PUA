@@ -6,9 +6,6 @@ import 'dart:typed_data';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// Offline recovery draft. This file has not been compiled, formatted, or run.
-// The model stream is controlled; the facade and SQLite store are real.
-// HTTP/SSE decoding is covered separately by t11_reasoning_gate_test.dart.
 void main() {
   test('explicit stop and observer detachment apply terminal regex once despite a late producer end', () async {
     final h = await _open(thinking: true);
@@ -41,20 +38,14 @@ void main() {
     expect(events.whereType<TavernReasoningDelta>().map((event) => event.text).join(), 'THOUGHT');
     expect(_terminals(events), isEmpty);
 
-    // T24 observer cancellation only detaches. Explicitly stop the turn to
-    // retain this original cancellation/late-producer race regression.
     h.engine.stop(chatId);
-    // Do not await this cancellation before offering the late end: both
-    // completion paths must be ready before yielding to a microtask.
     final consumerCancellation = subscription.cancel();
     final producerClose = h.model.endAfterConsumerCancellation();
     expect(h.model.lateEndSawCancellation, isTrue);
     expect(h.model.finishedEventsAdded, 1);
-    // lateEndHadListener is recorded, not asserted. A correct implementation
-    // may already have detached its upstream subscription at this point.
     await consumerCancellation;
-    await h.engine.close(); // An independent lifecycle barrier, unlike stop().
-    await producerClose; // This is the model source, not the cancelled facade controller.
+    await h.engine.close();
+    await producerClose;
     expect(h.model.sourceCancelCalls, 1);
     expect(_terminals(events).length, lessThanOrEqualTo(1));
 
@@ -80,8 +71,6 @@ void main() {
     final subscription = h.engine.send(chatId, 'ROLL_BACK_THIS_USER').listen(events.add);
     await h.model.listening.future;
 
-    // A sync controller offers this delta to the current model listener
-    // before add() returns. No facade event is needed as a progress signal.
     h.model.add(const ModelReasoning('IGNORED'));
     expect(h.model.reasoningEventsAdded, 1);
     h.engine.stop(chatId);

@@ -1,18 +1,3 @@
-// The permission row in the attachment panel and its mode picker.
-// ```
-//                    ───
-//   权限模式                               (×)
-//   ╭──────────────────────────────────╮
-//   │ 默认                           ✓ │
-//   │ 改文件、跑命令前都先问你            │
-//   │ 计划模式                          │
-//   │ 只读，先拿出方案，你同意后再动手      │
-//   │ 跳过权限确认                     ⚠ │
-//   ╰──────────────────────────────────╯
-//          新对话默认：默认
-//          设为新对话默认 ›
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show AgentOption;
@@ -32,11 +17,8 @@ import '../../common/sheet_title_bar.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-/// The modes that skip approvals: DSH's 「完全权限」 tone, asked before.
 bool agentModeRisky(String mode) => agentModeIsBypass(mode);
 
-/// The safe default mode for [backendId] among [modes], used as fallback display
-/// and when tapping quick-reset on the permission row.
 String agentSafeDefaultMode(String backendId, [List<AgentOption> modes = const []]) {
   final preferred = backendId == 'codex' ? 'auto' : 'default';
   if (modes.any((o) => o.id == preferred)) return preferred;
@@ -44,8 +26,6 @@ String agentSafeDefaultMode(String backendId, [List<AgentOption> modes = const [
   return nonBypass?.id ?? preferred;
 }
 
-/// Resolves the currently displayed mode option for [view], falling back to the
-/// backend's default option so the permission entry stays visible on new chats.
 AgentOption? agentActiveModeOption(AgentChatView view) {
   final modes = view.capabilities.modes;
   if (modes.isEmpty && view.mode == null) return null;
@@ -53,8 +33,6 @@ AgentOption? agentActiveModeOption(AgentChatView view) {
   return modes.where((o) => o.id == target).firstOrNull ?? AgentOption(id: target, label: target);
 }
 
-/// What a mode does, for DSH, Claude, Codex, agy and generic ACP backends when
-/// the backend sent no description (or when phone has no sandbox for Codex).
 String? agentModeHint(L10n l10n, String backend, String mode) => switch ((backend, mode)) {
   ('claude', 'default') => l10n.agentControlModeDefault,
   ('claude', 'acceptEdits') => l10n.agentControlModeAcceptEdits,
@@ -77,8 +55,6 @@ String? agentModeHint(L10n l10n, String backend, String mode) => switch ((backen
   _ => null,
 };
 
-/// Subtitle for [option] on [backend]: prefers the phone-specific Codex warning
-/// on `auto`, else any backend description, else [agentModeHint].
 String? agentModeSubtitle(L10n l10n, String backend, AgentOption option) {
   if (!isDesktop && backend == 'codex' && option.id == 'auto') return l10n.agentControlModeCodexPhone;
   final desc = option.description?.trim();
@@ -86,8 +62,6 @@ String? agentModeSubtitle(L10n l10n, String backend, AgentOption option) {
   return agentModeHint(l10n, backend, option.id);
 }
 
-/// Whether the permission mode entry should appear for [view]: always visible
-/// whenever the backend exposes modes (including default / auto).
 bool agentShowsMode(AgentChatView view) => view.capabilities.modes.isNotEmpty || view.mode != null;
 
 class AgentPermissionRow extends ConsumerStatefulWidget {
@@ -150,10 +124,8 @@ class _ModeSheet extends ConsumerStatefulWidget {
 }
 
 class _ModeSheetState extends ConsumerState<_ModeSheet> {
-  /// Picked here and not yet switched.
   String? _picked;
 
-  /// Inline error from the last live `setMode` attempt.
   String? _error;
 
   bool _savingDefault = false;
@@ -198,7 +170,6 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final dsh = DshColors.of(context);
-    // Before a session: what new chats start on (or an asleep chat's own mode).
     final view = ref.watch(agentChatControlsProvider).view;
     final modes = view.capabilities.modes;
     final asleep = !view.started && view.saved != null;
@@ -210,7 +181,6 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
           ),
         ) ??
         view.backendId;
-    // What new chats start on (agent_settings_page's 新对话默认值).
     final defaults = ref.watch(agentChatDefaultsProvider(view.backendId));
     final startsOn = switch (defaults.mode) {
       final id? => modes.where((o) => o.id == id).firstOrNull?.label ?? id,

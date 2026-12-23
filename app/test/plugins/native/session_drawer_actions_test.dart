@@ -1,9 +1,3 @@
-// Native `session.actions` mounted in `DrawerSessionList`'s long-press/context
-// action sheet (shared by mobile/tablet `SessionsDrawer` and `DesktopSidebar`):
-// grouped by plugin under its display title after built-in actions, dispatched
-// with the tapped tile's `sessionId` (including non-active sessions), isolated
-// per session in `nativeControlKey`, and guarded against stale host switches.
-
 import 'dart:async';
 
 import 'package:dsh_app/plugins/native/native_model.dart';
@@ -79,7 +73,6 @@ Future<({ProviderContainer container, int Function() closedCount})> _pumpDrawer(
     await tester.pump(const Duration(milliseconds: 50));
   }
   expect(container.read(drawerScopeProvider)?.readOnly, isFalse);
-  // Let SessionsController's initial 400 ms refresh debounce settle before long-pressing.
   await pumpFrames(tester);
   await tester.pumpAndSettle();
   return (container: container, closedCount: () => closed);
@@ -132,10 +125,8 @@ void main() {
     expect(find.byKey(const ValueKey('drawer-session-action|toolbox|export')), findsOneWidget);
     expect(find.byKey(const ValueKey('drawer-session-action|toolbox|tag')), findsOneWidget);
     expect(find.byKey(const ValueKey('drawer-session-action|notes|summary')), findsOneWidget);
-    // Built-in group appears above plugin groups.
     expect(tester.getTopLeft(find.text('导出对话')).dy, greaterThan(tester.getTopLeft(find.text('重命名')).dy));
     expect(tester.getTopLeft(find.text('生成纪要')).dy, greaterThan(tester.getTopLeft(find.text('打标签')).dy));
-    // An action with no icon falls back to the generic plugin icon.
     final tagTile = tester.widget<ListTile>(find.byKey(const ValueKey('drawer-session-action|toolbox|tag')));
     expect((tagTile.leading as Icon?)?.icon, AppIcons.plugin);
     expect(tester.takeException(), isNull);
@@ -195,7 +186,6 @@ void main() {
       ..answer = (inv) => inv.scope.sessionId == 's1' ? first.future : second.future;
     final harness = await _pumpDrawer(tester, bridge, activeSession: 's1');
 
-    // Start in-flight invocation on s1.
     await tester.longPress(find.widgetWithText(SessionTile, '当前对话'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
@@ -207,7 +197,6 @@ void main() {
     expect(harness.container.read(nativeWorkProvider.notifier).busy(keyS1), isTrue);
     expect(harness.container.read(nativeWorkProvider.notifier).busy(keyS2), isFalse);
 
-    // Re-open s1's sheet: tile is disabled while busy (spinner animates, so pump fixed frames).
     await tester.longPress(find.widgetWithText(SessionTile, '当前对话'));
     await pumpFrames(tester);
     final busyTile = tester.widget<ListTile>(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
@@ -215,7 +204,6 @@ void main() {
     Navigator.of(tester.element(find.byKey(const ValueKey('drawer-session-action|toolbox|export')))).pop();
     await pumpFrames(tester);
 
-    // Open s2's sheet: same action is enabled and invokes with scope.sessionId == 's2'.
     await tester.longPress(find.widgetWithText(SessionTile, '后台对话'));
     await tester.pumpAndSettle();
     final s2Tile = tester.widget<ListTile>(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
@@ -250,7 +238,6 @@ void main() {
     await tester.longPress(find.widgetWithText(SessionTile, '后台对话'));
     await tester.pumpAndSettle();
 
-    // Switch host while sheet is open: stale deletionOwner must prevent dispatch.
     harness.container.read(activeHostProvider.notifier).select(const HostRef.ssh('other'));
     await tester.pumpAndSettle();
 
@@ -321,7 +308,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(bridge.invocations.single.scope, const DshGoScope(sessionId: 's2'));
 
-    // Simulate mobile drawer closing (Visibility maintainState: true) while invoke is still in flight.
     open.value = false;
     await tester.pumpAndSettle();
 
@@ -396,7 +382,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('drawer-session-action|toolbox|switch-then-insert')));
     await tester.pumpAndSettle();
 
-    // While the opened page (settings) is on top, switch active host before popping back.
     final nav = Navigator.of(tester.element(find.byType(DrawerSessionList, skipOffstage: false)));
     expect(nav.canPop(), isTrue);
     container.read(activeHostProvider.notifier).select(const HostRef.ssh('other-host'));

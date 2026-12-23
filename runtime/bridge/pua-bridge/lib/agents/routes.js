@@ -1,19 +1,3 @@
-// /pua/v1/agent-backends: external agent backends on this host (docs/architecture.md,
-// docs/design/bridge-contract.md).
-//
-//   GET  /pua/v1/agent-backends        backends with detection (?lang=en|zh, ?refresh=1, ?only=[...], ?mode=fast, ?wsl=0|1)
-//   GET  /pua/v1/agent-backends/sessions  a backend's saved sessions (?backend=, ?cwd=)
-//   GET  /pua/v1/agent-backends/image     the bytes of an image an event described (?key=, ?id=)
-//   WS   /pua/v1/agent-backends/channel   open/attach sessions, their events, input and decisions
-//
-// Channel frames are JSON. Client requests carry an `id` and get one reply
-// `{id, ok, result | error}`; the host pushes `{op: 'events' | 'closed', key, ...}`,
-// and `{op: 'install-progress', requestId, stage, ...}` while an install it asked for runs.
-// After `link` the same socket also carries frames between the two nodes (hive/node.js):
-// they are arrays, so the two never mix.
-//
-// The hub belongs to the plugin (remote.js), which also serves it over Remote;
-// these routes borrow it, and closing them only closes their sockets.
 import { acceptUpgrade } from '../native/ws.js';
 import { AgentError } from './hub.js';
 import { agentString as str, createAgentCommands } from './commands.js';
@@ -119,12 +103,9 @@ export function createAgentRoutes({ send, getHub }) {
   };
 }
 
-/** One client's channel: its attachments end with the socket, the sessions do not. */
 export function serve(connection, hub, extra = {}) {
   const attached = new Map();
   const catalogStop = new AbortController();
-  // Per key, the newest attach still waiting for capabilities: a later
-  // attach, detach or close supersedes it.
   const attaching = new Map();
   let closed = false;
   let link;
@@ -136,14 +117,11 @@ export function serve(connection, hub, extra = {}) {
     try {
       const prepared = await hub.prepareAttachment(key);
       if (closed || attaching.get(key) !== pending) throw cancelled();
-      // This attachment's own listener holds events until the reply carrying
-      // the log so far has gone out (see the message handler).
       let held = [];
       let attachment;
       const current = () => !closed && attached.get(key) === attachment;
       const deliver = message => {
         push(message);
-        // A held terminal must follow its snapshot before releasing this attachment.
         if (message.op === 'closed') {
           attached.delete(key);
           attachment.detach();
@@ -157,7 +135,6 @@ export function serve(connection, hub, extra = {}) {
       });
       attached.set(key, attachment);
       const { detach, ...view } = attachment;
-      // Iterating the array itself: an event held during the flush is flushed too.
       const release = () => { for (const message of held) deliver(message); held = null; };
       return { ...view, [SNAPSHOT]: { current, release } };
     } finally {
@@ -186,7 +163,6 @@ export function serve(connection, hub, extra = {}) {
     link(message) {
       const peer = str(message.node, 64);
       if (!peer) throw new AgentError('bad-request', 'node is required');
-      // The reply names this node before its first frame goes out.
       return { v: 1, node: hub.node.id, [SNAPSHOT]: { current: () => !closed, release() { link?.down(); link = hub.node.link(peer, push); } } };
     },
     detach(message) {

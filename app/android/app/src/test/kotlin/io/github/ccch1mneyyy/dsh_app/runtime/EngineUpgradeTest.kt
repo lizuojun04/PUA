@@ -69,8 +69,6 @@ class EngineUpgradeTest {
             })
             assertThrows(IOException::class.java) { transaction.activate("new", spec) }
             assertTrue("step not exercised: $step", hit)
-            // install() discards staging on every retry. The durable payload must
-            // be sufficient without either the old APK asset or staging.
             File(base, "staging").deleteRecursively()
             EngineUpgrade(base, sync = {}).recover()
             assertCurrent()

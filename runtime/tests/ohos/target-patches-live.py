@@ -103,8 +103,6 @@ def main():
 
     def clone(label):
         path = work / label
-        # Do not silently fall back to another full installation/copy when disk
-        # layout makes hard-link sharing unavailable.
         shutil.copytree(pristine, path, symlinks=True, copy_function=os.link)
         owned.append(path)
         return path

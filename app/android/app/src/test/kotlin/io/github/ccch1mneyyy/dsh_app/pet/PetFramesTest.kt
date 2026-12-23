@@ -13,10 +13,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
-/**
- * The alpha of a palette PNG (how the bundled sheets are stored: 4- or 8-bit indices with a tRNS
- * table), decoded by hand: unit tests compile against android.jar, without javax.imageio.
- */
 private class PaletteAlpha(val width: Int, val height: Int, private val alpha: ByteArray) {
     fun alpha(x: Int, y: Int): Int = alpha[y * width + x].toInt() and 0xff
 
@@ -95,10 +91,6 @@ private class PaletteAlpha(val width: Int, val height: Int, private val alpha: B
 }
 
 
-/**
- * The out-of-app window's frames (rest, held around the lifted pose, grown around every animation
- * that reaches past rest), where they are touched, and their placement.
- */
 class PetFramesTest {
     private fun packDir(id: String): File? =
         generateSequence(File("").absoluteFile) { it.parentFile }
@@ -111,7 +103,6 @@ class PetFramesTest {
         return PetPack.parse(File(dir, "pack.json").readText())
     }
 
-    /** Every bundled pack: each directory under assets/pets with a pack.json. */
     private val packs: List<String> by lazy {
         val root = packDir("deepy-whale")?.parentFile
         assertNotNull("bundled packs", root)
@@ -123,11 +114,9 @@ class PetFramesTest {
     private fun frames(p: PetPack, size: String = "medium", density: Float = 2.75f) =
         PetFrames.of(p, p.windowBox(), p.screenScale(PetSize.fromName(size), density))
 
-    /** What the out-of-app pet may show, but the drag pose (held): every state's, tier's, bonus, idle action and reaction; not roam's. */
     private fun shownAnims(p: PetPack) =
         p.usedAnimations(skipStates = setOf("roam")).map { p.animations.getValue(it) }.filter { it.name != p.reaction("drag")?.name }
 
-    /** Per pack and animation: the visible pixels of all its frames, in cell (sheet) px, [l, t, r, b). */
     private val opaqueCache = HashMap<String, IntArray>()
 
     private fun opaque(id: String, a: PetAnimation): IntArray = opaqueCache.getOrPut("$id/${a.name}") {
@@ -149,16 +138,11 @@ class PetFramesTest {
         b
     }
 
-    /**
-     * Against the art itself: the visible pixels of every frame of [a], in physical px around the
-     * rest origin, as PetView's drawBitmap(src, dst) scales the cell into [PetFrames.cell].
-     */
     private fun drawn(id: String, a: PetAnimation, f: PetFrames): FramePx {
         val dst = f.cell(a)
         val o = opaque(id, a)
         val sx = dst.width.toDouble() / a.frameW
         val sy = dst.height.toDouble() / a.frameH
-        // Outwards to whole pixels (a pixel partly covered is drawn), past float noise on exact edges.
         fun out(v: Double, up: Boolean) = (if (up) ceil(v - 1e-6) else floor(v + 1e-6)).toInt()
         return FramePx(
             out(dst.left + o[0] * sx, false), out(dst.top + o[1] * sy, false),
@@ -166,20 +150,15 @@ class PetFramesTest {
         )
     }
 
-    // A 1080×2400 phone: 96 px status bar, 63 px gesture bar (as EdgeSnapTest).
     private val portrait = SafeArea(1080, 2400, left = 0, top = 96, right = 0, bottom = 63)
 
-    /** The held bug: picked up, Deepy is drawn 14 art px higher than the window ever reached. */
     @Test fun deepyHeldGrowsUpwardsAroundTheLiftedPose() {
         val p = shipped("deepy-whale")
         val drag = p.reaction("drag")!!
         assertEquals("react-drag", drag.name)
-        // Rest: wide hit box (8, 18, 44 × 31) with the idle cell's shadow row → 44 × 32 art px.
         assertEquals(PetBox(8f, 18f, 44f, 32f), p.windowBox())
-        // Medium on a 2.75 phone: the app's 4 whole px per art px (petDevicePixels).
         val f = frames(p)
         assertEquals(FramePx(0, 0, 176, 128), f.rest)
-        // react-drag's cell starts at y 4: (4 − 18) × 4 = 56 px above the rest frame.
         assertEquals(FramePx(8, -56, 172, 128), f.cell(drag))
         assertFalse(f.rest.contains(f.cell(drag)))
         assertEquals(FramePx(0, -56, 176, 128), f.held)
@@ -191,35 +170,25 @@ class PetFramesTest {
         val p = shipped("whale-girl")
         val drag = p.reaction("drag")!!
         assertEquals(PetBox(10f, 12f, 54f, 49f), p.windowBox())
-        // Crisp: 2 px per art px. drag reaches 5 art px left and 2 up of the rest frame.
         val f = frames(p)
         assertEquals(FramePx(0, 0, 108, 98), f.rest)
         assertEquals(FramePx(-10, -4, 108, 98), f.cell(drag))
         assertEquals(FramePx(-10, -4, 108, 98), f.held)
     }
 
-    /**
-     * The bug (群友, 11-01): out of the app, thinking's cloud and juggling's notes and props were cut
-     * off. Only happy, waking and typing had their own frame; everything else drew into the rest
-     * frame, and this much of the art (medium on a 2.75 phone) fell outside it.
-     */
     @Test fun thinkingAndJugglingWereCutAtRest() {
         val deepy = shipped("deepy-whale")
         val d = frames(deepy)
         assertEquals(FramePx(0, 0, 176, 128), d.rest)
-        // thinking: the cloud 45 px (11.2 art px) over the rest frame's top and 31 px (7.6) left of it.
         assertEquals(FramePx(-31, -45, 155, 128), drawn("deepy-whale", deepy.primary("thinking", 0), d))
-        // juggling, one sub-agent: music, 32 px up and 24 left; two or more: conducting, 72 up and 28 left.
         assertEquals(FramePx(-24, -32, 168, 128), drawn("deepy-whale", deepy.primary("juggling", 1), d))
         assertEquals(FramePx(-28, -72, 176, 128), drawn("deepy-whale", deepy.primary("juggling", 2), d))
         val girl = shipped("whale-girl")
         val g = frames(girl)
         assertEquals(FramePx(0, 0, 108, 98), g.rest)
-        // thinking: 22 px (11 art px) up and 6 right; conducting 22 up, 20 left, 8 right; music 4 left, 2 up.
         assertEquals(FramePx(4, -22, 114, 98), drawn("whale-girl", girl.primary("thinking", 0), g))
         assertEquals(FramePx(-20, -22, 116, 98), drawn("whale-girl", girl.primary("juggling", 2), g))
         assertEquals(FramePx(-4, -2, 106, 98), drawn("whale-girl", girl.primary("juggling", 1), g))
-        // Now each is whole in the frame the window takes for it.
         for ((id, p, f) in listOf(Triple("deepy-whale", deepy, d), Triple("whale-girl", girl, g))) {
             for (a in listOf(p.primary("thinking", 0), p.primary("juggling", 1), p.primary("juggling", 2))) {
                 val art = drawn(id, a, f)
@@ -229,27 +198,20 @@ class PetFramesTest {
         }
     }
 
-    /** Deepy: each animation grows only where its art reaches past the rest frame. */
     @Test fun deepyGrowsOnlyWhereEachAnimationNeedsIt() {
         val p = shipped("deepy-whale")
         val f = frames(p)
-        // typing: the laptop, 8 art px left (32 px); above only its top row's 1 art px; right and bottom as at rest.
         assertEquals(FramePx(-32, -4, 176, 128), f.grown["typing"])
-        // happy jumps 13 art px up and reaches 8 left; waking jumps 14 up (its last row rounds 1 px below).
         assertEquals(FramePx(-32, -52, 176, 128), f.grown["happy"])
         assertEquals(FramePx(0, -56, 176, 128), f.grown["waking"])
-        // thinking's cloud: 12 art px up, 8 left; music 8 up, 6 left; conducting and building 18 up.
         assertEquals(FramePx(-32, -48, 176, 128), f.grown["thinking"])
         assertEquals(FramePx(-24, -32, 176, 128), f.grown["music"])
         assertEquals(FramePx(-28, -72, 176, 128), f.grown["conducting"])
         assertEquals(FramePx(-24, -72, 176, 128), f.grown["building"])
-        // Zzz: 16 art px up, 6 left.
         assertEquals(FramePx(-24, -64, 176, 128), f.grown["sleeping"])
-        // Inside rest already: no frame of its own. The drag pose has held instead.
         assertNull(f.grown["carrying"])
         assertNull(f.grown["idle"])
         assertNull(f.grown["react-drag"])
-        // Docked, room for all of it: 16 px more above than for happy / waking / typing alone, no more to the left.
         assertEquals(FramePx(-32, -72, 176, 128), f.reach)
         assertEquals(f.grown["music"], f.frameFor(p.primary("working", 2), holding = false))
     }
@@ -257,20 +219,16 @@ class PetFramesTest {
     @Test fun girlGrowsOnlyWhereEachAnimationNeedsIt() {
         val p = shipped("whale-girl")
         val f = frames(p)
-        // typing: what it shows above her head reaches 8 art px up, and nothing reaches past rest elsewhere.
         assertEquals(FramePx(0, -16, 108, 98), f.grown["typing"])
         assertEquals(FramePx(-10, -12, 108, 98), f.grown["happy"])
         assertEquals(FramePx(-2, -2, 108, 98), f.grown["waking"])
-        // thinking: 11 art px up and 3 right; conducting 11 up, 10 left and 4 right; carrying only left.
         assertEquals(FramePx(0, -22, 114, 98), f.grown["thinking"])
         assertEquals(FramePx(-20, -22, 116, 98), f.grown["conducting"])
         assertEquals(FramePx(-20, 0, 108, 98), f.grown["carrying"])
-        // The attention extras, not just happy.
         assertEquals(FramePx(-6, -2, 108, 98), f.grown["smile-hearts"])
         assertEquals(FramePx(-20, -22, 116, 98), f.reach)
     }
 
-    /** Every size on several screens: idle whole at rest, the drag pose whole while held, every other animation in its frame. */
     @Test fun everyFrameHoldsItsCell() {
         for (id in packs) {
             val p = shipped(id)
@@ -293,10 +251,6 @@ class PetFramesTest {
         }
     }
 
-    /**
-     * Against the art: every visible pixel of every react-drag / drag frame lands inside the held
-     * frame, and for Deepy a good part of the body was above the rest frame.
-     */
     @Test fun everyDragPixelIsInsideTheHeldFrame() {
         for (id in packs) {
             val p = shipped(id)
@@ -308,13 +262,6 @@ class PetFramesTest {
         }
     }
 
-    /**
-     * Against the art, for every bundled pack, every animation the pet may show out of the app,
-     * every size, several screens: every visible pixel of every frame lands inside the cell PetView
-     * draws it in, the window frame it shows in, the docked reach and the picture the bubble keeps
-     * clear of. And the frame reaches past rest on a side only as far as the art does (within one
-     * art px of rounding), so the dead spot over other apps grows no more than it must.
-     */
     @Test fun everyAnimationIsWholeAndGrowsOnlyWhereNeeded() {
         for (id in packs) {
             val p = shipped(id)
@@ -334,9 +281,7 @@ class PetFramesTest {
                         continue
                     }
                     assertTrue("$where (reach)", f.reach.contains(g))
-                    // Grown exactly when the art would be cut at rest.
                     assertEquals("$where (grown iff cut)", !f.rest.contains(d), a.name in f.grown)
-                    // Per side: as at rest unless the art reaches past it there, and then no further than the art.
                     if (g.left < 0) assertTrue("$where left", d.left < 0 && d.left - g.left <= k) else assertEquals(where, 0, g.left)
                     if (g.top < 0) assertTrue("$where top", d.top < 0 && d.top - g.top <= k) else assertEquals(where, 0, g.top)
                     if (g.right > f.rest.right) assertTrue("$where right", d.right > f.rest.right && g.right - d.right <= k) else assertEquals(where, f.rest.right, g.right)
@@ -346,10 +291,6 @@ class PetFramesTest {
         }
     }
 
-    /**
-     * Touch stays on the body: a grown window draws the cloud, the Zzz and the air over a jump but
-     * doesn't take them as the pet's. The rest frame always counts, as it always did.
-     */
     @Test fun touchesCountOnTheBodyOnly() {
         for (id in packs) {
             val p = shipped(id)
@@ -367,19 +308,15 @@ class PetFramesTest {
         }
         val p = shipped("deepy-whale")
         val f = frames(p)
-        // thinking: the whole cloud shows, none of it is a target.
         val thinking = p.primary("thinking", 0)
         assertEquals(f.rest, f.hit(thinking))
         val cloud = drawn("deepy-whale", thinking, f)
         assertTrue(f.frameFor(thinking, holding = false).contains(cloud.left + 1f, cloud.top + 1f))
         assertFalse(f.hit(thinking).contains(cloud.left + 1f, cloud.top + 1f))
-        // happy: the air over the rest frame isn't the pet's either (the chat page hit-tests the wide box too).
         assertEquals(f.rest, f.hit(p.primary("attention", 0)))
-        // typing: the laptop is (byAnim typing reaches x 0), as on the chat page.
         val typing = p.primary("working", 1)
         assertEquals(FramePx(-32, 0, 176, 128), f.hit(typing))
         assertTrue(f.hit(typing).contains(-16f, 60f))
-        // Put down before the state's sheet is back: the lifted body (byAnim react-drag) still counts.
         assertEquals(FramePx(0, -48, 176, 128), f.hit(p.reaction("drag")))
     }
 
@@ -397,13 +334,11 @@ class PetFramesTest {
         assertEquals(poke, shown)
         assertFalse(p.pixelArt)
 
-        // Sleep's actual art reaches beyond poke's rest window on both sides.
         val asleep = drawn("pink-fish", outgoing, f)
         assertFalse(f.frameFor(shown, holding = false).contains(asleep))
         val during = f.frameFor(shown, holding = false, fadingFrom = outgoing)
         assertTrue(during.contains(asleep))
         assertTrue(during.contains(f.cell(shown)))
-        // Once the outgoing picture is gone, do not keep its extra touch-blocking area.
         assertEquals(f.rest, f.frameFor(shown, holding = false, fadingFrom = null))
     }
 
@@ -416,13 +351,11 @@ class PetFramesTest {
         assertEquals(f.held, f.frameFor(idle, holding = true))
         assertEquals(f.held, f.frameFor(typing, holding = true))
         assertEquals(f.held, f.frameFor(null, holding = true))
-        // Let go while the state's sheet is still decoding: the lifted picture is still up.
         assertEquals(f.held, f.frameFor(drag, holding = false))
         assertEquals(f.grown["typing"], f.frameFor(typing, holding = false))
         assertEquals(f.grown["happy"], f.frameFor(p.primary("attention", 0), holding = false))
         assertEquals(f.rest, f.frameFor(idle, holding = false))
         assertEquals(f.rest, f.frameFor(null, holding = false))
-        // A tap's reaction and thinking's cloud now get theirs too.
         assertEquals(f.grown.getValue("react-left"), f.frameFor(p.reaction("tapLeft"), holding = false))
         assertEquals(f.grown.getValue("thinking"), f.frameFor(p.primary("thinking", 0), holding = false))
         assertEquals(f.grown.getValue("idle-look"), f.frameFor(p.animations.getValue("idle-look"), holding = false))
@@ -437,7 +370,6 @@ class PetFramesTest {
         assertEquals(f.rest, f.frameFor(p.animations.getValue("typing"), holding = false))
     }
 
-    /** Growing and shrinking moves nothing: a cell lands on the same screen pixels in every frame. */
     @Test fun theAnchorStaysPutAcrossFrames() {
         val p = shipped("deepy-whale")
         val f = frames(p)
@@ -447,7 +379,6 @@ class PetFramesTest {
             val cell = f.cell(anim)
             val screens = all.map { frame ->
                 val window = PetFrames.windowAt(rest, frame)
-                // PetView draws the cell at (cell − frame origin) inside the window.
                 WindowPos(window.x + cell.left - frame.left, window.y + cell.top - frame.top)
             }.toSet()
             assertEquals(anim.name, setOf(WindowPos(rest.x + cell.left, rest.y + cell.top)), screens)
@@ -457,11 +388,6 @@ class PetFramesTest {
         assertEquals(WindowPos(907 - 32, 1405 - 4), PetFrames.windowAt(rest, f.grown.getValue("typing")))
     }
 
-    /**
-     * Docked anywhere, every frame the window may take there (typing's laptop, happy's jump,
-     * thinking's cloud, conducting's props) is inside the margins: no frame has to move the pet, none
-     * reaches under a bar or off the screen, so nothing drawn is cut by the screen's edge either.
-     */
     @Test fun theDockLeavesRoomForEveryGrownFrame() {
         val landscape = SafeArea(2400, 1080, left = 96, top = 0, right = 0, bottom = 63)
         for (id in packs) {
@@ -479,7 +405,6 @@ class PetFramesTest {
                             assertTrue(where, w.x >= area.left + m && w.x + frame.width <= area.screenW - area.right - m)
                             assertTrue(where, w.y >= area.top + m && w.y + frame.height <= area.screenH - area.bottom - m)
                         }
-                        // Released where it docked: the same dock back.
                         val again = EdgeSnap.dockFor(rest, f.rest.width, f.reach, area, m)
                         assertEquals(dock.side, again.side)
                         assertEquals(y, again.yFraction, 0.01f)
@@ -489,7 +414,6 @@ class PetFramesTest {
         }
     }
 
-    /** With nothing past the rest frame, the dock is exactly what it was. */
     @Test fun aRestOnlyReachDocksAsBefore() {
         val w = 165
         val h = 120
@@ -503,7 +427,6 @@ class PetFramesTest {
         }
     }
 
-    /** Away from the edges, held follows the finger exactly: the dock on release is as before. */
     @Test fun heldFollowsTheFingerAndReleasesWhereTheRestFrameIs() {
         val f = frames(shipped("deepy-whale"))
         val start = WindowPos(400, 1200)
@@ -515,7 +438,6 @@ class PetFramesTest {
         assertEquals(old, rest)
     }
 
-    /** At every edge the whole held window, lifted head and all, stays on screen and clear of the bars. */
     @Test fun heldStaysWholeOnScreenAtTheEdges() {
         val f = frames(shipped("deepy-whale"))
         val m = 22
@@ -526,22 +448,17 @@ class PetFramesTest {
             assertTrue(where, w.x >= 0 && w.x + f.held.width <= portrait.screenW)
             assertTrue(where, w.y >= portrait.top && w.y + f.held.height <= portrait.screenH - portrait.bottom)
         }
-        // Pinned to the top, the rest frame sits 56 px lower than the window, so the head shows.
         val pinned = EdgeSnap.carry(top, 0, -3000, f.held, portrait)
         assertEquals(portrait.top, pinned.y)
         assertEquals(portrait.top + 56, PetFrames.restOf(pinned, f.held).y)
-        // The release reads where the finger put the rest frame (as before the window grew), so the
-        // top dock is still reachable.
         val drop = EdgeSnap.clampDrag(top.x, top.y - 3000, f.rest.width, f.rest.height, portrait)
         val dock = EdgeSnap.dockFor(drop, f.rest.width, f.reach, portrait, m)
         assertEquals(Side.RIGHT, dock.side)
         assertEquals(0f, dock.yFraction)
     }
 
-    /** Dragged into a corner on the left: the held window stops at the screen edge, no part cut. */
     @Test fun girlHeldAtTheLeftEdgeKeepsItsSwingingSide() {
         val f = frames(shipped("whale-girl"))
-        // drag reaches 10 px left of the rest frame: pushed against x 0, the rest frame stops at 10.
         val w = EdgeSnap.carry(WindowPos(300, 1000), -3000, 0, f.held, portrait)
         assertEquals(0, w.x)
         assertEquals(10, PetFrames.restOf(w, f.held).x)

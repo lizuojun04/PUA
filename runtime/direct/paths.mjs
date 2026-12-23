@@ -4,14 +4,6 @@ import { realpath } from 'node:fs/promises';
 
 const within = (value, root) => value === root || value.startsWith(`${root}/`);
 
-/**
- * One physical spelling for engine cwd/fs/module paths. The whole rootfs is
- * bound at this identical absolute path after direct has been prepared, so
- * saved physical paths remain usable on rollback without changing defaults
- * for installations that have never prepared a direct launch.
- * Legacy guest paths are accepted at DSH's typed filesystem/cwd boundaries;
- * arbitrary shell output and Markdown are deliberately never rewritten.
- */
 export function createPaths(rootfs, mounts = []) {
   if (typeof rootfs !== 'string' || !rootfs.startsWith('/') || rootfs === '/') {
     throw new Error('direct paths: rootfs must be a non-root absolute directory');
@@ -39,21 +31,12 @@ export function createPaths(rootfs, mounts = []) {
   function cwd(value) {
     return value === undefined ? undefined : toHost(value instanceof URL ? fileURLToPath(value) : value);
   }
-  // Executable identities can be lexically normalized. File-tool spellings keep
-  // `link/..` intact so the existing fs provider retains physical path semantics.
   const executable = (value) => typeof value === 'string' && value.startsWith('/')
     ? posix.normalize(toHost(value)) : value;
   const requiresProot = (value) => typeof value === 'string' && within(toHost(value), `${root}/root/.l2s`);
-  // A broad mount can contain a more specific replacement (for example /sys
-  // with an empty /sys/fs/selinux). A native symlink must not expose the hidden
-  // original merely because it sits below that broad host source.
   const containsExecutionPath = (value) => typeof value === 'string' &&
     (within(value, root) || (mounts.some((mount) => within(value, mount.host)) && toHost(toGuest(value)) === value));
 
-  // Session creation is a typed filesystem boundary too. Resolve the existing
-  // ancestor before recursive mkdir, retaining physical link/.. semantics and
-  // the same L2S/execution-world refusal as the file provider. Metadata keeps
-  // its caller spelling; no global fs method or session header is rewritten.
   async function prepareDirectory(value) {
     const mapped = toHost(value);
     if (typeof mapped !== 'string' || mapped.length === 0) throw new TypeError('direct paths: directory must be a nonempty string');

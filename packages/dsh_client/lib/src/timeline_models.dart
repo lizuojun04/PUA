@@ -1,4 +1,3 @@
-/// Wire values of the Timeline owner's custom RPC channel.
 library;
 
 import 'errors.dart';
@@ -6,7 +5,6 @@ import 'json.dart';
 
 enum TimelineIntent { pause, resume }
 
-/// `sending` is Host-owned and cannot be submitted as a delivery receipt.
 enum TimelineDelivery { accepted, unknown }
 
 enum TimelinePriority {
@@ -62,8 +60,6 @@ final class TimelineControlOutcome {
     return TimelineControlOutcome(status: _string(map['status'], 'status'), at: _time(map['at'], 'at'));
   }
 
-  /// applied, completed, unavailable, answered or superseded. These confirm
-  /// recorded task state, not the absence of external side effects.
   final String status;
   final DateTime at;
 }
@@ -154,9 +150,6 @@ final class TimelineControlResult {
 
   final TimelineAnnotation annotation;
 
-  /// True asks the caller to send a normal Session prompt with this context
-  /// and then save accepted/unknown via the delivery action. Saving this
-  /// result alone does not mean the agent paused or resumed the task.
   final bool dispatch;
   final Object? context;
 }

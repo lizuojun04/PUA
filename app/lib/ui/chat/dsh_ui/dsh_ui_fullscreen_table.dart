@@ -1,11 +1,3 @@
-// A `table` full screen: scrolls both ways while the header row and the
-// first column stay put. Every cell is measured first (a table is at most
-// 50 × 8), so the rows and columns of the pinned copies line up with the
-// scrolling table exactly. Columns as wide as their longest line up to
-// [_maxText], then wrapping; a table narrower than the page shares out the
-// rest. Rows alternate a faint tint; numbers read right-aligned in tabular
-// figures, as in the card.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -143,8 +135,6 @@ class _DshUiTableFullState extends State<DshUiTableFull> {
             children: [for (var r = 0; r < rows; r++) row(r)],
           ),
         );
-        // The pinned copies follow the scroll by a transform; their cells are
-        // painted once.
         final header = RepaintBoundary(child: row(0));
         final first = RepaintBoundary(
           child: Column(
@@ -153,8 +143,6 @@ class _DshUiTableFullState extends State<DshUiTableFull> {
           ),
         );
         return ScrollConfiguration(
-          // The pinned copies cannot stretch with an overscroll; a bounce
-          // moves the offset, which they follow.
           behavior: ScrollConfiguration.of(context).copyWith(overscroll: false, scrollbars: false),
           child: Stack(
             children: [
@@ -182,8 +170,6 @@ class _DshUiTableFullState extends State<DshUiTableFull> {
                   ),
                 ),
               ),
-              // Once the columns have moved under it, the first one shows its
-              // edge.
               Positioned(
                 left: widths[0],
                 top: 0,
@@ -245,8 +231,6 @@ class _DshUiTableFullState extends State<DshUiTableFull> {
   }
 }
 
-/// A copy over the scrolling table: drawn, not touched (the table under it
-/// takes the drag) and not read twice.
 class _Pinned extends StatelessWidget {
   const _Pinned({required this.child});
 

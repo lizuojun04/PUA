@@ -11,7 +11,6 @@ import 'package:dsh_app/ui/fx/bot_avatar/bot_avatar_fur.dart';
 import 'package:dsh_app/ui/fx/bot_avatar/bot_avatar_outline.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/* advance a sim by `seconds` in 60 fps steps */
 void run(BotAvatarSim sim, double seconds, [void Function()? each]) {
   for (var i = 0; i < (seconds * 60).round(); i++) {
     sim.update(1 / 60);
@@ -50,7 +49,6 @@ void main() {
       final sim = BotAvatarSim(0.3);
       sim.setState(BotAvatarState.working);
       run(sim, 0.35);
-      /* 0.7 s to working: halfway at 0.35 s */
       expect(sim.pose.w[1], closeTo(0.5, 0.03));
       run(sim, 0.4);
       expect(sim.pose.w[1], 1);
@@ -83,7 +81,6 @@ void main() {
       run(sim, 1.6, () => top = math.min(top, sim.pose.y));
       expect(top, lessThan(-20));
       expect(sim.jumping, isFalse);
-      /* a whole turn: back where it was, give or take the idle wander */
       expect(((sim.pose.yaw - yaw0) % (2 * math.pi)).abs(), anyOf(lessThan(0.6), greaterThan(2 * math.pi - 0.6)));
     });
 
@@ -114,7 +111,6 @@ void main() {
       expect([s.h, s.s, s.l], [198.6, 100, 42.7]);
       expect(autoInk(const Color(0xFF111111)), lightInk);
       expect(autoInk(const Color(0xFF41C4FF)), darkInk);
-      /* past saturation 1.5 the colour deepens toward its most vivid shade */
       final star = BotAvatarType.star.preset;
       final rich = bodyColor(star.color, brightness: star.brightness!, saturation: star.saturation!);
       expect(rich, isNot(star.color));
@@ -131,7 +127,6 @@ void main() {
         }
       }
       expect(BotAvatarOutline.parts(botAvatarParts[BotAvatarType.mech]!), hasLength(4));
-      /* the circle's area, by the shoelace formula */
       final c = BotAvatarOutline.parse(botAvatarShapes[BotAvatarType.circle]!).polygons().single;
       var area = 0.0;
       for (var i = 0; i < c.length ~/ 2; i++) {
@@ -156,7 +151,6 @@ void main() {
       final form = buildForm(rasterizeOutline(circle, 64), 64, 9.75);
       final u = span / 64;
       int at(double x, double y) => ((y + pad) / u).floor() * 64 + ((x + pad) / u).floor();
-      /* 22 units in from the edge (the medial axis itself is rounded by the blur) */
       expect(form.sd[at(50, 30)], closeTo(22, 1.5));
       expect(form.sd[at(50, 6)], lessThan(0));
       expect(form.h[at(50, 50)], form.top);

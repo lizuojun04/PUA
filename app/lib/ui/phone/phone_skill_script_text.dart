@@ -1,16 +1,12 @@
 import '../../l10n/l10n.dart';
 
-/// Plain words for one step of a learned script (runtime plan format, see
-/// docs/design/phone-runtime.md), for people reading it. Never parsed back.
 class ScriptStepText {
   const ScriptStepText(this.l10n, {this.appLabels = const {}});
 
   final L10n l10n;
 
-  /// Installed app names by package; a package without one is shown as is.
   final Map<String, String> appLabels;
 
-  /// The step itself, and what it waits to see afterwards (null when nothing).
   (String, String?) describe(Map<Object?, Object?> step) {
     final optional = step['optional'] == true ? l10n.phoneSkillStepOptional : '';
     final expect = step['expect'];
@@ -38,7 +34,6 @@ class ScriptStepText {
         final until = step['until'];
         return l10n.phoneSkillStepWait(until is Map ? condition(until) : l10n.phoneSkillConditionChanged);
       case 'collect':
-        // A blank stop text is no stop text; the page cap always applies.
         final until = switch (step['until']) {
           final String text when text.trim().isEmpty => null,
           final value => value,
@@ -68,7 +63,6 @@ class ScriptStepText {
     return '$raw';
   }
 
-  /// A nested any/all inside another one, grouped so "A and (B or C)" keeps its meaning.
   String _part(Map<Object?, Object?> raw) {
     final text = condition(raw);
     final group = raw['any'] ?? raw['all'];
@@ -85,7 +79,6 @@ class ScriptStepText {
     return shown;
   }
 
-  /// A literal in quotes, or a parameter slot as 〔name〕.
   String _value(Object? raw) => switch (raw) {
     {'parameter': final String name} => '〔$name〕',
     final String text => l10n.phoneSkillQuoted(text),

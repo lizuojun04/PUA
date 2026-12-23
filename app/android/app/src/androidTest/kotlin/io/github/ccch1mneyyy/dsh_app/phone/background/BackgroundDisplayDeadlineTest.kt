@@ -27,7 +27,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWait
 import java.time.ZoneId
 import junit.framework.Assert.*
 
-/** Real Android Bundles and host driver/IO/envelopes; controlled peer replies, no physical input. */
 @Suppress("DEPRECATION")
 class BackgroundDisplayDeadlineTest : AndroidTestCase() {
     fun testHostCollectionReadsTheSelectedListButCannotPageIt() {
@@ -531,7 +530,6 @@ class BackgroundDisplayDeadlineTest : AndroidTestCase() {
                 assertTrue(failure is IllegalStateException)
                 assertEquals(Reasons.of("targetIdentityUnavailable"), failure?.message)
                 assertEquals(listOf(Proto.OP_OBSERVE), f.operations())
-                // The ambiguous reply must not replace the latest returned profile.
                 f.requests.clear()
                 f.respond = listReply
                 f.display.observe(detail = false, image = false)
@@ -776,7 +774,7 @@ class BackgroundDisplayDeadlineTest : AndroidTestCase() {
             f.respond = { request -> f.ack(request).apply {
                 if (request.getString(Proto.OP) == Proto.OP_TAP) {
                     f.frameReply(this)
-                    now = 102L // The original peer accepted the tap before its reply arrived.
+                    now = 102L
                 }
             } }
             val observed = f.display.withRuntimeWait(RuntimeWait(remainingMs = { 100L - now },
@@ -825,7 +823,7 @@ class BackgroundDisplayDeadlineTest : AndroidTestCase() {
                     Proto.OP_OBSERVE -> f.frameReply(this)
                     Proto.OP_TAP -> {
                         f.frameReply(this)
-                        now = 102L // The peer accepted the write; only its post-read is out of time.
+                        now = 102L
                     }
                 }
             } }
@@ -859,7 +857,6 @@ class BackgroundDisplayDeadlineTest : AndroidTestCase() {
             assertNull(oldTarget)
             assertNull(oldFrame)
             assertEquals(0, confirmations)
-            // Core's existing stale path refreshes once, without submitting another numbered tap.
             assertEquals(listOf(Proto.OP_OBSERVE, Proto.OP_TAP, Proto.OP_OBSERVE), f.operations())
         } finally { Thread.interrupted(); core.worker.shutdown(); f.close() }
     }
@@ -910,7 +907,6 @@ class BackgroundDisplayDeadlineTest : AndroidTestCase() {
 
     fun testActionDisplayReceiptCannotBeDiscardedByANeverCreatedRelease() {
         val f = Fixture()
-        // Initial replies omit displayId. The first physical ID arrives on the action reply.
         f.ready()
         f.respond = { request -> f.ack(request).apply {
             if (request.getString(Proto.OP) == Proto.OP_KEY) putInt(Proto.DISPLAY_ID, 42)

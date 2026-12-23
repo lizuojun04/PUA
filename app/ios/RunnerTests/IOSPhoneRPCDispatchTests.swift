@@ -2,10 +2,6 @@ import Foundation
 import XCTest
 @testable import Runner
 
-/// Drives the production HTTP admission/cancellation boundary with synthetic
-/// bytes and an injected transport. No URLSession, socket, device, or approval UI
-/// is used. A cancellation notification is evidence about the local transport
-/// task only; it cannot prove that a remote action was undone.
 @MainActor
 final class IOSPhoneRPCDispatchTests: XCTestCase {
   private typealias Reply = (Data, URLResponse)
@@ -44,11 +40,6 @@ final class IOSPhoneRPCDispatchTests: XCTestCase {
     func cancel() { task?.cancel() }
   }
 
-  /// The continuation is installed before `entered` is fulfilled. Cancellation
-  /// is reported by the actual task cancellation handler, then delivered to the
-  /// main actor; tests never infer it from an elapsed delay. A test explicitly
-  /// chooses whether cancellation throws or a cancellation-ignoring transport
-  /// returns an otherwise valid reply.
   @MainActor
   private final class ControlledTransport {
     let entered: XCTestExpectation
@@ -101,7 +92,6 @@ final class IOSPhoneRPCDispatchTests: XCTestCase {
   }
 
   private func request() -> URLRequest {
-    // The reserved invalid domain is never accessed: every send is injected.
     var request = URLRequest(url: URL(string: "https://example.invalid/phone-rpc")!)
     request.httpMethod = "POST"
     request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
@@ -169,7 +159,6 @@ final class IOSPhoneRPCDispatchTests: XCTestCase {
       sends += 1
       return response
     })
-    // No await occurs between task creation and cancellation on this actor.
     operation.cancel()
     await fulfillment(of: [operation.finished], timeout: 5)
     assertDispatchError(.notAdmitted, in: operation)
@@ -185,9 +174,6 @@ final class IOSPhoneRPCDispatchTests: XCTestCase {
       let decision = gate.allowed
       decisions.append(decision)
       if decisions.count == 1 { gate.allowed = false }
-      // The first guard receives its already-captured true decision while the
-      // queued transfer will see a revoked gate. This injects the boundary
-      // deterministically without assuming any MainActor task ordering.
       return decision
     }, send: { _ in
       sends += 1
@@ -213,8 +199,6 @@ final class IOSPhoneRPCDispatchTests: XCTestCase {
     XCTAssertEqual(transport.requests.count, 1)
     gate.allowed = false
 
-    // This waits for the monitor's actual cancellation, not for a guessed
-    // number of 50 ms polling intervals.
     await fulfillment(of: [transport.cancellation], timeout: 5)
     XCTAssertEqual(transport.cancellationCount, 1)
     transport.finishIfPending(.failure(CancellationError()))
@@ -248,8 +232,6 @@ final class IOSPhoneRPCDispatchTests: XCTestCase {
     let transport = transport()
     let response = reply()
     transport.onCancellation = { transport in
-      // A transport may swallow cancellation and complete successfully. The
-      // transient false permission must remain sticky for this exact transfer.
       gate.allowed = true
       transport.finishIfPending(.success(response))
     }

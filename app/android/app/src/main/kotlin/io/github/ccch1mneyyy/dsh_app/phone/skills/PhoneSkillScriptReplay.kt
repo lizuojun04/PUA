@@ -6,9 +6,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PhonePlan
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PhonePlanResult
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome
 
-/** Prepare and settle on the existing skill-store worker; core executes the plan outside that worker. */
 internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
-    /** Core owns this owner's permissions and scheduling. Resolving alone never executes or scores. */
     @Suppress("UNUSED_PARAMETER")
     fun resolvePlanSkill(name: String, params: Map<String, Any?>, owner: PhoneTasks.Owner): Either<String, PhonePlan> =
         when (val prepared = prepare(name, params)) {
@@ -34,7 +32,6 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
             val message: String get() = reason.message
         }
 
-        /** The same ready object must return to the skill-store worker after core completes execution. */
         class Ready internal constructor(
             val plan: PhonePlan,
             private val store: PhoneSkillStore,
@@ -61,8 +58,6 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
                 val completed = if (done) script.steps.size else if (stopped != null) {
                     (stopped - 1).also { require(it in script.steps.indices) { "Invalid runtime stop position." } }
                 } else {
-                    // A final read-policy refusal is outside any failed plan step. Keep only
-                    // the contiguous returned prefix; do not invent a failing instruction.
                     result.steps.take(script.steps.size).withIndex().takeWhile { (index, step) ->
                         step.step == index + 1 && step.completed
                     }.count()
@@ -81,12 +76,10 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
                     val recorded = record(outcome, needsRelearn)
                     reply.copy(stateChange = recorded.takeIf { it.change != null })
                 } catch (_: Exception) {
-                    // An IO failure may follow a committed count. Never repeat either actions or accounting.
                     reply.copy(accountingUncertain = true)
                 }.also { finished = it }
             }
 
-            /** Original runtime retired. Called on its worker; no old or replacement root is read. */
             fun closeWithoutAccounting() {
                 settled = true
             }
@@ -105,7 +98,6 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
     }
 
     sealed interface Reply {
-        /** Internal evidence only. Model rendering must not serialize these templates or per-step results. */
         data class Finished(val result: PhonePlanResult, val completed: List<Map<String, Any?>>,
             val failed: Map<String, Any?>?, val remaining: List<Map<String, Any?>>,
             val needsRelearn: Boolean, val accountingUncertain: Boolean = false,
@@ -115,7 +107,6 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
     fun prepare(name: String, params: Map<*, *>, currentApps: List<PhoneSkillScript.App> = emptyList()): Preparation =
         prepare(name, params) { currentApps }
 
-    /** Resolve metadata only for this already-parsed script, on the same store worker. */
     fun prepare(name: String, params: Map<*, *>, currentApps: (Set<String>) -> List<PhoneSkillScript.App>): Preparation {
         if (!PhoneSkillDocument.validName(name)) return Preparation.NotStarted(NotStartedReason.NOT_FOUND)
         val saved = try { store.get(name) } catch (problem: PhoneSkillProblem) {
@@ -146,7 +137,6 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
         return Preparation.Ready(plan, store, name, saved.readFingerprint, script, changed, saved.document.apps)
     }
 
-    /** Synchronous fixture adapter; the native resolvePlanSkill ABI leaves execution to core. */
     fun replay(name: String, params: Map<*, *>, runtime: Runtime,
         currentApps: List<PhoneSkillScript.App> = emptyList()): Reply = when (val prepared = prepare(name, params, currentApps)) {
         is Preparation.NotStarted -> prepared

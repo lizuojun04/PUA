@@ -1,8 +1,3 @@
-// The wide-screen choices (sidebar unfolded, detail panel shown) are kept
-// across launches; the 对话详情 tab is one value for page, sheet and panel.
-//
-//   flutter test test/shell/adaptive/layout_prefs_test.dart
-
 import 'package:dsh_app/state/adaptive_layout_state.dart';
 import 'package:dsh_app/ui/session/session_tab.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +49,6 @@ void main() {
     SharedPreferences.setMockInitialValues({LayoutPrefsController.panelKey: true});
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    // Before the stored values are in.
     final toggled = container.read(layoutPrefsProvider.notifier).togglePanel();
     await toggled;
     expect(container.read(layoutPrefsProvider).panelOpen, isFalse);

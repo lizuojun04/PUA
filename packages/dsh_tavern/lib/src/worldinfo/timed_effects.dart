@@ -1,8 +1,5 @@
-// SillyTavern public/scripts/world-info.js and utils.js, AGPL-3.0,
-// commit 7e8663cd9c184a550b37238218bdd32c6efc68e9. cyrb53 by bryc, public domain/MIT.
 part of 'world_info.dart';
 
-/// Per-evaluation state. The caller's metadata and books are never mutated.
 class _TimedEffects {
   _TimedEffects(this.input, this.entries, this.pack)
     : _state = jsonDecode(jsonEncode(input.timedWorldInfo)) as Map<String, Object?>,
@@ -32,12 +29,7 @@ class _TimedEffects {
   final _PackWorldInfoState pack;
   final Map<String, Object?> _state;
   final Map<String, int> _arrayLengths;
-  // JS keeps a newly computed NaN/Infinity during this entire evaluation.
-  // Project non-finite values to JSON null only at the persistence boundary;
-  // an existing null read from JSON still means Number(null) == 0.
   Map<String, Object?> get state {
-    // JS arrays accept named timer keys during this evaluation, but JSON.stringify
-    // saves only their original indexed slots. Deleted indices become null holes.
     final projected = Map<String, Object?>.of(_state);
     for (final item in _arrayLengths.entries) {
       projected[item.key] = List<Object?>.generate(item.value, (index) => _effects(item.key)['$index']);
@@ -125,8 +117,6 @@ class _TimedEffects {
   }
 }
 
-/// Pack effects share the original scan/finalizer, but never use legacy hashes
-/// as consumption keys. Only loaded sources enter the expiry/count gates.
 class _PackWorldInfoState {
   _PackWorldInfoState(this.input, this.entries)
     : _domains = {},
@@ -297,8 +287,6 @@ class _PackWorldInfoState {
       row.remove(type);
       if (type == 'sticky' && _truthy(value['cooldownOnStickyEnd'])) {
         final cooldownEnd = end + _jsNumber(value['cooldownOnStickyEnd']);
-        // An inactive interval does not postpone a stored deadline. A fully
-        // expired conversion leaves no shell that could prevent a new hit.
         if (!(input.messageCount >= cooldownEnd)) {
           row['cooldown'] = {
             'start': end,
@@ -369,7 +357,7 @@ class _PackWorldInfoState {
 Object? _copyTimedValue(Object? value) {
   if (value is Map<String, Object?>) return {for (final item in value.entries) item.key: _copyTimedValue(item.value)};
   if (value is List<Object?>) return value.map(_copyTimedValue).toList();
-  return value; // Includes internal non-finite numbers until the final JSON projection.
+  return value;
 }
 
 Map<String, Object?> _object(Object? value) {
@@ -386,7 +374,6 @@ num _jsNumber(Object? value) {
   if (value is num) return value.toDouble();
   if (value is bool) return value ? 1 : 0;
   if (value is Map<String, Object?>) return double.nan;
-  // Dart VM trim also removes NEL (U+0085); ECMAScript Number does not.
   final text = _jsString(value).replaceAll(
     RegExp(
       r'^[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
@@ -418,8 +405,6 @@ String _jsString(Object? value) {
   return '$value';
 }
 
-/// ST hashes the original loader object after its two-decorator parser. Full V3
-/// interpretation below must not silently change the identity of imported ST timers.
 int _entryHash(WorldInfoEntry entry) {
   final fields = entry._fields;
   final mapped = <String, Object?>{

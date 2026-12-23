@@ -1,18 +1,3 @@
-// Text on the wallpaper, measured on what is actually drawn: the preview's conversation (the
-// chat's own materials) over a bright picture and a dark one, light page and dark, at the hardest
-// settings (no blur, no tone of the person's own). Every text keeps 4.5:1 against the pixels
-// behind it:
-//
-//   title and status line   on the header's glass        (the screenshot, beside the text)
-//   composer placeholder    on the composer's glass      (the screenshot, beside the text)
-//   the person's question   on their bubble              (the screenshot, beside the text)
-//   a tool's row            on its card                  (the screenshot, beside the text)
-//   answer, note, time      on the page                  (the bake, under the text)
-//
-// Goldens of the preview at the default settings, both pictures, both modes:
-//
-//   flutter test --update-goldens test/wallpaper/wallpaper_contrast_test.dart
-
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -43,8 +28,6 @@ Future<void> _pumpPreview(WidgetTester tester, CustomWallpaper wallpaper, Bright
   await bakeLands(tester, find.byType(WallpaperSampleChat));
 }
 
-/// Waits for the bake (real I/O and GPU work), then its fade. The wait itself doesn't move the
-/// test clock, so however long a busy machine takes, the screen's animations end up the same.
 Future<void> bakeLands(WidgetTester tester, Finder under) async {
   for (var i = 0; i < 400; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
@@ -57,7 +40,6 @@ Future<void> bakeLands(WidgetTester tester, Finder under) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// The bake behind [under] (what the page paints).
 ui.Image bakeOf(WidgetTester tester, Finder under) {
   final context = tester.element(under);
   return ProviderScope.containerOf(context).read(wallpaperImageProvider(WallpaperBackdrop.frameOf(context))).value!;
@@ -83,18 +65,15 @@ void main() {
         Color colorOf(Finder f) => tester.widget<Text>(f).style!.color!;
         final results = <String, double>{};
 
-        // Glass and bubble: the pixels just beside the text, inside the piece's padding.
         void beside(String label, Finder text, Finder piece, {double inset = 6, Finder? lead}) {
           final t = tester.getRect(text);
           final p = tester.getRect(piece);
-          // Up to the text, or to whatever leads it (an icon).
           final end = lead == null ? t.left : tester.getRect(lead).left;
           final strip = Rect.fromLTRB(p.left + inset, t.top + 1, end - 2, t.bottom - 1);
           expect(strip.width, greaterThan(2), reason: label);
           results[label] = screen.worstContrast(colorOf(text), px(strip, 2));
         }
 
-        // 10 in from the capsule's end: clear of its hairline where the end curves.
         final title = find.byKey(const ValueKey('wallpaper-sample-title'));
         beside('title', find.text(l10n.wallpaperSampleTitle), title, inset: 10);
         beside('status line', find.descendant(of: title, matching: find.text(l10n.wallpaperPreview)), title, inset: 10);
@@ -118,7 +97,6 @@ void main() {
           inset: 4,
         );
 
-        // The page: the bake under the text.
         final k = bake.width / 390;
         for (final (label, key) in [
           ('answer', 'wallpaper-sample-answer'),

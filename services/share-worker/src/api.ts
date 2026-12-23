@@ -1,11 +1,8 @@
-// The link API (docs/design/sharing.md). The server only ever sees ciphertext.
-
 import type { Env } from './env';
 import { expiresAt, newId, objectKey, parseTtl, tierOfId, tierOfTtl } from './ids';
 import { burstAllowed, clientKey, uploadQuota } from './limits';
 
-export const MAGIC = [0x44, 0x53, 0x47, 0x31]; // "DSG1"
-/** Magic + 12-byte IV + 16-byte GCM tag: the smallest valid blob. */
+export const MAGIC = [0x44, 0x53, 0x47, 0x31];
 export const MIN_BYTES = 4 + 12 + 16;
 export const DEFAULT_MAX_BYTES = 20 * 1024 * 1024;
 
@@ -18,7 +15,6 @@ const API_HEADERS: Record<string, string> = {
   'X-Robots-Tag': 'noindex',
 };
 
-/** A coarse class for a runtime failure that is safe to log; never the exception text. */
 export function failureCategory(cause: unknown): 'overloaded' | 'transient' | 'remote' | 'runtime' {
   const failure = cause as { overloaded?: unknown; retryable?: unknown; remote?: unknown } | null;
   return failure?.overloaded === true ? 'overloaded'
@@ -29,7 +25,6 @@ export function json(status: number, body: unknown, extra: Record<string, string
   return jsonText(status, JSON.stringify(body), extra);
 }
 
-/** A JSON document that has already been encoded, such as a signed card. */
 export function jsonText(status: number, text: string, extra: Record<string, string> = {}): Response {
   return new Response(text, {
     status,
@@ -44,7 +39,6 @@ function maxBytes(env: Env): number {
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_BYTES;
 }
 
-/** The body, or null once it grows past [limit]. */
 export async function readCapped(request: Request, limit: number): Promise<Uint8Array | null> {
   if (!request.body) return new Uint8Array(0);
   const reader = request.body.getReader();
@@ -69,10 +63,6 @@ export async function readCapped(request: Request, limit: number): Promise<Uint8
   return out;
 }
 
-/** A body whose length is already known, read straight into one buffer: a
- *  large upload is held once, not as chunks plus their concatenation. Longer
- *  than [size]: null. Not finished within [withinMs]: 'timeout'. Shorter: the
- *  bytes that came. */
 export async function readExactly(request: Request, size: number, withinMs: number): Promise<Uint8Array | null | 'timeout'> {
   const out = new Uint8Array(size);
   if (!request.body) return out.subarray(0, 0);
@@ -90,8 +80,6 @@ export async function readExactly(request: Request, size: number, withinMs: numb
       at += value.byteLength;
     }
   };
-  // One race for the whole copy: racing each read would keep every chunk
-  // reachable from the deadline promise until the end.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<'timeout'>(resolve => { timer = setTimeout(() => resolve('timeout'), withinMs); });
   try {
@@ -112,8 +100,6 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Constant-time comparison of two secrets (compared as SHA-256 digests, so
- *  the lengths don't leak either). */
 async function sameSecret(a: string, b: string): Promise<boolean> {
   const [x, y] = await Promise.all([sha256Hex(a), sha256Hex(b)]);
   let diff = 0;
@@ -148,7 +134,6 @@ export async function upload(request: Request, env: Env): Promise<Response> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const id = newId(ttl);
     const key = tier.prefix + id;
-    // Check absence atomically with the write, without a separate R2 read.
     const stored = await env.BUCKET.put(key, body, {
       onlyIf: new Headers({ 'If-None-Match': '*' }),
       httpMetadata: { contentType: 'application/octet-stream' },
@@ -172,7 +157,6 @@ export async function fetchBlob(request: Request, env: Env, id: string): Promise
   if (!object) return error(404, 'not_found');
   const expires = expiresAt(tierOfId(id)!, object.uploaded);
   if (expires && expires.getTime() <= Date.now()) {
-    // The lifecycle rule removes it within a day; until then it's gone too.
     await object.body.cancel().catch(() => {});
     return error(404, 'not_found');
   }

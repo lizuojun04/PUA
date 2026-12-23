@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Host decoding of the ordinary observation arrays; package identity belongs to the enclosing capture. */
 internal object BackgroundElements {
     @Suppress("UNCHECKED_CAST")
     fun decode(value: (String) -> Any?, markNew: Boolean, previousLabels: Set<String>, hasNativeMetadata: Boolean): List<Element> {

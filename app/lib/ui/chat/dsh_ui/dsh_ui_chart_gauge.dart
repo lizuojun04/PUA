@@ -1,13 +1,7 @@
-// A gauge: one number on a 240° arc open at the bottom, with optional
-// target and good / warn / bad bands. In a live card the arc glides and the
-// number rolls to a new value.
-
 part of 'dsh_ui_chart.dart';
 
-/// Room for the arc and its end labels, when the card picks the size.
 const _gaugeHeight = 172.0;
 
-/// Starts at lower left (150°) and sweeps clockwise over the top.
 const _gaugeStart = 5 * math.pi / 6;
 const _gaugeSweep = 4 * math.pi / 3;
 
@@ -79,7 +73,6 @@ class _GaugeGeometry implements _Disposable {
     maxLabel = styles.text(formatDshUiCompact(g.max), styles.tick);
     targetLabel = g.target == null ? null : styles.text(formatDshUiCompact(g.target!), styles.tick);
     final lineHeight = minLabel.height;
-    // 240° of a circle: 2r wide and 1.5r tall; the end labels hang under it.
     stroke = (math.min(size.width / 2, size.height / 1.6) * 0.075).clamp(7.0, 14.0);
     final pad = stroke / 2 + (targetLabel == null ? 2 : lineHeight + 4);
     final below = stroke / 2 + 4 + lineHeight;
@@ -132,7 +125,6 @@ class _GaugePainter extends CustomPainter {
       false,
       arc..color = Color.lerp(styles.surface, styles.ink, styles.dark ? 0.12 : 0.08)!,
     );
-    // Bands: a thin ring inside the track, a hair apart.
     if (g.bands.isNotEmpty) {
       final inner = geo.radius - geo.stroke / 2 - 5;
       final ring = Rect.fromCircle(center: geo.center, radius: inner);
@@ -183,7 +175,6 @@ class _GaugePainter extends CustomPainter {
   bool shouldRepaint(_GaugePainter old) => old.geo != geo || old.styles != styles || !old.motion.same(motion);
 }
 
-/// The band [value] falls in, or the first series colour.
 Color _gaugeColor(DshUiGauge g, double value, _Styles styles) {
   for (final b in g.bands) {
     if (value <= b.to) return styles.tone(b.tone);

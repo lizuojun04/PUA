@@ -15,8 +15,6 @@ Map<String, Object?> fail(String code, [Map<String, Object?> details = const {}]
   'error': {'code': code, 'message': code, 'details': details},
 };
 
-/// `WebTerminalInfo` as DSH 0.2.1-rc.2 returns it (recorded from a throwaway
-/// `dsh web`).
 Map<String, Object?> infoJson({
   String id = 't1',
   String title = 'bash',
@@ -53,8 +51,6 @@ Map<String, Object?> snapshotJson({
   'inputWindow': window ?? {'maxBytes': 262144, 'frameOverheadBytes': 74},
 };
 
-/// An attachment over in-memory pipes: [down] plays the Host, [sent] records
-/// the uplink.
 class Pipe {
   Pipe({TerminalEnvironment environment = TerminalEnvironment.defaults}) {
     attachment = TerminalAttachment.over(
@@ -244,7 +240,6 @@ void main() {
         {'type': 'resize', 'sequence': 2, 'cols': 100, 'rows': 30},
       ]);
 
-      // Detaching cancels the stream; the terminal is untouched.
       await attachment.close();
       await _until(() => socket.received.any((f) => f['type'] == 'cancel' && f['streamId'] == ids['terminal/attach']));
       expect(host.rpcCalls.where((c) => c['method'] == 'terminal/close'), isEmpty);
@@ -326,7 +321,6 @@ void main() {
       expect(pipe.attachment.write('x'), isFalse);
       expect(pipe.attachment.resize(90, 30), isFalse);
       expect(pipe.sent, isEmpty);
-      // Taking control back arrives as a state frame.
       await pipe.host({'type': 'state', 'info': infoJson(), 'writable': true});
       expect(pipe.attachment.write('x'), isTrue);
       expect(pipe.commands.single, {'type': 'write', 'sequence': 1, 'data': 'x'});
@@ -363,7 +357,6 @@ void main() {
 
     test('input waits for the carrier window and flows on each ack', () async {
       final pipe = Pipe();
-      // Room for about two small frames.
       await pipe.host(snapshotJson(window: {'maxBytes': 120, 'frameOverheadBytes': 10}));
       for (final key in ['a', 'b', 'c', 'd']) {
         pipe.attachment.write(key);
@@ -436,7 +429,6 @@ void main() {
   });
 }
 
-/// The local carrier with uplink switched off (as on the relay tunnel).
 class _NoUplink extends DshCarrier {
   _NoUplink(this.inner);
 

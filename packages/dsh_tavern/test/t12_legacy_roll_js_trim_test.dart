@@ -7,8 +7,6 @@ import 'support/t24_engine_harness.dart';
 
 void main() {
   test('legacy roll preserves JavaScript whitespace before droll validation', () {
-    // Literal complete-output/count oracles from fixed ST getDiceRollMacro
-    // and official droll 0.2.1. Each row starts a new counted [0, 0.99] sequence.
     const rows = <(String, String, String, int)>[
       ('ordinary colon dice', 'L{{roll:1d1}}R', 'L1R', 1),
       ('ordinary space numeric shorthand', 'L{{roll 6}}R', 'L1R', 1),
@@ -104,11 +102,9 @@ void main() {
     expect(model.generated, 0);
     expect(keyReads, 0);
 
-    // Reset only the cursor. The cumulative count still includes both ordinary draws.
     position = 0;
     stdout.writeln('LEGACY_ROLL_TRIM_READY');
     final boundary = await facade.sendOnly(chatId, 'L{{roll:\u00851d1\u0085}}R|{{roll:1d6}}');
-    // First target assertion. Raw097 predicts L1R|6 after accepting the NEL formula.
     expect(boundary.text, 'LR|1');
     expect(position, 1);
     expect(totalDraws, 3);

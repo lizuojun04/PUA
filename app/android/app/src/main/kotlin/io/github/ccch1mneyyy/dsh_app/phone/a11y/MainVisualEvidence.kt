@@ -6,7 +6,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.VisualTargets
 import io.github.ccch1mneyyy.dsh_app.phone.SafetyRules
 import io.github.ccch1mneyyy.dsh_app.phone.TargetInfo
 
-/** Native rules take precedence; same-image OCR may add a known risk, never erase native facts. */
 internal fun mainCoordinateSafetyTarget(screenId: String, elements: List<ScreenElement>, x: Int, y: Int,
                                         ocrScreen: FormattedScreen? = null): TargetInfo? {
     fun label(element: ScreenElement): String {
@@ -25,7 +24,6 @@ internal fun mainCoordinateSafetyTarget(screenId: String, elements: List<ScreenE
         inputLabel = element.label.takeIf { element.editable && it.isNotBlank() }, coordinate = element.coordinate)
 }
 
-/** Plain bounded evidence from the same captured tree as the image. No native nodes escape. */
 internal class MainVisualEvidence(window: UiWindow, screen: Box, complete: Boolean, private val occlusions: List<Box>) {
     private val nodes = ArrayList<VisualNode>()
     private val eligible: List<Int>
@@ -34,7 +32,7 @@ internal class MainVisualEvidence(window: UiWindow, screen: Box, complete: Boole
         fun visit(node: UiNode, parent: Int) {
             if (nodes.size > 600 || oversized) return
             if (listOf(node.text, node.desc, node.hint, node.viewId).any { (it?.length ?: 0) > 4096 }) {
-                oversized = true; return // Unknown, never truncate a raw field into an ordinary label.
+                oversized = true; return
             }
             val index = nodes.size
             nodes += VisualNode(parent, node.className, node.bounds.visual(), true, node.enabled,

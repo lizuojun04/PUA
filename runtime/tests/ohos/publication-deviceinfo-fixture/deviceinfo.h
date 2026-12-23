@@ -1,5 +1,3 @@
-// Linux test declarations for four public OpenHarmony C APIs (API 10+).
-// This directory is never an include directory of the product CMake target.
 #ifndef DSH_TEST_DEVICEINFO_H
 #define DSH_TEST_DEVICEINFO_H
 #ifdef __cplusplus

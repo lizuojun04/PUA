@@ -17,8 +17,6 @@ import 'phone_skill_script_text.dart';
 import 'phone_skills_page.dart';
 import 'phone_widgets.dart';
 
-/// 回放脚本: a learned skill's script in plain words, its parameters and the
-/// steps the phone replays in order.
 class PhoneSkillScriptPage extends ConsumerStatefulWidget {
   const PhoneSkillScriptPage({super.key, required this.name});
 
@@ -29,8 +27,6 @@ class PhoneSkillScriptPage extends ConsumerStatefulWidget {
 }
 
 class _PhoneSkillScriptPageState extends ConsumerState<PhoneSkillScriptPage> {
-  // Names identify the current script's parameters. Keep old rows from starting
-  // another rename until the saved names have been read back into this page.
   bool _renaming = false;
 
   @override
@@ -43,7 +39,6 @@ class _PhoneSkillScriptPageState extends ConsumerState<PhoneSkillScriptPage> {
       return AppPage.list(
         title: l10n.phoneSkillScriptTitle,
         children: [
-          // Same as the skill page: a failed load says why and offers a retry.
           if (detail.hasError)
             ListPageCard(
               children: [
@@ -85,7 +80,6 @@ class _PhoneSkillScriptPageState extends ConsumerState<PhoneSkillScriptPage> {
               for (final parameter in script.parameters)
                 ListPageRow(
                   title: '〔${parameter.name}〕',
-                  // New unknown labels are empty; keep the legacy name-equality display rule.
                   subtitle: parameter.label.isEmpty || parameter.label == parameter.name
                       ? null
                       : l10n.phoneSkillScriptParamFrom(parameter.label),
@@ -121,10 +115,8 @@ class _PhoneSkillScriptPageState extends ConsumerState<PhoneSkillScriptPage> {
     );
   }
 
-  /// Steps and selectors are not editable here: a wrong one is fixed by doing the task again.
   Future<void> _rename(BuildContext context, WidgetRef ref, PhoneSkill displayedSkill, PhoneSkillScriptParameter parameter) async {
     if (_renaming) return;
-    // A readback can finish before the next frame replaces this row's callback.
     final detail = ref.read(phoneSkillDetailProvider(widget.name));
     if (!detail.hasValue || detail.hasError || !identical(detail.value, displayedSkill)) return;
     _renaming = true;
@@ -173,9 +165,7 @@ class _PhoneSkillScriptPageState extends ConsumerState<PhoneSkillScriptPage> {
       await ref.read(phoneSkillsProvider.notifier).removeScript(widget.name);
       if (!context.mounted) return;
       showBriefNotice(context, l10n.phoneSkillScriptRemoved);
-      // Already left (possibly still animating out): nothing to close.
       if (page == null || !page.isActive) return;
-      // A rename sheet opened while removal ran sits above this page: close it, then the page.
       final navigator = Navigator.of(context);
       navigator.popUntil((route) => route == page);
       navigator.pop();

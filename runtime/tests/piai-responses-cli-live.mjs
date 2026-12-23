@@ -6,7 +6,6 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
-// Manual gate: DSH_PREFIX=/absolute/prepared-prefix node runtime/tests/piai-responses-cli-live.mjs
 if (!process.env.DSH_PREFIX) throw new Error('Set DSH_PREFIX to a prepared DSH runtime prefix');
 const prefix = resolve(process.env.DSH_PREFIX);
 const root = await mkdtemp(join(tmpdir(), 'responses-cli63-'));

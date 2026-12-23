@@ -1,5 +1,3 @@
-// Voice input: the platform bridge (a seam for tests).
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -12,12 +10,10 @@ import 'notify_state.dart' show appForegroundProvider;
 
 final voiceBridgeProvider = Provider<VoiceBridge>((ref) => MethodChannelVoiceBridge());
 
-/// Asked once per page that shows them.
 final voiceCapabilitiesProvider = FutureProvider.autoDispose<VoiceCapabilities>(
   (ref) => ref.watch(voiceBridgeProvider).capabilities(),
 );
 
-/// Preparation belongs to the Host. Only follow progress while settings are open.
 final remoteSpeechCatalogProvider = FutureProvider.autoDispose<SpeechCatalog?>((ref) async {
   final host = ref.watch(activeConnectionProvider).asData?.value;
   if (host == null || host.kind != HostKind.relay || !ref.watch(appForegroundProvider)) return null;
@@ -29,8 +25,6 @@ final remoteSpeechCatalogProvider = FutureProvider.autoDispose<SpeechCatalog?>((
   return catalog;
 }, retry: (_, _) => null);
 
-/// Dictation into the composer is on (starting, listening or transcribing).
-/// The chat page reports it; what waits for a quiet moment reads it.
 class VoiceInputActiveController extends Notifier<bool> {
   @override
   bool build() => false;

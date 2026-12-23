@@ -1,5 +1,3 @@
-// A Control frame this client cannot parse, or a protocol it does not speak,
-// is final (no reconnect loop); a well-formed frame out of turn is not.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +24,6 @@ Map<String, Object?> _ack({List<String>? capabilities = const ['transport.relay'
   'capabilities': ?capabilities,
 };
 
-/// A Control endpoint that answers `hello` with [replies].
 Future<Uri> _server(List<String> replies, {required List<HttpServer> keep}) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   keep.add(server);
@@ -125,8 +122,6 @@ void main() {
   });
 
   group('Relay node attach', () {
-    /// Control answers hello with an assignment; the node answers
-    /// `relay.attach` with [node] (or refuses the ticket when empty).
     Future<RemoteTransportException> attachError(List<String> node) async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       servers.add(server);

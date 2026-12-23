@@ -102,7 +102,6 @@ class SelfUpdateStreamsTest {
             "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE:\nnot enough space]\n" to "storage",
         )) {
             val data = ByteArrayInputStream(text.toByteArray())
-            // A final libadb WRTE can be readable even though EOF and available() are not.
             val input = object : InputStream() {
                 override fun read(): Int = data.read().also { if (it < 0) throw IOException("Stream closed.") }
                 override fun read(b: ByteArray, off: Int, len: Int): Int =

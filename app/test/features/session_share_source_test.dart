@@ -1,5 +1,3 @@
-// Real exporter, HTTP, SharePlus Dart path preparation and temporary files.
-// Only the native share channel's queued read/result boundary is controlled.
 import 'dart:async';
 import 'dart:io';
 
@@ -16,7 +14,6 @@ const _unavailable = 'dev.fluttercommunity.plus/share/unavailable';
 
 class _RealHttp extends HttpOverrides {}
 
-// An empty ZIP with a one-byte comment distinguishes the two valid archives.
 List<int> _archive(int marker) => [0x50, 0x4b, 0x05, 0x06, ...List.filled(16, 0), 1, 0, marker];
 
 class _QueuedShare {
@@ -63,7 +60,6 @@ void main() {
       channel: const FilesChannel(),
       cacheRoot: () async => cache,
     );
-    // XFile.fromData must go through the actual locked plugin's file writer.
     messenger.setMockMethodCallHandler(_paths, (call) async {
       expect(call.method, 'getTemporaryDirectory');
       return cache.path;
@@ -89,8 +85,6 @@ void main() {
         if (calls.length == 1) {
           firstEntered.complete();
         } else {
-          // Android ShareSuccessManager.setCallback can complete A before
-          // Share's serial IO queue has copied A. This is not a read receipt.
           if (earlyResult) calls.first.reply.complete(_unavailable);
           secondEntered.complete();
         }
@@ -106,8 +100,6 @@ void main() {
         await secondEntered.future;
         if (earlyResult) await first;
 
-        // Resume the actual-path read in native queue order, A then B.
-        // No share_plus Android cache, Intent or recipient is simulated here.
         expect(
           await File(calls.first.path).readAsBytes(),
           _archive(1),

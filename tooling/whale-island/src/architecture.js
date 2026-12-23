@@ -99,8 +99,6 @@ export function buildArchitecture(scene, config) {
     metalness: 0.72,
   });
 
-  // ── 1. Dual-Tier Beveled Museum Wood Pedestal Base ─────────────────────────
-  // Top of upperTier sits cleanly at y = -0.002, safely below floor top (y = +0.005) so all 6 theme floors show cleanly!
   const upperTier = new THREE.Mesh(new RoundedBoxGeometry(6.36, 0.24, 6.36, 4, 0.04), midWoodMat);
   upperTier.position.set(-0.08, -0.122, -0.08);
   upperTier.receiveShadow = true;
@@ -124,7 +122,6 @@ export function buildArchitecture(scene, config) {
     root.add(foot);
   }
 
-  // ── 2. Collector-Grade True 3D Embossed Precious Metal Front Plaque ────────
   const collectorPlaque = buildCollectorPlaque3D({
     serialNo,
     githubId,
@@ -137,7 +134,6 @@ export function buildArchitecture(scene, config) {
   root.add(collectorPlaque.group);
   const plaqueSheenMat = collectorPlaque.sheenMat;
 
-  // ── 3. Herringbone Floor & Edge Trim ───────────────────────────────────────
   const floor = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.04, 5.8), floorMat);
   floor.position.set(0, -0.015, 0);
   floor.receiveShadow = true;
@@ -151,7 +147,6 @@ export function buildArchitecture(scene, config) {
   edgeRight.position.set(2.91, 0, 0);
   root.add(edgeRight);
 
-  // ── 4. Back Wall & Left Window Wall (Real Extruded Cutout!) ────────────────
   const wallH = 4.12;
   const wallT = 0.34;
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(6.14, wallH, wallT), wallMat);
@@ -170,7 +165,7 @@ export function buildArchitecture(scene, config) {
   root.add(backEdge);
 
   const winZ = -0.25;
-  const holeX = -winZ; // because left wall is rotated Y = +PI/2 so local +X maps to world -Z
+  const holeX = -winZ;
 
   const leftShape = new THREE.Shape();
   leftShape.moveTo(-2.9, 0);
@@ -194,7 +189,6 @@ export function buildArchitecture(scene, config) {
     hole.lineTo(holeX - halfW, topY);
     hole.closePath();
   } else {
-    // arched_french
     const halfW = 1.04;
     const botY = 1.12;
     const springY = 2.50;
@@ -234,7 +228,6 @@ export function buildArchitecture(scene, config) {
   leftEdge.position.set(-2.9 - wallT / 2, wallH / 2, 2.91);
   root.add(leftEdge);
 
-  // Subtle architectural inner-corner AO crease strips (Cycles-like corner depth at 0ms cost)
   const aoCan = makeCanvas(64, 16);
   const aoCtx = aoCan.getContext('2d');
   const aoGrad = aoCtx.createLinearGradient(0, 0, 64, 0);
@@ -260,7 +253,6 @@ export function buildArchitecture(scene, config) {
   leftCornerAo.position.set(-2.892, wallH / 2, -2.59);
   root.add(backCornerAo, leftCornerAo);
 
-  // ── 5. Theme-Distinct Architectural Wainscoting & Crown Craft (6 Styles!) ──
   const copperMat = new THREE.MeshStandardMaterial({ color: '#c87c4b', roughness: 0.28, metalness: 0.88 });
   const steelMat = new THREE.MeshStandardMaterial({ color: '#273c4d', roughness: 0.46, metalness: 0.62 });
   const valveRedMat = new THREE.MeshStandardMaterial({ color: '#b83830', roughness: 0.38, metalness: 0.32 });
@@ -294,7 +286,6 @@ export function buildArchitecture(scene, config) {
     g.add(crown);
 
     if (themeKey === 'sakura_loft') {
-      // Kyoto Japanese cedar Kumiko vertical shoji lattice slats + upper cedar nageshi rail
       const slatCount = 16;
       const step = width / slatCount;
       for (let i = 0; i <= slatCount; i++) {
@@ -306,12 +297,10 @@ export function buildArchitecture(scene, config) {
       const midRail = new THREE.Mesh(new THREE.BoxGeometry(width, 0.032, 0.032), midWoodMat);
       midRail.position.set(0, 0.60, 0.028);
       g.add(midRail);
-      // Traditional Japanese upper wooden kamoi beam across top plaster
       const kamoi = new THREE.Mesh(new THREE.BoxGeometry(width, 0.055, 0.048), midWoodMat);
       kamoi.position.set(0, 3.52, 0.024);
       g.add(kamoi);
     } else if (themeKey === 'deepsea_cabin') {
-      // Nautilus riveted steel bulkhead panels with chunky ribs & brass bolt heads
       const count = 5;
       const step = width / count;
       for (let i = 0; i <= count; i++) {
@@ -326,7 +315,6 @@ export function buildArchitecture(scene, config) {
           g.add(rivet);
         }
       }
-      // Exposed twin copper steam pipes running cleanly along upper bulkhead!
       for (const py of [3.56, 3.68]) {
         const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, width - 0.16, 12), copperMat);
         pipe.rotation.z = Math.PI / 2;
@@ -340,7 +328,6 @@ export function buildArchitecture(scene, config) {
         }
       }
       if (isBack) {
-        // Nautical circular pressure gauge & red wheel valve on upper-left back wall!
         const gaugeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 20), brassMat);
         gaugeRim.rotation.x = Math.PI / 2;
         gaugeRim.position.set(-2.22, 3.44, 0.06);
@@ -360,7 +347,6 @@ export function buildArchitecture(scene, config) {
         g.add(gaugeRim, gaugeFace, needle, valveWheel, spoke1, spoke2);
       }
     } else if (themeKey === 'forest_letter') {
-      // Rustic cabin vertical tongue-and-groove timber beadboard
       const slats = 22;
       const step = width / slats;
       for (let i = 0; i < slats; i++) {
@@ -371,7 +357,6 @@ export function buildArchitecture(scene, config) {
         g.add(plank);
       }
     } else if (themeKey === 'sunset_amber') {
-      // Mediterranean stucco dado with warm terracotta inlaid band & sculpted mini arches
       const terraMat = new THREE.MeshStandardMaterial({ color: '#bd6845', roughness: 0.72 });
       const dadoBand = new THREE.Mesh(new THREE.BoxGeometry(width, 0.09, 0.036), terraMat);
       dadoBand.position.set(0, height - 0.09, 0.022);
@@ -388,7 +373,6 @@ export function buildArchitecture(scene, config) {
         g.add(archFrame, pilL, pilR);
       }
     } else {
-      // cream_studio (French paneled wainscoting) & midnight_galaxy (observatory brass-trimmed wainscoting)
       const count = 6;
       const step = width / count;
       for (let i = 0; i < count; i++) {
@@ -409,7 +393,6 @@ export function buildArchitecture(scene, config) {
         g.add(topBar, botBar, leftBar, rightBar);
       }
       if (themeKey === 'midnight_galaxy') {
-        // Gilded Art-Deco vertical observatory pilasters & brass dado inlay line
         const inlay = new THREE.Mesh(new THREE.BoxGeometry(width, 0.022, 0.072), brassMat);
         inlay.position.set(0, height + 0.032, 0.032);
         g.add(inlay);
@@ -432,7 +415,6 @@ export function buildArchitecture(scene, config) {
   buildWainscot(5.8, 1.04, true);
   buildWainscot(5.8, 1.04, false);
 
-  // ── 6. Exposed Roof Beams & 6 Theme-Distinct Ceiling Fixtures / Ornaments ───
   const beamMat = themeKey === 'deepsea_cabin' ? steelMat
     : (themeKey === 'sakura_loft' ? midWoodMat : darkWoodMat);
   const backBeam = new THREE.Mesh(new RoundedBoxGeometry(5.84, 0.19, 0.2, 2, 0.02), beamMat);
@@ -489,7 +471,6 @@ export function buildArchitecture(scene, config) {
   }
 
   if (themeKey === 'sakura_loft') {
-    // 3 Glowing Pleated Japanese Washi Paper Globe Lanterns hanging gracefully from cedar rafters!
     const washiMat = new THREE.MeshStandardMaterial({
       color: '#fff4e8',
       emissive: new THREE.Color('#ffbe78'),
@@ -516,7 +497,6 @@ export function buildArchitecture(scene, config) {
       capB.position.y = -ls.drop - ls.rad * 1.64;
       const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, 0.14, 8), new THREE.MeshStandardMaterial({ color: '#d4687c', roughness: 0.85 }));
       tassel.position.y = -ls.drop - ls.rad * 1.64 - 0.08;
-      // Horizontal bamboo ribs around washi lantern
       for (const fy of [-0.36, 0, 0.36]) {
         const rr = Math.sqrt(Math.max(0.1, 1 - fy * fy)) * ls.rad * 1.01;
         const rib = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.005, 6, 20), midWoodMat);
@@ -530,7 +510,6 @@ export function buildArchitecture(scene, config) {
       fairyBulbCoords.push(ls.pos[0], ls.pos[1] - ls.drop - ls.rad * 0.82, ls.pos[2]);
     }
   } else if (themeKey === 'deepsea_cabin') {
-    // 3 Nautical Brass-Caged Industrial Bulkhead Pendant Lamps!
     const cageSpots = [
       [-1.55, 3.74, -2.56],
       [0.85, 3.74, -2.56],
@@ -553,7 +532,6 @@ export function buildArchitecture(scene, config) {
       fairyBulbCoords.push(cx, cy - 0.32, cz);
     }
   } else if (themeKey === 'sunset_amber') {
-    // Mediterranean Boho Woven Rattan Dome Pendant Lanterns + warm fairy strand
     addStringLight(new THREE.Vector3(-2.68, 3.76, -2.68), new THREE.Vector3(2.45, 3.76, -2.68), 0.34, 12);
     const rattanMat = new THREE.MeshStandardMaterial({ color: '#c48f56', roughness: 0.86, wireframe: false });
     const pendants = [
@@ -581,13 +559,11 @@ export function buildArchitecture(scene, config) {
       fairyBulbCoords.push(pd.pos[0], pd.pos[1] - pd.drop - 0.15, pd.pos[2]);
     }
   } else {
-    // Classic warm fairy string lights for cream_studio, midnight_galaxy, forest_letter
     addStringLight(new THREE.Vector3(-2.68, 3.76, -2.68), new THREE.Vector3(-0.35, 3.76, -2.68), 0.34, 9);
     addStringLight(new THREE.Vector3(-0.35, 3.76, -2.68), new THREE.Vector3(2.45, 3.76, -2.68), 0.36, 10);
     addStringLight(new THREE.Vector3(-2.68, 3.76, -2.68), new THREE.Vector3(-2.68, 3.76, 1.95), 0.38, 11);
 
     if (themeKey === 'midnight_galaxy') {
-      // Suspended Revolving Golden Brass Solar-System Orrery Mobile hanging from the rafters!
       orreryGroup = new THREE.Group();
       orreryGroup.position.set(-1.35, 3.36, -1.65);
       const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.56, 8), brassMat);
@@ -622,7 +598,6 @@ export function buildArchitecture(scene, config) {
     }
 
     if (themeKey === 'forest_letter') {
-      // Lush cascading ivy vines draped across the exposed dark roof rafters!
       const ivyMatA = new THREE.MeshStandardMaterial({ color: '#3b6e44', roughness: 0.65 });
       const ivyMatB = new THREE.MeshStandardMaterial({ color: '#4d8753', roughness: 0.62 });
       const vineAnchors = [
@@ -646,7 +621,6 @@ export function buildArchitecture(scene, config) {
     }
   }
 
-  // Single-draw-call dreamy golden bokeh halos around every glowing ceiling bulb/lantern!
   const fairyHaloGeo = new THREE.BufferGeometry();
   fairyHaloGeo.setAttribute('position', new THREE.Float32BufferAttribute(fairyBulbCoords, 3));
   const fairyHaloMat = new THREE.PointsMaterial({
@@ -661,7 +635,6 @@ export function buildArchitecture(scene, config) {
   });
   root.add(new THREE.Points(fairyHaloGeo, fairyHaloMat));
 
-  // ── 7. Window Assembly (3 Distinct Real Architectural Window Styles) ───────
   const winGroup = new THREE.Group();
   winGroup.position.set(-2.9, 0, winZ);
   root.add(winGroup);
@@ -728,7 +701,6 @@ export function buildArchitecture(scene, config) {
     sillY = 1.15;
     sillZSpan = 0.62;
 
-    // Deep brass cylindrical sleeve through the wall thickness
     const sleeve = new THREE.Mesh(
       new THREE.CylinderGeometry(R + 0.03, R + 0.03, wallT + 0.06, 40, 1, true),
       brassMat,
@@ -737,7 +709,6 @@ export function buildArchitecture(scene, config) {
     sleeve.position.set(-wallT / 2, cy, 0);
     winGroup.add(sleeve);
 
-    // Heavy stepped brass inner & outer flange rings
     const outerRing = new THREE.Mesh(new THREE.TorusGeometry(R + 0.055, 0.085, 16, 48), brassMat);
     outerRing.rotation.y = Math.PI / 2;
     outerRing.position.set(0.02, cy, 0);
@@ -749,7 +720,6 @@ export function buildArchitecture(scene, config) {
     innerRim.position.set(-0.04, cy, 0);
     winGroup.add(innerRim);
 
-    // 12 nautical brass hex rivets + 2 locking dogs
     for (let i = 0; i < 12; i++) {
       const ang = (i / 12) * Math.PI * 2;
       const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.055, 6), brassMat);
@@ -763,14 +733,12 @@ export function buildArchitecture(scene, config) {
       winGroup.add(dog);
     }
 
-    // Fine brass nautical cross-mullions
     const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.036, R * 1.96), brassMat);
     hBar.position.set(-0.14, cy, 0);
     const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, R * 1.96, 0.036), brassMat);
     vBar.position.set(-0.14, cy, 0);
     winGroup.add(hBar, vBar);
 
-    // Compact brass-bracket wooden sill ledge below the porthole for sill props
     const ledge = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.075, 1.56, 3, 0.018), midWoodMat);
     ledge.position.set(0.10, sillY - 0.035, 0);
     ledge.castShadow = true;
@@ -782,13 +750,11 @@ export function buildArchitecture(scene, config) {
       winGroup.add(br);
     }
 
-    // Circular rain glass disc
     const glassMesh = new THREE.Mesh(new THREE.CircleGeometry(R, 40), rainGlassMat);
     glassMesh.rotation.y = Math.PI / 2;
     glassMesh.position.set(-0.18, cy, 0);
     winGroup.add(glassMesh);
 
-    // Recessed vista box behind porthole
     const vistaPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.5), vistaMat);
     vistaPlane.rotation.y = Math.PI / 2;
     vistaPlane.position.set(-0.62, cy, 0);
@@ -812,14 +778,12 @@ export function buildArchitecture(scene, config) {
     sillY = botY;
     sillZSpan = 1.02;
 
-    // Deep projecting bay sill (clearance tested against window_desk!)
     const sill = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.09, halfW * 2 + 0.32, 3, 0.022), midWoodMat);
     sill.position.set(0.06, botY - 0.035, 0);
     sill.castShadow = true;
     sill.receiveShadow = true;
     winGroup.add(sill);
 
-    // Crisp outer wooden box casing & pediment cornice
     const leftJam = new THREE.Mesh(new RoundedBoxGeometry(0.11, h + 0.06, 0.095, 2, 0.015), wainscotMainMat);
     leftJam.position.set(0.015, cy, -halfW - 0.025);
     const rightJam = leftJam.clone();
@@ -829,7 +793,6 @@ export function buildArchitecture(scene, config) {
     header.castShadow = true;
     winGroup.add(leftJam, rightJam, header);
 
-    // 3x3 fine timber lattice grid mullions
     for (const mz of [-halfW / 3, halfW / 3]) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.055, h, 0.04), midWoodMat);
       m.position.set(-0.14, cy, mz);
@@ -844,13 +807,11 @@ export function buildArchitecture(scene, config) {
     latch.position.set(-0.10, botY + h * 0.33, halfW / 3 + 0.04);
     winGroup.add(latch);
 
-    // Rectangular rain glass
     const glassMesh = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, h), rainGlassMat);
     glassMesh.rotation.y = Math.PI / 2;
     glassMesh.position.set(-0.18, cy, 0);
     winGroup.add(glassMesh);
 
-    // Recessed wide vista box
     const vistaPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.86, 2.66), vistaMat);
     vistaPlane.rotation.y = Math.PI / 2;
     vistaPlane.position.set(-0.62, cy, 0);
@@ -866,7 +827,6 @@ export function buildArchitecture(scene, config) {
     const sB2 = sB1.clone(); sB2.position.z = 1.43;
     winGroup.add(backPlate, topB, botB, sB1, sB2);
 
-    // Brass rod + wide-framed sheer curtains
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 3.06, 12), brassMat);
     rod.rotation.x = Math.PI / 2;
     rod.position.set(0.11, 3.58, 0);
@@ -879,7 +839,6 @@ export function buildArchitecture(scene, config) {
     buildCurtain(-1, 1.30, 0.50, 2.52, 2.31);
     buildCurtain(1, 1.30, 0.50, 2.52, 2.31);
   } else {
-    // arched_french (signature masterpiece arch!)
     const halfW = 1.04;
     const botY = 1.12;
     const springY = 2.50;
@@ -910,7 +869,6 @@ export function buildArchitecture(scene, config) {
     archTrim.castShadow = true;
     winGroup.add(archTrim);
 
-    // Mullions & arched sunburst bars
     const vCenter = new THREE.Mesh(new THREE.BoxGeometry(0.055, springY - botY + halfW, 0.042), midWoodMat);
     vCenter.position.set(-0.15, botY + (springY - botY + halfW) / 2, 0);
     const hSpring = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.048, halfW * 2), midWoodMat);
@@ -929,7 +887,6 @@ export function buildArchitecture(scene, config) {
     latch.position.set(-0.11, botY + (springY - botY) * 0.48, 0.04);
     winGroup.add(latch);
 
-    // Arched rain glass
     const gShape = new THREE.Shape();
     gShape.moveTo(-halfW, botY);
     gShape.lineTo(halfW, botY);
@@ -976,13 +933,9 @@ export function buildArchitecture(scene, config) {
     buildCurtain(1, 1.12);
   }
 
-  // ── 8. Multi-Layered Volumetric Window God-Rays & Projected Window Light Gobo ──
   const shaftMat = createLightShaftMaterial();
   const shaftGroup = new THREE.Group();
   shaftGroup.position.set(-2.78, windowStyle === 'porthole_brass' ? 2.34 : 2.54, winZ);
-  // Tilt the shafts INTO the room (+X) so they land on the window gobo patch on
-  // the floor. A negative tilt swings them through the wall and leaves a beam
-  // hanging in the air behind the cabin.
   shaftGroup.rotation.z = 0.64;
   root.add(shaftGroup);
   const shaftW = windowStyle === 'bay_lattice' ? 2.25 : (windowStyle === 'porthole_brass' ? 1.56 : 1.88);
@@ -997,7 +950,6 @@ export function buildArchitecture(scene, config) {
   sh3.rotation.y = Math.PI / 2 - 0.44;
   shaftGroup.add(sh1, sh2, sh3);
 
-  // Projected windowpane light patch resting diagonally across the floor & rug!
   const windowGoboMat = createWindowGoboMaterial(windowStyle);
   const goboW = windowStyle === 'bay_lattice' ? 2.65 : (windowStyle === 'porthole_brass' ? 2.15 : 2.35);
   const goboLen = 3.55;
@@ -1008,7 +960,6 @@ export function buildArchitecture(scene, config) {
   windowGoboMesh.position.set(-0.62, 0.030, winZ + 0.34);
   root.add(windowGoboMesh);
 
-  // ── 9. Exterior 360° Section Craft (Warm Sconce, Dynamic Number Plate & Flower Box) ──
   const lanternGroup = new THREE.Group();
   lanternGroup.position.set(-3.26, 2.82, 1.55);
   root.add(lanternGroup);
@@ -1103,7 +1054,6 @@ export function buildArchitecture(scene, config) {
       }
       plaqueSheenMat.uniforms.uBoost.value = plaqueSweepBoost;
 
-      // Gentle motion on suspended solar-system orrery & hanging paper/rattan lanterns
       if (orreryGroup) {
         orreryGroup.userData.ringA.rotation.z = t * 0.55;
         orreryGroup.userData.ringB.rotation.z = -t * 0.34;
@@ -1114,7 +1064,6 @@ export function buildArchitecture(scene, config) {
         ln.piv.rotation.x = Math.cos(t * 0.92 + ln.ph) * 0.025;
       }
 
-      // Throttle CPU curtain sway (20Hz) & skip during active orbit drag for locked 60fps!
       if (!isDragging && (t - lastCurtainT >= 0.05 || t < lastCurtainT)) {
         lastCurtainT = t;
         for (let i = 0; i < curtains.length; i++) {
@@ -1130,7 +1079,6 @@ export function buildArchitecture(scene, config) {
           pos.needsUpdate = true;
         }
       }
-      // Throttle 512x640 vista canvas upload (12Hz) & pause during drag to save PCIe bandwidth!
       if (!isDragging && (t - lastVistaDrawT >= 0.082 || t < lastVistaDrawT)) {
         lastVistaDrawT = t;
         vistaCtrl.redraw(mood, t);

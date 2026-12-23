@@ -147,7 +147,6 @@ void main() {
     await collecting;
     expect(summary(snapshot!)['phone'], {'available': false});
     expect(summary(snapshot!)['runtime'], isNotEmpty);
-    // Finish the fake platform reply; no wall-clock wait is involved.
     response.complete({
       'enabled': true,
       'a11y': {'enabled': true, 'serviceConnected': true},

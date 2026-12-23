@@ -19,8 +19,6 @@ BUILD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)
 
 
-# Original production function from the pinned tawc path.c. The fake archive
-# must expose the real patch site, even when the compiler itself is mocked.
 PATH_C = """static long prod_readlink(void *ctx, const char *suffix,
 \t\t\t  char *out, size_t out_cap)
 {
@@ -34,7 +32,6 @@ PATH_C = """static long prod_readlink(void *ctx, const char *suffix,
 """
 
 
-# Original classifier from the pinned tawc syscalls_fs.c.
 SYSCALLS_FS_C = """int tawcroot_fs_classify_shm(const char *local_path, const char **name_out)
 {
 	*name_out = tawcroot_shm_match(local_path);
@@ -128,7 +125,6 @@ class TawcrootBuildTests(unittest.TestCase):
         self.assertEqual(list((self.root / "other").iterdir()), [])
 
     def test_archive_import_and_reuse_without_file_digest(self):
-        # Capability simulation only; the real interpreter is unchanged.
         cache = self.root / "cache"
         with mock.patch.dict(hashlib.__dict__), \
                 mock.patch.object(BUILD.urllib.request, "urlopen") as network:

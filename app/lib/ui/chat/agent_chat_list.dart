@@ -21,17 +21,11 @@ import 'widgets/change_card.dart';
 import 'widgets/command_row.dart';
 import 'widgets/message_stamp.dart';
 import 'widgets/notice_row.dart';
-import 'widgets/peer_message.dart';
 import 'widgets/question_card.dart';
 import 'widgets/tool_row.dart';
 import 'widgets/turn_footnote.dart';
 import 'widgets/user_bubble.dart';
 
-/// An external agent's conversation drawn, scrolled and animated like a DSH
-/// one: the same rows ([deriveRows]: tool groups, folded turns, footnotes,
-/// change cards) in [ChatList]'s own list ([ChatRowList]), so a reply streams,
-/// tool calls open and fold, the list follows the bottom and offers the way
-/// back to it exactly as there.
 class AgentChatList extends ConsumerStatefulWidget {
   const AgentChatList({
     super.key,
@@ -49,7 +43,6 @@ class AgentChatList extends ConsumerStatefulWidget {
     this.onDismissQuestion,
     this.onOpenSubagent,
     this.onQuote,
-    this.onSecondLook,
     this.onFork,
     this.onOpenTurn,
     this.toTop,
@@ -64,7 +57,6 @@ class AgentChatList extends ConsumerStatefulWidget {
   final List<TurnTrace> turns;
   final bool running;
 
-  /// Compactions, command output and images come from here.
   final AgentTranscript? transcript;
   final List<ApprovalRequest> approvals;
   final List<UserQuestionRequest> questions;
@@ -76,37 +68,22 @@ class AgentChatList extends ConsumerStatefulWidget {
   final Future<void> Function(UserQuestionRequest request)? onDismissQuestion;
   final SubagentOpener? onOpenSubagent;
 
-  /// 「引用」 on a message: the passage above the composer, as DSH's.
   final ValueChanged<String>? onQuote;
 
-  final ValueChanged<AssistantChatItem>? onSecondLook;
   final ValueChanged<ChatItem>? onFork;
 
   final ValueChanged<int>? onOpenTurn;
 
-  /// As [ChatList.toTop].
   final StatusBarTop? toTop;
 
-  /// A subagent's lane: nothing to answer from here.
   final bool readOnly;
 
-  /// False: a plain column for a page that scrolls itself.
   final bool scrollable;
 
-  /// Scrolling: the header's height, which the list runs on under (as
-  /// [ChatList.topInset]); the first row starts 8 below it. Otherwise: the
-  /// space above the rows.
   final double topPadding;
 
-  /// Scrolling: how far the list reaches below the composer's top edge (as
-  /// [ChatList.bottomInset], `ChatLayout.overlap` on a chat page). The list
-  /// keeps its last line 8 above the composer and clear of a pet standing on
-  /// it, and floats the jump-to-bottom button 12 above it. Otherwise: the
-  /// space below the rows.
   final double bottomPadding;
 
-  /// Set to how far content has scrolled under the header (0..1), as
-  /// [ChatList.scrolledUnder].
   final ValueNotifier<double>? scrolledUnder;
 
   @override
@@ -114,9 +91,6 @@ class AgentChatList extends ConsumerStatefulWidget {
 }
 
 class _AgentChatListState extends ConsumerState<AgentChatList> {
-  /// The rows, and what they were made of: the same list goes to the list
-  /// while that is unchanged (an agent's status, usage or title moving on),
-  /// so it is not taken for new content.
   List<ChatRow> _rows = const [];
   ({
     List<ChatItem> items,
@@ -132,7 +106,6 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
 
   Future<void> _noRespond(ApprovalRequest _, ApprovalDecision _) async {}
 
-  /// The one message whose time line shows (a tap on it), as DSH's.
   final _stamp = ValueNotifier<String?>(null);
 
   void _toggleStamp(String id) => _stamp.value = _stamp.value == id ? null : id;
@@ -172,11 +145,6 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
     ];
   }
 
-  /// What a DSH conversation would hold: a step that said nothing (only
-  /// called tools) has no reply row, as DSH never makes one; neither has a
-  /// reply that has not begun. On the fluid tier a reply that has not begun
-  /// keeps its place, drawn as nothing (see [_row]), so its first words are
-  /// revealed as they arrive instead of appearing in a lump.
   static List<ChatItem> _shown(List<ChatItem> items, {required bool fluid}) {
     bool empty(AssistantChatItem item) =>
         item.text.trim().isEmpty && item.reasoning.trim().isEmpty && !item.interrupted && !(fluid && item.streaming);
@@ -273,7 +241,6 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
     );
   }
 
-  /// A sent message's pictures, right-aligned above its bubble as DSH's.
   Widget? _sentAttachments(String key, List<String> files) {
     final images = widget.transcript?.imagesOf(key) ?? const [];
     if (images.isEmpty && files.isEmpty) return null;
@@ -294,9 +261,6 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
     );
   }
 
-  /// [child] with the pictures of row [key] under it, in the same column
-  /// before they come as after: a call whose result brings pictures keeps
-  /// its state (open, easing into place).
   Widget _withImages(Widget child, String key) {
     final images = widget.transcript?.imagesOf(key) ?? const [];
     return Column(
@@ -312,14 +276,11 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
   Widget _reply(AssistantChatItem item, {required bool showActions, TurnTrace? footnote}) {
     final stamp = replyStampOf(item);
     return AssistantMessage(
-      // A reply that has not begun ([_shown]): mounted with nothing to
-      // show, so it reveals its first words, and no dots in between.
       item: item.streaming && item.text.trim().isEmpty && item.reasoning.trim().isEmpty
           ? AssistantChatItem(id: item.id, rowKey: item.rowKey, text: '', reasoning: '')
           : item,
       showActions: showActions,
       onQuote: widget.readOnly ? null : widget.onQuote,
-      onSecondLook: widget.readOnly || widget.onSecondLook == null ? null : () => widget.onSecondLook!(item),
       onBranch: widget.readOnly || widget.onFork == null ? null : () => widget.onFork!(item),
       footnote: footnote == null
           ? null
@@ -332,12 +293,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
     );
   }
 
-  /// The files sent with a message show as cards, not as the paths the agent reads.
   Widget _sent(UserChatItem item, String key) {
-    final peer = parsePeerDelivery(item.requestId, item.text);
-    if (peer != null) {
-      return PeerMessages(delivery: peer, items: widget.items, attachments: _sentAttachments('u${item.seq}', const []));
-    }
     final (:text, :files) = splitUploadedFiles(item.text);
     return UserBubble(
       onBranch: widget.readOnly || widget.onFork == null ? null : () => widget.onFork!(item),
@@ -353,7 +309,6 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
     final respond = widget.readOnly ? _noRespond : (widget.onRespond ?? _noRespond);
     return switch (row) {
       UserRow(:final item, :final key) => _sent(item, key),
-      // The same bubble the agent echoes, its pictures from this phone until then.
       PendingRow(:final prompt) => UserBubble(
         text: prompt.text,
         attachments: prompt.attachments.isEmpty ? null : SentAttachments.pending(prompt.attachments),
@@ -398,8 +353,6 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
         onAllowForSession: widget.readOnly ? null : widget.onAllowForSession,
         onOpenSubagent: widget.onOpenSubagent,
       ),
-      final PeerTalkRow row => PeerTalk(row: row, self: ref.read(agentChatProvider).session?.backendId ?? ''),
-      // The list draws the fold itself, with this for the rows inside.
       TurnProcessRow() => const SizedBox.shrink(),
       NoticeRowData(:final item) => NoticeRow(item: item),
       ChangeCardRow(:final files) => ChangeCard(files: files),

@@ -1,8 +1,3 @@
-// Not a check: renders every preset in light and dark (chat, settings,
-// drawer) and lays them out side by side for review. Skipped unless asked:
-//
-//   DSH_PALETTE_PREVIEW=<out dir> flutter test test/theme/palette_preview_test.dart
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -48,8 +43,6 @@ class _Fixed extends AppearanceController {
   AppearanceSettings build() => AppearanceSettings(presetId: id, loaded: true);
 }
 
-/// A microphone that never answers: the chat's capability probe stays
-/// pending instead of landing after the screen is gone.
 class _QuietVoice implements VoiceBridge {
   @override
   Future<VoiceCapabilities> capabilities() => Completer<VoiceCapabilities>().future;
@@ -58,7 +51,6 @@ class _QuietVoice implements VoiceBridge {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Stand-in behind the open drawer: the page itself.
 class _Behind extends StatelessWidget {
   const _Behind();
 
@@ -100,7 +92,6 @@ Future<ui.Image> _shoot(WidgetTester tester) async {
 
 void main() {
   testWidgets('palette preview sheet', skip: _out == null, (tester) async {
-    // Stored preferences answer at once, so nothing lands after a screen is gone.
     SharedPreferences.setMockInitialValues({});
     await tester.runAsync(loadTestFonts);
     await tester.runAsync(WhaleSprites.load);
@@ -166,7 +157,6 @@ void main() {
 
 Widget _behindBuilder(VoidCallback openDrawer) => const _Behind();
 
-/// Rows = palettes, columns = screens (light, then dark).
 Future<void> _sheet(
   Map<(AppAccent, Brightness, String), ui.Image> shots,
   List<String> screens, {

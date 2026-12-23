@@ -1,5 +1,3 @@
-// Test-owned network configuration through Undici's public dispatcher API.
-// Native fetch/Request/Response/Headers identities are never replaced.
 import assert from 'node:assert/strict';
 import { before, after } from 'node:test';
 import { createRequire } from 'node:module';

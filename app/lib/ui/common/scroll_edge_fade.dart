@@ -1,7 +1,3 @@
-// Soft edges on a sheet's scrolling body: an edge fades only while there is
-// more to scroll past it, so content at rest is never dimmed and non-overflowing
-// lists allocate no compositing mask layer.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -13,7 +9,6 @@ class ScrollEdgeFade extends StatefulWidget {
 
   final Widget child;
 
-  /// How deep an edge fades once there is that much more past it.
   static const extent = 12.0;
 
   @override
@@ -44,8 +39,6 @@ class _ScrollEdgeFadeState extends State<ScrollEdgeFade> {
     onNotification: (n) => _onScroll(n.metrics, n.depth),
     child: NotificationListener<ScrollNotification>(
       onNotification: (n) => _onScroll(n.metrics, n.depth),
-      // Always in the tree: the child keeps its state as the edges change,
-      // and draws without a mask layer while nothing overflows.
       child: EdgeFadeMask(
         start: _top,
         end: _bottom,

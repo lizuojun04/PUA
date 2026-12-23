@@ -131,7 +131,6 @@ class SafPathResolverTest {
         file("plain")
         link("slash", "plain/")
         assertThrows(FileNotFoundException::class.java) { resolve("rootfs:/plain/child") }
-        // Paths.get strips trailing separators when creating a link; retain the raw POSIX target.
         val rawTarget = object : SafPosix by posix {
             override fun readlink(file: File): String = if (file.name == "slash") "plain/" else posix.readlink(file)
         }

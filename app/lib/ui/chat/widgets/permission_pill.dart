@@ -1,8 +1,3 @@
-// The permission pill above the composer: the conversation is looser than 工作区内修改 — 「⚠ 完全权限 ›」 — and a tap
-// opens its permissions. Grown out of [AutoApprovePill], which still says
-// 「自动允许中 ×」 while this client allows everything itself. While a reply
-// generates, either one sits right of the activity strip ([StripRiskChip]).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,22 +9,16 @@ import '../../theme/theme.dart';
 
 export 'auto_approve_pill.dart' show AutoApprovePill;
 
-/// The pills' shared geometry; `test/chat/plus_panel_test.dart` measures it.
 abstract final class PermissionPillMetrics {
-  /// As high as the plugin capsules they lead (`CapsuleMetrics.height`).
   static const height = 34.0;
 
-  /// Pill edge → the end icons, the same on both sides.
   static const inset = 10.0;
   static const icon = 16.0;
 }
 
-/// 「⚠ 完全权限 ›」: 34 high, an icon at each end, equal insets. [compact]
-/// (beside the generation mode capsule) is the 34 round ⚠ alone.
 class PermissionPill extends StatelessWidget {
   const PermissionPill({super.key, required this.preset, required this.onTap, this.compact = false});
 
-  /// `danger-full-access` or `auto`.
   final String preset;
   final VoidCallback onTap;
   final bool compact;
@@ -92,10 +81,6 @@ class PermissionPill extends StatelessWidget {
   }
 }
 
-/// 「自动允许中」 or 「完全权限」 right of the activity strip while a reply
-/// generates, instead of a row of its own above it: as high as the strip.
-/// Its words show for the first seconds of each run, then only its icons
-/// stay; it is read out whole all along, and a tap does what the pill's does.
 class StripRiskChip extends StatefulWidget {
   const StripRiskChip({
     super.key,
@@ -106,7 +91,6 @@ class StripRiskChip extends StatefulWidget {
     this.closes = false,
   });
 
-  /// 「自动允许中 ×」: a tap switches auto-approve off.
   factory StripRiskChip.autoApprove(BuildContext context, {Key? key, required VoidCallback onDisable}) =>
       StripRiskChip(
         key: key,
@@ -117,7 +101,6 @@ class StripRiskChip extends StatefulWidget {
         closes: true,
       );
 
-  /// 「⚠ 完全权限」: a tap opens the conversation's permissions.
   factory StripRiskChip.permission(
     BuildContext context, {
     Key? key,
@@ -136,17 +119,13 @@ class StripRiskChip extends StatefulWidget {
   final String semanticsLabel;
   final VoidCallback onTap;
 
-  /// Ends in ⓧ: the tap turns it off.
   final bool closes;
 
-  /// The activity strip's height.
   static const height = 36.0;
 
-  /// Chip edge → the end icons, the same on both sides.
   static const inset = 10.0;
   static const glyph = 16.0;
 
-  /// How long its words show once it appears.
   static const wordsFor = Duration(seconds: 3);
 
   @override

@@ -1,6 +1,3 @@
-// A Bot's or a group's memory on its details page: the summary, every entry
-// (tap to edit or remove), and 「添加记忆」.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +15,6 @@ import '../theme/theme.dart';
 import 'bot_sheets.dart';
 import 'bot_action_scope.dart';
 
-/// Entries longer than DS Bot keeps are refused there; the field stops here.
 const memoryEntryMax = 300;
 
 class BotMemoryCard extends ConsumerStatefulWidget {
@@ -70,7 +66,6 @@ class _BotMemoryCardState extends ConsumerState<BotMemoryCard> {
   @override
   void initState() {
     super.initState();
-    // Clear immediately, including transitions that happen between two frames.
     _status = ref.listenManual(dsBotProvider, (_, next) => _discardDifferentOwner(next));
   }
 
@@ -182,8 +177,6 @@ class _BotMemoryCardState extends ConsumerState<BotMemoryCard> {
     if (status.ready && !memory.isLoading && !memory.hasError) _cached = memory.value;
     final view = status.ready ? _cached : null;
     final canAct = writable && !memory.isLoading && !memory.hasError;
-    // Rows waiting on a refresh look disabled; on a read-only host they keep
-    // full opacity, like the details page's other read-only rows.
     final rowOpacity = writable && !canAct ? 0.5 : 1.0;
     final updateLabel = memory.hasError
         ? l10n.readListFailed
@@ -256,7 +249,6 @@ IconData _scopeIcon(String scope) => switch (scope) {
   _ => AppIcons.bookmark,
 };
 
-/// 「团队 · 你写的 · 2026-10-24」.
 String _entryMeta(DsBotMemoryEntry entry) => [
   switch (entry.scope) {
     'team' => appL10n.botsTeam,

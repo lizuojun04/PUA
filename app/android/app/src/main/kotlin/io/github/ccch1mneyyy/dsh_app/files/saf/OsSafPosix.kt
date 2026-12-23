@@ -14,7 +14,6 @@ import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/** Pins every guest ancestor before using a single child name. No guest path is reopened bare. */
 class OsSafPosix(rootfs: File) : SafPosix {
     private val paths = SafHostPaths(rootfs)
     private val pinFlags = SafLinuxFlags.O_PATH or OsConstants.O_NOFOLLOW or SafLinuxFlags.O_CLOEXEC
@@ -43,7 +42,6 @@ class OsSafPosix(rootfs: File) : SafPosix {
                 if (kind != SafNodeKind.REGULAR && kind != SafNodeKind.DIRECTORY) {
                     throw FileNotFoundException("Cannot change permissions on this node")
                 }
-                // fchmod rejects O_PATH. This magic link names the pinned inode, not a guest symlink.
                 Os.chmod(proc(pinned), mode and 0xfff)
             }
         }
@@ -78,7 +76,6 @@ class OsSafPosix(rootfs: File) : SafPosix {
                 val from = child(sourceParent, sourceName)
                 val to = child(targetParent, targetName)
                 if (!replace && statOrNull(to) != null) throw FileAlreadyExistsException(target.name)
-                // API 26 has no public renameat2; an external creator can still race this check.
                 Os.rename(from, to)
             }
         }
@@ -92,7 +89,6 @@ class OsSafPosix(rootfs: File) : SafPosix {
         }
     }
 
-    /** Does not truncate. The caller checks its live grant and inode before requesting truncation. */
     fun openRegular(file: File, access: SafOpenMode, expected: SafStat? = null): SafDescriptor = io {
         val plan = paths.plan(file, if (access.writable) SafHostAccess.WRITE else SafHostAccess.READ)
         var result: SafDescriptor? = null
@@ -105,7 +101,6 @@ class OsSafPosix(rootfs: File) : SafPosix {
                     val readWrite = access == SafOpenMode.READ_WRITE || access == SafOpenMode.READ_WRITE_TRUNCATE
                     val flags = (if (readWrite) OsConstants.O_RDWR else if (access.writable) OsConstants.O_WRONLY else OsConstants.O_RDONLY) or
                         OsConstants.O_NONBLOCK or SafLinuxFlags.O_CLOEXEC or (if (access.append) OsConstants.O_APPEND else 0)
-                    // Only this kernel-owned magic link is followed, after O_PATH fstat ruled out special nodes.
                     val opened = openOwned(proc(pinned), flags)
                     var reader: ParcelFileDescriptor? = null
                     try {
@@ -225,7 +220,6 @@ private fun ErrnoException.ioError(): IOException = when (errno) {
     else -> IOException("Document I/O failed (errno $errno)")
 }.apply { initCause(this@ioError) }
 
-/** An ordinary inode opened behind a validated O_PATH handle. */
 class SafDescriptor internal constructor(
     private val descriptor: ParcelFileDescriptor,
     private val reader: ParcelFileDescriptor?,

@@ -12,9 +12,6 @@ async function until(predicate) {
   assert.fail('control observation did not settle');
 }
 
-// Production control and status serialization, with an explicit completed-job
-// backend boundary. The original phone bytes/outcome are real; this fixture
-// does not run a guest, establish network causation or replace EOF/ACK tests.
 async function fixture(stderr = tls, totalBytes = stderr.length) {
   const completion = Promise.withResolvers();
   completion.promise.catch(() => {});

@@ -1,4 +1,3 @@
-/* Controlled CPU/device observer for research candidates, not production code. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -68,11 +67,11 @@ int main(void)
 {
     unsigned failures = 0;
     uint32_t memory[] = {
-        0x000020b7, 0x00003137, /* x1=data RAM; x2=observer MMIO */
+        0x000020b7, 0x00003137,
         addi(3, 0, 17), sw(3, 1, 0), lw(4, 1, 0), sw(4, 2, 0),
         0x0330000f,
         addi(3, 0, 34), sw(3, 1, 0), sw(3, 2, 4), lw(5, 2, 8), sw(5, 1, 4),
-        0x10500073 /* wfi: finite completion point */
+        0x10500073
     };
     run("normal-fence-memory-device-order", memory, sizeof(memory)/4, 3, 17, 34, 51, 51, &failures);
     memory[6] = 0x8330000f;

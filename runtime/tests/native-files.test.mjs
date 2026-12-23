@@ -1,6 +1,3 @@
-// v1.3 selected-file tests for pua-bridge (docs/design/native-plugins-protocol.md §12): real HTTP and
-// WebSocket through the bridge's apply(), with a fake loader. No DSH needed.
-//   node --test runtime/tests/native-files.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'node:http';
@@ -129,8 +126,6 @@ test('upload disconnected before dispatch permits error completion and a fresh s
   });
   const w = await f.ws(['files']), effect = (await f.invoke(w)).effects[0];
   assert.equal((await upload(f, w, effect, 'discard on interruption')).status, 200);
-  // Peer for the WebServer's awaited Connection guard. The partial upload,
-  // HTTP abort, file transaction, error completion and retry are real.
   const gate = f.holdNextUploadRoute();
   const socket = connect(f.port, '127.0.0.1'); t.after(() => socket.destroy());
   await once(socket, 'connect');
@@ -220,8 +215,6 @@ const invokePanel = async (f, w) => {
   return { status: response.status, ...await response.json() };
 };
 
-// The source action and its file callback may belong to different registrations.
-// Keep the real HTTP/WS path: a stale result must never allocate a chooser slot.
 for (const scenario of [
   { surface: 'composer.actions', source: 'handlers', callback: 'handlers' },
   { surface: 'panel', source: 'panels', callback: 'panels' },
@@ -249,7 +242,6 @@ for (const scenario of [
         : f.service.on(id, (scope, event) => event.action === 'selected' ? selected() : choose());
     };
     const removes = new Map();
-    // A panel without the requested action exercises the actual handler fallback.
     for (const kind of new Set([source, callback, ...(surface === 'panel' ? ['panels'] : [])])) {
       removes.set(kind, install(kind, 'old'));
     }
@@ -425,7 +417,6 @@ test('preflight size/count and actual streamed total are independent; overflow c
   maxFiles = 4; e = (await f.invoke(w)).effects[0];
   assert.equal((await upload(f, w, e, Buffer.alloc(8 * 1024 * 1024 + 1))).status, 413);
   assert.equal((await complete(f, w, e, 'error')).status, 200);
-  // Unknown Content-Length: real streaming reader, not merely metadata rejection.
   e = (await f.invoke(w)).effects[0];
   const { Readable } = await import('node:stream');
   const stream = Readable.from([Buffer.alloc(8 * 1024 * 1024), Buffer.from('x')]);
@@ -476,8 +467,6 @@ test('host cache budget is shared across streams and freed on cancellation', asy
   assert.equal((await upload(f, blocked, fresh, bytes)).status, 200);
 });
 
-// Exercise actual stream revocation while the HTTP callback is already running.
-// The AbortSignal is the gate; no elapsed-time assumption is needed.
 for (const outcome of ['reject', 'resolve', 'status']) {
   test(`disconnected file callback ${outcome} preserves cancellation and health`, async t => {
     const f = await fixture(t);
@@ -497,13 +486,10 @@ for (const outcome of ['reject', 'resolve', 'status']) {
     await entered;
     w.socket.destroy();
     const result = await pending;
-    // Read health before checking status so the original failure records both facts.
     const contributions = await (await f.request('contributions')).json();
     const violations = contributions.plugins.find(p => p.pkg === 'file-test').issues.filter(i => i.code === 'violation');
     t.diagnostic(JSON.stringify({ outcome, result, violations }));
     assert.deepEqual(violations, []);
-    // A plugin's status-bearing object is passed through by complete; the
-    // outer route still sanitizes non-HttpError objects to its existing 500.
     assert.equal(result.status, outcome === 'status' ? 500 : 410);
     assert.equal(result.error.code, outcome === 'status' ? 'plugin-error' : 'cancelled');
     if (outcome === 'status') assert.equal(result.error.message, 'internal error');
@@ -595,7 +581,6 @@ test('panel callback names must be registered own actions, never inherited Objec
   assert.ok(result.issues.some(i => i.code === 'bad-effect'));
 });
 
-// This one needs the OH ETS fixture's TypeScript, so only the OH gate runs it.
 if (process.env.OHOS_TYPESCRIPT_PREFIX) {
  const {filesFixture,args,owner,until}=await import('./ohos/native-files-fixture.mjs');
  const {truncateChars}=await import('../bridge/pua-bridge/lib/native/util.js');

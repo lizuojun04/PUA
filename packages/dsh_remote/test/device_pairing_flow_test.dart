@@ -1,8 +1,3 @@
-// RemoteAccount's phone side of device pairing v1 against a Server stand-in
-// that checks every proof the way the real one does (X25519 is symmetric:
-// the Server derives the same key from its private key and the phone's
-// public key).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -29,12 +24,10 @@ class _PairingServer {
 
   Map<String, Object?>? capabilities = {'devicePairing': 'dsh-pairing-v1', 'devicePairingQr': 'fragment-ticket-v1'};
 
-  /// What `mobile/status` answers next.
   String state = 'claimed';
   String? failureReason;
   String account = 'dsh-device:019a0000-0000-7000-8000-0000000000cc';
 
-  /// Answers the first claims with 503 (the response "got lost").
   int claimOutages = 0;
   final claims = <String>[];
   final requests = <String>[];
@@ -149,7 +142,6 @@ class _PairingServer {
   }
 }
 
-/// Storage that can fail: reads of the credentials, or writes of the pins.
 class _FlakySecrets extends MemorySecretStore {
   int failCredentialReads = 0;
   bool failPinWrites = false;
@@ -315,8 +307,6 @@ void main() {
 
   test('a sign-in that commits while the code is shown is never overwritten', () async {
     final pairing = await account.claimPairing(await account.resolvePairing(scan()));
-    // Another RemoteAccount on the same store signs this identity in to
-    // another account; this instance's cache never saw it.
     final identity = jsonDecode(secrets.values.entries.firstWhere((e) => e.key.endsWith('.identity')).value) as Map;
     final key = secrets.values.keys
         .firstWhere((k) => k.endsWith('.identity'))
@@ -391,7 +381,6 @@ void main() {
   });
 
   test('an account signed in elsewhere keeps its credentials', () async {
-    // Sign this identity in to another account first (as if by OAuth).
     final offer = await account.resolvePairing(scan());
     final pairing = await account.claimPairing(offer);
     server.state = 'completed';

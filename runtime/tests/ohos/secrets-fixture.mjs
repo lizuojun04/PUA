@@ -1,5 +1,3 @@
-// Production ETS + real private Linux files. HUKS/Flutter are explicit host doubles.
-// AES-GCM below checks the ciphertext protocol, not a HarmonyOS key service or device.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -52,7 +50,6 @@ export async function secretsFixture(t, initial = {}) {
     if (typeof operation !== 'function') continue;
     api[name] = async (...args) => { pending++; try { return await operation(...args); } finally { pending--; } };
   }
-  // Enum labels are a test boundary; the actual API names/types are also compiled against the fixed public SDK.
   const tags = Object.fromEntries(['ALGORITHM', 'KEY_SIZE', 'PURPOSE', 'PADDING', 'BLOCK_MODE', 'NONCE',
     'ASSOCIATED_DATA', 'AE_TAG', 'KEY_OVERRIDE', 'AUTH_STORAGE_LEVEL'].map(name => ['HUKS_TAG_' + name, name]));
   const values = options => new Map((options.properties ?? []).map(row => [row.tag, row.value]));

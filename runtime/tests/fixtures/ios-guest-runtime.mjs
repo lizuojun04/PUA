@@ -1,5 +1,3 @@
-// Executed only inside the generated, isolated test tree. Native execution is
-// recorded, not emulated: these tests prove routing/approval, not iSH readiness.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { closeSync, constants, fstatSync, openSync } from 'node:fs';
@@ -31,7 +29,6 @@ import { installSuspendedGuestOwner } from './runtime/ios/guest/suspended.mjs';
 
 const ownerKey = Symbol.for('dsh.go.ios.guest.owner');
 const exists = path => stat(path).then(() => true, () => false);
-// Installed packages exclude the upstream testkit; keep its real SessionData path.
 class MemorySessionDataService extends SessionDataService {
   async createData(header, options) {
     return new ArraySessionData(checkSessionLog(
@@ -41,7 +38,6 @@ class MemorySessionDataService extends SessionDataService {
 }
 let sequence = 0;
 async function setup(t, { mode = 'workspace-write', guest = true, suspended = false } = {}) {
-  // Like an iOS container, host mounts must not overlap the virtual /tmp alias.
   const base = await mkdtemp(join(homedir(), '.ios-tool-policy-'));
   const [work, temporary, guestTemp, guestRoot] = ['work', 'temp', 'guest-temp', 'guest-root'].map(name => join(base, name));
   await Promise.all([work, temporary, guestTemp, guestRoot].map(path => mkdir(path)));
@@ -72,8 +68,6 @@ async function setup(t, { mode = 'workspace-write', guest = true, suspended = fa
     } });
   if (guest && suspended) installSuspendedGuestOwner({ readMetadata: () => metadata });
   else if (guest) {
-    // Test-only identity owner: real native Owner lifetime is checked by its
-    // separate N-API test. These tests use the production grant/approval path.
     rootFD = openSync(guestRoot, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
     const held = fstatSync(rootFD, { bigint: true });
     rootIdentity = Object.freeze({ expectedRootDevice: held.dev.toString(), expectedRootInode: held.ino.toString() });
@@ -344,7 +338,7 @@ test(`paused owner keeps virtual shell/Node Worker and skips root approval in ${
   const root = await execute('apk add fixture-package', { linux_root_write: 'Test paused root request.' });
   assert.equal(root.isError, true);
   assert.match(JSON.stringify(root), /ERR_IOS_GUEST_SUSPENDED/);
-  assert.equal(approvals, 0); // Standing mode already matches; no workspace escalation is requested.
+  assert.equal(approvals, 0);
   assert.equal(requests.length, 0);
   assert.equal(ctx.subprocess.backend.prepared.size, 0);
 });

@@ -46,7 +46,6 @@ class RuntimeUpgradeTawcMetadataTest {
         Files.setPosixFilePermissions(metadata.toPath(), PosixFilePermissions.fromString("rw-r--r--"))
     }
 
-    /** A successful NEW moves the regular object and leaves two opaque names. */
     private fun backUpMetadata(): File {
         val obj = File(base, "tawcroot/link/123").apply { parentFile!!.mkdirs() }
         Files.move(metadata.toPath(), obj.toPath())

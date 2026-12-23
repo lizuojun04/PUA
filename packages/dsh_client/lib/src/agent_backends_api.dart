@@ -1,18 +1,3 @@
-/// External agent backends on a Host — Claude Code, Codex and agents that
-/// speak ACP (Antigravity, OpenCode, Gemini CLI…) — served by the bridge next
-/// to DSH (`runtime/bridge/pua-bridge/lib/agents/`).
-///
-/// * `GET /pua/v1/agent-backends`: every backend with what detection found
-///   on the Host, and the sessions running there ([AgentBackendsSnapshot]).
-/// * `GET /pua/v1/agent-backends/sessions`: a backend's saved sessions.
-/// * `WS  /pua/v1/agent-backends/channel`: open or attach a session, its
-///   events ([AgentChannelPush]), input, cancel and decisions ([AgentChannel]).
-/// * Remote carriers use `agentBackends/call` and the read-only
-///   `agentBackends/watch` stream through the same [AgentChannel] API.
-///
-/// A session belongs to the Host, not to this socket: closing the channel
-/// detaches, the turn keeps running, and attaching again returns its log.
-/// Nothing here resends: an input whose answer was lost stays unknown.
 library;
 
 import 'dart:async';
@@ -28,8 +13,6 @@ import 'hive/feed.dart';
 import 'hive/node.dart';
 import 'json.dart';
 import 'mux.dart';
-import 'peer_message.dart';
-import 'hive/room.dart';
 import 'session_api.dart';
 
 part 'agent_backends_channels_api.dart';
@@ -45,7 +28,6 @@ const agentBackendsCallEndpoint = 'agentBackends/call';
 const agentBackendsWatchEndpoint = 'agentBackends/watch';
 const agentBackendsImageEndpoint = 'agentBackends/image';
 
-/// One backend as the Host sees it.
 class AgentBackendInfo {
   const AgentBackendInfo({
     required this.id,
@@ -112,71 +94,51 @@ class AgentBackendInfo {
     );
   }
 
-  /// `claude`, `codex`, `acp:<agent>`.
   final String id;
   final String label;
 
-  /// Reached through the generic ACP client rather than a native adapter.
   final bool acp;
   final bool installed;
   final String? settingsPage;
 
-  /// `ok` / `missing` / `unknown`, when detection could tell.
   final String? auth;
   final String? version;
 
-  /// How to install or sign in, in the language the list was asked in.
   final String? hint;
 
-  /// Installed, but older than the adapter supports.
   final bool stale;
 
-  /// A missing sign-in can be done after the session opens.
   final bool loginInSession;
 
-  /// The Host can install the missing component itself (the Claude SDK).
   final String? installVersion;
 
-  /// The exact component(s) the Host offers to remove, absent on older Hosts.
   final String? uninstallTarget;
 
-  /// Null when this backend is managed by the app or the host has no external CLI controls.
   final bool? externalEnabled;
   final bool resumable;
 
-  /// The API key new sessions run on instead of the account sign-in (no tail here).
   final AgentApiKey? apiKey;
 
-  /// The model channel new sessions run on instead of the account sign-in.
   final AgentActiveChannelSummary? activeChannel;
 
-  /// Independent local official OAuth state (`ok`, `missing` or `unknown`), null on older Hosts.
   final String? oauth;
 
-  /// Explicit Host probe state: `ready`, `needs-component`, `broken`, `not-installed` or `checking`.
   final String? status;
 
-  /// Resolved executable path found on the Host, when known.
   final String? executablePath;
 
-  /// Discovery source tag (`override`, `npm`, `bun`, `fnm`, `local-bin`, `path`, …).
   final String? source;
 
-  /// Found via fallback scan outside the user's normal terminal PATH.
   final bool offPath;
 
-  /// Actionable diagnostic detail when probing or running the CLI failed.
   final String? diagnostic;
 
-  /// User-configured CLI path override saved on the Host for this built-in backend.
   final String? overridePath;
 
   final bool? _cliFound;
 
-  /// Matching CLI installations observed in WSL distributions (Windows Hosts only).
   final List<AgentWslMatch> wslMatches;
 
-  /// Whether a local CLI binary was found on disk (even if an auxiliary SDK is missing or probe failed).
   bool get cliFound =>
       _cliFound ??
       (installed ||
@@ -185,7 +147,6 @@ class AgentBackendInfo {
           status == 'broken' ||
           (installVersion != null && version != null && version!.isNotEmpty));
 
-  /// Effective 5-state classification, compatible with older Hosts that omit [status].
   String get effectiveStatus {
     if (status case final s? when s.isNotEmpty) return s;
     if (installed) return 'ready';
@@ -202,7 +163,6 @@ class AgentBackendInfo {
 
   bool get signInMissing => auth == 'missing' && apiKey == null && activeChannel == null;
 
-  /// Non-sensitive summary payload suitable for local stale-while-revalidate caching.
   Map<String, Object?> toSummaryJson() => {
     'id': id,
     'label': label,
@@ -239,9 +199,6 @@ class AgentBackendInfo {
   };
 }
 
-/// A session running on the Host.
-/// The running turn a client saw, which a cancel names so it cannot stop a
-/// later one.
 typedef AgentTurnTarget = ({String instanceId, int turnToken});
 
 AgentTurnTarget? _turnOf(JsonMap map) {
@@ -250,7 +207,6 @@ AgentTurnTarget? _turnOf(JsonMap map) {
   return instanceId == null || token == null ? null : (instanceId: instanceId, turnToken: token);
 }
 
-/// The Host's latest whole session report; replace it rather than adding it.
 class AgentSessionCost {
   const AgentSessionCost({required this.amount, required this.currency, required this.source});
 
@@ -307,25 +263,19 @@ class AgentLiveSession {
     _ => null,
   };
 
-  /// When its process started, when it last did anything, and how many
-  /// observers are attached; null from a Host that does not say.
   final DateTime? startedAt;
   final DateTime? lastActive;
   final int? clients;
 
-  /// The turn running when this was read.
   final AgentTurnTarget? turn;
 
-  /// Null when the Host has no report, including older Hosts that omit it.
   final AgentSessionCost? cost;
 
-  /// `<backendId>/<sessionId>`: the handle the channel addresses it by.
   final String key;
   final String backendId;
   final String sessionId;
   final String cwd;
 
-  /// `idle` / `running` / `requires-action` / `disposed`.
   final String status;
   final String? model;
   final String? title;
@@ -348,7 +298,6 @@ class AgentBackendsSnapshot {
   final List<AgentLiveSession> live;
   final int? maintenanceRevision;
 
-  /// Optional WSL discovery snapshot (Windows Hosts; null on older or non-Windows Hosts).
   final AgentWslSnapshot? wsl;
 
   AgentBackendsSnapshot copyWith({
@@ -362,7 +311,6 @@ class AgentBackendsSnapshot {
     wsl: identical(wsl, _keep) ? this.wsl : wsl as AgentWslSnapshot?,
   );
 
-  /// Non-sensitive summary payload suitable for local stale-while-revalidate caching.
   Map<String, Object?> toSummaryJson() => {
     'backends': [for (final backend in backends) backend.toSummaryJson()],
     'live': const <Object?>[],
@@ -370,8 +318,6 @@ class AgentBackendsSnapshot {
   };
 }
 
-/// How long the Host keeps an idle session nobody watches before ending it
-/// (0: at once), and how many may be live together.
 class AgentHostSettings {
   const AgentHostSettings({required this.idleMinutes, required this.maxLive, this.phone = false, this.scanWsl});
 
@@ -390,14 +336,11 @@ class AgentHostSettings {
   final int idleMinutes;
   final int maxLive;
 
-  /// The Host is this phone's own runtime.
   final bool phone;
 
-  /// Whether WSL CLI scanning is enabled on this Host; null on older Hosts.
   final bool? scanWsl;
 }
 
-/// A saved session of one backend (the resume list).
 class AgentSessionSummary {
   const AgentSessionSummary({
     required this.id,
@@ -434,7 +377,6 @@ class AgentSessionSummary {
   final String? model;
 }
 
-/// A selectable option (a model, a mode, an effort level).
 class AgentOption {
   const AgentOption({required this.id, required this.label, this.description});
 
@@ -449,7 +391,6 @@ class AgentOption {
   final String? description;
 }
 
-/// A slash command the backend offers.
 class AgentCommand {
   const AgentCommand({required this.name, this.description, this.argumentHint});
 
@@ -467,8 +408,6 @@ class AgentCommand {
   final String? argumentHint;
 }
 
-/// The pictures one input may carry, as the Host admits them (already within
-/// what its channel can carry, which may be less than the backend takes).
 class AgentImageLimits {
   const AgentImageLimits({
     required this.mediaTypes,
@@ -479,7 +418,6 @@ class AgentImageLimits {
     required this.maxImagePixels,
   });
 
-  /// Null without limits, or with any of them missing.
   static AgentImageLimits? fromJson(Object? json) {
     final map = asMap(json);
     if (map == null) return null;
@@ -507,10 +445,8 @@ class AgentImageLimits {
   final int maxImagePixels;
 }
 
-/// A picture sent with an input; [bytes] are an image of [mediaType].
 typedef AgentInputImage = ({String mediaType, List<int> bytes, String? name});
 
-/// What one open session supports; anything absent is not offered.
 class AgentSessionCapabilities {
   const AgentSessionCapabilities({
     this.permissions = false,
@@ -581,21 +517,16 @@ class AgentSessionCapabilities {
   final bool permissions;
   final bool questions;
 
-  /// Null: the session takes no pictures.
   final AgentImageLimits? imageLimits;
   bool get images => imageLimits != null;
 
-  /// Null when the backend cannot switch models (the model is its call).
   final String? model;
   final List<AgentOption> models;
   final String? mode;
   final List<AgentOption> modes;
 
-  /// True when bypass runs via Host-side synthetic auto-approval rather than
-  /// the backend's native bypass mode.
   final bool syntheticBypass;
 
-  /// Reasoning effort; empty [efforts] when the model has no such knob.
   final String? effort;
   final List<AgentOption> efforts;
   final List<AgentCommand> commands;
@@ -605,37 +536,26 @@ class AgentSessionCapabilities {
   final bool tasks;
   final bool account;
 
-  /// The backend runs its own sign-in (`/login`); its prompts arrive as questions.
   final bool login;
 
-  /// Input sent while a turn runs waits for it (announced as `pending.changed`)
-  /// instead of being refused. False from a Host too old to say.
   final bool queues;
   final bool steer;
 
-  /// A goal can be set, paused, resumed and cleared ([AgentChannel.setGoal]).
   final bool goals;
 
-  /// One subagent can be stopped ([AgentChannel.stopSubagent]); with
-  /// [subagentHistory], its older transcript read ([AgentChannel.subagentHistory]).
   final bool subagents;
   final bool subagentHistory;
 
-  /// MCP servers can be reconnected ([AgentChannel.reconnectMcpServer]; Codex
-  /// reconnects them all) and turned on or off ([AgentChannel.setMcpServerEnabled]).
   final bool mcpReconnect;
   final bool mcpToggle;
 
-  /// The session can be renamed ([AgentChannel.rename]).
   final bool rename;
 
-  /// The backend can fork or rewind the session; the Host has no op for either yet.
   final bool fork;
   final bool rewind;
 
   bool get canSwitchModel => models.isNotEmpty;
 
-  /// [effort] null clears it (the backend's default); omitted keeps it.
   AgentSessionCapabilities copyWith({
     String? model,
     String? mode,
@@ -673,8 +593,6 @@ class AgentSessionCapabilities {
   );
 }
 
-/// How full the context is, by category when the backend can tell. The
-/// other lists come only with the full detail, from a backend that itemizes.
 class AgentContextUsage {
   const AgentContextUsage({
     required this.used,
@@ -713,18 +631,14 @@ class AgentContextUsage {
   final int? max;
   final List<({String name, int tokens})> categories;
 
-  /// System prompt sections.
   final List<({String name, int tokens})> sections;
 
-  /// Instruction and memory files loaded for the folder.
   final List<({String path, int tokens})> files;
   final List<({String name, int tokens})> skills;
 
-  /// [server] names an MCP tool's server; null for the agent's own tools.
   final List<({String name, int tokens, String? server})> tools;
 }
 
-/// An attached session: its identity, capabilities and the log so far.
 class AgentAttachment {
   const AgentAttachment({required this.session, required this.capabilities, required this.events});
 
@@ -743,12 +657,9 @@ class AgentAttachment {
   final AgentLiveSession session;
   final AgentSessionCapabilities capabilities;
 
-  /// The session's settled log plus whatever is still streaming, in order.
   final List<JsonMap> events;
 }
 
-/// A saved session's recent history as the Host's disk has it, read without
-/// starting its agent.
 class AgentSessionPreview {
   const AgentSessionPreview({required this.events, required this.hasEarlier});
 
@@ -760,15 +671,11 @@ class AgentSessionPreview {
     );
   }
 
-  /// The same events an attachment's log would begin with; the main thread
-  /// only, and their images cannot be fetched until the session runs.
   final List<JsonMap> events;
 
-  /// The session has older history the preview left out.
   final bool hasEarlier;
 }
 
-/// How a submission went. [dropped]: the backend is sure it never ran it.
 class AgentSubmitReceipt {
   const AgentSubmitReceipt({required this.accepted, this.reason, this.dropped = false});
 
@@ -786,42 +693,32 @@ class AgentSubmitReceipt {
   final bool dropped;
 }
 
-/// Something the Host pushed on the channel.
 sealed class AgentChannelPush {
   const AgentChannelPush();
 }
 
-/// New events of an attached session.
 final class AgentEventsPush extends AgentChannelPush {
   const AgentEventsPush(this.key, this.events, {this.turn, this.cost, this.reset = false});
   final String key;
   final List<JsonMap> events;
 
-  /// The turn running after these events (null: none).
   final AgentTurnTarget? turn;
   final AgentSessionCost? cost;
 
-  /// [events] are the whole log again, not what came after the last ones.
   final bool reset;
 }
 
-/// The session ended on the Host (`ended`) or was closed (`closed`).
 final class AgentClosedPush extends AgentChannelPush {
   const AgentClosedPush(this.key, this.reason);
   final String key;
   final String reason;
 }
 
-/// The socket went away: every attachment on it is gone, the sessions are not.
 final class AgentChannelDown extends AgentChannelPush {
   const AgentChannelDown();
 }
 
-/// One connection to the Host's agent channel. Connects on first use; after
-/// it drops, the next request connects again (attachments must be renewed).
 class AgentChannel {
-  /// [node]: links as this one instead of as a node of its own. Hosts linked to the same
-  /// node reach each other through it.
   AgentChannel(this._connect, {HiveNode? node}) : _remote = null, _node = node;
   AgentChannel._viaRemote(DshClient client, {HiveNode? node})
     : _connect = null,
@@ -844,8 +741,6 @@ class AgentChannel {
     if (!_closed) _remote == null ? _pushes.add(push) : _remote._pushes.add(push);
   }, _node);
 
-  /// Whether the Host links as a node; asked once per connection, when a
-  /// session is first read. False for good once an older Host has said no.
   Future<bool>? _linked;
   bool? _linkedValue;
   final _detachSeq = <String, int>{};
@@ -855,7 +750,6 @@ class AgentChannel {
 
   Stream<AgentChannelPush> get pushes => _remote?.pushes ?? _pushes.stream;
 
-  /// WS installation updates; Remote installs currently return only their final result.
   Stream<AgentInstallProgress> get installProgress => _installProgress.stream;
 
   Future<AgentBackendsSnapshot> list({
@@ -874,7 +768,6 @@ class AgentChannel {
     }),
   );
 
-  /// A null [cwd] starts in the Host's home folder.
   Future<AgentAttachment> create(String backend, {String? cwd, String lang = 'zh', String? mode}) =>
       _attachment('open', {
         'backend': backend,
@@ -891,9 +784,6 @@ class AgentChannel {
         'mode': ?mode,
       });
 
-  /// [sessionId]'s recent history without starting its agent. Null when the
-  /// Host cannot read it: resuming it is the way to its history then. Throws
-  /// `unsupported` for a backend that keeps no readable history.
   Future<AgentSessionPreview?> preview(String backend, String sessionId, {String? cwd, int? limit}) async {
     final pages = <AgentSessionPreview>[];
     int? before;
@@ -930,8 +820,6 @@ class AgentChannel {
     await request('detach', {'key': key});
   }
 
-  /// A session as [op] answers it: read as a feed where the Host links, else
-  /// with its whole log in the answer.
   Future<AgentAttachment> _attachment(String op, Map<String, Object?> args) async {
     var linked = _linkedValue;
     if (linked == null) {
@@ -967,7 +855,7 @@ class AgentChannel {
       return ok;
     } on DshRemoteException {
       _linkedValue = false;
-      return false; // a Host from before links
+      return false;
     } catch (_) {
       _linked = null;
       _linkedValue = null;
@@ -975,32 +863,23 @@ class AgentChannel {
     }
   }
 
-  /// Ends the session on the Host (its process stops).
   Future<void> close(String key) => request('close', {'key': key});
 
-  /// Ends every live session of [backend] (all backends when null), working
-  /// ones too; how many there were.
   Future<int> closeAll({String? backend}) async =>
       asInt(asMapOrEmpty(await request('close-all', {'backend': ?backend}))['closed']) ?? 0;
 
-  /// The Host's session limits and scan preferences; given a value, sets it first.
   Future<AgentHostSettings> settings({int? idleMinutes, int? maxLive, bool? scanWsl}) async =>
       AgentHostSettings.fromJson(
         await request('settings', {'idleMinutes': ?idleMinutes, 'maxLive': ?maxLive, 'scanWsl': ?scanWsl}),
       );
 
-  /// Enables or disables WSL CLI discovery on this Host.
   Future<AgentHostSettings> setAgentHostScanWsl(bool enabled) => settings(scanWsl: enabled);
 
-  /// Sets or clears (`path` null or empty) a built-in backend's custom CLI path override.
   Future<AgentBackendPathResult> setAgentBackendPath(String backendId, String? path) async =>
       AgentBackendPathResult.fromJson(
         await request('backend-path-set', {'backend': backendId, 'path': path}, timeout: const Duration(seconds: 30)),
       );
 
-  /// [placement] while a turn runs: `steer` (told at its next step) or
-  /// `followup` (after it); `turn` when idle. [images] must already be within
-  /// the session's [AgentImageLimits]; the Host refuses the input otherwise.
   Future<AgentSubmitReceipt> submit(
     String key,
     String text, {
@@ -1023,9 +902,6 @@ class AgentChannel {
     }),
   );
 
-  /// Stops [turn] (the one this client saw running); a turn that has
-  /// already ended is left alone. Throws when the Host could not confirm the
-  /// cancellation; a confirmed one still ends with the turn's own `turn.end`.
   Future<void> cancel(String key, {AgentTurnTarget? turn}) async {
     final receipt = asMapOrEmpty(
       await request('cancel', {
@@ -1042,9 +918,6 @@ class AgentChannel {
     );
   }
 
-  /// [decision]: `allow-once`, `allow-always` (with the backend's [optionId]
-  /// when it offers several) or `reject`.
-  /// Null when this answer was the first; else the outcome another client's had.
   Future<String?> respondPermission(
     String key,
     String requestId,
@@ -1065,8 +938,6 @@ class AgentChannel {
     return asString(asMap(result)?['already']);
   }
 
-  /// One answer per question, in order (labels picked, free text); null
-  /// cancels the ask.
   Future<void> answerQuestion(String key, String requestId, List<({List<String> selected, String? custom})>? answers) =>
       request('question', {
         'key': key,
@@ -1080,12 +951,9 @@ class AgentChannel {
               },
       });
 
-  /// Whether the switch happened; the backend may refuse.
   Future<bool> setModel(String key, String model) async =>
       asMapOrEmpty(await request('model', {'key': key, 'model': model}))['kind'] == 'switched';
 
-  /// Switches permission mode and returns the effective mode plus whether the
-  /// Host enabled synthetic auto-approval fallback (defaults for older Hosts).
   Future<({String mode, bool synthetic})> setMode(String key, String mode) async {
     final reply = asMap(await request('mode', {'key': key, 'mode': mode}));
     return (
@@ -1094,7 +962,6 @@ class AgentChannel {
     );
   }
 
-  /// Null goes back to the backend's default.
   Future<void> setEffort(String key, String? effort) => request('effort', {'key': key, 'effort': effort});
 
   Future<void> compact(String key) => request('compact', {'key': key}, timeout: const Duration(minutes: 5));
@@ -1103,15 +970,12 @@ class AgentChannel {
 
   Future<AgentHandoff> handoff(String key) async => AgentHandoff.fromJson(await request('handoff', {'key': key}));
 
-  /// Runs the backend's sign-in; resolves once the user has finished or left it.
   Future<void> login(String key) =>
       request('auth', {'key': key, 'action': 'login'}, timeout: const Duration(minutes: 15));
 
-  /// [full]: every section, file, skill and tool too, where the backend itemizes them.
   Future<AgentContextUsage> contextUsage(String key, {bool full = false}) async =>
       AgentContextUsage.fromJson(await request('context', {'key': key, if (full) 'detail': 'full'}));
 
-  /// Sets or replaces the goal; the agent reports it back as goal events.
   Future<void> setGoal(String key, String objective, {int? tokenBudget}) =>
       request('goal', {'key': key, 'action': 'set', 'objective': objective, 'tokenBudget': ?tokenBudget});
 
@@ -1121,12 +985,9 @@ class AgentChannel {
 
   Future<void> clearGoal(String key) => request('goal', {'key': key, 'action': 'clear'});
 
-  /// Whether the backend took the stop; false when it did not know [agentId].
   Future<bool> stopSubagent(String key, String agentId) async =>
       asBool(asMapOrEmpty(await request('subagent-stop', {'key': key, 'agentId': agentId}))['stopped']) ?? false;
 
-  /// The newest page of [agentId]'s own transcript, or with [before] the
-  /// [count] messages older than that page.
   Future<AgentSubagentPage> subagentHistory(
     String key,
     String agentId, {
@@ -1147,7 +1008,6 @@ class AgentChannel {
   Future<void> setMcpServerEnabled(String key, String server, {required bool enabled}) =>
       request('mcp-toggle', {'key': key, 'server': server, 'enabled': enabled});
 
-  /// The new title comes back as a `session.title` event.
   Future<void> rename(String key, String title) => request('rename', {'key': key, 'title': title});
 
   Future<void> stopTask(String key, String taskId) => request('task-stop', {'key': key, 'taskId': taskId});
@@ -1160,16 +1020,12 @@ class AgentChannel {
   Future<AgentInventory> inventory(String key) async =>
       AgentInventory.fromJson(await request('inventory', {'key': key}));
 
-  /// One of [inventory]'s instruction files; empty when it does not exist yet.
   Future<String> instructionFile(String key, String path) async =>
       asString(asMapOrEmpty(await request('instruction-file', {'key': key, 'path': path}))['text']) ?? '';
 
   Future<void> saveInstructionFile(String key, String path, String text) =>
       request('instruction-file-save', {'key': key, 'path': path, 'text': text});
 
-  /// Puts a file into the session's folder on the Host (its `.pua/uploads`)
-  /// and returns its path there, for the agent to read. Sent in chunks a
-  /// channel frame carries.
   Future<String> putFile(String key, String name, Uint8List bytes) async {
     const chunk = 2 * 1024 * 1024;
     String? upload;
@@ -1194,15 +1050,11 @@ class AgentChannel {
     asMapOrEmpty(await request('commands', {'key': key}))['commands'],
   ).map(AgentCommand.fromJson).toList(growable: false);
 
-  /// Polls explicitly; the client does not start a login or repeat it on reconnect.
   Future<AgentBackendAuthView> backendAuthStatus(String backend, {String? loginId}) async =>
       AgentBackendAuthView.fromJson(
         await request('auth', {'backend': backend, 'action': 'status', 'loginId': ?loginId}),
       );
 
-  /// [force] signs the current account out first (switching accounts); without it a signed-in CLI refuses.
-  /// For an agent that takes many services (pi): [provider] is the one to connect, [type] `oauth` (its
-  /// account sign-in) or `api_key`.
   Future<AgentBackendAuthView> loginBackend(
     String backend, {
     bool force = false,
@@ -1218,7 +1070,6 @@ class AgentChannel {
     }),
   );
 
-  /// Forgets what the Host stored for [provider] (pi); an environment variable on the Host stays.
   Future<AgentBackendAuthView> logoutBackendProvider(String backend, String provider) async =>
       AgentBackendAuthView.fromJson(
         await request('auth', {'backend': backend, 'action': 'logout', 'provider': provider}),
@@ -1229,8 +1080,6 @@ class AgentChannel {
         await request('auth', {'backend': backend, 'action': 'cancel', 'loginId': loginId}),
       );
 
-  /// Hands a login waiting for `input: 'code'` what the user brought back from the browser
-  /// (agy: the code or the whole callback URL); answers once the CLI has taken or refused it.
   Future<AgentBackendAuthView> submitBackendLoginCode(String backend, String loginId, String code) async =>
       AgentBackendAuthView.fromJson(
         await request('auth', {'backend': backend, 'action': 'submit', 'loginId': loginId, 'code': code}),
@@ -1239,9 +1088,6 @@ class AgentChannel {
   Future<AgentApiKeys> apiKeys(String backend) async =>
       AgentApiKeys.fromJson(await request('api-keys', {'backend': backend}));
 
-  /// Saves [key] (one already saved under [name] is replaced) and runs new sessions on it.
-  /// An agy (Gemini) key has no [baseUrl] or [model].
-  /// pi: a custom endpoint, whose [model] ids (comma-separated) are required and [api] is its protocol.
   Future<AgentApiKeys> saveApiKey(
     String backend, {
     required String name,
@@ -1260,7 +1106,6 @@ class AgentChannel {
     }),
   );
 
-  /// New sessions run on the key [id]; null goes back to the account sign-in.
   Future<AgentApiKeys> useApiKey(String backend, String? id) async =>
       AgentApiKeys.fromJson(await request('api-key-use', {'backend': backend, 'keyId': id}));
 
@@ -1288,11 +1133,13 @@ class AgentChannel {
     bool refresh = false,
     int? ifRevision,
   }) async {
-    final result = asMapOrEmpty(await request('backend-updates', {
-      'backend': ?backend,
-      'refresh': refresh,
-      'ifRevision': ?ifRevision,
-    }, timeout: const Duration(seconds: 40)));
+    final result = asMapOrEmpty(
+      await request('backend-updates', {
+        'backend': ?backend,
+        'refresh': refresh,
+        'ifRevision': ?ifRevision,
+      }, timeout: const Duration(seconds: 40)),
+    );
     final rows = asListOrEmpty(result['updates']).map(AgentUpdateInfo.fromJson);
     return (
       revision: result['revision'] as int,
@@ -1300,11 +1147,13 @@ class AgentChannel {
     );
   }
 
-  Future<AgentInstallResult> updateBackend(String backend, String version) async =>
-      AgentInstallResult.fromJson(await request('backend-update', {'backend': backend, 'version': version}, timeout: const Duration(minutes: 15)));
+  Future<AgentInstallResult> updateBackend(String backend, String version) async => AgentInstallResult.fromJson(
+    await request('backend-update', {'backend': backend, 'version': version}, timeout: const Duration(minutes: 15)),
+  );
 
-  Future<AgentInstallResult> reloadBackend(String backend) async =>
-      AgentInstallResult.fromJson(await request('backend-reload', {'backend': backend}, timeout: const Duration(minutes: 5)));
+  Future<AgentInstallResult> reloadBackend(String backend) async => AgentInstallResult.fromJson(
+    await request('backend-reload', {'backend': backend}, timeout: const Duration(minutes: 5)),
+  );
 
   Future<AgentInstallResult> installBackend(String backend) async =>
       AgentInstallResult.fromJson(await request('install', {'backend': backend}, timeout: const Duration(minutes: 10)));
@@ -1413,24 +1262,16 @@ class AgentChannel {
     try {
       await (await socket)?.close();
     } catch (_) {
-      // It never connected: nothing to close.
     }
     await Future.wait([_pushes.close(), _installProgress.close()]);
   }
 }
 
 extension AgentBackendsApi on DshClient {
-  /// Local routing capability. A remote Host plugin may still refuse the
-  /// formal endpoints until its allowlist is upgraded.
   bool get canReachAgentBackends =>
       carrier is DshHttpCarrier ||
       (supportsEndpoint(agentBackendsCallEndpoint) && supportsEndpoint(agentBackendsWatchEndpoint));
 
-  /// [only]: detect just these backends (the rest keep what the Host last
-  /// found); empty detects none, which is how to read [AgentBackendsSnapshot.live]
-  /// without starting anything. [mode]: `'fast'` for zero-subprocess file locate
-  /// or `'full'` for full probe. [wsl]: explicitly enable/disable WSL scan for
-  /// this request. Older Hosts ignore unknown parameters.
   Future<AgentBackendsSnapshot> agentBackends({
     String lang = 'zh',
     bool refresh = false,
@@ -1464,7 +1305,6 @@ extension AgentBackendsApi on DshClient {
     return AgentBackendsSnapshot.fromJson(_agentJson(agentBackendsPath, response));
   }
 
-  /// Omit [args] to read the current value. An empty string clears the override.
   Future<String> agentLaunchArgs(String backendId, {String? args}) async {
     final channel = openAgentChannel();
     try {
@@ -1475,7 +1315,6 @@ extension AgentBackendsApi on DshClient {
     }
   }
 
-  /// Sets or clears (`path` null/empty) a custom CLI path override for [backendId].
   Future<AgentBackendPathResult> setAgentBackendPath(String backendId, String? path) async {
     if (carrier is! DshHttpCarrier) {
       return AgentBackendPathResult.fromJson(
@@ -1494,7 +1333,6 @@ extension AgentBackendsApi on DshClient {
     }
   }
 
-  /// Persists whether the Host scans WSL distributions for Agent CLIs.
   Future<AgentHostSettings> setAgentHostScanWsl(bool enabled) async {
     if (carrier is! DshHttpCarrier) {
       return AgentHostSettings.fromJson(
@@ -1532,7 +1370,6 @@ extension AgentBackendsApi on DshClient {
     ).map(AgentSessionSummary.fromJson).toList(growable: false);
   }
 
-  /// An image an agent event carries (see `AgentImage`).
   Future<List<int>> agentImage(String key, String id) async {
     if (carrier is! DshHttpCarrier) return _agentRemoteImage(this, key, id);
     final response = await (await _agentConnection()).get(

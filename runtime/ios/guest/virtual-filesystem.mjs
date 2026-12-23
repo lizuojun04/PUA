@@ -24,7 +24,6 @@ export function createFilesystem(roots, policy, aliases = []) {
       throw Object.assign(new Error('EACCES: 路径不在工作区或本次运行的临时目录内'), { code: 'EACCES' });
     }
   };
-  // 不把未挂载路径默默写进 MountableFs 的内存后端。
   const metadata = new Set(['stat', 'lstat', 'exists', 'readdir', 'readdirWithFileTypes', 'realpath']);
   const readOnly = new Set([...metadata, 'readFile', 'readFileBytes', 'readFileBuffer', 'readlink']);
   const virtualRoots = ['/bin', '/usr/bin', '/dev', '/proc'];
@@ -35,7 +34,6 @@ export function createFilesystem(roots, policy, aliases = []) {
       if (typeof method !== 'function') return method;
       if (key === 'resolvePath' || key === 'getAllPaths') return method.bind(target);
       return (...args) => {
-        // Bash 构造器只在内存底层建立 /bin、/dev、/proc 的虚拟条目。
         if (!ready) return method.apply(target, args);
         if (policy?.mode === 'read-only' && mutations.has(key) && args[0] !== '/dev/null') {
           throw Object.assign(new Error('EACCES: OHOS_SANDBOX_DENIED: 当前调用是 read-only，不能修改文件'), { code: 'EACCES' });
@@ -56,6 +54,5 @@ export function createFilesystem(roots, policy, aliases = []) {
       };
     },
   });
-  // The shared Worker closes its filesystem when it ends; this one holds no grant mounts.
   return { fs, seal: () => { ready = true; }, close: () => {} };
 }

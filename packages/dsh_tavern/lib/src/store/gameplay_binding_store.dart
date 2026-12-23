@@ -51,7 +51,6 @@ const _gameplayCastImportsSchema = """
 ALTER TABLE gameplay_bindings ADD COLUMN cast_imports_json TEXT NOT NULL DEFAULT '{}';
 """;
 
-/// Mutable only while one synchronous scope operation constructs its result.
 final class _GameplayBindingDraft {
   _GameplayBindingDraft(TavernPackBinding value)
     : bindingId = value.bindingId,
@@ -95,8 +94,6 @@ final class _GameplayBindingDraft {
 }
 
 extension GameplayBindingStore on ChatStore {
-  /// A fixed read set. Borrow an existing SQL transaction without publishing
-  /// or ending it; otherwise own a short read-only snapshot.
   TavernPackScopeSnapshot readGameplayScopeData(TavernPackScopeTarget scope) {
     _ensureOpen();
     final failure = _transactionFailure;
@@ -131,7 +128,6 @@ extension GameplayBindingStore on ChatStore {
     }
   }
 
-  /// Used by the fixed gameplay snapshot reader on this same connection.
   TavernPackScopeSnapshot _readGameplayScopeData(TavernPackScopeTarget scope) {
     final key = _gameplayScopeKey(scope);
     final rows = _db.select('SELECT revision FROM gameplay_scopes WHERE scope = ? AND target = ?', key);
@@ -419,8 +415,6 @@ extension GameplayBindingStore on ChatStore {
                   );
                 }
               } else {
-                // A retained declaration from an older epoch is evidence only.
-                // A returning entry establishes the current epoch's own baseline.
                 source['wiPolicyEpoch'] = value.onceEpoch;
                 source['wiPolicy'] = declaration;
                 if (!value.addedSources.contains(source)) {
@@ -471,8 +465,6 @@ extension GameplayBindingStore on ChatStore {
             }
           }
           if (previous != null && previous.onceEpoch != value.onceEpoch) {
-            // Reset changes every known mapping's next consumption identity,
-            // including entries absent from the selected version.
             for (final source in previous.sourceMap) {
               resourceChanges.add(change(source, 'identity_changed'));
             }
@@ -588,8 +580,6 @@ extension GameplayBindingStore on ChatStore {
     );
   }
 
-  /// Read the definition snapshot carried by an adopted physical state.
-  /// A missing row remains missing; current bindings do not reconstruct it.
   Map<String, Object?>? readGameplayEffectiveConfigData(String configId) {
     _ensureOpen();
     final rows = _db.select(
@@ -609,8 +599,6 @@ extension GameplayBindingStore on ChatStore {
     };
   }
 
-  /// Participates in the caller's actual state-adoption transaction.
-  /// Pure resolution never calls this method.
   void ensureGameplayEffectiveConfigData(
     String configId, {
     required Object? sourceVector,
@@ -683,7 +671,6 @@ extension GameplayBindingStore on ChatStore {
         throw StateError('A stored gameplay resource file is missing.');
       }
       final text = decodeAuthoringText(rows.single['bytes'] as Uint8List).text;
-      // Match the existing lorebook intake's UTF-8 and object JSON boundary.
       final json = jsonDecode(text.startsWith('\uFEFF') ? text.substring(1) : text);
       if (json is! Map<String, Object?>) {
         throw const FormatException('Gameplay lorebook must be a JSON object.');
@@ -849,8 +836,6 @@ TavernPackBinding _gameplayBindingFromJson(Map<String, Object?> value) {
   );
 }
 
-/// Detached database closure for one authoring simulation. Origin tokens are
-/// evidence only; bootstrap preserves resource identities but not that domain.
 final class StoredGameplaySimulationData {
   const StoredGameplaySimulationData({
     required this.domainId,
@@ -868,14 +853,10 @@ final class StoredGameplaySimulationData {
   packs;
   final Map<String, ({String sourceVectorJson, String effectiveDefinitionsJson, String sourceMapJson})?> configs;
 
-  /// Only the referenced adopted/published cast rows, in their original domain.
-  /// Null records an unresolved reference and is also checked by the final seal.
   final Map<(String, String), Map<String, Object?>?> castImports;
 }
 
 extension GameplaySimulationStore on ChatStore {
-  /// Reads only the captured scopes, their referenced versions/files, and the
-  /// historical explanation IDs actually carried by this sample.
   StoredGameplaySimulationData readGameplaySimulationData(
     StoredGameplaySnapshot snapshot, {
     required Iterable<String> configIds,
@@ -978,8 +959,6 @@ extension GameplaySimulationStore on ChatStore {
     }
   }
 
-  /// Fixed journal evidence used both by capture and its final seal. Reads never
-  /// publish an adopted row; pending/non-cast rows remain unresolved here.
   Map<(String, String), Map<String, Object?>?> readGameplayCastImportRows(Iterable<TavernCastImportRef> refs) {
     _ensureOpen();
     final result = <(String, String), Map<String, Object?>?>{
@@ -1011,8 +990,6 @@ extension GameplaySimulationStore on ChatStore {
       if (request['method'] != 'importDshgoCastMember') {
         continue;
       }
-      // These rows may be copied into an isolated simulation database. Carry
-      // portable snapshot JSON, never references to this database's payloads.
       final materialized =
           row['before_raw_text_id'] != null || row['after_raw_text_id'] != null || row['request_uses_after'] == 1
           ? readAuthoringOperationData(key.$1, key.$2)!
@@ -1040,8 +1017,6 @@ extension GameplaySimulationStore on ChatStore {
     return result;
   }
 
-  /// A final seal check preserves an observed missing or malformed historical
-  /// row without trying to parse that row ahead of its actual consumer.
   Map<String, ({String sourceVectorJson, String effectiveDefinitionsJson, String sourceMapJson})?>
   readGameplayConfigurationRows(Iterable<String> configIds) {
     _ensureOpen();
@@ -1068,9 +1043,6 @@ extension GameplaySimulationStore on ChatStore {
     return result;
   }
 
-  /// Called only inside the simulator's real bootstrap transaction. The temporary
-  /// domain stays new. Only referenced, already-adopted cast journal rows cross
-  /// as historical evidence; their artifacts are never followed or executed.
   void bootstrapGameplaySimulationData(StoredGameplaySimulationData captured) {
     _ensureOpen();
     if (_db.autocommit) {

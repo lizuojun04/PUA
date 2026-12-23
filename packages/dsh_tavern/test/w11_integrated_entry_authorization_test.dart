@@ -69,9 +69,6 @@ void main() {
       expect(receipt.kind, 'fixture_tool');
       expect(receipt.status, 'rejected');
 
-      // The host receives the late sync with default-enabled identifiers;
-      // a later real Helper can offer the tool. Its own sync is not presented
-      // as an isolated proof of the page registry's implementation.
       final nextPlan = h.reply('later helper');
       final next = await h.bridge.generate(
         f.context.id,
@@ -130,8 +127,6 @@ void main() {
 
 typedef _RegistryCall = ({String mode, List<Object?> active, List<String> returnedNames});
 
-// JavaScript evaluation is the existing page-host boundary fake. The actual
-// engine, generation/STOP coordination, HTTP codec and SQLite are exercised.
 class _CrossHost extends SPresetHost {
   _CrossHost({
     required this.condition,
@@ -177,9 +172,6 @@ class _CrossHost extends SPresetHost {
           allReceiverSessions.addAll([for (final tool in tools) '${request.sessionScope}:${tool['sessionId']}']);
         }
         if (mode == 'refresh' && echoLateReceiver) {
-          // The shipped page returns an empty list for refresh. This extra
-          // structurally valid response row is a deliberate boundary control:
-          // it must not bind a receiver or authorize the current generation.
           tools.add({
             'identifier': 'fixture-slot',
             'code': 'fixture-definition',

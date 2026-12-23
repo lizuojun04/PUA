@@ -7,7 +7,6 @@ import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 
-/** An attempted alternative, judged by the original public-response checks. */
 private fun collectUntilAttempt(): Map<String, Any?> {
     val scenario = PhoneDeviceBenchmarks.scenarios().single { it.id == "collect-until" }
     val original = scenario.model.last()
@@ -19,7 +18,6 @@ private fun collectUntilAttempt(): Map<String, Any?> {
         PhonePlanRequests.single(scenario.model)) { tool, _, output ->
         if (tool == PhoneToolCatalog.COLLECT) singleBody = output.text
     }
-    // These are original script literals and the list role, not future device contents.
     val arguments = mapOf("steps" to listOf(mapOf("do" to "read"),
         mapOf("do" to "collect", "on" to mapOf("role" to "list")) + original.args))
     PhoneBenchmarkFixture(scenario, BenchmarkWaitPolicy.RUNTIME).use { fixture ->
@@ -30,13 +28,11 @@ private fun collectUntilAttempt(): Map<String, Any?> {
         val result = checkNotNull(output.nativePlanResult)
         val completed = !output.isError && result.outcome == PlanOutcome.DONE &&
             result.steps.size == scenario.model.size && result.steps.all { it.completed }
-        // Count the actual returned text even when the original response check fails.
         val returnedChars = output.text.length.toLong()
         val assertionFailure = try {
             ScriptedPhoneModel().receive(output, original)
             null
         } catch (failure: IllegalStateException) { failure.message ?: failure.javaClass.name }
-        // A separate check of the same public text: receive may fail before checking order.
         var after = 0
         val ordered = original.expectInOrder.map { text ->
             val found = output.text.indexOf(text, after)
@@ -89,5 +85,4 @@ class PhoneCollectUntilBenchmarkTest {
     }
 }
 
-/** Exit status describes execution; goal_verified in the report describes task equivalence. */
 fun main() { println(Json.write(collectUntilAttempt())) }

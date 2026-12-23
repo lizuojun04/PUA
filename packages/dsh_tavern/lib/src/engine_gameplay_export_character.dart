@@ -261,7 +261,6 @@ extension _GameplayCharacterExports on TavernEngine {
           continue;
         }
         final uri = asset['uri']! as String;
-        // A base PNG icon keeps the existing codec's ccdefault portrait route.
         if (uri == 'ccdefault:' && asset['type'] == 'icon' && png != null) {
           continue;
         }
@@ -617,9 +616,6 @@ void _appendGameplayExportRegex(
       final value = _authoringCopy(entry['raw'])! as Map<String, Object?>;
       final id = projection.id('regex', source, entry['localId']! as String, resourceLocalId: localId);
       value['id'] = id;
-      // Keep the saved native intake veto even when its original raw row was
-      // enabled. Current scope/global switches are shown below, not persisted
-      // as an invented card-local setting.
       if (entry['disabled'] == true) {
         value['disabled'] = true;
       }

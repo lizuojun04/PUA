@@ -19,8 +19,6 @@ final mcpDirectoryProvider = FutureProvider.autoDispose.family<McpPage, McpQuery
   return parseMcpPage(query, jsonDecode(utf8.decode(response.bodyBytes)) as Map);
 }, retry: (_, _) => null);
 
-// npm search includes libraries and platform-specific binaries as well as MCP
-// servers. Check the exact release only when its detail sheet is opened.
 bool npmSupportsGuest(Map metadata, String cpu) {
   bool accepts(Object? spec, String target) {
     final names = spec is List ? spec.whereType<String>() : [if (spec is String) spec];
@@ -104,8 +102,6 @@ McpPage parseMcpPage(McpQuery query, Map data) {
   );
 }
 
-// Keep Registry configuration (headers, arguments, other transports) when
-// npm returns the same release. Interleave so neither source buries the other.
 List<McpListing> mergeMcpListings(Map<McpSource, McpPage> pages) {
   final registry = pages[McpSource.registry]?.entries ?? const <McpListing>[];
   final known = {
@@ -230,8 +226,6 @@ class McpVariant {
   List<Map> get _args => _rows(spec['packageArguments']);
   bool get isRemote => kind == 'streamable-http';
 
-  // Never accept commands, shell fragments, registry overrides or runtime
-  // options from the directory. Only fixed launchers receive reviewed argv.
   bool get supported {
     if (isRemote) return url.startsWith('https://') && Uri.tryParse(url)?.host.isNotEmpty == true;
     if (spec['transport'] case final Map transport when transport['type'] != 'stdio') return false;

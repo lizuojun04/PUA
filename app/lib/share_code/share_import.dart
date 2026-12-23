@@ -1,7 +1,3 @@
-// Opening a share code: what would change on the chosen engine (the confirm
-// sheet's diff, per-item toggles) and applying the ticked changes in order:
-// restore point, plugins, settings, skills, AGENTS.md.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -23,38 +19,29 @@ import 'share_net.dart';
 enum ImportSection { plugins, presets, workshop, settings, skills, agentsMd }
 
 enum ChangeKind {
-  /// New on the target.
   add,
 
-  /// Replaces something on the target.
   change,
   install,
   upgrade,
   enable,
 
-  /// Already the same: shown for plugins, not applied.
   unchanged,
 
-  /// Can't be applied on this target ([ImportChange.blocked] says why).
   unavailable,
 }
 
-/// Whether the registry still serves the package the sharer had.
 enum IntegrityStatus { verified, unverifiable, mismatch }
 
-/// The engine an import goes to.
 class ImportTarget {
   const ImportTarget(this.connection, {required this.isActive, this.safeMode = false, this.installRefused = false});
 
   final HostConnection connection;
 
-  /// The host the chat talks to (installs then show on the plugin pages).
   final bool isActive;
 
-  /// The on-device engine runs its repair profile: no installs.
   final bool safeMode;
 
-  /// The engine takes no market installs (HarmonyOS's own).
   final bool installRefused;
 
   bool get isLocal => connection.isLocal;
@@ -63,7 +50,6 @@ class ImportTarget {
   bool get canInstall => !safeMode && !installRefused && client.canInstallPlugins;
 }
 
-/// One row of the diff.
 class ImportChange {
   const ImportChange({
     required this.id,
@@ -88,49 +74,38 @@ class ImportChange {
     this.workshopEntry,
   });
 
-  /// `plugin:<name>`, `preset:<id>`, `workshop:<kind>/<id>`, `settings:<ns>`, `skill:<name>`, `agents-md`.
   final String id;
   final ImportSection section;
   final String title;
   final ChangeKind kind;
 
-  /// `maxDepth 1 → 3`, `1.2.0 → 1.4.2`.
   final String? detail;
   final bool defaultOn;
 
-  /// Changes where requests go or what tools may do: shown in full.
   final bool sensitive;
   final String? blocked;
   final bool monoTitle;
 
-  /// A preset is applied with its plugin: the plugin change's id.
   final String? follows;
 
-  // Plugins.
   final SharedPlugin? plugin;
   final String? fromVersion;
   final IntegrityStatus? integrity;
   final NpmFacts? facts;
 
-  /// What to install: the shared spec, or an official on-demand target.
   final String? installSpec;
 
-  // Settings.
   final List<SettingsOp> ops;
 
-  // Skills / AGENTS.md.
   final SharedSkill? skill;
   final String? text;
 
-  // Workshop.
   final SharedWorkshopItem? workshop;
   final WorkshopEntry? workshopEntry;
 
-  /// Has its own switch.
   bool get toggleable =>
       blocked == null && follows == null && kind != ChangeKind.unchanged && kind != ChangeKind.unavailable;
 
-  /// Does something when applied.
   bool get actionable => blocked == null && kind != ChangeKind.unchanged && kind != ChangeKind.unavailable;
 }
 
@@ -148,7 +123,6 @@ class ImportPlan {
       if (c.toggleable && c.defaultOn) c.id,
   };
 
-  /// Changes that would run for [selected] (presets follow their plugin).
   List<ImportChange> selected(Set<String> selected) => [
     for (final c in changes)
       if (c.actionable && (c.follows == null ? selected.contains(c.id) : selected.contains(c.follows))) c,
@@ -210,10 +184,6 @@ bool _mentionsEndpoint(Object? value) => switch (value) {
   _ => false,
 };
 
-/// What [values] would change on [view], leaf by leaf, credentials left out.
-/// A list is written whole or not at all, never with shifted items. Model,
-/// permission and sandbox namespaces, endpoints and credential references
-/// are sensitive.
 List<_SettingChange> _settingChanges(String ns, Map<String, Object?> values, SettingsNamespaceView? view) {
   final out = <_SettingChange>[];
   void visit(List<String> path, Object? from, Object? to, SchemaNode? node, bool sensitive) {
@@ -235,7 +205,6 @@ List<_SettingChange> _settingChanges(String ns, Map<String, Object?> values, Set
   return out;
 }
 
-/// Sensitive changes all show, in full; two others at most, shortened.
 String _settingsDetail(List<_SettingChange> changes) {
   String value(Object? v, bool full) => full && v is String ? v : _short(v);
   final ordinary = changes.where((c) => !c.sensitive).toList();
@@ -248,7 +217,6 @@ String _settingsDetail(List<_SettingChange> changes) {
       : shown.join(appL10n.pluginsListSeparator);
 }
 
-/// Current trusted Workshop catalog & local install status for one shared item.
 class WorkshopImportItemState {
   const WorkshopImportItemState({
     this.entry,
@@ -263,21 +231,12 @@ class WorkshopImportItemState {
   final String? unavailable;
 }
 
-/// Resolves shared Workshop items against the current trusted Workshop catalog
-/// and installs verified entries through [WorkshopRepository].
 abstract class ImportWorkshopRunner {
-  /// Returns a map keyed by `item.identity` (`<kind>/<id>`).
   Future<Map<String, WorkshopImportItemState>> inspect(List<SharedWorkshopItem> items);
 
-  /// Installs a catalog-verified [entry] (full SHA-256 / size / manifest check).
   Future<PluginStepOutcome> install(WorkshopEntry entry);
 }
 
-/// Compares [payload] with [target] (and, on the device, its files & Workshop).
-///
-/// [target] may be null when no engine host is connected (e.g. HarmonyOS or
-/// offline engine): Workshop items can still be planned and installed, while
-/// engine-bound sections are clearly marked unavailable.
 Future<ImportPlan> planImport(
   SharePayload payload,
   ImportTarget? target, {
@@ -292,14 +251,11 @@ Future<ImportPlan> planImport(
     ProfileShare(:final plugins) => plugins,
   };
 
-  // Plugins.
   List<PluginBundle> bundles = const [];
   if (client != null) {
     try {
       bundles = await client.listBundles();
-    } on DshException {
-      // Unknown: everything shows as an install.
-    }
+    } on DshException catch (_) {}
   }
   final facts = <String, NpmFacts?>{};
   if (client != null) {
@@ -419,7 +375,6 @@ Future<ImportPlan> planImport(
   }
 
   if (payload is ProfileShare) {
-    // Workshop creations: resolved strictly from current trusted Workshop catalog.
     if (payload.workshop.isNotEmpty) {
       Map<String, WorkshopImportItemState> resolved = const {};
       if (workshopRunner != null) {
@@ -511,14 +466,11 @@ Future<ImportPlan> planImport(
       }
     }
 
-    // Presets ride with their plugin.
     if (client != null) {
       List<AgentPresetInfo> existing = const [];
       try {
         existing = await client.listAgentPresets();
-      } on DshException {
-        // Treated as none.
-      }
+      } on DshException catch (_) {}
       for (final preset in payload.presets) {
         if (existing.any((e) => e.id == preset.id)) continue;
         final owner = preset.bundle == null ? null : 'plugin:${preset.bundle}';
@@ -537,7 +489,6 @@ Future<ImportPlan> planImport(
       }
     }
 
-    // Settings.
     if (client == null) {
       for (final MapEntry(key: ns, value: values) in payload.settings.entries) {
         if (values.isEmpty) continue;
@@ -571,7 +522,6 @@ Future<ImportPlan> planImport(
         final view = views[ns];
         final diffs = _settingChanges(ns, values, view);
         if (diffs.isEmpty) continue;
-        // Shown in full and left for the person to tick.
         final sensitive = diffs.any((d) => d.sensitive);
         if (view == null) {
           final later = installedAny.isNotEmpty;
@@ -593,7 +543,6 @@ Future<ImportPlan> planImport(
           );
           continue;
         }
-        // New when nothing was set there before; a change otherwise.
         final adds = diffs.every((d) => d.from == null);
         changes.add(
           ImportChange(
@@ -612,7 +561,6 @@ Future<ImportPlan> planImport(
       }
     }
 
-    // Skills and AGENTS.md: only the on-device engine's files can be written.
     final files = (target?.isLocal ?? false) ? fs : null;
     for (final skill in payload.skills) {
       final id = 'skill:${skill.name}';
@@ -719,7 +667,6 @@ String _cantInstall(ImportTarget target) => target.safeMode
     ? appL10n.marketInstallRefused
     : appL10n.pluginsHostInstallBlocked;
 
-// ── Applying ─────────────────────────────────────────────────────────────────
 
 enum ImportStepState { pending, running, done, failed, skipped }
 
@@ -732,11 +679,9 @@ class StepStatus {
 
   final ImportStepState state;
 
-  /// Why it failed, or a short note (`重启后生效`).
   final String? message;
 }
 
-/// One plugin step's outcome.
 class PluginStepOutcome {
   const PluginStepOutcome.ok({this.needsRestart = false}) : ok = true, error = null;
   const PluginStepOutcome.failed(String this.error) : ok = false, needsRestart = false;
@@ -746,14 +691,11 @@ class PluginStepOutcome {
   final String? error;
 }
 
-/// How plugin changes reach the target (the active host's install queue, or
-/// the target's client directly). A seam for tests.
 abstract class ImportPluginRunner {
   Future<PluginStepOutcome> install(PluginInstallRequest request);
   Future<PluginStepOutcome> enable(String name);
 }
 
-/// Straight to a host's plugin manager (a target that isn't the active host).
 class DirectPluginRunner implements ImportPluginRunner {
   DirectPluginRunner(this.client, {required this.isLocal});
 
@@ -796,7 +738,6 @@ class DirectPluginRunner implements ImportPluginRunner {
   }
 }
 
-/// The active host's install queue (progress also shows on the plugin pages).
 class QueuedPluginRunner implements ImportPluginRunner {
   QueuedPluginRunner(this.installs, this.client, {required this.isLocal});
 
@@ -824,14 +765,12 @@ class ImportResult {
   final Map<String, StepStatus> statuses;
   final bool needsRestart;
 
-  /// A restore point was recorded before anything changed.
   final bool restorePoint;
 
   int get failed => statuses.values.where((s) => s.state == ImportStepState.failed).length;
   int get done => statuses.values.where((s) => s.state == ImportStepState.done).length;
 }
 
-/// Applies [plan]'s ticked changes; [onStep] reports each row as it moves.
 Future<ImportResult> applyImport(
   ImportPlan plan,
   Set<String> selected, {
@@ -912,13 +851,10 @@ Future<ImportResult> applyImport(
 
   final settingsSteps = steps.where((s) => s.section == ImportSection.settings).toList();
   if (settingsSteps.isNotEmpty && target != null && !(cancelled?.call() ?? false)) {
-    // Fresh revisions (and namespaces the plugins just added).
     Map<String, SettingsNamespaceView> views = const {};
     try {
       views = (await target.client.describeSettings()).namespaces;
-    } on DshException {
-      // Each write below reports its own failure.
-    }
+    } on DshException catch (_) {}
     for (final step in settingsSteps) {
       if (cancelled?.call() ?? false) break;
       final ns = step.id.substring('settings:'.length);
@@ -960,7 +896,6 @@ Future<ImportResult> applyImport(
         await point.backupAgentsMd(backup);
         await files.writeImportedAgentsMd(step.text!);
       }
-      // A phone skill's replay script is not adopted on another phone: it has to be learned there again.
       final phoneScript = step.skill?.files.containsKey('script.json') ?? false;
       set(step.id, phoneScript ? StepStatus(ImportStepState.done, appL10n.pluginsPhoneSkillNotCarried) : StepStatus.done);
     } catch (_) {

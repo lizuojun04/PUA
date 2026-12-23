@@ -1,4 +1,3 @@
-// Private functional fixture for the real Host bridge. Never part of runtime payload.
 import z from '__SCHEMA_MODULE__';
 import { createHash } from 'node:crypto';
 export const name = 'pua-fixture-host-bridge';

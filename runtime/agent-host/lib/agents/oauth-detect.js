@@ -1,6 +1,3 @@
-// Read-only local official OAuth probe per external agent backend.
-// Inspects only each CLI's own local credential store without spawning
-// processes or letting an active third-party channel mask sign-in state.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -18,7 +15,6 @@ const NATIVE_PROTOCOL = {
   dsh: 'openai',
 };
 
-/** The native wire protocol a backend speaks before any gateway translation. */
 export function nativeProtocolOf(backendId) {
   return NATIVE_PROTOCOL[backendId] ?? 'multi';
 }
@@ -137,10 +133,6 @@ function detectOpenCode(env, home, platform) {
   return { status: 'missing' };
 }
 
-/**
- * Independent local OAuth status for a backend.
- * Returns `{ status: 'ok'|'missing'|'unknown', detail?: string }`.
- */
 export function detectOAuth(backendId, { env = process.env, home, platform = process.platform, dataDir, cachedStatus } = {}) {
   const resolvedHome = resolveHome(env, home);
   switch (backendId) {

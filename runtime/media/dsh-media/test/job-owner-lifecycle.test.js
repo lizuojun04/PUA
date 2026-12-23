@@ -8,7 +8,6 @@ import { createRequire } from 'node:module';
 import { installMedia, Config } from '../src/index.js';
 import { MediaError } from '../src/errors.js';
 
-// Actual host service lifecycle; the Agent and media producer are controlled.
 const load = name => import(pathToFileURL(join(resolve(process.env.DSH_PREFIX), 'node_modules/@deepseek-ai', name, 'lib/index.js')));
 const enabled = Boolean(process.env.DSH_PREFIX);
 const value = { meta: { rid: 'synthetic-lifecycle-result', status: 'done' }, text: 'synthetic completed video' };
@@ -29,7 +28,6 @@ async function fixture(t, generate = async () => value) {
   ctx.provide('credentials', { describe: async () => ({ configured: true }) });
   let cache;
   const nativeSet = Map.prototype.set;
-  // Observe the precise result map without substituting any Map behavior.
   t.mock.method(Map.prototype, 'set', function (key, entry) {
     if (entry?.session?.id?.startsWith('media-lifecycle-') && entry?.value?.meta) {
       if (cache) assert.equal(this, cache);
@@ -66,7 +64,7 @@ async function fixture(t, generate = async () => value) {
     return { fiber, session, job, exec };
   }
   const read = owner => tools.get('get_media_result').execute({ job_id: owner.job.id }, owner.exec);
-  const wait = owner => ctx.jobs.wait(owner.job.id, 1000, owner.session.id); // Immediate completion / watchdog only.
+  const wait = owner => ctx.jobs.wait(owner.job.id, 1000, owner.session.id);
   return { ctx, provider, owner, read, wait, cache: () => cache, tools, definitions };
 }
 
@@ -156,7 +154,6 @@ test('selected execution host preserves session ownership of media results', { s
   const f = await fixture(t);
   const a = await f.owner('selected'), b = await f.owner('other');
   await Promise.all([f.wait(a), f.wait(b)]);
-  // A registry's public binding represents the selection; no remote process runs.
   const tool = {
     ...f.tools.get('get_media_result'),
     resolveHost: () => ({ id: 'app-ssh-synthetic', cwd: '/synthetic/remote' }),

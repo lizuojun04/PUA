@@ -1,7 +1,3 @@
-// 设置 › 界面 › 精简模式: one switch per part of the app it can put away
-// (lib/state/slim_mode_state.dart). First run's step names them the same way
-// (ui/onboarding/slim_step.dart).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -23,7 +19,6 @@ extension SlimFeatureText on SlimFeature {
     SlimFeature.community => l10n.hubSettingsCommunity,
   };
 
-  /// One line on what goes with it.
   String detail(L10n l10n) => switch (this) {
     SlimFeature.pets => l10n.slimPetsDetail,
     SlimFeature.community => l10n.slimCommunityDetail,

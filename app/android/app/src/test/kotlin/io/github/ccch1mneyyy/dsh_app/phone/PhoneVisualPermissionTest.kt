@@ -5,7 +5,6 @@ import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Core + real ledger, Tasks and SafetyGate. No Android screenshot or device is simulated as real. */
 class PhoneVisualPermissionTest {
     private class Fixture(val phoneScreen: PhoneScreen = PhoneScreen.BACKGROUND) : AutoCloseable {
         val tasks = PhoneTasks()
@@ -154,7 +153,6 @@ class PhoneVisualPermissionTest {
             val result = f.core.call(PhoneToolCatalog.SCREEN, mapOf("background" to true) + args)
             assertFalse(result.isError)
             assertEquals(expected, f.imageRequest)
-            // accept reaches the physical driver only when the wrapper remembered this owner/id.
             assertTrue(f.accepted)
         }
     }
@@ -331,7 +329,6 @@ class PhoneVisualPermissionTest {
         Fixture().use { f ->
             f.policy = PhonePolicies(alwaysAllowEnabled = true, alwaysAllowPackages = listOf("example.app"))
             f.read(); assertFalse(f.tap().isError)
-            // 普通首问被「始终允许」豁免，但视觉 scope 仍必须单独确认一次。
             assertEquals(1, f.asks.size)
             assertNotNull(f.asks.single().visualScope)
             assertFalse(f.asks.single().allowRound)

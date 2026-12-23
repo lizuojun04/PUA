@@ -200,7 +200,7 @@ void main() {
     expect(imported['snapshot'], received);
     expect(imported['applied_host_receipt_seq'], 1);
     expect(jsonEncode(store.hostTaskCommands(id)), commands);
-    expect(prepare(id, 1, replay: true), isNull); // A read is not a new foreground request.
+    expect(prepare(id, 1, replay: true), isNull);
   });
 
   test('F foreground prepare rejects stale identities continue agreements cancellation and elapsed deadlines', () {
@@ -369,8 +369,6 @@ void main() {
     test('F imports the unchanged frozen Host HTTP snapshot ${fixture['name']}', () {
       final response = Map<String, Object?>.from((fixture['response']! as Map)['body']! as Map);
       final id = response['taskId']! as String;
-      // Only ID generation is deterministic. Every source, revision, binding
-      // and snapshot goes through the production database methods.
       store.close();
       database = sqlite3.open('${directory.path}/memory.sqlite');
       store = CompanionMemoryStore(database, nowMilliseconds: () => now, createId: () => id);
@@ -645,7 +643,7 @@ void main() {
     expect(settled['state'], 'cancelled');
     expect(settled['applied_host_receipt_seq'], 7);
     expect((settled['snapshot']! as Map)['artifacts'], [artifact()]);
-    expect(store.taskReceipts(id), isEmpty); // Host sequence is not the phone receipt sequence.
+    expect(store.taskReceipts(id), isEmpty);
     reopen();
     expect(acceptSnapshot(id, complete), settled);
     expect(acceptSnapshot(id, old), settled);

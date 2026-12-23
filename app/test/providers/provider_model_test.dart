@@ -1,13 +1,3 @@
-// 模型设置: one custom-provider model's name, context length, max output,
-// input type and thinking efforts. Prefilled from the entry with the route's
-// defaults behind empty fields; writes only the engine's own fields and keeps
-// everything else of the entry; reached from the edit form (saved with it)
-// and from the detail page (saved on the spot); the model catalog is re-read
-// after a save. Geometry: quick picks and efforts line up with their field
-// and switch. Goldens: light, dark, and English.
-//
-//   flutter test --update-goldens test/providers/provider_model_test.dart
-
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/state/providers_state.dart';
 import 'package:dsh_app/ui/common/segmented_pill.dart';
@@ -36,7 +26,6 @@ const _qwen = ProviderModelSpec(
   },
 );
 
-/// What a 0.2.1 Host reads back for an entry that set nothing.
 const _bare = ProviderModelSpec(
   id: 'kimi-k2-0905',
   input: [],
@@ -45,7 +34,6 @@ const _bare = ProviderModelSpec(
   },
 );
 
-/// Opens the model page from a plain page so the pop result can be read.
 class _Opener extends StatefulWidget {
   const _Opener({required this.model, required this.defaults});
 
@@ -90,7 +78,6 @@ Future<void> _surface(WidgetTester tester, {double height = 1500}) async {
   addTearDown(tester.view.reset);
 }
 
-/// Pushes the page for [model]; returns the opener's state for the result.
 Future<_OpenerState> _open(
   WidgetTester tester,
   ProviderModelSpec model, {
@@ -120,7 +107,6 @@ Finder _level(String label) => find.widgetWithText(LevelRow, label);
 
 bool _chosen(WidgetTester tester, Finder chip) => tester.widget<ChoiceCapsule>(chip).selected;
 
-/// The levels ticked, in the page's order.
 List<String> _ticked(WidgetTester tester) => [
   for (final row in tester.widgetList<LevelRow>(find.byType(LevelRow, skipOffstage: false)))
     if (row.checked) row.label,
@@ -333,7 +319,6 @@ void main() {
       await _open(tester, _qwen);
       Rect card(Finder inside) => tester.getRect(find.ancestor(of: inside, matching: find.byType(GlassSurface)).first);
 
-      // Every label of the page: same style, same distance from its card.
       const labels = ['名称', '上下文长度', '最大输出', '输入类型', '思考', '可选档位'];
       final style = tester.widget<Text>(find.text('名称')).style;
       for (final label in labels) {
@@ -346,7 +331,6 @@ void main() {
         );
       }
 
-      // Fields, capsules, quick picks and the level rows: 16 from both sides.
       final controls = [
         _field('名称'),
         _field('上下文长度'),
@@ -370,7 +354,6 @@ void main() {
       };
       expect(widths, hasLength(1));
 
-      // The switch's track ends on the field edge; ticks sit on the labels' edge.
       final track = tester.getRect(find.byType(Switch)).right - FieldSwitch.trackInset;
       expect(track, moreOrLessEquals(tester.getRect(find.byType(SegmentedPill<bool>)).right));
       final labelLeft = tester.getRect(find.text('可选档位')).left;
@@ -544,7 +527,6 @@ void main() {
   });
 }
 
-/// An engine whose settings refuse the write (someone else saved first).
 class _RefusingBackend extends FakeProviderBackend {
   _RefusingBackend() : super(profiles: const [gateway], credentials: const {'CUSTOM_MYGW_API_KEY': 'sk-gw'});
 

@@ -6,7 +6,6 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { agentSnapshot } from '../agents/commands.js';
 
-// Only bearer-authenticated clients without a browser origin may execute local operations.
 export function ownerActions(hub, tools, gateway, view) {
   let invitation,
     closed = false;

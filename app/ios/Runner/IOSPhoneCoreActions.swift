@@ -1,8 +1,6 @@
 import Foundation
 import UIKit
 
-/// The tool-facing half of CoreDevice. It owns observations and one approved
-/// plan, not a second tunnel. All service traffic uses IOSPhoneCoreDevice.
 @MainActor
 final class IOSPhoneCoreActions {
   private final class Execution {
@@ -31,10 +29,6 @@ final class IOSPhoneCoreActions {
     self.core = core ?? .shared; self.screen = screen ?? IOSPhoneScreen()
   }
 
-  // Foreground activation adapted from Menghuan1918/PUA (AGPL-3.0),
-  // feat/ios-phone-self-runner IOSPhoneSelfRunner.swift, blob 6b3255a945bedc3fcb4e02c31a5b6a23326a467c.
-  // AppService can launch a process without activating its scene. This only
-  // requests activation; the owned call still waits for the actual app transition.
   static func requestForeground(_ bundleID: String) -> Bool {
     guard PhoneRunnerAppCatalog.bundleID(for: bundleID) == bundleID,
       let type = NSClassFromString("LSApplicationWorkspace") as? NSObject.Type,
@@ -131,8 +125,6 @@ final class IOSPhoneCoreActions {
         }
       }
 
-      // Only a fresh screen/open consent establishes the media gate. A mutation
-      // uses the already established gate; it never silently starts one.
       if (plan.method == .screen || plan.method == .open), capabilities["touch"] == true {
         _ = try await send(["op": "prepareInput"], execution, current: live)
       }
@@ -216,16 +208,12 @@ final class IOSPhoneCoreActions {
                     execution: Execution, current: @escaping () -> Bool) async throws -> IOSPhoneOutcome {
     let clipboard = IOSPhoneClipboard.shared
     defer {
-      // A failed foreground write may retain a snapshot before prepare returns
-      // its lease ID. Never describe that failure as free of possible effects.
       if clipboard.hasPendingRestore { execution.mayHaveActed = true }
       if let lease = execution.clipboardLease { clipboard.requestRestore(lease) }
     }
     if plan.usesClipboard {
       let prepared = try await clipboard.prepare(text: plan.text!, preflight: {
         let focus = try await self.focusInput(point: point, frame: frame, execution: execution, current: current)
-        // Keep a local focus-frame observation across the foreground staging
-        // trip. It is not returned to the model as a new action authority.
         let observed = try await self.screen.observe(reply: focus.reply, binding: execution.binding,
           image: false, detail: false, current: current)
         return observed.screen
@@ -250,11 +238,6 @@ final class IOSPhoneCoreActions {
       try clipboard.validateForPaste(prepared.id, current: current)
       _ = try await send(["op": "paste", "replace": true, "nativeFrameId": checked.nativeFrameID], execution, current: current)
       clipboard.requestRestore(prepared.id)
-      // Background clipboard contents cannot be authenticated. A whole-screen
-      // OCR substring is not evidence of the complete target field or source:
-      // approved text plus an unrelated secret would also satisfy contains().
-      // Never capture, OCR, cache or return the post-paste screen in this call,
-      // and do not send Enter on the basis of that untrusted substring.
       return Self.clipboardPasteOutcome(submitRequested: plan.submits) {
         self.screen.invalidate(); self.latestToken = nil
       }
@@ -266,8 +249,6 @@ final class IOSPhoneCoreActions {
     var after = try await capture(execution, current: current)
     var readback = try await screen.inspectInput(reply: after, binding: execution.binding, current: current)
     guard !readback.sensitive else { throw IOSPhoneScreenError.sensitive }
-    // OCR readback is an explicitly labelled heuristic, never a HID ACK. Text
-    // already visible before typing cannot establish that this input appeared.
     let text = plan.text!
     let deadline = Date().addingTimeInterval(3)
     while !readback.recognizedText.contains(text), Date() < deadline {
@@ -291,9 +272,6 @@ final class IOSPhoneCoreActions {
     return .success(prefix + "\n" + output.text)
   }
 
-  /// A content-free result boundary: no clipboard, screen, OCR, approved text or
-  /// native reply is accepted as an argument. The caller retires its observation
-  /// before returning, so a later action needs a separately approved new screen.
   static func clipboardPasteOutcome(submitRequested: Bool, discardObservation: () -> Void) -> IOSPhoneOutcome {
     discardObservation()
     var message = "粘贴请求已派发，但后台不能确认粘贴来源；可能粘贴了其他内容，请用户核对。\n本次不回传粘贴后的读屏文字或图片，也不保留它们作为操作依据。请回到 PUA 恢复原剪贴板；不要自动重试。"

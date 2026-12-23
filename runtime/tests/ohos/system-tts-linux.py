@@ -71,8 +71,6 @@ def main():
             (stage / Path(name).name).write_bytes((repo / 'tooling/ohos/hms-stubs' / name).read_bytes())
         (stage / 'speech-flutter-contract.d.ts').write_bytes((repo / 'runtime/tests/ohos/speech-flutter-contract.d.ts').read_bytes())
         (stage / 'call-platform-contract.d.ts').write_bytes((repo / 'runtime/tests/ohos/call-platform-contract.d.ts').read_bytes())
-        # The real SDK's ESObject dynamic import is narrowed to the exact lazy
-        # module here. This host-only alias is not added to product sources.
         (stage / 'host-dynamic-import.d.ts').write_text("type ESObject = typeof import('./HmsTextToSpeechKit');\n")
         (stage / 'empty-types').mkdir()
         save(stage / 'tsconfig.json', {'compilerOptions': {

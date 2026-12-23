@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-/// Permanent installed identity and one opaque, immutable version name.
 final class TavernPackVersionRef {
   const TavernPackVersionRef({required this.installedPackId, required this.packVersion});
 
@@ -10,7 +9,6 @@ final class TavernPackVersionRef {
   Map<String, Object?> toJson() => {'installedPackId': installedPackId, 'packVersion': packVersion};
 }
 
-/// A catalog or scope revision belongs to the root in which it was captured.
 final class TavernGameplayRevision {
   const TavernGameplayRevision({required this.domainId, required this.revision});
 
@@ -20,8 +18,6 @@ final class TavernGameplayRevision {
   Map<String, Object?> toJson() => {'domainId': domainId, 'revision': revision};
 }
 
-/// Detached catalog data. The resource declarations are in manifest.resources.
-/// The availability token and tombstone may change; the saved payload does not.
 final class TavernPackVersion {
   const TavernPackVersion({
     required this.ref,
@@ -38,18 +34,14 @@ final class TavernPackVersion {
   final String externalPackId;
   final String digest;
 
-  /// Complete UTF-8 manifest text, including an initial BOM when present.
   final String manifestRaw;
   final Map<String, Object?> manifest;
 
-  /// The diagnostics saved by the original import, not a fresh reinspection.
   final Map<String, Object?> inspection;
   final TavernGameplayRevision availability;
   final bool removed;
 }
 
-/// Importing saves a version but does not bind or execute it.
-/// A reused result retains the saved diagnostics and current tombstone.
 final class TavernPackImportResult {
   const TavernPackImportResult({required this.version, required this.reused});
 
@@ -60,7 +52,6 @@ final class TavernPackImportResult {
   Map<String, Object?> get inspection => version.inspection;
 }
 
-/// One declared resource with its exact file bytes.
 final class TavernPackResource {
   const TavernPackResource({required this.localId, required this.kind, required this.path, required this.bytes});
 
@@ -70,8 +61,6 @@ final class TavernPackResource {
   final Uint8List bytes;
 }
 
-/// The durable result of one availability operation.
-/// An already removed version with a fresh token produces changed == false.
 final class TavernPackRemovalReceipt {
   const TavernPackRemovalReceipt({
     required this.ref,
@@ -104,8 +93,6 @@ final class TavernGameplayException implements Exception {
   String toString() => '$code: $message';
 }
 
-/// The SQL transaction committed, but a later publication step failed.
-/// The result is the original adopted result; retrying is not implied.
 final class TavernGameplayCommittedException<T extends Object> implements Exception {
   const TavernGameplayCommittedException({required this.result, required this.cause});
 

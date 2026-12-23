@@ -20,8 +20,6 @@ function fail(message) {
 function checkNativeLoader(prefix) {
   if (process.version !== NODE_VERSION) fail(`requires ${NODE_VERSION}, got ${process.version}`);
   if (process.platform !== 'openharmony') fail('requires the OpenHarmony host or explicit O0 platform simulation');
-  // Node/V8 accept underscores as flag-name aliases. A strict O0 preload also
-  // removes WebAssembly, so its absence alone cannot prove the engine mode.
   const flags = process.execArgv.map(arg => ({ raw: arg,
     name: arg.split('=', 1)[0].replace(/^-+/, '--').replaceAll('_', '-') }));
   if (flags.some(({ name }) => name === '--expose-internals'))

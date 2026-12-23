@@ -32,8 +32,6 @@ const okay = { stdout: '', stderr: '', exitCode: 0 };
 let linkRequest = 0;
 async function link(source, destination) {
   if (mode !== 'strict') return nativeLink(source, destination);
-  // Host fixture input, never a restored Node builtin. The Python test parent
-  // checks that both paths belong to its fresh private workspace.
   const requests = process.env.OHOS_TEST_LINK_REQUESTS, responses = process.env.OHOS_TEST_LINK_RESPONSES;
   assert(requests && responses, 'strict hard-link inputs require process-link-fixture.py');
   const name = `${process.pid}-${++linkRequest}.json`, pending = name + '.pending';

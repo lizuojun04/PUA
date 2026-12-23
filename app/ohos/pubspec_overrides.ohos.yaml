@@ -1,6 +1,3 @@
-# Copied to app/pubspec_overrides.yaml for a HarmonyOS build only (tooling/ohos),
-# so the Android dependency graph and pubspec.lock stay as they are.
-# OHOS implementations from oh-flutter on AtomGit, pinned by tag.
 dependency_overrides:
   file_picker:
     git:

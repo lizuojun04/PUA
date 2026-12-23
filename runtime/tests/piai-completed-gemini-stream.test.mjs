@@ -50,7 +50,6 @@ for (const [provider, api] of [['google', 'google-generative-ai'], ['google-vert
       ['no reported usage', [packet([final])], 'reset', 'stop'],
       ['later revised usage at normal end', [all, late], 'eof', 'stop', [14, 6]],
       ['later revised usage before socket loss', [all, late], 'reset', 'stop', [14, 6]],
-      // The 3.6 SDK rejects an explicit API error before the public stream hook.
       ['post-stop error with counts', [all, { ...late, error: { code: 429, status: 'RESOURCE_EXHAUSTED' } }], 'reset', 'error', undefined,
         { observed: 1, errorMessage: /RESOURCE_EXHAUSTED/ }],
       ['post-stop packet with counts and another payload', [all, { ...late, extension: { text: 'next' } }], 'reset', 'error'],

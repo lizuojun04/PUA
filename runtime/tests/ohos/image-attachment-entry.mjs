@@ -1,4 +1,3 @@
-// Author385 ordinary host integration. No factory replacement or native test API.
 import assert from 'node:assert/strict';
 import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -53,8 +52,6 @@ function bytesEqual(actual, expected) {
   assert.equal(Buffer.from(actual).toString('hex'), expected.hex);
 }
 function pngWithUnknownOrientation(bytes) {
-  // A valid ancillary text chunk makes the real scanner conservatively leave
-  // source orientation unknown. It must invalidate a disposable cache entry.
   const type = Buffer.from('tEXt'), data = Buffer.from('Comment\0image-cache-orientation');
   const chunk = Buffer.alloc(data.length + 12);
   chunk.writeUInt32BE(data.length, 0); type.copy(chunk, 4); data.copy(chunk, 8);
@@ -119,8 +116,6 @@ async function checkCached(c) {
 try {
   assert.equal(process.versions.node, '24.22.1');
   assert.equal(report.originalPlatform, 'linux', 'this plan is explicitly a Linux host carrier');
-  // Only the platform label and existing explicit simulation marker are carried.
-  // No filesystem/Native/child_process/global codec function is replaced.
   Object.defineProperty(process, 'platform', { value: 'openharmony' });
   await import(pathToFileURL(join(prefix, 'runtime/ohos/sim/marker.mjs')));
   await import(pathToFileURL(join(prefix, 'runtime/ohos/publication/preload.mjs')));

@@ -1,11 +1,3 @@
-// Settings rows are measured, not eyeballed:
-// the icon disc on the left and the switch track / chevron ink / bare value on
-// the right sit the same 16dp from the card's edges; single-line rows are 52
-// tall, two-line rows 64; the overview card's avatar sits as far from the top
-// as from the left, its footer dot is centred under the avatar and the footer
-// text starts where the title does; the engine's three capsules share the
-// width evenly.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui/common/app_sheet.dart';
@@ -22,8 +14,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Where the chevron's ink ends inside its 20dp box (Material
-/// `chevron_right_rounded`: path max x 15.58 of 24).
 const _chevronInkRight = OverviewChevron.inkRight;
 
 const _tol = 0.6;
@@ -69,19 +59,16 @@ void main() {
     );
     final card = _card(tester, find.text('引擎'));
 
-    // Left: the icon disc and a plain row's label both start 16 in.
     final disc = tester.getRect(find.byType(SettingsIcon).first);
     expect(disc.left - card.left, moreOrLessEquals(SettingsMetrics.inset, epsilon: _tol));
     expect(tester.getRect(find.text('版本')).left - card.left, moreOrLessEquals(16, epsilon: _tol));
     expect(tester.getRect(find.text('开源许可')).left - card.left, moreOrLessEquals(16, epsilon: _tol));
-    // Titles of icon rows line up.
     expect(
       tester.getRect(find.text('引擎')).left,
       moreOrLessEquals(card.left + SettingsMetrics.textStart, epsilon: _tol),
     );
     expect(tester.getRect(find.text('手机操控')).left, tester.getRect(find.text('引擎')).left);
 
-    // Right: switch track, chevron ink and a bare value all end 16 in.
     final sw = tester.getRect(find.byType(Switch));
     expect(
       card.right - (sw.right - 4),
@@ -94,7 +81,6 @@ void main() {
     }
     expect(card.right - tester.getRect(find.text('1.0.0 (1)')).right, moreOrLessEquals(16, epsilon: _tol));
 
-    // Heights: one line 52 (switch rows too), two lines 64.
     double rowHeight(String title) =>
         tester.getSize(find.ancestor(of: find.text(title), matching: find.byType(ConstrainedBox)).first).height;
     expect(rowHeight('引擎'), SettingsMetrics.rowHeight);
@@ -102,7 +88,6 @@ void main() {
     expect(rowHeight('手机操控'), SettingsMetrics.rowHeightTwoLine);
     expect(rowHeight('版本'), SettingsMetrics.rowHeight);
 
-    // The disc is vertically centred in its row.
     final row = tester.getRect(find.ancestor(of: find.text('引擎'), matching: find.byType(ConstrainedBox)).first);
     expect(disc.center.dy, moreOrLessEquals(row.center.dy, epsilon: _tol));
   });
@@ -146,8 +131,6 @@ void main() {
       final avatar = tester.getRect(find.byType(OverviewGlyph));
       expect(avatar.width, OverviewCard.avatarSize);
       expect(avatar.left - card.left, moreOrLessEquals(OverviewCard.inset, epsilon: _tol));
-      // At 1.0 the two text lines are no taller than the avatar: it sits as far
-      // from the top as from the left. Larger text centres it on the lines.
       if (scale == 1.0) expect(avatar.top - card.top, moreOrLessEquals(OverviewCard.inset, epsilon: _tol));
 
       final dot = tester.getRect(find.byType(AnimatedStatusDot));
@@ -158,7 +141,6 @@ void main() {
       );
       expect(tester.getRect(find.text('雾蓝')).left - card.left, moreOrLessEquals(OverviewCard.textStart, epsilon: _tol));
 
-      // Both chevrons end 16 in, one above the other.
       final chevrons = find.byIcon(AppIcons.disclosure);
       expect(chevrons, findsNWidgets(2));
       for (var i = 0; i < 2; i++) {
@@ -239,7 +221,6 @@ void main() {
     expect(arrows, findsWidgets);
     for (var i = 0; i < arrows.evaluate().length; i++) {
       final box = tester.getRect(arrows.at(i));
-      // `expand_more_rounded` ink: x 6.42–17.58 of 24.
       expect(card.right - (box.left + 17.58 / 24 * box.width), moreOrLessEquals(16, epsilon: _tol));
     }
   });

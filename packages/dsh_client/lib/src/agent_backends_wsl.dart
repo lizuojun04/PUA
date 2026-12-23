@@ -1,6 +1,5 @@
 part of 'agent_backends_api.dart';
 
-/// A matching CLI found inside a WSL distribution for an external backend.
 class AgentWslMatch {
   const AgentWslMatch({
     required this.distro,
@@ -26,7 +25,6 @@ class AgentWslMatch {
   final String? version;
   final String? source;
 
-  /// `running` or `asleep` (cached from an earlier scan without waking the distro).
   final String state;
 
   bool get isRunning => state == 'running';
@@ -41,7 +39,6 @@ class AgentWslMatch {
   };
 }
 
-/// One CLI binary discovered inside a WSL distribution.
 class AgentWslCli {
   const AgentWslCli({
     required this.backendId,
@@ -77,7 +74,6 @@ class AgentWslCli {
   };
 }
 
-/// One WSL distribution as reported by the Host.
 class AgentWslDistro {
   const AgentWslDistro({
     required this.name,
@@ -101,10 +97,8 @@ class AgentWslDistro {
 
   final String name;
 
-  /// `running` or `asleep`.
   final String state;
 
-  /// When [clis] were last probed inside this distro; null when never probed.
   final DateTime? probedAt;
   final List<AgentWslCli> clis;
 
@@ -119,7 +113,6 @@ class AgentWslDistro {
   };
 }
 
-/// Host-level WSL CLI discovery summary (Windows Hosts only; null on older Hosts).
 class AgentWslSnapshot {
   const AgentWslSnapshot({
     required this.available,
@@ -154,7 +147,6 @@ class AgentWslSnapshot {
   };
 }
 
-/// Result of setting or clearing a built-in backend's custom CLI path override.
 class AgentBackendPathResult {
   const AgentBackendPathResult({
     required this.backend,
@@ -175,6 +167,5 @@ class AgentBackendPathResult {
   final String backend;
   final String? overridePath;
 
-  /// Fresh detection row returned immediately by the Host for [backend].
   final AgentBackendInfo? item;
 }

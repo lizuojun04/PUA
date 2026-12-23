@@ -2,11 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 
-/// The buttons of the failure and safe-mode cards: one full-width primary, the
-/// secondary actions two to a row when every label fits half the width (an odd
-/// one out takes the full width, last), else stacked, and a centred 「查看日志」
-/// below — beside 「导出诊断包」 when [onExport] is set, the two quiet links as
-/// mirrored halves. Buttons are at least 50 tall, 8 apart; long labels may wrap.
 class RecoveryActions extends StatelessWidget {
   const RecoveryActions({
     super.key,
@@ -24,13 +19,11 @@ class RecoveryActions extends StatelessWidget {
   final List<({String label, VoidCallback? onPressed})> secondary;
   final VoidCallback? onLog;
 
-  /// 「导出诊断包」, next to 「查看日志」.
   final VoidCallback? onExport;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // The outlined button's label style and side padding (app_theme).
     final labelStyle = Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15);
     const padding = 2 * 22.0;
     return LayoutBuilder(

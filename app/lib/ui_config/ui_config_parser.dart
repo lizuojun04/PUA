@@ -1,12 +1,3 @@
-// ui.json v1 → [UiConfigLoad]. Every item stands alone: a wrong one is left out
-// with a JSON Pointer and a short reason, the rest applies. A file that cannot
-// be read as a whole (syntax, size, version) keeps the last good configuration.
-//
-// `assets/skills/pua-ui/check.mjs` is this file's twin for the agent on the
-// Host: same traversal order, same pointers, same words. Change both together;
-// test/ui_config/check_mjs_parity_test.dart runs the shared fixtures through
-// each.
-
 import 'dart:convert';
 
 import '../l10n/l10n.dart';
@@ -15,7 +6,6 @@ import 'ui_config_model.dart';
 import 'ui_config_schema.dart';
 import 'ui_json_reader.dart';
 
-/// Messages shared with check.mjs.
 abstract final class UiMessages {
   static String get fileTooLarge => appL10n.shellConfigFileTooLarge;
   static String get rootNotObject => appL10n.shellConfigRootNotObject;
@@ -67,8 +57,6 @@ abstract final class UiMessages {
   static String get packageName => appL10n.shellConfigPackageName;
 }
 
-/// Parses ui.json [text]. On a fatal issue the result carries [lastGood]
-/// (or the empty configuration) with [UiConfigLoad.fromLastGood] set.
 UiConfigLoad parseUiConfig(String text, {UiConfig? lastGood, DateTime? readAt, String? sourceVersion}) {
   final at = readAt ?? DateTime.now();
   UiConfigLoad fatal(String pointer, String message) => UiConfigLoad(
@@ -125,7 +113,6 @@ class _Validator {
 
   static String child(String pointer, String key) => '$pointer/${escapePointerToken(key)}';
 
-  /// Flags keys outside [known]; returns nothing (callers read known keys).
   void unknownKeys(Map<String, Object?> map, String pointer, List<String> known) {
     for (final key in map.keys) {
       if (!known.contains(key)) issue(child(pointer, key), UiMessages.unknownKey, UiIssueKind.ignored);
@@ -144,7 +131,6 @@ class _Validator {
     return null;
   }
 
-  /// One value of [options]; null (with an issue) otherwise.
   String? choice(Object? value, String pointer, List<String> options, {String? noun}) {
     if (value is! String) {
       issue(pointer, UiMessages.notString);
@@ -155,8 +141,6 @@ class _Validator {
     return null;
   }
 
-  /// A one-line label: line breaks become spaces, control characters go,
-  /// ends are trimmed, more than [max] characters are cut.
   String? label(Object? value, String pointer, int max) {
     if (value is! String) {
       issue(pointer, UiMessages.notString);
@@ -304,7 +288,6 @@ class _Validator {
     );
   }
 
-  // ── actions ──────────────────────────────────────────────────────────────
 
   UiAction? action(Object? value, String pointer) {
     final map = object(value, pointer);
@@ -424,7 +407,6 @@ class _Validator {
     return null;
   }
 
-  // ── header ───────────────────────────────────────────────────────────────
 
   List<UiHeaderItem>? header(Object? value, String pointer) {
     final map = object(value, pointer);
@@ -517,7 +499,6 @@ class _Validator {
     return UiHeaderCustomItem(id: id!, icon: icon!, label: label!, action: action!);
   }
 
-  // ── composer / empty state ───────────────────────────────────────────────
 
   List<UiQuickAction>? quickActionList(Object? value, String pointer) {
     final list = array(value, pointer);
@@ -589,7 +570,6 @@ class _Validator {
     return action(map['action'], p);
   }
 
-  // ── drawer / hide ────────────────────────────────────────────────────────
 
   List<UiDrawerGroup>? groupList(Object? value, String pointer) {
     final list = array(value, pointer);
@@ -630,7 +610,6 @@ class _Validator {
     return out;
   }
 
-  // ── pet ──────────────────────────────────────────────────────────────────
 
   UiPetSpec? petSpec(Object? value, String pointer) {
     final map = object(value, pointer);
@@ -669,7 +648,6 @@ class _Validator {
     return spec;
   }
 
-  // ── shortcuts ────────────────────────────────────────────────────────────
 
   List<UiShortcut>? shortcutList(Object? value, String pointer) {
     final list = array(value, pointer);
@@ -706,8 +684,6 @@ class _Validator {
     return List.unmodifiable(out);
   }
 
-  /// `Ctrl + Shift + N` → `ctrl+shift+n`; null (with an issue) when it is
-  /// not a usable combination.
   String? shortcutKeys(Object? value, String pointer) {
     if (value is! String) {
       issue(pointer, UiMessages.notString);
@@ -748,7 +724,6 @@ class _Validator {
     return canonical;
   }
 
-  // ── plugins ──────────────────────────────────────────────────────────────
 
   Map<String, Map<String, UiSeatMode>> seatMap(Object? value, String pointer) {
     final map = object(value, pointer);

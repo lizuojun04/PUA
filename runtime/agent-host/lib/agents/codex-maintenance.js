@@ -19,8 +19,6 @@ export const daemonCommand = async (file, env, args, signal) => {
   }
 };
 
-// Inspect only processes belonging to this installation. A CLI in another tmux
-// pane can be using a private app-server which the native daemon cannot list.
 async function checkClients(file, module) {
   if (process.platform !== 'linux') return;
   const own = new Set(module.codexHubPids?.());

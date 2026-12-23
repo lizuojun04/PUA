@@ -1,9 +1,6 @@
 part of '../plugins_state.dart';
 
-// ── Active host ──────────────────────────────────────────────────────────────
 
-/// What plugins can be managed on: the active host's client and what its
-/// carrier allows.
 class PluginHost {
   const PluginHost({
     required this.client,
@@ -27,21 +24,13 @@ class PluginHost {
 
   bool get isLocal => kind == HostKind.local;
 
-  /// The local engine runs a clean repair profile with the plugin manager off:
-  /// no installs or removals until it's back to normal.
   final bool safeMode;
 
-  /// The engine says it takes no market installs, updates or removals
-  /// (HarmonyOS's own), so there is nothing to offer and no command to show.
   final bool installRefused;
 
-  /// The relay's allow-list has no install/remove; there the app shows the
-  /// command to run on that computer instead.
   bool get canInstall => !safeMode && !installRefused && client.canInstallPlugins;
 }
 
-/// The on-device engine runs in safe mode. A seam of its own so plugin state
-/// doesn't need the native runtime (tests override it).
 final localSafeModeProvider = Provider<bool>(
   (ref) => ref.watch(localRuntimeProvider.select((s) => s.status.inSafeMode)),
 );
@@ -54,21 +43,14 @@ final pluginHostProvider = Provider<PluginHost?>((ref) {
   return PluginHost.of(connection, safeMode: safeMode, installRefused: installRefused);
 });
 
-// ── Installed bundles ────────────────────────────────────────────────────────
 
-/// How a bundle shows up on 「已安装」.
 enum BundleGroup {
-  /// Third-party bundles the profile depends on (and selected names with a
-  /// problem).
   installed,
 
-  /// Official optional bundles shipped with DSH: switch only.
   official,
 
-  /// Official on-demand entries not installed yet.
   onDemand,
 
-  /// Installation-provided infrastructure (dsh-base, web-app, ...): hidden.
   hidden,
 }
 
@@ -78,21 +60,16 @@ BundleGroup bundleGroup(PluginBundle bundle) {
   }
   if (bundle.optional) return BundleGroup.official;
   if (bundle.isOnDemand) return BundleGroup.onDemand;
-  // Selected but broken names (`not-bundle`, unreadable files) stay visible.
   if (bundle.error != null && bundle.enabled && !bundle.official) {
     return BundleGroup.installed;
   }
   return BundleGroup.hidden;
 }
 
-/// A confirmed uninstall waiting out its undo window: nothing reaches the
-/// Host before the window ends. [undo] drops it; [commitNow] ends the window
-/// early.
 class PendingPluginRemoval {
   PendingPluginRemoval(this.bundle, this.cancel);
   final PluginBundle bundle;
 
-  /// Drops the plan if nothing has been sent yet.
   final bool Function() cancel;
   final _done = Completer<PluginOperationResult?>();
   final _windowClosed = Completer<void>();
@@ -104,10 +81,8 @@ class PendingPluginRemoval {
   bool get canUndo => !_windowClosed.isCompleted;
   Future<void> get windowClosed => _windowClosed.future;
 
-  /// The Host's answer; null when the plan was dropped before sending.
   Future<PluginOperationResult?> get done => _done.future;
 
-  /// 撤销: [cancel], remembered as the user's choice.
   bool undo() {
     if (!canUndo || _committing) return false;
     _undone = true;
@@ -116,14 +91,10 @@ class PendingPluginRemoval {
     return false;
   }
 
-  /// Uninstalls now instead of when the window ends: the app is leaving the
-  /// screen, or a newer undo notice takes this one's place.
   bool commitNow() => _commitNow();
 
-  /// Dropped with 撤销.
   bool get undone => _undone;
 
-  /// The removal has been sent to the Host; it can no longer be taken back.
   bool get sent => _committing;
   void _closeWindow() {
     _timer?.cancel();
@@ -131,8 +102,6 @@ class PendingPluginRemoval {
   }
 }
 
-/// `pluginManager/listBundles` of the active host; refreshed on
-/// `plugin-manager/changed`. Null while disconnected.
 class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
   DshClient? _client;
   int _loadSeq = 0;
@@ -176,7 +145,6 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
     b.availability,
   );
 
-  /// Keep the real inventory separate: refreshes must not resurrect waiting rows.
   PendingPluginRemoval scheduleRemoval(PluginBundle bundle) {
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
     if (lifecycleState == AppLifecycleState.hidden ||
@@ -225,8 +193,6 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
         return;
       }
       try {
-        // The remove API has no expectedRevision. Re-read immediately before
-        // dispatch; a race with an external process after this read is a Host limit.
         final inventory = await client.listBundles();
         if (!currentOwner() || !pending.canUndo) {
           pending.cancel();
@@ -270,9 +236,6 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
       return true;
     };
     _removals[bundle.name] = pending;
-    // Leaving the screen (Home, recents, another app on top; the process may be
-    // killed from there) uninstalls at once: the notice said 已卸载, and the
-    // undo it offered is gone with the screen.
     final lifecycle = AppLifecycleListener(
       onStateChange: (state) {
         if (state != AppLifecycleState.resumed) pending.commitNow();
@@ -287,8 +250,6 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
   @override
   Future<List<PluginBundle>?> build() async {
     final r = ref;
-    // Provider rebuild means the previous owner lease ended. No deferred work
-    // is persisted across app exit or a new Host connection.
     for (final pending in _removals.values.toList()) {
       pending._closeWindow();
       if (!pending._done.isCompleted) pending._done.complete(null);
@@ -321,10 +282,7 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
       if (state.isLoading) {
         try {
           await future;
-        } on Object {
-          // The failed initial read is already in state. This later Host event
-          // still requires a fresh read, just as it does after an old success.
-        }
+        } on Object catch (_) {}
       }
       if (r.mounted && before == _loadSeq) await refresh();
     }
@@ -362,18 +320,14 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
     return _visible(bundles);
   }
 
-  /// How many plugins 「已安装」 lists, for the usage statistics.
   void _counted(List<PluginBundle> bundles) => ref
       .read(usageStatsProvider.notifier)
       .plugins(bundles.where((b) => bundleGroup(b) == BundleGroup.installed && b.installed).length);
 
-  /// Re-reads the list; keeps the old one (and rethrows) on failure.
   Future<void> refresh() async {
     final r = ref;
     final client = _client;
     if (client == null) return;
-    // A build is already a refresh. Coalesce entry/HostReady kicks until
-    // that build settles, so its Future cannot later overwrite a manual read.
     if (state.isLoading && _buildRead != null) {
       await _buildRead;
       return;
@@ -408,7 +362,6 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
     }
   }
 
-  /// Switches a bundle layer (optimistic; reverts and rethrows on failure).
   Future<PluginOperationResult> setEnabled(PluginBundle bundle, bool enabled) async {
     if (_removals[bundle.name]?._committing == true) throw StateError('uninstall in progress');
     cancelRemoval(bundle.name);
@@ -428,7 +381,6 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
     }
   }
 
-  /// Removes a profile bundle (files and selection; settings stay).
   Future<PluginOperationResult> remove(PluginBundle bundle) async {
     if (_removals[bundle.name]?._committing == true) throw StateError('uninstall in progress');
     cancelRemoval(bundle.name);
@@ -503,7 +455,6 @@ final pluginListViewProvider = Provider.autoDispose<ReadListView<CachedPlugins>>
   );
 });
 
-/// Install state of a market entry against the installed list.
 enum MarketInstallStatus { notInstalled, installed, updateAvailable }
 
 MarketInstallStatus marketInstallStatus(MarketPlugin plugin, List<PluginBundle>? bundles) {

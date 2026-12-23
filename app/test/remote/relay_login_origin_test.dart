@@ -1,6 +1,3 @@
-// Real RemoteScreen -> email sheet -> server controller -> default backend.
-// Only the public preference store's replies are held. No private state,
-// backend selection, SDK request, timer, or microtask is replaced.
 import 'dart:async';
 import 'dart:convert';
 
@@ -71,9 +68,6 @@ class _SaveReply {
   }
 }
 
-// Values remain in memory. Request/written/reply markers carry only A/B labels.
-// All writes retain their call order; B cannot finish its write before A's
-// held reply is delivered. Other preference keys keep their normal values.
 class _Preferences extends InMemorySharedPreferencesStore {
   _Preferences(super.data) : super.withData();
 
@@ -177,8 +171,6 @@ class _LoginCall {
   );
 }
 
-// Observe the original Future without wrapping the production call in an
-// additional await. The super method still owns all state and I/O decisions.
 class _ObservedServer extends RelayServerController {
   final calls = <_LoginCall>[];
 
@@ -269,8 +261,6 @@ class _Fixture {
       fixture._controller = fixture.container.read(
         relayServerProvider.notifier,
       ) as _ObservedServer;
-      // Keep the production provider itself: each origin builds its real
-      // DshRemoteRelayBackend, and its normal dispose callback closes the old.
       final subscription = fixture.container.listen(relayBackendProvider, (
         _,
         next,
@@ -311,9 +301,7 @@ class _Fixture {
     try {
       await backend.listHosts();
       apiSucceeded = true;
-    } on Object {
-      // No error body or credential is printed.
-    }
+    } on Object catch (_) {}
     debugPrint('DSH_ORIGIN_STAGE account-provider');
     final ui = await container
         .read(relayAccountProvider.future)

@@ -1,53 +1,23 @@
-// Cuts a long reply into blocks that [MarkdownBody] renders one GptMarkdown
-// each, so a streamed reply only re-renders and repaints its last block.
-
 import 'package:gpt_markdown/gpt_markdown.dart' show MarkdownDefinitions, MarkdownHtml, splitStreamSegments;
 
 import 'math_syntax.dart' show pendingMathLanguage;
 
-/// Splits prepared Markdown into blocks, keeping what it can between calls.
-///
-/// The cuts are a subset of gpt_markdown's own segment boundaries
-/// ([splitStreamSegments]), where it already parses and lays out each piece on
-/// its own; each block is a run of whole segments, and blocks are stacked with
-/// the same gap the package puts between segments. So a reply looks the same
-/// in one widget or in many. On top of that a cut is only made where it can't
-/// change anything, and when in doubt there is none (a block just gets longer):
-///
-/// * not until the block is [minLength] long: few blocks, each about a screen;
-/// * not inside a fence, block maths (`\[…\]`, `$$`), an HTML comment or
-///   `<details>`, and not between the items of a list (a loose list too), nor
-///   before indented text, which belongs to the block above;
-/// * only between text, headings, lists and ordinary code blocks: a table,
-///   quote, image, HTML or `dsh-ui` view may draw right to its edge, and each
-///   block clips to its own box;
-/// * never in a reply with link or footnote definitions: a reference in one
-///   block would not find its definition in another.
 class MarkdownBlockSplit {
   MarkdownBlockSplit({required this.html, required this.minLength});
 
-  /// The HTML the reply is parsed with: an HTML block can span blank lines.
   final MarkdownHtml html;
 
-  /// Shortest block; a reply shorter than this is one block.
   final int minLength;
 
   String _source = '';
   List<String> _result = const [''];
   List<_Segment> _segments = const [];
 
-  /// [_source] up to its second-to-last segment: unchanged text keeps its
-  /// segments.
   String _settled = '';
 
   List<int> _starts = const [];
   List<String> _blocks = const [];
 
-  /// [source] in blocks; a single block is [source] itself.
-  ///
-  /// While a reply streams only its end changes: the segments before the last
-  /// two are kept (the one before the last takes it in when it turns out to be
-  /// indented under it), and the blocks made of them stay the same strings.
   List<String> update(String source) {
     if (identical(source, _source)) return _result;
     _source = source;
@@ -98,8 +68,6 @@ class MarkdownBlockSplit {
     for (var i = 0; i < starts.length; i++) {
       final start = starts[i];
       final end = i + 1 < starts.length ? starts[i + 1] : source.length;
-      // Text before [from] is what the last call saw: a block there with the
-      // same bounds is the same string.
       final same = i + 1 < starts.length && end <= from && i + 1 < _starts.length;
       blocks.add(same && _starts[i] == start && _starts[i + 1] == end ? _blocks[i] : source.substring(start, end));
     }
@@ -116,7 +84,6 @@ class MarkdownBlockSplit {
   }
 }
 
-/// What a block made of whole segments has seen so far.
 class _Run {
   var started = false;
   var content = false;
@@ -147,12 +114,10 @@ class _Run {
   }
 }
 
-/// One gpt_markdown segment, as far as cutting next to it goes.
 class _Segment {
   _Segment(String text, this.start, MarkdownHtml html) {
     final opening = _fenceOpen.firstMatch(text);
     final run = opening?.group(1);
-    // A closing fence must contain the entire opening run.
     final List<String> lines;
     if (run != null && text.indexOf(run, opening!.end) < 0) {
       final end = text.indexOf('\n');
@@ -214,18 +179,12 @@ class _Segment {
     definitions = text.contains(']:') && !MarkdownDefinitions.collect(text, html: html).isEmpty;
   }
 
-  /// Offset of the segment in the source.
   final int start;
 
-  /// Renders something: a segment of only definitions or an HTML comment
-  /// doesn't, and a block of only those would leave an empty gap.
   late final bool content;
 
-  /// A block may start here: plain text, a heading, a list or a code block
-  /// at the left margin.
   var safeStart = true;
 
-  /// A block may end here: what it ends with draws nothing at its edge.
   late final bool safeEnd;
 
   late final bool opensList;
@@ -235,8 +194,6 @@ class _Segment {
   var displayDollars = 0;
   var detailsDepth = 0;
 
-  /// An image, a formula or an inline HTML tag (`<mark>`'s fill, say) on the
-  /// line: each can fill its line to the edge, or draw past it.
   static bool _reachesEdge(String line) =>
       line.contains('![') || line.contains(r'\(') || (line.contains('<') && _tag.hasMatch(line));
 
@@ -245,12 +202,8 @@ class _Segment {
   static const _openBracket = 0x5B;
   static const _lessThan = 0x3C;
 
-  /// Line starts that can draw to the edge of their box (table, quote, HTML,
-  /// image, link definition, maths) or that belong to the block above
-  /// (indentation).
   static const _edgeChars = {0x20, 0x09, 0x7C, 0x3E, 0x3C, 0x21, 0x5B, 0x5C, 0x24};
 
-  /// Fences drawn as something other than a code block (which keeps a margin).
   static const _unsafeFences = {'dsh-ui', pendingMathLanguage};
 
   static final _fenceOpen = RegExp(r'^[ \t]*(?:>[ \t]?)*[ \t]*(`{3,}|~{3,})[ \t]*([^`\s]*)');

@@ -4,7 +4,6 @@ import { join } from 'node:path';
 const error = message => Object.assign(new Error(message), { code: 'EINVAL' });
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
-/** Read v2/v3 stage records for ls-files/write-tree checks; writes use isomorphic-git. */
 export async function readIndex(options) {
   let bytes;
   try { bytes = await options.fs.promises.readFile(join(options.gitdir, 'index')); }

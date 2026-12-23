@@ -19,11 +19,9 @@ import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Collections
 
-/** The request plan is transient input context, never a source of observed postconditions. */
 internal object PhoneSkillScriptCompiler {
     data class Run(val plan: PhonePlan, val result: PhonePlanResult,
         val observations: Map<Int, Observation> = nativeObservations(result))
-    /** Native facts consumed while the raw call is still transient. */
     data class Observation(val foregroundPackage: String? = null, val observedExpect: PlanCondition? = null,
         val selection: Selection? = null, val localPopup: Boolean = false, val inputLabel: String? = null)
     data class Selection(val field: Field, val label: String) {
@@ -53,12 +51,8 @@ internal object PhoneSkillScriptCompiler {
         val selector: Boolean = false, val name: Pair<Int, String>? = null, val nameHint: String? = null)
     private data class Binding(val source: Source, val parameter: PhoneSkillScript.Parameter)
 
-    /** A verified native close, sanitized against all task inputs before retention.
-     * The global trace position is temporary evidence, not persisted application knowledge. */
     data class ClosedControl(val packageName: String, val label: String, val traceIndex: Int)
 
-    /** Task-drain payload. The template contains the parameterized locators and observed conditions;
-     * the result contains only receipts, counters and native package facts, never page/input text. */
     class RunRecord internal constructor(
         val screen: PhoneScreen,
         val result: PhonePlanResult,
@@ -69,8 +63,6 @@ internal object PhoneSkillScriptCompiler {
         val knowledgeLimited: Boolean = false,
     )
 
-    /** Call-local preparation. Retain only appendPrepared's return value in the existing run scope;
-     * pass its records, without these temporary matching fingerprints, to the drained task. */
     class PreparedRun internal constructor(val record: RunRecord, inputs: List<InputFingerprint>,
         changeFallbacks: Map<Int, Map<String, Any?>> = emptyMap(),
         baseExpectations: Map<Int, Map<String, Any?>> = emptyMap(),
@@ -80,9 +72,7 @@ internal object PhoneSkillScriptCompiler {
         internal val labelFacts = immutable(labelFacts)
         internal val inputs = immutable(inputs.map { it.copy(
             steps = Collections.unmodifiableSet(LinkedHashSet(it.steps)), privateValues = immutable(it.privateValues)) })
-        // Only already-sanitized E + Changed templates survive a call; raw alternatives never do.
         internal val changeFallbacks = Collections.unmodifiableMap(changeFallbacks.mapValues { immutableCondition(it.value) })
-        // Only an explicit E actually strengthened by an optional fact needs rollback provenance.
         internal val baseExpectations = Collections.unmodifiableMap(baseExpectations.mapValues { immutableCondition(it.value) })
     }
     private data class Projection(val script: PhoneSkillScript, val changeFallbacks: Map<Int, Map<String, Any?>>,
@@ -96,7 +86,6 @@ internal object PhoneSkillScriptCompiler {
         it.step to Observation(it.packageAfter, it.satisfiedExpect, inputLabel = it.inputLabel)
     }
 
-    /** Does not grant learning eligibility. Raw plans/results never escape in the returned value. */
     fun prepareRun(plan: PhonePlan, result: PhonePlanResult,
                    observations: Map<Int, Observation> = nativeObservations(result)): PreparedRun {
         val safeResult = receiptOnly(plan, result)
@@ -197,7 +186,6 @@ internal object PhoneSkillScriptCompiler {
                 onAdded = { number, candidate ->
                     val actual = results.getValue(number)
                     if (actual.pageCandidateOwners?.getOrNull(candidate) == false) {
-                        // E may survive alone or with Changed after a privacy or plan-budget rollback.
                         pageLimits[number] = PhoneSkillPageKnowledge.requiredPositiveLeaves(actual.satisfiedExpect)
                     }
                 },
@@ -227,8 +215,6 @@ internal object PhoneSkillScriptCompiler {
         } catch (_: IllegalArgumentException) { failed(Reason.INVALID_INPUT) }
     }
 
-    /** Rechecks both old and new literals against all inputs before any candidate is retained.
-     * Input fingerprints are bounded task memory, not a persisted dictionary or a privacy classifier. */
     fun appendPrepared(previous: List<PreparedRun>, next: PreparedRun): List<PreparedRun> {
         val combined = previous + next
         fun failed(reason: Reason): List<PreparedRun> {
@@ -302,8 +288,6 @@ internal object PhoneSkillScriptCompiler {
         conditionCount(step["expect"]) + if (step["do"] == "wait") conditionCount(step["until"]) else 0
     }
 
-    /** In a valid plan every string value is consumed by Reader.string. Count only steps/screen,
-     * substituting the original UTF-16 input length; template names and metadata are not plan text. */
     private fun expandedTextChars(value: Any?, lengths: Map<String, Int>): Long = when (value) {
         is Map<*, *> -> if (value.keys == setOf("parameter")) {
             val name = value["parameter"] as? String ?: reject(Reason.INVALID_INPUT)
@@ -314,7 +298,6 @@ internal object PhoneSkillScriptCompiler {
         else -> 0L
     }
 
-    /** Both parser budgets cover the entire plan. Only provenance-marked additions can yield to E. */
     private fun boundConditions(steps: List<Map<String, Any?>>, bases: MutableMap<Int, Map<String, Any?>>,
                                 fallbacks: MutableMap<Int, Map<String, Any?>>, lengths: Map<String, Int>,
                                 screen: String?): List<Map<String, Any?>> {
@@ -355,11 +338,9 @@ internal object PhoneSkillScriptCompiler {
             value.baseExpectations - number, value.clippedSources, value.labelFacts)
     }
 
-    /** Calls are individually valid before append; their final concatenation shares one limit. */
     private fun boundConditions(runs: List<PreparedRun>): List<PreparedRun> {
         val bounded = runs.toMutableList()
         var count = bounded.sumOf { conditionCount(checkNotNull(it.record.script).steps) }
-        // A later input can parameterize an earlier call, so all scripts share this name table.
         val lengths = bounded.flatMap { it.inputs }.associate { it.name to it.exact.length }
         var text = bounded.sumOf { expandedTextChars(checkNotNull(it.record.script).steps, lengths) } +
             (bounded.firstOrNull()?.record?.screen?.name?.lowercase()?.length ?: 0)
@@ -371,17 +352,14 @@ internal object PhoneSkillScriptCompiler {
             count -= before - conditionCount(checkNotNull(bounded[index].record.script).steps)
             text -= beforeText - expandedTextChars(checkNotNull(bounded[index].record.script).steps, lengths)
         }
-        // Subsequent byte-budget rollback can only remove more of these optional conditions.
         if (text > PhonePlanParser.MAX_TOTAL_TEXT_CHARS) reject(Reason.LIMIT)
         return bounded
     }
 
-    /** Primary scripts keep their existing allowance; optional fallback retention uses only the rest. */
     private fun boundFallbacks(runs: List<PreparedRun>): List<PreparedRun> {
         val bounded = runs.toMutableList()
         fun primaryBytes() = retainedBytes(bounded) - bounded.sumOf { it.changeFallbacks.values.sumOf(::fallbackBytes) }
         var bytes = primaryBytes()
-        // New optional provenance must not revoke an otherwise admissible E near the byte cap.
         for (index in bounded.indices.reversed()) for (number in bounded[index].baseExpectations.keys.toList().asReversed()) {
             if (bytes <= PhoneTaskTrace.MAX_BYTES) break
             bounded[index] = withoutObserved(bounded[index], number)
@@ -400,8 +378,6 @@ internal object PhoneSkillScriptCompiler {
         }
     }
 
-    /** Scripts consume their original budget first. A derived fact failure clears only this table,
-     * remains sticky across appends, and cannot revoke the original script or page knowledge. */
     private fun withKnowledge(base: List<PreparedRun>, scan: PrivacyScan, limited: Boolean,
         candidates: (Int) -> Sequence<ClosedControl>): List<PreparedRun> {
         fun retain(value: PreparedRun, facts: List<ClosedControl>, failed: Boolean): PreparedRun = value.record.let { old ->
@@ -428,7 +404,6 @@ internal object PhoneSkillScriptCompiler {
         }
     }
 
-    /** Final task eligibility is checked here, using only admitted records with no input fingerprints. */
     fun compilePrepared(trace: PhoneTaskTrace.Snapshot, runs: List<RunRecord>,
                         apps: List<PhoneSkillScript.App> = emptyList()): Result {
         if (!trace.canDraft || trace.confirmationUnresolved) return Result.Rejected(Reason.INELIGIBLE_TRACE)
@@ -448,8 +423,6 @@ internal object PhoneSkillScriptCompiler {
         } catch (_: IllegalArgumentException) { Result.Rejected(Reason.INVALID_INPUT) }
     }
 
-    /** A compilation-only view of an actually completed prefix. The original miss is never changed.
-     * For a literal tap, a dispatched NOT_FOUND (for example a stale driver target) has resolved set. */
     fun prepareRepairPrefix(original: PhoneSkillScript, plan: PhonePlan, result: PhonePlanResult): List<PreparedRun>? {
         if (original.parameters.isNotEmpty() || original.revision == Int.MAX_VALUE ||
             plan != original.bind(emptyMap()) || plan.steps.any { hasInput(it.action) } ||
@@ -462,7 +435,6 @@ internal object PhoneSkillScriptCompiler {
             result.steps.last().resolved != null || result.steps.last().localActions.isNotEmpty()) return null
         if (plan.steps.size == 1) return emptyList()
         val prefix = plan.copy(steps = plan.steps.dropLast(1))
-        // Repair preserves the accepted prefix exactly; new facts apply to the recovery suffix.
         val prepared = prepareRun(prefix, result.copy(outcome = PlanOutcome.DONE, stoppedAt = null,
             steps = result.steps.dropLast(1).map { it.copy(observedPostconditions = emptyList(), repairRegionFacts = emptySet(), postconditionClippedSources = emptyList()) }))
         if (prepared.record.rejection != null || prepared.inputs.isNotEmpty() ||
@@ -473,14 +445,12 @@ internal object PhoneSkillScriptCompiler {
     fun hasInput(action: PlanAction): Boolean = action is PlanAction.Type ||
         action is PlanAction.Open && action.target is OpenTarget.Url
 
-    /** The ordinary receipts, retained template and repair prefix/recovery share one task allowance. */
     fun repairFits(original: PhoneSkillScript, metadata: List<String>, ordinary: List<PreparedRun>,
                    repair: List<PreparedRun>): Boolean =
         original.steps.size + (ordinary + repair).sumOf { it.record.result.steps.size } <= PhoneTaskTrace.MAX_STEPS &&
             256L + metadata.sumOf { it.toByteArray(Charsets.UTF_8).size.toLong() } +
             Json.write(original.toMap()).toByteArray(Charsets.UTF_8).size + retainedBytes(ordinary + repair) <= PhoneTaskTrace.MAX_BYTES
 
-    /** Uses the same privacy/eligibility compiler, then keeps the original equivalent prefix maps. */
     fun compileRepair(trace: PhoneTaskTrace.Snapshot, original: PhoneSkillScript, records: List<RunRecord>,
                       apps: List<PhoneSkillScript.App>): PhoneSkillScript? {
         if (!trace.canLearn || original.parameters.isNotEmpty() || original.revision == Int.MAX_VALUE) return null
@@ -544,7 +514,6 @@ internal object PhoneSkillScriptCompiler {
                          conflicts: Map<Int, List<Int>> = emptyMap()): Projection {
         val byName = inputs.associateBy { it.name }
         fun select(matches: List<InputFingerprint>): String {
-            // The current input slot does not establish the source of another literal.
             return (matches.distinctBy { it.name }.singleOrNull()
                 ?: reject(Reason.AMBIGUOUS_PARAMETER)).name
         }
@@ -584,7 +553,6 @@ internal object PhoneSkillScriptCompiler {
                     else -> reject(Reason.INVALID_INPUT)
                 }
                 if (listOf("text", "desc", "view_id", "role").none(fields::containsKey)) reject(Reason.EMPTY_SELECTOR)
-                // An ordinal belongs to the full predicate and its enclosing scopes.
                 if (reduced) fields.remove("index")
                 if (reduced && PhoneSkillSelectorProjection.conflicts(projection, depth, fields)) reject(Reason.MISSING_RESOLUTION)
                 return fields to reduced
@@ -594,9 +562,6 @@ internal object PhoneSkillScriptCompiler {
             if (actionTarget && reduced && !hasLocatorAttribute(fields)) reject(Reason.EMPTY_SELECTOR)
             return fields
         }
-        // Replay conditions must retain their full observed predicate.
-        // E is shared by the primary and its optional Changed fallback. Reuse only a successful
-        // projection under this exact input set; no scan result survives sanitize or an append.
         val conditionProjections = mutableMapOf<Map<String, Any?>, Map<String, Any?>>()
         fun condition(raw: Any?): Map<String, Any?> {
             val source = objectMap(raw)
@@ -720,7 +685,6 @@ internal object PhoneSkillScriptCompiler {
     }
     private fun fingerprint(value: String) = ValueFingerprint(value.length, hash(MessageDigest.getInstance("SHA-256"), value, 0, value.length))
     internal fun fold(value: String) = PhoneSkillClippedSources.fold(value)
-    // Comparison only: exact input identities and retained literals keep their original strings.
     private fun comparisonForms(value: String) = listOf(value, Normalizer.normalize(value, Normalizer.Form.NFKC)).distinct()
     private fun hash(digest: MessageDigest, value: String, start: Int, length: Int): String {
         digest.reset()
@@ -753,7 +717,6 @@ internal object PhoneSkillScriptCompiler {
         private val inputValues = inputs.flatMap { it.privateValues }
         private val inputHashes = inputValues.map { it.digest }.toSet()
         private val values = mutableMapOf<Triple<Int, Boolean, String?>, MutableSet<String>>()
-        // Label-only provenance cannot justify weakening a selector or a condition.
         private val labelValues = mutableMapOf<Triple<Int, Boolean, String?>, MutableSet<String>>()
         init {
             if (includeInputs) inputValues.forEach { addValue(it) }
@@ -770,7 +733,6 @@ internal object PhoneSkillScriptCompiler {
                 addValue(ValueFingerprint(it.length, it.digest, true, it.suffix), labelOnly)
             }
         }
-        /** Knowledge projection may reuse these digests and the remaining budget, never unused raw sources. */
         fun finishSources(): List<PhoneSkillClippedSources.Fact> {
             pending.clear()
             return generated.toList()
@@ -808,7 +770,6 @@ internal object PhoneSkillScriptCompiler {
                     val source = if (!ignoreCase) candidate else folded ?: fold(candidate).also { folded = it }
                     if (length > source.length) continue
                     for (start in 0..source.length - length) {
-                        // A clipped form can only match a window ending in its actual marker.
                         if (suffix != null && !source.regionMatches(start + length - suffix.length, suffix, 0, suffix.length))
                             continue
                         if (digest(source, start, length) in hashes) return true
@@ -940,7 +901,6 @@ internal object PhoneSkillScriptCompiler {
             return when (matching.size) {
                 0 -> null
                 1 -> matching.single()
-                // The current input slot does not establish the source of another literal.
                 else -> reject(Reason.AMBIGUOUS_PARAMETER)
             }
         }
@@ -953,7 +913,6 @@ internal object PhoneSkillScriptCompiler {
                 for ((field, text) in listOf("text" to literal.text, "desc" to literal.desc, "view_id" to literal.viewId)) {
                     if (text == null) continue
                     val parameter = exact(text)
-                    // Literal retention is a policy; equal text alone does not establish semantic provenance.
                     if (parameter != null) fields[field] = reference(parameter)
                     else if (!containsPrivate(text)) fields[field] = text
                     else reduced = true
@@ -966,7 +925,6 @@ internal object PhoneSkillScriptCompiler {
                     fields["in"] = parent
                     reduced = reduced || parentReduced
                 }
-                // An ordinal belongs to the full predicate and its enclosing scopes.
                 if (!reduced) literal.index?.let { fields["index"] = it }
                 if (reduced && PhoneSkillSelectorProjection.conflicts(projection, depth, fields)) reject(Reason.MISSING_RESOLUTION)
                 return fields to reduced
@@ -1042,7 +1000,6 @@ internal object PhoneSkillScriptCompiler {
                 .map { mapOf("name" to it.name, "label" to it.label) }, "apps" to apps.map { it.toMap() }))
     }
 
-    /** An in-region witness for the requested condition adds no list text to the saved plan. */
     fun repairPostconditions(step: PlanStepResult): List<PlanCondition> =
         step.observedPostconditions.filterIndexed { index, fact ->
             index !in step.repairRegionFacts || alreadyRequired(step.satisfiedExpect, fact)
@@ -1063,11 +1020,9 @@ internal object PhoneSkillScriptCompiler {
     private fun observedCondition(facts: Observation, alternatives: List<PlanCondition>,
                                   retainBase: ((Map<String, Any?>, Int) -> Unit)? = null,
                                   project: (PlanCondition) -> Map<String, Any?>): Map<String, Any?> {
-        // A requested condition is never weakened, even if a derived alternative is private.
         val required = facts.observedExpect?.let(project)
         var unsafe: CannotCompile? = null
         for ((index, candidate) in alternatives.withIndex()) {
-            // A verified stable required locator does not acquire incidental result labels.
             if (required != null && alreadyRequired(facts.observedExpect, candidate)) return required
             val projected = try { project(candidate) } catch (failure: CannotCompile) {
                 if (failure.reason !in PRIVATE_PROJECTION_FAILURES)
@@ -1078,7 +1033,6 @@ internal object PhoneSkillScriptCompiler {
             if (required == null) return projected
             return conjoinObserved(required, projected).also { if (it != required) retainBase?.invoke(required, index) }
         }
-        // An unusable observed fact is not evidence that an app-only wait is sufficient.
         unsafe?.let { throw it }
         return required ?: facts.foregroundPackage?.let { project(PlanCondition.App(it)) }
             ?: reject(Reason.MISSING_OBSERVATION)
@@ -1093,7 +1047,6 @@ internal object PhoneSkillScriptCompiler {
             is List<*> -> value.all { fits(it, depth + 1) }
             else -> true
         }
-        // Root document=0, steps list=1, step=2, expect=3. Optional facts cannot invalidate E.
         return if (fits(combined, 3)) combined else required
     }
 

@@ -5,7 +5,6 @@ import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core + task ledger + candidate state; synthetic bytes are not a platform screenshot test. */
 class PhoneCoordinateImageCommitTest {
     private class Fixture(val physicalScreen: PhoneScreen = PhoneScreen.BACKGROUND) : AutoCloseable {
         val tasks = PhoneTasks()
@@ -44,7 +43,6 @@ class PhoneCoordinateImageCommitTest {
             override fun gate() = object : UserGate {
                 override fun confirm(request: ConfirmRequest): Decision {
                     confirmations++
-                    // In ASK mode an unknown coordinate has no visual scope to inherit.
                     assertNull(request.visualScope)
                     assertTrue(request.allowRound)
                     return Decision.ALLOW_ONCE
@@ -72,7 +70,7 @@ class PhoneCoordinateImageCommitTest {
             assertEquals(1, f.acceptCalls)
             assertFalse(f.tap().isError)
             assertEquals(0, f.confirmations)
-            assertTrue(f.tap().isError) // Same image cannot authorize a second action.
+            assertTrue(f.tap().isError)
             assertEquals(0, f.confirmations)
         }
     }
@@ -89,7 +87,6 @@ class PhoneCoordinateImageCommitTest {
             val output = f.read()
             val case = "$screen/$kind"
             assertNull(case, output.image)
-            // Unchanged text-only output reaches the driver; a missing receipt still cannot commit.
             assertEquals(case, if (kind == "missing") 1 else 0, f.acceptCalls)
             assertNull(case, f.image.take(f.next.id))
         }
@@ -97,7 +94,6 @@ class PhoneCoordinateImageCommitTest {
 
     @Test fun retainedTextOnlyCandidateCommitsThroughTheRealOwnerLedger() {
         for (screen in PhoneScreen.entries) Fixture(screen).use { f ->
-            // Models a driver's eligible OCR-only receipt, not SDK recognition or its privacy gates.
             f.textOnlyCandidate = true
             f.next = f.next.copy(image = null, imageMime = null)
             val output = f.read()

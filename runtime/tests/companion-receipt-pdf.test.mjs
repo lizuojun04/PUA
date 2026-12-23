@@ -52,7 +52,6 @@ test('PDF scan and mixed pages never invent the date contained only in image pix
   assert.deepEqual(texts(result), [[], ['AMOUNT CNY 80.00']]);
   assert.equal(JSON.stringify(result).includes(imageDate), false);
   assert.equal(result.textLayerOnly, true);
-  // This means all text-layer reads ended; it says nothing about image contents.
   assert.equal(result.fullTextExtraction, true);
 });
 
@@ -96,8 +95,6 @@ test('PDF already aborted input does not enter extraction', async () => {
 });
 
 test('PDF active worker is terminated by the original abort and releases the child process', async () => {
-  // Abort after the real API has constructed its worker, without waiting on a
-  // guessed parser delay. The child can exit only when the worker is gone.
   const source = `
     import assert from 'node:assert/strict';
     import { readReceiptPdf } from ${JSON.stringify(new URL('../bridge/pua-bridge/lib/companion/receipt-pdf.js', import.meta.url).href)};
@@ -188,8 +185,6 @@ test('PDF extraction resolves the exact installed dependency and keeps its licen
 });
 
 test('PDF staged bridge extracts real text with the exact installed subset and no native canvas', async t => {
-  // The runtime CI job installs the real locked package before this suite.
-  // Missing dependencies must fail here, not turn into a tooling-fixture pass.
   const directory = await mkdtemp(join(tmpdir(), 'companion-pdf-stage-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const bridge = fileURLToPath(new URL('../bridge/pua-bridge/', import.meta.url));

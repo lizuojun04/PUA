@@ -1,5 +1,3 @@
-// Actual TaskStore/Domain/JSON, Agent factory, JSONL, Approval and Gateway.
-// Remote principals and the non-runner foreground opportunity are explicit peers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
@@ -160,7 +158,6 @@ integration('actual never policy rejects without any Remote card', async t => {
 
 integration('failed real SessionStore durability acknowledgement prevents a task approval', async t => {
   const f = await fixture(t), opened = await f.execution.openExecution(f.store.read('task-1'));
-  // The selected failure is the persistence boundary, not a replacement Session.
   t.mock.method(f.ctx.sessions, 'flush', async () => false);
   await assert.rejects(opened.approve('writePage', request), /durab|persist|checkpoint/i);
   assert.equal(f.client.frames.length, 0);

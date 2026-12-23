@@ -1,14 +1,3 @@
-// A conversation as a share code (对话文件, docs/design/sharing.md). Not DSH's
-// event log: a small, versioned, normalised schema that the app's replay page
-// and the web viewer (site/share/viewer.js) both render, with times for
-// replaying it.
-//
-// The body is a share code like any other (`v: 2`, `kind: conversation`).
-// Pictures travel next to the code in the `.dshgo` envelope (`assets`), each
-// named by its own hash. The same file goes out three ways: as a `.dshgo`
-// file, inside a self-contained `.html`, or encrypted on the share host
-// behind a link (`app/lib/share_hosted/`).
-
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -18,25 +7,18 @@ import '../l10n/l10n.dart';
 import 'share_codec.dart';
 import 'share_models.dart';
 
-/// Body version a conversation is written with. Older apps read `v: 1`
-/// only, so they say 「需要更新」 instead of failing on an unknown kind.
 const conversationBodyVersion = 2;
 
-/// Version of the conversation schema below. A reader refuses newer ones.
 const conversationSchema = 1;
 
-/// Largest `.dshgo` / `.html` file a conversation export makes (the file
-/// opener on Android hands over files up to 4 MB, LinksPlugin.kt).
 const maxConversationFileBytes = 4 * 1024 * 1024;
 
-/// Display limits on read: texts are cut, not refused.
 const _maxTitle = 120;
 const _maxText = 400 * 1000;
 const _maxToolText = 64 * 1000;
 const _maxEntries = 20000;
 const _maxImagesPerMessage = 20;
 
-/// A tool call's outcome.
 enum ToolOutcome {
   ok,
   failed,
@@ -51,8 +33,6 @@ enum ToolOutcome {
   };
 }
 
-/// One timed thing in the conversation. [t] is milliseconds after
-/// [ConversationShare.start].
 @immutable
 sealed class ConversationEntry {
   const ConversationEntry(this.t);
@@ -63,8 +43,6 @@ sealed class ConversationEntry {
 
   Map<String, Object?> toJson();
 
-  /// Null for an entry type this app doesn't know (a newer minor addition):
-  /// it is skipped.
   static ConversationEntry? fromJson(Object? json) {
     if (json is! Map) throw const ShareFormatException('entry is not an object');
     final t = _int(json['t']) ?? 0;
@@ -148,19 +126,14 @@ sealed class ConversationEntry {
   }
 }
 
-/// A turn starts here (before its prompt, as DSH logs it); [d] is how long it
-/// ran. The entries after it, up to the next turn, are its own.
 final class TurnEntry extends ConversationEntry {
   const TurnEntry({required int t, this.d, this.end, this.steps, this.tokens}) : super(t);
 
   final int? d;
 
-  /// How it ended: `completed`, `aborted`, `error`, `max-tokens`, … (DSH's
-  /// `turn/end` reason); null when it was still running.
   final String? end;
   final int? steps;
 
-  /// Total tokens of the turn's model requests.
   final int? tokens;
 
   @override
@@ -170,7 +143,6 @@ final class TurnEntry extends ConversationEntry {
   Map<String, Object?> toJson() => {'type': type, 't': t, 'd': ?d, 'end': ?end, 'steps': ?steps, 'tokens': ?tokens};
 }
 
-/// An image a message carried, by asset id.
 @immutable
 class ImageRef {
   const ImageRef({required this.id, this.width, this.height, this.name});
@@ -192,7 +164,6 @@ class ImageRef {
   Map<String, Object?> toJson() => {'id': id, 'w': ?width, 'h': ?height, 'name': ?name};
 }
 
-/// A file a message carried: its name and size only.
 @immutable
 class FileRef {
   const FileRef({required this.name, this.size});
@@ -211,8 +182,6 @@ final class UserEntry extends ConversationEntry {
   final List<ImageRef> images;
   final List<FileRef> files;
 
-  /// Who wrote it when not the person: `goal` (a goal's continuation),
-  /// `schedule`, …; null for the person.
   final String? source;
 
   @override
@@ -229,8 +198,6 @@ final class UserEntry extends ConversationEntry {
   };
 }
 
-/// One assistant message: [t] is its first streamed token, [d] how long it
-/// streamed (thinking included).
 final class ReplyEntry extends ConversationEntry {
   const ReplyEntry({
     required int t,
@@ -244,14 +211,10 @@ final class ReplyEntry extends ConversationEntry {
 
   final int? d;
 
-  /// Markdown, as the app renders it (visual `dsh-ui` blocks included).
   final String text;
 
-  /// The reasoning; null when it had none or the export left it out.
   final String? thinking;
 
-  /// [text] with visual blocks as their one-line summaries, for viewers that
-  /// don't draw them; null when the text has none.
   final String? plain;
   final String? model;
   final bool interrupted;
@@ -289,23 +252,17 @@ final class ToolEntry extends ConversationEntry {
   final int? d;
   final String name;
 
-  /// The call's arguments, long strings cut.
   final Map<String, Object?> args;
 
-  /// One line, as the app's tool row shows it (command, path, query…).
   final String summary;
 
-  /// The row's verb (「运行」「读取」…).
   final String? verb;
   final ToolOutcome status;
 
-  /// Output text, cut in the middle when long; null when left out.
   final String? result;
 
-  /// Characters cut out of [result].
   final int omitted;
 
-  /// Why it failed or was refused, when the tool said.
   final String? error;
 
   @override
@@ -327,7 +284,6 @@ final class ToolEntry extends ConversationEntry {
   };
 }
 
-/// A turn-level notice: `error`, `aborted`, `max-tokens`, `retry`, …
 final class NoticeEntry extends ConversationEntry {
   const NoticeEntry({required int t, required this.kind, required this.text}) : super(t);
 
@@ -341,11 +297,9 @@ final class NoticeEntry extends ConversationEntry {
   Map<String, Object?> toJson() => {'type': type, 't': t, 'kind': kind, 'text': text};
 }
 
-/// The todo list replaced (a new turn clears it, as DSH's projection does).
 final class TodosEntry extends ConversationEntry {
   const TodosEntry({required int t, required this.items}) : super(t);
 
-  /// `status`: `pending`, `in_progress`, `completed`.
   final List<({String text, String status})> items;
 
   @override
@@ -361,13 +315,11 @@ final class TodosEntry extends ConversationEntry {
   };
 }
 
-/// The goal set or changed; [text] null clears it.
 final class GoalEntry extends ConversationEntry {
   const GoalEntry({required int t, this.text, this.phase}) : super(t);
 
   final String? text;
 
-  /// `active`, `paused`, `blocked`, `complete`.
   final String? phase;
 
   @override
@@ -377,7 +329,6 @@ final class GoalEntry extends ConversationEntry {
   Map<String, Object?> toJson() => {'type': type, 't': t, 'text': ?text, 'phase': ?phase};
 }
 
-/// A slash command and its result.
 final class CommandEntry extends ConversationEntry {
   const CommandEntry({required int t, required this.line, this.ok = true, this.text}) : super(t);
 
@@ -392,10 +343,8 @@ final class CommandEntry extends ConversationEntry {
   Map<String, Object?> toJson() => {'type': type, 't': t, 'line': line, if (!ok) 'ok': false, 'text': ?text};
 }
 
-/// Which rounds of a longer conversation this is (1-based, inclusive).
 typedef ConversationRange = ({int from, int to, int of});
 
-/// A conversation to read and replay.
 @immutable
 class ConversationShare {
   const ConversationShare({
@@ -410,8 +359,6 @@ class ConversationShare {
     this.toolOutput = true,
   });
 
-  /// Validates a decoded body; throws [ShareFormatException].
-  /// [fallbackTitle] lets a background reader use its caller's language.
   factory ConversationShare.fromJson(Map<Object?, Object?> json, {String? fallbackTitle}) {
     final v = json['v'];
     if (v is! int || v < 1) throw const ShareFormatException('no format version');
@@ -443,27 +390,21 @@ class ConversationShare {
 
   final String title;
 
-  /// Time of `t: 0`.
   final DateTime start;
   final List<ConversationEntry> entries;
 
-  /// The model of its last reply.
   final String? model;
 
-  /// `pua 1.0.0`.
   final String? app;
 
-  /// When it was exported.
   final DateTime? created;
   final ConversationRange? range;
 
-  /// What the export kept.
   final bool thinking;
   final bool toolOutput;
 
   ShareKind get kind => ShareKind.conversation;
 
-  /// When it ended (the last entry's end), from [start].
   Duration get span {
     var end = 0;
     for (final e in entries) {
@@ -495,18 +436,15 @@ class ConversationShare {
   };
 }
 
-/// A picture carried in a conversation file.
 @immutable
 class ConversationAsset {
   const ConversationAsset({required this.id, required this.mediaType, required this.bytes, this.width, this.height});
 
-  /// Builds one named by its hash.
   factory ConversationAsset.of(Uint8List bytes, {required String mediaType, int? width, int? height}) =>
       ConversationAsset(id: assetIdOf(bytes), mediaType: mediaType, bytes: bytes, width: width, height: height);
 
   final String id;
 
-  /// `image/jpeg`, `image/png`, `image/webp`, `image/gif`.
   final String mediaType;
   final Uint8List bytes;
   final int? width;
@@ -517,11 +455,8 @@ class ConversationAsset {
   Map<String, Object?> toJson() => {'type': mediaType, 'w': ?width, 'h': ?height, 'data': base64.encode(bytes)};
 }
 
-/// 12 base64url characters: the first 9 bytes of SHA-256 over [bytes].
 String assetIdOf(List<int> bytes) => base64Url.encode(sha256.convert(bytes).bytes.sublist(0, 9));
 
-/// A conversation read from a link or a file, with the pictures that came
-/// with it (checked against their names).
 @immutable
 class DecodedConversation {
   const DecodedConversation(this.share, this.assets, {required this.code});
@@ -529,19 +464,15 @@ class DecodedConversation {
   final ConversationShare share;
   final Map<String, ConversationAsset> assets;
 
-  /// The share code it came in.
   final String code;
 }
 
-/// Reads a conversation's share code, with the pictures of its file.
 DecodedConversation decodeConversationCode(String code, {Map<Object?, Object?>? assets, String? fallbackTitle}) {
   final json = decodeShareJson(code, large: true);
   final share = ConversationShare.fromJson(json, fallbackTitle: fallbackTitle);
   return DecodedConversation(share, readConversationAssets(assets, share), code: code);
 }
 
-/// The pictures in a file's `assets` that the conversation uses and whose
-/// bytes match their names; the others are dropped.
 Map<String, ConversationAsset> readConversationAssets(Map<Object?, Object?>? raw, ConversationShare share) {
   if (raw == null || raw.isEmpty) return const {};
   final wanted = {for (final image in share.images) image.id};
@@ -569,7 +500,6 @@ Map<String, ConversationAsset> readConversationAssets(Map<Object?, Object?>? raw
   return out;
 }
 
-/// A `.dshgo` file for [share]: the readable header, the code, the pictures.
 String encodeConversationFile(ConversationShare share, Iterable<ConversationAsset> assets, {String? code}) {
   final used = {for (final image in share.images) image.id};
   final kept = {
@@ -579,7 +509,6 @@ String encodeConversationFile(ConversationShare share, Iterable<ConversationAsse
   return '${jsonEncode({'dshgo': conversationBodyVersion, 'kind': 'conversation', 'name': share.title, 'code': code ?? encodeShareJson(share.toJson()), if (kept.isNotEmpty) 'assets': kept})}\n';
 }
 
-/// Reads a conversation file's text.
 DecodedConversation decodeConversationFile(String text, {String? fallbackTitle}) {
   final envelope = readShareEnvelope(text);
   return decodeConversationCode(envelope.code, assets: envelope.assets, fallbackTitle: fallbackTitle);
@@ -587,14 +516,11 @@ DecodedConversation decodeConversationFile(String text, {String? fallbackTitle})
 
 int? _int(Object? v) => v is int && v >= 0 ? v : (v is double && v.isFinite && v >= 0 ? v.round() : null);
 
-/// Text as written, at most [max] characters; null for anything not a string
-/// or empty.
 String? _str(Object? v, int max) {
   if (v is! String || v.isEmpty) return null;
   return v.length <= max ? v : '${prefixKeepingPairs(v, max)}…';
 }
 
-/// One line of display text.
 String? _line(Object? v, int max) {
   if (v is! String) return null;
   final t = v.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -602,8 +528,6 @@ String? _line(Object? v, int max) {
   return t.length <= max ? t : '${prefixKeepingPairs(t, max - 1)}…';
 }
 
-/// The first [end] code units of [text], one fewer if that would split a
-/// surrogate pair. For truncation only: [end] must be inside [text].
 String prefixKeepingPairs(String text, int end) {
   final lead = text.codeUnitAt(end - 1);
   final trail = text.codeUnitAt(end);

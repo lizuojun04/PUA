@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// Only owned data crosses the seal. These methods cannot read an engine,
-/// execute a host callback, or turn a sample ledger into a real bind proof.
 final class _AuthoringPromptContextCapture {
   _AuthoringPromptContextCapture({
     required this.turn,
@@ -76,8 +74,6 @@ final class _AuthoringPromptContextCapture {
   final List<Map<String, Object?>> preparedGroupRegexTrace;
   final _AuthoringSimulationSeed? simulationSeed;
 
-  // A native group round appends its user before constructing the actor's
-  // empty-input turn. This local branch follows that same preparation order.
   void prepareGroupUser(String input, String captureId, List<Map<String, Object?>> regexTrace) {
     if (_groupUserPrepared) {
       return;
@@ -135,12 +131,7 @@ final class _AuthoringPromptContextCapture {
     if (preparation != null && preparation.prepared.accepted) {
       _secretFacts.proofs.adopt(turn, preparation, _history);
       final persistent = _secretFacts.proofs.frame!.candidate.persistent;
-      // An A-only proof error may have closed eligibility while the source
-      // itself was read successfully. B re-evaluates that knowledge gate.
       source = _capturedDirectorSource;
-      // B changes the current authorization, even when the director's source
-      // is an unchanged earlier ancestor. If that source is B's anchor,
-      // recompute its fingerprint input from the updated local history too.
       final director = turn.directorCaptured;
       if (director != null &&
           director.result['sourceKind'] == 'node' &&
@@ -321,8 +312,6 @@ final class _AuthoringPromptContextCapture {
   );
 }
 
-/// B or a prepared group user can change current director eligibility. Capture that
-/// possible dependency without moving a failed read ahead of its real gate.
 final class _AuthoringCapturedLegacy {
   const _AuthoringCapturedLegacy(this.rows, {this.error, this.stack});
   final List<({String id, Map<String, Object?> entry, bool valid})> rows;
@@ -338,9 +327,6 @@ final class _AuthoringCapturedLegacy {
 
 typedef _AuthoringAuditRead = ({StoredAgentRun? row, Object? error, StackTrace? stack});
 
-/// Audits may become relevant only after local state initialization. A failed
-/// read is retained as that dependency's error, not treated as an absent proof
-/// or thrown before the original definition/path/value gate reaches it.
 final class _AuthoringCapturedAudits extends MapBase<String, StoredAgentRun> {
   _AuthoringCapturedAudits(this.reads);
   final Map<String, _AuthoringAuditRead> reads;
@@ -422,8 +408,6 @@ extension _AuthoringPromptContexts on TavernEngine {
     final ({String? leaf, Map<String, Object?> values})? liveLocal;
     final String? liveLocalFingerprint;
 
-    // All selected chat facts and identities are captured before the first
-    // await. Later conditional reads must pass this same admission guard.
     if (context is TavernAuthoringChatContext) {
       kind = switch (context.generationType) {
         'normal' => _TurnKind.send,
@@ -528,8 +512,6 @@ extension _AuthoringPromptContexts on TavernEngine {
         personaId: sample.personaId,
         presetId: sample.presetId,
       );
-      // Preset commits already invalidate every display token. One fixed
-      // cache-only key also covers sample selection without creating a chat.
       versionKey = '\u0000authoring:presets';
       chatVersion = _store.displayVersion(versionKey);
       liveLocal = null;
@@ -566,7 +548,6 @@ extension _AuthoringPromptContexts on TavernEngine {
     final presetRows = <String, Map<String, Object?>?>{};
     bool selectPreset(String id) {
       final candidate = candidates['preset:$id'];
-      // Retain the native stored-row validation when no draft replaces it.
       final current = candidate == null ? _store.preset(id) : null;
       presetRows[id] = _store.readAuthoringPresetData(id);
       if (candidate == null && current == null) {
@@ -586,9 +567,6 @@ extension _AuthoringPromptContexts on TavernEngine {
       return true;
     }
 
-    // Match native bound/inline/default precedence, resolving each referenced
-    // ID against the saved candidate before considering a lower fallback.
-    // The current row or its absence remains separate seal evidence.
     final boundPresetId = chat.presetId;
     if ((boundPresetId == null || !selectPreset(boundPresetId)) &&
         !chat.settings.containsKey('preset') &&
@@ -742,8 +720,6 @@ extension _AuthoringPromptContexts on TavernEngine {
         return;
       }
       try {
-        // The raw row, including absence, is independent seal evidence.
-        // A parse/read failure stays deferred at this definition's own slot.
         final rows = _store.readGameplayConfigurationRows([id]);
         for (final entry in rows.entries) {
           gameplayConfigRows.putIfAbsent(entry.key, () => entry.value);
@@ -772,8 +748,6 @@ extension _AuthoringPromptContexts on TavernEngine {
         if (proposalId is! String || proposalId != binding['proposalRunId']) {
           continue;
         }
-        // Child reads keep separate missing/error facts. They cannot erase a
-        // successfully captured committed bind receipt.
         captureAudit(proposalId);
         final configId = _secretBindingConfigId(binding, auditReads[proposalId]?.row);
         if (configId != null) {
@@ -1012,10 +986,6 @@ extension _AuthoringPromptContexts on TavernEngine {
         metadataNode == null ? const {} : localWorkspace.stateAt(metadataNode),
       );
       await hostOwner.filter(request.requestId, captureId, postHookMetadata, postHookSource);
-      // Native preparation rereads its operation target and parent after the
-      // scripts. Message writes change only their physical local carrier.
-      // A sample has no active live contexts. Merely supplying a reader host
-      // must retain its independent state and variables inputs unchanged.
       if (real) {
         chat = localWorkspace.chat;
         if (target != null) {
@@ -1114,8 +1084,6 @@ extension _AuthoringPromptContexts on TavernEngine {
       previousConfig: turn.gameplayPreviousConfig,
     ).isEmpty;
 
-    // The binding wrapper reads current settings before its disabled gate;
-    // final injections read them only when this turn enabled secrets.
     if (secret != null || kind != _TurnKind.impersonate && _secretsEnabled(settings)) {
       readCurrentSettings();
     }
@@ -1181,8 +1149,6 @@ extension _AuthoringPromptContexts on TavernEngine {
           }
         }
       } catch (_) {
-        // This is precisely the native director eligibility catch, not a
-        // fallback for main state, secret binding, or resource I/O errors.
         directorSource = null;
       }
     }
@@ -1196,8 +1162,6 @@ extension _AuthoringPromptContexts on TavernEngine {
     final groupUser = group != null && kind == _TurnKind.send && request.text.isNotEmpty;
     StoredAgentRun? persistedProposal;
     Map<String, Object?>? bindingSource, bindingState, bindingExtra;
-    // The frozen proposal predates the new group user. Native child binding
-    // rejects that old anchor before reading its persisted proposal/extra.
     if (!groupUser &&
         secret != null &&
         _secretBindingDisabled(turn, hostData, current) == null &&
@@ -1229,14 +1193,9 @@ extension _AuthoringPromptContexts on TavernEngine {
     if (kind != _TurnKind.impersonate && _secretsEnabled(settings)) {
       captureLedger(initialState);
     }
-    // All finite ledger dependencies are now captured. Include the same old
-    // definition rows in the isolated seed without rereading global settings.
     final simulationGameplay = simulationBootstrap
         ? _store.readGameplaySimulationData(gameplayAdmission.snapshot, configIds: gameplayConfigRows.keys)
         : null;
-    // The added user preserves every old ancestor but ends an empty source.
-    // Default state initialization can change current knowledge; defer these
-    // possible reads until the recomputed director's actual consumption gate.
     final captureDirectorDependencies = groupUser
         ? directorOnPath != null && directorOnPath.sourceKind == 'node'
         : directorEligible || bindingExtra != null && directorOnPath != null;
@@ -1257,8 +1216,6 @@ extension _AuthoringPromptContexts on TavernEngine {
             for (final member in group.members)
               member.characterId: cards[member.characterId]?.card.data ?? <String, Object?>{},
           };
-    // Resolve the current directory. A draft's book-name edits do not rewrite
-    // that shared namespace; selected books still use their candidate bodies.
     final primaries = await _scripts._captureCharacterPrimaryBooks(settings, characterCards);
     for (final entry in primaries.entries) {
       if (entry.value.issue(entry.key) case final issue?) missing.add(_characterBookMissing(issue));
@@ -1314,8 +1271,6 @@ extension _AuthoringPromptContexts on TavernEngine {
         legacy = _AuthoringCapturedLegacy(const [], error: error, stack: stack);
       }
     }
-    // Appending a local group user changes no existing source body/epoch or
-    // ancestor membership, so the captured remember qualification is stable.
     final remembered = real
         ? _store.rememberMemories(chat.id, requestedLeafId: admissionParent)
         : <StoredRememberMemory>[];
@@ -1363,8 +1318,6 @@ extension _AuthoringPromptContexts on TavernEngine {
             _authoringContextConflict();
           }
           for (final entry in auditReads.entries) {
-            // An unreadable dependency is not absent evidence. Its original
-            // error remains deferred until an actual pure consumer reaches it.
             if (entry.value.error != null) {
               continue;
             }
@@ -1557,9 +1510,6 @@ Future<List<Map<String, Object?>>> _authoringContextRegex(
         : null;
     var incompatible = false;
     if (saved != null && _stateJsonEqual(raw, saved['raw'])) {
-      // Native execution preserves a saved compatibility decision until the
-      // raw script is edited or explicitly rechecked. An unrelated draft
-      // change must not silently re-enable it by compiling the same raw.
       final diagnostics = record['diagnostics'];
       if (diagnostics is! List<Object?>) {
         _authoringInvalid('An unchanged regex record must retain its diagnostics array.');

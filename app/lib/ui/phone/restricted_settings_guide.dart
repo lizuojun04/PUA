@@ -14,7 +14,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'phone_widgets.dart';
 
-/// ROM families with their own way to "允许受限制的设置".
 enum RomFamily {
   vivo,
   xiaomi,
@@ -32,7 +31,6 @@ enum RomFamily {
     RomFamily.stock => appL10n.phoneRomStock,
   };
 
-  /// From `Build.MANUFACTURER` (or brand); unknown → [stock].
   static RomFamily of(String? manufacturer) {
     final m = (manufacturer ?? '').toLowerCase();
     if (m.contains('vivo') || m.contains('iqoo')) return vivo;
@@ -48,26 +46,21 @@ enum RomFamily {
   }
 }
 
-/// Which switch the restricted setting greys out: phone control's accessibility
-/// service, or the floating pet's 「显示在其他应用上层」.
 enum RestrictedTarget {
   accessibility,
   overlay;
 
-  /// Where the switch lives in system settings.
   String get place => switch (this) {
     RestrictedTarget.accessibility => appL10n.phoneRestrictedAccessibility,
     RestrictedTarget.overlay => appL10n.phoneRestrictedOverlay,
   };
 
-  /// The page's main button.
   String get action => switch (this) {
     RestrictedTarget.accessibility => appL10n.phoneRestrictedOpenAccessibility,
     RestrictedTarget.overlay => appL10n.phoneRestrictedOpenOverlay,
   };
 }
 
-/// Where the option sits on the App info page, for the drawn diagram.
 enum GuideSpot { overflowMenu, advancedSection }
 
 class RomGuide {
@@ -78,7 +71,6 @@ class RomGuide {
   final String? note;
   final NoteTone noteTone;
 
-  /// [of] with the steps pointing at [target]'s switch.
   static RomGuide forTarget(RomFamily rom, RestrictedTarget target) {
     final overlay = target == RestrictedTarget.overlay;
     final tryOnce = overlay ? appL10n.phoneRestrictedTryOverlay : appL10n.phoneRestrictedTryAccessibility;
@@ -109,17 +101,11 @@ class RomGuide {
   static RomGuide of(RomFamily rom) => forTarget(rom, RestrictedTarget.accessibility);
 }
 
-/// Step-by-step help for Android 13+'s "restricted settings", which greys out the
-/// accessibility switch for sideloaded apps, and the overlay switch too. Text
-/// plus a drawn sketch of the App info page; no screenshots, since ROM screens
-/// change.
 class RestrictedSettingsGuidePage extends ConsumerStatefulWidget {
   const RestrictedSettingsGuidePage({super.key, this.rom, this.target = RestrictedTarget.accessibility});
 
-  /// Preselected family; null → from the device's manufacturer.
   final RomFamily? rom;
 
-  /// Whose switch is greyed out.
   final RestrictedTarget target;
 
   @override
@@ -127,7 +113,6 @@ class RestrictedSettingsGuidePage extends ConsumerStatefulWidget {
 }
 
 class _RestrictedSettingsGuidePageState extends ConsumerState<RestrictedSettingsGuidePage> {
-  /// Picked by the person; until then, from the device.
   RomFamily? _picked;
   late final AppLifecycleListener _lifecycle;
 
@@ -232,12 +217,9 @@ class _RestrictedSettingsGuidePageState extends ConsumerState<RestrictedSettings
   }
 }
 
-/// Two sketched phone screens: App info → the option. Drawn with widgets so it
-/// follows the theme and never goes stale like a screenshot would.
 class GuideDiagram extends StatelessWidget {
   const GuideDiagram({super.key, this.advanced = false});
 
-  /// Xiaomi-style: the option sits under 「高级设置」 instead of the ⋮ menu.
   final bool advanced;
 
   @override
@@ -344,10 +326,8 @@ class _MiniPhone extends StatelessWidget {
   final List<Widget> children;
   final bool menuHighlight;
 
-  /// The page under an open popup menu.
   final bool dimmed;
 
-  /// Popup menu items (null: an unlabeled placeholder); the last one is the target.
   final List<String?>? popup;
 
   @override
@@ -358,7 +338,6 @@ class _MiniPhone extends StatelessWidget {
     final page = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Status bar.
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
           child: Row(
@@ -369,7 +348,6 @@ class _MiniPhone extends StatelessWidget {
             ],
           ),
         ),
-        // App bar.
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 2, 4, 4),
           child: Row(
@@ -476,8 +454,6 @@ class _MiniApp extends StatelessWidget {
 class _MiniRow extends StatelessWidget {
   const _MiniRow(this.label, {this.highlight = false, this.chevron = false, this.toggle = false, this.dense = false});
 
-  /// A row whose label doesn't matter: drawn as a bar, so the sketch never
-  /// claims a menu item a given ROM may not have.
   const _MiniRow.placeholder({this.dense = false}) : label = null, highlight = false, chevron = false, toggle = false;
 
   final String? label;
@@ -551,7 +527,6 @@ class _MiniRow extends StatelessWidget {
   }
 }
 
-/// The highlight: accent ring + tint around the thing to tap.
 class _Ring extends StatelessWidget {
   const _Ring({required this.on, required this.child, this.circle = false});
 

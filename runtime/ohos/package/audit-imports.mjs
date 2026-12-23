@@ -1,4 +1,3 @@
-// Build-time only. Parse every packaged JavaScript file without evaluating it.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire, isBuiltin } from 'node:module';

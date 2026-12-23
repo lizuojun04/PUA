@@ -32,25 +32,6 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
 import kotlin.concurrent.thread
 
-/**
- * Files the agent made for the user (chat deliverables / artifacts):
- * MethodChannel `dsh/files`.
- *
- * - `resolveGuest {path}` → host path of a local-engine file, or null.
- * - `listOutputs {depth}` → up to 500 most recently modified `[{path, bytes, modified}]` from
- *   `/sdcard/Download/PUA` and previously used download folders
- *   (guest paths; empty without phone storage).
- * - `open {path, mime, name, chooser}` → ACTION_VIEW through this app's FileProvider.
- * - `saveToDownloads {path, name, mime}` → shown location (`Download/PUA/x.pdf`):
- *   MediaStore Downloads on API 29+, the public Downloads directory before
- *   (asks for the storage permission when needed).
- *
- * - `pdfInfo {path}` → page sizes; `pdfPage {path, page, width}` → PNG bytes;
- *   `pdfClose` (in-app PDF preview, [PdfPages]).
- *
- * Errors: `missing` (no such readable file), `no_app` (nothing opens this
- * type), `permission` (storage write refused), `failed`.
- */
 class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler,
     PluginRegistry.RequestPermissionsResultListener {
 
@@ -107,8 +88,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    // ---------------------------------------------------------------------------------------------
-    // Open
 
     private fun open(call: MethodCall, result: MethodChannel.Result) {
         val file = File(call.argument<String>("path") ?: "")
@@ -143,11 +122,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    /**
-     * A content URI for [file]: through the provider's roots when it lies in one,
-     * else a copy in the cache's `artifacts/open` (named [name], so the
-     * receiving app sees the real file name).
-     */
     private fun contentUri(file: File, name: String): Uri {
         val authority = "${context.packageName}.files"
         return try {
@@ -158,8 +132,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    // ---------------------------------------------------------------------------------------------
-    // Save to Downloads
 
     private fun save(call: MethodCall, result: MethodChannel.Result) {
         val file = File(call.argument<String>("path") ?: "")
@@ -169,11 +141,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         saveOrAsk(file, name, mime, result, asked = false)
     }
 
-    /**
-     * Saves on a worker thread. Android 8–9 need the storage permission for the
-     * public Downloads directory, so it is asked for first; on 10+ it is asked
-     * for only if MediaStore turns this (targetSdk 28) app away. Asked once per save.
-     */
     private fun saveOrAsk(file: File, name: String, mime: String, result: MethodChannel.Result, asked: Boolean) {
         val retry = { saveOrAsk(file, name, mime, result, asked = true) }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !canWriteShared()) {
@@ -202,7 +169,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         try {
             host.requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), STORAGE_REQUEST)
         } catch (error: Exception) {
-            // A synchronous callback may already have consumed this request.
             if (pendingDenied === denied) {
                 pendingSave = null
                 pendingDenied = null
@@ -263,7 +229,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             resolver.delete(uri, null, null)
             throw e
         }
-        // MediaStore renames on collision ("report (1).pdf"): report the name it kept.
         val shown = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: name
@@ -277,8 +242,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Environment.isExternalStorageLegacy()
     }
 
-    // ---------------------------------------------------------------------------------------------
-    // The phone's output folder
 
     private fun listOutputs(depth: Int): List<Map<String, Any>> {
         if (!PhoneStorage.isGranted(context)) return emptyList()
@@ -299,12 +262,10 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 }
             }
         }
-        // The old folder too: earlier chats' files, and a user's own AGENTS.md that still names it.
         for (folder in listOf(SUBDIR, "PUA", "DSH")) walk(File(hostRoot, "${Environment.DIRECTORY_DOWNLOADS}/$folder"), 1)
         return out.sortedByDescending { it["modified"] as Long }.take(MAX_OUTPUTS)
     }
 
-    // ---------------------------------------------------------------------------------------------
 
     private fun <T> background(result: MethodChannel.Result, work: () -> T) {
         thread(name = "dsh-files", isDaemon = true) {
@@ -338,26 +299,21 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     companion object {
         const val CHANNEL = "dsh/files"
-        /** `Download/PUA`: saved files, and the local engine's output folder (GuestSetup). No
-         *  space: the agent types this path into shell commands. */
         private const val SUBDIR = "PUA"
         private const val STORAGE_REQUEST = 0x5d6
         private const val MAX_OUTPUTS = 500
 
-        /** [given] unless it is missing or generic, else the platform's guess from [name]'s extension. */
         fun mimeOf(given: String?, name: String): String {
             if (!given.isNullOrBlank() && given != "application/octet-stream") return given
             val ext = name.substringAfterLast('.', "").lowercase()
             return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
         }
 
-        /** A file name without path separators or control characters. */
         fun safeName(name: String): String {
             val cleaned = name.substringAfterLast('/').replace(Regex("[\\u0000-\\u001f\\\\:*?\"<>|]"), "_").trim()
             return cleaned.ifEmpty { "file" }
         }
 
-        /** Stable per-source copies: another source cannot replace an already shared URI. */
         internal fun copyForOpen(
             file: File,
             root: File,
@@ -373,7 +329,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             val temporary = File.createTempFile(".open-", ".part", directory)
             try {
                 copy(source, temporary)
-                // An older URI stays readable until its complete replacement is ready.
                 Files.move(temporary.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
                 return target
             } finally {
@@ -381,7 +336,6 @@ class FilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             }
         }
 
-        /** [name] in [dir], or `name (2).ext`, `name (3).ext`… when taken. */
         fun unique(dir: File, name: String): File {
             var candidate = File(dir, name)
             if (!candidate.exists()) return candidate

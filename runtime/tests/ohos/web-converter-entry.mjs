@@ -1,5 +1,3 @@
-// Actual public Cordis/WebRuntime/ToolRuntime; local HTTP provider only.
-// The optional load hook observes real Turndown code and injects named faults.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createRequire, registerHooks } from 'node:module';
@@ -57,7 +55,6 @@ try {
   const name=new URL(req.url,'http://fixture.invalid').pathname.slice(1),f=fixtures[name];
   const request={name,time:performance.now()};requests.push(request);activeRequests++;maxInFlight=Math.max(maxInFlight,activeRequests);res.once('finish',()=>{request.finished=performance.now();activeRequests--;});
   if(!f){res.writeHead(404);res.end();return;}
-  // Two requests deliberately overlap before returning to the synchronous renderer.
   const send=()=>{res.writeHead(200,{'content-type':f.type+'; charset=utf-8'});res.end(f.body);};
   if(name==='first'||name==='table')setTimeout(send,10);else send();
  });await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;

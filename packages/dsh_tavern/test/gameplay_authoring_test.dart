@@ -75,8 +75,6 @@ void main() {
     });
     h.expectNoGeneration();
 
-    // A real completed turn, rather than fabricated ledger JSON, creates the
-    // pending rule prompt and the binding's once fact.
     h.reply('FIRST_NATIVE_REPLY');
     final first = await h.engine.send(chat, '').toList();
     expect(first.whereType<TavernTurnFailed>(), isEmpty);
@@ -265,8 +263,6 @@ void main() {
     expect(await _files(h.root), files);
     expect(randomCalls, 0);
 
-    // A foreign explanation ID is copied as an observed absence, never filled
-    // with a current live row merely to make the temporary history readable.
     const missingId = 'foreign:configuration:not-present';
     final unresolved = {...saved, 'dshgoPackDefinitionConfigId': missingId};
     expect(

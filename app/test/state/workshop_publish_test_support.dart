@@ -136,8 +136,6 @@ class PublishDraftProbe {
   final firstCleanup = Completer<void>();
 }
 
-/// No archive, filesystem, network, or package parser runs in these tests.
-/// Prepared files are opaque handles and the fake client never reads them.
 class PublishDrafts {
   PublishDrafts(this.events);
   final List<String> events;
@@ -241,8 +239,6 @@ class PublishHarness {
   }
   Future<void> close() async {
     dispose();
-    // Every non-retained fake draft must at least reach cleanup. Callers must
-    // release/settle their operation gates before entering this final drain.
     await Future.wait(drafts.probes.where((probe) => !probe.draft.retained)
       .map((probe) => probe.firstCleanup.future));
   }

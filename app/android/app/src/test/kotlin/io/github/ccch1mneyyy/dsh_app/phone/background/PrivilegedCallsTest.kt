@@ -84,8 +84,6 @@ class PrivilegedCallsTest {
                 }) { "reply" }
             }
             assertTrue(beforeSend.await(5, TimeUnit.SECONDS))
-            // This reader represents the registry side of registry -> capacity. It must
-            // complete while the actual admission callback still owns Calls.lock.
             assertTrue(executor.submit<Boolean> { calls.alive() }.get(1, TimeUnit.SECONDS))
             release.countDown()
             assertEquals("reply", actual.get(5, TimeUnit.SECONDS))

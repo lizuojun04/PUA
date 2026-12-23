@@ -134,7 +134,6 @@ class ReplaySourceTest(unittest.TestCase):
     def test_restoring_sources_does_not_validate_an_unguarded_runtime(self):
         legacy = {key: value for key, value in self.runtime.items() if key != "source_guard"}
         self.source.write_text("val delayMs = 900\n", encoding="utf-8")
-        # Old exports contain only commit IDs, even if compilation consumed this edit.
         metadata_from_dirty_build = copy.deepcopy(legacy)
         self.git("restore", str(self.source))
         self.assertEqual("", self.git("status", "--porcelain"))

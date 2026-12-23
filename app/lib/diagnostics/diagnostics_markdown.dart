@@ -1,7 +1,3 @@
-// The diagnostics snapshot as one compact Markdown file. The app writes it
-// inside the engine's rootfs (`$DSH_HOME/dsh-app/diagnostics.md`) so the
-// agent there can read it by itself when the person reports a problem.
-
 import 'dart:convert';
 
 import '../state/app_info.dart';
@@ -9,18 +5,13 @@ import 'diagnostics_bundle.dart';
 import 'diagnostics_channel.dart';
 import 'redact.dart';
 
-/// Most lines kept from each log tail (the model reads this file, not a zip).
 const diagnosticsEngineLines = 80;
 const diagnosticsFailureLines = 60;
 const diagnosticsErrorLines = 10;
 const diagnosticsSystemImeEvents = 12;
 
-/// Hard cap: a diagnostics file that costs more context than this is no
-/// longer worth reading. The zip export stays available for everything else.
 const diagnosticsMarkdownBytes = 16 * 1024;
 
-/// Renders [s]. Pure: tests build a snapshot and compare, secrets go through
-/// [redactDiagnostics] on the way out. The UTF-8 budget includes the notice.
 String diagnosticsMarkdown(DiagnosticsSnapshot s, {int maxBytes = diagnosticsMarkdownBytes}) {
   final b = StringBuffer()
     ..writeln('# PUA 本机诊断')
@@ -48,8 +39,6 @@ String diagnosticsMarkdown(DiagnosticsSnapshot s, {int maxBytes = diagnosticsMar
 
 String _utf8Prefix(List<int> bytes, int budget) {
   var end = budget;
-  // Both callers pass a budget below the encoded length. Back up to the
-  // start of a scalar when the cut would keep only some of its bytes.
   while (end > 0 && (bytes[end] & 0xc0) == 0x80) {
     end--;
   }
@@ -265,7 +254,6 @@ String _android(Map<String, Object?> device) {
   final version = device['android'];
   final sdk = device['sdkInt'];
   if (version == null && sdk == null) {
-    // HarmonyOS names them itself (OhosDeviceFacts.ets).
     final os = device['osVersion'];
     final api = device['apiVersion'];
     if (os == null && api == null) return '';

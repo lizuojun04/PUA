@@ -1,6 +1,3 @@
-// What both views of the channel center do to one channel: open its form,
-// test it, remove it (asking first).
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +10,6 @@ import '../../bots/bot_sheets.dart' show confirmDelete;
 import '../model_channel_page.dart';
 import 'channel_bits.dart';
 
-/// Opens the form for [channel], or for a new one ticked for [forBackend].
 Future<void> openChannelForm(
   BuildContext context,
   WidgetRef ref,
@@ -29,7 +25,6 @@ Future<void> openChannelForm(
   if (context.mounted) ref.read(agentBackendsRefreshProvider.notifier).refresh();
 }
 
-/// Tests [channel] as saved; its line, good or bad.
 Future<String> probeChannel(BuildContext context, WidgetRef ref, ModelChannel channel) async {
   final l10n = context.l10n;
   try {
@@ -43,7 +38,6 @@ Future<String> probeChannel(BuildContext context, WidgetRef ref, ModelChannel ch
   }
 }
 
-/// Removes [channel] once the person says so; true when it went.
 Future<bool> removeChannelWithConfirm(BuildContext context, WidgetRef ref, ModelChannel channel) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);

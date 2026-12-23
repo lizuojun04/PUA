@@ -344,8 +344,6 @@ num _representableInteger(BigInt value, {required bool lower}) {
   return number;
 }
 
-// Only exact integer endpoints outside native int range use adjacent values.
-// Floating-point exclusive constraints never receive an invented epsilon.
 double _adjacentDouble(double value, {required bool up}) {
   if (value == 0) return up ? double.minPositive : -double.minPositive;
   final bytes = ByteData(8)..setFloat64(0, value, Endian.big);

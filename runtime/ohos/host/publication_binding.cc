@@ -61,8 +61,6 @@ ssize_t GetAttribute(int fd, const char* name, void* value, size_t size) {
 }
 #endif
 
-// POSIX syscalls report positive errno values; libuv's Unix enum is negative.
-// Use the pinned header's complete map without importing bundled uv_* symbols.
 const char* ErrorName(int error_number) {
   switch (-error_number) {
 #define DSH_ERRNO_CASE(code, message) case UV_##code: return #code;
@@ -73,15 +71,12 @@ const char* ErrorName(int error_number) {
 }
 
 napi_value GetSystemBuildIdentity(napi_env env, napi_callback_info) {
-  // These are public OS build properties, never a device serial or user ID.
   const char* names[] = {"osFullName", "displayVersion", "incrementalVersion", "securityPatchTag"};
 #if defined(__APPLE__)
-  // iOS has no patch tag; the kernel's version string changes with every OS build.
   const std::string apple[] = {SystemString("kern.ostype"), SystemString("kern.osproductversion"),
                                SystemString("kern.osversion"), SystemString("kern.version")};
   const char* values[] = {apple[0].c_str(), apple[1].c_str(), apple[2].c_str(), apple[3].c_str()};
 #else
-  // Product builds resolve these four APIs from libdeviceinfo_ndk.z.so.
   const char* values[] = {OH_GetOSFullName(), OH_GetDisplayVersion(),
                           OH_GetIncrementalVersion(), OH_GetSecurityPatchTag()};
 #endif
@@ -89,8 +84,6 @@ napi_value GetSystemBuildIdentity(napi_env env, napi_callback_info) {
   napi_value result;
   if (napi_create_object(env, &result) != napi_ok) return nullptr;
   for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
-    // The public API permits NULL, and GetOSFullName can return an empty string.
-    // A missing identity must not reset a previously armed/disabled crash fuse.
     const size_t length = values[i] == nullptr ? 0 : strnlen(values[i], maximum_bytes + 1);
     if (length == 0 || length > maximum_bytes) {
       napi_throw_error(env, "ERR_OHOS_SYSTEM_BUILD_IDENTITY",
@@ -224,7 +217,6 @@ bool ReadDescriptor(napi_env env, napi_value value, int* descriptor) {
 
 napi_value ThrowAttributeError(napi_env env, int error_number, const char* operation) {
   napi_value message, code, error, number, syscall_name;
-  // Neither the path, the attribute value nor file content enters diagnostics.
   if (napi_create_string_utf8(env, "Ownership marker operation failed", NAPI_AUTO_LENGTH, &message) != napi_ok ||
       napi_create_string_utf8(env, ErrorName(error_number), NAPI_AUTO_LENGTH, &code) != napi_ok ||
       napi_create_error(env, code, message, &error) != napi_ok ||
@@ -238,8 +230,6 @@ napi_value ThrowAttributeError(napi_env env, int error_number, const char* opera
 
 thread_local bool clone_owner_thread = false;
 
-// Narrow Git-clone cleanup: all traversal is anchored to descriptors retained
-// by the main job owner. Never recursively remove a pathname after checking it.
 bool SameDirectory(const struct stat& a, const struct stat& b) {
   return S_ISDIR(a.st_mode) && S_ISDIR(b.st_mode) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
 }
@@ -270,7 +260,6 @@ int EmptyCloneDirectory(int descriptor, unsigned depth) {
       if (!error && unlinkat(descriptor, name, AT_REMOVEDIR) != 0) error = errno;
       close(child);
     } else {
-      // unlinkat without AT_REMOVEDIR never follows a work-tree symlink.
       if (unlinkat(descriptor, name, 0) != 0) error = errno;
     }
     if (error) break;
@@ -296,8 +285,6 @@ napi_value ClearOwnedClone(napi_env env, napi_callback_info info) {
   else error = EmptyCloneDirectory(directory, 0);
   if (!error && fstatat(parent, name.c_str(), &named, AT_SYMLINK_NOFOLLOW) != 0) error = errno;
   if (!error && !SameDirectory(opened, named)) error = ESTALE;
-  // Keep the now-empty staging root. POSIX has no compare-inode-and-rmdir
-  // primitive; even an empty foreign root must not be removed in that gap.
   if (error) { napi_throw_error(env, error == ESTALE ? "ERR_OHOS_GIT_CLONE_REPLACED" : ErrorName(error), "Owned clone cleanup refused or failed; remaining contents preserved"); return nullptr; }
   napi_value result; if (napi_get_undefined(env, &result) != napi_ok) return nullptr; return result;
 }
@@ -360,8 +347,6 @@ napi_value GetOwnershipMarker(napi_env env, napi_callback_info info) {
     napi_throw_error(env, "ERR_OHOS_OWNERSHIP_MARKER_SIZE", "Ownership marker exceeds supported size");
     return nullptr;
   }
-  // A zero-size query is not a read. Use at least one byte so a concurrent
-  // growth cannot turn the second syscall into another successful size query.
   std::vector<char> bytes(expected == 0 ? 1 : static_cast<size_t>(expected));
   const ssize_t actual = GetAttribute(descriptor, kOwnershipAttribute, bytes.data(), bytes.size());
   const int read_error = actual < 0 ? errno : 0;
@@ -388,7 +373,6 @@ napi_value GetHostLifecycleSnapshot(napi_env env, napi_callback_info) {
     napi_throw_error(env,"ERR_OHOS_LIFECYCLE_MAIN_THREAD","Host lifecycle belongs to the main engine");return nullptr;
   }
   if (!HostReader().read && !HostReader().library.empty()) {
-    // Never load another owner. This must resolve the Ark module already hosting this engine.
     void* handle=dlopen(HostReader().library.c_str(),RTLD_NOW|RTLD_NOLOAD|RTLD_LOCAL);
     if(handle) {
       auto read=reinterpret_cast<DshReadHostLifecycleV1>(dlsym(handle,"dsh_host_lifecycle_snapshot_v1"));
@@ -446,7 +430,6 @@ napi_value PhoneCall(napi_env env,napi_callback_info info) {
   size_t count=3;napi_value args[3];void* data=nullptr;
   if(napi_get_cb_info(env,info,&count,args,nullptr,&data)!=napi_ok)return nullptr;
   const auto operation=static_cast<uint32_t>(reinterpret_cast<uintptr_t>(data));
-  // This also performs the main-registration-thread and fixed NOLOAD checks.
   if(!GetHostLifecycleSnapshot(env,nullptr))return nullptr;
   if(!HostReader().phone && HostReader().handle) {
     auto call=reinterpret_cast<DshHostPhoneV1>(dlsym(HostReader().handle,"dsh_host_phone_v1"));
@@ -475,7 +458,6 @@ napi_value PhoneCall(napi_env env,napi_callback_info info) {
     in.data=payload.data();in.data_size=static_cast<uint32_t>(payload.size());
   }
   DshPhoneSnapshotV1 snapshot{};
-  // Allocate boolean/null handles before a native state mutation.
   napi_value yes,no,nil;if(napi_get_boolean(env,true,&yes)!=napi_ok||napi_get_boolean(env,false,&no)!=napi_ok||napi_get_null(env,&nil)!=napi_ok)return nullptr;
   const int answer=HostReader().phone(&in,&snapshot);
   if(answer<0){napi_throw_error(env,"ERR_OHOS_PHONE_NATIVE","Phone native operation unavailable");return nullptr;}
@@ -495,7 +477,6 @@ napi_value PhoneCall(napi_env env,napi_callback_info info) {
 
 napi_value Initialize(napi_env env, napi_value exports) {
 #ifdef DSH_PUBLICATION_TEST_ADDON
-  // Standalone Linux test-addon entry; production is set at pre-Start registration.
   if (syscall(SYS_gettid) == getpid()) clone_owner_thread = true;
 #endif
   const napi_node_version* version;
@@ -535,15 +516,12 @@ napi_value Initialize(napi_env env, napi_value exports) {
   return exports;
 }
 
-// Node 24.22.1's pre-Start registration puts this descriptor in the linked list.
-// NAPI_MODULE_X ignores its flags argument and is not a substitute for this call.
-// Registration uses the default Node-API version (8), matching our test build.
 napi_module publication_module = {
     NAPI_MODULE_VERSION, node::ModuleFlags::kLinked,
     "runtime/ohos/host/publication_binding.cc", Initialize,
     "dsh_ohos_publication", nullptr, {nullptr, nullptr, nullptr, nullptr}};
 
-}  // namespace
+}
 
 void BindPublicationHost(DshReadHostLifecycleV1 read) {
   clone_owner_thread = true;

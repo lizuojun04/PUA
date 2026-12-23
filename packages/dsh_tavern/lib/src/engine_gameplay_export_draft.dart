@@ -109,8 +109,6 @@ extension _GameplayDraftExports on TavernEngine {
           );
           continue;
         }
-        // Preserve a complete unchanged original when one exists; subvalues and
-        // edited candidates keep their full JSON values without invented defaults.
         final saved = savedSources[source.physicalResourceId]!;
         final original = saved['rawText'];
         final text =

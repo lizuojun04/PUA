@@ -1,5 +1,3 @@
-// Real pinned, patched engine; only the HTTP peer, file bytes/upload cache and
-// explicitly identified Host fixture boundaries are synthetic. No model network.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -37,8 +35,6 @@ async function boundAgent(f, id = randomUUID()) {
   return { ...handle, binding };
 }
 function eventsOf(f, session) {
-  // Test-only detached read. Production recall uses Session's maintained taint
-  // and SessionProjectionRegistry, never new synchronous log snapshot reads.
   return session.snapshotEvents(f.engine.session.SessionLogOffset(0));
 }
 function toolReply(name = 'fixture_probe') {
@@ -101,7 +97,7 @@ integration('actual full loop adds one literal section per user turn, fixed rule
   }
   assert.equal(observed.preparations.length, 2);
   assert.notEqual(observed.preparations[0].input.turnId, observed.preparations[1].input.turnId);
-  assert.equal(observed.admissions.length, 4); // logical + physical, for each turn
+  assert.equal(observed.admissions.length, 4);
   assert.equal(new Set(observed.admissions.map(({ permit }) => permit.attemptId)).size, 4);
   assert(observed.admissions.every(({ input }) => input.agent === agent && input.scope === agent));
   const ordinary = await f.createAgent('ordinary-main', { preset: 'ordinary' });
@@ -172,7 +168,7 @@ integration('actual direct DeepSeek stale-file retry crosses the physical gate t
   assert.equal(f.requests.length, 2);
   assert.equal(images.uploads.length, 2);
   assert.equal(images.invalidations.length, 1);
-  assert.equal(observed.admissions.length, 3); // one logical, two actual POSTs
+  assert.equal(observed.admissions.length, 3);
   assert.equal(observed.preparations.length, 1);
   assert.equal(new Set(observed.admissions.map(({ permit }) => permit.attemptId)).size, 3);
   assert(observed.admissions.every(({ input }) => input.stamp === observed.preparations[0].value.stamp));
@@ -298,8 +294,6 @@ integration('actual manual and automatic compaction deny marked summaries while 
   const f = await fixture(t);
   const { agent } = await boundAgent(f, 'compaction-source');
   await f.send(agent, 'A completed conversation to compact.');
-  // Only pricing is controlled. Session surfaces, range/pairing validation,
-  // maintenance, transaction markers, summarizer and model transport are real.
   const meter = {
     measure(session) { const nodes = session.surface.nodes.map((seq) => ({ seq, tokens: 1024, heuristicTokens: 1024 }));
       return { nodes, totalTokens: nodes.length * 1024 }; },
@@ -345,7 +339,7 @@ integration('actual fork provider and copied marker seeds are quarantined; plain
   assert.equal(f.ctx.agents.get('copied-new-identity'), undefined);
   const detached = f.detachedSession('passive-copy', seed);
   assert.equal(detached.dshGoRecallHistory, true);
-  assert(detached.deriveMessages().length > 0); // passive history remains viewable
+  assert(detached.deriveMessages().length > 0);
   const child = await f.ctx.subagents.startActivation({ ...spec, provider: 'spawn', agentPreset: 'ordinary' });
   assert(child.messageId);
   await child.result;
@@ -388,8 +382,6 @@ integration('absent coordinator fallback blocks sidecar before open and history-
   assert.throws(() => f.engine.loop.AgentLoop.prototype.resumeWith.call(loop, ownerCtx,
     { resumeSessionId: agent.id }), { code: 'COMPANION_RECALL_RETIRED' });
   assert.equal(opens, 0);
-  // Different copied ID has no sidecar. The actual read discovers the log marker
-  // before interrupted-turn closers or Session publication and still closes.
   await assert.rejects(f.engine.loop.AgentLoop.prototype.resumeWith.call(loop, ownerCtx,
     { resumeSessionId: 'different-copied-cold-id' }), { code: 'COMPANION_RECALL_RETIRED' });
   assert.equal(opens, 1);
@@ -422,7 +414,6 @@ integration('real JSONL cold resume refuses recalled history, releases its write
   finally { await reader.close(); }
   assert.equal(restored.events.filter((event) => event.type === f.engine.llm.dshGoRecall.historyType).length, 1);
   assert.deepEqual(restored.events, eventsOf(f, recalled), 'refusal must precede persistent interrupted-turn closers');
-  // This is a real POSIX writer lock, not the controlled close counter case.
   const writerAgain = await f.ctx.sessionPersistence.open(recalled.id, 'write');
   await writerAgain.close();
   assert.equal(f.requests.length, 0);
@@ -445,16 +436,12 @@ integration('actual SessionData create and transferred data refuse protected wri
   await (await f.engine.load('dsh-session-persistence-jsonl')).apply(f.ctx,
     { root: join(f.home, 'data-jsonl'), compression: 'none', listConcurrency: 1 });
   const backend = f.ctx.sessionPersistence;
-  // Even before a log exists, a direct writable-data caller must respect the
-  // durable sidecar before reaching JSONL open and its migration machinery.
   await assert.rejects(f.ctx.sessionData.open(agent.id, { mode: 'write' }), { code: 'companion/recall-retired' });
   for (const [id, options] of [[agent.id, {}], ['data-protected-copy', { seed }]]) {
     assert.equal(await backend.stat(id), undefined);
     await assert.rejects(f.ctx.sessionData.create(id, {}, options), { code: 'companion/recall-retired' });
     assert.equal(await backend.stat(id), undefined, 'rejection must precede file creation');
   }
-  // A caller can hand the real factory already acquired writable data. The
-  // unflushed prefix must be refused before the restore marker is persisted.
   const id = 'data-transferred';
   const data = await f.ctx.sessionData.create(id, {});
   data.append(seed);
@@ -466,8 +453,6 @@ integration('actual SessionData create and transferred data refuse protected wri
   const writer = await backend.create(data.header);
   await writer.close();
 
-  // Simulate a pre-existing protected log through the real low-level backend.
-  // Read-only opens may synthesize closers in memory, but never append them.
   const stored = await backend.create(source.header);
   try { await stored.append(seed); await stored.flush(); }
   finally { await stored.close(); }

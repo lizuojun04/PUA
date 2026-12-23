@@ -1,5 +1,3 @@
-// Released Session logs accept plugin-defined turn reasons. Only an explicit
-// consumed result may retire an input which has not reached user/message.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';

@@ -1,6 +1,4 @@
 import { requestAdmission } from './request-admission.js';
-// The phone owns durable task/revision/attempts. This bridge keeps only this
-// process's receipt metadata and received fences; it never owns a second task DB.
 import { createHash, randomUUID } from 'node:crypto';
 import { CompanionError, fields, isObject } from './schema.js';
 import { contextId } from './prompt-context.js';
@@ -138,7 +136,6 @@ export function createCompanionLookupRoutes({ ctx, send, readJson, resolve, inst
           record.httpStatus = event.status; emit({ type: 'http', status: event.status, atMs: event.atMs ?? now() });
         } else if (event.type === 'provider-result') {
           record.complete = true;
-          // Stream actual API JSON once; the host receipt never keeps page bodies.
           emit({ type: 'provider-result', raw: event.raw });
         } else if (event.type === 'handoff') {
           record.dispatched = null; record.handoffAtMs = event.atMs;

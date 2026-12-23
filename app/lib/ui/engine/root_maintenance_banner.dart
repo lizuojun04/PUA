@@ -10,8 +10,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'file_sharing_actions.dart';
 
-/// Persistent banner shown in the drawer, chat, and engine screens while
-/// Ubuntu rootfs maintenance mode is active and engine startup is locked.
 class RootMaintenanceBanner extends ConsumerStatefulWidget {
   const RootMaintenanceBanner({super.key, this.onDetails, this.padding = EdgeInsets.zero});
 

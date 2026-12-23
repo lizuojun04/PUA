@@ -1,8 +1,3 @@
-// A plugin's status line above the composer (`composer.strip`): the plugin's
-// icon and one short line bound to its live data — 「本对话 ¥0.42 · 今日 ¥3.1」. One at a time; several plugins take turns. It
-// gives way to the activity strip while a reply is generating (same place,
-// never both).
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show DshGoScope;
@@ -23,31 +18,22 @@ import 'native_taps.dart';
 import 'native_tone.dart';
 import 'rise_reveal.dart';
 
-/// Strip geometry, shared with the geometry tests.
 abstract final class StripMetrics {
-  /// The activity strip's height.
   static const height = 36.0;
 
-  /// The plugin icon: concentric with the left end (equal air top, left,
-  /// bottom).
   static const icon = 20.0;
   static const iconInset = (height - icon) / 2;
   static const iconGap = 8.0;
 
-  /// The text's end, like the activity strip's.
   static const end = 14.0;
 
-  /// Between the strip and what is under it (the activity strip's rhythm).
   static const below = 6.0;
 
-  /// How long each plugin's line stays before the next one's.
   static const turn = Duration(seconds: 6);
 
-  /// Lines subscribed at once (the rest wait their turn).
   static const live = 4;
 }
 
-/// The status line itself: the plugin's icon and its line.
 class ComposerStrip extends ConsumerWidget {
   const ComposerStrip({
     super.key,
@@ -62,18 +48,13 @@ class ComposerStrip extends ConsumerWidget {
 
   final String package;
 
-  /// The plugin's name (read out, and the mark's letter).
   final String title;
   final String text;
 
-  /// An IconName (the line's, else the plugin's); unknown or none draws the
-  /// plugin's own avatar.
   final String? icon;
 
-  /// The plugin bundle's own picture (a data: or https: image), if any.
   final String? avatar;
 
-  /// `good` · `warn` · `bad` · `info` · `muted` (the default).
   final String? tone;
   final VoidCallback? onTap;
 
@@ -90,7 +71,6 @@ class ComposerStrip extends ConsumerWidget {
       child: GlassSurface(
         tier: GlassTier.chrome,
         stadium: true,
-        // Keep the wallpaper visible without Android backdrop sampling artifacts.
         style: ref.watch(operatingSystemProvider) == 'android'
             ? DshSurfaces.of(context).chrome.copyWith(blurSigma: 0)
             : null,
@@ -135,9 +115,6 @@ class ComposerStrip extends ConsumerWidget {
   }
 }
 
-/// What [strip] shows now: the plugin's data (`{text, icon, tone}`), else
-/// its static text; the text cut to 24 characters, empty when there is
-/// nothing to say.
 ({String text, String? icon, String? tone}) nativeStripLine(NativeStrip strip, NativeSurfaceState state) {
   final data = state.data;
   final map = data is Map ? data : null;
@@ -154,8 +131,6 @@ class ComposerStrip extends ConsumerWidget {
   );
 }
 
-/// The strip on the chat screen. [visible] false (a reply generating, read
-/// only) sinks it; without plugin lines it takes no room at all.
 class ComposerStripSlot extends ConsumerStatefulWidget {
   const ComposerStripSlot({super.key, required this.sessionId, required this.visible});
 
@@ -181,7 +156,6 @@ class _ComposerStripSlotState extends ConsumerState<ComposerStripSlot> with Widg
         (lifecycle == null || lifecycle == AppLifecycleState.resumed);
   }
 
-  /// The last line shown: it stays while the strip sinks.
   ({NativeStrip strip, String text, String? icon, String? tone})? _last;
 
   @override
@@ -249,8 +223,6 @@ class _ComposerStripSlotState extends ConsumerState<ComposerStripSlot> with Widg
   Widget build(BuildContext context) {
     final strips = ref.watch(nativeStripsProvider).take(StripMetrics.live).toList();
     final scope = DshGoScope(sessionId: widget.sessionId);
-    // Every line is live (one subscription each); the ones with something
-    // to say take turns.
     final ready = <({NativeStrip strip, String text, String? icon, String? tone})>[];
     for (final strip in strips) {
       final state = ref.watch(
@@ -281,7 +253,6 @@ class _ComposerStripSlotState extends ConsumerState<ComposerStripSlot> with Widg
       final opens = plugin?.panels.any((p) => p.id == last.strip.panel) ?? false;
       strip = Padding(
         padding: const EdgeInsets.only(bottom: StripMetrics.below),
-        // The chat page's pet stands on the strip while it is up.
         child: PetPerch(
           kind: PerchKind.plugin,
           active: widget.visible && shown != null,

@@ -1,7 +1,3 @@
-// Symmetry of the Bot pages, measured: the chat header's keys and the face
-// in its title pill, the @ picker's rows, the unread badge, the monogram and
-// the color swatches.
-
 import 'package:dsh_app/ui/bots/bot_avatar.dart';
 import 'package:dsh_app/ui/bots/bot_chat_page.dart';
 import 'package:dsh_app/ui/bots/bot_details_page.dart';
@@ -140,8 +136,6 @@ void main() {
     expect(picked, 'green');
   });
 
-  /// The composer's keys as end caps (the rule of `composer_geometry_test.dart`):
-  /// the left key mirrors send, same 36 circle, same gap to every edge.
   void expectEndCaps(WidgetTester tester, Rect left) {
     final capsule = tester.getRect(find.byType(Composer));
     final send = tester.getRect(
@@ -155,7 +149,6 @@ void main() {
       near(key.top - capsule.top, side, 'top gap');
       near(capsule.bottom - key.bottom, side, 'bottom gap');
     }
-    // The text starts where the chat's own composer starts it: after the key.
     near(tester.getRect(find.byType(TextField)).left - left.right, 8, 'text after the left key');
   }
 

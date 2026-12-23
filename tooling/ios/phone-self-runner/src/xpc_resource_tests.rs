@@ -1,6 +1,3 @@
-//! ADD08 fixtures: bounded object trees and in-memory HTTP/2 transports only.
-//! Include the prepared files so private HTTP/2 accounting tests exercise the
-//! same source that is compiled into the pinned idevice dependency.
 #[path = "../.upstream/idevice/src/xpc/http2/mod.rs"]
 mod http2;
 #[path = "../.upstream/idevice/src/xpc/object_limits.rs"]
@@ -31,7 +28,7 @@ fn data_frame(stream: u32, body: &[u8]) -> Vec<u8> {
 fn public_decode_and_plist_conversion_accept_depth_64_reject_65() {
     let allowed = nested(64);
     let wire = allowed.encode().unwrap();
-    assert!(wire.len() < 800); // Deliberately small, never an old deep-stack probe.
+    assert!(wire.len() < 800);
     XPCObject::decode(&wire).unwrap().to_plist().unwrap();
     allowed.to_plist().unwrap();
     let denied = nested(65);
@@ -49,11 +46,10 @@ fn cumulative_object_budget_includes_nulls_and_sibling_containers() {
     let denied = XPCObject::Array(vec![
         XPCObject::Array(vec![XPCObject::Null; 32_767]),
         XPCObject::Array(vec![XPCObject::Null; 32_767]),
-    ]); // Each width is allowed; the shared count is 65,537 including containers.
+    ]);
     expect_limit(XPCObject::decode(&denied.encode().unwrap()), "count");
     expect_limit(denied.to_plist(), "count");
 
-    // An impossible declared count is rejected with no child bytes present.
     let mut wire = XPCObject::Array(Vec::new()).encode().unwrap();
     wire[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
     expect_limit(XPCObject::decode(&wire), "count");
@@ -78,13 +74,12 @@ fn file_transfer_conversion_counts_its_generated_scalar_and_keys() {
         msg_id: 7,
         data: Box::new(XPCObject::Array(vec![XPCObject::Null; object_limits::MAX_OBJECTS - 2])),
     };
-    // Decoded source fits exactly, but the generated msg_id scalar adds a node.
     let decoded = XPCObject::decode(&transfer.encode().unwrap()).unwrap();
     expect_limit(decoded.to_plist(), "count");
     let transfer = XPCObject::FileTransfer {
         msg_id: 8,
         data: Box::new(XPCObject::Data(vec![0; object_limits::MAX_DYNAMIC_BYTES - 9])),
-    }; // "msg_id" and "data" add 10 bytes to the converted representation.
+    };
     expect_limit(transfer.to_plist(), "payload bytes");
 }
 
@@ -105,7 +100,7 @@ fn normal_strings_data_and_dictionary_keys_round_trip_with_remaining_length_chec
         assert!(matches!(XPCObject::decode(&wire), Err(idevice::IdeviceError::NotEnoughBytes(..))));
     }
     let mut bad_string = XPCObject::String("x".into()).encode().unwrap();
-    bad_string[16] = 0; // Embedded NUL before the declared terminator.
+    bad_string[16] = 0;
     assert!(XPCObject::decode(&bad_string).is_err());
 }
 
@@ -131,7 +126,7 @@ async fn all_public_receive_routes_drop_owned_transport_after_a_bounded_depth_er
         expect_limit(result, "depth");
         let mut byte = [0u8; 1];
         assert_eq!(peer.read(&mut byte).await.unwrap(), 0);
-        assert!(client.recv().await.is_err()); // Sticky closed transport.
+        assert!(client.recv().await.is_err());
     }
 }
 
@@ -143,7 +138,7 @@ async fn multi_frame_message_returns_consumed_credit_then_closes_on_conversion_b
     };
     let body = XPCMessage::new(None, Some(object), None).encode(1).unwrap();
     assert!(body.len() > 65535 && body.len() < 300_000);
-    XPCMessage::decode(&body).unwrap(); // Source object fits; plist adds msg_id.
+    XPCMessage::decode(&body).unwrap();
     let expected_credit = ((body.len() - 1) / 16384 * 16384) as u32;
     let (io, mut peer) = tokio::io::duplex(32768);
     let mut client = RemoteXpcClient::new(io).await.unwrap();

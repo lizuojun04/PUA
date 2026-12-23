@@ -1,4 +1,3 @@
-// Explicit runner entry: default test/ discovery does not run suites twice.
 import 'dart:convert';
 import 'dart:io';
 
@@ -34,7 +33,6 @@ void main() {
       for (final host in ['external.invalid', 'localhost', '192.0.2.1']) {
         await expectLater(client.getUrl(Uri.parse('http://$host/')), _blocked);
       }
-      // A local proxy must not turn an external original URL into permission.
       client.findProxy = (_) => 'PROXY 127.0.0.1:9';
       await expectLater(client.getUrl(Uri.parse('http://external.invalid/')), _blocked);
       await expectLater(client.getUrl(Uri.parse('http://127.0.0.1:9/')), _blocked);

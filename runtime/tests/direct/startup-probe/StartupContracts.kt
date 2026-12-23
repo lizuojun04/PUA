@@ -2,9 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 
 import java.io.File
 
-// The startup-policy probe executes the real DshProcess/DirectLaunch/ownership
-// code. These adjacent services are absent; SafeMode only marks the harmless
-// fixture command as selected. It does not test rescue-profile rewriting.
 class RuntimeManifest(
     val abi: String = "x86_64",
     val launchArgv: List<String> = emptyList(),

@@ -1,10 +1,4 @@
-// Dart port of the finite Fuse.js 7.1.0 consumer used by ST /findentry.
 // Upstream: https://github.com/krisk/Fuse
-// Commit: 8119c18862f7df585688b1320ff307eb19f8ff89. Apache-2.0;
-// full license is in FUSE-LICENSE.txt beside this file.
-// Modified: one JSON field, ordinary string query, no mutable/public index,
-// extended/logical search, highlights, or configurable Fuse options. The
-// original get/index/norm/Bitap/chunk/score order and 32-bit masks are retained.
 import 'dart:math' as math;
 
 import '../js_string.dart';
@@ -16,8 +10,6 @@ final class StFuseMatch {
   final double score;
 }
 
-/// JS Object.values enumeration for JSON own properties. Ordinary non-index
-/// keys retain insertion order; only canonical uint32-minus-one keys sort.
 List<Object?> stObjectValues(Map<String, Object?> object) {
   final indexed = <(int, String)>[];
   final ordinary = <String>[];
@@ -39,7 +31,6 @@ int? _arrayIndex(String key) {
   return value != null && value <= 4294967294 ? value : null;
 }
 
-// The consumer supplies JavaScript default lowercase, without accent removal.
 List<StFuseMatch> stFindEntries(
   Map<String, Object?> entries,
   String field,

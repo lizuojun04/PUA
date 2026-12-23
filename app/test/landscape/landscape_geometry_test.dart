@@ -1,12 +1,3 @@
-// Landscape and tablet geometry, measured: a phone on its
-// side (camera left, or turned the other way with the navigation bar on the
-// left), 600, 840 and 1280. One centred column on the phone, side insets
-// mirrored, the composer and the dock on the messages' reading column, the
-// header and dock stepping aside for the keyboard, sheets and dialogs centred
-// on the glass, and the state kept across turning.
-//
-//   flutter test test/landscape/landscape_geometry_test.dart
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/session_search.dart';
@@ -51,7 +42,6 @@ Future<void> _home(WidgetTester tester, Win win, {ChatState Function(String id)?
   await pumpFrames(tester, 8);
 }
 
-/// The dialog's card (the AlertDialog widget itself spans the window).
 Finder _dialog() => find.descendant(of: find.byType(AlertDialog), matching: find.byType(Material)).first;
 
 ChatState _approval(String id) => id == 's1' ? conversationState() : const ChatState(loading: false);
@@ -61,7 +51,6 @@ List<Override> _shell() => [
   settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
 ];
 
-/// A page with one button that runs [open].
 class _Launcher extends StatelessWidget {
   const _Launcher(this.open);
 
@@ -111,8 +100,6 @@ void main() {
         final composer = tester.getRect(find.byType(Composer));
         expect(composer.center.dx, _near(centre));
         expect(composer.width, _near(AppSpace.floatingWidth));
-        // Cards span the text column (720 less 16 a side): 4 inside the
-        // composer's edges, as on an upright phone.
         final card = tester.getRect(find.byType(ApprovalCard));
         expect(card.left - composer.left, _near(4));
         expect(composer.right - card.right, _near(4));
@@ -126,9 +113,7 @@ void main() {
         await pumpFrames(tester, 8);
 
         final composer = tester.getRect(find.byType(Composer));
-        // 8 above the keyboard plus the composer's own 8.
         expect(composer.bottom, _near(win.size.height - 200 - 16));
-        // Folded to nothing toward the composer (still mounted, unseen).
         final fold = tester.widget<Align>(find.ancestor(of: find.byType(DockStack), matching: find.byType(Align)).first);
         expect(fold.heightFactor, 0);
         final fade = tester.widget<Opacity>(
@@ -137,13 +122,9 @@ void main() {
         expect(fade.opacity, 0);
         expect(find.byType(DockStack).hitTestable(), findsNothing);
         expect(find.byKey(const ValueKey('chat-title-pill')).hitTestable(), findsNothing);
-        // The last row of the run, whole, between the status bar and the
-        // composer.
         final last = tester.getRect(find.text('运行').last);
         expect(last.bottom, lessThanOrEqualTo(composer.top));
         expect(last.top, greaterThanOrEqualTo(win.top));
-        // Not just the last row: the header's 64 is the chat's now, about
-        // three rows of it.
         expect(composer.top - win.top, greaterThan(100));
 
         setKeyboard(tester, win, 0);
@@ -158,7 +139,6 @@ void main() {
         await pumpFrames(tester, 8);
         final search = tester.getRect(find.text('搜索对话').first);
         expect(search.left, greaterThan(side + 10));
-        // Scrolling the list takes the brand, search and filters with it.
         final before = tester.getRect(find.text('给设置页加深色模式').last).top;
         await tester.drag(find.text('给设置页加深色模式').last, const Offset(0, -200));
         await pumpFrames(tester, 8);
@@ -171,7 +151,6 @@ void main() {
         await pumpFrames(tester, 10);
         final tabs = tester.getRect(find.byType(GlassSegments));
         expect(tabs.center.dx, _near(centre));
-        // The column's side is floored to whole points.
         expect(tabs.width, closeTo(AppSpace.readingWidth - 32, 1));
         final back = tester.getRect(find.byTooltip('返回').last);
         expect(back.left, _near(side + 12));
@@ -207,7 +186,6 @@ void main() {
         await tester.pump(const Duration(milliseconds: 600));
         expect(tester.getRect(find.byTooltip('返回')).left, _near(side + 12));
         final title = tester.getRect(find.text('设置').first);
-        // The column: 720 centred (24 in for the large title).
         expect(title.left, _near(((win.size.width - AppSpace.readingWidth) / 2).floorToDouble() + 24));
       });
     });
@@ -268,7 +246,6 @@ void main() {
       await pumpFrames(tester, 8);
       final jump = tester.getRect(find.byKey(const ValueKey('jump')));
       final composer = tester.getRect(find.byType(Composer));
-      // Over the composer's right end: 12 in from the reading column.
       expect(jump.right, _near(composer.right));
     });
 

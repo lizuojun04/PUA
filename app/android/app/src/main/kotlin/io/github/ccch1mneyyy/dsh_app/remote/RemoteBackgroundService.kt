@@ -21,7 +21,6 @@ import io.github.ccch1mneyyy.dsh_app.runtime.ApproximateBackgroundLocation
 import io.github.ccch1mneyyy.dsh_app.runtime.DemandWakeLock
 import io.github.ccch1mneyyy.dsh_app.runtime.SilentBackgroundAudio
 
-/** Keeps the existing remote transport active in the background, independently of the local engine. */
 internal class RemoteBackgroundService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var wakeLock: PowerManager.WakeLock? = null
@@ -46,7 +45,6 @@ internal class RemoteBackgroundService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        // Even if the caller disconnected while the start was pending, Android expects promotion.
         try {
             foreground(notification())
         } catch (e: RuntimeException) {
@@ -185,7 +183,6 @@ internal class RemoteBackgroundService : Service() {
         private const val NOTIFICATION_ID = 3092
         private const val IDLE_WAKELOCK_GRACE_MS = 8_000L
 
-        // Activity, MethodChannel and Service callbacks all run on the main thread.
         private var remoteActive = false
         private var remoteWorkActive = false
         private var audioEnabled = false
@@ -240,7 +237,6 @@ internal class RemoteBackgroundService : Service() {
             try {
                 startPending = context.startForegroundService(Intent(context, RemoteBackgroundService::class.java)) != null
             } catch (e: RuntimeException) {
-                // A denied start is best-effort; don't try again from the background.
                 Log.w(TAG, "Could not start remote foreground service", e)
             }
         }

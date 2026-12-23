@@ -29,12 +29,6 @@ import 'plugin_actions.dart';
 
 enum PluginsTab { installed, market }
 
-/// 插件: what is installed on the active host (switch, remove) and the
-/// market (PUA's official market and community format-1 indexes) to install from.
-///
-/// Installs go to the host picked in the host switcher, into the `web`
-/// profile its `dsh web` runs with. Over the relay only switching works;
-/// installs show the command to run on that computer.
 class PluginsScreen extends ConsumerStatefulWidget {
   const PluginsScreen({super.key, this.initialTab = PluginsTab.installed});
 
@@ -61,8 +55,6 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
         });
       }
     }
-    // A list read earlier (the chat page keeps it) may miss what was added
-    // since, in the terminal or by the agent: read it again, quietly.
     if (ref.read(installedPluginsProvider).hasValue) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -85,7 +77,6 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
     setState(() => _refreshing = true);
     try {
       if (_tab == PluginsTab.installed) {
-        // Installed entries use the official catalog for update and withdrawal notices.
         ref.invalidate(officialMarketProvider);
         rereadNativeContributions(ref);
         await ref.read(installedPluginsProvider.notifier).refresh();
@@ -94,12 +85,8 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
         ref.invalidate(officialMarketProvider);
         ref.invalidate(marketStatsProvider);
         if (view == MarketView.official) {
-          // Only refresh the active official view; don't fetch or block on
-          // multi-megabyte community mirrors while browsing PUA Market.
           await ref.read(officialMarketProvider.future);
         } else {
-          // Refresh the active community source and let official overlays
-          // refresh asynchronously via marketAllProvider without blocking here.
           ref.invalidate(marketCatalogProvider);
           await ref.read(marketCatalogProvider.future);
         }
@@ -199,10 +186,8 @@ class _PluginsScreenState extends ConsumerState<PluginsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final host = ref.watch(pluginHostProvider);
-    // Engine plugins changed (contributions say so): the list follows.
     ref.listen(nativePluginsSyncProvider, (_, _) {});
     final scroll = ScrollConfiguration.of(context);
-    // Pull down to read again, however short the list.
     return ScrollConfiguration(
       behavior: scroll.copyWith(physics: AlwaysScrollableScrollPhysics(parent: scroll.getScrollPhysics(context))),
       child: RefreshIndicator(
@@ -294,7 +279,6 @@ class _NotConnected extends StatelessWidget {
   }
 }
 
-/// A failure with one retry, shared by both tabs.
 class PluginsErrorCard extends StatelessWidget {
   const PluginsErrorCard({super.key, required this.title, required this.message, required this.onRetry});
 
@@ -316,7 +300,6 @@ class PluginsErrorCard extends StatelessWidget {
   }
 }
 
-/// Loading: a small quiet ring with one line.
 class PluginsLoading extends StatelessWidget {
   const PluginsLoading(this.text, {super.key});
 

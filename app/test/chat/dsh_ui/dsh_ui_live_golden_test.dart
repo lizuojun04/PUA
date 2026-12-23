@@ -1,7 +1,3 @@
-// Gallery of live dsh-ui cards (`"v": 2`): a calculator, a plot driven by
-// sliders, an area chart, quizzes and a form, in light and dark. Look at
-// each image after regenerating (`--update-goldens`).
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -241,7 +237,6 @@ void main() {
         await tester.pumpWidget(testApp(Scaffold(body: sheet(build())), brightness: brightness));
         await tester.pump(const Duration(milliseconds: 600));
         if (name == 'quiz') {
-          // The first answered wrong (the right one shows); the second half picked.
           await tester.tap(find.text('3 万 km/s'));
           await tester.tap(find.text('11'));
           await pumpFrames(tester, 30);

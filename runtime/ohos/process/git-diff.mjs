@@ -32,9 +32,6 @@ function counts(before, after) {
   };
 }
 
-// Conservative, deterministic rename matching. Identical blobs are exact; edited
-// text candidates use common complete-line bytes and are documented as a subset
-// of native Git's similarity heuristics, never as a bit-for-bit clone of them.
 function similarity(before, after) {
   if (binary(before) || binary(after) || !before.length || !after.length) return 0;
   const tally = bytes => {
@@ -90,7 +87,6 @@ export async function changes(git, options, before, after, { renames = false } =
   return result;
 }
 
-// Git's line-oriented path fields use C quoting; -z callers bypass this.
 export function quoteGitPath(path, highBytes = true, spaces = false) {
   let text = '', quoted = spaces && path.includes(' ');
   const escapes = { 7: '\\a', 8: '\\b', 9: '\\t', 10: '\\n', 11: '\\v', 12: '\\f', 13: '\\r', 34: '\\"', 92: '\\\\' };

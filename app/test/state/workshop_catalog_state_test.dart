@@ -202,8 +202,6 @@ void main() {
     try {
       await stateSignal(entered, oldPending);
       container.read(stateSourceIndexProvider.notifier).select(1);
-      // Do not read the new catalog first: the old completion itself must
-      // flush the pending dependency change before checking its generation.
       oldResult.complete(stateSnapshot(entries: [stateEntry(id: 'late-old')]));
       await oldPending;
       await container.read(workshopCatalogProvider.notifier).ready;
@@ -316,7 +314,6 @@ void main() {
       final controller = container.read(workshopCatalogProvider.notifier);
       await controller.ready;
 
-      // Search hits tags, description, id, and localized category names.
       controller.setQuery('纸墨');
       expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), ['cobalt-codex']);
       controller.setQuery('打呼噜');
@@ -328,7 +325,6 @@ void main() {
       controller.setQuery('Animals');
       expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), ['pixel-neko']);
 
-      // Category & tag filtering + resetting mismatched category/tag on kind switch.
       controller.resetFilters();
       controller.setKind(WorkshopKindFilter.pet);
       controller.setCategory('animal');
@@ -341,7 +337,6 @@ void main() {
       expect(afterSwitch.tag, isNull, reason: 'no theme carries tag 猫');
       expect(afterSwitch.visibleItems.map((e) => e.entry.metadata.id), ['cobalt-codex']);
 
-      // Detail-sheet tag tap clears narrower filters and filters globally by tag.
       controller.selectTagFromDetail('治愈');
       final byTag = container.read(workshopCatalogProvider);
       expect(byTag.kind, WorkshopKindFilter.all);
@@ -374,7 +369,6 @@ void main() {
       'url': '/market/workshop/$kind/$id/1.0.0/$hash.zip',
       'blockedVersions': <String>[],
       'publishedAt': publishedAt,
-      // Simulate bulk patch-meta backfill bumping updatedAt to the same timestamp.
       'updatedAt': updatedAt,
     };
 

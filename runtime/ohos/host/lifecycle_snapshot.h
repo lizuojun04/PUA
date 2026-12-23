@@ -1,6 +1,5 @@
 #pragma once
 #include <stdint.h>
-// C-only shared contract. No JS/N-API values, pointers or allocator ownership cross DSOs.
 struct DshHostLifecycleSnapshotV1 {
   uint32_t size;
   uint32_t version;

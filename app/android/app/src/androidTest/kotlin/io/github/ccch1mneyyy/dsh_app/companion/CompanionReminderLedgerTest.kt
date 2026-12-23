@@ -13,7 +13,6 @@ import java.time.Instant
 import java.util.TimeZone
 import java.util.UUID
 
-/** Real platform SQLite and runner; only AlarmManager/NotificationManager effects are controlled. */
 @Suppress("DEPRECATION")
 class CompanionReminderLedgerTest : AndroidTestCase() {
     private lateinit var f: Fixture
@@ -24,7 +23,6 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
     fun testRegistrationClaimIsCommittedBeforeEffectAndReceiptIsNotDelivery() {
         f.revision(1)
         f.effects.beforeRegister = {
-            // This connection is separate from the runner's writer connection.
             assertEquals(1L, f.count("step_key='alarm.register' AND event_kind='claimed'"))
             assertEquals("unknown", f.ledger.current("t")!!.state)
         }
@@ -34,8 +32,6 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
         assertEquals(1L, f.count("step_key='alarm.register' AND event_kind='returned'"))
         assertEquals(0L, f.count("step_key='notification'"))
         assertNull(f.ledger.current("t")!!.notificationClaim)
-        // A returned notify and an actually observed notification are separate
-        // receipts. A stale system snapshot is not a failed/unknown dispatch.
         f.now = DUE
         f.runner().alarm(ReminderKey("t", 1))
         val claim = f.ledger.current("t")!!.notificationClaim
@@ -54,9 +50,6 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
         assertEquals(1L, f.count("step_key='notification' AND event_kind='returned'"))
         assertEquals(listOf(ReminderKey("t", 1)), f.effects.notified)
 
-        // The real display read/render and its final platform-call boundary
-        // share one lock. This callback observes that boundary; it does not
-        // post a notification or simulate a second Android process.
         val displayLock = File(f.isolated.noBackupFilesDir, "companion-resident/display.lock")
         check(displayLock.parentFile!!.mkdirs() || displayLock.parentFile!!.isDirectory)
         RandomAccessFile(displayLock, "rw").use { probe ->
@@ -77,8 +70,6 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
             val released = probe.channel.tryLock()
             assertNotNull("The display lock must be released after submission returns", released)
             released?.release()
-            // Keep this probe open throughout the production lock: closing a
-            // second channel early can release process locks on some systems.
         }
     }
 
@@ -131,14 +122,14 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
         assertNotNull(claim)
         assertEquals(1, f.effects.notified.size)
         assertEquals(0L, f.count("step_key='notification' AND event_kind='returned'"))
-        f.reopen() // Durable recovery only; this is not an Android process-kill test.
+        f.reopen()
         f.effects.afterNotify = { }
         f.runner().alarm(ReminderKey("t", 1))
         f.runner().resume("t")
         assertEquals(1, f.effects.notified.size)
         assertEquals(claim, f.ledger.current("t")!!.notificationClaim)
         assertEquals(0L, f.count("event_kind='active_observed'"))
-        assertEquals("done", f.ledger.current("t")!!.state) // Registration result stays separate.
+        assertEquals("done", f.ledger.current("t")!!.state)
         f.ledger.opened(ReminderKey("t", 1), EXECUTOR, f.now)
         f.ledger.opened(ReminderKey("t", 1), EXECUTOR, f.now + 1)
         assertEquals(1L, f.count("event_kind='opened'"))
@@ -211,8 +202,6 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
         assertNull(f.ledger.revision(key)!!.notificationClaim)
         assertEquals(0, f.effects.notified.size)
 
-        // Move the injected wall clock back only after the real claim commits.
-        // No call-count schedule or replacement ledger decides that boundary.
         val clock = {
             if (f.ledger.revision(key)!!.notificationClaim == null) DUE else DUE - 1
         }
@@ -238,8 +227,6 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
         assertEquals("done", f.ledger.current("t")!!.state)
         assertEquals("notifications_disabled", f.ledger.current("t")!!.waitReason)
 
-        // Turned on before it is due, with no run in between: it rings, and
-        // the delivery itself drops the stale reason.
         f.effects.notifications = true
         f.now = DUE
         f.runner().alarm(ReminderKey("t", 1))
@@ -470,7 +457,6 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
     companion object {
         private const val EXECUTOR = "test-installation"
         private val DUE = Instant.parse("2026-11-22T01:00:00Z").toEpochMilli()
-        // Literal three-table contract from companion_task_store.dart; no user database or asset.
         private val SCHEMA = """
 CREATE TABLE companion_tasks (
   task_id TEXT PRIMARY KEY,
@@ -540,7 +526,6 @@ CREATE TABLE companion_task_receipts (
 );
 CREATE INDEX companion_task_receipts_task ON companion_task_receipts(task_id,runner_receipt_seq);
         """.trimIndent()
-        // Literal v14 extension from G SDK; native never migrates a database.
         private val MAP_SCHEMA = """
 CREATE TABLE companion_map_revisions (
   task_id TEXT NOT NULL,
@@ -570,7 +555,6 @@ CREATE TABLE companion_map_scopes (
   closed INTEGER NOT NULL CHECK(closed IN(0,1))
 );
         """.trimIndent()
-        // Literal v13 extension from the F SDK, not a native migrator.
         private val HOST_SCHEMA = """
 CREATE TABLE companion_host_tasks (
   task_id TEXT PRIMARY KEY REFERENCES companion_tasks(task_id) ON DELETE CASCADE,
@@ -590,7 +574,6 @@ CREATE TABLE companion_host_commands (
   FOREIGN KEY(task_id,task_rev) REFERENCES companion_task_revisions(task_id,task_rev) ON DELETE CASCADE
 );
         """.trimIndent()
-        // Literal v12 extension from the frozen E SDK, not a native migrator.
         private val LOOKUP_SCHEMA = """
 ALTER TABLE companion_task_revisions ADD COLUMN lookup_place_name TEXT;
 ALTER TABLE companion_task_revisions ADD COLUMN lookup_city TEXT;

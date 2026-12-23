@@ -1,7 +1,3 @@
-/* Test-only derivative of frozen 376 for ordinary sequential attachment integration.
- * Real v3 factory, bridge and NDK code stay unchanged. These are 44 SDK call
- * implementations, not pixel codecs or device color-handle ownership proof.
- * Byte origin and decode purpose are separate. JSONL is observation only. */
 #include "image-attachment-host.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,8 +50,6 @@ static Receipt receipts[RECEIPTS];
 static OH_NativeColorSpaceManager *pending_color;
 static unsigned color_phase;
 
-/* No exported test stats API, factory wrapper, or fixtureOnly override.
- * The observer FD is test-owned and stays open until this host process exits. */
 static int trace_fd = -1;
 static uint64_t trace_sequence;
 static pthread_mutex_t trace_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -169,9 +163,6 @@ Image_ErrorCode OH_ImageSourceNative_CreateFromData(uint8_t *data, size_t size, 
     const Receipt *r = NULL;
     for (unsigned i = receipt_used; i > 0; --i) {
       const Receipt *v = &receipts[i - 1];
-      /* The real ladder may return a distinct, length-sized copy of its best
-       * result. Match the entire emitted packet, not the original buffer's
-       * address; this still rejects anything the fake packer did not emit. */
       if (v->size == size && memcmp(v->data, data, size) == 0) { r = v; break; }
     }
     FX_REQUIRE(r); s->width = r->width; s->height = r->height; s->format = r->format;
@@ -251,7 +242,6 @@ Image_ErrorCode OH_ImageSourceNative_CreatePixelmap(OH_ImageSourceNative *s, OH_
     ++stats.verification_decodes; stats.verification_options |= o->mask;
     FX_REQUIRE(o->mask == FX_INDEX);
     if (config.output_decode_error) return config.output_decode_error;
-    /* A work clone must already be retired before verification allocates. */
     for (unsigned i = 0; i < map_used; ++i) FX_REQUIRE(!maps[i].o.live || maps[i].role != FX_WORK);
   } else {
     ++stats.source_decodes; stats.base_options |= o->mask;
@@ -261,7 +251,6 @@ Image_ErrorCode OH_ImageSourceNative_CreatePixelmap(OH_ImageSourceNative *s, OH_
   }
   OH_PixelmapNative *m = NEW(maps, map_used, FX_MAP);
   m->source = s; m->role = verification ? FX_VERIFY : FX_BASE; m->width = s->width; m->height = s->height;
-  /* These returned facts are independent of the request fields above. */
   m->format = verification && s->alpha == PIXELMAP_ALPHA_TYPE_OPAQUE ? PIXEL_FORMAT_RGB_888 : PIXEL_FORMAT_RGBA_8888;
   m->alpha = s->alpha;
   m->color = SRGB;
@@ -396,7 +385,6 @@ static void be16(uint8_t *p, unsigned x) { p[0] = (uint8_t)(x >> 8); p[1] = (uin
 static void le16(uint8_t *p, unsigned x) { p[0] = (uint8_t)x; p[1] = (uint8_t)(x >> 8); }
 static void le32(uint8_t *p, size_t x) { for (unsigned i = 0; i < 4; ++i) p[i] = (uint8_t)(x >> (8 * i)); }
 static void jpeg_packet(uint8_t *p, size_t size, uint32_t w, uint32_t h, uint32_t quality) {
-  /* Strict marker subset, deliberately no DCT/entropy encoding claim. */
   size_t n = 0; FX_REQUIRE(size >= 180 && size <= 1024);
   p[n++] = 0xff; p[n++] = 0xd8;
   p[n++] = 0xff; p[n++] = 0xe0; be16(p + n, 16); n += 2;
@@ -419,8 +407,6 @@ static void jpeg_packet(uint8_t *p, size_t size, uint32_t w, uint32_t h, uint32_
 }
 static void webp_packet(uint8_t *p, size_t size, uint32_t w, uint32_t h,
                         uint32_t quality, bool alpha) {
-  /* Complete structural RIFF, not a real entropy encoder. Alpha planes are
-   * carrier data. Real decoding, color conversion and compression stay untested. */
   FX_REQUIRE(size >= 120 && size <= 1024 && !(size & 1));
   memset(p, 0, size); memcpy(p, "RIFF", 4); le32(p + 4, size - 8);
   memcpy(p + 8, "WEBP", 4); size_t n = 12;
@@ -446,8 +432,6 @@ Image_ErrorCode OH_ImagePackerNative_PackToDataFromPixelmap(OH_ImagePackerNative
   p->last_options = o;
   unsigned call_index = stats.packs++; stats.qualities[call_index] = o->quality; stats.capacities[call_index] = *size;
   if (config.pack_error_call == stats.packs) {
-    /* Failure outputs are unspecified. This ordinary error deliberately gives
-     * a meaningless size; the observable oracle demands original error/no retry. */
     *size = SIZE_MAX; data[0] = 0; return config.pack_error;
   }
   unsigned qi = o->quality == 85 ? 0 : o->quality == 75 ? 1 : 2;

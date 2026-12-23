@@ -1,7 +1,3 @@
-// A pomodoro timer a third of the way through, a countdown and a checklist
-// with two lines ticked, in light and dark. Look at each image after
-// regenerating (`--update-goldens`).
-
 import 'dart:convert';
 
 import 'package:clock/clock.dart';

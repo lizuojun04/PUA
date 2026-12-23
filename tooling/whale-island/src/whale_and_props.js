@@ -64,7 +64,6 @@ function loadPackedKayKitModel(loader, key, sharedMat) {
   });
 }
 
-// ── 1. Mochi Plush Sleeping Whale (8 Palettes × 5 Accessories, Verified Outward Winding) ──
 function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
   const pal = WHALE_PALETTE_PRESETS[whalePaletteKey] || WHALE_PALETTE_PRESETS.deepy_royal;
   const accent = ACCENT_PALETTE_PRESETS[accentKey] || ACCENT_PALETTE_PRESETS.terracotta_oat;
@@ -93,7 +92,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     metalness: 0,
   });
 
-  // Parametric chubby mochi whale body loft
   function sliceProfile(u) {
     const z = 0.46 - u * 0.94;
     const front = Math.pow(Math.sin(Math.min(1, u / 0.24) * (Math.PI / 2)), 0.72);
@@ -138,7 +136,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     }
   }
   const stride = segV + 1;
-  // Verified outward CCW winding: du points -Z, dTheta points CCW around +Z -> du x dTheta points OUTWARD
   for (let i = 0; i < segU; i++) {
     for (let j = 0; j < segV; j++) {
       const a = i * stride + j;
@@ -148,7 +145,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
       indices.push(a, b, d, b, c, d);
     }
   }
-  // Close nose tip (u=0) and tail tip (u=1) caps cleanly so no micro-pinhole can ever show!
   const noseCenterIdx = positions.length / 3;
   const noseP = sliceProfile(0);
   positions.push(0, noseP.cy, noseP.z + 0.004);
@@ -168,7 +164,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
   bodyMesh.receiveShadow = true;
   root.add(bodyMesh);
 
-  // Sculpted plush tail fluke
   const flukeShape = new THREE.Shape();
   flukeShape.moveTo(0, 0);
   flukeShape.bezierCurveTo(0.06, 0.04, 0.24, 0.14, 0.29, 0.04);
@@ -192,7 +187,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
   fluke.receiveShadow = true;
   root.add(fluke);
 
-  // Side flippers
   for (const s of [-1, 1]) {
     const fGeo = new THREE.SphereGeometry(0.11, 20, 16);
     fGeo.scale(1.36, 0.40, 0.70);
@@ -214,7 +208,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     return { p, n };
   }
 
-  // Embroidered closed sleeping eyes + rosy blush pads (clean surface-conforming offset!)
   for (const s of [-1, 1]) {
     const eyePts = [];
     for (let k = 0; k <= 14; k++) {
@@ -240,7 +233,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     root.add(blush);
   }
 
-  // Gentle stitched smile cleanly sitting on front snout
   const mouthPts = [];
   for (let k = 0; k <= 10; k++) {
     const t = (k / 10) * 2 - 1;
@@ -248,7 +240,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
   }
   root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mouthPts), 12, 0.008, 8, false), stitchMat));
 
-  // ── 5 Head Accessories (`whaleAccessory`) ──
   const accessoryGroup = new THREE.Group();
   accessoryGroup.name = `accessory_${whaleAccessoryKey}`;
   root.add(accessoryGroup);
@@ -302,7 +293,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.026, 12, 32), beretMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.015;
-    // Bottom-to-top LatheGeometry profile so outward normals face positively!
     const domePts = [
       new THREE.Vector2(0.18, 0.012),
       new THREE.Vector2(0.23, 0.028),
@@ -360,7 +350,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
       accessoryGroup.add(leaf);
     }
   } else if (whaleAccessoryKey === 'sleep_mask') {
-    // Perched cleanly ON TOP of the whale's forehead surface (u≈0.14..0.18 -> y≈0.48, z≈0.34)
     accessoryGroup.position.set(0, 0.485, 0.335);
     accessoryGroup.rotation.set(-0.68, 0, 0);
     const satinMat = new THREE.MeshPhysicalMaterial({
@@ -378,7 +367,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     });
     const strapMat = new THREE.MeshStandardMaterial({ color: '#f2e8da', roughness: 0.85 });
 
-    // Contoured cloud-like sleep mask cushion proud of the forehead curve
     const maskShape = new THREE.Shape();
     maskShape.moveTo(-0.21, 0.03);
     maskShape.bezierCurveTo(-0.20, 0.112, -0.055, 0.112, 0, 0.078);
@@ -408,13 +396,11 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     innerMesh.position.z = 0.018;
     accessoryGroup.add(innerMesh);
 
-    // Golden star embroidery badge clearly visible on top of the mask pad
     const goldMat = new THREE.MeshStandardMaterial({ color: '#ffe38c', emissive: '#e0a534', emissiveIntensity: 0.55, roughness: 0.26 });
     const tinyStar = new THREE.Mesh(buildStarFacetedGeometry(0.044, 0.019, 0.012), goldMat);
     tinyStar.position.set(0, 0.022, 0.042);
     accessoryGroup.add(tinyStar);
 
-    // Soft elastic strap hugging cleanly outside the plush head contour
     const strapCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.20, 0.0, -0.03),
       new THREE.Vector3(-0.36, -0.08, -0.20),
@@ -424,7 +410,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     ]);
     accessoryGroup.add(new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 28, 0.014, 8, false), strapMat));
   } else {
-    // starry_cap (signature nightcap with verified outward winding!)
     accessoryGroup.position.set(0.01, 0.46, 0.06);
     accessoryGroup.rotation.set(-0.24, 0.12, 0.14);
     const cuffMat = createKnitMaterial('#f5efe4', '#ffffff', [5, 2]);
@@ -462,8 +447,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
         cUv.push(j / sV, 1 - u);
       }
     }
-    // Check winding using tangent T, N, B (right-handed T x N = B):
-    // dU = T, dAng = -sin*N + cos*B -> at ang=0: T x B = -N (inward!), so reverse triangle winding (a, d, b) & (b, d, c)!
     for (let i = 0; i < sU; i++) {
       for (let j = 0; j < sV; j++) {
         const a = i * (sV + 1) + j;
@@ -482,7 +465,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     cone.castShadow = true;
     accessoryGroup.add(cone);
 
-    // Fluffy cotton pom-pom at tip
     const pom = new THREE.Group();
     pom.position.set(-0.31, 0.085, -0.41);
     accessoryGroup.add(pom);
@@ -501,7 +483,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
     }
   }
 
-  // Iridescent sleeping nose bubble (single-pass physical transparency — zero heavy transmission!)
   const bubbleMat = new THREE.MeshPhysicalMaterial({
     color: pal.bubbleTint,
     emissive: new THREE.Color(pal.bubbleGlow),
@@ -527,7 +508,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
   bSpec.position.set(0.032, 0.036, 0.045);
   noseBubble.add(bSpec);
 
-  // Floating sleepy Zzz sprites
   const zSprites = [];
   for (let k = 0; k < 3; k++) {
     const c = makeCanvas(64, 64);
@@ -556,7 +536,6 @@ function buildWhalePlush(whalePaletteKey, whaleAccessoryKey, accentKey) {
   };
 }
 
-// ── 3. Four Sculpted Botanical Plants (ZERO Sphere-Blob Trees!) ──────────────
 function buildBotanicalPlant(plantStyle, accentKey) {
   const accent = ACCENT_PALETTE_PRESETS[accentKey] || ACCENT_PALETTE_PRESETS.terracotta_oat;
   const group = new THREE.Group();
@@ -566,7 +545,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
   const terracottaMat = new THREE.MeshStandardMaterial({ color: accent.ceramicAccent, roughness: 0.78 });
 
   if (plantStyle === 'fiddle_cactus') {
-    // Fluted terracotta planter + sculptural multi-arm ribbed columnar cactus with crown blossoms!
     const potPts = [
       new THREE.Vector2(0.18, 0), new THREE.Vector2(0.27, 0.14),
       new THREE.Vector2(0.29, 0.42), new THREE.Vector2(0.26, 0.46),
@@ -614,7 +592,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
     mainCap.scale.set(1, 0.65, 1); mainCap.position.y = 1.48;
     group.add(mainCap);
 
-    // Two sculpted curving arms
     for (const [side, baseY, armH, yaw] of [[-1, 0.88, 0.48, 0.25], [1, 1.04, 0.38, -0.35]]) {
       const elbow = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, baseY, 0),
@@ -628,7 +605,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
       group.add(arm, tip);
     }
 
-    // Blooming coral crown flowers on top
     const flowerMat = new THREE.MeshStandardMaterial({ color: '#f28482', roughness: 0.52 });
     const centerMat = new THREE.MeshStandardMaterial({ color: '#ffd97d', roughness: 0.45 });
     for (const [fx, fy, fz] of [[0, 1.56, 0.02], [-0.26, 1.44, 0.03], [0.26, 1.50, -0.04]]) {
@@ -648,7 +624,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
   }
 
   if (plantStyle === 'olive_tree') {
-    // Mediterranean matte stone urn + branching woody trunk + 52 individually sculpted slender olive leaves!
     const stoneMat = new THREE.MeshStandardMaterial({ color: '#d8d2c5', roughness: 0.88 });
     const urnPts = [
       new THREE.Vector2(0.18, 0), new THREE.Vector2(0.28, 0.18),
@@ -670,7 +645,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
     trunk.castShadow = true;
     group.add(trunk);
 
-    // Slender lance-shaped olive leaf blade
     const lShape = new THREE.Shape();
     lShape.moveTo(0, 0);
     lShape.bezierCurveTo(0.036, 0.05, 0.034, 0.13, 0, 0.19);
@@ -719,7 +693,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
   }
 
   if (plantStyle === 'bonsai_pine') {
-    // Shallow glazed ceramic bonsai tray + dramatic windswept S-trunk + tiered flat pine needle fan pads!
     const trayMat = new THREE.MeshPhysicalMaterial({ color: '#394b59', roughness: 0.34, clearcoat: 0.55 });
     const tray = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.16, 0.48, 3, 0.02), trayMat);
     tray.position.y = 0.11; tray.castShadow = true; tray.receiveShadow = true;
@@ -729,7 +702,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
       foot.position.set(fx, 0.02, fz);
       group.add(foot);
     }
-    // Moss mound & smooth river pebbles
     const moss = new THREE.Mesh(
       new THREE.SphereGeometry(0.28, 18, 12),
       new THREE.MeshStandardMaterial({ color: '#4c7344', roughness: 0.94 }),
@@ -745,12 +717,10 @@ function buildBotanicalPlant(plantStyle, accentKey) {
       new THREE.Vector3(-0.06, 1.12, 0.02),
       new THREE.Vector3(0.06, 1.32, 0),
     ]);
-    // Tapered sculptural bonsai trunk
     const trunk = new THREE.Mesh(new THREE.TubeGeometry(sCurve, 26, 0.048, 10, false), barkMat);
     trunk.castShadow = true;
     group.add(trunk);
 
-    // Sculpted layered pine needle frond fan (flat curved starburst blades, NOT spheres!)
     const frondShape = new THREE.Shape();
     frondShape.moveTo(0, 0);
     for (let i = 0; i <= 10; i++) {
@@ -800,7 +770,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
     return group;
   }
 
-  // Default: sculpted Monstera deliciosa (exact masterpiece craftsmanship!)
   const basketMat = createKnitMaterial('#b8956a', '#ebd3b2', [8, 4]);
   const potPts = [
     new THREE.Vector2(0.22, 0), new THREE.Vector2(0.32, 0.16),
@@ -882,7 +851,6 @@ function buildBotanicalPlant(plantStyle, accentKey) {
   return group;
 }
 
-// ── 4. Geek Dual-Monitor Desk + Banker Lamp + Latte + Calendar ────────────────
 function buildGeekDesk(parent, deskSlot, config) {
   const { dna, serialNo, handle, daysTogether, starLit } = config;
   const theme = THEME_PRESETS[dna.theme] || THEME_PRESETS.cream_studio;
@@ -930,7 +898,6 @@ function buildGeekDesk(parent, deskSlot, config) {
     desk.add(face, pull);
   }
 
-  // Desk mat
   const matMesh = new THREE.Mesh(
     new RoundedBoxGeometry(1.20, 0.012, 0.50, 2, 0.005),
     new THREE.MeshStandardMaterial({ color: accent.deskMat, roughness: 0.72, metalness: 0.05 }),
@@ -939,7 +906,6 @@ function buildGeekDesk(parent, deskSlot, config) {
   matMesh.receiveShadow = true;
   desk.add(matMesh);
 
-  // Main horizontal PUA terminal monitor
   const mainMonCtrl = createTerminalScreen({ serialNo, githubId: config.githubId, handle, daysTogether, starLit, themeKey: dna.theme });
   const mon1 = new THREE.Group();
   mon1.position.set(-0.16, deskH, -0.22);
@@ -964,7 +930,6 @@ function buildGeekDesk(parent, deskSlot, config) {
   m1Screen.position.set(0, 0.44, 0.018);
   mon1.add(m1Base, m1Neck, m1Frame, m1Screen);
 
-  // Vertical Deepy chat side-monitor
   const mon2 = new THREE.Group();
   mon2.position.set(0.49, deskH, -0.14);
   mon2.rotation.y = -0.34;
@@ -990,7 +955,6 @@ function buildGeekDesk(parent, deskSlot, config) {
   m2Screen.position.set(0, 0.42, 0.016);
   mon2.add(m2Base, m2Neck, m2Frame, m2Screen);
 
-  // 65% mechanical keyboard & mouse
   const kb = new THREE.Group();
   kb.position.set(-0.20, deskH + 0.012, 0.14);
   desk.add(kb);
@@ -1024,7 +988,6 @@ function buildGeekDesk(parent, deskSlot, config) {
   mouse.position.set(0.24, deskH + 0.028, 0.15); mouse.castShadow = true;
   desk.add(mouse);
 
-  // Banker desk lamp (shade dynamically colored by accentPalette!)
   const lamp = new THREE.Group();
   lamp.position.set(-0.84, deskH, -0.22);
   lamp.rotation.y = 0.48;
@@ -1056,7 +1019,6 @@ function buildGeekDesk(parent, deskSlot, config) {
   });
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.042, 14, 12), deskBulbMat);
   bulb.position.set(0, 0.425, 0.17);
-  // Warm amber pool decal cast onto the desk directly beneath the banker lamp
   const deskPoolMat = createSoftGlowMaterial('#ffb04d', 0.34);
   const deskPool = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.92), deskPoolMat);
   deskPool.rotation.x = -Math.PI / 2;
@@ -1064,7 +1026,6 @@ function buildGeekDesk(parent, deskSlot, config) {
   deskPool.userData.nonInteractive = true;
   lamp.add(lBase, lStem, lJoint, lArm, shade, bulb, deskPool);
 
-  // Hot heart-latte mug + steam + chocolate chip cookies
   const coffee = new THREE.Group();
   coffee.position.set(0.64, deskH, 0.22);
   desk.add(coffee);
@@ -1112,7 +1073,6 @@ function buildGeekDesk(parent, deskSlot, config) {
     coffee.add(ck);
   }
 
-  // Flip calendar with real daysTogether & current date (never clipped by rings!)
   const cal = new THREE.Group();
   cal.position.set(0.86, deskH, -0.18);
   cal.rotation.y = -0.42;
@@ -1137,7 +1097,6 @@ function buildGeekDesk(parent, deskSlot, config) {
     cal.add(ring);
   }
 
-  // Open dot-grid notebook & brass fountain pen
   const sidePage = new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 0.85 });
   const notebook = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.018, 0.22), [
     sidePage, sidePage,
@@ -1151,7 +1110,6 @@ function buildGeekDesk(parent, deskSlot, config) {
   pen.position.set(-0.78, deskH + 0.025, 0.24);
   desk.add(notebook, pen);
 
-  // Compute world position of the desk lamp bulb & monitor glow so dynamic lights follow EVERY layout!
   desk.updateMatrixWorld(true);
   const deskLampWorld = new THREE.Vector3(-0.84, deskH + 0.42, -0.08).applyMatrix4(desk.matrixWorld);
   const monitorWorld = new THREE.Vector3(0.0, deskH + 0.36, 0.28).applyMatrix4(desk.matrixWorld);
@@ -1170,7 +1128,6 @@ function buildGeekDesk(parent, deskSlot, config) {
   };
 }
 
-// ── 5. Four Signature Hero Props (`heroProp`) ────────────────────────────────
 function buildHeroProp(parent, layout, config) {
   const { dna, serialNo, starLit } = config;
   const theme = THEME_PRESETS[dna.theme] || THEME_PRESETS.cream_studio;
@@ -1227,7 +1184,6 @@ function buildHeroProp(parent, layout, config) {
     lid.position.set(0, 0.29, -0.34); lid.rotation.x = -0.92;
     g.add(plinth, platter, vinylDisc, pivot, tonearmPivot, led, lid);
 
-    // Leaning color-matched vinyl sleeves (only if cabinet is wide enough!)
     if (layout.primaryCabinet.model === 'cabinet_medium') {
       accent.vinylSleeves.forEach((col, i) => {
         const sl = new THREE.Mesh(
@@ -1260,7 +1216,6 @@ function buildHeroProp(parent, layout, config) {
     g.rotation.y = layout.heroTabletopSlot.rotY;
     parent.add(g);
 
-    // Mahogany cradle stand
     const base = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.045, 0.26, 3, 0.01), darkWood);
     base.position.y = 0.022; base.castShadow = true; base.receiveShadow = true;
     g.add(base);
@@ -1270,7 +1225,6 @@ function buildHeroProp(parent, layout, config) {
       g.add(cr);
     }
 
-    // Sea waves inside bottle
     const sea = new THREE.Mesh(
       new THREE.CylinderGeometry(0.125, 0.125, 0.44, 24, 1, false, 0, Math.PI),
       new THREE.MeshPhysicalMaterial({ color: '#1b5d85', roughness: 0.22, clearcoat: 0.8 }),
@@ -1280,7 +1234,6 @@ function buildHeroProp(parent, layout, config) {
     sea.position.set(-0.02, 0.21, 0);
     g.add(sea);
 
-    // Sculpted miniature 3-masted sailboat inside
     shipGroup = new THREE.Group();
     shipGroup.position.set(-0.02, 0.215, 0);
     g.add(shipGroup);
@@ -1297,7 +1250,6 @@ function buildHeroProp(parent, layout, config) {
       shipGroup.add(mast, sail);
     }
 
-    // Clear physical glass bottle shell + cork stopper
     const bottleMat = new THREE.MeshPhysicalMaterial({
       color: '#d8f4f0', roughness: 0.06, metalness: 0.02, clearcoat: 1,
       envMapIntensity: 2.0, transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide,
@@ -1320,7 +1272,6 @@ function buildHeroProp(parent, layout, config) {
     return { isFloorHero: false, vinylDisc, arcadeScreenCtrl, shipGroup, scopeTube };
   }
 
-  // For floor hero props (`brass_telescope` and `retro_arcade`), dress the tabletop slot nicely with a brass armillary + leather books
   const tabletopAcc = new THREE.Group();
   tabletopAcc.position.set(...layout.heroTabletopSlot.pos);
   tabletopAcc.rotation.y = layout.heroTabletopSlot.rotY;
@@ -1344,7 +1295,6 @@ function buildHeroProp(parent, layout, config) {
     g.rotation.y = layout.heroFloorSlot.rotY;
     parent.add(g);
 
-    // 3 mahogany-and-brass tripod legs
     for (let i = 0; i < 3; i++) {
       const a = (i * Math.PI * 2) / 3 + 0.35;
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.016, 1.18, 10), darkWood);
@@ -1362,7 +1312,6 @@ function buildHeroProp(parent, layout, config) {
     yoke.position.y = 1.23;
     g.add(hub, yoke);
 
-    // Stepped refractor brass optical tube angled sideways so its iconic silhouette reads from overview!
     scopeTube = new THREE.Group();
     scopeTube.position.set(0, 1.32, 0);
     scopeTube.rotation.set(-0.34, 1.08, 0);
@@ -1386,7 +1335,6 @@ function buildHeroProp(parent, layout, config) {
     return { isFloorHero: true, vinylDisc, arcadeScreenCtrl, shipGroup, scopeTube, tabletopOrb: { ring1, ring2 } };
   }
 
-  // retro_arcade: Boutique wood-and-brass miniature arcade cabinet with animated pixel whale CRT!
   const g = new THREE.Group();
   g.name = 'hero_retro_arcade';
   g.position.set(...layout.heroFloorSlot.pos);
@@ -1401,7 +1349,6 @@ function buildHeroProp(parent, layout, config) {
   controlDeck.position.set(0, 0.82, 0.21); controlDeck.rotation.x = 0.16; controlDeck.castShadow = true;
   g.add(cabLower, cabUpper, controlDeck);
 
-  // Brass side trim & coin slot
   const coinPanel = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.24, 0.025, 2, 0.006), brassMat);
   coinPanel.position.set(0, 0.44, 0.28);
   const coinLed = new THREE.Mesh(
@@ -1412,7 +1359,6 @@ function buildHeroProp(parent, layout, config) {
   const coinLed2 = coinLed.clone(); coinLed2.position.x = 0.05;
   g.add(coinPanel, coinLed, coinLed2);
 
-  // Glowing illuminated marquee header
   const marCan = makeCanvas(256, 64);
   const mCtx = marCan.getContext('2d');
   mCtx.fillStyle = '#182442'; mCtx.fillRect(0, 0, 256, 64);
@@ -1428,7 +1374,6 @@ function buildHeroProp(parent, layout, config) {
   marquee.position.set(0, 1.40, 0.156);
   g.add(marquee);
 
-  // Framed CRT bezel sitting proud of cabUpper (front face at z = +0.15) so tilted screen never clips!
   const crtBezel = new THREE.Mesh(
     new RoundedBoxGeometry(0.56, 0.45, 0.045, 2, 0.010),
     new THREE.MeshStandardMaterial({ color: '#141822', roughness: 0.45, metalness: 0.35 }),
@@ -1437,7 +1382,6 @@ function buildHeroProp(parent, layout, config) {
   crtBezel.rotation.x = -0.06;
   g.add(crtBezel);
 
-  // Animated CRT pixel whale screen
   const scrCan = makeCanvas(256, 224);
   const sCtx = scrCan.getContext('2d');
   const scrTex = makeTex(scrCan, { srgb: true });
@@ -1478,7 +1422,6 @@ function buildHeroProp(parent, layout, config) {
   crt.position.set(0, 1.12, 0.198); crt.rotation.x = -0.06;
   g.add(crt);
 
-  // Joystick & arcade buttons positioned forward on controlDeck so they never block CRT text
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.065, 8), brassMat);
   stick.position.set(-0.15, 0.875, 0.255);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), new THREE.MeshStandardMaterial({ color: '#e6495c', roughness: 0.25 }));
@@ -1493,7 +1436,6 @@ function buildHeroProp(parent, layout, config) {
   return { isFloorHero: true, vinylDisc, arcadeScreenCtrl, shipGroup, scopeTube, tabletopOrb: { ring1, ring2 } };
 }
 
-// ── 6. Firefly Terrarium & Trailing Pothos ───────────────────────────────────
 function buildTerrarium(parent, pos) {
   const g = new THREE.Group();
   g.position.set(...pos);
@@ -1541,14 +1483,12 @@ function buildTerrarium(parent, pos) {
   return { group: g, fireflies };
 }
 
-// ── 7. Polaroid Memory Twine Wall & Star Shadowbox ───────────────────────────
 function buildWallStories(parent, layout, config) {
   const { dna, serialNo, handle, starLit } = config;
   const theme = THEME_PRESETS[dna.theme] || THEME_PRESETS.cream_studio;
   const brassMat = new THREE.MeshStandardMaterial({ color: theme.metal.frameColor, roughness: 0.25, metalness: 0.90 });
   const darkWood = createWoodMaterial(dna.theme, { dark: true, roughness: 0.36 });
 
-  // Twine + 4 personalized polaroids
   const p0 = new THREE.Vector3(...layout.polaroidLine.p0);
   const p1 = new THREE.Vector3(...layout.polaroidLine.p1);
   const pts = [];
@@ -1588,7 +1528,6 @@ function buildWallStories(parent, layout, config) {
     polaroids.push({ pivot: piv, baseZ, phase: i * 1.4 });
   }
 
-  // Dedicated illuminated GitHub Star 3D faceted shadowbox
   const starBox = new THREE.Group();
   starBox.name = 'star_shadowbox';
   starBox.position.set(...layout.starBoxPos);
@@ -1649,7 +1588,6 @@ function buildWallStories(parent, layout, config) {
   plate.position.set(0, -0.38, 0.015);
   starBox.add(plate);
 
-  // Dedicated picture-light bar above shadowbox
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.24), brassMat);
   arm.position.set(0, h / 2 + 0.07, 0.10);
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.54, 14), brassMat);
@@ -1662,7 +1600,6 @@ function buildWallStories(parent, layout, config) {
   });
   const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.016, 0.018), picLedMat);
   ledStrip.position.set(0, h / 2 + 0.036, 0.215);
-  // Soft museum gallery wall-wash glow beneath the picture light bar
   const starWashMat = createSoftGlowMaterial('#ffd170', starLit ? 0.34 : 0.0);
   const starWash = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 2.05), starWashMat);
   starWash.position.set(0, 0.08, -0.025);
@@ -1685,7 +1622,6 @@ function buildWallStories(parent, layout, config) {
   };
 }
 
-// ── 8. Side Table + Red Wax Seal Welcome Letter + Scented Candle ─────────────
 function buildLetterTable(parent, sideTableSlot, lowTableMesh, themeKey) {
   const theme = THEME_PRESETS[themeKey] || THEME_PRESETS.cream_studio;
   const g = new THREE.Group();
@@ -1717,7 +1653,6 @@ function buildLetterTable(parent, sideTableSlot, lowTableMesh, themeKey) {
   }
 
   const ty = sideTableSlot.topY;
-  // Red wax seal welcome letter
   const letterGroup = new THREE.Group();
   letterGroup.name = 'wax_welcome_letter';
   letterGroup.position.set(-0.04, ty + 0.012, 0.04);
@@ -1745,7 +1680,6 @@ function buildLetterTable(parent, sideTableSlot, lowTableMesh, themeKey) {
   opener.position.set(0.02, ty + 0.004, 0.19); opener.rotation.y = 0.18;
   g.add(opener);
 
-  // Scented glass jar candle
   const candle = new THREE.Group();
   candle.position.set(0.18, ty, -0.14);
   g.add(candle);
@@ -1772,7 +1706,6 @@ function buildLetterTable(parent, sideTableSlot, lowTableMesh, themeKey) {
   flameHalo.userData.nonInteractive = true;
   candle.add(jar, wax, flame, flameHalo);
 
-  // Subtle golden candlelit tabletop halo around the welcome letter
   const candlePoolMat = createSoftGlowMaterial('#ffae48', 0.26);
   const candlePool = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), candlePoolMat);
   candlePool.rotation.x = -Math.PI / 2;
@@ -1783,14 +1716,12 @@ function buildLetterTable(parent, sideTableSlot, lowTableMesh, themeKey) {
   return { group: g, letterGroup, flame, flameHalo, flameHaloMat, candlePoolMat };
 }
 
-// ── 8B. Days-Together Physical Growth Milestone Keepsakes (7d / 30d / 100d) ──
 function createHundredDayEmblemTexture() {
   const can = makeCanvas(512, 512);
   const ctx = can.getContext('2d');
   const cx = 256;
   const cy = 256;
 
-  // Brushed copper-gold metallic radial sheen disc
   const bg = ctx.createRadialGradient(cx - 54, cy - 64, 24, cx, cy, 248);
   bg.addColorStop(0, '#7c4f26');
   bg.addColorStop(0.45, '#4b2d15');
@@ -1799,7 +1730,6 @@ function createHundredDayEmblemTexture() {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Fine lathe-brushed concentric copper-gold micro-rings
   for (let r = 24; r < 246; r += 5) {
     ctx.strokeStyle = r % 10 === 0 ? 'rgba(255, 224, 162, 0.08)' : 'rgba(20, 10, 4, 0.14)';
     ctx.lineWidth = 1.5;
@@ -1808,7 +1738,6 @@ function createHundredDayEmblemTexture() {
     ctx.stroke();
   }
 
-  // Stepped double champagne-copper rim + 36 beaded perimeter studs
   ctx.strokeStyle = '#eec274';
   ctx.lineWidth = 8;
   ctx.beginPath();
@@ -1829,14 +1758,12 @@ function createHundredDayEmblemTexture() {
     ctx.fill();
   }
 
-  // Top star crest
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffe59c';
   ctx.font = '700 42px "Segoe UI", sans-serif';
   ctx.fillText('★', cx, 102);
 
-  // Hero "100" numeral with metallic copper-gold gradient + carved shadow
   const numGrad = ctx.createLinearGradient(0, 136, 0, 260);
   numGrad.addColorStop(0, '#fff5d4');
   numGrad.addColorStop(0.5, '#f2c16b');
@@ -1847,14 +1774,12 @@ function createHundredDayEmblemTexture() {
   ctx.fillStyle = numGrad;
   ctx.fillText('100', cx, 200);
 
-  // "DAYS" register
   ctx.font = '700 42px Consolas, "Segoe UI", sans-serif';
   ctx.fillStyle = 'rgba(14, 6, 2, 0.65)';
   ctx.fillText('DAYS', cx, 286);
   ctx.fillStyle = '#f6d48b';
   ctx.fillText('DAYS', cx, 282);
 
-  // Delicate horizontal divider
   ctx.strokeStyle = 'rgba(244, 204, 128, 0.65)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -1862,7 +1787,6 @@ function createHundredDayEmblemTexture() {
   ctx.lineTo(cx + 102, 318);
   ctx.stroke();
 
-  // Chinese subtitle "百日同行"
   ctx.font = '700 48px "Microsoft YaHei", "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = 'rgba(14, 6, 2, 0.72)';
   ctx.fillText('百日同行', cx, 366);
@@ -1887,7 +1811,6 @@ function buildMilestoneVase7d(sideTableGroup, sideTableSlot, accentKey) {
   }
   sideTableGroup.add(g);
 
-  // Sculpted clear-tint glass bottle vase
   const vasePts = [
     new THREE.Vector2(0.001, 0.0),
     new THREE.Vector2(0.044, 0.0),
@@ -1911,14 +1834,12 @@ function buildMilestoneVase7d(sideTableGroup, sideTableSlot, accentKey) {
   vase.castShadow = true;
   g.add(vase);
 
-  // Twine collar ribbon tied around bottle neck
   const twineMat = new THREE.MeshStandardMaterial({ color: '#b89468', roughness: 0.90 });
   const neckTie = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0045, 6, 18), twineMat);
   neckTie.rotation.x = Math.PI / 2;
   neckTie.position.y = 0.146;
   g.add(neckTie);
 
-  // Dried botanical stems & bouquet (pampas plumes + dried strawflowers + golden eucalyptus)
   const stemMat = new THREE.MeshStandardMaterial({ color: '#9c7c52', roughness: 0.85 });
   const plumeMatA = new THREE.MeshPhysicalMaterial({ color: '#f5ead6', roughness: 0.94, sheen: 0.72, sheenColor: new THREE.Color('#fff9ed') });
   const plumeMatB = new THREE.MeshPhysicalMaterial({ color: '#e6d2b2', roughness: 0.92, sheen: 0.65 });
@@ -2004,7 +1925,6 @@ function buildMilestoneTrophy30d(zoneGroup, trophySlot, themeKey) {
     metalness: 0.92,
   });
 
-  // Stepped dark walnut trophy plinth + tiny brass front nameplate
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.036, 8), darkWood);
   plinth.position.y = 0.018;
   plinth.castShadow = true;
@@ -2014,7 +1934,6 @@ function buildMilestoneTrophy30d(zoneGroup, trophySlot, themeKey) {
   plate.position.set(0, 0.018, 0.058);
   g.add(plinth, collar, plate);
 
-  // Fluted turned brass chalice stem
   const stemPts = [
     new THREE.Vector2(0.040, 0.046),
     new THREE.Vector2(0.022, 0.062),
@@ -2027,7 +1946,6 @@ function buildMilestoneTrophy30d(zoneGroup, trophySlot, themeKey) {
   stem.castShadow = true;
   g.add(stem);
 
-  // Miniature 3D faceted starlight crown + celestial orbital ring
   const miniStar = new THREE.Mesh(buildStarFacetedGeometry(0.056, 0.024, 0.020), starGoldMat);
   miniStar.position.y = 0.194;
   miniStar.castShadow = true;
@@ -2042,7 +1960,6 @@ function buildMilestoneTrophy30d(zoneGroup, trophySlot, themeKey) {
 function buildMilestoneEmblem100d(parent, starBoxPos) {
   const g = new THREE.Group();
   g.name = 'milestone_100d_emblem';
-  // Mounted flush on the back wall directly beneath the Star shadowbox (safe clearance above wainscot & cabinets!)
   g.position.set(starBoxPos[0], starBoxPos[1] - 0.84, -2.885);
   parent.add(g);
 
@@ -2056,14 +1973,12 @@ function buildMilestoneEmblem100d(parent, starBoxPos) {
     roughness: 0.86,
   });
 
-  // Top suspension ribbon + brass bail ring linking visually to the Star shadowbox
   const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.052, 0.008), ribbonMat);
   ribbon.position.set(0, 0.204, 0.004);
   const bail = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 8, 18), copperGoldMat);
   bail.position.set(0, 0.184, 0.010);
   g.add(ribbon, bail);
 
-  // Brushed copper-gold stepped medallion body + raised rim
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.174, 0.182, 0.022, 36), copperGoldMat);
   body.rotation.x = Math.PI / 2;
   body.position.z = 0.011;
@@ -2072,7 +1987,6 @@ function buildMilestoneEmblem100d(parent, starBoxPos) {
   rim.position.z = 0.017;
   g.add(body, rim);
 
-  // Engraved "100 DAYS 百日同行" brushed metallic emblem face
   const faceMat = new THREE.MeshStandardMaterial({
     map: createHundredDayEmblemTexture(),
     emissive: new THREE.Color('#6b4118'),
@@ -2087,7 +2001,6 @@ function buildMilestoneEmblem100d(parent, starBoxPos) {
   return g;
 }
 
-// ── 9. Master Room Props & Whale Assembly ────────────────────────────────────
 export async function buildPropsAndWhale(scene, arch, config) {
   const { dna, starLit } = config;
   const layout = ROOM_LAYOUTS[dna.layout] || ROOM_LAYOUTS.classic_studio;
@@ -2098,7 +2011,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
   root.name = 'props_and_whale';
   scene.add(root);
 
-  // Dynamically recolor KayKit CC0 atlas for this theme + accentPalette
   const kayMat = await createKayKitMaterial(KAYKIT_ATLAS_URI, dna.theme, dna.accentPalette);
   const loader = new GLTFLoader();
 
@@ -2125,7 +2037,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
   const catalog = Object.fromEntries(loadedEntries);
   const take = (k) => catalog[k].clone(true);
 
-  // Seating (armchair_pillows or couch_pillows)
   const seating = take(layout.seating.model);
   seating.scale.setScalar(layout.seating.scale);
   seating.position.set(...layout.seating.pos);
@@ -2134,7 +2045,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
 
   const traits = deriveRoomTraits(dna, config.traitOverrides || null);
 
-  // Floor standing lamp (4 distinct silhouettes: linen_cone / arc_fishing / pleated_vintage / akari_lantern)
   const floorLampBundle = buildThemedFloorLamp(
     root,
     layout.floorLamp,
@@ -2153,7 +2063,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     baseBulbColor,
   } = floorLampBundle;
 
-  // Primary & optional secondary cabinet
   const primCab = take(layout.primaryCabinet.model);
   primCab.scale.setScalar(layout.primaryCabinet.scale);
   primCab.position.set(...layout.primaryCabinet.pos);
@@ -2176,7 +2085,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     root.add(frame);
   }
 
-  // Wall shelves
   for (const sh of layout.wallShelves) {
     const shelf = take(sh.model);
     shelf.scale.setScalar(sh.scale);
@@ -2184,7 +2092,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     root.add(shelf);
   }
 
-  // Desk chair (mounted only for geek_desk; other 3 core zones provide their own pouf/barstool/studio stool!)
   if (traits.zoneStyle === 'geek_desk') {
     const deskChair = take(layout.deskChair.model);
     deskChair.scale.setScalar(layout.deskChair.scale);
@@ -2193,7 +2100,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     root.add(deskChair);
   }
 
-  // Window sill mini cactus & glowing fairy jar (aligned cleanly with each windowStyle's sill height!)
   const sillY = arch.sillInfo.y;
   const sillZ = arch.sillInfo.zCenter;
   const sillOff = Math.min(0.52, arch.sillInfo.halfSpan * 0.65);
@@ -2217,10 +2123,8 @@ export async function buildPropsAndWhale(scene, arch, config) {
   sillJar.add(sjGlass, sjOrb, sjCap);
   root.add(sillJar);
 
-  // 4 Distinct Floor Rug Styles (striped_woven / round_braided / cloud_plush / persian_vintage)
   buildThemedRug(root, layout.whaleZone, traits.rugStyle, dna.accentPalette);
 
-  // 4 Distinct Whale Beds + 4 Distinct Night Lamps + Plush Whale
   const { nestGroup, moonGroup, moonGlowMat } = buildWhaleBedAndNightLamp(
     root,
     layout.whaleZone,
@@ -2235,14 +2139,12 @@ export async function buildPropsAndWhale(scene, arch, config) {
   whale.whaleRoot.rotation.y = layout.whaleZone.whaleRotY;
   nestGroup.add(whale.whaleRoot);
 
-  // Sculpted botanical plant
   const plant = buildBotanicalPlant(dna.plantStyle, dna.accentPalette);
   plant.scale.setScalar(layout.plantSlot.scale);
   plant.position.set(...layout.plantSlot.pos);
   plant.rotation.y = layout.plantSlot.rotY;
   root.add(plant);
 
-  // 4 Distinct Core Functional Zones (geek_desk / hearth_library / tea_coffee_bar / atelier_music)
   let deskBundle;
   if (traits.zoneStyle === 'hearth_library') {
     deskBundle = buildHearthLibraryZone(root, layout.desk, layout.deskChair, config);
@@ -2255,7 +2157,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     deskBundle.zoneStyle = 'geek_desk';
   }
 
-  // Hero prop (tabletop or floor) + tasteful complementary floor vignette when heroProp is tabletop
   const heroBundle = buildHeroProp(root, layout, config);
   let floorArmillary = null;
   if (!heroBundle.isFloorHero) {
@@ -2290,7 +2191,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     floorArmillary = { ring1: r1, ring2: r2 };
   }
 
-  // Firefly terrarium + polaroid memory wall + Star shadowbox + side table with red wax letter
   const terrarium = buildTerrarium(root, layout.terrariumPos);
   const wallStory = buildWallStories(root, layout, config);
   const sideTable = buildLetterTable(
@@ -2300,7 +2200,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     dna.theme,
   );
 
-  // Days-together physical growth milestone keepsakes (hidden when unlit or daysTogether < 7)
   const daysTogether = Math.max(1, Math.floor(Number(config.daysTogether) || 1));
   const milestoneGroups = [];
   if (daysTogether >= 7) {
@@ -2319,7 +2218,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     milestoneGroups.push(emblem100d);
   }
 
-  // Soft baked contact AO decals under every grounded furniture item (eliminates any floating look!)
   const aoStrong = createContactShadowMaterial(0.38);
   const aoSoft = createContactShadowMaterial(0.26);
   const aoSpots = [
@@ -2344,7 +2242,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     root.add(decal);
   }
 
-  // Ambient floating golden dust motes (room-wide + extra shimmering motes inside the window beam!)
   const moonPoolMat = createSoftGlowMaterial('#ffb24c', 0.32);
   const moonPool = new THREE.Mesh(new THREE.PlaneGeometry(1.90, 1.90), moonPoolMat);
   moonPool.rotation.x = -Math.PI / 2;
@@ -2391,7 +2288,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
   });
   root.add(new THREE.Points(dustGeo, dustMat));
 
-  // Reusable 3D heart & mini star particle geometries for petting + unlock FX
   const hShape = new THREE.Shape();
   hShape.moveTo(0, 0);
   hShape.bezierCurveTo(-0.04, 0.04, -0.09, 0.01, -0.07, -0.04);
@@ -2405,7 +2301,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
   const sparkStarGeo = buildStarFacetedGeometry(0.055, 0.024, 0.018);
   const emberSparkGeo = new THREE.OctahedronGeometry(0.026, 0);
 
-  // Cute 3D eighth-note geometry for vinyl turntable music burst
   const noteShape = new THREE.Shape();
   noteShape.absellipse(-0.016, -0.036, 0.024, 0.017, 0, Math.PI * 2, false, 0.25);
   const stemShape = new THREE.Shape();
@@ -2432,7 +2327,7 @@ export async function buildPropsAndWhale(scene, arch, config) {
     if (!origin) return;
     const count = 5;
     for (let i = 0; i < count; i++) {
-      const useNote = i % 2 === 0; // 3 music notes + 2 starlight sparkles
+      const useNote = i % 2 === 0;
       const col = useNote ? '#ffe285' : '#fff3c2';
       const m = new THREE.Mesh(
         useNote ? musicNoteGeo : sparkStarGeo,
@@ -2519,7 +2414,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
   }
 
   function spawnStarUnlockFx() {
-    // Golden stardust rising from the Star shadowbox, front collector plaque, and around the whale!
     const origins = [
       layout.starBoxPos,
       [-0.04, 0.0, 3.10],
@@ -2582,7 +2476,6 @@ export async function buildPropsAndWhale(scene, arch, config) {
     floorPoolMat.opacity = baseFloorPoolOpacity * f;
   }
 
-  // Anchor coordinates for dynamic lights matching this layout
   const lightAnchors = {
     moonPos: [layout.whaleZone.moonPos[0], 0.48, layout.whaleZone.moonPos[2]],
     deskLampPos: [deskBundle.deskLampWorld.x, deskBundle.deskLampWorld.y, deskBundle.deskLampWorld.z],

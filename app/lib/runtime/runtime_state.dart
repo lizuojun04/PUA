@@ -12,36 +12,26 @@ import 'runtime_bridge.dart';
 
 final runtimeBridgeProvider = Provider<RuntimeBridge>((ref) => RuntimeBridge());
 
-/// [RuntimeBridge.batteryExempt]; invalidate to read it again.
 final batteryExemptProvider = FutureProvider<bool?>((ref) => ref.watch(runtimeBridgeProvider).batteryExempt());
 
-/// Re-read after native status changes and when returning from system settings.
-/// Native failures must settle the pending update, not wait for automatic retries.
 final backgroundProtectionProvider = FutureProvider.autoDispose<BackgroundProtection?>((ref) {
   ref.watch(localRuntimeProvider.select((s) => s.status));
   return ref.watch(runtimeBridgeProvider).backgroundProtection();
 }, retry: (_, _) => null);
 
-/// A one-off message from the runtime (e.g. "已用安全模式启动"); [seq] tells repeats apart.
 class RuntimeNotice {
   const RuntimeNotice(this.seq, this.text);
   final int seq;
   final String text;
 }
 
-/// What the engine reported about moving saved paths when the app's container changed
-/// (runtime/ios/storage/preload.mjs). Only ever said on iOS, and said again at every start while
-/// it's still true.
 enum RelocationIssue {
-  /// Old history whose original location can't be proven: it's kept as it is, not repaired.
   originUnavailable('[IOS_RELOCATION_ORIGIN_UNAVAILABLE]'),
 
-  /// Some conversations couldn't be moved and were set aside with the reason.
   sessionIsolated('[IOS_RELOCATION_SESSION_ISOLATED]');
 
   const RelocationIssue(this.code);
 
-  /// How Node prints the warning's code. The rest of the line isn't for matching on.
   final String code;
 
   String get text => switch (this) {
@@ -50,7 +40,6 @@ enum RelocationIssue {
   };
 }
 
-/// What the UI needs to know about the local runtime.
 class LocalRuntimeState {
   const LocalRuntimeState({
     this.status = const RuntimeStatus.unknown(),
@@ -64,17 +53,12 @@ class LocalRuntimeState {
   final RuntimeStatus status;
   final RuntimeProgressEvent? progress;
 
-  /// False until the first status arrives from the native side.
   final bool loaded;
 
-  /// The latest notice; shown once by `SafeModeNoticeListener`.
   final RuntimeNotice? notice;
 
-  /// False when this build has no native runtime at all (no `dsh/runtime`
-  /// handler, e.g. HarmonyOS before its engine host lands): only remote hosts.
   final bool available;
 
-  /// What this start of the engine reported; cleared when the next one begins.
   final Set<RelocationIssue> relocation;
 
   LocalRuntimeState copyWith({
@@ -95,7 +79,6 @@ class LocalRuntimeState {
   );
 }
 
-/// A restart acknowledgement is not a completed filesystem reset.
 enum RuntimeResetOutcome { completed, pendingReopen }
 
 enum RuntimeResetCommitState { notCommitted, unknown, committed }
@@ -109,7 +92,6 @@ class RuntimeResetFailure implements Exception {
   String toString() => 'RuntimeResetFailure: ${commitState.name}';
 }
 
-/// A committed or uncertain request must not be treated as a rolled-back reset.
 class RuntimeResetPending extends RuntimeResetFailure {
   const RuntimeResetPending(Object cause, {RuntimeResetCommitState commitState = RuntimeResetCommitState.committed})
     : super(commitState, cause);
@@ -120,14 +102,12 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
   StreamSubscription<RuntimeEvent>? _sub;
   var _statusRevision = 0;
 
-  /// Said once per launch of the app: the engine repeats these at every start.
   final _relocationSaid = <RelocationIssue>{};
 
   RuntimeBridge get _bridge => ref.read(runtimeBridgeProvider);
 
   @override
   LocalRuntimeState build() {
-    // Keep collecting before the log screen opens, without watching its updates.
     ref.read(localRuntimeLogsProvider);
     _sub = _bridge.events.listen(_onEvent, onError: (_) {});
     ref.onDispose(() => _sub?.cancel());
@@ -137,7 +117,6 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
 
   Future<void> _refresh() async {
     final r = ref;
-    // A later query or status event retires this in-flight snapshot.
     final revision = ++_statusRevision;
     try {
       final status = await _bridge.status();
@@ -180,15 +159,11 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
     return _bridge.install();
   }
 
-  /// Installs without what a reset kept but could not put back.
   Future<void> installDroppingKept() {
     ref.read(readListCredentialEpochProvider.notifier).advance();
     return _bridge.install(dropKept: true);
   }
 
-  /// The API key is not passed here: it is written to DSH's own credential store
-  /// after connecting (see connection_state.dart), so it can change without a restart.
-  /// Keeps the current mode: in safe mode this starts safe mode again.
   Future<void> start() {
     final settings = ref.read(settingsProvider);
     return _startOrReopen(
@@ -196,7 +171,6 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
     );
   }
 
-  /// Starts in [mode]; [EngineMode.normal] from safe mode begins the two-minute trial.
   Future<void> startIn(EngineMode mode) {
     final settings = ref.read(settingsProvider);
     return _startOrReopen(
@@ -204,8 +178,6 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
     );
   }
 
-  /// HarmonyOS's engine runs in the app's own process and only once, so a second
-  /// start takes a new process. Every stop-then-start in the app ends up here.
   Future<void> _startOrReopen(Future<void> Function() start) async {
     try {
       await start();
@@ -214,7 +186,6 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
       try {
         await _bridge.reopenApp();
       } on PlatformException {
-        // The system says no while the app isn't on top, or within 3 s of the last time.
         state = state.copyWith(notice: RuntimeNotice((state.notice?.seq ?? 0) + 1, appL10n.engineReopenFailed));
       }
     }
@@ -224,12 +195,10 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
 
   Future<void> reset() => resetKeeping(const ResetKeep());
 
-  /// Deletes without automatically reinstalling; [keep] returns on an explicit install.
   Future<void> resetKeeping(ResetKeep keep) async {
     await _resetRuntime(keep, reinstall: false);
   }
 
-  /// The HarmonyOS reset entry may opt in; uninstall continues using [resetKeeping].
   Future<RuntimeResetOutcome> resetAndReinstall(ResetKeep keep) => _resetRuntime(keep, reinstall: true);
 
   Future<RuntimeResetOutcome> _resetRuntime(ResetKeep keep, {required bool reinstall}) async {
@@ -242,14 +211,10 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
         await _bridge.reset(keep: keep);
       }
     } on PlatformException catch (error) {
-      // Other failures (including a conflicting older request) do not prove
-      // that this request's choices were durably accepted.
       if (error.code == 'ohos_reset_commit_unknown') {
         throw RuntimeResetPending(error, commitState: RuntimeResetCommitState.unknown);
       }
       if (error.code != 'ohos_reset_committed') {
-        // The OH reset handler marks every attempted journal-write failure as
-        // unknown; its other replies precede that write. Keep Android errors.
         if (error.code.startsWith('ohos_') || error.code == 'reset_busy') {
           throw RuntimeResetFailure(RuntimeResetCommitState.notCommitted, error);
         }
@@ -269,9 +234,6 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
 
 final localRuntimeProvider = NotifierProvider<LocalRuntimeController, LocalRuntimeState>(LocalRuntimeController.new);
 
-/// The last 1000 engine log lines. The native snapshot and the live batches share
-/// one sequence, so batches that arrive while the snapshot is read are neither lost
-/// nor shown twice.
 class LocalRuntimeLogsController extends Notifier<List<String>> {
   static const _maxLogs = 1000;
 
@@ -316,7 +278,6 @@ class LocalRuntimeLogsController extends Notifier<List<String>> {
         append(snapshot.entries);
         throughSeq = snapshot.throughSeq;
       } catch (_) {
-        // Live batches still give a useful tail.
         if (!r.mounted) return;
       }
       append(pending);

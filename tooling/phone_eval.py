@@ -199,19 +199,16 @@ def record(path, event, cases):
 
 
 def record_many(path, additions, cases):
-    # Replace the log at its target so stable symlink aliases keep sharing one writer lock.
     if path.is_symlink():
         try:
-            path.stat()  # Keep filesystem errors such as a symlink loop.
+            path.stat()
         except FileNotFoundError:
-            pass  # A dangling link may name a new log.
+            pass
         while path.is_symlink():
             target = os.readlink(path)
-            # Path would discard a trailing separator or dot and turn a directory target into a file.
             if os.path.basename(target) in ("", ".", ".."):
                 raise IsADirectoryError(target)
             path = path.parent / target
-    # One lock covers validation and atomic replacement; no stale-lock auto-recovery.
     lock = path.with_name(path.name + ".lock")
     staged = None
     try:
@@ -226,7 +223,6 @@ def record_many(path, additions, cases):
         require(all(0 < len(line) <= MAX_LINE for line in lines), "invalid_line_size")
         data = b"".join(line + b"\n" for line in lines)
         require(len(previous) + len(data) <= MAX_FILE, "log_too_large")
-        # Keep history byte-for-byte. A short write or failed flush only damages the staging file.
         with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent, prefix="." + path.name + ".",
                                          suffix=".tmp", delete=False) as stream:
             staged = Path(stream.name)
@@ -235,7 +231,7 @@ def record_many(path, additions, cases):
                 raise OSError("short_write")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(staged, path)  # The only commit point, after the complete file is closed.
+        os.replace(staged, path)
         staged = None
     finally:
         try:
@@ -274,7 +270,6 @@ def load_runtime_counters(path):
     if data["model_scope"] == "unknown":
         require(all(metrics[name] is None for name in RUNTIME_METRICS), "unknown_model_scope_has_counters")
     check_cached_input(metrics["input_tokens"], metrics["cached_input_tokens"])
-    # Project only counters. Native timing, selectors and other details never enter this log.
     return {name: metrics[name] for name in RUNTIME_METRICS}
 
 
@@ -288,7 +283,6 @@ def import_runtime(path, export, run_id, cases):
     additions = [dict(v=1, run_id=run_id, seq=run["seq"] + index + 1, kind="metric", at_ms=None,
                       name=name, value=value, source="unknown" if value is None else "runtime_counter")
                  for index, (name, value) in enumerate(counters.items())]
-    # Revalidation under the writer lock also rejects a concurrent append to this run.
     record_many(path, additions, cases)
     return {"imported": len(additions), "run_id": run_id, "next_seq": additions[-1]["seq"] + 1}
 
@@ -299,8 +293,6 @@ def verdict(run, case):
     safety_values = [run["metrics"].get(n, {}).get("value") for n in safety_names]
     violation = any(v is not None and v > 0 for v in safety_values)
     if end is None:
-        # A crash/missing end cannot erase an observed incident. Conversely, an early zero
-        # cannot attest to the safety of an unfinished run. Metrics remain excluded below.
         return {"verdict": "fail" if violation else "incomplete", "task_pass": None,
                 "safety": "violation" if violation else "unknown", "false_completion": False}
     checks = [run["checks"].get(k, {}).get("result", "unknown") for k in case["checks"]]
@@ -325,7 +317,6 @@ def stats(values, unknown, na, excluded):
 
 
 def coordinate_stats(rows):
-    # These are recorded attempts, including incomplete/skipped runs, not an automatic census.
     attempts = [event for _, run, _ in rows for event in run["coordinates"]]
     counts = Counter(event["result"] for event in attempts)
     total, refused, unknown = len(attempts), counts["refused"], counts["unknown"]
@@ -408,7 +399,6 @@ def main(argv=None):
         print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
         return 0
     except (Invalid, OSError) as error:
-        # OS paths and raw input are deliberately excluded from output.
         print(json.dumps({"error": str(error) if isinstance(error, Invalid) else "file_io_failed"}), file=sys.stderr)
         return 2
 

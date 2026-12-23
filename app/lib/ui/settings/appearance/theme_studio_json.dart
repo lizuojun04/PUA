@@ -1,6 +1,3 @@
-// The Theme Studio's raw view: the draft as theme.json, editable as text and checked by the same parser that
-// reads installed packs.
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -31,7 +28,6 @@ class _ThemeStudioJsonSheetState extends State<ThemeStudioJsonSheet> with FieldP
   ThemePack? _parsed;
   String? _error;
 
-  /// Where the text stops being JSON, when that is what is wrong with it.
   int? _errorAt;
   String? _note;
 
@@ -98,7 +94,6 @@ class _ThemeStudioJsonSheetState extends State<ThemeStudioJsonSheet> with FieldP
       _text.text = text;
       _check(text);
     });
-    // Typing keeps its caret; pasted text has none worth keeping.
     _goToError();
   }
 
@@ -157,7 +152,6 @@ class _ThemeStudioJsonSheetState extends State<ThemeStudioJsonSheet> with FieldP
               keyboardType: TextInputType.multiline,
               autocorrect: false,
               enableSuggestions: false,
-              // Curly quotes and long dashes are not JSON.
               smartQuotesType: SmartQuotesType.disabled,
               smartDashesType: SmartDashesType.disabled,
               style: AppType.mono(size: 12.5),

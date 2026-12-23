@@ -1,7 +1,3 @@
-// 「我的分享链接」: copy, delete with confirm + undo, empty state, row
-// geometry, and light / dark goldens. Regenerate the goldens with
-// `flutter test --update-goldens test/share_hosted/hosted_links_page_test.dart`.
-
 import 'package:dsh_app/share_hosted/hosted_client.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/share_hosted/hosted_crypto.dart';
@@ -29,7 +25,6 @@ final _now = DateTime(2026, 10, 25, 12);
 
 HostedLink _link(String id, String title, {DateTime? expires, HostedTtl ttl = HostedTtl.month}) => HostedLink(
   id: id,
-  // Fixed keys: the goldens don't show them, but keep runs identical.
   key: encodeHostedKey(List.generate(32, (i) => (i * 7 + id.codeUnitAt(0)) & 0xff)),
   deleteToken: 'token-$id-0123456789',
   title: title,
@@ -204,7 +199,6 @@ void main() {
       expect(linkExpiryText(expires, now), expected, reason: '$now / $expires');
     }
 
-    // The later instant has an earlier wall-clock time during the repeated hour.
     final earlier = tz.TZDateTime.from(DateTime.utc(2026, 11, 1, 5, 45), zone);
     final later = tz.TZDateTime.from(DateTime.utc(2026, 11, 1, 6, 15), zone);
     expect(earlier.hour, 1);
@@ -224,7 +218,6 @@ void main() {
     expect(find.text('11 月 24 日到期'), findsOneWidget);
     expect(find.text('永久有效'), findsOneWidget);
     expect(find.text('已过期'), findsOneWidget);
-    // An expired link can't be copied, only removed.
     final copyExpired = tester.widget<IconButton>(find.byKey(const ValueKey('hosted-copy-A000000004')));
     expect(copyExpired.onPressed, isNull);
   });
@@ -259,7 +252,6 @@ void main() {
     expect(find.text(appL10n.remoteHostedExpiresToday), findsOneWidget);
     expect(tester.widget<IconButton>(copy).onPressed, isNotNull);
 
-    // Changing the clock alone leaves the displayed row at its old time.
     now = expires;
     expect(find.text(appL10n.remoteHostedExpired), findsNothing);
     expect(tester.widget<IconButton>(copy).onPressed, isNotNull);

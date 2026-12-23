@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'import_report.dart';
 import 'regex/regex_types.dart';
 
-/// Dynamic patterns are deferred; importing never expands macros.
 enum TavernRegexCompatibility { compatible, literalFallback, incompatible, deferred, skipped }
 
 final class TavernRegexDiagnostic {
@@ -55,8 +54,6 @@ final class TavernRegexDiagnostic {
   );
 }
 
-/// Internal ids are independent of ST ids, so duplicate imports keep their
-/// original JSON and both ordered executions.
 final class TavernRegexScript {
   TavernRegexScript({
     required this.id,
@@ -74,7 +71,6 @@ final class TavernRegexScript {
   final DateTime importedAt;
   final List<TavernRegexDiagnostic> diagnostics;
   final TavernImportReport? _importReport;
-  // The record owns its raw JSON. Editing creates a new record with a new check.
   late final bool _reportStale = _importReport!.fingerprint != importFingerprint(TavernImportKind.regex, _raw);
   TavernImportReport? get importReport => _importReport?.withStale(_reportStale);
 
@@ -93,7 +89,6 @@ final class TavernRegexImportResult {
       List.unmodifiable([for (final script in scripts) ...script.diagnostics]);
 }
 
-/// Ephemeral text. A superseded result must not replace a newer view.
 final class TavernDisplayResult {
   TavernDisplayResult({
     required this.text,

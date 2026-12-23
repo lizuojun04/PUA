@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { LinuxInstallationOwner } from '../../ohos/linux/owner.mjs';
 import { linuxHostPaths, linuxHostLock } from '../../ohos/linux/host-paths.mjs';
 
-// owner imported the same capture module used by the sole production preload.
-// Mutate both late environment and the linked-binding lookup after that point.
 const original = linuxHostPaths(), lock = linuxHostLock();
 assert.equal(original.directory, process.argv[2]); assert.equal(typeof lock, 'function');
 let replacements = 0, downloads = 0;

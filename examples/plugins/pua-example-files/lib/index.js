@@ -1,5 +1,3 @@
-// NA v1.3: real selected bytes, read inside the awaited owning callback.
-// Only digests enter the view model; this example does not persist file content.
 import { createHash } from 'node:crypto'
 
 export const name = 'pua-example-files'
@@ -34,8 +32,6 @@ export function apply(ctx) {
           if (selection.status === 'cancelled') return
           if (selection.status === 'error') return { toast: english(event.locale) ? 'Files could not be read' : '未能读取文件' }
           const files = selection.files.map(file => {
-            // The service returns a copy. Retaining only the handle would be wrong:
-            // it is revoked as soon as this callback settles.
             const bytes = ctx.dshGo.readPickedFile(file.handle)
             return {
               title: file.name,

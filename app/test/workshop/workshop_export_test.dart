@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-/// Observe errors immediately, then let finally await every started operation.
 Future<Object?> _settled(Future<void> operation) async {
   try { await operation; return null; } on Object catch (error) { return error; }
 }
@@ -79,7 +78,6 @@ void main() {
   });
 
   test('different destination spellings queue and preserve a case-equivalent target', () async {
-    // Observe this ordinary temp directory, rather than inferring from the OS.
     final probe = File('${temp.path}/CaseProbe.tmp')..writeAsStringSync('probe');
     final caseInsensitive = File('${temp.path}/caseprobe.tmp').existsSync();
     probe.deleteSync();

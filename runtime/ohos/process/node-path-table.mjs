@@ -1,5 +1,3 @@
-// Fixed public Node 24.22.1 surface. Never infer path arguments from names at
-// runtime: an added/removed export requires an explicit compatibility review.
 export const pathOperations = Object.freeze({
   access: { paths: [0] }, appendFile: { paths: [0], fd: true, write: true },
   chmod: { paths: [0], write: true }, chown: { paths: [0], write: true },

@@ -1,12 +1,3 @@
-// Live zero-persistence preview for a Workshop theme pack.
-//
-// Calls [WorkshopRepository.prepareThemePreview] to load an already-installed
-// theme or verify and unpack a remote archive into an isolated temp directory
-// (never touching `<appSupport>/themes/` or SharedPreferences). Closing the
-// sheet via any path—exit button, drag dismiss, system back, install, or
-// unmount—guarantees [themePreviewOverrideProvider.clearThemePreview] and
-// [WorkshopThemePreviewSession.dispose].
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -29,8 +20,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'workshop_text.dart';
 
-/// Opens the temporary theme preview sheet for [entry].
-/// Returns `true` if the user chose "直接安装 / Install now", else `null`.
 Future<bool?> showWorkshopThemePreviewSheet(
   BuildContext context,
   WorkshopEntry entry, {
@@ -133,17 +122,13 @@ class _WorkshopThemePreviewSheetState extends ConsumerState<WorkshopThemePreview
       Future<void>.microtask(() {
         try {
           _previewOverride.clearThemePreview();
-        } on Object {
-          // Container already disposed.
-        }
+        } on Object catch (_) {}
         releaseSession();
       });
     } else {
       try {
         _previewOverride.clearThemePreview();
-      } on Object {
-        // Container already disposed.
-      }
+      } on Object catch (_) {}
       releaseSession();
     }
   }

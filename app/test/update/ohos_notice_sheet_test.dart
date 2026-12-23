@@ -1,6 +1,3 @@
-// HarmonyOS only tells: the update sheet offers the release page the feed
-// names, never a download, and says the page may not have a package yet.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
@@ -73,7 +70,6 @@ void main() {
     await _pump(tester, const UpdateSheet(), _Notice(_release(page: page)));
     expect(find.text(l10n.harmonyUpdateNoticeTitle), findsOneWidget);
     expect(find.text(l10n.harmonyUpdateNoticeText), findsOneWidget);
-    // Whether a phone can install a HAP by hand isn't for this to promise.
     expect(l10n.harmonyUpdateNoticeText, isNot(contains('手动安装')));
     expect(l10n.harmonyUpdateNoticeTitle, contains('获取方式'));
     expect(find.text(l10n.updateOpenReleasePage), findsOneWidget);

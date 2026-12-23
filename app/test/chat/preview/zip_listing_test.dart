@@ -1,6 +1,3 @@
-// A ZIP's contents from its central directory: sizes, folders, names,
-// a trailing comment, and only the bytes the directory needs.
-
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -35,7 +32,6 @@ void main() {
     expect(noise.parent, 'site');
     expect(entries[3].name, '摘要.md');
     expect(entries[3].parent, '报告');
-    // The tail, then the directory: never the 300 KB of data.
     expect(reads, hasLength(2));
     expect(reads.first.$2, lessThan(70 * 1024));
     expect(reads.fold<int>(0, (sum, r) => sum + r.$2), lessThan(big.length ~/ 2));
@@ -43,7 +39,6 @@ void main() {
 
   test('a trailing archive comment still finds the end record', () async {
     final bytes = _zip(Archive()..add(ArchiveFile.string('a.txt', 'a')));
-    // Patch in a comment: the end record's last field is its length.
     final comment = Uint8List.fromList(List.filled(1000, 0x41));
     final patched = Uint8List(bytes.length + comment.length)
       ..setAll(0, bytes)
@@ -74,7 +69,6 @@ void main() {
 
   test('a directory with fewer entries than the end record says is not listed as complete', () async {
     final bytes = _zip(Archive()..add(ArchiveFile.string('a.txt', 'a')));
-    // The end record's entry counts (this disk, total).
     ByteData.sublistView(bytes)
       ..setUint16(bytes.length - 22 + 8, 2, Endian.little)
       ..setUint16(bytes.length - 22 + 10, 2, Endian.little);
@@ -122,7 +116,6 @@ void main() {
   });
 
   test('legacy names that are not UTF-8 are read as code page 437', () {
-    // One entry by hand: flags 0, "café.txt" with 437's é (0x82).
     final name = [0x63, 0x61, 0x66, 0x82, 0x2e, 0x74, 0x78, 0x74];
     final entry = ByteData(46 + name.length)
       ..setUint32(0, 0x02014b50, Endian.little)

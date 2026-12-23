@@ -1,9 +1,3 @@
-// 添加 / 编辑 MCP 服务器: the official Connectors form on a phone — a remote
-// server (URL, headers, token or OAuth) or a local command (one row per
-// argument, environment, working directory). The Host validates, stores
-// secrets under credential references and refuses with its own words; the
-// page only checks what would make a save pointless.
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart'
@@ -28,21 +22,17 @@ import 'custom_mcp_errors.dart';
 import 'mcp_probe.dart';
 import 'mcp_server_advanced_page.dart';
 
-/// Names that hold a secret: their environment rows start out as secrets.
 final _secretName = RegExp('key|token|secret|passw|auth|credential|cookie', caseSensitive: false);
 
 class McpServerFormPage extends ConsumerStatefulWidget {
   const McpServerFormPage({super.key, this.existing});
 
-  /// Null to add one; an editable row (its [CustomMcpServer.draft] is set).
   final CustomMcpServer? existing;
 
   @override
   ConsumerState<McpServerFormPage> createState() => _McpServerFormPageState();
 }
 
-/// One header or environment row. A stored secret keeps its [ref] until a
-/// value replaces it.
 class _Pair {
   _Pair(McpDraftRow row, {this.autoSecret = false})
     : key = TextEditingController(text: row.key),
@@ -55,7 +45,6 @@ class _Pair {
   bool secret;
   final String? ref;
 
-  /// Follows the name until the person sets it ([_secretName]).
   bool autoSecret;
   final id = UniqueKey();
 
@@ -89,14 +78,11 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
   String? _formError;
   Map<_F, String> _errors = const {};
 
-  /// Bumped on every row added or removed, so [DiscardGuard] hears it.
   final _rows = ValueNotifier(0);
   late String _clean = _signature();
 
   bool get _editing => widget.existing != null;
 
-  /// The row a save or delete goes over: the one the page opened with, or the
-  /// one its advanced options page saved.
   late CustomMcpServer? _base = widget.existing;
 
   Listenable get _edits => Listenable.merge([
@@ -231,18 +217,14 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
   Future<void> _openAdvanced(CustomMcpServer server) async {
     final host = ref.read(activeConnectionProvider).value?.client;
     if (!await openMcpServerAdvanced(context, server) || !mounted) return;
-    // A row read from another Host is no base for this form.
     if (ref.read(activeConnectionProvider).value?.client != host) return;
     try {
       final list = await ref.read(customMcpActionsProvider).ensure();
       final now = list.servers.where((row) => row.id == server.id).firstOrNull;
-      // Only the advanced options may have moved: a server whose other fields
-      // changed elsewhere keeps the old base, so this form's save still stops.
       final before = _base;
       if (now == null || before == null || jsonEncode(now.draft?.toJson()) != jsonEncode(before.draft?.toJson())) return;
       if (mounted) setState(() => _base = now);
     } catch (_) {
-      // The next save reads the list again and says what is wrong.
     }
   }
 
@@ -303,7 +285,6 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
               ],
             ),
             if (http) ..._remote(l10n, mono, busy, flagged) else ..._local(l10n, mono, busy, flagged),
-            // Its own page writes the row: not while this one holds changes.
             if (existing != null && existing.state == 'on' && ref.watch(mcpServerRowApiProvider) != null)
               ListenableBuilder(
                 listenable: _edits,
@@ -319,8 +300,6 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
                   ],
                 ),
               ),
-            // The manager's probe and restart run the saved row: not while
-            // the page holds changes it would not test.
             if (existing != null && existing.state == 'on')
               ListenableBuilder(
                 listenable: _edits,
@@ -484,7 +463,6 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
         ),
       ],
     ),
-    // Its grant, once saved with OAuth: 连接 here or on the connectors page.
     if (widget.existing case final existing? when _initial.auth == McpAuthentication.oauth)
       ConnectorAccountSection(
         title: l10n.mcpSignIn,
@@ -582,8 +560,6 @@ class _McpServerFormPageState extends ConsumerState<McpServerFormPage> {
   ];
 }
 
-/// Header or environment rows: name, value, whether the value is a secret
-/// (stored in the Host's credentials, the config keeps a reference).
 class _PairSection extends StatelessWidget {
   const _PairSection({
     required this.kind,
@@ -595,7 +571,6 @@ class _PairSection extends StatelessWidget {
     required this.newPair,
   });
 
-  /// header / env: names the fields' keys.
   final String kind;
   final String title;
   final String addLabel;
@@ -680,7 +655,6 @@ class _PairSection extends StatelessWidget {
   }
 }
 
-/// 「密钥」 beside a value's label: a lock that is filled while it is on.
 class _SecretToggle extends StatelessWidget {
   const _SecretToggle({required this.on, required this.onChanged});
 
@@ -710,9 +684,6 @@ class _SecretToggle extends StatelessWidget {
   }
 }
 
-/// A value nobody should read over a shoulder, with a show / hide eye. A row
-/// flips [secret] while its name is typed; one field for both keeps its
-/// focus and text input connection through the flip.
 class _SecretField extends StatefulWidget {
   const _SecretField({
     super.key,
@@ -741,7 +712,6 @@ class _SecretFieldState extends State<_SecretField> {
   @override
   void didUpdateWidget(_SecretField old) {
     super.didUpdateWidget(old);
-    // A value made secret again starts hidden, whatever it showed before.
     if (widget.secret && !old.secret) _obscure = true;
   }
 
@@ -774,7 +744,6 @@ class _SecretFieldState extends State<_SecretField> {
   }
 }
 
-/// Opens the form; true once it saved or deleted.
 Future<bool> openMcpServerForm(BuildContext context, {CustomMcpServer? existing}) async =>
     await Navigator.of(
       context,

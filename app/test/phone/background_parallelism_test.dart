@@ -145,7 +145,6 @@ void main() {
     ]) {
       expect(BackgroundParallelism.parse({...valid, 'effectiveLimit': 0, 'reason': reason}), isNotNull);
     }
-    // Removed admission gates: a self-check or an old resource record never zeroes capacity.
     for (final reason in ['resourceRecovery', 'peerUnsupported']) {
       expect(BackgroundParallelism.parse({...valid, 'effectiveLimit': 0, 'reason': reason}), isNull);
     }
@@ -171,7 +170,7 @@ void main() {
     expect(h.native!.callsOf('setBackgroundParallelLimit').single.arguments, {'limit': 3});
     final capacity = phoneOf(tester).status.background.parallelism!;
     expect(capacity.configuredLimit, 3);
-    expect(capacity.effectiveLimit, 0); // Saving does not create a channel.
+    expect(capacity.effectiveLimit, 0);
     expect(phoneOf(tester).status.tasks.single.backgroundSlot, isTrue);
     expect(h.native!.methods, ['setBackgroundParallelLimit', 'status']);
   });

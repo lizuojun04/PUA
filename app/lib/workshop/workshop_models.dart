@@ -1,6 +1,3 @@
-// The v1 wire contract is services/share-worker/docs/workshop-api.md.
-// Nothing here reads credentials, local preferences or a widget tree.
-
 const workshopArchiveBytes = 50 * 1024 * 1024;
 const workshopExpandedBytes = 256 * 1024 * 1024;
 const workshopPreviewSide = 512;
@@ -21,17 +18,13 @@ const workshopLicenses = {
   'BSD-2-Clause', 'BSD-3-Clause', 'LicenseRef-Author-Permission',
 };
 
-/// Stable codes only: never put a key, server body or local path in an error.
 class WorkshopException implements Exception {
   const WorkshopException(this.code, {this.status, this.retryAfter, this.resultUnknown = false,
     this.mutationNotSent = false});
   final String code;
   final int? status;
   final Duration? retryAfter;
-  /// A write may have reached the server. Reconcile before claiming failure.
   final bool resultUnknown;
-  /// Preflight proved this mutation call did not reach the HTTP transport.
-  /// Earlier attempts with the same requestId may still have reached the server.
   final bool mutationNotSent;
   @override
   String toString() => 'WorkshopException($code)';
@@ -54,8 +47,6 @@ Uri workshopOrigin(Uri value) {
 }
 
 String _workshopOriginHost(String host) {
-  // Uri already validated the host. Normalize ordinary IPv6 by value; zone
-  // identifiers and IPvFuture keep their existing handling and support limits.
   if (!host.contains(':') || host.contains('%') || host.startsWith('[')) {
     return host;
   }
@@ -91,8 +82,6 @@ bool workshopSource(Object? value) {
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty;
 }
 
-/// The server permits 80-character SemVer, including numeric identifiers
-/// larger than int64. Compare their digit strings without losing precision.
 class WorkshopVersion implements Comparable<WorkshopVersion> {
   WorkshopVersion._(this.value, this.core, this.pre);
   final String value;
@@ -170,8 +159,6 @@ class WorkshopMetadata {
     final description = m.containsKey('description') ? m['description'] : '';
     final tags = m.containsKey('tags') ? m['tags'] : const <String>[];
     final supported = const {'pet', 'companion', 'theme'}.contains(m['kind']);
-    // Unknown public kinds retain their existing unsupported-kind projection;
-    // this client does not interpret their future preview source modes.
     final previewSource = supported ? m['previewSource'] : null;
     final hasCategory = m.containsKey('category');
     final rawCategory = hasCategory ? m['category'] : null;
@@ -226,7 +213,6 @@ class WorkshopMetadata {
   };
 }
 
-/// A registered public PNG. Its path is bound to this exact archive and image.
 class WorkshopPreview {
   WorkshopPreview._(this.path, this.sha256, this.size, this.width, this.height);
   factory WorkshopPreview.fromJson(Object? value, {required WorkshopMetadata metadata}) {
@@ -269,9 +255,6 @@ class WorkshopEntry {
   final WorkshopPreview? preview;
   final DateTime? publishedAt;
   final DateTime? updatedAt;
-  /// Prefer [publishedAt] (release approval timestamp) so metadata-only
-  /// backfills or edits (`patch-meta`) that bump [updatedAt] never flatten
-  /// the newest sort timeline; fall back to [updatedAt] for older fixtures.
   DateTime? get effectiveUpdatedAt => publishedAt ?? updatedAt;
   Map<String, Object?> toJson() => {
     ...metadata.toJson(submission: false),
@@ -301,8 +284,6 @@ class WorkshopWithdrawal {
 class WorkshopCatalog {
   WorkshopCatalog._(this.generatedAt, this.features, this.entries, this.withdrawn);
   factory WorkshopCatalog.fromJson(Object? value) {
-    // Entries over 20 MiB come in largeEntries, which apps from before the
-    // 50 MiB cap ignore (one such entry made their whole catalog invalid).
     final m = workshopMap(value), small = m['entries'], large = m['largeEntries'] ?? const <Object?>[], gone = m['withdrawn'];
     if (m['schema'] != 1 || small is! List || large is! List || small.length + large.length > 1000 || gone is! List || gone.length > 4000) {
       workshopInvalid('workshop_bad_catalog');
@@ -313,8 +294,6 @@ class WorkshopCatalog {
     if (largeEntries.isEmpty) {
       entries = smallEntries;
     } else {
-      // Merge server-partitioned large entries (>20 MiB) back into identity
-      // order so they never sink permanently to the bottom of the catalog.
       entries = <WorkshopEntry>[];
       var i = 0, j = 0;
       while (i < smallEntries.length && j < largeEntries.length) {
@@ -352,8 +331,6 @@ class WorkshopCatalog {
     final installedApp = WorkshopVersion.tryParse(appVersion.split('+').first);
     if (installedApp == null) return 'workshop_app_version_unknown';
     if (installedApp.compareTo(WorkshopVersion.tryParse(m.minApp)!) < 0) return 'workshop_min_app';
-    // The server may take larger uploads than this build: such an entry waits
-    // for an update instead of making the whole catalog unreadable.
     if (m.size > workshopArchiveBytes) return 'workshop_app_too_old';
     return null;
   }
@@ -379,8 +356,6 @@ class WorkshopPreviewCapabilities {
   final bool petIdleDownscale;
 }
 
-/// Where authors sign in. A null [clientId] means this deployment has not
-/// registered a GitHub OAuth App, so nobody can sign in to it yet.
 class WorkshopAccountCapabilities {
   WorkshopAccountCapabilities._(this.origin, this.clientId);
   factory WorkshopAccountCapabilities.fromJson(Object? value) {

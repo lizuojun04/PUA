@@ -15,11 +15,8 @@ class RestrictedSettingsTest {
     }
 
     @Test fun theOpModeSaysWhereThePersonIs() {
-        // A store install, or allowed on App info.
         assertEquals(CLEAR, RestrictedSettings.state(33, AppOpsManager.MODE_ALLOWED, 3))
-        // Sideloaded: the switch is greyed out and App info's ⋮ has nothing yet.
         assertEquals(GUARDED, RestrictedSettings.state(34, AppOpsManager.MODE_ERRORED, 4))
-        // The 「受限制的设置」 dialog was seen: ⋮ offers 「允许受限制的设置」 now.
         assertEquals(ACKNOWLEDGED, RestrictedSettings.state(34, AppOpsManager.MODE_IGNORED, 4))
     }
 
@@ -28,7 +25,6 @@ class RestrictedSettingsTest {
         assertEquals(GUARDED, RestrictedSettings.state(35, AppOpsManager.MODE_DEFAULT, 4))
         assertEquals(CLEAR, RestrictedSettings.state(35, AppOpsManager.MODE_DEFAULT, 2))
         assertEquals(CLEAR, RestrictedSettings.state(35, AppOpsManager.MODE_DEFAULT, 1))
-        // Unspecified source: can't be told.
         assertNull(RestrictedSettings.state(35, AppOpsManager.MODE_DEFAULT, 0))
         assertNull(RestrictedSettings.state(35, AppOpsManager.MODE_DEFAULT, null))
     }

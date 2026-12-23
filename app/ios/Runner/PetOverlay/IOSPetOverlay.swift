@@ -1,9 +1,6 @@
 import Flutter
 import UIKit
 
-/// iOS implementation of the existing dsh/pet_overlay contract. Register once
-/// with the same Flutter registrar as DshPlugin. All task IDs come from the
-/// authenticated IOSPhoneControl owner, never from this method channel.
 @MainActor
 final class IOSPetOverlay: NSObject {
   static let shared = IOSPetOverlay()
@@ -44,8 +41,6 @@ final class IOSPetOverlay: NSObject {
   private static let alwaysKey = "dsh.ios.petOverlay.alwaysShow"
   private static let optionalDefaultsKey = "dsh.ios.petOverlay.optionalDefaultsApplied"
 
-  /// The optional overlay starts off, including the first upgrade from the
-  /// old required-PiP flow. A later explicit user choice is preserved.
   static func configuration(from defaults: UserDefaults) -> (enabled: Bool, alwaysShow: Bool) {
     if !defaults.bool(forKey: optionalDefaultsKey) {
       defaults.set(false, forKey: enabledKey)
@@ -57,8 +52,6 @@ final class IOSPetOverlay: NSObject {
 
   var sourceView: UIView { picture.sourceView }
 
-  /// Configuration/asset readiness, not a claim that iOS is running us in the
-  /// background. It is an optional execution source, not phone admission.
   var isUsable: Bool {
     policy.enabled && !policy.snoozed && picture.supported && lastError == nil &&
       UIApplication.shared.isProtectedDataAvailable && picture.audioMayPrepare &&
@@ -70,7 +63,6 @@ final class IOSPetOverlay: NSObject {
   }
 
   var statusSnapshot: [String: Any] {
-    // An if chain rather than nested `??` with ternaries, which may not type-check in time.
     let reason: String?
     if let lastError {
       reason = lastError
@@ -81,16 +73,12 @@ final class IOSPetOverlay: NSObject {
     } else if policy.enabled && state.packID == nil {
       reason = "overlay_pet_not_selected"
     } else if policy.hasDemand && inForeground && !picture.inlineVisible {
-      // A missing/hidden inline host is current presentation state, not a
-      // lasting failure that blocks a later phone task from attaching its source.
       reason = "overlay_source_missing"
     } else {
       reason = nil
     }
     return [
       "enabled": policy.enabled, "alwaysShow": policy.alwaysShow,
-      // iOS has no Android overlay permission. Supported is not the same as
-      // possible/active; those remain explicit, separately observable fields.
       "permission": picture.supported ? "granted" : "denied",
       "canDraw": picture.supported, "accessibility": false,
       "snoozed": policy.snoozed, "showing": picture.active && !picture.suspended,
@@ -132,8 +120,6 @@ final class IOSPetOverlay: NSObject {
       guard let self else { return false }
       if self.policy.task != nil {
         if !playing { self.pauseCurrentTask() }
-        // A second system play tap cannot clear the admission lock. The user
-        // must return to the app and explicitly choose Continue or Stop.
         if self.policy.paused { self.policy.requestRestore(); self.presentStopConfirmation() }
         self.renderNow(force: true)
         self.emit()
@@ -202,8 +188,6 @@ final class IOSPetOverlay: NSObject {
     evaluate()
   }
 
-  /// A mainline status card can host the same source, replacing the temporary
-  /// visible native preview. Call on the main thread with an onscreen view.
   func attachSource(to host: UIView) {
     embeddedHost = host
     detachSource()
@@ -241,7 +225,6 @@ final class IOSPetOverlay: NSObject {
       dismissPrompt = nil
     }
     picture.setPaused(false)
-    // Immediate release unless the user separately selected alwaysShow.
     evaluate()
   }
 
@@ -284,7 +267,7 @@ final class IOSPetOverlay: NSObject {
       lastError = nil
       evaluate(); result(statusSnapshot)
     case "requestPermission": result(picture.supported)
-    case "openAppDetails": result(false) // No app-specific Android-style PiP permission page.
+    case "openAppDetails": result(false)
     case "startPictureInPicture":
       guard inForeground else { return foregroundRequired(result) }
       evaluate()
@@ -338,9 +321,6 @@ final class IOSPetOverlay: NSObject {
   }
 
   private func evaluate() {
-    // Keep the visible PiP running, but exclude its animated video and task
-    // text from system captures during phone control. Normal pet screenshots
-    // remain available after the task ends.
     picture.sourceView.displayLayer.preventsCapture = policy.task != nil
     if policy.enabled, let id = state.packID, let renderer {
       do {
@@ -362,8 +342,6 @@ final class IOSPetOverlay: NSObject {
     }
     attachVisibleSource()
     if inForeground && !picture.inlineVisible {
-      // Intentional for alwaysShow without an onscreen embedded host. Do not
-      // prepare from an invisible source or retain overlay_source_missing.
       stopDrawing()
       picture.stop()
       lastRender = nil
@@ -464,8 +442,6 @@ final class IOSPetOverlay: NSObject {
     if picture.active { picture.stop(keepInline: policy.hasDemand && isUsable) }
     evaluate()
     restoreConversation()
-    // Keep paused still permits a later foreground confirmation, independently
-    // of the one navigation request already consumed for this pause.
     presentStopConfirmation()
   }
 
@@ -473,8 +449,6 @@ final class IOSPetOverlay: NSObject {
     let recovered = failure.recover(protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable,
       audioMayPrepare: picture.audioMayPrepare)
     if recovered || (policy.hasDemand && isUsable) {
-      // With no demand this only restores configuration readiness. If a task
-      // was paused, evaluate cannot clear that policy or confirm another action.
       evaluate()
     } else {
       emit()
@@ -482,11 +456,8 @@ final class IOSPetOverlay: NSObject {
   }
 
   private func restoreConversation() {
-    // Consume before the external navigation callback, including reentrancy.
     guard policy.consumeRestore() else { return }
     if let task = policy.task {
-      // Phone requests are owned by the local embedded engine; this is the
-      // verified owner session, not whichever chat happens to be visible.
       SystemEntries.send(["kind": "chat", "host": "{\"kind\":\"local\",\"id\":\"local\"}",
         "sessionId": task.sessionID])
     } else if let target = state.target {
@@ -524,8 +495,6 @@ final class IOSPetOverlay: NSObject {
       guard finish(), let self, self.inForeground, self.policy.mayConfirmStop(id: id) else { return }
       self.policy.consumeRestore()
       self.onTaskStopConfirmed?(id)
-      // The phone owner ends the exact task through endPhoneTask; a failed or
-      // stale callback cannot make us pretend its task has ended.
       self.emit()
     })
     presenter.present(alert, animated: true)
@@ -550,8 +519,6 @@ final class IOSPetOverlay: NSObject {
         detachSource()
         window.addSubview(source)
         source.translatesAutoresizingMaskIntoConstraints = false
-        // Task-only transitional preview, below the top bar. The final visible
-        // status-card placement remains owned by mainline through attachSource.
         sourceConstraints = [source.widthAnchor.constraint(equalToConstant: 160),
           source.heightAnchor.constraint(equalToConstant: 106),
           source.trailingAnchor.constraint(equalTo: window.safeAreaLayoutGuide.trailingAnchor, constant: -12),
@@ -577,8 +544,6 @@ final class IOSPetOverlay: NSObject {
     prompt = nil
     stopPromptTaskID = nil
     visible?.dismiss(animated: false)
-    // Result callbacks can re-enter a method handler. Do not erase a new
-    // prompt's cleanup hook after delivering the old prompt's result.
     cancel?()
   }
 

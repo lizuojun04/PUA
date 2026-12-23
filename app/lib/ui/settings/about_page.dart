@@ -1,6 +1,3 @@
-// About PUA: app information, the original author and personal profiles,
-// then the brand mark, slogan and unofficial-app disclaimer.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,9 +18,7 @@ import '../update/update_tiles.dart';
 import 'easter_egg_sheet.dart';
 import 'settings_widgets.dart';
 
-/// The installed version as the app shows it: `0.9.6 (10271234)`.
 String installedVersionLabel(WidgetRef ref) {
-  // What Android reports as installed (the compiled-in constant until it does).
   final installed = ref.watch(appUpdateProvider.select((s) => s.current));
   return installed.build == null ? installed.name : '${installed.name} (${installed.build})';
 }
@@ -150,7 +145,6 @@ class AboutPage extends ConsumerWidget {
     try {
       if (await ref.read(starLinkOpenerProvider)(url)) return;
     } catch (_) {
-      // As with the project's link, fall back to copying when no browser opens.
     }
     var copied = true;
     try {
@@ -166,9 +160,6 @@ class AboutPage extends ConsumerWidget {
   }
 }
 
-/// The author's name row: completely quiet until tapped 4+ times in a row,
-/// escalating in haptic crispness up to the 10th knock. Once unlocked, wears
-/// a subtle keepsake pill that opens the Deep-Sea Keepsake Cabinet directly.
 class _AuthorKnockTile extends ConsumerStatefulWidget {
   const _AuthorKnockTile();
 
@@ -188,7 +179,6 @@ class _AuthorKnockTileState extends ConsumerState<_AuthorKnockTile> {
 
   Future<void> _onTap() async {
     final egg = ref.read(easterEggProvider);
-    // Already unlocked: a single tap opens the keepsake cabinet right away.
     if (egg.isUnlocked && _knocks == 0) {
       Feel.tap();
       await showEasterEggCabinetSheet(context, ref);

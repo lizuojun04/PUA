@@ -113,7 +113,6 @@ void main() {
       };
       await c.read(dsBotProvider.notifier).refresh();
       final before = old.endpoints.where((e) => e == 'state').length;
-      // The status is new, while the old widget is still mounted until a frame.
       if (failed) {
         pending.completeError(failure('view'));
       } else {

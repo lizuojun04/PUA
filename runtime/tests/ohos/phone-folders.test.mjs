@@ -1,5 +1,3 @@
-// Actual plugin control flow; chooser / permission service are explicit SDK
-// boundaries. In the first case permission presence comes from the real module.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

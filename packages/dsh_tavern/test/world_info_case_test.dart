@@ -25,8 +25,6 @@ void main() {
     for (final (input, expected) in mixed) {
       expect(lowercaseWorldInfoPlain(input), expected);
     }
-    // Isolated code units stay isolated; only the final complete pair is Adlam.
-    // This is a helper assertion, not a UTF-8/file round trip.
     final unpaired = String.fromCharCodes([0xd83a, 0x21, 0xdd00, 0xd800, 0x20, 0xdc00, 0x13a0, 0xd83a, 0xdd00]);
     expect(lowercaseWorldInfoPlain(unpaired).codeUnits, [
       0xd83a,
@@ -42,8 +40,6 @@ void main() {
   });
 
   test('world info lowercase keeps original context and UTF-16 code units', () {
-    // Literal expected values from Unicode default SpecialCasing and the
-    // retained fixed-ST/Node design evidence; no candidate-derived oracle.
     const cases = <(String, String)>[
       ('CAP海🌊', 'cap海🌊'),
       ('\u03a3', '\u03c3'),
@@ -64,12 +60,9 @@ void main() {
     for (final (input, expected) in cases) {
       expect(lowercaseWorldInfoPlain(input), expected, reason: input.codeUnits.toString());
     }
-    // This checks only the new conversion helper, not UTF-8/file persistence.
     final unpaired = String.fromCharCodes([0xd800, 0x41, 0x03a3, 0xdc00]);
     expect(lowercaseWorldInfoPlain(unpaired).codeUnits, [0xd800, 0x61, 0x03c2, 0xdc00]);
 
-    // Final_Sigma context across long Case_Ignorable chains, late special chars,
-    // and adjacent paired/unpaired surrogate combinations [H, H, L, L].
     final longPrefix = 'HELLO WORLD ' * 40;
     expect(
       lowercaseWorldInfoPlain('${longPrefix}A\u0345\u0345\u03a3\u0345\u0345!'),
@@ -79,18 +72,13 @@ void main() {
       lowercaseWorldInfoPlain('${longPrefix}A\u0345\u0345\u03a3\u0345\u0345B'),
       '${longPrefix.toLowerCase()}a\u0345\u0345\u03c3\u0345\u0345b',
     );
-    // [H1, H2, L1, L2] followed by Sigma: L2 is an unpaired surrogate boundary,
-    // so Sigma is NOT preceded by a cased character -> medial sigma U+03C3.
     final hhllBeforeSigma = String.fromCharCodes([0xd801, 0xd801, 0xdc00, 0xdc00, 0x03a3]);
     expect(lowercaseWorldInfoPlain(hhllBeforeSigma).codeUnits, [0xd801, 0xd801, 0xdc28, 0xdc00, 0x03c3]);
-    // [H1, H2, L1] (valid Deseret uppercase U+10400) followed by Sigma -> final sigma U+03C2.
     final hhlBeforeSigma = String.fromCharCodes([0xd801, 0xd801, 0xdc00, 0x03a3]);
     expect(lowercaseWorldInfoPlain(hhlBeforeSigma).codeUnits, [0xd801, 0xd801, 0xdc28, 0x03c2]);
   });
 }
 
-// Fixed Unicode 17 UnicodeData.txt field 13; literal pairs, not an offset oracle.
-// Original rows 4461–4546, 6550–6595 and 36680–36713 (one-based).
 // https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt
 const _unicode17FamilyPairs = <(int, int)>[
   (0x13a0, 0xab70),

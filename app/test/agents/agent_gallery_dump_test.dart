@@ -1,19 +1,3 @@
-// A screenshot tool, not a test: renders the external-agent pages (Agent 列表,
-// an agent's settings, sign-in and API keys, its chat with the sheets and the
-// details page) over fake providers, light and dark, and writes PNGs to a
-// folder so the UI can be judged by eye on a machine with no phone. The DSH
-// chat is drawn in the same states for side-by-side reference.
-//
-// Skipped unless DSH_AGENT_GALLERY_OUT names the output folder:
-//
-//   DSH_TEST_FONT_DIR=<fonts> DSH_AGENT_GALLERY_OUT=<folder> \
-//     flutter test --no-pub test/agents/agent_gallery_dump_test.dart
-//
-// Files are `<n>-<name>-<light|dark>.png`, 390×844 at 2x, zh_CN, the default
-// theme. The state is built through the real model classes: the Host's backend
-// list, API keys and sign-in answers from JSON, the conversation by feeding
-// agent events to AgentTranscript.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -69,12 +53,7 @@ import '../chat/support/sample_chat.dart';
 
 final _outDir = Platform.environment['DSH_AGENT_GALLERY_OUT'];
 
-// ── the Host ────────────────────────────────────────────────────────────────
 
-/// `GET /agent-backends` as the bridge answers it: Claude Agent on an API key,
-/// Codex installed and not signed in, agy missing but installable (or, for
-/// the pages that need it there, installed and not signed in), two ACP agents
-/// that are not on the Host.
 AgentBackendsSnapshot _backends({bool agyInstalled = false}) => AgentBackendsSnapshot.fromJson({
   'backends': [
     {
@@ -139,7 +118,6 @@ final _claudeKeys = AgentApiKeys.fromJson({
   ],
 });
 
-/// pi's custom endpoints, as the Host lists them from its models.json.
 final _piEndpoints = AgentApiKeys.fromJson({
   'backend': 'acp:pi',
   'keys': [
@@ -160,8 +138,6 @@ AgentApiKeys _keysOf(String backend) => switch (backend) {
   _ => AgentApiKeys.fromJson({'backend': backend, 'keys': const <Object?>[]}),
 };
 
-/// pi's services, as its own sign-in lists them: one connected by key, one
-/// by account, the rest waiting.
 const _piProviders = <Map<String, Object?>>[
   {'id': 'anthropic', 'name': 'Anthropic', 'apiKey': 'Anthropic API key', 'state': 'missing'},
   {'id': 'cerebras', 'name': 'Cerebras', 'apiKey': 'Cerebras API key', 'state': 'missing'},
@@ -213,7 +189,6 @@ const _piProviders = <Map<String, Object?>>[
   {'id': 'zai', 'name': 'Z.AI', 'apiKey': 'Z.AI API key', 'state': 'missing'},
 ];
 
-/// The Host's sign-in for each CLI (`auth` / `status`), as login.js answers.
 Map<String, Object?> _authStatus(String backend) => switch (backend) {
   'claude' => {
     'backend': 'claude',
@@ -240,8 +215,6 @@ Map<String, Object?> _authStatus(String backend) => switch (backend) {
   _ => {'backend': backend, 'method': 'paste-code', 'command': 'agy acp --login', 'login': true, 'auth': 'missing'},
 };
 
-/// The Host's model channels: one shared by two agents and DSH's sibling,
-/// one nobody uses yet, one custom address pi runs on.
 const _channels = <String, Object?>{
   'channels': [
     {
@@ -283,7 +256,6 @@ const _channels = <String, Object?>{
   ],
 };
 
-/// The agent channel's answers, op by op.
 Object? _answer(String op, Map<String, Object?> args) {
   final backend = args['backend'] as String? ?? '';
   switch (op) {
@@ -349,7 +321,6 @@ Object? _answer(String op, Map<String, Object?> args) {
   return const <String, Object?>{};
 }
 
-/// The channel's socket: every request is answered at once from [_answer].
 class _FakeSocket extends Stream<dynamic> implements WebSocket {
   final _out = StreamController<dynamic>();
 
@@ -364,7 +335,6 @@ class _FakeSocket extends Stream<dynamic> implements WebSocket {
   @override
   void add(dynamic data) {
     final message = jsonDecode(data as String) as Map<String, Object?>;
-    // Anything else on this socket (DSH's own mux, from the drawer) goes unanswered.
     final op = message['op'];
     if (_out.isClosed || op is! String) return;
     _out.add(jsonEncode({'id': message['id'], 'ok': true, 'result': _answer(op, message)}));
@@ -382,7 +352,6 @@ class _FakeSocket extends Stream<dynamic> implements WebSocket {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// A connection whose agent channel is [_FakeSocket]; nothing else is asked.
 class _FakeAgentHost extends DshConnection {
   _FakeAgentHost() : super(Uri.parse('http://127.0.0.1:9'));
 
@@ -392,7 +361,6 @@ class _FakeAgentHost extends DshConnection {
 
 HostConnection _connection() => HostConnection(client: DshClient(_FakeAgentHost()), isLocal: true);
 
-// ── the conversation ────────────────────────────────────────────────────────
 
 final _t0 = DateTime(2026, 10, 23, 14, 30);
 int _at(int seconds) => _t0.add(Duration(seconds: seconds)).millisecondsSinceEpoch;
@@ -441,7 +409,6 @@ const _claudeEfforts = [
   {'id': 'max', 'label': 'Max'},
 ];
 
-/// What an open Claude Agent session offers (`open` → `capabilities`).
 AgentSessionCapabilities _claudeCaps({String mode = 'default'}) => AgentSessionCapabilities.fromJson({
   'permissions': true,
   'questions': true,
@@ -486,7 +453,6 @@ Map<String, Object?> _ready({String mode = 'default'}) => {
   'title': '修复登录重复提交',
 };
 
-/// The first turn, finished: a question and a one-line answer.
 List<Map<String, Object?>> _firstTurn() => [
   {'type': 'turn.start', 'turn': 1, 'time': _at(0)},
   {'type': 'user.message', 'id': 'm1', 'seq': 1, 'text': '先跑一下登录相关的测试。', 'time': _at(0)},
@@ -511,8 +477,6 @@ List<Map<String, Object?>> _firstTurn() => [
   },
 ];
 
-/// The second turn up to its two tool calls: thinking, a line, Read and Grep
-/// (both finished).
 List<Map<String, Object?>> _secondTurnOpening() => [
   {'type': 'turn.start', 'turn': 2, 'time': _at(60)},
   {'type': 'user.message', 'id': 'm2', 'seq': 3, 'text': '帮我看看怎么修。', 'time': _at(60)},
@@ -551,7 +515,6 @@ Map<String, Object?> _grepCall() => {
   'time': _at(69),
 };
 
-/// [fiveHour]: from 80% on, the limit bar stands over the composer.
 List<Map<String, Object?>> _usageFacts({double fiveHour = 0.42}) => [
   {'type': 'context.usage', 'used': 68200, 'max': 200000},
   {
@@ -565,8 +528,6 @@ List<Map<String, Object?>> _usageFacts({double fiveHour = 0.42}) => [
   },
 ];
 
-/// Two finished turns: the second thought, read a file, searched, and
-/// answered in Markdown.
 List<Map<String, Object?>> _talkEvents({String mode = 'default', double fiveHour = 0.42}) => [
   _ready(mode: mode),
   ..._firstTurn(),
@@ -601,8 +562,6 @@ List<Map<String, Object?>> _talkEvents({String mode = 'default', double fiveHour
   ..._usageFacts(fiveHour: fiveHour),
 ];
 
-/// The second turn still going: thinking, Read finished, a test run still
-/// running, a todo list; off the default permission mode.
 List<Map<String, Object?>> _runningEvents() => [
   _ready(mode: 'bypassPermissions'),
   ..._firstTurn(),
@@ -653,8 +612,6 @@ AgentChatView _talk({String mode = 'default', double fiveHour = 0.42}) => _sessi
 );
 AgentChatView _running() => _sessionView(_runningEvents(), mode: 'bypassPermissions');
 
-/// A busier run: a plan that was approved, a team of subagents that send out
-/// their own and tell each other things.
 List<Map<String, Object?>> _teamEvents() {
   Map<String, Object?> start(String call, String agent, String what, {String? parent, int depth = 1}) => {
     'type': 'subagent.start',
@@ -735,8 +692,6 @@ const _goal = <String, Object?>{
   },
 };
 
-/// Codex asked for a review, asks back, is answered, and its answer comes home;
-/// then the DSH session next door leaves a note and an ask.
 AgentChatView _peers() => _sessionView([
   _ready(mode: 'default'),
   {'type': 'user.message', 'id': 'p1', 'seq': 1, 'time': _at(0), 'source': 'user', 'text': '让 Codex 审一下刚改的登录逻辑。'},
@@ -818,7 +773,6 @@ AgentChatView _peers() => _sessionView([
   },
 ]);
 
-/// Two asked at once: one has answered, the other is still at it.
 AgentChatView _peersMany() => _sessionView([
   _ready(mode: 'default'),
   {'type': 'user.message', 'id': 'p1', 'seq': 1, 'time': _at(0), 'source': 'user', 'text': '让 Codex 和 DSH 各看一遍登录逻辑。'},
@@ -847,7 +801,6 @@ AgentChatView _peersMany() => _sessionView([
   {'type': 'session.status', 'status': 'running'},
 ]);
 
-/// The same talk while Codex is still looking.
 AgentChatView _peersLive() => _sessionView([
   _ready(mode: 'default'),
   {'type': 'user.message', 'id': 'p1', 'seq': 1, 'time': _at(0), 'source': 'user', 'text': '让 Codex 审一下刚改的登录逻辑。'},
@@ -914,7 +867,6 @@ AgentChatView _peersLive() => _sessionView([
   {'type': 'session.status', 'status': 'running'},
 ]);
 
-/// One message waiting for the turn and one that did not go out.
 AgentChatView _queue() => _sessionView([
   ..._runningEvents(),
   {
@@ -933,7 +885,6 @@ AgentChatView _queue() => _sessionView([
   },
 ], mode: 'bypassPermissions');
 
-/// Serves a fixed [AgentChatView]; nothing reaches a Host.
 class _FakeAgentChat extends AgentChatController {
   _FakeAgentChat(this.view);
 
@@ -1025,8 +976,6 @@ class _FixedChoice extends AgentBackendChoiceController {
   Future<void> select(String? backendId) async => state = backendId;
 }
 
-/// New-chat defaults as kept on the phone: Claude and agy have had a session
-/// (their choices are known), Codex has not.
 AgentChatDefaults _defaultsOf(String backend) => switch (backend) {
   'claude' => AgentChatDefaults.fromJson({
     'model': 'claude-sonnet-4-5',
@@ -1067,8 +1016,6 @@ class _FixedDefaults extends AgentChatDefaultsController {
   Future<void> learn(AgentSessionCapabilities caps) async {}
 }
 
-/// What the agent pages read, over fakes: [backend] is the chat's agent
-/// (null: DSH), [chat] its conversation.
 List<Override> _overrides({
   String? backend = 'claude',
   AgentChatView? chat,
@@ -1100,7 +1047,6 @@ List<Override> _overrides({
   agentChatDefaultsProvider.overrideWith2(_FixedDefaults.new),
 ];
 
-// ── the DSH page in the same states ─────────────────────────────────────────
 
 const _dshModel = ModelSelection(provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: 'high');
 
@@ -1123,9 +1069,6 @@ TraceSpan _modelSpan(
   model: 'deepseek-v4-pro',
 );
 
-/// The theme gallery's conversation with what [_talkEvents] has besides: the
-/// second turn's thinking and two tool calls, and both turns' traces (so each
-/// ends in its footnote).
 ChatState _dshConversation() => ChatState(
   items: [
     user(10, '先跑一下登录相关的测试。'),
@@ -1178,8 +1121,6 @@ ChatState _dshConversation() => ChatState(
   ],
 );
 
-/// A DSH Host that lists its presets and permission presets, so the new chat
-/// has the chips a real one shows (the chat harness leaves them out).
 HostConnection _dshHost() => HostConnection(
   client: DshClient.withCarrier(
     FakeRpcCarrier({
@@ -1203,9 +1144,7 @@ HostConnection _dshHost() => HostConnection(
   isLocal: true,
 );
 
-// ── drawing ─────────────────────────────────────────────────────────────────
 
-/// `testApp` with the page inside the boundary that is captured.
 Widget _app(GlobalKey shot, Brightness brightness, List<Override> overrides, Widget home) => RepaintBoundary(
   key: shot,
   child: ProviderScope(
@@ -1224,14 +1163,10 @@ Widget _app(GlobalKey shot, Brightness brightness, List<Override> overrides, Wid
   ),
 );
 
-/// The agent chat as the shell shows it: over the page backdrop.
 const _agentChat = WallpaperBackdrop(child: AgentChatScreen());
 
-/// What a page is pushed over (the pages draw a back key).
 const _under = Scaffold(body: SizedBox.expand());
 
-/// Frames, then the pictures on screen decoded (agent marks are assets: the
-/// test clock never finishes an image on its own), then frames again.
 Future<void> _settle(WidgetTester tester, [int frames = 10]) async {
   await pumpFrames(tester, frames);
   await tester.runAsync(() async {
@@ -1272,8 +1207,6 @@ void main() {
     for (final brightness in Brightness.values) {
       final mode = brightness == Brightness.dark ? 'dark' : 'light';
 
-      /// One shot: [home] (or [route] pushed over a blank page) under
-      /// [overrides], [act] to get it into its state, then the PNG.
       void shot(
         String name, {
         required List<Override> Function() overrides,
@@ -1297,10 +1230,8 @@ void main() {
         });
       }
 
-      // 1. Agent 列表
       shot('1-agents', overrides: _overrides, route: AgentsPage.route);
 
-      // 2. An agent's settings
       shot(
         '2-settings-claude',
         overrides: () => _overrides(chat: _talk()),
@@ -1308,7 +1239,6 @@ void main() {
       );
       shot('2-settings-agy', overrides: _overrides, route: () => AgentSettingsPage.route('acp:agy'));
 
-      // 3. Sign-in
       shot('3-signin-claude', overrides: _overrides, route: () => AgentSignInPage.route('claude'));
       shot('3-signin-codex', overrides: _overrides, route: () => AgentSignInPage.route('codex'));
       shot(
@@ -1343,7 +1273,6 @@ void main() {
         act: (tester) async => tester.tap(find.text('GitHub Copilot')),
       );
 
-      // 4. API keys
       shot('4-endpoints-pi', overrides: _overrides, route: () => AgentApiKeysPage.route('acp:pi'));
       shot(
         '4-endpoint-form',
@@ -1395,7 +1324,6 @@ void main() {
         act: (tester) => tester.tap(find.text('选择')),
       );
 
-      // 5. A new chat
       shot('5-chat-new-claude', overrides: _overrides, home: _agentChat);
       shot(
         '5-chat-new-codex',
@@ -1414,7 +1342,6 @@ void main() {
         act: (tester) async => tester.tap(find.byType(TextField)),
       );
 
-      // 6. A conversation
       shot(
         '6-chat-talk',
         overrides: () => _overrides(chat: _talk()),
@@ -1428,7 +1355,6 @@ void main() {
         ),
         home: _agentChat,
       );
-      // Off the default mode, and a usage limit nearly spent: the capsule and the limit bar.
       shot(
         '6-chat-talk-plan',
         overrides: () => _overrides(chat: _talk(mode: 'plan', fiveHour: 0.86)),
@@ -1440,7 +1366,6 @@ void main() {
         home: _agentChat,
       );
 
-      // 7. The sheets and the palette
       shot(
         '7-sheet-model',
         overrides: () => _overrides(chat: _talk()),
@@ -1476,7 +1401,6 @@ void main() {
         },
       );
 
-      // 8. 对话详情, as the title opens it on a phone
       shot(
         '8-detail',
         overrides: () => _overrides(chat: _talk(fiveHour: 0.86)),
@@ -1544,7 +1468,6 @@ void main() {
         );
       }
 
-      // 9. The host sheet (its 「Agent 引擎」 group)
       shot(
         '9-host-sheet',
         overrides: _overrides,
@@ -1552,7 +1475,6 @@ void main() {
         act: (tester) async => unawaited(showHostSheet(_chatContext(tester), onManage: () {})),
       );
 
-      // 11. The drawer: the engine bar over the agent's conversations
       shot(
         '11-drawer',
         overrides: () => [..._overrides(), knownAgentsProvider.overrideWith(_Known.new)],
@@ -1567,7 +1489,6 @@ void main() {
         ),
       );
 
-      // 10. DSH's own page in the same states
       testWidgets('10-dsh-new $mode', (tester) async {
         usePhoneView(tester);
         final key = GlobalKey();

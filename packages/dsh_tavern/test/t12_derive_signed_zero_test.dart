@@ -107,7 +107,6 @@ void main() {
 
           expect(valid, isTrue, reason: '$reason: $issues');
           final state = value! as _Json;
-          // First old-product defect assertion: scalar/positive/saved yields false.
           expect(state['b'], isTrue, reason: reason);
           expect(issues, isEmpty, reason: reason);
           expect(_zeroLeaf(shape, state['a']).isNegative, isTrue, reason: reason);
@@ -144,7 +143,6 @@ void main() {
       expect(jsonEncode(input), before, reason: '$reason failed candidate did not mutate input');
       expect(jsonEncode(runtime), runtimeBefore, reason: '$reason failed candidate did not mutate runtime');
 
-      // An already matching protected leaf needs no write and must stay usable.
       final unchangedInput = _input(shape, _Existing.negative);
       final unchangedBefore = jsonEncode(unchangedInput);
       final unchanged = definition.startSession(valueExists: true, value: unchangedInput).finish();
@@ -249,7 +247,6 @@ void main() {
     expect(result.valid, isTrue);
     expect(result.issues, isEmpty);
     final value = result.value! as _Json;
-    // A direct var retains the native int; no JsonLogic arithmetic is involved.
     expect(value['a'], isA<int>());
     expect(value['a'], maxInt);
     expect(result.changed, isTrue);

@@ -11,8 +11,6 @@ class _Fake {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-// Keep the real RPC envelope and HTTP deadline/abort path, but advance model
-// latency on fake time instead of holding a socket open for several minutes.
 class _SlowHttp extends _Fake implements HttpClient {
   _SlowHttp(this.delay);
 

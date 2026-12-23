@@ -1,15 +1,9 @@
-/// Generated pictures and videos on a tool result: `meta["pua/media"]`,
-/// written by the host's media plugin through `presentationMeta` (contract v1,
-/// docs/design/media-generation.md §2.5 ①). No bytes: the items name files in
-/// the host's workspace, read through `workspaceFiles/*` like any artifact.
 library;
 
 import 'json.dart';
 
-/// The tool-result meta key the media plugin writes.
 const mediaMetaKey = 'pua/media';
 
-/// `kind` of a request.
 enum MediaKind {
   image,
   video;
@@ -21,7 +15,6 @@ enum MediaKind {
   };
 }
 
-/// `status`: pictures are usually [done] at once; a video runs as a host job.
 enum MediaStatus {
   running,
   done,
@@ -34,7 +27,6 @@ enum MediaStatus {
   };
 }
 
-/// One generated file.
 class MediaItem {
   const MediaItem({
     required this.path,
@@ -65,35 +57,28 @@ class MediaItem {
     );
   }
 
-  /// Absolute path on the host.
   final String path;
   final String? mime;
   final int? width;
   final int? height;
   final int? bytes;
 
-  /// Seconds (video).
   final double? duration;
 
-  /// A still of a video, when the plugin made one.
   final String? poster;
 
-  /// `h264`, `hevc`… (video): whether the phone can play it in place.
   final String? codec;
 
-  /// Width / height, when both are known.
   double? get aspect => width != null && height != null ? width! / height! : null;
 
   bool get isVideo => mime?.startsWith('video/') ?? false;
 
-  /// The file name (`cat-1.png`).
   String get name {
     final slash = path.lastIndexOf(RegExp(r'[/\\]'));
     return slash < 0 ? path : path.substring(slash + 1);
   }
 }
 
-/// What was asked for (`request`).
 class MediaRequestInfo {
   const MediaRequestInfo({
     this.provider,
@@ -125,27 +110,20 @@ class MediaRequestInfo {
   final String? provider;
   final String? model;
 
-  /// The model as people know it (`Seedream 5.0`).
   final String? label;
 
-  /// `1:1`, `3:4`, `16:9`…
   final String? aspect;
   final int? n;
 
-  /// `1k` / `2k` / `4k`, or the provider's own word.
   final String? quality;
   final double? seconds;
 
-  /// `720p`, `1080p` (video).
   final String? resolution;
 
-  /// Reference pictures sent along.
   final int? refs;
 
-  /// The model's name to show: [label], else the id.
   String? get modelName => label ?? model;
 
-  /// `3:4` as width / height.
   double? get ratio {
     final value = aspect;
     if (value == null) return null;
@@ -157,7 +135,6 @@ class MediaRequestInfo {
   }
 }
 
-/// An estimate of what it cost (`cost`); only there when the price is known.
 class MediaCost {
   const MediaCost(this.estimate, this.currency);
 
@@ -172,7 +149,6 @@ class MediaCost {
   final String currency;
 }
 
-/// Where the file's own marks stand (`provenance`).
 class MediaProvenance {
   const MediaProvenance({this.visibleMark, this.c2pa, this.implicitLabel});
 
@@ -191,7 +167,6 @@ class MediaProvenance {
   final bool? implicitLabel;
 }
 
-/// Why it failed (`error`, with `status: failed`).
 class MediaFailure {
   const MediaFailure(this.code, this.text);
 
@@ -201,12 +176,10 @@ class MediaFailure {
     return MediaFailure(asString(map['code']) ?? 'unknown', asString(map['text']));
   }
 
-  /// `policy`, `auth`, `balance`, `quota`, `unavailable`, `expired`…
   final String code;
   final String? text;
 }
 
-/// `meta["pua/media"]`, v1.
 class MediaMeta {
   const MediaMeta({
     this.version = 1,
@@ -223,8 +196,6 @@ class MediaMeta {
     this.error,
   });
 
-  /// The media entry of a tool result's meta; null when there is none or it
-  /// can't be read (no kind, nothing to show and nothing running).
   static MediaMeta? fromToolMeta(Object? meta) {
     final map = asMap(meta);
     if (map == null || !map.containsKey(mediaMetaKey)) return null;
@@ -261,32 +232,24 @@ class MediaMeta {
 
   final int version;
 
-  /// One request's id (a video's card updates in place by it).
   final String? rid;
   final MediaKind kind;
   final MediaStatus status;
 
-  /// The host job of a video (`job/list`, `job/kill`).
   final String? job;
   final List<MediaItem> items;
   final MediaRequestInfo request;
 
-  /// The description as written.
   final String? prompt;
 
-  /// The description the model or provider rewrote it into.
   final String? revisedPrompt;
 
-  /// Absent when the price isn't reliable: then nothing is shown.
   final MediaCost? cost;
   final MediaProvenance? provenance;
   final MediaFailure? error;
 
-  /// What 「复制提示词」 copies: the rewrite when there is one.
   String? get promptToCopy => revisedPrompt ?? prompt;
 
-  /// The paths of the items (and their posters), for de-duplicating images
-  /// the reply also names.
   Iterable<String> get paths sync* {
     for (final item in items) {
       yield item.path;

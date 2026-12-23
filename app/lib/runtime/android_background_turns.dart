@@ -11,10 +11,8 @@ import '../state/phone_state.dart';
 import 'phone_session_lifecycle.dart';
 import 'runtime_state.dart';
 
-/// Report live local turns to Android for DshService WakeLock gating and optional background protection.
 final androidBackgroundTurnsProvider = Provider.autoDispose<void>((ref) {
   if (ref.watch(operatingSystemProvider) != 'android') return;
-  // A local parked screen or in-flight local reply can outlive selecting another host in the shell.
   ref.watch(_phoneSessionLifecycleProvider);
   final client = ref.watch(localConnectionProvider.select((value) => value.value?.client));
   if (client == null) return;
@@ -24,21 +22,13 @@ final androidBackgroundTurnsProvider = Provider.autoDispose<void>((ref) {
   Future<void> reportTurn(bool running) async {
     try {
       await bridge.setTurnRunning(running);
-    } on MissingPluginException {
-      // An older native host.
-    } on PlatformException {
-      // Without this signal, the native enhancement stays idle.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 
   Future<void> reportLocalWork(bool running) async {
     try {
       await bridge.setLocalWorkRunning(running);
-    } on MissingPluginException {
-      // An older native host.
-    } on PlatformException {
-      // Without this signal, the native enhancement stays idle.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 
   final mux = client.mux;
@@ -66,9 +56,7 @@ final androidBackgroundTurnsProvider = Provider.autoDispose<void>((ref) {
       if (!ref.mounted || !identical(mux.generation, expected) || !identical(touched, changes)) return;
       running.addAll(sessions.where((s) => s.running && !changes.contains(s.sessionId)).map((s) => s.sessionId));
       publish();
-    } on DshException {
-      // Keep only live edges if the initial snapshot could not be read.
-    } finally {
+    } on DshException catch (_) {} finally {
       if (identical(touched, changes)) touched = null;
     }
   }
@@ -125,7 +113,6 @@ final androidBackgroundTurnsProvider = Provider.autoDispose<void>((ref) {
   syncGeneration();
 });
 
-/// Consume only deletion receipts from the current local mux, including when background audio is off.
 final _phoneSessionLifecycleProvider = Provider.autoDispose<void>((ref) {
   final client = ref.watch(localConnectionProvider.select((value) => value.value?.client));
   if (client == null) return;
@@ -137,11 +124,7 @@ final _phoneSessionLifecycleProvider = Provider.autoDispose<void>((ref) {
       } else {
         await channel.localTurnStarted(launch, session);
       }
-    } on MissingPluginException {
-      // An older native host has no parked displays.
-    } on PlatformException {
-      // The native idle timer remains armed.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
   ref.onDispose(observePhoneSessionLifecycle(client.mux,
       () async => (await channel.status()).callerCapability?.launch, signal));

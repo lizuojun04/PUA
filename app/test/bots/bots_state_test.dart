@@ -1,7 +1,3 @@
-// DS Bot state: availability per host, the team and the feed, notices as
-// unread counts and notifications, the chat and group chat controllers, and
-// the small pure helpers the pages lean on.
-
 import 'dart:convert';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -96,7 +92,6 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       await settle();
       expect(transport.endpoints.where((e) => e == 'state').length, greaterThan(before));
-      // The read asks only for what changed since the revision it has.
       expect(transport.calls.lastWhere((c) => c.$1 == 'state').$2['since'], 7);
     });
 
@@ -287,7 +282,6 @@ void main() {
       transport.emit('stream', {'botId': 'b2', 'sessionId': 'b2-c', 'attemptId': 'a1', 'phase': 'start'});
       transport.emit('stream', {'botId': 'b2', 'sessionId': 'b2-c', 'attemptId': 'a1', 'text': '各位'});
       transport.emit('stream', {'botId': 'b2', 'sessionId': 'b2-c', 'attemptId': 'a1', 'text': '好'});
-      // Another Bot's reply does not leak in.
       transport.emit('stream', {'botId': 'm1', 'sessionId': 'm1c', 'attemptId': 'a9', 'phase': 'start'});
       await settle();
       var state = container.read(botChatProvider('b2'));
@@ -300,7 +294,6 @@ void main() {
         'sessionId': 'b2-c',
         'item': {'kind': 'bot', 'text': '各位好', 'time': time + 1},
       });
-      // The same entry twice (feed and page) shows once.
       transport.emit('message', {
         'botId': 'b2',
         'sessionId': 'b2-c',

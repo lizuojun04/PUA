@@ -29,8 +29,6 @@ class RawArchiveSource implements RuntimeArchiveSource {
     const buffer = new ArrayBuffer(length);
     let done = 0;
     while (done < length) {
-      // OH fs.read always starts at the beginning of its ArrayBuffer. A short
-      // read must not overwrite bytes already received.
       const part = done === 0 ? buffer : new ArrayBuffer(length - done);
       const count = await fs.read(this.descriptor.fd, part, {
         offset: this.descriptor.offset + offset + done, length: length - done
@@ -52,19 +50,14 @@ class PendingInflate {
 
   constructor(zip: zlib.Zip, input: ArrayBuffer, output: ArrayBuffer) {
     this.zip = zip;
-    // Official NAPI stores raw buffer pointers, not copied input/output. Keep
-    // both owners alive until inflateEnd has actually completed.
     this.input = input;
     this.output = output;
   }
 }
 
 export class OhosRuntimeArchive {
-  // ResourceManager closes by asset name. Serialize sessions across storage
-  // instances so a diagnostics query cannot close an installer's descriptor.
   private static queue: Promise<void> = Promise.resolve();
   private static pendingRaw: resourceManager.ResourceManager | null = null;
-  // Several members inflate at once during an install; each keeps its own stream.
   private static pendingInflates: Set<PendingInflate> = new Set<PendingInflate>();
   private resources: resourceManager.ResourceManager;
   private source: RawArchiveSource | null = null;
@@ -73,7 +66,6 @@ export class OhosRuntimeArchive {
   private opening: number = 0;
 
   constructor(resources: resourceManager.ResourceManager) {
-    // guestRoot and remote-only queries must remain free of resource/file I/O.
     this.resources = resources;
   }
 
@@ -112,8 +104,6 @@ export class OhosRuntimeArchive {
       } finally {
         this.source = null;
         if (opened) {
-          // If close rejects, the next session (even a new storage instance)
-          // retries the retired owner before opening another raw descriptor.
           OhosRuntimeArchive.pendingRaw = this.resources;
           await this.resources.closeRawFd(RUNTIME_ARCHIVE_ASSET);
           OhosRuntimeArchive.pendingRaw = null;
@@ -125,9 +115,6 @@ export class OhosRuntimeArchive {
   }
 
   async extract(file: RuntimeFile, write: (buffer: ArrayBuffer, length: number) => Promise<void>): Promise<void> {
-    // Concurrent members share an open session only when a caller holds it for the
-    // whole install. Members that open their own session take turns, so none closes
-    // the descriptor under another or reads before the index is ready.
     if (this.source === null || this.opening > 0) {
       this.opening++;
       try {
@@ -148,7 +135,6 @@ export class OhosRuntimeArchive {
     const checksum: zlib.Checksum = this.checksum;
     const zip = await zlib.createZip();
     let input: ArrayBuffer = new ArrayBuffer(0);
-    // Keep one extra byte to detect an oversized first block before writing it.
     const outputCapacity: number = Math.min(CHUNK, entry.size + 1);
     const output = new ArrayBuffer(outputCapacity);
     let initialized = false;
@@ -172,8 +158,6 @@ export class OhosRuntimeArchive {
           request.availableIn = available;
         }
         const status = await zip.inflate(request, zlib.CompressFlushMode.NO_FLUSH);
-        // inflate does not mutate `request`; this is the public way to obtain
-        // the updated internal counters. getZStreamSync is not in our SDK.
         const state = await zip.getZStream();
         if (state.availableIn === undefined || state.availableOut === undefined ||
             state.totalIn === undefined || state.totalOut === undefined ||
@@ -195,8 +179,6 @@ export class OhosRuntimeArchive {
           }
         }
         if (count > 0) {
-          // The native checksum consumes the complete buffer. Retain exactly
-          // the valid bytes across its await and write those same bytes next.
           const chunk: ArrayBuffer = count === outputCapacity ? output : output.slice(0, count);
           crc = (await checksum.crc32(crc, chunk)) >>> 0;
           await write(chunk, count);

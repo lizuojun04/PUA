@@ -49,8 +49,6 @@ impl Panels {
         let w = chat.width;
         self.left.area = Rect::default();
         self.right.area = Rect::default();
-        // A split pane may be narrower than the sidebar itself. Remember the
-        // user's toggles so expanding the terminal restores both columns.
         if w < 68 {
             if let Some(side) = self.focus {
                 self.panel(side).area = chat;

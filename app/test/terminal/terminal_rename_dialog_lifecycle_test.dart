@@ -46,7 +46,6 @@ Future<Duration> _openRename(WidgetTester tester, FakeTerminalBackend backend, {
 Future<void> _finishExit(WidgetTester tester, Duration duration) async {
   await tester.pump();
   expect(tester.takeException(), isNull);
-  // The result has been returned, but the field is still in its exit animation.
   expect(find.byType(TextField), findsOneWidget);
   final frames = (duration.inMilliseconds / 16).ceil() + 2;
   for (var frame = 0; frame < frames; frame++) {

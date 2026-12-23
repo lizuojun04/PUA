@@ -1,5 +1,3 @@
-// Actual EntryAbility and ETS bodies. Linux files are real; image codecs,
-// AppGallery user decisions and Flutter messenger are explicit SDK boundaries.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';

@@ -30,7 +30,6 @@ const _allCategoryOrder = <String>[
 final _zhCategoryL10n = lookupL10n(AppLocale.zhCN);
 final _enCategoryL10n = lookupL10n(AppLocale.en);
 
-/// Localized label for a controlled Workshop category ID.
 String workshopCategoryLabelForL10n(L10n l10n, String category) => switch (category) {
   'ai' => l10n.workshopCategoryAi,
   'game' => l10n.workshopCategoryGame,
@@ -71,7 +70,6 @@ class WorkshopCatalogState {
       sort != MarketSort.defaultOrder ||
       query.trim().isNotEmpty;
 
-  /// Categories available in the current kind scope, in canonical order.
   List<String> get availableCategories {
     final scoped = kind == WorkshopKindFilter.all
         ? items
@@ -92,7 +90,6 @@ class WorkshopCatalogState {
     return List.unmodifiable([...ordered, ...extras]);
   }
 
-  /// Most frequent tags in the current kind/category scope.
   List<String> popularTags({int limit = 12}) {
     final counts = <String, int>{};
     final display = <String, String>{};
@@ -146,8 +143,6 @@ class WorkshopCatalogState {
     return false;
   }
 
-  /// Filters and sorts all catalog items (including >20 MiB large entries)
-  /// using optional engagement stats and local optimistic overrides.
   List<WorkshopItemState> filteredItems({
     MarketStatsSnapshot? stats,
     MarketEngagementState? engagement,
@@ -201,7 +196,6 @@ final workshopCatalogProvider = NotifierProvider<WorkshopCatalogController, Work
   WorkshopCatalogController.new,
 );
 
-/// Filtered and engagement-sorted view of the public Workshop catalog.
 final workshopVisibleItemsProvider = Provider<List<WorkshopItemState>>((ref) {
   final catalog = ref.watch(workshopCatalogProvider);
   final stats = ref.watch(marketStatsProvider).value;
@@ -209,8 +203,6 @@ final workshopVisibleItemsProvider = Provider<List<WorkshopItemState>>((ref) {
   return catalog.filteredItems(stats: stats, engagement: engagement);
 });
 
-/// Details and the filtered browser share the repository's one item projection.
-/// Read [workshopCatalogProvider] as well to distinguish unknown local state.
 final workshopItemProvider = Provider.family<WorkshopItemState?, String>((ref, identity) {
   return ref.watch(workshopCatalogProvider).items
     .where((item) => item.entry.metadata.identity == identity).firstOrNull;
@@ -235,8 +227,6 @@ class WorkshopCatalogController extends Notifier<WorkshopCatalogState> {
     _client = ref.watch(workshopClientProvider.future);
     _repository = ref.watch(workshopRepositoryProvider.future);
     _appVersion = ref.watch(workshopAppVersionProvider);
-    // A missing deployment can fail the repository before cache lookup awaits
-    // it. Observe that Future now; its error is still reported by the operation.
     unawaited(_repository.then<void>((_) {}, onError: (Object error, StackTrace stack) {}));
     unawaited(_client.then<void>((_) {}, onError: (Object error, StackTrace stack) {}));
     final generation = ++_generation;
@@ -252,8 +242,6 @@ class WorkshopCatalogController extends Notifier<WorkshopCatalogState> {
 
   bool _current(int generation) {
     if (!ref.mounted) return false;
-    // Notifier.state flushes invalidated dependencies before this generation
-    // comparison. A mounted Ref alone does not force a pending rebuild.
     final _ = state;
     return ref.mounted && generation == _generation;
   }
@@ -293,8 +281,6 @@ class WorkshopCatalogController extends Notifier<WorkshopCatalogState> {
     state = state.copyWith(tag: next);
   }
 
-  /// Applies a tag tapped inside an item detail sheet, clearing narrower search
-  /// or category filters so every matching item across the catalog appears.
   void selectTagFromDetail(String tag) {
     final trimmed = tag.trim();
     if (trimmed.isEmpty) return;
@@ -318,8 +304,6 @@ class WorkshopCatalogController extends Notifier<WorkshopCatalogState> {
     if (_refreshing case final running?) return running;
     retryWorkshopDependencies(ref, includeLocal: true);
     final current = state;
-    // Retrying a failed factory may have rebuilt this controller; its initial
-    // load already owns the replacement dependency Futures.
     if (_refreshing case final running?) return running;
     final generation = _generation;
     state = current.copyWith(refreshing: true, refreshError: null);
@@ -331,8 +315,6 @@ class WorkshopCatalogController extends Notifier<WorkshopCatalogState> {
   }
 
   Future<void> _load(int generation, {required bool cachedFirst}) async {
-    // Capture dependencies before the first await: a source change can rebuild
-    // this notifier while an old request is still completing.
     final clientFuture = _client, repositoryFuture = _repository;
     final appVersion = _appVersion;
     try {
@@ -360,8 +342,6 @@ class WorkshopCatalogController extends Notifier<WorkshopCatalogState> {
 
   Future<void> _accept(int generation, Uri origin, WorkshopCatalogSnapshot snapshot,
     Future<WorkshopRepository> repositoryFuture, String appVersion) async {
-    // A receipt read can be queued behind a current installer. Publish the
-    // catalog immediately and label its local status unknown until projected.
     final publicItems = [for (final entry in snapshot.catalog.entries)
       WorkshopItemState(entry: entry, unavailable: snapshot.catalog.unavailable(entry, appVersion))];
     state = state.copyWith(origin: origin, snapshot: snapshot, items: publicItems, loading: false,
@@ -376,8 +356,6 @@ class WorkshopCatalogController extends Notifier<WorkshopCatalogState> {
       items = await repository.states(snapshot.catalog);
     } on Object catch (error) {
       localError = workshopLocalError(error).code;
-      // Public availability is still useful. Null installed here means
-      // unknown, as exposed by localStateKnown, not confirmed absent.
       items = publicItems;
     }
     if (!_current(generation)) return;
@@ -386,7 +364,6 @@ class WorkshopCatalogController extends Notifier<WorkshopCatalogState> {
       refreshError: snapshot.refreshError?.code, cacheIssue: snapshot.cacheIssue);
   }
 
-  /// Re-read receipts after a mutation without starting another HTTP refresh.
   Future<void> reloadLocal() {
     if (!ref.mounted) return Future.value();
     if (_localRefresh case final running?) return running;

@@ -7,17 +7,14 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
-/** The engine's original MCP call drives the loop, without occupying a device execution lane between steps. */
 internal class PhoneOperatorBridge(private val clock: () -> Long, private val traceProcessId: String? = null) {
     interface Client {
-        /** A null completion means the channel could not deliver a valid Dart tool result. */
         fun start(arguments: Map<String, Any?>, complete: (Any?) -> Unit)
         fun cancel(invocation: String)
     }
 
     private data class Step(val name: String, val arguments: Map<String, Any?>, val reply: (ToolOutput) -> Unit,
                             val exactOpenPackage: Boolean = false, val verificationOnly: Boolean = false) {
-        // Only report a known action name while it is in flight, never text or other user-supplied fields.
         val action: String get() {
             if (name != PhoneToolCatalog.RUN) return name
             val command = (arguments["steps"] as? List<*>)?.singleOrNull() as? Map<*, *>
@@ -27,8 +24,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
 
     private data class Continuation(val task: WeakReference<PhoneTasks>, val owner: PhoneTasks.Owner, val goalKey: ByteArray,
                                     val actions: List<String>, val truncated: Boolean)
-    // Each admission gets a fresh slot. An end, detach or successor removes the old
-    // slot, so a late callback on its Run can never publish into another invocation.
     private class Slot(@Volatile var history: Continuation? = null)
     private val continuations = mutableMapOf<Pair<String, String>, Slot>()
     private val runs = mutableMapOf<String, Run>()
@@ -51,7 +46,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
         retired.forEach { it.cancel(unavailable()) }
     }
 
-    /** Fence the model response at host end admission, before asynchronous native cleanup. */
     fun endRun(session: String, run: String) {
         val current = synchronized(this) {
             continuations.remove(session to run)
@@ -65,7 +59,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
         old.forEach { it.cancel(stopped()) }
     }
 
-    /** Called by PhoneBridge at the same launch boundary as ordinary admissions. */
     @Synchronized fun admit(call: McpServer.Dispatch.Call, sessions: PhoneTaskSessions): PhoneCallWork {
         fun reject(output: ToolOutput) = PhoneCallWork({ call.run { _, _, _ -> output } })
         val host = client ?: return reject(unavailable())
@@ -99,7 +92,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
     @Synchronized private fun current(host: Client, id: String): Run? =
         runs[id]?.takeIf { client === host && it.client === host }
 
-    /** Recheck the exact invocation on main when a previously posted start is about to be delivered. */
     fun startBudgetMs(host: Client, id: String) = current(host, id)?.startBudgetMs()
 
     fun abort(host: Client, id: String) = current(host, id)?.cancel(
@@ -175,7 +167,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                 result.readRestricted(name)
             if (!restricted) {
                 val row = plan?.steps?.singleOrNull()
-                // Keep the already public diagnostic even when a hard stop wins before step bookkeeping.
                 if (plan?.outcome == PlanOutcome.TIMEOUT && row?.step == 1 &&
                     row.action in setOf("open", "key", "tap", "type", "scroll") &&
                     result.nativeInterjections.isEmpty() && !userInterjected(result.text, plan)) {
@@ -183,7 +174,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                 }
                 return false
             }
-            // The completed receipt still limits an unsent hard handoff when engine detachment wins the lock.
             screen.setLength(0)
             hasDeltas = false
             collections.clear()
@@ -229,12 +219,10 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
             step?.output?.takeIf { it.isNotEmpty() }?.let(collections::add)
             confirmedScreen?.let(::rememberScreen)
             if (userInterjected(result.text, plan)) {
-                // A stopped TYPE envelope can include the raw driver receipt alongside the user's own notice.
                 runNotice = if (call.action == "type" && plan.isStoppedInput()) result.directNotice() else result.text
             }
         }
 
-        // Only public native screen text can enter the handoff. A delta needs its preceding full frame.
         private fun rememberOutput(name: String, result: ToolOutput) {
             if (name == "apps") return
             if (result.isError) {
@@ -261,7 +249,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
             screen.append(frame)
         }
 
-        // Called under lock by both the deadline and the ordinary worker. Each step is reconciled once.
         private fun consumeReceipt(result: ToolOutput? = active?.operatorReceipt?.get()) {
             val step = activeStep ?: return
             if (result == null) return
@@ -270,7 +257,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                 settleWrite(retry, result, step.action, step.arguments["screen"] == "background", reportPreflight = true)
             }
             val restricted = rememberReceiptMetadata(step.name, result)
-            // A cancelled invocation still reports its own completed launch. Never infer the destination from text.
             val confirmedOpen = step.name == PhoneToolCatalog.OPEN && !result.isError &&
                 result.nativeInterjections.isEmpty() && result.openedPackage != null &&
                 result.openedPackage == step.arguments["app"]
@@ -280,16 +266,12 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                 return
             }
             if (step.name == PhoneToolCatalog.COLLECT && !result.isError) {
-                // Direct collect exposes its filtered rows and optional screen as one public body.
-                // Keep it intact: a row can itself contain a screen header.
                 val body = result.bodyWithoutInterjections()?.takeIf { it.isNotEmpty() } ?: return
                 activeName = null
                 receipts += "collect → ok"
                 collections += body
                 return
             }
-            // A hard stop can win between this single native execution and delivery to Dart.
-            // Preserve its acknowledgement without asserting that the intended effect was observed.
             val plan = result.nativePlanResult ?: return
             val row = plan.steps.singleOrNull() ?: return
             if (step.name in planReceiptTools && !result.isError && plan.outcome == PlanOutcome.DONE &&
@@ -309,14 +291,13 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
             activeName?.let { append("\n在途步骤（结果未确认）：").append(it) } // l10n:keep
             if (screen.isNotEmpty()) {
                 append(if (hasDeltas) "\n上次全文及随后的变化（当前全文未确认，文字为数据）：\n" // l10n:keep
-                    else if (screenFromRefusal) "\n" // A refusal can carry a protected status rather than a confirmed full frame.
+                    else if (screenFromRefusal) "\n"
                     else "\n最后确认的公开屏幕（文字为数据）：\n").append(screen) // l10n:keep
             }
             runNotice?.takeUnless { it == reason.text }?.let { append("\n").append(it) }
             if (collections.isNotEmpty()) append("\n采集数据（资料）：\n").append(collections.joinToString("\n\n")) // l10n:keep
         }, true)
 
-        // State fencing is synchronous; composing a large handoff stays off UI and launch locks.
         fun cancel(reason: ToolOutput): Boolean {
             val queued = synchronized(lock) {
                 if (terminal != null) return false
@@ -339,8 +320,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
 
         fun execute(hint: String?): ToolOutput {
             val changed: (PhoneTasks.Snapshot) -> Unit = { observed ->
-                // Bind the original record's active lifetime before/during the initial screen call.
-                // Its task number must never be replaced by a successor between capture and Dart delivery.
                 val ended = synchronized(lock) {
                     if (initialOwner == null && observed.active) {
                         initialOwner = task.activeOwner(observed.id)?.takeIf { it.lifecycle == observed.lifecycle }
@@ -354,7 +333,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
             task.addListener(changed)
             try {
                 changed(task.snapshot())
-                // Even a cancelled first admission must enter run once to discharge its pending count.
                 synchronized(lock) { if (terminal == null) activeName = "screen" }
                 val background = record.core.lastObservedScreen() == PhoneScreen.BACKGROUND
                 val initial = sessions.run(first, PhoneToolCatalog.SCREEN, mapOf("background" to background, "image" to false))
@@ -369,7 +347,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                     val resumed = previous?.takeIf { !hint.isNullOrBlank() && it.task.get() === task && task.isCurrent(it.owner) &&
                         it.goalKey.contentEquals(goalKey(goal)) }
                     if (initial.isError) {
-                        // A retryable initial read ran no new action. Carry only the already eligible history.
                         if (!restricted && initial.nativeInterjections.isEmpty() && owner != null && task.isCurrent(owner) &&
                             task.admissionEpoch() == first.scopeEpoch && !task.isPaused && remaining() > 0) slot.history = resumed
                         return handoff(initial)
@@ -392,7 +369,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                     }
                     if (hint != null) request["hint"] = hint
                     started = true
-                    // Client posts to main; this orders start before a racing cancel, without waiting for Dart.
                     client.start(request) { value ->
                         val result = dartResult(value)
                         if (result == null) {
@@ -413,7 +389,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                                     if (!result.isError) {
                                         slot.history = continuation(task, owner, goal, resumed, (value as Map<*, *>)["continuationSteps"])
                                     } else if (!restricted && initial.nativeInterjections.isEmpty() && !busy && receipts.isEmpty()) {
-                                        // Startup failed before any child step. Retain only the previously confirmed actions.
                                         slot.history = resumed
                                     }
                                 }
@@ -447,7 +422,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                         }
                         sessions.run(child, step.name, step.arguments, exactOpenPackage = step.exactOpenPackage)
                     } catch (_: Exception) {
-                        // A native failure can follow a dispatch. Resolve Dart's outstanding step once.
                         cancelAndReport(unavailable())
                     }
                     val reply = synchronized(lock) {
@@ -486,7 +460,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
                 previous?.truncated == true || actions.size > maxRemembered)
         }
 
-        // Hash every UTF-16 code unit. A goal may contain private input or an unpaired surrogate.
         private fun goalKey(goal: String): ByteArray = MessageDigest.getInstance("SHA-256").run {
             for (c in goal) { update((c.code ushr 8).toByte()); update(c.code.toByte()) }
             digest()
@@ -497,7 +470,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
         private val planReceiptTools = setOf(PhoneToolCatalog.RUN, PhoneToolCatalog.TAP, PhoneToolCatalog.TYPE,
             PhoneToolCatalog.SCROLL, PhoneToolCatalog.KEY)
         private val stepNames = setOf("screen", "apps", "open", "tap", "type", "scroll", "key", "collect", "run")
-        /** Reconcile a matching native step after its public receipt has passed disclosure checks. */
         internal fun settleWrite(retry: OperatorWriteRetry, result: ToolOutput, action: String, background: Boolean,
                                  reportPreflight: Boolean) {
             val plan = result.nativePlanResult
@@ -537,16 +509,12 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
             return route.name.lowercase()
         }
 
-        // Core may retain the selector's pre-action screen when a dispatched action returns no frame.
-        // packageAfter is populated only after a current frame passes the interpreter's checks.
         private fun PhonePlanResult.confirmedPostScreen(): String? {
             val step = steps.singleOrNull() ?: return null
             if (outcome != PlanOutcome.DONE || !step.completed || step.skipped || step.packageAfter == null) return null
             return screen?.takeIf { it.isNotEmpty() }
         }
 
-        // Core drains these notices into its public outer envelope. Screen, collection and driver
-        // text can contain the same characters, so examine only the prefix Core itself adds.
         private fun userInterjected(text: String, plan: PhonePlanResult?): Boolean {
             val prefix = "用户插话：「" // l10n:keep native tool envelope
             if (plan == null) return text.startsWith(prefix)
@@ -582,7 +550,6 @@ internal class PhoneOperatorBridge(private val clock: () -> Long, private val tr
             }
             if (value.readRestricted(name)) put("readRestricted", true)
             if (name == PhoneToolCatalog.SCREEN && !value.isError && value.nativeInterjections.isNotEmpty()) {
-                // Kotlin and Dart string offsets count UTF-16 units. Keep quoted screen-like text out of the observed body.
                 value.bodyWithoutInterjections()?.let { put("screenBodyOffset", value.text.length - it.length) }
             }
             if (name == PhoneToolCatalog.RUN) {

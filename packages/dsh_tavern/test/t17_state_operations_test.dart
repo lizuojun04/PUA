@@ -460,7 +460,6 @@ void main() {
     expect(raised.valid, isTrue);
     expect(raised.changed, isTrue);
 
-    // The reverse strict endpoint must retain the exact native integer, too.
     final upper = def({
       'n': {'type': 'integer', 'exclusiveMaximum': next},
     }).startSession(valueExists: true, value: {'n': next});

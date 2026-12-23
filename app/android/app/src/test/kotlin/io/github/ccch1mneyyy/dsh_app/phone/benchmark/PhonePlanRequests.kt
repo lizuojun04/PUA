@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneToolCatalog
 
 internal enum class BenchmarkPlanStrategy { ACTIONS_ONLY, READS_AND_ACTIONS }
 
-/** A fake-model request retains the original steps whose response checks it must satisfy. */
 internal sealed interface BenchmarkRequest {
     val steps: List<ModelStep>
 
@@ -29,7 +28,6 @@ internal sealed interface BenchmarkRequest {
 
 private fun ModelStep.checksResponse() = expect != null || expectInOrder.isNotEmpty() || expectError
 
-/** Script literals only: no access to DeviceFrame, future screens, or stale numbered targets. */
 internal object PhonePlanRequests {
     fun single(steps: List<ModelStep>): List<BenchmarkRequest> = steps.map { BenchmarkRequest.Single(it) }
 
@@ -50,14 +48,10 @@ internal object PhonePlanRequests {
         }
     }
 
-    // The original strategy is retained as a separate, reproducible comparison.
     fun supports(step: ModelStep, strategy: BenchmarkPlanStrategy = BenchmarkPlanStrategy.ACTIONS_ONLY): Boolean {
-        // A plan waits for its action's native completion. A script that must first
-        // observe an intermediate response keeps that original single-tool boundary.
         if (step.intermediateResponse) return false
         if (strategy == BenchmarkPlanStrategy.READS_AND_ACTIONS) when (step.tool) {
             PhoneToolCatalog.SCREEN -> return step.label == null && step.occurrence == null && step.args.isEmpty()
-            // This script label denotes ScreenFormat's list role, not a future page's contents.
             PhoneToolCatalog.SCROLL -> return step.label == "可下滑" && step.occurrence == null &&
                 step.args.keys == setOf("direction") && step.args["direction"] in setOf("up", "down", "left", "right")
         }
@@ -77,7 +71,6 @@ internal object PhonePlanRequests {
             "do" to "scroll", "on" to mapOf("role" to "list"), "dir" to step.args["direction"],
         )
         val label = checkNotNull(step.label)
-        // The original draft script includes ScreenFormat's input role in its visible text match.
         val selector = if (step.tool == PhoneToolCatalog.TYPE) {
             mutableMapOf<String, Any?>("text" to label.removePrefix("输入框 "), "role" to "input")
         } else mutableMapOf<String, Any?>("text" to label)

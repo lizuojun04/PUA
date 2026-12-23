@@ -1,17 +1,11 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
-// Bank-card and resident-ID numbers in screen text are masked before
-// anything leaves the phone, e.g. `«银行卡 ****1234»`. Tasks that need the full
-// number are exactly the ones we refuse. Plain Kotlin: JVM-tested.
 
 object ScreenMask {
-    /** 18-digit PRC resident ID: region, birth date, sequence, check char. */
     private val idNumber = Regex("(?<![0-9A-Za-z])[1-9][0-9]{5}(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])[0-9]{3}[0-9Xx](?![0-9A-Za-z])")
 
-    /** 15–19 digits, optionally grouped by single spaces or hyphens (`6222 0212 3456 7890`). */
     private val cardNumber = Regex("(?<![0-9A-Za-z])[0-9](?:[ -]?[0-9]){14,18}(?![0-9A-Za-z])")
 
-    /** A digit run right after one of these is an order / tracking / serial number, not a card. */
     // l10n:keep model masking format
     private val notCardContext = listOf("订单", "单号", "运单", "物流", "快递", "编号", "流水", "交易号", "条码", "序列号", "No.", "NO.")
 
@@ -41,7 +35,6 @@ object ScreenMask {
         return sum % 10 == 0
     }
 
-    /** GB 11643 / ISO 7064 MOD 11-2 check character. */
     fun idChecksumOk(id: String): Boolean {
         if (id.length != 18) return false
         val weights = intArrayOf(7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2)

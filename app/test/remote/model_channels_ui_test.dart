@@ -1,10 +1,3 @@
-// The channel center end to end against a fake Host: the official sign-in
-// first and switching to and from a channel (gateway hot switch, restart
-// prompt), the form (editable presets, several protocol addresses, typed
-// models, the connection test, the advanced part, what is saved), the quick
-// switch sheet, and every view laid out without overflow on a 375 phone and
-// a 1280 window, light and dark.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
@@ -79,7 +72,6 @@ ModelChannels _state({String? claudeOn, String claudeAccount = 'ok'}) => ModelCh
   ),
 );
 
-/// What the fake Host was asked, and what it answers.
 class _Host {
   ModelChannels state = _state();
   bool hot = true;
@@ -97,10 +89,9 @@ class _FakeActions extends ModelChannelActions {
   final _Host host;
 
   @override
-  Future<ModelChannelUseResult> switchChannel({required String backend, String? channelId, String? current}) async {
+  Future<ModelChannelUseResult> switchChannel({required String backend, String? channelId}) async {
     host.switches.add((backend, channelId));
     host.state = _state(claudeOn: channelId);
-    // As the real one: the listing is read again after a change.
     ref.invalidate(modelChannelsProvider);
     return ModelChannelUseResult(state: host.state, hotSwitched: host.hot, restartRequired: host.restart);
   }
@@ -192,7 +183,6 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// Scrolls [finder] to the middle of the page, clear of the form's bottom bar.
 Future<void> _reveal(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
@@ -241,7 +231,6 @@ void main() {
         channelCouldServe(pi, endpoints: endpoints, transport: 'direct', models: const [], piProvider: 'anthropic'),
         isTrue,
       );
-      // Claude directly needs an Anthropic address; through the gateway any will do.
       expect(
         channelCouldServe(
           _state().targets.first,
@@ -283,7 +272,6 @@ void main() {
       expect(find.descendant(of: official, matching: find.text('官方登录（OAuth）')), findsOneWidget);
       expect(find.descendant(of: official, matching: find.text('已登录')), findsOneWidget);
       expect(find.descendant(of: official, matching: find.text('使用中')), findsOneWidget);
-      // Only what fits Claude: the direct relay speaks OpenAI, so it is not offered.
       expect(find.byKey(const ValueKey('channel-row-ds')), findsOneWidget);
       expect(find.byKey(const ValueKey('channel-row-relay')), findsNothing);
       expect(find.text('网关'), findsWidgets);
@@ -384,14 +372,12 @@ void main() {
     ) async {
       final host = _Host();
       await _pump(tester, ModelChannelPage(all: host.state, forBackend: 'claude'), _overrides(host));
-      // DeepSeek's addresses, editable.
       final anthropic = find.byKey(const ValueKey('channel-url-anthropic'));
       expect(tester.widget<TextField>(anthropic).enabled, isTrue);
       expect(tester.widget<TextField>(anthropic).controller!.text, 'https://api.deepseek.com/anthropic');
       await tester.enterText(find.byKey(const ValueKey('channel-name')), '公司 DeepSeek');
       await tester.enterText(anthropic, 'https://relay.example.com/anthropic');
 
-      // A custom relay starting from one address, then a second protocol.
       await tester.tap(find.byKey(const ValueKey('channel-preset-custom')));
       await _settle(tester);
       expect(find.byKey(const ValueKey('channel-url-openai')), findsNothing);
@@ -401,7 +387,6 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('channel-url-openai')), 'https://relay.example.com/v1');
       await tester.enterText(find.byKey(const ValueKey('channel-key')), 'sk-test-1234');
 
-      // The relay won't list models: typed by hand instead.
       await tester.enterText(find.byKey(const ValueKey('channel-model-typed')), 'claude-relay-1');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await _settle(tester);

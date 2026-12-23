@@ -1,4 +1,3 @@
-// Four ordinary owned-file cases. Real API/Session/registry/FS, no range or codec.
 import { isMainThread } from 'node:worker_threads';
 import { createSession, installMemorySessions } from './session-fixture.mjs';
 if (isMainThread) {
@@ -155,7 +154,6 @@ if (isMainThread) {
         let actual, rejection;
         entry.targetCallStarted = true;
         try {
-          // The production registered resolver's exact scope; no range/baseFile.
           actual = await ctx.workspaceFiles.readBytes(scope, filename, {}, signal);
           entry.targetReturned = true;
         } catch (error) {
@@ -164,7 +162,6 @@ if (isMainThread) {
         }
         entry.targetAwaitSettled = true; entry.targetAwaitSettledAt = new Date().toISOString();
         if (logical) {
-          // A sample after the real target await, before assertions and disposal.
           entry.nativeAfterTargetAwaitTiming = 'after actual readBytes await settles; before assertions and Context.fiber.dispose';
           entry.nativeAfterTargetAwait = nativeStatus(); entry.borrowedFDsAfterTargetAwait = f.fds.size;
           assert.equal(entry.nativeAfterTargetAwait.active, true); assert.equal(entry.nativeAfterTargetAwait.leases, 0);
@@ -271,7 +268,7 @@ if (isMainThread) {
     for (const index of [2, 3]) {
       stage = names[index];
       await run(report.cases[index], { directory: report.published.logicalRoot, marker: logicalMarker, logical: true });
-      if (!report.cases[index].diagnosticVerified) break; // A known complete product red may continue; unexpected/setup stops.
+      if (!report.cases[index].diagnosticVerified) break;
     }
   } catch (error) {
     report[['setup', 'select-attach-setup'].includes(stage) ? 'setupError' : 'unexpectedError'] = { stage, ...failure(error) };

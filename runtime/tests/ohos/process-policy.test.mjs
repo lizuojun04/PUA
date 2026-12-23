@@ -190,7 +190,6 @@ test('目录检查完成后的取消保留 ABORTED 身份且不启动 Worker', a
     if (request.agent === owner && !checkedDirectory) {
       checkedDirectory = true;
       assert.equal(request.signal.aborted, false);
-      // The real tool body has started; cancellation reaches its next spawn.
       queueMicrotask(() => controller.abort(reason));
     }
     return path;

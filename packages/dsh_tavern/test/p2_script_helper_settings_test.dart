@@ -66,7 +66,6 @@ void main() {
       throwsA(scriptError(TavernScriptErrorCode.noContext)),
     );
 
-    // An unrelated setting does not invalidate the captured WI projection.
     await h.engine.setSettings({
       'foreign_setting': {'keep': 2},
     });
@@ -110,7 +109,6 @@ void main() {
     );
     expect(await h.settingsDocument(), document);
 
-    // Real write failure before rename must not change adopted memory/cache.
     final blocked = Directory('${h.root.path}/settings.json.writing');
     await blocked.create();
     try {
@@ -126,7 +124,6 @@ void main() {
     expect(afterFailure['version'], changed.version);
     expect(afterFailure['value'], changed.value);
 
-    // Both public writers share the original preset -> file queue order.
     await Future.wait<void>([
       h.bridge.updateWorldInfoSettings(card.id, {'recursive': true}, expectedVersion: changed.version).then((_) {}),
       h.engine.setSettings({
@@ -251,7 +248,6 @@ void main() {
 
 List<ScriptJson> _chatContent(List<int> bytes) {
   final rows = [for (final line in const LineSplitter().convert(utf8.decode(bytes))) scriptMap(jsonDecode(line))];
-  // Each export intentionally assigns a fresh integrity UUID.
   scriptMap(rows.first['chat_metadata']).remove('integrity');
   return rows;
 }

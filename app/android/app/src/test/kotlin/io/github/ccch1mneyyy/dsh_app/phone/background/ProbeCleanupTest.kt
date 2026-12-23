@@ -6,7 +6,6 @@ import java.util.concurrent.TimeoutException
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real production cleanup FutureTask; controlled UI queue/zero-budget await, no Android stubs. */
 class ProbeCleanupTest {
     private fun cleanup(action: () -> Unit) = ProbeCleanup(
         await = { it.get(0, TimeUnit.MILLISECONDS); Unit }, cleanup = action,

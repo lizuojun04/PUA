@@ -1,4 +1,3 @@
-/* Shared URL rules for the page and the offline release checker. */
 (() => {
   function safeUrl(value, image = false) {
     if (typeof value !== 'string' || !value.trim()) return '';
@@ -7,7 +6,7 @@
       try {
         const decoded = decodeURIComponent(raw);
         if (/^assets\/[a-z0-9_./ -]+$/i.test(decoded) && !decoded.split('/').some(part => part === '..' || part === '.')) return raw;
-      } catch { /* Invalid percent escape is not a usable local image path. */ }
+      } catch {  }
       return '';
     }
     try {

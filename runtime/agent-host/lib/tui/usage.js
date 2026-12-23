@@ -3,7 +3,6 @@ export function officialAgy(app) {
   return backend?.id === 'acp:agy' && !backend.activeChannel && !backend.apiKey && !backend.maintenance;
 }
 
-// The CLI takes several seconds. Share one request across redraws on this Host.
 function usage(app, refresh = false) {
   const { link } = app;
   let cache = link.agyUsage;

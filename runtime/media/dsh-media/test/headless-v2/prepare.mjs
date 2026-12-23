@@ -1,4 +1,3 @@
-// Build an independent test prefix without re-resolving any runtime entry.
 import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';

@@ -1,8 +1,5 @@
 export const guestInstallRequiredMessage = 'ERR_IOS_GUEST_INSTALL_REQUIRED: 请先在设置中安装 Linux 环境，然后重新启动本机引擎。';
 export const guestSuspendedMessage = 'ERR_IOS_GUEST_SUSPENDED: Linux 环境上次运行未正常结束，已暂停；请在设置中重新启用，然后重新启动本机引擎。';
-// Owner-side metadata store only. No channel/native imports, filesystem probes,
-// command execution, or guest boot. Publishing is a trusted bootstrap operation;
-// it must never be exposed as a model/config/HTTP mutation API.
 const unknown = Object.freeze({
   v: 1, source: 'none', state: 'unavailable', installed: 'unknown',
   available: false, enforcement: 'unknown', python: 'unknown',
@@ -13,8 +10,6 @@ export function createGuestMetadataStore() {
   let cached = unknown;
   return Object.freeze({
     read: () => cached,
-    // A JSON transport value cannot invoke arbitrary property getters while
-    // normalizing it. A malformed/new unsupported report replaces stale ready.
     publishJSON(text) {
       cached = unknown;
       if (typeof text !== 'string' || text.length > 4096) return false;
@@ -35,7 +30,6 @@ export function createGuestMetadataStore() {
         installed: value.installed, available,
         suspended, suspendedReason: suspended ? 'crashed' : null,
         enforcement: value.enforcement === 'strong' ? 'unknown' : value.enforcement, python: value.python,
-        // Test readiness is never presented as installed iSH capability.
         testOnly: value.source === 'linux-test',
         hint: value.source === 'linux-test' ? '仅 Linux 测试后端，不证明 iSH 或 Apple 能力。' : unknown.hint,
       });
@@ -57,7 +51,6 @@ export function guestDescription(metadata) {
     + '宿主仅映射工作区 /workspace 和私有临时目录 /tmp；完全权限也不会扩大这些宿主挂载范围。';
 }
 
-// Apply transport/queue availability without booting or probing either one.
 export function guestMetadataView(cached, hasTransport, queueState) {
   const store = createGuestMetadataStore();
   try { store.publishJSON(JSON.stringify(cached)); } catch {}

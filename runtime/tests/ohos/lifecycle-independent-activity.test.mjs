@@ -1,5 +1,3 @@
-// Real lifecycle apply/coordinator, locked jobs registry and Linux control/owner/protocol.
-// Native host time is the explicit always-foreground native fixture; guest execution is the existing TCP peer fixture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
@@ -122,4 +120,3 @@ test('published independent work remains busy after the round becomes idle', asy
   });
   assert.equal((await ack()).busy, false);
 });
-

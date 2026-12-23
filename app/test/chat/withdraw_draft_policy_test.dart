@@ -81,7 +81,6 @@ void main() {
         if (scenario == 'visible edited origin') {
           expect(shown, 'new origin draft');
           expect(quotes['S'], 'new origin quote');
-          // Existing behavior may return attachments independently of text.
           expect(find.text('queued-file.txt'), findsWidgets);
         } else {
           expect(shown, scenario == 'typed target' ? 'target draft' : isEmpty);

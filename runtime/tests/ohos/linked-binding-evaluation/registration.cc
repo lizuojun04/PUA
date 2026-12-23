@@ -1,5 +1,3 @@
-// M6-5 experiment only. This file is never part of the product host.
-// The product callback below is included unchanged from the exact reviewed tree.
 #include "publication_binding.cc"
 
 #include <atomic>
@@ -51,8 +49,6 @@ napi_value RegisterModern(napi_env env, napi_callback_info info) {
     napi_throw_error(env, "ERR_M6_NO_ENVIRONMENT", "No current Node environment");
     return nullptr;
   }
-  // Names above are static literals and callbacks remain loaded for env lifetime.
-  // No deprecated registration path is called by this experiment's modern API.
   node::AddLinkedBinding(current, name,
       std::strcmp(name, "dsh_ohos_publication") == 0 ? Initialize : ExperimentalLinkedInitialize,
       8);
@@ -69,7 +65,6 @@ napi_module late_legacy = {
 };
 
 napi_value RegisterLegacyLate(napi_env env, napi_callback_info) {
-  // Deliberate old-API counterexample, used only in an isolated test process.
   napi_module_register(&late_legacy);
   napi_value result;
   napi_get_undefined(env, &result);
@@ -84,6 +79,6 @@ napi_value Bootstrap(napi_env env, napi_value exports) {
   if (napi_define_properties(env, exports, 2, methods) != napi_ok) return nullptr;
   return exports;
 }
-}  // namespace
+}
 
 NAPI_MODULE(dsh_m6_registration_experiment, Bootstrap)

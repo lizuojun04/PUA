@@ -16,7 +16,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../packages/dsh_client/test/support/fake_dsh.dart';
 import 'support.dart';
 
-// Keep real loopback HTTP while providing the MethodChannel test messenger.
 class _LocalSocketBinding extends AutomatedTestWidgetsFlutterBinding {
   @override
   bool get overrideHttpClient => false;
@@ -187,7 +186,6 @@ void main() {
       host.handlers[r'$events/result'] = (_) => {'ok': true};
       source = FakeAlertSource()
         ..sessions = [session('root'), session('child', parent: 'root')]
-        // Longer than the pet's full-action limit, but valid for the original notification preview.
         ..approvalCalls['c1'] = ToolCallPart(
           id: 'c1',
           name: 'write',

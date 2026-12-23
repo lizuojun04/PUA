@@ -1,7 +1,3 @@
-// Codex CLI's pet.json (openai/codex 33b3f80a, pets/model.rs) and the
-// OpenAI Work Pets 0.1.6 fixed v2 atlas. Their control/state machines differ:
-// this adapter retains the source tracks but binds them to DSH's states.
-
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -16,13 +12,9 @@ class CodexPetConversion {
   final ValidatedPetPack validated;
   final int spriteVersionNumber;
 
-  /// Stable codes, also saved in pack.json's codexImport.warnings.
   final List<String> warnings;
 }
 
-/// Converts a ZIP's pet.json and local PNG/WebP to a validated schema-1 pack.
-/// No paths are extracted and no resources are downloaded. PNG bytes are kept;
-/// static WebP is decoded and encoded as one PNG with the same pixel grid.
 abstract final class CodexPetConverter {
   static CodexPetConversion convertArchive(
     Uint8List zip, {
@@ -45,8 +37,6 @@ abstract final class CodexPetConverter {
     }
     final version = versionValue;
     final sourceName = _text(metadata, 'spritesheetPath');
-    // Whitespace only selects the CLI default. An authored filename is exact,
-    // including a leading BOM or space retained by the ZIP name decoder.
     final source = sourceName == null || sourceName.trim().isEmpty ? 'spritesheet.webp' : sourceName;
     if (source.isEmpty ||
         source.length > petSheetNameCap ||
@@ -111,7 +101,6 @@ abstract final class CodexPetConverter {
           ],
         },
     };
-    // A private name cannot collide with any author-defined track.
     var sleepName = 'dsh-sleep';
     while (tracks.containsKey(sleepName)) {
       sleepName = '$sleepName-';
@@ -154,8 +143,6 @@ abstract final class CodexPetConverter {
       },
       'reactions': {'tapLeft': 'waving', 'tapRight': 'waving', 'tickle': 'jumping', 'drag': 'running-right'},
       'roam': {'anim': 'running-right', 'faces': 'right'},
-      // Prevent Kotlin's default two-loop reaction duration from diverging
-      // from Flutter's default one-loop duration.
       'timings': {
         'playMs': {for (final entry in tracks.entries) entry.key: entry.value.duration},
       },
@@ -286,9 +273,6 @@ void _overrides(Object? raw, Map<String, _Track> tracks, List<String> warnings, 
 }
 
 Uint8List _webpToPng(Uint8List bytes, int height) {
-  // image.startDecode parses headers without decoding pixels. Also check the
-  // complete RIFF envelope ourselves: do not silently accept trailing bytes,
-  // two bitstreams, malformed lengths, or animation chunks behind a flag.
   if (bytes.length < 20) throw const PetValidationException('codex-webp-header');
   final data = ByteData.sublistView(bytes);
   String tag(int at) => String.fromCharCodes(bytes.sublist(at, at + 4));

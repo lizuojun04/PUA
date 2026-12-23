@@ -25,7 +25,6 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 
-/** One request per connection, same UID only, with no TCP fallback. See siwc/store.mjs. */
 internal class SiwcStoreBridge private constructor(
     private val directory: File,
     private val address: String,
@@ -35,14 +34,12 @@ internal class SiwcStoreBridge private constructor(
     @Volatile private var closed = false
     private var active: LocalSocket? = null
 
-    // DshProcess redacts this environment variable (SECRET_KEY). It contains no OAuth data.
     val endpoint: String get() = address + ":" + secret.joinToString("") { "%02x".format(it) }
 
     @Synchronized
     override fun close() {
         if (closed) return
         closed = true
-        // As in PhoneBridge, shutdown wakes accept/read even if closing alone doesn't.
         runCatching { Os.shutdown(server.fileDescriptor, OsConstants.SHUT_RDWR) }
         runCatching { server.close() }
         active?.let { socket ->
@@ -62,7 +59,6 @@ internal class SiwcStoreBridge private constructor(
                     if (!admitted) return
                     handle(socket)
                 } catch (_: Exception) {
-                    // Invalid/disconnected peer. Never log request payloads or exceptions here.
                 } finally {
                     synchronized(this) {
                         runCatching { socket.close() }
@@ -71,15 +67,11 @@ internal class SiwcStoreBridge private constructor(
                 }
             }
         } catch (_: Exception) {
-            // Listener shut down or no longer usable; only SIWC becomes unavailable.
         } finally {
             close()
         }
     }
 
-    // Recheck this launch after acquiring the cross-launch vault lock. An operation
-    // already admitted can finish, but always before any new launch accesses the vault.
-    // close() only marks retirement and shuts down sockets; it never waits for the vault.
     private inline fun <T> withVault(action: SiwcVault.() -> T): T = synchronized(SiwcVault) {
         check(!closed)
         SiwcVault.action()
@@ -91,7 +83,6 @@ internal class SiwcStoreBridge private constructor(
         val input = DataInputStream(socket.inputStream)
         val output = socket.outputStream
         val challenge = ByteArray(32).also(input::readFully)
-        // The engine verifies this listener before sending a grant, including after an app exit.
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, algorithm)) }
         output.write(mac.doFinal(challenge))
         val result = try {
@@ -145,7 +136,6 @@ internal class SiwcStoreBridge private constructor(
 
 private const val MAX_GRANT_BYTES = 64 * 1024
 
-/** Accessed exclusively through SiwcStoreBridge.withVault. */
 private object SiwcVault {
     private const val KEYSTORE = "AndroidKeyStore"
     private const val ALIAS = "dsh-app.openai-siwc.v1"
@@ -188,7 +178,7 @@ private object SiwcVault {
             generateKey()
         }
         val envelope = Cipher.getInstance(CIPHER).run {
-            init(Cipher.ENCRYPT_MODE, key) // AndroidKeyStore supplies a fresh random IV.
+            init(Cipher.ENCRYPT_MODE, key)
             check(iv.size == IV_BYTES)
             byteArrayOf(VERSION) + iv + doFinal(grant)
         }
@@ -197,7 +187,6 @@ private object SiwcVault {
 
     fun clear(directory: File) {
         val file = grantFile(directory)
-        // Retire the key too, so stale ciphertext from this grant cannot be decrypted again.
         keyStore().deleteEntry(ALIAS)
         file.delete()
         check(listOf("", ".bak", ".new").all { suffix ->
@@ -231,7 +220,6 @@ private object SiwcVault {
             file.failWrite(stream)
             throw e
         }
-        // AtomicFile can log rather than throw on a failed rename. Never acknowledge a lost write.
         check(read(file, bytes.size)?.contentEquals(bytes) == true)
     }
 }

@@ -1,5 +1,3 @@
-// Test-only, normal connection guard. Uses public HMR runExclusive as a gate;
-// the private operations Promise is observed only, never replaced.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';

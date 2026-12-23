@@ -4,7 +4,6 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixture } from './git-owned-fixture.mjs';
 
-// Native Git recorded byte outputs, independent of the OH formatting helper.
 const oracle = JSON.parse(await readFile(new URL('./git-path-output-oracle.json', import.meta.url), 'utf8'));
 for (const sample of oracle.cases) {
   test(`Git path fields preserve native quoting and NUL bytes: core.quotePath=${JSON.stringify(sample.quotePath)}`, async t => {
@@ -13,8 +12,6 @@ for (const sample of oracle.cases) {
     for (const name of oracle.names) await writeFile(join(f.dir, name), 'content\n');
     await f.run(['add', '--all']);
     if (sample.quotePath === '-1') {
-      // The existing OH setter rejects dash-prefixed values. A repository may
-      // nevertheless already contain Git's valid signed boolean integer.
       const config = join(f.dir, '.git/config');
       await writeFile(config, await readFile(config, 'utf8') + '\n[core]\n\tquotePath = -1\n');
     } else if (sample.quotePath !== null) await f.run(['config', 'core.quotePath', sample.quotePath]);
@@ -27,7 +24,6 @@ for (const sample of oracle.cases) {
   });
 }
 
-// Native patch path headers, not hunk/index formatting, define this comparison.
 const patchOracle = JSON.parse(await readFile(new URL('./git-patch-output-oracle.json', import.meta.url), 'utf8'));
 for (const sample of patchOracle.cases) for (const cached of [false, true]) {
   test(`Git text patch path: ${JSON.stringify(sample.name)} cached=${cached} quotePath=${sample.quotePath}`, async t => {
@@ -42,7 +38,6 @@ for (const sample of patchOracle.cases) for (const cached of [false, true]) {
     const headers = result.stdout.split('\n').filter(line => /^(diff --git |--- |\+\+\+ )/.test(line));
     assert.equal(headers.length, 3);
     for (let index = 0; index < headers.length; index++) {
-      // jsdiff permits an empty tab-delimited timestamp after a file header.
       assert(headers[index] === sample.headers[index] || (index > 0 && headers[index] === sample.headers[index] + '\t'),
         JSON.stringify({ actual: headers[index], expected: sample.headers[index] }));
     }
@@ -96,7 +91,6 @@ test('Git rename path fields preserve quoting and NUL bytes', async t => {
   await setupRun(['add', '--all']);
   const initial = await snapshot();
 
-  // Independent literal expectations; no production quoting helper is used.
   const samples = [
     {
       quotePath: null,
@@ -170,8 +164,6 @@ test('Git rename path fields preserve quoting and NUL bytes', async t => {
   }
 });
 
-// The tree entry metadata and blob ID come from the fixed file bytes.
-// These expected path bytes are independent of the platform quoting helper.
 test('Git ls-tree path fields preserve quoting and NUL bytes', async t => {
   const { createHash } = await import('node:crypto');
   const { lstat } = await import('node:fs/promises');
@@ -185,7 +177,6 @@ test('Git ls-tree path fields preserve quoting and NUL bytes', async t => {
 
   const prefix = '100644 blob ' + knownOid;
   const ordinaryPrefix = prefix + '\t';
-  // A field separator plus the seven-column decimal size field.
   const longPrefix = prefix + '       6\t';
   const defaultName = '"a\\tb\\n\\344\\270\\255.txt"';
   const falseName = '"a\\tb\\n中.txt"';
@@ -238,7 +229,6 @@ test('Git ls-tree path fields preserve quoting and NUL bytes', async t => {
       await f.run(['config', 'core.quotePath', 'false']);
       currentQuotePath = query.quotePath;
     }
-    // Do not use f.run here: a target result must not assert before all four queries.
     const result = await executeGit(query.args, { ...f.ctx });
     observations.push({
       ...query,
@@ -260,7 +250,6 @@ test('Git ls-tree path fields preserve quoting and NUL bytes', async t => {
     assert.deepEqual(Buffer.from(observation.result.stdout, 'utf8'), expected[observation.id], label + ' bytes');
   };
 
-  // Establish the unchanged NUL control before judging the three quoting targets.
   assertOutput(observations[3]);
   for (const observation of observations) {
     assert.deepEqual(observation.files, initial, observation.id + ': file/index/ownership unchanged');
@@ -269,8 +258,6 @@ test('Git ls-tree path fields preserve quoting and NUL bytes', async t => {
   for (const observation of observations.slice(0, 3)) assertOutput(observation);
 });
 
-// Compare the complete binary diagnostic suffix, not the unrelated patch index.
-// Byte offsets preserve LF inside a currently unquoted pathname.
 test('Git binary diff path diagnostics preserve quoting and NUL numstat', async t => {
   const { createHash } = await import('node:crypto');
   const { lstat } = await import('node:fs/promises');
@@ -319,7 +306,6 @@ test('Git binary diff path diagnostics preserve quoting and NUL numstat', async 
       ownedRecords: await f.records(),
     };
   };
-  // This baseline is after the worktree change to 0042, with 0041 still staged.
   const initial = await snapshot();
   assert.equal(initial.userFile.regular, true, 'fixture must contain an ordinary file');
   assert.equal(initial.userFile.mode & 0o111, 0, 'fixture must have no execute bit');
@@ -334,7 +320,6 @@ test('Git binary diff path diagnostics preserve quoting and NUL numstat', async 
       await f.run(['config', 'core.quotePath', 'false']);
       currentQuotePath = query.quotePath;
     }
-    // Direct execution keeps output assertions after all three observations.
     const result = await executeGit(query.args, { ...f.ctx });
     const stdout = Buffer.from(result.stdout, 'utf8');
     observations.push({
@@ -375,8 +360,6 @@ test('Git binary diff path diagnostics preserve quoting and NUL numstat', async 
   }
 });
 
-// Equal binary contents retain mode headers without a content-change diagnostic.
-// Each query starts after its own intentional mutation; collect both before assertions.
 test('Git binary mode-only patch preserves content equality', async t => {
   const { createHash } = await import('node:crypto');
   const { chmod, lstat } = await import('node:fs/promises');
@@ -432,7 +415,6 @@ test('Git binary mode-only patch preserves content equality', async t => {
   const observations = [];
   for (const query of [{ id: 'A', args: ['diff'] }, { id: 'B', args: ['diff'] }]) {
     if (query.id === 'B') await writeFile(file, newContent);
-    // A starts after chmod; B starts after the 0042 overwrite, still executable.
     const initial = await snapshot();
     const result = await executeGit(query.args, { ...f.ctx });
     const stdout = Buffer.from(result.stdout, 'utf8');
@@ -458,7 +440,6 @@ test('Git binary mode-only patch preserves content equality', async t => {
     assert.equal(observation.result.stderr, '', observation.id + ': diff stderr');
   };
 
-  // The content-change control and every invariant precede the mode-only target.
   const control = observations[1];
   assertSuccess(control);
   assert(control.binaryDiagnostic.start >= 0, 'B: binary diagnostic marker exists');
@@ -486,7 +467,6 @@ test('Git binary mode-only patch preserves content equality', async t => {
     'A: whole mode-only patch preserves content equality');
 });
 
-// Numstat counts raw file lines; distinct invalid UTF-8 bytes must remain distinct.
 test('Git numstat preserves byte identity for non-UTF8 text', async t => {
   const { createHash } = await import('node:crypto');
   const { chmod, lstat } = await import('node:fs/promises');
@@ -553,7 +533,6 @@ test('Git numstat preserves byte identity for non-UTF8 text', async t => {
   await setup(['add', '--all']);
   await setup(['commit', '-m', 'base']);
   for (const input of inputs) await writeFile(join(f.dir, input.name), input.next);
-  // One baseline, after both intended worktree writes and before the only query.
   const initial = await snapshot();
   const result = await executeGit(args, { ...f.ctx });
   const stdout = Buffer.from(result.stdout, 'utf8');
@@ -574,7 +553,6 @@ test('Git numstat preserves byte identity for non-UTF8 text', async t => {
   assert.equal(result.exitCode, 0, 'numstat exit');
   assert.equal(result.stderr, '', 'numstat stderr');
 
-  // Assert the real UTF-8 control and all invariants before the complete target.
   const control = parsed.records.filter(record => record.pathHex === controlName.toString('hex'));
   assert.equal(control.length, 1, 'one UTF-8 control record');
   assert.deepEqual(stdout.subarray(control[0].start, control[0].end + 1), controlExpected,
@@ -597,7 +575,6 @@ test('Git numstat preserves byte identity for non-UTF8 text', async t => {
   assert.deepEqual(stdout, expected, 'whole numstat preserves both byte-distinct line changes');
 });
 
-// A default tree listing is shallow; explicit recursion and nested lookup remain available.
 test('Git ls-tree preserves default depth and explicit nested lookup', async t => {
   const { createHash } = await import('node:crypto');
   const { mkdir, chmod, lstat } = await import('node:fs/promises');
@@ -606,13 +583,11 @@ test('Git ls-tree preserves default depth and explicit nested lookup', async t =
     { name: 'a.txt', content: Buffer.from('root\n', 'ascii') },
     { name: 'a/child.txt', content: Buffer.from('child\n', 'ascii') },
   ];
-  // Independent Git object encoding of this fixed two-file tree, not a runtime tree helper.
   const objectId = (type, bytes) => createHash('sha1').update(`${type} ${bytes.length}\0`).update(bytes).digest('hex');
   const rootBlob = objectId('blob', inputs[0].content);
   const childBlob = objectId('blob', inputs[1].content);
   const childTreeBytes = Buffer.concat([Buffer.from('100644 child.txt\0', 'ascii'), Buffer.from(childBlob, 'hex')]);
   const childTree = objectId('tree', childTreeBytes);
-  // Git orders a.txt before directory a because the directory compares as a/.
   const rootTreeBytes = Buffer.concat([
     Buffer.from('100644 a.txt\0', 'ascii'), Buffer.from(rootBlob, 'hex'),
     Buffer.from('40000 a\0', 'ascii'), Buffer.from(childTree, 'hex'),
@@ -685,7 +660,6 @@ test('Git ls-tree preserves default depth and explicit nested lookup', async t =
     setups, stagedFiles, initial, observations,
   }));
 
-  // Both preservation controls precede every target assertion.
   for (const id of ['B', 'C']) {
     const observed = observations.find(item => item.id === id), query = queries.find(item => item.id === id);
     assert.equal(observed.result.exitCode, 0, id + ': control exit');

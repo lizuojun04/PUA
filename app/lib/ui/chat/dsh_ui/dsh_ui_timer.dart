@@ -1,14 +1,3 @@
-// `timer` / `countdown` of a live card on the phone. A timer keeps counting
-// while its card is scrolled away or rebuilt (its start is remembered per
-// message and card), the ring sweeps smoothly while the digits change once a
-// second (a stopwatch: ten times), and nothing ticks while nothing runs: a
-// countdown wakes once a second, not every frame.
-//
-// A running down timer also has a system alarm (lib/notify/timer_alarms.dart)
-// for its end, so 时间到 comes with the app in the background or gone. Just
-// before the end, with the card on screen in the foreground, the card takes
-// it back and says it itself: one alert, never two.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -26,38 +15,26 @@ import 'dsh_ui_scope.dart';
 import 'dsh_ui_style.dart';
 import 'dsh_ui_widgets.dart' show DshUiCard, dshUiCardMemoryKey;
 
-/// How long before its end the card on screen takes 时间到 back from the
-/// system alarm: well over the time the withdrawal takes to arrive.
 const _takeOver = Duration(seconds: 2);
 
-/// A timer's running state, kept across rebuilds and scrolling.
 final class _Clock {
-  /// Its system alarm's [TimerAlarm.id].
   final String alarmId = timerAlarmId();
   Duration banked = Duration.zero;
   DateTime? startedAt;
   bool finished = false;
 
-  /// The card on screen is about to say 时间到 itself; the alarm is withdrawn
-  /// meanwhile.
   bool watched = false;
 
-  /// What the alarm says, as the card last shown put it: kept for when the
-  /// card is gone.
   TimerAlarm? alarm;
 
-  /// What the system was last asked to ring; null: nothing.
   TimerAlarm? set;
 
-  /// Timer views showing it now. While one does, it is never forgotten.
   int owners = 0;
 
   bool get running => startedAt != null;
 
   Duration elapsed(DateTime now) => banked + (startedAt == null ? Duration.zero : now.difference(startedAt!));
 
-  /// Tells the system what this timer wants now, when that changed: its
-  /// [alarm] while it runs unwatched, else nothing.
   void sync() {
     final want = running && !watched ? alarm : null;
     if (want == set) return;
@@ -68,24 +45,17 @@ final class _Clock {
     }
     unawaited(
       timerAlarms.schedule(want).then((done) {
-        // Refused (notifications off): not set, so the next sync tries again.
         if (!done && set == want) set = null;
       }),
     );
   }
 }
 
-/// Clocks of timers in a card with a memory key ([dshUiCardMemoryKey]).
 final _clocks = <String, _Clock>{};
 
-/// The clock remembered under [key]; [current] when there is none yet (a
-/// timer started while its card was still being written keeps going).
 _Clock _remembered(String key, _Clock current) {
   final hit = _clocks.remove(key) ?? current;
   _clocks[key] = hit;
-  // Over the limit, the oldest timer no card shows is forgotten: it can't be
-  // paused any more, and its card shown again starts afresh, so its alarm goes
-  // too. One on screen never is, or it would lose its alarm while it runs.
   while (_clocks.length > 64) {
     final old = _clocks.keys.where((k) => _clocks[k]!.owners == 0 && !identical(_clocks[k], hit)).firstOrNull;
     if (old == null) break;
@@ -99,33 +69,25 @@ _Clock _remembered(String key, _Clock current) {
   return hit;
 }
 
-/// Forgets every timer (tests).
 @visibleForTesting
 void resetDshUiTimers() => _clocks.clear();
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-/// `25:00`, `1:05:09`.
 String dshUiClockText(Duration d) {
   final s = d.inSeconds.abs();
   final h = s ~/ 3600;
   return h > 0 ? '$h:${_two(s ~/ 60 % 60)}:${_two(s % 60)}' : '${_two(s ~/ 60)}:${_two(s % 60)}';
 }
 
-/// Whole calendar days from [from] to a later [to] where the phone is (the
-/// day a clock goes forward or back is still one day), and the time after
-/// them. [offset] is the zone's UTC offset at an instant; tests pass a zone.
 ({int days, Duration rest}) dshUiCalendarSpan(DateTime from, DateTime to, {Duration Function(DateTime)? offset}) {
   final zone = offset ?? (DateTime t) => t.toLocal().timeZoneOffset;
-  // Wall-clock times, held as UTC fields so that day arithmetic is plain.
   DateTime wall(DateTime t) => t.toUtc().add(zone(t));
   final a = wall(from), b = wall(to);
   var days = DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
   DateTime after(int whole) {
-    // Day zero is [from] itself, also inside an hour a clock repeats.
     if (whole == 0) return from;
     final at = DateTime.utc(a.year, a.month, a.day + whole, a.hour, a.minute, a.second, a.millisecond, a.microsecond);
-    // The offset at that wall time: read near it, then at the instant it gives.
     return at.subtract(zone(at.subtract(zone(at))));
   }
 
@@ -134,7 +96,6 @@ String dshUiClockText(Duration d) {
   return (days: days, rest: to.difference(mark));
 }
 
-/// `25 分钟`, `1 小时 30 分钟`.
 String _length(L10n l10n, int seconds) => [
   if (seconds >= 3600) l10n.viewTimerAlarmHours(seconds ~/ 3600),
   if (seconds ~/ 60 % 60 > 0) l10n.viewTimerAlarmMinutes(seconds ~/ 60 % 60),
@@ -151,28 +112,20 @@ class DshUiTimerView extends StatefulWidget {
 }
 
 class _DshUiTimerViewState extends State<DshUiTimerView> {
-  /// Minimum interval between ring updates (>= 50 ms stays above RefreshRateService's
-  /// 45 ms motionGap so a running timer never pins 120 Hz).
   static const _minTick = Duration(milliseconds: 50);
 
-  /// Longest poll interval while visible; ring only repaints when arc moves >= 0.5 dp.
   static const _maxVisibleTick = Duration(milliseconds: 100);
 
-  /// 0.5 dp along the 140 dp-diameter ring (~440 dp circumference).
   static const _minSweepDelta = 0.5 / (math.pi * 140);
 
   _Clock _clock = _Clock();
 
-  /// Active UI update timer (50–100 ms while onscreen, or one-shot end timer offscreen).
   Timer? _uiTimer;
 
-  /// A countdown's wake-up at the next change of its digits.
   Timer? _second;
 
-  /// How far round the ring is (0–1), repainted without a rebuild.
   final _sweep = ValueNotifier<double>(0);
 
-  /// What the digits say now; a rebuild happens only when it changes.
   String _shown = '';
 
   late final AppLifecycleListener _lifecycle;
@@ -190,16 +143,12 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Register ModalRoute dependency on first mount so pushing/popping a route
-    // triggers didChangeDependencies() even before initial layout completes.
     ModalRoute.isCurrentOf(context);
     _attachScrollListeners();
     final shown = _clock;
     if (dshUiCardMemoryKey(context) case final key?) _clock = _remembered('$key/${widget.node.path}', _clock);
     if (!identical(shown, _clock)) {
       _clock.owners++;
-      // Another card source: the timer shown before is no longer anywhere to
-      // be paused, so its alarm goes.
       if (--shown.owners == 0) {
         shown
           ..alarm = null
@@ -207,7 +156,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
       }
     }
     final now = clock.now();
-    // Ran out while the card was away: done, without a late buzz.
     _settle(now, quietly: true);
     _watch(now);
     _sync(now, forceSweep: true);
@@ -219,7 +167,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
   void didUpdateWidget(DshUiTimerView old) {
     super.didUpdateWidget(old);
     if (old.node.seconds != widget.node.seconds && !_clock.running) {
-      // A new length from the card's data: start over from it.
       _clock
         ..banked = Duration.zero
         ..finished = false;
@@ -231,9 +178,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
 
   @override
   void dispose() {
-    // Scrolled away just before the end: the alarm says it after all. Unless
-    // nothing remembers the timer (no memory key, or forgotten while shown):
-    // then it can't be shown or paused again, and its alarm goes.
     _detachScrollListeners();
     _clock.watched = false;
     if (--_clock.owners == 0 && !_clocks.containsValue(_clock)) _clock.alarm = null;
@@ -320,8 +264,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
             ..watched = false
             ..sync();
         }
-        // Offscreen: pause UI ticking; for down timers keep one-shot completion timer
-        // so the card settles quietly if it expires while built offscreen.
         if (widget.node.mode == DshUiTimerMode.down) {
           final left = Duration(seconds: widget.node.seconds) - _clock.elapsed(now);
           _uiTimer = Timer(left <= Duration.zero ? Duration.zero : left, _tick);
@@ -334,7 +276,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
     _second?.cancel();
     _second = null;
     if (widget.node.mode == DshUiTimerMode.until) {
-      // The digits change when the time left crosses a whole second.
       final left = widget.node.until!.difference(clock.now()).inMilliseconds;
       final wait = left >= 0 ? left % 1000 : 1000 - (-left % 1000);
       _second = Timer(Duration(milliseconds: wait + 1), () {
@@ -352,8 +293,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
     return Duration(milliseconds: clamped);
   }
 
-  /// A down timer whose time has run out is done: stopped at zero, and (not
-  /// [quietly]) a buzz to say so. True when it just finished.
   bool _settle(DateTime now, {required bool quietly}) {
     final node = widget.node;
     if (node.mode != DshUiTimerMode.down || !_clock.running) return false;
@@ -363,15 +302,11 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
       ..startedAt = null
       ..finished = true
       ..watched = false
-      // An alarm still set is the one saying it (the app was away): left be.
       ..set = null;
     if (!quietly) Feel.moment(Haptic.success);
     return true;
   }
 
-  /// Just before the end, with the card in sight, the card takes 时间到 back
-  /// from the alarm; out of sight again (scrolled off, covered), it hands it
-  /// back. A timer that ran out unseen stays the alarm's.
   void _watch(DateTime now) {
     final node = widget.node;
     if (node.mode != DshUiTimerMode.down || !_clock.running) return;
@@ -387,9 +322,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
       ..sync();
   }
 
-  /// The app in front, the card's page on top, and at least half the timer
-  /// inside every scrolling viewport round it and the window: mounted is not
-  /// enough, as a chat list keeps rows built well past its edges.
   bool _inSight() {
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != null && state != AppLifecycleState.resumed) return false;
@@ -408,9 +340,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
     return !seen.isEmpty && seen.width * seen.height * 2 >= whole.width * whole.height;
   }
 
-  /// Out of the foreground (the shade down, another app, the lock screen):
-  /// the alarm says it again. Back in front, an alarm the system refused
-  /// (notifications were off) is tried again.
   void _onLifecycle(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) _clock.watched = false;
     _clock.sync();
@@ -425,8 +354,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
     _schedule();
   }
 
-  /// Puts the alarm in step with the timer: what it says (the timer's label
-  /// or its card's title, and how long it ran) and when, or none.
   void _compose() {
     final node = widget.node;
     if (node.mode != DshUiTimerMode.down || !_clock.running) {
@@ -449,8 +376,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
       ..sync();
   }
 
-  /// Android has no dialog left to show: a note, and the way to settings.
-  /// False when there is nowhere to show it.
   bool _explainAlarms() {
     final messenger = mounted ? ScaffoldMessenger.maybeOf(context) : null;
     if (messenger == null) return false;
@@ -469,9 +394,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
     return true;
   }
 
-  /// Asks for notifications that are off, once; with them on (just allowed
-  /// here, or by another timer's ask), an alarm the system refused a moment
-  /// ago is set after all.
   Future<void> _askForAlarms() async {
     final on = await timerAlarms.askOnce(current: () => mounted, explain: _explainAlarms);
     if (on && mounted) _clock.sync();
@@ -492,7 +414,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
     _schedule();
   }
 
-  /// Sets [_shown] and the ring for [now].
   void _sync(DateTime now, {bool forceSweep = false}) {
     final node = widget.node;
     switch (node.mode) {
@@ -500,7 +421,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
         final elapsed = _clock.elapsed(now);
         final total = node.seconds * 1000;
         final left = Duration(milliseconds: math.max(0, total - elapsed.inMilliseconds));
-        // Ceil: 24:59.4 left shows 25:00 until a whole second has gone.
         _shown = dshUiClockText(Duration(seconds: (left.inMilliseconds / 1000).ceil()));
         final next = total == 0 ? 0.0 : (1 - left.inMilliseconds / total).clamp(0.0, 1.0);
         if (forceSweep || next == 0 || next == 1 || (next - _sweep.value).abs() >= _minSweepDelta) {
@@ -519,7 +439,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
     }
   }
 
-  /// A countdown's calendar days and time to go, or since it passed.
   ({bool passed, int days, Duration rest}) _left(DateTime now) {
     final until = widget.node.until!;
     final passed = until.isBefore(now);
@@ -707,8 +626,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
           decoration: ShapeDecoration(color: context.dshUiWell, shape: Squircle.border(DshUiMetrics.wellRadius)),
           child: LayoutBuilder(
             builder: (context, box) {
-              // In a narrow column (two countdowns side by side) the date goes
-              // under the title and the time under the days, not squeezed in.
               final headed = wide(title, titleStyle) + 8 + wide(when, whenStyle) <= box.maxWidth;
               final inline =
                   wide('$days', number) + 4 + wide(unit, unitStyle) + 12 + wide(rest, restStyle) <= box.maxWidth;
@@ -760,8 +677,6 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
   }
 }
 
-/// The ring round a timer: a soft track, and the time gone as an arc from
-/// the top. A stopwatch's arc is the current minute.
 class _Ring extends CustomPainter {
   _Ring({required this.sweep, required this.track, required this.color, required this.lap}) : super(repaint: sweep);
 

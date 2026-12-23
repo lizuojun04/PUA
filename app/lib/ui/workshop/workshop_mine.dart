@@ -1,12 +1,3 @@
-// 「我的投稿」: what this GitHub account sent to the workshop, each with its
-// review status, and the way in to 投稿 (docs/design/workshop.md).
-//
-// Every row comes from workshopSubmissionsProvider, which starts over when
-// the account or the workshop changes; nothing here keeps rows of its own, so
-// one account's submissions are never drawn under another. Reading needs the
-// GitHub sign-in and the credential agreement (workshop_mine_access.dart); it
-// does not need uploads to be open.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -36,13 +27,8 @@ import 'workshop_publish_page.dart';
 import 'workshop_text.dart';
 import 'workshop_widgets.dart';
 
-/// Reads the person's submissions again (pull to refresh on the 我的投稿 tab).
-/// Completes when the read settles; a failure stays in the controllers' state
-/// and is shown in place.
 Future<void> refreshWorkshopMine(WidgetRef ref) async {
   try {
-    // The workshop's own checks come first: while they fail, nothing can be
-    // read as this account.
     if (ref.read(workshopAccessProvider).error != null) {
       await ref.read(workshopAccessProvider.notifier).refresh();
     }
@@ -50,15 +36,10 @@ Future<void> refreshWorkshopMine(WidgetRef ref) async {
     final gate = workshopAuthorGate(access);
     final checking = gate == WorkshopAuthorGate.checking && access.signedIn;
     if (gate != WorkshopAuthorGate.open && !checking) return;
-    // False (something else is running) needs no word here: that read
-    // brings the list too.
     await ref.read(workshopSubmissionsProvider.notifier).refresh();
-  } on Object {
-    // The page left while this was waiting.
-  }
+  } on Object catch (_) {}
 }
 
-/// The slivers of the 我的投稿 tab.
 class WorkshopMineSliver extends ConsumerStatefulWidget {
   const WorkshopMineSliver({super.key});
 
@@ -72,7 +53,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
   @override
   void initState() {
     super.initState();
-    // Coming to the tab reads the list again (old rows stay up meanwhile).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load(onlyFirst: false);
     });
@@ -129,8 +109,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
     );
   }
 
-  /// Reads the first page if the account may. [onlyFirst]: not when this
-  /// account's list is already here.
   void _load({required bool onlyFirst}) {
     final subs = ref.read(workshopSubmissionsProvider);
     if (!ref.read(workshopAccessProvider).canAuthenticate || subs.busy || onlyFirst && subs.hasLoaded) return;
@@ -145,7 +123,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
   Future<void> _more() async {
     final accepted = await ref.read(workshopSubmissionsProvider.notifier).loadMore();
     if (!mounted || accepted) return;
-    // Not taken: something else is running, or the last page just came.
     if (ref.read(workshopSubmissionsProvider).hasMore) showBriefNotice(context, context.l10n.workshopErrorBusy);
   }
 
@@ -157,7 +134,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
 
   Future<void> _publish() async {
     await WorkshopPublishPage.open(context);
-    // Whatever happened there, read the list again.
     if (mounted) _load(onlyFirst: false);
   }
 
@@ -166,14 +142,11 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
     final l10n = context.l10n;
     final access = ref.watch(workshopAccessProvider);
     final subs = ref.watch(workshopSubmissionsProvider);
-    // The gate opening (signed in, agreed) or a new account starts the read.
     ref.listen(workshopAccessProvider.select((a) => (a.session, a.canAuthenticate)), (_, now) {
       if (now.$2) _load(onlyFirst: true);
     });
     final gate = workshopAuthorGate(access);
 
-    // Not this account's list yet: say what is missing. Signed out never
-    // shows rows, whatever is in memory.
     if (gate == WorkshopAuthorGate.signIn || gate != WorkshopAuthorGate.open && !subs.hasLoaded) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -188,7 +161,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
     }
 
     final filtered = subs.status != null;
-    // The first read of the whole list: one quiet ring, or why it failed.
     if (!subs.hasLoaded && !filtered) {
       if (subs.error case final error?) {
         return SliverMainAxisGroup(
@@ -205,7 +177,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
                 ),
               ),
             ),
-            // A list that won't load is no reason to be stuck in the account.
             const SliverToBoxAdapter(child: _AccountLine()),
           ],
         );
@@ -215,7 +186,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
 
     final uploadsOff = access.capabilities != null && !access.uploadsEnabled;
     final items = subs.items;
-    // Nothing was ever sent in: the empty state carries 投稿 itself.
     final none = subs.hasLoaded && items.isEmpty && !filtered;
     final locale = Localizations.localeOf(context).languageCode;
     final statsSnapshot = ref.watch(marketStatsProvider).value;
@@ -289,7 +259,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
             ),
           ),
         ],
-        // The workshop's checks failing doesn't take this account's rows away.
         if (access.error case final error? when gate == WorkshopAuthorGate.failed)
           SliverToBoxAdapter(
             child: WorkshopNote(
@@ -307,7 +276,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
             ),
           ),
         if (!subs.hasLoaded)
-          // A filter was just picked: its rows are on the way, or didn't come.
           SliverToBoxAdapter(
             child: switch (subs.error) {
               final error? => Padding(
@@ -395,8 +363,6 @@ class _WorkshopMineSliverState extends ConsumerState<WorkshopMineSliver> {
   }
 }
 
-/// Which GitHub account these submissions belong to, and 退出登录. Signing out
-/// only forgets the token here; the note says where GitHub takes it back.
 class _AccountLine extends ConsumerWidget {
   const _AccountLine();
 
@@ -429,7 +395,6 @@ class _AccountLine extends ConsumerWidget {
   }
 }
 
-/// One submission: square · title / kind · version · the status chip.
 class WorkshopSubmissionRow extends StatelessWidget {
   const WorkshopSubmissionRow({super.key, required this.submission, this.onTap});
 
@@ -454,8 +419,6 @@ class WorkshopSubmissionRow extends StatelessWidget {
   }
 }
 
-/// Creator stats summary card shown at the top of 我的投稿 when the author
-/// has at least one approved Workshop submission.
 class _CreatorStatsCard extends StatelessWidget {
   const _CreatorStatsCard({
     required this.approvedCount,
@@ -506,7 +469,6 @@ class _CreatorStatsCard extends StatelessWidget {
   }
 }
 
-/// The quiet ring of a first read.
 class _Ring extends StatelessWidget {
   const _Ring({this.top = 64});
 

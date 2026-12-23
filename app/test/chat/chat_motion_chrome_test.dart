@@ -118,7 +118,6 @@ void main() {
       expect(blurFinder, findsOneWidget);
       expect(find.ancestor(of: blurFinder, matching: find.byType(Opacity)), findsNothing);
       expect(find.descendant(of: blurFinder, matching: find.byType(BackdropFilter)), findsNWidgets(7));
-      // Top progressive blur outer edge must end cleanly at TopFade's exact bottom edge.
       expect(tester.getRect(blurFinder).bottom, closeTo(tester.getRect(topFadeFinder).bottom, 0.5));
     });
 
@@ -178,21 +177,18 @@ void main() {
       await tester.pumpWidget(_motionApp(const ChatScreen(), progressiveBlur: true, overrides: chatHarness.overrides));
       await pumpFrames(tester, 10);
 
-      // Pinned to bottom: header fade is active (scrolledUnder > 0), bottom blur has no overflow yet.
       final bottomVeil = find.byWidgetPredicate((w) => w is BackdropVeil && !w.fromTop);
       final bottomBlur = find.byKey(const ValueKey('chat-bottom-progressive-blur'));
       expect(bottomVeil, findsOneWidget);
       expect(tester.widget<BackdropVeil>(bottomVeil).feather, 20);
       expect(bottomBlur, findsNothing);
 
-      // Scroll up so messages slide under the composer area (extentAfter > 0).
       await tester.drag(find.byType(ChatList), const Offset(0, 320));
       await pumpFrames(tester, 4);
 
       expect(tester.widget<BackdropVeil>(bottomVeil).feather, 44);
       expect(bottomBlur, findsOneWidget);
       expect(find.descendant(of: bottomBlur, matching: find.byType(BackdropFilter)), findsNWidgets(7));
-      // Bottom progressive blur top edge must align 1:1 with BackdropVeil's outer feather edge.
       final veil = tester.widget<BackdropVeil>(bottomVeil);
       final veilBox = tester.getRect(bottomVeil);
       final veilOuterTop = veilBox.bottom - (veil.solidHeight.value + veil.feather);
@@ -357,7 +353,6 @@ void main() {
 
       expect(find.byType(ExpandableToolbar), findsOneWidget);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsOneWidget);
-      // No modal bottom sheet title bar.
       expect(find.text('发送方式'), findsNothing);
       expect(find.text('插话'), findsOneWidget);
       expect(find.text('中断并发送'), findsOneWidget);
@@ -379,7 +374,6 @@ void main() {
     testWidgets('dynamicToolbar on: dismisses on tap outside and on Escape without stopping turn', (tester) async {
       final harness = await pumpRunningChat(tester, dynamicToolbar: true);
 
-      // Tap outside dismisses.
       await tester.longPress(find.byIcon(AppIcons.send));
       await pumpFrames(tester, 5);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsOneWidget);
@@ -388,7 +382,6 @@ void main() {
       await pumpFrames(tester, 5);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsNothing);
 
-      // Escape key dismisses without stopping the running turn.
       await tester.longPress(find.byIcon(AppIcons.send));
       await pumpFrames(tester, 5);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsOneWidget);
@@ -409,7 +402,6 @@ void main() {
       await pumpFrames(tester, 5);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsOneWidget);
 
-      // Quote added after opening the toolbar: tapping Queue must not send.
       container.read(composerQuoteProvider.notifier).set('A', '新增引文');
       await tester.pump();
       await tester.tap(find.text('排队'));
@@ -417,7 +409,6 @@ void main() {
       expect(harness.controllers['A']!.sent, isEmpty);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsNothing);
 
-      // Session switch automatically closes the toolbar.
       await tester.longPress(find.byIcon(AppIcons.send));
       await pumpFrames(tester, 5);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsOneWidget);
@@ -476,21 +467,18 @@ void main() {
       await pumpFrames(tester, 4);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsOneWidget);
 
-      // First Escape closes the send menu and must be consumed before Composer's double-Escape stop.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
       await pumpFrames(tester, 3);
       expect(find.byKey(const ValueKey('send-mode-toolbar')), findsNothing);
       expect(harness.controllers['A']!.cancels, 0);
 
-      // Second Escape within 250ms only arms the stop shortcut; it must NOT stop the running turn.
       await tester.pump(const Duration(milliseconds: 250));
       await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
       await pumpFrames(tester, 2);
       expect(harness.controllers['A']!.cancels, 0);
 
-      // A third Escape within 250ms of the second press now triggers the normal double-Escape stop.
       await tester.pump(const Duration(milliseconds: 250));
       await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
@@ -556,15 +544,11 @@ void main() {
     );
     await pumpFrames(tester, 10);
 
-    // Scroll both panes up so Chinese text ("两个约束别忘了…") passes directly
-    // through the top progressive blur zone and a code block passes through the
-    // bottom progressive blur zone above the composer.
     final lists = find.byType(ChatList);
     await tester.drag(lists.at(0), const Offset(0, 272));
     await tester.drag(lists.at(1), const Offset(0, 220));
     await pumpFrames(tester, 4);
 
-    // Expand the inline send-options ExpandableToolbar on the right phone frame.
     final rightField = find.byType(TextField).at(1);
     await tester.enterText(rightField, '先停一下，把渐进模糊边界一起核对');
     await pumpFrames(tester, 3);

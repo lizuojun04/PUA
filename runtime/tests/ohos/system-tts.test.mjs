@@ -255,12 +255,10 @@ test('background call upgrades a foreground-prepared TTS engine to isBackStage: 
   assert.deepEqual(await ready(f), { value: true });
   assert.equal(f.engines[0].params.extraParams.isBackStage, false);
 
-  // Voice call gains background keepalive and app moves to background.
   f.playback.setBackgroundCall(f.ui, true);
   f.background();
   assert.notEqual(f.engines[0].closed, true);
 
-  // Next speak during the background call replaces the foreground-only engine with isBackStage: true.
   assert.deepEqual(await speak(f, 'bg-1', '后台通话回复。', { call: true }), { value: true });
   assert.equal(f.engines[0].closed, true);
   assert.equal(f.engines.length, 2);
@@ -276,7 +274,6 @@ test('background call turning on during pending TTS creation upgrades before spe
   const gate = deferred(), f = systemTtsFixture({ create: () => gate.promise });
   const priming = ready(f);
   await until(() => f.trace.includes('tts.create'));
-  // Call background mode activates before the foreground engine finishes creating.
   f.playback.setBackgroundCall(f.ui, true);
   f.change({ create: null });
   gate.resolve();

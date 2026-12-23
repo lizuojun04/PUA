@@ -38,8 +38,6 @@ void main() {
     expect(spresetRegexOrder(config, {}), [0, 2, 1]);
     expect(config.macroNest, isFalse);
     final external = SPresetConfig.fromPreset({...raw, 'dsh_spreset_runtime': 'external'});
-    // Runtime selection belongs to the configuration, even when the caller's
-    // retained raw preset has no synthetic dsh_spreset_runtime field.
     expect(external.presetRegexes(raw), isEmpty);
     final native = {
       ...raw,

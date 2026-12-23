@@ -1,4 +1,3 @@
-// Invoked twice by Python as separate OS processes, with the same private test directory.
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve,join } from 'node:path';

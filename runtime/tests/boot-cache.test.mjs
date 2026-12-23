@@ -1,5 +1,3 @@
-// Unit tests for runtime/boot/boot-cache.mjs (the `dsh web` boot cache).
-//   node --test runtime/tests/boot-cache.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +9,6 @@ import { install, createBootCache, PASS } from '../boot/boot-cache.mjs';
 
 const MODULE = fileURLToPath(new URL('../boot/boot-cache.mjs', import.meta.url));
 
-/** A tree with the shapes DSH's install has: hoisted packages, file links, a dir link, an outside link. */
 function tree(context) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'boot-cache-')));
   context.after(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -33,7 +30,6 @@ function tree(context) {
   return { base, roots: [dsh + '/'], dsh, nm };
 }
 
-/** fs with counters; `install` patches this object, never node:fs. */
 function spyFs() {
   const calls = { lstat: 0, realpath: 0, native: 0, exists: 0, read: 0 };
   const f = { ...fs };
@@ -46,7 +42,6 @@ function spyFs() {
   return { f, calls };
 }
 
-/** Counters behind spyFs's wrappers, for a test that did not keep them. */
 function spyFsCalls(f) {
   return { calls: f.__calls };
 }
@@ -65,18 +60,18 @@ function queries({ base, nm, dsh }) {
   return [
     path.join(nm, '@scope/pkg/lib/index.js'),
     path.join(nm, '@scope/pkg/package.json'),
-    path.join(nm, '@scope/pkg/node_modules/dep/package.json'), // missing level
-    path.join(nm, '@scope/node_modules/dep'), // missing
-    path.join(nm, 'dep/package.json/x'), // through a file: ENOTDIR
-    path.join(nm, '.bin/cli'), // file link inside the roots
-    path.join(nm, '.bin/away'), // link out of the roots
-    path.join(nm, '.bin/dangling'), // dangling link
-    path.join(nm, 'pkg-dir-link'), // dir link as the last component
-    path.join(nm, 'pkg-dir-link/lib/index.js'), // through a dir link
-    path.join(nm, 'dep/bin/../package.json'), // `..`
-    path.join(nm, 'dep') + '/', // trailing slash
+    path.join(nm, '@scope/pkg/node_modules/dep/package.json'),
+    path.join(nm, '@scope/node_modules/dep'),
+    path.join(nm, 'dep/package.json/x'),
+    path.join(nm, '.bin/cli'),
+    path.join(nm, '.bin/away'),
+    path.join(nm, '.bin/dangling'),
+    path.join(nm, 'pkg-dir-link'),
+    path.join(nm, 'pkg-dir-link/lib/index.js'),
+    path.join(nm, 'dep/bin/../package.json'),
+    path.join(nm, 'dep') + '/',
     dsh,
-    path.join(base, 'outside/target.js'), // outside the roots
+    path.join(base, 'outside/target.js'),
   ];
 }
 
@@ -90,8 +85,6 @@ test('answers match node:fs for every shape', (context) => {
     native: outcome(() => fs.realpathSync.native(q)),
     exists: fs.existsSync(q),
   }));
-  // Shapes the cache must answer itself; links out of the roots, dangling links,
-  // trailing slashes and other trees go to node:fs.
   const cached = new Set(queries(t).filter((q, i) => [0, 1, 2, 3, 4, 5, 8, 9, 10, 12].includes(i)));
   const { calls } = spyFsCalls(f);
   const uninstall = install({ roots: t.roots, fsImpl: f, stdout: out });

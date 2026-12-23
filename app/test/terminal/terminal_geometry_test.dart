@@ -1,10 +1,3 @@
-// Symmetry of the terminal page, measured: the key row is twelve equal cells
-// with centred labels and equal side insets (scrolling, never uneven, when
-// too narrow); the status row has the same height and
-// its button is concentric with the card corner; the top bar's round keys
-// mirror each other around a centred title; the tab capsules and 「+」 share
-// one height and one centre line, flush with the card's edge.
-
 import 'package:dsh_app/ui/terminal/terminal_keys.dart';
 import 'package:dsh_app/ui/terminal/terminal_page.dart';
 import 'package:dsh_app/ui/terminal/terminal_screen.dart';
@@ -27,8 +20,6 @@ Rect _label(WidgetTester tester, TerminalExtraKey key) =>
 Rect _pill(WidgetTester tester, TerminalExtraKey key) =>
     _rect(tester, find.descendant(of: _cell(key), matching: find.byKey(const ValueKey('terminal-key-pill'))));
 
-/// Every key: a cell of the same width, cells edge to edge, the label (and
-/// its pill) centred in the cell, the touch height at least 44.
 void _expectEqualCells(WidgetTester tester) {
   final cells = [for (final key in TerminalExtraKey.values) _rect(tester, _cell(key))];
   for (final (i, key) in TerminalExtraKey.values.indexed) {
@@ -154,7 +145,6 @@ void main() {
     expect(back.center.dy, moreOrLessEquals(more.center.dy));
     final title = _rect(tester, find.text('终端'));
     expect(title.center.dx, moreOrLessEquals(screen.width / 2, epsilon: 0.5));
-    // The card lines up with the round keys.
     final card = _card(tester);
     expect(card.left, moreOrLessEquals(back.left));
     expect(screen.width - card.right, moreOrLessEquals(screen.width - more.right));

@@ -1,6 +1,3 @@
-// Actual 0.3 Agent, scope, tool registry, Cordis disposal and streamed HTTP body.
-// The owner's admission and active-Agent controller are controlled Host inputs;
-// this fixture never sends a model request or invokes a phone action.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
@@ -69,7 +66,6 @@ async function fixture(t, { executionHost = false } = {}) {
     ctx.effect(() => ctx.execHosts.register({ handle: ctx.execHosts.handle(target.id), displayName: 'Synthetic App SSH' }, {
       async open() { transportOpens++; throw new Error('Phone tools must not open an execution-host transport'); },
     }));
-    // A committed selection is the input; no remote directory check or SSH runs here.
     agent.session.append('workspace-root/change', { cwd: home, host: target });
   }
   ctx.provide('sessionController', { resolveAgent: async id => ({ agent: ctx.agents.get(id) }) });

@@ -1,15 +1,7 @@
-// Native initialization profile derived from MagVarUpdate:
-// src/function/initvar/variable_init.ts and util/common.ts.
-// Commit d03b7dc8a6ebf9bd611c7e2dc91f3b35462deebc.
 // Copyright (c) 2025 MagicalAstrogy & StageDog. MIT; see THIRD_PARTY_NOTICES.md.
 
 part of 'mvu.dart';
 
-/// Initializes an owned candidate from books already captured by the caller.
-///
-/// A non-null [greeting] means the caller has identified the first initialization
-/// of an actual greeting page. Later default refreshes pass null. This function
-/// neither decides whether MVU is enabled nor selects or writes a physical page.
 Future<MvuResult> initializeMvu(
   MvuJson previous,
   List<MvuBook> books, {

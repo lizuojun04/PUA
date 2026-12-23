@@ -2,8 +2,6 @@ import 'connection.dart';
 import 'errors.dart';
 import 'json.dart';
 
-/// What the agent host of a computer says of itself (`/pua/v1/agent-host`,
-/// docs/design/agent-host.md).
 class AgentHostService {
   const AgentHostService({
     this.build,
@@ -24,19 +22,15 @@ class AgentHostService {
     );
   }
 
-  /// Content hash of the version that runs; null for one started by hand (`serve`).
   final String? build;
 
-  /// A newer version is in place and takes over once no agent works.
   final bool updating;
   final bool autostartSupported;
   final bool autostart;
 
-  /// It waits for the user to sign in to the computer and ends when they sign out.
   final bool autostartNeedsLogin;
 }
 
-/// The version installed on a computer, as its `state.json` says.
 class AgentHostInstalled {
   const AgentHostInstalled({required this.id, required this.hash, this.failed});
 
@@ -46,17 +40,13 @@ class AgentHostInstalled {
     return id == null || hash == null ? null : AgentHostInstalled(id: id, hash: hash, failed: asString(json['failed']));
   }
 
-  /// The app version that brought it.
   final String id;
 
-  /// Of its content.
   final String hash;
 
-  /// The [hash] of one that did not come up and was put back.
   final String? failed;
 }
 
-/// Where a running host is, as its `host.json` says.
 class AgentHostPlace {
   const AgentHostPlace({required this.port, required this.token});
 
@@ -66,11 +56,9 @@ class AgentHostPlace {
     return uri == null || !uri.hasPort || token == null ? null : AgentHostPlace(port: uri.port, token: token);
   }
 
-  /// On the computer's own loopback.
   final int port;
   final String token;
 
-  /// To the host through [forward], a local address that leads to [port].
   DshConnection connection(Uri forward) {
     final authority = '127.0.0.1:$port';
     return DshConnection(
@@ -86,7 +74,6 @@ extension AgentHostApi on DshConnection {
 
   Future<AgentHostService> agentHostService() async => _answer(await get(_path, timeout: const Duration(seconds: 20)));
 
-  /// Liveness check without asking the host to query installed state or OS login items.
   Future<bool> agentHostPing({Duration timeout = const Duration(seconds: 10)}) async {
     final response = await get(_path, query: const {'ping': '1'}, timeout: timeout);
     final json = asMapOrEmpty(tryDecodeJson(response.text));
@@ -100,7 +87,6 @@ extension AgentHostApi on DshConnection {
     );
   }
 
-  /// [action]: `stop`, `restart`, or `restart-idle` once no agent works.
   Future<AgentHostService> changeAgentHost({String? action, bool? autostart}) async => _answer(
     await postJson(_path, {'action': ?action, 'autostart': ?autostart}, timeout: const Duration(seconds: 30)),
   );

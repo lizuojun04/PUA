@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual raw-tree predicate tests, not installed-App/Android action or PackageManager evidence. */
 class MarkorNavigationTest {
     private val pkg = MarkorNavigation.PACKAGE
     private val box = Box(0, 0, 400, 800)

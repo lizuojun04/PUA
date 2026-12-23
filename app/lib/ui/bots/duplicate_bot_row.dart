@@ -11,7 +11,6 @@ import '../common/list_page_row.dart';
 import '../theme/app_icons.dart';
 import 'bot_chat_page.dart';
 
-/// A copy starts a new Session; it is not a copy of the original conversation.
 class DuplicateBotRow extends ConsumerStatefulWidget {
   const DuplicateBotRow({super.key, required this.bot});
 
@@ -33,8 +32,6 @@ class _DuplicateBotRowState extends ConsumerState<DuplicateBotRow> {
     _feed = ref.read(dsBotProvider.notifier).events.listen((event) {
       if (event case DsBotFeedHello(boot: final next?)
           when boot != null && boot.isNotEmpty && next.isNotEmpty && next != boot) {
-        // The hub re-opens the connection on a new boot; retire at once so an open
-        // confirm cannot write before that lands. The new API identity makes a new row.
         if (mounted) setState(() => _retired = true);
       }
     });
@@ -88,8 +85,6 @@ class _DuplicateBotRowState extends ConsumerState<DuplicateBotRow> {
       await hub.refresh();
       if (!mounted || !current()) return;
       if (ref.read(dsBotProvider).team?.bot(copy.id) == null) {
-        // Creation succeeded even when the shared state refresh was busy or failed.
-        // Do not present a missing-Bot page or suggest retrying the creation.
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.botsDuplicateCreated)));
         return;
       }
@@ -111,7 +106,6 @@ class _DuplicateBotRowState extends ConsumerState<DuplicateBotRow> {
       icon: AppIcons.copy,
       title: context.l10n.botsDuplicate,
       subtitle: context.l10n.botsDuplicateHint,
-      // An action like 设为主 Bot below it, not a page.
       chevron: false,
       onTap: !_busy && !_retired && status.ready && status.readOnly == null ? _duplicate : null,
     );

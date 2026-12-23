@@ -1,7 +1,3 @@
-// A plugin's own page: one seat at page size (docs/design/plugin-seams.md §3):
-// a settings form drawn natively, a web island, or, when neither can come up,
-// the way to DSH Web.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,7 +12,6 @@ class PluginSeatPage extends ConsumerWidget {
 
   final String title;
 
-  /// A [SeatPlacement.page] seat, usually narrowed to one package and cell.
   final SeatRequest request;
 
   static Route<void> route({required String title, required SeatRequest request}) => MaterialPageRoute<void>(
@@ -34,11 +29,9 @@ class PluginSeatPage extends ConsumerWidget {
       cell: request.cell,
       layout: layout,
     );
-    // A form reads like any settings page.
     if (items.isNotEmpty && items.every((i) => i.mode == SeatMode.native)) {
       return AppPage.list(title: title, children: [seat()]);
     }
-    // An island (or the way to DSH Web) takes the page under the bar.
     return AppPage(
       title: title,
       showLargeTitle: false,
@@ -50,10 +43,8 @@ class PluginSeatPage extends ConsumerWidget {
   }
 }
 
-/// Lays out a seat's items by [PluginSeat.layout].
 typedef SeatLayout = Widget Function(BuildContext context, List<Widget> children);
 
-/// A seat that fills its box: one item takes all of it, several share it.
 Widget fillSeatLayout(BuildContext context, List<Widget> children) => children.length == 1
     ? children.single
     : Column(
@@ -61,7 +52,6 @@ Widget fillSeatLayout(BuildContext context, List<Widget> children) => children.l
         children: [for (final child in children) Expanded(child: child)],
       );
 
-/// The plugin went away (turned off, removed) while its page was open.
 class _Gone extends StatelessWidget {
   const _Gone();
 

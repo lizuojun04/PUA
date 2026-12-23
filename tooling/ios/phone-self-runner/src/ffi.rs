@@ -1,6 +1,3 @@
-//! Rust unwind containment for the synchronous admission paths.
-//! This does not make invalid foreign pointers or unwinding callbacks safe.
-
 #[cfg(not(panic = "unwind"))]
 compile_error!("phone-self-runner requires panic=unwind for its C admission boundary");
 
@@ -8,9 +5,6 @@ pub(crate) fn catch<T>(body: impl FnOnce() -> T) -> Result<T, ()> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
         Ok(value) => Ok(value),
         Err(payload) => {
-            // A user-defined panic payload may itself panic when dropped. Drop
-            // it under a second catch; do not unwind across C while discarding
-            // that second payload. Ordinary request/config values still drop.
             if let Err(second) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(payload))) {
                 std::mem::forget(second);
             }

@@ -1,5 +1,3 @@
-// Exercise the complete CLI with synthetic credentials and a local Wrangler
-// stand-in. Generator failure must happen before an existing secret is opened.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';

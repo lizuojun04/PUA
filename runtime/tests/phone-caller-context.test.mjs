@@ -1,6 +1,3 @@
-// Real locked batch/pipeline/MCP client, shared stdio connection, and real Agents.
-// PTC binding fixtures and a real Node worker cover nested attribution separately.
-// DSH_PREFIX=<prepared patched prefix> node --test runtime/tests/phone-caller-context.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -58,7 +55,6 @@ async function fixture(t, { enabled = true, supported = true, lifecycle = false,
     const text = ptc ? result.value.logs.join('') : result.value.content[0].text;
     return { id, ...JSON.parse(text) };
   };
-  // An unowned query of the peer's records; undefined while no connection can answer.
   const probe = async () => { try { return await run(undefined, 1, {}, false); } catch { return undefined; } };
   return { ctx, create, run, native, pipeline, ptc, probe };
 }
@@ -398,8 +394,6 @@ test('actual session end reaches managed MCP as a private ACK request with captu
   assert.equal(first.caller.runLifecycle, 1);
   assert.equal(second.caller.runLifecycle, 1);
   a.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
-  // The real Session event and MCP transport are async. Barrier through the peer's
-  // tool handler observes recorded requests; an unowned query cannot manufacture a run.
   let ends;
   const deadline = Date.now() + 5_000;
   do {
@@ -419,7 +413,6 @@ test('actual session end reaches managed MCP as a private ACK request with captu
   ]);
 });
 
-// Native keys a run by launch, not connection, so a replacement relay connection reaches the same task.
 test('an end whose calls used a retired connection reaches the replacement connection', async t => {
   const f = await fixture(t, { lifecycle: true, reconnect: true }), a = await f.create();
   const call = await f.run(a, 1);
@@ -439,7 +432,7 @@ test('an end lost before its ACK is kept and delivered once on the next connecti
   assert.notEqual(delivered.pid, call.pid);
   const expected = [{ v: 1, sessionId: a.session.id, runId: call.caller.runId, completion: 'other' }];
   assert.deepEqual(delivered.ends, expected);
-  await f.run(a, 2); // A later phone call flushes only ends that are still unacknowledged.
+  await f.run(a, 2);
   a.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
   assert.deepEqual((await f.probe()).ends, expected);
 });
@@ -499,8 +492,6 @@ test('a dropped end is retried on the same live connection without another owned
     extra: [`--first-end=drop:${marker(t)}`] });
   const a = await f.create(), first = await f.run(a, 1);
   assert.equal(first.caller?.runLifecycle, 1);
-  // Only the host timer is virtual. The child peer and stdio are real; unowned probes
-  // cannot invoke onPhoneCall or flush retained ends.
   const realSetTimeout = globalThis.setTimeout, realClearTimeout = globalThis.clearTimeout;
   const probe = async () => {
     let watchdog;
@@ -526,8 +517,8 @@ test('a dropped end is retried on the same live connection without another owned
     assert.equal(dropped.pid, first.pid);
     assert.deepEqual(dropped.dropped, [expected]);
     assert.deepEqual(dropped.ends, []);
-    t.mock.timers.tick(5_000); // Actual SDK RequestTimeout, not a simulated request rejection.
-    await probe(); // Drain the rejection microtask before advancing the retry delay.
+    t.mock.timers.tick(5_000);
+    await probe();
     t.mock.timers.tick(1_000);
     const delivered = await barrier(value => value.ends.length === 1);
     assert.equal(delivered.pid, first.pid);
@@ -595,7 +586,7 @@ test('a peer refusal is final and later ends still flow', async t => {
   const first = await f.run(a, 1), second = await f.run(b, 1);
   a.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
   await until(f.probe, value => value.refused.length > 0, 'the refusal');
-  await f.run(b, 1); // Would re-send a retained end ahead of this call.
+  await f.run(b, 1);
   b.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
   const { ends, refused } = await until(f.probe, value => value.ends.length > 0, 'the later end');
   assert.deepEqual(refused, [{ v: 1, sessionId: a.session.id, runId: first.caller.runId, completion: 'completed' }]);

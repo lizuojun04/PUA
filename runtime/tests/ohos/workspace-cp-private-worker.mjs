@@ -1,4 +1,3 @@
-// Test Worker boundary: actual fixed Bash, filesystem, N-API and directory-FD service.
 import { parentPort, workerData } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';

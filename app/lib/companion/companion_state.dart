@@ -5,8 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/hosts_state.dart';
 
-/// Keep private sessions from older installs out of ordinary chats and shortcuts.
-/// Never open the room database or give these IDs special phone permissions.
 final companionSessionsProvider = FutureProvider<Map<String, String>>((ref) async {
   final prefs = await SharedPreferences.getInstance();
   final raw = prefs.getString('companion_sessions');

@@ -192,8 +192,6 @@ extension _HelperPromptPreparation on _ScriptPromptRun {
       'role': 'user',
       'content': preparedInput,
     }, const PromptSource('helperReserve', 'userInput'));
-    // The outer fixed Helper path still reserves the plain user text before
-    // the inner collection admits its own Message instance.
     final userCost = cost(plainUser);
     remaining -= userCost;
     if (userIndex >= 0) await capture.helper!.prepareRawUserImage();
@@ -210,8 +208,6 @@ extension _HelperPromptPreparation on _ScriptPromptRun {
             : preparedInput,
       }, const PromptSource('scriptPlaceholder', 'userInput'));
       if (userIndex >= 0 && capture.helper!.imageArray && options.images.isNotEmpty) {
-        // Fixed Message.createAsync(parts) keeps its initial tokens=0. The
-        // text reserve above is separate, including when every image failed.
         sourceMessageCosts[piece.id] = 0;
       }
       return piece;
@@ -259,13 +255,8 @@ extension _HelperPromptPreparation on _ScriptPromptRun {
           ),
       ];
       final expanded = _helperDepth(history, additions);
-      // Fixed upstream checks each message against the same remaining budget;
-      // MessageCollection.add itself does not charge. The complete collection
-      // is charged below, so individually affordable rows can still overflow.
       for (var piece in expanded) {
         if (coerceHistoryArray && piece.id == userMessage.id) {
-          // Fixed Helper sends these parts through substituteParams in its
-          // history loop: String(parts) precedes either macro engine and cost.
           final message = _helperImageMessage(piece.message);
           capture.helper!.record.hookIssues.add(
             TavernScriptIssue(
@@ -288,8 +279,6 @@ extension _HelperPromptPreparation on _ScriptPromptRun {
         if (piece.source.kind == 'history' && capture.helper!.historyImageInlining) {
           final images = await capture.helper!.resolveHistoryImages(piece.source.id);
           if (images != null) {
-            // ST addImage converts text to parts before download/base64. Its
-            // caught failure preserves the original Message.tokens value.
             if (images.isEmpty) sourceMessageCosts[piece.id] = cost(piece);
             piece = _ScriptRawPiece(
               piece.id,

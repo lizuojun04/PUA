@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// Adapted from ds-harness-remote 4392d759, packages/client-core/src/remote-gateway.ts.
 part of 'tunnel_carrier.dart';
 
-// The Host checks the response size *after* dispatch. Default to one execution.
 const _replayableReads = <String>{
   agentBackendsImageEndpoint,
   'agentPresets/list',
@@ -28,7 +26,6 @@ const _replayableReads = <String>{
   'session/page',
   'session/projections',
   'session/search',
-  'session/modelCatalog',
   'models/catalog',
   'sessionReferenceResolver/candidates',
   'settings/describe',
@@ -42,7 +39,6 @@ const _replayableReads = <String>{
   'workspaceFiles/readAll',
   'workspaceFiles/readRelated',
   'officeKit/render',
-  'officeToPdf/render',
 };
 
 const _botReads = <String>{
@@ -84,7 +80,6 @@ const _botReads = <String>{
 bool _canReplay(String endpoint, Map<String, Object?> args) {
   if (endpoint != DsBotRpcTransport.callEndpoint) return _replayableReads.contains(endpoint);
   final operation = args['endpoint'];
-  // Go can regenerate a summary here; state can also bootstrap a Bot.
   if (operation == 'memory-view' && asMap(args['payload'])?['regenerate'] == true) return false;
   return _botReads.contains(operation);
 }
@@ -103,7 +98,6 @@ const _streamEndpoints = <String>{
   'job/list',
   'mcpManager/watch',
   'officeKit/generation',
-  'officeToPdf/generation',
   'remoteAccess/follow',
   'session/control',
   'session/follow',
@@ -116,12 +110,10 @@ const _streamEndpoints = <String>{
   'workspaceFiles/changes',
 };
 
-/// Local routing only: older Host plugins may still refuse an endpoint.
 const harnessRemoteAllowlist = <String>{
   ..._streamEndpoints,
   ..._replayableReads,
   r'$events/result',
-  // Mixed read/write commands: never include this endpoint in replayableReads.
   agentBackendsCallEndpoint,
   DsBotRpcTransport.callEndpoint,
   'agentPresets/select',
@@ -167,7 +159,6 @@ const harnessRemoteAllowlist = <String>{
   'session/cancel',
   'session/create',
   'session/fork',
-  'session/initializeDefaultModel',
   'session/prompt',
   'session/rename',
   'session/selectModel',
@@ -189,7 +180,6 @@ const harnessRemoteAllowlist = <String>{
   'speech/configure',
   'speech/prepare',
   'speech/transcribe',
-  'subagents/interruptByParent',
   'subagents/interruptByUser',
   'subagents/prompt',
   'terminal/close',

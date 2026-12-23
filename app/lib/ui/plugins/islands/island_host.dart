@@ -14,10 +14,6 @@ import 'island_messages.dart';
 import 'island_platform.dart';
 import 'island_theme.dart';
 
-/// The pool of live islands and the memory policy that runs it (§7):
-/// how many may live, which go first, warm reuse, background, memory
-/// pressure and renderer loss. Notifies when the live set, visibility or
-/// renderer health change (not on every message of an island).
 class IslandHost extends ChangeNotifier {
   IslandHost({IslandPlatform? platform, IslandAssets? assets, this.islandMb = IslandBudgetRules.extraIslandMb})
     : platform = platform ?? IslandPlatform.instance,
@@ -30,12 +26,10 @@ class IslandHost extends ChangeNotifier {
   final IslandPlatform platform;
   final IslandAssets assets;
 
-  /// What each island past the first costs, MB (tests can pretend otherwise).
   final int islandMb;
 
   final _live = <String, IslandHandle>{};
 
-  /// Specs that stay web links for now (each until its timer ends).
   final _failed = <String, Timer>{};
   final _hiddenTimers = <String, Timer>{};
   StreamSubscription<IslandPlatformEvent>? _events;
@@ -46,10 +40,8 @@ class IslandHost extends ChangeNotifier {
   IslandDevice get device => _device;
   IslandDevice _device = IslandDevice.unknown;
 
-  /// The platform side answered (Android or HarmonyOS, with the islands plugin).
   bool get supported => _device.totalMem > 0;
 
-  /// Overrides the tier (the PoC opens three on a 2 GB emulator).
   int? maxOverride;
 
   int get max => maxOverride ?? maxLiveIslands(_device, islandMb: islandMb);
@@ -71,7 +63,6 @@ class IslandHost extends ChangeNotifier {
         LiveIsland(key: h.spec.key, form: h.spec.form, visible: h.visible && h.views > 0, lastSeen: h.lastSeen),
   ];
 
-  /// What the seat planner reads; [allowHost] is the security gate.
   IslandBudgetSnapshot snapshot({required bool Function(IslandSpec spec) allowHost}) {
     return IslandBudgetSnapshot(
       supported: supported,
@@ -83,14 +74,9 @@ class IslandHost extends ChangeNotifier {
     );
   }
 
-  /// Whether an island for [spec] fits now (closing ones that rank lower).
   bool hasRoomFor(IslandSpec spec) =>
       supported && !_rendererLost && evictionsFor(spec.form, _liveView, max, key: spec.key) != null;
 
-  /// The live island for [spec], or a new one (closing others the policy
-  /// ranks lower), already counted as shown by the caller's view (release it
-  /// with [detachView]). Null when it can't be had: no room, no recipe, no
-  /// way to it, the renderer lost, not on Android.
   Future<IslandHandle?> acquire(
     IslandSpec spec, {
     required Uri url,
@@ -109,8 +95,6 @@ class IslandHost extends ChangeNotifier {
     final book = await assets.recipes;
     final target = book.targetFor(spec, labels: labels);
     if (target == null) return null;
-    // From here on no awaits until the island is in the pool: two views
-    // asking at once must see each other.
     if (_live.containsKey(spec.key)) return acquire(spec, url: url, theme: theme, labels: labels, visible: visible);
     final evict = evictionsFor(spec.form, _liveView, max, key: spec.key);
     if (evict == null) return null;
@@ -146,15 +130,12 @@ class IslandHost extends ChangeNotifier {
   void _onPhase(IslandHandle handle) {
     if (handle.phase == IslandPhase.failed) {
       final failure = handle.failure;
-      // Failures of the island itself count against the spec (a timeout only
-      // briefly); memory and the renderer don't.
       final memory = failure == null ? null : IslandBudgetRules.memoryFor(failure);
       if (memory != null) {
         final key = handle.spec.key;
         _failed.remove(key)?.cancel();
         _failed[key] = Timer(memory, () {
           _failed.remove(key);
-          // The planner asks again.
           notifyListenersIfLive();
         });
       }
@@ -164,12 +145,10 @@ class IslandHost extends ChangeNotifier {
 
   bool _disposed = false;
 
-  /// For timers that may outlive the host.
   void notifyListenersIfLive() {
     if (!_disposed) notifyListeners();
   }
 
-  /// A view started showing [handle].
   void attachView(IslandHandle handle) {
     handle.views++;
     handle.lastSeen = DateTime.now();
@@ -178,15 +157,12 @@ class IslandHost extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A view stopped showing [handle]: it stays warm for a while.
   void detachView(IslandHandle handle) {
     handle.views = (handle.views - 1).clamp(0, 1 << 20);
     handle.lastSeen = DateTime.now();
     if (handle.views == 0) {
       handle.visible = false;
       unawaited(handle.pause());
-      // Turning off an overlay must stop its scripts and sound, not keep a
-      // hidden live page around for the normal page-island grace period.
       final grace = handle.spec.form == IslandForm.probe || handle.spec.form == IslandForm.overlay
           ? Duration.zero
           : IslandBudgetRules.hiddenGrace;
@@ -199,8 +175,6 @@ class IslandHost extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The view's page is on top (or not): islands under another page count as
-  /// off screen for the budget.
   void setVisible(IslandHandle handle, bool visible) {
     if (handle.visible == visible) return;
     handle.visible = visible;
@@ -213,7 +187,6 @@ class IslandHost extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// After the renderer died: islands may open again (the view's 重新打开).
   void reopen() {
     if (!_rendererLost) return;
     _rendererLost = false;
@@ -227,7 +200,6 @@ class IslandHost extends ChangeNotifier {
     await handle.close(because: because);
   }
 
-  /// Closes every island matching [test].
   Future<void> closeWhere(bool Function(IslandHandle h) test, IslandFailure because) async {
     for (final handle in [..._live.values.where(test)]) {
       handle.giveUp(because);
@@ -238,7 +210,6 @@ class IslandHost extends ChangeNotifier {
   void _onPlatform(IslandPlatformEvent event) {
     switch (event) {
       case IslandRendererGone():
-        // One renderer serves every WebView of the app: all islands are gone.
         _rendererLost = true;
         unawaited(closeWhere((_) => true, IslandFailure.renderer));
       case IslandTrimMemory(:final level):
@@ -288,15 +259,12 @@ class IslandHost extends ChangeNotifier {
   }
 }
 
-/// The app's island pool.
 final islandHostProvider = Provider<IslandHost>((ref) {
   final host = IslandHost();
   ref.onDispose(host.dispose);
   return host;
 });
 
-/// What `islandBudgetProvider` reads: the budget with the security gate,
-/// rebuilt whenever the pool changes.
 final liveIslandBudgetProvider = Provider<IslandBudget>((ref) {
   final host = ref.watch(islandHostProvider);
   void changed() => ref.invalidateSelf();

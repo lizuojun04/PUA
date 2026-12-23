@@ -38,8 +38,6 @@ void main() {
       expect(context.localVariables, isEmpty, reason: value.codeUnits.toString());
     }
 
-    // An override supplies whitespace after parsing the outer argument, so
-    // the INTEGER consumer itself must apply JavaScript's trim semantics.
     final padded = MacroContext(card: card);
     expect(
       engine.expand(
@@ -51,8 +49,6 @@ void main() {
     );
     expect(padded.localVariables, {'alt': 2});
 
-    // Nested arguments run before the parent's type check. Invalid greeting
-    // arguments do not load alternatives; the later valid alias loads once.
     final nested = MacroContext(card: card);
     expect(
       engine.expand(
@@ -141,8 +137,6 @@ void main() {
     const boundaryBody =
         'S[{{space::$invalidCount}}]N[{{newline::$invalidCount}}]'
         'G[{{greeting::$invalidCount}}]|2';
-    // First target assertion: the complete public result. Native Dart trim
-    // instead yields S[ ]N[LF]G[A 3]|4 and executes the alternatives early.
     expect(boundary.text, boundaryBody);
     expect(boundary.role, TavernRole.user);
     expect(boundary.parentId, seed.nodeId);

@@ -49,7 +49,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 80));
     expect(find.byType(ThinkingOrb), findsOneWidget);
     expect(tester.state(find.byType(ThinkingOrb)), same(state));
-    // A command is solving.
     expect(tester.widget<ThinkingOrb>(find.byType(ThinkingOrb)).state, OrbState.solving);
   });
   testWidgets('streaming thinking is a calm three-line window that folds away when done', (tester) async {
@@ -62,25 +61,19 @@ void main() {
     await pumpFrames(tester, 4);
     final ticker = find.byType(ThinkingTicker);
     expect(ticker, findsOneWidget);
-    // 超过三行:窗口钉在三行高(13 号 × 1.3 行高 × 3),不跟着内容长。
     expect(tester.getSize(ticker).height, closeTo(13 * 1.3 * 3, 0.5));
-    // 一整块连续的文字,最新的字还在;不再拆行、也没有省略号。
     expect(find.descendant(of: ticker, matching: find.textContaining('正在写的这一段更长一些')), findsOneWidget);
     expect(find.textContaining('…'), findsNothing, reason: 'no ellipsis on the ticker');
-    // 点开:实时窗口让位给全文,两块不会同时在树上。
     await tester.tap(find.text('思考中'));
     await pumpFrames(tester, 6);
     expect(find.byType(ThinkingTicker), findsNothing);
     expect(find.textContaining('正在写的这一段更长一些'), findsOneWidget);
-    // 再点:回到三行窗口。
     await tester.tap(find.text('思考中'));
     await pumpFrames(tester, 6);
     expect(find.byType(ThinkingTicker), findsOneWidget);
-    // 恒高三行:内容只有一行时窗口也不缩,流式期间列表不跟着跳。
     await tester.pumpWidget(testApp(const Scaffold(body: ThinkingPill(reasoning: '短', active: true))));
     await pumpFrames(tester, 4);
     expect(tester.getSize(find.byType(ThinkingTicker)).height, closeTo(13 * 1.3 * 3, 0.5));
-    // 思考结束:窗口收回,行内预览出现。
     await tester.pumpWidget(pill(false));
     await pumpFrames(tester, 6);
     expect(find.byType(ThinkingTicker), findsNothing);
@@ -90,12 +83,10 @@ void main() {
     Widget pill(String reasoning) =>
         testApp(Scaffold(body: ThinkingPill(reasoning: reasoning, active: true, streaming: true)));
     await tester.pumpWidget(pill('第一行'));
-    // 流式期间块高按行瞬长:高度动画会和文字上滑、列表追底叠在一起,看起来在抖。
     expect(find.byType(AnimatedSize), findsNothing);
     await tester.pumpWidget(pill('第一行\n第二行'));
     expect(find.byType(AnimatedSize), findsNothing);
     expect(tester.getSize(find.byType(ThinkingTicker)).height, greaterThan(13 * 1.3));
-    // 点开全文时高度动画回来(单槽切换才需要过渡)。
     await tester.tap(find.text('思考中'));
     await tester.pump();
     expect(find.byType(AnimatedSize), findsOneWidget);
@@ -182,9 +173,6 @@ void main() {
           ),
         );
         expect(path.textSpan!.toPlainText(), contains('\u00a0·\u00a0第\u00a040\u2060–\u206044\u00a0行'));
-        // A long path wraps; the line never starts with the 「·」 (or
-        // inside 「第 40–44 行」): the range goes with the path's last
-        // part.
         final range = path.textSpan!.children!.last;
         const tail = 'login_controller_test.dart';
         final span = TextSpan(

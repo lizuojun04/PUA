@@ -1,8 +1,3 @@
-// Goldens of the media card (n = 1–4, portrait and wide batches, a video
-// poster, a gone file; running, refused, three of four), the viewer, and a
-// generation request in the chat;
-// light and dark, and 320dp at 1.3× text.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/features_state.dart' show jobsProvider;
 import 'package:dsh_app/ui/chat/chat_screen.dart';
@@ -71,7 +66,6 @@ Future<void> _pumpCards(
 }
 
 void main() {
-  // The generation mosaic starts at a random moment; the same one every run here.
   ImageGeneration.debugSeed = 7;
   for (final brightness in Brightness.values) {
     final suffix = brightness.name;

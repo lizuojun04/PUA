@@ -31,9 +31,9 @@ class PetScreenshotTest {
     @Test fun timeoutMakesLateSuccessTerminalAndOnlyOneCompletionWins() {
         val completion = PetScreenshotCompletion()
         assertFalse(completion.finished)
-        assertTrue(completion.tryFinish()) // timeout
+        assertTrue(completion.tryFinish())
         assertTrue(completion.finished)
-        assertFalse(completion.tryFinish()) // late screenshot callback
+        assertFalse(completion.tryFinish())
     }
 
     @Test fun simultaneousTerminalCallbacksCannotDeliverTwice() {

@@ -1,5 +1,4 @@
 import { assertEntryAbilityImports, createEntryAbilityImports } from './entry-ability-fixture.mjs';
-// Real product ETS; Window callbacks, Flutter transport and wall clock are boundaries.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';

@@ -75,8 +75,6 @@ def main():
     assert len(declared_documents) == len(manifest['documents']), '重复通知路径'
     by_package = {item['name']: item for item in manifest['packages']}
 
-    # 明确的源内嵌入反例不能仅靠 LICENSE/NOTICE 文件名枚举发现。
-    # 这里只固定已核的 Angular 两处来源，不宣称通用扫描可穷尽许可。
     angular_paths = {
         'texts/mixmark-io--domino-2.2.0/ANGULAR-LICENSE.txt',
         'texts/mixmark-io--domino-2.2.0/ANGULAR-STYLE-PARSER-NOTICE.txt',

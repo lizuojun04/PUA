@@ -1,36 +1,18 @@
-// Where the pet can stand. The capsules above the composer (the composer
-// itself, the run strip, the todo / goal bars, the banners, the plugins' status
-// line and capsule row) wrap themselves in [PetPerch]; the chat page's pet
-// layer stands on the top edge of the topmost one it can see. Each perch is a
-// layer link leader, so the pet follows its capsule in the same frame
-// (keyboard, a growing composer, the strip rising) without a frame of lag.
-//
-// Outside a [PetPerchScope] (Bot chats, settings previews) the wrappers are
-// plain pass-throughs.
-
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// What a perch is.
 enum PerchKind {
-  /// The composer (or the read-only bar in its place): the fallback.
   composer,
 
-  /// The run strip (思考条).
   strip,
 
-  /// The todo and goal bars.
   dock,
 
-  /// The banners and the auto-approve pill above them.
   banner,
 
-  /// The plugins' status line and the capsule row (ui.json's and plugins'):
-  /// the foot on the row's top edge, the capsules themselves stay free.
   plugin,
 }
 
-/// Where a perch is, in the stage's coordinates.
 @immutable
 class PerchSpot {
   const PerchSpot(this.perch, this.rect);
@@ -42,18 +24,13 @@ class PerchSpot {
   LayerLink get link => perch.link;
 }
 
-/// The perches, avoid areas and covers under one stage.
 class PerchRegistry extends ChangeNotifier {
   final List<PetPerchState> _perches = [];
   final List<PetAvoidState> _avoids = [];
   final List<PetCoverState> _covers = [];
 
-  /// The kind of perch the pet stands on now (null: none, or no pet). The
-  /// run strip hides its whale tail while the pet stands on it.
   final occupied = ValueNotifier<PerchKind?>(null);
 
-  /// A pet is drawn: perches lead their layer links. Without one they add
-  /// no layer at all, so pages without a pet composite unchanged.
   final leading = ValueNotifier<bool>(false);
 
   void _add(PetPerchState p) {
@@ -72,26 +49,21 @@ class PerchRegistry extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// Called by perches, avoids, or the stage when layout/paint geometry changes,
-  /// waking the pet layer's post-frame poll without keeping an infinite per-frame loop.
   void notifyGeometryChanged() {
     if (!_disposed) notifyListeners();
   }
 
-  /// The live perches with a box on screen, in [stage]'s coordinates.
   List<PerchSpot> spots(RenderBox stage) => [
     for (final p in _perches)
       if (p.widget.active)
         if (p.rectIn(stage) case final rect?) PerchSpot(p, rect),
   ];
 
-  /// Areas the pet steps aside from (the jump-to-bottom key).
   List<Rect> avoids(RenderBox stage) => [
     for (final a in _avoids)
       if (a.widget.active) ?a.rectIn(stage),
   ];
 
-  /// Something the pet hides for (the slash palette) is up.
   bool get covered => _covers.any((c) => c.widget.active);
 
   @override
@@ -103,7 +75,6 @@ class PerchRegistry extends ChangeNotifier {
   }
 }
 
-/// Puts [registry] under a stage; [PetPerch]es below report to it.
 class PetPerchScope extends InheritedWidget {
   const PetPerchScope({super.key, required this.registry, required super.child});
 
@@ -119,18 +90,15 @@ class PetPerchScope extends InheritedWidget {
 Rect? _rectOf(BuildContext context, RenderBox stage, {double minSide = 0}) {
   final box = context.findRenderObject();
   if (box is! RenderBox || !box.attached || !box.hasSize || !stage.attached) return null;
-  // Checked before the walk to the stage: a collapsed banner is no perch.
   if (box.size.shortestSide < minSide) return null;
   try {
     final topLeft = box.localToGlobal(Offset.zero, ancestor: stage);
     return topLeft & box.size;
   } catch (_) {
-    // Not under the stage (moved by a global key): not a perch now.
     return null;
   }
 }
 
-/// A capsule the pet can stand on. [active] false while it is on its way out.
 class PetPerch extends StatefulWidget {
   const PetPerch({super.key, required this.kind, this.active = true, required this.child});
 
@@ -146,7 +114,6 @@ class PetPerchState extends State<PetPerch> {
   final link = LayerLink();
   PerchRegistry? _registry;
 
-  /// At least 1dp each way to stand on.
   Rect? rectIn(RenderBox stage) => _rectOf(context, stage, minSide: 1);
 
   @override
@@ -184,8 +151,6 @@ class PetPerchState extends State<PetPerch> {
   }
 }
 
-/// [CompositedTransformTarget] that leads only while [active]: off, it is a
-/// plain pass-through (no layer), and the tree never changes shape.
 class _PetLeader extends SingleChildRenderObjectWidget {
   const _PetLeader({required this.link, required this.active, required this.onGeometryChanged, super.child});
 
@@ -261,7 +226,6 @@ class _RenderPetLeader extends RenderProxyBox {
   }
 }
 
-/// An area the pet steps aside from while [active] (it stands beside it).
 class PetAvoid extends StatefulWidget {
   const PetAvoid({super.key, this.active = true, required this.child});
 
@@ -305,7 +269,6 @@ class PetAvoidState extends State<PetAvoid> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// While [active], the pet fades away (a panel opened right where it stands).
 class PetCover extends StatefulWidget {
   const PetCover({super.key, this.active = true, required this.child});
 

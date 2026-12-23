@@ -410,8 +410,6 @@ void main() {
       },
     );
     await engine.character(id);
-    // With the character cached, import's next clock read is the synchronous
-    // prepareBatchAsync call, before it awaits its worker. Queue deletion there.
     deleteDuringPreparation = true;
     await expectLater(
       engine.importChats(

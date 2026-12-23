@@ -1,4 +1,3 @@
-// PDF text extraction is optional; importing this module does not load PDF.js.
 import { Worker } from 'node:worker_threads';
 import * as nodeModule from 'node:module';
 
@@ -17,7 +16,6 @@ function failure(code) {
   return Object.assign(new Error(code), { code });
 }
 
-/** Lines are PDF.js extraction order, not OCR or reconstructed visual lines. */
 export async function readReceiptPdf(bytes, { signal, maxPages = 5, maxTextBytes = MAX_BYTES } = {}) {
   signal?.throwIfAborted();
   if (!canReadReceiptPdf()) throw failure('pdf_runtime_unavailable');
@@ -27,15 +25,12 @@ export async function readReceiptPdf(bytes, { signal, maxPages = 5, maxTextBytes
       !Number.isInteger(maxTextBytes) || maxTextBytes < 1 || maxTextBytes > MAX_BYTES) {
     throw new TypeError('PDF limits must be within the supported bounds');
   }
-  // A separate copy avoids detaching the caller's original, version-checked input.
   const data = Uint8Array.from(bytes);
   const worker = new Worker(new URL('./receipt-pdf-worker.js', import.meta.url), {
     workerData: { data, maxPages, maxTextBytes }, transferList: [data.buffer],
     resourceLimits: { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 8, stackSizeMb: 4 },
-    // Keep inherited runtime preloads and V8 settings, including the OHOS owner.
     stdout: true, stderr: true,
   });
-  // Parser diagnostics can contain source text. The caller receives bounded error codes.
   worker.stdout.resume();
   worker.stderr.resume();
   return new Promise((resolve, reject) => {

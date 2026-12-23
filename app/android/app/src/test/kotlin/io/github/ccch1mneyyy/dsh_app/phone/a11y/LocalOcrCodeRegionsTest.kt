@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.VisualBounds
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The same four cases compile against the pre-ADD04 production formatter for the failure control. */
 class LocalOcrCodeRegionsTest {
     private fun format(vararg lines: LocalOcrResult.Line) = LocalOcrVisual.format(
         LocalOcrResult.Recognized(lines.toList() + LocalOcrResult.Line("返回", 160, 160, 190, 180)),

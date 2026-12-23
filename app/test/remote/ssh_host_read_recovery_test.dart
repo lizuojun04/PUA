@@ -111,7 +111,6 @@ void main() {
       store.unavailable = false;
       final retryInPlace = entry == 'retry from the host list';
       if (retryInPlace) {
-        // Keep only this preferences key unreadable while the rest of the page loads.
         await (await SharedPreferences.getInstance()).setInt(HostsController.prefsKey, 1);
       }
       page.value = switch (entry) {
@@ -144,7 +143,6 @@ void main() {
           expect(container.read(activeHostProvider), HostRef.ssh(_host.id));
           expect(container.read(currentSessionProvider), 'chat-a');
         } else {
-          // Warm the launcher and its independent startup reads before pausing SSH metadata.
           await openChat(HostRef.local, 'first-local-chat');
           SharedPreferences.resetStatic();
           final started = store.readStarted = Completer<void>();

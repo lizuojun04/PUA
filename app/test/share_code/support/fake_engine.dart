@@ -1,6 +1,3 @@
-// A small fake DSH Host for share-code tests: settings, plugins and presets
-// answered from in-memory state, every call recorded.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -14,12 +11,10 @@ class FakeEngine extends DshCarrier {
   final bool allowInstall;
   final calls = <(String, Map<String, Object?>)>[];
 
-  /// ns → {value, user, base, revision}.
   final settings = <String, Map<String, Object?>>{};
   final bundles = <Map<String, Object?>>[];
   final presets = <Map<String, Object?>>[];
 
-  /// Spec → failure code for installs that should fail.
   final failInstall = <String, String>{};
   bool restartRequired = false;
   bool describeFails = false;
@@ -180,7 +175,6 @@ class FakeShareNet implements ShareNet {
   Future<String> fetchGist(String id) async => gists[id] ?? (throw const GistException('找不到这个 Gist'));
 }
 
-/// A throwaway rootfs with DSH home in it.
 GuestFs tempGuest() {
   final runtime = Directory.systemTemp.createTempSync('share-guest-');
   final root = Directory('${runtime.path}/rootfs')..createSync();

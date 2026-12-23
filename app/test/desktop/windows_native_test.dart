@@ -1,10 +1,3 @@
-// Windows native desktop integration tests:
-// - Windows Firewall elevation channel & LocalComputerController refresh wiring
-// - Native Windows tray menu lifecycle, language refresh via DesktopChannels, and close/quit behavior
-// - winmm PlaySoundW feel channel validation, async flags, and error handling
-//
-// Never invokes real UAC, never mutates host firewall rules, and never emits speaker audio.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,7 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Uint8List _minimalWav() => Uint8List.fromList([
-  // 'RIFF' + size + 'WAVE' + minimal fmt chunk
   0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00,
   0x57, 0x41, 0x56, 0x45, 0x66, 0x6D, 0x74, 0x20,
 ]);
@@ -73,7 +65,6 @@ void main() {
       expect(calls.last.method, 'allowFirewall');
       expect(calls.last.arguments, {'program': r'D:\PUA\data\node\node.exe'});
 
-      // Omitting program passes an empty map so the runner resolves `<exe dir>\data\node\node.exe`.
       await fw.allowHost();
       expect(calls.last.arguments, isEmpty);
 
@@ -100,12 +91,10 @@ void main() {
 
   group('LocalComputerController firewall wiring', () {
     test('allowFirewall elevates bundled node.exe and refreshes gateway firewall status', () async {
-      // TestWidgetsFlutterBinding stubs HttpOverrides with HTTP 400; bypass it for our loopback mock server.
       final savedHttp = HttpOverrides.current;
       HttpOverrides.global = null;
       addTearDown(() => HttpOverrides.global = savedHttp);
 
-      // Minimal fake host HTTP server: GET /pua/v1/gateway, SSE ?watch=1, POST action=firewall.
       var currentFirewall = 'missing';
       final actions = <String>[];
       final sseClients = <HttpResponse>[];
@@ -186,28 +175,24 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      // Wait until controller reaches ready with firewall == 'missing'.
       container.listen(localComputerProvider, (_, _) {});
       for (var i = 0; i < 100 && container.read(localComputerProvider).phase != ThisComputerPhase.ready; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
       expect(container.read(localComputerProvider).gateway?.firewall, 'missing');
 
-      // 1. User declines UAC -> returns cancelled, does NOT hit host firewall refresh.
       final cancelled = await container.read(localComputerProvider.notifier).allowFirewall();
       expect(cancelled.isCancelled, isTrue);
       expect(elevatedProgram, bundledNode);
       expect(actions, isEmpty);
       expect(container.read(localComputerProvider).gateway?.firewall, 'missing');
 
-      // 2. User accepts UAC -> returns allowed and immediately refreshes gateway firewall to 'allowed'.
       nextOutcome = const WindowsFirewallResult.allowed();
       final allowed = await container.read(localComputerProvider.notifier).allowFirewall();
       expect(allowed.isAllowed, isTrue);
       expect(actions, ['firewall']);
       expect(container.read(localComputerProvider).gateway?.firewall, 'allowed');
 
-      // 3. Direct refreshFirewall() posts action=firewall without elevating.
       await container.read(localComputerProvider.notifier).refreshFirewall();
       expect(actions, ['firewall', 'firewall']);
     });
@@ -264,8 +249,6 @@ void main() {
       final zhItems = (initArgs['items'] as List).cast<Map>();
       expect(zhItems.map((e) => e['label']).whereType<String>().toList(), ['打开', '配对手机', '退出']);
 
-      // DesktopChannels handles `dsh/notify` `updateChannels` by refreshing the tray menu,
-      // while leaving `status` unimplemented so NotifyChannel reports unavailable on desktop.
       final statusRes = await DesktopChannels.handlers['dsh/notify']!('status', null);
       expect(identical(statusRes, DesktopChannels.notAvailable), isTrue);
 
@@ -275,8 +258,6 @@ void main() {
       final enItems = ((updateCall.arguments! as Map)['items'] as List).cast<Map>();
       expect(enItems.map((e) => e['label']).whereType<String>().toList(), ['Open', 'Pair a phone', 'Quit']);
 
-      // Switching back to AppLanguage.system sends `locale: null` before MaterialApp updates AppLocale.current;
-      // channels.dart must resolve the system locale directly instead of keeping the previous `en` labels.
       AppLocale.use(AppLocale.en);
       final binding = TestWidgetsFlutterBinding.instance;
       binding.platformDispatcher.localesTestValue = const [AppLocale.zhCN];
@@ -290,13 +271,11 @@ void main() {
     test('tray actions open, pair, and quit drive window lifecycle and clean up tray once', () async {
       await DesktopWindow.instance.debugInitTray();
 
-      // Close with closeToTray=true hides instead of quitting.
       DesktopWindow.instance.close();
       await pumpEventQueue();
       expect(wmCalls.map((c) => c.method), contains('hide'));
       expect(exitCodes, isEmpty);
 
-      // Pair action before any listener sets pending flag and brings window forward.
       const codec = StandardMethodCodec();
       await messenger.handlePlatformMessage(
         'dsh/windows',
@@ -308,9 +287,7 @@ void main() {
       expect(DesktopWindow.instance.consumePairRequest(), isFalse);
       expect(wmCalls.map((c) => c.method), containsAll(['show', 'focus']));
 
-      // Quit removes tray icon cleanly once, disables preventClose, destroys window, and exits.
       await DesktopWindow.instance.quit();
-      // Second quit call is a no-op (no double trayDestroy).
       await DesktopWindow.instance.quit();
       expect(winCalls.where((c) => c.method == 'trayDestroy'), hasLength(1));
       expect(wmCalls.map((c) => c.method), containsAll(['setPreventClose', 'destroy']));
@@ -332,7 +309,6 @@ void main() {
       );
       expect(DesktopWindow.instance.isTrayReady, isFalse);
 
-      // Locale changed while the tray was unavailable: restoring must push the latest labels.
       await DesktopChannels.handlers['dsh/notify']!('updateChannels', const {'locale': 'en'});
       expect(winCalls.where((c) => c.method == 'trayUpdate'), isEmpty);
 
@@ -395,7 +371,6 @@ void main() {
       expect(probe, {'haptics': false, 'sounds': true});
 
       final wav = File('${tempDir.path}/press.wav')..writeAsBytesSync(_minimalWav());
-      // Concurrent load of the same cue succeeds without double-allocating.
       await Future.wait([
         handleFeelChannel('load', {'press': wav.path}),
         handleFeelChannel('load', {'press': wav.path}),
@@ -404,19 +379,15 @@ void main() {
       await handleFeelChannel('play', 'press');
       expect(calls, hasLength(1));
       expect(calls.single.addr, isNot(0));
-      // SND_MEMORY (0x04) | SND_ASYNC (0x01) | SND_NODEFAULT (0x02) == 0x07
       expect(calls.single.flags, 0x07);
 
-      // Stopping an unrelated cue leaves the playing sound untouched.
       await handleFeelChannel('stop', 'other');
       expect(calls, hasLength(1));
 
-      // stopPending cuts an active sound when the window hides.
       await handleFeelChannel('stopPending', null);
       expect(calls, hasLength(2));
       expect(calls.last, (addr: 0, flags: 0));
 
-      // Playing an unknown cue is a silent no-op.
       await handleFeelChannel('play', 'missing');
       expect(calls, hasLength(2));
     });

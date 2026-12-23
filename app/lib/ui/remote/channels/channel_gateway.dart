@@ -1,12 +1,3 @@
-// The Host's local gateway, quietly: one row under the channels when it has
-// anything to say (where it listens, how many agents go through it, how many
-// of them are translated or failed over), and on a tap each agent's route.
-//
-// ```
-//   ╭ ⌘  本地网关                                ● › ╮
-//   ╰    127.0.0.1:47821 · 3 条路由 · 跨协议 1        ╯
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -24,7 +15,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../agent_sign_in_page.dart' show AgentRowSpinner;
 
-/// The gateway's row; nothing while it is off and no channel goes through it.
 class GatewayStatusCard extends StatelessWidget {
   const GatewayStatusCard({super.key, required this.all});
 
@@ -59,7 +49,6 @@ class GatewayStatusCard extends StatelessWidget {
   }
 }
 
-/// 「127.0.0.1:47821 · 3 条路由 · 跨协议 1 · 故障转移 2」, or that it is off.
 String gatewaySummary(L10n l10n, AgentGatewayStatus gateway) {
   if (!gateway.running) return l10n.channelGatewayOff;
   final translated = gateway.routes.where((route) => route.translated).length;
@@ -72,7 +61,6 @@ String gatewaySummary(L10n l10n, AgentGatewayStatus gateway) {
   ].join(' · ');
 }
 
-/// Each agent's route through the gateway, asked fresh.
 Future<void> showGatewaySheet(BuildContext context, Map<String, String> labels) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => _GatewaySheet(labels: labels));
 

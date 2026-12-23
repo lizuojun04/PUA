@@ -18,17 +18,6 @@ import io.flutter.plugin.common.MethodChannel
 import io.github.ccch1mneyyy.dsh_app.shortcuts.EntryActivity
 import io.github.ccch1mneyyy.dsh_app.shortcuts.ShortcutsPlugin
 
-/**
- * 图片快捷方式: MethodChannel `dsh/picture_shortcut`. Android has no way for an app to make its
- * launcher icon an arbitrary picture (the 桌面图标 aliases are fixed resources); a pinned
- * shortcut with the user's picture that opens the app is the honest stand-in.
- *
- * - `pin {label, png}` → `{supported, requested}`: asks the launcher (its own confirmation
- *   dialog). `png` is the full 108 dp adaptive layer; the launcher masks the middle.
- * Some makers (vivo, Xiaomi) keep a "home screen shortcuts" permission that is off until
- * granted; the Dart side opens their page for it through dsh/runtime `openVendorSettings`.
- * - native → Dart `pinned`: the launcher reported the shortcut added (not every launcher does).
- */
 class PictureShortcutPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var context: Context
     private lateinit var methods: MethodChannel
@@ -111,17 +100,13 @@ class PictureShortcutPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 }
 
-/** Pure parts of [PictureShortcutPlugin], unit-tested on the JVM. */
 internal object PictureShortcuts {
-    /** A 432 px PNG is well under this; anything near it is not one of ours. */
     const val MAX_PNG_BYTES = 2 * 1024 * 1024
 
-    /** Launchers cut long labels anyway; the short label's own cap is 10 to 12 characters. */
     private const val MAX_LABEL = 24
 
     const val PREFIX = "picture:"
 
-    /** Each picture is its own shortcut (pinning another doesn't replace the first). */
     fun id(now: Long) = "$PREFIX$now"
 
     fun label(raw: String?): String {

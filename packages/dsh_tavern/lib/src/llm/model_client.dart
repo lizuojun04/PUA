@@ -7,11 +7,8 @@ import '../api.dart';
 
 part 'model_metadata.dart';
 
-/// The transport contract is OpenAI Chat Completions. DeepSeek's beta endpoint,
-/// prefix, reasoning_content and usage fields follow its published API:
 /// https://api-docs.deepseek.com/api/create-chat-completion/
 /// https://api-docs.deepseek.com/guides/chat_prefix_completion/
-/// Checked 2026-11-10. Prompt conversion belongs to the prompt assembler.
 sealed class ModelDelta {
   const ModelDelta();
 }
@@ -26,9 +23,6 @@ class ModelReasoning extends ModelDelta {
   final String text;
 }
 
-/// An unexecuted tool fragment. An absent/invalid streaming index is never
-/// guessed. Protocol diagnostics travel beside the other response channels.
-/// The accumulator, rather than the transport, owns call identity and JSON.
 class ModelToolFragment extends ModelDelta {
   ModelToolFragment({
     this.index,
@@ -48,7 +42,6 @@ class ModelToolFragment extends ModelDelta {
   final ModelToolFragmentStructure? structure;
   final String _issues;
 
-  /// Every read is detached, including nested diagnostic metadata.
   List<Map<String, Object?>> get issues => [
     for (final issue in jsonDecode(_issues) as List<Object?>) issue as Map<String, Object?>,
   ];
@@ -76,15 +69,11 @@ class TavernModelException implements Exception {
   String toString() => 'TavernModelException(${kind.name}): $detail';
 }
 
-/// Only failures before an accepted response are eligible. A successful HTTP
-/// response may already be billable even when its first token never arrives.
 class _RetryableModelException implements Exception {
   const _RetryableModelException(this.cause);
   final TavernModelException cause;
 }
 
-/// Owned consumer failures retain their original identity and stack. They are
-/// not HTTP/JSON failures and must never enter transport retry classification.
 class _ResponseFrameFailure implements Exception {
   const _ResponseFrameFailure(this.error, this.stack);
   final Object error;
@@ -98,15 +87,12 @@ class _ResponseFrameFailure implements Exception {
 ) {
   if (cancellation is! ModelRequestContext || cancellation.projectResponseText == null) return null;
   try {
-    // The projection must not change evidence subsequently collected from the
-    // original parsed frame, including tool structure and usage diagnostics.
     return cancellation.projectResponseText!(streaming, jsonDecode(jsonEncode(frame)) as Map<String, Object?>);
   } catch (error, stack) {
     throw _ResponseFrameFailure(error, stack);
   }
 }
 
-/// One cancellation per generation, including time spent obtaining the key.
 class ModelCancellation {
   final _cancelled = Completer<void>();
 
@@ -130,10 +116,6 @@ class ModelCancellation {
   }
 }
 
-/// A single request's raw-usage observation scope over the original token.
-/// All cancellation operations delegate; closing observations neither cancels
-/// that token nor erases already recorded evidence. Legacy generate overrides
-/// still accept this through their unchanged ModelCancellation parameter.
 class ModelRequestContext extends ModelCancellation {
   ModelRequestContext({
     required ModelCancellation cancellation,
@@ -152,46 +134,28 @@ class ModelRequestContext extends ModelCancellation {
   final bool preparedBody;
   final bool allowEmptyKey;
 
-  /// An explicit per-request endpoint; omitted by native callers. Helper proxy
-  /// URLs preserve their selected path without the native DeepSeek beta suffix.
   final Uri? endpointOverride;
 
-  /// Optional raw transport evidence for opt-in SPreset logs. Observers are
-  /// synchronous, detached from response ownership and cannot alter retries.
   final void Function(int attempt, int status, Map<String, String> headers)? onResponseStarted;
   final void Function(int attempt, List<int> bytes)? onResponseBytes;
 
-  /// Supplies the already-resolved credential only to an opt-in log redactor.
-  /// It is never included in a report or resolved a second time for logging.
   final void Function(String secret)? onResponseSecret;
   void observeResponseSecret(String secret) {
     if (_observationsClosed) return;
     try {
       onResponseSecret?.call(secret);
     } catch (_) {
-      /* observation only */
     }
   }
 
-  /// Optional synchronous text extraction over a detached parsed response.
-  /// A compatibility consumer may select provider-specific text/reasoning
-  /// before either channel is yielded. The original response remains the
-  /// collector/usage/tool evidence. Omitted by native and quiet callers.
   final ({String text, String reasoning}) Function(bool streaming, Map<String, Object?> frame)? projectResponseText;
 
-  /// Optional consumer work after all deltas of a decoded response frame. This
-  /// is an owned operation, unlike the observation-only callbacks above. A
-  /// Helper progress update may persist macro effects and must be drained.
-  /// Native callers omit it and incur no new asynchronous boundary.
-  /// A synchronous metadata consumer returns null; only real owned work adds
-  /// an await. Nonstream delivers its complete parsed response before finish.
   final Future<void>? Function(int attempt, bool streaming, Map<String, Object?> frame)? onResponseFrame;
   void observeResponseStarted(int attempt, int status, Map<String, String> headers) {
     if (_observationsClosed) return;
     try {
       onResponseStarted?.call(attempt, status, Map.of(headers));
     } catch (_) {
-      /* observation only */
     }
   }
 
@@ -200,7 +164,6 @@ class ModelRequestContext extends ModelCancellation {
     try {
       onResponseBytes?.call(attempt, List.of(bytes));
     } catch (_) {
-      /* observation only */
     }
   }
 
@@ -219,15 +182,11 @@ class ModelRequestContext extends ModelCancellation {
   @override
   Future<T> wait<T>(Future<T> operation) => _cancellation.wait(operation);
 
-  /// Called synchronously when the actual report is observed, before outward
-  /// response deltas. The owner handles its persistence failure separately;
-  /// an observer cannot replace a transport error or change retry behavior.
   void reportUsage(ModelUsageReport report) {
     if (_observationsClosed) return;
     try {
       _onUsageReport(report);
     } catch (_) {
-      /* observation only */
     }
   }
 
@@ -240,8 +199,6 @@ void _observeUsage(ModelCancellation cancellation, ModelUsageReport report) {
   if (cancellation is ModelRequestContext) cancellation.reportUsage(report);
 }
 
-/// An HTTP client is owned by each call so stopping one chat cannot abort a
-/// different chat. Supply [clientFactory] for deterministic transport tests.
 class TavernModelClient {
   TavernModelClient({
     http.Client Function()? clientFactory,
@@ -249,23 +206,11 @@ class TavernModelClient {
     this.onUsageSettled,
   }) : _clientFactory = clientFactory ?? http.Client.new;
 
-  /// Once per actual HTTP attempt, including retries. A clean terminal response
-  /// determines whether the latest report can be treated as final.
   final void Function(ModelUsageReport? report, {required bool partial})? onUsageSettled;
 
   final http.Client Function() _clientFactory;
   final Duration idleTimeout;
 
-  /// [body] is the final, inspected request from the assembler. This method
-  /// supplies transport settings and removes DeepSeek-only wire fields for
-  /// an OpenAI-compatible endpoint.
-  /// `stream: false` presets are also supported: one text/reasoning delta.
-  /// Connection errors while sending and HTTP 5xx get at most two retries,
-  /// after 250 and 500 ms. Accepted responses and 4xx are not retried; waiting
-  /// for headers or an accepted body to time out does not trigger a retry.
-  /// A known 5xx stays retryable if reading its error body fails or times out.
-  /// A lost response during send can still mean the server received the POST;
-  /// bounded retry cannot promise that the first attempt was not charged.
   Stream<ModelDelta> generate({
     required TavernModelConfig config,
     required Map<String, Object?> body,
@@ -333,8 +278,6 @@ class TavernModelClient {
       throw const TavernModelException(TavernFailure.server, 'invalid_response_format');
     } catch (_) {
       cancellation.check();
-      // Do not expose callback/transport exception text: it may contain a key
-      // or the entire request. Known HTTP errors carry a bounded safe detail.
       throw const TavernModelException(TavernFailure.network, 'model_call_failed');
     }
   }
@@ -373,13 +316,9 @@ class TavernModelClient {
           sentRequest = true;
           sent = client.send(request);
         } finally {
-          // The method was really invoked, even if it threw synchronously.
-          // This is not proof of socket delivery or HTTP acceptance. A private
-          // observer cannot add retries, replace the error, or insert an await.
           try {
             onRequestStarted?.call(attempt);
           } catch (_) {
-            /* observation only */
           }
         }
         response = await cancellation.wait(sent.timeout(idleTimeout));
@@ -403,8 +342,6 @@ class TavernModelClient {
           error = await cancellation.wait(_errorBody(responseBytes.timeout(idleTimeout)));
         } catch (_) {
           cancellation.check();
-          // The HTTP status remains authoritative even if its error body was
-          // interrupted. Do not substitute raw transport exception messages.
           error = 'error_response_body_unavailable';
         }
         final failure = _apiError(response.statusCode, error, key, headers.values);
@@ -430,8 +367,6 @@ class TavernModelClient {
         if (result['error'] != null) throw _apiError(200, text, key, headers.values);
         final choice = _firstChoice(result);
         final message = _object(choice['message']);
-        // The complete nonstream body and actual message are already present.
-        // Do not fabricate absence for a malformed completion envelope.
         if (usageReport == null && choice.isNotEmpty && message.isNotEmpty) {
           usageReport = _providerUsageReport(null, present: false, transport: 'nonstream', observationIndex: 0);
           _observeUsage(cancellation, usageReport);
@@ -500,8 +435,6 @@ class TavernModelClient {
           break;
         }
         final data = _object(jsonDecode(event));
-        // Top-level presence is independent of choice/delta shape. Deliver it
-        // before this payload can yield text or fail on another response field.
         if (data.containsKey('usage')) {
           usageReport = _providerUsageReport(
             data['usage'],
@@ -533,8 +466,6 @@ class TavernModelClient {
           finishReason = reason;
           sawFinish = true;
         }
-        // Some providers send usage with choices: [], others on the finish
-        // chunk. It must be read independently of the first choice.
         if (data['usage'] case final Map<String, dynamic> usage) {
           cancellation.check();
           yield ModelUsage(_usage(usage, data['model'] as String? ?? config.model), report: usageReport);
@@ -576,14 +507,11 @@ class TavernModelClient {
         try {
           onUsageSettled?.call(usageReport, partial: !finished);
         } catch (_) {
-          // Analytics must not replace the transport result or block retry.
         }
       }
     }
   }
 
-  /// Generic services supply their own API prefix (for example /v1). A full
-  /// /chat/completions URL is accepted. DeepSeek roots and /v1 become /beta.
   static Uri endpoint(TavernModelConfig config) {
     final uri = Uri.parse(config.baseUrl).removeFragment();
     if (!uri.hasAuthority || (uri.scheme != 'https' && uri.scheme != 'http')) {
@@ -602,11 +530,6 @@ class TavernModelClient {
   }
 }
 
-/// SSE framing is independent of HTTP chunk boundaries and UTF-8 characters.
-/// Malformed UTF-8 is replaced before fields and comments are interpreted.
-/// UTF-8 decoding removes at most one leading BOM for the entire stream.
-/// Comments/keepalives are ignored; multiple data fields join with a newline.
-/// Only a terminating blank line dispatches an event; EOF discards pending data.
 Stream<String> decodeServerSentEvents(Stream<List<int>> bytes) async* {
   final data = <String>[];
   await for (final line in bytes.transform(const Utf8Decoder(allowMalformed: true)).transform(const LineSplitter())) {
@@ -632,9 +555,6 @@ Map<String, Object?> _object(Object? value) {
   return const {};
 }
 
-// The transport boundary also covers custom callers of TavernModelClient.
-// Copy message/tool maps without mutating the caller's inspected body.
-// OpenRouter keeps an assistant message's reasoning (ST sends it there).
 void _normalizeOpenAiBody(Map<String, Object?> body, {bool keepReasoning = false}) {
   body.remove('thinking');
   if (body['messages'] case final List<Object?> messages) {
@@ -816,8 +736,6 @@ bool _isContextLengthError(String body) {
         lowered.contains('context too long');
   }
 
-  // Keep existing raw/plain-text matches and also recognize JSON escapes in
-  // the two established error strings. Unrelated values are never re-encoded.
   if (matches(body)) return true;
   try {
     final error = _object(_object(jsonDecode(body))['error']);
@@ -857,8 +775,6 @@ TavernModelException _apiError(int status, String body, String? key, Iterable<St
   return TavernModelException(kind, 'HTTP $status: $detail');
 }
 
-/// Shared final wire normalization. SPreset applies its final request function
-/// after this step and passes a prepared ModelRequestContext to the transport.
 Map<String, Object?> prepareModelRequestBody(TavernModelConfig config, Map<String, Object?> body) {
   final payload = <String, Object?>{...body, 'model': config.model};
   payload.putIfAbsent('stream', () => true);

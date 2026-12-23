@@ -1,6 +1,3 @@
-// dsh/app.scanQrCode: the actual AppLinksPlugin.ets and HmsKits.ets after TypeScript
-// erasure. Scan Kit, canIUse and Flutter's channel are doubles: this pins the
-// options, the cancel code and the error codes, not the system scan page or HMS.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -32,7 +29,6 @@ function fixture({ syscap = true, kit = 'present', start = () => Promise.resolve
   };
   const kits = { exports: {} };
   vm.runInNewContext(hmsKits, { module: kits, exports: kits.exports, Promise, require(name) {
-    // Only the scan module may load: the other Kits stay untouched by a scan.
     if (name !== './HmsScanKit') throw new Error(`Unexpected Kit import ${name}`);
     if (kit === 'missing') throw new Error('Cannot find module @hms:core.scan.scanBarcode');
     return kit === 'empty' ? {} : scanKit;

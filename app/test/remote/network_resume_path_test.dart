@@ -33,7 +33,6 @@ void main() {
         await tester.pump();
       }
       expect(host.meter.count('probe harness.transport.describe'), 1);
-      // No fake-time health interval elapsed, and networkKicksProvider was not overridden.
       await tester.runAsync(link.close);
       host.meter.reset();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);

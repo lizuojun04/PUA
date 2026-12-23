@@ -1,4 +1,3 @@
-// Reproduces the image-viewer test with its first real decode still pending.
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -10,7 +9,6 @@ import '../tool_images_test.dart' as original;
 
 class _PendingDecodeBinding extends AutomatedTestWidgetsFlutterBinding {
   final _gate = Completer<void>();
-  // Native decoding lives outside the test fake clock. Keep the gate there too.
   final _realZone = Zone.current;
   bool _decoding = false;
 
@@ -39,8 +37,6 @@ class _PendingDecodeBinding extends AutomatedTestWidgetsFlutterBinding {
   @override
   void handlePointerEvent(PointerEvent event) {
     super.handlePointerEvent(event);
-    // The old test taps the existing Image before its frame is decoded.
-    // Complete after dispatch so the held real decoder does not leak.
     if (event is PointerUpEvent) release('tap while decode was pending');
   }
 }

@@ -4,8 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneCaller
 import io.github.ccch1mneyyy.dsh_app.runtime.PhoneSkillBundleReader
 import java.util.UUID
 
-/** Bounded private selections and first managed-run claims; no scheduler or execution grant.
- * Runtime/PM/Tasks checks are outside this monitor and repeated at actual execution. */
 internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
     data class Request(val name: String, val revision: String, val session: String,
         val packageName: String, val uid: Int) {
@@ -31,13 +29,11 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
             }
         }
     }
-    /** Actual current PM identity, not recording metadata or a route assertion. */
     data class App(val packageName: String, val uid: Int, val version: Long,
         val updated: Long, val signers: String)
     class Selection internal constructor(val invocation: String, val client: PhoneSkillDrafts.Client,
         val draftEpoch: Long, private val currentSource: () -> Boolean, val request: Request,
         val bundle: PhoneSkillBundleReader.Read.Accepted, val app: App) {
-        /** Invoke outside registry/Tasks locks; native closure retains the original read origin. */
         fun sourceCurrent(): Boolean = currentSource()
         internal var run: String? = null
         internal var cancelled = false
@@ -58,8 +54,6 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
         data class Existing(val result: Map<String, Any?>) : Claim
         data object Refused : Claim
     }
-    /** Small accounting responsibility, independent of the public selection/source lifetime.
-     * Reserved before first execution; no route, callbacks, App identity or action authority. */
     internal class Accounting(val invocation: String, val key: PhoneSkillOutcomes.Key) {
         var outcome: PhoneSkillOutcomes.Outcome? = null
         var ready = false
@@ -97,7 +91,6 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
         val run = selection.run
         if (run != null) return@synchronized if (run == caller.runId) Claim.Existing(snapshot(selection)) else Claim.Refused
         if (selection.cancelled || selection.terminal) return@synchronized Claim.Refused
-        // A retired/evicted public record must not free an unsettled accounting reservation.
         if (accounting.size >= MAX_RECORDS) return@synchronized Claim.Refused
         Accounting(selection.invocation, PhoneSkillOutcomes.Key(selection.request.name,
             selection.request.revision, selection.bundle.routeSha256)).also {
@@ -122,18 +115,13 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
     }
     fun retire() = synchronized(lock) {
         records.values.forEach { it.cancelled = true }
-        records.clear() // Another Runtime cannot claim or query this Runtime's records.
-        // Original frozen outcomes and outstanding call reservations remain internal only.
+        records.clear()
     }
     fun retireClient(client: PhoneSkillDrafts.Client) = synchronized(lock) {
         records.values.filter { it.client === client }.forEach { it.cancelled = true }
         records.entries.removeAll { it.value.client === client && it.value.run == null }
     }
     fun terminalOutcome(selection: Selection): PhoneSkillOutcomes.Outcome? = synchronized(lock) { selection.outcome }
-    /** Existing call executor only. Never invoked by the deadline callback. Storage IO occurs
-     * outside this monitor; concurrent drains can only settle the same immutable outcome.
-     * Ready means invoke's finally ran: a timeout alone cannot race a later begin() into an
-     * absent-active UNCHANGED acknowledgement. No original source/owner grant is needed. */
     fun retryAccounting(outcomes: PhoneSkillOutcomes) {
         val debts = synchronized(lock) {
             accounting.values.filter { it.ready && it.outcome != null }.map { it to checkNotNull(it.outcome) }
@@ -151,7 +139,7 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
                         }
                     }
                 }
-                else -> return // Preserve this and all remaining debts; never re-run actions.
+                else -> return
             }
         }
     }
@@ -159,7 +147,6 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
         selection.attempted = true
         if (!selection.terminal) selection.dispatch = "dispatched"
     }
-    /** Record uncertainty only; original finish/expire owns terminal/accounting readiness. */
     fun dispatchUncertain(selection: Selection) = synchronized(lock) {
         if (!selection.terminal) {
             selection.uncertain = true
@@ -175,7 +162,6 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
         if (!selection.cancelled && !selection.terminal && records[selection.invocation] === selection)
             selection.verified = true
     }
-    /** Timer work is memory-only. It does not settle preferences or claim physical drain. */
     fun expire(selection: Selection): Map<String, Any?> = synchronized(lock) {
         if (!selection.terminal) {
             selection.uncertain = true
@@ -188,13 +174,7 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
         }
         snapshot(selection)
     }
-    /** Only typed before/after evidence may set verified; a successful ToolOutput alone cannot.
-     * This clock sample under the terminal lock is the local decision point. Production uses
-     * the same elapsedRealtime clock and original absolute deadline as Sessions/CallWork.
-     * null is only the no-admission failure path and can never grant SUCCESS. */
     fun finish(selection: Selection, normal: Boolean, deadlineMs: Long?): PhoneSkillOutcomes.Outcome = synchronized(lock) {
-        // finish is called by the original invoke finally (or failed admission), after any
-        // preparation/begin call has returned. Retiring the public record does not remove it.
         selection.accounting?.ready = true
         selection.outcome?.let { return@synchronized it }
         val expired = deadlineMs != null && clock() >= deadlineMs
@@ -237,7 +217,6 @@ internal class PhoneSkillReplaySelections(private val clock: () -> Long) {
             } }
     }
     companion object {
-        /** One frozen snapshot determines both the protocol state and MCP error flag. */
         fun output(snapshot: Map<String, Any?>) = io.github.ccch1mneyyy.dsh_app.phone.ToolOutput(
             io.github.ccch1mneyyy.dsh_app.phone.Json.write(snapshot),
             isError = snapshot["state"] in setOf("rejected", "failed", "unknown", "handed_back", "stopped"))

@@ -15,13 +15,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// `PluginsApi` is an extension on [DshClient], so fakes sit one level down:
-/// a [DshCarrier] answering `pluginManager/*` from [handlers] and a mux link
-/// that can push `$events` items.
 class FakePluginCarrier extends DshCarrier {
   FakePluginCarrier({this.allowInstall = true});
 
-  /// False imitates the relay allow-list (no install/remove/inspect).
   final bool allowInstall;
 
   final List<(String endpoint, Map<String, Object?> args)> calls = [];
@@ -73,7 +69,6 @@ class FakePluginCarrier extends DshCarrier {
   @override
   Future<void> close() async {}
 
-  /// Pushes a `plugin-manager/*` emit (start the mux first).
   void emit(String event, Map<String, Object?> payload) => link!.push({
     'type': 'emit',
     'event': event,
@@ -135,11 +130,6 @@ class _SelectedHost extends ActiveHostController {
   };
 }
 
-/// [selectHost]: also select [host] as the active host. Pass false when the
-/// test overrides `activeHostProvider` itself (a provider is overridden once).
-/// [official]: the official market (default: not published yet, empty);
-/// [npmIntegrity]: what npm reports (default: no answer).
-/// [bypassMarketDisclaimer]: skip the notice unless testing the market gate.
 List<Override> pluginOverrides(
   HostConnection? host, {
   Map<String, Object?>? index,
@@ -156,8 +146,6 @@ List<Override> pluginOverrides(
 }) => [
   if (selectHost) activeHostProvider.overrideWith(() => _SelectedHost(host)),
   activeConnectionProvider.overrideWithValue(AsyncData(host)),
-  // These existing tests exercise live plugin authority, not a platform root
-  // or credential identity. Dedicated read_list_* tests cover cache admission.
   readListIdentityProvider.overrideWithValue(null),
   localSafeModeProvider.overrideWithValue(safeMode),
   if (bypassMarketDisclaimer) marketDisclaimerProvider.overrideWithBuild((ref, notifier) => true),
@@ -177,20 +165,15 @@ List<Override> pluginOverrides(
   ),
 ];
 
-/// The official market before anything is published (index.json is a 404).
 final emptyOfficialMarket = MarketCatalog(
   MarketIndex(url: Uri.parse(officialIndexUrl), title: LocalizedText.plain('go.dshtui.com')),
 );
 
-/// The official fixtures (`fixtures/official-index.json` and
-/// `fixtures/pua.json`), written to the contract in
-/// docs/design/plugin-seams.md.
 Map<String, Object?> officialIndexJson() =>
     jsonDecode(File('test/plugins/fixtures/official-index.json').readAsStringSync()) as Map<String, Object?>;
 Map<String, Object?> officialSidecarJson() =>
     jsonDecode(File('test/plugins/fixtures/pua.json').readAsStringSync()) as Map<String, Object?>;
 
-/// The official market read from the fixtures, as the app reads the live one.
 MarketCatalog officialFixtureMarket({Map<String, Object?>? index, Map<String, Object?>? sidecar}) => MarketCatalog(
   parseMarketIndex(index ?? officialIndexJson(), Uri.parse(officialIndexUrl)),
   listings: parseMarketSidecar(sidecar ?? officialSidecarJson()).plugins,
@@ -198,7 +181,6 @@ MarketCatalog officialFixtureMarket({Map<String, Object?>? index, Map<String, Ob
 
 Map<String, Object?> ok(Object? value) => {'ok': true, 'value': value};
 
-// ── Sample data (shapes from DSH 0.2.1-rc.2 and dshfind) ────────────────────
 
 Map<String, Object?> bundleJson(
   String name, {

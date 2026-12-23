@@ -9,9 +9,6 @@ import 'package:test/test.dart';
 import 'p2_script_generation_test_support.dart';
 import 'spreset_engine_test.dart' show SPresetHost, preset, toolExtension;
 
-// This is an attached App host with no evaluator in its page, not an absent
-// Dart interface. The real owner host reports missing page/runtime via this
-// same exception surface; HTTP encoding and SQLite remain production paths.
 class _MissingRuntimeHost extends ScriptHost implements TavernSPresetScriptHost {
   final evaluations = <TavernSPresetEvaluationRequest>[];
 

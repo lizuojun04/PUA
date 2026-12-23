@@ -1,7 +1,3 @@
-// The bundled deletion seam: durable tombstones, generation cleanup, fences and
-// subagent-tree cascade. In-memory storage over a throwaway temp directory; no
-// engine, no user data.
-//   node --test runtime/tests/session-deletion-core.test.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -138,9 +134,7 @@ test('removes every stored generation, clears derived state, and leaves a durabl
   assert.deepEqual(cleanups, ['s1']);
   assert.equal(seam.deleted('s1'), true);
   assert.throws(() => seam.assertAdmit('s1'), (error) => error.code === 'not-found');
-  // The tombstone records where the logs were so a retry can finish safely.
   assert.equal(existsSync(join(root, '.pua-lifecycle')), true);
-  // A stale id is not admitted into a new materialisation either.
   assert.throws(() => seam.assertParent({ id: 'child', origin: 'subagent', parentSession: 's1' }), (e) => e.code === 'not-found');
 });
 
@@ -152,7 +146,6 @@ test('unrelated files beside the logs are left alone', async () => {
 
 test('a live agent, a subagent target and reminder rows are refused', async () => {
   live.set('s1', { header: { id: 's1' } });
-  // A live agent the disposal hook fails to remove is still a writer: delete refuses.
   await assert.rejects(seam.delete('s1', hooks()), (e) => e.code === 'writer-held');
   live.clear();
   disposals = [];
@@ -186,8 +179,6 @@ test('deletes the whole subagent tree, leaves first, and cleans every session', 
   await addSession('c2', { origin: 'subagent', parentSession: 's1' });
   await addSession('g1', { origin: 'subagent', parentSession: 'c1', delegationDepth: 2 });
   await seam.delete('s1', hooks({ validate: async (id, options) => {
-    // The lifecycle preflight must distinguish an allowed cascade member from
-    // a directly requested subagent, before any disposer takes ownership.
     assert.deepEqual(disposals, []);
     assert.deepEqual(options, { cascade: id !== 's1' });
     validations.push(id);
@@ -198,10 +189,8 @@ test('deletes the whole subagent tree, leaves first, and cleans every session', 
   }
   assert.deepEqual([...cleanups].sort(), ['c1', 'c2', 'g1', 's1']);
   assert.deepEqual(emitted, ['g1', 'c2', 'c1', 's1']);
-  // Every node is validated before anything is disposed; the requested chat is last.
   assert.deepEqual([...validations].sort(), ['c1', 'c2', 'g1', 's1']);
   assert.deepEqual(disposals, [['g1', true], ['c2', true], ['c1', true], ['s1', false]]);
-  // The whole tree is fenced synchronously before the first await.
   assert.deepEqual([...seam.pending], []);
 });
 
@@ -215,7 +204,6 @@ test('one active member refuses the whole tree and disposes nothing', async () =
   } })), (e) => e.code === 'session-active');
   assert.deepEqual(disposals, []);
   assert.deepEqual(cleanups, []);
-  // The user-visible chat was not touched, and every fence is released for a retry.
   assert.equal(seam.deleted('s1'), false);
   assert.equal(seam.pending.size, 0);
   assert.deepEqual(await readdir(directory('s1')), ['session.jsonl']);
@@ -300,7 +288,6 @@ test('a failed child cleanup is retried and the tree still completes', async () 
   assert.equal(seam.deleted('s1'), true);
   assert.equal(seam.deleted('c2'), true);
   assert.equal(seam.deleted('c1'), true);
-  // Retry resumes from the tombstoned child and finishes the requested chat.
   await seam.delete('s1', hooks());
   for (const id of ['s1', 'c1', 'c2']) assert.equal(seam.deleted(id), true, id);
   assert.deepEqual(cleanups, ['c2', 'c2', 'c1', 's1']);
@@ -447,7 +434,6 @@ test('writers take both the identity and the directory lease, released together'
   assert.equal(leases.size, 2);
   await lease.release();
   assert.equal(leases.size, 0);
-  // A pre-existing writer on the same directory blocks a second writer.
   const first = await seam.acquireWriter('s1', directory('s1'));
   await assert.rejects(seam.acquireWriter('s1', directory('s1')), (e) => e.name === 'SessionAlreadyOwnedError');
   await first.release();
@@ -535,8 +521,6 @@ test('workspace stop can finish before deletion cleanup without losing per-sessi
     },
   });
 
-  // Explicit peers for Workspace's serial queue and one Schedule stop provider.
-  // Register the unrelated archive before delete, outside its ALS context.
   let operationTail = Promise.resolve();
   const enqueue = (operation) => {
     const pending = operationTail.then(operation);
@@ -573,7 +557,6 @@ test('workspace stop can finish before deletion cleanup without losing per-sessi
     ...hooks(),
     inspectTasks: async (id) => {
       assert.equal(id, 's1');
-      // The tree-wide preflight runs before deleteOne takes the mutation lease.
       if (++taskReads === 1) return false;
       startStop();
       await contention;

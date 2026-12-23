@@ -25,8 +25,6 @@ impl State {
         if matches!(event, Event::Key(k) if k.kind != KeyEventKind::Release) {
             self.notice.clear();
         }
-        // Sidebars keep their normal focus, navigation and mouse bindings.
-        // Unhandled input stays in the reader, away from the draft.
         match event {
             Event::Key(k) if k.kind != KeyEventKind::Release && self.panel_key(*k) => return true,
             Event::Mouse(m) if self.panel_mouse(*m) => return true,
@@ -78,8 +76,6 @@ impl State {
             },
             _ => return true,
         };
-        // A jump to the last prompt can leave empty space below it.
-        // Scrolling down there must not move the page backwards.
         self.draft.scroll = Some(
             top.saturating_add_signed(delta)
                 .min(top.max(self.max_scroll)),

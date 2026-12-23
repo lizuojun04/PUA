@@ -10,8 +10,6 @@ import '../common/app_dialog.dart';
 import '../common/brief_notice.dart';
 import '../theme/theme.dart';
 
-/// Says what clearing the saved credentials takes away and, on the person's
-/// word, clears them.
 Future<void> confirmCredentialRecovery(BuildContext context, WidgetRef ref) async {
   final l10n = context.l10n;
   final recovery = ref.read(credentialRecoveryProvider);
@@ -44,9 +42,6 @@ Future<void> confirmCredentialRecovery(BuildContext context, WidgetRef ref) asyn
   }
 }
 
-/// At a save that failed: true when [error] means the saved credentials can't
-/// be read, after offering to clear them. False leaves the failure to the
-/// caller, always so off HarmonyOS.
 Future<bool> offerCredentialRecovery(BuildContext context, WidgetRef ref, Object error) async {
   if (ref.read(operatingSystemProvider) != 'ohos' || !credentialsUnreadable(error)) return false;
   await confirmCredentialRecovery(context, ref);

@@ -1,9 +1,3 @@
-// 界面: 精简模式 (which parts of the app show), which home the app opens to
-// (原生 / 网页), the native start page, then everything about the
-// web app — opening it once, its phone layout, and the display and sending
-// preferences the official General settings keep on the host's engine (only
-// the web app reads them; they were 通用设置).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -34,11 +28,8 @@ SchemaFieldSpec _field(String ns, String key) => SchemaFieldSpec(ns, [key], copy
 class InterfacePage extends ConsumerWidget {
   const InterfacePage({super.key});
 
-  /// The web app's settings on the host's engine.
   static const namespaces = ['ui-settings', 'ui-chat', 'ui-conversation'];
 
-  /// The new home takes over from the bottom of the stack (this page closes
-  /// with the rest; the way back is the new home).
   static void choose(BuildContext context, WidgetRef ref, UiMode mode) {
     if (mode == ref.read(uiModeProvider).mode) return;
     Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
@@ -98,7 +89,6 @@ class InterfacePage extends ConsumerWidget {
           children: [
             SettingsTile(
               spot: Spots.openWeb,
-              // The active host's DSH Web; in 网页模式 it is the home underneath.
               onTap: () => mode == UiMode.web
                   ? Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst)
                   : openDshWeb(context, ref),
@@ -136,11 +126,9 @@ class InterfacePage extends ConsumerWidget {
                   value: feel.haptics,
                   onChanged: (v) {
                     unawaited(Feel.set(feel.copyWith(haptics: v)));
-                    // The tile's own tick came while they were still off (its sound was heard).
                     if (v) Feel.haptic(Haptic.on);
                   },
                 ),
-                // A rotor motor plays none of the faint, quick beats: say why the row is off.
                 ValueListenableBuilder<bool>(
                   valueListenable: Feel.fineMotor,
                   builder: (context, fine, _) => SettingsSwitchTile(
@@ -153,11 +141,9 @@ class InterfacePage extends ConsumerWidget {
                   ),
                 ),
               ],
-              // HarmonyOS has no player for them yet.
               if (sounds) ...[
                 SettingsSwitchTile(
                   spot: Spots.feelSounds,
-                  // Android's play on the media stream, iOS's are system sounds (lib/feel/feel.dart).
                   subtitle: desktop
                       ? l10n.desktopFeelSoundsHint
                       : os == 'ios'
@@ -166,7 +152,6 @@ class InterfacePage extends ConsumerWidget {
                   value: feel.sounds,
                   onChanged: (v) {
                     unawaited(Feel.set(feel.copyWith(sounds: v)));
-                    // The tile's own sound came while they were still off (heard if they are loaded).
                     if (v) Feel.cue(Cue.on);
                   },
                 ),
@@ -222,7 +207,6 @@ class InterfacePage extends ConsumerWidget {
                     TableTint.fill => l10n.hubTableTintFillHint,
                     TableTint.none => l10n.hubTableTintNoneHint,
                   },
-                  // 一眼看出这一档长什么样：缩略图和正文表格同一套配色。
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -240,7 +224,6 @@ class InterfacePage extends ConsumerWidget {
               ),
           ],
         ),
-        // The host's own: only once it has said what it keeps.
         if (engine != null && namespaces.any(engine.served))
           ...schemaFormGroups([
             SchemaFormSection(
@@ -269,8 +252,6 @@ class InterfacePage extends ConsumerWidget {
   }
 }
 
-/// 表格底色每档的迷你示意：两列三行，表头一档、隔行一档，和正文表格
-/// 用同一套颜色，深浅主题都对得上。
 class _TableTintPreview extends StatelessWidget {
   const _TableTintPreview({required this.tint, required this.selected});
 
@@ -317,7 +298,6 @@ class _TableTintPainter extends CustomPainter {
     final row = size.height / 3;
     final outline = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(5));
 
-    // 填充和网格都裁进圆角里，和修好之后的正文表格一个规矩。
     canvas.save();
     canvas.clipRRect(outline);
     final fill = Paint();

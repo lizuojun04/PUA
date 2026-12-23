@@ -1,9 +1,3 @@
-// 连接器与 MCP (DSH 0.3): the official connectors (installed, switched and
-// signed in here, official_connectors.dart), other accounts (connector_accounts
-// .dart), and the MCP servers the Host runs with how each is doing. Custom
-// servers (the profile's own rows) are added, edited, switched, removed and
-// imported here; servers in the Host's own settings (where tool loading,
-// timeouts, reconnecting and OAuth options are set) likewise.
 
 import 'dart:async';
 
@@ -40,14 +34,11 @@ import 'mcp/mcp_server_form_page.dart';
 import 'official_connectors.dart';
 import 'plugin_detail_sheet.dart';
 
-/// MCP servers the Host manages, live; null when it does not say.
 final mcpServersProvider = StreamProvider.autoDispose<List<McpManagedServer>?>((ref) {
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
   return client == null ? Stream.value(null) : client.watchMcpServers();
 }, retry: (_, _) => null);
 
-/// The plugins page's way in, on a link that carries either list. It opens
-/// no stream itself: the lists load when the page does.
 class ConnectorsEntry extends ConsumerWidget {
   const ConnectorsEntry({super.key});
 
@@ -83,16 +74,13 @@ class ConnectorsPage extends ConsumerStatefulWidget {
 }
 
 class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
-  /// Servers being restarted, probed or switched here.
   final _busy = <String>{};
 
-  /// Switching the Connectors bundle on before a first change.
   bool _enabling = false;
   bool _adding = false;
 
   DshClient? get _client => ref.read(activeConnectionProvider).value?.client;
 
-  /// An account's 「打开」: its plugin's sheet.
   void _openPlugin(ConnectorAccount account) {
     final bundle = ref.read(installedPluginsProvider).value?.where((b) => b.name == account.packageName).firstOrNull;
     if (bundle != null) unawaited(showBundleSheet(context, bundle));
@@ -114,8 +102,6 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
     if (mounted) setState(() => _busy.remove(name));
   }
 
-  /// The custom server list, with the Connectors bundle switched on first
-  /// when it is off; null (said in a notice) when that didn't work.
   Future<CustomMcpServerList?> _ensure() async {
     if (_enabling) return null;
     setState(() => _enabling = true);
@@ -139,7 +125,6 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
     await showMcpImportSheet(context);
   }
 
-  /// A running server's row, opened before the custom list was there.
   Future<void> _editRunning(McpManagedServer server) async {
     final list = await _ensure();
     if (list == null || !mounted) return;
@@ -239,7 +224,6 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
     final rows = custom != null && custom.available ? custom.servers : const <CustomMcpServer>[];
     final running = {for (final server in serverList) server.name: server};
     final hostedList = hosted ?? const <McpHostServer>[];
-    // Servers a connector registers have no row of their own.
     final others = [
       for (final server in serverList)
         if (!rows.any((row) => row.name == server.name) && !hostedList.any((h) => h.name == server.name)) server,
@@ -272,7 +256,6 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
         else if (empty && !manageable && !official)
           EmptyView(icon: AppIcons.plugin, title: l10n.connectorsEmpty, message: l10n.connectorsEmptyHint)
         else ...[
-          // An official connector's account is on its own row and page.
           ConnectorAccountSection(
             title: l10n.connectorsAccounts,
             where: (account) => !isOfficialConnectorPackage(account.packageName),
@@ -307,7 +290,6 @@ class _ConnectorsPageState extends ConsumerState<ConnectorsPage> {
                       busy: _busy.contains(server.name),
                       onRestart: () => _restart(server.name),
                       onProbe: () => _probe(server.name),
-                      // Before the custom list is there, any running server may be one.
                       onEdit: manageable && custom == null ? () => _editRunning(server) : null,
                     ),
                 ]),
@@ -332,8 +314,6 @@ class _Spinner extends StatelessWidget {
       const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 1.8));
 }
 
-/// A running server's state in words, with the Host's own words for what
-/// went wrong (its reason codes are not for people).
 String _runningText(L10n l10n, McpManagedServer server) {
   final state = server.status.state;
   final fields = server.status.fields;
@@ -373,9 +353,6 @@ const _rowSpinner = Padding(
   child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 1.8)),
 );
 
-/// A running server no row of the profile holds (a connector's), or any
-/// running server before the custom list is there: a status dot, its state
-/// in words with any reason, and test / restart (/ edit) behind a menu.
 class _ServerRow extends StatelessWidget {
   const _ServerRow({
     required this.server,
@@ -422,8 +399,6 @@ class _ServerRow extends StatelessWidget {
   }
 }
 
-/// A row of the profile: its state (how it runs while it is on), what it
-/// reaches, and its switch. Opens its page unless the form can't read it.
 class _CustomServerRow extends StatelessWidget {
   const _CustomServerRow({
     required this.server,
@@ -478,8 +453,6 @@ class _CustomServerRow extends StatelessWidget {
   }
 }
 
-/// A server in the Host's settings: its state while it is on, what it
-/// reaches, and its switch. Opens its page (with the options only these have).
 class _HostServerRow extends StatelessWidget {
   const _HostServerRow({
     required this.server,

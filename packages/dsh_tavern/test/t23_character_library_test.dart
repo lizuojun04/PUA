@@ -111,7 +111,6 @@ void main() {
     expect(await _index(root, record.id).exists(), true);
     expect(await File('${directory.path}/card.json').readAsBytes(), orderedEquals(sourceBefore));
     expect(await File('${directory.path}/library.json').readAsBytes(), orderedEquals(metadataBefore));
-    // The rebuilt index, rather than a hidden in-memory cache, serves reopen.
     await File('${directory.path}/card.json').writeAsString('{broken after recovery');
     expect((await CharacterLibrary(root).list()).single.name, '知更');
   });
@@ -227,7 +226,6 @@ void main() {
     final directory = _cardDirectory(root, first.id);
     final beforeFiles = await _files(directory);
     final secondIndex = _index(root, second.id);
-    // Distinct formatting makes an unnecessary rewrite observable.
     await secondIndex.writeAsString('${const JsonEncoder.withIndent('  ').convert(await _readJson(secondIndex))}\n');
     final secondBefore = await secondIndex.readAsBytes();
     now = editedAt;

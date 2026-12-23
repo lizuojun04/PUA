@@ -16,28 +16,18 @@ import '../engine/log_view.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// "今天" is decided against this clock; tests pin it.
 DateTime Function() safeModeClock = DateTime.now;
 
-/// The safe-mode flows behind the buttons. Each takes a [BuildContext] for its dialogs
-/// and works on the app's [ProviderContainer], so the engine keeps going if the screen
-/// that started it is popped.
 abstract final class SafeModeActions {
   static ProviderContainer _container(BuildContext context) => ProviderScope.containerOf(context, listen: false);
 
   static bool _harmony(ProviderContainer container) => container.read(operatingSystemProvider) == 'ohos';
 
-  /// HarmonyOS, once this process has used its one engine start: what a change of
-  /// mode or configuration costs, for the dialog that asks. Null where it costs a
-  /// restart and no more, or the engine hasn't started yet.
   static String? _reopenNote(ProviderContainer container) =>
       _harmony(container) && container.read(localRuntimeProvider).status.launchSpawned
       ? appL10n.harmonySafeReopenNote
       : null;
 
-  /// Checks the home-level files that would also break safe mode, offers to move them
-  /// aside, then restarts in safe mode. On HarmonyOS it asks first: there is nothing
-  /// to move aside there, and it can mean reopening the app.
   static Future<void> enter(BuildContext context) async {
     final container = _container(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -73,7 +63,6 @@ abstract final class SafeModeActions {
     await _enterSafeMode(container, messenger, moveAside: moveAside);
   }
 
-  /// true = move aside, false = start anyway, null = cancel.
   static Future<bool?> confirmMoveAside(BuildContext context, List<SafeHazard> hazards) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
@@ -108,7 +97,6 @@ abstract final class SafeModeActions {
     );
   }
 
-  /// Confirms, puts the main profile back to its last good plugin set and starts normally.
   static Future<void> restoreLastKnownGood(BuildContext context) async {
     final l10n = context.l10n;
     final container = _container(context);
@@ -153,7 +141,6 @@ abstract final class SafeModeActions {
     }
   }
 
-  /// The confirmation text for [restoreLastKnownGood].
   static String describeRestore(LastKnownGood lkg) {
     final lines = <String>[
       lkg.at == null ? appL10n.phoneSafeRestoreIntro : appL10n.phoneSafeRestoreAt(formatWhen(lkg.at!)),
@@ -173,7 +160,6 @@ abstract final class SafeModeActions {
     return lines.join('\n');
   }
 
-  /// Confirms, disables all enabled third-party bundles in profile `web`, and restarts normally.
   static Future<void> disableThirdPartyPlugins(BuildContext context) async {
     final l10n = context.l10n;
     final container = _container(context);
@@ -221,7 +207,6 @@ abstract final class SafeModeActions {
     }
   }
 
-  /// The confirmation text for [disableThirdPartyPlugins].
   static String describeDisableThirdParty(List<String> plugins) => [
     appL10n.phoneSafeDisableThirdPartyIntro,
     appL10n.phoneSafeRestoreDisable(plugins.join(appL10n.phoneListSeparator)),
@@ -229,7 +214,6 @@ abstract final class SafeModeActions {
     appL10n.phoneSafeDisableThirdPartyNote,
   ].join('\n');
 
-  /// Leaves safe mode; a failure within two minutes brings it back.
   static Future<void> leave(BuildContext context) async {
     final l10n = context.l10n;
     final container = _container(context);
@@ -248,7 +232,6 @@ abstract final class SafeModeActions {
     if (ok == true) await EngineControl.leaveSafeMode(container);
   }
 
-  /// Starts again in the current mode.
   static Future<void> retry(BuildContext context) => EngineControl.restart(_container(context));
 
   static Future<void> retryWithTawcroot(BuildContext context) async {
@@ -263,19 +246,15 @@ abstract final class SafeModeActions {
     }
   }
 
-  /// Starts normally from a failed safe mode (the two-minute trial applies).
   static Future<void> startNormal(BuildContext context) {
     final container = _container(context);
-    // HarmonyOS can't change mode without reopening the app, so it asks.
     if (_harmony(container)) return leave(context);
     return EngineControl.restart(container, mode: EngineMode.normal);
   }
 
-  /// The button for [moveAsideAndRetry]: names what it moves.
   static String moveAsideLabel(List<SafeHazard> hazards) =>
       hazards.every((h) => h.kind == 'homePatch') ? appL10n.phoneSafeMovePatch : appL10n.phoneSafeMoveFiles;
 
-  /// Moves the given files aside and starts safe mode again.
   static Future<void> moveAsideAndRetry(BuildContext context, List<SafeHazard> hazards) => _enterSafeMode(
     _container(context),
     ScaffoldMessenger.maybeOf(context),
@@ -305,7 +284,6 @@ abstract final class SafeModeActions {
   static Future<void> dismissFailure(BuildContext context) =>
       _container(context).read(runtimeBridgeProvider).clearFailure();
 
-  /// Queues the repair prompt for the chat composer (not sent) and goes back to the chat.
   static void requestRepair(BuildContext context, {bool popToRoot = true}) {
     final container = _container(context);
     final status = container.read(localRuntimeProvider).status;
@@ -313,7 +291,6 @@ abstract final class SafeModeActions {
     if (popToRoot) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
-  /// The output around the last failure (tokens masked), with copy / share.
   static Future<void> showFailureLog(BuildContext context, {String? summary}) async {
     final l10n = context.l10n;
     final container = _container(context);
@@ -363,7 +340,6 @@ abstract final class SafeModeActions {
     );
   }
 
-  /// `10月23日 15:30`, or `今天 15:30`.
   static String formatWhen(DateTime at, {DateTime? now}) {
     final today = now ?? safeModeClock();
     String two(int n) => n.toString().padLeft(2, '0');

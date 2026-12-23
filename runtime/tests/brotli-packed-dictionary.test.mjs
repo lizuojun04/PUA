@@ -30,8 +30,6 @@ test('brotli decodes with the same shared word dictionary', { skip: !prefix }, (
   data.init();
   assert.equal(data.dictionary, words);
 
-  // Count the decoder's loaded sources, including transitive dictionary imports.
-  // Both packed implementations fit this budget; the literal dictionary does not.
   const packageRoot = dirname(require.resolve('brotli/package.json')) + sep;
   const loadedBytes = Object.keys(require.cache)
     .filter(path => path.startsWith(packageRoot) && path.endsWith('.js'))

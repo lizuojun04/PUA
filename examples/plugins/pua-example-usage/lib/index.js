@@ -1,22 +1,12 @@
-// pua-example-usage: token usage of this chat and of today, as a status
-// strip above the composer and a native panel (chat details › Plugins, and
-// All features). Counts come from the engine's own session events; no network.
-//
-// Host half only — the manifest (package.json "dshGo") declares the strip and
-// the panel; this file feeds them. Without the pua bridge on the host the
-// `ctx.inject(['dshGo'], …)` callback never runs and the plugin just counts.
 import { Ledger } from './ledger.js'
 import { addTotals, lastSeq, sessionTotals, usageOf } from './tally.js'
 import { stripData, summaryText, usageData, usageView, words } from './view.js'
 
 export const name = 'pua-example-usage'
 
-/** @param {{ ledgerPath?: string | null }} [options] for tests */
 export function apply(ctx, options = {}) {
   const ledger = new Ledger(options.ledgerPath === undefined ? {} : { path: options.ledgerPath })
-  /** sessionId -> totals of that chat and the last event seq in them: filled on first look, then kept current from events. */
   const chats = new Map()
-  /** Feeds to re-emit after a model call. */
   const listeners = new Set()
 
   const sessions = () => {
@@ -27,11 +17,6 @@ export function apply(ctx, options = {}) {
     }
   }
 
-  /**
-   * First look at a session: its totals from its log, and its calls the
-   * ledger has not seen (made before the plugin was watching) counted once,
-   * so 「今日」 includes them too.
-   */
   function look(session) {
     let events
     try {
@@ -46,7 +31,6 @@ export function apply(ctx, options = {}) {
     return entry
   }
 
-  /** Totals of a live chat, or null when the host has not loaded it. */
   function chat(sessionId) {
     if (typeof sessionId !== 'string') return null
     const known = chats.get(sessionId)
@@ -60,8 +44,6 @@ export function apply(ctx, options = {}) {
     const usage = usageOf(event)
     if (usage === undefined) return
     const seq = Number.isInteger(event.seq) ? event.seq : undefined
-    // A session met for the first time: its earlier calls first (the log may
-    // already hold this one; the seqs keep it from counting twice).
     const known = chats.get(session.id) ?? (typeof session.snapshotEvents === 'function' ? look(session) : undefined)
     ledger.add(typeof event.time === 'number' ? event.time : Date.now(), usage.totals, usage.model, session.id, seq)
     if (known !== undefined && (seq === undefined || seq > known.seq)) {
@@ -73,7 +55,6 @@ export function apply(ctx, options = {}) {
   ctx.on('session/disposed', (session) => chats.delete(session.id))
   ctx.effect(() => () => ledger.dispose())
 
-  /** Emit now and after every model call until cancelled. */
   const watch = (push) => {
     push()
     listeners.add(push)

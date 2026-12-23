@@ -1,12 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Fei2411 and the DS Bot contributors
 // SPDX-License-Identifier: Apache-2.0
 // See THIRD_PARTY_NOTICES.md.
-// Modified: the mention rules of `ds-bot/src/shared/mentions.js` (the everyone word, no
-// mention right after an address character) applied to a Flutter `@` picker.
-// The `@` picker of a group chat: the group's members (and 「所有人」) above
-// the composer while the caret is in an `@` word; a pick writes `@Name ` the
-// way DS Bot reads a mention. Self-contained: it only listens to a
-// TextEditingController, so any composer can host it.
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -20,9 +14,6 @@ import '../theme/theme.dart';
 import 'bot_avatar.dart';
 import 'bots_page.dart' show BotTag;
 
-/// The `@` word the caret is in: where its `@` is and what follows it.
-/// An `@` right after a letter, digit, `_` or `.` is an address, not a
-/// mention, as DS Bot decides.
 ({int start, String query})? activeBotMention(TextEditingValue value) {
   final selection = value.selection;
   if (!selection.isValid || !selection.isCollapsed) return null;
@@ -41,23 +32,19 @@ import 'bots_page.dart' show BotTag;
   return (start: at, query: query);
 }
 
-/// One row of the picker: a member, or everyone.
 class BotMentionOption {
   const BotMentionOption({required this.label, required this.insert, this.bot, this.admin = false});
 
   final String label;
 
-  /// What goes into the draft, `@` included.
   final String insert;
   final DsBot? bot;
   final bool admin;
 }
 
-/// The word DS Bot reads as "every member".
 // l10n:keep engine mention token
 const mentionEveryone = '所有人';
 
-/// Follows [input]; [members] are the group's Bots, the admin first.
 class BotMentionController extends ChangeNotifier {
   BotMentionController({required this.input, this.members = const [], this.admin}) {
     input.addListener(_onInput);
@@ -65,15 +52,12 @@ class BotMentionController extends ChangeNotifier {
 
   final TextEditingController input;
 
-  /// The group's Bots; [admin] is listed first and tagged.
   List<DsBot> members;
   String? admin;
   ({int start, String query})? _query;
   int? _dismissedAt;
   int _highlight = 0;
 
-  /// New members or a new admin (the group changed). Called while the page
-  /// builds, which redraws the picker anyway, so nobody is notified.
   void setMembers(List<DsBot> members, String? admin) {
     this.members = members;
     this.admin = admin;
@@ -111,7 +95,6 @@ class BotMentionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Writes `@Name ` over the `@` word.
   void pick(BotMentionOption option) {
     final q = _query;
     if (q == null) return;
@@ -126,8 +109,6 @@ class BotMentionController extends ChangeNotifier {
     );
   }
 
-  /// The 「@」 key: starts a mention at the caret (after a space when the
-  /// caret follows a word), which opens the picker.
   void start() {
     Feel.tick();
     final value = input.value;
@@ -150,7 +131,6 @@ class BotMentionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Hardware keys while it is open: ↑ ↓ move, Enter / Tab pick, Esc closes.
   KeyEventResult handleKey(FocusNode node, KeyEvent event) {
     if (!isOpen || event is KeyUpEvent) return KeyEventResult.ignored;
     final all = options;
@@ -184,16 +164,6 @@ class BotMentionController extends ChangeNotifier {
   }
 }
 
-/// The glass popover over the composer, like the chat's own `@` panel.
-///
-/// ```
-/// ╭──────────────────────────────────╮
-/// │  成员                            │
-/// │  ◉  Chief            管理员      │
-/// │  ◉  Writer                       │
-/// │  ◎  所有人                       │
-/// ╰──────────────────────────────────╯
-/// ```
 class BotMentionPicker extends StatelessWidget {
   const BotMentionPicker({super.key, required this.controller});
 
@@ -203,7 +173,6 @@ class BotMentionPicker extends StatelessWidget {
   static const rowHeight = 48.0;
   static const face = 28.0;
 
-  /// Inset of the rows from the popover's edges, both sides.
   static const inset = 12.0;
   static const maxHeight = 248.0;
 
@@ -317,8 +286,6 @@ class _MentionRow extends StatelessWidget {
   }
 }
 
-/// The composer's left key in a group: the same 40 circle as the chat's ＋,
-/// so it mirrors the send key; it starts an `@` and opens the member list.
 class MentionKey extends StatelessWidget {
   const MentionKey({super.key, required this.onPressed});
 

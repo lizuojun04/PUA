@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real SQLite and facade source authentication. Corruption is deliberate and
-// restored byte-for-byte; the narrower membership read is not a JSON repair.
 const _beat = 'T12A-ORIGINAL-SOURCE-BEAT';
 const _deadline = Duration(seconds: 10);
 
@@ -23,8 +21,6 @@ void main() {
       final before = _cell(h, middle.nodeId, column);
       _setCell(h, middle.nodeId, column, '{');
       try {
-        // Full export retains its full document validation. Only the director
-        // membership projection avoids this unrelated decoding dependency.
         await expectLater(h.engine.exportChat(h.chatId), throwsFormatException);
         final view = await h.engine.readDirector(h.chatId);
         expect(view.latestSuccess!.id, run.id);
@@ -204,7 +200,6 @@ void main() {
     );
     _setCell(h, middle.nodeId, 'parent_id', leaf.nodeId, chatId: chat);
     try {
-      // Exercise the state reader itself, not only a director-side fallback.
       await expectLater(h.engine.readState(chat), throwsStateError);
       final view = await h.engine.readDirector(chat);
       expect(view.latestSuccess!.id, run.id);

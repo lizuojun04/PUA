@@ -1,9 +1,3 @@
-// Goldens for the run information (light + dark): the running state with the
-// header timer and the activity strip, a finished turn with its footnote and
-// change card, the trajectory sheet, the change page and a step detail page.
-// Regenerate with
-// `flutter test --update-goldens test/chat/run_info_golden_test.dart`.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/diff_page.dart';
@@ -39,9 +33,7 @@ void main() {
   });
 
   setUp(() {
-    // 12.3 s into the running `flutter test` (turn 2 started 19.95 s ago).
     runClock = () => runInfoTestDispatched.add(const Duration(milliseconds: 12300));
-    // The strip and the todo bar spread, each with its own job (folded: dock_stack_test).
     SharedPreferences.setMockInitialValues({DockFoldController.key: false});
   });
 
@@ -58,8 +50,6 @@ void main() {
 
       await tester.tap(header);
       await pumpFrames(tester, 12);
-      // The short history above can only scroll to its top, so the header may
-      // rise that far but stays on screen; the process opens below it.
       final opened = tester.getRect(header);
       expect(opened.top, greaterThan(100));
       expect(opened.top, lessThanOrEqualTo(before.top + 1));
@@ -80,21 +70,16 @@ void main() {
       expect(find.textContaining('生成中 · 0:'), findsNothing);
       expect(find.byType(ActivityStrip), findsOneWidget);
       expect(find.text('跑'), findsOneWidget);
-      // The strip counts the turn, like the header.
       expect(find.text('0:19'), findsOneWidget);
-      // The todo bar above the strip carries the count (the strip leaves it
-      // out).
       expect(find.text('进度 4/5'), findsNothing);
       expect(find.text('4/5 · 正在：跑一遍测试确认'), findsOneWidget);
 
-      // The clock moves the timers only.
       runClock = () => runInfoTestDispatched.add(const Duration(milliseconds: 15300));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('0:22'), findsOneWidget);
       expect(find.text('生成中'), findsOneWidget);
       expect(find.textContaining('生成中 · 0:'), findsNothing);
 
-      // Tapping the strip opens the running turn's trajectory.
       await tester.tap(find.byType(ActivityStrip));
       await pumpFrames(tester, 8);
       expect(find.byType(TrajectorySheet), findsOneWidget);
@@ -105,8 +90,6 @@ void main() {
       final harness = ChatHarness(session: 's1', states: {'s1': runInfoState(finished: true)});
       await _pumpChat(tester, harness, Brightness.light);
       expect(find.byType(TurnFootnote), findsOneWidget);
-      // This width drops the token count before the speed, so the footnote shows
-      // the shorter variant even though variants() still offers the full one.
       expect(find.text('1 分 23 秒 · 5 步 · 117 tokens/秒'), findsOneWidget);
 
       await tester.tap(find.byType(TurnFootnote));
@@ -158,7 +141,6 @@ void main() {
       await tester.tap(find.text('查看改动'));
       await pumpFrames(tester, 8);
       expect(find.byType(ChangeDiffPage), findsOneWidget);
-      // Line numbers come from the read that preceded the edit.
       expect(find.text('第 9 行起'), findsOneWidget);
       expect(find.text('16'), findsWidgets);
       await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);

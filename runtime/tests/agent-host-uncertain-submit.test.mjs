@@ -1,5 +1,3 @@
-// A negative receipt without dropped:true does not prove the backend never ran.
-// Codex can return this shape after losing a turn/start response.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

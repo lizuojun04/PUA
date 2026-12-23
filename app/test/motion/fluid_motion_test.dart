@@ -14,8 +14,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The app's shell, as far as motion goes: the theme and scope `lib/app.dart` puts
-/// around every page.
 Widget shell(Widget home, {required bool fluid, bool reduced = false, ThemeMode mode = ThemeMode.light}) => MaterialApp(
   theme: buildLightTheme(fluid: fluid, instantPages: reduced),
   darkTheme: buildDarkTheme(fluid: fluid, instantPages: reduced),
@@ -564,8 +562,6 @@ void main() {
           );
           double scale() => tester.getRect(find.byKey(const Key('body'))).width / 200;
           final gesture = await tester.startGesture(tester.getCenter(find.byKey(const Key('body'))));
-          // The timer starts the animation, but its first frame still paints
-          // the original size. Pointer events may cancel it before the next one.
           await tester.pump(const Duration(milliseconds: 110));
           expect(scale(), 1);
           expect(tester.hasRunningAnimations, isTrue);
@@ -850,7 +846,6 @@ void main() {
         shell(
           home(
             instead: () {
-              // Nothing pushed.
             },
           ),
           fluid: true,
@@ -943,7 +938,6 @@ void main() {
             builder: (context) => Center(
               child: TextButton(
                 onPressed: () => ThemeRevealHost.run(context, () async {
-                  // As the real setter: the new mode lands after a wait.
                   await Future<void>.delayed(Duration.zero);
                   setState(() => mode = to);
                 }),
@@ -1020,9 +1014,6 @@ void main() {
       return ((paint.painter! as dynamic).progress as Animation<double>).value;
     }
 
-    /// One switch, with the new mode landing some frames after the change returns, as
-    /// Riverpod's settings do. Every frame from the tap on: the old colours stay fully
-    /// covered until the new ones are there, and then the reveal really plays.
     Future<void> toggleAndCheck(WidgetTester tester, int base) async {
       Brightness now() => Theme.of(tester.element(find.byType(ThemeRevealHost))).brightness;
       bool covered() => overlay().evaluate().length > base;

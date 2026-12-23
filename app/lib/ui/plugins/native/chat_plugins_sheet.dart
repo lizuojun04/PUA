@@ -1,22 +1,3 @@
-// The chat page's 「插件」 sheet (docs/design/plugin-seams.md): the
-// conversation's native `chat.panel` panels, sorted by plugin name, then the
-// web plugins' chat-page parts (the seven slots of [Slots.chatPanel]) in one
-// panel island under a line naming whose they are. The entry is the last
-// capsule above the composer, there only while the sheet has something.
-//
-// The island is made when the sheet opens and goes 30 s after it closes
-// (the island host's grace). It is only tried where each part could be an
-// island on its own (this phone's route guard, the bridge's occupancy, no
-// ui.json asking for the web) and the budget has room; it gets 8 s to show
-// (IslandTiming.sheetReady).
-// Anything else — and an island that gives up — is one 「在网页版打开」 row.
-//
-// Under the island every web plugin gets its ways into the app as rows: the
-// conversation tabs it registered (`sidebar.right.pane.tab`, its own page)
-// and its settings. A part that is only a switch for something outside the
-// island (one that opens a panel the island never shows) then still has a
-// way in, instead of a button that does nothing visible.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show DshGoPanel;
@@ -39,26 +20,17 @@ import '../seats/seat_links.dart' show seatBundleOf, seatEntryTitle, seatWebOpen
 import '../seats/session_plugins_tab.dart' show sessionPluginPlanProvider;
 import 'native_panel.dart';
 
-/// The measured geometry (`chat_plugins_sheet_test.dart`).
 abstract final class ChatPluginsMetrics {
-  /// Both sides of every card: the sheets' gutter.
   static const side = kSheetGutter;
 
-  /// Between two cards.
   static const gap = 12.0;
 
-  /// The sources line → the web card.
   static const sourcesGap = 8.0;
 
-  /// Of the room under the status bar: where the sheet opens, and how far
-  /// it pulls up.
   static const initial = 0.5;
   static const full = 1.0;
 }
 
-/// The chat page's seven slots in page order (the header's, then the
-/// composer's): how the island stacks them (`recipes.json` `pua.chat`)
-/// and how the sources line names them.
 const chatSheetSlots = [
   Slots.headerActions,
   Slots.headerUtilities,
@@ -69,7 +41,6 @@ const chatSheetSlots = [
   Slots.composerDock,
 ];
 
-/// The conversation's native panels for the chat page, by plugin name.
 final chatNativePanelsProvider = Provider.autoDispose<List<NativePanel>>((ref) {
   final panels = [
     for (final p in ref.watch(nativePanelsProvider))
@@ -83,22 +54,18 @@ final chatNativePanelsProvider = Provider.autoDispose<List<NativePanel>>((ref) {
   return panels;
 });
 
-/// The web plugins' chat-page parts of one conversation.
 @immutable
 class ChatWebPlugins {
   const ChatWebPlugins({required this.seat, this.items = const [], this.island});
 
   final SeatContext seat;
 
-  /// Their entries, in page order ([chatSheetSlots]).
   final List<SeatItem> items;
 
-  /// The one island for all of them; null: 「在网页版打开」.
   final IslandSpec? island;
 
   bool get isEmpty => items.isEmpty;
 
-  /// Whose they are, first seen first.
   List<String> get packages => [
     ...{for (final i in items) i.occupant.package},
   ];
@@ -116,8 +83,6 @@ final chatWebPluginsProvider = Provider.autoDispose.family<ChatWebPlugins, Strin
         if (item.mode == SeatMode.island || item.mode == SeatMode.webLink) item,
   ];
   if (items.isEmpty) return ChatWebPlugins(seat: seat);
-  // One island shows all seven slots: only when every part could be one,
-  // and nothing in them was hidden (it would show there all the same).
   final whole = plans.every((p) => p.items.every((i) => i.mode == SeatMode.island));
   if (!whole) return ChatWebPlugins(seat: seat, items: items);
   final spec = IslandSpec(
@@ -130,17 +95,11 @@ final chatWebPluginsProvider = Provider.autoDispose.family<ChatWebPlugins, Strin
   return ChatWebPlugins(seat: seat, items: items, island: ref.watch(islandBudgetProvider).canOpen(spec) ? spec : null);
 });
 
-/// Whether the sheet has anything: the entry capsule shows only then.
 final chatPluginsHaveContentProvider = Provider.autoDispose.family<bool, String>(
   (ref, sessionId) =>
       ref.watch(chatNativePanelsProvider).isNotEmpty || !ref.watch(chatWebPluginsProvider(sessionId)).isEmpty,
 );
 
-/// The conversation's plugin tabs (`sidebar.right.pane.tab`) and views
-/// (`conversation.view`): a web plugin's own pages in the app. The sheet
-/// lists them under its parts, so a plugin whose part is a switch for
-/// something the island never shows still has a way in
-/// (`docs/design/plugin-seams.md`).
 final chatSheetPagesProvider = Provider.autoDispose.family<List<SeatItem>, String>((ref, sessionId) {
   final tabs = ref.watch(
     seatPlanProvider(SeatRequest(slot: Slots.rightPaneTab, placement: SeatPlacement.page, sessionId: sessionId)),
@@ -165,8 +124,6 @@ class ChatPluginsSheet extends ConsumerWidget {
     final native = ref.watch(chatNativePanelsProvider);
     final web = ref.watch(chatWebPluginsProvider(sessionId));
     final bottom = MediaQuery.paddingOf(context).bottom;
-    // Everything went (a plugin switched off) while it was open: nothing to
-    // stay open for.
     if (native.isEmpty && web.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) unawaited(Navigator.of(context).maybePop());
@@ -208,8 +165,6 @@ class ChatPluginsSheet extends ConsumerWidget {
   }
 }
 
-/// The web plugins' chat-page parts for the side panel: what the sheet shows of them, with
-/// a way on to the plugin pages it doesn't list (those of plugins with no such part).
 class ChatWebPluginsPane extends ConsumerWidget {
   const ChatWebPluginsPane({super.key, required this.sessionId, required this.onOtherPages});
 
@@ -219,8 +174,6 @@ class ChatWebPluginsPane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final web = ref.watch(chatWebPluginsProvider(sessionId));
-    // What 对话详情's tab holds. A conversation's own pages of these plugins are rows under
-    // their parts; global pages, even beside those views, are listed nowhere here.
     final plan = ref.watch(sessionPluginPlanProvider(sessionId));
     final others = plan.visible.where(
       (item) => item.occupant.slot == Slots.main || !web.packages.contains(item.occupant.package),
@@ -243,11 +196,8 @@ class ChatWebPluginsPane extends ConsumerWidget {
   }
 }
 
-/// The capsule row's id for the entry (`composer_capsules.dart`).
 const chatPluginsCapsuleId = 'pua:plugins';
 
-/// The web plugins' part: whose they are, then their island or the way to
-/// DSH Web.
 class _WebPlugins extends ConsumerStatefulWidget {
   const _WebPlugins({required this.web, required this.sessionId});
 
@@ -259,7 +209,6 @@ class _WebPlugins extends ConsumerStatefulWidget {
 }
 
 class _WebPluginsState extends ConsumerState<_WebPlugins> {
-  /// The island that fell back: the rows from then on.
   IslandSpec? _fallen;
 
   @override
@@ -281,7 +230,6 @@ class _WebPluginsState extends ConsumerState<_WebPlugins> {
           if (mounted) setState(() => _fallen = spec);
         });
       }
-      // The ways in below cover it: nothing to show in the island's place.
       return const SizedBox.shrink();
     }
 
@@ -297,12 +245,10 @@ class _WebPluginsState extends ConsumerState<_WebPlugins> {
             ),
           );
 
-    // A conversation tab of one of them: its own page in the app.
     Widget pageRow(SeatItem item) {
       final o = item.occupant;
       final bundle = seatBundleOf(bundles, o.package);
       final title = seatEntryTitle(o, bundle: bundle);
-      // Nothing native or on an island: the tab is the way to DSH Web.
       final onWeb = item.mode == SeatMode.webLink;
       return Builder(
         key: ValueKey('chat-plugins-page|${o.package}|${o.cell}'),
@@ -334,7 +280,6 @@ class _WebPluginsState extends ConsumerState<_WebPlugins> {
       );
     }
 
-    // The ways in: one row per conversation tab, its settings, DSH Web.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

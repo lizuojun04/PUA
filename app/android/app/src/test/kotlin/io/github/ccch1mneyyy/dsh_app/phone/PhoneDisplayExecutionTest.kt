@@ -5,7 +5,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core -> SerialWorker -> captured display guard -> gate; platform drivers are test doubles. */
 class PhoneDisplayExecutionTest {
     private val selection = PhoneDisplaySelection()
     private val cores = mutableListOf<PhoneCore>()
@@ -38,7 +37,6 @@ class PhoneDisplayExecutionTest {
                 override fun handoff(reason: String, timeoutMs: Long) = HandoffResult.STOP
                 override fun status(text: String?) = error("Core must keep its guard")
                 override fun status(text: String?, ifCurrent: (() -> Unit) -> Boolean) {
-                    // Same production scoping used by PhonePrompts, deferred like its overlay leaf.
                     val scoped = selection.scoped(task, ifCurrent)
                     queued += { selection.status(text, scoped) }
                 }
@@ -81,7 +79,7 @@ class PhoneDisplayExecutionTest {
         assertFalse(ca.call("screen", emptyMap()).isError)
         assertTrue(a.isActive)
         assertEquals(1, reads)
-        assertFalse(queued.single()()) // A fresh guard at say() would incorrectly pass.
+        assertFalse(queued.single()())
         assertNull(selection.view()!!.line)
     }
 

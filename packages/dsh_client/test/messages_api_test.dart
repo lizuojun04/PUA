@@ -1,12 +1,4 @@
-/// Unit tests for message actions, plus an opt-in live group against a
-/// throwaway `dsh web` (no real model needed):
-/// ```sh
 /// DSH_LIVE_URL='http://127.0.0.1:3080/?token=...' DSH_LIVE_CWD=/tmp/x \
-///   dart test test/messages_api_test.dart
-/// ```
-/// Without credentials every turn fails but the prompts are still recorded;
-/// the reply branch and feedback checks need a model (any Anthropic-Messages
-/// endpoint behind `DEEPSEEK_BASE_URL` will do) and are skipped otherwise.
 library;
 
 import 'dart:async';
@@ -15,7 +7,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// Unary calls only: a scripted Host behind [DshClient.withCarrier].
 class _RpcCarrier extends DshCarrier {
   final Map<String, RpcResult Function(Map<String, Object?> request)> handlers = {};
   final List<(String, Map<String, Object?>)> calls = [];
@@ -42,7 +33,6 @@ class _RpcCarrier extends DshCarrier {
   List<String> get endpoints => [for (final (endpoint, _) in calls) endpoint];
 }
 
-/// One `SessionWireEvent`.
 SessionLogEvent _event(int seq, String type, [Map<String, Object?> data = const {}]) =>
     SessionLogEvent.fromJson({'seq': seq, 'time': 1760000000000 + seq, 'type': type, 'data': data});
 
@@ -75,8 +65,6 @@ SessionLogEvent _turnEnd(int seq, String kind, {int turn = 1}) => _event(seq, 't
   'reason': {'kind': kind},
 });
 
-/// The shape DSH 0.2.1-rc.2 writes for two idle-sent prompts (captured live,
-/// bookkeeping events kept so the walk has to step over them).
 List<SessionLogEvent> _twoTurns() => [
   _event(0, 'permission/preset', {'preset': 'workspace-write'}),
   _event(1, 'sandbox/mode', {'mode': 'workspace-write'}),
@@ -163,9 +151,7 @@ void main() {
   group('forkPointBeforePrompt', () {
     test('steps back over how the prompt was delivered', () {
       final events = _twoTurns();
-      // The second prompt: everything through the title written after turn 1.
       expect(forkPointBeforePrompt(events, 19), 14);
-      // The first prompt: the session's opening settings.
       expect(forkPointBeforePrompt(events, 8), 2);
     });
 
@@ -426,7 +412,6 @@ void _liveGroup() {
                 .firstWhere((e) => e is SessionSnapshotEvent)
             as SessionSnapshotEvent;
 
-    /// Waits until [turns] turns have ended and the inbox holds [queued] items.
     Future<List<SessionLogEvent>> settle(String sessionId, int turns, {int queued = 0}) async {
       for (var i = 0; i < 120; i++) {
         final snap = await snapshot(sessionId);
@@ -468,7 +453,6 @@ void _liveGroup() {
         reason: 'no turn runs by itself',
       );
 
-      // The first prompt: a fork of the session's opening settings only.
       final first = events.whereType<UserMessageEvent>().firstWhere((e) => e.message.text == 'first prompt');
       final opening = forkPointBeforePrompt(events, first.seq)!;
       final blank = await client.forkAt(source, opening, sourceTitle: 'ignored');
@@ -496,7 +480,6 @@ void _liveGroup() {
 
     test('a fork drops prompts it inherited from the inbox', () async {
       final source = (await client.createSession(cwd: cwd)).sessionId;
-      // B and C reach the inbox while A's turn is open.
       await Future.wait([client.prompt(source, 'A'), client.prompt(source, 'B'), client.prompt(source, 'C')]);
       await Future<void>.delayed(const Duration(seconds: 2));
       final events = (await snapshot(source)).events;
@@ -533,7 +516,6 @@ void _liveGroup() {
       expect(child.events.whereType<AssistantMessageEvent>().map((e) => e.message.id), contains(reply.message.id));
       expect(child.events.where((e) => e.seq <= cut).last.type, 'turn/end');
 
-      // Feedback targets the reply's message id.
       expect(await client.listMessageFeedback(source), isEmpty);
       final liked = await client.putMessageFeedback(source, reply.message.id, FeedbackRating.positive, ifVersion: null);
       expect(liked.rating, FeedbackRating.positive);
@@ -558,7 +540,6 @@ void _liveGroup() {
         client.putMessageFeedback(source, prompt.message.id, FeedbackRating.positive, ifVersion: null),
         throwsA(isA<MessageFeedbackException>().having((e) => e.code, 'code', 'target-not-found')),
       );
-      // A fork starts without the parent's feedback.
       expect(await client.listMessageFeedback(outcome.sessionId), isEmpty);
       await client.deleteMessageFeedback(source, reply.message.id, ifVersion: disliked.version);
       expect(await client.listMessageFeedback(source), isEmpty);

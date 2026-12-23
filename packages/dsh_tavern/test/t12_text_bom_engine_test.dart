@@ -8,10 +8,7 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Public facade, files and SQLite. SQL below only reads physical bytes;
-// branches and empty selections are created through public operations.
 void main() {
-  // Keep this name unique for the owner's old-product negative control.
   test('JSONL field-leading BOM survives facade import read edit and export', () async {
     final h = await _open();
     final file = _file('field-bom.jsonl', [_row(_body, speaker: _speaker, reasoning: _reasoning)], fileBom: true);
@@ -30,8 +27,6 @@ void main() {
     final before = _storedBytes(h, id);
     expect(before['text_type'], 'text');
     expect(before['text_bytes'], utf8.encode(_body));
-    // On the old product, every setup assertion above passes. This is the
-    // first failing assertion: actual code points lack the initial U+FEFF.
     expect(
       path.single.text.runes.toList(),
       _body.runes.toList(),
@@ -42,8 +37,6 @@ void main() {
     expect(before['speaker_bytes'], utf8.encode(_speaker));
     expect(before['reasoning_bytes'], utf8.encode(_reasoning));
 
-    // These edits change only metadata/visibility. They must not rewrite a
-    // shorter decoded body or alter the original TEXT storage representation.
     await h.engine.nameBranch(chat, id, 'kept branch');
     await h.engine.setHidden(chat, id, true);
     expect((await h.engine.path(chat)).single.hidden, isTrue);
@@ -159,8 +152,6 @@ void main() {
     _expectChannels((await h.engine.path(chat)).single, replacement, '$reasoning$thoughtTail');
     expect(_storedBytes(h, id)['text_bytes'], utf8.encode(replacement));
     expect(_storedBytes(h, id)['reasoning_bytes'], utf8.encode('$reasoning$thoughtTail'));
-    // An empty failed continuation restores originalTarget through a real
-    // UPDATE. Its non-null partial is the old message, not new model output.
     final failedTurn = await _start(h, h.engine.continueReply(chat, id));
     failedTurn.call.fail(TavernFailure.network, 'no new continuation output');
     await failedTurn.events.done.future;
@@ -182,8 +173,6 @@ void main() {
       const reasoning = '\uFEFF流思考🌊';
       active.call.add(const ModelText(body));
       active.call.add(const ModelReasoning(reasoning));
-      // The sync model has updated both buffers, but send and resumeTurn use
-      // separate async observers. Drain queued deltas before reading their list.
       await t24Pump();
       final live = await _live(h, h.chatId);
       _expectChannels(live, body, reasoning);
@@ -338,8 +327,6 @@ Map<String, Object?> _storedBytes(T24Harness h, String nodeId) {
   }
 }
 
-// Same real Timer.periodic interception as t23_stream_engine_test: fire the
-// engine's checkpoint callback, without sleeping or a public product hook.
 Future<void> _withTimers(Future<void> Function(List<_ManualTimer>) body) {
   final timers = <_ManualTimer>[];
   return runZoned(

@@ -1,6 +1,3 @@
-// Actual Cordis MCP plugin auto negotiation + actual router/facade/Control/adapter.
-// Guest/native boundary reuses 1204: real TCP and real Python child pipes,
-// no VM. A second real job owns the single Linux slot between probe and main.
 import assert from 'node:assert/strict';
 import { appendFileSync } from 'node:fs';
 import { mkdir, copyFile, writeFile, readdir, readFile } from 'node:fs/promises';
@@ -72,8 +69,6 @@ try {
   const spawn = (...args) => {
       const phase = args[2].stdio[2] === 'ignore' ? 'probe' : 'main';
       if (phase === 'main' && blocked) {
-        // A concurrent plugin can occupy the single real Control admission slot
-        // after auto-probe has been reaped. This driver fixes that ordering.
         blocker = router.spawnPlugin({ argv: command, cwd: work, env: {}, graceMs: 1000,
           stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' } });
         blocker.stdout.resume(); blocker.stderr.resume(); record('blocking-job-requested');
@@ -87,8 +82,6 @@ try {
       return child;
   };
   if (pluginCase) {
-  // This process-local platform label is the same explicit boundary as 1204.
-  // No Node built-in function, SDK method, or plugin method is replaced.
   Object.defineProperty(process, 'platform', { value: 'openharmony' });
   const vendor = name => import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai', name, 'lib/index.js')));
   const { Context } = await vendor('cordis');
@@ -171,9 +164,6 @@ try {
   blocker?.stdin.end();
   if (blocker) await blocker.done;
   await client?.close(); await router?.dispose(); await control.shutdown(); await guest.close();
-  // Test-only final cleanup: a failed product disposal must not strand the
-  // explicitly independent Python blocker or TCP fixture. Do not count this
-  // manual owner teardown as successful product plugin disposal.
   if (!caught) await ctx?.fiber.dispose();
   const requests = [];
   for (const name of (await readdir(receipts)).sort()) {

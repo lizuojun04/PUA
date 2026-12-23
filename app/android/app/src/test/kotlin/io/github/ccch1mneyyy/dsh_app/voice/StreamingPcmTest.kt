@@ -39,7 +39,7 @@ class StreamingPcmTest {
         val tap = StreamingPcm.current("call")!!
         val beforeMute = captureEpoch
         StreamingPcm.offer(tap, ShortArray(320)) { captureEpoch == beforeMute }
-        captureEpoch += 2 // mute and unmute before the main thread drains its queue
+        captureEpoch += 2
         queued.removeAt(0)()
         assertEquals(0, delivered)
         val newCapture = captureEpoch

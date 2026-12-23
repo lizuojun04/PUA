@@ -1,12 +1,3 @@
-// The back bridge (assets/web/dsh_web_back.js): what one press of back does
-// inside DSH Web, run against a page model under node
-// (test/web/support/back_bridge_harness.mjs). Topmost first — a dialog or
-// menu, a popover, the sidebar as a drawer (the app's, or DSH Web's own in the
-// official layout), the right panel, a level up inside the main area, a full
-// page back to its conversation — one step per press, and
-// nothing that stays open can hold back forever. Needs `node` on PATH;
-// skipped without it.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -33,7 +24,6 @@ void main() {
     return jsonDecode(result.stdout as String) as Map<String, Object?>;
   }
 
-  /// A press every 600 ms: each one a press of its own.
   List<int> presses(int n) => [for (var i = 0; i < n; i++) i * 600];
 
   test('settings over the drawer: Escape closes settings, the next press the drawer, then nothing is left', () async {
@@ -58,18 +48,13 @@ void main() {
       'rightFull': true,
       'presses': presses(3),
     });
-    // The drawer first, then the panel under it, then the page.
     expect(out['steps'], ['drawer', 'panel', 'none']);
     expect(out['officialDrawer'], false);
     expect(out['rightFull'], false);
-    // Folded through the toggle in the sidebar's logo row: what a person taps
-    // (the app's marker has stepped aside while the drawer is up).
     expect((out['log'] as List).cast<String>(), contains('click sidebarToggle'));
   }, skip: skip);
 
   test("with the app's phone layout the frame is a drawer too, but back leaves it to the app's drawer", () async {
-    // The official frame at phone widths, its sidebar expanded inside the
-    // app's drawer (dsh_web_phone.js): not the sidebar over the page.
     final out = await back({'officialDrawer': true, 'presses': presses(1)});
     expect(out['steps'], ['none']);
     expect((out['log'] as List).cast<String>(), isNot(contains('click sidebarToggle')));
@@ -98,7 +83,6 @@ void main() {
     expect(out['log'], [
       'press @0',
       'blur editor',
-      // A key up first clears what the composition left behind.
       'keyup Escape @body',
       'keydown Escape @body',
       'keyup Escape @body',
@@ -156,7 +140,6 @@ void main() {
       'presses': presses(3),
     });
     expect(out['steps'], ['layer', 'layer', 'none']);
-    // Nothing under the notice was touched.
     expect(out['drawer'], true);
     expect(out['main'], 'section');
   }, skip: skip);

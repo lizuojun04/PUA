@@ -9,8 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/session_sync_host.dart';
 
-// Only the recovery deadline is controlled; socket I/O and all other timers
-// remain real. Timer's factory supplies a callback bound to the creating Zone.
 class _RecoveryDeadline implements Timer {
   _RecoveryDeadline(this.callback);
   final void Function() callback;
@@ -176,7 +174,6 @@ void main() {
       expect(h.state.controlReady, isFalse);
       await h.chat.cancel();
       expect(h.methods, ['session/page']);
-      // A new explicit attempt supersedes the outstanding repaired snapshot.
       final recovery = h.chat.resync();
       await waitSync(() => h.follows.length == 3, 'replacement follow');
       h.follows.last.socket.item(h.follows.last.id, {
@@ -244,7 +241,6 @@ void main() {
           ),
         );
       } finally {
-        // Inherited async continuations must delegate every later timer.
         capturing = false;
       }
       expect(deadlines, hasLength(1), reason: 'only the synchronous recovery timeout');
@@ -315,8 +311,6 @@ void main() {
         observe: (event) {
           if (event is SessionSnapshotEvent && !disconnectedAtDelivery) {
             disconnectedAtDelivery = true;
-            // Deterministically lose the mux between watch emission and the
-            // controller's delivery, while the old token's event is queued.
             h.client.mux.reconnect();
           }
         },

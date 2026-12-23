@@ -1,4 +1,3 @@
-// One explicitly enabled 16 kHz PCM tap. Never owns or opens a microphone.
 export class VoicePcmTapToken {
   readonly source: string;
   readonly id: number;
@@ -27,15 +26,14 @@ export class VoicePcmTap {
   static offer(tap: VoicePcmTapToken, frame: Uint8Array, valid: () => boolean): void {
     if (VoicePcmTap.tap !== tap || !valid()) return;
     const bytes: Uint8Array = frame.slice();
-    // SDK readData reuses its buffer and forbids Flutter calls from inside it.
     Promise.resolve().then((): void => {
       if (VoicePcmTap.tap === tap && valid()) tap.send(tap, bytes);
-    }).catch((): void => { /* Flutter sink was detached. */ });
+    }).catch((): void => {  });
   }
   static reset(tap: VoicePcmTapToken, reason: string): void {
     Promise.resolve().then((): void => {
       if (VoicePcmTap.tap === tap) tap.reset?.(tap, reason);
-    }).catch((): void => { /* Flutter sink was detached. */ });
+    }).catch((): void => {  });
   }
 }
 
@@ -72,7 +70,6 @@ export class VoicePcmFrames {
       }
     }
   }
-  // Only the recorder may flush, after confirmed start and its overflow check.
   flush(): void {
     const pending: VoicePendingFrame[] = this.pending; this.pending = [];
     for (const frame of pending) {

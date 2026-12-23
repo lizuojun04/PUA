@@ -15,7 +15,6 @@ import unicodedata
 from collections import Counter, defaultdict
 
 FEATURES = [("turns", "对话轮次"), ("voice", "语音输入"), ("phone", "手机操控"), ("share", "分享"), ("gen", "生成"), ("plugins", "插件")]
-# v3 (1.0.17 on); 0 in older reports. stats.sh names the call count "calls".
 FEATURES_V3 = [("tavern", "酒馆"), ("room", "伙伴小屋"), ("calls", "通话")]
 TOKENS = [("tok_in", "输入"), ("tok_out", "输出")]
 MERGED = [f for f, _ in FEATURES + FEATURES_V3 + TOKENS] + ["v"]
@@ -59,7 +58,6 @@ def table(headers, rows):
     return "\n".join(out)
 
 
-# Fewest installs a model or system must share to be named in the report.
 MIN_GROUP = 20
 
 
@@ -88,7 +86,6 @@ def main():
     inside = set(window)
     print(f"PUA 统计 · {window[0]} – {window[-1]}（UTC+8）")
 
-    # ── Downloads ──
     clicks = defaultdict(float)
     by_route = defaultdict(float)
     by_version = defaultdict(Counter)
@@ -119,7 +116,6 @@ def main():
     else:
         print("（没有数据）")
 
-    # ── Update checks: near-daily-active ──
     devices = defaultdict(set)
     checks = defaultdict(float)
     app_of = defaultdict(dict)
@@ -139,7 +135,6 @@ def main():
         rows.append([day, fmt(len(devices[day])), fmt(checks[day]), spread(Counter(app_of[day].values()), top=3)])
     print(table(["日期", "设备", "检查次数", "版本（按设备）"], rows) if rows else "（没有数据）")
 
-    # ── The app's own reports ──
     reports = {}
     for r in load(folder, "usage"):
         day, device = r.get("day"), r.get("device")
@@ -168,8 +163,6 @@ def main():
         rows.append([day, fmt(len(today_reports)), *[fmt(sum(num(v.get(f)) for v in today_reports)) for f, _ in FEATURES]])
     print(table(["日期", "日活", *[label for _, label in FEATURES]], rows) if rows else "（没有数据）")
 
-    # v3: who used the tavern, the room and calls, and the tokens model
-    # replies reported. Only v3 reports say; older ones are left out.
     v3_days = []
     for day in window:
         v3 = [v for (d, _), v in reports.items() if d == day and num(v.get("v")) >= 3]
@@ -216,8 +209,6 @@ def main():
         for field, label in [("app", "版本"), ("abi", "ABI"), ("maker", "厂商"), ("engine", "运行方式"), ("lang", "语言"), ("sdk", "系统 API")]:
             values = Counter(str(int(num(v.get(field)))) if field == "sdk" else (v.get(field) or "") for _, v in latest.values())
             print(f"{label}：{spread(values)}")
-        # Model and system come from 1.0.15 on. A value fewer than MIN_GROUP
-        # installs share would point at too few people: it goes under 其他.
         for field, label in [("model", "机型"), ("rom", "系统版本")]:
             values = Counter(v.get(field) for _, v in latest.values() if v.get(field))
             if not values:

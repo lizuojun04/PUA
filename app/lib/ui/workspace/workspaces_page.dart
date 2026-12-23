@@ -1,8 +1,3 @@
-// 「工作区」 (a list page): the host's workspaces as the official sidebar
-// keeps them — pinned first, then groups, then the rest — each with its
-// folder and how many conversations it holds. A row opens the workspace's
-// sheet (rename, pin, group, new conversation there, remove); 「＋」 adds one.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -93,7 +88,6 @@ class WorkspacesPage extends ConsumerWidget {
           ? Text(l10n.remoteWorkspaceCount(state.workspaces.length))
           : null,
       actions: [
-        // The empty state carries its own 「添加工作区」.
         if (state.ready && state.workspaces.isNotEmpty)
           GlassIconButton(icon: AppIcons.add, tooltip: l10n.remoteWorkspaceAdd, onPressed: add),
       ],

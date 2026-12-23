@@ -32,7 +32,6 @@ test('文件补全仅在当前页仍有机会时检查路径子序列', {
   assert.deepEqual(page, [all[0]]);
   assert.equal(page[0], all[0]);
 
-  // Directories get +25: r--t-a and r--t-b leave a cutoff of 423, and r-t (424) must still win.
   const dirs = await mkdtemp(join(tmpdir(), 'file-reference-score-dirs-'));
   t.after(() => rm(dirs, { recursive: true, force: true }));
   await Promise.all(['r--t-a', 'r--t-b', 'r-t'].map(name => mkdir(join(dirs, name))));

@@ -7,8 +7,6 @@ import 'dart:typed_data';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// Real facade, SQLite, prompt assembly, macros and regex execution. Only the
-// model deltas, time and generation entropy are synthetic.
 void main() {
   for (final mode in ['modern', 'legacy']) {
     test('$mode shared turn context sees the user appended after its first expansion', () async {
@@ -32,8 +30,6 @@ void main() {
         },
       );
       h.model.reply(['OK']);
-      // lastCharMessage reads the original first node before history[0] is
-      // replaced. Both dialects retain its inserted macro text in this call.
       _done(await h.engine.send(chat, '{{lastCharMessage}}{{setvar::stage::new}}').toList());
       expect((await h.engine.path(chat)).first.text, 'GREET=new');
       final body = _bodyText(h.model.bodies.single);
@@ -95,8 +91,6 @@ void main() {
       });
       await h.engine.bindLorebooks(['late-outlet'], source: WorldInfoSource.global);
       h.model.reply(['OK']);
-      // The context already exists while this outlet is empty. WI fills the
-      // same map before the two independently expanded preset documents.
       _done(await h.engine.send(chat, '{{outlet::slot}}Q').toList());
       expect((await h.engine.path(chat))[1].text, 'Q');
       final body = _bodyText(h.model.bodies.single);

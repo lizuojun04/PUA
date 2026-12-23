@@ -1,8 +1,3 @@
-// The ways in from the rest of the phone, end to end through the real chat
-// screen: the share sheet, launcher shortcuts, the tile and opened files.
-// The native sides are faked the way SharePlugin.kt / ShortcutsPlugin.kt
-// behave: arrivals held until Dart says `ready`, then pushed as calls.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -33,7 +28,6 @@ import '../chat/support/composer_fakes.dart';
 import '../chat/support/harness.dart';
 import '../phone/support.dart' show FakePhoneNative;
 
-/// A native plugin: holds pushes until `ready`, answers `setRecent`.
 class _Native {
   _Native(this.tester, String channel, this.method) : channel = MethodChannel(channel) {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(this.channel, (call) async {
@@ -79,7 +73,6 @@ class _Native {
   );
 }
 
-/// The home shell's stack, without the rest of the shell.
 class _Shell extends StatelessWidget {
   const _Shell();
 
@@ -109,7 +102,6 @@ Future<ProviderContainer> _pump(WidgetTester tester, ChatHarness harness, {Strin
   return ProviderScope.containerOf(tester.element(find.byType(ChatScreen)));
 }
 
-/// Real file reads finish only outside the fake clock: alternate both.
 Future<void> _settle(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 100 && !done(); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
@@ -179,7 +171,7 @@ void main() {
     natives(tester);
     Future<void> open([String? id]) =>
         _entries.push({'kind': 'chat', 'sessionId': session, 'draftId': ?id});
-    await open(older); // Held by the native entry until the chat is ready.
+    await open(older);
     final scope = await _pump(tester, ChatHarness(states: {session: const ChatState(loading: false)}));
     final card = find.byType(PhoneSkillDraftCard);
     await _settle(tester, () => card.evaluate().length == 1);
@@ -296,13 +288,11 @@ void main() {
     expect(_tray(tester), ['IMG_1.png', '报价单.pdf']);
     expect(_composerFocused(tester), isTrue);
     expect(harness.controllers['s1']!.sent, isEmpty);
-    // The cached copies are gone; the bytes live in the draft.
     expect(image.existsSync(), isFalse);
     expect(pdf.existsSync(), isFalse);
     await _unmount(tester);
   });
 
-  // A page with unsaved edits above [anchor], which asks before anyone leaves.
   Future<void> openDirtyPage(WidgetTester tester, Finder anchor) async {
     unawaited(
       Navigator.of(tester.element(anchor)).push(
@@ -314,8 +304,6 @@ void main() {
     await pumpFrames(tester);
   }
 
-  // The share has reached the dialog, and any read it started has had real
-  // time to finish.
   Future<void> untilAsked(WidgetTester tester) async {
     await _settle(tester, () => find.byType(AlertDialog).evaluate().isNotEmpty);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -376,7 +364,6 @@ void main() {
       await tester.tap(dialogButton<TextButton>());
       await _settle(tester, () => !file.existsSync());
       expect(find.byType(DiscardGuard), findsOneWidget);
-      // The composer under the page has taken it, ready for when they're back.
       final tray = tester.widget<ComposerTray>(find.byType(ComposerTray, skipOffstage: false));
       expect([for (final a in tray.items) a.name], ['a.pdf']);
       await _unmount(tester);
@@ -432,14 +419,12 @@ void main() {
       await _pump(tester, ChatHarness());
       await openDirtyPage(tester, find.byType(ChatScreen));
 
-      // SharePlugin.kt keeps three old slots: the fifth unread one would lose a file.
       final files = [for (var i = 0; i < 5; i++) cached('$i.pdf', utf8.encode('%PDF-1.7'))];
       for (final file in files) {
         await _shares.push(sharing(file));
         await _settle(tester, () => !file.existsSync());
       }
       expect(files.where((f) => f.existsSync()), isEmpty);
-      // One dialog answers for them all, and they land together.
       await tester.tap(dialogButton<TextButton>());
       await pumpFrames(tester);
       await _unmount(tester);
@@ -515,7 +500,6 @@ void main() {
     await _settle(tester, () => _composerText(tester) == 'first');
     expect(find.text('「first.bin」太大，未添加'), findsOneWidget);
 
-    // Native arrivals can finish while the first warning is still exiting.
     await share('middle');
     await share('latest');
     await tester.idle();

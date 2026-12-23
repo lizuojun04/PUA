@@ -1,5 +1,3 @@
-// Actual 0.3 Agent factory, SessionData, SessionStore, Loop and optional JSONL.
-// Only the remote model response is deterministic; recovery and ownership run unchanged.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

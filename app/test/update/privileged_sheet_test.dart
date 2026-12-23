@@ -105,7 +105,7 @@ void main() {
       final field = find.byKey(const ValueKey('update-adb-port'));
       for (final invalid in ['0', '65536', '9' * 48]) {
         await tester.enterText(field, invalid);
-        submit(); // Invoke the queued callback before a rebuilt button can disable it.
+        submit();
         await tester.pump();
         expect(update.calls, isEmpty, reason: 'nonempty invalid ports must not become mDNS discovery');
       }

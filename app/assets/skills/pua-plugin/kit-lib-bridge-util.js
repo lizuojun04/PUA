@@ -1,11 +1,9 @@
-// Small pure helpers shared by the native-plugin modules. Node built-ins only.
 import { createHash } from "node:crypto";
 import { LIMITS, SCOPE_KEYS, SEMVER, TONES } from "./limits.js";
 
 export const isPlainObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v)
   && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
 
-/** JSON round trip: a plain JSON copy plus its UTF-8 size, or undefined when not serializable. */
 export function toJson(value) {
   try {
     const text = JSON.stringify(value);
@@ -20,12 +18,10 @@ export const utf8Bytes = (s) => Buffer.byteLength(s, "utf8");
 export const chars = (s) => [...s].length;
 export const truncateChars = (s, n) => [...s].slice(0, n).join("");
 
-/** Single-line display text: control characters and line breaks become spaces, runs collapse. */
 export function cleanLine(s) {
   return s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** A turn note push `{ turnId: { text, tone? } }` cleaned and cut to size, the newest turns kept. Undefined when malformed. */
 export function sanitizeNotes(d) {
   if (d === null || d === undefined) return null;
   if (!isPlainObject(d)) return undefined;
@@ -40,14 +36,12 @@ export function sanitizeNotes(d) {
   return out;
 }
 
-/** Multi-line payload text (insert / copy): keeps \n and \t, drops other control characters. */
 export function cleanBlock(s) {
   return s.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
 }
 
 export const LOCALE = /^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})*$/;
 
-/** Validates a Text value (string or locale map); returns the cleaned value or undefined. */
 export function parseText(v) {
   if (typeof v === "string") {
     const s = cleanLine(v);
@@ -63,7 +57,6 @@ export function parseText(v) {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** Text -> string for a locale: exact, language part, en, zh, first value. */
 export function resolveText(text, locale) {
   if (text === undefined || text === null) return undefined;
   if (typeof text === "string") return text;
@@ -103,15 +96,10 @@ export function deepEqual(a, b) {
   return true;
 }
 
-// JSON member names are data, including "__proto__"; never invoke inherited setters.
 function setJsonMember(object, key, value) {
   Object.defineProperty(object, key, { value, enumerable: true, configurable: true, writable: true });
 }
 
-/**
- * RFC 7386 JSON Merge Patch turning `from` into `to` (both JSON values). Objects recurse, keys
- * missing from `to` become null, everything else is replaced whole. Returns undefined when equal.
- */
 export function mergeDiff(from, to) {
   if (!isPlainObject(from) || !isPlainObject(to)) return deepEqual(from, to) ? undefined : to;
   const patch = {};
@@ -135,7 +123,6 @@ export function mergeDiff(from, to) {
   return changed ? patch : undefined;
 }
 
-/** RFC 7386 apply; returns a new value. */
 export function mergeApply(target, patch) {
   if (!isPlainObject(patch)) return patch;
   const out = isPlainObject(target) ? { ...target } : {};
@@ -146,7 +133,6 @@ export function mergeApply(target, patch) {
   return out;
 }
 
-/** Drops null members recursively (what an app holding merged patches sees). */
 export function withoutNulls(v) {
   if (Array.isArray(v)) return v.map(withoutNulls);
   if (!isPlainObject(v)) return v;
@@ -157,7 +143,6 @@ export function withoutNulls(v) {
 
 const SCOPE_VALUE = /^[^\u0000-\u001f\u007f]{1,256}$/;
 
-/** Canonical scope: known keys with valid string values, sorted. Invalid values -> undefined. */
 export function normalizeScope(raw) {
   const scope = {};
   if (raw === undefined || raw === null) return { scope, key: "{}" };
@@ -173,7 +158,6 @@ export function normalizeScope(raw) {
 
 export const scopeMatches = (scope, partial) => Object.entries(partial).every(([k, v]) => scope[k] === v);
 
-/** Typed nodes (objects with a string `type`) and their nesting depth in a view tree. */
 export function viewStats(view) {
   let nodes = 0;
   let depth = 0;
@@ -194,7 +178,6 @@ export function viewStats(view) {
 
 export const shortHash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 
-/** Resolves with the callback's value, or rejects with `{ timeout: true }` after `ms`. */
 export function withTimeout(promise, ms) {
   let timer;
   return Promise.race([
@@ -203,7 +186,6 @@ export function withTimeout(promise, ms) {
   ]);
 }
 
-/** Calls a plugin callback; synchronous throws become rejections. */
 export function call(fn, ...args) {
   try {
     return Promise.resolve(fn(...args));

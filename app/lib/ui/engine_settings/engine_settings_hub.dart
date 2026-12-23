@@ -1,10 +1,3 @@
-// 「引擎参数」: the current host's engine parameters — subagents, the agent
-// loop, command execution — the plugin inventory, and the settings of every
-// plugin that brings a form of its own (named and marked read-only as in
-// plugin_config_entries.dart). Each row shows the value that matters most.
-// (联网搜索 has its own row in 设置 › 能力; the web app's preferences moved to
-// 设置 › 界面 and the log upload to 隐私与分享.)
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,7 +41,6 @@ class EngineSettingsHubPage extends ConsumerWidget {
         ? 'pwsh-sandbox'
         : 'bash-sandbox';
     final depth = settings?.valueOf(const FieldRef('subagent', ['maxDepth']));
-    // Every plugin with something to set, live fields or not.
     final config = settings == null ? null : ref.watch(pluginConfigProvider).value;
     final plugins = pluginConfigEntries(config);
     final bundles = ref.watch(installedPluginsProvider.select((s) => s.value));
@@ -105,7 +97,6 @@ class EngineSettingsHubPage extends ConsumerWidget {
                 spot: SettingsIndex.entry(SettingsPageId.pluginInventory),
                 onTap: () => _open(context, const PluginInventoryPage()),
               ),
-              // No confirmed plugin list: no plugin's settings, and a way to ask again.
               if (config?.scope.status == PluginScopeStatus.failed)
                 sw.SettingsTile(
                   icon: AppIcons.error,
@@ -119,7 +110,6 @@ class EngineSettingsHubPage extends ConsumerWidget {
                   icon: AppIcons.plugin,
                   tinted: false,
                   spot: pluginFormSpot(ns, (l) => pluginConfigTitle(ns, bundles, state: config, l10n: l)),
-                  // Fixed by an overlay: said here, not only once opened.
                   subtitle: pluginConfigReadOnlyNote(config, ns, l10n: l10n),
                   onTap: () => _open(
                     context,

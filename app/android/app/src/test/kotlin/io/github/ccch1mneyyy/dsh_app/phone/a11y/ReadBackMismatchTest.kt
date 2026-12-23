@@ -4,13 +4,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.TargetInfo
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * A `type` whose read-back differs (the field cut or filtered what was typed): the result goes to
- * the model, so a password or code field never says what it holds, while an ordinary one keeps
- * its diagnostic.
- */
 class ReadBackMismatchTest {
-    /** The single input of a screen, as the driver hands it to the core and the gate. */
     private fun field(hint: String? = null, viewId: String? = null, password: Boolean = false): TargetInfo {
         val bounds = Box(0, 0, 400, 800)
         val node = UiNode(className = "android.widget.EditText", hint = hint, viewId = viewId,
@@ -57,7 +51,6 @@ class ReadBackMismatchTest {
         assertTrue(message, message.contains("没有重试，也没有提交"))
     }
 
-    /** vivo's calculator display reads "" while it shows what was typed: empty is "cannot see". */
     @Test fun anEmptyReadBackIsUnconfirmedNotAMismatch() {
         val note = typedNote("formula", ReadBackMatch.EMPTY)
         assertTrue(note, note.contains("已在「formula」输入"))
@@ -65,7 +58,6 @@ class ReadBackMismatchTest {
         assertTrue(note, note.contains("不要重复输入"))
         assertFalse(note, note.contains("回读一致"))
         assertFalse(note, note.contains("不一致"))
-        // The note comes before any submit, so it never claims one either way.
         assertFalse(note, note.contains("提交"))
         assertEquals("已在「formula」输入，回读一致。", typedNote("formula", ReadBackMatch.SAME))
     }
@@ -73,12 +65,10 @@ class ReadBackMismatchTest {
     @Test fun textThatWillBeSubmittedKeepsWordAndLineBoundaries() {
         assertEquals(ReadBackMatch.DIFFERENT, readBackMatch("newyork", "new york", ignoreSpaces = false))
         assertEquals(ReadBackMatch.FORMATTED, readBackMatch("newyork", "new york", ignoreSpaces = true))
-        // Display formatting and invisible marks still match when submitting.
         assertEquals(ReadBackMatch.FORMATTED, readBackMatch("１２×３", "12*3", ignoreSpaces = false))
         assertEquals(ReadBackMatch.FORMATTED, readBackMatch("\u200Enew york", "new york", ignoreSpaces = false))
         assertEquals(ReadBackMatch.FORMATTED, readBackMatch("new\u00A0york", "new york", ignoreSpaces = false))
         assertEquals(ReadBackMatch.EMPTY, readBackMatch("", "new york", ignoreSpaces = false))
-        // A line break flattened into a space, or a dropped emoji joiner, is a different message.
         assertEquals(ReadBackMatch.DIFFERENT, readBackMatch("new york", "new\nyork", ignoreSpaces = false))
         assertEquals(ReadBackMatch.FORMATTED, readBackMatch("new\r\nyork", "new\nyork", ignoreSpaces = false))
         assertEquals(ReadBackMatch.DIFFERENT, readBackMatch("👩💻", "👩‍💻", ignoreSpaces = false))

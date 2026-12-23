@@ -1,8 +1,3 @@
-// The ＋ panel (settings-ia §4.4, media-generation §4.2): tiles equal and 8
-// apart, 16 from the sides, the 本对话 card lined up with them; 权限 goes
-// through `/permission`, 计划模式 through `/plan` and `/plan off`, 确认方式
-// through `setPolicies`; and the permission pill on the composer's edge.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/chat_state.dart';
@@ -60,7 +55,6 @@ List<Override> _extra({SessionModes modes = const SessionModes(preset: 'workspac
   sessionModesProvider.overrideWith((ref, id) => modes),
 ];
 
-/// A page with one key that opens the panel.
 Future<ChatHarness> _openPanel(
   WidgetTester tester, {
   double width = 390,
@@ -136,7 +130,6 @@ void main() {
               expect(tiles[i].top, tiles.first.top);
             }
             if (width == 320 && generate) expect(tiles.first.width, moreOrLessEquals(66, epsilon: 0.01));
-            // The coloured squares sit centred in their tiles: mirrored.
             final squares = [
               for (final e in find.byType(PlusTile).evaluate())
                 tester.getRect(find.descendant(of: find.byWidget(e.widget), matching: find.byType(Container)).first),
@@ -197,7 +190,6 @@ void main() {
       await tester.tap(find.text('仅可查看'));
       await pumpFrames(tester);
       expect(harness.controllers['s1']!.commandLines, ['/permission read-only']);
-      // Now looser than the default would not be; 只读 is offered as default.
       expect(find.text('设为新对话默认'), findsOneWidget);
     });
 
@@ -277,7 +269,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('确认方式'), findsOneWidget);
       expect(find.text('每次都询问'), findsOneWidget);
-      // The two cards line up with each other.
       expect(_card(tester, index: 1).left, _card(tester).left);
       expect(_card(tester, index: 1).right, _card(tester).right);
       await tester.tap(find.text('确认方式'));
@@ -344,7 +335,6 @@ void main() {
   goldens();
 }
 
-/// Goldens, run last in [main].
 void goldens() {
   group('goldens', () {
     for (final brightness in Brightness.values) {

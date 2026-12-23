@@ -1,7 +1,5 @@
 import { mobileAgents } from '../agents/pua-home.js';
 import { mountMobileChild } from '../mobile/child.js';
-// Formal Typert endpoints, registered independently of webServer. One plugin
-// lifetime owns the lazy hub shared by Remote, HTTP and WebSocket observers.
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { AgentError, AgentHub } from './hub.js';
@@ -9,9 +7,9 @@ import { agentFailure, agentString, createAgentCommands, runAgentCommand } from 
 import { takeFrames, watchFrames } from './link.js';
 import { remoteAgentError, watchAgent } from './watch.js';
 import { McpAccess, mcpEntries, connectMcp } from './mcp-access.js';
-import { mountDshPeer } from './dsh-peer.js';
+
 import { readAgentImage } from './image-bytes.js';
-import { anyAgentInstalled } from './login.js';
+
 
 const SERVICE = 'dshGoAgents';
 export const AGENT_REMOTE_METADATA = {
@@ -41,7 +39,6 @@ export function createAgentRemote(ctx, { getHub }) {
       try {
         owner(this.ctx);
         if (signal?.aborted) throw new AgentError('cancelled', 'agent command was cancelled before dispatch');
-        // Frames from a linked node (hive/node.js); the other direction is its watch.
         if (request?.op === 'frames') return { ok: true, result: takeFrames(getHub(), request) };
         return await runAgentCommand(createAgentCommands(getHub()), request);
       } catch (error) { return { ok: false, error: agentFailure(error) }; }
@@ -66,8 +63,6 @@ export function createAgentRemote(ctx, { getHub }) {
       } catch (error) { throw remoteAgentError(error); }
     },
   };
-  // Public Service.tracker symbol: Cordis binds ctx to each Gateway invocation
-  // without importing another copy of the Host's Service class into the bridge.
   Object.defineProperty(service, Symbol.for('cordis.tracker'), { value: { property: 'ctx', associate: SERVICE } });
   service.typertRemote = { service, serviceKey: SERVICE, namespace: 'agentBackends' };
   return service;
@@ -84,14 +79,21 @@ export function mountAgentHost(ctx, { hub: injected, skips } = {}) {
     if (disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (hub) return hub;
     hub = new AgentHub({
-      dataRoot, logger: ctx.logger, peers: [dsh.driver],
+      dataRoot, logger: ctx.logger, peers: [dsh],
       mcpAccess: new McpAccess(dataRoot, () => mcpEntries(ctx),
         settings => connectMcp(ctx.get('profileContext')?.installAnchor, settings)),
     });
-    dsh.use(hub.peers);
+
     return hub;
   };
-  const dsh = mountDshPeer(ctx, { getPeers: () => getHub().peers, peerDefaults: () => getHub().peerDefaults, wanted: () => anyAgentInstalled(dataRoot), skips });
+  const dsh = {
+    owns: key => key.startsWith('dsh/'),
+    agents: async () => ctx.get('sessionController') ? [{ id: 'dsh', label: 'DSH' }] : [],
+    sessions: () => (ctx.get('agents')?.list() ?? [])
+      .filter(agent => agent.session.header.origin !== 'subagent' && !skips?.(agent))
+      .map(({ status }) => ({ agent: 'dsh', busy: status !== 'idle', waiting: status === 'requires-action' })),
+  };
+  ctx.on('agent/status', () => hub?.hive?.look());
   ctx.provide(SERVICE, createAgentRemote(ctx, { getHub }));
   ctx.inject(['typert'], registryCtx => { registryCtx.get('typert').register(AGENT_REMOTE_METADATA); });
   ctx.effect(() => async () => {

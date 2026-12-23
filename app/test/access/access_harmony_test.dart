@@ -1,7 +1,3 @@
-// The system-permission pages on HarmonyOS: notifications are asked for with
-// the system's dialog, and only what works there is read or offered. Android
-// beside it wherever the OS is a parameter.
-
 import 'package:dsh_app/notify/notify_channel.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -37,7 +33,6 @@ Future<void> _frames(WidgetTester tester, [int n = 8]) async {
 
 String _primaryLabel(WidgetTester tester) => (tester.widget<FilledButton>(find.byKey(_primary)).child! as Text).data!;
 
-/// The runtime's answers on HarmonyOS: no storage, and no battery exemption to ask about.
 class _HarmonyBridge extends RuntimeBridge {
   @override
   Future<StorageAccess> storageStatus() async => const StorageAccess(granted: false, permission: false, legacy: false);
@@ -204,7 +199,6 @@ void main() {
       expect(accessFeaturesFor('ios'), [AccessFeature.alerts, AccessFeature.voice]);
       expect(accessItemsFor(AccessFeature.alerts, null), [AccessItem.notifications]);
       expect(accessItemsFor(AccessFeature.systemActions, null), isEmpty, reason: 'no permission of its own');
-      // A maker's name changes nothing: none of its switches belong to these.
       expect(accessWalk(accessFeaturesFor('ohos'), 'huawei'), [AccessItem.mic, AccessItem.notifications]);
     });
 
@@ -354,7 +348,6 @@ void main() {
       await tester.tap(find.byKey(_primary));
       await _frames(tester);
 
-      // Microphone, then notifications, each answered by its dialog.
       expect(find.text(_zh.accessMicTitle), findsOneWidget);
       await tester.tap(find.byKey(_primary));
       await _frames(tester, 12);
@@ -404,7 +397,6 @@ void main() {
       await page(tester, 'ohos');
       expect(find.byKey(const ValueKey('access-section-alerts')), findsOneWidget);
       expect(find.byKey(const ValueKey('access-section-voice')), findsOneWidget);
-      // 系统操作 included: it has no permission to list here.
       for (final other in ['files', 'pet', 'phone', 'background', 'systemActions']) {
         expect(find.byKey(ValueKey('access-section-$other')), findsNothing, reason: other);
       }

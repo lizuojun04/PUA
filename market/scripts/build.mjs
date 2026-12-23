@@ -41,7 +41,6 @@ export function build(rows, policy, now = new Date().toISOString()) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    // Always re-download and re-check. Never consume author-supplied audit reports.
     const rows = await checkDirectory(process.argv[2] ?? 'plugins');
     await mkdir('reports', { recursive: true });
     await writeFile(

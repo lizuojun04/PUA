@@ -31,8 +31,6 @@ void main() {
         diagnose: evaluator.diagnose,
       );
       expect(result, hasLength(1));
-      // The fixed source evidence ends at the conditional/squash boundary.
-      // r2's separate owner-authorized tool-ID preservation still applies.
       expect(result.single.message, (row['afterConditional']! as List<Object?>).single);
       expect(result.single.message['tool_call_id'], 'call<yes>');
       expect(result.single.message['signature'], '<yes>signature');

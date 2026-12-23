@@ -70,7 +70,6 @@ void main() {
     }
     expect(counts, [0, 0], reason: 'closed palette builds for 20 keystrokes and 20 caret moves');
 
-    // A slash draft still reaches the palette.
     builds = 0;
     await enter(tester, '/');
     expect(builds, greaterThan(0));
@@ -169,8 +168,6 @@ void main() {
     final covered = navigator.push<void>(
       MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('Covered route'))),
     );
-    // The route changes synchronously; ChatScreen has not rebuilt its cached
-    // route state before the covering page's keyboard notification arrives.
     tester.view.viewInsets = const FakeViewPadding();
     await pumpFrames(tester, 6);
     navigator.pop();
@@ -243,7 +240,6 @@ void main() {
     expect(controller.text, '/');
     expect(find.byType(SlashPalette), findsOneWidget);
 
-    // Dismissing this new slash still survives caret and whitespace edits.
     await tester.tapAt(const Offset(195, 350));
     await pumpFrames(tester, 3);
     expect(find.byType(SlashPalette), findsNothing);

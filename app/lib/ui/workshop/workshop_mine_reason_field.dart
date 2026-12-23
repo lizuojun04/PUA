@@ -1,15 +1,9 @@
-// The reason field of 撤回 and 举报: a few wrapping lines, a counter in the
-// unit the workshop counts in, and the problem in words under it.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/theme.dart';
 import 'workshop_mine_text.dart';
 
-/// A reason is one paragraph: the workshop refuses line breaks and other
-/// control characters, so Enter finishes the field and a pasted break turns
-/// into a space. The counter counts code points, like the limit does.
 class WorkshopReasonField extends StatelessWidget {
   const WorkshopReasonField({
     super.key,
@@ -26,7 +20,6 @@ class WorkshopReasonField extends StatelessWidget {
   final String label;
   final String? hint;
 
-  /// The problem with what is typed, in words.
   final String? error;
   final bool enabled;
   final bool autofocus;

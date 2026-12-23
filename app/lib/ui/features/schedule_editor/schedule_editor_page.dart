@@ -1,14 +1,3 @@
-// 新建 / 编辑自动化任务 (a form page): name, instruction,
-// the run time (repeat choice, clock, days, interval, date, 高级 cron, time
-// zone) with a live description and the next runs, and — for a new task —
-// where it runs (conversation, workspace, model). One pinned primary button.
-//
-// Edits go through `schedule/update` (the stored record as `expected`, a
-// `change` only when the run time changed). The Host has no create Remote:
-// like the official 「新建」, a new task is created by the conversation's
-// model with `schedule_create`, from an exact request this page writes; the
-// page waits for the task to appear in the catalog.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -40,17 +29,13 @@ import 'schedule_draft.dart';
 import 'schedule_pickers.dart';
 import 'time_zones.dart';
 
-/// The Host's limit on a task name.
 const maxScheduleTitle = 120;
 
-/// Pops with the created or saved task.
 class ScheduleEditorPage extends ConsumerStatefulWidget {
   const ScheduleEditorPage({super.key, this.task, this.now});
 
-  /// Null for a new task.
   final ScheduleTask? task;
 
-  /// Clock override (tests).
   final DateTime? now;
 
   @override
@@ -69,7 +54,6 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
   ScheduleDraft? _draft;
   ScheduleDraft? _initial;
 
-  /// Create only: null = a new conversation.
   String? _sessionId;
   String? _workspaceId;
   ModelSelection? _model;
@@ -80,17 +64,13 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
   Map<_F, String> _errors = const {};
   String? _formError;
 
-  /// The conversation a failed creation request went to.
   String? _failedSession;
 
   bool get _isEdit => widget.task != null;
 
-  /// A rule the builder can't state: shown, not edited, so saving a new name or
-  /// instruction can't turn it into what the builder would read it as.
   bool get _customRule => _isEdit && isCustomRule(widget.task!);
   DateTime get _now => widget.now ?? DateTime.now();
 
-  /// The fields as opened (timing compares [_draft] with [_initial]).
   late String _clean;
   late final Listenable _edits = Listenable.merge([_title, _prompt, _interval, _cron]);
 
@@ -387,7 +367,6 @@ class _ScheduleEditorPageState extends ConsumerState<ScheduleEditorPage> {
         setState(() {
           _formError = context.l10n.featuresScheduleCreateError(f.message);
           _failedSession = sessionId;
-          // A retry goes to the same conversation, not another new one.
           _sessionId = sessionId;
         });
       }
@@ -741,7 +720,6 @@ String _short(Object error) => switch (error) {
   _ => appL10n.commonEngineUnreachable,
 };
 
-/// Short Chinese reason for a refused `schedule/update`.
 String scheduleUpdateError(String? code) => switch (code) {
   'schedule_not_found' => appL10n.featuresScheduleNotFound,
   'schedule_ended' => appL10n.featuresScheduleEndedError,
@@ -756,9 +734,7 @@ String scheduleUpdateError(String? code) => switch (code) {
   _ => appL10n.commonSaveFailed,
 };
 
-// ── Rows ─────────────────────────────────────────────────────────────────────
 
-/// Seven round keys, 一 … 日, spread edge to edge with equal gaps.
 class WeekdayPicker extends StatelessWidget {
   const WeekdayPicker({super.key, required this.selected, required this.onChanged});
 
@@ -791,7 +767,6 @@ class WeekdayPicker extends StatelessWidget {
   }
 }
 
-/// 「间隔」: a number and its unit.
 class IntervalRow extends StatelessWidget {
   const IntervalRow({
     super.key,
@@ -853,7 +828,6 @@ class IntervalRow extends StatelessWidget {
   }
 }
 
-/// 「高级」: the raw five-field expression, checked as it is typed.
 class CronField extends StatelessWidget {
   const CronField({super.key, required this.controller, required this.enabled, required this.onChanged});
 
@@ -898,8 +872,6 @@ class CronField extends StatelessWidget {
   }
 }
 
-/// The rule in words and its next three runs in this phone's time, or why it
-/// can't be saved.
 class SchedulePreview extends StatelessWidget {
   const SchedulePreview({super.key, required this.draft, required this.deviceZone, required this.now, this.anchor});
 
@@ -907,7 +879,6 @@ class SchedulePreview extends StatelessWidget {
   final String deviceZone;
   final DateTime now;
 
-  /// Committed target of an unchanged one-shot or fixed-rate rule.
   final DateTime? anchor;
 
   @override

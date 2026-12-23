@@ -10,7 +10,6 @@ void main() {
       expect(formatFileMention('lib/main.dart'), '@lib/main.dart');
       expect(formatFileMention('lib/ui', directory: true), '@lib/ui/');
       expect(formatFileMention('lib/my file.dart'), '@"lib/my file.dart"');
-      // A quoted folder keeps its quote open, as the official completion writes it.
       expect(formatFileMention('my dir', directory: true), '@"my dir/');
       expect(formatFileMention('lib', directory: true, preserveQuote: true), '@"lib/');
       expect(formatFileMention('a"b'), isNull);
@@ -20,7 +19,6 @@ void main() {
 
   group('session mentions (dsh-session-reference URI)', () {
     test('matches what a 0.2.1-rc.2 Host returned', () {
-      // `sessionReferenceResolver/candidates` on a throwaway `dsh web`.
       const id = 'session-82738f84-e2e3-4f58-aa10-83114d56ab4a';
       expect(
         formatSessionMention(id, '修复 登录] 问题'),
@@ -163,8 +161,6 @@ void main() {
       expect(carrier.calls, isEmpty);
     });
 
-    // Service and caller lifecycle failures do not establish endpoint absence.
-    // Keep their identity for the caller's policy.
     for (final error in [
       for (final code in ['gateway/service-unavailable', 'gateway/definition-unavailable', 'gateway/peer-disposed'])
         DshRemoteException(code, 'catalog failed', const {'endpoint': 'speech/catalog'}),
@@ -213,7 +209,6 @@ void main() {
     });
 
     test('speech preparation: download progress, failure details, prepare / cancel / configure args', () async {
-      // Shapes as answered by DSH 0.2.1-rc.2 (`dsh web`, voice-input bundle on).
       final downloading = SpeechCatalog.fromJson({
         'providers': [
           {
@@ -300,7 +295,6 @@ void main() {
         'maxDurationSeconds': 120,
       })!;
       expect(catalog.selected?.usable, isFalse);
-      // The byte limit is the tighter one here.
       expect(catalog.maxSeconds, (1000000 - 44) ~/ 32000);
     });
   });

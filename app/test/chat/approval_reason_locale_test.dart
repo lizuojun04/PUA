@@ -1,6 +1,3 @@
-// The approval card and its notification show the same reason for one request,
-// in the interface language.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/notify/chat_alerts.dart';
 import 'package:dsh_app/ui/chat/widgets/approval_card.dart';

@@ -1,5 +1,3 @@
-// Refs #687: real AgentLoop teardown, approval notification and JSONL deletion fence.
-// DSH_PREFIX=<patched isolated prefix> node --test runtime/tests/session-deletion-inbox.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -73,8 +71,6 @@ test('permanent deletion cascades to the chat subagent sessions', async t => {
     meta: { origin: 'subagent', parentSession: parent, delegationDepth: 1 },
   });
   assert.equal(childAgent.session.header.origin, 'subagent');
-  // A freshly created session materialises on its first append or flush; deletion only
-  // finds physical artifacts, so make the whole tree durable before deleting the chat.
   await f.ctx.sessionPersistence.flush();
   await remove(f, parent);
   assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(parent), true);
@@ -107,7 +103,6 @@ test('maintenance in an earlier sibling refuses the whole tree before any agent 
       assert.notEqual(f.ctx.agents.get(id), undefined, 'no agent in the tree is torn down by a refused cascade');
     }
   } finally { release.resolve(); await work; }
-  // The whole tree stayed usable: an idle retry cascades as usual.
   await remove(f, parent);
   for (const id of [parent, child, sibling]) assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(id), true);
 });
@@ -124,7 +119,6 @@ test('pending fence rejects input before disposal and late microtasks cannot res
     assert.throws(() => agent.inject(message()), { name: 'SessionPersistenceNotFoundError' });
     assert.throws(() => agent.wakeDriver(), { name: 'SessionPersistenceNotFoundError' });
   });
-  // Own a rejection immediately even when baseline rejects before reaching the gate.
   const settled = deletion.then(() => 'deleted', error => { throw error; });
   await Promise.race([entered.promise, settled]);
   try {

@@ -77,7 +77,6 @@ void main() {
       failure = error;
     }
 
-    // An independent client observes the same actual route and body acceptance.
     final fresh = await connect();
     final control = await fresh.uploadFile('s1', bytes, name: 'control.bin');
     expect(control.receiptId, 'streamed');

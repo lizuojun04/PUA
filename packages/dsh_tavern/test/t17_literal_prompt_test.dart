@@ -17,7 +17,6 @@ void main() {
       test('generated state stays literal through $placement and deepseek=$deepseek', () {
         var ordinaryExpansions = 0;
         String expand(String text, Map<String, String> overrides) {
-          // Both preparation and the later history pass use this callback.
           if (text.contains('must_not_run')) {
             throw StateError('State text reached the macro engine.');
           }

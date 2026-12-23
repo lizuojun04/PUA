@@ -1,5 +1,3 @@
-// Actual frozen 1216 SpeechPlugin + OhosPcmStream/queue. Only Flutter transport
-// and AudioRenderer OS calls are fixture boundaries; no real device or codec.
 import fs from 'node:fs';
 import readline from 'node:readline';
 import { resolve } from 'node:path';

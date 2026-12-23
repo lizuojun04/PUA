@@ -20,7 +20,7 @@ class SafWritePermissionsTest {
     @get:Rule val temp = TemporaryFolder()
     private val posix = NioSafPosix()
     private val original = "ordinary fixture data\n".toByteArray()
-    private val originalMode = 0x9ed // 04755
+    private val originalMode = 0x9ed
 
     @Test fun writingAnExistingFilePreservesItsOriginalModeAndInode() {
         val expected = original.copyOf().apply { this[0] = 'Z'.code.toByte() }
@@ -38,11 +38,11 @@ class SafWritePermissionsTest {
         verify(SafOpenMode.READ_WRITE, expected, expectedMode = 0x180) { stream ->
             val file = File(temp.root, "runtime/rootfs/root/workspace/ordinary-data.txt")
             assertEquals(1, stream.write(0, 1, byteArrayOf('Z'.code.toByte())))
-            posix.chmod(file, 0x1a0) // The owner selects 0640 before another write.
+            posix.chmod(file, 0x1a0)
             assertEquals(0x1a0, requireNotNull(posix.lstat(file)).permissionBits)
             assertEquals(1, stream.write(1, 1, byteArrayOf('Y'.code.toByte())))
             assertEquals(0x1a0, requireNotNull(posix.lstat(file)).permissionBits)
-            posix.chmod(file, 0x180) // The owner selects 0600 before close.
+            posix.chmod(file, 0x180)
             assertEquals(0x180, requireNotNull(posix.lstat(file)).permissionBits)
         }
     }
@@ -89,7 +89,6 @@ class SafWritePermissionsTest {
         assertEquals("Writing and closing must retain the owner's permission bits", expectedMode, after.permissionBits)
     }
 
-    /** Fixed, owned paths only: real NIO I/O and Unix attributes, without concurrent name changes. */
     private class NioHandle(
         private val file: File,
         private val posix: NioSafPosix,

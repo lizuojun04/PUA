@@ -1,8 +1,3 @@
-// A panel's v1.2 micro caption — one line under the view, fed by its own small
-// channel (up to 10 updates a second) and never by the panel's data. Subscribed
-// only while it can be seen: the app in the foreground, its route on top,
-// tickers on.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

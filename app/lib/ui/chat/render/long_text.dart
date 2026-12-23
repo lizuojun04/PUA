@@ -1,7 +1,3 @@
-// Long tool output in the chat row: only its head and tail are laid out, the
-// rest is one tap away on the full page (output_page.dart). Laying out a
-// megabyte of text as one paragraph is what froze the list.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -11,14 +7,11 @@ import '../../theme/theme.dart';
 import '../output_page.dart';
 import 'ansi_text.dart';
 
-/// 行内最多排版这么多字;超过(或行数超过头尾之和)就只留头尾。
 const kClipMaxChars = 16000;
 
-/// 行内保留的头、尾行数。结尾留得多:命令的报错和结论通常在最后。
 const kClipHeadLines = 60;
 const kClipTailLines = 140;
 
-/// [text] 在行内显示的部分。没截断时 [tail] 为 null,[head] 就是全文。
 class ClippedText {
   const ClippedText({
     required this.head,
@@ -33,12 +26,9 @@ class ClippedText {
   final String? tail;
   final int totalLines;
 
-  /// 中间没显示的整行数;长行被拦腰截断时可能是 0,这时看 [hiddenChars]。
   final int hiddenLines;
   final int hiddenChars;
 
-  /// 尾部开头处还生效的着色序列(开头或中间起的一段红字延续到了尾部):
-  /// 渲染尾部时补在前面,颜色才不会丢。不按 ANSI 解析时是空串。
   final String tailSgr;
 
   bool get clipped => tail != null;
@@ -55,19 +45,16 @@ int _newlines(String text, int start, int end) {
 bool _splitsSurrogate(String text, int index) =>
     index > 0 && index < text.length && (text.codeUnitAt(index - 1) & 0xFC00) == 0xD800;
 
-/// 头部的结束位置往前收:不拆代理对,不拆转义序列。
 int _cutBefore(String text, int index) {
   if (ansiEscapeAround(text, index) case (final start, _)) index = start;
   return _splitsSurrogate(text, index) ? index - 1 : index;
 }
 
-/// 尾部的起始位置往后放:同上。
 int _cutAfter(String text, int index) {
   if (ansiEscapeAround(text, index) case (_, final end)) index = end;
   return _splitsSurrogate(text, index) ? index + 1 : index;
 }
 
-/// 只留 [text] 的头尾。按行取整;单行就超出预算的(压成一行的 JSON)按字截。
 ClippedText clipLongText(
   String text, {
   int maxChars = kClipMaxChars,
@@ -110,10 +97,6 @@ ClippedText clipLongText(
   );
 }
 
-/// 代码井里一段可能很长的等宽文本:限高滚动;太长时只排头尾,中间一行
-/// 「省略 N 行」,井底一条「查看全部」进全文页。不长的文本和原来一模一样。
-///
-/// 只能铺在代码井([DshColors.codeWellBg])上。
 class LongTextWell extends StatefulWidget {
   const LongTextWell({
     super.key,
@@ -128,14 +111,11 @@ class LongTextWell extends StatefulWidget {
   final String text;
   final TextStyle style;
 
-  /// 全文页的标题(这一段叫什么:输出、命令、参数…)。
   final String title;
   final double maxHeight;
 
-  /// 按 ANSI 着色解析。
   final bool ansi;
 
-  /// 排在最前面的提示符(命令的 `$ `),只是装饰,不进全文页。
   final InlineSpan? prompt;
 
   @override
@@ -146,7 +126,6 @@ class _LongTextWellState extends State<LongTextWell> {
   ClippedText? _clip;
   String? _clippedFrom;
 
-  /// 全文的字数(不算颜色控制符);只在截断时算。
   int _chars = 0;
 
   ClippedText get _clipped {
@@ -220,7 +199,6 @@ class _LongTextWellState extends State<LongTextWell> {
   }
 }
 
-/// 头尾之间的那一行:「⋯ 中间省略 1,234 行 ⋯」。点它也进全文页。
 class _Gap extends StatelessWidget {
   const _Gap({required this.clip, required this.onTap});
 
@@ -258,7 +236,6 @@ class _Gap extends StatelessWidget {
   }
 }
 
-/// 井底的一条:左边「共 N 行 · M 字」,右边「查看全部 ›」。整条可点。
 class _ViewAllBar extends StatelessWidget {
   const _ViewAllBar({required this.clip, required this.chars, required this.onTap});
 

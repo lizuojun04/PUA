@@ -1,8 +1,4 @@
-// iOS container relocation. Called once, under the main engine's ownership lock,
-// before Cordis or session storage reads any on-disk state. Never edit log bodies.
-// Path encodings and frame grammar follow @deepseek-ai/dsh-session-persistence-jsonl
 // 0.2.1-rc.4. Portions derived from DeepSeek Harness, Copyright (c) 2026 DeepSeek,
-// MIT; the existing THIRD_PARTY_NOTICES.md retains the full notice and terms.
 import * as fs from 'node:fs/promises';
 import { constants, createWriteStream } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -38,8 +34,6 @@ function roots(value) {
 function within(path, root) { return path === root || path.startsWith(root + '/'); }
 export function relocatePath(path, oldRoots, currentRoot) {
   if (typeof path !== 'string') return path;
-  // A previous container can be a lexical parent of a new one in a test/install.
-  // An already-current path always wins over a broader historical prefix.
   if (within(path, currentRoot)) return path;
   const old = [...oldRoots].sort((a, b) => b.length - a.length).find(root => within(path, root));
   return old === undefined ? path : currentRoot + path.slice(old.length);
@@ -63,8 +57,6 @@ export function rootFromProfile(profile) {
   if (!validRoot(root)) refuse('invalid legacy container root');
   return root;
 }
-// These two encodings are the pinned rc.4 JSONL layout contract. The project key
-// is lossy; derive it from a validated header, never decode a directory as a cwd.
 export function encodeSegment(raw) {
   if (typeof raw !== 'string' || !raw.length) throw new InvalidSession('invalid-session-id');
   if (raw === '.') return '~002E';
@@ -118,7 +110,6 @@ async function makeDirectory(path) {
   try { await fs.mkdir(path, { mode: 0o700 }); }
   catch (error) { if (error.code !== 'EEXIST') throw error; }
   await directory(path);
-  // A retry may observe mkdir from a previous attempt whose parent fsync failed.
   await syncDirectory(dirname(path));
 }
 async function readJson(path, limit = MAX_METADATA) {
@@ -157,9 +148,6 @@ async function digestFile(path) {
   } finally { await handle.close(); }
 }
 function identity(stat) { return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs ?? stat.mtimeMs}`; }
-// The pinned JSONL backend uses one independent Zstandard frame for the header,
-// followed by independent event-batch frames. Parse frame structure; a magic-byte
-// search is invalid because compressed/raw block payloads can contain that magic.
 export function firstZstdFrameEnd(bytes) {
   if (bytes.length < 4) return;
   if (bytes.readUInt32LE(0) !== 0xfd2fb528) throw new InvalidSession('invalid-zstd-header-frame');
@@ -246,8 +234,6 @@ async function rewriteGeneration(source, output, expected, oldRoots, currentRoot
     inputHash.update(first.encoded);
     async function* relocatedBytes() {
       yield encoded;
-      // Copy every compressed event frame and any recoverable torn tail exactly.
-      // The persistence backend retains sole ownership of event recovery rules.
       for await (const chunk of handle.createReadStream({ start: first.end, autoClose: false })) {
         inputHash.update(chunk); bodyHash.update(chunk); yield chunk;
       }
@@ -336,8 +322,6 @@ async function finishPending(context) {
     if (source.stat) {
       await fs.rename(source.path, target.path);
     }
-    // Also sync an already-renamed directory on recovery: the previous attempt
-    // may have failed after rename but before either parent fsync completed.
     await syncDirectory(dirname(source.path)); await syncDirectory(dirname(target.path));
     await checkpoint('session-directory-renamed', pending);
   } else if (!source.stat || `${source.stat.dev}:${source.stat.ino}` !== pending.directoryIdentity) refuse('transaction directory identity changed');
@@ -347,7 +331,6 @@ async function finishPending(context) {
       const path = join(target.path, file.name), staged = join(stage, file.name), backup = join(stage, file.name + '.original');
       const current = await digestFile(path);
       if (current === file.after) {
-        // Content equality does not prove the last namespace update was synced.
         await syncDirectory(target.path); await syncDirectory(stage); continue;
       }
       if (current !== file.before || await digestFile(staged) !== file.after) refuse('generation bytes changed during recovery');
@@ -380,8 +363,6 @@ async function deletionDirectories(sessions) {
     const marker = await readJson(join(folder, 'deleted.json'));
     if (marker === undefined) continue;
     if (marker.version !== 1 || !relativeSession(marker.directory)) refuse('invalid deletion marker');
-    // Keep the tombstone and its directory at the original relative path. Its
-    // permanent locks and retry target must never be recreated or reinterpreted.
     deleted.add(marker.directory);
   }
   return deleted;
@@ -395,8 +376,6 @@ async function migrateSessions(context, oldRoots, currentRoot, readHeader) {
   const idCounts = new Map();
   const quarantine = await readJson(join(work, 'quarantine', 'index.json'));
   if (quarantine !== undefined && (!object(quarantine) || quarantine.version !== 1 || !Array.isArray(quarantine.entries))) refuse('invalid quarantine index');
-  // If the process stopped after isolating the first conflicting copy, the next
-  // scan must not promote the remaining copy to an arbitrary authoritative one.
   const conflictingIds = new Set((quarantine?.entries ?? [])
     .filter(entry => entry.reason === 'duplicate-session-id').map(entry => entry.sessionId));
   for (const project of (await fs.readdir(sessions)).sort()) {
@@ -409,7 +388,7 @@ async function migrateSessions(context, oldRoots, currentRoot, readHeader) {
       const stat = await fs.lstat(join(sessions, relative));
       if (stat.isDirectory() && !stat.isSymbolicLink()) {
         const names = (await fs.readdir(join(sessions, relative))).filter(name => generationPattern.test(name)).sort();
-        if (!names.length) continue; // Empty deletion residue retains permanent locks.
+        if (!names.length) continue;
         const id = decodeSegment(segment);
         if (id !== undefined) idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
         candidates.push({ relative, project, segment, names, id });
@@ -419,7 +398,7 @@ async function migrateSessions(context, oldRoots, currentRoot, readHeader) {
   for (const item of candidates) {
     const original = join(sessions, item.relative);
     const originalStat = await maybeStat(original);
-    if (!originalStat) continue; // Earlier identical target is never overwritten.
+    if (!originalStat) continue;
     const directoryIdentity = `${originalStat.dev}:${originalStat.ino}`;
     const { names, id } = item;
     const transaction = randomUUID(), stage = join(work, `stage-${transaction}`);
@@ -449,8 +428,6 @@ async function migrateSessions(context, oldRoots, currentRoot, readHeader) {
       await finishPending(context);
       validIds.add(id); migrated++;
     } catch (error) {
-      // Only intrinsic session-data failures are isolated. Permission, ENOSPC,
-      // fsync, EIO and interruptions stop startup with the pending journal intact.
       if (!(error instanceof InvalidSession)) throw error;
       if (await readJson(join(work, 'pending.json'))) throw error;
       const record = { transaction, source: item.relative, ...(id === undefined ? {} : { sessionId: id }), reason: error.reason };
@@ -476,8 +453,6 @@ async function migrateRegistry(home, work, oldRoots, currentRoot, validIds, prio
   const pending = registry.global.pendingMutation;
   if (pending !== undefined && (!object(pending) || !['create', 'delete'].includes(pending.operation) ||
       typeof pending.workspaceId !== 'string' || order.includes(pending.workspaceId))) refuse('invalid pending workspace mutation');
-  // The original registry will discard this explicitly pending, unordered row.
-  // Leave that transaction and row intact; never choose it as a merge winner.
   const pendingId = pending?.workspaceId;
   if (Object.keys(table).some(id => !order.includes(id) && id !== pendingId)) refuse('unexplained workspace order divergence');
   const quarantine = await readJson(join(work, 'quarantine', 'index.json'));
@@ -490,8 +465,6 @@ async function migrateRegistry(home, work, oldRoots, currentRoot, validIds, prio
     row.path = relocatePath(row.path, oldRoots, currentRoot);
     row.sessionIds = row.sessionIds.filter(id => !removed.has(id));
   }
-  // Prefer the original historical workspace id if a failed previous update
-  // already registered the new path. Preserve every surviving session id.
   const winnerByPath = new Map();
   const allIds = [...order];
   const prioritized = [...allIds].sort((a, b) => Number(originals.get(b) !== table[b].path) - Number(originals.get(a) !== table[a].path));
@@ -519,12 +492,8 @@ async function migrateRegistry(home, work, oldRoots, currentRoot, validIds, prio
       registry.global[field] = registry.global[field].filter(id => !removed.has(id));
     }
   }
-  // A durable original copy makes registry edits inspectable; never overwrite
-  // it on recovery. It is private app state, not a diagnostic console dump.
   const backup = join(work, 'workspace-before.json');
   if (!(await maybeStat(backup))) { await fs.link(path, backup); await syncDirectory(work); }
-  // Persist id aliases before deleting duplicate registry rows. A restart after
-  // registry commit but before the final marker must still restore preferences.
   await atomicJson(aliasPath, aliases, MAX_MARKER);
   await atomicJson(path, registry, 32 * MAX_METADATA);
   return aliases;
@@ -548,8 +517,6 @@ export async function migrateContainerPaths({ home = process.env.DSH_HOME, userH
   let origin;
   if (!marker) {
     origin = await readJson(originPath, MAX_MARKER);
-    // The native host preserves this before overwriting its generated profile.
-    // No path is inferred from a lossy project key or an arbitrary UUID.
     if (origin !== undefined) prior.push(rootFromProfile(origin));
   }
   if (previousPlan) prior.push(...roots(previousPlan.roots), previousPlan.targetRoot);
@@ -560,10 +527,6 @@ export async function migrateContainerPaths({ home = process.env.DSH_HOME, userH
     if (existingSessions) await directory(sessionRoot);
     if (await maybeStat(join(home, 'storages', 'workspace.json')) ||
         (existingSessions && (await fs.readdir(sessionRoot)).length > 0)) {
-      // Also covers a prior unpatched restart that has already overwritten the
-      // legacy profile with the current root. That profile cannot establish the
-      // historical origin of existing logs. Keep their state and marker absent;
-      // never infer a container identity from a lossy project key or a UUID.
       return { status: 'unanchored', migrated: 0, isolated: 0, quarantineCounts: await quarantineCounts(work) };
     }
   }
@@ -579,11 +542,7 @@ export async function migrateContainerPaths({ home = process.env.DSH_HOME, userH
   await makeDirectory(work); await makeDirectory(join(work, 'quarantine'));
   const sessions = join(home, 'sessions'); await makeDirectory(sessions);
   const context = { home, work, sessions, checkpoint };
-  // Recover the last transaction before interpreting any session header. The
-  // old plan also remembers an intermediate target if the app moved twice.
   await finishPending(context);
-  // A crash before publishing pending.json leaves only disposable staged copies;
-  // a crash after removing it leaves already-committed original backups here.
   for (const name of await fs.readdir(work)) {
     if (!name.startsWith('stage-') || !uuidPattern.test(name.slice(6))) continue;
     await directory(join(work, name));

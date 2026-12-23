@@ -1,7 +1,3 @@
-// DSHDLT01 patches: built against synthetic APKs bigger than the applier's
-// buffers, and refused for any patch that isn't exactly one from this base to
-// this target.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -20,7 +16,6 @@ void main() {
   final random = Random(7);
   List<int> noise(int length) => [for (var i = 0; i < length; i++) random.nextInt(256)];
 
-  // 300 KiB base; the target keeps most of it, moved around, plus new bytes.
   final base = noise(300 << 10);
   final fresh = noise(90 << 10);
   final target = [...base.sublist(0, 100 << 10), ...fresh, ...base.sublist(150 << 10), ...base.sublist(10, 20)];
@@ -60,7 +55,6 @@ void main() {
     final other = noise(1000);
     expect(() => apply(deltaPatch(other, target, ops)), throwsFormatException);
     expect(out().existsSync(), isFalse);
-    // The patch names this base, but the one installed is another.
     expect(
       () => apply(deltaPatch(base, target, ops), baseSha: sha256.convert(other).toString()),
       throwsFormatException,
@@ -79,11 +73,9 @@ void main() {
   });
 
   test('a target other than the manifest\'s is refused: named so, or built so', () {
-    // The header names another target.
     final wrong = [...target];
     wrong[5] ^= 1;
     expect(() => apply(deltaPatch(base, wrong, ops)), throwsFormatException);
-    // The header names this target, but the ops build something else.
     final off = [deltaCopy(0, 100 << 10), deltaData(noise(90 << 10)), ...ops.skip(2)];
     expect(() => apply(deltaPatch(base, target, off)), throwsFormatException);
     expect(out().existsSync(), isFalse);

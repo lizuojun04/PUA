@@ -78,7 +78,6 @@ class PhoneTasksIdleTest {
         assertTrue(f.tasks.snapshot().stopped)
         f.now += 29_999L
         assertTrue(f.tasks.begin() is PhoneTasks.Begin.Refused)
-        // A user retry extends the existing hold, as before.
         f.now += 30_000L
         assertTrue((f.tasks.begin() as PhoneTasks.Begin.Go).newTask)
     }

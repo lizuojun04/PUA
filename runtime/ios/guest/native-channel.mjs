@@ -1,10 +1,5 @@
 import { guestInstallRequiredMessage, guestSuspendedMessage } from './metadata.mjs';
-// root is the fakefs container (data + meta.db); the C backend appends /data.
-// Trusted owner injection only. This module neither probes nor boots a kernel.
 export function createNativeGuestChannel(native, { root, protectedPaths = [], readInstallation }) {
-  // Once this engine has observed a suspended task, an explicit settings resume
-  // only affects a fresh owner after engine restart. Queued calls check again at
-  // dispatch time so clearing the disk record cannot release old queued work.
   let suspended = false;
   return Object.freeze({
     get suspended() { return suspended; },
@@ -41,7 +36,6 @@ export function createNativeGuestChannel(native, { root, protectedPaths = [], re
           }
           native.stdinClose(id);
         } catch (error) {
-          // Darwin EAGAIN=35; Linux replay EAGAIN=11. No other errors retry.
           if ([11, 35].includes(error.errno)) retry = setTimeout(feed, 5);
           else fail(error);
         }
@@ -61,15 +55,11 @@ export function createNativeGuestChannel(native, { root, protectedPaths = [], re
         } else if (value.type === 'exit') {
           if (value.errorCode === 'ios_guest_suspended') suspended = true;
           clearTimeout(retry);
-          // Native confirms ACKs or explicit discard; still await every JS consumer.
-          // Cancellation cannot retire a live consumer merely because C has settled.
           ended = true;
           Promise.all(streams).then(() => {
             if ((value.abandoned && !signalled) || value.resourcesSettled !== true || native.status().state === 'quarantined') {
               completion.reject(Object.assign(new Error('Guest native exit was not cleanly settled'), { nativeError: value.error }));
             } else if (value.error) {
-              // Recheck after a settled native error: uninstall can win after preflight.
-              // ENOENT alone is insufficient; a missing guest executable must stay a task error.
               const missing = readInstallation?.() === 'absent';
               const diagnostic = value.errorCode === 'ios_guest_suspended' ? guestSuspendedMessage :
                 missing ? guestInstallRequiredMessage : `ERR_IOS_GUEST_TASK: Native task failed (errno ${value.error}).`;
@@ -88,8 +78,6 @@ export function createNativeGuestChannel(native, { root, protectedPaths = [], re
         if (name === 'SIGTERM') native.cancel(id);
         else if (name === 'SIGKILL') native.kill(id);
         else throw new TypeError('Unsupported guest signal');
-        // Record intent only after the native request succeeds. Discarded output
-        // is acceptable on this operation only after its consumers also settle.
         signalled = true;
         clearTimeout(retry);
       } });

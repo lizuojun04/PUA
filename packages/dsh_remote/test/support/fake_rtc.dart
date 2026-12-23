@@ -1,6 +1,3 @@
-// In-memory WebRTC for tests: the client's [RemotePeerConnection] (what the
-// app implements over flutter_webrtc) and the Host's answering side, joined
-// once the offer was answered and candidates crossed both ways.
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -8,17 +5,13 @@ import 'package:dsh_remote/dsh_remote.dart';
 import 'package:dsh_remote/src/util/bytes.dart';
 
 enum FakeRtcOutcome {
-  /// ICE succeeds and the DataChannel opens.
   open,
 
-  /// ICE fails after the answer.
   fail,
 
-  /// Nothing ever connects (the client's negotiation times out).
   silent,
 }
 
-/// Selected-pair stats as libwebrtc reports them.
 List<JsonMap> pairStats(String localType, String localAddress, String remoteType, String remoteAddress) => [
   {'type': 'local-candidate', 'id': 'L1', 'candidateType': localType, 'address': localAddress},
   {'type': 'remote-candidate', 'id': 'R1', 'candidateType': remoteType, 'address': remoteAddress},
@@ -32,23 +25,19 @@ class FakeRtcNetwork {
   final List<RemoteIceTransportPolicy> policies = [];
   final List<JsonMap> extraLocalCandidates = [];
 
-  /// Gates exercise native calls completing late or never completing.
   Future<void>? creationGate;
   Future<void>? offerGate;
   Future<void>? statsGate;
   Future<void>? closeGate;
 
-  /// What the client's peer reports from `getStats()` once open.
   List<JsonMap> stats = pairStats('host', '192.168.1.20', 'host', '192.168.1.30');
   List<JsonMap> turnStats = pairStats('relay', '198.51.100.9', 'host', '192.168.1.30');
 
-  /// ICE servers each client peer was created with.
   final List<List<RemoteIceServer>> iceServers = [];
   final List<FakeClientPeer> clients = [];
   final Map<String, FakeClientPeer> _byOffer = {};
   int _ids = 0;
 
-  /// The [RemotePeerConnector] the client uses.
   Future<RemotePeerConnection> connector(List<RemoteIceServer> servers, RemotePeerHandlers handlers) async {
     iceServers.add(servers);
     policies.add(handlers.iceTransportPolicy);
@@ -58,7 +47,6 @@ class FakeRtcNetwork {
     return peer;
   }
 
-  /// The Host answers [offer]; `null` for an offer no client made.
   FakeHostPeer? answer(String offer, {required void Function(Uint8List data) onMessage, void Function()? onOpen}) {
     final client = _byOffer[offer];
     if (client == null) return null;
@@ -79,7 +67,6 @@ class FakeClientPeer implements RemotePeerConnection {
   bool open = false;
   bool closed = false;
 
-  /// DataChannel messages this peer sent.
   int sent = 0;
 
   @override
@@ -88,7 +75,6 @@ class FakeClientPeer implements RemotePeerConnection {
     this.channelLabel = channelLabel;
     final offer = 'v=0 fake-offer-$id';
     network._byOffer[offer] = this;
-    // Real stacks may report candidates before the offer call returns.
     handlers.onIceCandidate({
       'candidate': 'candidate:1 1 udp 2122260223 192.168.1.20 5000$id typ host',
       'sdpMid': '0',
@@ -156,7 +142,6 @@ class FakeClientPeer implements RemotePeerConnection {
   }
 }
 
-/// The Host's end of one client's DataChannel.
 class FakeHostPeer {
   FakeHostPeer._(this._client, this.onMessage, this._onOpen);
 
@@ -165,7 +150,6 @@ class FakeHostPeer {
   final void Function()? _onOpen;
   bool closed = false;
 
-  /// DataChannel messages the Host sent.
   int sent = 0;
 
   void _opened() => _onOpen?.call();
@@ -181,7 +165,6 @@ class FakeHostPeer {
     });
   }
 
-  /// The Host side closes (the client sees the DataChannel close).
   void close() {
     if (closed) return;
     closed = true;

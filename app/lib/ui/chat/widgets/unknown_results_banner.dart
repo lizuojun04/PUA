@@ -1,6 +1,3 @@
-// Says that a session's tool calls never came back, and lets the user go on. Draws nothing
-// otherwise.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -23,10 +20,7 @@ class UnknownResultsBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A turn can end with a call unaccounted for, with no reconnection to prompt a read.
     ref.listen(chatProvider(sessionId).select((chat) => (running: chat.running, error: chat.error)), (was, now) {
-      // A lifecycle gate may reject a prompt before running ever becomes true.
-      // Refresh the recovery entry on that error as well as on turn completion.
       if ((was?.running == true && !now.running) || (now.error != null && was?.error != now.error)) {
         ref.invalidate(unknownResultsProvider(sessionId));
       }
@@ -36,7 +30,6 @@ class UnknownResultsBanner extends ConsumerWidget {
     final l10n = context.l10n;
     return Padding(
       padding: padding,
-      // The engine's own fault comes first: going on can't get past it.
       child: state.blocked
           ? ErrorBanner(message: l10n.harmonyCallsNotRecorded)
           : ErrorBanner(
@@ -53,8 +46,6 @@ class UnknownResultsBanner extends ConsumerWidget {
     final l10n = context.l10n;
     final connection = ref.read(activeConnectionProvider).value;
     var current = connection?.client == seen.client && connection?.isLocal == true;
-    // Keep an invalidation latched even if the user switches away and back while
-    // the sheet or the fresh lifecycle read is waiting.
     final owner = ref.listenManual(activeConnectionProvider, (_, next) {
       if (next.isLoading || next.hasError || !identical(next.value, connection)) current = false;
     });
@@ -82,7 +73,6 @@ class UnknownResultsBanner extends ConsumerWidget {
           notice = l10n.harmonyUnknownResultsChanged;
         }
       } on DshException {
-        // The answer may be what got lost, so what happened comes from the next read.
         notice = l10n.harmonyUnknownResultsFailed;
       }
       if (!context.mounted) return;

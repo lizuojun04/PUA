@@ -1,5 +1,3 @@
-// Real PRoot fake links created after a successful direct preload. No data
-// migration and no broad .l2s sandbox grant; only this unique fixture is removed.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import cp from 'node:child_process';

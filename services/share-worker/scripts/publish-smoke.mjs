@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-// Rehearses scripts/publish-release.sh with nothing real: a fake dist/ and
-// made-up keys. Nothing leaves this machine.
-//
-//  1. Dry runs (Aliyun OSS + GitHub, Tencent COS, China off, dl off, missing
-//     settings): every step printed, nothing run — curl, rclone, npx, gh,
-//     ossutil and coscli are all booby-trapped.
-//  2. Real runs against fakes: `wrangler dev` (local R2 and KV), a static
-//     server for the public download bucket, the Hong Kong bucket and GitHub's
-//     downloads, fake ossutil / coscli / gh (test/publish-fakes/). Public mode
-//     with OSS, key mode with COS: publish, publish again (skips what's there),
-//     a changed APK under the same version is refused, a corrupt copy on one
-//     route stops the release.
-//
-// The made-up dist has an APK and a delta patch from the version before.
-//
-//   npm run smoke:publish                 both
-//   npm run smoke:publish -- --dry-run-only
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
@@ -30,7 +13,6 @@ const script = join(worker, 'scripts/publish-release.sh');
 const state = mkdtempSync(join(process.env.SMOKE_TMP ?? tmpdir(), 'dshgo-publish-'));
 const dryOnly = process.argv.includes('--dry-run-only');
 
-// The two newest versions in the changelog: the script takes notes from there.
 const changelog = readFileSync(join(worker, '../../docs/changelog.md'), 'utf8');
 const [VERSION, OLDER] = [...changelog.matchAll(/^## (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/gm)].map((m) => m[1]);
 
@@ -80,7 +62,6 @@ function makeRunDist(version) {
   return dir;
 }
 
-// Made-up keys, in files as the script wants them.
 const keys = join(state, 'keys');
 mkdirSync(keys, { mode: 0o700 });
 const secret = (name, value) => (writeFileSync(join(keys, name), value + '\n', { mode: 0o600 }), join(keys, name));
@@ -106,7 +87,6 @@ const CN = {
 };
 
 function publish(dist, args, env) {
-  // Never anything of the caller's: no real tokens reach the script.
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CN_|DL_|GH_|BETA_|CF_|CLOUDFLARE|GITHUB_|R2_)/.test(k)));
   const r = spawnSync(script, [dist, ...args], {
     cwd: worker,
@@ -130,7 +110,6 @@ function check(ok, what, detail = '') {
 }
 const noSecrets = (text) => ![fake.secret, fake.id, fake.channel, readFileSync(fake.cf, 'utf8').trim()].some((s) => text.includes(s));
 
-// ── 1. Dry runs ──────────────────────────────────────────────────────────
 function dryRuns() {
   const trapped = join(state, 'trapped-bin');
   mkdirSync(trapped);
@@ -171,7 +150,6 @@ function dryRuns() {
   check(fromWrangler.out.includes('routes: global dl (dl: dshgo-dl, https://dl.chimneys.ai/)'), "dl is on by default, DL_BASE_URL from wrangler.jsonc's", fromWrangler.out);
   const otherDl = publish(dist, ['--dry-run'], { PATH, CN_BASE_URL: '', DL_BUCKET: 'my-dl', DL_BASE_URL: 'https://dl.example.com' });
   check(otherDl.out.includes(`r2:my-dl/download/${VERSION}/`) && otherDl.out.includes(`download dl ${patchName(VERSION)}`) && otherDl.out.includes(`"url": "https://dl.example.com/download/${VERSION}/`), 'DL_BUCKET and DL_BASE_URL (its trailing slash added)', otherDl.out);
-  // A prerelease: the beta channel gets it, dl's root update.json doesn't.
   const BETA = '9.9.9-beta.1';
   const changelogFile = join(state, 'changelog.md');
   writeFileSync(changelogFile, `## ${BETA} · 2026-11-01\n\n### 中文\n\n- 测试\n\n### English\n\n- Test\n`);
@@ -191,7 +169,6 @@ function dryRuns() {
   const skip = publish(dist, ['--dry-run', '--skip-verify'], { PATH, CN_BASE_URL: '' });
   check(skip.code === 1 && skip.out.includes('--skip-verify needs --no-latest'), 'nothing goes live unchecked', skip.out);
 
-  // Standalone DSH Run channel: isolated under dshgo-dl/run/, never touches beta/ or root update.json.
   const RUN_VER = '1.6.2-run.1';
   const runDist = makeRunDist(RUN_VER);
   const runDry = publish(runDist, ['--run', '--dry-run'], { PATH, BETA_TOKEN_FILE: join(keys, 'missing-unused') });
@@ -219,7 +196,6 @@ function dryRuns() {
   check(noSecrets(oss.out + cos.out), 'dry runs print no secret');
 }
 
-// ── 2. Real runs against fakes ───────────────────────────────────────────
 const workerEnv = { cwd: worker, env: { ...process.env, CLOUDFLARE_API_TOKEN: '', WRANGLER_SEND_METRICS: 'false' }, encoding: 'utf8' };
 const port = () => 8700 + Math.floor(Math.random() * 400);
 
@@ -267,8 +243,6 @@ async function realRun(mode, provider) {
     R2_LOCAL_PERSIST: persist, BETA_ORIGIN: origin, CN_BASE_URL: cnBase, GITHUB_DOWNLOAD_BASE: ghBase,
     DL_LOCAL_ROOT: join(served, 'dl'), DL_BASE_URL: dlBase,
   };
-  // spawnSync blocks the event loop, so a kept-alive socket can be closed under
-  // fetch's feet while a publish runs: one retry.
   const get = (url, init) => fetch(url, init).catch(() => fetch(url, init));
   const feed = async () => (await get(`${origin}/beta/update.json`, { headers: { Authorization: `Bearer ${fake.channel}` } })).json();
   try {
@@ -306,7 +280,6 @@ async function realRun(mode, provider) {
     const calls = readFileSync(log, 'utf8');
     check(calls.indexOf('--draft=false') > calls.lastIndexOf('release download'), `${mode}: GitHub went public after every file was downloaded back`);
 
-    // What a visitor gets from workerd itself.
     if (mode === 'public') {
       const old = await get(`${origin}/beta?lang=en`, { redirect: 'manual' });
       check(old.status === 302 && old.headers.get('location') === '/download?lang=en', 'public: the old /beta link redirects to /download');
@@ -327,12 +300,10 @@ async function realRun(mode, provider) {
       check(past.status === 416, 'public: a range past the end is 416');
     }
 
-    // A rerun refreshes the notes of the published release from the changelog.
     const releaseFile = join(served, 'gh', tag, '.release.json');
     writeFileSync(releaseFile, JSON.stringify({ ...JSON.parse(readFileSync(releaseFile, 'utf8')), notes: 'stale' }));
     const again = publish(dist, ['--github'], env);
     const skipped = (again.out.match(/already there/g) ?? []).length;
-    // R2, dl and China: the APK, the patch, SHA256SUMS; GitHub: those, while update.json is replaced on a published release.
     check(again.code === 0 && skipped === 12, `${mode}: publishing again skips what's there (${skipped} files)`, again.out);
     const reupload = readFileSync(log, 'utf8').split('\n').filter((l) => l.startsWith('gh release upload') && l.includes('--clobber') && l.includes('update.json'));
     check(reupload.length > 0, `${mode}: publishing again replaces update.json on GitHub`, again.out);
@@ -348,7 +319,6 @@ async function realRun(mode, provider) {
     const changed = publish(dist, ['--github'], env);
     check(changed.code === 1 && changed.out.includes('already up with another size'), `${mode}: a changed APK under the same version is refused`, changed.out);
 
-    // The Hong Kong bucket holds a broken copy of the older version: nothing goes live.
     const older = makeDist(OLDER);
     const name = `pua-${OLDER}-arm64.apk`;
     mkdirSync(join(served, 'cn', OLDER));

@@ -1,4 +1,3 @@
-/* Public author configuration is rendered as text, never HTML. */
 (() => {
   const config = window.DSH_GO_CONFIG || {};
   const author = config.author || {};
@@ -128,7 +127,6 @@
     const group = document.createElement('div');
     group.className = 'contributor-group';
     group.append(...chips);
-    // Blank slots preserve the three-row composition without inventing people.
     for (let slot = chips.length; slot < 5; slot++) {
       const blank = document.createElement('span');
       blank.className = 'identity-chip identity-empty';
@@ -139,12 +137,10 @@
     row.append(track);
     row.addEventListener('focusin', event => {
       if (event.target.matches('a:focus-visible')) {
-        // Wait for the moving strip to become a static keyboard-browsable row.
         requestAnimationFrame(() => event.target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }));
       }
     });
     root.append(row);
-    // Fill wide viewports with complete copies, without stretching card spacing.
     const fillTrack = () => {
       const width = group.getBoundingClientRect().width;
       if (!width) return;
@@ -166,9 +162,6 @@
     github: { label: 'ClayGao233', url: 'https://github.com/ClayGao233' },
     bilibili: { label: '采云师烧饼', url: 'https://space.bilibili.com/28879571' }
   }));
-  // The repository's star count comes from this site's own server
-  // (/api/github/stars, which asks GitHub): the browser never talks to
-  // GitHub. Without an answer the bubble just has no number.
   const starCount = document.querySelector('#star-count');
   const compact = n => n < 1000 ? String(n) : n < 10000 ? (Math.floor(n / 100) / 10).toFixed(1).replace(/\.0$/, '') + 'k' : Math.floor(n / 1000) + 'k';
   fetch('/api/github/stars', { headers: { Accept: 'application/json' } })

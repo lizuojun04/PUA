@@ -21,7 +21,6 @@ class SerialWorkerTimeoutOwnerTest {
         assertTrue("controlled worker transition did not arrive", latch.await(5, TimeUnit.SECONDS))
     }
 
-    /** Real single-thread execution; only the caller's first timed get is forced to time out. */
     private inner class ControlledExecutor(
         val clock: AtomicLong,
         val firstEntered: CountDownLatch,
@@ -45,7 +44,6 @@ class SerialWorkerTimeoutOwnerTest {
                         clock.set(2_000)
                         throw TimeoutException("controlled budget expiry")
                     }
-                    // These gets await a latch-controlled result, never a real-time timeout.
                     return super.get()
                 }
                 override fun cancel(mayInterruptIfRunning: Boolean): Boolean {
@@ -88,7 +86,7 @@ class SerialWorkerTimeoutOwnerTest {
             firstRelease.countDown()
             await(secondEntered)
             clock.set(4_000)
-            false // The timeout boundary raced a completed job; the final check must see completion.
+            false
         }
         val original = ControlledExecutor(clock, firstEntered, secondSubmitted) {
             if (!finishDuringGrace) await(secondEntered)
@@ -156,7 +154,7 @@ class SerialWorkerTimeoutOwnerTest {
                 firstResult.set(worker.run(10, 100_000) {
                     firstEntered.countDown()
                     while (release.count != 0L) {
-                        try { release.await() } catch (_: InterruptedException) { /* deliberately stuck */ }
+                        try { release.await() } catch (_: InterruptedException) {   }
                     }
                     "first"
                 })
@@ -215,9 +213,8 @@ class SerialWorkerTimeoutOwnerTest {
         val worker = SerialWorker("grace-interrupt", clock::get) {
             if (finishBeforeInterrupt) {
                 releaseFirst.countDown()
-                await(secondEntered) // A's finally is complete; B reuses the original worker.
+                await(secondEntered)
             }
-            // A real interruptible latch wait clears the flag and throws; no elapsed-time wait.
             Thread.currentThread().interrupt()
             CountDownLatch(1).await()
             false
@@ -233,7 +230,7 @@ class SerialWorkerTimeoutOwnerTest {
                 }) {
                     firstEntered.countDown()
                     while (releaseFirst.count != 0L) {
-                        try { releaseFirst.await() } catch (_: InterruptedException) { /* hold A */ }
+                        try { releaseFirst.await() } catch (_: InterruptedException) {   }
                     }
                     "first"
                 })
@@ -243,7 +240,6 @@ class SerialWorkerTimeoutOwnerTest {
         }) {
             override fun interrupt() {
                 super.interrupt()
-                // The first self-interrupt enters the real await; the second restores its flag.
                 if (Thread.currentThread() === this && selfInterrupts.incrementAndGet() == 2 && expireOnRestore) {
                     deadline.set(true)
                 }

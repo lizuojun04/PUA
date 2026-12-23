@@ -64,27 +64,11 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/**
- * The out-of-app pet (docs/design/pets.md): a window the size of the pack's wide hit
- * box (grown around the lifted pose while held, and around an animation that reaches past it while
- * that shows, [PetFrames]), a separate bubble window (with a
- * request's answers on it), a long-press menu, 问一句's input bar, and a 「×」 target while
- * dragging. Dart pushes the reduced state ([push]) and does what the bar and the bubble ask
- * ([Listener.call]); when it shows is [OverlayMachine]'s call, the permission branches
- * [OverlayAccess]'s, the dock [EdgeSnap]'s, what plays [PetPlayer]'s.
- *
- * Window type: TYPE_ACCESSIBILITY_OVERLAY through the phone-control accessibility service when it
- * is on (no other permission), else TYPE_APPLICATION_OVERLAY with 「显示在其他应用上层」. Whether
- * that works is decided by adding the window, not by `canDrawOverlays` (vendor switches).
- *
- * Process-wide, main thread only. [init] comes from [PetOverlayPlugin] with the engine.
- */
 internal object PetOverlay {
     interface Listener {
         fun onStatus(status: Map<String, Any?>)
         fun onOpenSettings()
 
-        /** Asks Dart [method] (问一句, an answer, 停止, …); [reply] gets null when Dart can't answer. */
         fun call(method: String, args: Any?, reply: (Any?) -> Unit)
     }
 
@@ -98,15 +82,10 @@ internal object PetOverlay {
     private const val K_SIDE = "dockSide"
     private const val K_Y = "dockY"
     private const val EDGE_DP = 8f
-    /** Her float leans on the side this close: its window is already just what she draws. */
     private const val HUG_DP = 2f
-    /** Nothing going on, no touch and no bubble this long: she tucks half past the edge and peeks round it. */
     private const val TUCK_AFTER_MS = 30_000L
-    /** How far the tucked pixel pet leans on the edge, degrees. */
     private const val LEAN_DEG = 8f
-    /** A conversation's result notification rang this recently: her bubble for it, a moment later, doesn't. */
     private const val NOTICE_RANG_MS = 5_000L
-    /** Her menu's 「隐藏一小时」. */
     private const val POLL_MS = 2_000L
     private const val OPEN_CHECK_MS = 1_500L
     private const val MENU_MS = 8_000L
@@ -115,14 +94,10 @@ internal object PetOverlay {
     private const val TARGET_GAP_DP = 28f
     private const val CHANNEL_OPEN = "dsh-pet-open"
     private const val NOTICE_ID = 3091
-    /** An answer key takes touches this long after its bubble shows (as phone control's prompt). */
     private const val ARM_MS = 600L
-    /** 问一句's bar: as wide as there is room beside the pet, within these. */
     private const val ASK_MIN_DP = 240f
     private const val ASK_MAX_DP = 360f
-    /** Less than this much recording is nothing heard (the composer's rule, 0.3 s at 16 kHz). */
     private const val MIN_WAV_BYTES = 44 + 9_600
-    /** A recording held this long without the system silencing it is a real one. */
     private const val SILENCE_CHECK_MS = 400L
 
     private lateinit var app: Context
@@ -145,7 +120,6 @@ internal object PetOverlay {
             }
             if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED)
             else app.registerReceiver(screen, filter)
-            // Always sync current interactive state immediately upon registering.
             machine.interactive = interactive()
         },
         unregister = {
@@ -157,27 +131,20 @@ internal object PetOverlay {
     private var listener: Listener? = null
     private val producer = OverlayProducerOwner()
 
-    /**
-     * The pet is on screen, lit, not hidden by the system, with bubbles on: 「做完了」「出错了」
-     * notifications go silent meanwhile (notify/ChatNotifier.kt), the bubble says it.
-     */
     @Volatile var speaksForResults = false
         private set
 
-    // ---- permission bookkeeping ----
     private var lastAdd: AddResult? = null
     private var failedAt = 0L
     private var lastCanDraw: Boolean? = null
     private val accessibilityRetry = AccessibilityOverlayRetry()
 
-    // ---- pack ----
     private var loaded: PetSprites.Loaded? = null
     private var loadedKey: String? = null
     private var loadingKey: String? = null
     private var loadRequest = 0L
     private val failedIds = HashSet<String>()
 
-    // ---- windows ----
     private val windows = OverlayWindowOwner()
     private val windowTickets = IdentityHashMap<View, OverlayWindowOwner.Ticket>()
     private var petTicket: OverlayWindowOwner.Ticket? = null
@@ -188,7 +155,6 @@ internal object PetOverlay {
     private var petView: PetView? = null
     private var petParams: WindowManager.LayoutParams? = null
     private var systemShown = true
-    /** Whether she is half past the side she docks on ([tuck]). */
     private val tucking = CompanionTuck(TUCK_AFTER_MS)
     private val peeking = EdgePeek(main, canPeek = ::canPeek, onLook = ::edgePose, onMove = ::peekMove)
     private var leanAnim: ValueAnimator? = null
@@ -203,26 +169,22 @@ internal object PetOverlay {
     private var dock = Dock.DEFAULT
     private var dimmed = false
     private var dragStart: WindowPos? = null
-    /** Where the finger puts the rest frame, kept on screen as before the window grew: release and 「×」 read it. */
     private var dropAt: WindowPos? = null
     private var dragging = false
     private var slideAnim: ValueAnimator? = null
     private var lastVisibility = Visibility.HIDDEN
     private var lastWhy = ""
 
-    // ---- animation ----
     private val player = PetPlayer()
     private var stateKey: String? = null
     private var looping = false
 
-    // ---- app state ----
     private var started = 0
     private var pendingSettings = false
     private var lastStatus: Map<String, Any?>? = null
     private var lastConfig: Configuration? = null
     private var openPendingIntent: PendingIntent? = null
 
-    /** Stores asset resolver without disk/receiver init so LiveActivity portraits stay available. */
     fun bindAssets(context: Context, assetPath: (String) -> String) {
         boundAssetContext = context.applicationContext
         boundAssetPath = assetPath
@@ -272,7 +234,6 @@ internal object PetOverlay {
         }
     }
 
-    // ---- from Dart ------------------------------------------------------------------------------
 
     fun attachProducer(nextListener: Listener): Long {
         val token = producer.attach()
@@ -305,7 +266,6 @@ internal object PetOverlay {
         evaluate()
     }
 
-    /** [PetSprites.portrait] of the pack [id]; null before assets are bound or when it has none. Any thread. */
     fun portrait(id: String, state: String, px: Int): Bitmap? {
         if (initialized) return sprites.portrait(id, state, px)
         val cached = portraitSprites
@@ -327,11 +287,6 @@ internal object PetOverlay {
         evaluate()
     }
 
-    /**
-     * A brought pet's files changed (imported again, removed): what was read of [id] is stale even
-     * though its id and size are not. Read it again if it is the one out. If it isn't (不显示,
-     * another pet), what is kept or still loading of it goes, so choosing it again reads it fresh.
-     */
     fun reloadPack(id: String) {
         if (!initialized) return
         failedIds -= id
@@ -377,7 +332,6 @@ internal object PetOverlay {
         return status()
     }
 
-    /** Status after a real check: adds (and removes) an invisible window unless the pet's own proves it. */
     fun permissionStatus(): Map<String, Any?> {
         refreshCanDraw()
         if (!a11yConnected() && !(host == OverlayHost.APPLICATION && petView?.isAttachedToWindow == true)) probe()
@@ -405,7 +359,6 @@ internal object PetOverlay {
         )
     }
 
-    /** 「今天不再显示」: hidden until local midnight. */
     fun snoozeToday() {
         val c = Calendar.getInstance().apply {
             add(Calendar.DAY_OF_YEAR, 1)
@@ -417,7 +370,6 @@ internal object PetOverlay {
         snoozeUntil(c.timeInMillis)
     }
 
-    /** Hidden until [at]; she comes back on her own then (the machine wakes for it). */
     private fun snoozeUntil(at: Long) {
         capture.invalidate()
         machine.snoozedUntil = at
@@ -425,7 +377,6 @@ internal object PetOverlay {
         evaluate()
     }
 
-    // ---- the rules, applied ---------------------------------------------------------------------
 
     private fun now() = System.currentTimeMillis()
 
@@ -435,8 +386,6 @@ internal object PetOverlay {
         if (!initialized) return
         main.removeCallbacks(evaluateRunnable)
         if (capture.inFlight) {
-            // Keep the invisible PET ticket for openIntent's authenticated generation, but never
-            // let polling, an incoming Dart push or window-cleanup callbacks re-show captured UI.
             stopLoop()
             petView?.visibility = View.INVISIBLE
             speaksForResults = false
@@ -452,7 +401,6 @@ internal object PetOverlay {
         machine.holding = askView != null || menuView != null || answerState.bubbleId != null || returnAsk
         val t = now()
         val d = machine.decide(t)
-        // Taken whatever shows: a result that came while she was away is the notification's to ring.
         val ring = machine.takeAlert(t)
         if (d.visibility != lastVisibility || d.why != lastWhy) {
             Log.i(TAG, "overlay ${d.visibility.name.lowercase()}: ${d.why}")
@@ -468,7 +416,6 @@ internal object PetOverlay {
                 alert.cancel()
                 petView?.cancelInteraction()
                 stopLoop()
-                // What held her out is gone with the screen: decide again, so the service can go.
                 val held = menuView != null || askView != null
                 dismissMenu()
                 removeAsk()
@@ -477,20 +424,16 @@ internal object PetOverlay {
             Visibility.SHOWN -> {
                 val before = lastAdd
                 if (!attachPet()) {
-                    // With the permission now known not to work, decide again; else retry at the next poll.
                     if (lastAdd != before) main.post(evaluateRunnable)
                 } else {
                     petView?.visibility = View.VISIBLE
                     alert.prepare()
                     if (!dragging) setDimmed(d.dimmed)
                     retarget()
-                    // Dimmed she still moves now and then: calm states wake the loop only for that.
                     if (!systemShown) stopLoop() else startLoop()
                     val bubble = d.bubble
                     tuck(bubble, t)
                     showBubble(bubble, pop = ring != null)
-                    // Her bubble stands in for the quieted notification: it rings as that would have. Hidden by
-                    // the system (another app's setHideOverlayWindows), the notification is not quiet and rings itself.
                     val push = machine.last
                     val rungByNotice = ResultSilence.rangFor(d.bubble?.sessionId, SystemClock.uptimeMillis(), NOTICE_RANG_MS)
                     if (ring != null && push != null && systemShown && petView?.isAttachedToWindow == true && !rungByNotice) {
@@ -505,8 +448,6 @@ internal object PetOverlay {
         }
         speaksForResults = ResultSilence.petSpeaks(d.visibility, petView?.isAttachedToWindow == true, systemShown, machine.last?.quiet == true)
         PetOverlayService.ensure(app, d.ownService)
-        // Polled only while out (or held back by a phone task): the accessibility service, a phone
-        // task and DshService change without telling us.
         val poll = d.visibility == Visibility.SHOWN || (machine.phoneTask && machine.enabled && !machine.appForeground)
         val wake = listOfNotNull(
             d.wakeAt?.let { it - t }, if (poll) POLL_MS else null,
@@ -529,7 +470,6 @@ internal object PetOverlay {
         else -> EdgeSnap.position(dock, v.reach, area, edge(v.context))
     }
 
-    /** [dockedRest], leaned out as far as a peek has her now. */
     private fun edgeRest(v: PetView, area: SafeArea = safeArea()): WindowPos {
         val home = dockedRest(v, area)
         val out = peeking.out
@@ -538,7 +478,6 @@ internal object PetOverlay {
         return WindowPos(home.x + ((far.x - home.x) * out).roundToInt(), home.y)
     }
 
-    /** Slides her in or out of the edge as [CompanionTuck] says. */
     private fun tuck(bubble: PetBubble?, t: Long) {
         val v = petView ?: return
         val p = petParams ?: return
@@ -547,22 +486,17 @@ internal object PetOverlay {
             blocked = dragging || askView != null || menuView != null,
             calm = machine.last?.active != true, lastCallAt = machine.lastCallAt, now = t,
         )
-        // A bubble while she is tucked or still sliding (out after a tap, in on her own): at rest at
-        // once, so it is placed against her and shows in this same turn, not after the slide's poll.
         if (bubble != null && !dragging && (tucking.tucked || slideAnim != null)) return untuckNow(v, p)
         if (want == tucking.tucked) {
-            // The slide in can be cut short (her crop changed under it) before it asked for a peek.
             if (want && slideAnim == null) peeking.keepUp()
             return
         }
         tucking.tucked = want
         peeking.stop()
         edgePose()
-        // Called from evaluate: no evaluate after it (nothing waits on this slide; the poll follows).
         slide(v, p, dockedRest(v), if (want) peeking::schedule else null)
     }
 
-    /** At rest out of the edge at once, for what is placed around her right after (a bubble, the menu, the bar). */
     private fun untuckNow(v: PetView, p: WindowManager.LayoutParams) {
         tucking.letGo()
         if (!tucking.tucked && slideAnim == null) return
@@ -574,12 +508,7 @@ internal object PetOverlay {
         edgePose()
     }
 
-    // ---- at the edge: leaning on it, peeking round it -------------------------------------------
 
-    /**
-     * Her pose for where she is: tucked, leaning on the edge ([looking]: round it, at the screen);
-     * out, upright. The pixel pet leans its sprite; her float leans on its stage.
-     */
     private fun edgePose(looking: Boolean = false) {
         val v = petView ?: return
         val side = if (tucking.tucked) dock.side else null
@@ -590,7 +519,6 @@ internal object PetOverlay {
         }
         leanAnim?.cancel()
         leanAnim = null
-        // Out of the edge she stands up at once: wholly on screen, a lean would reach past her window.
         if (!animationsOn() || v.lean == to || side == null) {
             v.lean = to
             return
@@ -603,7 +531,6 @@ internal object PetOverlay {
         }
     }
 
-    /** Asleep she stays leaning; a drag, a slide or anything placed around her waits for the next peek. */
     private fun canPeek() = tucking.tucked && animationsOn() && alive(petTicket) && !dragging && slideAnim == null &&
         askView == null && menuView == null && systemShown && machine.last?.state != PetPush.SLEEPING
 
@@ -611,7 +538,6 @@ internal object PetOverlay {
         val v = petView ?: return
         val p = petParams ?: return
         if (!alive(petTicket) || !tucking.tucked) return
-        // Asleep mid-peek: back against the edge now; the next peek waits for her to wake.
         if (machine.last?.state == PetPush.SLEEPING) {
             peeking.stop()
             edgePose()
@@ -620,15 +546,10 @@ internal object PetOverlay {
         update(v, p)
     }
 
-    /**
-     * Put away by hand (a fling, 「收到边上」): the bubble she has up goes with her, else a reply
-     * still showing would keep her out (the menu and the drag only remove its window).
-     */
     private fun putAway() {
         tucking.putAway(null)
     }
 
-    // ---- permission -----------------------------------------------------------------------------
 
     private fun a11yConnected() = PhoneA11yService.instance != null
 
@@ -647,7 +568,6 @@ internal object PetOverlay {
         if (lastAdd == AddResult.FAILED && OverlayAccess.retry(lastAdd, failedAt, now(), cd, changed)) lastAdd = null
     }
 
-    /** Adds a 1×1 invisible application overlay and removes it again; the result is the permission. */
     private fun probe() {
         val ctx = appWindowContext()
         val w = ctx.getSystemService(WindowManager::class.java) ?: return
@@ -668,11 +588,9 @@ internal object PetOverlay {
         }
     }
 
-    // ---- pack -----------------------------------------------------------------------------------
 
     private fun packKey(p: PetPush?): String? = p?.packId?.let { "$it@${p.size}" }
 
-    /** Loads [id] at [size] unless it is loaded, loading or broken; [reload]: from disk again regardless. */
     private fun ensurePack(id: String, size: String, reload: Boolean = false) {
         val key = "$id@$size"
         if (!reload && (key == loadedKey || key == loadingKey || id in failedIds)) return
@@ -692,7 +610,6 @@ internal object PetOverlay {
                 if (l == null) {
                     Log.w(TAG, "pet pack $id not found")
                     failedIds += id
-                    // Read again (reloadPack) and gone or broken now: the old picture doesn't stay.
                     if (loadedKey == key) {
                         loaded?.release()
                         loaded = null
@@ -712,20 +629,15 @@ internal object PetOverlay {
         }
     }
 
-    // ---- animation ------------------------------------------------------------------------------
 
-    /** Starts the pushed state's animation; restarts only when the state, tier or pack changes. */
     private fun retarget() {
         val l = loaded ?: return
         val p = machine.last ?: return
-        // The floating pet doesn't roam: roam plays as idle.
         val state = if (p.state == PetPush.ROAM) PetPack.IDLE else p.state
         val key = "${l.pack.id}|$state|${p.tier}|${p.reduceMotion}"
         if (key == stateKey) return
         stateKey = key
         val pack = l.pack
-        // Calm states hold a still frame and play one action every 8–15 s: for idle,
-        // a cycle of the plain idle (blink, breath) or now and then one from the pack's idle pool.
         val calmPool = when (state) {
             PetPack.IDLE -> pack.primary(state, 0).let { base -> listOf(PetIdleItem(base, base.totalMs, 3)) } + pack.idlePool
             PetPush.SLEEPING -> pack.primary(state, 0).let { listOf(PetIdleItem(it, it.totalMs, 1)) }
@@ -735,10 +647,6 @@ internal object PetOverlay {
         if (looping) restartLoop() else petView?.let { drawStill() }
     }
 
-    /**
-     * Plays [kind]'s reaction. A tap picks one at random among the pack's alternatives; the drag
-     * pose stays the one first named (the window is rebuilt around it, so it must not change).
-     */
     private fun react(kind: String, loop: Boolean, random: Boolean = true) {
         val pack = loaded?.pack ?: return
         val a = (if (random) pack.reaction(kind, Random.Default) else pack.reaction(kind)) ?: return
@@ -750,7 +658,6 @@ internal object PetOverlay {
 
     private fun startLoop() {
         if (looping) {
-            // System animations may have been re-enabled while no frame was scheduled.
             if (player.still && animationsOn()) restartLoop()
             return
         }
@@ -772,7 +679,6 @@ internal object PetOverlay {
         frame = null
     }
 
-    /** One frame, then sleep until the picture next changes (the still idle frame waits seconds). */
     private fun tick() {
         if (!looping) return
         val ticket = petTicket
@@ -800,7 +706,6 @@ internal object PetOverlay {
         }
     }
 
-    /** Paused or dimmed: still draw the current picture once (sheet permitting). */
     private fun drawStill() {
         val ticket = petTicket
         if (!alive(ticket)) return
@@ -811,20 +716,16 @@ internal object PetOverlay {
         if (view.show(f.anim, f.index)) onShown() else l.request(f.anim) { if (alive(ticket) && loaded === l) redraw() }
     }
 
-    /** A picture is on screen: the window fits it, a bubble moves over it. */
     private fun onShown() {
         fitFrame()
         followBubble()
     }
 
-    /** A sheet arrived: carry on playing, or show its still picture. */
     private fun redraw() {
         if (looping) restartLoop() else drawStill()
     }
 
-    // ---- the window's frame ---------------------------------------------------------------------
 
-    /** Where the rest frame sits now: the window, less how far its frame reaches past rest. */
     private fun restPos(v: PetView, p: WindowManager.LayoutParams) = PetFrames.restOf(WindowPos(p.x, p.y), v.frame)
 
     private fun placeRest(v: PetView, p: WindowManager.LayoutParams, rest: WindowPos) {
@@ -833,14 +734,6 @@ internal object PetOverlay {
         p.y = at.y
     }
 
-    /**
-     * Sizes the pet window to what it shows (docs/design/pets.md §6.1): grown around the lifted pose
-     * while held and until that picture is gone, around the shown animation's whole cell when it
-     * reaches past rest (a jump, typing's laptop, a thought cloud, Zzz), the rest frame otherwise,
-     * so every frame is drawn whole. The rest frame keeps its place, so the pet doesn't move on
-     * screen: held, the grown window is kept whole on screen; docked, the dock already left room for
-     * every frame ([PetFrames.reach]). One window update when the frame changes, none while it stays.
-     */
     private fun fitFrame() {
         val v = petView ?: return
         val p = petParams ?: return
@@ -857,7 +750,6 @@ internal object PetOverlay {
         update(v, p)
     }
 
-    // ---- windows --------------------------------------------------------------------------------
 
     private fun appWindowContext(): Context {
         appWindowContext?.let { return it }
@@ -884,20 +776,15 @@ internal object PetOverlay {
         title = AppStrings.get(app, R.string.pet_window_title)
         if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
-        // A window whose size and place change in one layout gets the system's ~0.4 s move
-        // animation, and every move meanwhile is ignored: picked up, the pet grows around the
-        // lifted pose and then lagged the finger until it ended. Our windows move themselves.
         if (Build.VERSION.SDK_INT >= 34) {
             setCanPlayMoveAnimation(false)
         } else {
-            // PRIVATE_FLAG_NO_MOVE_ANIMATION, what setCanPlayMoveAnimation sets.
             runCatching { javaClass.getField("privateFlags").run { setInt(this@apply, getInt(this@apply) or 0x40) } }
         }
     }
 
     private fun edge(ctx: Context) = ctx.dp(EDGE_DP)
 
-    /** The pet window, on the right host; false when it couldn't be added. */
     private fun attachPet(): Boolean {
         val want = overlayHost()
         if (want == OverlayHost.NONE) return false
@@ -926,7 +813,6 @@ internal object PetOverlay {
             val params = baseParams(view.pixelWidth, view.pixelHeight, 0).apply { x = pos.x; y = pos.y }
             petView = view
             petParams = params
-            // The 「×」 goes in first, hidden, so the dragged pet stays above it.
             addTarget(ctx, w)
             if (!installWindow(ticket, view, w, params)) {
                 removeWindows()
@@ -952,7 +838,6 @@ internal object PetOverlay {
     }
 
     private fun removeWindows() {
-        // Invalidate input/async callbacks before cancel() or platform removal can call us back.
         windows.retire()
         stopLoop()
         openPendingIntent?.cancel()
@@ -990,7 +875,7 @@ internal object PetOverlay {
 
     private fun remove(v: View) {
         val ticket = windowTickets.remove(v)
-        v.visibility = View.GONE // A deferred or failed platform removal must not leak UI into a screenshot.
+        v.visibility = View.GONE
         windows.remove(ticket)
         v.animate().cancel()
         scheduleCleanup()
@@ -1025,12 +910,9 @@ internal object PetOverlay {
         windowTickets[v] = ticket
         val removal = OverlayRemoval(
             request = {
-                // The exact manager which accepted add; pending attachment is still owned.
                 try {
                     manager.removeViewImmediate(v)
                 } catch (e: IllegalArgumentException) {
-                    // WindowManager reports an unregistered view, including failed add.
-                    // Do not infer this from attachment state without actually trying remove.
                     if (v.isAttachedToWindow || v.parent != null) throw e
                 }
             },
@@ -1038,8 +920,6 @@ internal object PetOverlay {
             nextTurn = { confirm ->
                 main.post {
                     confirm()
-                    // A deferred removal still attached after this turn must wait for the poll;
-                    // retrying it here can post another confirmation forever on the main thread.
                     if (!v.isAttachedToWindow && v.parent == null) {
                         windows.retryRemovals()
                         evaluate()
@@ -1077,7 +957,6 @@ internal object PetOverlay {
         v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(easing).start()
     }
 
-    /** Fades to [OverlayMachine.DIM_ALPHA] and back where it docks; the whole pet stays on screen. */
     private fun setDimmed(on: Boolean) {
         if (on == dimmed) return
         val v = petView ?: return
@@ -1090,7 +969,6 @@ internal object PetOverlay {
         if (animationsOn()) v.animate().alpha(alpha).setDuration(if (on) 400 else 150).setInterpolator(easing).start() else v.alpha = alpha
     }
 
-    /** The screen minus status / navigation bars and the cutout. */
     private fun safeArea(): SafeArea {
         val w = wm ?: appWindowContext().getSystemService(WindowManager::class.java)
         if (Build.VERSION.SDK_INT >= 30) {
@@ -1114,12 +992,7 @@ internal object PetOverlay {
         }
     }
 
-    // ---- touch ----------------------------------------------------------------------------------
 
-    /**
-     * A touch out of the app: the dim wait starts again here, and Dart's pet counts it as one on the
-     * chat page, so she wakes if asleep and naps only after a long while untouched again.
-     */
     private fun touched() {
         machine.onTouch(now())
         callDart("touch", null) {}
@@ -1135,9 +1008,6 @@ internal object PetOverlay {
             val v = petView ?: return
             val p = petParams ?: return
             val area = safeArea()
-            // Picked up from the edge (tucked, or still partly past it on the way out): at the
-            // untucked dock first, else the drag clamps her on screen and she stays put until
-            // the finger has covered the hidden part. Picked up while out, she stays where she is.
             val offEdge = tucking.tucked || p.x < 0 || p.x + p.width > area.screenW
             slideAnim?.cancel()
             peeking.stop()
@@ -1148,7 +1018,6 @@ internal object PetOverlay {
                 update(v, p)
                 edgePose()
             }
-            // Kept as the rest frame's place: the window grows around the lifted pose (fitFrame).
             dragStart = restPos(v, p)
             dropAt = dragStart
             dragging = true
@@ -1167,13 +1036,10 @@ internal object PetOverlay {
             val p = petParams ?: return
             val s = dragStart ?: return
             val area = safeArea()
-            // The window, lifted pose and all, stays whole on screen.
             val pos = EdgeSnap.carry(s, dx, dy, v.frame, area)
             p.x = pos.x
             p.y = pos.y
             update(v, p)
-            // Release and 「×」 read the rest frame where the finger puts it, kept on screen as it
-            // always was: docking doesn't change, though at the top the held window stops earlier.
             val drop = EdgeSnap.clampDrag(s.x + dx, s.y + dy, v.pixelWidth, v.pixelHeight, area)
             dropAt = drop
             updateTargetArmed(v)
@@ -1189,18 +1055,14 @@ internal object PetOverlay {
             hideTarget()
             machine.onTouch(now())
             if (dismiss) {
-                // Dropped on 「×」: today it stays away.
                 snoozeToday()
                 return
             }
-            // Put down: the state's picture now, and the window back to rest around the same
-            // origin (later, if that picture's sheet has to be decoded again first).
             redraw()
             fitFrame()
             val area = safeArea()
             val drop = dropAt ?: restPos(v, p)
             dock = EdgeSnap.dockFor(drop, v.pixelWidth, v.reach, area, edge(v.context), velocityX)
-            // Flung at a side, she tucks into it; a tap brings her back.
             val flung = abs(velocityX) >= EdgeSnap.FLING_PX_PER_S
             if (flung) {
                 putAway()
@@ -1228,7 +1090,6 @@ internal object PetOverlay {
         override fun onPoke(leftHalf: Boolean, x: Float, y: Float) {
             if (!alive(ticket)) return
             touched()
-            // Tucked away, a tap only brings her back out (evaluate slides her).
             if (tucking.tucked) {
                 tucking.letGo()
                 evaluate()
@@ -1237,7 +1098,6 @@ internal object PetOverlay {
             if (dimmed) evaluate()
             dismissMenu()
             react(if (leftHalf) "tapLeft" else "tapRight", loop = false)
-            // One tap used to open the conversation: say where that went, a few times.
             val told = prefs.getInt(K_TAP_HINTS, 0)
             if (told < TAP_HINTS) {
                 prefs.edit().putInt(K_TAP_HINTS, told + 1).apply()
@@ -1258,7 +1118,6 @@ internal object PetOverlay {
         override fun onLongPress(rawX: Float?, rawY: Float?) {
             if (!alive(ticket)) return
             touched()
-            // The fan blooms around where she is: out from the edge first.
             petView?.let { v -> petParams?.let { untuckNow(v, it) } }
             if (dimmed) evaluate()
             showMenu(rawX, rawY)
@@ -1281,12 +1140,10 @@ internal object PetOverlay {
             if (!shown) {
                 dismissMenu()
             }
-            // Hidden by the system (another app's setHideOverlayWindows): wait, don't re-add.
             main.post(evaluateRunnable)
         }
     }
 
-    /** Slides the rest frame to [to]; the window follows with whatever frame it has at each step. */
     private fun slide(v: PetView, p: WindowManager.LayoutParams, to: WindowPos, then: (() -> Unit)?) {
         val ticket = windowTickets[v]
         if (!alive(ticket)) return
@@ -1324,7 +1181,6 @@ internal object PetOverlay {
         }
     }
 
-    // ---- 「×」 target ----------------------------------------------------------------------------
 
     private fun addTarget(ctx: Context, w: WindowManager) {
         removeTarget()
@@ -1371,9 +1227,7 @@ internal object PetOverlay {
         targetCenter = null
     }
 
-    // ---- bubble ---------------------------------------------------------------------------------
 
-    /** [pop]: a result standing in for its notification comes out with a bounce, then nudges once more. */
     private fun showBubble(b: PetBubble?, pop: Boolean = false) {
         if (b == null || dragging || dimmed || slideAnim != null || menuView != null || closingMenu != null || capture.inFlight) {
             removeBubble()
@@ -1393,7 +1247,6 @@ internal object PetOverlay {
         }
         view.bind(b)
         b.ask?.let { ask ->
-            // Laid out once first: the buttons depend on whether the request's text shows whole.
             view.measureCard()
             view.setActions(BubbleAction.of(ask, view.detailWhole()), ask.kind, SystemClock.uptimeMillis() + ARM_MS) { a ->
                 if (alive(ticket)) onBubbleAction(b, a)
@@ -1419,7 +1272,6 @@ internal object PetOverlay {
         bubbleCard = card
         bubbleFor = shown
         if (animationsOn()) {
-            // Comes out of the tail's side, towards where it rests, growing a little from the tail's tip.
             val d = ctx.dp(4f).toFloat()
             view.alpha = 0f
             view.scaleX = 0.94f
@@ -1449,10 +1301,6 @@ internal object PetOverlay {
         }
     }
 
-    /**
-     * Where the bubble goes for the picture on screen now (docs/design/pets.md §2.7): over the
-     * body and the current animation's cell, so a jump or a thought cloud stays in front of it.
-     */
     private fun bubblePlace(card: Pair<Int, Int>, tailPx: Int): BubblePlacement? {
         val ctx = hostContext ?: return null
         val pv = petView ?: return null
@@ -1468,14 +1316,9 @@ internal object PetOverlay {
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var bubbleText: String? = null
     private var bubbleCard: Pair<Int, Int>? = null
-    /** The animation the bubble was placed over. */
     private var bubbleFor: String? = null
     private var bubbleMove: ValueAnimator? = null
 
-    /**
-     * The picture under a bubble changed (idle to a jump, say): the bubble glides to its place over
-     * the new one, the way the chat page's bubble follows the head. Nothing to do while it stays.
-     */
     private fun followBubble(force: Boolean = false) {
         val view = bubbleView ?: return
         val p = bubbleParams ?: return
@@ -1533,13 +1376,8 @@ internal object PetOverlay {
         if (b.sessionId != null) open(b.sessionId, b.host, b.title) else open(push?.sessionId, push?.host, b.title)
     }
 
-    /** The bubble whose answer is on its way to Dart. */
     private val answerState = PetAnswerState()
 
-    /**
-     * An answer from the bubble, through Dart's own path (the one the notification's buttons
-     * take). Answered or settled elsewhere, the bubble goes; refused, it says so and leads to the chat.
-     */
     private fun onBubbleAction(b: PetBubble, a: BubbleAction) {
         machine.onTouch(now())
         val ask = b.ask ?: return
@@ -1575,7 +1413,6 @@ internal object PetOverlay {
         }
     }
 
-    /** The bubble's content changed size: measured and placed again where it is. */
     private fun refitBubble(view: BubbleView, card: Pair<Int, Int> = view.measureCard()) {
         val p = bubbleParams ?: return
         bubbleMove?.cancel()
@@ -1590,7 +1427,6 @@ internal object PetOverlay {
         update(view, p)
     }
 
-    // ---- menu -----------------------------------------------------------------------------------
 
     private var menuTimeout: Runnable? = null
     private var menuParams: WindowManager.LayoutParams? = null
@@ -1599,8 +1435,6 @@ internal object PetOverlay {
         if (capture.inFlight || !interactive()) return
         val currentTicket = menuView?.let { windowTickets[it] }
         if (currentTicket != null && alive(currentTicket)) {
-            // Reuse the live menu: removing it would reserve MENU until the
-            // next-loop confirmation, so an immediate replacement cannot add.
             if (rawX != null && rawY != null) menuView?.beginPointer(rawX, rawY)
             scheduleMenuTimeout(currentTicket)
             return
@@ -1696,8 +1530,6 @@ internal object PetOverlay {
         }
     }
 
-    /** 切换主机: the menu's rows become the hosts, the one in use muted. */
-    /** The rows this phone can offer: the accessibility screenshot exists from Android 11. */
     private fun menuItems(push: PetPush?) = PetMenuItem.of(push, screenshots = Build.VERSION.SDK_INT >= 30)
 
     private fun showHosts(ticket: OverlayWindowOwner.Ticket) {
@@ -1711,7 +1543,6 @@ internal object PetOverlay {
                 }
             }
         })
-        // Rows and buttons only match again once placed; a list that can't be shown goes.
         if (!placeMenu(view, params)) { dismissMenu(); return }
         update(view, params)
         scheduleMenuTimeout(ticket)
@@ -1748,8 +1579,6 @@ internal object PetOverlay {
         val ticket = petTicket
         if (!alive(ticket)) return
         val request = capture.begin() ?: return
-        // No exit animation may remain in the image. INVISIBLE keeps the PET generation alive
-        // for EntryActivity's authenticated openIntent without drawing or intercepting touches.
         dismissMenu()
         removeBubble()
         removeAsk()
@@ -1762,7 +1591,6 @@ internal object PetOverlay {
         PetScreenshot.capture(app) { result ->
             val accepted = capture.finish(request) && alive(ticket) && interactive() && machine.enabled &&
                 started == 0 && !machine.appForeground && !machine.snoozed(now()) &&
-                // A phone task that began meanwhile keeps the screen; PUA doesn't jump in front of it.
                 PhoneControl.peek()?.foregroundLine() == null
             val path = result.path
             if (accepted && path != null) {
@@ -1793,29 +1621,19 @@ internal object PetOverlay {
         l.call(method, args, reply)
     }
 
-    // ---- 问一句 ---------------------------------------------------------------------------------
 
     private var askView: AskBarView? = null
     private var askParams: WindowManager.LayoutParams? = null
 
-    /** What the bar sits beside: it grows around it as her chat fills. */
     private var askPet: ScreenRect? = null
 
-    /**
-     * The bar's height as last asked of its window. Several of her words can come within one
-     * frame, before the window has that height: each grows from what was asked, not what is laid out.
-     */
     private var askH = 0
 
-    /** Where the bar sits with the keyboard down. */
     private var askY = 0
     private var askFresh = false
-    // A target switch or a voice round trip must not change that route.
 
-    /** Dart's answer to `askTarget`; null until it comes. */
     private var askTarget: AskTarget? = null
 
-    /** What was typed: kept when the bar closes, until it is sent. */
     private val askDraftState = PetAskDraft()
     private var askDraft: String
         get() = askDraftState.text
@@ -1825,10 +1643,6 @@ internal object PetOverlay {
     private var returnAsk = false
     private var askRequest = 0L
 
-    /**
-     * Opens the bar beside the docked pet ([fresh]: on 「新对话」), focused, the keyboard up; asks
-     * Dart where a send would go meanwhile.
-     */
     private fun showAsk(fresh: Boolean) {
         if (capture.inFlight || !interactive()) return
         removeAsk()
@@ -1850,11 +1664,9 @@ internal object PetOverlay {
         val body = f.body.at(at)
         val pet = ScreenRect(at.x + pv.reach.left, body.top, at.x + pv.reach.right, body.bottom)
         val w = AskPlace.width(pet, dock.side, area, gap, margin, ctx.dp(ASK_MIN_DP), ctx.dp(ASK_MAX_DP))
-        // The card is placed; its window is the card and the shadow round it.
         val s = view.shadePx
         val (_, h) = view.measureFor(w + 2 * s)
         val pos = AskPlace.beside(pet, dock.side, w, h - 2 * s, area, gap, margin)
-        // The one window that takes focus, and only while it is open: the keyboard needs it.
         val params = baseParams(w + 2 * s, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH).apply {
             flags = flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
@@ -1885,16 +1697,11 @@ internal object PetOverlay {
         val request = ++askRequest
         callDart("askTarget", mapOf("fresh" to fresh)) { raw ->
             if (request != askRequest || askView !== view) return@callDart
-            // No answer: nothing known to stand in the way; a send hands the text to the app.
             askTarget = AskTarget.fromMap(raw) ?: AskTarget(null, null, null, AskTarget.VOICE_OFF)
             showTarget(view)
         }
     }
 
-    /**
-     * The bar got taller (her recent messages came): centred on [pet] again with the keyboard
-     * down; lifted above it, the input stays where it is and the bar grows upwards.
-     */
     private fun growAsk(view: AskBarView, pet: ScreenRect) {
         val p = askParams ?: return
         val ctx = hostContext ?: return
@@ -1955,12 +1762,10 @@ internal object PetOverlay {
 
     }
 
-    /** Above the keyboard while it covers the bar, back in place once it goes. */
     private fun liftAsk(overlap: Int, visible: Boolean) {
         val v = askView ?: return
         val p = askParams ?: return
         val ctx = hostContext ?: return
-        // Use the laid-out position, not params.y (which may already contain a pending move).
         val location = IntArray(2).also(v::getLocationOnScreen)
         val gap = ctx.dp(8f)
         val y = when {
@@ -1973,11 +1778,6 @@ internal object PetOverlay {
         update(v, p)
     }
 
-    /**
-     * Sends through Dart's own send path. Sent: the bar goes and the pet thinks. Refused (the
-     * engine is off, no host, the send failed): the bar says why and keeps the text. No Dart to
-     * answer: the app comes up with the text in a new chat's composer, unsent.
-     */
     private fun sendAsk(text: String) {
         val view = askView ?: return
         val send = askDraftState.beginSend(text) ?: return
@@ -1997,8 +1797,6 @@ internal object PetOverlay {
                 r?.get("sent") == true -> {
                     Log.i(TAG, "ask sent (${if (chat?.sessionId == null) "new chat" else "same chat"})")
                     if (completion.cleared) {
-                        // A reopened bar shares this draft. Clear its copy too so closing it
-                        // cannot resurrect text the host already accepted.
                         askView?.input?.setText("")
                         prefs.edit().remove("ask_draft").apply()
                     }
@@ -2010,7 +1808,6 @@ internal object PetOverlay {
                     view.setState(sending = false)
                     view.setStatus((r["problem"] as? String) ?: AppStrings.get(app, R.string.pet_ask_failed), error = true)
                 }
-                // Closed meanwhile, the text stays the bar's draft (removeAsk kept it).
                 current -> {
                         removeAsk()
                         openIntent(EntryActivity.newChat(app).putExtra(EntryActivity.EXTRA_TEXT, text), null)
@@ -2033,13 +1830,11 @@ internal object PetOverlay {
         askTarget = null
     }
 
-    // ---- 语音问 ---------------------------------------------------------------------------------
 
     private var recorder: WavRecorder? = null
     private var recorderMic = 0
     private var recording = 0L
 
-    /** Hold to talk: the offline voice model's recorder, as the chat's dictation records for it. */
     private fun micDown() {
         val view = askView ?: return
         machine.onTouch(now())
@@ -2080,10 +1875,6 @@ internal object PetOverlay {
         main.postDelayed({ if (gen == recording && recorder === r) checkSilenced(r, view) }, SILENCE_CHECK_MS)
     }
 
-    /**
-     * Android hands a background app silence instead of the microphone (while-in-use, docs/design/
-     * pets.md §6.3): the recording then goes to the app, brought to the front with the text so far.
-     */
     private fun checkSilenced(r: WavRecorder, view: AskBarView) {
         if (Build.VERSION.SDK_INT < 29) return
         val am = app.getSystemService(AudioManager::class.java) ?: return
@@ -2097,15 +1888,12 @@ internal object PetOverlay {
     private fun foregroundVoice(view: AskBarView) {
         if (askView !== view) return
         stopRecording()
-        // Keep the overlay draft until the app accepts the handoff. A vendor
-        // may block Activity launch and notifications at the same time.
         removeAsk()
         evaluate()
         pendingVoice = true
         openIntent(EntryActivity.openApp(app), null)
     }
 
-    /** Let go: the recording goes to the voice model, its words into the box. Slid off: dropped. */
     private fun micUp(cancelled: Boolean) {
         val r = recorder ?: return
         val view = askView
@@ -2158,13 +1946,7 @@ internal object PetOverlay {
         }
     }
 
-    // ---- opening the app ------------------------------------------------------------------------
 
-    /**
-     * Opens [sessionId] (or just the app) through EntryActivity. A tap on an overlay may start an
-     * activity on stock Android, but some vendors block 「后台弹出界面」 on their own: when the app
-     * isn't up shortly after, a notification takes the tap instead (as SystemActions.kt does).
-     */
     private fun open(sessionId: String?, host: String?, title: String?) = openIntent(
         if (sessionId != null) EntryActivity.openChat(app, sessionId, host) else EntryActivity.openApp(app),
         title,
@@ -2202,7 +1984,6 @@ internal object PetOverlay {
         nm.notify(NOTICE_ID, n)
     }
 
-    // ---- system signals -------------------------------------------------------------------------
 
     private fun interactive(): Boolean {
         val pm = app.getSystemService(PowerManager::class.java)
@@ -2242,7 +2023,6 @@ internal object PetOverlay {
         override fun onTrimMemory(level: Int) {
             if (petView != null) return
             loaded?.release()
-            // 不显示: its idle picture, kept to come back quickly, has nothing to come back to.
             if (packKey(machine.last) == null) {
                 loaded = null
                 loadedKey = null
@@ -2294,12 +2074,10 @@ internal object PetOverlay {
         override fun onActivityDestroyed(activity: Activity) = Unit
     }
 
-    /** For the debug probe: 问一句's bar, as the menu opens it. */
     fun probeAsk(fresh: Boolean) {
         if (alive(petTicket)) showAsk(fresh)
     }
 
-    /** For the debug probe: what the window is doing now. */
     fun debugState(): Map<String, Any?> = mapOf(
         "visibility" to lastVisibility.name.lowercase(),
         "why" to lastWhy,

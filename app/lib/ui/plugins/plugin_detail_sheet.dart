@@ -37,8 +37,6 @@ import 'plugin_widgets.dart';
 import 'seats/plugin_seam_controls.dart';
 import 'seats/plugin_web_places.dart';
 
-/// Market entry detail and the install confirmation: what it is, where it
-/// comes from, the trust warning, live progress and the one primary action.
 Future<void> showMarketPluginSheet(BuildContext context, MarketEntry entry) async {
   final ownerRoute = ModalRoute.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -54,7 +52,6 @@ Future<void> showMarketPluginSheet(BuildContext context, MarketEntry entry) asyn
   );
 }
 
-/// Installed bundle detail: switch, components, problems, remove.
 Future<void> showBundleSheet(BuildContext context, PluginBundle bundle) {
   final ownerRoute = ModalRoute.of(context);
   return showAppSheet<void>(
@@ -86,7 +83,6 @@ String _sourceText(MarketVersion version) => switch (version.source) {
   MarketGitSource(:final url) => 'Git · ${Uri.tryParse(url)?.path.replaceFirst('/', '') ?? url}',
 };
 
-/// The share key in a plugin sheet's header.
 class _ShareKey extends StatelessWidget {
   const _ShareKey({required this.onPressed});
 
@@ -131,7 +127,6 @@ class MarketPluginSheet extends ConsumerWidget {
         onCancel: () => unawaited(ref.read(pluginInstallsProvider.notifier).cancel(plugin.name)),
       );
     } else if (job?.failure case final failure? when job!.phase != PluginInstallPhase.succeeded) {
-      // Blocked build scripts: the primary button below asks for consent.
       jobView = PluginFailureBox(failure: failure);
     }
 
@@ -161,8 +156,6 @@ class MarketPluginSheet extends ConsumerWidget {
                   context,
                   plugin,
                   card: entry,
-                  // The official market's page for it (§6); the share-code
-                  // link for plugins only the community directory lists.
                   webLink: listing == null ? null : marketPluginLink(plugin.name),
                 ),
               ),
@@ -237,7 +230,6 @@ class MarketPluginSheet extends ConsumerWidget {
                   if (latest.enginesDsh case final range?) ListPageRow(title: l10n.hubPluginRequiresDsh, value: range),
                   if (listing?.minApp case final min?) ListPageRow(title: l10n.marketRequiresApp, value: min.name),
                   ListPageRow(title: l10n.hubPluginPackageName, value: plugin.name),
-                  // The pinned version's own page: what the checks looked at.
                   if (listing != null && latest.source is MarketNpmSource)
                     ListPageRow(
                       title: 'npm',
@@ -335,13 +327,10 @@ class MarketPluginSheet extends ConsumerWidget {
       ),
       child: Text(l10n.hubPluginManage),
     );
-    // Nothing to install or update from here: manage what is there.
     if (manageable &&
         (status == MarketInstallStatus.installed || host.safeMode || (!host.canInstall && !installRefused))) {
       return manage();
     }
-    // Listed, but this app is too old for it or the engine takes no market
-    // installs: shown, not installed.
     final barred = needsApp != null
         ? l10n.marketNeedsApp(needsApp.name)
         : (installRefused ? l10n.marketInstallRefused : null);
@@ -455,7 +444,6 @@ class BundleSheet extends ConsumerWidget {
     final configSource = ref.watch(pluginConfigProvider);
     final config = configSource.value;
     final configurable = bundleSettingsRows(bundle, config);
-    // Native forms cover their own rows, not a sibling's custom config page.
     final configuredRows = {for (final row in configurable) row.rowId};
     final configSeat = PluginSeat(slot: Slots.bundleConfig, placement: SeatPlacement.row, package: bundle.name);
     final configSeats = <PluginSeat>[];
@@ -478,9 +466,7 @@ class BundleSheet extends ConsumerWidget {
       }
     }
 
-    // Local installs can't be shared; a market entry adds the picture card.
     final shareable = !gone && sharedPluginFromBundle(bundle) != null;
-    // The official market's entry: a newer pinned version, or this one withdrawn.
     final listed = gone ? null : ref.watch(officialMarketProvider.select((c) => c.value?.byName[bundle.name]));
     final market = shareable
         ? (listed ?? ref.watch(marketCatalogProvider.select((c) => c.value?.byName[bundle.name])))
@@ -489,8 +475,6 @@ class BundleSheet extends ConsumerWidget {
         ? listed
         : null;
     final blocked = listed != null && marketBlockedInstall(listed, bundle);
-    // The plugin's name for people (its native title, else the bundle's);
-    // the package name stays as the quiet line under it.
     final display = ref.watch(nativePluginTitleProvider(bundle.name));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -517,7 +501,6 @@ class BundleSheet extends ConsumerWidget {
               ),
               if (blocked) ...[
                 const SizedBox(height: 16),
-                // 卸载 is this sheet's own button.
                 MarketBlockedBox(version: bundle.version!),
               ],
               if (summary != null) ...[
@@ -555,8 +538,6 @@ class BundleSheet extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
               ],
-              // An official connector signs in here (飞书, Notion ...); other
-              // plugins' accounts stay on the connectors page.
               if (!gone && bundle.enabled && isOfficialConnectorPackage(bundle.name))
                 ConnectorAccountSection(
                   where: (account) => account.packageName == bundle.name,
@@ -594,14 +575,10 @@ class BundleSheet extends ConsumerWidget {
                 ),
               if (!gone) PluginReloadAction(bundle: bundle),
               if (configSeats.isNotEmpty) ...[
-                // A third-party plugin's own config page in DSH Web: its
-                // schema form, its island page, or the way to DSH Web.
                 const SizedBox(height: 16),
                 ListPageCard(
                   margin: EdgeInsets.zero,
                   children: [
-                    // Unknown fields are not absent fields: wait for the first
-                    // catalog before offering an alternate settings route.
                     if (configSource.isLoading && !configSource.hasValue)
                       ListPageRow(icon: AppIcons.configure, title: l10n.commonSettings, meta: l10n.pluginsLoading)
                     else
@@ -615,9 +592,6 @@ class BundleSheet extends ConsumerWidget {
                   margin: EdgeInsets.zero,
                   children: [
                     for (final row in configurable)
-                      // Non-curated plugin forms with Host ownership metadata
-                      // use bundle-based naming; curated pages and older Hosts
-                      // fall through to the legacy rows below.
                       if (!curatedNamespaces.contains(row.rowId) && pluginConfigNamedByBundle(config, row.rowId))
                         ListPageRow(
                           icon: AppIcons.configure,
@@ -652,7 +626,6 @@ class BundleSheet extends ConsumerWidget {
                   ],
                 ),
               ],
-              // Loader evidence, then native UI switches and diagnostics.
               if (!gone) PluginLoadStatus(bundle: bundle),
               if (!gone)
                 for (final package in nativePackagesOf(bundle)) ...[
@@ -772,14 +745,9 @@ class BundleSheet extends ConsumerWidget {
   }
 }
 
-/// Rows of [bundle] with a settings page (a row id is its settings
-/// namespace), in bundle order. Empty while the bundle is off or the
-/// configuration is unknown.
 List<PluginBundleRow> bundleSettingsRows(PluginBundle bundle, PluginConfigState? config) =>
     bundleConfigRows(bundle, config);
 
-/// The detail sheet's head: the big icon, the name (two lines at most), one
-/// quiet line, then the tags.
 class PluginHero extends StatelessWidget {
   const PluginHero({
     super.key,
@@ -837,8 +805,6 @@ class PluginHero extends StatelessWidget {
   }
 }
 
-/// Three equal cells of numbers, app-store style: value on top, a small
-/// label under it, hairlines between.
 class PluginStats extends StatelessWidget {
   const PluginStats(this.cells, {super.key});
 

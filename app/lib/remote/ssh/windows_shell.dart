@@ -1,30 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Win32-OpenSSH announces `SSH-2.0-OpenSSH_for_Windows_<version>` and hands
-/// an exec command to cmd.exe (or its configured DefaultShell) through a
-/// rebuilt Windows command line: a newline ends the command and backslashes
-/// are lost on the way (#3682), so no shell script survives as an argument.
-/// Cygwin and MSYS2 sshd report plain OpenSSH and run commands with a POSIX
-/// shell, so they keep the `sh -lc` path.
 bool isWindowsSshServer(String? banner) =>
     banner != null && banner.contains(RegExp('OpenSSH_for_Windows', caseSensitive: false));
 
-/// Starts Git Bash with the script read from stdin. Every token is a plain word
-/// to cmd, PowerShell and bash alike, so whichever DefaultShell parses it
-/// passes it on unchanged.
 final String windowsGitBashCommand =
     'powershell -NoProfile -NonInteractive -EncodedCommand ${base64.encode(_utf16le(_gitBashLauncher))}';
 
-/// [script] as the stdin of [windowsGitBashCommand]. Base64 is plain ASCII in
-/// every console code page PowerShell may read it with, and bash decodes it
-/// back to the exact bytes. The variable that carried it is not passed on to
-/// the managed `dsh web`.
 Uint8List windowsGitBashInput(String script) =>
     ascii.encode('${base64.encode(utf8.encode('unset DSHAPP_SCRIPT\n$script\n'))}\n');
 
-/// Writes the bytes of [windowsReceiveInput] to [folder]/[name] in the user's profile: a script
-/// argument or an environment variable would be too short for a file.
 String windowsReceiveCommand(String folder, String name) {
   final script = '''
 \$ProgressPreference = 'SilentlyContinue'
@@ -48,15 +33,6 @@ Uint8List _utf16le(String text) {
   return bytes;
 }
 
-// Windows PowerShell 5.1 ships with every Windows 10/11 host. It finds Git
-// Bash where Git for Windows installs it (or an MSYS2/Cygwin bash on PATH,
-// never the WSL launcher in System32 or WindowsApps) and hands it the still
-// encoded script in an environment variable: a redirected stdin would start
-// with a BOM whenever the console code page is UTF-8, and an argument would
-// meet the command-line parsing this avoids. Only .NET calls, since an
-// autoloaded cmdlet can print progress records onto the SSH output. bash
-// inherits stdout/stderr, so its bytes and the bootstrap frames reach the
-// phone unchanged.
 const _gitBashLauncher = r'''
 $ProgressPreference = 'SilentlyContinue'
 try {

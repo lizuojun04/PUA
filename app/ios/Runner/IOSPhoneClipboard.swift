@@ -42,15 +42,9 @@ private final class IOSPhoneSystemPasteboard: IOSPhonePasteboardClient {
   }
 }
 
-/// Saves every materializable representation of a bounded pasteboard snapshot
-/// in this process only. It has no export/log/file interface. UIKit supplies no
-/// cross-process compare-and-swap and no paste-consumption acknowledgement;
-/// counter/marker checks are conservative observations, not an atomic guarantee.
 @MainActor
 final class IOSPhoneClipboard {
   static let shared = IOSPhoneClipboard(client: IOSPhoneSystemPasteboard())
-  // A short dispatch window reduces exposure but cannot attest which contents
-  // an external target will paste. It is separate from UIKit's item expiry.
   static let pasteLifetime: TimeInterval = 12
   struct Prepared<Focus> {
     let id: UUID
@@ -99,9 +93,6 @@ final class IOSPhoneClipboard {
      "restoreRequested": lease?.restoreRequested ?? false]
   }
 
-  /// The caller's real target/focus preflight must complete before any pasteboard
-  /// access. It then brings the user back for a separate foreground staging tap.
-  /// Closures are native implementation dependencies, never tool parameters.
   func prepare<Focus>(text: String, preflight: () async throws -> Focus,
                       confirm: () async -> Bool, current: @escaping () -> Bool) async throws -> Prepared<Focus> {
     guard preparation == nil, !busy, lease == nil else { throw IOSPhoneClipboardError.pending }
@@ -116,8 +107,6 @@ final class IOSPhoneClipboard {
     return Prepared(id: try await begin(text: text, current: current), focus: focus)
   }
 
-  /// Only prepare's successful preflight and real foreground confirmation reach
-  /// this method. A failure after replace retains the original for restoration.
   private func begin(text: String, current: @escaping () -> Bool) async throws -> UUID {
     guard !busy, lease == nil else { throw IOSPhoneClipboardError.pending }
     guard foreground(), current(), !Task.isCancelled else { throw IOSPhoneClipboardError.foreground }
@@ -139,15 +128,11 @@ final class IOSPhoneClipboard {
       for type in representations {
         guard !type.isEmpty, type.utf8.count <= 256, !type.contains("\0"),
           let data = client.data(type: type, item: index) else { throw IOSPhoneClipboardError.unavailable }
-        // UIKit materializes a representation before returning its size. This
-        // caps retained data; it cannot promise a pre-allocation OS read limit.
         guard data.count <= 4 * 1024 * 1024 - bytes else { throw IOSPhoneClipboardError.tooLarge }
         bytes += data.count; item[type] = data
       }
       snapshot.append(item)
     }
-    // changeCount is published at an event-loop boundary, not necessarily by a
-    // synchronous setter. This yield is not a paste ACK or a fixed-delay proof.
     await settle()
     guard foreground(), current(), !Task.isCancelled else { throw IOSPhoneClipboardError.foreground }
     guard client.changeCount == count, client.itemCount == number,
@@ -159,10 +144,6 @@ final class IOSPhoneClipboard {
       expires: Date().addingTimeInterval(10 * 60))
     await settle()
     guard lease === saved else { throw IOSPhoneClipboardError.stale }
-    // Record an available foreground count even if the original caller was
-    // cancelled during settle. Otherwise the retained snapshot can never pass
-    // owns() during a later, separately authorized restoration. Never sample
-    // in the background, and do not mistake this sample for ownership proof.
     if foreground() { saved.writtenCount = client.changeCount }
     guard current(), !Task.isCancelled, foreground() else {
       saved.restoreRequested = true; onStateChanged?()
@@ -181,10 +162,6 @@ final class IOSPhoneClipboard {
     return saved.id
   }
 
-  /// Background admission is local and single-use; it never reads UIPasteboard,
-  /// including changeCount. Apple forbids background content access, and the
-  /// cached foreground marker/count cannot detect every later external copy.
-  /// The caller must recheck the focused target before this bounded handoff.
   func validateForPaste(_ id: UUID, current: () -> Bool) throws {
     guard let saved = lease, saved.id == id else { throw IOSPhoneClipboardError.stale }
     guard !busy, current(), !Task.isCancelled, !saved.restoreRequested, !saved.pasteAttempted,
@@ -197,9 +174,6 @@ final class IOSPhoneClipboard {
   func requestRestore(_ id: UUID) {
     guard let saved = lease, saved.id == id else { return }
     saved.restoreRequested = true; onStateChanged?()
-    // If no HID paste was even attempted, foreground cancellation can restore
-    // immediately. A potentially dispatched paste requires a new real user
-    // confirmation after returning, rather than restoring behind the target.
     if !saved.pasteAttempted, foreground() {
       Task { [weak self, weak saved] in
         guard let self, let saved, self.lease === saved, !saved.pasteAttempted else { return }
@@ -208,8 +182,6 @@ final class IOSPhoneClipboard {
     }
   }
 
-  /// overwriteChanged may be true only following the separate foreground sheet
-  /// that explicitly asks to replace a changed clipboard with the saved one.
   func restore(id: UUID? = nil, overwriteChanged: Bool = false,
                current: @escaping () -> Bool) async throws {
     guard !busy, let saved = lease, id == nil || saved.id == id else { throw IOSPhoneClipboardError.stale }
@@ -220,20 +192,12 @@ final class IOSPhoneClipboard {
     guard lease === saved, foreground(), current(), !Task.isCancelled else { throw IOSPhoneClipboardError.stale }
     guard overwriteChanged || owns(saved) else { throw IOSPhoneClipboardError.changed }
     let items: [[String: Any]] = saved.original.map { item in item.mapValues { $0 as Any } }
-    // The current marker/count are checked immediately before this write. UIKit
-    // offers no atomic compare-and-swap with an external clipboard writer.
     client.replace(items, expires: nil)
     await settle()
     guard lease === saved, foreground(), current(), !Task.isCancelled else { throw IOSPhoneClipboardError.stale }
-    // An ignored/failed UIKit write must not discard the only retained copy.
-    // Verify the representations themselves; the counter can still be pending
-    // until the event loop publishes it and is not a write acknowledgement.
     guard matches(saved.original) else { throw IOSPhoneClipboardError.unavailable }
     lease = nil
     onStateChanged?()
-    // The original localOnly/expiry metadata is not readable through this API;
-    // restoration preserves representations, uses localOnly=true, and does not
-    // claim to reconstruct the previous Handoff or expiration policy.
   }
 
   func discardSaved(id: UUID? = nil) throws {
@@ -241,12 +205,8 @@ final class IOSPhoneClipboard {
       throw IOSPhoneClipboardError.foreground
     }
     lease = nil; onStateChanged?()
-    // No attempt to overwrite the current clipboard. Swift/Data copies prevent
-    // a truthful promise of universal memory zeroization here.
   }
 
-  /// Run before a later phone call. This sheet is separate from that call's own
-  /// approval and cannot donate its tap as permission to operate another app.
   func resolvePending(_ request: IOSPhoneRequest, actions: IOSPhoneActions,
                       current: @escaping () -> Bool) async -> Bool {
     guard let saved = lease else { return true }
@@ -283,8 +243,6 @@ final class IOSPhoneClipboard {
     return finalTypes[0].count == 2 && Set(finalTypes[0]) == Set([Self.markerType, Self.textType])
   }
 
-  /// Content read-back also narrows the interval before changeCount publishes.
-  /// No sequence of these reads is a cross-process atomic snapshot or CAS.
   private func matches(_ original: [[String: Data]]) -> Bool {
     guard foreground() else { return false }
     let count = client.changeCount

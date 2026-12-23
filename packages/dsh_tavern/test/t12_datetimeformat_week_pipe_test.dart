@@ -7,9 +7,6 @@ import 'support/t24_engine_harness.dart';
 
 void main() {
   test('both time macro engines preserve Moment week pipe lexemes', () {
-    // Literal actual from the sole derived-boundary ST/Moment probe. Its
-    // prewritten numerical w/W expectations were wrong; the original output
-    // and exit 1 are preserved. These ordinary rows expose the lexer difference.
     const format = 'w|ww|wo|W|WW|Wo|gg|gggg|GG|GGGG';
     const rows = [
       ('en', 'LEFTw|01|1st|W|53|53rd|21|2021|20|2020RIGHT'),
@@ -96,8 +93,6 @@ void main() {
     now = DateTime.utc(2021, 1, 1, 0, 5);
     stdout.writeln('DATETIMEFORMAT_WEEK_PIPE_READY');
     final boundary = await facade.sendOnly(chatId, 'LEFT{{datetimeformat::w|ww|wo|W|WW|Wo|gg|gggg|GG|GGGG}}RIGHT');
-    // First target assertion. Raw097 source predicts numerical w/W fields:
-    // LEFT1|01|1st|53|53|53rd|21|2021|20|2020RIGHT. No prior Dart run.
     const targetBody = 'LEFTw|01|1st|W|53|53rd|21|2021|20|2020RIGHT';
     expect(boundary.text, targetBody);
     expect(boundary.at.millisecondsSinceEpoch, 1609459500000);

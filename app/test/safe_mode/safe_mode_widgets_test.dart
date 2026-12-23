@@ -1,6 +1,3 @@
-// Safe mode UI: the failure card's buttons, the banner, the repair draft, notices,
-// and goldens of the engine page in both states.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/safe_mode_state.dart';
@@ -23,7 +20,6 @@ import '../shell/golden_harness.dart';
 import 'support.dart';
 
 void main() {
-  // The sample failure happened "today".
   setUpAll(() => safeModeClock = () => DateTime(2026, 10, 23, 16));
   tearDownAll(() => safeModeClock = DateTime.now);
 
@@ -101,7 +97,6 @@ void main() {
       hazards: const [SafeHazard(path: '/root/.dsh/.env', kind: 'homeEnv', detail: '设置了 NODE_OPTIONS，DSH 会拒绝启动。')],
     );
     await pump(tester, page(const EngineFailureCard()), failedStatus());
-    // No useful LKG: safe mode is the primary action.
     expect(find.widgetWithText(FilledButton, '进入安全模式'), findsOneWidget);
     expect(find.text('恢复配置'), findsNothing);
 
@@ -130,7 +125,6 @@ void main() {
     final primary = tester.getRect(find.widgetWithText(FilledButton, '帮我修复'));
     final move = tester.getRect(find.widgetWithText(OutlinedButton, '移开补丁'));
     expect(move.top, greaterThan(primary.bottom));
-    // Every button sits in RecoveryActions, so the gaps are its gaps.
     expect(find.descendant(of: find.byType(RecoveryActions), matching: find.byType(OutlinedButton)), findsNWidgets(3));
     expect(find.byType(OutlinedButton), findsNWidgets(3));
 

@@ -1,4 +1,3 @@
-// Publish only complete sessions; in-flight opens and closes retain ownership.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -129,7 +128,6 @@ test('an explicit close interleaved with opening retains its process slot until 
   assert.ok(observations.every(row => row.processesBeforeDisposal === 1), JSON.stringify(observations));
 });
 
-// Releasing sessions leaves the vendor's shared Codex process to the async module unload.
 for (const [name, Hub] of [['host', AgentHub], ['bridge', BridgeAgentHub]]) {
   test(`${name}: dispose waits for the shared backend to close`, async t => {
     const unload = Promise.withResolvers();

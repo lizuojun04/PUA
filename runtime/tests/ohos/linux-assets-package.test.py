@@ -61,7 +61,7 @@ def runtime_zip(directory=None, omit=(), extra=()):
     output = io.BytesIO()
     with warnings.catch_warnings(), zipfile.ZipFile(output, 'w') as archive:
         warnings.simplefilter('ignore', UserWarning)
-        archive.writestr('manifest.json', b'{}')  # staging fixture, not a complete Host runtime
+        archive.writestr('manifest.json', b'{}')
         if directory:
             for name in NAMES:
                 if name not in omit:

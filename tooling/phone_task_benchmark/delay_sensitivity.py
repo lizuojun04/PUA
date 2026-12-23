@@ -16,8 +16,6 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 PHASES = ("main_model", "fast_model", "capture", "dispatch", "device_wait", "user_wait", "unallocated")
 COUNTS = ("main_model_calls", "fast_model_calls", "main_tool_output_chars", "fast_observation_chars", "elapsed_ms")
-# Fixed before changing any delays. The existing non-equivalent captcha case is
-# excluded once; a new failure at a parameter point never changes this cohort.
 CASES = tuple(sorted((
     "search-results", "form-submit", "toggle-setting", "paged-list",
     "cold-start-popup", "slow-navigation", "continuous-feed", "duplicate-buttons",
@@ -121,7 +119,6 @@ def aggregate(rows):
 def compare(routes):
     totals = {route: aggregate(rows) for route, rows in routes.items()}
     complete = {route: value["all_goals_passed"] and value["timing_complete"] for route, value in totals.items()}
-    # Preserve the original three-route rule when the optional baseline fails.
     eligible = all(complete[route] for route in ("single", "run", "task"))
     result = {
         "eligible_for_comparison": eligible,
@@ -342,8 +339,6 @@ def main():
     if not summaries[0]["eligible_for_comparison"]:
         errors.append("The fresh legacy control did not complete the original fixed 24 goals and timings")
 
-    # Legacy is a fresh control, not a cached 200/200 point. Its slow requests
-    # retain the original 500 ms exceptions; both exceptions are overridden in A.
     legacy_all_totals = {
         route: {"executed_count": len(rows), "verified_count": sum(row["goal_verified"] for row in rows.values()),
                 **{field: nullable_sum(row.get(field) for row in rows.values()) for field in COUNTS}}

@@ -1,7 +1,3 @@
-// Custom providers (`llm-pi-ai` routes): request shapes match what the
-// official Models page sends (`dsh-client-ui-settings-models` 0.2.1-rc.2),
-// and the section reads back as typed profiles.
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -13,7 +9,6 @@ const fastMux = MuxOptions(readyTimeout: Duration(seconds: 2), retryCaps: [Durat
 
 Map<String, Object?> ok(Object? value) => {'ok': true, 'value': value};
 
-/// [spec] through JSON text and back, as the Host would store and return it.
 ProviderModelSpec jsonRoundTrip(ProviderModelSpec spec) =>
     ProviderModelSpec.fromJson(jsonDecode(jsonEncode(spec.toJson())))!;
 
@@ -22,8 +17,6 @@ Map<String, Object?> fail(String code, String message) => {
   'error': {'code': code, 'message': message, 'details': <String, Object?>{}},
 };
 
-/// `settings/describe` → `llm-pi-ai` as a 0.2.1-rc.2 Host answers it: the
-/// resolved value carries schema defaults, the user layer only what was set.
 Map<String, Object?> _piAiView({int revision = 4}) => {
   'ns': 'llm-pi-ai',
   'autoGenerate': true,

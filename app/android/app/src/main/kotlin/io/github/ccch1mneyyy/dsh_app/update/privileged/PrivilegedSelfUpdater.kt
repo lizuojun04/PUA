@@ -11,7 +11,6 @@ import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** Dedicated self-update lifecycle. It never enables PhoneControl or the general shell capability. */
 class PrivilegedSelfUpdater(context: Context) {
     private val context = context.applicationContext
     private val owner = Any()
@@ -66,7 +65,6 @@ class PrivilegedSelfUpdater(context: Context) {
         }
     }
 
-    /** The caller must show its native confirmation after prepare and before this one-shot call. */
     fun install(prepared: PreparedSelfUpdate): Map<String, Any?> {
         if (prepared.owner !== owner || prepared.closed.get() || !prepared.consumed.compareAndSet(false, true))
             return SelfUpdateReceipt("invalid", "confirmationExpired").toMap()
@@ -82,13 +80,11 @@ class PrivilegedSelfUpdater(context: Context) {
             prepared.transport.verifyIdentity()
             SelfUpdatePolicy.requireIdentity(prepared.transport.uid)
             val requestId = UUID.randomUUID().toString()
-            // A synchronous durable write precedes even opening the install stream or the Binder start RPC.
             synchronized(globalGuard) {
                 if (!preferences.edit().clear().putString("state", "pending").putString("backend", prepared.backend)
                         .putString("requestId", requestId).putLong("versionCode", prepared.versionCode)
                         .putLong("size", prepared.snapshot.size).putString("sha256", prepared.sha256)
                         .putStringSet("signers", prepared.identity.signers).commit()) {
-                    // commit already changed memory; this attempt never reached the transport.
                     preferences.edit().clear().apply()
                     throw SelfUpdateException("persistenceFailed")
                 }
@@ -127,7 +123,6 @@ class PrivilegedSelfUpdater(context: Context) {
         return receipt.toMap()
     }
 
-    /** A request or CLI Success is not installation evidence: only the live installed APK is. */
     fun reconcile(): Map<String, Any?> {
         val before = synchronized(globalGuard) { pendingRecord() }
         val (requestId, pending) = before
@@ -138,14 +133,12 @@ class PrivilegedSelfUpdater(context: Context) {
             val installed = actual.identity
             val source = actual.source.takeIf { installed.versionCode == pending.versionCode }
             val size = source?.length()
-            // Only a previously digest-verified installed receipt can skip the APK read.
             val cached = SelfUpdateRecovery.canReuseInstalled(pending, installed, size, actual.lastUpdateTime)
             val hash = if (cached) null else source?.inputStream()?.use { SelfUpdatePolicy.hash(it) }
             SelfUpdateRecovery.state(pending, installed, size, hash, synchronized(globalGuard) { installing }, actual.lastUpdateTime)
                 .also { if (it == "installed") verifiedLastUpdateTime = actual.lastUpdateTime.coerceAtLeast(0) }
         } catch (_: Exception) { "unknown" }
         return synchronized(globalGuard) {
-            // Hashing is slow. Never overwrite a newer request or a concurrently finalized receipt.
             if (pendingRecord() == before && preferences.getString("requestId", null) == requestId) {
                 preferences.edit().putString("state", next)
                     .putLong("verifiedLastUpdateTime", if (next == "installed") verifiedLastUpdateTime else 0)
@@ -156,7 +149,6 @@ class PrivilegedSelfUpdater(context: Context) {
         }
     }
 
-    /** Risk confirmation belongs to the native UI; this acknowledges no install and sends nothing. */
     fun acknowledgeUnknown(): Map<String, Any?> {
         val current = reconcile()
         if (current["state"] == "installed" || current["state"] == "superseded") return current
@@ -164,7 +156,6 @@ class PrivilegedSelfUpdater(context: Context) {
             val latest = pendingMap()
             if (installing || reservation != null || latest["state"] != "unknown") return latest
             if (!preferences.edit().putString("state", "none").commit()) {
-                // commit changes memory even on failure. Keep the receipt for an explicit retry.
                 preferences.edit().putString("state", "unknown").commit()
                 return latest + mapOf("errorCode" to "persistenceFailed")
             }
@@ -193,7 +184,6 @@ class PrivilegedSelfUpdater(context: Context) {
         if (directory.canonicalFile != File(context.filesDir.canonicalFile, "self-update-v1")) throw SelfUpdateException("invalidPath")
         val file = File(directory, UUID.randomUUID().toString() + ".apk")
         try {
-            // Android streams constructed from a FileDescriptor do not own it.
             val fd = Os.open(source.path, OsConstants.O_RDONLY or OsConstants.O_CLOEXEC or OsConstants.O_NOFOLLOW, 0)
             val size = try {
                 FileInputStream(fd).use { input ->
@@ -235,7 +225,6 @@ class PrivilegedSelfUpdater(context: Context) {
 
 internal fun stableSelfUpdateFailure(error: Exception): SelfUpdateException = when {
     error is SelfUpdateException -> error
-    // Os.open throws errno directly; FileOutputStream.write wraps it in IOException.
     (error as? ErrnoException ?: error.cause as? ErrnoException)?.errno == OsConstants.ENOSPC ->
         SelfUpdateException("storage")
     else -> SelfUpdateException("unavailable")

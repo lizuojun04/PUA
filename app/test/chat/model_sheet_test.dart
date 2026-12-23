@@ -1,8 +1,3 @@
-// The model sheet: channel filter, model cards, the capsule effort selector.
-// Behaviour, geometry (insets, equal cards, one dismissal handle) and goldens
-// (light + dark). Regenerate with
-// `flutter test --update-goldens test/chat/model_sheet_test.dart`.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
@@ -25,7 +20,6 @@ import 'support/harness.dart';
 const _off = ReasoningEffort('off', 'Off', null);
 const _high = ReasoningEffort('high', 'High', null);
 
-/// DeepSeek (two models with efforts) + OpenRouter (one without efforts).
 final multiCatalog = ModelCatalog(
   defaultSelection: testCatalog.defaultSelection,
   routableProviders: const ['deepseek-official', 'openrouter'],
@@ -51,8 +45,6 @@ const _low = ReasoningEffort('low', 'Low', null);
 const _medium = ReasoningEffort('medium', 'Medium', null);
 const _max = ReasoningEffort('max', 'Max', null);
 
-/// DeepSeek + a custom provider whose models think but name no default
-/// effort (what the pi-ai adapter lists for a hand-declared model).
 final customCatalog = ModelCatalog(
   defaultSelection: testCatalog.defaultSelection,
   routableProviders: const ['deepseek-official', 'custom-mygw'],
@@ -66,7 +58,6 @@ final customCatalog = ModelCatalog(
   failures: const [],
 );
 
-/// More channels than one capsule row holds.
 final crowdedCatalog = ModelCatalog(
   defaultSelection: testCatalog.defaultSelection,
   routableProviders: const [],
@@ -78,8 +69,6 @@ final crowdedCatalog = ModelCatalog(
   failures: const [],
 );
 
-/// A third-party channel whose long names the user saw cut ("GPT 5.6 ···").
-/// The name lane is only ~109 dp on a 390 dp phone: 16 on one line does not fit.
 const longNameCatalog = ModelCatalog(
   defaultSelection: ModelSelection(provider: 'chatgpt', model: 'gpt-6-astra-pro'),
   routableProviders: ['chatgpt'],
@@ -94,8 +83,6 @@ const longNameCatalog = ModelCatalog(
   failures: [],
 );
 
-/// #1627: a gateway's display names carry the price ("GLM-5.3 · x0.79"), a
-/// custom channel's may be the full model id.
 const priceTagCatalog = ModelCatalog(
   defaultSelection: ModelSelection(provider: 'gw', model: 'glm-5.3'),
   routableProviders: ['gw'],
@@ -131,8 +118,6 @@ Future<ChatHarness> _openSheet(
   return harness;
 }
 
-/// Opens the sheet from a bare page, so a large-text test measures the sheet
-/// itself rather than the chat shell behind it.
 Future<void> _openSheetAlone(WidgetTester tester, ModelCatalog catalog, {double textScale = 1}) async {
   usePhoneView(tester);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -214,9 +199,7 @@ void main() {
     expect(shortModelName('deepseek_v41_flash'), 'V41 Flash');
     expect(shortModelName('GLM-4.6'), 'GLM 4.6');
     expect(shortModelName('DeepSeek'), 'DeepSeek');
-    // A relay's vendor/model id keeps only the model's own name.
     expect(shortModelName('deepseek/deepseek-v4.1-flash-1017-free'), 'V4.1 Flash 1017 Free');
-    // Another vendor's path stays: two vendors' same-named models still read apart.
     expect(shortModelName('vendor-a/shared'), isNot(shortModelName('vendor-b/shared')));
   });
 
@@ -228,7 +211,6 @@ void main() {
       expect(find.text('V4 Pro'), findsOneWidget);
       expect(find.text('V41 Flash'), findsOneWidget);
       expect(find.text('思考深度'), findsOneWidget);
-      // Only the effort selector is a segmented pill.
       expect(find.byType(SegmentedPill<String>), findsOneWidget);
       for (final label in ['不思考', '低', '高', '最高']) {
         expect(find.text(label), findsOneWidget);
@@ -252,7 +234,6 @@ void main() {
       expect(find.text('V4 Pro'), findsOneWidget);
       expect(find.text('GLM 4.6'), findsNothing);
       expect(harness.controllers['s1']!.models, isEmpty, reason: 'filter');
-      // The selected model's efforts stay on screen while browsing.
       expect(find.text('思考深度'), findsOneWidget);
 
       await tester.tap(find.text('V41 Flash'));
@@ -275,7 +256,6 @@ void main() {
       expect(picked.reasoningEffort, isNull);
       expect(find.text('思考深度'), findsNothing);
 
-      // Back to a model with efforts: its default comes in.
       await tester.tap(find.text('GLM 4.6'));
       await pumpFrames(tester, 6);
       expect(find.text('思考深度'), findsOneWidget);
@@ -348,7 +328,6 @@ void main() {
       );
       expect(find.text('需要 API Key'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '填写 API Key'), findsOneWidget);
-      // The other way in: a provider with its own Base URL and key.
       expect(find.widgetWithText(TextButton, '添加其他渠道'), findsOneWidget);
     });
 
@@ -375,7 +354,6 @@ void main() {
         expect(tester.widget<Text>(text).maxLines, 2, reason: 'a long name may use a second line');
         expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse, reason: '$name fits whole');
       }
-      // The description keeps its single line, cut with an ellipsis.
       expect(tester.widget<Text>(find.text('长上下文，擅长复杂推理')).maxLines, 1);
       expect(tester.takeException(), isNull);
     });
@@ -451,7 +429,6 @@ void main() {
         expect(pro.top, moreOrLessEquals(flash.top, epsilon: 0.5));
         expect(flash.left - pro.right, moreOrLessEquals(12, epsilon: 0.5));
 
-        // Filter and effort pill span exactly the cards' width.
         final pills = find.byType(SegmentedPill<String>);
         for (var i = 0; i < pills.evaluate().length; i++) {
           final pill = tester.getRect(pills.at(i));
@@ -459,7 +436,6 @@ void main() {
           expect(pill.right, moreOrLessEquals(flash.right, epsilon: 0.5));
         }
 
-        // Removing the close key must also reclaim its column and gutter.
         final title = tester.getRect(find.text('选择模型'));
         expect(find.byType(SheetDragHandle), findsOneWidget);
         expect(find.byTooltip('关闭'), findsNothing);

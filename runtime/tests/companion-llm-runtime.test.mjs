@@ -1,6 +1,3 @@
-// Real pinned 0.3 LlmRuntime, Cordis and AgentRegistry. The adapter, Agent
-// shape and recall coordinator are controlled peers: this is a package boundary
-// test, not a full AgentLoop or physical-provider admission claim.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -180,7 +177,7 @@ integration('0.3 LLM physical admission guard rejects retirement queued after ad
   const f = await fixture(t), a = await admitted(f);
   const request = f.engine.dshGoRecall.bindRequest(f.request({ sessionId: a.agent.id }), a.origin);
   await f.engine.dshGoRecall.beforeFetch(request);
-  f.engine.dshGoRecall.guardFetch(request); // establish that the valid request really is admitted
+  f.engine.dshGoRecall.guardFetch(request);
   await f.engine.dshGoRecall.beforeFetch(request);
   a.retire();
   assert.throws(() => f.engine.dshGoRecall.guardFetch(request), { code: 'COMPANION_RECALL_RETIRED' });

@@ -18,7 +18,6 @@ assert tools_build['packages']==json.loads(lock.read_text()), 'tools root packag
 assert (a.tools_root/'sbin/dsh-init').read_text().rstrip().endswith('exec /usr/bin/python3 -u /usr/local/lib/dsh/guest-agent.py --epoch '+'01'*32), 'tools root must use the fixed host-test epoch'
 assert (a.tools_root/'workspace/needle.txt').is_file(), 'tools root must be the linux-job test fixture'
 out=a.output.resolve();out.mkdir(parents=True,exist_ok=False);root=out/'build-root';root.mkdir();image=out/'image';image.mkdir()
-# Host-only historical handoff fixture; production assets use build-linux-assets.py.
 with tarfile.open(a.alpine) as t:t.extractall(root,filter='tar')
 with tarfile.open(a.diskimage) as t:
  for name in ['bbl64.bin','kernel-riscv64.bin']:(image/name).write_bytes(t.extractfile('diskimage-linux-riscv-2018-09-23/'+name).read())
@@ -48,12 +47,10 @@ for name,tree in [('bootstrap.ext4',root),('empty.ext4',None)]:
  r=subprocess.run(cmd,capture_output=True);commands.append({'argv':cmd,'exitCode':r.returncode});(out/(name+'.stdout')).write_bytes(r.stdout);(out/(name+'.stderr')).write_bytes(r.stderr);assert r.returncode==0
  with target.open('rb') as inp,(image/(name+'.gz')).open('wb') as raw:
   with gzip.GzipFile(filename='',fileobj=raw,mode='wb',mtime=0) as z:shutil.copyfileobj(inp,z)
-# Host-only tools fixture; source tree is not modified and links not dereferenced.
 with tarfile.open(image/'tools.block','w:gz',dereference=False) as t:
     for f in sorted(a.tools_root.iterdir()):t.add(f,arcname=f.name,recursive=True)
     t.add(ROOT/'runtime/ohos/linux/guest-agent.py',arcname='usr/local/lib/dsh/guest-agent.py')
 with (image/'tools.block').open('r+b') as f:f.truncate(((image/'tools.block').stat().st_size+511)//512*512)
-# Writable fixture files are fresh copies; the pinned source archive stays untouched.
 v=out/'candidate';v.mkdir();shutil.copyfile(image/'empty.ext4',v/'target.ext4');shutil.copyfile(a.alpine,v/'download.block')
 with (v/'download.block').open('r+b') as f:f.truncate((a.alpine.stat().st_size+511)//512*512)
 (v/'install.cfg').write_text(json.dumps({'version':1,'machine':'riscv64','memory_size':512,'bios':str(image/'bbl64.bin'),'kernel':str(image/'kernel-riscv64.bin'),'cmdline':'console=hvc0 root=/dev/vda ro init=/sbin/dsh-init','drive0':{'file':str(image/'bootstrap.ext4'),'readOnly':True},'drive1':{'file':str(v/'download.block'),'readOnly':True},'drive2':{'file':str(v/'target.ext4')},'drive3':{'file':str(image/'tools.block'),'readOnly':True},'eth0':{'driver':'user'}})+'\n')

@@ -6,10 +6,6 @@ import android.os.IBinder
 import android.os.IInterface
 import android.os.Parcel
 
-// A hand-written Binder (not AIDL, so no `buildFeatures { aidl }` and so the whole
-// contract type-checks as plain Kotlin). One method: a request Bundle in, a response
-// Bundle out. probe / release / destroy are just ops inside the Bundle (see Proto), so
-// the Shizuku binder and the adb stream carry exactly the same payloads.
 interface IPrivilegedDisplay : IInterface {
     fun execute(request: Bundle): Bundle
 

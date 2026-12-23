@@ -119,7 +119,6 @@ class MarketError extends Error {
 }
 async function body(response: Response): Promise<string> {
   if (!response.ok) {
-    // Initiate cancellation without waiting for a possible tee sibling.
     void response.body?.cancel().catch(() => {});
     throw new MarketError('upstream-http', response.status);
   }
@@ -169,20 +168,17 @@ function snapshot(value: unknown): value is Snapshot {
     return false;
   }
 }
-/** Why a refresh failed, without URLs, response bodies or upstream exception messages. */
 function logFailure(what: string, e: unknown): void {
   const reason = e instanceof MarketError ? e.reason
     : e instanceof Error && ['TypeError', 'SyntaxError', 'AbortError', 'TimeoutError'].includes(e.name)
       ? e.name : 'Error';
   console.error(what, reason, e instanceof MarketError ? e.status ?? null : null);
 }
-/** Both files from [base], validated together. */
 async function fetchCatalog(base: string): Promise<Snapshot> {
   const [index, sidecar] = await Promise.all(
     ['index.json', 'pua.json'].map(async (file) =>
       body(await fetch(base + file, {
         headers: { Accept: 'application/json', 'User-Agent': 'dshgo-share (+https://go.chimneys.ai)' },
-        // workerd rejects 'error'; manual + body() rejects every 3xx without following it.
         redirect: 'manual',
         signal: AbortSignal.timeout(10_000),
       })),
@@ -191,8 +187,6 @@ async function fetchCatalog(base: string): Promise<Snapshot> {
   if (!validateCatalog(JSON.parse(index!), JSON.parse(sidecar!))) throw new MarketError('invalid-catalog');
   return { at: Date.now(), index: index!, sidecar: sidecar! };
 }
-// Share only fully consumed, validated strings within the same environment.
-// Each caller still checks its KV snapshot and owns its fallback and writes.
 const refreshing = new WeakMap<Env, Map<string, Promise<Snapshot>>>();
 function refresh(env: Env, base: string, ctx: Ctx): Promise<Snapshot> {
   let flights = refreshing.get(env);
@@ -203,8 +197,6 @@ function refresh(env: Env, base: string, ctx: Ctx): Promise<Snapshot> {
     if (flights.get(base) === task) flights.delete(base);
   });
   flights.set(base, task);
-  // Keep the originating request's fetch/body reads alive for overlapping
-  // callers if it disconnects. Both upstream fetches retain their 10s timeout.
   ctx.waitUntil(task.catch(() => {}));
   return task;
 }
@@ -214,26 +206,22 @@ async function remember(env: Env, key: string, value: Snapshot): Promise<void> {
   try {
     await env.QUOTA?.put(key, JSON.stringify(value));
   } catch {
-    /* current response remains available; old KV copy survives */
   }
 }
 async function catalog(env: Env, ctx: Ctx): Promise<{ value: Snapshot; stale: boolean }> {
   const base = marketSource(env),
     key = 'market:v1:' + base;
   let previous = memory.get(key);
-  // KV intentionally has no expiry: keep the last valid snapshot through outages.
   try {
     const saved = await env.QUOTA?.get(key);
     if (saved) {
       const parsed: unknown = JSON.parse(saved);
-      // Only a newer snapshot can replace the already validated memory entry.
       if (
         (!previous || (record(parsed) && typeof parsed.at === 'number' && parsed.at > previous.at)) &&
         snapshot(parsed)
       ) previous = parsed;
     }
   } catch {
-    /* memory fallback */
   }
   if (previous && Date.now() - previous.at < TTL) return { value: previous, stale: false };
   try {
@@ -246,11 +234,6 @@ async function catalog(env: Env, ctx: Ctx): Promise<{ value: Snapshot; stale: bo
     throw e;
   }
 }
-/** The cron (wrangler.jsonc, every 10 minutes): a fresh valid catalog onto
- *  the public bucket, market/index.json and market/pua.json, where apps
- *  read it without the Worker (DL_BASE_URL, docs/design/plugin-seams.md),
- *  and into the snapshot the /market/ routes serve. Fetch or validation failure
- *  returns before publishing; bucket and snapshot writes are independent. */
 export async function publishMarket(env: Env): Promise<void> {
   const base = marketSource(env);
   let value: Snapshot;
@@ -341,8 +324,6 @@ export async function market(request: Request, env: Env, ctx: Ctx): Promise<Resp
   const statsHtml = statParts.length
     ? `<p class="stats">${statParts.map((s) => `<span class="badge">${esc(s)}</span>`).join('')}</p>`
     : '';
-  // Custom-scheme link never resolves DNS; keep legacy host so shipped v1.6.1 clients
-  // (which only match go.dshtui.com) and v1.6.2+ clients (which accept both) all open it.
   const deep = 'pua://go.dshtui.com/p/' + encodeURIComponent(name!);
   const labels: Record<string, string> = zh
     ? {

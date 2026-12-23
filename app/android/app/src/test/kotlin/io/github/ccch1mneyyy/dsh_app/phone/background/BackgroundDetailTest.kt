@@ -58,7 +58,6 @@ class BackgroundDetailTest {
         assertEquals(600, BackgroundTree.detailPrefixCount(elements))
         val text = render(elements.take(600), complete = false)
         assertTrue(text.contains("未读取的节点数量未知"))
-        // Even a known finished scan cannot imply that an unknown serialized prefix is complete.
         for (complete in listOf(true, null)) {
             val rendered = BackgroundTree.render("b-2147483648", "测😀".repeat(20), true, false,
                 elements.take(1), background = true, poorTree = true, detailed = true, treeComplete = complete)

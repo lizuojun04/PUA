@@ -11,7 +11,6 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Chinese name of a phone tool (`tap`, `mcp__phone__tap`, …).
 String phoneToolLabel(String tool) {
   final name = tool.startsWith('mcp__phone__') ? tool.substring('mcp__phone__'.length) : tool;
   return switch (name) {
@@ -45,7 +44,6 @@ String phoneDecisionLabel(PhoneLogEntry e) => switch (e.decision) {
     'stale' => appL10n.phoneDecisionScreenChanged,
     _ => appL10n.phoneDecisionFailed,
   },
-  // 系统操作's own words, for what isn't simply done or failed (HarmonyOS).
   PhoneDecision.unknown => switch (e.rawDecision) {
     'opened_ui' => appL10n.systemActionsOpenedUi,
     'reminder_scheduled' => appL10n.harmonyReminderSet,
@@ -64,7 +62,6 @@ String formatLogTime(DateTime? t, {DateTime? now}) {
   return '${appL10n.monthDay(t)} $hm';
 }
 
-/// One action-log line: what was done, in which app, when, and how it was decided.
 class ActionLogRow extends StatelessWidget {
   const ActionLogRow(this.entry, {super.key});
 
@@ -100,7 +97,6 @@ class ActionLogRow extends StatelessWidget {
   }
 }
 
-/// 操作记录: every step DSH took on the phone (no screen contents).
 class PhoneActionLogPage extends ConsumerStatefulWidget {
   const PhoneActionLogPage({super.key});
 

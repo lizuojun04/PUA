@@ -1,6 +1,5 @@
 import { isMainThread } from 'node:worker_threads';
 
-// Workers inherit the host's --import, but never own or migrate app history.
 if (isMainThread) {
   const { borrowInstalledOwnership } = await import('../../ohos/publication/index.mjs');
   borrowInstalledOwnership();

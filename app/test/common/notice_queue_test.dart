@@ -27,7 +27,6 @@ Future<void> _burst(WidgetTester tester) async {
   await tester.tap(find.text('show first'));
   await tester.pumpAndSettle();
   expect(find.text('first'), findsOneWidget);
-  // Both callbacks arrive while the current notice is still reversing.
   await tester.tap(find.text('show middle'));
   await tester.tap(find.text('show latest'));
   await tester.pumpAndSettle();

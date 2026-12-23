@@ -1,8 +1,3 @@
-// The streaming recognizer's model: sherpa-onnx's bilingual Chinese–English
-// zipformer (int8, Apache-2.0), four files fetched one by one from Hugging Face
-// (its mirror when that does not answer), each resumable and checked against its
-// pinned SHA-256 once, as it lands. About 198 MB.
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -30,7 +25,6 @@ class StreamingAsrModelManifest {
     required this.tokens,
   });
 
-  /// Tried in order for each file.
   final List<String> hosts;
   final String repository;
   final String revision;
@@ -55,7 +49,6 @@ class StreamingAsrModelManifest {
 const streamingAsrDefaultBytes = 198270793;
 
 const streamingAsrDefaultManifest = StreamingAsrModelManifest(
-  // huggingface.co, then hf-mirror.com (often the only one reachable in China).
   hosts: ['https://huggingface.co', 'https://hf-mirror.com'],
   repository: 'csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20',
   revision: '98590b7ed6443e77b714204da2757d75e1a642f4',
@@ -88,8 +81,6 @@ class StreamingAsrDownloadProgress {
 
 class StreamingAsrDownloadCancelled implements Exception {}
 
-/// One owner writes this directory. Cancel keeps the `.part` files; delete waits for the writer.
-/// The ONNX Runtime sherpa-onnx brings (pubspec.yaml); a trial is per version.
 const streamingAsrNativeKey = 'ort-1.27.0';
 
 class StreamingAsrModelStore {
@@ -102,13 +93,11 @@ class StreamingAsrModelStore {
   HttpClient? _client;
   bool _cancelled = false;
 
-  /// The recognizer's first run here; its marks go when the model is deleted.
   late final trial = NativeTrial(directory, streamingAsrNativeKey);
 
   File _file(StreamingAsrFile file) => File('${directory.path}/${file.name}');
   File _part(StreamingAsrFile file) => File('${directory.path}/${file.name}.part');
 
-  /// Ready when every file is there at its size (each was checked as it landed).
   Future<StreamingAsrModel?> installed() async {
     for (final file in manifest.files) {
       final local = _file(file);
@@ -117,7 +106,6 @@ class StreamingAsrModelStore {
     return manifest.paths(directory.path);
   }
 
-  /// Bytes already here: whole files and the parts of the one under way.
   Future<int> downloadedBytes() async {
     var done = 0;
     for (final file in manifest.files) {
@@ -152,7 +140,6 @@ class StreamingAsrModelStore {
     try {
       await _running;
     } catch (_) {
-      // The download reports its own end; cancelling only waits for it.
     }
   }
 
@@ -205,7 +192,6 @@ class StreamingAsrModelStore {
     }
   }
 
-  /// [file] into its `.part` from the first host that serves it.
   Future<void> _fetchFile(
     StreamingAsrFile file,
     int before,
@@ -242,7 +228,7 @@ class StreamingAsrModelStore {
       final response = await request.close().timeout(const Duration(seconds: 30));
       _checkCancelled();
       if (response.statusCode == HttpStatus.ok) {
-        offset = 0; // The server ignored the range: start over.
+        offset = 0;
       } else if (response.statusCode != HttpStatus.partialContent) {
         throw HttpException('HTTP ${response.statusCode}', uri: url);
       }
@@ -271,7 +257,6 @@ class StreamingAsrModelStore {
         await output.close();
       }
       if (tooLong) {
-        // Not the file it should be: nothing of it is kept.
         await part.delete();
         throw HttpException('Larger than expected: ${file.name}', uri: url);
       }

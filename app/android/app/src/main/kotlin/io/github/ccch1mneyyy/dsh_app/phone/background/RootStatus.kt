@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** available is the last explicit probe result; null means not checked yet. */
 data class RootStatus(
     val checked: Boolean = false,
     val available: Boolean? = null,
@@ -14,14 +13,12 @@ data class RootStatus(
     )
 }
 
-/** A cancelled startup cannot publish a late connection. No process operations here. */
 internal class RootState {
     private var generation = 0L
     private var value = RootStatus()
     @Synchronized fun status(): RootStatus = value
     @Synchronized fun current(ticket: Long): Boolean = ticket == generation && value.starting
     @Synchronized fun note(reason: String) { value = value.copy(reasonCode = reason) }
-    /** The predicate and ticket creation share the same admission critical section. */
     @Synchronized fun beginIfAllowed(mayStart: () -> Boolean): Long? =
         if (mayStart()) begin() else null
     @Synchronized fun begin(): Long {

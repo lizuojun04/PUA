@@ -160,7 +160,6 @@ def main():
                     original = file_state(config['source'])
                     first = row['first'] = run({**config, 'stop': phase}, True)
                     gate = event(first, 'gate')
-                    # Always perform restart, even when old code has no marker.
                     if gate:
                         row['afterKill'] = {'state': state(config['home']), 'ledger': ledger(config['home']),
                                             'temporary': file_state(gate['source']), 'final': file_state(gate['target']),
@@ -215,7 +214,6 @@ def main():
                 if len(publications) == 2:
                     check(row, publications[0]['atomic'] == publications[1]['atomic'] == 'available', 'success must be observable as available')
                     check(row, publications[0]['state'] == publications[1]['state'], 'same-process subsequent successful native call must not rewrite the fuse record')
-                # Starting an idle engine must not itself arm. Only its real call does.
                 idle = row['idle'] = run({**config, 'operation': 'startup-only'})
                 check(row, bool(event(idle, 'startup') and event(idle, 'startup')['atomic'] == 'available'), 'same-build idle engine reports stored available')
                 second = row['newProcess'] = run({**config, 'targets': [str(directory / 'third')]})

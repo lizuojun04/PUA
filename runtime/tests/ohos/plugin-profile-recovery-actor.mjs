@@ -1,4 +1,3 @@
-// Separate process actor: real manager publishes; public lifecycle event marks crash boundary.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync, readlinkSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
@@ -57,7 +56,6 @@ if (mode === 'crash' || mode === 'active-read') {
   } finally { dispose(); await cleanup(); }
 } else {
   const state = JSON.parse(await readFile(statePath, 'utf8'));
-  // No network is involved in startup recovery or an explicit local reset.
   globalThis[Symbol.for('dsh.go.ohos.plugins')] = createPluginBackend({ fetchImpl() { throw new Error('unexpected recovery network'); } });
   assert.equal(readManifest(state.dir).dependencies[name], '2.0.0', 'child left the published uncommitted version on disk');
   assert.equal(link(state.dir), state.afterLink);

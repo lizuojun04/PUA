@@ -47,7 +47,6 @@ function hostEdge(name, range, hostPackages) {
     ...(host.declarer === undefined ? {} : { declarer: host.declarer }) };
 }
 
-/** Resolve a complete fixed graph without writing profile files or importing package code. */
 export async function resolveGraph({ spec, registryClient, hostPackages = new Map(), signal }) {
   const nodes = new Map();
   async function visit(request, optional = false) {

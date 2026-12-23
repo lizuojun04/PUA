@@ -222,7 +222,6 @@ def prepare_inputs():
         'runtime/ohos/process/files/workspace-edit.mjs':'runtime/ohos/process/files/workspace-edit.mjs',
         'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/pua-deletion.mjs':'runtime/session-deletion/core.mjs',
     }
-    # Admission before Node: hashes plus current connection shape, never a behavior verdict.
     for name in provider_names:
         if ident(payload/name)['sha256'] != final_pins[name]['sha256']:
             raise PreparationBlocked('Provider is not the current final OH pin: '+name)

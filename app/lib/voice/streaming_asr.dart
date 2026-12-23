@@ -22,7 +22,6 @@ final class StreamingAsrFinal extends StreamingAsrEvent {
   const StreamingAsrFinal(super.text);
 }
 
-/// A synchronous decoder owned exclusively by the recognition isolate.
 abstract interface class StreamingAsrDecoder {
   void feed(Float32List samples);
   String get text;
@@ -34,7 +33,6 @@ abstract interface class StreamingAsrDecoder {
 
 typedef StreamingAsrDecoderFactory = StreamingAsrDecoder Function(StreamingAsrModel model);
 
-/// 16 kHz mono PCM16LE in; ordered hypotheses out. This does not start the microphone.
 class StreamingAsr {
   StreamingAsr({StreamingAsrDecoderFactory createDecoder = _SherpaDecoder.new})
     : _createDecoder = createDecoder; // ignore: prefer_initializing_formals
@@ -49,14 +47,11 @@ class StreamingAsr {
   var _disposed = false;
   var _feeding = 0;
 
-  /// Frames queued for the decoder at most (a second of 20 ms frames); past
-  /// that a decoder slower than speech drops new audio rather than lag further.
   static const maxQueued = 50;
 
   Stream<StreamingAsrEvent> get events => _events.stream;
   bool get active => _active && _loadedRun == _run;
 
-  /// Replaces any previous recognition. Subscribe to [events] before feeding PCM.
   Future<void> start(StreamingAsrModel model) {
     if (_disposed) return Future.error(StateError('StreamingAsr is disposed'));
     final run = ++_run;
@@ -74,7 +69,6 @@ class StreamingAsr {
     });
   }
 
-  /// Resolves after decoding this frame. Await it when applying backpressure.
   Future<void> feed(Uint8List pcm16le) {
     if (_disposed) return Future.error(StateError('StreamingAsr is disposed'));
     if (pcm16le.length.isOdd) return Future.error(const FormatException('PCM16 must contain whole samples'));
@@ -98,8 +92,6 @@ class StreamingAsr {
     });
   }
 
-  /// Flushes queued audio and emits its final text. Cancellation drops queued audio and results.
-  /// Both forms release the stream and model before returning.
   Future<void> stop({bool finalize = true}) {
     if (_disposed) return _tail;
     if (!finalize) _run++;

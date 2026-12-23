@@ -1,7 +1,3 @@
-// Runs with Node 24 (see webview-fork-fixture.mjs for the environment). Executes
-// the actual component callback and attribute expressions of the prepared fork
-// with ArkWeb as a double. Whether a page really follows, or a renderer really
-// reports, is the device's to prove.
 import assert from 'node:assert/strict';
 import { stripTypeScriptTypes } from 'node:module';
 import test from 'node:test';
@@ -10,8 +6,6 @@ import { forkClasses, forkSource, RenderExitReason } from './webview-fork-fixtur
 
 const view = forkSource('OhosWebView.ets');
 
-// As webview-security-contract.mjs: pinned sections with no braces in strings or
-// comments. A changed shape is refused rather than executed as a rewrite.
 function body(text, anchor) {
   const start = text.indexOf(anchor);
   assert.ok(start >= 0 && text.indexOf(anchor, start + 1) === -1, anchor);
@@ -42,7 +36,6 @@ const appear = vm.runInNewContext(stripTypeScriptTypes(`(function () {${body(vie
 const exited = vm.runInNewContext(stripTypeScriptTypes(
   `(function (event: OnRenderExitedEvent) {${body(web, '.onRenderExited((event: OnRenderExitedEvent) =>')}})`));
 
-/** The struct as ArkUI would hold it: its @State initialiser, then aboutToAppear. */
 function component(webView) {
   const struct = { webView, subscriber: null, disposed: false };
   struct.darkMode = evaluate(initial).call(struct);

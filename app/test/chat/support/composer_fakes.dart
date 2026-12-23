@@ -1,8 +1,3 @@
-// Fakes for the composer's `@` references and voice input: an RPC carrier
-// that answers like DSH 0.2.1-rc.2 did against a throwaway `dsh web`
-// (`fileReferences/list`, `sessionReferenceResolver/candidates`,
-// `session/list`, `speech/*`), and a scripted voice bridge.
-
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -11,8 +6,6 @@ import 'package:dsh_client/dsh_client.dart';
 
 typedef RpcHandler = Object? Function(Map<String, Object?> args);
 
-/// Answers unary calls from [handlers]; anything else is a 404, as the HTTP
-/// carrier reports an endpoint the Host does not serve.
 class FakeRpcCarrier extends DshCarrier {
   FakeRpcCarrier(this.handlers);
 
@@ -47,11 +40,8 @@ class FakeRpcCarrier extends DshCarrier {
   Future<void> close() async {}
 }
 
-/// The workspace of the reference fixtures.
 const fakeCwd = '/root/shop';
 
-/// A host with a small workspace and a few conversations; `main` is the
-/// open one, `child` its subagent.
 FakeRpcCarrier referenceHost({DateTime? now}) {
   final t = now ?? DateTime(2026, 10, 24, 12);
   int ago(Duration d) => t.subtract(d).millisecondsSinceEpoch;
@@ -144,7 +134,6 @@ String _parent(String path) {
   return slash < 0 ? '' : path.substring(0, slash);
 }
 
-/// A voice bridge driven by the test.
 class FakeVoiceBridge implements VoiceBridge {
   FakeVoiceBridge({
     this.caps = const VoiceCapabilities(recognizer: true, recorder: true),
@@ -154,7 +143,6 @@ class FakeVoiceBridge implements VoiceBridge {
   VoiceCapabilities caps;
   VoicePermission permission;
 
-  /// What `stop` returns in recorder mode.
   Uint8List? recording;
 
   final calls = <String>[];
@@ -193,7 +181,6 @@ class FakeVoiceBridge implements VoiceBridge {
   Future<void> cancel() async => calls.add('cancel');
 }
 
-/// A canonical 16 kHz mono PCM16 WAV of [seconds] of silence.
 Uint8List silentWav(double seconds) {
   final samples = (seconds * 16000).round();
   final data = samples * 2;
@@ -220,7 +207,6 @@ Uint8List silentWav(double seconds) {
   return bytes.buffer.asUint8List();
 }
 
-/// `speech/catalog` with SenseVoice ready, as the voice-input bundle serves it.
 Map<String, Object?> readySpeechCatalog({String phase = 'standby'}) => {
   'providers': [
     {

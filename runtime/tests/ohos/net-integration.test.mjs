@@ -111,8 +111,6 @@ test('v8 controller preserves the first explicit abort reason and never sends th
   assert.equal(requests, 0);
 });
 
-// rc.1 removed provider-owned DNS pinning. Inject only the real transport
-// factory's lookup boundary; the provider still uses its public requestOnce.
 async function transportPolicy(t, options, values = {}) {
   const create = network.createDispatcher;
   network.createDispatcher = policyOptions => create({ ...policyOptions, ...options });

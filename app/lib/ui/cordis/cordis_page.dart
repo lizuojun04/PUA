@@ -1,8 +1,3 @@
-// Native mirror of the official Cordis panel (`dsh-client-ui-cordis`, the
-// badge at the bottom of DSH Web's sidebar): the Host's dynamic plugins,
-// grouped like the official panel (this conversation first). A row opens its
-// sheet; the plugin's own panel opens in DSH Web.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -29,12 +24,9 @@ StatusTone cordisTone(CordisPluginStatus status) => switch (status) {
   CordisPluginStatus.failed => StatusTone.error,
 };
 
-/// 「Cordis」: every dynamic plugin on the active host.
 class CordisPage extends ConsumerWidget {
   const CordisPage({super.key, this.sessionId});
 
-  /// The conversation open in the chat (its plugins come first); defaults to
-  /// the chat's current one.
   final String? sessionId;
 
   @override
@@ -45,7 +37,6 @@ class CordisPage extends ConsumerWidget {
     final current = sessionId ?? ref.watch(currentSessionProvider);
     final list = inventory.value;
     final groups = list == null ? null : cordisGroups(list, current);
-    // Group titles only when both groups have rows.
     final titled = groups != null && groups.current.isNotEmpty && groups.others.isNotEmpty;
     var index = 0;
     Widget row(CordisPlugin plugin) => FadeSlideIn(
@@ -93,7 +84,6 @@ class CordisPage extends ConsumerWidget {
   }
 }
 
-/// One plugin: status dot, name, purpose, and the status in words.
 class CordisPluginRow extends StatelessWidget {
   const CordisPluginRow({super.key, required this.plugin, required this.onTap});
 

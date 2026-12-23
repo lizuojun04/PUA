@@ -1,9 +1,3 @@
-// State behind the native automation-task editor: the phone's time zone, the
-// Host's workspaces, a new conversation to receive a task, the creation
-// request (the Host has no create Remote — like the official 「新建」, the
-// task is made by the model's `schedule_create` in its conversation) and
-// 「立即运行」.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -17,15 +11,11 @@ import 'connection_state.dart';
 import 'sessions_state.dart';
 import 'settings_state.dart';
 
-/// The phone's IANA time zone (the default for new rules).
 final deviceTimeZoneProvider = FutureProvider<String>((ref) => detectDeviceTimeZone());
 
-/// Workspaces of the active host (`workspace/follow` baseline); empty when
-/// the Host has none or doesn't answer in time.
 final hostWorkspacesProvider = FutureProvider.autoDispose<List<Workspace>>((ref) async {
   final client = ref.watch(activeConnectionProvider).value?.client;
   if (client == null) return const [];
-  // A one-shot read still owns its subscription after timeout or editor disposal.
   final first = StreamIterator(client.watchWorkspaces().where((u) => u is WorkspaceBaseline));
   ref.onDispose(() => unawaited(first.cancel()));
   try {
@@ -38,19 +28,14 @@ final hostWorkspacesProvider = FutureProvider.autoDispose<List<Workspace>>((ref)
   }
 });
 
-/// Where a new task's conversation is created and with which model.
 class ConversationPlan {
   const ConversationPlan({this.workspaceId, this.model});
 
-  /// Null: the app's default folder for new conversations.
   final String? workspaceId;
 
-  /// Null: the Host default.
   final ModelSelection? model;
 }
 
-/// Opens a new conversation like the new-chat button does (same folder and
-/// permission rule), in [plan]'s workspace, with its model.
 Future<String> startConversation(WidgetRef ref, ConversationPlan plan) async {
   final conn = ref.read(activeConnectionProvider).value;
   if (conn == null) throw const DshClosedException('not connected');
@@ -63,9 +48,7 @@ Future<String> startConversation(WidgetRef ref, ConversationPlan plan) async {
     if (conn.isLocal && !safeMode && ref.read(settingsProvider).autoApproveCommands) {
       try {
         await conn.client.setPermissionPreset(id, 'danger-full-access');
-      } on Object {
-        // Keep the default preset if the command is unavailable.
-      }
+      } on Object catch (_) {}
     }
     unawaited(ref.read(sessionsProvider.notifier).refresh());
   }
@@ -80,8 +63,6 @@ Future<String> startConversation(WidgetRef ref, ConversationPlan plan) async {
   return id;
 }
 
-/// The message that asks the conversation's model to create the task: one
-/// `schedule_create` call with exactly these arguments.
 String scheduleCreateRequest({
   required String title,
   required String prompt,
@@ -93,7 +74,6 @@ String scheduleCreateRequest({
   return appL10n.stateScheduleCreatePrompt(title, rule, args);
 }
 
-/// Why a creation request didn't produce a task (short, shown as is).
 class ScheduleCreateFailure implements Exception {
   const ScheduleCreateFailure(this.message);
   final String message;
@@ -102,9 +82,6 @@ class ScheduleCreateFailure implements Exception {
   String toString() => message;
 }
 
-/// Sends [request] into [sessionId] and waits until the Host catalog holds
-/// a new task of that conversation (preferring one titled [title]). Fails
-/// when the turn ends or errors without one, or after [timeout].
 Future<ScheduleTask> requestSchedule(
   DshClient client, {
   required String sessionId,
@@ -117,8 +94,6 @@ Future<ScheduleTask> requestSchedule(
 }) async {
   final known = {for (final t in await client.scheduleCatalog()) t.id};
   final done = Completer<ScheduleTask>();
-  // Host events can fail before prompt's RPC returns. Observe that interval;
-  // the await below still returns the task or throws the same failure.
   done.future.ignore();
   var running = false;
   Timer? idle;
@@ -136,9 +111,7 @@ Future<ScheduleTask> requestSchedule(
       ];
       final match = fresh.where((t) => t.title == title).firstOrNull ?? fresh.firstOrNull;
       if (match != null && !done.isCompleted) done.complete(match);
-    } on Object {
-      // A failed read is retried by the next event or poll.
-    }
+    } on Object catch (_) {}
   }
 
   final events = client.hostEvents.listen((event) {
@@ -174,7 +147,5 @@ Future<ScheduleTask> requestSchedule(
   }
 }
 
-/// 「立即运行」: uses the Host target-aware run API on 0.2.2; legacy Hosts
-/// retain the queued conversation prompt behavior.
 Future<void> runScheduleNow(DshClient client, ScheduleTask task, {String? timeZone}) =>
     client.runScheduledTask(task, timeZone: timeZone);

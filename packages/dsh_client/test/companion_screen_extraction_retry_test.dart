@@ -74,7 +74,7 @@ void main() {
       expect(store.messages().single['extraction_state'], 'pending');
 
       if (interruption == 'process restart') {
-        reopen(); // No end_turn or finishAgentMaintenance was delivered.
+        reopen();
       } else {
         if (interruption == 'continuation network failure') {
           final request = reserve(first)!;
@@ -148,7 +148,6 @@ void main() {
       expect(response.applied, isTrue, reason: response.code);
       expect(response.changedCardIds, isEmpty);
       expect(store.cards().single['id'], original.targetId);
-      // A changed kind or explicit keyword list changes the persisted creation.
       final distinct = apply(retry, 'changed-create', {
         ...after,
         if (shape == 'event time fields')
@@ -231,7 +230,6 @@ void main() {
       expect(store.cards().single['id'], cardId);
       expect(store.cards().single['pinned'], edit == 'pin');
       expect(store.cards().single['keywords'], [edit == 'pin' ? '雨衣' : '企鹅']);
-      // A new creation can coincide with the owner's edited card.
       final distinct = apply(retry, 'new-creation', {...fact, ...after, 'keywords': ['企鹅']});
       expect(distinct.changedCardIds, hasLength(1));
       expect(distinct.targetId, isNot(cardId));
@@ -317,8 +315,6 @@ void main() {
           expectedRowRev: card['row_rev']! as int, currentValueChange: true, realityKnown: true,
         );
       }
-      // A manual edit retires its old direct source. Explicit deletion can
-      // retain the independent clause of the same pending original.
       final otherSource = action == 'edit' ? show('screen::later', character) : source;
       final retry = start(character);
       final oldFact = store.applyAgentMemoryTool(
@@ -381,7 +377,7 @@ void main() {
       if (replay == 'invalid time anchor') {
         expect(result.code, 'invalid_event_time');
       } else if (replay == 'different time anchor') {
-        expect(result.changedCardIds, hasLength(1)); // Both sources support the wording, at different times.
+        expect(result.changedCardIds, hasLength(1));
       } else {
         expect(result.applied, isTrue, reason: result.code);
         expect(result.changedCardIds, isEmpty);
@@ -393,7 +389,7 @@ void main() {
       expect(store.cards(), hasLength(replay == 'different time anchor' ? 2 : 1));
       if (!timed) {
         final distinct = apply(retry, 'different-keywords', {...after, 'keywords': ['企鹅']});
-        expect(distinct.changedCardIds, hasLength(1)); // Coinciding with the user's edit is a new creation.
+        expect(distinct.changedCardIds, hasLength(1));
       }
       store.finishAgentMaintenance(turnId: retry, complete: true);
     });

@@ -1,5 +1,3 @@
-// Starting at login, with the user's own rights only. The system's entry is the
-// setting itself: nothing here remembers it a second time.
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, userInfo } from 'node:os';
@@ -22,7 +20,6 @@ async function put(file, text) {
   await writeFile(file, text, { mode: 0o600 });
 }
 const xml = text => text.replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]);
-// systemd reads %, $ and backslash itself; crontab reads %.
 const unitArg = text => `"${text.replace(/["\\]/g, '\\$&').replaceAll('%', '%%').replaceAll('$', '$$$$')}"`;
 const cronArg = text => `'${text.replaceAll("'", "'\\''").replaceAll('%', '\\%')}'`;
 
@@ -45,7 +42,6 @@ WantedBy=default.target
       await put(file, text(script));
       await run('systemctl', ['--user', 'daemon-reload']);
       await run('systemctl', ['--user', 'enable', NAME]);
-      // Allowed to everyone on most systems; where it is not, the service waits for a login.
       await run('loginctl', ['enable-linger']).catch(() => {});
     },
     async disable() {
@@ -86,7 +82,6 @@ const launchd = node => {
   return {
     on: () => readFile(file).then(() => true, () => false),
     current: script => has(file, text(script)),
-    // Read at the next login; loading it now would only start a second one.
     enable: script => put(file, text(script)),
     disable: () => rm(file, { force: true }),
   };
@@ -101,13 +96,11 @@ const registry = node => {
       const result = await run('reg', ['query', key, '/v', NAME]).catch(() => '');
       return /\bREG_SZ\s+(.+)/.exec(result)?.[1].trim() === command(script);
     },
-    // conhost keeps the console window of a login item away.
     enable: script => run('reg', ['add', key, '/v', NAME, '/t', 'REG_SZ', '/f', '/d', command(script)]),
     disable: () => run('reg', ['delete', key, '/v', NAME, '/f']),
   };
 };
 
-/** How this computer starts something at login, or undefined where nothing here can. */
 async function mechanism(node) {
   if (process.platform === 'win32') return registry(node);
   if (process.platform === 'darwin') return launchd(node);
@@ -115,7 +108,6 @@ async function mechanism(node) {
   if (await run('crontab', ['-l']).then(() => true, failure => failure.code === 1)) return cron(node);
 }
 
-/** `{supported, on, needsLogin?}`; `needsLogin`: it waits for the user to sign in, and ends when they sign out. */
 export async function readAutostart() {
   const entry = await mechanism(process.execPath);
   if (!entry) return { supported: false, on: false };
@@ -123,7 +115,6 @@ export async function readAutostart() {
   return { supported: true, on, ...(on && await entry.needsLogin?.() ? { needsLogin: true } : {}) };
 }
 
-/** A Node upgrade may have moved the executable the login item names. */
 export async function refreshAutostart(script) {
   const entry = await mechanism(process.execPath);
   if (await entry?.on() && !await entry.current(script)) await entry.enable(script);

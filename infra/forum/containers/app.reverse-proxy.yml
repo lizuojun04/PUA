@@ -29,7 +29,6 @@ templates:
 ##   2. 取消下面两行注释，只绑定到 127.0.0.1，别把 Discourse 直接暴露到公网；
 ##   3. 现有代理转发到 http://127.0.0.1:8080。
 #expose:
-#  - "127.0.0.1:8080:80"
 
 params:
   ## 中文检索由 Discourse 按 default_locale 自动处理，这里保持官方默认

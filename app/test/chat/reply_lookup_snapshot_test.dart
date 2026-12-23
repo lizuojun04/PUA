@@ -10,8 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../packages/dsh_client/test/support/fake_dsh.dart';
 import 'support/session_sync_host.dart';
 
-// Two real loopback connections with distinct same-named sessions. Equal
-// oldest/newest sequence numbers do not mean that the transcript is the same.
 class _Peer {
   _Peer(this.label, this.host, this.client, this.cut);
   String label;
@@ -78,7 +76,6 @@ class _Peer {
       'value': {'sessionId': 'fork-$label'},
     };
     host.onOpen = (socket, id, endpoint, _) {
-      // The chat's panels follow session/control too; this host sends none.
       if (endpoint == 'session/control') return;
       if (endpoint != 'session/follow') throw StateError(endpoint);
       socket.item(id, peer.snapshot());

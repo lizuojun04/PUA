@@ -1,8 +1,3 @@
-// The in-app half of notifications: a glass banner over every page when
-// something happens in a conversation the person isn't looking at, plus the
-// glue that tells the alert controller whether the app and the chat are on
-// screen and routes notification taps.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,18 +12,11 @@ import '../common/discard_guard.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Put it once inside the home route (the home shell does). It keeps the
-/// alert controller alive, feeds it the app lifecycle and whether the chat is
-/// the current route, routes notification taps, and shows the banner in the
-/// root overlay so it also appears over settings and other pages.
 class ChatAlertHost extends ConsumerStatefulWidget {
   const ChatAlertHost({super.key, this.child, this.onReveal});
 
-  /// Optional: the host itself draws nothing.
   final Widget? child;
 
-  /// A tap is opening a conversation: the shell closes its drawer, animated
-  /// for the banner (true), at once for a system notification (false).
   final ValueChanged<bool>? onReveal;
 
   @override
@@ -44,8 +32,6 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
       state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
 
   void _applyLifecycle(AppLifecycleState? state) {
-    // Update foreground before inactive so inactive -> paused migrates buffered
-    // terminal alerts before inactive clears, while inactive -> resumed drops them.
     ref.read(appForegroundProvider.notifier).set(_onScreen(state));
     ref.read(appInactiveProvider.notifier).set(state == AppLifecycleState.inactive);
   }
@@ -62,7 +48,6 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Rebuilt by the route whenever something is pushed over the chat or popped.
     final current = ModalRoute.of(context)?.isCurrent ?? true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(chatOnScreenProvider.notifier).set(current);
@@ -78,7 +63,6 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
     super.dispose();
   }
 
-  /// Native side confirmed: route taps and give the banner its overlay slot.
   void _activate() {
     if (_taps != null) return;
     _taps = ref.read(notifyChannelProvider).taps.listen(_onTap);
@@ -93,7 +77,6 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
     if (tap.kind == 'test') return;
     if (!mounted || !await DiscardGuard.confirmLeave(context) || !mounted) return;
     widget.onReveal?.call(false);
-    // A Bot or group chat notification opens that chat.
     if (openDsBotTap(context, tap)) return;
     Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
     ref.read(chatAlertsProvider.notifier).open(tap.host, tap.sessionId);
@@ -101,11 +84,8 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
 
   @override
   Widget build(BuildContext context) {
-    // Without the native module (widget tests, desktop) nothing starts: no
-    // host subscriptions, no tap stream, no banner.
     final native = ref.watch(notifySystemStatusProvider.select((s) => s.value?.native ?? false));
     if (native) {
-      // Keeps the controller (and its host subscriptions) alive with the shell.
       ref.watch(chatAlertsProvider.select((_) => null));
       _activate();
     }
@@ -113,13 +93,9 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
   }
 }
 
-/// The banner slot in the root overlay: slides the current banner in from the
-/// top, hides it after a few seconds or on an upward swipe, opens the
-/// conversation on tap.
 class AlertBannerLayer extends ConsumerStatefulWidget {
   const AlertBannerLayer({super.key, this.onOpened});
 
-  /// After a tap has popped back to the chat and before it opens the conversation.
   final VoidCallback? onOpened;
 
   @override
@@ -130,8 +106,6 @@ class _AlertBannerLayerState extends ConsumerState<AlertBannerLayer> {
   Timer? _timer;
   bool _accessibleNavigation = false;
 
-  /// Requests and errors stay longer so they aren't missed. With a screen
-  /// reader the banner stays long enough to reach, and a request stays until handled.
   Duration? _shownFor(ChatAlert alert) =>
       switch ((_accessibleNavigation, alert.kind.attention, alert.kind == AlertKind.failed)) {
         (true, true, _) => null,
@@ -220,7 +194,6 @@ class _AlertBannerLayerState extends ConsumerState<AlertBannerLayer> {
   }
 }
 
-/// Follows an upward drag and dismisses past a threshold or on a fling.
 class _Swipeable extends StatefulWidget {
   const _Swipeable({super.key, required this.child, required this.onDismiss});
 
@@ -250,14 +223,11 @@ class _SwipeableState extends State<_Swipeable> {
   }
 }
 
-/// One alert as a floating glass card: status glyph, conversation title,
-/// one or two lines of what happened.
 class AlertBanner extends StatelessWidget {
   const AlertBanner({super.key, required this.alert, this.hostName, this.onTap, this.onDismiss});
 
   final ChatAlert alert;
 
-  /// Set when the conversation is on a host other than the active one.
   final String? hostName;
   final VoidCallback? onTap;
   final VoidCallback? onDismiss;
@@ -287,8 +257,6 @@ class AlertBanner extends StatelessWidget {
         borderRadius: AppShape.radiusLg,
         onTap: onTap,
         child: Padding(
-          // 12 all round: the icon disc sits as far from the top and left
-          // edges as the text does from the right and bottom.
           padding: const EdgeInsets.all(12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

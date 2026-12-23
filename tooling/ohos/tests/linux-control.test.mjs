@@ -99,7 +99,6 @@ test('shutdown waits for the actual retirement observation after 202', async () 
     if (request.method === 'POST') { stopping = true; reply(response, 202, snapshot({ state: 'stopping' })); }
     else if (stopping) {
       entered.resolve(); await release.promise;
-      // Historical job failure can coexist with proven native/resource retirement.
       reply(response, 200, snapshot({ state: 'unknown', shutdownComplete: true, retirement: retired() }));
     } else reply(response, 200, snapshot({ state: 'enabled', enabled: true, admission: true, guestOpened: true }));
   });
@@ -113,8 +112,6 @@ test('shutdown waits for the actual retirement observation after 202', async () 
 });
 
 test('installation cleanup does not replace final shutdown completion over HTTP', async t => {
-  // The controller and ETS client are production code. Installation/Native and
-  // SDK HTTP/authentication are explicit fixtures; no guest or Native is loaded.
   const disposed = deferred(), trace = [], wire = [];
   let cleanup;
   const owner = {
@@ -139,7 +136,6 @@ test('installation cleanup does not replace final shutdown completion over HTTP'
     }; },
   });
   const fixture = await serverFor((request, response) => {
-    // Preserve the production command -> synchronous JSON response order.
     const value = request.method === 'POST' ? control.command(request.body) : control.status();
     wire.push({ method: request.method, action: request.body?.action ?? null,
       value: JSON.parse(JSON.stringify(value)) });
@@ -300,7 +296,6 @@ test('重新安装 Linux: discardRetained sends the current identity, waits for 
   });
   const fixture = await serverFor(async (request, response) => {
     if (request.method === 'GET') { reply(response, 200, control.status()); return; }
-    // Preserve the production route: the discard reply comes after the deletion.
     try { reply(response, request.body.action === 'discardRetained' ? 200 : 202, await control.command(request.body)); }
     catch (error) { reply(response, 409, { v: 1, error: { code: error.code, message: 'Conflict' }, status: control.status() }); }
   });

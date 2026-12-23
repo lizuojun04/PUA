@@ -1,4 +1,3 @@
-// 0.3 real SessionData/SessionStore and public foldSurface.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSession, foldSurface, createDeveloperMessage } from './fixtures/session-header-runtime.mjs';

@@ -1,9 +1,3 @@
-// The Agent Teams panel: roster with roles and states, the task board in
-// three calm groups, the members' messages, and switching the bundle on from
-// the page when it is off. Goldens of every tab in light and dark.
-//
-//   flutter test --update-goldens test/agents/team_page_test.dart
-
 import 'package:dsh_app/state/agents_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/models_state.dart';
@@ -84,7 +78,6 @@ void main() {
     tester.view.devicePixelRatio = 2;
     tester.view.physicalSize = const Size(780, 1688);
     addTearDown(tester.view.reset);
-    // Pushed over a first route, as from the chat header.
     await tester.pumpWidget(
       goldenApp(
         home: Builder(

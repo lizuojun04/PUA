@@ -1,8 +1,3 @@
-// 手机操控 → 本机连接 (iOS): three steps (pairing record, developer connection, check), the
-// developer disk image, the borrowed clipboard and the XCTest enhancement. Every question is the
-// native side's own dialog (tooling/ios/phone-control/UI-CONTRACT.md): this page never answers
-// one, and shows a failure as it came back instead of retrying some other way.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,7 +13,6 @@ import '../session/workspace_files.dart' show formatBytes;
 import '../theme/app_icons.dart';
 import 'phone_widgets.dart';
 
-/// What a failed step's code means for the user. Null for codes that need no words.
 String phoneLinkFailureText(L10n l10n, String code) => switch (code) {
   'ERR_PHONE_BUSY' => l10n.iosPhoneLinkErrorBusy,
   'ERR_PHONE_FOREGROUND_REQUIRED' || 'ERR_PHONE_CLIPBOARD_FOREGROUND_REQUIRED' => l10n.iosPhoneLinkErrorForeground,
@@ -41,7 +35,6 @@ String phoneLinkFailureText(L10n l10n, String code) => switch (code) {
   _ => l10n.iosPhoneLinkErrorOther(code.replaceFirst('ERR_PHONE_', '')),
 };
 
-/// The borrowed clipboard, shown above everything else while it waits to be put back.
 class PhoneLinkClipboardCard extends ConsumerWidget {
   const PhoneLinkClipboardCard({super.key});
 
@@ -86,7 +79,6 @@ class PhoneLinkClipboardCard extends ConsumerWidget {
   }
 }
 
-/// 本机连接: the steps, then the disk image and what is under way.
 class PhoneLinkSection extends ConsumerWidget {
   const PhoneLinkSection({super.key});
 
@@ -108,7 +100,6 @@ class PhoneLinkSection extends ConsumerWidget {
     }
 
     final paired = status.pairingPresent;
-    // The last connection never confirmed it closed: nothing connects again until the app restarts.
     final faulted = status.phase == PhoneLinkPhase.faulted;
     final checked = !faulted && (view.checked || (status.lastCheck != null && status.lastCheckCode == 'OK'));
     String failureFor(Set<PhoneLinkStep> steps) =>
@@ -182,7 +173,6 @@ class PhoneLinkSection extends ConsumerWidget {
           subtitle: enableLine,
           trailing: Switch.adaptive(
             value: status.enabled,
-            // Off always works; on needs a record (the native side asks first).
             onChanged: feelToggle(
               busy || (!status.enabled && !paired)
                   ? null
@@ -248,11 +238,9 @@ class PhoneLinkSection extends ConsumerWidget {
   }
 }
 
-/// XCTest, off unless chosen, and clearing the record.
 class PhoneLinkExtrasSection extends ConsumerWidget {
   const PhoneLinkExtrasSection({super.key});
 
-  /// The native side clears at once, so the question is asked here first.
   static Future<void> _clear(BuildContext context, PhoneLinkController link) async {
     final l10n = context.l10n;
     if (!await confirmDelete(context, title: l10n.iosPhoneLinkClearConfirm, body: l10n.iosPhoneLinkClearHint)) return;

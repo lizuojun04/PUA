@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// One process per visible page. No document-wide handle is shared between tabs.
 Future<Object?> desktopPdf(String method, Map args) async {
   if (method == 'pdfClose') return null;
   final path = args['path'] as String;

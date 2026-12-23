@@ -15,7 +15,6 @@ export function apply(ctx) {
   let removeTools;
   try { removeTools = registerPhoneTools(ctx, queue); }
   catch (error) { queue.close(); throw error; }
-  // A disposed bridge stays closed. Reloading a plugin must never replay an old call.
   Object.defineProperty(globalThis, phoneSymbol, { value: queue, configurable: false, writable: false });
   ctx.effect(() => () => { queue.close(); removeTools(); }, 'ohos phone shutdown');
   ctx.inject(['webServer'], webCtx => registerPhoneRoutes(webCtx, queue));

@@ -1,5 +1,3 @@
-// Real 0.3 Session/ArraySessionData and HTTP. Agent identity, preset, clock,
-// memory query and detached Session commit delivery are controlled boundaries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -146,8 +144,6 @@ integration('a late query cannot reopen a slot retired after its memory ticket w
   const pending = f.request('retired-query', { query: 'synthetic memory query' }, 409);
   await f.state.queryEntered.promise; f.context.retire(f.agent); f.state.releaseQuery.resolve();
   assert.equal((await pending).body.error.code, 'companion/session-unavailable');
-  // The fresh explicit request must open and scan its own slot. An old query
-  // that had silently reopened it would make this read count zero.
   assert.equal((await f.request('fresh')).reads, 33);
 });
 

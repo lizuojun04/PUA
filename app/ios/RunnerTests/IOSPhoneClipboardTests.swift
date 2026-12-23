@@ -2,12 +2,6 @@ import Foundation
 import XCTest
 @testable import Runner
 
-/// Exercises the actual clipboard lease state machine with synthetic bytes only.
-/// This adapter never reads UIPasteboard.general and cannot establish OS paste
-/// prompts, Handoff behavior, a human approval, or destination paste consumption.
-/// IOSPhoneSystemPasteboard.replace uses .localOnly: true in production source;
-/// this protocol does not expose that UIKit option, so these tests do not claim
-/// to have observed it on a device. Apple compile/runtime validation is separate.
 @MainActor
 final class IOSPhoneClipboardTests: XCTestCase {
   private static let textType = "public.utf8-plain-text"
@@ -58,8 +52,6 @@ final class IOSPhoneClipboardTests: XCTestCase {
       reads.append(Read(type: type, item: item))
       let value = items.indices.contains(item) && !unreadableTypes.contains(type)
         ? items[item][type] : nil
-      // A caller may have obtained bytes just before an external writer changes
-      // the board. Return that captured value to model this read boundary.
       didRead?()
       return value
     }
@@ -134,7 +126,6 @@ final class IOSPhoneClipboardTests: XCTestCase {
     } catch let actual as IOSPhoneClipboardError {
       XCTAssertEqual(actual, error, file: file, line: line)
     } catch {
-      // Never interpolate arbitrary error payloads or clipboard data.
       XCTFail("unexpected error category", file: file, line: line)
     }
   }
@@ -364,8 +355,6 @@ final class IOSPhoneClipboardTests: XCTestCase {
   func testExtraRepresentationWithSameMarkerAndTextRefusesPasteAndRestore() async throws {
     let f = fixture()
     let id = try await begin(f)
-    // A target could choose an HTML representation instead of the approved
-    // plain text. A lagging counter must not permit this extra representation.
     f.board.items[0]["public.html"] = Data("<b>synthetic external payload</b>".utf8)
     XCTAssertThrowsError(try f.clipboard.validateForPaste(id, current: { f.state.current })) { error in
       XCTAssertEqual(error as? IOSPhoneClipboardError, .changed)
@@ -399,8 +388,6 @@ final class IOSPhoneClipboardTests: XCTestCase {
     let f = fixture()
     let old = try await begin(f)
     f.clipboard.requestRestore(old)
-    // Synchronously retire the old lease before its scheduled task can run.
-    // This is an explicit fixture call, not a simulated human discard choice.
     try f.clipboard.discardSaved(id: old)
     let fresh = try await begin(f, text: "synthetic replacement lease")
     let currentContents = f.board.items
@@ -424,8 +411,6 @@ final class IOSPhoneClipboardTests: XCTestCase {
     await expect(.changed) { try await f.clipboard.restore(id: id, current: { true }) }
     XCTAssertEqual(f.board.writes.count, 1)
 
-    // This explicitly exercises the internal parameter. It is NOT a simulated
-    // human tap, and does not validate resolvePending's real native sheets.
     try await f.clipboard.restore(id: id, overwriteChanged: true, current: { true })
     XCTAssertEqual(f.board.items, original)
     XCTAssertEqual(f.board.writes.count, 2)
@@ -542,8 +527,6 @@ final class IOSPhoneClipboardTests: XCTestCase {
     f.clipboard.requestRestore(id)
     f.state.foreground = true
     f.clipboard.requestRestore(id)
-    // A short negative-test deadline catches a scheduled restore task. It is
-    // not a device timing argument and never stands in for a paste ACK.
     await fulfillment(of: [unsolicited], timeout: 0.05)
     f.board.didReplace = nil
     XCTAssertTrue(f.clipboard.hasPendingRestore)
@@ -581,7 +564,7 @@ final class IOSPhoneClipboardTests: XCTestCase {
         asked = true; return true
       }, current: { f.state.current })
       XCTFail("a failed focus preflight must terminate preparation")
-    } catch SyntheticFailure.noKeyboard { /* The production flow propagates the failed preflight. */ }
+    } catch SyntheticFailure.noKeyboard {  }
     catch { XCTFail("unexpected error category") }
     XCTAssertFalse(asked)
     XCTAssertTrue(f.board.accesses.isEmpty)
@@ -601,7 +584,7 @@ final class IOSPhoneClipboardTests: XCTestCase {
       XCTAssertEqual(stages, ["target-focus", "foreground-confirmation"])
       XCTAssertTrue(f.board.accesses.isEmpty)
       f.state.foreground = true
-      return true // An injected gate result, not a simulated human authorization.
+      return true
     }, current: { f.state.current })
     XCTAssertEqual(prepared.focus, "synthetic-focus-observation")
     XCTAssertEqual(f.board.writes.count, 1)
@@ -670,7 +653,6 @@ final class IOSPhoneClipboardTests: XCTestCase {
     XCTAssertEqual(f.clipboard.status()["restoreRequested"] as? Bool, true)
     XCTAssertEqual(f.clipboard.status()["pasteMayHaveBeenDispatched"] as? Bool, false)
     let id = try XCTUnwrap(f.clipboard.restorationID)
-    // A new authorized restore, not reuse of the revoked input authorization.
     try await f.clipboard.restore(id: id, current: { true })
     XCTAssertEqual(f.board.items, original)
     XCTAssertEqual(f.board.writes.count, 2)
@@ -737,9 +719,6 @@ final class IOSPhoneClipboardTests: XCTestCase {
     f.state.foreground = false
     let accesses = f.board.accesses
     f.board.externalWrite([[Self.textType: Data("synthetic external copy".utf8)]])
-    // This deliberately records the limit of the local lease: no supported
-    // background read establishes what a target will paste. The native staging
-    // sheet discloses that boundary; this fixture is not a CAS or HID test.
     XCTAssertNoThrow(try f.clipboard.validateForPaste(id, current: { f.state.current }))
     XCTAssertEqual(f.board.accesses, accesses)
     XCTAssertEqual(f.board.backgroundAccesses, 0)

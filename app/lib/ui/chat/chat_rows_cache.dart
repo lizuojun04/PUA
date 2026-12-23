@@ -8,10 +8,6 @@ import '../../state/chat_state.dart';
 import 'chat_rows.dart';
 import 'tool_view.dart' show ToolCardPlacement;
 
-/// Keeps historical row objects and their key index while a draft streams
-/// (reply text, thinking, a tool call's arguments). Structural changes still
-/// go through [deriveRows], including a draft commit, tool update, history
-/// page, turn completion, or changed pending cards.
 class ChatRowsCache {
   ChatState? _state;
   bool _foldTurns = false;
@@ -22,11 +18,8 @@ class ChatRowsCache {
 
   Map<String, int> get index => _index;
 
-  /// The last [update] changed nothing but the streaming draft's row: every
-  /// other row object is the one it was, and so is everything they show.
   bool get onlyDraftChanged => _unchangedPrefix != null;
 
-  /// On a draft-only update, the rows before this index keep their identities.
   int? get unchangedPrefix => _unchangedPrefix;
   int? _unchangedPrefix;
 
@@ -79,8 +72,6 @@ class ChatRowsCache {
 
   List<ChatRow>? _reuseTail(List<ChatItem> previous, List<ChatItem> items, {required bool running}) {
     if (identical(previous, items)) {
-      // A cached live projection is the same unchanged draft the value check
-      // below used to find. Keep its historical widgets across status updates.
       _unchangedPrefix = running && items.isNotEmpty && _isDraft(items.last) ? _rows.length : null;
       return _rows;
     }
@@ -89,9 +80,6 @@ class ChatRowsCache {
     if (previous is LiveChatItems && items is LiveChatItems && previous.sharesDurablePrefix(items)) {
       start = previous.durableLength;
     } else {
-      // The transcript reuses durable ChatItems across deltas and makes the
-      // streaming draft's items (no seq yet, at the end) anew when they change.
-      // Check every item: a matching last key alone cannot detect a history edit.
       while (start < items.length && identical(previous[start], items[start])) {
         start++;
       }
@@ -107,7 +95,6 @@ class ChatRowsCache {
       final before = previous[i];
       final after = items[i];
       if (!_isDraft(before) || !_isDraft(after) || before.key != after.key) return null;
-      // Made anew but the same: the row keeps the item it has.
       if (_sameDraft(before, after)) continue;
       final next = _replaceDraft(rows, before, after);
       if (next == null) return null;
@@ -116,7 +103,6 @@ class ChatRowsCache {
     return rows;
   }
 
-  /// A streaming reply or a tool call whose arguments are still coming.
   static bool isLiveDraft(ChatItem item) => _isDraft(item);
 
   static bool _isDraft(ChatItem item) => switch (item) {
@@ -130,7 +116,6 @@ class ChatRowsCache {
     _ => false,
   };
 
-  /// What a draft is made of ([ChatTranscript] gives drafts nothing else).
   static bool _sameDraft(ChatItem a, ChatItem b) => switch ((a, b)) {
     (final AssistantChatItem a, final AssistantChatItem b) =>
       a.id == b.id && a.key == b.key && a.text == b.text && a.reasoning == b.reasoning && a.streaming == b.streaming,
@@ -139,10 +124,6 @@ class ChatRowsCache {
     _ => false,
   };
 
-  /// [rows] with the row showing draft [before] showing [after] instead, or
-  /// null when that row is not a plain draft row. Running drafts are not
-  /// folded, given a copy action or a card (a draft call has no result yet),
-  /// and the number of calls in a run is unchanged: nothing else moves.
   List<ChatRow>? _replaceDraft(List<ChatRow> rows, ChatItem before, ChatItem after) {
     final at = _index[before.key];
     if (at != null) {
@@ -158,19 +139,10 @@ class ChatRowsCache {
           return null;
       }
     }
-    // A call in a run of three or more: its group (live, at the end).
     if (after is! ToolChatItem) return null;
     for (var i = rows.length - 1; i >= 0; i--) {
-      if (rows[i] case PeerTalkRow(:final tools, :final earlier, :final live)) {
-        final j = tools.indexWhere((tool) => tool.key == before.key);
-        if (j < 0) continue;
-        if (!_sameDraft(tools[j], before)) return null;
-        if (i < _unchangedPrefix!) _unchangedPrefix = i;
-        return _patchRow(rows, i, PeerTalkRow([...tools]..[j] = after, earlier: earlier, live: live));
-      }
       if (rows[i] case final ToolGroupRow group) {
         final j = group.tools.indexWhere((tool) => tool.key == before.key);
-        // Another group (an earlier run of calls) may hold the draft.
         if (j < 0) continue;
         if (!_sameDraft(group.tools[j], before)) return null;
         if (i < _unchangedPrefix!) _unchangedPrefix = i;
@@ -183,15 +155,15 @@ class ChatRowsCache {
 
   static List<ChatRow> _patchRow(List<ChatRow> rows, int index, ChatRow replacement) => switch (rows) {
     final _SinglePatchedRows single when single._index == index => _SinglePatchedRows(single._base, index, replacement),
-    final _SinglePatchedRows single => _MultiPatchedRows(single._base, {single._index: single._row, index: replacement}),
+    final _SinglePatchedRows single => _MultiPatchedRows(single._base, {
+      single._index: single._row,
+      index: replacement,
+    }),
     final _MultiPatchedRows multi => _MultiPatchedRows(multi._base, {...multi._patches, index: replacement}),
     _ => _SinglePatchedRows(rows, index, replacement),
   };
 }
 
-/// Immutable O(1) single-slot overlay over a derived [List<ChatRow>], so
-/// streaming draft updates neither copy all historical rows nor mutate prior
-/// snapshots.
 final class _SinglePatchedRows extends ListBase<ChatRow> {
   _SinglePatchedRows(this._base, this._index, this._row);
 
@@ -212,7 +184,6 @@ final class _SinglePatchedRows extends ListBase<ChatRow> {
   void operator []=(int index, ChatRow value) => throw UnsupportedError('read-only');
 }
 
-/// Immutable multi-slot overlay when two or more live draft rows update.
 final class _MultiPatchedRows extends ListBase<ChatRow> {
   _MultiPatchedRows(this._base, this._patches);
 

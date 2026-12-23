@@ -1,4 +1,3 @@
-// dsh/picture_shortcut: unchanged Android/Dart wire contract, AppGallery backend.
 import {
   AbilityAware, AbilityPluginBinding, Any, FlutterPlugin, FlutterPluginBinding,
   MethodCall, MethodCallHandler, MethodChannel, MethodResult
@@ -27,7 +26,6 @@ export default class PictureShortcutPlugin implements FlutterPlugin, AbilityAwar
   static onBackground(ability: UIAbility): void {
     foreground.delete(ability);
     plugins.forEach((plugin: PictureShortcutPlugin): void => {
-      // The system confirmation page may background the app after submission.
       if (plugin.ability?.getAbility() === ability && plugin.attempt?.submitted !== true) plugin.retire();
     });
   }

@@ -11,7 +11,6 @@ import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import io.github.ccch1mneyyy.dsh_app.mlkit.MlKitRuntime
 import java.util.concurrent.Executor
 
-/** The OCR SDK entry; host construction and settings do not instantiate this class. */
 internal class MlKitSession private constructor(private val recognizer: TextRecognizer) {
     fun start(bitmap: Bitmap, beforeProcess: () -> Boolean, accepting: () -> Boolean,
               complete: (LocalOcrResult) -> Unit): Boolean {
@@ -31,7 +30,6 @@ internal class MlKitSession private constructor(private val recognizer: TextReco
             } catch (_: Exception) {
                 result = LocalOcrResult.Failed(LocalOcrResult.Failure.ENGINE)
             } finally {
-                // Original Task terminal, including failure/cancellation. Never a timeout wrapper.
                 complete(result)
             }
         })

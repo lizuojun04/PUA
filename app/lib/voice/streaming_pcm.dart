@@ -6,10 +6,8 @@ import 'voice_platform_events.dart';
 
 enum StreamingPcmSource { call, dictation }
 
-/// OH lifecycle signal from the same native tap; Android PCM is unchanged.
 enum StreamingPcmReset { muted, resumed, stopped }
 
-/// Taps an existing recorder; the caller still owns microphone start/stop and permissions.
 class StreamingPcmCapture {
   StreamingPcmCapture({MethodChannel? channel, Stream<dynamic>? platformEvents})
     : _channel = channel ?? const MethodChannel('dsh/voice'),

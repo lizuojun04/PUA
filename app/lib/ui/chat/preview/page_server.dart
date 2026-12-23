@@ -1,18 +1,4 @@
-// Serves a workspace web page to its preview's WebView from 127.0.0.1, so
-// what the page asks for next to it (styles, scripts, pictures, data, other
-// pages) comes from the same folder on the Host, as it would on the computer.
 // Paths are the Host's own: http://127.0.0.1:port/<token>/home/me/site/a.css
-// is /home/me/site/a.css, read through the conversation's file service, which
-// keeps to what the conversation may read (the fetch the preview passes in
-// checks that on this phone's own Linux too). Any app on the phone can reach
-// a loopback port, so every path starts with a per-page random token; nothing
-// else answers, and folders are never listed (a path ending in / is its
-// index.html). Lives only as long as the page.
-//
-// A built site names its files from its root (/assets/app.js): asked by one
-// of this page's own files (its Referer carries the token), such a path is
-// taken from the folder the opened page is in, and redirected to its token
-// address, so what that file asks for in turn carries the token as well.
 
 import 'dart:async';
 import 'dart:convert';
@@ -24,8 +10,6 @@ import 'package:dsh_client/dsh_client.dart';
 import '../../../state/artifact_files.dart' show ArtifactError;
 import '../../../state/artifacts.dart';
 
-/// Content types the browser needs exactly (module scripts, fonts, wasm);
-/// everything else follows [mimeTypeOf].
 const _types = {
   'html': 'text/html; charset=utf-8',
   'htm': 'text/html; charset=utf-8',
@@ -53,14 +37,11 @@ String pageContentType(String path) {
   return _types[ext] ?? mimeTypeOf(path);
 }
 
-/// A local copy of the Host file at an absolute path; throws as
-/// [ArtifactFiles.materialize] does.
 typedef PageFetch = Future<File> Function(String hostPath);
 
 class PageServer {
   PageServer._(this._server, this._token, this._fetch, this._siteRoot);
 
-  /// [siteRoot]: the Host folder a root path (`/assets/app.js`) is taken from.
   static Future<PageServer> start(PageFetch fetch, {String? siteRoot}) async {
     final random = Random.secure();
     final token = base64Url.encode(List.generate(24, (_) => random.nextInt(256))).replaceAll('=', '');
@@ -75,7 +56,6 @@ class PageServer {
   final _requests = <Future<void>>{};
   Future<void>? _closing;
 
-  /// The address of the Host file at [hostPath] (absolute).
   Uri urlOf(String hostPath) => Uri(
     scheme: 'http',
     host: '127.0.0.1',
@@ -83,7 +63,6 @@ class PageServer {
     pathSegments: [_token, ...hostPath.split('/').where((s) => s.isNotEmpty)],
   );
 
-  /// The Host path [url] stands for; null when it isn't one of this page's.
   String? hostPathOf(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'http' || uri.host != '127.0.0.1' || uri.port != _server.port) return null;
@@ -99,8 +78,6 @@ class PageServer {
     return '/${rest.join('/')}';
   }
 
-  /// [segments] with a folder (a trailing `/`, or none at all) as its
-  /// index.html; null when they aren't [_plain].
   static List<String>? _indexed(List<String> segments) {
     final named = segments.isEmpty || segments.last.isEmpty
         ? [...segments.take(max(0, segments.length - 1)), 'index.html']
@@ -108,13 +85,9 @@ class PageServer {
     return _plain(named) ? named : null;
   }
 
-  /// Dot segments are resolved by the page before it asks; one that arrives
-  /// anyway must not climb.
   static bool _plain(List<String> segments) =>
       !segments.any((s) => s.isEmpty || s == '.' || s == '..' || s.contains('\\') || s.contains('\u0000'));
 
-  /// A link to a root path on this server ([url] without the token), as the
-  /// page's own address for it; null for anything else.
   Uri? rebase(String url) {
     final uri = Uri.tryParse(url);
     final root = _siteRoot;
@@ -126,7 +99,6 @@ class PageServer {
     return urlOf(path).replace(query: uri.hasQuery ? uri.query : null, fragment: uri.hasFragment ? uri.fragment : null);
   }
 
-  /// [segments] under [root], unless they already are a token path.
   String? _rootPath(List<String> segments, String root) {
     if (segments.isNotEmpty && segments.first == _token) return null;
     final named = _indexed(segments);
@@ -135,8 +107,6 @@ class PageServer {
     return '$base/${named.join('/')}';
   }
 
-  /// What [request] asks for: a token path, or a root path asked by one of
-  /// this page's own files ([root]: answered with a redirect).
   ({String path, bool root})? _requested(HttpRequest request) {
     final segments = request.uri.pathSegments;
     if (_pathOf(segments) case final path?) return (path: path, root: false);
@@ -203,7 +173,6 @@ class PageServer {
     response.headers
       ..contentType = ContentType.parse(pageContentType(path))
       ..set(HttpHeaders.acceptRangesHeader, 'bytes');
-    // A <video> or <audio> in the page seeks by range.
     final range = parseByteRange(request.headers.value(HttpHeaders.rangeHeader), length);
     var start = 0;
     var end = length;
@@ -222,14 +191,11 @@ class PageServer {
     try {
       await response.addStream(file.openRead(start, end));
     } finally {
-      // Cut short if the file went away mid-read: the page sees it fail.
       await response.close();
     }
   }
 }
 
-/// One `bytes=` range of a [length]-byte file as [start, end); null for none
-/// or one this doesn't take (several ranges): the whole file is sent then.
 ({int start, int end})? parseByteRange(String? header, int length) {
   if (header == null) return null;
   final match = RegExp(r'^bytes=(\d*)-(\d*)$').firstMatch(header.trim());
@@ -238,7 +204,6 @@ class PageServer {
   final last = match.group(2)!;
   if (first.isEmpty && last.isEmpty) return null;
   if (first.isEmpty) {
-    // The last N bytes.
     final n = int.tryParse(last);
     if (n == null || n == 0) return null;
     return (start: max(0, length - n), end: length);

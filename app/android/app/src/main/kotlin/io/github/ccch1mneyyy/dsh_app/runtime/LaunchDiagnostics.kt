@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.runtime
 
-/** One launch attempt, retained after exit but replaced before the next attempt. No preferences. */
 class LaunchDiagnostics {
     @Volatile var selectedMode: String? = null
         private set
@@ -11,7 +10,6 @@ class LaunchDiagnostics {
     @Volatile var failureReason: String? = null
         private set
 
-    /** [mode]: "proot", "direct" or "tawcroot". */
     fun selected(mode: String, fallback: String?) {
         selectedMode = mode
         fallbackReason = fallback

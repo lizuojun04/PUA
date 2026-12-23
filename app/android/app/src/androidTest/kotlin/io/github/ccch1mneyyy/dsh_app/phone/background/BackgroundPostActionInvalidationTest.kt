@@ -9,7 +9,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Uses real Android Bundles, driver result processing and the original coordinate receipt state. */
 @Suppress("DEPRECATION")
 class BackgroundPostActionInvalidationTest : AndroidTestCase() {
     private class Fixture(
@@ -56,7 +55,6 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
                         putStringArray(Proto.A_ROLE, arrayOf("文本"))
                         putStringArray(Proto.A_LABEL, arrayOf("late-original-text"))
                     }
-                    // Original default fixture still has no COUNT/SECURE or afterVisual.
                 }
             }
         }
@@ -103,7 +101,7 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
             assertTrue(result.ok)
             assertNull(result.screen)
             assertEquals(1, f.sends.get())
-            f.driver.acceptVisualObservation("b-old") // A delayed old acceptance must not revive it.
+            f.driver.acceptVisualObservation("b-old")
             assertNull(f.coordinates.take("b-old"))
         } finally { f.finish() }
     }
@@ -137,8 +135,6 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
         }.apply { start() }
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
-            // localOcr is null: this existing policy callback is first reached after
-            // the reply has named the app read, not by request preparation. No SDK is substituted.
             f.driver.seal()
             assertTrue(f.driver.release())
             assertNull(f.field("currentTarget").get(f.driver))
@@ -186,8 +182,6 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
     }
 
     fun testAnActionAckStandsWhicheverAppIsOnTopAfterwards() {
-        // The screen may have moved on (a share sheet, a login app): the action still happened, and
-        // the next read follows the screen. Nothing is refused over the reply naming another app.
         for ((pkg, uid) in listOf("example.app" to 10123, "other.app" to 10123, "example.app" to 10124)) {
             val f = Fixture()
             try {
@@ -204,15 +198,12 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
         val f = Fixture(withText = true)
         try {
             f.field("openedTarget").set(f.driver, PhoneAppIdentity("example.app", 10123))
-            // A launched B (a login or share app): the read shows B, says so, and actions now go to B,
-            // so B's own read/write rules apply instead of anything granted for A.
             f.replyPackage = "other.app"; f.replyUid = 10200
             val other = f.driver.observe(false, false)
             assertEquals("other.app", other.packageName)
             assertEquals(setOf("other.app"), other.readPackages)
             assertTrue(other.text, other.text.contains("不是当初打开的 example.app"))
             assertEquals("other.app", f.driver.foregroundPackage())
-            // A is back on top: no refusal, no reopen, no note.
             f.replyPackage = "example.app"; f.replyUid = 10123
             val back = f.driver.observe(false, false)
             assertEquals("example.app", back.packageName)
@@ -226,12 +217,11 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
         try {
             val first = f.driver.observe(false, false)
             assertTrue(f.driver.commitReturnedObservation(first.id))
-            // The list is collected from A, but the first page read now shows B, which may not be read.
             f.replyPackage = "other.app"; f.replyUid = 10200
             val asked = mutableListOf<String?>()
             val result = f.driver.collect(first.id, 1, 3, null, { true }) { pkg -> asked.add(pkg); pkg != "other.app" }
             assertEquals("本页内容不允许读取", result.stopReason)
-            assertTrue(result.items.isEmpty()) // B's text is not among what is handed back
+            assertTrue(result.items.isEmpty())
             assertTrue(asked.toString(), "other.app" in asked)
             assertFalse(result.readPackages.toString(), "other.app" in result.readPackages)
         } finally { f.finish() }
@@ -255,9 +245,8 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
             f.replyError = "foregroundChanged"; f.replyPackage = "other.app"; f.replyAttempted = false
             val result = f.driver.perform(PhoneAction.Key("b-old", PhoneAction.GlobalKey.BACK))
             assertFalse(result.ok)
-            assertTrue(result.staleSnapshot) // The caller re-reads the screen and shows it.
+            assertTrue(result.staleSnapshot)
             assertTrue(result.message, result.message.contains("后台屏上现在是 other.app"))
-            // Nothing latched: the next action is sent as usual.
             f.replyError = null; f.replyPackage = "example.app"
             assertTrue(f.driver.perform(PhoneAction.Key("b-old", PhoneAction.GlobalKey.BACK)).ok)
             assertEquals(2, f.sends.get())
@@ -265,7 +254,6 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
     }
 
     fun testNoTaskAtKeyPreflightProducesAnExplicitNoInputReceipt() {
-        // No display or task. No Context service is needed to execute the real foreground check.
         val core = PrivilegedDisplayCore(context, PrivilegedTreeAccess(context))
         val check = PrivilegedDisplayCore::class.java.getDeclaredMethod("requireShown",
             String::class.java, Int::class.javaObjectType, Boolean::class.javaPrimitiveType, Bundle::class.java)

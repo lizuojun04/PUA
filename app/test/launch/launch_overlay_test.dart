@@ -1,8 +1,3 @@
-// 启动画面: the overlay sampled frame by frame. Its first frame must be the system picture
-// (same square, same pixels' place), it follows Android 12+'s measured splash before the
-// splash fades, it plays only after the hand-over, and it plays the whale through before it goes
-// — unless tapped away, or with 减少动画, when it goes the moment the app is ready.
-
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/feel/feel.dart';
@@ -18,16 +13,13 @@ import 'support.dart';
 
 final _icon = find.byKey(LaunchMark.iconKey);
 
-/// How much of the icon shows (none when the system's picture had none).
 double _iconOpacity(WidgetTester tester) =>
     tester.widget<Opacity>(find.ancestor(of: _icon, matching: find.byType(Opacity)).first).opacity;
 
-/// Where the system centres a 320 px icon on the 780 × 1688 px phone: (230, 684) px.
 const _systemRect = Rect.fromLTWH(115, 342, 160, 160);
 
 final _total = WhaleMotion.total.inMilliseconds;
 
-/// Lets a test end mid-launch: tapped away, and nothing is left waiting.
 Future<void> _finish(WidgetTester tester, LaunchController c) async {
   c
     ..skip()
@@ -72,7 +64,6 @@ void main() {
     testWidgets('is the system splash: 160 square on whole pixels at the centre', (tester) async {
       final c = await start(tester);
       expect(rectOf(tester, _icon), _systemRect);
-      // Whole physical pixels: the icon's pixels land 1:1 on the screen's.
       expect(_systemRect.left * 2 % 1, 0);
       expect(_systemRect.top * 2 % 1, 0);
       expect(whaleCanvas, findsNothing);
@@ -100,7 +91,6 @@ void main() {
       expect(rectOf(tester, _icon), _systemRect);
       await tester.pump();
       expect(c.phase, LaunchPhase.playing);
-      // The whale takes over from the system's icon, in its square.
       expect(_icon, findsNothing);
       expect(whaleOf(tester).cover, _systemRect);
       expect(whaleOf(tester).scene.icon, icon);
@@ -110,7 +100,6 @@ void main() {
     });
 
     testWidgets('HarmonyOS: the still picture holds until the app is ready, then the motion plays', (tester) async {
-      // A cold start of the in-process engine, as every HarmonyOS cold start is.
       final c = await start(tester, sdk: 26, systemSplash: false, motionAfterReady: true, coldEngine: true);
       await tester.pump(const Duration(milliseconds: 500));
       expect(c.phase, LaunchPhase.cover);
@@ -122,7 +111,6 @@ void main() {
       expect(whaleMs(tester), closeTo(640, 1));
       c.engineReady();
       await tester.pump();
-      // The engine answering is only noted: the motion plays on.
       expect(c.phase, LaunchPhase.playing);
       expect(channel.marks, contains('engine'));
       await _finish(tester, c);
@@ -142,7 +130,6 @@ void main() {
       final c = await start(tester, sdk: 26, systemSplash: false);
       await tester.pump();
       expect(c.phase, LaunchPhase.playing);
-      // A parent of another type remounts the layer, as MaterialApp's Theme / AnimatedTheme swap did.
       await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: launchApp(c)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 640));
@@ -173,11 +160,9 @@ void main() {
 
     testWidgets('follows the measured splash before it fades, then plays there', (tester) async {
       final c = await start(tester);
-      // A vendor's splash: a little higher and smaller than AOSP's.
       const vendor = Rect.fromLTWH(125, 300, 140, 140);
       final handing = c.handOver(vendor);
       await tester.pump();
-      // Redrawn on the measurement while the splash is still on top.
       expect(rectOf(tester, _icon), vendor);
       expect(channel.calls, isNot(contains('reveal')));
       await tester.pump();
@@ -212,7 +197,6 @@ void main() {
       await handing;
       expect(c.phase, LaunchPhase.playing);
       await tester.pump();
-      // No plate to dissolve: the whale's scene has no system icon.
       expect(whaleOf(tester).scene.icon, isNull);
       await _finish(tester, c);
     });
@@ -251,7 +235,6 @@ void main() {
       expect(whaleMs(tester), closeTo(_total - 100, 20));
       await tester.pump(const Duration(milliseconds: 150));
       expect(c.phase, LaunchPhase.leaving);
-      // The home under it already takes taps.
       final ignore = tester.widget<IgnorePointer>(
         find.descendant(of: find.byType(LaunchOverlay), matching: find.byType(IgnorePointer)).first,
       );
@@ -275,7 +258,6 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 150));
       expect(fade.opacity.value, inExclusiveRange(0, 1));
-      // The whale holds where it was while the layer fades.
       expect(whaleMs(tester), closeTo(1200, 20));
       c.ready();
       await tester.pump(const Duration(milliseconds: 160));
@@ -296,7 +278,6 @@ void main() {
       });
       Feel.debugReset(native: true);
       final c = await played(tester);
-      // Remounted mid-motion: the picture plays on, the haptic and sound don't start again.
       await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: launchApp(c)));
       await tester.pump(const Duration(milliseconds: 200));
       c.skip();
@@ -368,7 +349,6 @@ void main() {
           child: Builder(
             builder: (context) {
               covered.add(LaunchUnder.covers(context));
-              // Still ticking (a TickerMode off would stop its providers too).
               expect(TickerMode.valuesOf(context).enabled, isTrue);
               return const Text('app');
             },

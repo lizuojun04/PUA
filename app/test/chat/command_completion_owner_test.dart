@@ -69,7 +69,6 @@ class _Peer {
       };
     };
     host.onOpen = (socket, id, endpoint, _) {
-      // The chat's panels follow session/control too; this host sends none.
       if (endpoint == 'session/control') return;
       if (endpoint != 'session/follow') throw StateError(endpoint);
       peer.follows.add((socket: socket, id: id));
@@ -142,8 +141,6 @@ class _Probe {
     await a.hold.received!.future.timeout(const Duration(seconds: 4));
     expect(a.executions, 1);
     expect(a.requests.single, _commandRequest);
-    // Return a thunk rather than an async Future<bool>: do not flatten the
-    // held command's result while preparing the scenario.
     return () => completion;
   }
 

@@ -25,4 +25,4 @@ inline napi_module module = {NAPI_MODULE_VERSION, node::ModuleFlags::kLinked,
   "runtime/ios/host/guest_config_binding.h", Initialize, "dsh_ios_guest_config", nullptr,
   {nullptr, nullptr, nullptr, nullptr}};
 inline void Register() { napi_module_register(&module); }
-} // namespace dsh_ios::guest_config
+}

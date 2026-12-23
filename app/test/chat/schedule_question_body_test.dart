@@ -11,9 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
 
-// Captured by calling the patched ScheduleService.dshGoAuthorize with synthetic
-// data, rejecting its question. No task or user data was saved. Only the random
-// question id was replaced with a stable test id.
 Map<String, dynamic> _payload() =>
     jsonDecode(File('test/chat/fixtures/schedule_authorization_request.json').readAsStringSync())
         as Map<String, dynamic>;
@@ -89,8 +86,6 @@ void main() {
       final request = _request();
       final harness = await _chat(tester, request, size: size, scale: scale);
       final submit = find.widgetWithText(FilledButton, '提交');
-      // ChatList follows pending questions to their actions. Check that real
-      // position; ensureVisible assumes a viewport without ChatList's anchor.
       expect(submit.hitTestable(), findsOneWidget);
       expect(find.text('授权 / Authorize').hitTestable(), findsOneWidget);
       expect(tester.widget<FilledButton>(submit).onPressed, isNull);
@@ -105,8 +100,6 @@ void main() {
       expect(position.pixels, greaterThan(before + 100));
       expect(tester.getRect(find.text('授权 / Authorize')), choiceRect);
       expect(tester.getRect(submit), submitRect);
-      // Use actual inner drags: Flutter's scrollUntilVisible ends by revealing
-      // every ancestor, which would also move the anchored outer ChatList.
       for (var i = 0; i < 40 && find.text('null').hitTestable().evaluate().isEmpty; i++) {
         await tester.drag(find.byType(ScheduleQuestionBody), const Offset(0, -220));
         await pumpFrames(tester, 2);

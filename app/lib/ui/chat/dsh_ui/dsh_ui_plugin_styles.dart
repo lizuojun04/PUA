@@ -1,4 +1,3 @@
-// Rendering for the bounded view-v2 style vocabulary. V1 never enters here.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -29,31 +28,18 @@ TextAlign _textAlign(DshUiStyleAlign value) => switch (value) {
   DshUiStyleAlign.end => TextAlign.end,
 };
 
-/// Preferred usable width shared by columns and nested padding. A parent
-/// that is already narrower keeps its full width instead of losing more to
-/// decoration. The value is a layout preference, not a tight size constraint.
 double dshUiPluginContentMinWidth(BuildContext context) =>
     136 * (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 2.0);
 
-/// The narrowest content a padded box keeps before its padding gives way:
-/// two 48 dp targets side by side, scaled with the text.
 double dshUiPluginPaddedMinWidth(BuildContext context) =>
     96 * (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 2.0);
 
-/// Apply equal padding on all four sides without repeatedly consuming the
-/// space needed by a nested control. A card or grid cell keeps its full inset
-/// while its content stays at least [dshUiPluginPaddedMinWidth] wide, so text
-/// never touches a visible edge on a phone; only deeper than that does the
-/// padding shrink. No overflow, scaling or clipping is used to claim a larger
-/// touch target than the width actually available.
 EdgeInsets dshUiPluginAdaptivePadding(
   BuildContext context, {
   required double requested,
   required double availableWidth,
 }) => EdgeInsets.all(math.min(requested, math.max(0, (availableWidth - dshUiPluginPaddedMinWidth(context)) / 2)));
 
-/// The ownership label and border are outside the author's tree. Even an
-/// inline bitmap cannot paint over them, open an overlay or hide attribution.
 class DshUiPluginStyles extends StatelessWidget {
   const DshUiPluginStyles({
     super.key,
@@ -67,9 +53,6 @@ class DshUiPluginStyles extends StatelessWidget {
   final Widget child;
   final bool compact;
 
-  /// The ownership label and border. Off only for a model reply drawn in
-  /// another plugin's format (`DshUiView.dialect`): that is the model
-  /// speaking, inside the reply's own card, not a plugin's surface.
   final bool boundary;
 
   static DshUiView? viewOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_StyleScope>()?.view;
@@ -178,8 +161,6 @@ class _StyleScope extends InheritedWidget {
   bool updateShouldNotify(_StyleScope old) => view != old.view || style != old.style;
 }
 
-/// A style is associated with the parsed node path; v1 node classes and
-/// constructors do not carry v2 fields and keep their old rendering code.
 class DshUiStyledNode extends StatelessWidget {
   const DshUiStyledNode({super.key, required this.node, required this.depth, required this.fallback});
   final DshUiNode node;
@@ -397,8 +378,6 @@ class _StyledLayout extends StatelessWidget {
           }
           final weights = style.columns.isEmpty ? List.filled(count, 1) : style.columns.take(count).toList();
           final view = DshUiPluginStyles.viewOf(context);
-          // A visible container (card, tint or own background) is drawn at the
-          // row's full height; other cells keep the row's vertical alignment.
           bool card(DshUiNode n) {
             if (n is! DshUiLayout) return false;
             final s = view?.styles[n.path];
@@ -421,8 +400,6 @@ class _StyledLayout extends StatelessWidget {
                   offset + i < children.length ? child(children[offset + i]) : const SizedBox.shrink(),
               ],
             );
-            // The same structure with and without lines, so a wrap from two
-            // columns to one never rebuilds a cell that stayed in place.
             if (!style.dividers) return row;
             final available = box.maxWidth - style.gap * (count - 1);
             final sum = weights.fold(0, (a, b) => a + b);
@@ -441,7 +418,6 @@ class _StyledLayout extends StatelessWidget {
                 ),
               );
             }
-            // Dividers use the row's actual height, never an intrinsic pass.
             return Stack(children: [row, ...lines]);
           }
 
@@ -469,8 +445,6 @@ class _StyledLayout extends StatelessWidget {
               : BorderSide.none,
         ),
       ),
-      // In an equal-height row the card fills the row; its content keeps its
-      // natural height at the top and sees the same constraints either way.
       child: DshUiCellFill(
         child: LayoutBuilder(
           builder: (context, box) => Padding(
@@ -484,13 +458,6 @@ class _StyledLayout extends StatelessWidget {
   }
 }
 
-/// Plugin-only action treatment: app corners, an accent outline, equal
-/// padding and a minimum 48 dp target; never the system grant button style.
-/// A [primary] action (the confirm side of `confirm`) adds a tonal accent
-/// fill under the same outline — still not a solid fill with inverse text.
-///
-/// Existing list and option rows use the same state feedback through
-/// [dshUiPluginInkWell], without changing their v1 widget tree.
 class DshUiV2ActionButton extends StatefulWidget {
   const DshUiV2ActionButton({
     super.key,
@@ -539,9 +506,6 @@ class _DshUiV2ActionButtonState extends State<DshUiV2ActionButton> {
         shape: shape,
         child: InkWell(
           customBorder: shape,
-          // State overlays would composite a different background underneath
-          // text that may be exactly at the contrast floor. Use the outline
-          // for pointer/keyboard feedback and retain the checked background.
           overlayColor: const WidgetStatePropertyAll(Colors.transparent),
           splashFactory: NoSplash.splashFactory,
           onFocusChange: (value) => setState(() => _focused = value),
@@ -587,8 +551,6 @@ class _DshUiV2ActionButtonState extends State<DshUiV2ActionButton> {
   }
 }
 
-/// Retains the legacy InkWell verbatim for v1. In v2, a focus/press outline
-/// replaces translucent ink, keeping secondary text on its checked surface.
 Widget dshUiPluginInkWell(
   BuildContext context, {
   ShapeBorder? customBorder,
@@ -641,8 +603,6 @@ class _PluginInkState extends State<_PluginInk> {
   }
 }
 
-/// Equal heights within one row, even when a label wraps under large text.
-/// Narrow hosts use a vertical group, preserving each actual target width.
 class DshUiV2ActionRow extends StatelessWidget {
   const DshUiV2ActionRow({super.key, required this.children});
   final List<Widget> children;

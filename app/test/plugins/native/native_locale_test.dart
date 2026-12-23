@@ -1,9 +1,3 @@
-// Switching the app's language reaches plugin texts at once: the locale the
-// app sends follows the setting itself (not AppLocale, which switches only
-// when the app's root rebuilds), and the contributions and the stream are
-// asked again in it. A stream made again while the app is away (a late host,
-// a system language change) still closes after the background grace.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/state/locale_state.dart';
@@ -57,8 +51,6 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(() => AppLocale.use(AppLocale.zhCN));
 
-  // A stream made while the app is away keeps the 60 s background grace (the
-  // ping at 30 s keeps the silence timeout, also 60 s, from closing it first).
   Future<void> closesAfterGrace(WidgetTester tester, _LocaleBridge bridge, DshGoStream stream) async {
     final held = stream.hold();
     await tester.pump();
@@ -131,7 +123,6 @@ void main() {
     expect(bridge.streams, ['zh-CN']);
 
     await container.read(appLanguageProvider.notifier).set(AppLanguage.en);
-    // The root hasn't rebuilt: AppLocale still says Chinese.
     expect(AppLocale.isEnglish, isFalse);
     expect(container.read(nativeLocaleProvider), 'en');
     expect(container.read(nativeCapsProvider).locale, 'en');

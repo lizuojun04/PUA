@@ -194,8 +194,6 @@ void _rollbackOrdinaryToolTurn(
     final actualFailure = facts.casMatched
         ? failed
         : failed.copyWith(failure: TavernFailure.toolFailure, detail: 'tool_anchor_changed (${facts.mismatchReason})');
-    // Restoring an old reply does not give this empty failed attempt a node.
-    // Keep its latest snapshot separate from that reply's restored inspection.
     final inspection = actualFailure.copyWith(clearNodeId: true);
     engine._writeLatestInspection(turn.chat.id, inspection);
     _writeStateRuns(engine._store, turn, stateSettlement, auditNodeId);
@@ -251,9 +249,7 @@ TavernMessage? _currentOrdinaryPartial(TavernEngine engine, _Turn turn) {
     if (id == null) continue;
     try {
       return engine._store.message(turn.chat.id, id);
-    } on StateError {
-      /* This originally named node is no longer visible. */
-    }
+    } on StateError catch (_) {}
   }
   return null;
 }
@@ -369,8 +365,6 @@ Future<void> _failOrdinaryToolTurn(TavernEngine engine, _Turn turn, Object error
         inspection = inspection.copyWith(failure: failure, detail: detail);
         try {
           if (storageError is StoredToolOwnershipException) {
-            // The cleanup routine checks the same old expectation and records
-            // actual visible facts. It never adopts a refreshed body baseline.
             inspection = inspection.copyWith(clearNodeId: true);
             engine._rollbackEmpty(turn, inspection, stateSettlement: stateSettlement, storySettlement: storySettlement);
           } else {
@@ -446,8 +440,6 @@ Map<String, Object?> _ordinaryUsageSummary(_Turn turn) => summarizeToolUsage([
   Map<String, Object?> nextLedger, {
   TavernUsage? normalizedUsage,
 }) {
-  // Prepare every derived value before SQL, then adopt it with the ledger.
-  // A later publication failure cannot leave a formerly complete total live.
   if (turn.toolRequests.length < 2 && normalizedUsage == null) return null;
   final usage = turn.toolRequests.length < 2
       ? normalizedUsage
@@ -492,8 +484,6 @@ void _recordOrdinaryUsage(
       }
       return;
     }
-    // A custom/nonstream observation keeps its immediate adoption contract.
-    // Include any earlier streaming snapshots in that same write, in order.
     final pending = request.streamingUsage.record(request.usage);
     final next = recordToolUsageObservation(pending.ledger, report: report, normalizedUsage: normalizedUsage);
     if (_stateJsonEqual(next.ledger, request.usage)) {
@@ -573,8 +563,6 @@ void _finishOrdinaryRequest(TavernEngine engine, _Turn turn, _OrdinaryToolReques
   try {
     final batch = request.batch ??= request.accumulator.finish();
     final active = turn.spreset;
-    // A valid SPreset follow-up keeps its own budget even if this response also
-    // contains a now-exhausted native roll. Actual offer names were persisted.
     final needsSPreset =
         active != null &&
         active.permitsDepth(request.snapshot.requestIndex - 1) &&
@@ -623,8 +611,6 @@ void _finishOrdinaryRequest(TavernEngine engine, _Turn turn, _OrdinaryToolReques
         },
       );
     } catch (_) {
-      // Only an adopted complete response can supply this primary preflight
-      // failure when publication of its durable response seal itself fails.
       if (request.rowFinished) {
         turn.toolFailureCode ??= _ordinaryBatchRejection(request, skipNativeBudget: needsSPreset)?.code;
       }
@@ -656,8 +642,6 @@ Never _rejectOrdinaryBatch(
   String outcome,
   String detail,
 ) {
-  // This primary failure is already certain before its diagnostic transaction.
-  // A post-commit observer must not replace it with an unclassified server error.
   turn.toolFailureCode = code;
   if (request.diagnostics['outcome'] != outcome) _recordOrdinaryBatchOutcome(engine, request, outcome);
   throw _ToolLoopFailure(code, detail);
@@ -918,8 +902,6 @@ void _processOrdinaryToolCall(TavernEngine engine, _Turn turn, _OrdinaryToolRequ
   final stateCall = call.name == 'roll' || call.name == 'remember'
       ? null
       : _stageOrdinaryStateCall(turn, request, call, normal: true);
-  // Raw fragments without a complete unique identity are diagnostics only.
-  // In particular an overflow prefix must never acquire an execution ID.
   if (!call.identityComplete || !call.originalArgumentsStringComplete || call.metadataConflict) return;
   try {
     TavernToolReceipt receipt;
@@ -982,8 +964,6 @@ void _processOrdinaryToolCall(TavernEngine engine, _Turn turn, _OrdinaryToolRequ
         try {
           receipt = _prepareOrdinaryReceipt(engine, turn, request, call, status: 'prepared', validated: roll.toJson());
         } catch (error) {
-          // The intent may already be durable when its observer throws. No
-          // draw has been dispatched here, so this is a known non-execution.
           final prepared = request.receipts[call.index];
           if (prepared?.status == 'prepared') {
             try {
@@ -995,7 +975,6 @@ void _processOrdinaryToolCall(TavernEngine engine, _Turn turn, _OrdinaryToolRequ
                 },
               );
             } catch (_) {
-              /* The durable intent remains available for recovery. */
             }
           }
           rethrow;
@@ -1465,8 +1444,6 @@ Future<T> _toolApi<T>(
   }
 
   try {
-    // An existing action is a read even while backup admission is closed.
-    // A new manual action explicitly checks admission after its identity read.
     final Future<T> result;
     if (allowBackupRead) {
       engine._ensureOpen();
@@ -1614,8 +1591,6 @@ Future<TavernMemoryDecisionReceipt> _resolveMemoryProposalApi(
   }, chatId: expectedContextAnchor.chatId);
 }
 
-/// A queued callback is still owned by _operations after its cancelled turn
-/// has released a chat barrier. It never consults a later owner in a map.
 class _ToolPolicyCapture {
   _ToolPolicyCapture(this.cancellation);
   final ModelCancellation cancellation;
@@ -1629,14 +1604,11 @@ class _ToolPolicyCapture {
   }
 
   Future<void> drainStarted() async {
-    // An earlier preparation failure can finish the owner without classifying
-    // its public lifecycle as cancelled. Close this original capture anyway.
     _closed = true;
     if (!started) return;
     try {
       await future;
     } catch (_) {
-      /* The original caller owns this error. */
     }
   }
 }
@@ -1653,8 +1625,6 @@ _ToolPolicyCapture _captureToolPolicy(
     engine._libraryOperation(() async {
       capture.check();
       capture.started = true;
-      // This marks dispatch into CharacterLibrary, which has its own local I/O
-      // queue. No chat mutation is awaited by that queue's current callbacks.
       final host = await engine._library.readAuthority(
         hostId,
         (data) => captureToolCardPolicy(data, characterId: hostId),
@@ -1842,7 +1812,6 @@ Future<TavernToolReceipt> _rollDiceApi(
         chat.characterId,
         action.cancellation,
       );
-      // The shared result follows the owner's cleanup as well as its outcome.
       action.result.complete(_runManualRoll(engine, action, adopted));
       return action.result.future;
     },
@@ -1891,8 +1860,6 @@ Future<TavernToolReceipt> _runManualRoll(
       },
     );
     if (!freshIntentAdopted) {
-      // The store's second identity check won a race during policy capture.
-      // This call owns neither execution nor cancellation of that old intent.
       return action.receipt!;
     }
     drawDispatched = true;
@@ -1929,7 +1896,6 @@ Future<TavernToolReceipt> _runManualRoll(
               },
             );
           } catch (_) {
-            /* Read the actual adopted result below. */
           }
         }
         final current = engine._store.readToolReceipt(receipt.executionId);
@@ -1963,8 +1929,6 @@ Future<TavernToolReceipt> _runManualRoll(
       rethrow;
     }
   } finally {
-    // Waiting only after dispatch breaks library -> mutation -> manual ->
-    // queued policy. _operations still owns every cancelled queued callback.
     await action.policyCapture?.drainStarted();
     if (identical(engine._manualTools[action.chatId], action)) engine._manualTools.remove(action.chatId);
     if (!action.done.isCompleted) action.done.complete();
@@ -1980,7 +1944,6 @@ TavernToolReceipt _toolReceiptDiagnostic(TavernToolReceipt receipt, Object error
   },
 });
 
-/// Intent is already durable. This function never awaits or retries RNG.
 TavernToolReceipt _drawToolRoll(
   TavernEngine engine,
   TavernToolReceipt intent,

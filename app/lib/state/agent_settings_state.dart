@@ -1,11 +1,3 @@
-// An external agent's settings on the active Host, as its settings page shows
-// them: the API keys the Host keeps for it, installing it again, and what new
-// chats with it start with.
-//
-// New-chat defaults live on this phone, per Host and agent. A backend only
-// lists its models, modes and thinking levels once a session is open, so the
-// choices its last session offered are kept beside the picks.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -21,40 +13,32 @@ import 'model_channels_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
 
-/// [backend]'s saved API keys on the active Host; null without a connection,
-/// or from a Host that predates API keys.
 final agentApiKeysProvider = FutureProvider.autoDispose.family<AgentApiKeys?, String>((ref, backend) async {
   final connection = ref.watch(activeConnectionProvider.select((connection) => connection.value));
   if (connection == null) return null;
   final channel = connection.client.openAgentChannel();
   try {
     return await channel.apiKeys(backend);
-  } on DshRemoteException catch (error) {
-    if (error.code == 'agent-backends/unknown-op') return null;
-    rethrow;
   } finally {
     unawaited(channel.dispose());
   }
 }, retry: (_, _) => null);
 
-/// An answer from a Host older than the op it was asked.
-bool agentOpUnsupported(Object? error) =>
-    error is DshRemoteException &&
-    (error.code == 'agent-backends/unknown-op' || error.code == 'agent-backends/unsupported');
+bool agentOpUnsupported(Object? error) => error is DshRemoteException && error.code == 'agent-backends/unsupported';
 
-/// What the open conversation with [backend] has loaded (its MCP servers,
-/// skills, subagents and instruction files); null without one. Fails with
-/// [agentOpUnsupported] on an older Host.
 final agentInventoryProvider = FutureProvider.autoDispose.family<AgentInventory?, String>((ref, backend) async {
   final key = ref.watch(agentChatProvider.select((v) => v.backendId == backend ? v.session?.key : null));
   if (key == null) return null;
   return ref.read(agentChatProvider.notifier).inventory();
 }, retry: (_, _) => null);
 
-/// Installs, updates or reloads [backend] on the Host. [onLine]
-/// gets the installer's latest output line. Null when it worked, else the
-/// last thing it said; throws when the Host would not run it.
-Future<String?> installAgentBackend(DshClient client, String backend, {required ValueChanged<String> onLine, String? version, bool reload = false}) async {
+Future<String?> installAgentBackend(
+  DshClient client,
+  String backend, {
+  required ValueChanged<String> onLine,
+  String? version,
+  bool reload = false,
+}) async {
   final channel = client.openAgentChannel();
   final progress = channel.installProgress.listen((update) {
     final line = update.text?.trim();
@@ -63,7 +47,9 @@ Future<String?> installAgentBackend(DshClient client, String backend, {required 
   try {
     final result = reload
         ? await channel.reloadBackend(backend)
-        : version != null ? await channel.updateBackend(backend, version) : await channel.installBackend(backend);
+        : version != null
+        ? await channel.updateBackend(backend, version)
+        : await channel.installBackend(backend);
     return result.ok ? null : (result.tail.isEmpty ? '' : result.tail.last);
   } finally {
     unawaited(progress.cancel());
@@ -71,7 +57,6 @@ Future<String?> installAgentBackend(DshClient client, String backend, {required 
   }
 }
 
-/// What new chats with one agent start with; null picks leave it to the agent.
 @immutable
 class AgentChatDefaults {
   const AgentChatDefaults({
@@ -114,21 +99,15 @@ class AgentChatDefaults {
   final String? mode;
   final String? effort;
 
-  /// True once local storage has been read (prevents syncing empty defaults before load).
   final bool loaded;
 
-  /// A session has been open since these were first kept: empty choices then
-  /// mean the agent offers none.
   final bool learned;
   final List<AgentOption> models;
   final List<AgentOption> modes;
   final List<AgentOption> efforts;
 
-  /// The last session took pictures.
   final bool images;
 
-  /// The agent's own "/" commands as its last session listed them, so they
-  /// can be picked before the next one is running.
   final List<AgentCommand> commands;
 
   Map<String, Object?> toJson() {
@@ -152,12 +131,9 @@ class AgentChatDefaults {
   }
 }
 
-/// Whether [mode] skips tool permission prompts.
 bool agentModeIsBypass(String? mode) =>
     mode == 'bypassPermissions' || mode == 'full-access' || mode == 'danger-full-access';
 
-/// The bypass permission mode id for [backendId], preferring any advertised
-/// bypass option in [modes].
 String agentBypassModeFor(String backendId, [List<AgentOption> modes = const []]) {
   for (final option in modes) {
     if (agentModeIsBypass(option.id)) return option.id;
@@ -165,8 +141,6 @@ String agentBypassModeFor(String backendId, [List<AgentOption> modes = const []]
   return backendId == 'codex' ? 'full-access' : 'bypassPermissions';
 }
 
-/// The permission modes DSH, Claude, Codex and agy are known to offer, so one can
-/// be picked for new chats before a session of theirs has listed its own.
 List<AgentOption> agentKnownModes(String backend) {
   final l10n = appL10n;
   AgentOption mode(String id, String label) => AgentOption(id: id, label: label);
@@ -196,15 +170,12 @@ List<AgentOption> agentKnownModes(String backend) {
 
 String _defaultsKey(HostRef host, String backend) => 'agent_defaults.${host.kind.name}.${host.id}.$backend';
 
-/// [backend]'s new-chat defaults on [host], read straight from storage (a
-/// session opening cannot wait for a provider to load).
 Future<AgentChatDefaults> readAgentChatDefaults(HostRef host, String backend) async {
   try {
     final stored = (await SharedPreferences.getInstance()).getString(_defaultsKey(host, backend));
     if (stored != null) {
       final defaults = AgentChatDefaults.fromJson(jsonDecode(stored));
       if (defaults.learned) return defaults;
-      // A mode picked before any session keeps its place among the known ones.
       return AgentChatDefaults(
         model: defaults.model,
         mode: defaults.mode,
@@ -218,7 +189,6 @@ Future<AgentChatDefaults> readAgentChatDefaults(HostRef host, String backend) as
 
 typedef AgentHostBackend = ({HostRef host, String backend});
 
-/// One agent's new-chat defaults on a specific Host.
 class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
   AgentHostDefaultsController(this._arg);
 
@@ -234,7 +204,6 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
     return AgentChatDefaults(modes: agentKnownModes(_arg.backend));
   }
 
-  /// A pick for new chats; null leaves that one to the agent.
   Future<void> pick({Object? model = _keep, Object? mode = _keep, Object? effort = _keep}) => _update(
     (d) => AgentChatDefaults(
       model: identical(model, _keep) ? d.model : model as String?,
@@ -250,8 +219,6 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
     ),
   );
 
-  /// Keeps what an open session of this agent offers. A session that listed
-  /// no commands (it may not have got to it yet) leaves the last list alone.
   Future<void> learn(AgentSessionCapabilities caps) => _update(
     (d) => AgentChatDefaults(
       model: d.model,
@@ -267,7 +234,6 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
     ),
   );
 
-  /// The session's commands changed (a skill was added, the list arrived late).
   Future<void> learnCommands(List<AgentCommand> commands) => _update(
     (d) => AgentChatDefaults(
       model: d.model,
@@ -283,8 +249,6 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
     ),
   );
 
-  /// Read, change and write against storage, not [state], which may not have
-  /// loaded yet.
   Future<void> _update(AgentChatDefaults Function(AgentChatDefaults) change) async {
     final next = change(await readAgentChatDefaults(_arg.host, _arg.backend));
     try {
@@ -302,7 +266,6 @@ final agentHostDefaultsProvider =
       AgentHostDefaultsController.new,
     );
 
-/// One agent's new-chat defaults on the active Host.
 class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
   AgentChatDefaultsController(this._backend);
 
@@ -313,7 +276,6 @@ class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
   AgentChatDefaults build() {
     _host = ref.watch(activeHostProvider);
     final defaults = ref.watch(agentHostDefaultsProvider((host: _host, backend: _backend)));
-    // Avoid opening a second Host socket for agents using their own login.
     final active = ref.watch(
       agentBackendsProvider.select(
         (s) => s.value?.backends.where((b) => b.id == _backend).firstOrNull?.activeChannel?.id,
@@ -342,17 +304,13 @@ class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
     );
   }
 
-  /// A pick for new chats; null leaves that one to the agent.
   Future<void> pick({Object? model = _keep, Object? mode = _keep, Object? effort = _keep}) => ref
       .read(agentHostDefaultsProvider((host: _host, backend: _backend)).notifier)
       .pick(model: model, mode: mode, effort: effort);
 
-  /// Keeps what an open session of this agent offers. A session that listed
-  /// no commands (it may not have got to it yet) leaves the last list alone.
   Future<void> learn(AgentSessionCapabilities caps) =>
       ref.read(agentHostDefaultsProvider((host: _host, backend: _backend)).notifier).learn(caps);
 
-  /// The session's commands changed (a skill was added, the list arrived late).
   Future<void> learnCommands(List<AgentCommand> commands) =>
       ref.read(agentHostDefaultsProvider((host: _host, backend: _backend)).notifier).learnCommands(commands);
 }
@@ -363,13 +321,6 @@ final agentChatDefaultsProvider = NotifierProvider.family<AgentChatDefaultsContr
   AgentChatDefaultsController.new,
 );
 
-/// What the chat's model, thinking-depth and mode controls show and offer: the
-/// open session's own, or before one opens, what a new chat will start on (the
-/// new-chat defaults, among the choices the agent's last session offered).
-/// An asleep saved conversation shows its own pending/last mode rather than
-/// borrowing new-chat defaults.
-/// [unknown]: no session of this agent has been seen, so there is nothing to
-/// offer yet for models/efforts.
 final agentChatControlsProvider = Provider<({AgentChatView view, bool unknown})>((ref) {
   final view = ref.watch(agentChatProvider);
   if (view.started) return (view: view, unknown: false);
@@ -390,25 +341,18 @@ final agentChatControlsProvider = Provider<({AgentChatView view, bool unknown})>
   );
 });
 
-/// Picks [model] for the open session, or before one opens, for new chats
-/// (applied when the session opens).
 Future<void> pickAgentModel(WidgetRef ref, String model) {
   final view = ref.read(agentChatProvider);
   if (view.started) return ref.read(agentChatProvider.notifier).setModel(model);
   return ref.read(agentChatDefaultsProvider(view.backendId).notifier).pick(model: model);
 }
 
-/// As [pickAgentModel], for the thinking depth (null: the agent's own).
 Future<void> pickAgentEffort(WidgetRef ref, String? effort) {
   final view = ref.read(agentChatProvider);
   if (view.started) return ref.read(agentChatProvider.notifier).setEffort(effort);
   return ref.read(agentChatDefaultsProvider(view.backendId).notifier).pick(effort: effort);
 }
 
-/// Picks the permission mode: switches a live session (returning an error
-/// message on failure), stores a per-conversation pending mode on an asleep
-/// chat without changing new-chat defaults, or updates new-chat defaults on a
-/// fresh chat.
 Future<String?> pickAgentMode(WidgetRef ref, String mode) async {
   final view = ref.read(agentChatProvider);
   if (view.started) return ref.read(agentChatProvider.notifier).setMode(mode);

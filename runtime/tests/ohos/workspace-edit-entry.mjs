@@ -1,5 +1,3 @@
-// Exactly two ordinary own-file read -> edit cases. Not a production save implementation.
-// Actual in-memory SessionStore/Session; Agent carrier and SDK chooser are explicit fixtures.
 import { isMainThread } from 'node:worker_threads';
 import { createSession, installMemorySessions } from './session-fixture.mjs';
 
@@ -44,8 +42,6 @@ if (isMainThread) {
       exactStat: { dev: String(info.dev), ino: String(info.ino), size: String(info.size),
         mtimeNs: String(info.mtimeNs), ctimeNs: String(info.ctimeNs) } };
   }
-  // Independent node:fs bigint stat over the owned backing file, never a product helper.
-  // Matches the fixed 941 exact-stat version contract; not a new wire format.
   function independentVersion(info, grant) {
     const s = info.exactStat;
     if (!grant) return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(':');
@@ -170,13 +166,12 @@ if (isMainThread) {
           entry.nativeBefore = nativeStatus();
           assert.equal(entry.nativeBefore.active, true);
           assert.equal(entry.nativeBefore.leases, 0);
-          entry.grant = processWorkspaceGrant(directory); // Read an existing grant; never issue a ticket.
+          entry.grant = processWorkspaceGrant(directory);
           assert.equal(entry.grant.mountPoint, directory);
           assert.equal(entry.grant.writable, true);
           assert.equal(f.fds.size, 0);
         }
 
-        // This is a prerequisite for edit, not a replacement fs/observed event.
         caseStage = 'read-precondition';
         const readId = '938-read-' + entry.name;
         readMark = observer.mark();
@@ -265,7 +260,6 @@ if (isMainThread) {
             assert.deepEqual(editResult.value, { path, before: BEFORE, after: AFTER });
             assert.deepEqual(editResult.content, [{ type: 'text', text:
               `The file ${path} has been updated successfully.` }]);
-            // An independent one-line diff oracle; never reuse the read presentation shape.
             assert.deepEqual(editResult.meta, { path, diffs: [{ path, oldText: 'FIRST', newText: 'SECOND' }] });
             assert.equal(Object.hasOwn(editResult, 'error'), false);
             entry.editObservation = observedFor(editId, path);
@@ -279,7 +273,7 @@ if (isMainThread) {
         try {
           if (entry.knownProductRejection) assert.deepEqual(entry.markerAfterEdit, entry.markerBefore);
           else {
-            assertContents(entry.markerAfterEdit, AFTER); // Atomic publication may change inode.
+            assertContents(entry.markerAfterEdit, AFTER);
             entry.independentEditVersion = independentVersion(entry.markerAfterEdit, logical ? entry.grant : undefined);
             assert.equal(entry.editObservation?.observed.version, entry.independentEditVersion);
             assert.notEqual(entry.independentEditVersion, entry.independentReadVersion);
@@ -295,7 +289,6 @@ if (isMainThread) {
         if (editMark !== undefined && !entry.editProviderCalls) entry.editProviderCalls = observer.since(editMark);
         if (entry.editProviderCalls) entry.editProviderEntered = entry.editProviderCalls.some(call =>
           call.method === 'editText' && call.targetKey === path && call.displayPath === path);
-        // Preserve actual own-file bytes even if an earlier assertion did not reach the normal readback.
         if (entry.markerBefore && !entry.markerAfterEdit) {
           try { entry.markerAfterInterruption = await ownedMarker(marker); }
           catch (error) { entry.evidenceReadbackError = errorInfo(error); }
@@ -342,7 +335,6 @@ if (isMainThread) {
       row = attached.value.workspaces[0];
       assert.equal(row.nativeGrant, 'ready');
       assert.equal(f.fds.size, 0);
-      // Only owned fixture setup/readback use backing; tools receive marker.txt and logical cwd.
       logicalMarker = await prepareMarker(f.uriPaths.get(uri));
       report.logicalMarkerBefore = await ownedMarker(logicalMarker);
       report.published = { logicalRoot: '/workspaces/' + id, nativeGrant: row.nativeGrant,
@@ -369,7 +361,6 @@ if (isMainThread) {
         report.hostWorkspacesUnchanged = true;
       }
     } catch (error) { report.cleanupErrors.push({ stage: 'final-owned-marker-readback', ...errorInfo(error) }); }
-    // Ordinary teardown only, with no subsequent operation or reselect scenario.
     try {
       f?.background();
       if (row) {

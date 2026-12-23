@@ -1,8 +1,5 @@
-// Message-variable macro compatibility from the published Tavern Helper
-// contract. No Helper implementation or type-repository source is used.
 part of 'macro_engine.dart';
 
-/// Null is an unresolved macro, distinct from a resolved JSON null's text.
 String? _messageVariableMacro(MacroContext context, String path, {bool format = false}) {
   if (!context.messageVariablesExists) {
     return null;
@@ -41,8 +38,6 @@ String? _messageVariableMacro(MacroContext context, String path, {bool format = 
   return trimEndJsWhitespace(editor.toString());
 }
 
-/// This profile accepts dot segments and numeric brackets, not JSON Pointer,
-/// quoted brackets, empty segments or a second message argument.
 List<String>? _messageVariablePath(String source) {
   final path = trimJsWhitespace(source);
   if (path.isEmpty || path.startsWith('/') || path.contains('::')) {
@@ -89,8 +84,6 @@ List<String>? _messageVariablePath(String source) {
   return segments;
 }
 
-/// Only the YAML macro omits metadata keys. Preserve list positions and never
-/// mutate the selected value; the compact JSON getter returns all fields.
 Object? _messageVariableFormatValue(Object? value) {
   if (value is Map<String, Object?>) {
     return <String, Object?>{

@@ -22,13 +22,9 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../common/brief_notice.dart';
 
-/// The update offer: version, size, notes, and the download → install flow
-/// (progress lives in [appUpdateProvider], so closing the sheet doesn't stop it).
 Future<void> showUpdateSheet(BuildContext context) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => const UpdateSheet());
 
-/// Looks for an update on request (设置 → 关于): opens the sheet when there is
-/// one, otherwise says so in a snack bar.
 Future<void> checkForUpdates(BuildContext context, WidgetRef ref) async {
   final controller = ref.read(appUpdateProvider.notifier);
   await controller.ready;
@@ -49,10 +45,8 @@ Future<void> checkForUpdates(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// "180.1 MB".
 String formatUpdateSize(int bytes) => '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
 
-/// What went wrong, for the person: (title, explanation).
 (String, String) describeUpdateProblem(UpdateProblem problem, {int? size}) => switch (problem) {
   UpdateProblem.network => (appL10n.updateDownloadInterrupted, appL10n.updateDownloadInterruptedMessage),
   UpdateProblem.unavailable => (appL10n.updateDownloadUnavailable, appL10n.updateDownloadUnavailableMessage),
@@ -75,7 +69,6 @@ String formatUpdateSize(int bytes) => '${(bytes / 1024 / 1024).toStringAsFixed(1
   UpdateProblem.installFailed => (appL10n.updateInstallIncomplete, appL10n.updateInstallIncompleteMessage),
 };
 
-/// Problems where retrying in the app can't help: the way out is the browser.
 const _browserOnly = {
   UpdateProblem.signature,
   UpdateProblem.noChecksum,
@@ -83,10 +76,8 @@ const _browserOnly = {
   UpdateProblem.downgrade,
 };
 
-/// Install failures the system's own installer may get past (the package is still here).
 const _systemInstallerHelps = {UpdateProblem.installFailed, UpdateProblem.blocked};
 
-/// An install that was cancelled, or whose result never came back: the package is ready again.
 const _installUnfinished = {UpdateProblem.installCancelled, UpdateProblem.installUnconfirmed};
 
 String _date(DateTime t) {
@@ -123,7 +114,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
     }
     final rawPort = update.installRoute == UpdateInstallRoute.adb ? _adbPort.text : '';
     final port = rawPort.isEmpty ? null : int.tryParse(rawPort);
-    // A queued callback may run before the invalid input disables its button.
     if (rawPort.isNotEmpty && (port == null || port < 1 || port > 65535)) return;
     final controller = ref.read(appUpdateProvider.notifier);
     if (retry) {
@@ -135,8 +125,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
 
   static const _buttonSize = Size.fromHeight(48);
 
-  /// 「导出安装包」: says what signing by hand costs, then copies the verified
-  /// download into `Download/PUA` and shows where it landed.
   Future<void> _exportApk() async {
     final l10n = appL10n;
     final save = await showAppDialog<bool>(
@@ -158,7 +146,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
         content: Text(
           where == null
               ? l10n.updateExportApkFailed
-              // `Download/PUA/x.apk`, named as the rest of the app names it.
               : l10n.updateExportApkDone(where.replaceFirst(RegExp(r'^Download/'), '')),
         ),
       ),
@@ -174,7 +161,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // The download you watched came through and checked out: ready to install.
     ref.listen(appUpdateProvider.select((u) => u.task), (prev, next) {
       if (next == UpdateTaskPhase.ready && (prev == UpdateTaskPhase.downloading || prev == UpdateTaskPhase.verifying)) {
         Feel.finished();
@@ -186,7 +172,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
     final colors = DshColors.of(context);
     final latest = update.latest;
     if (latest == null) {
-      // The offer went away (installed elsewhere, or a check found nothing newer).
       return SafeArea(
         top: false,
         child: Column(
@@ -220,7 +205,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
         ),
       );
     }
-    // The patch's size when one applies: what the download really is.
     final size = update.downloadSize;
     final facts = [
       l10n.updateCurrentVersion(update.current.name),
@@ -274,11 +258,8 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                        // Full width, so the notes start at 16 however short they are.
                         child: SizedBox(
                           width: double.infinity,
-                          // In the app's language only (Chinese when the
-                          // release has none in it).
                           child: switch (releaseNotesFor(latest, Localizations.localeOf(context).languageCode)) {
                             '' => Text(l10n.updateNoReleaseNotes, style: theme.textTheme.bodyMedium),
                             final notes => MarkdownBody(text: notes, selectable: false),
@@ -541,7 +522,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       ],
     );
 
-    // The in-app install was stopped or failed with the package still here.
     Widget withSystemInstaller(Widget buttons) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -560,7 +540,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       ],
     );
 
-    // The verified package is still here: it can be saved to sign by hand.
     Widget withExport(Widget buttons) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -580,7 +559,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       child: Text(label),
     );
 
-    // HarmonyOS only offers the release page, and only one the feed really names.
     if (update.noticeOnly) {
       final notice = update.noticePage;
       return Column(
@@ -680,7 +658,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
   }
 }
 
-/// Tinted box: icon, title, explanation.
 class _Notice extends StatelessWidget {
   const _Notice({
     required this.icon,
@@ -728,7 +705,6 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// Title, optional amount, a thin bar (indeterminate when [value] is null), note.
 class _Progress extends StatelessWidget {
   const _Progress({required this.title, required this.note, this.trailing, this.value});
 

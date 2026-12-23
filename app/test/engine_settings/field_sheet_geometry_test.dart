@@ -1,7 +1,3 @@
-// Measured symmetry inside the field sheets: the color swatches as a 2 × 4
-// grid spanning the field with equal outer insets, and an array row's ⊖
-// inked to the trailing edge of 添加 under it.
-
 import 'package:dsh_app/ui/engine_settings/field_sheets.dart';
 import 'package:dsh_app/ui/engine_settings/sequence_field.dart';
 import 'package:flutter/material.dart';
@@ -68,7 +64,6 @@ void main() {
         expect(target.size, const Size.square(48), reason: 'a full target');
         expect(target.right, closeTo(add.right, 0.5), reason: 'the target stays inside the content');
         final glyph = tester.getRect(find.descendant(of: keys.at(i), matching: find.byType(Icon)));
-        // minus-circle's ink: x 13.6–242.4 of the font's 256 grid.
         final inkRight = glyph.left + 242.4 / 256 * glyph.width;
         expect(inkRight, closeTo(add.right, 0.5), reason: 'row $i: ink ends at $inkRight, 添加 at ${add.right}');
       }

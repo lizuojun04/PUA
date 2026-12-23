@@ -14,7 +14,6 @@ import 'open_ssh_transport.dart';
 import 'ssh_host_config.dart';
 import 'ssh_transport.dart';
 
-/// What the person is asked on first contact with a host.
 class HostKeyPrompt {
   const HostKeyPrompt({required this.hostName, required this.address, required this.key});
 
@@ -23,15 +22,12 @@ class HostKeyPrompt {
   final PresentedHostKey key;
 }
 
-/// Shows the "trust this host?" question; true to pin and continue.
 typedef HostKeyPrompter = Future<bool> Function(HostKeyPrompt prompt);
 
-/// Persists a newly trusted key for the host.
 typedef HostKeyPinner = Future<void> Function(PresentedHostKey key);
 
 typedef PuaClientConnector = Future<DshClient> Function(AgentsAddress address);
 
-/// Trust-on-first-use check against the pinned fingerprint.
 enum HostKeyVerdict { trusted, unknown, mismatch }
 
 HostKeyVerdict checkHostKey(SshHostConfig config, PresentedHostKey key) {
@@ -46,7 +42,6 @@ HostLinkError hostKeyMismatchError(SshHostConfig config, PresentedHostKey key) =
   detail: appL10n.remoteHostKeyMismatchDetail(config.hostKeyFingerprint.toString(), key.fingerprint, key.shortType),
 );
 
-/// The SSH tunnel is disposable. The PUA host and its jobs outlive it.
 class SshHostLink implements HostLink {
   SshHostLink({
     required this._config,
@@ -78,10 +73,8 @@ class SshHostLink implements HostLink {
   final Duration keepAliveInterval;
   final Duration keepAliveTimeout;
 
-  /// Bounds the initial probe and subsequent forwarded channel opens.
   final Duration tunnelProbeTimeout;
 
-  /// False for "测试连接": report the first failure instead of retrying.
   final bool retryFirstOpen;
 
   final _statuses = StreamController<HostLinkStatus>.broadcast(sync: true);
@@ -104,8 +97,6 @@ class SshHostLink implements HostLink {
   SshHostConfig get config => _config;
   AgentsAddress? toolsAddress;
 
-  /// Takes a rename, a new working directory or a re-pinned key without
-  /// touching the SSH session (a new address or login needs a new link).
   void updateConfig(SshHostConfig next) {
     _config = _config.copyWith(
       name: next.name,
@@ -117,17 +108,13 @@ class SshHostLink implements HostLink {
 
   PuaEndpoint? get endpoint => _endpoint;
 
-  /// The live SSH connection, for what else runs on that computer; waits a
-  /// while for a reconnect.
   Future<SshTransport> get transport async {
     _checkOpen();
     return _transport ?? await _ready.future.timeout(const Duration(seconds: 20));
   }
 
-  /// The local forward port (null before the first tunnel).
   int? get localPort => _forwarder?.port;
 
-  /// Configured working directory with `~` resolved on the remote.
   String? get resolvedWorkingDirectory => _config.resolvedDirectory(_endpoint?.home);
 
   @override
@@ -193,8 +180,6 @@ class SshHostLink implements HostLink {
     if (_closed) throw StateError('link closed');
   }
 
-  /// One full attempt. Reuses the forwarder and, when the remote endpoint is
-  /// unchanged, the existing DshClient.
   Future<DshClient> _connectOnce() async {
     var step = _status.withStep(HostLinkStep.connect);
     void at(HostLinkStep s, {String? detail}) {
@@ -239,7 +224,6 @@ class SshHostLink implements HostLink {
       transport.close();
       throw StateError('link closed');
     }
-    // Own the authenticated connection while bootstrap/probe are pending.
     _connectingTransport = transport;
     at(HostLinkStep.startHost, detail: appL10n.puaStarting);
     try {
@@ -251,8 +235,6 @@ class SshHostLink implements HostLink {
         try {
           client = await _attach(transport, running, at);
         } on HostLinkError catch (error) {
-          // A crash can leave host.json behind. Never replace a live host
-          // after a login failure or a timeout opening a channel.
           if (error.diagnosticCode != HostLinkDiagnosticCode.sshTunnelRefused &&
               !(transport is OpenSshTransport &&
                   error.kind == HostLinkErrorKind.tunnelFailed &&
@@ -299,8 +281,6 @@ class SshHostLink implements HostLink {
     void Function(HostLinkStep, {String? detail}) at,
   ) async {
     at(HostLinkStep.tunnel, detail: '127.0.0.1:${endpoint.port}');
-    // OpenSSH -W returns a pipe before the channel is accepted. The host ping
-    // below is the first operation that can detect refusal on that transport.
     if (transport is! OpenSshTransport) {
       try {
         await transport
@@ -402,7 +382,6 @@ class SshHostLink implements HostLink {
     _forwarder?.dropConnections();
   }
 
-  /// Channels for the forwarder: waits (bounded) for a live SSH connection.
   Future<TunnelChannel> _openChannel() async {
     _checkOpen();
     final transport = _transport ?? _connectingTransport ?? await _ready.future.timeout(const Duration(seconds: 20));
@@ -424,7 +403,6 @@ class SshHostLink implements HostLink {
           })
           .timeout(tunnelProbeTimeout);
     } catch (_) {
-      // A timeout does not cancel the SSH request: dispose a late success.
       abandoned = true;
       rethrow;
     }
@@ -482,11 +460,9 @@ class SshHostLink implements HostLink {
     unawaited(_recover(reason).then((_) {}, onError: (_) {}));
   }
 
-  /// Reconnect loop with backoff. Resolves with the (possibly new) client.
   Future<DshClient> _recover(HostLinkError reason) {
     final pending = _recovery;
     if (pending != null) return pending;
-    // Status listeners can call open() as soon as the retry loop emits.
     final result = Completer<DshClient>();
     _recovery = result.future;
     result.complete(_runRecovery(reason));
@@ -541,7 +517,6 @@ class SshHostLink implements HostLink {
     }
   }
 
-  /// Kills the current SSH connection as if the network dropped (live tests).
   void debugDropTransport() => _transport?.close();
 
   @override
@@ -549,9 +524,6 @@ class SshHostLink implements HostLink {
     if (_closed) return;
     switch (_status.phase) {
       case HostLinkPhase.connected:
-        // Network changed under us: a quick ping tells whether the socket
-        // survived; a dead one triggers reconnect without waiting for the
-        // regular keepalive.
         unawaited(() async {
           final alive = await _ping(const Duration(seconds: 5));
           if (!alive) {
@@ -611,12 +583,8 @@ class SshHostLink implements HostLink {
   }
 }
 
-/// Connects just far enough to read the server's host key, without logging
-/// in: used to ask "trust this host?" before a host becomes active.
 Future<PresentedHostKey> fetchHostKey(SshHostConfig config, {SshTransportFactory? transportFactory}) async {
   PresentedHostKey? seen;
-  // A dummy password: verification happens before authentication, and the
-  // verifier refuses, so nothing is ever sent.
   final params = SshConnectParams(
     host: config.host.trim(),
     port: config.port,

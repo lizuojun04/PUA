@@ -1,5 +1,3 @@
-// The chat’s right panel, with the shortcuts chosen in Settings at its foot.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,8 +10,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'drawer/drawer_destination.dart';
 
-/// A destination as 快捷入口 and its settings show it, by the name and the
-/// glyph its other ways in use.
 extension DrawerDestinationLook on DrawerDestination {
   IconData get icon => switch (this) {
     DrawerDestination.web => AppIcons.webApp,
@@ -46,17 +42,13 @@ class QuickPanel extends ConsumerWidget {
     this.agent = false,
   });
 
-  /// Null until the first message creates the conversation.
   final String? sessionId;
 
-  /// An external agent's conversation is open behind it instead ([AgentConversationPanel]).
   final bool agent;
 
-  /// The panel's 0 → 1 animation, for its glass ([SlidingGlass]).
   final Animation<double> motion;
   final ValueChanged<DrawerDestination> onOpen;
 
-  /// Slides the panel away (it moves out of the way of what it opened in the window).
   final VoidCallback? onClose;
 
   static const conversationWidth = 360.0;
@@ -68,8 +60,6 @@ class QuickPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A turn picked in its trajectory (here, or on the page opened over it):
-    // the chat is where it is read.
     ref.listen(chatRevealProvider, (_, reveal) {
       if (reveal != null && reveal.toTurn && reveal.sessionId == sessionId) onClose?.call();
     });

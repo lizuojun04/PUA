@@ -1,6 +1,3 @@
-// `@` references in the composer: the grammar, chips that edit as one unit,
-// and the bubble that shows them after sending.
-
 import 'package:dsh_app/ui/chat/composer.dart';
 import 'package:dsh_app/ui/chat/mention/mention_chip.dart';
 import 'package:dsh_app/ui/chat/mention/mention_syntax.dart';
@@ -50,7 +47,6 @@ void main() {
           (MentionKind.file, 'README.md'),
         ],
       );
-      // Trailing punctuation stays text.
       expect(text.substring(tokens.first.start, tokens.first.end), '@lib/main.dart');
       expect(text.substring(tokens.last.start, tokens.last.end), '@README.md');
     });
@@ -64,7 +60,6 @@ void main() {
       expect(activeMentionQuery('a@b', 3), isNull);
       expect(activeMentionQuery('@ma x', 5), isNull);
       expect(activeMentionQuery('第一行 @a\n第二行', 9), isNull);
-      // Right after a chip: not a new query.
       const text = '@lib/main.dart';
       expect(activeMentionQuery(text, text.length, tokens: [MentionToken.fromRaw(text, 0)!]), isNull);
     });
@@ -109,7 +104,6 @@ void main() {
     });
 
     test('backspace at the chip deletes all of it', () {
-      // The space first, then the chip in one go.
       c.value = const TextEditingValue(text: '看看 @lib/main.dart', selection: TextSelection.collapsed(offset: 17));
       expect(c.tokens, hasLength(1));
       c.value = const TextEditingValue(text: '看看 @lib/main.dar', selection: TextSelection.collapsed(offset: 16));
@@ -121,10 +115,8 @@ void main() {
     test('the caret never rests inside a chip', () {
       c.selection = const TextSelection.collapsed(offset: 9);
       expect(c.selection.baseOffset, 17);
-      // One step left from the end jumps to the start.
       c.selection = const TextSelection.collapsed(offset: 16);
       expect(c.selection.baseOffset, 3);
-      // A range grows to whole chips.
       c.selection = const TextSelection(baseOffset: 1, extentOffset: 8);
       expect((c.selection.start, c.selection.end), (1, 17));
     });
@@ -193,7 +185,6 @@ void main() {
       await tester.pump();
       expect(find.byType(MentionChip), findsOneWidget);
       expect(find.text('修复 登录] 问题'), findsOneWidget);
-      // The hidden wire text takes no room: one line, same capsule.
       expect(tester.getRect(find.byType(Composer)).height, empty.height);
       final chip = tester.getRect(find.byType(MentionChip));
       final field = tester.getRect(find.byType(TextField));
@@ -208,7 +199,6 @@ void main() {
       c.value = const TextEditingValue(text: '看 @', selection: TextSelection.collapsed(offset: 3));
       c.insertMention('@lib/main.dart', start: 2, end: 3);
       await tester.pump();
-      // Delete the trailing space, then the chip.
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pump();
       expect(c.text, '看 @lib/main.dart');

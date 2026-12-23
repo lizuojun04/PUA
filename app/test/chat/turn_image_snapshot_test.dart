@@ -56,7 +56,6 @@ class _RemotePictures extends DshCarrier {
     calls.add(endpoint);
     expect(args['workspaceFileScopeId'], _session);
     expect(paths, contains(args['path']));
-    // Both revisions deliberately advertise the same freshness token.
     switch (endpoint) {
       case 'workspaceFiles/stat':
         return RpcOk({'absolutePath': args['path'], 'version': 'unchanged', 'bytes': await source.length()});
@@ -130,8 +129,6 @@ Widget _reply(int turn) => SizedBox(
 
 Future<void> _decode(WidgetTester tester, {required Finder root, int count = 1}) async {
   final images = find.descendant(of: root, matching: find.byType(Image));
-  // Keep file I/O and FileImage construction in real async. A transition can
-  // still expose the previous route's Image, so callers select their own root.
   final decoded = await tester.runAsync(() async {
     for (var i = 0; i < 250; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -227,7 +224,6 @@ void main() {
     Navigator.of(tester.element(find.byType(ArtifactPreviewPage))).pop();
     await _settle(tester);
 
-    // Dispose the widgets and Riverpod readers, not just the visible image.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     PaintingBinding.instance.imageCache.clear();
@@ -291,9 +287,6 @@ void main() {
       Navigator.of(tester.element(find.byType(ArtifactPreviewPage))).pop();
       await _settle(tester);
     }
-    // Thumbnail and inline readers have different byte limits and can race
-    // their first read. Their common immutable content, not a mock call count,
-    // is the contract: all pixel/path assertions above must match per turn.
     expect(pictures.channel.resolved.toSet(), {_path});
     expect(pictures.channel.resolved.length, inInclusiveRange(2, 3));
     await tester.runAsync(() async {
@@ -472,7 +465,6 @@ void main() {
     final original = '<svg id="old"/>'.codeUnits;
     final changed = '<svg id="new"/>'.codeUnits;
     await pictures.source.writeAsBytes(original);
-    // The shipped parser left this filename intact and keyed its turn by that spelling.
     final oldPath = imagePath(source);
     expect(oldPath, path);
     expect(((await reader(1).read(_session, oldPath)) as SvgImageBytes).bytes, original);
@@ -499,14 +491,12 @@ void main() {
       snapshots: pictures.snapshots,
       operatingSystem: 'android',
     );
-    // This case checks byte transport, not decoding: no widget fake-async zone.
     final original = Uint8List.fromList([1, 2, 3]);
     final changed = Uint8List.fromList([7, 8, 9]);
     pictures.source.writeAsBytesSync(original);
     const first = Artifact(path: _path, origin: ArtifactOrigin.linked, turn: 1, snapshotImage: true);
     const second = Artifact(path: _path, origin: ArtifactOrigin.linked, turn: 2, snapshotImage: true);
 
-    // Seed the old per-path download cache before the turn snapshots.
     final live = await files.materialize(_session, const Artifact(path: _path, origin: ArtifactOrigin.linked, turn: 0));
     expect(await live.readAsBytes(), original);
     wire.calls.clear();
@@ -524,7 +514,6 @@ void main() {
     await pictures.source.delete();
     expect(await (await files.materialize(_session, first)).readAsBytes(), original);
     expect(await (await files.materialize(_session, second)).readAsBytes(), changed);
-    // readFile itself stats once; snapshot materialization adds no extra stat.
     expect(wire.calls, [
       'workspaceFiles/stat',
       'workspaceFiles/readBytes',

@@ -13,8 +13,6 @@ function api() {
   return modulePromise;
 }
 
-// Capture the public stream's real OpenAI SDK request. The fixed error response
-// avoids a paid API call and makes no claim about provider-side acceptance.
 async function body(baseUrl, compat, provider = 'custom') {
   const { stream } = await api();
   const captures = [];
@@ -66,7 +64,6 @@ const openai = 'https://api.openai.com/v1';
 for (const [name, url, compat, role, provider] of [
   ['Beijing endpoint', beijing, undefined, 'system'],
   ['issue 1139 Qianwen endpoint', 'https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1', undefined, 'system'],
-  // The workspace label is synthetic; the official endpoint uses workspace.region.
   ['workspace endpoint', 'https://sample-workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', undefined, 'system'],
   ['Coding Plan Beijing endpoint', 'https://coding.dashscope.aliyuncs.com/v1', undefined, 'system'],
   ['Coding Plan Singapore endpoint', 'https://coding-intl.dashscope.aliyuncs.com/v1', undefined, 'system'],
@@ -90,7 +87,6 @@ for (const [name, url, compat, role, provider] of [
       ...golden,
       messages: [{ ...golden.messages[0], role }, golden.messages[1]],
     };
-    // Keep every other SDK body field: this is not a broad compatibility mode.
     assert.deepEqual(await body(url, compat, provider), expected);
   });
 }

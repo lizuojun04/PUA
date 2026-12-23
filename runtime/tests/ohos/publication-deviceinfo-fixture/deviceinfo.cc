@@ -1,5 +1,3 @@
-// Explicit Linux-only test provider. No environment variable can change it.
-// Compile-time mutations are used only by publication-system-build.py.
 #include <deviceinfo.h>
 #include <string>
 
@@ -21,7 +19,7 @@ const char* Value(int field, const char* normal) {
   if (DSH_TEST_BUILD_CASE == 4) return boundary.c_str();
   return normal;
 }
-}  // namespace
+}
 
 extern "C" const char* OH_GetOSFullName(void) {
   return Value(0, "DSH-Linux-Test-OS-1");

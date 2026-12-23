@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { witnessCommands, validateWitnessResult, compareWitnessResults } from './guest-witness.mjs';
 
-// Synthetic records exercise the evidence validator, never guest execution.
 function fixture(phase) {
   const { expected } = witnessCommands({ phase })[0];
   const device = { major: 253, minor: phase === 'write' ? 32 : 0 };

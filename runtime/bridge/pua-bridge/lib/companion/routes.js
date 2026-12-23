@@ -11,9 +11,6 @@ import { createSessionToolRoutes } from './session-tools.js';
 
 const ROOT = "/pua/v1/companion";
 
-// Recall requests are flat objects. Reject duplicate keys before a
-// JSON parser's last-value-wins rule can make a CAS target ambiguous. Strings
-// (including escaped quotes and key-like text in values) are scanned as tokens.
 function duplicateTopLevelKey(text) {
   const seen = new Set();
   let depth = 0;
@@ -47,7 +44,6 @@ function readJson(req, maxBytes = MAX_BODY_BYTES, strictKeys = false) {
     const fail = () => { cleanup(); reject(invalid()); };
     const abort = () => {
       cleanup();
-      // IncomingMessage emits ECONNRESET after 'aborted'; keep that expected error handled.
       req.once("error", () => {});
       reject(invalid());
     };
@@ -74,8 +70,6 @@ function readJson(req, maxBytes = MAX_BODY_BYTES, strictKeys = false) {
   });
 }
 
-// Called only after the bridge's existing connection.requestRejection guard.
-// Store construction does no I/O, including on hosts that never open this page.
 export function createCompanionRoutes({ send, store = createCompanionStore(), signals, ctx, promptContext,
   recall = createRecallCoordinator({ store, promptContext }) }) {
   let tasks, sessionTools, closed = false;
@@ -96,8 +90,6 @@ export function createCompanionRoutes({ send, store = createCompanionStore(), si
         names.some(name => params.getAll(name).length !== 1 || !contextId(params.get(name)))) {
       throw new CompanionError(400, 'usage-invalid-request', 'A bridge instance, session and original request are required');
     }
-    // Historical accounting remains readable after Agent retirement. Do not
-    // resolve a new Agent with the same id to authenticate an old receipt.
     return promptContext.usageSnapshot(Object.fromEntries(names.map(name => [name, params.get(name)])));
   }
   async function promptRoute(req, kind) {
@@ -158,7 +150,6 @@ export function createCompanionRoutes({ send, store = createCompanionStore(), si
         throw new CompanionError(409, 'model-restore-unavailable', 'Restore requires a clean companion session');
       }
       if (selected?.provider !== provider || selected?.model !== model || selected?.reasoningEffort !== reasoningEffort) {
-        // Preserve an intervening explicit selection, even in a blank session.
         const seq = session.seq;
         if (events.some(e => e?.type === 'model/selection')) {
           throw new CompanionError(409, 'selection-changed', 'The session already has a different model selection');
@@ -183,12 +174,9 @@ export function createCompanionRoutes({ send, store = createCompanionStore(), si
     const memoryTicket = promptContext.captureMemory(found.agent);
     const recalled = body.query === undefined || !memoryTicket.allowed
       ? [] : (await store.getContext({ query: body.query, limit: 6 })).memories;
-    // Resolve/recall awaited: the host may have retired or switched the Agent.
     if (!current()) {
       throw new CompanionError(409, 'session-unavailable', 'Companion session changed; retry after synchronization');
     }
-    // time-context measures the preceding model-visible event (also tools or
-    // assistant replies). Read the actual human baseline for the distinct gap.
     const lastHumanAt = promptContext.latestHumanAt(found.agent);
     const prepared = promptContext.prepare(found.agent, body, recalled, lastHumanAt, memoryTicket);
     if (body.phoneMemory) {

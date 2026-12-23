@@ -129,8 +129,6 @@ test('old lazy CJS and ESM imports keep their generation after active publicatio
   const next = await stage(f.managed, changed);
   assert.equal(oldCjs.lazy(), 'A-require');
   assert.equal((await oldEsm.lazy()).default, 'A-import');
-  // Node keeps previously required modules cached. Loader selects the new
-  // generation through resolve(), without rewriting global require caches.
   assert.equal(require('fixture'), oldCjs);
   assert.equal(require(require.resolve('fixture')).lazy(), 'new-require');
   assert.equal((await (await import(pathToFileURL(join(next, 'entry.mjs')))).lazy()).default, 'new-import');

@@ -1,10 +1,3 @@
-// Golden screenshots of the app shell, onboarding and secondary screens.
-//
-//   flutter test --update-goldens test/shell
-//
-// Platform channels don't exist here, so every provider that would touch the
-// native runtime, secure storage or the network is replaced by a fake.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -31,7 +24,6 @@ void main() {
 
   goldenBoth(
     'setup_40',
-    // An upgrade, a reset or a resumed unpack: the page alone, no step bar.
     () => RuntimeSetupPage(onDone: () {}),
     overrides: () => [
       localRuntimeProvider.overrideWith(
@@ -48,7 +40,6 @@ void main() {
 
   goldenBoth(
     'setup_error',
-    // An upgrade, a reset or a resumed unpack: the page alone, no step bar.
     () => RuntimeSetupPage(onDone: () {}),
     overrides: () => [
       localRuntimeProvider.overrideWith(
@@ -111,7 +102,6 @@ void main() {
 
   goldenBoth('remote', () => const RemoteScreen());
 
-  // The appearance group: the theme row (palette dot + name), chat text size.
   goldenBoth(
     'settings_appearance',
     () => const SettingsScreen(),
@@ -128,7 +118,6 @@ void main() {
     },
   );
 
-  // Large system text: the pickers move under their titles instead of wrapping.
   goldenBoth(
     'settings_appearance_large_text',
     () => MediaQuery.withClampedTextScaling(minScaleFactor: 1.6, maxScaleFactor: 1.6, child: const SettingsScreen()),
@@ -145,7 +134,6 @@ void main() {
     },
   );
 
-  // Below the fold of the settings page (about, licences).
   goldenBoth(
     'settings_bottom',
     () => const SettingsScreen(),
@@ -161,7 +149,6 @@ void main() {
     },
   );
 
-  // Drawer with the engine stopped: no sessions, a start button.
   goldenBoth(
     'drawer_stopped',
     () => HomeShell(chatBuilder: (_) => const _FakeChat(), initiallyOpen: true),
@@ -183,7 +170,6 @@ void main() {
     ],
   );
 
-  // Web fallback while the engine is down.
   goldenBoth(
     'web_offline',
     () => const LocalWebScreen(),
@@ -196,8 +182,6 @@ void main() {
   );
 }
 
-/// Stand-in for the chat screen behind the drawer: a few message shapes so the
-/// glass has something to blur.
 class _FakeChat extends StatelessWidget {
   const _FakeChat();
 

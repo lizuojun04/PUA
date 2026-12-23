@@ -1,6 +1,3 @@
-// 账号 in an external agent's 对话详情: the account the open session runs as
-// (organization, plan, provider, how it signed in), read once when shown.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,7 +23,6 @@ class _AgentAccountCardState extends ConsumerState<AgentAccountCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // The API key the agent runs on, by the name it was saved under.
     final keyName = ref.watch(
       agentBackendsProvider.select(
         (s) => s.value?.backends.where((b) => b.id == widget.backendId).firstOrNull?.apiKey?.name,
@@ -71,8 +67,6 @@ class _AgentAccountCardState extends ConsumerState<AgentAccountCard> {
   }
 }
 
-/// An account field as the agent reports it, in the reader's words: how it
-/// signs in, the provider. Null hides a field that says there is none.
 String? _accountValue(L10n l10n, String key, String value, String? keyName) => switch ((key, value)) {
   (_, 'none') => null,
   ('tokenSource', 'channel') => keyName == null ? l10n.agentAccountViaKey : l10n.agentAccountViaKeyNamed(keyName),

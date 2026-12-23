@@ -1,17 +1,3 @@
-// The channel form's models and its connection test. Models are asked of the
-// service in one tap (an existing channel is asked with its saved key), then
-// picked; a relay that will not list them is typed into by hand, so saving is
-// never stuck on /models. The test asks the service, through the Host, whether
-// it answers and how fast, right here before anything is saved.
-//
-// ```
-//   模型                           选择  拉取模型
-//   ( deepseek-chat ) ( deepseek-reasoner )
-//   [ 手动添加模型名，回车添加            ]
-//   测试连接                              测试
-//   ✓ 128 ms · /models 返回 12 个模型
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' hide SettingsSection;
@@ -45,7 +31,6 @@ class ChannelModelsSection extends ConsumerStatefulWidget {
   final ChannelDraft draft;
   final bool enabled;
 
-  /// The saved channel, whose key the Host uses while none is typed.
   final String? channelId;
   final String? modelError;
   final VoidCallback onModelsEdited;
@@ -57,7 +42,6 @@ class ChannelModelsSection extends ConsumerStatefulWidget {
 class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
   final _typed = TextEditingController();
 
-  /// What the service listed last; null before it was asked.
   List<String>? _listed;
   String? _listFailure;
   var _listing = false;
@@ -74,14 +58,11 @@ class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
     super.dispose();
   }
 
-  /// The key to ask with, or the saved channel's when none is typed.
   ({String? key, String? channelId}) get _credentials {
     final key = _draft.typedKey;
     return (key: key.isEmpty ? null : key, channelId: key.isEmpty ? widget.channelId : null);
   }
 
-  /// Always sent whole: an empty map means none, where null would let the
-  /// Host fall back to the saved channel's.
   Map<String, String> get _headers => ChannelDraft.pairsOf(_draft.headers);
 
   bool get _canAsk => _draft.badEndpoint == null && (_credentials.key != null || _credentials.channelId != null);
@@ -121,7 +102,6 @@ class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
     final before = _draft.models;
     final chosen = await showModelPicker(
       context,
-      // What was typed by hand stays choosable.
       candidates: [
         for (final id in {...before, ...?_listed}) DiscoveredModel(id: id),
       ],
@@ -131,7 +111,6 @@ class _ChannelModelsSectionState extends ConsumerState<ChannelModelsSection> {
     );
     if (chosen == null || !mounted) return;
     final ids = [for (final model in chosen) model.id];
-    // What was chosen before keeps its place, so the default stays first.
     _draft.edit(() => _draft.models = [...before.where(ids.contains), ...ids.where((id) => !before.contains(id))]);
     widget.onModelsEdited();
   }

@@ -5,7 +5,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-/** One channel's admission, including the complete reply. No IO or retirement callback under lock. */
 internal class PrivilegedCalls(private val limit: Int = 1) {
     private val lock = ReentrantLock(true)
     private val changed = lock.newCondition()
@@ -18,7 +17,6 @@ internal class PrivilegedCalls(private val limit: Int = 1) {
         private set
     init { require(limit in 1..3) }
 
-    // Read by registry admission too; beforeSend may itself enter registry/Tasks while holding lock.
     fun alive(): Boolean = !retired
     fun retire() = lock.withLock { retired = true; changed.signalAll() }
 
@@ -38,7 +36,6 @@ internal class PrivilegedCalls(private val limit: Int = 1) {
                 while (!retired && (if (global) exclusive || active != 0 else exclusive || globals != 0 || active == limit))
                     changed.await()
                 if (retired) throw IOException("deviceUnavailable")
-                // Client gate -> original resource IO lock. This callback only commits its pin.
                 beforeSend()
                 if (global) exclusive = true else active++
             } finally {

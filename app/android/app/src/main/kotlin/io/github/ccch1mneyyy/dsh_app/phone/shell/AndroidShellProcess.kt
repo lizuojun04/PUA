@@ -27,7 +27,6 @@ internal class AndroidShellProcess(private val process: java.lang.Process) : She
     @Volatile private var group: Int? = null
 
     override fun prepare(): String? {
-        // Only the trusted helper runs before this bounded header; user code has not started.
         val header = StringBuilder()
         while (true) {
             val value = stdout.read()
@@ -38,7 +37,6 @@ internal class AndroidShellProcess(private val process: java.lang.Process) : She
         val prefix = "DSH_SHELL_JOB "
         if (!header.startsWith(prefix)) return "helperStartFailed"
         val pid = header.substring(prefix.length).toIntOrNull()?.takeIf { it > 1 } ?: return "helperStartFailed"
-        // Verify the actual helper, not a pid printed by a user command, before releasing stdin.
         val stat = File("/proc/$pid/stat").readText()
         val fields = stat.substringAfterLast(") ").split(' ')
         val realUid = File("/proc/$pid/status").useLines { lines ->
@@ -69,7 +67,6 @@ internal class AndroidShellProcess(private val process: java.lang.Process) : She
 
     private fun killGroup() {
         group?.let { pid ->
-            // The group is created by our child and never inferred from a caller-supplied PID.
             try { Os.kill(-pid, OsConstants.SIGKILL) }
             catch (error: android.system.ErrnoException) { if (error.errno != OsConstants.ESRCH) throw error }
             group = null
@@ -83,7 +80,6 @@ internal class AndroidShellProcess(private val process: java.lang.Process) : She
     }
 }
 
-/** Internal child entry: a separate session, same real UID, never su. */
 @androidx.annotation.Keep
 object AndroidShellJobMain {
     @JvmStatic
@@ -101,7 +97,6 @@ object AndroidShellJobMain {
             try { Thread.sleep(timeout); killOwnedGroup() } catch (_: InterruptedException) { }
         }, "dsh-shell-child-deadline").apply { isDaemon = true; start() }
         if (System.`in`.read() != 1) exitProcess(125)
-        // EOF on the ownership pipe also cancels if the privileged host is killed unexpectedly.
         Thread({
             runCatching { while (System.`in`.read() >= 0) { } }
             killOwnedGroup()

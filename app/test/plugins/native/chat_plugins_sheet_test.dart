@@ -1,14 +1,3 @@
-// The chat page's 「插件」 sheet (docs/design/plugin-seams.md): the
-// entry is the last capsule above the composer (outside the eight), there
-// only while the conversation has native chat.panel panels or web plugins'
-// chat-page parts. Native panels come first, by plugin name; the web parts
-// are one panel island under a line naming whose they are. Every way the
-// island can't come up — the route guard off, no room, a part ui.json sends
-// to the web, no ready within 8 s, the page giving up — is one 「在网页版打开」
-// row, never an error. Geometry measured; goldens light and dark.
-// Regenerate with
-// `flutter test --update-goldens test/plugins/native/chat_plugins_sheet_test.dart`.
-
 import 'dart:io';
 
 import 'package:dsh_app/plugins/seams/seams.dart';
@@ -34,8 +23,6 @@ import '../../chat/support/harness.dart';
 import '../seats/support.dart' as seats;
 import 'support.dart';
 
-/// The usage plugin with its panel on the chat page, and a notes plugin
-/// whose panel is for 对话详情 only.
 FakeBridge _bridge({bool panels = true, int capsules = 0}) {
   final bridge = FakeBridge(
     contributions([
@@ -97,13 +84,11 @@ FakeBridge _bridge({bool panels = true, int capsules = 0}) {
   return bridge;
 }
 
-/// The probe's button beside the composer and the pet's bell in the header.
 final _web = <String, List<SlotOccupant>>{
   Slots.inputLeft: [seats.occupant(Slots.inputLeft, seats.probe, 'k4-button')],
   Slots.headerActions: [seats.occupant(Slots.headerActions, seats.pet, 'pet-bell')],
 };
 
-/// Islands for everything but the sheet's one island.
 class _NoSheetRoom implements IslandBudget {
   const _NoSheetRoom();
 
@@ -133,7 +118,6 @@ ProviderContainer _container(List<Override> overrides) {
   return c;
 }
 
-/// The capsule bar over a stand-in composer, at the bottom of a phone.
 Widget _bar(List<Override> overrides, {bool visible = true, String? sessionId = 's1'}) {
   final host = FakeComposer(sessionId: sessionId);
   return testApp(
@@ -284,8 +268,6 @@ void main() {
       usePhoneView(tester);
       await tester.pumpWidget(_bar(_overrides(_bridge(capsules: 9))));
       await pumpFrames(tester);
-      // Native chat.panel panels by plugin name (用量 before 相册); the
-      // 对话详情-only one is not here.
       final container = ProviderScope.containerOf(tester.element(find.byType(NativeComposerBar)));
       expect(container.read(chatNativePanelsProvider).map((p) => p.id), ['usage', 'album']);
       final labels = _capsules(tester);
@@ -341,7 +323,6 @@ void main() {
         Slots.main: [seats.occupant(Slots.main, seats.probe, 'k4-panel')],
       });
       expect(otherPages(), findsOneWidget);
-      // Same width as the card above it, one card gap below (#1389).
       Rect glass(String key) =>
           tester.getRect(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(GlassSurface)).first);
       final above = glass('chat-plugins-ways-in');
@@ -398,8 +379,6 @@ void main() {
       final spec = tester.widget<seats.FakeIsland>(find.byType(seats.FakeIsland)).spec;
       expect(spec.slot, Slots.chatSheet);
       expect(find.textContaining('网页插件'), findsOneWidget);
-      // The ways in sit under the island, DSH Web always last: a part that
-      // opens something the island never shows still has a way in.
       expect(find.byKey(const ValueKey('chat-plugins-ways-in')), findsOneWidget);
       expect(find.byKey(const ValueKey('chat-plugins-web-link')), findsOneWidget);
     });

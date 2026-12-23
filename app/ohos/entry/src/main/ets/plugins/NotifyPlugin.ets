@@ -1,4 +1,3 @@
-// 普通通知使用现有 title/text/fullText；锁屏内容隐藏由系统设置控制，待真机核实。
 import notificationManager from '@ohos.notificationManager';
 import commonEventManager from '@ohos.commonEventManager';
 import wantAgent, { WantAgent } from '@ohos.app.ability.wantAgent';
@@ -22,7 +21,6 @@ const APPROVAL_ACTION = ACTION + '_APPROVAL';
 const LABEL = 'dsh-chat:';
 const LIVE_LABEL = LABEL + 'live';
 const SLOT = notificationManager.SlotType.SERVICE_INFORMATION;
-// requestEnableNotification's refusal, now or from an earlier dialog.
 const REFUSED = 1600004;
 
 interface NotifyRoute {
@@ -67,8 +65,6 @@ async function digest(text: string): Promise<string> {
   return hex((await md.digest()).data);
 }
 
-// The public EntryAbility accepts external Wants. Only a route signed by this
-// installation may enter the notification-tap stream; it never approves a tool.
 class TapSigner {
   private context: common.Context;
   private static key?: Promise<cryptoFramework.SymKey>;
@@ -86,7 +82,6 @@ class TapSigner {
       return key;
     }
     if (!/^[0-9a-f]{64}$/.test(saved)) throw new NotifyError('ohos_notify_storage', '通知凭据不可用，请重新打开应用。');
-    // A failed flush may have left a value in the Preferences memory cache.
     await store.flush();
     const bytes = new Uint8Array(32);
     for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(saved.substring(i * 2, i * 2 + 2), 16);
@@ -182,8 +177,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
   onDetachedFromEngine(binding: FlutterPluginBinding): void {
     this.generation++;
     this.retireActions();
-    // A pending publish records its owner before this queued cleanup runs.
-    // An older engine must never cancel the replacement engine's live item.
     this.serial(async (): Promise<Any> => {
       if (NotifyPlugin.liveOwner === this) await this.clearLive();
       return null;
@@ -235,8 +228,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
     }).catch((_error: Error) => { hilog.warn(0x3F00, 'DshNotify', '通知跳转校验未完成'); });
   }
 
-  // A dynamic subscriber only works while this process and Dart listener live.
-  // Retain the explicit open button for cold/frozen processes and failed replies.
   private retireActions(): void {
     this.actionEpoch++;
     this.actionSink = undefined;
@@ -265,7 +256,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
     this.actionTask = this.actionTask.then(async (): Promise<void> => {
       if (!current()) return;
       if (this.subscriber && this.subscriberEpoch === epoch) return;
-      // A failed subscribe/unsubscribe keeps its one owned subscriber for retry.
       await this.unsubscribeActions();
       if (!current()) return;
       this.subscriber = await commonEventManager.createSubscriber({ events: [APPROVAL_ACTION], publisherBundleName: this.bundleName });
@@ -375,8 +365,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
   }
 
   private async clearLive(): Promise<void> {
-    // Query also finds a notification left by a prior process. Cancelling an
-    // absent id is not assumed to succeed on the platform.
     const active = await notificationManager.getActiveNotifications();
     if (active.some((item: notificationManager.NotificationRequest): boolean => item.id === 0 && item.label === LIVE_LABEL)) {
       await notificationManager.cancel(0, LIVE_LABEL);
@@ -384,8 +372,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
     NotifyPlugin.liveOwner = undefined;
   }
 
-  // This build has no Huawei LiveViewKit. Keep its ordinary fallback independent
-  // of HMS types and report that capability separately from a system live view.
   private async showLive(call: MethodCall, generation: number): Promise<void> {
     const activity: Any = call.argument('activity');
     if (call.argument('enabled') !== true || activity === null || activity === undefined) {
@@ -394,7 +380,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
     if (!(activity instanceof Map)) throw new NotifyError('bad_args', '进度通知缺少有效状态。');
     const data: Map<string, Any> = activity as Map<string, Any>;
     const kind: Any = data.get('kind');
-    // ChatAlerts remains the sole owner of completion/error notifications.
     if (kind === 'done' || kind === 'failed') { await this.clearLive(); return; }
     if (kind !== 'running' && kind !== 'waiting') throw new NotifyError('bad_args', '进度通知状态无效。');
     const session: Any = data.get('sessionId');
@@ -443,7 +428,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
     if (typeof title !== 'string' || typeof text !== 'string' || typeof publicText !== 'string' || typeof fullText !== 'string') {
       throw new NotifyError('bad_args', '通知标题和正文必须是文字。');
     }
-    // Public SDK content fields cannot be empty. Keep real nonempty content verbatim.
     const shownTitle = title || 'PUA';
     const shownText = text || publicText || '有新的会话提醒';
     let content: notificationManager.NotificationContent = {
@@ -528,7 +512,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
         try {
           await notificationManager.requestEnableNotification(this.ability.getAbility().context);
         } catch (error) {
-          // The dialog comes up once: after a refusal only openSettings can turn them on.
           if ((error as BusinessError).code === REFUSED) return false;
           throw error as Error;
         }
@@ -536,7 +519,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
       }
       case 'openSettings': case 'openLiveSettings': {
         if (!this.ability) throw new NotifyError('no_ability', '请先回到应用窗口再打开通知设置。');
-        // Answers when the panel closes, so whoever reads the status next reads what was chosen there.
         await notificationManager.openNotificationSettingsWithResult(this.ability.getAbility().context);
         return true;
       }
@@ -555,7 +537,6 @@ export default class NotifyPlugin implements FlutterPlugin, AbilityAware, NewWan
             typeof title !== 'string' || typeof text !== 'string') {
           throw new NotifyError('bad_args', '计时提醒缺少有效的时间或文字。');
         }
-        // Public SDK content fields cannot be empty.
         await TimerReminders.schedule(id, at as number, title || 'PUA', text || title || 'PUA',
           this.bundleName, this.abilityName);
         return null;

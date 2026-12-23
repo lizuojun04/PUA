@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// Adapted from ds-harness-remote 77604776 packages/webrtc/src/control-lease.ts.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -8,8 +7,6 @@ import 'dart:math' as math;
 import '../protocol/control.dart';
 import '../util/bytes.dart';
 
-/// Socket traffic does not renew authorization. Only a matching, timely ack
-/// confirms the ticket. Both elapsed and wall time bound background suspension.
 class ControlLease {
   ControlLease(
     this.connectionId,
@@ -31,8 +28,6 @@ class ControlLease {
   final int Function()? _wallClockMs;
   final Stopwatch _clock = Stopwatch()..start();
 
-  // start/ack set the deadline; stop/expiry retire it. A new tunnel creates a
-  // new lease, never reuses this ticket or its request sequence.
   String _ticket;
   bool _active = false;
   bool _confirmed = false;
@@ -70,8 +65,6 @@ class ControlLease {
   bool get canDetach => _confirmed && isValid;
   String? get recoveryTicket => canDetach ? _ticket : null;
 
-  /// Losing a socket retires its outstanding request, not the authorization
-  /// deadline. Recovery hello must finish before another request can be sent.
   void controlLost() {
     _sent = null;
     _awaitingControl = true;
@@ -103,8 +96,6 @@ class ControlLease {
     _schedule();
   }
 
-  /// Returns true only if this ack reauthorized this exact tunnel. Late acks
-  /// cannot extend a lease from their arrival time.
   bool acknowledge(JsonMap ack) {
     if (!isValid || ack['connectionId'] != connectionId) return false;
     final sent = _sent;

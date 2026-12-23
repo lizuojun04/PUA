@@ -1,16 +1,3 @@
-// 「正在运行」: the agent sessions alive on the Host right now, each with what
-// it is doing and a way to end it. An agent's process starts when a chat
-// needs it and is ended here, by its conversation's details, or by the Host
-// once it has idled.
-//
-// ```
-//     正在运行                                   全部结束
-//   ╭ [✳] 修复登录重复提交                  ● 运行中  结束 ╮
-//   │      Claude Agent · dsh-app                          │
-//   │ [◎] 新对话                            ◌ 空闲    结束 │
-//   ╰      Codex · workspace                               ╯
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -30,8 +17,6 @@ import '../features/feature_widgets.dart';
 import '../providers/provider_widgets.dart' show FormSmallButton;
 import '../theme/app_icons.dart';
 
-/// A live session's state in a word, with its dot; an idle one says for how
-/// long where the Host tells.
 (StatusTone, String) agentLiveStatus(L10n l10n, AgentLiveSession session, {DateTime? now}) => switch (session.status) {
   'running' => (StatusTone.busy, l10n.agentBackendRunning),
   'requires-action' => (StatusTone.warn, l10n.agentLiveWaiting),
@@ -46,7 +31,6 @@ import '../theme/app_icons.dart';
   ),
 };
 
-/// Asks before ending sessions that are still working; idle ones just end.
 Future<bool> confirmEndAgentSessions(BuildContext context, {required int count, required bool working}) async {
   if (!working) return true;
   final l10n = context.l10n;
@@ -64,7 +48,6 @@ Future<bool> confirmEndAgentSessions(BuildContext context, {required int count, 
   return ok ?? false;
 }
 
-/// Ends [sessions], asking first when any is mid-turn, and says so if it failed.
 Future<void> endAgentSessionsWithNotice(
   BuildContext context,
   WidgetRef ref,
@@ -85,7 +68,6 @@ class AgentLiveCard extends ConsumerStatefulWidget {
 
   final List<AgentLiveSession> live;
 
-  /// An agent's name by its id.
   final String Function(String backendId) labelOf;
 
   @override
@@ -93,7 +75,6 @@ class AgentLiveCard extends ConsumerStatefulWidget {
 }
 
 class _AgentLiveCardState extends ConsumerState<AgentLiveCard> {
-  /// The sessions being ended, by key: their rows wait.
   final _ending = <String>{};
 
   Future<void> _end(List<AgentLiveSession> sessions, {bool all = false}) async {
@@ -166,8 +147,6 @@ class _AgentLiveCardState extends ConsumerState<AgentLiveCard> {
   }
 }
 
-/// 「运行与回收」: how long the Host keeps an idle session nobody watches, and
-/// how many may run together. Absent where the Host has nothing to set.
 class AgentHostLimitsCard extends ConsumerWidget {
   const AgentHostLimitsCard({super.key});
 

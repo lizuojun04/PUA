@@ -1,7 +1,3 @@
-// 继续 on the first-run summary: when finishing fails (the readings could not
-// be taken), the step says so with 重试, and 继续 works again instead of
-// staying pressed for good.
-
 import 'package:dsh_app/state/access_state.dart';
 import 'package:dsh_app/ui/onboarding/access_step.dart';
 import 'package:flutter/material.dart';
@@ -85,7 +81,6 @@ void main() {
     expect(find.text('Couldn’t finish setup'), findsOneWidget);
     expect(find.widgetWithText(SnackBarAction, 'Retry'), findsOneWidget);
     expect(done, 0);
-    // The notice goes by itself; 继续 works again.
     await _frames(tester, 80);
     expect(find.text('Couldn’t finish setup'), findsNothing);
     await tester.tap(find.byKey(_done));

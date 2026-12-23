@@ -1,15 +1,3 @@
-// The brand mark and its lockup.
-//
-// - The generated glyph data (brand_glyph.g.dart) agrees with its own paths:
-//   the ink box and the visual centre, re-measured on the drawn outlines.
-// - The widget's sizes.
-// - Lockups at the drawer's and the share card's sizes and at a larger text
-//   scale, measured (brand_support.dart); the share card's tagline hangs under
-//   the word.
-// - One golden sheet per theme: every variant at the sizes the app draws.
-//
-//   flutter test test/shell/brand_mark_test.dart
-
 import 'package:dsh_app/ui/share/share_card.dart';
 import 'package:dsh_app/ui/shell/brand_glyph.g.dart';
 import 'package:dsh_app/ui/shell/brand_mark.dart';
@@ -23,7 +11,6 @@ import '../share/support.dart';
 import 'brand_support.dart';
 import 'golden_harness.dart';
 
-/// Points every [step] grid units along every contour of [path].
 List<List<Offset>> _outline(Path path, {double step = 0.02}) => [
   for (final metric in path.computeMetrics())
     [for (var d = 0.0; d < metric.length; d += step) metric.getTangentForOffset(d)!.position],
@@ -59,17 +46,14 @@ void main() {
     expect(box.right, closeTo(BrandGlyph.box.right, 0.01));
     expect(box.bottom, closeTo(BrandGlyph.box.bottom, 0.01));
     expect(BrandGlyph.aspect, closeTo(BrandGlyph.box.width / BrandGlyph.box.height, 1e-5));
-    // The fin and the belly lie on the silhouette.
     final body = BrandGlyph.body.getBounds();
     for (final layer in [BrandGlyph.fin, BrandGlyph.belly]) {
       final b = layer.getBounds();
       expect(b.left >= body.left - 1e-3 && b.right <= body.right + 1e-3, isTrue);
       expect(b.top >= body.top - 1e-3 && b.bottom <= body.bottom + 1e-3, isTrue);
     }
-    // The glyph sits in the tile's visible square like the launcher's glyph.
     expect(BrandGlyph.tileBox.contains(BrandGlyph.box.topLeft), isTrue);
     expect(BrandGlyph.tileBox.contains(BrandGlyph.box.bottomRight), isTrue);
-    // Visual centre: a little below the box's middle, near the middle across.
     expect(BrandMark.visualCentre.dy, inInclusiveRange(0.5, 0.65));
     expect((BrandMark.visualCentre.dx - 0.5).abs(), lessThan(0.05));
   });

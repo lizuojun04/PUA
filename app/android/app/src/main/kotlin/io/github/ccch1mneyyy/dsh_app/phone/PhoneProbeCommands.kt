@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 
 import java.util.Base64
 
-/** Fixed MAIN-only commands accepted by the debug UI. The broadcast cannot choose a tool or a caller. */
 internal class PhoneProbeCommand private constructor(val tool: String, val args: Map<String, Any?>) {
     companion object {
         val names = setOf("screen", "tap", "type", "scroll", "key", "tapxy", "open", "collect")
@@ -41,7 +40,6 @@ internal class PhoneProbeCommand private constructor(val tool: String, val args:
 internal data class PhoneProbeCollection(val pages: Int, val stop: String, val count: Int)
 internal data class PhoneProbeFacts(val id: String, val pkg: String?, val secure: Boolean, val poor: Boolean, val screenText: String, val hadOcr: Boolean, val collection: PhoneProbeCollection?)
 
-/** The native formatter quotes ambiguous labels. Skip JSON strings, including input values, while finding row starts. */
 internal object ProbeDisplayedRow {
     private val tokens = Regex("""("(?:\\.|[^"\\])*")|(?:^| {3})(?:\+?⚠?|列表 )\[(\d+)](?= |$)""")
 
@@ -71,7 +69,6 @@ internal data class PhoneProbeReply(val text: String, val image: ByteArray?, val
     }
 
     companion object {
-        /** Read only the selected, fully encoded MCP reply, including its filtered image. */
         fun from(line: String): PhoneProbeReply {
             val result = (Json.parse(line) as? Map<*, *>)?.get("result") as? Map<*, *> ?: error("probe reply unavailable")
             val content = (result["content"] as? List<*>)?.filterIsInstance<Map<*, *>>() ?: error("probe reply unavailable")

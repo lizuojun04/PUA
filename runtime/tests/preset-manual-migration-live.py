@@ -24,7 +24,6 @@ legacy=[];migration=[]
 for mode in ['standard','ptc']:
  source=a.old_prefix.resolve()/'node_modules/@deepseek-ai/dsh-web-app/presets'/f'{mode}.patch.yml'
  text=source.read_text().replace(f'id: preset-{mode}',f'id: preset-legacy-{mode}',1).replace(f'id: {mode}\n',f'id: legacy-{mode}\n',1)
- # Customize an existing valid field before migration; never replace the whole array.
  original_persona='prefix: You are a coding agent powered by the {{model}} model.'
  assert text.count(original_persona)==1
  text=text.replace(original_persona,'prefix: W17 CUSTOM PERSONA — retain exactly')

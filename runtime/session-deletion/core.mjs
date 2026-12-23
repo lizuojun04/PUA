@@ -1,5 +1,3 @@
-// Bundled JSONL-only lifecycle seam. Locks and tombstones live beside the log root,
-// never in cwd. Lock inodes and tombstones are permanent; IDs cannot be reused.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
@@ -25,7 +23,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
   const assertAdmit = (id) => {
     if (pending.has(id) || deleted(id)) throw notFound(id);
   };
-  // Only the already-owned handle may finish its buffered writes during teardown.
   const assertPersist = (id, header) => {
     const writer = draining.get(id);
     if (writer !== undefined && writer.header === header && storage.tracker.writers.get(id) === writer && !deleted(id)) return;
@@ -115,7 +112,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
     await syncMarkerDirectories(id);
   };
   const safeDirectory = async (dir) => {
-    // A configured root may itself be a symlink; child/project symlinks are not admitted.
     const canonicalRoot = await realpath(root);
     if (await realpath(dir) !== join(canonicalRoot, relative(root, dir))) throw failure('failed', 'Symlink session directory.');
   };
@@ -133,8 +129,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
     return files;
   };
   const isSubagent = (header) => header.origin === 'subagent' || (header.delegationDepth ?? 0) > 0;
-  // Hold the whole tree before publishing any tombstone. A parent or sibling
-  // writer must refuse the request while every member's log is still intact.
   const holdForDeletion = async (id, parentSession) => {
     let identity;
     let artifact;
@@ -169,14 +163,9 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
   };
   return {
     version: 2, pending, deleted, assertAdmit, assertParent, withMutation: mutation,
-    // Schedule notices are explicitly detached from the management operation.
-    // Register only that queue continuation outside its mutation token; the
-    // notice's first live persistence then acquires its own ordinary fence.
     queueScheduleNotification(previous, notify) {
       return context.exit(() => previous.then(notify));
     },
-    // Global identity lease closes the alternate-cwd create race; the original directory
-    // lease also excludes older runtime writers. Neither inode is ever unlinked.
     async acquireWriter(id, dir, header) {
       assertPersist(id, header);
       const identity = await acquire(slot(id), id);
@@ -199,14 +188,11 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
     },
     async delete(id, hooks) {
       if (pending.has(id)) throw failure('writer-held');
-      pending.add(id); // Synchronous fence precedes the first await and every prompt admission.
-      // The requested session plus every subagent session under it, parents before leaves.
+      pending.add(id);
       const nodes = [id];
       const held = [];
       let operation;
       try {
-        // The per-session leases below do not span siblings or storage instances.
-        // Keep one owner of this parent's retry record until all cleanup completes.
         operation = await acquire(join(slot(id), 'deletion'), 'pua-deletion');
         const children = savedCascade(id);
         const retry = deleted(id);
@@ -221,9 +207,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
         if (!retry) {
           const target = headers.get(id);
           if (target !== undefined && isSubagent(target)) throw failure('session-related');
-          // Subagent sessions belong to the chat that started them: deleting the chat
-          // removes the whole tree instead of refusing forever. The fence above already
-          // stops new members from being admitted while the tree is collected.
           const parents = [id, ...children.map((child) => child.id)];
           const seen = new Set(parents);
           for (const parent of parents) {
@@ -240,8 +223,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
           pending.add(child.id);
           nodes.push(child.id);
         }
-        // Tombstoned members only need cleanup; surviving members still need every
-        // activity/task check, including after a restart or a previous failed cleanup.
         const surviving = nodes.filter((node) => !deleted(node));
         for (const node of surviving) {
           const writer = storage.tracker.writers.get(node);
@@ -249,8 +230,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
         }
         for (const node of surviving) if (await hooks.inspectTasks?.(node)) throw failure('session-related');
         for (const node of surviving) await hooks.validate?.(node, { cascade: node !== id });
-        // Save the verified tree before the first child can disappear from list().
-        // A failure keeps it for an explicit retry; full cleanup removes it below.
         if (children.length) await saveCascade(id, children);
         for (const node of [...surviving].reverse()) await hooks.dispose?.(node, { cascade: node !== id });
         for (const node of nodes) draining.delete(node);
@@ -264,7 +243,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
           for (const entry of held) {
             const { id, parentSession, retry, dir } = entry;
             if (!retry) {
-              // These reads never resume or publish a historical generation.
               const metadata = await storage.readGenerationHeader(await storage.findLog(id), id);
               if (metadata === undefined) throw failure('failed');
               if (parentSession === undefined ? isSubagent(metadata.header)
@@ -275,8 +253,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
             }
             entry.files = await logFiles(dir);
           }
-          // Keep the mutation fence through every member's commit: a different
-          // process cannot materialize a new child between two leaf deletions.
           for (const { id, retry, dir, files } of [...held].reverse()) {
             if (!retry) await writeMarker(id, dir);
             else await syncMarkerDirectories(id);
@@ -287,8 +263,6 @@ export function createDeletionSeam(storage, { acquire, parseGeneration, notFound
             await syncDir(dir);
           }
         });
-        // Workspace cleanup may wait for a stop provider using the mutation lease.
-        // All logs are fenced durably before callbacks run; a failure retries cleanup.
         for (const { id } of [...held].reverse()) {
           await hooks.cleanup?.(id);
           storage.ctx.emit('pua/session-deleted', id);

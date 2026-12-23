@@ -1,7 +1,3 @@
-// Measured, not eyeballed (docs/design/polish-guide.md §1): the 解除限制
-// confirmation's hold key and disclaimer, the 「已解除限制」 tag, 确认方式's
-// 「这些由你来操作」 lines, and first run's 确认方式 sheet.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/phone_state.dart';
@@ -35,14 +31,12 @@ void main() {
       expect(key.left, closeTo(size.width - key.right, 0.5));
       expect(key.left, 16);
       expect(key.height, HoldToConfirmButton.height);
-      // Both faces' labels sit on the key's centre, the filled one exactly over the other.
       final faces = find.descendant(of: find.byType(HoldToConfirmButton), matching: find.byType(Text));
       expect(faces, findsNWidgets(2));
       final label = tester.getRect(faces.first);
       expect(label.center.dx, closeTo(key.center.dx, 0.5));
       expect(label.center.dy, closeTo(key.center.dy, 0.5));
       expect(tester.getRect(faces.last), label);
-      // The disclaimer lines up with the cards above it.
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('unlock-disclaimer')),
         200,
@@ -76,7 +70,6 @@ void main() {
     for (final r in [icon, chevron, label]) {
       expect(r.center.dy, closeTo(tag.center.dy, 0.5));
     }
-    // On the overview card's left edge.
     expect(tag.left, 16);
   });
 
@@ -112,7 +105,6 @@ void main() {
         ],
       ),
     );
-    // Read now, so the accepted disclosure is known before the tap.
     containerOf(tester).read(phoneProvider);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('access-feature-phone')));
@@ -123,12 +115,10 @@ void main() {
     final note = tester.getRect(find.byKey(const ValueKey('phone-mode-auto-note')));
     final key = tester.getRect(find.byKey(const ValueKey('phone-mode-confirm')));
     final sheet = tester.getRect(find.byType(BottomSheet));
-    // The note's box (its margin included) spans the sheet like the card's.
     expect(note.left, sheet.left);
     expect(note.right, sheet.right);
     expect(key.left - sheet.left, closeTo(sheet.right - key.right, 0.5));
     expect(card.left - sheet.left, closeTo(sheet.right - card.right, 0.5));
-    // Both marks on one vertical line, as far in as the icons start.
     final ask = tester.getRect(find.byKey(const ValueKey('phone-mode-ask-mark')));
     final auto = tester.getRect(find.byKey(const ValueKey('phone-mode-always-mark')));
     expect(ask.center.dx, auto.center.dx);

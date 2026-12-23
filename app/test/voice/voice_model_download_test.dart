@@ -7,9 +7,6 @@ import 'package:crypto/crypto.dart';
 import 'package:dsh_app/voice/voice_model_download.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// A file server like ModelScope's: ranges (206 + Content-Range), or 200 when
-/// [ranges] is off; [stallAfter] stops sending (connection kept open); a path
-/// in [hang] answers that status, sends the headers and never ends the body.
 class _Server {
   _Server(this.files);
 
@@ -35,7 +32,6 @@ class _Server {
       final body = files[request.uri.path];
       final response = request.response;
       if (hang[request.uri.path] case final status?) {
-        // The status line and headers go out; the promised body never does.
         response
           ..statusCode = status
           ..contentLength = 1000;
@@ -172,7 +168,6 @@ void main() {
       },
     );
     final result = await observed.future;
-    // Release the held HTTP body after observing either the old error or the fixed future.
     await server.close();
     await running;
     verifyFailureStage?.call();
@@ -340,7 +335,6 @@ void main() {
   test('an error answer whose body never ends is closed: the next source is tried, or the failure reported', () async {
     server.hang['/busy.onnx'] = HttpStatus.serviceUnavailable;
     const stall = Duration(milliseconds: 300);
-    // The only source: reported as its status instead of waiting for a body that never comes.
     await expectLater(
       downloadVoiceFiles(
         [
@@ -355,7 +349,6 @@ void main() {
             .having((e) => e.status, 'status', 503),
       ),
     );
-    // With another source: that one is used.
     await downloadVoiceFiles(
       [
         job('model.onnx', model, urls: [server.url('/busy.onnx'), server.url('/model.onnx')]),
@@ -381,7 +374,6 @@ void main() {
       throwsA(isA<VoiceDownloadException>().having((e) => e.kind, 'kind', VoiceDownloadError.cancelled)),
     );
     expect(File('${dir.path}/models/model.onnx').existsSync(), isFalse);
-    // Going on later finishes from what is there.
     await downloadVoiceFiles([job('model.onnx', model)], onProgress: (_) {});
     expect(File('${dir.path}/models/model.onnx').readAsBytesSync(), model);
   });

@@ -1,6 +1,3 @@
-// A paired computer through its gateway, against the real host on 127.0.0.1 with a home of its
-// own: pairing, the link, the agents behind it, and what happens when it forgets this device.
-
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -39,7 +36,6 @@ void main() {
     await computer.stop();
   });
 
-  /// Another device, paired too: with it the host keeps listening when the first one is removed.
   Future<ProviderContainer> otherPhone() async {
     final other = ProviderContainer(
       overrides: [
@@ -69,14 +65,12 @@ void main() {
     expect(state.devices.map((d) => d.name), contains('Test phone'));
     expect(state.devices.single.computer, isFalse);
 
-    // The secret is used up: another device cannot use it again.
     final other = await otherPhone();
     await expectLater(
       other.read(computersProvider.notifier).pair(link),
       throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'expired')),
     );
 
-    // It outlives the app: a new run reads it back.
     phone.dispose();
     phone = ProviderContainer(
       overrides: [
@@ -111,7 +105,6 @@ void main() {
     final device = (await computer.connection.gatewayState()).devices.firstWhere((d) => d.name == 'Test phone');
     await computer.connection.gatewayDo('remove', id: device.id);
     final link = phone.read(hostLinkProvider(host))!;
-    // The removal cuts the connection at once; the next attempts are refused as unknown.
     for (var i = 0; i < 100 && link.status.phase != HostLinkPhase.failed; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }

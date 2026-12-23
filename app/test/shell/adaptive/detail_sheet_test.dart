@@ -1,10 +1,3 @@
-// The medium-window detail sheet with a stand-in body: its width and
-// centring, the two heights (half and full), the handle and drags that move
-// between them, a drag that closes it, and folding into the panel when the
-// window turns wide.
-//
-//   flutter test test/shell/adaptive/detail_sheet_test.dart
-
 import 'package:dsh_app/ui/shell/adaptive/detail_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +31,6 @@ Future<void> _open(WidgetTester tester, {VoidCallback? onWide, bool canPop = tru
                 canPop: canPop,
                 child: Column(
                   children: [
-                    // The content's own title row moves the sheet too.
                     DetailSheetScope.maybeOf(context)!.dragArea(
                       const SizedBox(
                         key: ValueKey('title-row'),
@@ -114,15 +106,12 @@ void main() {
     _window(tester, const Size(720, 900));
     await _open(tester);
     final title = find.byKey(const ValueKey('title-row'));
-    // A short pull up from the title row falls back to half.
     await tester.drag(title, const Offset(0, -120));
     await tester.pumpAndSettle();
     expect(tester.getRect(_sheet).top, 450);
-    // Past the middle: full.
     await tester.drag(title, const Offset(0, -260));
     await tester.pumpAndSettle();
     expect(tester.getRect(_sheet).top, _top + 12);
-    // A fling down: half again (not closed).
     await tester.fling(title, const Offset(0, 120), 1500);
     await tester.pumpAndSettle();
     expect(tester.getRect(_sheet).top, 450);
@@ -143,7 +132,6 @@ void main() {
   group('a release carries the finger on', () {
     final title = find.byKey(const ValueKey('title-row'));
 
-    /// How far the sheet's top moves in the two frames after a release.
     Future<double> movedAfterRelease(WidgetTester tester) async {
       await tester.pump();
       final from = tester.getRect(_sheet).top;
@@ -224,7 +212,6 @@ void main() {
       await tester.drag(title, const Offset(0, 200));
       await tester.pumpAndSettle();
       expect(tester.getRect(_sheet).top, 450);
-      // And it can still go by the next drag.
       await tester.drag(title, const Offset(0, -300));
       await tester.pumpAndSettle();
       expect(tester.getRect(_sheet).top, _top + 12);

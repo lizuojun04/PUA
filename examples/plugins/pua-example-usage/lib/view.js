@@ -1,6 +1,3 @@
-// What the app shows: the panel view (structure, bound to data), the data
-// model it binds to, the status-strip line and the summary the copy button
-// puts on the clipboard. Pure functions of the tallies.
 import { cacheHitRate, compact, lastDays, percent, totalTokens } from './tally.js'
 
 const WORDS = {
@@ -16,7 +13,6 @@ const WORDS = {
   },
 }
 
-/** zh unless the app's locale says otherwise. */
 export function words(locale) {
   return typeof locale === 'string' && locale.toLowerCase().startsWith('en') ? WORDS.en : WORDS.zh
 }
@@ -30,11 +26,6 @@ const breakdownRows = (w, prefix) => [
   [w.calls, { $: `data.${prefix}.calls` }],
 ]
 
-/**
- * The panel. Structure only: every number is a binding into the data model
- * (usageData), so the bridge pushes small patches instead of new views.
- * In a chat (session.tab) it leads with this chat; in All features, with today.
- */
 export function usageView(scope, caps) {
   const w = words(caps?.locale)
   const inChat = typeof scope?.sessionId === 'string'
@@ -74,11 +65,6 @@ const breakdown = (t) => ({
   hit: percent(cacheHitRate(t)),
 })
 
-/**
- * The data model the panel binds to. Language-neutral: numbers and model
- * names only, so one feed serves every locale.
- * @param {{ session: import('./tally.js').Totals | null, ledger: import('./ledger.js').Ledger }} input
- */
 export function usageData({ session, ledger }) {
   const today = ledger.today()
   const day = ledger.day(today)
@@ -98,14 +84,12 @@ export function usageData({ session, ledger }) {
   }
 }
 
-/** The status-strip line (≤ 24 characters): this chat and today. */
 export function stripData({ session, ledger }, locale) {
   const w = words(locale)
   const today = compact(totalTokens(ledger.day(ledger.today()).totals))
   return { text: w.strip(session === null ? null : compact(totalTokens(session)), today), icon: 'chart' }
 }
 
-/** Plain-text summary for the clipboard. */
 export function summaryText(data, locale) {
   const w = words(locale)
   const lines = []

@@ -4,7 +4,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// Real HTTP/WS through Host's bridge, not direct handler calls or mocked credentials.
 export async function runBridgeRouteContract({ base, cookie, rpc, WebSocket, out, fixture, ownedSessionId }) {
   const directory = join(out, 'bridge-routes'); await mkdir(directory, { recursive: false });
   const result = { status: 'RUNNING', rows: [], stream: { sent: [], received: [] }, startedUTC: new Date().toISOString(), scope: 'All fixed Dart route templates on a private Host runtime; runtime-capabilities belongs to OH, native media/files belong to bridge; no device media playback or system chooser claim' };
@@ -33,8 +32,6 @@ export async function runBridgeRouteContract({ base, cookie, rpc, WebSocket, out
       row.endUTC = new Date().toISOString(); await persist(); return response;
     } catch (error) { row.error = { name: error.name, message: error.message }; row.endUTC = new Date().toISOString(); await persist(); throw error; }
   }
-  // This is the production session API over authenticated HTTP, not a fixture handler.
-  // OH has no image codec: valid content must reach the explicit codec refusal.
   const attachments = { status: 'RUNNING', cases: [], scope: 'owner full-reference HTTP; no reader authorization or OH codec-success claim' };
   result.attachments = attachments;
   async function attachmentCase(id, sessionId, reference, code, reason, { legacy = false, anonymous = false } = {}) {
@@ -110,8 +107,6 @@ export async function runBridgeRouteContract({ base, cookie, rpc, WebSocket, out
     check(deleted.status === 200 && deleted.json?.deleted === true && deleted.json.sessionId === sessionId, 'delete only owned disposable session');
     const listedAfter = await rpc('session/list', { _request: {} });
     result.sessionListAfter = listedAfter; check(Array.isArray(listedAfter.items) && !listedAfter.items.some(item => item.sessionId === sessionId), 'actual subsequent session absence');
-    // sessionId is permission scope, not an image-history lookup. Owner bypasses
-    // remoteAccess.decide; this is deliberately not a restricted-reader test.
     await attachmentCase('deleted-owner-session', sessionId, image, 'session/attachment-invalid', 'OHOS_IMAGE_CODEC_UNAVAILABLE');
     check(attachments.cases.length === 7 && attachments.cases.every(row => row.passed), 'all seven real attachment HTTP cases');
     attachments.status = 'PASS_OH_FULL_REFERENCE_CONTRACT';

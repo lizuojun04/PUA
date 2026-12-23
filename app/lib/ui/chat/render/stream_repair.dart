@@ -1,37 +1,10 @@
-// Keeps a reply that is still streaming in from flickering through wrong
-// layouts, the way Vercel Streamdown's `remend` does: only the unfinished tail
-// is touched, and only in ways the finished text will agree with, so nothing
-// jumps when the closer arrives.
-//
-// * `**bold`, `*italic`, `~~strike`, `` `code `` are closed for the parser —
-//   the text is styled from its first letter instead of showing the markers
-//   and restyling later. A marker with nothing after it yet is held back.
 // * `[label](https://exa` renders as the link it is becoming; a half-written
-//   image `![alt](…` is held back whole.
-// * A table shows once its delimiter row is complete, never as a paragraph
-//   of pipes first.
-// * A lone `#`, list marker, `---` / `===` underline, `<tag` or the opening
-//   line of a fence still typing its language is held back for a moment.
-//
-// Display maths still streaming in is handled in [normalizeMath] (shown as
-// source until it closes), so the formula never flashes as an error.
 
-/// [text] (a reply still arriving) with its unfinished tail repaired.
-///
-/// Only the last block is looked at; everything before it is final.
-/// When supplied, [cursor] adds the streaming cursor after repair.
 String repairStreamingMarkdown(String text, {String? cursor}) {
   if (text.isEmpty) return _placeCursor(text, cursor);
   return _repairWithScan(text, _BlockScan(text), cursor);
 }
 
-/// The same repair as [repairStreamingMarkdown], retaining the scan of complete
-/// lines while text is appended. The unfinished last line is always rescanned:
-/// appending to a fence closer can turn it back into ordinary code.
-///
-/// Input is the prepared Markdown, not the raw reply. If maths or table
-/// preparation rewrites an earlier line (or the reply is replaced/truncated),
-/// the prefix no longer matches and the whole scan starts again.
 class StreamingMarkdownRepair {
   String _previous = '';
   var _offset = 0;
@@ -57,8 +30,6 @@ class StreamingMarkdownRepair {
 
 String _repairWithScan(String text, _BlockScan scan, String? cursor) {
   if (scan.openFenceLine != null) {
-    // Inside an open fence the code streams as itself, except the opening
-    // line while its info string is still being typed.
     final opener = scan.openFenceLine!;
     return _placeCursor(text.indexOf('\n', opener) == -1 ? text.substring(0, opener).trimRight() : text, cursor);
   }
@@ -71,12 +42,9 @@ String _repairWithScan(String text, _BlockScan scan, String? cursor) {
   tail = _repairInline(tail);
   if (tail.trim().isEmpty) return _placeCursor(text.substring(0, start).trimRight(), cursor);
   if (identical(tail, originalTail)) return _placeCursor(text, cursor);
-  // The nonempty repaired tail starts at a line boundary, so it contains
-  // the whole line where the cursor belongs. Assemble the full reply once.
   return text.replaceRange(start, text.length, _placeCursor(tail, cursor));
 }
 
-/// Where the last block starts and whether the text ends inside a fence.
 class _BlockScan {
   _BlockScan.empty();
 
@@ -89,7 +57,6 @@ class _BlockScan {
   _BlockScan(String text) {
     var offset = 0;
     final lines = text.split('\n');
-    // `abc\n` is one line, not a line and a blank one.
     if (lines.length > 1 && lines.last.isEmpty) lines.removeLast();
     for (final line in lines) {
       addLine(line, offset);
@@ -130,9 +97,6 @@ class _BlockScan {
 final _tableRow = RegExp(r'^[ \t]*(?:>[ \t]?)*[ \t]*\|');
 final _delimiterCell = RegExp(r'^\s*:?-+:?\s*$');
 
-/// Where a table at the end of the block starts when its delimiter row is
-/// not complete yet (-1 when there is none): its header row would otherwise
-/// show as a paragraph of pipes and then jump into a grid.
 int _unfinishedTableAt(String tail) {
   if (!tail.contains('|')) return -1;
   final lines = tail.replaceFirst(RegExp(r'\n+$'), '').split('\n');
@@ -140,7 +104,6 @@ int _unfinishedTableAt(String tail) {
   while (first > 0 && _tableRow.hasMatch(lines[first - 1])) {
     first -= 1;
   }
-  // The delimiter row itself may be what is still arriving (`|---|--`).
   if (first == lines.length && first > 0 && RegExp(r'^[ \t]*(?:>[ \t]?)*[ \t]*:?-').hasMatch(lines.last)) {
     first -= 1;
     while (first > 0 && _tableRow.hasMatch(lines[first - 1])) {
@@ -164,9 +127,6 @@ List<String> _cells(String row) {
   return t.split(RegExp(r'(?<!\\)\|'));
 }
 
-/// Lines that are only the start of a construct: a heading or list marker
-/// with no text yet, a setext / rule underline still growing, a bare quote
-/// marker, or the first backticks of a fence.
 final _partialLine = RegExp(
   r'^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}|[-*+]|\d{1,9}[.)]|=+|-{2}|_{1,2}|\*{2}|`{1,2}|~{1,2}|>|\${1,2})?[ \t]*$',
 );
@@ -178,7 +138,6 @@ String _dropPartialLastLine(String tail) {
   return cut == -1 ? '' : tail.substring(0, cut);
 }
 
-/// One emphasis delimiter run that is still open.
 class _Opener {
   _Opener(this.marker, this.at);
 
@@ -186,18 +145,15 @@ class _Opener {
   final int at;
 }
 
-/// What a scan of the last block found still open.
 class _InlineScan {
   _InlineScan(this.text) {
     final n = text.length;
     final brackets = <int>[];
     var i = 0;
     while (i < n) {
-      // ASCII markers need no one-character String; indices stay UTF-16.
       final c = text.codeUnitAt(i);
       if (c == _backslash && i + 1 < n) {
         final next = text.codeUnitAt(i + 1);
-        // Maths is opaque: its `_` and `*` are not emphasis.
         if (next == _openParen || next == _openBracket) {
           final close = text.indexOf(next == _openParen ? r'\)' : r'\]', i + 2);
           if (close == -1) break;
@@ -245,7 +201,6 @@ class _InlineScan {
       }
       i += 1;
     }
-    // An image label still being typed (`![al`).
     for (final b in brackets) {
       if (b > 0 && text[b - 1] == '!') {
         openImage = openImage == null || b - 1 < openImage! ? b - 1 : openImage;
@@ -270,12 +225,8 @@ class _InlineScan {
   int? openLinkTarget;
   int? openImage;
 
-  // Stop at the first terminator instead of searching every link's entire
-  // remaining suffix for a newline after its closing parenthesis was found.
   static final _linkTargetEnd = RegExp(r'[)\n]');
 
-  /// A marker run at the very end that neither opened nor closed anything
-  /// (`这是 **`, `然后 *`): it waits for the next character.
   int? dangling;
 
   int _delimiterRun(int i, String c) {
@@ -291,7 +242,6 @@ class _InlineScan {
     var canOpen = leftFlanking;
     var canClose = rightFlanking;
     if (c == '_') {
-      // `snake_case` is not emphasis.
       canOpen = leftFlanking && (!rightFlanking || _isPunct(before));
       canClose = rightFlanking && (!leftFlanking || _isPunct(after));
     }
@@ -318,8 +268,6 @@ class _InlineScan {
     return i + run;
   }
 
-  /// Where the block has to be cut: a half-written image, a half-written
-  /// HTML tag, or a marker (code or emphasis) with nothing after it yet.
   int get cut {
     var at = text.length;
     final loose = dangling;
@@ -343,13 +291,10 @@ class _InlineScan {
 
 final _inlineRepairMarker = RegExp(r'[`*_~\[<]');
 
-/// Closes what the last block left open: emphasis, a code span, a link
-/// destination; holds back a half-written image or HTML tag.
 String _repairInline(String tail) {
   if (!_inlineRepairMarker.hasMatch(tail)) return tail;
   var text = tail;
   var scan = _InlineScan(text);
-  // Each cut can expose another unfinished marker (`**a *` → `**a`).
   for (var guard = 0; guard < 8; guard++) {
     final cut = scan.cut;
     if (cut >= text.length) break;
@@ -358,7 +303,6 @@ String _repairInline(String tail) {
   }
   final link = scan.openLinkTarget;
   if (link != null) {
-    // The label renders as the link it is becoming; `#` opens nothing.
     text = '${text.substring(0, link)}(#)';
   }
   final code = scan.openCode;
@@ -390,12 +334,9 @@ bool _isSpace(String c) => c == ' ' || c == '\t' || c == '\n' || c == '\r' || c 
 bool _isPunct(String c) {
   final unit = c.codeUnitAt(0);
   if (unit < 0x80) return RegExp(r'[!-/:-@\[-`{-~]').hasMatch(c);
-  // CJK and full-width punctuation count, so `**「重点」**` still pairs.
   return (unit >= 0x3000 && unit <= 0x303F) || (unit >= 0xFF00 && unit <= 0xFF65) || unit == 0x2014 || unit == 0x2026;
 }
 
-/// Places the cursor at the end of the last line, except that a closing
-/// fence or display formula stays alone and a table keeps it in the last cell.
 String _placeCursor(String text, String? cursor) {
   if (cursor == null) return text;
   final last = text.substring(text.lastIndexOf('\n') + 1).trim();

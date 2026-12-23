@@ -1,5 +1,3 @@
-// Synthetic kernel barrier for the production N-API Owner lifecycle test.
-// No guest instructions or filesystem implementation are substituted into iSH.
 #define _POSIX_C_SOURCE 200809L
 #include "../../../runtime/ios/guest/native/guest_backend.h"
 #include <errno.h>

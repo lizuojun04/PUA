@@ -1,4 +1,3 @@
-// Actual pinned Domain/JSON/FS and loopback routes; only the model owner/stream is supplied.
 import assert from 'node:assert/strict';
 import {findFixture,openFind,putDraft,until,load} from './companion-find-runner-fixture.mjs';
 import {modelPeer} from './companion-notes-runner-fixture.mjs';
@@ -75,6 +74,6 @@ export async function completeCompare(f,body=f.body) {
   if(!f.store.runner)f.start();
   const response=await f.request('',body);
   assert.equal(response.status,201,JSON.stringify(response.body));
-  await f.settled(); // Observe the production wake caused by the actual POST; do not issue another wake.
+  await f.settled();
   return {response,snapshot:(await f.request(`/${body.taskId}?hostStoreId=${f.store.hostStoreId}`)).body};
 }

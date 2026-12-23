@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // One lifecycle test: the real plugin's factory and initializer are global.
   test('peers await media initialization, share it, retry failures and reuse success', () async {
     const channel = MethodChannel('FlutterWebRTC.Method');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

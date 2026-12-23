@@ -1,4 +1,3 @@
-// MIT protocol vectors from ds-harness-remote 4392d759, packages/protocol/fixtures/protocol/v1.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';

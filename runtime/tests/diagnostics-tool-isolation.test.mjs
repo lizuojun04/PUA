@@ -1,5 +1,3 @@
-// Real pinned preset registry, MCP client, prompt and LLM transport. No model
-// network or program execution: the existing fixture enforces that boundary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -25,7 +23,6 @@ for (const rootExecutor of ['native', 'ptc']) test('automatic diagnostics exclud
   t.after(() => f.dispose());
   const require = createRequire(join(f.engine.prefix, 'package.json'));
   const yaml = require('js-yaml');
-  // PhoneGuest.diagnosticsPresetYaml selects the installed registry capability.
   const registry = '@deepseek-ai/dsh-tool-registry-native';
   const preset = existsSync(join(f.engine.prefix, 'node_modules', registry, 'package.json'))
     ? constant('DIAGNOSTICS_PRESET_YAML').replace('@deepseek-ai/dsh-tool-executor-native', registry)

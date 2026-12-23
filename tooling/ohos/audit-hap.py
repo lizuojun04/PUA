@@ -19,7 +19,6 @@ LIB_DIR = 'libs/arm64-v8a/'
 LIBS = {'libapp.so', 'libflutter.so', 'libnode.so', 'libdsh_host.so', 'libdsh_flock.so',
         'libdsh_require_builtin.so', 'libc++_shared.so'}
 RAWFILE = 'resources/rawfile/'
-# Ark modules: they import the plain napi_* on purpose, or nothing of it at all.
 OUTSIDE_NODE = {'libapp.so', 'libflutter.so'}
 
 
@@ -73,12 +72,10 @@ def load_native_assets():
 def audit_library_inputs(hap, zipped, native, aot):
     """Check the packaged library set and input bytes before any SDK tool runs."""
     problems, entries = [], {info.filename: info for info in zipped.infolist()}
-    # Optional libraries are admitted only by explicit native inputs.
     python_pair = {'libdsh_python.so', 'libpython3.14.so'}
     supplied = {name for name in python_pair if (native / name).is_file()}
     optional = {name for name in ('libdsh_linux.so', 'libdsh_workspace_grants.so', 'libdsh_image_codec.so')
                 if (native / name).is_file()}
-    # The AOT's native assets, each only as its OH build from the native input directory.
     native_assets = load_native_assets()
     asset_sources, found = native_assets.plan(aot, native)
     problems += [f'AOT native assets: {item}' for item in found]
@@ -139,8 +136,6 @@ def main():
         out.mkdir()
         for name in libs:
             (out / name).write_bytes(read(LIB_DIR + name))
-        # Node's side, under the same rules as the build; then the whole directory, where only
-        # the Ark modules may break the rule that plain N-API belongs to libdsh_host.so alone.
         audit = load_audit()
         node_side = Path(temp) / 'node'
         node_side.mkdir()
@@ -153,13 +148,11 @@ def main():
         expected = [f'{name} imports plain N-API, which only libdsh_host.so may do' for name in OUTSIDE_NODE]
         problems += [f'whole directory: {item}' for item in found if item not in expected]
         report['wholeDirectoryAudit'] = {'problems': found, 'expected': sorted(set(found) & set(expected)), **detail}
-        # A stale input matches itself, so also hold the libraries to the sources' current names.
         if {'libnode.so', 'libdsh_host.so'} <= libs:
             found = load_contract().check_files(out / 'libnode.so', out / 'libdsh_host.so',
                                                 args.sdk / 'native/llvm/bin/llvm-nm', ROOT)
             problems += [f'native contract: {item}' for item in found]
             report['nativeContract'] = {'problems': found}
-        # The bytes hvigor built, stripped and packaged; the audit above stops short of this gate.
         isolation = Path(temp) / 'napi-isolation.json'
         gate = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'runtime/ohos/host/napi_isolation.py'),
                                '--node-headers', str(args.node_headers),
@@ -172,7 +165,6 @@ def main():
             problems.append(f'libdsh_host.so from the HAP fails the N-API gate: {gate.stderr.strip() or gate.stdout.strip()}')
         report['hostGate'] = json.loads(isolation.read_text()) if isolation.exists() else gate.stderr
 
-        # What restool made of the resources, by id.
         dump = subprocess.run([str(args.sdk / 'toolchains/restool'), 'dump', str(args.hap)],
                               capture_output=True, text=True, check=True).stdout
     resources = {item['id']: item for item in json.loads(dump)['resource']}
@@ -192,7 +184,6 @@ def main():
         problems.append('module.json must say extractNativeLibs true and libIsolation false: '
                         'RuntimeController reads applicationInfo.nativeLibraryPath as a directory')
 
-    # Layered icon, resolved by id for both the app and the ability.
     icons = {}
     for owner, value in (('app', app.get('iconId')), ('ability', ability.get('iconId'))):
         item = resources.get(value)
@@ -202,7 +193,6 @@ def main():
         if not item or item['name'] != 'layered_image' or relative not in entries:
             problems.append(f'{owner} icon id {value} does not resolve to a packaged layered_image')
     report['icons'] = icons
-    # restool rewrites the layers' $media:name references to $media:id.
     layered = json.loads(read('resources/base/media/layered_image.json'))['layered-image']
     report['layeredImage'] = {}
     for key in ('foreground', 'background'):
@@ -213,7 +203,6 @@ def main():
         else:
             report['layeredImage'][key] = {'path': path, 'size': list(struct.unpack('>II', read(path)[16:24]))}
 
-    # flutter_assets, byte for byte.
     assets = args.aot / 'flutter_assets'
     asset_files = [path for path in assets.rglob('*') if path.is_file()]
     bad = [path.relative_to(assets).as_posix() for path in asset_files
@@ -227,8 +216,6 @@ def main():
         problems.append('rawfile/buildinfo.json5 is missing; FlutterLoader reads enable_impeller from it')
     report['buildinfo'] = json.loads(read(f'{RAWFILE}buildinfo.json5')) if f'{RAWFILE}buildinfo.json5' in entries else None
 
-    # One Stored rawfile contains a bounded ZIP32 runtime. Audit the exact nested
-    # bytes and every manifest member, including dotfiles hidden from restool.
     spec = importlib.util.spec_from_file_location('runtime_archive_audit', ROOT / 'tooling/ohos/runtime_archive_audit.py')
     runtime_audit = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runtime_audit)

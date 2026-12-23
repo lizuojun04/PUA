@@ -1,4 +1,3 @@
-// No filesystem access here: only the bundled engine's fenced lifecycle seam may delete.
 const ROOT = "/pua/v1/sessions";
 const STATUS = { "session-active": 409, "session-related": 409, "writer-held": 409,
   "not-found": 404, unavailable: 503, failed: 500 };
@@ -28,9 +27,6 @@ export function createSessionDeletion(ctx, { readBody, send }) {
     try { if (!await schedule.dshGoCanDelete()) return; } catch { return; }
     return { persistence, lifecycle, cache, query, schedule, workspace };
   };
-  // The seam walks the chat's whole subagent tree and calls these once per session.
-  // Public idle includes maintenance: validate the owned lifecycle too, before
-  // disposing any member. Log admission is checked again with the whole tree leased.
   const hooks = (services) => ({
     validate: async (sessionId, options) => {
       await services.lifecycle.dshGoValidateForDeletion(sessionId, options);
@@ -94,7 +90,6 @@ export function createSessionDeletion(ctx, { readBody, send }) {
       } catch (error) {
         const code = Object.hasOwn(STATUS, error?.code) ? error.code
           : error?.name === "SessionAlreadyOwnedError" ? "writer-held" : "failed";
-        // Never send filesystem paths, transcript fragments, or engine stacks to clients.
         const messages = { "session-active": "Session has active work.", "session-related": "Session has related scheduled tasks.",
           "writer-held": "Session is owned by another writer. Try again after it closes.", "not-found": "Session was not found.",
           unavailable: "Safe session deletion is unavailable.", failed: "Session deletion failed. Retry to finish cleanup." };

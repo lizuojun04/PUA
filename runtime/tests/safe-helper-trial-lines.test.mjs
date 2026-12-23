@@ -10,8 +10,6 @@ const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../../app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/SafeMode.kt', import.meta.url), 'utf8');
 const script = source.match(/const val PLUGINS_SCRIPT = """([\s\S]*?)"""/)[1];
 
-// Run the shipped helper against real Node streams. Only the child and clock
-// are controlled; no DSH installation, model, Android or real waiting is needed.
 function trial(t) {
   const child = new EventEmitter();
   child.stdout = new PassThrough();

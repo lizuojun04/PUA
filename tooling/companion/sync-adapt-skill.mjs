@@ -1,4 +1,3 @@
-// The Dart constant is the authoring source; keep the host's instructions exact.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

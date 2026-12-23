@@ -16,13 +16,10 @@ dialog{border:1px solid #e0e6f1;border-radius:24px;background:#fbfcff;color:#3b4
 .description{color:#7c8597}.platform{color:#7e889c}.repo-code{color:#78869e}
 :root{--intro-delay:1.62s;--intro-duration:2.05s;--intro-ease:cubic-bezier(.32,0,.2,1)}
 .scene,.phone{will-change:transform}.scene.settled{animation:none;transform:translateX(0)}
-/* Individual scale also scales transform translations; compensate so every desktop intro starts centered. */
 @keyframes scene-travel{from{transform:translateX(calc(-1 * var(--scene-shift) / var(--scene-scale)))}to{transform:translateX(0)}}
 @media(max-width:700px){.hero{padding-top:455px}.phone-position{transform:translate(-50%,-50%) scale(.9)}}
 @media(max-width:370px){.hero{padding-top:420px}}
 @keyframes scene-travel-mobile{from{transform:translateY(35px) scale(.95)}to{transform:translateY(0) scale(1)}}
-/* Trace the phone in its own local coordinates, then reveal the matching surfaces.
-   Opacity stays off the 3D parent so the metallic layers retain their depth. */
 .phone-sketch{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#7d91b6;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:translateZ(7px);pointer-events:none;opacity:0;animation:sketch-dissolve .3s ease 1.55s both}
 .sketch-stroke{stroke-dasharray:1;stroke-dashoffset:1;animation:sketch-draw 1.15s cubic-bezier(.4,0,.25,1) .12s both}
 .sketch-screen{stroke-width:1;stroke:#a3b2cb;animation-duration:.9s;animation-delay:.5s}
@@ -33,7 +30,6 @@ dialog{border:1px solid #e0e6f1;border-radius:24px;background:#fbfcff;color:#3b4
 @keyframes sketch-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes sketch-dissolve{from{opacity:1}to{opacity:0}}
 @keyframes phone-materialize{from{opacity:0}to{opacity:1}}
-/* The fixed 50px slot matches the existing greeting logo at phone-local y=157px. */
 .app-top{height:19px}
 .screen-logo-space{width:50px;height:50px;flex:none}
 .phone-brand{position:absolute;left:50%;top:157px;width:50px;height:50px;transform:translateX(-50%) translateZ(3px);pointer-events:none}

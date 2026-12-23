@@ -1,8 +1,3 @@
-// Markdown a model really writes, one sample per construct, shared by the
-// rendering tests and the goldens.
-
-/// A real LaTeX reply (inline maths, a currency sentence that
-/// must stay prose, and a multi-line display block).
 const mathReply = r'''
 质能方程 $E = mc^2$ 写在一行里，分式 $\frac{a+b}{c}$ 也是。
 
@@ -24,7 +19,6 @@ $$
 
 午饭 $5 and $10 两档，都不是公式；代码里的 `$HOME` 也不是。''';
 
-/// Headings, paragraphs and mixed CJK / Latin text.
 const headingsReply = '''
 # 一级标题 Heading 1
 正文段落：DeepSeek Harness（DSH）把模型、工具和工作区放在一起，**粗体**、*斜体*、~~删除线~~、`inline code` 混排时行高不跳。
@@ -38,7 +32,6 @@ const headingsReply = '''
 ###### 六级标题
 最后一段。''';
 
-/// Lists: nested, ordered, task lists.
 const listsReply = '''
 1. 第一步：安装依赖
 2. 第二步：运行测试
@@ -56,7 +49,6 @@ const listsReply = '''
 10. 第十步：两位数的编号完整显示
 11. 第十一步''';
 
-/// Blockquotes and GitHub alerts.
 const quotesReply = '''
 > 引用一段话。
 >
@@ -77,7 +69,6 @@ const quotesReply = '''
 > [!CAUTION]
 > 删除后无法恢复。''';
 
-/// A table with alignment and inline Markdown in cells.
 const tableReply = '''
 | 模型 | 上下文 | 价格（元 / 百万 tokens） | 说明 |
 |:---|:---:|---:|---|
@@ -85,7 +76,6 @@ const tableReply = '''
 | DeepSeek-V41-Flash | 64K | 1.00 | 更快、`更省` |
 | 自定义 | — | — | 见[文档](https://example.com) |''';
 
-/// Code: a fenced block, a diff, and a Mermaid chart.
 const codeReply = '''
 ```dart
 void main() {
@@ -107,7 +97,6 @@ graph TD
   B --> C[模型]
 ```''';
 
-/// Rules, footnotes, HTML bits, "Key: value" lines, long words.
 const miscReply = '''
 状态: 运行中
 版本: 0.2.1

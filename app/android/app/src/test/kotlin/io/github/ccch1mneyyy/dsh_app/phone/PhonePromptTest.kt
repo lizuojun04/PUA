@@ -68,7 +68,6 @@ class PhonePromptTest {
         assertFalse(notification.choose(PromptChoice.ALLOW_APP))
         assertTrue(ticket.live)
         assertEquals(listOf(PromptChoice.OPEN, PromptChoice.REJECT), content.notificationChoices)
-        // The existing native OPEN route retires this presentation, not the ticket.
         notification.retire()
         val full = shown(ticket, PromptSurface.APP)
         assertEquals(text, full.ticket.content.text)
@@ -127,7 +126,6 @@ class PhonePromptTest {
             duringCheck = {
                 duringCheck = null
                 release.countDown()
-                // The result is committed before completion callbacks reacquire the slot lock.
                 firstOutcome = first.await().outcome
             }
             val second = arbiter.begin("second", Any(), content(), 30_000) { true }
@@ -476,8 +474,6 @@ class PhonePromptTest {
     }
 
     @Test fun aFingerAuthorizesWhateverItsEventFieldsSay() {
-        // #608 (OPPO PJB110) and #296 (realme RMX3706): device -1 and flags 0x800 on a real finger.
-        // The policy no longer reads those fields, so such a touch authorizes once the card is armed.
         assertTrue(PromptInputPolicy.allows(1000, 600, live = true, injecting = false, obscured = false))
     }
 
@@ -512,14 +508,11 @@ class PhonePromptTest {
         val scope = VisualScope.Background("resource", PhoneAppIdentity("example.app", 10123), Any())
         val request = ConfirmRequest("visual", "App", "example.app", false, visualScope = scope)
         val content = PromptContent(PromptKind.NATIVE_CONFIRM, "visual", request)
-        // 视觉 scope 只提供自己的一次授权，不带普通「本轮允许」。
         assertEquals(listOf(PromptChoice.ALLOW_VISUAL, PromptChoice.ALLOW_ONCE, PromptChoice.REJECT), content.choices)
         assertEquals(listOf(PromptChoice.ALLOW_ONCE, PromptChoice.REJECT), content.notificationChoices)
-        // 普通确认 = 允许一次 / 本轮允许 / 取消，通知与完整卡片一致。
         val ordinary = content.copy(native = request.copy(visualScope = null, firstInApp = true))
         assertEquals(listOf(PromptChoice.ALLOW_ONCE, PromptChoice.ALLOW_APP, PromptChoice.REJECT), ordinary.choices)
         assertEquals(ordinary.choices, ordinary.notificationChoices)
-        // 单次授权请求（allowRound = false）只有两档。
         val once = content.copy(native = request.copy(visualScope = null, allowRound = false))
         assertEquals(listOf(PromptChoice.ALLOW_ONCE, PromptChoice.REJECT), once.choices)
         assertEquals(once.choices, once.notificationChoices)

@@ -1,5 +1,3 @@
-// 「换个 Agent 接着做」: pick another agent on this Host, see what this
-// session hands over, then open a fresh chat there with it in the composer.
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -24,7 +22,6 @@ import 'agent_mark.dart';
 Future<void> showAgentHandoffSheet(BuildContext context, {String? sessionId}) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => _HandoffSheet(sessionId));
 
-/// The first message for the next agent: what was asked, done, left and run.
 String agentHandoffText(L10n l10n, AgentHandoff handoff, String source) {
   String clip(String text) => text.length <= 400 ? text.trim() : '${text.substring(0, 400).trim()}…';
   final lines = [l10n.agentHandoffLead(source)];

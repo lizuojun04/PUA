@@ -1,17 +1,3 @@
-// 设备: the code that pairs a phone on the left, the devices this computer knows on the
-// right, live; this computer's name, renamed where it stands, and joining another
-// computer by its link.
-//
-// ```
-//   设备
-//   书房电脑 ✎  · 192.168.1.8:47120
-//   ╭ 连接手机              ╮   已连接的设备                          3
-//   │ 用手机版 PUA 扫一扫 │   ╭ ▯ 小米 14     Android      ((·)) 局域网  ⊖ ╮
-//   │       [ QR ]          │   │ ▭ 公司电脑    Windows       ☁ 中转     ⊖ │
-//   │ 4:32 后失效    换一个  │   ╰ ▯ iPad        离线 · 3 小时前          ⊖ ╯
-//   ╰ ( pua://…      ⧉ )  ╯   ⛓ 加入另一台电脑
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -36,10 +22,8 @@ import 'pair_card.dart';
 class DevicesPage extends ConsumerWidget {
   const DevicesPage({super.key});
 
-  /// The two panes together never grow wider than this.
   static const width = 1000.0;
 
-  /// The pairing pane.
   static const pairWidth = 316.0;
 
   @override
@@ -129,7 +113,6 @@ class DevicesPage extends ConsumerWidget {
   }
 }
 
-/// This computer's name, renamed where it stands: a click, type, Enter (Esc leaves it).
 class _ComputerName extends ConsumerStatefulWidget {
   const _ComputerName({required this.name});
 
@@ -255,8 +238,6 @@ class _ComputerNameState extends ConsumerState<_ComputerName> {
   }
 }
 
-/// Calm Windows Firewall notice (docs/design/desktop.md): shown only when the
-/// gateway reports `missing` or `blocked`, disappears once `allowed` or `null`.
 class _FirewallNotice extends ConsumerStatefulWidget {
   const _FirewallNotice({required this.firewall});
 
@@ -429,7 +410,6 @@ class _FirewallNoticeState extends ConsumerState<_FirewallNotice> {
   }
 }
 
-/// A frosted glass pane for the pairing QR code, cohesive with [_DeviceList] and [DesktopFirstRun].
 class _PairPane extends StatelessWidget {
   const _PairPane();
 
@@ -468,14 +448,12 @@ class _DeviceList extends ConsumerStatefulWidget {
 }
 
 class _DeviceListState extends ConsumerState<_DeviceList> {
-  /// Those there when the page opened come without a movement; a new one slides in.
   late final _known = {for (final device in widget.devices) device.id};
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n, theme = Theme.of(context), colors = DshColors.of(context);
     final hairline = DshSurfaces.of(context).card.hairline;
-    // Online first, then the most recently seen.
     final sorted = [...widget.devices]
       ..sort((a, b) {
         if (a.online != b.online) return a.online ? -1 : 1;
@@ -589,7 +567,6 @@ class _DeviceListState extends ConsumerState<_DeviceList> {
   }
 }
 
-/// Nobody yet: sits serenely inside the frosted devices card.
 class _NoDevices extends StatelessWidget {
   const _NoDevices({super.key});
 
@@ -670,7 +647,6 @@ class _JoinComputerButton extends StatelessWidget {
   }
 }
 
-/// A row that was not there opens its place and fades in.
 class _Arrive extends StatefulWidget {
   const _Arrive({super.key, required this.fresh, required this.child});
 
@@ -846,7 +822,6 @@ class _DeviceRowState extends ConsumerState<_DeviceRow> {
   };
 }
 
-/// Remove-device icon button with subtle red-tinted hover feedback and pointer cursor.
 class _RemoveDeviceKey extends StatefulWidget {
   const _RemoveDeviceKey({required this.tooltip, required this.onPressed});
 
@@ -922,7 +897,6 @@ class _RemoveDeviceKeyState extends State<_RemoveDeviceKey> {
   }
 }
 
-/// A phone or a computer, with a dot that says whether it is here now.
 class _DeviceGlyph extends StatelessWidget {
   const _DeviceGlyph({required this.device});
 

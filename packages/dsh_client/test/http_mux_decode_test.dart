@@ -5,8 +5,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// Controls incoming socket events, including delivery during the same turn.
-/// The public carrier still owns parsing, validation, ordering and retirement.
 class _Socket extends StreamView<dynamic> implements WebSocket {
   _Socket() : this._(StreamController<dynamic>(sync: true));
   _Socket._(this.incoming) : super(incoming.stream);
@@ -88,7 +86,6 @@ void main() {
       onLost: (_, _) => fail('unexpected link loss'),
     );
     socket.incoming.add(large);
-    // This asserts a scheduling boundary, not a machine-dependent time budget.
     expect(frames.length, 0);
     socket.incoming.add(small);
     socket.incoming.add(end);
@@ -105,7 +102,6 @@ void main() {
     socket.incoming.add(large);
     socket.incoming.add(small);
     await link.close(WebSocketStatus.normalClosure, 'owner replaced');
-    // The controlled stream has drained, including the outstanding decode.
     expect(frames.length, 0);
     expect(losses, isEmpty);
     expect(socket.closeRequests.single, (WebSocketStatus.normalClosure, 'owner replaced'));

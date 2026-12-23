@@ -1,5 +1,3 @@
-// SOURCE_IO: intact pinned provider bodies, real Node IO, supplied framework services only.
-// No Cordis engine, real approvals, network mount or power-loss execution is claimed.
 import assert from 'node:assert/strict';
 import { readFile, mkdir, mkdtemp, rm, statfs } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
@@ -71,7 +69,6 @@ export async function notesProviders(root) {
 export async function notesFixture(t, { sandboxed = false, injectLocalType = true } = {}) {
   const source = notesSourceRoot();
   assert(source);
-  // Outside /tmp: the real workspace policy deliberately grants /tmp globally.
   const root = await mkdtemp(join(process.cwd(), 'notes-source-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'notes'));
@@ -80,8 +77,6 @@ export async function notesFixture(t, { sandboxed = false, injectLocalType = tru
   const fs = new (sandboxed ? providers.SandboxedFileSystem : providers.LocalFileSystem)(ctx,
     { cwd: root, diffBasisMaxBytes: 10 * 1024 * 1024 });
   const actualFilesystemType = (await statfs(root, { bigint: true })).type.toString(16);
-  // This sandbox is overlayfs, which production correctly rejects. Only the capability probe is
-  // injected; all stat/open/read/write/link/fsync/rename/process-death effects remain real.
   if (injectLocalType) fs.internals.companionStatfs = async () => ({ type: 0xef53n });
   const target = await fs.resolve(join(root, 'notes'));
   const directory = await fs.dshGoBindNotesDirectory(target);

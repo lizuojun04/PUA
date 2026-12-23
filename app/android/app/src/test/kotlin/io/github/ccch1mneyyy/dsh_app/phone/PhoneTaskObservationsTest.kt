@@ -230,7 +230,7 @@ class PhoneTaskObservationsTest {
         val replacement = ledger.bind(physical, checkNotNull(tasks.activeOwner()))
         assertNull(replacement.target("sOpen", 1))
         assertThrows(InterruptedException::class.java) { bound.open(identity) }
-        assertEquals(1, physical.opens.size) // Rejected before calling the physical driver again.
+        assertEquals(1, physical.opens.size)
     }
 
     @Test fun collectionPassesItsOwnLivePauseGateInsteadOfTheDisplayedTasksState() {
@@ -240,12 +240,12 @@ class PhoneTaskObservationsTest {
         bound.observeReturned(false, false)
         bound.collect("s1", 1, 3, null)
         val allowed = checkNotNull(physical.collectGate)
-        assertTrue(allowed()) // Pausing another task must not stop this collection.
+        assertTrue(allowed())
         a.setPaused(true); assertFalse(allowed())
         b.setPaused(false); assertFalse(allowed())
         a.setPaused(false); assertTrue(allowed())
         a.stop("user"); a.clearStop(); a.begin()
-        assertFalse(allowed()) // Resume/new scope cannot revive the old loop's permission.
+        assertFalse(allowed())
     }
 
     @Test fun collectionFinishingAfterItsScopeWasReplacedCannotPublishAnObservation() {
@@ -402,13 +402,13 @@ class PhoneTaskObservationsTest {
         val bound = PhoneTaskObservations(tasks).bind(physical, owner)
         bound.observeReturned(false, false); bound.perform(PhoneAction.Tap("s1", 1))
         val allowed = checkNotNull(physical.capturedAllowed)
-        assertNull(MainScreenDriver.refuseHalted(allowed)) // Admitted before resolve() captures.
-        assertTrue(tasks.setPausedIfCurrent(owner, true)) // The person pauses during that capture.
+        assertNull(MainScreenDriver.refuseHalted(allowed))
+        assertTrue(tasks.setPausedIfCurrent(owner, true))
         val refused = checkNotNull(MainScreenDriver.refuseHalted(allowed))
         assertFalse(refused.ok); assertNull(refused.screen)
         assertTrue(tasks.setPausedIfCurrent(owner, false)); assertNull(MainScreenDriver.refuseHalted(allowed))
         tasks.stop("user"); tasks.clearStop(); tasks.begin()
-        assertNotNull(MainScreenDriver.refuseHalted(allowed)) // A new lifetime cannot admit the old dispatch.
+        assertNotNull(MainScreenDriver.refuseHalted(allowed))
     }
 
     @Test fun actualLedgerRevokesScopeOnTextOnlyObservationBeforeAComesBack() {
@@ -455,7 +455,7 @@ class PhoneTaskObservationsTest {
             val allowed = checkNotNull(physical.collectGate)
             assertTrue(allowed())
             callerAllowed = false
-            assertFalse(allowed()) // Must remain live inside the real physical call.
+            assertFalse(allowed())
         }
         bound.collect("s1", 1, 3, null) { callerAllowed }
         assertEquals(1, entered)
@@ -592,9 +592,6 @@ class PhoneTaskObservationsTest {
     }
 
     @Test fun everyDriverEntryPointHasAnExplicitOwnershipClassification() {
-        // This inventories the interface, not the generated delegation class: Kotlin's
-        // `by driver` emits methods even when the owner wrapper forgot an override.
-        // Adding an entry requires a classification AND a real wrapper behavior test.
         val readOnlyCapabilities = setOf("getScreen()", "availability()")
         val ownerBoundEntries = setOf(
             "observe(boolean,boolean)",
@@ -695,7 +692,7 @@ class PhoneTaskObservationsTest {
         first.observeReturned(false, false)
         assertTrue(other.prepareFocusInput("s1") is Either.Left)
         assertEquals(0, physical.focusPreparations)
-        assertTrue(first.prepareFocusInput("s1") is Either.Left) // Physical driver is unavailable.
+        assertTrue(first.prepareFocusInput("s1") is Either.Left)
         assertEquals(1, physical.focusPreparations)
     }
 
@@ -738,7 +735,7 @@ class PhoneTaskObservationsTest {
             assertTrue(plan.perform(" x ") { policy }.ok)
             assertEquals(1, physicalInputs)
             val allowed = checkNotNull(admission)
-            assertTrue(allowed()) // Another displayed task's pause does not select the owner.
+            assertTrue(allowed())
             policy = false; assertFalse(allowed())
             policy = true; tasks.setPaused(true); assertFalse(allowed())
             tasks.setPaused(false); tasks.stop("old"); tasks.clearStop(); tasks.begin()
@@ -759,7 +756,7 @@ class PhoneTaskObservationsTest {
         }
         val plan = (bound.prepareFocusInput("s1") as Either.Right).value
         try {
-            bound.open(PhoneAppIdentity("app", 10001)) // The same task now owns sOpen, not s1.
+            bound.open(PhoneAppIdentity("app", 10001))
             assertFalse(plan.perform("x") { true }.ok)
             assertEquals(0, called)
         } finally { plan.close() }

@@ -140,7 +140,6 @@ for (const status of [307, 308]) test(`${status} preserves multipart bytes and b
   body.set('field', '中文');
   const response = await fetch(`${url}/start`, { method: 'POST', body });
   const second = await response.json();
-  // The OHOS Node build snapshots multipart bytes before a redirect replay.
   for (const item of [first, second]) {
     assert.ok(item.contentType.startsWith('multipart/form-data; boundary='));
     assert.ok(item.body.includes('中文'));
@@ -276,7 +275,6 @@ test('backpressure suspends the body inactivity deadline until resume', async (t
   await delay(70);
   sendRest.resolve();
   resume();
-  // The final chunk also pauses; the caller must consume it before EOF.
   await delay(5);
   resume();
   await completed.promise;

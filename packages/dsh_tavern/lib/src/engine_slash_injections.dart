@@ -1,6 +1,3 @@
-// Persistent Slash injection commands adapt SillyTavern slash-commands.js
-// 3773–3887 at 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
-// These entries are selected-source chat metadata, never transient leases.
 part of 'engine.dart';
 
 Map<String, Object?> _slashPersistentInjections(_SlashInvocation invocation, Map<String, Object?> metadata) {
@@ -19,8 +16,6 @@ Map<String, Object?> _slashPersistentInjections(_SlashInvocation invocation, Map
 
 String _slashInjectionListing(_SlashInvocation invocation, Map<String, Object?> entries) {
   final lines = <String>[];
-  // The same JS own-key enumeration used by the fixed Fuse consumer also
-  // governs Object.entries: numeric property names precede ordinary names.
   for (final rawId in stObjectValues({for (final id in entries.keys) id: id})) {
     final id = rawId! as String;
     final entry = entries[id];
@@ -115,7 +110,6 @@ extension _SlashPersistentInjectionOperations on _ScriptCoordinator {
           final key = id!;
           if (replacement != null) {
             entries[key] = _captureScriptObject(replacement);
-            // Even an equal JSON replacement is a new persistent incarnation.
             affected.add(key);
           } else if (entries.containsKey(key)) {
             entries.remove(key);

@@ -5,8 +5,6 @@ import 'package:dsh_tavern/src/store/chat_store.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// These bootstrap/reopen regressions also run against later real schemas.
-// T20 separately checks genuine v1 files and rollback during its v2 step.
 void main() {
   late Directory directory;
   late String path;
@@ -197,8 +195,6 @@ void main() {
 
   test('late bootstrap failure rolls back earlier DDL and version then permits recovery', () {
     final before = _inspect(path, (database) {
-      // agent_runs follows chats/nodes/node_states/summaries/memories in the
-      // real v1 step. Its existing name forces failure partway through DDL.
       database.execute('CREATE TABLE agent_runs(keep TEXT)');
       database.execute("INSERT INTO agent_runs VALUES ('original conflicting table')");
       database.execute('CREATE TABLE unrelated(payload BLOB)');

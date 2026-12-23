@@ -1,32 +1,20 @@
 // Portions derived from Libraries.dev Thinking orbs (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// Shared primitives for the dotted 3D thought-orbs, translated from
-// thinking-orbs `src/engine/core.ts`. Honestly 3D: rotated, depth-shaded,
-// z-sorted; depth is carried by dot size and ink weight alone.
-//
-// One deliberate change of shape, not of maths: the web engine returns a
-// fresh array of dot objects per frame. Here a mode writes into an
-// [OrbFrame] that the orb keeps and reuses, so a running orb allocates no
-// per-dot objects. The numbers and the draw order are the web engine's.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// Draw options of one mode: the engine's knobs by name (`latRings`, `rBase`,
-/// ...). A missing key means the mode's built-in default.
 typedef ModeOpts = Map<String, double>;
 
 double lerp(double a, double b, double f) => a + (b - a) * f;
 
 double frac(double x) => x - x.floorToDouble();
 
-/// Deterministic hash in [0, 1).
 double hashD(double a, double b) {
   final h = math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
   return h - h.floorToDouble();
 }
 
-/// Value noise on a 2D lattice: smooth, deterministic, cheap.
 double vnoise(double x, double y) {
   final xi = x.floorToDouble();
   final yi = y.floorToDouble();
@@ -43,8 +31,6 @@ double vnoise(double x, double y) {
 
 final double _golden = math.pi * (3 - math.sqrt(5));
 
-/// Stable direction [i] of [n] on a unit sphere (Fibonacci lattice), written
-/// to `out[0..2]`.
 void fibDir(int i, num n, Float64List out) {
   final y = 1 - (2 * (i + 0.5)) / n;
   final rad = math.sqrt(1 - y * y);
@@ -54,19 +40,13 @@ void fibDir(int i, num n, Float64List out) {
   out[2] = rad * math.sin(a);
 }
 
-/// Shortest signed angular distance, wrapped to (-pi, pi].
 double angleDelta(double a, double b) => math.atan2(math.sin(a - b), math.cos(a - b));
 
-/// Dot radii were tuned for a 300px frame; sub-linear scaling keeps small
-/// spinners legible. Lower pow = radii shrink less with size.
 double radiusScale(double size, double pow) => math.pow(size / 300, pow).toDouble();
 
-/// Shared spin + tilt + orthographic projection (`makeProj`). Call [set] once
-/// per frame, then [call] per point and read [px], [py], [pz].
 final class Projector {
   double _st = 0, _ct = 1, _sy = 0, _cyw = 1, _cx = 0, _cy = 0, _scale = 1;
 
-  /// Projected screen x, y and depth z of the last [call].
   double px = 0, py = 0, pz = 0;
 
   void set(double yaw, double tilt, double cx, double cy, double scale) {
@@ -90,20 +70,10 @@ final class Projector {
   }
 }
 
-/// One rendered instant, reused frame after frame.
-///
-/// A mode calls [begin], adds raw dots and lines, then [finalize]: invisible
-/// marks dropped, radii clamped to the mode's floor, dots z-sorted far to near
-/// (stable, as JavaScript's sort is). After that, dot `k` in draw order is read
-/// with [x], [y], [z], [r], [white], [a]; lines draw first, nodes on top.
-///
-/// Ink convention: `white` is the ink on paper in [0, 1] (0 = darkest); a dark
-/// substrate mirrors it so near dots read bright.
 final class OrbFrame {
   static const _dotStride = 6;
   static const _lineStride = 7;
 
-  /// Scratch the modes share: one projector and a few small buffers.
   final Projector proj = Projector();
   final Float64List v3 = Float64List(3);
   Float64List scratch = Float64List(512);
@@ -115,10 +85,8 @@ final class OrbFrame {
   final List<int> _order = <int>[];
   late final int Function(int, int) _byDepth = _compareDepth;
 
-  /// Dots in draw order after [finalize].
   int get dotCount => _order.length;
 
-  /// Lines after [finalize].
   int get lineCount => _lines;
 
   void begin() {
@@ -127,7 +95,6 @@ final class OrbFrame {
     _order.clear();
   }
 
-  /// Grows [scratch] to hold at least [n] values and returns it.
   Float64List scratchOf(int n) {
     if (scratch.length < n) scratch = Float64List(n * 2);
     return scratch;
@@ -146,7 +113,6 @@ final class OrbFrame {
   }
 
   void line(double x1, double y1, double x2, double y2, double white, double a, double w) {
-    // Invisible edges are dropped here rather than in finalize: same result.
     if (a < 0.02) return;
     final o = _lines * _lineStride;
     if (o + _lineStride > _l.length) _l = _grow(_l);

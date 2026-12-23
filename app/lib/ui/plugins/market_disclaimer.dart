@@ -60,7 +60,6 @@ class MarketDisclaimer extends AsyncNotifier<bool> {
       },
     );
     if (accepted != true) return false;
-    // A storage failure may require acknowledgement again, but does not invalidate this one.
     final prefs = _prefs;
     try {
       if (prefs != null && !await prefs.setBool(marketDisclaimerAcceptedKey, true)) {

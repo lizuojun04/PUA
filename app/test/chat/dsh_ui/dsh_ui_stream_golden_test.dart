@@ -1,7 +1,3 @@
-// A dsh-ui card while it is still being written: the finished parts already
-// in the card, the part in progress as a breathing placeholder below them.
-// Look at each image after regenerating (`--update-goldens`).
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -53,8 +49,6 @@ final _calc = jsonEncode({
   ],
 });
 
-/// [source] cut just before [before]: what is on screen while that part is
-/// still being written.
 Widget streaming(String source, String before) => DshUiScope(
   sessionId: 's1',
   messageId: 'a1',

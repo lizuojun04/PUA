@@ -1,6 +1,3 @@
-// Session ops for capabilities some backends have and others lack: goals,
-// subagents, context detail, MCP control and rename. Each reaches the
-// backend's own capability, or is `unsupported` without it.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,7 +13,6 @@ const failed = (reply, code) => { assert.equal(reply.ok, false); assert.equal(re
 
 const image = { id: 'img1', width: 2, height: 3, mediaType: 'image/png', read: async () => new Uint8Array([1]) };
 
-/** Every capability these ops reach, recording what each was asked. */
 function fullCapabilities(calls) {
   const record = name => async (...args) => { calls.push([name, ...args]); };
   return {
@@ -56,7 +52,6 @@ function fixture(t, Hub, commands, run) {
   } });
   const hub = new Hub({ dataRoot: root, maxLive: 8, load: async () => ({
     claudeBackend: backend('claude', fullCapabilities(calls)),
-    // Codex reloads every MCP server at once and cannot turn one off.
     codexBackend: backend('codex', { mcp: { status: async () => [], reconnect: async () => {} } }),
     ACP_PRESETS: [],
   }) });
@@ -65,7 +60,7 @@ function fixture(t, Hub, commands, run) {
   return { hub, calls, call: message => run(ops, message),
     async open(backendId) {
       const key = await hub.start({ backendId, target: { kind: 'resume', sessionId: 's1', cwd: root } });
-      calls.length = 0; // opening reads the context once by itself
+      calls.length = 0;
       return key;
     } };
 }
@@ -104,7 +99,6 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     assert.deepEqual(ok(await f.call({ op: 'subagent-stop', key, agentId: 'known' })), { stopped: true });
     assert.deepEqual(ok(await f.call({ op: 'subagent-stop', key, agentId: 'gone' })), { stopped: false });
     const { events, ...paging } = ok(await f.call({ op: 'subagent-history', key, agentId: 'task1' }));
-    // The lane's events as live traffic carries them: images as descriptors, readable from the session.
     assert.deepEqual(events[0].images, [{ id: 'img1', width: 2, height: 3, mediaType: 'image/png' }]);
     assert.equal(f.hub.image(key, 'img1'), image);
     assert.deepEqual(paging, { parentAgentId: null, uuids: ['u1', 'u2'], hasOlder: true, skippedFromStart: 40, sourceCursor: 'next' });

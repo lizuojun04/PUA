@@ -1,4 +1,3 @@
-// In-memory stand-ins for the Worker's bindings (just what src/ uses).
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -30,7 +29,6 @@ export class FakeBucket {
       : null;
   }
 
-  /** R2's range semantics: offset / length / suffix; past the end throws. */
   async get(key: string, options?: { range?: { offset?: number; length?: number; suffix?: number } }) {
     this.gets.push({ key, range: options?.range });
     const o = this.objects.get(key);
@@ -57,7 +55,6 @@ export class FakeBucket {
   }
 
   async put(key: string, value: Uint8Array | string, options: { onlyIf?: Headers; customMetadata?: Record<string, string>; httpMetadata?: { contentType?: string; cacheControl?: string } }) {
-    // The create-once condition used by uploads; other R2 conditions are not modeled.
     if (options.onlyIf?.get('If-None-Match') === '*' && this.objects.has(key)) return null;
     const stored: Stored = {
       bytes: typeof value === 'string' ? new TextEncoder().encode(value) : new Uint8Array(value),
@@ -77,7 +74,6 @@ export class FakeBucket {
 
 export class FakeKv {
   values = new Map<string, string>();
-  /** Options of every put, by key (expirationTtl…). */
   options = new Map<string, unknown>();
   failWrites = false;
   failReads = false;
@@ -117,7 +113,6 @@ const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-/** Workers Static Assets with html_handling "none": exact paths only. */
 export const fakeAssets = {
   root: fileURLToPath(new URL('../public', import.meta.url)),
   async fetch(request: Request): Promise<Response> {
@@ -132,7 +127,6 @@ export const fakeAssets = {
   },
 };
 
-/** The config's `"run_worker_first"` and public/'s _redirects and _headers, read once. */
 let site: { workerFirst: RegExp[]; rewrites: Map<string, string>; headers: Map<string, [string, string][]> } | undefined;
 function readSite() {
   const jsonc = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')
@@ -153,15 +147,10 @@ function readSite() {
 
 const siteConfig = () => (site ??= readSite());
 
-/** [path] goes to the Worker before any file is looked up (wrangler.jsonc). */
 export function workerFirst(path: string): boolean {
   return siteConfig().workerFirst.some((re) => re.test(path));
 }
 
-/** Cloudflare in front of the Worker, as wrangler dev's asset server does
- *  it: a run_worker_first path goes to the Worker; else a rewrite from
- *  _redirects, then a file at the exact path is served with that path's
- *  _headers rule (405 to other methods); anything else goes to the Worker. */
 export async function serve(request: Request, env: Env, ctx = makeCtx().ctx): Promise<Response> {
   const path = new URL(request.url).pathname;
   const { rewrites, headers: rules } = siteConfig();
@@ -177,7 +166,6 @@ export async function serve(request: Request, env: Env, ctx = makeCtx().ctx): Pr
   return worker.fetch(request, env, ctx);
 }
 
-/** Durable Object storage: just what BetaGuard uses. */
 export class FakeDoStorage {
   data = new Map<string, unknown>();
   alarm: number | null = null;
@@ -196,7 +184,6 @@ export class FakeDoStorage {
   }
 }
 
-/** BETA_GUARD: one real BetaGuard per name, over fake storage. */
 export class FakeGuardNamespace {
   objects = new Map<string, { guard: BetaGuard; storage: FakeDoStorage }>();
   now = () => Date.now();
@@ -224,7 +211,6 @@ export class FakeGuardNamespace {
   }
 }
 
-/** STATS_SALT: one real StatsSalt per name, over fake storage, on a settable clock. */
 export class FakeSaltNamespace {
   objects = new Map<string, { salt: StatsSalt; storage: FakeDoStorage }>();
   now = () => Date.now();
@@ -254,7 +240,6 @@ export class FakeSaltNamespace {
   }
 }
 
-/** An Analytics Engine dataset: keeps every data point. */
 export class FakeDataset {
   points: { indexes: string[]; blobs: string[]; doubles: number[] }[] = [];
   writeDataPoint(p: AnalyticsEngineDataPoint = {}) {
@@ -295,7 +280,6 @@ export function makeEnv(overrides: Partial<Env> = {}) {
   return { env, bucket, dl, kv, uploadBurst, readLimit, guards, salts, downloads, checks, usage, usageLimit };
 }
 
-/** caches.default: full responses keyed by URL; a Range lookup slices them. */
 export class FakeCache {
   entries = new Map<string, { bytes: Uint8Array; headers: Headers }>();
   puts = 0;

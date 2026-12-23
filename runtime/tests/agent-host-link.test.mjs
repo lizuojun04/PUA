@@ -1,5 +1,3 @@
-// A client that links as a node reads a session as a feed: over the channel's own
-// socket, or over Remote, where frames come as a watch and go out as commands.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -36,10 +34,9 @@ async function fixture(t, Hub, options = {}) {
   return { hub, key, session, answered, emit: events => emit(events) };
 }
 
-/** A client on the channel's socket: commands get replies, arrays are frames. */
 function client(hub, serve) {
   const socket = new EventEmitter(), replies = new Map(), node = new Node(`phone-${Math.random()}`);
-  const early = []; // frames right behind the answer that names the host
+  const early = [];
   let link, id = 0;
   socket.close = () => {};
   socket.send = text => {
@@ -116,7 +113,7 @@ test('over Remote the same frames go through a watch and commands', async t => {
   const f = await fixture(t, BridgeHub), node = new Node('phone'), stop = new AbortController(), frames = watchFrames(f.hub, 'phone', [stop.signal]), seen = [];
   const { value: hello } = await frames.next();
   assert.deepEqual(hello, { v: 1, node: f.hub.node.id });
-  const link = node.link(hello.node, frame => setImmediate(() => { try { takeFrames(f.hub, { node: 'phone', frames: [JSON.parse(JSON.stringify(frame))] }); } catch { /* the link is gone */ } }));
+  const link = node.link(hello.node, frame => setImmediate(() => { try { takeFrames(f.hub, { node: 'phone', frames: [JSON.parse(JSON.stringify(frame))] }); } catch {  } }));
   const pumping = (async () => { for await (const { frames: batch } of { [Symbol.asyncIterator]: () => frames }) for (const frame of batch) link.receive(JSON.parse(JSON.stringify(frame))); })();
   node.subscribe(`${f.hub.node.id}/s/${f.key}`, {}, entries => seen.push(...entries.map(([, event]) => event.type)));
   await settle(); f.emit([delta('hi')]); await settle();
@@ -134,22 +131,18 @@ test('leaving a Remote link nothing comes over does not wait for a frame', async
   assert.equal(f.hub.node.links.size, 0);
 });
 
-test('host relays neighbour hive, talk and room feeds to a linked desktop UI client while blocking private session feeds', async t => {
+test('host relays neighbour presence only to a linked desktop UI client while blocking private session feeds', async t => {
   const f = await fixture(t, HostHub, { peers: [] });
-  await f.hub.rooms.ready;
+  await f.hub.hive.snapshot();
 
-  // Phone's local bridge publishes hive (with phone: true), talk, a room, and a private session feed.
   const phoneBridge = new Node('phone-bridge');
   phoneBridge.feed('hive').append({
     here: { id: 'phone-1', name: 'Pixel', phone: true, agents: [{ id: 'dsh', label: 'DSH' }], sessions: [] },
   }, { k: 'here', x: 'here' });
-  phoneBridge.feed('hive').append({ room: 'r-phone', title: 'phone work', nodes: ['phone-1'] }, { k: 'r/r-phone', x: 'r/r-phone' });
   phoneBridge.feed('t/r-phone').append({ id: '1.phone-1.1', at: [1, 'phone-1'], time: 1, by: 'you', open: { title: 'phone work', cwd: '/phone' } });
   phoneBridge.feed('talk').append({ time: 2, from: 'dsh/1', to: 'claude/1', kind: 'note', text: 'hello from phone' });
   phoneBridge.feed('s/dsh/1').append({ type: 'user.message', text: 'private chat' });
 
-  // Phone app links phoneBridge <-> desktop agent-host over the channel.
-  // Deliberately permissive relay proves desktop's own hub.node enforces the no-private-chat relay fence.
   const phoneRelay = client(f.hub, serveHost);
   await phoneRelay.link();
   let bridgeUp = true;
@@ -163,7 +156,6 @@ test('host relays neighbour hive, talk and room feeds to a linked desktop UI cli
   });
   t.after(() => { bridgeUp = false; linkA.down(); linkB.down(); phoneRelay.drop(); });
 
-  // Desktop UI links to its own agent-host over the channel and subscribes to the phone neighbour.
   const desktopUi = client(f.hub, serveHost);
   t.after(() => desktopUi.drop());
   await desktopUi.link();
@@ -180,35 +172,50 @@ test('host relays neighbour hive, talk and room feeds to a linked desktop UI cli
 
   assert.equal(hiveEntries.find(e => e.here)?.here.id, 'phone-1');
   assert.equal(hiveEntries.find(e => e.here)?.here.phone, true);
-  assert.equal(talkEntries[0]?.text, 'hello from phone');
-  assert.equal(roomEntries[0]?.open?.title, 'phone work');
+  assert.deepEqual(talkEntries, []); assert.deepEqual(roomEntries, []);
   assert.deepEqual(privateEntries, []);
   assert.equal(privateGone, true, 'hub.node must never relay another host\'s private s/* feed');
 
-  // Desktop UI can open a cross-device room targeting the discovered phone agent.
-  const opened = await desktopUi.request('room-open', { text: 'check phone', agents: ['claude', 'dsh@phone-1'], cwd: '/work' });
-  assert.equal(opened.ok, true, JSON.stringify(opened));
-  assert.ok(opened.result.room);
+  const result = await desktopUi.request('hive-status', {}); assert.equal(result.ok,true);
 });
 
-test('phone runtime sets here.phone on its hive feed while desktop omits it', async t => {
+test('phone runtime sets here.phone on its hive feed while desktop sets false', async t => {
   const prev = process.env.DSH_GO_RUNTIME_ROOT;
   try {
     process.env.DSH_GO_RUNTIME_ROOT = '/fixture-phone';
     const phone = await fixture(t, BridgeHub, { peers: [] });
-    await phone.hub.rooms.ready;
+    await phone.hub.hive.snapshot();
     await new Promise(resolve => setTimeout(resolve, 200));
     const phoneHere = [...phone.hub.node.feed('hive').entries.values()].map(([, body]) => body).find(body => body.here)?.here;
     assert.equal(phoneHere?.phone, true);
 
     delete process.env.DSH_GO_RUNTIME_ROOT;
     const desktop = await fixture(t, HostHub, { peers: [] });
-    await desktop.hub.rooms.ready;
+    await desktop.hub.hive.snapshot();
     await new Promise(resolve => setTimeout(resolve, 200));
     const desktopHere = [...desktop.hub.node.feed('hive').entries.values()].map(([, body]) => body).find(body => body.here)?.here;
-    assert.equal(desktopHere?.phone, undefined);
+    assert.equal(desktopHere?.phone, false);
   } finally {
     if (prev === undefined) delete process.env.DSH_GO_RUNTIME_ROOT;
     else process.env.DSH_GO_RUNTIME_ROOT = prev;
   }
+});
+
+test('Hive publishes only agent status between host and phone and removes a disconnected device', async t => {
+  const { hub: host } = await fixture(t, HostHub, { peers: [] });
+  const { hub: phone } = await fixture(t, BridgeHub, { peers: [] });
+  const a = host.node.link(phone.node.id, frame => setImmediate(() => b.receive(structuredClone(frame))));
+  const b = phone.node.link(host.node.id, frame => setImmediate(() => a.receive(structuredClone(frame))));
+  await Promise.all([host.hive.snapshot(), phone.hive.snapshot()]);
+  await settle();
+  for (const [hub, other] of [[host, phone], [phone, host]]) {
+    const { devices } = await hub.hive.snapshot();
+    assert.equal(devices.length, 2);
+    assert.equal(devices[1].id, other.node.id);
+    assert.deepEqual(devices[1].sessions, [{ agent: 'claude', busy: false, waiting: false }]);
+    assert.ok(devices[1].agents.some(agent => agent.id === 'claude'));
+  }
+  a.down(); b.down();
+  await settle();
+  assert.equal((await host.hive.snapshot()).devices.length, 1);
 });

@@ -31,7 +31,7 @@ class OverlayPreviewQueueTest {
         assertFalse(queue.finish(old))
         val current = queue.start()!!
         assertSame(next, current.bytes)
-        assertFalse(queue.finish(old)) // Cannot release the new worker's slot.
+        assertFalse(queue.finish(old))
         assertNull(queue.start())
         assertTrue(queue.finish(current))
     }

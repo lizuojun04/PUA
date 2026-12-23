@@ -1,8 +1,3 @@
-// The update sheet's release notes in the app's language only: the beta
-// channel's `notesByLocale` first, else that language's section of notes
-// written as 「### 中文 … ### English …」, Chinese when the release has
-// nothing in the app's language. The split survives the cached offer.
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/state/update_state.dart';

@@ -1,8 +1,3 @@
-// Plugins for the configuration page tests, served by the in-memory Host
-// interface (MemoryPluginConfigApi): a long voice plugin with groups and
-// plumbing, a translator mixing live fields, a reload field and a key, and a
-// market plugin that ships its own web page (`configure({ auto: false })`).
-
 import 'package:dsh_app/state/engine_settings_state.dart' show FieldRef;
 import 'plugin_config_memory.dart';
 import 'package:dsh_app/state/plugin_config/plugin_config_state.dart';
@@ -76,8 +71,6 @@ Map<String, Object?> fields(Map<String, Object?> dict, {String? zh, String? en, 
   'meta': _meta(zh: zh, en: en, collapse: collapse),
 };
 
-/// 语音输入: 20 fields — a live language, model choices up front, three
-/// groups, and plenty of timeouts, limits and paths.
 MemoryPluginEntry voiceEntry() => MemoryPluginEntry(
   ns: 'speech-to-text-sensevoice',
   schema: fields({
@@ -129,8 +122,6 @@ MemoryPluginEntry voiceEntry() => MemoryPluginEntry(
   },
 );
 
-/// 翻译: a live service choice, a reload-only timeout and endpoint, a key
-/// kept with the plugin's values.
 MemoryPluginEntry translatorEntry() => MemoryPluginEntry(
   ns: 'translator',
   schema: fields({
@@ -150,7 +141,6 @@ MemoryPluginEntry translatorEntry() => MemoryPluginEntry(
   },
 );
 
-/// 天气 (from the market): ships its own web page, three fields.
 MemoryPluginEntry weatherEntry() => MemoryPluginEntry(
   ns: 'weather',
   autoGenerate: false,
@@ -162,15 +152,8 @@ MemoryPluginEntry weatherEntry() => MemoryPluginEntry(
   base: {'units': 'metric'},
 );
 
-/// The in-memory Host with the three plugins.
 MemoryPluginConfigApi sampleConfigApi() => MemoryPluginConfigApi([voiceEntry(), translatorEntry(), weatherEntry()]);
 
-/// The voice-input kit as an r14 Host serves it (bridge R7,
-/// fixtures/bridge_catalog_r14.json): three entries to set — speech
-/// recognition, local SenseVoice (an overlay fixes it: read-only), the
-/// transcription API — beside the translator and the weather plugin, each
-/// listed with who carries it. [r7] false: the same Host before R7, which
-/// covers SenseVoice too but does not say so in its list.
 MemoryPluginConfigApi voiceKitApi({bool r7 = true}) {
   const voice = '@deepseek-ai/dsh-experimental-voice-input-bundle';
   MemoryPluginEntry listed(MemoryPluginEntry entry, String owner, String bundle) => r7
@@ -209,8 +192,6 @@ MemoryPluginConfigApi voiceKitApi({bool r7 = true}) {
   ]);
 }
 
-/// [configBundles] with the voice-input kit's four rows and their titles as
-/// the r14 Host lists them (fixtures/plugin_bundles_r14.json).
 List<Object?> voiceKitBundles() => [
   for (final bundle in configBundles().cast<Map<String, Object?>>())
     if (bundle['name'] == '@deepseek-ai/dsh-experimental-voice-input-bundle')
@@ -242,11 +223,8 @@ List<Object?> voiceKitBundles() => [
       bundle,
 ];
 
-/// A Host serving [voiceKitBundles].
 FakeSettingsHost voiceKitHost() => FakeSettingsHost()..bundles = voiceKitBundles();
 
-/// Bundles that bring them: the official voice and translator, the market
-/// weather plugin, and one plugin without settings.
 List<Object?> configBundles() => [
   {
     'name': '@deepseek-ai/dsh-experimental-voice-input-bundle',
@@ -315,7 +293,6 @@ List<Object?> configBundles() => [
   },
 ];
 
-/// What the page needs: a connected Host (bundles from [host]) and [api].
 List<Override> configOverrides(MemoryPluginConfigApi api, {FakeSettingsHost? host, bool local = true}) {
   final fake = host ?? (FakeSettingsHost()..bundles = configBundles());
   return [
@@ -324,7 +301,6 @@ List<Override> configOverrides(MemoryPluginConfigApi api, {FakeSettingsHost? hos
   ];
 }
 
-/// A container on [api], read once so the catalog is loaded.
 Future<ProviderContainer> configContainer(MemoryPluginConfigApi api) async {
   final container = ProviderContainer(overrides: configOverrides(api));
   addTearDown(container.dispose);
@@ -334,13 +310,10 @@ Future<ProviderContainer> configContainer(MemoryPluginConfigApi api) async {
   return container;
 }
 
-/// A field of the voice plugin.
 FieldRef voice(List<String> path) => FieldRef('speech-to-text-sensevoice', path);
 
-/// A field of the translator.
 FieldRef translator(List<String> path) => FieldRef('translator', path);
 
-/// The page in a phone-sized app with fonts loaded (for goldens).
 Future<void> pumpConfigPage(
   WidgetTester tester,
   Widget page,

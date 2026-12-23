@@ -1,7 +1,3 @@
-// Native message consumers of SillyTavern slash-commands.js and script.js,
-// fixed commit 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
-// Text effects and message storage are separate adopted units. Numeric slots
-// are interpreted once against the captured path, before the text unit.
 part of 'engine.dart';
 
 String _slashWithoutMacros(String text) =>
@@ -13,7 +9,6 @@ int _slashInsertion(_SlashInvocation invocation, int count) {
   if (!value.isFinite || value != value.truncateToDouble()) {
     throw _slashArgument(invocation, 'at', 'The insertion slot must be a finite integer.');
   }
-  // double.isNegative includes negative zero; positive zero remains slot 0.
   final slot = value.isNegative ? count + value : value;
   if (slot < 0 || slot > count) {
     throw _slashArgument(
@@ -96,8 +91,6 @@ void _checkSlashToolDeletion(_SlashInvocation invocation, List<StoredNode> path,
         start--;
       }
     }
-    // Earlier selected removals change the adjacency for the next selected
-    // message, exactly as the fixed sequential deletion consumer does.
     remaining.removeRange(start, index + 1);
   }
 }

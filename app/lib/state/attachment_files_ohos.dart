@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Metadata from an owned native cache batch, never a document-provider URI.
 class OhosAttachmentFile {
   OhosAttachmentFile._(this.name, this.path, this.size, this.problem);
   final String name;
@@ -28,8 +27,6 @@ class OhosAttachmentFile {
       File(path!).openRead().map((chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk));
 }
 
-/// The private files live only through [consume]. The native side also owns
-/// cleanup when an engine/Ability retires before it can deliver the batch.
 class OhosAttachmentFiles {
   const OhosAttachmentFiles();
   static const channel = MethodChannel('dsh/attachment-files');
@@ -55,14 +52,9 @@ class OhosAttachmentFiles {
       });
       return await use((values ?? []).map(OhosAttachmentFile.parse).toList(growable: false));
     } finally {
-      // Also runs for a malformed reply, stream failure, limit rejection and
-      // cancellation. Only an owner token is accepted; Dart cannot delete an
-      // arbitrary path through this channel.
       try {
         await channel.invokeMethod<void>('release', {'owner': owner});
       } catch (_) {
-        // Native retains cleanup ownership. A cleanup error must not replace
-        // either consumed data or the original selection/read failure.
       }
     }
   }

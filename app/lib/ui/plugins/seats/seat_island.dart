@@ -1,8 +1,3 @@
-// `SeatRenderers.island`: the [IslandView] with what the seats know —
-// every name the occupants go by in DSH Web (how island.js finds a
-// third-party section, panel or tab, which have no ids on screen), room for
-// the gesture bar, and a conversation a plugin asks for, opened natively.
-
 import 'package:dsh_client/dsh_client.dart' show BridgeInventory, ClientSlotOccupant;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +12,6 @@ class SeatIslandView extends ConsumerWidget {
 
   final IslandSpec spec;
 
-  /// The seat's items this island shows (one for a page island).
   final List<SeatItem> items;
   final WidgetBuilder fallback;
 
@@ -28,8 +22,6 @@ class SeatIslandView extends ConsumerWidget {
       spec: spec,
       fallback: fallback,
       labels: seatIslandLabels(items, bridge),
-      // A page island runs down to the screen's bottom edge: its last line
-      // stays above the gesture bar.
       insets: switch (spec.form) {
         IslandForm.page => EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         IslandForm.overlay => EdgeInsets.only(
@@ -50,10 +42,6 @@ class SeatIslandView extends ConsumerWidget {
   }
 }
 
-/// Every name the occupants of [items] go by in DSH Web: their own labels,
-/// in each language the bridge reported, and for a panel or a tab the label
-/// of its sidebar entry or tab title (the `main` or tab body itself is
-/// registered without one).
 List<String> seatIslandLabels(List<SeatItem> items, BridgeInventory? bridge) {
   final names = <String>{};
   void add(String? name) {
@@ -78,7 +66,6 @@ List<String> seatIslandLabels(List<SeatItem> items, BridgeInventory? bridge) {
       for (final r in reported[named] ?? const <ClientSlotOccupant>[])
         if (r.package == o.package) r,
     ];
-    // The entry under the same id, else the package's only one.
     final same = entries.where((r) => r.cell == o.cell).toList();
     for (final r in same.isNotEmpty ? same : (entries.length == 1 ? entries : const <ClientSlotOccupant>[])) {
       r.label?.all.forEach(add);

@@ -1,7 +1,3 @@
-// A link that cold-starts the app reaches its feature through the real home
-// shell (LinkHost lives in its stack), with the native side faked the way
-// LinksPlugin.kt behaves: arrivals held until Dart says `ready`.
-
 import 'dart:io';
 
 import 'package:dsh_app/links/app_links.dart';
@@ -55,7 +51,6 @@ Future<void> _waitFor(WidgetTester tester, Finder finder) async {
   expect(tester.takeException(), isNull);
 }
 
-/// Holds arrivals until `ready`, then pushes them as `link` calls.
 class _FakeLinksNative {
   _FakeLinksNative(this.tester) {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (call) async {
@@ -111,14 +106,12 @@ Widget _shell({List<Override> extra = const []}) => ProviderScope(
 void main() {
   testWidgets('a cold-start pua:// link reaches a handler a feature registers at startup', (tester) async {
     final native = _FakeLinksNative(tester);
-    // The intent that launched the app, before Flutter draws anything.
     await native.arrive('pua://demo/hello?payload=cold');
 
     await tester.pumpWidget(_shell());
     await tester.pump();
     expect(native.readyCalls, 1);
 
-    // A feature registering a moment later, as a startup provider would.
     final container = ProviderScope.containerOf(tester.element(find.byType(HomeShell)));
     final got = <Uri>[];
     await tester.pump(const Duration(seconds: 1));
@@ -129,7 +122,6 @@ void main() {
     await tester.pump();
     expect(got.single.queryParameters['payload'], 'cold');
 
-    // Later links while the app runs (onNewIntent) go straight through, once.
     await native.arrive('pua://demo/hello?payload=warm');
     await tester.pump();
     expect(got.map((u) => u.queryParameters['payload']), ['cold', 'warm']);

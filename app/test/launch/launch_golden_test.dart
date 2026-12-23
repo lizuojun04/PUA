@@ -1,10 +1,3 @@
-// 启动画面 goldens, light and dark: the hand-over frame (the system splash redrawn), then the
-// whale's story at its turns: the icon dropping in, the shadow under the water, the breach, the
-// blow and the bead, the whale's outline becoming the mark's, the letters coming up, the lockup at
-// rest. Drawn with the shipped launcher icon.
-//
-//   flutter test --update-goldens test/launch/launch_golden_test.dart
-
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/launch/launch_state.dart';
@@ -48,9 +41,6 @@ void main() {
       await finish(tester, c);
     });
 
-    // The plate fading off the icon as it crouches; dropping into the water; its shadow under the
-    // surface; the breach; the blow and the bead flung free; its outline halfway to the mark's; the
-    // mark lit along its edge, the bead coming down; the letters; at rest.
     for (final ms in [120, 420, 780, 1120, 1480, 1800, 2080, 3050, 4300]) {
       testWidgets('the whale at $ms ms ($mode)', (tester) async {
         final c = await handedOver(tester);

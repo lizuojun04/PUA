@@ -1,17 +1,11 @@
-/// Phone-owned memory rules (09e-r2/r2.1, prompt adapter 09s-r2.1).
-/// No clock, persistence, network or host-side selection lives here.
 library;
 
 import 'dart:convert';
 
 typedef MemoryRow = Map<String, Object?>;
 
-/// Capture the host conversation when the user speaks. An empty host is the
-/// phone conversation before binding; retries keep this original identity.
 String companionUserMessageId(String? hostSessionId, String uniqueId) => 'user:${hostSessionId ?? ''}:$uniqueId';
 
-/// Only her actually presented screen lines carry this existing transcript ID.
-/// Raw screen contents are not submitted as conversation sources.
 bool isCompanionScreenMemorySource(MemoryRow source) =>
     source['role'] == 'assistant' &&
     source['scope'] == 'real' &&
@@ -43,7 +37,6 @@ class MemoryMergeBatch {
 class MemorySelection {
   const MemorySelection({required this.block, required this.ids, required this.controlRevision});
 
-  /// An empty selection is explicit at the bridge; omit it from model input.
   final String block;
   final List<String> ids;
   final int controlRevision;
@@ -56,8 +49,6 @@ const memoryBatchMessageLimit = 32;
 const memoryBatchInputTokens = 6000;
 const memoryBatchOutputTokens = 800;
 
-// The input preserves the original statement's clock even when an edit or an
-// offline retry is processed on a later local day.
 MemoryRow extractionInput(MemoryBatch batch, {required int processedAtUtc}) => {
   'batch_id': batch.id,
   'scope': 'real',
@@ -91,8 +82,6 @@ MemoryRow extractionInput(MemoryBatch batch, {required int processedAtUtc}) => {
 
 String _utc(int milliseconds) => DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true).toIso8601String();
 
-/// Rows already contain only source groups permitted by the archive boundary.
-/// Local condition metadata and support-group identities do not enter 09s B.
 MemoryRow consolidationInput(MemoryMergeBatch batch) => {
   'batch_id': batch.id,
   'scope': 'real',
@@ -117,8 +106,6 @@ MemoryRow consolidationInput(MemoryMergeBatch batch) => {
   ],
 };
 
-/// This compares represented conditions, not the meaning of free text. A model
-/// can still mistake a birthday exception for a daily preference.
 bool sameMemoryMergeConditions(MemoryRow a, MemoryRow b) {
   for (final key in const ['kind', 'scope', 'status', 'manual', 'topic_mode', 'plan_state', 'expires_at_ms']) {
     if (a[key] != b[key]) return false;
@@ -137,8 +124,6 @@ bool sameMemoryMergeConditions(MemoryRow a, MemoryRow b) {
   return true;
 }
 
-/// Complete connected groups in a finite literal candidate graph. The store
-/// supplies eligible rows; this relation is not a proof of semantic equality.
 List<List<MemoryRow>> memoryMergeGroups(List<MemoryRow> rows) {
   final texts = [for (final row in rows) normalizeMemoryText(row['text'] as String)];
   final words = [
@@ -177,9 +162,6 @@ List<List<MemoryRow>> memoryMergeGroups(List<MemoryRow> rows) {
   return groups;
 }
 
-/// The external JSON boundary. Mutable claim/source/card versions are checked
-/// once more by the store at commit; the model's citations never replace all
-/// existing independent support groups.
 MemoryRow parseMergeProposal(String raw, MemoryMergeBatch batch) {
   final proposal = _object(jsonDecode(raw));
   _fields(proposal, const ['schema_version', 'batch_id', 'operations', 'completion']);
@@ -234,8 +216,6 @@ MemoryRow parseMergeProposal(String raw, MemoryMergeBatch batch) {
   return {...proposal, 'operations': operations};
 }
 
-/// Validates one complete 09s proposal. The store still checks the current
-/// claim, source versions, control revision and current-value order at commit.
 MemoryRow parseExtractionProposal(String raw, MemoryBatch batch) {
   final proposal = _object(jsonDecode(raw));
   _fields(proposal, const ['schema_version', 'batch_id', 'covered_message_ids', 'operations', 'completion']);
@@ -341,8 +321,6 @@ void _timeProposal(Object? value, String firstQuote, {required bool followup}) {
   }
 }
 
-/// Structured tools use the same three-key date and original-wording boundary.
-/// This validates a model proposal; it does not interpret a relative date.
 void validateMemoryEventTime(Object? value, {required String sourceText}) =>
     _timeProposal(value, sourceText, followup: false);
 
@@ -365,8 +343,6 @@ void _fields(MemoryRow object, List<String> required, [List<String> optional = c
 
 final _memoryControls = RegExp(r'[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]');
 
-/// The same boundary applies to an automatic proposal and an explicit
-/// source-backed correction. It does not impose the legacy manual DTO limit.
 void validateMemoryCardText(String text) {
   _text(text, card: true);
 }
@@ -388,8 +364,6 @@ String _text(Object? value, {bool card = false}) {
   return value;
 }
 
-// Match the repository's ECMAScript whitespace set, without NFKC or changing
-// the original card/source text. ASCII case folding leaves other scripts alone.
 final _whitespace = RegExp(r'[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+');
 String normalizeMemoryText(String text) => text
     .replaceAll(_whitespace, ' ')
@@ -441,8 +415,6 @@ final _responseWording = RegExp(
   r'\b(?:start|begin) with (?:an? )?(?:example|summary|conclusion)\b',
 );
 
-/// Deliberately narrow Chinese/English wording, grounded in the person's
-/// surviving evidence (or their own manual card), never model keywords alone.
 bool isMemoryResponsePreference(MemoryRow card) {
   if (card['kind'] != 'preference' || card['status'] != 'current') return false;
   if (!_responseWording.hasMatch(normalizeMemoryText(card['text']! as String))) return false;
@@ -473,8 +445,6 @@ String _memoryBlock(List<MemoryRow> cards) => jsonEncode({
   ],
 });
 
-/// Shared eligibility for lexical and vector ranking. Retrieval algorithms do
-/// not relax the stored source, status, expiry or explicit-topic conditions.
 bool isMemoryContextEligible(MemoryRow card, {required int nowMs, Set<String> explicitTopicIds = const {}}) {
   if (card['scope'] != 'real' ||
       card['eligible'] != true ||
@@ -482,8 +452,6 @@ bool isMemoryContextEligible(MemoryRow card, {required int nowMs, Set<String> ex
       const ['cancelled', 'postponed'].contains(card['plan_state'])) {
     return false;
   }
-  // Older stored automatic rows can predate the proposal text boundary.
-  // Keep the exact same control-character contract as the v2 bridge.
   if (_memoryControls.hasMatch(card['text']! as String)) return false;
   final expiry = card['expires_at_ms'] as int?;
   if (expiry != null && expiry <= nowMs) return false;
@@ -577,8 +545,6 @@ MemorySelection selectMemoryContext(
   return MemorySelection(block: _memoryBlock(selected), ids: ids.toList(), controlRevision: controlRevision);
 }
 
-/// Equal order permits an edit to the same statement. A later independent
-/// statement or direct current-value edit cannot be undone by an older source.
 bool canApplyMemoryCurrentValue({required int proposedBasisSeq, required int? currentBasisSeq}) =>
     currentBasisSeq == null || proposedBasisSeq >= currentBasisSeq;
 
@@ -657,8 +623,6 @@ MemoryRow _correction(String replacement, String? target, List<MemoryRow> cards)
   };
 }
 
-/// Recognizes a few direct invitations, not arbitrary keyword questions.
-/// The returned permission lasts for one selection; it never changes a topic.
 Set<String> explicitMemoryTopics(String input, Iterable<MemoryRow> cards) {
   final text = normalizeMemoryText(_controlInput(input));
   if (_nonLiteralControl(text)) return {};
@@ -677,8 +641,6 @@ Set<String> explicitMemoryTopics(String input, Iterable<MemoryRow> cards) {
   return topics.length == 1 ? topics : {};
 }
 
-/// A direct command with an unresolved target is returned as ambiguous. Its
-/// caller can ask which matter, rather than silently changing an arbitrary card.
 MemoryRow? parseMemoryControl(String input, List<MemoryRow> cards, {List<MemoryRow> topicControls = const []}) {
   final raw = _controlInput(input);
   var text = normalizeMemoryText(raw);
@@ -695,7 +657,6 @@ MemoryRow? parseMemoryControl(String input, List<MemoryRow> cards, {List<MemoryR
   String? target;
   for (final entry in <String, RegExp>{
     'postpone': RegExp(r'^(.+?)(?:改期了?|延期了?)[，, ]*(?:时间还没定|时间未定|日期未定|还没定)[。.!！]*$'),
-    // 「别记错/记混了」是提醒，不是叫她忘掉什么。
     'forget': RegExp(r'^(?:忘掉(.+?)|把(.+?)忘了吧|别记(?![错混漏岔反])(.+?)了)[。.!！]*$'),
     'never': RegExp(r'^(?:别再提|别主动提|不要再提|不要主动提)(.+?)[。.!！]*$'),
     'less': RegExp(r'^(?:少提(?:一点)?)(.+?)[。.!！]*$'),
@@ -722,8 +683,6 @@ MemoryRow? parseMemoryControl(String input, List<MemoryRow> cards, {List<MemoryR
       if (card['scope'] != 'real') {
         continue;
       }
-      // An exact stored sentence can identify one stale fact for deletion.
-      // Include active identical facts too, so two targets stay ambiguous.
       if (kind == 'forget' &&
           normalizeMemoryText(card['text'] as String).replaceFirst(ending, '') == target.replaceFirst(ending, '')) {
         topicIds.add(card['topic_id'] as String);
@@ -738,8 +697,6 @@ MemoryRow? parseMemoryControl(String input, List<MemoryRow> cards, {List<MemoryR
         targetCardIds.add(card['id']! as String);
       }
     }
-    // Continuing controls can outlive their former fact. These rows are only
-    // topic metadata; they cannot provide a fact target for forget/cancel.
     if (const ['normal', 'less', 'never'].contains(kind)) {
       for (final topic in topicControls) {
         if (_matchesControlAnchors((topic['anchors'] as List<Object?>).cast<String>(), target)) {
@@ -748,9 +705,6 @@ MemoryRow? parseMemoryControl(String input, List<MemoryRow> cards, {List<MemoryR
       }
     }
   }
-  // A shared expression topic does not prove that its independent facts or
-  // plans are the same target. Fact controls need one resolved card; the
-  // store follows its proved dependencies separately.
   final factControl = kind == 'forget' || kind == 'cancel' || kind == 'postpone';
   final resolved = topicIds.length == 1 && (!factControl || targetCardIds.length == 1);
   return {
@@ -777,9 +731,6 @@ final _otherRecipient = RegExp(
   r'[一-龥]总)',
 );
 
-/// A small literal invitation grammar. Unsupported language remains waiting
-/// or has no opportunity; a model's explicit_invitation label is not authority.
-/// Source and card storage eligibility are checked by the caller separately.
 MemoryRow? qualifyMemoryFollowup(MemoryRow card, MemoryRow source) {
   final followup = card['followup'] as MemoryRow?;
   if (followup == null) return null;
@@ -810,7 +761,6 @@ MemoryRow? qualifyMemoryFollowup(MemoryRow card, MemoryRow source) {
   var afterDay = false;
   var reason = subject == null ? 'date_unresolved' : 'waiting_for_completion';
   if (ask != null) {
-    // 「问医生/问我妈/问老师……」是让本人去问别人，不是请她回头来问。
     final recipient = '${ask.group(3) ?? ''}${asks.single.substring(ask.end)}';
     if (_otherRecipient.hasMatch(recipient)) return null;
     date = _followupDay(ask.group(1) ?? '', source);
@@ -829,8 +779,6 @@ MemoryRow? qualifyMemoryFollowup(MemoryRow card, MemoryRow source) {
         reason = 'date_before_invitation';
       }
     }
-    // The input has no machine-readable hour. Waiting through the known
-    // local date is conservative; it does not invent 15:00 for "afternoon".
     afterDay =
         afterDay ||
         RegExp(r'(?:上午|下午|晚上)$').hasMatch(ask.group(1) ?? '') ||
@@ -889,9 +837,6 @@ DateTime? _followupDay(String words, MemoryRow source) {
 String _dateLabel(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-/// Accept only a direct completion of the invited noun phrase. Optional
-/// demonstratives and a single 的 between its existing words cover the narrow
-/// D4 form; no keywords are combined across unrelated completion messages.
 bool isMemoryFollowupCompletion(String subject, String text) {
   final statement = normalizeMemoryText(text);
   if (_storyWording.hasMatch(statement) || _nonLiteralControl(statement)) return false;
@@ -900,8 +845,6 @@ bool isMemoryFollowupCompletion(String subject, String text) {
   return body == subject || (body.split('的').length == 2 && body.replaceFirst('的', '') == subject);
 }
 
-/// Only validates the small response envelope. Whether the line respects the
-/// source and persona remains a model-quality check, not a parser guarantee.
 String? parseFollowupProposal(String raw) {
   final proposal = _object(jsonDecode(raw));
   _fields(proposal, const ['action', 'text']);

@@ -11,8 +11,6 @@ import 'hosts_state.dart';
 import 'mobile_runtime.dart';
 import 'sessions_state.dart';
 
-/// A new chat and returning to a previous chat are different choices.
-/// Null follows the active engine, 'dsh' explicitly selects native DSH.
 final primaryAgentProvider = AsyncNotifierProvider<PrimaryAgent, String?>(PrimaryAgent.new);
 
 class PrimaryAgent extends AsyncNotifier<String?> {
@@ -53,7 +51,6 @@ void startPrimaryChat(WidgetRef ref) {
   if (target == null) {
     ref.read(currentSessionProvider.notifier).select(null);
   } else {
-    // Switching engines initiates restore. A new conversation supersedes that restore.
     unawaited(ref.read(agentChatProvider.notifier).newChat());
   }
 }

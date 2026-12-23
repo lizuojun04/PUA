@@ -1,6 +1,3 @@
-// Hardening regressions for agent-host lifecycle, instance/install locks, autostart refresh,
-// DSH launcher/process-tree teardown, and Noise gateway/wire/firewall paths.
-// Never modifies host firewall rules, registry keys, or user home files.
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import dgram from 'node:dgram';
@@ -74,10 +71,8 @@ test('claimInstall: corrupt or empty locks are reclaimed immediately; a live hol
     assert.equal(content.pid, process.pid);
     await release();
   }
-  // A live holder blocks until released or until timeoutMs expires.
   await writeFile(lock, JSON.stringify({ pid: process.pid, id: 'held' }));
   await assert.rejects(claimInstall(lock, { timeoutMs: 60 }), { code: 'install-lock-timeout' });
-  // Release mid-wait lets the contender acquire the lock.
   const waiting = claimInstall(lock, { timeoutMs: 2000 });
   await delay(40);
   await rm(lock, { force: true });
@@ -129,7 +124,6 @@ test('server: split UTF-8 characters survive readJson and oversized JSON is reje
   assert.equal(gateway.name, '电脑');
 });
 
-// Use only a synthetic login item, even if this machine has the host installed.
 async function installer(t, root, { failAdd = false } = {}) {
   if (process.platform === 'darwin') {
     const home = process.env.HOME;
@@ -231,13 +225,11 @@ if (windows) test('autostart: cold start refreshes stale login command once, res
   await cold();
   assert.equal(login.writes, 3);
 
-  // If the registry entry disappears between on() and current(), current() returns false and rewrites cleanly.
   login.queries = 0;
   login.dropNextCurrent = true;
   await cold();
   assert.equal(login.writes, 4);
 
-  // Restricted registry policy preventing `reg add` must not block cold-start or install.
   login.command = `conhost.exe --headless "stale node" "${RUNNER}"`;
   login.failAdd = true;
   await cold();
@@ -271,7 +263,7 @@ test('dsh: fallback launcher under a Unicode path with spaces runs version, star
   try {
     assert.throws(() => process.kill(childPid, 0), { code: 'ESRCH' });
   } finally {
-    try { process.kill(childPid); } catch { /* gone */ }
+    try { process.kill(childPid); } catch {  }
   }
 });
 
@@ -280,7 +272,7 @@ if (windows) test('dsh: startup timeout reaps the cmd child tree before dropping
   await assert.rejects(dsh.start(), { code: 'start-failed' });
   const pid = Number(await readFile(join(root, 'child.pid')));
   try { assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }); }
-  finally { try { process.kill(pid); } catch { /* gone */ } }
+  finally { try { process.kill(pid); } catch {  } }
   await assert.rejects(stat(join(root, 'dsh/web.pid')), { code: 'ENOENT' });
 });
 
@@ -387,10 +379,7 @@ test('gateway: local EOF while peer withholds credit delivers the last byte and 
     return socket;
   });
   const stream = wire.open('agents');
-  // Wait until the peer holds the entire initial window without reading, exhausting send credit.
   while (stream.readableLength < WINDOW) await delay(5);
-  // Send the final byte (< writableHighWaterMark) + EOF so the local socket closes while
-  // the last byte is still queued in `stream` awaiting peer credit.
   releaseLast.resolve();
   await closed.promise;
   const chunks = [];
@@ -456,7 +445,6 @@ test('gateway: failed handshakes trigger rediscovery and UDP bind failure releas
   t.mock.method(dgram, 'createSocket', () => {
     const socket = new EventEmitter();
     socket.bind = () => {
-      // First bind never calls back. The second fails before a listening socket exists.
       if (++attempts > 1) queueMicrotask(() => socket.emit('error', new Error('bind failed')));
     };
     socket.close = () => {

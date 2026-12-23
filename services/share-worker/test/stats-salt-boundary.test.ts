@@ -5,8 +5,6 @@ import { FakeDoStorage } from './fakes';
 const BEFORE = Date.parse('2026-11-04T15:59:59.990Z');
 const MIDNIGHT = Date.parse('2026-11-04T16:00:00.000Z');
 
-// Only storage I/O advances this test clock. Synchronous clock reads agree,
-// as on deployed Workers; no callback or wall-clock delay is fabricated.
 class GatedStorage extends FakeDoStorage {
   readonly entered = Promise.withResolvers<void>();
   readonly release = Promise.withResolvers<void>();
@@ -51,8 +49,6 @@ describe('daily salt expiry across storage I/O', () => {
       expect(await response.json()).toEqual(saved);
       expect(saved.day).toBe('2026-11-04');
       expect(saved.salt).toMatch(/^[A-Za-z0-9_-]{43}$/);
-      // The previous day ends at MIDNIGHT, not one full day later. A past
-      // setAlarm requests asynchronous delivery as soon as possible.
       expect(storage.alarm).toBe(MIDNIGHT);
       expect(storage.alarm).toBe(nextDayStart(BEFORE));
       await salt.alarm();

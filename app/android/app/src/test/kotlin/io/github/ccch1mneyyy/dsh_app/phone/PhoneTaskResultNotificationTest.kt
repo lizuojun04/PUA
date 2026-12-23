@@ -3,8 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Models NotificationManager's (tag, id) replacement rule using the production tag function.
- * Real PhoneTaskReturn supplies the blocked-start path and the notified receipt. No Android mocks. */
 class PhoneTaskResultNotificationTest {
     private val posted = linkedMapOf<Pair<String, Int>, String>()
     private val replies = mutableListOf<Map<String, Any?>>()

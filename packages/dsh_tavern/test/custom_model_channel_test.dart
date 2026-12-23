@@ -11,8 +11,6 @@ import 'support/t24_engine_harness.dart' show t24Card, t24Preset;
 
 typedef _Json = Map<String, Object?>;
 
-// The production transport, prompt assembly, engine and stores run here. Only
-// the HTTP peer, clock and dice are supplied; no external service is contacted.
 void main() {
   test('generic local channels keep supplied Authorization with null and empty keys', () async {
     final wire = _Wire((_, _) => _completion({'role': 'assistant', 'content': 'local answer'}));

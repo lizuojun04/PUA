@@ -1,9 +1,3 @@
-// A custom server's advanced options: how its tools load, its timeouts, how it
-// reconnects, an OAuth server's timeouts. They sit in the server's own row
-// beside what the server form writes, so this page reads only them (the
-// bridge's plugin-config route for MCP server rows) and writes only the ones
-// the person changed, to the Host the page opened on.
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart'
@@ -23,17 +17,13 @@ import '../../shell/page_frame.dart';
 import '../../theme/theme.dart';
 import 'mcp_advanced_fields.dart';
 
-/// Why the options cannot be read: nothing here answers for them.
 const _unavailable = #unavailable;
 
-/// Reads and writes a server row's plugin-config entry.
 typedef McpServerRowApi = ({
   Future<PluginConfigEntryDetail> Function(String id) read,
   Future<PluginConfigEntryDetail> Function(String id, String revision, List<SettingsOp> ops) write,
 });
 
-/// The rows' entries on the Host shown now; null when the connection cannot
-/// reach the bridge's routes (a relayed one).
 final mcpServerRowApiProvider = Provider<McpServerRowApi?>((ref) {
   final client = ref.watch(activeConnectionProvider).value?.client;
   if (client == null || !client.canReachDshGo) return null;
@@ -43,7 +33,6 @@ final mcpServerRowApiProvider = Provider<McpServerRowApi?>((ref) {
   );
 });
 
-/// Opens [server]'s advanced options; true when it saved.
 Future<bool> openMcpServerAdvanced(BuildContext context, CustomMcpServer server) async =>
     await Navigator.of(context)
         .push<bool>(MaterialPageRoute<bool>(builder: (_) => McpServerAdvancedPage(server: server))) ??
@@ -59,7 +48,6 @@ class McpServerAdvancedPage extends ConsumerStatefulWidget {
 }
 
 class _McpServerAdvancedPageState extends ConsumerState<McpServerAdvancedPage> {
-  /// Bound to the Host the page opened on.
   late final McpServerRowApi? _api = ref.read(mcpServerRowApiProvider);
   PluginConfigEntryDetail? _detail;
   McpAdvancedFields? _fields;
@@ -68,7 +56,6 @@ class _McpServerAdvancedPageState extends ConsumerState<McpServerAdvancedPage> {
   String? _formError;
   String _clean = '';
 
-  /// Bumped by every edit, so [DiscardGuard] hears it.
   final _edits = ValueNotifier(0);
 
   String _signature() => jsonEncode(_fields?.signature);
@@ -213,7 +200,6 @@ class _McpServerAdvancedPageState extends ConsumerState<McpServerAdvancedPage> {
       ],
     );
 
-    // A write under way settles on this page, which tells the form it saved.
     return PopScope(
       canPop: !_saving,
       child: DiscardGuard(

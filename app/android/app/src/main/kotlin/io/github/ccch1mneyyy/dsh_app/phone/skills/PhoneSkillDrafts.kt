@@ -7,7 +7,6 @@ import java.lang.ref.WeakReference
 import java.text.Normalizer
 import java.util.UUID
 
-/** One local editor. Manager -> write is the only nested lock order; never calls Runtime or performs IO. */
 internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomUUID().toString().replace("-", "") }) {
     class Client internal constructor(internal val issuer: Any) { internal var active = true }
     private val issuer = Any()
@@ -32,7 +31,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         val code: PhoneSkillBundleInstaller.Verification) : Terminal
     data object Discarded : Reply
     data class Started(val write: PhoneSkillWrite) : SaveReply
-    /** Already queued: the caller must not invoke Runtime a second time. */
     data class Existing(val write: PhoneSkillWrite) : SaveReply
     private class Editor(val id: String, val client: Client, val source: PhoneTaskTrace.Snapshot,
         var document: PhoneSkillDraft.Ready, var order: List<Int>) {
@@ -51,7 +49,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
     private var editor: Editor? = null
     private var epoch = 0L
 
-    /** Capture when the native task starts, never when its delayed completion callback arrives. */
     @Synchronized fun currentEpoch(): Long = epoch
 
     @Synchronized fun offer(expectedEpoch: Long, snapshot: PhoneTaskTrace.Snapshot): Boolean {
@@ -81,8 +78,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         return shown(prospective)
     }
 
-    /** Native witness producer only; no bridge action accepts a route or descriptor from Flutter.
-     * Binding changes what is saved, so it MUST invalidate an already displayed confirmation. */
     @Synchronized fun bindBundle(expectedEpoch: Long, owner: PhoneTaskTrace.OwnerKey, draftId: String,
         expectedRevision: Long, bundle: PhoneSkillBundleInstaller.Document,
         preview: PhoneSkillDraft.Ready? = null): Reply {
@@ -94,7 +89,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         return shown(e)
     }
 
-    /** Same bounded identity mutation for an unexposed prospective editor and explicit native binding. */
     private fun bind(e: Editor, bundle: PhoneSkillBundleInstaller.Document, document: PhoneSkillDraft.Ready): Boolean {
         if (document.owner != e.source.owner || document.skillName != e.document.skillName ||
             e.revision == Long.MAX_VALUE || bundle.identity.name != e.document.skillName ||
@@ -106,7 +100,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         return true
     }
 
-    /** Raw editing strings live only in this call, never in a field, permit, error or rendered document. */
     @Synchronized fun edit(client: Client, draftId: String, taskId: Long, revision: Long, edit: Edit): Reply {
         val e = matching(client, draftId, taskId) ?: return Rejected(Code.STALE)
         if (revision != e.revision) return Rejected(Code.STALE)
@@ -134,7 +127,7 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         e.bundle = null
         e.order = edit.stepOrder.toList()
         e.parameters = clean.filter { it.second.isNotEmpty() }.map { it.first }
-        e.revision++ // Even identical sanitized text revokes the prior confirmation.
+        e.revision++
         e.write = null
         return shown(e)
     }
@@ -143,8 +136,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         if (!attached(client)) return Rejected(Code.STALE)
         receipts[draftId]?.takeIf { it.owner.taskId == taskId && it.client === client }?.let { return it.value }
         val e = matching(client, draftId, taskId) ?: return Rejected(Code.STALE)
-        // finish publishes the result before FINISHED under the write monitor. Capture the
-        // phase first so a concurrent finish cannot produce a Shown(FINISHED) without its result.
         val phase = e.write?.phase()
         if (phase == PhoneSkillWrite.Phase.FINISHED) return saved(e.id, e.write!!)
         return shown(e, phase)
@@ -174,7 +165,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
     class Query internal constructor(internal val draftId: String, internal val receipt: Receipt,
         val binding: PhoneSkillWrite.SaveBinding, val publication: PhoneSkillBundleInstaller.Publication) : Check
 
-    /** Only this read-only operation admits a fresh active client from the same issuer. */
     @Synchronized fun beginCheck(client: Client, draftId: String, taskId: Long, name: String, revision: String): Check {
         fun stale() = Check.Immediate(Rejected(Code.STALE))
         if (!attached(client)) return stale()
@@ -196,7 +186,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
             else Check.Immediate(saved(draftId, write))
     }
 
-    /** Called only at actual query job completion (or proven submission rejection), never retirement. */
     @Synchronized fun completeCheck(query: Query, result: PhoneSkillInstallResult): Reply {
         val receipt = query.receipt
         if (receipts[query.draftId] !== receipt || !receipt.queryInFlight || receipt.binding !== query.binding)
@@ -215,7 +204,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         } finally { receipt.queryInFlight = false }
     }
 
-    /** A bounded discovery projection, not a reconstructed draft or a file-read authorization. */
     @Synchronized fun saveResults(): List<Map<String, Any?>> {
         settle()
         val result = receipts.mapNotNull { (id, receipt) ->
@@ -241,7 +229,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         return result
     }
 
-    /** Single Editor reserves its eventual receipt before any install can be queued. */
     private fun reserveReceipt(): Boolean {
         while (receipts.size >= MAX_CANDIDATES) {
             val evictable = receipts.entries.firstOrNull { !it.value.queryInFlight } ?: return false
@@ -250,7 +237,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         return true
     }
 
-    /** Runtime already called write.finish; UI cannot provide or forge an install result. */
     @Synchronized fun saved(draftId: String, write: PhoneSkillWrite): Reply {
         val e = editor
         if (e == null || e.id != draftId || e.write !== write) {
@@ -282,7 +268,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         }
     }
 
-    /** Old runtime candidates cannot be carried into another root. An already committing write remains observable. */
     @Synchronized fun onEngineRetired() {
         epoch++
         candidates.clear()
@@ -341,7 +326,6 @@ internal class PhoneSkillDrafts(private val newId: () -> String = { UUID.randomU
         const val MAX_EDIT_BYTES = 32 * 1024
         private const val EDIT_OVERHEAD = 1024
         private val HEX = Regex("[a-f0-9]{32}")
-        // Known markers only. Unknown names/values are still removed, never entrusted to a PII detector.
         private val SECRET = Regex("password|passwd|api[_ -]?key|access[_ -]?token|secret|密码|验证码|支付密码|cvv|安全码", RegexOption.IGNORE_CASE)
     }
 }

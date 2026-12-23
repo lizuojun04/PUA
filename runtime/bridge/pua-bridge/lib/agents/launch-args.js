@@ -2,8 +2,6 @@ import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { AgentError } from './errors.js';
 
-// Only quoting, continuations and the selected host's home are interpreted.
-// Commands, substitutions and globs never go through a shell.
 export function parseLaunchArgs(raw, home = homedir()) {
   if (typeof raw !== 'string' || raw.includes('\0')) throw new AgentError('bad-request', 'Invalid launch arguments');
   const args = [];
@@ -49,8 +47,6 @@ export function normalizeArgs(value) {
 export function launchOptions(backend, raw) {
   if (!raw) return {};
   const launchArgs = parseLaunchArgs(raw);
-  // Codex's app-server accepts the root --sandbox flag but only reads
-  // sandbox_mode through -c. Keep the flag for CLI validation.
   if (backend === 'codex') {
     const args = [];
     for (let i = 0; i < launchArgs.length; i++) {

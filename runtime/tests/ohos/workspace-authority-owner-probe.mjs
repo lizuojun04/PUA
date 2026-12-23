@@ -1,5 +1,3 @@
-// Negative ownership probe only. Positive access uses the public factory's
-// actual shell Worker, never this probe and never a manually issued ticket.
 import { parentPort } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

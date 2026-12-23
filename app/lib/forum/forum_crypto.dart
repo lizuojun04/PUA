@@ -1,11 +1,3 @@
-// The RSA half of Discourse User API Keys. The app makes a key pair, sends the
-// public key (PEM, SubjectPublicKeyInfo) to `/user-api-key/new`, and Discourse
-// returns the new API key encrypted with it: Ruby
-// `public_key.encrypt(json, rsa_padding_mode: oaep|pkcs1)`, then
-// `Base64.encode64` (line breaks every 60 characters). OAEP is OpenSSL's
-// default flavour: SHA-1 for the hash and MGF1. Servers that predate the
-// `padding` parameter ignore it and use PKCS#1 v1.5, so both are accepted.
-
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
@@ -13,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
-/// An RSA key pair for one install.
 class ForumKeyPair {
   const ForumKeyPair({
     required this.modulus,
@@ -32,7 +23,6 @@ class ForumKeyPair {
   RSAPrivateKey get privateKey => RSAPrivateKey(modulus, privateExponent, p, q);
   RSAPublicKey get publicKey => RSAPublicKey(modulus, publicExponent);
 
-  /// Size in bits.
   int get bits => modulus.bitLength;
 
   Map<String, String> toJson() => {
@@ -55,12 +45,9 @@ class ForumKeyPair {
     return ForumKeyPair(modulus: n, publicExponent: e, privateExponent: d, p: p, q: q);
   }
 
-  /// The public key as `-----BEGIN PUBLIC KEY-----` PEM.
   String get publicPem => _pem('PUBLIC KEY', subjectPublicKeyInfo(modulus, publicExponent));
 }
 
-/// A fresh 2048-bit key pair. Takes a second or two on a phone, so it runs
-/// on a background isolate.
 Future<ForumKeyPair> generateForumKeyPair({int bits = 2048}) => Isolate.run(() => generateForumKeyPairSync(bits: bits));
 
 ForumKeyPair generateForumKeyPairSync({int bits = 2048}) {
@@ -84,11 +71,8 @@ Uint8List secureBytes(int length) {
   return Uint8List.fromList([for (var i = 0; i < length; i++) random.nextInt(256)]);
 }
 
-/// [length] random bytes as lowercase hex.
 String randomHex(int length) => secureBytes(length).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 
-/// Decrypts Discourse's `payload` (base64, line breaks allowed): OAEP first,
-/// PKCS#1 v1.5 when that fails. Throws [FormatException] when neither works.
 Uint8List decryptForumPayload(String payload, ForumKeyPair keys) {
   final Uint8List cipher;
   try {
@@ -101,27 +85,23 @@ Uint8List decryptForumPayload(String payload, ForumKeyPair keys) {
       engine.init(false, PrivateKeyParameter<RSAPrivateKey>(keys.privateKey));
       return engine.process(cipher);
     } catch (_) {
-      // Wrong padding: try the next one.
     }
   }
   throw const FormatException('payload does not decrypt with this key');
 }
 
-/// Encrypts like Discourse does (tests, previews).
 Uint8List encryptForumPayload(List<int> data, ForumKeyPair keys, {bool oaep = true}) {
   final engine = oaep ? OAEPEncoding(RSAEngine()) : PKCS1Encoding(RSAEngine());
   engine.init(true, PublicKeyParameter<RSAPublicKey>(keys.publicKey));
   return engine.process(Uint8List.fromList(data));
 }
 
-// ── DER / PEM (just enough for an RSA SubjectPublicKeyInfo) ─────────────────
 
-/// DER of `SubjectPublicKeyInfo { rsaEncryption, RSAPublicKey { n, e } }`.
 Uint8List subjectPublicKeyInfo(BigInt modulus, BigInt exponent) {
   final rsaPublicKey = _der(0x30, [..._integer(modulus), ..._integer(exponent)]);
   final algorithm = _der(0x30, [
-    ..._der(0x06, const [0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01]), // 1.2.840.113549.1.1.1
-    0x05, 0x00, // NULL
+    ..._der(0x06, const [0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01]),
+    0x05, 0x00,
   ]);
   final bitString = _der(0x03, [0x00, ...rsaPublicKey]);
   return Uint8List.fromList(_der(0x30, [...algorithm, ...bitString]));

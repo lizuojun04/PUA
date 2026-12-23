@@ -32,8 +32,6 @@ void main() {
     final imported = await library.importCard(
       input,
       beforeSave: (card) async {
-        // The public callback establishes that this import has already chosen A.
-        // Only the caller's outer input is reused; the parsed card is untouched.
         expect(card.name, _nameA);
         expect(card.originalBytes, orderedEquals(original));
         input.setAll(0, replacement);
@@ -45,8 +43,6 @@ void main() {
     final reopened = CharacterLibrary(root, now: () => _at);
     final reloaded = (await reopened.read(imported.id))!;
 
-    // First defect-specific oracle: both implementations have parsed A and
-    // published a readable card. The old writer reloads source B instead.
     expect(
       {
         'returnedSource': const CardCodec().decode(imported.card.originalBytes!).name,
@@ -67,7 +63,6 @@ void main() {
       expect(exported.json['unknown_root'], imported.card.json['unknown_root']);
     }
 
-    // Reusing B for a later independent import still creates B normally.
     final later = await reopened.importCard(input);
     expect(later.id, isNot(imported.id));
     expect(later.card.name, _nameB);
@@ -108,8 +103,6 @@ void main() {
       );
       final exported = const CardCodec().decode(await reopened.exportCard(imported.id, format: format));
       expect(exported.name, imported.card.name);
-      // The source byte carrier differs from the ordinary rebuilt export.
-      // This test does not expect either old exporter to fail or change names.
     }
     expect(await library.list(), hasLength(2));
   });

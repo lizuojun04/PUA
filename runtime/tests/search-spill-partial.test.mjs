@@ -1,5 +1,3 @@
-// A formatted recovery file must retain the search's partial-result provenance.
-// Inject canonical values at execute; exercise registered output/post-execute and real spill files.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';

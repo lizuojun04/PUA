@@ -73,7 +73,6 @@ void main() {
     const original = {'terminal': 'provider_error', 'phase': 'first'};
     const later = {'terminal': 'provider_error', 'phase': 'different'};
     store.recordUsage(request, original);
-    // An older reader can consume its bare journal row before the later writer.
     expect(
       store.deferScreenUsage(
         archiveId: store.archive['id'] as String,
@@ -115,7 +114,6 @@ void main() {
         outputTokens: 3,
       )!;
       store.markRequestUncertain(request);
-      // Two decoders can return the same object in different insertion orders.
       const original = '{"terminal":"provider_error","vendor":{"out":0,"parts":[{"a":1,"b":2},3]},"complete":false}';
       const reordered = '{"complete":false,"vendor":{"parts":[{"b":2,"a":1},3],"out":0},"terminal":"provider_error"}';
       const changed = '{"complete":false,"vendor":{"parts":[3,{"b":2,"a":1}],"out":0},"terminal":"provider_error"}';

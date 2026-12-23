@@ -15,7 +15,6 @@ import android.view.View
 import android.view.WindowManager
 import java.util.UUID
 
-/** No user content or commands. The manifest admits only holders of the system INJECT_EVENTS permission. */
 class BackgroundProbeActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var receiver: ResultReceiver? = null
@@ -48,7 +47,6 @@ class BackgroundProbeActivity : Activity() {
             putParcelable(ProbeActivityContract.RECEIVER, finishReceiver)
         })
         ui.postDelayed(expire, 8_000)
-        // A misrouted launch must never arm or draw the test window on the main screen.
         if (savedInstanceState != null || expectedDisplay <= Display.DEFAULT_DISPLAY || actualDisplayId() != expectedDisplay) {
             report(ProbeActivityContract.FAILED)
             finishAndRemoveTask()
@@ -69,7 +67,6 @@ class BackgroundProbeActivity : Activity() {
                 }
             }
             override fun onTouchEvent(event: MotionEvent): Boolean {
-                // The receiving View supplies its actual display, as in the local receipt matcher.
                 val receiverDisplay = this.display?.displayId ?: Display.INVALID_DISPLAY
                 if (armed && !isFinishing && !isDestroyed) report(ProbeActivityContract.TOUCH, Bundle().apply {
                     putInt(ProbeActivityContract.DISPLAY, receiverDisplay)
@@ -123,7 +120,6 @@ class BackgroundProbeActivity : Activity() {
         ui.removeCallbacks(expire)
         super.onDestroy()
         val decor = window.decorView
-        // finish() and onDestroy() alone are not proof that WindowManager removed the window.
         fun detached() {
             ui.post {
                 if (!reportedDetached && !decor.isAttachedToWindow) {
@@ -140,7 +136,6 @@ class BackgroundProbeActivity : Activity() {
     }
 }
 
-/** Private Binder messages, never marshalled into the adb/root byte stream. */
 internal object ProbeActivityContract {
     const val PACKAGE = BuildConfig.APPLICATION_ID
     const val ACTIVITY = "io.github.ccch1mneyyy.dsh_app.phone.background.BackgroundProbeActivity"

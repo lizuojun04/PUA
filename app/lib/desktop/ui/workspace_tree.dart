@@ -143,7 +143,6 @@ class _WorkspaceTreeState extends ConsumerState<WorkspaceTree> {
       );
     }
 
-    // Flatten only expanded nodes so a long directory stays lazy.
     void visit(String rel, int depth) {
       final provider = workspaceDirProvider((id, rel));
       final dir = ref.watch(provider);

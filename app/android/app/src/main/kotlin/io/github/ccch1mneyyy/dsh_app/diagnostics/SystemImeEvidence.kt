@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.diagnostics
 
 import io.github.ccch1mneyyy.dsh_app.BuildConfig
 
-/** No log text, identifiers or unrecognised fields can cross this boundary. */
 data class SystemImeEvent(
     val timestamp: Long,
     val event: String,
@@ -43,7 +42,6 @@ object SystemImeEvidence {
         "^" + Regex.escape(APP_PACKAGE) + ":[A-Za-z0-9]+: onRequest(Show|Hide) at " +
             "ORIGIN_(CLIENT|SERVER|IME) reason ([A-Z_]+)(?: fromUser (true|false))?$",
     )
-    // Only anchored framework message shapes, never method words found inside text.
     private val show = Regex("^showSoftInput[(][)] view=.{1,1600} flags=[0-9]+(?: reason=[A-Z_]+)?$")
     private val hide = Regex("^hideSoftInputFromWindow[(][)] token=.{1,1600} flags=[0-9]+(?: reason=[A-Z_]+)?$")
 
@@ -54,7 +52,6 @@ object SystemImeEvidence {
         val timestamp = seconds * 1000 + match.groupValues[2].take(3).toLong()
         if (timestamp < capturedAt - WINDOW_MS || timestamp > capturedAt) return null
         val pid = match.groupValues[3].toIntOrNull() ?: return null
-        // Package names inside log messages are claims; authenticate the emitter.
         if (appPid <= 0 || pid != appPid) return null
         val tag = match.groupValues[4]
         val message = match.groupValues[5]
@@ -79,7 +76,6 @@ object SystemImeEvidence {
             if (tag == "InputMethodManager") "inputMethodManager" else "inputConnection")
     }
 
-    /** Revalidate the privileged reply instead of forwarding any free-form core data. */
     fun valid(event: SystemImeEvent, capturedAt: Long): Boolean =
         event.timestamp in (capturedAt - WINDOW_MS)..capturedAt && when (event.origin) {
             "imeTracker" -> event.event in setOf("requestShow", "requestHide") && event.reason in reasons
@@ -91,7 +87,7 @@ object SystemImeEvidence {
 
     fun coreCode(ok: Boolean, code: String?): String = when {
         ok && code in setOf("ok", "noEvents") -> code!!
-        code == "invalidArguments" -> "unsupported" // An older core does not recognise the fixed op.
+        code == "invalidArguments" -> "unsupported"
         code in setOf("unsupported", "timeout", "limitExceeded", "busy", "failed", "cancelled") -> code!!
         else -> "unavailable"
     }
@@ -103,7 +99,6 @@ object SystemImeEvidence {
     )
 }
 
-/** A new instance per dialog: neither an earlier phone permission nor a previous tap is consent. */
 class SystemImeConsent {
     @Volatile private var cancelled = false
     @Volatile private var consumed = false

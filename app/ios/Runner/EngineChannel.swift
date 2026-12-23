@@ -4,8 +4,6 @@ import Network
 import UIKit
 import Darwin
 
-// BEGIN GuestStartupTemporary: Foundation-only, also compiled by the Linux fixture.
-// Confined to EngineChannel's serial queue; no directory discovery or retry scan.
 private struct GuestStartupTemporary {
   enum Outcome: Equatable {
     case pending
@@ -18,14 +16,12 @@ private struct GuestStartupTemporary {
   private let inode: UInt64
 
   static func create(url: URL, generation: Int) throws -> GuestStartupTemporary {
-    // mkdir must create a new directory; EEXIST never grants ownership.
     guard mkdir(url.path, 0o700) == 0 else {
       throw NSError(domain: "dsh.guest.temporary", code: Int(errno))
     }
     var info = stat()
     guard fstatat(AT_FDCWD, url.path, &info, AT_SYMLINK_NOFOLLOW) == 0,
           (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFDIR) else {
-      // Without a recorded identity there is no authority to remove this path.
       throw NSError(domain: "dsh.guest.temporary", code: Int(errno))
     }
     return GuestStartupTemporary(url: url, generation: generation,
@@ -53,7 +49,6 @@ private struct GuestStartupTemporary {
     } catch { return .retained("remove_failed") }
   }
 
-  // No native start was accepted, so there can be no consumer of this ticket.
   func beforeAcceptanceFailed() -> Outcome { removeMatching() }
 
   func complete(generation: Int, hostPhase: String, kernel: GuestKernelAccess) -> Outcome {
@@ -64,16 +59,11 @@ private struct GuestStartupTemporary {
     do { lease = try kernel.reserveRootfsMutation() }
     catch { return .retained("cold_lease_unavailable") }
     defer { lease.release() }
-    // Native COLD lease excludes initialization until deletion completes. READY,
-    // RUNNING and quarantine cannot grant it. Recheck identity after acquiring it.
     return removeMatching()
   }
 }
-// END GuestStartupTemporary
 
 
-/// The native side of the engine, loaded on first start: someone who only uses remote
-/// hosts never maps 90 MB of Node into the process.
 private final class NativeEngine {
   private typealias Start = @convention(c) (
     UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>,
@@ -152,8 +142,6 @@ private final class NativeEngine {
 
   func configureGuest(_ snapshot: [String: Any]) throws {
     let bytes = try JSONSerialization.data(withJSONObject: snapshot)
-    // A suspended startup still loads the rejection owner so Linux commands get
-    // a stable pause error. This flag never admits a native guest task itself.
     let hasGuestOwner = snapshot["installed"] as? Bool == true || snapshot["suspended"] as? Bool == true
     guard let json = String(data: bytes, encoding: .utf8), json.withCString({ guestConfig(hasGuestOwner ? 1 : 0, $0) }) == 0 else {
       throw EngineFailure("ios_guest_config", "Linux 环境启动快照不可用。")
@@ -176,7 +164,6 @@ private final class NativeEngine {
   }
 }
 
-/// Read-only roots for preference relocation before the first engine start.
 private enum IOSContainerPaths {
   private struct Marker: Decodable {
     let version: Int
@@ -193,8 +180,6 @@ private enum IOSContainerPaths {
     defer { free(result) }
     return String(cString: result)
   }
-  // Missing is distinct from malformed: an invalid newer record cannot authorize
-  // falling back to a different older root.
   private static func readRecord(_ path: String) -> (exists: Bool, data: Data?) {
     let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
     guard fd >= 0 else { return (errno != ENOENT, nil) }
@@ -214,8 +199,6 @@ private enum IOSContainerPaths {
       guard data.count <= limit else { return (true, nil) }
     }
   }
-  // A malformed alias map cannot partially change workspace selection. Roots
-  // remain independently useful. Flatten chains, rejecting cycles and self maps.
   private static func workspaceAliases(_ data: Data) -> [String: String] {
     guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
       let raw = object["workspaceAliases"] as? [String: String] else { return [:] }
@@ -280,8 +263,6 @@ private enum IOSContainerPaths {
   }
 }
 
-/// Tells the engine when the app moves between foreground and background. It only ever
-/// repeats this idempotent observation, never a tool or a prompt.
 private final class EngineLifecycle: NSObject, URLSessionTaskDelegate {
   private(set) var foreground = false
   private var revision = 1
@@ -338,7 +319,6 @@ private final class EngineLifecycle: NSObject, URLSessionTaskDelegate {
     observed()
   }
 
-  /// The system is letting the engine keep running in the background.
   func observe(continued: Bool) {
     guard continued != continuedProcessing else { return }
     continuedProcessing = continued
@@ -413,8 +393,6 @@ private final class EngineLifecycle: NSObject, URLSessionTaskDelegate {
       if let code {
         self.failure = code
         self.failures += 1
-        // Sockets don't always survive a long suspension. When the listener is gone and
-        // the person is looking at the app, the only way back is a new run.
         if code == "ios_lifecycle_unavailable", self.foreground, self.failures >= 2 {
           self.lostServer()
           return
@@ -470,8 +448,6 @@ private final class EngineLifecycle: NSObject, URLSessionTaskDelegate {
     request.httpMethod = "POST"
     request.setValue(cookie, forHTTPHeaderField: "Cookie")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    // Only observed execution sources count: continued processing, PiP, playing
-    // owned audio or delivered background location. A setting alone never grants it.
     let foreground = self.foreground
     let continuous = !foreground && continued
     let body: [String: Any] = [
@@ -506,8 +482,6 @@ extension String {
   }
 }
 
-/// dsh/runtime: the engine on this phone. The same runtime as HarmonyOS, except that
-/// stop and start work in place, since each run has its own Node Environment.
 final class EngineChannel: NSObject, FlutterStreamHandler {
   static var isBundled: Bool {
     Bundle.main.url(forResource: "runtime", withExtension: "zip", subdirectory: "dsh-runtime") != nil
@@ -552,7 +526,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
   private var runtimeGeneration = 0
   private var guestStartupTemporary: GuestStartupTemporary?
   private var native: NativeEngine?
-  /// Both on the main thread only.
   private var phone: IOSPhoneBridge?
   private var phoneLive = false
   private var timer: DispatchSourceTimer?
@@ -569,14 +542,11 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
   private var secrets: [String] = []
 
   private var backgroundTask = UIBackgroundTaskIdentifier.invalid
-  // Main-thread owner: replaced before each pause observation, cleared on release.
   private var pauseObservation: (owner: UUID, revision: Int?)?
   private let continued = ContinuedRun()
   private let backgroundProtection = IOSBackgroundProtection()
-  private var backgroundProtectionActive = false // Main-thread observation.
-  private var backgroundProtectionStatus: [String: Any] = [:] // Engine queue only.
-  // Main-thread sources: a native phone task may begin before Flutter's new
-  // conversation has appeared in its session list.
+  private var backgroundProtectionActive = false
+  private var backgroundProtectionStatus: [String: Any] = [:]
   private var localTurnRunning = false
   private var phoneTaskRunning = false
   private let pathMonitor = NWPathMonitor()
@@ -634,7 +604,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     queue.async { [self] in backgroundProtectionStatus = protectionStatus }
     continued.onChange = { [weak self] running in
       guard let self else { return }
-      // Recording the pause takes a moment, and the process is about to stop.
       if !running, backgroundTask == .invalid, UIApplication.shared.applicationState == .background {
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "dsh.engine.pause") { [weak self] in
           self?.endBackgroundTask()
@@ -702,8 +671,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     queue.async { [self] in lifecycle.observe(foreground: foreground) }
   }
 
-  /// The engine sees real paths (`/private/var/...`). Dart has to use the same spelling,
-  /// or a session's folder reads as outside the workspace.
   private static func prepared(_ url: URL) -> URL {
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     guard let resolved = realpath(url.path, nil) else { return url }
@@ -711,7 +678,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     return URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
   }
 
-  /// DSH keeps its own credentials under the home directory, and they stay on this phone.
   private func excludeFromBackup(_ url: URL) {
     var target = url
     var values = URLResourceValues()
@@ -720,7 +686,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     try? target.setResourceValues(values)
   }
 
-  // MARK: Paths
 
   private var home: URL { guestRoot.appendingPathComponent("root", isDirectory: true) }
   private var dshHome: URL { home.appendingPathComponent(".dsh", isDirectory: true) }
@@ -733,7 +698,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
       .appendingPathComponent("dsh-runtime", isDirectory: true)
   }
 
-  // MARK: Flutter
 
   func onListen(withArguments arguments: Any?, eventSink: @escaping FlutterEventSink) -> FlutterError? {
     sink = eventSink
@@ -758,7 +722,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     let reply: (Any?) -> Void = { value in DispatchQueue.main.async { result(value) } }
     let arguments = call.arguments as? [String: Any] ?? [:]
-    // guestRoot is read before the first frame and touches no engine state.
     if call.method == "guestRoot" { return result(guestRoot.path) }
     if call.method == "containerPaths" {
       return result(IOSContainerPaths.snapshot(guestRoot: guestRoot, support: filesDirectory))
@@ -872,7 +835,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     return FlutterError(code: "ios_runtime_error", message: "iOS 本机运行时操作失败，请查看状态或重新打开 App。", details: nil)
   }
 
-  // MARK: State
 
   private func initialize() {
     guard !initialized else { return }
@@ -928,7 +890,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     }
     let active = nativePhase == "running"
     let bundled = archive?.manifest
-    // 70 is the runner stopping the engine at its heap limit, before V8 takes the app with it.
     let exitedMessage: String? =
       !exitedUnasked ? nil
       : state["exitCode"] as? Int == 70 ? "本机引擎内存用完了，已经停下，可以重新启动。" : "本机引擎已退出，可以重新启动。"
@@ -988,10 +949,8 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  // MARK: Install
 
   private func install(done: @escaping () -> Void, failed: @escaping (Error) -> Void) throws {
-    // A queued start is a start already asked for; it would begin in the middle of this.
     guard pending == nil, queuedStart == nil else { throw EngineFailure("install_busy", "运行时正在安装或启动。") }
     if let phase = native?.currentState()["phase"] as? String, ["starting", "running", "stopping"].contains(phase) {
       throw EngineFailure("install_busy", "请先停止本机引擎再安装。")
@@ -1002,10 +961,8 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     lastError = nil
     installed = nil
     emitStatus()
-    // Install takes a while and the status must keep answering meanwhile.
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       var failure: Error?
-      // At most one event per percent, so 14,000 files don't flood the channel.
       var lastStep = ""
       var lastPercent = -1
       do {
@@ -1038,16 +995,12 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  // MARK: Reset
 
-  /// Relative to the guest root, as on Android. None lies inside another.
   private static let keepable = [
     "uiAndSkills": ["root/.dsh/pua", "root/.dsh/skills", "root/.agents/skills"],
     "pluginsAndSettings": ["root/.dsh/profiles", "root/.dsh/cordis.patch.yml", "root/.dsh/.env"],
   ]
 
-  /// Deletes what was unpacked and what the engine wrote, apart from what the user chose to
-  /// keep. The app stays usable with remote hosts until the next install.
   private func reset(keep: [String], done: @escaping () -> Void, failed: @escaping (Error) -> Void) throws {
     guard pending == nil else { throw EngineFailure("reset_busy", "运行时正在安装或启动。") }
     pending = "reset"
@@ -1072,7 +1025,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
       }
       return
     }
-    // Deleting 14,000 files takes a while and the status must keep answering meanwhile.
     skills.afterWrites { [self] in
       let outcome = Result { try wipe(keeping: kept) }
       queue.async { [self] in
@@ -1103,9 +1055,7 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
 
   private func wipe(keeping kept: Set<String>) throws {
     let files = FileManager.default
-    // Outside both trees: an interrupted reset must finish before the next install.
     try JSONEncoder().encode(kept.sorted()).write(to: resetFile, options: .atomic)
-    // First, so that a wipe cut short can't read as a working install.
     if files.fileExists(atPath: installer.base.path) { try files.removeItem(at: installer.base) }
     if files.fileExists(atPath: cache.path) { try files.removeItem(at: cache) }
     try remove(in: guestRoot, relative: "", keeping: kept)
@@ -1118,7 +1068,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
       let path = relative + name
       if kept.contains(path) { continue }
       let entry = folder.appendingPathComponent(name)
-      // The attributes are the link's own, so a link is removed rather than walked.
       if kept.contains(where: { $0.hasPrefix(path + "/") }),
         try files.attributesOfItem(atPath: entry.path)[.type] as? FileAttributeType == .typeDirectory
       {
@@ -1129,7 +1078,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  // MARK: Start and stop
 
   private func start(env: [String: Any]?, phoneStorage: Bool, mode: String?, visualReplies: Bool) throws {
     if phoneStorage {
@@ -1143,15 +1091,11 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     if phase == "starting" || phase == "running" || pending == "start" { return }
     if pending != nil { throw EngineFailure("start_busy", "运行时正在安装。") }
     if phase == "stopping" {
-      // Started right after a stop: the Environment has to finish going away first.
       queuedStart = (environment, visualReplies)
       emitStatus()
       return
     }
-    // The state read above joined the old engine if terminal. Retire its ticket
-    // before begin increments runtimeGeneration and creates a new directory.
     finishGuestStartupTemporary(phase: phase)
-    // The latest request replaces one still queued from before the engine finished stopping.
     queuedStart = nil
     try begin(environment, visualReplies: visualReplies)
   }
@@ -1190,18 +1134,13 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
       NSTimeZone.resetSystemTimeZone()
       var launchEnvironment = environment
       launchEnvironment["TZ"] = TimeZone.current.identifier
-      // Installation changes take effect at the next engine start. This is an
-      // App-owned snapshot, never a user environment/configuration override.
       let linux = GuestRootfsInstaller(base: filesDirectory.appendingPathComponent("dsh-guest", isDirectory: true))
       let linuxDirectory = EngineChannel.prepared(filesDirectory.appendingPathComponent("linux-tools", isDirectory: true))
       excludeFromBackup(linuxDirectory)
       let linuxStartup = GuestStartupState(installer: linux, kernel: NativeGuestKernelAccess.shared)
       if let failure = linuxStartup.failure {
-        // A storage/protocol failure disables guest admission while the ordinary
-        // engine remains usable. Do not log the private path or record contents.
         _ = appendLog("Linux crash gate unavailable (" + failure.code + ").", stream: "system")
       }
-      // Never mount cache/ohos-process: it holds virtual-shell spill/state.
       let linuxTemporary = FileManager.default.temporaryDirectory.appendingPathComponent("dsh-guest-" + UUID().uuidString, isDirectory: true)
       if linuxStartup.available {
         pendingGuestTemporary = try GuestStartupTemporary.create(url: linuxTemporary, generation: runtimeGeneration)
@@ -1217,8 +1156,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
       try native?.begin(
         runtime: installer.root.path, guest: guestRoot.path, home: dshHome.path, cache: cache.path,
         linuxDirectory: linuxDirectory.path, workspace: workspace.path, env: launchEnvironment)
-      // Native begin accepted an asynchronous start, not a successfully loaded
-      // JS owner. Keep a fallback ticket until this generation has fully joined.
       if guestStartupTemporary != nil {
         _ = appendLog("Linux 临时目录保留（previous_generation）。", stream: "system")
       }
@@ -1292,8 +1229,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
   }
 
   private func finishGuestStartupTemporary(phase: String) {
-    // Host::State waits for the engine thread at exited/error. Only then can
-    // the COLD native install lease authorize cleanup of an unclaimed startup.
     if let temporary = guestStartupTemporary {
       let outcome = temporary.complete(generation: runtimeGeneration, hostPhase: phase,
                                        kernel: NativeGuestKernelAccess.shared)
@@ -1301,7 +1236,7 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
       case .pending: break
       case .removed: guestStartupTemporary = nil
       case .retained(let reason):
-        guestStartupTemporary = nil // Intentionally retained on disk; no scans/retries.
+        guestStartupTemporary = nil
         _ = appendLog("Linux 临时目录保留（\(reason)）。", stream: "system")
       }
     }
@@ -1309,7 +1244,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
 
   private func collect() {
     guard let native else { return }
-    // State first, then the queue: a final state read before this batch can't outrun it.
     let state = native.currentState()
     let phase = state["phase"] as? String ?? "idle"
     let token = state["token"] as? String ?? ""
@@ -1368,7 +1302,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  // MARK: Logs
 
   private func rememberSecret(_ value: String) {
     if !value.isEmpty, !secrets.contains(value) { secrets.append(value) }
@@ -1399,13 +1332,11 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     return count == 0 ? [] : Array(logs.suffix(count))
   }
 
-  // MARK: Others
 
   private func networkMetered(_ reply: @escaping (Any?) -> Void) {
     if !pathStarted {
       pathStarted = true
       pathMonitor.start(queue: queue)
-      // The first path arrives shortly after starting.
       queue.asyncAfter(deadline: .now() + 0.2) { [self] in reply(metered()) }
       return
     }
@@ -1474,16 +1405,10 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     try Data(text.utf8).write(to: file, options: .atomic)
   }
 
-  // MARK: App lifecycle
 
-  /// A little time to record the pause: the engine stops dispatching tools before the
-  /// system stops the process. Nothing here tries to keep running past that.
   @objc private func enteredBackground() {
-    // A confirmation doesn't survive leaving the app: it would come back stale.
     MainActor.assumeIsolated { phone?.enteredBackground() }
     backgroundProtection.update(background: true)
-    // Obtain the pause budget before a busy engine queue can leave us suspended.
-    // This is only time to record the pause, not a continued-processing grant.
     if backgroundTask == .invalid, UIApplication.shared.applicationState == .background {
       backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "dsh.engine.pause") { [weak self] in
         self?.endBackgroundTask()
@@ -1511,7 +1436,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     endBackgroundTask()
   }
 
-  /// Called on the engine queue; only the latest main-thread pause owner may bind an ACK.
   private func bindPauseObservation(_ owner: UUID) {
     let status = lifecycle.status()
     guard let revision = status["revision"] as? Int else { return }
@@ -1519,12 +1443,10 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     DispatchQueue.main.async { [self] in
       guard pauseObservation?.owner == owner, backgroundTask != .invalid else { return }
       pauseObservation = (owner, revision)
-      // A no-op continued observation may already have been acknowledged.
       if let acknowledged, acknowledged >= revision { endBackgroundTask() }
     }
   }
 
-  /// The expiration handler runs on the main thread and the task has to be over when it returns.
   private func endBackgroundTask() {
     guard Thread.isMainThread else {
       DispatchQueue.main.async { [self] in endBackgroundTask() }
@@ -1536,10 +1458,7 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     pauseObservation = nil
   }
 
-  // MARK: Phone actions
 
-  /// The phone tools' backend for this run, on the main thread where it does its work. A
-  /// failure leaves the engine without phone tools rather than without an engine.
   private func preparePhone() throws {
     var entries: [[String: Any]] = []
     if let library = native?.library, let source = Bundle.main.url(forResource: "phone", withExtension: nil, subdirectory: "dsh-runtime") {
@@ -1547,7 +1466,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
       try? FileManager.default.removeItem(at: target)
       try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
       try FileManager.default.copyItem(at: source, to: target)
-      // Beside it, where the plugin looks. A build without the browser tools simply has none.
       let browserTarget = installer.root.appendingPathComponent("runtime/ios/browser", isDirectory: true)
       try? FileManager.default.removeItem(at: browserTarget)
       if let browser = Bundle.main.url(forResource: "browser", withExtension: nil, subdirectory: "dsh-runtime") {
@@ -1580,7 +1498,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
         ]]
       }
     }
-    // node_runner.cc passes this file on every run: an empty one means no phone tools.
     let patch = try JSONSerialization.data(withJSONObject: entries, options: .withoutEscapingSlashes)
     try patch.write(to: dshHome.appendingPathComponent("ios-host.patch.json"), options: .atomic)
   }
@@ -1594,8 +1511,6 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  /// Before the engine stops, so that no action is still live once it does. Called from
-  /// the engine queue, and the main thread never waits on that queue.
   private func retirePhone() {
     DispatchQueue.main.sync { [self] in
       MainActor.assumeIsolated {

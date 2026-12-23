@@ -16,26 +16,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import kotlin.concurrent.thread
 
-/**
- * Facts for the diagnostics bundle that only Android knows: MethodChannel `dsh/diagnostics`.
- *
- * - `info` → `{app: {versionName, versionCode, abi}, device: {manufacturer, brand, model,
- *   android, sdkInt, abis, memoryMb, freeStorageMb, display: {widthPx, heightPx, density,
- *   densityDpi, fontScale}}, manifest: {runtimeVersion, abi,
- *   dshVersion, nodeVersion, pnpmVersion, ubuntuVersion, prootVersion, rootfsBytes,
- *   uncompressedBytes, files}}` (the bundled runtime's `assets/runtime/manifest.json`).
- * - `engineLog {maxBytes}` → the last lines of the engine's log file (`dsh.log`, and the
- *   rotated `dsh.log.1` before it), which outlives the app process. Lines were already
- *   masked when written (`CrashClassifier.redact`); Dart masks them again.
- *
- * - `info.evidence` contains bounded persisted app errors/voice stages and this app's
- *   system exit metadata, with per-source availability. No exception bodies or exit traces.
- * - `recordAppError` / `recordVoiceStage` validate fixed fields and acknowledge after
- *   background durable storage; invalid_evidence / evidence_unavailable do not affect app handlers.
- *
- * System IME capture returns only allowlisted events; raw lines are confined to the
- * privileged parser and are never returned, persisted or sent to the engine log.
- */
 class DiagnosticsPlugin : FlutterPlugin, io.flutter.embedding.engine.plugins.activity.ActivityAware, MethodChannel.MethodCallHandler {
 
     private val systemIme = SystemImePrompt()
@@ -92,7 +72,6 @@ class DiagnosticsPlugin : FlutterPlugin, io.flutter.embedding.engine.plugins.act
         return mapOf(
             "versionName" to pkg?.versionName,
             "versionCode" to pkg?.let { ApkInstaller.versionCodeOf(it) },
-            // .../lib/arm64 or .../lib/x86_64: the ABI this APK was built for.
             "abi" to context.applicationInfo.nativeLibraryDir?.let { File(it).name },
         )
     }
@@ -109,8 +88,6 @@ class DiagnosticsPlugin : FlutterPlugin, io.flutter.embedding.engine.plugins.act
             "abis" to Build.SUPPORTED_ABIS.toList(),
             "memoryMb" to memory.totalMem / MB,
             "freeStorageMb" to context.filesDir.usableSpace / MB,
-            // What dp and the pet's k are computed from (pet/PetPack.kt): a size that looks wrong
-            // in the overlay or the app is read against these.
             "display" to display(),
         )
     }
@@ -147,7 +124,6 @@ class DiagnosticsPlugin : FlutterPlugin, io.flutter.embedding.engine.plugins.act
         private const val DEFAULT_LOG_BYTES = 512 * 1024
         private const val MAX_LOG_BYTES = 4 * 1024 * 1024
 
-        /** The manifest fields a bug report needs; checksums, notes and launch details left out. */
         fun manifestSummary(json: JSONObject): Map<String, Any?> {
             fun str(key: String) = json.optString(key).ifEmpty { null }
             fun long(key: String) = json.optLong(key, -1L).takeIf { it >= 0 }
@@ -166,7 +142,6 @@ class DiagnosticsPlugin : FlutterPlugin, io.flutter.embedding.engine.plugins.act
             ).filterValues { it != null }
         }
 
-        /** The last whole lines of [file] within [maxBytes]; empty when it is missing. */
         fun tail(file: File, maxBytes: Int): List<String> {
             if (!file.isFile) return emptyList()
             return RandomAccessFile(file, "r").use { raf ->
@@ -181,7 +156,6 @@ class DiagnosticsPlugin : FlutterPlugin, io.flutter.embedding.engine.plugins.act
                 raf.seek(start)
                 raf.readFully(bytes)
                 val lines = String(bytes, Charsets.UTF_8).split('\n')
-                // Drop only a clipped first line; an exact line boundary is complete.
                 val whole = if (cutFirstLine) lines.drop(1) else lines
                 whole.dropLastWhile { it.isEmpty() }
             }

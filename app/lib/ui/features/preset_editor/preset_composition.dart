@@ -1,18 +1,9 @@
-// An Agent preset's plugin list as the editor sees it: the top-level rows of
-// the `agentPresets/read` YAML (entry-list dialect, `!!js` included) with
-// the official Chinese names of their packages, the persona (system prompt),
-// and the bundle that declares a new or changed preset — the only way a
-// preset is written (`@deepseek-ai/dsh-agent-preset` README: a bundle patch
-// installed with plugin_manager; creator mode writes it in a conversation).
-
 import 'dart:convert';
 
 import 'package:yaml/yaml.dart';
 
 import '../../../l10n/l10n.dart';
 
-/// Official names (`locale/zh.json` meta of each package) of the modules a
-/// preset row can name; groups are named by their row id below.
 Map<String, String> get _moduleNames => {
   '@deepseek-ai/dsh-agent-instructions': appL10n.featuresModuleInstructions,
   '@deepseek-ai/dsh-time-context': appL10n.featuresModuleTime,
@@ -45,7 +36,6 @@ Map<String, String> get _moduleNames => {
   '@deepseek-ai/dsh-persona': appL10n.featuresModulePersona,
 };
 
-/// Names of the shipped presets' `cordis:group` rows.
 Map<String, String> get _groupNames => {
   'planning': appL10n.featuresModulePlan,
   'compaction': appL10n.featuresModuleCompaction,
@@ -53,13 +43,10 @@ Map<String, String> get _groupNames => {
   'persistent-shell': appL10n.featuresGroupTerminal,
 };
 
-/// The persona module: its `prefix` is the system prompt the editor edits.
 const personaModule = '@deepseek-ai/dsh-persona';
 
-/// Where a row is listed in the editor.
 enum PresetRowKind { tool, skill, context }
 
-/// One top-level row of the plugin list.
 class PresetRow {
   const PresetRow({
     required this.id,
@@ -70,31 +57,22 @@ class PresetRow {
     this.children = const [],
   });
 
-  /// Row id (`tool-bash`, `planning`).
   final String id;
 
-  /// Module the row names (`@deepseek-ai/dsh-tool-bash`, `cordis:group`).
   final String module;
 
-  /// The row's YAML exactly as the Host rendered it (`!!js` kept).
   final String text;
 
-  /// `disabled: true`.
   final bool disabled;
 
-  /// A `disabled: !!js …` expression (the row switches with the platform).
   final String? condition;
 
-  /// Child modules of a group row.
   final List<String> children;
 
   bool get isGroup => module == 'cordis:group';
 
-  /// Only loads on Windows (`disabled: !!js process.platform !== 'win32'`):
-  /// kept as is, not offered as a switch.
   bool get windowsOnly => condition?.replaceAll(' ', '').contains("!=='win32'") ?? false;
 
-  /// The official Chinese name, else the row id.
   String get label =>
       (isGroup ? _groupNames[id] ?? (children.isEmpty ? null : _moduleNames[children.first]) : _moduleNames[module]) ??
       id;
@@ -113,14 +91,11 @@ class PresetRow {
   }
 }
 
-/// A parsed `agentPresets/read` document.
 class PresetComposition {
   const PresetComposition(this.rows, {this.persona = const {}});
 
   static final _jsTag = RegExp(r'!!js\s+(.*)$');
 
-  /// Splits [yaml] into top-level rows and reads each one (`!!js` values are
-  /// read as text, the original lines are kept for writing back).
   factory PresetComposition.parse(String yaml) {
     final blocks = <List<String>>[];
     for (final line in const LineSplitter().convert(yaml)) {
@@ -178,31 +153,24 @@ class PresetComposition {
 
   final List<PresetRow> rows;
 
-  /// The persona row's config (`prefix`, `complete`, …); empty without one.
   final Map<String, Object?> persona;
 
   bool get hasPersona => rows.any((r) => r.module == personaModule);
 
-  /// The system prompt text (`persona.prefix`).
   String get prompt => persona['prefix'] is String ? persona['prefix']! as String : '';
 
-  /// `persona.complete`: the prompt is the whole system prompt.
   bool get completePrompt => persona['complete'] == true;
 
-  /// Rows the editor offers as switches (not the persona, not Windows-only).
   List<PresetRow> get switchable => [
     for (final r in rows)
       if (r.module.isNotEmpty && r.module != personaModule && !r.windowsOnly) r,
   ];
 
-  /// Ids of the rows that load now (a `!!js` row counts as on).
   Set<String> get enabled => {
     for (final r in rows)
       if (!r.disabled) r.id,
   };
 
-  /// The plugin list with [enabled] applied and the persona's prompt set to
-  /// [prompt] / [complete]; untouched rows keep their exact text.
   String render({required Set<String> enabled, String? prompt, bool? complete}) {
     final out = <String>[];
     for (final row in rows) {
@@ -259,11 +227,9 @@ Object? _plain(Object? value) => switch (value) {
   _ => value,
 };
 
-// ── The bundle ───────────────────────────────────────────────────────────────
 
 final _idPattern = RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$');
 
-/// Why [id] can't name a new preset, or null.
 String? presetIdError(String id, Set<String> taken) {
   if (id.isEmpty) return appL10n.featuresPresetIdRequired;
   if (id.length > 40) return appL10n.featuresPresetIdLength;
@@ -272,16 +238,12 @@ String? presetIdError(String id, Set<String> taken) {
   return null;
 }
 
-/// `Code Review` → `code-review`; null when nothing usable is left (a
-/// Chinese name).
 String? presetIdFromName(String name) {
   final slug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
   if (slug.isEmpty) return null;
   return slug.length > 40 ? slug.substring(0, 40).replaceAll(RegExp(r'-+$'), '') : slug;
 }
 
-/// The two files of a bundle that declares one preset (the format of
-/// `editing-cordis-compositions`, the creator mode's own skill).
 class PresetBundle {
   const PresetBundle({
     required this.id,
@@ -296,16 +258,13 @@ class PresetBundle {
   final String name;
   final String description;
 
-  /// The plugin list YAML ([PresetComposition.render]).
   final String plugins;
   final int? order;
 
-  /// Keeps an existing bundle's package name; default `@local/dsh-preset-<id>`.
   final String? packageName;
 
   String get package => packageName ?? '@local/dsh-preset-$id';
 
-  /// Directory the creator writes the files to, in its workspace.
   String get directory => 'dsh-preset-$id';
 
   String get packageJson => const JsonEncoder.withIndent('  ').convert({
@@ -331,8 +290,6 @@ class PresetBundle {
     for (final line in const LineSplitter().convert(plugins)) line.isEmpty ? '' : '          $line',
   ].join('\n');
 
-  /// The request creator mode receives: write the files verbatim, install
-  /// (after removing [replacing], the bundle that declares it now).
   String request({String? replacing}) {
     final request = replacing == null
         ? appL10n.featuresPresetCreateRequest(name, id, directory)

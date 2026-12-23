@@ -1,7 +1,3 @@
-// TEST ONLY, never in a HAP. Stands in for libdsh_host.so in a Linux CLI engine, which
-// has no Ark module around it: one engine, one owner, always in the foreground. The
-// lifecycle and phone state classes are the product's. Admission itself is tested in
-// background-native-contract and phone-native-state; this only lets a full round start.
 #include "lifecycle_state.h"
 #include "phone_contract.h"
 #include "phone_state.h"
@@ -14,7 +10,7 @@ struct Foreground {
   Foreground() { lifecycle.BeginEngine(); lifecycle.BeginOwner(true); }
 };
 Foreground& State() { static Foreground state; return state; }
-}  // namespace
+}
 
 extern "C" __attribute__((visibility("default")))
 int dsh_host_lifecycle_snapshot_v1(DshHostLifecycleSnapshotV1* output, uint32_t size) noexcept {

@@ -12,8 +12,6 @@ void main() {
         final sampleInScale = sample;
         final sampleId = ++globalSample;
         test('history repair measurement: $pageCount pages of $pageSize records sample $sampleInScale', () async {
-          // Construct all fixed server records before the stopwatch. This is a
-          // server dataset, not an implementation of the client's collection.
           final count = pageCount * pageSize;
           final pages = <int, List<Map<String, Object?>>>{
             for (var start = 1; start <= count; start += pageSize)
@@ -28,7 +26,6 @@ void main() {
             expect(result.events.map((e) => e.seq), List.generate(count + 1, (i) => i + 1));
             expect(h.requests, hasLength(pageCount));
             expect(h.requests.every((r) => r['throughSeq'] == count + 1 && r['maxMessages'] == 500), isTrue);
-            // Informational sample: no machine-dependent speed assertion.
             print(
               jsonEncode({
                 'measurement': 'watch_history_repair_end_to_end',

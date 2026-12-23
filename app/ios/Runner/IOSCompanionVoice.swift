@@ -4,11 +4,6 @@ import Darwin
 import Flutter
 import Foundation
 
-/// The existing dsh/companion_voice contract. Text-to-speech and fetched clips
-/// are separate output domains, as on Android. Admission and events run on
-/// MainActor and use the App's main-thread audio coordinator. Bounded file
-/// reading and decoder construction run away from it. No microphone, network,
-/// file writes or deletion are involved.
 @MainActor
 final class IOSCompanionVoice {
   private let channel: FlutterMethodChannel
@@ -19,8 +14,6 @@ final class IOSCompanionVoice {
   init(messenger: any FlutterBinaryMessenger,
        pipAudioConfigured _: @escaping @MainActor () -> Bool) {
     channel = FlutterMethodChannel(name: "dsh/companion_voice", binaryMessenger: messenger)
-    // Keep the old initializer label for AppDelegate source compatibility.
-    // A snapshot predicate no longer grants or revokes a shared audio lease.
     let lease = IOSCompanionAudioLease(coordinator: .shared)
     engine = IOSCompanionVoiceEngine(speech: IOSCompanionSystemSpeech(),
       loader: IOSCompanionFileLoader(), audio: lease, now: IOSCompanionVoiceClock.now)
@@ -42,8 +35,6 @@ final class IOSCompanionVoice {
     }
   }
 
-  /// Call before replacing the Flutter messenger. Terminal events are sent to
-  /// the old messenger before this returns; no later callback can publish one.
   func dispose() {
     guard !disposed else { return }
     engine.dispose()
@@ -68,7 +59,6 @@ final class IOSCompanionVoice {
   }
 }
 
-// MARK: - Accepted work, identities and exact terminal events
 
 struct IOSCompanionVoiceEvent: Equatable {
   let type: String
@@ -133,8 +123,6 @@ final class IOSCompanionVoiceEngine {
   private var speaking: SpeechJob?
   private var playing: ClipJob?
   private var pending: Load?
-  // A timed-out decoder may still be returning from an OS call. Do not start
-  // another worker until that one actually returns, even after stop/dispose.
   private var loadingID: UUID?
   private var retiring = false
   private var disposed = false
@@ -256,9 +244,6 @@ final class IOSCompanionVoiceEngine {
     activityChanged = nil
   }
 
-  /// Called only while work exists and at event/start boundaries. The clock is
-  /// monotonic including sleep. A suspended app delivers no timely guarantees;
-  /// after it can run again, stale work is rejected before accepting callbacks.
   func poll() {
     guard !disposed, !retiring, hasWork else { return }
     if let load = pending, load.audioEnvironment != audio.environmentGeneration {
@@ -271,7 +256,7 @@ final class IOSCompanionVoiceEngine {
     if let load = pending, instant >= load.deadline {
       pending = nil
       load.cancellation.cancel()
-      load.reply.finish(false)  // Never accepted: no event, including late callbacks.
+      load.reply.finish(false)
     }
     if let job = speaking, instant >= job.deadline { endSpeech("error", code: "timeout") }
     if let job = playing, instant >= job.deadline { endClip("error", code: "timeout") }
@@ -318,8 +303,6 @@ final class IOSCompanionVoiceEngine {
       let length = utterance.speechString.utf16.count
       guard range.location != NSNotFound, range.location >= 0, range.length > 0,
         range.location <= length, range.length <= length - range.location else { return }
-      // NSRange is already UTF-16, exactly what Dart String offsets use.
-      // Neither grapheme counting nor NSString-to-Swift slicing belongs here.
       let end = range.location + range.length
       if end > job.lastRangeEnd {
         job.lastRangeEnd = end
@@ -330,7 +313,7 @@ final class IOSCompanionVoiceEngine {
       emit?(IOSCompanionVoiceEvent(type: "range", id: job.id,
         start: range.location, end: end))
     case .done, .cancelled:
-      speaking = nil // Remove identity before emitting or dispatching the next job.
+      speaking = nil
       emit?(IOSCompanionVoiceEvent(type: event.isDone ? "done" : "stopped", id: job.id))
       pumpSpeech()
       changed()
@@ -367,8 +350,6 @@ final class IOSCompanionVoiceEngine {
     guard playing === job, !disposed else { job.reply.finish(false); changed(); return }
     guard validLeaseOrEnd(), playing === job else { job.reply.finish(false); changed(); return }
     guard started else {
-      // The player may even invoke its delegate inline and then return false.
-      // The provisional identity has never been accepted, so retire it silently.
       endClip("error", code: "audio")
       changed()
       return
@@ -461,7 +442,6 @@ private extension IOSCompanionSpeechEvent {
   var isDone: Bool { if case .done = self { return true }; return false }
 }
 
-// MARK: - Membership in the App's shared audio session
 
 @MainActor
 final class IOSCompanionAudioLease {
@@ -484,7 +464,6 @@ final class IOSCompanionAudioLease {
   func release() { lease.release() }
 }
 
-// MARK: - AVFoundation adapters
 
 @MainActor
 private final class IOSCompanionSystemSpeech: NSObject, IOSCompanionSpeechOutput, AVSpeechSynthesizerDelegate {
@@ -550,9 +529,6 @@ private final class IOSCompanionSystemClip: NSObject, IOSCompanionClip, AVAudioP
   init(_ player: AVAudioPlayer) { self.player = player; duration = player.duration; super.init() }
   @MainActor func play() -> Bool {
     player.delegate = self
-    // play() implicitly prepares and may activate the shared session. It is
-    // deliberately AFTER generation and lease admission, never in the loader.
-    // Sharing PiP's lease means zero new explicit setters, not zero framework activation.
     return player.play()
   }
   @MainActor func stop() { onEnd = nil; player.delegate = nil; player.stop() }
@@ -568,7 +544,6 @@ private final class IOSCompanionSystemClip: NSObject, IOSCompanionClip, AVAudioP
   }
 }
 
-// MARK: - One bounded local read, with cooperative cancellation
 
 final class IOSCompanionVoiceCancellation {
   private let lock = NSLock()
@@ -582,9 +557,6 @@ enum IOSCompanionVoiceLoadError: Error, Equatable { case invalidFile, unsupporte
 @MainActor
 final class IOSCompanionFileLoader: IOSCompanionClipLoading {
   nonisolated static let maxBytes = 16 * 1024 * 1024
-  // Process-wide physical admission, not an engine/messenger lifetime flag.
-  // Replacing a Flutter engine cannot create another decoder while a cancelled
-  // predecessor is still inside an OS read/constructor call.
   private static var physicalLoadPending = false
   private static let sharedWorker = DispatchQueue(label: "dsh.companion-voice.read", qos: .userInitiated)
   private let cachesPath: String?
@@ -614,15 +586,12 @@ final class IOSCompanionFileLoader: IOSCompanionClipLoading {
         return IOSCompanionSystemClip(player)
       }
       DispatchQueue.main.async {
-        Self.physicalLoadPending = false // Only after the physical worker returned.
+        Self.physicalLoadPending = false
         completion(loaded)
       }
     }
   }
 
-  /// Internal test seam is the same production read, with a synthetic cache
-  /// directory. It never opens the caller's path directly: only the exact leaf
-  /// below the canonical cache directory descriptor can be read.
   nonisolated static func read(id: String, path: String, cachesPath: String?,
                                cancellation: IOSCompanionVoiceCancellation) throws -> Data {
     guard !cancellation.isCancelled else { throw IOSCompanionVoiceLoadError.cancelled }
@@ -672,8 +641,6 @@ final class IOSCompanionFileLoader: IOSCompanionClipLoading {
   }
 }
 
-/// iOS 10+ continuous monotonic time, including device sleep. No iOS 16-only
-/// ContinuousClock and no user-adjustable wall clock on the iOS 15 target.
 private enum IOSCompanionVoiceClock {
   private static let secondsPerTick: Double? = {
     var value = mach_timebase_info_data_t(numer: 0, denom: 0)

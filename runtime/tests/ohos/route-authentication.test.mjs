@@ -23,7 +23,6 @@ const http = (url, { method = 'GET', cookie, headers = {}, body } = {}) => new P
 });
 
 test('platform routes delegate admission to the real authenticated WebServer', { timeout: 20000 }, async t => {
-  // Source modules resolve their actual engine packages from the supplied prefix.
   const runtimeURL = new URL('../../ohos/', import.meta.url).href;
   const hooks = registerHooks({ resolve(specifier, context, next) {
     if (specifier.startsWith('@deepseek-ai/') && context.parentURL?.startsWith(runtimeURL))
@@ -52,8 +51,6 @@ test('platform routes delegate admission to the real authenticated WebServer', {
   };
   let businessCalls = 0;
   const result = operation => { businessCalls++; return { v: 1, operation }; };
-  // Only downstream control operations are fixtures. Routing, Host/Origin checks,
-  // token exchange, signed cookies, Peer lifetime and HTTP dispatch are real.
   const coordinator = { protocolVersion: 1,
     status: () => ({ ...result('status'), closed: false, blocked: false, host: {} }),
     result: async () => result('result'), pause: async () => result('pause'),

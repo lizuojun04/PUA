@@ -6,7 +6,6 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual shared selection, Tasks and displayed-status ownership; no Android substitutes. */
 class PhoneDisplaySelectionTest {
     private fun start(task: PhoneTasks) = (task.begin() as PhoneTasks.Begin.Go).owner
 
@@ -17,7 +16,7 @@ class PhoneDisplaySelectionTest {
         val ta = selection.select(a, oa)!!
         val late = selection.scoped(a, selection.guard(ta))
         val tb = selection.select(b, ob)!!
-        assertTrue(a.isCurrent(oa)) // A was NOT stopped; selection is a separate fact.
+        assertTrue(a.isCurrent(oa))
         assertFalse(selection.status("late A", late))
         assertTrue(selection.status("B", selection.guard(tb)))
         assertEquals("B", selection.view()!!.line)
@@ -33,7 +32,6 @@ class PhoneDisplaySelectionTest {
         selection.select(b, ob)
         val last = selection.select(a, oa)!!
         assertNotSame(first, last)
-        // Scoped entry occurs only now. It must preserve the original execution guard.
         assertFalse(selection.status("old A", selection.scoped(a, firstGuard)))
         assertTrue(selection.status("new A", selection.guard(last)))
         assertEquals("new A", selection.view()!!.line)
@@ -45,7 +43,7 @@ class PhoneDisplaySelectionTest {
         val ta = selection.select(a, start(a))!!
         selection.status("A", selection.guard(ta))
         assertTrue(shown.publish(selection.guard(ta)))
-        selection.select(b, start(b)) // B never says anything.
+        selection.select(b, start(b))
         assertNull(selection.view()!!.line)
         assertSame(b, selection.view()!!.task)
         assertTrue(shown.takeStale())
@@ -115,7 +113,7 @@ class PhoneDisplaySelectionTest {
         val oa = start(a); val ob = start(b)
         val ta = selection.select(a, oa)!!
         assertTrue(shown.publish(selection.guard(ta)) { selection.controls(stop) })
-        selection.select(b, ob) // B selected while A's pill (or a tap queued on it) is still there.
+        selection.select(b, ob)
         val controls = shown.controls!!
         assertEquals(true, controls.setPaused(true))
         assertTrue(a.isPaused); assertFalse(b.isPaused); assertTrue(controls.isPaused())
@@ -132,11 +130,10 @@ class PhoneDisplaySelectionTest {
         val ta = selection.select(a, oa)!!
         assertTrue(shown.publish(selection.guard(ta)) { selection.controls(stop) })
         val controls = shown.controls!!
-        a.stop("stop"); a.clearStop(); val next = start(a) // The displayed owner is gone; A runs anew.
+        a.stop("stop"); a.clearStop(); val next = start(a)
         assertEquals(false, controls.setPaused(true)); assertEquals(false, controls.interject("late")); controls.stop("late")
         assertFalse(a.isPaused); assertFalse(controls.isPaused()); assertTrue(a.drainInterjections().isEmpty())
         assertTrue(a.isCurrent(next))
-        // A late status of the old ticket cannot hand its controls to the pill shown for B.
         val tb = selection.select(b, ob)!!
         assertTrue(shown.publish(selection.guard(tb)) { selection.controls(stop) })
         val forB = shown.controls
@@ -160,7 +157,7 @@ class PhoneDisplaySelectionTest {
             lockFree = observerDone.await(1, TimeUnit.SECONDS)
         }
         assertTrue(task.setPausedIfCurrent(current, true))
-        assertTrue(lockFree) // Would fail if fire() were nested in runIfCurrent's lock.
+        assertTrue(lockFree)
         assertTrue(task.interjectIfCurrent(current, "new"))
         assertEquals(listOf("new"), task.drainInterjections())
     }

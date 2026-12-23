@@ -1,12 +1,3 @@
-// The project's star count on GitHub, for the foot of 来过的日子, asked only
-// when the calendar opens: nothing is sent while nobody looks.
-//
-// First the share host (GET /api/github/stars, which keeps GitHub's answer ten
-// minutes), since phones reach it where GitHub may not. It has no count while
-// GitHub turns it away (Workers share their addresses, and GitHub's anonymous
-// allowance with them); then the phone asks GitHub itself, as the update check
-// does, on an allowance of its own.
-
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +5,6 @@ import 'package:http/http.dart' as http;
 
 import '../update/update_config.dart' show updateRepo;
 
-/// Null until a count has come.
 final githubStarsProvider = NotifierProvider<GithubStars, int?>(GithubStars.new);
 
 class GithubStars extends Notifier<int?> {
@@ -23,8 +13,6 @@ class GithubStars extends Notifier<int?> {
   @override
   int? build() => null;
 
-  /// Asks at most once in ten minutes, answered or not. Offline, or with
-  /// neither in reach, the last count stays.
   Future<void> refresh() async {
     final now = DateTime.now();
     final asked = _asked;

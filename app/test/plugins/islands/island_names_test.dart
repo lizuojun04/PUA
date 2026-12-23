@@ -1,16 +1,3 @@
-// Islands that island.js reaches by name (CR-7881a22, the same class as a
-// conversation view): a sidebar panel (`main`), a settings section, and a
-// right pane tab, run against a model of DSH Web 0.2.1-rc.4's page under
-// node (test/plugins/islands/support/island_page_harness.mjs). Names match
-// whole; two controls by the name, or another entry pua-bridge reports
-// under it, is a miss. Where the client records what it opened (the right
-// pane's layout, by kind) that is read back; where it doesn't (panels and
-// sections live in memory), the control's own current state
-// (`aria-current`) and the slot's content changing are the proof. A
-// navigation that misses is `empty`, never `ready` over what the slot
-// shows by default (the conversation in `main`, the first section, another
-// pane's tab). Needs `node` on PATH; skipped without it.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -42,7 +29,6 @@ void main() {
   List<Map<String, Object?>> messages(Map<String, Object?> out) =>
       (out['messages']! as List).cast<Map<String, Object?>>();
 
-  /// `ready` for [cell], and the outlet the island shows draws [content].
   void opened(Map<String, Object?> out, {required String cell, required String content}) {
     final said = messages(out);
     expect(said.map((m) => m['t']), ['ready'], reason: '${out['trace']}');
@@ -50,8 +36,6 @@ void main() {
     expect(out['island'], content, reason: 'the island shows what was asked for');
   }
 
-  /// No `ready`: one `empty` after a navigation that missed, which falls
-  /// back to 在网页版打开.
   void fellBack(Map<String, Object?> out) {
     final said = messages(out);
     expect(said.map((m) => m['t']), ['empty'], reason: '${out['trace']}');
@@ -395,7 +379,6 @@ void main() {
     test('a bridge that can\'t open it by its id is not second-guessed by name', () async {
       final out = await open(tab([notes], {'bridge': 'openTab-fail'}));
       fellBack(out);
-      // Asked again on each of island.js's tries, always by its id; nothing on the page is pressed.
       expect(out['clicks'], isNotEmpty);
       expect(out['clicks'], everyElement('bridge openTab:t-notes'));
     }, skip: skip);

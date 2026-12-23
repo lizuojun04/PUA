@@ -1,5 +1,3 @@
-/// Web islands (docs/design/plugin-seams.md §6–§9): DSH Web's own client
-/// with everything hidden but one plugin slot, in a native seat.
 library;
 
 export 'island_assets.dart';

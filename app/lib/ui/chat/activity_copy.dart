@@ -1,27 +1,15 @@
-// What the activity pill says while a turn runs: copy pools, slot-based phrase
-// rotation (adjacent windows never repeat), easter eggs keyed on time and on
-// the last tool, and the model's `⏵` narration.
-
 import '../../l10n/l10n.dart';
 import 'run_info.dart';
 
-// -----------------------------------------------------------------------------
-// 轮换:每个窗口一句,同一窗口永远同一句
 
-/// 一句文案停留多久。
 const phraseWindow = Duration(seconds: 4);
 
-/// 一轮里第一次思考有 1/150 的机会整段换成稀有彩蛋。
 const rareOdds = 150;
 
-/// 一次性提醒(长时间运行)显示多久。
 const reminderWindow = Duration(seconds: 8);
 
-/// 技巧槽用的独立盐值:让连续两条技巧(如 slot 1 与 slot 4)按自己的顺序轮换,不撞句。
 const _tipSeedSalt = 0x71B5;
 
-/// 每 3 个窗口穿插 1 条实用技巧(slot 1、4、7、10…):开场先留给趣味文案或彩蛋,
-/// 随后每 2 句趣味穿插 1 条技巧。
 bool isTipSlot(int slot) => slot >= 1 && slot % 3 == 1;
 
 int _imul(int a, int b) {
@@ -32,10 +20,6 @@ int _imul(int a, int b) {
   return (low + (high << 16)) & 0xFFFFFFFF;
 }
 
-/// 种子和窗口序号的确定性 32 位混合(雪崩后取低 32 位)。
-///
-/// 要的是可重复,不是随机:同样的输入永远同样的输出,界面每秒重画多少次,
-/// 这一窗口的那句话都不会动。
 int mixSlot(int seed, int slot) {
   var h = (_imul(seed, 0x9E3779B1) ^ _imul(slot, 0x85EBCA6B)) & 0xFFFFFFFF;
   h = _imul(h ^ (h >>> 15), 0x2545F491);
@@ -43,17 +27,8 @@ int mixSlot(int seed, int slot) {
   return (h ^ (h >>> 16)) & 0xFFFFFFFF;
 }
 
-/// 第 [slot] 个窗口的那句,池子不随窗口变。见 [_rotateAt]。
 String pickAt(List<String> pool, int seed, int slot) => _rotateAt(seed, slot, (_) => pool);
 
-/// 第 [slot] 个窗口的那句;[poolAt] 给出每个窗口用的池子(深夜、想得久了
-/// 会换池)。
-///
-/// 相邻两个窗口*实际显示*的话永远不同(按文字比,两个键译成同一句也算撞),
-/// 而且不用从第 0 个窗口回放:偶数窗口在自己的池里按哈希直接取;奇数窗口
-/// 按哈希起步,跳过前后两个偶数窗口实际显示的那两句。前后窗口换了池子也一样
-/// 成立,因为邻居按它自己的池子算。池里只有两句不同的话时轮流显示;只有一句
-/// 就只能重复。
 String _rotateAt(int seed, int slot, List<String> Function(int slot) poolAt) {
   List<String> lines(int k) {
     final pool = poolAt(k).toSet().toList();
@@ -76,19 +51,16 @@ String _rotateAt(int seed, int slot, List<String> Function(int slot) poolAt) {
     final line = pool[(start + i) % pool.length];
     if (line != before && line != after) return line;
   }
-  return pool[start]; // unreachable: three different lines leave one free
+  return pool[start];
 }
 
-// -----------------------------------------------------------------------------
-// 文案池
 
-/// 模型在想(推理在流)。
 List<String> get thinkingPhrases => [
   appL10n.activityThinkingUntangle,
   appL10n.activityThinkingWorkThrough,
   appL10n.activityThinkingGears,
   appL10n.activityThinkingSecond,
-  appL10n.activityThinkingSmoking, //
+  appL10n.activityThinkingSmoking,
   appL10n.activityThinkingOnIt,
   appL10n.activityThinkingNoRush,
   appL10n.activityThinkingPonder,
@@ -126,7 +98,6 @@ List<String> get thinkingPhrases => [
   appL10n.activityThinkingHands,
 ];
 
-/// 想得久了:按这一段思考已经多久换池子(在窗口开始时判断)。
 List<(Duration, List<String>)> get thinkingTiers => <(Duration, List<String>)>[
   (
     const Duration(minutes: 5),
@@ -135,7 +106,7 @@ List<(Duration, List<String>)> get thinkingTiers => <(Duration, List<String>)>[
       appL10n.activityThinkingSerious,
       appL10n.activityThinkingTricky,
       appL10n.activityThinkingAscend,
-      appL10n.activityThinkingAlmostPromise, //
+      appL10n.activityThinkingAlmostPromise,
       appL10n.activityThinkingLongWay,
       appL10n.activityThinkingWrapping,
       appL10n.activityThinkingSong,
@@ -150,7 +121,7 @@ List<(Duration, List<String>)> get thinkingTiers => <(Duration, List<String>)>[
       appL10n.activityThinkingChallenge,
       appL10n.activityThinkingDig,
       appL10n.activityThinkingNotSimple,
-      appL10n.activityThinkingDeep, //
+      appL10n.activityThinkingDeep,
       appL10n.activityThinkingBurning,
       appL10n.activityThinkingNearlyClear,
       appL10n.activityThinkingTwisty,
@@ -164,7 +135,7 @@ List<(Duration, List<String>)> get thinkingTiers => <(Duration, List<String>)>[
       appL10n.activityThinkingCloser,
       appL10n.activityThinkingThirtySeconds,
       appL10n.activityThinkingSoon,
-      appL10n.activityThinkingAnotherPass, //
+      appL10n.activityThinkingAnotherPass,
       appL10n.activityThinkingTrack,
       appL10n.activityThinkingLead,
       appL10n.activityThinkingCircles,
@@ -174,13 +145,12 @@ List<(Duration, List<String>)> get thinkingTiers => <(Duration, List<String>)>[
   ),
 ];
 
-/// 请求发出去了,第一个字还没来。
 List<String> get waitingPhrases => [
   appL10n.activityWaitingCall,
   appL10n.activityWaitingOnWay,
   appL10n.activityWaitingSpeak,
   appL10n.activityWaitingWords,
-  appL10n.activityWaitingAwake, //
+  appL10n.activityWaitingAwake,
   appL10n.activityWaitingStretch,
   appL10n.activityWaitingYawn,
   appL10n.activityWaitingComing,
@@ -194,13 +164,12 @@ List<String> get waitingPhrases => [
   appL10n.activityWaitingMoment,
 ];
 
-/// 回复正文在流。
 List<String> get writingPhrases => [
   appL10n.activityWritingWords,
   appL10n.activityWritingTyping,
   appL10n.activityWritingInspired,
   appL10n.activityWritingOnIt,
-  appL10n.activityWritingCareful, //
+  appL10n.activityWritingCareful,
   appL10n.activityWritingFlow,
   appL10n.activityWritingPlain,
   appL10n.activityWritingIdeas,
@@ -212,7 +181,6 @@ List<String> get writingPhrases => [
   appL10n.activityWritingFormat,
 ];
 
-/// 全平台通用的 PUA 功能与操作技巧(单行短句,不截断)。
 List<String> get universalTipPhrases => [
   appL10n.activityTipTapTrace,
   appL10n.activityTipHoldSpeed,
@@ -240,7 +208,6 @@ List<String> get universalTipPhrases => [
   appL10n.activityTipSchedules,
 ];
 
-/// Android 专属技巧(仅在 `operatingSystem == 'android'` 混入)。
 List<String> get androidTipPhrases => [
   appL10n.activityTipAndroidFloatPet,
   appL10n.activityTipAndroidSnapAsk,
@@ -248,7 +215,6 @@ List<String> get androidTipPhrases => [
   appL10n.activityTipAndroidPhoneControl,
 ];
 
-/// iOS 专属技巧(仅在 `operatingSystem == 'ios'` 混入)。
 List<String> get iosTipPhrases => [
   appL10n.activityTipIosLiveActivity,
   appL10n.activityTipIosPetPip,
@@ -256,13 +222,11 @@ List<String> get iosTipPhrases => [
   appL10n.activityTipIosPhoneControl,
 ];
 
-/// 鸿蒙专属技巧(仅在 `operatingSystem == 'ohos'` 混入)。
 List<String> get ohosTipPhrases => [
   appL10n.activityTipOhosSystemActions,
   appL10n.activityTipOhosLinux,
 ];
 
-/// 桌面端实用技巧(右键与快捷键文案,不出现手机专属手势与功能)。
 List<String> get desktopTipPhrases => [
   appL10n.activityTipTapTrace,
   appL10n.desktopActivityTipSpeed,
@@ -284,7 +248,6 @@ List<String> get desktopTipPhrases => [
   appL10n.activityTipSchedules,
 ];
 
-/// 按系统返回可用的技巧池:桌面端用右键/快捷键技巧;手机端按三端各自混入专属项。
 List<String> tipPhrasesFor(String? operatingSystem, {bool desktop = false}) {
   if (desktop) return desktopTipPhrases;
   return switch (operatingSystem) {
@@ -295,16 +258,14 @@ List<String> tipPhrasesFor(String? operatingSystem, {bool desktop = false}) {
   };
 }
 
-/// 默认(通用)技巧池。
 List<String> get tipPhrases => tipPhrasesFor(null);
 
-/// 00:00–06:00 混进思考池。
 List<String> get nightPhrases => [
   appL10n.activityNightAscend,
   appL10n.activityNightHello,
   appL10n.activityNightOwl,
   appL10n.activityNightMoon,
-  appL10n.activityNightSlow, //
+  appL10n.activityNightSlow,
   appL10n.activityNightChampion,
   appL10n.activityNightSleepy,
   appL10n.activityNightMidnight,
@@ -313,20 +274,18 @@ List<String> get nightPhrases => [
   appL10n.activityNightDawn,
 ];
 
-/// 周六日,一轮里第一次思考的第一句。
 List<String> get weekendPhrases => [
   appL10n.activityWeekendChill,
   appL10n.activityWeekendHere,
   appL10n.activityWeekendCompany,
   appL10n.activityWeekendOnline,
-  appL10n.activityWeekendSneak, //
+  appL10n.activityWeekendSneak,
   appL10n.activityWeekendWorking,
   appL10n.activityWeekendMode,
   appL10n.activityWeekendBugs,
   appL10n.activityWeekendSkin,
 ];
 
-/// 节日(按 `MM-DD`),同样是一轮第一次思考的第一句。
 Map<String, List<String>> get holidayPhrases => <String, List<String>>{
   '01-01': [
     appL10n.activityNewYearCheers,
@@ -372,9 +331,8 @@ Map<String, List<String>> get holidayPhrases => <String, List<String>>{
   ],
 };
 
-/// 春节七天(从正月初一起)。每年补一行;表过期时测试会红。
 const lunarNewYearDays = <String>[
-  '2025-01-29', '2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13', //
+  '2025-01-29', '2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13',
   '2030-02-03', '2031-01-23', '2032-02-11', '2033-01-31', '2034-02-19',
   '2035-02-08',
 ];
@@ -399,19 +357,18 @@ List<String> lunarNewYearPhrases(int year) => [
   appL10n.activityLunarCode,
   appL10n.activityLunarEnvelope,
   appL10n.activityLunarSpring,
-  appL10n.activityLunarGreeting, //
+  appL10n.activityLunarGreeting,
   appL10n.activityLunarCodeGreeting,
   appL10n.activityLunarZodiac(_zodiac[(year - 4) % 12]),
 ];
 
-/// 稀有彩蛋(一轮一次,看种子)。
 List<String> get rarePhrases => [
   appL10n.activityRareSsr,
   appL10n.activityRareUr,
   appL10n.activityRareLegend,
   appL10n.activityRareOrange,
   appL10n.activityRareEgg,
-  appL10n.activityRareChosen, //
+  appL10n.activityRareChosen,
   appL10n.activityRareHidden,
   appL10n.activityRareChat,
   appL10n.activityRareMax,
@@ -420,7 +377,6 @@ List<String> get rarePhrases => [
   appL10n.activityRareNextLevel,
 ];
 
-/// 上一个工具失败之后。
 List<String> get failPhrases => [
   appL10n.activityFailCrash,
   appL10n.activityFailOops,
@@ -428,7 +384,7 @@ List<String> get failPhrases => [
   appL10n.activityFailTrip,
   appL10n.activityFailWrong,
   appL10n.activityFailHiccup,
-  appL10n.activityFailBroken, //
+  appL10n.activityFailBroken,
   appL10n.activityFailLocal,
   appL10n.activityFailYesterday,
   appL10n.activityFailTough,
@@ -440,7 +396,6 @@ List<String> get failPhrases => [
   appL10n.activityFailChance,
 ];
 
-/// 测试命令跑过 / 没跑过之后。
 List<String> get testPassPhrases => [
   appL10n.activityTestGreen,
   appL10n.activityTestAllGreen,
@@ -456,7 +411,6 @@ List<String> get testFailPhrases => [
   appL10n.activityTestFix,
 ];
 
-/// git 提交 / 推送之后。
 List<String> get gitCommitPhrases => [
   appL10n.activityGitCommitSave,
   appL10n.activityGitSaved,
@@ -464,14 +418,12 @@ List<String> get gitCommitPhrases => [
 ];
 List<String> get gitPushPhrases => [appL10n.activityGitPushed, appL10n.activityGitPushDone, appL10n.activityGitCodeOut];
 
-/// 装完依赖之后。
 List<String> get installPhrases => [
   appL10n.activityInstallDone,
   appL10n.activityInstallInternet,
   appL10n.activityInstallPackages,
 ];
 
-/// 一轮里第 N 个工具调用完。
 Map<int, String> get toolMilestones => <int, String>{
   5: appL10n.activityMilestoneFive,
   10: appL10n.activityMilestoneTen,
@@ -479,11 +431,9 @@ Map<int, String> get toolMilestones => <int, String>{
   50: appL10n.activityMilestoneFifty,
 };
 
-/// 服务方让重试(限流 / 临时错误)。
 List<String> get retryPhrases => [appL10n.activityRetryWait, appL10n.activityRetryBackoff, appL10n.activityRetryKnock];
 List<String> get rateLimitPhrases => [appL10n.activityRateLimited, appL10n.activityRate429, appL10n.activityRateQueue];
 
-/// 正在压缩上下文。
 List<String> get compactionPhrases => [
   appL10n.activityCompactContext,
   appL10n.activityCompactBag,
@@ -492,8 +442,6 @@ List<String> get compactionPhrases => [
   appL10n.activityCompactChats,
 ];
 
-// -----------------------------------------------------------------------------
-// 日期与工具
 
 bool isNight(DateTime local) => local.hour < 6;
 
@@ -501,7 +449,6 @@ bool isWeekend(DateTime local) => local.weekday == DateTime.saturday || local.we
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-/// 今天的节日文案池;春节优先,没有为 null。
 List<String>? holidayPool(DateTime local) {
   final day = DateTime(local.year, local.month, local.day);
   for (final first in lunarNewYearDays) {
@@ -523,7 +470,6 @@ final _install = RegExp(
   r'pip3? install|flutter pub get|dart pub get|cargo fetch|apt(-get)? install)\b',
 );
 
-/// 刚结束的那个工具值得说一句吗;不值得为 null。
 List<String>? afterToolPool(AfterTool tool) {
   final command = tool.command;
   final isTest = command != null && _testCommand.hasMatch(command);
@@ -536,8 +482,6 @@ List<String>? afterToolPool(AfterTool tool) {
   return null;
 }
 
-/// 一轮跑了很久时的提醒:10 分钟、半小时、之后每整小时,各显示
-/// [reminderWindow];不在窗口里为 null。
 String? longTurnReminder(Duration elapsed) {
   String? within(Duration mark, String text) {
     final past = elapsed - mark;
@@ -552,8 +496,6 @@ String? longTurnReminder(Duration elapsed) {
       within(const Duration(minutes: 10), appL10n.activityReminderTenMinutes);
 }
 
-// -----------------------------------------------------------------------------
-// 模型自述(`⏵` 行)
 
 const _narrationMaxColumns = 80;
 
@@ -568,10 +510,6 @@ bool _wide(int rune) =>
     (rune >= 0x1F000 && rune <= 0x1FAFF) ||
     (rune >= 0x20000 && rune <= 0x3FFFD);
 
-/// 模型写在正文里的最新一行 `⏵ 在做什么`;没有为 null。
-///
-/// `⏵` 必须在行首(句中的 `⏵` 是模型在*提*这个格式,不是在用它);只取到
-/// 第一个句末标点,按显示宽度截到 80 列(约 40 个汉字),去掉控制字符。
 String? extractNarration(String text) {
   final lastLine = text.lastIndexOf('\n⏵');
   if (lastLine < 0 && !text.startsWith('⏵')) return null;
@@ -612,35 +550,19 @@ String? extractNarration(String text) {
   return line.isEmpty ? null : line;
 }
 
-// -----------------------------------------------------------------------------
-// 这一刻胶囊上那句话
 
 enum FlavorSource {
-  /// 模型自述(`⏵`)。
   narration,
 
-  /// 彩蛋:节日、周末、稀有、工具情境、长时间提醒。
   egg,
 
-  /// 普通轮换文案。
   phrase,
 
-  /// 实用功能与操作技巧(与趣味文案 2:1 穿插轮换)。
   tip,
 }
 
-/// 活动条标题后面那句话。
 typedef ActivityFlavor = ({String text, FlavorSource source});
 
-/// [now] 是设备本地时间(节日、周末、深夜按它算,而且按每个窗口开始那一刻
-/// 算:一句话不会在自己的窗口里变);经过的时间按 Host 时钟
-/// (`now - activity.skew`)。只有模型阶段、重试和压缩有这句话;工具、
-/// 等你确认、等你回答各有自己的目标,不再加料。
-///
-/// 轮换的话和相邻窗口实际显示的那句不重复([_rotateAt]);同样的输入永远
-/// 同样的输出。去重不看时区(种子、窗口都按时间戳和经过的时间算);节日、
-/// 周末、深夜照旧按本地时间。[operatingSystem] 为 `'android'` / `'ios'` /
-/// `'ohos'` 时会混入对应平台的专属技巧,缺省只用全平台通用技巧。
 ActivityFlavor? activityFlavor(RunActivity a, DateTime now, {String? operatingSystem, bool desktop = false}) {
   final hostNow = now.subtract(a.skew);
   final phaseStart = a.since ?? a.turnStart;
@@ -648,7 +570,6 @@ ActivityFlavor? activityFlavor(RunActivity a, DateTime now, {String? operatingSy
   final slot = elapsed.inMilliseconds ~/ phraseWindow.inMilliseconds;
   final seed = (phaseStart?.millisecondsSinceEpoch ?? 0) ^ (a.turnStart?.millisecondsSinceEpoch ?? 0);
 
-  /// Device-local time when window [k] began.
   DateTime windowStart(int k) => now.subtract(elapsed - phraseWindow * k);
 
   ActivityFlavor phrase(List<String> pool) => (text: pickAt(pool, seed, slot), source: FlavorSource.phrase);
@@ -671,12 +592,6 @@ ActivityFlavor? activityFlavor(RunActivity a, DateTime now, {String? operatingSy
 
   final tips = tipPhrasesFor(operatingSystem, desktop: desktop);
 
-  // What window k draws from. The first window may open with an egg; a rare
-  // turn rotates through the rare lines; tip slots (1, 4, 7, …) interleave
-  // practical PUA tips; otherwise the phase's own copy, and for thinking
-  // the longer-thinking tiers, both judged at the window's start so crossing
-  // 30 s or 06:00 halfway through a window doesn't swap the line under the
-  // reader. The neighbours' pools are what [_rotateAt] compares with.
   (List<String>, FlavorSource) poolAt(int k) {
     if (k == 0) {
       final after = a.after;
@@ -709,8 +624,6 @@ ActivityFlavor? activityFlavor(RunActivity a, DateTime now, {String? operatingSy
   }
 
   final (_, source) = poolAt(slot);
-  // A first-window egg outranks the long-turn reminder; the reminder outranks
-  // the rest.
   final turnStart = a.turnStart;
   if (turnStart != null && !(slot == 0 && source == FlavorSource.egg)) {
     final reminder = longTurnReminder(_nonNegative(hostNow.difference(turnStart)));
@@ -724,6 +637,5 @@ ActivityFlavor? activityFlavor(RunActivity a, DateTime now, {String? operatingSy
 
 Duration _nonNegative(Duration d) => d.isNegative ? Duration.zero : d;
 
-/// 这一轮是不是抽中了稀有彩蛋(看种子,不掷骰子:读多少次都一样)。
 bool rareTurn(DateTime? turnStart) =>
     turnStart != null && mixSlot(turnStart.millisecondsSinceEpoch, 0x5EED) % rareOdds == 0;

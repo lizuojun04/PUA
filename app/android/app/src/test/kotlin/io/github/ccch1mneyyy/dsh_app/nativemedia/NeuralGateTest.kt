@@ -49,7 +49,6 @@ class NeuralGateTest {
         override fun awaitTermination(timeout: Long, unit: TimeUnit) = isTerminated
     }
 
-    /** [pause]: 快 by default here, the timings these tests were written for. */
     private class Capture(echoCancelled: Boolean = true, pause: TurnPause = TurnPause.QUICK) : AutoCloseable {
         val vad = Vad()
         val turn = Turn()
@@ -81,7 +80,6 @@ class NeuralGateTest {
             assertEquals(listOf(Edge.START), c.feed(0.9f, 6))
             assertEquals(emptyList<Edge>(), c.feed(0.1f, 10))
             c.worker.runNext()
-            // Not ended by the failure: 680 ms of quiet is still the turn.
             assertEquals(emptyList<Edge>(), c.feed(0.1f, 24))
             assertEquals(listOf(Edge.END), c.feed(0.1f, 1))
             c.worker.runNext()
@@ -165,7 +163,6 @@ class NeuralGateTest {
             c.feed(0.9f, 6)
             c.feed(0.1f, 10)
             c.worker.runNext()
-            // The model says done at 200 ms: a breath mid-sentence, not yet the end.
             assertEquals(emptyList<Edge>(), c.feed(0.1f, 19))
             assertEquals(listOf(Edge.END), c.feed(0.1f, 1))
         }
@@ -191,7 +188,6 @@ class NeuralGateTest {
             c.feed(0.1f, 10)
             c.turn.fails = true
             c.worker.runNext()
-            // 600 ms would have been the done wait; a failed check waits the 1 s hangover.
             assertEquals(emptyList<Edge>(), c.feed(0.1f, 29))
             assertEquals(listOf(Edge.END), c.feed(0.1f, 1))
         }
@@ -203,7 +199,6 @@ class NeuralGateTest {
             c.feed(0.1f, 10)
             c.worker.runNext()
             assertEquals(emptyList<Edge>(), c.feed(0.1f, 40))
-            // Switched to 快 in the middle of the pause: the model's done holds now.
             c.gate.pause = TurnPause.QUICK
             assertEquals(listOf(Edge.END), c.feed(0.1f, 1))
         }

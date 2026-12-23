@@ -4,7 +4,6 @@ import '../json_copy.dart';
 import '../preset_library.dart';
 import '../prompt/preset.dart';
 
-/// Detached validation result. Decoding executes no macro, connection or tool.
 final class DecodedPreset {
   DecodedPreset({
     required this.name,
@@ -23,11 +22,6 @@ final class DecodedPreset {
   Map<String, Object?>? get envelope => _envelope == null ? null : _copy(_envelope);
 }
 
-/// Reads native ST JSON and the MIT dsh-preset-enhance version 1 envelope.
-/// Format reference: bychv/dsh-preset-enhance commit
-/// a7717ddc76f3985cf6a71ac6ee463911886b15a5, PRESET_FORMAT.md.
-/// Default target is `content`; the reference plugin's implicit `reasoning`
-/// target is deliberately not inherited.
 final class PresetCodec {
   const PresetCodec();
 
@@ -74,8 +68,6 @@ final class PresetCodec {
     return DecodedPreset(name: _name(envelope, fileName), raw: raw, envelope: envelope, issues: validation.issues);
   }
 
-  /// A retained envelope is descriptive data: its old prefill switch never
-  /// overrides the edited document's current extensions.dshgo configuration.
   DecodedPreset validate(Map<String, Object?> raw, {Map<String, Object?>? envelope}) {
     final value = _jsonCopy(raw);
     final wrapper = envelope == null ? null : _jsonCopy(envelope);
@@ -91,14 +83,9 @@ final class PresetCodec {
     return DecodedPreset(name: _name(retained, null), raw: value, envelope: retained, issues: validation.issues);
   }
 
-  /// The saved envelope excludes preset.data, preventing recursive growth
-  /// across repeated native ST export/import cycles. Export does not re-run
-  /// import normalization: legacy setPreset documents retain their raw values.
   String encode(Map<String, Object?> raw, {Map<String, Object?>? envelope}) {
     final value = _jsonCopy(raw);
     final validation = _Validation();
-    // A legacy helper may have retained any JSON under this now-reserved key.
-    // Only an explicitly supplied stored envelope is materialized on export.
     final retained = envelope == null ? null : _jsonCopy(envelope);
     if (retained != null) {
       validation.envelope(retained, requireData: false);
@@ -297,8 +284,6 @@ final class _Validation {
       );
       return;
     }
-    // Values beyond ST's accepted depth stay numeric without a saturating
-    // double-to-int conversion. They are preserved and diagnosed below.
     if (input is String || (input is double && number <= 10000)) {
       entry[key] = number <= 10000 ? number.toInt() : number;
       normalized('$path.$key', '$key 已规范为整数。', identifier: id);

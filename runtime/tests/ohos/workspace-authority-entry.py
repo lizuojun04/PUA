@@ -110,8 +110,6 @@ def main():
                    'OHOS_TYPESCRIPT_PREFIX': str(args.typescript_prefix.resolve()),
                    'OHOS_WORKSPACE_GRANTS_ADDON': str(native / 'workspace-publisher.node')}
             if scenario == 'late-host':
-                # ETS loads the real publisher/host only after the sole preload
-                # has attempted initialization. No startup retry may bind it.
                 env['LD_PRELOAD'] = str(args.publication_fixture.resolve())
             argv = [str(args.node), *(['--jitless'] if mode == 'jitless' else []), '--max-old-space-size=256',
                     '--import', str(HERE / 'workspace-authority-instrumentation.mjs'),

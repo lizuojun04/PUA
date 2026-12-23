@@ -163,8 +163,6 @@ void main() {
       await tester.pump();
       count.value = 3;
       await tester.pump();
-      // The third tile must join or reuse the most recent retry, not an older
-      // completion, and an old failure must not start an extra request.
       expect(reader.calls, hasLength(3));
       if (completion != 'success after latest') {
         expect(picturesIn(2), findsNothing);
@@ -175,7 +173,6 @@ void main() {
       expect(shownImage(1).bytes, pictures[1]);
       expect(shownImage(2).bytes, pictures[1]);
       if (completion != 'failure before latest') {
-        // Retiring cache ownership does not cancel an existing consumer.
         expect(shownImage(0).bytes, pictures[0]);
       }
       expect(tester.takeException(), isNull);

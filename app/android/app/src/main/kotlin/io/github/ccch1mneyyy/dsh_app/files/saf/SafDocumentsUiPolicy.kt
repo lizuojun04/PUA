@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.files.saf
 
-/** Ordered root-view attempts against exported system DocumentsUI activities. */
 internal object SafDocumentsUiPolicy {
     data class Candidate(
         val packageName: String,
@@ -9,7 +8,6 @@ internal object SafDocumentsUiPolicy {
         val system: Boolean,
     )
 
-    /** True means a system root viewer launch returned successfully; false lets the caller show the manual guide. */
     fun open(
         query: () -> List<Candidate>,
         openRoot: (Candidate) -> Unit,

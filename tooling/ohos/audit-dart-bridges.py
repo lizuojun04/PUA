@@ -18,8 +18,6 @@ FORKS = ('file_picker', 'flutter_secure_storage', 'image_picker', 'path_provider
          'shared_preferences', 'url_launcher', 'webview_flutter')
 CHANNELS = ('MethodChannel', 'EventChannel', 'BasicMessageChannel')
 INVOKES = ('invokeMethod', 'invokeListMethod', 'invokeMapMethod')
-# SystemChannels names in the fixed Flutter framework. This classifies the
-# transport owner, not device support or a particular method's implementation.
 SYSTEM_CHANNELS = {'flutter/navigation','flutter/backgesture','flutter/platform',
     'flutter/status_bar','flutter/processtext','flutter/textinput','flutter/scribe',
     'flutter/spellcheck','flutter/undomanager','flutter/keyevent','flutter/lifecycle',
@@ -63,7 +61,6 @@ def lex(source):
             width = 3 if text.startswith(('"""', "'''")) else 1
             value = text[width:-width]
             kind = 'dynamic-string' if '$' in value else 'string'
-            # Channel/method names do not need general string evaluation.
             if '\\' in value:
                 kind = 'escaped-string'
             result.append(Token(value, kind, line))
@@ -138,21 +135,16 @@ def constructions(tokens, native=False):
         arguments = args(tokens, opening, matching)
         slot = 1 if native else 0
         name = literal(arguments[slot]) if len(arguments) > slot else None
-        # Only bind the syntactically adjacent assignment, never all variables
-        # or channels in the same source file.
         j = i - 1
         if j >= 0 and tokens[j].value in ('new', 'const'):
             j -= 1
         variable = None
         binding = 'assignment'
-        # Constructor defaults preserve the caller's explicit injection. The
-        # row records only the declared default channel, never a runtime value.
         if j >= 2 and tokens[j].value == '?' and tokens[j-1].value == '?':
             j -= 3
             binding = 'constructor-default'
         if j >= 1 and tokens[j].value == '=':
             lhs = j - 1
-            # ArkTS local variable type annotation.
             if tokens[lhs].value in CHANNELS and lhs >= 2 and tokens[lhs - 1].value == ':': lhs -= 2
             variable = tokens[lhs].value
             if lhs >= 2 and tokens[lhs - 1].value == '.' and tokens[lhs - 2].value == 'this':
@@ -182,7 +174,6 @@ def dart_inventory(path, label):
         if token.value=='send' and not any(row['kind']=='BasicMessageChannel' for row in related):
             continue
         names = bindings.get(variable, set())
-        # Inline const MethodChannel('...').invokeMethod(...).
         if i >= 2 and tokens[i - 2].value == ')':
             names = {row['channel'] for row in constructors if row['end'] == i - 2 and row['channel']}
         channel = next(iter(names)) if len(names) == 1 else None
@@ -388,8 +379,6 @@ def fallback_dispatch(seed, methods):
     if len(allowed)==1:
         if any([t.value for t in part[:4]]==['result','.','success','('] for part in straight_statements(body)):
             found.update(allowed)
-    # Exactly two admitted names and two explicit call expressions. A third
-    # whitelist entry cannot acquire a route from the ternary's default arm.
     if len(allowed)==2:
         statements=list(straight_statements(body))
         for statement in statements:
@@ -402,8 +391,6 @@ def fallback_dispatch(seed, methods):
                     while j<len(parts) and parts[j].value!=':':j=pm[j]+1 if j in pm and parts[j].value in ('(','[','{') else j+1
                     if (j<len(parts) and any(t.value=='(' for t in parts[:j]) and any(t.value=='(' for t in parts[j+1:])
                             and replies_from_then(statements,sv[i-2])):found.update(allowed)
-    # A uniquely resolved call carrying this MethodCall may handle the one
-    # admitted name left after its early, returning named branches.
     for statement in straight_statements(body):
         sv=[t.value for t in statement]
         if '=>' in sv:continue
@@ -504,8 +491,6 @@ def fork_inventory(roots):
                     'scope':'source branch inventory; independent from MethodChannel registration'})
             if name=='file_picker' and path.name=='file_picker_ohos.dart' and 'toFilePath' in flat and 'readAsByteStream' in flat and 'File (' in flat:
                 row['findings'].append({'path':str(path),'kind':'OH_PICKER_URI_IS_NOT_LOCAL_FILE_CONTRACT','scope':'URI-to-local-File path requires an application copy/stream alternative; source evidence, no device claim'})
-        # A federated declaration is not evidence that its selected Dart entry
-        # and native package were present; show the actual dependency resolution.
         match=re.search(r'^\s{6}ohos:\s*\n\s{8}default_package:\s*(\w+)',text,re.M)
         channel_root=root
         if match:
@@ -519,9 +504,6 @@ def fork_inventory(roots):
                     if 'registerWith' in body or 'TargetPlatform' in body or 'UnsupportedError' in body:
                         row['sources'].append({'path':str(path),'sha256':sha(path)})
                         row['findings'].append({'path':str(path),'kind':'FEDERATED_ENTRY_SOURCE','scope':'registered declaration, not runtime registration proof'})
-        # Include the selected OH Dart package and any provided platform
-        # interface. A missing delegate/interface remains visible, never guessed
-        # from a sibling checkout or a package name alone.
         dart_roots=[channel_root]
         interface=name+'_platform_interface'
         if interface in text:
@@ -597,8 +579,6 @@ def application_overrides(source):
     tokens=values(wrapper)
     secret_guard=(has_sequence(tokens,['_injected','==','null'])
                   and has_sequence(tokens,['Platform','.','operatingSystem',')','==','ohos']))
-    # These are the actual five storage-field initializers/getters. An unrelated
-    # AppSecureStorage() occurrence must not certify the consumer's default.
     consumers=[
         ('app/lib/remote/secret_store.dart','SecureSecretStore',[
             'SecureSecretStore([FlutterSecureStorage? storage]) : _storage = AppSecureStorage(storage);',

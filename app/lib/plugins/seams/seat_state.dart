@@ -1,8 +1,3 @@
-// Providers behind the seats (docs/design/plugin-seams.md): the active host's
-// client inventory (§5), the adapter registry, and the hooks the islands
-// runtime and ui.json plug into. Nothing here runs until a PluginSeat is on
-// screen.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,11 +17,7 @@ import 'seat_planner.dart';
 import 'seat_preferences.dart';
 import 'slot_catalog.dart' show Slots;
 
-// ── Inventory ────────────────────────────────────────────────────────────────
 
-/// Tier A: the boot graph of the active host's web page; read again whenever
-/// the installed list changes. Null without a page (relay) or when it could
-/// not be read.
 final webBootProvider = FutureProvider.autoDispose<WebBootGraph?>((ref) async {
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
   if (client == null || !client.canReadWebBoot) return null;
@@ -38,9 +29,6 @@ final webBootProvider = FutureProvider.autoDispose<WebBootGraph?>((ref) async {
   }
 });
 
-/// Tier B: the bridge's occupancy table. Null when the bridge is not
-/// installed, the carrier has no pages, or the read failed. The islands
-/// runtime invalidates it after a probe island reported.
 final bridgeInventoryProvider = FutureProvider.autoDispose<BridgeInventory?>((ref) async {
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
   if (client == null || !client.canReadWebBoot) return null;
@@ -52,8 +40,6 @@ final bridgeInventoryProvider = FutureProvider.autoDispose<BridgeInventory?>((re
   }
 });
 
-/// The active host's inventory as the seats read it; null while not
-/// connected or before the bundle list arrived.
 final seatInventoryProvider = Provider.autoDispose<SeatInventory?>((ref) {
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
   final bundles = ref.watch(installedPluginsProvider.select((s) => s.value));
@@ -69,30 +55,20 @@ final seatInventoryProvider = Provider.autoDispose<SeatInventory?>((ref) {
   );
 });
 
-// ── Hooks ────────────────────────────────────────────────────────────────────
 
-/// The native adapters in priority order.
 final slotAdapterRegistryProvider = Provider<SlotAdapterRegistry>((ref) => SlotAdapterRegistry.standard());
 
-/// Whether islands may be planned: the islands runtime's memory policy and
-/// security gate.
 final islandBudgetProvider = Provider<IslandBudget>((ref) => ref.watch(liveIslandBudgetProvider));
 
-/// What [host]'s bridge says about its route guard (`routeGuard` in
-/// `/pua/v1/inventory`); null for a host other than the active one, or
-/// without the bridge. The islands' security gate reads it
-/// (`islandRouteGuardReportProvider`).
 final seatRouteGuardReportProvider = Provider.family<bool?, HostRef>((ref, host) {
   if (ref.watch(activeHostProvider) != host) return null;
   return ref.watch(bridgeInventoryProvider.select((s) => s.value?.routeGuard));
 });
 
-/// Explicit ui.json values win over the active host's local overlay choices.
 final seatOverridesProvider = Provider<SeatOverrides>((ref) {
   final host = ref.watch(activeHostProvider);
   final preferences = ref.watch(seatPreferencesProvider)[seatPreferenceHostKey(host)] ?? const <String, bool>{};
   final configured = ref.watch(uiSeatOverridesProvider);
-  // Do not flash a locally enabled overlay before a cached ui.json hide loads.
   final restored = ref.watch(uiConfigProvider(host).select((s) => s.restored));
   return SeatOverrides({
     ...configured.bySlot,
@@ -104,8 +80,6 @@ final seatOverridesProvider = Provider<SeatOverrides>((ref) {
   });
 });
 
-/// Draws the island for [items] (one or more items sharing [spec]);
-/// [fallback] is what to show when the island cannot come up.
 typedef IslandSeatBuilder = Widget Function(
   BuildContext context,
   IslandSpec spec,
@@ -113,11 +87,8 @@ typedef IslandSeatBuilder = Widget Function(
   WidgetBuilder fallback,
 );
 
-/// Draws one "open in DSH Web" entry.
 typedef WebLinkSeatBuilder = Widget Function(BuildContext context, SeatContext seat, SeatItem item);
 
-/// How seats draw what is not native. Unset parts draw nothing: an island
-/// shows its fallback, a web entry shows nothing.
 @immutable
 class SeatRenderers {
   const SeatRenderers({this.island, this.webLink});
@@ -126,8 +97,6 @@ class SeatRenderers {
   final WebLinkSeatBuilder? webLink;
 }
 
-/// `island` → the islands runtime's `IslandView`, `webLink` → the entry that
-/// opens DSH Web at the occupant.
 final seatRenderersProvider = Provider<SeatRenderers>(
   (ref) => SeatRenderers(
     island: (context, spec, items, fallback) => SeatIslandView(spec: spec, items: items, fallback: fallback),
@@ -135,10 +104,7 @@ final seatRenderersProvider = Provider<SeatRenderers>(
   ),
 );
 
-// ── Plans ────────────────────────────────────────────────────────────────────
 
-/// One seat: a slot at a place in the native UI, optionally narrowed to one
-/// package (a plugin's own page) or one cell.
 @immutable
 class SeatRequest {
   const SeatRequest({required this.slot, required this.placement, this.sessionId, this.package, this.cell});
@@ -162,7 +128,6 @@ class SeatRequest {
   int get hashCode => Object.hash(slot, placement, sessionId, package, cell);
 }
 
-/// A seat's context and planned items.
 @immutable
 class SeatPlan {
   const SeatPlan(this.seat, this.items);
@@ -170,18 +135,14 @@ class SeatPlan {
   final SeatContext seat;
   final List<SeatItem> items;
 
-  /// Items that draw something.
   List<SeatItem> get visible => [
     for (final item in items)
       if (item.mode != SeatMode.hidden) item,
   ];
 
-  /// Nothing to show: the seat renders nothing (and a page can leave out the
-  /// tab or entry that would lead to it).
   bool get isEmpty => visible.isEmpty;
 }
 
-/// The plan of one seat on the active host.
 final seatPlanProvider = Provider.autoDispose.family<SeatPlan, SeatRequest>((ref, request) {
   final host = ref.watch(activeHostProvider);
   final inventory = ref.watch(seatInventoryProvider);

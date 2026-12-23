@@ -1,5 +1,3 @@
-// Also runnable without a Flutter engine:
-// dart --packages=.dart_tool/package_config.json test/notify/schedule_authorization_checks.dart
 import 'dart:async';
 import 'dart:io';
 
@@ -125,7 +123,6 @@ Future<void> runScheduleAuthorizationChecks() async {
   final client = DshClient.withCarrier(carrier);
   ScheduleAuthorization? scope;
   try {
-    // The ready burst can precede the save's awaited connection startup.
     carrier.onReady = (link) => link.push(scheduleQuestionFrame('ready-burst'));
     scope = ScheduleAuthorization(client, sessionId: 's1');
     await scope.start();
@@ -137,7 +134,6 @@ Future<void> runScheduleAuthorizationChecks() async {
     _check(scope.requests.isEmpty, 'withdrawn card stayed visible');
     scope.dispose();
 
-    // Subscribe then replay: a request already buffered by the mux is not lost.
     carrier.link.push(scheduleQuestionFrame('before-subscribe'));
     await _flush();
     scope = ScheduleAuthorization(client, sessionId: 's1');
@@ -145,7 +141,6 @@ Future<void> runScheduleAuthorizationChecks() async {
     _check(scope.requests.single.eventId == 'before-subscribe', 'pending replay lost a fast request');
     final withdrawn = scope.requests.single;
     carrier.link.push({'type': 'cancel', 'eventId': withdrawn.eventId});
-    // Cancellation is synchronous in the mux, even before the broadcast fires.
     await scope.answer(withdrawn, [
       QuestionAnswer(withdrawn.questions.single.id, selected: ['授权 / Authorize']),
     ]);
@@ -180,7 +175,6 @@ Future<void> runScheduleAuthorizationChecks() async {
     await _flush();
     scope.dispose();
 
-    // New-session destination becomes known only after creation; replay then.
     scope = ScheduleAuthorization(client);
     await scope.start();
     carrier.link.push(scheduleQuestionFrame('new-session', session: 'new-1'));
@@ -251,8 +245,6 @@ Future<void> runScheduleAuthorizationChecks() async {
     _check(carrier.results.last['eventId'] == 'exit-before-delivery', 'exit lost a request queued before broadcast');
     _check((carrier.results.last['outcome']! as Map)['kind'] == 'rejected', 'fast exit did not reject safely');
 
-    // Retired page/Host scope cancels only its own pending authorization, on
-    // the original client; stale callbacks cannot authorize it or the new Host.
     final nextCarrier = _Carrier();
     final nextClient = DshClient.withCarrier(nextCarrier);
     final next = ScheduleAuthorization(nextClient, sessionId: 's1');

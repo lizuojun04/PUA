@@ -6,8 +6,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
-// This coordinator runs outside O0 so it can launch/kill real isolated actors.
-// --strict is passed to the actors; they verify all four O0 constraints.
 const strict = process.env.DSH_TEST_LOCK_STRICT === '1';
 if (strict) assert.ok(process.env.DSH_TEST_SIM_PRELOAD);
 assert.equal(process.version, 'v24.22.1');
@@ -140,7 +138,6 @@ test('SIGKILL of holder releases kernel lock without deleting or replacing the f
 test('protocol negative control: replacing a held lock pathname creates a different lock domain', { timeout: 20000 }, async () => {
   await fixture(async ({ lockPath, initial, start }) => {
     const owner = start(); await ready(owner); assert.equal((await attempt(owner)).acquired, true);
-    // Deliberate fault only in this owned fixture. Production must never do it.
     await unlink(lockPath); await writeFile(lockPath, 'foreign replacement\n', { mode: 0o600 });
     const replacement = await stat(lockPath, { bigint: true });
     assert.notEqual(replacement.ino, initial.ino);

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 DeepSeek
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
-// Local changes: the phone actions (share, save to Downloads, copy path),
-// thumbnails, and the "generated files" card for turns without deliverables.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -27,28 +25,12 @@ import '../../common/expand_reveal.dart';
 import 'change_card.dart' show copyPath;
 import 'chat_card.dart';
 
-/// 一轮结束时的**产物卡**:这一轮交付(`present`)或生成的文件。
-///
-/// ```
-/// ┌──────────────────────────────────────┐
-/// │ ▣ 交付了 3 个文件                     │
-/// │ [▦] 季度销售报告.pdf               ⋯ │
-/// │     季度汇总                          │
-/// │ [▤] trend.png                      ⋯ │
-/// │     图片 · PNG · 84.2 KB              │
-/// │ 全部 6 个文件 ⌄                       │
-/// └──────────────────────────────────────┘
-/// ```
-///
-/// 点一行:图片 / Markdown / 文本在 App 里预览,其余交给手机上的应用打开;
-/// ⋯ 或长按:打开、用其他应用打开、分享、存到「下载」、复制路径。
 class ArtifactCard extends StatefulWidget {
   const ArtifactCard({super.key, required this.sessionId, required this.group});
 
   final String sessionId;
   final TurnArtifacts group;
 
-  /// 收起时最多列几个(官方 Web 同为 4)。
   static const shownCount = 4;
 
   @override
@@ -103,20 +85,14 @@ class _ArtifactCardState extends State<ArtifactCard> {
   }
 }
 
-/// What a file action is doing right now.
 enum _Busy { fetching, opening, saving }
 
-/// 一个文件一行:缩略图 / 类型图标、文件名、说明(或类型 · 大小),⋯ 操作。
-///
-/// 动作的进度和结果写在说明那一行:成功的提示停 5 秒后恢复(官方同款),
-/// 失败的留到下一次尝试。
 class ArtifactTile extends ConsumerStatefulWidget {
   const ArtifactTile({super.key, required this.sessionId, required this.artifact, this.dense = false});
 
   final String sessionId;
   final Artifact artifact;
 
-  /// 会话详情的清单里用:左右留白小一些。
   final bool dense;
 
   @override
@@ -169,7 +145,6 @@ class _ArtifactTileState extends ConsumerState<ArtifactTile> {
       if (note == null) {
         setState(() => _busy = null);
       } else {
-        // Saved, after its progress ring: landed. Opening is just a hand-off.
         if (busy == _Busy.saving) Feel.finished();
         _report(note);
       }
@@ -281,10 +256,8 @@ class _ArtifactTileState extends ConsumerState<ArtifactTile> {
       child: InkWell(
         onTap: busy ? null : feelTap(_tap),
         onLongPress: busy ? null : feelPress(_menu),
-        // The long press is felt above; InkWell's own would buzz a second time.
         enableFeedback: busy,
         child: Padding(
-          // 右 6:⋯ 的 40 点按格里图标居中,字形右缘正好落在 16。
           padding: EdgeInsets.fromLTRB(widget.dense ? 12 : 16, 8, 6, 8),
           child: Row(
             children: [
@@ -346,7 +319,6 @@ class _ArtifactTileState extends ConsumerState<ArtifactTile> {
   }
 }
 
-/// 40×40 的文件图标块;图片换成缩略图(取得到时)。
 class ArtifactThumb extends ConsumerWidget {
   const ArtifactThumb({super.key, required this.sessionId, required this.artifact, this.size = 40});
 
@@ -385,7 +357,6 @@ class ArtifactThumb extends ConsumerWidget {
     return SizedBox.square(
       dimension: size,
       child: DecoratedBox(
-        // 官方:图标底块浅色 50% 白、深色 5% 白,外加一圈细描边。
         decoration: ShapeDecoration(
           color: Colors.white.withValues(alpha: dark ? 0.05 : 0.5),
           shape: Squircle.border(10, side: border),
@@ -415,7 +386,6 @@ IconData artifactIcon(ArtifactKind kind) => switch (kind) {
   ArtifactKind.other => AppIcons.file,
 };
 
-/// 类型色:跟常见办公软件的习惯走(PDF 红、表格绿、演示橙、文档蓝)。
 Color artifactColor(BuildContext context, ArtifactKind kind) {
   final dsh = DshColors.of(context);
   final colors = Theme.of(context).colorScheme;
@@ -429,7 +399,6 @@ Color artifactColor(BuildContext context, ArtifactKind kind) {
   };
 }
 
-/// 产物的操作。
 enum ArtifactAction {
   preview(AppIcons.preview),
   open(AppIcons.openExternal),
@@ -467,9 +436,6 @@ enum ArtifactAction {
   };
 }
 
-/// The menu title follows [SheetTitleBar]'s dismissal policy. Description
-/// and path sit directly below the name; only a button-only header reserves
-/// a trailing close key.
 class _MenuHead extends StatelessWidget {
   const _MenuHead({required this.name, required this.details});
 
@@ -495,7 +461,6 @@ class _MenuHead extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  // Stops 8 before the key, like the bar's title.
                   padding: EdgeInsets.only(right: showClose ? _hit + 8 - _slack : 0),
                   child: Semantics(
                     header: true,
@@ -522,8 +487,6 @@ class _MenuHead extends StatelessWidget {
   }
 }
 
-/// 一个产物的操作菜单。[canFetch] = false(连接读不了文件)时只能复制路径;
-/// [officeToPdf]:Host 能把 Office 文件转成 PDF 预览。
 Future<ArtifactAction?> showArtifactMenu(
   BuildContext context, {
   required Artifact artifact,
@@ -532,8 +495,6 @@ Future<ArtifactAction?> showArtifactMenu(
 }) {
   final l10n = context.l10n;
   final harmony = ProviderScope.containerOf(context, listen: false).read(operatingSystemProvider) == 'ohos';
-  // HarmonyOS has no /sdcard: a path that reads like one isn't in this phone's Downloads.
-  // A turn snapshot can differ from the current file at its original path.
   final inDownloads = !harmony && !artifact.snapshotImage && artifact.inPhoneDownloads;
   Feel.tick();
   return showAppSheet<ArtifactAction>(
@@ -594,7 +555,6 @@ Future<ArtifactAction?> showArtifactMenu(
               SheetGroup(
                 children: [
                   for (final action in actions)
-                    // 二级弹层:线性图标、次级色,不铺彩色底(page-design §4)。
                     SettingsTile(
                       icon: action.icon,
                       tinted: false,

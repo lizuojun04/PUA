@@ -4,8 +4,6 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 const denied = message => Object.assign(new Error(`EACCES: IOS_GUEST_PATH_DENIED: ${message}`), { code: 'EACCES' });
 const inside = (root, path) => root === '/' ? isAbsolute(path) : path === root || path.startsWith(root + sep);
 
-// Root separators and root '.' components do not change an absolute path.
-// Keep the mount suffix untouched, including '..', links and literal names.
 export function guestAliasPath(path) {
   if (typeof path !== 'string') return undefined;
   const alias = path.replace(/^\/+(?:\.\/+)*/u, '/');
@@ -20,9 +18,6 @@ function directory(path) {
   return canonical;
 }
 
-// Resolves the existing prefix for file-tool destinations that do not exist yet.
-// Native execution still has to bind root FDs and enforce every operation; this
-// trusted path conversion is not a substitute for that native boundary.
 function canonicalDestination(path) {
   let current = path;
   const missing = [];
@@ -69,12 +64,10 @@ export class GuestPaths {
     if (typeof path !== 'string' || path.includes('\0')) throw denied('Invalid guest path');
     path = guestAliasPath(path) ?? path;
     const mount = this.mounts.find(row => path === row.guest || path.startsWith(row.guest + '/'));
-    if (!mount) return undefined; // Other local paths retain the existing provider.
+    if (!mount) return undefined;
     const suffix = path.slice(mount.guest.length);
     if (suffix.split('/').includes('..')) throw denied('Guest aliases do not accept parent traversal');
     const target = join(mount.host, suffix);
-    // lstat must observe a leaf link, including a dangling one. Resolve its
-    // parent for confinement without turning that link into a regular file.
     const canonical = !followFinalLink && target !== mount.host
       ? join(canonicalDestination(dirname(target)), basename(target))
       : canonicalDestination(target);

@@ -1,4 +1,3 @@
-// Real controller fork, SessionData and Agent model state; defaults are the controlled configuration boundary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, events } from './fixtures/input-receipts-runtime.mjs';
@@ -8,7 +7,6 @@ for (const origin of [undefined, 'side']) for (const reasoningEffort of [undefin
     const f = await fixture(t), live = await f.open();
     const source = live.agent;
     const configured = live.ctx.agentDefaultModel.currentSelection();
-    // A no-request completed turn is a valid fork source but has no model choice to inherit.
     source.session.append('turn/start', { turn: 1 });
     source.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
     const before = events(source);

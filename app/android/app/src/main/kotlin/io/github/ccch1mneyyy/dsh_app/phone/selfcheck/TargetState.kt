@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.selfcheck
 
-/** Actual target lifecycle memory. Android callbacks and task snapshots feed this same state. */
 internal class TargetState(val targetRun: String, val profile: TargetContract.Profile = TargetContract.Profile.C1) {
     data class Facts(
         val launchAttempted: Boolean,
@@ -36,11 +35,6 @@ internal class TargetState(val targetRun: String, val profile: TargetContract.Pr
         true
     }
 
-    /**
-     * Immediately before the single startActivity call, after all UI preconditions. In lock task mode
-     * (screen pinning included) Android drops a new task with no error and no Activity, and an attempted
-     * launch without an Activity can never be told apart from a delayed one, so it is not attempted.
-     */
     fun attempt(lockTaskActive: Boolean = false): Boolean = synchronized(lock) {
         if (sealed || attempted || !scheduled || lockTaskActive) return false
         attempted = true
@@ -50,10 +44,6 @@ internal class TargetState(val targetRun: String, val profile: TargetContract.Pr
     fun launchReturned() = synchronized(lock) { launchFinished = true; lock.notifyAll() }
     fun seal() = synchronized(lock) { sealed = true; lock.notifyAll() }
 
-    /**
-     * Even a wrong-display or sealed late creation is a fact, but it must not draw the target. Only the
-     * relaunch of a configuration-destroyed instance succeeds it; cleanup then finishes that replacement.
-     */
     fun register(value: Any, displayId: Int, actualTaskId: Int): Boolean = synchronized(lock) {
         if (displayId == 0) wrongMain = true
         if (finalized || instance != null && instance !== value && !relaunching) return false
@@ -68,7 +58,6 @@ internal class TargetState(val targetRun: String, val profile: TargetContract.Pr
         allowed
     }
 
-    /** Actual main job admission, not evidence that pixels were drawn or captured. */
     fun advance(value: Any, displayId: Int, stage: TargetContract.FrameStage): Boolean = synchronized(lock) {
         if (profile != TargetContract.Profile.C2 || sealed || finalized || destroyedForFinish ||
             instance !== value || !created || displayId <= 0 || displayId != expectedDisplay ||
@@ -79,7 +68,6 @@ internal class TargetState(val targetRun: String, val profile: TargetContract.Pr
 
     fun destroyed(value: Any, finishing: Boolean, changingConfiguration: Boolean): Boolean = synchronized(lock) {
         if (instance !== value) return false
-        // Configuration destruction cannot acknowledge this run's requested final close; its replacement must.
         destroyedForFinish = finishing && !changingConfiguration
         relaunching = changingConfiguration
         destroyedStamp = null
@@ -89,7 +77,6 @@ internal class TargetState(val targetRun: String, val profile: TargetContract.Pr
         destroyedForFinish
     }
 
-    /** Called only by the original main-queue barrier after framework window teardown. */
     fun teardownCompleted(value: Any) = synchronized(lock) {
         if (instance !== value || !destroyedForFinish) return
         destroyedStamp = Any()
@@ -99,10 +86,8 @@ internal class TargetState(val targetRun: String, val profile: TargetContract.Pr
 
     fun instance(): Any? = synchronized(lock) { instance }
     fun hasCreated(): Boolean = synchronized(lock) { created }
-    // Capture BEFORE the Binder query. A reply begun before the barrier cannot prove final empty.
     fun taskReadStamp(): Any? = synchronized(lock) { destroyedStamp }
 
-    /** Values come from the actual AppTask's TaskInfo; identity is checked again, not pre-approved. */
     fun observeTask(
         readStamp: Any?,
         actualTaskId: Int, componentClass: String?, identifier: String?, displayId: Int,
@@ -125,7 +110,6 @@ internal class TargetState(val targetRun: String, val profile: TargetContract.Pr
         Facts(attempted, created, closed, wrongMain, sealed && !closed)
     }
 
-    /** Drop the destroyed Activity reference only after both local and structural facts agree. */
     fun finishIfClosed(): Boolean = synchronized(lock) {
         if (!facts().closed) return false
         finalized = true
@@ -133,6 +117,5 @@ internal class TargetState(val targetRun: String, val profile: TargetContract.Pr
         true
     }
 
-    /** Waits for real callbacks only; the caller's bounded timeout never supplies a success fact. */
     fun awaitChange(millis: Long) = synchronized(lock) { lock.wait(millis.coerceAtLeast(1)) }
 }

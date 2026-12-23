@@ -89,7 +89,7 @@ static void *read_output(void *argument) {
     if (error == ECANCELED) {
       dsh_job_bridge_abandon(b);
       error = 0;
-      continue; // Explicitly dropped, not added to delivered/ACK.
+      continue;
     }
     if (error)
       break;
@@ -219,8 +219,6 @@ int dsh_job_bridge_finish(dsh_job_bridge *b, unsigned timeout_ms, int *status) {
   }
   b->finishing = true;
   pthread_mutex_unlock(&b->lock);
-  // Normal work has no total runtime deadline. Only cancellation/abandonment
-  // starts the bounded cleanup window. The output callback must wake on Env loss.
   int e = dsh_job_threads_seal(b->threads, b->id);
   while (!e) {
     enum dsh_thread_state state;
@@ -268,8 +266,6 @@ int dsh_job_bridge_finish(dsh_job_bridge *b, unsigned timeout_ms, int *status) {
       e = EIO;
   }
   pthread_mutex_lock(&b->lock);
-  // Once all waits have completed (or failed), stop further input without
-  // treating this cleanup as successful guest EOF or cancellation.
   if (b->stdin_fd >= 0) { close(b->stdin_fd); b->stdin_fd = -1; }
   if (!e) {
     *status = b->status;

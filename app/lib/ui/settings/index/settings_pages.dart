@@ -1,7 +1,3 @@
-// The page behind each [SettingsPageId], and what a settings link
-// (`pua://open/<id>`) opens: a page by one of its link ids, or the page a
-// row is on.
-
 import 'package:flutter/material.dart';
 
 import '../../account/account_page.dart';
@@ -48,8 +44,6 @@ import 'spots.dart';
 
 export 'spots.dart';
 
-/// The page for [id]; [sessionId] is the conversation open in the chat (权限
-/// shows its preset).
 Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.hub => const SettingsScreen(),
   SettingsPageId.appearance => const AppearancePage(),
@@ -74,7 +68,6 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.systemAccess => const SystemAccessPage(),
   SettingsPageId.diagnostics => const DiagnosticsPage(),
   SettingsPageId.models => const ModelChannelsPage(),
-  SettingsPageId.agentChannels => const ModelChannelsPage(),
   SettingsPageId.engineParams => const EngineSettingsHubPage(),
   SettingsPageId.subagent => const SubagentSettingsPage(),
   SettingsPageId.agentLoop => const AgentLoopSettingsPage(),
@@ -94,16 +87,12 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.about => const AboutPage(),
 };
 
-/// What a settings link id opens: a page (by any of its link ids), or the
-/// page a row is on. Null for ids the index doesn't know.
 Widget? settingsPageForLink(String id, {String? sessionId}) {
   if (SettingsIndex.pageForLink(id) case final page?) return settingsPage(page.id, sessionId: sessionId);
   if (SettingsIndex.spotForLink(id) case final spot?) return spotPage(spot, sessionId: sessionId);
   return null;
 }
 
-/// Where [spot] leads: the page it opens, or the page it is on with the row
-/// brought into view and lit.
 Widget spotPage(SettingSpot spot, {String? sessionId}) => spot.isEntry
     ? settingsPage(spot.opens!, sessionId: sessionId)
     : SpotFocus(
@@ -111,7 +100,5 @@ Widget spotPage(SettingSpot spot, {String? sessionId}) => spot.isEntry
         child: settingsPage(spot.page, sessionId: sessionId),
       );
 
-/// Pushes [spotPage] straight over the current page, without the pages in
-/// between: back returns here.
 Future<void> openSpot(BuildContext context, SettingSpot spot, {String? sessionId}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => spotPage(spot, sessionId: sessionId)));

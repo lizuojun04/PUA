@@ -12,8 +12,6 @@ void main() {
     final worker = RegexWorker();
     addTearDown(worker.close);
     final engine = WorldInfoEngine(worker: worker);
-    // Literal winners and draw counts from the fixed-ST original group functions.
-    // A/B map to numeric uid 0/1; each row remains one part of this registration.
     const rows = <(String, List<String>, double, bool, List<String>, String, int)>[
       ('ordinary integer pair', ['100', '100'], 0.75, false, ['1'], 'BODY_B', 1),
       ('two exact powers cross int64 sum', [_largeJson, _largeJson], 0.75, false, ['1'], 'BODY_B', 1),
@@ -41,7 +39,7 @@ void main() {
           books: [book],
           messages: const [WorldInfoMessage('H')],
           maxContext: 10000,
-          tokenCount: (text) => text.length, // Explicit UTF-16 toy counter with ample budget.
+          tokenCount: (text) => text.length,
           settings: WorldInfoSettings.fromJson(_settings),
           random: () {
             draws++;
@@ -200,7 +198,6 @@ void main() {
     final done = events.whereType<TavernTurnDone>().single;
     expect((done.message.text, done.finishReason), ('OK', 'stop'));
     expect(requests, hasLength(1));
-    // Independent deep copy of the full finalized body from the ordinary positive control.
     final ordinaryBody = _copy(requests.single.body);
     expect(ordinaryBody['messages'], const [
       {'role': 'system', 'content': 'BODY_B'},
@@ -218,7 +215,7 @@ void main() {
     ownedEngine = engine;
     facade = engine;
     await checkSaved(ordinary, done.message.nodeId, ordinaryBody);
-    await checkBook(target); // Both imported weights must still be int 2^62 after a real reopen.
+    await checkBook(target);
     expect((await facade.path(target.chatId)).map((message) => (message.nodeId, message.text)), [
       (target.greetingId, 'G'),
     ]);
@@ -226,7 +223,6 @@ void main() {
     stdout.writeln('WI_WEIGHT_NUMBER_READY');
 
     final targetEvents = await facade.send(target.chatId, 'H').toList();
-    // First target assertion: all finalized bodies, before any target count/index/success check.
     expect(requests.map((request) => request.body).toList(), [ordinaryBody, ordinaryBody]);
     expect(targetEvents.whereType<TavernTurnFailed>(), isEmpty);
     final targetDone = targetEvents.whereType<TavernTurnDone>().single;

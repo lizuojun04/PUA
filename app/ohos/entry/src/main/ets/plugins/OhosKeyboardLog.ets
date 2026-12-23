@@ -1,4 +1,3 @@
-// Own-window geometry only. No input text, IME/system log scan, disk or polling.
 import hilog from '@ohos.hilog';
 import window from '@ohos.window';
 import { Any } from '@ohos/flutter_ohos';

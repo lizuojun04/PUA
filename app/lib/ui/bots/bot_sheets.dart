@@ -1,6 +1,3 @@
-// Small sheets the Bot pages share: edit one text, pick Bots, confirm a
-// deletion.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
@@ -12,7 +9,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'bot_avatar.dart';
 
-/// Edits one text in a sheet; the new text, or null when closed.
 Future<String?> showTextEditSheet(
   BuildContext context, {
   required String title,
@@ -109,7 +105,6 @@ class _TextEditSheetState extends State<_TextEditSheet> {
   }
 }
 
-/// Picks Bots from [bots]: several, or one when [single].
 Future<List<String>?> showBotPickerSheet(
   BuildContext context, {
   required String title,
@@ -240,7 +235,6 @@ class _BotPickerSheetState extends State<_BotPickerSheet> {
   }
 }
 
-/// 「删除…？」 with a red confirm; true when confirmed.
 Future<bool> confirmDelete(BuildContext context, {required String title, required String body}) async {
   final ok = await showAppDialog<bool>(
     context: context,

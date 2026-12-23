@@ -1,4 +1,3 @@
-// Actual F runner, Domain/JSON and filesystem. Model and fixed agent remain explicit peers.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createServer, request as httpRequest} from 'node:http';
@@ -64,7 +63,6 @@ test('F foreground entry avoids copying saved private inputs before the real run
       return Reflect.apply(nativeClone, this, args);
     };
     f.runner.foreground = function (...args) {
-      // Observe only the synchronous store entry, then preserve the real delegate.
       counting = false; delegated++;
       gateUnchanged = JSON.stringify(f.store.stored(f.body.taskId)) === serialized;
       assert.deepEqual(args, [f.body.taskId, before.taskRev, signal]);

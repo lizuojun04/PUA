@@ -95,8 +95,6 @@ void main() {
     }
   }
 
-  // A read-only host's rows are untappable but keep full opacity, like the
-  // details page's other read-only rows; only a refresh dims them.
   for (final entity in ['bot', 'room']) {
     testWidgets('$entity read-only memory rows keep full opacity', (t) async {
       usePhoneView(t);

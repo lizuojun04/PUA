@@ -4,8 +4,6 @@ import UIKit
 import UniformTypeIdentifiers
 import Darwin
 
-/// Setup-only channel. It is never registered as a model tool, and never returns
-/// pairing bytes, a Keychain value, an import URL, or a native launch credential.
 @MainActor
 final class IOSPhoneLink: NSObject, FlutterStreamHandler, @preconcurrency UIDocumentPickerDelegate {
   static let shared = IOSPhoneLink()
@@ -232,8 +230,6 @@ final class IOSPhoneLink: NSObject, FlutterStreamHandler, @preconcurrency UIDocu
           (failure.code == "ERR_PHONE_DDI_REQUIRED" || failure.code == "ERR_PHONE_DDI_CACHE_REQUIRED"),
           let name = failure.variant, let variant = IOSPhoneDDICache.Variant(rawValue: name) {
           self.neededDDIVariant = variant
-          // Only fetch over the network when the user explicitly confirmed the
-          // download-and-mount disclosure, never after a cache-only confirmation.
           if mount, allowInlineDownload, failure.code == "ERR_PHONE_DDI_CACHE_REQUIRED", live() {
             do {
               try await self.cache.prepare(variant) { [weak self] done, total in
@@ -289,8 +285,6 @@ final class IOSPhoneLink: NSObject, FlutterStreamHandler, @preconcurrency UIDocu
     let selected = choice; choice = nil
     let picked = pickedFile; pickedFile = nil
     let oldModal = modal; modal = nil; progress = [:]
-    // Snapshot and detach every old resource before native/status callbacks can
-    // reenter and begin another setup operation.
     if let retired { pairingReader.cancel(ownerID: retired) }
     oldTask?.cancel()
     if let retired { core.stop(ownerID: "settings:" + retired.uuidString) }
@@ -313,8 +307,6 @@ final class IOSPhoneLink: NSObject, FlutterStreamHandler, @preconcurrency UIDocu
         alert.addAction(UIAlertAction(title: label, style: id == "cancel" ? .cancel : .default) { [weak self, weak alert] _ in
           guard let self, let currentAlert = alert, self.modal === currentAlert else { return }
           let callback = self.choice; self.choice = nil; self.modal = nil
-          // The following step may present Files. Wait until this alert is
-          // actually gone instead of presenting from a dismissing controller.
           if currentAlert.presentingViewController != nil {
             currentAlert.dismiss(animated: true) { callback?.resume(returning: id) }
           } else {
@@ -350,8 +342,6 @@ final class IOSPhoneLink: NSObject, FlutterStreamHandler, @preconcurrency UIDocu
 
   private func removeLegacy() throws {
     guard let legacy, FileManager.default.fileExists(atPath: legacy.path) else { return }
-    // Remove only the app's historical import location; never delete the file
-    // selected from Files. A symlink itself is removed, not its target.
     guard unlink(legacy.path) == 0 else { throw IOSPhonePairingError.storage }
   }
   @objc private func enteredBackground() {
@@ -381,10 +371,6 @@ private enum IOSPhonePairingReadError: String, Error {
   case cancelled = "ERR_PHONE_CANCELLED"
 }
 
-/// One physical file-provider read at a time. Cancellation releases only the
-/// awaiting UI operation; the slot remains occupied until the synchronous
-/// coordinator and its scoped read actually return. No credentials are written
-/// here, and a cancelled job's late Data never resumes a new operation.
 @MainActor
 private final class IOSPhonePairingFileReader {
   @MainActor
@@ -423,8 +409,6 @@ private final class IOSPhonePairingFileReader {
         self.cancel(pending)
       }
     })
-    // The task flag is checked as well as the per-job latch: a worker return
-    // and the queued cancellation callback may race on the main actor.
     guard !Task.isCancelled, !pending.cancelled else { throw IOSPhonePairingReadError.cancelled }
     return data
   }
@@ -440,7 +424,6 @@ private final class IOSPhonePairingFileReader {
     let continuation = pending.continuation
     pending.continuation = nil
     continuation?.resume(throwing: IOSPhonePairingReadError.cancelled)
-    // Keep `active`: cancelling this waiter does not stop NSFileCoordinator.
   }
 
   private func finished(_ pending: Read, result: Result<Data, Error>) {
@@ -457,9 +440,6 @@ private final class IOSPhonePairingFileReader {
     defer { if accessed { url.stopAccessingSecurityScopedResource() } }
     var coordinationError: NSError?
     var result: Result<Data, Error> = .failure(IOSPhonePairingError.invalid)
-    // A new coordinator is created and used only on this worker invocation.
-    // It may wait on a provider/download; no main-thread work waits synchronously
-    // for it, and no second physical read starts while it remains in flight.
     NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { selected in
       do {
         let descriptor = open(selected.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)

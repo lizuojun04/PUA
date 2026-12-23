@@ -211,8 +211,6 @@ void main() {
     expect(firstSticky['end'], 6);
     expect(firstSticky['triggeredVersion'], 'one');
 
-    // Return to an actual ancestor before any of the three domains consumed.
-    // The same durable proposal remains eligible on this independent branch.
     await h.engine.selectNode(chat, greeting);
     expect((await _saved(h.engine, chat)).containsKey('dshgoPackRuntime'), isFalse);
     final branchB = await _send(h, chat, 'ember', 'branch B');
@@ -224,8 +222,6 @@ void main() {
     expect(rowB['events'], rowA['events']);
     expect(_worldEntry(rowB)['matches'], 1);
 
-    // A real version change keeps the stable entry and its triggering policy.
-    // Only the content changes; sticky/cooldown declarations are identical.
     final second = await _worldPack(h, 'two', 'PACK-WI-TWO');
     final upgraded = await h.engine.updateGameplayBindings(
       scope,
@@ -306,9 +302,6 @@ void main() {
     addTearDown(store.close);
     final scope = TavernPackScopeTarget(kind: TavernGameplayScope.chat, targetId: chat);
 
-    // displayText captures bindings synchronously, then yields at its real
-    // card/name read. A committed external write must be observed on resume
-    // even when the admitted scope was empty and no engine event was emitted.
     final first = h.engine.displayText(chat, text: 'TOKEN', role: TavernRole.user);
     store.updateGameplayBindingsData(
       scope,
@@ -369,8 +362,6 @@ void main() {
       zoneSpecification: ZoneSpecification(
         createTimer: (self, parent, zone, duration, callback) {
           final timer = parent.createTimer(zone, duration, callback);
-          // The real worker creates its deadline after this job's initial
-          // guards and before dispatch. Keep the deadline and timer intact.
           if (changes == 0 && duration == limits.timeout) {
             changes++;
             try {
@@ -468,9 +459,6 @@ void main() {
     expect(_requestText(request.body), isNot(contains('UNUSED-PACK-WI')));
     expect(await _saved(h.engine, chat), before);
 
-    // This other chat really has an empty binding vector. The damaged file
-    // belongs only to the first chat; no disabled/removed row stands in for
-    // an absent scope here.
     final other = await h.engine.createChat(actor);
     final otherContext = await h.context(other, characterId: actor, instanceId: 'late-resource-context');
     final scope = TavernPackScopeTarget(kind: TavernGameplayScope.chat, targetId: other);

@@ -386,7 +386,6 @@ void main() {
 
     final deepseek = resolve('https://api.deepseek.com/v1').body('rules', 'screen');
     expect(deepseek['thinking'], {'type': 'disabled'});
-    // A model override still wins over a detected endpoint default.
     expect(deepseek['max_completion_tokens'], 2000);
     expect(deepseek, isNot(contains('store')));
     final standard = resolve('https://api.openai.com/v1').body('rules', 'screen');

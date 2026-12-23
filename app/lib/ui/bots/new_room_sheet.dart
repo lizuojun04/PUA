@@ -1,7 +1,3 @@
-// 新建群聊: pick at least two Bots, optionally a
-// name; the admin is DS Bot's default (a Main Bot among them). The admin
-// greets the new group and asks what it is for.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,7 +14,6 @@ import 'bot_avatar.dart';
 import 'room_chat_page.dart';
 import 'bot_creation_scope.dart';
 
-/// DS Bot's limit on members of one group.
 const roomMaxMembers = 12;
 
 Future<void> showNewRoomSheet(BuildContext context) async {

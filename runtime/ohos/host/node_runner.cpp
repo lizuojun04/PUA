@@ -18,7 +18,6 @@ bool active = false;
 bool stop_requested = false;
 
 int RejectStartup(const char* code) {
-  // Never echo NODE_OPTIONS, paths, DSH arguments or other environment values.
   std::fprintf(stderr, "%s: invalid dedicated OHOS Node startup contract\n", code);
   return 64;
 }
@@ -63,8 +62,6 @@ int RunEnvironment(node::MultiIsolatePlatform* platform,
       active_environment = env;
       if (stop_requested) node::Stop(env);
     }
-    // An empty callback selects Node's normal CLI entry and its --import chain.
-    // Do not replace this with a handwritten require()/import() bootstrap.
     if (!node::LoadEnvironment(env, node::StartExecutionCallback{}).IsEmpty()) {
       result = node::SpinEventLoop(env).FromMaybe(1);
     }
@@ -77,11 +74,8 @@ int RunEnvironment(node::MultiIsolatePlatform* platform,
   }
   return has_explicit_exit ? explicit_exit : result;
 }
-}  // namespace
+}
 
-// A dedicated OHOS host entry, not a general Node CLI option parser.
-// The Ark-side host owns the one-start-per-application guard and keeps this
-// library resident. All validation precedes registration and V8 initialization.
 extern "C" __attribute__((visibility("default")))
 int dsh_node_start(int argc, char** argv) {
   const char* node_options = std::getenv("NODE_OPTIONS");
@@ -108,7 +102,6 @@ int dsh_node_start(int argc, char** argv) {
       argv[main_index][0] != '/') {
     return RejectStartup("ERR_OHOS_HOST_ARGV");
   }
-  // Arguments after the absolute DSH entry belong to DSH, not to Node.
   if (started.exchange(true)) return RejectStartup("ERR_OHOS_HOST_ALREADY_STARTED");
   {
     std::lock_guard<std::mutex> lock(environment_mutex);
@@ -148,8 +141,6 @@ int dsh_node_start(int argc, char** argv) {
   return result;
 }
 
-// node::Stop is the public embedder cancellation API, not a process signal.
-// The lock prevents the Environment from being destroyed during this call.
 extern "C" __attribute__((visibility("default")))
 int dsh_node_stop() {
   std::lock_guard<std::mutex> lock(environment_mutex);

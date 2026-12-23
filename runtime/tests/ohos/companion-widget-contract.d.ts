@@ -1,4 +1,3 @@
-// Host-only declaration boundaries; not HarmonyOS SDK headers or ArkTS proof.
 declare const console: { error(message: string): void };
 declare module '@ohos.base' { export interface BusinessError extends Error { code: number; } }
 declare module '@ohos.app.ability.common' {
@@ -64,7 +63,6 @@ declare module '@ohos/flutter_ohos' {
     getUniqueClassName(): string; onAttachedToEngine(binding: FlutterPluginBinding): void;
     onDetachedFromEngine(binding: FlutterPluginBinding): void;
   }
-  // MethodCall.args verified against pinned official flutter.har MethodCall.ets.
   export interface MethodCall { method: string; args: Object | null | undefined; }
   export interface MethodResult { success(value: Object | null): void; error(code: string, message: string, details: Object | null): void; notImplemented(): void; }
   export interface MethodCallHandler { onMethodCall(call: MethodCall, result: MethodResult): void; }

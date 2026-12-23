@@ -1,4 +1,3 @@
-// The open-source licences page: every bundled third-party notice is registered once,
 // with the copyright line and licence THIRD_PARTY_NOTICES.md gives it.
 
 import 'dart:io';
@@ -9,7 +8,6 @@ import 'package:dsh_app/ui/settings/font_licenses.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Package name → a line its entry must carry, also found in THIRD_PARTY_NOTICES.md.
 const _expected = <String, String>{
   'Google ML Kit Text Recognition (Chinese)': 'com.google.mlkit:text-recognition-chinese:16.0.1',
   'PiPilot': 'Copyright (c) 2026 CikeSeven',
@@ -211,7 +209,6 @@ void main() {
     }
     expect(textOf('Unicode Character Database (15.0.0)'), File('tool/unicode-15.0-LICENSE.txt').readAsStringSync());
     // The canvas libraries: their own LICENSE files, as published (npm tarball integrity in
-    // THIRD_PARTY_NOTICES.md), and the shipped builds those files go with.
     for (final (package, license, build, licenseSha, buildSha) in [
       (
         'jQuery',
@@ -243,7 +240,6 @@ void main() {
       ),
     ]) {
       expect(textOf(package), File(license).readAsStringSync(), reason: package);
-      // YAML's is ISC, the others MIT.
       expect(
         textOf(package),
         contains(package.startsWith('YAML') ? 'Permission to use, copy, modify' : _mit),

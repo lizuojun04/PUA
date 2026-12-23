@@ -14,8 +14,6 @@ test('real startup close result controls actual Owner files, flock and Control',
   const f = await ownerFixture(t);
   const native = loadLinuxNative({ nativeLibraryDirectory: process.env.DSH_TEST_STARTUP_NATIVE });
   let owner;
-  // Fault only this private generated config: drive0 actually opens, drive1
-  // actually fails ENOENT before guest CPU dispatch. No fake native result.
   f.internals.createSession = path => {
     const config = JSON.parse(readFileSync(path, 'utf8'));
     process.env.DSH_TEST_STARTUP_DISK = config.drive0.file;

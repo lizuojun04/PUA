@@ -1,6 +1,3 @@
-// A provider invalidation retires model replies before a lazy rebuild.
-// Real DshClient and loopback HTTP/WS; no provider read or pump is inserted
-// between invalidation and completion in the first two cases.
 import 'dart:async';
 import 'dart:io';
 
@@ -60,8 +57,6 @@ void main() {
             h.container.invalidate(chatProvider('S'));
             hold.finish();
             final oldResult = await old;
-            // This is the first provider/state read after invalidation. The
-            // stale continuation must not publish a result or an error first.
             final after = h.state;
             syncTrace('r5-model/lazy-${failOld ? 'error' : 'success'}', {
               'oldResult': oldResult,
@@ -78,7 +73,6 @@ void main() {
             expect(after.error, isNull);
             expect(h.methods, ['session/selectModel', 'session/selectModel']);
 
-            // Retiring A does not disable model changes in the new lifetime.
             expect(await h.chat.setModel(_current), isTrue);
             expect(h.state.model!.toJson(), _accepted.toJson());
             expect(h.state.error, isNull);
@@ -107,9 +101,6 @@ void main() {
           await hold.received!.future;
           oldRelease = hold.release;
           h.container.invalidate(chatProvider('S'));
-          // This separate case intentionally starts a new lifetime and a
-          // pending choice before releasing A. It does not stand in for the
-          // no-read window tested above.
           h.container.read(chatProvider('S'));
           hold.arm('session/selectModel');
           bool? currentResult;

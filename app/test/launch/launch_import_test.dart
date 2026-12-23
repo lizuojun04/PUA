@@ -1,7 +1,3 @@
-// 自定义启动画面的导入：认文件头、量边缘颜色、按上限拷贝（视频 30 MB，图片 8 MB）、坏文件拒收、
-// 视频不限时长、
-// 换新时删旧文件；配置的读写与回退。
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -44,12 +40,10 @@ NativeSelectedFile _file(Uint8List bytes, {int? length}) => NativeSelectedFile(
   ]),
 );
 
-/// A [w] × [h] PNG: [inner] in the middle, [edge] in a frame around it (transparent when null).
 Future<Uint8List> _png(int w, int h, {Color? edge, Color inner = const Color(0xFF4060A0)}) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   if (edge != null) canvas.drawRect(Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Paint()..color = edge);
-  // A frame an eighth of the short side: still the edge after the 64 px read.
   final f = (w < h ? w : h) / 8;
   canvas.drawRect(Rect.fromLTWH(f, f, w - 2 * f, h - 2 * f), Paint()..color = inner);
   final image = await recorder.endRecording().toImage(w, h);
@@ -87,7 +81,6 @@ void main() {
 
   group('edge colour', () {
     test('the mean of the outer ring', () {
-      // 3 × 3: the ring red, the middle blue.
       final rgba = Uint8List.fromList([
         for (var i = 0; i < 9; i++) ...(i == 4 ? [0, 0, 255, 255] : [200, 10, 20, 255]),
       ]);
@@ -120,14 +113,11 @@ void main() {
       expect(custom.path, startsWith(dir.path));
       expect(custom.path, endsWith('.png'));
       expect(File(custom.path).readAsBytesSync(), png);
-      // The system picker offered photos and videos, one file, 30 MB: the app's own budget.
       final asked = platform.asked!;
       expect((asked.visual, asked.images, asked.maxFiles, asked.maxBytes), (true, true, 1, CustomLaunch.maxVideoBytes));
       expect(asked.own, isTrue, reason: 'a plugin\'s 8 MB budget would refuse it natively');
-      // Its size is kept (the notice says it once).
       expect(custom.bytes, png.length);
       expect(platform.cancelled, [asked.request]);
-      // Nothing else left behind.
       expect(dir.listSync().map((e) => e.path), [custom.path]);
     });
 
@@ -156,7 +146,6 @@ void main() {
     test('over 30 MB is refused, before or while copying', () async {
       final big = Uint8List(CustomLaunch.maxVideoBytes + 1);
       expect((await importer([_file(big)]).pick()).$2, LaunchImportProblem.overLimit);
-      // A provider that under-reports its size.
       expect((await importer([_file(big, length: 10)]).pick()).$2, LaunchImportProblem.overLimit);
       expect(dir.listSync(), isEmpty);
     });
@@ -286,14 +275,12 @@ void main() {
     test('no larger than the screen needs, never larger than the file', () {
       const screen = Size(1080, 2400);
       final fill = LaunchMedia.targetSize(4000, 3000, screen, LaunchFit.fill);
-      // Covering 1080 × 2400 from 4:3 needs 2400 tall.
       expect(fill.height, 2400);
       expect(fill.width, 3200);
       final center = LaunchMedia.targetSize(4000, 3000, screen, LaunchFit.center);
       expect(center.width, 1080);
       final small = LaunchMedia.targetSize(300, 300, screen, LaunchFit.fill);
       expect((small.width, small.height), (300, 300));
-      // Zoomed in: decodes enough detail for the zoomed window, capped at the file's own size.
       final zoomed = LaunchMedia.targetSize(4000, 3000, const Size(540, 1200), LaunchFit.fill, zoom: 2);
       expect((zoomed.width, zoomed.height), (3200, 2400));
       final capped = LaunchMedia.targetSize(4000, 3000, screen, LaunchFit.fill, zoom: 3);

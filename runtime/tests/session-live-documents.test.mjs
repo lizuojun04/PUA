@@ -45,8 +45,6 @@ async function fixture(t) {
   return { ctx, create, append, mount };
 }
 
-// Count only iteration over this real immutable source array. SQL results,
-// cloned arrays, and unrelated sessions are outside the measured work.
 async function traversal(session, operation, fault) {
   const events = session.snapshotEvents();
   const entries = Array.prototype.entries;

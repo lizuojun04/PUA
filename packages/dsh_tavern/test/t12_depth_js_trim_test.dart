@@ -131,7 +131,6 @@ void main() {
     calls.clear();
     print('DEPTH_JS_TRIM_READY');
     final result = _assemble(injections: injections, expansion: expand);
-    // This complete public request comparison is the first target assertion.
     expect(_wire(result), _messages([_nel]));
     expect(result.beforePostProcessing.map((segment) => segment.message).toList(), _wire(result));
     expect(_sourceIds(result.beforePostProcessing), [
@@ -147,7 +146,6 @@ void main() {
     expect(result.budget, 1000);
     expect(result.remainingBudget, 995);
     expect(result.exactTokenCounts, isFalse);
-    // Registry expansion and the later history pass both become reachable.
     expect(calls.where((text) => text == _nel), hasLength(2));
   });
 

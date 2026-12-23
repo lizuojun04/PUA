@@ -1,4 +1,3 @@
-// Real ETS, FD validation and production openat helper. AVPlayer/Flutter remain explicit doubles.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';

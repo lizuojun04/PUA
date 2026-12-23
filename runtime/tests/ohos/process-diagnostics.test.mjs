@@ -146,8 +146,6 @@ for (const [command, expected, exitCode = 0] of [
 
 test('read-only policy still denies a redirection write without creating the target', async t => {
   const f = await fixture(t), result = await f.run('printf forbidden > newfile || printf recovered', 'read-only');
-  // This write-policy error already exits the whole command in 3.6.0.
-  // Preserve that existing behavior; read-denial recovery is tested above.
   assert.equal(result.exitCode, 1);
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /EACCES: OHOS_SANDBOX_DENIED/);

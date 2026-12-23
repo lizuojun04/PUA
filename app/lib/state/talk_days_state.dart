@@ -1,14 +1,3 @@
-// How many turns you had with PUA each day, kept on this phone only: the
-// heatmap under 来过的日子 draws them (lib/ui/shell/talk_heatmap.dart). A turn
-// is a message of yours that went out — in a chat (regenerating there resends
-// yours, so it counts), in the tavern, or to her in the companion room. A
-// tavern reply rerolled or continued, and her own words, don't count. Only the
-// days and their counts are kept, and nothing leaves the phone.
-//
-// Counting began with this version (`talk.since`). The turns before it are read
-// back once per source from what the phone and the hosts still hold
-// (talk_backfill.dart).
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -22,14 +11,11 @@ import 'visit_days_state.dart';
 class TalkDays {
   const TalkDays({this.days = const {}, this.seenDay, this.seenTurns = 0, this.filling = false, this.loaded = false});
 
-  /// Turns by [dayKey].
   final Map<int, int> days;
 
-  /// Today's turns when the heatmap last showed them, and that day.
   final int? seenDay;
   final int seenTurns;
 
-  /// Turns from before counting began are still being read back.
   final bool filling;
 
   final bool loaded;
@@ -46,36 +32,27 @@ class TalkDays {
 final talkDaysProvider = NotifierProvider<TalkDaysController, TalkDays>(TalkDaysController.new);
 
 class TalkDaysController extends Notifier<TalkDays> {
-  /// The days and the sources read back, in one record: a source's turns
-  /// and its being done are saved together.
   static const _daysKey = 'talk.days';
   static const _seenKey = 'talk.seen';
   static const _sinceKey = 'talk.since';
 
-  /// Days kept: the heatmap's 53 weeks, and some.
   static const _keep = 400;
 
   SharedPreferences? _prefs;
   final _ready = Completer<void>();
 
-  /// When this was built: counting begins here on the first run, so a message
-  /// that built it by being counted is not read back as well.
   late DateTime _built;
 
-  /// Turns counted before the saved ones were loaded.
   int _early = 0;
 
-  /// Saved turns; [state] adds the ones still being read back.
   Map<int, int> _saved = const {};
   Set<String> _filled = const {};
   DateTime? _since;
 
   DateTime _now() => ref.read(visitClockProvider)();
 
-  /// Once the saved turns are in.
   Future<void> get ready => _ready.future;
 
-  /// When counting began: what came before is read back instead.
   DateTime get since => _since ?? _now();
 
   @override
@@ -90,7 +67,7 @@ class TalkDaysController extends Notifier<TalkDays> {
     try {
       prefs = await SharedPreferences.getInstance();
     } on Object {
-      return; // No preferences on this platform (tests): nothing is counted.
+      return;
     }
     if (!ref.mounted) return;
     _prefs = prefs;
@@ -138,7 +115,6 @@ class TalkDaysController extends Notifier<TalkDays> {
     }
   }
 
-  /// One more turn, today or on the day [at] it was sent.
   void count({DateTime? at}) {
     if (!state.loaded) {
       _early++;
@@ -172,18 +148,14 @@ class TalkDaysController extends Notifier<TalkDays> {
     );
   }
 
-  /// The heatmap has shown [turns] for [day].
   Future<void> seen(int day, int turns) async {
     if (state.seenDay == day && state.seenTurns == turns) return;
     state = state.copyWith(seenDay: day, seenTurns: turns);
     await _prefs?.setString(_seenKey, '$day:$turns');
   }
 
-  /// [source]'s earlier turns have been read back.
   bool filled(String source) => _filled.contains(source);
 
-  /// Turns from before counting began, read back from [source]: shown as they
-  /// come in, kept once [done] (and never read back again).
   void fill(String source, Map<int, int> turns, {bool done = false}) {
     if (_filled.contains(source)) return;
     Map<int, int> plus(Map<int, int> into) => {
@@ -200,7 +172,6 @@ class TalkDaysController extends Notifier<TalkDays> {
     state = state.copyWith(days: _saved);
   }
 
-  /// Reading back has begun, or finished; what didn't finish is dropped.
   set filling(bool value) {
     if (state.filling == value) return;
     state = TalkDays(

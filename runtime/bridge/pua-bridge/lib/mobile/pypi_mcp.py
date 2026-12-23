@@ -25,8 +25,6 @@ with (root / '.lock').open('w') as lock:
         )
         (root / '.ready').touch()
 os.environ['PATH'] = str(root / 'bin') + os.pathsep + os.environ['PATH']
-# Resolve the package's declared console entry, including packages whose
-# executable name differs from the PyPI project name.
 entry = """
 from importlib.metadata import distribution
 import sys

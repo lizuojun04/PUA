@@ -88,7 +88,6 @@ void main() {
   }
 
   test('background redaction can shorten a previously clipped native label', () {
-    // The native producer caps 6 prefix + 19 card + 34 suffix units, then masks the card.
     final row = '[1] 文本 Saved «银行卡 ****1234»${'x' * 34}…';
     final screen = PhoneOperatorScreen('屏幕 b1 · 后台屏 · App\n$row');
     expect(screen.verifyEvidence(['Saved']), isNull);
@@ -105,7 +104,6 @@ void main() {
     expect(PhoneOperatorScreen('屏幕 s1 · App\n$empty').verifyEvidence([empty]), isNull);
     final clipped = '[1] 按钮 Saved${'x' * 54}… · Ready';
     final ambiguous = '[1] 按钮 Saved · ${'x' * 51}… · Ready';
-    // The legacy producer can omit a role when the actual label starts with a role word.
     final roleLikeLabel = '按钮 Saved${'x' * 51}…';
     for (final row in [clipped, ambiguous, '[1] $roleLikeLabel', '[1] $roleLikeLabel · Ready']) {
       final screen = PhoneOperatorScreen('屏幕 s1 · App\n$row');
@@ -338,7 +336,6 @@ void main() {
       expect(PhoneOperatorScreen('$header\n$row').verifyEvidence([r'Saved \"Trip\"']), isNull);
     }
     expect(PhoneOperatorScreen('$header\n$boundary').verifyEvidence([r'\\u0054 \"x\"']), [boundary]);
-    // This spelling would have to start in the middle of the encoded backslash.
     expect(PhoneOperatorScreen('$header\n$boundary').verifyEvidence([r'\u0054 \"x\"']), isNull);
     const backgroundHeader = '屏幕 b1 · 后台屏 · App（歧义原文加引号）';
     expect(PhoneOperatorScreen('$backgroundHeader\n$label').verifyEvidence([r'Saved \"Trip\"']), isNull);

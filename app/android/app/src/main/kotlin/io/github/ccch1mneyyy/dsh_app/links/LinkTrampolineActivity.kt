@@ -5,17 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 
-/**
- * Receives `pua://` links and opened `.dshgo` files (the manifest's intent filters sit here,
- * not on MainActivity; shared ones go through share/ShareActivity) and hands them to the app's
- * own task.
- *
- * Apps like WeChat start a VIEW activity inside their own task, without
- * FLAG_ACTIVITY_NEW_TASK; aimed at MainActivity that would create a second Flutter activity
- * there. Forwarding with NEW_TASK | SINGLE_TOP | CLEAR_TOP brings the existing MainActivity
- * forward (closing a Custom Tab above it) and delivers the link through onNewIntent, or starts
- * the app with it. Read access to an opened `content:` URI is passed on with the intent.
- */
 class LinkTrampolineActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,7 +18,6 @@ class LinkTrampolineActivity : Activity() {
         try {
             startActivity(forward)
         } catch (_: Exception) {
-            // Nothing to hand over to: the link is dropped.
         }
         finish()
         @Suppress("DEPRECATION")

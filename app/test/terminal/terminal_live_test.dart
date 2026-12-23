@@ -1,10 +1,4 @@
-// The terminal workspace against a real `dsh web` (no model calls).
-//
-// Skipped unless DSH_LIVE_URL holds the launch URL (with `?token=`) of a
-// throwaway engine and DSH_LIVE_CWD a directory it may use:
-//
 //   DSH_LIVE_URL='http://127.0.0.1:3297/?token=…' DSH_LIVE_CWD=/tmp/x \
-//     flutter test test/terminal/terminal_live_test.dart
 library;
 
 import 'dart:io';
@@ -53,7 +47,6 @@ void main() {
     final id = read().selected!.id;
     expect(read().selected!.writable, isTrue);
 
-    // Pick bash explicitly for predictable output.
     final shells = await workspace().shells();
     final bash = shells.firstWhere((s) => s.name == 'bash');
     await workspace().newTerminal(shellPath: bash.path);
@@ -63,7 +56,6 @@ void main() {
     read().selected!.terminal.textInput('echo "中文-\$((6*7))"; stty size\r');
     await until(() => screen().contains('中文-42') && screen().contains('20 60'), 'echo and stty output');
 
-    // Leave the page: the shell keeps running and comes back with its screen.
     container.dispose();
     container = open();
     await until(() => read().tabs.length == 2 && !read().loading, 'restored tabs');
@@ -79,7 +71,6 @@ void main() {
       workspace().closeTab(tab.id);
     }
     await until(() => read().tabs.isEmpty, 'closed');
-    // Closing runs in the background (provider grace period included).
     var left = await client.listTerminals(session);
     for (var i = 0; i < 40 && left.isNotEmpty; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 250));

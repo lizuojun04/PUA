@@ -1,6 +1,3 @@
-// Actual EntryAbility, CompanionVoicePlugin and playback lane. The existing
-// fixture substitutes only explicit Flutter/HMS/audio boundaries. This process
-// never delays or invents a native result; finite delivery gates live in Dart.
 import readline from 'node:readline';
 import { systemTtsFixture } from './system-tts-fixture.mjs';
 

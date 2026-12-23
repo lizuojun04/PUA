@@ -184,3 +184,31 @@ test('OpenCode native attach requires an authenticated loopback listener and det
     busy = false;
     assert.equal(await listener.idle(), true);
   });
+
+test('disposing a shared Codex session detaches while the native CLI turn continues', async () => {
+  const { codexBackend } = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
+  const calls = [];
+  let client;
+  const hub = {
+    async call(method) {
+      calls.push(method);
+      if (method === 'thread/resume') return {
+        thread: { id: 'thread', turns: [] }, initialTurnsPage: { data: [], nextCursor: null },
+      };
+      return {};
+    },
+    attach(_, sink) { client = sink; return () => {}; },
+    onGlobalRequest() {},
+    onGlobal() { return () => {}; },
+  };
+  const cwd = process.cwd();
+  const session = await codexBackend.open({ kind: 'resume', sessionId: 'thread', cwd }, {
+    cwd, locale: () => 'en', debug() {},
+    sharedCodex: async () => ({ hub, release: () => calls.push('release') }),
+  }, { executable: { path: 'codex', version: '0.180.0' }, env: { HOME: cwd } });
+  client.notification('turn/started', { threadId: 'thread', turn: { id: 'turn', status: 'inProgress', items: [] } });
+  assert.equal(session.status, 'running');
+  await session.dispose();
+  assert.ok(!calls.includes('turn/interrupt'));
+  assert.deepEqual(calls.slice(-2), ['thread/unsubscribe', 'release']);
+});

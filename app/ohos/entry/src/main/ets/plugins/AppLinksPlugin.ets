@@ -18,7 +18,6 @@ import type { ScanKit } from './HmsKits';
 
 class LinkArrival { event?: Map<string, Any>; }
 
-// Scan Kit's documented code for "the user closed the scan page" (5.0.0(12)+).
 const SCAN_CANCELED = 1000500002;
 
 class ScanFailure extends Error {
@@ -134,7 +133,6 @@ export default class AppLinksPlugin implements FlutterPlugin, AbilityAware, Meth
         if (AppLinksPlugin.copying >= 4) {
           event.set('error', 'unreadable'); event.set('name', null); break;
         }
-        // 立即请求只读FD，不等先前复制完成；授权是否有效由OS实际open判定。
         const context = this.ability!.getAbility().context;
         AppLinksPlugin.copying++;
         this.copyIncoming(uri, want.flags ?? 0, context).then((path: string) => {
@@ -227,20 +225,18 @@ export default class AppLinksPlugin implements FlutterPlugin, AbilityAware, Meth
       try { await fs.close(input); }
       finally {
         if (!complete && directory) {
-          if (target) { try { await fs.unlink(target); } catch (_error) { /* OS may already remove cache. */ } }
+          if (target) { try { await fs.unlink(target); } catch (_error) {  } }
           try {
             const stat = await fs.lstat(directory);
             if (stat.isDirectory() && !stat.isSymbolicLink() && (await fs.listFile(directory)).length === 0) {
               await fs.rmdir(directory);
             }
-          } catch (_error) { /* Leave an unremovable cache entry for the OS. */ }
+          } catch (_error) {  }
         }
       }
     }
   }
 
-  // 扫码配对电脑: the system scan page (Scan Kit default view) owns the camera and its
-  // album entry, so the app needs no camera permission. Cancel answers null.
   private scanQrCode(result: MethodResult): void {
     const ability = this.ability?.getAbility();
     if (!ability || !AppLinksPlugin.foreground.has(ability)) {
@@ -251,16 +247,14 @@ export default class AppLinksPlugin implements FlutterPlugin, AbilityAware, Meth
     AppLinksPlugin.scanning = true;
     AppLinksPlugin.scan(ability.context).then((text: string | null): void => {
       AppLinksPlugin.scanning = false;
-      try { result.success(text); } catch (_error) { /* The engine left while the scan page was open. */ }
+      try { result.success(text); } catch (_error) {  }
     }).catch((error: Error): void => {
       AppLinksPlugin.scanning = false;
       const failure = error instanceof ScanFailure ? error : new ScanFailure('failed', '系统扫码没有完成。');
-      try { result.error(failure.code, failure.message, null); } catch (_error) { /* Engine left. */ }
+      try { result.error(failure.code, failure.message, null); } catch (_error) {  }
     });
   }
 
-  // Scan Kit loads on the first scan only: a device without it answers 'unavailable'
-  // and nothing else on dsh/app depends on it.
   private static async scan(context: common.UIAbilityContext): Promise<string | null> {
     if (!canIUse('SystemCapability.Multimedia.Scan.ScanBarcode')) throw new ScanFailure('unavailable', '这台设备没有系统扫码。');
     let kit: ScanKit;

@@ -1,6 +1,3 @@
-// Controls the Theme Studio's groups share: a group that folds its advanced half away, captioned chip choices,
-// sliders that can fall back to a default, and text fields that stay in step with the draft.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,7 +12,6 @@ import '../../theme/theme.dart';
 
 String studioText(String zh, String en) => AppLocale.usesEnglishFallback ? en : zh;
 
-/// One titled group: [basics] always show, [more] sits behind a fold at the bottom.
 class StudioGroup extends StatelessWidget {
   const StudioGroup({
     super.key,
@@ -92,7 +88,6 @@ class StudioGroup extends StatelessWidget {
   }
 }
 
-/// The small label over a control.
 class StudioCaption extends StatelessWidget {
   const StudioCaption(this.text, {super.key});
 
@@ -105,7 +100,6 @@ class StudioCaption extends StatelessWidget {
   }
 }
 
-/// A captioned row of capsules, one of which is picked.
 class StudioChoice<T> extends StatelessWidget {
   const StudioChoice({super.key, this.label, required this.items, required this.value, required this.onChanged});
 
@@ -132,9 +126,6 @@ class StudioChoice<T> extends StatelessWidget {
   );
 }
 
-/// A slider over one number of the draft. A null [value] means the field follows something else ([follows] says
-/// what): the slider is drawn faint with its thumb at [effective], the value in use now, and the first drag is
-/// what writes a number into the draft.
 class StudioSlider extends StatelessWidget {
   const StudioSlider({
     super.key,
@@ -155,15 +146,12 @@ class StudioSlider extends StatelessWidget {
   final double min;
   final double max;
 
-  /// What the reset key writes; null clears a field that can follow its default.
   final double? fallback;
 
-  /// What an unset field comes to in the theme as it is now; null when that cannot be told.
   final double? effective;
   final double step;
   final String Function(double value)? format;
 
-  /// What an unset field follows (「跟随材质」), also the key that unsets it.
   final String? follows;
   final ValueChanged<double?> onChanged;
 
@@ -173,7 +161,6 @@ class StudioSlider extends StatelessWidget {
 
   int get _decimals => step >= 1 ? 0 : (step >= 0.1 ? 1 : 2);
 
-  // Snapped through text so a step of 0.1 never lands on 0.30000000000000004 in theme.json.
   double _snap(double raw) => double.parse(((raw / step).round() * step).clamp(min, max).toStringAsFixed(_decimals));
 
   @override
@@ -188,7 +175,6 @@ class StudioSlider extends StatelessWidget {
         : (effective == null
               ? following
               : studioText('$following · 当前 ${number(effective!)}', '$following · now ${number(effective!)}'));
-    // Faint but solid: a see-through thumb would show the track through it.
     final resting = Color.alphaBlend(scheme.onSurfaceVariant.withValues(alpha: 0.32), scheme.surface);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -220,9 +206,7 @@ class StudioSlider extends StatelessWidget {
             value: (value ?? effective ?? fallback ?? min).clamp(min, max).toDouble(),
             min: min,
             max: max,
-            // The thumb's half stays inside the row: a fold clips what leaves it.
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            // Neutral and without tick marks, like every slider in settings; steps come from [_snap].
             activeColor: value == null ? resting : scheme.onSurfaceVariant,
             inactiveColor: scheme.onSurface.withValues(alpha: 0.1),
             onChanged: (raw) {
@@ -239,7 +223,6 @@ class StudioSlider extends StatelessWidget {
   }
 }
 
-/// A title with a switch at its end.
 class StudioSwitch extends StatelessWidget {
   const StudioSwitch({super.key, required this.label, required this.value, required this.onChanged});
 
@@ -267,8 +250,6 @@ class StudioSwitch extends StatelessWidget {
 
 String _same(String text) => text;
 
-/// Keeps a field within [max] code points, the unit the pack's own check counts in; whole characters only, so
-/// an emoji made of several is never cut in half.
 class StudioRuneLimit extends TextInputFormatter {
   const StudioRuneLimit(this.max);
 
@@ -292,8 +273,6 @@ class StudioRuneLimit extends TextInputFormatter {
   }
 }
 
-/// A text field over one value of the draft. Typing writes through [read]; the text is only rewritten when the
-/// value changes from outside (a swatch, a reset, a pasted JSON), never while the user is mid-word.
 class StudioField<T> extends StatefulWidget {
   const StudioField({
     super.key,
@@ -334,7 +313,6 @@ class StudioField<T> extends StatefulWidget {
 
   final T value;
 
-  /// What a text stands for; throws [FormatException] while it is not a value yet.
   final T Function(String text) read;
   final String Function(T value) show;
   final ValueChanged<T> onChanged;
@@ -342,13 +320,10 @@ class StudioField<T> extends StatefulWidget {
   final String? label;
   final String? hint;
 
-  /// The most code points the field takes.
   final int? maxLength;
 
-  /// Shown while the text cannot be read.
   final String? invalidText;
 
-  /// A problem with the value itself (a required field left empty).
   final String? errorText;
   final Widget? prefix;
   final bool mono;
@@ -395,7 +370,6 @@ class _StudioFieldState<T> extends State<StudioField<T>> {
       setState(() => _invalid = true);
       return;
     }
-    // The counter follows the text even when the value it stands for is unchanged.
     if (_invalid || widget.maxLength != null) setState(() => _invalid = false);
     widget.onChanged(next);
   }
@@ -411,7 +385,6 @@ class _StudioFieldState<T> extends State<StudioField<T>> {
     decoration: InputDecoration(
       labelText: widget.label,
       hintText: widget.hint,
-      // Clearly fainter than a typed value: a hint may be the default colour's own code.
       hintStyle: (widget.mono ? AppType.mono(size: 13) : const TextStyle()).copyWith(
         color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.32),
       ),
@@ -423,7 +396,6 @@ class _StudioFieldState<T> extends State<StudioField<T>> {
   );
 }
 
-/// A colour typed as #RRGGBB or #AARRGGBB; an empty field is "no colour".
 class StudioHexField extends StatelessWidget {
   const StudioHexField({
     super.key,
@@ -441,7 +413,6 @@ class StudioHexField extends StatelessWidget {
   final String? hint;
   final bool dense;
 
-  /// Puts a dot of the colour before the text, which opens a picker; an empty ring while there is no colour.
   final VoidCallback? onPick;
 
   static int? _read(String text) {
@@ -489,7 +460,6 @@ class StudioHexField extends StatelessWidget {
   );
 }
 
-/// A short text the pack supplies itself, in Chinese and English side by side.
 class StudioLocalizedText extends StatelessWidget {
   const StudioLocalizedText({
     super.key,
@@ -515,7 +485,6 @@ class StudioLocalizedText extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      // The caption carries the name: half-width field labels have no room for it.
       StudioCaption(label),
       const SizedBox(height: 8),
       Row(
@@ -544,7 +513,6 @@ class StudioLocalizedText extends StatelessWidget {
   );
 }
 
-/// The picker for one bundled file: pick, clear, and a note when the draft names a file that is not there.
 class StudioAssetRow extends StatelessWidget {
   const StudioAssetRow({
     super.key,
@@ -557,10 +525,8 @@ class StudioAssetRow extends StatelessWidget {
     this.icon = AppIcons.image,
   });
 
-  /// What the file is, once picked (「背景图」).
   final String title;
 
-  /// The button while nothing is picked (「选择背景图」).
   final String pickLabel;
   final String? fileName;
   final bool missing;

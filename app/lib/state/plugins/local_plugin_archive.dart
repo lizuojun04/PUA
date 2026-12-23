@@ -8,8 +8,6 @@ import '../../share_code/guest_fs.dart';
 
 enum LocalPluginArchiveProblem implements Exception { invalid, tooLarge }
 
-/// The phone's copy of an npm tarball. pnpm records its location as a file
-/// dependency, so the copy must survive both cache eviction and engine restarts.
 class LocalPluginArchive {
   LocalPluginArchive._(this._dir, this.spec, this.name, this.version);
 
@@ -25,7 +23,6 @@ class LocalPluginArchive {
   final String name;
   final String version;
 
-  // Android direct launch sees the physical rootfs, unlike PRoot/tawcroot.
   String specFor({required bool direct}) => direct ? '${_dir.path}/package.tgz' : spec;
 
   static Future<LocalPluginArchive> stage(File source, GuestFs guest) async {
@@ -35,7 +32,6 @@ class LocalPluginArchive {
     final dir = await root.createTemp('import-');
     final path = '${dir.path}/package.tgz';
     try {
-      // Validate the same snapshot the engine will install, not the picker path.
       await source.openRead(0, length).pipe(File(path).openWrite());
       final manifest = await Isolate.run(() => _readManifest(path));
       return LocalPluginArchive._(
@@ -128,8 +124,6 @@ class LocalPluginArchive {
   static Future<void> _discard(Directory dir) async {
     try {
       await dir.delete(recursive: true);
-    } on PathNotFoundException {
-      // The engine's data may have been reset while the picker was open.
-    }
+    } on PathNotFoundException catch (_) {}
   }
 }

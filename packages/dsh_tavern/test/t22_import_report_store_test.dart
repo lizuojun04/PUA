@@ -306,7 +306,6 @@ Map<String, Object?> _preservedRows(Database database) => {
   'presets': _rows(database, '''SELECT id, name, hex(CAST(source_text AS BLOB)) AS bytes,
     raw_json, envelope_json, created_at, updated_at, future_column FROM presets'''),
   'preferences': _rows(database, 'SELECT * FROM preset_preferences'),
-  // Compare the complete v2 row; v5 adds tree_revision, checked separately.
   'chats': _rows(database, '''SELECT id, character_id, title, created_at, updated_at,
     persona_id, preset_id, selected_root_id, current_leaf_id, metadata, variables, settings FROM chats'''),
 };

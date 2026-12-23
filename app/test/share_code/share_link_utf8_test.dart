@@ -14,8 +14,6 @@ void main() {
     'path': 'pua://share/pro%FFfile?p=$validCode',
   }.entries) {
     test('parse rejects non-UTF8 ${entry.key} without throwing', () {
-      // These are structurally valid URIs. The bad bytes appear only when
-      // percent-encoded components are decoded as UTF-8 by ShareLink.parse.
       final uri = Uri.tryParse(entry.value);
       expect(uri, isNotNull);
       expect(ShareLink.parse(uri!), isNull);

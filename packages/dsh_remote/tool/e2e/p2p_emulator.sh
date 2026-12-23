@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# The direct path on a real WebRTC stack: the app's flutter_webrtc on an
-# Android emulator against the Host on this machine. Start the stack first:
-#
-#   WEBRTC=1 SERVE=1 PLUGIN_SPEC=<0.6.0 tarball> tool/e2e/run_e2e.sh
-#   tooling/build-apk.sh --debug -f x64 -t lib/dev/remote_p2p_probe_main.dart
-#   tool/e2e/p2p_emulator.sh <WORK>/serve.env app/build/app/outputs/flutter-apk/app-x64-debug.apk
-#
-# It installs the probe build, hands it the Server (10.0.2.2 is the build
-# machine's loopback) and waits for its verdict in logcat. Passes only when the
-# tunnel took a direct path and the Host bound its Noise channel to WebRTC.
-# PROBE_EXPECT_TRANSPORT=relay verifies fallback with automatic direct still enabled.
-# Env: ANDROID_SERIAL (default emulator-5554), PROBE_DIRECT=0 to force the Relay.
 set -euo pipefail
 export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 ENV_FILE=$1

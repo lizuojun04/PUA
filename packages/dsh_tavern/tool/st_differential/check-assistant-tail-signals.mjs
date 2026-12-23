@@ -1,5 +1,3 @@
-// Checks the paired real ST captures without rewriting either request.
-// Capture, state, guard, and full-byte comparison remain separate gates.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

@@ -80,8 +80,6 @@ void main() {
     );
     expect(removed.snapshot.bindings.single.removed, isTrue);
 
-    // The old bare-card rule could change B to A. The transition gate must
-    // preserve the branch before any such automatic repair is attempted.
     h.reply('body after removal');
     final events = await h.engine.send(chat, '').toList();
     expect(events.whereType<TavernTurnFailed>(), isEmpty);
@@ -186,8 +184,6 @@ void main() {
       expect(stillUnknown['dshgoStoryRuntime'], foreignRuntime);
       h.expectNoGeneration();
 
-      // A real stateless story adoption also retains a configuration reference.
-      // Its resolved no-schema domain must not hide or lock ST local variables.
       final statelessCharacter = await h.card('Story only', greeting: 'begin');
       final storyRef = await _install(h, 'story-only', {
         'dshgo': {
@@ -285,8 +281,6 @@ void main() {
     final bindingId = bound.createdBindings['count']!;
     final context = await h.context(chat, characterId: character);
 
-    // Insert a real root before the still-selected legacy leaf. Its actual
-    // initialization must persist the configuration in the same SQL adoption.
     final created = await h.bridge.createChatMessages(context.id, [
       TavernScriptMessageDraft(role: TavernScriptRole.user, message: 'pack root'),
     ], insertBefore: 0);
@@ -343,8 +337,6 @@ void main() {
     expect(beforeRejected['dshgoPackRuntime'], packRuntime);
     final rowsBeforeRejected = _rows(h);
 
-    // The selected leaf has no configuration reference. The physical root
-    // still does, so an actual DSH change must not take the legacy no-schema path.
     await expectLater(
       () => h.bridge.replaceVariables(context.id, target, {
         ...preserved.value,
@@ -371,8 +363,6 @@ void main() {
     final presetId = (await h.engine.presetSelection()).effectivePresetId;
     expect(presetId, isNotNull);
 
-    // Close the engine to remove the real card cache. Both failures then
-    // coexist at their native file/SQLite boundaries, with no pack bindings.
     await h.reopen(
       whileClosed: () async {
         await Directory('${h.root.path}/characters/$character').delete(recursive: true);

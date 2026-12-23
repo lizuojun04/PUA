@@ -1,5 +1,3 @@
-// The honeycomb holds whatever lives in it: nothing overlaps, names stay readable, and
-// what is said finds its way.
 import 'dart:math';
 import 'dart:ui';
 

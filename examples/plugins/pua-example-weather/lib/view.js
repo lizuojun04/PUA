@@ -1,13 +1,4 @@
-// Pure projections of one forecast: the native card (pua view) and the
-// text the model reads. No I/O, so they run in tests and in presentationMeta.
-
-/**
- * @typedef {{ date: string, high: number | null, low: number | null, rain: number | null, code: number | null }} Day
- * @typedef {{ city: string, region: string, language: 'zh' | 'en', days: Day[] }} Forecast
- */
-
 const CONDITIONS = [
-  // [WMO codes, 中文, English, alert]
   [[0], '晴', 'Clear', false],
   [[1], '晴间多云', 'Mostly clear', false],
   [[2], '多云', 'Partly cloudy', false],
@@ -40,7 +31,6 @@ const WEEK = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
 }
 
-/** 今天 / 明天 / 周三 (dates are local to the city; the first one is its today). */
 function dayLabel(date, index, lang) {
   if (index === 0) return lang === 'zh' ? '今天' : 'Today'
   if (index === 1) return lang === 'zh' ? '明天' : 'Tomorrow'
@@ -63,11 +53,6 @@ function dayMetric(day, index, lang) {
   return metric
 }
 
-/**
- * The native card: up to three days as numbers side by side; longer
- * forecasts add a temperature line chart.
- * @param {Forecast} forecast
- */
 export function forecastView(forecast) {
   const lang = forecast.language === 'en' ? 'en' : 'zh'
   const n = forecast.days.length
@@ -106,10 +91,6 @@ export function forecastView(forecast) {
   }
 }
 
-/**
- * What the model reads (English, one line per day).
- * @param {Forecast} forecast
- */
 export function forecastText(forecast) {
   const place = forecast.region ? `${forecast.city}, ${forecast.region}` : forecast.city
   const lines = forecast.days.map((day) => {

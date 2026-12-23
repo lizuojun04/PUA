@@ -18,8 +18,6 @@ describe('public preview pixel reconstruction', () => {
       const sampled = Uint8Array.from([1, 3, 5].flatMap(y => [3, 5].flatMap(x =>
         [...expectedCrop(image.expected, image.width, x, y, 1, 1)])));
       expect(cropPng(image.bytes, region, 2, 3)).toEqual(sampled);
-      // Include the first Adam7 passes and the adjacent 16-bit samples that
-      // share an 8-bit value but differ in their exact tRNS comparison.
       expect(cropPng(image.bytes, { x: 0, y: 0, width: image.width, height: 1 })).toEqual(image.expected.subarray(0, image.width * 4));
       const output = encodePreviewPng(expected, region.width, region.height);
       expect(validatePublicPng(output)).toMatchObject({ width: region.width, height: region.height, rgbaSum: expected.reduce((sum, b) => sum + b, 0) });
@@ -56,7 +54,7 @@ it('still validates CRC, zlib and unsampled Adam7 rows when downscaling', () => 
   ]);
   const badAdler = Buffer.from(stream); badAdler[badAdler.length - 1] ^= 1;
   expect(() => cropPng(replaceIdat(badAdler), region, 2, 3)).toThrow('zlib_adler');
-  const raw = inflateSync(stream); raw[0] = 5; // Pass 1 lies outside the requested rows.
+  const raw = inflateSync(stream); raw[0] = 5;
   expect(() => cropPng(replaceIdat(deflateSync(raw)), region, 2, 3)).toThrow('png_filter');
 });
 
@@ -65,8 +63,6 @@ it('keeps the full 512-by-512 envelope and rejects larger dimensions before pixe
   expect(bytes.length).toBe(1049236); expect(validatePublicPng(bytes).pixels).toBe(PREVIEW_CONTRACT.maxPixels);
   for (const [width, height] of [[513, 1], [1, 513], [0, 1], [1.5, 1]]) expect(() => encodePreviewPng(new Uint8Array(), width!, height!)).toThrow('preview_dimensions');
   const oversized = Buffer.from(png()); oversized.writeUInt32BE(513, 16);
-  // This header deliberately has the old CRC: the smaller dimension gate is
-  // reached before CRC validation, IDAT inflate or target allocation.
   expect(() => validatePublicPng(oversized)).toThrow('preview_dimensions');
 });
 it('enforces the exact PNG byte cap without replacing the complete PNG gate', () => {

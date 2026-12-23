@@ -1,10 +1,3 @@
-// One menu for every message, after DSH Web's `MessageIconActions` (copy,
-// branch) with a long-press sheet. Long-press a bubble or a reply,
-// or tap ⋯ at the end of a reply's action row: the same sheet. A preview, then
-// what you do with this message, then what opens a new conversation (DSH
-// forks; the source stays as it is). Pictures in messages get the same sheet
-// with the picture as the preview.
-
 import 'package:flutter/material.dart';
 
 import '../../../feel/feel.dart';
@@ -16,15 +9,12 @@ import '../../theme/theme.dart';
 import '../render/markdown_body.dart';
 import 'message_actions.dart' show copyMessage;
 
-/// What the message menu offers, in its order. The ones that open a new conversation
-/// ([forks]) sit in the second group.
 enum MessageAction {
   copy(AppIcons.copy),
   selectText(AppIcons.selectText),
   quote(AppIcons.quote),
   share(AppIcons.share),
   readAloud(AppIcons.readAloud),
-  secondLook(AppIcons.hive),
   regenerate(AppIcons.regenerate),
   branch(AppIcons.fork),
   edit(AppIcons.edit);
@@ -38,28 +28,24 @@ enum MessageAction {
     MessageAction.quote => appL10n.chatQuote,
     MessageAction.share => appL10n.commonShare,
     MessageAction.readAloud => appL10n.speechReadAloud,
-    MessageAction.secondLook => appL10n.hiveLook,
     MessageAction.regenerate => appL10n.chatRegenerate,
     MessageAction.branch => appL10n.chatBranchFromHere,
     MessageAction.edit => appL10n.chatEditAndResend,
   };
 
   String? get hint => switch (this) {
-    MessageAction.secondLook => appL10n.hiveLookHint,
     MessageAction.regenerate => appL10n.chatRegenerateHint,
     MessageAction.branch => appL10n.chatBranchHint,
     MessageAction.edit => appL10n.chatEditResendHint,
     _ => null,
   };
 
-  /// Opens a new conversation (a fork); the second group.
   bool get forks => switch (this) {
     MessageAction.regenerate || MessageAction.branch || MessageAction.edit => true,
     _ => false,
   };
 }
 
-/// What the menu of a picture in a message offers.
 enum ImageAction {
   save(AppIcons.save),
   share(AppIcons.share);
@@ -73,11 +59,6 @@ enum ImageAction {
   };
 }
 
-/// The message menu: a short preview of [text], then [actions] in two
-/// groups — this message, then the ones that open a new conversation.
-/// [actions] keep their [MessageAction] order whatever order they come in.
-/// [extra] groups follow under their titles (a plugin's items, under its
-/// name); their taps run once the sheet has closed.
 Future<MessageAction?> showMessageMenu(
   BuildContext context, {
   required String text,
@@ -91,8 +72,6 @@ Future<MessageAction?> showMessageMenu(
   ];
   return showAppSheet<MessageAction>(
     context,
-    // As tall as the rows need (up to the screen), not the default 9/16:
-    // a reply's full menu would otherwise hide its last rows below a scroll.
     isScrollControlled: true,
     builder: (sheet) => MenuSheet(
       preview: MenuTextPreview(text),
@@ -127,7 +106,6 @@ Future<MessageAction?> showMessageMenu(
   );
 }
 
-/// The menu of a picture in a message: [image] as the preview, named [name].
 Future<ImageAction?> showImageMenu(
   BuildContext context, {
   required ImageProvider image,
@@ -150,7 +128,6 @@ Future<ImageAction?> showImageMenu(
   );
 }
 
-/// A titled group of rows after a menu's own.
 class MenuGroup {
   const MenuGroup({required this.title, required this.items});
 
@@ -158,7 +135,6 @@ class MenuGroup {
   final List<MenuItem> items;
 }
 
-/// One row of a [MenuSheet].
 class MenuItem {
   const MenuItem({required this.icon, required this.label, required this.onTap, this.hint});
 
@@ -168,20 +144,14 @@ class MenuItem {
   final VoidCallback onTap;
 }
 
-/// The sheet every message and picture menu uses: [preview], then each of
-/// [groups] as one card (empty groups are skipped). Taller than the screen,
-/// it scrolls.
 class MenuSheet extends StatelessWidget {
   const MenuSheet({super.key, required this.preview, required this.groups, this.titles = const []});
 
   final Widget preview;
   final List<List<MenuItem>> groups;
 
-  /// Titles of [groups] by index (none past its end, or null).
   final List<String?> titles;
 
-  /// Left and right of the preview: the card's edge plus 4, where the rows'
-  /// own content starts to breathe.
   static const previewInset = kSheetGutter + 4;
 
   @override
@@ -218,7 +188,6 @@ class MenuSheet extends StatelessWidget {
   }
 }
 
-/// A message's first lines, quiet, at the top of its menu.
 class MenuTextPreview extends StatelessWidget {
   const MenuTextPreview(this.text, {super.key});
 
@@ -236,7 +205,6 @@ class MenuTextPreview extends StatelessWidget {
   }
 }
 
-/// A picture's thumbnail and name at the top of its menu.
 class MenuImagePreview extends StatelessWidget {
   const MenuImagePreview({super.key, required this.image, this.name});
 
@@ -281,18 +249,12 @@ class MenuImagePreview extends StatelessWidget {
   }
 }
 
-/// The menu's preview line: Markdown emphasis, code ticks and heading marks
-/// dropped, blank lines folded.
 String menuPreview(String text) => text
     .replaceAll(RegExp(r'\*\*|__|`+'), '')
     .replaceAll(RegExp(r'^\s{0,3}#{1,6}\s+', multiLine: true), '')
     .replaceAll(RegExp(r'\n\s*\n+'), '\n')
     .trim();
 
-/// 「选择文字」: the whole message, freely selectable. Replies render as
-/// Markdown ([markdown]), prompts as plain text. With [onQuote], the
-/// selection toolbar also offers 「引用」: the sheet closes and the selected
-/// passage goes to [onQuote].
 Future<void> showSelectTextSheet(
   BuildContext context,
   String text, {
@@ -332,7 +294,6 @@ class _SelectTextSheet extends StatefulWidget {
 }
 
 class _SelectTextSheetState extends State<_SelectTextSheet> {
-  /// What is selected right now (plain text).
   String _selected = '';
 
   Widget _toolbar(BuildContext context, SelectableRegionState region) {
@@ -367,7 +328,6 @@ class _SelectTextSheetState extends State<_SelectTextSheet> {
           actions: [TextButton(onPressed: widget.onCopyAll, child: Text(l10n.chatCopyAll))],
         ),
         Expanded(
-          // Scrollables inside the region participate in Flutter's edge auto-scroll.
           child: SelectionArea(
             selectionControls: glassSelectionControls,
             onSelectionChanged: (content) => _selected = content?.plainText ?? '',

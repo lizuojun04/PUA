@@ -71,16 +71,11 @@ extension PhoneConfirmModeText on PhoneConfirmMode {
   };
 }
 
-/// Where a row of 确认方式's 「这些由你来操作」 goes.
 enum _ConfirmLink { appRules, unlocks }
 
-/// 设置 → 手机操控: the master switch behind
-/// the 显著披露, permission status with fixes, a test read, 不打扰模式, the app
-/// list and the action log.
 class PhoneControlScreen extends ConsumerStatefulWidget {
   const PhoneControlScreen({super.key});
 
-  /// Entries shown in 「最近操作」 on this page.
   static const recentCount = 3;
 
   @override
@@ -90,10 +85,8 @@ class PhoneControlScreen extends ConsumerStatefulWidget {
 class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
   late final AppLifecycleListener _lifecycle;
 
-  /// Sent to the accessibility settings and not back with it on yet.
   bool _awaitingA11y = false;
 
-  /// Came back from there still off: point at the restricted-settings guide.
   bool _a11yAttemptFailed = false;
   bool _testing = false;
   bool _ocrSaving = false;
@@ -108,7 +101,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _onResume);
-    // A fresh read each time the page opens (the provider may be older).
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await _phone.refresh();
@@ -123,7 +115,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
 
   Future<void> _onResume() async {
     unawaited(ref.read(phoneLinkProvider.notifier).refresh());
-    // Notifications, 实时活动 or the vendor's permission may have changed in the system settings.
     ref.invalidate(phoneSystemIslandProvider);
     final read = ++_resumeRead;
     await _phone.refreshStatus();
@@ -171,9 +162,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  /// 确认方式: the three ways, then what stays with the person whichever is
-  /// picked (so 全程自动 stopping at a password isn't taken for a fault),
-  /// with the two places those are changed.
   Future<void> _pickConfirmMode(PhoneConfirmMode current) async {
     final picked = await showAppSheet<Object>(
       context,
@@ -226,7 +214,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     }
     final next = picked is PhoneConfirmMode ? picked : null;
     if (next == null || next == current) return;
-    // 本任务免确认 needs no notice: each task still asks once, at its start.
     if (next == PhoneConfirmMode.always) {
       final ok = await confirmRisk(context, RiskNotices.phoneConfirmAlways);
       if (!ok || !mounted) return;
@@ -260,7 +247,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     } else {
       done = next ? context.l10n.phoneEnabled : context.l10n.phoneDisabled;
     }
-    // A confirmation: brief. The failure above keeps the default four seconds.
     showBriefNotice(context, done);
     if (next) await _offerBackgroundGuide();
   }
@@ -279,7 +265,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
       await _showBackgroundGuide();
       await prefs.setBool(phoneBackgroundGuideSeenKey, true);
     } catch (_) {
-      // The same guide remains available on this settings page.
     }
   }
 
@@ -306,8 +291,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     await showScreenTextSheet(context, result);
   }
 
-  /// Bound to the task the row showed: a tap queued before another task was
-  /// selected still stops that one, never its successor.
   Future<void> _stopTask(int? taskId) async {
     final ok = await _phone.stopTask(taskId: taskId);
     if (!ok && mounted) _toast(context.l10n.phoneStopFailed);
@@ -351,7 +334,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     final toggle = _switchHandler(state, blocker);
     final targetSpot = SpotFocus.maybeOf(context)?.target;
     final task = status.task;
-    // A stopped task is inactive. Keep an explicit, session-scoped way to allow future calls.
     final stoppedSessions = <Object, PhoneTaskStatus>{};
     int recoveryPriority(PhoneTaskStatus item) => item.cleanupFailed
         ? 3
@@ -364,7 +346,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
       if (item.sessionId == null && !item.finishing && !item.draining && !item.cleanupFailed) continue;
       final key = item.sessionId ?? #legacyPhoneTask;
       final previous = stoppedSessions[key];
-      // A later stopped run must not hide the old resource that still requires cleanup.
       if (previous == null || recoveryPriority(item) >= recoveryPriority(previous)) stoppedSessions[key] = item;
     }
     const gap = SizedBox(height: 24);
@@ -403,7 +384,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
           ),
         if (status.taskInterruption.visible) ...[
           const SizedBox(height: 12),
-          // An earlier process's records are only a hint; storage states still refuse calls.
           if (status.taskInterruption.state == 'ready')
             _InterruptionNote(
               status.taskInterruption,
@@ -624,7 +604,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
               _recentActions(state),
             ],
           ),
-          // Said only while it is true: lifted rules are named by the tag above.
           if (state.policies?.unlocks.isEmpty ?? true) PageFootnote(l10n.phoneSensitiveActionsNote),
         ],
       ],
@@ -643,8 +622,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
       }
     }
 
-    // The runner's `bridgeListening` is the XCTest route only; the on-device connection says
-    // ready by its own switch and record.
     final linkSet = link != null && link.enabled && link.pairingPresent;
     final taskRow = status.task.active
         ? ListPageRow(
@@ -689,7 +666,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
         ),
         const SizedBox(height: 24),
         if (link == null) ...[
-          // A build without the on-device connection: the runner alone.
           ListPageCard(
             title: l10n.phoneIosServiceTitle,
             children: [
@@ -726,13 +702,10 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
   ValueChanged<bool>? _switchHandler(PhoneState state, PhoneBlocker? blocker) {
     if (state.toggling || !state.loaded) return null;
     if (blocker == PhoneBlocker.notReady) return null;
-    // Safe mode loads no plugins: allow turning off (the plugin may be the
-    // problem), not on.
     if (blocker == PhoneBlocker.safeMode && !state.status.enabled) return null;
     return (v) => unawaited(_onToggle(v));
   }
 
-  /// The overview's one line: what state it is in, or the one thing left.
   String _statusLine(PhoneState state, RuntimeStatus runtime, PhoneBlocker? blocker) {
     final s = state.status;
     if (!state.loaded) return context.l10n.phoneControlReadingEllipsis;
@@ -831,11 +804,9 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
 
   Future<void> _setSystemIsland(bool on) => ref.read(phoneOverlayPrefsProvider.notifier).setSystemIsland(on);
 
-  /// 悬浮条: 闲置时不透明度, 闲置时自动收起, 屏幕边缘光效, 用系统灵动岛显示, 完成后返回 pua.
   Widget _floatingBar() {
     final overlay = ref.watch(phoneOverlayPrefsProvider);
     final returnAfterDone = ref.watch(phoneReturnPrefProvider);
-    // The switch works only where the phone has its own island; elsewhere the row says why not.
     final island = ref.watch(phoneSystemIslandProvider).value ?? (vendor: false, shows: false);
     final islandOn = island.vendor && overlay.systemIsland;
     return ListPageCard(
@@ -1002,7 +973,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
         else ...[
           for (final e in recent) ActionLogRow(e),
           ListPageRow(
-            // Empty glyph slot: the words line up with the titles above.
             leading: const SizedBox.shrink(),
             title: context.l10n.phoneControlAllActions,
             titleStyle: Theme.of(context).textTheme.bodyLarge
@@ -1046,8 +1016,6 @@ class _BlockerNote extends ConsumerWidget {
   }
 }
 
-/// The last task an earlier App process could not finish: when, which tool and what it was
-/// doing, so the person can check that app before clearing the record.
 class _InterruptionNote extends StatelessWidget {
   const _InterruptionNote(this.interruption, {required this.onAcknowledge});
 
@@ -1079,7 +1047,6 @@ class _InterruptionNote extends StatelessWidget {
   }
 }
 
-/// Shown while the switch is off: what turning it on gives, in three lines.
 class _WhatItDoes extends StatelessWidget {
   const _WhatItDoes();
 
@@ -1109,9 +1076,6 @@ class _WhatItDoes extends StatelessWidget {
   }
 }
 
-/// 确认方式's 「这些由你来操作」: the hard rules still in place (a lifted one
-/// drops out), the 不碰 list, and where each is changed. The lines start where
-/// the rows' titles do.
 class _YoursGroup extends ConsumerWidget {
   const _YoursGroup({required this.onLink});
 
@@ -1184,7 +1148,6 @@ class _YoursGroup extends ConsumerWidget {
   }
 }
 
-/// 手机技能 · 已学会 6 项 · 2 份待确认 (docs/design/phone-control.md).
 class _SkillsRow extends ConsumerWidget {
   const _SkillsRow();
 

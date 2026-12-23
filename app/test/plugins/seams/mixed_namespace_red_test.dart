@@ -1,4 +1,3 @@
-// Original W3-26 six counterexamples, promoted to required ADD6 b27 regressions.
 import 'package:dsh_app/plugins/seams/seams.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,7 +27,6 @@ void main() {
       final inventory = fixture.inventoryFor(settings);
       expect(inventory.infoOf(fixture.package).rowIds, [fixture.primary, fixture.secondary]);
       expect(inventory.infoOf(fixture.package).configNamespaces, [fixture.primary]);
-      // Row-level access proves the second namespace is a web-capable occupant.
       expect(
         fixture.planFor(settings, Slots.rowConfig, SeatPlacement.page, ns: fixture.secondary).single.mode,
         SeatMode.island,

@@ -1,6 +1,4 @@
-// NONOFFICIAL minimum call surface, based on Huawei's textToSpeech API reference.
 // https://developer.huawei.com/consumer/en/doc/harmonyos-references/hms-ai-texttospeech/
-// Not an HMS SDK header or implementation; SDK 26 and device checks remain required.
 declare namespace textToSpeech {
   interface CreateEngineParams { language: string; person: number; online: number; extraParams?: Record<string, Object>; }
   interface SpeakParams { requestId: string; extraParams?: Record<string, Object>; }

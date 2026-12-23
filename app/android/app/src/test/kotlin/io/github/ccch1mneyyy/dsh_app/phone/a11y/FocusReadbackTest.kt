@@ -23,7 +23,6 @@ class FocusReadbackTest {
         }
         assertEquals(Result(Kind.LOCAL_CONSISTENT, true), FocusReadback.compare(
             Sample("A😀B", 3, 1, 0), Sample("A中B", 2, 2, 0), "中"))
-        // The before window covers only a selected substring; after may extend to its left.
         assertEquals(Result(Kind.LOCAL_CONSISTENT, false), FocusReadback.compare(
             Sample("AB", 0, 2, -1), Sample("前甲中乙后", 3, 3, -1), "中"))
     }
@@ -35,7 +34,6 @@ class FocusReadbackTest {
             Sample("ab", 1, 1, 0), Sample("qXb", 2, 2, 0), "X").kind)
         assertEquals(Kind.LOCAL_DIFFERENT, FocusReadback.compare(
             Sample("ab", 1, 1, -1), Sample("aXq", 2, 2, -1), "X").kind)
-        // Coverage can be insufficient while a different overlapping character is already proved.
         assertEquals(Kind.LOCAL_DIFFERENT, FocusReadback.compare(
             Sample("ab", 1, 1, 0), Sample("Qb", 1, 1, 3), "XYZ").kind)
     }
@@ -50,7 +48,6 @@ class FocusReadbackTest {
     @Test fun repeatedTextIsOnlyACurrentCaretShapeNotAUniquePositionProof() {
         assertEquals(Result(Kind.LOCAL_CONSISTENT, false), FocusReadback.compare(
             Sample("甲AB乙甲AB乙", 1, 3, -1), Sample("甲中乙", 2, 2, -1), "中"))
-        // No-op text is still locally consistent: consistency does not prove any action happened.
         assertEquals(Result(Kind.LOCAL_CONSISTENT, true), FocusReadback.compare(
             Sample("abc", 1, 2, 0), Sample("abc", 2, 2, 0), "b"))
     }
@@ -62,7 +59,6 @@ class FocusReadbackTest {
             Sample("", 0, 0, 0), Sample("\uD83D", 1, 1, 0), "\uD83D").kind)
         assertEquals(Kind.UNKNOWN, FocusReadback.compare(
             Sample("\uDE00a", 0, 0, 1), Sample("X\uDE00a", 1, 1, 1), "X").kind)
-        // Window edges can contain halves outside the insertion and selection.
         assertEquals(Result(Kind.LOCAL_CONSISTENT, true), FocusReadback.compare(
             Sample("\uDE00ab\uD83D", 2, 2, 1), Sample("\uDE00a中b\uD83D", 3, 3, 1), "中"))
     }

@@ -15,8 +15,6 @@ const _skillPath = '${GuestFs.skillsRoot}/outline';
 const _backupPath = '/root/.dsh/backups/share-import-20261024-153012/skills/outline';
 
 void main() {
-  // Real files outside the text-only share wire budget are valid installed
-  // skill contents. Hidden regular files also must not disappear unbacked.
   final cases = <String, (String, List<int>)>{
     'PNG asset': (
       'assets/icon.png',
@@ -77,7 +75,6 @@ void main() {
         final planned = await plan();
         final change = planned.changes.singleWhere((change) => change.id == 'skill:outline');
         expect(planned.defaultSelection, isNot(contains(change.id)));
-        // A visible, explained refusal is permitted; silent omission is not.
         if (!change.actionable) {
           expect(change.blocked, isNotNull);
           expect(change.blocked, isNotEmpty);
@@ -88,7 +85,7 @@ void main() {
         }
         final result = await applyImport(
           planned,
-          {change.id}, // The same explicit opt-in as the import sheet's toggle.
+          {change.id},
           runner: DirectPluginRunner(client, isLocal: true),
           fs: fs,
           now: () => DateTime(2026, 10, 24, 15, 30, 12),

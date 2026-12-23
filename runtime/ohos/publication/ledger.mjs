@@ -55,12 +55,6 @@ function decodeLedger(text, directory) {
   return entries;
 }
 
-/**
- * One private on-disk resource ledger, protected by a real nonblocking flock.
- * lockExclusive(fd) is the synchronous linked native operation. The fixed lock
- * inode is never unlinked or renamed. Keep this object open for the engine's life.
- * fs injection is for failure tests; the product uses the real Node promises API.
- */
 export async function openOwnershipLedger({ directory, ownerId, lockExclusive,
   setOwnershipMarker, getOwnershipMarker, fs = promises }) {
   absolute(directory);
@@ -107,9 +101,6 @@ export async function openOwnershipLedger({ directory, ownerId, lockExclusive,
       entries = new Map();
     } finally { if (file) await file.close(); }
 
-    // This exact slot belongs to the ledger protocol, inside its private
-    // directory. It is not a publication orphan and is never prefix-scanned.
-    // A corrupt committed ledger above fails before touching this evidence.
     try {
       const pending = lstatSync(pendingPath, { bigint: true });
       if (!pending.isFile()) throw fail('ERR_OHOS_LEDGER_PENDING', 'Ledger pending slot is not a regular file');
@@ -132,7 +123,7 @@ export async function openOwnershipLedger({ directory, ownerId, lockExclusive,
       if (poisoned) throw fail('ERR_OHOS_LEDGER_POISONED', 'Ownership ledger persistence failed; restart is required', poisoned);
       return operation();
     });
-    queue = result.catch(() => {}); // Preserve ordering; callers receive the original rejection.
+    queue = result.catch(() => {});
     return result;
   }
   async function persist(next) {
@@ -166,8 +157,6 @@ export async function openOwnershipLedger({ directory, ownerId, lockExclusive,
         value = decodeAtomicState(await file.readFile('utf8'));
       } catch (error) { if (error.code !== 'ENOENT') throw error; }
       finally { if (file) { await file.close(); file = undefined; } }
-      // This exact pending slot belongs to the state protocol. Decode the
-      // committed record first; preserve evidence if that record is corrupt.
       try {
         const pending = lstatSync(atomicPendingPath, { bigint: true });
         if (!pending.isFile()) {
@@ -226,8 +215,6 @@ export async function openOwnershipLedger({ directory, ownerId, lockExclusive,
         try { result = await operation(io); }
         catch (error) { failures.push(error); }
         finally { active = false; }
-        // Even an accidentally unawaited accepted state IO must settle before
-        // this queue slot, close(), or the following owner operation proceeds.
         for (const settled of await Promise.allSettled(accepted)) {
           if (settled.status === 'rejected' && !failures.some(error => reportsFailure(error, settled.reason))) failures.push(settled.reason);
         }
@@ -329,9 +316,6 @@ export async function openOwnershipLedger({ directory, ownerId, lockExclusive,
                   result.unresolved.push({ token, path: entry.path, reason: 'ownership-marker-or-inode-mismatch' });
                   continue;
                 }
-                // Keep the validated inode open while checking/unlinking the
-                // named entry. Inode numbers may be reused after a process dies;
-                // the creation marker is the additional persistent evidence.
                 const removed = cleanupOwnedTemporary(entry);
                 result[removed.removed ? 'removed' : 'missing'].push({ token, path: entry.path });
               } catch (error) {

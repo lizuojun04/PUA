@@ -1,9 +1,3 @@
-// The plugin configuration controller over the in-memory Host interface:
-// live fields at once, the rest held until 保存 and applied with a reload,
-// progress, a failed reload retried, put back or dropped, write-only secrets,
-// conflicts, and 全部恢复默认. Then the live-only adapter over DSH 0.2.1's
-// settings/describe and settings/mutate.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/engine_settings_state.dart';
@@ -56,7 +50,6 @@ void main() {
     expect(shown.valueOf(voice(['precision'])), 'fp32');
     expect(shown.isStaged(voice(['precision'])), isTrue);
     expect(shown.layerOf(voice(['vad', 'threshold'])), FieldLayer.user, reason: 'a partial group is not a home patch');
-    // Back to what the Host has: no longer an edit.
     await controller.set(voice(['precision']), 'int8');
     state = c.read(pluginConfigProvider).value!;
     expect(state.draftOf('speech-to-text-sensevoice').map((op) => op.path), [
@@ -201,7 +194,6 @@ void main() {
   });
 
   test('DSH 0.2.1: the engine settings serve live fields only, written through settings/mutate', () async {
-    // Thinking translation switched on: its rows are a plugin's.
     final host = FakeSettingsHost()..bundles = bridgeBundles();
     final c = ProviderContainer(overrides: engineOverrides(DshClient.withCarrier(host)));
     addTearDown(c.dispose);
@@ -223,7 +215,6 @@ void main() {
     await pumpEventQueue();
     expect(c.read(pluginConfigProvider).value!.settingsFor('cot-translation').valueOf(field), 'en');
     expect(c.read(pluginConfigProvider).value!.hasDraft('cot-translation'), isFalse);
-    // A refusal is in words, nothing written.
     host.writable = false;
     expect(await c.read(pluginConfigProvider.notifier).set(field, 'ja'), isFalse);
     expect(c.read(pluginConfigProvider).value!.errors[field.key], isNotNull);

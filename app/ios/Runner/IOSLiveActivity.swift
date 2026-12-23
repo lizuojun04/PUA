@@ -2,22 +2,6 @@ import ActivityKit
 import Flutter
 import UIKit
 
-/// The pet's live activity on the lock screen and in the Dynamic Island: the LivePush
-/// Android turns into a promoted notification (lib/state/live_activity_state.dart),
-/// drawn by CompanionWidget/LiveActivityWidget.swift. Reached through `dsh/notify`.
-///
-/// - One activity, following the pet's conversation. iOS lets an app start one only
-///   while it is in front, so one that couldn't start waits for the app to come back.
-/// - Swiped away, it stays away until nothing runs or another conversation takes over.
-/// - While a turn is actively running (`isRunning`), it renews its stale date every minute;
-///   once iOS suspends the app the card says it has stopped updating rather than ticking on.
-///   Waiting states (`isWaiting`) never set a staleDate so urgent approvals stay prominent.
-/// - A run that ends in the background keeps its card up to 20 seconds for its result,
-///   which arrives a moment after the run leaves the list.
-/// - Multi-session runs (`hasActiveRuns == true`) update in place on `done`/`failed` instead
-///   of calling `activity.end()`, so still-running background sessions never lose the island.
-/// - A finished turn with no other active runs stays on the lock screen for 15 minutes and
-///   clears when the app is opened.
 final class IOSLiveActivity {
   static let shared = IOSLiveActivity()
 
@@ -33,7 +17,6 @@ final class IOSLiveActivity {
     let finish: () -> Void
   }
 
-  /// `dsh/notify`, which Dart answers 停止 on.
   weak var channel: FlutterMethodChannel?
   private var engine: AnyObject?
   private var pendingStops: [PendingStop] = []
@@ -51,9 +34,6 @@ final class IOSLiveActivity {
     }
   }
 
-  /// Called at launch, before an engine: registers notification categories, prepares intent
-  /// handlers (Stop / Approval can bring the app up in the background), and schedules
-  /// orphan Live Activity cleanup in case a previous process crashed mid-run.
   func prepare() {
     NotifyChannel.registerCategories()
     if #available(iOS 16.2, *) {
@@ -61,7 +41,6 @@ final class IOSLiveActivity {
     }
   }
 
-  /// Attaches `dsh/notify` and flushes any Stop intents buffered during cold launch.
   func attach(channel: FlutterMethodChannel) {
     let work = {
       self.channel = channel
@@ -106,7 +85,6 @@ final class IOSLiveActivity {
     current.apply(args)
   }
 
-  /// A tap on the activity (`pua://live?…`), as the tap on a notification Dart reads.
   static func tap(_ url: URL) -> [AnyHashable: Any]? {
     guard url.scheme == "pua", url.host == "live",
       let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
@@ -126,8 +104,6 @@ final class IOSLiveActivity {
     return made
   }
 
-  /// Dart decides, with the floating pet's own checks. If triggered during cold launch
-  /// before `channel` attaches, buffers until `attach(channel:)` or the 10-second timeout.
   private func stop(host: String, session: String) async {
     await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
       DispatchQueue.main.async {
@@ -150,10 +126,6 @@ final class IOSLiveActivity {
     }
   }
 
-  /// Inline Allow / Deny from a waiting approval Live Activity: routes into `NotifyActions`
-  /// (which buffers cold-launch taps until Flutter subscribes to `dsh/notify/actions`) and
-  /// holds the intent's continuation up to 12 seconds until Dart reports `actionResult`, so
-  /// iOS does not re-suspend a cold-launched process before the approval RPC completes.
   private func approve(host: String, sessionId: String, requestId: String, decision: String) async {
     guard !requestId.isEmpty, decision == "allowed-once" || decision == "rejected" else { return }
     let group = NotifyChannel.group(host: host, sessionId: sessionId)
@@ -187,7 +159,6 @@ final class IOSLiveActivity {
     }
   }
 
-  /// Resolves any `DSHLiveApprovalIntent` continuations waiting on Dart's `actionResult`.
   func completeApproval(requestId: String) {
     guard !requestId.isEmpty else { return }
     let work = {
@@ -202,25 +173,16 @@ final class IOSLiveActivity {
 private final class LiveActivityEngine {
   private typealias State = DSHLiveAttributes.ContentState
 
-  /// The last push with the extras that came with it: a push without them (the
-  /// settings page sends one on return) keeps the colours, words and picture.
   private var latest: [String: Any] = [:]
   private var tail: Task<Void, Never>?
-  /// The conversation this run of the activity is about, and whether the person
-  /// swiped it away; an activity of ours having been there tells the two apart.
   private var episode: String?
   private var dismissed = false
   private var shown = false
-  /// Whether Dart has sent at least one `live` push since launch (cancels orphan cleanup).
   private var receivedPush = false
   private var orphanCleanup: Timer?
-  /// Per-session run timings keyed by `<host>|<session>`, bounded so concurrent turns keep
-  /// accurate elapsed durations even when another session takes focus.
   private var runs: [String: (since: Date, until: Date?)] = [:]
   private var runOrder: [String] = []
   private var refresh: Timer?
-  /// A run that just ended in the background: its card waits this long for the
-  /// result, which comes a moment after the run leaves the list.
   private var hold: Timer?
 
   init() {
@@ -229,8 +191,6 @@ private final class LiveActivityEngine {
     ) { [weak self] _ in self?.cameToFront() }
   }
 
-  /// Cleans up crash-orphaned Live Activities from a prior process if no fresh Dart push
-  /// claims them within the startup grace window.
   func prepareOnLaunch() {
     enqueue { engine in
       guard !engine.receivedPush, engine.orphanCleanup == nil else { return }
@@ -283,8 +243,6 @@ private final class LiveActivityEngine {
     let live = all.filter { $0.activityState == .active || $0.activityState == .stale }
     let enabled = args["enabled"] as? Bool == true
     guard enabled, let state = content(args) else {
-      // The last run left the list and its 做完了 / 出错了 is still on the way. iOS
-      // won't start a new card from the background, so this one waits for it.
       if enabled, mayHold, UIApplication.shared.applicationState != .active,
         live.contains(where: { $0.content.state.isRunning }) {
         holdForResult()
@@ -305,9 +263,6 @@ private final class LiveActivityEngine {
       episode = state.session
       keepFresh(state)
       if !state.isOngoing && UIApplication.shared.applicationState != .active && !hasActiveRuns {
-        // All runs are over in the background: end it now with its 15 minutes while the
-        // app still runs to say so. When `hasActiveRuns` is true, keep the activity alive
-        // by updating in place so still-running background sessions never lose the island.
         await activity.end(ActivityContent(state: state, staleDate: nil),
           dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
         shown = false
@@ -322,9 +277,7 @@ private final class LiveActivityEngine {
       }
       return
     }
-    // A turn that is over doesn't start a card, or replace the one it left on the lock screen.
     guard state.isOngoing else { return }
-    // Ours, and gone without us ending it: swiped away (or iOS's eight hours were up).
     if shown {
       shown = false
       dismissed = true
@@ -334,10 +287,7 @@ private final class LiveActivityEngine {
       dismissed = false
     }
     guard !dismissed else { return }
-    // Only in front; one that can't start now does when the app comes back (cameToFront).
-    // Until then a finished turn's card stays where it is.
     guard UIApplication.shared.applicationState == .active else { return }
-    // That card goes first: one DSH card at a time.
     for old in all { await old.end(nil, dismissalPolicy: .immediate) }
     do {
       _ = try Activity.request(attributes: DSHLiveAttributes(),
@@ -345,7 +295,6 @@ private final class LiveActivityEngine {
       shown = true
       keepFresh(state)
     } catch {
-      // Off in Settings, or too many activities.
       NSLog("dsh live activity: not started (%@)", String(describing: error))
     }
   }
@@ -355,7 +304,6 @@ private final class LiveActivityEngine {
     guard hold == nil else { return }
     hold = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] timer in
       self?.enqueue { engine in
-        // Cancelled after it fired (a newer run came in while this waited in the queue).
         guard engine.hold === timer else { return }
         engine.hold = nil
         await engine.render(engine.latest, art: nil, mayHold: false)
@@ -363,9 +311,6 @@ private final class LiveActivityEngine {
     }
   }
 
-  /// Nothing to show: a finished turn's card stays on the lock screen for a while
-  /// (unless the person is looking at the app), anything else goes now. That includes
-  /// a card an earlier run of the app left there, which no foreground event will clear.
   @MainActor
   private func finish(_ all: [Activity<DSHLiveAttributes>]) async {
     episode = nil
@@ -396,20 +341,14 @@ private final class LiveActivityEngine {
   private func cameToFront() {
     NotifyChannel.clearBadge()
     enqueue { engine in
-      // The person is back: a finished turn's card has done its job.
       for activity in Activity<DSHLiveAttributes>.activities where activity.activityState == .ended {
         await activity.end(nil, dismissalPolicy: .immediate)
       }
-      // Whatever waited for the front settles now: a card that couldn't start, one
-      // held for a result, one whose app was suspended mid-run.
       guard engine.receivedPush else { return }
       await engine.render(engine.latest, art: nil, forceRefresh: false)
     }
   }
 
-  /// Renews the stale date while a turn is actively running (`isRunning`): iOS marks the
-  /// card stale only once the app has been suspended for a couple of minutes. Waiting
-  /// approvals/questions never set a stale timer or date.
   @MainActor
   private func keepFresh(_ state: State) {
     guard state.isRunning else {
@@ -444,7 +383,6 @@ private final class LiveActivityEngine {
     }
   }
 
-  /// The content state for a push; nil when there is nothing (or nothing usable) to show.
   private func content(_ args: [String: Any]) -> State? {
     guard let activity = args["activity"] as? [String: Any],
       let kind = activity["kind"] as? String, ["running", "waiting", "done", "failed"].contains(kind),
@@ -460,7 +398,6 @@ private final class LiveActivityEngine {
     let locale = (args["locale"] as? String) ?? (activity["locale"] as? String)
     let started = (activity["sinceMs"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
     let runKey = "\(host)|\(session)"
-    // How long it took, from the start it showed while running (tracked per session).
     var since = started, until: Date?
     if kind == "done" || kind == "failed" {
       if let known = runs[runKey] {

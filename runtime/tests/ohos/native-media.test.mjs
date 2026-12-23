@@ -160,8 +160,6 @@ test('cancel while awaiting a retired close cannot allocate a late replacement p
  assert.equal(f.players.length,1);assert.equal(f.fds.size,0);assert.equal(f.operations.filter(x=>x.op==='opener').length,1);
 });
 
-// Public native handler, explicitly granted SDK permission; this never starts a
-// microphone and does not assert that the visible-stop UI has been integrated.
 test('without a visible stop control voice is not offered and asks for no permission',async t=>{
  const f=await mediaFixture(t,{micGranted:true});await activate(f);
  assert.deepEqual((await call(f,'capabilities').done).value,{features:['audio']});

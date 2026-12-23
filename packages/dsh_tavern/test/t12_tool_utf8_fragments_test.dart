@@ -199,8 +199,6 @@ Future<void> _exerciseFacade(List<int> bytes) async {
     expect(done.message.usage?.promptTokens, 7);
     expect(done.message.usage?.completionTokens, 3);
 
-    // First defect-specific oracle after real HTTP, tool-offer and terminal
-    // preconditions. The old product finishes normally but leaves n at zero.
     final values = (await engine.readState(chat)).values as Map<String, Object?>;
     expect(values['n'], 7);
     expect(done.message.text, isEmpty);
@@ -290,17 +288,12 @@ class _Endpoint {
       request.response.add(bytes);
       try {
         await request.response.close();
-      } on SocketException {
-        // The client can finish on DONE before the server's close completes.
-      } on HttpException {
-        // Only the final close may race the completed response.
-      }
+      } on SocketException catch (_) {} on HttpException catch (_) {}
     } catch (error) {
       errors.add(error);
       try {
         await request.response.close();
       } catch (_) {
-        /* Keep the original error. */
       }
     }
   }

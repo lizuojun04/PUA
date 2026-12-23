@@ -1,8 +1,3 @@
-// A message still being written selects like a finished one (long-press,
-// double tap), though what streams in reaches the selection only once a
-// finger comes down on it or the writing stops: each delta would otherwise
-// make the region sort the whole reply's pieces again.
-
 import 'package:dsh_app/ui/chat/widgets/message_selection.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout, kLongPressTimeout;
 import 'package:flutter/material.dart';
@@ -38,7 +33,6 @@ List<String> _clipboard(WidgetTester tester) {
   return copied;
 }
 
-/// A reply being written: it grows over a few deltas, nobody touching it.
 Future<void> _stream(WidgetTester tester) async {
   for (final text in ['alpha', 'alpha beta', _words]) {
     await tester.pumpWidget(_message(text, live: true));
@@ -46,8 +40,6 @@ Future<void> _stream(WidgetTester tester) async {
   }
 }
 
-/// Everything the region would select and copy now (its select-all and
-/// copy shortcuts).
 Future<void> _copyAll(WidgetTester tester) async {
   final inside = tester.element(find.byKey(const ValueKey('text')));
   Actions.invoke(inside, const SelectAllTextIntent(SelectionChangedCause.keyboard));
@@ -56,8 +48,6 @@ Future<void> _copyAll(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// A finger held down, frames coming at the display's pace as on a phone
-/// (`tester.longPress` jumps the clock past the long-press in one frame).
 Future<void> _hold(WidgetTester tester, Offset at) async {
   final gesture = await tester.startGesture(at);
   for (var held = Duration.zero; held < kLongPressTimeout * 1.2; held += const Duration(milliseconds: 16)) {
@@ -121,7 +111,6 @@ void main() {
     await _copyAll(tester);
     expect(copied, [_words]);
 
-    // From then on, what streams in goes straight through.
     await tester.pumpWidget(_message('$_words delta', live: true));
     await tester.pump();
     await _copyAll(tester);

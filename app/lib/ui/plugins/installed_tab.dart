@@ -22,13 +22,9 @@ import 'plugin_detail_sheet.dart';
 import 'plugin_widgets.dart';
 import 'plugins_screen.dart';
 
-/// 「已安装」: third-party bundles of the profile, then DSH's own optional
-/// and on-demand bundles. Infrastructure bundles (dsh-base, web-app, ...)
-/// are not listed.
 class InstalledPluginsSliver extends ConsumerStatefulWidget {
   const InstalledPluginsSliver({super.key, required this.onBrowse});
 
-  /// Switches to the market tab.
   final VoidCallback onBrowse;
 
   @override
@@ -178,7 +174,6 @@ class _InstalledPluginsSliverState extends ConsumerState<InstalledPluginsSliver>
   }
 }
 
-/// One bundle: icon · title (+ 官方) · version / summary / problem · switch.
 class BundleTile extends ConsumerWidget {
   const BundleTile({super.key, required this.bundle, this.job, this.readOnly = false, this.displaySnapshot = false});
 
@@ -198,7 +193,6 @@ class BundleTile extends ConsumerWidget {
     final summary = bundle.summary(ref.watch(nativeLocaleProvider));
     final switchable = bundle.readOnlyReason == null && (bundle.installed || bundle.optional);
     final running = job?.isActive ?? false;
-    // The official market's entry: a newer pinned version, or this one withdrawn.
     final listed = ref.watch(officialMarketProvider.select((c) => c.value?.byName[bundle.name]));
     final update =
         listed != null && marketInstallStatus(listed.plugin, [bundle]) == MarketInstallStatus.updateAvailable;
@@ -243,7 +237,6 @@ class BundleTile extends ConsumerWidget {
       );
     }
 
-    // The plugin's own name for people (its native title), else the bundle's.
     final title = displaySnapshot
         ? bundle.title(Localizations.localeOf(context).languageCode)
         : ref.watch(nativePluginTitleProvider(bundle.name));
@@ -270,7 +263,6 @@ class BundleTile extends ConsumerWidget {
   }
 }
 
-/// An install that has not shown up in the list yet.
 class _PendingTile extends ConsumerWidget {
   const _PendingTile({required this.job});
 

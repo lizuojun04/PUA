@@ -43,10 +43,9 @@ function clamp255(v) {
   return Math.max(0, Math.min(255, Math.round(v)));
 }
 
-// Re-tint a pixel preserving its luminance shading from the KayKit gradient atlas
 function retintPixel(origR, origG, origB, targetRgb, strength = 0.88) {
   const lum = (0.299 * origR + 0.587 * origG + 0.114 * origB) / 255;
-  const shade = 0.62 + lum * 0.58; // keep KayKit vertical AO shading
+  const shade = 0.62 + lum * 0.58;
   const nr = targetRgb[0] * shade;
   const ng = targetRgb[1] * shade;
   const nb = targetRgb[2] * shade;
@@ -57,7 +56,6 @@ function retintPixel(origR, origG, origB, targetRgb, strength = 0.88) {
   ];
 }
 
-// Cached Image object for the base KayKit atlas so re-theme rebuilds are instant
 let _cachedAtlasPromise = null;
 function loadAtlasImage(uri) {
   if (!_cachedAtlasPromise) {
@@ -71,11 +69,6 @@ function loadAtlasImage(uri) {
   return _cachedAtlasPromise;
 }
 
-/**
- * Dynamically recolors the CC0 KayKit Furniture Bits 1024x1024 atlas according to
- * `theme` (wood shift) and `accentPalette` (upholstery, cushions, ceramics, neutrals),
- * and synthesizes matching per-region wood-grain + woven-fabric roughness & bump maps.
- */
 export async function createKayKitMaterial(atlasUri, themeKey, accentKey) {
   const theme = THEME_PRESETS[themeKey] || THEME_PRESETS.cream_studio;
   const accent = ACCENT_PALETTE_PRESETS[accentKey] || ACCENT_PALETTE_PRESETS.terracotta_oat;
@@ -127,7 +120,6 @@ export async function createKayKitMaterial(atlasUri, themeKey, accentKey) {
     }
   }
 
-  // Smooth metal/ceramic regions
   roughCtx.fillStyle = 'rgb(96,96,96)';
   roughCtx.fillRect(768, 0, 256, 256);
   roughCtx.fillRect(256, 512, 128, 256);
@@ -166,21 +158,16 @@ export async function createKayKitMaterial(atlasUri, themeKey, accentKey) {
       let r = d[idx], g = d[idx + 1], b = d[idx + 2];
 
       if (y < 256 && x < 768) {
-        // Wood regions: dark (0..384), medium (384..640), light (640..768)
         const target = x < 384 ? woodDarkRgb : (x < 640 ? theme.woodMid : woodLightRgb);
         [r, g, b] = retintPixel(r, g, b, target, 0.56);
       } else if (y >= 256 && y < 512) {
         if (x < 256) {
-          // Primary upholstery (armchair / couch / cushions)
           [r, g, b] = retintPixel(r, g, b, primaryRgb, 0.92);
         } else if (x < 512) {
-          // Secondary upholstery (throw pillows / books)
           [r, g, b] = retintPixel(r, g, b, secondaryRgb, 0.90);
         } else if (x < 896) {
-          // Warm neutral cloth / lamp shade
           [r, g, b] = retintPixel(r, g, b, neutralRgb, 0.65);
         } else {
-          // Terracotta ceramic / accents
           [r, g, b] = retintPixel(r, g, b, ceramicRgb, 0.85);
         }
       } else if (y >= 512 && y < 768) {
@@ -190,7 +177,6 @@ export async function createKayKitMaterial(atlasUri, themeKey, accentKey) {
           const target = x < 640 ? woodLightRgb : woodDarkRgb;
           [r, g, b] = retintPixel(r, g, b, target, 0.52);
         } else if (x >= 768) {
-          // Muted botanical green for KayKit cacti
           r = clamp255(r * 0.72 + 12);
           g = clamp255(g * 0.80 + 8);
           b = clamp255(b * 0.76 + 14);
@@ -204,7 +190,6 @@ export async function createKayKitMaterial(atlasUri, themeKey, accentKey) {
   }
   diffCtx.putImageData(imgData, 0, 0);
 
-  // Subtle wood fiber and fabric weave detail pass
   const rnd2 = mulberry32(42009);
   for (const [rx, ry, rw, rh] of woodRegions) {
     for (let i = 0; i < 240; i++) {
@@ -323,15 +308,6 @@ export function createHerringboneFloorMaterial(themeKey) {
   });
 }
 
-/**
- * 6 Distinct Theme-Crafted Architectural Floor Materials:
- * - cream_studio: Classic satin herringbone oak
- * - sakura_loft: Woven Japanese Tatami mats with traditional dark indigo-charcoal heri cloth borders
- * - deepsea_cabin: Long nautical teak ship-deck planks with caulked black seams & brass deck rivets
- * - midnight_galaxy: Dark celestial walnut inlaid with gleaming golden brass star-chart & compass rose
- * - forest_letter: Wide rustic forest cedar planks paired with warm slate hearth flagstones
- * - sunset_amber: Mediterranean terracotta ceramic diamond tiles framed with warm walnut strips
- */
 export function createThemeFloorMaterial(themeKey) {
   if (themeKey === 'cream_studio') {
     return createHerringboneFloorMaterial(themeKey);
@@ -346,7 +322,6 @@ export function createThemeFloorMaterial(themeKey) {
   const rnd = mulberry32(8831 + themeKey.length * 53);
 
   if (themeKey === 'sakura_loft') {
-    // Traditional 6-mat Japanese Tatami grid with fine rush weave & dark indigo/plum brocade borders
     const mats = [
       [0, 0, 512, 256, true], [512, 0, 512, 256, false],
       [0, 256, 256, 512, false], [256, 256, 512, 256, true], [768, 256, 256, 512, false],
@@ -368,7 +343,6 @@ export function createThemeFloorMaterial(themeKey) {
       colCtx.fillStyle = `rgb(${r},${g},${b})`;
       colCtx.fillRect(x + 12, y + 12, w - 24, h - 24);
 
-      // Woven igusa rush rib texture
       const step = 4;
       if (horiz) {
         for (let yy = y + 12; yy < y + h - 12; yy += step) {
@@ -385,7 +359,6 @@ export function createThemeFloorMaterial(themeKey) {
           bumpCtx.fillRect(xx, y + 12, 2, h - 24);
         }
       }
-      // Brocade heri border with tiny golden diamond pattern
       colCtx.strokeStyle = '#5c414d';
       colCtx.lineWidth = 14;
       colCtx.strokeRect(x + 7, y + 7, w - 14, h - 14);
@@ -411,7 +384,6 @@ export function createThemeFloorMaterial(themeKey) {
   }
 
   if (themeKey === 'deepsea_cabin') {
-    // Nautical teak ship-deck planking with pitch-black caulking seams & brass rivets
     colCtx.fillStyle = '#141110';
     colCtx.fillRect(0, 0, 1024, 1024);
     bumpCtx.fillStyle = '#242424';
@@ -444,7 +416,6 @@ export function createThemeFloorMaterial(themeKey) {
           colCtx.fillStyle = g % 2 === 0 ? 'rgba(20,12,8,0.11)' : 'rgba(240,210,165,0.06)';
           colCtx.fillRect(px + 3, y + 5 + rnd() * (rowH - 10), pw - 6, 1.4);
         }
-        // Brass deck rivets at plank butt-ends
         for (const rx of [px + 14, px + pw - 14]) {
           for (const ry of [y + rowH * 0.34, y + rowH * 0.68]) {
             colCtx.fillStyle = '#d4b46a';
@@ -469,7 +440,6 @@ export function createThemeFloorMaterial(themeKey) {
   }
 
   if (themeKey === 'midnight_galaxy') {
-    // Deep celestial observatory dark walnut floor with inlaid golden brass astrolabe compass & orbit rings!
     colCtx.fillStyle = '#201824';
     colCtx.fillRect(0, 0, 1024, 1024);
     bumpCtx.fillStyle = '#787878';
@@ -477,7 +447,6 @@ export function createThemeFloorMaterial(themeKey) {
     roughCtx.fillStyle = '#929292';
     roughCtx.fillRect(0, 0, 1024, 1024);
 
-    // Wide dark observatory planks
     for (let i = 0; i < 16; i++) {
       const y = i * 64;
       const base = theme.floorPlanks[i % theme.floorPlanks.length];
@@ -494,7 +463,6 @@ export function createThemeFloorMaterial(themeKey) {
       }
     }
 
-    // Gleaming inlaid brass celestial compass rose & concentric orbit rings
     const cx = 512, cy = 512;
     colCtx.strokeStyle = 'rgba(232,196,116,0.72)';
     roughCtx.strokeStyle = '#323232';
@@ -505,7 +473,6 @@ export function createThemeFloorMaterial(themeKey) {
         c.beginPath(); c.arc(cx, cy, rad, 0, Math.PI * 2); c.stroke();
       }
     }
-    // 12 zodiac radial tick lines & compass stars
     for (let k = 0; k < 12; k++) {
       const ang = (k / 12) * Math.PI * 2;
       const inner = k % 3 === 0 ? 164 : 292;
@@ -519,7 +486,6 @@ export function createThemeFloorMaterial(themeKey) {
       colCtx.fillStyle = 'rgba(246,216,138,0.75)';
       colCtx.beginPath(); colCtx.arc(sx, sy, 5.5, 0, Math.PI * 2); colCtx.fill();
     }
-    // Fine brass perimeter border inlay
     colCtx.strokeStyle = 'rgba(228,192,110,0.58)';
     colCtx.lineWidth = 4;
     colCtx.strokeRect(36, 36, 952, 952);
@@ -540,7 +506,6 @@ export function createThemeFloorMaterial(themeKey) {
   }
 
   if (themeKey === 'sunset_amber') {
-    // Mediterranean warm terracotta diamond tiles with cream mortar & honey-oak square cabochon inserts
     colCtx.fillStyle = '#c8b49c';
     colCtx.fillRect(0, 0, 1024, 1024);
     bumpCtx.fillStyle = '#303030';
@@ -570,12 +535,10 @@ export function createThemeFloorMaterial(themeKey) {
         roughCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
         roughCtx.fillRect(tx + 4, ty + 4, tile - 8, tile - 8);
 
-        // Kiln terracotta mineral speckles
         for (let s = 0; s < 16; s++) {
           colCtx.fillStyle = s % 2 === 0 ? 'rgba(92,38,20,0.09)' : 'rgba(255,228,194,0.08)';
           colCtx.fillRect(tx + 8 + rnd() * (tile - 16), ty + 8 + rnd() * (tile - 16), 3, 2);
         }
-        // Small cream-and-cobalt ceramic diamond insert at tile intersections
         colCtx.save();
         colCtx.translate(tx, ty);
         colCtx.rotate(Math.PI / 4);
@@ -597,7 +560,6 @@ export function createThemeFloorMaterial(themeKey) {
     });
   }
 
-  // forest_letter: Wide rustic forest cabin planks with warm alternating lengths & subtle knot grain
   colCtx.fillStyle = theme.floorGrout;
   colCtx.fillRect(0, 0, 1024, 1024);
   bumpCtx.fillStyle = '#2a2a2a';
@@ -705,7 +667,6 @@ export function createPlasterWallMaterial(themeKey) {
   bumpCtx.fillStyle = '#808080';
   bumpCtx.fillRect(0, 0, 512, 512);
 
-  // Silky Venetian limewash trowel clouds (soft radial gradients, zero blotchy circles!)
   const wallRgb = hexToRgb(theme.wallMid);
   const wallLum = (0.299 * wallRgb[0] + 0.587 * wallRgb[1] + 0.114 * wallRgb[2]) / 255;
   const washA = wallLum < 0.45 ? 0.018 : 0.026;
@@ -726,7 +687,6 @@ export function createPlasterWallMaterial(themeKey) {
     colCtx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Fine artisanal mineral lime grain
   for (let i = 0; i < 4200; i++) {
     const x = rnd() * 512;
     const y = rnd() * 512;
@@ -738,7 +698,6 @@ export function createPlasterWallMaterial(themeKey) {
     bumpCtx.fillRect(x, y, 2, 1.5);
   }
 
-  // Baked architectural vertical AO: soft shadow under ceiling beams & above wainscot rail
   const topAo = colCtx.createLinearGradient(0, 0, 0, 96);
   topAo.addColorStop(0, 'rgba(14,12,20,0.22)');
   topAo.addColorStop(0.55, 'rgba(14,12,20,0.06)');
@@ -829,13 +788,6 @@ export function createRugMaterial(accentKey) {
   });
 }
 
-/**
- * 4 Distinct Rug Material Styles:
- * - striped_woven: Classic Scandinavian striped loom rug
- * - round_braided: Concentric hand-braided jute & cotton medallion rug
- * - cloud_plush: Ultra-fluffy cream-tinted tufted sherpa cloud rug
- * - persian_vintage: Rich heirloom Persian medallion & floral border carpet
- */
 export function createRugMaterialByStyle(rugStyle, accentKey) {
   if (rugStyle === 'striped_woven') return createRugMaterial(accentKey);
   const accent = ACCENT_PALETTE_PRESETS[accentKey] || ACCENT_PALETTE_PRESETS.terracotta_oat;
@@ -907,7 +859,6 @@ export function createRugMaterialByStyle(rugStyle, accentKey) {
     });
   }
 
-  // persian_vintage: Rich heirloom Persian medallion carpet
   const W = 1024, H = 768;
   const colCan = makeCanvas(W, H);
   const ctx = colCan.getContext('2d');
@@ -917,14 +868,12 @@ export function createRugMaterialByStyle(rugStyle, accentKey) {
 
   ctx.fillStyle = c1;
   ctx.fillRect(0, 0, W, H);
-  // Multi-frame ornate borders
   ctx.strokeStyle = accent.rugBase; ctx.lineWidth = 42; ctx.strokeRect(48, 48, W - 96, H - 96);
   ctx.strokeStyle = c2; ctx.lineWidth = 18; ctx.strokeRect(48, 48, W - 96, H - 96);
   ctx.strokeStyle = c3; ctx.lineWidth = 8; ctx.strokeRect(86, 86, W - 172, H - 172);
   ctx.fillStyle = c2; ctx.fillRect(104, 104, W - 208, H - 208);
   ctx.strokeStyle = accent.rugBase; ctx.lineWidth = 5; ctx.strokeRect(118, 118, W - 236, H - 236);
 
-  // Border diamond blossoms
   for (let x = 76; x <= W - 76; x += 48) {
     for (const y of [48, H - 48]) {
       ctx.fillStyle = accent.rugBase;
@@ -941,7 +890,6 @@ export function createRugMaterialByStyle(rugStyle, accentKey) {
       ctx.closePath(); ctx.fill();
     }
   }
-  // Central scalloped medallion
   const cx = W / 2, cy = H / 2;
   ctx.fillStyle = c1;
   ctx.beginPath();
@@ -982,9 +930,6 @@ export function createRugMaterialByStyle(rugStyle, accentKey) {
   });
 }
 
-/**
- * Miniature oil-painting canvas texture for the Artist & Music Atelier easel!
- */
 export function createEaselPaintingTexture(themeKey = 'cream_studio') {
   const can = makeCanvas(256, 320);
   const ctx = can.getContext('2d');
@@ -1001,24 +946,20 @@ export function createEaselPaintingTexture(themeKey = 'cream_studio') {
   g.addColorStop(0, sky1); g.addColorStop(0.62, sky2); g.addColorStop(1, glow);
   ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 320);
 
-  // Glowing sun/moon disc
   ctx.fillStyle = '#fff5d4';
   ctx.beginPath(); ctx.arc(166, 98, 28, 0, Math.PI * 2); ctx.fill();
 
-  // Painterly hills & sea reflection
   ctx.fillStyle = ground;
   ctx.beginPath();
   ctx.moveTo(0, 204); ctx.quadraticCurveTo(78, 152, 162, 198);
   ctx.quadraticCurveTo(214, 214, 256, 178); ctx.lineTo(256, 320); ctx.lineTo(0, 320);
   ctx.closePath(); ctx.fill();
 
-  // Tiny painted whale silhouette jumping out of sea!
   ctx.fillStyle = accent;
   ctx.beginPath(); ctx.ellipse(98, 232, 34, 15, -0.22, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath();
   ctx.moveTo(68, 240); ctx.lineTo(44, 232); ctx.lineTo(54, 254); ctx.closePath(); ctx.fill();
 
-  // Canvas brush impasto strokes
   const rnd = mulberry32(7331 + themeKey.length * 17);
   for (let i = 0; i < 220; i++) {
     ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,250,240,0.09)' : 'rgba(20,16,24,0.08)';
@@ -1027,9 +968,6 @@ export function createEaselPaintingTexture(themeKey = 'cream_studio') {
   return makeTex(can, { srgb: true });
 }
 
-/**
- * Artisan pour-over tea & coffee bar chalkboard menu texture!
- */
 export function createCafeChalkboardTexture(serialNo = 42, handle = 'stargazer', starLit = true) {
   const can = makeCanvas(512, 256);
   const ctx = can.getContext('2d');
@@ -1119,7 +1057,6 @@ export function createWhaleBodyMaterial(whalePaletteKey) {
   const bumpCtx = bumpCan.getContext('2d');
   const rnd = mulberry32(2026 + whalePaletteKey.length * 11);
 
-  // UV.y = 0 at top of texture -> belly boundary sits cleanly at ~0.71..0.77
   const grad = colCtx.createLinearGradient(0, 0, 0, 512);
   grad.addColorStop(0.0, pal.top);
   grad.addColorStop(0.42, pal.mid);
@@ -1133,7 +1070,6 @@ export function createWhaleBodyMaterial(whalePaletteKey) {
   bumpCtx.fillStyle = '#808080';
   bumpCtx.fillRect(0, 0, 512, 512);
 
-  // Matte mochi micro-plush fuzz grain
   for (let i = 0; i < 8800; i++) {
     const x = rnd() * 512;
     const y = rnd() * 512;
@@ -1235,9 +1171,6 @@ function truncateText(text, maxLen) {
   return text.length > maxLen ? `${text.slice(0, maxLen - 1)}…` : text;
 }
 
-/**
- * Collector-grade dual-state brushed metal plaque texture (lit precious metal vs unlit titanium-grey).
- */
 export function createPlaqueTextures({
   serialNo = 42,
   handle = 'stargazer',
@@ -1255,14 +1188,12 @@ export function createPlaqueTextures({
   const bumpCtx = bumpCan.getContext('2d');
   const rnd = mulberry32(42 + (serialNo || 0));
 
-  // Background metallic gradient
   const grad = colCtx.createLinearGradient(0, 0, W, H);
   if (starLit) {
     grad.addColorStop(0, metal.plaqueBg[0]);
     grad.addColorStop(0.48, metal.plaqueBg[1]);
     grad.addColorStop(1, metal.plaqueBg[2]);
   } else {
-    // Unlit matte brushed titanium-grey
     grad.addColorStop(0, '#272c34');
     grad.addColorStop(0.5, '#363d47');
     grad.addColorStop(1, '#21252c');
@@ -1272,7 +1203,6 @@ export function createPlaqueTextures({
   bumpCtx.fillStyle = '#707070';
   bumpCtx.fillRect(0, 0, W, H);
 
-  // Fine horizontal brushed grain + subtle diagonal collector sheen
   for (let y = 0; y < H; y += 2) {
     colCtx.fillStyle = rnd() > 0.5
       ? (starLit ? 'rgba(255,228,165,0.04)' : 'rgba(220,230,245,0.032)')
@@ -1289,7 +1219,6 @@ export function createPlaqueTextures({
   colCtx.fillStyle = sheen;
   colCtx.fillRect(0, 0, W, H);
 
-  // Recessed double border frame
   const strokeBorder = (ctx, col, lw, pad) => {
     ctx.strokeStyle = col;
     ctx.lineWidth = lw;
@@ -1301,7 +1230,6 @@ export function createPlaqueTextures({
   strokeBorder(colCtx, innerBorder, 2, 26);
   strokeBorder(bumpCtx, '#e8e8e8', 6, 14);
 
-  // Four precision corner micro-rivets
   for (const [rx, ry] of [[48, 48], [W - 48, 48], [48, H - 48], [W - 48, H - 48]]) {
     colCtx.fillStyle = starLit ? metal.frameColor : '#949eab';
     colCtx.beginPath();
@@ -1338,7 +1266,6 @@ export function createPlaqueTextures({
   bumpCtx.textAlign = 'center';
   bumpCtx.textBaseline = 'middle';
 
-  // Engraved main line (auto-fit font size so it never clips)
   const mainFontSize = starLit ? 48 : 42;
   const mainFont = `700 ${mainFontSize}px "Segoe UI", "Microsoft YaHei", system-ui, sans-serif`;
   colCtx.font = mainFont;
@@ -1360,11 +1287,9 @@ export function createPlaqueTextures({
   bumpCtx.fillStyle = '#f0f0f0';
   bumpCtx.fillText(titleText, W / 2, 98, W - 180);
 
-  // Center rule
   colCtx.fillStyle = starLit ? 'rgba(235,198,118,0.58)' : 'rgba(170,180,196,0.38)';
   colCtx.fillRect(W * 0.16, 146, W * 0.68, 2);
 
-  // Subtitle line
   const subFont = '600 26px "Consolas", "Segoe UI", monospace';
   colCtx.font = subFont;
   colCtx.fillStyle = starLit ? metal.subInk : '#aeb6c4';
@@ -1624,7 +1549,6 @@ export function createCalendarTexture(daysTogether = 108, now = new Date()) {
 
   ctx.fillStyle = '#fcf8f0';
   ctx.fillRect(0, 0, 256, 320);
-  // 24px top clearance below the brass binder rings so date text is completely unclipped
   ctx.fillStyle = '#b84c3e';
   ctx.fillRect(0, 0, 256, 80);
   ctx.fillStyle = '#fff6ea';
@@ -1742,9 +1666,6 @@ export function createContactShadowMaterial(opacity = 0.38) {
   });
 }
 
-/**
- * Smooth additive radial glow decal for warm lamp wall-washes, rug pools, & spotlight cones.
- */
 export function createSoftGlowMaterial(colorHex = '#ffad4d', opacity = 0.28) {
   const can = makeCanvas(128, 128);
   const ctx = can.getContext('2d');
@@ -1771,9 +1692,6 @@ export function createSoftGlowMaterial(colorHex = '#ffad4d', opacity = 0.28) {
   });
 }
 
-/**
- * Photographic circular bokeh sprite texture (for fairy-light halos & outer floating stardust).
- */
 export function createBokehSpriteTexture(core = 'rgba(255,250,235,1)', mid = 'rgba(255,204,120,0.42)') {
   const can = makeCanvas(64, 64);
   const ctx = can.getContext('2d');
@@ -1790,10 +1708,6 @@ export function createBokehSpriteTexture(core = 'rgba(255,250,235,1)', mid = 'rg
   return tex;
 }
 
-/**
- * Projected windowpane light gobo patch for floor & rug — matches all 3 window architectures!
- * Uses pure manual soft-feather layering (zero ctx.filter dependency for WebView parity).
- */
 export function createWindowGoboMaterial(windowStyle = 'arched_french') {
   const W = 512;
   const H = 512;
@@ -1801,7 +1715,6 @@ export function createWindowGoboMaterial(windowStyle = 'arched_french') {
   const ctx = can.getContext('2d');
   ctx.clearRect(0, 0, W, H);
 
-  // Soft outer light spill halo around the window projection
   const outer = ctx.createRadialGradient(W * 0.5, H * 0.5, 36, W * 0.5, H * 0.5, W * 0.48);
   outer.addColorStop(0, 'rgba(255,255,255,0.22)');
   outer.addColorStop(0.65, 'rgba(255,255,255,0.06)');
@@ -1809,7 +1722,6 @@ export function createWindowGoboMaterial(windowStyle = 'arched_french') {
   ctx.fillStyle = outer;
   ctx.fillRect(0, 0, W, H);
 
-  // Helper to paint soft feathered rounded-pane glow
   function drawSoftPane(x, y, w, h, layers = 4) {
     for (let i = layers; i >= 1; i--) {
       const pad = i * 5;
@@ -1825,7 +1737,6 @@ export function createWindowGoboMaterial(windowStyle = 'arched_french') {
     const cx = W * 0.5;
     const cy = H * 0.5;
     const r = 178;
-    // Layered soft circular porthole glow
     for (let i = 5; i >= 1; i--) {
       const rr = r + i * 7;
       const a = 0.12 + (5 - i) * 0.11;
@@ -1834,7 +1745,6 @@ export function createWindowGoboMaterial(windowStyle = 'arched_french') {
       ctx.arc(cx, cy, rr, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Carve soft nautical cross-mullion shadow
     ctx.globalCompositeOperation = 'destination-out';
     for (const [lw, a] of [[34, 0.35], [22, 0.72]]) {
       ctx.fillStyle = `rgba(0,0,0,${a})`;
@@ -1843,7 +1753,6 @@ export function createWindowGoboMaterial(windowStyle = 'arched_french') {
     }
     ctx.globalCompositeOperation = 'source-over';
   } else if (windowStyle === 'bay_lattice') {
-    // 3x3 lattice panes
     const padX = 64;
     const padY = 66;
     const gap = 24;
@@ -1855,7 +1764,6 @@ export function createWindowGoboMaterial(windowStyle = 'arched_french') {
       }
     }
   } else {
-    // arched_french: arched top + 2x2 lower panes
     const cx = W * 0.5;
     const left = 104;
     const right = W - 104;
@@ -1875,7 +1783,6 @@ export function createWindowGoboMaterial(windowStyle = 'arched_french') {
       ctx.closePath();
       ctx.fill();
     }
-    // Carve soft center mullion, spring transom, mid bar & sunburst rays
     ctx.globalCompositeOperation = 'destination-out';
     for (const [lw, a] of [[30, 0.34], [18, 0.72]]) {
       ctx.strokeStyle = `rgba(0,0,0,${a})`;
@@ -1892,7 +1799,6 @@ export function createWindowGoboMaterial(windowStyle = 'arched_french') {
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  // Distance attenuation fade (brighter near window sill at bottom/left, softer toward far interior)
   ctx.globalCompositeOperation = 'destination-in';
   const fade = ctx.createLinearGradient(0, H, 0, 0);
   fade.addColorStop(0.0, 'rgba(255,255,255,0.0)');
@@ -2056,9 +1962,6 @@ export function createSteamMaterial() {
   });
 }
 
-/**
- * Animated metallic diagonal specular sweep overlay for the front collector plaque.
- */
 export function createPlaqueSheenMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -2096,9 +1999,6 @@ export function createPlaqueSheenMaterial() {
   });
 }
 
-/**
- * Theme-aware animated window vista (6 distinct vistas across 3 moods!).
- */
 export function createWindowVista(vistaType = 'lighthouse_sea') {
   const can = makeCanvas(512, 640);
   const ctx = can.getContext('2d');
@@ -2134,7 +2034,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
 
   function redraw(mood, t) {
     if (vistaType === 'deepsea_ocean') {
-      // Underwater abyss vista with sun rays, silhouette whale & rising bubbles!
       const g = ctx.createLinearGradient(0, 0, 0, 640);
       if (mood === 'night') {
         g.addColorStop(0, '#0a2540'); g.addColorStop(0.55, '#071c33'); g.addColorStop(1, '#04101f');
@@ -2146,7 +2045,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 512, 640);
 
-      // Caustic water shafts
       ctx.save();
       for (let i = 0; i < 4; i++) {
         const bx = 95 + i * 110 + Math.sin(t * 0.45 + i) * 18;
@@ -2162,7 +2060,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       }
       ctx.restore();
 
-      // Distant swimming whale silhouette
       const wx = ((t * 16) % 680) - 90;
       const wy = 240 + Math.sin(t * 0.7) * 16;
       ctx.fillStyle = mood === 'morning' ? 'rgba(12,48,74,0.46)' : 'rgba(110,205,235,0.20)';
@@ -2174,7 +2071,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       ctx.lineTo(wx - 92, wy + 22); ctx.closePath();
       ctx.fill();
 
-      // Bioluminescent jellyfish silhouettes drifting in the deep
       for (let j = 0; j < 2; j++) {
         const jx = 135 + j * 245 + Math.sin(t * 0.45 + j * 2.1) * 24;
         const jy = 190 + j * 130 + Math.cos(t * 0.65 + j * 1.4) * 18;
@@ -2195,7 +2091,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
         }
       }
 
-      // Rising air bubbles & bioluminescent specks
       for (const b of bubbles) {
         const by = 660 - ((b.y + t * b.spd) % 680);
         const bx = b.x + Math.sin(t * 1.4 + b.ph) * 12;
@@ -2209,7 +2104,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       return;
     }
 
-    // Sky gradient
     const sky = ctx.createLinearGradient(0, 0, 0, 460);
     if (vistaType === 'nebula_stars') {
       if (mood === 'night') {
@@ -2238,7 +2132,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 512, 640);
 
-    // Nebula glow + flowing aurora ribbon for midnight_galaxy
     if (vistaType === 'nebula_stars' && mood !== 'morning') {
       const nb1 = ctx.createRadialGradient(210, 230, 12, 210, 230, 220);
       nb1.addColorStop(0, 'rgba(164,122,255,0.50)');
@@ -2247,7 +2140,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       ctx.fillStyle = nb1;
       ctx.fillRect(0, 0, 512, 500);
 
-      // Ethereal gently rippling aurora ribbon across upper sky
       ctx.save();
       const aurGrad = ctx.createLinearGradient(0, 75, 512, 230);
       aurGrad.addColorStop(0, 'rgba(72,228,205,0)');
@@ -2270,7 +2162,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       ctx.restore();
     }
 
-    // Soft atmospheric horizon mist glow (ties sky & water/hills together cinematically)
     const mistG = ctx.createLinearGradient(0, 260, 0, 420);
     if (mood === 'night') {
       mistG.addColorStop(0, 'rgba(92,144,230,0)');
@@ -2288,7 +2179,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
     ctx.fillStyle = mistG;
     ctx.fillRect(0, 260, 512, 160);
 
-    // Stars
     if (mood === 'night' || mood === 'sunset' || vistaType === 'nebula_stars') {
       const starMul = mood === 'night' ? 1 : (vistaType === 'nebula_stars' ? 0.55 : 0.35);
       for (const s of stars) {
@@ -2298,7 +2188,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       }
     }
 
-    // Constellation lines in nebula vista
     if (vistaType === 'nebula_stars' && mood !== 'morning') {
       const pts = [[120, 175], [188, 145], [248, 185], [295, 160], [346, 210], [268, 250]];
       ctx.strokeStyle = 'rgba(255,228,155,0.42)';
@@ -2312,7 +2201,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       }
     }
 
-    // Celestial body (crescent moon / sunset sun / morning clouds)
     if (mood === 'night') {
       const mg = ctx.createRadialGradient(356, 205, 12, 356, 205, 115);
       mg.addColorStop(0, 'rgba(255,244,205,0.68)');
@@ -2341,12 +2229,10 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       }
     }
 
-    // Horizon terrain by vistaType
     const hy = 392;
     if (vistaType === 'rainy_pine_forest') {
       ctx.fillStyle = mood === 'night' ? '#0c1c17' : (mood === 'sunset' ? '#241e26' : '#254a3c');
       ctx.fillRect(0, hy, 512, 640 - hy);
-      // Pine silhouettes
       for (let i = 0; i < 11; i++) {
         const px = 22 + i * 48;
         const h = 85 + (i % 3) * 34;
@@ -2360,7 +2246,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
         ctx.closePath();
         ctx.fill();
       }
-      // Forest fireflies with dreamy warm bokeh halo at night/sunset
       if (mood !== 'morning') {
         for (let i = 0; i < 16; i++) {
           const fx = 40 + ((i * 73) % 440) + Math.sin(t * 1.1 + i) * 14;
@@ -2375,7 +2260,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
         }
       }
     } else if (vistaType === 'sakura_hills') {
-      // Soft layered hills + dreamy overhanging sakura branch clusters + drifting petals
       ctx.fillStyle = mood === 'night' ? '#281d38' : (mood === 'sunset' ? '#633450' : '#7ea690');
       ctx.beginPath();
       ctx.moveTo(0, hy + 30); ctx.quadraticCurveTo(160, hy - 42, 340, hy + 18);
@@ -2387,7 +2271,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       ctx.moveTo(0, hy + 72); ctx.quadraticCurveTo(256, hy + 8, 512, hy + 68);
       ctx.lineTo(512, 640); ctx.lineTo(0, 640); ctx.closePath(); ctx.fill();
 
-      // Framing overhanging sakura canopy clouds peeking inside the upper window arch
       const blossomA = mood === 'night' ? 'rgba(232,160,192,0.48)' : (mood === 'sunset' ? 'rgba(255,186,204,0.74)' : 'rgba(255,196,216,0.88)');
       const blossomB = mood === 'night' ? 'rgba(196,124,162,0.38)' : (mood === 'sunset' ? 'rgba(240,140,168,0.58)' : 'rgba(255,228,238,0.82)');
       const sway = Math.sin(t * 0.9) * 5;
@@ -2399,7 +2282,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
       }
 
-      // Drifting sakura petals
       for (const p of petals) {
         const py = (p.y + t * p.spd) % 660 - 10;
         const px = (p.x + Math.sin(t * 1.2 + p.ph) * 28 + 512) % 512;
@@ -2413,7 +2295,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
         ctx.restore();
       }
     } else {
-      // Ocean + sweeping lighthouse (lighthouse_sea, golden_coast, nebula_stars)
       const sea = ctx.createLinearGradient(0, hy, 0, 640);
       if (mood === 'night') {
         sea.addColorStop(0, '#132a4f'); sea.addColorStop(1, '#081429');
@@ -2435,7 +2316,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
         ctx.fillRect(rx - w / 2, y, w, 3);
       }
 
-      // Island + Lighthouse + sweeping beam
       ctx.fillStyle = mood === 'night' ? '#081124' : (mood === 'sunset' ? '#2c223c' : '#2d516e');
       ctx.beginPath();
       ctx.moveTo(45, hy + 4); ctx.quadraticCurveTo(132, hy - 34, 212, hy + 4);
@@ -2463,7 +2343,6 @@ export function createWindowVista(vistaType = 'lighthouse_sea') {
       ctx.beginPath(); ctx.arc(lx, ly - 1, 4.5, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Night rain streaks (for lighthouse_sea, rainy_pine_forest, golden_coast)
     if (mood === 'night' && vistaType !== 'nebula_stars' && vistaType !== 'sakura_hills') {
       ctx.strokeStyle = 'rgba(180,215,255,0.22)';
       ctx.lineWidth = 1.6;

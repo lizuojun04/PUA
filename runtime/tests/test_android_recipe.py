@@ -47,7 +47,6 @@ class AndroidRecipe(unittest.TestCase):
         self.pins["targetSets"] = {"android": ["ohos/platform.diff"], "ohos": []}
         self.save()
         self.assertEqual(self.inputs(), original)
-        # A former digest alias file no longer determines the new runtime identity.
         (self.runtime / "locks").mkdir()
         (self.runtime / "locks/android-recipe-compat.json").write_text("not a valid alias table")
         self.assertEqual(self.inputs(), original)

@@ -15,8 +15,6 @@ export async function sshClient(argv) {
     step('Connect SSH');
     const host = await findHost();
     if (!host) throw Error('PUA Host is offline');
-    // The lease stays open (and silent) for the entire link. A fetch body
-    // timeout would tear down the shared SSH master while Hive is still live.
     const lease = request(new URL('/pua/connections', host.url), {
       method: 'POST', headers: { authorization: 'Bearer ' + host.token },
     });
@@ -79,8 +77,6 @@ async function foregroundLink(alias, host, finish) {
   throw Error(`Hive link to ${alias} disconnected. ${failure?.message || 'Peer closed the connection.'} Run pua host link ${alias} to reconnect.`);
 }
 
-// Observe just the two greetings. pipe() must receive the full, unmodified
-// stream, including any data sent in the same packet as the greeting.
 function observeHandshake(local, remote, ready, fail) {
   let first;
   for (const stream of [local, remote]) {

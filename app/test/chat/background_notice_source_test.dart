@@ -99,7 +99,6 @@ void main() {
     final h = PendingNoticeHarness();
     addTearDown(h.dispose);
     await h.mount(tester);
-    // Controls act only on an applied session baseline (G54).
     h.snapshot(const []);
     h.running(true);
     await h.settle(tester);
@@ -243,7 +242,6 @@ void main() {
   testWidgets('source guard also rejects a notice incorrectly marked resendable', (tester) async {
     final h = PendingNoticeHarness();
     addTearDown(h.dispose);
-    // Lets the chat settle what it follows (its panels) before the test drives it.
     await tester.pump(Duration.zero);
     final prompt = PendingPrompt(
       requestId: 'job',

@@ -84,8 +84,6 @@ function rollbackDirectory(root, record, create = false) {
   return directory(root, name);
 }
 
-// The durable pending journal owns this directory before it is created. No
-// installer operation may start until every ordinary beforeimage is synced.
 function prepareRollback(root, record) {
   const backup = rollbackDirectory(root, record, true);
   for (const item of rollbackFiles(record)) {
@@ -131,14 +129,10 @@ function restoreFile(path, bytes, root, record, name) {
     const source = join(backup, name), saved = regularBytes(source);
     if (saved === null || !saved.equals(before)) throw failure('回滚副本缺失或字节不符，保留现场');
     renameSync(source, path);
-    // The target must be durable before a newly unselected generation is freed.
-    // A later retry compares target bytes first: the backup may be consumed.
     syncDirectory(dirname(path));
     syncDirectory(backup);
     return;
   }
-  // Old schema2 journals have no ordinary beforeimages. Keep compatibility;
-  // their recovery can still need free space for a replacement file.
   writeAtomic(path, before);
 }
 
@@ -210,8 +204,6 @@ export function profilePackageRoots(dir) {
   });
 }
 
-// Successful link layouts existed only off-device. Do not destroy one while
-// pretending its old dependency graph can be loaded by the linkless resolver.
 function refuseLegacyLinks(dir, root) {
   const modules = join(dir, 'node_modules');
   if (!stat(modules)) return;
@@ -277,8 +269,6 @@ function restore(dir, root, record) {
   for (const item of record.files) restoreFile(join(dir, item.name), item.bytes, root, record, item.name);
 }
 
-// Called before profile configuration is read. A live operation may itself cause
-// resolution reads; those reads must not undo that operation's journal.
 export function recoverProfile(dir) {
   if (!existsSync(dir)) return;
   dir = realpathSync(dir);
@@ -305,7 +295,6 @@ export function transactionFor(dir) {
   return transaction;
 }
 
-// The manager holds its existing package.json write lock for this entire lifetime.
 export function beginTransaction(dir) {
   if (!isAbsolute(dir)) throw failure('profile 路径必须为绝对路径');
   dir = realpathSync(dir);
@@ -352,8 +341,6 @@ export function beginTransaction(dir) {
     rollbackAttempt() {
       restore(dir, root, record);
       record.links = []; record.created = []; save();
-      // A registry retry uses this same transaction; rename may have consumed
-      // active/profile beforeimages during the previous failed attempt.
       prepareRollback(root, record);
     },
     finish(success) {
@@ -367,8 +354,6 @@ export function beginTransaction(dir) {
           }
           syncDirectory(dir);
           record.phase = 'committed'; save();
-          // The commit is durable. Cleanup failure must not make the manager
-          // report a failed install and reconcile the previous live profile.
           try { cleanupRollback(root, record); removeFile(path); }
           catch { return { committed: true, cleanupPending: true }; }
           return { committed: true, cleanupPending: false };
@@ -378,7 +363,6 @@ export function beginTransaction(dir) {
         removeFile(path);
         return { committed: false, cleanupPending: false };
       } finally {
-        // A failed terminal write leaves the journal for the next owner to recover.
         active.delete(dir);
       }
     },

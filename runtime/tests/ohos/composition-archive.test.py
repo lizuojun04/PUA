@@ -83,7 +83,7 @@ class ArchiveTests(unittest.TestCase):
             path = self.files / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-            path.chmod(0o755)  # Build input metadata must not leak into the format.
+            path.chmod(0o755)
         self.manifest = {'schema': 1, 'runtimeVersion': 'fixture', 'dshVersion': '0.2.1-rc.4',
                          'nodeVersion': '24.22.1',
                          'files': [{'path': name, 'size': len(data), 'sha256': sha(data)}

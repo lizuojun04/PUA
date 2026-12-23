@@ -1,5 +1,3 @@
-// Actual published fold, accepted native Session events, live SessionData and JSONL replay.
-// Stream visits measure the real fold only; this is not a wall-clock performance claim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, load } from './fixtures/projection-native-runtime.mjs';

@@ -64,9 +64,6 @@ Future<void> _frames(WidgetTester tester) async {
   }
 }
 
-// Exercise the real screen, sheet, account controller and server selection.
-// Remote authentication and link status/retry are controlled seams; this is
-// a login UI regression, not a transport or credential-expiry reproduction.
 Future<_Fixture> _openFailedHost(WidgetTester tester, {String? provider = 'password', String? server = _server}) async {
   SharedPreferences.setMockInitialValues({RelayServerController.prefsKey: ?server});
   usePhoneSurface(tester);
@@ -82,8 +79,6 @@ Future<_Fixture> _openFailedHost(WidgetTester tester, {String? provider = 'passw
             .overrideWith((ref) => Stream.value(const HostLinkStatus(HostLinkPhase.failed, error: _expired))),
         remoteConnectionProvider(_host).overrideWith(() => _RetryConnection(retries)),
         relayBackendProvider.overrideWith((ref) {
-          // The real backend has a new identity after every server change,
-          // including A -> B -> A. Preserve that ownership boundary here.
           ref.watch(relayServerProvider);
           return _PasswordBackend(provider);
         }),

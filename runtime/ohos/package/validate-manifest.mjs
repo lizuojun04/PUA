@@ -1,4 +1,3 @@
-// Execute the actual P2 consumer, with only its type syntax erased on Node 24.
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { stripTypeScriptTypes } from 'node:module';

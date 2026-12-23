@@ -165,8 +165,6 @@ void main() {
       reopen();
       store.deleteMessage(id: 'mixed', expectedSourceRev: 2);
       reopen();
-      // This is the existing v9 failure: current proof rows no longer identify
-      // the two withdrawn cards after editing, but raw deletion must clean them.
       expect(store.cards(includeInactive: true).map((row) => row['id']), [coffee['id']]);
       expect(database.select('SELECT id FROM memory_topics WHERE id=?', [clinic['topic_id']]), isEmpty);
       expect(store.topicControls(), isEmpty);
@@ -429,14 +427,12 @@ void main() {
     expect(origins(kept['id'] as String), ['b']);
     expect(store.cards().single['eligible'], isTrue);
     expect(store.cards().single['cleanup_history_complete'], 0);
-    // A nonempty backfill is not proof that every historical origin survived.
   });
 
   test('partial legacy OR loss rejects natural raw forget without deleting cards sources or recording success', () {
     final a = remember('a', '我咖啡只喝无糖。');
     final b = remember('b', '我喝咖啡只选无糖。');
     final kept = merge(a, b);
-    // v9 could lose A's identity while A still contained the original fact.
     store.editMessage(id: 'a', expectedSourceRev: 1, text: '我咖啡只喝无糖。今天阳光很好。');
     restoreOldMemorySchema(database, 9);
     reopen();
@@ -590,8 +586,6 @@ void main() {
 
   test('a manual label cannot bypass an incomplete source history', () {
     remember('old', '我咖啡喝无糖。');
-    // An old row labelled manual but still carrying automatic proof is not a
-    // known independent manual value. The migration must keep it uncertain.
     database.execute('UPDATE memory_cards SET manual=1');
     restoreOldMemorySchema(database, 9);
     reopen();

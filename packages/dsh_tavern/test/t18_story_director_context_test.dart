@@ -43,7 +43,6 @@ Json _output({String beat = _beat}) => {
 Future<T24Harness> _open() async {
   final h = await T24Harness.open(thinking: false);
   addTearDown(h.dispose);
-  // Settle real main turns without scheduling additional uncontrolled helpers.
   await h.engine.setSettings({
     'director': {'enabled': true, 'every': 1000},
   });
@@ -266,8 +265,6 @@ void main() {
     final run = await _finishDirector(await _startDirector(h, context.chat));
     expect((await h.engine.readDirector(context.chat)).stale, isFalse);
     final savedRun = _runJson(h, run.id);
-    // Public field editing intentionally excludes extensions. Model a closed
-    // library migration without changing the story or the projected card.
     await h.engine.close();
     final file = File('${h.root.path}/characters/${context.character}/card.json');
     final raw = _map(jsonDecode(await file.readAsString()));

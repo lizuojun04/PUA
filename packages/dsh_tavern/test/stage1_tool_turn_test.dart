@@ -252,8 +252,6 @@ void main() {
     final h = await Stage1Harness.open(rules: true);
     final active = await h.start();
     active.call.add(ModelText('retained'));
-    // This valid legacy fragment has unknown provenance, which alone must not
-    // acquire a new confirmed-envelope requirement on the no-roll path.
     active.call.add(
       Stage1Call(0, 'legacy-good', 'update_state', {
         'ops': [stage1Add(7)],

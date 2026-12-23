@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../theme/theme.dart';
 
-/// The dock has unbounded height and its Scaffold has consumed the IME inset.
-/// Use the window metrics once, at the root overlay, instead of sizing the dock.
 class FullscreenDraft extends StatefulWidget {
   const FullscreenDraft({super.key, required this.groupId, required this.onDone, required this.child});
 
@@ -30,7 +28,6 @@ class _FullscreenDraftState extends State<FullscreenDraft> {
   Widget _editor(BuildContext context) {
     final l10n = context.l10n;
     return BlockSemantics(
-      // Keep keyboard traversal inside the overlay while the chat stays mounted.
       child: FocusScope(
         child: MediaQuery.fromView(
           view: View.of(context),

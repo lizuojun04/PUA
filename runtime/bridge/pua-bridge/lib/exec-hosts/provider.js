@@ -13,14 +13,11 @@ async function loadEngine(ctx) {
   return { SubprocessRuntime: subprocess.SubprocessRuntime, ssh };
 }
 
-// The owner-authenticated broker already validates, selects and freezes these
-// public fields. Keep one wire boundary rather than a second metadata schema.
 const hostRecords = hosts => new Map(hosts.map(host => {
   const { name, ...connection } = host;
   return [host.id, { host, signature: JSON.stringify(connection) }];
 }));
 
-/** Register only the current owner's public saved-host metadata in execHosts. */
 export function createAppExecHostProviders(ctx, broker) {
   const mounted = new Map();
   let closed = false, generation = 0, desired = new Map(), pending = Promise.resolve(), modules;
@@ -34,7 +31,6 @@ export function createAppExecHostProviders(ctx, broker) {
     const retiring = [...mounted.entries()].map(([id, record]) => remove(id, record));
     return Promise.allSettled([pending, ...retiring]).then(() => undefined);
   };
-  // The marker exists before module imports, dependency startup, or any await.
   ctx.effect(() => dispose, 'pua.app-exec-host-providers');
 
   async function reconcile(request, revision) {
@@ -42,8 +38,6 @@ export function createAppExecHostProviders(ctx, broker) {
     for (const [id, record] of mounted) {
       const entry = request.get(id);
       if (entry?.signature !== record.signature) await remove(id, record);
-      // rc.1 cannot update registered metadata. Keep active work on a rename;
-      // a later dependency remount reads the latest display name instead.
       else record.host = entry.host;
     }
     if (closed || revision !== generation || request.size === 0) return;
@@ -65,9 +59,6 @@ export function createAppExecHostProviders(ctx, broker) {
           });
           await scope.plugin(Adapter);
           if (!isCurrent()) return;
-          // Bootstrap, daemon hash/protocol checks and file-copy fallback all
-          // remain in the published official provider. No saved credential
-          // or user-supplied remote command enters this configuration.
           await scope.plugin(engine.ssh, {
             handle: `app-ssh-${id}`, displayName: record.host.name,
             host: appSshAlias(id), ssh: [APP_SSH], sshKeygen: [APP_KEYGEN], scp: [],

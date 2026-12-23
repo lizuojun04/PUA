@@ -1,4 +1,3 @@
-// Real public PluginManager, pnpm and a self-owned loopback registry. No external provider.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';

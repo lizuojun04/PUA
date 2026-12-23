@@ -58,7 +58,7 @@ class OwnedTaskHandoffTest {
         table.leave(first)
         val other = take(enter("B", opening = true))
         table.leave(other)
-        table.leave(take(enter("A", release = true))) // occupied display was retained
+        table.leave(take(enter("A", release = true)))
         assertTrue(enter("A") is OwnerScopes.Entry.Refused)
         table.leave(take(enter("A", handoff = true)))
         table.leave(take(enter("B")))

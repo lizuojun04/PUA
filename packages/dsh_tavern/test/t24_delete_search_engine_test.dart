@@ -38,7 +38,6 @@ void main() {
     expect(restored.last.reportedUsage!.promptTokens, 11);
     expect(h.engine.variables(h.chatId)['branch'], 'tail');
     expect((await h.engine.inspectTurn(h.chatId, nodeId: tail.nodeId))!.reportedUsage!.completionTokens, 4);
-    // Undo restores the node's evidence, not a new latest attempt.
     expect(await h.engine.inspectTurn(h.chatId), isNull);
     expect(await _exportText(h), contains('needle old'));
     expect(await h.engine.undoDeleteFrom(h.chatId, token), isFalse);
@@ -180,7 +179,6 @@ void main() {
     final call = h.model.prepare();
     final events = T24Events(h.engine.continueReply(h.chatId, original.nodeId));
     await call.listening.future;
-    // No body event yet: even a fired 500ms timer has nothing to checkpoint.
     _inspect(
       h,
       (db) => expect(

@@ -1,4 +1,3 @@
-// Owned stdio peer: the actual SDK must register and call it through a Worker.
 import { appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { isMainThread } from 'node:worker_threads';

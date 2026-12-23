@@ -13,7 +13,6 @@ before(async () => {
   await installPublication();
 });
 after(async () => {
-  // The actual publication owner intentionally lives until process exit.
   assert.equal(globalThis[publicationSymbol]?.pendingCount, 0);
   await fs.rm(privateHome, { recursive: true, force: true });
 });

@@ -1,5 +1,4 @@
 import 'dart:convert';
-// The plain-Dart probe (runtime/tests/ohos/linux-runtime-dart.py) swaps services.dart for a stub without Uint8List.
 // ignore: unnecessary_import
 import 'dart:typed_data';
 
@@ -33,8 +32,6 @@ int _integer(Object? value) =>
 
 enum OhosLinuxProxyMode { inherit, direct, manual }
 
-/// Current-session settings for explicit LinuxControl jobs. The App must
-/// reapply them after an engine restart; this client does not persist secrets.
 class OhosLinuxProxyConfiguration {
   const OhosLinuxProxyConfiguration.inherit()
     : mode = OhosLinuxProxyMode.inherit,
@@ -63,7 +60,6 @@ class OhosLinuxProxyConfiguration {
   };
 }
 
-/// Public facts only. URLs, user information and bypass strings are not status.
 class OhosLinuxProxyStatus {
   OhosLinuxProxyStatus._(
     this.source,
@@ -106,8 +102,6 @@ class OhosLinuxProxyStatus {
   final bool httpsConfigured;
 }
 
-/// Stable raw bytes already accepted by the Node collector. Reading this value
-/// does not acknowledge guest output and cannot complete a running job.
 class OhosLinuxOutput {
   OhosLinuxOutput._(this.bytes, this.totalBytes, this.truncated);
 
@@ -375,8 +369,6 @@ class OhosLinuxRetirement {
           : nativeJoined == true && nativeRetirementError == false);
 }
 
-/// A read-only observation of the one Node service. It does not grant a host
-/// workspace or enable the generic shell/child_process routing.
 class OhosLinuxSnapshot {
   OhosLinuxSnapshot._(
     this.instanceId,
@@ -467,7 +459,6 @@ class OhosLinuxSnapshot {
   final String? persistentInstanceId;
   final String? bootMode;
 
-  /// Null is an absent ownership fact, never a claim that native memory is free.
   final String? nativeMemoryRelease;
   String? get nativeMemoryNotice => nativeMemoryRelease == null
       ? null
@@ -490,8 +481,6 @@ class OhosLinuxSnapshot {
   bool get workspaceLease => false;
 }
 
-/// OHOS-only data/MethodChannel client. A 202 acceptance is a snapshot, not a
-/// completed installation or command. The caller may poll [getStatus].
 class OhosLinuxRuntime {
   const OhosLinuxRuntime({
     this._channel = const MethodChannel('dsh/runtime'),
@@ -513,14 +502,8 @@ class OhosLinuxRuntime {
   Future<OhosLinuxSnapshot> setProxy(OhosLinuxProxyConfiguration proxy) =>
       _call('setLinuxProxy', {'proxy': proxy.toMap()});
 
-  /// 重新安装 Linux: deletes everything inside Linux. Only while it is off (or
-  /// its install has failed) and idle; it never switches Linux on. The next
-  /// switch-on installs afresh. Unlike [setEnabled] the snapshot comes back
-  /// after the deletion has finished.
   Future<OhosLinuxSnapshot> discardRetained() => _call('discardLinuxRetained');
 
-  /// Keep [scope] when retrying an uncertain transport result. Its fixed request
-  /// identity prevents a retry from executing the command a second time.
   Future<OhosLinuxSnapshot> runPrivateGuest({
     required OhosLinuxSnapshot scope,
     required List<String> argv,

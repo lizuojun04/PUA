@@ -1,5 +1,3 @@
-// dsh/companion_voice: matches Android's system voice channel (Core Speech Kit
-// API 11+, offline zh-CN; no mic/background permission; HMS stub-compiled).
 import UIAbility from '@ohos.app.ability.UIAbility';
 import type { textToSpeech } from '@kit.CoreSpeechKit';
 import {
@@ -189,7 +187,6 @@ export default class CompanionVoicePlugin implements FlutterPlugin, AbilityAware
       return true;
     } catch (_) {
       this.backStage = false;
-      // Preserve a failed-to-release engine; the next explicit stop retries it.
       if (this.tts !== null) {
         try { this.tts.shutdown(); this.tts = null; } catch (_) {}
       }
@@ -210,9 +207,6 @@ export default class CompanionVoicePlugin implements FlutterPlugin, AbilityAware
       typeof pitch !== 'number' || !Number.isFinite(pitch) || pitch < 0.5 || pitch > 2 || !this.onScreen() || !this.prepared || this.methods === null) return false;
     if (forCall !== null && forCall !== undefined && typeof forCall !== 'boolean') return false;
     const flush: boolean = call.argument('flush') === true;
-    // Replace every earlier speak before yielding, including requests still
-    // waiting for an engine or the PCM owner. Later queue entries share this
-    // speech generation; the engine's creation generation remains unchanged.
     if (flush) this.speechGeneration++;
     const speechGeneration: number = this.speechGeneration;
     const generation: number = this.generation;
@@ -228,8 +222,6 @@ export default class CompanionVoicePlugin implements FlutterPlugin, AbilityAware
     const nativeId: string = 'dsh' + (++CompanionVoicePlugin.serial).toString(36);
     const params: textToSpeech.SpeakParams = {
       requestId: nativeId,
-      // StreamUsage 2 is VOICE_COMMUNICATION; ordinary system voice is 3.
-      // This selects the documented call route, not a device AEC guarantee.
       extraParams: { queueMode: 0, playType: 1, speed: rate, pitch: pitch, volume: 1, soundChannel: forCall === true ? 2 : 3 }
     };
     this.requests.set(nativeId, new TtsRequest(id, this.methods));
@@ -253,7 +245,7 @@ export default class CompanionVoicePlugin implements FlutterPlugin, AbilityAware
     this.backStage = false;
     const tts: textToSpeech.TextToSpeechEngine | null = this.tts;
     if (tts !== null) {
-      try { tts.stop(); } catch (_) { /* shutdown is the resource-retirement operation */ }
+      try { tts.stop(); } catch (_) {  }
       try { tts.shutdown(); }
       catch (_) { this.finishRequests('error'); throw new Error('TTS shutdown failed'); }
       this.tts = null; this.initialized = false; this.backStage = false;
@@ -273,6 +265,6 @@ export default class CompanionVoicePlugin implements FlutterPlugin, AbilityAware
       return this.ready();
     }
     if (call.method === 'speak') return this.speak(call);
-    return false; // Encoded external-voice files do not have a matching player in this path.
+    return false;
   }
 }

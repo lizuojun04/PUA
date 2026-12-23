@@ -2,9 +2,6 @@ window.__ModuleLoader__.load({
 	id: "dsh-app-route-probe",
 	factory: (require) => {
 		var module = { exports: {} };
-		// Test-only browser half: third-party occupants in a settings section, the input dock and a
-		// right pane tab (type in `sidebarRightTabs`, body and title in the keyed slots), so the
-		// bridge's attribution, island masking and tab opening can be checked on a real page.
 		const React = require("react");
 		const TAB_ID = "route-probe:tab";
 		const Dock = () => React.createElement("div", { "data-route-probe": "dock" }, "route-probe dock");

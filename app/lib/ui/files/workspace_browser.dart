@@ -1,9 +1,3 @@
-// The phone's take on the official file panel (`dsh-client-ui-sidebar-files`):
-// one folder at a time under path capsules, a name search over the workspace,
-// rows with a type glyph, size and time, long-press actions, and every open
-// folder kept current by the Host's change feed. Shared by the 文件 page and the
-// 对话详情 「文件」 tab.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -33,12 +27,10 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'file_glyph.dart';
 
-/// `14:20` today, `昨天 14:20`, `10月3日` this year, else `2025/1/3`.
 String fileTimeLabel(DateTime at, DateTime now) {
   final local = at.toLocal();
   String two(int v) => v.toString().padLeft(2, '0');
   final hm = '${two(local.hour)}:${two(local.minute)}';
-  // Compare calendar dates independently of daylight-saving day lengths.
   final days = DateTime.utc(
     now.year,
     now.month,
@@ -50,7 +42,6 @@ String fileTimeLabel(DateTime at, DateTime now) {
   return '${local.year}/${local.month}/${local.day}';
 }
 
-/// A short sentence for a folder or search that could not be read.
 String workspaceErrorText(Object error) {
   final code = switch (error) {
     DshRemoteException(:final code) => code,
@@ -68,16 +59,12 @@ String workspaceErrorText(Object error) {
   };
 }
 
-/// Builds the scroll view around the browser's slivers; [refresh] relists
-/// the folder on screen (pull to refresh).
 typedef WorkspaceBrowserBuilder = Widget Function(
   BuildContext context,
   List<Widget> slivers,
   Future<void> Function() refresh,
 );
 
-/// Search field, path capsules and the current folder (folders first). Tap a
-/// file to preview it; long-press for more actions.
 class WorkspaceBrowser extends ConsumerStatefulWidget {
   const WorkspaceBrowser({
     super.key,
@@ -92,16 +79,12 @@ class WorkspaceBrowser extends ConsumerStatefulWidget {
   final String sessionId;
   final WorkspaceBrowserBuilder builder;
 
-  /// Folder to start in, relative to the workspace root.
   final String initialPath;
 
-  /// Extra slivers above the search field, for the folder at [rel].
   final List<Widget> Function(String rel)? header;
 
-  /// System back goes up a folder (and leaves search) before leaving.
   final bool handleBack;
 
-  /// Clock for the time labels (tests).
   final DateTime Function()? now;
 
   @override
@@ -115,10 +98,8 @@ class _WorkspaceBrowserState extends ConsumerState<WorkspaceBrowser> with Single
   Timer? _debounce;
   String _query = '';
 
-  /// What each folder held when first shown, and what arrived later.
   final Map<String, FolderArrivals> _seen = {};
 
-  /// Fades the list in when the folder changes.
   late final AnimationController _swap = AnimationController(vsync: this, duration: AppMotion.quick, value: 1);
 
   bool get _searching => _query.isNotEmpty;
@@ -151,7 +132,6 @@ class _WorkspaceBrowserState extends ConsumerState<WorkspaceBrowser> with Single
         ..duration = duration
         ..forward(from: 0);
     }
-    // Back to the top: a new folder starts at its first row.
     final position = Scrollable.maybeOf(_contentKey.currentContext ?? context)?.position;
     if (position != null && position.pixels > position.minScrollExtent) {
       position.jumpTo(position.minScrollExtent);
@@ -168,7 +148,7 @@ class _WorkspaceBrowserState extends ConsumerState<WorkspaceBrowser> with Single
     _debounce = Timer(const Duration(milliseconds: 180), () {
       if (mounted) setState(() => _query = query);
     });
-    setState(() {}); // the clear button
+    setState(() {});
   }
 
   void _clearSearch() {
@@ -289,8 +269,6 @@ class _WorkspaceBrowserState extends ConsumerState<WorkspaceBrowser> with Single
   }
 }
 
-/// A 44 tall capsule: the magnifier on the left and the clear key on the right
-/// each take a mirrored 44 slot, so the field is as tall empty as filled.
 class WorkspaceSearchField extends StatelessWidget {
   const WorkspaceSearchField({
     super.key,
@@ -304,7 +282,6 @@ class WorkspaceSearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
 
-  /// Defaults to 搜索文件.
   final String? hint;
 
   static const height = 44.0;
@@ -366,11 +343,7 @@ class WorkspaceSearchField extends StatelessWidget {
   }
 }
 
-// ── Path capsules ───────────────────────────────────────────────────────────
 
-/// Path capsules, 「工作区 › app › lib」: the current level in a heavier weight,
-/// parents tappable. One horizontally scrolling line, aligned (16) with the
-/// search field and the list card.
 class WorkspaceCrumbs extends StatelessWidget {
   const WorkspaceCrumbs({super.key, required this.path, required this.onSelect});
 
@@ -394,8 +367,6 @@ class WorkspaceCrumbs extends StatelessWidget {
   }
 }
 
-/// Fills what is left of the viewport, so a short folder still scrolls (and
-/// pulls to refresh).
 class WorkspaceFillRest extends StatelessWidget {
   const WorkspaceFillRest({super.key});
 
@@ -407,11 +378,7 @@ class WorkspaceFillRest extends StatelessWidget {
   );
 }
 
-// ── Card sliver ─────────────────────────────────────────────────────────────
 
-/// A list card (the [ListPageCard] look: card glass, radius 20, 4 above and
-/// below the rows) whose rows are built lazily, for folders with thousands
-/// of entries.
 class WorkspaceCardSliver extends StatelessWidget {
   const WorkspaceCardSliver({super.key, required this.count, required this.itemBuilder});
 
@@ -441,7 +408,6 @@ class WorkspaceCardSliver extends StatelessWidget {
             itemCount: count,
             itemBuilder: (context, i) {
               final row = Material(type: MaterialType.transparency, child: itemBuilder(context, i));
-              // Ink stays inside the rounded corners.
               const inner = Radius.circular(radius - 4);
               if (count == 1) {
                 return ClipRSuperellipse(borderRadius: const BorderRadius.all(inner), child: row);
@@ -467,8 +433,6 @@ class WorkspaceCardSliver extends StatelessWidget {
   }
 }
 
-/// The card glass ([GlassSurface], card tier) as a [Decoration]: fill, inner
-/// hairline, top rim.
 class _CardDecoration extends Decoration {
   const _CardDecoration({required this.fill, required this.hairline, required this.hairlineWidth, required this.rim});
 
@@ -517,8 +481,6 @@ class _CardPainter extends BoxPainter {
       );
     }
     if (decoration.rim.a > 0) {
-      // Only the top edge catches the light (as on [GlassSurface], whose
-      // gradient runs over a short card; a long list keeps it to the top).
       final reach = math.min(size.height * 0.45, 120.0);
       canvas.drawPath(
         edge,
@@ -535,7 +497,6 @@ class _CardPainter extends BoxPainter {
   }
 }
 
-// ── Folder ──────────────────────────────────────────────────────────────────
 
 class _FolderSliver extends ConsumerWidget {
   const _FolderSliver({
@@ -644,14 +605,11 @@ class _FolderSliver extends ConsumerWidget {
   }
 }
 
-/// Names a folder held when first listed, and when later ones arrived.
 class FolderArrivals {
   final Set<String> _names = {};
   final Map<String, DateTime> _arrived = {};
   bool _listed = false;
 
-  /// Records a listing: names not seen before arrived now (none on the
-  /// first listing).
   void note(Iterable<String> names) {
     final now = DateTime.now();
     for (final name in names) {
@@ -663,8 +621,6 @@ class FolderArrivals {
   DateTime? arrivedAt(String name) => _arrived[name];
 }
 
-/// A row's entrance, chosen once per row: one that just arrived grows in
-/// (and fades in); the first rows of a folder rise in with the list.
 class _Entrance extends StatefulWidget {
   const _Entrance({super.key, required this.index, required this.arrived, required this.child});
 
@@ -677,7 +633,6 @@ class _Entrance extends StatefulWidget {
 }
 
 class _EntranceState extends State<_Entrance> {
-  /// Built within a moment of arriving (not scrolled back to later).
   late final bool _arriving =
       widget.arrived != null && DateTime.now().difference(widget.arrived!) < const Duration(milliseconds: 800);
   bool _open = false;
@@ -698,7 +653,6 @@ class _EntranceState extends State<_Entrance> {
       : FadeSlideIn(index: widget.index, child: widget.child);
 }
 
-/// One folder entry: glyph, name, size · time; folders end in ›.
 class WorkspaceEntryRow extends StatelessWidget {
   const WorkspaceEntryRow({
     super.key,
@@ -755,7 +709,6 @@ class WorkspaceEntryRow extends StatelessWidget {
   }
 }
 
-// ── Search ──────────────────────────────────────────────────────────────────
 
 class _SearchSliver extends ConsumerWidget {
   const _SearchSliver({
@@ -836,10 +789,7 @@ class _SearchSliver extends ConsumerWidget {
   }
 }
 
-// ── Menus ───────────────────────────────────────────────────────────────────
 
-/// Long press on a file: preview, open (with…), share, save to the phone,
-/// copy the path. [path] is what the Host knows the file by.
 Future<void> showWorkspaceFileMenu(
   BuildContext context,
   WidgetRef ref, {
@@ -859,7 +809,6 @@ Future<void> showWorkspaceFileMenu(
   await runArtifactAction(context, ref, sessionId: sessionId, artifact: artifact, action: action);
 }
 
-/// Long press on a folder: open it, or copy its path. True: open.
 Future<bool?> showWorkspaceFolderMenu(
   BuildContext context,
   WidgetRef ref, {
@@ -928,9 +877,6 @@ Future<bool?> showWorkspaceFolderMenu(
   );
 }
 
-/// [path] as an absolute path: as is, or asked of the Host when only the
-/// workspace-relative form is known (the folder of a relative path is
-/// found through one of its files' stat; a folder stays relative).
 Future<String> resolveWorkspacePath(WidgetRef ref, String sessionId, String path) async {
   if (path.startsWith('/')) return path;
   final source = ref.read(workspaceSourceProvider(sessionId));

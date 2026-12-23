@@ -14,8 +14,6 @@ const setup = `
   const guard = process.argv[1];
 `;
 
-// These isolated Linux children test the platform branch and builtin aliases.
-// The product's real Host/sole-preload test separately covers startup ordering.
 function run(body) {
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', setup + body, guard], {
     encoding: 'utf8', timeout: 10000, env: { ...process.env, NODE_OPTIONS: '' },

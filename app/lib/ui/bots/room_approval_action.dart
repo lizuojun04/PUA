@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/bots_state.dart';
 import '../../state/hosts_state.dart';
 
-/// Keeps a group approval and its pending UI on the connection that showed it.
 class RoomApprovalAction extends ConsumerStatefulWidget {
   const RoomApprovalAction({
     super.key,
@@ -69,8 +68,6 @@ class _RoomApprovalActionState extends ConsumerState<RoomApprovalAction> {
   @override
   void didUpdateWidget(RoomApprovalAction oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A fresh rendering may show the same pending ID again after a transient
-    // absence. Old closures keep their epoch and cannot become live again.
     if (_retired && _matches()) _retired = false;
   }
 

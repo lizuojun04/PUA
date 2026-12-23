@@ -1,7 +1,3 @@
-// 手机操控 → 本机连接 (iOS): the pairing record, the developer connection switch, connection
-// checks and the developer disk image, through lib/phone/ios_phone_link.dart. The native side
-// asks the user every question itself; this only starts each step and shows what came back.
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -10,12 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../phone/ios_phone_link.dart';
 
-/// Null where there is none: everywhere but iOS.
 final phoneLinkApiProvider = Provider<PhoneLinkApi?>(
   (ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? PhoneLinkChannel() : null,
 );
 
-/// A setup step the page can start.
 enum PhoneLinkStep {
   importPairing,
   migratePairing,
@@ -32,14 +26,11 @@ enum PhoneLinkStep {
 class PhoneLinkView {
   const PhoneLinkView({this.status, this.failure, this.failedStep, this.checked = false});
 
-  /// Null until the first answer, and off iOS (or a build without the native side).
   final PhoneLinkStatus? status;
 
-  /// The last step that didn't work, by its `ERR_PHONE_...` code. Saying no isn't one.
   final String? failure;
   final PhoneLinkStep? failedStep;
 
-  /// A connection check passed since the page opened.
   final bool checked;
 
   bool get busy => status?.operationPending ?? false;
@@ -65,9 +56,7 @@ class PhoneLinkController extends Notifier<PhoneLinkView> {
     if (api == null) return;
     try {
       _show(await api.status());
-    } on Object {
-      // No native side (an app built without it): the section stays away.
-    }
+    } on Object catch (_) {}
   }
 
   void _show(PhoneLinkStatus status) {
@@ -75,7 +64,6 @@ class PhoneLinkController extends Notifier<PhoneLinkView> {
     state = PhoneLinkView(status: status, failure: state.failure, failedStep: state.failedStep, checked: state.checked);
   }
 
-  /// Starts [step]; the native side asks whatever it needs to. One at a time.
   Future<void> run(PhoneLinkStep step) async {
     final api = _api;
     if (api == null || state.busy) return;
@@ -113,12 +101,9 @@ class PhoneLinkController extends Notifier<PhoneLinkView> {
   Future<void> cancel() async {
     try {
       await _api?.cancelPreparation();
-    } on Object {
-      // Nothing under way any more.
-    }
+    } on Object catch (_) {}
   }
 
-  /// The clipboard as it was before text was typed through it. The native side asks first.
   Future<void> restoreClipboard({bool overwriteChanged = false}) =>
       _clipboard(() => _api!.restoreClipboard(overwriteChanged: overwriteChanged));
 

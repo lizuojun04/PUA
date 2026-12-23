@@ -102,7 +102,6 @@ void main() {
       status: const RuntimeStatus(phase: RuntimePhase.running),
       settings: const AppSettings(),
       voiceMode: VoiceMode.engine,
-      // Direct construction must pass the same boundary at export.
       native: NativeDiagnostics(voice: hostile),
     );
     final entries = readZip(DiagnosticsBundle.build(snapshot));

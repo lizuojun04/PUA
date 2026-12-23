@@ -1,7 +1,3 @@
-// Execute the shipped Lexical core, plain-text plugin and composer keymap in Node.
-// Mobile classification, view callbacks and unused preload UI peers are adapters;
-// editor text, selection, command priorities and line-break insertion are real.
-// Zod is the installed dependency. This is not a browser/IME test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -16,8 +12,6 @@ if (!modulePath) throw Error('Set DSH_TEST_PREFIX or DSH_UI_CONVERSATION_MODULE 
 const source = readFileSync(modulePath, 'utf8');
 const zod = createRequire(modulePath)('zod');
 assert.equal(source.split('return module.exports}').length, 2, 'unique browser factory return');
-// Expose existing Lexical and keymap bindings after loading the entire shipped
-// factory; do not replace command handlers or copy their implementations.
 const program = new vm.Script(source.replace('return module.exports}',
   'return {createEditor:ys, root:nl, plain:O$1, keymap:registerComposerKeymap, enter:cn$1}}'),
   {filename: modulePath});

@@ -1,12 +1,7 @@
-// The icon names a ui.json custom header button may use, each bound to an
-// `AppIcons` role (glyphs of the app's own icon font).
-
 import 'package:flutter/widgets.dart' show IconData;
 
 import '../ui/theme/app_icons.dart';
 
-/// `UiSchema.icons` → glyph. test/ui_config/schema_sync_test.dart checks that
-/// every schema name has one.
 const uiConfigIcons = <String, IconData>{
   'bolt': AppIcons.running,
   'star': AppIcons.favorite,
@@ -53,5 +48,4 @@ const uiConfigIcons = <String, IconData>{
   'palette': AppIcons.theme,
 };
 
-/// The glyph for a validated icon name.
 IconData uiConfigIcon(String name) => uiConfigIcons[name] ?? AppIcons.running;

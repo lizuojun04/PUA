@@ -2,8 +2,6 @@ use crate::rich::Row;
 use ratatui::prelude::*;
 use unicode_width::UnicodeWidthStr;
 
-// Older tmux grids count e.g. ⚠ + VS16 as one cell, while the outer
-// terminal may draw it as two. Keep the reserved width in both grids.
 pub fn align_emoji(buffer: &mut Buffer) {
     for cell in &mut buffer.content {
         let glyph = cell.symbol();
@@ -48,7 +46,6 @@ impl Transcript {
             .copied()
     }
 
-    // Resolve the viewport to a transcript row, independent of wrapping and tools.
     pub fn prompt_row(&self, top: usize) -> Option<usize> {
         let end = self.prompts.partition_point(|&line| line <= top);
         let line = *self.prompts[..end].last()?;
@@ -62,8 +59,6 @@ impl Transcript {
         self.width = 0;
     }
 
-    // Preserve the message and position within it when a sidebar changes the
-    // wrap width. An absolute line number can point to a much earlier turn.
     fn anchor(&self, index: usize) -> Option<(usize, usize, usize)> {
         let (row, offset) = match *self.lines.get(index)? {
             Entry::Text(row, offset) => (row, offset),
@@ -103,7 +98,6 @@ impl Transcript {
                         running |= !rows[i].done;
                         i += 1;
                     }
-                    // Keep the tail open between results until the reply resumes.
                     let live = working && (running || i == rows.len());
                     if live {
                         for (j, tool) in rows[first..i].iter_mut().enumerate() {

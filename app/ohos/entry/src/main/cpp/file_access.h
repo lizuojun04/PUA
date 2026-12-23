@@ -11,8 +11,6 @@
 
 namespace dsh {
 
-// Ark supplies an application-owned workspace/cache root, never a Dart-supplied
-// root. The returned regular-file descriptor belongs to the caller.
 inline int OpenUserFile(const std::string& root, const std::string& relative) {
   const auto invalid = [] { throw std::system_error(EINVAL, std::generic_category(), "Invalid user file path"); };
   if (root.empty() || root.front() != '/' || root.back() == '/' || root.find('\0') != std::string::npos ||
@@ -44,5 +42,5 @@ inline int OpenUserFile(const std::string& root, const std::string& relative) {
   }
 }
 
-}  // namespace dsh
+}
 #endif

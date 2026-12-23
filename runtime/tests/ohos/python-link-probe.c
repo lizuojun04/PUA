@@ -1,6 +1,3 @@
-/* Real extension fixture: deliberately no DT_NEEDED edge to libpython.
- * Distribution CPython extensions resolve this public ABI from the embedding
- * process. Keep PyList_New undefined so a local-only addon load is observable. */
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 

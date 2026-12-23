@@ -17,7 +17,6 @@ import rikka.sui.Sui
 internal class ShellShizukuBackend(private val context: Context, private val onChanged: () -> Unit) {
     private val guard = Any()
     private val main = Handler(Looper.getMainLooper())
-    // Replacing the APK must also replace the service that captured its child-process classpath.
     @Suppress("DEPRECATION")
     private val serviceVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
     private var current: Binding? = null
@@ -67,7 +66,6 @@ internal class ShellShizukuBackend(private val context: Context, private val onC
         val previous = synchronized(guard) {
             if (!wanted()) return ShellConnection(errorCode = "cancelled")
             channel?.takeIf { it.alive() }?.let { return ShellConnection(it) }
-            // Main must remain free to run the old unbind and the new bind.
             if (Looper.myLooper() == main.looper) return ShellConnection(errorCode = "connectFailed")
             current?.let {
                 if (it.worker) return ShellConnection(errorCode = "busy")
@@ -84,7 +82,6 @@ internal class ShellShizukuBackend(private val context: Context, private val onC
         val binding = synchronized(guard) {
             if (!wanted()) return ShellConnection(errorCode = "cancelled")
             channel?.takeIf { it.alive() }?.let { return ShellConnection(it) }
-            // A concurrent caller may have acquired the fixed tag while we waited.
             if (current != null) return ShellConnection(errorCode = "busy")
             Binding(wanted, Shizuku.UserServiceArgs(ComponentName(context, AndroidShellService::class.java))
                 .tag(ShellProtocol.TAG).processNameSuffix("android_shell").version(serviceVersion).daemon(false)).also { current = it }
@@ -149,14 +146,13 @@ internal class ShellShizukuBackend(private val context: Context, private val onC
         binding.cleaning = true
         val cleanup = ShizukuCleanup().also { binding.cleanup = it }
         if (!main.post {
-            // Detach the API callback cache, then remove the service before reusing its tag.
             val failure = if (binding.bound) shizukuUnbind(
                 detach = { Shizuku.unbindUserService(binding.args, binding.listener, false) },
                 remove = { Shizuku.unbindUserService(binding.args, binding.listener, true) },
             ) else null
             synchronized(guard) {
                 if (failure == null && current === binding) current = null
-                else binding.cleaning = false // a later explicit connect may retry teardown
+                else binding.cleaning = false
                 cleanup.complete(failure)
             }
             onChanged()

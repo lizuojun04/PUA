@@ -11,8 +11,6 @@ const stillSame = prior => {
     return Number(f[19]) === prior.startTicks && Number(f[2]) === prior.pgrp;
   } catch {return false;}
 };
-// Test-only fault injection. It never suppresses a signal to an unrecorded group.
-// Both the service guard and Execa call process.kill for their own POSIX group.
 process.kill = function(pid, signal) {
   const pair = ['', 'repair-'].map(role => ({role, parent: read(role + 'parent-ready.json'), child: read(role + 'descendant-ready.json')}))
     .find(({parent, child}) => pid < 0 && parent?.pid === -pid && parent.pgrp === -pid

@@ -1,6 +1,3 @@
-/* Actual CPU/CLINT, actual run loop and actual slirp remaining helper.
- * One finite deterministic boundary per process. select and the following CPU
- * batch are explicit seams; real C-entry/kernel waits are in wake-call.c. */
 #define main saved_clock_main
 #include "clock-cpu.c"
 #undef main

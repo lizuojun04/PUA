@@ -1,64 +1,30 @@
-/// Where in-app updates come from. Everything network-facing about updates is
-/// configured here; the conventions and trade-offs are in `docs/release.md`.
-///
-/// Checks compare our own release feed and GitHub's manifest. Beta builds
-/// also compare their channel ([UpdateChannel], `go.chimneys.ai/beta/update.json`).
-/// The GitHub API backs up its manifest; public accelerators are a last resort.
-///
-/// Build-time overrides (no code change needed):
-/// - `--dart-define=DSH_UPDATE_CHANNEL=run` locks the build to the public
-///   preview track (`dl.chimneys.ai/run/update.json`, no GitHub or mirrors);
 /// - `--dart-define=DSH_BETA_CHANNEL_ORIGIN=https://example.com` moves the beta
-///   channel;
 /// - `--dart-define=DSH_UPDATE_MIRROR=https://example.com` moves the copy of
-///   the release files (empty string = none);
 /// - `--dart-define=DSH_UPDATE_FEED=https://example.com/dsh/update.json`
-///   asks another manifest in place of the copy's (empty string = none);
 /// - `--dart-define=DSH_UPDATE_MIRRORS=https://a.example/,https://b.example/`
-///   replaces the public GitHub accelerator list (empty string = none).
 library;
 
-/// GitHub repository the releases live in.
 const updateRepo = 'lizuojun04/PUA';
 
-/// `releases/latest` of the REST API: tag, notes, assets with sizes and
-/// SHA-256 digests. Unauthenticated: 60 requests per hour per IP.
 final githubLatestApi = Uri.parse('https://api.github.com/repos/$updateRepo/releases/latest');
 
-/// The latest release's page, for "open in browser".
 final githubReleasesPage = Uri.parse('https://github.com/$updateRepo/releases/latest');
 
-/// A file attached to the latest release. github.com redirects to the asset
-/// CDN; not rate limited like the API and reachable through download mirrors.
 Uri githubLatestAsset(String name) => Uri.parse('https://github.com/$updateRepo/releases/latest/download/$name');
 
-/// A file attached to the release tagged [tag].
 Uri githubReleaseAsset(String tag, String name) =>
     Uri.parse('https://github.com/$updateRepo/releases/download/$tag/$name');
 
-/// The share host (services/share-worker). It serves the beta channel under
-/// `/beta/`; public files come from [updateDownloadOrigin].
 const updateMirrorOrigin = 'https://go.chimneys.ai';
 
-/// Our public copy of the release files (an R2 bucket): `/update.json`, the
-/// latest public manifest with absolute asset URLs, and
-/// `/download/<version>/<file>` for every file of every release.
 const updateDownloadOrigin = 'https://dl.chimneys.ai';
 
-/// Standalone preview track (`DSH Run`, package `...dsh_app.run`): serves its
-/// own manifest at `/run/update.json` and files under `/run/<version>/`.
 const runUpdateChannel = 'run';
 const runUpdateFeedPath = '/run/$updateManifestName';
 
-/// The beta channel: `<origin>/beta/update.json` and `<origin>/beta/<version>/<file>`,
-/// both behind `Authorization: Bearer <token>`. The token is compiled into beta
-/// builds; it only ever goes to [origin] over HTTPS, under `/beta/` (dart:io
-/// also drops it on a redirect to another origin).
 class UpdateChannel {
   UpdateChannel._(this.origin, this.token);
 
-  /// Null when [token] is empty or [origin] isn't an HTTPS origin (plain HTTP
-  /// only for a loopback test server).
   static UpdateChannel? tryCreate({required String token, String origin = updateMirrorOrigin}) {
     final t = token.trim();
     final uri = Uri.tryParse(origin.trim().replaceFirst(RegExp(r'/+$'), ''));
@@ -75,7 +41,6 @@ class UpdateChannel {
 
   Uri get manifest => origin.replace(path: '/beta/$updateManifestName');
 
-  /// Whether [url] is one of the channel's files, i.e. may carry the token.
   bool covers(Uri url) =>
       url.scheme == origin.scheme &&
       url.host == origin.host &&
@@ -89,33 +54,24 @@ class UpdateChannel {
   String toString() => 'UpdateChannel <$origin>';
 }
 
-/// A way to reach github.com release files. [prefix] null is GitHub itself;
 /// otherwise a "prefix + full URL" accelerator (`https://ghfast.top/https://github.com/…`).
-/// With [releases] it is a copy of the release files instead:
-/// `…/releases/download/v<version>/<file>` → `<releases><version>/<file>`.
 class UpdateMirror {
   const UpdateMirror({required this.id, required this.label, this.prefix, this.releases});
 
   final String id;
 
-  /// Shown under the download progress ("经由 ghfast.top").
   final String label;
   final String? prefix;
 
-  /// Base URL of a self-hosted copy of tagged release files, ending in `/`.
   final String? releases;
 
   static const github = UpdateMirror(id: 'github', label: 'GitHub');
 
-  /// The app's own mirror at [origin] (default [updateDownloadOrigin]).
   static UpdateMirror selfHosted([String origin = updateDownloadOrigin]) {
     final base = origin.endsWith('/') ? origin.substring(0, origin.length - 1) : origin;
     return UpdateMirror(id: 'dshgo', label: Uri.tryParse(base)?.host ?? base, releases: '$base/download/');
   }
 
-  /// Rewrites a github.com URL to go through this mirror. URLs on other hosts
-  /// (a self-hosted CDN) are not touched: the result is null. A copy of the
-  /// release files only has tagged releases' files (not `releases/latest`).
   Uri? rewrite(Uri url) {
     if (url.host != 'github.com') return null;
     if (releases case final base?) {
@@ -137,11 +93,6 @@ class UpdateMirror {
   }
 }
 
-/// Public GitHub accelerators, tried in order after our copy and GitHub
-/// itself. They come and go (domains change every few months, and some answer
-/// 403 to whole networks); everything they serve is checked against the
-/// release's SHA-256 and, at install time, against the installed app's
-/// signing key.
 const publicMirrors = [
   UpdateMirror(id: 'ghfast', label: 'ghfast.top', prefix: 'https://ghfast.top/'),
   UpdateMirror(id: 'gh-proxy', label: 'gh-proxy.com', prefix: 'https://gh-proxy.com/'),
@@ -155,10 +106,8 @@ const _channelDefine = String.fromEnvironment('DSH_UPDATE_CHANNEL');
 const _betaTokenDefine = String.fromEnvironment('DSH_BETA_CHANNEL_TOKEN');
 const _betaOriginDefine = String.fromEnvironment('DSH_BETA_CHANNEL_ORIGIN', defaultValue: updateMirrorOrigin);
 
-/// Whether this build is pinned to the standalone `DSH Run` preview track.
 bool get isRunUpdateChannel => _channelDefine.trim().toLowerCase() == runUpdateChannel;
 
-/// The configuration the app ships with (see the library comment for overrides).
 UpdateSources defaultUpdateSources() => buildUpdateSources(
   mirror: _mirrorDefine,
   feed: _feedDefine == _unset ? null : _feedDefine,
@@ -168,12 +117,6 @@ UpdateSources defaultUpdateSources() => buildUpdateSources(
   channelOrigin: _betaOriginDefine,
 );
 
-/// [defaultUpdateSources] from the defines' values: [mirror] is the origin of
-/// a copy of the release files ('' = none); [feed] another manifest to ask
-/// (null = the mirror's, '' = none); [accelerators] a comma list replacing
-/// [publicMirrors] (null = keep them); [updateChannel] `'run'` pins updates
-/// strictly to `<mirror>/run/update.json` (no GitHub, no mirrors, no beta
-/// token); [channelToken] turns on the beta channel at [channelOrigin] ('' = off).
 UpdateSources buildUpdateSources({
   String mirror = updateDownloadOrigin,
   String? feed,
@@ -207,16 +150,12 @@ UpdateSources buildUpdateSources({
   );
 }
 
-/// How a metadata endpoint answers.
 enum EndpointKind {
-  /// GitHub REST `releases/latest` JSON.
   githubApi,
 
-  /// An `update.json` manifest (release asset or self-hosted feed).
   manifest,
 }
 
-/// One place to ask "what is the latest release?".
 class UpdateEndpoint {
   const UpdateEndpoint({
     required this.id,
@@ -226,15 +165,12 @@ class UpdateEndpoint {
     this.headers = const {},
   });
 
-  /// Stable id, used to remember a working accelerator for equal versions.
   final String id;
   final EndpointKind kind;
   final Uri url;
 
-  /// Mirror the endpoint goes through; downloads prefer the same one.
   final String? mirrorId;
 
-  /// Sent with the request (the beta channel's token). Never printed.
   final Map<String, String> headers;
 
   bool get isAccelerator => mirrorId != null && mirrorId != UpdateMirror.github.id;
@@ -243,11 +179,6 @@ class UpdateEndpoint {
   String toString() => '$id <$url>';
 }
 
-/// The ordered list of update sources.
-///
-/// Metadata ties prefer the beta channel, then our feed, then GitHub, then
-/// accelerators. A previously selected accelerator wins ties among accelerators.
-/// Downloads use the asset URL and its configured mirrors as before.
 class UpdateSources {
   const UpdateSources({this.channel, this.feed, this.useGithubApi = true, this.mirrors = const [UpdateMirror.github]});
 
@@ -279,9 +210,6 @@ class UpdateSources {
     ];
   }
 
-  /// Where to download [urls] from (the asset's own URL first, then any
-  /// fallbacks), expanded through the mirrors with [preferredMirror] first.
-  /// Non-GitHub URLs are used as they are; the beta channel's carry its token.
   List<DownloadUrl> downloadUrls(List<Uri> urls, {String? preferredMirror}) {
     final ordered = _preferFirst(mirrors, (m) => m.id == preferredMirror);
     final seen = <Uri>{};
@@ -312,7 +240,6 @@ class UpdateSources {
   }
 }
 
-/// One candidate URL for a file download.
 class DownloadUrl {
   const DownloadUrl(this.url, {required this.mirrorId, required this.label, this.headers = const {}});
 
@@ -320,13 +247,11 @@ class DownloadUrl {
   final String? mirrorId;
   final String label;
 
-  /// Sent with every request for it (the beta channel's token). Never printed.
   final Map<String, String> headers;
 
   @override
   String toString() => url.toString();
 }
 
-/// Release asset names (docs/release.md).
 const updateManifestName = 'update.json';
 const checksumsName = 'SHA256SUMS';

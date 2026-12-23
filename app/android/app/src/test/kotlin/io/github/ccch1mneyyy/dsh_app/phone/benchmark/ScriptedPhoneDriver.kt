@@ -19,7 +19,6 @@ internal data class DeviceFrame(val windows: List<UiWindow>, val keyboard: Boole
     }
 }
 
-/** Script inputs describe the device, not the expected counter totals. Delays are fixture data. */
 internal data class DeviceTransition(
     val tool: String,
     val targetViewId: String? = null,
@@ -35,13 +34,6 @@ internal data class DeviceTransition(
     val noiseEventsMs: List<Long> = emptyList(),
 )
 
-/**
- * Android-free PhoneDriver. Core, policy, formatting, fingerprints and text deltas remain real.
- * Capture and baseline waiting are simulated; the runtime policy executes the production waiter.
- * Optional OCR lines exercise only the pure boundary
- * and formatter, never a bitmap/recognizer/permission path. Background fixtures support reads and
- * cached single-page collection only, not virtual-display acquisition or background actions.
- */
 internal class ScriptedPhoneDriver(
     private val clock: BenchmarkClock,
     initial: DeviceFrame,
@@ -80,7 +72,6 @@ internal class ScriptedPhoneDriver(
         return frame
     }
 
-    /** MainScreenDriver's complete-tree wrapper, with every read charged to the same capture seam. */
     private fun waitCapture(since: Long, previous: ScreenObservation?, firstMs: Long, quietMs: Long,
                             timeoutMs: Long = 3_000, previousPoorTree: Boolean = false,
                             unfinishedMs: Long = 0, allowEarlyStable: Boolean = true,
@@ -106,7 +97,6 @@ internal class ScriptedPhoneDriver(
             unfinishedMs = extra,
         ) } finally { scope?.recordEvents(clock.eventCount - beforeEvents) }
         scope?.record(result.waitMs, result.waitedFor, (condition as? ConditionCheck.Ambiguous)?.candidates.orEmpty())
-        // result.waitMs includes captures. The report keeps clock.waitMs, which counts only waiting.
         return result.value
     }
 
@@ -116,8 +106,6 @@ internal class ScriptedPhoneDriver(
             400, 800, frame.keyboard, frame.windows, detail, previousKeys = previousKeys,
             captureComplete = frame.targetComplete && frame.windows.isNotEmpty() && frame.windows.all { it.root != null }))
         if (screen != PhoneScreen.BACKGROUND) return formatted
-        // BackgroundTree retains spaced header separators and the background marker.
-        // Only this header follows that contract; the fixture's body remains ScreenFormat output.
         val header = formatted.text.substringBefore('\n').replace("·", " · ")
             .replaceFirst("屏幕 $id", "屏幕 $id · 后台屏")
         val text = header + formatted.text.substringAfter('\n', "").let { if (it.isEmpty()) "" else "\n$it" }
@@ -147,7 +135,6 @@ internal class ScriptedPhoneDriver(
     override fun runtimeFrame(screenId: String): RuntimeFrame? =
         latest?.takeIf { it.id == screenId }?.let(::runtimeFrame)
 
-    /** A private condition/baseline frame uses the captured tree without publishing an id. */
     private fun runtimeCapture(captured: DeviceFrame): RuntimeFrame {
         val id = "${screen.prefix}0"
         val formatted = format(id, captured)
@@ -162,7 +149,6 @@ internal class ScriptedPhoneDriver(
             block()
         }
 
-    /** Main launch wait: real predicate and first-read baseline, simulated capture and event delivery. */
     override fun awaitRuntime(wait: RuntimeWait): RuntimeDispatch {
         val scope = runtimeWaits.current() ?: RuntimeDriverWait.Scope(wait)
         val request = scope.request
@@ -198,8 +184,6 @@ internal class ScriptedPhoneDriver(
         val localText = published.frame.localText ?: return snapshot(published)
         check(published.formatted.poorTree)
         ocrCalls++
-        // Synthetic recognizer results and a declared admitted viewport; this does not execute
-        // MainScreenDriver.ocrAllowed/ScreenShooter/MlKitLocalOcr or mint visual action evidence.
         val result = LocalOcrBoundary.read(true, true, 400, 800, clock.now + 1_000,
             { clock.now }, { false }) { localText }
         val text = LocalOcrVisual.format(result, 400, 800, VisualBounds(0, 0, 400, 800),
@@ -288,8 +272,6 @@ internal class ScriptedPhoneDriver(
     override fun perform(action: PhoneAction): ActionResult {
         check(screen == PhoneScreen.MAIN) { "Background action timing is not modeled" }
         val previous = checkNotNull(latest)
-        // Native plan keys are global and use s0, while numbered actions still
-        // require the current observation. MainScreenDriver.key has no target id.
         check(action.screenId == previous.id || action is PhoneAction.Key && action.screenId == "s0") {
             "Model used an old snapshot"
         }
@@ -307,7 +289,6 @@ internal class ScriptedPhoneDriver(
             else -> null
         }
         var element = elementId?.let { checkNotNull(previous.formatted.element(it)) }
-        // MainScreenDriver resolves again immediately before each element action, after consent.
         var dispatchFrame: DeviceFrame? = null
         if (element != null) {
             val expected = element
@@ -342,8 +323,6 @@ internal class ScriptedPhoneDriver(
             }
         }
         runtimeWaits.current()?.request?.onBeforeDispatch?.let { accept ->
-            // Element actions reuse their real final target capture. Global
-            // actions take the same extra on-demand baseline as the platform.
             accept(runtimeCapture(dispatchFrame ?: capture()))
         }
         if (dispatchFrame != null) {
@@ -354,7 +333,6 @@ internal class ScriptedPhoneDriver(
         }
         val since = begin(tool, element, action)
         val captured = if (waitPolicy == BenchmarkWaitPolicy.RUNTIME) {
-            // Global keys have no dispatch capture in MainScreenDriver; do not borrow a stale screen.
             val observations = ActionObservations(previous.frame.observation(), dispatchFrame?.observation())
             waitCapture(since, observations.waitBaseline, 1_500, 300,
                 previousPoorTree = observations.previousPoorTree, unfinishedMs = 1_600)
@@ -376,15 +354,12 @@ internal class ScriptedPhoneDriver(
         val changed = after.changedFrom(before)
         val note = ScreenVerdict.note(comparable, changed, after.keyboardChange(before),
             action is PhoneAction.Scroll, clock.eventCount != since)
-        // Like MainScreenDriver, private plan captures cannot become the caller's delta baseline.
         val text = if (runtimeWaits.current()?.request?.fullResultScreen == true) current.formatted.text
             else ScreenDigest.text(previous.id, previous.formatted, current.id, current.formatted,
                 comparable && after.sameContext(before) && captured.keyboard == previous.frame.keyboard, changed)
-        // Keep the synthetic receipt explicit; character counts are for this fixture's output.
         return ActionResult(true, "Fixture $tool accepted. $note", snapshot(current, text), screenChanged = changed)
     }
 
-    /** MAIN open is routed by real PhoneCore through SystemApi, then [awaitRuntime]. */
     fun launch() { begin(PhoneToolCatalog.OPEN, null) }
 
     fun afterUser(next: DeviceFrame?) { next?.let { frame = it } }
@@ -412,7 +387,6 @@ internal class ScriptedPhoneDriver(
         if (screen == PhoneScreen.BACKGROUND) {
             check(pages == 1) { "Only BackgroundDisplay's cached single-page path is modeled" }
             val items = initial.itemTexts.distinct()
-            // BackgroundDisplay's max_pages=1 path uses its last observation, with no new capture.
             return CollectResult(items, 1,
                 if (until != null && items.any { it.contains(until) }) "untilMatched" else "pageLimit",
                 null, setOf(source))
@@ -426,8 +400,6 @@ internal class ScriptedPhoneDriver(
         var sourceDenied = false
         var pending: DeviceFrame? = null
         val stop: String
-        // MainScreenDriver.collect's ordinary complete-list path. Native node liveness,
-        // truncated captures, actuator rejection and cancellation races are outside this adapter.
         while (true) {
             if (!allowed()) { stop = "本任务已暂停或停止"; break }
             val captured = pending ?: capture()

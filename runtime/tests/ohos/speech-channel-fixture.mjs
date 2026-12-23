@@ -1,5 +1,3 @@
-// Actual EntryAbility/SpeechPlugin ETS; Flutter and the PCM backend are explicit
-// boundaries. This is neither a Dart run nor an AudioRenderer/device claim.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -121,8 +119,6 @@ export function speechChannelFixture(options = {}) {
     vm.runInNewContext(result.outputText, {
       module, exports: module.exports, Map, Set, WeakSet, Promise, Error, ArrayBuffer, Uint8Array,
       setTimeout, clearTimeout,
-      // This legacy playback fixture explicitly has no capturer capability.
-      // call-capture-fixture executes the same controller with the capture SDK boundary.
       canIUse(capability) { assert.equal(capability, 'SystemCapability.Multimedia.Audio.Capturer'); return false; },
       require(name) {
         if (name === '@ohos/flutter_ohos') return flutter;

@@ -1,7 +1,3 @@
-// The thinking label: a brightness sweep 600 ms in, 1 s long, every 4 s. Between
-// sweeps nothing ticks and nothing masks the text; only one sweeps at a time;
-// with animations off it is plain still text.
-
 import 'package:dsh_app/ui/chat/widgets/thinking_pill.dart';
 import 'package:dsh_app/ui/common/think_glyph.dart';
 import 'package:dsh_app/ui/fx/orbs/thinking_orb.dart';
@@ -22,7 +18,6 @@ Finder _maskOver(String text) => find.ancestor(of: find.text(text), matching: fi
 
 Future<void> _advance(WidgetTester tester, Duration by) async {
   await tester.pump(by);
-  // A timer fired during that pump: its sweep starts on the next frame.
   await tester.pump();
 }
 
@@ -45,7 +40,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(_maskOver('思考中'), findsOneWidget);
 
-    // Sweep over: the 3 s rest asks for no frames, and no layer stays behind.
     await tester.pump(const Duration(milliseconds: 501));
     await tester.pump();
     expect(find.byType(ShaderMask), findsNothing);
@@ -55,7 +49,6 @@ void main() {
     expect(find.byType(ShaderMask), findsNothing);
     expect(tester.binding.transientCallbackCount, 0);
 
-    // 4 s after the first one, the next.
     await _advance(tester, const Duration(milliseconds: 150));
     expect(_maskOver('思考中'), findsOneWidget);
     expect(tester.binding.transientCallbackCount, 1);
@@ -116,7 +109,6 @@ void main() {
     await _advance(tester, const Duration(milliseconds: 601));
     expect(_maskOver('甲'), findsOneWidget);
 
-    // 乙 starts thinking 300 ms into 甲's sweep and takes over when it first sweeps.
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpWidget(
       _labels([
@@ -129,13 +121,11 @@ void main() {
     expect(_maskOver('甲'), findsNothing);
     expect(find.byType(ShaderMask), findsOneWidget);
 
-    // 甲's next turn comes and goes untouched while 乙 holds it.
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 100));
       expect(_maskOver('甲'), findsNothing, reason: 'at ${i * 100} ms');
     }
 
-    // 乙 finishes: 甲 sweeps again on its next beat.
     await tester.pumpWidget(
       _labels([
         const ThinkingLabel('甲', key: ValueKey('a'), active: true),

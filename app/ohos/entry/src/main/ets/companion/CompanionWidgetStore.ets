@@ -3,8 +3,6 @@ import util from '@ohos.util';
 import type { BusinessError } from '@ohos.base';
 import { WidgetValues, WidgetValue, widgetAccepts, widgetDecode, widgetMerge } from './CompanionWidgetData';
 
-// A cache of transaction queues/failed-close handles, never a cache of widget data.
-// Each process reopens snapshot.json under the same application-level file lock.
 export class CompanionWidgetStore {
   private static stores: Map<string, CompanionWidgetStore> = new Map<string, CompanionWidgetStore>();
   private directory: string;
@@ -22,7 +20,6 @@ export class CompanionWidgetStore {
 
   transact(patch: Map<string, WidgetValue> | undefined,
     publish: (values: WidgetValues) => Promise<void>): Promise<boolean> {
-    // A stalled system update must not retain an unbounded number of channel replies.
     if (this.queued >= 16) return Promise.reject(new Error('Companion widget update queue is full'));
     this.queued++;
     const run: Promise<boolean> = this.tail.then((): Promise<boolean> => this.locked(patch, publish));
@@ -41,16 +38,12 @@ export class CompanionWidgetStore {
       fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.NOFOLLOW);
     try {
       if (!(await fs.stat(lock.fd)).isFile()) throw new Error('Invalid widget lock');
-      // Another process may be frozen inside updateForm. Never wait for it here,
-      // and never time it out/unlock its transaction: a later refresh can retry.
       lock.tryLock(true);
       const values: WidgetValues = await this.read();
       if (patch !== undefined) {
         if (!widgetAccepts(values, patch)) return false;
         await this.write(widgetMerge(values, patch));
       }
-      // Keep the lock until the physical update completes. Otherwise a late Form
-      // refresh can overwrite a newer main-process update even with atomic files.
       await publish(values);
       return true;
     } finally { await this.close(lock); }

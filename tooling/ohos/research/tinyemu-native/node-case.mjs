@@ -18,7 +18,6 @@ const session=native.create(config);let bytes=0,output='';let error;
 session.socket.on('error',e=>{error=e;});
 if(mode!=='unread-output')session.socket.on('data',b=>{bytes+=b.length;output+=b.toString();});
 assert.throws(()=>session.join(),{code:'ERR_OHOS_LINUX_STOP_REQUIRED'});
-// With UV_THREADPOOL_SIZE=1 this completes while the VM remains live.
 await Promise.race([readFile(config),delay(2000).then(()=>{throw Error('VM occupies libuv worker');})]);
 if(mode==='normal'||mode==='construct-failure') {
  const deadline=Date.now()+3000;while(!output.includes('900-BEFORE-POWEROFF')&&Date.now()<deadline)await delay(5);

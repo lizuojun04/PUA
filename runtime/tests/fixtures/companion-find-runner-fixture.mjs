@@ -1,5 +1,3 @@
-// Actual pinned Domain/JSON and FS bodies on Linux; no engine or device claim.
-// Only JSON's supported-statfs branch is supplied on the CI overlay filesystem.
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,rm,writeFile,utimes} from 'node:fs/promises';
 import {join,resolve} from 'node:path';

@@ -25,22 +25,17 @@ import 'workshop_receipt.dart';
 
 export '../update/downloader.dart' show CancelToken, DownloadProgress;
 
-/// A local row can have a per-package failure without hiding its neighbours.
 sealed class WorkshopLocalEntry {
   const WorkshopLocalEntry({required this.localId, this.issue});
   final String localId;
-  /// Stable local diagnostic, separate from catalog availability/withdrawal.
   final String? issue;
 }
 
-/// A valid receipt remains an uninstall target even when its pack is broken.
 class WorkshopInstalled extends WorkshopLocalEntry {
   const WorkshopInstalled({required super.localId, required this.receipt, super.issue});
   final WorkshopReceipt receipt;
 }
 
-/// No trusted network identity: display the error, but do not authorize an
-/// expected-receipt removal or match this row to a public catalog entry.
 class WorkshopInstallationIssue extends WorkshopLocalEntry {
   const WorkshopInstallationIssue({required super.localId, required String issue}) : super(issue: issue);
 }
@@ -54,8 +49,6 @@ class WorkshopItemState {
   final bool installedWithdrawn;
 }
 
-/// Installed resources remain visible when their public entry disappears.
-/// A withdrawn release is still removable and is never silently reinstalled.
 class WorkshopInstalledState {
   const WorkshopInstalledState({required this.installed, this.entry, this.unavailable,
     this.updateAvailable = false, this.installedWithdrawn = false});
@@ -66,8 +59,6 @@ class WorkshopInstalledState {
   final bool installedWithdrawn;
 }
 
-/// The production implementation calls the existing package installers. This
-/// seam lets orchestration tests prove that rejected downloads never install.
 abstract interface class WorkshopPackages {
   Future<List<WorkshopLocalEntry>> installed();
   Future<int> copyOverhead(String kind);
@@ -134,8 +125,6 @@ class LocalWorkshopPackages implements WorkshopPackages {
   }
 }
 
-/// Public metadata before an archive has been exported and hashed. The actual
-/// declaration of sharing rights is a separate explicit submit argument.
 class WorkshopPublication {
   WorkshopPublication(Map<String, Object?> value) : _value = WorkshopMetadata.fromJson({
     ...value, 'sha256': '0' * 64, 'size': 1, 'rightsConfirmed': true,
@@ -155,16 +144,9 @@ class WorkshopPreparedUpload {
   const WorkshopPreparedUpload({required this.file, required this.metadata, required this.files});
   final File file;
   final WorkshopMetadata metadata;
-  /// The UI can show exactly which archive members will be submitted.
   final List<String> files;
 }
 
-/// A verified, zero-persistence theme pack ready for live preview.
-///
-/// For already-installed themes, [tempDir] and [tempFontId] are null so
-/// [dispose] leaves the installed theme intact. For downloaded previews,
-/// [dispose] forgets temporary fonts, evicts cached preview images, and deletes
-/// [tempDir].
 class WorkshopThemePreviewSession {
   WorkshopThemePreviewSession({
     required this.pack,
@@ -195,16 +177,12 @@ class WorkshopThemePreviewSession {
           if (entity is File && themeImageExtensions.any(entity.path.toLowerCase().endsWith)) {
             try {
               evictThemeImage(entity);
-            } on Object {
-              // Pure Dart tests without PaintingBinding initialized.
-            }
+            } on Object catch (_) {}
           }
         }
         await dir.delete(recursive: true);
       }
-    } on FileSystemException {
-      // Best-effort cleanup of the isolated temp preview folder.
-    }
+    } on FileSystemException catch (_) {}
   }
 }
 
@@ -218,8 +196,6 @@ class WorkshopRepository {
   final String appVersion;
   final Future<int?> Function() freeBytes;
   final Sha256Hasher _hasher;
-  // A replacement provider may overlap a still-closing repository. The
-  // downloader and cache pruning share a queue across instances of one root.
   static final _queues = <String, _WorkshopRepositoryQueue>{};
   _WorkshopRepositoryQueue get _queue => _queues.putIfAbsent(
     downloadDirectory.absolute.uri.normalizePath().toString(), _WorkshopRepositoryQueue.new);
@@ -295,8 +271,6 @@ class WorkshopRepository {
     if (available != null && available < required) workshopInvalid('workshop_no_space');
   }
 
-  /// One resumable archive slot. Only this module's digest filenames are
-  /// pruned; unrelated files and directories are never recursively removed.
   Future<void> _keepDownload(String sha256) async {
     if (!await downloadDirectory.exists()) return;
     await for (final entity in downloadDirectory.list(followLinks: false)) {
@@ -315,8 +289,6 @@ class WorkshopRepository {
     final entry = await _current(requested), meta = entry.metadata;
     final overhead = await packages.copyOverhead(meta.kind);
     await _keepDownload(meta.sha256);
-    // Existing bytes already consume disk; this deliberately reserves a full
-    // new ZIP, a full staging tree and a little metadata/journal headroom.
     final installSpace = workshopExpandedBytes + overhead + 4 * 1024 * 1024;
     await _space(meta.size + installSpace);
     cancelled();
@@ -338,8 +310,6 @@ class WorkshopRepository {
       case DownloadDone(:final file):
         if (await file.length() != meta.size) workshopInvalid('workshop_size_mismatch');
         await _space(installSpace);
-        // Revalidate after the space query, immediately before installer
-        // handoff. Later withdrawals do not revoke an installation in flight.
         await _current(entry);
         cancelled();
         return packages.install(file, WorkshopReceipt(kind: meta.kind, id: meta.id, version: meta.version, sha256: meta.sha256, origin: client.origin), replaceExisting: replaceExisting);
@@ -351,14 +321,6 @@ class WorkshopRepository {
     return packages.remove(installed);
   });
 
-  /// Prepares a Workshop theme pack for live zero-persistence preview.
-  ///
-  /// - If the exact same `(origin, id, version, sha256)` theme is already
-  ///   installed locally without issues, loads it directly without touching disk.
-  /// - Otherwise downloads and verifies the archive against the current catalog
-  ///   (SHA-256, size, [ThemePackValidator.validateThemeArchive]), extracts only
-  ///   referenced assets into an isolated temp directory (never `<appSupport>/themes/`
-  ///   or `.workshop-source.json`), and loads bundled fonts under a disposable id.
   Future<WorkshopThemePreviewSession> prepareThemePreview(
     WorkshopEntry requested, {
     CancelToken? cancel,
@@ -370,7 +332,6 @@ class WorkshopRepository {
     cancelled();
     if (requested.metadata.kind != 'theme') workshopInvalid('workshop_unsupported_kind');
 
-    // Fast path: reuse an already-installed identical Workshop theme without downloading.
     final reqMeta = requested.metadata;
     final pkgs = packages;
     if (pkgs is LocalWorkshopPackages && pkgs.themes != null) {
@@ -388,9 +349,7 @@ class WorkshopRepository {
           final pack = await pkgs.themes!.load(match.localId);
           final fonts = await ThemeFonts.instance.loadFor(pack);
           return WorkshopThemePreviewSession(pack: pack, fonts: fonts);
-        } on Object {
-          // Local copy unreadable: fall through to fresh isolated download.
-        }
+        } on Object catch (_) {}
       }
     }
 
@@ -472,14 +431,11 @@ class WorkshopRepository {
       ThemeFonts.instance.forget(tempFontId);
       try {
         if (await tempDir.exists()) await tempDir.delete(recursive: true);
-      } on FileSystemException {
-        // Best-effort cleanup after failure.
-      }
+      } on FileSystemException catch (_) {}
       rethrow;
     }
   });
 
-  /// Exporting is explicit; no account settings or personal state are read.
   Future<WorkshopPreparedUpload> preparePet(PetLibrary library, String localId, File destination, WorkshopPublication publication,
     {bool petIdleDownscale = false}) => _exclusive(() async {
     if (publication.kind != 'pet') workshopInvalid('workshop_unsupported_kind');
@@ -532,9 +488,7 @@ class WorkshopRepository {
       final directory = owned;
       try {
         if (directory != null && await directory.exists()) await directory.delete(recursive: true);
-      } on FileSystemException {
-        // Ignored.
-      }
+      } on FileSystemException catch (_) {}
     }
   });
 
@@ -562,17 +516,6 @@ Future<int?> _nativeFreeBytes() async {
   on PlatformException { return null; }
 }
 
-/// Known package format, content, path, size and compatibility diagnostics.
-///
-/// Use with an explicitly local diagnostic, not to infer its origin from the
-/// string. Membership does not prove corruption or authorize removal. The
-/// installed listing does not fully validate model or image contents; a valid
-/// receipt with a local issue still keeps its ordinary removal fence.
-///
-/// Receipt, storage, missing-runtime, export-target, preview and catalog
-/// availability codes keep their separate handling. This classifies the mapped
-/// code, not the source exception's enum. Unlisted/future codes retain the
-/// caller's fallback; an equal string from another source proves no provenance.
 const Set<String> workshopPackageValidationCodes = {
   'workshop_pet_not_a_zip',
   'workshop_pet_no_pack',
@@ -697,8 +640,6 @@ class _WorkshopDownloadHttp implements UpdateHttp {
       _fail('workshop_download_range');
     }
     var seen = 0;
-    // Cancellation must reach the HTTP subscription while it is waiting for
-    // another chunk; an async generator can remain suspended at that await.
     final bounded = response.body.map((chunk) {
       if (chunk.length > expected - seen) _fail('workshop_size_mismatch');
       seen += chunk.length;

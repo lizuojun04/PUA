@@ -1,21 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-/// [AnimatedSize] that steps aside when there is nothing to animate.
-///
-/// With "remove animations" on, `AppMotion.of` hands out [Duration.zero];
-/// a zero-length `AnimatedSize` finishes its controller synchronously inside
-/// its own `performLayout`, re-dirties itself and asserts ("RenderAnimatedSize
-/// was mutated in its own performLayout"). Here a zero [duration] lays the
-/// child out directly, so the size simply snaps.
-///
-/// ```dart
-/// SmoothSize(
-///   duration: AppMotion.of(context, AppMotion.standard),
-///   curve: AppMotion.std,
-///   alignment: Alignment.bottomCenter,
-///   child: banner,
-/// )
-/// ```
 class SmoothSize extends StatelessWidget {
   const SmoothSize({
     super.key,

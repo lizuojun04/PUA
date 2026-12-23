@@ -42,8 +42,6 @@ void main() {
     expect(changedChats, isEmpty);
     expect(presetChanges, 0);
 
-    // A transaction opened on the real connection is also borrowed, even
-    // though ChatStore's managed nesting depth is zero.
     db.execute('BEGIN');
     try {
       db.execute('UPDATE chats SET title = ? WHERE id = ?', ['uncommitted', chat]);
@@ -70,8 +68,6 @@ void main() {
         expect(store.readGameplayBindingStamp(), isNull);
       },
       onCommitted: () {
-        // The real COMMIT has run; the store has not yet reset its managed
-        // transaction depth. This read must use SQLite's actual ownership.
         expect(db.autocommit, isTrue);
         expect(store.readGameplayBindingStamp(), isNull);
         expect(publications, 0);
@@ -144,8 +140,6 @@ void main() {
           () => store.readGameplaySnapshot(chatId: chat, packRefs: []),
           throwsA(isA<FormatException>().having((error) => error.source, 'source', '{')),
         );
-        // Resource currentness reads the live host and bindings, not unused
-        // chat metadata. The full reader keeps its existing decode failure.
         expect(store.readGameplayBindingFacts(chatId: chat).hostCharacterId, 'snapshot-character');
         expect(
           () => store.readGameplayBindingFacts(chatId: 'absent'),
@@ -158,8 +152,6 @@ void main() {
           'metadata': '{',
         });
         expect(publications, 0);
-        // The caller catches an ordinary decode failure, repairs its own write,
-        // and can still use the existing nested writer and finish the outer SQL.
         store.updateChat(chat, title: 'repaired', metadata: {'recovered': true});
         final repairedChanges = _totalChanges(db);
         final repaired = store.readGameplaySnapshot(chatId: chat, packRefs: []);

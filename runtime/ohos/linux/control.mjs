@@ -14,7 +14,6 @@ const requestError = message => fail('ERR_OHOS_LINUX_REQUEST', message, 400);
 const codeOf = cause => /^[A-Z][A-Z0-9_]{0,127}$/.test(cause?.code ?? '') ? cause.code : 'ERR_OHOS_LINUX_CONTROL';
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
 const bounded = (value, limit, nul = false) => typeof value === 'string' && Buffer.byteLength(value) <= limit && (nul || !value.includes('\0'));
-// A routed command that cannot run ends with this shell status and message.
 const routed = (exitCode, code, message) => Object.assign(new Error(message), { code, exitCode });
 const settings = '设置 · 能力 · Linux 环境';
 const emptyOutput = () => ({ encoding: 'base64', data: '', totalBytes: 0, retainedBytes: 0, truncated: false });
@@ -67,12 +66,9 @@ function runRequest(body) {
   if (!plain(env) || Object.keys(env).length > 64 || Buffer.byteLength(JSON.stringify(env)) > 16384 ||
       Object.entries(env).some(([key, value]) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || key.length > 128 || !bounded(value, 4096)) ||
       !bounded(stdin, 16384, true)) throw requestError('Expected bounded batch stdin and explicit guest environment');
-  // Sort only env keys for duplicate identity. Never log or return this digest
-  // or the credentials that may have been explicitly supplied by the caller.
   return { argv: [...body.argv], cwd: body.cwd, env: Object.fromEntries(Object.entries(env).sort(([a], [b]) => a.localeCompare(b))), stdin };
 }
 
-/** One explicit App entry, and the owner of agent/plugin commands routed into the guest. */
 export class LinuxControl {
   #instanceId = randomUUID(); #attemptId = null; #phase = 'disabled'; #enabled = false;
   #paths; #assets; #loadModule; #owner; #backend; #installAbort; #installPromise; #installSettled = false;
@@ -83,21 +79,15 @@ export class LinuxControl {
 
   constructor({ hostPaths, assetsDirectory } = {}, internals = {}) {
     this.#paths = hostPaths; this.#assets = assetsDirectory;
-    // Test-only constructor seam. The production factory below exposes no
-    // caller-selected manifest, directory, module, environment or native path.
     this.#loadModule = internals.loadModule ?? (() => import('./owner.mjs'));
   }
-  /** App directories every VM of this attempt exports over virtio-9p. */
   get exports() { return this.#exports; }
   exportWorkspaces(roots) {
     if (!Array.isArray(roots) || roots.length > 4 || !roots.every(root => typeof root === 'string' && root.startsWith('/') && !root.includes('\0'))) {
       throw new TypeError('At most four absolute App directories can be exported');
     }
-    // The VM learns its exports at boot; a later owner cannot change a started attempt,
-    // and its commands outside those directories are refused as not exported.
     if (this.#attemptId === null) this.#exports = Object.freeze(roots.map((path, index) => Object.freeze({ tag: 'dsh' + index, path })));
   }
-  /** Retained results and an idle retained VM are not work; uncertain retirement is. */
   hasActiveWork() {
     if (this.#shutdownComplete) return false;
     return this.#unknown || this.#backend?.state === 'quarantined'
@@ -143,7 +133,6 @@ export class LinuxControl {
       if (this.#closing) throw fail('ERR_OHOS_LINUX_CLOSED', 'Final shutdown already started');
       this.#proxy.set(body.proxy);
     } else if (body.action === 'runPrivateGuest') this.#run(body);
-    // The only action that completes before replying: a promise of the status.
     else if (body.action === 'discardRetained') return this.#discard();
     else this.shutdown();
     return this.status();
@@ -174,8 +163,6 @@ export class LinuxControl {
     if (this.#disablePromise || this.#discardPromise) return;
     if (!this.#installPromise) { this.#phase = 'disabled'; return; }
     const installing = !this.#backend;
-    // A running VM has one native lifetime. Ordinary off uses its final join
-    // barrier; discarded RAM pages cannot resume in this App process.
     if (!installing) { this.shutdown(); return; }
     this.#phase = 'disabling';
     if (installing) this.#installAbort.abort(fail('ABORT_ERR', 'Installation cancelled by explicit switch'));
@@ -208,15 +195,6 @@ export class LinuxControl {
       throw cause;
     } finally { this.#installSettled = true; }
   }
-  /**
-   * The explicit 重新安装 Linux: deletes the retained instance, for one that
-   * openLinuxInstance refuses to resume. Only while Linux is off (or its
-   * install has settled as failed), nothing is in flight, and an owner of
-   * this process, if any, never created a VM and is confirmed retired; one
-   * that did may still hold the disk until the App process exits. Such a
-   * VM-less attempt is then forgotten, so the next switch-on in this same
-   * process is a fresh install. The switch stays off; nothing turns it on.
-   */
   async #discard() {
     if (this.#closing) throw fail('ERR_OHOS_LINUX_CLOSED', 'Final shutdown already started');
     const failedInstall = this.#installSettled && ['failed', 'unavailable'].includes(this.#phase);
@@ -265,12 +243,6 @@ export class LinuxControl {
       job.state = 'unknown'; job.errorCode = codeOf(cause); this.#recordUnknown(cause);
     });
   }
-  /**
-   * Run an agent or plugin command. It waits for a resuming VM, never installs
-   * one. The guest runs one job at a time, shared with runPrivateGuest: a
-   * command waits up to waitMs for that lane and then fails as busy, so a
-   * long-lived server holding it cannot queue every later command forever.
-   */
   async spawnRouted(spec, { signal, label, waitMs = 10000, resumeMs = 120000 } = {}) {
     const resumeBy = performance.now() + resumeMs, busyBy = performance.now() + waitMs;
     for (;;) {
@@ -317,10 +289,7 @@ export class LinuxControl {
     this.#closing = true; this.#enabled = false; this.#phase = 'stopping';
     this.#installAbort?.abort(fail('ABORT_ERR', 'Final Linux shutdown'));
     this.#shutdownPromise = (async () => {
-      // Await the whole chain, including lazy module/manifest reads before an
-      // owner exists. No-owner is safe only after those continuations ended.
       await this.#installPromise?.catch(() => {}); await this.#disablePromise;
-      // A discard holds the root flock but no VM; let it finish before stopping.
       await this.#discardPromise?.catch(() => {});
       try { await this.#drainJob(); } catch (cause) { this.#recordUnknown(cause); }
       if (this.#backend?.state === 'quarantined') this.#recordUnknown(fail('ERR_OHOS_LINUX_UNKNOWN', 'Guest transport failed'));
@@ -368,7 +337,6 @@ export function registerLinuxControlRoutes(ctx, control) {
       if (req.url !== route) throw requestError('Control route does not accept query or path arguments');
       if (req.method === 'GET') reply(200, control.status());
       else {
-        // 202: accepted, may still be running. 200: discardRetained has finished.
         const body = await readJson(req), status = await control.command(body);
         reply(body.action === 'discardRetained' ? 200 : 202, status);
       }

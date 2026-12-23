@@ -1,8 +1,6 @@
 import 'import_report.dart';
 import 'regex/regex_types.dart';
 
-/// Stable failures at the authoring boundary. A prepared resource write keeps
-/// its original cause and receipt; an exception alone never proves adoption.
 final class TavernAuthoringException implements Exception {
   const TavernAuthoringException(
     this.code,
@@ -15,7 +13,6 @@ final class TavernAuthoringException implements Exception {
     this.blockedDomainId,
   });
 
-  /// Stable boundary code, including conflicts and unresolved operations.
   final String code;
   final String message;
   final String? physicalResourceId;
@@ -37,8 +34,6 @@ enum TavernAuthoringTargetKind { character, lorebook, regexLibrary, preset }
 
 enum TavernAuthoringSourceOrigin { existing, seed }
 
-/// A resource named in a draft. A seed reserves an ID without a live file.
-/// Embedded books belong to their character; the regex library uses 'global'.
 final class TavernAuthoringTarget {
   const TavernAuthoringTarget({required this.kind, required this.id});
 
@@ -53,8 +48,6 @@ final class TavernAuthoringTarget {
   };
 }
 
-/// A durable authority token, distinct from a draft's edit revision and the
-/// script bridge's runtime token. A restored root receives a new domain.
 final class TavernAuthorityRevision {
   const TavernAuthorityRevision({required this.domainId, required this.revision});
 
@@ -69,8 +62,6 @@ final class TavernAuthorityRevision {
   int get hashCode => Object.hash(domainId, revision);
 }
 
-/// Detached complete JSON, including the original envelope and unknown keys.
-/// Media references are retained; their files are not part of a JSON edit.
 final class TavernAuthoringSource {
   const TavernAuthoringSource({
     required this.target,
@@ -90,16 +81,11 @@ final class TavernAuthoringSource {
   final List<String> mediaRefs;
   final TavernAuthorityRevision? authorityRevision;
 
-  /// True only for a supported adapter and a saved durable base. A draft
-  /// captured before authority was installed requires an explicit rebase.
   final bool applySupported;
 }
 
 enum TavernAuthoringChangeKind { set, remove }
 
-/// A JSON Pointer change. Set supports object keys and existing array slots;
-/// remove deletes an object key. Edit array length/order with an entire-array
-/// set. Overlapping paths require an explicit dependency on the earlier change.
 final class TavernAuthoringChange {
   const TavernAuthoringChange({
     required this.id,
@@ -138,7 +124,6 @@ final class TavernAuthoringDiff {
   final Object? after;
 }
 
-/// A detached draft snapshot. Its base never refreshes implicitly on reopen.
 final class TavernAuthoringDraft {
   const TavernAuthoringDraft({
     required this.id,
@@ -171,8 +156,6 @@ final class TavernAuthoringDraftSummary {
   final DateTime updatedAt;
 }
 
-/// Static validation and selected candidates; this is not a prompt assembly or
-/// a claim that a rule will activate in a future turn. No candidate is adopted.
 final class TavernAuthoringPreview {
   const TavernAuthoringPreview({
     required this.draftId,
@@ -193,8 +176,6 @@ final class TavernAuthoringPreview {
   final Map<String, List<TavernImportFinding>> issues;
 }
 
-/// Tests only a draft script's pattern. A null match means matching did not
-/// execute (for example, compilation was skipped for a runtime macro).
 final class TavernAuthoringRegexTest {
   const TavernAuthoringRegexTest({
     required this.draftId,
@@ -215,15 +196,12 @@ final class TavernAuthoringRegexTest {
 
 enum TavernAuthoringOperationState { prepared, notAdopted, unconfirmed, adopted, published, noChange }
 
-/// A failure actually observed while recording or publishing a resource edit.
 final class TavernAuthoringIssue {
   const TavernAuthoringIssue({required this.type, required this.message});
   final String type;
   final String message;
 }
 
-/// The result of one physical resource operation. Unknown adoption is null;
-/// callers must not turn it into an invitation to retry the file effect.
 final class TavernAuthoringReceipt {
   const TavernAuthoringReceipt({
     required this.domainId,
@@ -250,8 +228,6 @@ final class TavernAuthoringReceipt {
   };
 }
 
-/// Saved intent and observed outcome. Snapshots contain present/rawText/
-/// identityText; internal staging or trash paths are not public write commands.
 final class TavernAuthoringOperation extends TavernAuthoringReceipt {
   const TavernAuthoringOperation({
     required super.domainId,

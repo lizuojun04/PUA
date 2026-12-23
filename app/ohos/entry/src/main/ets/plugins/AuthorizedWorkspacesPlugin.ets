@@ -1,4 +1,3 @@
-// API 26 folder authorization and native FD handoff; device verification remains separate.
 import picker from '@ohos.file.picker';
 import fs from '@ohos.file.fs';
 import { loadNativeHost, peekNativeHost } from '../runtime/NativeHost';
@@ -66,7 +65,7 @@ class WorkspaceRecord {
   metadata(): Map<string, Any> {
     const converted = new fileUri.FileUri(this.uri);
     let path: string | null = null;
-    try { path = converted.path; } catch (_) { /* Conversion is not an access check. */ }
+    try { path = converted.path; } catch (_) {  }
     return new Map<string, Any>([
       ['id', this.id], ['uri', this.uri], ['name', nativeFileName(converted.name)],
       ['candidatePath', path], ['generation', this.generation], ['authorization', this.authorization],
@@ -78,8 +77,6 @@ class WorkspaceRecord {
   }
 }
 
-// Only IDs and picker-origin URIs are stored. OS persistence is queried on restore,
-// never inferred from a local flag that could outlive revoke or a failed flush.
 class WorkspaceRecords {
   private store: preferences.Preferences;
   private invalidationVersion: number = 0;
@@ -105,9 +102,6 @@ class WorkspaceRecords {
     const saved: SavedWorkspace[] = values.map((value: WorkspaceRecord): SavedWorkspace => ({ id: value.id, uri: value.uri }));
     await this.store.put('records', JSON.stringify(saved));
     await this.store.flush();
-    // New picker records are still local while put/flush is pending. A
-    // background event must retire their access evidence before publication,
-    // even when the ability returned to foreground before persistence ended.
     if (this.invalidationVersion !== invalidationVersion) {
       values.forEach((value: WorkspaceRecord): void => {
         if (['selected', 'activated'].includes(value.authorization)) value.change('needsRevalidation');
@@ -188,7 +182,7 @@ export default class AuthorizedWorkspacesPlugin implements FlutterPlugin, Abilit
           ['persistencePermission', persistencePermission(binding.getApplicationContext())], ['engineAttached', false]]));
       } else if (call.method === 'cancel') { this.cancel(); this.success(result, null); }
       else if (['list', 'select', 'attach', 'persist', 'activate', 'deactivate', 'revoke', 'forget'].includes(call.method)) this.start(call, result);
-      else { try { result.notImplemented(); } catch (_) { /* Retired messenger. */ } }
+      else { try { result.notImplemented(); } catch (_) {  } }
     } });
   }
   onDetachedFromEngine(binding: FlutterPluginBinding): void {
@@ -205,25 +199,22 @@ export default class AuthorizedWorkspacesPlugin implements FlutterPlugin, Abilit
     this.cancel(); this.ability = null;
   }
 
-  private success(result: MethodResult, value: Any): void { try { result.success(value); } catch (_) { /* Retired messenger. */ } }
+  private success(result: MethodResult, value: Any): void { try { result.success(value); } catch (_) {  } }
   private fail(result: MethodResult, error: Error): void {
     try {
       if (error instanceof WorkspaceError) result.error(error.code, error.message, error.details);
       else if (error instanceof NativeFileError) result.error(error.code, error.message, null);
       else result.error('failed', '工作区操作未完成，请重试。', null);
-    } catch (_) { /* Retired messenger. */ }
+    } catch (_) {  }
   }
   private cancel(): void {
     const operation = this.operation;
     if (operation === null) return;
     operation.active = false; clearTimeout(operation.timer);
-    // Publication can precede the asynchronous close of the borrowed URI FD.
-    // Cancelling the response must retire that new grant immediately as well.
     operation.published?.change('needsRevalidation');
     operation.published = null;
     const pending = operation.pending; operation.pending = null;
     if (pending !== null) this.fail(pending, new WorkspaceError('cancelled', '工作区操作已取消。') as Error);
-    // physicalBusy survives detach/timeout until the OS operation really returns.
   }
   private current(operation: WorkspaceOperation): void {
     if (!operation.active || this.operation !== operation || this.engine !== ownerEngine) throw new WorkspaceError('cancelled', '工作区操作已取消。');
@@ -303,8 +294,6 @@ export default class AuthorizedWorkspacesPlugin implements FlutterPlugin, Abilit
         this.current(operation); this.requireForeground(ability, operation);
         if (entry.generation !== generation) throw new WorkspaceError('reauthorize', '授权代际已失效，请重新选择。');
         if (!stat.isDirectory()) throw new WorkspaceError('not_directory', '所选资源没有可用的目录句柄。');
-        // Picker temporary or explicitly activated READ|WRITE grant. Actual
-        // operations still undergo OS checks; opening a directory is not proof of writable children.
         host.workspaceGrant('publish', entry.nativeKey(), generation, entry.pendingFile.fd, true);
         entry.nativeGeneration = generation; entry.nativeState = 'ready'; operation.published = entry;
       } catch (error) { entry.retireNative(); throw error as Error; }
@@ -319,7 +308,6 @@ export default class AuthorizedWorkspacesPlugin implements FlutterPlugin, Abilit
     if (call.method === 'forget') {
       entry.change('needsReauthorization');
       if (entry.pendingFile !== null || entry.nativeState === 'draining' || entry.nativeState === 'quarantined') throw new WorkspaceError('native_draining', '工作区资源尚未释放，暂不能移除记录。');
-      // This is deliberately not a claim that an OS grant was revoked.
       await state.save(state.values.filter((value: WorkspaceRecord): boolean => value !== entry));
       this.current(operation);
       const result: Map<string, Any> = state.snapshot(); result.set('osGrantChanged', false); return result;

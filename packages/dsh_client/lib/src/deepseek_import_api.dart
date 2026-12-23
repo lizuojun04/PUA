@@ -1,5 +1,3 @@
-/// DeepSeek account/archive import: one HTTP request, incremental NDJSON
-/// progress and one terminal outcome. Sessions already written stay on cancel.
 library;
 
 import 'dart:async';
@@ -67,7 +65,6 @@ final class DeepSeekImportDone extends DeepSeekImportEvent {
   final int omittedByLimit;
   final List<DeepSeekImportSkip> skipped;
 
-  /// Account export reused by the Host, in Unix milliseconds; otherwise null.
   final int? reusedExportAt;
 }
 
@@ -77,7 +74,6 @@ final class DeepSeekImportFailed extends DeepSeekImportEvent {
   final String message;
 }
 
-/// The transport ended before a terminal outcome; partial imports may remain.
 final class DeepSeekImportInterrupted implements Exception {
   const DeepSeekImportInterrupted([this.cause]);
   final Object? cause;
@@ -87,8 +83,6 @@ final class DeepSeekImportInterrupted implements Exception {
 }
 
 extension DshDeepSeekImport on DshClient {
-  /// Null only when the endpoint is absent or the carrier cannot transport
-  /// these HTTP streams. Authentication and business errors remain visible.
   Future<DeepSeekImportLimits?> deepSeekImportLimits() async {
     if (carrier is! DshHttpCarrier) return null;
     const endpoint = 'deepseekChatImport/limits';
@@ -114,7 +108,6 @@ extension DshDeepSeekImport on DshClient {
       '/api/deepseek-chat-import/account',
       {'workspaceId': workspaceId, 'client': _clientMetadata()},
       abort: abort,
-      // A server-side export may wait for many minutes between progress lines.
       idleTimeout: null,
     ));
   }
@@ -144,8 +137,6 @@ DshConnection _http(DshClient client) => switch (client.carrier) {
 };
 
 Map<String, Object?> _clientMetadata() {
-  // This is the calling client release, not the engine release. App builds
-  // can supply their existing DSH_APP_VERSION; the fallback is this SDK's pubspec.
   const version = String.fromEnvironment('DSH_APP_VERSION', defaultValue: '0.1.0');
   final locale = Platform.localeName.split('.').first.split('@').first.replaceAll('_', '-');
   String headerText(String value) {
@@ -171,8 +162,6 @@ Stream<DeepSeekImportEvent> _import(Future<DshHttpStreamResponse> Function(DshHt
   Future<void> cancel() async {
     cancelled = true;
     abort.abort();
-    // Stop event delivery before waking an async parser waiting for body bytes.
-    // Cancelling an async* subscription alone does not interrupt its pending await.
     final readerCancellation = reader?.cancel();
     await chunks?.cancel();
     await readerCancellation;
@@ -249,8 +238,6 @@ Stream<DeepSeekImportEvent> _readEvents(
       }
     }
     if (isCancelled()) return;
-    // Accept a complete final JSON outcome without a newline, but a torn final
-    // line is an interrupted response, not an empty successful import.
     final last = pending.toString();
     if (last.trim().isNotEmpty) {
       final Object? decoded;

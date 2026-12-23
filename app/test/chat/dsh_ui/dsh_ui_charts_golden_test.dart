@@ -1,8 +1,3 @@
-// Gallery of the chart kinds model cards gained after v1: scatter, bubble,
-// radar, gauge, heatmap, stacked bars and areas, bars with a line on a second
-// axis, in light and dark. Look at each image after regenerating
-// (`--update-goldens`).
-
 import 'dart:convert';
 import 'dart:math' as math;
 

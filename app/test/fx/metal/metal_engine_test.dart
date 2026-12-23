@@ -32,8 +32,6 @@ void main() {
       expect(MetalMaterial.resolve(null, const Color(0xFF2E7D32), Brightness.dark), m);
     });
 
-    // Values from the numpy port of shaders/fx/metal_liquid.frag: the CPU
-    // sampler the halo hunts with must see the same material as the GPU.
     test('the CPU sampler matches the shader', () {
       const cases = {
         (MetalPreset.chromatic, Brightness.dark): [
@@ -104,7 +102,6 @@ void main() {
   });
 
   group('glow', () {
-    // A grey material lit at one spot of the ring.
     MetalSampler spot(Offset Function() at) => (p) {
       final l = math.exp(-(p - at()).distanceSquared / 200) * 0.9;
       return (l, l, l);
@@ -125,12 +122,8 @@ void main() {
       final shown = frame();
       expect(shown.envelope, 1);
       expect((shown.position - bright).distance, lessThan(12));
-      // It appears at the opacity of the spot it hunted from and creeps toward
-      // the lit spot's (the web's `fadeRate`), so not at full strength yet.
       expect(shown.haloOpacity, inInclusiveRange(0.68, 0.8));
 
-      // A brighter rival elsewhere: ignored during the dwell, then fade out in
-      // place and in at the rival.
       bright = const Offset(70, 38.5);
       final before = shown.position;
       for (; now < 1000; now += 16) {

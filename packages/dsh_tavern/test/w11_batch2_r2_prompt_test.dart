@@ -4,8 +4,6 @@ import 'package:test/test.dart';
 
 const _counter = EstimatedTokenCounter();
 
-// ADD14 deliberately fixes these upstream edge cases. The fixed-source
-// controls remain separate evidence; these are the requested wire contracts.
 void main() {
   test('An empty tool result survives separate history while empty ordinary text does not', () async {
     final current = [

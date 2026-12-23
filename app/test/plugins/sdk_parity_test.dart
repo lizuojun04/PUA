@@ -1,10 +1,3 @@
-// The SDK's `check` (sdk/plugin-kit/lib/view-check.js) is a line-by-line JavaScript twin of
-// this app's plugin-view parser. Both read sdk/plugin-kit/test/parity/: the SDK test checks
-// the twin against expected.json, this test checks the app against the same file. When the
-// parser changes on purpose, change the twin the same way and regenerate expected.json
-// (node sdk/plugin-kit/scripts/gen-parity.mjs) — a diff here means `check` would tell plugin
-// authors something different from what the app's plugin details page shows.
-
 import 'dart:convert';
 import 'dart:io';
 

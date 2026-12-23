@@ -1,7 +1,3 @@
-// 自定义启动画面的导入：系统选择器（插件 v2 的 pickFile 通道，照片 + 视频）→ 按字节上限
-// （视频 30 MB，图片和动图 8 MB）流式拷进 App 私有目录 → 看文件头认类型 → 解码一遍确认能读
-// （视频由原生量时长和尺寸、截首帧，时长不设上限）→ 落盘，换掉旧文件。
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -14,30 +10,20 @@ import '../plugins/native/native_effects.dart';
 import '../plugins/native/native_file_platform.dart';
 import 'custom_launch.dart';
 
-/// Why a picked file didn't become the launch screen.
 enum LaunchImportProblem {
-  /// The picker was closed without a choice.
   cancelled,
 
-  /// No system picker (or it is busy with something else).
   unavailable,
 
-  /// A picture or an animation over [LaunchImport.maxPictureBytes] (the launch screen's 8 MB,
-  /// the wallpaper's 15).
   tooLarge,
 
-  /// Next to clips: anything over [LaunchImport.maxBytes] (the launch screen's 30 MB), known
-  /// before it is read.
   overLimit,
 
-  /// Not a PNG, JPEG, WebP, GIF, MP4 or WebM.
   unsupported,
 
-  /// It says it is a picture but doesn't decode.
   unreadable,
 }
 
-/// What the file is, from its first bytes.
 enum LaunchFileType {
   png('png'),
   jpeg('jpg'),
@@ -71,25 +57,19 @@ enum LaunchFileType {
   }
 }
 
-/// What the native side reads off a clip (`dsh/launch_clip` `probe`).
 class ClipProbe {
   const ClipProbe({required this.duration, required this.width, required this.height, this.audio = false});
 
   final Duration duration;
 
-  /// The frame as shown (rotation applied).
   final int width;
   final int height;
 
-  /// It has a sound track.
   final bool audio;
 }
 
-/// Reads a clip's length and size and saves its first frame as a PNG at `poster`; null when it
-/// isn't a playable video.
 typedef ClipProber = Future<ClipProbe?> Function(String path, String poster);
 
-/// Picks a picture or clip and keeps a copy as the launch screen.
 class LaunchImport {
   LaunchImport({
     NativeFilePlatform? platform,
@@ -110,36 +90,23 @@ class LaunchImport {
   final Future<Directory> Function() directory;
   final DateTime Function() now;
 
-  /// Files over this are refused (the picker's budget too): the launch screen's 30 MB by default,
-  /// the wallpaper's own (15 MB) for its import.
   final int maxBytes;
 
-  /// Clips too (the launch screen). False: the picker shows photos only, and a clip is
-  /// [LaunchImportProblem.unsupported] (the wallpaper's import).
   final bool videos;
 
-  /// A picture or an animation over this is [LaunchImportProblem.tooLarge]: it is decoded whole.
-  /// [pictureLimit] when given (the wallpaper's 15 MB next to its clips' 30); else, next to clips
-  /// (the launch screen), 8 MB, and with photos only, [maxBytes].
   int get maxPictureBytes => math.min(pictureLimit ?? (videos ? CustomLaunch.maxImageBytes : maxBytes), maxBytes);
 
-  /// A picture's own limit, under [maxBytes]; null: the launch screen's rule ([maxPictureBytes]).
   final int? pictureLimit;
 
-  /// Over [maxBytes]: next to clips, [LaunchImportProblem.overLimit] (a picture's own limit is
-  /// lower); photos only, the picture is [LaunchImportProblem.tooLarge].
   LaunchImportProblem get _over => videos ? LaunchImportProblem.overLimit : LaunchImportProblem.tooLarge;
 
-  /// The picker request's name.
   final String action;
 
-  /// `<app support>/launch`: the app's own storage, not backed up, not visible to other apps.
   static Future<Directory> launchDirectory() async {
     final base = await getApplicationSupportDirectory();
     return Directory('${base.path}/launch').create(recursive: true);
   }
 
-  /// The system picker (photos and videos), then [keep]. [previous] is replaced on success.
   Future<(CustomLaunch?, LaunchImportProblem?)> pick({CustomLaunch? previous}) async {
     final owner = _owner();
     try {
@@ -174,8 +141,6 @@ class LaunchImport {
     }
   }
 
-  /// Copies [bytes] into the launch folder, checks it and returns the launch screen it makes
-  /// ([previous] lends its fit and background; its files stay until the new one is saved).
   Future<(CustomLaunch?, LaunchImportProblem?)> keep(Stream<List<int>> bytes, {CustomLaunch? previous}) async {
     final dir = await directory();
     final stamp = now().microsecondsSinceEpoch;
@@ -202,7 +167,6 @@ class LaunchImport {
       final head = await _head(incoming);
       final type = LaunchFileType.sniff(head);
       if (type == null || (type.isVideo && !videos)) return (null, LaunchImportProblem.unsupported);
-      // A picture or an animation is decoded whole: the launch screen's are held to 8 MB.
       if (!type.isVideo && total > maxPictureBytes) return (null, LaunchImportProblem.tooLarge);
       final kept = File('${dir.path}/custom-$stamp.${type.extension}');
       await incoming.rename(kept.path);
@@ -238,7 +202,6 @@ class LaunchImport {
           path: kept.path,
           width: look.width,
           height: look.height,
-          // A cut-out picture (a logo) sits whole on its colour; a photo fills.
           fit: look.see ? LaunchFit.center : LaunchFit.fill,
           backdrop: previous?.backdrop ?? (look.see || look.edge == null ? LaunchBackdrop.auto : LaunchBackdrop.edge),
           edge: look.edge,
@@ -256,7 +219,6 @@ class LaunchImport {
     }
   }
 
-  /// Deletes [custom]'s files (not those [except] still uses).
   static Future<void> removeFiles(CustomLaunch? custom, {CustomLaunch? except}) async {
     if (custom == null) return;
     for (final path in [custom.path, custom.poster]) {
@@ -305,7 +267,6 @@ class LaunchImport {
   }
 }
 
-/// A picture read once on import: its size, frame count and the colour along its edges.
 class PictureLook {
   const PictureLook({required this.width, required this.height, required this.frames, this.edge, this.see = false});
 
@@ -313,14 +274,11 @@ class PictureLook {
   final int height;
   final int frames;
 
-  /// The average colour of the edge pixels (ARGB), null when the edge is mostly see-through.
   final int? edge;
 
-  /// The edge is mostly see-through: a cut-out (a logo).
   final bool see;
 }
 
-/// Decodes [path] (small) to check it reads and to take its edge colour; null if it doesn't.
 Future<PictureLook?> _look(String path) async {
   ui.ImmutableBuffer? buffer;
   ui.ImageDescriptor? descriptor;
@@ -352,8 +310,6 @@ Future<PictureLook?> _look(String path) async {
   }
 }
 
-/// The mean colour of the outermost ring of [rgba] (straight alpha, [w] × [h]), and whether
-/// that ring is mostly see-through (then there's no colour to take).
 (int?, bool) edgeColour(Uint8List rgba, int w, int h) {
   var r = 0, g = 0, b = 0, n = 0, all = 0;
   void take(int x, int y) {

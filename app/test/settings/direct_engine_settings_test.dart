@@ -115,7 +115,6 @@ void main() {
       ),
       bridge,
     );
-    // Already compatible: the switch's hint says so, no second way back.
     final l10n = lookupL10n(AppLocale.zhCN);
     expect(find.text(l10n.phoneReturnCompatible), findsNothing);
     expect(tile(tester).subtitle, l10n.phoneDirectCompatibleHint);
@@ -196,7 +195,6 @@ void main() {
     await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     expect(bridge.changes, [true]);
-    // Native now reports it on; the last launch's reason no longer explains the switch.
     runtime.update(
       const RuntimeStatus(
         phase: RuntimePhase.installed,

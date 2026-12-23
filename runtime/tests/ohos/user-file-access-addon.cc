@@ -1,4 +1,3 @@
-// Linux-only bridge to the production descriptor opener; not shipped in a HAP.
 #include <node_api.h>
 #include <string>
 #include "../../../app/ohos/entry/src/main/cpp/file_access.h"

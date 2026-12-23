@@ -9,7 +9,6 @@ import 'package:flutter/widgets.dart';
 import 'distortion_wave_style.dart';
 import 'wave_front.dart';
 
-/// The wave's two fragment programs, loaded once for the app.
 class WavePrograms {
   WavePrograms._(this.lens, this.band);
 
@@ -19,8 +18,6 @@ class WavePrograms {
   static Future<WavePrograms?>? _loading;
   static WavePrograms? _ready;
 
-  /// The programs, once [load] has finished; null before, or where they can't
-  /// load: the wave is then a plain crossfade.
   static WavePrograms? get ready => _ready;
 
   static Future<WavePrograms?> load() => _loading ??= _load();
@@ -36,9 +33,6 @@ class WavePrograms {
     }
   }
 
-  /// The first draw with a program builds its pipeline, which would otherwise
-  /// land on the first frames of the first wave: done once here, out of sight,
-  /// as the original draws its stage once behind the real one.
   static void _warmUp(ui.FragmentProgram lens, ui.FragmentProgram band) {
     final blank = ui.PictureRecorder();
     Canvas(blank).drawPaint(Paint());
@@ -63,16 +57,8 @@ class WavePrograms {
   }
 }
 
-/// The two sides of a [WaveStage].
 enum WaveSide { revealed, content }
 
-/// The transition at the progress of [progress]: the revealed side, the content
-/// side over it, then the colour and the dots. Everything on screen is derived
-/// from that one number, through [WaveFront].
-///
-/// Through the swell each side is drawn from a snapshot of it (or, for the
-/// content, from [contentImage] when the content isn't a child here: a route's
-/// page underneath). [plain], or no [programs], makes it a crossfade.
 class WaveStage extends SlottedMultiChildRenderObjectWidget<WaveSide, RenderBox> {
   const WaveStage({
     super.key,
@@ -96,8 +82,6 @@ class WaveStage extends SlottedMultiChildRenderObjectWidget<WaveSide, RenderBox>
   final WavePrograms? programs;
   final double pixelRatio;
 
-  /// The frame the wave opens from, in this widget's coordinates; null: the
-  /// type's default ([waveDefaultSource]).
   final Rect? source;
   final Offset? focus;
   final bool plain;
@@ -105,8 +89,6 @@ class WaveStage extends SlottedMultiChildRenderObjectWidget<WaveSide, RenderBox>
   final ui.Image? contentImage;
   final Widget revealed;
 
-  /// The revealed side takes touches as soon as the front has crossed the
-  /// screen (a route's page), rather than only once the wave has finished.
   final bool revealedLiveOnceCrossed;
 
   @override
@@ -154,8 +136,6 @@ class _SnapshotContext extends PaintingContext {
   void finish() => stopRecordingIfNeeded();
 }
 
-/// Draws [WaveStage]. Its own repaint boundary: it repaints every frame of a
-/// wave, and nothing around it needs to.
 class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<WaveSide, RenderBox> {
   RenderWaveStage({
     required this._progress,
@@ -170,11 +150,8 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
     this._revealedLiveOnceCrossed = false,
   });
 
-  /// The radius of the first blurred copy; the second has the style's full radius.
   static const _nearBlur = 7.0;
 
-  /// The blurred copies are drawn at one pixel a logical pixel: blurred, they
-  /// need no more.
   static const _blurScale = 1.0;
 
   Animation<double> _progress;
@@ -186,11 +163,9 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
     _onProgress();
   }
 
-  /// The side last given to semantics and touches.
   RenderBox? _lastLive;
 
   void _onProgress() {
-    // A resting route no longer needs the last snapshots bound to the lens shaders.
     if (_value <= 0 || _value >= 1) _disposeShaders();
     markNeedsPaint();
     final live = _live;
@@ -271,8 +246,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
   RenderBox? get _revealed => childForSlot(WaveSide.revealed);
   RenderBox? get _content => childForSlot(WaveSide.content);
 
-  /// A snapshot couldn't be taken this run (a platform view in a side): the rest
-  /// of the run is a crossfade.
   bool _failed = false;
 
   ui.FragmentShader? _revealedShader;
@@ -289,11 +262,8 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
   Float32List? _packedPalette;
   List<WaveParticle>? _particles;
 
-  /// This frame's snapshots and blurred copies, released on the next.
   final _frameImages = <ui.Image>[];
 
-  /// The blurred copies of [_contentImage], made once: it doesn't change while
-  /// the wave crosses.
   ui.Image? _contentNear;
   ui.Image? _contentFar;
 
@@ -358,9 +328,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
     _content?.layout(tight);
   }
 
-  /// The side that takes touches: the content until the wave starts, the
-  /// revealed side once it has finished (or, for a route's page, once the front
-  /// has crossed the screen), neither in between.
   RenderBox? get _live {
     final p = _value;
     if (p >= 1) return _revealed;
@@ -391,7 +358,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
   void paint(PaintingContext context, Offset offset) {
     _releaseFrameImages();
     final p = _value;
-    // A new run tries the shaders again.
     if (p <= 0 || p >= 1) _failed = false;
     final programs = _programs;
     if (_plain || programs == null || _failed) {
@@ -404,8 +370,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
     final live = p > 0 && p < 1;
     final acting = live && front.energy > 0;
     final revealedLens = front.launched && acting;
-    // Once launched, the content keeps its coverage mask until the front has
-    // crossed, even where the swell has died first (a slow easing).
     final contentLens = live && !front.hasCleared && (front.launched || front.gravity > 0);
 
     ui.Image? revealedImage;
@@ -424,8 +388,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
       }
     }
 
-    // context.canvas is read afresh for each draw: painting a child that is a
-    // repaint boundary ends the canvas before it.
     final blurring = acting && _style.blur > 0;
     if (front.launched) {
       if (revealedImage != null) {
@@ -477,12 +439,9 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
     _paintPlain(context, offset, p);
   }
 
-  /// The crossfade: the revealed side fading in under the content fading out.
-  /// A route's page underneath is its own content, so a route draws none.
   void _paintPlain(PaintingContext context, Offset offset, double p) {
     final revealed = _revealed;
     final content = _content;
-    // At rest, just the side on show.
     if (p >= 1 || p <= 0) {
       _revealedOpacity.layer = _contentOpacity.layer = null;
       final shown = p >= 1 ? revealed : content;
@@ -522,8 +481,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
     }
   }
 
-  /// [child] as an image, or null when it holds something that can't be
-  /// rasterized (a platform view).
   ui.Image? _snapshot(RenderBox child) {
     final layer = OffsetLayer();
     final context = _SnapshotContext(layer, Offset.zero & size);
@@ -539,7 +496,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
     return image;
   }
 
-  /// [image] blurred by [radius], at [_blurScale].
   ui.Image _blurred(ui.Image image, double radius) {
     final width = (size.width * _blurScale).ceil().clamp(1, 8192);
     final height = (size.height * _blurScale).ceil().clamp(1, 8192);
@@ -589,8 +545,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
       ..setImageSampler(2, far, filterQuality: FilterQuality.low);
   }
 
-  /// OKLab triplets padded to vec4: up to eight colours, then the two fringes;
-  /// last, how many colours there are.
   static Float32List _packPalette(DistortionWavePalette palette) {
     final colors = palette.colors.isEmpty ? [palette.ahead] : palette.colors.take(8).toList();
     final out = Float32List(10 * 4 + 1);
@@ -653,7 +607,6 @@ class RenderWaveStage extends RenderBox with SlottedContainerRenderObjectMixin<W
     canvas.drawRect(offset & size, _bandPaint..shader = shader);
   }
 
-  /// The dots, flat white over the colour.
   void _paintDots(Canvas canvas, Offset offset, WaveFront front, Rect source) {
     final particles = _particles ??= [for (var i = 0; i < _style.particleCount; i++) WaveParticle(i, _style)];
     for (final particle in particles) {

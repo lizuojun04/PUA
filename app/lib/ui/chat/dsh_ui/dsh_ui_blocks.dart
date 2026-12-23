@@ -1,9 +1,3 @@
-// The Flutter side of the plugin-view blocks
-// (docs/design/native-plugins-views.md §2.2, §4): list, keyValue, progress,
-// table, actions, image, the empty state, restricted text, and the options /
-// confirm variants that invoke the plugin instead of sending a reply; and the
-// v2 emptyState and gallery (docs/design/plugin-seams.md).
-
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -22,9 +16,6 @@ import 'dsh_ui_plugin_styles.dart';
 import 'dsh_ui_style.dart';
 import 'dsh_ui_widgets.dart';
 
-/// 插件视图的上下文：点按交给谁、同源图片怎么取、要不要播生长动画。
-/// 有它就按插件视图画（options / confirm 走 invoke）；[onAction] 为 null 时
-/// 只读：`actions`、`confirm` 不显示，`options` 只读，`list` 行不可点。
 class DshUiPluginScope extends InheritedWidget {
   const DshUiPluginScope({super.key, this.onAction, this.imageResolver, this.animate = false, required super.child});
 
@@ -37,9 +28,6 @@ class DshUiPluginScope extends InheritedWidget {
   static DshUiPluginScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DshUiPluginScope>();
 
-  /// 插件视图里不画的组件（容器据此跳过，不留空位）：空的按钮组（没有
-  /// 按钮就什么都不画，不写「暂无数据」）；只读时的按钮组和确认；以及只
-  /// 装着它们的容器。
   static bool hides(BuildContext context, DshUiNode node) {
     final scope = maybeOf(context);
     if (scope == null) return false;
@@ -58,7 +46,6 @@ class DshUiPluginScope extends InheritedWidget {
       old.onAction != onAction || old.imageResolver != imageResolver || old.animate != animate;
 }
 
-/// 发一次 invoke，并记住哪些元素在等结果（小环、防重复点）。
 mixin _Invoking<T extends StatefulWidget> on State<T> {
   final _busy = <Object>{};
 
@@ -79,8 +66,6 @@ mixin _Invoking<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// 值的显示：像数字的（可带 ≤ 2 个字的前缀，如「¥」「+」）按数字排——等宽，
-/// 单位小一号；其余（「deepseek-v4」「正常」）整段按 [number] 样式，不拆。
 TextSpan dshUiValueSpan(String text, {required TextStyle number, required TextStyle unit}) {
   if (_numberish.hasMatch(text)) {
     return dshUiNumberSpan(text, number: number, unit: unit);
@@ -102,7 +87,6 @@ Color? dshUiToneColor(BuildContext context, DshUiTone? tone) {
   };
 }
 
-/// 一个小环（等 invoke 返回）。
 class _Spinner extends StatelessWidget {
   const _Spinner({this.size = 16, this.color});
 
@@ -116,10 +100,7 @@ class _Spinner extends StatelessWidget {
   );
 }
 
-// ───────────────────────── 文字 ─────────────────────────
 
-/// 插件视图的 `text`：段落、换行、`**粗体**`、`` `行内代码` ``。链接只显示
-/// 文字，图片只显示替代文字；其余按原文。不经 Markdown，不会加载任何东西。
 class DshUiPlainText extends StatelessWidget {
   const DshUiPlainText(this.text, {super.key, this.muted = false});
 
@@ -180,9 +161,7 @@ class DshUiPlainText extends StatelessWidget {
   }
 }
 
-// ───────────────────────── 空 / 占位 ─────────────────────────
 
-/// 数组取不到或为空：浅底井里一行「暂无数据」。
 class DshUiEmptyBlock extends StatelessWidget {
   const DshUiEmptyBlock({super.key});
 
@@ -202,14 +181,12 @@ class DshUiEmptyBlock extends StatelessWidget {
   }
 }
 
-// ───────────────────────── list ─────────────────────────
 
 class DshUiListBlock extends StatefulWidget {
   const DshUiListBlock({super.key, required this.node});
 
   final DshUiList node;
 
-  /// 单行 / 两行的行高（页面设计 §4）。
   static const rowHeight = 52.0;
   static const twoLineHeight = 64.0;
 
@@ -345,7 +322,6 @@ class _DshUiListBlockState extends State<DshUiListBlock> with _Invoking {
   }
 }
 
-// ───────────────────────── keyValue ─────────────────────────
 
 class DshUiKeyValueBlock extends StatelessWidget {
   const DshUiKeyValueBlock({super.key, required this.node});
@@ -397,7 +373,6 @@ class DshUiKeyValueBlock extends StatelessWidget {
   }
 }
 
-// ───────────────────────── progress ─────────────────────────
 
 class DshUiProgressBlock extends StatelessWidget {
   const DshUiProgressBlock({super.key, required this.node});
@@ -416,7 +391,6 @@ class DshUiProgressBlock extends StatelessWidget {
     final track = styled ? colors.surface : colors.onSurface.withValues(alpha: dark ? 0.12 : 0.08);
     final fraction = node.fraction ?? 0;
     if (node.ring) {
-      // Opaque: the ring's track sits on the view's verified background.
       final ringTrack = Color.alphaBlend(colors.onSurface.withValues(alpha: dark ? 0.16 : 0.10), colors.surface);
       return Center(
         child: DshUiRing(fraction: node.fraction, shown: node.shown, color: fill, track: ringTrack, label: node.label),
@@ -480,10 +454,7 @@ class DshUiProgressBlock extends StatelessWidget {
   }
 }
 
-// ───────────────────────── table ─────────────────────────
 
-/// 表格：表头一条细线，行间不画线；数字列右对齐、等宽数字；放不下时
-/// 横向滑动。首列贴左缘、末列贴右缘，列间 24。
 class DshUiTableBlock extends StatelessWidget {
   const DshUiTableBlock({super.key, required this.node});
 
@@ -491,8 +462,6 @@ class DshUiTableBlock extends StatelessWidget {
 
   static const maxColumn = 200.0;
 
-  /// The header's text and the cells' (end-aligned cells add tabular
-  /// figures); the full-screen table writes the same.
   static (TextStyle head, TextStyle body) textStyles(BuildContext context) {
     final theme = Theme.of(context);
     return (
@@ -548,9 +517,7 @@ class DshUiTableBlock extends StatelessWidget {
   }
 }
 
-// ───────────────────────── actions ─────────────────────────
 
-/// 按钮组：1–2 个并排等宽，3–4 个竖排。主按钮实心主色，其余浅底。
 class DshUiActionsBlock extends StatefulWidget {
   const DshUiActionsBlock({super.key, required this.node});
 
@@ -606,7 +573,6 @@ class _DshUiActionsBlockState extends State<DshUiActionsBlock> with _Invoking {
   }
 }
 
-/// 一个胶囊按钮（高 44）：主按钮实心主色，其余浅底。
 class DshUiActionButton extends StatelessWidget {
   const DshUiActionButton({
     super.key,
@@ -686,10 +652,7 @@ class DshUiActionButton extends StatelessWidget {
   }
 }
 
-// ───────────────────────── image ─────────────────────────
 
-/// 把插件资源（`asset:icons/a.png`）换成带凭据的 [ImageProvider]（聊天页或
-/// 面板上方放一个）。
 class PluginImages extends InheritedWidget {
   const PluginImages({super.key, required this.resolver, required super.child});
 
@@ -706,7 +669,6 @@ class DshUiImageBlock extends StatelessWidget {
 
   final DshUiImage node;
 
-  /// 图片最高多少（再高就按高度缩，居中）。
   static const maxHeight = 320.0;
 
   ImageProvider? _provider(BuildContext context, double width) {
@@ -746,7 +708,6 @@ class DshUiImageBlock extends StatelessWidget {
             }
             final provider = _provider(context, width);
             if (provider == null) {
-              // 永远取不到（地址不合规、没有解析器）：一行占位，不占一张图的地方。
               return _Unavailable(width: box.maxWidth, height: 48);
             }
             final unavailable = _Unavailable(width: width, height: height);
@@ -784,7 +745,6 @@ class _Unavailable extends StatelessWidget {
   final double width;
   final double height;
 
-  /// 加载中：只有浅底，没有字。
   final bool quiet;
 
   @override
@@ -812,10 +772,7 @@ class _Unavailable extends StatelessWidget {
   }
 }
 
-// ───────────────────────── options / confirm（插件） ─────────────────────────
 
-/// 插件视图的选项：点按 invoke（单选 `{value}`、多选 `{values}`），先按
-/// 选中画，失败退回；之后以插件推来的 `selected` 为准。只读时打勾、不可点。
 class DshUiPluginOptions extends StatefulWidget {
   const DshUiPluginOptions({super.key, required this.node});
 
@@ -826,7 +783,6 @@ class DshUiPluginOptions extends StatefulWidget {
 }
 
 class _DshUiPluginOptionsState extends State<DshUiPluginOptions> with _Invoking {
-  /// 点下后、插件更新 `selected` 之前的选中项。
   Set<String>? _local;
 
   @override
@@ -894,7 +850,6 @@ class _DshUiPluginOptionsState extends State<DshUiPluginOptions> with _Invoking 
   }
 }
 
-/// 插件视图的确认：一对按钮，点按 invoke `{confirmed}`。只读时不显示。
 class DshUiPluginConfirm extends StatefulWidget {
   const DshUiPluginConfirm({super.key, required this.node});
 
@@ -969,10 +924,7 @@ class _DshUiPluginConfirmState extends State<DshUiPluginConfirm> with _Invoking 
   }
 }
 
-// ───────────────────────── 状态条 ─────────────────────────
 
-/// 状态条预算：一行。text 的文字、metric 的「名称 值」、progress 的标签和
-/// 百分比，用「 · 」连起来；别的组件跳过。
 class DshUiStripLine extends StatelessWidget {
   const DshUiStripLine({super.key, required this.view});
 
@@ -1005,10 +957,7 @@ class DshUiStripLine extends StatelessWidget {
   }
 }
 
-// ───────────────────────── emptyState / gallery（v2） ─────────────────────────
 
-/// The plugin a view belongs to, for the picture viewer's label
-/// (`PluginFrame` puts it there).
 class DshUiSourceName extends InheritedWidget {
   const DshUiSourceName({super.key, required this.name, required super.child});
 
@@ -1020,15 +969,12 @@ class DshUiSourceName extends InheritedWidget {
   bool updateShouldNotify(DshUiSourceName old) => old.name != name;
 }
 
-/// The measured geometry (`plugin_view_figures_test.dart`).
 abstract final class DshUiGalleryMetrics {
   static const gap = 8.0;
   static const radius = 8.0;
 
-  /// A cell never gets narrower: fewer columns instead.
   static const minCell = 72.0;
 
-  /// Content this wide or wider takes three columns when none were asked for.
   static const threeFrom = 320.0;
   static const captionGap = 4.0;
 
@@ -1037,16 +983,11 @@ abstract final class DshUiGalleryMetrics {
   static const emptyMaxWidth = 280.0;
   static const emptyPadding = 24.0;
 
-  /// Badge → title and the last line → button (`EmptyView`'s compact size).
   static const emptyGap = 14.0;
 
-  /// The button is as wide as its words, never narrower than this.
   static const emptyButtonMinWidth = 120.0;
 }
 
-/// `emptyState`: the app's compact empty look (`EmptyView`) — a round badge in
-/// the view's accent, the title, a line, one plugin button as wide as its
-/// words — centred.
 class DshUiEmptyStateBlock extends StatelessWidget {
   const DshUiEmptyStateBlock({super.key, required this.node});
 
@@ -1057,7 +998,6 @@ class DshUiEmptyStateBlock extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    // Opaque, so the icon's contrast is against what is painted.
     final badge = Color.alphaBlend(colors.primary.withValues(alpha: dark ? 0.16 : 0.10), colors.surface);
     final actions = node.actions;
     return Center(
@@ -1137,7 +1077,6 @@ class _EmptyStateButtonState extends State<_EmptyStateButton> with _Invoking {
                 id: item.action.id,
                 args: item.action.args,
                 source: PluginActionSource.button,
-                // The emptyState's own `action`.
                 path: widget.node.path,
               ),
             ),
@@ -1148,9 +1087,6 @@ class _EmptyStateButtonState extends State<_EmptyStateButton> with _Invoking {
   }
 }
 
-/// How many columns a gallery gets at [width]: the asked number, else 3 from
-/// [DshUiGalleryMetrics.threeFrom] and 2 below; fewer while a cell would be
-/// under [DshUiGalleryMetrics.minCell].
 int dshUiGalleryColumns(double width, int? asked) {
   var columns = asked ?? (width >= DshUiGalleryMetrics.threeFrom ? 3 : 2);
   while (columns > 1 && (width - DshUiGalleryMetrics.gap * (columns - 1)) / columns < DshUiGalleryMetrics.minCell) {
@@ -1159,9 +1095,6 @@ int dshUiGalleryColumns(double width, int? asked) {
   return columns;
 }
 
-/// `gallery`: equal cells, 8 apart, rows as high as their tallest caption. A
-/// cell with an action invokes it; any other tap — and a long press on any
-/// cell — opens the app's picture viewer on the whole set.
 class DshUiGalleryBlock extends StatefulWidget {
   const DshUiGalleryBlock({super.key, required this.node});
 
@@ -1256,8 +1189,6 @@ class _DshUiGalleryBlockState extends State<DshUiGalleryBlock> with _Invoking {
         : ResizeImage(full, width: (width * dpr).round().clamp(1, 1024), policy: ResizeImagePolicy.fit);
     final action = interactive ? item.action : null;
     final waiting = busy(index);
-    // An opaque tile a shade off the view's surface, so a missing or loading
-    // picture still holds its cell (the view's own well is the surface itself).
     final well = Color.alphaBlend(
       colors.onSurface.withValues(alpha: theme.brightness == Brightness.dark ? 0.08 : 0.05),
       colors.surface,
@@ -1309,8 +1240,6 @@ class _DshUiGalleryBlockState extends State<DshUiGalleryBlock> with _Invoking {
     final alt = item.image.alt;
     final tap = waiting ? null : onTap;
     final longPress = canView && full != null ? () => _view(context, index) : null;
-    // One node per cell: the picture's words, the caption as its value, and
-    // the cell's own taps (the inner ones are left out, not doubled).
     return Semantics(
       key: ValueKey('dsh-ui-gallery-cell-$index'),
       container: true,
@@ -1341,22 +1270,16 @@ class _DshUiGalleryBlockState extends State<DshUiGalleryBlock> with _Invoking {
   }
 }
 
-/// A picture of a plugin's gallery, for the app's viewer
-/// (`MediaViewerPage.pictures`): already in memory or the plugin's own asset,
-/// never a workspace file.
 @immutable
 class ViewerPicture {
   const ViewerPicture({required this.image, required this.name, this.label, this.bytes});
 
   final ImageProvider image;
 
-  /// The title when it is the only one, and the file name when saved.
   final String name;
 
-  /// What a screen reader says.
   final String? label;
 
-  /// For 保存 and 分享; null leaves both out.
   final Future<Uint8List> Function()? bytes;
 }
 
@@ -1367,8 +1290,6 @@ typedef DshUiOpenPictures = void Function(
   String? source,
 );
 
-/// Who opens a gallery's pictures full screen; none (a preview, a test) and a
-/// tap does nothing.
 class DshUiPictureViewer extends InheritedWidget {
   const DshUiPictureViewer({super.key, required this.open, required super.child});
 
@@ -1381,8 +1302,6 @@ class DshUiPictureViewer extends InheritedWidget {
   bool updateShouldNotify(DshUiPictureViewer old) => old.open != open;
 }
 
-/// The bytes behind [provider], as PNG: saving or sharing a plugin's own
-/// (asset) picture, whose original bytes the app never holds.
 Future<Uint8List> dshUiImageBytes(ImageProvider provider) async {
   final completer = Completer<ImageInfo>();
   final stream = provider.resolve(ImageConfiguration.empty);

@@ -12,8 +12,6 @@ import 'workshop_installed_state.dart';
 enum WorkshopInstallPhase { idle, preparing, downloading, verifying, cancelling,
   awaitingReplacement, succeeded, failed, cancelled }
 
-/// Confirmation is tied to this exact offer and controller generation. It is
-/// not a reusable permission to overwrite any later selection.
 class WorkshopReplacementRequest {
   WorkshopReplacementRequest._(this.entry);
   final WorkshopEntry entry;
@@ -120,7 +118,6 @@ class WorkshopInstallController extends Notifier<WorkshopInstallState> {
               received: state.received, total: state.total);
           }
         });
-      // Fire-and-forget install telemetry; never blocks or fails the install.
       if (ref.mounted) {
         unawaited(
           ref.read(marketEngagementProvider.notifier).reportInstall(
@@ -138,7 +135,6 @@ class WorkshopInstallController extends Notifier<WorkshopInstallState> {
         refreshError = 'workshop_local_refresh';
       }
       if (_current(generation)) {
-        // Cancellation cannot revoke an installer that has already committed.
         state = WorkshopInstallState(phase: WorkshopInstallPhase.succeeded, entry: entry,
           received: state.received, total: state.total, result: result, refreshError: refreshError);
       }

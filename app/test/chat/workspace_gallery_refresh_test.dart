@@ -28,8 +28,6 @@ class _LocalPictures extends ArtifactFiles {
 }
 
 Future<void> _decode(WidgetTester tester) async {
-  // Build the FileImage in the real-async zone as well as decoding it there;
-  // otherwise a fake-zone pending file read can strand precacheImage's listener.
   await tester.runAsync(() async {
     await tester.pumpAndSettle();
     final image = find.byType(Image).first;

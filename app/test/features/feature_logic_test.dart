@@ -1,7 +1,3 @@
-// 全部功能 logic: deep-link targets (what the DSH Web bridge receives), the
-// feature catalog's invariants, and the Chinese wording of schedule rules,
-// job states and presets.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -121,12 +117,10 @@ void main() {
       expect((page as TerminalPage).sessionId, 's1');
       expect(terminal.webFor(null), isNull);
       expect(terminal.webFor('s1'), isNull);
-      // Settings left 全部功能 for 设置; their links still open the page.
       expect(pageForId('agent-loop', null), isA<AgentLoopSettingsPage>());
     });
 
     test('official surfaces named in the parity table are all present', () {
-      // In 全部功能, or (settings) in 设置 by the same link id.
       final ids = {...items.map((i) => i.id), ...SettingsIndex.linkIds};
       expect(
         ids,
@@ -182,7 +176,6 @@ void main() {
       expect(scheduleRule(task('every', everySeconds: 7200)), '每 2 小时');
       expect(scheduleRule(task('every', everySeconds: 60)), '每分钟');
       expect(scheduleRule(task('every', everySeconds: 90)), '每 90 秒');
-      // Cron reads like the builder rule it states, else the official sentence.
       expect(scheduleRule(task('cron', expression: '0 9 * * 1')), '每周一 09:00');
       expect(scheduleRule(task('cron', expression: '*/15 9-17 * * 1-5')), '周一至周五 09 至 17 点内每 15 分钟');
       expect(scheduleRule(task('at')), '仅一次');

@@ -27,7 +27,6 @@ SKIP_FILE = re.compile(r'(\.g\.dart|/l10n/gen/|/l10n/.*\.dart)$')
 def literals(src: str):
     """Yields (line, text) for each string literal (interpolations skipped)."""
     i, n, line = 0, len(src), 1
-    # Stack of brace depths for `${ ... }` inside strings we are parsing.
     out = []
 
     def scan_string(i: int, line: int, raw: bool, quote: str):
@@ -51,7 +50,6 @@ def literals(src: str):
                 i += 2
                 continue
             if not raw and c == '$' and i + 1 < n and src[i + 1] == '{':
-                # interpolation: scan code until matching brace
                 i, line = scan_code(i + 2, line, stop_at_brace=True)
                 buf.append('{}')
                 continue
@@ -175,7 +173,6 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    # Match the other maintenance CLIs when redirected through legacy pipes.
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8', errors=stream.errors)
     main(sys.argv[1:])

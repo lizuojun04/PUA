@@ -1,5 +1,3 @@
-// Published batch module and Cordis dispatch, with synthetic owners and pipeline.
-// DSH_PREFIX=<prepared prefix> node --test runtime/tests/phone-caller-batch.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';

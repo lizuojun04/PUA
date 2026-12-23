@@ -17,34 +17,20 @@ import java.util.concurrent.Executor
 import kotlin.math.ceil
 import kotlin.math.floor
 
-/** A decoded sheet: [perLogical] bitmap pixels per logical pixel (cells are box × perLogical). */
 internal class PetSheet(val bitmap: Bitmap, val perLogical: Int)
 
-/**
- * A pet pack's files: `pack.json` and the sheets, from the app's bundled assets
- * (`assets/pets/<id>/`, through [assetPath]) or, for packs added later, `files/pets/<id>/`.
- *
- * Sheets decode one animation at a time, off the main thread, into a small LRU (Deepy decoded
- * whole is ~139 MB). A hi-res sheet is decoded no finer than it is drawn and within [SHEET_BYTES]:
- * rows are read with BitmapRegionDecoder and scaled to a whole number of pixels per logical pixel,
- * so cells and boxes stay exact.
- */
 internal class PetSprites(
     private val context: Context,
     private val assetPath: (String) -> String,
 ) {
     class Loaded(
         val pack: PetPack,
-        /** The window's area on the canvas at rest (logical px). */
         val window: PetBox,
-        /** Physical pixels per logical pixel. */
         val screenScale: Float,
         private val source: (String) -> InputStream?,
         private val worker: Executor,
     ) {
-        /** The window at rest, while held and around each animation, in physical pixels. */
         private val spriteFrames = PetFrames.of(pack, window, screenScale)
-        // Main-thread overlay geometry only; portraits keep using the sprite pack.
         var overlayFrames: PetFrames? = null
         val frames: PetFrames get() = overlayFrames ?: spriteFrames
 
@@ -53,15 +39,12 @@ internal class PetSprites(
             override fun sizeOf(key: String, value: PetSheet) = value.bitmap.byteCount
         }
 
-        /** The idle primary stays decoded: it is what shows most of the time. */
         @Volatile private var resident: Pair<String, PetSheet>? = null
-        /** Sheets being decoded, with everyone waiting for each. */
         private val pending = HashMap<String, MutableList<() -> Unit>>()
 
         fun sheet(anim: PetAnimation): PetSheet? =
             resident?.takeIf { it.first == anim.sheet }?.second ?: cache.get(anim.sheet)
 
-        /** Decodes [anim]'s sheet in the background unless cached; [onReady] runs on the main thread. */
         fun request(anim: PetAnimation, onReady: () -> Unit) {
             if (sheet(anim) != null) return
             pending[anim.sheet]?.let { waiting ->
@@ -81,7 +64,6 @@ internal class PetSprites(
             }
         }
 
-        /** Decodes the idle primary now (call off the main thread) and keeps it. */
         fun warmResident() {
             val idle = pack.primary(PetPack.IDLE, 0)
             decode(idle)?.let { resident = idle.sheet to it }
@@ -92,7 +74,6 @@ internal class PetSprites(
             cache.evictAll()
         }
 
-        /** Bitmap pixels per logical pixel for [anim]: no finer than drawn, within the per-sheet budget. */
         fun perLogical(anim: PetAnimation): Int = perLogicalFor(pack.scale, screenScale, anim, SHEET_BYTES)
 
         private fun decode(anim: PetAnimation): PetSheet? = try {
@@ -108,7 +89,6 @@ internal class PetSprites(
             null
         }
 
-        /** Row by row, each row scaled to [r] pixels per logical pixel: one row in memory at full size. */
         @Suppress("DEPRECATION")
         private fun decodeScaled(input: InputStream, anim: PetAnimation, r: Int): Bitmap? {
             val decoder = BitmapRegionDecoder.newInstance(input, false) ?: return null
@@ -134,7 +114,6 @@ internal class PetSprites(
         }
     }
 
-    /** Loads [id] for drawing with [scaleFor] physical px per logical px; null when missing or broken. */
     fun load(id: String, worker: Executor, scaleFor: (PetPack) -> Float): Loaded? {
         val source = sourceFor(id) ?: return null
         val pack = try {
@@ -146,11 +125,6 @@ internal class PetSprites(
         return Loaded(pack, pack.windowBox(), scaleFor(pack), source, worker)
     }
 
-    /**
-     * The first frame [state] plays, trimmed to the drawn pixels and centred in a [px] square:
-     * the live activity's picture. Decodes one cell, not the sheet. Null when the pack or the
-     * frame is missing. Any thread.
-     */
     @Suppress("DEPRECATION")
     fun portrait(id: String, state: String, px: Int): Bitmap? {
         val source = sourceFor(id) ?: return null
@@ -177,7 +151,6 @@ internal class PetSprites(
                 return null
             }
             val fit = px.toFloat() / maxOf(drawn.width(), drawn.height())
-            // Pixel art stays crisp: a whole number of pixels per art pixel when it can.
             val k = if (pack.pixelArt && fit >= 1f) floor(fit) else fit
             val w = drawn.width() * k
             val h = drawn.height() * k
@@ -198,7 +171,6 @@ internal class PetSprites(
         }
     }
 
-    /** The smallest rectangle holding every pixel that isn't fully transparent; null for an empty frame. */
     private fun opaqueBounds(b: Bitmap): Rect? {
         val w = b.width
         val h = b.height
@@ -236,7 +208,6 @@ internal class PetSprites(
         private const val TAG = "DshPet"
         private const val CACHE_BYTES = 16 * 1024 * 1024
 
-        /** One decoded sheet at most this big (the format's 8 MB cap, with room for the resident idle). */
         const val SHEET_BYTES = 6 * 1024 * 1024
 
         private fun options() = BitmapFactory.Options().apply {
@@ -244,10 +215,6 @@ internal class PetSprites(
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
 
-        /**
-         * Bitmap pixels per logical pixel: the pack's own when it isn't finer than drawn
-         * ([screenScale]) and fits [budget]; else the largest whole number that is and does.
-         */
         fun perLogicalFor(packScale: Int, screenScale: Float, anim: PetAnimation, budget: Int): Int {
             var r = minOf(packScale, ceil(screenScale.toDouble()).toInt().coerceAtLeast(1))
             val cellsW = minOf(anim.cols, anim.cells)

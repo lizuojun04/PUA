@@ -1,9 +1,3 @@
-// What the native UI shows of each plugin's native contributions
-// (docs/design/native-plugins-protocol.md §1, §4.1), after the app's own
-// guards. Pure: the bridge's answer in, the app's view out. The bridge already
-// validated and trimmed; the app keeps a second line of limits, drops entries
-// that aren't ready, and turns issue codes into its own words.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals, setEquals;
 import 'package:flutter/widgets.dart' show IconData;
@@ -11,7 +5,6 @@ import 'package:flutter/widgets.dart' show IconData;
 import '../../l10n/l10n.dart';
 import 'native_icons.dart';
 
-/// The four places of protocol v1 a plugin can show up in.
 enum NativeSurface {
   composerActions(DshGoSurfaces.composerActions, DshGoSurfaces.composerActions),
   messageActions(DshGoSurfaces.messageActions, DshGoSurfaces.messageActions),
@@ -23,10 +16,8 @@ enum NativeSurface {
 
   const NativeSurface(this.wire, this.invoke);
 
-  /// The `contributes` key (`panels` for panels).
   final String wire;
 
-  /// The invoke `surface` (`panel` for a tap inside a panel).
   final String invoke;
 
   String get label => switch (this) {
@@ -42,10 +33,8 @@ enum NativeSurface {
   static NativeSurface? byWire(String wire) => values.where((s) => s.wire == wire).firstOrNull;
 }
 
-/// One plugin's word on a turn (`turn.note`), in the tone it asked for.
 typedef NativeTurnNote = ({String text, String? tone});
 
-/// The notes on one turn. Compares by content, so a push that changes nothing here redraws nothing.
 @immutable
 class NativeTurnNotes {
   const NativeTurnNotes(this.notes);
@@ -61,55 +50,38 @@ class NativeTurnNotes {
   int get hashCode => Object.hashAll(notes);
 }
 
-/// The app's limits (protocol §7; the bridge enforces them first).
 abstract final class NativeLimits {
-  /// Composer buttons and message-menu items, per plugin.
   static const actionsPerPlugin = 2;
 
-  /// Capsules above the composer, ui.json's included.
   static const capsulesTotal = 8;
 
-  /// A capsule's label.
   static const capsuleLabelMax = 10;
 
-  /// A message-menu item's label.
   static const menuLabelMax = 12;
 
-  /// A panel's title.
   static const panelTitleMax = 16;
 
-  /// A ＋ panel tool's name, under its tile.
   static const toolLabelMax = 8;
 
-  /// ＋ panel tools on the panel, every plugin's.
   static const toolsTotal = 8;
 
-  /// Plugins whose note follows one turn's footnote.
   static const turnNotesShown = 2;
 
-  /// Note plugins one conversation follows. The stream allows 32 subscriptions a connection, and
-  /// panels and strips must still get theirs however many note plugins are installed.
   static const turnNoteFeeds = 8;
 
-  /// Panels per plugin.
   static const panelsPerPlugin = 4;
 
-  /// The status line's text.
   static const stripTextMax = 24;
 
-  /// A toast.
   static const toastMax = 40;
 
-  /// Effects run only this soon after the tap.
   static const tapWindow = Duration(seconds: 3);
 }
 
-/// Something wrong with a plugin's native part, where it is.
 @immutable
 class NativeIssue {
   const NativeIssue(this.pointer, this.message, {this.code = '', this.error = false, this.at});
 
-  /// From the bridge: [DshGoIssue.path], its code put in the app's words.
   factory NativeIssue.fromBridge(DshGoIssue issue, {DateTime? at}) => NativeIssue(
     issue.path,
     nativeIssueText(issue.code, count: issue.count),
@@ -118,20 +90,14 @@ class NativeIssue {
     at: at,
   );
 
-  /// JSON Pointer (`/dshGo/contributes/composer.actions/2/label`,
-  /// `/runtime/translate`).
   final String pointer;
 
-  /// In the app's language.
   final String message;
 
-  /// The protocol's code (`too-long`); empty for the app's own findings.
   final String code;
 
-  /// The entry or field was dropped (else kept, maybe cut).
   final bool error;
 
-  /// When it happened (runtime problems: taps, data, effects).
   final DateTime? at;
 
   @override
@@ -145,7 +111,6 @@ class NativeIssue {
   String toString() => pointer.isEmpty ? message : '$pointer：$message';
 }
 
-/// The app's words for a protocol issue or error [code] (§3.2, §3.3).
 String nativeIssueText(String code, {int? count}) {
   final l10n = appL10n;
   return switch (code) {
@@ -177,7 +142,6 @@ String nativeIssueText(String code, {int? count}) {
   };
 }
 
-/// A button (a capsule above the composer, an item in a message menu).
 @immutable
 class NativeAction {
   const NativeAction({
@@ -194,10 +158,8 @@ class NativeAction {
   final String id;
   final String label;
 
-  /// Null: no icon (a capsule) or the generic plugin glyph (a menu item).
   final IconData? icon;
 
-  /// Static effects: the app runs them on a tap and never invokes.
   final List<Map<String, Object?>> effects;
 
   @override
@@ -214,7 +176,6 @@ class NativeAction {
   int get hashCode => Object.hash(package, surface, id, label, icon);
 }
 
-/// A status line a plugin keeps above the composer.
 @immutable
 class NativeStrip {
   const NativeStrip({
@@ -230,19 +191,14 @@ class NativeStrip {
   final String package;
   final String id;
 
-  /// IconName; the plugin's data may name another.
   final String? icon;
 
-  /// Shown until the plugin pushes data.
   final String? text;
 
-  /// The plugin's panel a tap opens.
   final String? panel;
 
-  /// A tap does something: opens [panel], else goes to the plugin.
   final bool tappable;
 
-  /// The plugin pushes data: subscribe.
   final bool live;
 
   @override
@@ -260,7 +216,6 @@ class NativeStrip {
   int get hashCode => Object.hash(package, id, icon, text, panel, tappable, live);
 }
 
-/// A native panel and where it may appear.
 @immutable
 class NativePanel {
   const NativePanel({
@@ -278,19 +233,14 @@ class NativePanel {
   final String id;
   final String title;
 
-  /// Opens as a sheet instead of a pushed page.
   final bool sheet;
 
-  /// IconName.
   final String? icon;
 
-  /// [DshGoPanel.sessionTab], [DshGoPanel.features].
   final Set<String> placement;
 
-  /// The plugin pushes data after the view.
   final bool live;
 
-  /// v1.2: the plugin's micro channel drawn as one caption line under the view.
   final String? micro;
 
   @override
@@ -309,7 +259,6 @@ class NativePanel {
   int get hashCode => Object.hash(package, id, title, icon, live, micro, Object.hashAllUnordered(placement));
 }
 
-/// One plugin's native part as the app shows it.
 @immutable
 class NativePlugin {
   const NativePlugin({
@@ -336,17 +285,13 @@ class NativePlugin {
 
   final String package;
 
-  /// The plugin's display name (already in the app's language).
   final String? title;
 
-  /// IconName.
   final String? icon;
   final String? version;
 
-  /// `ok`, `degraded`, `unsupported`, `needs-app`, `invalid`.
   final String state;
 
-  /// `draft`, `clipboard`, `message`.
   final Set<String> wants;
   final List<NativeAction> composerActions;
   final List<NativeAction> messageActions;
@@ -355,24 +300,17 @@ class NativePlugin {
   final List<NativeAction> composerTools;
   final List<NativeAction> sessionActions;
 
-  /// Ids of its per-turn notes.
   final List<String> turnNotes;
 
-  /// The bridge's and the app's findings.
   final List<NativeIssue> issues;
 
-  /// Surfaces it shows something on (the switches in 设置).
   final Set<NativeSurface> declared;
 
-  /// v1.2 capabilities it declares (`audio`, `voice`, `micro`, `overlay`),
-  /// and its media, micro channel and overlay declarations. Empty for a
-  /// v1.1 plugin, which then never reaches the capability code.
   final Set<String> capabilities;
   final List<String> media;
   final List<String> micro;
   final List<DshGoOverlay> overlays;
 
-  /// The native part shows ([state] is `ok`).
   bool get native => state == 'ok';
 
   bool get wantsDraft => wants.contains('draft');
@@ -424,14 +362,12 @@ class NativePlugin {
   );
 }
 
-/// Every plugin's native part on one host, in the bridge's order.
 @immutable
 class NativeContributions {
   const NativeContributions({this.rev, this.plugins = const []});
 
   static const empty = NativeContributions();
 
-  /// The bridge's content hash.
   final String? rev;
   final List<NativePlugin> plugins;
 
@@ -447,14 +383,6 @@ class NativeContributions {
   int get hashCode => Object.hash(rev, Object.hashAll(plugins));
 }
 
-/// [raw] as the app shows it.
-///
-/// - A plugin whose state isn't `ok` shows nothing (its issues stay).
-/// - Entries that aren't `ready` are left out.
-/// - Second line of limits: 2 buttons a plugin, labels 10 / 12, 4 panels,
-///   panel titles 16, only the 对话详情 and 全部功能 placements.
-/// - v1.2: a button that `requires` a capability shows only when [features]
-///   (what this app supports now) has it.
 NativeContributions nativeContributionsFrom(DshGoContributions raw, {Set<String> features = const {}}) {
   final seen = <String>{};
   return NativeContributions(

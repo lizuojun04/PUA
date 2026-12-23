@@ -1,6 +1,3 @@
-// Additional 2055976 routing boundaries, using the checked-in real
-// @deepseek-ai/schemastery 3.18.5 factory serialization (not invented types).
-// The fixture provenance/generator is documented in the form catalog package.
 // ignore_for_file: depend_on_referenced_packages
 import 'dart:convert';
 import 'dart:io';
@@ -154,8 +151,6 @@ void main() {
     }
   });
 
-  // Same serialized roles through the generic engine page, inline plugin
-  // seat, and row-to-page navigation. No changes to owner field/sheet UI.
   for (final role in ['paragraph', 'opacity']) {
     for (final entry in ['engine', 'inline-seat', 'row-seat']) {
       testWidgets('real $role role plus local unsupported item through $entry', (tester) async {
@@ -180,14 +175,11 @@ void main() {
             activeConnectionProvider.overrideWithValue(const AsyncData(null)),
             settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
             installedPluginsProvider.overrideWith(() => _Installed(settings)),
-            // No connection here, so no plugin list the Host confirmed: the
-            // routing under test takes the bundle as the confirmed one.
             pluginConfigScopeProvider.overrideWithValue(PluginConfigScope.of([bundleFor(settings)])),
             engineSettingsProvider.overrideWith(() => _Settings(settings)),
             seatInventoryProvider.overrideWith((ref) => inventoryFor(settings)),
           ],
         );
-        // pumpPage sets its default 390dp viewport; enforce the narrow seam after mounting.
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(320, 900);
         await settle(tester);

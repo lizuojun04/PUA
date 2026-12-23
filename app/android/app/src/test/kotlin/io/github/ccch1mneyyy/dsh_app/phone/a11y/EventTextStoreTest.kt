@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** vivo's calculator: the display and result EditTexts read "" as nodes; their events carry the text. */
 class EventTextStoreTest {
     private data class Event(val window: Int, val source: String?)
 
@@ -12,7 +11,6 @@ class EventTextStoreTest {
     private val store = EventTextStore<Event, String>({ it.window }) { resolved++; it.source }
 
     @Test fun eachSourceKeepsItsNewestText() {
-        // One key press: the display's selection events, then the result line's.
         store.add(Event(7, "formula"), "12+")
         store.add(Event(7, "formula"), "12+3")
         store.add(Event(7, "result"), "15")
@@ -39,7 +37,6 @@ class EventTextStoreTest {
         assertEquals(2, resolved)
     }
 
-    /** The clearing event fell out of the buffer before anyone read it: no stale "12+3". */
     @Test fun aDroppedClearingEventDoesNotLeaveOldText() {
         store.add(Event(7, "formula"), "12+3")
         assertEquals("12+3", store.text("formula", 7))
@@ -49,12 +46,10 @@ class EventTextStoreTest {
         assertEquals("x31", store.text("chat", 9))
     }
 
-    /** A newer event dropped while an older one resolves: the older text is not committed. */
     @Test fun anOlderTextResolvedLateDoesNotWin() {
         lateinit var racing: EventTextStore<Event, String>
         var flooded = false
         racing = EventTextStore({ it.window }) { event ->
-            // While "12+3" resolves, the field is cleared and that event is pushed out of the buffer.
             if (!flooded) {
                 flooded = true
                 racing.add(Event(7, "formula"), "")

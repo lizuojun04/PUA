@@ -1,12 +1,3 @@
-// The workspace's pull request in the side panel's 信息: one row in the basics
-// (its state as the glyph's colour, 「#123 · CI 4/5 · 待审」, a dot for how CI
-// stands) and, a tap away, a sheet with the failing checks (the rest a tap
-// further), the review, whether it can merge and 「在 GitHub 打开」.
-//
-// The row only shows once there is something to say: a pull request, or a way to
-// see one (sign in for a private repository, wait out GitHub's hourly limit). A
-// workspace that is not a GitHub checkout, or a branch with no PR, adds nothing.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -24,10 +15,8 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../workshop/workshop_sign_in.dart' show showGitHubSignInSheet;
 
-/// What the row says, or null when it should not show.
 String? pullRequestRowValue(L10n l10n, PullRequestLookup lookup, {required bool signedIn}) {
   if (lookup.pull case final pull?) {
-    // The state is the row's glyph (pullStateGlyph).
     return [
       '#${pull.number}',
       if (pull.live && pull.counted > 0) l10n.pullRequestChecksShort(pull.count(CheckOutcome.passed), pull.counted),
@@ -49,8 +38,6 @@ String pullStateLabel(L10n l10n, PullState state) => switch (state) {
   PullState.closed => l10n.pullRequestClosed,
 };
 
-/// A PR's state as GitHub (and Claude) draw it: the PR glyph green while open,
-/// grey as a draft, red once closed; merged is the merge glyph in purple.
 (IconData, Color) pullStateGlyph(BuildContext context, PullState state) {
   final colors = DshColors.of(context);
   return switch (state) {
@@ -72,7 +59,6 @@ Widget _stateGlyph(BuildContext context, PullState state, {double size = 20}) {
   );
 }
 
-/// The one thing about an open PR most worth knowing after its checks.
 String? _attention(L10n l10n, PullRequestStatus pull) {
   if (pull.merge == MergeState.conflicts) return l10n.pullRequestConflicts;
   return switch (pull.review) {
@@ -83,7 +69,6 @@ String? _attention(L10n l10n, PullRequestStatus pull) {
   };
 }
 
-/// How an open PR's CI stands, worst first; null without checks.
 CheckOutcome? ciStanding(PullRequestStatus? pull) {
   if (pull == null || !pull.live || pull.counted == 0) return null;
   for (final outcome in const [CheckOutcome.failed, CheckOutcome.running, CheckOutcome.cancelled]) {
@@ -110,13 +95,11 @@ IconData _outcomeIcon(CheckOutcome outcome) => switch (outcome) {
   CheckOutcome.skipped => AppIcons.stepSkipped,
 };
 
-/// The basics card's 「PR」 row; nothing while there is nothing to say.
 class PullRequestRow extends ConsumerWidget {
   const PullRequestRow({super.key, required this.sessionId, required this.under});
 
   final String sessionId;
 
-  /// The value goes under the title (a narrow panel for the text size).
   final bool under;
 
   @override
@@ -162,7 +145,6 @@ class PullRequestRow extends ConsumerWidget {
 Future<void> showPullRequestSheet(BuildContext context, String sessionId) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => PullRequestSheet(sessionId: sessionId));
 
-/// The PR at length: its checks, review and merge state, and the GitHub account.
 class PullRequestSheet extends ConsumerWidget {
   const PullRequestSheet({super.key, required this.sessionId});
 
@@ -232,8 +214,6 @@ class PullRequestSheet extends ConsumerWidget {
       _ => null,
     };
 
-    // Where GitHub has it: the PR, or the branch's PRs (a browser signed in to
-    // GitHub can see a private repository this app cannot).
     final Uri? web = switch ((pull, git)) {
       (final pull?, _) => pull.url,
       (null, final git?) => Uri.https('github.com', '/${git.bases.first}/pulls', {'q': 'is:pr head:${git.branch}'}),
@@ -334,7 +314,6 @@ class PullRequestSheet extends ConsumerWidget {
     ].join(' · ');
     return [
       _PullChecks(
-        // Folded again for another PR, not on every refresh of this one.
         key: ValueKey(pull.url),
         pull: pull,
         title: summary.isEmpty ? l10n.pullRequestChecks : '${l10n.pullRequestChecks} · $summary',
@@ -368,7 +347,6 @@ class PullRequestSheet extends ConsumerWidget {
     ];
   }
 
-  /// Who asks GitHub: the account and its way out, or the way in.
   Widget _account(BuildContext context, WidgetRef ref, String? login, {required bool wantsSignIn}) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
@@ -402,7 +380,6 @@ class PullRequestSheet extends ConsumerWidget {
   }
 }
 
-/// The checks: the failed ones, the rest folded behind one row.
 class _PullChecks extends StatefulWidget {
   const _PullChecks({super.key, required this.pull, required this.title, required this.open});
 

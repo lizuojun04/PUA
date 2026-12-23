@@ -1,5 +1,3 @@
-// Test inputs only: the external Python actor creates entries in its fresh
-// workspace. The strict Node process never regains a link creation capability.
 import { symlink, writeFile, rename, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';

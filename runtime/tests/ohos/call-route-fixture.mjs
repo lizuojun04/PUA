@@ -1,5 +1,3 @@
-// 1317 research only: unchanged production ETS; explicit Flutter, SDK audio,
-// permission, window and CoreSpeech boundaries. No acoustic/device claim.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';

@@ -1,6 +1,3 @@
-// Where alerts go (system notification, banner, nothing), what gets cleared,
-// and how a tap opens the conversation (lib/state/notify_state.dart).
-
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';
@@ -71,7 +68,6 @@ void main() {
         deliveryFor(done, prefs: prefs, foreground: true, viewed: (host: HostRef.local, sessionId: 's1')),
         AlertDelivery.none,
       );
-      // Same id on another host is another conversation.
       expect(
         deliveryFor(done, prefs: prefs, foreground: true, viewed: (host: _ssh, sessionId: 's1')),
         AlertDelivery.banner,
@@ -328,7 +324,6 @@ void main() {
       expect(channel.shown.map((p) => p.group), unorderedEquals(['ssh:lab|r1', 'local:local|s1']));
       expect(channel.shown.firstWhere((p) => p.key == 'e9').host, _ssh);
 
-      // Tapping the local one switches back to 本机 and opens it.
       container.read(chatAlertsProvider.notifier).open(HostRef.local, 's1');
       expect(container.read(activeHostProvider), HostRef.local);
       expect(container.read(currentSessionProvider), 's1');
@@ -483,8 +478,6 @@ void main() {
       expect(sources, 1);
       expect(banners, hasLength(1));
       expect(container.read(chatAlertsProvider), isNull);
-      // No ready generation in this fake; reaching 'failed' instead of 'gone'
-      // demonstrates that the original pet request scope/token survived rename.
       expect(
         await controller.answerFromPet(_ssh, 'q1', sessionId: 'r1', token: first.petToken!),
         NotifyActionResult.failed,
@@ -591,18 +584,15 @@ void main() {
       final failedBanner = container.read(chatAlertsProvider)!;
       expect(failedBanner.kind, AlertKind.failed);
 
-      // Lower-priority done arrives while failed is showing: failed stays on screen, done waits in queue.
       local.emit(const SessionStatusEvent('s2', true));
       local.emit(const SessionStatusEvent('s2', false));
       await settle();
       expect(container.read(chatAlertsProvider), same(failedBanner));
 
-      // Dismissing failed advances to the queued done banner.
       container.read(chatAlertsProvider.notifier).dismissBanner(failedBanner);
       expect(container.read(chatAlertsProvider)?.sessionId, 's2');
       expect(container.read(chatAlertsProvider)?.kind, AlertKind.done);
 
-      // Leaving the app migrates the active banner to system notification.
       container.read(appForegroundProvider.notifier).set(false);
       await settle();
       expect(channel.shown.single.sessionId, 's2');
@@ -628,7 +618,6 @@ void main() {
       container.read(currentSessionProvider.notifier).select('s1');
       await settle();
 
-      // User starts locking screen: lifecycle is inactive before paused.
       container.read(appInactiveProvider.notifier).set(true);
       local.outcomes['s1'] = outcome(30, 'completed', reply: '锁屏瞬间完成');
       local.emit(const SessionStatusEvent('s1', true));
@@ -643,15 +632,14 @@ void main() {
       expect(channel.shown.single.sessionId, 's1');
       expect(channel.shown.single.kind, 'done');
 
-      // Returning to resumed instead of pausing clears the inactive buffer cleanly.
       container.read(appForegroundProvider.notifier).set(true);
       container.read(appInactiveProvider.notifier).set(true);
       local.outcomes['s1'] = outcome(31, 'completed', reply: '只是拉了下通知栏');
       local.emit(const SessionStatusEvent('s1', true));
       local.emit(const SessionStatusEvent('s1', false));
       await settle();
-      container.read(appInactiveProvider.notifier).set(false); // back to resumed
-      container.read(appForegroundProvider.notifier).set(false); // later leaves app
+      container.read(appInactiveProvider.notifier).set(false);
+      container.read(appForegroundProvider.notifier).set(false);
       await settle();
       expect(channel.shown, hasLength(1));
     });
@@ -675,7 +663,6 @@ void main() {
       container.read(currentSessionProvider.notifier).select('s1');
       await settle();
 
-      // Foreground on same chat: silent (error banner in chat already shows it).
       container.read(chatAlertsProvider.notifier).reportSendFailure(
         host: HostRef.local,
         sessionId: 's1',
@@ -685,7 +672,6 @@ void main() {
       expect(channel.shown, isEmpty);
       expect(container.read(chatAlertsProvider), isNull);
 
-      // Backgrounded before RPC failed: posts failed system notification!
       container.read(appForegroundProvider.notifier).set(false);
       await settle();
       container.read(chatAlertsProvider.notifier).reportSendFailure(

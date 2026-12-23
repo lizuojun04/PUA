@@ -140,7 +140,6 @@ Future<ProviderContainer> _pump(
       ),
     ),
   );
-  // While Linux installs the page polls every second, so it never settles.
   settle ? await tester.pumpAndSettle() : await tester.pump(const Duration(milliseconds: 50));
   return ProviderScope.containerOf(tester.element(find.byType(LinuxEnvironmentPage)));
 }
@@ -279,7 +278,6 @@ void main() {
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({OhosLinuxController.wantedKey: true});
-      // The install after the update was refused: the switch is still on but nothing runs.
       final runtime = _Runtime(
         _snapshot({
           'state': 'failed',
@@ -301,7 +299,6 @@ void main() {
       expect(runtime.calls, ['getStatus', 'discardRetained', 'getStatus']);
       expect(find.textContaining('旧的 Linux 数据已不兼容'), findsNothing);
       expect(find.text('未开启'), findsOneWidget);
-      // The wish stays as it was, and nothing switched Linux on.
       expect((await SharedPreferences.getInstance()).getBool(OhosLinuxController.wantedKey), isTrue);
     });
 

@@ -1,9 +1,3 @@
-// The chat header at phone widths: ≡ and 新对话 mirror each other, every
-// piece sits on one line, and when the bar is crowded (a long title, the
-// agents capsule, large text) the pieces give way in a fixed order: the
-// model chip's 「· 高」 first, then the title down to its first characters
-// and the host, then the model's name down to ✦ ⌄. Measured with real fonts.
-
 import 'package:dsh_app/state/agents_state.dart';
 import 'package:dsh_app/ui/agents/header_agents.dart';
 import 'package:dsh_app/ui/chat/chat_header.dart';
@@ -62,11 +56,9 @@ Future<void> _pump(
 
 Rect _rect(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
-/// The chip's glass, not the widget (whose box is the same).
 Rect _chip(WidgetTester tester) =>
     tester.getRect(find.descendant(of: find.byType(ModelChip), matching: find.byType(GlassSurface)).first);
 
-/// The model chip's words on screen; null when only ✦ ⌄ are left.
 RenderParagraph? _chipWords(WidgetTester tester) {
   final words = find.descendant(of: find.byType(ModelChip), matching: find.byWidgetPredicate((w) => w is Text));
   if (words.evaluate().isEmpty) return null;
@@ -126,7 +118,6 @@ void main() {
         expect(status.top, greaterThanOrEqualTo(pill.top));
         expect(status.bottom, lessThanOrEqualTo(pill.bottom));
         expect(_paragraph(tester, '连接已断开').didExceedMaxLines, isFalse);
-        // No automation task: no clock, the pill's own 16 on both sides.
         expect(find.byKey(const ValueKey('chat-schedule')), findsNothing);
         final title = tester.getRect(find.text('修复登录重复提交'));
         final text = title.right > status.right ? title.right : status.right;
@@ -160,7 +151,6 @@ void main() {
               final fresh = _rect(tester, 'chat-new-chat');
               final chip = _chip(tester);
 
-              // The mirror holds and every gap is 8.
               expect(menu.size, const Size.square(44));
               expect(fresh.size, menu.size);
               expect(menu.left, 12);
@@ -178,7 +168,6 @@ void main() {
                 expect(piece.center.dy, closeTo(pill.center.dy, 0.1));
               }
 
-              // The host is always whole.
               expect(_paragraph(tester, '本机').didExceedMaxLines, isFalse);
 
               final titleText = _paragraph(tester, title);
@@ -190,8 +179,6 @@ void main() {
               final depth = words?.text.toPlainText().contains('·') ?? false;
               final em = scale * 15;
 
-              // 「· 高」 goes before anything is cut, so it never shows
-              // cut itself (no 「V41 Flash · …」).
               if (depth) {
                 expect(words!.didExceedMaxLines, isFalse);
                 expect(titleText.didExceedMaxLines, isFalse);
@@ -199,8 +186,6 @@ void main() {
               if (titleText.didExceedMaxLines || (words?.didExceedMaxLines ?? true)) {
                 expect(depth, isFalse);
               }
-              // The title keeps its first four characters unless the chip
-              // has nothing left to give.
               if (!compact) {
                 expect(
                   titleText.size.width,
@@ -211,14 +196,9 @@ void main() {
                   ),
                 );
               }
-              // The model's name is cut only once the title is down to
-              // that minimum.
               if (words != null && words.didExceedMaxLines) {
                 expect(titleText.size.width, lessThanOrEqualTo(em * 5 + 1));
               }
-              // On a 390 phone at the default size there is room for the
-              // title's start and the model's whole name without the
-              // capsule; with it, the title still shows four characters.
               if (scale == 1 && width == 390 && !agents) {
                 expect(words, isNotNull);
                 expect(words!.didExceedMaxLines, isFalse);

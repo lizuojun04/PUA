@@ -5,7 +5,6 @@ state_core.StateDefinition _stateDefinition(Map<String, Object?> data) {
   return state_core.StateDefinition.parse(dshgo['state'], version: dshgo.containsKey('v') ? dshgo['v'] : 1);
 }
 
-/// Saved source identity is evidence, never inferred from the current binding.
 state_core.StateExecutionSource? _savedGameplayExecutionSource(Object? raw) {
   if (raw is! Map<String, Object?>) {
     return null;
@@ -33,8 +32,6 @@ Map<String, Object?> _stateIssue(String code, String path, String message) => {
   'kind': 'state',
 };
 
-/// Reading these carriers never substitutes an empty object for a malformed
-/// saved value. In particular a broken once ledger must not rerun once rules.
 class _StateInput {
   _StateInput(Map<String, Object?> state) {
     final messages = state['messageVariables'];
@@ -222,8 +219,6 @@ List<Map<String, Object?>> _stateRows(Object? value) => value is List<Object?>
       ]
     : [];
 
-/// Initialization belongs to the caller's existing message SQL operation.
-/// It derives defaults but never executes plot rules or consumes prompts.
 void _initializeDshState(
   state_core.StateDefinition definition,
   Map<String, Object?> saved,
@@ -266,8 +261,6 @@ Future<TavernStateEditResult> _editSavedState(
   Object? value, {
   String? expectedNodeId,
 }) {
-  // Strict JSON copy before either operation or chat mutation can await.
-  // Unlike legacy macro persistence, this rejects non-finite caller input.
   final captured = jsonDecode(jsonEncode(value));
   return engine._operation(
     () => engine._withMutation(chatId, () async {
@@ -690,8 +683,6 @@ List<PromptInjection> _stateTurnInjections(_Turn turn) {
         }
       }
       final id = prompt['id']! as String;
-      // Ledger IDs are imported user data. Keep them out of the assembler's
-      // native extension-ID namespace (for example 2_floating_prompt).
       final sourceId = 'dshgo.state.prompt:$id';
       turn.stateOfferedPrompts[sourceId] = id;
       result.add(
@@ -796,8 +787,6 @@ class _StateRun {
   final Map<String, Object?> result;
 }
 
-/// Candidate data is deliberately separate from turn.state. The normal SQL
-/// attempt may roll back and be followed by the existing partial-body commit.
 class _StateSettlement {
   _StateSettlement({
     required this.state,
@@ -862,8 +851,6 @@ _StagedStateCall _evaluateStateCall(
   int? requestIndex,
 }) {
   final problems = <Map<String, Object?>>[...call.issues];
-  // A custom transport can provide typed rejection facts without also
-  // filling the legacy issue list. Unknown provenance alone is still allowed.
   if (!call.identityComplete && call.issues.isEmpty) {
     problems.add(_stateIssue('invalid-tool-identity', '', 'The tool call has no complete unique identity.'));
   }
@@ -966,8 +953,6 @@ _StateSettlement? _settleStateTurn(TavernEngine engine, _Turn turn, {required bo
   final batch = turn.stateTools.finish();
   final ordinary = turn.toolOwner != null;
   if (ordinary && turn.toolRequest != null && turn.toolFailureCode == null) {
-    // A transport failure can leave unprocessed calls. They are diagnostics,
-    // never another opportunity to apply a staged operation.
     _stageOrdinaryStateDiagnostics(turn, turn.toolRequest!, normal: false);
   }
   final definition = turn.stateDefinition;
@@ -1013,8 +998,6 @@ _StateSettlement? _settleStateTurn(TavernEngine engine, _Turn turn, {required bo
               session: session,
             ),
         ];
-  // Exactly one pass after all model calls, including a normal reply with no
-  // tools, thinking, or prefill. The pure layer never infers from body text.
   final eventInvocation = _cardEventInvocation(engine, turn, before, normal: normal, sharedSession: session != null);
   state_core.StateResult? result;
   state_core.CardEventResult? eventResult;
@@ -1044,8 +1027,6 @@ _StateSettlement? _settleStateTurn(TavernEngine engine, _Turn turn, {required bo
       eventResult = state_core.settleCardEventsEffectsOnly(eventInvocation, conditionState: conditionState);
     }
   }
-  // prepare retained A's capabilities and budget, but B was committed in a
-  // separate transaction. Read the actual B-to-C phase only after sealing.
   if (session != null && turn.secretPrepared != null && result != null) {
     result = session.secretTerminalPhase(turn.secretPrepared!);
   }
@@ -1229,8 +1210,6 @@ _StateSettlement? _failedStateSettlement(TavernEngine engine, _Turn turn, Tavern
   );
 }
 
-/// An exception before finish returns must not reopen the retained session.
-/// This receipt records only that interruption, never a second rule pass.
 _StateSettlement _interruptedStateSettlement(_Turn turn) {
   final invocation = turn.stateInvocationId ??= _newStateId();
   final issue = _stateIssue(

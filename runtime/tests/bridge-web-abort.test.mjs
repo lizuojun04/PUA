@@ -1,5 +1,3 @@
-// Production head injection with real abort events and controlled page timers.
-// API availability is modeled; these tests do not run Chromium or a WebView.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -120,7 +118,6 @@ test('fallback methods preserve WebIDL conversion and receiver boundaries', () =
 });
 
 test('signals without native reasons do not interrupt the existing page bootstrap', () => {
-  // Chromium 97 has aborted but no reason attribute; 98 added reason.
   const p = page({ reason: false });
   const owner = new p.Controller();
   assert.equal('reason' in owner.signal, false);

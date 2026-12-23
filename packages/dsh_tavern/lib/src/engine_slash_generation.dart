@@ -1,7 +1,3 @@
-// Private /gen and /genraw adaptation of SillyTavern
-// 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
-// These are engine-private flavors. Public B2 request shapes and decoding do
-// not select them, and the original hot record owns acceptance and transport.
 part of 'engine.dart';
 
 class _SlashGenerationSpec {
@@ -32,8 +28,6 @@ class _SlashGenerationSpec {
   bool _terminalObserved = false;
 
   _SlashExecutionOwner get owner => invocation.owner;
-  // D-B3-COMPOSER-INPUT-01: this input slot is neither a host composer read
-  // nor an alias for the explicit quiet/raw prompt.
   TavernScriptGenerateRequest get request => TavernScriptGenerateRequest(
     speakerCharacterId: speakerCharacterId,
     userInput: '',
@@ -73,8 +67,6 @@ class _SlashGenerationSpec {
 
   void onPreparationAccepted(_ScriptGenerationRecord child, _ScriptPreparedGeneration prepared) {
     this.prepared = prepared;
-    // Real host receptions already own their observation keys. This is only
-    // propagation of the child's existing public aggregation.
     owner.observeIssues(child.hookIssues);
     _generationFact(
       child,
@@ -176,8 +168,6 @@ class _SlashGenerationSpec {
     }
   }
 
-  /// Invoked only from the actual production client.send call boundary.
-  /// It reports an invocation, not server receipt or a billable response.
   void onModelStarted(_ScriptGenerationRecord child, int attempt) => _generationFact(
     child,
     TavernSlashEffectState.started,
@@ -255,8 +245,6 @@ extension _SlashGenerationOperations on _ScriptCoordinator {
     final prompt = _slashBody(invocation);
     if (raw && prompt.isEmpty) return '';
 
-    // The language layer already rejected unknown options before their AST
-    // effects. Validate only this non-early-return handler's actual arguments.
     final named = <String, String>{
       for (final key in invocation.named.keys) key: _slashString(invocation, invocation.argument(key), key),
     };
@@ -292,8 +280,6 @@ extension _SlashGenerationOperations on _ScriptCoordinator {
         if (number != number.truncateToDouble()) {
           throw _slashArgument(invocation, 'length', 'A positive response length must be an integer.');
         }
-        // Keep Number semantics without silently clamping a large finite
-        // integral double to the platform's signed integer range.
         final integer = number.toInt();
         maxTokens = integer.toDouble() == number ? integer : number;
       }
@@ -335,8 +321,6 @@ extension _SlashGenerationOperations on _ScriptCoordinator {
       quietName: quietName,
       ephemeralStops: List.unmodifiable(stops),
     );
-    // CC instruct is an accepted spelling with no TC selector. Its value was
-    // validated as a String, and no metadata default is injected.
     final lock = ScriptCoercion.trueBoolean(named['lock'] ?? '');
     _SlashGenerationLease? lease;
     try {
@@ -346,8 +330,6 @@ extension _SlashGenerationOperations on _ScriptCoordinator {
       late final TavernScriptGenerationResult decoded;
       owner.record.waiting(TavernSlashWaitKind.generation);
       try {
-        // Stop owns this record, and the record's cancellation drains already
-        // started input carriers. Do not race it with an earlier Slash terminal.
         decoded = await child.result;
         spec.onChildTerminal(child);
         owner.partialGeneration = decoded;
@@ -373,8 +355,6 @@ extension _SlashGenerationOperations on _ScriptCoordinator {
     }
   }
 
-  /// Nonempty gen.name resolves one actual stable identity. A miss retains the
-  /// label/current actor, while ambiguity cannot silently pick a first card.
   Future<String?> _slashGenerationActor(_SlashInvocation invocation, String name) => _bridgeOperation(() async {
     final owner = invocation.owner;
     owner.checkAlive();
@@ -460,8 +440,6 @@ extension _SlashGenerationOperations on _ScriptCoordinator {
     _generations[id] = child;
     owner.children.add(child);
     spec.onRequested(child);
-    // The existing hot runner synchronously acquires preparation ownership.
-    // This is the only starter; observers never instantiate or run another one.
     unawaited(_runGeneration(child));
     return child;
   }
@@ -500,8 +478,6 @@ extension _SlashGenerationOperations on _ScriptCoordinator {
       );
     } else {
       record.receipt.phase = 'assemble';
-      // The raw CC helper does no local truncation or budget gate. Its selected
-      // preset still supplies parameter and macro reference values.
       record.receipt.budgetSource = 'none';
       prepared = _prepareSlashRaw(record, capture);
     }
@@ -568,16 +544,12 @@ class _SlashQuietPreparation {
   );
 
   void prepareWorldScan(_ScriptPromptRun run) {
-    // Fixed M4623 -> WI4721 -> M3274: this is a separate substitute of the
-    // Generate-stage value. PM later receives quietPrompt, never scanText.
     scanText = quietPrompt.isEmpty ? '' : run.environment.expand(quietPrompt, const {});
   }
 
   List<String> wireStops(_ScriptPromptRun run) => policy.stoppingStrings(run.environment, spec.ephemeralStops);
 }
 
-/// Observes only real eager-field reads. A real settings override supplies its
-/// own source, while an unknown card field is not fabricated from an empty map.
 class _SlashQuietCardFields extends MapBase<String, Object?> {
   _SlashQuietCardFields(this.run);
   final _ScriptPromptRun run;
@@ -662,7 +634,6 @@ extension _SlashRawGenerationPreparation on _ScriptCoordinator {
               capture.state['chatJsonlSourceFile'] as String?,
               node: capture.history.lastOrNull,
             ),
-      // D-B3-COMPOSER-INPUT-01: no host composer snapshot, no prompt alias.
       '',
       'normal',
       chatIdHash: initialHash,
@@ -678,14 +649,12 @@ extension _SlashRawGenerationPreparation on _ScriptCoordinator {
       macroHistory: capture.chat == null ? dependencies.history : null,
       onCharacterDependency: capture.actorId == null ? dependencies.observeCharacter : null,
       collapseNewlinesOverride: spec.outputPolicy.cleanup.collapseNewlines,
-      // This is an ordinary Slash substitute, not public B2 raw's lazy flavor.
       prepareCharacterFieldsOnDemand: false,
     );
     try {
       record.cancellation.check();
       final originalUser = trimJsWhitespace(spec.prompt);
       String expand(String text) => text.isEmpty ? '' : environment.expand(text, const {});
-      // Evaluation order is prefill -> user -> system, not wire order.
       final prefill = expand(spec.prefill);
       final user = expand(originalUser);
       final String? system = spec.system.isEmpty ? null : trimJsWhitespace(expand(spec.system));

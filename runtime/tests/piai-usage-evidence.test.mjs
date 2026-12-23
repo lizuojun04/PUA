@@ -1,5 +1,3 @@
-// Actual Cordis/Loader/LlmRuntime, adapter, protocol SDK and loopback HTTP.
-// Synthetic wire frames test evidence presence; no paid provider request.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';

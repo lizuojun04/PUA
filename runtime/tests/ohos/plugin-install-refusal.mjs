@@ -1,5 +1,3 @@
-// Calls the installed DSH methods. A context tripwire proves refusal precedes
-// profile access/control allocation, without replacing any global builtins.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -39,8 +37,6 @@ if (mode === 'ohos') {
       assert(matches(result.error.diagnostic));
       assert.equal(result.packageResult, undefined);
       checkWireSchema('installBundle', result);
-      // This is a resolved existing ChangeResult, so the real client's
-      // settleInstall branch is 'failed', not the transport-error 'unconfirmed'.
       assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
     });
   }

@@ -3,11 +3,6 @@ import UIKit
 import XCTest
 @testable import Runner
 
-/// Presents the production Runner confirmation controller in the host app's
-/// real foreground window. Button taps, the grant clock and the foreground
-/// probe are controlled fixtures; background-reuse cases do not suspend an app.
-/// No phone action, remote request, notification response, or human approval is
-/// claimed. These UIKit tests must fail if no usable UI exists.
 @MainActor
 final class IOSPhoneTaskConsentTests: XCTestCase {
   private static let grantTitle = "允许 AI 操控这台手机？"
@@ -62,8 +57,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
             needsTarget: false, current: { fixture.state.isCurrent() })
         }
         answer = allowed
-        // A recording consumer of the real consent result, never an actual
-        // executor. A false result must not reach this synthetic continuation.
         if allowed { fixture.state.admittedContinuations += 1 }
         finished.fulfill()
       }
@@ -78,8 +71,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
     let actions: Runner.IOSPhoneActions
     let consent: Runner.IOSPhoneTaskConsent
     var operations: [RunningApproval] = []
-    // Keep observed controllers alive so a later allocation cannot reuse a
-    // released controller's ObjectIdentifier during the same test.
     var sheets: [Runner.IOSPhoneApproval] = []
 
     init(host: UIViewController) {
@@ -216,8 +207,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
         XCTAssertTrue(UIApplication.shared.isProtectedDataAvailable)
         return sheet
       }
-      // Poll only to observe the actual window and transition predicates. An
-      // elapsed delay alone never establishes that a sheet exists or is ready.
       try await Task.sleep(nanoseconds: 20_000_000)
     }
     XCTFail("the expected production confirmation did not become visible")
@@ -443,8 +432,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
 
       let replacement = try self.start(fixture)
       let newGrant = try await self.nextSheet(fixture, operation: replacement, grant: true)
-      // Explicit synthetic delivery to a retained, no-longer-visible button.
-      // The old controller must not answer the new production confirmation.
       staleButton.sendActions(for: .touchUpInside)
       XCTAssertNil(replacement.answer)
       XCTAssertTrue(Self.top() === newGrant)
@@ -497,9 +484,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
       XCTAssertTrue(fixture.consent.isGranted)
       XCTAssertEqual(fixture.consent.remainingSeconds, 0.001, accuracy: 0.000000001)
 
-      // These are injected samples, not a real 30-minute wait or a device
-      // sleep/resume test. Once expiry is observed, even a later in-range
-      // sample cannot resurrect the retired grant.
       let invalid: [TimeInterval?] = [2800, 2800.001, 999, nil,
         TimeInterval.nan, TimeInterval.infinity, -TimeInterval.infinity, 1000, 2000]
       for sample in invalid {
@@ -513,8 +497,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
   func testOwnerTupleCannotCollideThroughColonDelimitedIdentifiers() async throws {
     try await withFixture { fixture in
       try await self.establish(fixture, run: "synthetic:engine", session: "session")
-      // These distinct pairs concatenate to the same colon-delimited text.
-      // Their task grants must nevertheless remain distinct owners.
       let replacement = try self.start(fixture, run: "synthetic", session: "engine:session")
       let grant = try await self.nextSheet(fixture, operation: replacement, grant: true)
       XCTAssertNil(replacement.answer)
@@ -631,7 +613,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
       var owners: [String] = []
       fixture.consent.onExpiration = { [weak consent = fixture.consent] run, session in
         owners.append(run + "/" + session)
-        // The callback may reenter readers: the grant must already be gone.
         XCTAssertFalse(consent?.isGranted ?? true)
         XCTAssertEqual(consent?.remainingSeconds, 0)
         expired.fulfill()
@@ -674,7 +655,7 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
         owners.append(run + "/" + session)
         expired.fulfill()
       }
-      fixture.state.clock = 2800 // The replaced grant's deadline.
+      fixture.state.clock = 2800
       try await Task.sleep(nanoseconds: 1_250_000_000)
       XCTAssertTrue(owners.isEmpty)
       XCTAssertEqual(fixture.consent.remainingSeconds, 1000)
@@ -692,8 +673,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
       var expirations = 0
       fixture.consent.onExpiration = { _, _ in expirations += 1 }
       fixture.state.clock = 2800
-      // Do not poll a getter first. approve() must retire the old generation
-      // before it captures the replacement operation's generation.
       let operation = try self.start(fixture)
       let grant = try await self.nextSheet(fixture, operation: operation, grant: true)
       XCTAssertEqual(expirations, 1)
@@ -713,7 +692,7 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
       fixture.consent.onExpiration = { _, _ in expirations += 1 }
       fixture.state.clock = 1100
       XCTAssertEqual(fixture.consent.remainingSeconds, 1700)
-      fixture.state.clock = 1050 // Still after grant start, but before last read.
+      fixture.state.clock = 1050
       XCTAssertFalse(fixture.consent.isGranted)
       XCTAssertEqual(expirations, 1)
       fixture.state.clock = 1100
@@ -741,9 +720,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
       try await self.establish(fixture)
       var expirations = 0
       fixture.consent.onExpiration = { _, _ in expirations += 1 }
-      // approve() first reads the still-valid grant clock. Its subsequent
-      // caller-liveness check advances the injected clock, so isGranted must
-      // expire this operation instead of presenting a replacement grant.
       fixture.state.onCurrentCheck = { [weak state = fixture.state] in
         state?.onCurrentCheck = nil
         state?.clock = 2800
@@ -766,8 +742,6 @@ final class IOSPhoneTaskConsentTests: XCTestCase {
       fixture.consent.onClipboardRefusal = { oldCleanup += 1 }
       let denied = try self.start(fixture, clipboard: true)
       let deniedSheet = try await self.nextSheet(fixture, operation: denied, grant: false, clipboard: true)
-      // Replace the installed callback while the first native sheet is open.
-      // This tests production callback capture, not a simulated native owner.
       fixture.consent.onClipboardRefusal = { replacementCleanup += 1 }
       try self.answer(deniedSheet, title: Self.clipboardDeny)
       try await self.completed(denied, expected: false)

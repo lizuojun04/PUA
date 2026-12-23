@@ -1,5 +1,3 @@
-// Runtime-owned module boundary. Resolver URLs (including Node's realpath and
-// require.resolve caches) are names, not proof of the file being loaded now.
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { registerHooks } from 'node:module';
@@ -7,8 +5,6 @@ import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { threadId } from 'node:worker_threads';
 
-// Capture uncached operations before boot-cache or application hooks can wrap
-// fs. Never share a realpath cache with Node's resolver or a package lookup scope.
 const realpath = fs.realpathSync.native;
 const { openSync, closeSync, readFileSync, readlinkSync, fstatSync, statSync, constants } = fs;
 const identityError = (cause) => Object.assign(new Error(
@@ -18,10 +14,6 @@ const identityError = (cause) => Object.assign(new Error(
 
 let nativeLoadSerial = 0n;
 
-/** A different dlopen name for each (Node thread, load), still the same open FD.
- * glibc caches literal names: closing and reusing /proc/self/fd/N can otherwise
- * load a previous addon. The two bit spellings leave /proc/self unchanged;
- * task/../ separates their prefix-free encodings. No persistent files or FDs. */
 export function nativeDescriptorAlias(fd, thread, serial) {
   if (!Number.isSafeInteger(fd) || fd < 0 || !Number.isSafeInteger(thread) || thread < 0 ||
       typeof serial !== 'bigint' || serial < 1n) throw identityError();
@@ -32,8 +24,6 @@ export function nativeDescriptorAlias(fd, thread, serial) {
 }
 
 export function installModules(paths, inventory = { schema: 1, files: {} }) {
-  // Substitute only the immutable bundled provider entries, keeping Loader's
-  // original names, effective user configuration and reload/disposal lifecycle.
   const providers = new Map([
     ['dsh-fs-local', 'fs-provider.mjs'],
     ['dsh-working-directory', 'cwd-provider.mjs'],
@@ -69,15 +59,11 @@ export function installModules(paths, inventory = { schema: 1, files: {} }) {
     const canonical = current(file);
     let fd;
     try {
-      // O_NONBLOCK prevents an unexpected FIFO/device from hanging before the
-      // regular-file check. O_NOFOLLOW closes a final-component substitution.
       fd = openSync(canonical, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       const fdPath = `/proc/self/fd/${fd}`;
       const before = fstatSync(fd, { bigint: true });
       if (!before.isFile()) throw identityError();
       function check() {
-        // The kernel's open descriptor, not another cached pathname lookup,
-        // identifies the bytes. Deleted/replaced paths fail closed as well.
         if (allowed(readlinkSync(fdPath)) !== canonical ||
             current(file) !== canonical || !sameContents(before, fstatSync(fd, { bigint: true })) ||
             !sameIdentity(before, statSync(file, { bigint: true }))) throw identityError();
@@ -122,25 +108,14 @@ export function installModules(paths, inventory = { schema: 1, files: {} }) {
       return withFile(fileURLToPath(url), (fd) => {
         if (context.format === 'addon') return nextLoad(url, context);
         const source = readFileSync(fd);
-        // Node 24's ESM default load uses the supplied source for format
-        // detection. Its CJS default load may read again; never execute those
-        // second-path bytes. Preserve Node's attributes and format validation,
-        // and explicitly supply the verified descriptor's source to the loader.
         const result = nextLoad(url, { ...context, source });
         return { ...result, source };
       }, { preCheck: context.format === 'addon' });
     },
   });
 
-  // Node 24's CJS .node handler bypasses the source load hook. Keep native
-  // loading synchronous and bind it to the same verified open file. Only exact
-  // bundled addon bytes are supported. User-installed native packages can have
-  // private $ORIGIN dependencies; refuse them instead of guessing a library.
-  // The planner supplies the two audited bundled addon library directories.
   const dlopen = process.dlopen;
   process.dlopen = function(module, filename, ...args) {
-    // Node's native binding coerces objects to paths. Reject unvalidated input
-    // without invoking user-defined coercion or delegating it to that binding.
     if (typeof filename !== 'string') throw new TypeError('process.dlopen filename must be a string');
     return withFile(filename, (fd, canonical) => {
       const expected = nativeFiles.get(canonical);

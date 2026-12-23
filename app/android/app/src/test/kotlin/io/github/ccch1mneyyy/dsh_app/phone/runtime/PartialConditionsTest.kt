@@ -5,7 +5,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real copied nodes and formatter; no platform object or alternate selector implementation. */
 class PartialConditionsTest {
     private val screen = Box(0, 0, 400, 800)
     private val status = Box(20, 20, 380, 70)

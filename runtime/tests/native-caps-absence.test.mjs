@@ -1,4 +1,3 @@
-// Refs #656: exercise actual HTTP parsing and the SDK default through a real panel callback.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';

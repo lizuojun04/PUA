@@ -1,4 +1,3 @@
-// Real 0.3 services and JSONL persistence; no model calls or replacement state folds.
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -61,7 +60,6 @@ export async function fixture(t, { attachments = false, cache = false } = {}) {
   }
   return { open, id };
 }
-// Public events give the real turn-boundary projection an open turn without a model driver.
 export function begin(f, active) {
   f.agent.session.append('plan/mode', { active });
   f.agent.session.append('turn/start', { turn: 1 });

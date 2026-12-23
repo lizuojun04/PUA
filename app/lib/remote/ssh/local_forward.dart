@@ -3,16 +3,8 @@ import 'dart:io';
 
 import 'ssh_transport.dart';
 
-/// Opens a channel to the remote `dsh web` over whatever SSH connection is
-/// current; may wait for a reconnect.
 typedef TunnelOpener = Future<TunnelChannel> Function();
 
-/// `127.0.0.1:<ephemeral>` on the phone, piped to the remote `dsh web`.
-///
-/// The listener outlives individual SSH connections: when SSH drops, open
-/// sockets die (so DshClient's mux notices and retries), and new sockets wait
-/// in [TunnelOpener] until the link has reconnected. The local port, and so
-/// the DshClient's base URL, stays the same across reconnects.
 class LocalForwarder {
   LocalForwarder._(this._server, this._open);
 
@@ -31,7 +23,6 @@ class LocalForwarder {
 
   int get port => _server.port;
 
-  /// Number of live socket ↔ channel pairs.
   int get activeConnections => _pairs.length;
 
   Future<void> _accept(Socket socket) async {
@@ -59,8 +50,6 @@ class LocalForwarder {
     pair.start();
   }
 
-  /// Cuts every open connection (SSH is gone; let clients notice now rather
-  /// than at their next write).
   void dropConnections() {
     for (final socket in _pending) {
       socket.destroy();
@@ -93,7 +82,6 @@ class _Pair {
   void start() {
     _up = socket.listen(
       (bytes) {
-        // Do not read the next TCP chunk until the gateway has credit for this one.
         _up!.pause(channel.write(bytes).catchError((_) => destroy()));
       },
       onDone: () => unawaited(channel.end().catchError((_) => destroy())),

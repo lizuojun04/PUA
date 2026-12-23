@@ -1,7 +1,3 @@
-// Agent installs running on the active Host. Kept here rather than in a page
-// so an install outlives the sheet or page that started it (agy is a 100 MB
-// download) and every surface listing the agent shows the same progress.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -18,8 +14,6 @@ import 'primary_agent.dart';
 typedef AgentMaintenance = ({String line, bool removing});
 
 class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
-  /// The Host these installs run on; one started on another Host no longer
-  /// reports here.
   Object _host = Object();
 
   @override
@@ -29,9 +23,6 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
     return const {};
   }
 
-  /// Installs [backend] and looks for it again. Null when it is there
-  /// afterwards, else what went wrong in a line ('' when the Host gave none).
-  /// A second call while one runs returns null at once.
   Future<String?> install(AgentBackendInfo backend) => _run(backend);
 
   Future<String?> update(AgentBackendInfo backend, String version) => _run(backend, version: version);
@@ -111,8 +102,7 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
       failure = switch (error) {
         DshRemoteException(code: 'agent-backends/agent-busy') =>
           target == null && enable == null ? appL10n.harnessBusy : appL10n.agentUninstallBusy,
-        DshRemoteException(code: 'agent-backends/uninstall-unavailable' || 'agent-backends/unknown-op') =>
-          appL10n.agentUninstallChanged,
+        DshRemoteException(code: 'agent-backends/uninstall-unavailable') => appL10n.agentUninstallChanged,
         DshRemoteException(code: 'agent-backends/unsupported') => appL10n.agentSettingsUpdateUnsupported(backend.label),
         DshException(:final message) => message,
         _ => '$error',
@@ -129,8 +119,6 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
 
 final agentInstallsProvider = NotifierProvider<AgentInstalls, Map<String, AgentMaintenance>>(AgentInstalls.new);
 
-// Only visible management pages follow maintenance on other clients. An
-// unchanged revision costs one integer reply and does not probe the CLIs.
 final agentUpdatesProvider = StreamProvider.autoDispose<Map<String, AgentUpdateInfo>>((ref) async* {
   final connection = ref.watch(activeConnectionProvider).value;
   final supported = ref.watch(agentBackendsProvider.select((snapshot) => snapshot.value?.maintenanceRevision != null));
@@ -161,7 +149,7 @@ final agentUpdatesProvider = StreamProvider.autoDispose<Map<String, AgentUpdateI
       await disposed.future.timeout(const Duration(seconds: 3), onTimeout: () {});
     }
   } on DshRemoteException catch (error) {
-    if (error.code != 'agent-backends/unknown-op' && error.code != 'agent-backends/unsupported') rethrow;
+    if (error.code != 'agent-backends/unsupported') rethrow;
     yield const {};
   }
 }, retry: (_, _) => null);

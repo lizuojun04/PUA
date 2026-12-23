@@ -2,8 +2,6 @@ import Foundation
 import XCTest
 @testable import Runner
 
-/// Tiny owned fixtures exercise the real SHA verifier and worker handoff.
-/// These tests never download a DDI or contact a device/service.
 @MainActor
 final class IOSPhoneDDIBackgroundTests: XCTestCase {
   private enum FixtureError: Error { case timeout }

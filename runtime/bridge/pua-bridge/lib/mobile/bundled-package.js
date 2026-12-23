@@ -3,8 +3,6 @@ import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
-// Keep an offline installer for the patched APK version. Only the harness
-// package is removed. Its dependencies are also used by the connector service.
 export async function bundledPackage(prefix, dataRoot, name) {
   const path = join(prefix, 'node_modules', name);
   const archive = join(dataRoot, 'bundled-' + name.split('/').at(-1) + '.tgz');
@@ -21,7 +19,6 @@ export async function bundledPackage(prefix, dataRoot, name) {
       await rm(path, { recursive: true });
     } finally { await rm(tmp, { recursive: true, force: true }); }
   }
-  // A new APK can replace /opt. Keep the user's choice and refresh their installer.
   if (existsSync(archive) && existsSync(manifest)) await remove();
   return {
     detect: () => installed()

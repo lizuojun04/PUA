@@ -26,7 +26,6 @@ String selected(RenderParagraph paragraph) => paragraph.selections
     .join();
 
 Future<void> selectThenScroll(WidgetTester tester, String surface) async {
-  // SelectionArea only clears focus-lost selections while the app is active.
   debugPrint(jsonEncode({'surface': surface, 'lifecycleBefore': tester.binding.lifecycleState?.name}));
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   await tester.pump();
@@ -83,8 +82,6 @@ Future<void> selectThenScroll(WidgetTester tester, String surface) async {
     }),
   );
   final extendedRange = paragraph.selections.single;
-  // A fluid reply can shift the starting edge slightly as its press scale
-  // settles. The original range must remain selected and the end must extend.
   expect(extendedRange.start, lessThanOrEqualTo(originalRange.start));
   expect(extendedRange.end, greaterThan(originalRange.end));
   expect(selected(paragraph), contains('selectedWord'));
@@ -182,7 +179,6 @@ void main() {
 
   testWidgets('vertically dragging the message list keeps the selected reply text', (tester) async {
     usePhoneView(tester);
-    // A focus loss clears SelectionArea only while the app is active.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     const word = 'selectedWord';
     final reply = [
@@ -219,7 +215,6 @@ void main() {
 
     final position = listPosition(tester);
     final before = position.pixels;
-    // Start in the gutter, away from the toolbar and selection handles.
     final gutter = tester.getTopLeft(find.byType(ChatList)) + const Offset(8, 120);
     await tester.dragFrom(gutter, const Offset(0, 140));
     await tester.pumpAndSettle();

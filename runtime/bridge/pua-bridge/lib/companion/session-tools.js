@@ -1,7 +1,4 @@
 import { requestAdmission } from './request-admission.js';
-// A paired phone offers its current turn's actual Dart bindings. The agent's
-// normal tool loop owns every call. Neither URL input nor a model argument
-// chooses an Android method or confers companion identity.
 import { randomUUID } from 'node:crypto';
 import { CompanionError, invalid } from './schema.js';
 import { contextId, FULL_PRESET } from './prompt-context.js';
@@ -67,7 +64,6 @@ export function createSessionToolRoutes({ ctx, readJson, send }) {
   }
 
   async function open(body, res) {
-    // A request can finish reading its body after this bridge has unloaded.
     if (closed) throw unavailable('原来的手机连接已结束');
     const { sessionId, requestId, tools } = body;
     if (!contextId(sessionId) || !contextId(requestId) || !Array.isArray(tools)) throw invalid();
@@ -95,8 +91,6 @@ export function createSessionToolRoutes({ ctx, readJson, send }) {
     }
     if (res.destroyed) return;
     const previous = channels.get(sessionId);
-    // A lost HTTP response does not bestow a second device owner. In
-    // particular it must never reset seen callIds or a web-derived restriction.
     if (previous?.requestId === requestId || claimed.get(agent)?.requestId === requestId) {
       throw new CompanionError(409, 'device-request-in-use', '这条消息已在原会话处理中');
     }

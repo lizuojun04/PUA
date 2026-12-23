@@ -51,8 +51,6 @@ function tokenRows(value: unknown, source: string): Row[] | undefined {
 function parse(value: unknown, now: number): Report | undefined {
   const obj = object(value);
   if (!obj) return undefined;
-  // A switched-off install sends the base row alone: no chat_log tokens and no
-  // extra sources. Those packages carry daily activity and nothing else.
   const hasChat = Object.hasOwn(obj, 'chat_log');
   const hasExtra = Object.hasOwn(obj, 'extra');
   if (hasExtra && !hasChat) return undefined;
@@ -123,8 +121,6 @@ export async function usageV4(request: Request, env: Env, now = Date.now()): Pro
   const report = parse(body, now);
   if (!report) return json(400, { error: 'invalid_usage_v4' });
   const device = await hmacHex(secret, `usage-v4\n${report.iid}`, 16);
-  // Analytics writes are asynchronous. A synchronous failure can leave some rows
-  // written; the report deduplicates immutable retries by day, device and row type.
   for (const row of report.rows) {
     const blobs = [report.day, device, row.type];
     if (row.type === 'base') blobs.push(report.app, 'android', report.maker, report.model, report.rom);

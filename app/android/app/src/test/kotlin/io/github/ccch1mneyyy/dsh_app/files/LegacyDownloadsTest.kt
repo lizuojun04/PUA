@@ -30,7 +30,6 @@ class LegacyDownloadsTest {
         val first = object : ByteArrayInputStream("first".toByteArray()) {
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                 if (peer == null) {
-                    // The production copy has opened its target before reading.
                     assertTrue(File(dir, "same.zip").isFile)
                     peer = ByteArrayInputStream("second".toByteArray()).use {
                         LegacyDownloads.copy(it, dir, "same.zip")

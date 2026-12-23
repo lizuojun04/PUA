@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Native x86-64 release. See docs/design/desktop.md for the Jammy build baseline.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
@@ -44,9 +43,7 @@ dir=$temp/PUA
 mkdir -p "$dir/usr" "$dir/licenses"
 cp -a app/build/linux/x64/release/bundle/. "$dir/usr/"
 test -x "$dir/usr/pua"
-# Flutter reuses the debug asset directory. Release runs the AOT library.
 rm -f "$dir/usr/data/flutter_assets/kernel_blob.bin"
-# Only ship declared skills, even if Flutter's incremental cache contains old files.
 skills="$dir/usr/data/flutter_assets/assets/skills"
 mv "$skills" "$temp/flutter-skills"
 mkdir "$skills"
@@ -55,14 +52,11 @@ while read -r skill; do
 done < <(awk '$1 == "-" && $2 ~ /^assets\/skills\// {print $2}' app/pubspec.yaml)
 hostAssets=$dir/usr/data/flutter_assets/packages/dsh_agent_host
 test -f "$hostAssets/lib/agents/harness-registry.js"
-# Incremental Flutter builds retain deleted JS files. Package the exact same
-# Host tree as the CLI so both installers identify the same version.
 mv "$hostAssets" "$temp/flutter-host"
 mkdir "$hostAssets"
 cp -r runtime/agent-host/{bin,lib,package.json} "$hostAssets/"
 cp "$archive" "$dir/usr/data/node.tar.xz"
 sdk=tooling/desktop/linux/mcp
-# The account UI alone cannot export the verified CLI and OAuth links to AgentHub.
 connectorPatches=(runtime/patches/{dsh-cli-account,dsh-mcp-client}.diff)
 sdkId=$(cat "$sdk/package-lock.json" "${connectorPatches[@]}" | sha256sum | cut -c1-16)
 if [[ ! -f $cache/tools-$sdkId.tar.gz ]]; then
@@ -77,8 +71,6 @@ fi
 tui=runtime/pua-tui
 target=x86_64-unknown-linux-musl
 cargo build --release --locked --manifest-path "$tui/Cargo.toml" --target "$target" --target-dir "$tui/target"
-# SSH already deploys this user-local archive. Include the renderer there so
-# the server can use it without Cargo, dynamic libraries or a separate upload.
 mkdir "$temp/tools-release"
 tar xzf "$cache/tools-$sdkId.tar.gz" -C "$temp/tools-release"
 install -m 755 "$tui/target/$target/release/pua-tui" "$temp/tools-release/"
@@ -93,8 +85,6 @@ sed "s/@NODE@/$node/g;s/@SDK@/$sdkId/g" tooling/desktop/linux/AppRun > "$dir/App
 chmod +x "$dir/AppRun"
 ln -s AppRun "$dir/pua"
 
-# Keep the distro's desktop, GPU drivers and libc. Include optional tray and
-# Secret Service libraries even on desktops that do not ship them by default.
 root=${PUA_LINUX_SYSROOT:-}
 lib=$dir/usr/lib
 for entry in libayatana-appindicator3.so.1:libayatana-appindicator3-1 \
@@ -108,14 +98,10 @@ for entry in libayatana-appindicator3.so.1:libayatana-appindicator3-1 \
   cp -L "$root/usr/share/doc/$pkg/copyright" "$dir/licenses/$pkg"
   patchelf --set-rpath '$ORIGIN' "$lib/$so"
 done
-# CMake copies plugin binaries directly, including development search paths.
-# The Android-only Java bridge is pulled in transitively if a build JDK
-# is present. It depends on that machine's private JVM installation.
 rm -f "$lib/libdartjni.so"
 for plugin in "$lib"/*_plugin.so "$lib/libpua_video.so"; do
   patchelf --set-rpath '$ORIGIN' "$plugin"
 done
-# Catch accidental builds against the packaging computer's newer libc.
 versions=$(readelf --version-info "$dir/usr/pua" "$lib"/*.so* | grep -oE 'GLIBC(XX)?_[0-9.]+' | sort -Vu)
 for maximum in GLIBC_2.35 GLIBCXX_3.4.30; do
   actual=$(grep "^${maximum%_*}_" <<< "$versions" | tail -1)
@@ -136,7 +122,6 @@ chmod +x "$temp/$name.AppImage"
 mv "$temp/$name."{tar.gz,AppImage} "$out/"
 (cd "$out" && sha256sum "$name."{AppImage,tar.gz} > "$name.sha256" && ls -lh "$name."*)
 
-# The same Node runtime and connectors, without Flutter or a system package manager.
 cli=pua-cli-$version-linux-x86_64
 mkdir "$temp/pua-cli"
 cp -r runtime/agent-host/{bin,lib,package.json,LICENSE,README.md} "$temp/pua-cli/"

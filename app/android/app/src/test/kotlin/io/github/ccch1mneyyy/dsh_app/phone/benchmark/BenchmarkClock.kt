@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWaitClock
 import java.util.PriorityQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** A single deterministic device timeline. Only the worker (or the idle model) advances it. */
 internal class BenchmarkClock : RuntimeWaitClock {
     private data class Event(val at: Long, val order: Long, val accessibility: Boolean,
         val type: String, val noise: Boolean, val apply: () -> Unit)
@@ -73,15 +72,10 @@ internal class BenchmarkClock : RuntimeWaitClock {
     override fun awaitChange(since: Long, deadlineMs: Long, cancelled: () -> Boolean) {
         while (eventCount == since && now < deadlineMs && !cancelled()) {
             val next = minOf(events.peek()?.at ?: deadlineMs, deadlineMs)
-            // A silent frame update advances the device but does not wake the production waiter.
             waitFor(next - now)
         }
     }
 
-    /**
-     * Discrete-event form of the baseline EventClock.settle contract. This does not execute
-     * Android's EventClock: it removes Object.wait/uptime/Looper, retaining its two deadlines.
-     */
     fun settle(since: Long, firstMs: Long = 1_500, quietMs: Long = 300, maxMs: Long = 3_000): Boolean {
         val start = now
         val firstDeadline = start + minOf(firstMs, maxMs)

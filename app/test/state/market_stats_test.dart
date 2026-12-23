@@ -75,7 +75,6 @@ void main() {
         isTrue,
       );
 
-      // Empty body (GET /api/market/v1/me) uses SHA-256 of empty bytes.
       final getHeaders = await identity.signRequest(
         method: 'GET',
         path: '/api/market/v1/me',
@@ -110,7 +109,6 @@ void main() {
         return (text: etag == tag ? null : _sampleStatsJson, etag: tag);
       }
 
-      // First load from primary dl.chimneys.ai.
       final first = await fetchMarketStats(get: fetcher, now: () => clock);
       expect(requests, ['https://dl.chimneys.ai/market/stats.json']);
       final media = first.pluginStats('@pua/media');
@@ -125,20 +123,17 @@ void main() {
       expect(whale?.reactions, {'cute': 90, 'polished': 41});
       expect(whale?.authorIslandNo, 42);
 
-      // Within 10-minute freshness window: zero network requests.
       requests.clear();
       clock = clock.add(const Duration(minutes: 9, seconds: 59));
       final cached = await fetchMarketStats(get: fetcher, now: () => clock);
       expect(requests, isEmpty);
       expect(cached.pluginStats('@pua/media')?.likes, 312);
 
-      // Past 10 minutes: sends If-None-Match and renews on 304.
       clock = clock.add(const Duration(seconds: 2));
       final revalidated = await fetchMarketStats(get: fetcher, now: () => clock);
       expect(requests, ['https://dl.chimneys.ai/market/stats.json "stats-v1"']);
       expect(revalidated.workshopStats('pet', 'deepy-whale')?.authorIslandNo, 42);
 
-      // Primary fails on explicit refresh -> falls back to go.chimneys.ai without stale primary ETag.
       requests.clear();
       failPrimary = true;
       final mirrored = await fetchMarketStats(get: fetcher, refresh: true, now: () => clock);
@@ -148,7 +143,6 @@ void main() {
       ]);
       expect(mirrored.pluginStats('@pua/media')?.downloads, 1280);
 
-      // Offline days later: falls back to cached copy instead of failing.
       requests.clear();
       failAll = true;
       clock = clock.add(const Duration(days: 7));
@@ -199,14 +193,12 @@ void main() {
       final notifier = container.read(marketEngagementProvider.notifier);
       await notifier.ensureLoaded();
 
-      // Start like -> optimistic state updates immediately before HTTP responds.
       final future = notifier.toggleLike(target);
       await pumpEventQueue();
       expect(container.read(marketEngagementProvider).isLiked(target), isTrue);
       expect(container.read(marketEngagementProvider).isLikePending(target), isTrue);
       expect(container.read(marketItemStatsProvider(target)).likes, 313);
 
-      // Server returns calibrated count (315).
       pending.complete(
         http.Response(jsonEncode({'target': target, 'liked': true, 'downloads': 1290, 'likes': 315}), 200),
       );
@@ -221,7 +213,6 @@ void main() {
       expect(container.read(marketItemStatsProvider(target)).likes, 315);
       expect(container.read(marketItemStatsProvider(target)).downloads, 1290);
 
-      // Persisted across restart.
       final second = ProviderContainer(
         overrides: [
           marketStatsProvider.overrideWithValue(AsyncData(snapshot)),
@@ -233,7 +224,6 @@ void main() {
       await second.read(marketEngagementProvider.notifier).ensureLoaded();
       expect(second.read(marketEngagementProvider).isLiked(target), isTrue);
 
-      // 429 rate-limit rolls back optimistic unlike cleanly.
       await expectLater(
         () => notifier.toggleLike(target),
         throwsA(isA<MarketApiException>().having((e) => e.isRateLimited, 'isRateLimited', isTrue)),
@@ -241,7 +231,6 @@ void main() {
       expect(container.read(marketEngagementProvider).isLiked(target), isTrue);
       expect(container.read(marketItemStatsProvider(target)).likes, 315);
 
-      // 500 server error also rolls back cleanly.
       await expectLater(
         () => notifier.toggleLike(target),
         throwsA(isA<MarketApiException>().having((e) => e.kind, 'kind', MarketApiErrorKind.server)),
@@ -283,7 +272,6 @@ void main() {
       final notifier = container.read(marketEngagementProvider.notifier);
       await notifier.ensureLoaded();
 
-      // Passing bogus tag + duplicate + 3 valid tags is sanitized to first 2 unique whitelisted tags.
       await notifier.setReactions(target, ['bogus', 'stable', 'stable', 'useful', 'fun']);
       expect(sentBodies.single, {
         'target': target,
@@ -293,7 +281,6 @@ void main() {
       expect(container.read(marketItemStatsProvider(target)).reactionCount('stable'), 1);
       expect(container.read(marketItemStatsProvider(target)).reactionCount('useful'), 121);
 
-      // Failure rolls back tags & counts.
       fail = true;
       await expectLater(
         () => notifier.setReactions(target, ['cute']),
@@ -316,7 +303,6 @@ void main() {
         );
       });
 
-      // Enabled by default -> sends install report.
       final container = ProviderContainer(
         overrides: [
           marketVoterIdentityStoreProvider.overrideWithValue(store),
@@ -330,19 +316,16 @@ void main() {
       expect(sent.single, contains('POST /api/market/v1/install'));
       expect(container.read(marketItemStatsProvider('plugin:demo-pkg')).downloads, 12);
 
-      // Network failure -> swallowed silently without throwing.
       shouldFail = true;
       await container.read(marketEngagementProvider.notifier).reportInstall('plugin:demo-pkg');
       expect(sent, hasLength(2));
 
-      // Disabled via anonymous stats preference -> zero requests sent.
       shouldFail = false;
       sent.clear();
       await container.read(usageStatsProvider.notifier).setEnabled(false);
       await container.read(marketEngagementProvider.notifier).reportInstall('plugin:demo-pkg');
       expect(sent, isEmpty);
 
-      // Persisted opt-out respected even on a fresh container before UsageStatsController finishes _load().
       final fresh = ProviderContainer(
         overrides: [
           marketVoterIdentityStoreProvider.overrideWithValue(store),
@@ -486,7 +469,6 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      // Fresh install -> reported.
       final freshJob = await container.read(pluginInstallsProvider.notifier).install(
         const PluginInstallRequest(name: 'novel-writer', spec: 'novel-writer@1.0.2'),
       );
@@ -494,7 +476,6 @@ void main() {
       await pumpEventQueue();
       expect(reported, ['plugin:novel-writer']);
 
-      // Upgrade (replaceInstalled: true) -> NOT reported.
       final upgradeJob = await container.read(pluginInstallsProvider.notifier).install(
         const PluginInstallRequest(name: 'dsh-approval-gate', spec: 'dsh-approval-gate@0.4.0', replaceInstalled: true),
       );
@@ -502,7 +483,6 @@ void main() {
       await pumpEventQueue();
       expect(reported, ['plugin:novel-writer']);
 
-      // Local tarball (localArchive: true) -> NOT reported.
       final localJob = await container.read(pluginInstallsProvider.notifier).install(
         const PluginInstallRequest(name: 'local-only-pkg', spec: '/tmp/local.tgz', localArchive: true),
       );

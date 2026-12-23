@@ -1,8 +1,3 @@
-// Tool-group summaries, per-turn change detection and their place in the
-// chat rows, over captured DSH frames (packages/dsh_client/test/fixtures)
-// and a synthetic file-editing session in the same wire shape
-// (test/chat/fixtures/follow_file_changes.jsonl).
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -61,7 +56,6 @@ void main() {
     final after = debugToolSummaryCaches;
     expect(after.views, before.views - 2);
     expect(after.turns, before.turns - 1);
-    // The other conversation's turn is still cached.
     expect(fileChangesOf(other), same(fileChangesOf(other)));
     forgetToolSummaries(const {});
     expect(debugToolSummaryCaches, after);
@@ -99,11 +93,9 @@ void main() {
         ],
     ];
     final firstPass = [for (final turn in turns) fileChangesOf(turn)];
-    // Every turn (including turn 0 evicted from the 200-turn global LRU) hits the per-item cache.
     for (var t = 0; t < turns.length; t++) {
       expect(fileChangesOf(turns[t]), same(firstPass[t]), reason: 'turn $t');
     }
-    // Switching language invalidates the per-item cache cleanly.
     AppLocale.use(AppLocale.en);
     expect(fileChangesOf(turns.first), isNot(same(firstPass.first)));
     forgetToolSummaries({for (final turn in turns) for (final item in turn) item.callId});
@@ -180,7 +172,7 @@ void main() {
     test('the running turn gets no card yet', () {
       final items = t.items;
       final lastUser = items.lastIndexWhere((i) => i is UserChatItem);
-      final cut = items.sublist(0, lastUser + 2); // user + first tool of turn 2
+      final cut = items.sublist(0, lastUser + 2);
       expect(turnChanges(cut, running: true), hasLength(1));
       expect(turnChanges(cut), hasLength(2));
     });
@@ -233,7 +225,7 @@ void main() {
     });
 
     test('a group that is still running keeps its card for later', () {
-      final items = t.items.sublist(0, 9); // turn 1 up to the tool calls
+      final items = t.items.sublist(0, 9);
       final rows = deriveRows(items: items, running: true);
       expect(rows.whereType<ChangeCardRow>(), isEmpty);
     });
@@ -255,7 +247,6 @@ void main() {
       expect(file.patch, patch);
       expect(file.patch, patch);
 
-      // 再算一遍时正文已不在摘要缓存的视图里,要从原始参数取回,后面的修改照样对位。
       final edit = tool('whole-write-edit', 'edit', {'file_path': 'f', 'old_string': 'b', 'new_string': 'c'});
       expect(sessionChangesOf([write, edit]).single.patch, '$patch@@ -3,1 +3,1 @@\n-b\n+c\n');
     });

@@ -8,8 +8,6 @@ import 'package:dsh_app/remote/ssh/ssh_host_config.dart';
 import 'package:dsh_app/remote/ssh/ssh_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Synthetic ED25519 key generated only for this regression. It has never
-// authorized a host. OpenSSH bcrypt rounds: 16; this is not a user credential.
 const encryptedKey = '''
 -----BEGIN OPENSSH PRIVATE KEY-----
 b3BlbnNzaC1rZXktdjEAAAAACmFlczI1Ni1jdHIAAAAGYmNyeXB0AAAAGAAAABCUQoklIL

@@ -13,7 +13,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Fixtures follow tawc's link store format 1 (tawcroot/include/linkstore.h at the pinned commit). */
 class TawcrootLinksTest {
     private val files = kotlin.io.path.createTempDirectory("tawc-links").toFile()
     private val base = File(files, "runtime")
@@ -42,15 +41,12 @@ class TawcrootLinksTest {
 
     private fun intent(token: String, source: File, destination: File? = null, op: Int = 3, count: Long = -1): ByteArray {
         val fields = listOf(token, source.path, destination?.path.orEmpty()).map { it.toByteArray(Charsets.UTF_8) }
-        // C intent_hdr is 32 bytes on both shipped LP64 ABIs, including its four trailing padding bytes.
         val header = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN)
             .putInt(0x494c5754).putInt(op).putLong(count)
             .putInt(fields[0].size).putInt(fields[1].size).putInt(fields[2].size)
         return (header.array() + fields[0] + fields[1] + fields[2]).also { File(store, "intent").writeBytes(it) }
     }
 
-    /** The real NEW order, stopped after publishing dst, optionally after moving src to the object.
-     * No recovery model here: every assertion below calls the production TawcrootLinks. */
     private fun interruptedNew(
         token: String = "81",
         sourcePath: String = "root/source.txt",
@@ -77,8 +73,6 @@ class TawcrootLinksTest {
         return source to destination
     }
 
-    /** Given an external-path NEW record, stop after staging and before an EXDEV rollback.
-     * This fixture exercises host recovery, not the C front end's bind routing. */
     private fun externalNewIntent(source: File, destination: File): ByteArray {
         File(store, "link").mkdirs()
         val work = File(store, "work").apply { mkdirs() }
@@ -136,7 +130,6 @@ class TawcrootLinksTest {
         Files.setPosixFilePermissions(home.toPath(), PosixFilePermissions.fromString("---------"))
         try {
             val result = migration().run() as TawcrootLinks.Result.Done
-            // Running as root (some CI containers) reads it anyway.
             if (home.canRead()) return
             assertTrue(result.unseen)
             assertEquals(1, result.unreadableDirs)
@@ -293,7 +286,7 @@ class TawcrootLinksTest {
             assertArrayEquals(journal, File(store, "intent").readBytes())
             assertArrayEquals(counts, File(store, "link/$token.cnt").readBytes())
             assertEquals(TawcrootLinks.PREFIX + token, Files.readSymbolicLink(stage.toPath()).toString())
-            store.deleteRecursively() // independent ADD and DEL interruption fixtures
+            store.deleteRecursively()
         }
     }
 
@@ -302,7 +295,6 @@ class TawcrootLinksTest {
         val source = File(phone, "source.txt").apply { writeText("phone original") }
         val destination = File(phone, "copy.txt")
         val journal = externalNewIntent(source, destination)
-        // A later external entry is not ours to clean up, even if its token matches.
         Files.createSymbolicLink(destination.toPath(), Paths.get(TawcrootLinks.PREFIX + "83"))
         val skill = "root/.dsh/skills/mine/SKILL.md"
         obj("9", "kept skill")

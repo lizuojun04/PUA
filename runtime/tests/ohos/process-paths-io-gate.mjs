@@ -1,5 +1,3 @@
-// Test-only handshake: after the real ReadWriteFs FileHandle.readFile returns,
-// hold the search Worker before it can report a result. No product hook exists.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { isMainThread } from 'node:worker_threads';

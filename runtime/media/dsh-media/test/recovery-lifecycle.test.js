@@ -10,7 +10,6 @@ import { installMedia, Config, selectedRequest } from '../src/index.js';
 import { runtimeSnapshot } from '../src/config.js';
 import { createBudgetLedger } from '../src/budget-ledger.js';
 
-// Real host services and disk recovery; the Agent and provider reply are controlled.
 const enabled = Boolean(process.env.DSH_PREFIX);
 const load = name => import(pathToFileURL(join(resolve(process.env.DSH_PREFIX), 'node_modules/@deepseek-ai', name, 'lib/index.js')));
 const sourceRealpath = fs.realpath;
@@ -99,7 +98,6 @@ for (const interruption of ['none', 'unload', 'refresh']) {
     const entered = Promise.withResolvers(), release = Promise.withResolvers();
     t.after(() => release.resolve());
     const f = await fixture(t);
-    // Delay delivery of the real ENOENT after workspace authorization has finished.
     t.mock.method(fs, 'realpath', async (...args) => {
       try { return await sourceRealpath(...args); }
       catch (error) {
@@ -135,7 +133,6 @@ for (const interruption of ['none', 'unload', 'refresh']) {
       assert.deepEqual(f.events, []);
       assert.deepEqual(f.counts(), { credentialResolutions: 0, queries: 0, creates: 0 });
       if (interruption === 'unload') { assert.equal(disposed, true); return; }
-      // Only the retired registration is cancelled; its replacement can recover.
       result.value = await f.tool().execute({ rid: f.rid }, f.exec);
     }
     assert.equal(result.value.meta.status, 'running');

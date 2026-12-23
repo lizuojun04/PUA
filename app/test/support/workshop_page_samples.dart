@@ -1,11 +1,3 @@
-/// Test-only, immutable page snapshots produced by the real state controllers.
-///
-/// These factories use the repository's existing in-memory test seams. They do
-/// not open HTTP, archives, platform channels, or private files, and instantiate
-/// no widgets. Await a factory, then render its public state in a preview or a
-/// golden test. Its container has already been disposed: disclosure/replacement/
-/// report tokens describe that snapshot and are NOT authorization for a new live
-/// controller. Interactive previews must drive their own live notifier instead.
 library;
 
 import 'dart:async';
@@ -46,9 +38,6 @@ part 'workshop_publish_samples.dart';
 part 'workshop_personal_samples.dart';
 part 'workshop_recovery_samples.dart';
 
-/// All names and attribution are synthetic layout data, not real publications.
-/// Long names are still legal metadata (at most 120 Unicode code points).
-/// Invalid over-limit text is provided separately by the form-error factories.
 enum WorkshopSampleText { shortChinese, longChinese, emoji, english }
 
 WorkshopPublicationInput workshopSampleInput({
@@ -117,8 +106,6 @@ WorkshopCatalogSnapshot _sampleCatalog({List<WorkshopEntry>? entries,
     }), fetchedAt: DateTime.utc(2026, 11, 12), stale: stale,
     refreshError: refreshError, cacheIssue: cacheIssue);
 
-/// A controlled gate. No wall-clock delay or fake timer decides when a
-/// sample is captured. Every caller releases and drains its started operation.
 class _SampleGate {
   final entered = Completer<void>();
   final _release = Completer<void>();

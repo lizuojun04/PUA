@@ -31,7 +31,6 @@ final workshopAutoCoverBuilderProvider = Provider<WorkshopAutoCoverBuilder>((ref
   };
 });
 
-/// Shows the same idle cell that the Worker derives from the uploaded pack.
 Future<Uint8List> workshopGeneratePetThumbnail(PetLibrary library, String id) async {
   final pack = await library.load(id);
   final idle = pack.animations[pack.states['idle']!.first]!;
@@ -92,9 +91,7 @@ class _GeneratedCoverState extends State<_GeneratedCover> {
     Uint8List? bytes;
     try {
       bytes = await Future.sync(widget.generate);
-    } on Object {
-      // A missing or unreadable preview must not stop a submission.
-    }
+    } on Object catch (_) {}
     if (mounted) widget.onResult(bytes);
   }
 

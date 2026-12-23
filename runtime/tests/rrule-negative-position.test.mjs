@@ -1,5 +1,3 @@
-// Exercise the real recurrence API without a Host, timers, or clock replacement.
-// DSH_PREFIX=<isolated patched prefix> node --test runtime/tests/rrule-negative-position.test.mjs
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -24,7 +22,6 @@ test('COUNT skips a month with fewer occurrences than the negative position', ()
   );
   const first = '2027-03-01T09:00:00.000Z';
   const second = '2027-05-03T09:00:00.000Z';
-  // March and May have five Mondays; April has only four.
   assert.equal(rule.next(Date.parse(first) - 1), first);
   assert.equal(rule.next(Date.parse(first)), second);
   assert.deepEqual(rule.resolve(first, Date.parse(first)), {
@@ -72,7 +69,6 @@ test('a negative position skips an empty filtered month', () => {
   );
   const first = '2027-03-29T09:00:00.000Z';
   const next = '2027-05-31T09:00:00.000Z';
-  // No April date is both a Monday and one of 29, 30, 31.
   assert.equal(rule.next(Date.parse(first)), next);
   assert.deepEqual(rule.resolve(first, Date.parse('2027-04-30T23:59:59.999Z')), {
     occurrenceAt: first, nextScheduledAt: next,
@@ -86,7 +82,6 @@ test('negative positions count every time of day before checking the period boun
   );
   const first = '2027-03-01T17:00:00.000Z';
   const second = '2027-05-03T17:00:00.000Z';
-  // Ten March/May candidates make -9 the second; April has only eight.
   assert.equal(rule.next(Date.parse(first) - 1), first);
   assert.equal(rule.next(Date.parse(first)), second);
   assert.deepEqual(rule.resolve(first, Date.parse(first)), {

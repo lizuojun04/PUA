@@ -1,5 +1,3 @@
-// Real 0.3 Loader, HMR watcher, manifests and native WebSocket routes.
-// The plugin and its data source are controlled; no provider or App is required.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -63,7 +61,6 @@ export function apply(ctx) {
   ctx = await boot('dsh', config, [], c => {
     core = new NativeCore(c, effectiveLimits({}), 'test');
     c.provide('dshGo', core.service); c.provide('probe', probe);
-    // Match the bridge's native lifecycle invalidation, including its timers.
     for (const name of ['internal/plugin', 'internal/status']) c.on(name, () => {
       probe.dirtyEvents++; core.markDirty();
     });
@@ -73,8 +70,6 @@ export function apply(ctx) {
   const hmr = ctx.hmr[Symbol.for('cordis.original')];
   const runExclusive = hmr.runExclusive.bind(hmr);
   let observed;
-  // Observe completion of the actual watcher's transaction without replacing
-  // its operation, module comparison or reload decisions.
   t.mock.method(hmr, 'runExclusive', operation => {
     const result = runExclusive(operation);
     if (observed) { probe.hmrTransactions++; result.then(observed.resolve, observed.reject); observed = undefined; }
@@ -86,8 +81,6 @@ export function apply(ctx) {
     await write(which, version, declared);
     const timer = setTimeout(() => done.reject(Error('HMR did not observe the manifest write')), 2000);
     try { await done.promise; } finally { clearTimeout(timer); }
-    // Expire only the catalog's wall-clock cache; stream scheduling keeps its
-    // real monotonic clock and the actual HMR transaction has already finished.
     if (realClock) await delay(2100);
     else t.mock.timers.tick(5000);
   };
@@ -150,9 +143,6 @@ for (const mode of ['late', 'queued', 'withdrawn']) test(`panel ${mode} data ret
   if (mode === 'queued') {
     const gate = Promise.withResolvers(), schedule = globalThis.setTimeout;
     let held = 0;
-    // Gate only the real flush callback scheduled synchronously by this emit.
-    // Restore the timer API before HMR; even a slow watcher must finish before
-    // that callback runs. Other cases retain completely uncontrolled timers.
     const hold = t.mock.method(globalThis, 'setTimeout', (callback, delay, ...args) => {
       held++;
       return schedule(() => { void gate.promise.then(() => callback(...args)); }, delay);
@@ -189,8 +179,6 @@ for (const change of [false, true]) test(`panel ${change ? 'obsolete' : 'current
   for (let i = 0; i < 5; i++) f.subscribe(`pending-${i}`, `pending-${i}`);
   f.send({ t: 'ping', at: 1 }); await f.next(m => m.t === 'pong' && m.at === 1);
   assert.equal(f.probe.rejectors.length, 5);
-  // No pending producer emits or flushes. Let the boot changed timer finish;
-  // then a manifest-only watcher transaction need not retire those feeds yet.
   await delay(350);
   assert.equal(f.core.changedTimer, undefined);
   const dirtyEvents = f.probe.dirtyEvents;

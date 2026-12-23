@@ -1,11 +1,3 @@
-// Native plugin protocol v1 against a running `dsh web` with pua-bridge and the fixture plugins
-// (runtime/tests/run-native-tests.sh). Node built-ins only.
-//
-//   node runtime/tests/native-bridge.mjs <base-url> <launch-token> [--empty] [--shipped]
-//
-// --shipped: the bridge runs with its default timers (runtime/test-host.sh inside the rootfs), so
-// the heartbeat / idle / linger checks that need the shortened test timers are skipped.
-// DSH_GO_BRIDGE_LIB points at the bridge's lib/native directory when the repo is not around.
 import http from "node:http";
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -63,7 +55,6 @@ function request(method, path, { headers = {}, body } = {}) {
   });
 }
 
-/** Minimal WebSocket client: masked frames out, JSON messages in, answers pings unless told not to. */
 function wsConnect(headers = {}, { answerPings = true } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request({
@@ -88,7 +79,6 @@ function wsConnect(headers = {}, { answerPings = true } = {}) {
         send(obj) { if (!socket.destroyed) socket.write(WS.encodeFrame(0x1, typeof obj === "string" ? obj : JSON.stringify(obj), { mask: true })); },
         raw(frame) { socket.write(frame); },
         close() { try { socket.write(WS.encodeFrame(0x8, Buffer.from([0x03, 0xe8]), { mask: true })); } catch {} socket.end(); },
-        /** Next message matching `pred` (consumed), or undefined after `ms`. */
         next(pred = () => true, ms = 3000) {
           const i = queue.findIndex(pred);
           if (i >= 0) return Promise.resolve(queue.splice(i, 1)[0]);
@@ -131,7 +121,6 @@ function wsConnect(headers = {}, { answerPings = true } = {}) {
 
 const withTimeout = (p, ms, fallback) => Promise.race([p, sleep(ms).then(() => fallback)]);
 
-// ------------------------------------------------------------------ login
 section("login");
 const login = await request("GET", `/?token=${encodeURIComponent(token)}`);
 const setCookie = [].concat(login.headers["set-cookie"] ?? []).find((c) => c.startsWith("dsh-auth-"));
@@ -173,7 +162,6 @@ if (EMPTY) {
   process.exit(failed ? 1 : 0);
 }
 
-// ------------------------------------------------------------------ guard
 section("guard: every native route needs the cookie");
 for (const [method, path] of [["GET", "/pua/v1/capabilities"], ["GET", `/pua/v1/contributions?${CAPS}`], ["GET", `/pua/v1/views/${USAGE}/usage`], ["POST", "/pua/v1/invoke"], ["GET", `/pua/v1/assets/${STATIC}/img/dot.png`]]) {
   const anon = await request(method, path, method === "POST" ? { body: { v: 1 } } : {});
@@ -186,7 +174,6 @@ check(anonWs.status === 401, `WS stream without cookie -> ${anonWs.status}`);
 const evilWs = await wsConnect({ ...C, origin: "http://evil.example" });
 check(evilWs.status === 403, `WS stream cookie + cross-site Origin -> ${evilWs.status}`);
 
-// ------------------------------------------------------------------ contributions
 section("contributions");
 await sleep(300);
 const c1 = await contributions();
@@ -238,7 +225,6 @@ check(v2.status === 400 && v2.json?.error?.code === "unsupported-version", `v=2 
 const listsBridge = pkgs.includes("pua-bridge") || pkgs.some((p) => p.startsWith("@deepseek-ai/"));
 check(!listsBridge, "bridge and official packages are never listed");
 
-// ------------------------------------------------------------------ views
 section("views");
 const vu = await get(`/pua/v1/views/${USAGE}/usage?${CAPS.replace("zh-CN", "en")}&sessionId=s1`);
 check(vu.status === 200 && vu.json?.title === "Usage" && vu.json.view?.type === "stack" && vu.json.view.title === "usage s1", `usage view -> ${vu.status} ${vu.json?.view?.title}`);
@@ -261,7 +247,6 @@ check(vbad.status === 400 && vbad.json?.error?.code === "bad-request", `control 
 const vtools = await get(`/pua/v1/views/${QUICK}/tools?${CAPS}`);
 check(vtools.status === 200 && vtools.json?.view?.children?.[0]?.text === "locale=zh-CN", "quick tools view");
 
-// ------------------------------------------------------------------ stream
 section("stream");
 const ws = await wsConnect(C);
 check(ws.status === 101, `WS upgrade with cookie -> ${ws.status}`);
@@ -313,14 +298,10 @@ if (!SHIPPED) {
 }
 ws.send({ t: "unsub", sub: "st" });
 
-// reconnect + catch-up
 const lastRev = p2.rev;
 ws.close();
 await ws.closed;
 await get(`/native-fixture/emit?scope=${encodeURIComponent('{"sessionId":"s1"}')}&n=2`);
-// The fixture's emit is coalesced asynchronously. Observe the new revision
-// before reconnecting, or a fast runner can legitimately receive sync for the
-// old revision while the timer has not published the requested count yet.
 let published;
 const publishDeadline = Date.now() + 2000;
 do {
@@ -335,15 +316,12 @@ ws2.send({ t: "hello", v: [1], locale: "en" });
 await ws2.next((m) => m.t === "welcome");
 ws2.send({ t: "sub", sub: "s1", pkg: USAGE, id: "usage", scope: { sessionId: "s1" }, rev: lastRev });
 let catchup = await ws2.next((m) => m.sub === "s1");
-// The emit HTTP response is not a feed publication barrier. If the 4 Hz flush
-// is still pending, attach first confirms the old published rev, then patches it.
 if (catchup?.t === "sync") {
   check(catchup.rev === lastRev, `pending flush -> sync at requested rev ${catchup.rev}`);
   const update = await ws2.next((m) => m.sub === "s1");
   check(update?.t === "patch" && update.base === lastRev && typeof update.rev === "string" && update.rev !== lastRev
     && JSON.stringify(update.merge) === '{"count":8,"nested":{"b":8}}',
     `pending flush -> exact patch from old rev: ${JSON.stringify(update)}`);
-  // Preserve the stale-rev/full-snapshot assertion after observing publication.
   ws2.send({ t: "sub", sub: "s1", pkg: USAGE, id: "usage", scope: { sessionId: "s1" }, rev: lastRev });
   catchup = await ws2.next((m) => m.sub === "s1");
   check(catchup?.rev === update?.rev, "stale-rev snapshot uses the published patch rev");
@@ -353,7 +331,6 @@ ws2.send({ t: "sub", sub: "s1", pkg: USAGE, id: "usage", scope: { sessionId: "s1
 const currentSync = await ws2.next((m) => m.sub === "s1");
 check(currentSync?.t === "sync" && currentSync.rev === catchup.rev, "re-sub with current rev -> sync");
 
-// protocol errors, idle, limits
 const bad1 = await wsConnect(C);
 bad1.send({ t: "sub", sub: "a", pkg: USAGE, id: "usage" });
 check(await withTimeout(bad1.closed, 3000, "open") === 1008, "first frame not hello -> close 1008");
@@ -383,7 +360,6 @@ const ninth = await wsConnect(C);
 check(await withTimeout(ninth.closed, 3000, "open") === 1013, "9th connection -> 1013");
 for (const c of extraConns) c.close();
 
-// ------------------------------------------------------------------ invoke
 section("invoke");
 const tr = await invoke({ pkg: QUICK, id: "translate", surface: "composer.actions", scope: { sessionId: "s1" }, context: { draft: "D", clipboard: "hello" }, locale: "zh-CN" });
 check(tr.status === 200 && JSON.stringify(tr.json?.effects) === '[{"type":"insert","text":"EN(hello)|draft=absent"},{"type":"toast","text":"已翻译"}]', `translate -> ${tr.status} ${JSON.stringify(tr.json?.effects)} (undeclared draft stripped) in ${tr.ms} ms`);
@@ -438,7 +414,6 @@ check(plain.status === 415, `text/plain -> ${plain.status}`);
 const getInv = await get("/pua/v1/invoke");
 check(getInv.status === 405, `GET invoke -> ${getInv.status}`);
 
-// ------------------------------------------------------------------ deferred results (§4.7)
 section("deferred results");
 const dws = await wsConnect(C);
 dws.send({ t: "hello", v: [1], locale: "en" });
@@ -487,7 +462,6 @@ check(d6.status === 200 && d6.json?.pending === undefined && d6.json.issues[0]?.
 const d7 = await later("eager");
 const done7 = await dws.next((m) => m.pending === d7.json?.pending?.id, 2000);
 check(done7?.effects?.[0]?.text === "eager" && d7.json.issues.some((i) => i.message.includes("ignored next to pending")), "effects next to pending are ignored (issue), eager Promise result delivered");
-// cancel
 const ha = await later("hold", { value: { tag: "a" } });
 bystander.send({ t: "cancel", pending: ha.json?.pending?.id });
 check(await dws.next((m) => m.pending === ha.json?.pending?.id, 400) === undefined, "cancel from another connection is ignored");
@@ -496,7 +470,6 @@ const voidA = await dws.next((m) => m.pending === ha.json?.pending?.id, 2000);
 check(voidA?.t === "void" && voidA.reason === "cancelled" && (await quickState()).aborted.includes("hold:a"), "cancel -> void cancelled, plugin sees abort");
 dws.send({ t: "cancel", pending: ha.json?.pending?.id });
 check(await dws.next((m) => m.pending === ha.json?.pending?.id, 300) === undefined, "settles exactly once");
-// per-plugin limit
 const hb = await later("hold", { value: { tag: "b" } });
 const hc = await later("hold", { value: { tag: "c" } });
 const hd = await later("hold", { value: { tag: "d" } });
@@ -504,7 +477,6 @@ check(hb.json?.pending && hc.json?.pending && hd.status === 429 && hd.json?.erro
   `third concurrent pending -> ${hd.status} ${hd.json?.error?.code}`);
 const usageWhileFull = await invoke({ pkg: USAGE, id: "usage", surface: "panel", action: "bump", scope: { sessionId: "s1" } });
 check(usageWhileFull.status === 200, "the limit is per plugin");
-// disconnect voids
 dws.close();
 await dws.closed;
 await sleep(200);
@@ -524,7 +496,6 @@ await dws2.next((m) => m.pending === he.json?.pending?.id, 1000);
 dws2.close();
 bystander.close();
 
-// ------------------------------------------------------------------ assets
 section("assets");
 const dot = await get(`/pua/v1/assets/${STATIC}/img/dot.png`);
 check(dot.status === 200 && dot.headers["content-type"] === "image/png" && dot.raw.length === 69 && dot.headers.etag, `png -> ${dot.status} ${dot.headers["content-type"]} ${dot.raw.length} B`);
@@ -535,7 +506,6 @@ for (const p of [`${STATIC}/notes.txt`, `${STATIC}/img%2F..%2F..%2Fpackage.json`
   check((r.status === 404 || r.status === 400) && !r.headers["content-type"]?.startsWith("image/"), `asset ${p} -> ${r.status} (refused)`);
 }
 
-// ------------------------------------------------------------------ isolation + degradation
 section("misbehaving plugin: contained, then degraded");
 const watch = await wsConnect(C);
 watch.send({ t: "hello", v: [1] });
@@ -574,7 +544,6 @@ check(inv.status === 200 && inv.json?.v === 1 && inv.json.routeGuard === true, `
 const attr = (await get("/native-fixture/attribution")).json;
 check(typeof attr?.error === "string" && attr.error.includes("plugin context"), `service used without a plugin context throws: ${attr?.error}`);
 
-// ------------------------------------------------------------------ cache invalidation
 section("plugin disable / enable");
 watch.drain();
 const beforeToggle = await contributions();
@@ -602,7 +571,6 @@ await get("/native-fixture/toggle?entry=fx-static&disabled=0");
 watch.close();
 ws2.close();
 
-// feed linger: after the last subscriber leaves, data() is cancelled
 if (!SHIPPED) {
   const before = (await get("/native-fixture/state")).json;
   await sleep(2200);
@@ -610,7 +578,6 @@ if (!SHIPPED) {
   check(after.dataCancels > before.dataCancels && after.feeds.length === 0, `feeds cancelled after linger (cancels ${before.dataCancels} -> ${after.dataCancels}, live ${after.feeds.length})`);
 }
 
-// rate limit last (it drains the bucket)
 section("rate limit");
 const burst = await Promise.all(Array.from({ length: 12 }, () => invoke({ pkg: USAGE, id: "usage", surface: "panel", action: "bump", scope: { sessionId: "rl" } })));
 const limited = burst.filter((r) => r.status === 429);

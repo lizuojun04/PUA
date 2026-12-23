@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real registry/Core/worker and owner ledger. Only device reads and strict cleanup are fixtures. */
 class PhoneScreenWorkersTest {
     private class Fixture : AutoCloseable {
         val time = AtomicLong(1_000)
@@ -108,13 +107,12 @@ class PhoneScreenWorkersTest {
         try {
             waitFor(bgEntered)
             val b = f.pool.submit<ToolOutput> { f.call("B", false) }
-            waitFor(mainEntered) // Old shared worker cannot reach this while A is held.
+            waitFor(mainEntered)
             assertSame(f.backgrounds.single(), f.task("A").activeWorker)
             assertSame(f.main, f.task("B").activeWorker)
             assertEquals(1, f.backgrounds.size)
             val next = f.pool.submit<ToolOutput> { f.call("A") }
             mainExit.countDown(); assertFalse(b.get(5, TimeUnit.SECONDS).isError)
-            // The MAIN queue is now usable, but the same Task cannot leave its live BG body.
             try { next.get(100, TimeUnit.MILLISECONDS); fail("same task crossed its BG body") }
             catch (_: TimeoutException) { }
             bgExit.countDown(); assertFalse(a.get(5, TimeUnit.SECONDS).isError)
@@ -155,7 +153,6 @@ class PhoneScreenWorkersTest {
             val b = f.pool.submit<ToolOutput> { f.call("B", false) }
             waitFor(waiting); assertEquals(1, f.backgrounds.size)
             exit.countDown(); assertFalse(handoff.get(5, TimeUnit.SECONDS).isError)
-            // Handoff is not the special confirmed-open MAIN loan; its MAIN remains held.
             assertFalse(b.isDone)
             f.end("A"); assertFalse(b.get(5, TimeUnit.SECONDS).isError)
         } finally { exit.countDown() }
@@ -192,7 +189,7 @@ class PhoneScreenWorkersTest {
             assertTrue(a.get(5, TimeUnit.SECONDS).isError)
             assertTrue(f.task("A").running)
             assertSame(f.backgrounds.single(), f.task("A").activeWorker)
-            assertFalse(f.call("B").isError) // Unrelated metadata still progresses on MAIN.
+            assertFalse(f.call("B").isError)
             val next = f.pool.submit<ToolOutput> { f.call("A") }
             try { next.get(100, TimeUnit.MILLISECONDS); fail("same task left a live timed-out body") }
             catch (_: TimeoutException) { }
@@ -239,7 +236,6 @@ class PhoneScreenWorkersTest {
             bgExit.countDown(); mainExit.countDown()
             assertTrue("Retired BACKGROUND screen read must return an error", a.get(5, TimeUnit.SECONDS).isError)
             assertTrue("Retired MAIN apps read must return an error", b.get(5, TimeUnit.SECONDS).isError)
-            // A cancelled call returns before its physical-drain settlement callback.
             waitFor(released)
             assertTrue(old.resourcesReleased); assertNull(old.backgroundWorker)
             f.apps = {}; assertFalse(f.call("new").isError)
@@ -253,7 +249,7 @@ class PhoneScreenWorkersTest {
         f.clipboard = {
             entered.countDown()
             hold(release, interrupted)
-            Thread.interrupted() // Model a device call that consumes the stop signal.
+            Thread.interrupted()
             SysResult(true, marker)
         }
         val result = f.pool.submit<ToolOutput> {
@@ -296,7 +292,6 @@ class PhoneScreenWorkersTest {
         assertFalse(f.call(null, true).isError)
         val old = checkNotNull(f.task(null).backgroundWorker)
         assertTrue(probeLane(old) is SerialWorker.Outcome.Done)
-        // Delayed inactive listener: the actual run rollover must still clean the old resource.
         f.legacy.endTask()
         assertFalse(f.call(null).isError)
         assertNull(f.task(null).backgroundWorker); assertEquals(1, f.backgrounds.size)

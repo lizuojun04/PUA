@@ -44,10 +44,8 @@ export class VirtualSubprocessRuntime {
   #concurrent;
 
   constructor({ workspaceRoots, temporaryRoot, onSpillFailure = () => {} } = {}, internals = {}) {
-    // Explicit trusted test seam; never read from Worker messages or DSH config.
     this.#createOwnedGitServer = internals.createOwnedGitServer ?? createOwnedGitServer;
     this.#selectExternal = internals.selectExternal;
-    // The owner's Linux backend, looked up when a shell starts.
     this.#linux = internals.linux ?? (() => undefined);
     this.#concurrent = internals.concurrent === true;
     if (typeof this.#createOwnedGitServer !== 'function') throw new TypeError('Invalid owned-resource server factory');
@@ -64,7 +62,6 @@ export class VirtualSubprocessRuntime {
       }
       return canonical;
     };
-    // 验证所有宿主输入后才分配自身资源；配置拒绝不能留下新 mkdtemp。
     this.workspaceRoots = distinctRoots(workspaceRoots.map(root => isLogicalWorkspacePath(root)
       ? processWorkspaceGrant(root).mountPoint : directory(root, 'workspaceRoots')));
     if (temporaryRoot !== undefined) this.temporaryRoot = directory(temporaryRoot, 'temporaryRoot');
@@ -107,7 +104,6 @@ export class VirtualSubprocessRuntime {
   }
 
   async spawnTerminal(spec) {
-    // No process will consume the ticket after this PTY request is refused.
     const argv = spec?.argv;
     const prepared = argv?.[0] === confinedProgram && argv.length === 2 ? this.prepared.get(argv[1]) : undefined;
     if (prepared) {
@@ -153,8 +149,6 @@ export class VirtualSubprocessRuntime {
     const started = Promise.withResolvers();
     let didStart = false;
     started.promise.catch(() => {});
-    // The original promises still reject to callers; attach internal observers
-    // so a cleanup failure before a caller begins awaiting is never unhandled.
     completion.promise.catch(() => {});
     gone.promise.catch(() => {});
     const collected = {};
@@ -208,9 +202,6 @@ export class VirtualSubprocessRuntime {
       if (state.settled || state.finishing) return;
       state.finishing = true;
       state.resources?.stop();
-      // Worker exit plus stdout/stderr drain is the first barrier. Drain parent I/O and
-      // replies, then exact cleanup/FD close/ledger release, before any lifetime
-      // promise settles or this lane can start its following job.
       Promise.resolve().then(async () => {
         const failures = [];
         try { await state.resources?.finish({ cancelled: state.stopped }); } catch (error) { failures.push(error); }
@@ -246,8 +237,6 @@ export class VirtualSubprocessRuntime {
         finally { signal?.removeEventListener('abort', abort); }
       },
       start: () => {
-        // finish drains asynchronously. A queued start must not create a new
-        // Worker after a same-stack cancel already began that finish barrier.
         if (state.stopped || state.finishing || state.settled || state.worker) return;
         lane.active = handle;
         try {
@@ -269,14 +258,12 @@ export class VirtualSubprocessRuntime {
             : (!this.roots.some(root => isInside(root, cwd)) || !statSync(cwd).isDirectory())) {
             throw Object.assign(new Error('EACCES: 工作目录不在授权工作区内'), { code: 'EACCES' });
           }
-          // 没有会话票据的调用只保守取得本次 cwd；不能推断它拥有其他宿主根。
           const roots = grant ? [this.temporaryRoot] : distinctRoots([policy?.workspaceRoot ?? cwd, this.temporaryRoot]);
           if (!grant && !roots.some(root => isInside(root, cwd))) {
             throw Object.assign(new Error('EACCES: OHOS_SANDBOX_DENIED: 工作目录不在本次会话授权根内'), { code: 'EACCES' });
           }
           const env = { ...scrubbedParentEnv(), ...spec.env, TMPDIR: this.temporaryRoot };
           for (const [key, value] of Object.entries(env)) if (value === undefined) delete env[key];
-          // Worker 通过继承 --import 重新建立测试标记；环境变量不能启用仿真。
           const workerEnv = { ...env };
           if (grant) workerEnv.DSH_GO_OHOS_NATIVE_LIBRARY_DIR = processGrantNativeDirectory();
           if (globalThis[Symbol.for('dsh.go.ohos.sim')] === true && process.env.DSH_GO_OHOS_SIM_PLATFORM) {
@@ -319,8 +306,6 @@ export class VirtualSubprocessRuntime {
             });
             worker = new Worker(new URL('./worker.mjs', import.meta.url), {
               workerData: {
-                // This fixed provider entry is independent of DSH's plugin
-                // profile. Do not bootstrap that profile in its scrubbed env.
                 dshOhosVirtualProcess: { protocol: 1 },
                 ...(state.workspace ? { dshOhosWorkspaceGrants: { mounts: state.workspace.mounts } } : {}),
                 argv: [name, ...argv.slice(1)], cwd, policy,
@@ -369,14 +354,9 @@ export class VirtualSubprocessRuntime {
           });
           worker.once('exit', exitCode => {
             input?.destroy();
-            // Worker events retain the script integer; the subprocess seam exposes a POSIX status.
             if (nodeTask) state.outcome = { exitCode: exitCode & 0xff, signal: null };
             if (!state.outcome && !state.failure && !state.stopped) state.failure = new Error(`虚拟进程 worker 未报告结果，退出码 ${exitCode}`);
             workerExited = true;
-            // A paused Worker readable can still contain bytes after its exit
-            // event. Drain that finite tail before sealing the public streams.
-            // Once execution is gone, pending consumer backpressure must not
-            // hold cancellation/join open indefinitely.
             for (const [sink, resume] of drainListeners) { sink.removeListener('drain', resume); resume(); }
             finishWorker();
           });
@@ -415,8 +395,6 @@ export class VirtualSubprocessRuntime {
       const observations = await Promise.allSettled(handles.map(handle => handle.waitForExit()));
       const failures = new Set(this.#resourceFailures);
       for (const result of observations) if (result.status === 'rejected') failures.add(result.reason);
-      // Preserve unresolved ownership evidence, including a caller-independent
-      // temporary root. Never recursively remove it after a resource failure.
       if (failures.size === 1) throw [...failures][0];
       if (failures.size) throw new AggregateError([...failures], 'Virtual process resources did not dispose cleanly');
       const owner = this.#temporaryOwner;

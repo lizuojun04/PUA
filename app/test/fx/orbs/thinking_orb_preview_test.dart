@@ -1,12 +1,5 @@
 // Portions derived from Libraries.dev Thinking orbs (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// Preview frames for eyeballing the port against the original. Runs only when
-// asked: flutter test --dart-define=FX_PREVIEW_OUT=<dir> test/fx/orbs/thinking_orb_preview_test.dart
-//
-// - grid_<ink>_<theme>_<size>.png: every state (rows) frozen at the golden
-//   instants 0.6 / 1.7 / 3.3 / 5.1 (columns), at 3x.
-// - anim/NNN.png: the live ticker, 25 fps, 64 and 20 beside a label, light and
-//   dark app themes.
 
 import 'dart:io';
 import 'dart:ui' as ui;

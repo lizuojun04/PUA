@@ -12,9 +12,6 @@ const _request = 'phone-request-1';
 const _instance = 'host-instance-1';
 const _hostTime = 1795260000123;
 
-// Captured from actual A02h routes by checks/A02d-wire-fixtures.mjs.
-// oldRoute is the exact original da7980270 companion route response.
-// Embed the literal payloads so these tests do not require Node or a runtime.
 const _hostWireJson = r'''
 {
   "forbidden": {
@@ -404,8 +401,6 @@ class _Probe {
   }
 }
 
-/// The real HttpClient performs every exchange; this observes its opening
-/// boundary so the durable callback order is checked before any socket work.
 class _ObservedHttpClient implements HttpClient {
   final delegate = HttpClient();
   void Function(String method)? onOpen;
@@ -681,8 +676,6 @@ void main() {
     expect(host.bodies.last?['provider'], 'selected-provider');
     expect(host.bodies.last?['model'], 'selected-model');
 
-    // The private image route can prove fetch while its adapter still exposes
-    // only runtime-normalized usage. It does not become DeepSeek raw usage.
     const selected = ModelSelection(provider: 'selected-provider', model: 'selected-model');
     host.capability = {
       ..._capability(generic: true),
@@ -803,8 +796,6 @@ void main() {
   test('an older host rejecting followup proves unsent without a fallback POST', () async {
     final cap = (await client.readCompanionAuxiliaryCapability(_session))!;
     final probe = _Probe();
-    // Literal validation error from the owner B bridge, whose kind allowlist
-    // has only extract/consolidate. This is an explicit current preflight.
     host.answer = (request) => _json(request, {
       'error': {'code': 'companion/auxiliary-invalid-request', 'message': 'Invalid companion auxiliary request'},
       'dispatched': false,
@@ -954,7 +945,6 @@ void main() {
         final wire = _wire(name);
         final body = Map<String, Object?>.from(wire['body']! as Map);
         final code = (body['error']! as Map)['code'];
-        // Only this explicit fault variant changes the captured wire payload.
         if (forceFalse) body['dispatched'] = false;
         host.answer = (request) => _json(request, body, status: wire['status']! as int);
         await expectLater(
@@ -996,7 +986,6 @@ void main() {
   test('429 status variant of the actual busy payload can release', () async {
     final cap = (await client.readCompanionAuxiliaryCapability(_session))!;
     final probe = _Probe();
-    // The captured A02h busy status is 409. This is an explicit status variant.
     host.answer = (request) => _json(request, _wire('busy')['body'], status: 429);
     await expectLater(
       _call(client, cap, probe),
@@ -1029,7 +1018,6 @@ void main() {
           ..statusCode = 429
           ..headers.contentType = contentType
           ..write(body);
-        // The error body is deliberate; the server closes the response normally.
         await request.response.close();
       };
       await expectLater(
@@ -1204,8 +1192,6 @@ void main() {
     expect(host.paths, hasLength(2));
     expect(host.bodies, everyElement(isNull));
 
-    // Allowing unavailable raw usage must not admit an image route whose
-    // physical dispatch is still unknown, even when its other fields match.
     host.capability = {
       ..._capability(),
       'kind': 'screen',
@@ -1323,11 +1309,7 @@ void main() {
       await finish.future;
       try {
         await request.response.close();
-      } on HttpException {
-        // The caller owns the abort.
-      } on SocketException {
-        // The caller owns the abort.
-      }
+      } on HttpException catch (_) {} on SocketException catch (_) {}
     };
     final expected = expectLater(
       _call(client, cap, probe, abort: abort),

@@ -1,9 +1,5 @@
 // Portions derived from Libraries.dev Voice ring (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// VoiceRing (VoiceRing.tsx, VoiceOrb.tsx, presets.ts): the two aura types of
-// the author's voice orbs. Every frame the follower reads the level, shapes
-// and smooths it, the type's geometry is built, leaned toward the voice, and
-// painted — as light for `ring`, as lit tubes for `mono`.
 
 import 'dart:math' as math;
 
@@ -24,30 +20,18 @@ export 'aura.dart' show auraSpectrum;
 export 'frame.dart' show SpectrumStop;
 export 'voice.dart' show VoiceRingEmotion, VoiceRingLevel;
 
-/// 光环的画法：`ring` 一条带光谱的玻璃光带；`mono` 两圈灰色管子，有声音时张开成转动的球。
 enum VoiceRingType { ring, mono }
 
-/// 对话状态：
-/// - `idle` 等人开口：不听输入，很慢地漂；
-/// - `listening` 轮到用户：跟着 [VoiceRing.level]（通常是麦克风）；
-/// - `speaking` 轮到助手：跟着 [VoiceRing.level]（通常是朗读播放）；
-/// - `processing` 在想：不听输入，各自的「干活」动作（光谱转圈、高光扫过）。
 enum VoiceRingState { idle, listening, speaking, processing }
 
-/// 深浅：`auto` 跟 `Theme.of(context).brightness`。
 enum VoiceRingTheme { auto, dark, light }
 
-/// 光环的颜色：`ring` 的光谱，和一个可选的整体染色（作者的 `color`）。
 @immutable
 class VoiceRingPalette {
   const VoiceRingPalette({required this.spectrum, this.tint});
 
-  /// 作者原版的光谱：珊瑚、粉、紫、蓝。
   static const VoiceRingPalette original = VoiceRingPalette(spectrum: auraSpectrum);
 
-  /// 跟主题色走：作者的光谱换成主色相邻的几种色相（作者给情绪换色的同一套算法，
-  /// 左右各摆 36°），再在 OKLab 里把彩度压到 0.65；灰主题（石墨）只留一点颜色。
-  /// 明暗沿用作者每一档自己的亮度，所以光带的冷暖起伏还在。
   factory VoiceRingPalette.of(ColorScheme scheme) {
     final p = scheme.primary;
     final r = p.r * 255;
@@ -55,16 +39,13 @@ class VoiceRingPalette {
     final b = p.b * 255;
     final hue = toHsl(r, g, b).$1;
     final (_, la, lb) = toLab(r, g, b);
-    // every preset but graphite clears 0.045 even in its paler dark-theme primary
     final colourful = smoothstep(0.012, 0.045, math.sqrt(la * la + lb * lb));
     final themed = [for (final s in auraSpectrum) recolourStop(s, hue, spectrumSwing, 1)];
     return VoiceRingPalette(spectrum: gradeSpectrum(themed, chroma: 0.65 * (0.18 + 0.82 * colourful)));
   }
 
-  /// `[offset 0–1, r, g, b(0–255)]`，从正上方顺时针读，最后一档回到第一档。
   final List<SpectrumStop> spectrum;
 
-  /// 整体染色：`ring` 的光谱往它靠 85%，`mono` 的灰管换成它的明暗。
   final Color? tint;
 
   @override
@@ -75,14 +56,6 @@ class VoiceRingPalette {
   int get hashCode => Object.hash(tint, Object.hashAll(spectrum));
 }
 
-/// 会听的光环（Libraries.dev Voice ring 的移植）。
-///
-/// 只画，不开麦克风：[level] 由外面给，每帧读一次。App 的通话电平是 dB 映射过的，
-/// 先过 [VoiceRingLevel.mic] / [VoiceRingLevel.playback] 再给它。
-///
-/// 布局占 [size]×[size]；给了 [direction] 时会朝那边倾、画到盒子外面去（最多到屏幕
-/// 边缘前 32 像素），盒子本身不变。系统「减弱动态」时环境动作全停，只有声音还会让它
-/// 变大变亮，和作者一样；没声音可跟时只画一张静止帧。
 class VoiceRing extends StatefulWidget {
   const VoiceRing({
     super.key,
@@ -102,33 +75,24 @@ class VoiceRing extends StatefulWidget {
 
   final VoiceRingType type;
 
-  /// 状态切换是缓过去的，不会跳。
   final VoiceRingState state;
 
-  /// 逻辑像素，按 200 设计。
   final double size;
 
-  /// 0–1 的音量，每帧读一次；`listening` / `speaking` 才听。
   final double Function()? level;
 
-  /// 输入增益，安静的来源调高。
   final double sensitivity;
 
-  /// 时钟倍速。
   final double speed;
 
   final VoiceRingTheme theme;
 
-  /// 情绪：颜色缓缓染进来、互相交叉淡变，null 时淡出。
   final VoiceRingEmotion? emotion;
 
-  /// 声音从哪边来，−1 左 … 1 右；有声音时朝那边倾，静下来回中间。null 不倾。
   final double? direction;
 
-  /// null 时跟主题色（[VoiceRingPalette.of]）；[VoiceRingPalette.original] 是作者原色。
   final VoiceRingPalette? palette;
 
-  /// 停在当前帧。
   final bool paused;
 
   final String? semanticLabel;
@@ -189,7 +153,6 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
 
     if (_loops) {
       if (!_ticker.isActive) {
-        // the gap while stopped is not time the ring lived through
         _lastStep = null;
         _lastPaint = null;
         _ticker.start();
@@ -198,7 +161,6 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
       _stillKey = null;
     } else {
       if (_ticker.isActive) _ticker.stop();
-      // a still ring repaints once when what it shows changes
       final key = Object.hash(w.type, w.size, w.state, w.emotion, w.direction, w.speed, palette, _dark, _reduced);
       if (key != _stillKey || _engine.frame == null) {
         _stillKey = key;
@@ -209,7 +171,6 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
 
   void _tick(Duration elapsed) {
     final now = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
-    // 120 Hz would double the paint work for no visible gain
     if (_lastPaint != null && now - _lastPaint! < 1 / 62) return;
     _lastPaint = now;
     final dt = _lastStep == null ? 1 / 60 : math.min(0.05, now - _lastStep!);
@@ -221,7 +182,6 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
     _step(dt);
   }
 
-  /// The room from the ring's box to the screen's edges, short by the margin.
   void _measure() {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
@@ -267,7 +227,6 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   }
 }
 
-/// A type's tuning (presets.ts), designed at 200 px.
 class _Preset {
   const _Preset({
     required this.speed,
@@ -278,16 +237,12 @@ class _Preset {
     required this.lean,
   });
 
-  /// Ring seconds per real second, on both clocks.
   final double speed;
 
-  /// The voice clock runs at 1 + driveGain × level.
   final double driveGain;
 
-  /// How much a voice speeds the type up.
   final double voiceSpeed;
 
-  /// Segments per ring at 200 px; they scale with size^0.5.
   final int segs;
   final int minSegs;
   final LeanAmounts lean;
@@ -299,20 +254,14 @@ class _Preset {
 }
 
 const _ringPreset = _Preset(speed: 1.6, driveGain: 2, voiceSpeed: 0.9, segs: 140, minSegs: 24, lean: ringLean);
-// a voice spins mono up a long way: waiting it drifts, speaking it turns and
-// morphs quickly
 const _monoPreset = _Preset(speed: 1.2, driveGain: 4, voiceSpeed: 1, segs: 180, minSegs: 48, lean: monoLean);
 
-// The follower's defaults (VoiceOrb props): noise gate, rise and settle
-// times, the breathing kept under the voice, and the waiting pace.
 const double _threshold = 0.04;
 const double _attack = 0.06;
 const double _release = 0.32;
 const double _idle = 0.1;
 const double _calm = 0.4;
 
-/// One ring's living state, stepped once per drawn frame; the painter
-/// listens to it.
 class _RingEngine extends ChangeNotifier {
   final VoiceFollower _follower = VoiceFollower();
   final GlowFollower _glow = GlowFollower();
@@ -361,8 +310,6 @@ class _RingEngine extends ChangeNotifier {
     }
   }
 
-  /// How far the canvas may reach past the box: as far as the lean can carry
-  /// the ring, but no further than the edge of the screen.
   double get _reach => _hasDirection ? leanReach(_preset.lean, _size) : 0;
   double get _left => math.min(_reach, _roomLeft);
   double get _right => math.min(_reach, _roomRight);
@@ -379,7 +326,6 @@ class _RingEngine extends ChangeNotifier {
     required bool paused,
   }) {
     final f = _follower;
-    // waiting and processing do not listen, whatever is attached
     final hears = state == VoiceRingState.listening || state == VoiceRingState.speaking;
     if (hears && level != null) {
       f.readLevel(level(), sensitivity);
@@ -399,10 +345,8 @@ class _RingEngine extends ChangeNotifier {
       direction: direction ?? 0,
       still: reduced,
     );
-    // a still ring shows the emotion at once
     _glow.step(dt, emotion == null ? null : emotionColors[emotion], f.clock, still: paused || reduced);
     final built = _type == VoiceRingType.ring ? _aura!.build(_size, f.t, voice) : _mono!.build(_size, f.t, voice);
-    // the bounce off the edge chases how hard the last frame pressed on it
     final hit = paused || reduced ? 0.0 : _bounce.step(_press, dt);
     leanFrame(built, voice.pan, _size, _preset.lean, roomLeft: _left, roomRight: _right, bounce: hit);
     _press = built.contact?.press ?? 0;
@@ -413,8 +357,6 @@ class _RingEngine extends ChangeNotifier {
   void paint(Canvas canvas, {required bool dark, required double dpr}) {
     final f = frame;
     if (f == null) return;
-    // the canvas reaches on into the margin, so a glow fades out there
-    // instead of being cut at the bound
     final pad = _reach > 0 ? leanMargin : 0.0;
     final box = Rect.fromLTRB(-(_left + pad), 0, _size + _right + pad, _size);
     void marks(Canvas c) {

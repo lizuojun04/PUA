@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dsh_app/state/goal_dock_state.dart';
 import 'package:dsh_client/dsh_client.dart';
 
-/// A goal as the `goal` projection carries it.
 GoalProjection goalOf({
   String id = 'goal-1',
   int revision = 1,
@@ -24,7 +23,6 @@ GoalProjection goalOf({
   roundsStarted: rounds,
 );
 
-/// The same goal one revision on, in [phase].
 GoalProjection nextOf(GoalProjection p, {GoalPhase? phase, String? objective}) => goalOf(
   id: p.goal.id,
   revision: p.goal.revision + 1,
@@ -34,7 +32,6 @@ GoalProjection nextOf(GoalProjection p, {GoalPhase? phase, String? objective}) =
   max: p.goal.maxGoalRounds,
 );
 
-/// `goals/*` without a Host: answers what the test says, records calls.
 class FakeGoalBackend implements GoalBackend {
   FakeGoalBackend({this.canRead = true, this.canChange = true});
 
@@ -44,22 +41,16 @@ class FakeGoalBackend implements GoalBackend {
   @override
   bool canChange;
 
-  /// Every call: `read s1`, `pause s1 goal-1@1`, `edit s1 goal-1@1 text`.
   final calls = <String>[];
 
-  /// What `goals/get` answers; null = no goal.
   GoalView? Function()? onRead;
 
-  /// Holds every read until completed (for ordering tests).
   Completer<void>? holdReads;
 
-  /// Holds every mutation until completed.
   Completer<void>? holdMutations;
 
-  /// Thrown by the next mutation.
   Object? fail;
 
-  /// Activation the mutations answer with.
   GoalActivation activationAfter = GoalActivation.armed;
 
   final _activation = StreamController<GoalActivationChange>.broadcast();
@@ -88,7 +79,6 @@ class FakeGoalBackend implements GoalBackend {
     return onRead?.call();
   }
 
-  /// The goal a mutation starts from: what the test last told reads.
   GoalProjection? current;
 
   Future<GoalView> _answer(

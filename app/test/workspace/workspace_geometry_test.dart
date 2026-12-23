@@ -1,9 +1,3 @@
-// Measured symmetry of the workspace chrome: the drawer's switcher on the
-// 10 / 20 grid, breadcrumb capsules with equal insets on one centre line,
-// the switcher sheet's cards and the browser's bottom button mirrored.
-//
-//   flutter test test/workspace/workspace_geometry_test.dart
-
 import 'package:dsh_app/ui/common/breadcrumb_row.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
@@ -55,13 +49,11 @@ void main() {
 
       expect(ink.left - drawer.left, _near(10));
       expect(glyph.left - drawer.left, _near(20));
-      // The highlight hugs its content with the same 10 on both ends.
       expect(ink.right - chevron.right, _near(glyph.left - ink.left));
       expect(ink.height, _near(WorkspaceSwitcher.height));
       expect(glyph.center.dy, _near(ink.center.dy));
       expect(chevron.center.dy, _near(ink.center.dy));
       expect(label.center.dy, closeTo(ink.center.dy, 0.75));
-      // Same text line as the day labels and the rows' highlight edge.
       expect(eyebrow.left - drawer.left, _near(20));
       expect(tile.left, _near(ink.left));
     });
@@ -88,7 +80,6 @@ void main() {
         expect(rects[i].height, _near(BreadcrumbRow.height));
         expect(rects[i].center.dy, _near(rects[0].center.dy));
       }
-      // Separators: the same gap between every pair.
       expect(rects[1].left - rects[0].right, _near(rects[2].left - rects[1].right));
       final card = tester.getRect(
         find.descendant(of: find.byType(ListPageCard), matching: find.byType(GlassSurface)).first,
@@ -97,7 +88,6 @@ void main() {
       expect(card.top - rects.last.bottom, _near(12));
       expect(rects[0].left, _near(16));
 
-      // The bottom button mirrors the card.
       final button = tester.getRect(find.byType(FilledButton));
       expect(button.left, _near(card.left));
       expect(tester.view.physicalSize.width / tester.view.devicePixelRatio - button.right, _near(button.left));

@@ -7,7 +7,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Typed receipt fixtures for the compiler/retention boundary; Core execution is in PhoneSkillCoreTest. */
 class PhoneSkillTerminalRepairTest {
     private val pkg = "example.app"
     private val region = PlanSelector.Literal(viewId = "example:id/actions", role = "list")
@@ -62,7 +61,6 @@ class PhoneSkillTerminalRepairTest {
             val drained = scope.drain()
             assertTrue(drained.trace.canLearn)
             assertTrue(drained.planCoverageComplete)
-            // Original template (1), ordinary receipts (1 + count), repair receipts (count).
             if (count == 29) assertNotNull(drained.repair) else assertNull(drained.repair)
         }
     }

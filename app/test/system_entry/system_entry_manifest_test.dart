@@ -1,15 +1,9 @@
-// How the manifest wires the ways in (share sheet, launcher shortcuts, Quick
-// Settings tile, the launcher icon's activity-aliases) — the parts a build
-// accepts even when they're wrong, and a device only shows by doing nothing.
-
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
 final _manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
 
-/// The `<activity|service …>` element named [name], self-closing or with its
-/// children.
 String _component(String tag, String name) {
   final start = RegExp('<$tag\\s[^>]*android:name="${RegExp.escape(name)}"[^>]*>').firstMatch(_manifest);
   expect(start, isNotNull, reason: '$tag $name');
@@ -19,8 +13,6 @@ String _component(String tag, String name) {
   return _manifest.substring(start.start, end + '</$tag>'.length);
 }
 
-/// Every `<activity-alias …>…</activity-alias>`: the launcher entries, one per
-/// 桌面图标 (icons/LauncherIcons.kt).
 List<String> _aliases() => [
   for (final m in RegExp(r'<activity-alias\s[\s\S]*?</activity-alias>').allMatches(_manifest)) m.group(0)!,
 ];
@@ -43,7 +35,6 @@ void main() {
     expect(links, contains('<data android:scheme="pua" />'));
     expect(links, contains('application/vnd.dshgo+json'));
     expect(links, contains('android.intent.action.VIEW'));
-    // Two entries named DSH in the share sheet otherwise.
     expect(links, isNot(contains('android.intent.action.SEND')));
   });
 
@@ -63,13 +54,11 @@ void main() {
       expect(alias, contains(_launcher));
       expect(alias, contains('android:name="android.app.shortcuts"'));
       expect(alias, contains('android:resource="@xml/shortcuts"'));
-      // Only the launcher entry: shares, links and the tile stay on their activities.
       expect('<intent-filter'.allMatches(alias), hasLength(1));
       expect(alias, isNot(contains('android.intent.action.SEND')));
       expect(alias, isNot(contains('android.intent.action.VIEW')));
       expect(alias, isNot(contains('QS_TILE')));
     }
-    // Exactly one is on for a fresh install.
     expect(aliases.where((a) => a.contains('android:enabled="true"')), hasLength(1));
     expect(aliases.where((a) => a.contains('android:enabled="false"')), hasLength(4));
   });
@@ -77,7 +66,6 @@ void main() {
   test('no activity is a launcher entry of its own', () {
     final main = _component('activity', '.MainActivity');
     expect(main, isNot(contains(_launcher)));
-    // Its meta-data is read for every alias (MainActivity.getMetaData).
     expect(main, contains('android:name="flutter_deeplinking_enabled" android:value="false"'));
     expect(main, isNot(contains('android.app.shortcuts')));
     final activities = RegExp(r'<activity\s[\s\S]*?(?:/>|</activity>)').allMatches(_manifest);
@@ -96,8 +84,6 @@ void main() {
   });
 
   test('the shared engine registers both plugins and MainActivity keeps its metadata', () {
-    // The engine is shared with the resident companion, so plugins are added
-    // where it is created, not in the Activity.
     final engine = File('android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt')
         .readAsStringSync();
     expect(engine, contains('engine.plugins.add(SharePlugin())'));

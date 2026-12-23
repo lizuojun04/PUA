@@ -286,7 +286,6 @@ void main() {
       final incremental = ChatTranscript();
       for (final frame in frames) {
         incremental.apply(parseFollowFrame('s', frame));
-        // Materialize every prefix to exercise the cached append-only fold.
         expect(incremental.items, same(incremental.items));
       }
       final snapshot = ChatTranscript()..apply(_snapshot(frames));

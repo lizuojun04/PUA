@@ -52,7 +52,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byIcon(Icons.check), findsOneWidget);
     expect(find.byType(SetupPercent), findsNothing);
-    // The check lands felt and heard, once.
     expect(felt, ['haptic success', 'play done']);
   });
 

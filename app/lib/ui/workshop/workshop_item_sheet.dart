@@ -1,11 +1,3 @@
-// One workshop item: what it is, who made it, engagement & reactions, live
-// theme preview (for themes), and the button that installs or updates it.
-//
-// The sheet follows the item by identity, not by the entry it was opened
-// with: a refresh may bring a new version while it is open. Installing goes
-// through workshopInstallProvider, which re-checks freshness, version, hash
-// and space itself; nothing here decides whether an install is allowed.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -35,7 +27,6 @@ import 'workshop_text.dart';
 import 'workshop_theme_preview_sheet.dart';
 import 'workshop_widgets.dart';
 
-/// Opens [item]'s detail. [onReport] shows 举报 in the title row.
 Future<void> showWorkshopItemSheet(BuildContext context, WorkshopItemState item, {ValueChanged<WorkshopEntry>? onReport}) {
   return showAppSheet<void>(
     context,
@@ -49,8 +40,6 @@ class WorkshopItemSheet extends ConsumerStatefulWidget {
 
   final String identity;
 
-  /// What the list showed when the sheet opened; kept on screen if the item
-  /// leaves the catalogue while the sheet is up.
   final WorkshopItemState opened;
   final ValueChanged<WorkshopEntry>? onReport;
 
@@ -59,14 +48,11 @@ class WorkshopItemSheet extends ConsumerStatefulWidget {
 }
 
 class _WorkshopItemSheetState extends ConsumerState<WorkshopItemSheet> {
-  /// The replacement request whose dialog is up, so one request asks once.
   WorkshopReplacementRequest? _asking;
 
   @override
   void initState() {
     super.initState();
-    // An install that reached its replacement question while no sheet was up
-    // is still waiting for the answer: ask it now, not after another 获取.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final now = ref.read(workshopInstallProvider);
@@ -119,8 +105,6 @@ class _WorkshopItemSheetState extends ConsumerState<WorkshopItemSheet> {
       ),
     );
     if (!mounted) return;
-    // The page may have moved on while the dialog was up: only the request
-    // still on offer can be answered.
     final controller = ref.read(workshopInstallProvider.notifier);
     if (!identical(ref.read(workshopInstallProvider).replacement, request)) return;
     if (replace != true) {
@@ -430,8 +414,6 @@ class _ClickableTagChip extends StatelessWidget {
   }
 }
 
-/// The bottom of the sheet at rest: why the last try failed (if it did),
-/// optional live preview for themes, and 获取 / 更新到 x / 已安装.
 class _Action extends StatelessWidget {
   const _Action({
     super.key,
@@ -496,8 +478,6 @@ class _Action extends StatelessWidget {
   }
 }
 
-/// The bottom of the sheet while this item installs: the phase, a bar that
-/// only shows a fraction when the bytes are known, and 取消.
 class _Progress extends ConsumerWidget {
   const _Progress({super.key, required this.install});
 

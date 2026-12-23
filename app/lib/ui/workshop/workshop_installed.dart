@@ -1,13 +1,3 @@
-// 「已安装」: what on this phone came from the workshop, read from the local
-// records. The public catalogue only adds to a row (an update, a withdrawal);
-// it never decides whether a row is listed, so the list stays as it is
-// offline, with no workshop configured, and after an item is taken down
-// (docs/design/workshop.md).
-//
-// 卸载 is confirmed in the row's sheet, then handed to
-// workshopInstalledProvider with the row's own object. How it went is read
-// from the controller's removal state, never from the call's return value.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show PluginBundle;
@@ -40,8 +30,6 @@ final _installedWorkshopShareItemsProvider = FutureProvider.autoDispose<List<Sha
   loadInstalledWorkshopShareItems,
 );
 
-/// The slivers of the 已安装 tab. [onBrowse] is offered when nothing is
-/// installed: it takes the person to 发现.
 class WorkshopInstalledSliver extends ConsumerStatefulWidget {
   const WorkshopInstalledSliver({super.key, this.onBrowse});
 
@@ -65,12 +53,9 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
     }
   }
 
-  /// Updating is installing: it happens in the item's own sheet, which shows
-  /// the progress and asks before replacing anything.
   void _update(WorkshopEntry entry) {
     final item = ref.read(workshopItemProvider(entry.metadata.identity));
     if (item == null) {
-      // The catalogue moved on between the row and the tap.
       showBriefNotice(context, context.l10n.workshopErrorCatalogChanged);
       return;
     }
@@ -79,22 +64,16 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
 
   Future<void> _uninstall(WorkshopLocalEntry local) async {
     final accepted = await ref.read(workshopInstalledProvider.notifier).uninstall(local);
-    // Accepted says nothing about how it went: _onRemoval reports that.
     if (!mounted || accepted) return;
     showBriefNotice(context, context.l10n.workshopInstallBusy);
   }
 
   void _onRemoval(WorkshopRemovalState? before, WorkshopRemovalState now) {
-    // The uninstall was let through and the files go now (one held up by an
-    // install never gets here): the thud of a delete.
     if (now.phase == WorkshopRemovalPhase.removing && before?.phase != WorkshopRemovalPhase.removing) Feel.thud();
     if (before?.phase != WorkshopRemovalPhase.removing) return;
     final l10n = context.l10n;
     switch (now.phase) {
       case WorkshopRemovalPhase.succeeded:
-        // The files are gone either way. A list that could not be read again
-        // keeps its own error (loadError); the removal's refreshError may
-        // also be about the pet on screen, which a pull here does not mend.
         final listOld = ref.read(workshopInstalledProvider).loadError != null;
         showBriefNotice(
           context,
@@ -105,7 +84,6 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
               : l10n.workshopInstalledStatusRemoved,
         );
       case WorkshopRemovalPhase.failed:
-        // The row keeps saying so, and its sheet says why.
         showBriefNotice(context, l10n.workshopInstalledStatusRemoveFailed);
       default:
         break;
@@ -114,8 +92,6 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
 
   void _reload() => unawaited(ref.read(workshopInstalledProvider.notifier).refresh());
 
-  /// Asks the catalogue again, then has the rows take what it brought. The
-  /// second read also covers a problem that was local all along.
   Future<void> _recheck() async {
     await ref.read(workshopCatalogProvider.notifier).refresh();
     if (!mounted) return;
@@ -155,9 +131,7 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
     final shareItemsSub = ref.listenManual(_installedWorkshopShareItemsProvider, (_, _) {});
     try {
       fromRepo = await ref.read(_installedWorkshopShareItemsProvider.future);
-    } on Object {
-      // Fall back to the already-loaded installed rows.
-    } finally {
+    } on Object catch (_) {} finally {
       shareItemsSub.close();
     }
     if (!mounted) return;
@@ -170,9 +144,7 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
     if (!pluginsAsync.hasValue) {
       try {
         bundles = await ref.read(installedPluginsProvider.future) ?? const <PluginBundle>[];
-      } on Object {
-        // Engine may be disconnected; share Workshop creations alone.
-      }
+      } on Object catch (_) {}
     }
     if (!mounted) return;
     final plugins = <SharedPlugin>[
@@ -195,7 +167,6 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
     final rows = state.rows;
 
     if (rows.isEmpty) {
-      // Nothing read yet: one quiet ring.
       if (state.loading) {
         return const SliverToBoxAdapter(
           child: Padding(
@@ -208,7 +179,6 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
         child: Padding(
           padding: const EdgeInsets.only(top: 40),
           child: switch (state.loadError) {
-            // The local read failed and there is nothing older to show.
             final code? => EmptyView(
               icon: AppIcons.failed,
               title: l10n.workshopInstalledLoadFailedTitle,
@@ -264,8 +234,6 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
               onAction: state.refreshing ? null : _reload,
             ),
           ),
-        // The catalogue's half is missing or old. Why is not said: it may be
-        // the network, the workshop, or this phone's own records.
         if (state.catalogError != null || state.catalogStale == true)
           SliverToBoxAdapter(
             child: WorkshopNote(
@@ -314,25 +282,16 @@ class _WorkshopInstalledSliverState extends ConsumerState<WorkshopInstalledSlive
   }
 }
 
-/// What the end of a row draws.
 enum _Mark { none, update, attention, failed, removing }
 
-/// One installed row: square · title · one line of status · a mark when the
-/// row wants attention.
 class WorkshopInstalledTile extends StatelessWidget {
   const WorkshopInstalledTile({super.key, required this.row, required this.removal, this.onOpen});
 
   final WorkshopInstalledRow row;
 
-  /// The last uninstall as far as it concerns this row
-  /// ([workshopInstalledRemovalOf]).
   final WorkshopRemovalPhase removal;
   final VoidCallback? onOpen;
 
-  /// The status line and its mark. One thing at a time, the most pressing
-  /// first: the uninstall under way, a local problem, a withdrawal, where it
-  /// stands in the workshop, an update. What the catalogue has not said
-  /// (null) is left unsaid.
   (String, _Mark) _status(L10n l10n) {
     switch (removal) {
       case WorkshopRemovalPhase.removing:
@@ -371,7 +330,6 @@ class WorkshopInstalledTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final colors = DshColors.of(context);
     final (status, mark) = _status(l10n);
-    // A row being removed, or already removed, has nothing to open.
     final settled = removal != WorkshopRemovalPhase.removing && removal != WorkshopRemovalPhase.succeeded;
     return ListPageRow(
       leading: WorkshopInstalledAvatar(row),

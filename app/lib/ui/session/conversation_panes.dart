@@ -1,7 +1,3 @@
-// What can be shown about a conversation, in one place: every form that shows it (the
-// side panel a left swipe pulls in, the page behind the title, the column beside the
-// chat on a wide window) picks from these instead of keeping a list of its own.
-
 import 'package:dsh_client/dsh_client.dart' show DshGoPanel;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +15,6 @@ import 'conversation_overview.dart';
 import 'session_detail_page.dart';
 import 'workspace_files.dart';
 
-/// One thing to see about a conversation.
 class ConversationPane {
   const ConversationPane({required this.id, required this.icon, required this.label, required this.build, this.tab});
 
@@ -28,7 +23,6 @@ class ConversationPane {
   final String Function() label;
   final Widget Function(String sessionId) build;
 
-  /// Its tab on 对话详情; null when it is only in the side panel.
   final SessionTab? tab;
 
   static final overview = ConversationPane(
@@ -52,18 +46,14 @@ class ConversationPane {
     SessionTab.plugins: _ofTab(SessionTab.plugins, AppIcons.plugin, (id) => SessionPluginsTab(sessionId: id)),
   };
 
-  /// The pane behind [tab].
   static ConversationPane ofTab(SessionTab tab) => _tabs[tab]!;
 
-  /// A plugin's own panel, wherever it asked to be: in the side panel it is its own, with
-  /// its own icon and name.
   static ConversationPane ofNative(NativePanel panel) => ConversationPane(
     id: 'native|${panel.package}|${panel.id}',
     icon: nativeIcon(panel.icon) ?? AppIcons.plugin,
     label: () => panel.title,
     build: (id) => ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      // One for 全部功能 only has no conversation to be about.
       children: [
         NativePanelView(
           panel: panel,
@@ -73,8 +63,6 @@ class ConversationPane {
     ),
   );
 
-  /// The web plugins, all in one: their chat-page parts share one island, and the pages of
-  /// any plugin without such parts are a row away.
   static final webPlugins = ConversationPane(
     id: 'plugins',
     icon: AppIcons.plugin,
@@ -88,14 +76,10 @@ class ConversationPane {
     ),
   );
 
-  /// The side panel's 插件, for [sessionId]: every plugin panel, wherever it asked to be,
-  /// each its own; then the web plugins.
   static List<ConversationPane> pluginsFor(WidgetRef ref, String sessionId) {
     final webParts = !ref.watch(chatWebPluginsProvider(sessionId)).isEmpty;
-    // The page's tab holds native panels too: those are listed on their own here.
     final pages = ref.watch(sessionPluginPlanProvider(sessionId)).visible.any((item) => item.mode != SeatMode.native);
     return [
-      // One that asked only for its detail page stays there.
       for (final panel in ref.watch(nativePanelsProvider))
         if (panel.placement.any((p) => p != DshGoPanel.pluginPage)) ofNative(panel),
       if (webParts) webPlugins else if (pages) ofTab(SessionTab.plugins),

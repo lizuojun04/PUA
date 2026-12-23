@@ -1,4 +1,3 @@
-// The existing bridge owns the fixed task service, not an HTTP connection.
 export async function activateCompanionTasks(taskCtx) {
   let store;
   try {
@@ -19,7 +18,6 @@ export async function activateCompanionTasks(taskCtx) {
       ...(receipts?['host.receipts_to_sheet']:[])], receiptFormats: receipts ? receiptInputFormats() : [],
       foreground:(id,rev,signal)=>runner.foreground(id,rev,signal),
       foregroundActive:(id,rev)=>runner.foregroundActive(id,rev),
-      // Dispatch only needs the kind; the runners read the task themselves.
       wake:id=>{const {kind}=store.stored(id);return kind==='host.find_draft'?find?.wake(id):
         kind==='host.compare_drafts'?compare?.wake(id):kind==='host.receipts_to_sheet'?receipts?.wake(id):runner.wake(id);},
       stop:async()=>{await Promise.all([runner.stop(),find?.stop(),compare?.stop(),receipts?.stop()]);await execution.close();}});

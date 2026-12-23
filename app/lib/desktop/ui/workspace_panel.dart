@@ -29,8 +29,6 @@ class WorkspaceSlot extends InheritedWidget {
   bool updateShouldNotify(WorkspaceSlot oldWidget) => view != oldWidget.view;
 }
 
-/// Above the two columns so links in the conversation and in the file itself
-/// open the same tab. Expanding moves the live renderer, including its player.
 class DesktopWorkspaceHost extends ConsumerStatefulWidget {
   const DesktopWorkspaceHost({super.key, required this.child, required this.available});
   final Widget child;

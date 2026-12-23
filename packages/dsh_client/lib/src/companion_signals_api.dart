@@ -1,4 +1,3 @@
-/// Explicit metadata-only subscription: no replay, reconnect, history or follow.
 library;
 
 import 'dart:async';
@@ -27,8 +26,6 @@ final class CompanionSignalCapabilities {
   int get maxEventBytes => 1024;
 }
 
-/// Only the authenticated live transport in this library can mint this receipt.
-/// Its authority expires as soon as the subscription, mux or consent retires.
 final class CompanionRunReceipt {
   CompanionRunReceipt._(this._watch, this.envelope)
     : observedAt = DateTime.now().toUtc(),
@@ -44,7 +41,6 @@ final class CompanionRunReceipt {
   String get hostKey => _watch.hostKey;
   bool get current => _watch.current();
 
-  /// Pure transport state, suitable after a reentrant caller predicate.
   bool get locallyCurrent => _watch._local() && _watch._ready;
   CompanionSignalV1 get signal => envelope.normalize(hostKey, observedAt);
 }
@@ -115,8 +111,6 @@ extension CompanionSignalsApi on DshClient {
     return CompanionSignalCapabilities._(this, value['generation'] as String, available, reason as String?);
   }
 
-  /// Capture an already-ready mux. Opening this stream never starts a mux or
-  /// follows a session. Pause closes it; a fresh explicit subscription is needed.
   Stream<CompanionRunReceipt> watchCompanionRunSignals(
     CompanionSignalCapabilities capability, {
     required String hostKey,
@@ -168,7 +162,6 @@ final class _RunWatch {
     } catch (_) {
       allowed = false;
     }
-    // The predicate may synchronously cancel this very stream or swap the mux.
     if (!allowed || !_local()) {
       _close();
       return false;

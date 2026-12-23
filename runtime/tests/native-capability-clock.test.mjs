@@ -1,5 +1,3 @@
-// Real NativeCore/routes and public registrations. Only Loader identity, the plugin's
-// producer and the two public clocks are controlled; all assertions observe callbacks/WS.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { once } from 'node:events';
@@ -15,7 +13,6 @@ import { effectiveLimits } from '../bridge/pua-bridge/lib/native/limits.js';
 import { createNativeRoutes } from '../bridge/pua-bridge/lib/native/routes.js';
 import { encodeFrame } from '../bridge/pua-bridge/lib/native/ws.js';
 
-// The WS completion fence must keep a real deadline while production setTimeout is mocked.
 const realSetTimeout = globalThis.setTimeout;
 const realClearTimeout = globalThis.clearTimeout;
 const pkg = 'capability-clock-test';
@@ -155,7 +152,6 @@ test('R1 capability edges survive wall clock rollback on a live lease', async t 
   const f = await fixture(t), lease = await f.invoke(), clock = clocks(t);
   f.send({ t: 'cap.event', lease, seq: 1, event: 'voice.speechStart' }); await f.fence();
   assert.deepEqual(f.events.map(e => e.event), ['voice.speechStart'], 'START preparation guard');
-  // 700 ms elapsed, then a 5 second wall correction; the monotonic axis never goes back.
   clock.mono = 700; clock.wall -= 4300;
   f.send({ t: 'cap.event', lease, seq: 2, event: 'voice.speechEnd' }); await f.fence();
   assert.deepEqual(f.events.map(e => e.event), ['voice.speechStart', 'voice.speechEnd'],
@@ -192,8 +188,6 @@ test('C2 ordinary edges, burst, refill and terminal revocation retain their beha
   assert.deepEqual(f.events.map(e => e.event), ['voice.speechStart', 'voice.speechEnd']);
   f.send({ t: 'cap.event', lease: normal, seq: 3, event: 'voice.stopped' }); await f.fence();
   assert.equal(f.events.at(-1).event, 'voice.stopped'); assert.equal(f.events[0].signal.aborted, true);
-  // Both HTTP admissions stay on the same mocked monotonic clock.
-  // No timer mock is active during either invoke.
   const burst = await f.invoke(); assert.notEqual(burst, normal); f.events.length = 0;
   for (let seq = 1; seq <= 5; seq++) f.send({ t: 'cap.event', lease: burst, seq,
     event: seq % 2 ? 'voice.speechStart' : 'voice.speechEnd' });
@@ -225,7 +219,6 @@ test('C3 micro rounds waits up, coalesces, deduplicates and stays quiet after un
     f.emit({ text: 'latest' });
     clock.mono = 200.5; clock.wall = wall + 200; t.mock.timers.tick(100); await f.fence();
     assert.deepEqual(f.micro().map(m => m.rev), revisions, 'duplicate produces no additional frame/revision');
-    // Re-anchor at an actual distinct send: the duplicate did not update last-send time.
     f.emit({ text: 'before cancellation' }); await f.fence();
     const before = ['first', 'latest', 'before cancellation'];
     assert.deepEqual(f.micro().map(m => m.data.text), before);

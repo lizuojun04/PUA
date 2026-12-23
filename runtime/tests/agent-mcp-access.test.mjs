@@ -76,7 +76,7 @@ test('bundled MCP SDK discovers and calls tools through an untrusted session rel
     });
   `];
   const access = make(settings => connectMcp(anchor, settings));
-  const server = new PeerServer({}, root);
+  const server = new PeerServer(root);
   await grant(access, ['codex']);
   const loan = await server.lend(access, 'codex');
   t.after(async () => { loan.end(); await access.close(); await server.close(); });
@@ -86,7 +86,6 @@ test('bundled MCP SDK discovers and calls tools through an untrusted session rel
   const client = await connectMcp(anchor, { ...spec, transport: 'stdio' });
   try {
     assert.equal((await client.listTools()).tools[0].name, 'hello');
-    loan.bind('codex/test');
     assert.equal((await client.callTool({name:'hello', arguments:{}})).content[0].text, 'world');
     await grant(access, []);
     await assert.rejects(client.callTool({name:'hello', arguments:{}}));
@@ -117,8 +116,8 @@ test('owner command grants reach only the selected backend on session open', asy
     for (const backendId of ['codex', 'claude']) {
       await hub.start({ backendId, target: { kind: 'resume', sessionId: 'one', cwd: root } });
     }
-    assert.deepEqual(received.codex, ['peers', 'notes']);
-    assert.deepEqual(received.claude, ['peers']);
+    assert.deepEqual(received.codex, ['notes']);
+    assert.deepEqual(received.claude, []);
   } finally { await hub.dispose(); }
 });
 
@@ -162,7 +161,7 @@ test('managed server handshake never starts the upstream and lazy calls still en
     };
   });
   access.manager = () => async () => ({ tools: [] });
-  const server = new PeerServer({}, root);
+  const server = new PeerServer(root);
   await grant(access, ['acp:dsh']);
   const loan = await server.lend(access, 'acp:dsh');
   t.after(async () => { loan.end(); await access.close(); await server.close(); });

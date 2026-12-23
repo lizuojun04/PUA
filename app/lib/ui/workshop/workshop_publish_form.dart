@@ -1,12 +1,3 @@
-// The editing half of 投稿: pick what to send, fill in what the workshop
-// shows about it, then look at what was packed and tick the rights box.
-//
-// What the person types stays on this page until 「下一步」; only then is it
-// handed to workshopPublishProvider, checked with the state layer's own
-// rules and packed. A change the state layer refuses is never drawn as if it
-// had been accepted, and nothing is sent to the workshop from this file
-// except through the controller's submit().
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -44,8 +35,6 @@ import 'workshop_publish_text.dart';
 import 'workshop_text.dart';
 import 'workshop_widgets.dart';
 
-/// The page's frame at every step: the title, one column, and the step's
-/// primary button (when it has one) pinned above the keyboard.
 class WorkshopPublishFrame extends StatelessWidget {
   const WorkshopPublishFrame({super.key, required this.children, this.action});
 
@@ -75,7 +64,6 @@ class WorkshopPublishFrame extends StatelessWidget {
   );
 }
 
-/// The label of a busy primary button: a small ring and what is going on.
 class WorkshopPublishBusyLabel extends StatelessWidget {
   const WorkshopPublishBusyLabel(this.text, {super.key});
 
@@ -95,8 +83,6 @@ class WorkshopPublishBusyLabel extends StatelessWidget {
   );
 }
 
-/// Why this account cannot start a submission of [kind] right now, as a
-/// stable code; null when it can.
 String? workshopPublishBlock(WorkshopAccessState access, String kind) {
   if (access.canSubmit(kind)) return null;
   if (!access.uploadsEnabled) return 'workshop_upload_disabled';
@@ -104,13 +90,11 @@ String? workshopPublishBlock(WorkshopAccessState access, String kind) {
   return 'workshop_account_auth_required';
 }
 
-/// The name a source goes by on this page.
 String workshopSourceName(L10n l10n, WorkshopPublishSource source) {
   final name = source.name?.trim() ?? '';
   return name.isEmpty ? (source.fromFile ? l10n.workshopPublishFromFile : source.localId) : name;
 }
 
-/// Local packages and a ZIP picker. A blocked local package shows the reason.
 class WorkshopPublishSourceList extends ConsumerWidget {
   const WorkshopPublishSourceList({super.key, required this.onPick});
 
@@ -191,7 +175,6 @@ class _SourceRow extends StatelessWidget {
   }
 }
 
-/// 「从文件选择」: validate a ZIP without changing what's installed.
 class _FileRow extends ConsumerStatefulWidget {
   const _FileRow({required this.onPick});
 
@@ -212,7 +195,6 @@ class _FileRowState extends ConsumerState<_FileRow> {
     try {
       final picked = await FilePicker.pickFile();
       if (picked == null || !mounted) return;
-      // Picks may be content URIs: bring it somewhere the unzipper can seek.
       copy = File('${(await getTemporaryDirectory()).path}/workshop-pick-${DateTime.now().microsecondsSinceEpoch}.zip');
       final sink = copy.openWrite();
       try {
@@ -230,7 +212,7 @@ class _FileRowState extends ConsumerState<_FileRow> {
         );
       }
     } finally {
-      try { await copy?.delete(); } on Object { /* A cache file. */ }
+      try { await copy?.delete(); } on Object catch (_) {}
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -249,7 +231,6 @@ class _FileRowState extends ConsumerState<_FileRow> {
   }
 }
 
-/// Lets the person pick another source from a sheet. Null when they closed it.
 Future<WorkshopPublishSource?> showWorkshopPublishSources(BuildContext context) => showAppSheet<WorkshopPublishSource>(
   context,
   isScrollControlled: true,
@@ -271,9 +252,6 @@ Future<WorkshopPublishSource?> showWorkshopPublishSources(BuildContext context) 
   ),
 );
 
-/// The metadata form for one source. [seed] fills the fields when the form
-/// opens; after that the fields are the page's draft, and the state layer
-/// hears of them at 「下一步」.
 class WorkshopPublishForm extends ConsumerStatefulWidget {
   const WorkshopPublishForm({
     super.key,
@@ -290,20 +268,15 @@ class WorkshopPublishForm extends ConsumerStatefulWidget {
   final WorkshopPublishSource source;
   final WorkshopPublicationInput seed;
 
-  /// The page's copy of the cover in [source], for its thumbnail.
   final WorkshopCover? cover;
   final bool generatingCover;
 
-  /// Another cover was taken by the state layer, or none.
   final ValueChanged<WorkshopCover?> onCover;
 
-  /// 「更换」: the page asks about unsaved edits and shows the sources.
   final VoidCallback onChangeSource;
 
-  /// 「下一步」 was accepted: the page may show the packed result when ready.
   final VoidCallback onNext;
 
-  /// Page-level lines above the form (a consent that could not be saved).
   final List<Widget> notes;
 
   @override
@@ -319,7 +292,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
   late final _source = TextEditingController(text: widget.seed.source);
   late final _description = TextEditingController(text: widget.seed.description);
   late final _tags = TextEditingController(text: workshopTagsLine(widget.seed.tags));
-  // A licence or category the workshop does not offer is not kept behind the chips.
   late final _license = ValueNotifier(_offered().contains(widget.seed.license) ? widget.seed.license : '');
   late final _category = ValueNotifier(
     _offeredCategories().contains(widget.seed.category) ? widget.seed.category : '',
@@ -339,7 +311,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
   ]);
   final _fieldKeys = {for (final field in PublishField.drawn) field: GlobalKey()};
 
-  /// Field → stable code, from the last 「下一步」. Editing a field clears its own.
   Map<String, String> _errors = const {};
 
   @override
@@ -352,8 +323,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
     super.dispose();
   }
 
-  /// The licences to choose from: the app's list, narrowed to what this
-  /// workshop says it takes.
   List<String> _offered() {
     final allowed = ref.read(workshopAccessProvider).capabilities?.licenses ?? const <String>{};
     return [
@@ -362,7 +331,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
     ];
   }
 
-  /// Controlled categories offered for this submission's kind.
   List<String> _offeredCategories() {
     final caps = ref.read(workshopAccessProvider).capabilities;
     return caps?.categoriesFor(widget.source.kind) ?? workshopCategoriesByKind[widget.source.kind] ?? const [];
@@ -388,15 +356,11 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
 
   static final _lineBreaks = RegExp(r'[\u0000-\u001f]');
 
-  /// What the fields say now. The rights tick is not part of the form: it is
-  /// given on the next step, for the packed result.
   WorkshopPublicationInput _draft() => _typed().withDefaults(
     login: ref.read(workshopAccountProvider).login,
     fallbackId: _fallbackId,
   );
 
-  /// An id for a work with no English name to make one from; kept for this
-  /// form, so the draft does not change under the person.
   late final _fallbackId = '${widget.source.kind}-${math.Random().nextInt(1 << 24).toRadixString(16).padLeft(6, '0')}';
 
   WorkshopPublicationInput _typed() => WorkshopPublicationInput(
@@ -427,7 +391,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
     final first = PublishField.drawn.where(errors.containsKey).firstOrNull;
     final target = first == null ? null : _fieldKeys[first]?.currentContext;
     if (target == null) return;
-    // Far enough down that the field's label clears the page's top bar.
     unawaited(
       Scrollable.ensureVisible(target, alignment: 0.16, duration: AppMotion.of(context, AppMotion.standard)),
     );
@@ -436,7 +399,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
   Future<void> _next() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final draft = _draft();
-    // The state layer's own rules, before anything is packed or sent.
     final errors = draft.errors(includeRights: false, kind: widget.source.kind);
     if (errors.isNotEmpty) {
       _showErrors(errors);
@@ -445,7 +407,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
     final l10n = context.l10n;
     final controller = ref.read(workshopPublishProvider.notifier);
     if (!workshopSameDeclaration(draft, ref.read(workshopPublishProvider).input) && !controller.setInput(draft)) {
-      // Not accepted: the fields stay as typed, and nothing is packed.
       final refusal = ref.read(workshopPublishProvider).error;
       showBriefNotice(context, refusal == null ? l10n.workshopErrorBusy : workshopPublishErrorText(l10n, refusal));
       return;
@@ -509,8 +470,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Part of what is sent, so it sits with the source. Changing
-                // it leaves the fields below as typed.
                 WorkshopPublishPreviewGroup(
                   source: widget.source,
                   cover: widget.cover,
@@ -613,7 +572,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
                                   CapsuleChoiceChip(
                                     label: workshopLicenseText(l10n, license),
                                     selected: selected == license,
-                                    // Tapped again: none, which publishes as 作者授权.
                                     onSelected: () {
                                       _license.value = selected == license ? '' : license;
                                       _edited(PublishField.license);
@@ -681,9 +639,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
                             controller: _description,
                             minLines: 3,
                             maxLines: 6,
-                            // One paragraph: the workshop takes no line breaks,
-                            // so Enter ends the field and a pasted break
-                            // becomes a space.
                             keyboardType: TextInputType.text,
                             textInputAction: TextInputAction.done,
                             inputFormatters: [FilteringTextInputFormatter.deny(_lineBreaks, replacementString: ' ')],
@@ -745,8 +700,6 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
             ),
           ),
           if (failure != null) WorkshopNote(workshopPublishErrorText(l10n, failure), tone: WorkshopNoteTone.danger),
-          // Files of an earlier try that could not be cleared stop the next
-          // pack; say so here, with the way to clear them.
           if (publish.cleanupError != null)
             WorkshopNote(
               l10n.workshopPublishLeftovers,
@@ -762,16 +715,12 @@ class _WorkshopPublishFormState extends ConsumerState<WorkshopPublishForm> {
   }
 }
 
-/// Says once, in a notice, that the controller did not start a command
-/// ([workshopPublishDeclined]). [before] is the error that was already there.
 void workshopPublishNoticeDeclined(BuildContext context, WorkshopPublishState after, WorkshopException? before) {
   final error = after.error;
   if (error == null || identical(error, before) || !workshopPublishDeclined(error)) return;
   showBriefNotice(context, workshopPublishErrorText(context.l10n, error));
 }
 
-/// Flips the rights tick in the state layer. A refusal (something is still
-/// running) leaves the tick as the state layer has it and says so.
 void workshopPublishTickRights(BuildContext context, WidgetRef ref) {
   final input = ref.read(workshopPublishProvider).input;
   final accepted = ref
@@ -780,8 +729,6 @@ void workshopPublishTickRights(BuildContext context, WidgetRef ref) {
   if (!accepted) showBriefNotice(context, context.l10n.workshopErrorBusy);
 }
 
-/// The rights tick: 「投稿」 is only sent with it, and only the person can
-/// give it. [error] replaces the line under it.
 class WorkshopPublishRights extends StatelessWidget {
   const WorkshopPublishRights({super.key, required this.ticked, required this.onTap, this.error, this.note});
 
@@ -849,9 +796,6 @@ class WorkshopPublishRights extends StatelessWidget {
   }
 }
 
-/// What was packed, as the workshop will show it, and the rights tick that
-/// 「投稿」 needs. Everything here is read from the state layer's prepared
-/// result, not from the form.
 class WorkshopPublishReview extends ConsumerWidget {
   const WorkshopPublishReview({
     super.key,
@@ -861,11 +805,9 @@ class WorkshopPublishReview extends ConsumerWidget {
     this.notes = const [],
   });
 
-  /// 「修改资料」: back to the form.
   final VoidCallback onEdit;
   final VoidCallback onSubmit;
 
-  /// The page's copy of the theme cover that was packed, when it has one.
   final WorkshopCover? cover;
   final List<Widget> notes;
 
@@ -922,7 +864,6 @@ class WorkshopPublishReview extends ConsumerWidget {
               chevron: true,
               onTap: () => unawaited(_showFiles(context, publish.files)),
             ),
-            // The one thing here that is public before anyone installs it.
             WorkshopPublishPreviewRow(source: meta.previewSource, cover: cover),
           ],
         ),
@@ -962,7 +903,6 @@ class WorkshopPublishReview extends ConsumerWidget {
   }
 }
 
-/// The archive's members, as the packer listed them.
 Future<void> _showFiles(BuildContext context, List<String> files) => showAppSheet<void>(
   context,
   heightFactor: 0.6,

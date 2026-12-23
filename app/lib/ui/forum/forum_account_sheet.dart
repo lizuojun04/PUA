@@ -1,7 +1,3 @@
-// The forum's account sheet — sign in with a Discourse User API Key (signed
-// out), who you are and your numbers (signed in) — and 论坛设置, where the forum
-// address can be changed.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,13 +17,11 @@ import 'forum_notifications_page.dart';
 import 'forum_post_body.dart' show openForumLink;
 import 'forum_widgets.dart';
 
-/// The forum's glyph colour (the 社区 hub's forum row uses the same slot).
 const forumTint = 2;
 
 Future<void> showForumAccountSheet(BuildContext context) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => const ForumAccountSheet());
 
-/// Signed out: 「登录论坛」. Signed in: the account, notifications, sign out.
 class ForumAccountSheet extends ConsumerWidget {
   const ForumAccountSheet({super.key});
 
@@ -242,7 +236,6 @@ class _SignedIn extends ConsumerWidget {
   }
 }
 
-// ── 论坛设置 ─────────────────────────────────────────────────────────────────
 
 Future<void> showForumSettingsSheet(BuildContext context) => showAppSheet<void>(
   context,
@@ -251,7 +244,6 @@ Future<void> showForumSettingsSheet(BuildContext context) => showAppSheet<void>(
   builder: (_) => const ForumSettingsSheet(),
 );
 
-/// The forum address (an advanced override of [forumDefaultBaseUrl]).
 class ForumSettingsSheet extends ConsumerStatefulWidget {
   const ForumSettingsSheet({super.key});
 

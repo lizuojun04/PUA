@@ -1,10 +1,3 @@
-// E2E-only Relay node for `transport.relay.attach` (upstream docs/protocol.md
-// §12.3, docs/network.md §4). Upstream's open-source apps/server has no node,
-// so tool/e2e/patch-relay-attach.mjs mounts this one on the self-hosted
-// Server: it assigns node-bound one-time tickets in `connect.incoming` /
-// `connect.accepted`, answers `relay.attach` with `relay.ready`, forwards
-// `relay` frames between the two attached sides, pings each side once, and
-// sends `relay.detach` when one side leaves. It never reads ciphertext.
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
@@ -25,7 +18,6 @@ export class RelayNode {
 
   constructor(private readonly endpoint: string) {}
 
-  /** A one-time ticket for [deviceId]'s side of [connectionId]. */
   assign(connectionId: string, deviceId: string, peerDeviceId: string): Record<string, unknown> {
     const ticket = `dshrt.${randomBytes(24).toString('base64url')}`
     this.tickets.set(ticket, { connectionId, deviceId, peerDeviceId, expires: Date.now() + 60_000 })

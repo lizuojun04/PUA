@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.pet
 
-/** One pending answer, retired when its Flutter producer goes away. */
 internal class PetAnswerState {
     class Ticket(val bubbleId: String)
     private var pending: Ticket? = null
@@ -20,7 +19,6 @@ internal class PetAnswerState {
     fun reset() { pending = null }
 }
 
-/** A draft survives window replacement; an acknowledgement belongs to one edit revision. */
 internal class PetAskDraft {
     class Send internal constructor(internal val revision: Long, val text: String)
     data class Completion(val cleared: Boolean)
@@ -41,7 +39,6 @@ internal class PetAskDraft {
         return Send(revision, text).also { pending = it }
     }
 
-    /** Null means this callback belonged to a retired producer or older operation. */
     fun finish(send: Send, accepted: Boolean): Completion? {
         if (pending !== send) return null
         pending = null

@@ -1,5 +1,3 @@
-//! Explicitly authorized DDI preparation over the existing RSD tunnel.
-//! Portable validation is tested; mounting and Apple TSS are NOT device-verified.
 use std::ffi::CString;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
@@ -102,8 +100,6 @@ impl DdiCache {
     }
 }
 
-// These are byte hashes independently verified against the pinned mirror's Git
-// blobs. The mirror redistributes Apple's DDI; it is not an Apple download host.
 fn expected(variant: Variant, name: &str) -> &'static str {
     match (variant, name) {
         (Variant::Personalized, "BuildManifest.plist") => "8edd4a2f4f4ef1fbd7bfe49785d8badc673d1395d1d94d85b132ca8ab5ecaf54",
@@ -118,8 +114,6 @@ fn expected(variant: Variant, name: &str) -> &'static str {
     }
 }
 
-// The immutable catalog fixes lengths as well as hashes. Reject an unexpected
-// length before allocating or reading; a broad format maximum is not needed.
 fn expected_bytes(variant: Variant, name: &str) -> usize {
     match (variant, name) {
         (Variant::Personalized, "BuildManifest.plist") => 801_505,
@@ -197,9 +191,6 @@ fn major_version(value: &str) -> Option<u32> {
     parts[0].parse().ok().filter(|major| *major >= 17 && *major < 100)
 }
 fn choose(major: u32, features: Option<&[String]>) -> Variant {
-    // pymobiledevice3 776d601's conservative auto policy is 27.0, not the
-    // separate 26.4 minimum discussed in its documentation. Capability alone
-    // does not establish that an older daemon can mount the imported cryptex.
     if major >= 27 && features.is_some_and(|list| list.iter().any(|s| s == "CryptexInstall")) {
         Variant::Cryptex
     } else {
@@ -217,8 +208,6 @@ async fn device_info(tunnel: &mut Tunnel) -> Result<(u32, u64), Failure> {
 }
 async fn mounter(tunnel: &mut Tunnel) -> Result<(ImageMounter, u32, u64), Failure> {
     let client = ImageMounter::connect_rsd(&mut tunnel.adapter, &mut tunnel.handshake).await.map_err(|_| MOUNT)?;
-    // The pinned ImageMounter documents a required lockdown query AFTER opening
-    // each mounter connection, including its query-manifest reconnection path.
     let (major, ecid) = device_info(tunnel).await?;
     Ok((client, major, ecid))
 }
@@ -237,8 +226,6 @@ pub(crate) async fn ensure(
     submitted: &AtomicBool,
 ) -> Result<bool, Failure> {
     if required.iter().all(|name| tunnel.handshake.services.contains_key(*name)) { return Ok(false); }
-    // A status/check call never acquires mounting authority merely because the
-    // bytes happen to exist. Only the foreground setup action sets this flag.
     if !allow_mount {
         return Err(product_version.and_then(|version| preferred_variant(tunnel, version)).map(Variant::required).unwrap_or(DDI));
     }
@@ -272,8 +259,6 @@ pub(crate) async fn ensure(
             let signature = match client.query_personalization_manifest("DeveloperDiskImage", Sha384::digest(&assets.image).to_vec()).await {
                 Ok(signature) => signature,
                 Err(_) => {
-                    // This request closes its service on a miss. Reconnect over
-                    // the SAME tunnel and do the documented lockdown query.
                     client = mounter(tunnel).await?.0;
                     client.get_manifest_from_tss(&assets.manifest, ecid).await.map_err(|_| PERSONALIZATION)?
                 }
@@ -299,8 +284,6 @@ pub(crate) async fn ensure(
             progress(Progress::stage("mounting", variant));
             let client = cryptex_client(tunnel).await?;
             submitted.store(true, Ordering::Release);
-            // This upstream routine has no byte-progress callback. Report the
-            // real indeterminate stage, not an invented percentage.
             client.install(CryptexInstallRequest::new(assets.image, assets.trustcache, ticket, assets.info, assets.volumehash, properties)).await.map_err(|_| MOUNT)?;
             if idevice::cryptexd::installed_ddi(&mut tunnel.adapter, &mut tunnel.handshake).await.map_err(|_| MOUNT)?.is_none() { return Err(MOUNT); }
         }
@@ -350,8 +333,6 @@ mod tests {
         assert!(read_checked(&directory, ".", 14, &expected).is_err());
         std::fs::write(base.join("payload"), b"modified bytes").unwrap();
         assert!(read_checked(&directory, "payload", 14, &expected).is_err());
-        // An invalid cache with an otherwise acceptable format-scale size is
-        // rejected at metadata, before allocating a payload-sized buffer.
         File::create(base.join("payload")).unwrap().set_len(256 * 1024 * 1024).unwrap();
         assert!(read_checked(&directory, "payload", 14, &expected).is_err());
         std::fs::remove_dir_all(base).unwrap();

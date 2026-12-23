@@ -1,6 +1,3 @@
-// 冷启动与热启动：每次 App 冷启动都把动画播完一轮再收——自定义画面按它本身的长度，不设上限；默认的
-// 小鲸鱼 4.3 s——引擎在跑、现起、没开，首页连远程主机都一样。只有减少动画时（默认动画在轻量手机上也
-// 算）停在静止的图标、不等。轻点随时跳过；热启动（进程还在）没有启动画面。时间点都按帧量出来。
 
 import 'dart:convert';
 import 'dart:io';
@@ -18,7 +15,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
 
-/// A custom picture that ends its round when the test says so.
 class _Clip extends LaunchMedia {
   VoidCallback? onDone;
   bool started = false;
@@ -44,7 +40,6 @@ void main() {
   late FakeLaunchChannel channel;
   setUp(() => channel = FakeLaunchChannel());
 
-  /// Android 8–11 (no system splash to wait for): the motion starts with the first frame.
   Future<LaunchController> start(
     WidgetTester tester, {
     required bool cold,
@@ -64,7 +59,6 @@ void main() {
     return c;
   }
 
-  /// Advances [ms] in 20 ms frames, so animations and timers land in order.
   Future<void> wait(WidgetTester tester, int ms) async {
     for (var t = 0; t < ms; t += 20) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -95,11 +89,9 @@ void main() {
       await tester.pump();
       expect(c.phase, LaunchPhase.playing);
       expect(c.holds, isTrue);
-      // Through the leap, the landing, the letters and the light: still there just before the end.
       await wait(tester, total - 300);
       expect(c.phase, LaunchPhase.playing);
       expect(whaleCanvas, findsOneWidget);
-      // The motion has come to rest: it leaves.
       await wait(tester, 120);
       expect(c.phase, LaunchPhase.leaving);
       await wait(tester, LaunchMotion.leave.inMilliseconds + 40);
@@ -111,7 +103,6 @@ void main() {
       c.ready();
       await wait(tester, 100);
       expect(c.phase, LaunchPhase.playing);
-      // A new State under the same controller, as swapping a widget above it makes.
       await tester.pumpWidget(KeyedSubtree(key: const ValueKey('remounted'), child: launchApp(c)));
       await wait(tester, total + LaunchMotion.leave.inMilliseconds + 200);
       expect(c.phase, LaunchPhase.gone);
@@ -144,7 +135,6 @@ void main() {
     testWidgets('Android 12+: waits for the splash before it plays, then plays it all', (tester) async {
       final c = await start(tester, cold: true, systemSplash: true);
       c.ready();
-      // Not straight on: the motion must not start under the splash.
       await wait(tester, 300);
       expect(c.phase, LaunchPhase.cover);
       await c.handOver(const Rect.fromLTWH(115, 342, 160, 160), removed: true);
@@ -179,7 +169,6 @@ void main() {
       await wait(tester, 400);
       c.engineReady();
       await tester.pump();
-      // A 10 s clip: still there at 9.9 s.
       await wait(tester, 9500);
       expect(c.phase, LaunchPhase.playing);
       clip.finish();
@@ -206,7 +195,6 @@ void main() {
     });
 
     testWidgets('custom that can\'t be read: the whale instead, played through', (tester) async {
-      // A clip without its poster doesn't open.
       final c = await start(tester, cold: false, custom: _custom);
       c.ready();
       await wait(tester, 200);
@@ -256,7 +244,6 @@ void main() {
   });
 
   group('custom, whatever the engine is doing', () {
-    /// A 5 s clip, the app ready 200 ms in: the layer stays until the clip ends, then goes.
     Future<void> wholeRound(WidgetTester tester, LaunchController c) async {
       final clip = _Clip();
       c.useMedia(clip);
@@ -271,7 +258,6 @@ void main() {
       expect(find.byType(CustomLaunchView), findsOneWidget);
       clip.finish();
       await tester.pump();
-      // A light phone: straight onto the app, no fade.
       expect(c.phase, isIn([LaunchPhase.leaving, LaunchPhase.gone]));
     }
 

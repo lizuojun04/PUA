@@ -20,8 +20,6 @@ async function fixture(t) {
   await fs.writeFile(join(root, 'needle.txt'), 'fixture');
   const ctx = new Context();
   t.after(async () => { await ctx.fiber.dispose(); await fs.rm(root, { recursive: true, force: true }); });
-  // Fixed projection and unused prompt registration are context boundaries;
-  // actual WorkingDirectory, filesystem, registry and file search run below.
   ctx.provide('sessionProjections', { async register() { return { stateOf() { return root; } }; } });
   ctx.provide('systemPrompt', { section() {}, getSectionOrder() { return 1; } });
   await ctx.plugin(PersistedSessionDataService).await();
@@ -129,7 +127,6 @@ test('Agent scope disposal before announced detach does not report a prompt clea
   assert.ok(prompt, 'the announced Agent owns a real injected prompt fiber');
   assert.notEqual(prompt.uid, null);
 
-  // AgentLoop teardown closes the actual scope before detaching its announced entry.
   await scope.dispose();
   assert.equal(prompt.uid, null, 'the parent scope already disposed the prompt fiber');
   assert.equal(ctx.agents.get(agent.id), agent);

@@ -1,7 +1,3 @@
-// Two computers this device is connected to meet through it, once (docs/design/desktop.md):
-// the first gives a pairing link, the second joins with it, and after that they reach each other
-// without the phone. Only with the hive across devices on; they are told nothing else.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -21,8 +17,6 @@ class ComputerIntroducer {
 
   static String _pair(String a, String b) => a.compareTo(b) < 0 ? '$a|$b' : '$b|$a';
 
-  /// Introduces every two of [agents] (paired computers' agent hosts by id) that have not met.
-  /// A pair that failed is not tried again until the app restarts. Returns the pairs introduced.
   Future<List<String>> run(Map<String, DshConnection> agents) async {
     if (_running || agents.length < 2) return const [];
     _running = true;
@@ -51,7 +45,6 @@ class ComputerIntroducer {
     return done;
   }
 
-  /// [first] makes (or still has) a pairing, [second] joins it. Nothing when they know each other.
   Future<void> _introduce(DshConnection first, String secondId, DshConnection second) async {
     var state = await first.gatewayState();
     if (state.devices.any((device) => device.id == secondId)) return;
@@ -63,8 +56,6 @@ class ComputerIntroducer {
 
 final computerIntroducerProvider = Provider<ComputerIntroducer>((ref) => ComputerIntroducer());
 
-/// Connects every paired computer while something watches it (the hive page) and introduces
-/// those that meet there.
 final computerIntroductionsProvider = Provider.autoDispose<void>((ref) {
   final across = ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
   if (!across) return;
@@ -79,9 +70,7 @@ final computerIntroductionsProvider = Provider.autoDispose<void>((ref) {
     for (final MapEntry(:key, :value) in hosts.entries) {
       try {
         if (await value() case final connection?) agents[key] = connection;
-      } on Object {
-        // Not reachable now: met when it is.
-      }
+      } on Object catch (_) {}
     }
     await ref.read(computerIntroducerProvider).run(agents);
   }());

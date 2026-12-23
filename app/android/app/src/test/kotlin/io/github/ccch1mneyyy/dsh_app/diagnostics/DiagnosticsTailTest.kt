@@ -24,7 +24,6 @@ class DiagnosticsTailTest {
     @Test
     fun cutFirstLineIsDropped() {
         val file = dir.newFile("dsh.log").apply { writeText("first line\nsecond\nthird\n") }
-        // The last 12 bytes start inside "second"; 14 start on the newline before it.
         assertEquals(listOf("third"), DiagnosticsPlugin.tail(file, 12))
         assertEquals(listOf("second", "third"), DiagnosticsPlugin.tail(file, 14))
     }
@@ -44,7 +43,6 @@ class DiagnosticsTailTest {
     @Test
     fun utf8LineStartIsKeptButACutCodePointIsDropped() {
         val file = dir.newFile("dsh.log").apply { writeText("older\n第二行\nthird\n") }
-        // Three Chinese code points (9 bytes), LF, and "third" + LF make 16 bytes.
         assertEquals(listOf("第二行", "third"), DiagnosticsPlugin.tail(file, 16))
         assertEquals(listOf("third"), DiagnosticsPlugin.tail(file, 15))
     }

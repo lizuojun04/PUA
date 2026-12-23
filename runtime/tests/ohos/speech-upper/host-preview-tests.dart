@@ -1,6 +1,3 @@
-// Loads real companion_voice.dart (including speechSpeakerProvider), real
-// companion_voice_source.dart, speech factory and new OH methods. Only the
-// framework, persistence and platform channel are explicit host boundaries.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

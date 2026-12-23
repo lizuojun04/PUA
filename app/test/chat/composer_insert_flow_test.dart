@@ -1,8 +1,3 @@
-// The chat screen takes a word handed over by another page (技能 ›
-// 「在对话里用」 / 「新对话里用」): into the right composer, at the caret,
-// focused, with a short confirmation that stays clear of the composer. A
-// picked skill always goes out as a message, never as a look-alike command.
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/composer_insert.dart';
@@ -57,8 +52,6 @@ void main() {
     expect(container.read(composerInsertProvider), isNull, reason: 'taken once');
     expect(container.read(currentSessionProvider), 's1');
 
-    // The confirmation floats above the composer, not over it: measured for
-    // the keyboard that the focus brings up, a little higher until then.
     expect(find.text(composerInsertedText), findsOneWidget);
     double gap() =>
         tester.getRect(find.byType(Composer)).top -
@@ -84,7 +77,6 @@ void main() {
     container
         .read(composerInsertProvider.notifier)
         .request(ComposerInsert.skill('一个名字很长很长很长很长的技能' * 4, sessionId: 's1'));
-    // Measure after the composer settles, before the brief confirmation expires.
     await pumpFrames(tester, 10);
 
     expect(tester.getRect(find.byType(Composer)).height, greaterThan(before), reason: 'the insert did add a line');
@@ -172,8 +164,6 @@ void main() {
   });
 
   testWidgets('a picked skill goes out as a message in a new chat', (tester) async {
-    // `go` is the start of the host command `goal`: typed by hand, a bare
-    // `/go` would pick that command; picked from 技能 it is the skill.
     final harness = ChatHarness(created: 'fresh');
     final container = await _pump(tester, harness);
     container.read(composerInsertProvider.notifier).request(ComposerInsert.skill('go', sessionId: null));

@@ -1,12 +1,3 @@
-// A moving picture's frames: one at a time, each held for its own time (30 a second at most,
-// 100 ms when it doesn't say), the one before let go as the next goes up; paused and resumed,
-// stopped for good when disposed. A real GIF through the shared provider: its frames one after
-// another, paused while the app is off screen (not while it is only out of focus).
-//
-// On the page: a frame is painted the way the bake draws the still (same framing, blur and
-// tone), and an animated wallpaper plays over that bake unless motion is reduced. A scene's
-// picture (a tavern chat's) never plays. A new frame repaints the backdrop's own layers only.
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -33,7 +24,6 @@ class _Frame implements ui.FrameInfo {
   final Duration duration;
 }
 
-/// Hands out clones of [stills] in a loop, each lasting [duration].
 class _Codec implements ui.Codec {
   _Codec(this.stills, this.duration);
 
@@ -82,7 +72,6 @@ void main() {
     loop.playing = true;
     await tester.pump();
     expect(loop.value, same(codec.served.single));
-    // A frame that doesn't say how long: 100 ms.
     await tester.pump(const Duration(milliseconds: 60));
     expect(codec.served, hasLength(1));
     await tester.pump(const Duration(milliseconds: 40));
@@ -91,7 +80,6 @@ void main() {
     expect(codec.served.first.debugDisposed, isTrue, reason: 'only the frame up is kept');
     expect(painted, 2);
 
-    // Faster than 30 a second: held to 33 ms.
     codec.duration = const Duration(milliseconds: 10);
     await tester.pump(const Duration(milliseconds: 100));
     expect(codec.served, hasLength(3));
@@ -120,7 +108,6 @@ void main() {
   testWidgets('a still, or an animation asked for its first frame: one frame, then the decoder goes', (tester) async {
     for (final (frames, loops) in [(1, true), (3, false)]) {
       final codec = await codecOf(tester, frames, const Duration(milliseconds: 40));
-      // Not playing (made while the app is hidden): the one frame comes all the same.
       final loop = FrameLoop(() async => codec, loop: loops);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -135,7 +122,6 @@ void main() {
     final container = ProviderContainer();
     const source = FrameSource(path: gifFixture, coverWidth: 120, coverHeight: 200);
     final frames = container.listen(pictureFramesProvider(source), (_, _) {}).read();
-    // The decoder answers in real time; the frame's own time is the test clock's.
     Future<void> wait(bool Function() until) async {
       for (var i = 0; i < 200 && !until(); i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -150,7 +136,6 @@ void main() {
     expect(first.debugDisposed, isTrue);
     expect(frames.value, isNotNull);
 
-    // Out of focus (the other half of a split screen has it) is still on screen; hidden isn't.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     expect(frames.playing, isTrue);
     const away = [AppLifecycleState.hidden, AppLifecycleState.paused];
@@ -219,7 +204,6 @@ void main() {
 
     final baked = await shot(BackdropPicture(image: bake));
     final played = await shot(BackdropPicture(image: bake, live: live));
-    // The sun, the rocks and the shoreline land in the same cells at the same strength.
     for (var row = 0; row < 6; row++) {
       for (var col = 0; col < 4; col++) {
         final cell = Rect.fromLTWH(col * 100.0, row * 100.0, 100, 100);
@@ -264,14 +248,11 @@ void main() {
     await wait(() => picture()?.image != null && picture()!.live == null);
     expect(picture()!.image, isNotNull);
     expect(picture()!.live, isNull);
-    // Nothing shows it now: the decoder is let go.
     await wait(() => frames.value == null);
     expect(frames.value, isNull);
   });
 
   testWidgets('a scene\'s picture never plays and is always guarded, whatever it says of itself', (tester) async {
-    // A tavern chat's GIF as the import hands it over, and unguarded besides: its page has no
-    // switch for either.
     const w = CustomWallpaper(path: gifFixture, width: 120, height: 200, blur: 0, dim: 0, guard: false, animated: true);
     tester.view.devicePixelRatio = 2;
     tester.view.physicalSize = const Size(400, 600);
@@ -290,7 +271,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(picture()!.live, isNull);
-    // The pale first frame under a dark page: veiled, as any still is.
     final pixels = (await tester.runAsync(() => Pixels.of(picture()!.image!)))!;
     final mean = pixels.mean(Rect.fromLTWH(0, 0, pixels.width.toDouble(), pixels.height.toDouble()));
     expect(mean.computeLuminance(), lessThan(0.2));
@@ -322,7 +302,6 @@ void main() {
             children: [
               CustomPaint(painter: _Counted(() => painted++)),
               BackdropVeil(solidHeight: ValueNotifier(40)),
-              // A page's top bar before anything has scrolled under it.
               Opacity(opacity: 0, child: BackdropVeil.top(height: 40)),
             ],
           ),

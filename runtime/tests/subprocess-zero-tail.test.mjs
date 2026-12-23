@@ -1,4 +1,3 @@
-// DSH_PREFIX=/absolute/prepared-prefix node --test runtime/tests/subprocess-zero-tail.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -24,7 +23,6 @@ for(const spillLimit of [undefined,64,2])test(`public Node zero-tail active/cont
   await ready.promise;const reader=child.collected.stdout;expectRead(reader,0);
   for(const [chunk,total]of [['abc',3],['中🙂',10]]){
    const ack=once(socket,'data');socket.write(chunk);await ack;
-   // Let the real stdout pipe handler run; no synthetic delay or private callback.
    while(reader.snapshot().totalBytes<total)await new Promise(setImmediate);
    assert.equal(reader.snapshot().bytes.length,0);const path=reader.readFrom(0).spillPath;if(path)paths.add(path);
    assert.equal(!!path,spillLimit===64);expectRead(reader,total,path);

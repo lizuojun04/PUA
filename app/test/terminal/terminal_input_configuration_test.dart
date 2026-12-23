@@ -21,8 +21,6 @@ void main() {
 
     expect(configuration['inputType']['name'], 'TextInputType.text');
     expect(configuration['obscureText'], isFalse);
-    // Flutter's Android bridge also sets VISIBLE_PASSWORD when suggestions
-    // are disabled, even when the Dart input type is ordinary text.
     expect(configuration['enableSuggestions'], isTrue);
     expect(configuration['autocorrect'], isFalse);
     expect(configuration['enableIMEPersonalizedLearning'], isFalse);
@@ -59,7 +57,6 @@ void main() {
     final keyboard = tester.state<TerminalKeyboardState>(find.byType(TerminalKeyboard));
     addTearDown(tester.view.resetViewInsets);
 
-    // Model the geometry that Android Back produces, without faking focus loss.
     tester.view.viewInsets = const FakeViewPadding(bottom: 240);
     await settleTerminal(tester);
     expect(keyboard.hasConnection, isTrue);
@@ -71,8 +68,6 @@ void main() {
     expect(tester.testTextInput.log.map((call) => call.method), isNot(contains('TextInput.show')));
 
     final point = tester.getCenter(find.byType(TerminalView));
-    // A scroll, a long-press selection and multiple fingers must not behave
-    // like ordinary taps while the keyboard is closed.
     await tester.dragFrom(point, const Offset(0, -80));
     await settleTerminal(tester);
     final view = tester.getRect(find.byType(TerminalView));

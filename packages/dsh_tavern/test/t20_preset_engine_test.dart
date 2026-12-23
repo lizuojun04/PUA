@@ -359,8 +359,6 @@ void main() {
       'preset': {'temperature': 0.3},
       'other': 'new',
     });
-    // The preset queue starts in the first microtask; the file queue and real
-    // filesystem are still pending. No timing sleeps or platform hooks.
     await Future<void>.value();
     final blocked = await h.engine.send(chat, 'must not start').toList();
     expect(blocked.whereType<TavernTurnFailed>().single.kind, TavernFailure.busy);

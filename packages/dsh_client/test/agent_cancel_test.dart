@@ -1,5 +1,3 @@
-// AgentChannel.cancel reads the Host's cancellation receipt; no agent process.
-// dart test test/agent_cancel_test.dart
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

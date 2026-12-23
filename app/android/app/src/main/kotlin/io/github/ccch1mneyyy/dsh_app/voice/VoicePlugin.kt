@@ -22,23 +22,6 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import io.github.ccch1mneyyy.dsh_app.nativemedia.MicArbiter
 
-/**
- * Composer voice input: MethodChannel `dsh/voice` and EventChannel `dsh/voice/events`.
- *
- * Two ways to listen, picked by Dart per recording (the system recognizer in automatic mode;
- * the recorder is also the one-time fallback when that service fails):
- * - `startRecognizer`: the system [SpeechRecognizer] (Google's or the vendor's service) with partial
- *   results; `stop` asks for the final text, which arrives as an event.
- * - `startRecorder`: 16 kHz mono PCM16 for the engine's own recognizer ([WavRecorder]); `stop` returns
- *   the WAV bytes.
- *
- * Methods: capabilities, requestPermission (granted / denied / blocked), openSettings, startRecognizer,
- * startRecorder, stop, cancel. Events (maps with `type`): level (0..1), partial, final, error (code),
- * limit (the recorder hit its length cap), end.
- *
- * Dictation holds the app's one microphone ([MicArbiter]): a plugin listening for speech stops
- * before it starts, and gets it back only through a new tap.
- */
 class VoicePlugin :
     FlutterPlugin,
     ActivityAware,
@@ -77,7 +60,6 @@ class VoicePlugin :
         sink = null
     }
 
-    // ActivityAware
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding
@@ -96,7 +78,6 @@ class VoicePlugin :
         releaseAll()
     }
 
-    // MethodChannel
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -110,7 +91,6 @@ class VoicePlugin :
                 ))
             }
             "requestPermission" -> requestPermission(result)
-            // The microphone grant as it stands, without asking.
             "permission" -> result.success(if (hasPermission()) "granted" else "denied")
             "openSettings" -> result.success(openSettings())
             "startRecognizer" -> startRecognizer(call.argument<String>("language"), call.argument<Number>("sessionId")?.toLong() ?: 0, result)
@@ -163,7 +143,6 @@ class VoicePlugin :
         result.success(
             when {
                 granted -> "granted"
-                // Denied with "don't ask again" (or by policy): only Settings can turn it on now.
                 host != null && !host.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) ->
                     "blocked"
                 else -> "denied"
@@ -181,7 +160,6 @@ class VoicePlugin :
         }.isSuccess
     }
 
-    // System recognizer
 
     private fun startRecognizer(language: String?, sessionId: Long, result: MethodChannel.Result) {
         releaseAll()
@@ -223,7 +201,6 @@ class VoicePlugin :
         result.success(null)
     }
 
-    /** Callbacks of one recognizer; stale ones (after a restart) are ignored. */
     private inner class Listener(
         private val owner: SpeechRecognizer,
         private val sessionId: Long,
@@ -236,7 +213,6 @@ class VoicePlugin :
         override fun onBeginningOfSpeech() {}
 
         override fun onRmsChanged(rmsdB: Float) {
-            // Roughly -2 (silence) .. 10 dB on most recognizers.
             if (current()) emit(sessionId, mapOf("type" to "level", "value" to ((rmsdB + 2f) / 12f).coerceIn(0f, 1f).toDouble()))
         }
 
@@ -282,7 +258,6 @@ class VoicePlugin :
         runCatching { r.destroy() }
     }
 
-    // Recorder (engine recognizer)
 
     private fun startRecorder(maxSeconds: Int, sessionId: Long, result: MethodChannel.Result) {
         releaseAll()
@@ -339,7 +314,6 @@ class VoicePlugin :
         recorder = null
         val mic = recorderMic
         val environment = VoiceDiagnostics.environment(appContext)
-        // Joining the capture thread and building the WAV can take a moment.
         releaseRecorder(mic, r::finish) { recorded ->
             if (recorded.isFailure) VoiceDiagnostics.failure(appContext, environment, 100, "record", recorded.exceptionOrNull())
             if (recorded.isFailure) result.error("audio", "could not finish recording", mapOf("code" to 100))
@@ -373,7 +347,6 @@ class VoicePlugin :
         }.start()
     }
 
-    // EventChannel
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         sink = events

@@ -20,7 +20,6 @@ const { createAssistantMessage, LlmRuntime } = await load('dsh-llm');
 const checkpointPolicy = await load('dsh-session-checkpoint-policy');
 const { SessionProjectionRegistry } = await load('dsh-session-projection');
 
-/** Load the real registry; observer copies change only the append probe and test exports. */
 export async function loadActualScheduler({ sourcePath, beforeResultAppend = '' } = {}) {
   if (sourcePath === undefined && !beforeResultAppend) {
     return { ...await load('dsh-tool-registry-native'), ToolRuntime, ToolBatchExecutionError };
@@ -30,7 +29,6 @@ export async function loadActualScheduler({ sourcePath, beforeResultAppend = '' 
   let source = await fs.readFile(entryPath, 'utf8');
   let implementationName;
   if (!source.includes('async function executeToolBatch(')) {
-    // The 0.3 public entry re-exports the actual implementation from one shared chunk.
     const imports = [...source.matchAll(/^import .* from "(\.\/[^"\n]+)";$/gm)];
     assert.equal(imports.length, 1, 'expected one implementation import in the public pipeline');
     implementationName = imports[0][1];
@@ -46,8 +44,6 @@ export async function loadActualScheduler({ sourcePath, beforeResultAppend = '' 
     assert.equal(source.split(marker).length, 2);
     source = source.replace(marker, beforeResultAppend + '\n' + marker);
   }
-  // ToolsService owns dispatch in 0.3; selecting a copied registry alone would
-  // leave the original scheduler active and make the before-append probe inert.
   const toolsSource = await fs.readFile(join(dirname(entryPath), 'index.js'), 'utf8');
   const importSpecifier = JSON.stringify(implementationName);
   assert.equal(toolsSource.split(importSpecifier).length, 2, 'ToolsService must import the same shared scheduler once');
@@ -66,8 +62,6 @@ export async function loadActualScheduler({ sourcePath, beforeResultAppend = '' 
   } finally { await fs.unlink(exportedPipeline); }
 }
 
-// Unit/engine fixture injects a trusted foreground snapshot explicitly. The
-// product DSO integration separately exercises the unmodified native default.
 export async function engineFixture({ root, bootId = randomUUID(), journalOptions, onStage, existing = false,
   sourcePath, beforeResultAppend, useLifecycle = true, flushSession, revalidateTransport, readHost = () => ({ version: 1, engineGeneration: 1, ownerGeneration: 1, revision: 1,
     grantGeneration: 0, nowMs: 1000, deadlineMs: 0, drainAtMs: 0, phase: 0, available: 1, foreground: 1, clockFailed: 0 }) } = {}) {
@@ -123,8 +117,6 @@ export async function engineFixture({ root, bootId = randomUUID(), journalOption
       active = Promise.resolve(ctx.agents.withInitiator(agent, () => ctx.tools.execute({
         calls: blocks, signal: signal.signal, agent, log: { turn, step }, maxParallelToolCalls: 2,
       })))
-        // AgentLoop exposes the underlying failure after accepting partial context.
-        // These fixture tools produce no additional context; keep original error assertions.
         .catch(error => { if (error instanceof SchedulerBatchError) throw error.cause; throw error; })
         .finally(() => { agent.status = 'idle'; });
       return active;

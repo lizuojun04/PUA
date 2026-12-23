@@ -1,5 +1,3 @@
-// Actual plugin code, real codec-shaped args. UI/security and pasteboard are
-// controlled platform boundaries: these tests do NOT grant device authorization.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

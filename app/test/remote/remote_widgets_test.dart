@@ -1,6 +1,3 @@
-// Interaction: switching hosts from the sheet (with the first-use host-key
-// check), relay trust, saving an SSH host, and going back to 本机.
-
 import 'dart:convert';
 import 'dart:ui' show Tristate;
 
@@ -59,7 +56,6 @@ void main() {
     networkKicksProvider.overrideWithValue(const Stream.empty()),
     relayBackendProvider.overrideWithValue(relay),
     sshTransportFactoryProvider.overrideWithValue(server.connect),
-    // Keep links idle: these tests are about the UI, not connecting.
     hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(linkStatus)),
     urlOpenerProvider.overrideWithValue((_) async => true),
     localRuntimeProvider.overrideWith(() => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus))),
@@ -109,7 +105,6 @@ void main() {
     await tester.tap(find.text('使用 GitHub 登录'));
     await tester.pump();
     expect(relay.loginProviderIds, ['github']);
-    // Let the flow finish so nothing keeps the controller alive after teardown.
     relay.pendingLogin!.complete(sampleRelayUser);
     await frames(tester, 4);
     expect(relay.user?.provider, 'github');

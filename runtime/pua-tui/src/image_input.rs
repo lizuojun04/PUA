@@ -1,9 +1,6 @@
 use image::{DynamicImage, ImageFormat, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use std::io::{self, Cursor, Read, Write};
 
-// The Host knows the target model only after opening the session. Use the
-// renderer's codecs in a separate process so preparing a large paste cannot
-// stall input or leave copies on disk.
 pub fn run() -> crate::Result<()> {
     let mut args = std::env::args().skip(2);
     let side = args.next().unwrap().parse()?;

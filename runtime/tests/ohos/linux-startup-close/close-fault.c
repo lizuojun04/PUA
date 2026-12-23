@@ -1,5 +1,3 @@
-/* Test-only link seams: reach the real three startup close sites. A failed
- * fclose deliberately retains its FILE/descriptor; it is never retried. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>

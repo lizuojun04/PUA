@@ -1,9 +1,3 @@
-// 官方连接器 (DSH 0.3): 飞书, 企业微信 and the rest are bundles DSH publishes
-// at each release and a profile installs separately. The plugin manager lists
-// one only once it is installed, so the catalog (names, blurbs, marks) is
-// carried here, as DSH Web's Connectors tab carries its own. Signing in
-// belongs to the account: its row shows under 「账号」 once a connector is on.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -59,14 +53,8 @@ enum OfficialConnector {
   };
 }
 
-/// Whether [name] is one of the official connectors' packages.
 bool isOfficialConnectorPackage(String? name) => OfficialConnector.values.any((c) => c.packageName == name);
 
-/// The seven connectors: 安装 for one the profile lacks, a switch and its
-/// account's status for one it has (a tap opens its plugin sheet, where the
-/// account signs in). Switched on, a connector offers to connect its account.
-/// Nothing on a Host whose DSH has no Connectors bundle, which is every DSH
-/// before 0.3.
 class OfficialConnectorsCard extends ConsumerStatefulWidget {
   const OfficialConnectorsCard({super.key});
 
@@ -93,7 +81,6 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
     if (on) unawaited(_offerConnect(bundle.name));
   }
 
-  /// The account's own 连接 prompt, once the connector is on.
   Future<void> _offerConnect(String name) =>
       offerConnectorActivation(context, name, onOpen: () => _open(name), until: _gone.future);
 
@@ -117,7 +104,6 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
         unawaited(_offerConnect(connector.packageName));
       }
     } on StateError {
-      // Its uninstall from the plugin sheet has not finished yet.
       messenger?.showBriefNotice(appL10n.connectorStillRemoving(title));
     }
   }
@@ -127,7 +113,6 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
     final l10n = context.l10n;
     final host = ref.watch(pluginHostProvider);
     final bundles = ref.watch(installedPluginsProvider).value;
-    // DSH publishes the connectors at its own version: the Connectors bundle's.
     final version = bundles?.where((b) => b.name == connectorsBundle).firstOrNull?.version;
     if (host == null || bundles == null || version == null) {
       return const SizedBox.shrink();
@@ -180,7 +165,6 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
           padding: const EdgeInsets.symmetric(horizontal: 14),
           visualDensity: VisualDensity.compact,
         ),
-        // A relay takes no installs: the command to run on that computer.
         onPressed: host.canInstall
             ? () => unawaited(_install(connector, version))
             : () => unawaited(
@@ -196,7 +180,6 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
     } else {
       trailing = null;
     }
-    // Switched on, its account says how it stands instead of what it is.
     final status = bundle != null && bundle.enabled && account != null ? connectorAccountStatus(account) : '';
     final phase = account?.display['phase'];
     return ListPageRow(
@@ -216,8 +199,6 @@ class _OfficialConnectorsCardState extends ConsumerState<OfficialConnectorsCard>
   }
 }
 
-/// A connector's mark on a white tile, so black marks (Notion, Linear) keep
-/// their contrast on a dark page.
 class ConnectorMark extends StatelessWidget {
   const ConnectorMark({super.key, required this.asset});
 

@@ -1,7 +1,3 @@
-// A plugin that declares capabilities shows its `requires` buttons as soon as
-// the app has asked the platform what it supports — without waiting for the
-// next resume.
-
 import 'package:dsh_app/plugins/native/native_capabilities.dart';
 import 'package:dsh_app/plugins/native/native_platform.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
@@ -26,7 +22,6 @@ class _Platform implements NativeMediaPlatform {
   Stream<Object?> get events => const Stream.empty();
 }
 
-/// The bridge's answer depends on the features asked with (as the real one).
 class _FeatureBridge extends FakeBridge {
   final asked = <List<String>>[];
 

@@ -1,10 +1,3 @@
-// 「选择消息」: a tap picks one message; a long press picks the stretch from
-// the nearest picked message, and sliding stretches it; picked neighbours
-// are joined by a rail; a pictures-only prompt reads as one. Goldens of the
-// picker in light and dark.
-//
-//   flutter test --update-goldens test/share/share_picker_test.dart
-
 import 'dart:collection';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -37,7 +30,6 @@ class _ReadCountingItems extends ListBase<ChatItem> {
   void operator []=(int index, ChatItem value) => throw UnsupportedError('read-only');
 }
 
-/// Six exchanges, the third prompt a picture only.
 List<ChatItem> _items() {
   final t = DateTime(2026, 10, 25);
   return shareableItems([
@@ -108,7 +100,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(_picked(tester), {'u1', 'a1'});
 
-    // Long-press the third answer: everything from the second answer to it.
     await tester.longPress(find.text('第 3 个回答：这样改就好。'));
     await tester.pumpAndSettle();
     expect(_picked(tester), {'u1', 'a1', 'u21', 'a2'});
@@ -124,7 +115,6 @@ void main() {
     await gesture.moveTo(tester.getCenter(find.text('第 2 个回答：这样改就好。')));
     await tester.pump();
     expect(_picked(tester), {'u1', 'a0', 'u11', 'a1'});
-    // Back up a row: the stretch shrinks with the finger.
     await gesture.moveTo(tester.getCenter(find.text('第 2 个问题：帮我看看这一步')));
     await tester.pump();
     expect(_picked(tester), {'u1', 'a0', 'u11'});
@@ -192,7 +182,6 @@ void main() {
     expect(row('a0').joinBelow, isFalse, reason: 'the next one is not picked');
     expect(row('a1').joinAbove, isFalse);
 
-    // The rail runs from the bottom of one check to the top of the next, centred on both.
     final dots = find.byKey(const ValueKey('pick-dot'));
     final first = tester.getRect(dots.at(0));
     final second = tester.getRect(dots.at(1));

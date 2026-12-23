@@ -68,7 +68,6 @@ void main() {
   testWidgets('MarketCard hides counts on cold start and displays them when stats exist', (tester) async {
     usePhoneView(tester);
 
-    // Cold start (empty stats): zero EngagementInlineRow counts rendered.
     await tester.pumpWidget(
       testApp(
         const PluginsScreen(initialTab: PluginsTab.market),
@@ -78,7 +77,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EngagementInlineRow), findsNothing);
 
-    // Populated stats: cards display compact downloads & likes.
     await tester.pumpWidget(
       testApp(
         const PluginsScreen(initialTab: PluginsTab.market),
@@ -118,24 +116,20 @@ void main() {
       return cards.first.entry.title('zh');
     }
 
-    // Default index order starts with 生图生视频.
     expect(topCardTitle(), '生图生视频');
 
-    // Trending: 天气 has recentScore 180 > 生图生视频 95.
     await tester.tap(find.byType(MarketSortBar));
     await tester.pumpAndSettle();
     await tester.tap(find.text('热门').last);
     await tester.pumpAndSettle();
     expect(topCardTitle(), '天气');
 
-    // Most liked: 同声翻译 has likes 510 > 生图生视频 312.
     await tester.tap(find.byType(MarketSortBar));
     await tester.pumpAndSettle();
     await tester.tap(find.text('最多赞').last);
     await tester.pumpAndSettle();
     expect(topCardTitle(), '同声翻译');
 
-    // Most installed: 天气 has 15200 downloads.
     await tester.tap(find.byType(MarketSortBar));
     await tester.pumpAndSettle();
     await tester.tap(find.text('最多安装').last);
@@ -200,7 +194,6 @@ void main() {
     final sheet = find.byType(MarketPluginSheet);
     expect(sheet, findsOneWidget);
 
-    // Like button shows 312 and increments to 313 on tap; PluginStats shows 1.3k installs.
     final likeButton = find.descendant(of: sheet, matching: find.byType(EngagementLikeButton));
     expect(find.descendant(of: likeButton, matching: find.text('312')), findsOneWidget);
     final statsRow = find.descendant(of: sheet, matching: find.byType(PluginStats));
@@ -211,7 +204,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: likeButton, matching: find.text('313')), findsOneWidget);
 
-    // Trigger 429 on unlike -> rolls back to 313 and shows brief rate-limit notice.
     rateLimitLikes = true;
     await tester.tap(likeButton);
     await tester.pumpAndSettle();
@@ -220,7 +212,6 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    // Reactions section: pick 2 tags, 3rd tag shows max-2 notice, tapping selected tag deselects.
     final sheetScroll = find.descendant(of: sheet, matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.text('大家怎么看'), 180, scrollable: sheetScroll);
     await tester.pumpAndSettle();
@@ -233,13 +224,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('121'), findsOneWidget);
 
-    // 3rd tag blocked with gentle notice.
     await tester.tap(find.text('好玩有趣'));
     await tester.pumpAndSettle();
     expect(find.text('最多选择 2 个口碑标签'), findsOneWidget);
     expect(userTags, ['stable', 'useful']);
 
-    // Deselecting 稳定省心 drops count back to 42.
     await tester.tap(find.text('稳定省心'));
     await tester.pumpAndSettle();
     expect(userTags, ['useful']);

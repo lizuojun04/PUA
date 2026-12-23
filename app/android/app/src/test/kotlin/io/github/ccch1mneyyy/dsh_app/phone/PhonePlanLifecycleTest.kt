@@ -20,7 +20,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Real preparation, Sessions admission, Core and SerialWorker; device services are fixtures. */
 class PhonePlanLifecycleTest {
     @get:Rule val folder = TemporaryFolder()
     private data class Recorded(val owner: PhoneTasks.Owner, val plan: PhonePlan, val result: PhonePlanResult,
@@ -280,7 +279,6 @@ class PhonePlanLifecycleTest {
             var replacement: PhoneTasks.Owner? = null
             val caller = Thread.currentThread()
             f.beforeLog = beforeOutput@{
-                // Per-step logs run on the worker; only the caller settles the final output.
                 if (Thread.currentThread() !== caller) return@beforeOutput
                 deliveries++
                 assertEquals(1, f.collections.get())
@@ -601,7 +599,6 @@ class PhonePlanLifecycleTest {
                 override fun interrupt() {
                     super.interrupt()
                     if (Thread.currentThread() === this && paused.compareAndSet(0, 1)) {
-                        // SerialWorker has caught the caller's interruption and restored its flag.
                         reasserted.countDown()
                         synchronized(classificationGate) { }
                     }
@@ -618,7 +615,6 @@ class PhonePlanLifecycleTest {
                     assertNull(admission.expiredAt)
                     assertTrue(f.recorded.isEmpty())
                     assertTrue(f.finished.isEmpty())
-                    // The outer deadline now wins its transport reply, after the worker observed STOP.
                     f.time.set(f.sessions.deadlineMs(admission) + 1)
                     val expired = checkNotNull(work.expire())
                     assertTrue(expired, expired.contains("总期限已到"))
@@ -687,29 +683,24 @@ class PhonePlanLifecycleTest {
             try {
                 assertTrue(entered.await(5, TimeUnit.SECONDS))
                 if (expiredDeadline) synchronized(f.clockLock) {
-                    // Expiry wins before the worker's next budget observation, with one shared clock.
                     f.time.set(f.sessions.deadlineMs(admission))
                     val deadline = checkNotNull(work.expire())
                     assertTrue(deadline, deadline.contains("总期限已到"))
                 } else if (interruption == Interruption.EARLY_EXPIRY) {
-                    // Bridge cancellation uses expire too; its stop flag is not a clock fact.
                     assertTrue(f.now() < f.sessions.deadlineMs(admission))
                     f.sessions.expire(admission)
                     assertEquals(0L, f.sessions.remainingMs(admission))
                     assertTrue(f.now() < f.sessions.deadlineMs(admission))
                 } else if (interruption == Interruption.EARLY_EXPIRY_DELAYED ||
                     interruption == Interruption.EARLY_EXPIRY_REPEATED) synchronized(f.clockLock) {
-                    // The same thread may reenter the clock while expiry records its first cause.
                     assertTrue(f.now() < f.sessions.deadlineMs(admission))
                     f.sessions.expire(admission)
                     assertEquals(0L, f.sessions.remainingMs(admission))
-                    // Keep the runner's classification clock behind this controlled boundary.
                     f.time.set(f.sessions.deadlineMs(admission) + 1)
                     if (interruption == Interruption.EARLY_EXPIRY_REPEATED) f.sessions.expire(admission)
                 } else if (interruption == Interruption.CALLER_DELAYED) synchronized(f.clockLock) {
                     assertTrue(f.sessions.remainingMs(admission) > 0)
                     checkNotNull(runner.get()).interrupt()
-                    // Cancellation precedes the deadline; classification resumes only after it.
                     f.time.set(f.sessions.deadlineMs(admission) + 1)
                 } else {
                     assertTrue(f.sessions.remainingMs(admission) > 0)
@@ -729,7 +720,6 @@ class PhonePlanLifecycleTest {
                 assertEquals(1, f.reads.get())
                 assertEquals(0, f.actions.get())
 
-                // A later expiry cannot replace an already committed ordinary stop either.
                 f.time.set(f.sessions.deadlineMs(admission) + 1)
                 assertNull(work.expire())
                 f.sessions.settleEnd(checkNotNull(f.sessions.admitEnd("deadline", "run")))

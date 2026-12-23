@@ -1,6 +1,3 @@
-// Real RemoteScreen actions, account controllers, SDK REST and SecretStore.
-// The loopback server holds only the first revoke response after its normal
-// mutation. No SDK close, private credential field or timer is replaced.
 import 'dart:async';
 import 'dart:convert';
 
@@ -51,8 +48,6 @@ class _RevokeGate {
   }
 }
 
-// Values stay inside this test. The trace contains only action/kind/caller,
-// never a key, user identity, password, token or serialized secret value.
 class _Secrets implements app_secrets.SecretStore, remote.SecretStore {
   final values = <String, String>{};
   final events = <Map<String, Object>>[];
@@ -92,8 +87,6 @@ class _Secrets implements app_secrets.SecretStore, remote.SecretStore {
   }
 }
 
-// Calls delegate unchanged to the real adapter. Zone values only attribute
-// subsequent store operations; they do not intercept timers or scheduling.
 class _ObservedBackend extends DshRemoteRelayBackend {
   _ObservedBackend({required super.secrets, required super.account}) : super(direct: false);
 
@@ -189,7 +182,6 @@ class _Fixture {
       return _Fixture(server, secrets, account, backend, container, original);
     } catch (_) {
       container?.dispose();
-      // Each owned resource gets a cleanup attempt even if another fails.
       try {
         await backend.close().timeout(_guard);
       } catch (_) {}
@@ -274,8 +266,6 @@ Future<void> _withScreen(WidgetTester tester, Future<void> Function(_Fixture fix
       ),
     );
     await _frames(tester);
-    // The page re-reads the account's hosts when it opens: let that request
-    // finish before the test talks to the server (its reply lands on a pump).
     for (var i = 0; i < 100 && (fixture.container.read(relayAccountProvider).value?.refreshing ?? false); i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();
@@ -286,8 +276,6 @@ Future<void> _withScreen(WidgetTester tester, Future<void> Function(_Fixture fix
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     } finally {
-      // Business failures remain the primary error. Cleanup failures are
-      // reported separately by the registered teardown above.
       await tester.runAsync(fixture.cleanup);
     }
   }
@@ -458,9 +446,6 @@ void main() {
     });
   });
 
-  // These are public SDK/adapter controls. They do not claim another UI
-  // gesture trace: their purpose is to distinguish a new sign-in from an
-  // ordinary token refresh or a refused sign-in on the same account.
   Future<_Fixture> accountFixture() async {
     final fixture = await _Fixture.create();
     addTearDown(() async {
@@ -494,10 +479,7 @@ void main() {
     try {
       await fixture.account.listHosts();
       listingSucceeded = true;
-    } on remote.RemoteConnectException {
-      // The baseline's expected refusal is recorded as a boolean, not a
-      // short-circuiting expectation or a token-bearing exception dump.
-    }
+    } on remote.RemoteConnectException catch (_) {}
     final observation = {
       'sameIdentity': signedIn.id == fixture.original.id,
       'currentOwnsCommittedLogin': current?.deviceId == signedIn.id,

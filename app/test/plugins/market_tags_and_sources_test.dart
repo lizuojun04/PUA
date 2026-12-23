@@ -121,7 +121,6 @@ void main() {
       final seen = <String>[];
       final mirrors = CommunityMarketSource.dshMarketPro.urls;
 
-      // First load: mirror 0 and 1 fail; mirror 2 (cdn.jsdelivr.net) answers.
       var failFirstTwo = true;
       var failAll = false;
       Future<MarketFile> fetcher(Uri url, {String? etag}) async {
@@ -142,13 +141,11 @@ void main() {
       );
       expect(initial.entries, hasLength(2));
       expect(seen, ['${mirrors[0]}', '${mirrors[1]}', '${mirrors[2]}']);
-      // Stored on disk (not SharedPreferences).
       expect(await File('${tempDir.path}/dsh-market-pro.index.json').exists(), isTrue);
       expect(await File('${tempDir.path}/dsh-market-pro.meta.json').exists(), isTrue);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getKeys().where((k) => k.contains('index')), isEmpty);
 
-      // Within 6h freshness window: zero network requests.
       seen.clear();
       clock = clock.add(const Duration(hours: 5, minutes: 59));
       final fresh = await fetchCommunityMarket(
@@ -160,7 +157,6 @@ void main() {
       expect(seen, isEmpty);
       expect(fresh.entries, hasLength(2));
 
-      // Stale (>=6h): mirror 0/1 don't receive mirror 2's ETag; mirror 2 gets `"cdn-v1"` and returns 304.
       clock = clock.add(const Duration(minutes: 2));
       final revalidated = await fetchCommunityMarket(
         CommunityMarketSource.dshMarketPro,
@@ -171,12 +167,10 @@ void main() {
       expect(seen, ['${mirrors[0]}', '${mirrors[1]}', '${mirrors[2]} "cdn-v1"']);
       expect(revalidated.entries, hasLength(2));
 
-      // 304 renewed the copy; immediate read hits disk cache again.
       seen.clear();
       await fetchCommunityMarket(CommunityMarketSource.dshMarketPro, get: fetcher, cache: cache, now: () => clock);
       expect(seen, isEmpty);
 
-      // Explicit refresh with primary recovered fetches from mirror 0 without stale mirror-2 ETag.
       failFirstTwo = false;
       seen.clear();
       await fetchCommunityMarket(
@@ -188,7 +182,6 @@ void main() {
       );
       expect(seen, ['${mirrors[0]}']);
 
-      // Offline 30 days later: falls back to disk copy at any age.
       failAll = true;
       seen.clear();
       clock = clock.add(const Duration(days: 30));
@@ -221,7 +214,6 @@ void main() {
       final url = CommunityMarketSource.dshfind.canonicalUrl;
       final now = DateTime.utc(2026, 6, 1, 12);
 
-      // Case 1: corrupt body within freshness window — must drop stale ETag and fetch fresh 200.
       await cache.write(
         CommunityMarketSourceId.dshfind,
         (text: '{truncated', etag: '"v1"', mirrorUrl: url.toString(), at: now),
@@ -241,8 +233,6 @@ void main() {
       expect(healedFresh.entries, hasLength(2));
       expect((await cache.read(CommunityMarketSourceId.dshfind))?.etag, '"v2"');
 
-      // Case 2: corrupt body on explicit refresh where server answers 304 to the stale ETag —
-      // must immediately refetch without ETag and overwrite the corrupt copy on disk.
       await cache.write(
         CommunityMarketSourceId.dshfind,
         (text: '{corrupt-after-304', etag: '"v2"', mirrorUrl: url.toString(), at: now),
@@ -316,10 +306,8 @@ void main() {
       expect(ids, isNot(contains('npm')));
       expect(ids, isNot(contains('git')));
       expect(ids.where((id) => id.startsWith('stars-')), isEmpty);
-      // mcp & extra-1 appear in both plugins (count 2), so they lead.
       expect(ids.take(2), ['mcp', 'extra-1']);
 
-      // Selected tag beyond cap is still kept so the user can untoggle it.
       final withSelected = marketTagsFor(
         catalog,
         catalog.entries,
@@ -333,7 +321,6 @@ void main() {
 
     test('haystack searches category titles, label titles/ids and dshGo.features', () {
       final official = officialFixtureMarket();
-      // Category title in zh/en
       expect(filterOfficialMarket(official, const MarketFilter(query: '媒体')).map((e) => e.name), ['@pua/media']);
       expect(filterOfficialMarket(official, const MarketFilter(query: 'Tools')).map((e) => e.name), [
         '@pua/translate',
@@ -341,17 +328,14 @@ void main() {
         '@acme/dsh-native-helper',
         'dsh-approval-gate',
       ]);
-      // Label title & id
       expect(filterOfficialMarket(official, const MarketFilter(query: '图像与视觉')).map((e) => e.name), ['@pua/media']);
       expect(filterOfficialMarket(official, const MarketFilter(query: '开发与调试')).map((e) => e.name), [
         '@someone/dsh-weather',
       ]);
-      // dshGo.features
       expect(filterOfficialMarket(official, const MarketFilter(query: 'settings-page')).map((e) => e.name), [
         '@pua/media',
         '@acme/dsh-native-helper',
       ]);
-      // Multi-tag AND filtering
       expect(
         filterOfficialMarket(official, const MarketFilter(tags: {'image', 'video'})).map((e) => e.name),
         ['@pua/media'],
@@ -398,11 +382,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Default view is PUA 市场 and works despite Pro failing.
       expect(find.widgetWithText(MarketCard, '生图生视频'), findsOneWidget);
       expect(find.text('插件目录没打开'), findsNothing);
 
-      // Filter official view by category & tag.
       await tester.tap(find.widgetWithText(ChoiceChip, '媒体'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, '图像与视觉'));
@@ -410,7 +392,6 @@ void main() {
       expect(find.widgetWithText(MarketCard, '生图生视频'), findsOneWidget);
       expect(find.widgetWithText(MarketCard, '天气'), findsNothing);
 
-      // Switch to 社区目录: Pro failed, shows retry + 切换数据源; switching to dshfind works!
       await tester.tap(find.text('社区目录'));
       await tester.pumpAndSettle();
       expect(find.text('插件目录没打开'), findsOneWidget);
@@ -419,13 +400,11 @@ void main() {
       expect(find.text('7 个插件 · 来自 dshfind'), findsOneWidget);
       expect(find.widgetWithText(MarketCard, 'novel-writer'), findsOneWidget);
 
-      // Filter community view independently.
       await tester.tap(find.widgetWithText(ChoiceChip, '工具集成'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(MarketCard, '同声翻译'), findsOneWidget);
       expect(find.widgetWithText(MarketCard, 'novel-writer'), findsNothing);
 
-      // Switch back to PUA 市场: previous category+tag filter stayed intact; 重置筛选 restores all 5.
       await tester.tap(find.text('PUA 市场'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(MarketCard, '生图生视频'), findsOneWidget);
@@ -451,7 +430,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Official plugin detail: features + tags.
       await tester.tap(find.widgetWithText(MarketCard, '生图生视频'));
       await tester.pumpAndSettle();
       final sheet = find.byType(MarketPluginSheet);
@@ -464,7 +442,6 @@ void main() {
       expect(find.descendant(of: sheet, matching: find.text('图像与视觉')), findsOneWidget);
       expect(find.descendant(of: sheet, matching: find.text('视频')), findsOneWidget);
 
-      // Close sheet and inspect a Git-sourced community plugin from DSH Market Pro.
       Navigator.of(tester.element(sheet)).pop();
       await tester.pumpAndSettle();
       await tester.tap(find.text('社区目录'));
@@ -551,14 +528,11 @@ void main() {
       expect(officialCalls, 1);
       expect(communityCalls, 0);
 
-      // Refresh on PUA Market: refreshes official only, never fetches or blocks on community.
       await tester.tap(find.byIcon(AppIcons.refresh));
       await tester.pumpAndSettle();
       expect(officialCalls, 2);
       expect(communityCalls, 0);
 
-      // Switch to 社区目录 (satisfy initial community load), then make official hang on refresh:
-      // refreshing in 社区目录 completes immediately via community without waiting for official.
       hangCommunity.complete(parseMarketIndex(sampleIndex, Uri.parse(dshMarketProIndexUrl)));
       await tester.tap(find.text('社区目录'));
       await tester.pumpAndSettle();
@@ -571,7 +545,6 @@ void main() {
       expect(communityCalls, 2);
       expect(find.widgetWithText(MarketCard, 'MCP 桥接'), findsOneWidget);
 
-      // Complete pending official future cleanly before teardown.
       officialHang.complete(officialFixtureMarket());
       await tester.pumpAndSettle();
     });

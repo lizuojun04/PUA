@@ -1,5 +1,3 @@
-// Standalone Tavern Helper character script. Run only in the synthetic lab in schema-probe-ops.md.
-// No restricted implementation is embedded or inspected. Dynamic import runs the public module.
 const PROBE = Object.freeze({
   format: 'dsh-schema-probe-v1',
   cardName: 'DSH_SCHEMA_PROBE_ONLY',
@@ -71,8 +69,6 @@ function zodVersion() {
     : { status: 'unknown', reason: 'No numeric major/minor/patch own-data metadata was available; helper version is not a Zod version pin.' };
 }
 
-// No subject-property reads, getters, toJSON, function source, or prototype walks.
-// Reflection on a Proxy can still invoke its traps; this is not a proof of transparency.
 function describe(root) {
   const seen = new Set();
   let objects = 0;
@@ -241,7 +237,6 @@ function report() {
 }
 
 function emitReport() {
-  // Only our descriptor records and primitives are serialized, never the subject graph.
   console.info('[DSH-SCHEMA-PROBE] REPORT_JSON', JSON.stringify(report()));
 }
 

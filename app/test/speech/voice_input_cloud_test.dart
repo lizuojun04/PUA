@@ -74,7 +74,6 @@ void main() {
     expect(rig.input.text, '前面 你好世');
     await rig.voice.stop();
     expect(rig.input.text, '前面 你好世界');
-    // Late words after the end change nothing.
     rig.words!('你好世界啊');
     expect(rig.input.text, '前面 你好世界');
   });

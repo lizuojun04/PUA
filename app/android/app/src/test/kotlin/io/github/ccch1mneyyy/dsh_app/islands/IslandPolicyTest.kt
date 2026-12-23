@@ -16,12 +16,12 @@ class IslandPolicyTest {
 
     @Test
     fun onlyLowMemoryLevelsReachDart() {
-        assertFalse(IslandPolicy.forwardsTrim(5)) // RUNNING_MODERATE
-        assertTrue(IslandPolicy.forwardsTrim(10)) // RUNNING_LOW
-        assertTrue(IslandPolicy.forwardsTrim(15)) // RUNNING_CRITICAL
-        assertFalse(IslandPolicy.forwardsTrim(20)) // UI_HIDDEN: the app lifecycle handles it
-        assertTrue(IslandPolicy.forwardsTrim(40)) // BACKGROUND
-        assertTrue(IslandPolicy.forwardsTrim(80)) // COMPLETE
+        assertFalse(IslandPolicy.forwardsTrim(5))
+        assertTrue(IslandPolicy.forwardsTrim(10))
+        assertTrue(IslandPolicy.forwardsTrim(15))
+        assertFalse(IslandPolicy.forwardsTrim(20))
+        assertTrue(IslandPolicy.forwardsTrim(40))
+        assertTrue(IslandPolicy.forwardsTrim(80))
     }
 
     @Test

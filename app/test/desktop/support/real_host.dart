@@ -6,7 +6,6 @@ import 'package:dsh_client/dsh_client.dart';
 
 import '../../remote/support/agent_host_sources.dart';
 
-/// Why the real host cannot run here, or null: it needs Node 22.
 String? missingForRealHost() {
   try {
     final version = '${Process.runSync('node', ['-p', 'process.versions.node']).stdout}'.trim();
@@ -16,7 +15,6 @@ String? missingForRealHost() {
   }
 }
 
-/// The real agent host with a home of its own, on this machine: another computer, or this one.
 class RealHost {
   RealHost._(this.home, this.host, this.place, this.connection);
 
@@ -25,8 +23,6 @@ class RealHost {
   final AgentHostPlace place;
   final DshConnection connection;
 
-  /// A home that finds no DSH of anyone's: the host looks on PATH and in the usual folders under
-  /// the home, so both are only Node's and the temporary home's.
   static LocalHostPlace placeIn(Directory home, {List<String> onPath = const []}) => LocalHostPlace(
     home: home,
     environment: {
@@ -35,9 +31,7 @@ class RealHost {
         File('${Process.runSync('node', ['-p', 'process.execPath']).stdout}'.trim()).parent.path,
         ...onPath,
       ].join(Platform.isWindows ? ';' : ':'),
-      // The gateway listens on this computer only: no firewall to ask.
       'PUA_GATEWAY_HOST': '127.0.0.1',
-      // Keep the isolated test host from reading the real machine's registry or login-shell PATH.
       'PUA_NO_HOST_ENV_PROBE': '1',
       'APPDATA': '${home.path}/appdata',
       'LOCALAPPDATA': '${home.path}/localappdata',
@@ -60,9 +54,7 @@ class RealHost {
   Future<void> stop() async {
     try {
       await connection.changeAgentHost(action: 'stop');
-    } on Object {
-      // Gone already.
-    }
+    } on Object catch (_) {}
     connection.close();
     for (var i = 0; home.existsSync() && i < 20; i++) {
       try {

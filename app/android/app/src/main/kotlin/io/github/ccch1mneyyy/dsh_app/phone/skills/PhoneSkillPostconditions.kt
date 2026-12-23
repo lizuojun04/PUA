@@ -13,7 +13,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeConditions
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.SelectorResolution
 
-/** Call-local alternatives from actual captures; the compiler retains only a sanitized condition. */
 internal object PhoneSkillPostconditions {
     data class Observed(val facts: List<PlanCondition>, val repairRegionFacts: Set<Int> = emptySet())
     val none = Observed(emptyList())
@@ -27,7 +26,6 @@ internal object PhoneSkillPostconditions {
         return false
     }
 
-    /** A region unique at dispatch may have multiple instances after the action. */
     private fun regionIds(selector: PlanSelector.Literal, screen: FormattedScreen): Set<Int> {
         val outer = (selector.within as? PlanSelector.Literal)?.let { regionIds(it, screen) }
         val ids = when (val match = PhoneSelector.resolve(selector.copy(within = null), screen)) {
@@ -56,8 +54,6 @@ internal object PhoneSkillPostconditions {
             if (facts.size >= PhonePlanParser.MAX_CONDITION_ITEMS ||
                 RuntimeConditions.check(condition, after, before) != ConditionCheck.Met) return
             val added = facts.add(condition)
-            // A globally unique label can lose its enclosing list when bound to a literal.
-            // Take membership from the actual source; an outside witness keeps a duplicate fact.
             if (regional != null && source != null) {
                 if (!within(source, regions, after.formatted)) regional.remove(condition)
                 else if (added) regional.add(condition)
@@ -97,7 +93,6 @@ internal object PhoneSkillPostconditions {
             val condition = PlanCondition.Exists(literal)
             if (appeared(condition)) add(condition, element)
         }
-        // Keep a text-free, independently verified alternative if all visible results echo inputs.
         if (before.observationMetadataKeys == after.observationMetadataKeys &&
             RuntimeConditions.check(PlanCondition.Changed, after, before, allowPartial = false) == ConditionCheck.Met) {
             if (facts.size == PhonePlanParser.MAX_CONDITION_ITEMS) facts.remove(facts.last())

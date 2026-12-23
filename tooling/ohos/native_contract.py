@@ -73,7 +73,6 @@ def declared_methods(declarations):
 
 
 def has_string(image, name):
-    # A NUL ends every C string; the linker may share a tail, so the front stays open.
     return name.encode() + b'\0' in image
 
 

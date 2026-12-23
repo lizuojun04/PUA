@@ -1,8 +1,3 @@
-// The home screen (HomeShell + the real ChatScreen) on tablet and foldable
-// windows, with every provider it reads faked: the synthetic timed
-// conversation of test/chat/support/run_info_fixture.dart as 's1', a list of
-// conversations for the sidebar, the layout choices fixed.
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/adaptive_layout_state.dart';
 import 'package:dsh_app/state/attachments.dart';
@@ -37,8 +32,6 @@ import '../golden_harness.dart' show sampleNow;
 const statusBar = 24.0;
 const gestureBar = 16.0;
 
-/// A window [size] logical pixels at DPR 2, status bar and gesture bar in,
-/// [left] / [right] for a cutout or a side navigation bar.
 void useWindow(WidgetTester tester, Size size, {double left = 0, double right = 0}) {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = size * 2;
@@ -48,7 +41,6 @@ void useWindow(WidgetTester tester, Size size, {double left = 0, double right = 
   addTearDown(tester.view.reset);
 }
 
-/// Fixed choices; toggles change them for the test's run only.
 class FixedLayoutPrefs extends LayoutPrefsController {
   FixedLayoutPrefs(this.initial);
 
@@ -67,7 +59,6 @@ class FixedLayoutPrefs extends LayoutPrefsController {
   Future<void> togglePanel() => setPanelOpen(!state.panelOpen);
 }
 
-/// The drawer's workspace switcher would open a socket on the fake host.
 class _Workspaces extends WorkspacesController {
   @override
   WorkspacesState build() => const WorkspacesState();
@@ -102,8 +93,6 @@ SessionSummary _session(String id, String title, DateTime at, {bool running = fa
   projections: SessionProjections(1, {'title': title}),
 );
 
-/// Today / yesterday / earlier, anchored to the drawer's pinned day
-/// ([sampleNow]).
 List<SessionSummary> sampleSessions() {
   final midnight = DateTime(sampleNow.year, sampleNow.month, sampleNow.day);
   return [
@@ -151,14 +140,12 @@ List<Override> homeOverrides({
   ),
   sessionPanelsProvider.overrideWith2(_Panels.new),
   layoutPrefsProvider.overrideWith(() => FixedLayoutPrefs(prefs)),
-  // The shell's hosts: no sockets, no native side.
   workspacesProvider.overrideWith(_Workspaces.new),
   dsBotApiFactoryProvider.overrideWithValue((_) => null),
   notifyChannelProvider.overrideWithValue(FakeNotifyChannel()),
   alertSourceFactoryProvider.overrideWithValue((_) => FakeAlertSource()),
 ];
 
-/// The home screen with the real chat.
 Widget homeApp({
   Brightness brightness = Brightness.light,
   String? session = 's1',
@@ -170,7 +157,6 @@ Widget homeApp({
   overrides: homeOverrides(session: session, prefs: prefs, chat: chat),
 );
 
-/// Fixed clocks, as the session detail goldens use.
 void freezeClocks() {
   chatClock = () => DateTime(2026, 10, 23, 15, 20);
   runClock = () => runInfoTestDispatched.add(const Duration(milliseconds: 12300));

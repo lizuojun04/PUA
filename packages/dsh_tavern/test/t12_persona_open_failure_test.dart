@@ -19,16 +19,12 @@ void main() {
     final attempt = await h.attempt(fault);
     final bytesAfterFault = await h.index.readAsBytes();
 
-    // Retain a returned engine, or acquire a new owner after a failed open.
-    // No old-product switch changes the mutation or expectation below.
     h.engine = attempt.engine ?? await h.openFresh();
     final created = await h.engine.createPersona(name: 'B', description: 'B appended after the read fault');
     await h.reopen();
     final names = (await h.engine.watchPersonas().first).map((persona) => persona.name).toList()..sort();
     final selection = await h.engine.personaSelection();
 
-    // First defect-specific oracle. Old code returns an empty owner and then
-    // really overwrites the committed A with B: true / [B] / null.
     expect(
       <String, Object?>{
         'faultOpenReturned': attempt.engine != null,
@@ -64,8 +60,6 @@ void main() {
     for (final error in errors) {
       final fault = _ReadFault(h.index, readError: error);
       final attempt = await h.attempt(fault);
-      // Release an incorrectly returned public owner before checking recovery.
-      // On the correct path the failed open has already released the root.
       await attempt.engine?.close();
       h.engine = await h.openFresh();
       final names = (await h.engine.watchPersonas().first).map((persona) => persona.name).toList();
@@ -89,9 +83,6 @@ void main() {
       await h.engine.close();
     }
 
-    // Fixed Linux File::Open can map a socket to ENOENT. More generally a
-    // missing-like read error cannot authorize an empty document when the
-    // post-error lookup identifies any existing entry, including a file.
     for (final type in [FileSystemEntityType.file, FileSystemEntityType.unixDomainSock]) {
       final knownError = PathNotFoundException(h.index.path, const OSError('Read failed while the entry remains', 2));
       final knownFault = _ReadFault(h.index, readError: knownError, typeResult: type);
@@ -234,8 +225,6 @@ class _Fixture {
         error = caught;
       }
     });
-    // Own every returned engine before any later observation can fail, so
-    // teardown also closes the old product's incorrectly accepted owner.
     final accepted = opened;
     if (accepted != null) engine = accepted;
     return _OpenAttempt(opened, error);

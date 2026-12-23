@@ -3,8 +3,6 @@
 
 @implementation PhoneRunnerSupport
 
-/// XCTest reads these before any test runs. Without them it records the screen for the whole of
-/// a test that never ends, and the recordings stay behind in the system's storage.
 + (void)load {
   [[NSUserDefaults standardUserDefaults] registerDefaults:@{
     @"DisableDiagnosticScreenRecordings" : @YES,
@@ -86,7 +84,6 @@
   }
 }
 
-/// A record of one finger's path, or nil if this XCTest has no such thing.
 + (BOOL)synthesize:(void (^)(id path))build at:(CGPoint)point {
   @try {
     Class recordClass = NSClassFromString(@"XCSynthesizedEventRecord");

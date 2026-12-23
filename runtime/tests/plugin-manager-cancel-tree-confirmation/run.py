@@ -123,7 +123,6 @@ def one(mode):
                 known[prior['pid']] = prior
 
     def reap_known():
-        # Never waitpid(-1): the Host's own Popen exit status belongs to Popen.wait.
         while not stop_reaper.wait(.005):
             with mutex:
                 targets = list(known.values())
@@ -240,7 +239,6 @@ def one(mode):
                 assert all(baseline[name] == returned[name] for name in ['package.json', 'pnpm-lock.yaml']), result
                 assert not returned['package.json.lock']['exists'] and not returned['.plugin-manager/run.json']['exists'], result
                 (control / 'write-after-cancel').touch()
-                # Observational grace, not a product latency/SLA assertion.
                 time.sleep(.15)
                 assert not (control / 'late-write-complete.json').exists()
                 assert snap(profile) == returned
@@ -348,7 +346,6 @@ def one(mode):
         save(dest / 'RESULT.json', result)
         return result
     finally:
-        # The only possible signals below name identities captured in this fixture.
         child = child or read_json(control / 'descendant-ready.json')
         parent = parent or read_json(control / 'parent-ready.json')
         register(parent)

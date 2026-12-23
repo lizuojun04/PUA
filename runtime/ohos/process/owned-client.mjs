@@ -14,7 +14,6 @@ function revive(record, depth = 0) {
   return error;
 }
 
-/** Worker-side job-bound facade. The parent determines every authority. */
 export function createOwnedGitClient(port) {
   const pending = new Map();
   let sequence = 0, closed = false;

@@ -13,7 +13,7 @@ class FocusObservationTest {
         assertEquals("s1", refused.id)
         assertNull(refused.focus)
         policy = policy.copy(denyPackages = emptyList())
-        assertNull(gate.filterScreen(refused).focus) // Re-enabling reads does not recreate omitted evidence.
+        assertNull(gate.filterScreen(refused).focus)
         assertNull(gate.filterScreen(source.copy(hidden = true)).focus)
         assertEquals(source.focus, gate.filterScreen(source.copy(secure = true)).focus)
     }

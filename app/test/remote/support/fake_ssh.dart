@@ -8,7 +8,6 @@ import 'package:dsh_app/remote/ssh/ssh_host_config.dart';
 import 'package:dsh_app/remote/ssh/ssh_transport.dart';
 import 'package:dsh_client/dsh_client.dart';
 
-/// An already-running PUA Host. A reconnect must only read its address.
 class FakeRemote {
   int launches = 0;
   int pid = 500;
@@ -43,7 +42,6 @@ class FakeRemote {
   }
 }
 
-/// In-memory channel; echoes when [echo] is set.
 class FakeChannel implements TunnelChannel {
   FakeChannel({this.echo = false}) {
     _in.stream.listen((data) {
@@ -80,7 +78,6 @@ class FakeTransport implements SshTransport {
   final List<String> scripts = [];
   final List<(String, int)> tunnels = [];
 
-  /// Simulates the network dropping the connection.
   void drop() {
     if (!_done.isCompleted) _done.complete();
   }
@@ -115,8 +112,6 @@ class FakeTransport implements SshTransport {
   void close() => drop();
 }
 
-/// Builds transports against a [FakeRemote], presenting [hostKey]; can be
-/// told to fail the next connects.
 class FakeSshServer {
   FakeSshServer({PresentedHostKey? hostKey})
     : hostKey = hostKey ?? const PresentedHostKey('ssh-ed25519', 'SHA256:goodkeygoodkeygoodkeygoodkeygoodkey00000');
@@ -126,7 +121,6 @@ class FakeSshServer {
   final List<FakeTransport> transports = [];
   final List<SshConnectParams> connects = [];
 
-  /// Errors thrown by the next connect attempts, in order.
   final List<HostLinkError> failNext = [];
 
   FakeTransport get last => transports.last;
@@ -142,7 +136,6 @@ class FakeSshServer {
   }
 }
 
-/// Records connector calls and hands out unconnected clients.
 class FakeConnector {
   final List<AgentsAddress> calls = [];
   final List<DshClient> clients = [];
@@ -151,7 +144,6 @@ class FakeConnector {
   Future<DshClient> call(AgentsAddress address) async {
     calls.add(address);
     if (failNext.isNotEmpty) throw failNext.removeAt(0);
-    // Never connected: points at a closed port. Only identity matters here.
     final client = DshClient(DshConnection(Uri.parse('http://127.0.0.1:9')));
     clients.add(client);
     return client;

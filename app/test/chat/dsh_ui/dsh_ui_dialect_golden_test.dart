@@ -1,6 +1,3 @@
-// genui blocks (docs/design/plugin-seams.md) as the chat draws them, in
-// light and dark. Look at each image after regenerating (`--update-goldens`).
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -12,8 +9,6 @@ import '../support/harness.dart';
 
 String j(Object json) => jsonEncode(json);
 
-/// A build report: figures, a table, progress, a warning, and two parts the
-/// app leaves to DSH Web.
 final report = j({
   'title': '本周构建',
   'items': [
@@ -50,7 +45,6 @@ final report = j({
   ],
 });
 
-/// An explainer: a card with an eyebrow, a list, a timeline and code.
 final explainer = j({
   'items': [
     {'type': 'text', 'size': 'h1', 'content': '发布流程'},

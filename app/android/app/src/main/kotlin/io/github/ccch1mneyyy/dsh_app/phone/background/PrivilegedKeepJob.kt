@@ -14,10 +14,6 @@ import android.os.Build
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.A11yKeeper
 
-/**
- * One boot opportunity, not a periodic service or an authorization bypass: it only asks the
- * keeper to restore what the person chose to keep. A stopped job's late [jobFinished] is ignored.
- */
 class PrivilegedKeepJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread({
@@ -27,7 +23,6 @@ class PrivilegedKeepJob : JobService() {
                     BackgroundControl.get(applicationContext).restoreKeptChannel()?.get()
                 }
             } catch (_: Exception) {
-                // The keeper reports the observed failure in status, never raw process output.
             } finally {
                 jobFinished(params, false)
             }
@@ -35,7 +30,6 @@ class PrivilegedKeepJob : JobService() {
         return true
     }
 
-    // No retry: the next foreground, task or channel event restores again.
     override fun onStopJob(params: JobParameters): Boolean = false
 
     class Receiver : BroadcastReceiver() {

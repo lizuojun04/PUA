@@ -1,14 +1,10 @@
-// Port of SillyTavern 1.19.0 regex/engine.js, regex/index.js migrations,
-// and utils.js regexFromString.
 // https://github.com/SillyTavern/SillyTavern
-// Commit: 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
 // Upstream regexFromString also credits https://github.com/IonicaBizau/regex-parser.js.
 
 import 'regex_display_replace.dart';
 import 'regex_program.dart';
 import 'regex_worker.dart';
 
-/// ST's numeric placement values; zero and four are legacy import values.
 abstract final class RegexPlacement {
   static const userInput = 1;
   static const aiOutput = 2;
@@ -19,14 +15,9 @@ abstract final class RegexPlacement {
 
 enum RegexPhase { writeBack, prompt, display }
 
-/// The callback must apply [postProcess] to each resolved macro value, including
-/// nested evaluations. Escaping the complete expanded pattern is not equivalent.
-/// Only trim-string expansion receives [characterOverride].
 typedef RegexMacroExpansion =
     String Function(String text, {String? characterOverride, Object? Function(Object? value)? postProcess});
 
-/// An immutable execution view. The original card/preset/settings JSON remains
-/// owned by its persistence layer, including fields this engine does not read.
 final class RegexScript {
   factory RegexScript.fromJson(Map<String, Object?> json) {
     final rawPlacement = json['placement'];
@@ -142,10 +133,6 @@ final class _RegexReplacement {
   }
 }
 
-/// Text transforms with legacy synchronous and protected display paths.
-/// This class neither persists text nor counts
-/// chat depth. Callers supply a complete message for write-back, and a separate
-/// copy for prompt/display. No write-back script is reapplied to prompt copies.
 final class RegexEngine {
   RegexEngine({
     Iterable<RegexScript> globalScripts = const [],
@@ -169,8 +156,6 @@ final class RegexEngine {
   final List<RegexScript> _scripts;
   final Map<String, _CompiledRegex> _cache = {};
 
-  /// Parse the execution view without mutating its source. Malformed array
-  /// members are ignored; malformed known string fields disable that script.
   static List<RegexScript> readScripts(Object? value) {
     if (value is! List) return const [];
     return List.unmodifiable([
@@ -197,8 +182,6 @@ final class RegexEngine {
     expand: expand,
   );
 
-  /// Runs the ordinary synchronous phase once while recording its real skips
-  /// and replacements. This is not the protected display-worker path.
   RegexDisplayResult applyWithDiagnostics(
     String input, {
     required int placement,
@@ -242,8 +225,6 @@ final class RegexEngine {
         RegexPhase.display => script.markdownOnly,
       };
       if (!eligible || (isEdit && !script.runOnEdit) || !script.placement.contains(placement)) continue;
-      // ST's write-back call sites omit depth. Even if a caller supplies one,
-      // this explicit API keeps the storage path independent of depth filters.
       if (phase != RegexPhase.writeBack && depth != null) {
         final minimum = script.minDepth;
         final maximum = script.maxDepth;
@@ -262,15 +243,6 @@ final class RegexEngine {
     return result;
   }
 
-  /// Detached display rendering. User patterns run in [worker]; macros stay
-  /// in their caller's independent display context, in ST's original order.
-  /// Skipped rules retain the last completed text without replaying macros.
-  /// The synchronous prompt/write-back API remains outside this protection.
-  ///
-  /// When [pureMacroExpand] is true (or [expand] is omitted), contiguous pure
-  /// rules (`substituteRegex == 0` with macro-free replacement/trims) batch
-  /// into a single [worker] pipeline command while yielding back to [expand]
-  /// if any captured match introduces macro syntax.
   Future<RegexDisplayResult> applyDisplay(
     String input, {
     required int placement,
@@ -372,8 +344,6 @@ final class RegexEngine {
             return finish(cancelled: true);
           }
           if (batchResult.workerErrorCode != null) {
-            // Fall back to per-rule execution so timeouts or worker faults
-            // attribute cleanly to the exact offending rule.
             fallbackUntil = batch.last.ruleIndex;
           } else {
             final completed = batchResult.completedRules;
@@ -405,8 +375,6 @@ final class RegexEngine {
           }
         }
       }
-      // Stored display depths start at zero. A minimum of -1 or 0 alone
-      // cannot change which rules apply as their floors move.
       if (hasDepthLimit) depthLimits.add(limit);
       if (!limit.allows(depth)) continue;
       if (!script._valid) {
@@ -446,7 +414,6 @@ final class RegexEngine {
         if (captures.code == 'literal-fallback') {
           warn(script, index, 'literal-fallback', captures.message!);
         }
-        // The worker already checked this unchanged text against maxOutputBytes.
         if (captures.matches.isEmpty) continue;
         final output = RegexBoundedText(limits.maxOutputBytes);
         var previousEnd = 0;
@@ -458,8 +425,6 @@ final class RegexEngine {
           if (replacements >= limits.maxReplacements) {
             throw const RegexDisplayLimit('replacement-limit', '本次显示累计替换已达上限。');
           }
-          // Attempted replacements also count when a later macro/output check
-          // fails. Effects already run remain in the detached display context.
           replacements++;
           final replacement = referenceKeys.isEmpty
               ? replacementPlan.template
@@ -549,8 +514,6 @@ final class RegexEngine {
     return batch;
   }
 
-  /// Import checks never execute macros. A dynamic pattern is checked after
-  /// its runtime expansion inside the same protected worker path.
   static Future<RegexCompileResult> checkScript(RegexScript script, RegexExecutor executor) async {
     if (!script._valid) {
       return const RegexCompileResult(
@@ -569,8 +532,6 @@ final class RegexEngine {
     return executor.compile(script.findRegex);
   }
 
-  /// Direct execution, like ST's /regex command: placement/phase/edit/depth
-  /// selection is bypassed, while disabled and invalid-pattern guards remain.
   String runScript(RegexScript script, String input, {String? characterOverride, RegexMacroExpansion? expand}) =>
       _runScript(script, input, characterOverride: characterOverride, expand: expand);
 
@@ -625,11 +586,7 @@ final class RegexEngine {
     return output.toString();
   }
 
-  /// ST's sanitizeRegexMacro, deliberately different from RegExp.escape:
-  /// escapes line controls, slash and regex syntax, but leaves hyphen alone.
   static Object? sanitizeRegexMacro(Object? value) {
-    // Legacy ST passes raw number/object macro values here; unlike the new
-    // engine, it does not stringify them before this callback.
     if (value is! String) return value;
     const controls = {10: r'\n', 13: r'\r', 9: r'\t', 11: r'\v', 12: r'\f', 0: r'\0'};
     const syntax = r'.^$*+?{}[]\/|()';
@@ -759,10 +716,6 @@ String _replaceTemplate(
   (reference) => _replaceCapture(script, reference, capture(reference), substitute, characterOverride),
 );
 
-// The protected path must bound capture expansion before assembling the whole
-// replacement. A repeated reference can otherwise allocate far more than the
-// output limit before the outer text builder sees the result. Macro callbacks
-// still run on the owner; their internal allocations are outside this worker.
 String _replaceDisplayTemplate(
   RegexScript script,
   _RegexReplacement plan,
@@ -771,10 +724,6 @@ String _replaceDisplayTemplate(
   String? characterOverride,
   int maximum,
 ) {
-  // An existing macro template may itself exceed the output budget and shrink
-  // when expanded. Permit its original size, but no extra capture growth past
-  // the greater of that size and the output budget. The outer builder still
-  // enforces the strict final-output limit after expansion.
   final template = plan.template;
   final output = RegexBoundedText(plan.templateBytes > maximum ? plan.templateBytes : maximum);
   var offset = 0;

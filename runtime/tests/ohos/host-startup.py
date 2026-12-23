@@ -135,7 +135,6 @@ def main():
             and not main_sentinel.exists() and p.stdout == '',
             scope='rejected before Node initialization; no sentinel preloads or main executed')
 
-    # Native Node ordering control; deliberately no product runner or OHOS marker.
     directory = args.out / 'cases' / 'native order with space'
     directory.mkdir(parents=True, exist_ok=True)
     trace = directory / 'trace.jsonl'; trace.unlink(missing_ok=True)
@@ -163,8 +162,6 @@ def main():
             baselineSHA256=sha(args.baseline_runner))
         rows[-1]['newHostContractWouldPass'] = False
 
-    # Real pre-entry DSH resolution + network + publication, instrumented outside
-    # the dedicated host argv contract. Simulation/observer imports are TEST ONLY.
     linked = build / 'libpublication-test-linked.so'
     for strict in [False, True]:
         for name in ['happy', 'late-undici', 'missing-binding', 'missing-home', 'wrong-entry', 'android-env']:
@@ -213,7 +210,6 @@ def main():
             run(label, arguments, env, check,
                 scope='test-only predecessor simulation/observer; actual locked DSH entry resolved, then pre-entry observer exits')
 
-    # Same alternate single pin is consumed by JS and generated native guard.
     version = args.out / 'version-mutant'; version.mkdir(exist_ok=True)
     mutant = '.'.join(pin.split('.')[:2] + [str(int(pin.split('.')[2]) + 1)])
     mutant_pin = version / 'node-version.json'; mutant_pin.write_text(json.dumps(mutant) + '\n')

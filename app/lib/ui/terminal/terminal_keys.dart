@@ -1,7 +1,3 @@
-// The phone-friendly key row above the keyboard on the terminal page (Esc, Tab,
-// sticky Ctrl / Alt, arrows, | ~ / -) and the byte mapping for sticky
-// modifiers.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -15,17 +11,14 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'terminal_palette.dart';
 
-/// Applies Ctrl / Alt to one typed character the way xterm encodes them:
-/// Ctrl folds letters and `@[\]^_` (plus the usual aliases) into C0 controls,
-/// Alt prefixes ESC. Text of more than one character passes through.
 String withModifiers(String text, {bool ctrl = false, bool alt = false}) {
   if (text.isEmpty || text.runes.length != 1) return text;
   var out = text;
   if (ctrl) {
     final c = text.codeUnitAt(0);
     final code = switch (c) {
-      >= 0x61 && <= 0x7a => c - 0x60, // a-z
-      >= 0x41 && <= 0x5a => c - 0x40, // A-Z
+      >= 0x61 && <= 0x7a => c - 0x60,
+      >= 0x41 && <= 0x5a => c - 0x40,
       _ => switch (text) {
         '@' || ' ' || '2' => 0x00,
         '[' || '3' => 0x1b,
@@ -44,8 +37,6 @@ String withModifiers(String text, {bool ctrl = false, bool alt = false}) {
 
 enum ModifierMode { off, armed, locked }
 
-/// Sticky Ctrl / Alt: a tap arms one for the next key, a long press locks it
-/// until tapped again.
 class TerminalModifiers extends ChangeNotifier {
   ModifierMode _ctrl = ModifierMode.off;
   ModifierMode _alt = ModifierMode.off;
@@ -78,7 +69,6 @@ class TerminalModifiers extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The modifiers for the key being sent; armed ones are used up.
   ({bool ctrl, bool alt}) consume() {
     final result = (ctrl: _ctrl != ModifierMode.off, alt: _alt != ModifierMode.off);
     var changed = false;
@@ -134,7 +124,6 @@ enum TerminalExtraKey {
 
   bool get isModifier => this == ctrl || this == alt;
 
-  /// Arrows repeat while held.
   bool get repeats => this == left || this == up || this == down || this == right;
 
   IconData? get icon => switch (this) {
@@ -145,8 +134,6 @@ enum TerminalExtraKey {
     _ => null,
   };
 
-  /// Sends this key to [terminal] with the given modifiers (arrows honour the
-  /// application cursor mode through xterm's encoder).
   void send(Terminal terminal, {bool ctrl = false, bool alt = false}) {
     switch (this) {
       case esc:
@@ -169,49 +156,30 @@ enum TerminalExtraKey {
   }
 }
 
-/// The bottom slot of the terminal card: same height for the key row and
-/// the status row, so swapping them never moves the screen.
 abstract final class TerminalBar {
-  /// Also each key's touch height (≥ 44).
   static const height = 52.0;
 
-  /// The status row's button; (52 − 36) / 2 = 8 above and below, and 8 from
-  /// the card's right edge.
   static const keyHeight = 36.0;
 
-  /// The pill behind a key's label (pressed, armed or locked).
   static const pillHeight = 32.0;
 
-  /// Room either side of a label inside its pill, when the cell has it.
   static const pillPadding = 6.0;
 
-  /// The least room either side of a label inside its pill.
   static const labelMargin = 3.0;
 
-  /// Space kept between neighbouring pills (half on each side of a cell).
   static const pillGap = 2.0;
 
-  /// Equal left and right inset of the key row.
   static const inset = 4.0;
 
-  /// The widest a key's cell gets (12 of them: 768, centred on a wide card).
   static const maxCell = 64.0;
 }
 
-/// Twelve equal-width cells across the card, each label centred in its cell.
-/// When the widest label (plus its pill) doesn't fit a twelfth of the row —
-/// narrow phones, large text — the cells keep that width and the row
-/// scrolls sideways instead of shrinking some keys.
-///
-/// Keys fire on release (a drag scrolls the row instead); arrows repeat
-/// while held; Ctrl / Alt toggle on tap and lock on long press.
 class ExtraKeysRow extends StatelessWidget {
   const ExtraKeysRow({super.key, required this.modifiers, required this.onKey});
 
   final TerminalModifiers modifiers;
   final ValueChanged<TerminalExtraKey> onKey;
 
-  /// Width of [key]'s label as drawn.
   static double labelWidth(BuildContext context, TerminalExtraKey key) {
     if (key.icon != null) return _Key.iconSize;
     final painter = TextPainter(
@@ -225,9 +193,6 @@ class ExtraKeysRow extends StatelessWidget {
     return width;
   }
 
-  /// Narrowest cell that holds every label with [TerminalBar.labelMargin]
-  /// either side inside its pill, and [TerminalBar.pillGap] between pills;
-  /// narrower than this, the row scrolls.
   static double minCellWidth(BuildContext context) {
     var widest = 0.0;
     for (final key in TerminalExtraKey.values) {
@@ -247,8 +212,6 @@ class ExtraKeysRow extends StatelessWidget {
           const count = 12;
           final available = constraints.maxWidth - 2 * TerminalBar.inset;
           final fits = available / count >= minCell;
-          // Wide cards (a tablet, a phone on its side) keep the keys a
-          // thumb apart, the row centred, instead of strewn edge to edge.
           final cell = fits ? math.min(available / count, TerminalBar.maxCell) : minCell;
           final row = ListenableBuilder(
             listenable: modifiers,
@@ -310,8 +273,6 @@ class _Key extends StatefulWidget {
 
   final TerminalExtraKey extraKey;
 
-  /// The label plus [TerminalBar.pillPadding] either side, kept inside the
-  /// cell (a circle for one glyph).
   final double pillWidth;
   final ModifierMode mode;
   final ValueChanged<TerminalExtraKey> onKey;
@@ -319,7 +280,6 @@ class _Key extends StatefulWidget {
 
   static const iconSize = 20.0;
 
-  /// Single symbols in the mono face, words in the UI face.
   static TextStyle labelStyle(BuildContext context, TerminalExtraKey key, Color color) => key.label.length == 1
       ? AppType.mono(size: 15, color: color, weight: FontWeight.w500, height: 1.2)
       : (Theme.of(context).textTheme.labelMedium ?? const TextStyle()).copyWith(
@@ -340,7 +300,6 @@ class _KeyState extends State<_Key> with WidgetsBindingObserver {
 
   bool _down = false;
 
-  /// The hold already acted (locked a modifier, or repeated an arrow).
   bool _held = false;
   int? _pointer;
   Offset? _origin;
@@ -361,8 +320,6 @@ class _KeyState extends State<_Key> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // A held gesture ends here. Resuming must not restart it or turn a late
-    // pointer-up into a tap; only a fresh pointer-down can begin another hold.
     if (state != AppLifecycleState.resumed) _cancel();
   }
 
@@ -407,7 +364,6 @@ class _KeyState extends State<_Key> with WidgetsBindingObserver {
   void _move(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
     final origin = _origin;
-    // Past the touch slop it's a scroll of the row, not a key press.
     if (origin != null && (event.position - origin).distance > kTouchSlop) _cancel();
   }
 
@@ -457,8 +413,6 @@ class _KeyState extends State<_Key> with WidgetsBindingObserver {
           if (event.pointer == _pointer) _cancel();
         },
         child: Center(
-          // The pill hugs the label (a circle for one glyph), centred in the
-          // cell; it only shows while pressed, armed or locked.
           child: AnimatedContainer(
             key: const ValueKey('terminal-key-pill'),
             duration: AppMotion.of(context, AppMotion.press),
@@ -469,7 +423,6 @@ class _KeyState extends State<_Key> with WidgetsBindingObserver {
               alignment: Alignment.center,
               children: [
                 KeyedSubtree(key: const ValueKey('terminal-key-label'), child: label),
-                // A locked modifier keeps a short bar under its label.
                 if (widget.mode == ModifierMode.locked)
                   Positioned(
                     bottom: 3,
@@ -488,8 +441,6 @@ class _KeyState extends State<_Key> with WidgetsBindingObserver {
   }
 }
 
-/// [ExtraKeysRow]'s stand-in when the shell can't take input: a short status
-/// on the left and at most one action, concentric with the card corner.
 class TerminalStatusBar extends StatelessWidget {
   const TerminalStatusBar({super.key, required this.label, this.busy = false, this.actionLabel, this.onAction});
 

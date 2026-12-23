@@ -1,7 +1,3 @@
-// Noise_IK_25519_ChaChaPoly_SHA256 on node:crypto. Same suite as
-// packages/dsh_remote/lib/src/crypto/noise_ik.dart and checked against its golden vectors;
-// the one difference is that a responder may learn the initiator's key from the first
-// message instead of knowing it, so the gateway can tell a paired device from a stranger.
 import {
   createCipheriv, createDecipheriv, createHash, createHmac, createPrivateKey, createPublicKey,
   diffieHellman, generateKeyPairSync,
@@ -22,7 +18,6 @@ const publicObject = key => createPublicKey({ key: Buffer.concat([SPKI, key]), f
 const sha256 = data => createHash('sha256').update(data).digest();
 const hmac = (key, ...data) => data.reduce((mac, part) => mac.update(part), createHmac('sha256', key)).digest();
 
-/** A new X25519 key: `{ privateKey, publicKey }`, 32 bytes each. */
 export function generateKey() {
   const { privateKey, publicKey } = generateKeyPairSync('x25519');
   return { privateKey: privateKey.export({ format: 'der', type: 'pkcs8' }).subarray(-32), publicKey: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32) };
@@ -47,7 +42,6 @@ class Cipher {
   nonce = 0;
   constructor(key) { this.key = key; }
   #iv() {
-    // 32 zero bits, then the counter little endian.
     const iv = Buffer.alloc(12);
     iv.writeUInt32LE(this.nonce % 2 ** 32, 4);
     iv.writeUInt32LE(Math.floor(this.nonce / 2 ** 32), 8);
@@ -74,10 +68,6 @@ class Cipher {
 }
 
 export class NoiseSession {
-  /**
-   * `initiator`: whether this side dials. `privateKey`, `remotePublicKey` (required to initiate; a
-   * responder learns it as `remoteStatic`), `prologue`, `ephemeral` (a private key, for the vectors).
-   */
   constructor({ initiator, privateKey, remotePublicKey, prologue, ephemeral }) {
     this.initiator = initiator;
     this.s = { privateKey, publicKey: publicKeyOf(privateKey) };
@@ -114,7 +104,6 @@ export class NoiseSession {
     if (this.complete || (this.turn === 0) !== (this.initiator === writing)) throw new NoiseError('NOISE_HANDSHAKE_ORDER', 'handshake message out of order');
   }
 
-  /** Message 1 for the initiator, message 2 for the responder. */
   writeHandshake(payload = Buffer.alloc(0)) {
     this.#order(true);
     const e = this.seed ? { privateKey: this.seed, publicKey: publicKeyOf(this.seed) } : generateKey();
@@ -137,7 +126,6 @@ export class NoiseSession {
     return message;
   }
 
-  /** The payload of the other side's handshake message. */
   readHandshake(message) {
     this.#order(false);
     const least = this.initiator ? DH + TAG : DH + DH + 2 * TAG;
@@ -166,7 +154,6 @@ export class NoiseSession {
     [this.send, this.receive] = this.initiator ? [one, two] : [two, one];
   }
 
-  /** At most 65519 bytes. */
   encrypt(plain) {
     if (!this.complete) throw new NoiseError('NOISE_NOT_READY', 'handshake is not complete');
     if (plain.length + TAG > MAX_MESSAGE) throw new NoiseError('NOISE_MESSAGE_INVALID', 'message too large');
@@ -178,6 +165,5 @@ export class NoiseSession {
     return this.receive.decrypt(Buffer.alloc(0), sealed);
   }
 
-  /** Counters for the vectors: next nonce of each direction. */
   get counters() { return { sending: this.send?.nonce ?? 0, receiving: this.receive?.nonce ?? 0 }; }
 }

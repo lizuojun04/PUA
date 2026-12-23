@@ -9,8 +9,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Real selection/claim state tests. Prepared inputs stand in for separately validated Reader/PM
- * results; no fixture is added to the production App registry and no device executor is faked. */
 class PhoneSkillReplaySelectionsTest {
     private val request = PhoneSkillReplaySelections.Request("phone-task-${"1".repeat(32)}", "2".repeat(32), "s1", "fixture.app", 10001)
     private val route = PhoneSkillRoute.Route(request.name, request.revision, "fixture-only", listOf("app1"), emptyList(),
@@ -68,7 +66,6 @@ class PhoneSkillReplaySelectionsTest {
         assertNull(selections.prepare(client, 1, { true }, request, bundle, app.copy(uid = 10002)))
         assertNull(selections.prepare(client, 1, { false }, request, bundle, app))
     }
-    /** Real reply work, MCP encoder, record and durable accounting; time is controlled, not slept. */
     private fun terminalTail(order: String, expected: PhoneSkillOutcomes.Outcome, expectedState: String) {
         var now = 1L
         val deadline = 10L
@@ -92,7 +89,6 @@ class PhoneSkillReplaySelectionsTest {
             val terminal = records.finish(selection, order != "failure_before", deadline)
             assertEquals(expected, terminal)
             assertEquals(PhoneSkillOutcomes.Result.SAVED, accounting.settle(selection.invocation, terminal))
-            // Actual disputed window: terminal/IO finished, normal reply has NOT committed yet.
             now = deadline
             encode(records.snapshot(selection))
         }, remainingMs = { (deadline - now).coerceAtLeast(0) }, expiredReply = {
@@ -114,7 +110,7 @@ class PhoneSkillReplaySelectionsTest {
         assertEquals(if (expected == PhoneSkillOutcomes.Outcome.FAILURE) 1L else 0L, counts.failures)
         assertEquals(expected, counts.last)
         assertTrue(records.claim(selection, caller()) is PhoneSkillReplaySelections.Claim.Existing)
-        assertEquals(1, bodies) // Duplicate/query never re-enters the body.
+        assertEquals(1, bodies)
     }
     @Test fun typedSuccessFrozenBeforeDeadlineSurvivesLateReplyWithConsistentWire() =
         terminalTail("success_before", PhoneSkillOutcomes.Outcome.SUCCESS, "succeeded")
@@ -143,13 +139,12 @@ class PhoneSkillReplaySelectionsTest {
         assertEquals(PhoneSkillOutcomes.Result.SAVED, outcomes.begin(b.invocation, key))
         records.verified(a)
         assertEquals(PhoneSkillOutcomes.Outcome.SUCCESS, records.finish(a, true, 10L))
-        // Frozen responsibility must exist BEFORE the first accounting IO, not a later flag.
         assertTrue((records.snapshot(a)["reason"] as String).contains("计数落盘待确认"))
         writable = false
-        records.retryAccounting(outcomes) // A owns the pending absolute storage snapshot.
+        records.retryAccounting(outcomes)
         records.dispatched(b); records.failedPost(b)
         assertEquals(PhoneSkillOutcomes.Outcome.FAILURE, records.finish(b, false, 10L))
-        records.retryAccounting(outcomes) // Retry A fails; B cannot yet enter settle.
+        records.retryAccounting(outcomes)
         assertNull(outcomes.counts(key))
         repeat(64) { i ->
             assertNotNull(records.prepare(client, 1, { true }, request.copy(session = "fifo$i"), bundle, app))
@@ -164,9 +159,9 @@ class PhoneSkillReplaySelectionsTest {
             records.retryAccounting(outcomes)
             "rejected: original source remains unavailable"
         })
-        assertEquals(beforeRecovery, commits) // No IO while constructing reply work.
+        assertEquals(beforeRecovery, commits)
         assertEquals("rejected: original source remains unavailable", work.run())
-        assertEquals(readsBeforeRecovery, sourceReads) // No source callback, claim or action.
+        assertEquals(readsBeforeRecovery, sourceReads)
         val count = checkNotNull(outcomes.counts(key))
         assertEquals(1L, count.successes); assertEquals(1L, count.failures)
         assertEquals(PhoneSkillOutcomes.Outcome.FAILURE, count.last)
@@ -185,7 +180,6 @@ class PhoneSkillReplaySelectionsTest {
         repeat(64) { i ->
             val selection = records.prepare(client, 1, { true }, request.copy(session = "s$i"), bundle, app)!!
             assertTrue(records.claim(selection, caller(session = "s$i")) is PhoneSkillReplaySelections.Claim.Start)
-            // Failed native admission, so Outcomes.begin was never called.
             assertEquals(PhoneSkillOutcomes.Outcome.NOT_STARTED, records.finish(selection, false, null))
             records.retire()
         }
@@ -193,7 +187,7 @@ class PhoneSkillReplaySelectionsTest {
         assertSame(PhoneSkillReplaySelections.Claim.Refused, records.claim(blocked, caller()))
         assertNull(blocked.run)
         records.retryAccounting(outcomes)
-        assertNull(storage) // Absent active entries are not success/failure counters.
+        assertNull(storage)
         assertNull(outcomes.counts(PhoneSkillOutcomes.Key(request.name, request.revision, bundle.routeSha256)))
         assertTrue(records.claim(blocked, caller()) is PhoneSkillReplaySelections.Claim.Start)
     }
@@ -206,7 +200,7 @@ class PhoneSkillReplaySelectionsTest {
         val outcomes = PhoneSkillOutcomes({ storage }, { storage = it; true }, "d".repeat(32))
         records.expire(selection)
         records.retire()
-        records.retryAccounting(outcomes) // begin may still be about to run on the original body.
+        records.retryAccounting(outcomes)
         assertNull(storage)
         val key = PhoneSkillOutcomes.Key(request.name, request.revision, bundle.routeSha256)
         assertEquals(PhoneSkillOutcomes.Result.SAVED, outcomes.begin(selection.invocation, key))

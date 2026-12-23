@@ -1,6 +1,3 @@
-// Load the whole pinned browser factory and exercise its public controller.
-// Source responses and the snapshot-store peer are adapters, not a browser/Host.
-// DSH_PREFIX=<patched prefix> node --test runtime/tests/input-trigger-source-recovery.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -13,15 +10,12 @@ const bundle = join(resolve(process.env.DSH_PREFIX),
   'node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js');
 
 function snapshotStore(value) {
-  // No rendering or subscription is needed for this controller contract.
   return { getSnapshot: () => value, set(next) { value = next; } };
 }
 
 function peer(name) {
   switch (name) {
     case '@deepseek-ai/dsh-client-store': return { createSnapshotStore: snapshotStore };
-    // Only the exported service class declaration uses this peer at load time.
-    // The tests instantiate InputTriggerController, not that Cordis service.
     case '@deepseek-ai/cordis': return { Service: class {} };
     case 'react':
     case 'react/jsx-runtime':
@@ -37,7 +31,6 @@ runInNewContext(readFileSync(bundle, 'utf8'), {
     exports = entry.factory(peer);
   } } },
   AbortController,
-  // A failed candidate source is deliberately logged by the product.
   console: { error() {} },
 }, { filename: bundle });
 assert.equal(typeof exports?.InputTriggerController, 'function');
@@ -52,7 +45,6 @@ function fixture(t, skillCandidates) {
   const sources = [{
     trigger: '/', name: 'command', order: 1,
     async candidates(_session, { query }) {
-      // These queries are prefixes of real built-in command names.
       return [{ name: 'permission' }, { name: 'plan' }]
         .filter(row => row.name.startsWith(query));
     },

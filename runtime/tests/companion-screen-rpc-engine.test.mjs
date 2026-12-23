@@ -1,7 +1,3 @@
-// Actual codec and dispatcher boundary test. Actual 0.3 Zod/Remote metadata, Cordis,
-// Registry, actual Connection client/Host Fetch RPC, Gateway, Peer, and
-// SessionController.prompt. The screen writer and
-// ordinary SessionCommandController are explicit sinks, not Agent/JSONL claims.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -92,8 +88,6 @@ async function fixture(t, { at = prefix, screenAvailable = true } = {}) {
   } });
   const metadata = await methods(at);
   ctx.get('typert').register(metadata.TYPERT);
-  // Explicit public policy permits this synthetic guest's ordinary prompts.
-  // The screen branch must still require owner, independent of this grant.
   ctx.get('remoteAccess').registerPolicy('synthetic-guest', { bindings: () => [{
     resource: { kind: 'global' }, role: { name: 'synthetic-prompt', resource: 'global', actions: ['session/prompt'] },
   }] });
@@ -113,8 +107,6 @@ async function fixture(t, { at = prefix, screenAvailable = true } = {}) {
     installConnection(client, { interactions: 'none', transport: { fetch: async (input, init) => {
       const frame = { request: JSON.parse(init.body) };
       frames.push(frame);
-      // Public already-authenticated Fetch carrier; no network authentication
-      // or Dart RemoteTunnel execution is claimed by this fixture.
       const response = await shared.fetch(new Request(new URL(input, 'http://127.0.0.1/'), init), peer);
       frame.response = await response.clone().json();
       return response;

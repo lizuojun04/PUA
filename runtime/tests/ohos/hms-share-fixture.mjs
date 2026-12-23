@@ -1,5 +1,3 @@
-// Test boundary only: actual ETS bodies and real Linux FS / production openUserFile.
-// HMS events, URI grants, Flutter and display are explicit doubles, never a device proof.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -203,7 +201,6 @@ export async function shareFixture(t, options = {}) {
   }
   const pluginPath = resolve(repo, 'app/ohos/entry/src/main/ets/plugins/HmsSharePlugin.ets');
   const Plugin = load(pluginPath).default;
-  // RuntimeController owns this gate in the app, and the fixture has no reset to wait for.
   load(resolve(repo, 'app/ohos/entry/src/main/ets/runtime/NativeHost.ets')).configureNativeRecovery({
     prepare: async () => {}, check() {}, begin: async () => 'load', finish: async () => {},
   });

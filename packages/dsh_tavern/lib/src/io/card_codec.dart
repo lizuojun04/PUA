@@ -1,7 +1,3 @@
-// PNG metadata precedence follows SillyTavern 1.19.0, src/character-card-parser.js
-// (AGPL-3.0), commit 7e8663cd9c184a550b37238218bdd32c6efc68e9.
-// V1 field migration follows src/endpoints/characters.js at the same commit.
-// Container handling and lossless unknown-field storage are implemented here.
 // CCv3: https://github.com/kwaroran/character-card-spec-v3/blob/main/SPEC_V3.md
 
 import 'dart:convert';
@@ -14,8 +10,6 @@ import '../api.dart';
 import '../regex_library.dart';
 import 'authoring_text.dart';
 
-/// Internal container result. Its JSON has not acquired runtime defaults or
-/// a format upgrade and may still need an author's explicit correction.
 final class DecodedCardSeed {
   const DecodedCardSeed({
     required this.json,
@@ -34,10 +28,6 @@ final class DecodedCardSeed {
   final Uint8List? png;
 }
 
-/// A card's complete JSON, plus the bytes its container carried.
-///
-/// Unknown fields are deliberately kept in [json], not projected into a smaller
-/// model. [originalBytes] retains the imported file's exact representation.
 class TavernCard {
   TavernCard({
     required this.json,
@@ -50,14 +40,10 @@ class TavernCard {
 
   final Map<String, Object?> json;
 
-  /// Paths from the CHARX or legacy PNG asset chunks, with exact file contents.
   final Map<String, Uint8List> assets;
 
-  /// The original PNG/APNG, including its non-card chunks and animation.
   final Uint8List? png;
 
-  /// The library's current PNG avatar, separate from the original container.
-  /// Explicit resource URIs continue to resolve the original [png]/[assets].
   final Uint8List? avatar;
   final Uint8List? originalBytes;
   final TavernCardFormat sourceFormat;
@@ -80,7 +66,6 @@ class TavernCard {
     return _text(data['creator_notes']);
   }
 
-  /// Resolves local asset URI forms. Remote URLs stay in JSON for the caller.
   Uint8List? assetBytes(String uri) {
     if (uri == 'ccdefault:') return png;
     final path = embeddedCardAssetPath(uri);
@@ -125,8 +110,6 @@ class TavernCard {
     return _scriptCount(helper['scripts'] ?? extensions['TavernHelper_scripts']);
   }
 
-  /// Projects a detached theme and declared asset objects in their stored order.
-  /// The optional library resolver adds paths without changing portable URIs.
   TavernCharacter toCharacter(
     String id, {
     String? avatarPath,
@@ -177,19 +160,13 @@ class TavernCard {
   }
 }
 
-/// Pure container codec. Run CPU work off the UI isolate (as CharacterLibrary
-/// does); no asset URL is fetched and no card content is executed here.
 class CardCodec {
   const CardCodec() : _stableAssets = false;
 
-  /// Exports a library snapshot whose resource buffers stay unchanged for
-  /// this synchronous encoding. The default codec reads every URI afresh.
   const CardCodec.forStoredExport() : _stableAssets = true;
 
   final bool _stableAssets;
 
-  /// Decodes an image directly, without reading or adopting card metadata.
-  /// Callers run this CPU work in the existing image isolate boundary.
   static Uint8List avatarPng(Uint8List bytes) {
     try {
       final decoded = image.decodeImage(bytes);
@@ -206,9 +183,6 @@ class CardCodec {
     }
   }
 
-  /// Internal authoritative library JSON route. Validation uses a detached
-  /// runtime projection; it must not adopt `_upgrade` defaults into the stored
-  /// V3 data or replace the import container/media retained by the library.
   Map<String, Object?> decodeAuthority(Uint8List bytes) {
     final json = _decodeJson(bytes);
     if (json['spec'] != 'chara_card_v3' || json['spec_version'] is! String || json['data'] is! Map<String, Object?>) {
@@ -218,7 +192,6 @@ class CardCodec {
     return json;
   }
 
-  /// Validates a proposed authoritative envelope without returning defaults.
   void validateAuthority(Map<String, Object?> json) {
     if (json['spec'] != 'chara_card_v3' || json['spec_version'] is! String || json['data'] is! Map<String, Object?>) {
       throw const FormatException('Stored character authority must be a V3 envelope.');
@@ -242,8 +215,6 @@ class CardCodec {
     }
   }
 
-  /// Reads the existing supported containers without adopting `_upgrade` into
-  /// the seed base. Container integrity and safe asset paths still apply.
   DecodedCardSeed decodeSeed(Uint8List bytes) {
     try {
       if (_startsWith(bytes, _pngSignature)) {
@@ -268,9 +239,6 @@ class CardCodec {
     }
   }
 
-  /// Exports a fresh modification timestamp without mutating the stored card.
-  /// PNG and JSON inline referenced embedded assets as standard data URIs.
-  /// CHARX preserves all archive files, including unknown application files.
   Uint8List encode(TavernCard card, {TavernCardFormat format = TavernCardFormat.png, DateTime? modifiedAt}) {
     final json = _cloneMap(card.json);
     final data = json['data'] as Map<String, Object?>;
@@ -300,9 +268,6 @@ class CardCodec {
     return output.takeBytes();
   }
 
-  /// Project only the export copy. Every declared main icon points at the
-  /// same new image, so decoding cannot select an older embedded main instead
-  /// of the new PNG cover. Existing resource bytes and unknown fields remain.
   void _projectAvatar(Map<String, Object?> data, Uint8List avatar) {
     final original = data['assets'];
     if (original != null && original is! List<Object?>) {
@@ -324,8 +289,6 @@ class CardCodec {
     data['assets'] = assets;
   }
 
-  /// A PNG thumbnail without changing or discarding the source asset.
-  /// Unsupported or damaged optional image assets have no thumbnail.
   Uint8List? portraitPng(TavernCard card) {
     final bytes = card.iconBytes;
     if (bytes == null) return null;
@@ -368,7 +331,6 @@ class CardCodec {
     }
     final selected = v3 ?? v2;
     if (selected == null) throw const TavernImportError('PNG 中没有 ccv3 或 chara 角色卡。');
-    // A present but corrupt ccv3 must not silently downgrade to the stale chara.
     final source = _decodeJsonSource(base64Decode(selected.text!));
     return DecodedCardSeed(
       json: source.json,
@@ -409,7 +371,6 @@ class CardCodec {
       } else {
         assets[file.name] = Uint8List.fromList(content);
       }
-      // Each asset now owns its copy. Drop the archive's decompressed cache before the next entry.
       file.clear();
     }
     if (source == null) {
@@ -435,7 +396,6 @@ class CardCodec {
   Uint8List _encodeCharx(TavernCard card, Map<String, Object?> json) {
     final assets = {...card.assets};
     final data = json['data'] as Map<String, Object?>;
-    // A PNG's implicit portrait needs an explicit file when it leaves the PNG.
     if (card.png != null) {
       var portraitPath = 'assets/icon/images/main.png';
       var suffix = 1;
@@ -490,8 +450,6 @@ class CardCodec {
   }
 }
 
-/// URI paths are case-sensitive. The correctly spelled alias is also accepted
-/// because ST/Risu CHARX files in the wild use it.
 String? embeddedCardAssetPath(String uri) {
   for (final prefix in const ['embeded://', 'embedded://', '__asset:']) {
     if (uri.startsWith(prefix)) {
@@ -502,8 +460,6 @@ String? embeddedCardAssetPath(String uri) {
   return null;
 }
 
-/// The companion pack's relative-path rule, with Windows drive/ADS paths also
-/// excluded so a card exported on one platform remains safe on another.
 bool isSafeCardAssetPath(String path) {
   if (path.isEmpty || path.startsWith('/') || path.contains('\\') || path.contains('\u0000')) return false;
   return path.split('/').every((part) => part.isNotEmpty && part != '.' && part != '..' && !part.contains(':'));
@@ -600,8 +556,6 @@ Map<String, Object?> _upgrade(Map<String, Object?> source) {
 }
 
 Map<String, Object?> _toV2(Map<String, Object?> v3) {
-  // This projection is serialized immediately. Copy only containers changed
-  // below so V3-only fields such as inline media are never cloned for V2.
   final json = Map<String, Object?>.of(v3);
   json['spec'] = 'chara_card_v2';
   json['spec_version'] = '2.0';
@@ -656,7 +610,6 @@ int _scriptCount(Object? scripts) {
   return count;
 }
 
-/// Internal export helper sharing the codec's existing MIME projection.
 String cardAssetDataUri(String path, List<int> bytes) =>
     Uri.dataFromBytes(bytes, mimeType: _assetMime(path.split('.').last)).toString();
 
@@ -739,8 +692,6 @@ List<_PngChunk> _pngChunks(Uint8List bytes) {
 }
 
 Uint8List _textChunk(String keyword, String base64Text) {
-  // Both the fixed card keyword and the base64 payload are ASCII. Leave the
-  // zero separator in place and write directly into the finished PNG chunk.
   final textStart = 8 + keyword.length + 1;
   final crcStart = textStart + base64Text.length;
   final bytes = Uint8List(crcStart + 4);

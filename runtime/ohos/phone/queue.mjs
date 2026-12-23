@@ -3,7 +3,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools';
 import { phoneResultSchema } from './catalog.mjs';
 
-// Admission limits, not measured device capacity. The wire byte limit matches Android's MAX_LINE.
 export const PHONE_WIRE_BYTES = 4 * 1024 * 1024;
 export const PHONE_PENDING_LIMIT = 8;
 const RECENT_LIMIT = 64;
@@ -24,7 +23,6 @@ export class PhoneProtocolError extends Error {
 }
 const fail = (code, message, status) => new PhoneProtocolError(code, message, status);
 
-/** Owns pending promises only. Durable tool outcomes belong to the existing lifecycle journal. */
 export class PhoneQueue {
   #pending = new Map();
   #recent = new Map();
@@ -39,7 +37,6 @@ export class PhoneQueue {
   #finish(row, result, submitted) {
     if (!this.#pending.delete(row.request.requestId)) return;
     row.signal.removeEventListener('abort', row.abort);
-    // Terminal cache retains no model arguments or resolver/listener closures.
     const receipt = { request: { engineId: row.request.engineId, bridgeGeneration: row.request.bridgeGeneration,
       requestId: row.request.requestId }, nonce: row.nonce, callKey: row.callKey, result, submitted };
     this.#recent.set(row.request.requestId, receipt);
@@ -78,7 +75,6 @@ export class PhoneQueue {
         !Number.isSafeInteger(state.nowMs) || state.nowMs < 0 ||
         (this.#scope === key(state.engineId, state.bridgeGeneration) && state.nowMs < this.#lastNow)) {
       for (const row of [...this.#pending.values()]) this.#stop(row, 'failed', 'native_unavailable', '本机手机回调或持续计时不可用。');
-      // Off screen the app has no owner attached, and that is the reason worth giving.
       if (state?.foreground === false) throw fail('not_foreground', 'DSH不在前台，不能执行手机操作。');
       throw fail('native_unavailable', '本机手机回调或持续计时不可用。', 503);
     }
@@ -100,7 +96,7 @@ export class PhoneQueue {
     const next = Math.min(1000, ...[...this.#pending.values()].map(row => Math.max(1, row.request.deadlineMs - this.#lastNow)));
     this.#timer = setTimeout(() => {
       this.#timer = undefined;
-      try { this.#sync(); } catch { /* #sync has settled pending calls with an explicit failure. */ }
+      try { this.#sync(); } catch {  }
       this.#arm();
     }, next);
   }
@@ -138,7 +134,6 @@ export class PhoneQueue {
     return pending.promise;
   }
 
-  /** Whether a call could start now: when it can't, asking first only wastes the answer. */
   canRun() {
     if (this.#closed) return false;
     try { const state = this.native.snapshot(); return state?.available === true && state.foreground === true; }
@@ -156,7 +151,6 @@ export class PhoneQueue {
     const row = this.#pending.get(requestId);
     if (!row || row.phase !== 'queued') throw fail('not_pending', '请求已领取、结束或不存在。', 410);
     const executionNonce = randomUUID();
-    // Synchronous native registration repeats foreground/generation/deadline checks.
     if (this.native.claim({ ...row.request, executionNonce }) !== true) throw fail('native_busy', '前一次原生手机操作还没有退出。');
     row.nonce = executionNonce; row.phase = 'claimed';
     this.#notify();
@@ -193,7 +187,6 @@ export class PhoneQueue {
     if (row.request.tool === 'mcp__phone__handoff' && result.evidence === 'user_confirmed' && !state.foreground) {
       throw fail('not_foreground', '请回到DSH前台再点继续。');
     }
-    // Native rejects a success before dispatch and keeps a still-running system action occupied.
     if (this.native.complete({ ...row.request, executionNonce, result }) !== true) throw fail('not_completed', '原生手机操作尚未确认结束。');
     const value = structuredClone(result);
     this.#finish(row, value, structuredClone(value));

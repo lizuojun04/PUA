@@ -86,9 +86,6 @@ for (const protocol of ['openai-completions', 'deepseek-messages']) {
     deepFreeze(history);
     const before = structuredClone(history);
     const captures = [];
-    // Model only the stated strict-name receiver: the installed public adapter
-    // and SDK still construct the real request and parse the synthetic response.
-    // This is not an authenticated request to any provider or an Agent replay.
     t.mock.method(globalThis, 'fetch', async (input, init) => {
       const request = new Request(input, init);
       assert.equal(request.method, 'POST');

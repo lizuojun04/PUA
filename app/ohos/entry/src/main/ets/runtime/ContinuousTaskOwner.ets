@@ -4,7 +4,6 @@ import backgroundTaskManager from '@ohos.resourceschedule.backgroundTaskManager'
 import { NativeHostModule } from './NativeHost';
 import { backgroundComputePermission } from './BackgroundCompute';
 
-// OS acceptance, not permission eligibility, grants the native background lease.
 export class ContinuousTaskOwner {
   private readonly context: common.UIAbilityContext;
   private readonly host: NativeHostModule;
@@ -71,8 +70,6 @@ export class ContinuousTaskOwner {
     const result = await backgroundTaskManager.startBackgroundRunning(this.context, request);
     const id = result.continuousTaskId;
     if (id === undefined) {
-      // A context-wide stop could cancel a replacement owner's task. Without
-      // the returned id no safe targeted cleanup can be claimed.
       this.unidentifiedTask = true; this.failure = 'ohos_continuous_missing_id';
       throw new Error('Continuous task returned no ownership id');
     }
@@ -109,7 +106,6 @@ export class ContinuousTaskOwner {
     }
   }
 
-  // A native failure can't leave the OS task running, or throw into an OS callback.
   private closeNative(): void {
     try { this.host.lifecycleUpdate('continuous', this.owner, 0, 0); }
     catch (_) { this.failure = 'ohos_continuous_native_failed'; }

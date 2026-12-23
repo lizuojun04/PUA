@@ -293,8 +293,6 @@ void main() {
   }
 
   testWidgets('leaving the screen sends a waiting plan at once, and only once', (tester) async {
-    // The notice said 已归档 and its 撤销 leaves with the screen; the process
-    // may be killed from recents before the window would have ended.
     final (host, container) = await start(tester);
     final p = plan(container, ['s1']);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -411,7 +409,7 @@ void main() {
         await tester.tap(find.text('归档'));
         await _settle(tester);
         expect(find.text('已归档「Third」'), findsOneWidget);
-        oldUndo(); // Second was sent when Third took the window.
+        oldUndo();
         await tester.pump();
         expect(find.widgetWithText(SnackBarAction, '撤销'), findsOneWidget);
       } else if (outcome == 'route') {

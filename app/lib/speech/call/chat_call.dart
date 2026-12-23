@@ -1,8 +1,3 @@
-// A call with a conversation of the main chat: what the person says is sent
-// as a message, as if typed (an open question takes it as its answer, like the
-// composer does); the reply is every assistant step of the turn that follows,
-// read in order (「我查一下」 before a tool call is said too).
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -14,7 +9,6 @@ import '../../state/notify_state.dart';
 import 'voice_call.dart';
 
 class ChatCallConversation implements CallConversation {
-  /// [session] gives the conversation's id, creating it for a new chat.
   ChatCallConversation(this._container, this._session);
 
   final ProviderContainer _container;
@@ -24,7 +18,6 @@ class ChatCallConversation implements CallConversation {
   String? _id;
   bool _disposed = false;
 
-  /// The assistant steps already there before the last send.
   Set<String> _before = const {};
   bool _tracking = false;
   bool _sawRunning = false;
@@ -42,7 +35,6 @@ class ChatCallConversation implements CallConversation {
     return s.openApproval != null || s.questions.isNotEmpty;
   }
 
-  /// The conversation the call is in, once it has one.
   String? get sessionId => _id;
 
   void _follow(String id) {
@@ -50,20 +42,17 @@ class ChatCallConversation implements CallConversation {
     _sub?.close();
     _id = id;
     _sub = _container.listen<ChatState>(chatProvider(id), (_, next) => _changed(next));
-    // Its replies are heard here: no banner for them while the call is up.
     _container.read(callChatProvider.notifier).set((host: _container.read(activeHostProvider), sessionId: id));
   }
 
   @override
   Future<bool> send(String text) async {
     final id = await _session();
-    // The call ended while its conversation was made: nothing to follow.
     if (id == null || _disposed) return false;
     _follow(id);
     final chat = _container.read(chatProvider(id).notifier);
     var state = _container.read(chatProvider(id));
     if (!state.controlReady && !await chat.waitForSync()) return false;
-    // Hung up while the conversation caught up: it is not sent.
     if (_disposed) return false;
     state = _container.read(chatProvider(id));
     _before = {
@@ -84,7 +73,6 @@ class ChatCallConversation implements CallConversation {
       return false;
     }
     if (_disposed) return true;
-    // A turn that never starts (sent while another one wraps up): give up waiting after a while.
     _idle?.cancel();
     _idle = Timer(const Duration(seconds: 90), () {
       if (_tracking && !_sawRunning) _done();

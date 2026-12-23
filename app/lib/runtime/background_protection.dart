@@ -1,4 +1,3 @@
-/// Native preferences and actual grants are deliberately separate.
 class BackgroundProtection {
   const BackgroundProtection({
     required this.supported,

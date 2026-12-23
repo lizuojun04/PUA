@@ -48,7 +48,6 @@ void main() {
     Tavern facade = engine;
     final character = await facade.importCard(t24Card());
 
-    // Ordinary single-file retention is green on the old product too.
     final ordinary = (await facade.importChats(character.id, [
       _file(_document('solo.jsonl', _branchTails)),
     ])).chatIds.single;
@@ -92,8 +91,6 @@ void main() {
     expect(keyReads, 0);
     stdout.writeln('JSONL_SOURCE_TAILS_READY');
 
-    // First target oracle is the complete public per-file tail projection.
-    // Old raw097 returns MAIN / MAIN-V for both files after this same reopen.
     expect(_tailProjection(_decode(await facade.exportChat(chatId))), {
       'main.jsonl': _mainTails,
       'branch.jsonl': _branchTails,
@@ -194,14 +191,11 @@ void main() {
           final own = _ownHeader(document);
           expect(own.containsKey('files'), isFalse, reason: reason);
           if (value.noActiveVariables) {
-            // The branch still needs an array despite no node owning slot 0.
             expect(store.nodeState(chatId, store.path(chatId).single.nodeId).containsKey('messageVariables'), isFalse);
             if (document.fileName == 'branch.jsonl') expect(row['variables'], [null, 'BRANCH-V']);
           }
         }
         if (round == 0 && value.name == 'same') {
-          // Old catalogues have no tail table. Their original-node fallback
-          // must remain usable without a schema migration.
           final metadata = store.chat(chatId).metadata;
           final own = (metadata['dshgo'] as Map<String, Object?>)['chatJsonl'] as Map<String, Object?>;
           for (final file in (own['files'] as List<Object?>).cast<Map<String, Object?>>()) {
@@ -211,8 +205,6 @@ void main() {
           expect(_tailProjection(codec.exportChat(store, chatId, fileName: 'label.jsonl')), expected);
         }
         if (round == 0 && value.grow) {
-          // Selecting the previously inactive B creates a job with no matching
-          // source row. It uses B's original tail, not A's per-file record.
           final selected = store.path(chatId).single.nodeId;
           final other = store.allNodes(chatId).singleWhere((node) => node.message.text == 'B');
           store.selectNode(chatId, other.message.nodeId);
@@ -221,8 +213,6 @@ void main() {
           expect(_tailProjection([generated])[generated.fileName], value.branch);
           store.selectNode(chatId, selected);
         }
-        // Two full JSONL encoding/reimport cycles; do not reuse node IDs or
-        // carry the new private catalogue directly between imports.
         documents = [for (final document in output) StChatDocument.decode(document.fileName, document.encode())];
       }
     }

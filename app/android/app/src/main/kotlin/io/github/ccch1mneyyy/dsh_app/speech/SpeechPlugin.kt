@@ -22,24 +22,6 @@ import io.github.ccch1mneyyy.dsh_app.nativemedia.NativeTrial
 import io.github.ccch1mneyyy.dsh_app.nativemedia.SpeechGates
 import io.github.ccch1mneyyy.dsh_app.nativemedia.TurnPause
 
-/**
- * Speech audio for 朗读 and 语音通话: MethodChannel `dsh/speech` (lib/speech/speech_audio.dart).
- *
- * Playback — one [PcmStream] at a time: `open` {id, rate, call, levels}, `write` {id, bytes} (answers
- * the bytes waiting to play, -1 when the stream is gone), `waiting` {id}, `end` {id}, `stop`. Opening a stream stops the one before. A `call` stream plays as voice
- * communication (so the echo canceller hears it); others as media, ducking other apps.
- *
- * Calls — `callStart` {bargeIn, pause} answers "ok", "permission" or "microphone"; `callStop`; `callMute`
- * {on}; `callBargeIn` {on}; `callPause` {pause: quick|normal|patient}; `callPlaying` {on} (another player of the app's voice, such as the phone's
- * own text-to-speech, started or stopped); `callSpeaker` {on}. A call holds the app's one microphone
- * ([MicArbiter]) and puts audio in communication mode, on the loudspeaker unless a headset is there;
- * the screen stays on meanwhile (a backgrounded app gets no microphone).
- *
- * Events come back as `event` calls with a `type`: `play` {what: start|done|stopped|error, id},
- * `playLevel` {id, value}, `speechStart` {over}, `utterance` {wav, ms}, `micLevel` {value},
- * `callError` {reason}. When the person speaks over a call stream with barge-in on, the stream is
- * stopped here before `speechStart` goes out, so the voice stops at once.
- */
 class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
     private lateinit var methods: MethodChannel
     private lateinit var context: Context
@@ -164,7 +146,6 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         }
     }
 
-    // ── Playback ──────────────────────────────────────────────────────────
 
     private fun open(call: MethodCall): Boolean {
         val id = call.argument<String>("id") ?: return false
@@ -231,7 +212,6 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         runCatching { audio?.abandonAudioFocusRequest(request) }
     }
 
-    // ── Calls ─────────────────────────────────────────────────────────────
 
     private fun startCall(bargeIn: Boolean, pause: TurnPause, background: Boolean, title: String?): String {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -309,7 +289,7 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )
-            .setOnAudioFocusChangeListener { /* Keep call alive across transient prompts; Capture reports real mic loss. */ }
+            .setOnAudioFocusChangeListener {   }
             .build()
         if (runCatching { am.requestAudioFocus(request) }.getOrNull() == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             callFocus = request
@@ -326,8 +306,6 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
 
     private val captureListener = object : CallCapture.Listener {
         override fun onSpeechStart(overPlayback: Boolean) {
-            // Spoken over: the voice steps back at once, before Dart hears of it; Dart
-            // decides from what was said whether it stops or comes back up.
             if (overPlayback) stream?.takeIf { it.call }?.duck(true)
             send("speechStart", "over" to overPlayback)
         }
@@ -344,7 +322,6 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         capture?.setPlaying(playing)
     }
 
-    /** Loudspeaker, or the headset when one is there and the person did not ask for the speaker. */
     @Suppress("DEPRECATION")
     private fun route() {
         val am = audio ?: return

@@ -1,7 +1,3 @@
-// Measured symmetry of the feature pages' shared pieces: the hub's tile grid,
-// a tile's corners, and the list-page row (left and right insets, the glyph
-// column, group titles on the page's 24 column).
-
 import 'package:dsh_app/ui/common/feature_tile.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
 import 'package:dsh_app/ui/common/overview_card.dart';
@@ -46,14 +42,11 @@ void main() {
     Rect tile(int i) => tester.getRect(find.byKey(ValueKey(i)));
     final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
 
-    // 16 from both screen edges, 12 between the columns.
     expect(tile(0).left, 16);
     expect(width - tile(1).right, 16);
     expect(tile(1).left - tile(0).right, 12);
     expect(tile(0).width, tile(1).width);
-    // The last row keeps the column width though it is alone.
     expect(tile(4).width, tile(0).width);
-    // Rows: same height side by side (the taller one wins), 12 apart.
     expect(tile(2).height, tile(3).height);
     expect(tile(0).height, tile(1).height);
     expect(tile(2).top - tile(0).bottom, 12);
@@ -142,16 +135,12 @@ void main() {
 
     expect(row.left, card.left);
     expect(row.right, card.right);
-    // The 32 glyph column starts 16 in; the icon sits in its middle.
     expect(glyph.center.dx - row.left, ListPageRow.horizontal + 16);
     expect(row.right - (chevron.left + OverviewChevron.inkRight), closeTo(16, 0.5));
     expect(title.left - row.left, ListPageRow.horizontal + ListPageRow.glyphSlot + ListPageRow.gap);
-    // Two-line rows are at least 64 tall, single-line ones 52.
     expect(row.height, greaterThanOrEqualTo(64));
     expect(tester.getSize(find.byKey(const ValueKey('value'))).height, greaterThanOrEqualTo(52));
-    // A value ends on the same right inset as the chevron's ink.
     expect(tester.getRect(find.text('Asia/Shanghai')).right, row.right - ListPageRow.horizontal);
-    // Group title: 8 in from the card, i.e. on the page's 24 column.
     expect(group.left - card.left, 8);
   });
 

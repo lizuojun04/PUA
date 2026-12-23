@@ -1,5 +1,3 @@
-// Protocol v1 limits (docs/design/native-plugins-protocol.md §7). Served as `contributions.limits`
-// so the app and the SDK check read one table.
 export const PROTOCOL = 1;
 
 export const LIMITS = Object.freeze({
@@ -49,7 +47,6 @@ export const LIMITS = Object.freeze({
   turnNotesPerFeed: 64,
 });
 
-/** Timing knobs a test harness may shorten through the bridge config `native: {...}`. */
 export const TUNABLE = ["handlerTimeoutMs", "viewTimeoutMs", "firstDataWaitMs", "heartbeatSeconds", "idleTimeoutSeconds", "feedLingerMs"];
 
 export function effectiveLimits(overrides) {
@@ -65,7 +62,6 @@ export function effectiveLimits(overrides) {
 export const SURFACES = ["composer.actions", "message.actions", "composer.strip", "panels", "composer.tools", "session.actions", "turn.note"];
 export const PLACEMENT_PLUGIN = "plugin";
 export const PLACEMENTS = ["session.tab", "features", "chat.panel", PLACEMENT_PLUGIN];
-/** Only where the app says it draws them (`surfaces`): see placementFor in manifest.js. */
 export const NEGOTIATED_PLACEMENTS = [PLACEMENT_PLUGIN];
 export const PRESENTATIONS = ["page", "sheet"];
 export const WANTS = ["draft", "clipboard", "message"];

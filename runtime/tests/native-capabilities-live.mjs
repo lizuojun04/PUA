@@ -1,11 +1,3 @@
-// Native plugins v1.2 (docs/design/native-plugins-protocol.md §11) against a running `dsh web` with
-// pua-bridge and runtime/tests/fixtures/native-voice (runtime/tests/run-native-tests.sh).
-// Node built-ins only.
-//
-//   node runtime/tests/native-capabilities-live.mjs <base-url> <launch-token>
-//
-// DSH_GO_BRIDGE_LIB points at the bridge's lib/native directory when the repo is not around
-// (runtime/test-host.sh runs it inside the rootfs).
 import http from "node:http";
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -181,7 +173,6 @@ await sleep(300);
 const lateFrames = ws.queue.filter((m) => m.t === "micro.data" && m.sub === "m1" && m.at > Date.now() - 150);
 check(lateFrames.length === 0, "nothing after micro.unsub");
 
-// A paused reader may decode several correctly throttled sends together.
 const delayed = await wsConnect(C);
 delayed.send({ t: "hello", v: [1], locale: "zh-CN", features: ALL });
 await delayed.next(m => m.t === "welcome");

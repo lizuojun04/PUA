@@ -8,8 +8,6 @@ import { stageKey } from '../src/pet-market-stage';
 import { makeCtx, makeEnv } from './fakes';
 import { FixedStream, PetBucket, sha } from './pet-market-fakes';
 
-// Actual output from the other repository's Python builder, including exact
-// ZIP/PNG/GIF/adapter bytes. Independently produced synthetic test artwork.
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/pet-market-builder.json', import.meta.url), 'utf8'));
 const now = Date.parse('2026-11-08T00:00:00Z');
 const makeDocs = () => structuredClone(fixture);
@@ -56,7 +54,7 @@ it('accepts real CI indexes, verifies every real artifact and publishes each ind
   }
   const calls = fetch.mock.calls.length;
   await publishPetMarket(c.env);
-  expect(fetch.mock.calls.length).toBe(calls + 2); // Unchanged indexes reuse verified releases.
+  expect(fetch.mock.calls.length).toBe(calls + 2);
   expect(c.dl.writes.filter(p => p === publicationKey('pets'))).toHaveLength(1);
 });
 
@@ -318,11 +316,11 @@ it('stages a large initial feed across runs without exposing an incomplete index
   const f = feed(docs);
   await expect(publishPetCatalog(c.env, 'adapters')).rejects.toThrow('stage-budget');
   expect(c.dl.objects.has(publicationKey('adapters'))).toBe(false);
-  expect(c.dl.objects.size).toBe(25); // 24 verified resources plus their durable cursor.
+  expect(c.dl.objects.size).toBe(25);
   expect(JSON.parse(new TextDecoder().decode(c.dl.objects.get(stageKey('adapters'))!.bytes)).cursor).toBe(24);
   f.mockClear();
   await publishPetCatalog(c.env, 'adapters');
-  expect(f).toHaveBeenCalledTimes(2); // One index, one remaining artifact.
+  expect(f).toHaveBeenCalledTimes(2);
   expect(c.dl.writes.at(-1)).toBe(publicationKey('adapters'));
 });
 

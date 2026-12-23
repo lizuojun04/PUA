@@ -1,4 +1,3 @@
-// Parameter schemas match PhoneToolCatalog.kt; permissions never change this list.
 const field = (type, description) => ({ type, description });
 const str = description => field('string', description);
 const integer = description => field('integer', description);

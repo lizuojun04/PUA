@@ -1,5 +1,3 @@
-// Real I runner + task execution model owner + pinned LlmRuntime/DeepSeek bodies.
-// Cordis service identity and loopback SSE output are explicit controlled seams.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -106,7 +104,6 @@ for(const full of [false,true])test(`I SOURCE_HTTP_IO actual ${full?'full origin
 });
 
 test('I SOURCE_HTTP_IO final serialized adapter body is rejected before dispatch while retaining the exact provider-boundary estimate',async t=>{
-  // Observe an actual complete request first; auxiliary calls deliberately skip extensions.
   const baseline=await source(t);await completeCompare(baseline);
   assert.equal(baseline.requests.length,1);
   const body=baseline.requests[0].body,preliminary=JSON.stringify({system:body.system,messages:body.messages});

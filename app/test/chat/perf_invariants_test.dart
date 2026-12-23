@@ -22,20 +22,17 @@ void main() {
     const proj0 = SessionProjections(0, {});
     expect(foldSessionModes(proj0, transcript.events), const SessionModes(preset: 'read-only', plan: true));
 
-    // Strict append updates incrementally.
     transcript.apply(_ev(3, 'permission/preset', {'preset': 'auto'}));
     expect(foldSessionModes(proj0, transcript.events), const SessionModes(preset: 'auto', plan: true));
     transcript.apply(_ev(4, 'plan/mode', {'active': false}));
     expect(foldSessionModes(proj0, transcript.events), const SessionModes(preset: 'auto'));
 
-    // Higher asOfSeq skips earlier events cleanly.
     const proj3 = SessionProjections(3, {
       'permissions': {'currentValue': 'workspace-write'},
       'plan': {'active': true},
     });
     expect(foldSessionModes(proj3, transcript.events), const SessionModes(preset: 'workspace-write'));
 
-    // Overwriting an older seq bumps epoch and invalidates cached fold.
     transcript.apply(_ev(3, 'permission/preset', {'preset': 'danger-full-access'}));
     expect(foldSessionModes(proj0, transcript.events), const SessionModes(preset: 'danger-full-access'));
   });
@@ -55,13 +52,11 @@ void main() {
     final t0 = DateTime(2026, 1, 1, 12);
     DateTime at(int ms) => t0.add(Duration(milliseconds: ms));
     final meter = TokenRateMeter();
-    // Feed 200 samples (> 64 compaction threshold) at 10 tokens per 50 ms = 200 tok/s.
     for (var i = 0; i < 200; i++) {
       final now = at(i * 50);
       meter.add(now, 10);
       final rate = meter.rateAt(now);
       if (i >= 60) {
-        // 2.5s window holds 51 samples (inclusive of boundary) = 510 tokens / 2.5s = 204 tok/s.
         expect(rate, closeTo(510 / 2.5, 1e-6));
       }
     }
@@ -72,7 +67,6 @@ void main() {
   });
 
   test('ToolView arg fast path and summary capping preserve semantics and UTF-16 surrogates', () {
-    // Key literal appears inside an earlier string value before the real JSON key.
     const partial = ToolChatItem(
       callId: 'c1',
       name: 'write',
@@ -83,7 +77,6 @@ void main() {
     expect(view.arg('file_path'), '/root/workspace/a.dart');
     expect(view.summary, 'a.dart');
 
-    // Huge command with surrogate pair right across the 512-char cap never produces invalid UTF-16.
     final hugeCmd = '${'a' * 511}\u{1F680} trailing ${'b' * 5000}';
     final bash = ToolView.of(
       ToolChatItem(

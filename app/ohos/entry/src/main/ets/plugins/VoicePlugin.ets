@@ -1,5 +1,3 @@
-// dsh/voice / dsh/voice/events，沿用实际 Dart VoiceBridge 的方法、字节和 sessionId。
-// 录音只用公开 OH API；识别的 HMS 适配在单独文件，尚未用 HMS SDK / 真机核实。
 import common from '@ohos.app.ability.common';
 import UIAbility from '@ohos.app.ability.UIAbility';
 import abilityAccessCtrl from '@ohos.abilityAccessCtrl';
@@ -40,13 +38,11 @@ export default class VoicePlugin implements FlutterPlugin, AbilityAware {
   private events?: EventChannel;
   private sink?: EventSink;
   private session?: VoiceLease;
-  // Resource retry handle only; VoiceMicLease is the sole admission authority.
   private physicalLease?: VoiceLease;
   private pcmTap?: VoicePcmTapToken;
 
   getUniqueClassName(): string { return 'DshVoicePlugin'; }
 
-  // EntryAbility forwards real lifecycle callbacks. A stale Ability cannot retire another one.
   static onForeground(ability: UIAbility): void { VoicePlugin.foregroundAbilities.add(ability); }
 
   static onBackground(ability: UIAbility): void {
@@ -66,7 +62,7 @@ export default class VoicePlugin implements FlutterPlugin, AbilityAware {
         try { result.notImplemented(); } catch (_) {} return;
       }
       this.handle(call, binding).then((value: Any): void => {
-        try { result.success(value); } catch (_) { /* retired transport; never send a second reply */ }
+        try { result.success(value); } catch (_) {  }
       }).catch((error: Error): void => {
         const failure = error instanceof VoiceFailure ? error : new VoiceFailure('audio', '语音操作未完成，请重试。', 100);
         const details: Map<string, Any> | null = failure.code === 'pcm-source' ? null : new Map<string, Any>([['code', failure.voiceCode]]);
@@ -127,13 +123,13 @@ export default class VoicePlugin implements FlutterPlugin, AbilityAware {
       const event: Map<string, Any> = new Map<string, Any>([
         ['type', 'pcm'], ['bytes', bytes], ['rate', 16000], ['source', tap.source], ['pcmSession', tap.id]
       ]);
-      try { this.sink?.success(event); } catch (_) { /* Flutter listener was retired. */ }
+      try { this.sink?.success(event); } catch (_) {  }
     }, (tap: VoicePcmTapToken, reason: string): void => {
       if (!current(tap)) return;
       const event: Map<string, Any> = new Map<string, Any>([
         ['type', 'pcmReset'], ['source', tap.source], ['pcmSession', tap.id], ['reason', reason]
       ]);
-      try { this.sink?.success(event); } catch (_) { /* Flutter listener was retired. */ }
+      try { this.sink?.success(event); } catch (_) {  }
     });
   }
 
@@ -194,9 +190,6 @@ export default class VoicePlugin implements FlutterPlugin, AbilityAware {
     try {
       const context = ui.context;
       const granted = await this.permitted(context);
-      // A checkAccessToken promise can finish after the same Ability went to the
-      // background. Recheck the actual UI owner immediately before either API
-      // that can present a permission window; engine identity alone is not enough.
       if (!this.permissionCurrent(binding, ability, ui)) return 'denied';
       if (granted) return 'granted';
       const manager = abilityAccessCtrl.createAtManager();
@@ -209,7 +202,6 @@ export default class VoicePlugin implements FlutterPlugin, AbilityAware {
       const result = await manager.requestPermissionsFromUser(context, [MICROPHONE]);
       if (!this.permissionCurrent(binding, ability, ui)) return 'denied';
       if (result.authResults[0] === 0) return 'granted';
-      // Missing dialog metadata is not evidence of a permanent denial.
       return result.authResults[0] === -1 && result.dialogShownResults?.[0] === false ? 'blocked' : 'denied';
     } catch (error) {
       if (error instanceof VoiceFailure) throw error as Error;

@@ -19,7 +19,6 @@ class PhoneSkillStoreTest {
         listOf("com.example.notes"), linkedMapOf("entry" to "Open the app.", "steps" to "1. Select notes.",
             "pitfalls" to "Check the account.", "success" to "The list is visible.", "handoff" to "Ask if unclear."), true)
 
-    // The storage slice requires a validator. The drafting slice supplies the product policy.
     private fun store(clean: (PhoneSkillDocument) -> PhoneSkillDocument = { it }): PhoneSkillStore {
         home.mkdirs()
         return PhoneSkillStore(root, privateDir, clean, { it.replace("123456", "<parameter>") }) { now }

@@ -344,7 +344,7 @@ for (const hadStaging of [false, true]) {
       if (item.operation === 'unlink' && item.path === staging) current = false;
     };
     if (hadStaging) managedSkillIo.after = cancel;
-    else managedSkillIo.before = cancel; // Cancellation during the unlink that returns ENOENT.
+    else managedSkillIo.before = cancel;
     const result = await core.installManagedSkill(c.storage, parsed(c.root), () => current);
     assert.equal(result.reason, 'cancelled');
     assert(!managedSkillIo.calls.some(item => item.operation === 'open' && item.path === staging));

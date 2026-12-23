@@ -2,10 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.benchmark
 
 import io.github.ccch1mneyyy.dsh_app.phone.Json
 
-/**
- * Delay inputs change only model thinking. The original actions, observations,
- * gates, event schedule and response assertions remain in PhoneDeviceBenchmarks.
- */
 object PhoneDelayBenchmark {
     @JvmStatic fun main(args: Array<String>) {
         require(args.size in 2..3) { "Expected single|run|read_plan, legacy|main-delay-ms, and optional --all" }
@@ -37,8 +33,6 @@ object PhoneDelayBenchmark {
                     "assertion_failures" to emptyList<String>(), "row_tsv" to row.tsv(),
                 )
             } catch (failure: IllegalStateException) {
-                // A failed original checkpoint is a measured non-completion.
-                // No complete row was produced: do not invent partial totals.
                 mapOf(
                     "scenario" to scenario.id, "goal_verified" to false,
                     "main_model_calls" to null, "fast_model_calls" to null,

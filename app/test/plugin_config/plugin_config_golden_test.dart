@@ -1,13 +1,3 @@
-// Goldens of a plugin's configuration page (light + dark): a long official
-// plugin (search, groups, 「高级」 folded, then open, then searched), held
-// edits with the save bar, the reload in progress, a failed reload the Host
-// undid, and a market plugin that ships its own web page. Then the
-// voice-input kit as an r14 Host (bridge R7) serves it, where it is listed —
-// 设置 › 引擎参数 › 插件 and the kit's sheet — and the covered entry's page:
-// three names apart, the covered one 「由配置文件固定」.
-//
-//   flutter test --update-goldens test/plugin_config/plugin_config_golden_test.dart
-
 import 'dart:async';
 
 import 'plugin_config_memory.dart';

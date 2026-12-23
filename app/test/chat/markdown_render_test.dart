@@ -1,7 +1,3 @@
-// What a reply renders: maths, workspace images, and the rest of the
-// Markdown a model writes (alerts, details, HTML bits, tables, lists, code),
-// plus the streaming tail and a long-reply timing.
-
 import 'dart:typed_data';
 
 import 'package:dsh_app/desktop/platform.dart';
@@ -28,14 +24,10 @@ import 'package:val_latex_flutter/val_latex_flutter.dart' show Math;
 import 'support/harness.dart';
 import 'support/markdown_samples.dart';
 
-/// Every piece of text the reply painted, as plain text.
 String _paintedText(WidgetTester tester) => [
-  // Subclasses too: gpt_markdown paints paragraphs with code or taps in a
-  // `BidiRichText`.
   for (final text in tester.widgetList<RichText>(find.byWidgetPredicate((w) => w is RichText))) text.text.toPlainText(),
 ].join('\n');
 
-/// Hands back [image] (or throws [error]) for every path, recording asks.
 class _FakeReader implements WorkspaceImageReader {
   _FakeReader({this.image, this.error});
 
@@ -124,7 +116,6 @@ void main() {
       await tester.pumpWidget(testApp(_reply(mathReply)));
       await tester.pump();
       expect(tester.takeException(), isNull);
-      // Five inline `$…$` (three in the list), one `\(…\)`, two display blocks.
       expect(find.byType(MathFormula), findsNWidgets(8));
       expect(find.byType(Math), findsNWidgets(8));
       expect(find.byType(MathSource), findsNothing);
@@ -132,7 +123,6 @@ void main() {
       expect(text, isNot(contains(r'\frac')));
       expect(text, isNot(contains(r'$E')));
       expect(text, isNot(contains(r'\begin')));
-      // Prices and code stay as written.
       expect(text, contains(r'$5 and $10'));
       expect(text, contains(r'$HOME'));
     });
@@ -177,7 +167,6 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(Math), findsNothing);
       expect(find.byType(MathSource), findsOneWidget);
-      // The cursor follows the source that has arrived.
       expect(find.descendant(of: find.byType(MathSource), matching: find.byType(StreamingCursor)), findsOneWidget);
 
       await tester.pumpWidget(
@@ -207,7 +196,6 @@ void main() {
           ),
         );
         await tester.pump();
-        // Global: the paragraph scales its inline widgets by a transform.
         return tester.getRect(find.byType(Math)).height;
       }
 
@@ -237,7 +225,6 @@ void main() {
       expect(workspaceImagePath('./img/../a.png', cwd: '/w'), '/w/a.png');
       expect(workspaceImagePath('a.png', baseDir: '/w/docs', cwd: '/w'), '/w/docs/a.png');
       expect(workspaceImagePath('a.png', local: true), '/root/workspace/a.png');
-      // A remote Host resolves a relative path against the session itself.
       expect(workspaceImagePath('a.png'), 'a.png');
       expect(workspaceImagePath('/root/workspace/x.png', cwd: '/elsewhere'), '/root/workspace/x.png');
     });
@@ -265,10 +252,8 @@ void main() {
       final image = find.descendant(of: find.byType(MarkdownImage), matching: find.byType(Image));
       expect(image, findsOneWidget);
       expect(find.byIcon(AppIcons.imageBroken), findsNothing);
-      // Rounded and no wider than the column.
       expect(tester.getSize(image).width, lessThanOrEqualTo(358));
 
-      // Scrolled away and back (a new widget): served from the cache.
       await tester.pumpWidget(testApp(const SizedBox(), overrides: overrides));
       await tester.pumpWidget(testApp(_reply('图：\n\n![测试图](test-image.jpg)'), overrides: overrides));
       expect(reader.calls, hasLength(1));
@@ -326,11 +311,9 @@ void main() {
       final column = left('普通一项');
       final gutter = column - margin;
       expect(left('待办一项'), moreOrLessEquals(column, epsilon: 0.5));
-      // The box hangs into the gutter, TaskBox.gap before the text.
       final box = tester.getRect(find.byIcon(AppIcons.checkboxOff));
       expect(box.right + TaskBox.gap, moreOrLessEquals(column, epsilon: 0.5));
       expect(box.left, greaterThanOrEqualTo(margin - 0.5));
-      // A nested task keeps its level: one gutter further in.
       expect(left('子任务'), moreOrLessEquals(column + gutter, epsilon: 0.5));
     });
 
@@ -393,7 +376,6 @@ void main() {
           ),
           findsOneWidget,
         );
-        // Inline Markdown inside cells renders as such.
         expect(_paintedText(tester), isNot(contains('**默认**')));
       }
     });
@@ -423,20 +405,17 @@ void main() {
           final origin = box.localToGlobal(Offset.zero).dx;
           final marker = geometry.markerRect;
           if (marker != null) {
-            // Painted inside the item and inside the reply: no digit is cut.
             expect(marker.left, greaterThanOrEqualTo(0));
             expect(origin + marker.left, greaterThanOrEqualTo(left));
             expect(marker.right, lessThanOrEqualTo(geometry.textStart));
           }
           if (marker == null) {
-            // The bullet list below is a list of its own: standard column.
             expect(geometry.textStart, closeTo(AppType.chatBody(element).fontSize! * listGutterEm, 0.01));
             continue;
           }
           column ??= origin + geometry.textStart;
           expect(origin + geometry.textStart, closeTo(column, 0.5));
         }
-        // The widest number's own width fits in front of the text.
         final last = listItems.evaluate().firstWhere((e) => (e.widget as ListItem).marker == '$count.');
         final rect = (last.renderObject! as ListItemGeometry).markerRect!;
         final painter = TextPainter(
@@ -449,7 +428,6 @@ void main() {
     }
 
     testWidgets('a list reaching 10 widens only itself; lists above stay put', (tester) async {
-      // The streaming cursor rides at the end of the last item.
       double textX(String text) => tester
           .getTopLeft(
             find.byWidgetPredicate(
@@ -469,11 +447,9 @@ void main() {
       await tester.pumpWidget(testApp(_reply(reply(10), streaming: true)));
       await tester.pump();
       expect(tester.takeException(), isNull);
-      // Nothing outside the growing list moved.
       expect(textX('上面的列表'), above);
       expect(textX('已经读过'), above);
       expect(textX('圆点项'), bullet);
-      // The growing list widened once, all of its items together.
       final widened = textX('第 10 项');
       expect(widened, greaterThan(nine));
       for (var i = 1; i <= 9; i++) {
@@ -490,13 +466,10 @@ void main() {
       final body = AppType.chatBody(tester.element(find.byType(MarkdownBody))).fontSize!;
       Finder starting(String text) =>
           find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith(text)).last;
-      // The parent list is one-digit: it keeps the standard column.
       final parent = tester.getTopLeft(starting('父项二')).dx;
       expect(parent - start, closeTo(body * listGutterEm, 0.01));
-      // The nested list widened its own column, relative to the parent text.
       final one = tester.getTopLeft(find.text('子项 1', findRichText: true)).dx;
       final ten = tester.getTopLeft(find.text('子项 10', findRichText: true)).dx;
-      // (The paragraph places its last placeholder a quarter pixel apart.)
       expect(ten, closeTo(one, 0.5));
       expect(one - parent, greaterThan(body * listGutterEm));
     });
@@ -532,7 +505,6 @@ void main() {
           find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith(text)).last;
       final parent = tester.getTopLeft(starting('父项')).dx;
       final child = tester.getTopLeft(starting('子项')).dx;
-      // One gutter per level.
       expect(child - parent, closeTo(parent - start, 0.5));
     });
 
@@ -542,12 +514,10 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Mermaid 图表'), findsOneWidget);
       expect(find.text('预览'), findsOneWidget);
-      // Diff lines carry the diff colours across the whole row.
       final rows = tester.widgetList<Container>(
         find.descendant(of: find.byType(CodeBlock).at(1), matching: find.byType(Container)),
       );
-      expect(rows.where((c) => c.color != null), hasLength(3)); // hunk, -, +
-      // Long lines scroll until wrapping is switched on.
+      expect(rows.where((c) => c.color != null), hasLength(3));
       final first = find.byType(CodeBlock).first;
       Finder sideways() => find.descendant(
         of: first,
@@ -601,7 +571,7 @@ void main() {
       await tester.pump();
       expect(find.byType(StreamingCursor), findsOneWidget);
       final table = tester.widget<Table>(find.byType(Table));
-      expect(table.children.first.children, hasLength(2)); // no stray third column
+      expect(table.children.first.children, hasLength(2));
     });
   });
 
@@ -630,8 +600,6 @@ void main() {
     final build = Stopwatch()..start();
     await tester.pumpWidget(testApp(_reply(text, streaming: true)));
     build.stop();
-    // A token arriving: only the tail segment is rebuilt (the gpt_markdown
-    // segment cache), so this stays far below the first build.
     final append = Stopwatch()..start();
     await tester.pumpWidget(testApp(_reply('$text\n\n追加的一句', streaming: true)));
     append.stop();

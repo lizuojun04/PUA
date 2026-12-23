@@ -88,7 +88,7 @@ void main() {
     ],
   );
   final envelope = jsonDecode(encodeConversationFile(share, [asset])) as Map<String, dynamic>;
-  (envelope['assets'] as Map)['AAAAAAAAAAAA'] = asset.toJson(); // Wrong hash: must still be dropped.
+  (envelope['assets'] as Map)['AAAAAAAAAAAA'] = asset.toJson();
   final bytes = utf8.encode(jsonEncode(envelope));
 
   for (final hosted in [false, true]) {

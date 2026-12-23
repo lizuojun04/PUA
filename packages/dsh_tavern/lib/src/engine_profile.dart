@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-// Opt-in diagnostics for the owner benchmark. No prompt, model configuration,
-// resource identity or response text is included in this output.
 class _TurnProfile {
   _TurnProfile._();
   static final _enabled = Platform.environment['DSH_TAVERN_PROFILE'] == '1';
@@ -17,17 +15,14 @@ class _TurnProfile {
 
   int get now => _watch.elapsedMicroseconds;
 
-  // Main phases partition elapsed time, including any awaits in that phase.
   void mark(String name) {
     final at = now;
     _phases.update(name, (value) => value + at - _last, ifAbsent: () => at - _last);
     _last = at;
   }
 
-  // Work samples are synchronous subspans and may overlap a main phase.
   void record(String name, int start) => _work.putIfAbsent(name, _ProfileWork.new).add(now - start);
 
-  // A synchronous staged call uses one cursor, without adding a store timer.
   void Function(String) stageRecorder(String prefix) {
     var start = now;
     return (stage) {
@@ -36,7 +31,6 @@ class _TurnProfile {
     };
   }
 
-  // These nested spans include awaits; keep them separate from CPU/SQL work.
   void recordElapsed(String name, int start) => _elapsedSpans.putIfAbsent(name, _ProfileWork.new).add(now - start);
 
   PromptTokenCounter counter(PromptTokenCounter original) => _counter ??= _ProfiledPromptCounter(original, this);

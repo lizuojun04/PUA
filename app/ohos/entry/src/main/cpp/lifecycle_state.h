@@ -9,7 +9,6 @@
 #include "../../../../../../runtime/ohos/host/lifecycle_snapshot.h"
 
 namespace dsh {
-// Both platform clocks include suspend. Failure never falls back to wall/active/process time.
 inline int64_t LifecycleBootTimeMs() noexcept {
 #if defined(__APPLE__)
   mach_timebase_info_data_t timebase{};
@@ -60,7 +59,6 @@ class LifecycleState {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!Current(owner) || foreground_ || pending == 0 || pending_ != pending ||
         phase_ != Requesting || duration <= 0 || duration > 180000) return false;
-    // Consume once, even when too little time remains. Duplicate activation cannot renew it.
     pending_ = 0;
     const auto now = Now(); if (now < 0) return false;
     if (requested_at_ > 9007199254740991LL - duration) { clock_failed_ = true; return false; }
@@ -132,4 +130,4 @@ class LifecycleState {
   Phase phase_ = Idle;
   bool active_ = false, retired_ = true, foreground_ = false, clock_failed_ = false;
 };
-}  // namespace dsh
+}

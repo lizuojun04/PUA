@@ -1,5 +1,3 @@
-// Actual attachment module and Cordis; codec completion/failure is an explicit seam.
-// Native image work is separately counted by attachment-cache-proof-native.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

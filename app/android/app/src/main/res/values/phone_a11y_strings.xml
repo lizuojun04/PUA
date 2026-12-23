@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings of the phone-control accessibility service (phone/a11y). Own file so other
-     modules' string edits never collide with it. English here, Chinese in values-zh/. -->
 <resources>
     <string name="phone_a11y_label">DSH Phone Control</string>
     <string name="phone_a11y_description">Works only when you ask DSH to do something on your phone: it reads the text on the current screen (and takes a screenshot when needed), then taps, types and swipes as you ask. Screen content is sent to the DeepSeek model you chose in DSH. While it works, a bar at the top of the screen lets you pause, stop or steer at any time; actions like sending, paying or deleting ask you first. DSH never fills in passwords or verification codes, never pays for you, and never changes system settings or permissions.</string>
-    <!-- The control: ball, capsule and card (phone/a11y/OverlayBall.kt, OverlayCapsule.kt); docs/design/phone-control.md. -->
     <string name="overlay_ball_running">DSH is using your phone. Tap to expand, hold to stop</string>
     <string name="overlay_ball_paused">Paused. Tap to expand, hold to stop</string>
     <string name="overlay_ball_waiting">DSH is waiting for you. Tap to expand</string>
@@ -32,9 +29,7 @@
     <string name="overlay_unlock_secrets">passwords and codes</string>
     <string name="overlay_unlock_own_app">PUA itself</string>
     <string name="overlay_list_separator">", "</string>
-    <!-- The ball's screen-reader action that stops the task. -->
     <item type="id" name="overlay_action_stop" />
-    <!-- The capsule's screen-reader actions: where it rests (it can't be dragged by touch exploration), and folding. -->
     <item type="id" name="overlay_action_left" />
     <item type="id" name="overlay_action_centre" />
     <item type="id" name="overlay_action_right" />

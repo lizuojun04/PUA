@@ -1,8 +1,3 @@
-// Agent: every agent the active Host can run, on one page, laid out like
-// 模型渠道. A row opens that agent's own page (sign-in, API keys, new-chat
-// defaults, permissions, extensions); one the Host can install itself carries
-// 「安装」.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -26,7 +21,6 @@ import '../chat/agent/agent_mark.dart';
 import '../common/list_page_row.dart';
 import '../common/status_chip.dart';
 import '../features/feature_widgets.dart';
-import '../hive/hive_entry.dart';
 import '../plugins/connectors_page.dart';
 import '../providers/provider_widgets.dart' show FormSmallButton, ProviderDot;
 import '../shell/page_frame.dart';
@@ -46,7 +40,6 @@ class AgentsPage extends ConsumerStatefulWidget {
 
   static Route<void> route() => MaterialPageRoute<void>(builder: (_) => const AgentsPage());
 
-  /// Called after switching to an agent (or DSH) in one click; desktop jumps straight to chat.
   final VoidCallback? onSelected;
 
   @override
@@ -179,7 +172,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             '${release.current ?? backend.version} → ${release.latest}'
           else
             ?backend.version,
-          // What it runs on once that is known; else what is in its way.
           if (signIn.tone != StatusTone.idle) signIn.text else if (tone != StatusTone.ok) state,
           if (source != null && source != 'PATH') source,
           if (backend.offPath) l10n.agentScanOffPathTag,
@@ -287,13 +279,10 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       ),
       actions: const [AgentRescanAction(buttonKey: ValueKey('agents-rescan'))],
       children: [
-        // A computer's window has 蜂巢 beside this page already.
-        if (!isDesktop) const HiveEntry(),
         AgentLiveCard(
           live: ref.watch(agentLiveProvider).value ?? snapshot.value?.live ?? const [],
           labelOf: (id) => backends.where((b) => b.id == id).firstOrNull?.label ?? id,
         ),
-        // Always here: where any agent's route is changed, even while it loads.
         ListPageCard(
           children: [
             PrimaryAgentRow(
@@ -356,7 +345,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   }
 }
 
-/// Restrained primary-tinted badge marking the active agent on desktop.
 class _DesktopInUseBadge extends StatelessWidget {
   const _DesktopInUseBadge(this.text);
 
@@ -387,8 +375,6 @@ class _DesktopInUseBadge extends StatelessWidget {
   }
 }
 
-/// Compact desktop action pill (`用它聊天` / `安装`) with subtle hover fill,
-/// hairline border, focus ring, and click cursor isolated in a [RepaintBoundary].
 class _DesktopAgentPillButton extends StatefulWidget {
   const _DesktopAgentPillButton({super.key, required this.label, required this.primary, required this.onPressed});
 

@@ -1,5 +1,3 @@
-// Input JSON on stdin: {baseUrl,cookie,executablePath,screenshot}. Never logs auth.
-// Uses a fresh desktop Chromium context. This is not Android WebView timing.
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 
@@ -11,8 +9,6 @@ const fs = require('node:fs');
     args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-    // All resources for the local first screen come from this engine. Tests do
-    // not make model requests or send the synthetic profile to external sites.
     await context.route('**/*', (route) => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
     const at = input.cookie.indexOf('=');
     await context.addCookies([{ name: input.cookie.slice(0, at), value: input.cookie.slice(at + 1), url: base.origin }]);

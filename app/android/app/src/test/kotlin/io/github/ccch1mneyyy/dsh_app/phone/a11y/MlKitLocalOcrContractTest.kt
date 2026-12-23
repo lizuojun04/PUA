@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Pure input/status checks, not a substitute for SDK Task/Bitmap lifecycle device tests. */
 class MlKitLocalOcrContractTest {
     @Test fun copyBudgetCoversApprovedGeometryWithoutOverflowOrScaling() {
         assertTrue(MlKitLocalOcr.acceptsCopyDimensions(1440, 3200))

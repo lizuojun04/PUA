@@ -1,8 +1,3 @@
-// 从 DeepSeek 导入对话: the conversations of a DeepSeek account (or of the ZIP
-// its 「导出所有历史对话」gives) become work sessions in one workspace. The
-// host does the work and reports as it goes; what it already wrote stays even
-// when the import is cancelled or the connection drops.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -47,12 +42,10 @@ class DeepSeekImportPane extends ConsumerStatefulWidget {
 class _DeepSeekImportPaneState extends ConsumerState<DeepSeekImportPane> {
   StreamSubscription<DeepSeekImportEvent>? _import;
 
-  /// What the host last said while running; null before the first line.
   DeepSeekImportEvent? _step;
   DeepSeekImportDone? _done;
   String? _error;
 
-  /// The account route has three phases (export, download, write); a ZIP only the last.
   bool _account = false;
 
   bool get _running => _import != null;
@@ -167,7 +160,6 @@ class _DeepSeekImportPaneState extends ConsumerState<DeepSeekImportPane> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SheetTitleBar(l10n.dsImportTitle),
-              // The sheet's height glides between the three views while they cross-fade.
               AnimatedSize(
                 duration: AppMotion.of(context, AppMotion.emphasized),
                 curve: AppMotion.glide,
@@ -313,8 +305,6 @@ class _ChooseView extends StatelessWidget {
   }
 }
 
-/// What the host is doing now, a bar that glides to each new count, and for
-/// the account route the three phases with the current one lit.
 class _RunningView extends StatelessWidget {
   const _RunningView({super.key, required this.step, required this.account, required this.onCancel});
 
@@ -406,7 +396,6 @@ class _RunningView extends StatelessWidget {
   }
 }
 
-/// 「● 导出 ── ● 下载 ── ○ 写入」: past phases checked, the current one lit.
 class _Phases extends StatelessWidget {
   const _Phases({required this.labels, required this.current});
 
@@ -468,7 +457,6 @@ class _Phases extends StatelessWidget {
   }
 }
 
-/// A check that settles in, how many came over, and the way into the first.
 class _DoneView extends StatelessWidget {
   const _DoneView({super.key, required this.done, required this.onOpen});
 

@@ -48,8 +48,6 @@ test('current c76 rules replay all measured parameters without granting effects 
     assert.equal(row.frameworkResourcesLoaded, false);
     assert.equal(Object.hasOwn(row, 'adapter'), false);
   }
-  // The historical models do list resources. Empty authorization is not a
-  // claim that those resources are absent or were observed to be harmless.
   assert.ok(facts.models.some((row) => row.model3.FileReferences?.Expressions?.length > 0));
   assert.deepEqual(readFileSync(stagePath), before);
 });
@@ -81,8 +79,6 @@ test('capture reports native call arguments and does not simulate Core clamping'
   const result = createStageReplay(stageSource).replay([param('ParamMouthForm', -0.5, 0.5, 0)]);
   const mouth = result.bindings.ParamMouthForm;
   assert.deepEqual(mouth.targets[0].measuredRange, [-0.5, 0.5, 0]);
-  // Current stage leaves close-enough domains alone; actual Core would own
-  // its subsequent behavior. This harness only records the stage's call.
   assert.equal(mouth.callsAtLow[0].value, -1);
   assert.equal(mouth.callsAtHigh[0].value, 1);
 });

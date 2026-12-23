@@ -20,25 +20,21 @@ const phoneOperatorRules =
     '其余字符不变且须唯一匹配当前一整行。'
     '无法继续时用 {"handoff":"原因"}。';
 
-/// Only the native screen body belongs here. Tool status and model text are separate.
 class PhoneOperatorScreen {
   PhoneOperatorScreen(this.text);
 
   final String text;
 
-  // ScreenFormat/BackgroundTree number visible elements; lists and OCR use their own prefixes.
   static final _element = RegExp(r'^\s*(?:(?:列表\s+|(?:\+ *)?(?:⚠ *)?)\[\d+\]\s+\S|V\d+\s+")');
   static final _rowNumber = RegExp(r'^((?:列表\s+|(?:\+ *)?(?:⚠ *)?)\[)\d+(?=\]\s+\S)');
   static final _captureId = RegExp(r'^(屏幕\s+[sb])\d+\b');
   static final _newElement = RegExp(r'^([ \t]*)\+ *(?=(?:⚠ *)?\[\d+\])');
-  // An automatic capture can supply the same UI at a different wall-clock time.
   // l10n:keep native MainScreenDriver capture metadata
   static final _shotTime = RegExp(r'^截图时间：[^\n]+（系统截图时间戳，设备时钟）。$');
   static final _newJoinedElement = RegExp(r' {3}\+(?=⚠?\[\d+\])');
   // l10n:keep native LocalOcrVisual numbered records
   static final _numberedOcr = RegExp(r'^\[\d+\] 文字区域 "');
 
-  /// Capture ids and the transient "+" mark change even on a revisit.
   late final String identity = text
       .replaceFirstMapped(_captureId, (m) => m[1]!)
       .split('\n')
@@ -46,8 +42,6 @@ class PhoneOperatorScreen {
       .map((line) {
         if (!_element.hasMatch(line)) return line;
         final row = line.replaceFirstMapped(_newElement, (m) => m[1]!);
-        // Only ScreenFormat joins controls. Its labels collapse whitespace;
-        // BackgroundTree and OCR labels can contain literal runs of spaces.
         return text.startsWith('屏幕 s') && !line.trimLeft().startsWith('V') && !_numberedOcr.hasMatch(line)
             ? row.replaceAll(_newJoinedElement, '   ')
             : row;
@@ -55,8 +49,6 @@ class PhoneOperatorScreen {
       .join('\n');
 
   // l10n:keep native completion evidence
-  // "No." in a numbered order reference is an abbreviation. A separate "no"
-  // elsewhere in the same status must still invalidate the row.
   static final _statusWords = RegExp(
     r'\border\s+no\.(?=\s*[0-9])|(未|没|否|不|失败|取消|错误|拒|驳回|无效|过期|'
     r"\b(?:ai|are|ca|could|did|does|do|had|has|have|is|might|must|need|ought|sha|should|was|were|wo|would)n['’]t\b|"
@@ -66,19 +58,15 @@ class PhoneOperatorScreen {
 
   static bool _hasNegative(String field) => _statusWords.allMatches(field).any((match) => match[1] != null);
 
-  // An empty title is also a complete title. It remains a boundary when nested titles collapse.
   static const _emptyTitle = '《》';
   static final _bookTitle = RegExp(r'《(?:[^《》\n]|《》)*》');
   static final _wordOutsideTitles = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
-  // A closed 《》 title names a work (书签《不确定性》已保存): its words are not
-  // the status when text outside the titles carries one and the quote stands
-  // there. Bracketed text alone (《保存失败》), or a quote inside it, still counts.
   static bool _negativeStatus(String text, String? quote) {
     var bare = text;
     for (var previous = ''; previous != bare;) {
       previous = bare;
-      bare = bare.replaceAll(_bookTitle, _emptyTitle); // Innermost first, then the titles around them.
+      bare = bare.replaceAll(_bookTitle, _emptyTitle);
     }
     final outside = bare.contains(_emptyTitle) && _wordOutsideTitles.hasMatch(bare) &&
         (quote == null || bare.split(_emptyTitle).any((part) => part.contains(quote)));
@@ -120,10 +108,8 @@ class PhoneOperatorScreen {
     final source = row.trim();
     final region = PhoneOperatorElement.ocrRow.firstMatch(source);
     final ocr = region ?? PhoneOperatorElement.visualLine.firstMatch(source);
-    // OCR annotations describe the capture. Only the quoted app text carries a status.
     bool supportsStatus(String? printed, String? decoded) =>
         (ocr != null || !_negativeStatus(row, printed)) && !fields.any((field) => _negativeStatus(field, decoded));
-    // Both spellings must belong to the same native token, starting at a character boundary.
     bool supportsSpelling(String printed, String decoded) =>
         quotedFields!.any((field) => field.$2.contains(decoded) && _containsQuotedFragment(field.$1, printed)) &&
         supportsStatus(printed, _quoted ? decoded : printed);
@@ -145,7 +131,6 @@ class PhoneOperatorScreen {
     }
   }
 
-  /// Return the source rows, retaining their actual indentation.
   List<String>? verifyEvidence(List<String> quotes) {
     if (!canVerifyEvidence) return null;
     final rows = evidenceRows.toList();
@@ -165,7 +150,6 @@ class PhoneOperatorScreen {
     return evidence.isEmpty ? null : evidence;
   }
 
-  /// Bind only the first element number; joined elements and label numbers stay literal.
   List<String>? verifyEvidenceRows(List<String> quotes) {
     if (!canVerifyEvidence) return null;
     String? withoutNumber(String row) {
@@ -203,7 +187,6 @@ class PhoneOperatorContext {
   final List<String> confirmedActions = [];
   final List<String> steps = [];
 
-  /// Input repairs are diagnostics, never screen rows, action receipts or collected data.
   final List<String> warnings = [];
   final List<String> _receipts = [];
   final List<String> collected = [];
@@ -214,7 +197,6 @@ class PhoneOperatorContext {
 
   void replaceCurrent(PhoneOperatorScreen screen, {bool sourceReadDenied = false, bool withholdCollected = false}) {
     if (sourceReadDenied) {
-      // Old observations have no per-row provenance. Keep one action/status receipt per step.
       steps.setAll(0, _receipts);
       _screens
         ..clear()
@@ -253,7 +235,6 @@ class PhoneOperatorContext {
     _screens.add(screen);
   }
 
-  /// Send every collection from the preceding round once, outside the screen history.
   String takeModelInput({String? openingApp}) {
     final data = List<String>.of(_pendingData);
     _pendingData.clear();

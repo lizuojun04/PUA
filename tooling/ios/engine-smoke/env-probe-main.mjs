@@ -1,6 +1,3 @@
-// What this Node build really has, read inside NodeMobile. A module that assumes one of these
-// breaks only where it's missing, and the desktop never shows it. Each row answers on its own, so
-// one missing feature can't hide the rest.
 import assert from 'node:assert/strict';
 import { constants as bufferConstants } from 'node:buffer';
 import { readFileSync } from 'node:fs';

@@ -1,7 +1,3 @@
-// Every row keeps its side while it eases in and after: the user bubble's
-// right edge sits on the row's content edge (at rest, mid-animation, right
-// after send and after the echo), replies and notices start on the left one.
-
 import 'dart:math' as math;
 
 import 'package:dsh_app/state/chat_state.dart';
@@ -27,7 +23,6 @@ AssistantChatItem _reply(int seq, String text) =>
 
 NoticeChatItem _stopped(int seq) => NoticeChatItem(seq: seq, kind: 'aborted', text: 'aborted');
 
-/// The row's content box: the reading column minus the gutters.
 Rect _content(WidgetTester tester, Finder inRow) {
   final row = tester.getRect(
     find
@@ -38,7 +33,6 @@ Rect _content(WidgetTester tester, Finder inRow) {
   return Rect.fromCenter(center: row.center, width: width, height: row.height);
 }
 
-/// The painted bubble (not the full-width column around it).
 Finder _bubble() => find.descendant(of: find.byType(UserBubble).last, matching: find.byType(DecoratedBox)).first;
 
 void _expectRight(WidgetTester tester, String when) {
@@ -54,13 +48,10 @@ void _expectLeft(WidgetTester tester, Finder finder, String what) {
   expect(tester.getRect(finder).left, moreOrLessEquals(_content(tester, finder).left, epsilon: 0.01), reason: what);
 }
 
-/// The notice's leading icon square.
 Finder _noticeIcon() => find.descendant(of: find.byType(NoticeRow).last, matching: find.byType(SizedBox)).first;
 
-/// The reply's first line of text.
 Finder _replyText() => find.descendant(of: find.byType(AssistantMessage).last, matching: find.byType(RichText)).first;
 
-/// Opacity of the fade around [finder]; below 1 while the row eases in.
 double _fade(WidgetTester tester, Finder finder) =>
     tester.widget<Opacity>(find.ancestor(of: finder, matching: find.byType(Opacity)).first).opacity;
 
@@ -122,7 +113,6 @@ void main() {
     final first = [_user(1, '你好'), _reply(2, '在的')];
     final chat = await _open(tester, ChatState(loading: false, items: first));
 
-    // A message sent from another device: no pending bubble, it eases in.
     final withUser = [...first, _user(3, '好')];
     chat.emit(ChatState(loading: false, running: true, items: withUser));
     await tester.pump();

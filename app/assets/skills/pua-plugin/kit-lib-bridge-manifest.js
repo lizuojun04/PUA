@@ -1,5 +1,3 @@
-// package.json "dshGo" manifest (docs/design/native-plugins-protocol.md §1): a locale-free parse
-// cached per package.json, then a per-request render (locale, versions, live registrations).
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { parseCapabilities, RESOURCE_KINDS } from "./capabilities.js";
@@ -24,14 +22,11 @@ const LABEL_LIMIT = {
   "session.actions": LIMITS.textChars.sessionAction,
 };
 const ACTION_SURFACES = Object.keys(LABEL_LIMIT);
-// Only these four are always there. A later surface appears when a plugin declares it, so a plugin
-// that uses none of them gets exactly the row it always did.
 const baseItems = () => ({ "composer.actions": [], "message.actions": [], "composer.strip": [], panels: [] });
 
 const issue = (path, code, severity, message) => ({ path, code, severity, message });
 const ptr = (...parts) => `/dshGo${parts.map((p) => `/${String(p).replaceAll("~", "~0").replaceAll("/", "~1")}`).join("")}`;
 
-/** Resolves a manifest-relative path inside the package directory, or undefined. */
 export function insidePackage(pkgDir, rel) {
   if (typeof rel !== "string" || rel === "" || isAbsolute(rel) || rel.includes("\\") || rel.includes("\0")) return undefined;
   const full = resolve(pkgDir, rel);
@@ -42,12 +37,11 @@ export function insidePackage(pkgDir, rel) {
     const real = realpathSync(full);
     if (real !== realDir && !real.startsWith(realDir + sep)) return undefined;
   } catch {
-    return full;   // not there yet: the caller stats it
+    return full;
   }
   return full;
 }
 
-/** Locale-free parse of `pkgJson.dshGo`. Never throws. */
 export function parseManifest(pkgJson, pkgDir) {
   const issues = [];
   const out = {
@@ -62,7 +56,6 @@ export function parseManifest(pkgJson, pkgDir) {
     assetsDir: undefined,
     items: baseItems(),
     ids: new Map(),
-    // Where each accepted id sits in its manifest list. An id can repeat there, and only this entry passed.
     rawIndex: new Map(),
     issues,
   };
@@ -114,16 +107,15 @@ export function parseManifest(pkgJson, pkgDir) {
     return out;
   }
   out.valid = true;
-  if (out.v !== PROTOCOL) return out;   // rendered as unsupported; nothing else to read
+  if (out.v !== PROTOCOL) return out;
 
-  // Panel ids first: strips and effects may point at them.
   const panelIds = new Set();
   if (Array.isArray(m.contributes.panels)) {
     for (const p of m.contributes.panels) if (isPlainObject(p) && typeof p.id === "string" && ID.test(p.id)) panelIds.add(p.id);
   }
 
   for (const surface of Object.keys(m.contributes)) {
-    if (RESOURCE_KINDS.includes(surface)) continue;   // v1.2: parseCapabilities
+    if (RESOURCE_KINDS.includes(surface)) continue;
     const list = m.contributes[surface];
     if (!SURFACES.includes(surface)) {
       issues.push(issue(ptr("contributes", surface), "unknown-surface", "warn", `unknown surface ${surface}; ignored`));
@@ -146,7 +138,7 @@ export function parseManifest(pkgJson, pkgDir) {
       if (out.ids.has(raw.id)) { issues.push(issue(at("id"), "duplicate-id", "error", `id ${raw.id} is already used by ${out.ids.get(raw.id)}`)); return; }
       if (out.items[surface].length >= cap) {
         if (out.items[surface].length === cap) issues.push(issue(at(), "too-many", "warn", `${surface} allows ${cap} per plugin; the rest are ignored`));
-        out.items[surface].push(null);   // placeholder so only the first overflow is reported
+        out.items[surface].push(null);
         return;
       }
       const item = { id: raw.id };
@@ -155,7 +147,6 @@ export function parseManifest(pkgJson, pkgDir) {
         else issues.push(issue(at("icon"), "invalid-field", "error", "icon must match ^[a-z][a-z0-9-]{0,31}$"));
       }
       if (surface === "turn.note") {
-        // Nothing to show until its data function pushes.
       } else if (ACTION_SURFACES.includes(surface)) {
         item.label = parseText(raw.label);
         if (item.label === undefined) { issues.push(issue(at("label"), raw.label === undefined ? "missing-field" : "invalid-field", "error", "label must be a non-empty string or locale map")); return; }
@@ -220,10 +211,6 @@ export function parseManifest(pkgJson, pkgDir) {
   return out;
 }
 
-/**
- * `panelIds` above is every panel the manifest names, and some of those were then rejected: too
- * many, no title, a repeated id. Tapping something that opens one could only fail, so it loses that.
- */
 function dropOpensOfRejectedPanels(out) {
   const kept = new Set(out.items.panels.map((p) => p.id));
   const opensRejected = (e) => e.type === "open" && e.page.startsWith("panel:") && !kept.has(e.page.slice("panel:".length));
@@ -244,24 +231,13 @@ function dropOpensOfRejectedPanels(out) {
   }
 }
 
-/**
- * A panel's placement as this app can draw it. An app that doesn't list a newer placement in its
- * surfaces throws away what it doesn't know, and a panel with nothing left would vanish. So it
- * gets the rest, or else the default.
- */
 function placementFor(placement, caps) {
   const known = placement.filter((p) => !NEGOTIATED_PLACEMENTS.includes(p) || caps.surfaces?.includes(p));
   return known.length > 0 ? known : ["session.tab"];
 }
 
-/**
- * Plugin row of the contributions response. `caps`: { versions: number[], app, locale, surfaces };
- * `live`: { panels: Map id->{data:boolean}, strips: Set, handlers: Set, degraded: boolean,
- * runtimeIssues: issue[] }.
- */
 export function renderPlugin(parsed, caps, live) {
   const issues = [...parsed.issues];
-  // Where an item sits in the manifest: rejected entries before it still count.
   const itemPtr = (surface, it, ...rest) => ptr("contributes", surface, parsed.rawIndex.get(it.id), ...rest);
   const text = (t, max, path) => {
     const s = resolveText(t, caps.locale);
@@ -345,7 +321,6 @@ export function renderPlugin(parsed, caps, live) {
       (row.contributes["turn.note"] ??= []).push({ id: it.id, ready });
     });
   }
-  // v1.2 (only for plugins that declare capabilities): kept even when this app negotiated none.
   if (parsed.capabilities !== undefined) {
     row.capabilities = [...parsed.capabilities];
     for (const kind of RESOURCE_KINDS) if (parsed.items[kind] !== undefined) row.contributes[kind] = state === "ok" ? parsed.items[kind].map((x) => ({ ...x })) : [];
@@ -354,22 +329,12 @@ export function renderPlugin(parsed, caps, live) {
   return row;
 }
 
-/** Resolved display title of a panel for one locale. */
 export function panelTitle(item, locale) {
   const s = resolveText(item.title, locale) ?? item.id;
   return chars(s) <= LIMITS.textChars.panelTitle ? s : truncateChars(s, LIMITS.textChars.panelTitle);
 }
 
 
-/**
- * Pure entry for the SDK check and test hosts (no DSH): what the bridge would publish for one
- * package.json. Static view files are read and checked like GET /views does.
- * opts: { locale = "zh", app = "999.0.0", versions = [1], surfaces = all of them,
- *         handlers = "assume" (every contribution counts as registered) | iterable of on() ids,
- *         panels / strips / dataPanels = iterables of panel() / strip() / panel-with-data ids }.
- * Returns { state, plugin, issues } (plugin = the contributions row; issues as in §3.3), or
- * { state: "absent", plugin: null, issues: [] } when package.json has no dshGo.
- */
 export function checkManifest(pkgJson, pkgDir, opts = {}) {
   if (!isPlainObject(pkgJson) || pkgJson.dshGo === undefined) return { state: "absent", plugin: null, issues: [] };
   const parsed = parseManifest(pkgJson, pkgDir);

@@ -122,7 +122,6 @@ extension CompanionPublicLookupStore on CompanionMemoryStore {
     };
   }
 
-  /// Two matching current lookups are enough to establish ambiguity.
   List<MemoryRow> lookupTargets({required String sourceSessionId, String? placeName}) {
     final rows = _db.select(
       '''
@@ -157,7 +156,6 @@ extension CompanionPublicLookupStore on CompanionMemoryStore {
         _checkedNow() < (row['lookup_deadline_ms'] as int);
   }
 
-  /// A repeated claim is readback only; callers must require newlyClaimed=true.
   MemoryRow claimLookupAttempt({
     required String taskId,
     required int expectedTaskRev,
@@ -380,8 +378,6 @@ extension CompanionPublicLookupStore on CompanionMemoryStore {
     });
   }
 
-  /// A lost host stream is not a final provider receipt. Keep its original
-  /// claim and observed material for readback from that same host instance.
   MemoryRow markLookupUncertain(String requestId, {String reason = 'lookup_receipt_unknown'}) {
     return _transaction(() {
       final attempt = _lookupAttempt(requestId);
@@ -402,7 +398,6 @@ extension CompanionPublicLookupStore on CompanionMemoryStore {
     });
   }
 
-  /// Tool responses are original provider JSON, never normalized website status.
   MemoryRow finishLookupAttempt(
     String requestId, {
     required String terminal,

@@ -1,6 +1,3 @@
-// The page server behind web previews: only its own token answers, paths
-// are the Host's, nothing climbs out with dot segments, ranges for media.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -67,7 +64,6 @@ void main() {
     final other = page.replace(pathSegments: ['wrong-token', 'home', 'me', 'secret.txt']);
     expect((await get(other)).$1, 404);
     expect(server.owns(other.toString()), isFalse);
-    // Resolved or not, dot segments never get past the token.
     final climbing = Uri.parse('${page.origin}/${page.pathSegments.first}/%2E%2E/home/me/secret.txt');
     expect((await get(climbing)).$1, 404);
     expect(asked, isEmpty);
@@ -92,22 +88,18 @@ void main() {
     File('${dir.path}/app.js').writeAsStringSync('console.log(1)');
     final page = server.urlOf('/home/me/site/dist/index.html');
     final asset = Uri.parse('${page.origin}/assets/app.js');
-    // Without the page as its referrer: nobody's.
     expect((await get(asset)).$1, 404);
     final request = await client.getUrl(asset)
       ..followRedirects = false;
     request.headers.set(HttpHeaders.refererHeader, page.toString());
     final response = await request.close();
     await response.drain<void>();
-    // Sent on to its token address, so what that file asks for in turn
-    // (a chunk, a font) carries the token too.
     expect(response.statusCode, 302);
     final to = response.headers.value(HttpHeaders.locationHeader)!;
     expect(server.hostPathOf(to), '/home/me/site/dist/assets/app.js');
     expect(asked, isEmpty);
     expect((await get(Uri.parse(to))).$1, 200);
     expect(asked, ['/home/me/site/dist/assets/app.js']);
-    // A link to /about.html?x=1 is that page at its address here.
     final about = server.rebase('${page.origin}/about.html?x=1');
     expect(server.hostPathOf(about.toString()), '/home/me/site/dist/about.html');
     expect(about!.query, 'x=1');
@@ -121,7 +113,6 @@ void main() {
     final page = server.urlOf('/home/me/site/index.html');
     final token = page.pathSegments.first;
     expect(server.hostPathOf('${page.origin}/$token/home/me/site/docs/'), '/home/me/site/docs/index.html');
-    // The site's home link (/).
     expect(server.hostPathOf(server.rebase('${page.origin}/').toString()), '/home/me/site/index.html');
   });
 

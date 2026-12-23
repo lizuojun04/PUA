@@ -7,8 +7,6 @@ export { isInside, distinctRoots } from './paths.mjs';
 import { MountableFs, ReadWriteFs } from './build/just-bash/index.js';
 
 export function createFilesystem(roots, policy, options = {}) {
-  // Only the fixed internal shell Worker receives these single-use native tickets.
-  // Strings naming grants cannot acquire anything in this consumer.
   const grants = options.grantMounts ?? workerData?.dshOhosWorkspaceGrants?.mounts ?? [];
   if (!Array.isArray(grants) || grants.length > 128) throw Object.assign(new Error('ERR_WORKSPACE_MOUNT'), { code: 'ERR_WORKSPACE_MOUNT' });
   const mounts = [], seen = new Set();
@@ -44,7 +42,6 @@ export function createFilesystem(roots, policy, options = {}) {
       throw Object.assign(new Error('EACCES: 路径不在工作区或本次运行的临时目录内'), { code: 'EACCES' });
     }
   };
-  // 不把未挂载路径默默写进 MountableFs 的内存后端。
   const metadata = new Set(['stat', 'lstat', 'exists', 'readdir', 'readdirWithFileTypes', 'realpath']);
   const readOnly = new Set([...metadata, 'readFile', 'readFileBytes', 'readFileBuffer', 'readlink']);
   const virtualRoots = ['/bin', '/usr/bin', '/dev', '/proc'];
@@ -55,7 +52,6 @@ export function createFilesystem(roots, policy, options = {}) {
       if (typeof method !== 'function') return method;
       if (key === 'resolvePath' || key === 'getAllPaths') return method.bind(target);
       return (...args) => {
-        // Bash 构造器只在内存底层建立 /bin、/dev、/proc 的虚拟条目。
         if (!ready) return method.apply(target, args);
         if (policy?.mode === 'read-only' && mutations.has(key) && args[0] !== '/dev/null') {
           throw Object.assign(new Error('EACCES: OHOS_SANDBOX_DENIED: 当前调用是 read-only，不能修改文件'), { code: 'EACCES' });

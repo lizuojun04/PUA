@@ -27,7 +27,6 @@ void main() {
       expect(voiceShape(0.01, 0.015), 0);
       expect(voiceShape(1, 0.015), closeTo(1, 1e-9));
       expect(voiceShape(5, 0.015), 1);
-      // The author's curve: (1 - e^-3t) / (1 - e^-3).
       final t = (0.5 - 0.015) / (1 - 0.015);
       expect(voiceShape(0.5, 0.015), closeTo((1 - math.exp(-3 * t)) / (1 - math.exp(-3)), 1e-12));
     });
@@ -55,7 +54,6 @@ void main() {
       expect(voiceBell(0, 1.75, 0.87, 0.12), closeTo(1, 1e-12));
       expect(voiceBell(1, 1.75, 0.87, 0.12), closeTo(0, 1e-12));
       expect(voiceBell(-1, 1.75, 0.87, 0.12), closeTo(0, 1e-12));
-      // Positive skew widens the right side.
       expect(voiceBell(0.5, 1.75, 0.87, 0.12), greaterThan(voiceBell(-0.5, 1.75, 0.87, 0.12)));
     });
 
@@ -81,7 +79,6 @@ void main() {
       expect(xs.first, -over);
       expect(xs.last, 371 + over);
       final mid = ys[voiceBandSamples ~/ 2];
-      // The apex rises above the base (104 + 27); the ends lift again.
       expect(mid, lessThan(104 - c.geometry.bandOffset));
       expect(ys.first, lessThan(104 - c.geometry.bandOffset));
 
@@ -123,11 +120,8 @@ void main() {
     });
 
     test('dBFS scales turn back into RMS × the web mic gain', () {
-      // 0.6 on −60…−10 dBFS is −30 dBFS.
       expect(VoiceLevelScale.callCapture.raw(0.6, 3.1), closeTo(math.pow(10, -1.5) * 5 * 3.1, 1e-9));
-      // 0.5 on −50…−10 is −30 dBFS too.
       expect(VoiceLevelScale.playback.raw(0.5, 3.1), closeTo(VoiceLevelScale.callCapture.raw(0.6, 3.1), 1e-9));
-      // Speech at −30 dBFS lights most of the glow; −55 dBFS of room hum barely any.
       expect(voiceShape(VoiceLevelScale.callCapture.raw(0.6, 3.1), 0.015), inExclusiveRange(0.7, 0.9));
       expect(voiceShape(VoiceLevelScale.callCapture.raw(0.1, 3.1), 0.015), lessThan(0.06));
     });
@@ -189,7 +183,6 @@ void main() {
         e.step(c, dt: 1 / 60, input: 0, active: true);
       }
       expect(e.level, lessThan(0.01));
-      // The idle breath keeps it present but low.
       expect(e.glow, inInclusiveRange(0.15, 0.15 + 0.85 * 0.18 + 1e-9));
     });
 

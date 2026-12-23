@@ -277,8 +277,6 @@ void main() {
       'generation': 3,
     }, expectedVersion: currentGlobal.version);
     expect(h.engine.globalVariables, {'generation': 3});
-    // A native macro modifies the same persisted chat target and must invalidate
-    // a token obtained by the bridge before that normal engine call.
     final oldChat = await h.bridge.getVariables(context.id, scriptChat);
     await h.engine.sendOnly(chat, '{{setvar::native::NATIVE}}body');
     await expectLater(
@@ -294,8 +292,6 @@ void main() {
     final character = await h.card('Observed history', greeting: 'First message.');
     final chat = await h.engine.createChat(character);
     final first = (await h.engine.path(chat)).single;
-    // A legacy physical checkpoint without a portable override is read after
-    // reopen, before any bridge observation or managed write is admitted.
     await h.reopen(
       whileClosed: () async {
         h.inspect((db) {
@@ -408,8 +404,6 @@ void main() {
     } finally {
       await blocker.delete(recursive: true);
     }
-    // Both real writers are admitted without waiting for the preceding rename.
-    // A native pre-encoded document must not restore the old global object.
     final bridgeWrite = h.bridge.replaceVariables(context.id, scriptGlobal, {'saved': 'after'});
     final nativeWrite = h.engine.setSettings({'userName': 'Native settings'});
     await bridgeWrite;
@@ -422,10 +416,6 @@ void main() {
     final fresh = await h.context(chat, characterId: character);
     expect((await h.bridge.getVariables(fresh.id, scriptGlobal)).value, {'saved': 'after'});
 
-    // The real macro calls the injected RNG synchronously. Admit the bridge
-    // replacement there, before the native macro mutates globals and queues
-    // its own preparation save. This fixes queue order without sleeps or fake
-    // filesystem work, and executes the production macro interpreter.
     final otherChat = await h.emptyChat(character);
     final macroBridge = Completer<TavernVariableSnapshot>();
     var randomCalls = 0;
@@ -454,9 +444,6 @@ void main() {
     expect((await h.bridge.getVariables(afterMacro.id, scriptGlobal)).value, merged);
     expect((await h.engine.path(otherChat)).single.text, 'A');
 
-    // A partial bridge mutation admitted after a native write keeps native
-    // keys it does not mention. Its queue callback merges that pending prefix
-    // before applying the path plan once.
     final nativeFirstChat = await h.emptyChat(character);
     final pathBridge = Completer<TavernVariableMutation>();
     randomCalls = 0;
@@ -482,9 +469,6 @@ void main() {
     expect(h.engine.globalVariables, pathMerged);
     expect((await h.settingsDocument())['globalVariables'], pathMerged);
 
-    // These two native operations are intents even though, at execution time,
-    // the live value is already 'old' and removeMe is absent. Both must survive
-    // the earlier queued replacement without re-running the real macro/RNG.
     await h.bridge.replaceVariables(afterMacro.id, scriptGlobal, {'same': 'old'});
     final intentChat = await h.emptyChat(character);
     final intentBridge = Completer<TavernVariableSnapshot>();

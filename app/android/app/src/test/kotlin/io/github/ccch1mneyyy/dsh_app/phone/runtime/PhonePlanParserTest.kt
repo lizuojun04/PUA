@@ -389,7 +389,7 @@ class PhonePlanParserTest {
         fun many(last: Int) = mapOf("all" to List(9) { group ->
             mapOf("any" to List(if (group == 8) last else 30) { mapOf("changed" to true) })
         })
-        PhonePlanParser.parse(plan(mapOf("do" to "wait", "until" to many(6)))) // 256 nodes.
+        PhonePlanParser.parse(plan(mapOf("do" to "wait", "until" to many(6))))
         rejected(plan(mapOf("do" to "wait", "until" to many(7))))
     }
 

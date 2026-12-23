@@ -1,14 +1,3 @@
-// 「图片」 (晒成果): the share card with its template and two toggles, then the
-// Android share sheet or the photo album. A page of the share panel (and of the
-// plugin share sheet), and the parts other share pages reuse: the card preview,
-// the toggle capsule, the two-button bar.
-//
-//   ‹ 图片
-//   ( 浅色 │ 深色 │ 纸张 │ 玻璃 │ 卡片 )
-//   (✓ 提问) (✓ 模型与过程)
-//   [ card ]
-//   [ 保存图片 ] [ 分享 ]
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -31,20 +20,15 @@ import 'share_card.dart';
 import 'share_content.dart';
 import 'share_export.dart';
 
-/// How a card is drawn: the template and what it shows besides the answer.
-/// Shared by the panel's preview and its image page.
 class ShareCardStyle extends ChangeNotifier {
   ShareCardStyle({this._template});
 
-  /// The template picked last time (this app session); before any pick, the
-  /// one matching the app's theme.
   static ShareTemplate? lastTemplate;
 
   ShareTemplate? _template;
   bool _showQuestion = true;
   bool _showMeta = true;
 
-  /// The template for a sheet in [brightness].
   ShareTemplate templateFor(Brightness brightness) =>
       _template ?? lastTemplate ?? (brightness == Brightness.dark ? ShareTemplate.dark : ShareTemplate.light);
 
@@ -65,7 +49,6 @@ class ShareCardStyle extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [content] drawn in this style.
   ShareCard card(BuildContext context, ShareContent content) => ShareCard(
     content: content,
     template: templateFor(Theme.of(context).brightness),
@@ -77,21 +60,15 @@ class ShareCardStyle extends ChangeNotifier {
 
 enum _Busy { sharing, saving }
 
-/// The image page: [content] as a card, its template and toggles, then
-/// 「保存图片」 / 「分享」. [linkText] rides along with the image to apps that
-/// take text too; [refine] replaces the content when it resolves (a file's
-/// picture or first lines, fetched after the page is up).
 class ShareImagePage extends ConsumerStatefulWidget {
   const ShareImagePage({super.key, required this.content, this.style, this.linkText, this.refine});
 
   final ShareContent content;
 
-  /// Shared with the panel's preview; null: the page keeps its own.
   final ShareCardStyle? style;
   final String? linkText;
   final Future<ShareContent?>? refine;
 
-  /// The choices' column beside the preview on a phone on its side.
   static const sideColumn = 320.0;
 
   @override
@@ -102,7 +79,6 @@ class _ShareImagePageState extends ConsumerState<ShareImagePage> {
   final _cardKey = GlobalKey(debugLabel: 'share card');
   late final ShareCardStyle _style = widget.style ?? ShareCardStyle();
   late ShareContent _content = widget.content;
-  // Pin messages, resolved theme and toggles until the export finishes.
   ShareCard? _exportCard;
   _Busy? _busy;
   bool _saved = false;
@@ -228,7 +204,6 @@ class _ShareImagePageState extends ConsumerState<ShareImagePage> {
   }
 }
 
-/// Pictures on [content]'s card are in before it is captured.
 Future<void> settleShareCard(BuildContext context, ShareContent content) async {
   final pending = <Future<void>>[];
   final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -238,7 +213,6 @@ Future<void> settleShareCard(BuildContext context, ShareContent content) async {
         precacheImage(ResizeImage(image, width: (ShareCard.width * 3).round(), policy: ResizeImagePolicy.fit), context),
       );
     } else if (block case SharePlugin(:final icon?) when icon.startsWith('https://')) {
-      // The same provider PluginAvatar paints with, so this waits for the picture the card shows.
       pending.add(precacheImage(imageForDisplay(NetworkImage(icon), width: 64, height: 64, pixelRatio: dpr), context));
     }
   }
@@ -248,10 +222,6 @@ Future<void> settleShareCard(BuildContext context, ShareContent content) async {
   await WidgetsBinding.instance.endOfFrame;
 }
 
-/// A share page's frame: the title (no close key: the sheet drags down), then
-/// [top] and [preview] scrolling as one, and [bottom] pinned under them. On a
-/// phone on its side the preview takes the left and the rest a column on the
-/// right.
 class SharePageLayout extends StatelessWidget {
   const SharePageLayout({super.key, required this.title, this.top = const [], this.preview, required this.bottom});
 
@@ -290,7 +260,6 @@ class SharePageLayout extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // The options scroll; the actions rest at the bottom, as upright.
                           Expanded(
                             child: ScrollEdgeFade(
                               child: SingleChildScrollView(
@@ -338,14 +307,12 @@ class SharePageLayout extends StatelessWidget {
   }
 }
 
-/// [child] with a one-line [error] above it, when there is one.
 class ShareStatusBar extends StatelessWidget {
   const ShareStatusBar({super.key, required this.child, this.error, this.status});
 
   final Widget child;
   final String? error;
 
-  /// A quiet line when there is no [error] (a size, a link).
   final String? status;
 
   @override
@@ -375,8 +342,6 @@ class ShareStatusBar extends StatelessWidget {
   }
 }
 
-/// An on / off capsule: ink check and label when on, a quiet label when off.
-/// 12 of air at both ends; at least 32 tall, taller with large text.
 class ShareToggle extends StatelessWidget {
   const ShareToggle({super.key, required this.label, required this.selected, required this.onSelected});
 
@@ -438,8 +403,6 @@ class ShareToggle extends StatelessWidget {
   }
 }
 
-/// The card at the page's width (the export keeps the card's own size), in a
-/// soft frame. [boundaryKey] marks what an export captures.
 class ShareCardPreview extends StatelessWidget {
   const ShareCardPreview({super.key, this.boundaryKey, required this.card});
 
@@ -501,12 +464,8 @@ class ShareCardPreview extends StatelessWidget {
   }
 }
 
-/// What the action bar is doing.
 enum ShareActionBusy { saving, sharing }
 
-/// 「保存」 and 「分享」: two equal halves, 48 tall, 12 apart; the one at work
-/// shows a small ring in place of its icon. Labels default to the image's
-/// (「保存图片」); a label too wide shrinks rather than being cut.
 class ShareActionBar extends StatelessWidget {
   const ShareActionBar({
     super.key,
@@ -519,14 +478,11 @@ class ShareActionBar extends StatelessWidget {
     this.shareKey = const ValueKey('share-send'),
   });
 
-  /// Null disables 「保存」.
   final VoidCallback? onSave;
 
-  /// Null disables 「分享」.
   final VoidCallback? onShare;
   final ShareActionBusy? busy;
 
-  /// Just saved: 「已保存」 with a check for a moment.
   final bool saved;
   final String? saveLabel;
   final Key saveKey;

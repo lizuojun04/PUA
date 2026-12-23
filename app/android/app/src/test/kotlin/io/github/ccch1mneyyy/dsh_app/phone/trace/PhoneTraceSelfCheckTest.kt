@@ -13,7 +13,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhoneTraceSelfCheckTest {
-    /** Real worker, session reservation, trace and serialized store; only device and clock are fake. */
     private class Fixture : AutoCloseable {
         val time = AtomicLong(100)
         val reads = AtomicInteger()
@@ -108,7 +107,7 @@ class PhoneTraceSelfCheckTest {
         fun flushWrites() { synchronized(deferred) { deferred.toList().also { deferred.clear() } }.forEach { io.execute(it) } }
         fun blockIgnoringInterrupt() {
             entered.countDown()
-            while (release.count != 0L) try { release.await() } catch (_: InterruptedException) { /* platform call */ }
+            while (release.count != 0L) try { release.await() } catch (_: InterruptedException) {   }
         }
         override fun close() { release.countDown(); caller.shutdownNow(); worker.shutdown(); io.shutdownNow() }
     }
@@ -177,7 +176,7 @@ class PhoneTraceSelfCheckTest {
 
     @Test fun failedPersistenceAndMissingReadbackRemainUnknown() = Fixture().use { f ->
         f.commitOk = false
-        f.updateMemoryBeforeFailedCommit = true // SharedPreferences may update memory before disk commit fails.
+        f.updateMemoryBeforeFailedCommit = true
         f.start(); f.await(f.finished)
         val failed = f.report()
         assertEquals("invalid", failed["reason"])
@@ -191,7 +190,7 @@ class PhoneTraceSelfCheckTest {
     @Test fun readerMustDeserializeTheSavedValueAgain() = Fixture().use { f ->
         f.start(); f.await(f.finished)
         assertEquals(true, f.report()["timing_consistent"])
-        f.encoded = null // The writer still has its successful in-memory cache.
+        f.encoded = null
         assertNull(f.report()["timing_consistent"])
         f.encoded = "invalid JSON"
         assertEquals("invalid", f.report()["reason"])
@@ -293,7 +292,7 @@ class PhoneTraceSelfCheckTest {
 
     @Test fun partialButReadableCapturesStillPassWithMeasuredZero() {
         for (secure in listOf(false, true)) Fixture().use { f ->
-            f.complete = false // A partial/truncated frame can still contain readable native elements.
+            f.complete = false
             f.secure = secure
             f.start(); f.await(f.finished)
             val report = f.report()

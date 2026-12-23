@@ -15,7 +15,7 @@ if (!isMainThread) {
   socket.on('error', () => {}); socket.resume();
   await until(() => native.__ownerTestStats().longSelectCalls > 0);
   parentPort.postMessage({ ready: true, before: native.__ownerTestStats() });
-  parentPort.on('message', () => {}); // The parent terminates this actual environment.
+  parentPort.on('message', () => {});
 } else if (mode === 'worker-cleanup') {
   const worker = new Worker(new URL(import.meta.url), { workerData: [library, config, mode] });
   const [message] = await once(worker, 'message'); assert.equal(message.ready, true);

@@ -1,5 +1,3 @@
-// Fakes and sample data for the session search tests.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/session_search.dart';
@@ -7,7 +5,6 @@ import 'package:dsh_client/dsh_client.dart';
 
 import '../shell/golden_harness.dart';
 
-/// Fixed clock for date labels: Saturday 24 Oct 2026, 16:20.
 final searchNow = DateTime(2026, 10, 24, 16, 20);
 
 SessionSummary searchSession(String id, String? title, DateTime at, {bool running = false, String? cwd}) =>
@@ -21,7 +18,6 @@ SessionSummary searchSession(String id, String? title, DateTime at, {bool runnin
       projections: title == null ? SessionProjections.empty : SessionProjections(1, {'title': title}),
     );
 
-/// Newest first, like [sessionsProvider].
 List<SessionSummary> sampleSearchSessions() => [
   searchSession('s1', '修复登录按钮重复提交', DateTime(2026, 10, 24, 14, 5), running: true),
   searchSession('s2', '登录页加上记住密码', DateTime(2026, 10, 23, 21, 40)),
@@ -33,8 +29,6 @@ List<SessionSummary> sampleSearchSessions() => [
 
 List<SessionSummary> sampleArchivedSessions() => [searchSession('a1', '旧版登录接口迁移笔记', DateTime(2026, 8, 2, 11, 0))];
 
-/// What a Host with content search returns for 登录: whole CJK runs only
-/// (FTS5 unicode61), so the hits are where 登录 stands between punctuation.
 const loginHits = <ContentHit>[
   (
     sessionId: 's4',
@@ -55,8 +49,6 @@ class SearchSessions extends FakeSessions {
   List<SessionSummary> get archivedSessions => archived;
 }
 
-/// Scripted Host content search. [results] maps a query to its page; an
-/// unknown query finds nothing. [error] is thrown instead when set.
 class FakeContentSearch implements SessionContentSearch {
   FakeContentSearch({this.results = const {}, this.error, this.delay = Duration.zero});
 
@@ -66,7 +58,6 @@ class FakeContentSearch implements SessionContentSearch {
   final List<String> calls = [];
   bool _unsupported = false;
 
-  /// Completes the next call when set (holds it open until then).
   Completer<void>? gate;
 
   @override
@@ -85,7 +76,6 @@ class FakeContentSearch implements SessionContentSearch {
   }
 }
 
-/// The Host's answer when its content index is off (stock `dsh web` profile).
 const searchDisabled = DshRemoteException(
   'gateway/internal',
   'session search failed: SessionQueryError: session search is disabled: '

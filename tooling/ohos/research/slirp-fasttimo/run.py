@@ -95,9 +95,6 @@ def main():
         assert len(product_objects) > 20 and '-DTEMU_EMBED' in product_flags and '-UNDEBUG' in product_flags
         record([built / 'BUILD.json', *product_objects])
         record([p for p in source.rglob('*') if p.suffix in ('.c', '.h')])
-        # 0023 consumes the corrected UDP fields/clock and TCP pending state.
-        # Compare the target patch on a common pre-event-wait layer, while the
-        # separately named candidate-embed set still runs the full current chain.
         comparison = out / 'comparison-source'
         report['uncompiledBackupsOmitted'] = [str(p.relative_to(source)) for p in source.rglob('*.orig')]
         shutil.copytree(source, comparison, ignore=shutil.ignore_patterns('*.orig'))

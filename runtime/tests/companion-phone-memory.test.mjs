@@ -1,5 +1,3 @@
-// Production bridge state with synthetic Agent/Session boundaries. Actual
-// pinned-loop, provider POST and Session log coverage is in the integration file.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCompanionPromptContext, validatePromptContext } from '../bridge/pua-bridge/lib/companion/prompt-context.js';

@@ -29,7 +29,6 @@ for (const layout of ['npm', 'mapped-profile', 'without-registry']) {
     const anchor = join(resolve(prefix), 'node_modules/@deepseek-ai/dsh/package.json');
     const resolution = layout === 'mapped-profile'
       ? await createRuntimeResolution({ installAnchor: anchor, home: root }) : undefined;
-    // Run the production skill row through the real loader; isolate user roots and watchers.
     await writeFile(config, JSON.stringify([
       { id: 'skills', name: '@deepseek-ai/dsh-skill' },
       { ...provider, config: { ...provider.config, includeDefaultRoots: false, watch: false,

@@ -10,8 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/fake_relay.dart';
 import 'support/wait.dart';
 
-// Real startLogin waits for provider discovery and QR session creation.
-// Hold that boundary; no artificial timer/race or real account is needed.
 class HeldLoginStart extends FakeRelayBackend {
   final entered = Completer<void>();
   final release = Completer<void>();
@@ -24,7 +22,6 @@ class HeldLoginStart extends FakeRelayBackend {
   }
 }
 
-// Gates model the ordinary network boundaries, without wall-clock sleeps.
 class _Gate<T> {
   final entered = Completer<void>();
   final result = Completer<T>();
@@ -262,8 +259,6 @@ void main() {
     request.release();
     await opener.entered.future;
     controller.cancelLogin();
-    // Let cancellation's error run before the opener completes. An unhandled
-    // completed future fails this test even if login() catches it later.
     await Future<void>.delayed(Duration.zero);
     opener.result.complete(false);
     await pending;

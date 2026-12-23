@@ -1,8 +1,3 @@
-// Goldens of the forum (light + dark): home, a topic, the new-topic composer,
-// the sign-in sheet and notifications.
-//
-//   flutter test --update-goldens test/forum/forum_golden_test.dart
-
 import 'package:dsh_app/forum/forum_models.dart';
 import 'package:dsh_app/ui/forum/forum_account_sheet.dart';
 import 'package:dsh_app/ui/forum/forum_composer_sheet.dart';
@@ -45,7 +40,6 @@ void main() {
         '后台保活 + 低功耗模型，一晚上只掉 3% 电。\n\n[配置：省电模式](https://lizuojun04.github.io/PUA/share/#p=…)',
       );
       await settle(tester);
-      // The caret blinks: park focus so both themes freeze the same frame.
       FocusManager.instance.primaryFocus?.unfocus();
       await settle(tester);
     },
@@ -85,7 +79,6 @@ void main() {
   );
 }
 
-/// A blank page with a button that opens a sheet.
 class _SheetHost extends StatelessWidget {
   const _SheetHost({required this.open});
 

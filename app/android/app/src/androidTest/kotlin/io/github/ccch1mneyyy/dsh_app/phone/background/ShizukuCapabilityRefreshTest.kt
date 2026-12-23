@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import android.os.Bundle
 import android.test.AndroidTestCase
 
-/** Real channel exchange and Android Bundles, without a live Shizuku service or display. */
 @Suppress("DEPRECATION")
 class ShizukuCapabilityRefreshTest : AndroidTestCase() {
     private fun completeProbe() = Bundle().apply {

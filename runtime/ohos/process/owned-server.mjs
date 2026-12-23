@@ -17,7 +17,6 @@ function errorRecord(error, depth = 0) {
   return record;
 }
 
-/** Bind messages to this Worker identity; caller-supplied job ids/roots are never used. */
 export function createOwnedGitServer({ send, onFailure = () => {}, ...options } = {}) {
   if (typeof send !== 'function') throw new TypeError('A Worker response function is required');
   const resources = createOwnedGitResources(options);
@@ -57,8 +56,6 @@ export function createOwnedGitServer({ send, onFailure = () => {}, ...options } 
           post({ type: responseType, protocolVersion: 1, requestId, ok: true, value });
         },
         error => {
-          // postMessage can silently discard a message after Worker exit.
-          // Keep the original failure until the receiving client acknowledges it.
           unacknowledged.set(requestId, error);
           post({ type: responseType, protocolVersion: 1, requestId, ok: false, error: errorRecord(error) });
         },
@@ -74,8 +71,6 @@ export function createOwnedGitServer({ send, onFailure = () => {}, ...options } 
       if (finalization) return finalization;
       resources.stop();
       finalization = (async () => {
-        // Includes delivery callbacks. A failed reply must not lose resources
-        // or race ahead of the process-provider failure seen by the runtime.
         await Promise.allSettled([...responses]);
         try { await resources.finish(); } catch (error) { failures.add(error); }
         if (!cancelled) {

@@ -7,26 +7,6 @@ import 'package:flutter/physics.dart';
 import '../../feel/feel.dart';
 import '../theme/motion.dart';
 
-/// Press feedback for anything tappable: settles to [AppMotion.pressScale]
-/// (0.97) while held and back to 1 on release, never past it, on a spring that
-/// turns around from wherever it is. In scrollable content the press waits
-/// [AppMotion.press] before it shows, so a scroll doesn't flash what it passes
-/// under the finger; once shown it stays that long, so a quick tap can be seen.
-///
-/// Two ways to use it:
-///
-/// - **Owns the tap**: pass [onTap] / [onLongPress]. Adds a light selection
-///   haptic on tap and button semantics.
-///   ```dart
-///   Pressable(onTap: openCard, child: SuggestionCard(...))
-///   ```
-/// - **Feedback only**: leave both null and wrap a child that already handles
-///   its own taps (an `InkWell`). It only listens to raw pointers, so it never
-///   competes in the gesture arena; a pointer that moves past the touch slop (a
-///   scroll) cancels the press. `GlassSurface(onTap:)` has one inside already.
-///
-/// Reduced motion keeps the scale at 1. The fluid tier ([AppMotion.fluid]) lets
-/// the release pass 1 by a hair on its way back.
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
@@ -44,19 +24,14 @@ class Pressable extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
-  /// Scale while pressed.
   final double scale;
 
-  /// Light selection click on tap (only when [onTap] is set).
   final bool haptic;
 
-  /// False: no scale, no callbacks (the child still draws).
   final bool enabled;
 
-  /// Read instead of the child's own text, when [Pressable] owns the tap.
   final String? semanticLabel;
 
-  /// Which pointers count when it only gives feedback.
   final HitTestBehavior behavior;
 
   @override
@@ -64,15 +39,12 @@ class Pressable extends StatefulWidget {
 }
 
 class _PressableState extends State<Pressable> with SingleTickerProviderStateMixin {
-  // Unbounded: a fluid release passes the resting value.
   late final AnimationController _press = AnimationController.unbounded(vsync: this);
 
   Offset? _downAt;
 
-  /// Running while a press in scrollable content waits to show.
   Timer? _delay;
 
-  /// Running while a press that showed has to stay.
   Timer? _hold;
   bool _lifted = false;
 
@@ -81,7 +53,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(Pressable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Disabled mid-press: the release no longer reaches the gesture callbacks.
     if (oldWidget.enabled && !widget.enabled) _cancel();
   }
 
@@ -98,8 +69,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
     _downAt = at;
     _lifted = false;
     _delay?.cancel();
-    // Owning the tap, `onTapDown` already comes after kPressTimeout (100ms) when
-    // a scrollable is competing for the pointer, and not at all if it wins.
     if (at != null && Scrollable.maybeOf(context) != null) {
       _delay = Timer(AppMotion.press, _show);
     } else {
@@ -117,7 +86,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
     _settle(1);
   }
 
-  /// The finger came up on a tap, which shows even if it was too quick to wait for.
   void _up() {
     _downAt = null;
     if (_delay case final delay?) {
@@ -128,7 +96,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
     if (_hold == null) _settle(0);
   }
 
-  /// A scroll or the system took the pointer: no tap to show.
   void _cancel() {
     _downAt = null;
     _delay?.cancel();
@@ -159,7 +126,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
   void _move(PointerMoveEvent event) {
     final at = _downAt;
     if (at == null) return;
-    // What the scrollable above goes by: on Android, well under kTouchSlop.
     final slop = MediaQuery.maybeGestureSettingsOf(context)?.touchSlop ?? kTouchSlop;
     if ((event.position - at).distance > slop) _cancel();
   }
@@ -167,7 +133,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
   void _tap() {
     final onTap = widget.onTap;
     if (onTap == null) return;
-    // The tap, unless the handler feels it its own way.
     widget.haptic ? Feel.unlessFelt(onTap) : onTap();
   }
 
@@ -179,7 +144,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    // The same tree whether enabled or not, so the child keeps its state.
     final child = ScaleTransition(
       scale: Tween(begin: 1.0, end: widget.scale).animate(_press),
       child: widget.child,
@@ -199,7 +163,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
       button: true,
       enabled: enabled,
       label: widget.semanticLabel,
-      // The label stands in for the visible text instead of repeating it.
       excludeSemantics: widget.semanticLabel != null,
       onTap: enabled && widget.onTap != null ? _tap : null,
       onLongPress: enabled && widget.onLongPress != null ? _longPress : null,
@@ -216,7 +179,6 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
                 _longPress();
               }
             : null,
-        // A mouse sees what can be pressed.
         child: MouseRegion(
           cursor: enabled && widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
           child: child,

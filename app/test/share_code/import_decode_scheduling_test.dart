@@ -41,7 +41,6 @@ class _Downloaded extends HostedShareClient {
 }
 
 void main() {
-  // Valid, bounded synthetic input. No host, account or user conversation.
   final share = ConversationShare(
     title: 'Imported conversation',
     start: DateTime.utc(2026, 11, 11),
@@ -89,8 +88,6 @@ void main() {
         await observer.replayPushed.future.timeout(const Duration(seconds: 10));
       });
       expect(observer.eventBeforeReplay, isTrue);
-      // Navigation is the end of this scheduling check; replay rendering has
-      // separate real-widget coverage and is not part of the timing claim.
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });

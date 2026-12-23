@@ -1,6 +1,3 @@
-// Actual default switch-style host selection, tool pipeline, and managed MCP stdio client.
-// The non-local handle uses the shipped daemon over local stdio; no SSH or phone is required.
-// DSH_PREFIX=<prepared prefix> node --test runtime/tests/phone-mcp-exec-host.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -39,7 +36,6 @@ async function fixture(t, managed) {
   await ctx.plugin((await load('dsh-working-directory')).default, { defaultDirectory: directory });
   await ctx.plugin((await load('dsh-agent-loop')).AgentLoop);
   await ctx.plugin(await load('dsh-tool-registry-native'));
-  // Omit style and allowHostSwitch: exercise the published switch/false defaults.
   await ctx.plugin(await load('dsh-tool-exec-host'), {});
   const host = ctx.execHosts.handle('fixture-nonlocal');
   ctx.execHosts.register({ handle: host, displayName: 'Local stdio execution-host fixture' }, {
@@ -48,7 +44,6 @@ async function fixture(t, managed) {
         argv: [process.execPath, daemon, 'serve', '--stdio'], cwd: directory, graceMs: 1000,
         stdio: { stdin: 'pipe', stdout: 'pipe', stderr: { maxBytes: 4096 } },
       });
-      // Observe real protocol writes without changing the bytes or their return value.
       const write = child.stdin.write.bind(child.stdin);
       child.stdin.write = (...args) => { daemonWrites++; return write(...args); };
       const ended = child.done.then(outcome => new Error('daemon exited ' + outcome.exitCode));
@@ -103,7 +98,6 @@ for (const managed of [true, false]) {
     } else assert.equal(localPeer.caller, null);
     assert.equal(f.daemonWrites(), 0);
 
-    // Public selection resolves the directory through the real daemon, then commits workspace-root/change.
     const target = { host: 'fixture-nonlocal', cwd: f.directory };
     assert.deepEqual(await ctx.toolExecHosts.set(agent.session, target), target);
     const selectedWrites = f.daemonWrites();

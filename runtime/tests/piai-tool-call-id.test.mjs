@@ -1,5 +1,3 @@
-// Actual Cordis/Loader/LlmRuntime, SDK, BlockAssembler and a loopback HTTP peer.
-// Full AgentLoop/JSONL materialization is outside this focused adapter regression.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createServer } from 'node:http';

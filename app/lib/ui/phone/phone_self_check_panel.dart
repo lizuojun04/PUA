@@ -19,7 +19,6 @@ class PhoneSelfCheckPage extends StatelessWidget {
   );
 }
 
-/// Local partial check, independent of the model/engine and ordinary task actions.
 class PhoneSelfCheckPanel extends StatefulWidget {
   const PhoneSelfCheckPanel({super.key, this.channel = const PhoneSelfCheckChannel(), this.report});
   final PhoneSelfCheckChannel channel;
@@ -70,7 +69,6 @@ class _PhoneSelfCheckPanelState extends State<PhoneSelfCheckPanel> {
       await _report.save(snapshot);
       saved = true;
     } catch (_) {
-      /* No exception details are displayed. */
     }
     if (!mounted) return;
     setState(() => _saving = false);

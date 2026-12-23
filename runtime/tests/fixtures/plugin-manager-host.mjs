@@ -14,8 +14,6 @@ const { default: Registry } = await load('dsh-typert-registry');
 const { default: Access } = await load('dsh-api-remote-access');
 const { default: Gateway } = await load('dsh-api-gateway');
 
-// Only credential persistence is a test peer. Token signing, authentication,
-// route admission, generated Remote definitions and dispatch are published code.
 class MemoryCredentials extends CredentialProvider {
   records = new Map();
   tail = Promise.resolve();
@@ -67,7 +65,6 @@ const entries = [];
 ctx.emit(ctx.webServer, 'webserver/entry-url', ctx.webServer.getOrigin() + '/', entries);
 const launch = entries.find(entry => entry.label === 'dsh web');
 if (!launch) throw new Error('Token plugin did not publish a launch URL');
-// Captured only by the runner's private log; evidence never includes credentials.
 console.log(launch.url);
 const dispose = () => { void ctx.fiber.dispose().then(() => process.exit(0)); };
 process.once('SIGTERM', dispose);

@@ -36,7 +36,6 @@ setInterval(()=>{},1000);
         line = owned.stdout.readline()
         assert line, owned.stderr.read()
         children = json.loads(line)
-        # Readiness polls, rather than assuming the two wrappers already exec'd.
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             rows = snapshot(root, args.helper)

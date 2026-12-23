@@ -1,11 +1,3 @@
-// A dsh-ui card, chart, plot or table as a picture to save or share.
-//
-// The picture is never the widget on screen (it may be halfway through
-// growing in): a still copy is built off screen, in the context of the piece
-// it copies (an [OverlayPortal]: so a live card's edits, an answered card's
-// choice, a plugin's colours and the theme are all as shown), with
-// animations off, then rasterised once at up to 3× and dropped.
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -18,19 +10,13 @@ import '../../../state/app_info.dart';
 import '../../theme/theme.dart';
 import 'dsh_ui_style.dart';
 
-/// Inside a picture being drawn: pieces leave out their full-screen key and
-/// their long-press.
 class DshUiPictureScope extends InheritedWidget {
   const DshUiPictureScope({super.key, this.seeds = const {}, required super.child});
 
-  /// What the widgets on screen hold and have not sent ([DshUiPictureSeed]),
-  /// by [DshUiPictureSeed.pictureKey]: their copies start from it.
   final Map<String, Object?> seeds;
 
   static bool drawing(BuildContext context) => context.getInheritedWidgetOfExactType<DshUiPictureScope>() != null;
 
-  /// The seed for the copy of [key]'s widget; null outside a picture or when
-  /// it had none. Fine to call from initState (no dependency).
   static Object? seedOf(BuildContext context, String key) =>
       context.getInheritedWidgetOfExactType<DshUiPictureScope>()?.seeds[key];
 
@@ -38,16 +24,12 @@ class DshUiPictureScope extends InheritedWidget {
   bool updateShouldNotify(DshUiPictureScope old) => false;
 }
 
-/// A widget's state that holds something shown but not sent (a multi-choice
-/// card's ticked options): a picture's copy of it starts from [pictureSeed].
 abstract interface class DshUiPictureSeed {
-  /// Its node's path: unique in its card.
   String get pictureKey;
 
   Object? get pictureSeed;
 }
 
-/// The seeds of every [DshUiPictureSeed] under [context].
 Map<String, Object?> dshUiPictureSeeds(BuildContext context) {
   final seeds = <String, Object?>{};
   void visit(Element element) {
@@ -59,24 +41,18 @@ Map<String, Object?> dshUiPictureSeeds(BuildContext context) {
   return seeds;
 }
 
-/// Pixel ratio for a picture of [size]: 3×, less for one so big it would
-/// pass 4096 px either way.
 double dshUiPictureRatio(Size size) => math.min(3, _maxPixels / math.max(size.width, size.height));
 
 const _maxPixels = 4096.0;
 
-/// What a saved or shared picture shows: [child] under [title] on the card's
-/// own colour, with room round it and [footer] small at the foot.
 class DshUiPicture extends StatelessWidget {
   const DshUiPicture({super.key, required this.child, this.title, this.footer = AppInfo.name});
 
   final Widget child;
   final String? title;
 
-  /// A quiet line at the foot (the app's name); null leaves it out.
   final String? footer;
 
-  /// Room round the content, each side.
   static const padding = 20.0;
 
   @override
@@ -111,9 +87,6 @@ class DshUiPicture extends StatelessWidget {
   }
 }
 
-/// How much further than its box the first sideways scroll under [context]
-/// runs (a wide table): a picture of the piece is made that much wider, so
-/// it shows every column.
 double dshUiSidewaysOverflow(BuildContext context) {
   var extra = 0.0;
   void visit(Element element) {
@@ -128,13 +101,10 @@ double dshUiSidewaysOverflow(BuildContext context) {
   return extra;
 }
 
-/// Takes pictures of widgets in this state's own context. Put
-/// [withPictures] round what the state builds.
 mixin DshUiPictureTaker<T extends StatefulWidget> on State<T> {
   final _portal = OverlayPortalController();
   ({GlobalKey key, Widget picture, double width, Map<String, Object?> seeds})? _shot;
 
-  /// One picture at a time; a second waits for the first.
   Future<void> _queue = Future.value();
 
   Widget withPictures(Widget child) =>
@@ -144,8 +114,6 @@ mixin DshUiPictureTaker<T extends StatefulWidget> on State<T> {
     final shot = _shot!;
     final media = MediaQuery.of(context);
     return Positioned(
-      // Just past the screen's right edge: painted (a picture needs that),
-      // never seen. As tall as it needs to be.
       left: media.size.width,
       top: 0,
       width: shot.width,
@@ -163,8 +131,6 @@ mixin DshUiPictureTaker<T extends StatefulWidget> on State<T> {
     );
   }
 
-  /// [picture] drawn [width] wide and encoded as PNG; widgets in it that
-  /// hold unsent choices start from [seeds] ([dshUiPictureSeeds]).
   Future<Uint8List> takePicture(Widget picture, {required double width, Map<String, Object?> seeds = const {}}) {
     final taken = _queue.then((_) => _take(picture, width, seeds));
     _queue = taken.then<void>((_) {}, onError: (_) {});

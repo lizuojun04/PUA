@@ -12,15 +12,6 @@ import '../secret_store.dart';
 import 'relay_backend.dart';
 import 'network_route.dart';
 
-/// [RelayBackend] over `packages/dsh_remote` (ds-harness-remote by 李国宝:
-/// account login, Host directory with key pinning, Noise IK over the Relay).
-///
-/// Host trust works like SSH: a Host seen for the first time is only pinned
-/// after the person confirmed its fingerprint in the UI ([approveHost]); a
-/// changed key fails closed until [forgetHost].
-///
-/// [direct] (直连优先) lets connections try LAN / P2P / TURN over
-/// [peerConnector] (flutter_webrtc) before the Server's relay.
 class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayPairingBackend {
   DshRemoteRelayBackend({
     required SecretStore secrets,
@@ -56,17 +47,12 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   final Future<bool> Function()? _loadCompactHistory;
   final _loggedSessions = Expando<bool>('logged remote network');
 
-  /// The WebRTC stack [direct] connections use.
   final remote.RemotePeerConnector? peerConnector;
 
-  /// Applies from the next (re)connect.
   set direct(bool enabled) => account.peerConnector = enabled ? peerConnector : null;
 
-  /// Applies to the next client, without disturbing live streams or its reconnects.
   set compactHistory(bool enabled) => account.compactHistory = enabled;
 
-  /// Reconnects back off to a minute: a sleeping computer isn't polled every
-  /// few seconds (network changes and 重试 still connect at once).
   static const _muxOptions = MuxOptions(
     retryCaps: [
       Duration(milliseconds: 500),
@@ -80,16 +66,11 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     ],
   );
 
-  /// Last listing, so [connectHost] gets the full `RemoteHost` back.
   final Map<String, remote.RemoteHost> _hosts = {};
 
-  /// Fingerprints the person confirmed in the UI, by Host id. A first connect
-  /// pins only a key whose fingerprint is exactly the one they saw.
   final Map<String, String> _approved = {};
 
   /// The server's origin (`https://dsh.r2049.cn`), or a [HostLinkError] for
-  /// something that isn't one (self-hosted servers: HTTPS, or HTTP on a
-  /// private address).
   static String normalizeServer(String input) {
     try {
       return remote.normalizeServerUrl(input).origin;
@@ -167,8 +148,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     approveHost(host);
   }
 
-  /// Whether a first connect may pin [fingerprint] for [hostId]: only the
-  /// exact key the person confirmed.
   bool approves(String hostId, String? fingerprint) => fingerprint != null && _approved[hostId] == fingerprint;
 
   @override
@@ -286,8 +265,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
 
   Future<void> close() => account.close();
 
-  // ---------------------------------------------------------------------------
-  // Scan-to-pair
 
   @override
   Future<bool> supportsPairing() async {
@@ -321,10 +298,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
       phases: pairing.states.where((s) => s == remote.PairingState.approved).map((_) => RelayPairingPhase.approved),
       completed: _pairing(() async {
         final paired = await pairing.result;
-        // The paired Host is already pinned; list it with presence. The new
-        // membership can take a moment to show in the directory: look again
-        // briefly. Connecting lists once more and still checks the
-        // authorized descriptor and the pin.
         for (var attempt = 0; attempt < 4; attempt++) {
           if (attempt > 0) await Future<void>.delayed(Duration(milliseconds: 500 * attempt));
           final hosts = await listHosts(refresh: true).catchError((Object _) => const <RelayHost>[]);
@@ -354,7 +327,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     }
   }
 
-  /// UI text for a pairing failure code (Server or local).
   static RelayPairingError describePairing(String code, String message, {String? server}) {
     RelayPairingError e(RelayPairingErrorKind kind, String text) =>
         RelayPairingError(kind, text, server: server, detail: '$code: $message');
@@ -383,7 +355,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     };
   }
 
-  // ---------------------------------------------------------------------------
 
   static RelayUser _user(remote.RemoteUser user) =>
       RelayUser(id: user.deviceId, displayName: user.account, provider: user.provider);
@@ -411,8 +382,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     remote.RemoteConnectionPhase.closed => RelayConnectionState.disconnected,
   };
 
-  /// Runs [action], turning `dsh_remote` failures into person-readable
-  /// [HostLinkError]s.
   static Future<T> _map<T>(Future<T> Function() action, {String? hostName}) async {
     try {
       return await action();
@@ -421,7 +390,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     }
   }
 
-  // The server supplies arbitrary text; only known protocol codes cross into diagnostics.
   static HostLinkDiagnosticCode _diagnosticCode(String code) => switch (code) {
     'HOST_OFFLINE' => HostLinkDiagnosticCode.remoteHostOffline,
     'ACCOUNT_AUTH_REQUIRED' => HostLinkDiagnosticCode.remoteAccountAuthRequired,
@@ -447,7 +415,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     _ => HostLinkDiagnosticCode.unknown,
   };
 
-  /// Chinese UI text for a `RemoteFailure.code` (see dsh_remote `state.dart`).
   static HostLinkError describe(remote.RemoteFailure failure, [String? hostName]) {
     final name = hostName == null ? appL10n.remoteHostFallback : appL10n.remoteQuotedHostName(hostName);
     final detail = '${failure.code}: ${failure.message}';
@@ -470,16 +437,11 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
       'HISTORY_MODE_CHANGED' => e(HostLinkErrorKind.other, appL10n.remoteErrHistoryModeChanged, retryable: false),
       'CONNECTION_REJECTED' => e(HostLinkErrorKind.other, appL10n.remoteErrHostRejected),
       'MEMBERSHIP_REQUIRED' => e(HostLinkErrorKind.other, appL10n.remoteErrHostNotOwned),
-      // Version and protocol mismatches fail the same way on every attempt:
-      // no reconnect loop (network changes don't fix them), 重试 still works.
       'HARNESS_VERSION_INCOMPATIBLE' => e(
         HostLinkErrorKind.other,
         appL10n.remoteErrVersionIncompatible,
         retryable: false,
       ),
-      // PROTOCOL_MISMATCH: a relay Control frame this app cannot parse.
-      // (INVALID_MESSAGE also covers REST replies that were not JSON, e.g. a
-      // captive portal, so it keeps the generic text below.)
       'PROTOCOL_MISMATCH' ||
       'UNSUPPORTED_VERSION' ||
       'CAPABILITY_NOT_SUPPORTED' => e(HostLinkErrorKind.other, appL10n.remoteErrUpdateNeeded, retryable: false),
@@ -497,16 +459,11 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
 
 const _credentialsUnreadableCode = 'SECRETS_UNREADABLE';
 
-/// dsh_remote's secret-store interface over the app's (Keystore-backed) one.
-///
-/// Credentials that can't be read leave as dsh_remote's own failure: anything
-/// else it reports as a network problem, retried for ever.
 class _Secrets implements remote.SecretStore {
   factory _Secrets(SecretStore inner) => _adapters[inner] ??= _Secrets._(inner);
 
   _Secrets._(this._inner);
 
-  // Backend replacements still use the same package storage ownership scope.
   static final _adapters = Expando<_Secrets>();
 
   final SecretStore _inner;

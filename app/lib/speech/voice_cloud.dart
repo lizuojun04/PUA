@@ -1,8 +1,3 @@
-// Recognizers in the cloud for 语音输入 and 语音通话: DeepSeek's (the signed-in
-// account or the API key, deepseek_speech.dart), or an OpenAI-compatible
-// `/audio/transcriptions` service the person set up (speech_settings.dart).
-// Both take a whole recording; nothing is recognized while still speaking.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -20,21 +15,15 @@ import 'deepseek_speech.dart';
 import 'speech_settings.dart';
 
 abstract class VoiceCloud {
-  /// The longest recording it takes, in seconds.
   int get maxSeconds;
 
-  /// What was said in [wav] (16 kHz mono PCM16). Throws [DeepSeekSpeechError]
-  /// (also for the other service: same kinds of failure).
   Future<String> transcribe(Uint8List wav);
 }
 
-/// DeepSeek's recognizer. Each recording asks who pays afresh and closes what
-/// it opened, so a call can use it turn after turn.
 class DeepSeekVoiceCloud implements VoiceCloud {
   DeepSeekVoiceCloud(this._resolve, {DeepSeekSpeechFailure Function()? gap}) : _gap = gap ?? _noCredential;
   final DeepSeekSpeechResolver _resolve;
 
-  /// What to say when nobody can pay ([deepSeekSpeechGapProvider]).
   final DeepSeekSpeechFailure Function() _gap;
 
   static DeepSeekSpeechFailure _noCredential() => DeepSeekSpeechFailure.noCredential;
@@ -54,7 +43,6 @@ class DeepSeekVoiceCloud implements VoiceCloud {
   }
 }
 
-/// A key may only travel encrypted, or to this device itself (a local server).
 bool cloudBaseSafe(String base) {
   final uri = Uri.tryParse(base.trim());
   if (uri == null || !uri.hasScheme) return false;
@@ -64,7 +52,6 @@ bool cloudBaseSafe(String base) {
   return host == 'localhost' || host == '127.0.0.1' || host == '::1' || host == '[::1]';
 }
 
-/// An OpenAI-compatible `/audio/transcriptions`.
 class OpenAiVoiceCloud implements VoiceCloud {
   OpenAiVoiceCloud(this.settings, this._client);
   final CloudAsrSettings settings;
@@ -81,14 +68,12 @@ class OpenAiVoiceCloud implements VoiceCloud {
       ..fields['response_format'] = 'json'
       ..files.add(http.MultipartFile.fromBytes('file', wav, filename: 'speech.wav'));
     if (settings.key.trim().isNotEmpty) {
-      // Never a key in the clear over the network.
       if (!cloudBaseSafe(base)) throw const DeepSeekSpeechError(DeepSeekSpeechFailure.insecure);
       request.headers['authorization'] = 'Bearer ${settings.key.trim()}';
     }
     final client = _client();
     final http.Response response;
     try {
-      // One deadline for the headers and the body together.
       response = await () async {
         return http.Response.fromStream(await client.send(request));
       }().timeout(const Duration(seconds: 90));
@@ -114,16 +99,12 @@ class OpenAiVoiceCloud implements VoiceCloud {
       final json = jsonDecode(utf8.decode(response.bodyBytes));
       if (json is Map && json['text'] is String) return (json['text'] as String).trim();
     } on FormatException {
-      // Some servers answer text/plain.
       return utf8.decode(response.bodyBytes).trim();
     }
     throw DeepSeekSpeechError(DeepSeekSpeechFailure.protocol, note);
   }
 }
 
-/// The cloud recognizer for [mode]: DeepSeek's for deepseek (and for auto,
-/// when someone can pay for it), the person's own service for cloud; null
-/// when there is none (auto then uses the phone's or the engine's).
 typedef VoiceCloudResolver = Future<VoiceCloud?> Function(VoiceMode mode);
 
 final voiceCloudProvider = Provider<VoiceCloudResolver>((ref) {
@@ -144,9 +125,6 @@ final voiceCloudProvider = Provider<VoiceCloudResolver>((ref) {
   };
 });
 
-/// Whether [mode] probably has a cloud recognizer, without asking anyone: the
-/// composer's microphone shows on phones with no other way to listen.
-/// (Starting still asks; a wrong guess ends in a notice, not a silent failure.)
 final voiceCloudLikelyProvider = Provider<bool Function()>(
   (ref) =>
       () => switch (ref.read(voiceSettingsProvider)) {
@@ -159,7 +137,6 @@ final voiceCloudLikelyProvider = Provider<bool Function()>(
       },
 );
 
-/// The selected Host recognizer. A long call can outlive that selection.
 class EngineVoiceCloud implements VoiceCloud {
   EngineVoiceCloud(this._client, this._catalog, {this.allowRemote});
   final DshClient _client;
@@ -183,9 +160,6 @@ class EngineVoiceCloud implements VoiceCloud {
   }
 }
 
-/// The recognizer a 语音通话 uses: it needs one that takes a recording (the
-/// phone's own service can't). The chosen mode's first, then DeepSeek's, then
-/// the engine's voice model.
 final callRecognizerProvider = Provider<Future<VoiceCloud?> Function()>((ref) {
   return () async {
     final settings = ref.read(voiceSettingsProvider.notifier);
@@ -200,7 +174,6 @@ final callRecognizerProvider = Provider<Future<VoiceCloud?> Function()>((ref) {
           return EngineVoiceCloud(client, catalog!, allowRemote: settings.allowsRemote);
         }
       } catch (_) {
-        // No voice model on this engine.
       }
       return null;
     }

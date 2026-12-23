@@ -1,7 +1,3 @@
-// Local test helper. GET observes loaded identity. POST uses only the public
-// lifecycle of this fixture Host's connection entry, to test the real guard.
-// Persist the disable only in this test's private profile so normal HMR cannot
-// remount the service. The orchestrator restores the exact bytes after stop.
 import {readFileSync,realpathSync,writeFileSync,renameSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';

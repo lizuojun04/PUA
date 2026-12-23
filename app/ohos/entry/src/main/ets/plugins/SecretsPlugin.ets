@@ -3,7 +3,6 @@ import {
 } from '@ohos/flutter_ohos';
 import { SecretStorageError, SecretVault } from './SecretVault';
 
-// Public HUKS API 26, not an HMS or preferences-backed secret store.
 export default class SecretsPlugin implements FlutterPlugin {
   private engine?: FlutterPluginBinding;
   private channel?: MethodChannel;
@@ -24,7 +23,7 @@ export default class SecretsPlugin implements FlutterPlugin {
       const work: Promise<Any> = this.invoke(call, current);
       work.then((value: Any): void => {
         try { current(); } catch (error) { this.error(result, error as Error); return; }
-        try { result.success(value); } catch (_) { /* Retired transport: do not reply twice. */ }
+        try { result.success(value); } catch (_) {  }
       }, (error: Error): void => { this.error(result, error); });
     } });
   }
@@ -41,7 +40,7 @@ export default class SecretsPlugin implements FlutterPlugin {
     try {
       if (error instanceof SecretStorageError) result.error(error.code, error.message, null);
       else result.error('secrets_unavailable', '本机加密凭据暂不可用，请重试。', null);
-    } catch (_) { /* A transport failure is not a second logical reply. */ }
+    } catch (_) {  }
   }
 
   private async invoke(call: MethodCall, current: () => void): Promise<Any> {

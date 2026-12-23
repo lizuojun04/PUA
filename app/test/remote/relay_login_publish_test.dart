@@ -24,7 +24,6 @@ import '../shell/golden_harness.dart'
 
 const _guard = Duration(seconds: 8);
 
-// Only fixed categories are logged: never an error message, response or token.
 String _observationFailure(Object error) {
   if (error is remote.RemoteConnectException && error.code == 'ACCOUNT_AUTH_REQUIRED') {
     return 'account-auth-required';
@@ -169,7 +168,6 @@ void main() {
             }),
           ],
         );
-        // Complete normal preferences restoration before reading the backend.
         final selected = Completer<void>();
         final subscription = c.listen(relayServerProvider, (_, value) {
           if (value == a.url.origin && !selected.isCompleted) {
@@ -209,7 +207,6 @@ void main() {
         );
         await _closeSheet(tester);
 
-        // A real failed B submission selects B without authenticating it.
         await _emailLogin(tester, b.url, 'invalid-test-password');
         Object? bError;
         await driveRealIo(tester, () async {
@@ -249,8 +246,6 @@ void main() {
         expect(account.loginFinished, isFalse);
         expect(b.devices, isEmpty);
 
-        // No HTTP request or browser opener is held for A: only the successful
-        // platform secret-write return remains. Its original Future must succeed.
         var aSucceeded = false;
         await driveRealIo(tester, () async {
           secrets.release.complete();

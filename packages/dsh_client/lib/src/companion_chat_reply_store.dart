@@ -1,8 +1,6 @@
 part of 'companion_memory_store.dart';
 
 extension CompanionChatReplyStore on CompanionMemoryStore {
-  /// The stream finished while the archive was locked. Keep only the reply
-  /// already supplied to this turn, with the original source and control.
   bool deferCompletedChatReply({
     required MemoryRow source,
     required String requestId,
@@ -26,8 +24,6 @@ extension CompanionChatReplyStore on CompanionMemoryStore {
         saidAt.millisecondsSinceEpoch, saidAt.timeZoneOffset.inMinutes];
       journal.execute('INSERT OR IGNORE INTO completed_chat_replies VALUES(?,?,?,?,?,?,?,?,?)',
         [...reply, _screenUsageChecksum(reply)]);
-      // A downgraded reader consumes its familiar raw usage row. The two
-      // records first become visible together, including after a process exit.
       _saveUsageReceipt(journal, 'receipts', reply.first! as String, requestId, provider, model, usage);
       journal.execute('COMMIT');
     });
@@ -36,7 +32,6 @@ extension CompanionChatReplyStore on CompanionMemoryStore {
   Row? _completedReplySource(MemoryRow current, Row receipt) {
     if (current['control_revision'] != receipt['control_revision']) return null;
     final id = "reply:${receipt['source_id']}:${receipt['request_id']}";
-    // A forget within this turn can move the cutoff past its own input.
     return _db.select('''SELECT m.session_id, m.character_id, r.sent_at_ms,
       COALESCE(r.uncertain_at_ms, r.reserved_at_ms) AS waiting_since FROM memory_messages m
       JOIN memory_requests r ON r.id=? AND r.category='chat'
@@ -54,7 +49,6 @@ extension CompanionChatReplyStore on CompanionMemoryStore {
       final id = 'reply:$source:$request';
       final input = _completedReplySource(current, row);
       if (input != null && _recoverableReply(reply)) {
-        // An unresolved request can still acquire dispatch evidence after the original stream completes.
         if (input['sent_at_ms'] == null) {
           onMissingDispatch(input['waiting_since'] as int);
           return null;

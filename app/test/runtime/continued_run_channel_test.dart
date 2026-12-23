@@ -23,8 +23,6 @@ void main() {
   const channel = MethodChannel('dsh/runtime');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
-  // The messenger observes real continuedRunProvider -> RuntimeBridge calls. It does
-  // not emulate BGTaskScheduler or claim that an iOS background task has run.
   for (final platform in ['ios', 'android', 'ohos']) {
     test('$platform turn start, unchanged observation, end and next turn', () async {
       final calls = <MethodCall>[];

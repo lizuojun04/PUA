@@ -12,7 +12,6 @@ class RuntimeHomeSwapTest {
         return base
     }
 
-    /** What install() has extracted when it calls [activateRootfs]. */
     private fun extract(base: File) {
         for (path in listOf("staging/bin/new", "staging/root/skeleton")) {
             File(base, path).apply { parentFile!!.mkdirs() }.writeText("shipped")
@@ -40,7 +39,6 @@ class RuntimeHomeSwapTest {
     }
 
     @Test fun anUpgradeKilledAtAnyStepKeepsTheHomeOnTheNextInstall() {
-        // What a kill after each step leaves on disk; the next install extracts staging again.
         val interrupted = listOf(
             arrayOf("rootfs/bin/old", "home.carry/workspace/notes"),
             arrayOf("rootfs.old/bin/old", "home.carry/workspace/notes"),

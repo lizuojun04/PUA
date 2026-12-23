@@ -1,8 +1,3 @@
-// Update sources without a beta channel token: compare our release feed and
-// GitHub, with accelerators as a last resort. Never use go.chimneys.ai here.
-// The copy can be moved or dropped at build time
-// (DSH_UPDATE_MIRROR).
-
 import 'dart:convert';
 
 import 'package:dsh_app/update/checker.dart';
@@ -90,7 +85,6 @@ void main() {
       expect(http.urls, [_dlFeed, _manifest]);
       expect((result as CheckFound).endpoint.id, 'manifest:github');
 
-      // ghfast.top refusing a network (403) costs one request.
       http = FakeHttp({
         _dlFeed: (_, _) => textResponse('<html>502</html>', status: 502),
         'https://ghfast.top/$_manifest': (_, _) => textResponse('Forbidden', status: 403),

@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real worker and caller tails, gated by existing device/log interfaces, without timed sleeps. */
 class PhoneCallTailOwnerTest {
     private class Fixture {
         val now = AtomicLong(1_000L)
@@ -101,7 +100,6 @@ class PhoneCallTailOwnerTest {
             assertNotEquals(oldId, tasks.snapshot().id)
             assertEquals(2, tasks.callsInFlight)
             tasks.interject("only-for-B")
-            // B's body does not use ActionLog while A owns its entries lock.
             releaseATail.countDown()
             val aResult = a.get(5, TimeUnit.SECONDS)
             releaseBBody.countDown()
@@ -147,7 +145,6 @@ class PhoneCallTailOwnerTest {
             awaitGate(f.aTailEntered, "A result bookkeeping")
             val oldId = f.tasks.snapshot().id
             f.tasks.endTask()
-            // A malformed OPEN still begins B, but has no summary and therefore no log wait.
             assertTrue(f.core.call(PhoneToolCatalog.OPEN, emptyMap()).isError)
             assertNotEquals(oldId, f.tasks.snapshot().id)
             assertEquals(1, f.tasks.callsInFlight)

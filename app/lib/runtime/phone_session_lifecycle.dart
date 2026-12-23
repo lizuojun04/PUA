@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
 
-/// Local mux receipts are tied to the native launch observed for that mux generation.
 void Function() observePhoneSessionLifecycle(
   DshMux mux,
   Future<int?> Function() readLaunch,

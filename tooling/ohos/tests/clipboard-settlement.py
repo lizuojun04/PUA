@@ -63,7 +63,6 @@ haptics_after = run([node, haptics, str(patched / 'package')], 'haptics-after')
 print(haptics_after.stdout.decode('utf-8', errors='replace'))
 assert haptics_after.returncode == 0, 'patched actual haptic assertions must pass'
 
-# Preparation gates: output immutability, unknown input and archive/extracted parity.
 existing = run(command, 'reject-existing-output')
 assert existing.returncode != 0
 bad = out / 'wrong-input.har'

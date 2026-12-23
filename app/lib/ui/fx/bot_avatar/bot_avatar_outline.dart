@@ -1,9 +1,5 @@
 // Portions derived from Libraries.dev Bot avatars (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-/* The body outlines as SVG path data, read once into moves, lines, cubics
-   and quads (arcs as cubics). The same outline gives a Flutter Path for the
-   canvas and polygons for the material's raster, which is made in pure Dart
-   so it can run off the UI isolate. */
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -11,11 +7,9 @@ import 'dart:ui' show Path;
 
 const _move = 0, _line = 1, _cubic = 2, _quad = 3, _close = 4;
 
-/// A parsed outline in the 100×100 body box.
 class BotAvatarOutline {
   BotAvatarOutline._(this._ops);
 
-  /// Parses absolute SVG path data (M L H V C Q A Z), as the stock outlines use.
   factory BotAvatarOutline.parse(String d) {
     final tokens = RegExp(
       r'[MLHVCQAZ]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?',
@@ -78,7 +72,6 @@ class BotAvatarOutline {
 
   final List<double> _ops;
 
-  /// The outline as a Flutter path (non-zero fill, as SVG's default).
   Path toPath() {
     final p = Path();
     var i = 0;
@@ -104,7 +97,6 @@ class BotAvatarOutline {
     return p;
   }
 
-  /// The closed contours, flattened to within about a tenth of a unit.
   List<Float64List> polygons() {
     final out = <Float64List>[];
     var cur = <double>[];
@@ -160,16 +152,12 @@ class BotAvatarOutline {
     return out;
   }
 
-  /// Each subpath as an outline of its own (the author's thin parts: each
-  /// piece rounds on its own).
   static List<BotAvatarOutline> parts(String d) =>
       d.split(RegExp(r'(?=M)')).where((s) => s.trim().isNotEmpty).map(BotAvatarOutline.parse).toList(growable: false);
 }
 
 double _dist(double ax, double ay, double bx, double by) => math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
 
-/* An SVG endpoint arc as cubics (the SVG spec's centre parametrisation, split
-   into quarter turns at most). */
 void _arc(
   List<double> ops,
   double x1,

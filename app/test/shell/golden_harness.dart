@@ -1,6 +1,3 @@
-// Shared setup for the shell golden tests: real fonts, fake providers, a phone-sized
-// surface and a helper that renders one screen in light and dark.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
@@ -20,13 +17,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/test_fonts.dart';
 
-// ── Fonts ────────────────────────────────────────────────────────────────────
 
-/// Real fonts (see `test/support/test_fonts.dart`); `flutter_test_config.dart`
-/// has already loaded them, so this returns at once.
 Future<void> loadGoldenFonts() => loadTestFonts();
 
-// ── Fakes ────────────────────────────────────────────────────────────────────
 
 class FakeRuntime extends LocalRuntimeController {
   FakeRuntime(this.initial);
@@ -123,7 +116,6 @@ class FakeCurrentSession extends CurrentSessionController {
   String? build() => initial;
 }
 
-// ── Sample data ──────────────────────────────────────────────────────────────
 
 const runningStatus = RuntimeStatus(
   phase: RuntimePhase.running,
@@ -163,10 +155,6 @@ SessionSummary _session(String id, String title, DateTime at, {bool running = fa
   projections: SessionProjections(1, {'title': title}),
 );
 
-/// Today / yesterday / earlier, anchored to today's midnight so grouping is stable.
-/// Noon on the latest Saturday: the drawer groups by calendar week (今天 /
-/// 昨天 / 本周 / 更早), so goldens pin the day it thinks it is and the sample
-/// dates hang off the same day; any weekday the tests run on looks the same.
 final DateTime sampleNow = () {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
@@ -187,9 +175,7 @@ List<SessionSummary> sampleSessions() {
   ];
 }
 
-// ── Rendering ────────────────────────────────────────────────────────────────
 
-/// Phone surface: 390×844 logical at DPR 2, with Android-ish system bar insets.
 void usePhoneSurface(WidgetTester tester) {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(390 * 2, 844 * 2);
@@ -221,10 +207,8 @@ Widget goldenApp({
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      // Freeze breathing / spinning loops on a still frame.
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: !animations),
-        // As the app's root does (lib/app.dart).
         child: MirroredSideInsets(child: child!),
       ),
       home: home,
@@ -232,7 +216,6 @@ Widget goldenApp({
   );
 }
 
-/// Renders [home] in light and dark and compares against `goldens/<name>_<mode>.png`.
 void goldenBoth(
   String name,
   Widget Function() home, {
@@ -242,7 +225,6 @@ void goldenBoth(
   for (final brightness in Brightness.values) {
     final mode = brightness == Brightness.dark ? 'dark' : 'light';
     testWidgets('$name ($mode)', (tester) async {
-      // Font loading is real async work; FakeAsync would never complete it.
       await tester.runAsync(loadGoldenFonts);
       usePhoneSurface(tester);
       await tester.pumpWidget(

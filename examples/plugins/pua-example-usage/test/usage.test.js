@@ -13,7 +13,6 @@ const dir = fileURLToPath(new URL('..', import.meta.url))
 
 let nextSeq = 1
 
-/** An assistant/message event as dsh-agent-loop appends it (seq: the session log's own numbering). */
 const call = (usage, model = 'deepseek-chat', time = Date.now(), seq = nextSeq++) => ({
   type: 'assistant/message',
   seq,
@@ -138,7 +137,6 @@ test('today: a chat\'s earlier calls count once — from its log, live, after a 
   const strip = h.subscribe('today', { sessionId: 's1' })
   assert.equal(strip.data.text, '本对话 6k · 今日 5k', 'yesterday stays in yesterday')
 
-  // The log already holds the call the event announces: no second count.
   h.emitEvent('session/event', s1, b)
   assert.equal(strip.data.text, '本对话 6k · 今日 5k')
   const c = call(U(4_000, 0, 0))
@@ -146,7 +144,6 @@ test('today: a chat\'s earlier calls count once — from its log, live, after a 
   h.emitEvent('session/event', s1, c)
   assert.equal(strip.data.text, '本对话 10k · 今日 9k')
 
-  // A session first met through a live event: its earlier calls come first.
   const s2 = fakeSession('s2', [call(U(500, 0, 0))])
   h.emitEvent('session/event', s2, call(U(700, 0, 0)))
   assert.equal(strip.data.text, '本对话 10k · 今日 10.2k')
@@ -165,7 +162,6 @@ test('today: a chat\'s earlier calls count once — from its log, live, after a 
     assert.equal(again.day(dayKey(yesterday)).totals.input, 1_000)
     assert.equal(JSON.parse(readFileSync(path, 'utf8')).v, 2)
 
-    // A ledger from before the marks (v1): its calls may already be in it.
     writeFileSync(path, JSON.stringify({ v: 1, days: { [dayKey(now)]: { totals: { input: 5 }, models: {} } } }))
     const legacy = new Ledger({ path })
     legacy.backfill('s1', log)

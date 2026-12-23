@@ -57,8 +57,6 @@ def main():
     shutil.copy2(actor, out / 'ACTOR-INPUT.mjs')
     shutil.copy2(observer, out / 'CONTROL-INPUT.mjs')
 
-    # A private package owns the single changed import. All other dependencies
-    # resolve to the existing exact prefix; nothing in that prefix is edited.
     view = out / 'view'
     modules = view / 'node_modules'
     modules.mkdir(parents=True)

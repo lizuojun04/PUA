@@ -1,8 +1,3 @@
-// The chat page on 本机 when it won't come up by itself: no runtime (install)
-// or stopped with 打开 App 时自动启动 off (start).
-//
-//   flutter test --update-goldens test/onboarding/local_chat_golden_test.dart
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';

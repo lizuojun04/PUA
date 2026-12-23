@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Fei2411 and the DS Bot contributors
 // SPDX-License-Identifier: Apache-2.0
 // See THIRD_PARTY_NOTICES.md.
-// Modified: the `show_view` description and prompt rule (`ds-bot/src/host/tools.js`, `prompt.js`)
-// rewritten as Chinese instructions for a ```dsh-ui fenced block in a phone chat.
 package io.github.ccch1mneyyy.dsh_app.runtime
 
 import android.content.Context
@@ -19,7 +17,6 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 
-/** Small files inside the rootfs that must reflect the device before each start. */
 object GuestSetup {
     private val FALLBACK_DNS = listOf("223.5.5.5", "119.29.29.29", "8.8.8.8")
 
@@ -65,13 +62,6 @@ object GuestSetup {
         |- When the user reports an issue, when troubleshooting, or when writing a bug report, load the `pua-support` skill: it explains how to read local diagnostics, investigate by symptom, and generate a redacted issue draft.
         |""".trimMargin()
 
-    /**
-     * Appended while 「可视化回复」 is on (default): only what every reply needs to write a
-     * ```dsh-ui card. The rest (live cards, every chart kind, ```dsh-app) is the
-     * pua-visual skill (app/assets/skills/pua-visual/), which the last line points
-     * to. EngineChannel.swift and RuntimeController.ets carry the same Chinese text
-     * (app/test/chat/dsh_ui/dsh_ui_skill_examples_test.dart compares them).
-     */
     // l10n:keep agent prompt
     private val DSH_UI_SECTION = ("""
         |
@@ -143,10 +133,8 @@ object GuestSetup {
     private const val DIRECT_ENVIRONMENT_TO_EN = "Ubuntu 24.04 runtime environment (the engine starts directly; bash/git/python/apt tools still run through proot)"
     private const val DIRECT_PATH_NOTE_EN = "\n- File tools, session directories, @ references, AGENTS, and skills use the same full absolute path; that path is also visible under the same name in the shell. Legacy `/root` paths remain available to file tools. Shell output is not rewritten; do not remove path prefixes.\n"
 
-    /** Where the engine's agent finds that snapshot, inside the guest. */
     private const val DIAGNOSTICS_FILE = "root/.dsh/dsh-app/diagnostics.md"
 
-    /** Atomically replaces one fixed report and returns its actual host file. */
     fun writeDiagnostics(rootfs: File, markdown: String, safe: Boolean = false, manual: Boolean = false): File {
         val path = if (safe) "${SafeMode.HOME.removePrefix("/")}/dsh-app/diagnostics.md" else DIAGNOSTICS_FILE
         val main = File(rootfs, path)
@@ -163,7 +151,6 @@ object GuestSetup {
         return file
     }
 
-    /** Global DSH instructions ($DSH_HOME/AGENTS.md); left alone once the user removes the marker. */
     fun writeAgentsMd(
         rootfs: File,
         phoneStorage: Boolean,
@@ -218,7 +205,6 @@ object GuestSetup {
                 else "\$DSH_HOME/dsh-app/diagnostics.md",
             )
             file.parentFile?.mkdirs()
-            // Read shared contents, but publish changes at their guest name.
             if (existing != text) SafeMode.writeAtomic(agentsWriteTarget(rootfs, file), text)
         } catch (_: Exception) {
         }
@@ -257,7 +243,6 @@ object GuestSetup {
         throw IOException("Too many instructions links")
     }
 
-    /** glibc in the guest reads /etc/resolv.conf; Android has none, so mirror the active network's DNS. */
     fun writeResolvConf(context: Context, rootfs: File): DnsConfigReport =
         writeResolvConfFromNetwork(rootfs, {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -279,7 +264,6 @@ object GuestSetup {
         return writeResolvConf(rootfs, pickDns(addresses), replace).copy(networkRead = networkRead)
     }
 
-    /** Up to two of the network's servers, IPv4 first, then the public fallbacks: three in all. */
     fun pickDns(addrs: List<InetAddress>): List<String> {
         val network = addrs.filterNot { it.isLinkLocalAddress }
             .sortedBy { if (it is Inet4Address) 0 else 1 }
@@ -308,7 +292,6 @@ object GuestSetup {
             val target = File(etc, "resolv.conf")
             stage = DnsConfigStage.READ
             if (target.isFile && target.readText() == text) return DnsConfigReport(DnsConfigOutcome.UNCHANGED, requested)
-            // Swapped in whole while DSH runs; also replaces a symlink (e.g. to systemd-resolved) with a plain file.
             val temp = File(etc, ".resolv.conf.dsh-tmp")
             stage = DnsConfigStage.WRITE
             temp.writeText(text)

@@ -105,7 +105,6 @@ class PhoneSkillClosedControlStoreTest {
         val first = group()
         store().rememberKnowledge(mapOf(pkg to listOf(first)), mapOf(pkg to listOf("Skip")))
         val old = file.readBytes()
-        // Synthetic storage pressure, not a claim that Core produces these control labels.
         val labels = List(140) { "Synthetic control $it " + "x".repeat(250) }
         val problem = assertThrows(PhoneSkillProblem::class.java) {
             store().rememberKnowledge(mapOf(pkg to listOf(group("New page"))), mapOf(pkg to labels))

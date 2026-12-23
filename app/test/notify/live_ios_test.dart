@@ -72,7 +72,6 @@ void main() {
     expect(sent['canStop'], isFalse);
     expect(sent['labels'], {'stop': appL10n.liveStop, 'stale': appL10n.liveStale});
     expect(sent.containsKey('art'), isFalse);
-    // Sent as null, so native drops the last pet's picture instead of keeping it.
     expect(sent.containsKey('artKey'), isTrue);
     expect(sent['artKey'], isNull);
   });

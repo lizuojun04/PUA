@@ -1,10 +1,3 @@
-// A fake `dsh web` with the pua bridge's plugin-config routes
-// (PLUGIN-CONFIG-CONTRACT R1 §4–§5) over real HTTP: login, the entry list,
-// one entry's complete form with an opaque revision, `{revision, ops}`
-// writes, every refusal the contract names, and the RPCs the page also uses
-// (`settings/describe` for a Host without the routes, `credentials/*`,
-// `pluginManager/listBundles` for which entries are plugins).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,21 +6,18 @@ import 'package:dsh_client/dsh_client.dart';
 
 import '../engine_settings/support.dart' show recordedDescribe;
 
-/// One entry the fake bridge serves.
 class BridgeEntry {
   BridgeEntry(this.entryId, this.schema, {Map<String, Object?>? base, this.secrets = const [], this.package})
     : base = base ?? {};
 
   final String entryId;
 
-  /// The package its module comes from, as the list reports it.
   final String? package;
   final Map<String, Object?> schema;
   final Map<String, Object?> base;
   Map<String, Object?> user = {};
   int revision = 1;
 
-  /// `{path, configured, credentialRef?, writable?}`.
   List<Map<String, Object?>> secrets;
 
   Map<String, Object?> _merge(Map<String, Object?> under, Map<String, Object?> over) {
@@ -52,25 +42,20 @@ class BridgeEntry {
   };
 }
 
-/// What the next write meets instead of succeeding.
 enum BridgeOutcome {
   invalidOperation(400, 'invalid-operation'),
   entryUnavailable(404, 'entry-unavailable'),
   conflict(409, 'conflict'),
   overridden(409, 'overridden'),
 
-  /// Written, reload failed, the previous config restored.
   applyFailed(409, 'apply-failed'),
   invalidConfig(422, 'invalid-config'),
   hostUnavailable(503, 'host-unavailable'),
 
-  /// Written, reload failed, the previous config not restored.
   recoveryFailed(500, 'recovery-failed'),
 
-  /// Written, but the answer comes after the client gave up.
   lostAfterWrite(0, ''),
 
-  /// The answer comes after the client gave up, nothing written.
   lostBeforeWrite(0, '');
 
   const BridgeOutcome(this.status, this.code);
@@ -94,46 +79,31 @@ class FakeBridgeHost {
   final HttpServer _server;
   Uri get baseUri => Uri.parse('http://127.0.0.1:${_server.port}');
 
-  /// False: the Host has no plugin-config routes (404).
   bool routes = true;
   final Map<String, BridgeEntry> entries = {};
 
-  /// Listed but not editable: entryId → (state, reason).
   final Map<String, (String, String)> unavailable = {};
 
-  /// Served verbatim as the list's entries instead of [entries] and
-  /// [unavailable] (a recorded Host's list).
   List<Object?>? listed;
 
-  /// Served verbatim for a GET of that entry (a recorded Host's answer).
   final Map<String, Object?> recorded = {};
 
-  /// `pluginManager/listBundles`: the bundles that make [entries] plugins.
   List<Object?> bundles = bridgeBundles();
 
-  /// `pluginManager/listBundles` answers `ok: false` (the RPC failed).
   bool failListBundles = false;
 
-  /// RPCs whose answer waits for the completer: a call in flight.
   final Map<String, Completer<void>> holds = {};
 
   BridgeOutcome? next;
 
-  /// What the real Host (R3) can do on recovery-failed: the plugin does not
-  /// come back, so the entry is listed failed and not configurable, and its
-  /// detail answers 404 entry-unavailable. False: it stays readable and
-  /// writable (the plugin came back on its own).
   bool recoveryLosesEntry = false;
 
-  /// The field a 422 names.
   List<String>? invalidPath;
 
-  /// How long a lost answer takes.
   Duration lostFor = const Duration(milliseconds: 600);
 
   final Map<String, String> credentials = {};
 
-  /// (method, path, body) of every bridge and RPC request.
   final requests = <(String, String, Object?)>[];
 
   List<Object?> writes() => [
@@ -231,7 +201,6 @@ class FakeBridgeHost {
           ..revision += 1;
         return json(200, entry.toJson());
       case BridgeOutcome.applyFailed:
-        // Restored: the file and the running config are as before.
         entry.revision += 2;
         return refuse(409, 'apply-failed');
       case BridgeOutcome.recoveryFailed:
@@ -306,10 +275,6 @@ class FakeBridgeHost {
   }
 }
 
-/// The official optional bundles the fake Host has switched on, as an r13
-/// Host lists them (fixtures/plugin_bundles_r13.json, trimmed): voice input
-/// (its SenseVoice provider is [sensevoiceEntry]) and thinking translation
-/// (`cot-translation` in the recorded `settings/describe`).
 List<Object?> bridgeBundles() => [
   {
     'name': '@deepseek-ai/dsh-experimental-voice-input-bundle',
@@ -341,8 +306,6 @@ List<Object?> bridgeBundles() => [
   },
 ];
 
-/// DSH's own web server (a `dsh-base` row): listed by the Host, configurable
-/// there, and never a plugin.
 BridgeEntry webserverEntry() => BridgeEntry(
   'webserver',
   {
@@ -367,8 +330,6 @@ BridgeEntry webserverEntry() => BridgeEntry(
   package: '@deepseek-ai/dsh-host-webserver',
 );
 
-/// SenseVoice-like: a live language, two ordinary fields, a bound key and a
-/// bare token. `uid`/`refs`, as the bridge serves it.
 BridgeEntry sensevoiceEntry() => BridgeEntry(
   'speech-to-text-sensevoice',
   {

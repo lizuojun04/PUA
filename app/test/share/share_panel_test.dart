@@ -1,10 +1,3 @@
-// The share panel (「分享」): goldens of its pages, the scope and privacy choices
-// driving every way out (card, file, link, text), a link's life (make, copy, QR,
-// share, stop, undo), the three file forms, large text and narrow phones, and
-// the symmetry of every row.
-//
-//   flutter test --update-goldens test/share/share_panel_test.dart
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -45,7 +38,6 @@ import '../replay/support/conversation_fixture.dart';
 import '../support/english_preview.dart';
 import 'support.dart';
 
-// ── Fakes ───────────────────────────────────────────────────────────────────
 
 class _Exporter extends ShareExporter {
   _Exporter(Directory dir)
@@ -137,7 +129,6 @@ class _Links implements ConversationLinkMaker {
   Duration get undoWindow => const Duration(seconds: 4);
 }
 
-/// A conversation with a durable log (todos, goals, times of notices).
 class _Chat extends FakeChatController {
   _Chat(super.sessionId, super.initial, this.log);
 
@@ -167,15 +158,12 @@ class _Panel {
   final _Links links;
 }
 
-/// The two-turn conversation of the export tests, as the chat holds it.
 ChatState _fixture() =>
     ChatState(items: fixtureItems, turns: fixtureTurns, commands: fixtureCommands, title: '修复登录重复提交', loading: false);
 
 AssistantChatItem _reply(ChatState state, String id) =>
     state.items.whereType<AssistantChatItem>().firstWhere((r) => r.id == id);
 
-/// Opens the panel on [state] (default: the share-card sample), from the
-/// reply [reply] (`first`: its first reply; null: from the drawer).
 Future<_Panel> _open(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
@@ -206,14 +194,12 @@ Future<_Panel> _open(
     'first' => firstReply(chat),
     final id => _reply(chat, id),
   };
-  // A fresh app for every open (a test may open twice).
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpWidget(
     testApp(
       Builder(
         builder: (context) => Scaffold(
           body: Center(
-            // No ink and no visible text: nothing shows through the glass sheet.
             child: GestureDetector(
               onTap: () => showAppSheet<void>(
                 context,
@@ -235,7 +221,6 @@ Future<_Panel> _open(
       overrides: [
         if (operatingSystem != null) operatingSystemProvider.overrideWithValue(operatingSystem),
         settingsProvider.overrideWith(() => TestSettings()),
-        // No engine: pictures in replies give up at once.
         activeConnectionProvider.overrideWithValue(const AsyncData<HostConnection?>(null)),
         localConnectionProvider.overrideWith(NoLocalEngine.new),
         localRuntimeProvider.overrideWith(StaticRuntime.new),
@@ -256,8 +241,6 @@ Future<_Panel> _open(
   return panel;
 }
 
-/// Lets real async work (pictures shrunk, files written, PNGs encoded) run,
-/// pumping frames in between until nothing is busy.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 40; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -281,7 +264,6 @@ Future<void> _back(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-// The undo checks need no image decoding or real-time settling.
 ChatState _undoFixture() {
   final state = _fixture();
   return ChatState(
@@ -314,7 +296,6 @@ String _status(WidgetTester tester) => tester.widget<Text>(find.byKey(const Valu
 
 ConversationShare _decode(String text) => decodeConversationFile(text).share;
 
-/// [text] is drawn whole: not cut, not past the screen's edges.
 void _expectWhole(WidgetTester tester, String text) {
   final finder = find.text(text);
   expect(finder, findsWidgets, reason: text);
@@ -331,7 +312,6 @@ void _expectWhole(WidgetTester tester, String text) {
 void main() {
   _selectionTests();
   _wholeScopeAfterUpdateTests();
-  // ── Goldens ───────────────────────────────────────────────────────────────
 
   for (final brightness in Brightness.values) {
     final mode = brightness.name;
@@ -367,7 +347,6 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/share_file_light.png'));
   });
 
-  // ── Scope and privacy ─────────────────────────────────────────────────────
 
   testWidgets('the scope drives the preview; 选中消息 picks, 调整 changes the picks', (tester) async {
     await _open(tester);
@@ -400,7 +379,6 @@ void main() {
     expect(_card(tester).content.blocks.map((b) => b.runtimeType), [ShareAnswer, ShareQuestion, ShareAnswer]);
     expect(_summary(tester), '3 条消息 · 密钥已隐藏');
 
-    // Back to the reply: its two messages again.
     await _tap(tester, find.text('这条回复'));
     expect(_card(tester).content.blocks, hasLength(2));
   });
@@ -494,7 +472,6 @@ void main() {
     expect(panel.out.texts.last, startsWith('登录测试挂在重复提交上。看图：〔截图〕'));
   });
 
-  // ── 链接 ──────────────────────────────────────────────────────────────────
 
   testWidgets('链接: 30 天 by default, the reply uploaded, copy / QR / share, stop and undo', (tester) async {
     String? clipboard;
@@ -544,7 +521,6 @@ void main() {
     expect(panel.links.restored, ['a1B2c3D4e5']);
     expect(find.text('go.example.cn/c/a1B2c3D4e5'), findsOneWidget);
 
-    // Stopped again, the undo goes once the window has passed.
     await _key(tester, 'share-link-stop');
     await _key(tester, 'share-link-stop-confirm');
     await tester.pump(const Duration(seconds: 5));
@@ -722,7 +698,6 @@ void main() {
     }
   });
 
-  // ── 文件 ──────────────────────────────────────────────────────────────────
 
   testWidgets('文件: backing out of the save window reads as neither saved nor failed', (tester) async {
     final panel = await _open(tester, state: _fixture(), reply: 'a6', scope: ShareScope.whole);
@@ -782,7 +757,6 @@ void main() {
       final preparing = model.prepare();
       expect(model.built, isNull);
 
-      // History publishes its items before the awaited page read completes.
       controller.emit(loaded);
       await tester.pump();
       expect(model.keys, {for (final item in loaded.items) item.key});
@@ -1013,7 +987,6 @@ void main() {
     expect(find.text('没能保存，请重试'), findsOneWidget);
   });
 
-  // ── Large text, narrow phones ─────────────────────────────────────────────
 
   for (final (scale, size) in [(1.3, const Size(390, 844)), (2.0, const Size(320, 640)), (1.3, const Size(320, 640))]) {
     testWidgets('$scale× text at ${size.width.round()} wide: every page fits, no label cut', (tester) async {
@@ -1052,7 +1025,6 @@ void main() {
     });
   }
 
-  // ── Symmetry ──────────────────────────────────────────────────────────────
 
   testWidgets('the destinations: equal cells, 52 keys, mirrored edges, labels under their keys', (tester) async {
     await _open(tester);
@@ -1099,7 +1071,6 @@ void main() {
     for (final r in rects) {
       expect(r.center.dy, moreOrLessEquals(rects.first.center.dy));
     }
-    // Off: no check, the same air.
     await _tap(tester, find.byKey(const ValueKey('share-toggle-图片')));
     final capsule = tester.getRect(find.byKey(const ValueKey('share-toggle-图片')));
     final text = tester.getRect(

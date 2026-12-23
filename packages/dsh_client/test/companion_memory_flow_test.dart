@@ -175,7 +175,6 @@ void main() {
       store.markRequestUncertain(id);
       expect(store.deferScreenUsage(archiveId: store.archive['id']! as String, requestId: id,
           provider: 'owner', model: 'screen', usage: usage, observedSentAtMs: 6900), isTrue);
-      // An earlier version reads the supplier's object, records it, then removes this row.
       final journal = sqlite3.open('$path.screen-usage.sqlite');
       try {
         final saved = journal.select('SELECT * FROM receipts WHERE request_id=?', [id]).single;
@@ -423,8 +422,6 @@ void main() {
         isTrue,
       );
       final cardId = store.cards().single['id'];
-      // A frozen second proof group, as a later merge would retain; the action
-      // under test is the production source-edit invalidation, not merge.
       database.execute('INSERT INTO memory_card_sources VALUES(?,?,?,?,?)', [
         cardId,
         'independent',
@@ -598,7 +595,7 @@ void main() {
           } else {
             store.releaseBatch(first, reason: 'waiting_network');
           }
-          now += 1000; // Equality is expired; no row revision changed.
+          now += 1000;
           reopen();
           final reclaimed = batch();
           expect(reclaimed.id, isNot(first.id));
@@ -826,7 +823,6 @@ void main() {
         isTrue,
       );
       expect((store.cards().single['evidence'] as List).single, containsPair('quote', '我学长笛\u0007'));
-      // Frozen pre-fix persisted row: exercise store read -> production selector.
       database.execute('UPDATE memory_cards SET text=?', ['长笛\u0000']);
       expect(
         selectMemoryContext(
@@ -1172,7 +1168,6 @@ void main() {
       expect(store.commitExtraction(late, parsed(late)), isFalse);
       expect(batch().sources.map((source) => source['id']), ['waiting']);
       expect(select('咖啡').ids, [changed['id']]);
-      // Re-delivery of the same command is idempotent, despite its old row CAS.
       store.correctFromMessage(
         cardId: before['id'] as String,
         expectedRowRev: 1,
@@ -1332,7 +1327,6 @@ void main() {
       submit('early', '我周四有面试');
       now += 100;
       final plan = remember('later', '我周四有面试', keywords: ['面试']);
-      // Frozen independent group, representing a completed earlier merge.
       database.execute('INSERT INTO memory_card_sources VALUES(?,?,?,?,?)', [
         plan['id'],
         'independent-early',
@@ -1402,7 +1396,7 @@ void main() {
         store.commitExtraction(
           claimed,
           parsed(claimed, [
-            create(source, text: '我周六复诊', quote: '我周六复诊'), // Omitted keywords cannot bypass control.
+            create(source, text: '我周六复诊', quote: '我周六复诊'),
             create(source, text: '也去公园', quote: '也去公园', keywords: ['公园']),
           ]),
         );
@@ -1454,8 +1448,6 @@ void main() {
         );
         final clinic = store.cards().singleWhere((card) => card['text'] == '我周五复诊');
         final coffee = store.cards().singleWhere((card) => card['text'] == '我喝无糖咖啡。');
-        // A broad quote can support an independent fact. Keeping the original
-        // chat must not withdraw this group's authentic proof of coffee.
         database.execute('INSERT INTO memory_card_sources VALUES(?,?,?,?,?)', [
           coffee['id'],
           'broad-coffee-proof',
@@ -1471,8 +1463,6 @@ void main() {
         expect(reserve(), isNull);
         submit('waiting', '以前那条尚未抽完', session: 'room-b');
         final late = batch();
-        // The short keyword also names the composite card. Select the exact
-        // clinic fact; cleanup must discover its dependent working copies.
         final command = submit('forget', '忘掉我周五复诊，聊天留着', session: 'room-a');
         expect(parseMemoryControl(command['text'] as String, store.cards())!['target_card_ids'], [clinic['id']]);
         submit('after', '这是控制之后独立新说的长笛', session: 'room-b');
@@ -1569,7 +1559,6 @@ void main() {
           final a = store.cards().singleWhere((card) => card['text'] == m1['text']);
           final c = store.cards().singleWhere((card) => card['text'] == '我去公园');
           if (hasIndependentProof) {
-            // As retained by a merge: this group is sufficient by itself.
             database.execute('INSERT INTO memory_card_sources VALUES(?,?,?,?,?)', [
               c['id'],
               'independent-park',
@@ -1651,8 +1640,6 @@ void main() {
       store.commitExtraction(
         claimed,
         parsed(claimed, [
-          // Establish the older X-only fact before the newer X+Y composite,
-          // so the current-value collision guard does not skip this fixture.
           create(x, text: '我有外出计划', keywords: []),
           {
             'op': 'create',
@@ -1717,7 +1704,6 @@ void main() {
       final beforeMessages = store.messages();
       final beforeArchive = store.archive;
       final beforeControls = store.topicControls();
-      // A new fact from the edited ID does not prove its withdrawn old role.
       expect(
         () => store.applyControl(topicIds: [a['topic_id'] as String], kind: 'forget', deleteChat: true),
         throwsA(isA<DshRemoteException>().having((error) => error.code, 'code', 'companion/cleanup-source-unknown')),
@@ -1788,7 +1774,6 @@ void main() {
       expect(store.cards(), [morning]);
       expect(store.cards().single['topic_mode'], 'less');
 
-      // Removing the last fact does not release its separate expression control.
       final topic = morning['topic_id'] as String;
       final lessControls = store.topicControls();
       final lessMessages = store.messages();
@@ -1827,8 +1812,6 @@ void main() {
       expect(store.archive['history_after_seq'], boundary);
       expect(select('咖啡').ids, [freshNever['id']]);
 
-      // Both topics exist before either control; the composite is a literal
-      // dependency in another topic, not another fact in the root's topic.
       final home = remember('home', '我住杭州。', keywords: ['杭州']);
       final composite = remember('home-and-cat', '我住杭州，也养猫。', keywords: ['养猫']);
       expect(composite['topic_id'], isNot(home['topic_id']));
@@ -2430,7 +2413,6 @@ void main() {
         old.close();
         save(second, kind == 'unsent' ? {'terminal': 'preflight_error', 'output_tokens': 0} : ordinary);
         store.close();
-        // The large payload has multiple overflow pages before its small sibling is appended.
         final file = File(path).openSync(mode: FileMode.writeOnlyAppend);
         try {
           file.setPositionSync((pages - 2) * size);
@@ -2557,7 +2539,6 @@ void main() {
       final size = db.select('PRAGMA page_size').single.values.single as int;
       final pages = db.select('PRAGMA page_count').single.values.single as int;
       db.close();
-      // The last pages hold the overflow of the large snapshot.
       final file = journal.openSync(mode: FileMode.writeOnlyAppend);
       try {
         file.setPositionSync((pages - 2) * size);
@@ -2670,7 +2651,6 @@ void main() {
       }
       final probe = sqlite3.open(path, mode: OpenMode.readOnly);
       try {
-        // The two physical orders expose different surviving fragments.
         List<int> partial(String sql) {
           final statement = probe.prepare(sql);
           final slots = <int>[];
@@ -2752,8 +2732,6 @@ void main() {
         defer(first, 'older');
         recent.renameSync(legacy.path);
         defer(second, 'newer');
-        // Keep the later WAL open so revoking directory writes only prevents
-        // moving the older database. The newer receipts can still be replayed.
         final reader = sqlite3.open(recent.path);
         reader.select('SELECT * FROM observed_host_usage');
         addTearDown(reader.close);
@@ -2766,9 +2744,7 @@ void main() {
             final probe = File('${directory.path}/write-probe');
             try {
               probe.createSync();
-            } on FileSystemException {
-              // This account cannot move a damaged database out of this directory.
-            }
+            } on FileSystemException catch (_) {}
             if (probe.existsSync()) {
               markTestSkipped('The account bypasses the directory write restriction');
               return;
@@ -2889,7 +2865,6 @@ void main() {
       try {
         expect(await peer.stdout.transform(utf8.decoder).transform(const LineSplitter()).first
             .timeout(const Duration(seconds: 20)), 'ready');
-        // The peer already completed its SQLite read. Damage the header between owners.
         existing[0] ^= 0xff;
         legacy.writeAsBytesSync(existing, flush: true);
         reopen();
@@ -3391,7 +3366,6 @@ void main() {
       final journal = sqlite3.open(path);
       final mode = FileStat.statSync(directory.path).mode & 511;
       try {
-        // Pin a writable WAL while the primary can no longer create its rollback journal.
         journal.select('PRAGMA journal_mode=WAL');
         journal.execute('CREATE TABLE probe(value INTEGER)');
         expect((await Process.run('chmod', ['0555', directory.path])).exitCode, 0);
@@ -3431,8 +3405,6 @@ void main() {
       final snapshot = hostSnapshot(incoming, [receipt]);
       final side = sqlite3.open('${store.databasePath}.host-usage.sqlite');
       addTearDown(side.close);
-      // The next automatic rowid exceeds SQLite's signed range. The fallback
-      // opens a separate connection and receives a real SQLITE_FULL on INSERT.
       side.execute('''
         CREATE TABLE saturated(id INTEGER PRIMARY KEY AUTOINCREMENT);
         INSERT INTO saturated VALUES(9223372036854775807);
@@ -4026,7 +3998,6 @@ void main() {
       final settled = hostSnapshot(owner, [hostReceipt()], revision: 5);
       store.importHostChatUsage(deliveryId: id, snapshot: settled);
       final receipts = store.requests();
-      // Older versions kept the positive snapshot but requeued it on a late read.
       database.execute(
         "UPDATE memory_host_chat_deliveries SET state='unknown',unknown_gaps=?,unknown_instance_id=? WHERE id=?",
         ['["instance-changed"]', 'next-instance', id],
@@ -4258,10 +4229,8 @@ void main() {
         }
         final first = store.requests().single;
         reopen();
-        // If the correction lasts, the earlier clock can serve a fresh request after its window.
         now = early + window;
         store.finishRequest(request()!, terminal: 'not_sent');
-        // When the clock returns, the original reservation or later Host handoff is recent again.
         now = observed + 1000;
         expect(request(), isNull);
         final last = dispatch == 'confirmed by host' ? observed : observed - 2000;
@@ -4289,8 +4258,6 @@ void main() {
 
   group('request receipts and rolling reservations', () {
     setUp(() {
-      // Keep these receipt/window boundary cases small and independent of the
-      // default capacity for a full day of multi-round maintenance.
       requestBudget = const CompanionMemoryBudget(
         dailyExtractRequests: 10,
         dailyInputTokens: 24000,
@@ -4550,8 +4517,6 @@ void main() {
       final request = reserve()!;
       expect(store.requests().single['reserved_cny'], closeTo(.0184, 1e-12));
       store.markRequestSent(request);
-      // A frozen reported overrun exercises the monetary gate independently
-      // of the lower normal daily token allowance; it is not a model run.
       store.recordUsage(request, usage(input: 1500000, read: 0, write: 0, output: 0));
       store.finishRequest(request, terminal: 'complete');
       expect(store.requests().single['estimated_cny'], 3);
@@ -4618,7 +4583,6 @@ void main() {
           'terminal': label, 'stop_reason': label == 'complete' ? 'end_turn' : label};
         store.recordUsage(request, raw);
         final original = store.requests().single;
-        // The process stopped after committing the usage, before finishing the request.
         for (var i = 0; i < 2; i++) {
           reopen();
           final row = store.requests().single;

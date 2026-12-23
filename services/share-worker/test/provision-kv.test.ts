@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 
 const worker = resolve(__dirname, '..');
 const forbidden = join(worker, 'test/publish-fakes/forbidden');
-// Reuse the fixed account/KV and beta token fixtures; no live credentials.
 const account = '0123456789abcdef0123456789abcdef';
 const token = 'dshc_' + 'A'.repeat(43);
 const zoneName = 'chimneys.ai';
@@ -66,7 +65,6 @@ cat "$TEST_RESPONSES/$file"
 describe('provision.sh check', () => {
   it.each(['later page', 'first page', 'missing', 'failed page', 'omitted metadata'])(
     'handles quota discovery with %s', async scenario => {
-    // The locator is clean too: Bash must not read a caller's BASH_ENV.
     const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
       ['PATH', 'HOME', 'SystemRoot', 'WINDIR'].includes(name)));
     const commands = ['bash', 'jq', 'cat', 'dirname', 'basename'];
@@ -98,7 +96,6 @@ describe('provision.sh check', () => {
       response('zone.json', { success: true, result: [{ id: account, account: { id: account } }] });
       response('empty-list.json', { success: true, result: [] });
       response('bucket.json', { success: true, result: { name: 'dshgo-share' } });
-      // A full first page avoids relying on a short non-final API page.
       const earlier = Array.from({ length: 100 }, (_, i) => ({
         id: (i + 1).toString(16).padStart(32, '0'),
         title: `a-${String(i + 1).padStart(3, '0')}`,
@@ -132,7 +129,6 @@ describe('provision.sh check', () => {
         }));
       });
       const lines = (name: string) => readFileSync(join(dir, name), 'utf8').split('\n').filter(Boolean);
-      // Collect every observation before the first assertion, including on RED.
       const requests = lines('curl.log');
       const observed = {
         code: result.code, signal: result.signal,

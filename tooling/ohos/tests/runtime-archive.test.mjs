@@ -243,8 +243,6 @@ test('a staging close rejection retains explicit ownership and a new storage ins
     assert.equal(observation.fd.size,0,'the failed copy descriptor must be explicitly recovered by the next owner');
   }finally{
     fileIo.open=originalOpen;fileIo.close=originalClose;
-    // Keep the failing preimage executable without polluting later tests.
-    // The assertion above is evaluated before this test-only final cleanup.
     if(failed!==null&&observation.fd.has(failed.fd))await originalClose(failed);
   }
 });
@@ -399,8 +397,6 @@ for (const kind of ['metadata', 'payload']) {
   });
 }
 
-// This is the failure contract of the new native CRC boundary, not evidence
-// that the former synchronous CRC accepted corrupt bytes.
 test('native CRC failure refuses completion and an explicit retry preserves all payload bytes', async () => {
   const c = await scenario('native-crc-failure');
   observation.failCrc = 1;

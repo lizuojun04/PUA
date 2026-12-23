@@ -1,5 +1,3 @@
-// Real Agent, Jobs, tool registry and Bash backend; the process-handle adapter uses actual Node pipes/SIGINT.
-// Foreground inspection is reported by that child; this does not exercise a native PTY provider.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';

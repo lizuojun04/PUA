@@ -102,8 +102,6 @@ final class _AuthoringSimulationTask implements TavernAuthoringSimulationTask {
             issues.add(TavernAuthoringIssue(type: 'key_supplier_failed', message: '$role:${error.runtimeType}'));
             rethrow;
           }
-          // Keep the original supplier Future and error in the transport. This
-          // observer also owns a cancelled wait's eventual supplier completion.
           keys.add(
             original.then<void>(
               (_) {},

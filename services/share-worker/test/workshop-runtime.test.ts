@@ -1,6 +1,3 @@
-// Local workerd execution, not a deployed Worker or a real Cloudflare bucket.
-// Runs the actual generated bundle against the App's existing PNG vectors and
-// catches differences between Node's zlib and Workers' node:zlib implementation.
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +28,6 @@ it('enforces full PNG/ZIP/DEFLATE bounds inside local workerd', async () => {
       const response = await runtime.dispatchFetch('https://workshop.invalid/png', { method: 'POST', body: Buffer.from(c.base64, 'base64') });
       expect((await response.json() as any).ok, c.name).toBe(c.accepted);
     }
-    // A normal, legal image at the decoded-pixel ceiling. This is one actual
-    // successful input, not a proof of whole-process/concurrent memory bounds.
     const header = Buffer.alloc(13); header.writeUInt32BE(2048); header.writeUInt32BE(2048, 4); header[8] = 16; header[9] = 6;
     const rawSize = (2048 * 8 + 1) * 2048;
     const largePng = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.alloc(rawSize))), chunk('IEND', Buffer.alloc(0))]);
@@ -41,8 +36,6 @@ it('enforces full PNG/ZIP/DEFLATE bounds inside local workerd', async () => {
     const bytes = pet();
     const accepted = await runtime.dispatchFetch('https://workshop.invalid/pack', { method: 'POST', body: bytes, headers: { 'X-Synthetic-Metadata': encodeURIComponent(JSON.stringify(metaFor(bytes))) } });
     expect(await accepted.json()).toMatchObject({ ok: true, result: { files: 2, sheets: 1 } });
-    // Stored final deflate block for "abc", then otherwise harmless garbage:
-    // Workers must report the consumed compressed bytes so our EOF gate fires.
     const exact = await runtime.dispatchFetch('https://workshop.invalid/deflate', { method: 'POST', body: Buffer.from([1, 3, 0, 252, 255, 97, 98, 99]) });
     expect(await exact.json()).toMatchObject({ ok: true, result: 3 });
     const truncated = await runtime.dispatchFetch('https://workshop.invalid/deflate', { method: 'POST', body: Buffer.from([0, 3, 0, 252, 255, 97, 98, 99]) });

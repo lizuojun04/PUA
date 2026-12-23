@@ -129,8 +129,6 @@ test('suspension latches before output settles and blocks already queued work un
   callback({ id: 7n, type: 'exit', error: 12345, errorCode: 'ios_guest_suspended',
     exitCode: -1, abandoned: false, resourcesSettled: true });
   assert.equal(channel.suspended, true);
-  // Even if Settings has already cleared the persistent marker, this stable
-  // native outcome belongs to the old generation and must remain suspended.
   native.status = () => ({ state: 'ready', available: true });
   const provider = new GuestProvider({ channel,
     readMetadata: () => ({ ...suspended, state: 'ready', available: true }) });

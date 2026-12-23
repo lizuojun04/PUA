@@ -5,8 +5,6 @@ enum _JournalIsolation { isolated, retained, retryAfterRelease }
 typedef _WaitingHostUsage = ({String deliveryId, int at, String snapshot});
 typedef _HostUsageWrite = ({(String, String) archive, CompanionMemoryStore? writer, bool imported});
 
-/// The bridge may retire after a successful GET. Keep the returned observation
-/// on this phone until the original delivery can accept it.
 extension CompanionHostUsageJournal on CompanionMemoryStore {
   static final _waiting = <(String, String), Map<_WaitingHostUsage, MemoryRow>>{};
   static final _parked = <(String, String), Timer>{};
@@ -69,7 +67,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
     ]);
   }
 
-  /// The bridge may be gone by the time either file accepts this observation.
   bool? retainObservedHostChatUsage(
     MemoryRow delivery,
     Map<String, Object?> snapshot,
@@ -119,8 +116,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
           if (saved == null) break;
           if (saved) changed = true;
         } on SqliteException catch (error) {
-          // Only a row rejected by SQLite can be retired. An inaccessible
-          // archive can recover later, and cannot establish that its data is invalid.
           if (error.resultCode != SqlError.SQLITE_CONSTRAINT && error.resultCode != SqlError.SQLITE_MISMATCH) {
             if (current == item) rethrow;
             log('Pending Host usage is unavailable (SQLite ${error.extendedResultCode})', name: 'companion.usage');
@@ -195,7 +190,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
       );
       return durable ? false : null;
     } on SqliteException catch (error) {
-      // Isolating the damaged fallback does not save the observation that found it.
       if (error.resultCode == SqlError.SQLITE_CORRUPT || error.resultCode == SqlError.SQLITE_NOTADB) {
         _queueHostObservation(delivery, snapshot, observedAt);
       }
@@ -203,8 +197,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
     }
   }
 
-  // Only a closed connection hands off its undurable rows. Do not retain
-  // the room, its database handle, or any network client in this timer.
   void _parkUnwrittenHostUsage() {
     final key = (_mainFile, archiveId);
     if (_waiting.containsKey(key)) _scheduleParkedUsage(key, const Duration(seconds: 1));
@@ -218,8 +210,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
       final before = queue.length;
       Database? main;
       try {
-        // Reading an existing archive by its persisted id prevents a new phone
-        // archive at the same path from inheriting the previous one's journal.
         main = sqlite3.open(key.$1, mode: OpenMode.readOnly);
         final rows = main.select('SELECT id FROM memory_archive WHERE singleton=1');
         final identity = rows.length == 1 ? rows.first['id'] : null;
@@ -268,11 +258,9 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
       try {
         archiveId = archive['id'];
       } on SqliteException {
-        // An unreadable main archive does not say anything about these journal bytes.
         return;
       }
       SqliteException? unreadable;
-      // The first format had no phone observation clock. Old code can read its own entries in either direction.
       for (final table in ['host_chat_snapshots', 'observed_host_usage']) {
         if (!tables.contains(table)) continue;
         Iterable<Row> savedRows;
@@ -289,12 +277,10 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
           try {
             if (_importSavedHostUsage(archiveId, saved, timed: table == 'observed_host_usage') && !changed) {
               changed = true;
-              // One owner wins the replay. Other live rooms can now read the committed receipt.
               _notifyHostUsageImported();
             }
             imported.add((table, saved['checksum']));
           } on SqliteException {
-            // The main transaction did not finish. Keep this observation available for replay.
             _hostUsageAwaitingImport = true;
             return;
           } on Object catch (error) {
@@ -304,11 +290,9 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
               rethrow;
             }
           }
-          // A crash after main commit can replay the same receipt once more.
           completed.add((table: table, checksum: saved['checksum']));
         }
       }
-      // A writer can keep the WAL write lock while all of its committed observations are still readable.
       ready = true;
       for (final row in completed) {
         journal.execute('DELETE FROM ${row.table} WHERE archive_id=? AND checksum IS ?', [archiveId, row.checksum]);
@@ -319,7 +303,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
     }
 
     if (_mainFile.isEmpty) return (changed: false, ready: true);
-    // Earlier versions mixed Host observations with screen accounting. Replay that file first.
     for (final suffix in ['screen-usage.sqlite', 'host-usage.sqlite']) {
       final path = '$_mainFile.$suffix';
       if (!ready) break;
@@ -329,13 +312,11 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
         continue;
       }
       if (type == FileSystemEntityType.notFound || type == FileSystemEntityType.link) {
-        // typeSync cannot distinguish a missing target from an unsearchable directory.
         try {
           File(path).lastModifiedSync();
         } on PathNotFoundException {
           continue;
         } on FileSystemException catch (error) {
-          // ELOOP (or Windows ERROR_CANT_RESOLVE_FILENAME) cannot name a journal.
           final linkLoop = Platform.isWindows ? 1921 : (Platform.isMacOS || Platform.isIOS ? 62 : 40);
           if (type == FileSystemEntityType.link && error.osError?.errorCode == linkLoop) continue;
           _hostUsageAwaitingImport = true;
@@ -353,7 +334,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
             _hostUsageAwaitingImport = true;
           }
         },
-        // A cold owner has no in-memory observation to start its retry timer.
         onUnavailable: () => _hostUsageAwaitingImport = true,
       );
     }
@@ -386,8 +366,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
                     _replayOriginals(journal, salvaging: true,
                         pendingEarlierScreenIds: _pendingEarlierPhoneScreens?.call() ?? const {});
               } : null);
-    // The isolation handle is closed. Settle dispatch evidence and replay the
-    // waiting originals on the live owner, in the same order as a cold open.
     if (needsScreenRecovery) {
       _retryDeferredScreenUsage(recoverOriginals: true,
           pendingEarlierScreenIds: _pendingEarlierPhoneScreens?.call() ?? const {});
@@ -395,8 +373,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
     return saved;
   }
 
-  // The screen pass imports dispatch evidence before it replays originals.
-  // While a readable screen usage receipt still waits, leave both to it.
   bool _awaitsScreenUsage(Database journal) {
     final tables = journal.select("""SELECT name FROM sqlite_schema WHERE type='table' AND name IN
       ('receipts','confirmed_receipts','unsent_receipts','notice_receipts')""");
@@ -446,13 +422,11 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
               checkWholeJournal: true, imported: imported, beforeIsolatingOriginals: beforeMovingMixedJournal);
           onRecovery?.call(result);
         } on SqliteException {
-          // The main archive may still be unable to accept a readable original.
           if (create) rethrow;
         }
       } else {
         log('Host usage journal failed with SQLite code ${error.extendedResultCode}', name: 'companion.usage');
       }
-      // Permanent write failures still belong to the caller.
       if (create) rethrow;
       return false;
     } finally {
@@ -469,8 +443,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
     Set<(String, Object?)> imported = const {}, Set<(String, Object?)> expiredProofs = const {},
     bool checkWholeJournal = false, bool Function(Database)? beforeIsolatingOriginals,
   }) {
-    // An original replay also writes to the main archive. Verify the side
-    // independently, and leave it with a peer that still has a write transaction.
     final mixed = path.endsWith('.screen-usage.sqlite');
     if (mixed) settledCopies.addAll(imported);
     final consumed = mixed ? settledCopies : imported;
@@ -479,9 +451,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
     var locked = false;
     ResultSet? usageTables;
     try {
-      // The pathname must still refer to the damaged journal after a Windows
-      // sharing violation makes us close our own probe. Only recovery takes
-      // this guard exclusively. SQLite releases it even if the recovering process dies.
       try {
         recovery = sqlite3.open('$path.recovery-lock');
         recovery.execute('BEGIN EXCLUSIVE');
@@ -513,7 +482,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
         }
       } on SqliteException catch (error) {
         if (error.resultCode != SqlError.SQLITE_CORRUPT && error.resultCode != SqlError.SQLITE_NOTADB) return _isolationError(error);
-        // A writer can hold RESERVED before its first page write creates a journal.
         if (!locked && !Platform.isWindows) {
           probe?.close();
           final claim = _claimDamagedJournal(path);
@@ -526,8 +494,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
       if (usageTables != null && beforeIsolatingOriginals != null && !beforeIsolatingOriginals(probe!)) {
         return _JournalIsolation.retained;
       }
-      // Either recovery route can get here first in a mixed journal. A row
-      // owned by the other route still needs its ordinary replay opportunity.
       if (usageTables != null) {
         final skipped = expiredProofs.isEmpty ? consumed : consumed.union(expiredProofs);
         for (final row in usageTables) {
@@ -545,7 +511,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
       if (Platform.isLinux && _linuxPeerHoldsJournal(path)) {
         return _JournalIsolation.retryAfterRelease;
       }
-      // Keep the recovery guard exclusive across both rename attempts.
       final moved = _moveUnreadableUsageJournal(path, code, primaryFirst: Platform.isWindows && !locked, releaseProbe: () {
         probe?.close();
         probe = null;
@@ -563,9 +528,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
     log('Isolating unreadable usage journal (SQLite $code)', name: 'companion.usage');
     final moved = <String>[];
     try {
-      // Keep the database and any existing journal companions together, including rollback mode.
-      // With an unreadable Windows header let an active handle reject the
-      // primary rename before touching any companion files.
       final members = primaryFirst ? ['', '-journal', '-wal', '-shm'] : ['-journal', '-wal', '-shm', ''];
       for (final suffix in members) {
         final member = File('$path$suffix');
@@ -584,10 +546,6 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
           log('A usage journal companion remains isolated', name: 'companion.usage');
         }
       }
-      // Prefer moving under the exclusive SQLite lock. Windows SQLite handles
-      // do not share delete access, so our own probe can prevent that move.
-      // Restore any companions before releasing it. A live peer can still
-      // refuse the second move, which leaves the journal available for retry.
       final errno = error.osError?.errorCode;
       final sharingViolation = errno == 32 || (Platform.isWindows && (errno == 5 || errno == 33));
       if (restored && sharingViolation && releaseProbe != null) {

@@ -1,11 +1,3 @@
-// The Agent Teams panel as a detail page. DSH Web's experimental
-// `dsh-experimental-client-ui-agent-team` shows
-// the roster and the shared task board in a header popover; here they are a
-// page with the team's messages added (what members received in their
-// inboxes), reachable from the chat header and the feature hub. With the
-// bundle off (DSH 0.2) the page offers to switch it on; on DSH 0.3, where
-// every conversation has a team, it switches team mode for this one.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,8 +33,6 @@ enum _TeamTab { members, tasks, messages }
 class TeamPage extends ConsumerStatefulWidget {
   const TeamPage({super.key, this.sessionId});
 
-  /// A conversation of the team (the Lead or a teammate); null: the
-  /// conversation on screen.
   final String? sessionId;
 
   static Route<void> route({String? sessionId}) =>
@@ -57,7 +47,6 @@ class _TeamPageState extends ConsumerState<TeamPage> {
   bool _enabling = false;
   bool _switching = false;
 
-  /// DSH 0.3: team mode for the conversation [leadId] roots.
   Future<void> _teamMode(String leadId, {required bool enabled}) async {
     final client = ref.read(activeConnectionProvider).value?.client;
     if (client == null) return;
@@ -150,8 +139,6 @@ class _TeamPageState extends ConsumerState<TeamPage> {
   }
 }
 
-/// DSH 0.3: this conversation has team mode off. What it is, what is kept
-/// from before, and the switch.
 class _TeamModeOff extends StatelessWidget {
   const _TeamModeOff({required this.team, required this.switching, required this.onEnable});
 
@@ -191,8 +178,6 @@ class _TeamModeOff extends StatelessWidget {
   }
 }
 
-/// The bundle is off (or this host doesn't offer it, or it is on but the
-/// Lead has no Team projection yet).
 class _TeamOff extends ConsumerWidget {
   const _TeamOff({required this.enabling, required this.onEnable, required this.onRetry});
 
@@ -253,7 +238,6 @@ class _TeamView extends ConsumerWidget {
   final ValueChanged<_TeamTab> onTab;
   final ValueChanged<TeamMember> onOpen;
 
-  /// DSH 0.3: switch team mode off for this conversation.
   final VoidCallback? onModeOff;
 
   @override
@@ -345,7 +329,6 @@ class _TeamView extends ConsumerWidget {
   }
 }
 
-/// Up to four overlapping avatars (the hero's graphic).
 class _AvatarStack extends StatelessWidget {
   const _AvatarStack({required this.names});
 
@@ -384,8 +367,6 @@ class _AvatarStack extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 成员
 
 class _MembersTab extends ConsumerWidget {
   const _MembersTab({required this.members, required this.currentId, required this.onOpen});
@@ -467,8 +448,6 @@ class _CurrentTag extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 任务
 
 class _TasksTab extends StatelessWidget {
   const _TasksTab({required this.tasks});
@@ -533,7 +512,6 @@ class _TasksTab extends StatelessWidget {
   }
 }
 
-/// A task's state glyph: ready / blocked / in progress / done.
 Widget _taskGlyph(BuildContext context, TeamTask task) {
   final colors = DshColors.of(context);
   final scheme = Theme.of(context).colorScheme;
@@ -640,8 +618,6 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) => ListPageRow(title: label, value: value);
 }
 
-// -----------------------------------------------------------------------------
-// 消息
 
 class _MessagesTab extends ConsumerWidget {
   const _MessagesTab({required this.leadId, required this.members});
@@ -655,7 +631,6 @@ class _MessagesTab extends ConsumerWidget {
     final async = ref.watch(teamMessagesProvider(leadId));
     final snapshot = async.value;
     final retry = async.isLoading ? null : () => ref.invalidate(teamMessagesProvider(leadId));
-    // Same size and place as the empty inbox: both sit under the tabs.
     final failure = EmptyView(
       icon: AppIcons.conversations,
       title: l10n.botsMessagesReadFailed,
@@ -682,8 +657,6 @@ class _MessagesTab extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // What was read stays; one line says some is missing and retries.
-        // 16 below it, as the tabs keep 16 above it: centred between them.
         if (incomplete)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -780,7 +753,6 @@ class _MessageRow extends StatelessWidget {
   }
 }
 
-/// 「14:08」, or 「10月23日 14:08」 for an earlier day.
 String _clock(DateTime time, {DateTime? now}) {
   final local = time.toLocal();
   final today = now ?? runClock();

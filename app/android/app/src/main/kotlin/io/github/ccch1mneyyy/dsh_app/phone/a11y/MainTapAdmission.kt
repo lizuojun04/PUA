@@ -5,7 +5,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.ScreenSnapshot
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.LocalDismissCandidates
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
 
-/** Admission shared by the node, ancestor and coordinate exits of a numbered tap. */
 internal class MainTapAdmission<N : Any>(
     private val localDismiss: Boolean,
     private val target: ScreenElement,
@@ -25,7 +24,6 @@ internal class MainTapAdmission<N : Any>(
     }
 }
 
-/** A rejected tap can carry only the fresh capture that actually rejected dispatch. */
 internal fun undispatchedMainTap(long: Boolean, refusalScreen: ScreenSnapshot?): ActionResult {
     // l10n:keep-begin native tap refusal
     val action = if (long) "长按" else "点击"

@@ -16,7 +16,7 @@ void main() {
   late Directory directory;
   late Database database;
   late CompanionMemoryStore store;
-  var now = 1795219200000; // 2026-11-21 08:00, UTC+08:00.
+  var now = 1795219200000;
   var serial = 0;
 
   void open() {
@@ -454,7 +454,7 @@ void main() {
     final first = search(task, urls: const []);
     expect(first['valid_result'], 1);
     expect(first['tool_success_units'], 0);
-    expect(() => claim(task), failure()); // Same successful input is not retried.
+    expect(() => claim(task), failure());
     finishTool(claim(task, input: const {'query': '青桥美术馆 2026-11-21 临时公告'}), const {'results': []});
     expect(() => claim(task, input: const {'query': 'third query'}), failure('companion/lookup-attempt-limit'));
     expect(() => fetch(task), failure());
@@ -484,7 +484,7 @@ void main() {
       terminal: 'http_error',
     );
     expect(failedPage['tool_success_units'], 0);
-    expect(() => fetch(task), failure()); // The task already used its one retry.
+    expect(() => fetch(task), failure());
   });
 
   for (final status in [400, 402, 404]) {

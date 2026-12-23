@@ -8,7 +8,6 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeFalse
 import org.junit.Test
 
-/** 「重置运行环境」 keeping chosen parts of /root: [retireRuntime], [settleReset], [restoreKept]. */
 class RuntimeResetKeepTest {
     private val files: File = Files.createTempDirectory("reset-keep").toFile()
     private val base = File(files, "runtime")
@@ -30,7 +29,6 @@ class RuntimeResetKeepTest {
 
     private fun text(path: String): String? = File(base, "rootfs/$path").takeIf { it.isFile }?.readText()
 
-    /** A used runtime: the user's /root with something in each kind of place. */
     private fun installed() {
         write(
             base,
@@ -49,7 +47,6 @@ class RuntimeResetKeepTest {
         File(base, "rootfs.version").writeText("r1")
     }
 
-    /** The completed PRoot .98 link/linkat layout, before the runtime is moved. */
     private fun prootLinks(first: String, vararg others: String): File {
         val root = File(base, "rootfs").canonicalFile
         val original = File(root, first)
@@ -65,7 +62,6 @@ class RuntimeResetKeepTest {
         return stored
     }
 
-    /** What install() does after a reset: extract staging, settle, activate with the restore. */
     private fun install(version: String = "r1", dropKept: Boolean = false) {
         settleReset(base, retired, keep, dropKept, sync = {})
         write(base, "staging/bin/sh", "staging/etc/os-release")
@@ -82,7 +78,6 @@ class RuntimeResetKeepTest {
         }
     }
 
-    /** Makes [dir] refuse renames into and out of it (skipped where permissions don't bind, as root). */
     private fun lock(dir: File) {
         dir.mkdirs()
         assertTrue(dir.setWritable(false))
@@ -111,7 +106,6 @@ class RuntimeResetKeepTest {
         privateRecord.writeText("private fixture")
         retireRuntime(base, retired, keep, ui)
         assertTrue(privateRecord.isFile)
-        // A second explicit reset can discard a prior keep before the next installation.
         retireRuntime(base, retired, keep, emptyList())
         assertFalse(privateRecord.exists())
     }
@@ -232,7 +226,6 @@ class RuntimeResetKeepTest {
         val ordinary = "root/.dsh/skills/mine/notes.txt"
         write(base, "rootfs/$ordinary")
         val stored = prootLinks("root/.dsh/skills/mine/SKILL.md", "root/workspace/skill-copy")
-        // PRoot decrements the count by moving the stored file before updating its intermediate.
         val next = File(stored.parentFile, stored.name.dropLast(4) + "0001")
         Files.move(stored.toPath(), next.toPath())
 
@@ -260,8 +253,6 @@ class RuntimeResetKeepTest {
             val readable = "root/.dsh/skills/mine/readable.md"
             write(base, "rootfs/$ordinary")
             prootLinks(missing, "root/workspace/old-copy")
-            // Replay the old reset's relevant moves: keep the names, delete their
-            // shared store with the retired runtime, then restore the same names.
             val selected = File(base, "rootfs/root/.dsh/skills")
             val oldKeep = File(files, "old-kept-skills")
             assertTrue(selected.renameTo(oldKeep))
@@ -329,7 +320,7 @@ class RuntimeResetKeepTest {
     @Test fun aResetKilledAfterRetiringIsFinishedByTheNextInstall() {
         installed()
         File(base, "reset.keep").writeText(ui.joinToString("\n"))
-        assertTrue(base.renameTo(retired)) // killed right here
+        assertTrue(base.renameTo(retired))
         install()
         assertSettled()
         assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
@@ -341,8 +332,8 @@ class RuntimeResetKeepTest {
         File(base, "reset.keep").writeText(ui.joinToString("\n"))
         assertTrue(base.renameTo(retired))
         File(keep, "root/.dsh").mkdirs()
-        assertTrue(File(retired, "rootfs/root/.dsh/pua").renameTo(File(keep, "root/.dsh/pua"))) // killed here
-        retireRuntime(base, retired, keep, ui) // the next reset (no runtime left) finishes it
+        assertTrue(File(retired, "rootfs/root/.dsh/pua").renameTo(File(keep, "root/.dsh/pua")))
+        retireRuntime(base, retired, keep, ui)
         assertFalse(retired.exists())
         install()
         assertSettled()
@@ -352,13 +343,12 @@ class RuntimeResetKeepTest {
 
     @Test fun aFailedMoveKeepsTheRetiredRuntimeUntilItCanFinish() {
         installed()
-        lock(File(keep, "root/.agents")) // the shared skills cannot move in
+        lock(File(keep, "root/.agents"))
         assertKeepFailed { retireRuntime(base, retired, keep, ui) }
-        assertFalse(base.exists()) // runtime reads as not installed
+        assertFalse(base.exists())
         assertEquals("SKILL.md", File(retired, "rootfs/root/.agents/skills/shared/SKILL.md").readText())
         assertEquals("ui.json", File(keep, "root/.dsh/pua/ui.json").readText())
 
-        // Still failing: the install stops before touching anything.
         assertKeepFailed { install() }
         assertFalse(File(base, "rootfs.version").exists())
         assertTrue(retired.exists())
@@ -373,16 +363,14 @@ class RuntimeResetKeepTest {
     @Test fun aFailedRestorePutsTheFreshCopyBackAndKeepsTheRest() {
         installed()
         retireRuntime(base, retired, keep, ui)
-        lock(File(keep, "root/.agents")) // the shared skills cannot move out
+        lock(File(keep, "root/.agents"))
         write(base, "staging/root/.agents/skills/shipped/SKILL.md")
         assertKeepFailed { activateRootfs(base, "r1", keep, sync = {}) }
-        // Not installed, nothing lost: what moved is in place, the rest still kept, the fresh copy back.
         assertFalse(File(base, "rootfs.version").exists())
         assertEquals("ui.json", text("root/.dsh/pua/ui.json"))
         assertEquals("SKILL.md", File(keep, "root/.agents/skills/shared/SKILL.md").readText())
         assertEquals("SKILL.md", text("root/.agents/skills/shipped/SKILL.md"))
 
-        // The retry extracts again; the user's home (with what was restored) carries over.
         File(keep, "root/.agents").setWritable(true)
         install()
         assertSettled()
@@ -394,12 +382,11 @@ class RuntimeResetKeepTest {
     @Test fun aRestoreThatCannotFinishIsDroppedOnRequest() {
         installed()
         retireRuntime(base, retired, keep, ui)
-        lock(File(keep, "root/.agents")) // the shared skills cannot move out
+        lock(File(keep, "root/.agents"))
         write(base, "staging/root/.agents/skills/shipped/SKILL.md")
         assertKeepFailed { activateRootfs(base, "r1", keep, sync = {}) }
-        write(files, "runtime-keep.dropped/root/old") // left by an earlier drop cut short
+        write(files, "runtime-keep.dropped/root/old")
 
-        // 「不保留，继续安装」: what can move goes back, the rest is given up, the install finishes.
         install(dropKept = true)
         assertSettled()
         assertFalse(File(files, "runtime-keep.dropped").exists())
@@ -436,7 +423,6 @@ class RuntimeResetKeepTest {
         installed()
         retireRuntime(base, retired, keep, ui)
         install()
-        // A settle that moved everything and lost its list, then was killed mid-delete.
         write(retired, "rootfs/root/.dsh/pua/ui.json")
         settleReset(base, retired, keep)
         assertFalse(retired.exists())
@@ -449,7 +435,6 @@ class RuntimeResetKeepTest {
         write(base, "staging/bin/sh")
         File(base, "staging/root/.dsh").mkdirs()
         assertTrue(File(base, "staging").renameTo(File(base, "rootfs")))
-        // Killed after two paths were back and one fresh copy was set aside.
         assertTrue(File(keep, "root/.dsh/pua").renameTo(File(base, "rootfs/root/.dsh/pua")))
         assertTrue(File(keep, "root/.dsh/skills").renameTo(File(base, "rootfs/root/.dsh/skills")))
         write(base, "keep.trash/root/.agents/skills/shipped/SKILL.md")
@@ -465,7 +450,6 @@ class RuntimeResetKeepTest {
     @Test fun theLatestResetDecidesWhatAnUnrestoredKeepHolds() {
         installed()
         retireRuntime(base, retired, keep, ui + plugins)
-        // The install never ran; a fresh runtime got there some other way and is reset again.
         write(base, "rootfs/root/.dsh/pua/ui.json")
         File(base, "rootfs/root/.dsh/pua/ui.json").writeText("fresh")
         retireRuntime(base, retired, keep, ui)
@@ -491,7 +475,7 @@ class RuntimeResetKeepTest {
         installed()
         retireRuntime(base, retired, keep, ui)
         installed()
-        assertTrue(base.renameTo(retired)) // no list, as from an older build
+        assertTrue(base.renameTo(retired))
         settleReset(base, retired, keep)
         assertFalse(retired.exists())
         assertEquals("ui.json", File(keep, "root/.dsh/pua/ui.json").readText())
@@ -511,7 +495,6 @@ class RuntimeResetKeepTest {
         assertEquals(setOf(ResetKeep.UI_AND_SKILLS), ResetKeep.fromWire(listOf("uiAndSkills", "bogus")))
         assertEquals(ResetKeep.entries.toSet(), ResetKeep.fromWire(listOf("pluginsAndSettings", "uiAndSkills")))
         assertTrue(ResetKeep.fromWire(emptyList()).isEmpty())
-        // No kept path lies inside another (a restore moves each one on its own).
         for (a in ResetKeep.ALL) for (b in ResetKeep.ALL) if (a != b) assertFalse("$a in $b", a.startsWith("$b/"))
     }
 }

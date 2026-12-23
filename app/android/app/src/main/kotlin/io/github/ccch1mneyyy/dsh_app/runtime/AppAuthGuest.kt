@@ -6,24 +6,11 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 
-/**
- * Subscription sign-in (ChatGPT, Claude) for the local engine. DSH 0.2.1 carries both flows in its
- * built-in `llm-pi-ai` adapter but gives clients no way to start one; the app's auth bridge plugin
- * (`app/assets/engine/auth/`, Remote service `appAuth`) does, and declares the provider's route
- * once a sign-in succeeds.
- *
- * Written at every engine start like message search (no rootfs rebuild): the bridge modules go to
- * [GUEST_DIR] straight from the Flutter asset bundle, then the overlay that inserts the plugin by
- * absolute path. The overlay is passed with --patch on normal launches only, never in safe mode,
- * and only when everything was written. A plugin that fails to load leaves DSH running (it reports
- * "entries did not activate"); only the `appAuth` methods are missing then.
- */
 object AppAuthGuest {
     const val GUEST_DIR = "/opt/dsh-app/auth"
     const val PATCH = "$GUEST_DIR/auth.patch.yml"
     const val ENTRY = "$GUEST_DIR/index.mjs"
 
-    /** Where Flutter packs `app/assets/engine/auth/` inside the APK's assets. */
     private const val ASSET_DIR = "flutter_assets/assets/engine/auth"
     private val MODULES = listOf("index.mjs", "bridge.mjs")
 
@@ -38,7 +25,6 @@ object AppAuthGuest {
       name: $ENTRY
 """
 
-    /** The launch shell command with the overlay right after the app's own one; null when [arg] is not the `dsh web` launch. */
     fun launchArg(arg: String): String? {
         val web = arg.indexOf("$DSH_WEB ")
         if (web < 0 || arg.indexOf("$DSH_WEB ", web + 1) >= 0 || arg.contains("--profile")) return null
@@ -49,10 +35,6 @@ object AppAuthGuest {
 
     fun file(rootfs: File) = File(rootfs, PATCH.removePrefix("/"))
 
-    /**
-     * Copies the bridge modules, then writes the overlay; files already up to date are left alone.
-     * False when anything could not be written, so this launch leaves it out; cleanup is best effort.
-     */
     fun writeFiles(context: Context, rootfs: File): Boolean {
         val patch = file(rootfs)
         return try {
@@ -71,7 +53,6 @@ object AppAuthGuest {
         }
     }
 
-    /** SIWC is optional: a failed copy must not remove the existing auth overlay. */
     fun writeSiwcFiles(context: Context, rootfs: File): Boolean = try {
         val modules = context.assets.list("$ASSET_DIR/siwc").orEmpty().filter { it.endsWith(".mjs") }
         if (!modules.containsAll(listOf("store.mjs", "oauth.mjs", "provider.mjs"))) {
@@ -90,7 +71,6 @@ object AppAuthGuest {
         false
     }
 
-    /** Sibling temp file renamed over [target]; only a regular file is compared (never a link or FIFO). */
     private fun writeIfChanged(target: File, bytes: ByteArray) {
         if (Files.isRegularFile(target.toPath(), LinkOption.NOFOLLOW_LINKS) && target.readBytes().contentEquals(bytes)) return
         val tmp = File(target.parentFile, ".${target.name}.dsh-app-${System.nanoTime()}.tmp")

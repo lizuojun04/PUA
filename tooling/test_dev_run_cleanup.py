@@ -148,7 +148,6 @@ class Entry:
                     row = json.loads(line)
                     if row["pgrp"] == process.pid:
                         owned[row["pid"]] = row["starttime"]
-            # Only this fixture's recorded PIDs, never a process-name search or waitpid(-1).
             if process.poll() is None:
                 process.kill()
             process.wait(timeout=5)
@@ -187,7 +186,6 @@ class DevRunCleanupTest(unittest.TestCase):
     def setUpClass(cls):
         if os.geteuid() == 0:
             raise unittest.SkipTest("run the isolated process checks as non-root")
-        # Own any orphan from the negative control, and reap only recorded PIDs.
         cls.libc = ctypes.CDLL(None, use_errno=True)
         cls.previous_subreaper = ctypes.c_int()
         if cls.libc.prctl(37, ctypes.byref(cls.previous_subreaper), 0, 0, 0) != 0:
@@ -204,7 +202,6 @@ class DevRunCleanupTest(unittest.TestCase):
         entry = Entry(self)
         entry.release("flutter", b"F")
         self.assertEqual(entry.process.wait(timeout=5), 23)
-        # The sleep peer has not received a release; only owner cancellation can close it.
         entry.done(23)
         self.assertNotIn("stop", entry.rows)
         self.assertNotIn("launch", entry.rows)
@@ -223,7 +220,7 @@ class DevRunCleanupTest(unittest.TestCase):
     def test_detach_after_stop_begins_still_completes_launch(self):
         entry = Entry(self)
         entry.release("sleep")
-        entry.receive("stop")  # The shell has entered the existing TERM-ignored phase.
+        entry.receive("stop")
         entry.release("flutter")
         self.assertEqual(entry.process.wait(timeout=5), 0)
         entry.release("stop")

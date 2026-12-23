@@ -1,12 +1,3 @@
-// Installs from before usage statistics: the first time they reach the home,
-// one toast says so (了解 → 设置 › 隐私与分享, 关闭 → off). Counting is on by
-// default; the toast only tells. Once only; never during first run; never over
-// another page; 关闭 means not one request on this phone. Goldens light and
-// dark, and the toast measured: as far from either screen edge, the text 16 in
-// on the left, the last key's label 16 in on the right.
-//
-//   flutter test --update-goldens test/usage/usage_upgrade_notice_test.dart
-
 import 'dart:async';
 
 import 'package:dsh_app/desktop/platform.dart';
@@ -46,7 +37,6 @@ List<Override> _overrides() => [
   ...engine.engineOverrides(DshClient.withCarrier(engine.FakeSettingsHost())),
 ];
 
-/// The home stand-in, under the notice as the root gate puts it.
 Widget _home() => UsageUpgradeNotice(
   child: AppBackdrop(
     child: Scaffold(
@@ -62,7 +52,6 @@ Future<void> _pumpHome(WidgetTester tester, {Brightness brightness = Brightness.
   await tester.pump();
 }
 
-/// Past the notice's delay, and its slide in.
 Future<void> _wait(WidgetTester tester, [Duration time = const Duration(seconds: 2)]) async {
   await tester.pump(time);
   await tester.pump(const Duration(milliseconds: 400));
@@ -76,7 +65,6 @@ Future<Map<String, Object>> _stored(WidgetTester tester) async {
   return {for (final k in prefs.getKeys()) k: prefs.get(k)!};
 }
 
-/// The app coming back to the front.
 Future<void> _comeBack(WidgetTester tester) async {
   resume!();
   await tester.pump();
@@ -127,7 +115,6 @@ void main() {
       expect(text.left - bar.left, moreOrLessEquals(16, epsilon: 0.01));
       expect(bar.right - text.right, moreOrLessEquals(16, epsilon: 0.01), reason: 'the text box keeps the same 16');
       expect(bar.right - last.right, moreOrLessEquals(16, epsilon: 0.01));
-      // Both keys on one line, their labels level.
       expect(learn.center.dy, moreOrLessEquals(last.center.dy, epsilon: 0.01));
       expect(learn.right, lessThan(last.left));
       expect(tester.takeException(), isNull);
@@ -156,12 +143,10 @@ void main() {
     expect(_container(tester).read(usageStatsProvider).noticed, isTrue);
     expect((await _stored(tester))[UsageStatsController.noticedKey], isTrue);
 
-    // It goes by itself after about 8 seconds.
     await tester.pump(usageNoticeDuration);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(_notice), findsNothing);
 
-    // The next launch, with what was kept: never again.
     final kept = await _stored(tester);
     await tester.pumpWidget(const SizedBox());
     SharedPreferences.setMockInitialValues(kept);
@@ -266,7 +251,6 @@ void main() {
           home: RootGate(home: _home()),
           brightness: Brightness.light,
           overrides: [
-            // The root gate's own settings, not the engine pages' ones.
             ...usageOverrides(
               clock: () => now,
               http: http,
@@ -286,7 +270,6 @@ void main() {
     }
 
     testWidgets('never during first run', (tester) async {
-      // Nothing to talk to yet: the connect step, part of first run.
       await pumpGate(tester, connected: false);
       await _wait(tester, const Duration(seconds: 10));
       expect(find.byKey(_notice), findsNothing);

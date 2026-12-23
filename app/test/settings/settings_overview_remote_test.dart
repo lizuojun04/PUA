@@ -1,9 +1,3 @@
-// The settings hub's overview card on a phone without the on-device runtime
-// that works through a remote host: nothing here to sign in to, so the card
-// shows the host instead of 「登录 DeepSeek 账号 / 或填写 API Key」.
-//
-//   flutter test --update-goldens test/settings/settings_overview_remote_test.dart
-
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -37,7 +31,6 @@ List<Override> _overrides({
   activeHostProvider.overrideWith(() => FixedActiveHost(host)),
   hostsProvider.overrideWith(FixedHosts.new),
   hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(HostLinkStatus(link))),
-  // The whole hub opens the host's connection: no network, no keystore.
   networkKicksProvider.overrideWithValue(const Stream.empty()),
   secretStoreProvider.overrideWithValue(MemorySecretStore()),
 ];
@@ -63,7 +56,6 @@ void main() {
     expect(find.text('登录 DeepSeek 账号'), findsNothing);
     expect(find.text('或填写 API Key'), findsNothing);
     expect(find.bySemanticsLabel('远程主机：实验室服务器，已连接'), findsOneWidget);
-    // The engine line stays: it is where the runtime gets installed.
     expect(find.text('本机引擎 · 未安装'), findsOneWidget);
 
     await tester.tap(find.text('实验室服务器'));

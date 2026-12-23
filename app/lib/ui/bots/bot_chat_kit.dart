@@ -1,9 +1,3 @@
-// The pieces a Bot chat and a group chat share: the floating header, the page
-// frame (list under glass, cards and the composer at the bottom), the rows of
-// the transcript, and the cards a Bot leaves for the person (a question, a
-// view, a model to pick). Messages draw with the chat's own widgets
-// (`MarkdownBody`, `UserBubble`).
-
 import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart';
@@ -31,15 +25,7 @@ import 'bot_avatar.dart';
 import 'bot_format.dart';
 import 'bots_page.dart' show BotTag;
 
-// ── Header ───────────────────────────────────────────────────────────────────
 
-/// Three floating chrome-glass pieces, like the chat's own header: back, a
-/// title pill (the face, the name, one line of status), details.
-///
-/// ```
-/// (‹) ( ◉ Chief           )             (ⓘ)
-///     (   ● 正在运行命令  )
-/// ```
 class BotChatHeader extends StatelessWidget {
   const BotChatHeader({
     super.key,
@@ -59,18 +45,13 @@ class BotChatHeader extends StatelessWidget {
   final VoidCallback onDetails;
   final ValueNotifier<double>? scrolledUnder;
 
-  /// The round key on the right, in place of ⓘ (which repeats the title's
-  /// tap): its icon, label and what it does.
   final (IconData, String, VoidCallback)? action;
 
   static const barHeight = 56.0;
   static const key44 = 44.0;
 
-  /// The face sits in the pill's left end with the same air all round.
   static const faceSize = 32.0;
 
-  /// [barHeight], taller when a large text size needs it for the title and
-  /// status lines.
   static double barHeightOf(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final small = Theme.of(context).textTheme.labelSmall!.fontSize!;
@@ -227,10 +208,7 @@ class _RoundKey extends StatelessWidget {
   );
 }
 
-// ── Frame ────────────────────────────────────────────────────────────────────
 
-/// The page: the transcript fills the space between the header (floating
-/// over it) and the bottom column (cards, error, composer).
 class BotChatFrame extends StatelessWidget {
   const BotChatFrame({
     super.key,
@@ -246,10 +224,8 @@ class BotChatFrame extends StatelessWidget {
   final Widget body;
   final List<Widget> bottom;
 
-  /// What the page stands on, around [child]; null: the usual gradient ([AppBackdrop]).
   final Widget Function(Widget child)? backdrop;
 
-  /// A panel that slides in from the right edge (opened through [scaffoldKey]).
   final Widget? endDrawer;
   final GlobalKey<ScaffoldState>? scaffoldKey;
 
@@ -264,7 +240,6 @@ class BotChatFrame extends StatelessWidget {
           backgroundColor: Colors.transparent,
           resizeToAvoidBottomInset: true,
           endDrawer: endDrawer,
-          // A phone on its side: clear of the cutout on both sides.
           body: SideSafeArea(
             child: Column(
               children: [
@@ -302,7 +277,6 @@ class BotChatFrame extends StatelessWidget {
   }
 }
 
-/// An error over the composer, or nothing.
 class BotErrorSlot extends StatelessWidget {
   const BotErrorSlot({super.key, required this.error, required this.onDismiss});
 
@@ -323,9 +297,7 @@ class BotErrorSlot extends StatelessWidget {
   );
 }
 
-// ── Transcript ───────────────────────────────────────────────────────────────
 
-/// One row of a transcript, newest last.
 sealed class BotRow {
   const BotRow();
 }
@@ -334,7 +306,6 @@ final class BotItemRow extends BotRow {
   const BotItemRow(this.item, {this.continued = false});
   final DsBotItem item;
 
-  /// Same speaker as the row above: no face, no name.
   final bool continued;
 }
 
@@ -359,8 +330,6 @@ final class BotTypingRow extends BotRow {
   final String label;
 }
 
-/// Rows for [items]: a time line before a message more than 15 minutes after
-/// the one before it, and [continued] runs of one speaker.
 List<BotRow> transcriptRows(
   List<DsBotItem> items, {
   List<DsBotPending> pending = const [],
@@ -390,8 +359,6 @@ List<BotRow> transcriptRows(
   return rows;
 }
 
-/// The transcript, newest at the bottom; scrolling up to the oldest row asks
-/// for the page before.
 class BotTranscript extends StatefulWidget {
   const BotTranscript({
     super.key,
@@ -413,7 +380,6 @@ class BotTranscript extends StatefulWidget {
   final VoidCallback? onEarlier;
   final ValueNotifier<double>? scrolledUnder;
 
-  /// Shown when there are no rows.
   final Widget? empty;
 
   @override
@@ -421,19 +387,13 @@ class BotTranscript extends StatefulWidget {
 }
 
 class _BotTranscriptState extends State<BotTranscript> {
-  /// A scroll, or a size change without one (a reply growing, the window
-  /// resizing): the header's shade follows either; only a scroll asks for more.
   bool _onScroll(Notification note) {
-    // The transcript's own (depth 0), not a code block's sideways scroll in a row.
     final metrics = switch (note) {
       ScrollNotification(:final metrics, depth: 0) || ScrollMetricsNotification(:final metrics, depth: 0) => metrics,
       _ => null,
     };
     if (metrics == null) return false;
-    // Shaded whenever the transcript is longer than the screen, at its oldest end
-    // too, where an overscroll pulls the text under the header.
     widget.scrolledUnder?.value = (metrics.maxScrollExtent / 24).clamp(0.0, 1.0);
-    // Reversed: content above the top edge is what lies past the scroll end.
     final above = metrics.maxScrollExtent - metrics.pixels;
     if (note is ScrollNotification && above < 400 && widget.hasEarlier && !widget.loadingEarlier) {
       widget.onEarlier?.call();
@@ -466,7 +426,6 @@ class _BotTranscriptState extends State<BotTranscript> {
           }
           final row = rows[rows.length - 1 - index];
           return Center(
-            // A new row can take this index; never give it the old selection.
             key: switch (row) {
               BotItemRow(:final item) => ObjectKey(item),
               BotPendingRow(:final pending) => ObjectKey(pending),
@@ -483,14 +442,12 @@ class _BotTranscriptState extends State<BotTranscript> {
   }
 }
 
-/// Space above a row: tight inside one speaker's run, wider between turns.
 EdgeInsets rowPadding(BotRow row) => switch (row) {
   BotItemRow(continued: true) => const EdgeInsets.fromLTRB(16, 4, 16, 0),
   BotTimeRow() => const EdgeInsets.fromLTRB(16, 20, 16, 4),
   _ => const EdgeInsets.fromLTRB(16, 16, 16, 0),
 };
 
-/// 「14:05」 between messages far apart.
 class BotTimeLine extends StatelessWidget {
   const BotTimeLine(this.time, {super.key});
 
@@ -507,7 +464,6 @@ class BotTimeLine extends StatelessWidget {
   );
 }
 
-/// A quiet centred line: something that happened, not something said.
 class BotEventLine extends StatelessWidget {
   const BotEventLine({super.key, required this.text, this.icon, this.danger = false});
 
@@ -541,7 +497,6 @@ class BotEventLine extends StatelessWidget {
   }
 }
 
-/// Bot Markdown with the same in-place selection used by main chat.
 class BotReplyText extends StatelessWidget {
   const BotReplyText({super.key, required this.text, this.streaming = false, this.onQuote});
 
@@ -587,14 +542,6 @@ class BotReplyText extends StatelessWidget {
   }
 }
 
-/// One message in a group: the speaker's face and name on the first of a
-/// run, then the text beside the face's column.
-///
-/// ```
-/// ◉  Chief  管理员  14:05
-///    @Writer 写个初稿
-///    第二句接着同一个人
-/// ```
 class GroupMessage extends StatelessWidget {
   const GroupMessage({
     super.key,
@@ -609,13 +556,11 @@ class GroupMessage extends StatelessWidget {
 
   final DsBotItem item;
 
-  /// Null when the speaker is no longer on the team.
   final DsBot? bot;
   final bool continued;
   final bool admin;
   final VoidCallback? onOpenBot;
 
-  /// A long post sent as a file: reads it whole.
   final VoidCallback? onShowAll;
   final ValueChanged<String>? onQuote;
 
@@ -686,7 +631,6 @@ class GroupMessage extends StatelessWidget {
   }
 }
 
-/// 「Writer 正在输入…」 under the last message while a member speaks.
 class BotTypingLine extends StatelessWidget {
   const BotTypingLine({super.key, required this.bot, required this.label});
 
@@ -715,7 +659,6 @@ class BotTypingLine extends StatelessWidget {
   }
 }
 
-/// The person's message.
 class BotUserMessage extends StatelessWidget {
   const BotUserMessage({super.key, required this.text, this.pending = false, this.images = 0, this.onQuote});
 
@@ -740,10 +683,7 @@ class BotUserMessage extends StatelessWidget {
   }
 }
 
-// ── Cards ────────────────────────────────────────────────────────────────────
 
-/// A question card from `ask_user`: the options as capsules (one or several),
-/// an own answer when the Bot allows it, 「发送」.
 class BotQuestionCard extends StatefulWidget {
   const BotQuestionCard({super.key, required this.question, required this.onAnswer, required this.onDismiss});
 
@@ -852,8 +792,6 @@ class _BotQuestionCardState extends State<BotQuestionCard> {
   }
 }
 
-/// A view card from `show_view` that waits: its text, then the first thing to
-/// answer (options, a confirmation or a short form).
 class BotViewCard extends StatefulWidget {
   const BotViewCard({super.key, required this.view, required this.onAnswer, required this.onDismiss, this.onOpenInWeb});
 
@@ -866,7 +804,6 @@ class BotViewCard extends StatefulWidget {
   State<BotViewCard> createState() => _BotViewCardState();
 }
 
-// Unseen inputs must never turn into silently submitted server defaults.
 bool canRenderBotView(Map<String, Object?> view) => !_viewFormula(view) && _nativeViewNode(view);
 
 bool _viewFormula(Object? value) {
@@ -957,7 +894,6 @@ List<Map<String, Object?>> _viewChoices(Map<String, Object?> view) {
   return choices;
 }
 
-/// What a view card shows: its lines and the component to answer.
 ({List<String> lines, Map<String, Object?>? control}) readView(Map<String, Object?> view) {
   final lines = <String>[];
   if (!canRenderBotView(view)) return (lines: lines, control: null);
@@ -1228,7 +1164,6 @@ class _CardActions extends StatelessWidget {
   );
 }
 
-/// A Bot that waits for its model before it greets.
 class BotModelCard extends StatelessWidget {
   const BotModelCard({super.key, required this.name, required this.onPick});
 
@@ -1259,8 +1194,6 @@ class BotModelCard extends StatelessWidget {
   );
 }
 
-/// The ✕ at the end of a card's title row, the size of the title's icon so the
-/// two line up.
 class CardCloseKey extends StatelessWidget {
   const CardCloseKey({super.key, required this.onTap});
 
@@ -1281,7 +1214,6 @@ class CardCloseKey extends StatelessWidget {
   );
 }
 
-/// The compact buttons at the foot of a card.
 final cardButton = FilledButton.styleFrom(
   minimumSize: const Size(0, 36),
   padding: const EdgeInsets.symmetric(horizontal: 20),

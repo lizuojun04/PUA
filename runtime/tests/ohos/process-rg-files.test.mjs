@@ -1,4 +1,3 @@
-// Real 0.3 callers, real confined Worker and filesystem; no host subprocesses.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';

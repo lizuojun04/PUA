@@ -1,5 +1,3 @@
-// WebServer has already authenticated native requests. Retain its Peer for
-// nested routes without reading another plugin's authentication service scope.
 const peers = new WeakMap();
 
 export function requestAdmission(ctx, request, peer) {

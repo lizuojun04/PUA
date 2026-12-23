@@ -1,5 +1,3 @@
-// A plain C surface over the shared host core, which is what Swift can reach through
-// dlopen/dlsym. State and events travel as JSON so no C++ type crosses the boundary.
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -47,9 +45,8 @@ std::string Field(const char* name, const std::string& value, bool last = false)
 std::string ExitCode(const std::optional<int>& code) {
   return "\"exitCode\":" + (code ? std::to_string(*code) : std::string("null"));
 }
-}  // namespace
+}
 
-// UIKit owns these observations. Keep the latest state between engine runs.
 extern "C" __attribute__((visibility("default")))
 void dsh_host_set_lifecycle(int foreground, int continued) {
   std::lock_guard<std::mutex> lock(host_mutex);
@@ -69,7 +66,6 @@ int dsh_host_lifecycle_snapshot_v1(DshHostLifecycleSnapshotV1* output, uint32_t 
   return host ? host->Lifecycle().Snapshot(output, size) : -1;
 }
 
-// Called only by the App before engine start; no JS or environment setter exists.
 extern "C" __attribute__((visibility("default")))
 int dsh_host_guest_config(int enabled, const char* json) {
   if ((enabled != 0 && enabled != 1) || !json || std::strlen(json) > 65536) return 1;
@@ -98,13 +94,9 @@ int dsh_host_start(const char* runtime_root, const char* guest_root, const char*
   options.linux_directory = linux_directory;
   options.workspace_roots = {workspace};
   for (int i = 0; i < env_count; ++i) options.env[env_keys[i]] = env_values[i];
-  // The virtual shell finds its commands through this, in its own filesystem. What the
-  // process inherits varies (the Simulator's has no /bin), and nothing else runs from it.
   options.env["PATH"] = "/usr/bin:/bin";
   std::lock_guard<std::mutex> lock(host_mutex);
   try {
-    // A Host is good for one engine thread, so a new run gets a new one. Its destructor
-    // waits for the old thread, and only an already finished run gets here.
     if (host) {
       const auto phase = host->State().phase;
       if (phase != "exited" && phase != "error") throw dsh::HostError("ERR_IOS_HOST_ALREADY_STARTED", "The engine is still running");
@@ -113,7 +105,6 @@ int dsh_host_start(const char* runtime_root, const char* guest_root, const char*
     dsh::ios::PreserveRelocationOrigin(options);
     auto next = std::make_unique<dsh::Host>();
     next->Start(std::move(options), dsh_node_start, dsh_node_stop);
-    // Snapshot reads take host_mutex, so the new run sees its owner from the first read.
     lifecycle_owner = next->Lifecycle().BeginOwner(app_foreground);
     if (!app_foreground && app_continued) next->Lifecycle().SetContinuous(lifecycle_owner, true);
     host = std::move(next);

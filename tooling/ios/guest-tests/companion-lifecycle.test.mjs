@@ -1,5 +1,3 @@
-// Actual patched ToolRuntime/BatchSettlement; the lifecycle observer is synthetic.
-// This checks result ordering, not filesystem durability or iPhone execution.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSignalsFixture } from '../../../runtime/tests/fixtures/companion-signals-engine.mjs';
@@ -27,8 +25,6 @@ for (const enabled of [false, true]) {
       beforeCommit(...args) {
         checks++;
         const result = producer.beforeCommit(...args);
-        // A producer may sanitize metadata at this final boundary. The journal
-        // and persisted event must receive that same value, not the earlier one.
         return { ...result, meta: { reviewed: 'synthetic-result' } };
       },
     };

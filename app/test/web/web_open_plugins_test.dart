@@ -1,11 +1,3 @@
-// The open bridge on DSH Web's Plugins page (assets/web/dsh_web_open.js),
-// run under node against a model of DSH 0.2.1-rc.4's page
-// (test/web/support/plugins_page_harness.mjs): how it finds a plugin's
-// card, and that an open never outstays its welcome — bounded in time, only
-// the latest one acting, stopping once the person uses the page, never
-// pressing anything but the way to the card (a card's enable switch least of
-// all). Needs `node` on PATH; skipped without it.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,7 +14,6 @@ const _weather = {'name': '@acme/dsh-weather', 'title': '天气'};
 const _clock = {'name': '@acme/dsh-clock', 'title': '时钟'};
 const _extra = {'name': '@acme/dsh-extra', 'title': '额外', 'more': true};
 
-/// What the bridge did on the model page.
 typedef _Run = ({
   List<({int at, String name})> presses,
   List<Map<String, Object?>> reports,
@@ -101,7 +92,6 @@ void main() {
       expect(other.view, 'tab:extra');
       expect(landed(other), isTrue);
 
-      // A label that merely starts like 连接器 does not stand in for it.
       final missing = await page({
         'open': {'panel': 'plugins', 'pluginsTab': 'connectors'},
         'tabs': [
@@ -306,8 +296,6 @@ void main() {
           'pluginItem': ['时钟'],
         },
       });
-      // The first never opens its card, and never presses its way back out
-      // of the second's.
       expect(pressed(run), ['插件', '插件', '查看 时钟']);
       expect(run.view, 'package:@acme/dsh-clock');
       expect(landed(run), isTrue);

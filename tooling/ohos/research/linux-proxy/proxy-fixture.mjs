@@ -16,8 +16,6 @@ const clientOf = value => /^git\//i.test(value ?? '') ? 'git' : /^Go-http-client
 const fixedError = name => Object.assign(new Error(name), { code: name });
 export const NONCE = 'DSH_PROXY_RESEARCH_NONCE_V1\n';
 
-/** Ephemeral loopback-only fixture. Returned settings contain secrets and must
- * remain in memory. events() returns a deliberately closed, non-secret schema. */
 export async function createProxyFixtures({ directory, openssl = '/usr/bin/openssl' }) {
   await mkdir(directory, { recursive: false, mode: 0o700 });
   await chmod(directory, 0o700);
@@ -111,8 +109,6 @@ export async function createProxyFixtures({ directory, openssl = '/usr/bin/opens
   const secure = https.createServer(tls, (a, b) => proxy('https', a, b)); secure.on('connect', (a, b, c) => connect('https', a, b, c));
   const httpProxyPort = await listen(plain), httpsProxyPort = await listen(secure);
   return {
-    // The child receives this object by an anonymous pipe. Never serialize it
-    // to a file, argv, stdout, stderr, record, assertion detail or status.
     settings: { httpOriginPort, httpsOriginPort, httpProxyPort, httpsProxyPort, username, password, caPem },
     events: () => events.map(value => ({ ...value })),
     async close() { for (const socket of sockets) socket.destroy(); await Promise.all(servers.map(server => new Promise(resolve => server.close(resolve)))); },

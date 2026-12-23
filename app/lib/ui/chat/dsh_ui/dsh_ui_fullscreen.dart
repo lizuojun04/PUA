@@ -1,28 +1,3 @@
-// Full-screen viewing of a dsh-ui chart, function plot or table.
-//
-// Wiring (in `DshUiNodeView`): wrap the piece as drawn in the card.
-//
-//   DshUiExpandable(node: node, title: cardTitle, child: <the chart / plot / table widget>)
-//
-// It puts a small key just above [child]'s top-right corner (in a band of
-// [DshUiExpandable.band] it adds on top, so the key never sits on a chart's
-// legend or unit or a table's header) that opens the piece full screen; where
-// full screen adds nothing ([dshUiExpands]: small tables, donuts, gauges,
-// anything else) there is no key and no band. [child] stays at the same place
-// in the tree either way, so a live table that grows past the limit keeps its
-// scroll. The key takes a tap only: a drag that starts on it still reaches
-// the chart's readout.
-// [dshUiOpenFullscreen] opens a node from anywhere else (a menu, a test).
-//
-// Full screen the piece grows out of where it was in the card (reduced
-// motion: there at once) onto a page of the card's own colour, a close key
-// top left, save and share keys top right (a picture of the piece as the
-// card draws it, see `dsh_ui_actions_image.dart`). A plot can be zoomed and panned, its formulas sampled again for
-// what is shown ([DshUiPlotZoom]); a long category chart scrolls sideways
-// and pinches ([DshUiChartFull]); a table scrolls both ways under a pinned
-// header row and first column ([DshUiTableFull]). What is shown is the node
-// as it was when opened: a live card's edits do not reach the open page.
-
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' show lerpDouble;
@@ -45,9 +20,6 @@ import 'dsh_ui_plugin_styles.dart';
 import 'dsh_ui_style.dart';
 import 'dsh_ui_widgets.dart' show DshUiNodeView;
 
-/// Whether [node] is worth a full-screen page: every plot (zoom is new
-/// there), charts but donuts and gauges (already whole in the card), tables
-/// of more than 3 columns or 6 rows.
 bool dshUiExpands(DshUiNode node) => switch (node) {
   DshUiPlot() => true,
   DshUiChart(:final kind) => kind != DshUiChartKind.donut && kind != DshUiChartKind.gauge,
@@ -55,10 +27,6 @@ bool dshUiExpands(DshUiNode node) => switch (node) {
   _ => false,
 };
 
-/// [child] (a chart, plot or table as drawn in the card) with a quiet key
-/// above its top-right corner that opens [node] full screen under [title]
-/// (the card's title, if any). Where [dshUiExpands] says no, [child] as it
-/// is (the key and its band come and go round it, [child] keeps its state).
 class DshUiExpandable extends StatelessWidget {
   const DshUiExpandable({super.key, required this.node, required this.child, this.title});
 
@@ -66,11 +34,6 @@ class DshUiExpandable extends StatelessWidget {
   final Widget child;
   final String? title;
 
-  /// Room the key takes above [child]: a piece's first line (a chart's key
-  /// and unit, a table's header) runs to its right edge, so the key never
-  /// sits on it. The whole chip is inside it: a touch only reaches what lies
-  /// inside its box, so a chip reaching into the gap above would not take a
-  /// tap on its top.
   static const band = 28.0;
 
   @override
@@ -78,7 +41,6 @@ class DshUiExpandable extends StatelessWidget {
     final expands = dshUiExpands(node);
     return Stack(
       clipBehavior: Clip.none,
-      // [child] is laid out as if the Stack were not there.
       fit: StackFit.passthrough,
       children: [
         Padding(
@@ -96,9 +58,6 @@ class DshUiExpandable extends StatelessWidget {
   }
 }
 
-/// A 26 chip in a 44 square of touch. The square lets a pointer through to
-/// what is under it as well: a tap ends here (it joined first), a drag goes
-/// on to the chart.
 class _ExpandKey extends StatefulWidget {
   const _ExpandKey({required this.onTap});
 
@@ -155,11 +114,8 @@ class _ExpandKeyState extends State<_ExpandKey> {
   }
 }
 
-/// Opens [node] full screen, growing out of [context]'s box, under [title].
-/// Completes when the page is closed.
 Future<void> dshUiOpenFullscreen(BuildContext context, DshUiNode node, {String? title}) {
   final navigator = Navigator.of(context, rootNavigator: true);
-  // A plugin view's colours and chart palette come along.
   final styles = context.findAncestorWidgetOfExactType<DshUiPluginStyles>();
   Rect? locate() {
     if (!context.mounted) return null;
@@ -195,20 +151,14 @@ class _FullscreenRoute extends PageRoute<void> {
     required this.reverse,
   });
 
-  /// Where the piece is in the card now; null once it is gone.
   final Rect? Function() locate;
   final Color surface;
   final WidgetBuilder builder;
   final Duration forward;
   final Duration reverse;
 
-  /// The box it grows from, and on the way out shrinks back to.
   Rect? _source;
 
-  /// Popped: the box is looked up again every frame on the way out. The
-  /// chat under this page was not laid out while covered (the phone may
-  /// have turned meanwhile); it is again from the first frame back, and the
-  /// first frames are all but the whole screen anyway.
   bool _leaving = false;
 
   Rect? _sourceNow() {
@@ -259,10 +209,6 @@ class _FullscreenRoute extends PageRoute<void> {
   ) => _Grow(animation: animation, source: _sourceNow, surface: surface, child: child);
 }
 
-/// The page growing out of the card: a panel of the card's colour opens from
-/// the piece's box to the screen while the page fades in on it, settling
-/// from a little smaller. Back out, the same in reverse and quicker. Only
-/// clip, transform and opacity change per frame; the page is laid out once.
 class _Grow extends StatefulWidget {
   const _Grow({required this.animation, required this.source, required this.surface, required this.child});
 
@@ -380,8 +326,6 @@ class _FullscreenPageState extends State<_FullscreenPage> with DshUiPictureTaker
     super.dispose();
   }
 
-  /// The piece as its card draws it, as wide as the page (a long chart or a
-  /// wide table as wide as it runs here), under the card's title.
   Future<Uint8List> _picture() => takePicture(
     DshUiPicture(
       title: widget.title,
@@ -410,12 +354,9 @@ class _FullscreenPageState extends State<_FullscreenPage> with DshUiPictureTaker
       DshUiTable() => DshUiTableFull(node: node),
       _ => SingleChildScrollView(child: DshUiNodeView(node: node)),
     };
-    // A table runs to the page's edges (its cells keep their own padding);
-    // the rest keeps a margin.
     final side = node is DshUiTable ? inset : 20 + inset;
     return AnnotatedRegion(
       value: dshSystemOverlay(theme.brightness),
-      // A Scaffold, so the save key's notices show on this page.
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: withPictures(
@@ -478,7 +419,6 @@ class _FullscreenPageState extends State<_FullscreenPage> with DshUiPictureTaker
   }
 }
 
-/// Shows while the plot is zoomed or moved; takes it back.
 class _ResetKey extends StatelessWidget {
   const _ResetKey({required this.zoom});
 

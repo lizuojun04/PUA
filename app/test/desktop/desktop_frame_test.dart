@@ -1,7 +1,3 @@
-// The desktop window's behaviour: its keys, the pages that open beside the sidebar, the
-// sidebar folding and resizing, a right click standing in for a long press, and a phone
-// taking the pairing code.
-
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
@@ -83,7 +79,6 @@ void main() {
     await _command(tester, LogicalKeyboardKey.digit3);
     expect(container.read(desktopSectionProvider), DesktopSection.devices);
     expect(_onScreen(tester, find.byType(HivePage)), isFalse);
-    // Kept, only out of sight.
     expect(find.byType(HivePage, skipOffstage: false), findsOneWidget);
 
     await _command(tester, LogicalKeyboardKey.digit1);
@@ -98,7 +93,6 @@ void main() {
     final route = ModalRoute.of(tester.element(find.byType(SettingsScreen)))!;
     expect(route.transitionDuration, Duration.zero);
     expect(route.reverseTransitionDuration, Duration.zero);
-    // The sidebar stays where it was, beside the page.
     expect(_onScreen(tester, find.byType(DesktopSidebar)), isTrue);
     expect(tester.getTopLeft(find.byType(SettingsScreen)).dx, greaterThanOrEqualTo(_sidebarWidth(tester)));
 
@@ -121,14 +115,12 @@ void main() {
     expect(_onScreen(tester, find.byType(DesktopSidebar)), isTrue);
     expect(tester.getTopLeft(find.byType(AllFeaturesPage)).dx, greaterThanOrEqualTo(_sidebarWidth(tester)));
 
-    // Tapping again while open does not push a duplicate route.
     await tester.tap(featuresButton);
     await _settle(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _settle(tester);
     expect(find.byType(AllFeaturesPage), findsNothing);
 
-    // Folded to 68px: button remains accessible without overflow and pushes beside the folded sidebar.
     await _command(tester, LogicalKeyboardKey.keyB);
     expect(_sidebarWidth(tester), DesktopLayout.foldedWidth);
     expect(_onScreen(tester, featuresButton), isTrue);
@@ -155,7 +147,6 @@ void main() {
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
     expect(_onScreen(tester, find.byType(AllFeaturesPage)), isTrue);
 
-    // Tapping the current-conversation card pops back into the active Chat section, not Devices.
     await tester.tap(find.descendant(of: find.byType(AllFeaturesPage), matching: find.text('修复登录重复提交')));
     await _settle(tester);
     expect(find.byType(AllFeaturesPage), findsNothing);
@@ -176,7 +167,6 @@ void main() {
 
     await _command(tester, LogicalKeyboardKey.keyB);
     expect(_sidebarWidth(tester), DesktopLayout.foldedWidth);
-    // Folded, the conversations' words are gone.
     expect(_onScreen(tester, find.text('给设置页加深色模式')), isFalse);
 
     await tester.tap(find.byTooltip('展开侧栏'));
@@ -211,7 +201,6 @@ void main() {
     final row = find.text('给设置页加深色模式');
     await tester.tap(row, buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
     await _settle(tester);
-    // The conversation's actions, titled with it.
     expect(find.text('重命名'), findsOneWidget);
     expect(find.text('给设置页加深色模式'), findsNWidgets(2));
   });
@@ -225,7 +214,6 @@ void main() {
     );
     await _pump(tester, fake: fake);
     await _command(tester, LogicalKeyboardKey.digit3);
-    // Opening the page opens the computer to pairing.
     expect(fake.calls, contains('pair'));
     expect(find.textContaining('后失效'), findsOneWidget);
 
@@ -248,7 +236,6 @@ void main() {
       useDesktop(tester, const Size(1280, 800));
       mockClipboard(tester);
       if (returning) SharedPreferences.setMockInitialValues({DesktopFirstRunController.key: true});
-      // Keep the actual asynchronous preference read. A fixed test override misses the first frame.
       await tester.pumpWidget(desktopApp(overrides: desktopOverrides(firstRunDone: null)));
       expect(find.byType(DesktopStartup), findsOneWidget);
       expect(find.byType(DesktopSidebar), findsNothing);
@@ -355,14 +342,12 @@ void main() {
     expect(cardRect.width, lessThanOrEqualTo(660));
     expect(cardRect.left, moreOrLessEquals(1180 - cardRect.right, epsilon: 0.5));
 
-    // Notice stays suppressed throughout desktop first run.
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('usage-upgrade-notice')), findsNothing);
     final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
     expect(container.read(usageStatsProvider).noticed, isFalse);
 
-    // Finish first run: the compact frosted usage notice appears on the main desktop frame.
     await tester.tap(find.text('下一步'));
     await _settle(tester);
     await tester.tap(find.text('跳过'));

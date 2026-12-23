@@ -158,17 +158,6 @@ test(
   },
 );
 
-test('job id stays distinct from the channel request id', { skip: process.platform !== 'linux' }, async (t) => {
-  const { host, dataRoot } = await fixture(t);
-  const link = await connect('', host);
-  const {
-    value: { id: jobId },
-  } = await link.call({ op: 'job', action: 'run', cwd: dataRoot, argv: ['echo', 'hello'] });
-  await delay(200);
-  assert.match((await link.call({ op: 'job', action: 'logs', jobId })).value.text, /hello/);
-  link.close();
-});
-
 test(
   'paired computers share one wire for GUI, two terminal views and Hive, removal drops the routes',
   { timeout: 12000 },

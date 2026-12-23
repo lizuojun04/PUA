@@ -81,9 +81,6 @@ void main() {
     expect(path.map((m) => m.hidden), [false, true, true]);
     expect(path.map((m) => m.role), [TavernRole.user, TavernRole.character, TavernRole.narrator]);
     expect(path[1].speakerCharacterId, actor);
-    // These Dart escapes become actual LF characters before the public call.
-    // Fixed HB accepts the token but keeps its brackets because /^\[.*\]$/
-    // does not match across LF; the differently named inline partial is absent.
     const lineBreakName = '{{#*inline "p\nq"}}{{bias "HIT"}}{{/inline}}{{> [p\nq]}}';
     const ordinaryName = '{{#*inline "p"}}{{bias "HIT"}}{{/inline}}{{> [p]}}';
     final missingPartial = _object(
@@ -103,8 +100,6 @@ void main() {
       ),
     );
     expect(scriptMap(ordinaryElsePrefix['extra'])['bias'], ' BEFORE');
-    // The fixed quoted-token rule can backtrack, leaving the trailing
-    // backslash in the literal; final bias is space, A, backslash.
     const backtrackedQuote = r'{{bias "A\"}}';
     final quotedTail = _object(
       await slashRun(h, context.id, '/send return=object {{arg::body}}', arguments: const {'body': backtrackedQuote}),

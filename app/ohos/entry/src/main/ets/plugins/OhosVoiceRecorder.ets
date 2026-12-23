@@ -1,4 +1,3 @@
-// 公开 OH AudioCapturer；格式/权限/麦克风行为仍须实际设备验证。
 import audio from '@ohos.multimedia.audio';
 import { VoiceFailure, VoiceNotice, VoiceResource, retiredVoice } from './VoiceTypes';
 import { VoicePcm } from './VoicePcm';
@@ -75,8 +74,6 @@ export class OhosVoiceRecorder implements VoiceResource {
     created.on('audioInterrupt', this.interrupt); this.interruptSubscribed = true;
     this.accepting = true; this.startAttempted = true;
     await created.start();
-    // readData may reach the length limit before the start Promise resolves.
-    // That is a normal stop request, not a discarded session.
     if (this.discarded || !this.current()) throw retiredVoice();
     this.checkFormat(created);
     if (this.fault) throw new VoiceFailure('audio', '录音流已被中断。', 100);
@@ -93,7 +90,6 @@ export class OhosVoiceRecorder implements VoiceResource {
         (): boolean => !this.discarded && !this.fault && this.current());
     } catch (_) { this.fault = true; }
     if (this.pcm.full || this.fault) this.accepting = false;
-    // No AudioCapturer API, Flutter callback or I/O runs inside readData.
     this.deferUpdates();
   }
 
@@ -103,8 +99,6 @@ export class OhosVoiceRecorder implements VoiceResource {
     Promise.resolve().then(async (): Promise<void> => {
       this.scheduled = false;
       if (this.discarded || !this.current()) return;
-      // readData can precede successful start. Live PCM must additionally pass
-      // overflow admission before it is visible to subtitles.
       if (!this.ready && !this.fault) return;
       if (this.ready && this.capturer && !this.released) {
         try { if (this.capturer.getOverflowCountSync() !== 0) this.fault = true; }
@@ -135,7 +129,7 @@ export class OhosVoiceRecorder implements VoiceResource {
   }
 
   private async closeNative(): Promise<void> {
-    try { await this.opening; } catch (_) { /* still release a partially created / started stream */ }
+    try { await this.opening; } catch (_) {  }
     if (this.released) return;
     const capturer = this.capturer;
     if (capturer) {
@@ -145,7 +139,6 @@ export class OhosVoiceRecorder implements VoiceResource {
         try { if (capturer.getOverflowCountSync() !== 0) this.fault = true; } catch (_) { this.fault = true; }
         try { await capturer.stop(); } catch (_) { this.fault = true; }
       }
-      // A failed release keeps the global microphone lease. A later cancel may retry.
       try { await capturer.release(); }
       catch (_) { this.fault = true; throw new VoiceFailure('audio', '录音流尚未释放，请重试取消或重新打开应用。', 100); }
     }

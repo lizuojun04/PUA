@@ -1,5 +1,3 @@
-// Dev-fixture smoke test. This proves Dart/controller/HTTP wiring only;
-// app/tool/pet_actions_probe.py separately requires actual Android overlay UI.
 import 'dart:io';
 
 import 'package:dsh_app/dev/pet_actions_probe_main.dart';

@@ -1,5 +1,3 @@
-// Test-only HTTP host. Authentication and dispatch use the installed public
-// services; the route owner is separate so its disposal can finish a live read.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -18,8 +16,6 @@ export async function createHostAuthFixture({ directory, prefix, onRequest, logi
     await mount('dsh-credentials-local', { path: join(directory, 'http-credentials.yaml'), watch: false });
     await mount('dsh-host-webserver', { host: '127.0.0.1', port: 0, compression: 'none' });
     await mount('dsh-client-connection', {});
-    // Register before Token's root exchange so fault controls can hold/reject
-    // the actual login request. Every other request continues to WebServer.
     host.on('webserver/request', async (req, res, next) => {
       onRequest?.(req, res);
       if (new URL(req.url, 'http://localhost').pathname === '/' && await login?.(req, res) === false) return;

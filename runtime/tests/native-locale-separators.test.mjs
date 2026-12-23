@@ -1,5 +1,3 @@
-// Public manifest text resolution; no engine, device, or network required.
-// node --test runtime/tests/native-locale-separators.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

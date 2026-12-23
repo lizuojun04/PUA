@@ -33,8 +33,6 @@ void main() {
           request.args[1],
           _object(_object(request.args.first)['stat_data'])['counter'],
         ]);
-        // Each event offers its candidate; neither page is stored until all
-        // opening candidates have finished their own update commands.
         for (var index = 0; index < refs.length; index++) {
           final saved = await _read(bridge, context.id, opening.chatId, refs[index].nodeId);
           expect(saved.value, {'external_note': index == 0 ? 'keep-a' : 'keep-b'});
@@ -418,8 +416,6 @@ void main() {
     expect(unchangedParent.version, directParent.version);
     expect(received, [11, 13]);
 
-    // The model body is already committed when the ended phase runs. A real
-    // message-variable write must invalidate the pending native candidate.
     writeOnEnded = true;
     const conflictBody =
         '候选再增加四项。\n<UpdateVariable>\n'
@@ -584,8 +580,6 @@ void main() {
         ),
       ])).chatIds.single;
       final latest = (await h.engine.path(chatId)).last;
-      // Restore a real older portable shape before any script context/cache is
-      // opened. Its source header owns the identity and the missing hash.
       final store = ChatStore.open('${h.root.path}/tavern.sqlite3', clock: () => T24Harness.at);
       try {
         final extra = store.rawNodeExtra(chatId, latest.nodeId);

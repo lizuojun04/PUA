@@ -32,8 +32,6 @@ const _muxOptions = MuxOptions(
   retryCaps: [Duration(milliseconds: 20)],
 );
 
-// Only the normal-done case retires the public control stream through this
-// passive lifecycle wrapper. Its frames still use the real HTTP/Mux client.
 class _CompletableControlClient extends DshClient {
   _CompletableControlClient(super.carrier) : super.withCarrier(muxOptions: _muxOptions);
   bool finishControl = false;

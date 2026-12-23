@@ -1,10 +1,3 @@
-// A server in the Host's own MCP settings (`mcp-manager.servers`): what it
-// reaches, plus what only these entries can set: how its tools load, its
-// timeouts, how it reconnects, and an OAuth server's options. Values are kept
-// as written in the Host's settings (no credential store), which validates the
-// entry. Fields and values the page did not change stay exactly as they were,
-// and a save goes only to the Host the page opened on, over the entry it read.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -33,8 +26,6 @@ import '../connectors_page.dart' show mcpServersProvider;
 import 'mcp_advanced_fields.dart';
 import 'mcp_probe.dart';
 
-/// Opens [existing]'s page, or an empty one to add a server; true when it
-/// saved or deleted.
 Future<bool> openMcpHostServerForm(BuildContext context, {McpHostServer? existing}) async =>
     await Navigator.of(context)
         .push<bool>(MaterialPageRoute<bool>(builder: (_) => McpHostServerFormPage(existing: existing))) ??
@@ -85,10 +76,8 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
   late bool _enabled = widget.existing?.enabled ?? true;
   late bool _useOAuth = _entry['oauth'] is Map;
 
-  /// Writes go only to the Host this page opened on.
   late final SettingsEditSession? _session = ref.read(mcpHostActionsProvider).session();
 
-  /// Bumped by every choice that is not a text field, so [DiscardGuard] hears it.
   final _choices = ValueNotifier(0);
   bool _saving = false;
   bool _deleting = false;
@@ -137,9 +126,6 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
     super.dispose();
   }
 
-  /// `Name: value` / `NAME=value` lines; null when a line has no name. A
-  /// header's value loses the spaces around it; an environment value is kept
-  /// as typed.
   static Map<String, String>? _pairs(String text, String separator, {bool trim = false}) {
     final pairs = <String, String>{};
     for (final line in const LineSplitter().convert(text)) {
@@ -155,7 +141,6 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
 
   String _fold(String name) => name.toLowerCase().replaceAll('_', '-');
 
-  /// The entry to write, or null with [_errors] set.
   Map<String, Object?>? _build() {
     final l10n = context.l10n;
     final errors = <_F, String>{};
@@ -186,7 +171,6 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
     if (_http) {
       final text = _url.text.trim();
       final url = Uri.tryParse(text);
-      // A value the Host expands (`${...}`) is its to check, as is one left as it was.
       final checked = text != _string(_entry['url']) && !text.contains(r'${');
       if (text.isEmpty) {
         errors[_F.url] = l10n.mcpUrlRequired;
@@ -215,7 +199,6 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
     } else {
       if (_command.text.trim().isEmpty) errors[_F.command] = l10n.mcpCommandRequired;
       entry['command'] = _command.text.trim();
-      // Untouched, the arguments stay exactly as they were (spaces, empty ones).
       entry['args'] = _args.text == _argsText
           ? (_entry['args'] is List ? _entry['args'] as List : const <Object?>[])
           : [
@@ -446,8 +429,6 @@ class _McpHostServerFormPageState extends ConsumerState<McpHostServerFormPage> {
               ],
             ),
             ..._advanced.sections(context, busy: busy, choose: _choose),
-            // Signing in to a new OAuth server takes a custom server's account,
-            // so only an entry that has OAuth shows its options here.
             if (_http && _entry['oauth'] is Map)
               SettingsSection(
                 title: 'OAuth',

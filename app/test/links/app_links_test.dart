@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _channel = MethodChannel('dsh/links');
 
-/// The native side pushing one arrival, as LinksPlugin.kt does.
 Future<void> _nativeSends(WidgetTester tester, Map<String, Object?> args) async {
   final data = const StandardMethodCodec().encodeMethodCall(MethodCall('link', args));
   await tester.binding.defaultBinaryMessenger.handlePlatformMessage(_channel.name, data, (_) {});
@@ -20,7 +19,6 @@ void _fakeNative(WidgetTester tester, List<String> calls) {
   addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(_channel, null));
 }
 
-/// A router attached to a fake host context, collecting toasts.
 class _Harness {
   _Harness(this.tester) : links = AppLinks() {
     router = LinkRouter(links.links);
@@ -175,7 +173,6 @@ void main() {
       h.links.add(Uri.parse('file:///c/links/k/photo.png'));
       h.links.add(Uri.parse('pua://share/refuse'));
       h.links.add(Uri.parse('pua://share/boom'));
-      // The unknown file type waits out the grace window (real time since attach is ~0 here).
       await tester.pump(const Duration(seconds: 5));
       expect(files, ['Team.dshgo']);
       expect(h.toasts, ['无法打开这个文件', '无法打开这个链接', '无法打开这个链接', '无法打开这个文件']);

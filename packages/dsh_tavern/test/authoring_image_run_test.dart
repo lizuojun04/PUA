@@ -268,8 +268,6 @@ void main() {
       unawaited(result.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
       try {
         await _listening(response, run);
-        // Backup closes external admission before the model asks for a render.
-        // The already admitted author owner must still start its real child.
         backup = h.engine.backup('${archive.path}/image.zip').then((value) {
           backedUp = true;
           return value;
@@ -313,13 +311,9 @@ void main() {
         if (!closeRelease.isCompleted) {
           closeRelease.complete();
         }
-        // This HTTP peer cannot abort an idle SSE source. Release it before
-        // waiting on cancellation even if the test never reached _reply.
         await response.dispose();
         final closeDrain = close ?? h.close();
         final backupDrain = backup?.then<void>((_) {});
-        // h.close clears its fixture slot immediately. Retain and await the
-        // actual close/backup Futures before fixture teardown can delete files.
         await Future.wait<void>([
           for (final future in <Future<void>>[
             run.cancel(),
@@ -450,9 +444,6 @@ List<int> _response(List<Map<String, Object?>> calls, {String? text}) => utf8.en
   })}\n\ndata: [DONE]\n\n',
 );
 
-// The adapter delegates generation to the fixture's actual production HTTP
-// client. Only image capability/encoding is implemented here; no ModelDelta
-// stream or author tool result is manufactured by this adapter.
 class _Images extends TavernModelClient implements TavernAuthoringImageClient {
   _Images(this.transport, {this.wrongConfiguration = false});
   final TavernModelClient transport;
@@ -730,8 +721,6 @@ Future<Map<String, Object?>> _failedClose(String path) async {
   };
 }
 
-// A real HTTP/SSE response for the fatal-isolate case; the engine still uses
-// the production encoder, decoder, accumulator and author tool dispatcher.
 class _SinglePeer extends http.BaseClient {
   var requests = 0;
   var closed = false;

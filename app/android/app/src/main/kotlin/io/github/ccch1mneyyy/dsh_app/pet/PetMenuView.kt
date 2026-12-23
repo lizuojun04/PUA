@@ -34,16 +34,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.PI
 
-/**
- * The long-press menu: a fan of round buttons that blooms out of the pet, each label on its outer
- * side where the finger doesn't cover it. The pet forwards its still-owned pointer stream, so one
- * press-slide-release picks an action; a press let go in place leaves the fan open for a tap.
- *
- * Everything is drawn here over a soft mist in the theme's surface colour, which keeps the labels
- * readable on whatever app is underneath. The buttons swell with the finger's angle and nudge
- * their neighbours aside continuously instead of jumping from one to the next. The child views
- * are invisible: they carry the names and clicks for accessibility services.
- */
 @SuppressLint("ViewConstructor")
 internal class PetMenuView(
     context: Context,
@@ -63,7 +53,6 @@ internal class PetMenuView(
     val rowCount: Int get() = rows.size
     private var geometry: PetWheelGeometry? = null
     private var gesture: PetWheelGesture? = null
-    /** The gesture began on this window (a tap on the open fan), not on the pet. */
     private var ownStream = false
     private var selection: Int? = null
     private var pointing = false
@@ -76,7 +65,6 @@ internal class PetMenuView(
     var hosts = false
         private set
 
-    // ---- the fan's motion ------------------------------------------------------------------
     private var enter = emptyArray<PetSpring>()
     private var weight = emptyArray<PetSpring>()
     private var nudge = emptyArray<PetSpring>()
@@ -87,12 +75,10 @@ internal class PetMenuView(
     private val presence = PetSpring(0f, 420f, 36f)
     private var mist = 0f
     private var elapsed = 0f
-    /** The action being run: its button stays, swells and fades while the others fold away. */
     private var chosen: Int? = null
     private var committed: Int? = null
     private var commit = 0f
 
-    // ---- the list fallback -----------------------------------------------------------------
     private val buttons = ArrayList<TextView>()
     private val fills = ArrayList<GradientDrawable>()
     private var amounts = FloatArray(rows.size)
@@ -126,7 +112,6 @@ internal class PetMenuView(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** The widest short label as drawn: [PetWheelGeometry.fit] keeps that much room past the buttons. */
     fun labelWidth(): Float = rows.maxOfOrNull { labelPaint.measureText(it.shortLabel) } ?: 0f
 
     fun setRows(next: List<Row>) {
@@ -159,7 +144,7 @@ internal class PetMenuView(
             weight = Array(n) { PetSpring(0f, 520f, 38f) }
             nudge = Array(n) { PetSpring(0f, 520f, 38f) }
             pick = Array(n) { PetSpring(0f, 600f, 44f) }
-            delay = FloatArray(n) { abs(it - middle) * 0.022f } // blooms from the middle outward
+            delay = FloatArray(n) { abs(it - middle) * 0.022f }
             order = IntArray(n) { it }
             elapsed = 0f
         }
@@ -170,7 +155,6 @@ internal class PetMenuView(
         val full = withAlpha(mistColor, 0.9f)
         mistPaint.shader = RadialGradient(
             cx, cy, outer,
-            // Clear over the pet itself, full behind the buttons and their labels, then gone.
             intArrayOf(withAlpha(mistColor, 0f), withAlpha(mistColor, 0f), full, full, withAlpha(mistColor, 0.4f), withAlpha(mistColor, 0f)),
             floatArrayOf(0f, 30f * g.density / outer, 72f * g.density / outer, 1f - 66f * g.density / outer, 1f - 32f * g.density / outer, 1f),
             Shader.TileMode.CLAMP,
@@ -229,7 +213,6 @@ internal class PetMenuView(
         }
     }
 
-    // ---- the pointer ----------------------------------------------------------------------------
 
     fun beginPointer(x: Float, y: Float) {
         selection = null
@@ -263,8 +246,6 @@ internal class PetMenuView(
         movePointer(x, y)
         gesture = null
         pointing = false
-        // Let go where the long press began: the menu waits for a tap (and, as a list, hands
-        // native scrolling a new touch stream). Coming back after a drag still cancels.
         val stays = !ownStream && active.staysOpen(cancelled)
         val index = active.finish(cancelled)
         ownStream = false
@@ -295,9 +276,6 @@ internal class PetMenuView(
         wake()
     }
 
-    // The open fan takes its own touches whole: a press on a button or its label picks it and
-    // may still slide to another; a press anywhere else, or a second finger, closes without
-    // running anything. The list keeps native clicks and scrolling.
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean = geometry?.list == false
 
     @SuppressLint("ClickableViewAccessibility")
@@ -332,7 +310,6 @@ internal class PetMenuView(
         return if (closing) true else super.dispatchTouchEvent(event)
     }
 
-    // ---- frames ---------------------------------------------------------------------------------
 
     private fun wake() {
         if (!ticking) {
@@ -342,8 +319,6 @@ internal class PetMenuView(
         }
     }
 
-    // One frame loop owns enter, swell and return. Pointer moves only change targets: no layout,
-    // Animator allocation or repeated animator cancellation at touch-sampling frequency.
     private val tick = object : Runnable {
         override fun run() {
             val now = SystemClock.uptimeMillis()
@@ -369,7 +344,6 @@ internal class PetMenuView(
         if (abs(goal - mist) < 0.01f) mist = goal
         var moving = mist != goal
 
-        // Where the finger points, in the fan's own frame, and how far it has left the pet.
         var aim = Double.NaN
         var reach = 0f
         if (pointing && !closing) {
@@ -394,7 +368,6 @@ internal class PetMenuView(
             } else if (!stays) {
                 e.stiffness = 760f
                 e.damping = 55f
-                // The outer buttons fold first, the reverse of the bloom.
                 if (elapsed >= (last - delay[i]) * 0.5f) e.target = 0f else moving = true
             }
             val d = if (aim.isNaN()) 9f else ((g.angle(i) - aim) / g.step).toFloat()
@@ -446,7 +419,6 @@ internal class PetMenuView(
         if (g.list || enter.size != rows.size) return
         mistPaint.alpha = (255 * mist).roundToInt()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), mistPaint)
-        // The button under the finger is drawn last, over its neighbours.
         for (i in 1 until order.size) {
             val v = order[i]
             var j = i - 1
@@ -497,15 +469,12 @@ internal class PetMenuView(
             icons.draw(canvas, it, x, y, 23f * d * scale, blend(palette.accent, palette.onAccent, picked), a)
         }
         if (isCommitted && ct > 0f) {
-            // Running it: one ring rolls outward as the button lets go.
             ring.strokeWidth = 2f * d
             ring.color = palette.accent
             ring.alpha = (255 * (1f - ct) * 0.6f).roundToInt()
             canvas.drawCircle(x, y, g.orb * (1.3f + 0.7f * ct), ring)
         }
 
-        // The label, clear of the button along the same ray: the gap plus the label's own half
-        // extent in that direction, so it never sits on the circle at any angle.
         val la = ((e - 0.55f) / 0.4f).coerceIn(0f, 1f) * (1f - ct) * (1f - 0.5f * presence.x.coerceIn(0f, 1f) * (1f - picked)) * (mist * 1.4f).coerceIn(0f, 1f)
         if (la <= 0.01f) return
         val label = rows[i].shortLabel
@@ -542,7 +511,6 @@ internal class PetMenuView(
     )
 }
 
-/** Small, consistent stroke icons on a 24-unit grid; no font glyphs or third-party UI dependency. */
 private class PetWheelIcons {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 1.7f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
@@ -579,7 +547,6 @@ private class PetWheelIcons {
                 moveTo(9.1f, 10.5f); lineTo(14.9f, 10.5f)
             }
             PetMenuItem.SCREENSHOT -> {
-                // Four viewfinder corners around a lens.
                 moveTo(4f, 9f); lineTo(4f, 7f); arcTo(RectF(4f, 4f, 10f, 10f), 180f, 90f); lineTo(9f, 4f)
                 moveTo(15f, 4f); lineTo(17f, 4f); arcTo(RectF(14f, 4f, 20f, 10f), 270f, 90f); lineTo(20f, 9f)
                 moveTo(20f, 15f); lineTo(20f, 17f); arcTo(RectF(14f, 14f, 20f, 20f), 0f, 90f); lineTo(15f, 20f)
@@ -592,13 +559,11 @@ private class PetWheelIcons {
                 addRoundRect(RectF(4f, 13.5f, 20f, 19.5f), 2f, 2f, Path.Direction.CW)
             }
             PetMenuItem.SNOOZE -> {
-                // A crescent: most of a circle, closed by the half circle that bites into it.
                 arcTo(RectF(3.74f, 4.26f, 19.74f, 20.26f), 14f, 242f, true)
                 arcTo(RectF(7.79f, 2.49f, 21.51f, 16.21f), 225f, -180f)
                 close()
             }
             PetMenuItem.SETTINGS -> {
-                // Two sliders.
                 moveTo(4f, 8f); lineTo(11.4f, 8f); moveTo(16.6f, 8f); lineTo(20f, 8f)
                 moveTo(4f, 16f); lineTo(5.4f, 16f); moveTo(10.6f, 16f); lineTo(20f, 16f)
                 addCircle(14f, 8f, 2.6f, Path.Direction.CW)

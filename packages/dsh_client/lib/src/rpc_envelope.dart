@@ -2,8 +2,6 @@ import 'errors.dart';
 import 'json.dart';
 import 'rpc.dart';
 
-/// Shared HTTP envelope contract. Call after the legacy incoming tracer so
-/// tracer mutations and exceptions retain their original ordering.
 RpcResult readRpcEnvelope(Map<String, Object?>? decoded, String rpcId, String endpoint) {
   if (decoded == null || decoded['type'] != 'server-response') {
     throw DshProtocolException('$endpoint: invalid server-response envelope');
@@ -17,7 +15,6 @@ RpcResult readRpcEnvelope(Map<String, Object?>? decoded, String rpcId, String en
     }
     return RpcOk(result['value']);
   }
-  // Gateway validation failures may echo `invalid-request` instead of rpcId.
   if (result['ok'] == false) return RpcError(DshRemoteException.fromJson(result['error']));
   throw DshProtocolException('$endpoint: result is neither ok nor error');
 }

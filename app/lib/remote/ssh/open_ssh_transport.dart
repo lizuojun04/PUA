@@ -10,8 +10,6 @@ import 'open_ssh_config.dart';
 import 'remote_shell.dart';
 import 'ssh_transport.dart';
 
-/// Uses the user's OpenSSH configuration, agent and known_hosts without copying keys.
-/// A private control socket keeps forwards on the same authenticated connection.
 class OpenSshTransport implements SshTransport, SshExecTransport {
   OpenSshTransport._(this.alias, this._lease) {
     done = _lease.done.whenComplete(() {

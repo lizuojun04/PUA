@@ -1,5 +1,3 @@
-// Actual Node Fetch (or its explicitly selected source bundle) plus real HTTP.
-// The optional bundle is test input; no global constructor or builtin is patched.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';

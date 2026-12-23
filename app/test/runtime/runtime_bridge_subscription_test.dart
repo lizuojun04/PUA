@@ -1,6 +1,3 @@
-// Proposed owner-side regression for 5310; not in the production patch.
-// Destination: app/test/runtime/runtime_bridge_subscription_test.dart.
-// Compilation, formatting and execution have not been performed here.
 import 'dart:async';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -38,8 +35,6 @@ void main() {
       for (final subscription in subscriptions) {
         await subscription.cancel();
       }
-      // EOF is independent cleanup after assertions, including a failed baseline.
-      // Its cancel must not count as correct last-listener cancellation.
       final ended = Completer<void>();
       await messenger.handlePlatformMessage(name, null, (_) => ended.complete());
       await ended.future.timeout(const Duration(seconds: 2));
@@ -98,7 +93,6 @@ void main() {
     expect(calls, ['listen'], reason: 'one listener still owns the channel');
 
     await second.cancel();
-    // Wait for the actual mock channel request, not only cancel()'s Future.
     await observed(cancels[0].future);
     await Future<void>.delayed(Duration.zero);
     expect(calls, ['listen', 'cancel']);

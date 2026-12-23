@@ -144,8 +144,6 @@ class _PreviewState extends State<_Preview> {
     super.dispose();
   }
 
-  // Only count distinct Flutter frames that moved the list. This measures
-  // application cadence, not the monitor refresh rate or compositor presents.
   bool _sample(ScrollUpdateNotification event) {
     final binding = SchedulerBinding.instance;
     if (widget.duration == 0 || binding.schedulerPhase != SchedulerPhase.transientCallbacks) return false;

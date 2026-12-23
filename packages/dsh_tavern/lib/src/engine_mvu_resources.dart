@@ -250,8 +250,6 @@ extension _ScriptMvuResources on _ScriptCoordinator {
         final node = engine._store.displayNode(chatId, leaf);
         final own = node.extra['dshgo'];
         final override = own is Map<String, Object?> ? own['tavernState'] : null;
-        // This is the metadata reader's effective state, without the MVU
-        // state reader's legacy hash backfill.
         final state = override is Map<String, Object?> ? override : engine._store.nodeState(chatId, leaf);
         metadata = engine._chatCodec.metadataForState(chat, state);
       }
@@ -321,8 +319,6 @@ extension _ScriptMvuResources on _ScriptCoordinator {
     );
     if (started != null) profile?.record('mvu_history', started);
     if (turnEnvironment case final source?) {
-      // Keep the actual actor and frozen prompt resources, but bind a fresh
-      // macro context to this physical target's current variable table.
       return _MacroEnvironment(
         source.card,
         source.settings,

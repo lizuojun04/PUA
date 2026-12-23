@@ -14,9 +14,6 @@ import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
 
-/** New-only bundle publication on the existing rootfs worker. No runtime or execution grant.
- * The caller binds the original root/epoch and checks it with the write's beginCommit permit.
- * Parent-path checks are not a sandbox against a hostile same-UID directory replacement. */
 internal object PhoneSkillBundleInstaller {
     data class Identity(val name: String, val revision: String, val draftRevision: Long,
         val skillSha256: String, val routeSha256: String)
@@ -27,7 +24,6 @@ internal object PhoneSkillBundleInstaller {
         private val markdown = markdown.copyOf()
         private val route = route.copyOf()
         private val manifest = manifest.copyOf()
-        // Return owned copies, never expose the frozen storage to a writer/caller.
         internal fun bytes(): List<ByteArray> = listOf(markdown.copyOf(), route.copyOf(), manifest.copyOf())
     }
     sealed interface Frozen {
@@ -44,7 +40,6 @@ internal object PhoneSkillBundleInstaller {
     private val NAME = Regex("phone-task-[a-f0-9]{32}")
     private val REVISION = Regex("[a-f0-9]{32}")
 
-    /** Native frozen data only, never Flutter-supplied paths, Markdown or descriptor permissions. */
     fun freeze(name: String, revision: String, draftRevision: Long, markdown: ByteArray, route: ByteArray,
         descriptors: Map<String, PhoneSkillRoute.Descriptor>): Frozen {
         if (!NAME.matches(name)) return Frozen.Refused(PhoneSkillBundleReader.Reason.NAME)
@@ -67,7 +62,6 @@ internal object PhoneSkillBundleInstaller {
 
     fun install(root: File, document: Document, canStage: () -> Boolean, beginCommit: () -> Boolean): Result {
         val identity = document.identity
-        // Reuse the reader validator even for an internally constructed Document.
         if (!NAME.matches(identity.name)) return Result.Refused.INVALID
         val bytes = document.bytes()
         val validated = PhoneSkillBundleReader.validate(identity.name, identity.revision,
@@ -93,7 +87,7 @@ internal object PhoneSkillBundleInstaller {
             for ((index, name) in listOf(".SKILL.tmp", ".route.tmp", ".revision.tmp").withIndex()) {
                 val stage = directory.resolve(name)
                 FileChannel.open(stage, CREATE_NEW, WRITE).use { channel ->
-                    stages.add(stage) // Only after we actually created this file.
+                    stages.add(stage)
                     val buffer = ByteBuffer.wrap(bytes[index])
                     while (buffer.hasRemaining()) channel.write(buffer)
                     channel.force(true)
@@ -101,7 +95,6 @@ internal object PhoneSkillBundleInstaller {
             }
             Files.move(stages[1], directory.resolve("route.json"))
             Files.move(stages[2], directory.resolve("revision.json"))
-            // Sidecars alone are not published. Cancellation may still win this short permit.
             if (!beginCommit()) return Result.Refused.STALE
             attemptedPublication = true
             Files.move(stages[0], directory.resolve("SKILL.md"))
@@ -114,7 +107,6 @@ internal object PhoneSkillBundleInstaller {
                     else Verification.BUNDLE_INVALID)
             }
         } catch (_: FileAlreadyExistsException) {
-            // A target found before a default move is a conflict, not permission to replace it.
             if (!published) return Result.Refused.CONFLICT
             return Result.Unverified(identity, Publication.PUBLISHED, Verification.VERIFICATION_UNAVAILABLE)
         } catch (_: Exception) {
@@ -123,7 +115,6 @@ internal object PhoneSkillBundleInstaller {
             return Result.Refused.IO
         } finally {
             for (stage in stages) runCatching { Files.deleteIfExists(stage) }
-            // Never recursively delete sidecars or another writer's content; only our empty dir.
             if (!attemptedPublication) ownedDirectory?.let { runCatching { Files.delete(it) } }
         }
     }

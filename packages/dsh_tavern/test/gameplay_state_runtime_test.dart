@@ -44,7 +44,6 @@ void main() {
     };
     final savedBefore = _copy(saved);
 
-    // A changed body and order preserve the same per-binding consumption.
     final upgraded = _compose([
       _rules(b, [_rule('same', 10)]),
       StateRuleSource(source: legacy, state: legacyRaw),
@@ -88,7 +87,6 @@ void main() {
     expect(saved, savedBefore);
     expect(_row(first.packRuntime, 'a')['onceEpoch'], 1);
 
-    // An unrelated malformed pack carrier is inert on a legacy invocation.
     final untouched = legacyDefinition
         .startSession(valueExists: true, value: {'n': 0}, packRuntimeExists: true, packRuntime: const [])
         .finish();
@@ -102,7 +100,6 @@ void main() {
     expect(blocked.packRuntime, isEmpty);
     expect(blocked.receipts.map((row) => row['status']), contains('runtime_error'));
 
-    // The core does not turn an invalid old value into a permanent repair lock.
     final repair = _compose(const []).startSession(valueExists: true, value: {'n': 'old'});
     expect(
       repair.apply([

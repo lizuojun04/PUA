@@ -1,4 +1,3 @@
-// OH incoming cache ownership only. A channel receipt is not file consumption.
 import 'package:flutter/services.dart';
 
 class ShareConsumption {
@@ -8,9 +7,6 @@ class ShareConsumption {
   static final _byPath = <String, ShareConsumption>{};
   static final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
-  /// Only ShareIntake's OH branch registers paths from a native-owned batch.
-  /// Reject partial/duplicate registrations instead of assigning ownership
-  /// to an arbitrary file URI later encountered by the link router.
   static ShareConsumption? register(Object? id, List<String> paths, MethodChannel channel) {
     if (id is! String ||
         !_uuid.hasMatch(id) ||
@@ -48,13 +44,9 @@ class ShareConsumption {
   final Set<String> _remaining;
   Future<void>? _completion;
 
-  /// All readers have finished (or explicitly discarded) this batch.
-  /// A failed ACK is not retried and never falls back to deleting by path.
   Future<void> finish() {
     final pending = _completion;
     if (pending != null) return pending;
-    // These indices track unread files, not ACK delivery. Native alone owns
-    // its outstanding quota: a lost reply must not create a second quota here.
     if (identical(_byId[id], this)) _byId.remove(id);
     for (final path in _paths) {
       if (identical(_byPath[path], this)) _byPath.remove(path);
@@ -71,10 +63,7 @@ class ShareConsumption {
   Future<void> _acknowledge() async {
     try {
       await _channel.invokeMethod<bool>('consumed', {'shareId': id});
-      // True settles the native owner; false does not. Neither outcome makes
-      // Dart delete files or retry work whose readers have already finished.
     } catch (_) {
-      // Native retains any unsettled ownership. Do not repeat application work.
     }
   }
 }

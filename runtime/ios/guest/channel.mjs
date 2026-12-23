@@ -1,11 +1,8 @@
-// Explicit raw-channel fallback: ordinary elapsed monotonic timers, not iOS activity time.
 const monotonicDeadline = (ms, reason) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(reason), ms);
   return { signal: controller.signal, [Symbol.dispose]() { clearTimeout(timer); } };
 };
-// A single execution queue over a trusted native GuestChannel. The backend owns
-// mounts and the kernel; JavaScript never treats a signal acknowledgement as exit.
 export class GuestChannelFault extends Error {
   constructor(message, options) {
     super(message, options);
@@ -37,9 +34,6 @@ export class SerialGuestChannel {
 
   get state() { return this.#fault ? 'faulted' : this.#closed ? 'closed' : this.#active ? 'busy' : 'idle'; }
 
-  // channel.exec must synchronously return an operation before starting async IO.
-  // operation.finished includes stream EOF and actual native resource cleanup.
-  // operation.signal sends TERM/KILL independently of the execution queue.
   execute(request, { signal, graceMs, output } = {}) {
     if (!timerRange(graceMs)) throw new TypeError('Invalid guest termination grace');
     if (this.#fault) return Promise.reject(this.#fault);
@@ -74,8 +68,6 @@ export class SerialGuestChannel {
   #break(error) {
     if (this.#fault) return;
     this.#fault = error instanceof GuestChannelFault ? error : new GuestChannelFault('Guest resource exit was not confirmed', { cause: error });
-    // A rejected waiter does not release native ownership. This instance is now
-    // permanently unusable, including after a late exit notification.
     if (this.#active) {
       const job = this.#active;
       if (job.operation && !job.killSent) {
@@ -98,8 +90,6 @@ export class SerialGuestChannel {
       try {
         job.operation = this.#channel.exec(job.request, job.output);
         if (job.cancelling) this.#cancelRunning(job);
-        // The native transport cannot manufacture resourcesSettled from an HTTP
-        // response or the process leader's early exit callback.
         Promise.resolve(job.operation.finished).then(result => {
           if (job.phase === 'settled') return;
           if (result?.resourcesSettled !== true) {

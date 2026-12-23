@@ -1,4 +1,3 @@
-// Internal private staging only: no media validation, publication, index or Session effects.
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -22,7 +21,6 @@ function abortable(promise, signal) {
   });
 }
 
-// Classify only calls to the local file handle, not HTTP/response failures.
 async function storageOperation(operation) {
   try {
     return await operation;
@@ -31,7 +29,6 @@ async function storageOperation(operation) {
   }
 }
 
-/** Bounded sequential writes; exported solely for internal reuse/partial-write regression. */
 export async function writeStagedChunk(handle, chunk, hash, signal) {
   let offset = 0;
   while (offset < chunk.length) {
@@ -43,7 +40,6 @@ export async function writeStagedChunk(handle, chunk, hash, signal) {
   }
 }
 
-/** Factory test option permits only literal loopback HTTP, never a hostname resolving to loopback. */
 export function createStreamStager({ allowLoopback = false, lookup = dnsLookup } = {}) {
   return async function stageDownload(urlValue, { directory, maxBytes = MAX_STAGED_DOWNLOAD_BYTES, timeoutMs = 120_000, signal, ownDownload } = {}) {
     if (typeof urlValue !== 'string' || typeof directory !== 'string' || !isAbsolute(directory) || !Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_STAGED_DOWNLOAD_BYTES
@@ -71,7 +67,6 @@ export function createStreamStager({ allowLoopback = false, lookup = dnsLookup }
     }
     async function removeOwn() {
       if (!created) return true;
-      // Never unlink through a replaced parent or remove a foreign inode.
       try {
         let parent;
         try { parent = await lstat(directory, { bigint: true }); } catch { return false; }
@@ -88,11 +83,7 @@ export function createStreamStager({ allowLoopback = false, lookup = dnsLookup }
       if (!dirIdentity.isDirectory() || dirIdentity.isSymbolicLink() || await realpath(directory) !== directory) fail('permission');
       directoryHandle = await open(directory, constants.O_RDONLY | (constants.O_DIRECTORY ?? 0));
       if (!same(await directoryHandle.stat({ bigint: true }), dirIdentity)) fail('permission');
-      // Probe/sync even an existing directory. Existence is not a durability receipt.
       await storageOperation(directoryHandle.sync());
-      // The installed Direct root already has a durability barrier. Repair every
-      // ancestor below it, including entries another creator left unsynced.
-      // Paths outside that root retain the full filesystem-root barrier.
       const directRoot = globalThis[Symbol.for('dsh.go.direct')]?.root;
       for (let ancestor = directory; ancestor !== directRoot && dirname(ancestor) !== ancestor;) {
         ancestor = dirname(ancestor);
@@ -156,11 +147,8 @@ export function createStreamStager({ allowLoopback = false, lookup = dnsLookup }
       await storageOperation(directoryHandle.sync());
       await guardFile();
       const receipt = { kind: 'private-download', path, bytes, sha256: hash.digest('hex') };
-      // Keep cleanup ownership and the directory handle until the store accepts
-      // this download. Cancellation or a failed claim must not orphan its file.
       await ownDownload?.(receipt);
       active();
-      // Close failures are not silently turned into a successful receipt.
       await storageOperation(directoryHandle.close());
       directoryHandle = undefined;
       active();
@@ -168,7 +156,7 @@ export function createStreamStager({ allowLoopback = false, lookup = dnsLookup }
       return receipt;
     } catch (error) {
       req?.destroy(); response?.destroy();
-      try { await handle?.close(); handle = undefined; } catch { /* removal still required */ }
+      try { await handle?.close(); handle = undefined; } catch {  }
       if (!await removeOwn()) throw new MediaError('cleanup_failed');
       if (control.signal.aborted) throw control.signal.reason;
       throw error instanceof MediaError ? error : new MediaError('network');

@@ -1,18 +1,3 @@
-// The centred logo on a QR code (QrCode.logoPlates), checked against the
-// standard rather than against the encoder:
-//
-// - the plate never covers a finder (with its separator), timing, alignment,
-//   format or version module, and sits exactly on the centre;
-// - the codewords under it stay within budget: at most a third of what level
-//   H corrects, counted in modules, and every block keeps at least a third of
-//   its own correction for blur, glare and downscaling.
-//
-// Function patterns and codeword positions come from ISO/IEC 18004 (Annex E,
-// Table 9, the zigzag placement of 7.7.3), worked out here independently; the
-// model is proven by reading the text back out of codes the encoder made.
-//
-// The logo itself: drawn on whole modules, its centre the code's.
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/share/qr_code.dart';
@@ -20,7 +5,6 @@ import 'package:dsh_app/ui/shell/brand_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Annex E: alignment pattern centres (rows and columns) by version.
 const _alignment = <int, List<int>>{
   1: [],
   2: [6, 18],
@@ -37,7 +21,6 @@ const _alignment = <int, List<int>>{
   13: [6, 34, 62],
 };
 
-/// Table 9, level H: groups of (blocks, codewords per block, data codewords per block).
 const _blocksH = <int, List<(int, int, int)>>{
   4: [(4, 25, 9)],
   5: [(2, 33, 11), (2, 34, 12)],
@@ -46,11 +29,9 @@ const _blocksH = <int, List<(int, int, int)>>{
 
 int _side(int version) => 4 * version + 17;
 
-/// What a module at ([x], [y]) is part of, or null for a data module.
 String? _function(int version, int x, int y) {
   final n = _side(version);
   bool inSquare(int x0, int y0, int side) => x >= x0 && x < x0 + side && y >= y0 && y < y0 + side;
-  // Finders with their one-module separators.
   if (inSquare(0, 0, 8) || inSquare(n - 8, 0, 8) || inSquare(0, n - 8, 8)) return 'finder';
   if (x == 6 || y == 6) return 'timing';
   final centres = _alignment[version]!;
@@ -65,9 +46,6 @@ String? _function(int version, int x, int y) {
   return null;
 }
 
-/// The codeword index each data module carries (7.7.3: two-column zigzag from
-/// the bottom right, skipping the timing column); -1 for function and
-/// remainder modules.
 List<List<int>> _codewordMap(int version) {
   final n = _side(version);
   final map = List.generate(n, (_) => List.filled(n, -1));
@@ -89,8 +67,6 @@ List<List<int>> _codewordMap(int version) {
   return map;
 }
 
-/// The block each codeword of the interleaved stream belongs to (8.6: data
-/// codewords column by column across the blocks, then the error correction).
 List<int> _blockOf(int version) {
   final blocks = [
     for (final (count, total, data) in _blocksH[version]!)
@@ -122,13 +98,10 @@ bool _masked(int mask, int x, int y) => switch (mask) {
   _ => ((x + y) % 2 + x * y % 3) % 2 == 0,
 };
 
-/// The text of a byte-mode level-H [code], read back through the model above.
 String _readBack(QrCode code) {
   final version = code.version;
   final map = _codewordMap(version);
   final blockOf = _blockOf(version);
-  // Codewords in stream order, each from its eight modules in placement order
-  // (most significant bit first), the mask taken off.
   final ordered = List.filled(blockOf.length, 0);
   final seen = List.filled(blockOf.length, 0);
   for (final (x, y) in _placementOrder(version)) {
@@ -138,7 +111,6 @@ String _readBack(QrCode code) {
     ordered[i] |= (dark ? 1 : 0) << (7 - seen[i]++);
   }
   expect(seen.every((b) => b == 8), isTrue, reason: 'every codeword gets eight modules');
-  // De-interleave the data codewords.
   final groups = [
     for (final (count, _, _) in _blocksH[version]!)
       for (var i = 0; i < count; i++) <int>[],
@@ -152,7 +124,6 @@ String _readBack(QrCode code) {
     groups[blockOf[i]].add(ordered[i]);
   }
   final data = [for (final g in groups) ...g];
-  // Mode 0100, an 8-bit count (versions 1–9), then the bytes.
   int bitAt(int i) => data[i >> 3] >> (7 - (i & 7)) & 1;
   int read(int from, int count) => [for (var i = 0; i < count; i++) bitAt(from + i)].fold(0, (v, b) => v << 1 | b);
   expect(read(0, 4), 4, reason: 'byte mode');
@@ -160,7 +131,6 @@ String _readBack(QrCode code) {
   return utf8.decode([for (var i = 0; i < length; i++) read(12 + i * 8, 8)]);
 }
 
-/// Data modules in placement order.
 Iterable<(int, int)> _placementOrder(int version) sync* {
   final n = _side(version);
   var upward = true;
@@ -212,11 +182,9 @@ void main() {
         expect(_function(version, x, y), isNull, reason: '($x, $y) is not a function module');
         expect(plate.contains(x, y), isTrue);
       }
-      // One step out is not the plate.
       expect(plate.contains(plate.start - 1, plate.start), isFalse);
       expect(plate.contains(plate.start + side, plate.start), isFalse);
 
-      // Budget: what level H corrects is half its error-correction codewords per block.
       final groups = [
         for (final (count, total, data) in _blocksH[version]!)
           for (var i = 0; i < count; i++) (total - data) ~/ 2,
@@ -288,7 +256,6 @@ void main() {
         expect(logo.center.dy, moreOrLessEquals(view.center.dy, epsilon: 1e-9));
         expect(logo.width, moreOrLessEquals(plate!.logoSide * cell, epsilon: 1e-9));
         expect(logo.height, logo.width);
-        // The plate's edge (where modules start again) is one module out on every side.
         final edge = (quietZone + plate.start) * cell;
         for (final gap in [
           logo.left - view.left,
@@ -312,12 +279,10 @@ void main() {
     });
 
     testWidgets('a code that would be too fine with a logo is drawn plain', (tester) async {
-      // 58 bytes: version 6 at H, 1.36 per module on the share card's 64.
       final data = 'https://github.com/lizuojun04/PUA/releases/tag/v0.9.15';
       await pump(tester, QrCodeView(data: data, size: 64, quietZone: 3, logo: true));
       expect(find.byKey(QrCodeView.logoKey), findsNothing);
       expect(QrCodeView.codeFor(data, QrEcc.medium, logo: true, size: 64, quietZone: 3).$1.ecc, QrEcc.medium);
-      // The same link on the community sheet's 208 carries it.
       await pump(tester, QrCodeView(data: data, size: 208, quietZone: 1, logo: true));
       expect(find.byKey(QrCodeView.logoKey), findsOneWidget);
     });

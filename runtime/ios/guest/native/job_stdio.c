@@ -43,7 +43,6 @@ int dsh_job_stdio_new(struct dsh_job_stdio *s, unsigned uid, unsigned gid) {
       dsh_job_stdio_close(s);
       return e;
     }
-    // Set before publication; this embedding does not concurrently host exec.
     if (fcntl(ends[0], F_SETFD, FD_CLOEXEC) ||
         fcntl(ends[1], F_SETFD, FD_CLOEXEC)) {
       int e = errno;
@@ -64,8 +63,6 @@ int dsh_job_stdio_new(struct dsh_job_stdio *s, unsigned uid, unsigned gid) {
       int e=errno; fd_close(f); close(ends[i == 0 ? 1 : 0]);
       dsh_job_stdio_close(s); return e;
     }
-    // The new stdin writer OFD is private and unpublished. Failure owns both
-    // ends here; bridge construction never mutates a caller-owned OFD.
     if (i == 0 && fcntl(ends[1], F_SETFL, O_NONBLOCK)) {
       int e=errno; fd_close(f); close(ends[1]);
       dsh_job_stdio_close(s); return e;

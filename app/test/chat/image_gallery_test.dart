@@ -46,7 +46,6 @@ void main() {
     final changed = <int>[];
     await pumpGallery(tester, initial: 1, onPageChanged: changed.add);
     expect(page(1).hitTestable(), findsOneWidget);
-    // One event crosses both pan/drag slops: the image must still yield.
     await tester.dragFrom(const Offset(350, 300), const Offset(-300, 0));
     await tester.pumpAndSettle();
     expect(changed, [2]);

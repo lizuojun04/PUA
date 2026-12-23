@@ -58,8 +58,6 @@ def main():
         second = stage('2-compatible', 'proot', first)
         assert rows[-1]['mode'] == 'proot'
 
-        # New fake links can arise after the initial launch. Preserve the
-        # completed operation and demonstrate the next launch's actual mode.
         home = rows[-1]['profileGuestPath']
         source = home + '/rollback-source.txt'; alias = home + '/rollback-alias.txt'
         content = b'completed PRoot operation survives the next direct preference\n'

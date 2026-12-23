@@ -8,14 +8,12 @@ import { describe, expect, it } from 'vitest';
 
 const worker = resolve(__dirname, '..');
 const fakes = join(worker, 'test/publish-fakes');
-// Existing text fixtures stand in for APK bytes; no build or generated keys.
 const payload = readFileSync(join(fakes, 'forbidden'));
 const previous = readFileSync(join(fakes, 'static_server.py'));
 const digest = createHash('sha256').update(payload).digest('hex');
 const account = '0123456789abcdef0123456789abcdef';
-const TOKEN = 'dshc_' + 'A'.repeat(43); // The existing public fixture in beta.test.ts.
+const TOKEN = 'dshc_' + 'A'.repeat(43);
 
-// Only the ordinary mode's preceding beta uploads are stubbed. DL uses real install.
 const npx = String.raw`#!/usr/bin/env bash
 set -eu
 [[ $# == 13 && "$1 $2 $3 $4 $5" == '--no-update-notifier wrangler r2 object put' ]] || exit 97
@@ -27,7 +25,6 @@ case "$1" in
 esac
 printf '%s\n' "$1" >>"$FAKE_NPX_LOG"
 `;
-// CLI failure control only: stdout can contain a status even when curl fails.
 const failedCurl = String.raw`#!/usr/bin/env bash
 set -eu
 if [[ $# == 12 ]]; then
@@ -88,7 +85,7 @@ describe.each(['ordinary', 'run'])('publish-release.sh %s preflight', (mode) => 
       writeFileSync(join(dir, 'changelog.md'), '## 0.0.0\n### 中文\n本地夹具\n### English\nLocal fixture\n');
       if (existing) {
         writeFileSync(target, status === 200 ? payload : previous);
-        utimesSync(target, 1, 1); // A same-size 200 must reuse, not copy identical bytes again.
+        utimesSync(target, 1, 1);
       }
       writeFileSync(join(bin, 'npx'), npx, { mode: 0o755 });
       for (const cmd of ['wrangler', 'rclone', 'gh', 'ossutil', 'coscli']) symlinkSync(join(fakes, 'forbidden'), join(bin, cmd));
@@ -115,7 +112,6 @@ describe.each(['ordinary', 'run'])('publish-release.sh %s preflight', (mode) => 
         }));
       });
       const lines = (file: string) => readFileSync(join(dir, file), 'utf8').split('\n').filter(Boolean);
-      // Collect all observations before asserting, including writes before a refusal.
       const observed = {
         code: result.code, signal: result.signal, bytes: existsSync(target) ? readFileSync(target).toString('hex') : null,
         reused: existsSync(target) && statSync(target).mtimeMs === 1000,
@@ -201,7 +197,6 @@ fi
           signal: error?.signal ?? null, out: stdout + stderr,
         }));
       });
-      // Seed a complete draft using the actual script and existing local gh fake.
       const seed = await publish();
       expect(seed.code, seed.out).toBe(0);
       const draft = join(ghRoot, '_drafts', tag);

@@ -42,7 +42,6 @@ using StartNode = int (*)(int, char**);
 using StopNode = int (*)();
 using LogSink = std::function<void(const std::string&, const std::string&)>;
 
-// Own exactly one engine thread. Product lifetime is the whole application.
 class Host {
  public:
   explicit Host(LogSink sink = {}) : phone_(lifecycle_), sink_(std::move(sink)) {}
@@ -71,7 +70,7 @@ class Host {
   StopNode stop_node_ = nullptr;
   bool stop_requested_ = false;
   bool stop_delivered_ = false;
-  int capture_wake_ = -1;  // Registered/removed under mutex_ before descriptor close.
+  int capture_wake_ = -1;
   LogSink sink_;
 };
-}  // namespace dsh
+}

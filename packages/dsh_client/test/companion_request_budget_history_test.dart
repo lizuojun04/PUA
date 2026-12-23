@@ -22,7 +22,6 @@ void main() {
           requestBudget: const CompanionMemoryBudget(dailyOutputTokens: 5),
         );
         var store = owner();
-        // Reopen a populated archive without the new lookup, as on upgrade.
         db.execute('DROP INDEX IF EXISTS memory_request_budget_clock');
         db.execute('''
           WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<?)

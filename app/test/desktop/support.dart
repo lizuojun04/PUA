@@ -1,7 +1,3 @@
-// The desktop window over faked providers: the home screen's (test/shell/adaptive), the
-// hive's sample hour, this computer with a phone and a computer paired, and the agents a
-// computer usually has.
-
 import 'dart:io';
 import 'dart:ui' show loadFontFromList;
 
@@ -19,7 +15,6 @@ import 'package:dsh_app/state/hive_state.dart';
 import 'package:dsh_app/state/model_channels_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
-import 'package:dsh_app/ui/hive/hive_page.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
 import 'package:dsh_app/ui/theme/typography.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -35,8 +30,6 @@ import '../shell/adaptive/support.dart';
 
 final desktopNow = DateTime.fromMillisecondsSinceEpoch(hiveNow);
 
-/// The desktop's own sans (AppType.desktopFamily) from the test fonts, so a desktop test
-/// draws letters and not the test engine's boxes.
 Future<void> loadDesktopFonts() async {
   final family = AppType.desktopFamily(Platform.operatingSystem);
   if (family == null) return;
@@ -46,7 +39,6 @@ Future<void> loadDesktopFonts() async {
   }
 }
 
-/// A window [size] at DPR 1, no system insets, as a computer has; the desktop layout on.
 void useDesktop(WidgetTester tester, Size size) {
   debugDesktop = true;
   pairClock = () => desktopNow;
@@ -135,7 +127,6 @@ class FakeComputer extends ThisComputerController {
     );
   }
 
-  /// A phone took the code.
   void arrive(GatewayDevice device) => _set(clearPairing: true, devices: [device, ..._gateway.devices]);
 
   @override
@@ -256,32 +247,21 @@ List<Override> desktopOverrides({
   ),
   desktopLayoutProvider.overrideWith(() => FixedDesktopLayout(layout)),
   if (firstRunDone != null) desktopFirstRunDoneProvider.overrideWith(() => FixedFirstRun(firstRunDone)),
-  // On a computer the App's own device is the computer (hive_state.dart names it so).
   hiveSourcesProvider.overrideWith(
     (ref) => [
       for (final source in (hive ?? hiveSample)())
         source.phone
-            ? HiveSource(
-                host: source.host,
-                name: '这台电脑',
-                phone: true,
-                view: source.view,
-                client: source.client,
-                watch: source.watch,
-              )
-            // The sample's other computer is the one paired in 设备.
+            ? HiveSource(host: source.host, name: '这台电脑', phone: true, view: source.view, watch: source.watch)
             : HiveSource(
                 host: source.host,
                 name: source.name == '书房电脑' ? '公司电脑' : source.name,
                 phone: false,
                 view: source.view,
-                client: source.client,
                 watch: source.watch,
               ),
     ],
   ),
   knownAgentsProvider.overrideWith(() => _Known(knownAgents)),
-  hiveClockProvider.overrideWithValue(() => hiveNow),
   agentNewChatCwdProvider.overrideWithValue('/work/dsh-app'),
   agentBackendsProvider.overrideWith((ref) async => AgentBackendsSnapshot(backends: agents, live: liveAgents)),
   agentLiveProvider.overrideWith((ref) async => liveAgents),
@@ -289,7 +269,6 @@ List<Override> desktopOverrides({
   modelChannelsProvider.overrideWith((ref) async => channels),
 ];
 
-/// The home screen as the desktop app shows it.
 Widget desktopApp({
   Brightness brightness = Brightness.light,
   Locale locale = AppLocale.zhCN,

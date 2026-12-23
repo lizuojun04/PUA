@@ -1,7 +1,5 @@
 import 'package:dsh_client/dsh_client.dart';
 
-/// Capture only the visible dialogue, excluding tool outputs, hidden reasoning
-/// and subsequent replies. Row keys survive incremental transcript updates.
 List<Map<String, String>> dialogueThrough(List<ChatItem> items, {ChatItem? through}) {
   final messages = <Map<String, String>>[];
   for (final item in items) {
@@ -30,7 +28,6 @@ List<Map<String, String>> dialogueThrough(List<ChatItem> items, {ChatItem? throu
 }
 
 bool _sameMessage(ChatItem item, ChatItem selected) => switch ((item, selected)) {
-  // The preview and the full log can assign different sequence numbers.
   (UserChatItem a, UserChatItem b) =>
     a.text == b.text && (b.requestId?.isNotEmpty == true ? a.requestId == b.requestId : a.key == b.key),
   (AssistantChatItem a, AssistantChatItem b) => a.key == b.key && a.text == b.text,

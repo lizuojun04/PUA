@@ -1,12 +1,3 @@
-// 添加 / 编辑一个模型渠道. A preset fills the form and nothing is locked by it:
-// name, addresses (several protocols for an aggregator, one key for all its
-// agents), key, models (asked of the service, or typed when it will not list
-// them) and a connection test up front; how agents reach it and the rest are
-// folded under 高级配置; who runs on it at the end. A new channel is handed
-// to the agents ticked once it is saved; an existing one's switches act at
-// once. The Host keeps the key: after saving only its last characters come
-// back.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' hide SettingsSection;
@@ -38,13 +29,10 @@ import 'channels/channel_switch_flow.dart';
 class ModelChannelPage extends ConsumerStatefulWidget {
   const ModelChannelPage({super.key, this.existing, required this.all, this.forBackend});
 
-  /// The channel being edited; its key is typed again only to change it.
   final ModelChannel? existing;
 
-  /// The Host's channels and agents as the center had them.
   final ModelChannels all;
 
-  /// The agent the channel is being added for: ticked from the start.
   final String? forBackend;
 
   @override
@@ -56,10 +44,8 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
   late final _draft = ChannelDraft(widget.existing);
   late String _clean;
 
-  /// A new channel: who gets it once it is saved.
   final _staged = <String>{};
 
-  /// An existing one: the switch that is being flipped.
   String? _busy;
   var _saving = false;
   String? _badProtocol;
@@ -70,7 +56,6 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
 
   bool get _new => _channel == null;
 
-  /// A new channel, or one whose key the Host has lost: a key has to be typed.
   bool get _needsKey => _new || !_channel!.hasKey;
   List<ModelChannelTarget> get _targets => widget.all.targets;
 
@@ -79,7 +64,6 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
     super.initState();
     _clean = _draft.signature();
     if (_new) {
-      // pi holds many: a new channel goes to it as well, unless unticked.
       for (final target in _targets) {
         final wanted = target.backend == widget.forBackend || (target.many && target.installed);
         if (wanted && _couldServe(target)) _staged.add(target.backend);
@@ -133,7 +117,6 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
       _keyError = _needsKey && key.isEmpty ? l10n.agentApiKeyMissing : null;
       _badProtocol = _draft.badEndpoint;
       _endpointError = _badProtocol == null ? null : l10n.agentApiKeyUrlInvalid;
-      // A known service's agents know its models; an address of one's own has to name them.
       _modelError = presetOfEndpoints(endpoints) == null && _draft.models.isEmpty ? l10n.channelModelsMissing : null;
       _error = null;
     });
@@ -160,7 +143,6 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
       final failed = <String>[];
       var restart = false;
       for (final target in _targets.where((t) => staged.contains(t.backend))) {
-        // Offered here, refused by the Host: said, not skipped silently.
         if (!saved.fits.contains(target.backend)) {
           if (_couldServe(target)) failed.add(target.label);
           continue;
@@ -202,7 +184,6 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
     }
   }
 
-  /// A new channel's switch is only remembered; an existing one's acts at once.
   Future<void> _toggle(String backend, bool on) async {
     if (_new) {
       Feel.tick();
@@ -218,14 +199,12 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
       if (target != null && target.many) {
         _channel = await actions.use(channel.id, backend, on: on);
       } else {
-        final current = target?.active ?? widget.all.usedBy(backend)?.id;
         await switchChannelWithNotice(
           context,
           ref,
           backend: backend,
           agentLabel: _labelOf(backend),
           channel: on ? channel : null,
-          current: on ? current : channel.id,
         );
         final all = await ref.read(modelChannelsProvider.future).catchError((_) => null);
         _channel = all?.channels.where((c) => c.id == channel.id).firstOrNull ?? _channel;
@@ -291,7 +270,6 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
             ChannelModelsSection(
               draft: _draft,
               enabled: enabled,
-              // The saved key is used while none is typed, when the Host still has it.
               channelId: channel != null && channel.hasKey ? channel.id : null,
               modelError: _modelError,
               onModelsEdited: () => setState(() => _modelError = null),

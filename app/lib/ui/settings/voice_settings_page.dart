@@ -34,7 +34,6 @@ String voiceModeLabel(L10n l10n, VoiceMode mode) => switch (mode) {
   VoiceMode.cloud => l10n.voiceModeCloud,
 };
 
-/// The 朗读 voice in a few words, for its row.
 String speechVoiceLabel(L10n l10n, CompanionVoiceSettings? voice) => switch (voice) {
   null => '',
   CompanionVoiceSettings(source: CompanionVoiceSource.deepseek, deepseekVoice: 'tide') =>
@@ -47,10 +46,8 @@ String speechVoiceLabel(L10n l10n, CompanionVoiceSettings? voice) => switch (voi
   CompanionVoiceSettings(source: CompanionVoiceSource.custom) => l10n.companionVoiceCustom,
 };
 
-/// The model's name as its authors write it (not translated).
 const voiceModelName = 'SenseVoice'; // l10n:keep model name
 
-/// Why a model download stopped, as one short sentence.
 String voiceModelFailureText(L10n l10n, VoiceModelFailure? failure, {int? neededBytes}) => switch (failure) {
   VoiceModelFailure.network => l10n.voiceModelFailNetwork,
   VoiceModelFailure.timeout => l10n.voiceModelFailTimeout,
@@ -62,11 +59,6 @@ String voiceModelFailureText(L10n l10n, VoiceModelFailure? failure, {int? needed
   VoiceModelFailure.unknown || null => l10n.voiceModelFailUnknown,
 };
 
-/// A download the person asked for: the card's 下载, 继续下载, 重试 and 重新下载
-/// ([again]: the whole model comes again) and the failure notice's 重试. All of
-/// them ask the same way before using mobile data. (The download chosen during
-/// setup, and one going on after the app was killed, start by themselves: the
-/// size was shown when the person chose it.)
 Future<void> downloadVoiceModel(BuildContext context, WidgetRef ref, {bool again = false}) async {
   final controller = ref.read(voiceModelProvider.notifier);
   if (await controller.metered()) {
@@ -120,7 +112,6 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
   @override
   void initState() {
     super.initState();
-    // What is on disk may have changed since the controller last looked.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(activeHostProvider).kind != HostKind.relay) {
         unawaited(ref.read(voiceModelProvider.notifier).refresh());
@@ -218,7 +209,6 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
           SettingsSection(
             title: l10n.speechLiveSection,
             footer: Text(ohos ? l10n.speechLiveSystemFooter : l10n.speechLiveFooter),
-            // HarmonyOS captions use its own recognizer: nothing to download.
             children: [ohos ? const SystemAsrCard() : const StreamingAsrModelCard()],
           ),
         SettingsSection(
@@ -284,7 +274,6 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
   }
 }
 
-/// The person's own cloud recognizer (OpenAI-compatible): saved as typed.
 class _CloudAsrForm extends ConsumerStatefulWidget {
   const _CloudAsrForm();
 
@@ -343,7 +332,6 @@ class _CloudAsrFormState extends ConsumerState<_CloudAsrForm> {
     final l10n = context.l10n;
     Widget field(TextEditingController c, String hint, {bool secret = false, bool url = false}) => TextField(
       controller: c,
-      // Not before the saved values are in: they would replace what was typed.
       enabled: _filled,
       onChanged: (_) => _edited(),
       obscureText: secret && _obscure,
@@ -388,14 +376,11 @@ class _CloudAsrFormState extends ConsumerState<_CloudAsrForm> {
   }
 }
 
-/// The model's status, progress and actions, inside the settings card.
 class VoiceModelCard extends ConsumerWidget {
   const VoiceModelCard({super.key});
 
-  /// Card edge → content, on all four sides.
   static const padding = EdgeInsets.fromLTRB(SettingsMetrics.inset, 14, SettingsMetrics.inset, SettingsMetrics.inset);
 
-  /// Between two buttons in a row.
   static const buttonGap = 12.0;
 
   @override
@@ -494,7 +479,6 @@ class VoiceModelCard extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
-            // The name on the left edge, the status flush with the right one.
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -565,16 +549,12 @@ class VoiceModelCard extends ConsumerWidget {
     final controller = ref.read(voiceModelProvider.notifier);
     final deleted = await controller.delete();
     if (!deleted && context.mounted) {
-      // A download that has not stopped yet: nothing was touched, later works.
       final text = controller.downloadStopping ? l10n.voiceModelDeleteStopping : l10n.voiceModelDeleteFailed;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     }
   }
 }
 
-/// The streaming recognizer for live captions: download (about 198 MB), progress, delete.
-/// HarmonyOS's own recognizer for live captions: what its probe says now, and a
-/// retry when it was busy or failed. It never downloads or deletes anything.
 class SystemAsrCard extends ConsumerWidget {
   const SystemAsrCard({super.key});
 
@@ -648,7 +628,6 @@ class StreamingAsrModelCard extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
-    // The download you watched finished: live captions are ready.
     ref.listen(streamingAsrModelProvider.select((m) => m.status), (before, now) {
       if (now == StreamingAsrModelStatus.ready &&
           (before == StreamingAsrModelStatus.downloading || before == StreamingAsrModelStatus.verifying)) {
@@ -767,15 +746,12 @@ class StreamingAsrModelCard extends ConsumerWidget {
   }
 }
 
-/// One or two equal-width buttons: side by side when every label fits its
-/// half, otherwise stacked full width (narrow screens, large text).
 class _Actions extends StatelessWidget {
   const _Actions({super.key, required this.labels, required this.children});
 
   final List<String> labels;
   final List<Widget> children;
 
-  /// A Material 3 button's own side padding, both sides.
   static const _buttonPadding = 48.0;
 
   @override

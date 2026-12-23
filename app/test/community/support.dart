@@ -1,13 +1,9 @@
-// A community.json with every kind of entry, a matching market index and a
-// scripted HTTP fake for the 社区 tests.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:dsh_app/update/update_http.dart';
 
-/// Everything filled in (example values, not the shipped ones).
 String sampleFeed({int revision = 7, String tagline = '开源项目，欢迎点星'}) => jsonEncode({
   'schema': 1,
   'revision': revision,
@@ -48,7 +44,6 @@ String sampleFeed({int revision = 7, String tagline = '开源项目，欢迎点�
   ],
 });
 
-/// Serves [bodies] by URL; a missing URL is a dead host.
 class ScriptedHttp implements UpdateHttp {
   ScriptedHttp(this.bodies, {this.statuses = const {}});
 

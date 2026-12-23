@@ -1,23 +1,3 @@
-// 设置 › 手机操控 › 始终允许: a switch and the apps it covers. Turning it on
-// asks once each time (a one-sentence danger notice); turning it off is one tap.
-// Adding only picks a package name: the modal channel has no installed-app
-// list, so the app is named the same way 应用名单 does it.
-//
-// ```
-//   始终允许
-//   ╭──────────────────────────────────╮
-//   │ ⚿ 始终允许                  ( ●) │
-//   │   不再询问就把内容发到你选的应用   │
-//   ╰──────────────────────────────────╯
-//   ╭──────────────────────────────────╮
-//   │ ▶ 淘宝                      移除 │
-//   │ ▶ 微信                      移除 │
-//   ╰──────────────────────────────────╯
-//   ╭──────────────────────────────────╮
-//   │ ＋ 添加应用                      │
-//   ╰──────────────────────────────────╯
-// ```
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -33,7 +13,6 @@ import '../features/feature_kit.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 
-/// The row value for 始终允许: 未开启 / 已允许 N 个应用; null while unread.
 String? phoneAlwaysAllowSummary(L10n l10n, PhonePolicies? policies) {
   if (policies == null) return null;
   return policies.alwaysAllowEnabled
@@ -49,7 +28,6 @@ class PhoneAlwaysAllowPage extends ConsumerStatefulWidget {
 }
 
 class _PhoneAlwaysAllowPageState extends ConsumerState<PhoneAlwaysAllowPage> {
-  /// A write is in flight: the switch and the list wait.
   bool _busy = false;
 
   PhoneController get _phone => ref.read(phoneProvider.notifier);
@@ -57,7 +35,6 @@ class _PhoneAlwaysAllowPageState extends ConsumerState<PhoneAlwaysAllowPage> {
   @override
   void initState() {
     super.initState();
-    // Fresh: the lists may have changed since the provider's last read.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_phone.refresh());
     });
@@ -83,7 +60,6 @@ class _PhoneAlwaysAllowPageState extends ConsumerState<PhoneAlwaysAllowPage> {
       );
       if (confirmed != true || !mounted) return;
     }
-    // Read again after the dialog: another write may have landed meanwhile.
     final current = ref.read(phoneProvider).policies;
     if (current == null) return;
     await _write(enabled: on, packages: current.alwaysAllowPackages);
@@ -190,8 +166,6 @@ class _PhoneAlwaysAllowPageState extends ConsumerState<PhoneAlwaysAllowPage> {
   }
 }
 
-/// A package name to add to 始终允许. The same field and format check as
-/// 应用名单's 添加 App, without the rule picker.
 class _AddAppDialog extends StatefulWidget {
   const _AddAppDialog();
 

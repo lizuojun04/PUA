@@ -34,8 +34,6 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
     config.timeoutIntervalForRequest = 4
     return URLSession(configuration: config, delegate: self, delegateQueue: nil)
   }
-  // nativeLibrary is the already loaded DshNodeHost framework handle, retained
-  // by NativeEngine for the lifetime of the runner and its linked modules.
   init(presenter: @escaping () -> UIViewController?, runtimeCurrent: @escaping () -> Bool,
        nativeLibrary: UnsafeMutableRawPointer) throws {
     guard let arm = dlsym(nativeLibrary, "dsh_ios_phone_arm"),
@@ -54,8 +52,6 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
     completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
 
-  // Only public generation and endpoint directory go in the Cordis overlay.
-  // Secret exists only in Swift, C memory and the consuming Node environment.
   func prepare(in cache: URL) throws -> (directory: URL, runId: String) {
     retire()
     let generation = UUID().uuidString.lowercased()
@@ -77,8 +73,6 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
     IOSPhoneControl.shared.bind(self)
     return (directory, generation)
   }
-  // Start once the host has accepted startup. runtimeCurrent must additionally
-  // bind the EngineChannel generation and running token captured for this launch.
   func startPolling() {
     guard poller == nil, let generation = runId else { return }
     poller = Task { [weak self] in
@@ -108,8 +102,6 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
     guard current(), runtimeCurrent() else { return ["current": false] }
     finishingPhoneTask = true
     defer { finishingPhoneTask = false }
-    // The turn-end event can beat the final result POST's acknowledgement.
-    // Allow that exact operation to retire, without claiming another request.
     let until = Date().addingTimeInterval(5)
     while active != nil, current(), runtimeCurrent(), Date() < until {
       try? await Task.sleep(nanoseconds: 50_000_000)
@@ -155,7 +147,6 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
     }
     runner.finish()
   }
-  // Called directly from didEnterBackground. No pending consent crosses a background hop.
   func enteredBackground() {
     browser.enteredBackground()
     guard let request = active else { return }
@@ -210,8 +201,6 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
         }
         return
       }
-      // With the app away, only what needs nobody on screen: a turn the system is letting go on
-      // can keep browsing a site already approved. The rest waits for the app to come back.
       let inFront = UIApplication.shared.applicationState == .active
       let (status, bytes) = try await post("claim", ["background": !inFront])
       guard runId == generation, runtimeCurrent(), status == 200,
@@ -243,15 +232,12 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
             self.active = nil; self.operation = nil
             return
           }
-          // The tool call has to still be waiting for this, now and after any question to the user.
           let current = { [weak self] in
             self?.current(request) == true && request.expiresAt > Date().timeIntervalSince1970 * 1000
           }
           let result: IOSPhoneOutcome
           if kind.hasPrefix("runner-") {
             IOSPhoneControl.shared.begin(request, bridge: self)
-            // The runner checks its native task grant before beginning each
-            // still-live call; ordinary calls need no foreground round trip.
             result = await self.runner.run(request, authorize: { [weak self] in
               guard let self, self.current(request) else { return false }
               let begun = (try? await self.post("begin", ["id": request.id]))?.0 == 200
@@ -302,21 +288,16 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
           } catch { return false }
         })
         guard self.current(request) else { return }
-        // A failed result upload is never permission to repeat a system action.
         _ = try? await self.post("result", ["id": request.id, "text": result.text, "isError": result.isError])
         guard self.active?.id == request.id else { return }
         self.active = nil; self.operation = nil
       }
     } catch {
-      // Socket loss cannot authorize or replay anything. The per-call deadline and
-      // EngineChannel's runtime stop/restart retire the outstanding request.
       if let request = active, request.expiresAt <= Date().timeIntervalSince1970 * 1000 { actions.cancel(request.id) }
     }
   }
 }
 
-/// Shares the iOS task lifecycle with the existing Flutter turn-end controller.
-/// Task ownership comes from the authenticated engine request, not the visible chat.
 @MainActor
 final class IOSPhoneControl: NSObject, FlutterStreamHandler {
   enum Phase {
@@ -427,8 +408,6 @@ final class IOSPhoneControl: NSObject, FlutterStreamHandler {
     requestID = request.id
     update(.awaitingConfirmation, request: request, bridge: bridge)
   }
-  /// Only native fixed phases enter PiP; never tool arguments or clipboard data.
-  /// A late callback cannot update a newer request, task, or runtime owner.
   func update(_ phase: Phase, request: IOSPhoneRequest, bridge: IOSPhoneBridge) {
     guard self.bridge === bridge, active, !paused,
       owner == request.owner.sessionId, ownerRunID == request.runId,

@@ -1,8 +1,5 @@
 import Foundation
 
-/// The actual Node runner /result limits, applied before its HTTP POST. An
-/// oversized answer becomes a small error for the same call, so a size-limit
-/// rejection need not leave Node executing. It never clips or replays actions.
 enum IOSPhoneResultEnvelope {
   static let textBytes = 512 * 1024
   static let imageBytes = 880 * 1024
@@ -21,8 +18,6 @@ enum IOSPhoneResultEnvelope {
       guard encoded.utf8.count <= imageBase64Bytes else { return failure }
       result["image"] = encoded
     }
-    // JSON escaping can make a legal text/image pair exceed the total body
-    // limit. Count the complete envelope, including both ownership fields.
     guard let data = try? JSONSerialization.data(withJSONObject: result), data.count <= bodyBytes else {
       return failure
     }

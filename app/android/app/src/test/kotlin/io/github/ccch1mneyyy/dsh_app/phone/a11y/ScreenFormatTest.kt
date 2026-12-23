@@ -89,7 +89,6 @@ class ScreenFormatTest {
         assertFalse(unreadable.text.contains(ScreenFormat.POOR_TREE_NOTE))
         assertTrue(unreadable.text.contains("这一屏读不到"))
 
-        // 同样的空树,没有"被过滤"的证据时,照旧说文字信息不足。
         val poor = ScreenFormat.format(ScreenInput("s2", "GitHub", "com.github.android", 400, 800, false, windows))
         assertTrue(poor.text.contains(ScreenFormat.POOR_TREE_NOTE))
     }
@@ -157,7 +156,6 @@ class ScreenFormatTest {
         assertEquals(1, policyReads)
     }
 
-    /** vivo's calculator: the display EditText reads "" with no hint while it shows 12+30. */
     @Test fun anInputWithoutAShownHintIsNotCalledEmpty() {
         val display = format(UiNode(className = "android.widget.EditText", text = "", hint = "",
             viewId = "com.android.bbkcalculator:id/formula", bounds = Box(0, 100, 300, 150), clickable = true, editable = true))
@@ -166,7 +164,6 @@ class ScreenFormatTest {
         val search = format(UiNode(className = "android.widget.EditText", text = "搜索", showingHint = true,
             bounds = Box(0, 100, 300, 150), editable = true))
         assertTrue(search.text, search.text.lines().single { it.contains("搜索") }.contains("空"))
-        // Hint metadata alone is not a hint on screen.
         val hinted = format(UiNode(className = "android.widget.EditText", hint = "昵称",
             bounds = Box(0, 100, 300, 150), editable = true))
         assertFalse(hinted.text, hinted.text.lines().single { it.contains("昵称") }.contains("空"))

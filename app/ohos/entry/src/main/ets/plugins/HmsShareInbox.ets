@@ -1,5 +1,3 @@
-// HMS ShareKit inbox (compiled via --hms-stubs; verify on device).
-// EntryAbility explicitly forwards first/subsequent Want; normal launches never read share data.
 import type { systemShare } from '@kit.ShareKit';
 import { ShareKit, loadShareKit } from './HmsKits';
 import common from '@ohos.app.ability.common';
@@ -54,8 +52,6 @@ export class HmsShareInbox {
   }
 
   static detach(owner: FlutterPluginBinding): void {
-    // A replaced engine still owns its delivered batches. Pending/read-in-flight
-    // arrivals have not reached Dart and retain the original cross-engine queue.
     for (const arrival of HmsShareInbox.delivered) {
       if (arrival.owner === owner) HmsShareInbox.finish(arrival).catch(() => {});
     }
@@ -69,8 +65,6 @@ export class HmsShareInbox {
       value.owner === owner && value.shareId === token);
     if (!arrival || arrival.cleanup) return false;
     await HmsShareInbox.finish(arrival);
-    // discard uses the existing best-effort safe cleanup. This acknowledges
-    // consumption, not guaranteed physical deletion of every cache file.
     return true;
   }
 
@@ -104,7 +98,6 @@ export class HmsShareInbox {
       arrival.event = problem('unreadable'); HmsShareInbox.flush(); return true;
     }
     HmsShareInbox.reading++;
-    // 先保留到达顺序和在途额度；首次加载只影响真实分享，不等待 Dart ready。
     try {
       loadShareKit().then((kit: ShareKit): Promise<systemShare.SharedData> => kit.getSharedData(want)).then((data: systemShare.SharedData) => {
         return HmsShareInbox.read(arrival, data.getRecords(), context.abilityInfo.bundleName);
@@ -139,11 +132,10 @@ export class HmsShareInbox {
       const input = new ShareInput(record.uri, name, typeof record.utd === 'string' ? incomingMime(record.utd) : null);
       inputs.push(input);
     }
-    // 同一批的全部合格 URI 先请求 FD；不让后面的临时授权等到前一个文件复制结束。
     await Promise.all(inputs.map(async (input: ShareInput): Promise<void> => {
       if (!externalShareUri(input.uri, own)) return;
       try { input.file = await fs.open(input.uri, fs.OpenMode.READ_ONLY | fs.OpenMode.NONBLOCK); }
-      catch (_error) { /* 每个项目单独报告 unreadable。 */ }
+      catch (_error) {  }
     }));
     const files: Map<string, Any>[] = [];
     let batch: ShareBatch | undefined;
@@ -170,7 +162,7 @@ export class HmsShareInbox {
       throw error as Error;
     } finally {
       for (const input of inputs) {
-        if (input.file) { try { await fs.close(input.file); } catch (_error) { /* OS teardown may close it. */ } }
+        if (input.file) { try { await fs.close(input.file); } catch (_error) {  } }
       }
     }
   }

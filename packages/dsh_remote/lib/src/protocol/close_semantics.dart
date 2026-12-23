@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// Ported from ds-harness-remote 77604776 packages/protocol/src/close-semantics.ts.
 
-/// Close reasons, not bare application codes, distinguish a Server restart
-/// from heartbeat expiry. Unknown application codes are terminal.
 class ControlCloseClassification {
   const ControlCloseClassification({
     required this.serverShutdown,

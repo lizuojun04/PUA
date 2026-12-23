@@ -1,6 +1,3 @@
-// The hub's queue for ACP agents, which take one prompt at a time: input sent
-// while a turn runs waits in the hub and runs after it, announced with the
-// same pending.changed events Claude and Codex emit for their own queues.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +11,6 @@ import { createAgentCommands as bridgeCommands, runAgentCommand as bridgeRun } f
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const ok = reply => { assert.equal(reply.ok, true, JSON.stringify(reply.error)); return reply.result; };
 
-/** Behaves like the ACP adapter: one prompt at a time, no steering. */
 function acpSession(backendId, sessionId, cwd) {
   const listeners = new Set();
   let turn = 0;
@@ -56,7 +52,6 @@ function acpSession(backendId, sessionId, cwd) {
   return session;
 }
 
-/** A native backend: it queues for itself, so the hub hands everything on. */
 function nativeSession(backendId, sessionId, cwd) {
   const session = {
     ref: { backendId, sessionId }, cwd, status: 'running', capabilities: {}, submitted: [],
@@ -116,7 +111,6 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     session.finish();
     assert.deepEqual(session.submitted, ['a', 'b']);
     await tick();
-    // Claimed as its user row appears, just before it.
     const claimedB = seen.findIndex(event => event.type === 'pending.changed' && event.claimed?.[0] === 'b');
     assert.deepEqual(seen[claimedB], { type: 'pending.changed', items: items('c'), claimed: ['b'] });
     assert.equal(seen[claimedB + 1].type, 'user.message');
@@ -129,7 +123,6 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     session.finish();
     await tick();
     assert.deepEqual(session.submitted, ['a', 'b', 'c']);
-    // Idle and nothing waiting: a follow-up is simply the next turn, a steer too.
     assert.deepEqual(ok(await f.submit(key, 'd', 'steer')), { accepted: true });
     assert.deepEqual(session.submitted, ['a', 'b', 'c', 'd']);
   });
@@ -143,9 +136,7 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     session.finish();
     await tick();
     assert.deepEqual(pending().find(event => event.dropped), { type: 'pending.changed', items: items('c', 'd'), dropped: ['b'] });
-    // Nothing is sent again: the next one runs instead.
     assert.deepEqual(session.submitted, ['a', 'b', 'c']);
-    // An exception does not prove d never ran: it is not held for sending again.
     session.refuse = 'throw';
     session.finish();
     await tick();
@@ -213,7 +204,6 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     await f.call({ op: 'settings', idleMinutes: 0 });
     session.finish();
     await tick();
-    // Idle, nobody attached, but b still waits for the cancel to settle.
     assert.deepEqual(session.submitted, ['a']);
     assert.equal(f.hub.liveSessions().length, 1);
     answer.resolve({ stillQueued: [], outcome: 'confirmed' });

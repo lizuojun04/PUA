@@ -1,4 +1,3 @@
-// Pure admission/queue/transaction logic. No launcher and no platform globals.
 export class ManagedSkillOwner {
   private alive: boolean = true;
   get attached(): boolean { return this.alive; }
@@ -185,7 +184,6 @@ export async function installManagedSkill(storage: ManagedSkillStorage, request:
     let tooLarge = false;
     request.files.forEach((text: string, path: string) => {
       if (tooLarge) return;
-      // OH TextEncoder replaces malformed UTF-16; Kotlin's encoder rejects it.
       if (!validManagedSkillUtf16(text)) throw new Error('Invalid UTF-16');
       const data = storage.encode(text);
       total += data.byteLength;
@@ -302,7 +300,6 @@ export class ManagedSkillQueue {
   private respond(job: ManagedSkillJob, outcome: ManagedSkillOutcome): void {
     if (job.responded) return;
     job.responded = true;
-    // The deferred callback retains permission and result, not a replaced bundle.
     const permission = job.permission; const callback = job.callback;
     this.deliver(() => {
       const current = permission.current() && outcome.reason !== 'stale' && outcome.reason !== 'cancelled';

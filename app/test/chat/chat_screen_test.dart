@@ -310,7 +310,6 @@ void main() {
   });
 
   group('direct question answers', () {
-    // The question card has its own (folded) 「其他回答」 field.
     final field = find.descendant(of: find.byType(Composer), matching: find.byType(TextField));
     for (final count in [1, 2]) {
       testWidgets('$count questions choose the appropriate send route', (tester) async {
@@ -477,12 +476,10 @@ void main() {
     final composer = tester.getRect(find.byType(Composer));
     expect(strip.left, 12);
     expect(composer.left, 12);
-    // One row: the chip is as high as the strip, on its line, flush with the composer's right edge.
     expect(chip.top, strip.top);
     expect(chip.height, strip.height);
     expect(chip.left - strip.right, DockStackMetrics.accessoryGap);
     expect(chip.right, moreOrLessEquals(composer.right, epsilon: 0.01));
-    // Its words first, then only its icons; read out whole all along.
     expect(find.text('自动允许中'), findsOneWidget);
     await tester.pump(StripRiskChip.wordsFor);
     await pumpFrames(tester);
@@ -491,7 +488,6 @@ void main() {
     expect(auto.hasAction(SemanticsAction.tap), isTrue);
     final activity = tester.getSemantics(find.byType(ActivityStrip)).getSemanticsData();
     expect(activity.hasAction(SemanticsAction.tap), isTrue);
-    // One tap turns it off.
     await tester.tap(find.byType(StripRiskChip));
     await pumpFrames(tester, 4);
     expect(harness.controllers['s1']!.autoApproveToggles, [false]);
@@ -540,9 +536,8 @@ void main() {
       await pumpFrames(tester, 2);
       final pending = containerOf(tester).read(pendingModelProvider)!;
       expect(pending.model, 'deepseek-flash');
-      // Effort carried over because the flash model supports it.
       expect(pending.reasoningEffort, 'high');
-      await tester.tapAt(const Offset(20, 120)); // dismiss the sheet
+      await tester.tapAt(const Offset(20, 120));
       await pumpFrames(tester, 4);
 
       await tester.enterText(find.byType(TextField), '你好');
@@ -594,7 +589,6 @@ void main() {
     });
 
     testWidgets('本对话都允许 allows this request and turns on auto mode', (tester) async {
-      // The first-time notice reads whether it was silenced.
       SharedPreferences.setMockInitialValues({});
       final harness = ChatHarness(session: 's1', states: {'s1': conversationState()});
       await pumpScreen(tester, harness);
@@ -603,19 +597,16 @@ void main() {
       await tester.tap(find.text('本对话都允许'));
       await pumpFrames(tester, 4);
       final chat = harness.controllers['s1']!;
-      // Said once first: the whole conversation stops asking.
       expect(find.text('本对话都允许？'), findsOneWidget);
       expect(chat.allowAllRequests, isEmpty);
       await tester.tap(find.byKey(const ValueKey('risk-confirm')));
       await pumpFrames(tester, 4);
       expect(chat.allowAllRequests.single.eventId, approval.eventId);
       expect(chat.responses, isEmpty);
-      // The auto-allowed request no longer shows a card; the mode is visible.
       expect(find.text('允许运行这条命令？'), findsNothing);
       expect(find.text('等待确认'), findsNothing);
       expect(find.text('自动允许中'), findsOneWidget);
 
-      // One tap on the pill turns it off.
       await tester.tap(find.text('自动允许中'));
       await pumpFrames(tester, 4);
       expect(chat.autoApproveToggles, [true, false]);
@@ -636,7 +627,6 @@ void main() {
         find.descendant(of: find.byType(Composer), matching: find.byType(TextField)),
       );
       expect(field.controller!.text, '/pua-guide 「本对话都允许」会放行哪些操作？怎么关掉？');
-      // Waits for the person to send it.
       expect(harness.sessions.creates, 0);
     });
 
@@ -660,7 +650,6 @@ void main() {
       expect(find.text('允许运行这条命令？'), findsNothing);
       expect(find.text('本对话都允许'), findsNothing);
       expect(find.text('自动允许中'), findsOneWidget);
-      // Nothing is waiting on the person any more.
       expect(find.descendant(of: find.byType(ChatHeader), matching: find.text('等你确认')), findsNothing);
       expect(find.text('生成中'), findsOneWidget);
     });
@@ -680,7 +669,6 @@ void main() {
       await tester.pump();
       expect(harness.controllers['s2']!.cancels, 1);
 
-      // With text in the field the same button sends (DSH queues it).
       await tester.enterText(find.byType(TextField), '再补充一句');
       await pumpFrames(tester, 3);
       expect(find.byIcon(AppIcons.stopGenerating), findsNothing);
@@ -788,7 +776,6 @@ void main() {
       expect(position.maxScrollExtent, greaterThan(0));
       expect(position.pixels, closeTo(position.maxScrollExtent, 1));
 
-      // The reader scrolls up: new tokens must not drag the view.
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
       await pumpFrames(tester, 6);
       final held = listPosition(tester).pixels;
@@ -797,7 +784,6 @@ void main() {
       expect(listPosition(tester).pixels, closeTo(held, 1));
       expect(find.byIcon(AppIcons.scrollToBottom), findsOneWidget);
 
-      // Jump back down and follow again.
       await tester.tap(find.byIcon(AppIcons.scrollToBottom));
       await pumpFrames(tester, 6);
       position = listPosition(tester);
@@ -814,7 +800,6 @@ void main() {
       await pumpScreen(tester, harness);
       final chat = harness.controllers['s6']!;
 
-      // Scroll to the top of what is loaded: the list asks for more.
       await tester.fling(find.byType(CustomScrollView), const Offset(0, 3000), 3000);
       await pumpFrames(tester, 10);
       expect(chat.loadOlderCalls, greaterThan(0));

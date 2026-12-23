@@ -1,4 +1,3 @@
-// 动态 Native 模块的 default 对象遵循公开 ArkTS import 约定；目标装载仍待真机核实。
 import type { HostState, HostEvent, HostOptions, HostLifecycleSnapshot, HostPhoneSnapshot, HostPhoneKey } from 'libdsh_host.so';
 import { RuntimeChannelError } from './RuntimeCore';
 
@@ -19,8 +18,6 @@ export interface NativeHostModule {
   openUserFile(root: string, relative: string): number;
 }
 
-// Configured synchronously by the process-wide RuntimeController. A consumer
-// that arrives earlier must fail closed, never bypass recovery initialization.
 export interface NativeRecoveryGate {
   prepare: () => Promise<void>;
   check: () => void;
@@ -51,7 +48,6 @@ async function importNative(gate: NativeRecoveryGate): Promise<NativeHostModule>
   const id = await gate.begin();
   let settled = false;
   try {
-    // No await between this admission check and the only dynamic import.
     gate.check();
     touched = true;
     const module: ESObject = await import('libdsh_host.so');
@@ -74,13 +70,10 @@ export async function loadNativeHost(): Promise<NativeHostModule> {
   gate.check();
   if (loading === null) {
     loading = importNative(gate).catch((error: Error): NativeHostModule => {
-      // Recovery preparation can fail before import is even attempted. Only
-      // that shared task may be retried; a touched DSO remains process-sticky.
       if (!touched) loading = null;
       throw error;
     });
   }
-  // Keep failures after touching the DSO, including missing exports or finish I/O.
   const host = await loading;
   gate.check();
   return host;

@@ -16,7 +16,6 @@ class BackgroundCompactCompletenessTest(
             Element(1, "按钮", "保留A", Region.MIDDLE),
             Element(2, "文本", "保留B", Region.MIDDLE),
         )
-        // Omitted argument models absent metadata without a test-only sentinel.
         val text = if (nativeOverflow == null) {
             BackgroundTree.render("b1", "Demo", true, false, elements,
                 background = true, poorTree = false, detailed = false, treeComplete = complete)

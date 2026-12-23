@@ -1,4 +1,3 @@
-// Explicit host-only provider injection, not the Riverpod implementation.
 class Provider<T> {
   Provider(this.create);
   final T Function(Ref) create;

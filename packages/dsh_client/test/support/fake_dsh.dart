@@ -3,10 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// Minimal in-process imitation of `dsh web` 0.2.0-rc.2's carrier: launch
-/// token login, cookie check, Host/Origin fence, `POST /api/<endpoint>`
-/// envelopes and the `/api/remote.mux` WebSocket with `$events`. The raw-byte
-/// upload route is opt-in via [FakeDsh.uploadFileBinary].
 class FakeDsh {
   FakeDsh._(this._server);
 
@@ -25,30 +21,20 @@ class FakeDsh {
   int get port => _server.port;
   Uri get baseUri => Uri.parse('http://127.0.0.1:$port');
 
-  /// Every HTTP request's method, path, and headers of interest.
   final List<Map<String, Object?>> requests = [];
 
-  /// Decoded RPC envelopes in arrival order.
   final List<Map<String, Object?>> rpcCalls = [];
 
-  /// Business handlers: endpoint -> args -> result (`{ok, value|error}`).
   final Map<String, Map<String, Object?> Function(Map<String, Object?> args)> handlers = {};
 
-  /// Raw-byte uploads (`POST /api/session/uploadFileBinary`) in arrival order:
-  /// query, body length and content type.
   final List<Map<String, Object?>> binaryUploads = [];
 
-  /// Answers the raw-byte upload route. Null answers 404, which is what a Host
-  /// from before the route serves (and what a carrier without it looks like).
   Map<String, Object?> Function(String sessionId, String? name, List<int> bytes)? uploadFileBinary;
 
-  /// Holds the captured upload response while another mux generation connects.
   Future<void> Function(HttpRequest request)? beforeBinaryUploadResponse;
 
-  /// Called for each logical stream the client opens (not `$events`).
   void Function(FakeMuxSocket socket, String streamId, String endpoint, Map<String, Object?> payload)? onOpen;
 
-  /// Pending waterfalls redelivered to every new `$events` stream.
   final List<Map<String, Object?>> pendingWaterfalls = [];
   final List<FakeMuxSocket> sockets = [];
   int _generation = 0;
@@ -60,7 +46,6 @@ class FakeDsh {
   bool gzipIndex = false;
   Future<void> Function()? beforeIndex;
 
-  // Test gates that hold an RPC or the mux ready event; the real login/RPC/WebSocket path is unchanged.
   Future<void> Function(String endpoint, Map<String, Object?> args)? beforeRpc;
   Future<void> Function()? beforeEventsReady;
 
@@ -161,7 +146,6 @@ class FakeDsh {
       final handler = uploadFileBinary;
       if (beforeBinaryUploadResponse != null) await beforeBinaryUploadResponse!(request);
       if (handler == null) {
-        // A Host from before the route existed.
         response.statusCode = 404;
         await response.close();
         return;

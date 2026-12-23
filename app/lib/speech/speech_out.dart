@@ -1,12 +1,3 @@
-// Speaking text as it comes: a whole reply for 朗读, or a reply still being
-// written during a 语音通话. Text is cut into short pieces at sentence ends;
-// each piece is asked for while the one before plays, so the first words are
-// heard after one short request.
-//
-// DeepSeek's voice streams PCM into one native stream (speech_audio.dart), so
-// pieces join without gaps. Any other voice goes sentence by sentence through
-// the same speaker as her voice in 伙伴小屋 (companion_voice.dart).
-
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io' show Platform;
@@ -27,18 +18,15 @@ sealed class SpeechOutEvent {
   const SpeechOutEvent();
 }
 
-/// The first sound is playing.
 final class SpeechOutStarted extends SpeechOutEvent {
   const SpeechOutStarted();
 }
 
-/// How loud the voice is now (0–1).
 final class SpeechOutLevel extends SpeechOutEvent {
   const SpeechOutLevel(this.value);
   final double value;
 }
 
-/// Everything given was spoken (or [stop] ended it).
 final class SpeechOutDone extends SpeechOutEvent {
   const SpeechOutDone();
 }
@@ -49,31 +37,23 @@ final class SpeechOutFailed extends SpeechOutEvent {
 }
 
 abstract class SpeechOut {
-  /// More text to say (deltas, appended in order).
   void add(String text);
 
-  /// Nothing more is coming: what is left is said, then [SpeechOutDone].
   void finish();
 
-  /// Silence now; [SpeechOutDone] follows.
   void stop();
 
   Stream<SpeechOutEvent> get events;
 
-  /// Ended: done, stopped or failed.
   bool get ended;
 
-  /// What has been heard of the text so far (the person may cut in midway).
   String get heard;
 
-  /// Quieter while the person may be speaking over it ([on]), or back to full.
   void duck(bool on);
 
-  /// [duck] turns it down (else it cannot, and stops instead).
   bool get canDuck;
 }
 
-/// [pieces] joined as they were said: a space only between two Latin ends.
 String _joined(Iterable<String> pieces) {
   final out = StringBuffer();
   String? last;
@@ -90,7 +70,6 @@ String _joined(Iterable<String> pieces) {
 
 final _latin = RegExp(r'[A-Za-z0-9.,!?;:]');
 
-// ── Text ───────────────────────────────────────────────────────────────────
 
 final _fence = RegExp(r'```[\s\S]*?(```|$)');
 final _displayMath = RegExp(r'\$\$[\s\S]*?(\$\$|$)');
@@ -104,9 +83,6 @@ final _lineMarks = RegExp(r'^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d{1,3}[.)]\s+)', m
 final _tableRow = RegExp(r'^\s*\|.*\|\s*$', multiLine: true);
 final _rule = RegExp(r'^\s*([-*_]\s*){3,}$', multiLine: true);
 
-/// [markdown] as it should sound: no code blocks, tables, images, links'
-/// addresses or formatting marks. (DeepSeek also filters on its side; other
-/// voices would read the marks out.)
 String speakable(String markdown) {
   var s = markdown
       .replaceAll(_fence, '\n')
@@ -126,13 +102,8 @@ String speakable(String markdown) {
 final _sentenceEnd = RegExp(r'[。！？!?…~～；;\n]+|[.](?=\s)');
 final _pause = RegExp(r'[，,、：:）)」』]');
 
-/// Where the first piece may end before its sentence does: a comma or a colon
-/// (an ASCII one only before a space, so 1,000 and 3:30 stay whole).
 final _firstPause = RegExp(r'[，、：；]|[,:](?=\s)');
 
-/// Cuts text arriving in pieces into what can be spoken: whole sentences,
-/// the first one short (to start soon: it may end at a comma once it has
-/// [first] characters), later ones grouped up to [target].
 class SpeechChunker {
   SpeechChunker({this.first = 8, this.target = 120, this.max = 300});
 
@@ -144,22 +115,18 @@ class SpeechChunker {
 
   void add(String text) => _buffer.write(text);
 
-  /// The pieces ready now; with [final_], everything left.
   List<String> take({bool final_ = false}) {
     final out = <String>[];
     var rest = _buffer.toString();
     while (rest.isNotEmpty) {
       final want = _given == 0 ? first : target;
-      // The first sentence end once there is enough to say.
       int? cut = _sentenceEnd.allMatches(rest).where((m) => m.end >= want).firstOrNull?.end;
-      // The very first piece goes at a comma already: her voice starts sooner.
       if (_given == 0) {
         final pause = _firstPause.allMatches(rest).where((m) => m.end >= want).firstOrNull?.end;
         if (pause != null && (cut == null || pause < cut)) cut = pause;
       }
       if (cut != null && cut > max) cut = null;
       if (cut == null && rest.length >= max) {
-        // Too long without an end: the last sentence end or pause before max, else max.
         final head = rest.substring(0, max);
         cut = _sentenceEnd.allMatches(head).lastOrNull?.end ?? _pause.allMatches(head).lastOrNull?.end ?? max;
       }
@@ -181,21 +148,15 @@ class SpeechChunker {
   }
 }
 
-// ── DeepSeek, streamed ─────────────────────────────────────────────────────
 
-/// Where one piece's audio lies in the stream (bytes), so what was heard can be told.
 class _Span {
   _Span(this.text, this.start) : end = start;
   final String text;
   final int start;
   int end;
 
-  /// All its audio is written: [end] is final.
   bool closed = false;
 
-  /// Characters heard once [played] bytes have played. Until its audio is all
-  /// there it is measured against a slow reading of the text, so playback that
-  /// has caught up with the synthesis does not count it all heard.
   int heardBy(int played) {
     final last = closed ? end : max(end, start + _slowBytes(text));
     if (played <= start || last <= start) return 0;
@@ -203,7 +164,6 @@ class _Span {
     return min(text.length, text.length * (played - start) ~/ (last - start));
   }
 
-  /// About 0.3 s a CJK character and 0.09 s any other, at the voice's rate.
   static int _slowBytes(String text) {
     var seconds = 0.0;
     for (final rune in text.runes) {
@@ -233,8 +193,6 @@ class _Piece {
 
 int _streams = 0;
 
-/// DeepSeek's voice, streamed into one native PCM stream. [call] plays it as
-/// the voice of a call; [levels] reports its loudness.
 class DeepSeekOut implements SpeechOut {
   DeepSeekOut(
     this._resolve,
@@ -247,7 +205,6 @@ class DeepSeekOut implements SpeechOut {
     _sub = _audio.events.listen(_heard);
   }
 
-  /// What to say when nobody can pay ([deepSeekSpeechGapProvider]).
   final DeepSeekSpeechFailure Function() _gap;
 
   static DeepSeekSpeechFailure _noCredential() => DeepSeekSpeechFailure.noCredential;
@@ -274,7 +231,6 @@ class DeepSeekOut implements SpeechOut {
   int _written = 0;
   int _played = 0;
 
-  /// Each level tick is 40 ms heard (the native PcmStream posts it when that audio plays).
   static const _tickBytes = deepSeekTtsRate * 2 * 40 ~/ 1000;
 
   @override
@@ -283,11 +239,8 @@ class DeepSeekOut implements SpeechOut {
   @override
   bool get ended => _ended;
 
-  /// How many pieces are asked for ahead of the one playing.
   static const _ahead = 2;
 
-  /// At most this much audio waits on the phone to be played (3 s): beyond
-  /// it, writing waits for playback to catch up.
   static const _waitingBytes = deepSeekTtsRate * 2 * 3;
 
   @override
@@ -500,12 +453,9 @@ class DeepSeekOut implements SpeechOut {
   }
 }
 
-// ── Any other voice, sentence by sentence ─────────────────────────────────
 
 int _lines = 0;
 
-/// Another voice (the phone's own, a preset service, an OpenAI-compatible or
-/// custom API) through [speaker], which the caller has set up with its settings.
 class SpeakerOut implements SpeechOut {
   SpeakerOut(this._speaker, {this.onPlaying}) {
     _sub = _speaker.events.listen(_heard);
@@ -513,8 +463,6 @@ class SpeakerOut implements SpeechOut {
 
   final CompanionSpeaker _speaker;
 
-  /// Told when a line starts and when the last one ends (a call listens
-  /// more strictly while the voice plays).
   final void Function(bool playing)? onPlaying;
   final _chunker = SpeechChunker(first: 8, target: 60, max: 200);
   final _events = StreamController<SpeechOutEvent>.broadcast();
@@ -523,8 +471,6 @@ class SpeakerOut implements SpeechOut {
   final _lineText = <String, String>{};
   final _saidLines = <String>[];
 
-  /// Pieces not handed to the speaker yet: it fetches each line as soon as it
-  /// is queued, so only a few go ahead of the one playing.
   final _held = Queue<String>();
   static const _ahead = 3;
   bool _finished = false;
@@ -598,7 +544,6 @@ class SpeakerOut implements SpeechOut {
           }
         }
       case CompanionVoiceEventType.range:
-        // The phone's voice: a rough level while it speaks.
         if (!_events.isClosed) _events.add(SpeechOutLevel(0.4 + Random().nextDouble() * 0.4));
       case CompanionVoiceEventType.fallback:
         break;
@@ -618,11 +563,9 @@ class SpeakerOut implements SpeechOut {
     });
   }
 
-  /// Whole lines, as each finishes (the phone's voice tells no finer progress).
   @override
   String get heard => _joined(_saidLines);
 
-  /// The phone's voice keeps its volume; the call's echo canceller copes.
   @override
   void duck(bool on) {}
 
@@ -652,7 +595,6 @@ class SpeakerOut implements SpeechOut {
   }
 }
 
-/// A voice for [settings]: DeepSeek's streamed, anything else through [speaker].
 SpeechOut speechOutFor(
   CompanionVoiceSettings settings, {
   required DeepSeekSpeechResolver deepseek,

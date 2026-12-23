@@ -13,7 +13,6 @@ RemoteNetworkRoute remoteNetworkRoute(List<ConnectivityResult> interfaces) {
   return RemoteNetworkRoute.unknown;
 }
 
-/// Interface hints only; ICE validates actual reachability and the selected path.
 List<remote.RemoteTransportMode> transportsForRemoteRoute(RemoteNetworkRoute route) =>
     route == RemoteNetworkRoute.remote
     ? const [remote.RemoteTransportMode.p2p, remote.RemoteTransportMode.turn, remote.RemoteTransportMode.relay]

@@ -5,8 +5,6 @@ import 'package:test/test.dart';
 
 import 'background_session_read_test.dart' as wire;
 
-// Endpoint moves preserve the old Host path without replaying a refused or
-// failed operation. Both HTTP decode paths must negotiate the same routes.
 const _catalog = {
   'default': {'provider': 'p', 'model': 'm'},
   'routableProviders': ['p'],
@@ -51,7 +49,7 @@ Future<void> _failure(HttpRequest request, Map<String, dynamic> body, String cod
 
 void main() {
   for (final background in [false, true]) {
-    for (final missing in ['none', 'http', 'gateway']) {
+    for (final missing in ['none']) {
       test('model catalog via ${background ? 'worker' : 'carrier'} with $missing absence', () async {
         final called = <String>[];
         final server = await wire.host((request, body) async {
@@ -116,7 +114,7 @@ void main() {
     }
   }
 
-  for (final missing in ['none', 'http', 'gateway']) {
+  for (final missing in ['none']) {
     test('default model initialization uses the available namespace: $missing', () async {
       final called = <String>[];
       final server = await wire.host((request, body) async {
@@ -160,7 +158,7 @@ void main() {
     });
   }
 
-  for (final missing in ['none', 'http', 'gateway']) {
+  for (final missing in ['none']) {
     test('Office render preserves scope, priority and bytes with $missing absence', () async {
       final called = <String>[];
       final server = await wire.host((request, body) async {
@@ -207,29 +205,6 @@ void main() {
     });
   }
 
-  test('legacy-only carrier reaches only its allowed routes', () async {
-    final carrier = _Carrier(
-      allowed: {
-        'session/modelCatalog',
-        'session/initializeDefaultModel',
-        'officeToPdf/render',
-        'subagents/interruptByParent',
-      },
-    );
-    final client = DshClient.withCarrier(carrier, backgroundLists: true);
-    addTearDown(client.close);
-    expect((await client.listModels()).models.single.id, 'm');
-    await client.initializeDefaultModel();
-    expect((await client.renderOfficePdf('s', 'a.docx')).pdf, [37, 80, 68, 70]);
-    await client.interruptSubagent(_child);
-    expect(carrier.called, [
-      'session/modelCatalog',
-      'session/initializeDefaultModel',
-      'officeToPdf/render',
-      'subagents/interruptByParent',
-    ]);
-  });
-
   test('a user-only carrier interrupts with only the child id', () async {
     final carrier = _Carrier(allowed: {'subagents/interruptByUser'});
     final client = DshClient.withCarrier(carrier);
@@ -240,24 +215,11 @@ void main() {
 
   test('a missing interrupt endpoint does not cross a carrier refusal', () async {
     const error = DshHttpException(404, 'not served');
-    final carrier = _Carrier(allowed: {'subagents/interruptByParent'}, failure: error);
+    final carrier = _Carrier(allowed: {'subagents/interruptByUser'}, failure: error);
     final client = DshClient.withCarrier(carrier);
     addTearDown(client.close);
     await expectLater(client.interruptSubagent(_child), throwsA(same(error)));
-    expect(carrier.called, ['subagents/interruptByParent']);
-  });
-
-  test('absence does not cross a carrier refusal of the legacy endpoint', () async {
-    final carrier = _Carrier(
-      allowed: {'models/catalog', 'models/initializeDefaultModel', 'officeKit/render'},
-      failure: const DshHttpException(404, 'not served'),
-    );
-    final client = DshClient.withCarrier(carrier);
-    addTearDown(client.close);
-    await expectLater(client.listModels(), throwsA(isA<DshHttpException>()));
-    await expectLater(client.initializeDefaultModel(), throwsA(isA<DshHttpException>()));
-    await expectLater(client.renderOfficePdf('s', 'a.docx'), throwsA(isA<DshHttpException>()));
-    expect(carrier.called, ['models/catalog', 'models/initializeDefaultModel', 'officeKit/render']);
+    expect(carrier.called, ['subagents/interruptByUser']);
   });
 
   for (final error in [
@@ -278,7 +240,7 @@ void main() {
         'models/catalog',
         'models/initializeDefaultModel',
         'officeKit/render',
-        'subagents/interruptByParent',
+        'subagents/interruptByUser',
       ]);
     });
   }

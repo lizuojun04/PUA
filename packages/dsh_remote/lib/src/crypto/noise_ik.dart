@@ -1,10 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Noise_IK_25519_ChaChaPoly_SHA256 for ds-harness-remote. The IK state machine
-// (Noise Protocol Framework revision 34) is our own implementation, written
-// with the upstream author's agreement; it must reproduce the upstream golden
-// vectors byte for byte (test/noise_test.dart).
 library;
 
 import 'dart:convert';
@@ -19,7 +14,6 @@ import '../util/bytes.dart';
 
 const String noiseIkProtocol = 'Noise_IK_25519_ChaChaPoly_SHA256';
 
-/// Noise transport messages are capped at 65535 bytes including the tag.
 const int maxNoiseMessageBytes = 65535;
 const int _tagBytes = 16;
 const int _dhLen = 32;
@@ -27,10 +21,6 @@ const int _dhLen = 32;
 class NoiseSessionError implements Exception {
   const NoiseSessionError(this.code, this.message);
 
-  /// `INVALID_KEY`, `NOISE_HANDSHAKE_ORDER`, `NOISE_ALREADY_READY`,
-  /// `NOISE_NOT_READY`, `NOISE_DESTROYED`, `NOISE_DECRYPT_FAILED`,
-  /// `NOISE_MESSAGE_INVALID`, `NOISE_NONCE_EXHAUSTED`,
-  /// `PEER_IDENTITY_MISMATCH`.
   final String code;
   final String message;
 
@@ -38,8 +28,6 @@ class NoiseSessionError implements Exception {
   String toString() => 'NoiseSessionError($code): $message';
 }
 
-// ---------------------------------------------------------------------------
-// X25519
 
 const DartX25519 _x25519 = DartX25519();
 
@@ -49,8 +37,6 @@ final Uint8List _basePoint = () {
   return point;
 }();
 
-/// Raw X25519 key pair. [privateKey] is stored as generated (unclamped);
-/// clamping happens inside the scalar multiplication.
 class X25519KeyPair {
   X25519KeyPair._(this.privateKey, this.publicKey);
 
@@ -73,8 +59,6 @@ class X25519KeyPair {
   void destroy() => privateKey.fillRange(0, privateKey.length, 0);
 }
 
-/// X25519(k, u). Rejects an all-zero result (low-order peer point) unless
-/// [allowZero].
 Uint8List x25519(List<int> privateKey, List<int> publicKey, {bool allowZero = false}) {
   if (privateKey.length != 32 || publicKey.length != 32) {
     throw const NoiseSessionError('INVALID_KEY', 'X25519 keys must be 32 bytes.');
@@ -94,26 +78,20 @@ Uint8List x25519(List<int> privateKey, List<int> publicKey, {bool allowZero = fa
   return bytes;
 }
 
-/// Display fingerprint of an identity key: first 6 bytes of SHA-256 as 12
-/// upper-case hex digits (upstream `identityFingerprint`).
 String identityFingerprint(String publicKeyBase64Url) {
   final digest = hashes.sha256.convert(fromBase64Url(publicKeyBase64Url)).bytes;
   return digest.sublist(0, 6).map((b) => b.toRadixString(16).padLeft(2, '0')).join().toUpperCase();
 }
 
-/// Same fingerprint grouped for reading aloud: `ABCD EF01 2345`.
 String formatFingerprint(String fingerprint) =>
     RegExp(r'.{1,4}').allMatches(fingerprint).map((m) => m.group(0)).join(' ');
 
-// ---------------------------------------------------------------------------
-// Noise primitives (Noise spec §4-§5)
 
 Uint8List _hash(List<int> data) => Uint8List.fromList(hashes.sha256.convert(data).bytes);
 
 Uint8List _hmac(List<int> key, List<int> data) =>
     Uint8List.fromList(hashes.Hmac(hashes.sha256, key).convert(data).bytes);
 
-/// HKDF(chaining_key, input_key_material, 2) from Noise §4.3.
 (Uint8List, Uint8List) _hkdf2(List<int> chainingKey, List<int> inputKeyMaterial) {
   final tempKey = _hmac(chainingKey, inputKeyMaterial);
   final output1 = _hmac(tempKey, const [0x01]);
@@ -123,8 +101,6 @@ Uint8List _hmac(List<int> key, List<int> data) =>
 
 const DartChacha20 _aead = DartChacha20.poly1305Aead();
 
-/// Highest nonce used before the session must be rebuilt (2^64-1 is
-/// reserved by Noise; Dart ints are 64-bit signed, so stop well before).
 const int _maxNonce = 0x3fffffffffffffff;
 
 class _CipherState {
@@ -267,24 +243,9 @@ class _SymmetricState {
   }
 }
 
-// ---------------------------------------------------------------------------
-// IK handshake + transport
 
 enum NoiseRole { initiator, responder }
 
-/// A narrow DSH Remote Noise session: only the fixed v1 IK suite, and the
-/// remote static key must equal the locally pinned one before transport
-/// messages can be used.
-///
-/// IK pattern:
-/// ```text
-/// <- s
-/// ...
-/// -> e, es, s, ss
-/// <- e, ee, se
-/// ```
-/// The client is the initiator, the Host the responder; both handshake
-/// payloads are empty in production.
 class NoiseIkSession {
   NoiseIkSession({
     required this.role,
@@ -302,7 +263,6 @@ class NoiseIkSession {
       throw const NoiseSessionError('INVALID_KEY', 'The local public key does not match the private key.');
     }
     _symmetric.mixHash(prologue);
-    // Pre-message `<- s`: the responder's static key is known to both sides.
     _symmetric.mixHash(role == NoiseRole.initiator ? _expectedRemoteStatic : _static.publicKey);
   }
 
@@ -325,7 +285,6 @@ class NoiseIkSession {
 
   bool get isDestroyed => _destroyed;
 
-  /// Whether the next handshake step is ours to write.
   bool get canWriteHandshake {
     _assertLive();
     return !complete && _isWriteTurn;
@@ -333,8 +292,6 @@ class NoiseIkSession {
 
   bool get _isWriteTurn => (_messageIndex == 0) == (role == NoiseRole.initiator);
 
-  /// Writes the next handshake message (message 1 for the initiator,
-  /// message 2 for the responder).
   Uint8List writeHandshake([List<int> payload = const []]) {
     _assertHandshake(reading: false);
     try {
@@ -345,12 +302,10 @@ class NoiseIkSession {
       out.add(ephemeral.publicKey);
       _symmetric.mixHash(ephemeral.publicKey);
       if (role == NoiseRole.initiator) {
-        // -> e, es, s, ss
         _symmetric.mixKey(x25519(ephemeral.privateKey, _expectedRemoteStatic));
         out.add(_symmetric.encryptAndHash(_static.publicKey));
         _symmetric.mixKey(x25519(_static.privateKey, _expectedRemoteStatic));
       } else {
-        // <- e, ee, se
         _symmetric.mixKey(x25519(ephemeral.privateKey, _remoteEphemeral!));
         _symmetric.mixKey(x25519(ephemeral.privateKey, _remoteStatic!));
       }
@@ -368,9 +323,6 @@ class NoiseIkSession {
     }
   }
 
-  /// Opens only message one for an asynchronous recipient that does not know
-  /// the sender yet. The caller must bind the returned sender key to an independently
-  /// verified identity before acting on the payload. No transport is created.
   static ({Uint8List payload, Uint8List senderPublicKey}) openFirstMessage({
     required X25519KeyPair recipient,
     required List<int> prologue,
@@ -406,7 +358,6 @@ class NoiseIkSession {
     List<int> message, {
     void Function(Uint8List)? verify,
   }) {
-    // -> e, es, s, ss
     const payloadOffset = _dhLen * 2 + _tagBytes;
     symmetric.mixKey(x25519(recipient.privateKey, ephemeral));
     final sender = symmetric.decryptAndHash(message.sublist(_dhLen, payloadOffset));
@@ -416,7 +367,6 @@ class NoiseIkSession {
     return (payload: payload, senderPublicKey: sender);
   }
 
-  /// Reads the peer's handshake message and returns its payload.
   Uint8List readHandshake(List<int> message) {
     _assertHandshake(reading: true);
     try {
@@ -431,7 +381,6 @@ class NoiseIkSession {
         });
         payload = opened.payload;
       } else {
-        // <- e, ee, se
         _remoteStatic = _expectedRemoteStatic;
         _symmetric.mixKey(x25519(_ephemeral!.privateKey, remoteEphemeral));
         _symmetric.mixKey(x25519(_static.privateKey, remoteEphemeral));
@@ -446,7 +395,6 @@ class NoiseIkSession {
     }
   }
 
-  /// Encrypts one transport message (≤ 65519 bytes of plaintext).
   Uint8List encrypt(List<int> plaintext) {
     _assertLive();
     final send = _send;
@@ -459,9 +407,6 @@ class NoiseIkSession {
     return send.encryptWithAd(const [], plaintext);
   }
 
-  /// Decrypts the next transport message. Duplicated, reordered, truncated
-  /// or forged messages fail authentication; the session is then destroyed
-  /// (fail closed).
   Uint8List decrypt(List<int> ciphertext) {
     _assertLive();
     final receive = _receive;
@@ -479,13 +424,10 @@ class NoiseIkSession {
     }
   }
 
-  /// Nonce of the next message this side sends (0 after the handshake).
   int get sendingCounter => _send?.nonce ?? 0;
 
-  /// Nonce the next received message must carry.
   int get receivingCounter => _receive?.nonce ?? 0;
 
-  /// Remote static key learned or confirmed by the handshake.
   Uint8List? get remoteStatic => _remoteStatic == null ? null : Uint8List.fromList(_remoteStatic!);
 
   void destroy() {
@@ -552,8 +494,6 @@ class NoiseIkSession {
   }
 }
 
-/// UTF-8 `DSH-REMOTE\0v=1\0connection=<id>\0host=<id>\0client=<id>`: binds
-/// the handshake to protocol v1, the Server connection and both devices.
 Uint8List createNoisePrologue(String connectionId, String hostDeviceId, String clientDeviceId) {
   for (final (name, value) in [
     ('connectionId', connectionId),

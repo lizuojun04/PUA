@@ -1,15 +1,3 @@
-// The chart kinds model cards gained in batch 4 (gantt, funnel, waterfall,
-// box plot, candlestick): lenient reading, plugin views kept as they were,
-// what each reads as, touch readouts, sizes, a gantt's today line and rows
-// that scroll, live glides; full screen, a wide chart's key and value axis
-// kept in view while it scrolls and a pinch that holds the category under
-// the fingers. Also the review fixes that came with it: the heatmap legend's
-// middle, a full-screen page that grew late, a scatter readout in a glide,
-// and numbers at the ends of what a double holds; and the second review's:
-// dates and durations read strictly, a wide plan's names kept narrow,
-// readouts kept in view on a scrolled page, axis numbers and times that
-// would read the same told apart, charts with no room to draw.
-
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -53,7 +41,6 @@ Widget host(Widget child, {double width = 360, bool reduced = false}) => testApp
 Finder painter(String name) =>
     find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == name);
 
-/// Opens [node] full screen from a key on a phone-sized page.
 Future<void> open(WidgetTester tester, DshUiNode node) async {
   usePhoneView(tester);
   await tester.pumpWidget(
@@ -70,16 +57,13 @@ Future<void> open(WidgetTester tester, DshUiNode node) async {
   await tester.pumpAndSettle();
 }
 
-/// The sideways scroll of a wide chart full screen.
 ScrollPosition sideways(WidgetTester tester) => tester
     .state<ScrollableState>(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right))
     .position;
 
-/// Where a wide chart's sideways scroll shows it, on screen.
 Rect window(WidgetTester tester) =>
     tester.getRect(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right));
 
-/// Every shape [name] draws lies at finite coordinates.
 void expectFiniteDrawing(WidgetTester tester, String name) {
   for (final (method, args) in calls(tester, painter(name))) {
     final rects = switch (method) {
@@ -96,7 +80,6 @@ void expectFiniteDrawing(WidgetTester tester, String name) {
   }
 }
 
-/// Every call a painter makes, as (method, arguments).
 List<(Symbol, List<dynamic>)> calls(WidgetTester tester, Finder finder) {
   final out = <(Symbol, List<dynamic>)>[];
   expect(
@@ -181,12 +164,10 @@ void main() {
       });
       final g = chart.gantt!;
       expect(chart.categories, ['设计', '开发', '评审', '上线', '复盘']);
-      // A date alone runs to the end of its day.
       expect((g.tasks[0].start, g.tasks[0].end), (DateTime.utc(2026, 12, 1), DateTime.utc(2026, 12, 6)));
       expect(g.tasks[0].progress, 0.6);
       expect((g.tasks[1].end, g.tasks[1].progress), (DateTime.utc(2026, 12, 16), 0.4));
       expect((g.tasks[2].milestone, g.tasks[2].end), (true, DateTime.utc(2026, 12, 16)));
-      // No end and no days: a point in time.
       expect((g.tasks[4].milestone, g.tasks[4].start), (true, DateTime.utc(2026, 12, 21, 14, 30)));
       expect(g.timed, isTrue);
       expect(g.groups, ['一期', '二期']);
@@ -238,7 +219,6 @@ void main() {
       final w = chartOf(waterfall);
       expect(w.totals, [false, false, false, true]);
       expect(dshUiWaterfallBars(w), [(0.0, 100.0), (100.0, 130.0), (130.0, 90.0), (0.0, 90.0)]);
-      // A total with a number sets the running total.
       final set = chartOf({
         'type': 'chart',
         'kind': 'waterfall',
@@ -285,7 +265,6 @@ void main() {
       expect(chart.categories, ['2026-12-01', '2026-12-02', '2026-12-03']);
       expect((c.candles[1].open, c.candles[1].high, c.candles[1].low, c.candles[1].close), (11.0, 11.5, 10.0, 10.5));
       expect((c.candles[2].volume, c.riseRed, c.volume), (2100.0, true, true));
-      // A high under its close is widened, and said so.
       final odd = ok({
         'type': 'chart',
         'kind': 'kline',
@@ -327,7 +306,6 @@ void main() {
     test('each reads as one line', () {
       expect(summary(plan), '[视图] 图表：甘特图，4 项，12/1 到 12/20');
       expect(summary(funnel), '[视图] 图表：访问=1,000 人, 注册=400 人, 下单=120 人');
-      // (Clipped where every summary is.)
       expect(summary(waterfall), startsWith('[视图] 图表：收入=+100 万, 补贴=+30 万, 成本=−40 万, 利润=90'));
       expect(summary(boxes), '[视图] 图表：一班 中位数 5.5 分, 二班 中位数 6 分');
       expect(summary(candles), '[视图] 图表：K 线 3 根，最后收盘 12.6 元（+20%）');
@@ -342,7 +320,6 @@ void main() {
           expect(tester.getSize(find.byType(DshUiChartView)).height, moreOrLessEquals(300), reason: '${json['kind']}');
         }
       }
-      // A gantt takes what its rows need, up to the height.
       await tester.pumpWidget(host(DshUiChartView(chart: chartOf(plan), height: 300)));
       expect(tester.getSize(find.byType(DshUiChartView)).height, lessThanOrEqualTo(300));
       expect(tester.takeException(), isNull);
@@ -488,7 +465,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(scroll.pixels, greaterThan(100));
       expect(tester.getRect(find.text('销量')), key);
-      // The numbers sit just inside the page's left edge, however far it went.
       final labels = calls(tester, painter('_PinnedTicks')).where((c) => c.$1 == #drawParagraph);
       expect(labels, isNotEmpty);
       for (final (_, args) in labels) {
@@ -571,7 +547,6 @@ void main() {
       await tester.dragFrom(Offset(300, tester.getCenter(find.byType(DshUiChartView)).dy), const Offset(-400, 0));
       await tester.pumpAndSettle();
       final names = calls(tester, painter('_GanttPainter')).where((c) => c.$1 == #drawParagraph).toList();
-      // 备考, 冲刺 (and a progress label): the names at the page's left edge.
       expect((names.last.$2[1] as Offset).dx, moreOrLessEquals(scroll.pixels));
       expect(tester.takeException(), isNull);
     });
@@ -616,7 +591,6 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(physics(), isA<NeverScrollableScrollPhysics>());
-      // Past the corrections: too tall for the page now.
       extra.value = 400;
       await tester.pumpAndSettle();
       expect(physics(), isNull);
@@ -643,7 +617,6 @@ void main() {
         ),
       );
       final plot = tester.getRect(painter('_ScatterPainter'));
-      // Where the moving point is drawn now: of the dots, the one in the middle.
       Offset dot() {
         final centres = [
           for (final (method, args) in calls(tester, painter('_ScatterPainter')))
@@ -657,7 +630,6 @@ void main() {
       await tester.tapAt(dot());
       await tester.pump();
       final still = tip();
-      // Same axes, the point sets off right; touched where it is drawn.
       shown.value = at(7);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
@@ -730,7 +702,6 @@ void main() {
         ),
       );
       finitePaths('_XYPainter');
-      // A range down at the last digits of a double has no ticks, not NaN ones.
       final plot = ok({
         'v': 2,
         'type': 'plot',
@@ -1073,7 +1044,6 @@ void main() {
       expect((back.start, back.end), (DateTime.utc(2026, 12, 1), DateTime.utc(2026, 12, 3)));
       final same = task('2026-12-01', '2026-12-01');
       expect((same.start, same.end), (DateTime.utc(2026, 12, 1), DateTime.utc(2026, 12, 2)));
-      // A date alone on the start's own day: to the end of that day.
       final rest = task('2026-12-05T10:00', '2026-12-05');
       expect((rest.start, rest.end), (DateTime.utc(2026, 12, 5, 10), DateTime.utc(2026, 12, 6)));
     });
@@ -1125,8 +1095,6 @@ void main() {
         await tester.pump();
       }
       final spread = width();
-      // A third finger well away, then the first lifts: the pair is now the
-      // second and third, their span three times the first two's at the start.
       final c = await tester.startGesture(at + const Offset(140, 0), pointer: 13);
       await tester.pump();
       await a.up();
@@ -1134,7 +1102,6 @@ void main() {
       await b.moveBy(const Offset(1, 0));
       await tester.pump();
       expect(width(), moreOrLessEquals(spread, epsilon: spread * 0.03));
-      // The new two spread: it goes on from there.
       for (var i = 0; i < 5; i++) {
         await c.moveBy(const Offset(4, 0));
         await tester.pump();

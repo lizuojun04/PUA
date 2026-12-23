@@ -1,10 +1,3 @@
-// The bars above the composer as one deck (lib/ui/chat/dock/dock_stack.dart):
-// folded into the front card's row with the others peeking above, a tap to
-// spread, the fold button beside the top card to fold, the choice remembered; a swipe brings another card
-// forward; one card is never a deck; the
-// accessory beside the front card answers on the folded deck too; a card
-// growing in moves the deck smoothly.
-
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/ui/chat/dock/dock_pill.dart';
 import 'package:dsh_app/ui/chat/dock/dock_stack.dart';
@@ -28,7 +21,6 @@ const _glassCard = DockSlot(
   ),
 );
 
-/// A bar's slot: a bar of glass, the dock gap under it.
 class _Card extends StatelessWidget {
   const _Card(this.label, {this.onTap});
 
@@ -51,7 +43,6 @@ class _Card extends StatelessWidget {
   );
 }
 
-/// A bar that rises in on its own, like the activity strip.
 class _Rising extends StatefulWidget {
   const _Rising();
 
@@ -111,26 +102,22 @@ void main() {
     await tester.pumpWidget(_deck([const _Card('todo'), const _Card('goal'), _Card('strip', onTap: () => taps++)]));
     await pumpFrames(tester);
 
-    // Folded by default: the front card's row and two peeks.
     expect(_deckHeight(tester), 2 * DockStackMetrics.peek + _bar);
     final front = tester.getRect(find.byKey(const ValueKey('strip')));
     final goal = tester.getRect(find.byKey(const ValueKey('goal')));
     final todo = tester.getRect(find.byKey(const ValueKey('todo')));
     expect(front.top - goal.top, DockStackMetrics.peek);
     expect(goal.top - todo.top, DockStackMetrics.peek);
-    // Further back, smaller, centred.
     expect(goal.width, lessThan(front.width));
     expect(todo.width, lessThan(goal.width));
     expect(goal.center.dx, moreOrLessEquals(front.center.dx, epsilon: 0.01));
     expect(find.byKey(const ValueKey('dock-fold')).hitTestable(), findsNothing);
 
-    // The folded deck takes the tap: the front card's own doesn't fire.
     await tester.tap(find.byKey(const ValueKey('strip')));
     await pumpFrames(tester);
     expect(taps, 0);
     expect(_deckHeight(tester), 3 * _bar);
     expect(tester.getRect(find.byKey(const ValueKey('goal'))).top - tester.getRect(find.byKey(const ValueKey('todo'))).top, _bar);
-    // The fold button beside the top card: no row of its own.
     final fold = tester.getRect(find.byKey(const ValueKey('dock-fold')));
     final top = tester.getRect(find.byKey(const ValueKey('todo')));
     expect(fold.top, top.top);
@@ -140,7 +127,6 @@ void main() {
     expect(find.byKey(const ValueKey('dock-fold')).hitTestable(), findsOneWidget);
     expect((await SharedPreferences.getInstance()).getBool(DockFoldController.key), isFalse);
 
-    // Spread, the cards answer for themselves.
     await tester.tap(find.byKey(const ValueKey('strip')));
     await tester.pump();
     expect(taps, 1);
@@ -195,8 +181,6 @@ void main() {
       );
     }
 
-    // Only one backdrop sits outside the individual cards. Its clip follows
-    // both curved rims, leaving their corners and the front card untouched.
     final group = tester.widget<BackdropGroup>(find.byType(BackdropGroup));
     Iterable<BackdropFilterLayer> deckFilters() =>
         tester.layers.whereType<BackdropFilterLayer>().where((layer) => layer.backdropKey == group.backdropKey);
@@ -382,26 +366,21 @@ void main() {
     double top(String key) => tester.getRect(find.byKey(ValueKey(key))).top;
     final frontTop = top('strip');
 
-    // Down: the next one behind comes forward, the front one goes to the back.
     await tester.drag(find.byKey(const ValueKey('strip')), const Offset(0, 60));
     await pumpFrames(tester);
     expect(top('goal'), frontTop);
     expect(top('todo'), frontTop - DockStackMetrics.peek);
     expect(top('strip'), frontTop - 2 * DockStackMetrics.peek);
-    // Drawn full size in front, smaller behind.
     expect(
       tester.getRect(find.byKey(const ValueKey('goal'))).width,
       greaterThan(tester.getRect(find.byKey(const ValueKey('todo'))).width),
     );
-    // Still folded: a swipe never spreads it.
     expect(_deckHeight(tester), 2 * DockStackMetrics.peek + _bar);
 
-    // A short slow drag (past the touch slop, so not a tap) changes nothing.
     await tester.timedDrag(find.byKey(const ValueKey('goal')), const Offset(0, 26), const Duration(milliseconds: 400));
     await pumpFrames(tester);
     expect(top('goal'), frontTop);
 
-    // Up: back the way it came.
     await tester.drag(find.byKey(const ValueKey('goal')), const Offset(0, -60));
     await pumpFrames(tester);
     expect(top('strip'), frontTop);
@@ -428,7 +407,6 @@ void main() {
     final goalFront = tester.getRect(find.byKey(const ValueKey('goal'))).top;
     strip.value = false;
     await pumpFrames(tester);
-    // The goal bar is the lowest one now, and in front (turned once more, the todo bar would be).
     expect(_deckHeight(tester), DockStackMetrics.peek + _bar);
     expect(tester.getRect(find.byKey(const ValueKey('goal'))).top, goalFront);
     expect(
@@ -440,7 +418,6 @@ void main() {
   testWidgets('folding keeps the cards mounted: a bar rising in is not started over', (tester) async {
     usePhoneView(tester);
     await tester.pumpWidget(_deck(const [_Card('todo'), _Rising()]));
-    // A deck once the rising bar has height: the fold must not restart it.
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -518,7 +495,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chip')));
     await pumpFrames(tester);
     expect(off, 1);
-    // Still folded.
     expect(_deckHeight(tester), DockStackMetrics.peek + _bar);
   });
 

@@ -1,4 +1,3 @@
-/* Test-only observer for the actual linked TinyEMU select calls. */
 #include <node_api.h>
 #include <stdatomic.h>
 #include <stdint.h>

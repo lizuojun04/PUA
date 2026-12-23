@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Native-validated roots, read before preference consumers use saved paths.
-/// The snapshot never guesses a container UUID or rewrites user content.
 class ContainerPaths {
   ContainerPaths._(this.guest, this.previous, this.support, this.previousSupport, this.workspaceAliases);
 
@@ -18,7 +16,6 @@ class ContainerPaths {
 
   static Future<ContainerPaths> load() => _loading ??= _read();
 
-  /// Reload after native startup has completed its relocation preflight.
   static Future<ContainerPaths> refresh() => _loading = _read();
 
   static Future<ContainerPaths> _read() async {
@@ -79,7 +76,6 @@ class ContainerPaths {
     }
   }
 
-  /// Resolve only the importer's own folder; unknown absolute paths stay literal.
   Future<Map<String, Object?>?> decodeOwned(Map<String, Object?> json, String folder) async {
     final result = Map<String, Object?>.of(json);
     final relative = json['iosOwnedPaths'] == 1;

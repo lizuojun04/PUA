@@ -7,12 +7,10 @@ import io.github.ccch1mneyyy.dsh_app.phone.ScreenSnapshot
 import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 import io.github.ccch1mneyyy.dsh_app.phone.VisualBounds
 
-/** Same-capture OCR only. Numbered regions still require the original coordinate admission. */
 internal object LocalOcrVisual {
     data class Region(val text: String, val risk: Boolean, val legacy: String,
         val point: Pair<Int, Int>?, val bounds: Box?)
 
-    /** Screenshot-pixel rectangles from this OCR frame, independent of the text-output budget. */
     data class Redactions(val redactedBounds: List<Box>, val secretBounds: List<Box>,
         val omitImage: Boolean = false, internal val secretLines: Set<Int> = emptySet())
 
@@ -43,7 +41,6 @@ internal object LocalOcrVisual {
     private fun inlinePasswordValue(text: String): Boolean {
         val prefix = checkNotNull(valuePrefix.find(text)).value
         val value = text.removePrefix(prefix).trim()
-        // A label suffix ("passwords") or parenthesized annotation is not a known value.
         return passwordValue(value) && (prefix.isNotEmpty() || value.all { it.isDigit() } || passwordDots.matches(value))
     }
 
@@ -71,7 +68,6 @@ internal object LocalOcrVisual {
             if (label == null) { omitImage = true; continue }
             for ((position, field) in fields.withIndex()) {
                 val code = codeLabel.matches(field.value)
-                // A value cannot cross the next label. Its whole original OCR rectangle is masked.
                 val end = fields.getOrNull(position + 1)?.range?.first ?: line.text.length
                 val suffix = line.text.substring(field.range.last + 1, end)
                 val nearby = (if (code) codeValues else passwordValues).filter { value ->
@@ -82,11 +78,8 @@ internal object LocalOcrVisual {
                         boxes.none { between -> between != null && between.top >= label.bottom && between.bottom <= box.top &&
                             between.left < label.right && label.left < between.right }
                 }
-                // Ambiguous values are private in text too, even when no image/point can be returned.
                 secretLines += nearby
-                // Never let an apparent inline value skip possible private blocks beside it.
                 if (if (code) inlineCode.containsMatchIn(suffix) else inlinePasswordValue(suffix)) continue
-                // One OCR rectangle supplies no separate geometry for an earlier unresolved label.
                 if (position != fields.lastIndex) omitImage = true else pending += nearby
             }
         }
@@ -106,7 +99,6 @@ internal object LocalOcrVisual {
         return Redactions(redacted.distinct(), secrets.distinct(), omitImage, secretLines.toSet())
     }
 
-    /** Visible native control from this capture, already classified as an ordinary visual target. */
     data class NativeTarget(val windowId: Int, val packageName: String?, val label: String,
         val fullText: String, val bounds: Box)
 
@@ -114,10 +106,8 @@ internal object LocalOcrVisual {
         val elements: List<ScreenElement> = emptyList(), private val regions: List<Region> = emptyList(),
         private val truncated: Boolean = false, private val readOnlyTexts: List<String> = emptyList(),
         val redactedBounds: List<Box> = emptyList(), val secretBounds: List<Box> = emptyList(),
-        /** Set only after the same recognized frame was masked and encoded successfully. */
         val redactedImage: ByteArray? = null) {
 
-        /** Withdraw both numbering and coordinate promises without discarding masked text. */
         fun readOnly(): Output {
             if (regions.isEmpty()) return copy(hasPoints = false, elements = emptyList())
             // l10n:keep model OCR result
@@ -132,7 +122,6 @@ internal object LocalOcrVisual {
                 readOnlyTexts = regions.map { it.text })
         }
 
-        /** Bind facts before Core's final filter; no permission or candidate is accepted here. */
         fun publish(snapshot: ScreenSnapshot, nativeText: String): ScreenSnapshot {
             val readOnly = readOnly()
             return snapshot.copy(ocrPublication = OcrScreenPublication(snapshot.id, snapshot.text, snapshot.image,
@@ -140,7 +129,6 @@ internal object LocalOcrVisual {
                 redactedImage?.takeIf { it.isNotEmpty() && it === snapshot.image }))
         }
 
-        /** Call only after this capture has a coordinate candidate; it does not accept that candidate. */
         fun numbered(firstId: Int, windowId: Int, packageName: String?,
                      nativeTargets: List<NativeTarget> = emptyList()): Output {
             if (!hasPoints) return this
@@ -152,8 +140,6 @@ internal object LocalOcrVisual {
             val reserve = TRUNCATED.toByteArray(Charsets.UTF_8).size
             var clipped = truncated
             for (region in regions) {
-                // A short, complete ordinary label in the same control is already addressable
-                // natively. Never merge by a clipped prefix, text alone, or partial overlap.
                 val box = region.bounds
                 if (!region.risk && region.point != null && box != null && packageName != null &&
                     region.text.length in 1 until ScreenFormat.LABEL_CAP &&
@@ -198,8 +184,6 @@ internal object LocalOcrVisual {
     // l10n:keep model OCR diagnostics
     private const val TRUNCATED = "\n文字识别列表已截断，结果不完整；不能据此证明页面安全。"
 
-    /** The caller establishes ownership, bounded capture dimensions and the raw bitmap's linear
-     * correspondence to viewport. MAIN scales to 1300; BG retains its bounded capture dimensions. */
     fun format(result: LocalOcrResult, rawWidth: Int, rawHeight: Int,
         viewport: VisualBounds, geometry: ImageGeometry): Output {
         if (result !is LocalOcrResult.Recognized) return Output(LocalOcrBoundary.message(result), false, false)
@@ -224,7 +208,6 @@ internal object LocalOcrVisual {
             geometry.scaleY == geometry.height.toFloat() / (viewport.bottom - viewport.top)
         for ((index, line) in result.lines.withIndex()) {
             if (index == MAX_LINES) { out.append(TRUNCATED); truncated = true; break }
-            // A code value split from its label is private in text as well as in image pixels.
             val secret = index in redactions.secretLines
             val text = if (secret) SafetyRules.MASK else ScreenMask.mask(line.text)
             val privateText = secret || text != line.text
@@ -263,10 +246,6 @@ internal object LocalOcrVisual {
     private fun floor(value: Int, shown: Int, raw: Int): Int = (value.toLong() * shown / raw).toInt()
     private fun ceil(value: Int, shown: Int, raw: Int): Int = ((value.toLong() * shown + raw - 1) / raw).toInt()
 
-    /** Real Float division/addition/roundToInt are monotone for finite positive scale.
-     * Lower-bound search includes plateaus and saturation; the upper edge is checked separately.
-     * The domain is the outward screenshot box, not the entire screenshot. Float quantization
-     * may leave a valid point outside this box; we deliberately do not expose that point. */
     private fun hit(start: Int, end: Int, origin: Int, viewport: Int,
         raw: Int, low: Int, high: Int, toDevice: (Int) -> Int): Int? {
         val lower = low.toLong() * viewport

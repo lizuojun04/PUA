@@ -4,7 +4,6 @@ umask 077
 cd "$(dirname "$0")"
 base=$HOME/.pua
 mkdir -p "$base/bin"
-# Existing hosts keep their private Node and connector dependencies.
 renderer=$(mktemp "$base/bin/.pua-tui.XXXXXXXX")
 trap 'rm -f "$renderer"' EXIT
 tar -xOzf tools.tar.gz ./pua-tui > "$renderer"

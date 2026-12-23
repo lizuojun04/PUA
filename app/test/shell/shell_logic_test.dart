@@ -1,5 +1,3 @@
-// Behaviour of the startup gate, onboarding helpers and small formatters.
-
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -102,7 +100,6 @@ void main() {
         ),
         isNull,
       );
-      // It does not skip setup, though: the provider lives in the engine.
       expect(
         initialOnboardingStep(
           status: _status(RuntimePhase.notInstalled, installed: 'r0-old'),
@@ -165,11 +162,9 @@ void main() {
       final now = DateTime(2026, 10, 23, 9);
       expect(sessionDayOf(DateTime(2026, 10, 23, 0, 1), now), SessionDay.today);
       expect(sessionDayOf(DateTime(2026, 10, 22, 23, 59), now), SessionDay.yesterday);
-      // 23 Oct 2026 is a Friday; the week starts on Monday the 19th.
       expect(sessionDayOf(DateTime(2026, 10, 20), now), SessionDay.thisWeek);
       expect(sessionDayOf(DateTime(2026, 10, 19, 0, 1), now), SessionDay.thisWeek);
       expect(sessionDayOf(DateTime(2026, 10, 18, 23, 59), now), SessionDay.earlier);
-      // On a Monday, Sunday is 昨天 and nothing is 本周 before it.
       final monday = DateTime(2026, 10, 19, 9);
       expect(sessionDayOf(DateTime(2026, 10, 18, 12), monday), SessionDay.yesterday);
       expect(sessionDayOf(DateTime(2026, 10, 17, 12), monday), SessionDay.earlier);
@@ -389,7 +384,6 @@ void main() {
         const LocalRuntimeState(loaded: true, status: RuntimeStatus(phase: RuntimePhase.notInstalled)),
         const AppSettings(loaded: true),
       );
-      // The fake onboarding prefs report welcomeSeen = true.
       expect(find.byType(RuntimeSetupPage), findsOneWidget);
     });
 
@@ -399,7 +393,6 @@ void main() {
         LocalRuntimeState(loaded: true, status: _status(RuntimePhase.installed, installed: _v)),
         const AppSettings(loaded: true),
       );
-      // Account sign-in (recommended) or API key; ConnectPage hosts both.
       expect(find.byType(ConnectPage), findsOneWidget);
       expect(find.text('稍后设置'), findsOneWidget);
     });

@@ -1,7 +1,3 @@
-// What the chat's agent runs on, as one small capsule wherever the agent is
-// picked (the sidebar, the drawer, the model sheet): 「⚿ DeepSeek · 网关 ›」 or
-// 「⚿ 官方登录 ›」. A tap opens the quick switch.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';

@@ -75,7 +75,6 @@ class PhoneSkillScriptReplayTest {
         override fun run(plan: PhonePlan): PhonePlanResult {
             calls++
             this.plan = plan
-            // Test-owned schedule: one observation after each visited step, no wall clock.
             val visited = result.stoppedAt ?: plan.steps.size
             repeat(visited) { reads++; clockMs += 10L }
             afterActions()

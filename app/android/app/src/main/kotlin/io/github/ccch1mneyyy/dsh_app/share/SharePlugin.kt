@@ -19,26 +19,6 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 
-/**
- * Text, images and files shared to the app from other apps: MethodChannel `dsh/share`.
- *
- * [ShareActivity] (the share sheet's target) forwards every ACTION_SEND / ACTION_SEND_MULTIPLE
- * to MainActivity as [ACTION_SHARE]; this plugin takes it from the launch intent (cold start) or
- * onNewIntent, copies the shared files into `cache/share/<slot>/` off the main thread (photos
- * scaled to [ShareImages.MAX_SIDE], see there) and pushes one `share` call to Dart:
- *
- * ```
- * {text, subject,
- *  files:   [{path, name, mime, size}],              // readable with dart:io
- *  skipped: [{name, reason: too_large | unreadable | too_many}]}
- * ```
- *
- * Dart calls `ready` once its handler is set; shares that arrive before are held and delivered
- * in order on `ready` (the same contract as links/LinksPlugin).
- *
- * Only `content:` URIs of other apps are read: a `file:` URI or one of this app's own providers
- * would let any app have pua attach its private files to a message.
- */
 class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler, PluginRegistry.NewIntentListener {
 
     private lateinit var context: Context
@@ -49,7 +29,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
     private val main = Handler(Looper.getMainLooper())
     private var slotSeq = 0
 
-    /** One share at a time, in arrival order. */
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "dsh-share").apply { isDaemon = true } }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -75,7 +54,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         }
     }
 
-    // ActivityAware
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding
@@ -97,7 +75,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     override fun onNewIntent(intent: Intent): Boolean = take(intent)
 
-    /** Starts reading what [intent] shares; false when it isn't a share. */
     private fun take(intent: Intent): Boolean {
         if (intent.action != ACTION_SHARE) return false
         val share = Received(
@@ -121,7 +98,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     private class Received(val text: String?, val subject: String?, val streams: List<Uri>, val type: String?)
 
-    // Reading
 
     private fun read(share: Received): Map<String, Any?> {
         val files = ArrayList<Map<String, Any?>>()
@@ -176,7 +152,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 }
             }
         } catch (_: Exception) {
-            // Some providers answer only openInputStream.
         }
         val mime = (try { resolver.getType(uri) } catch (_: Exception) { null })
             ?: fallbackType?.takeUnless { it.contains('*') }
@@ -193,7 +168,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             try {
                 ShareImages.prepare(resolver, uri, target)?.let { return Item(it, shown, ShareImages.mimeOf(it), null) }
             } catch (_: Throwable) {
-                // Undecodable here: sent as it is.
             }
         }
         if (size > MAX_FILE_BYTES) return Item(null, shown, mime, "too_large")
@@ -233,7 +207,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         else -> MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
     }
 
-    /** Another app's `content:` URI. */
     private fun readable(uri: Uri): Boolean {
         if (uri.scheme?.lowercase() != "content") return false
         val authority = uri.authority ?: return false
@@ -243,7 +216,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
 
     private fun skip(name: String?, reason: String): Map<String, Any?> = mapOf("name" to name, "reason" to reason)
 
-    // Delivery
 
     private fun deliver(event: Map<String, Any?>) {
         if (ready) methods.invokeMethod("share", event) else pending += event
@@ -253,22 +225,17 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         const val CHANNEL = "dsh/share"
         const val ACTION_SHARE = "io.github.ccch1mneyyy.dsh_app.action.SHARE"
 
-        /** The action the sender used (ACTION_SEND / ACTION_SEND_MULTIPLE). */
         const val EXTRA_SENT_AS = "io.github.ccch1mneyyy.dsh_app.share.SENT_AS"
         private const val EXTRA_TAKEN = "io.github.ccch1mneyyy.dsh_app.share.TAKEN"
 
-        /** The composer's limit (lib/state/attachments.dart `maxAttachments`). */
         const val MAX_ITEMS = 9
 
-        /** `maxFileBytes` there. */
         const val MAX_FILE_BYTES = 200L * 1024 * 1024
 
-        /** All files of one share: the memory budget on the Dart side until sent. */
         const val MAX_TOTAL_BYTES = 400L * 1024 * 1024
         const val MAX_TEXT_CHARS = 200_000
         private const val KEEP_SLOTS = 4
 
-        /** The shared streams: EXTRA_STREAM (one or a list), else the ClipData URIs. */
         @Suppress("DEPRECATION")
         fun streamsOf(intent: Intent): List<Uri> {
             val found = LinkedHashSet<Uri>()
@@ -288,7 +255,6 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             return found.toList()
         }
 
-        /** EXTRA_TEXT (one, or a list for SEND_MULTIPLE), else ClipData text; capped. */
         fun textOf(intent: Intent): String? {
             val parts = ArrayList<String>()
             intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.let { parts += it.toString() }

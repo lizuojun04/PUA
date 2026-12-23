@@ -24,7 +24,6 @@ class ClientNativeFileTransport implements NativeFileTransport {
       client.completeDshGoFileSelection(request, stream: stream, status: status);
 }
 
-/// App-wide, including a previous host whose chooser is still returning.
 class NativeFileGate {
   bool _busy = false;
   bool claim() {
@@ -44,10 +43,6 @@ class NativeFileException implements Exception {
   final NativeFileProblem problem;
 }
 
-/// A deadline is independent of the provider's asynchronous stream cleanup.
-/// In particular, cancelling an async* subscription cannot interrupt its await
-/// of a MethodChannel read. Revoke this owner first, observe source cleanup
-/// without awaiting it, and settle once so a late read cannot upload bytes.
 class _NativeFileRead {
   _NativeFileRead(this._bytes, {required this.cancelNative, required this.isCurrent});
 
@@ -79,7 +74,7 @@ class _NativeFileRead {
   void _chunk(List<int> chunk) {
     if (_finished) return;
     if (!isCurrent()) return cancel();
-    if (chunk.isEmpty) return; // Empty events are not byte progress.
+    if (chunk.isEmpty) return;
     final bytes = _bytes!;
     if (_length + chunk.length > bytes.length) {
       return _error(const NativeFileException(NativeFileProblem.limit));
@@ -100,9 +95,6 @@ class _NativeFileRead {
     _timer = null;
     _bytes = null;
     if (cancel) {
-      // This function captures the original request, never the coordinator's
-      // later owner. Native ioBusy/closing remains authoritative after the App
-      // gate is released if a provider has not actually stopped its worker yet.
       unawaited(cancelNative().catchError((Object _) {}));
       _cancelSource();
     } else {
@@ -122,8 +114,6 @@ class _NativeFileRead {
   }
 }
 
-/// Owns a single immediate selection through upload and its one-shot callback.
-/// The bridge rechecks the same limits; a device claim never grants extra authority.
 class NativeFileCoordinator {
   NativeFileCoordinator({
     required this.platform,
@@ -159,7 +149,6 @@ class NativeFileCoordinator {
     required DateTime Function() now,
     required bool Function() isCurrent,
   }) async {
-    // Reject before any platform call. A late/unsolicited token is still released on its own host.
     if (!userGesture || !nativeTapIsFresh(tappedAt, now()) || !isCurrent()) {
       await _dismiss(effect.request, stream, 'cancelled');
       return null;
@@ -173,8 +162,6 @@ class NativeFileCoordinator {
     _cancelled = false;
     _cancelSignal = Completer<void>();
     Future<void>? nativeCancellation;
-    // Deduplicate deadline, external cancel and final cleanup, with an owner
-    // captured by this invocation rather than looked up after another await.
     Future<void> cancelNative() => nativeCancellation ??= Future<void>.sync(() => platform.cancel(effect.request));
     _cancelNative = cancelNative;
     var completed = false;
@@ -202,7 +189,6 @@ class NativeFileCoordinator {
       var total = 0;
       for (final file in files) {
         if (!current()) return null;
-        // Preallocate one bounded buffer, not a growing list of unchecked provider chunks.
         final capacity = effect.maxBytes < effect.maxTotalBytes - total
             ? effect.maxBytes
             : effect.maxTotalBytes - total;
@@ -222,8 +208,6 @@ class NativeFileCoordinator {
       }
       if (!current()) return null;
       final response = await transport.complete(effect.request, stream, files.isEmpty ? 'cancelled' : 'selected');
-      // Only once it got there: a complete lost on the way is closed below,
-      // or the bridge keeps the request and refuses the next pick.
       completed = true;
       return current() ? response : null;
     } catch (error) {
@@ -261,7 +245,6 @@ class NativeFileCoordinator {
     try {
       await transport.complete(request, stream, status);
     } catch (_) {
-      // Disconnection/expiry revokes the same request at the bridge.
     }
   }
 }

@@ -2,7 +2,6 @@ import 'endpoint_compat.dart';
 import 'json.dart';
 import 'session_api.dart';
 
-/// The Host derives localized account request headers from this UI identity.
 class AccountNotificationClientMetadata {
   const AccountNotificationClientMetadata({
     required this.version,
@@ -13,7 +12,6 @@ class AccountNotificationClientMetadata {
   final String version;
   final String locale;
 
-  /// Offset from UTC in seconds, positive east of Greenwich.
   final int timezoneOffsetSeconds;
 
   Map<String, Object?> toJson() => {
@@ -125,8 +123,6 @@ class AccountNotificationBatch {
 }
 
 extension AccountNotificationsApi on DshClient {
-  /// Null when unsupported, signed out, or the Host's account grant changed.
-  /// Fetching does not report display or consume a notification.
   Future<AccountNotificationBatch?> getAccountNotifications({required AccountNotificationClientMetadata client}) async {
     const endpoint = 'account/getNotifications';
     if (!supportsEndpoint(endpoint)) return null;
@@ -139,7 +135,6 @@ extension AccountNotificationsApi on DshClient {
     }
   }
 
-  /// Re-localizes even previously consumed content, without reporting an event.
   Future<AccountNotification?> getAccountNotificationContent(
     String id, {
     required AccountNotificationClientMetadata client,
@@ -155,9 +150,6 @@ extension AccountNotificationsApi on DshClient {
     }
   }
 
-  /// Report only the actual interaction: a presented frame, a non-dismiss
-  /// action click, or explicit dismissal. Expiry is not dismissal. Acceptance
-  /// does not assert consumption; the server owns that decision.
   Future<bool> reportAccountNotificationEvent(
     String id,
     AccountNotificationEvent event, {

@@ -265,8 +265,6 @@ def execute(args, work, receipt):
         receipt['runs'].append({'synthetic_PATH_MAX': capacity, 'guest_MAX_PATH': 4096,
                                 'exit_code': 0, 'stdout': output.strip()})
         print(output.strip())
-    # A result belongs to the exact candidate tested, even if another editor
-    # changes repository inputs concurrently. Report that fact without replay.
     receipt['repository_inputs_still_match'] = {
         name: (ROOT / name).is_file() and digest((ROOT / name).read_bytes()) == expected
         for name, expected in receipt['inputs'].items()}

@@ -8,9 +8,6 @@ import { pathToFileURL } from 'node:url';
 const prefix = resolve(process.env.DSH_PREFIX);
 const { PluginManager } = await import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js')));
 
-// The manager's install/change/cancel/read/restore methods are real. Only the
-// surrounding context, registry discovery and package-manager run are peers.
-// No package-manager process, signal delivery or network request is needed.
 async function fixture(t, { abortDiagnostic = false, failStop = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'plugin-cancel-restore-'));
   const pending = [];
@@ -43,8 +40,6 @@ async function fixture(t, { abortDiagnostic = false, failStop = false } = {}) {
       assert.deepEqual(args, ['add', 'fixture-package@1.0.0']);
       assert.equal(requestId, 'restore-test');
       facts.runs++;
-      // This explicit run peer tests outer stop/restore ordering, not
-      // ownedRunGuard or actual process groups.
       const run = {
         failure: undefined,
         async stop() {
@@ -82,8 +77,6 @@ test('cancel rejects when the real lockfile restoration fails after a confirmed 
   const f = await fixture(t);
   const installation = f.start();
   await f.waitForRun(installation);
-  // The actual snapshot already contains both original files. Change only
-  // this test's restoration target so real atomic rename must fail.
   await rm(f.lockfile);
   await mkdir(f.lockfile);
   const [result, receipt] = await Promise.all([installation, f.cancel()]);

@@ -1,7 +1,3 @@
-// Real PhoneChannel/EventChannel and dialog; the native stream alone is synthetic.
-// No replacement parser/decoder and no wall-clock sleeps. Engine decode is joined
-// through Image.onCreate; lifecycle/cancel races use explicit barriers.
-// Codec scenarios create the viewer and stream subscription in one real async zone.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -46,8 +42,6 @@ class _NativePreview {
   void emit(Object? event) => sink!.success(event);
 }
 
-/// Joins actual parsed event delivery before the sequence test pumps a frame.
-/// The async completer resumes after this map forwards to the active viewer.
 class _DeliveryPhoneChannel extends PhoneChannel {
   _DeliveryPhoneChannel() : super(preview: _events);
   Completer<void>? _delivery;
@@ -77,7 +71,6 @@ class _DeliveryPhoneChannel extends PhoneChannel {
   });
 }
 
-/// Forces delivery during a real codec callback; parser and decoder stay real.
 class _SynchronousPreviewChannel extends PhoneChannel {
   final events = StreamController<PhonePreviewFrame?>(sync: true);
 
@@ -87,8 +80,6 @@ class _SynchronousPreviewChannel extends PhoneChannel {
   Stream<PhonePreviewFrame?> previewFrames(int taskId) => events.stream;
 }
 
-/// MockStreamHandler.onCancel is void. Delay only the encoded ACK, so the
-/// production subscription must await its actual cancel Future before re-listen.
 class _CancelAckMessenger implements BinaryMessenger {
   _CancelAckMessenger(this.delegate);
   final TestDefaultBinaryMessenger delegate;
@@ -127,7 +118,6 @@ class _CancelAckMessenger implements BinaryMessenger {
       delegate.handlePlatformMessage(channel, data, callback);
 }
 
-/// Observes the real engine image handles without intercepting codec work.
 class _Images {
   final previousCreate = ui.Image.onCreate;
   final previousDispose = ui.Image.onDispose;
@@ -194,14 +184,13 @@ Future<ui.Image> _frame(WidgetTester tester, _NativePreview native, _Images imag
   final made = Completer<ui.Image>();
   images.next = made;
   native.emit(_event('frame', sequence));
-  await _flush(tester); // Deliver EventChannel and start the real engine codec.
+  await _flush(tester);
   final image = await made.future.timeout(const Duration(seconds: 10));
-  await _flush(tester); // Join the dialog continuation and any render handle clone.
+  await _flush(tester);
   return image;
 }
 
 Future<void> _unmount(WidgetTester tester) async {
-  // Resume frame scheduling before removing a viewer that the test left paused.
   _resume(tester);
   await tester.pumpWidget(const SizedBox.shrink());
   await _flush(tester);
@@ -363,8 +352,6 @@ void main() {
 
       await _unmount(tester);
       await _mount(tester, channel);
-      // Capture both sides before releasing A's reply, then complete the late
-      // response before checking the saved sequence and B's active subscription.
       final beforeAck = List<String>.of(gate.calls);
       final nativeBeforeAck = List<String>.of(native.calls);
       expect(native.calls.where((call) => call == 'listen'), hasLength(2));
@@ -555,7 +542,6 @@ void main() {
         expect(find.byType(RawImage), findsNothing, reason: 'after current off sequence 11');
         expect(find.text(appL10n.phonePreviewOff), findsOneWidget);
         expect(image.debugDisposed, isTrue);
-        // Older waiting/protected events must not revive or relabel the cleared observation.
         final older = channel.expectDelivery(2);
         native.emit(_event('waiting', 10));
         native.emit(_event('protected', 99, task: 8));
@@ -588,8 +574,6 @@ void main() {
       final images = _Images()..install();
       try {
         await _mount(tester, PhoneChannel(preview: _events));
-        // The real codec calls onCreate before returning its FrameInfo. Retire the
-        // consumer at this exact boundary, not after an arbitrary timed sleep.
         images.retireOnCreate = () => _pause(tester);
         final late = await _frame(tester, native, images, 1);
         expect(late.debugDisposed, isTrue);

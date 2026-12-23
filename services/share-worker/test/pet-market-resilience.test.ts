@@ -91,7 +91,6 @@ it.each([600, 1000])('finishes a %s-adapter directory across cold runs below the
   expect(c.dl.objects.has(publicationKey('adapters'))).toBe(true);
   expect(perRun.length).toBeGreaterThan(1);
   expect(counts.size).toBe(count);
-  // Resumption must not spend every new run reading the first batch again.
   expect(Math.max(...counts.values())).toBe(1);
   expect(c.feed.mock.calls.every(([url]) => String(url).endsWith('/adapters.json'))).toBe(true);
 });
@@ -116,7 +115,6 @@ it.each(['candidate', 'source', 'profile', 'base', 'total'])('starts a new sweep
     await c.dl.put(publicationKey('adapters'), encode({ publication: 1, kind: 'adapters', catalogText: JSON.stringify(old), releases: [] }));
   }
   const previous = c.dl.objects.get(publicationKey('adapters'))?.bytes.slice();
-  // A wrongly reused cursor would validate only the last item and publish.
   await expect(publishPetCatalog(c.env, 'adapters')).rejects.toThrow('stage-budget');
   expect(c.dl.gets.filter(v => v.key === first)).toHaveLength(readsBefore + 1);
   expect(savedStage(c).cursor).toBe(STAGE_ASSETS);
@@ -133,7 +131,7 @@ it('allows only one of two concurrent final-batch checkpoint CAS writers to publ
     const object = await get(key, options);
     if (key === stageKey('adapters')) {
       if (++reads === 2) ready.resolve();
-      await ready.promise; // Both captured the same checkpoint ETag.
+      await ready.promise;
     }
     return object;
   });
@@ -202,8 +200,8 @@ it('fails closed on deletion after an earlier verified batch and repairs it in t
   await stageAdapters(c);
   await expect(publishPetCatalog(c.env, 'adapters')).rejects.toThrow('stage-budget');
   const row = c.docs.adapters.adapters[0];
-  c.dl.objects.delete(row.url.slice(1)); // Out-of-band deletion, after its verified batch.
-  await publishPetCatalog(c.env, 'adapters'); // Publication is not a cross-key transaction.
+  c.dl.objects.delete(row.url.slice(1));
+  await publishPetCatalog(c.env, 'adapters');
   expect((await petMarket(request(row.url), c.env, c.ctx)).status).toBe(503);
   await expect(publishPetCatalog(c.env, 'adapters')).rejects.toThrow('stage-budget');
   expect((await petMarket(request(row.url), c.env, c.ctx)).status).toBe(200);
@@ -327,7 +325,6 @@ it.each(['missing', 'error', 'invalid', 'metadata-etag', 'metadata-size'])('neve
   expect((await petMarket(request(row.url, 'HEAD'), c.env, c.ctx)).status).toBe(fault === 'missing' ? 404 : 503);
   bad.mockRestore();
   await c.dl.put(key, original);
-  // A fresh body is required even if the restored object has the old ETag.
   let reloaded = false;
   vi.spyOn(c.dl, 'get').mockImplementation(async (path, options) => {
     const object = await get(path, options);

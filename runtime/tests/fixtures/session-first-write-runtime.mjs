@@ -1,4 +1,3 @@
-// Actual Schedule, UserQuestions, Agent, SessionData and JSONL; no copied task state machine.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -56,7 +55,6 @@ export async function fixture(t) {
   await mount('dsh-agent-loop', {});
   await mount('dsh-user-questions');
   ctx.llm.registerAdapter([selection.provider], new LocalAdapter());
-  // Expose full published controllers; the embedding only binds their public methods to a service key.
   await symlink(join(prefix, 'node_modules'), join(root, 'node_modules'), 'dir');
   const controllerFile = join(root, 'actual-api-session-controller.mjs');
   await writeFile(controllerFile,

@@ -8,20 +8,13 @@ sealed interface SelectorResolution {
     data class Found(
         val element: ScreenElement,
         val resolved: PlanSelector.Literal,
-        /** Whether this observation supports recording the bound target as the public predicate. */
         internal val recordable: Boolean = true,
     ) : SelectorResolution
     data object NotFound : SelectorResolution
-    /** An unresolved scope or ordinal cannot establish an exists/gone condition either. */
     data class Ambiguous(val candidates: List<PlanCandidate>, val scope: Boolean = false) : SelectorResolution
 }
 
-/** Literal matching over the already formatted screen; no native tree reads. */
 object PhoneSelector {
-    /**
-     * Numbered selectors belong to [referenceId], not to the current screen's numbering.
-     * Bind them to literal attributes there before looking for the current target.
-     */
     fun resolve(
         selector: PlanSelector,
         current: FormattedScreen,
@@ -33,7 +26,6 @@ object PhoneSelector {
         return Elements(current.elements, complete).resolve(literal)
     }
 
-    /** Freeze ids without requiring surrounding literal targets to exist before execution. */
     internal fun bind(
         selector: PlanSelector,
         referenceId: String?,
@@ -72,7 +64,6 @@ object PhoneSelector {
                         val public = selector.publicLiteral()
                         val parent = selector.within?.let { resolve(it as PlanSelector.Literal) }
                         val chosen = resolve(public)
-                        // Compare each predicate inside its own scope, before its outer ordinal.
                         val publicCandidates = candidateIds(if (public.index == null) chosen
                             else resolve(public.copy(index = null)))
                         val wireCandidates = candidateIds(if (bound.index == null) found
@@ -107,9 +98,7 @@ object PhoneSelector {
             SelectorResolution.NotFound -> null
         }
 
-        /** Produce a selector that names this exact element in the reference screen. */
         fun literal(element: ScreenElement, remainingDepth: Int, wireNames: Boolean = false): PlanSelector.Literal {
-            // Each predicate owns its ordinal; public aliases can add matches to the wire name.
             fun bound(selector: PlanSelector.Literal) = if (!wireNames && element.selectorName != null)
                 selector.copy(bound = literal(element, remainingDepth, wireNames = true)) else selector
             val base = PlanSelector.Literal(
@@ -120,10 +109,9 @@ object PhoneSelector {
             var selector = base
             var matches = matching(base, wireNames)
             if (matches.size == 1) return bound(selector)
-            // Existing `in` clauses and generated ancestors share the parser's depth budget.
             if (remainingDepth > 1) {
                 for (id in listOfNotNull(element.parentId, element.listId).distinct()) {
-                    val parent = byId[id] ?: continue // Page budgeting may omit an enclosing element.
+                    val parent = byId[id] ?: continue
                     val scoped = matching(base, wireNames).filter { inside(it, parent) }
                     if (scoped.size < matches.size) {
                         selector = base.copy(within = literal(parent, remainingDepth - 1, wireNames))
@@ -164,7 +152,6 @@ object PhoneSelector {
         }
     }
 
-    /** Fixed aliases for ScreenFormat's roles; unknown role text remains literal. */
     private fun role(element: ScreenElement): String = when (element.kind) {
         ElementKind.INPUT -> "input"
         ElementKind.LIST -> "list"

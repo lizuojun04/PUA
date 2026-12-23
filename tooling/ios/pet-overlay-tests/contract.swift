@@ -213,7 +213,7 @@ struct PetOverlayContract {
       "automatic recovery cannot resume an existing task or clear user-close snooze")
     check(!policy.confirmResume(id: 39) && policy.paused, "recovery cannot authorize an old owner")
     check(policy.end(id: 40) && failure.code == nil, "ending the owner does not retain an old audio failure")
-    policy.snoozed = false // Explicit user choice, not an effect of recovery.
+    policy.snoozed = false
     check(policy.begin(id: 41, sessionID: "next-fixture", line: nil) && !policy.paused && policy.hasDemand,
       "fresh owner is eligible after recovery; its action approval remains outside overlay policy")
   }

@@ -8,8 +8,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real facade/files/SQLite. Only model deltas are controlled; damaged-link
-// cases use a real connection, without disabling SQLite foreign keys.
 void main() {
   test('a deep inactive node rewrites every ancestor and stops exactly there across reopening', () async {
     final h = await _open();
@@ -59,8 +57,6 @@ void main() {
     await h.reopen();
     await h.engine.selectNode(h.chatId, branch.a, restoreDescendants: true);
     expect((await h.engine.path(h.chatId)).last.nodeId, branch.a);
-    // Explicitly selecting the retained descendant can establish that edge
-    // again; the stop never removed any message or deeper remembered choice.
     await h.engine.selectNode(h.chatId, branch.a1, restoreDescendants: true);
     expect((await h.engine.path(h.chatId)).last.nodeId, branch.a3);
     expect(_choices(h, h.chatId)[branch.a], branch.a1);
@@ -111,8 +107,6 @@ void main() {
     expect(editedB.applied, isTrue);
     final bChild = await h.engine.narrate(chat, '{{setvar::route::B-child}}B child');
     final savedBChild = await _saved(h.engine, chat);
-    // A retained physical checkpoint can differ from the portable effective
-    // override. Selection must use the override without rewriting either.
     final physical = {
       'variables': {'physical': 'sentinel'},
       'messageVariables': {
@@ -386,8 +380,6 @@ void main() {
       final before = _databaseRows(database);
       expect(() => store.selectNode(chat, root), throwsStateError);
       expect(_databaseRows(database), before);
-      // An explicit stop only clears the root's first edge; it need not repair
-      // or even traverse the now-inactive damaged remembered branch.
       store.selectNode(chat, root, restoreDescendants: false);
       expect(store.path(chat).single.nodeId, root);
       expect(store.node(chat, middle).selectedChildId, child);

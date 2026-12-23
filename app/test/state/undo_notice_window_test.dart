@@ -11,8 +11,6 @@ class _Plan {
   int cancels = 0;
   int commits = 0;
 
-  /// Runs synchronously whenever the window ends (undo restoring a selection,
-  /// or an early send), as the real archive plan's listeners can.
   VoidCallback? onEnd;
   bool cancel() {
     if (!canUndo) return false;
@@ -30,8 +28,6 @@ class _Plan {
     return true;
   }
 
-  /// Claims and, as the real flows do right after a valid claim, puts its
-  /// notice up.
   UndoNoticeLease? claim(UndoNoticeIntent intent) {
     final lease = intent.claim(
       identity: this,
@@ -66,7 +62,7 @@ void main() {
     final messenger = await _messenger(tester);
     final a = _Plan();
     a.claim(reserveUndoNotice(messenger));
-    reserveUndoNotice(messenger); // validation fails; no claim.
+    reserveUndoNotice(messenger);
     var shown = false;
     final result = publishAfterUndoNotice(messenger, () => messenger.mounted, () => shown = true);
     await tester.pump();
@@ -85,7 +81,6 @@ void main() {
     final bIntent = reserveUndoNotice(messenger);
     final c = _Plan();
     UndoNoticeLease? cLease;
-    // Models existing archive schedule cancelling A and restoring selection.
     a.onEnd = () => cLease = c.claim(reserveUndoNotice(messenger));
     a.cancel();
     final b = _Plan();
@@ -110,7 +105,7 @@ void main() {
     expect(a.cancels, 0);
     expect(b.cancels, 1);
     expect(c.cancels, 0);
-    await tester.pump(); // old window callbacks must not release C.
+    await tester.pump();
     expect(cLease!.isCurrent, isTrue);
     c.cancel();
     await tester.pump();
@@ -158,7 +153,7 @@ void main() {
     a.claim(reserveUndoNotice(messenger));
     final b = _Plan();
     a.onEnd = () {
-      reserveUndoNotice(messenger); // C validation fails synchronously, never claims.
+      reserveUndoNotice(messenger);
     };
     final bLease = b.claim(reserveUndoNotice(messenger));
     expect(bLease, isNotNull);

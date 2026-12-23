@@ -11,9 +11,6 @@ import '../update/update_http.dart';
 import 'workshop_http.dart';
 import 'workshop_models.dart';
 
-/// This does not obtain consent. The UI constructs it only after explaining
-/// which Worker will receive this account's GitHub token and obtaining
-/// confirmation. Neither this class nor WorkshopClient serializes or stores it.
 class WorkshopCredential {
   WorkshopCredential.forConsentedWorker({required Uri worker, required Uri account, required String token, required bool disclosureAccepted})
     : worker = workshopOrigin(worker), account = workshopOrigin(account), _token = token {
@@ -50,26 +47,18 @@ class _CatalogState {
   String? issue;
 }
 
-/// An explicit deployment origin and app-private cache are required. There is
-/// no production deployment hidden in this constructor and no implicit login.
 class WorkshopClient {
   WorkshopClient({required Uri origin, required this.cacheFile, WorkshopHttp? http, DateTime Function()? clock})
     : origin = workshopOrigin(origin), http = http ?? IoWorkshopHttp(origin), _clock = clock ?? DateTime.now;
   final Uri origin;
   final File cacheFile;
-  /// No request or credential is involved. Entry parsing already checked the
-  /// exact path; the same normalized origin is used for package downloads.
   Uri? publicPreviewUri(WorkshopEntry entry) => entry.preview == null ? null : origin.resolve(entry.preview!.path);
   final WorkshopHttp http;
   final DateTime Function() _clock;
-  // Provider replacement does not make the previous client's pending disk
-  // write disappear. Share both ordering and the latest accepted history.
   static final _catalogs = <String, _CatalogState>{};
   _CatalogState get _state => _catalogs.putIfAbsent(
     cacheFile.absolute.uri.normalizePath().toString(), _CatalogState.new);
 
-  /// Cache trouble remains inspectable even when no usable cached catalog
-  /// exists and the network operation itself also fails.
   String? get cacheIssue => _state.origin == origin ? _state.issue : null;
 
   void close() => http.close();
@@ -86,8 +75,6 @@ class WorkshopClient {
     return run;
   }
 
-  /// Returns a usable cached view without contacting the Worker. A caller must
-  /// still refresh before treating it as current or allowing an installation.
   Future<WorkshopCatalogSnapshot?> cachedCatalog() {
     final state = _state;
     final run = state.queue.then<WorkshopCatalogSnapshot?>((_) async {
@@ -114,8 +101,6 @@ class WorkshopClient {
   }
 
   Future<void> _loadCache(_CatalogState state) async {
-    // A failed first disk read may retry, but a newer accepted memory copy
-    // must not be replaced by old disk bytes after its own save failed.
     if (state.loaded || state.copy != null) return;
     state.loaded = true;
     try {
@@ -126,8 +111,6 @@ class WorkshopClient {
           (map['etag'] is! String || (map['etag'] as String).length > 512 || RegExp(r'[\r\n]').hasMatch(map['etag'] as String))) {
         workshopInvalid('workshop_cache_invalid');
       }
-      // Older writers dropped unknown preview, category, or timestamp fields but kept the new ETag.
-      // Retain their text for offline browsing, then require a complete 200.
       final etag = map['previewSchema'] == 1 && map['metaSchema'] == 1 ? map['etag'] as String? : null;
       state.copy = _CatalogCopy(WorkshopCatalog.fromJson(map['catalog']), workshopTime(map['fetchedAt']), etag);
       state.issue = null;
@@ -150,7 +133,7 @@ class WorkshopClient {
       state.issue = null;
     } on FileSystemException {
       state.issue = 'workshop_cache_storage';
-      try { if (await temporary.exists()) await temporary.delete(); } on FileSystemException { /* Reported above. */ }
+      try { if (await temporary.exists()) await temporary.delete(); } on FileSystemException catch (_) {}
     }
   }
 
@@ -289,8 +272,6 @@ class WorkshopClient {
     return WorkshopSubmissionPage(List.unmodifiable(parsed), next as String?);
   }
 
-  /// Verifies and holds the exact bounded byte snapshot that is sent. A file
-  /// changing after export cannot substitute different bytes after hashing.
   Future<WorkshopSubmission> upload(WorkshopSubmission draft, File archive, {required WorkshopCredential credential,
     void Function(int sent, int total)? onProgress}) async {
     _submissionId(draft.id);
@@ -314,8 +295,6 @@ class WorkshopClient {
     } on Object catch (error) { throw workshopTransportError(error, mutation: true); }
   }
 
-  /// The caller persists this non-secret requestId before beginning, and can
-  /// repeat the call after a lost response without creating a second draft.
   Future<WorkshopSubmission> submit(WorkshopMetadata metadata, File archive, {required String requestId, required bool rightsConfirmed,
     required WorkshopCredential credential, void Function(int sent, int total)? onProgress}) async {
     if (!rightsConfirmed) workshopInvalid('workshop_rights_required');
@@ -387,7 +366,7 @@ Future<WorkshopException> workshopResponseError(UpdateHttpResponse response, {bo
     final body = await workshopResponseJson(response, maxBytes: 8192);
     final remote = body is Map ? body['error'] : null;
     if (remote is String && RegExp(r'^workshop_[a-z0-9_]{1,100}$').hasMatch(remote)) code = remote;
-  } on Object { /* Only a stable code is retained; never the response body. */ }
+  } on Object catch (_) {}
   final retry = int.tryParse(response.headers['retry-after'] ?? '');
   return WorkshopException(code, status: response.status, retryAfter: retry != null && retry >= 0 ? Duration(seconds: retry) : null,
     resultUnknown: mutation && (response.status >= 500 || response.status >= 300 && response.status < 400));

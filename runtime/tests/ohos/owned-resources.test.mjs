@@ -315,8 +315,6 @@ test('cleanup must not retry an identity-only unlink after closing its held fd',
   const index = await session.createIndex({ target: join(f.workspace, 'index'), content: Buffer.from('preserve') });
   await assert.rejects(session.releaseIndex(index.id), { code: 'EIO' });
   await assert.rejects(session.finish(), error => includesError(error, 'EIO'));
-  // The first failing cleanup closed the live handle. Existing receipts alone
-  // cannot safely establish ownership on a later attempt; restart uses marker.
   assert.equal(await fs.readFile(index.path, 'utf8'), 'preserve');
   assert.equal((await records(f.directory)).length, 1);
 });

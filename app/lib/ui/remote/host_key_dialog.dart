@@ -9,8 +9,6 @@ import '../../state/hosts_state.dart';
 import '../common/app_dialog.dart';
 import '../theme/theme.dart';
 
-/// "信任这台主机？" — trust on first use. Shows the fingerprint to compare and
-/// how to read it on the computer. Returns true to pin and continue.
 Future<bool> confirmHostKey(BuildContext context, HostKeyPrompt prompt) async {
   final ok = await showAppDialog<bool>(
     context: context,
@@ -98,9 +96,6 @@ class HostKeyDialog extends StatelessWidget {
   }
 }
 
-/// Makes [host] the active host. An SSH host whose key was never confirmed
-/// is checked first (read key → ask → pin), so background reconnects never
-/// need to ask. Returns false when the person backed out or it failed.
 Future<bool> activateHost(BuildContext context, WidgetRef ref, HostRef host) async {
   final l10n = context.l10n;
   if (host.kind == HostKind.ssh) {
@@ -134,7 +129,6 @@ Future<bool> activateHost(BuildContext context, WidgetRef ref, HostRef host) asy
   if (host.kind == HostKind.relay) {
     var relay = ref.read(relayAccountProvider).value?.hostById(host.id);
     if (relay != null && relay.trust != RelayTrust.pinned) {
-      // Show the key the Server reports right now, not a stale listing.
       await ref.read(relayAccountProvider.notifier).refresh();
       relay = ref.read(relayAccountProvider).value?.hostById(host.id) ?? relay;
     }
@@ -160,9 +154,6 @@ Future<bool> activateHost(BuildContext context, WidgetRef ref, HostRef host) asy
   return true;
 }
 
-/// First connect to a DSH Remote host (compare the identity fingerprint with
-/// the one the computer's remote plugin shows), or re-trust after its key
-/// changed.
 class RelayTrustDialog extends StatelessWidget {
   const RelayTrustDialog({super.key, required this.host, this.keyChanged = false});
 

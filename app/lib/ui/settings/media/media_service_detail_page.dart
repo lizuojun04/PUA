@@ -1,12 +1,3 @@
-// 设置 › 能力 › 图像与视频 › 服务详情 (media-generation §5.8): one service of
-// the media plugin — its key (or the key another service of the provider
-// already holds), whether it is on, the models the catalogue serves for its
-// protocol, the advanced values a preset usually fills, and deleting it.
-//
-// The page edits the plugin's own `value.services[]`: every control writes the
-// whole list through the engine settings' edit session, so it keeps the host
-// affinity of the snapshot it was built from.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -29,7 +20,6 @@ import '../settings_widgets.dart';
 import 'media_shared.dart';
 import 'media_url_sheet.dart';
 
-/// The plugin's `keyRef` / credential-name pattern.
 const _credentialRefPattern = r'^[A-Za-z_][A-Za-z0-9_]{0,127}$';
 
 class MediaServiceDetailPage extends ConsumerWidget {
@@ -88,9 +78,6 @@ class _MediaServiceDetailBody extends ConsumerWidget {
     final error = settings.errorOf(servicesField);
     final editor = ref.read(engineSettingsProvider.notifier).edit(settings);
     Future<bool> save(MediaServiceConfig next) => mediaWriteService(editor, servicesField, services, next);
-    // A ref the page had not read yet (a manually typed existing env name) is
-    // checked with the host once the write is through; reused refs are in the
-    // snapshot already.
     Future<bool> saveKeyRef(MediaServiceConfig next) async {
       for (final donor in services.where((row) => row.keyRef == next.keyRef && row.id != service.id)) {
         if (!await confirmMediaTarget(context, donor.baseUrl, next.baseUrl)) return false;
@@ -103,12 +90,8 @@ class _MediaServiceDetailBody extends ConsumerWidget {
       return ok;
     }
 
-    // ── Key, reuse and the switch ──────────────────────────────────────────
     final credential = settings.credentials[service.keyRef];
     final configured = credential?.configured == true;
-    // Only the media plugin's own references are ours to write: a reused
-    // OpenAI/Ark environment credential belongs to whichever setting owns it,
-    // and overwriting it here would silently break that integration.
     final owned = service.keyRef.startsWith('DSH_MEDIA_');
     final writable = owned && credential?.writable != false;
     final keyRow = EngineFieldRow(
@@ -181,7 +164,6 @@ class _MediaServiceDetailBody extends ConsumerWidget {
       ),
     );
 
-    // ── Models ─────────────────────────────────────────────────────────────
     final profileModels = [
       for (final model in catalog.models.values)
         if (model.profile == service.profile) model,
@@ -233,7 +215,6 @@ class _MediaServiceDetailBody extends ConsumerWidget {
         ),
     ];
 
-    // ── Advanced ───────────────────────────────────────────────────────────
     Future<void> editText({
       required String title,
       required String current,
@@ -427,8 +408,6 @@ class _MediaServiceDetailBody extends ConsumerWidget {
     );
   }
 
-  /// Confirms, writes the service away and clears the defaults that named it;
-  /// the key is left in the credential store.
   Future<void> _delete(
     BuildContext context,
     WidgetRef ref,

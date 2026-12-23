@@ -1,7 +1,3 @@
-// Native mirror of the official session-header job list
-// (`dsh-client-ui-jobs`): a session's background jobs grouped into 进行中 /
-// 已结束, each with its streamed output and a confirmed stop.
-
 import 'dart:async';
 import 'dart:collection';
 
@@ -36,7 +32,6 @@ class JobsPage extends ConsumerWidget {
 
   final String sessionId;
 
-  /// Clock override (tests).
   final DateTime? now;
 
   @override
@@ -68,15 +63,12 @@ class JobsPage extends ConsumerWidget {
   }
 }
 
-/// Opens one job's streamed output.
 void openJobOutput(BuildContext context, String sessionId, JobInfo job) => Navigator.of(context).push(
   MaterialPageRoute<void>(
     builder: (_) => JobOutputPage(sessionId: sessionId, job: job),
   ),
 );
 
-/// [jobs] (not empty) as 进行中 and 已结束 cards; a row opens its output. 后台任务
-/// and the 后台 tab of 对话详情 both show them this way.
 class JobCards extends StatelessWidget {
   const JobCards({super.key, required this.sessionId, required this.jobs, this.now});
 
@@ -109,7 +101,6 @@ class JobCards extends StatelessWidget {
   }
 }
 
-/// One job: its state as a dot, the command, how long it has run or took.
 class JobRow extends StatelessWidget {
   const JobRow({super.key, required this.job, required this.onTap, this.now});
 
@@ -132,7 +123,6 @@ class JobRow extends StatelessWidget {
   }
 }
 
-/// One job's output, streamed (`job/follow`), with a confirmed stop.
 class JobOutputPage extends ConsumerStatefulWidget {
   const JobOutputPage({super.key, required this.sessionId, required this.job});
 
@@ -267,9 +257,6 @@ class _JobOutputPageState extends ConsumerState<JobOutputPage> {
   }
 }
 
-/// The last 1000 lines of a job's output, colour codes stripped. The line
-/// still being written is kept raw across chunks, so a line or an escape
-/// sequence split between two chunks comes out whole.
 @visibleForTesting
 class JobOutputBuffer {
   static const maxLines = 1000;
@@ -278,7 +265,6 @@ class JobOutputBuffer {
   final _lines = ListQueue<String>();
   String _partial = '';
 
-  /// Earlier output was dropped (here or by the host).
   bool trimmed = false;
 
   List<String> get lines => [..._lines, if (_partial.isNotEmpty) _clean(_partial)];
@@ -286,8 +272,6 @@ class JobOutputBuffer {
   void add(String chunk) {
     final parts = (_partial + chunk).split('\n');
     _partial = parts.removeLast();
-    // A bare CR redraws the line (progress bars); a trailing one may be the
-    // first half of a CRLF.
     if (_partial.length > 1) {
       final cr = _partial.lastIndexOf('\r', _partial.length - 2);
       if (cr >= 0) _partial = _partial.substring(cr + 1);

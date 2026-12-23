@@ -10,7 +10,6 @@ import '../pets/pet_pack.dart';
 import '../pets/pet_pack_validator.dart';
 import 'workshop_models.dart';
 
-/// Reads a selected image and fits its first frame to the existing PNG upload contract.
 Future<Uint8List> workshopReadCover(Stream<List<int>> chunks, {int? length}) async {
   const maxSourceBytes = 32 * 1024 * 1024;
   const maxSourcePixels = 50 * 1000 * 1000;
@@ -30,7 +29,6 @@ Future<Uint8List> workshopReadCover(Stream<List<int>> chunks, {int? length}) asy
     buffer = await ui.ImmutableBuffer.fromUint8List(source.takeBytes());
     descriptor = await ui.ImageDescriptor.encoded(buffer);
     final (width, height) = (descriptor.width, descriptor.height);
-    // Some codecs decode at source resolution before scaling.
     if (width * height > maxSourcePixels) workshopInvalid('workshop_preview_dimensions');
     final scale = math.min(1.0, workshopPreviewSide / math.max(width, height));
     codec = await descriptor.instantiateCodec(
@@ -53,8 +51,6 @@ Future<Uint8List> workshopReadCover(Stream<List<int>> chunks, {int? length}) asy
   }
 }
 
-/// Explicit local input, with no path or credential in page state. The PNG
-/// snapshot is private; later changes to the caller's byte array cannot alter it.
 final class WorkshopPreviewInput {
   const WorkshopPreviewInput.petIdle()
       : source = 'pet-idle', _png = null, width = null, height = null;
@@ -79,7 +75,6 @@ final class WorkshopPreviewInput {
         width * height > workshopPreviewPixels) {
       workshopInvalid('workshop_preview_dimensions');
     }
-    // The smaller image bounds above precede IDAT/metadata inflation.
     if (!pngIntact(snapshot)) {
       workshopInvalid('workshop_preview_png');
     }
@@ -102,8 +97,6 @@ final class WorkshopPreviewInput {
   int? get size => _png?.length;
 }
 
-/// Older Workers also require the primary idle cell to fit the public image
-/// envelope. New Workers fit it after the full pet gate, without changing ZIP.
 void workshopCheckPetPreview(Archive archive, {bool petIdleDownscale = false}) {
   if (petIdleDownscale) return;
   final member = archive.files.where((file) => file.isFile && file.name == 'pack.json').single;
@@ -124,8 +117,6 @@ void workshopCheckPetPreview(Archive archive, {bool petIdleDownscale = false}) {
   }
 }
 
-/// Works only on the freshly exported model snapshot. It never reads a live
-/// character directory or overwrites a model texture at the reserved path.
 Uint8List workshopCompanionPreviewZip((Uint8List, WorkshopPreviewInput) input) {
   final (bytes, preview) = input;
   if (preview.source != 'companion-preview') {

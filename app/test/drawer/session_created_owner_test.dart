@@ -60,8 +60,6 @@ class _Carrier extends DshCarrier {
   @override
   Future<DshMuxLink> openLink(MuxOptions options) => throw StateError('history does not open a stream');
 
-  // Like ordinary HTTP close(force: false), closing prevents new calls but
-  // does not replace the replies of already-started unary requests.
   @override
   Future<void> close() async => closed = true;
 }
@@ -114,8 +112,6 @@ class _Harness {
     final previous = clients.last;
     clients.add(client);
     container.updateOverrides([activeConnectionProvider.overrideWithValue(connection(client))]);
-    // SshHostLink publishes the new client, then gracefully closes the old
-    // one. The real fetcher rebuilds while the host/cache key stays the same.
     await previous.close();
     await flush();
     expect(controller, same(before));
@@ -124,8 +120,6 @@ class _Harness {
   }
 }
 
-/// Observes a real HTTP carrier after its response has been decoded, so the
-/// test can drain the controller's continuation without a timed wait.
 class _ObservedHttp extends DshHttpCarrier {
   _ObservedHttp(super.connection);
   final replies = <Completer<void>>[];
@@ -190,7 +184,6 @@ class _HttpPage {
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    // Match main()'s warmed preferences; the regression is not a cold-store race.
     await SharedPreferences.getInstance();
   });
 
@@ -209,8 +202,6 @@ void main() {
             : RpcOk(_page(null)),
       );
       await h.flush();
-      // DrawerList asks in a post-frame callback. A retired response can
-      // finish after the provider rebuild but before this next ensure.
       h.controller.ensure(['shared']);
       expect(next.reads, hasLength(1), reason: 'an old failure must not enter the new fetcher failed set');
       next.reads.single.answer.complete(RpcOk(_page(_created)));

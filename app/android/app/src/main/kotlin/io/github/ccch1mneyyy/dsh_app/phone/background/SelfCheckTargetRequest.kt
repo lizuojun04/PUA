@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 
 import io.github.ccch1mneyyy.dsh_app.phone.selfcheck.TargetContract
 
-/** Fixed C1/C2 operations only; no text, coordinates, display, or caller-selected phase. */
 internal data class SelfCheckTargetRequest(val step: Step, val owner: String, val run: String, val nonce: String, val c2: Boolean = false) {
     enum class Step(val op: String) {
         CREATE(Proto.OP_SELF_CHECK_TARGET_CREATE), READ(Proto.OP_SELF_CHECK_TARGET_READ), TAP(Proto.OP_SELF_CHECK_TARGET_TAP),
@@ -30,7 +29,6 @@ internal data class SelfCheckTargetRequest(val step: Step, val owner: String, va
     }
 }
 
-/** The Core lock serializes these bounded slots. A consumed but failed slot cannot be replayed. */
 internal class SelfCheckTargetSequence(val owner: String, val run: String, val c2: Boolean = false) {
     private val steps = if (c2) listOf(SelfCheckTargetRequest.Step.CREATE, SelfCheckTargetRequest.Step.READ,
         SelfCheckTargetRequest.Step.TAP, SelfCheckTargetRequest.Step.TEXT_ASCII, SelfCheckTargetRequest.Step.TEXT_ZH,

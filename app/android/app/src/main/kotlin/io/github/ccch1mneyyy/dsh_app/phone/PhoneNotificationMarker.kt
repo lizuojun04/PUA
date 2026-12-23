@@ -1,12 +1,10 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-/** Visible on both the collapsed title and detached actions; never used to grant access. */
 internal object PhoneNotificationMarker {
     private const val PREFIX = "[DSH]" // l10n:keep accessibility ownership marker
 
     fun label(text: CharSequence): String = "$PREFIX $text"
 
-    /** App content and RemoteInput drafts are never attribution evidence. */
     fun onChrome(viewId: String?, editable: Boolean, text: CharSequence?,
                  description: CharSequence?): Boolean {
         if (editable) return false

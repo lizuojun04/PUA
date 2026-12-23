@@ -1,5 +1,3 @@
-  // Shows the magnifier on supported platforms at the given offset, currently
-  // only Android and iOS.
   void _showMagnifierIfSupportedByPlatform(Offset positionToShow) {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -13,7 +11,6 @@
     }
   }
 
-  // Hides the magnifier on supported platforms, currently only Android and iOS.
   void _hideMagnifierIfSupportedByPlatform() {
     if (!_isEditableTextMounted) {
       return;
@@ -31,7 +28,6 @@
     }
   }
 
-  /// Returns true if lastSecondaryTapDownPosition was on selection.
   bool get _lastSecondaryTapWasOnSelection {
   void onSingleLongTapEnd(LongPressEndDetails details) {
     final TextEditingValue value = editableText.textEditingValue;
@@ -45,4 +41,3 @@
       editableText.showToolbar();
     }
   }
-

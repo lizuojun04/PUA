@@ -30,7 +30,6 @@ export async function openCompanionTaskStore({facility, fs, now = Date.now}) {
   } catch (error) { await domain.close(); throw error; }
 }
 
-// One aggregate commit is the transaction. Never mutate Domain's cached objects.
 export class CompanionTaskStore {
   constructor({domain, fs, now = Date.now}) {
     this.domain = domain; this.fs = fs; this.now = now;
@@ -185,7 +184,7 @@ export class CompanionTaskStore {
     await this.table.put(record.taskId, checked);
     return this.project(checked);
   }
-  wake(id) { try { this.runner?.wake(id); } catch { /* Persisted work remains queryable and resumable. */ } }
+  wake(id) { try { this.runner?.wake(id); } catch {  } }
   create(input) {
     const body = parseTask(createSchema, input); this.checkStore(body.hostStoreId);
     return this.enqueue(async () => {
@@ -336,8 +335,6 @@ export class CompanionTaskStore {
       record.notes[String(claim.taskRev)].selection = clone(selection);
       this.settle(record, step, {state:'done', reason:null, result:{selectedCount:selection.entries.length}, elapsedMs});
       step.finishFingerprint = hash;
-      // The saved selection and its read claim share one commit: cancellation or a crash
-      // cannot hide observed coverage between two steps. A zero hold authorizes no IO.
       const remaining = TASK_LIMIT_MS - record.budget.spentMs - record.budget.heldMs;
       const agreement = record.revisions.find(value => value.taskRev === claim.taskRev).agreement;
       const deadlineMs = agreement.deadlineAtMs === null ? remaining : agreement.deadlineAtMs - this.now();
@@ -432,7 +429,6 @@ export class CompanionTaskStore {
       }
       this.settle(record, step, completion); step.finishFingerprint = hash;
       if (record.taskRev === claim.taskRev && !record.cancelRequested) {
-        // A failed optional comparison model still has verified source facts to report.
         if (completion.state === 'unknown' || completion.state === 'failed' &&
             !(record.kind === COMPARE_KIND && claim.stepKey === 'model')) {
           record.state = completion.state; record.waitReason = completion.reason ?? null;
@@ -485,7 +481,6 @@ export class CompanionTaskStore {
       const step = this.findClaim(record, claim), notes = record.notes[String(claim.taskRev)];
       if (claim.stepKey !== 'writePage' || settled(step) || !notes?.publishIntent || !notes.candidate || notes.publicationAttempted === true || record.artifacts.length)
         throw taskError(409, 'conflict', 'The original publication intent is not runnable', this.project(record));
-      // Durable possible-send boundary: even a crash before the actual link consumes this attempt.
       notes.publicationAttempted = true; notes.publicationAttemptId = claim.attemptId;
       await this.commit(record);
       this.current(record, claim.taskRev);
@@ -499,7 +494,6 @@ export class CompanionTaskStore {
         record.state = result.state ?? 'done'; record.waitReason = result.reason ?? null; record.approval = null;
         return await this.commit(record);
       } catch (error) {
-        // A physical call or the subsequent commit may already have taken effect.
         if (error?.code === 'unknown-state') throw error;
         const current = this.read(claim.taskId), originalStep = this.findClaim(current, claim);
         originalStep.state = 'unknown'; originalStep.reason = 'publication_unconfirmed';
@@ -509,7 +503,6 @@ export class CompanionTaskStore {
       }
     });
   }
-  // Read-only reconciliation supplies a verified existing effect; this method never links a file.
   recordArtifact(claim, result) {
     return this.enqueue(async () => {
       const record = this.read(claim.taskId), step = this.findClaim(record, claim);

@@ -6,9 +6,6 @@ import '../../state/hosts_state.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Step-by-step connect progress: 连接服务器 → 验证主机指纹 → 连接 PUA Host →
-/// 建立隧道 → 登录, each done / running / failed / waiting, with the error
-/// (and its technical detail, copyable) under the step that failed.
 class LinkProgressCard extends StatelessWidget {
   const LinkProgressCard({super.key, required this.status, this.onRetry});
 
@@ -123,13 +120,11 @@ class _StepRow extends StatelessWidget {
   }
 }
 
-/// A failure, said plainly, with the raw detail tucked under "详情".
 class LinkErrorBox extends StatefulWidget {
   const LinkErrorBox({super.key, required this.error, this.action});
 
   final HostLinkError error;
 
-  /// One follow-up, e.g. ('重试', …) or ('主机设置', …).
   final (String, VoidCallback)? action;
 
   @override

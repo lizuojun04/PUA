@@ -1,13 +1,9 @@
-// The two-column feature tiles of the hub pages.
-
 import 'package:flutter/material.dart';
 
 import '../../feel/feel.dart';
 import '../theme/theme.dart';
 import 'pressable.dart';
 
-/// 磁贴网格:默认两列,列宽相等,同一行的磁贴等高(按较高的那块),
-/// 行距与列距相同([spacing])。最后一行不满时空位留白,列宽不变。
 class TileGrid extends StatelessWidget {
   const TileGrid({
     super.key,
@@ -46,22 +42,6 @@ class TileGrid extends StatelessWidget {
   }
 }
 
-/// 功能卡片:
-///
-/// ```
-/// ╭──────────────────────╮
-/// │ (◎)           [网页版] │  36 图形 · 右上角标或小圆钮,与图形同一中线
-/// │                      │
-/// │ 自动化任务             │  标题 15 / 600
-/// │ 定时提醒和周期任务       │  一行说明(大字号时最多两行)
-/// ╰──────────────────────╯
-/// ```
-///
-/// 图形:[art](功能磁贴 `FeatureTile`,36)或圆底图标 [icon]。圆底默认跟随
-/// 强调色;[tint] 改用 8 个 identity 色相之一。
-///
-/// 四周内边距相等(14);按下缩到 0.97。[enabled] 为 false 时整块淡到 45%,
-/// 不响应点击。
 class FeatureCard extends StatelessWidget {
   const FeatureCard({
     super.key,
@@ -78,20 +58,14 @@ class FeatureCard extends StatelessWidget {
 
   final IconData? icon;
 
-  /// A [glyph]-sized graphic in place of the circle and [icon].
   final Widget? art;
   final String title;
   final String? subtitle;
 
-  /// One of the 8 identity hues (`DshColors.identity`) for the circle; null
-  /// follows the accent.
   final int? tint;
 
-  /// Small label in the top-right corner (「网页版」).
   final String? badge;
 
-  /// A 36 × 36 widget in the top-right corner instead of [badge] (a second
-  /// way in, e.g. an icon button).
   final Widget? corner;
   final VoidCallback? onTap;
   final bool enabled;
@@ -150,7 +124,6 @@ class FeatureCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  // Two lines on narrow phones / large text, never cut.
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(fontSize: 15, height: 1.35),
@@ -175,7 +148,6 @@ class FeatureCard extends StatelessWidget {
       button: true,
       enabled: enabled,
       child: Pressable(
-        // Feedback only: the InkWell below owns the tap.
         enabled: enabled,
         child: AnimatedOpacity(
           opacity: enabled ? 1 : 0.45,

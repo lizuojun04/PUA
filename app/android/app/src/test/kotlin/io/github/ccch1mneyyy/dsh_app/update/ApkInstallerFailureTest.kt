@@ -6,8 +6,6 @@ import org.junit.Test
 
 class ApkInstallerFailureTest {
     @Test fun sessionAllocationAndStreamWriteBothReportInsufficientSpace() {
-        // PackageHelper / InstallLocationUtils rejects the default INTERNAL_ONLY
-        // SessionParams during createSession, before a session or status broadcast exists.
         assertEquals("storage", ApkInstaller.failureStatus(
             IOException("Requested internal only, but not enough space")))
         assertEquals("storage", ApkInstaller.failureStatus(

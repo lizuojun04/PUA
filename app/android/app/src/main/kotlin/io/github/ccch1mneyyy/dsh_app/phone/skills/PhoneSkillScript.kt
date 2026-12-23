@@ -8,7 +8,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanCondition
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanSelector
 import java.util.Collections
 
-/** A data-only plan template. Only explicit parameter objects are substituted at invocation. */
 internal class PhoneSkillScript private constructor(
     private val document: Map<String, Any?>,
     val revision: Int,
@@ -16,7 +15,6 @@ internal class PhoneSkillScript private constructor(
     val steps: List<Map<String, Any?>>,
     val apps: List<App>,
 ) {
-    /** Empty means no observed field name; editing preserves legacy nonempty labels. */
     data class Parameter(val name: String, val label: String)
     data class App(val packageName: String, val version: Long? = null, val signature: String? = null) {
         fun toMap(): Map<String, Any?> = buildMap {
@@ -28,7 +26,6 @@ internal class PhoneSkillScript private constructor(
 
     fun toMap(): Map<String, Any?> = document
 
-    /** Editing boundary. Keep the older file reader compatible with already saved parameter names. */
     fun renameParameter(parameter: String, newName: String): PhoneSkillScript {
         require(newName.isNotEmpty() && newName.codePoints().allMatch { Character.isLetterOrDigit(it) || it == '_'.code }) {
             "Invalid script parameter name."
@@ -48,7 +45,6 @@ internal class PhoneSkillScript private constructor(
         }))
     }
 
-    /** An earlier action can lead to a different field even when its label and selector are reused. */
     fun matchesRenameTarget(name: String, shown: Map<*, *>): Boolean {
         val parameter = parameters.find { it.name == name } ?: return false
         val displayedSteps = shown["steps"] as? List<*> ?: return false
@@ -68,10 +64,10 @@ internal class PhoneSkillScript private constructor(
                     is Map<*, *> -> if ("parameter" in node) {
                         val selected = node["parameter"] == name
                         if (selected) used = true
-                        mapOf("parameter" to selected) // Another row's alias may have changed independently.
+                        mapOf("parameter" to selected)
                     } else node.mapValues { shape(it.value, depth + 1) }
                     is List<*> -> node.map { shape(it, depth + 1) }
-                    is Int -> node.toLong() // MethodChannel and disk use different integer widths.
+                    is Int -> node.toLong()
                     else -> node
                 }
             }
@@ -104,7 +100,6 @@ internal class PhoneSkillScript private constructor(
         const val MAX_DEPTH = 16
         const val MAX_BYTES = PhoneTaskTrace.MAX_BYTES
 
-        /** File boundary: metadata and parameter references belong here; plan grammar belongs to core. */
         fun parse(raw: Map<*, *>): PhoneSkillScript {
             val document = objectValue(freeze(raw, 0))
             keys(document, setOf("version", "revision", "steps", "parameters", "apps"), setOf("screen"))
@@ -158,7 +153,6 @@ internal class PhoneSkillScript private constructor(
             return script
         }
 
-        /** A previously observed screen/id is never a reusable locator. This is replay semantics. */
         private fun replayable(plan: PhonePlan) {
             fun selector(value: PlanSelector?) {
                 when (value) {

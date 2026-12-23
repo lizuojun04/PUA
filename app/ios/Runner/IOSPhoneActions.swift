@@ -20,13 +20,11 @@ struct IOSPhoneRequest: Decodable {
     let number: String?
     let destination: String?
     let mode: String?
-    // The browser tools.
     let ref: String?
     let epoch: Int?
     let key: String?
     let direction: String?
     let maxBytes: Int?
-    // The phone runner's tools.
     let method: String?
     let params: String?
   }
@@ -40,7 +38,6 @@ struct IOSPhoneRequest: Decodable {
 struct IOSPhoneOutcome {
   let text: String
   let isError: Bool
-  /// A JPEG, for a tool whose answer is a picture.
   var image: Data?
   static func failure(_ text: String) -> Self { Self(text: text, isError: true) }
   static func success(_ text: String) -> Self { Self(text: text, isError: false) }
@@ -75,9 +72,6 @@ final class IOSPhoneApproval: UIViewController, UIScrollViewDelegate {
     super.init(nibName: nil, bundle: nil)
     modalPresentationStyle = .pageSheet
     isModalInPresentation = true
-    // Selector notifications run synchronously on UIKit's lifecycle thread.
-    // Do not enqueue a Task/main.async: the app-switcher snapshot may follow
-    // immediately after the lifecycle callback returns.
     for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification,
                  UIApplication.protectedDataWillBecomeUnavailableNotification] {
       notifications.addObserver(self, selector: #selector(redactContent(_:)), name: name, object: nil)
@@ -90,9 +84,6 @@ final class IOSPhoneApproval: UIViewController, UIScrollViewDelegate {
     }
     notifications.addObserver(self, selector: #selector(restoreSceneContentIfActive(_:)),
       name: UIScene.didActivateNotification, object: nil)
-    // On iOS 9+, selector registration does not require manual removal after
-    // deallocation: NotificationCenter cleans stale entries on later delivery.
-    // There is no observer block retaining this controller (iOS 15+ target).
   }
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
   override func viewDidLoad() {
@@ -169,9 +160,6 @@ final class IOSPhoneApproval: UIViewController, UIScrollViewDelegate {
       contentStack?.isHidden = !visible
       view.accessibilityElementsHidden = !visible
       view.isUserInteractionEnabled = visible
-      // Remove sensitive content from the displayed views as well as hiding
-      // their common container. The original approved values remain private
-      // in this controller for return to the same sheet; this is not erasure.
       headingView?.text = visible ? heading : nil
       detailView?.isSelectable = visible
       detailView?.text = visible ? detail : nil
@@ -269,14 +257,12 @@ final class IOSPhoneActions: NSObject, EKEventEditViewDelegate, MFMessageCompose
     let choice = await present(controller)
     expiry.cancel()
     guard !choice.isError else { return choice }
-    // The Node-side invocation must still own this exact request AFTER the real tap.
     guard requestId == request.id, confirmationID == confirmation, current(), foreground, await authorize(),
       requestId == request.id, confirmationID == confirmation, current(), foreground else {
       return .failure("确认对应的原任务已经结束，未执行动作。")
     }
     return await perform(request.action, id: request.id, validate: validate)
   }
-  /// The same real sheet, for a tool that decides what happens after the answer itself.
   func confirm(
     _ request: IOSPhoneRequest, title: String, detail: String, allow: String = "允许一次", deny: String = "拒绝",
     waitsForever: Bool = false, preview: Data? = nil
@@ -393,7 +379,6 @@ final class IOSPhoneActions: NSObject, EKEventEditViewDelegate, MFMessageCompose
           return .failure("原任务已取消、已过期或 App 已进入后台。")
         }
         let content = UNMutableNotificationContent(); content.title = a.title!; content.body = a.text!
-        // No category/action identifiers: a notification tap is navigation, never authority.
         try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
         return .success("已提交本地通知；是否显示由系统通知设置决定。")
       case "navigate":
@@ -418,7 +403,6 @@ final class IOSPhoneActions: NSObject, EKEventEditViewDelegate, MFMessageCompose
       case "calendar":
         let store = EKEventStore(); calendarStore = store
         if #available(iOS 17.0, *) {
-          // iOS 17+ EventKitUI's editor requires no broad calendar access.
         } else {
           let granted = await withCheckedContinuation { continuation in
             store.requestAccess(to: .event) { allowed, _ in continuation.resume(returning: allowed) }

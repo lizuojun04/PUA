@@ -1,6 +1,3 @@
-# Applied when a profile selects this bundle:
-#   dsh plugin --profile web add /path/to/pua-example-quick
-# A plain insert (id + name) mounts without a restart.
 - insert:
     - id: pua-example-quick
       name: pua-example-quick

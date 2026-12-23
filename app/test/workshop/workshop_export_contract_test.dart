@@ -26,7 +26,6 @@ void main() {
     expect((await reimport.install(pet.file)).id, 'user-cat');
     expect(http.requests, isEmpty);
 
-    // Local/CI opt-in evidence only. The default test has no persistent output.
     final output = Platform.environment['DSH_WORKSHOP_CONTRACT_OUT'];
     if (output != null && output.isNotEmpty) {
       final folder = Directory(output);
@@ -44,8 +43,6 @@ void main() {
   test('real App exports preserve referenced Unicode paths and resource bytes across reinstallation', () async {
     final temp = Directory.systemTemp.createTempSync('workshop-contract-unicode');
     addTearDown(() => temp.deleteSync(recursive: true));
-    // Pet sheets stay flat in schema 1; the input ZIP may have one top folder.
-    // The combining accent is deliberately kept decomposed, without aliases.
     const sheet = '小猫 e\u0301.PNG';
     final petPng = workshopPng();
     final petJson = workshopPet();
@@ -111,7 +108,6 @@ void main() {
       'animations': {'idle': {
         'sheet': 'idle.png', 'frameW': 2, 'frameH': 1, 'cols': 2,
         'box': {'x': 0, 'y': 0, 'w': 2, 'h': 1},
-        // The selected cell is the second half of the second row, not cell 0.
         'frames': [{'i': 3, 'ms': 200}, {'i': 0, 'ms': 300}],
       }},
     };
@@ -142,8 +138,6 @@ void main() {
     }
     expect(http.requests, isEmpty);
 
-    // The Worker's contract test reads these fixed names. This emits the actual prepared
-    // files; the Worker consumer must read them, never recreate Node ZIPs.
     final output = Platform.environment['DSH_WORKSHOP_CONTRACT_OUT'];
     if (output != null && output.isNotEmpty) {
       final folder = Directory(output);

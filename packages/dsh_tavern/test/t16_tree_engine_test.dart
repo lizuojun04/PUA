@@ -276,7 +276,6 @@ void main() {
     expect(_treeFields(await h.engine.tree(chat)), _swipeTreeExpected(ids, deleted: true));
     expect((await h.engine.path(chat)).map((node) => node.nodeId), selected);
     expect(_treeFields(await h.engine.tree(other)), otherBefore);
-    // Undo belongs to this open-store lifetime, before selection or reopening.
     expect(await h.engine.undoDeleteFrom(chat, token), isTrue);
     expect(_treeFields(await h.engine.tree(chat)), _swipeTreeExpected(ids));
 
@@ -572,8 +571,6 @@ List<List<Object?>> _treeFields(List<TavernTreeNode> nodes) => [
     ],
 ];
 
-// Independent fixture table: fixed parent/index/count values, never regrouping
-// the result. The two flags select the three explicit lifecycle expectations.
 List<List<Object?>> _swipeTreeExpected(List<String> id, {bool deleted = false, bool stopped = false}) => [
   [id[0], null, TavernRole.character, 'Guide', _swipeTreeBodies[0], _at, false, 0, 2, false, null],
   [id[1], null, TavernRole.character, 'Guide', _swipeTreeBodies[1], _at, true, 1, 2, false, '主根'],

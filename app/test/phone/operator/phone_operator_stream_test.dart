@@ -105,8 +105,8 @@ void main() {
       'all': List.filled(n, {'changed': true}),
     };
     String read(int n) => '${jsonEncode({'do': 'read', 'expect': group(n)})}\n';
-    final first = read(30) * 8; // Eight parent nodes plus 240 leaf nodes.
-    final last = jsonEncode({'do': 'wait', 'until': group(3), 'expect': group(3)}); // Adds eight.
+    final first = read(30) * 8;
+    final last = jsonEncode({'do': 'wait', 'until': group(3), 'expect': group(3)});
     expect(await parsePhoneOperatorStream(Stream.value(first + last)).length, 9);
     await expectLater(
       parsePhoneOperatorStream(Stream.value('$first$last\n${read(1)}')),
@@ -128,7 +128,6 @@ void main() {
       ).join('\n');
     }
 
-    // No route on wire: 60,120 UTF-16 units in actions/text plus 5,400 in descriptions.
     expect(await parsePhoneOperatorStream(Stream.value(plan(16))).length, 30);
     await expectLater(parsePhoneOperatorStream(Stream.value(plan(17))).toList(), throwsFormatException);
     expect(await parsePhoneOperatorStream(Stream.value(plan(12)), background: false).length, 30);

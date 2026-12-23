@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,9 +8,6 @@ import '../secrets/secure_storage.dart';
 import 'provider_keys.dart';
 import 'read_list_epoch.dart';
 
-/// User settings: the DeepSeek API key (and custom-provider keys, see
-/// [ProviderKeyVault]) live in the Android Keystore-backed secure storage;
-/// plain preferences go to SharedPreferences.
 class AppSettings {
   const AppSettings({
     this.apiKey = '',
@@ -31,7 +27,6 @@ class AppSettings {
     this.foldCompletedTurns = true,
     this.visualReplies = true,
     this.hiveAcross = true,
-    this.hiveSeen = false,
     this.customProviderIds = const {},
     this.loaded = false,
   });
@@ -39,33 +34,22 @@ class AppSettings {
   final String apiKey;
   final ThemeMode themeMode;
 
-  /// Start the local DSH automatically when the app opens.
   final bool autoStartLocal;
 
-  /// A stored user choice. Policy defaults never create this preference.
   final bool autoStartLocalExplicit;
 
-  /// New local sessions use DSH's `danger-full-access` preset (commands run without asking).
-  /// Off by default: there is no sandbox on Android, so each command escalation asks first.
   final bool autoApproveCommands;
 
-  /// Explicit opt-in to sending content-free local failure facts to the model.
   final bool automaticDiagnostics;
 
-  /// Mount the phone's shared storage at /sdcard in the Linux environment.
   final bool phoneStorage;
 
-  /// Fit the embedded DSH Web to a phone (`assets/web/`). Off shows the
-  /// official layout untouched, e.g. to check a plugin that restyles it.
   final bool webPhoneLayout;
 
-  /// Show the fixed suggestion cards on the native chat's start page.
   final bool chatSuggestions;
 
-  /// Hardware Enter sends; Shift+Enter and the software keyboard still insert newlines.
   final bool hardwareEnterSends;
 
-  /// Applied after system scaling to chat content only, not the header or composer.
   final double chatTextScale;
   static const desktopScales = [80, 90, 100, 110, 120, 125, 135, 150];
   final int desktopScale;
@@ -76,31 +60,18 @@ class AppSettings {
   final int wheelDuration;
   final int wheelSpeed;
 
-  /// A normally finished turn folds its thinking, tool calls and interim
-  /// messages into one summary line above the answer (DSH Web's default).
   final bool foldCompletedTurns;
 
-  /// Tell the local DSH it may answer with ```dsh-ui views (charts, cards,
-  /// options): a section of the managed AGENTS.md, written at engine start.
-  /// Off only drops the instructions; views that arrive are still drawn.
   final bool visualReplies;
 
-  /// Agents on the person's devices may talk to each other. They do it through this phone,
-  /// which is linked to all of them, so this is where it is decided.
   final bool hiveAcross;
 
-  /// The person has been to the hive: from then on every conversation has the way back to it.
-  final bool hiveSeen;
 
-  /// Custom providers created on the local engine whose key is kept on the
-  /// phone ([ProviderKeyVault]). Known at launch, before the engine runs, so
-  /// the first-run gate can tell "has a model to talk to" without it.
   final Set<String> customProviderIds;
   final bool loaded;
 
   bool get hasApiKey => apiKey.trim().isNotEmpty;
 
-  /// A DeepSeek key or a custom provider on the local engine.
   bool get hasModelAccess => hasApiKey || customProviderIds.isNotEmpty;
 
   AppSettings copyWith({
@@ -121,7 +92,6 @@ class AppSettings {
     bool? foldCompletedTurns,
     bool? visualReplies,
     bool? hiveAcross,
-    bool? hiveSeen,
     Set<String>? customProviderIds,
     bool? loaded,
   }) => AppSettings(
@@ -142,13 +112,11 @@ class AppSettings {
     foldCompletedTurns: foldCompletedTurns ?? this.foldCompletedTurns,
     visualReplies: visualReplies ?? this.visualReplies,
     hiveAcross: hiveAcross ?? this.hiveAcross,
-    hiveSeen: hiveSeen ?? this.hiveSeen,
     customProviderIds: customProviderIds ?? this.customProviderIds,
     loaded: loaded ?? this.loaded,
   );
 }
 
-/// Settings show the logical bodyLarge size; preferences keep the original ratio.
 abstract final class ChatTextSize {
   static const base = 16.0;
   static const min = 8;
@@ -176,7 +144,6 @@ class SettingsController extends Notifier<AppSettings> {
   static const _foldTurnsKey = 'fold_completed_turns';
   static const _visualRepliesKey = 'visual_replies';
   static const _hiveAcrossKey = 'hive_across';
-  static const _hiveSeenKey = 'hive_seen';
   static const _secure = AppSecureStorage();
   late Future<void> _loaded;
 
@@ -194,18 +161,12 @@ class SettingsController extends Notifier<AppSettings> {
       try {
         final all = await _secure.readAll();
         final keys = SecureProviderKeyVault.extractProviderKeys(all);
-        return (
-          apiKey: all[_apiKeyKey] ?? '',
-          providerIds: keys.keys.toSet(),
-        );
+        return (apiKey: all[_apiKeyKey] ?? '', providerIds: keys.keys.toSet());
       } catch (_) {
-        // Keystore `readAll` failed (e.g. a corrupted entry); still try the
-        // primary API key alone so the user does not lose access unnecessarily.
         var apiKey = '';
         try {
           apiKey = await _secure.read(key: _apiKeyKey) ?? '';
         } catch (_) {
-          // Keystore unavailable or corrupted; the user can re-enter the key.
         }
         return (apiKey: apiKey, providerIds: const <String>{});
       }
@@ -215,10 +176,7 @@ class SettingsController extends Notifier<AppSettings> {
       read(_apiKeyKey),
       vault.readAll().catchError((Object _) => const <String, String>{}),
     ).wait;
-    return (
-      apiKey: apiKey ?? '',
-      providerIds: keys.keys.toSet(),
-    );
+    return (apiKey: apiKey ?? '', providerIds: keys.keys.toSet());
   }
 
   Future<void> _load() async {
@@ -227,7 +185,6 @@ class SettingsController extends Notifier<AppSettings> {
     final perfFuture = performanceReady(ref).catchError((Object _) {});
     final prefsFuture = SharedPreferences.getInstance().then<SharedPreferences?>(
       (p) => p,
-      // Preferences unavailable or corrupted; defaults still let the app finish startup.
       onError: (Object _) => null,
     );
     final results = await Future.wait<Object?>([credsFuture, prefsFuture, perfFuture]);
@@ -252,7 +209,6 @@ class SettingsController extends Notifier<AppSettings> {
       phoneStorage: prefs?.getBool(_phoneStorageKey) ?? false,
       webPhoneLayout: prefs?.getBool(_webPhoneLayoutKey) ?? true,
       chatSuggestions: prefs?.getBool(_chatSuggestionsKey) ?? true,
-      // A computer's keyboard: Enter sends, Shift+Enter breaks the line.
       hardwareEnterSends: prefs?.getBool(_hardwareEnterKey) ?? isDesktop,
       desktopScale: desktopScale is int && AppSettings.desktopScales.contains(desktopScale) ? desktopScale : 100,
       wheelSpeed: wheelSpeed is int && AppSettings.wheelSpeeds.contains(wheelSpeed)
@@ -265,45 +221,31 @@ class SettingsController extends Notifier<AppSettings> {
       foldCompletedTurns: prefs?.getBool(_foldTurnsKey) ?? true,
       visualReplies: prefs?.getBool(_visualRepliesKey) ?? true,
       hiveAcross: prefs?.getBool(_hiveAcrossKey) ?? true,
-      hiveSeen: prefs?.getBool(_hiveSeenKey) ?? false,
       customProviderIds: creds.providerIds,
       loaded: true,
     );
   }
 
-  /// Takes the keys in again once the saved credentials were cleared
-  /// (credential_recovery.dart). Only the keys: invalidating this provider would
-  /// drop [AppSettings.loaded] and the whole app back to the splash.
   Future<void> reloadCredentials() async {
     await _loaded;
     if (!ref.mounted) return;
     final creds = await _readCredentials(ref.read(providerKeyVaultProvider));
     if (!ref.mounted) return;
-    state = state.copyWith(
-      apiKey: creds.apiKey,
-      customProviderIds: creds.providerIds,
-    );
+    state = state.copyWith(apiKey: creds.apiKey, customProviderIds: creds.providerIds);
   }
 
-  /// Keeps [key] for the local engine's custom provider [id] (see
-  /// [ProviderKeyVault]).
   Future<void> saveProviderKey(String id, String key) async {
     ref.read(readListCredentialEpochProvider.notifier).advance();
     await ref.read(providerKeyVaultProvider).write(id, key);
-    state = state.copyWith(
-      customProviderIds: {...state.customProviderIds, id},
-    );
+    state = state.copyWith(customProviderIds: {...state.customProviderIds, id});
   }
 
   Future<void> removeProviderKey(String id) async {
     ref.read(readListCredentialEpochProvider.notifier).advance();
     await ref.read(providerKeyVaultProvider).delete(id);
-    state = state.copyWith(
-      customProviderIds: {...state.customProviderIds}..remove(id),
-    );
+    state = state.copyWith(customProviderIds: {...state.customProviderIds}..remove(id));
   }
 
-  /// What she thinks with, when its key is the provider [id]'s.
   Future<void> setApiKey(String key) async {
     ref.read(readListCredentialEpochProvider.notifier).advance();
     final trimmed = key.trim();
@@ -330,8 +272,6 @@ class SettingsController extends Notifier<AppSettings> {
   Future<void> setAutomaticDiagnostics(bool value) async {
     await _loaded;
     if (!ref.mounted) return;
-    // Revocation is immediate; enabling must not start a paid request before
-    // its opt-in is durably saved. Storage exceptions fail closed too.
     if (!value) state = state.copyWith(automaticDiagnostics: false);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -389,8 +329,6 @@ class SettingsController extends Notifier<AppSettings> {
     state = state.copyWith(foldCompletedTurns: value);
   }
 
-  /// Takes effect at the next engine start (the instructions live in the
-  /// managed AGENTS.md, written before DSH starts).
   Future<void> setVisualReplies(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_visualRepliesKey, value);
@@ -401,12 +339,6 @@ class SettingsController extends Notifier<AppSettings> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_hiveAcrossKey, value);
     state = state.copyWith(hiveAcross: value);
-  }
-
-  Future<void> markHiveSeen() async {
-    if (state.hiveSeen) return;
-    state = state.copyWith(hiveSeen: true);
-    await (await SharedPreferences.getInstance()).setBool(_hiveSeenKey, true);
   }
 
   Future<void> setWebPhoneLayout(bool value) async {

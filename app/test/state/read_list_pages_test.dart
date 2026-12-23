@@ -60,7 +60,6 @@ ScrollableState _scroll(WidgetTester tester) => tester
 Finder _scrollFinder(ScrollableState scroll) => find.byWidgetPredicate((widget) => identical(widget, scroll.widget));
 
 void _measure(String page, WidgetTester tester, DateTime start, ScrollableState scroll, double before) {
-  // Controlled clock/request latency, not wall-clock device or engine speed.
   // ignore: avoid_print
   print(
     jsonEncode({

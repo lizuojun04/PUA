@@ -182,7 +182,6 @@ void main() {
           expect(tester.getRect(row).left, greaterThanOrEqualTo(0));
           expect(tester.getRect(row).right, lessThanOrEqualTo(320));
         }
-        // Mid-screen: at the top it would sit under the page's floating header.
         unawaited(
           Scrollable.ensureVisible(tester.element(find.byKey(const ValueKey('voice-mode-engine'))), alignment: 0.5),
         );

@@ -1,37 +1,11 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'package:flutter/material.dart';
 
 import 'accent.dart';
 import 'palette.dart';
 
-/// re_highlight 的 scope → TextStyle 映射("Mist" 主题,深浅两套)。
-///
-/// 键名对应 highlight.js scope(无 `hljs-` 前缀)。
-///
-/// 方向:**安静的彩色**。每个角色一个色相、彩度 0.09–0.13(Xcode / GitHub
-/// 主题约 0.2),明度统一到对代码井 ≥ 4.5,所以没有哪一类 token 特别跳:
-///
-/// | 角色 | 色相 | 浅色 | 深色 |
-/// |---|---|---|---|
-/// | keyword | 紫 300° | #6A499B | #C4ACF2 |
-/// | string | 绿 150° | #336F43 | #97D2A2 |
-/// | number / literal | 琥珀 62° | #90561A | #F2BB8A |
-/// | comment(斜体) | 灰蓝 | #636975 | #868C97 |
-/// | function / title | 蓝 258° | #2C5CA3 | #95BDF8 |
-/// | type / class / built_in | 青 205° | #006E77 | #85CFD8 |
-/// | attr / property | 玫 15° | #97464F | #ECA4A9 |
-/// | meta / 装饰器 | 土 80° | #726042 | #BFAF95 |
-///
-/// 变量、参数、标点不上色(或只用次级文字色)—— 满屏彩色是噪音。
-///
-/// 角色色相是语义,不随配色变;正文、注释、标点这几格中性色跟 [accent]
-/// 的中性色走(同明度,对代码井的对比度不变)。
-///
-/// A theme pack's [syntax] colours replace the role colours they name; each
-/// scope keeps its own italics, weight and underline.
 Map<String, TextStyle> dshHighlightTheme(
   Brightness brightness, [
   AppAccent accent = AppAccent.mist,
@@ -47,8 +21,6 @@ Map<String, TextStyle> dshHighlightTheme(
     void paint(Color? color, List<String> scopes) {
       if (color == null) return;
       for (final scope in scopes) {
-        // Some of these the default map leaves plain (`title.function`,
-        // `title.class`): a pack that names the role colours them too.
         themed[scope] = themed[scope]?.copyWith(color: color) ?? TextStyle(color: color);
       }
     }
@@ -72,8 +44,6 @@ Map<String, TextStyle> dshHighlightTheme(
 
 final _themed = <(bool, NeutralTones, ThemeSyntaxColors), Map<String, TextStyle>>{};
 
-/// A theme pack's colours for the syntax roles, for one brightness; a null
-/// role keeps its default. Compared by value: the highlight caches key on it.
 @immutable
 class ThemeSyntaxColors {
   const ThemeSyntaxColors({this.keyword, this.string, this.number, this.comment, this.function, this.type});
@@ -206,7 +176,6 @@ const _dark = <String, TextStyle>{
   'strong': TextStyle(fontWeight: FontWeight.bold),
 };
 
-// Tokyo Night (night / day), with italic comments and keywords.
 ThemeSyntaxColors tokyoSyntax(Brightness brightness) => brightness == Brightness.dark
     ? const ThemeSyntaxColors(
         keyword: Color(0xffbb9af7),

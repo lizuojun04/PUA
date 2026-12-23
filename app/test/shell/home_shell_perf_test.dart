@@ -42,25 +42,21 @@ void main() {
     expect(openDrawer, isNotNull);
     final initialBuilds = chatBuilds;
 
-    // Opening the sessions drawer via callback crosses 0 -> >0 without rebuilding chatBuilder.
     openDrawer!();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
     await tester.pumpAndSettle();
     expect(chatBuilds, initialBuilds);
 
-    // Dragging the drawer closed crosses >0 -> 0 without rebuilding chatBuilder.
     await tester.drag(find.byType(HomeShell), const Offset(-260, 0));
     await tester.pumpAndSettle();
     expect(chatBuilds, initialBuilds);
 
-    // Dragging left to pull open QuickPanel crosses 0 -> >0 without rebuilding chatBuilder.
     await tester.drag(find.byType(HomeShell), const Offset(-180, 0));
     await tester.pump();
     await tester.pumpAndSettle();
     expect(chatBuilds, initialBuilds);
 
-    // Dragging right closes QuickPanel without rebuilding chatBuilder.
     await tester.drag(find.byType(HomeShell), const Offset(220, 0));
     await tester.pumpAndSettle();
     expect(chatBuilds, initialBuilds);
@@ -102,7 +98,6 @@ void main() {
     expect(inits, 1);
     expect(disposes, 0);
 
-    // Toggle fluid motion off and back on: chat child State must never unmount.
     disableAnimations.value = true;
     await tester.pump();
     disableAnimations.value = false;

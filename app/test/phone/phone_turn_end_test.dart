@@ -1,7 +1,3 @@
-// The phone task ends with its turn (lib/state/phone_turn_end.dart): which
-// turn end is the phone's, what goes to the native side, and how the turn's
-// alert follows (lib/state/notify_state.dart).
-
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/state/chat_reveal.dart';
 import 'package:dsh_app/state/connection_state.dart';
@@ -36,7 +32,6 @@ ChatAlert _end(
   turnEndKind: turnEndKind,
 );
 
-/// Local sessions as the engine lists them; [running] ones are mid-turn.
 class _Client extends DshClient {
   _Client(this.running) : super(DshConnection(Uri.parse('http://127.0.0.1:9')));
 
@@ -67,7 +62,6 @@ void main() {
       expect(link.armed, isTrue);
       expect(link.onTurnEnd('s2'), isTrue);
       expect(link.armed, isFalse);
-      // Settled: the same turn end again (a reconnect) does nothing.
       expect(link.onTurnEnd('s2'), isFalse);
     });
 
@@ -113,7 +107,6 @@ void main() {
       link.began(['s1']);
       expect(link.onStatus(const PhoneTaskStatus(id: 2, active: true)), isTrue);
       expect(link.candidates, isNull);
-      // A repeated push does not rearm an already claimed native task.
       link.began(['s1']);
       link.onTurnEnd('s1');
       expect(link.onStatus(const PhoneTaskStatus(id: 2, active: true)), isFalse);
@@ -192,7 +185,7 @@ void main() {
       final phone = await make(running: {'s1', 's2'}, viewed: 's2');
       native.push(exactStatus());
       await settle();
-      expect(phone.onTurnEnd(_end('s1')), isNull); // host idle inference is not the native receipt
+      expect(phone.onTurnEnd(_end('s1')), isNull);
       expect(native.callsOf('finishTask'), isEmpty);
       native.push(exactStatus(ended: true));
       await settle();
@@ -256,7 +249,6 @@ void main() {
       await settle();
       expect(finishArgs()['sessionId'], 'companion:room:t1:r1');
       expect(finishArgs()['reopen'], isTrue);
-      // She is no conversation: nothing in the chat moves.
       expect(container.read(chatRevealProvider), isNull);
 
       native.calls.clear();
@@ -271,7 +263,6 @@ void main() {
       final result = await phone.onTurnEnd(_end('s2'));
       expect(result?.opened, isTrue);
       expect(finishArgs(), {'taskId': 1, 'sessionId': 's2', 'host': HostRef.local.encode(), 'reopen': true});
-      // The chat shows its newest line.
       expect(container.read(chatRevealProvider)?.sessionId, 's2');
     });
 
@@ -314,7 +305,6 @@ void main() {
       native.finish = {'closed': true, 'opened': true, 'launched': false};
       await phone.onTurnEnd(_end('s1'));
       expect(finishArgs()['reopen'], isFalse);
-      // Not asked back: the chat isn't moved.
       expect(container.read(chatRevealProvider), isNull);
     });
 
@@ -392,7 +382,6 @@ void main() {
     test('back in the app on it: no notification', () async {
       await make();
       native.onFinish = () {
-        // What the app coming up does: foreground, on that conversation.
         container.read(appForegroundProvider.notifier).set(true);
         container.read(currentSessionProvider.notifier).select('s1');
       };
@@ -408,7 +397,6 @@ void main() {
       await notify.settle();
       await endTurn();
       expect(native.callsOf('finishTask'), isEmpty);
-      // Turn notifications on, app in the background: the usual notification.
       expect(channel.shown.single.sessionId, 's1');
     });
   });

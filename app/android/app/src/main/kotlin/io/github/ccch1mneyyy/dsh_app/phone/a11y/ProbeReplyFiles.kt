@@ -2,14 +2,11 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
 import java.io.File
 
-/** Install the optional image before the sequence header in last.txt. Service rebinding may overlap an old call. */
 internal class ProbeReplyFiles(private val dir: File, private val current: () -> Boolean = { true }) {
     companion object {
-        // Only local file writers take this lock. No owner, permission, or device operation runs under it.
         private val files = Any()
     }
 
-    /** Existing text-only diagnostic/material producers retain their exact bytes and do not touch the image. */
     fun publishText(bytes: ByteArray): Boolean = synchronized(files) {
         if (!current()) return false
         val tmp = File(dir, "last.tmp")
@@ -54,7 +51,6 @@ internal class ProbeReplyFiles(private val dir: File, private val current: () ->
                     textTemp.writeText("seq=$seq cmd=$cmd ms=${elapsed()}\nok=false\n")
                     check(textTemp.renameTo(textFile))
                 } catch (_: Exception) {
-                    // Filesystem unavailable; never expose the exception or retry the phone action.
                 } finally {
                     textTemp.delete()
                 }

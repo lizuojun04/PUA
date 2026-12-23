@@ -1,6 +1,3 @@
-// A phone's header and side panel: the title gets the header's width, the model moves
-// beside the composer, and the panel shows the conversation's panes.
-
 import 'package:dsh_app/plugins/native/native_model.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/state/agents_state.dart';
@@ -44,7 +41,6 @@ ChatState _chat() => ChatState(
   loading: false,
 );
 
-/// Fixed goal, plan and to-dos instead of the Host's projections.
 class _Panels extends SessionPanelsController {
   _Panels(super.sessionId, this.panels);
   final SessionPanels panels;
@@ -152,7 +148,6 @@ void main() {
       expect(corners(), capsule);
       expect(tester.getSize(find.byType(Composer)).height, resting);
       expect(tester.getSize(find.byType(TextField)).width, lessThan(field));
-      // And tapping back in opens it again.
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
       expect(corners(), isNot(capsule));
@@ -180,7 +175,6 @@ void main() {
       final openPlus = tester.getRect(find.byType(AttachButton));
       expect(openField.bottom, lessThanOrEqualTo(openPlus.top), reason: 'text sits above the keys row');
 
-      // Keyboard animates down: the field must never narrow between the keys on any frame.
       for (final inset in [200.0, 100.0, 0.0]) {
         tester.view.viewInsets = FakeViewPadding(bottom: inset);
         await tester.pump(const Duration(milliseconds: 16));
@@ -197,7 +191,6 @@ void main() {
         lessThanOrEqualTo(tester.getRect(find.byType(AttachButton)).top),
       );
 
-      // Losing focus completely also keeps the long draft on top at full width.
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       expect(corners(), isNot(capsule));
@@ -207,7 +200,6 @@ void main() {
         lessThanOrEqualTo(tester.getRect(find.byType(AttachButton)).top),
       );
 
-      // Clearing the draft (e.g. after sending) folds it back into the single-row capsule.
       controller.clear();
       await tester.pumpAndSettle();
       expect(corners(), capsule);
@@ -226,7 +218,6 @@ void main() {
       final resting = tester.getSize(find.byType(Composer)).height;
       final controller = tester.widget<TextField>(find.byType(TextField)).controller!;
 
-      // Short single-line draft collapses cleanly when keyboard drops.
       await tester.tap(find.byType(TextField));
       await tester.pumpAndSettle();
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -240,7 +231,6 @@ void main() {
       expect(tester.getSize(find.byType(Composer)).height, resting);
       expect(tester.getRect(find.byType(TextField)).left, greaterThan(tester.getRect(find.byType(AttachButton)).right));
 
-      // Medium draft: fits on one wide line while open, but would wrap to two lines if squeezed between the keys.
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
       controller.text = '这是一段在单行里放不下但全宽一排能放下的中等字数草稿';
@@ -254,7 +244,6 @@ void main() {
         lessThanOrEqualTo(tester.getRect(find.byType(AttachButton)).top),
       );
 
-      // Explicit newline while unfocused also opens onto the top row, then folds once cleared.
       FocusManager.instance.primaryFocus?.unfocus();
       controller.clear();
       await tester.pumpAndSettle();
@@ -279,7 +268,6 @@ void main() {
       final controller = tester.widget<TextField>(find.byType(TextField)).controller!;
       final focus = tester.widget<TextField>(find.byType(TextField)).focusNode!;
 
-      // Branch 1: while typing (keyboard up), dismissing the model sheet restores editor focus.
       await tester.tap(find.byType(TextField));
       await tester.pumpAndSettle();
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -300,8 +288,6 @@ void main() {
         reason: 'closing the sheet while typing restores the keyboard',
       );
 
-      // Branch 2: Android hides the keyboard without blurring the field; opening & closing the
-      // model sheet must NOT restore focus or send TextInput.show.
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
       expect(focus.hasFocus, isTrue);
@@ -333,8 +319,6 @@ void main() {
       final controller = tester.widget<TextField>(find.byType(TextField)).controller!;
       final restingWidth = tester.getSize(find.byType(TextField)).width;
 
-      // Queue an earlier post-frame callback that writes a wrapping draft after the short-draft
-      // measurement has already been scheduled for the same frame.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         controller.text = '这是一段在已有待执行测量回调的同一帧 post-frame 里写入的长草稿，必须安排下一帧复测并保持上方整宽展开';
       });
@@ -367,7 +351,6 @@ void main() {
       expect(largest, lessThan(8), reason: 'the height moves a little every frame');
       final plus = tester.getRect(find.byType(AttachButton));
       final glass = tester.getRect(find.byType(Composer));
-      // The same gap all round the second row: beside the pill and to the glass.
       expect(tester.getRect(key).left - plus.right, moreOrLessEquals(plus.left - glass.left, epsilon: 0.5));
       expect(glass.bottom - plus.bottom, moreOrLessEquals(plus.left - glass.left, epsilon: 0.5));
       expect(tester.getRect(key).center.dy, moreOrLessEquals(plus.center.dy, epsilon: 0.5));
@@ -410,7 +393,6 @@ void main() {
   });
 
   group('the composer\'s gaps', () {
-    // Something taller than a key beside the send key, as the context ring can be.
     Future<FocusNode> composer(WidgetTester tester) async {
       usePhoneView(tester);
       final focus = FocusNode();
@@ -493,13 +475,11 @@ void main() {
       await tester.pumpAndSettle();
       final restingWidth = tester.getSize(find.byType(TextField)).width;
 
-      // One short mention chip stays inside the single-row capsule.
       input.value = const TextEditingValue(text: '@', selection: TextSelection.collapsed(offset: 1));
       input.insertMention('@lib/main.dart', start: 0, end: 1);
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(TextField)).width, moreOrLessEquals(restingWidth, epsilon: 0.5));
 
-      // Adding enough text to wrap beside the keys opens onto the top row without error.
       input.text = '@lib/main.dart 请顺手把输入框键盘收起之后长文本自动置顶宽排的问题一起查一下';
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(TextField)).width, greaterThan(restingWidth + 60));
@@ -544,13 +524,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        // Without the ring, the draft fits on one row beside the + button.
         expect(
           tester.getRect(find.byType(TextField)).left,
           greaterThan(tester.getRect(find.byType(AttachButton)).right),
         );
 
-        // Once the context ring appears and shrinks the single-row width, the draft wraps and lifts onto the top row.
         showRing.value = true;
         await tester.pumpAndSettle();
         expect(

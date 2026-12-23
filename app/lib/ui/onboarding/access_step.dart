@@ -1,6 +1,3 @@
-// First run, step 3 of 4 on this phone, while the runtime unpacks: what PUA
-// should do, then each permission it needs, one at a time, then where they all ended up.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,9 +11,6 @@ import '../access/access_summary_page.dart';
 import '../access/access_walk.dart';
 import 'onboarding_scaffold.dart';
 
-/// 想让 PUA 帮你做哪些事 → 逐项开启 → 汇总. 跳过 on the first page goes on
-/// with nothing changed. The picks are kept until the step is over, so a
-/// launch after the app was killed in system settings comes back to the walk.
 class AccessStepPage extends ConsumerStatefulWidget {
   const AccessStepPage({super.key, required this.onDone});
 
@@ -36,15 +30,10 @@ class _AccessStepPageState extends ConsumerState<AccessStepPage> {
     _walkedOnce = true;
     final readings = await ref.read(accessReadingsProvider.notifier).refresh();
     if (!mounted) return;
-    // Nothing to sum up: 系统操作 alone asks the phone for nothing.
     if (accessWalk(ref.read(accessSetupProvider).features ?? const {}, readings.vendor).isEmpty) return _finish();
     setState(() => _summary = true);
   }
 
-  /// 继续: what was picked goes on as the summary is left, so an item turned
-  /// on from it counts ([AccessSetupController.finish]). If that fails (the
-  /// readings could not be taken) the step is not over and nothing is lost:
-  /// it says so with 重试 (over 继续 while it shows), and 继续 works again.
   Future<void> _finish() async {
     if (_finishing) return;
     _finishing = true;
@@ -59,7 +48,6 @@ class _AccessStepPageState extends ConsumerState<AccessStepPage> {
           ..showSnackBar(
             SnackBar(
               content: Text(l10n.accessFinishFailed),
-              // Goes by itself: 继续 underneath does the same.
               persist: false,
               duration: const Duration(seconds: 6),
               action: SnackBarAction(label: l10n.commonRetry, onPressed: () => unawaited(_finish())),
@@ -78,7 +66,6 @@ class _AccessStepPageState extends ConsumerState<AccessStepPage> {
     final features = setup.features;
     final Widget page;
     if (setup.loaded && features == null) {
-      // The pick needs nothing from the phone (mobile data, if known, shows when read).
       page = AccessPickPage(
         key: const ValueKey('pick'),
         onPicked: (picked, phoneMode) =>

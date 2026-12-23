@@ -8,8 +8,6 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('session-path-whitespace-');
     addTearDown(() => directory.delete(recursive: true));
     final ordinary = File('${directory.path}/report.pdf');
-    // Win32 aliases a final ASCII space on open. Check it before I/O and use a
-    // non-breaking space for the two distinct files on that platform.
     final ascii = '${ordinary.path} ';
     expect(resolveSessionPath(ascii), ascii);
     final spaced = File(Platform.isWindows ? '${ordinary.path}\u00a0' : ascii);

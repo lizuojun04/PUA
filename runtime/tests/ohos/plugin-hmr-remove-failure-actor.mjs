@@ -38,7 +38,6 @@ try {
     const limit = Buffer.byteLength(predicted);
     const committed = JSON.stringify({ ...record, phase: 'committed' }) + '\n';
     assert.equal(Buffer.byteLength(committed), limit + 2);
-    // Existing file restoration fits the limit. Only the committed journal grows past it.
     for (const file of record.files) if (file.bytes !== null) assert.ok(Buffer.from(file.bytes, 'base64').length <= limit);
     await barrier('limit', { limit, pendingBytes: limit, committedBytes: limit + 2 });
   };
@@ -66,9 +65,6 @@ try {
       assert.equal(readFileSync(f.manifestPath, 'utf8'), beforeManifest);
       assert.doesNotMatch(result.error.diagnostic, /rollback failed/);
     } else {
-      // The ordinary-file transaction already prepared rollback bytes before
-      // RLIMIT_FSIZE became zero. Its rename-based compensation must finish
-      // without writing a replacement journal or discarding the old selection.
       assert.equal(result.changed, false);
       assert.doesNotMatch(result.error.diagnostic, /(?:Disk|Live) plugin rollback failed/);
       assert.equal(existsSync(journal), false, 'completed zero-write rollback has no pending recovery debt');

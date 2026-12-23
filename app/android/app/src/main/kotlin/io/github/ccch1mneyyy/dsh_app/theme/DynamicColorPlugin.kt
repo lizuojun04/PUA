@@ -6,14 +6,6 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/**
- * Wallpaper colours for 设置 › 外观 › 跟随壁纸: MethodChannel `dsh/dynamic_color`
- * (see lib/state/appearance_state.dart).
- *
- * `palette` answers the system's Monet tones (`system_accent1_*`, `system_neutral1_500`) on
- * Android 12 and later, null before that. The app only takes the hue and chroma and builds its
- * own quiet palette from them, so no Material dependency is needed.
- */
 class DynamicColorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var methods: MethodChannel
     private lateinit var context: Context
@@ -52,15 +44,10 @@ class DynamicColorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 }
 
-/**
- * The palette's light accent, for notification colour: the Dart side keeps it in
- * SharedPreferences (`appearance.notify_color`) whenever the palette changes.
- */
 object ThemeAccent {
     private const val PREFS = "FlutterSharedPreferences"
     private const val KEY = "flutter.appearance.notify_color"
 
-    /** 雾蓝, until the app has written one. */
     private const val DEFAULT = 0xFF4B67B4.toInt()
 
     fun notificationColor(context: Context): Int = runCatching {

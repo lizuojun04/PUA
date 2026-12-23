@@ -70,11 +70,9 @@ class DemandWakeLockTest {
         assertEquals(1, fake.schedules)
         assertEquals(0, fake.releases)
 
-        // Repeated idle notifications must not reset or stack grace timers.
         gate.update(false)
         assertEquals(1, fake.schedules)
 
-        // New work during grace cancels pending release without redundant acquire.
         gate.update(true)
         assertTrue(gate.isHeld)
         assertFalse(gate.isGracePending)
@@ -82,7 +80,6 @@ class DemandWakeLockTest {
         assertEquals(1, fake.cancels)
         assertNull(fake.pendingTask)
 
-        // Becoming idle again schedules a fresh grace and releases when it expires.
         gate.update(false)
         assertEquals(2, fake.schedules)
         fake.firePending()
@@ -105,7 +102,6 @@ class DemandWakeLockTest {
         assertEquals(1, fake.releases)
         assertEquals(1, fake.cancels)
 
-        // Even if a queued task still runs, it must not double-release.
         staleTask.run()
         assertEquals(1, fake.releases)
     }

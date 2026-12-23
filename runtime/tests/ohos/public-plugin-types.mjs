@@ -1,4 +1,3 @@
-// TypeScript semantic check against fixed public OH declarations; not an ArkTS compiler.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname, parse } from 'node:path';

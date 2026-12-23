@@ -1,8 +1,3 @@
-// 「导出诊断包」 on screen: the step an export is on, the confirmation, errors
-// in words, the sheet the failure card opens (it closes before its toast),
-// measured symmetry, and goldens (light + dark). Regenerate the goldens with
-// `flutter test --update-goldens test/diagnostics`.
-
 import 'dart:async';
 
 import 'package:dsh_app/diagnostics/diagnostics_export.dart';
@@ -21,7 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../safe_mode/support.dart' show FakeBridge, failedStatus, lkgUseful;
 import '../shell/golden_harness.dart';
 
-/// Walks through the steps on cue instead of touching files.
 class _ScriptedExporter extends DiagnosticsExporter {
   _ScriptedExporter({this.failWith, this.savedAt})
     : super(collect: (_) => throw UnimplementedError(), files: const FilesChannel());
@@ -55,7 +49,6 @@ class _ScriptedExporter extends DiagnosticsExporter {
   }
 }
 
-/// A page with the card, and a button that opens the sheet.
 class _Host extends StatelessWidget {
   const _Host();
 
@@ -110,7 +103,6 @@ void main() {
     await tester.pump();
     expect(find.text('正在收集…'), findsOneWidget);
     expect(find.descendant(of: _row('存到「下载」'), matching: find.byType(CircularProgressIndicator)), findsOneWidget);
-    // The other way out waits.
     expect(tester.widget<ListPageRow>(_row('分享诊断包')).onTap, isNull);
 
     exporter.packed.complete();
@@ -266,7 +258,6 @@ void main() {
     expect(note.right, 390);
     final noteText = tester.getRect(inSheet(find.text(diagnosticsBundleNote)));
     expect(noteText.left, 28);
-    // The rows' icons share one column, 16 into the card.
     final share = tester.getRect(inSheet(find.byIcon(AppIcons.share)));
     final save = tester.getRect(inSheet(find.byIcon(AppIcons.download)));
     expect(share.center.dx, closeTo(save.center.dx, .5));
@@ -311,7 +302,6 @@ void main() {
     },
   );
 
-  // Mid-export: the step in the row's subtitle, a quiet ring for the chevron.
   goldenBoth(
     'diagnostics_export_busy',
     () => const _Host(),

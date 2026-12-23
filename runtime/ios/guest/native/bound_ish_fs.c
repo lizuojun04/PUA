@@ -100,9 +100,6 @@ static struct fd *open_path(struct mount *m, const char *p, int flags,
     hostflags |= O_TRUNC;
   if (flags & O_APPEND_)
     hostflags |= O_APPEND;
-  // Linux open ignores file-type bits in mode; BusyBox cp passes st_mode.
-  // Keep the confined helper's rejection of special permission bits, while
-  // projecting an ordinary file's permissions instead of rejecting its type.
   dsh_file *file = dsh_file_open(b->root, p, strlen(p), hostflags,
                                  mode & ~S_IFMT);
   if (!file)
@@ -123,12 +120,9 @@ static ssize_t read_link(struct mount *m, const char *p, char *b, size_t n) {
 }
 static int mkdir_path(struct mount *m, const char *p, mode_t_ mode) {
   p = relative(p);
-  // An empty mount-relative path is the existing capability root.
   if (!*p) return _EEXIST;
   dsh_root *root = context(m)->root;
   struct stat existing;
-  // mkdir -p may probe an already existing directory on a readonly mount.
-  // This observation creates nothing; absent/non-directory paths stay readonly.
   if (dsh_root_readonly(root) &&
       dsh_root_lstat(root, p, strlen(p), &existing) == 0 && S_ISDIR(existing.st_mode))
     return _EEXIST;
@@ -236,7 +230,6 @@ static int times_path(struct mount *m, const char *p,
   if (dsh_root_readonly(root)) return _EROFS;
   struct timespec times[2] = {atime, mtime};
   for (size_t i = 0; i < 2; i++) {
-    // Linux and Darwin use different sentinel values for utimensat.
     if (times[i].tv_nsec == (1L << 30) - 1) times[i].tv_nsec = UTIME_NOW;
     else if (times[i].tv_nsec == (1L << 30) - 2) times[i].tv_nsec = UTIME_OMIT;
     else if (times[i].tv_nsec < 0 || times[i].tv_nsec >= 1000000000L) return _EINVAL;

@@ -21,7 +21,6 @@ class ClipPathTest {
     @Test fun onlyTheOwnersOwnClip() {
         val file = clip()
         assertEquals(file.canonicalFile, ClipPath.allowed(cache, owner, file.path, "audio/mpeg"))
-        // Another owner's clip, another name, a relative path, a URL.
         val other = clip(owner = "fedcba9876543210fedcba9876543210")
         assertNull(ClipPath.allowed(cache, owner, other.path, "audio/mpeg"))
         assertNull(ClipPath.allowed(cache, owner, File(file.parentFile, "clip2").apply { writeBytes(ByteArray(4)) }.path, "audio/mpeg"))

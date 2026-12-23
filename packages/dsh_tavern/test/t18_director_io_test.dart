@@ -9,8 +9,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Pause genuine file reads. The gate changes their scheduling, not their
-// contents or the production parser/store. No elapsed-time race is assumed.
 void main() {
   test('close keeps an uncached director character read and the directory reservation owned until it drains', () async {
     final h = await _open();
@@ -47,7 +45,6 @@ void main() {
     await h.engine.putLorebook('second', {'entries': <String, Object?>{}});
     await h.engine.bindLorebooks(['first', 'second']);
     await h.reopen();
-    // Only the books should be uncached for this test.
     await h.engine.character(h.characterId);
     final first = _ReadGate();
     final second = _ReadGate()..release();

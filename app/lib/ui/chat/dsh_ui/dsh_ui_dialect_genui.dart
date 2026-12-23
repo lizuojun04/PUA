@@ -1,22 +1,9 @@
-// The genui dialect of the ```dsh-ui fence (docs/design/plugin-seams.md).
-//
-// `@changfenhuang/dsh-genui` teaches the model a JSON of its own under the
-// same fence name: a root `{title?, items}` without `type`, and components
-// such as `stat`, `card`, `col`, `keyvalue`. Its blocks map onto a read-only
-// plugin view (v2) drawn by the app's renderer; a part with no native
-// counterpart becomes one quiet 「… · 在网页版查看」 tag, never an error.
-//
-// Pure: decoded JSON in, plugin-view JSON out. The vocabulary follows the
-// plugin's published SKILL.md (0.15.0); none of its code is used.
-
 import 'dart:convert';
 
 import '../../../l10n/l10n.dart';
 
-/// Component names only genui writes: the app's own model cards never use
-/// them at the root.
 const genuiOnlyTypes = {
-  'col', 'grid', 'card', 'carousel', 'divider', 'spacer', 'arrow', 'hero', //
+  'col', 'grid', 'card', 'carousel', 'divider', 'spacer', 'arrow', 'hero',
   'stat', 'badge', 'progress', 'list', 'table', 'keyvalue', 'avatar', 'image',
   'image-group', 'audio', 'video', 'timeline', 'file-tree', 'breadcrumb', 'diff',
   'json', 'code', 'icon', 'blocks', 'plot', 'echart', 'button', 'input', 'select',
@@ -24,13 +11,10 @@ const genuiOnlyTypes = {
   'link', 'submit', 'svg', 'mermaid', 'diagram', 'scene3d', 'quiz', 'map',
 };
 
-/// Interactive genui parts: in the app they are one 「可交互内容」 tag, since
-/// a tap would have to go back as genui's own action message.
 const _interactive = {
-  'button', 'input', 'select', 'checkbox', 'radio', 'switch', 'slider', 'textarea', 'submit', 'quiz', //
+  'button', 'input', 'select', 'checkbox', 'radio', 'switch', 'slider', 'textarea', 'submit', 'quiz',
 };
 
-/// Whether [json] (a decoded fence) is genui's, not the app's own format.
 bool isGenuiDialect(Object? json) {
   if (json is List) {
     return json.any((e) => e is Map && genuiOnlyTypes.contains(e['type']));
@@ -40,7 +24,6 @@ bool isGenuiDialect(Object? json) {
   if (type == null) return json['items'] is List;
   if (type is! String) return false;
   if (genuiOnlyTypes.contains(type)) return true;
-  // Names both formats share, written the genui way.
   return switch (type) {
     'text' || 'callout' => json['content'] is String && json['text'] == null,
     'row' => json['items'] is List && json['children'] == null,
@@ -50,17 +33,14 @@ bool isGenuiDialect(Object? json) {
   };
 }
 
-/// A mapped block: the plugin view, or null when nothing in it can show.
 final class GenuiMapping {
   const GenuiMapping(this.view, this.notes);
 
   final Map<String, Object?>? view;
 
-  /// JSON paths of the parts drawn as 「在网页版查看」 or dropped.
   final List<String> notes;
 }
 
-/// Maps a genui fence ([json], already decoded) to a v2 plugin view.
 GenuiMapping genuiToPluginView(Object? json) {
   final m = _Mapper();
   String? title;
@@ -95,11 +75,8 @@ String _cell(Object? v) => switch (v) {
 final _link = RegExp(r'\[([^\]\n]+)\]\([^)\s]+\)');
 final _mark = RegExp(r'==([^=\n]+)==');
 
-/// genui's inline marks the app's restricted text doesn't read: a link keeps
-/// its words, a highlight its text. `**bold**` and `` `code` `` stay.
 String _inline(String s) => s.replaceAllMapped(_link, (m) => m[1]!).replaceAllMapped(_mark, (m) => m[1]!);
 
-/// Tone words → the plugin view's (good / warn / bad / info / muted).
 String? _tone(Object? v) => switch (v) {
   'success' || 'good' => 'good',
   'warn' || 'warning' => 'warn',
@@ -109,7 +86,6 @@ String? _tone(Object? v) => switch (v) {
   _ => null,
 };
 
-/// Tone words → a named colour for a card's tint or a text run.
 String? _toneColor(Object? v) => switch (v) {
   'success' => 'green',
   'warning' || 'warn' => 'amber',
@@ -123,8 +99,6 @@ final _hex = RegExp(r'^#[0-9a-fA-F]{6}$');
 class _Mapper {
   final notes = <String>[];
 
-  /// Maps a component list. Placeholders in a row with the same words fold
-  /// into one; parts with nothing to show drop out.
   List<Map<String, Object?>> nodes(Object? raw, String path) {
     if (raw is! List) return const [];
     final out = <Map<String, Object?>>[];
@@ -250,7 +224,6 @@ class _Mapper {
       case 'spacer':
         return {'type': 'spacer', 'size': 'M'};
       case 'arrow' || 'icon':
-        // Decoration between blocks: the app's spacing already separates them.
         return null;
       case 'tabs':
         return _sections('tabs', raw['tabs'], path, label: 'label');
@@ -336,14 +309,11 @@ class _Mapper {
     }
     if (children.isEmpty) return null;
     if (type == 'grid') {
-      // A grid of figures reads best as the app's row of metrics: aligned
-      // columns, no box around each number.
       if (children.every((c) => c['type'] == 'metric')) return {'type': 'row', 'children': children};
       final cols = raw['cols'];
       return {'type': 'grid', 'columns': cols is num ? cols.toInt().clamp(1, 4) : 2, 'children': children};
     }
     if (type == 'col') return stack(children);
-    // A row of `col`s that all say how wide they are keeps those widths.
     final widths = [
       for (final item in rawItems is List ? rawItems : const [])
         if (item is Map && item['type'] == 'col' && item['width'] is num) (item['width'] as num).toDouble(),
@@ -422,7 +392,6 @@ class _Mapper {
     };
   }
 
-  /// genui's `spark`: 2–60 numbers; the app's trend takes the last 30.
   static List<num>? _spark(Object? raw) {
     if (raw is! List || raw.length < 2 || !raw.every((v) => v is num && v.isFinite)) return null;
     final points = raw.cast<num>();
@@ -522,8 +491,6 @@ class _Mapper {
     return items.isEmpty ? null : {'type': 'steps', 'items': items};
   }
 
-  /// A tinted panel in the tone's colour: the title in that colour, the
-  /// words in the reading colour.
   Map<String, Object?>? _callout(Map raw) {
     final content = _str(raw['content'] ?? raw['text']);
     final title = _str(raw['title']);
@@ -544,7 +511,6 @@ class _Mapper {
       'donut' => 'donut',
       _ => raw['horizontal'] == true ? 'hbar' : 'bar',
     };
-    // genui: `data` for one series, or `series[].data`, each `{label, value}`.
     final rawSeries = <(String?, List)>[
       if (raw['series'] case final List list)
         for (final s in list)
@@ -615,9 +581,7 @@ class _Mapper {
     return items.isEmpty ? null : {'type': type, 'items': items.take(8).toList()};
   }
 
-  /// Only inline bitmaps: genui's own image addresses are served by the host
   /// web page (`/mmx-files/…`, `https://…`), which a card in the chat can't
-  /// fetch.
   static bool _inlineImage(Object? src) => src is String && src.startsWith('data:image/');
 
   Map<String, Object?>? _image(Map raw, String path) {

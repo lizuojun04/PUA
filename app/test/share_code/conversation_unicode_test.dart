@@ -71,7 +71,6 @@ void main() {
         ),
       );
       final share = export.build(now: now);
-      // The actual exporter preserves these legal strings before read-side limits.
       expect(share.title, sample.title);
       expect(share.entries.whereType<UserEntry>().single.text, sample.text);
       final dir = await Directory.systemTemp.createTemp('conversation-unicode-');

@@ -1,5 +1,3 @@
-// Replacing an installed skill from a share: the new files are written aside
-// first, so a write that fails leaves the old skill where the engine reads it.
 import 'dart:io';
 
 import 'package:dsh_app/share_code/guest_fs.dart';
@@ -25,7 +23,6 @@ void main() {
 
   test('a write that fails keeps the installed skill in place', () {
     install('$_skill/SKILL.md', 'old');
-    // Something in the way of the staging folder: the write fails there.
     install('${GuestFs.skillsRoot}.dsh-app-tmp', 'in the way');
     expect(
       () => fs.writeSkill(const SharedSkill(name: 'outline', files: {'SKILL.md': 'new'})),

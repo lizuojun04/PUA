@@ -1,7 +1,3 @@
-// Any settings namespace as a page: the curated page when the app has one,
-// otherwise the plugin's configuration page (lib/ui/plugins/config/), which
-// draws every field its Config declares.
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -22,14 +18,11 @@ import 'web_search_page.dart';
 export '../../state/engine_settings/schema_sections.dart'
     show curatedNamespaces, internalNamespaces, isPluginForm, namespaceTitle;
 
-/// The generated form of one namespace, live fields only
-/// (`settings/describe`); plugins open [PluginConfigPage].
 class EngineSettingsPage extends StatelessWidget {
   const EngineSettingsPage({super.key, required this.ns, this.title});
 
   final String ns;
 
-  /// Defaults to the namespace's known title, else its id in words.
   final String? title;
 
   @override
@@ -55,8 +48,6 @@ class EngineSettingsPage extends StatelessWidget {
   }
 }
 
-/// The page for [ns]: curated when there is one, the plugin's
-/// configuration otherwise.
 Widget settingsPageFor(String ns, {String? title}) => switch (ns) {
   'subagent' || 'subagent-model-selection-settings' => const SubagentSettingsPage(),
   'agent-loop' || 'system-prompt' || 'action-cards' => const AgentLoopSettingsPage(),
@@ -67,6 +58,5 @@ Widget settingsPageFor(String ns, {String? title}) => switch (ns) {
   _ => PluginConfigPage(ns: ns, title: title),
 };
 
-/// Pushes [settingsPageFor] on the root navigator's stack.
 Future<void> openSettingsPage(BuildContext context, String ns, {String? title}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => settingsPageFor(ns, title: title)));

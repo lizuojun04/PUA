@@ -18,8 +18,6 @@ WorkshopSubmission personalRow({String id = personalFirstId,
 
 WorkshopEntry personalEntry() => WorkshopEntry.fromJson(workshopEntryJson());
 
-/// These overrides return domain values and never open HTTP or local storage.
-/// Captured call records contain only public inputs, not credentials.
 class PersonalClient extends AuthClient {
   PersonalClient({super.worker, super.account});
   Future<WorkshopSubmissionPage> Function(String? cursor, WorkshopSubmissionStatus? status)? readPage;

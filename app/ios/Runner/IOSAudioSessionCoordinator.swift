@@ -6,8 +6,6 @@ struct IOSAudioSessionConfiguration: Equatable {
   let mode: AVAudioSession.Mode
   let options: AVAudioSession.CategoryOptions
 
-  // One configuration for both output clients, including a late PiP join.
-  // Joining or leaving must not reconfigure/deactivate already accepted speech.
   static let sharedOutput = Self(category: .playback, mode: .default, options: .mixWithOthers)
   static let recording = Self(category: .record, mode: .measurement, options: [])
   static let call = Self(category: .playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
@@ -25,9 +23,6 @@ struct IOSAudioSessionConfiguration: Equatable {
   }
 }
 
-/// Implementations and all callers are confined to the main thread. This is
-/// the existing Voice/NativeMedia channel execution model, enforced below;
-/// this protocol is not an assertion of compiler-enforced actor isolation.
 protocol IOSAudioSessionBackend: AnyObject {
   var configuration: IOSAudioSessionConfiguration { get }
   func configure(_ value: IOSAudioSessionConfiguration) throws
@@ -37,8 +32,6 @@ protocol IOSAudioSessionBackend: AnyObject {
 enum IOSAudioSessionRole: Equatable {
   case pictureInPicture, companion, recording, call, nativeMedia, silentVideo, backgroundProtection
 
-  /// Only these roles produce audible output or own microphone input. Losing
-  /// an old output route does not itself invalidate silent PiP/video members.
   fileprivate var stopsForRouteLoss: Bool {
     switch self {
     case .companion, .recording, .call, .nativeMedia, .backgroundProtection: return true
@@ -79,14 +72,6 @@ enum IOSAudioSessionRevocation: Equatable {
   }
 }
 
-/// A local cooperation protocol for every explicit App audio-session setter.
-/// Tokens record successful setup and are revoked on observable loss. Neither
-/// a token, a matching tuple nor setActive's past success proves OS activity.
-/// There is no iOS-15 public synchronous audio-session isActive query.
-// Sendable here is a narrow runtime-confinement promise: every entry below
-// checks the main thread before touching state, and notifications/timers are
-// delivered there. It does not make AVFoundation objects thread-safe or turn
-// the legacy Flutter channels into compiler-isolated actors.
 final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
   static let shared = IOSAudioSessionCoordinator(session: IOSSystemAudioSessionBackend(), observeSystem: true)
   static let availabilityChanged = Notification.Name("DSHAudioSessionAvailabilityChanged")
@@ -128,8 +113,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
   private let observeSystem: Bool
   private var group: Group?
   private var transition: Transition?
-  // A failed restore does not turn our old configuration into a new baseline.
-  // It can be reused only while the exact last-owned tuple is still present.
   private var residual: Residual?
   private var recovery = PetOverlayAudioRecoveryState()
   private var observers: [NSObjectProtocol] = []
@@ -140,9 +123,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
   private var pictureLoss = UUID()
   private var lastAvailability: Availability?
 
-  /// Captured by work that has not acquired a lease yet (a bounded decoder).
-  /// An interruption, reset, lost route or exclusive start retires that work
-  /// even if the session is available again before its callback is delivered.
   var environmentGeneration: UUID {
     precondition(Thread.isMainThread)
     return environment
@@ -161,7 +141,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
     if observeSystem { installObservers() }
   }
 
-  /// Readiness for a new attempt, not proof that setActive will succeed.
   func blocker(for role: IOSAudioSessionRole) -> IOSAudioSessionFailure? {
     precondition(Thread.isMainThread)
     if recovery.requiresUserAction { return .userActionRequired }
@@ -170,7 +149,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
     if let group {
       guard group.installed == session.configuration else { return .replaced }
       let roles = group.members.values.map(\.role)
-      // Background silence never joins or takes over another audio client.
       if role == .backgroundProtection { return .busy }
       if roles.allSatisfy({ $0 == .backgroundProtection }) { return nil }
       if role.shared && roles.allSatisfy(\.shared) { return nil }
@@ -181,23 +159,17 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
     if let residual, residual.installed == session.configuration { return nil }
     let config = session.configuration
     if config.category == .record || config.category == .playAndRecord {
-      return .busy // Do not take over an uncoordinated microphone owner.
+      return .busy
     }
     if role != .recording, config.category == .playback,
       config.mode == .spokenAudio || config.mode == .moviePlayback {
       return .busy
     }
-    // A new explicit recording may take over foreign playback/movie/spoken
-    // configuration. It still acquires its own activation and saves the real
-    // predecessor tuple; a matching foreign tuple is never an active lease.
     return nil
   }
 
   func isValid(_ token: Token) -> Bool {
     precondition(Thread.isMainThread)
-    // A transition blocks new acquisitions, not a surviving member's use of
-    // the still-owned tuple. In particular, route-loss callbacks must not make
-    // PiP appear briefly invalid while only companion speech is being retired.
     guard recovery.blocker == nil, let group,
       token.generation == group.generation, let member = group.members[token.member],
       group.installed == session.configuration else { return false }
@@ -231,7 +203,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
     do {
       guard work.cancellation == nil, recovery.blocker == nil else { throw IOSAudioSessionFailure.interrupted }
       let needsActivation = role != .silentVideo
-      // A muted launch video joins an existing output without downgrading it.
       let requested: IOSAudioSessionConfiguration
       if next.activated {
         guard let installed = next.installed else { throw IOSAudioSessionFailure.replaced }
@@ -257,10 +228,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
       next.members[member] = Member(role: role, revoke: onRevoked)
       return Token(generation: next.generation, member: member)
     } catch {
-      // Route loss can arrive synchronously during configure/activate. It has
-      // already removed only audible members. Preserve surviving PiP/silent
-      // members if their owned configuration remains usable; do not route the
-      // cancelled new sound request through an all-member failure cleanup.
       if !retainSurvivors(next) {
         if group === next { group = nil }
         let reason: IOSAudioSessionRevocation
@@ -289,8 +256,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
     guard let current = group, current.generation == token.generation,
       current.members.removeValue(forKey: token.member) != nil else { return }
     guard current.members.isEmpty else { changed(); return }
-    // The current setter must settle first. Its common epilogue restores an
-    // empty group unless that same acquisition actually admitted a new member.
     guard transition == nil else { return }
     let work = Transition()
     transition = work
@@ -332,13 +297,13 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
   }
   func routeLost() {
     precondition(Thread.isMainThread)
-    environment = UUID() // Retire an audible decoder that has no lease yet.
+    environment = UUID()
     if let transition {
       if transition.cancellation == nil, transition.acquiring?.stopsForRouteLoss == true {
         transition.cancellation = .routeLost
       }
       if let group { revokeMembers(group, reason: .routeLost, where: { $0.stopsForRouteLoss }) }
-      return // The setter's epilogue handles an empty group after it returns.
+      return
     }
     let work = Transition()
     transition = work
@@ -346,11 +311,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
     finishTransition(work)
   }
 
-  /// A valid foreground Voice start/NativeMedia play entry, or native PiP
-  /// confirmation, may pass true after its relevant guards. Voice's existing
-  /// Dart automatic fallback also uses startRecorder: this flag is an entry
-  /// policy, not proof of a new physical tap. Companion speech, capabilities,
-  /// foreground return and notifications never pass true.
   func retry(userInitiated: Bool) {
     precondition(Thread.isMainThread)
     guard transition == nil else { return }
@@ -365,7 +325,7 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
       transition.cancellation = reason
       if let group { revokeMembers(group, reason: reason) }
       changed()
-      return // The in-progress setter must return before its own cleanup.
+      return
     }
     let work = Transition()
     transition = work
@@ -383,8 +343,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
     let members = group.members.filter { selected($0.value.role) }
     for (id, _) in members { group.members.removeValue(forKey: id) }
     if members.values.contains(where: { $0.role == .pictureInPicture }) { pictureLoss = UUID() }
-    // Invalidate identities before calling clients. They stop outputs before
-    // a higher-priority owner configures/activates; old release is a no-op.
     for (id, member) in members {
       member.revoke(Token(generation: group.generation, member: id), reason)
     }
@@ -397,16 +355,12 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
     if old.mayNeedDeactivation {
       do { try session.activate(false) }
       catch {
-        // Failure may leave the session active. Do not install a non-mixing
-        // baseline such as soloAmbient on top of that unknown activity.
         if session.configuration == current {
           residual = Residual(baseline: old.baseline, installed: current, mayNeedDeactivation: true)
         } else { residual = nil }
         return
       }
     }
-    // No setters after a new, uncoordinated configuration appears, including
-    // one installed synchronously by a deactivation callback.
     guard session.configuration == current else { residual = nil; return }
     do { try session.configure(old.baseline) } catch { }
     let after = session.configuration
@@ -442,9 +396,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
   }
 
   private func availabilitySnapshot() -> Availability {
-    // This generation is PiP readiness, not a count of shared utterances.
-    // Brief recording transitions still version busy -> ready even when the
-    // corresponding notifications are coalesced before delivery.
     Availability(pictureBlocker: blocker(for: .pictureInPicture), pictureLoss: pictureLoss)
   }
 
@@ -476,8 +427,6 @@ final class IOSAudioSessionCoordinator: NSObject, @unchecked Sendable {
   }
 }
 
-/// One client's revocable membership; releasing it cannot release another
-/// member or an older/newer generation. Clients stop their objects first.
 final class IOSAudioSessionLease {
   var onRevoked: ((IOSAudioSessionRevocation) -> Void)?
   private let coordinator: IOSAudioSessionCoordinator
@@ -495,9 +444,6 @@ final class IOSAudioSessionLease {
     precondition(Thread.isMainThread)
     return token.map { coordinator.isValid($0) } ?? false
   }
-  /// Install before acquire. The coordinator captures this resource-only
-  /// stopper independently of the weak client/lease, so it still stops output
-  /// before preemption if off-main destruction is awaiting main-queue cleanup.
   func setOutputStop(_ stop: @escaping () -> Void) {
     precondition(Thread.isMainThread)
     precondition(token == nil)
@@ -541,10 +487,6 @@ final class IOSAudioSessionLease {
   }
 }
 
-/// Transfers existing resources to main-thread cleanup, without retaining an
-/// object whose deinit has begun or constructing lazy UI/weak references there.
-/// The lock protects one-time closure removal; only the main thread invokes it.
-/// Captured resources must no longer be used by the disposing caller.
 final class IOSAudioMainThreadCleanup: @unchecked Sendable {
   private let lock = NSLock()
   private var work: (() -> Void)?
@@ -569,11 +511,8 @@ private final class IOSSystemAudioSessionBackend: IOSAudioSessionBackend {
     IOSAudioSessionConfiguration(category: audio.category, mode: audio.mode, options: audio.categoryOptions)
   }
   func configure(_ value: IOSAudioSessionConfiguration) throws {
-    // ambient inherently mixes; mixWithOthers is only explicitly settable on
-    // playback/playAndRecord/multiRoute. Restore the same effective options.
     let options = value.category == .ambient ? value.options.subtracting(.mixWithOthers) : value.options
     try audio.setCategory(value.category, mode: value.mode, options: options)
-    // 声音与触感 (FeelChannel.swift): the mic's own open/close sound and haptic play while it records.
     if value.category == .record || value.category == .playAndRecord {
       try? audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
     }

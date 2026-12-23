@@ -1,6 +1,3 @@
-// B1 BLOCKED evidence, not a whitelist relaxation. Run with TZ=Asia/Shanghai.
-// Uses actual serialized plugin schemas and actual bridge. ConfigEditor/Loader
-// are modeled; identity schemas do NOT execute published validation callbacks.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
@@ -18,7 +15,6 @@ function fixture(graph,{inherited={},user={},resolved,validate=x=>x}={}){
  let override=structuredClone(user),writes=0,submitted;
  const editor={canWrite:()=>true,entries:()=>[entry],configuration:()=>[{entry,inherited,override}],async edit(_entry,change){
   const next=await change(structuredClone(entry.options.config),structuredClone(inherited));
-  // Models the complete-config callback contract documented in the shipped patch.
   submitted=structuredClone(next);override=structuredClone(next);writes++;
   entry.options.config=next;entry.fiber.config=structuredClone(next);
   writeFileSync(editor.documentPath,JSON.stringify(next));

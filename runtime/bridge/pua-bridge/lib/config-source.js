@@ -1,7 +1,3 @@
-// Canonical module ownership, combined with the current listBundles authority.
-// The installation map anchors core bundle declarations; ADDENDUM4 permits
-// optional plugins from that same installation or a verified profile update.
-// No client/entry metadata can grant ownership or bypass the core boundary.
 import {readFileSync,realpathSync} from 'node:fs';
 import {dirname,isAbsolute,join,relative,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -37,7 +33,6 @@ function createMemo(){
   if(cached!==undefined){if(!cached.ok)throw cached.error;return cached.value;}
   const trail=[];
   for(let dir=start;;dir=dirname(dir)){
-   // `file` was canonicalized via realpathSync, so every ancestor dir is symlink-free.
    if(!realpaths.has(dir))realpaths.set(dir,{ok:true,value:dir});
    const hit=nearest.get(dir);
    if(hit!==undefined){
@@ -99,8 +94,6 @@ function sourceOf(ctx,entry,protectedSource,memo){
   const file=resolveFile(ctx.get('loader'),name,base,memo),actual=memo.nearestPackage(file);
   const core=()=>({kind:'protected',owner:actual.name,source:'host-installation',proof:[actual.name,actual.dir,file]});
   if(protectedSource.names.has(actual.name)||protectedSource.roots.some(root=>inside(root,file)||inside(root,actual.dir)))return core();
-  // packageOf accepts bare requests only. Missing ownership (including direct
-  // paths, file: and #imports) never becomes evidence of an external plugin.
   const pkg=ctx.get('pluginPackages').packageOf(name,base);
   if(!pkg||typeof pkg.name!=='string'||!pkg.name)return unknown();
   const root=memo.realpath(pkg.dir),manifestPath=memo.realpath(pkg.manifestPath);
@@ -109,17 +102,9 @@ function sourceOf(ctx,entry,protectedSource,memo){
   return {kind:'plugin',owner:actual.name,source:'external-package',proof:[actual.name,root,file]};
  }catch{return unknown();}
 }
-// A managed MCP server row is a core module instance whose advanced options
-// (how its tools load, timeouts, reconnecting) are the person's to set; the
-// connectors plugin writes the rest of it. Only this module of the
-// installation's own manager qualifies, as a top-level row; plugin-config.js
-// limits a write to those options.
 const MCP_SERVER_MODULE='@deepseek-ai/dsh-mcp-manager/server',MCP_MANAGER='@deepseek-ai/dsh-mcp-manager';
 const mcpServerRow=(entry,source)=>entry.options.id.startsWith('mcp-server-')&&entry.options.name===MCP_SERVER_MODULE&&source.kind==='protected'&&source.owner===MCP_MANAGER&&entry.id===`include:${entry.options.id}`&&entry.parent?.tree?.ctx?.fiber?.entry?.id==='include';
 const bundleKind=b=>b?.official===true&&b.optional===true?'optional':b?.installed===true&&typeof b.source==='string'&&b.source.trim().length>0?'installed':'core';
-// listBundles is the authority for entitlement; canonical resolution remains an
-// additional conservative source check. Metadata supplied by an entry/client
-// never grants a bundle or changes this relationship.
 export function bundleEntrySources(ctx,entries,bundles){
  const empty=entry=>({kind:'overlay',owner:'overlay',package:null,bundle:null,source:'unverified',allowed:false,proof:null});
  if(!Array.isArray(bundles))return entries.map(empty);
@@ -135,9 +120,6 @@ export function bundleEntrySources(ctx,entries,bundles){
    if(typeof row?.rowId!=='string'||typeof row.moduleName!=='string'){complete=false;continue;}
    const list=declarations.get(row.rowId)??[];list.push({bundle:b,row});declarations.set(row.rowId,list);
   }
-  // A core module remains protected when an optional bundle declares another
-  // instance. Resolve trusted installation declarations even if the original
-  // core instance is disabled, renamed by an overlay, or currently unloaded.
   if(bundleKind(b)!=='core'||!protectedSource.packages.has(b.name))continue;
   if(b.error!=null){complete=false;continue;}
   const base=pathToFileURL(join(protectedSource.packages.get(b.name),'package.json')).href;
@@ -155,27 +137,17 @@ export function bundleEntrySources(ctx,entries,bundles){
    return pkg?.name===source.owner&&memo.realpath(pkg.dir)===source.proof[1]&&memo.realpath(pkg.manifestPath)===join(source.proof[1],'package.json')&&inside(source.proof[1],source.proof[2]);
   }catch{return false;}
  };
- // Cordis shares runtimes by callback. This recognizes simple re-exports of
- // observed core/unknown callbacks, not arbitrary third-party wrapper code.
  const coreCallbacks=new Set(entries.flatMap((entry,i)=>(isCore(sources[i])||sources[i].kind==='unknown')&&entry.fiber?.runtime?.callback?[entry.fiber.runtime.callback]:[]));
  return entries.map((entry,index)=>{
   const source=sources[index],declared=declarations.get(entry.options.id)??[];
-  // Disabled catalog bundles do not contribute a composition layer. They may
-  // describe the same potential row as the one enabled bundle that owns it.
   const active=declared.filter(x=>x.bundle.enabled===true),matches=active.length?active:declared;
   const result={...empty(entry),package:source.owner};
   if(mcpServerRow(entry,source))return {...result,kind:'mcp-server',owner:'core',bundle:matches.length===1?matches[0].bundle.name:null,source:'mcp-server-row',allowed:true,proof:[source.proof,'mcp-server',entry.options.id,entry.id]};
   if(matches.length!==1)return {...result,owner:matches.some(x=>bundleKind(x.bundle)==='core')?'core':'overlay',kind:matches.some(x=>bundleKind(x.bundle)==='core')?'core':'overlay'};
   const {bundle,row}=matches[0],owner=bundleKind(bundle);
   const base={...result,owner,kind:owner==='core'?'core':'plugin',bundle:bundle.name,label:bundle.meta?.title};
-  // The same bare module in a separately inserted overlay is not a declared
-  // plugin instance. Do not strip prefixes or authorize by package membership.
   if(entry.parent?.tree?.ctx?.fiber?.entry?.id!=='include'||entry.id!==`include:${entry.options.id}`||row.entryId!==entry.id||row.rowId!==entry.options.id||row.moduleName!==entry.options.name)return {...result};
   if(owner==='core'||bundle.enabled!==true||bundle.error!=null)return base;
-  // Eligible optional packages may resolve from a profile update. Location
-  // alone grants nothing and must not revoke otherwise proved entitlement.
-  // The canonical core declaration set, not all installation packages, is the
-  // additional protected boundary under ADDENDUM4.
   const proven=complete&&coreNames.size>0&&owned(entry,source);
   if(!proven||isCore(source)||coreCallbacks.has(entry.fiber?.runtime?.callback))return base;
   return {...base,kind:'plugin',source:owner==='optional'?'official-optional-bundle':'installed-bundle',allowed:true,

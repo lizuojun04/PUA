@@ -28,7 +28,7 @@ from contextlib import contextmanager
 
 MAGIC = b"DSHDLT01"
 END, COPY, DATA = 0, 1, 2
-HEADER = 80  # magic, two SHA-256, u64
+HEADER = 80
 CHUNK = 1 << 20
 
 
@@ -49,8 +49,6 @@ def entries(path):
     with zipfile.ZipFile(path) as z, open(path, "rb") as f:
         out = []
         for info in z.infolist():
-            # The local header's name and extra field can differ from the central
-            # directory's (zipalign pads the local extra field).
             f.seek(info.header_offset + 26)
             name_len, extra_len = struct.unpack("<HH", f.read(4))
             out.append((info.filename, info.CRC, info.compress_size, info.compress_type, info.header_offset + 30 + name_len + extra_len))
@@ -113,8 +111,6 @@ def _staged_output(out):
         yield os.devnull
         return
     parent = os.path.dirname(os.path.abspath(out))
-    # A private directory owns the path, while ordinary open() preserves
-    # the output's normal creation mode and the caller's umask.
     with tempfile.TemporaryDirectory(prefix=".dsh-apk-delta-", dir=parent) as directory:
         yield os.path.join(directory, "output")
 

@@ -1,6 +1,3 @@
-// `dsh/files` on the desktop: what the engine made, opened or saved. The phone's guest file system,
-// and its output scan have no desktop version. PDF pages use Poppler on Linux.
-
 import 'dart:io';
 
 import 'package:flutter/services.dart' show PlatformException;
@@ -9,8 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import '../channels.dart';
 import 'pdf.dart';
 
-/// What the shell would run rather than show. Opening these would let a file an agent wrote
-/// start itself, so they are shown in their folder instead.
 const _runnable = {
   '.exe',
   '.com',
@@ -69,7 +64,6 @@ Future<Object?> handleFilesChannel(String method, Object? arguments) async {
       } else if (_runnable.contains(_extension(path))) {
         await Process.run('explorer.exe', ['/select,$path']);
       } else {
-        // explorer answers 1 even when it worked; the file's own program opens it.
         await Process.run('explorer.exe', [path]);
       }
       return null;

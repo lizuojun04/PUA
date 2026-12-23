@@ -68,8 +68,6 @@ void main() {
       chatId,
       'LEFT{{timeDiff::+275760-09-12T00:00:00Z::+275760-09-11T00:00:00Z}}RIGHT',
     );
-    // First target assertion. Raw097's synthetic September 30 throws, so its
-    // outer macro handler preserves the entire call (source prediction only).
     expect(boundary.text, 'LEFTin a dayRIGHT');
     final expected = [...beforeTarget, (boundary.nodeId, ordinary.nodeId, TavernRole.user, 'LEFTin a dayRIGHT')];
     Future<void> checkSaved() async {
@@ -99,8 +97,6 @@ void main() {
   });
 
   test('timeDiff bounds use calendar days and retain wall before offset validity', () {
-    // Twenty literal pairs from the sole fixed-ST/Moment 2.30.1 probe, with
-    // complete-output oracles for both locales. These are not Dart run results.
     const rows = <(String, String, String, String)>[
       (
         'ordinary_day',
@@ -240,9 +236,6 @@ void main() {
         for (final row in rows) {
           expect(render(row.$2), locale == 'en' ? row.$3 : row.$4, reason: '$mode $locale ${row.$1}');
         }
-        // Separate source-derived controls: these two years were NOT run in
-        // the ST probe. Dart VM construction can wrap microseconds before its
-        // range check; the parsed-year guard must reject them before building.
         for (final input in const [
           'LEFT{{timeDiff::+999999-01-01T00:00:00Z::2024-01-01T00:00:00Z}}RIGHT',
           'LEFT{{timeDiff::-999999-01-01T00:00:00Z::2024-01-01T00:00:00Z}}RIGHT',

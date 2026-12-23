@@ -1,7 +1,3 @@
-// Use the shipped Web Search factory, its public slot actions, and the real
-// bundled SettingsFormModel. Snapshot stores, scopes, RPC replies and the
-// effect/slot boundary are adapters; no React, Host, credentials or network run.
-// DSH_PREFIX=<patched prefix> node --test runtime/tests/web-search-key-write-result.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -19,7 +15,6 @@ function peer(name) {
   switch (name) {
     case '@deepseek-ai/dsh-client-store': return primitives.store;
     case '@deepseek-ai/dsh-client-ui-primitives/client': return primitives;
-    // The factory registers its component, but this fixture does not render it.
     case 'react':
     case 'react/jsx-runtime': return {};
     default: throw Error(`Unexpected browser peer: ${name}`);
@@ -69,8 +64,6 @@ async function fixture(t, { configured = true, writes, readback } = {}) {
   function close() {
     if (closed) return;
     closed = true;
-    // Every RPC adapter settles immediately. Release only test-side listeners
-    // if an assertion or the bounded test timeout interrupts an awaiting save.
     for (const waiter of waiters) {
       waiter.off();
       waiter.resolve();
@@ -136,8 +129,6 @@ async function fixture(t, { configured = true, writes, readback } = {}) {
   assert(registration, 'apply must register the actual Web Search page');
   const actions = registration.options.inject();
   const store = actions.hooks.webSearchCard;
-  // Drain the constructor's already-scheduled credential read, including the
-  // cross-realm Promise continuation. This is an event turn, not a timed sleep.
   await settle();
   assert.equal(store.getSnapshot().legacyKey.configured, configured);
   assert.equal(store.getSnapshot().legacyKey.writable, true);
@@ -164,7 +155,6 @@ async function fixture(t, { configured = true, writes, readback } = {}) {
       const waiter = { off, resolve: completion.resolve };
       waiters.add(waiter);
       try {
-        // Use the same fire-and-forget action injected into the real Save button.
         actions.save();
         assert.equal(started, true, 'The existing Save action must start a write');
         await completion.promise;
@@ -231,8 +221,6 @@ test('an acknowledged write still retains its draft when the readback is unconfi
 
 test('a failed readback retains the draft and releases saving for both a remote refusal and a local throw',
 { timeout: 10000 }, async t => {
-  // Ordinary transport/business failures resolve RemoteResult. The throw is a
-  // separate local-interface boundary, not a claim about the network contract.
   for (const readback of [
     () => ({ ok: false, error: { code: 'gateway/internal', message: 'fixture read unavailable' } }),
     () => { throw Error('fixture local read assembly fault'); },

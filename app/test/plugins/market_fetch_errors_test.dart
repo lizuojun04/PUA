@@ -1,7 +1,3 @@
-// The plugin market's own download (fetchMarketIndex): a connection that
-// fails while securing it (TLS handshake, certificate) is a network problem
-// with 重试, not 「目录格式有误」 (0.9.8 smoke 06n).
-
 import 'dart:async';
 import 'dart:io';
 
@@ -19,8 +15,6 @@ import 'support/fake_plugin_host.dart';
 
 const _insecure = '没能和插件目录建立安全连接';
 
-/// An HttpClient whose every request fails with [error] (the TLS layer
-/// throws from `getUrl` or `close`, depending on where the handshake stops).
 class _FailingClient implements HttpClient {
   _FailingClient(this.error);
   final Object error;
@@ -43,19 +37,16 @@ class _Overrides extends HttpOverrides {
   HttpClient createHttpClient(SecurityContext? context) => _FailingClient(error);
 }
 
-/// HttpOverrides' own client is the real one.
 class _RealHttp extends HttpOverrides {}
 
 void main() {
   test('a server that does not speak TLS: a network error, not a format error', () async {
-    // Plain HTTP where HTTPS was asked for: the handshake fails (HandshakeException).
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(server.close);
     server.listen((socket) {
       socket.write('HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}');
       unawaited(socket.flush().whenComplete(socket.close));
     });
-    // The real HttpClient: the test binding answers every request with 400 otherwise.
     await HttpOverrides.runWithHttpOverrides(() async {
       await expectLater(
         fetchMarketIndex(Uri.parse('https://127.0.0.1:${server.port}/dsh-index.json')),

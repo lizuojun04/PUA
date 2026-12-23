@@ -10,8 +10,6 @@ import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// Manual live gate: DSH_PREFIX=/path/to/patched-prefix node runtime/tests/phone-messages-image-live.mjs
-// All model/phone peers are synthetic and local. No Android or remote inference claim.
 assert.ok(process.env.DSH_PREFIX, 'set DSH_PREFIX to a private patched rc.1 prefix');
 const prefix = resolve(process.env.DSH_PREFIX);
 const source = process.env.DSH_SOURCE ? resolve(process.env.DSH_SOURCE) : fileURLToPath(new URL('../../', import.meta.url));
@@ -205,8 +203,6 @@ try {
       assert.deepEqual(calls[0].input, mode === 'native' ? {} : {
         code: 'return await tools.mcp__phone__screen({});', description: 'Read own synthetic screen',
       });
-      // PTC publishes captured image observations separately from its JSON return.
-      // Both must still belong to this same next provider request.
       const events = stdout.trim().split('\n').map(line => JSON.parse(line));
       assert.equal(events.find(event => event.type === 'final').text, '已收到自有截图🙂');
       assert.deepEqual(events.find(event => event.type === 'final').reason, { kind: 'completed' });

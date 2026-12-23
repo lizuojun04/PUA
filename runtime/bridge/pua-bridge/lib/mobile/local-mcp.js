@@ -1,5 +1,3 @@
-// An HTTP URL is not a launch command. Only an owner-confirmed profile can
-// start a local process. All sessions share that process, not their MCP clients.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -72,7 +70,6 @@ async function suggest(row, endpoint) {
   }
   const cwd = command && dirname(command) === root ? root : project;
   const env = process.arch === 'arm64' ? { XHS_BROWSER_BIN: '/opt/chrome-for-testing/chrome-linux-arm64/chrome' } : {};
-  // Inspect paths only. Never read or copy browser login data.
   for (const file of [join(cwd, 'cookies.json'), join(project, 'cookies.json'), join(root, 'cookies.json')]) {
     if (await stat(file).then(s => s.isFile(), () => false)) { env.COOKIES_PATH = file; break; }
   }
@@ -98,7 +95,6 @@ export class LocalMcpServices {
       this.#slots.set(row.name, slot);
     }
     if (slot.service !== row.service) throw failure('mcp-conflict');
-    // ACP can request tools/list from several sessions at the same time.
     slot.pending ??= this.#start(row, slot).finally(() => { slot.pending = null; });
     return slot.pending;
   }
@@ -138,7 +134,6 @@ export class LocalMcpServices {
     if (!slot) return;
     this.#slots.delete(name);
     slot.abort.abort();
-    // Never signal a PID found by scanning a port or an external service.
     const child = slot.child;
     if (!child) return;
     child.kill('SIGTERM');

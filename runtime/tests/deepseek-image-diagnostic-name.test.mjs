@@ -1,4 +1,3 @@
-// Shared request-image bytes must not replace each occurrence's diagnostic name.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';

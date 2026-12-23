@@ -33,6 +33,5 @@ try {
   outcome = { error: { name: error.name, code: error.code, message: error.message, cause: error.cause?.code }, lookupCalls };
 } finally { await dispatcher?.destroy(); }
 parentPort.postMessage(outcome);
-// Keep this isolate alive until the parent has observed transport socket closure.
 await once(parentPort, 'message');
 parentPort.close();

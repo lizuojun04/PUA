@@ -115,7 +115,7 @@ void main() {
 
   test('a replacement store reads persisted references, not current source bytes', () async {
     final first = await get(text: 'saved');
-    ImageSnapshots.forgetHeldIndexes(); // as a restart: read what the disk has
+    ImageSnapshots.forgetHeldIndexes();
     final reopened = ImageSnapshots(root: () async => root);
     final again = await get(from: reopened, load: _unexpectedLoad);
     expect(again.path, first.path);
@@ -137,7 +137,7 @@ void main() {
     final a = await get(turn: 1, text: 'aaaa');
     final b = await get(turn: 2, text: 'bbbb');
     await get(turn: 1, load: _unexpectedLoad);
-    ImageSnapshots.forgetHeldIndexes(); // as a restart: read what the disk has
+    ImageSnapshots.forgetHeldIndexes();
     final reopened = ImageSnapshots(root: () async => root, maxBytes: 8);
     final c = await get(from: reopened, turn: 3, text: 'cccc');
 
@@ -146,10 +146,9 @@ void main() {
     expect(await c.readAsString(), 'cccc');
     await expectLater(get(from: reopened, turn: 2, load: _unexpectedLoad), throwsA(isA<ImageSnapshotMissing>()));
 
-    // Reintroducing the same hash is safe for a new turn, not for the old key.
     final replacement = await get(from: reopened, turn: 4, text: 'bbbb');
     expect(await replacement.readAsString(), 'bbbb');
-    ImageSnapshots.forgetHeldIndexes(); // as a restart: read what the disk has
+    ImageSnapshots.forgetHeldIndexes();
     final again = ImageSnapshots(root: () async => root, maxBytes: 8);
     await expectLater(get(from: again, turn: 2, load: _unexpectedLoad), throwsA(isA<ImageSnapshotMissing>()));
     final sizes = await Future.wait((await contents()).map((file) => file.length()));
@@ -160,7 +159,6 @@ void main() {
     for (var turn = 1; turn <= 3; turn++) {
       await get(turn: turn, text: 'image $turn');
     }
-    // Reading it now would fail; a hit only writes it.
     await File('${root.path}/image-snapshots/index.json').writeAsString('not an index');
     final files = await Future.wait([
       for (final turn in [3, 1, 2, 3]) get(turn: turn, load: _unexpectedLoad),
@@ -174,7 +172,6 @@ void main() {
     final a = await get(turn: 1, text: 'aaaa');
     final b = await get(turn: 2, text: 'bbbb');
     final c = await get(turn: 3, text: 'cccc');
-    // Together, so the first in line leaves the write to the last.
     await Future.wait([get(turn: 2, load: _unexpectedLoad), get(turn: 1, load: _unexpectedLoad)]);
 
     ImageSnapshots.forgetHeldIndexes();
@@ -206,7 +203,7 @@ void main() {
   test('external content removal reports missing without falling back to the loader', () async {
     final first = await get();
     await first.delete();
-    ImageSnapshots.forgetHeldIndexes(); // as a restart: read what the disk has
+    ImageSnapshots.forgetHeldIndexes();
     final reopened = ImageSnapshots(root: () async => root);
     await expectLater(get(from: reopened, load: _unexpectedLoad), throwsA(isA<ImageSnapshotMissing>()));
   });
@@ -226,7 +223,7 @@ void main() {
     expect(await otherHost.readAsString(), 'host');
     expect(await unrelated.readAsString(), 'keep');
 
-    ImageSnapshots.forgetHeldIndexes(); // as a restart: read what the disk has
+    ImageSnapshots.forgetHeldIndexes();
     final reopened = ImageSnapshots(root: () async => root);
     final newSession = await get(from: reopened, text: 'new');
     expect(await newSession.readAsString(), 'new');
@@ -427,7 +424,6 @@ void main() {
       await cleanup.timeout(const Duration(seconds: 5));
       expect(bytes.isCompleted, isFalse);
       expect(await contents(), isEmpty);
-      // A new request must not join the cancelled request in the old instance.
       expect(await get(text: 'new').timeout(const Duration(seconds: 5)).then((file) => file.readAsString()), 'new');
     } finally {
       bytes.complete(_bytes('late old'));

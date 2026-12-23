@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# GitHub's own download counts for the releases on lizuojun04/PUA: a
-# supplement to scripts/stats.sh. GitHub counts every download of an asset,
-# from anywhere: the page's GitHub button, the release page, apps updating
-# through GitHub and the accelerator mirrors (update.json counts their checks).
-# Totals since each release, not per day.
-#
-#   scripts/github-downloads.sh            all releases
-#   scripts/github-downloads.sh --dry-run  print the gh command, run nothing
-#
-#   GH_TOKEN_FILE  optional; otherwise gh's own login (the repo is public, so
-#                  any login works; the API is 60 requests an hour without one)
 set -euo pipefail
 
 REPO=lizuojun04/PUA
@@ -27,7 +16,6 @@ fi
 command -v gh >/dev/null && command -v jq >/dev/null || { echo "github-downloads: needs gh and jq" >&2; exit 1; }
 gh_() { if [[ -n "${GH_TOKEN_FILE:-}" ]]; then GH_TOKEN="$(tr -d '[:space:]' <"$GH_TOKEN_FILE")" gh "$@"; else gh "$@"; fi; }
 
-# --paginate prints one JSON array per page: slurp and join them.
 gh_ "${cmd[@]:1}" | jq -s 'add // []' | jq -r '
   (["release", "published", "asset", "downloads"] | @tsv),
   (.[] | select(.draft | not) | . as $r

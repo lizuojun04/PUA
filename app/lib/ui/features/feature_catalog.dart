@@ -1,7 +1,3 @@
-// Every user-facing surface of the official DSH Web client and where it lives
-// in the app: a native page, the official page inside the app (DSH Web with a
-// deep link), or both.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show PluginBundle;
@@ -17,8 +13,6 @@ import '../../state/plugins_state.dart';
 import '../../state/slim_mode_state.dart';
 import '../common/feature_tile.dart';
 import '../agents/team_page.dart';
-import '../hive/hive_front.dart';
-import '../hive/hive_page.dart';
 import '../bots/bots_page.dart';
 import '../community/community_page.dart';
 import '../cordis/cordis_page.dart';
@@ -47,13 +41,10 @@ import 'schedules_page.dart';
 import 'session_export_page.dart';
 import 'skills_page.dart';
 
-/// Builds a native page; [sessionId] is the conversation open in the chat.
 typedef FeaturePageBuilder = Widget Function(String? sessionId);
 
-/// Does something other than pushing a page (a sheet, back to the chat).
 typedef FeatureAction = FutureOr<void> Function(BuildContext context, WidgetRef ref, String? sessionId);
 
-/// One entry of 全部功能.
 class FeatureItem {
   const FeatureItem({
     required this.id,
@@ -93,39 +84,28 @@ class FeatureItem {
   final String Function(L10n)? _localizedTitle;
   final String Function(L10n)? _localizedSummary;
 
-  // Resolve on read: the catalog and its provider keep the same objects
-  // across language changes.
   String get title => _localizedTitle?.call(appL10n) ?? _title;
   String get summary => _localizedSummary?.call(appL10n) ?? _summary;
 
-  /// [title] in [l10n]'s language (search matches both languages).
   String titleIn(L10n l10n) => _localizedTitle?.call(l10n) ?? _title;
   final IconData icon;
 
-  /// The feature's own graphic ([FeatureTile]), for the nine headline features.
   final FeatureKind? tile;
 
-  /// The app's own page, when there is one.
   final FeaturePageBuilder? native;
 
-  /// The app's own way in when it isn't a page (a sheet, the composer).
   final FeatureAction? action;
 
-  /// The official page inside the app.
   final DshWebTarget? web;
 
-  /// Only makes sense for an open conversation (disabled without one).
   final bool needsSession;
 
-  /// The web page belongs to the open conversation: open it there first.
   final bool webInSession;
 
-  /// The app has its own page or flow for it.
   bool get hasNative => native != null || action != null;
 
   bool get webOnly => !hasNative;
 
-  /// [web] aimed at [sessionId] when it belongs to a conversation.
   DshWebTarget? webFor(String? sessionId) => webInSession && sessionId != null ? web?.inSession(sessionId) : web;
 }
 
@@ -136,14 +116,12 @@ class FeatureSection {
     : _title = '',
       _localizedTitle = title;
 
-  /// Names a section the page draws something more for ([settingsFeatureSection]).
   final String? id;
 
   final String _title;
   final String Function(L10n)? _localizedTitle;
   String get title => _localizedTitle?.call(appL10n) ?? _title;
 
-  /// [title] in [l10n]'s language.
   String titleIn(L10n l10n) => _localizedTitle?.call(l10n) ?? _title;
   final List<FeatureItem> items;
   final String? note;
@@ -151,15 +129,12 @@ class FeatureSection {
 
 String _session(String? id) => id ?? '';
 
-/// 社区, with the forum card at its top opening the forum's home.
 Widget communityPage() =>
     Builder(builder: (context) => CommunityPage(onOpenForum: () => Navigator.of(context).push(ForumHomePage.route())));
 
-/// Back to the chat, where the composer does the rest (`@`, the mic).
 void _backToChat(BuildContext context, WidgetRef ref, String? _) =>
     Navigator.of(context).popUntil((route) => route.isFirst);
 
-/// The settings sheet of an official optional bundle, when the host has it.
 Future<void> _bundleSheet(BuildContext context, WidgetRef ref, String name) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   List<PluginBundle>? bundles;
@@ -180,15 +155,10 @@ Future<void> _bundleSheet(BuildContext context, WidgetRef ref, String name) asyn
   await showBundleSheet(context, bundle);
 }
 
-/// DSH's optional reasoning-translation bundle.
 const cotTranslationBundle = '@deepseek-ai/dsh-experimental-cot-translation-bundle';
 
-/// The last section: shortcuts to settings pages (the same pages, by the same
-/// names), followed by 全部设置.
 const settingsFeatureSection = 'settings';
 
-/// What 全部功能 holds: things to do now. Settings live in 设置; the last
-/// group is a few shortcuts there.
 final featureSections = <FeatureSection>[
   FeatureSection.localized((l10n) => l10n.catalogCurrentChat, [
     FeatureItem.localized(
@@ -301,13 +271,6 @@ final featureSections = <FeatureSection>[
       native: (id) => CordisPage(sessionId: id),
     ),
     FeatureItem.localized(
-      id: 'hive',
-      title: (l10n) => l10n.hiveTitle,
-      summary: (l10n) => l10n.hiveSubtitle,
-      icon: AppIcons.hive,
-      native: (_) => const HiveInFront(child: HivePage()),
-    ),
-    FeatureItem.localized(
       id: 'agent-team',
       title: (l10n) => l10n.catalogAgentTeam,
       summary: (l10n) => l10n.catalogAgentTeamSummary,
@@ -391,8 +354,6 @@ final featureSections = <FeatureSection>[
       web: const DshWebTarget(),
     ),
   ]),
-  // The same pages as in 设置 (one home, one name), for people who look
-  // here first; 全部设置 follows them (AllFeaturesPage).
   FeatureSection.localized((l10n) => l10n.commonSettings, [
     FeatureItem.localized(
       id: 'models',
@@ -427,8 +388,6 @@ final featureSections = <FeatureSection>[
   ], id: settingsFeatureSection),
 ];
 
-/// [featureSections] with HarmonyOS's own page where 手机操控 isn't there
-/// (androidSystemFeaturesProvider).
 final _sectionsWithoutAndroid = <FeatureSection>[
   for (final section in featureSections)
     section.items.any((item) => item.id == 'phone')
@@ -454,13 +413,10 @@ final _sectionsWithoutAndroid = <FeatureSection>[
         : section,
 ];
 
-/// The section the host's plugin panels join.
 String get pluginFeatureSection => appL10n.catalogPlugins;
 
-/// What 精简模式's 社区 takes out of 全部功能.
 const _communityItems = {'forum', 'community'};
 
-/// [sections] without the forum and the groups.
 List<FeatureSection> _withoutCommunity(List<FeatureSection> sections) => [
   for (final section in sections)
     if (section.items.any((item) => _communityItems.contains(item.id)))
@@ -477,9 +433,6 @@ List<FeatureSection> _withoutCommunity(List<FeatureSection> sections) => [
       section,
 ];
 
-/// 全部功能's sections, with an entry per plugin panel the host has (`main`)
-/// at the end of 插件, and without 社区 when 精简模式 put it away. Exactly
-/// [featureSections] without either (on Android).
 final featureSectionsProvider = Provider.autoDispose<List<FeatureSection>>((ref) {
   final base = ref.watch(androidSystemFeaturesProvider) ? featureSections : _sectionsWithoutAndroid;
   final community = ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.community)));
@@ -495,7 +448,6 @@ final featureSectionsProvider = Provider.autoDispose<List<FeatureSection>>((ref)
         item,
         bundles: bundles,
         inventory: inventory,
-        // A native panel's plugin may have declared a title of its own.
         owner: item.mode == SeatMode.native ? ref.watch(nativePluginTitleProvider(item.occupant.package)) : null,
       ),
   ];
@@ -512,14 +464,9 @@ final featureSectionsProvider = Provider.autoDispose<List<FeatureSection>>((ref)
   ];
 });
 
-/// One plugin panel as an entry: its native or island page, or DSH Web (the
-/// card then says 「网页版」) when neither can come up. [owner] is the
-/// plugin's name for people (its declared title); a package name is never
-/// shown: then the card just says 「插件面板」.
 FeatureItem pluginPanelFeature(SeatItem item, {List<PluginBundle>? bundles, SeatInventory? inventory, String? owner}) {
   final o = item.occupant;
   final bundle = seatBundleOf(bundles, o.package);
-  // The panel's name is on its sidebar entry; `main` itself has none.
   final title = seatEntryTitle(o, inventory: inventory, bundle: bundle);
   final by = owner ?? bundle?.title() ?? o.package;
   final named = by.trim().isNotEmpty && by != o.package && by != title;

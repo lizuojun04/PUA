@@ -1,6 +1,3 @@
-// The list-read queue on fake time: a fake worker stands in for the isolate
-// and its HTTP read, so the admission limits and stage budgets are measured
-// in seconds that do not pass.
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show DshTransportException;
@@ -8,7 +5,6 @@ import 'package:dsh_client/src/background_session_read.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';
 
-/// Workers whose HTTP read takes [read]; a granted parse finishes at once.
 final class SlowWorkers {
   SlowWorkers(this.read);
 
@@ -95,7 +91,6 @@ void main() {
       async.elapse(const Duration(seconds: 3, milliseconds: 999));
       expect(outcomes.keys, unorderedEquals(['read-0', 'read-1']));
       async.elapse(const Duration(milliseconds: 1));
-      // Reads 2 and 3 started at 3 s; read 4 has waited its 4 s.
       expect(
         outcomes['read-4'],
         isA<DshTransportException>().having((e) => e.message, 'message', contains('background queue timed out')),

@@ -1,7 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// REST client for a ds-harness-remote Server (`/api/v1/*`).
 library;
 
 import 'dart:async';
@@ -13,12 +11,8 @@ import '../util/bytes.dart';
 
 part 'gateway.dart';
 
-/// Default hosted Server (李国宝's deployment).
 final Uri defaultRemoteServer = Uri.parse('https://dsh.r2049.cn');
 
-/// Normalizes a user-entered Server address to an origin without a trailing
-/// slash. HTTPS is required except for loopback / private-network hosts
-/// (development and self-hosting on a LAN).
 Uri normalizeServerUrl(Object input) {
   var text = (input is Uri ? input.toString() : input.toString()).trim();
   while (text.endsWith('/')) {
@@ -38,8 +32,6 @@ Uri normalizeServerUrl(Object input) {
 }
 
 bool _isPrivateHost(String host) {
-  // Uri.host keeps brackets around IPv6 literals; parse bytes rather than
-  // prefixes so expanded, compressed and uppercase spellings agree.
   final literal = host.startsWith('[') && host.endsWith(']') ? host.substring(1, host.length - 1) : host;
   final address = InternetAddress.tryParse(literal);
   if (address == null) {
@@ -61,15 +53,9 @@ bool _isPrivateHost(String host) {
       (a == 100 && b >= 64 && b <= 127);
 }
 
-/// `wss://<host>/ws/v1/connect` for [server].
 Uri controlSocketUrl(Uri server) =>
     server.replace(scheme: server.scheme == 'https' ? 'wss' : 'ws', path: '/ws/v1/connect');
 
-/// A Server REST failure, from the `{error: {code, message, retryable}}`
-/// envelope or the HTTP status. Codes: `AUTH_INVALID`, `TOKEN_EXPIRED`,
-/// `ACCOUNT_AUTH_REQUIRED`, `DEVICE_NOT_FOUND`, `DEVICE_REVOKED`,
-/// `MEMBERSHIP_REQUIRED`, `PEER_IDENTITY_MISMATCH`, `RATE_LIMITED`,
-/// `CONNECTION_FAILED` (network), `INVALID_MESSAGE` (bad response), ...
 class RemoteApiException implements Exception {
   const RemoteApiException(this.code, this.message, {this.status, this.retryable = false});
 
@@ -85,7 +71,6 @@ class RemoteApiException implements Exception {
   String toString() => 'RemoteApiException($code${status == null ? '' : ', HTTP $status'}): $message';
 }
 
-/// Server-owned OAuth provider (ids are opaque).
 class OAuthProvider {
   const OAuthProvider({required this.id, required this.displayName, required this.startUrl, this.qrStartUrl});
 
@@ -93,19 +78,16 @@ class OAuthProvider {
   final String displayName;
   final String startUrl;
 
-  /// `null` when the provider cannot be used for the QR/poll sign-in.
   final String? qrStartUrl;
 
   bool get supportsQrLogin => qrStartUrl != null;
 }
 
-/// A started QR sign-in session.
 class QrLoginSession {
   const QrLoginSession({required this.qrId, required this.scanUrl, required this.expiresIn, this.provider});
 
   final String qrId;
 
-  /// Same-origin page to open in a browser / Custom Tab (or show as QR).
   final Uri scanUrl;
   final Duration expiresIn;
   final String? provider;
@@ -126,7 +108,6 @@ final class QrExpired extends QrPollResult {
 final class QrComplete extends QrPollResult {
   const QrComplete(this.accountToken);
 
-  /// One-time web account token: register the device, then discard it.
   final String accountToken;
 }
 
@@ -138,8 +119,6 @@ class AccountLogin {
   final DateTime? expiresAt;
 }
 
-/// Device descriptor sent at registration. Client descriptors never
-/// carry `harnessVersion`.
 class DeviceDescriptor {
   const DeviceDescriptor({
     required this.deviceId,
@@ -166,7 +145,6 @@ class DeviceDescriptor {
     'clientVersion': clientVersion,
   };
 
-  /// Throws [ArgumentError] unless the descriptor is valid for registration.
   void validate() {
     final uuid = RegExp(
       r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
@@ -194,8 +172,6 @@ class DeviceDescriptor {
   }
 }
 
-/// Device access + refresh credentials. The refresh token rotates on
-/// every use; reusing an old one revokes the whole token family.
 class DeviceTokenPair {
   const DeviceTokenPair({
     required this.accessToken,
@@ -233,7 +209,6 @@ class DeviceTokenPair {
   final DateTime refreshTokenExpiresAt;
 }
 
-/// A Host as listed by `GET /api/v1/devices` (no identity key there).
 class ServerHostListing {
   const ServerHostListing({
     required this.deviceId,
@@ -256,8 +231,6 @@ class ServerHostListing {
   final DateTime? lastSeenAt;
 }
 
-/// `GET /api/v1/devices/{id}`: the authorized peer descriptor, including
-/// the Noise identity key to pin.
 class AuthorizedPeer {
   const AuthorizedPeer({
     required this.deviceId,
@@ -284,19 +257,14 @@ class AuthorizedPeer {
   final String? harnessVersion;
 }
 
-/// What login discovery says about device pairing.
 class RemoteServerCapabilities {
   const RemoteServerCapabilities({this.devicePairing, this.devicePairingQr});
 
-  /// `dsh-pairing-v1` when the Server pairs devices by scanning.
   final String? devicePairing;
 
-  /// `fragment-ticket-v1` when it resolves the short QR code.
   final String? devicePairingQr;
 }
 
-/// Thin, validating REST client. Bearer tokens are passed per call and
-/// never logged or put in URLs.
 class RemoteServerApi {
   RemoteServerApi(Object serverUrl, {HttpClient? httpClient, this.timeout = const Duration(seconds: 10)})
     : serverUrl = normalizeServerUrl(serverUrl),
@@ -315,8 +283,6 @@ class RemoteServerApi {
     }
   }
 
-  /// Server-defined OAuth providers; falls back to the legacy per-provider
-  /// status endpoints only when the discovery endpoint is 404.
   Future<List<OAuthProvider>> oauthProviders() async {
     Object? body;
     try {
@@ -372,7 +338,6 @@ class RemoteServerApi {
     }).toList();
   }
 
-  /// `POST <qrStartUrl>` → `{qrId, scanUrl, expiresIn, provider?}`.
   Future<QrLoginSession> startQrLogin(OAuthProvider provider) async {
     final path = provider.qrStartUrl;
     if (path == null) {
@@ -398,7 +363,6 @@ class RemoteServerApi {
     );
   }
 
-  /// `GET /api/v1/auth/oauth/qr/{qrId}`: the token is returned exactly once.
   Future<QrPollResult> pollQrLogin(String qrId) async {
     final body = asMap(await _request('GET', '/api/v1/auth/oauth/qr/${Uri.encodeComponent(qrId)}'));
     switch (body?['status']) {
@@ -413,7 +377,6 @@ class RemoteServerApi {
     throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid QR sign-in status.');
   }
 
-  /// Email/password sign-in (self-hosted Server; also the hosted one).
   Future<AccountLogin> loginWithPassword(String email, String password) async {
     final body = asMap(
       await _request('POST', '/api/v1/auth/login', body: {'email': email.trim(), 'password': password}),
@@ -431,7 +394,6 @@ class RemoteServerApi {
     );
   }
 
-  /// `GET /api/v1/auth/me` with an account (web) token → account name.
   Future<String> accountMe(String accountToken) async {
     final account = asString(asMap(await _request('GET', '/api/v1/auth/me', bearer: accountToken))?['account']);
     if (account == null || account.isEmpty) {
@@ -440,7 +402,6 @@ class RemoteServerApi {
     return account;
   }
 
-  /// `POST /api/v1/devices/register` under an account token.
   Future<DeviceTokenPair> registerDevice(DeviceDescriptor device, String accountToken) async {
     device.validate();
     return DeviceTokenPair.parse(
@@ -453,12 +414,10 @@ class RemoteServerApi {
     );
   }
 
-  /// `POST /api/v1/auth/refresh` (rotates the refresh token).
   Future<DeviceTokenPair> refresh(String deviceId, String refreshToken) async => DeviceTokenPair.parse(
     await _request('POST', '/api/v1/auth/refresh', body: {'deviceId': deviceId, 'refreshToken': refreshToken}),
   );
 
-  /// Hosts this client may reach (same-account membership).
   Future<List<ServerHostListing>> listHosts(String accessToken) async {
     final items = asMap(await _request('GET', '/api/v1/devices', bearer: accessToken))?['items'];
     if (items is! List) {
@@ -492,7 +451,6 @@ class RemoteServerApi {
     return hosts;
   }
 
-  /// `GET /api/v1/devices/{id}`: descriptor with the identity key.
   Future<AuthorizedPeer> device(String accessToken, String deviceId) async {
     final item = asMap(await _request('GET', '/api/v1/devices/${Uri.encodeComponent(deviceId)}', bearer: accessToken));
     final role = item?['role'];
@@ -505,9 +463,6 @@ class RemoteServerApi {
         (asString(item['membershipId']) ?? '').isEmpty) {
       throw const RemoteApiException('INVALID_MESSAGE', 'The server returned an invalid peer descriptor.');
     }
-    // Older deployments inline presence; newer Servers expose it separately.
-    // Absence is not an offline verdict. Never downgrade authentication or
-    // malformed responses to an offline Host.
     Map<String, Object?> presence = item;
     if (item['online'] is! bool) {
       final value = asMap(
@@ -533,10 +488,8 @@ class RemoteServerApi {
     );
   }
 
-  /// `DELETE /api/v1/devices/self`: revokes this device on the Server.
   Future<void> revokeSelf(String accessToken) => _request('DELETE', '/api/v1/devices/self', bearer: accessToken);
 
-  /// Discovers one authorized Host's gateway using this client device's token.
   Future<Uri> discoverHostGateway(String accessToken, String hostId) async {
     final path = '/api/v1/routing/hosts/${Uri.encodeComponent(hostId)}';
     try {
@@ -549,9 +502,6 @@ class RemoteServerApi {
     }
   }
 
-  /// `GET /api/v1/turn/credentials?connection_id=`: STUN / TURN servers for
-  /// one authorized connection (TURN credentials are short-lived). Entries
-  /// without usable `urls` are skipped.
   Future<List<RemoteIceServer>> turnCredentials(String accessToken, String connectionId, {Uri? gateway}) async {
     if (gateway != null && gatewayOrigin(serverUrl, gateway.toString()) == null) {
       throw const RemoteApiException('INVALID_MESSAGE', 'Invalid TURN gateway origin.');
@@ -582,12 +532,7 @@ class RemoteServerApi {
     return result;
   }
 
-  // ---------------------------------------------------------------------------
-  // Device pairing v1 (upstream docs/device-pairing-v1.md)
 
-  /// Login discovery's `capabilities` (`devicePairing`, `devicePairingQr`).
-  /// A Server without the discovery endpoint (404) declares none; any other
-  /// failure is reported, never read as "unsupported".
   Future<RemoteServerCapabilities> serverCapabilities() async {
     Object? body;
     try {
@@ -608,13 +553,9 @@ class RemoteServerApi {
     );
   }
 
-  /// `POST /api/v1/device-pairing/resolve`: the session behind a short code.
-  /// Read-only on the Server (it does not use up the claim), so a lost
-  /// response may be asked again with the same ticket.
   Future<Object?> resolvePairing(String ticket) =>
       _request('POST', '/api/v1/device-pairing/resolve', rawJson: jsonEncode({'ticket': ticket}));
 
-  /// One proof-carrying pairing POST; [rawJson] is sent byte for byte.
   Future<Object?> pairingPost(String path, String rawJson, String proof) {
     if (!RegExp(r'^/api/v1/device-pairing/sessions/[0-9a-fA-F-]{36}/[a-z/]+$').hasMatch(path)) {
       throw ArgumentError.value(path, 'path');
@@ -626,7 +567,6 @@ class RemoteServerApi {
     if (_ownsClient) _http.close(force: true);
   }
 
-  // ---------------------------------------------------------------------------
 
   Future<Object?> _request(
     String method,
@@ -658,7 +598,6 @@ class RemoteServerApi {
       if (bearer != null) req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $bearer');
       headers.forEach(req.headers.set);
       if (body != null || rawJson != null) {
-        // [rawJson] goes out byte for byte (a pairing proof signs these bytes).
         final bytes = utf8.encode(rawJson ?? jsonEncode(body));
         req.headers.contentType = ContentType.json;
         req.contentLength = bytes.length;
@@ -704,7 +643,6 @@ class RemoteServerApi {
     if (status >= 200 && status < 300) return decoded;
     final error = asMap(asMap(decoded)?['error']);
     final serverCode = asString(error?['code']) ?? asString(asMap(decoded)?['code']);
-    // A proxy may throttle a registration with a misleading DEVICE_REVOKED body.
     final code = switch (status) {
       429 => 'RATE_LIMITED',
       404 when path.startsWith('/api/v1/routing/hosts/') && (serverCode == null || serverCode.isEmpty) => 'NOT_FOUND',
@@ -728,8 +666,6 @@ class RemoteServerApi {
     _ => status >= 500 ? 'CONNECTION_FAILED' : 'INVALID_MESSAGE',
   };
 
-  /// Only same-origin `/api/v1/auth/` entry paths: a compromised discovery
-  /// response must not turn the client into an open request forwarder.
   static bool _isAuthEntryPath(Object? value) {
     if (value is! String ||
         !value.startsWith('/api/v1/auth/') ||

@@ -413,7 +413,6 @@ extension _ScriptMessageOperations on _ScriptCoordinator {
     final targetIndex = familyIds.indexOf(target);
     final newCount = fields['swipes'] is List<Object?> ? (fields['swipes']! as List<Object?>).length : family.length;
     final selectedIndex = fields['swipeId'] as int? ?? targetIndex;
-    // Only an implicit shrink can remove the selected page of this family.
     if (!fields.containsKey('swipeId') && newCount < family.length) {
       final visible = capture.path.where((page) => page.message.parentId == node.message.parentId).firstOrNull;
       if (targetIndex >= newCount || visible != null && familyIds.indexOf(visible.message.nodeId) >= newCount) {
@@ -595,8 +594,6 @@ extension _ScriptMessageOperations on _ScriptCoordinator {
       final mutation = structural
           ? await _structureWrite(capture, () => action(null))
           : await _dataWrite(capture, action);
-      // This Future waits for committed cache delivery, never for the lifecycle
-      // notifications produced by this write. A RECEIVED handler may await it.
       await _publishMutation(capture.context, mutation, events: plan.lifecycle(mutation));
       return mutation;
     } catch (error, stack) {
@@ -802,7 +799,6 @@ extension _ScriptMessageOperations on _ScriptCoordinator {
           plan.reparent(id, parent);
         }
         plan.path = [...oldPath.take(insertion), for (final draft in drafts) draft.id, ...oldPath.skip(insertion)];
-        // Raw CRUD creates cache data; it is not a send/receive operation.
       },
     );
   }
@@ -982,9 +978,6 @@ class _ScriptWorkingPage {
   final dirty = <String>{};
 }
 
-/// A detached batch plan. Field and DSH preparation finish before the first
-/// SQL write; later patches see earlier planned changes but retain their
-/// originally captured target ids. Only edited pages load full state.
 class _ScriptMessagePlan {
   _ScriptMessagePlan(this.owner, this.capture, this.operation, this.options)
     : oldRevision = owner._pathRevision(capture.chatId),
@@ -1228,9 +1221,6 @@ class _ScriptMessagePlan {
           original: <String, Object?>{},
         );
         add(value, parent);
-        // An inherited object traverses the common validator without changing
-        // dshgo or its runtime. Absent/malformed historical data is inherited
-        // verbatim, never silently replaced by an empty successful object.
         if (state['messageVariables'] case final Map<String, Object?> inherited) {
           setData(value, inherited, dataContext!);
         }
@@ -1240,8 +1230,6 @@ class _ScriptMessagePlan {
         fail(TavernScriptErrorCode.invalidArgument, 'Removing a target or selected page requires explicit swipeId.');
       }
       final recipient = desired[captured.selectedIndex];
-      // Keep the recipient's own remembered continuation, including null.
-      // Newly attached futures never replace it or become an implicit first child.
       for (final id in toRemove) {
         for (final child in children(id, physical: true)) {
           reparent(child, recipient);
@@ -1306,9 +1294,6 @@ class _ScriptMessagePlan {
         updated.add(targetId);
         affected.add(targetId);
       }
-      // Native setHidden also owns this saved ST exclusion marker. An
-      // explicit bridge write must not leave it sticky when the column has
-      // already changed; an omitted hidden field still preserves it verbatim.
       if (target.original.containsKey('is_system') && target.original['is_system'] != hidden) {
         target.original['is_system'] = hidden;
         target.dirty.add('original');
@@ -1368,8 +1353,6 @@ class _ScriptMessagePlan {
   }
 
   void reorder(List<String> desired) {
-    // A rotation keeps the predecessor inside each contiguous run. Capture
-    // the families whose parent changes before moving any of their siblings.
     final moves = <({String? parent, List<String> family})>[];
     for (var index = 0; index < desired.length; index++) {
       final id = desired[index];
@@ -1388,8 +1371,6 @@ class _ScriptMessagePlan {
   }
 
   TavernScriptMutation commit() {
-    // Normalize only the final batch projection. An intermediate role change
-    // must not erase an identity a later patch validly keeps as character.
     for (final value in pages.values) {
       if (removed.contains(value.id) || value.role == TavernRole.character || value.speakerCharacterId == null) {
         continue;
@@ -1414,8 +1395,6 @@ class _ScriptMessagePlan {
     ];
     final inserted = <String>{};
     while (pending.isNotEmpty) {
-      // Compact the deferred pages into the part of the list already read.
-      // Insertions keep their order within this pass and across retries.
       var deferred = 0;
       for (var index = 0; index < pending.length; index++) {
         final value = pending[index];
@@ -1557,8 +1536,6 @@ class _ScriptMessagePlan {
     );
   }
 
-  /// Only synchronous in-memory adoption belongs in the outer COMMIT hook.
-  /// No SQL, host callback or cache invalidation runs before a successful commit.
   void adoptCommitted() {
     if (changed) {
       engine._liveVariables.remove(chatId);

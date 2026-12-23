@@ -1,24 +1,7 @@
-// The parameter header generation mode puts on the first line of an ordinary
-// chat message — grammar v1, docs/design/media-generation.md §4.6:
-//
-//   〔生成图像 · 3:4 · 2 张 · 质量=2k · Seedream 5.0〈ark/doubao-seedream-5-0-pro〉〕
-//   画一只在窗台上打盹的橘猫
-//
-//   〔生成视频 · 16:9 · 5 秒 · 720p · Seedance 2.0〈ark/doubao-seedance-2-0〉〕
-//   镜头缓慢推近，猫抬头看向窗外
-//
-// The host's dsh-media plugin reads the same grammar (its src/header.js); both
-// ends run app/test/media/fixtures/header_grammar_v1.json case by case. The
-// checks below go in the spec's order (§4.6.3) so both give the same error
-// code for the same input. The words are wire format, not UI copy: an English
-// app writes the same header; only what the bubble shows is translated.
-
 import 'dart:convert';
 
-/// What a header asks for.
 enum GenerateKind { image, video }
 
-/// Why a message that starts like a header isn't one (§4.6.3).
 abstract final class GenerateHeaderCode {
   static const invalidMessage = 'invalid_message';
   static const missingPrompt = 'missing_prompt';
@@ -35,7 +18,6 @@ abstract final class GenerateHeaderCode {
 class GenerateHeaderException implements Exception {
   const GenerateHeaderException(this.code);
 
-  /// One of [GenerateHeaderCode].
   final String code;
 
   @override
@@ -44,23 +26,17 @@ class GenerateHeaderException implements Exception {
 
 Never _fail(String code) => throw GenerateHeaderException(code);
 
-/// The model field: its catalogue name, and the 〈service/model〉 marker that
-/// says which one when the name alone could mean several (§4.6.5).
 class GenerateModelTag {
   const GenerateModelTag(this.label, {this.service, this.id});
 
   final String label;
 
-  /// `value.services[].id` of the plugin's settings.
   final String? service;
 
-  /// The catalogue's `models[].id`.
   final String? id;
 
   bool get marked => service != null && id != null;
 
-  /// [label] can stand as a model in a header: it passes the label rules and
-  /// reads back as a model, not as an aspect or a resolution.
   static bool expressible(String label) {
     try {
       final text = GenerateHeader.formatWire({
@@ -77,7 +53,6 @@ class GenerateModelTag {
   static final _service = RegExp(r'^[a-z][a-z0-9_]{0,31}$');
   static final _id = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$');
 
-  /// [service] and [id] fit the marker.
   static bool markable(String service, String id) => _service.hasMatch(service) && _id.hasMatch(id);
 
   Map<String, Object?> get wire => {'label': label, 'serviceId': ?service, 'id': ?id};
@@ -93,22 +68,17 @@ class GenerateModelTag {
   String toString() => marked ? '$label〈$service/$id〉' : label;
 }
 
-/// A message read as a generation request: valid ([header], [description]) or
-/// not ([error]).
 class GenerateRead {
   const GenerateRead.valid(GenerateHeader this.header, String this.description) : error = null;
   const GenerateRead.invalid(String this.error) : header = null, description = null;
 
   final GenerateHeader? header;
 
-  /// Everything after the header line, as it was.
   final String? description;
 
-  /// One of [GenerateHeaderCode].
   final String? error;
 }
 
-/// The parameters a header carries; a null field is left to the host.
 class GenerateHeader {
   const GenerateHeader({
     required this.kind,
@@ -122,19 +92,14 @@ class GenerateHeader {
 
   final GenerateKind kind;
 
-  /// `3:4`.
   final String? aspect;
 
-  /// Pictures (image), 1–4.
   final int? count;
 
-  /// Length (video), 1–60.
   final int? seconds;
 
-  /// The catalogue's own quality value (image): `2k`, `high`.
   final String? quality;
 
-  /// `720p` (video).
   final String? resolution;
 
   final GenerateModelTag? model;
@@ -151,10 +116,7 @@ class GenerateHeader {
   static const maxDescriptionBytes = 4096;
   static const maxLabelBytes = 160;
 
-  // ── Reading ──────────────────────────────────────────────────────────────
 
-  /// [text] as a generation message: null when it is an ordinary one (§4.6.2),
-  /// else valid or the first error.
   static GenerateRead? read(String text) {
     final kind = _kindAt(text);
     if (kind == null) return null;
@@ -174,8 +136,6 @@ class GenerateHeader {
     }
   }
 
-  /// [text]'s header and description when it is a valid generation message;
-  /// null for anything else (shown as typed).
   static ({GenerateHeader header, String description})? parse(String text) {
     final read = GenerateHeader.read(text);
     final header = read?.header;
@@ -183,8 +143,6 @@ class GenerateHeader {
     return (header: header, description: read!.description!);
   }
 
-  /// The kind [text] starts with, when the kind word ends at a token boundary
-  /// (`〕`, `·`, whitespace or the end): 〔生成图像的方法〕 is ordinary text.
   static GenerateKind? _kindAt(String text) {
     for (final (word, kind) in const [(imageWord, GenerateKind.image), (videoWord, GenerateKind.video)]) {
       final prefix = '$open$word';
@@ -210,7 +168,6 @@ class GenerateHeader {
   static final _labelLooksLikeField = RegExp(r'^\d+(?::\d+|\s*(?:张|秒|p|k))$', caseSensitive: false);
   static final _structural = RegExp('[〔〕·]');
 
-  /// The header line (§4.6.3 steps 5–7).
   static GenerateHeader _line(String line) {
     if (!line.endsWith(close) || line.contains('\r') || line.contains('\n')) _fail(GenerateHeaderCode.invalidHeader);
     final tokens = line.substring(open.length, line.length - close.length).split(separator);
@@ -287,11 +244,7 @@ class GenerateHeader {
     return GenerateModelTag(label, service: match![2], id: match[3]);
   }
 
-  // ── Writing ──────────────────────────────────────────────────────────────
 
-  /// The golden's (the plugin parser's) shape of this header with
-  /// [description]: `kind`, `prompt`, then only the fields there are; a
-  /// video's resolution goes as `quality`.
   Map<String, Object?> wire(String description) => {
     'kind': kind.name,
     'prompt': description,
@@ -302,11 +255,8 @@ class GenerateHeader {
     'model': ?model?.wire,
   };
 
-  /// The message to send: this header, LF, [description] as it is. Throws
-  /// [GenerateHeaderException] when a value can't be carried (§4.6.4).
   String message(String description) => formatWire(wire(description));
 
-  /// [message], or why not.
   ({String? text, String? code}) tryMessage(String description) {
     try {
       return (text: message(description), code: null);
@@ -318,8 +268,6 @@ class GenerateHeader {
   static const _wireKeys = {'kind', 'prompt', 'aspect', 'n', 'seconds', 'quality', 'model'};
   static const _modelKeys = {'label', 'serviceId', 'id'};
 
-  /// Writes [value] (the golden's shape) as a message, checking every field
-  /// first and the result after: it must read back as exactly [value].
   static String formatWire(Map<String, Object?> value) {
     final kindName = value['kind'];
     final prompt = value['prompt'];
@@ -392,7 +340,6 @@ class GenerateHeader {
     return text;
   }
 
-  /// A JSON number that is a safe integer (`2` and `2.0` alike).
   static int? _wholeNumber(Object? value) {
     if (value is int) return value;
     if (value is double && value.isFinite && value == value.roundToDouble() && value.abs() <= 9007199254740991) {
@@ -403,20 +350,13 @@ class GenerateHeader {
 
   static bool _sameScalar(Object? a, Object? b) => a is num && b is num ? a == b : a == b;
 
-  // ── Titles ───────────────────────────────────────────────────────────────
 
-  /// A conversation title that starts with a request's header (§4.6.6): its
-  /// kind and what follows the header ('' when the title was cut inside the
-  /// header or nothing follows). DSH's fallback title is the first message,
-  /// whitespace runs folded to one space, cut short. Null for any other
-  /// title, which shows as it is.
   static ({GenerateKind kind, String rest})? splitTitle(String title) {
     for (final (word, kind) in const [(imageWord, GenerateKind.image), (videoWord, GenerateKind.video)]) {
       final prefix = '$open$word';
       if (!title.startsWith(prefix)) continue;
       final after = title.substring(prefix.length);
       final end = title.indexOf(close);
-      // Cut inside the header.
       if (after.isEmpty || after == ' ·' || (after.startsWith(separator) && end < 0)) return (kind: kind, rest: '');
       if (!after.startsWith(separator) && !after.startsWith(close)) return null;
       final line = title.substring(0, end + close.length);
@@ -434,10 +374,7 @@ class GenerateHeader {
     return null;
   }
 
-  // ── Characters ───────────────────────────────────────────────────────────
 
-  /// Whitespace as JavaScript's `trim` sees it (§4.6.1); not Dart's, which
-  /// also takes U+0085.
   static bool _isSpace(int unit) =>
       (unit >= 0x09 && unit <= 0x0D) ||
       unit == 0x20 ||
@@ -456,7 +393,6 @@ class GenerateHeader {
   static bool _trimmed(String text) =>
       text.isNotEmpty && !_isSpace(text.codeUnitAt(0)) && !_isSpace(text.codeUnitAt(text.length - 1));
 
-  /// UTF-8 bytes of [text]; a lone surrogate is [GenerateHeaderCode.invalidMessage].
   static int _utf8Length(String text) {
     var length = 0;
     for (var i = 0; i < text.length; i++) {
@@ -475,8 +411,6 @@ class GenerateHeader {
     return length;
   }
 
-  /// UTF-8 bytes of [text] for callers checking a description before writing
-  /// it; null when it holds a lone surrogate.
   static int? utf8Bytes(String text) {
     try {
       return _utf8Length(text);

@@ -70,7 +70,6 @@ class _Host {
             'ok': true,
             'value': {'attachment': image, 'data': base64Encode(tinyPng)},
           };
-    // An empty inbox: regenerate sends only when it knows nothing queued came along.
     h.server.handlers['session/projections'] = (_) => {
       'ok': true,
       'value': {'asOfSeq': 0, 'values': <String, Object?>{}},
@@ -80,7 +79,6 @@ class _Host {
       'value': {'sessionId': 'fork-S'},
     };
     h.server.onOpen = (socket, id, endpoint, _) {
-      // The chat's panels follow session/control too; this host sends none.
       if (endpoint == 'session/control') return;
       if (endpoint != 'session/follow') throw StateError(endpoint);
       final snapshot = syncSnapshot(1);
@@ -238,7 +236,7 @@ void main() {
           late _Client b;
           await tester.runAsync(
             () => HttpOverrides.runWithHttpOverrides(() async {
-              b = await host.connect(holdImage: true); // Same actual authority, fresh authenticated client.
+              b = await host.connect(holdImage: true);
             }, RealSyncHttp()),
           );
           c.read(_connection.notifier).replace(b.client);

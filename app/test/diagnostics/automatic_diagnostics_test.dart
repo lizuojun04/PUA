@@ -486,8 +486,6 @@ void main() {
     client.onPrompt = () => prompted.complete();
     var allowed = true;
     late Future<void> Function() cancel;
-    // This exercises RPC timing, not a widget. Use a short real deadline so
-    // preparation, cancellation cleanup and late acceptance share one clock.
     final work = sendDiagnosticAnalysis(client, 'facts', () => allowed, (_, stop) async {
       cancel = stop;
     }, rpcWait: const Duration(milliseconds: 25));

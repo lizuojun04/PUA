@@ -1,8 +1,3 @@
-// The plugins' items for a message (`message.actions`): menu groups under each
-// plugin's name for assistant/user menus, and inline toolbar buttons for a text
-// selection. A tap goes to the plugin with the message's id; what comes back
-// runs within 3 s.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -32,8 +27,6 @@ import 'native_taps.dart';
 }
 
 void _dispatch(NativeComposerScope scope, NativeAction action, DshGoScope target, String? text) {
-  // The message's own context may be gone by now (the list rebuilt or the
-  // menu/toolbar closed); the chat screen's stays.
   final host = scope.host.context;
   if (host == null || !host.mounted) return;
   unawaited(runNativeAction(host, scope.ref, action, scope: target, message: text, composer: scope.host));
@@ -65,23 +58,18 @@ List<MenuGroup> _menuGroups(
   ];
 }
 
-/// The plugin groups of [item]'s menu: none outside the chat screen, for a
-/// reply the host hasn't saved yet, or without plugins.
 List<MenuGroup> nativeMessageMenuGroups(BuildContext context, AssistantChatItem item, {String? text}) => _menuGroups(
   context,
   resolveMessageId: (ref, sessionId) => ref.read(chatProvider(sessionId).notifier).replyMessageId(item),
   text: text,
 );
 
-/// The plugin groups of a durable user message's menu.
 List<MenuGroup> nativeUserMessageMenuGroups(BuildContext context, UserChatItem item, {String? text}) => _menuGroups(
   context,
   resolveMessageId: (ref, sessionId) => ref.read(chatProvider(sessionId).notifier).userMessageId(item),
   text: text,
 );
 
-/// The plugin items for a message's inline text-selection toolbar, passing
-/// [selected] as `message` when a plugin invokes `message.actions`.
 List<ContextMenuButtonItem> nativeSelectionToolbarItems(
   BuildContext context, {
   required String? Function(WidgetRef ref, String sessionId) resolveMessageId,

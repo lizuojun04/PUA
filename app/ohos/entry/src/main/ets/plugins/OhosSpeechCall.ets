@@ -1,4 +1,3 @@
-// dsh/speech call owner. Same physical microphone admission as dsh/voice.
 import common from '@ohos.app.ability.common';
 import abilityAccessCtrl from '@ohos.abilityAccessCtrl';
 import window from '@ohos.window';
@@ -27,7 +26,6 @@ class CallOwner {
 }
 
 export class OhosSpeechCall {
-  // Includes pending/failed route or window restoration after microphone release.
   private static physical?: OhosSpeechCall;
   private owner?: CallOwner;
   private generation: number = 0;
@@ -91,7 +89,6 @@ export class OhosSpeechCall {
         owner.route = route; owner.routePreparing = true; await route.open(this.speakerValue);
         owner.routePreparing = false;
         if (!this.live(owner)) throw retiredVoice();
-        // The documented session ordering applies to recording as well as playback.
         await capture.start();
         if (!this.live(owner)) throw retiredVoice();
         owner.captureStarted = true;
@@ -132,11 +129,7 @@ export class OhosSpeechCall {
     if (owner && !this.live(owner)) throw retiredVoice();
     if (owner?.route) await owner.route.setSpeaker(on);
     else await this.route(on);
-    // A slow old renderer can finish after stop and a newer accepted preference.
-    // Reject the old method reply as well: Dart writes its Boolean after await.
     if (request !== this.speakerRequest || !this.current() || (owner && !this.live(owner))) throw retiredVoice();
-    // An active call has requested the SDK default for PCM and system TTS.
-    // Without a call, keep the existing preference for the next call stream.
     this.speakerValue = on; return on;
   }
   async stop(): Promise<void> {
@@ -153,7 +146,6 @@ export class OhosSpeechCall {
     if (!owner.closing) {
       owner.closing = (async (): Promise<void> => {
         let failure: Error | undefined = undefined;
-        // A pending window lookup/mutation must not keep recording alive.
         try { if (owner.capture) await owner.capture.stop(); } catch (error) { failure = error as Error; }
         try { await owner.preparing; } catch (_) {}
         if (!owner.capture && owner.mic) { VoiceMicLease.release(owner.mic); owner.mic = undefined; }
@@ -163,7 +155,6 @@ export class OhosSpeechCall {
             await owner.window.setWindowKeepScreenOn(owner.previousKeepScreenOn); owner.keepScreenAttempted = false;
           }
         } catch (error) {
-          // A previously obtained window that was destroyed has no live screen flag.
           if ((error as BusinessError).code === 1300002) owner.keepScreenAttempted = false;
           else failure = error as Error;
         }

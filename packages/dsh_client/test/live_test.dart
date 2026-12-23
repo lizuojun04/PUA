@@ -1,11 +1,4 @@
-/// Live checks against a running `dsh web`; no model prompts are sent.
-///
-/// Skipped unless `DSH_LIVE_URL` holds the launch URL (with `?token=`):
-/// ```sh
 /// DSH_LIVE_URL='http://127.0.0.1:3080/?token=...' dart test test/live_test.dart
-/// ```
-/// Creates sessions and a workspace under `DSH_LIVE_CWD` (or the Host cwd);
-/// point it at a throwaway `DSH_HOME`.
 @Tags(['live'])
 library;
 
@@ -60,7 +53,6 @@ void main() {
       expect(viaLocalhost.connection.cookie!.authority, authority);
       expect(viaLocalhost.mux.state, DshConnectionState.connected);
       await viaLocalhost.listSessions();
-      // The 127.0.0.1 cookie is not valid for the localhost authority.
       final mismatched = DshClient(
         DshConnection(launch.baseUri, hostHeader: authority, cookie: client.connection.cookie),
       );
@@ -69,9 +61,7 @@ void main() {
     });
 
     test(r'$events/result reaches the Gateway (path keeps the literal $)', () async {
-      // Unknown eventId: the Host accepts it as a no-op.
       await client.respondHostEvent('no-such-event', {'kind': 'next'});
-      // Unknown clientId: business error, not HTTP 404.
       await expectLater(
         client.rpc.call(r'$events/result', {
           'clientId': 'stale',
@@ -115,7 +105,6 @@ void main() {
         containsAllInOrder([DshConnectionState.reconnecting, DshConnectionState.connected]),
       );
 
-      // A durable event after the resync continues the seq chain.
       await client.renameSession(created.sessionId, 'live test 2');
       await Future<void>.delayed(const Duration(milliseconds: 500));
       final titles = events.whereType<TitleChangedEvent>().toList();
@@ -142,15 +131,11 @@ void main() {
     });
 
     test('attachments: a staged file and an inline image come back on the user message', () async {
-      // Runs without provider credentials: the prompt is admitted and echoed,
-      // then the turn fails before any model call.
       final created = await client.createSession(cwd: cwd);
       final sid = created.sessionId;
       final events = <DshEvent>[];
       final sub = client.watch(sid).listen(events.add);
       addTearDown(sub.cancel);
-      // Inline images need a model that reads them (V4 Pro is text-only and
-      // may be the saved default); without a catalog, keep the Host default.
       final vision = (await client.listModels()).models.where((m) => m.id == 'deepseek-flash').firstOrNull;
       if (vision != null) await client.setModel(sid, provider: vision.provider, model: vision.id);
 
@@ -186,8 +171,6 @@ void main() {
     });
 
     test('a text-only model refuses images with a reason; the same request goes through as a file', () async {
-      // Needs a DeepSeek credential in the throwaway home (any value: the turn
-      // fails before a real model answers) so the catalog lists V4 Pro.
       final catalog = await client.listModels();
       final pro = catalog.models.where((m) => m.id == 'deepseek-v4-pro').firstOrNull;
       if (pro == null) {
@@ -216,8 +199,6 @@ void main() {
         ),
       );
 
-      // Refused at admission, so nothing was recorded: retrying the same
-      // request with the image staged as a file is accepted.
       final receipt = await client.uploadFile(sid, png, name: 'dot.png');
       await client.prompt(sid, '看看这张图', fileReceiptIds: [receipt.receiptId], requestId: requestId);
       UserMessageEvent? echoed;
@@ -242,5 +223,4 @@ void main() {
   });
 }
 
-/// A 4×4 PNG.
 const _tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGPwTt/yHxkzkC4AAAPnJlH/osXzAAAAAElFTkSuQmCC';

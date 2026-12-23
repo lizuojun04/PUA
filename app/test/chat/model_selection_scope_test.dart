@@ -1,5 +1,3 @@
-// Model replies retain only their original controller lifetime, client, mux
-// and request order. Real DshClient and loopback HTTP/WS are used throughout.
 import 'dart:async';
 import 'dart:io';
 
@@ -36,7 +34,6 @@ void _replace(SyncHarness owner, SyncHarness target) {
   owner.container.updateOverrides([
     activeConnectionProvider.overrideWithValue(AsyncData(HostConnection(client: target.client, isLocal: true))),
   ]);
-  // Force the actual dependency rebuild before any held result is released.
   owner.container.read(chatProvider('S'));
 }
 
@@ -152,7 +149,6 @@ void main() {
             expect(h.methods, ['session/selectModel']);
             expect(next!.methods, ['session/selectModel']);
           } finally {
-            // Keep the replacement client alive until the owner is disposed.
             hold.finish();
           }
         },
@@ -248,7 +244,6 @@ void main() {
         (h) async {
           final old = h.chat.setModel(_a);
           await hold.received!.future;
-          // Only A is held; B uses the same live HTTP carrier immediately.
           hold.endpoint = null;
           expect(await h.chat.setModel(_b), isTrue);
           expect(h.state.model!.toJson(), _b.toJson());

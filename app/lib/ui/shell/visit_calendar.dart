@@ -1,11 +1,3 @@
-// 来过的日子, opened from the drawer's top line: a month of bubbles, one lit
-// for each day PUA was opened (lib/state/visit_days_state.dart). The first
-// time it opens on a day, that day's bubble lights up in front of the person
-// and the counts roll on; the very first day and streaks of 3, 7, 14, 30, 100
-// and 365 days get a line of their own. A lit bubble gives a little when
-// tapped and lets a small bubble rise from it. Under the month, the past year
-// of conversations, a square a day (talk_heatmap.dart).
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -31,8 +23,6 @@ import 'talk_heatmap.dart';
 Future<void> showVisitCalendar(BuildContext context) =>
     showAppSheet<void>(context, isScrollControlled: true, builder: (_) => const VisitCalendar());
 
-/// Today's line of its own, once today's bubble is lit: the first day ever,
-/// or a streak worth marking.
 String? visitMilestone(L10n l10n, VisitDays visits, int today) {
   if (visits.lit != today) return null;
   if (visits.days.length == 1) return l10n.visitMilestoneFirst;
@@ -55,13 +45,10 @@ class VisitCalendar extends ConsumerStatefulWidget {
 }
 
 class _VisitCalendarState extends ConsumerState<VisitCalendar> with SingleTickerProviderStateMixin {
-  /// Today's bubble lighting up.
   late final _light = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   late DateTime _month;
   Timer? _wait;
 
-  /// The day the sheet has shown (lit, or is lighting): open across midnight,
-  /// the new day lights up too.
   int? _day;
 
   @override
@@ -72,7 +59,6 @@ class _VisitCalendarState extends ConsumerState<VisitCalendar> with SingleTicker
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(ref.read(githubStarsProvider.notifier).refresh());
-      // Open across midnight: today still counts.
       unawaited(ref.read(visitDaysProvider.notifier).mark());
       ref.listenManual(visitDaysProvider, (_, visits) => _begin(visits), fireImmediately: true);
     });
@@ -88,7 +74,6 @@ class _VisitCalendarState extends ConsumerState<VisitCalendar> with SingleTicker
       return;
     }
     _light.value = 0;
-    // Once the sheet has risen.
     _wait = Timer(AppMotion.of(context, AppMotion.sheetIn), _lightUp);
   }
 
@@ -120,7 +105,6 @@ class _VisitCalendarState extends ConsumerState<VisitCalendar> with SingleTicker
     final stars = ref.watch(githubStarsProvider);
     final now = ref.watch(visitClockProvider)();
     final today = dayKey(now);
-    // Until today's bubble is lit, the counts are yesterday's; they roll on with it.
     final pending = visits.lit != today && visits.days.contains(today) ? 1 : 0;
     final first = visits.first;
     final earliest = first == null ? _month : DateTime(first ~/ 10000, first ~/ 100 % 100);
@@ -200,7 +184,6 @@ class _VisitCalendarState extends ConsumerState<VisitCalendar> with SingleTicker
                   const TalkHeatmap(),
                   if (stars != null) ...[
                     const SizedBox(height: 20),
-                    // Goes to the project's page, as 关于's 「给 pua 点个 star」 does.
                     Pressable(
                       onTap: () => openStarProject(
                         ProviderScope.containerOf(context, listen: false),
@@ -289,7 +272,6 @@ class _Counts extends StatelessWidget {
   }
 }
 
-/// Today's line of its own: a small capsule that comes up with the bubble.
 class _Milestone extends StatelessWidget {
   const _Milestone(this.text);
 
@@ -348,16 +330,12 @@ class _Milestone extends StatelessWidget {
 }
 
 enum _Day {
-  /// Before the first day kept, or still to come: just the date.
   quiet,
 
-  /// The app wasn't opened.
   missed,
 
-  /// It was.
   came,
 
-  /// Today: lit by [_Month.light].
   today,
 }
 
@@ -442,7 +420,6 @@ class _Bubble extends StatefulWidget {
   final double size;
   final String label;
 
-  /// Today's: 0 unlit, 1 lit, between it is lighting up.
   final Animation<double>? light;
 
   @override
@@ -450,7 +427,6 @@ class _Bubble extends StatefulWidget {
 }
 
 class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
-  /// A tap: the bubble gives, and a small one rises from it.
   AnimationController? _pop;
 
   void _tap() {
@@ -478,7 +454,6 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
       final fill = const Interval(0.12, 0.5, curve: Curves.easeOut).transform(t);
       final ring = light == null ? 0.0 : const Interval(0.25, 1, curve: Curves.easeOutCubic).transform(t);
       final p = pop?.value ?? 0;
-      // Lighting: a small squeeze, then up past full and back. A tap: a quick give.
       var scale = t < 0.12
           ? 1 - 0.16 * (t / 0.12)
           : 0.84 + 0.16 * Curves.easeOutBack.transform(const Interval(0.12, 0.7).transform(t));
@@ -578,7 +553,6 @@ class _BubblePainter extends CustomPainter {
       );
     }
     if (fill > 0) {
-      // A bubble: lighter where the light comes from, and a glint.
       final light = Color.lerp(color, Colors.white, 0.55)!;
       final body = Color.lerp(color, Colors.white, 0.12)!;
       canvas.drawCircle(

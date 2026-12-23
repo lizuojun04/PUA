@@ -122,8 +122,6 @@ void main() {
                 context.id,
                 TavernHelperRawRequest.fromJson({
                   ...config,
-                  // The WI scan still uses selected history when the output
-                  // does not request a chat_history slot.
                   'ordered_prompts': ['world_info_before', 'user_input'],
                 }),
               )

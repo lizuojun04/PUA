@@ -16,7 +16,6 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 
-/** Pure state transitions for [VoiceCallService] (tested directly on JVM). */
 internal class VoiceCallServiceState {
     var active: Boolean = false
         private set
@@ -46,7 +45,6 @@ internal class VoiceCallServiceState {
         active = false
     }
 
-    /** Returns whether the service should stay active after foreground promotion. */
     fun onForegroundPromoted(): Boolean {
         startPending = false
         if (!active) return false
@@ -75,10 +73,6 @@ internal class VoiceCallServiceState {
     }
 }
 
-/**
- * Microphone foreground service that keeps an active voice call alive while the app is
- * backgrounded or the screen is off, with mute and hang-up controls in the notification shade.
- */
 class VoiceCallService : Service() {
     interface Callbacks {
         fun onToggleMute()
@@ -108,8 +102,6 @@ class VoiceCallService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                // Always satisfy Android's startForegroundService contract first, even if the call
-                // ended before onStartCommand ran.
                 try {
                     promoteForeground(buildNotification())
                 } catch (error: RuntimeException) {
@@ -139,7 +131,6 @@ class VoiceCallService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Swiping the app away from recents ends the call instead of keeping the mic open invisibly.
         val cb = callbacks
         stopServiceSelf()
         cb?.onHangUp()
@@ -263,7 +254,6 @@ class VoiceCallService : Service() {
         const val ACTION_TOGGLE_MUTE = "io.github.ccch1mneyyy.dsh_app.VOICE_CALL_TOGGLE_MUTE"
         const val ACTION_HANG_UP = "io.github.ccch1mneyyy.dsh_app.VOICE_CALL_HANG_UP"
 
-        // All SpeechPlugin and Service callbacks run on the main thread.
         private val state = VoiceCallServiceState()
         private var running: VoiceCallService? = null
         private var callbacks: Callbacks? = null

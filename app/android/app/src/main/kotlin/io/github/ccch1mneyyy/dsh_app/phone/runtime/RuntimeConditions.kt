@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.runtime
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.ElementKind
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.ScreenElement
 
-/** Conditions have already had their numbered selectors bound to literals. */
 internal object RuntimeConditions {
     fun check(condition: PlanCondition, current: RuntimeFrame, before: RuntimeFrame?,
               selectorFrames: List<RuntimeFrame> = listOfNotNull(before),
@@ -54,7 +53,6 @@ internal object RuntimeConditions {
         }
     }
 
-    /** On the dispatch capture, Pending alone does not prove the expectation false. */
     fun atDispatch(condition: PlanCondition, frame: RuntimeFrame, evaluate: (PlanCondition) -> ConditionCheck): Boolean? {
         fun membership(opposite: PlanCondition) = when {
             evaluate(condition) == ConditionCheck.Met -> true
@@ -74,7 +72,6 @@ internal object RuntimeConditions {
             is PlanCondition.Exists -> membership(PlanCondition.Gone(condition.selector))
             is PlanCondition.Gone -> membership(PlanCondition.Exists(condition.selector))
             is PlanCondition.App -> frame.snapshot.packageName?.let { it == condition.packageName }
-            // A capture has not changed relative to itself.
             PlanCondition.Changed -> false
             is PlanCondition.AnyOf -> combine(condition.conditions, decisive = true)
             is PlanCondition.AllOf -> combine(condition.conditions, decisive = false)
@@ -92,8 +89,6 @@ internal object RuntimeConditions {
         }
     }
 
-    /** Only direct exists/gone expectations are eligible for passive recovery. The ordinary
-     * condition check establishes absence. Any observed presence must have an app-owned native row. */
     fun recoveryPackage(condition: PlanCondition, frame: RuntimeFrame, met: Boolean,
                         nativeOrigins: Map<PlanSelector, List<NativeGoneConditions.Origin>>): String? {
         val pkg = frame.snapshot.packageName?.takeIf { it.isNotBlank() } ?: return null
@@ -114,8 +109,6 @@ internal object RuntimeConditions {
                 frame.formatted.elements.any(::owned)
             if (!visible) return null
             if (frame.complete && frame.targetComplete && frame.formatted.hidden == 0) return pkg
-            // A partial global search cannot establish absence. An explicit, still visible native
-            // scope can: the same witnessed container must cover every one of its current children.
             val origins = nativeOrigins[selector].orEmpty()
             return pkg.takeIf { read != null && origins.isNotEmpty() && origins.all { origin ->
                 val scope = origin.scope ?: return@all false
@@ -140,13 +133,10 @@ internal object RuntimeConditions {
 
     fun usesOcr(selector: PlanSelector, frame: RuntimeFrame): Boolean = ocrSelector(selector, listOf(frame))
 
-    /** A native-only read cannot establish absence of a previously recognized visual region. */
     private fun ocrSelector(selector: PlanSelector, frames: List<RuntimeFrame>): Boolean {
         if (selector is PlanSelector.Literal && (selector.role == "文字区域" || // l10n:keep native role
                 selector.within?.let { ocrSelector(it, frames) } == true)) return true
         return frames.any { frame ->
-            // Public V lines and withheld OCR only prevent an absence claim. Neither set
-            // creates a target; qualified native selectors still use resolve.
             val visualText = selector is PlanSelector.Literal && selector.text != null &&
                 selector.desc == null && selector.viewId == null && selector.role == null && selector.within == null &&
                 (selector.text in frame.formatted.readOnlyOcrTexts || selector.text in frame.unpublishedOcrTexts)

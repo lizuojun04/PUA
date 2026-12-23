@@ -1,5 +1,3 @@
-// A managed MCP server row is the one core row the plugin-config routes admit,
-// and only for its advanced options.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {writeFileSync,mkdirSync} from 'node:fs';
@@ -7,12 +5,10 @@ import {join} from 'node:path';
 import {createPluginConfig} from '../bridge/pua-bridge/lib/plugin-config.js';
 import {withSources} from './plugin-config-source-fixture.mjs';
 const base='/pua/v1/plugin-config',MANAGER='@deepseek-ai/dsh-mcp-manager',SERVER=MANAGER+'/server';
-// Like the manager's own row schema: oauth and reconnect pass through unchecked.
 const schema=Object.assign(value=>value,{toJSON:()=>({uid:1,refs:{1:{type:'object',dict:{serverName:2,url:2,oauth:3}},2:{type:'string'},3:{type:'any'}}})});
 const plain=Object.assign(value=>value,{toJSON:()=>({uid:1,refs:{1:{type:'object',dict:{title:2}},2:{type:'string'}}})});
 const docs=()=>({serverName:'docs',transport:'streamable-http',url:'https://mcp.example.test/mcp',headers:{Authorization:'Bearer SYNTHETIC_TOKEN'},oauth:{clientId:'synthetic-client',requestTimeoutMs:5000},toolLoading:'on-demand'});
 function entry(id,name,config,Config=schema){return {options:{id,name,config},fiber:{state:2,runtime:{Config,callback(){}},config}};}
-// below: what the layers under a row hold, by row id.
 function fixture(below={}){
  const entries=[
   entry('mcp-server-docs',SERVER,docs()),
@@ -24,8 +20,6 @@ function fixture(below={}){
  const editor={canWrite:()=>true,entries:()=>entries,configuration:()=>entries.map(entry=>({entry,inherited:below[entry.options.id]??{},override:entry.options.config})),async edit(entry,update){entry.options.config=await update(entry.options.config,below[entry.options.id]??{});entry.fiber.config=entry.options.config;}};
  const ctx={get:name=>name==='loader'?{entries:()=>entries}:name==='configEditor'?editor:undefined};
  const f=withSources(ctx,entries);editor.documentPath=join(f.root,'cordis.patch.yml');writeFileSync(editor.documentPath,'[]\n');
- // The manager ships inside the installation, and a core bundle declares its row;
- // server rows come from the profile, in no bundle.
  const dir=join(f.install,'node_modules',MANAGER),manifestPath=join(dir,'package.json');mkdirSync(join(dir,'lib'),{recursive:true});writeFileSync(manifestPath,JSON.stringify({name:MANAGER}));
  for(const [name,file] of [[MANAGER,join(dir,'lib/index.js')],[SERVER,join(dir,'lib/server-row.js')]]){writeFileSync(file,'export function apply(){}\n');f.files.set(name,file);f.packages.set(name,{name:MANAGER,dir,manifestPath});}
  f.files.set('unit-host',join(f.install,'index.js'));f.packages.set('unit-host',{name:'unit-host',dir:f.install,manifestPath:join(f.install,'package.json')});

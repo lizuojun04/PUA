@@ -22,8 +22,6 @@ class SafeDirectoryTest {
         try {
             parent.mkdirs()
             Files.createSymbolicLink(dir.toPath(), target.toPath())
-            // Test real filesystem permissions; root/unsupported platforms cannot
-            // establish this precondition and must not claim a product result.
             val probe = File(parent, "unlink-probe").apply { writeText("probe") }
             parent.setWritable(false, false)
             assumeFalse("filesystem must deny unlink in the parent", probe.delete())

@@ -1,8 +1,3 @@
-// Publishes the diagnostics snapshot where the on-device engine's agent can
-// read it: `$DSH_HOME/dsh-app/diagnostics.md`. The app's daemon writes it (the
-// Dart side does not know the rootfs), after the engine comes up, when its
-// observed connection settles, and whenever the person asks from 设置 → 诊断.
-
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -21,7 +16,6 @@ class PublishedDiagnostics {
   final int bytes;
   final bool manual;
 
-  /// Where Android wrote it; for logs only, the agent reads the guest path.
   final String? hostPath;
 }
 
@@ -38,13 +32,9 @@ class DiagnosticsPublisher {
   bool _publishing = false;
   bool _disposed = false;
 
-  /// Collects, renders and writes the snapshot. Requests made while one is in
-  /// flight share one later collection, so an old report cannot finish last.
-  /// Null when the owner is disposed, the runtime is absent or writing fails.
   Future<PublishedDiagnostics?> publish({bool Function()? isCurrent, bool includeSystemIme = false}) {
     if (_disposed || isCurrent?.call() == false) return Future.value(null);
     if (_pending case final pending?) {
-      // An explicit request is not revoked by a coalesced automatic refresh.
       if (_pendingOwner != null) _pendingOwner = isCurrent;
       _pendingIncludeSystemIme |= includeSystemIme;
       return pending.future;
@@ -123,8 +113,6 @@ final diagnosticsPublisherProvider = Provider<DiagnosticsPublisher>((ref) {
     if (previous != next) engineRun = Object();
   });
   Future<DiagnosticsSnapshot> collect(DateTime at, {bool includeSystemIme = false}) {
-    // Both collection paths advance the observed key at collection start, never
-    // after an await: connection changes during either path still queue a refresh.
     requested = key();
     return collectDiagnostics(ref, at, includeSystemIme: includeSystemIme);
   }
@@ -136,8 +124,6 @@ final diagnosticsPublisherProvider = Provider<DiagnosticsPublisher>((ref) {
   DiagnosticsPublisher.channel.setMethodCallHandler((call) async {
     if (call.method != 'refreshDiagnostics') throw MissingPluginException();
     if (!ref.mounted || ref.read(localRuntimeProvider).status.phase != RuntimePhase.running) return false;
-    // A concurrent manual IME publication is not an AI tool refresh. Try one
-    // ordinary collection after it; do not mislabel a second manual one as fresh.
     var result = await publisher.publish();
     if (result?.manual == true && ref.mounted) result = await publisher.publish();
     return result != null && !result.manual;
@@ -163,8 +149,6 @@ final diagnosticsPublisherProvider = Provider<DiagnosticsPublisher>((ref) {
   }
 
   final changes = connection.changes.listen((_) {
-    // A provider rebuild clears its old observation before recording the new
-    // one. Let that zero-delay refresh finish before comparing stable states.
     refresh ??= Timer(Duration.zero, refreshObserved);
   });
   ref.onDispose(() {

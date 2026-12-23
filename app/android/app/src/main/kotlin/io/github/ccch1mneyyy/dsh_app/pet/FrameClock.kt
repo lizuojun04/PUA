@@ -2,9 +2,7 @@ package io.github.ccch1mneyyy.dsh_app.pet
 
 import kotlin.random.Random
 
-/** Which frame of an animation shows at a given time, by the pack's per-frame times. */
 object FrameClock {
-    /** Index into [PetAnimation.frames] at [elapsedMs] since the animation started. */
     fun frameAt(anim: PetAnimation, elapsedMs: Long): Int {
         val total = anim.totalMs
         if (total <= 0) return 0
@@ -17,7 +15,6 @@ object FrameClock {
         return anim.frames.lastIndex
     }
 
-    /** Elapsed time of the next frame change after [elapsedMs]; null when a one-shot is done. */
     fun nextBoundary(anim: PetAnimation, elapsedMs: Long): Long? {
         val total = anim.totalMs
         if (total <= 0) return null
@@ -32,7 +29,6 @@ object FrameClock {
         return (cycle + 1) * total
     }
 
-    /** Milliseconds until the picture next changes, or null. Frames that repeat a cell don't count. */
     fun nextChange(anim: PetAnimation, elapsedMs: Long): Long? {
         val now = frameAt(anim, elapsedMs)
         var t = elapsedMs
@@ -45,10 +41,6 @@ object FrameClock {
     }
 }
 
-/**
- * When idle plays something: a still frame, and every 8–15 s one idle
- * action from the pool, picked by weight. Saves power without the stutter of a lower frame rate.
- */
 class IdleRhythm(private val random: Random = Random.Default) {
     fun nextDelayMs(): Long = MIN_GAP_MS + random.nextLong(MAX_GAP_MS - MIN_GAP_MS + 1)
 
@@ -68,20 +60,6 @@ class IdleRhythm(private val random: Random = Random.Default) {
     }
 }
 
-/**
- * What the out-of-app pet shows over time, for one state at a time:
- *
- * - **calm** states (idle, sleeping): the still first frame of the primary, and every
- *   [IdleRhythm] gap one action from [calmPool] for its time;
- * - other states: their animation at full speed; a [PetBonus] drawn on entering plays first for
- *   its one-off time (`PetPack.playMsOf`), then the state's own animation from its first frame;
- * - a reaction (drag, a tap) plays on top and then gives the state back;
- * - [still] (system animations off): first frame without per-frame scheduling; a one-shot
- *   reaction still schedules its return to the state when its time ends.
- *
- * [frame] says what to draw now and how long until the picture changes, so the caller only
- * wakes up then.
- */
 class PetPlayer(private val random: Random = Random.Default) {
     data class Frame(val anim: PetAnimation, val index: Int, val nextInMs: Long?)
 
@@ -99,7 +77,6 @@ class PetPlayer(private val random: Random = Random.Default) {
 
     var still = false
 
-    /** Starts [primary] for a state; [calmPool] non-null makes it a calm state. */
     fun setState(
         primary: PetAnimation,
         calmPool: List<PetIdleItem>?,

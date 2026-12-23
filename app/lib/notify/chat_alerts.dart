@@ -1,21 +1,3 @@
-// Which DSH events become "看一眼" alerts, independent of how they are shown
-// (system notification or in-app banner).
-//
-// Event source: the Host-wide `$events` stream every client already holds
-// (`DshClient.hostEvents`). It covers all sessions at once and costs nothing
-// extra while idle:
-// - `approval/request` / `user-questions/request` waterfalls: redelivered with
-//   the same eventId to each new connection while pending; `cancel` once any
-//   client answered or the request was withdrawn.
-// - `api-session/status`: emitted only on idle ⇄ running edges; `running`
-//   stays true across queued turns, so the falling edge is "all work done".
-// The status edge doesn't say *how* the turn ended, so on each falling edge we
-// read `session/projections` (non-activating; exact seq + title) and a one-
-// message tail of `session/page` for the `turn/end` reason and the reply.
-// `session/control` would carry the same per-session state but streams every
-// projection change of every resident session (token counts per step), so it
-// is far chattier for this purpose.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -29,31 +11,19 @@ import '../media/media_format.dart' show chatTitleShown;
 import '../state/hosts_state.dart';
 import '../state/turn_failure_text.dart';
 
-/// What happened, in the order the settings page lists them.
 enum AlertKind {
-  /// A turn finished normally (or hit the output limit).
   done,
 
-  /// A turn failed (model error, engine restart, blocked).
   failed,
 
-  /// A turn was stopped.
   stopped,
 
-  /// A tool call waits for approval.
   approval,
 
-  /// `ask_user_question` waits for an answer.
   question;
 
-  /// Waits on the person: the high-importance channel.
   bool get attention => this == approval || this == question;
 
-  /// 声音与触感 for an alert the person is shown (a banner, the pet's bubble,
-  /// the conversation on screen), each its own rhythm (lib/feel/feel_patterns.dart):
-  /// done lands weak then strong, an approval knocks twice, a question's second
-  /// knock lifts, a failure falls three times, a stop is one soft beat and two soft
-  /// notes stepping down.
   void feel() => switch (this) {
     done => Feel.moment(Haptic.success, Cue.done),
     failed => Feel.moment(Haptic.error, Cue.error),
@@ -62,7 +32,6 @@ enum AlertKind {
     stopped => Feel.moment(Haptic.stopped, Cue.stopped),
   };
 
-  /// Lock-screen text: nothing from the conversation.
   String get publicText => switch (this) {
     done => appL10n.stateAlertPublicDone,
     failed => appL10n.stateAlertPublicFailed,
@@ -72,7 +41,6 @@ enum AlertKind {
   };
 }
 
-/// One thing worth telling the person about.
 class ChatAlert {
   const ChatAlert({
     required this.host,
@@ -97,47 +65,32 @@ class ChatAlert {
 
   final HostRef host;
 
-  /// The top-level conversation to open (a subagent's request opens its root).
   final String sessionId;
   final AlertKind kind;
 
-  /// Identity within the conversation: [turnKey], or the request's eventId.
   final String key;
 
-  /// The conversation's title.
   final String title;
 
-  /// One line: what happened ("已完成 · 回复开头", "等你确认：运行命令").
   final String text;
   final String? eventId;
 
-  /// An approval whose exact tool call is known: the notification offers 拒绝 / 允许本次.
   final bool canApprove;
 
-  /// The expanded notification text (an approval's command up to its first blank line); null: [text].
   final String? fullText;
 
-  /// Wire reason for turn-end alerts; keeps signal handling independent of UI text.
   final String? turnEndKind;
 
-  /// Wire cancel cause for stopped turns (`user`, `hook`, `parent`, etc.).
   final String? cancelCause;
 
-  /// What the floating pet's bubble shows of a request, whole: an approval's
-  /// action when it may be answered there ([petApprovalText]), else a
-  /// question's text. Null: the bubble only leads to the chat.
   final String? petText;
 
-  /// A fresh request delivery; old overlay buttons cannot answer after reconnect.
   final int? petToken;
 
-  /// A question's one-tap answers for the pet's bubble ([petChoices]).
   final List<String>? choices;
 
-  /// A finished turn's reply, masked, on one line: 问一句's answer.
   final String? reply;
 
-  /// Metadata projection keeps the actual source distinct from navigation.
   final int? endSeq, turn;
   final String? sourceSessionId;
 
@@ -145,35 +98,27 @@ class ChatAlert {
   String toString() => 'ChatAlert(${kind.name} $sessionId "$title" / "$text")';
 }
 
-/// Key of a conversation's turn-end alert: a newer turn replaces the older.
 const turnKey = 'turn';
 
-/// Shown when a conversation has no title yet (same as the sessions drawer).
 String get untitledSession => appL10n.commonUntitledChat;
 
 String alertTitle(String? title) {
   final t = title == null ? null : _masked(title).trim();
-  // A generation request's header stays out, as in the drawer.
   return t == null || t.isEmpty ? untitledSession : chatTitleShown(t);
 }
 
-/// Keys and tokens masked as in the chat (the first eight characters stay), in a few dots.
 String _masked(String text) => maskSecrets(text, mark: '•').replaceAll(RegExp('•{6,}'), '••••••');
 
-/// How a turn ended, read back after the session went idle.
 class TurnOutcome {
   const TurnOutcome({required this.seq, required this.reason, this.reply, this.title, this.turn});
 
   final int? turn;
 
-  /// Seq of the `turn/end` event (dedup across reconnects).
   final int seq;
   final TurnEndReason reason;
 
-  /// The last assistant text of the turn, if any.
   final String? reply;
 
-  /// Fresh title from the projections read.
   final String? title;
 
   AlertKind get kind => switch (reason.kind) {
@@ -182,7 +127,6 @@ class TurnOutcome {
     _ => AlertKind.failed,
   };
 
-  /// The alert line, in the chat's own words (`NoticeRow`).
   String get text => _textWithFlatReply(reason.kind == 'completed' ? _flatSnippet(reply) : null);
 
   String _textWithFlatReply(String? flatReply) {
@@ -199,7 +143,6 @@ class TurnOutcome {
       case 'interrupted':
         return appL10n.stateAlertEngineRestarted;
       default:
-        // The chat's short line for the code; the model's own message stays out of notifications.
         final code = reason.error?.code;
         if (code == 'MISSING_CREDENTIAL') return appL10n.stateAlertMissingKey;
         final text = turnFailureText(code, message: reason.error?.message);
@@ -207,8 +150,6 @@ class TurnOutcome {
     }
   }
 
-  /// Expanded notification text: up to ~360-char masked reply preview for
-  /// `done`, or human error summary (plus masked detail when useful) for `failed`.
   String? _fullTextWithFlatReply(String? flatReply) {
     switch (reason.kind) {
       case 'completed':
@@ -227,8 +168,6 @@ class TurnOutcome {
   }
 }
 
-/// First [max] characters of [text] on one line, markdown markers dropped,
-/// credentials masked (before cutting, so no tail of one shows).
 String? snippet(String? text, {int max = 120}) => _clipSnippet(_flatSnippet(text), max);
 
 String? _flatSnippet(String? text) {
@@ -249,7 +188,6 @@ String? _clipSnippet(String? flat, int max) {
   return '${String.fromCharCodes(chars, 0, max).trimRight()}…';
 }
 
-/// The approval line, with the same verbs as the approval card.
 String approvalText(ApprovalRequest request) {
   final action = switch (request.toolName) {
     'bash' || 'pwsh' => appL10n.stateRunCommand,
@@ -266,10 +204,6 @@ String approvalText(ApprovalRequest request) {
   return reason == null ? appL10n.stateAlertApprovalAction(action) : appL10n.stateAlertApprovalReason(action, reason);
 }
 
-/// An approval's notification lines from its tool call: what runs, is written or
-/// opened ("运行：git push"), and the first paragraph of it for the expanded view.
-/// Null unless [call] is exactly the approved call with something to show; such an
-/// approval gets no buttons.
 ({String text, String fullText})? approvalPreview(ApprovalRequest request, ToolCallPart? call) {
   if (call == null || request.callId != call.id || request.toolName != call.name) return null;
   final args = call.decodedArguments;
@@ -295,8 +229,6 @@ String questionText(UserQuestionRequest request) {
       : appL10n.stateAlertQuestionText(first);
 }
 
-/// The phone card must show the whole exact call, never a shortened command.
-/// Oversize, secret-masked or unreadable calls open the full in-app approval.
 String? phoneApprovalPreview(ApprovalRequest request, ToolCallPart? call) {
   if (call == null ||
       request.callId != call.id ||
@@ -308,8 +240,6 @@ String? phoneApprovalPreview(ApprovalRequest request, ToolCallPart? call) {
   final args = call.decodedArguments;
   if (args == null) return null;
   final raw = '${call.name}\n${jsonEncode(args)}';
-  // Values recognized by the chat's secret mask stay out of the overlay.
-  // A masked action is incomplete, so it is review-only instead.
   if (_masked(raw) != raw) return null;
   final text = raw.replaceAllMapped(
     RegExp('[\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069]'),
@@ -318,20 +248,12 @@ String? phoneApprovalPreview(ApprovalRequest request, ToolCallPart? call) {
   return text.length <= 4096 ? text : null;
 }
 
-/// Longest action the pet's bubble shows (it has four lines).
 const petApprovalMax = 120;
 
-/// An approval as the floating pet's bubble shows it, whole, on one line:
-/// "运行：git push origin main". Null unless [call] is exactly the approved call,
-/// of a tool the chat's card names (command, file, page), and all of it shows:
-/// one line, nothing masked, no invisible direction marks, at most
-/// [petApprovalMax] characters. Only then may the bubble answer it.
 String? petApprovalText(ApprovalRequest request, ToolCallPart? call) {
   if (call == null || request.callId != call.id || request.toolName != call.name) return null;
   final args = call.decodedArguments;
   if (args == null) return null;
-  // File contents, edit replacements, cwd and every other argument matter
-  // just as much as the command/path. Never approve an abbreviated action.
   if (!const {'bash', 'pwsh', 'write', 'edit', 'str_replace_editor', 'web_fetch'}.contains(call.name)) return null;
   final text = '${call.name} ${jsonEncode(args)}';
   if (text.runes.elementAtOrNull(petApprovalMax) != null ||
@@ -342,9 +264,6 @@ String? petApprovalText(ApprovalRequest request, ToolCallPart? call) {
   return text;
 }
 
-/// A question the pet's bubble takes with one tap: exactly one, single choice,
-/// one to three short options, and nothing more to read first (no detail, no
-/// plan to review). Null: 「去回答」 in the chat.
 List<String>? petChoices(UserQuestionRequest request) {
   if (request.questions.length != 1) return null;
   final q = request.questions.single;
@@ -370,29 +289,21 @@ List<String>? petChoices(UserQuestionRequest request) {
   return fits && labels.toSet().length == labels.length ? labels : null;
 }
 
-// ── Per-host tracking ────────────────────────────────────────────────────────
 
-/// What [HostAlertTracker] needs from a connected host.
 abstract class AlertSource {
-  /// `$events` items (broadcast; not replayed).
   Stream<HostEvent> get events;
 
-  /// Requests delivered in the current generation and still pending.
   List<HostEvent> get pendingRequests;
 
-  /// Whether a generation is ready right now.
   bool get connected;
 
   Future<List<SessionSummary>> listSessions();
 
-  /// How the latest turn of [sessionId] ended; null when unreadable.
   Future<TurnOutcome?> lastTurn(String sessionId);
 
-  /// The tool call [request] asks to approve; null when not found.
   Future<ToolCallPart?> approvalCall(ApprovalRequest request);
 }
 
-/// [AlertSource] over a [DshClient].
 class DshAlertSource implements AlertSource {
   DshAlertSource(this.client);
 
@@ -436,18 +347,14 @@ class DshAlertSource implements AlertSource {
   Future<TurnOutcome?> lastTurn(String sessionId) async {
     final projections = await client.projections(sessionId);
     if (projections == null || projections.asOfSeq < 0) return null;
-    // One message back from the cut: the final reply (or the prompt, when
-    // the turn failed before answering) and everything after it.
     final page = await client.history(sessionId, throughSeq: projections.asOfSeq, maxMessages: 1);
     final outcome = outcomeFromEvents(page.events, title: projections.title);
     if (outcome != null || page.events.isEmpty) return outcome;
-    // Non-message bookkeeping/error frames can sit at the tail: widen once.
     final wider = await client.history(sessionId, throughSeq: projections.asOfSeq, maxMessages: 4);
     return outcomeFromEvents(wider.events, title: projections.title);
   }
 }
 
-/// The last `turn/end` in [events] with the reply that preceded it.
 TurnOutcome? outcomeFromEvents(List<SessionLogEvent> events, {String? title}) {
   TurnEndedEvent? end;
   String? reply;
@@ -469,9 +376,6 @@ TurnOutcome? outcomeFromEvents(List<SessionLogEvent> events, {String? title}) {
   return TurnOutcome(seq: end.seq, reason: end.reason, reply: reply, title: title, turn: end.turn);
 }
 
-/// Turns one host's `$events` into [ChatAlert]s: dedups redelivered requests
-/// and repeated turn ends, routes subagent requests to their conversation, and
-/// withdraws what was answered elsewhere.
 class _RequestScope {
   _RequestScope(this.sourceSessionId, this.kind, this.provenance);
   final String sourceSessionId;
@@ -481,7 +385,6 @@ class _RequestScope {
   final int petToken = ++_next;
 }
 
-// Alert display and lineage do not need the raw row or its inbox projections.
 typedef _AlertSession = ({String? title, bool isSubagent, String? parentSessionId});
 
 _AlertSession _alertSession(SessionSummary session) =>
@@ -511,28 +414,18 @@ class HostAlertTracker {
   final AlertSource source;
   final void Function(ChatAlert alert) onAlert;
 
-  /// A request alert is moot: answered, withdrawn, or gone after a reconnect.
   final void Function(HostRef host, String sessionId, String key) onWithdraw;
   final void Function(HostRef host, String sessionId) onSessionGone;
 
-  /// True when this device answers [sessionId]'s approvals by itself
-  /// (「本对话都允许」): no alert for those.
   final bool Function(String sessionId)? skipApproval;
 
-  /// A still-pending request redelivered on a new connection needs a fresh
-  /// native card identity, without duplicating ordinary chat alerts.
   final void Function(ChatAlert alert)? onReannounce;
   final void Function(HostRef host)? onRequestEpochChanged;
   final void Function(String sessionId)? onRunningEdge;
-  /// Requests wait this long before alerting, so one that is answered at once
-  /// (auto-approve on this or another device) never pops up.
   final Duration announceDelay;
 
-  /// After a reconnect the Host redelivers what is still pending; requests not
-  /// redelivered within this window were settled while we were away.
   final Duration reconcileDelay;
 
-  /// Bounded retry backoff for transient `lastTurn` failures (e.g. cellular handoff).
   final List<Duration> retryDelays;
 
   StreamSubscription<HostEvent>? _sub;
@@ -551,29 +444,22 @@ class HostAlertTracker {
   int _revision = 0;
   int _generation = 0;
 
-  /// Pending requests we know about: eventId → conversation it alerts in.
   final Map<String, String> _requests = {};
 
-  /// Pending approvals alerted with buttons, by eventId.
   final Map<String, ApprovalRequest> _approvals = {};
   final Map<String, _RequestScope> _requestScopes = {};
   final Map<String, ({ApprovalRequest request, String text})> _phoneApprovals = {};
   final Map<String, ChatAlert> _requestAlerts = {};
 
-  /// Pending approvals the pet's bubble showed whole ([petApprovalText]), by eventId.
   final Set<String> _petApprovals = {};
 
-  /// Pending questions, by eventId.
   final Map<String, UserQuestionRequest> _questions = {};
   Set<String> _stale = const {};
 
-  /// The pending approval [eventId] if its notification offered buttons.
   ApprovalRequest? approvalFor(String eventId) => requestScope(eventId) == null ? null : _approvals[eventId];
 
-  /// The pending approval [eventId] if the pet's bubble could show all of it.
   ApprovalRequest? petApprovalFor(String eventId) => _petApprovals.contains(eventId) ? approvalFor(eventId) : null;
 
-  /// The pending question [eventId].
   UserQuestionRequest? questionFor(String eventId) => requestScope(eventId) == null ? null : _questions[eventId];
 
   bool petRequestMatches(String eventId, String sessionId, int token) =>
@@ -595,7 +481,6 @@ class HostAlertTracker {
   Iterable<ChatAlert> get pendingAlerts =>
       _requestAlerts.entries.where((entry) => requestScope(entry.key) != null).map((entry) => entry.value);
 
-  /// `sessionId@seq` of turn ends already alerted.
   final Set<String> _turnsSeen = {};
   Future<void>? _listing;
 
@@ -607,8 +492,6 @@ class HostAlertTracker {
     if (source.connected) unawaited(_resync(seedOnly: true));
   }
 
-  /// Notes that a prompt was just submitted on [sessionId], so even a fast-fail
-  /// turn whose `running=true` edge was missed still probes `lastTurn` on idle.
   void markPromptActivity(String sessionId) {
     if (_disposed) return;
     _awaitingTurn.add(sessionId);
@@ -657,7 +540,6 @@ class HostAlertTracker {
         _questions.clear();
         _requestAlerts.clear();
         onRequestEpochChanged?.call(host);
-        // Whatever is still pending comes again right after `ready`.
         _stale = {..._requests.keys};
         _reconcile?.cancel();
         _reconcile = Timer(reconcileDelay, _dropStale);
@@ -765,7 +647,6 @@ class HostAlertTracker {
       if (!current()) return;
       if (kind == AlertKind.approval && (skipApproval?.call(agentId) ?? false)) return;
       _requests[eventId] = root;
-      // Buttons only when the notification can say exactly what gets approved.
       ({String text, String fullText})? preview;
       String? petText;
       if (approval != null) {
@@ -777,7 +658,6 @@ class HostAlertTracker {
           final phoneText = phoneApprovalPreview(approval, call);
           if (phoneText != null) _phoneApprovals[eventId] = (request: approval, text: phoneText);
         } catch (_) {
-          // Unreadable: the notification still opens the conversation.
         }
         if (!current()) return;
         if (preview != null) _approvals[eventId] = approval;
@@ -788,7 +668,6 @@ class HostAlertTracker {
         _questions[eventId] = question;
         final first = question.questions.firstOrNull?.question;
         petText = snippet(first, max: petApprovalMax);
-        // Choices only under a question that shows whole.
         if (petText != null && petText == snippet(first, max: 1 << 20)) choices = petChoices(question);
       }
       final alert = ChatAlert(
@@ -835,8 +714,6 @@ class HostAlertTracker {
         outcome = await source.lastTurn(sessionId).timeout(const Duration(seconds: 3));
         break;
       } catch (error) {
-        // Match the client's transient read failures, not permission/not-found
-        // refusals. Unresolved reads stay pending for the next ready snapshot.
         final retryable =
             error is TimeoutException ||
             error is DshTransportException ||
@@ -853,8 +730,6 @@ class HostAlertTracker {
         if (!await _waitRetry(retryDelays[attempt], current)) return;
       }
     }
-    // History and reconnect snapshots are asynchronous. A newer running edge
-    // (even followed by another idle edge) invalidates this turn-end read.
     if (!current()) return;
     _pendingIdle.remove(sessionId);
     if (outcome == null) return;
@@ -880,8 +755,6 @@ class HostAlertTracker {
     onAlert(alert);
   }
 
-  /// Refreshes the session list; turns that ended while we were disconnected
-  /// (running before, idle now) alert like a live falling edge.
   Future<void> _resync({bool seedOnly = false}) async {
     final revision = _revision;
     final generation = _generation;
@@ -895,7 +768,6 @@ class HostAlertTracker {
     if (_disposed || generation != _generation) return;
     final missed = <String>[];
     for (final s in list) {
-      // Live events received while listing are newer than this snapshot.
       if ((_statusRevision[s.sessionId] ?? 0) > revision) continue;
       final prevUpdatedAt = _lastUpdatedAt[s.sessionId];
       _lastUpdatedAt[s.sessionId] = s.updatedAt;
@@ -926,7 +798,6 @@ class HostAlertTracker {
     }
   }
 
-  /// The summary of [sessionId], listing the sessions once when unknown.
   Future<_AlertSession?> _info(String sessionId) async {
     final known = _sessions[sessionId];
     if (known != null) return known;
@@ -938,7 +809,6 @@ class HostAlertTracker {
           _running.putIfAbsent(s.sessionId, () => s.running);
         }
       } catch (_) {
-        // Unknown stays unknown: treated as a top-level session.
       }
     }();
     await _listing;
@@ -946,7 +816,6 @@ class HostAlertTracker {
     return _sessions[sessionId];
   }
 
-  /// The top-level conversation a (sub)agent belongs to.
   Future<String> _rootOf(String sessionId) async {
     var id = sessionId;
     for (var depth = 0; depth < 8; depth++) {

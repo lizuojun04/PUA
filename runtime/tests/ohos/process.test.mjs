@@ -433,7 +433,6 @@ test('gzip list preserves Unicode filenames while binary output stays exact', as
     observations,
   }));
 
-  // Check the binary routes before the list-text assertions.
   for (const row of observations) {
     assert.equal(row.waitForExit, true, row.command);
     assert.deepEqual(row.runtimeAfterExit, { live: 0, prepared: 0 }, row.command);
@@ -687,7 +686,6 @@ test('join ignore-case preserves the original join field', async t => {
     }
     return result;
   };
-  // Comparison may fold case; the output join field keeps its source spelling.
   const cases = [
     { command: 'join left right', expected: Buffer.from('', 'utf8'), control: true },
     { command: 'join -i right left', expected: Buffer.from('alpha Right_右é Left_左🙂\n', 'utf8'), control: true },
@@ -775,7 +773,6 @@ test('sort unique uses every selected string key', async t => {
     }
     return result;
   };
-  // Keep no-key and single-key behavior while comparing every explicit key.
   const cases = [
     { command: 'sort -u plain', expected: Buffer.from('alpha Same_同🙂\nbeta Other_异é\n', 'utf8'), control: true },
     { command: 'sort -u -k1,1 multi', expected: Buffer.from('A 1 A_左🙂\n', 'utf8'), control: true },

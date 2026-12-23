@@ -1,6 +1,3 @@
-// Business consumers of the fixed STscript subset, based on SillyTavern
-// 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0). The parser has already
-// evaluated each supplied AST part once; no handler repeats that phase.
 part of 'engine.dart';
 
 TavernScriptException _slashArgument(
@@ -118,8 +115,6 @@ extension _SlashNativeHandlers on _ScriptCoordinator {
           current[name] = text;
           return (changed: true, value: text);
         }
-        // Only this pure JS compatibility phase is allowed to become a no-op.
-        // No carrier/CAS/cancellation/schema error enters this catch.
         try {
           var container = ScriptCoercion.parseJson(current[name] ?? 'null');
           container ??= ScriptCoercion.number(index).isNaN ? <String, Object?>{} : <Object?>[];
@@ -148,9 +143,7 @@ extension _SlashNativeHandlers on _ScriptCoordinator {
         current[name] = ScriptCoercion.json(parsed)!;
         return (changed: true, value: ScriptCoercion.string(parsed));
       }
-    } on FormatException {
-      // The fixed command next tries numeric addition/string concatenation.
-    }
+    } on FormatException catch (_) {}
     final increment = ScriptCoercion.number(incoming);
     final number = ScriptCoercion.number(value);
     if (increment.isNaN || number.isNaN) {
@@ -209,7 +202,6 @@ extension _SlashNativeHandlers on _ScriptCoordinator {
   }
 
   Future<Object?> _slashResolveTextValue(_SlashInvocation invocation, String literal) async {
-    // This handler resolver deliberately has no lexical-frame lookup.
     final hasChat = invocation.owner.context.value.chatId != null;
     var pair = await _readSlashVariables(invocation.owner, chat: hasChat);
     if (pair.chat?.containsKey(literal) == true) return ScriptCoercion.variable(pair.chat![literal]);

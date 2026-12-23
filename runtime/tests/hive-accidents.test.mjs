@@ -1,4 +1,3 @@
-// Accidents that a random network does not produce by itself.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Node } from '../agent-host/lib/hive/node.js';
@@ -25,7 +24,7 @@ for (const relayed of [false, true]) for (const extra of [1, 2, 3, 9]) {
     const backup = structuredClone(A);
     for (const m of ['4', '5', '6']) a.send('B', m);
     await settle(); cut();
-    a = new Node('A', { journal: backup, clock }); // the phone came back from yesterday's backup
+    a = new Node('A', { journal: backup, clock });
     const fresh = Array.from({ length: extra }, (_, i) => `new ${i + 1}`);
     for (const m of fresh) a.send('B', m);
     cut = join(); await settle();
@@ -74,9 +73,8 @@ test('an acknowledgement still on its way when the sender starts a new life free
   const backup = structuredClone(A); hold = true;
   for (const m of ['1', '2', '3']) a.send('B', m);
   await settle(); cut();
-  // The same phone, reinstalled: nothing of its past is left, so its feed is a new one.
   a = new Node('A', { journal: backup, clock }); for (const m of ['x', 'y', 'z']) a.send('B', m);
-  const r2 = []; wire(a, r); hold = 'drop'; held[0](); // the old "done up to 1" arrives now
+  const r2 = []; wire(a, r); hold = 'drop'; held[0]();
   await settle(); void r2;
   assert.equal(a.feed('to/B').entries.size, 3, 'still owed');
 });
@@ -94,8 +92,8 @@ test('restored again and again, with messages written offline in between', async
   const say = () => { const m = `m${++n}`; a.send('B', m); expected.push(m); };
   say(); say(); let cut = wire(a, b); await settle(); backup = structuredClone(journal); say(); say(); say(); await settle(); cut();
   for (let round = 0; round < 4; round++) {
-    journal = structuredClone(backup); a = new Node('A', { journal, clock }); say(); // written before anyone hears of the restore
-    a = new Node('A', { journal, clock }); say(); // and again after another restart
+    journal = structuredClone(backup); a = new Node('A', { journal, clock }); say();
+    a = new Node('A', { journal, clock }); say();
     cut = wire(a, b); await settle(); say(); await settle(); cut();
   }
   assert.deepEqual(acted(B), expected);

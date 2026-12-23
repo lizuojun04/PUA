@@ -1,6 +1,3 @@
-// A link between nodes (hive/node.js) over the Remote carrier, which has no socket of
-// its own: the host's frames are a watch, the client's come in as `frames` commands.
-// A link keeps what is under way small, so nothing here has to bound the queue.
 import { AgentError } from './hub.js';
 
 export function takeFrames(hub, { node, frames }) {
@@ -29,6 +26,5 @@ export function watchFrames(hub, node, signals = []) {
       link.down();
     }
   })();
-  // A reader that leaves while nothing is coming must not wait for the next frame.
   return { [Symbol.asyncIterator]() { return this; }, next: () => batches.next(), return() { end(); return batches.return(); } };
 }

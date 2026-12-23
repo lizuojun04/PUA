@@ -1,8 +1,3 @@
-// Flows of the Bot pages against a scripted DS Bot: the home opens chats,
-// a message goes out and comes back, the @ picker writes a member's name,
-// the new Bot form and the new group sheet create, memory is edited in place,
-// a member's work is stopped.
-
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/ui/bots/bot_chat_kit.dart' show BotReplyText;
 import 'package:dsh_app/ui/bots/bot_chat_page.dart';
@@ -121,7 +116,6 @@ void main() {
     expect(tester.widgetList<BotReplyText>(find.byType(BotReplyText)).where((row) => row.streaming), isEmpty);
   });
 
-  // #1395: a card in a Bot's reply answers like one in a chat, and the answer reads as a tag.
   const card = '''选一个：
 
 ```dsh-ui
@@ -323,7 +317,6 @@ void main() {
     };
     final fake = FakeDsBotTransport(team: team);
     fake.handlers['stop-member-work'] = (_) => true;
-    // Every read answers the whole team, so the work stays listed.
     fake.handlers['state'] = (_) => team;
     await open(tester, const RoomDetailsPage(roomId: 'r1'), transport: fake);
     expect(find.text('正在运行命令'), findsOneWidget);

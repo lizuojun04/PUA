@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneAppIdentity
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.DispatchTargetMatch
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.ScreenFormat
 
-/** A read-only match on the observe request's own full native tree; never a dispatch receipt. */
 internal object BackgroundObserveTarget {
     sealed interface Result {
         data class Found(val index: Int) : Result
@@ -36,7 +35,6 @@ internal object BackgroundObserveTarget {
         return BackgroundTargetMatch.expected(value) != null
     }
 
-    /** Ordinary native reads retain the existing same-package rule when the observed uid is unreadable. */
     fun sourceMatches(target: PhoneAppIdentity, value: (String) -> Any?): Boolean {
         val pkg = value(Proto.PKG)
         val uid = value(Proto.TARGET_UID)
@@ -44,7 +42,6 @@ internal object BackgroundObserveTarget {
             (uid == null || uid is Int && uid >= 0) && TargetIdentity.sameApp(pkg, uid as? Int, target)
     }
 
-    /** Match before output truncation; only the final result is projected onto the emitted prefix. */
     fun resolve(value: (String) -> Any?, shownPackage: String?, shownUid: Int?, current: List<Element>,
                 complete: Boolean, emittedCount: Int): Result {
         if (!validRequest(Proto.OP_OBSERVE, true, value)) return Result.Missing
@@ -77,7 +74,6 @@ internal object BackgroundObserveTarget {
         }
     }
 
-    /** A missing/old/malformed receipt never grants an index or falls back to the previous one. */
     fun decode(value: (String) -> Any?): Result? {
         if (value(Proto.OBSERVE_TARGET_VERSION) != 1) return null
         val emitted = (value(Proto.COUNT) as? Int)?.takeIf { it in 0..600 } ?: return null

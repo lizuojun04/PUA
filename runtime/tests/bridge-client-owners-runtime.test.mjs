@@ -16,8 +16,6 @@ test('real slot owners remain distinct when the bridge loads after identically n
 }, async t => {
   const modules = join(resolve(prefix), 'node_modules');
   const require = createRequire(join(modules, '@deepseek-ai/dsh/package.json'));
-  // The browser bundles use workspace React dependencies, locked separately
-  // from the runtime. Install with npm ci --prefix runtime/tests/fixtures/client-ui.
   const requireUi = createRequire(new URL('./fixtures/client-ui/package.json', import.meta.url));
   const { boot } = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-app-boot')));
   const cordis = await import(pathToFileURL(require.resolve('@deepseek-ai/cordis')));
@@ -36,8 +34,6 @@ test('real slot owners remain distinct when the bridge loads after identically n
       });
     } },
   };
-  // The module-loader and page boundaries are controlled. Both official
-  // bundles are evaluated whole; registrations use the real Cordis Loader.
   const page = vm.createContext({
     window, location: { hash: '' }, document: { baseURI: 'http://localhost/' },
     URL, console, queueMicrotask, setTimeout: () => 1, clearTimeout() {},

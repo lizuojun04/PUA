@@ -122,7 +122,6 @@ void main() {
   });
 
   test('based regex numeric strings keep their value and syntax boundaries', () {
-    // All three strings denote exact binary64 2^63; no product parser builds the oracle.
     const huge = 9223372036854775808.0;
     const literals = [
       '0x8000000000000000',
@@ -224,8 +223,6 @@ void main() {
         const MacroEngine().expand(text, context, postProcess: postProcess);
     String legacy(String text, {String? characterOverride, Object? Function(Object?)? postProcess}) =>
         const LegacyMacroEngine().expand(text, context, postProcess: postProcess);
-    // Legacy passes 1.25 (a number) to the sanitizer, which leaves it alone.
-    // The new engine passes "1.25", so its dot becomes a literal match.
     expect(engine.apply('1x25', placement: 1, expand: legacy), 'Y');
     expect(engine.apply('1x25', placement: 1, expand: modern), '1x25');
     expect(engine.apply('1.25', placement: 1, expand: modern), 'Y');

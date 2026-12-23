@@ -1,8 +1,5 @@
 part of 'workshop_page_samples.dart';
 
-// A tiny, original 2 x 3 RGBA PNG, with no ancillary metadata. The descriptor
-// below identifies these exact bytes. This is a page image substitute, not an
-// image fetched from the synthetic workshop.example URL.
 const _samplePreviewPng = <int>[
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
   0, 0, 0, 2, 0, 0, 0, 3, 8, 6, 0, 0, 0, 185, 234, 222, 129,
@@ -14,12 +11,8 @@ const _samplePreviewPng = <int>[
 ];
 const _samplePreviewHash = '9a1a82301ed3c19b338ec7feac4b8bff9af71499fbc01682c7fcbc512b4abf35';
 
-/// A fresh image substitute for widget/golden image loaders. The sample URI
-/// is only an identity example; these factories never serve or fetch images.
 Uint8List workshopSamplePreviewPng() => Uint8List.fromList(_samplePreviewPng);
 
-// Archive identity is opaque scripted transport data, as in PublishDrafts.
-// Distinct kinds use distinct identities; no sample claims a real ZIP hash.
 (String, int) _previewArchive(String kind) => switch (kind) {
   'pet' => ('a' * 64, 4096),
   'theme' => ('c' * 64, 8192),
@@ -32,8 +25,6 @@ Map<String, Object?> _previewDescriptor(WorkshopMetadata metadata) => {
   'width': 2, 'height': 3,
 };
 
-/// Opt-in fixtures are separate from workshopSampleEntry's legacy no-image
-/// default. Metadata, archive URL and image URL share one release identity.
 WorkshopEntry workshopSamplePreviewEntry({String kind = 'pet'}) {
   final (hash, size) = _previewArchive(kind);
   final metadata = workshopSampleInput().publication(kind,
@@ -43,8 +34,6 @@ WorkshopEntry workshopSamplePreviewEntry({String kind = 'pet'}) {
     'preview': _previewDescriptor(metadata)});
 }
 
-/// Both supported kinds have an image; the third entry is the ordinary
-/// no-image fallback. No image-load failure is put into refreshError.
 Future<WorkshopCatalogState> browseWithPublicPreviews() => _browseLoaded(entries: [
   workshopSamplePreviewEntry(), workshopSamplePreviewEntry(kind: 'theme'),
   workshopSampleEntry(id: 'no-preview'),
@@ -66,8 +55,6 @@ class _PreviewSampleDrafts extends PublishDrafts {
     }
     final code = failure;
     if (code != null) {
-      // The real repository can report these errors while preparing. This
-      // seam reports one to the real notifier; it does not fabricate state.
       throw WorkshopException(code);
     }
     final (hash, size) = _previewArchive(source.kind);
@@ -156,8 +143,6 @@ Future<WorkshopPublishSample> publishPetPreviewReady() =>
 Future<WorkshopPublishSample> publishThemePreviewReady() =>
   _publishPreviewSample('theme', _PreviewSampleMoment.ready);
 
-/// Server pending is known after upload; the local intent is already cleared.
-/// These are not the unknown-result/hasPending recovery snapshots.
 Future<WorkshopPublishSample> publishPetPreviewAwaitingReview() =>
   _publishPreviewSample('pet', _PreviewSampleMoment.pending);
 Future<WorkshopPublishSample> publishThemePreviewAwaitingReview() =>

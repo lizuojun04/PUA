@@ -11,7 +11,7 @@ export function sidebar(app) {
   const sessions = showArchive ? archived : all.filter((s) => !s.archived);
   const actions = [
     ['host', app.host, 'Switch host'],
-    ['hive', 'Hive', 'Rooms & activity'],
+    ['hive', 'Hive', 'Agent status'],
     ['menu', 'Menu', 'Settings & more'],
     ...app.agents
       .filter((b) => b.installed)
@@ -46,8 +46,8 @@ export function sidebar(app) {
 }
 
 const groups = {
-  'Agents & connections': ['agents', 'login', 'args', 'channel', 'mcp', 'host', 'hosts'],
-  Chat: ['new', 'workspace', 'resume', 'switch', 'search', 'model', 'effort', 'permissions', 'images', 'files', 'open'],
+  'Agents & connections': ['agents', 'channel', 'mcp', 'hosts'],
+  Chat: ['switch', 'search', 'model', 'effort', 'permissions', 'images', 'files', 'open'],
   'Current session': [
     'status',
     'trajectory',
@@ -67,7 +67,6 @@ const groups = {
     'tools',
     'diff',
   ],
-  'Jobs & collaboration': ['dashboard', 'jobs', 'logs', 'hive', 'tasks', 'links'],
   'Settings & windows': ['settings', 'profile', 'layout', 'restore', 'doctor', 'update', 'help'],
 };
 

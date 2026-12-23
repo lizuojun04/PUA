@@ -1,6 +1,3 @@
-// Workshop routes: public catalog/bytes and explicitly authenticated moderation.
-// All lower-level exceptions are translated here; never log an account token, its
-// upstream response, or an exception that might contain request headers.
 import { json, readExactly } from './api';
 import type { Env } from './env';
 import { COMMON, matchesEtag, parseHttpDate, serveObject, type Ctx } from './files';
@@ -17,9 +14,6 @@ import { emptyInspection, inspectPack, inspectionPage, readPreview } from './wor
 import { approve, audit, catalog, commitState, editState, loadState, resolveReport, sameOwner, STATUSES, withdrawRelease, withdrawSubmission,
   type Owner, type Report, type Snapshot, type State, type Submission } from './workshop-state';
 
-// Historical official Core measurement in tooling/companion/fixtures/
-// live2d-core-sources-v1.json (2026-11-07). This is a file-format ceiling,
-// not validation by Core, a match to installed runtime bytes, or a render test.
 export const MAX_MOC_VERSION = 6;
 const API = '/api/workshop/v1';
 const SID = /^[a-f0-9]{32}$/;
@@ -43,12 +37,8 @@ function page<T>(items: T[], url: URL, key: (item: T) => string) {
 function personalPage(items: Submission[], url: URL, status: string | null) {
   const limitText = url.searchParams.get('limit') ?? '20', cursor = url.searchParams.get('cursor');
   need(/^[1-9][0-9]{0,2}$/.test(limitText) && Number(limitText) <= 100 && (cursor === null || cursor.length === 32 && SID.test(cursor)), 'bad_query');
-  // The caller supplies all of this owner's records. Resolve before filtering:
-  // a retained cursor row may have left the selected status since the last page.
   const anchor = cursor === null ? undefined : items.find(s => s.submissionId === cursor);
   need(cursor === null || anchor !== undefined, 'bad_query');
-  // State timestamps have one canonical UTC millisecond format. Creation keys
-  // never change and submissions are not pruned; updatedAt is not an order key.
   const sorted = items.filter(s => (!status || s.status === status) && (!anchor || s.createdAt < anchor.createdAt ||
     s.createdAt === anchor.createdAt && s.submissionId > anchor.submissionId)).sort((a, b) =>
     a.createdAt > b.createdAt ? -1 : a.createdAt < b.createdAt ? 1 :
@@ -94,8 +84,6 @@ function reportDetail(state: State, report: Report) {
 }
 async function submissionDetail(env: Env, sid: string) {
   const state = (await loadState(env)).state;
-  // Return just this row before image/ZIP work, rather than retaining the
-  // complete authority envelope during bounded decompression.
   return { submission: find(state, sid), current: state.current.includes(sid) };
 }
 let adminScriptHash: Promise<string> | undefined;
@@ -152,8 +140,6 @@ async function servePreview(request: Request, env: Env, preview: PublicPreview):
   if (request.method === 'HEAD') {
     need(storedAsset(await env.BUCKET.head(previewKey(preview.sha256)), { ...preview, url: preview.path }), 'storage_unavailable', 503);
   } else bytes = await previewBytes(env, preview);
-  // Images have no Range/304 protocol. Authorization precedes storage even
-  // when clients send conditional headers; the body is always this exact PNG.
   return new Response(bytes, { headers: { ...COMMON,
     'Content-Type': 'image/png', 'Content-Length': String(preview.size), 'Cache-Control': 'private, no-store',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
@@ -169,8 +155,6 @@ async function serveBlob(request: Request, env: Env, ctx: Ctx, meta: SubmissionM
     return object;
   };
   const head = checked(await env.BUCKET.head(blobKey(meta.sha256)))!;
-  // serveObject supplies Range/conditional streaming. Enforce If-Range here
-  // and check the native SHA on its actual GET, not only a preceding HEAD.
   let input = request;
   const ifRange = request.headers.get('If-Range');
   if (request.headers.has('Range') && ifRange !== null) {
@@ -265,25 +249,18 @@ async function userRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promis
   if (action === 'archive') enabled(env);
   const owner = await user(request, env);
   if (action === 'archive') {
-    // Keep only this record alive while decoding the ZIP; a full authority
-    // envelope and a 16-bit RGBA inflate must not occupy the heap together.
     const existing = find((await loadState(env)).state, sid, owner);
     enabled(env, existing.metadata.kind); need(existing.status === 'draft' || uploaded(existing), 'submission_state', 409);
     need(request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() === 'application/zip', 'content_type', 415);
     const length = request.headers.get('Content-Length'); need(length === null || /^\d+$/.test(length) && Number(length) <= UPLOAD_CAP, 'body_too_large', 413);
-    // Before the quota: a busy isolate is not the author's attempt.
     const release = largeArchiveLease(existing.metadata.size);
     let validation: ReturnType<typeof validatePack>, descriptor: PublicPreview | undefined;
     try {
       await quota(request, env, owner, 'archive', 20);
-      // Straight into one buffer of the declared size: at the 50 MiB cap,
-      // chunks plus a copy would take most of the Worker's memory.
       let bytes = await readExactly(request, existing.metadata.size, LARGE_READ_MS);
       need(bytes !== 'timeout', 'upload_timeout', 408);
       need(bytes && bytes.length === existing.metadata.size, 'size_mismatch', 422); need(await sha256(bytes) === existing.metadata.sha256, 'sha_mismatch', 422);
       if (uploaded(existing)) return json(200, { submission: existing });
-      // The opt-in dimensions/byte gate runs before any image inflate. Full
-      // archive validation still precedes deriving and registering the image.
       checkPreviewRequest(bytes, existing.metadata);
       validation = validatePack(bytes, existing.metadata, MAX_MOC_VERSION);
       let preview = await derivePreview(bytes, existing.metadata);
@@ -292,8 +269,6 @@ async function userRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promis
       if (preview) await putPreview(env, preview.descriptor, preview.bytes);
       preview = undefined;
     } finally { release(); }
-    // Re-read after validation and the private blob write. A concurrent owner
-    // withdrawal/review cannot be overwritten by a stale draft snapshot.
     const previous = await loadState(env), state = editState(previous), submission = find(state, sid, owner), now = new Date().toISOString();
     if (uploaded(submission)) return json(200, { submission });
     need(submission.status === 'draft', 'submission_state', 409);
@@ -313,8 +288,6 @@ async function userRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promis
   withdrawSubmission(state, submission, now, explanation, owner);
   await commitState(env, previous, state, now); return json(200, { submission });
 }
-/** A fresh submission id for an admin-repair row, derived like an author
- *  submission: sha256(origin, accountId, requestId) truncated to 32 hex. */
 async function newSubmissionId(state: State, owner: Owner): Promise<string> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const requestId = crypto.randomUUID().replaceAll('-', '');
@@ -417,7 +390,6 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
     method(request, 'GET'); await limitBurst(request, env, false); const paging = inspectionPage(url), detail = await submissionDetail(env, sid);
     let inspection = emptyInspection();
     if (detail.submission.submittedAt) {
-      // A whole archive in memory, like an upload: the same one-large-at-a-time lease.
       const release = largeArchiveLease(detail.submission.metadata.size);
       try { inspection = inspectPack(await blobBytes(env, detail.submission.metadata), detail.submission.metadata, sid, MAX_MOC_VERSION, paging); } finally { release(); }
     }
@@ -445,25 +417,16 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
     need(submission.submittedAt, 'not_found', 404); return serveBlob(request, env, ctx, submission.metadata);
   }
   if (match[2] === 'rework') {
-    // Admin repair: rebuild one submission from the author's existing archive
-    // with a corrected version and/or a supplied preview, then publish it.
-    // Ownership stays with the author; release bytes stay the same ZIP.
     method(request, 'POST');
-    // The optional base64 preview (≤2 MiB PNG) makes this body up to ~2.8 MB;
-    // every other admin body stays within the 16 KiB default.
     const body = await jsonBody(request, 3_000_000), explanation = reason(body);
     const previous = await loadState(env), source = find(previous.state, sid);
     need(source.submittedAt, 'submission_state', 409);
     enabled(env, source.metadata.kind);
-    // An uploaded preview is registered against a declared source, exactly
-    // like an author submission; the kind decides which source that is.
     let uploaded: Uint8Array | undefined;
     if (body.preview !== undefined) {
       need(typeof body.preview === 'string' && body.preview.length > 0 && body.preview.length <= 2_800_000, 'bad_preview');
       try { uploaded = Uint8Array.from(atob(body.preview), value => value.charCodeAt(0)); } catch { throw new WorkshopError('bad_preview'); }
     }
-    // Rework preserves the original work id for every package kind.
-    // A different id must go through a new author submission.
     need(body.id === undefined || body.id === source.metadata.id, 'bad_request');
     const sourceName = source.metadata.kind === 'pet' ? 'pet-idle' : source.metadata.kind === 'theme' ? 'theme-preview' : 'companion-preview';
     const meta = metadata({ ...source.metadata,
@@ -479,8 +442,6 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
     try {
       const bytes = await blobBytes(env, source.metadata);
       validation = validatePack(bytes, meta, MAX_MOC_VERSION);
-      // An explicit PNG replaces derivation; otherwise a declared preview source
-      // is derived from the archive exactly as a normal submission would be.
       let image: Uint8Array | undefined;
       if (uploaded !== undefined) {
         const info = validatePublicPng(uploaded), digest = await sha256(uploaded);
@@ -499,8 +460,6 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
     audit(state, now, { action: 'create', actor: 'admin', submissionId: fresh, reason: explanation });
     audit(state, now, { action: 'submit', actor: 'admin', submissionId: fresh });
     approve(state, submission, now, explanation);
-    // Only a live pending row is superseded; approved/rejected/withdrawn rows
-    // stay as retained history for the same author.
     if (source.status === 'pending') withdrawSubmission(state, source, now, `已被管理员修正版 ${fresh} 取代`, 'admin');
     await commitState(env, previous, state, now);
     return json(200, { submission, replaced: source.submissionId });
@@ -509,8 +468,6 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
   if (match[2] === 'withdraw') {
     const previous = await loadState(env), state = editState(previous), submission = find(state, sid), now = new Date().toISOString();
     if (submission.status === 'withdrawn') return json(200, { submission });
-    // Moderators can release reservations held by abandoned drafts as well as
-    // withdraw approved work; metadata/history/audit remain retained.
     withdrawSubmission(state, submission, now, explanation, 'admin');
     await commitState(env, previous, state, now); return json(200, { submission });
   }
@@ -539,12 +496,7 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
   }
   await commitState(env, previous, state, now); return json(200, { submission });
 }
-/** An isolate has 128 MB and may serve several requests: one archive over
- *  16 MiB at a time is read and checked in it, another gets 429 and retries;
- *  smaller ones go as they come. The lease lapses by itself, so a request the
- *  runtime drops mid-way (its finally never runs) cannot hold it for good. */
 const LARGE_ARCHIVE = 16 * 1024 * 1024, LARGE_LEASE_MS = 10 * 60_000;
-/** Reading the body ends before the lease does, leaving time to check it. */
 export const LARGE_READ_MS = 9 * 60_000;
 let largeLease: { until: number } | null = null;
 function largeArchiveLease(size: number): () => void {
@@ -555,13 +507,9 @@ function largeArchiveLease(size: number): () => void {
   return () => { if (largeLease === lease) largeLease = null; };
 }
 export const AUTO_APPROVE_REASON = '自动通过';
-/** The archive checks are the whole review. A version conflict (an id another
- *  author holds, a withdrawn or rewritten version) stays pending for a person. */
 function autoApprove(state: State, submission: Submission, now: string) {
   try { approve(state, submission, now, AUTO_APPROVE_REASON); } catch (error) { if (!(error instanceof WorkshopError)) throw error; }
 }
-/** The archive is in: a repeated upload answers with the record, also once
- *  auto-approval already published it. */
 function uploaded(submission: Submission) {
   return submission.status === 'pending' || submission.status === 'approved' && submission.review?.reason === AUTO_APPROVE_REASON;
 }

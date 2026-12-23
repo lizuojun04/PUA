@@ -62,7 +62,7 @@ class SourceInventoryContract(unittest.TestCase):
         link.unlink()
         link.symlink_to(self.base / 'other-missing')
         self.assertNotEqual(gates.source_files(self.root)['source-link'], before['source-link'])
-        source.write_text('after!')  # Same length: SHA, not size, must detect it.
+        source.write_text('after!')
         self.assertNotEqual(gates.source_files(self.root)['source.js']['sha256'], before['source.js']['sha256'])
         source.write_text('before')
         source.chmod(0o755)
@@ -101,7 +101,7 @@ class SourceInventoryContract(unittest.TestCase):
         before = gates.flutter_inputs(self.root)
         self.assertEqual(before['app/pubspec.yaml'], gates.source_files(self.root)['app/pubspec.yaml'])
         self.assertEqual(before['app/pubspec.yaml']['mode'], 0o640)
-        pubspec.write_text('name: fixturE\n')  # Same length: SHA, not size, must detect it.
+        pubspec.write_text('name: fixturE\n')
         self.assertNotEqual(gates.flutter_inputs(self.root)['app/pubspec.yaml']['sha256'],
                             before['app/pubspec.yaml']['sha256'])
         pubspec.chmod(0o755)
@@ -141,17 +141,15 @@ class SourceInventoryContract(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'symlink'):
                     gates.flutter_inputs(self.root)
                 pubspec.unlink()
-        self.assertNotIn('app/pubspec.yaml', gates.flutter_inputs(self.root))  # missing
+        self.assertNotIn('app/pubspec.yaml', gates.flutter_inputs(self.root))
         pubspec.mkdir()
-        self.assertNotIn('app/pubspec.yaml', gates.flutter_inputs(self.root))  # a real directory
+        self.assertNotIn('app/pubspec.yaml', gates.flutter_inputs(self.root))
         pubspec.rmdir()
         outside = self.base / 'outside'
         outside.mkdir()
         (outside / 'pubspec.yaml').write_text('name: behind-the-link\n')
         shutil.rmtree(app)
         app.symlink_to(outside, target_is_directory=True)
-        # Neither the walk nor the direct read descends a symlinked app/: a pubspec
-        # behind the link must not be found (and so not refused either).
         self.assertNotIn('app/pubspec.yaml', gates.flutter_inputs(self.root))
         self.assertNotIn('app/pubspec.yaml', gates.source_files(self.root))
 
@@ -203,7 +201,6 @@ class RunnerContract(unittest.TestCase):
         self.g.args.config.write_text(json.dumps(config))
         runner = gates.Gates(argparse.Namespace(out=self.g.out.parent / 'hmr', config=self.g.args.config))
         runner.results['android-targets'] = 'PASS'
-        # Execute the actual registered call without starting the unrelated full matrix.
         tree = ast.parse((ROOT / 'tooling/ohos/run-gates.py').read_text())
         calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
                  and isinstance(node.func, ast.Attribute) and node.func.attr == 'node_tests'
@@ -369,8 +366,6 @@ class RunnerContract(unittest.TestCase):
         self.assertEqual(actual.rows[0]['exitCode'], 3)
 
     def test_flutter_json_skipped_success_is_incomplete(self):
-        # Fixed official test_core reporter fields; this exercises aggregation,
-        # not a claim of having run a Flutter engine in this unit fixture.
         events = [{'type': 'testDone', 'testID': 1, 'result': 'success', 'skipped': True, 'hidden': False},
                   {'type': 'done', 'success': True}]
         code = "import json; events=" + repr(events) + "; [print(json.dumps(e)) for e in events]"

@@ -67,8 +67,6 @@ def archive_contents(archive):
 
 
 def member_manifest(members, blobs):
-    # gzip framing, tar padding/order, timestamps and ownership are transport
-    # metadata. Paths, types, modes and every file's bytes define this package.
     return sorted([{'path': member.name, 'type': 'directory' if member.isdir() else 'file',
                     'mode': member.mode, 'sha256': sha(blobs[member.name]) if member.isfile() else None}
                    for member in members], key=lambda row: row['path'])
@@ -117,8 +115,6 @@ def prepare(source, output):
         if before.get(name) != expected:
             raise ValueError('consumer SHA256 mismatch: ' + name)
 
-    # Isolated temporary directory outside any checkout: git apply never modifies
-    # an installed SDK or accidentally interprets a parent repository index.
     with tempfile.TemporaryDirectory(prefix='dsh-pasteboard-patch-') as temporary:
         for fix in fixes:
             target, patch = fix['target'], root / fix['patch']

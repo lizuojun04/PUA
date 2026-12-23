@@ -1,7 +1,3 @@
-// Masked credentials in user bubbles: sent (with the eye, one value shown),
-// optimistic (masked, no eye), and each mask shape (prefixed key, address
-// password, private key block, JWT).
-
 import 'package:dsh_app/ui/chat/widgets/user_bubble.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';

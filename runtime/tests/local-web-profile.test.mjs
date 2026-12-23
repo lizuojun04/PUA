@@ -39,7 +39,6 @@ async function fixture(t, mode, manifest) {
   await mkdir(dirname(manifestPath), { recursive: true });
   if (manifest !== undefined) await writeFile(manifestPath, JSON.stringify(manifest), { mode: 0o640 });
   const probe = join(root, 'probe.mjs');
-  // Use the real CLI profile initializer, then stop before constructing a Host.
   await writeFile(probe, `
 import { initProfile, readProfileManifest, resolveProfileDir } from './opt/dsh/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js';
 import { PROFILE_TEMPLATES } from './opt/dsh/node_modules/@deepseek-ai/dsh-official-bundles/lib/index.js';
@@ -69,8 +68,6 @@ console.log('profile ready');
     const dir = join(root, 'opt/dsh-app/direct');
     await mkdir(dir, { recursive: true });
     await mkdir(join(root, 'tmp'));
-    // Declare only the exact read-only package prefix as a mounted execution
-    // path. The real Direct resolver/identity hooks remain installed.
     await writeFile(join(dir, 'config.json'), JSON.stringify({
       schema: 2, rootfs: root, bin: dir, node: process.execPath,
       hostShell: '/bin/sh', mounts: [{ host: prefix, guest: prefix }],
@@ -204,7 +201,6 @@ for (const mode of ['shim', 'direct']) {
     assert.doesNotMatch(afterHome, /nativeOpen/);
     assert.equal((await stat(homePatch)).mode & 0o777, 0o600);
 
-    // Idempotent on second start.
     started(f.start());
     assert.equal(await readFile(webPatch, 'utf8'), afterWeb);
     assert.equal(await readFile(homePatch, 'utf8'), afterHome);

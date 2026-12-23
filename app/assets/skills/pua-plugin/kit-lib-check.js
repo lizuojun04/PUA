@@ -1,14 +1,3 @@
-// `check`: what the pua app and the bridge will say about a plugin, before
-// you install it. Manifest problems come from the bridge's own parser
-// (lib/bridge/, copied from runtime/bridge), view problems from a line-by-line
-// twin of the app's parser (lib/view-check.js), with the app's words.
-// Zero dependencies; Node 22.19+.
-//
-//   node bin/check.mjs <plugin dir | package.json | view.json | -> [--load] [--json] [--lang en]
-//                      [--budget toolCard|panel|strip] [--app x.y.z]
-//
-// Exit codes: 0 nothing that stops anything (notes allowed), 1 some items do not
-// apply, 2 the plugin's native part or the view does not apply at all, 3 cannot read.
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -21,7 +10,6 @@ export { checkView, BUDGETS }
 const VIEW_KEY = 'pua/view'
 const ICONS = new Set(JSON.parse(readFileSync(new URL('../schema/view.schema.json', import.meta.url), 'utf8')).$defs.icon.anyOf[0].enum)
 
-// ── words (the check's own; issue texts come from the app / bridge) ─────────
 
 const WORDS = {
   zh: {
@@ -110,12 +98,10 @@ const WORDS = {
 
 const words = (lang) => WORDS[lang === 'en' ? 'en' : 'zh']
 
-// ── manifest ──────────────────────────────────────────────────────────────
 
 const FEED_SETTLE_MS = 2000
 const LOCALES = ['zh-CN', 'en-US']
 
-/** App-side icon problems (the app draws unknown names as its default glyph). */
 function iconIssues(pkgJson, w) {
   const out = []
   const m = pkgJson.dshGo
@@ -130,12 +116,6 @@ function iconIssues(pkgJson, w) {
   return out
 }
 
-/**
- * The plugin's native part as the bridge reports it (lib/bridge/manifest.js
- * checkManifest), for every locale the app ships: labels are measured per
- * language. `registrations`: what the host half registered (from --load); without
- * it every handler is assumed present, so only static problems show.
- */
 export function checkManifest(pkgJson, options = {}) {
   const w = words(options.lang)
   const dir = resolve(options.dir ?? '.')
@@ -167,7 +147,6 @@ export function checkManifest(pkgJson, options = {}) {
   return { state: row.state, title: row.title, counts, contributes: row.contributes, issues, panels }
 }
 
-// ── package basics ────────────────────────────────────────────────────────
 
 function packageIssues(pkgJson, dir, w) {
   const out = []
@@ -179,15 +158,9 @@ function packageIssues(pkgJson, dir, w) {
   return out
 }
 
-// ── loading the host half (--load) ────────────────────────────────────────
 
 let hooksInstalled = false
 
-/**
- * Let the plugin's `import … from '@deepseek-ai/…'` resolve: from an installed DSH (DSH_DIR,
- * or the `dsh` on PATH) by resolving as if imported from inside it; `dsh-tools` falls back to a
- * stub whose defineTool returns the definition.
- */
 async function installHooks() {
   if (hooksInstalled) return
   hooksInstalled = true
@@ -234,7 +207,6 @@ function entryOf(pkgJson, dir) {
 const SAMPLE_SCOPES = { 'session.tab': { sessionId: 'check-session' }, 'chat.panel': { sessionId: 'check-session' }, features: {}, plugin: {} }
 
 async function loadHostHalf(pkgJson, dir, w) {
-  // The plugin's code runs here: keep it away from the real DSH home.
   const saved = process.env.DSH_HOME
   const { mkdtempSync, rmSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
@@ -268,7 +240,6 @@ async function loadIn(pkgJson, dir, w) {
     sessions: { get: () => undefined, list: () => [] },
     commands: { register: () => () => {} },
   }
-  // As the newest app sees it: every v1.2 capability on offer.
   const { FEATURES } = await import('./bridge/capabilities.js')
   const host = createTestHost({ dir, pkg: pkgJson, services, caps: { features: [...FEATURES] } })
   if (Array.isArray(mod.inject) ? mod.inject.includes('dshGo') : mod.inject && typeof mod.inject === 'object' && 'dshGo' in mod.inject) {
@@ -277,10 +248,8 @@ async function loadIn(pkgJson, dir, w) {
   try {
     let config = {}
     if (mod.Config) {
-      // Cordis resolves the plugin's own Standard Schema before apply.
       const result = mod.Config['~standard'].validate(config)
       if ('then' in result) {
-        // Refuse async validation without leaving its eventual rejection unobserved.
         Promise.resolve(result).catch(() => {})
         throw new TypeError('Async config validation is not supported')
       }
@@ -302,7 +271,7 @@ async function loadIn(pkgJson, dir, w) {
       for (const locale of LOCALES) {
         try {
           const r = await host.view(panel.id, SAMPLE_SCOPES[placement] ?? {}, { locale })
-          if (r.source === 'file') break   // checked once below, as a file
+          if (r.source === 'file') break
           views.push({ where: `${panel.id} · ${placement} · ${locale}`, view: r.view, budget: 'panel' })
         } catch (error) {
           if (error?.code === 'no-handler') continue
@@ -313,7 +282,6 @@ async function loadIn(pkgJson, dir, w) {
   }
   const feeds = [...host.parsed.items['composer.strip'], ...(host.parsed.items['turn.note'] ?? [])]
     .map((item) => host.subscribe(item.id, { sessionId: 'check-session' }))
-  // A data function may be async: wait for it to finish starting, but not for one that never does.
   let timer
   await Promise.race([
     Promise.all(feeds.map((feed) => feed.settled)),
@@ -329,12 +297,7 @@ async function loadIn(pkgJson, dir, w) {
   return { ok: true, row, notes, views, tools: tools.filter(Boolean), registered: count, registrations: host.registrations() }
 }
 
-// ── plugin ────────────────────────────────────────────────────────────────
 
-/**
- * Check a plugin directory: package basics, the dshGo manifest (every locale),
- * static view files, and with `load: true` the host half's registrations and views.
- */
 export async function checkPlugin(dirOrFile, options = {}) {
   const w = words(options.lang)
   let dir = resolve(dirOrFile)
@@ -359,11 +322,8 @@ export async function checkPlugin(dirOrFile, options = {}) {
       report.manifest.issues.push(...loaded.row.issues.filter((i) => i.code === 'undeclared'))
       for (const v of loaded.views) report.views.push({ where: v.where, ...checkView(v.view, { budget: v.budget, lang: options.lang }) })
     }
-    // Static view files: the bridge checked size and JSON; the app checks the rest.
     for (const panel of report.manifest.panels) {
       if (typeof panel?.view !== 'string') continue
-      // Use the bridge's path policy, including real-path containment. A raw
-      // string prefix accepts sibling directories and follows rejected symlinks.
       const file = insidePackage(dir, panel.view)
       if (file === undefined || !file.endsWith('.json') || !existsSync(file)) continue
       const where = relative(dir, file)
@@ -380,9 +340,7 @@ export async function checkPlugin(dirOrFile, options = {}) {
   return report
 }
 
-// ── single view ───────────────────────────────────────────────────────────
 
-/** Check a view file (or a tool result meta `{ "pua/view": … }`). */
 export function checkViewText(text, options = {}) {
   const w = words(options.lang)
   let json
@@ -407,11 +365,9 @@ export function checkViewText(text, options = {}) {
   return { kind: 'view', target: options.target ?? '-', views: [{ where: options.target ?? '-', ...result, issues: [...result.issues, ...extra] }] }
 }
 
-// ── output ────────────────────────────────────────────────────────────────
 
 const sevOf = (i) => (i.severity ?? (i.kind === 'note' ? 'note' : i.kind === 'fatal' ? 'fatal' : 'error'))
 
-/** Exit code for a report (see the header). */
 export function exitCode(report) {
   if (report.unreadable) return 3
   const views = report.views ?? []
@@ -427,7 +383,6 @@ export function exitCode(report) {
   return errors.length > 0 ? 1 : 0
 }
 
-/** Human-readable lines, in the app's words. */
 export function formatReport(report, lang) {
   const w = words(lang)
   const out = []
@@ -482,7 +437,6 @@ export function formatReport(report, lang) {
   return out.join('\n')
 }
 
-// ── CLI ───────────────────────────────────────────────────────────────────
 
 function parseArgs(argv) {
   const opts = { targets: [], json: false, load: false, lang: undefined, budget: undefined, app: undefined }

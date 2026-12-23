@@ -5,23 +5,15 @@ import 'package:gpt_markdown/plusparse/scanner.dart' show isAsciiPunctuation;
 final _driveTarget = RegExp(r'\][(:][ \t]*<?[A-Za-z]:\\');
 final _destinationStart = RegExp(r'(?:\[((?:\\[^\r\n]|[^\[\]\\\r\n]){1,999})\]:|\]\()[ \t]*(<)?[A-Za-z]:\\');
 
-// Normalizing a delimiter inside math or inline code could change which
-// Markdown container owns the candidate. Leave those ambiguous paths alone.
 const _ambiguousSeparators = [r'\\', r'\$', r'\`', r'\]', r'\)'];
 
 final _invalidFilename = RegExp(r'[<>:"|?*\x00-\x1f]');
 
 bool mayContainWindowsMarkdownTarget(String text) => text.contains(r':\') && _driveTarget.hasMatch(text);
 
-/// A backslash before punctuation is removed inside a Markdown destination.
-/// Once that happens, the image builder cannot distinguish two different files.
-/// Match only complete drive paths, then ask the renderer's parser which raw
-/// ranges actually supply destinations. Code and prose can contain identical text.
 String normalizeWindowsMarkdownPaths(String text, {required String Function(String) prepare, MarkdownHtml? html}) {
   if (!mayContainWindowsMarkdownTarget(text)) return text;
   final directory = 'dshwindowsmarkdownprobe${text.length}x';
-  // A literal or entity-encoded URL supplied by the author must never stand in
-  // for one of our marked ranges.
   if (decodeEntities(text).contains(directory)) return text;
   final probe = StringBuffer();
   final candidates = <({int start, int end, String path, String marked, String? reference})>[];
@@ -29,8 +21,6 @@ String normalizeWindowsMarkdownPaths(String text, {required String Function(Stri
   final starts = _destinationStart.allMatches(text).toList();
   for (var index = 0; index < starts.length; index++) {
     final match = starts[index];
-    // A second drive opener cannot belong to the first Windows filename.
-    // An incomplete example must not consume a later candidate on the line.
     final limit = index + 1 < starts.length ? starts[index + 1].start : text.length;
     final start = match.end - 3;
     final angle = match[2] != null;
@@ -40,7 +30,7 @@ String normalizeWindowsMarkdownPaths(String text, {required String Function(Stri
       final c = text.codeUnitAt(end);
       if (c == 10 || c == 13) break;
       if (angle) {
-        if (c == 60 || c == 62) break; // < or >
+        if (c == 60 || c == 62) break;
       } else {
         if (c <= 32 || (c == 41 && depth == 0)) break;
         if (c == 40) depth++;
@@ -55,8 +45,6 @@ String normalizeWindowsMarkdownPaths(String text, {required String Function(Stri
     final raw = text.substring(start, end);
     if (raw.endsWith(r'\') || _ambiguousSeparators.any(raw.contains)) continue;
     if (_invalidFilename.hasMatch(raw.substring(3))) continue;
-    // The snapshot key includes the exact path. Shield only the separators
-    // Markdown would eat. Its entity decoder restores their original spelling.
     final path = raw.replaceAllMapped(r'\', (slash) => isAsciiPunctuation(raw.codeUnitAt(slash.end)) ? '&#92;' : r'\');
     if (path == raw) continue;
     final marked = '${path.substring(0, 2)}/$directory${candidates.length}${path.substring(2)}';

@@ -1,10 +1,7 @@
 import 'dart:convert';
 
-/// A user's explicit choice for an already persisted memory proposal.
 enum TavernMemoryDecision { accept, reject }
 
-/// Stable failures of the six tool APIs. A cancelled pre-intent action has no
-/// execution identity; an existing intent is instead described by its receipt.
 enum TavernToolErrorCode {
   invalidArgument,
   busy,
@@ -18,9 +15,6 @@ enum TavernToolErrorCode {
   cancelled,
 }
 
-/// [committed] describes adoption of this API operation, including a durable
-/// not-applied decision. It is distinct from a tool receipt's business effect.
-/// Null means adoption could not be established, never an assumed rollback.
 class TavernToolException implements Exception {
   const TavernToolException({
     required this.code,
@@ -48,8 +42,6 @@ class TavernToolException implements Exception {
   String toString() => 'TavernToolException(${code.name}, $operation): $message';
 }
 
-/// A physical message incarnation and its exact observed body revision.
-/// Identity strings are retained verbatim, including whitespace and BOMs.
 class TavernToolSourceToken extends _ToolView {
   factory TavernToolSourceToken({
     required String nodeId,
@@ -75,8 +67,6 @@ class TavernToolSourceToken extends _ToolView {
   int get contentVersion => _integer('contentVersion');
 }
 
-/// The selected path and tree revision at one observation. A null selected
-/// leaf means an actually empty path, not an unspecified comparison.
 class TavernToolContextAnchor extends _ToolView {
   factory TavernToolContextAnchor({
     required String chatId,
@@ -103,8 +93,6 @@ class TavernToolContextAnchor extends _ToolView {
   int get treeRevision => _integer('treeRevision');
 }
 
-/// Facts about one registered model request. Attempts are transport sends,
-/// while requestIndex counts logical requests against the captured turn budget.
 class TavernToolRequestSnapshot extends _ToolView {
   factory TavernToolRequestSnapshot.fromJson(Map<String, Object?> json) => TavernToolRequestSnapshot._(json);
   TavernToolRequestSnapshot._(super.json) {
@@ -130,8 +118,6 @@ class TavernToolRequestSnapshot extends _ToolView {
   List<String> get receiptIds => _stringList('receiptIds');
 }
 
-/// Persisted logical-turn facts and current read-only context. candidateSource
-/// is the owner's persisted expectation, never a refreshed final memory source.
 class TavernToolTurnSnapshot extends _ToolView {
   factory TavernToolTurnSnapshot.fromJson(Map<String, Object?> json) => TavernToolTurnSnapshot._(json);
   TavernToolTurnSnapshot._(super.json) {
@@ -173,9 +159,6 @@ class TavernToolTurnSnapshot extends _ToolView {
 
   int get budgetUsed => _integer('budgetUsed');
 
-  /// Null represents an explicitly unbounded SPreset recursion setting.
-  /// Captured logical-request ceiling. Null represents an explicit unbounded
-  /// SPreset recursion limit; native-only turns retain the legacy ceiling 4.
   int? get budgetMax => _optionalInteger('budgetMax');
   List<TavernToolRequestSnapshot> get requests =>
       List.unmodifiable([for (final value in _objects('requests')) TavernToolRequestSnapshot.fromJson(value)]);
@@ -189,8 +172,6 @@ class TavernToolTurnSnapshot extends _ToolView {
   Map<String, Object?> get usageSummary => _objectCopy('usageSummary');
 }
 
-/// One durable execution identity. Reading this view never repeats its action.
-/// [wireResult] is a parsed view; replay uses the store's original sealed TEXT.
 class TavernToolReceipt extends _ToolView {
   factory TavernToolReceipt.fromJson(Map<String, Object?> json) => TavernToolReceipt._(json);
   TavernToolReceipt._(super.json) {
@@ -259,8 +240,6 @@ class TavernToolReceipt extends _ToolView {
   DateTime get updatedAt => _date('updatedAt');
 }
 
-/// A candidate, pending or historical remember proposal. Eligibility is a
-/// current observation; workflow and the original accepted memory are history.
 class TavernMemoryProposalSnapshot extends _ToolView {
   factory TavernMemoryProposalSnapshot.fromJson(Map<String, Object?> json) => TavernMemoryProposalSnapshot._(json);
   TavernMemoryProposalSnapshot._(super.json) {
@@ -318,7 +297,6 @@ class TavernMemoryProposalSnapshot extends _ToolView {
   String? get ineligibleReason => _optionalString('ineligibleReason');
 }
 
-/// Composite identity: a user id cannot collide with a policy-auto id.
 class TavernMemoryDecisionRef extends _ToolView {
   factory TavernMemoryDecisionRef.fromJson(Map<String, Object?> json) => TavernMemoryDecisionRef._(json);
   TavernMemoryDecisionRef._(super.json) {
@@ -331,8 +309,6 @@ class TavernMemoryDecisionRef extends _ToolView {
   String get decisionId => _string('decisionId');
 }
 
-/// The immutable outcome of one decision attempt, including stable failures.
-/// proposalBefore/After retain source and acceptedMemoryId at that attempt.
 class TavernMemoryDecisionRecord extends _ToolView {
   factory TavernMemoryDecisionRecord.fromJson(Map<String, Object?> json) => TavernMemoryDecisionRecord._(json);
   TavernMemoryDecisionRecord._(super.json) {
@@ -373,8 +349,6 @@ class TavernMemoryDecisionRecord extends _ToolView {
   DateTime get createdAt => _date('createdAt');
 }
 
-/// Read-time qualification beside an immutable decision. targetMissing refers
-/// only to that record's original memoryId, never to another later decision.
 class TavernMemoryDecisionCurrent extends _ToolView {
   factory TavernMemoryDecisionCurrent.fromJson(Map<String, Object?> json) => TavernMemoryDecisionCurrent._(json);
   TavernMemoryDecisionCurrent._(super.json) {
@@ -407,8 +381,6 @@ class TavernMemoryDecisionReceipt extends _ToolView {
   bool get replayed => _boolean('replayed');
 }
 
-/// Scope configuration, not provider/card/wire authorization. Each configured
-/// envelope preserves key presence separately from its raw finite JSON value.
 class TavernToolPolicySnapshot extends _ToolView {
   factory TavernToolPolicySnapshot.fromJson(Map<String, Object?> json) => TavernToolPolicySnapshot._(json);
   TavernToolPolicySnapshot._(super.json) {
@@ -542,8 +514,6 @@ void _policyEnvelope(Map<String, Object?> value) {
 }
 
 Map<String, Object?> _toolObject(Map<String, Object?> value) {
-  // Do not invoke arbitrary toJson methods on caller objects. Only finite JSON
-  // data is supported; the encoder additionally rejects cyclic containers.
   void check(Object? item, Set<Object> parents) {
     if (item == null || item is String || item is bool || item is int) return;
     if (item is double && item.isFinite) return;

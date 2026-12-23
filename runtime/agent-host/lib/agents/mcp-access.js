@@ -1,5 +1,3 @@
-// The Host keeps credentials and owns connections. Only an explicit, current
-// grant can lend tools to a session. Native DSH uses its existing switch.
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -9,7 +7,6 @@ import { AgentError } from './errors.js';
 
 const fail = (code, text) => new AgentError('mcp-' + code, text);
 const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-// Only stable codes cross the relay. SDK errors can contain URLs or headers.
 export function mcpFailure(error) {
   if (error instanceof AgentError && error.code.startsWith('mcp-')) return error.code;
   const code = error?.cause?.code ?? error?.code;
@@ -53,7 +50,6 @@ export function mcpEntries(ctx) {
 }
 
 export async function connectMcp(anchor, settings) {
-  // Load the same pinned SDK as the installed DSH engine, only on first use.
   const require = createRequire(anchor);
   const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
   const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');
@@ -129,7 +125,7 @@ export class McpAccess {
     const save = this.mutate(async () => {
       const row = (await this.list()).servers.find(item => item.name === name);
       if (!row?.available || row.version !== version) throw fail('conflict', 'Reload the MCP server before saving');
-      if (!Array.isArray(agents) || !agents.every(id => typeof id === 'string' && id && (id !== 'dsh' || (this.restrictPeers && ['mobile','builtin','official'].includes(row.source)))) ||
+      if (!Array.isArray(agents) || !agents.every(id => typeof id === 'string' && id && (id !== 'dsh' || (this.managed && ['mobile','builtin','official'].includes(row.source)))) ||
           typeof shared !== 'boolean') throw fail('invalid', 'Invalid MCP access settings');
       if (row.source === 'official' && shared) throw fail('invalid', 'Official connectors own their connection');
       const next = new Map(this.#grants);
@@ -173,8 +169,6 @@ export class McpAccess {
     }
   }
 
-  // Only complete tool definitions, never call results. Keep the cache
-  // in this Host process and scope it to the granted configuration.
   rememberTools(row, result) {
     if (!result.nextCursor && result.tools?.length) {
       this.#schemas.set(row.name, { revision: row.revision, tools: result.tools });
@@ -186,7 +180,7 @@ export class McpAccess {
     const id = randomUUID();
     const allowed = new Map();
     const deferred = new Set();
-    if (this.#grants.size || this.restrictPeers) {
+    if (this.#grants.size || this.managed) {
       for (const row of (await this.#read()).values()) {
         if (!this.#policy(row).agents.includes(backend)) continue;
         allowed.set(row.name, row.revision);
@@ -229,8 +223,6 @@ export class McpAccess {
       const key = owner + '/' + name;
       let slot = this.#clients.get(key);
       if (slot && (slot.generation !== generation || slot.disconnected && row.settings.reconnect?.enabled !== false)) {
-        // Detach synchronously. Concurrent requests must see the replacement,
-        // never a second slot created after an awaited close.
         void this.#release(item => item === slot);
         slot = null;
       }
@@ -259,8 +251,6 @@ export class McpAccess {
           this.#clients.delete(key);
           await slot.client.then(c => c.close()).catch(() => {});
         }
-        // A lost HTTP session must be initialized afresh on the next request.
-        // Never replay a tool call whose outcome is unknown.
         if (slot.ready && row.settings.transport === 'streamable-http' && !signal.aborted) slot.disconnected = true;
         throw error;
       } finally {

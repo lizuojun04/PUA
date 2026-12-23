@@ -3,14 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// Opt-in geometry/gesture diagnostics. Never enabled in release builds.
 const uiTraceEnabled = !kReleaseMode && bool.fromEnvironment('DSH_UI_TRACE');
 
-/// A separate A/B probe for the existing opaque fallback, never release UI.
 const uiTraceNoBlur = !kReleaseMode && bool.fromEnvironment('DSH_UI_NO_BLUR');
 
-/// Callers pass only dimensions, booleans and fixed event names, never text,
-/// paths, session IDs or provider credentials.
 void uiTrace(String scope, String event, Map<String, Object?> values) {
   if (!uiTraceEnabled) return;
   final finite = values.map((key, value) => MapEntry(key, value is num && !value.isFinite ? null : value));
@@ -19,8 +15,6 @@ void uiTrace(String scope, String event, Map<String, Object?> values) {
   );
 }
 
-/// Observes notifications without consuming gestures or changing physics.
-/// When disabled this adds no render object or notification listener.
 class UiTrace extends StatelessWidget {
   const UiTrace({super.key, required this.scope, required this.child});
 

@@ -30,8 +30,6 @@ typedef DiagnosticSender = Future<void> Function(
   Future<void> Function(String sessionId, Future<void> Function() cancel) created,
 );
 
-/// A single owner; dependencies are injected so asynchronous revocation and
-/// persistence-before-send can be checked without Android or a model request.
 class AutomaticDiagnostics extends ChangeNotifier {
   AutomaticDiagnostics({
     required this.collect,
@@ -63,8 +61,6 @@ class AutomaticDiagnostics extends ChangeNotifier {
   bool get eligible => _send != null;
   bool get busy => _busy;
 
-  /// The integration replaces the owner on disable, background, host change or
-  /// reconnect. Every awaited boundary checks this generation before more RPCs.
   void configure(Object? owner, DiagnosticSender? send) {
     if (_disposed || identical(owner, _owner)) return;
     _owner = owner;
@@ -84,8 +80,6 @@ class AutomaticDiagnostics extends ChangeNotifier {
     try {
       await cancel().timeout(const Duration(seconds: 10));
     } catch (_) {
-      // OH cancellation may finish after an owner change or explicit recovery.
-      // A failure in the still-current generation remains visible.
       if (!_disposed && (!guardStaleCancellation || epoch == _epoch)) {
         failureCode = 'cancel_failed';
         phase = AutomaticDiagnosticsPhase.failed;
@@ -123,7 +117,6 @@ class AutomaticDiagnostics extends ChangeNotifier {
         }
       }
       reportSessionId = saved['sessionId'] is String ? saved['sessionId'] as String : null;
-      // A killed process must not silently resubmit an ambiguous request.
       phase = switch (saved['phase']) {
         'complete' => AutomaticDiagnosticsPhase.complete,
         'analyzing' || 'collecting' || 'cancelled' => AutomaticDiagnosticsPhase.cancelled,
@@ -141,12 +134,9 @@ class AutomaticDiagnostics extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// Explicit local recovery only. Baseline retained failures before unlocking;
-  /// this method never creates a conversation or calls the model sender.
   Future<void> recoverStorage({required bool Function() isCurrent}) async {
     if (_disposed || _busy || !_storageFailed || !isCurrent()) return;
     _busy = true;
-    // Recovery owns new state even when the connection owner remains null.
     if (guardStaleCancellation) _epoch++;
     final epoch = _epoch;
     bool current() => !_disposed && epoch == _epoch && isCurrent();
@@ -158,7 +148,6 @@ class AutomaticDiagnostics extends ChangeNotifier {
       try {
         saved = await load().timeout(const Duration(seconds: 5));
       } catch (_) {
-        // Only this deliberate recovery may rebuild unreadable local state.
       }
       if (!current()) return;
       final through = saved['through'];
@@ -251,8 +240,6 @@ class AutomaticDiagnostics extends ChangeNotifier {
       }
       phase = signatures.isEmpty ? previousPhase : AutomaticDiagnosticsPhase.analyzing;
       if (signatures.isNotEmpty) failureCode = null;
-      // Consumed even on failure. Persist BEFORE create/prompt, never retry the
-      // same evidence after a crash, timeout or ambiguous network response.
       try {
         await store(_checkpoint());
       } catch (_) {
@@ -275,7 +262,6 @@ class AutomaticDiagnostics extends ChangeNotifier {
       phase = AutomaticDiagnosticsPhase.complete;
       await store(_checkpoint());
     } catch (_) {
-      // Do not enter AppErrorLog: analysis failures must not diagnose themselves.
       if (current()) {
         phase = AutomaticDiagnosticsPhase.failed;
         failureCode = _storageFailed ? 'store_failed' : 'analysis_failed';
@@ -304,8 +290,6 @@ class AutomaticDiagnostics extends ChangeNotifier {
   }
 }
 
-/// Fixed three integer watermarks, bounded across restarts. Native events use
-/// Unix milliseconds; events with the same timestamp are one failure batch.
 Map<String, int> diagnosticFailureWatermarks(Map<String, Object?> evidence) {
   final result = <String, int>{};
   for (final key in const ['appErrors', 'voiceStages', 'processExits']) {
@@ -320,7 +304,6 @@ Map<String, int> diagnosticFailureWatermarks(Map<String, Object?> evidence) {
 }
 
 bool _isFailure(String key, Map row) => switch (key) {
-  // A model/session error could be our own failed analysis.
   'appErrors' => row['source'] == 'flutter' || row['source'] == 'platform',
   'voiceStages' => row['stage'] == 'error' || row['stage'] == 'failed',
   'processExits' =>
@@ -330,8 +313,6 @@ bool _isFailure(String key, Map row) => switch (key) {
   _ => false,
 };
 
-/// Stable content-free identities: no timestamps, messages, credentials or raw
-/// logs. Only hashes and attempt times are retained, at most 32 for 24 hours.
 Set<String> diagnosticFailureFingerprints(DiagnosticsSnapshot snapshot, Map<String, int> through) {
   final evidence = snapshot.native.evidence;
   final version = [AppInfo.version, snapshot.native.app['versionName'], snapshot.native.app['versionCode']];
@@ -358,8 +339,6 @@ Set<String> diagnosticFailureFingerprints(DiagnosticsSnapshot snapshot, Map<Stri
   return result;
 }
 
-/// No ChatController, selected-session mutation, global defaults or approval
-/// responder: a normal persisted session with a server-side no-tools preset.
 Future<void> sendDiagnosticAnalysis(
   DshClient client,
   String prompt,
@@ -390,17 +369,12 @@ Future<void> sendDiagnosticAnalysis(
     await subscription?.cancel();
     final pending = rawSubmission;
     if (pending != null) {
-      // prompt queues a request; its timeout does not abort the original RPC.
-      // cancel accepts idle sessions too, so never send it before that RPC
-      // settles. Keep the raw future for a single late cancellation, not retry.
       final settled = pending.then<void>((_) {}, onError: (Object _, StackTrace _) {});
       try {
         await settled.timeout(rpcWait);
       } on TimeoutException {
         unawaited(
           settled.then((_) => cancelOnce()).catchError((Object _) {
-            // stop() already reported an uncertain stop; retain that visible
-            // failure instead of entering AppErrorLog or retrying cancellation.
           }),
         );
         rethrow;
@@ -410,10 +384,6 @@ Future<void> sendDiagnosticAnalysis(
   })();
   await created(id, stop);
   guard();
-  // The dedicated preset must restrict tools with allow: [] and override the
-  // inherited PTC executor with native. Persona scoping alone does NOT hide root
-  // MCP. No skills, runtime context or AGENTS are mounted. A normal preset (even
-  // read-only/plan mode) is not equivalent; never fall back to it.
   final projections = await client.projections(id).timeout(rpcWait);
   guard();
   if (projections?.agentPreset != preset) throw StateError('diagnostics_analysis_preset_not_confirmed');
@@ -456,8 +426,6 @@ Future<void> sendDiagnosticAnalysis(
     guard();
     if (reason != 'completed') throw StateError('diagnostics_turn_failed');
   } catch (_) {
-    // A sent/ambiguous request cannot be withdrawn; ask the original local
-    // engine to stop once. Never resend, nor redirect cancellation to a new host.
     if (submitted && current()) await stop();
     rethrow;
   } finally {
@@ -470,8 +438,6 @@ final automaticDiagnosticsProvider = Provider<AutomaticDiagnostics>((ref) {
   final coordinator = AutomaticDiagnostics(
     guardStaleCancellation: ref.watch(operatingSystemProvider) == 'ohos',
     collect: () async {
-      // Capture ref-bound state before the platform await. No ref access after
-      // await: this provider can be disposed or the host can change meanwhile.
       final status = ref.read(localRuntimeProvider).status;
       final settings = ref.read(settingsProvider);
       final channel = ref.read(diagnosticsChannelProvider);
@@ -528,8 +494,6 @@ final automaticDiagnosticsProvider = Provider<AutomaticDiagnostics>((ref) {
             ref.read(localRuntimeProvider).loaded &&
             ref.read(localRuntimeProvider).status.phase == RuntimePhase.running;
         if (!baseReady) {
-          // Revoke before removing listeners. Closed/default-off diagnostics
-          // must not construct either connection (including remote host links).
           useClient(null);
           activeSubscription?.close();
           activeSubscription = null;
@@ -537,8 +501,6 @@ final automaticDiagnosticsProvider = Provider<AutomaticDiagnostics>((ref) {
           localSubscription = null;
           continue;
         }
-        // Ref.listen returns a closable subscription. Keep the coordinator
-        // stable while lazily attaching connections only after the base gates.
         localSubscription ??= ref.listen(localConnectionProvider, (_, _) => update());
         activeSubscription ??= ref.listen(activeConnectionProvider, (_, _) => update());
         final active = activeSubscription!.read();

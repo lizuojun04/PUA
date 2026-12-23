@@ -303,7 +303,6 @@ void main() {
     final c = client(server);
     final reads = List.generate(10, (_) => c.listSessions());
     final rejected = expectLater(c.listSessions(), throwsA(isA<DshTransportException>()));
-    // Observe logical outcomes immediately to avoid unhandled cancellation.
     final closed = reads.map((read) => expectLater(read, throwsA(isA<DshClosedException>()))).toList();
     await rejected;
     await eventually(() => accepted.length == 2);

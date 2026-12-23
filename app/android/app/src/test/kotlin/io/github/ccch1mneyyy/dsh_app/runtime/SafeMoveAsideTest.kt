@@ -22,8 +22,6 @@ class SafeMoveAsideTest {
     }
 
     private fun lock(dir: File) {
-        // Create before removing write access; probe the same rename operation as production.
-        // Both paths stay in fixture's root and are removed after permissions are restored.
         val probe = Files.createTempFile(dir.toPath(), "rename-probe-", ".tmp").toFile()
         val moved = File(dir, "${probe.name}.renamed")
         assertTrue(probe.isFile)
@@ -61,8 +59,8 @@ class SafeMoveAsideTest {
     }
 
     @Test fun partialFailurePreservesMovesAndCanRetryRemainingFiles() = fixture { root ->
-        val first = SafeMode.MOVABLE[2] // /root/.env: writable parent
-        val blocked = SafeMode.MOVABLE[0] // /root/.dsh: locked parent
+        val first = SafeMode.MOVABLE[2]
+        val blocked = SafeMode.MOVABLE[0]
         val remaining = SafeMode.MOVABLE[1]
         val firstFile = put(root, first)
         val blockedFile = put(root, blocked)

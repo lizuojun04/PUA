@@ -40,7 +40,6 @@ void main() {
       final context = MacroContext(card: card);
       final source = '{{greeting::${row.$1}}}';
       expect(engine.expand(source, context), row.$2, reason: source);
-      // Even an out-of-bounds index resolves the whole alternate list once.
       expect(context.localVariables, {'alt': 2}, reason: source);
     }
     for (final index in ['+1', '1.5', '1e0', '0x1', 'Infinity']) {
@@ -115,8 +114,6 @@ void main() {
       'LEFT{{greeting::9223372036854775808}}RIGHT|{{getvar::greet}}|'
       '{{charFirstMessage::1}}|{{greeting::-9223372036854775809}}|{{getvar::greet}}',
     );
-    // First target assertion is the complete public returned message. Old
-    // int64 parsing leaves both oversized calls literal and the first count 2.
     expect(boundary.text, 'LEFTRIGHT|4|A 3||4');
     expect(boundary.role, TavernRole.user);
     expect(boundary.parentId, ordinary.nodeId);

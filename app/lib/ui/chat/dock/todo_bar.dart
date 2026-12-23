@@ -1,7 +1,3 @@
-// The todo bar above the composer (DSH's `conversation.input.dock#todo`): a
-// slim bar while the session has a todo list, expanding in place into the
-// whole checklist.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -14,14 +10,10 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'dock_pill.dart';
 
-/// What the todo bar says about a list; null from [of] when the bar hides.
 @immutable
 class TodoDockSummary {
   const TodoDockSummary._(this.todos, this.running);
 
-  /// The bar shows while the session has a todo list, as the official
-  /// TodoDock does: the `todos` projection keeps a finished list after its
-  /// turn ends and clears it when the next turn starts.
   static TodoDockSummary? of(List<TodoItem>? todos, {required bool running}) {
     if (todos == null || todos.isEmpty) return null;
     return TodoDockSummary._(List.unmodifiable(todos), running);
@@ -35,15 +27,11 @@ class TodoDockSummary {
   bool get allDone => done == total;
   double get fraction => total == 0 ? 0 : done / total;
 
-  /// The item being worked on; the first pending one when none is.
   TodoItem? get current =>
       todos.where((t) => t.status == _inProgress).firstOrNull ?? todos.where((t) => t.status != _completed).firstOrNull;
 
-  /// 「3/7」.
   String get count => '$done/$total';
 
-  /// 「正在：跑测试」 while the turn runs, 「下一步：…」 once it stopped
-  /// short, 「全部完成」.
   String get label {
     if (allDone) return appL10n.chatTodoAllDone;
     final item = current!;
@@ -64,16 +52,12 @@ class TodoDockSummary {
 const _completed = 'completed';
 const _inProgress = 'in_progress';
 
-/// 「☑ 3/7 · 正在：跑测试 ▰▰▱ ˄」;点一下在原地展开整张清单(完成的淡、进行
-/// 中的加粗,和对话详情「进度」页一个样),再点收起。清单最多占屏幕三成高,
-/// 多了在卡片里滚动,展开时先滚到正在做的那一项。
 class TodoBar extends StatefulWidget {
   const TodoBar({super.key, required this.summary, this.initiallyOpen = false});
 
   final TodoDockSummary summary;
   final bool initiallyOpen;
 
-  /// How tall the open list may get: at most this share of the screen.
   static const maxListShare = 0.3;
   static const maxList = 196.0;
 
@@ -89,7 +73,6 @@ class _TodoBarState extends State<TodoBar> {
     Feel.tick();
     setState(() => _open = !_open);
     if (_open) {
-      // Bring the item being worked on into view once the list is laid out.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final row = _currentRow.currentContext;
         if (row != null && row.mounted) {
@@ -150,8 +133,6 @@ class _TodoBarState extends State<TodoBar> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxList),
                 child: ScrollEdgeFade(
-                  // Every row is built (lists are short): the current one
-                  // can be scrolled to however far down it is.
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(DockMetrics.edge, 0, DockMetrics.edge, DockMetrics.edge),
                     child: Column(
@@ -172,7 +153,6 @@ class _TodoBarState extends State<TodoBar> {
   }
 }
 
-/// 「3/7 · 正在：跑测试」,换项时交叉淡变。
 class _Line extends StatelessWidget {
   const _Line({required this.summary});
 
@@ -201,7 +181,6 @@ class _Line extends StatelessWidget {
   }
 }
 
-/// 清单里的一项:图形格和标题行的图形格对齐,正文和标题的字对齐。
 class TodoDockRow extends StatelessWidget {
   const TodoDockRow({super.key, required this.todo});
 
@@ -233,7 +212,6 @@ class TodoDockRow extends StatelessWidget {
           children: [
             SizedBox(
               width: DockMetrics.glyph,
-              // One text line tall: the glyph sits on the first line.
               height: line,
               child: Center(child: Icon(icon, size: 16, color: color)),
             ),

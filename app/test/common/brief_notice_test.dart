@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _step = Duration(milliseconds: 10);
 
-/// A page whose one button runs [onTap] with a context under the messenger.
 Future<void> _pumpPage(WidgetTester tester, void Function(BuildContext) onTap, {VoidCallback? onUnderNotice}) async {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
   await tester.pumpWidget(
@@ -42,15 +41,11 @@ Future<void> _pumpPage(WidgetTester tester, void Function(BuildContext) onTap, {
   );
 }
 
-/// Taps the button and follows the SnackBar it brings up: how long it stood
-/// fully shown (enter and exit animation not counted) and how long it was
-/// on screen at all. Null [shown] when it was still up after [limit].
 Future<({String text, Duration? shown, Duration total})> _measure(
   WidgetTester tester, {
   Duration limit = const Duration(seconds: 12),
 }) async {
   await tester.tap(find.text('go'));
-  // Whatever the tap awaits (a platform channel) lands within a few frames.
   for (var i = 0; i < 5 && find.byType(SnackBar).evaluate().isEmpty; i++) {
     await tester.pump();
   }
@@ -237,7 +232,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('go'));
     await tester.pump();
-    // Queued, the two would take about 4 s; replaced, the first leaves at once.
     for (var t = Duration.zero; t < const Duration(milliseconds: 2700); t += _step) {
       await tester.pump(_step);
     }

@@ -1,5 +1,3 @@
-/* Host lifecycle fixture. The token and output below are NOT image data.
- * This file must never be a production codec backend. */
 #ifndef DSH_IMAGE_HOST_FIXTURE
 #error "image-codec-fake.c requires explicit host-fixture build"
 #endif
@@ -79,8 +77,6 @@ static DshImageStatus encode(DshImageFrame* f, const DshImageTarget* target,
   }
   atomic_fetch_add(&active, 1);
   atomic_fetch_add(&encodes, 1);
-  /* A fixture-only scheduling latch, not a codec result or injected failure.
-   * No assumption that a timer window happens to catch an in-flight call. */
   pthread_mutex_lock(&hold_mutex);
   while (hold_encodes) pthread_cond_wait(&hold_condition, &hold_mutex);
   pthread_mutex_unlock(&hold_mutex);

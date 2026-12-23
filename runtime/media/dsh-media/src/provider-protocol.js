@@ -1,4 +1,3 @@
-// Internal, unconnected provider protocol foundation. Never serialize results to chat/logs.
 import { fail } from './errors.js';
 import { parseMediaUrl } from './http.js';
 import { base64DecodedLength } from './base64.js';
@@ -23,7 +22,6 @@ function text(value) {
   return value;
 }
 
-// All narrow choices are explicit; unsupported values/fields are never silently dropped.
 export function buildProviderCreate(name, options) {
   const spec = profile(name), video = spec.kind === 'video';
   only(options, video ? ['model', 'prompt', 'duration', 'resolution', 'ratio', ...(name === 'ark-video' ? ['generateAudio'] : ['promptExtend'])]
@@ -94,7 +92,6 @@ const ALI = Object.freeze({ PENDING: 'queued', RUNNING: 'running', SUCCEEDED: 's
 export function normalizeProviderCreated(name, value) {
   if (profile(name).kind !== 'video') fail('invalid_request');
   noError(value);
-  // An id is enough to query; do not invent a state for Ark's id-only receipt.
   if (name === 'ark-video') return { kind: 'video-task', taskId: taskId(value.id) };
   const output = value.output;
   if (!record(output) || !Object.hasOwn(ALI, output.task_status)) fail('response');
@@ -112,6 +109,5 @@ export function normalizeProviderTask(name, id, value) {
   if (!Object.hasOwn(map, raw)) fail('response');
   const result = { kind: 'video-task', taskId: id, state: map[raw] };
   if (result.state === 'succeeded') result.source = { type: 'url', value: remoteUrl(name === 'ark-video' ? output.content?.video_url : output.video_url) };
-  // Provider message/error/usage/raw URL metadata never become public error text.
   return result;
 }

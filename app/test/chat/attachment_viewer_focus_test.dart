@@ -79,7 +79,6 @@ void main() {
         await tester.showKeyboard(find.byType(TextField));
         expect(rig.focus.hasFocus, isTrue);
         if (hiddenKeyboard) {
-          // A hidden Android keyboard need not clear Flutter's focused child.
           tester.testTextInput.hide();
         } else {
           rig.focus.unfocus();

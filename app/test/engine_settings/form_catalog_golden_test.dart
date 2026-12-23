@@ -1,6 +1,3 @@
-// Opt-in only. Owner uses complete product fonts/icons and generates baselines:
-// flutter test --dart-define=W3_GOLDENS=true --update-goldens \
-//   test/engine_settings/form_catalog_golden_test.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

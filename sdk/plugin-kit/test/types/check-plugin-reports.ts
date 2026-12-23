@@ -1,6 +1,5 @@
 import { checkPlugin, type PluginReport } from '../../types/check.js'
 
-// This is the public shape returned when package.json cannot be read.
 const unreadableReport: PluginReport = {
   kind: 'plugin',
   target: '/fixture/missing-plugin',

@@ -1,7 +1,3 @@
-// Hooks the shell wires in: keep DS Bot's
-// notifications alive with the shell, and open a Bot or group from a tapped
-// notification.
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,9 +7,6 @@ import '../../state/notify_state.dart';
 import 'bot_chat_page.dart';
 import 'room_chat_page.dart';
 
-/// Draws nothing. Placed in the shell, it keeps the DS Bot connection and its
-/// inbox alive so notices become notifications, and reconnects the feed when
-/// the app comes back.
 class BotAlertsHost extends ConsumerStatefulWidget {
   const BotAlertsHost({super.key});
 
@@ -46,8 +39,6 @@ class _BotAlertsHostState extends ConsumerState<BotAlertsHost> with WidgetsBindi
   }
 }
 
-/// Opens the Bot or group a tapped notification names; false for any other
-/// notification, which the chat handles.
 bool openDsBotTap(BuildContext context, NotifyTap tap) {
   final kind = tap.kind;
   if (kind != dsBotTapBot && kind != dsBotTapRoom) return false;

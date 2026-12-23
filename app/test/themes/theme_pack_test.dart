@@ -141,7 +141,6 @@ void main() {
       ThemeShapeSpec.parse({...manifest['shapes']! as Map, 'bubbleRadius': null, 'bubblePadH': 12}),
     );
 
-    // One distinct value per token proves the key list, getters and constructor stay aligned.
     for (final (index, key) in ThemeColorOverrides.tokenKeys.indexed) {
       final one = const ThemeColorOverrides().withToken(key, 0xFF000000 + index);
       expect(one[key], 0xFF000000 + index);
@@ -264,16 +263,15 @@ void main() {
       'surfaces': {'backdropImage': 'rain.gif'},
       'components': {'assistantAvatar': 'bot.webp', 'userAvatar': 'me.png'},
     });
-    // Header, logical screen, a graphic control extension, then the first frame's descriptor.
     Uint8List gifOf(int screen, int frame) => Uint8List.fromList([
-      ...'GIF89a'.codeUnits, screen & 0xFF, screen >> 8, screen & 0xFF, screen >> 8, 0, 0, 0, //
+      ...'GIF89a'.codeUnits, screen & 0xFF, screen >> 8, screen & 0xFF, screen >> 8, 0, 0, 0,
       0x21, 0xF9, 4, 0, 0, 0, 0, 0,
       0x2C, 0, 0, 0, 0, frame & 0xFF, frame >> 8, frame & 0xFF, frame >> 8, 0, 2, 2, 0x4C, 0x01, 0, 0x3B,
     ]);
     final gif = gifOf(1, 1);
     Uint8List webpOf(int w, int h) => Uint8List.fromList([
       ...'RIFF'.codeUnits, 22, 0, 0, 0, ...'WEBP'.codeUnits, ...'VP8X'.codeUnits, 10, 0, 0, 0, 0, 0, 0, 0,
-      (w - 1) & 0xFF, ((w - 1) >> 8) & 0xFF, 0, (h - 1) & 0xFF, ((h - 1) >> 8) & 0xFF, 0, //
+      (w - 1) & 0xFF, ((w - 1) >> 8) & 0xFF, 0, (h - 1) & 0xFF, ((h - 1) >> 8) & 0xFF, 0,
     ]);
     final webp = webpOf(64, 64);
     final png = workshopPng(8, 8);
@@ -284,12 +282,9 @@ void main() {
       {'rain.gif': webp, 'bot.webp': webp, 'me.png': png},
       {'rain.gif': gif, 'bot.webp': png, 'me.png': png},
       {'rain.gif': gif, 'bot.webp': webp, 'me.png': gif},
-      // A canvas past the PNG limits, declared by a few bytes of header.
       {'rain.gif': gif, 'bot.webp': webpOf(5000, 16), 'me.png': png},
       {'rain.gif': gifOf(4096 + 1, 1), 'bot.webp': webp, 'me.png': png},
-      // A first frame larger than the screen it declares: the decoder grows the canvas to fit.
       {'rain.gif': gifOf(1, 8192), 'bot.webp': webp, 'me.png': png},
-      // No frame at all.
       {
         'rain.gif': Uint8List.fromList([...'GIF89a'.codeUnits, 1, 0, 1, 0, 0, 0, 0, 0x3B]),
         'bot.webp': webp,
@@ -303,7 +298,7 @@ void main() {
   test('validator checks referenced PNGs and OTF/TTF fonts and rejects invalid archives', () {
     final pngBytes = workshopPng(8, 8);
     final fontBytes = Uint8List.fromList([
-      0x4F, 0x54, 0x54, 0x4F, // 'OTTO'
+      0x4F, 0x54, 0x54, 0x4F,
       0, 1, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4,
     ]);
     final manifest = {
@@ -385,26 +380,22 @@ void main() {
     );
     final savedWithAsset = await library.saveCustom(withTexture, assets: {'paper-grain.png': textureBytes});
     expect(savedWithAsset.id, 'user-warm-editorial');
-    // Creating a new theme with allowOverwrite: false must reject collisions.
     await expectLater(
       () => library.saveCustom(withTexture, assets: {'paper-grain.png': textureBytes}, allowOverwrite: false),
       throwsA(isA<ThemeImportException>()),
     );
-    // Re-saving without passing assets again preserves existing referenced files.
     final saved = await library.saveCustom(savedWithAsset.copyWith(name: '暖纸手稿 v2'), editingLocalId: savedWithAsset.id);
     expect(saved.id, 'user-warm-editorial');
     expect(saved.name, '暖纸手稿 v2');
     expect(saved.surfaces.backdropImage, 'paper-grain.png');
     expect((await library.list()).single.id, 'user-warm-editorial');
 
-    // Public ID starting with 'user-' maps reversibly without colliding with the stripped ID.
     final prefixed = ThemePack.paper.copyWith(id: 'user-warm-editorial', name: 'Prefixed Public');
     final savedPrefixed = await library.saveCustom(prefixed, allowOverwrite: false);
     expect(savedPrefixed.id, 'user-user-warm-editorial');
     expect(savedPrefixed.publicId, 'user-warm-editorial');
     expect((await library.list()).map((t) => t.id).toSet(), {'user-warm-editorial', 'user-user-warm-editorial'});
 
-    // Adding a Workshop cover renames colliding artwork named preview.png automatically.
     final withPreviewArtwork = custom.copyWith(
       id: 'cover-rename',
       surfaces: const ThemeSurfaceSpec(preset: ThemeSurfacePreset.paper, backdropImage: 'preview.png'),
@@ -489,7 +480,6 @@ void main() {
     expect(pack.components.turnDivider, ThemeTurnDivider.fade);
     expect(ThemePack.parse(pack.toJson()), pack);
 
-    // Defaults stay omitted from JSON for schema compactness and backwards compatibility.
     const defaults = ThemePack(id: 'clean', name: 'Clean');
     expect((defaults.toJson()['surfaces'] as Map).containsKey('backdropGradient'), isFalse);
     expect(defaults.toJson().containsKey('shapes'), isFalse);

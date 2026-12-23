@@ -11,8 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider/path_provider.dart';
 
-// Real Dart consumer, HTTP carrier and cache I/O. The HTTP server is an
-// explicit Session-file-service fixture, not a Native grant or a full Host.
 class _LoopbackBinding extends AutomatedTestWidgetsFlutterBinding {
   @override
   bool get overrideHttpClient => false;
@@ -101,8 +99,6 @@ void main() {
       platformCalls.add(call);
       expect(call.method, 'resolveGuest');
       expect(call.arguments, {'path': _logicalPath});
-      // The unchanged platform handler's observed logical-path result in
-      // 941-01. This is a channel carrier, not a rerun of that Native handler.
       return null;
     });
     messenger.setMockMethodCallHandler(_paths, (call) async {
@@ -154,8 +150,6 @@ void main() {
     } catch (error) {
       targetError = error;
     }
-    // One target call. Capture its actual result before assertions or cleanup
-    // so a baseline missing result cannot be confused with a preparation error.
     final observation = <String, Object?>{
       'targetCalls': 1,
       'targetAwaitSettled': true,
@@ -174,8 +168,6 @@ void main() {
     expect(targetError, isNull, reason: 'the actual Dart materialize call must return a file');
     expect(materialized, isNotNull);
     final target = materialized!;
-    // Fixed FNV-1a oracle for host-941, session-941 and the literal logical
-    // path. It is not computed with, or imported from, the product helper.
     final expectedDirectory = Directory('${cache.path}/artifacts/b68c0ce4');
     expect(target.path, '${expectedDirectory.path}/materialize-marker.txt');
     expect(await target.readAsBytes(), _bytes);

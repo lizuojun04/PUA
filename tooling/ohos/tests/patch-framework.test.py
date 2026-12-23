@@ -55,7 +55,6 @@ class PatchFrameworkTest(unittest.TestCase):
                 f'        editableText.{call};',
                 source,
             )
-        # The two switches, and the guard for an IME composing, which has no case to move.
         self.assertEqual(source.count('TargetPlatform.ohos'), 3)
         self.assertEqual(len(self.changes('text_selection.dart')), 5)
 

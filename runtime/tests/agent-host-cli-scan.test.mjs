@@ -1,5 +1,3 @@
-// Cross-platform CLI environment synthesis, custom path overrides, fast two-phase
-// scan, non-silent diagnostics, scanWsl persistence, and host/bridge parity.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -52,7 +50,6 @@ function fakeChildProcess({ stdout = '', exitCode = 0, delayMs = 0, error } = {}
   return child;
 }
 
-// ── cli-env.js unit tests ─────────────────────────────────────────────────────
 
 test('splitPathEnv strips matching quotes and drops empty entries on Windows and POSIX', () => {
   assert.deepEqual(
@@ -108,7 +105,6 @@ test('expandWindowsEnvVars expands nested variables, stops cycles, and caps recu
   assert.equal(expandWindowsEnvVars('%LOOP1%', lookup), '%LOOP1%');
   assert.equal(expandWindowsEnvVars('%SELF%', lookup), '%SELF%\\x');
   assert.equal(expandWindowsEnvVars('%UNKNOWN%\\bin', lookup), '%UNKNOWN%\\bin');
-  // Depth cap prevents runaway expansion past 32 levels.
   assert.equal(expandWindowsEnvVars('%D0%', lookup, 32), '%D32%');
 });
 
@@ -182,7 +178,6 @@ test('readPosixLoginShellEnv whitelists shell, falls back from -ilc to -lc, and 
     spawnImpl: (shell, args, opts) => {
       calls.push({ shell, args: args.slice(0, -1), detached: opts.detached, probeFlag: opts.env.PUA_SHELL_PROBE });
       const mark = opts.env.PUA_ENV_MARK;
-      // First attempt (-i -l -c) outputs only MOTD without sentinel, simulating hung/failed interactive rc.
       if (args.includes('-i')) return fakeChildProcess({ stdout: 'Welcome to zsh!\n', exitCode: 1 });
       const payload = JSON.stringify({ PATH: '/opt/homebrew/bin:/Users/tester/.local/bin', VOLTA_HOME: '/Users/tester/.volta', SHLVL: '2', PUA_SHELL_PROBE: '1' });
       return fakeChildProcess({ stdout: `Banner line\n${mark}${payload}${mark}\ntrailing noise\n`, exitCode: 0 });
@@ -200,7 +195,6 @@ test('readPosixLoginShellEnv whitelists shell, falls back from -ilc to -lc, and 
   assert.equal(Object.hasOwn(probed, 'SHLVL'), false);
   assert.equal(Object.hasOwn(probed, 'PUA_SHELL_PROBE'), false);
 
-  // Unknown shell outside whitelist falls back to safe default (/bin/sh on linux).
   const badShellCalls = [];
   await readPosixLoginShellEnv({
     baseEnv: { SHELL: '/usr/local/bin/evil-shell' },
@@ -267,7 +261,6 @@ test('PUA_NO_HOST_ENV_PROBE skips Windows registry and POSIX shell probes while 
   assert.deepEqual(splitPathEnv(mac.env.PATH, 'darwin'), ['/isolated/bin', '/app/node/bin']);
 });
 
-// ── cli-paths.js unit tests ───────────────────────────────────────────────────
 
 test('normalizeOverridePath validates input and CliPaths persists atomically', async t => {
   assert.equal(normalizeOverridePath(null), null);
@@ -292,7 +285,6 @@ test('normalizeOverridePath validates input and CliPaths persists atomically', a
   assert.deepEqual(JSON.parse(readFileSync(join(root, 'cli-paths.json'), 'utf8')), {});
 });
 
-// ── Hub / Routes / Commands tests (both host and bridge) ──────────────────────
 
 function makeHubFixture(t, Hub, commandsFactory, routesFactory, {
   detectImpl,
@@ -434,17 +426,14 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(byId['acp:gemini'].status, 'not-installed');
     assert.equal(byId['acp:gemini'].cliFound, false);
 
-    // Subsequent full scan must still probe because fast results are not cached in #detected.
     const full = await f.commands.list({ wsl: false });
     assert.equal(f.detectCalls.length, 3);
     assert.equal(full.backends.find(b => b.id === 'codex').status, 'ready');
 
-    // Warm full cache is reused directly in subsequent mode=fast calls.
     const warmFast = await f.commands.list({ mode: 'fast', wsl: false });
     assert.equal(f.detectCalls.length, 3);
     assert.equal(warmFast.backends.find(b => b.id === 'codex').status, 'ready');
 
-    // Invalid mode or wsl query param returns 400 bad-request.
     await f.route.handle({ method: 'GET' }, {}, '/pua/v1/agent-backends', new URL('http://fixture/pua/v1/agent-backends?mode=bogus'));
     assert.equal(f.getReply().status, 400);
     assert.equal(f.getReply().body.error.code, 'bad-request');
@@ -494,7 +483,6 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     const fakeBin = join(f.root, WINDOWS ? 'custom-gemini.exe' : 'custom-gemini');
     writeFileSync(fakeBin, 'stub', { mode: 0o755 });
 
-    // Set override on ACP preset.
     const setRes = await f.commands['backend-path-set']({ backend: 'acp:gemini', path: `"${fakeBin}"` });
     assert.equal(setRes.backend, 'acp:gemini');
     assert.equal(setRes.overridePath, fakeBin);
@@ -504,12 +492,10 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(setRes.item.executablePath, fakeBin);
     assert.ok(invalidated >= 1);
 
-    // Opening a session passes the overridden spec.command and host.executableOverride.
     await f.hub.start({ backendId: 'acp:gemini', target: { kind: 'create', cwd: f.root } });
     assert.equal(f.openCalls.at(-1).command, fakeBin);
     assert.equal(f.openCalls.at(-1).host.executableOverride, fakeBin);
 
-    // Set override on Codex -> injects CODEX_EXECUTABLE and executableOverride on open().
     const fakeCodex = join(f.root, WINDOWS ? 'my-codex.cmd' : 'my-codex');
     writeFileSync(fakeCodex, WINDOWS ? '@echo off\r\nexit /b 0\r\n' : '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     const codexRes = await f.commands['backend-path-set']({ backend: 'codex', path: fakeCodex });
@@ -518,7 +504,6 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(f.openCalls.at(-1).host.executableOverride, fakeCodex);
     assert.equal(f.openCalls.at(-1).host.env.CODEX_EXECUTABLE, fakeCodex);
 
-    // Auth/login also honors the custom overridePath even when PATH does not contain the CLI.
     const fakeLoginCodex = join(f.root, WINDOWS ? 'login-codex.cmd' : 'login-codex');
     const loginJs = join(f.root, 'login-codex.js');
     writeFileSync(loginJs, 'if (process.argv.slice(2).join(" ") === "login status") process.exit(0); process.exit(1);\n');
@@ -543,7 +528,6 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
       if (savedCodexKey !== undefined) process.env.CODEX_API_KEY = savedCodexKey;
     }
 
-    // acp:pi overridePath pointing to pi-acp still resolves sibling `pi` for host login.
     const piDir = join(f.root, 'pi-bundle');
     const piEntryDir = join(piDir, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle');
     mkdirSync(piEntryDir, { recursive: true });
@@ -559,11 +543,9 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     });
     assert.equal(piLogin.installed('acp:pi'), true, 'acp:pi override pointing to pi-acp resolves sibling pi');
 
-    // Validation rejects unknown backend and control characters.
     await assert.rejects(f.commands['backend-path-set']({ backend: 'acp:nope', path: fakeBin }), { code: 'unknown-backend' });
     await assert.rejects(f.commands['backend-path-set']({ backend: 'codex', path: 'bad\0path' }), { code: 'bad-request' });
 
-    // Clearing override with null restores default command and re-detects.
     const cleared = await f.commands['backend-path-set']({ backend: 'acp:gemini', path: null });
     assert.equal(cleared.overridePath, null);
     assert.equal(cleared.item.overridePath, undefined);
@@ -579,14 +561,12 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(updated.scanWsl, false);
     assert.throws(() => f.commands.settings({ scanWsl: 'yes' }), { code: 'bad-request' });
 
-    // Persisted value survives a brand new Hub against the same dataRoot.
     const hub2 = new Hub({ dataRoot: f.root, load: async () => { throw new Error('must not load'); } });
     t.after(() => hub2.dispose());
     assert.equal((await hub2.settings()).scanWsl, false);
   });
 }
 
-// ── dsh.js & package-install.js quoted PATH tests ─────────────────────────────
 
 test('findDsh and managerCommand locate binaries inside quoted PATH directories with spaces', t => {
   const root = makeTempDir(t, 'quoted-path-');
@@ -608,7 +588,6 @@ test('findDsh and managerCommand locate binaries inside quoted PATH directories 
   }
 });
 
-// ── agent-host vs bridge mirror parity ────────────────────────────────────────
 
 test('agent-host and bridge lib/agents modules remain in sync', () => {
   const hostDir = new URL('../agent-host/lib/agents/', import.meta.url);
@@ -646,7 +625,6 @@ test('agent-host and bridge lib/agents modules remain in sync', () => {
   assert.equal(hostBundle, bridgeBundle, 'vendored agent-backends.mjs must stay identical between agent-host and bridge');
 });
 
-// ── End-to-end integration with real vendored agent-backends.mjs ──────────────
 
 test('real vendored agent-backends.mjs exports discovery API and drives mode=fast + full detect + backend-path-set end to end', async t => {
   const vendor = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
@@ -681,12 +659,10 @@ test('real vendored agent-backends.mjs exports discovery API and drives mode=fas
     { mode: 0o755 },
   );
 
-  // Synthetic Windows registry PATH containing the spaced quoted npm dir.
   const cliEnv = new CliEnvironmentManager({
     platform: process.platform,
     home: root,
     execPath: process.execPath,
-    // A real login shell can prepend the developer's own Codex to the fixture PATH.
     spawnImpl: (_shell, _args, { env }) => {
       const mark = env.PUA_ENV_MARK;
       return fakeChildProcess({ stdout: mark + JSON.stringify({ PATH: fakeNpmDir }) + mark });
@@ -700,7 +676,6 @@ test('real vendored agent-backends.mjs exports discovery API and drives mode=fas
   const savedPath = process.env.PATH;
   const savedCodexExec = process.env.CODEX_EXECUTABLE;
   delete process.env.CODEX_EXECUTABLE;
-  // On POSIX, simulate PATH containing the fake npm dir; on Windows, cliEnv injects it from registry!
   process.env.PATH = WINDOWS ? '' : fakeNpmDir;
   t.after(() => {
     process.env.PATH = savedPath;
@@ -712,7 +687,6 @@ test('real vendored agent-backends.mjs exports discovery API and drives mode=fas
   t.after(() => hub.dispose());
   const commands = hostCommands(hub);
 
-  // Phase 1: mode=fast locates codex via registry-synthesized PATH and reads packageVersion with zero subprocesses.
   const fast = await commands.list({ mode: 'fast', only: ['codex'], wsl: false });
   const fastCodex = fast.backends.find(b => b.id === 'codex');
   assert.equal(fastCodex.status, 'checking');
@@ -720,7 +694,6 @@ test('real vendored agent-backends.mjs exports discovery API and drives mode=fas
   assert.equal(fastCodex.executablePath, codexLauncher);
   assert.equal(fastCodex.version, '0.199.1');
 
-  // Phase 2: full detection runs real vendored codexBackend.detect(host) with host.env.
   const full = await commands.list({ only: ['codex'], wsl: false });
   const fullCodex = full.backends.find(b => b.id === 'codex');
   assert.equal(fullCodex.installed, true);
@@ -728,7 +701,6 @@ test('real vendored agent-backends.mjs exports discovery API and drives mode=fas
   assert.equal(fullCodex.executablePath, codexLauncher);
   assert.equal(fullCodex.version, '0.199.1');
 
-  // Setting a nonexistent overridePath marks codex as broken (never silently falls back to PATH).
   const missingPath = join(root, 'does-not-exist-codex.exe');
   const broken = await commands['backend-path-set']({ backend: 'codex', path: missingPath });
   assert.equal(broken.overridePath, missingPath);
@@ -737,7 +709,6 @@ test('real vendored agent-backends.mjs exports discovery API and drives mode=fas
   assert.equal(broken.item.overridePath, missingPath);
   assert.ok(broken.item.diagnostic);
 
-  // Clearing override restores auto-discovery and ready status.
   const restored = await commands['backend-path-set']({ backend: 'codex', path: '' });
   assert.equal(restored.overridePath, null);
   assert.equal(restored.item.installed, true);

@@ -1,10 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// dsh_client carrier over an authenticated ds-harness-remote connection: maps
-// DshRpc / DshMux onto the Typert Remote tunnel RPCs (`harness.remote.call`,
-// `harness.remote.stream.open|close`, `harness.remote.transfer.*`) and events
-// (`harness.remote.frame`, `harness.remote.stream.closed`).
 library;
 
 import 'dart:async';
@@ -22,34 +17,14 @@ import '../util/bytes.dart';
 part 'remote_endpoints.dart';
 part 'workspace_download.dart';
 
-/// Omit binary results from diagnostics, including base64 on older Hosts.
-const Set<String> base64ResultEndpoints = {'workspaceFiles/readBytes', 'officeToPdf/render', 'officeKit/render', agentBackendsImageEndpoint};
+const Set<String> base64ResultEndpoints = {'workspaceFiles/readBytes', 'officeKit/render', agentBackendsImageEndpoint};
 
-String _hostEndpoint(String endpoint, String? version) {
-  final relocation = switch (endpoint) {
-    'models/catalog' => ('0.2.3-alpha.4', 'session/modelCatalog'),
-    'models/initializeDefaultModel' => ('0.2.3-alpha.4', 'session/initializeDefaultModel'),
-    'officeKit/render' => ('0.2.2-rc.2', 'officeToPdf/render'),
-    'officeKit/generation' => ('0.2.2-rc.2', 'officeToPdf/generation'),
-    _ => null,
-  };
-  // Old Host plugins reject unknown names before the Gateway can report a
-  // missing endpoint. Use this connection's authenticated descriptor first.
-  if (relocation == null || (version != null && compareSemver(version, relocation.$1) >= 0)) return endpoint;
-  return relocation.$2;
-}
-
-/// Requests above this go through `harness.remote.transfer.*`.
 const int directRemoteCallBytes = 2 * 1024 * 1024;
 
-/// Decoded bytes per transfer chunk.
 const int remoteTransferChunkBytes = 512 * 1024;
 
-/// Largest transferred request or response.
 const int maxRemoteTransferBytes = 288 * 1024 * 1024;
 
-/// One live, authenticated connection to a Host, after
-/// `harness.transport.describe`.
 class RemoteHostSession {
   RemoteHostSession({
     required this.rpc,
@@ -63,22 +38,15 @@ class RemoteHostSession {
 
   final RemoteRpcClient rpc;
 
-  /// `harness.transport.describe` capabilities (`harness.remote.v3`,
-  /// `harness.remote.transfer.v1`, `remote.history.compact.v1`,
-  /// `harness.terminal.v1`, ...).
   final List<String> capabilities;
   final Object? workspaceTypes;
 
-  /// Fresh authorized descriptor for this connection, never a cached listing.
   final String? harnessVersion;
   final String transport;
 
-  /// Initial payload-free snapshot; [inspectNetwork] refreshes native stats
-  /// on demand without sending a health probe or starting a polling timer.
   final RemoteNetworkDiagnostics? networkDiagnostics;
   final Future<RemoteNetworkDiagnostics> Function()? inspectNetwork;
 
-  // Generic transfer support is not evidence of file receipt support.
   bool _hasIssuedReceipt = false;
 
   bool get supportsTransfer => capabilities.contains('harness.remote.transfer.v1');
@@ -89,26 +57,8 @@ class RemoteHostSession {
   Future<void> close() => rpc.close();
 }
 
-/// Opens a [RemoteHostSession]; throws [RemoteConnectException].
-/// [previous] is the failure of the last attempt (e.g. `TOKEN_EXPIRED`
-/// asks the opener to refresh the access token first).
 typedef RemoteSessionOpener = Future<RemoteHostSession> Function(RemoteFailure? previous);
 
-/// [DshCarrier] over ds-harness-remote. Unary calls become
-/// `harness.remote.call`; each [DshMux] link is one secure connection whose
-/// logical streams map to `harness.remote.stream.*`. A lost data plane or
-/// refused recovery is reported as link loss, so [DshMux] reconnects (new
-/// connection, new `$events` generation, streams reopened) with its backoff.
-/// Lease-backed Control recovery keeps this link and its existing streams.
-///
-/// Differences from the local carrier that callers see:
-/// * only [harnessRemoteAllowlist] endpoints (others: `METHOD_NOT_ALLOWED`);
-/// * workspace files use the separate [WorkspaceUploadCarrier] protocol;
-/// * no uplink items on streams ([supportsUplink] is false);
-/// * requests above 2 MiB use chunked transfers (Host must declare
-///   `harness.remote.transfer.v1`); the message limit starts at 4 MiB;
-/// * Host / tunnel refusals (`METHOD_NOT_ALLOWED`, `RPC_TIMEOUT`,
-///   `RATE_LIMITED`, ...) surface as `{ok: false}` [DshRemoteException]s.
 class RemoteTunnelCarrier extends DshCarrier
     with _WorkspaceDownload
     implements WorkspaceUploadCarrier, InlineFileUploadCarrier, SessionListCarrier {
@@ -126,15 +76,10 @@ class RemoteTunnelCarrier extends DshCarrier
   final String hostId;
   final RemoteSessionOpener _open;
 
-  /// Ordinary unary deadline. Speech recognition has its own budget.
   @override
   final Duration callTimeout;
   final Duration streamControlTimeout;
 
-  /// `harness.transport.describe` health probe cadence and deadline. The
-  /// periodic probe is skipped while the Host keeps sending: a busy channel is
-  /// a live one, and a probe queued behind a large transfer on a slow link
-  /// could time out and tear down a healthy connection.
   final Duration healthInterval;
   final Duration healthTimeout;
   final DshTracer? _tracer;
@@ -166,7 +111,10 @@ class RemoteTunnelCarrier extends DshCarrier
   @override
   bool canSendInlineFile(Map<String, Object?> args, int encodedDataBytes) {
     final live = _session;
-    if (live != null && !live.isClosed && live.supportsTransfer && (!supportsWorkspaceUpload || live._hasIssuedReceipt)) {
+    if (live != null &&
+        !live.isClosed &&
+        live.supportsTransfer &&
+        (!supportsWorkspaceUpload || live._hasIssuedReceipt)) {
       return true;
     }
     final overhead = utf8ByteLength(jsonEncode(_request('fileUploads/upload', args)));
@@ -177,16 +125,12 @@ class RemoteTunnelCarrier extends DshCarrier
   bool get supportsWorkspaceUpload =>
       !_closed && _session?.isClosed == false && _session!.capabilities.contains('workspace.upload.v1');
 
-  // Absolute protocol bound only. The Host authoritatively checks its current
-  // path and supported limit; do not infer either from a claimed P2P session.
   @override
   int get maxWorkspaceUploadBytes => 1024 * 1024 * 1024;
 
-  /// The live connection, if any.
   @override
   RemoteHostSession? get session => _session;
 
-  /// Capabilities of the live (or last) Host connection.
   List<String> get capabilities => _lastCapabilities;
 
   @override
@@ -195,31 +139,24 @@ class RemoteTunnelCarrier extends DshCarrier
 
   RemoteFailure? get lastFailure => _lastFailure;
 
-  /// Every failed attempt or dropped connection.
   Stream<RemoteFailure> get failures => _failures.stream;
 
-  /// Every newly established connection.
   Stream<RemoteHostSession> get sessions => _sessions.stream;
 
   bool get isClosed => _closed;
 
-  // ---------------------------------------------------------------------------
-  // Connection state (derived from the attached mux + carrier failures)
 
   final StreamController<RemoteConnectionState> _states = StreamController.broadcast();
   RemoteConnectionState? _state;
   StreamSubscription<DshConnectionState>? _muxStates;
   StreamSubscription<RemoteFailure>? _failureStates;
 
-  /// connecting / connected / reconnecting / failed / closed, with the
-  /// failure behind each non-connected state. Requires [attachMux].
   Stream<RemoteConnectionState> get states => _states.stream;
 
   RemoteConnectionState? get state => _state;
 
   DshMux? _mux;
 
-  /// Derives [states] from [mux] (the [DshClient.mux] using this carrier).
   void attachMux(DshMux mux) {
     _mux = mux;
     _muxStates?.cancel();
@@ -267,8 +204,6 @@ class RemoteTunnelCarrier extends DshCarrier
     _ => RemoteFailure('CONNECTION_FAILED', '$error', retryable: true),
   };
 
-  // ---------------------------------------------------------------------------
-  // Session management
 
   Future<RemoteHostSession> _ensureSession() {
     if (_closed) return Future.error(const DshClosedException('remote carrier closed'));
@@ -278,9 +213,6 @@ class RemoteTunnelCarrier extends DshCarrier
   }
 
   Future<RemoteHostSession> _openSession() async {
-    // A terminal failure (identity mismatch, replaced by another client,
-    // signed out, ...) sticks until [reconnect]: never fight over the
-    // connection or retry into a refused identity.
     final sticky = _lastFailure;
     if (sticky != null && !sticky.retryable) throw _toDshException(sticky);
     final RemoteHostSession session;
@@ -325,7 +257,6 @@ class RemoteTunnelCarrier extends DshCarrier
     });
   }
 
-  /// Checks an established tunnel now; simultaneous checks share one RPC.
   Future<bool> probe({Duration? timeout}) {
     final session = _session;
     if (session == null) return Future.value(true);
@@ -337,8 +268,8 @@ class RemoteTunnelCarrier extends DshCarrier
     try {
       await session.rpc.call('harness.transport.describe', const <String, Object?>{}, timeout: timeout);
     } on RemoteRpcException catch (error) {
-      if (!error.isLocal || _session != session) return true; // a Host answer is a healthy channel
-      if (error.code == 'RATE_LIMITED') return true; // No RPC slot was available to send the probe.
+      if (!error.isLocal || _session != session) return true;
+      if (error.code == 'RATE_LIMITED') return true;
       _recordFailure(RemoteFailure('CONNECTION_FAILED', 'Health check failed: ${error.message}', retryable: true));
       await session.close();
       return false;
@@ -346,9 +277,6 @@ class RemoteTunnelCarrier extends DshCarrier
     return true;
   }
 
-  /// Clears a terminal failure and reconnects now (after the user fixed
-  /// the cause: signed in again, re-trusted the Host, or wants this device
-  /// to take the connection back).
   void reconnect() {
     _lastFailure = null;
     final mux = _mux;
@@ -372,8 +300,6 @@ class RemoteTunnelCarrier extends DshCarrier
       ? DshTransportException('${failure.code}: ${failure.message}', failure)
       : DshCarrierRefusedException(failure.code, failure.message);
 
-  // ---------------------------------------------------------------------------
-  // Unary calls
 
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) =>
@@ -404,7 +330,6 @@ class RemoteTunnelCarrier extends DshCarrier
     final speech = endpoint == 'speech/transcribe';
     final clock = speech && timeout != null ? (Stopwatch()..start()) : null;
     final session = await _ensureSession();
-    endpoint = _hostEndpoint(endpoint, session.harnessVersion);
     final request = _request(endpoint, args);
     if (archivedFilter != null && session.capabilities.contains(SessionArchiveFilter.capability)) {
       request['archivedFilter'] = archivedFilter.name;
@@ -424,11 +349,12 @@ class RemoteTunnelCarrier extends DshCarrier
           session.capabilities.contains('workspace.read.binary.v1')) {
         response = await _readWorkspaceBinary(session, args, timeout ?? callTimeout);
       } else if ((encoded != null && encoded.length > directRemoteCallBytes) || forceTransfer) {
-        // A Bot state request may initialize the Bot. Choose transfer before dispatch.
         response = await _callTransferred(session, endpoint, encoded!, timeout, clock: clock);
       } else {
         try {
-          final budget = clock != null ? _remaining(timeout!, clock) : timeout ?? (speech ? _speechTimeout : callTimeout);
+          final budget = clock != null
+              ? _remaining(timeout!, clock)
+              : timeout ?? (speech ? _speechTimeout : callTimeout);
           response = await session.rpc.call('harness.remote.call', request, timeout: budget);
         } on RemoteRpcException catch (error) {
           if (!error.isLocal && _dispatchRefusals.contains(error.code)) {
@@ -453,10 +379,12 @@ class RemoteTunnelCarrier extends DshCarrier
       final receipt = asString(asMap(result.value)?['receiptId']);
       if (receipt != null && receipt.trim().isNotEmpty) session._hasIssuedReceipt = true;
     }
-    _tracer?.call(DshTraceEntry('in', 'rpc', {
-      'endpoint': endpoint,
-      if (!privatePayload && !base64ResultEndpoints.contains(endpoint)) 'body': response,
-    }));
+    _tracer?.call(
+      DshTraceEntry('in', 'rpc', {
+        'endpoint': endpoint,
+        if (!privatePayload && !base64ResultEndpoints.contains(endpoint)) 'body': response,
+      }),
+    );
     return result;
   }
 
@@ -471,9 +399,6 @@ class RemoteTunnelCarrier extends DshCarrier
     return left;
   }
 
-  /// Host refusals become `{ok: false}`; local deadline/loss become
-  /// [DshTransportException] (the call's outcome is unknown: do not blindly
-  /// retry mutations).
   @override
   RpcError _foldRpcFailure(String endpoint, RemoteRpcException error, {bool direct = false}) {
     if (error.isLocal && error.code != 'FRAME_TOO_LARGE' && error.code != 'RATE_LIMITED') {
@@ -485,8 +410,6 @@ class RemoteTunnelCarrier extends DshCarrier
       );
     }
     final details = asMapOrEmpty(error.details);
-    // An RPC error from transfer.* names a failed transport step, not a
-    // pre-dispatch rejection of the enclosed operation. Keep its real code.
     final indirectRefusal = !direct && _dispatchRefusals.contains(error.code);
     return RpcError(
       DshRemoteException(error.code, error.message, {
@@ -535,7 +458,6 @@ class RemoteTunnelCarrier extends DshCarrier
     final transferId = uuidV7();
     final totalChunks = (encoded.length + remoteTransferChunkBytes - 1) ~/ remoteTransferChunkBytes;
     final speech = endpoint == 'speech/transcribe';
-    // The Host starts recognition at commit, after the audio upload.
     final total = timeout ?? _speechTimeout + Duration(seconds: totalChunks > 30 ? totalChunks * 2 : 60);
     final watch = clock ?? (speech ? (Stopwatch()..start()) : null);
     Duration budget({bool commit = false}) {
@@ -605,8 +527,6 @@ class RemoteTunnelCarrier extends DshCarrier
       if (decoded == null) throw DshProtocolException('$endpoint: remote transfer is not JSON');
       return decoded;
     } finally {
-      // An open timeout can follow allocation on the Host. Closing a missing
-      // UUID is harmless; keep cleanup on this request's original connection.
       unawaited(
         rpc
             .call('harness.remote.transfer.close', {'transferId': transferId}, timeout: const Duration(seconds: 5))
@@ -615,9 +535,6 @@ class RemoteTunnelCarrier extends DshCarrier
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Workspace files (independent top-level RPCs, not Gateway endpoints).
-  // Wire contract: plugin 0.6.2, ds-harness-remote commit 479b943.
 
   @override
   Future<WorkspaceUploadedFile> uploadWorkspaceFile(String sessionId, List<int> bytes, {required String name}) async {
@@ -683,7 +600,6 @@ class RemoteTunnelCarrier extends DshCarrier
       final result = asMap(await _workspaceUploadCall(session, 'workspace.upload.commit', scope));
       final finalName = result?['name'];
       if (finalName is! String ||
-          // The Host may append the longest collision suffix, ' (9999)'.
           !_safeWorkspaceUploadName(finalName, maxBytes: 227) ||
           result?['path'] != './$finalName' ||
           result?['bytes'] != totalBytes ||
@@ -694,8 +610,6 @@ class RemoteTunnelCarrier extends DshCarrier
       return WorkspaceUploadedFile(name: finalName, path: './$finalName', bytes: totalBytes);
     } finally {
       if (!committed) {
-        // Even an open timeout can leave an allocation. Never reconnect or
-        // replay a mutation; abort only this UUID on its original connection.
         unawaited(
           session.rpc
               .call('workspace.upload.abort', scope, timeout: const Duration(seconds: 5))
@@ -723,7 +637,10 @@ class RemoteTunnelCarrier extends DshCarrier
   }
 
   static final RegExp _unsafeWorkspaceNameChars = RegExp(r'[\x00-\x1f\x7f/\\<>:"|?*]');
-  static final RegExp _reservedWorkspaceName = RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)', caseSensitive: false);
+  static final RegExp _reservedWorkspaceName = RegExp(
+    r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)',
+    caseSensitive: false,
+  );
 
   static bool _safeWorkspaceUploadName(String name, {int maxBytes = 220}) =>
       name.isNotEmpty &&
@@ -736,8 +653,6 @@ class RemoteTunnelCarrier extends DshCarrier
       !name.startsWith('.dsh-upload-') &&
       !_reservedWorkspaceName.hasMatch(name);
 
-  // ---------------------------------------------------------------------------
-  // Links
 
   @override
   Future<DshMuxLink> openLink(MuxOptions options) async {
@@ -753,7 +668,6 @@ class RemoteTunnelCarrier extends DshCarrier
     final session = _session;
     _session = null;
     await session?.close();
-    // Let the mux's final `closed` state through before detaching.
     await Future<void>.delayed(Duration.zero);
     await _muxStates?.cancel();
     await _failureStates?.cancel();
@@ -761,17 +675,13 @@ class RemoteTunnelCarrier extends DshCarrier
       _state = RemoteConnectionState(RemoteConnectionPhase.closed, hostId: hostId, at: DateTime.now());
       _states.add(_state!);
     }
-    // Stop publishing now; paused observers own delivery of their final events.
-    // Waiting for their done notification would hold up logout and Host changes.
     unawaited(_failures.close());
     unawaited(_sessions.close());
     unawaited(_states.close());
   }
 }
 
-/// Remote-specific views of a [DshClient] built by `RemoteAccount.connectHost`.
 extension RemoteDshClient on DshClient {
-  /// The tunnel carrier, or `null` for a local client.
   RemoteTunnelCarrier? get remoteCarrier => switch (carrier) {
     final RemoteTunnelCarrier remote => remote,
     _ => null,
@@ -779,18 +689,15 @@ extension RemoteDshClient on DshClient {
 
   bool get isRemote => carrier is RemoteTunnelCarrier;
 
-  /// Connection states of a remote client (`null` for a local one).
   Stream<RemoteConnectionState>? get remoteStates => remoteCarrier?.states;
 }
 
-// A service's arbitrary details cannot establish a tunnel-level refusal.
 Map<String, Object?> _serviceDetails(Map<String, Object?> error) {
   final details = asMapOrEmpty(error['details']);
   if (error['code'] != 'METHOD_NOT_ALLOWED' || details['remote'] != true) return details;
   return {...details}..remove('remote');
 }
 
-/// One secure connection seen as a mux link.
 class _TunnelLink implements DshMuxLink {
   _TunnelLink(this._carrier, this._session);
 
@@ -836,8 +743,6 @@ class _TunnelLink implements DshMuxLink {
   void _queueEvent(RemoteEvent event) {
     final streamId = asString(asMap(event.data)?['streamId']);
     if (_closed || streamId == null || !_streams.contains(streamId)) return;
-    // Preserve frame/close ordering within one stream without blocking other
-    // streams while a large history item is downloaded.
     final pending = (_pendingFrames[streamId] ?? Future<void>.value()).then((_) => _onEvent(event)).catchError((
       Object error,
     ) {
@@ -916,12 +821,9 @@ class _TunnelLink implements DshMuxLink {
       }
       return frame;
     } finally {
-      // Releases Host backpressure even on malformed data or cancellation.
       try {
         await _rpc.call('harness.remote.transfer.close', {'transferId': id}, timeout: const Duration(seconds: 5));
-      } on Object {
-        /* The connection may already have gone away. */
-      }
+      } on Object catch (_) {}
     }
   }
 
@@ -951,10 +853,9 @@ class _TunnelLink implements DshMuxLink {
               },
             });
           case 'peer-disconnected':
-            // The Host tore down this connection's streams: treat as loss.
             _lose(const DshCarrierLostException('remote Host disconnected the stream'), null);
             unawaited(_carrier._closeSession(_session));
-          default: // completed, cancelled
+          default:
             _emit({'type': 'end', 'streamId': streamId});
         }
     }
@@ -978,7 +879,6 @@ class _TunnelLink implements DshMuxLink {
       return;
     }
     _streams.add(streamId);
-    endpoint = _hostEndpoint(endpoint, _session.harnessVersion);
     _rpc
         .call('harness.remote.stream.open', {
           'streamId': streamId,
@@ -991,9 +891,8 @@ class _TunnelLink implements DshMuxLink {
           onError: (Object error) {
             if (!_streams.remove(streamId)) return;
             if (error is RemoteRpcException && error.isTransportClosed) {
-              return; // link loss reports it
+              return;
             }
-            // The Host registers the stream before answering: release the slot.
             _closeRemote(streamId);
             final code = error is RemoteRpcException ? error.code : 'internal';
             final message = error is RemoteRpcException ? error.message : '$error';
@@ -1004,8 +903,10 @@ class _TunnelLink implements DshMuxLink {
                 'code': code,
                 'message': message,
                 'details': {
-                  if (error is RemoteRpcException && !error.isLocal && code == 'METHOD_NOT_ALLOWED')
-                    ...{'endpoint': endpoint, 'remote': true},
+                  if (error is RemoteRpcException && !error.isLocal && code == 'METHOD_NOT_ALLOWED') ...{
+                    'endpoint': endpoint,
+                    'remote': true,
+                  },
                   if (error is RemoteRpcException) ...asMapOrEmpty(error.details),
                 },
               },
@@ -1037,10 +938,6 @@ class _TunnelLink implements DshMuxLink {
   Future<void> close(int code, String reason) async {
     if (_closed) return;
     _closed = true;
-    // A link the mux abandons (ready timeout, $events closed, reconnect(),
-    // client close) takes its connection with it; the next link is fresh.
-    // Detach the session before the first await so an immediate reconnect
-    // cannot pick up this closing one.
     final closing = _carrier._closeSession(_session);
     await _events?.cancel();
     await closing;
@@ -1049,10 +946,6 @@ class _TunnelLink implements DshMuxLink {
 
 const _decodeTransferInBackgroundBytes = 256 * 1024;
 
-/// Returns `false` only when `utf8.encode(jsonEncode(value)).length` is
-/// provably `<= limit` and `value` consists solely of standard JSON values.
-/// Any non-standard value, non-finite double, deep nesting, or size upper bound
-/// exceeding [limit] returns `true` so the caller performs exact encoding.
 bool _mayExceedJsonBytes(Object? value, int limit) {
   var remaining = limit;
   bool walk(Object? node, int depth) {
@@ -1075,7 +968,6 @@ bool _mayExceedJsonBytes(Object? value, int limit) {
       return remaining < 0;
     }
     if (node is String) {
-      // Every UTF-16 code unit encodes to at most 6 bytes (`\uXXXX`) in JSON.
       remaining -= 2 + node.length * 6;
       return remaining < 0;
     }

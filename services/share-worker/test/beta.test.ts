@@ -187,15 +187,12 @@ describe('access keys', () => {
     const blocked = await fetchWorker(env, unlockReq(KEY));
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get('Retry-After')).toBe('600');
-    // One object per client, named by a hash: never the IP.
     expect(guards.objects.size).toBe(1);
     const [name, { storage }] = [...guards.objects.entries()][0]!;
     expect(name).toMatch(/^[0-9a-f]{32}$/);
     expect(storage.alarm).toBe(now + 600_000);
-    // Someone else is fine; right keys never count.
     expect((await fetchWorker(env, unlockReq(KEY, '203.0.113.50'))).status).toBe(200);
     for (let i = 0; i < 8; i++) expect((await fetchWorker(env, unlockReq(KEY, '203.0.113.51'))).status).toBe(200);
-    // Guessing on while blocked doesn't extend it; ten minutes later it's lifted.
     now += 9 * 60_000;
     expect((await fetchWorker(env, unlockReq('dsh-zzzzzzzz'))).status).toBe(429);
     now += 61_000;
@@ -217,7 +214,6 @@ describe('access keys', () => {
     now += 11 * 60_000;
     await guard.alarm();
     expect(storage.data.size).toBe(0);
-    // A pause longer than the window starts over.
     for (let i = 0; i < 5; i++) expect((await fetchWorker(env, unlockReq('dsh-zzzzzzzz'))).status).toBe(403);
     now += 11 * 60_000;
     expect((await fetchWorker(env, unlockReq('dsh-zzzzzzzz'))).status).toBe(403);
@@ -259,7 +255,6 @@ describe('signed links', () => {
     expect((await fetchWorker(env, req(fresh.url.replace(/sig=.{4}/, 'sig=AAAA')))).status).toBe(403);
     const otherSecret = await signLink('another-secret-0123456789abcdef0123', APK_PATH);
     expect((await fetchWorker(env, req(otherSecret.url))).status).toBe(403);
-    // A far-future expiry wasn't made by us, whatever the signature.
     const exp = Math.floor(Date.now() / 1000) + 86400;
     const forged = `${APK_PATH}?exp=${exp}&sig=${await linkSignature(SECRET, APK_PATH, exp)}`;
     expect((await fetchWorker(env, req(forged))).status).toBe(403);
@@ -299,7 +294,6 @@ describe('signed links', () => {
     expect(new Uint8Array(await resumed.arrayBuffer())).toEqual(apkBytes.slice(4000));
     expect(bucket.gets.length).toBe(gets);
 
-    // The edge copy is never reachable on its own.
     expect((await fetchWorker(env, req(`/__edge/beta/${VERSION}/${APK}`))).status).toBe(404);
     expect((await fetchWorker(env, req(APK_PATH))).status).toBe(401);
   });
@@ -325,7 +319,6 @@ describe('the app channel', () => {
     const revoked = 'dshc_' + 'C'.repeat(43);
     await grantChannel(revoked, { label: 'old', revoked: true });
     expect((await fetchWorker(env, req('/beta/update.json', { headers: bearer(revoked) }))).status).toBe(401);
-    // A signature buys a file, not the manifest.
     const { url } = await signLink(SECRET, '/beta/update.json');
     expect((await fetchWorker(env, req(url))).status).toBe(401);
 

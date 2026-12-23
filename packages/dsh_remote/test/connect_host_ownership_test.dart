@@ -47,7 +47,6 @@ void main() {
       if (state.phase == RemoteConnectionPhase.connecting) published.add(state.hostId);
     });
     addTearDown(states.cancel);
-    // The next choice is made during the real session's close, before Alpha can open.
     final beta = previous.remoteCarrier!.states
         .firstWhere((state) => state.phase == RemoteConnectionPhase.closed)
         .then((_) => select('Beta'));

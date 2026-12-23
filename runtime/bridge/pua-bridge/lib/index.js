@@ -1,21 +1,3 @@
-// pua-bridge, host half (docs/design/plugin-seams.md §5.2, §9.2).
-//
-//   GET  /pua/v1/inventory   wire format v1: release, packages with browser halves, the last
-//                               slot occupancy report and `routeGuard`, measured on every
-//                               read (see probeGuard)
-//   POST /pua/v1/occupancy   the browser half reports the live slot composition of its page
-//   GET  /pua/v1/capabilities protocol major and implemented route families (not permissions)
-//
-//   /pua/v1/{contributions,views,invoke,assets} + WS /pua/v1/stream
-//                               native plugin protocol v1 (docs/design/native-plugins-protocol.md),
-//                               backed by the `dshGo` service plugins get with ctx.inject(['dshGo'])
-//
-// Private bridge routes require the owner admitted by WebServer. Older hosts use
-// Connection's Host/Origin and credential check; without the dsh-app route guard,
-// the bridge also guards registered routes unless `guardRoutes: false`.
-//
-// Zero dependencies: the dsh-app runtime loads this file by absolute path, where no
-// @deepseek-ai package resolves.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -45,7 +27,6 @@ import { createDshAsk } from './agents/dsh-ask.js';
 export const name = "pua-bridge";
 
 const PREFIX = "/pua";
-/** Unauthenticated canary route: the guard self-test expects it to be refused without credentials. */
 const CANARY = "/pua-guard-canary";
 const GUARD_PROBE_TTL_MS = 10000;
 const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -74,8 +55,6 @@ const SPEECH_ROOT = `${PREFIX}/v1/speech`;
 const COMPANION_ROOT = `${PREFIX}/v1/companion`;
 const COMPANION_TASKS_ROOT = `${COMPANION_ROOT}/tasks`;
 
-// Keep 503 unavailable bodies lightweight so plugin-config.js and session-deletion.js
-// can be lazily imported on their first matching request.
 function sessionDeletionUnavailable(req) {
   try {
     const path = new URL(req.url ?? "/", "http://pua.invalid").pathname;
@@ -107,7 +86,6 @@ function hasPersistedCompanionTasks(facility) {
   return typeof facility?.dshGoOpenCompanionTasks === "function";
 }
 
-/** `@scope/name/sub` -> `@scope/name`, `name/sub` -> `name`; paths and `cordis:` rows -> undefined. */
 function packageOf(specifier) {
   if (typeof specifier !== "string" || specifier === "" || /^(\.|\/|file:|cordis:|[A-Za-z]:)/.test(specifier)) return undefined;
   const parts = specifier.split("/");
@@ -119,7 +97,6 @@ function cachePath() {
   return join(home, "cache", "pua-bridge", "occupancy.json");
 }
 
-/** A right pane tab type (`sidebar.right.pane.tab(.title)` occupants): what it is called, how it opens. */
 function sanitizeTab(t) {
   if (!isObject(t)) return undefined;
   const id = str(t.id, 214);
@@ -138,7 +115,6 @@ function sanitizeTab(t) {
   return out;
 }
 
-/** One occupant in wire format; entries the page could not attribute to a package are dropped. */
 function sanitizeOccupant(o) {
   if (!isObject(o)) return undefined;
   const pkg = str(o.package, 214);
@@ -160,7 +136,6 @@ function sanitizeOccupant(o) {
   return out;
 }
 
-/** Validated occupancy report, or a status code. */
 function parseReport(body) {
   if (!isObject(body) || !isObject(body.slots)) return 400;
   const bootRev = str(body.bootRev, 128);
@@ -210,7 +185,6 @@ function send(res, status, body) {
   res.end(text);
 }
 
-/** Owner admission for bridge routes, retaining the legacy Connection verdict. */
 function rejectionOf(ctx, req, peer) {
   const admission = requestAdmission(ctx, req, peer);
   if (admission !== undefined) {
@@ -221,13 +195,7 @@ function rejectionOf(ctx, req, peer) {
   return connection.requestRejection(req);
 }
 
-/**
- * Fallback guard for webservers without the dsh-app route-guard patch: wraps every route
- * already in the tables and every later registration. Returns the guard state.
- */
 function installFallbackGuard(webCtx, open) {
-  // New Connection hosts own route authentication in WebServer, including
-  // anonymous resources and the Peer passed to HTTP/upgrade handlers.
   const nativeAdmission = connection => typeof connection?.admit === "function"
     && typeof connection.requestRejection !== "function";
   if (nativeAdmission(webCtx.get("connection"))) return () => "native";
@@ -342,8 +310,6 @@ export function apply(ctx, config) {
     }
   };
 
-  // External agent sessions: one hub for the bridge's lifetime, served over HTTP/WS and Remote.
-  // Its sessions and DSH's talk to each other (agents/peers.js); agent hosts elsewhere reach DSH through ask.json.
   const ask = createDshAsk(() => ctx.get('sessionController'));
   ctx.effect(() => () => ask.close(), 'pua-bridge: ask_dsh');
   const agentHost = mountAgentHost(ctx, { skips: agent => isCompanion(agent) });
@@ -351,7 +317,6 @@ export function apply(ctx, config) {
   ctx.inject(['sessionController'], () => {
     void ask.publish().catch(error => ctx.logger?.warn?.(`ask_dsh discovery unavailable (${error?.code ?? 'failed'})`));
   });
-  // Native plugin protocol: the service exists whenever the bridge runs (no cost without plugins).
   const native = new NativeCore(ctx, effectiveLimits(options.native), VERSION);
   ctx.effect(() => () => native.dispose(), "pua-bridge: native core");
   ctx.provide("dshGo", native.service);
@@ -382,8 +347,6 @@ export function apply(ctx, config) {
   ctx.on('agent/disposed', ({ agent }) => companionPrompt.retire(agent));
   const companionSignals = createCompanionSignals(ctx);
   ctx.effect(() => () => companionSignals.dispose(), "pua-bridge: companion signals");
-  // HTTP writes and engine admission share exactly one store/coordinator per
-  // bridge generation. Missing or incompatible engine modules keep recall off.
   const companionStore = createCompanionStore();
   const companionContexts = createRecallContexts();
   let recallDisposed = false;
@@ -435,11 +398,8 @@ export function apply(ctx, config) {
       "pua-bridge: browser array copies");
     const routeGuardMode = options.guardRoutes === false ? () => "off" : installFallbackGuard(webCtx, open);
 
-    // Guard self-test: a credential-less request to an unauthenticated route registered like any
-    // plugin route must be refused before its handler runs. Measured, never assumed, because the
-    // app opens local web islands only when this holds.
     let canaryHits = 0;
-    let guardProbe;   // { at, ok }
+    let guardProbe;
     webCtx.effect(() => webCtx.webServer.register({
       kind: "exact",
       path: CANARY,
@@ -483,8 +443,6 @@ export function apply(ctx, config) {
         v: 1,
         bridge: VERSION,
         release: isObject(graph?.release) ? graph.release : null,
-        // bootRev names the boot graph the occupancy table was taken from; currentRev is the
-        // graph a page loaded now would boot (they differ after a plugin change -> probe).
         ...(occupancy === undefined ? {} : { bootRev: occupancy.bootRev }),
         currentRev,
         packages: packageList(webCtx, graph),
@@ -633,8 +591,6 @@ export function apply(ctx, config) {
           return send(res, error?.status ?? 400, { error: { code: error?.status === 413 ? "too-large" : "bad-request", message: error?.status === 413 ? "body too large" : "body is not JSON" } });
         }
         if (typeof report === "number") return send(res, report, { error: { code: report === 413 ? "too-large" : "bad-request", message: STATUS_CODES[report] } });
-        // A page whose bridge started late (HMR) cannot attribute older entries; it does not
-        // replace a better report of the same boot graph.
         const worse = occupancy !== undefined && occupancy.bootRev === report.bootRev
           && (report.unresolved ?? 0) > (occupancy.unresolved ?? 0);
         if (!worse) {

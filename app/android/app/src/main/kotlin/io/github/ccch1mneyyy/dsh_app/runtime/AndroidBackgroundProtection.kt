@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 
 import android.content.Context
 
-/** Optional resources owned by a live local turn, never by the persisted preferences alone. Main thread only. */
 internal class AndroidBackgroundProtection private constructor(private val app: Context) {
     private val prefs by lazy { app.getSharedPreferences("dsh_background_protection", Context.MODE_PRIVATE) }
     private var appVisible = false
@@ -59,7 +58,6 @@ internal class AndroidBackgroundProtection private constructor(private val app: 
         refresh()
     }
 
-    /** Tracks any live local turn regardless of selected shell host so WakeLock stays held. */
     fun setLocalWorkRunning(running: Boolean) {
         localWorkRunning = running
         service?.syncWakeLock()

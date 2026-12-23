@@ -21,7 +21,6 @@ for name,tree in [('bootstrap.ext4',root),('empty.ext4',None)]:
  r=subprocess.run(argv,capture_output=True);commands.append({'argv':argv,'exitCode':r.returncode});(out/(name+'.stderr')).write_bytes(r.stderr);assert r.returncode==0
  with target.open('rb') as src,(image/(name+'.gz')).open('wb') as dst:
   with gzip.GzipFile(fileobj=dst,filename='',mtime=0,mode='wb') as z:shutil.copyfileobj(src,z)
-# Guest system files belong to root whatever account runs this build.
 def rooted(info):info.uid=info.gid=0;info.uname=info.gname='root';return info
 with tarfile.open(image/'tools.block','w:gz',dereference=False) as t:
  for f in sorted(a.tools_root.iterdir()):t.add(f,arcname=f.name,filter=rooted)

@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
-// Local changes: blocking calls with timeouts; clickable-ancestor lookup before the gesture
-// fallback; directional scrolls; IME enter; injected gestures pass through the overlay and are
-// recorded in injectGuard so its confirm buttons can refuse them.
 
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
@@ -37,12 +34,10 @@ internal class Actuator(private val service: AccessibilityService, private val o
 
     fun close() { gestureThread.quitSafely() }
 
-    /** Try one node action; use a tap gesture only when neither node nor ancestor offers one. */
     fun click(node: AccessibilityNodeInfo, bounds: Box, screen: Box, long: Boolean,
               deadline: ActionDeadline? = null, allowed: (AccessibilityNodeInfo?) -> Boolean): Outcome {
         val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
         fun able(n: AccessibilityNodeInfo) = n.isEnabled && if (long) n.isLongClickable else n.isClickable
-        // A node click is our input too: confirm cards refuse accessibility clicks while it lasts.
         injectGuard.mark(0)
         if (able(node)) {
             if (!allowed(node) || deadline?.permits() == false) return Outcome(false, null)
@@ -50,9 +45,7 @@ internal class Actuator(private val service: AccessibilityService, private val o
             val ok = node.performAction(action)
             return Outcome(ok, if (ok) Via.NODE else null, attempted = true)
         }
-        // A disabled control does nothing; its clickable row would be a different target.
         if (!node.isEnabled) return Outcome(false, null)
-        // A text inside a clickable row: a finger there would hit the row.
         val rect = Rect()
         var parent: AccessibilityNodeInfo? = node.parent
         var depth = 0
@@ -72,12 +65,10 @@ internal class Actuator(private val service: AccessibilityService, private val o
         val ok = tap(point.first, point.second, long, start = { send ->
             allowed(null) && deadline?.permits() != false && run { attempted = true; send() }
         })
-        // Ordinary fallback keeps await's throw-and-clear interruption contract.
         if (Thread.interrupted()) throw InterruptedException()
         return Outcome(ok, if (ok) Via.GESTURE else null, attempted)
     }
 
-    /** A point of [bounds] that is on screen, preferring the centre. */
     private fun visiblePoint(bounds: Box, screen: Box): Pair<Int, Int>? {
         val clipped = bounds.intersect(screen)
         if (clipped.isEmpty) return null
@@ -95,11 +86,6 @@ internal class Actuator(private val service: AccessibilityService, private val o
         return gesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, durationMs)).build(), durationMs, start)
     }
 
-    /**
-     * Dispatches and waits for the gesture. The overlay is made untouchable first so the
-     * stroke reaches the app underneath, never the overlay; injectGuard covers the
-     * time it is in flight.
-     */
     fun gesture(description: GestureDescription, durationMs: Long, start: ((() -> Boolean) -> Boolean)? = null): Boolean {
         overlay.setPassThrough(true)
         try {
@@ -118,8 +104,6 @@ internal class Actuator(private val service: AccessibilityService, private val o
             try { latch.await(durationMs + 2_000, TimeUnit.MILLISECONDS) }
             catch (e: InterruptedException) {
                 if (start == null) throw e
-                // The main start may already have sent the gesture. Preserve unknown effect,
-                // never replay it or turn a cancelled callback wait into "not submitted".
                 Thread.currentThread().interrupt()
                 return false
             }
@@ -151,7 +135,6 @@ internal class Actuator(private val service: AccessibilityService, private val o
     fun hasNativeScroll(scrollBits: Int, horizontal: Boolean, direction: PhoneAction.Direction): Boolean =
         scrollAction(scrollBits, horizontal, direction) != null
 
-    /** Node scroll action for [direction] if the node offers one, else a swipe inside [bounds]. */
     fun scroll(node: AccessibilityNodeInfo?, scrollBits: Int, horizontal: Boolean, bounds: Box, screen: Box,
                direction: PhoneAction.Direction, deadline: ActionDeadline? = null, allowed: (AccessibilityNodeInfo?) -> Boolean): Outcome {
         if (node != null) {
@@ -162,7 +145,6 @@ internal class Actuator(private val service: AccessibilityService, private val o
                 return Outcome(ok, if (ok) Via.NODE else null, attempted = true)
             }
         }
-        // Keep clear of the status bar and the gesture-navigation strip at the bottom.
         val area = bounds.intersect(Box(screen.left, screen.top + screen.height / 20, screen.right, screen.bottom - screen.height * 6 / 100))
         if (area.isEmpty || area.height < 40 || area.width < 40) return Outcome(false, null)
         val cx = area.centerX
@@ -174,7 +156,6 @@ internal class Actuator(private val service: AccessibilityService, private val o
             allowed(null) && deadline?.permits() != false && run { attempted = true; send() }
         }
         val ok = when (direction) {
-            // DOWN = show what is below: the finger moves up.
             PhoneAction.Direction.DOWN -> swipe(cx, cy + dy, cx, cy - dy, start = start)
             PhoneAction.Direction.UP -> swipe(cx, cy - dy, cx, cy + dy, start = start)
             PhoneAction.Direction.RIGHT -> swipe(cx + dx, cy, cx - dx, cy, start = start)

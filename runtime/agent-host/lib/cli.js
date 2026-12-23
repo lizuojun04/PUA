@@ -12,9 +12,6 @@ export const help = `PUA
   pua [tui] [--agent ID] [--cwd PATH] [--profile NAME] [--host SSH_ALIAS]
   pua chat --agent ID [--cwd PATH] | attach KEY | restore [LAYOUT]
   pua agent list | session list [--agent ID] | attach --agent ID --session ID
-  pua task list | create --lead ID [--with ID,ID@HOST] [--cwd PATH] TEXT | show ID | stop ID | say ID TEXT | rename ID TITLE | delete ID --yes
-  pua job run [--name NAME] [--cwd PATH] [--slurm] -- PROGRAM ARGS...
-  pua job list | logs ID | stop ID
   pua host list | add SSH_ALIAS | remove SSH_ALIAS | link SSH_ALIAS [--background] | unlink SSH_ALIAS
     link keeps Hive connected until Ctrl+C. Use --background to return to the shell.
   pua connect SSH_ALIAS | --host SSH_ALIAS COMMAND ...
@@ -56,33 +53,7 @@ async function sessions(backend) {
   for (const s of sessions) console.log(safe([s.id ?? s.sessionId,s.title,s.cwd].join('  ')));
 }
 
-async function job(action, args, opts) {
-  const { value } = await call('job',{ action, ...opts, ...(action === 'run' ? {argv:args,cwd:opts.cwd || process.cwd()} : {id:args[0]}) });
-  if (action === 'logs') process.stdout.write(safe(value.text));
-  else console.log(JSON.stringify(value,null,2));
-}
-async function task(action,args,{lead:primary,with:others,cwd,yes} = {}) {
-  if (action === 'list') return console.log(JSON.stringify(await call('room-list'),null,2));
-  if (action === 'show') {
-    const { messages } = await call('room-read', {room: args[0]});
-    for (const {by, say} of messages) console.log(safe(by), safe(say));
-    return;
-  }
-  if (action === 'create') {
-    if (!primary || !args.length) throw Error('task create --lead ID [--with ID,ID@HOST] TEXT');
-    const agents = [...new Set([primary,...(others || '').split(',').filter(Boolean)])];
-    return console.log((await call('room-open',{agents,first:[primary],text:args.join(' '),cwd:cwd || process.cwd()})).room);
-  }
-  if (action === 'rename') return call('room-rename', { room: args.shift(), title: args.join(' ') });
-  if (action === 'delete') {
-    if (!yes || args.length !== 1) throw Error('This deletes the room across devices. Use pua task delete ID --yes');
-    return call('room-delete', { room: args[0] });
-  }
-  if (!['stop','say'].includes(action)) throw Error('task list|create|show|say|stop|rename|delete');
-  await call('room-'+action,{room:args.shift(),text:args.join(' ')});
-}
-
-const hints = '/agents  /sessions [id]  /use ID [cwd]  /attach KEY  /resume ID SESSION  /stop  /allow ID  /deny ID  /answer ID JSON  /ask ID TEXT  /jobs  /tasks  /exit';
+const hints = '/agents  /sessions [id]  /use ID [cwd]  /attach KEY  /resume ID SESSION  /stop  /allow ID  /deny ID  /answer ID JSON  /ask ID TEXT  /exit';
 function render({events = [], op, key}) {
   if (op === 'closed') console.log(safe(key)+' closed');
   for (const e of events) {
@@ -100,7 +71,6 @@ async function tui(initial, opts) {
   let key, watch;
   const rl = createInterface({input:process.stdin,output:process.stdout});
   const prompt = () => { rl.setPrompt((key ? safe(key) : 'pua')+' › '); rl.prompt(true); };
-  // Start buffering before the first asynchronous lookup, including piped commands.
   const inputs = rl[Symbol.asyncIterator]();
   async function attach(next) {
     const token = new AbortController();
@@ -133,8 +103,6 @@ async function tui(initial, opts) {
       case '/use': return open(arg,rest.join(' '));
       case '/attach': return attach(arg);
       case '/resume': return open(arg,undefined,rest[0]);
-      case '/jobs': return job('list',[],{});
-      case '/tasks': return task('list',[]);
       case '/stop': {
         const {instanceId,activeTurn}=await call('attach',{key});
         if(activeTurn) return call('cancel',{key,target:{instanceId,turnToken:activeTurn.turnToken}});
@@ -201,7 +169,7 @@ export async function client(args,version) {
   const remoteShell=args[0]==='--host'&&(!tty||(args[2]&&!args[2].startsWith('-')&&!['tui','chat','attach'].includes(args[2])));
   if (remoteShell || args[0] === 'connect') return sshClient(args);
   const {values,positionals:[cmd='tui',action,...rest]} = parseArgs({args,allowPositionals:true,options:{
-    ...Object.fromEntries(['agent','cwd','session','lead','with','name','host','profile','model','effort','mode'].map(key=>[key,{type:'string'}])),slurm:{type:'boolean'},yes:{type:'boolean'},
+    ...Object.fromEntries(['agent','cwd','session','host','profile','model','effort','mode'].map(key=>[key,{type:'string'}])),
   }});
   if(tty&&['tui','chat','attach'].includes(cmd)) {
     const {renderer,terminal}=await import('./tui/start.js');
@@ -212,8 +180,6 @@ export async function client(args,version) {
   }
   if (cmd === 'agent') return agents();
   if (cmd === 'session') return sessions(values.agent);
-  if (cmd === 'job') return job(action,rest,values);
-  if (cmd === 'task') return task(action,rest,values);
   if (['tui','attach','chat'].includes(cmd)) return tui(action,values);
   throw Error(help);
 }

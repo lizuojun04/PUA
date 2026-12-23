@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// Refreshes once with [answer] standing in for the network; returns the hosts asked.
 Future<List<String>> _refresh(ProviderContainer container, http.Response Function(Uri url) answer) async {
   final asked = <String>[];
   await http.runWithClient(

@@ -1,15 +1,9 @@
-// A one-field dialog (rename, new folder, new group, type a path) that owns
-// its controller, so the field survives the dialog's exit animation.
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../common/app_dialog.dart';
 import '../theme/theme.dart';
 
-/// Asks for one line of text; resolves to it trimmed, or null when
-/// cancelled. [validate] returns why the text can't be used (shown under
-/// the field), or null.
 Future<String?> showTextPrompt(
   BuildContext context, {
   required String title,

@@ -1,6 +1,3 @@
-// A right click does what a long press does, everywhere: every list row and message that
-// has a long press already says so to the screen reader, and that is what is pressed.
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -42,8 +39,6 @@ class _RightClickAsLongPressState extends State<RightClickAsLongPress> {
   );
 }
 
-/// The long press of the innermost thing under the pointer that has one; none inside a
-/// text field (its own menu) or under something that takes the right click itself.
 @visibleForTesting
 VoidCallback? longPressAt(HitTestResult result) {
   for (final entry in result.path) {
@@ -57,7 +52,6 @@ VoidCallback? longPressAt(HitTestResult result) {
   return null;
 }
 
-/// Marks a widget that answers the right click on its own (a menu of its own).
 class TakesRightClick extends SingleChildRenderObjectWidget {
   const TakesRightClick({super.key, super.child});
 

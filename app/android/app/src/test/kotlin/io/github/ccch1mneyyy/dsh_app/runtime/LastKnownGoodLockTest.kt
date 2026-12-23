@@ -11,7 +11,6 @@ class LastKnownGoodLockTest {
         File(this, "sys/kernel/random").mkdirs()
         File(this, "sys/kernel/random/boot_id").writeText("$boot\n")
         File(this, "4821").mkdirs()
-        // Field 22 (starttime) is 31998502; the command name holds a space and a parenthesis.
         File(this, "4821/stat").writeText("4821 (node (x) S 1 4821 4821 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 31998502 0 0\n")
     }
 

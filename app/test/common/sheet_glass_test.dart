@@ -1,8 +1,3 @@
-// A sheet's glass blurs only at rest: the rise, the fall and a drag show an opaque
-// fill, and the blur clears in once it stops, without the content noticing.
-//
-//   flutter test test/common/sheet_glass_test.dart
-
 import 'package:dsh_app/ui/common/app_sheet.dart';
 import 'package:dsh_app/ui/common/discard_guard.dart';
 import 'package:dsh_app/ui/theme/theme.dart';

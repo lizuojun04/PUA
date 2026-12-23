@@ -68,7 +68,6 @@ class ControlStagingTests(unittest.TestCase):
         if extra_module:
             extra = fixture / 'future-ordinary-module.mjs'
             extra.write_text('export const fixtureVersion = 1;\n'); extra.chmod(0o755)
-        # The contract is top-level *.mjs only, not the whole directory tree.
         (fixture / 'ordinary-note.txt').write_text('not a module\n')
         (fixture / 'nested').mkdir()
         (fixture / 'nested/not-top-level.mjs').write_text('export const nested = true;\n')

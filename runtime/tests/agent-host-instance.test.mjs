@@ -1,5 +1,3 @@
-// One standalone host per data directory, and the installed one: started in the background,
-// brought back when it crashes, replaced by a newer version and put back when that one fails.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { appendFile, chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -33,7 +31,6 @@ async function directory(t) {
     root, dataRoot, home, env, run, runFrom,
     start: async () => { const host = await startAgentHost({ dataRoot }); hosts.push(host); return host; },
     state: async () => JSON.parse(await readFile(join(home, 'state.json'), 'utf8')),
-    /** Another version of the package, differing by what [change] appends to its entry. */
     async version(name, change) {
       const copy = join(root, name);
       for (const part of ['bin', 'lib', 'package.json']) await cp(join(source, part), join(copy, part), { recursive: true });
@@ -173,7 +170,6 @@ test('starting with the computer is the system\'s own entry', { skip: process.pl
     execFile(process.execPath, ['--input-type=module', '-e', code], { env: { ...env, HOME: root, XDG_CONFIG_HOME: '', PATH: `${bin}:/usr/bin:/bin`, ...extra } },
       (failure, stdout, stderr) => (failure ? reject(new Error(stderr)) : resolve(JSON.parse(stdout))));
   });
-  // No systemd for this user: cron, leaving the user's own lines alone.
   await script('systemctl', 'exit 1');
   await script('crontab', `case "$1" in -l) cat "${tab}" 2>/dev/null || exit 1;; -) cat > "${tab}";; esac`);
   await writeFile(tab, '5 4 * * * backup\n');
@@ -185,7 +181,6 @@ test('starting with the computer is the system\'s own entry', { skip: process.pl
   assert.ok(lines[1].includes(`it'\\''s 100\\%`), lines[1]);
   assert.deepEqual(await call(false), { supported: true, on: false });
   assert.equal(await readFile(tab, 'utf8'), '5 4 * * * backup\n');
-  // systemd, where staying up without a login was refused.
   await script('systemctl', `case "$2" in is-enabled) test -e "${root}/on";; enable) touch "${root}/on";; disable) rm "${root}/on";; esac`);
   await script('loginctl', 'test "$1" = show-user && echo Linger=no');
   assert.deepEqual(await call(true), { supported: true, on: true, needsLogin: true });

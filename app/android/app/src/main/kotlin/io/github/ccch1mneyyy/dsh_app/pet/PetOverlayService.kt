@@ -15,12 +15,6 @@ import android.util.Log
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
 
-/**
- * Keeps the process (and with it Dart's connection to a remote host) up while the pet is out and
- * DshService isn't running — someone who only uses remote hosts. With the local engine running,
- * DshService already does this and the pet rides on it. Not sticky: without the app's Dart side
- * there is nothing to show, so it isn't brought back after the process dies.
- */
 class PetOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -59,7 +53,6 @@ class PetOverlayService : Service() {
         @Volatile var running = false
             private set
 
-        /** Starts or stops the service to match [on]; does nothing when it already matches. */
         fun ensure(context: Context, on: Boolean) {
             if (on == running) return
             try {
@@ -71,7 +64,6 @@ class PetOverlayService : Service() {
                     running = false
                 }
             } catch (e: Exception) {
-                // Background start refused (a vendor policy): the pet still shows while the process lives.
                 Log.w("DshPet", "pet service ${if (on) "start" else "stop"} refused", e)
                 running = false
             }

@@ -24,7 +24,6 @@ it('waits for companion publication before reporting an independent plugin failu
   let settled = false;
   const observed = scheduled.then(() => { settled = true; }, () => { settled = true; });
   await vi.waitFor(() => expect(publications.companion).toHaveBeenCalledOnce());
-  // Allow the rejected plugin promise to propagate through a fail-fast join.
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(settled).toBe(false);
   pending.resolve();

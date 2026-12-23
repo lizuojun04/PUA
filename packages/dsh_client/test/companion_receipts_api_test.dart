@@ -293,9 +293,6 @@ void main() {
   });
 
   test('J actual Host wire survives four bindings, immutable POST, partial report and original workbook GET', () async {
-    // Actual pinned Domain/JSON/anchored FS/HTTP/PDF/workbook producer output.
-    // Only its fixed-turn owner was controlled, with zero model calls. This
-    // consumer replays the captured bytes; it does not rerun Host or PDF IO.
     final wire = jsonDecode(File('test/fixtures/companion_receipts_host_wire.json').readAsStringSync()) as MemoryRow;
     expect(wire['scope'], 'ACTUAL_PINNED_DOMAIN_FS_HTTP_PDF_WORKBOOK_CONTROLLED_FIXED_TURN_OWNER_NO_MODEL');
     final original = wire['create']! as MemoryRow, origin = original['origin']! as MemoryRow;
@@ -512,9 +509,6 @@ void main() {
             saidAtUtc: now,
             offsetMinutes: 0,
           );
-          // These smaller producer captures omit the directory's UI label. Only
-          // that phone label is controlled; the actual accepted store/ref and all
-          // input bindings, source identities and Host snapshots stay unchanged.
           store.createReceiptsTaskFromMessage(
             messageId: origin['messageId']! as String,
             expectedSourceRev: 1,
@@ -664,8 +658,6 @@ void main() {
     test(
       'J actual late artifact after accepted $operation remains an old effect without completing the new agreement',
       () async {
-        // Actual SIGKILL-after-link -> original-store reopen -> accepted rev2 ->
-        // read-only reconciliation. This consumer keeps every original wire ID.
         final wire =
             jsonDecode(File('test/fixtures/companion_receipts_late_${operation}_host_wire.json').readAsStringSync())
                 as MemoryRow;

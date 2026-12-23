@@ -1,7 +1,3 @@
-// Search, measured: the hub's capsule and the search page's field are the
-// same capsule (height, glass, where the hint starts), each 16 from the
-// screen on both sides like the cards under it.
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
@@ -60,8 +56,6 @@ void main() {
       expect(capsule.left, moreOrLessEquals(card.left, epsilon: _tol));
       expect(capsule.right, moreOrLessEquals(card.right, epsilon: _tol));
       expect(tester.getTopLeft(section).dy - capsule.bottom, moreOrLessEquals(16, epsilon: _tol));
-      // The glass sits in a square slot as tall as the capsule: equal room
-      // above and below, and as much on its left.
       final glass = tester.getRect(
         find.descendant(of: find.byType(SearchCapsuleButton), matching: find.byIcon(AppIcons.search)),
       );
@@ -80,8 +74,6 @@ void main() {
       await tester.tap(find.byType(SearchCapsuleButton));
       await tester.pumpAndSettle();
       expect(find.byType(SettingsSearchPage), findsOneWidget);
-      // The page itself, at the same text size (a fresh app: a pushed route
-      // would sit outside the text-size override).
       await tester.pumpWidget(const SizedBox());
       await _pump(tester, const SettingsSearchPage(), scale: scale);
       final field = tester.getRect(find.byType(SearchCapsule));

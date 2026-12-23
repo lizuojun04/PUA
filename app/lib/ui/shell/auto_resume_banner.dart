@@ -1,6 +1,3 @@
-// The drawer's word after a Host restart (DSH 0.3 session auto-resume): the
-// sessions left mid-turn, a way to pick them all up at once, and a sheet to
-// choose, follow them coming back, and clear what is settled.
 
 import 'dart:async';
 
@@ -22,8 +19,6 @@ import '../common/status_chip.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Sends [decision] once; never replayed after an unclear answer. False
-/// when it did not go through (the person is told).
 Future<bool> _decide(BuildContext context, WidgetRef ref, SessionAutoResumeDecision decision) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -35,7 +30,6 @@ Future<bool> _decide(BuildContext context, WidgetRef ref, SessionAutoResumeDecis
       return false;
     }
   } catch (_) {
-    // Reported below; the view stays as the Host last said.
   }
   messenger?.showBriefNotice(l10n.autoResumeFailed);
   return false;
@@ -46,8 +40,6 @@ List<String> _awaiting(SessionAutoResumeView view) => [
     if (item.status == autoResumeAwaiting) item.sessionId,
 ];
 
-/// What was settled (resumed or failed) and can be cleared, with the earlier
-/// runs to acknowledge.
 SessionAutoResumeDecision _clearSettled(SessionAutoResumeView view) => SessionAutoResumeDecision(
   dismiss: [
     for (final item in view.items)
@@ -59,7 +51,6 @@ SessionAutoResumeDecision _clearSettled(SessionAutoResumeView view) => SessionAu
 class AutoResumeBanner extends ConsumerWidget {
   const AutoResumeBanner({super.key, required this.onOpen, this.padding = EdgeInsets.zero});
 
-  /// Opens a session that came back.
   final void Function(String sessionId) onOpen;
   final EdgeInsetsGeometry padding;
 
@@ -198,9 +189,6 @@ class _Card extends ConsumerWidget {
   }
 }
 
-/// Every session from the restart: those waiting can be chosen (up to the
-/// Host's limit) and resumed or let go; the rest show how they are coming
-/// back, and settled ones open or clear.
 class AutoResumeSheet extends ConsumerStatefulWidget {
   const AutoResumeSheet({super.key, required this.onOpen});
 
@@ -211,7 +199,6 @@ class AutoResumeSheet extends ConsumerStatefulWidget {
 }
 
 class _AutoResumeSheetState extends ConsumerState<AutoResumeSheet> {
-  /// Chosen to resume; all waiting ones (to the limit) start chosen.
   Set<String>? _chosen;
   bool _busy = false;
 
@@ -352,8 +339,6 @@ class _AutoResumeSheetState extends ConsumerState<AutoResumeSheet> {
   }
 }
 
-/// A session from the restart: a round check while it waits for a choice,
-/// else where it stands.
 class _ItemRow extends StatelessWidget {
   const _ItemRow({required this.item, required this.chosen, this.onTap});
 

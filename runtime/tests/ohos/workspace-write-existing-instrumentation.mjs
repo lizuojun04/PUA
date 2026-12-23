@@ -1,4 +1,3 @@
-// Transparent PUBLIC provider observations and existing OH test-platform setup only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,7 +39,7 @@ export function observeWrite(LocalFileSystem, SandboxedFileSystem) {
           catch (error) { row.observationError = errorValue(error); } },
           error => { try { row.outcome = { status: 'rejected', error: errorValue(error) }; }
             catch (failure) { row.observationError = errorValue(failure); } });
-        return returned; // Preserve original receiver, arguments, Promise, body and result.
+        return returned;
       };
       Object.defineProperty(owner.prototype, method, { ...descriptor, value: wrapper });
       restorers.push(() => { assert.equal(Object.getOwnPropertyDescriptor(owner.prototype, method)?.value, wrapper);

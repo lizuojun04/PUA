@@ -1,6 +1,3 @@
-// How full the context is, as a ring along the edge of the composer's ＋ key:
-// what goes in through the key fills it, and the key's panel has the figures.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,8 +5,6 @@ import 'package:flutter/material.dart';
 import '../../theme/theme.dart';
 import '../usage_sheet.dart' show contextTone;
 
-/// Draws the ring over [child], just inside its box, following the theme's
-/// key shape. [fraction] null: no ring.
 class ContextRing extends StatefulWidget {
   const ContextRing({super.key, required this.fraction, required this.child});
 
@@ -23,7 +18,6 @@ class ContextRing extends StatefulWidget {
 }
 
 class _ContextRingState extends State<ContextRing> {
-  /// Still drawn while it fades out.
   late double _last = widget.fraction ?? 0;
 
   @override
@@ -71,18 +65,15 @@ class _RingPainter extends CustomPainter {
 
   final double fraction;
 
-  /// 0 → 1 as the ring comes in.
   final double shown;
   final Color track;
   final Color fill;
 
-  /// The key's shape; null is a circle.
   final OutlinedBorder? shape;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = (Offset.zero & size).deflate(ContextRing._stroke / 2);
-    // A visible sliver even at <1%: the ring should say "in use", not "empty".
     final part = math.max(fraction, 0.02);
     Color faded(Color color) => color.withValues(alpha: color.a * shown);
     final paint = Paint()
@@ -99,7 +90,6 @@ class _RingPainter extends CustomPainter {
     final outline = (shape.scale(rect.width / size.width) as OutlinedBorder).getOuterPath(rect);
     canvas.drawPath(outline, paint);
     final metric = outline.computeMetrics().first;
-    // From the top, clockwise, wherever the shape's path begins.
     const steps = 96;
     var start = 0.0;
     var nearest = double.infinity;

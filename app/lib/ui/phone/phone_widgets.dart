@@ -10,7 +10,6 @@ import '../theme/theme.dart';
 
 enum NoteTone { info, warn, danger }
 
-/// Low-frequency settings stay discoverable without crowding the main page.
 class PhoneOptionsFold extends StatefulWidget {
   const PhoneOptionsFold({
     super.key,
@@ -24,8 +23,6 @@ class PhoneOptionsFold extends StatefulWidget {
   final List<Widget> children;
   final bool initiallyOpen;
 
-  /// The header row in a card of its own; false for a fold that ends a card
-  /// around it (its row and what it reveals are that card's last rows).
   final bool card;
 
   @override
@@ -59,7 +56,6 @@ class _PhoneOptionsFoldState extends State<PhoneOptionsFold> {
   }
 }
 
-/// A tinted callout: why something can't work, or what to know first.
 class PhoneNote extends StatelessWidget {
   const PhoneNote({
     super.key,
@@ -76,7 +72,6 @@ class PhoneNote extends StatelessWidget {
   final NoteTone tone;
   final IconData? icon;
 
-  /// Optional button under the text.
   final Widget? action;
   final EdgeInsetsGeometry margin;
 
@@ -130,9 +125,6 @@ class PhoneNote extends StatelessWidget {
   }
 }
 
-/// Trailing "done" word for a status row: never colour alone, always a word.
-/// In a [PhoneStepRow] the leading check already says it, so this stays a
-/// quiet word.
 class DoneMark extends StatelessWidget {
   const DoneMark({super.key, this.label});
 
@@ -147,7 +139,6 @@ class DoneMark extends StatelessWidget {
   }
 }
 
-/// Compact tonal capsule for "fix it" actions at the end of a row.
 class FixButton extends StatelessWidget {
   const FixButton({super.key, required this.label, required this.onPressed});
 
@@ -168,9 +159,6 @@ class FixButton extends StatelessWidget {
   );
 }
 
-/// One step of a setup checklist: a check (done) or the step number
-/// (to do) in the glyph slot, the title, one line, and the fix at the end.
-/// A finished step fades back so what is left stands out.
 class PhoneStepRow extends StatelessWidget {
   const PhoneStepRow({
     super.key,
@@ -182,7 +170,6 @@ class PhoneStepRow extends StatelessWidget {
     this.onTap,
   });
 
-  /// 1-based number shown while the step is open.
   final int step;
   final bool done;
   final String title;
@@ -247,7 +234,6 @@ class _StepMark extends StatelessWidget {
   }
 }
 
-/// Numbered steps inside a card.
 class NumberedSteps extends StatelessWidget {
   const NumberedSteps(this.steps, {super.key});
 
@@ -289,7 +275,6 @@ class NumberedSteps extends StatelessWidget {
   }
 }
 
-/// Plain bullet lines inside a card (short facts, not steps).
 class BulletLines extends StatelessWidget {
   const BulletLines(this.lines, {super.key});
 
@@ -329,14 +314,12 @@ class BulletLines extends StatelessWidget {
   }
 }
 
-/// One fact row with a state word: "已安装 Shizuku · 是".
 class CheckRow extends StatelessWidget {
   const CheckRow({super.key, required this.label, required this.done, this.unknown = false});
 
   final String label;
   final bool done;
 
-  /// The system won't say.
   final bool unknown;
 
   @override
@@ -363,7 +346,6 @@ class CheckRow extends StatelessWidget {
   }
 }
 
-/// Footer line under the last group of a page.
 class PageFootnote extends StatelessWidget {
   const PageFootnote(this.text, {super.key});
 
@@ -382,9 +364,6 @@ class PageFootnote extends StatelessWidget {
   }
 }
 
-/// 闲置时不透明度: the row with its percent, the slider under the title (from
-/// the title's left edge to the value's right one). Neutral, like every slider
-/// in settings: the page's accent stays with the switches.
 class OverlayOpacityRow extends StatelessWidget {
   const OverlayOpacityRow({
     super.key,
@@ -421,7 +400,6 @@ class OverlayOpacityRow extends StatelessWidget {
             ListPageRow.horizontal,
             12,
           ),
-          // One node: "闲置时不透明度, 70%".
           child: MergeSemantics(
             child: Semantics(
               label: title,

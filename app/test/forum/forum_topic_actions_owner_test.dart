@@ -124,7 +124,6 @@ void main() {
           expect(identical(controller, c.read(provider.notifier)), true);
         }
         final succeeds = operation == 'bookmark-success';
-        // Errors retain their original caller contract even after owner retirement.
         final completed = expectLater(pending, succeeds ? completes : throwsA(isA<ForumException>()));
         response.complete(http.Response(succeeds ? '{"id":9}' : '{}', succeeds ? 200 : 500));
         await completed;

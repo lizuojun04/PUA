@@ -104,7 +104,6 @@ void main() {
             }
             final reply = find.byWidgetPredicate((w) => w is AssistantMessage && w.item.text == '最终回答');
             final viewport = tester.getRect(find.byType(ChatList));
-            // Keeping the running turn after the center must not introduce an initial jump.
             expect(tester.getBottomRight(reply).dy, closeTo(viewport.bottom - 6 - AppSpace.sm, .5));
             final history = find.byKey(const ValueKey('u0'));
             for (var drag = 0; drag < 12; drag++) {
@@ -123,7 +122,6 @@ void main() {
             await pumpFrames(tester, 12);
             expect(tester.getRect(history).top, closeTo(before.top, .5));
             expect(tester.takeException(), isNull);
-            // Completion still folds immediately, and explicitly returning to the latest works.
             await tester.tap(find.byIcon(AppIcons.scrollToBottom));
             await pumpFrames(tester, 35);
             expect(position(tester).pixels, closeTo(position(tester).maxScrollExtent, .5));
@@ -135,7 +133,6 @@ void main() {
     }
   }
   testWidgets('pinned completion collapses monotonically and keeps the reply bottom fixed', (tester) async {
-    // Keep this original bottom-follow contract in the scrollable regime.
     final harness = await mount(tester, longHistory: true);
     final reply = find.byWidgetPredicate((w) => w is AssistantMessage && w.item.text == '最终回答');
     final bottom = tester.getBottomRight(reply).dy;
@@ -175,8 +172,6 @@ void main() {
       final p = position(tester);
       final bottom = tester.getBottomRight(reply).dy;
       final footprint = tester.getSize(find.byType(TurnProcess)).height + tester.getSize(reply).height;
-      // Here the new summary and reply actions together are taller than the
-      // old one-step process. A fixed first row must follow that net growth.
       expect(bottom, greaterThanOrEqualTo(previousBottom - .5), reason: 'frame $frame must not reverse');
       expect(bottom - previousBottom, closeTo(footprint - previousFootprint, .5), reason: 'frame $frame');
       expect(tester.getTopLeft(find.byKey(const ValueKey('u2'))).dy, closeTo(expectedTop, .5));
@@ -221,9 +216,6 @@ void main() {
         final bottomDelta = bottom - previousBottom;
         expect(heightDelta, lessThanOrEqualTo(.5), reason: 'frame $frame');
         expect(bottomDelta, lessThanOrEqualTo(.5), reason: 'frame $frame must not move back down');
-        // Include the reply actions that grow during the same handoff. At the
-        // boundary only the unconsumed part of the total reduction moves the
-        // reply; it cannot jump farther than that reduction.
         expect(footprintDelta, lessThanOrEqualTo(.5));
         expect(bottomDelta, greaterThanOrEqualTo(footprintDelta - .5), reason: 'frame $frame has a jump');
         if (short) {

@@ -13,9 +13,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// The consumers, HTTP transport, materialization, file I/O and channel codec
-// are real. A finite local Session service and the platform poster encoder are
-// explicit boundaries. Marker bytes below are not actual MP4 or JPEG media.
 class _HttpBinding extends AutomatedTestWidgetsFlutterBinding {
   @override
   bool get overrideHttpClient => false;
@@ -157,7 +154,6 @@ void main() {
     expect(newerVersion, isNot(firstVersion));
     expect(await newerFile.readAsBytes(), [21, 22, 23, 24, 25]);
     final newer = await rig.seed(0, newerFile) as MemoryImage;
-    // Retained JSON trace binds the actual file update to channel requests.
     // ignore: avoid_print
     print(
       '1325-TRACE ${jsonEncode({'platform': rig.platform, 'oldVersion': firstVersion, 'newVersion': newerVersion, 'samePosterObject': identical(first, newer), 'posterCalls': rig.posterCalls, 'newPosterBytes': newer.bytes.toList(), 'fileRpcCount': rig.requests.length})}',
@@ -165,7 +161,6 @@ void main() {
     expect(rig.posterCalls, hasLength(2));
     expect(newer.bytes, [21, 22, 23, 24, 25]);
     expect(newer, isNot(same(first)));
-    // Deliberate cost: explicit reopen refreshes even an unchanged version.
     final again = await rig.seed(0, newerFile) as MemoryImage;
     expect(again.bytes, newer.bytes);
     expect(rig.posterCalls, hasLength(3));
@@ -216,7 +211,6 @@ void main() {
       images.add(await rig.seed(index, await rig.materialize(index)));
     }
     expect(rig.posterCalls, hasLength(24));
-    // Replace a non-oldest key: a naive full-cache eviction would lose key 0.
     await rig.write(7, [7, 2, 3]);
     final changed = await rig.seed(7, await rig.materialize(7)) as MemoryImage;
     expect(changed.bytes, [7, 2, 3]);

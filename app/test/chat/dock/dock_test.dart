@@ -1,7 +1,3 @@
-// The dock above the composer: the todo bar (official input.dock#todo) and
-// the goal bar (official ui-goal GoalBar) — what they say, the checklist that
-// opens in place, when they come and go, and the goal actions end to end.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/dock/dock_pill.dart';
 import 'package:dsh_app/ui/chat/dock/dock_stack.dart';
@@ -23,7 +19,6 @@ import 'support/goal_fakes.dart';
 ChatState _state({List<TodoItem>? todos, GoalProjection? goal, bool running = true}) =>
     ChatState(loading: false, running: running, todos: todos, goal: goal);
 
-/// Every slot together: timeline, todo and goal.
 double _dockHeight(WidgetTester tester) =>
     find.byType(DockSlot).evaluate().fold(0.0, (sum, e) => sum + e.size!.height);
 
@@ -52,7 +47,6 @@ void main() {
       expect(open.bottom, folded.bottom, reason: 'grows upward');
       expect(open.height, greaterThan(folded.height + 100));
 
-      // Styled like the 进度 tab: done is faded, the current one is bold.
       final theme = Theme.of(tester.element(find.byType(TodoBar)));
       Text row(String text) => tester.widget<Text>(find.text(text));
       expect(row('给提交加锁').style!.color, isNot(theme.colorScheme.onSurface));
@@ -118,7 +112,6 @@ void main() {
         await tester.drag(scrollable, const Offset(0, -140));
         await pumpFrames(tester, 2);
       }
-      // The activity strip or composer can relayout the whole deck while it runs.
       final deckLayout = find.byElementPredicate((e) => e is RenderObjectElement && e.renderObject is RenderDockStack);
       tester.renderObject<RenderDockStack>(deckLayout).markNeedsLayout();
       await pumpFrames(tester);

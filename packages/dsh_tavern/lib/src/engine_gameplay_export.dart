@@ -12,7 +12,6 @@ final class _GameplayExportPlan {
   final TavernGameplayExportRequest request;
   final TavernGameplayExportPreview preview;
 
-  /// Card assets, or pack files excluding the generated root pack.json.
   final Map<String, Uint8List> files;
   final Uint8List? png, avatar;
   final Future<void> Function() recheck;
@@ -76,8 +75,6 @@ extension _GameplayExports on TavernEngine {
       : _captureGameplayDraftExport(request);
 }
 
-/// CPU work receives owned data only. No live engine, SQL connection, source
-/// resolver or recheck closure is captured into this worker.
 Future<Uint8List> _encodeGameplayExport(
   TavernGameplayExportKind kind,
   Map<String, Object?> raw,

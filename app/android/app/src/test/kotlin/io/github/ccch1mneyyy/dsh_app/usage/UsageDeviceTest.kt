@@ -29,7 +29,6 @@ class UsageDeviceTest {
     }
 
     @Test fun onlyWhatTheShareHostTakes() {
-        // ^[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}$ (services/share-worker/src/usage.ts), stored in lower case.
         val rule = Regex("^[a-z0-9][a-z0-9 ._-]{0,31}$")
         for (raw in listOf("Asus+", "_Lenovo", "  -OnePlus", "华为", "Nothing (London)", "a".repeat(40) + " b", "", null)) {
             val maker = UsageDevice.makerOf(raw)
@@ -44,7 +43,6 @@ class UsageDeviceTest {
     }
 
     @Test fun lowerCaseIgnoresTheDeviceLocale() {
-        // Turkish dotless i must not turn "INFINIX" into "ınfınıx".
         val before = java.util.Locale.getDefault()
         try {
             java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))

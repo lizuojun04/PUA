@@ -1,13 +1,3 @@
-// A clip as the wallpaper, playing: one player for the whole app ([wallpaperVideoProvider]), on
-// the platform's texture (`dsh/launch_clip`, as a custom launch screen's clip), looping, at the
-// wallpaper's volume (0, the default, is silent; the ringer on silent or vibrate keeps it quiet).
-//
-// Like an animated picture (wallpaper_frames.dart) it plays only while a page shows it: the
-// provider lives while a backdrop watches it, and a page under another page's route doesn't. The
-// app in the background (or hidden) pauses it; back in front, it goes on. Only losing focus
-// (the shade pulled down, the other side of a split screen tapped) doesn't: it is still seen.
-// Until its first frame is on the texture, the bake of its poster shows in its place.
-
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -16,9 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../launch/launch_video.dart';
 import 'clip_texture.dart';
 
-/// The wallpaper clip at [String] (its path), playing while watched. When the last watcher leaves
-/// (opening settings or closing a preview) it pauses right away and stays warm briefly so returning
-/// to the chat or opening full-screen preview resumes on the very first frame without a cold open.
 final wallpaperVideoProvider = Provider.autoDispose.family<WallpaperVideo, String>((ref, path) {
   final video = WallpaperVideo(path);
   final link = ref.keepAlive();
@@ -52,7 +39,6 @@ class WallpaperVideo extends ChangeNotifier implements ClipTexture, ClipListener
     unawaited(_open());
   }
 
-  /// How long a paused player stays warm after no page shows it before closing its native decoder.
   @visibleForTesting
   static Duration linger = const Duration(seconds: 15);
 
@@ -69,7 +55,6 @@ class WallpaperVideo extends ChangeNotifier implements ClipTexture, ClipListener
   bool _active = true;
   double _volume = 0;
 
-  /// The app is where it can be seen.
   bool _front = switch (WidgetsBinding.instance.lifecycleState) {
     AppLifecycleState.paused || AppLifecycleState.hidden || AppLifecycleState.detached => false,
     _ => true,
@@ -81,7 +66,6 @@ class WallpaperVideo extends ChangeNotifier implements ClipTexture, ClipListener
   @override
   int get quarterTurns => _rotation ~/ 90;
 
-  /// Whether at least one visible page currently shows this clip; false pauses without closing.
   bool get active => _active;
   set active(bool value) {
     if (_disposed || value == _active) return;
@@ -89,7 +73,6 @@ class WallpaperVideo extends ChangeNotifier implements ClipTexture, ClipListener
     _follow();
   }
 
-  /// 0–1; set by whoever shows it, from the wallpaper.
   double get volume => _volume;
   set volume(double value) {
     final v = value.clamp(0.0, 1.0);
@@ -113,7 +96,6 @@ class WallpaperVideo extends ChangeNotifier implements ClipTexture, ClipListener
     _rotation = opened.rotation;
     _channel.listen(id, this);
     if (opened.showing) clipShowing();
-    // The volume may have been set while it opened.
     unawaited(_channel.setVolume(id, _volume));
     _follow();
   }
@@ -126,7 +108,6 @@ class WallpaperVideo extends ChangeNotifier implements ClipTexture, ClipListener
     _follow();
   }
 
-  /// Plays when active and in front, holds otherwise.
   void _follow() {
     final id = _texture;
     final want = _front && _active;
@@ -142,7 +123,6 @@ class WallpaperVideo extends ChangeNotifier implements ClipTexture, ClipListener
     notifyListeners();
   }
 
-  /// A looping clip only ends when it can't go on: its last frame stays.
   @override
   void clipDone() {}
 

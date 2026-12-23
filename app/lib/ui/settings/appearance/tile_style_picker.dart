@@ -1,6 +1,3 @@
-// Picks how the feature tiles are drawn (TileStyle), for the
-// appearance page.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,20 +6,6 @@ import '../../common/feature_tile.dart';
 import '../../common/pressable.dart';
 import '../../theme/theme.dart';
 
-/// Three previews in a row, one per [TileStyle], the chosen one ringed in the
-/// accent:
-///
-/// ```
-/// ╭────────╮  ╭────────╮  ╭────────╮
-/// │ ▣   ◷  │  │ ▣   ◷  │  │ ▣   ◷  │   2 × 2 tiles, equal insets round them
-/// │ ✣   ▭  │  │ ✣   ▭  │  │ ✣   ▭  │
-/// ╰────────╯  ╰────────╯  ╰────────╯
-///  扁平双色     极简几何     玻璃渐变
-/// ```
-///
-/// Equal columns [gap] apart, [padding] on every side; each preview is square,
-/// its tiles [inset] × its side from every edge and [tileGap] × its side apart.
-/// Sits in a card (`SettingsSection`) or straight on a page.
 class TileStylePicker extends ConsumerWidget {
   const TileStylePicker({super.key, this.padding = const EdgeInsets.all(16)});
 
@@ -30,15 +13,11 @@ class TileStylePicker extends ConsumerWidget {
 
   static const gap = 12.0;
 
-  /// Preview tiles' inset from the preview's edges and their gap, as fractions
-  /// of its side.
   static const inset = 0.17;
   static const tileGap = 0.1;
 
-  /// The ring round the chosen preview.
   static const ring = 2.0;
 
-  /// The four features each preview shows.
   static const sample = [FeatureKind.terminal, FeatureKind.automation, FeatureKind.models, FeatureKind.community];
 
   @override
@@ -97,8 +76,6 @@ class _Option extends StatelessWidget {
                   color: dark ? Colors.white.withValues(alpha: 0.05) : scheme.onSurface.withValues(alpha: 0.04),
                   shape: const RoundedSuperellipseBorder(borderRadius: AppShape.radiusMd),
                 ),
-                // The ring is drawn over the preview, inside its edge: it takes no
-                // room, so choosing moves nothing.
                 foregroundDecoration: ShapeDecoration(
                   shape: RoundedSuperellipseBorder(
                     borderRadius: AppShape.radiusMd,

@@ -1,4 +1,3 @@
-// Read-only fixture: no controller calls, no configuration mutation, no tool execution.
 import {readFileSync,realpathSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';

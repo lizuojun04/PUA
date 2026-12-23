@@ -51,8 +51,6 @@ function observeSecretPaths(run) {
   const original = JSON.stringify;
   let paths = 0;
   JSON.stringify = function (value, ...rest) {
-    // The production redactor serializes these paths for duplicate-sidecar
-    // merging. Always delegate; do not count its distinct schema-default work.
     if (Array.isArray(value) && value.length === 3 && value[0] === 'records'
       && /^\d+$/.test(value[1]) && value[2] === 'token') paths++;
     return original.call(this, value, ...rest);

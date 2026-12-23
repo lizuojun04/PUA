@@ -4,21 +4,11 @@ import io.github.ccch1mneyyy.dsh_app.files.GuestFiles
 import org.json.JSONArray
 import java.io.File
 
-/**
- * Strips legacy DSH 0.2.x config keys that DSH 0.3.0-rc.2 rejects with `z.never()` (or warns on
- * as deprecated, such as `agent-loop.agents`) from user `cordis.patch.yml` layers before launch.
- *
- * In DSH 0.2.x, editing any volatile setting (such as `agent-loop.maxParallelToolCalls`)
- * persisted inherited non-volatile defaults (`agent-loop.agents: []`) into the profile patch.
- * Running this in the App before launch heals existing 1.9.0 installations without requiring
- * a runtime tarball rebuild.
- */
 object ProfilePatchMigration {
     data class Result(val text: String, val removed: List<String>) {
         val changed: Boolean get() = removed.isNotEmpty()
     }
 
-    // Keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 across dsh-base / dsh-web-app rows.
     private val REMOVED_KEYS: Map<String, Set<String>> = mapOf(
         "agent-loop" to setOf("agents"),
         "tools" to setOf("mode", "maxParallelSubCalls"),
@@ -32,10 +22,6 @@ object ProfilePatchMigration {
 
     private val BLOCK_SCALAR = Regex("^[|>](?:[+-]?[1-9]?|[1-9][+-]?)(?:\\s+#.*)?$")
 
-    /**
-     * Migrates the user's web profile patch and home patch inside [rootfs] in place.
-     * Returns the list of removed `<id>.<key>` entries across updated files.
-     */
     fun migrate(rootfs: File): List<String> {
         val removed = ArrayList<String>()
         for (guestPath in GUEST_PATCH_PATHS) {
@@ -54,13 +40,11 @@ object ProfilePatchMigration {
                 SafeMode.writeAtomic(target, migrated.text)
                 removed += migrated.removed
             } catch (_: Exception) {
-                // Leave startup to DSH rather than aborting if the file is not writable.
             }
         }
         return removed
     }
 
-    /** Pure migration over one `cordis.patch.yml` document, preserving comments and `!!js` tags. */
     fun migrateText(text: String): Result {
         if (REMOVED_KEYS.keys.none { it in text }) return Result(text, emptyList())
         if (text.trimStart().startsWith("[")) {
@@ -114,7 +98,6 @@ object ProfilePatchMigration {
         if (firstTrimmed != "-" && !firstTrimmed.startsWith("- ")) return Result(text, emptyList())
         val seqIndent = indentOf(lines[firstItem])
 
-        // Split into top-level sequence item line ranges, ignoring lines inside block scalars.
         val items = ArrayList<IntRange>()
         var itemStart = firstItem
         var blockScalarIndent: Int? = null
@@ -269,7 +252,6 @@ object ProfilePatchMigration {
         val childIndent = indentOf(lines[firstChild])
         if (childIndent <= keyIndent) return
 
-        // Find all direct child keys of `config:` at childIndent.
         val childStarts = ArrayList<Pair<Int, String>>()
         blockScalarIndent = null
         for (i in configLine + 1 until configEnd) {
@@ -350,7 +332,7 @@ object ProfilePatchMigration {
         var modified = false
         for (entry in entries) {
             val colon = findTopLevelColon(entry)
-            if (colon < 0) return // Not a simple flow map; bail out safely.
+            if (colon < 0) return
             val key = unquote(entry.substring(0, colon).trim())
             if (key in drop) {
                 removed += "$rowId.$key"

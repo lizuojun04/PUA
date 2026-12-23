@@ -1,4 +1,3 @@
-// Plain JSON keeps this example installable without a runtime SDK dependency.
 const b = (path) => ({ $: `data.${path}` })
 const text = (text, style) => ({ type: 'text', text, ...(style ? { style } : {}) })
 const input = (type, key, label, props = {}) => ({ type, label, bind: `data.form.${key}`, ...props })

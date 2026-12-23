@@ -7,10 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/sample_chat.dart';
 
-// Compare the complete projection, including nested folded rows, to the
-// uncached implementation. This is a work-count contract, not an FPS claim.
-// A changed streaming draft makes fresh tool calls; the cache keeps the one
-// it has while its values are the same, so compare those by value.
 Object toolShape(ToolChatItem t) =>
     t.seq == null && (t.status == ToolStatus.streaming || t.status == ToolStatus.running)
     ? (t.callId, t.name, t.arguments, t.status, t.resultParts, t.meta, t.pendingApproval)
@@ -35,12 +31,6 @@ Object shape(ChatRow row) => switch (row) {
   ),
   ToolCallRow(:final item, :final card) => (row.key, toolShape(item), card),
   ToolGroupRow(:final tools, :final live) => [row.key, tools.map(toolShape).toList(), live],
-  PeerTalkRow(:final tools, :final earlier, :final live) => [
-    row.key,
-    tools.map(toolShape).toList(),
-    earlier.map(toolShape).toList(),
-    live,
-  ],
   NoticeRowData(:final item) => (row.key, item),
   ApprovalRow(:final request) => (row.key, request),
   QuestionRow(:final request) => (row.key, request),
@@ -96,7 +86,6 @@ void main() {
         ...history,
         assistant(1001, token.isEven ? '' : 'Token $token', reasoning: '$token', streaming: true),
       ],
-      // ChatController publishes fresh list containers, even without changes.
       approvals: [approval],
       questions: [],
       commands: [],
@@ -137,7 +126,6 @@ void main() {
     };
     for (final MapEntry(key: name, value: items) in shapes.entries) {
       final cache = ChatRowsCache();
-      // Each publish brings new pending and draft objects that are equal.
       ChatState state(int n) => ChatState(
         running: true,
         items: items(n),
@@ -155,7 +143,6 @@ void main() {
         }
         expect(identical(cache.index, index), isTrue, reason: name);
       }
-      // check() itself derives once per update to compare against.
       expect(debugDeriveRowsCount - derived, 10, reason: '$name: the cache derived no rows');
       expect(identical(check(cache, state(10)), cache.update(state(10), foldTurns: false)), isTrue);
     }
@@ -164,14 +151,11 @@ void main() {
   test('a draft call in an earlier group is replaced although a later group has other drafts', () {
     ToolChatItem call(String id, String args, {ToolStatus status = ToolStatus.streaming}) =>
         ToolChatItem(callId: id, name: 'bash', arguments: args, status: status);
-    // The transcript hands the same durable items to every read.
     final durable = [
       user(1, 'Question'),
       tool('d0', 'read', {'path': '0'}),
       tool('d1', 'read', {'path': '1'}),
     ];
-    // Two groups of calls, split by a streaming reply: the first ends in the
-    // draft being written, the second is made of drafts too.
     List<ChatItem> items(int n) => [
       ...durable,
       call('a', '{"command": "${'x' * n}'),
@@ -190,7 +174,6 @@ void main() {
       expect(cache.onlyDraftChanged, isTrue, reason: 'delta $n changes only the earlier draft');
       expect(cache.unchangedPrefix, group, reason: 'delta $n: rows before the earlier group are unchanged');
     }
-    // check() itself derives once per update to compare against.
     expect(debugDeriveRowsCount - derived, 5, reason: 'the cache derived no rows');
   });
 
@@ -397,7 +380,6 @@ void main() {
     final cache = ChatRowsCache();
     final snap0 = check(cache, ChatState(items: transcript.items, turns: transcript.turns, running: true));
 
-    // Grow both the assistant text and the tool arguments simultaneously.
     transcript.apply(
       AssistantChunkEvent('att', 4, index: 2, time: DateTime(2026), chunk: const TextDeltaChunk(0, ' world')),
     );
@@ -412,7 +394,6 @@ void main() {
     );
     final derivedBefore = debugDeriveRowsCount;
     final snap1 = check(cache, ChatState(items: transcript.items, turns: transcript.turns, running: true));
-    // check() itself calls deriveRows once; cache must not derive.
     expect(debugDeriveRowsCount - derivedBefore, 1);
     expect((snap0[40] as AssistantRow).item.text, 'Hello');
     expect((snap1[40] as AssistantRow).item.text, 'Hello world');

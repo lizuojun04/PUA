@@ -1,6 +1,3 @@
-// Picking which messages of a conversation go on one share card — one by one,
-// or a whole stretch at once for a chat-style long image.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -17,13 +14,6 @@ import '../common/scroll_edge_fade.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// 「选择消息」: every prompt and reply with a round check; returns the picked
-/// `ChatItem.key`s (null when dismissed).
-///
-/// A tap picks or drops one message. A long press picks the whole stretch
-/// from the nearest picked message to the one pressed; keep the finger down
-/// and slide to stretch it further. Picked neighbours are joined by a rail
-/// through their checks, so a continuous stretch reads as one.
 Future<Set<String>?> showMessagePicker(
   BuildContext context, {
   required List<ChatItem> items,
@@ -41,8 +31,6 @@ class MessagePicker extends StatefulWidget {
   final List<ChatItem> items;
   final Set<String> selected;
 
-  /// 「完成」 with the picks; null pops the route with them (a sheet of its
-  /// own). The share panel pushes the picker as a page and takes them here.
   final ValueChanged<Set<String>>? onDone;
 
   @override
@@ -56,9 +44,6 @@ class _MessagePickerState extends State<MessagePicker> {
   final _listKey = GlobalKey();
   final _sliverKey = GlobalKey();
 
-  /// Each message's [MessagePickRow.preview] while the picker is open, so
-  /// picking or dragging over rows doesn't mask and strip every visible
-  /// message again. A prompt's pictures and the language go into the line.
   final _lines = Expando<(int, Locale, String)>();
 
   String _lineOf(ChatItem item) {
@@ -70,23 +55,18 @@ class _MessagePickerState extends State<MessagePicker> {
     return line;
   }
 
-  /// A stretch being drawn by a long press: what was picked before it, the
-  /// message it is anchored at, and the last one the finger was over.
   Set<String>? _base;
   int? _anchor;
   int? _last;
 
-  /// Where the finger is during a stretch (global), for scrolling at an edge.
   Offset? _pointer;
   Timer? _edgeScroll;
 
-  /// How close to the list's top or bottom edge a stretch scrolls it.
   static const _edge = 56.0;
 
   @override
   void initState() {
     super.initState();
-    // Open at the picked messages rather than at the top of a long chat.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final first = widget.items.indexWhere((i) => _picked.contains(i.key));
       if (first <= 0 || !_scroll.hasClients) return;
@@ -107,12 +87,10 @@ class _MessagePickerState extends State<MessagePicker> {
     setState(() => _picked.contains(key) ? _picked.remove(key) : _picked.add(key));
   }
 
-  /// The row under [global], if one is built there.
   int? _rowAt(Offset global) {
     final sliver = _sliverKey.currentContext?.findRenderObject();
     if (sliver is! RenderSliverMultiBoxAdaptor) return null;
     int? first;
-    // Includes kept-alive rows, which visitChildren visits after the laid-out ones.
     sliver.visitChildren((child) {
       final i = sliver.indexOf(child as RenderBox);
       if (first != null && i >= first!) return;
@@ -132,7 +110,6 @@ class _MessagePickerState extends State<MessagePicker> {
       for (final (i, item) in widget.items.indexed)
         if (_picked.contains(item.key) && i != index) i,
     ];
-    // The nearest picked message anchors the stretch; with none, it starts here.
     var anchor = index;
     for (final i in picked) {
       if (anchor == index || (i - index).abs() < (anchor - index).abs()) anchor = i;
@@ -173,8 +150,6 @@ class _MessagePickerState extends State<MessagePicker> {
     });
   }
 
-  /// While the finger rests near the top or bottom of the list, the list
-  /// scrolls and the stretch follows.
   void _scrollAtEdge() {
     final list = _listKey.currentContext?.findRenderObject();
     final pointer = _pointer;
@@ -273,9 +248,6 @@ class _MessagePickerState extends State<MessagePicker> {
   }
 }
 
-/// One message: a round check (ink when picked, like the filter capsules),
-/// who said it, two lines of it. Picked neighbours share a rail through
-/// their checks ([joinAbove], [joinBelow]).
 class MessagePickRow extends StatelessWidget {
   const MessagePickRow({
     super.key,
@@ -289,7 +261,6 @@ class MessagePickRow extends StatelessWidget {
 
   final ChatItem item;
 
-  /// Two lines of it: [preview] of [item].
   final String line;
   final bool picked;
   final VoidCallback onTap;
@@ -298,7 +269,6 @@ class MessagePickRow extends StatelessWidget {
 
   static const minHeight = 68.0;
 
-  /// The rail's width.
   static const rail = 2.0;
 
   static String preview(ChatItem item) {
@@ -314,7 +284,6 @@ class MessagePickRow extends StatelessWidget {
         .replaceAll(RegExp(r'^\s{0,3}#{1,6}\s+', multiLine: true), '')
         .replaceAll(RegExp(r'\s*\n\s*'), ' ')
         .trim();
-    // A prompt's pictures lead its line: 「〔2 张图片〕 帮我调一下」.
     if (item is UserChatItem && item.images.isNotEmpty) {
       final n = item.images.length;
       return [
@@ -383,8 +352,6 @@ class MessagePickRow extends StatelessWidget {
   }
 }
 
-/// The check, centred in the row's height, and the rail that joins it to a
-/// picked neighbour above or below.
 class _CheckRail extends StatelessWidget {
   const _CheckRail({required this.picked, required this.joinAbove, required this.joinBelow});
 

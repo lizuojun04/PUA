@@ -353,8 +353,6 @@ void main() {
     final document = _document({'state': _dangerousDefinition()});
     final before = jsonEncode(document);
     final report = _assess(document);
-    // Division by zero is valid expression syntax but not a valid evaluated
-    // state value. Intake must not ask initialPreview or run this rule.
     expect(report.findings, isEmpty);
     expect(report.verdict, TavernImportVerdict.usable);
     expect(report.counts['stateRules'], 1);

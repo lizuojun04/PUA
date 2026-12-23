@@ -68,7 +68,6 @@ class RuntimeProcessOwnershipTest {
         assertTrue(RuntimeProcessOwnership.owned(unknown.records, setOf("/owned/root"), 20).isEmpty())
         assertTrue(reader.reads.isEmpty())
 
-        // The absent record was an observation gap, not a confirmed exit.
         reader.denied.clear()
         val recovered = RuntimeProcessOwnership.scan(reader, 101, 20)
         assertTrue(recovered.observed)

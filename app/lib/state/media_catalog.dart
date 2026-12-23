@@ -1,47 +1,24 @@
-// What a host can generate with (docs/design/media-generation.md §4.3,
-// §4.6.5; the dsh-media plugin's MEDIA-CATALOG-CONTRACT): its model catalogue
-// crossed with the services really configured there.
-//
-// The catalogue is metadata, not a setting: settings/describe carries it on
-// the plugin's `services` field, `meta.extra["pua/media/catalog"]`, under
-// whatever namespace the host gave the plugin. A catalogue that is missing,
-// damaged or of an unknown version gives no generation mode (ordinary chat
-// still works); there is no built-in model table to fall back on. A model is
-// on offer only through a service that is switched on, whose key the host
-// says is there, that lists it — and only when the parameter header can name
-// it exactly (§4.6.1).
-//
-// Pure: no providers here, so the engine settings can ask which keys to read.
-
 import 'package:dsh_client/dsh_client.dart';
 
 import '../media/generate_header.dart';
 
-/// The metadata key the catalogue sits under.
 const mediaCatalogMetaKey = 'pua/media/catalog';
 
-/// The catalogue contract this app reads.
 const mediaCatalogContract = 'pua/media/catalog';
 const mediaCatalogVersion = 1;
 
 enum MediaCatalogStatus {
-  /// Settings not read yet.
   loading,
 
-  /// No namespace carries a catalogue.
   missing,
 
-  /// A catalogue of another version or contract.
   unsupported,
 
-  /// A catalogue this app can't read.
   broken,
 
-  /// Read; [MediaCatalog.entries] says what can generate (maybe nothing yet).
   ready,
 }
 
-/// A model's price as the catalogue gives it.
 class MediaPrice {
   const MediaPrice({required this.perSecond, required this.amount, this.currency = 'CNY'});
 
@@ -50,8 +27,6 @@ class MediaPrice {
   final String currency;
 }
 
-/// One model of the catalogue (§4.3), with only the values a header can
-/// carry.
 class MediaModel {
   const MediaModel({
     required this.id,
@@ -74,22 +49,16 @@ class MediaModel {
   final String label;
   final GenerateKind kind;
 
-  /// The request protocol a service must speak to serve it.
   final String? profile;
 
-  /// `1:1`, `3:2`… Empty: the aspect is the host's to choose.
   final List<String> ratios;
 
-  /// The catalogue's own values: `1k`, `2k`, `high`… (image).
   final List<String> qualities;
 
-  /// Pictures at once, 1–4, already within every limit.
   final int maxN;
 
-  /// Seconds the model allows (video).
   final List<int> durations;
 
-  /// `720p`, `1080p` (video).
   final List<String> resolutions;
   final int maxRefs;
   final bool firstFrame;
@@ -117,11 +86,6 @@ class MediaModel {
         );
 }
 
-/// One provider template the plugin publishes in its catalogue
-/// (`meta.extra["pua/media/catalog"].presets[]`, plugin 0.3.0+): the
-/// values a new service starts with, so the settings page never asks for a
-/// protocol id, an API root or a model list. Older catalogues carry none and
-/// [fallbackMediaPresets] keeps the page usable.
 class MediaPreset {
   const MediaPreset({
     required this.id,
@@ -138,33 +102,27 @@ class MediaPreset {
 
   final String id;
 
-  /// Chinese label as the plugin gives it.
   final String label;
 
-  /// English label; empty uses [label].
   final String labelEn;
   final String provider;
   final String profile;
   final String baseUrl;
 
-  /// '', 'url' or 'b64_json'.
   final String responseFormat;
   final List<String> models;
   final GenerateKind kind;
 
-  /// Presets of one provider share keys (image + video of Ark need one key).
   final String keyGroup;
 
   String title(bool english) => english && labelEn.isNotEmpty ? labelEn : label;
 
-  /// The catalogue models this preset can offer, in the plugin's order.
   List<MediaModel> catalogModels(MediaCatalog catalog) => [
     for (final id in models)
       if (catalog.modelOf(id) case final model? when model.profile == profile && model.kind == kind) model,
   ];
 }
 
-/// One configured service of the plugin (`value.services[]`).
 class MediaService {
   const MediaService({required this.id, this.label = '', this.provider});
 
@@ -172,13 +130,9 @@ class MediaService {
   final String label;
   final String? provider;
 
-  /// What the model page groups under.
   String get title => label.isNotEmpty ? label : id;
 }
 
-/// Which model a mode means: where it is (namespace, service, model id) and
-/// its name. Without [service] and [id] it is only a name the app could not
-/// pin to one choice; the person picks again.
 class MediaModelRef {
   const MediaModelRef({this.namespace, this.service, this.id, required this.label});
 
@@ -197,7 +151,6 @@ class MediaModelRef {
 
   bool get pinned => service != null && id != null;
 
-  /// The header's model field.
   GenerateModelTag get tag => GenerateModelTag(label, service: pinned ? service : null, id: pinned ? id : null);
 
   Map<String, Object?> toJson() => {'ns': ?namespace, 'service': ?service, 'id': ?id, 'label': label};
@@ -217,7 +170,6 @@ class MediaModelRef {
   String toString() => '$namespace/$service/$id ($label)';
 }
 
-/// One choice: a model through one service of one plugin namespace.
 class MediaEntry {
   const MediaEntry({required this.namespace, required this.service, required this.model});
 
@@ -229,12 +181,9 @@ class MediaEntry {
 
   MediaModelRef get ref => MediaModelRef(namespace: namespace, service: service.id, id: model.id, label: model.label);
 
-  /// Unique across the catalogue.
   String get key => '$namespace\u0000${service.id}\u0000${model.id}';
 }
 
-/// One default the plugin names (`value.defaults`): the general pair, or the
-/// image/video pair added in plugin 0.3.0.
 class MediaDefault {
   const MediaDefault({required this.namespace, required this.service, required this.model, this.kind});
 
@@ -242,11 +191,9 @@ class MediaDefault {
   final String service;
   final String model;
 
-  /// Null for the legacy general default (`serviceId`/`modelId`).
   final GenerateKind? kind;
 }
 
-/// What the current host offers.
 class MediaCatalog {
   const MediaCatalog({
     this.status = MediaCatalogStatus.ready,
@@ -260,26 +207,18 @@ class MediaCatalog {
 
   final MediaCatalogStatus status;
 
-  /// In the host's order: namespace, then service, then the service's list.
   final List<MediaEntry> entries;
 
-  /// Every model the catalogue declares, by id, whether or not a service
-  /// currently serves it (a disabled service or a missing key still lets the
-  /// settings page name its models).
   final Map<String, MediaModel> models;
 
-  /// Each namespace's `value.defaults`, in the host's order.
   final List<MediaDefault> defaults;
 
   MediaModel? modelOf(String id) => models[id];
 
-  /// A catalogue this app can read: generation mode is possible here.
   bool get usable => status == MediaCatalogStatus.ready;
 
-  /// Something to generate with right now.
   bool get configured => usable && entries.isNotEmpty;
 
-  /// The kinds with at least one choice, image first.
   List<GenerateKind> get kinds => [
     for (final kind in GenerateKind.values)
       if (entries.any((e) => e.kind == kind)) kind,
@@ -290,8 +229,6 @@ class MediaCatalog {
       if (e.kind == kind) e,
   ];
 
-  /// The one choice [ref] pins, of [kind]; null when it pins none (a bare
-  /// name, a service since switched off).
   MediaEntry? resolve(MediaModelRef? ref, GenerateKind kind) {
     if (ref == null || !ref.pinned) return null;
     final found = [
@@ -304,8 +241,6 @@ class MediaCatalog {
     return found.length == 1 ? found.single : null;
   }
 
-  /// A header's model as a mode's (§4.6.5): by its marker, else by a name only
-  /// one choice of [kind] has. Anything else stays an unpinned name.
   MediaModelRef refOfTag(GenerateModelTag tag, GenerateKind kind) {
     final found = [
       for (final e in of(kind))
@@ -314,8 +249,6 @@ class MediaCatalog {
     return found.length == 1 ? found.single.ref : MediaModelRef(label: tag.label);
   }
 
-  /// A card's request as a mode's model: the tool result names the provider
-  /// and the model, not the service, so it pins only when one choice fits.
   MediaModelRef? refOfRequest(MediaRequestInfo request, GenerateKind kind) {
     final id = request.model;
     final label = request.label;
@@ -330,10 +263,6 @@ class MediaCatalog {
     return found.length == 1 ? found.single.ref : MediaModelRef(label: label ?? id!);
   }
 
-  /// What a fresh mode of [kind] starts on, with the same order the plugin
-  /// uses: the kind's service even when only its model went away, then the
-  /// legacy service, then the first choice. Within that service: the kind's
-  /// model, the legacy model, then the service's first model.
   MediaEntry? defaultFor(GenerateKind kind) {
     final choices = of(kind);
     if (choices.isEmpty) return null;
@@ -366,13 +295,10 @@ class MediaCatalog {
   }
 }
 
-// ── Reading settings/describe ────────────────────────────────────────────────
 
-/// The catalogue [view] carries, as sent; null when it carries none.
 Object? mediaCatalogMetaOf(SettingsNamespaceView view) {
   final services = view.schema.fields?['services'];
   if (services == null) return null;
-  // On the field itself (a transform): its effective array may not carry it.
   for (final node in [services, services.effective]) {
     final extra = node.meta.extra;
     if (extra is Map && extra.containsKey(mediaCatalogMetaKey)) return extra[mediaCatalogMetaKey];
@@ -380,16 +306,11 @@ Object? mediaCatalogMetaOf(SettingsNamespaceView view) {
   return null;
 }
 
-/// Namespaces that carry a catalogue, in the host's order.
 List<String> mediaNamespacesOf(Map<String, SettingsNamespaceView> namespaces) => [
   for (final view in namespaces.values)
     if (mediaCatalogMetaOf(view) != null) view.ns,
 ];
 
-/// The provider templates [view]'s catalogue publishes, validated; the
-/// app's own list when the plugin predates `presets` (0.2.x) or publishes
-/// none this app can read. The plugin's list wins wholesale: a partially
-/// readable newer list is still the host's answer.
 List<MediaPreset> mediaPresetsOf(SettingsNamespaceView view) {
   final raw = mediaCatalogMetaOf(view);
   final list = raw is Map ? raw['presets'] : null;
@@ -400,15 +321,9 @@ List<MediaPreset> mediaPresetsOf(SettingsNamespaceView view) {
     final preset = _presetFrom(row);
     if (preset != null && ids.add(preset.id)) out.add(preset);
   }
-  // An absent list means an older catalogue (use the app's list); an empty
-  // list is the plugin saying it publishes none, and is honoured.
   return List.unmodifiable(out);
 }
 
-/// The provider templates of a plugin that predates `presets`; their model
-/// ids are the ones the 0.2.x catalogue verified. The settings page filters
-/// them through the live catalogue, so an id a newer catalogue dropped
-/// simply doesn't appear.
 const fallbackMediaPresets = <MediaPreset>[
   MediaPreset(
     id: 'ark-image',
@@ -557,9 +472,6 @@ MediaPreset? _presetFrom(Object? raw) {
   );
 }
 
-/// The credential references the plugin's services name: the engine
-/// settings read them with the rest, so [mediaCatalogFrom] knows which keys
-/// are there.
 Set<String> mediaKeyRefsOf(Map<String, SettingsNamespaceView> namespaces) => {
   for (final view in namespaces.values)
     if (mediaCatalogMetaOf(view) != null)
@@ -568,8 +480,6 @@ Set<String> mediaKeyRefsOf(Map<String, SettingsNamespaceView> namespaces) => {
           service['keyRef'] as String,
 };
 
-/// [namespaces] (null: not read yet) as what can generate, given which
-/// [credentials] the host says are set.
 MediaCatalog mediaCatalogFrom(
   Map<String, SettingsNamespaceView>? namespaces, {
   Map<String, CredentialStatus> credentials = const {},
@@ -586,9 +496,7 @@ MediaCatalog mediaCatalogFrom(
       read.add((view, _Catalog.parse(raw)));
     } on _Unsupported {
       unsupported = true;
-    } on _Broken {
-      // Counted below: found, but nothing read.
-    }
+    } on _Broken catch (_) {}
   }
   if (!found) return MediaCatalog.missing;
   if (read.isEmpty) {
@@ -616,8 +524,6 @@ MediaCatalog mediaCatalogFrom(
       add(read(d['videoServiceId']), read(d['videoModelId']), GenerateKind.video);
     }
   }
-  // v1's header names no namespace: a service and model two namespaces share
-  // can't be told apart, so neither is offered (§4.6.5).
   final seen = <String, int>{};
   for (final e in entries) {
     final key = '${e.service.id}\u0000${e.model.id}';
@@ -644,17 +550,13 @@ final _aspect = RegExp(r'^[1-9]\d?:[1-9]\d?$');
 final _quality = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$');
 final _resolution = RegExp(r'^[1-9]\d{2,3}p$');
 
-/// One namespace's catalogue, checked.
 class _Catalog {
   _Catalog(this.models, this.kinds, this.maxN);
 
-  /// By id; unknown kinds already dropped.
   final Map<String, MediaModel> models;
 
-  /// Kinds `capabilities` doesn't turn off.
   final Set<GenerateKind> kinds;
 
-  /// `limits.maxN`.
   final int? maxN;
 
   static _Catalog parse(Object? raw) {
@@ -688,7 +590,6 @@ class _Catalog {
         'video' => GenerateKind.video,
         _ => null,
       };
-      // A kind of a later version: left for a later app.
       if (known == null) continue;
       models[id] = _model(m, id, label, known);
     }
@@ -704,7 +605,6 @@ class _Catalog {
       final v = m[key];
       if (v == null) return const [];
       if (v is! List || v.any((e) => e is! String)) throw _Broken();
-      // Values the header can't carry are not offered (§4.6.4).
       return List.unmodifiable({
         for (final e in v.cast<String>())
           if (keep.hasMatch(e)) e,
@@ -764,7 +664,6 @@ class _Catalog {
     );
   }
 
-  /// The choices [view]'s services make of this catalogue.
   List<MediaEntry> entriesFor(SettingsNamespaceView view, Map<String, CredentialStatus> credentials) {
     final services = _list(view.value['services']);
     final count = <String, int>{};
@@ -803,7 +702,6 @@ class _Catalog {
         final model = models[modelId];
         if (model == null || !taken.add(modelId) || !kinds.contains(model.kind)) continue;
         if (model.profile != null && profile != null && model.profile != profile) continue;
-        // Only what a header can name exactly (§4.6.5).
         if (!GenerateModelTag.markable(id, model.id) || !GenerateModelTag.expressible(model.label)) continue;
         final limits = [?maxN, ?hostLimit];
         final limited = limits.isEmpty ? model : model._limitedTo(limits.reduce((a, b) => a < b ? a : b));

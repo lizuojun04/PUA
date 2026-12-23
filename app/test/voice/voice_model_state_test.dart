@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/support/composer_fakes.dart';
 import 'voice_model_assets_test.dart' show rc2Lock;
 
-/// Small stand-ins for the three files (the controller only knows sizes from the lock).
 const _sizes = {'model.int8.onnx': 1000, 'tokens.txt': 40, 'silero_vad.onnx': 60};
 const _total = 1100;
 
@@ -24,26 +23,20 @@ class _Platform implements VoiceModelPlatform {
   int? free = 1 << 40;
   bool isMetered = false;
 
-  /// What the next mirror download does: null writes the files.
   VoiceDownloadError? failWith;
   Completer<void>? hold;
 
-  /// Set: a cancel reaches the download while it is finishing a file; that
-  /// file still lands (its rename) when this completes, then it stops.
   Completer<void>? lingering;
   final notices = <(String?, int?)>[];
 
-  /// When each of [notices] went out.
   final noticeTimes = <Duration>[];
   final clock = Stopwatch()..start();
 
-  /// Progress reports per file (each a share of it), [stepDelay] apart.
   int steps = 1;
   Duration stepDelay = Duration.zero;
   final downloads = <List<VoiceDownloadJob>>[];
   bool cancelledDownload = false;
 
-  /// Bytes that came "over the network".
   int fetched = 0;
 
   @override
@@ -84,11 +77,9 @@ class _Platform implements VoiceModelPlatform {
           progress.add(sum + j.bytes * i ~/ steps);
           await Future<void>.delayed(stepDelay);
         }
-        // As the downloader: a file in place stays, a whole .part is checked and renamed.
         final target = File(j.path);
         final part = File(j.partPath);
         if (target.existsSync() && target.lengthSync() == j.bytes) {
-          // In place.
         } else if (part.existsSync() && part.lengthSync() == j.bytes) {
           part.renameSync(j.path);
         } else {
@@ -122,7 +113,6 @@ class _Platform implements VoiceModelPlatform {
   }
 }
 
-/// Answers like [FakeRpcCarrier]; `pluginManager/listBundles` can be held until the test lets it go.
 class _Carrier extends FakeRpcCarrier {
   _Carrier(super.handlers);
 
@@ -132,7 +122,6 @@ class _Carrier extends FakeRpcCarrier {
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
     if (endpoint == 'pluginManager/listBundles' && holdList != null) {
-      // The reply is read when the call arrives; it reaches the app only later.
       final reply = await super.call(endpoint, args, timeout: timeout);
       if (!listing.isCompleted) listing.complete();
       await holdList!.future;
@@ -142,13 +131,11 @@ class _Carrier extends FakeRpcCarrier {
   }
 }
 
-/// The engine: the voice bundle (off until switched on) and SenseVoice's preparation.
 class _Engine {
   bool enabled = false;
   bool hasBundle = true;
   String selection = voiceModelProviderId;
 
-  /// Phases `speech/catalog` reports after `speech/prepare`, one per read; the last one stays.
   List<Map<String, Object?>> afterPrepare = [
     {'phase': 'checking', 'step': 'verify'},
     {'phase': 'loading', 'step': 'load'},
@@ -157,12 +144,8 @@ class _Engine {
   Map<String, Object?> preparation = {'phase': 'unprepared'};
   bool prepared = false;
 
-  /// Set: the official sources are out of reach, so `speech/prepare` fails
-  /// unless this says every file is already in the cache.
   bool Function()? cached;
 
-  /// How `setBundleEnabled(false)` goes: null applies it; 'failed' answers
-  /// so without switching off; 'throws' fails the call.
   String? disable;
   late final carrier = _Carrier({
     'pluginManager/listBundles': (_) => [
@@ -220,7 +203,6 @@ class _Engine {
       return null;
     },
     'speech/cancelPreparation': (_) {
-      // As the provider: unfinished preparation is cancelled, completed readiness is retained.
       if (const {'ready', 'standby'}.contains(preparation['phase'])) return null;
       preparation = {'phase': 'cancelled'};
       prepared = false;
@@ -256,7 +238,6 @@ void main() {
   setUp(() async {
     VoiceModelController.pollEvery = const Duration(milliseconds: 5);
     VoiceModelController.stall = const Duration(seconds: 60);
-    // Every line as it comes; the pace is tested on its own.
     VoiceModelController.noticeEvery = Duration.zero;
     SharedPreferences.setMockInitialValues({});
     root = await Directory.systemTemp.createTemp('voice-model');
@@ -310,7 +291,6 @@ void main() {
     expect(events.map((e) => e.kind), [VoiceModelEventKind.started, VoiceModelEventKind.ready]);
     expect(events.first.bytes, _total);
     expect(events.first.resumed, isFalse);
-    // Every file from its mirror, into the provider's cache.
     expect(platform.downloads.single.map((j) => j.path.substring(root.path.length)), [
       '/root/.dsh/speech-to-text/sensevoice/models/sensevoice-onnx/model.int8.onnx',
       '/root/.dsh/speech-to-text/sensevoice/models/sensevoice-onnx/tokens.txt',
@@ -322,7 +302,6 @@ void main() {
     expect(prefs.getBool(VoiceModelController.onboardingHandledKey), isTrue);
     expect(prefs.getBool(VoiceModelController.wantedKey), isFalse);
 
-    // A later app start does not download again (onboarding was handled).
     final again = container();
     final more = await listen(again);
     await settle(again, (s) => s.status == VoiceModelStatus.ready);
@@ -419,7 +398,6 @@ void main() {
       await listen(c);
       final notifier = c.read(voiceModelProvider.notifier);
       unawaited(notifier.download());
-      // Files in; the run asked the engine for its bundles (off) and waits for the answer.
       await engine.carrier.listing.future;
       if (how == 'cancel') {
         await notifier.cancel();
@@ -427,7 +405,6 @@ void main() {
         expect(await notifier.delete(), isTrue);
       }
       expect(engine.enabled, isFalse);
-      // The person may switch it off on the web page as well; then the old answer arrives.
       hold.complete();
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(engine.enabled, isFalse);
@@ -447,7 +424,6 @@ void main() {
     await listen(c);
     unawaited(c.read(voiceModelProvider.notifier).download());
     await settle(c, (s) => s.status == VoiceModelStatus.preparing);
-    // The engine restarts: the files are in its cache, the bundle stays on, it comes up ready.
     final second = _Engine()
       ..enabled = true
       ..preparation = {'phase': 'standby'};
@@ -490,7 +466,6 @@ void main() {
       deleted = true;
       return ok;
     });
-    // The download is still finishing its file when the cancel reaches it.
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(deleted, isFalse, reason: 'the delete waits for the download to stop');
     landing.complete();
@@ -539,7 +514,6 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsBytesSync(List.filled(a.bytes, 1));
     }
-    // The last file's .part reached its full length; the app died before the check and rename.
     final last = assets.last;
     final part = File('${files.host(last.guestPath).path}${VoiceModelPaths.partSuffix}')
       ..createSync(recursive: true)
@@ -647,7 +621,6 @@ void main() {
   });
 
   group('重新下载', () {
-    /// The model in place, ready, each file marked so a replacement shows.
     Future<(ProviderContainer, VoiceModelFiles, List<VoiceModelAsset>)> ready() async {
       final c = container();
       await listen(c);
@@ -744,12 +717,10 @@ void main() {
       failed: 'failed',
     );
     await c.read(voiceModelProvider.notifier).download();
-    // About 1.5 s of progress: longer than [settle] waits.
     for (var i = 0; i < 100 && c.read(voiceModelProvider).status != VoiceModelStatus.ready; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     expect(c.read(voiceModelProvider).status, VoiceModelStatus.ready);
-    // The last line waits out its half second.
     await Future<void>.delayed(const Duration(milliseconds: 700));
     final times = platform.noticeTimes;
     expect(platform.notices.where((n) => n.$1?.startsWith('dl ') ?? false).length, greaterThan(1), reason: 'it moves');

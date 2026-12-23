@@ -1,6 +1,3 @@
-// `dsh/islands` over a real channel: every call reaches the platform side on
-// Android, HarmonyOS and iOS, and nothing does anywhere else.
-
 import 'package:dsh_app/ui/plugins/islands/island_budget.dart';
 import 'package:dsh_app/ui/plugins/islands/island_platform.dart';
 import 'package:flutter/foundation.dart';
@@ -80,8 +77,6 @@ void main() {
     messenger.setMockMethodCallHandler(_channel, null);
   });
 
-  // oh-flutter's own TargetPlatform isn't Android; stock Flutter has no value
-  // for it, so any other one stands in.
   group('HarmonyOS', () {
     setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.linux);
 

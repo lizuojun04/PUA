@@ -1,25 +1,14 @@
 part of 'engine.dart';
 
-// Taking a conversation over from DeepSeek's own app (io/deepseek_export.dart
-// reads its export). There is no card behind such a conversation: who the
-// model was lives in the conversation itself. So each one gets a character
-// that only says "go on as before", its chat holds the whole tree, and the
-// chat asks for enough context that the model reads a long stretch of it.
 
-/// What a taken-in chat asks of the preset when the preset offers less: ST's
-/// default 4K context and 300-token reply would forget all but the last few
-/// lines and cut replies short.
 const _deepSeekContext = 65536;
 const _deepSeekReply = 2000;
 
-/// The card's own main prompt (it replaces the preset's, which speaks of a
-/// fictional chat with a character named after the card).
 const _deepSeekPrompt =
     '这是一段已经进行了很久的对话，下面是它的记录。你就是记录里一直在回应用户的那一方：'
     '保持同样的身份、性格、语气和对用户的称呼，记得你们之间发生过的事，接着最后一条自然地聊下去。'
     '不要提到“记录”“导入”或换了地方。';
 
-/// How much of one opening message is kept as the card's description.
 const _deepSeekOpeningChars = 4000;
 
 extension _DeepSeekImportOperations on TavernEngine {
@@ -48,8 +37,6 @@ extension _DeepSeekImportOperations on TavernEngine {
   Future<List<TavernDeepSeekImported>> _importDeepSeekSessions(String zipPath, List<String> sessionIds) =>
       _operation(() {
         final ids = List<String>.of(sessionIds);
-        // One at a time: an import asked for while another runs finds what
-        // that one took in, instead of taking the same conversation in twice.
         final result = _deepSeekImports.then((_) => _deepSeekImport(zipPath, ids));
         _deepSeekImports = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
         return result;
@@ -82,7 +69,6 @@ extension _DeepSeekImportOperations on TavernEngine {
     final preset = _map(_effectiveSettings()['preset']);
     final path = session.currentPath;
     final next = {for (var i = 0; i + 1 < path.length; i++) path[i].id: path[i + 1].id};
-    // Off the branch last on screen, a message leads on to its newest reply.
     final newest = <int, int>{for (final message in session.messages) ?message.parentId: message.id};
     return _store.transaction(() {
       final chatId = _store.createChat(
@@ -122,8 +108,6 @@ extension _DeepSeekImportOperations on TavernEngine {
         selectedRootId: path.isEmpty ? null : nodes[path.first.id],
         selectedChildren: {
           for (final message in session.messages)
-            // The branch last on screen ends where the export says it did,
-            // even when something was said after that line.
             nodes[message.id]!:
                 nodes[next[message.id] ?? (message.id == session.currentId ? null : newest[message.id])],
         },
@@ -133,15 +117,11 @@ extension _DeepSeekImportOperations on TavernEngine {
   }
 }
 
-// Top-level, so what crosses to the other isolate is the path alone and never
-// the engine.
 Future<List<DeepSeekSessionSummary>> _deepSeekList(String zipPath) => _deepSeekRead(() => listDeepSeekExport(zipPath));
 
 Future<List<DeepSeekSession>> _deepSeekSessions(String zipPath, List<String> ids) =>
     _deepSeekRead(() => readDeepSeekSessions(zipPath, ids));
 
-/// Reads an export off the main isolate; a file that is not one is an import
-/// error the app can say plainly.
 Future<T> _deepSeekRead<T>(T Function() read) async {
   try {
     return await Isolate.run(read);
@@ -150,8 +130,6 @@ Future<T> _deepSeekRead<T>(T Function() read) async {
   }
 }
 
-// Keep the existing UTF-16 size budget without leaving half a Unicode scalar
-// at a boundary in the persisted card.
 String _deepSeekExcerpt(String text, int limit, {String suffix = ''}) {
   if (text.length <= limit) return text;
   final splitsPair = (text.codeUnitAt(limit - 1) & 0xfc00) == 0xd800 && (text.codeUnitAt(limit) & 0xfc00) == 0xdc00;
@@ -161,8 +139,6 @@ String _deepSeekExcerpt(String text, int limit, {String suffix = ''}) {
 Map<String, Object?> _deepSeekCard(DeepSeekSession session) {
   final name = session.title.isEmpty ? 'DeepSeek 对话' : session.title;
   final spoken = session.currentPath.where((message) => !message.hidden).toList();
-  // Past what the model is sent, the oldest lines drop out first — and they
-  // are where the person usually said who the model should be. Keep them.
   final opening = spoken.fold(0, (sum, message) => sum + message.text.length) <= _deepSeekContext
       ? ''
       : [

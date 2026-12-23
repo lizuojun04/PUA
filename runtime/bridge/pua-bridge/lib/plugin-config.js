@@ -1,4 +1,3 @@
-// Complete profile Config forms. No npm dependencies: the bridge can be loaded by file path.
 import {createHmac, randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {isDeepStrictEqual} from 'node:util';
@@ -6,7 +5,6 @@ const BASE='/pua/v1/plugin-config';
 const BAD=new Set(['__proto__','prototype','constructor','__jsExpr']);
 const TYPES=new Set(['object','dict','array','string','number','boolean','const','union','intersect','transform']);
 const VOLATILE=Symbol.for('cosmokit.volatile.write');
-// Cordis exports symbols.original; ctx.get creates a fresh traceable Proxy.
 const serviceIdentity=value=>value?.[Symbol.for('cordis.original')]??value;
 const own=(o,k)=>o!=null&&Object.hasOwn(o,k);
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -26,8 +24,6 @@ function publicPath(path){return Array.isArray(path)&&path.length>0&&path.length
 function validationPath(error,ops){
  if(!error?.[Symbol.for('ValidationError')]||!Array.isArray(error.options?.path))return;
  const parts=error.options.path.map(x=>Number.isSafeInteger(x)&&x>=0?String(x):x),path=publicPath(parts);if(!path)return;
- // A plugin can manufacture ValidationError paths. Return only a submitted,
- // already accepted operation path, never text or arbitrary descendant keys.
  for(const op of ops){const known=publicPath(op.path);if(known&&known.slice(0,Math.min(known.length,path.length)).every((x,i)=>x===path[i]))return known;}
 }
 export function pluginConfigUnavailable(req){
@@ -57,10 +53,6 @@ function plain(v,depth=0){
  if(record(v))return Object.fromEntries(Object.entries(v).filter(([k])=>!BAD.has(k)).map(([k,x])=>[k,plain(x,depth+1)]));
  return v;
 }
-// What a managed MCP server row (config-source.js: kind `mcp-server`) shows
-// and takes: its advanced options, not what the connectors plugin writes. The
-// row's schema passes `oauth` and `reconnect` through unchecked (the MCP client
-// checks them when the server starts), so the bounds here repeat the client's.
 const MS={type:'number',meta:{min:1,max:2147483647}};
 const MCP_SERVER_GRAPH=Object.freeze({uid:'server',refs:{
  server:{type:'object',dict:{toolLoading:'loading',toolCallTimeoutMs:'ms',startupTimeoutMs:'ms',closeTimeoutMs:'ms',reconnect:'reconnect',oauth:'oauth'}},
@@ -78,15 +70,12 @@ function fits(g,id,value){
  const {min,max,step}=n.meta;
  return typeof value==='number'&&value>=min&&value<=max&&(!step||Number.isInteger(value/step));
 }
-// `oauth` itself is the server's sign-in, which the connectors plugin writes:
-// only its timeouts are set here, on a server that already signs in.
 function checkMcpServer(g,raw,next,ops){
  for(const op of ops){
   const path=publicPath(op.path);
   if(op.path[0]==='oauth'&&(op.path.length===1||!record(raw.oauth)))throw fault(400,'invalid-operation',path);
   if(op.op==='set'&&!pathNodes(g,g.uid,op.path).some(id=>fits(g,id,op.value)))throw fault(422,'invalid-config',path);
  }
- // The client also refuses a first reconnect wait longer than the longest one (defaults 500 and 30000).
  const touched=ops.find(op=>op.path[0]==='reconnect'),reconnect=record(next.reconnect)?next.reconnect:{};
  if(touched&&(reconnect.initialDelayMs??500)>(reconnect.maxDelayMs??30000))throw fault(422,'invalid-config',publicPath(touched.path));
 }
@@ -112,7 +101,6 @@ function project(g,id,value,path=[],secrets){
  if(n.type==='const')return safeData(value);
  if(n.type==='transform')return project(g,n.inner,value,path,secrets);
  if(n.type==='union'||n.type==='intersect'){
-  // A secret branch hides the whole position; never reveal through another branch.
   if(n.list.some(x=>g.refs[x].meta?.role==='secret')){secrets?.push({path,configured:value!==undefined,writable:false});return undefined;}
   const hidden=[];const values=n.list.map(x=>project(g,x,value,path,hidden));
   secrets?.push(...hidden);if(hidden.some(x=>x.path.length===path.length))return undefined;
@@ -130,11 +118,6 @@ function project(g,id,value,path=[],secrets){
  if(value===null||['string','number','boolean'].includes(typeof value))return value;
  return undefined;
 }
-// Secret positions are a schema property, independent of a particular runtime value.
-// Object keys/dictionary wildcards and array elements occupy separate domains.
-// Literal "*" is never a wildcard. Only canonical array-index keys may also
-// mask that array position; object keys retain their original string identity. Immutable masks let
-// cross-branch and shared-ref contexts can be merged without changing other paths.
 function mergeMask(a,b){
  if(!a)return b;if(!b)return a;if(a.hide||b.hide)return {hide:true};
  let object,array;
@@ -168,15 +151,11 @@ function schemaMasks(g){
   if(n.type==='union'||n.type==='intersect')for(const child of n.list)visit(child,mask);
   else if(n.type==='transform')visit(n.inner,mask);
   else if(n.type==='array'){
-   // Preserve the existing conservative same-path rule for canonical indices;
-   // do not coerce object keys such as 01, -1, 1e0 or * into array positions.
    let element=mask?.array?.each;
    for(const [key,fixed]of Object.entries(mask?.object?.keys??{}))if(arrayIndexKey(key))element=mergeMask(element,fixed);
    visit(n.inner,element);
   }
   else if(n.type==='dict'){
-   // Every concrete dictionary key uses the same element ref. Its metadata must
-   // obey both wildcard and fixed-key contexts collected from sibling branches.
    let element=mask?.object?.each;
    for(const fixed of Object.values(mask?.object?.keys??{}))element=mergeMask(element,fixed);
    visit(n.inner,element);
@@ -192,8 +171,6 @@ function maskValue(value,mask){
  }
  return value;
 }
-// Display/validation metadata does not contain a configuration sample. Unknown
-// metadata on a sensitive node is withheld, while ordinary nodes retain it.
 const DISPLAY_META=new Set(['role','description','comment','link','required','disabled','collapse','hidden','loose','volatile','group','order','i18n','label','title']);
 const VALUE_META=new Set(['default','const','value','example']);
 const VALUES_META=new Set(['examples','enum']);
@@ -201,11 +178,7 @@ function cleanSchema(g){
  const out=structuredClone(g),{contexts}=schemaMasks(g);
  for(const [id,n]of Object.entries(out.refs)){
   const mask=contexts.get(id);
-  // A sensitive callback can serialize source or a custom producer payload.
-  // Partial masks count too; ordinary nodes have an undefined context value.
   if(mask)delete n.callback;
-  // An admitted any is opaque below a secret boundary; its implementation
-  // metadata is not a user-visible form description. Preserve the boundary.
   if(n.type==='any'&&mask?.hide&&n.meta?.role!=='secret'){n.meta={};delete n.value;continue;}
   if(own(n,'value')){const v=maskValue(n.value,mask);if(v===undefined)delete n.value;else n.value=v;}
   for(const [key,value]of Object.entries(n.meta??{})){
@@ -224,7 +197,6 @@ function pathNodes(g,id,path){
  const n=g.refs[id];if(n.meta?.role==='secret')throw fault(400,'invalid-operation');
  if(n.type==='transform')return pathNodes(g,n.inner,path);
  if(n.type==='union'||n.type==='intersect'){
-  // Missing fields in another branch do not create a writable field; secret branches still reject.
   return n.list.flatMap(x=>pathNodes(g,x,path));
  }
  if(!path.length){if(secretTree(g,id))throw fault(400,'invalid-operation');return [id];}
@@ -271,7 +243,6 @@ function secretFacts(g,raw,value){
   if(n.type==='transform'){visit(n.inner,input,resolved,path,false);return;}
   if(n.type==='union'||n.type==='intersect'){for(const child of n.list)visit(child,input,resolved,path,known);return;}
   if(n.type==='object'){
-   // Branches at the same concrete parent share one set of distinct fields.
    const key=JSON.stringify(path);if(!parents.has(key))parents.set(key,{path,secrets:new Set(),refs:new Map()});
    for(const [key,child]of Object.entries(n.dict??{}))visit(child,record(input)&&own(input,key)?input[key]:undefined,record(resolved)?resolved[key]:undefined,[...path,key],known&&record(input));
   }
@@ -281,7 +252,6 @@ function secretFacts(g,raw,value){
  visit(g.uid,raw,value,[],true);
  for(const {path,secrets,refs}of parents.values())if(secrets.size===1&&refs.size===1){
   const [[field,ref]]=refs,refPath=[...path,field],hidden=facts.has('[]')||refPath.some((_,i)=>facts.has(JSON.stringify(refPath.slice(0,i+1))));
-  // A same-path or ancestor secret in another branch still hides this value.
   if(!hidden&&typeof ref==='string'&&ref.length>0)facts.get(JSON.stringify([...path,...secrets])).credentialRef=ref;
  }
  return [...facts.values()];
@@ -308,15 +278,12 @@ export function createPluginConfig(ctx,{readBody,send}){
   const editor=service(),manager=ctx.get('pluginManager');if(typeof manager?.listBundles!=='function')throw fault(503,'host-unavailable');
   const bundles=await manager.listBundles();if(serviceIdentity(ctx.get('pluginManager'))!==serviceIdentity(manager)||serviceIdentity(service())!==serviceIdentity(editor))throw fault(409,'conflict');
   const all=[...ctx.get('loader').entries()].filter(e=>typeof e.options.id==='string'),address=new Set(editor.entries()),sources=bundleEntrySources(ctx,all,bundles);const count=new Map();for(const e of all)count.set(e.options.id,(count.get(e.options.id)??0)+1);
-  // Source ownership and duplicate IDs still depend on the full current entry set.
-  // A detail request only needs to serialize/validate its own schema.
   return all.flatMap((entry,index)=>{if(targetId!==undefined&&entry.options.id!==targetId)return [];const item=inspect(entry,address.has(entry),sources[index]);if(count.get(entry.options.id)>1){item.summary={...item.summary,state:'unsupported',configurable:false,writable:false,reason:'ambiguous-id'};}return {entry,...item};});
  }
  async function locate(id){const row=(await rows(id)).find(x=>x.summary.entryId===id);if(row&&!row.origin.allowed)throw fault(403,'entry-unavailable');if(!row?.summary.configurable)throw fault(404,'entry-unavailable');return row;}
  function token(row,layer){const e=row.entry;return createHmac('sha256',key).update(JSON.stringify([identity(e),identity(e.fiber),identity(e.fiber?.runtime),generations.get(e.fiber)??0,row.origin.proof,row.graph,e.options.config??{},layer.inherited,layer.override,row.summary.writable])).digest('base64url');}
  async function snapshot(id){const row=await locate(id),layer=service().configuration().find(x=>x.entry===row.entry);if(!layer)throw fault(404,'entry-unavailable');
   let inherited=layer.inherited;try{inherited=row.schema(inherited);}catch{}
-  // Cordis 4.1 retains raw input in config; effectiveConfig is the running value.
   const fiber=row.entry.fiber,resolved=plain('effectiveConfig'in fiber?fiber.effectiveConfig:fiber.config),value=project(row.graph,row.graph.uid,resolved)??{};
   return {row,layer,body:{v:1,entryId:id,kind:'plugin',owner:row.origin.owner,bundle:row.origin.bundle,source:row.origin.source,revision:token(row,layer),schema:cleanSchema(row.graph),value,base:project(row.graph,row.graph.uid,plain(inherited))??{},user:project(row.graph,row.graph.uid,plain(layer.override))??{},secrets:secretFacts(row.graph,row.entry.options.config,resolved),writable:row.summary.writable}};
  }
@@ -327,7 +294,6 @@ export function createPluginConfig(ctx,{readBody,send}){
   if(!editor.configuration().some(x=>x.entry===row.entry))throw fault(404,'entry-unavailable');
   if(!row.summary.writable)throw fault(409,'overridden');
   try{await editor.edit(row.entry,async(raw,inherited)=>{
-   // A queued edit can outlive its service while the target entry stays active.
    const current=await snapshot(id);if(serviceIdentity(service())!==serviceIdentity(editor))throw fault(409,'conflict');if(!current.body.writable)throw fault(409,'overridden');if(current.row.entry!==row.entry||current.body.revision!==input.revision)throw fault(409,'conflict');
    const next=operations(current.row.graph,raw,inherited,input.ops,current.body.value);
    if(current.row.origin.kind==='mcp-server')checkMcpServer(current.row.graph,raw,next,input.ops);
@@ -356,8 +322,6 @@ export function createPluginConfig(ctx,{readBody,send}){
    if(!id||id.length>512)throw fault(404,'entry-unavailable');
    if(req.method==='GET')send(res,200,(await snapshot(id)).body);
    else if(req.method==='POST'){
-    // Refuse protected/unverified targets before parsing a client operation;
-    // update() checks again, including inside ConfigEditor's exclusive edit.
     const row=await locate(id);if(service().dshGoAsyncChange!==true)throw fault(503,'host-unavailable');if(!row.summary.writable)throw fault(409,'overridden');
     if(String(req.headers['content-type']).split(';')[0].trim().toLowerCase()!=='application/json'){req.resume();throw fault(400,'invalid-operation');}
     let input;try{input=JSON.parse((await readBody(req,512*1024)).toString('utf8'));}catch{throw fault(400,'invalid-operation');}

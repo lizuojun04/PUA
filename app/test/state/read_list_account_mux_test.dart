@@ -18,8 +18,6 @@ import '../plugins/support/fake_plugin_host.dart';
 import '../shell/golden_harness.dart' show FakeRuntime, FakeSettings;
 import 'read_list_refresh_test.dart' show FixedHost, ListHost;
 
-// All identity, account, catalog, cache and mux classes are production classes.
-// Only the carrier controls when complete HTTP replies and mux frames arrive.
 class _Carrier extends FakePluginCarrier {
   _Carrier({this.initialSignedIn = true}) {
     handlers['models/catalog'] = (_) => holdModels ? _hold(models) : ListHost.models(label);
@@ -314,8 +312,6 @@ void main() {
       h.carrier.links.single.failAccount();
       await h.flush();
       final reply = h.carrier.states.single;
-      // R1 waits for the old recovery before reopening watch. Do not require
-      // the repaired eager subscription as a precondition of this old-reply probe.
       final second = await h.reconnect(account: 'account-b', label: 'B', requireWatch: false);
       if (unsupported) {
         reply.completeError(const DshHttpException(404, 'old service missing'));

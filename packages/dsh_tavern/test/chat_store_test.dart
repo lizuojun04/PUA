@@ -210,7 +210,6 @@ void main() {
     expect(scriptExtra(), {
       'foreign': [null, '\ufeffold'],
     });
-    // An explicitly present empty projection is complete, not an absent cache.
     database.execute(
       "UPDATE nodes SET display_context = json_set(display_context, '\$.scriptExtra', json('{}')) WHERE id = ?",
       [saved.nodeId],
@@ -642,9 +641,7 @@ void main() {
           append(chat, 'discarded', parent: root.nodeId);
           throw StateError('abort nested import');
         });
-      } on StateError {
-        // The outer batch can continue; both the data and pending event roll back.
-      }
+      } on StateError catch (_) {}
       append(chat, 'kept', parent: root.nodeId);
     });
     expect(events, isEmpty);
@@ -715,8 +712,6 @@ void main() {
         }
         expect(originalError?.resultCode, 13);
         expect(database.autocommit, isTrue);
-        // Releasing the fault must not turn the remainder of this batch into a
-        // new independent transaction after SQLite discarded the earlier edit.
         database.execute('PRAGMA max_page_count = $previousLimit');
         var entered = false;
         expect(

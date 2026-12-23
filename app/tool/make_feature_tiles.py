@@ -85,7 +85,7 @@ def parse_d(d):
         if cmd == 'M':
             x, y = nums(2)
             out.append(f'..moveTo({f(x)}, {f(y)})')
-            cmd = 'L'  # implicit lineto after a moveto
+            cmd = 'L'
         elif cmd == 'L':
             x, y = nums(2)
             out.append(f'..lineTo({f(x)}, {f(y)})')
@@ -103,7 +103,6 @@ def parse_d(d):
             out.append(f'..quadraticBezierTo({f(a)}, {f(b)}, {f(x)}, {f(y)})')
         elif cmd == 'A':
             rx, ry, rot, large, sweep, x, y = nums(7)
-            # SVG's sweep flag 1 runs clockwise on screen (y down), as `clockwise` does.
             radius = f'const Radius.circular({f(rx)})' if rx == ry else f'const Radius.elliptical({f(rx)}, {f(ry)})'
             rotation = '' if rot == 0 else f', rotation: {f(rot)}'
             out.append(f'..arcToPoint(const Offset({f(x)}, {f(y)}), radius: {radius}{rotation}, '
@@ -183,7 +182,7 @@ def read_master(style, kind):
         masks[m.group(1)] = cuts
     body = re.sub(r'<defs>.*?</defs>', '', body, flags=re.S)
 
-    layers = []  # (shapes, cuts)
+    layers = []
     loose = []
     pos = 0
     for m in re.finditer(r'<g mask="url\(#([^)]+)\)">(.*?)</g>|<(rect|circle|path)\b([^>]*?)/>', body, flags=re.S):
@@ -234,7 +233,7 @@ Every icon also contains some deeper periwinkle (#5B73C8) so it reads on a white
 Shapes are fully opaque paint. No hard outlines, no strokes, no text, no shadows.
 Light from the top left; one family: same palette, corner rounding and detail."""
 
-GLASSY_KEYLINE = 80 / 96  # the ink's longer side, as a share of the canvas
+GLASSY_KEYLINE = 80 / 96
 GLASSY_PIXELS = 288
 
 
@@ -248,7 +247,7 @@ def glassy(src):
         box = subprocess.run(['magick', png, '-alpha', 'extract', '-threshold', '3%', '-trim',
                               '-format', '%w %h %X %Y', 'info:'], capture_output=True, text=True, check=True)
         w, h, x, y = (int(v) for v in box.stdout.replace('+', '').split())
-        pad = 8  # keep the soft glow just outside the threshold
+        pad = 8
         scale = target / max(w, h)
         out = os.path.join(out_dir, f'{kind}.webp')
         subprocess.run(['magick', png, '-crop', f'{w + 2 * pad}x{h + 2 * pad}+{x - pad}+{y - pad}', '+repage',

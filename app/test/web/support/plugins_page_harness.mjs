@@ -1,35 +1,3 @@
-// Runs assets/web/dsh_web_open.js against a model of DSH Web's Plugins page
-// (node, no DOM library) and prints what it pressed, as JSON. Used by
-// test/web/web_open_plugins_test.dart.
-//
-//   node plugins_page_harness.mjs <bridge.js> <scenario JSON>
-//
-// The model follows DSH 0.2.1-rc.4's dsh-client-ui-plugin-manager: the
-// sidebar's 「插件」 entry opens the panel (`section[data-plugin-panel]`, busy
-// while the list loads); a card is `li[data-plugin-package=<name>]` with its
-// title button `查看 <title>` and its enable switch `启用 <title>` (an empty
-// thumb inside); experimental bundles past the first few sit behind 「更多」
-// (a page of their own); a bundle's page and a part's page have a crumb back
-// at the top (`返回插件`, `返回 <bundle>`). The panel remembers its page.
-// From DSH 0.3, tabs other plugins add (`plugins.tab`) sit beside 已安装 in
-// a tab list (`[data-plugin-header-part="tabs"] [role="tablist"]`, each tab
-// `id="<list id>-<tab id>"`); a page opened inside a tab hides the list and
-// has a crumb back to the tab.
-//
-// Scenario:
-//   open       the target the app opens (window.__dshAppOpen)
-//   bundles    [{name, title, more}]  cards (more: behind 「更多」)
-//   view       the panel's remembered page: 'list' | 'more' |
-//              {package: name} | {row: name}
-//   tabs       [{id, label}]  contributed tabs (none: no tab list)
-//   tab        the remembered tab (default 'installed')
-//   tabPage    true: a page inside that tab is open
-//   bootMs     when the sidebar appears (default 0)
-//   loadMs     when the list has loaded (default 0; null: never)
-//   touchAt    ms: the person touches the page (a trusted pointerdown)
-//   reopenAt   ms: the app opens [reopen] while the first is on its way
-//   reopen     that second target
-//   untilMs    how long to run the clock (default 60000)
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -37,9 +5,6 @@ const [bridgePath, scenarioJson] = process.argv.slice(2);
 const s = JSON.parse(scenarioJson);
 const out = { presses: [], reports: [], view: null, switched: [], lastPressAt: null, doneAt: null };
 
-// ---------------------------------------------------------------------------
-// A virtual clock: timers run in time order, each after the microtasks of
-// the one before (so awaits resolve as in a page).
 let now = 1000;
 const t0 = now;
 const timers = [];
@@ -49,8 +14,6 @@ function setTimer(fn, ms) {
 }
 const clock = { now: () => now };
 
-// ---------------------------------------------------------------------------
-// A minimal element tree and the selectors the bridge uses.
 class El {
   constructor(tag, attrs = {}, kids = [], text = '') {
     this.tagName = tag.toUpperCase();
@@ -86,7 +49,6 @@ class El {
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
 }
 
-// [text] split at [sep] outside brackets (`[aria-label^="查看 "]` is one part).
 function splitOutside(text, sep) {
   const parts = [''];
   let depth = 0;
@@ -117,7 +79,6 @@ function matchCompound(el, c) {
   });
 }
 
-// [el] matches the last compound and has ancestors (inside [root]) for the rest.
 function matchChain(el, chain, root) {
   if (!matchCompound(el, chain[chain.length - 1])) return false;
   let i = chain.length - 2;
@@ -129,16 +90,12 @@ function matchChain(el, chain, root) {
   return i < 0;
 }
 
-// Every tree drawn so far keeps its links (the bridge may hold an element
-// from the frame before).
 const parents = new WeakMap();
 function parentOf(el) { return parents.get(el) || null; }
 function index(el) {
   el.kids.forEach((k) => { parents.set(k, el); index(k); });
 }
 
-// ---------------------------------------------------------------------------
-// The page.
 const bundles = s.bundles || [];
 let panelOpen = false;
 let view = s.view || 'list';
@@ -241,8 +198,6 @@ function render() {
       : typeof view === 'string' ? view : view.package ? `package:${view.package}` : `row:${view.row}`;
 }
 
-// The page is drawn again before every timer (what time changes: boot, the
-// list loading) and after every press.
 const listeners = {};
 const document = {
   querySelector(sel) {
@@ -284,7 +239,6 @@ if (s.touchAt != null) {
 if (s.reopenAt != null) setTimer(() => window.__dshAppOpen(s.reopen), s.reopenAt);
 const opening = (async () => {
   window.__dshAppOpen(s.open);
-  // A second open replaces __dshAppOpening: follow whichever is latest.
   let seen;
   while (seen !== window.__dshAppOpening) {
     seen = window.__dshAppOpening;
@@ -295,7 +249,6 @@ const opening = (async () => {
 
 const until = t0 + (s.untilMs || 60000);
 for (;;) {
-  // What the last timer set going (awaits, new timers) settles first.
   await new Promise((r) => setImmediate(r));
   if (!timers.length || now >= until) break;
   timers.sort((a, b) => a.at - b.at || a.seq - b.seq);

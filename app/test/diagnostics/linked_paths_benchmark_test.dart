@@ -34,7 +34,6 @@ void main() {
           expect(result, expected);
         }
         micros.sort();
-        // Benchmark-only JSON rows are the portable measurement output.
         // ignore: avoid_print
         print(
           jsonEncode({

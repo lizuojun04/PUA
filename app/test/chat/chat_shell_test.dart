@@ -1,10 +1,3 @@
-// The chat screen's shell around the messages: the new-chat empty state,
-// the slash palette and the send-options sheet. Geometry (the suggestion
-// chips line up with the composer; the palette's icons sit over the ＋ key;
-// narrow phones with large text do not overflow) and goldens for the
-// send-options sheet. Regenerate with
-// `flutter test --update-goldens test/chat/chat_shell_test.dart`.
-
 import 'dart:math' as math;
 
 import 'package:dsh_app/state/chat_state.dart';
@@ -52,8 +45,6 @@ void main() {
   });
 
   group('empty state', () {
-    // The cards' own geometry (cells, insets, one column on very narrow
-    // cells) is measured in empty_actions_test.dart.
     for (final (size, scale) in [(const Size(390, 844), 1.0), (const Size(360, 780), 1.3)]) {
       testWidgets('suggestions line up with the composer (${size.width.round()}dp, ×$scale)', (tester) async {
         await _pump(tester, ChatHarness(), size: size, textScale: scale);
@@ -62,7 +53,6 @@ void main() {
         final composer = tester.getRect(find.byType(Composer));
         final chips = [for (var i = 0; i < 4; i++) _suggestion(tester, i)];
 
-        // Same outer edges as the composer (12 from the screen).
         final left = chips.map((c) => c.left).reduce(math.min);
         final right = chips.map((c) => c.right).reduce(math.max);
         expect(left, moreOrLessEquals(composer.left, epsilon: 0.5));
@@ -70,16 +60,13 @@ void main() {
         expect(composer.left, moreOrLessEquals(12, epsilon: 0.5));
         expect(width - composer.right, moreOrLessEquals(12, epsilon: 0.5));
 
-        // Equal cards (each row as tall as its taller card), a card gap apart.
         for (final c in chips) {
           expect(c.width, moreOrLessEquals(chips[0].width, epsilon: 0.5));
         }
         expect(chips[1].height, moreOrLessEquals(chips[0].height, epsilon: 0.5));
         expect(chips[3].height, moreOrLessEquals(chips[2].height, epsilon: 0.5));
-        // The third card starts the second row: one card gap below the first.
         expect(chips[2].top - chips[1].bottom, moreOrLessEquals(SuggestionCardMetrics.gap));
 
-        // Greeting centred on the screen.
         final greeting = tester.getRect(find.text('下午好'));
         expect(greeting.center.dx, moreOrLessEquals(width / 2, epsilon: 0.5));
       });
@@ -129,9 +116,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // "Remove animations" turns every AppMotion duration into zero; nothing on
-  // the chat screen may trip over a zero-length animation (a zero-duration
-  // AnimatedSize re-dirties itself during layout and asserts).
   group('animations off', () {
     setUp(() {
       TestWidgetsFlutterBinding.instance.platformDispatcher.accessibilityFeaturesTestValue =
@@ -191,8 +175,6 @@ void main() {
   for (final brightness in Brightness.values) {
     final suffix = brightness == Brightness.dark ? 'dark' : 'light';
     testWidgets('send options sheet ($suffix)', (tester) async {
-      // The running strip behind the sheet picks its line by the calendar
-      // (weekends, holidays): pin a plain Sunday.
       runClock = () => DateTime(2026, 10, 25, 15, 20);
       addTearDown(() => runClock = DateTime.now);
       await _pump(
@@ -201,11 +183,9 @@ void main() {
         brightness: brightness,
       );
       await tester.enterText(find.byType(TextField), '先停一下');
-      // Let the stop key finish turning into ↑ before pressing it.
       await pumpFrames(tester, 2);
       await tester.longPress(find.byIcon(AppIcons.send));
       await pumpFrames(tester, 8);
-      // Settings-row anatomy: titles at textStart of the card, line icons.
       final card = find
           .ancestor(of: find.widgetWithText(SettingsTile, '插话'), matching: find.byType(GlassSurface))
           .first;

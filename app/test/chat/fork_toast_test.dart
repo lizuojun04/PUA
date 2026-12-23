@@ -1,7 +1,3 @@
-// After a fork (重新回答, 编辑后重发, 从这里分叉) the 「已在新对话中…」
-// toast with 返回原对话 floats above the composer — it neither covers it nor
-// pushes the layout — and goes away on its own.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/chat/chat_list.dart';
@@ -66,7 +62,6 @@ void main() {
     expect(_container(tester).read(currentSessionProvider), 'fork-session');
     expect(find.text('正在重新回答'), findsOneWidget);
     expect(find.text('返回原对话'), findsOneWidget);
-    // Clear of the composer, which stays where it was.
     expect(_gap(tester), moreOrLessEquals(composerToastGap + 8, epsilon: 1));
     expect(tester.getRect(find.byType(Composer)), composer);
     expect(_toast(tester).left, moreOrLessEquals(16, epsilon: 0.5));
@@ -75,7 +70,6 @@ void main() {
       moreOrLessEquals(tester.view.physicalSize.width / tester.view.devicePixelRatio - 16, epsilon: 0.5),
     );
 
-    // It doesn't wait for 返回原对话 (persist: false).
     await tester.pump(composerToastActionDuration);
     await pumpFrames(tester, 8);
     expect(find.text('返回原对话'), findsNothing);
@@ -116,7 +110,6 @@ void main() {
 
     expect(_container(tester).read(currentSessionProvider), 'fork-session');
     expect(find.text('正在编辑，发送后保留为新版本'), findsOneWidget);
-    // The three lines grew the composer; the toast still clears it.
     expect(_gap(tester), greaterThanOrEqualTo(composerToastGap - 0.5));
   });
 
@@ -126,7 +119,6 @@ void main() {
       await _pump(tester, brightness: brightness);
       await tester.tap(find.byTooltip('重新回答'));
       await pumpFrames(tester);
-      // Keep the long copy as a layout fixture; the live wording is asserted above.
       tester.widget<ChatList>(find.byType(ChatList)).onToast!('已在新对话中重新回答', actionLabel: '返回原对话', onAction: () {});
       await pumpFrames(tester);
       await expectLater(find.byType(ChatScreen), matchesGoldenFile('goldens/fork_toast_$suffix.png'));

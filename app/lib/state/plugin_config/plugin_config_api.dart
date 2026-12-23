@@ -1,14 +1,3 @@
-// What the native plugin configuration page reads and writes through
-// (docs/design/plugin-config.md): the profile's plugin entries, each entry's
-// complete Config form, one write that applies live fields at once and
-// reloads the plugin for the rest, and the credential store for secrets bound
-// to a reference.
-//
-// Two Hosts implement it: the pua bridge's `/pua/v1/plugin-config`
-// routes (BridgePluginConfigApi), and where those are missing DSH's own
-// `settings/describe` + `settings/mutate`, which serve `.volatile()` fields
-// only (EngineSettingsPluginConfigApi). MemoryPluginConfigApi is for tests.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -17,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import '../../l10n/l10n.dart';
 import '../engine_settings_state.dart' show credentialRefsOf, describeSettingsError, schemaAt;
 
-/// One plugin entry's form: the schema, the layers and which fields are live.
 @immutable
 class PluginConfigForm {
   const PluginConfigForm(
@@ -29,41 +17,28 @@ class PluginConfigForm {
     this.secretBindings = const {},
   });
 
-  /// Schema, resolved value, layers and secret slots (secrets redacted).
   final SettingsNamespaceView view;
 
-  /// Every field takes effect without a reload (what `settings/describe`
-  /// serves). Otherwise a field is live when it or an ancestor carries
-  /// `meta.volatile`.
   final bool allLive;
 
-  /// The plugin did not start (a bad value can still be fixed here).
   final bool failed;
   final String? error;
 
   final Object? _revision;
 
-  /// What a write is checked against: the Host's token as read (opaque),
-  /// else the namespace revision.
   Object get revision => _revision ?? view.revision;
 
-  /// Secret positions the Host described, by [FieldRef] key: the credential
-  /// each is bound to, or null for one that cannot be written here.
   final Map<String, String?> secretBindings;
 
   String get ns => view.ns;
 
-  /// The credentials this form declares: bound secrets, and secrets read
-  /// from a `credential-ref` field.
   Set<String> get credentialRefs => {
     ...credentialRefsOf({ns: view}),
     ...secretBindings.values.nonNulls,
   };
 
-  /// The plugin opted out of a generated page (`configure({ auto: false })`).
   bool get prefersOwnPage => !view.autoGenerate;
 
-  /// Changing [path] takes effect at once (no reload).
   bool isLive(List<String> path) {
     if (allLive) return true;
     if (view.schema.meta.volatile || view.schema.effective.meta.volatile) return true;
@@ -75,7 +50,6 @@ class PluginConfigForm {
     return false;
   }
 
-  /// Some field reloads the plugin when it changes.
   bool get hasReloadFields {
     if (allLive) return false;
     final fields = view.schema.fields;
@@ -93,7 +67,6 @@ class PluginConfigForm {
   );
 }
 
-/// One entry of the profile as the Host lists it.
 @immutable
 class PluginConfigEntry {
   const PluginConfigEntry(
@@ -110,7 +83,6 @@ class PluginConfigEntry {
     this.writable,
   });
 
-  /// The bridge's list item ([PluginConfigEntrySummary]).
   factory PluginConfigEntry.listed(PluginConfigEntrySummary e) => PluginConfigEntry(
     e.entryId,
     package: e.package,
@@ -125,51 +97,32 @@ class PluginConfigEntry {
     writable: e.writable,
   );
 
-  /// The profile id, also the settings namespace and the only write target.
   final String entryId;
   final String? package;
 
-  /// Declaring bundle's title (shared across entries in a bundle), or entry id
-  /// on older bridges.
   final LocalizedText? label;
 
-  /// `active`, `inactive`, `failed`, `unsupported`.
   final String state;
 
-  /// Its complete Config can be read here.
   final bool configurable;
 
-  /// Why not (`no-schema`, `not-active`, `ambiguous-id`, `nested-include`,
-  /// `unsupported-schema`, `entry-unavailable`), or why a configurable entry
-  /// is not [writable] (`overridden`, `host-unavailable`).
   final String? reason;
 
-  /// Entry owner (`core`, `optional`, `installed`, `overlay`), or null on
-  /// older bridges ([PluginConfigEntrySummary.owner]).
   final String? owner;
 
-  /// Enabled bundle that declares this entry (null when unproven or omitted).
   final String? bundle;
 
-  /// `plugin`, `core`, `overlay` (null when omitted by older bridges).
   final String? kind;
 
-  /// `official-optional-bundle`, `installed-bundle`, `unverified` (null when omitted).
   final String? source;
 
-  /// Whether a write would be accepted; null when omitted (older bridge or
-  /// `settings/describe` fallback).
   final bool? writable;
 
-  /// Readable here but not writable as declared up front by the Host's list.
   bool get readOnly => configurable && writable == false;
 
-  /// [readOnly] because a host or command-line overlay sets its whole
-  /// config (「由配置文件固定」).
   bool get fixedByFile => readOnly && (reason == null || reason == 'overridden');
 }
 
-/// Every configurable entry of the active Host.
 @immutable
 class PluginConfigCatalog {
   PluginConfigCatalog({
@@ -180,32 +133,23 @@ class PluginConfigCatalog {
     this.lazy = false,
   }) : entries = entries ?? {for (final ns in forms.keys) ns: PluginConfigEntry(ns)};
 
-  /// Forms already read, by namespace (the entry's profile id).
   final Map<String, PluginConfigForm> forms;
 
-  /// Every entry the Host lists, in its order.
   final Map<String, PluginConfigEntry> entries;
 
-  /// Forms are read one entry at a time ([PluginConfigApi.read]).
   final bool lazy;
 
-  /// The profile accepts writes.
   final bool writable;
 
-  /// The Host serves fields that need a reload too, not only live ones.
   final bool complete;
 }
 
-/// Where a save stands while the Host applies it.
 enum PluginConfigStep {
-  /// Validating and storing the values.
   saving,
 
-  /// The plugin restarts with them.
   reloading,
 }
 
-/// What [PluginConfigApi.apply] reports.
 @immutable
 sealed class PluginConfigEvent {
   const PluginConfigEvent();
@@ -216,7 +160,6 @@ final class PluginConfigProgress extends PluginConfigEvent {
   final PluginConfigStep step;
 }
 
-/// The values took effect; [form] is the entry as the Host now has it.
 final class PluginConfigApplied extends PluginConfigEvent {
   const PluginConfigApplied(this.form, {this.reloaded = false});
   final PluginConfigForm form;
@@ -224,74 +167,49 @@ final class PluginConfigApplied extends PluginConfigEvent {
 }
 
 enum PluginConfigFailureKind {
-  /// Refused before anything was written (a value, a read-only profile, a
-  /// home patch).
   rejected,
 
-  /// Someone changed the plugin's settings since they were read.
   conflict,
 
-  /// Stored, but the plugin did not come back up with them.
   reloadFailed,
 
-  /// The entry is gone (stopped, replaced, removed).
   gone,
 
-  /// The engine said it could not be reached; nothing was written.
   unreachable,
 
-  /// The connection dropped mid-write: it may or may not have landed.
   unknown,
 }
 
-/// A failed apply, already in words.
 class PluginConfigFailure implements Exception {
   const PluginConfigFailure(this.kind, this.message, {this.rolledBack = true, this.path});
 
   final PluginConfigFailureKind kind;
   final String message;
 
-  /// The field the Host refused, when it named one.
   final List<String>? path;
 
-  /// The Host put the previous values back (always true when nothing was
-  /// written). False only after a failed reload it could not undo.
   final bool rolledBack;
 
-  /// Nothing to undo: what was there before is what the plugin runs with.
   bool get settled => kind != PluginConfigFailureKind.reloadFailed || rolledBack;
 
   @override
   String toString() => message;
 }
 
-/// The Host side of the native plugin configuration.
 abstract interface class PluginConfigApi {
-  /// Every entry, with the forms already at hand; null while not connected.
   Future<PluginConfigCatalog?> describe();
 
-  /// One entry's form; null when the Host no longer has it.
   Future<PluginConfigForm?> read(String ns);
 
-  /// Applies [ops] to [ns] together, against [revision] as read. Fields under
-  /// a live node take effect at once; any other field stores the values and
-  /// reloads the plugin, and a failed reload puts the previous values back.
-  /// Emits [PluginConfigProgress] steps, then one [PluginConfigApplied]; fails
-  /// with a [PluginConfigFailure].
   Stream<PluginConfigEvent> apply(String ns, List<SettingsOp> ops, {Object? revision});
 
   Future<Map<String, CredentialStatus>> describeCredentials(Set<String> refs);
   Future<void> setCredential(String ref, String value);
   Future<void> clearCredential(String ref);
 
-  /// Settings or credentials changed on the Host (another device, a reload
-  /// that finished).
   Stream<void> get changes;
 }
 
-/// A settings, bridge or credentials call's failure as a
-/// [PluginConfigFailure], in words (never the Host's own message: it can
-/// carry the input).
 PluginConfigFailure pluginConfigFailureOf(Object error) {
   if (error is PluginConfigFailure) return error;
   if (error is DshRemoteException && error.code.startsWith('plugin-config/')) {

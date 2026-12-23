@@ -5,7 +5,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Pure formatter/publication contract; no screen acquisition or action dispatch. */
 class PhoneOcrReadOnlyIndexTest {
     private fun nativeButton() = ScreenFormat.format(ScreenInput("s1", "Example", PKG, 300, 200, false,
         listOf(UiWindow(1, WindowKind.APP, PKG, null, Box(0, 0, 300, 200), UiNode(ref = 1,
@@ -21,7 +20,6 @@ class PhoneOcrReadOnlyIndexTest {
             VisualBounds(0, 0, 300, 200), ImageGeometry(0, 0, 1f, 1f, 300, 200))
         val numbered = raw.numbered(2, 1, PKG, listOf(LocalOcrVisual.NativeTarget(
             button.windowId, button.packageName, button.label, button.fullText, button.bounds)))
-        // Matching an ordinary native control avoids a duplicate numbered OCR target.
         assertEquals(listOf("Details"), numbered.elements.map { it.ocrText })
         val snapshot = numbered.publish(ScreenSnapshot("s1", native.text + "\n" + numbered.text,
             "Example", PKG, image = byteArrayOf(1), imageMime = "image/jpeg"), native.text)
@@ -41,7 +39,6 @@ class PhoneOcrReadOnlyIndexTest {
         assertTrue(readOnly.formatted.elements.none { it.coordinate != null })
         assertEquals(listOf("Continue", "Details"), readOnly.formatted.readOnlyOcrTexts)
         assertTrue(readOnly.unpublishedOcrTexts.isEmpty())
-        // A repeated copy no longer has a publication object, but the complete visible block remains.
         assertEquals(readOnly.formatted.readOnlyOcrTexts,
             readOnly.withoutOcrTargets(shown.copy()).formatted.readOnlyOcrTexts)
     }

@@ -103,7 +103,6 @@ test('exit zero cannot hide a later real rename error whose response was never a
   const entered = deferred(), resume = deferred();
   const io = { ...fs, async rename(source, target) {
     entered.resolve(); await resume.promise;
-    // Real filesystem error after the Worker has already reported exit zero.
     await fs.mkdir(target);
     return fs.rename(source, target);
   } };

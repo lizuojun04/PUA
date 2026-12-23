@@ -1,6 +1,3 @@
-// Optional iOS picture-in-picture pet. Phone control uses system continued tasks;
-// enabling or recovering this window remains an explicit native choice.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,7 +11,6 @@ import '../pets/pet_settings_page.dart';
 import '../theme/app_icons.dart';
 import 'phone_widgets.dart';
 
-/// Why picture-in-picture stopped, in words.
 String petPipErrorText(L10n l10n, String code) => switch (code) {
   'overlay_pet_not_selected' => l10n.iosPetPipErrorNoPet,
   'overlay_unsupported' => l10n.iosPetPipErrorUnsupported,
@@ -44,11 +40,8 @@ class IosPetPipSection extends ConsumerWidget {
     final s = ref.watch(petOverlayProvider);
     if (!s.native || !s.ios) return const SizedBox.shrink();
     final overlay = ref.read(petOverlayProvider.notifier);
-    // With 始终显示 on and no phone task, the native side has nowhere to show the pet in the app and
-    // says so with this code. That is waiting for the next task, not a failure to recover from.
     final error = s.errorCode == 'overlay_source_missing' && !s.phoneTaskActive ? null : s.errorCode;
     final noPet = error == 'overlay_pet_not_selected';
-    // A pack problem is fixed by choosing another pet; the rest by trying again.
     final choosePet =
         noPet || const {'overlay_pack_missing', 'overlay_pack_invalid', 'overlay_sheet_invalid'}.contains(error);
     void openPets() =>

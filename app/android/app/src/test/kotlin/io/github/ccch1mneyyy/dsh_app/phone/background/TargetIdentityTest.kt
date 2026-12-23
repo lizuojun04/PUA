@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneAppIdentity
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The background screen taken as it is: what a request names, what is on top, where an app went. */
 class TargetIdentityTest {
     private val a = PhoneAppIdentity("example.app", 10123)
     private val otherUser = PhoneAppIdentity("example.app", 1010123)
@@ -17,9 +16,7 @@ class TargetIdentityTest {
 
     @Test fun unreadableUidEvidenceFallsBackToThePackage() {
         assertTrue(TargetIdentity.sameApp(a.packageName, a.uid, a))
-        // Task info without a readable uid: the package on top decides, the action goes ahead.
         assertTrue(TargetIdentity.sameApp(a.packageName, null, a))
-        // A readable different uid is another install (another user's copy): not the same app.
         assertFalse(TargetIdentity.sameApp(otherUser.packageName, otherUser.uid, a))
         assertFalse(TargetIdentity.sameApp(sharedUid.packageName, sharedUid.uid, a))
         assertFalse(TargetIdentity.sameApp(null, null, a))
@@ -29,7 +26,6 @@ class TargetIdentityTest {
         val owned = 7
         assertEquals(TargetIdentity.Placement.OWNED_DISPLAY, TargetIdentity.placement(a.packageName, owned,
             listOf(owned to setOf("share.sheet"), owned to setOf(a.packageName))))
-        // Typically the main screen: already running there, or not allowed on a second display.
         assertEquals(TargetIdentity.Placement.OTHER_DISPLAY, TargetIdentity.placement(a.packageName, owned,
             listOf(0 to setOf("launcher"), 0 to setOf(a.packageName))))
         assertEquals(TargetIdentity.Placement.NONE, TargetIdentity.placement(a.packageName, owned,

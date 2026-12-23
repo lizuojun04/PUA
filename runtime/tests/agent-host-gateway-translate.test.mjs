@@ -1,5 +1,3 @@
-// Unit tests for four-protocol request, response, and SSE stream translation.
-//   node --test runtime/tests/agent-host-gateway-translate.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -82,14 +80,13 @@ test('Responses -> OpenAI Chat / Anthropic / Gemini request mapping covers tools
     stream: true,
   };
 
-  // 1) To OpenAI Chat Completions
   const chat = translateRequest('responses', 'openai', responsesReq, { model: 'deepseek-chat' }).body;
   assert.equal(chat.model, 'deepseek-chat');
   assert.equal(chat.store, undefined);
   assert.equal(chat.include, undefined);
   assert.equal(chat.prompt_cache_key, undefined);
   assert.equal(chat.truncation, undefined);
-  assert.equal(chat.reasoning_effort, undefined); // only forwarded with passReasoningEffort
+  assert.equal(chat.reasoning_effort, undefined);
   assert.deepEqual(chat.stream_options, { include_usage: true });
   assert.equal(chat.max_completion_tokens, 1024);
   assert.equal(chat.parallel_tool_calls, false);
@@ -117,7 +114,6 @@ test('Responses -> OpenAI Chat / Anthropic / Gemini request mapping covers tools
   assert.equal(chatWithReasoning.stream_options, undefined);
   assert.equal(chatWithReasoning.max_tokens, 1024);
 
-  // 2) To Anthropic Messages
   const anth = translateRequest('responses', 'anthropic', responsesReq, { model: 'claude-sonnet-4-6' }).body;
   assert.equal(anth.model, 'claude-sonnet-4-6');
   assert.match(anth.system, /You are concise\./);
@@ -131,13 +127,11 @@ test('Responses -> OpenAI Chat / Anthropic / Gemini request mapping covers tools
   assert.equal(anth.messages[1].role, 'assistant');
   assert.equal(anth.messages[1].content.length, 2);
   assert.deepEqual(anth.messages[1].content[0].input, { path: 'a.txt' });
-  // Consecutive tool results merged into a single user message.
   assert.equal(anth.messages[2].role, 'user');
   assert.equal(anth.messages[2].content.length, 2);
   assert.equal(anth.messages[2].content[0].type, 'tool_result');
   assert.equal(anth.messages[2].content[1].tool_use_id, 'call_2');
 
-  // 3) To Gemini
   const gem = translateRequest('responses', 'gemini', responsesReq, { model: 'gemini-2.5-pro' }).body;
   assert.match(gem.systemInstruction.parts[0].text, /Follow strict JSON\./);
   assert.deepEqual(gem.generationConfig.thinkingConfig, { thinkingBudget: 16384, includeThoughts: true });
@@ -150,7 +144,6 @@ test('Responses -> OpenAI Chat / Anthropic / Gemini request mapping covers tools
   assert.equal(decl.parameters.properties.path.default, undefined);
   assert.deepEqual(decl.parameters.properties.mode.enum, ['utf8']);
   assert.deepEqual(decl.parameters.required, ['path']);
-  // functionResponse must reverse-lookup call_id -> function name and wrap response as JSON object.
   const frParts = gem.contents[2].parts;
   assert.equal(frParts[0].functionResponse.name, 'read_file');
   assert.deepEqual(frParts[0].functionResponse.response, { result: 'hello world' });
@@ -215,7 +208,7 @@ test('Anthropic -> OpenAI Chat / Responses / Gemini strips cache_control, thinki
     ],
     tools: [
       { name: 'bash', description: 'Run command', input_schema: { type: 'object', properties: { cmd: { type: 'string' } } } },
-      { type: 'web_search_20250305', name: 'web_search' }, // server tool without input_schema
+      { type: 'web_search_20250305', name: 'web_search' },
     ],
     tool_choice: { type: 'any', disable_parallel_tool_use: true },
     stream: true,
@@ -227,7 +220,6 @@ test('Anthropic -> OpenAI Chat / Responses / Gemini strips cache_control, thinki
   assert.equal(chat.tools.length, 1);
   assert.equal(chat.tool_choice, 'required');
   assert.equal(chat.parallel_tool_calls, false);
-  // Mixed user turn splits into role:tool ([Error] prefix) + role:user
   assert.equal(chat.messages[3].role, 'tool');
   assert.equal(chat.messages[3].tool_call_id, 'toolu_1');
   assert.equal(chat.messages[3].content, '[Error] permission denied');
@@ -249,7 +241,6 @@ test('Anthropic -> OpenAI Chat / Responses / Gemini strips cache_control, thinki
 test('Gemini thoughtSignature LRU preserves opaque signature across tool-call turns for Anthropic/OpenAI clients', () => {
   const sigStore = createLruCache(32);
 
-  // Turn 1: Gemini returns a functionCall without an id, carrying thoughtSignature
   const geminiResp = {
     candidates: [{
       content: {
@@ -273,7 +264,6 @@ test('Gemini thoughtSignature LRU preserves opaque signature across tool-call tu
   assert.ok(toolBlock.id.startsWith('call_'));
   assert.equal(sigStore.get(toolBlock.id), 'opaque_gemini_sig_987');
 
-  // Turn 2: Claude Code sends tool_use + tool_result back without knowing about thoughtSignature
   const turn2Gemini = translateRequest('anthropic', 'gemini', {
     model: 'claude-sonnet-4-6',
     messages: [
@@ -295,7 +285,6 @@ test('OpenAI Chat SSE -> Responses SSE emits exact Codex event sequence, monoton
     `data: ${JSON.stringify({ id: 'chatcmpl-1', model: 'deepseek-r1', choices: [{ index: 0, delta: { content: 'world' }, finish_reason: null }] })}\r\n\r\n`,
     `data: ${JSON.stringify({ id: 'chatcmpl-1', model: 'deepseek-r1', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: 'ping', arguments: '' } }] }, finish_reason: null }] })}\r\n\r\n`,
     `data: ${JSON.stringify({ id: 'chatcmpl-1', model: 'deepseek-r1', choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] })}\r\n\r\n`,
-    // Delayed stream_options usage chunk arriving AFTER finish_reason
     `data: ${JSON.stringify({ id: 'chatcmpl-1', model: 'deepseek-r1', choices: [], usage: { prompt_tokens: 50, completion_tokens: 25, total_tokens: 75, prompt_tokens_details: { cached_tokens: 10 }, completion_tokens_details: { reasoning_tokens: 5 } } })}\r\n\r\n`,
     'data: [DONE]\r\n\r\n',
   ].join('');
@@ -340,7 +329,7 @@ test('OpenAI Chat SSE -> Responses SSE emits exact Codex event sequence, monoton
   assert.equal(completed.output[0].summary[0].text, 'Plan step.');
   assert.equal(completed.output[1].content[0].text, 'Hello world');
   assert.equal(completed.output[2].type, 'function_call');
-  assert.equal(completed.output[2].arguments, '{}'); // empty args normalized to "{}"
+  assert.equal(completed.output[2].arguments, '{}');
   assert.deepEqual(completed.usage, {
     input_tokens: 50,
     output_tokens: 25,
@@ -352,7 +341,6 @@ test('OpenAI Chat SSE -> Responses SSE emits exact Codex event sequence, monoton
 });
 
 test('OpenAI Chat interleaved parallel tool calls -> Anthropic SSE emits strictly sequential blocks and forces stop_reason=tool_use', () => {
-  // Upstream returns interleaved deltas for 2 tool calls AND buggy finish_reason:"stop"
   const chatSse = [
     `data: ${JSON.stringify({ id: 'c1', model: 'gpt-4o', choices: [{ index: 0, delta: { role: 'assistant', reasoning_content: 'think' }, finish_reason: null }] })}\n\n`,
     `data: ${JSON.stringify({ id: 'c1', model: 'gpt-4o', choices: [{ index: 0, delta: { content: 'Calling tools' }, finish_reason: null }] })}\n\n`,
@@ -368,7 +356,6 @@ test('OpenAI Chat interleaved parallel tool calls -> Anthropic SSE emits strictl
   const frames = runFragmentedStream('openai', 'anthropic', chatSse, { model: 'claude-sonnet-4-6' }, 11);
   const events = frames.map(f => JSON.parse(f.data));
 
-  // Verify strict non-overlapping block lifecycle: start(0)..stop(0), start(1)..stop(1), start(2)..stop(2), start(3)..stop(3)
   let openIdx = null;
   const startedIndices = [];
   for (const ev of events) {
@@ -384,11 +371,9 @@ test('OpenAI Chat interleaved parallel tool calls -> Anthropic SSE emits strictl
   assert.deepEqual(startedIndices, [0, 1, 2, 3]);
   assert.equal(openIdx, null);
 
-  // Thinking block emits signature_delta before stop
   const sigDelta = events.find(e => e.type === 'content_block_delta' && e.delta.type === 'signature_delta');
   assert.ok(sigDelta && sigDelta.index === 0);
 
-  // Forced stop_reason: tool_use even though upstream sent finish_reason: stop
   const msgDelta = events.find(e => e.type === 'message_delta');
   assert.equal(msgDelta.delta.stop_reason, 'tool_use');
   assert.equal(msgDelta.usage.output_tokens, 15);
@@ -411,7 +396,6 @@ test('Anthropic SSE -> Gemini SSE & OpenAI Chat SSE preserve thinking, text, too
     `event: message_stop\ndata: ${JSON.stringify({ type: 'message_stop' })}\n\n`,
   ].join('');
 
-  // To Gemini SSE (data-only frames, no event: line)
   const gemFrames = runFragmentedStream('anthropic', 'gemini', anthSse, { model: 'gemini-2.5-pro' }, 13);
   assert.ok(gemFrames.every(f => f.event === null));
   const gemChunks = gemFrames.map(f => JSON.parse(f.data));
@@ -423,7 +407,6 @@ test('Anthropic SSE -> Gemini SSE & OpenAI Chat SSE preserve thinking, text, too
   assert.equal(lastGem.usageMetadata.promptTokenCount, 30);
   assert.equal(lastGem.usageMetadata.candidatesTokenCount, 12);
 
-  // To OpenAI Chat SSE
   const chatFrames = runFragmentedStream('anthropic', 'openai', anthSse, { model: 'gpt-4o' }, 9);
   assert.equal(chatFrames[chatFrames.length - 1].data, '[DONE]');
   const chatChunks = chatFrames.slice(0, -1).map(f => JSON.parse(f.data));
@@ -491,11 +474,8 @@ test('Anthropic SSE encoder preserves complete JSON when 3 parallel tools finish
     `event: response.function_call_arguments.delta\ndata: ${JSON.stringify({ type: 'response.function_call_arguments.delta', sequence_number: 4, output_index: 0, call_id: 'call_0', delta: '{"k":0}' })}\n\n`,
     `event: response.function_call_arguments.delta\ndata: ${JSON.stringify({ type: 'response.function_call_arguments.delta', sequence_number: 5, output_index: 1, call_id: 'call_1', delta: '{"partial":' })}\n\n`,
     `event: response.function_call_arguments.delta\ndata: ${JSON.stringify({ type: 'response.function_call_arguments.delta', sequence_number: 6, output_index: 2, call_id: 'call_2', delta: '{"k":2}' })}\n\n`,
-    // t0 finishes first -> activeBlock becomes null
     `event: response.output_item.done\ndata: ${JSON.stringify({ type: 'response.output_item.done', sequence_number: 7, output_index: 0, item: { id: 'fc_0', type: 'function_call', status: 'completed', call_id: 'call_0', name: 't0', arguments: '{"k":0}' } })}\n\n`,
-    // t2 finishes BEFORE t1 receives its final delta -> must NOT flush un-ended t1
     `event: response.output_item.done\ndata: ${JSON.stringify({ type: 'response.output_item.done', sequence_number: 8, output_index: 2, item: { id: 'fc_2', type: 'function_call', status: 'completed', call_id: 'call_2', name: 't2', arguments: '{"k":2}' } })}\n\n`,
-    // t1 now sends remaining JSON delta and finishes
     `event: response.function_call_arguments.delta\ndata: ${JSON.stringify({ type: 'response.function_call_arguments.delta', sequence_number: 9, output_index: 1, call_id: 'call_1', delta: '1}' })}\n\n`,
     `event: response.output_item.done\ndata: ${JSON.stringify({ type: 'response.output_item.done', sequence_number: 10, output_index: 1, item: { id: 'fc_1', type: 'function_call', status: 'completed', call_id: 'call_1', name: 't1', arguments: '{"partial":1}' } })}\n\n`,
     `event: response.completed\ndata: ${JSON.stringify({ type: 'response.completed', sequence_number: 11, response: { id: 'resp_par', status: 'completed', usage: { input_tokens: 10, output_tokens: 20, total_tokens: 30 } } })}\n\n`,

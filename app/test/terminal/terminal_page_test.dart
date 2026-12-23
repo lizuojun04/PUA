@@ -1,7 +1,3 @@
-// The terminal page with a scripted Host: the key row and sticky modifiers,
-// the soft keyboard bridge, status rows, tabs, selection copy / paste and
-// pinch to zoom.
-
 import 'dart:ui' show Tristate;
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -118,7 +114,6 @@ void main() {
     await pumpTerminalPage(tester, backend);
     final id = backend.created.single['id']! as String;
     final attach = backend.attachOf(id);
-    // Started at the measured screen size, not 80 × 24.
     final view = tester.getSize(find.byType(TerminalView));
     expect(backend.created.single['cols'], allOf(greaterThan(20), lessThan(80)));
     expect(backend.created.single['rows'], greaterThan(24));
@@ -132,7 +127,6 @@ void main() {
     await settleTerminal(tester);
     expect(attach.written, '\x1b\t\x1b[A|');
 
-    // Ctrl, then the soft keyboard types "c".
     await tester.tap(_key(TerminalExtraKey.ctrl));
     await tester.pump();
     expect(tester.testTextInput.isVisible, isTrue);
@@ -142,7 +136,6 @@ void main() {
     await settleTerminal(tester);
     expect(attach.written, endsWith('\x03'));
 
-    // Ctrl + ← from the row itself.
     await tester.tap(_key(TerminalExtraKey.ctrl));
     await tester.pump();
     await tester.tap(_key(TerminalExtraKey.left));
@@ -171,12 +164,10 @@ void main() {
     await settleTerminal(tester);
     expect(attach.written, 'ls\x7f\r');
 
-    // Pinyin while composing shows in a pill and sends nothing.
     final view = tester.widget<TerminalView>(find.byType(TerminalView));
     edit('  zhong', composing: const TextRange(start: 2, end: 7));
     await settleTerminal(tester);
     expect(find.text('zhong'), findsOneWidget);
-    // Only the composing pill changes. The emulator keeps its view and laid-out characters.
     expect(tester.widget<TerminalView>(find.byType(TerminalView)), same(view));
     expect(attach.written, 'ls\x7f\r');
     edit('  中');
@@ -184,12 +175,10 @@ void main() {
     expect(find.text('zhong'), findsNothing);
     expect(attach.written, 'ls\x7f\r中');
 
-    // A multi-line commit is lines with Enters.
     edit('  a\nb');
     await settleTerminal(tester);
     expect(attach.written, endsWith('中a\rb'));
 
-    // A key-row key commits what is still composing first (`git ch` + Tab).
     edit('  ch', composing: const TextRange(start: 2, end: 4));
     await settleTerminal(tester);
     await tester.tap(_key(TerminalExtraKey.tab));

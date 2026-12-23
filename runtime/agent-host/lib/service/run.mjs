@@ -1,5 +1,3 @@
-// Keeps the agent host running. Installed as ~/.pua/host/run.mjs, the one path a
-// login item points at; it stands alone there, as the versions beside it come and go.
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,12 +6,11 @@ import { basename, delimiter, dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const STOPPED = 0, ALREADY_RUNNING = 3, RESTART = 75; // the host's exit codes (bin/pua.js)
+const STOPPED = 0, ALREADY_RUNNING = 3, RESTART = 75;
 const EARLY_MS = 30_000, STEADY_MS = 10 * 60_000, MAX_WAIT_MS = 5 * 60_000;
 const ALLOWED_SHELLS = new Set(['zsh', 'bash', 'fish', 'sh', 'dash']);
 const home = dirname(fileURLToPath(import.meta.url));
 const stateFile = join(home, 'state.json');
-// `stop` leaves this for a runner that is waiting to try again, with no host to ask.
 const stopFile = join(home, 'stop');
 const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
 
@@ -123,7 +120,7 @@ function probeShell(shell, args, mark) {
     let text = '', bytes = 0, settled = false;
     const done = value => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };
     const timer = setTimeout(() => {
-      try { process.kill(-shellProc.pid, 'SIGKILL'); } catch { /* ended */ }
+      try { process.kill(-shellProc.pid, 'SIGKILL'); } catch {  }
       done(undefined);
     }, 5_000);
     shellProc.stdout?.on('data', chunk => {
@@ -144,7 +141,6 @@ function probeShell(shell, args, mark) {
   });
 }
 
-/** The environment of the user's terminal: a login item starts without its PATH, so no agent would be found. */
 async function shellEnvironment() {
   const noProbe = Object.entries(process.env)
     .find(([k]) => k.toUpperCase() === 'PUA_NO_HOST_ENV_PROBE')?.[1]?.trim().toLowerCase();
@@ -199,7 +195,6 @@ for (;;) {
   if (lasted > STEADY_MS) waits = 0;
   early = lasted < EARLY_MS ? early + 1 : 0;
   if (early >= 2 && state.previous) {
-    // Only what this run was: an install may have replaced it meanwhile.
     const { previous, ...now } = readState();
     if (now.current.hash === state.current.hash) {
       writeFileSync(`${stateFile}.tmp`, JSON.stringify({ current: previous, failed: state.current.hash }), { mode: 0o600 });
@@ -208,7 +203,6 @@ for (;;) {
     waits = early = 0;
     continue;
   }
-  // Never up since this began: whoever started it hears about it instead of waiting.
   if (!steady && early >= 3) process.exit(1);
   await delay(Math.min(MAX_WAIT_MS, 1000 * 2 ** waits++));
   if (existsSync(stopFile)) break;

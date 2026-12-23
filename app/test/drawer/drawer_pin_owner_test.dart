@@ -1,5 +1,3 @@
-// Real drawer bulk pin/unpin UI with one held carrier reply.
-// No new product API: these can run unchanged on original f87.
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';
@@ -96,7 +94,6 @@ void main() {
       testWidgets('bulk $action preserves new Host $focus after held reply', (tester) async {
         final (hostA, container) = await _start(tester, unpin);
         if (focus == 'pinned state') {
-          // One item isolates the late A acknowledgement from any later RPC.
           container.read(drawerSelectionProvider.notifier).toggle('s2');
           await _settle(tester);
         }
@@ -124,8 +121,6 @@ void main() {
         gate.complete();
         await _settle(tester);
 
-        // Separate tests put each observation first: a failed RPC assertion
-        // must not prevent observing the old completion's UI side effects.
         if (focus == 'selection') expect(container.read(drawerSelectionProvider), same(newer));
         if (focus == 'pinned state') {
           expect(container.read(workspacesProvider).pinnedSessionIds, unpin ? ['s1', 's2'] : <String>[]);

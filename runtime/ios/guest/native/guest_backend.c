@@ -78,14 +78,11 @@ int dsh_guest_initialize(const struct dsh_guest_options *options) {
   char root[PATH_MAX], data[PATH_MAX], directory[PATH_MAX];
   pthread_mutex_lock(&gate);
   if (install_change) { pthread_mutex_unlock(&gate); return EBUSY; }
-  // The install lease also protects root lookup: never carry a canonical path
-  // across a concurrent uninstall. Preflight failures have not entered iSH.
   if (!realpath(options->root, root)) {
     int e = errno;
     pthread_mutex_unlock(&gate);
     return e;
   }
-  // fakefs opens root/meta.db as well as root/data. Reject before entering iSH.
   if (!strcmp(root, "/") || strlen(root) > sizeof data - sizeof "/meta.db") {
     pthread_mutex_unlock(&gate);
     return EINVAL;
@@ -133,8 +130,6 @@ int dsh_guest_initialize(const struct dsh_guest_options *options) {
     if (!copy) { e = ENOMEM; break; }
     protected[i] = (struct dsh_path_span){copy, strlen(copy)};
   }
-  // initialize itself enters upstream code before the first task's start.
-  // A separate generation protects that phase without claiming a running task.
   uint64_t initialization = 0;
   if (!e) {
     if (next_id == UINT64_MAX) e = EOVERFLOW;
@@ -144,8 +139,6 @@ int dsh_guest_initialize(const struct dsh_guest_options *options) {
     }
   }
   int recorded = !e;
-  // After entering upstream initialization, failure is permanent. The upstream
-  // does not provide a complete allocation-failure/whole-kernel unwind API.
   if (!e) state = DSH_GUEST_QUARANTINED;
   struct task *saved = current;
   strcpy(data, root); strcat(data, "/data");
@@ -166,8 +159,6 @@ int dsh_guest_initialize(const struct dsh_guest_options *options) {
   }
   if (!e) e = dsh_job_threads_install(threads);
   current = saved;
-  // Initialization has no guest/output pthreads. A returned failure is settled;
-  // a fatal signal never reaches this point and leaves the durable record.
   if (recorded) {
     int cleanup = dsh_crash_settle(&crash_guard, initialization);
     if (!e) e = cleanup;
@@ -232,8 +223,6 @@ static int unmount_job(void) {
   unlock(&mounts_lock);
   return host_error(e);
 }
-// gate held, with no running guest threads at either transition. The fakefs
-// and real-fd guards enforce this flag, not merely mount metadata reporting.
 static int root_readonly(int readonly) {
   struct mount *root = supervisor->fs->root->mount;
   if (!root || root->fs != &fakefs) return EIO;
@@ -266,7 +255,6 @@ int dsh_guest_start_with_permissions(const struct dsh_guest_request *request,
     if (!workspace) e = errno;
   }
   if (!e) {
-    // Temp must be a separate capability, not an alias/ancestor of workspace.
     struct dsh_path_span *deny = malloc((protected_count + 1) * sizeof *deny);
     if (!deny) e = ENOMEM;
     else {
@@ -278,8 +266,6 @@ int dsh_guest_start_with_permissions(const struct dsh_guest_request *request,
       free(deny);
     }
   }
-  // DNS synchronization already calls into the guest filesystem. Persist first,
-  // before any iSH work; rejected/queued calls never own another task's record.
   if (!e) {
     if (next_id == UINT64_MAX) e = EOVERFLOW;
     else {
@@ -288,14 +274,10 @@ int dsh_guest_start_with_permissions(const struct dsh_guest_request *request,
       recorded = !e;
     }
   }
-  // Refresh before exposing any approved host directory to the guest namespace.
-  // A DNS preparation failure starts no task, borrows no context, and remains
-  // READY so the caller can retry after the network/configuration is repaired.
   if (!e) {
     current = supervisor;
     e = dsh_dns_sync();
   }
-  // Trusted DNS maintenance finishes before the guest's readonly epoch.
   if (!e) e = root_readonly(!root_writable);
   int touched = 0;
   if (!e) {
@@ -331,19 +313,15 @@ int dsh_guest_start_with_permissions(const struct dsh_guest_request *request,
     if (!bridge) e = errno;
   }
   if (!e) {
-    *job_id = active_id; // Publish before first guest/output callback.
+    *job_id = active_id;
     state = DSH_GUEST_RUNNING;
     e = host_error(task_start(task));
   }
   if (e && touched) {
-    // No guest pthread has started on this path. Retire its pipes so partially
-    // constructed readers see EOF; none can call output without guest bytes.
     if (task && task->files) { fdtable_release(task->files); task->files = NULL; }
     state = DSH_GUEST_QUARANTINED;
     *job_id = 0;
   }
-  // DNS/preflight failure started no task. Once mount/task construction was
-  // touched, the backend cannot prove full settlement: retain the record.
   if (e && recorded && !touched) {
     int cleanup = dsh_crash_settle(&crash_guard, generation);
     if (cleanup) state = DSH_GUEST_QUARANTINED;
@@ -443,8 +421,6 @@ int dsh_guest_wait(uint64_t id, unsigned timeout_ms, struct dsh_guest_result *re
   result->abandoned = dsh_job_bridge_abandoned(job);
   if (!e) e = dsh_job_bridge_destroy(job);
   if (!e) { bridge = NULL; e = unmount_job(); }
-  // Only a fully reaped/settled job may restore maintenance/write admission.
-  // Any quarantine retains its last policy; no new job can enter that kernel.
   if (!e) e = root_readonly(0);
   if (e) { dsh_job_signal(id, SIGKILL_); state = DSH_GUEST_QUARANTINED; }
   else {

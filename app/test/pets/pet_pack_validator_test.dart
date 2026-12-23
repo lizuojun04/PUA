@@ -14,8 +14,6 @@ import 'pet_library_test.dart' show packJson, png;
 Map<String, dynamic> fixture(String name) =>
     jsonDecode(File('test/pets/fixtures/$name').readAsStringSync()) as Map<String, dynamic>;
 Map<String, Object?> animation(Map<String, Object?> pack) {
-  // The older fixture's nested literal infers Map<String,Object>. Clone before
-  // mutating so adding nullable-typed test data does not trip Dart covariance.
   final animations = Map<String, Object?>.from(pack['animations'] as Map);
   final result = Map<String, Object?>.from(animations['idle'] as Map);
   animations['idle'] = result;
@@ -110,7 +108,6 @@ void main() {
         parseAccepted = false;
       }
       expect(parseAccepted, testCase['parserValid']);
-      // Shared parser fixtures use cat.png and fit a generous tiny atlas.
       if (testCase['appImportValid'] == true) {
         final result = PetPackValidator.validateParts(json, {'cat.png': png(16, 16)});
         final baseline = PetPack.parse(json);
@@ -215,7 +212,6 @@ void main() {
       'tickle': ['look', 'idle'],
     };
     final checked = PetPackValidator.validateParts(pack, {'idle.png': png(32, 16)}, profile: PetValidationProfile.market);
-    // A shared pack must stay readable by older apps, which reject arrays.
     expect(checked.json['reactions'], {'tickle': 'look', 'tickle2': 'idle'});
     expect((checked.json['reactions']! as Map).values, everyElement(isA<String>()), reason: 'no array left in the normalized pack');
     final back = PetPackValidator.validateParts(checked.json, checked.sheets);
@@ -240,8 +236,6 @@ void main() {
     expect(result.json['scale'], 5);
     expect(result.json['pixelArt'], true);
     expect(animation(result.json)['frameW'], 3);
-    // Rect.fromLTWH loses width under cancellation, but Android's PetBox
-    // stores the authored w/h directly and the CI rule uses those same fields.
     final shifted = onePixelPack()..addAll({'author': 'A', 'license': 'CC0', 'source': 'art'});
     animation(shifted)['box'] = {'x': 1e100, 'y': 1e100, 'w': 1, 'h': 1};
     expect(
@@ -327,8 +321,6 @@ void main() {
     expect(data.getUint32(central, Endian.little), 0x02014b50);
     final local = data.getUint32(central + 42, Endian.little);
     final start = local + 30 + data.getUint16(local + 26, Endian.little) + data.getUint16(local + 28, Endian.little);
-    // The first entry's payload now spans the two subsequent local records.
-    // Neither pack.json nor its PNG references it, so no readFile of extra.bin occurs.
     final size = central - start;
     data.setUint16(central + 10, 0, Endian.little);
     data.setUint16(local + 8, 0, Endian.little);
@@ -490,7 +482,6 @@ void main() {
       ]);
       expect(() => PetPackValidator.validateParts(onePixelPack(), {'idle.png': trailing}), denied());
     }
-    // The per-chunk cap is specifically for compressed metadata.
     final text = insertChunk(good, 'tEXt', [65, 0, ...Uint8List(petPngMetadataChunkCap + 1)]);
     expect(() => PetPackValidator.validateParts(onePixelPack(), {'idle.png': text}), returnsNormally);
     var manyEmpty = good;

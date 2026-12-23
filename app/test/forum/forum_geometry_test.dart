@@ -1,13 +1,3 @@
-// Symmetry of the forum's floating and paired controls, measured:
-// - the composer's bottom row: 图片 / 分享码 / 发送 all 40 tall on one line,
-//   the first and last [kSheetGutter] in from the sheet's edges;
-// - the topic page's 「写回复…」 pill: 12 from both screen edges, like the
-//   chat composer;
-// - the home bar: the account key and the bell are the same 44 circle on one
-//   line, 12 from the right edge like the back key on the left;
-// - 「发帖」 floats 12 from the right and bottom (above the gesture bar);
-// - a share card: the glyph's left inset equals the button's right inset.
-
 import 'package:dsh_app/ui/common/app_sheet.dart' show kSheetGutter;
 import 'package:dsh_app/ui/forum/forum_composer_sheet.dart';
 import 'package:dsh_app/ui/forum/forum_home_page.dart';

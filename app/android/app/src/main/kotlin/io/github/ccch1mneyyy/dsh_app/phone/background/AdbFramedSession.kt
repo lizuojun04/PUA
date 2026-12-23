@@ -5,11 +5,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * One request/response stream. After an interrupted or incomplete exchange its position is
- * unknowable: a later response may belong to the abandoned request, so this session is retired.
- * Closing never waits for the exchange lock or another protocol response.
- */
 class AdbFramedSession(
     private val input: InputStream,
     private val output: OutputStream,
@@ -52,7 +47,6 @@ class AdbFramedSession(
             if (response == null) close()
             if (closed.get()) null else response
         } catch (error: Exception) {
-            // libadb 3.1.1 wraps wait() interruption as IOException(cause=InterruptedException).
             close()
             if (error is InterruptedException || error.cause is InterruptedException) {
                 Thread.currentThread().interrupt()
@@ -67,8 +61,6 @@ class AdbFramedSession(
             mux
         }
         current?.close()
-        // libadb.close first wakes readers, then writes CLSE; a blocked transport write must not
-        // hold the caller or delay the logical invalidation above. No DESTROY exchange is sent.
         Thread({ runCatching { closeTransport() } }, "dsh-adb-close").apply {
             isDaemon = true
             start()

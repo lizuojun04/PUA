@@ -1,8 +1,3 @@
-// The run-time builder's state: a friendly repeat choice (每天 / 工作日 /
-// 每周 / 每月 / 间隔 / 仅一次 / 高级) that maps onto the Host's rule kinds,
-// with validation, a one-line description and the next runs. Monthly rules
-// save as cron (the Host has no monthly kind), like the official builder.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 
@@ -12,7 +7,6 @@ import 'time_zones.dart';
 
 enum RepeatKind { daily, weekdays, weekly, monthly, interval, once, cron }
 
-/// Labels of the repeat choices, in display order.
 Map<RepeatKind, String> get repeatLabels => {
   RepeatKind.daily: appL10n.featuresRepeatDaily,
   RepeatKind.weekdays: appL10n.featuresRepeatWeekdays,
@@ -66,8 +60,6 @@ class ScheduleDraft {
     required this.timeZone,
   });
 
-  /// A new task: every day at 09:00 in [timeZone]; the one-shot date starts
-  /// tomorrow, the weekly day on today's weekday.
   factory ScheduleDraft.initial({required String timeZone, required DateTime now}) {
     final local = inZone(now, timeZone) ?? now;
     final today = DateTime.utc(local.year, local.month, local.day);
@@ -82,10 +74,6 @@ class ScheduleDraft {
     );
   }
 
-  /// The stored rule of [task], read into the builder. Cron rules the builder
-  /// can state (daily, weekly, monthly shapes) open as those; the rest stay
-  /// 「高级」. One-shots read their target in [deviceZone] (the Host stores
-  /// no zone for them).
   factory ScheduleDraft.fromTask(ScheduleTask task, {required String deviceZone, required DateTime now}) {
     final zone = task.timeZone ?? deviceZone;
     final base = ScheduleDraft.initial(timeZone: zone, now: now);
@@ -157,24 +145,18 @@ class ScheduleDraft {
   final int hour;
   final int minute;
 
-  /// Kept from a stored rule that has seconds; the builder edits minutes.
   final int second;
 
-  /// ISO weekdays for 每周.
   final Set<int> weekdays;
 
-  /// Days of the month for 每月.
   final Set<int> monthDays;
   final int interval;
   final IntervalUnit unit;
 
-  /// Calendar date (UTC midnight of the local date) for 仅一次.
   final DateTime date;
 
-  /// Raw five-field expression for 高级.
   final String expression;
 
-  /// IANA zone the wall-clock rules use.
   final String timeZone;
 
   ScheduleDraft copyWith({
@@ -203,8 +185,6 @@ class ScheduleDraft {
     timeZone: timeZone ?? this.timeZone,
   );
 
-  /// Switches the repeat choice, carrying the clock over; entering 高级
-  /// writes the current rule as an expression, leaving it reads one back.
   ScheduleDraft withKind(RepeatKind next) {
     if (next == kind) return this;
     if (next == RepeatKind.cron) {
@@ -239,15 +219,12 @@ class ScheduleDraft {
     return copyWith(kind: next);
   }
 
-  /// `HH:mm:ss` of the wall-clock time.
   String get clock => '${_two(hour)}:${_two(minute)}:${_two(second)}';
 
-  /// `09:00`, or `09:00:30` when the stored rule had seconds.
   String get clockLabel => second == 0 ? '${_two(hour)}:${_two(minute)}' : clock;
 
   int get intervalSeconds => interval * unit.seconds;
 
-  /// Why this can't be saved, or null.
   String? validate(DateTime now) {
     if (kind != RepeatKind.interval && !isKnownZone(timeZone)) return appL10n.featuresZoneUnavailable;
     switch (kind) {
@@ -273,7 +250,6 @@ class ScheduleDraft {
     }
   }
 
-  /// The rule to save; null when [validate] fails.
   ScheduleTiming? toTiming() => switch (kind) {
     RepeatKind.daily => DailyTiming(time: clock, timeZone: timeZone),
     RepeatKind.weekdays => WeeklyTiming(time: clock, timeZone: timeZone, weekdays: const [1, 2, 3, 4, 5]),
@@ -298,7 +274,6 @@ class ScheduleDraft {
 
   String get _normalized => expression.trim().split(RegExp(r'\s+')).join(' ');
 
-  /// [ruleText], plus the date of a one-shot: `仅一次 · 10月25日 09:00`.
   String describe({DateTime? now}) {
     if (kind != RepeatKind.once) return ruleText(this);
     final withYear = now == null || (inZone(now, timeZone)?.year ?? now.year) != date.year;
@@ -307,9 +282,6 @@ class ScheduleDraft {
     return appL10n.featuresOnceDescription(ruleText(this), label, clockLabel);
   }
 
-  /// The next [count] runs after [now], as UTC instants. [anchor] is the
-  /// committed target of an unchanged one-shot or fixed-rate rule; without
-  /// it a fixed rate counts from [now], like a save does.
   List<DateTime> nextRuns(DateTime now, {int count = 3, DateTime? anchor}) {
     final runs = <DateTime>[];
     switch (kind) {
@@ -403,17 +375,12 @@ class ScheduleDraft {
 
 bool _setEquals(Set<int> a, Set<int> b) => a.length == b.length && a.containsAll(b);
 
-/// `09:00:30.000` → (9, 0, 30); missing parts are zero.
 (int, int, int) _clock(String? time) {
   final parts = (time ?? '09:00').split('.').first.split(':');
   int at(int i) => i < parts.length ? int.tryParse(parts[i]) ?? 0 : 0;
   return (at(0).clamp(0, 23), at(1).clamp(0, 59), at(2).clamp(0, 59));
 }
 
-/// The one wording of a rule, used by the list, the detail page and the
-/// editor preview: `每天 09:00`, `每个工作日 09:00`, `每周一、三 18:30`,
-/// `每个周末 10:00`, `每月 1、15 日 09:00`, `每 30 分钟`, `仅一次`; other cron
-/// rules in the official sentence (`周一至周五 每 15 分钟`).
 String ruleText(ScheduleDraft d) {
   final time = d.clockLabel;
   switch (d.kind) {
@@ -449,17 +416,12 @@ String ruleText(ScheduleDraft d) {
   }
 }
 
-/// A rule the builder can't state: `rrule`, what the 0.2.2 assistant tool
-/// writes. Named 「自定义」 as on the official page, and left as stored.
 bool isCustomRule(ScheduleTask task) => task.kind == 'rrule';
 
-/// [ruleText] of a stored task.
 String taskRuleText(ScheduleTask task) => isCustomRule(task)
     ? appL10n.featuresRepeatCustom
     : ruleText(ScheduleDraft.fromTask(task, deviceZone: task.timeZone ?? 'UTC', now: DateTime.now()));
 
-/// A run time in [zone]'s wall clock, relative to [now]: `今天 09:00`,
-/// `明天 09:00`, `10月27日 周一 09:00`, `2027年1月4日 周一 09:00`.
 String formatRun(DateTime instant, String zone, DateTime now) {
   final at = inZone(instant, zone);
   final today = inZone(now, zone);

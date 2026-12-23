@@ -18,7 +18,6 @@ after(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-// Fixed winter dates avoid current time, ambiguous DST transitions and abbreviations.
 const zones = [
   ['UTC', '2024-01-02T03:04:05+0000', 1704164645],
   ['Asia/Taipei', '2024-01-02T11:04:05+0800', 1704135845],

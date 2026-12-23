@@ -1,11 +1,3 @@
-// The state behind the goal bar above the composer. Behaviour follows the
-// official `dsh-client-ui-goal` GoalDock: the durable goal comes from the
-// session's `goal` projection (here: folded by the transcript into
-// ChatState.goal), the process-local activation from
-// `goals/get` plus `goal/activation-changed`, mutations are compare-and-set on
-// the goal's current ref and single-flight, and a cleared goal stays hidden
-// until the log catches up.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -17,12 +9,9 @@ import 'chat_error_text.dart';
 import 'chat_state.dart';
 import 'connection_state.dart';
 
-/// The `goals/*` calls the goal bar makes; a seam for tests.
 abstract interface class GoalBackend {
-  /// The carrier allows a read; older Hosts may still lack `goals/get`.
   bool get canRead;
 
-  /// Edit, pause, resume and clear all reach the Host.
   bool get canChange;
 
   Future<GoalView?> read(String sessionId);
@@ -31,10 +20,8 @@ abstract interface class GoalBackend {
   Future<GoalView> resume(String sessionId, GoalRef ref);
   Future<GoalRef> clear(String sessionId, GoalRef ref);
 
-  /// `goal/activation-changed` edges of every session.
   Stream<GoalActivationChange> get activationChanges;
 
-  /// A new Host generation is ready (activation must be read again).
   Stream<void> get hostReady;
 }
 
@@ -77,38 +64,28 @@ final goalBackendProvider = Provider<GoalBackend?>((ref) {
   return client == null ? null : DshGoalBackend(client);
 });
 
-/// What the goal bar shows.
 @immutable
 class DockGoal {
   const DockGoal({required this.projection, this.activation, this.busy = false, this.canChange = true});
 
   final GoalProjection projection;
 
-  /// Whether the Host may continue the goal by itself; null while unknown
-  /// (not read yet, or `goals/get` is not reachable).
   final GoalActivation? activation;
 
-  /// A change is on its way: actions wait.
   final bool busy;
 
-  /// Edit, pause, resume and clear reach the Host.
   final bool canChange;
 
   GoalSnapshot get goal => projection.goal;
   GoalRef get ref => goal.ref;
   GoalPhase get phase => goal.phase;
 
-  /// Active, but every session start disarms it until resumed.
   bool get disarmed => phase == GoalPhase.active && activation == GoalActivation.disarmed;
 
-  /// Not moving on by itself: paused, or active but disarmed.
   bool get stopped => phase == GoalPhase.paused || disarmed;
 
-  /// Official rule: pause an active goal that is armed. An unknown
-  /// activation still offers pause (it is valid on any active goal).
   bool get canPause => phase == GoalPhase.active && !disarmed;
 
-  /// Official rule: resume a paused goal or a disarmed active one.
   bool get canResume => phase == GoalPhase.paused || disarmed;
 
   @override
@@ -123,30 +100,22 @@ class DockGoal {
   int get hashCode => Object.hash(projection, activation, busy, canChange);
 }
 
-/// The goal bar of one conversation; null when there is nothing to show
-/// (no goal, a finished one, or one just cleared).
 class GoalDockController extends Notifier<DockGoal?> {
   GoalDockController(this.sessionId);
 
   final String sessionId;
 
-  /// The transcript's goal (the `goal` projection).
   GoalProjection? _logged;
 
-  /// A mutation's answer the log has not caught up with yet.
   GoalView? _ahead;
 
-  /// Tombstone of a clear the log has not caught up with yet.
   GoalRef? _cleared;
 
-  /// Activation known for one exact goal revision.
   ({GoalRef ref, GoalActivation? activation})? _activation;
 
   bool _busy = false;
   bool _running = false;
 
-  /// Bumped by live edges and new reads: an older read never overwrites a
-  /// newer answer.
   int _readEpoch = 0;
   int _eventEpoch = 0;
 
@@ -177,7 +146,6 @@ class GoalDockController extends Notifier<DockGoal?> {
       chatProvider(sessionId).select((s) => (goal: s.goal, running: s.running)),
       (_, next) => _onChat(next.goal, next.running),
     );
-    // A read kicked off here answers after build returns.
     _ensureActivation();
     return _compose();
   }
@@ -186,8 +154,6 @@ class GoalDockController extends Notifier<DockGoal?> {
     if (ref.mounted) state = _compose();
   }
 
-  /// The goal as the bar shows it: the log, with our own newer answer laid
-  /// over it.
   GoalProjection? get _current {
     final logged = _logged;
     final ahead = _ahead;
@@ -223,7 +189,6 @@ class GoalDockController extends Notifier<DockGoal?> {
     _running = running;
     if (logged != _logged) {
       _logged = logged;
-      // The log caught up with (or moved past) what we did.
       final ahead = _ahead;
       if (ahead != null &&
           (logged == null || logged.goal.id != ahead.goal.id || logged.goal.revision >= ahead.goal.revision)) {
@@ -235,7 +200,6 @@ class GoalDockController extends Notifier<DockGoal?> {
         _cleared = null;
       }
     }
-    // A turn starting or ending may arm or disarm the goal: read again.
     _ensureActivation(force: runningChanged);
     _publish();
   }
@@ -253,8 +217,6 @@ class GoalDockController extends Notifier<DockGoal?> {
     _ensureActivation(force: true);
   }
 
-  /// Reads the activation of the shown goal when it is active and its
-  /// activation for this exact revision is unknown (or [force]).
   void _ensureActivation({bool force = false}) {
     final current = _current;
     if (current == null || current.goal.phase != GoalPhase.active) return;
@@ -262,7 +224,6 @@ class GoalDockController extends Notifier<DockGoal?> {
     final known = _activation;
     if (known != null && known.ref == goalRef && !force) return;
     if (known == null || known.ref != goalRef) {
-      // Unknown for this revision until a read or an edge says.
       _activation = (ref: goalRef, activation: null);
     }
     unawaited(_read(goalRef));
@@ -284,9 +245,6 @@ class GoalDockController extends Notifier<DockGoal?> {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Actions: each resolves to null when done, or a short sentence saying why
-  // not.
 
   Future<String?> edit(String objective) {
     final text = objective.trim();
@@ -321,7 +279,6 @@ class GoalDockController extends Notifier<DockGoal?> {
     final backend = _backend;
     if (shown == null) return null;
     if (backend == null) return appL10n.stateGoalActionOffline(action);
-    // Single flight: a second tap while one is on its way does nothing.
     if (_busy) return null;
     _setBusy(true);
     try {
@@ -350,8 +307,6 @@ final goalDockProvider = NotifierProvider.autoDispose.family<GoalDockController,
   GoalDockController.new,
 );
 
-/// 「[action]：原因」 for a refused goal change; transport and other failures
-/// read like the rest of the chat ([chatErrorText]).
 String goalErrorText(Object error, {required String action}) {
   if (error is DshRemoteException) {
     final reason = switch (error.code) {

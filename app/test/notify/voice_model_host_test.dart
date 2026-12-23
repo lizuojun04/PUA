@@ -1,7 +1,3 @@
-// The voice model's failure notice (lib/ui/notify/voice_model_host.dart): its
-// 重试 is a download the person asked for, so it asks about mobile data the
-// same way the settings card does.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/voice_model_state.dart';
@@ -12,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
 
-/// A failed model whose events the test sends; the network kind can change.
 class _FailedModel extends VoiceModelController {
   final sent = StreamController<VoiceModelEvent>.broadcast();
   bool isMetered = false;
@@ -51,7 +46,6 @@ void main() {
       expect(find.text('语音模型下载失败：网络连接失败'), findsOneWidget);
     }
 
-    // Started on Wi-Fi and failed; by the time 重试 is tapped the phone is on mobile data.
     await fail();
     model.isMetered = true;
     await tester.tap(find.text('重试'));

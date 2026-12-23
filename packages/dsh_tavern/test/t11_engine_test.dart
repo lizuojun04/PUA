@@ -7,9 +7,6 @@ import 'dart:typed_data';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// Reconstructed for tavern2 from the recorded contracts, not the lost wave-1
-// 25-test source. Real facade/SQLite/files/macros/regex/assembly; only model
-// deltas and clock/random inputs are synthetic. No external API is contacted.
 void main() {
   test('global, preset and card regex compose on greeting, user and final reply', () async {
     final h = await _open();
@@ -245,8 +242,6 @@ void main() {
     });
     h.model.reply('OK');
     _done(await h.engine.send(chat, 'Q').toList());
-    // Native ST depth injection orders A before S. The DeepSeek pass then
-    // converts the non-leading system message to user without moving A.
     expect(h.model.bodies.single['messages'], [
       {'role': 'assistant', 'content': 'G'},
       {'role': 'user', 'content': 'Q'},
@@ -536,8 +531,6 @@ void main() {
     await h.reopen();
     h.model.reply('REGEN');
     _done(await h.engine.regenerate(chat, greeting.nodeId).toList());
-    // This source timer would be active at count zero if terminal metadata
-    // leaked into the absent parent; it must not bypass probability.
     expect(h.engine.inspect(chat)!.worldInfo.activated, isEmpty);
     expect(_requestText(h.model.bodies.single), isNot(contains('TERMINAL_STICKY')));
     expect(draws, 1);

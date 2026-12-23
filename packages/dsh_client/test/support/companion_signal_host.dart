@@ -1,5 +1,3 @@
-// Controlled loopback Host for actual DshClient HTTP, WebSocket mux and SSE.
-// It does not emulate engine execution; the Node engine suite owns that proof.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

@@ -11,7 +11,6 @@ export const fixtureFiles = {
   'nested/keep.txt': 'needle nested\n',
   'nested/.gitignore': 'local-hidden.txt\n',
   'nested/local-hidden.txt': 'needle local ignored\n',
-  // Different pattern: routine differential cases stay byte-for-byte comparable.
   'external-only.txt': 'CONTROL_EXCLUDE_ONLY\n',
 };
 const patterns = [

@@ -1,5 +1,3 @@
-// Actual persisted logs, locked Host and its HTTP/WebSocket error boundary.
-// Synthetic data only; no read policy or stored event is repaired by this test.
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
 import { createServer } from 'node:http';

@@ -1,7 +1,3 @@
-// Mini app cards (```dsh-app) in light and dark: being written, running (on a
-// stand-in WebView) with its error panel open, waiting for a tap, and the
-// fallbacks. Look at each image after regenerating (`--update-goldens`).
-
 // ignore_for_file: depend_on_referenced_packages
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui_app_block.dart';
@@ -15,7 +11,6 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import '../support/harness.dart';
 import 'dsh_ui_app_test.dart' show AppWebPlatform, scoped, settle, snake;
 
-/// Draws a stand-in page where the WebView would be.
 class _PagePlatform extends AppWebPlatform {
   @override
   PlatformWebViewWidget createPlatformWebViewWidget(PlatformWebViewWidgetCreationParams params) => _Page(params);
@@ -71,7 +66,6 @@ void main() {
       debugDshAppWebView = true;
       final web = _PagePlatform();
       WebViewPlatform.instance = web;
-      // One place: the second app waits for a tap.
       DshAppBudget.instance = DshAppBudget(max: 1);
       usePhoneView(tester);
       tester.view.physicalSize = const Size(780, 2960);

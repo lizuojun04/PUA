@@ -71,7 +71,6 @@ class SensitiveWordsRegressionTest {
         for (label in listOf("查看支付明细", "我的购买记录", "Clear search")) {
             assertNull(label, SensitiveWords.confirmHit(label, null))
         }
-        // An icon-only deletion control asks even under the common search-clear id.
         assertEquals("delete", SensitiveWords.confirmHit("", "example.app:id/iv_delete"))
     }
 

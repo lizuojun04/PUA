@@ -1,7 +1,3 @@
-// File previews: text page by page up to the cap, Markdown front matter,
-// CSV and XLSX tables, large / binary / unsupported files, and following the
-// file as the agent changes or deletes it.
-
 import 'dart:io';
 
 import 'package:archive/archive.dart';
@@ -50,7 +46,6 @@ void main() {
     expect(_count(ws, 'read big.log'), 1);
     expect(_text('line 500'), findsWidgets);
     expect(_text('line 501'), findsNothing);
-    // Folder and size under the title.
     expect(find.textContaining('工作区 · '), findsOneWidget);
 
     await _scrollToEnd(tester);
@@ -96,7 +91,6 @@ void main() {
     for (final cell in ['地区', '一月', '华东', '132', '华南']) {
       expect(find.text(cell), findsOneWidget, reason: cell);
     }
-    // Row numbers: the header is row 1.
     expect(find.text('1'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     await tester.tap(find.text('华南'));
@@ -181,12 +175,10 @@ void main() {
     final ws = sampleWorkspace()..write('bundle.zip', zip);
     await _open(tester, 'bundle.zip', workspace: ws);
     expect(find.text('3 个文件 · 解压后 1.2 KB'), findsOneWidget);
-    // The top level: the folder (what is directly in it), then the file.
     expect(find.text('site'), findsOneWidget);
     expect(find.text('2 项'), findsOneWidget);
     expect(find.text('说明.txt'), findsOneWidget);
     expect(find.text('index.html'), findsNothing);
-    // Into the folder, as on the 文件 page; back climbs out first.
     await tester.tap(find.text('site'));
     await pumpFrames(tester, 4);
     expect(find.text('index.html'), findsOneWidget);
@@ -196,7 +188,6 @@ void main() {
     await pumpFrames(tester, 4);
     expect(find.text('说明.txt'), findsOneWidget);
     expect(find.byType(FilePreviewPage), findsOneWidget);
-    // Never the whole file: only the windows its directory needs.
     expect(ws.calls.where((c) => c == 'readBytes bundle.zip').length, 2);
   });
 

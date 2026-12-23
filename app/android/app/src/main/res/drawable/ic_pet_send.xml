@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-FileCopyrightText: Google -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- See THIRD_PARTY_NOTICES.md. -->
-<!-- 问一句's send key on the floating pet: Material `arrow_upward_rounded`, tinted in code. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

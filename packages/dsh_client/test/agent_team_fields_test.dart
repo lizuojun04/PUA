@@ -18,7 +18,6 @@ void main() {
         },
       ],
     });
-    // Dynamic access keeps this regression executable against the older DTO.
     expect(board.enabled, isTrue);
     expect(board.tasks.single.ownerId, 'child-session');
     expect(board.tasks.single.blockedBy, ['task-1']);

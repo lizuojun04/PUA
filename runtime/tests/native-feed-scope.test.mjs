@@ -22,7 +22,6 @@ function setup(t) {
   const emissions = new Map();
   core.service.panel.call({ ctx: caller }, 'p', { view: {}, data(scope, emit, caps) {
     emissions.set(`${scope.sessionId}:${caps.locale}`, emit);
-    // The plugin receives its own copy, so mutation must not change routing.
     if (scope.sessionId === 'silent') return;
     scope.sessionId = 'plugin-mutated';
     emit({ n: 0, keep: true });

@@ -43,8 +43,6 @@ void main() {
                       onError: (Object error) => streamErrors.add(error),
                       onDone: () => streamDone = true,
                     );
-                // Only the control cancels first. The regression cases close in
-                // the same synchronous turn that suspended watch at mux.ready.
                 if (cancelFirst) await subscription!.cancel();
                 await connected.close();
               } catch (error, stack) {
@@ -59,8 +57,6 @@ void main() {
             },
           ),
         );
-        // Await real teardown, never the baseline watch's potentially orphaned
-        // done event. Late unhandled errors still belong to the test runner.
         await scenarioFinished.future;
         if (scenarioError case final failure?) Error.throwWithStackTrace(failure.$1, failure.$2);
         expect(unhandled, isEmpty, reason: 'watch failures must belong to the returned stream');

@@ -6,7 +6,6 @@ import { makeEnv } from './fakes';
 
 afterEach(() => vi.restoreAllMocks());
 
-// Only the entropy boundary is controlled; all ID and upload code is real.
 function entropy(fill: (bytes: Uint8Array, call: number) => void) {
   let calls = 0;
   return vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
@@ -73,7 +72,7 @@ describe('ID entropy consumption', () => {
     for (let value = 0; value < 256; value++) {
       const random = entropy((bytes, call) => {
         bytes.fill(value < 248 || call === 1 ? value : 0);
-        if (call === 1) bytes[0] = 0; // A valid first character; remaining bytes test the tail.
+        if (call === 1) bytes[0] = 0;
       });
       const id = newId('7d');
       const expected = value < 248 ? value % 62 : 0;
@@ -107,7 +106,7 @@ describe('ID entropy consumption', () => {
   });
 
   it('measures real WebCrypto calls while preserving ID shape and tier', () => {
-    const random = vi.spyOn(crypto, 'getRandomValues'); // Delegates to actual Node WebCrypto.
+    const random = vi.spyOn(crypto, 'getRandomValues');
     for (const tier of TIERS) {
       for (let i = 0; i < 100; i++) {
         const id = newId(tier.ttl);
@@ -117,7 +116,6 @@ describe('ID entropy consumption', () => {
     }
     console.log(JSON.stringify({ realCryptoIds: 300, calls: random.mock.calls.length,
       bytes: random.mock.calls.reduce((sum, [a]) => sum + a!.byteLength, 0) }));
-    // No probabilistic bound on rejection counts, and no statistical randomness claim.
   });
 
   it('uploads through Worker.fetch with an independent deletion token and collision retry', async () => {

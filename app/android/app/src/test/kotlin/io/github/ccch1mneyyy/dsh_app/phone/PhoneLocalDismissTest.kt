@@ -10,7 +10,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core, policy, owner ledger and wait protocol; only device IO uses fixtures. */
 class PhoneLocalDismissTest {
     private val bounds = Box(0, 0, 400, 800)
     private fun button(text: String, y: Int = 10, viewId: String? = null,
@@ -462,8 +461,6 @@ class PhoneLocalDismissTest {
                 }
             }
             if (revocation == "final") f.onNow = {
-                // This clock read follows host.dispatch returning its already preserved receipt.
-                // The local-action audit is written after the refusal's own clock checks.
                 if (refusedAuxiliary && f.log.last()?.tool == "local-dismiss") {
                     assertFalse("the receipt was composed while A was still readable",
                         "sample.app" in f.policies.denyPackages)
@@ -617,7 +614,7 @@ class PhoneLocalDismissTest {
             assertEquals(PlanOutcome.STOPPED, result.outcome)
             assertTrue("the parent receipt preceded the interrupted auxiliary action", step.completed)
             assertEquals(false, step.targetSensitive)
-            assertNull(step.inputLabel) // Existing stopped-owner privacy filtering still applies.
+            assertNull(step.inputLabel)
             assertNull(step.satisfiedExpect)
             assertEquals(listOf(LocalActionResult("Skip")), step.localActions)
             assertEquals(2, f.actions.size)
@@ -1191,8 +1188,6 @@ class PhoneLocalDismissTest {
                     assertEquals(WaitedFor.EXPECT, scope.waitedFor)
                     assertEquals(2, scope.candidates.size)
                     assertEquals(setOf("sample.app", "overlay.app"), f.driver.latest!!.snapshot.readPackages)
-                    // The condition has already retained candidates, but the action's screen
-                    // attachment can be absent. Only the prior final.app screen remains public.
                     f.driver.discardActionScreen = true
                     f.policies = f.policies.copy(denyPackages = listOfNotNull(denied))
                 }

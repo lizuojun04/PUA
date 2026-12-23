@@ -82,7 +82,6 @@ void main() {
       expect(formatted.endsWith('\n'), isFalse, reason: entry.key);
       expect(loadYaml(entry.value('{{format_message_variable::line}}', context)), values['line'], reason: entry.key);
       expect(entry.value('{{format_message_variable::nothing}}', context), 'null', reason: entry.key);
-      // Filtering is specific to the format macro, not the JSON getter.
       expect(jsonDecode(entry.value('{{get_message_variable::stat_data}}', context)), selected, reason: entry.key);
     }
     expect(jsonEncode(values), before);
@@ -136,7 +135,6 @@ void main() {
       expect(result, '{{get_message_variable::missing}}|[null]');
       expect(seen, ['null']);
     }
-    // Existing legacy passes retain null post-process result coercion.
     expect(const LegacyMacroEngine().expand('{{getvar::absent}}', _context(values), postProcess: (_) => null), 'null');
   });
 }

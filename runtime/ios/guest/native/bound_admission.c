@@ -28,8 +28,6 @@ static int copy_path(struct dsh_path_span p, char out[PATH_MAX]) {
     }
   return 0;
 }
-// For a not-yet-created protected directory, canonicalize its existing
-// ancestor. Never silently ignore an absent .agents/.dsh policy path.
 static int protected_canonical(const char *input, char out[PATH_MAX]) {
   char prefix[PATH_MAX], suffix[PATH_MAX] = "";
   strcpy(prefix, input);
@@ -76,8 +74,6 @@ static int under(const char *a, const char *b) {
 }
 static int open_root(const char *canonical) {
 #ifdef __APPLE__
-  // App-container ancestors need not be openable on iOS. Bind the canonical
-  // directory directly, then verify the opened capability still names it.
   int fd = open(canonical, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
   if (fd < 0)
     return -1;

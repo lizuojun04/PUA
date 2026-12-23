@@ -42,21 +42,17 @@ class XiaomiFocusTest {
         assertEquals("Work", XiaomiFocus.shortWord(sample(chip = "Working", focusChip = "Work")))
         assertEquals("待确认", XiaomiFocus.shortWord(sample(chip = "待确认", focusChip = "待确认")))
 
-        // Known >6 char English chips map cleanly without mid-word chopping.
         assertEquals("Work", XiaomiFocus.shortWord(sample(chip = "Working")))
         assertEquals("Think", XiaomiFocus.shortWord(sample(chip = "Thinking")))
         assertEquals("Wait", XiaomiFocus.shortWord(sample(kind = LiveContent.Kind.WAITING, chip = "Approve")))
         assertEquals("Help", XiaomiFocus.shortWord(sample(chip = "Helpers")))
         assertEquals("Tidy", XiaomiFocus.shortWord(sample(chip = "Tidying")))
 
-        // Unknown >6 char single English word falls back cleanly to kind word, never "Orches".
         assertEquals("Run", XiaomiFocus.shortWord(sample(kind = LiveContent.Kind.RUNNING, chip = "Orchestrating")))
         assertEquals("Wait", XiaomiFocus.shortWord(sample(kind = LiveContent.Kind.WAITING, chip = "Verification")))
 
-        // Multi-word English takes first whole short word.
         assertEquals("Fix", XiaomiFocus.shortWord(sample(chip = "Fix login bug")))
 
-        // CJK chips stay concise within 6 chars.
         assertEquals("修一下非常长", XiaomiFocus.shortWord(sample(chip = null, title = "修一下非常长的登录页面")))
     }
 

@@ -1,5 +1,3 @@
-// Per-backend custom CLI executable overrides persisted in cli-paths.json.
-// Writes are serialized and atomic; empty or null path clears the override.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -9,7 +7,6 @@ import { AgentError } from './errors.js';
 const CONTROL_CHARS = /[\x00-\x1f\x7f]/;
 const MAX_PATH_LENGTH = 4096;
 
-/** Validates and normalizes an override path; returns `null` to clear. */
 export function normalizeOverridePath(raw) {
   if (raw === null || raw === undefined) return null;
   if (typeof raw !== 'string') throw new AgentError('bad-request', 'path must be a string or null');
@@ -64,7 +61,6 @@ export class CliPaths {
     return this.#entries;
   }
 
-  /** Synchronous read for spawn/login hot paths; falls back to `{}` on ENOENT or unreadable disk. */
   getSync(backendId) {
     if (this.#entries === undefined) {
       try {

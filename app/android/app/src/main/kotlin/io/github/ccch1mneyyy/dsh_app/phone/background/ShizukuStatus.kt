@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** The shared Shizuku API, served by the Shizuku app or by Sui; `installed` (the old field) means either is there. */
 data class ShizukuStatus(
     val installed: Boolean,
     val running: Boolean,

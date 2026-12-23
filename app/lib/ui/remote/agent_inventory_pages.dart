@@ -1,17 +1,3 @@
-// What an open conversation with an external agent has loaded on the Host —
-// its MCP servers, skills and subagents, the instruction files it reads — as
-// a card on Agent 设置 and a page for each.
-//
-// ```
-//     扩展与指令
-//   ╭ ⧉ MCP 服务器                     3 个 › ╮
-//   │ ✦ 技能与子代理                     5 个 › │
-//   ╰ ▤ 指令文件                        2 个 › ╯
-// ```
-//
-// Read from the open session (`inventory`): without one the card says when it
-// will show, and a Host that predates it asks to be updated.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show DshException;
@@ -35,10 +21,8 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'agent_instruction_file_page.dart';
 
-/// The pages the card leads to.
 enum AgentInventoryPart { mcp, skills, instructions }
 
-/// 扩展与指令 on [backendId]'s settings page.
 class AgentInventoryCard extends ConsumerWidget {
   const AgentInventoryCard({super.key, required this.backendId});
 
@@ -53,7 +37,6 @@ class AgentInventoryCard extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 24),
       child: ListPageCard(title: l10n.agentInventoryGroup, children: rows),
     );
-    // Nothing to list yet: one quiet row saying when there will be.
     Widget quiet(String why, {VoidCallback? onTap}) => card([
       ListPageRow(
         icon: AppIcons.pluginInventory,
@@ -99,7 +82,6 @@ class AgentInventoryCard extends ConsumerWidget {
   }
 }
 
-/// One [part] of what [backendId]'s open conversation has loaded.
 class AgentInventoryPage extends ConsumerWidget {
   const AgentInventoryPage({super.key, required this.backendId, required this.part});
 
@@ -194,7 +176,6 @@ class AgentInventoryPage extends ConsumerWidget {
     );
   }
 
-  /// A server's actions in the open session: reconnect it, turn it on or off.
   Future<void> _mcpActions(BuildContext context, WidgetRef ref, String name, {required bool off}) async {
     final l10n = context.l10n;
     final caps = ref.read(agentChatProvider).capabilities;

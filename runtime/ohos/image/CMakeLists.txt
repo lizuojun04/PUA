@@ -1,6 +1,4 @@
 cmake_minimum_required(VERSION 3.20)
-# Only the three NDK C objects use the SDK's language toolchain. Node C++
-# compilation and final linking below use an explicitly verified driver.
 project(dsh_image_codec LANGUAGES C)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -30,8 +28,6 @@ set(DSH_IMAGE_SOURCE_LIBRARY "" CACHE FILEPATH "SDK arm64 libimage_source.so")
 set(DSH_IMAGE_PIXELMAP_LIBRARY "" CACHE FILEPATH "SDK arm64 libpixelmap.so")
 set(DSH_IMAGE_PACKER_LIBRARY "" CACHE FILEPATH "SDK arm64 libimage_packer.so")
 set(DSH_IMAGE_COLORSPACE_LIBRARY "" CACHE FILEPATH "SDK arm64 libnative_color_space_manager.so")
-# Arbitrary flags cannot establish the compiler/runtime relationship. v2 derives
-# the target, resource, C++ include and static-link options from verified inputs.
 foreach(_old DSH_NODE_CXX_OPTIONS DSH_NODE_LINK_OPTIONS)
   if(DEFINED ${_old} AND NOT "${${_old}}" STREQUAL "")
     message(FATAL_ERROR "${_old} is not supported by recipe v2; supply the paired driver/runtime/build record")
@@ -72,8 +68,6 @@ file(RELATIVE_PATH _c_compiler_relative "${_sdk}/llvm/bin" "${_c_compiler_path}"
 if(IS_ABSOLUTE "${_c_compiler_relative}" OR _c_compiler_relative MATCHES "^\\.\\.")
   message(FATAL_ERROR "The NDK C compiler must come from this SDK's llvm/bin")
 endif()
-# Node's independent driver is deliberately NOT constrained to the SDK bin.
-# Do not put the Node rename or host-fixture selection into global C flags.
 foreach(_flags CMAKE_C_FLAGS CMAKE_C_FLAGS_DEBUG CMAKE_C_FLAGS_RELEASE
                CMAKE_C_FLAGS_RELWITHDEBINFO CMAKE_C_FLAGS_MINSIZEREL)
   if("${${_flags}}" MATCHES "napi-rename|DSH_IMAGE_HOST_FIXTURE|NAPI_VERSION")
@@ -127,8 +121,6 @@ set(_input_dependencies
   "${DSH_IMAGE_PACKER_LIBRARY}" "${DSH_IMAGE_COLORSPACE_LIBRARY}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_input_dependencies})
 
-# SDK C environment only. No Node include directory, forced rename, fake
-# backend or C++ object is introduced into these translation units.
 add_library(dsh_image_ndk OBJECT codec_ndk.c container_facts.c encoding_ladder.c)
 set_target_properties(dsh_image_ndk PROPERTIES POSITION_INDEPENDENT_CODE ON
   C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF C_VISIBILITY_PRESET hidden)
@@ -136,8 +128,6 @@ target_include_directories(dsh_image_ndk PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
 target_compile_definitions(dsh_image_ndk PRIVATE
   DSH_IMAGE_DESTROY_COLORSPACE_GETTER=${DSH_IMAGE_DESTROY_COLORSPACE_GETTER})
 
-# Mirror the fixed build-hap-libs.py / build-loader.py input model. CMake's
-# SDK CXX compiler and link rules are never used for this Node target.
 set(_node_common "${DSH_NODE_CXX_DRIVER}" --target=aarch64-linux-ohos
   "--sysroot=${_sdk}/sysroot" "-resource-dir=${_runtime}/clang-resource"
   -stdlib=libc++ "-stdlib++-isystem${_runtime}/include/c++/v1")
@@ -159,8 +149,6 @@ set(_image_library "${CMAKE_CURRENT_BINARY_DIR}/libdsh_image_codec.so")
 set(_elf_report "${CMAKE_CURRENT_BINARY_DIR}/image-build-elf.json")
 set(_complete "${CMAKE_CURRENT_BINARY_DIR}/image-build-complete.stamp")
 get_filename_component(_node_library_directory "${DSH_NODE_LIBRARY}" DIRECTORY)
-# The stamp is written only after the post-link checks succeed. A leftover
-# .so from a failed linker/audit is not a completed build target.
 add_custom_command(OUTPUT "${_complete}"
   BYPRODUCTS "${_image_library}" "${_elf_report}"
   COMMAND ${_node_common} -shared -fPIC -pthread

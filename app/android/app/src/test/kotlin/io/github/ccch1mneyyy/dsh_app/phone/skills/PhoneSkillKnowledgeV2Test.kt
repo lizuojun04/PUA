@@ -7,7 +7,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** A format fixture through the existing Store API, not a native observation fixture. */
 class PhoneSkillKnowledgeV2Test {
     @get:Rule val folder = TemporaryFolder()
 

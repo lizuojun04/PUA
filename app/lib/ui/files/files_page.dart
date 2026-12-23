@@ -1,6 +1,3 @@
-// 文件: one conversation's workspace as a list page — the official file panel
-// (`dsh-client-ui-sidebar-files`) and its document preview, native.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -14,7 +11,6 @@ import '../shell/page_frame.dart';
 import '../theme/theme.dart';
 import 'workspace_browser.dart';
 
-/// [path] with the Host's home as `~`.
 String homePath(String path, String? home) {
   if (home == null || home.isEmpty || home == '/') return path;
   if (path == home) return '~';
@@ -22,18 +18,13 @@ String homePath(String path, String? home) {
   return path;
 }
 
-/// 文件 (list page): large title with the workspace folder as subtitle, then the
-/// search field, path capsules and the current folder. Pull to refresh; updates
-/// itself while the agent writes files; back goes up a folder first.
 class WorkspaceFilesPage extends ConsumerWidget {
   const WorkspaceFilesPage({super.key, required this.sessionId, this.initialPath = '', this.now});
 
   final String sessionId;
 
-  /// Folder to open, relative to the workspace root.
   final String initialPath;
 
-  /// Clock for the time labels (tests).
   final DateTime Function()? now;
 
   static Route<void> route(String sessionId, {String initialPath = ''}) => MaterialPageRoute<void>(
@@ -64,7 +55,6 @@ class WorkspaceFilesPage extends ConsumerWidget {
                 ),
           slivers: [
             ...slivers,
-            // Short folders still pull to refresh.
             const WorkspaceFillRest(),
           ],
         ),
@@ -73,7 +63,6 @@ class WorkspaceFilesPage extends ConsumerWidget {
   }
 }
 
-/// A path on one line that keeps its end: leading folders give way to `…/`.
 class TailPath extends StatelessWidget {
   const TailPath(this.path, {super.key, this.style});
 
@@ -92,8 +81,6 @@ class TailPath extends StatelessWidget {
   }
 }
 
-/// [path] shortened from the front, whole folders at a time, to fit
-/// [width].
 String fitTail(String path, double width, TextStyle style, TextScaler scaler) {
   if (!width.isFinite) return path;
   final painter = TextPainter(textDirection: TextDirection.ltr, maxLines: 1, textScaler: scaler);

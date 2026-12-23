@@ -1,6 +1,3 @@
-// Actual fixed Helper input/raw builders and ST substituteParams/Message classes.
-// The real substituteParams performs String coercion before the observed modern
-// or legacy macro-backend boundary; no identity substituteParams replaces it.
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const crypto = require('node:crypto'), assert = require('node:assert/strict');
 const { stripTypeScriptTypes } = require('node:module');
@@ -94,7 +91,7 @@ async function run(test) {
     tokenHandler: { countAsync: async message => {
       assert.equal(typeof message.content, 'string');
       observation.counterCalls.push(JSON.parse(JSON.stringify(message)));
-      return message.content.length; // Explicit control, not a tokenizer estimate.
+      return message.content.length;
     } },
     event_types: { CHAT_COMPLETION_PROMPT_READY: 'ready' },
     eventSource: { emit: name => observation.trace.push({ method: 'emit', name }) },

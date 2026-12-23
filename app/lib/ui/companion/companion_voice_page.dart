@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -38,8 +37,6 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
   final _presetStyle = TextEditingController();
   bool _filled = false;
 
-  // Held from the start: edits still waiting are saved as the page closes,
-  // when it can no longer read providers.
   late final VoiceOutputSettingsController _store = ref.read(speechVoiceSettingsProvider.notifier);
 
   CompanionSpeaker get _speaker => ref.read(speechSpeakerProvider);
@@ -49,13 +46,12 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
   @override
   void initState() {
     super.initState();
-    _store; // Bind now, not on first use.
+    _store;
   }
 
   bool _obscure = true;
   Timer? _saveTimer;
 
-  /// 试听: null idle, '' requesting, 'ok', or why it failed.
   String? _preview;
 
   List<TextEditingController> get _all => [
@@ -75,7 +71,6 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
   @override
   void dispose() {
     _saveTimer?.cancel();
-    // Providers can't change while the tree is being torn down: right after.
     final pending = _pending();
     if (pending != null) scheduleMicrotask(() => unawaited(_store.update(pending)));
     for (final c in _all) {
@@ -120,7 +115,6 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
     if (_preview != null && _preview != '') setState(() => _preview = null);
   }
 
-  /// The settings as the fields have them, when they differ from what is saved.
   CompanionVoiceSettings? _pending() {
     final s = _seen;
     if (s == null || !_filled) return null;
@@ -141,8 +135,6 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
     unawaited(_store.update(next));
   }
 
-  /// Another service: what is typed so far stays with the one before, and the
-  /// fields show what this one has.
   Future<void> _choosePreset(CompanionVoiceSettings s, String id) async {
     final merged = _fromFields(s);
     final next = merged.copyWith(preset: id);
@@ -153,7 +145,6 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
     await _store.update(next);
   }
 
-  /// Size and, for WAV, length of the kept recording, for its row.
   Future<void> _set(CompanionVoiceSettings next) async {
     final merged = _fromFields(next);
     _seen = merged;

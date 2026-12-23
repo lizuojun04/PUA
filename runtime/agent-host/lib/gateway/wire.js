@@ -1,17 +1,12 @@
-// What runs inside an established Noise session (docs/design/desktop.md, "Connection"): a reliable byte
-// pipe carries `u16 length + one Noise message`; each message is `u8 type + u32 stream + content`.
-// Both ends use this file. A stream is a Node Duplex whose writes wait for the peer's credit, so one
-// that is not read can hold nothing but its own 256 KB.
 import { EventEmitter } from 'node:events';
 import { Duplex } from 'node:stream';
 
 export const OPEN = 0, DATA = 1, END = 2, RESET = 3, CREDIT = 4, PING = 5, PONG = 6;
 export const WINDOW = 256 * 1024;
-const CHUNK = 16 * 1024; // small enough that streams take turns on the pipe
+const CHUNK = 16 * 1024;
 const STREAMS = 256;
 const HEADER = 5;
 
-/** `u16 length + message`, split out of whatever arrives; `handler` may be replaced between messages. */
 export class Messages {
   #buffer = Buffer.alloc(0);
   #queue = [];
@@ -35,7 +30,6 @@ export class Messages {
     });
   }
 
-  /** Without a handler messages wait for the next one: what follows a handshake may arrive in the same read. */
   set handler(handler) {
     this.#handler = handler;
     while (this.#handler && this.#queue.length) this.#handler(this.#queue.shift());
@@ -54,7 +48,7 @@ export function frame(message) {
 }
 
 class Stream extends Duplex {
-  #credit = WINDOW; // what the peer still lets this side send
+  #credit = WINDOW;
   #received = 0;
   #returned = 0;
   #waiting;
@@ -67,7 +61,6 @@ class Stream extends Duplex {
     Object.assign(this, { wire, id, service });
   }
 
-  // ── what the wire hands in ─────────────────────────────────────────────────
 
   accept(data) {
     this.#received += data.length;
@@ -87,12 +80,9 @@ class Stream extends Duplex {
 
   reset(reason) { this.#reset = true; this.resetReason = reason; this.destroy(); }
 
-  // ── Duplex ─────────────────────────────────────────────────────────────────
 
-  // Defer until after Readable.read() pops its buffer, or readableLength still includes what was just read.
   _read() { process.nextTick(() => this.#give()); }
 
-  /** Credit goes back for what the reader has taken, a window's quarter at a time. */
   #give() {
     if (this.destroyed) return;
     const owed = this.#received - this.#returned - this.readableLength;
@@ -143,7 +133,6 @@ class Stream extends Duplex {
   }
 }
 
-/** Streams over one Noise session on `socket`; emits `stream` (the peer opened it), `close`. */
 export class Wire extends EventEmitter {
   #streams = new Map();
   #next;
@@ -155,8 +144,6 @@ export class Wire extends EventEmitter {
   #timer;
   closed = false;
 
-  /** `messages`: the Messages of the socket; `pingMs`: silence before a ping, and again before giving up. */
-  /** Messages are taken once `run` is called, so the owner can listen first; unless `autostart` is false that is on the next turn. */
   constructor({ socket, session, initiator, messages, pingMs = 20_000, autostart = true }) {
     super();
     Object.assign(this, { socket, session, initiator });
@@ -172,7 +159,6 @@ export class Wire extends EventEmitter {
 
   get streams() { return this.#streams.size; }
 
-  /** Starts taking messages; `first` is one already decrypted (the one that told the host this is no replay). */
   run(first) {
     if (this.#running || this.closed) return;
     this.#running = true;
@@ -180,7 +166,6 @@ export class Wire extends EventEmitter {
     this.#messages.handler = message => this.#receive(message);
   }
 
-  /** Whether the pipe took it without queueing up; `drained()` for when it does again. */
   send(type, id, content = Buffer.alloc(0)) {
     if (this.closed) return true;
     const message = Buffer.allocUnsafe(HEADER + content.length);
@@ -224,7 +209,7 @@ export class Wire extends EventEmitter {
 
   #add(id, service) {
     const stream = new Stream(this, id, service);
-    stream.on('error', () => {}); // the reason is the peer's to read from a reset; whoever wants it listens too
+    stream.on('error', () => {});
     this.#streams.set(id, stream);
     return stream;
   }
@@ -251,7 +236,7 @@ export class Wire extends EventEmitter {
     if (type === PONG) return;
     const stream = this.#streams.get(id);
     if (type === OPEN) return this.#opened(id, stream, content);
-    if (!stream) return; // reset or finished meanwhile
+    if (!stream) return;
     if (type === DATA) stream.accept(Buffer.from(content));
     else if (type === END) stream.ended();
     else if (type === RESET) stream.reset(content.toString());
@@ -259,9 +244,8 @@ export class Wire extends EventEmitter {
   }
 
   #opened(id, held, content) {
-    // The peer opens with its own parity; anything else, or too many, is refused.
     let service;
-    try { service = JSON.parse(content).service; } catch { /* refused below */ }
+    try { service = JSON.parse(content).service; } catch {  }
     if (held || typeof service !== 'string' || id % 2 === (this.initiator ? 1 : 0) || id === 0 || this.#streams.size >= STREAMS) {
       return void this.send(RESET, id, Buffer.from('refused'));
     }

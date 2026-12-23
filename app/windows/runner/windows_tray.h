@@ -16,13 +16,8 @@ struct WindowsTrayMenuItem {
   bool disabled = false;
 };
 
-// Native Windows notification-area icon and context menu for PUA.
-// Handles DPI-scaled icon loading (with embedded IDI_APP_ICON fallback),
-// Unicode menu labels, outside-click menu dismissal (MSDN KB135788),
-// Explorer restart / sleep-wake recovery, and clean removal on exit.
 class WindowsTray {
  public:
-  // Distinct from WM_USER + 1 used by window_manager and tray_manager plugins.
   static constexpr UINT kCallbackMessage = WM_APP + 101;
 
   using ActionCallback = std::function<void(const std::string& key)>;
@@ -33,8 +28,6 @@ class WindowsTray {
   WindowsTray(const WindowsTray&) = delete;
   WindowsTray& operator=(const WindowsTray&) = delete;
 
-  // Initializes the tray icon on |hwnd|. Returns false if neither the icon file
-  // nor the embedded app icon could be loaded or Shell_NotifyIconW failed.
   bool Init(HWND hwnd,
             const std::wstring& icon_path,
             const std::wstring& tooltip,
@@ -46,7 +39,6 @@ class WindowsTray {
   void Destroy();
   bool IsActive() const { return added_; }
 
-  // Processes tray-related window messages. Returns a value if handled.
   std::optional<LRESULT> HandleMessage(HWND hwnd,
                                        UINT message,
                                        WPARAM wparam,
@@ -76,4 +68,4 @@ class WindowsTray {
   ActionCallback on_action_;
 };
 
-#endif  // RUNNER_WINDOWS_TRAY_H_
+#endif

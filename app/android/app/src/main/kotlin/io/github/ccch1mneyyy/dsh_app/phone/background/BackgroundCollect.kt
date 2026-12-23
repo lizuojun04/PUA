@@ -8,13 +8,11 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
 import io.github.ccch1mneyyy.dsh_app.phone.ScreenSnapshot
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWait
 
-/** The background collect loop, including its first read's native target receipt. */
 internal object BackgroundCollect {
     data class Page(val snapshot: ScreenSnapshot, val elements: List<Element>, val value: (String) -> Any?)
 
     class ReadStopped(val reason: String, val rejection: CollectRejection? = null, val deadline: Boolean = false) : RuntimeException(reason)
 
-    /** Following-page scrolls use their new screen; the caller retains the original allowed closure. */
     fun followingWait(wait: RuntimeWait): RuntimeWait = wait.copy(nativeReference = null, dispatchSelector = null,
         allowPrivateTargets = true,
         onBeforeDispatch = null, onDispatchObservation = null, onExistingDispatchCapture = null,
@@ -51,7 +49,6 @@ internal object BackgroundCollect {
         var deadlineReached = false
         while (pages < limit) {
             if (!allowed()) { stop = PhoneTasks.STOPPED_MESSAGE; break }
-            // Even an unusable old descriptor reads once, then refuses with this new screen.
             val page = try { observe(request.takeIf { pages == 0 }) } catch (stop: ReadStopped) {
                 return CollectResult(seen.toList(), pages, stop.reason, last, readPackages, stop.rejection, stop.deadline)
             }
@@ -95,7 +92,7 @@ internal object BackgroundCollect {
             val elements = if (limit == 1) {
                 val list = checkNotNull(matched)
                 page.elements.drop(list.id).takeWhile { it.indent > list.indent }
-            } else page.elements // Preserve the existing multi-page, whole-page collection.
+            } else page.elements
             readPackages += sources
             val stopTextMatched = addBackgroundCollectPage(seen, elements, until)
             pages++
@@ -116,7 +113,6 @@ internal object BackgroundCollect {
     }
 }
 
-/** Earlier pages already failed the same stop text. Keep the entire page, including rows after a match. */
 internal fun addBackgroundCollectPage(seen: MutableSet<String>, elements: List<Element>, until: String?): Boolean {
     var matched = false
     for (element in elements) {

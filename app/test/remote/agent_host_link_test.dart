@@ -1,7 +1,3 @@
-// The agent host on a computer, for real: the app's scripts run in this
-// machine's own shell with a home of their own, its Node runs the host, and
-// the "SSH" tunnel is a plain socket.
-
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -77,9 +73,7 @@ void main() {
       for (var i = 0; ; i++) {
         try {
           if ((await before.agentHostService()).build == next.hash) break;
-        } on DshException {
-          // Changing over.
-        }
+        } on DshException catch (_) {}
         if (i == 100) fail('the new version did not take over');
         await Future<void>.delayed(const Duration(milliseconds: 300));
       }
@@ -96,7 +90,6 @@ void main() {
     });
 
     test('no Node on the computer', () async {
-      // The shell's own tools, and nothing that has Node.
       final without = AgentHostLink(() async => LocalComputer(home, path: Platform.isWindows ? r'D:\Tools\Git\usr\bin' : '/nowhere'));
       await expectLater(
         without.install(package),

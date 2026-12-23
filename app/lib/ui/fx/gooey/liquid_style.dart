@@ -2,9 +2,6 @@
 
 import 'package:flutter/material.dart';
 
-/// One `box-shadow` layer drawn on the merged liquid silhouette (shadow.ts
-/// `ShadowLayer`), so it follows every merge and split. [inset] layers paint
-/// inside the liquid edge: inner rings, top highlights.
 @immutable
 class LiquidShadow {
   const LiquidShadow({
@@ -18,7 +15,6 @@ class LiquidShadow {
   final Color color;
   final Offset offset;
 
-  /// CSS blur radius (σ = blur / 2).
   final double blur;
   final double spread;
   final bool inset;
@@ -36,9 +32,6 @@ class LiquidShadow {
   int get hashCode => Object.hash(color, offset, blur, spread, inset);
 }
 
-/// The author's shadow stacks (sites/gooey `theme.ts` and the tabs demo), sRGB
-/// values. Light keeps the Figma soft elevation; dark keeps black shadows plus
-/// two faint light inset hairlines, never a white outline.
 abstract final class LiquidShadows {
   static List<LiquidShadow> figmaSoft(Brightness brightness) =>
       brightness == Brightness.dark ? _figmaSoftDark : _figmaSoftLight;
@@ -46,7 +39,6 @@ abstract final class LiquidShadows {
   static List<LiquidShadow> floating(Brightness brightness) =>
       brightness == Brightness.dark ? _floatingDark : _floatingLight;
 
-  /// The tab indicator pill's own elevation.
   static List<LiquidShadow> tabPill(Brightness brightness) =>
       brightness == Brightness.dark ? _tabPillDark : _tabPillLight;
 
@@ -80,12 +72,6 @@ abstract final class LiquidShadows {
   ];
 }
 
-/// Liquid colours and the ink drawn on them.
-///
-/// [LiquidPalette.of] follows the app theme: the primary's hue, quietened. A
-/// [surface] for pieces that merge and bow (a raised puck a shade off the page)
-/// and a stronger [indicator] for the drop that travels under a selected tab.
-/// [lab] is the author's own neutral set.
 @immutable
 class LiquidPalette {
   const LiquidPalette({
@@ -119,8 +105,6 @@ class LiquidPalette {
           );
   }
 
-  /// The author's demo colours: white liquid on light, #202020 on dark; the tab
-  /// indicator inverted (near-black on light, white on dark).
   factory LiquidPalette.lab(Brightness brightness) => brightness == Brightness.dark
       ? const LiquidPalette(
           surface: Color(0xFF202020),

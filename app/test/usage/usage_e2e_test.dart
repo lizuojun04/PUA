@@ -1,9 +1,3 @@
-// Usage statistics against a real HTTP server on loopback (no binding in
-// this file: real sockets). What arrives is one JSON POST per past day, with
-// no cookie (not even one the server set) and exactly the contract's fields;
-// a 2xx is the end of that day, a 500 is tried again later; a server that
-// never answers is given up on.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -56,7 +50,6 @@ void main() {
       );
       request.response
         ..statusCode = replies.isEmpty ? 204 : replies.removeAt(0)
-        // A cookie the app must never send back.
         ..headers.add('set-cookie', 'tracker=1; Path=/');
       await request.response.close();
     });
@@ -68,7 +61,6 @@ void main() {
   });
 
   Future<void> settle([int ms = 0]) async {
-    // Real sockets: wait in real time until the server has answered.
     for (var i = 0; i < 40; i++) {
       await Future<void>.delayed(Duration(milliseconds: ms == 0 ? 5 : ms));
     }
@@ -116,7 +108,6 @@ void main() {
     now = DateTime(2026, 10, 29, 9);
     usage.count(UsageCount.share);
 
-    // The 28th: the server fails once.
     replies.add(500);
     now = DateTime(2026, 10, 30, 9);
     resume!();
@@ -124,7 +115,6 @@ void main() {
     expect(received, hasLength(1));
     expect(received.single.body['day'], '2026-10-28');
 
-    // Later that day: the 28th again, then the 29th.
     now = now.add(const Duration(hours: 1));
     resume!();
     await settle();
@@ -156,7 +146,6 @@ void main() {
       'counts': {'turns': 2, 'voice': 0, 'phone': 1, 'share': 0, 'gen': 0, 'plugins': 1},
     });
     expect(received[2].body['counts'], {'turns': 0, 'voice': 0, 'phone': 0, 'share': 1, 'gen': 0, 'plugins': 1});
-    // One install id for all of it, 128 bits without padding.
     expect({for (final r in received) r.body['iid']}, hasLength(1));
     expect(received.first.body['iid'], matches(RegExp(r'^[A-Za-z0-9_-]{21}[AQgw]$')));
     for (final r in received) {

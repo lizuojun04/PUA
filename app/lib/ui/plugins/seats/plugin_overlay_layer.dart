@@ -1,12 +1,9 @@
-// Web overlays belong to the chat surface, below native drawers and routes.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../plugins/seams/seams.dart';
 import '../../../state/chat_state.dart';
 
-/// Only explicitly enabled, budgeted entries get a platform view. Web-link
-/// fallbacks stay in plugin details; never paint a full-screen error card here.
 class PluginOverlayLayer extends ConsumerWidget {
   const PluginOverlayLayer({super.key, this.sessionId});
 

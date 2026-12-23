@@ -7,7 +7,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core, Gate and owner ledger; the driver port records input and source-check order. */
 class PhoneCoordinateSourceReceiptTest {
     private val tasks = PhoneTasks()
     private val ledger = PhoneTaskObservations(tasks)
@@ -125,7 +124,7 @@ class PhoneCoordinateSourceReceiptTest {
             val before = main.writes
             main.execute = { _, allowed, sourcesAllowed ->
                 assertTrue(allowed())
-                main.writes++ // A Core contract port with an already accepted first input.
+                main.writes++
                 policies = policies.copy(denyPackages = listOf("cover.app"))
                 assertFalse(sourcesAllowed(setOf("example.app", "cover.app")))
                 ActionResult(false, "first input accepted")
@@ -143,7 +142,7 @@ class PhoneCoordinateSourceReceiptTest {
         observe(background = true)
         background.execute = { _, allowed, sourcesAllowed ->
             assertTrue(allowed())
-            background.writes++ // The Main-only ordering guarantee does not cover this port.
+            background.writes++
             policies = policies.copy(denyPackages = listOf("cover.app"))
             assertFalse(sourcesAllowed(setOf("example.app", "cover.app")))
             ActionResult(false, "first input accepted")

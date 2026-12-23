@@ -105,8 +105,6 @@ void main() {
           .previewAuthoringPrompt(
             _request(draft, chat, 'ordered-$index', text: 'ENTER'),
             host: _Host((capture, token) async {
-              // Mutating a public capture is not an SDK write and cannot change
-              // the canonical request, candidate or local workspace.
               capture.request.changeIds.add('not-selected');
               scriptMap(capture.resources['character:$character']!.candidate!['data'])['description'] = 'HOST_MUTATION';
               capture.workspace['currentLeafId'] = 'fake-leaf';
@@ -155,8 +153,6 @@ void main() {
       previous = result;
       h.expectNoGeneration();
     }
-    // A sample has no live script contexts. An explicit reader host must not
-    // merge its separately supplied state.variables and macro variables.
     final sample = TavernAuthoringPromptRequest(
       requestId: 'sample-carriers',
       draftId: draft.id,
@@ -517,16 +513,12 @@ void main() {
         if (!releaseClose.isCompleted) {
           releaseClose.complete();
         }
-        // h.close already clears the fixture's engine field. Keep its actual
-        // Future here even when an earlier pending assertion fails.
         await Future.wait([task.cancel(), result.then<void>((_) {}), ?cancel, ?close]);
       }
     }
   });
 
   test('failed prompt-domain close preserves its owner and still waits for the original callback', () async {
-    // There is deliberately no recovery API for an unconfirmed domain close.
-    // Confine this root reservation to a worker and wait for its actual exit.
     final directory = await Directory.systemTemp.createTemp('dsh-authoring-hook-close-');
     final response = ReceivePort(), exited = ReceivePort();
     final exit = exited.first.then<void>((_) {});
@@ -773,8 +765,6 @@ final class _Token implements TavernScriptCancellation {
   Future<void> get whenCancelled => source.whenCancelled;
 }
 
-// The same test handler runs against the real native bridge for the wire
-// comparison above; it supplies no fake model stream or private state.
 final class _BridgeRuntime implements TavernAuthoringPromptRuntime {
   const _BridgeRuntime(this.bridge, this.contextId);
   final TavernScriptBridge bridge;

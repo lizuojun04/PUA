@@ -1,5 +1,3 @@
-// 设置 → 通知, back from the system page where 实时活动 was just allowed: the
-// running activity is offered again instead of waiting for it to change.
 import 'package:dsh_app/state/live_activity_state.dart';
 import 'package:dsh_app/state/notify_state.dart';
 import 'package:dsh_app/ui/settings/notification_settings.dart';

@@ -24,10 +24,6 @@ void main() {
     }
   });
 
-  // The web engine's own output (spec/orbs-golden.json) at four frozen
-  // instants per case: counts, order-free field sums, and the farthest and
-  // nearest dot. A mistyped constant or a sign error lands far outside 1e-4
-  // per dot.
   test('geometry matches the web engine at the golden instants', () {
     final frame = OrbFrame();
     for (final c in goldenCases) {
@@ -40,10 +36,6 @@ void main() {
       expect(frame.lineCount, c.lines, reason: '$key lines');
 
       if (state == OrbState.solving && size == OrbSize.px20) {
-        // sin(pi/4) is 0.7071067811865475 in V8, glibc and bionic but one ulp
-        // higher in the Windows CRT, and this lattice sits exactly on the band
-        // boundaries: a dot or three may turn with a neighbouring band. The
-        // original engine fed the CRT's value gives this port's frame exactly.
         expect(_unmatched(frame, goldenSolving20['${c.t}']!), lessThanOrEqualTo(3), reason: key);
         continue;
       }
@@ -93,7 +85,6 @@ void main() {
   test('a reused frame gives the same geometry as a fresh one', () {
     final reused = OrbFrame();
     final p = resolvePreset(OrbState.connecting, OrbSize.px64);
-    // dirty it with a larger mode first
     final big = resolvePreset(OrbState.composing, OrbSize.px64);
     modeFrames[big.mode]!(reused, 64, 2.2, big.opts);
     modeFrames[p.mode]!(reused, 64, 1.3, p.opts);
@@ -113,7 +104,6 @@ void main() {
     final frame = OrbFrame();
     final still = OrbFrame();
 
-    // Dots of the band being turned ink 0.14 darker than their depth says.
     int turningDots() {
       var n = 0;
       for (var k = 0; k < frame.dotCount; k++) {
@@ -122,7 +112,6 @@ void main() {
       return n;
     }
 
-    // cycle = 2 x 14 x 0.42 + 1.2 = 12.96 s; the last 1.2 s are the rest
     modeFrames[p.mode]!(frame, 64, 3.0, p.opts);
     expect(turningDots(), greaterThan(0));
 
@@ -137,7 +126,6 @@ void main() {
   });
 }
 
-/// Golden dots (stride 6) with no dot of [frame] within 1e-4 in every field.
 int _unmatched(OrbFrame frame, List<double> golden) {
   final used = List<bool>.filled(frame.dotCount, false);
   var missing = 0;

@@ -8,7 +8,6 @@ export function registryError(message, code = 'ERR_OHOS_PLUGIN_PACKAGE') {
   return Object.assign(new Error(message), { code });
 }
 
-// Match npm's URL-safe tag rule; malformed UTF-16 still returns the existing unsupported-spec error.
 function registryTag(value) {
   try { return encodeURIComponent(value) === value; }
   catch { return false; }
@@ -65,12 +64,10 @@ async function readJson(response, signal) {
 function rangeVersion(data, range) {
   const latest = data['dist-tags']?.latest;
   const manifest = typeof latest === 'string' && Object.hasOwn(data.versions, latest) ? data.versions[latest] : undefined;
-  // pnpm prefers a non-deprecated latest inside a range; exact versions and tags bypass this choice.
   if (manifest && !manifest.deprecated && (range === '*' || semver.satisfies(latest, range))) return latest;
   return semver.maxSatisfying(Object.keys(data.versions), range);
 }
 
-/** One operation owns this client: a packument is fetched at most once. */
 export function createRegistry({ registry = 'https://registry.npmjs.org', fetchImpl = globalThis.fetch,
   signal, timeoutMs = 30000 } = {}) {
   const base = secureUrl(registry).href.replace(/\/$/, '');

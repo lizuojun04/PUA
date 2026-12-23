@@ -22,8 +22,6 @@ class Transport extends Duplex {
   }
 }
 
-// Only native/guest transport is doubled. Production backend/controller and
-// real public OutputCollector dependencies are used. This is not VM evidence.
 async function fixture(run, native = { joined: true, retirementError: false, apiResult: -4 }) {
   const root = await mkdtemp(join(tmpdir(), 'linux-clean-close-')), socket = new Transport();
   const calls = [];
@@ -81,7 +79,7 @@ test('invalid sync-failure errno is rejected as protocol failure', () => fixture
 test('a confirmed guest sync with failed native retirement is not successful disposal', () => fixture(async f => {
   const pending = f.backend.dispose(); await delay(0); f.socket.frame('closed', clean);
   await assert.rejects(pending, { code: 'ERR_OHOS_LINUX_UNKNOWN' });
-  assert.deepEqual(f.backend.guestClose, { epoch, ...clean }); // Historical fact, not a successful return.
+  assert.deepEqual(f.backend.guestClose, { epoch, ...clean });
   assert.equal(f.backend.state, 'quarantined'); assert.deepEqual(f.calls, ['stop', 'join']);
 }, { joined: true, retirementError: true, apiResult: -8 }));
 

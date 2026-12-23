@@ -1,5 +1,3 @@
-// Original synthetic pixels/archives only; these fixtures carry no licensed
-// model data, real credentials, user settings, or real account identities.
 import { randomBytes } from 'node:crypto';
 import { deflateRawSync, deflateSync } from 'node:zlib';
 import { crc32 } from '../src/workshop-archive';
@@ -46,8 +44,6 @@ export function companion(options: { version?: number; runtime?: boolean; refere
     ...(options.runtime ? [['runtime/script.js', Buffer.from('synthetic runtime must be rejected')]] as [string, Uint8Array][] : []),
   ]);
 }
-/** A companion over the old 20 MiB cap: textures of incompressible noise,
- *  stored, each under the 8 MiB PNG limit. */
 export function largeCompanion(textures: number, side = 1400) {
   const meta = { ...BASE_META, kind: 'companion' as const }, names = Array.from({ length: textures }, (_, i) => `t${i}.png`);
   const noise = () => {

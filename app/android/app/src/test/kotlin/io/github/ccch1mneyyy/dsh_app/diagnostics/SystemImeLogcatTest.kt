@@ -78,7 +78,6 @@ class SystemImeLogcatTest {
         }
         worker.start()
         assertTrue(ready.await(2, TimeUnit.SECONDS))
-        // This is the prompt cancellation primitive. It must not interrupt the transport worker.
         consent.cancel()
         assertFalse(consent.allowed())
         release.countDown()

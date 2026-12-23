@@ -1,7 +1,3 @@
-// A metric's value that rolls its changed characters when a live card is
-// edited: up for more, down for less. At rest it is the same Text.rich the
-// card always drew, so a static card looks exactly as before.
-
 import 'dart:async';
 
 import 'package:clock/clock.dart';
@@ -18,8 +14,6 @@ class DshUiRollingValue extends StatefulWidget {
   final TextStyle number;
   final TextStyle unit;
 
-  /// Changes closer together than this (a slider being dragged) are shown
-  /// at once: a roll would only trail behind the finger.
   static const steady = Duration(milliseconds: 140);
 
   @override
@@ -33,7 +27,6 @@ class _DshUiRollingValueState extends State<DshUiRollingValue> with SingleTicker
     });
   late CurvedAnimation _curved = CurvedAnimation(parent: _roll, curve: AppMotion.enter);
 
-  /// What it rolls from; null at rest.
   String? _from;
   bool _up = true;
   DateTime? _changedAt;
@@ -45,8 +38,6 @@ class _DshUiRollingValueState extends State<DshUiRollingValue> with SingleTicker
     final now = clock.now();
     final quick = _changedAt != null && now.difference(_changedAt!) < DshUiRollingValue.steady;
     _changedAt = now;
-    // Only one-line text of single code units rolls character by character;
-    // a line break or an emoji (a surrogate pair) just changes.
     if (quick || AppMotion.reduced(context) || !_rolls(old.text) || !_rolls(widget.text)) {
       _roll.stop();
       _from = null;
@@ -56,7 +47,6 @@ class _DshUiRollingValueState extends State<DshUiRollingValue> with SingleTicker
     final after = _numberIn(widget.text);
     _up = before == null || after == null || after >= before;
     _from = old.text;
-    // A spring may overshoot here: it only moves the digits, never fades them.
     _curved.dispose();
     _curved = CurvedAnimation(parent: _roll, curve: AppMotion.fluid(context) ? AppMotion.thumbCurve : AppMotion.enter);
     unawaited(_roll.forward(from: 0));
@@ -76,7 +66,6 @@ class _DshUiRollingValueState extends State<DshUiRollingValue> with SingleTicker
     if (from == null) {
       return Text.rich(dshUiNumberSpan(to, number: widget.number, unit: widget.unit), maxLines: 1);
     }
-    // Lined up from the right, as digits are.
     final length = from.length > to.length ? from.length : to.length;
     final oldChars = from.padLeft(length);
     final newChars = to.padLeft(length);
@@ -98,7 +87,6 @@ class _DshUiRollingValueState extends State<DshUiRollingValue> with SingleTicker
               if (oldChars[i] == newChars[i])
                 if (newChars[i] != ' ' || i >= length - to.length) char(newChars[i], newStyles[i]) else const SizedBox()
               else
-                // Faded out past the line rather than cut at it.
                 RollFade(
                   child: Stack(
                     alignment: Alignment.bottomCenter,
@@ -121,8 +109,6 @@ class _DshUiRollingValueState extends State<DshUiRollingValue> with SingleTicker
     );
   }
 
-  /// Each character's style, as [dshUiNumberSpan] would give it: the number
-  /// in tabular figures, what is around it in the unit style.
   List<TextStyle> _charStyles(String text) {
     final number = AppType.tabular(widget.number);
     final match = _numberPattern.firstMatch(text);

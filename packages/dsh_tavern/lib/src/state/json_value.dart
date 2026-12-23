@@ -11,9 +11,6 @@ Object? _copy(Object? value) {
 _Json _mapCopy(_Json value) => _copy(value)! as _Json;
 List<_Json> _maps(List<_Json> values) => [for (final value in values) _mapCopy(value)];
 
-// Rejected non-JSON caller input must not make its audit impossible to encode.
-// Legal JSON is byte-for-value unchanged; markers explicitly identify values
-// that have no JSON representation rather than treating them as null or zero.
 Object? _auditCopy(Object? value) {
   if (value is num && !value.isFinite) return {'nonJsonNumber': _jsString(value)};
   if (value is _Json) {
@@ -60,9 +57,6 @@ bool _finiteJson(Object? value) {
   return false;
 }
 
-// State ranges and JSON value equality retain native integer precision. The VM's
-// mixed int/double operators can round a large int; compareTo handles that case.
-// Bounds have already rejected NaN. Both signed zeroes have the same state value.
 int _compareStateNumbers(num a, num b) {
   if (a == 0 && b == 0) {
     return 0;
@@ -80,9 +74,6 @@ num _maxStateNumber(num a, num b) {
   return order > 0 ? a : (order < 0 ? b : math.max(a, b));
 }
 
-// JsonLogic deliberately keeps its separate JS Number comparison semantics.
-// Derivation also observes zero signs, recursively, while all other state
-// comparisons retain native numeric precision and the default change audit.
 bool _equal(Object? a, Object? b, {bool distinguishZero = false}) {
   if (a is num && b is num) {
     return !a.isNaN &&

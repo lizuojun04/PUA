@@ -1,4 +1,3 @@
-// HMS PDFKit page renderer (compiled via --hms-stubs; scaling behavior requires device verification).
 import type { pdfService } from '@kit.PDFKit';
 import { PdfKit, loadPdfKit } from './HmsKits';
 import image from '@ohos.multimedia.image';
@@ -55,7 +54,6 @@ export class HmsPdfPages {
   }
 
   private async releasePage(): Promise<void> {
-    // Keep each handle until its release succeeds; a later close retries in this order.
     if (this.packer) { await this.packer.release(); this.packer = undefined; }
     if (this.pixels) { await this.pixels.release(); this.pixels = undefined; }
     if (this.page) { this.page.release(); this.page = undefined; }
@@ -91,7 +89,7 @@ export class HmsPdfPages {
       if (!Number.isSafeInteger(count) || count < 1 || count > 1000) throw new PdfChannelError('pdf_size', '内嵌预览支持 1 到 1000 页，请用系统应用打开此文件。');
       this.pageCount = count; this.original = path; return this.document;
     } catch (error) {
-      try { await this.closeDocument(); } catch (_) { /* physical remains held until cleanup succeeds */ }
+      try { await this.closeDocument(); } catch (_) {  }
       this.current();
       if (error instanceof PdfChannelError) throw error as Error;
       throw new PdfChannelError('pdf_unavailable', '系统 PDF 预览服务暂时不可用，请用系统应用打开。');
@@ -116,7 +114,6 @@ export class HmsPdfPages {
           const size = this.dimensions(this.page);
           result.push(new Map<string, Any>([['width', Math.max(1, Math.round(size.width))], ['height', Math.max(1, Math.round(size.height))]]));
         } finally { await this.releasePage(); }
-        // Yield the JS event loop between batches. Native synchronous work is still not preemptible.
         if ((i + 1) % 8 === 0) await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 0); });
       }
       this.current(); return result;
@@ -155,7 +152,6 @@ export class HmsPdfPages {
 
   close(): Promise<void> {
     if (this.ownPending === 0 && !this.input && !this.document && !this.page && !this.pixels && !this.packer) return Promise.resolve();
-    // Coalesce repeated closes only if no new page/info operation was submitted between them.
     if (this.closing && this.closeAt === this.submission) return this.closing;
     const work: Promise<void> = this.enqueue(async (): Promise<void> => { await this.closeDocument(); }, true).catch((error: Error): void => {
       if (this.closing === work) this.closing = undefined;

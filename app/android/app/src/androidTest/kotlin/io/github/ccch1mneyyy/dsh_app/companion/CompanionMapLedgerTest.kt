@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
-/** Real Android SQLite and production ledger; only the physical launch callback is controlled. */
 @Suppress("DEPRECATION")
 class CompanionMapLedgerTest : AndroidTestCase() {
     private lateinit var f: Fixture
@@ -29,8 +28,6 @@ class CompanionMapLedgerTest : AndroidTestCase() {
         assertEquals("unknown", f.ledger.revision(KEY)!!.state)
         var launches = 0
         f.ledger.dispatch(claim, { NOW + 1 }, { null }) { argument ->
-            // f.sql is a separate platform connection: the first transaction
-            // must already have committed before this callback is entered.
             assertEquals(1L, f.count("event_kind='claimed'"))
             assertEquals(ADDRESS, argument.address)
             assertEquals("selected", argument.targetKind)
@@ -91,8 +88,6 @@ class CompanionMapLedgerTest : AndroidTestCase() {
             canceller = thread(name = "map-cancel-test", isDaemon = true) {
                 try {
                     cancelEntered.countDown()
-                    // This is the second real SQLite connection, using the
-                    // SDK's BEGIN IMMEDIATE-equivalent write transaction.
                     f.revision(2, cancelled = true)
                     cancelCommitted.countDown()
                 } catch (error: Throwable) { failures.compareAndSet(null, error) }
@@ -101,8 +96,6 @@ class CompanionMapLedgerTest : AndroidTestCase() {
             assertFalse("Cancel committed through an active dispatch write lock",
                 cancelCommitted.await(150, TimeUnit.MILLISECONDS))
         } finally {
-            // Never wait for the cancelling writer while still holding the
-            // launch barrier. Both joins are bounded, including failed asserts.
             returnLaunch.countDown()
             dispatcher.join(5_000)
             canceller?.join(5_000)
@@ -153,7 +146,7 @@ class CompanionMapLedgerTest : AndroidTestCase() {
         assertEquals(1L, f.count("event_kind='claimed'"))
         assertEquals(0L, f.count("event_kind='returned'"))
         f.sql.execSQL("DROP TRIGGER reject_map_return")
-        f.reopen() // Real persisted recovery, not an Android process-kill test.
+        f.reopen()
         assertEquals("unknown", f.ledger.revision(KEY)!!.state)
         val fresh = f.ledger.claim(KEY, EXECUTOR, NOW + 2) { null }
         if (fresh != null) f.ledger.dispatch(fresh, { NOW + 3 }, { null }) { launches++; DISPATCHED }
@@ -167,8 +160,6 @@ class CompanionMapLedgerTest : AndroidTestCase() {
         f.revision(1)
         val old = checkNotNull(f.ledger.claim(KEY, EXECUTOR, NOW) { null })
         var launches = 0
-        // G01 forbids amend while an old claim is uncertain. First obtain the
-        // real not_performed result that makes the later amendment reachable.
         f.ledger.dispatch(old, { NOW + 1 }, { "map_scope_closed" }) { launches++; DISPATCHED }
         assertEquals(0, launches)
         assertEquals(1L, f.count("task_rev=1 AND event_kind='blocked' AND outcome='not_performed'"))
@@ -197,8 +188,6 @@ class CompanionMapLedgerTest : AndroidTestCase() {
             fun guard(row: StoredCompanionMap): String? =
                 if (scopes.current(owner.id)?.sourceSessionId == row.sourceSessionId &&
                     f.ledger.scopeOpen(owner.id, row.sourceSessionId)) null else "map_scope_closed"
-            // The native RAM token deliberately remains live: closeScope's
-            // platform message is still queued behind handoff in this scenario.
             if (closeBeforeClaim) f.closeScope(owner.id, ROOM)
             val claim = f.ledger.claim(KEY, EXECUTOR, NOW, ::guard)
             if (closeBeforeClaim) assertNull(claim) else {
@@ -313,7 +302,6 @@ class CompanionMapLedgerTest : AndroidTestCase() {
         fun closeScope(scopeId: String, sourceSessionId: String) {
             sql.beginTransactionNonExclusive()
             try {
-                // Exact SDK close-only command, exercised on its own connection.
                 sql.execSQL("UPDATE companion_map_scopes SET closed=1 WHERE scope_id=? AND source_session_id=?",
                     arrayOf(scopeId, sourceSessionId))
                 sql.setTransactionSuccessful()
@@ -376,8 +364,6 @@ class CompanionMapLedgerTest : AndroidTestCase() {
         private const val ADDRESS = "上海市 科创路 18 号 & 展厅（东门）"
         private val KEY = CompanionMapKey("t", 1)
         private val DISPATCHED = CompanionMapObservation("handoff_dispatched", "done", "returned", "succeeded")
-        // Literal D/E/F/G task DDL from the exact G01 SDK. No copied user data,
-        // fake database, Android map app, model, permission grant, or dependency install.
         private val SCHEMA = """
 CREATE TABLE companion_tasks (
   task_id TEXT PRIMARY KEY,

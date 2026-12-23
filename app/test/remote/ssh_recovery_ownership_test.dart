@@ -76,7 +76,6 @@ void main() {
         server.last.drop();
         await recoveryStarted.future;
         if (reselect) {
-          // A details/status view still watches this link while chat switches away.
           selection.select(HostRef.local);
           await container.pump();
           expect(container.read(activeConnectionProvider).value, isNull);
@@ -85,7 +84,6 @@ void main() {
         }
         final reopened = container.read(remoteConnectionProvider(host).future);
         await Future<void>.delayed(Duration.zero);
-        // If a separate dial started, let it connect before the older recovery returns.
         if (dials > 2) await reopened;
         final ready = link.statuses.firstWhere((state) => state.isConnected);
         allowRecovery.complete();
@@ -96,8 +94,6 @@ void main() {
         status.close();
         container.dispose();
         await done.timeout(const Duration(seconds: 3));
-        // Each simulated SSH transport owns a real TCP connection. Count EOF
-        // at the peer so a forgotten transport cannot pass merely by going idle.
         final drained = await Future.wait(peers)
             .then((_) => true)
             .timeout(const Duration(seconds: 1), onTimeout: () => false);

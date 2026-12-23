@@ -1,8 +1,3 @@
-// After the walk, what was picked is switched on as far as the phone
-// allows: 访问手机文件 only with the files reachable, 手机操控's switch (its
-// disclosure was accepted on the pick), the pet only once it can be drawn.
-// An engine already on its way restarts once, so its start has them.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/pets/overlay_channel.dart';
@@ -62,7 +57,6 @@ void main() {
     expect(c.read(settingsProvider).phoneStorage, isTrue);
     expect(phone.calls.where((m) => m.method == 'setEnabled').single.arguments, {'enabled': true});
     expect(pet.calls.where((m) => m.method == 'setEnabled').single.arguments, {'enabled': true});
-    // Nothing opened behind the person's back.
     expect(pet.methods, isNot(contains('requestPermission')));
   });
 
@@ -78,7 +72,6 @@ void main() {
   group('the engine, as far as it got', () {
     final storage = readingsWith(offPhone, storage: true);
 
-    /// Lets the restart (not waited for) stop the engine and start it again.
     Future<void> settle() async {
       for (var i = 0; i < 10; i++) {
         await Future<void>.delayed(Duration.zero);
@@ -86,7 +79,6 @@ void main() {
     }
 
     Future<FakeEngine> applyWith(RuntimePhase phase, Set<AccessFeature> features, {bool phoneOn = false}) async {
-      // Asked to start before the files were allowed: without them.
       final engine = FakeEngine(phase);
       final c = await container(engine: () => engine, phoneOn: phoneOn);
       await c.read(accessSetupProvider.notifier).choose(features);

@@ -1,8 +1,5 @@
 import 'dart:convert';
 
-/// A detached mutable JSON tree without re-encoding immutable string payloads.
-/// Non-JSON values still pass through Dart's encoder, preserving its toJson
-/// boundary and rejection of non-finite numbers, unsupported values and cycles.
 Map<String, Object?> copyJsonObject(Map<String, Object?> value) => _JsonCopy().copy(value) as Map<String, Object?>;
 
 final class _JsonCopy {

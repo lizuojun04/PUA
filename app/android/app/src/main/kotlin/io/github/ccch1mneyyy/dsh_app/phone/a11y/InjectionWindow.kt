@@ -7,7 +7,6 @@ internal class InjectionWindow(private val uptimeMillis: () -> Long) {
     @Synchronized fun mark(durationMs: Long, dispatch: Boolean = false) {
         val now = uptimeMillis()
         touchUntil = maxOf(touchUntil, now + durationMs + 400)
-        // SystemUI can deliver a notification choice after the touch has finished.
         if (dispatch) notificationUntil = now + 5_000
     }
 

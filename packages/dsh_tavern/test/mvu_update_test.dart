@@ -698,9 +698,7 @@ _.insert('absent', 'x', 1);''';
         } else if (phase.kind == MvuPhaseKind.ended) {
           endedDisplay = phase.data['display_data'] as MvuJson;
           expect(phase.data.containsKey('delta_data'), isFalse);
-          // Deleting the finished derived field must not be reversed by cleanup.
           phase.data.remove('display_data');
-          // The mutable comparison candidate can suppress reconciliation.
           final comparison = jsonDecode(jsonEncode(state)) as MvuJson;
           comparison.remove(r'$internal');
           phase.beforeData!['stat_data'] = comparison;

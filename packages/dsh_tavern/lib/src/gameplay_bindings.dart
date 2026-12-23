@@ -1,8 +1,6 @@
 import 'gameplay.dart';
 import 'gameplay_packs.dart';
 
-/// A persisted scope identity. Global has no targetId; character/chat retain
-/// their actual opaque target ID even when the target is later removed.
 final class TavernPackScopeTarget {
   const TavernPackScopeTarget({required this.kind, this.targetId});
 
@@ -12,8 +10,6 @@ final class TavernPackScopeTarget {
   Map<String, Object?> toJson() => {'kind': kind.name, 'targetId': targetId};
 }
 
-/// A reference to the original durable cast-import journal. The domain remains
-/// the operation's historical domain after a whole-root restore.
 final class TavernCastImportRef {
   const TavernCastImportRef({required this.domainId, required this.operationId});
 
@@ -23,8 +19,6 @@ final class TavernCastImportRef {
   Map<String, Object?> toJson() => {'domainId': domainId, 'operationId': operationId};
 }
 
-/// One binding instance. Selecting a version does not change binding identity
-/// or onceEpoch. sourceMap is allocated by storage, never supplied by an edit.
 final class TavernPackBinding {
   const TavernPackBinding({
     required this.bindingId,
@@ -48,13 +42,8 @@ final class TavernPackBinding {
   final int onceEpoch;
   final Map<String, String> aliases;
 
-  /// Local cast IDs point to actual adopted imports; selecting a version never
-  /// replaces their characters or implicitly imports another character.
   final Map<String, TavernCastImportRef> castImports;
 
-  /// WI entry rows may carry wiPolicyEpoch and wiPolicy. Missing keys mean
-  /// no policy has been established; an empty wiPolicy is a real baseline.
-  /// A retained policy for an older epoch is not the current epoch's baseline.
   final List<Map<String, Object?>> sourceMap;
 
   Map<String, Object?> toJson() => {
@@ -71,8 +60,6 @@ final class TavernPackBinding {
   };
 }
 
-/// A detached ordered scope, including disabled and removed bindings.
-/// An absent scope has revision zero; reading it does not insert a row.
 final class TavernPackScopeSnapshot {
   const TavernPackScopeSnapshot({
     required this.scope,
@@ -94,8 +81,6 @@ final class TavernPackScopeSnapshot {
   };
 }
 
-/// The original adopted result of one scope operation.
-/// A no-change request still records its receipt after checking the token.
 final class TavernPackBindingReceipt {
   const TavernPackBindingReceipt({
     required this.operationId,
@@ -110,14 +95,6 @@ final class TavernPackBindingReceipt {
   final Map<String, String> createdBindings;
   final bool changed;
 
-  /// Adopted manifest resource/entry mapping changes, not an execution list.
-  /// Rows identify bindingId, kind, resourceLocalId, optional entryLocalId and
-  /// stableId, with change = added/removed/identity_changed/delay_changed and
-  /// beforeEpoch/afterEpoch. A new binding has no beforeEpoch.
-  /// Added rows use newIdentity to distinguish new and returning mappings.
-  /// delay_changed uses the real loader's before/after declaration maps,
-  /// preserving absence and explicit null. Reset also lists absent known IDs.
-  /// This original operation result is never recalculated during replay.
   final List<Map<String, Object?>> resourceChanges;
 
   Map<String, Object?> toJson() => {
@@ -129,9 +106,6 @@ final class TavernPackBindingReceipt {
   };
 }
 
-/// Edits are applied in order to one scope; the final result is committed by
-/// one domain/revision CAS. Alias and cast-import maps replace their complete
-/// previous maps.
 sealed class TavernPackBindingEdit {
   const TavernPackBindingEdit();
 
@@ -193,7 +167,6 @@ final class TavernPackBindingCreate extends TavernPackBindingEdit {
   Map<String, Object?> toJson() => {
     'kind': 'create', 'clientKey': clientKey, 'packRef': packRef.toJson(),
     'enabled': enabled, 'aliases': aliases,
-    // Preserve the exact pre-cast request shape for historical create replays.
     if (castImports.isNotEmpty)
       'castImports': {for (final entry in castImports.entries) entry.key: entry.value.toJson()},
   };

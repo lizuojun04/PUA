@@ -6,8 +6,6 @@ import vm from 'node:vm';
 const client = readFileSync(new URL('../bridge/pua-bridge/lib/client.js', import.meta.url), 'utf8');
 
 function page({ missing = true } = {}) {
-  // Keep each simulated page independent. URL parsing is Node's implementation,
-  // not a claim of Chromium or device execution.
   class PageURL extends URL {}
   if (missing) Object.defineProperty(PageURL, 'canParse', { value: undefined, configurable: true });
   let entry;

@@ -56,7 +56,6 @@ class RuntimeUpgradeTawcOsReleaseTest {
         return next
     }
 
-    /** Successful NEW: move the inode into the store and leave two opaque names. */
     private fun backUp(file: File, copy: File, token: String): File {
         val obj = File(base, "tawcroot/link/$token").apply { parentFile!!.mkdirs() }
         Files.move(file.toPath(), obj.toPath())

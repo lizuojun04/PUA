@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.trace
 import io.github.ccch1mneyyy.dsh_app.phone.*
 import java.util.UUID
 
-/** Three local reads under one real diagnostic lease; no model task or synthetic plan result. */
 internal class PhoneTraceSelfCheck(
     private val sessions: PhoneTaskSessions,
     private val worker: SerialWorker,
@@ -90,8 +89,6 @@ internal class PhoneTraceSelfCheck(
                     check(guard)
                     val screen = driver.observe(detail = false, image = false)
                     val frame = driver.runtimeFrame(screen.id) ?: throw Unavailable()
-                    // A failed/partial empty capture is not a successful read. Complete canvases
-                    // (including OCR-only content) and readable partial trees remain valid.
                     if ((!frame.complete || screen.secure || screen.hidden) && frame.formatted.elements.isEmpty()) throw Unavailable()
                     synchronized(lock) { run.readCount++ }
                     check(guard)
@@ -113,7 +110,6 @@ internal class PhoneTraceSelfCheck(
         changed()
     }
 
-    /** Called on the trace IO lane. readSaved must deserialize storage, not return writer cache. */
     fun read(handle: String): Map<String, Any?>? {
         val snapshot = synchronized(lock) {
             val run = latest?.takeIf { it.handle == handle } ?: return null

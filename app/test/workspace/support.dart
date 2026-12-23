@@ -1,10 +1,3 @@
-// An in-memory DSH host for the workspace tests: the workspace registry
-// (`workspace/*` + the `workspace/follow` stream), a folder tree for
-// `directoryPicker/*`, and `session/list` / `session/create`. It behaves
-// like DSH 0.2.1-rc.2 did against a throwaway `dsh web`: new workspaces go
-// to the front, only `workspaceId` attaches a conversation, removal keeps
-// folders and conversations.
-
 import 'dart:async';
 
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -34,19 +27,13 @@ class FakeWorkspaceHost extends DshCarrier {
 
   final String home;
 
-  /// The carrier can still block creation independently of the Host listing.
   final bool canCreate;
   final Map<String, bool> createByPath = {};
 
-  /// False imitates a Host that composes the native picker.
   final bool browse;
 
-  /// The Host's agent presets (`agentPresets/list`); null: no preset roster,
-  /// every create succeeds.
   List<Map<String, Object?>>? presets;
 
-  /// What a create naming no preset gets — possibly one not in [presets],
-  /// as when the plugin that declared it did not load.
   String? defaultPreset;
 
   final Set<String> folders = {'/'};
@@ -75,7 +62,6 @@ class FakeWorkspaceHost extends DshCarrier {
 
   String _now() => (_clock = _clock.add(const Duration(seconds: 1))).toIso8601String();
 
-  /// Registers a workspace directly (fixtures), newest first.
   Map<String, Object?> seedWorkspace(String path, {String? title, List<String> sessionIds = const []}) {
     _addFolder(path);
     final w = <String, Object?>{
@@ -90,7 +76,6 @@ class FakeWorkspaceHost extends DshCarrier {
     return w;
   }
 
-  /// Adds a conversation row as `session/list` reports it.
   void seedSession(String id, String title, DateTime updatedAt, {bool running = false}) {
     sessions.add({
       'sessionId': id,
@@ -113,7 +98,6 @@ class FakeWorkspaceHost extends DshCarrier {
     'pinnedSessionIds': pinned,
   };
 
-  /// Pushes one `workspace/follow` frame.
   void push(Map<String, Object?> frame) => _link?.follow(frame);
 
   Map<String, Object?>? _ws(Object? id) => workspaces.where((w) => w['workspaceId'] == id).firstOrNull;
@@ -263,8 +247,6 @@ class _Link implements DshMuxLink {
   DshMuxFrameHandler? _onFrame;
   String? _events;
 
-  /// Open `workspace/follow` streams (the drawer's list and the session list
-  /// each follow it).
   final Set<String> _follows = {};
 
   @override
@@ -299,7 +281,6 @@ class _Link implements DshMuxLink {
 
   void follow(Map<String, Object?> frame) {
     for (final id in _follows) {
-      // Deep-copy so later fixture edits don't mutate delivered frames.
       _onFrame?.call({'type': 'item', 'streamId': id, 'value': _copy(frame)});
     }
   }
@@ -323,7 +304,6 @@ class _Link implements DshMuxLink {
   Future<void> close(int code, String reason) async {}
 }
 
-/// A connected host backed by [carrier].
 HostConnection workspaceHost(FakeWorkspaceHost carrier, {bool local = true, String? workingDirectory}) =>
     HostConnection(
       client: DshClient.withCarrier(carrier),
@@ -334,12 +314,7 @@ HostConnection workspaceHost(FakeWorkspaceHost carrier, {bool local = true, Stri
       workingDirectory: workingDirectory,
     );
 
-// ── Sample host ──────────────────────────────────────────────────────────────
 
-/// A phone engine with three workspaces and eight conversations, anchored to
-/// the midnight of [sampleNow] (the drawer's pinned clock in goldens) so the
-/// day groups do not move with the real date: dsh-app holds s1, s2, s4, s6;
-/// 博客 (in the phone's storage) holds s3; notes is empty.
 FakeWorkspaceHost sampleWorkspaceHost({DateTime? now}) {
   final host = FakeWorkspaceHost(
     folders: [
@@ -381,7 +356,6 @@ FakeWorkspaceHost sampleWorkspaceHost({DateTime? now}) {
   return host;
 }
 
-// ── Overrides ─────────────────────────────────────────────────────────────────
 
 class FixedWorkspacePrefs extends WorkspacePrefsController {
   FixedWorkspacePrefs(this.initial);
@@ -411,7 +385,6 @@ List<Override> workspaceOverrides(
   activeConnectionProvider.overrideWithValue(AsyncData(connection ?? workspaceHost(host))),
   localRuntimeProvider.overrideWith(() => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus))),
   settingsProvider.overrideWith(() => FakeSettings(AppSettings(loaded: true, phoneStorage: phoneStorage))),
-  // Live: the real controller over (mocked) shared preferences.
   if (!livePrefs) workspacePrefsProvider.overrideWith(() => FixedWorkspacePrefs(prefs)),
   currentSessionProvider.overrideWith(() => FakeCurrentSession(current)),
 ];

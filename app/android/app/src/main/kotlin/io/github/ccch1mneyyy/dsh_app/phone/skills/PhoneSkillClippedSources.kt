@@ -11,12 +11,10 @@ import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
 
-/** Complete suffix commitments from an actual masked source, never a short input-prefix guess. */
 object PhoneSkillClippedSources {
     internal const val MAX_WORK = 2_000_000
     internal class Budget { internal var remaining = MAX_WORK }
     internal data class DisplayDigest(val length: Int, val digest: String, val suffix: String?)
-    /** Masked strings from this call's after frame, never retained in a prepared run. */
     class Source internal constructor(private val displayed: String, private val source: String, private val cap: Int) {
         private val displays = forms(displayed)
         internal fun matchesDisplay(foldedValues: List<String>): Boolean =
@@ -47,7 +45,6 @@ object PhoneSkillClippedSources {
         for (char in value) { digest.update((char.code ushr 8).toByte()); digest.update(char.code.toByte()) }
         return digest.digest()
     }
-    // Keep simple-case pairs together before full string casing expands characters.
     internal fun fold(value: String) = buildString(value.length) {
         var index = 0
         while (index < value.length) {
@@ -59,7 +56,6 @@ object PhoneSkillClippedSources {
     private fun forms(value: String) = listOf(value, Normalizer.normalize(value, Normalizer.Form.NFKC))
         .map(::fold).distinct()
 
-    /** Null is unknown. A work overflow is learning evidence of LIMIT, never a dispatch failure. */
     internal fun capture(displayed: String, source: String, cap: Int, budget: Budget): Fact? {
         if (cap !in listOf(ScreenFormat.LABEL_CAP, ScreenFormat.FULL_CAP) || source.length <= cap ||
             ScreenFormat.clip(source, cap) != displayed) return null
@@ -83,7 +79,6 @@ object PhoneSkillClippedSources {
         return Fact(displays.toList(), packed.toByteArray(), start - budget.remaining)
     }
 
-    /** The caller supplies its existing dispatch frame; this never reads or advances the screen. */
     internal fun observe(selector: PlanSelector.Literal, target: ScreenElement, frame: RuntimeFrame?): List<Fact> {
         if (frame == null || !frame.complete || frame.snapshot.secure || frame.snapshot.hidden || frame.hasSecretFields) return emptyList()
         val found = PhoneSelector.resolve(selector, frame.formatted) as? SelectorResolution.Found ?: return emptyList()
@@ -102,7 +97,6 @@ object PhoneSkillClippedSources {
         }
     }
 
-    /** An actual input name can be retained even when its action selector contains only an id. */
     internal fun observeInputLabel(selector: PlanSelector.Literal, target: ScreenElement,
                                   frame: RuntimeFrame?, inputLabel: String?): List<Fact> {
         if (inputLabel == null || target.unclippedLabel == null) return emptyList()
@@ -114,9 +108,6 @@ object PhoneSkillClippedSources {
         return captureElement(element, Budget(), description = false)
     }
 
-    /** Only actual after candidates and their scopes, using masked sources in that same frame.
-     * Hashing waits for projection of a matching literal; an unused candidate consumes no work.
-     * Dispatch attachments are deliberately not reused as evidence for a later observation. */
     internal fun observePostconditions(conditions: List<PlanCondition>, frame: RuntimeFrame?): List<Source> {
         if (frame == null || !frame.complete || frame.snapshot.secure || frame.snapshot.hidden || frame.hasSecretFields) return emptyList()
         val seenLabels = mutableSetOf<ScreenElement>()
@@ -157,7 +148,6 @@ object PhoneSkillClippedSources {
         } }
     }
 
-    /** Optional bounded transport. Invalid or absent packets remain unknown to old consumers. */
     internal fun encode(facts: List<Fact>): ByteArray = runCatching {
         val retained = if (facts.sumOf { it.retainedBytes.toLong() } > PhoneTaskTrace.MAX_BYTES)
             listOf(limited()) else facts

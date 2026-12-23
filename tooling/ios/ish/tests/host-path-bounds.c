@@ -1,6 +1,3 @@
-/* Patched-source host regression. No iSH kernel, host directory, device, or
- * network operation runs here. The Python driver extracts complete production
- * functions into the included header; every external effect has an adapter. */
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <errno.h>
@@ -21,7 +18,6 @@
 #endif
 #undef PATH_MAX
 #define PATH_MAX TEST_PATH_MAX
-/* These values are checked against the freshly patched pinned headers. */
 #define MAX_PATH 4096
 #define _ENOENT (-2)
 #define _EIO (-5)
@@ -185,7 +181,7 @@ static ssize_t recorded_readlink(const char *path, char *out, size_t capacity) {
     if (trace.readlink_error) { errno = EIO; return -1; }
     size_t length = strlen(trace.readlink_reply);
     CHECK(length <= capacity);
-    memcpy(out, trace.readlink_reply, length); /* readlink does not append NUL. */
+    memcpy(out, trace.readlink_reply, length);
     return (ssize_t)length;
 }
 static ssize_t recorded_symlink(struct mount *mount, const char *path,
@@ -197,7 +193,7 @@ static struct mount *find_mount_and_trim_path(char *path) {
     CHECK(path[0] == '/' || path[0] == '\0');
     ++trace.find_calls;
     CHECK(trace.live_mounts++ == 0);
-    return &path_mount; /* Root-mounted adapter: no prefix needs trimming. */
+    return &path_mount;
 }
 static void mount_release(struct mount *mount) {
     CHECK(mount == &path_mount && trace.live_mounts-- == 1);
@@ -210,7 +206,7 @@ static ssize_t recorded_symlink(struct mount *mount, const char *path,
     if (!trace.link_at || strcmp(path, trace.link_at) != 0) return _EINVAL;
     trace.link_capacity = capacity;
     if (trace.link_fills_capacity) {
-        memset(out, 't', capacity); /* Every supplied byte is valid; no NUL. */
+        memset(out, 't', capacity);
         return (ssize_t)capacity;
     }
     size_t length = strlen(trace.link_target);
@@ -233,9 +229,6 @@ static int access_check(const struct statbuf *stat, int flags) {
 static const struct fd_ops realfs_fdops = {.readdir = recorded_readdir};
 static const struct fs_ops realfs = {.mount = recorded_mount};
 
-/* The generated header redirects libc readlink only around getpath, so the
- * fs_ops.readlink callback retains its original member name. strcat records
- * whether guarded concatenations were reached. Function bytes stay verbatim. */
 #define strcat recorded_strcat
 #include "patched-host-path-functions.h"
 #undef strcat
@@ -276,8 +269,6 @@ static void test_mount(void) {
     CHECK(g_fakefs_mount == &mount);
     for (size_t i = 0; i < sizeof g_bind_mounts; ++i) CHECK(g_bind_mounts[i] == 0);
 
-    /* Independent table: prefix includes its trailing slash; "meta.db" plus
-     * NUL is 8 bytes. These inputs are strings, not real deep directories. */
     size_t exact_prefix = PATH_MAX == 1024 ? 1016 : 4088;
     for (size_t over = 0; over < 2; ++over) {
         start_case(over ? "mount metadata exceeds capacity" : "mount metadata exactly fits");
@@ -457,9 +448,6 @@ static void test_normalize(void) {
         CHECK(trace.link_capacity == full[i].capacity && trace.release_calls == full[i].releases);
         CHECK(trace.concat_calls == 0);
     }
-    /* Expanded path is 4095 bytes + NUL at exact fit, 4096 + NUL when
-     * over. Repeated separators normalize down, isolating the append gate
-     * from the component walk's existing conservative length boundary. */
     const struct {const char *input, *link, *head, *expected; size_t length;
                   int result, releases;} expansions[] = {
         {"/link/x", "/link", "/root", "/root/x", 4093, 0, 3},

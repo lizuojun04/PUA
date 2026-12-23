@@ -1,8 +1,3 @@
-// What the activity pill says next to its status: the `⏵` narration, the
-// rotating copy (stable within a window, never repeating the previous one),
-// and every easter egg's trigger (after-tool, milestones, holidays, weekend,
-// night, rare, long turns), plus the live activity derived from chat state.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/activity_copy.dart';
@@ -12,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/run_info_fixture.dart';
 import 'support/sample_chat.dart';
 
-/// A weekday afternoon with no holiday (Tue 2026-10-20 15:00).
 final weekday = DateTime(2026, 10, 20, 15);
 
 RunActivity model(
@@ -40,7 +34,6 @@ RunActivity model(
 ActivityFlavor? flavorAt(RunActivity a, Duration into, {String? operatingSystem}) =>
     activityFlavor(a, a.since!.add(into), operatingSystem: operatingSystem);
 
-/// A turn start whose seed does (or does not) draw the rare egg.
 DateTime rareStart({required bool rare}) {
   var t = DateTime(2026, 10, 20, 14, 59);
   while (rareTurn(t) != rare) {
@@ -52,7 +45,6 @@ DateTime rareStart({required bool rare}) {
 void main() {
   group('rotation', () {
     test('the hash matches working-activity (Math.imul port)', () {
-      // Reference values from the TypeScript original under Node.
       expect(mixSlot(0, 0), 0);
       expect(mixSlot(1, 0), 839798425);
       expect(mixSlot(12345, 7), 79149362);
@@ -69,7 +61,6 @@ void main() {
         final here = flavorAt(a, phraseWindow * slot)!;
         final before = flavorAt(a, phraseWindow * (slot - 1))!;
         expect(here.text, isNot(before.text), reason: 'slot $slot');
-        // Past 28 s the long-thinking tiers take over (tested below).
         if (slot < 7) {
           expect(isTipSlot(slot) ? tipPhrases : thinkingPhrases, contains(here.text));
           expect(here.source, isTipSlot(slot) ? FlavorSource.tip : FlavorSource.phrase);
@@ -97,8 +88,6 @@ void main() {
 
     test('long thinking moves to the tiers at the window start', () {
       final a = model(ActivityKind.thinking, turnStart: rareStart(rare: false));
-      // 24–28 s (slot 6) is still normal thinking copy; 28–32 s (slot 7) is a
-      // tip slot whose window began before 30 s and stays out of the 30 s tier.
       expect(thinkingPhrases, contains(flavorAt(a, const Duration(seconds: 27))!.text));
       expect(tipPhrases, contains(flavorAt(a, const Duration(seconds: 31))!.text));
       expect(thinkingTiers[2].$2, contains(flavorAt(a, const Duration(seconds: 33))!.text));
@@ -110,10 +99,6 @@ void main() {
     test('after midnight the night copy is in the pool', () {
       Set<String> sample(DateTime start) {
         final seen = <String>{};
-        // Keep the original 199 samples. Night copy only participates in the
-        // first seven slots, before the long-thinking tiers take over.
-        // Also sample a phase starting with its turn: equal timestamps give
-        // a timezone-independent seed without changing the local day/night.
         for (final startsTurn in [false, true]) {
           final activity = RunActivity(
             kind: ActivityKind.thinking,
@@ -277,7 +262,7 @@ void main() {
     });
 
     test('date eggs open the first request of a turn, in its first window', () {
-      final programmersDay = DateTime(2026, 10, 24, 15); // a Saturday too
+      final programmersDay = DateTime(2026, 10, 24, 15);
       RunActivity at(DateTime now, {bool firstStep = true}) =>
           RunActivity(kind: ActivityKind.thinking, title: '思考中', since: now, turnStart: now, firstStep: firstStep);
       final egg = activityFlavor(at(programmersDay), programmersDay)!;
@@ -368,7 +353,6 @@ void main() {
     });
 
     test('the request after a tool knows which tool it was', () {
-      // Turn 1 cut after step 1 (read, then grep): step 2 is being asked.
       final t = runInfoTranscript(throughSeq: 12);
       final s = ChatState(items: t.items, running: true, turns: t.turns, todos: t.todos);
       final a = runActivityOf(s)!;
@@ -429,7 +413,6 @@ void main() {
         since: start.add(const Duration(minutes: 9, seconds: 56)),
         turnStart: start,
       );
-      // 4 s into this step is slot 1 (a tip slot), right on the 10-minute mark.
       expect(flavorAt(longTurn, phraseWindow), (text: '10 分钟了，这活不小', source: FlavorSource.egg));
 
       for (final kind in [ActivityKind.tool, ActivityKind.approval, ActivityKind.question]) {

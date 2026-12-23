@@ -132,8 +132,6 @@ void main() {
     );
     await pumpFrames(tester, 20);
     await _dragToTop(tester);
-    // Start this boundary-physics check exactly at the edge, independently
-    // of the preceding fling's remaining velocity and drag touch slop.
     _position(tester).jumpTo(_position(tester).minScrollExtent);
     await pumpFrames(tester, 2);
     _expectTop(tester, 'clamped-start');
@@ -198,7 +196,6 @@ void main() {
     await pumpFrames(tester, 16);
     _expectBottom(tester);
 
-    // The controller's #51 path removes the claimed prompt without an echo.
     chat.emit(ChatState(loading: false, items: items));
     await pumpFrames(tester, 16);
     expect(find.text('!pwd'), findsNothing);
@@ -225,8 +222,6 @@ void main() {
     await _dragToTop(tester);
     expect(_position(tester).minScrollExtent, greaterThan(0));
     expect(chat.loadOlderCalls, greaterThan(0));
-    // The row acquires inter-message padding after a prepend. Measure the
-    // visible message itself, not the outer row's newly added padding.
     final before = tester.getTopLeft(find.text('First prompt')).dy;
     final pixels = _position(tester).pixels;
     chat.emit(

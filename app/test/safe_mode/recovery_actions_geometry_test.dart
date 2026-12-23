@@ -41,8 +41,6 @@ void main() {
     await tester.pump();
   }
 
-  /// Every button 50 tall and inside the body's edges, rows 8 apart, side-by-side
-  /// buttons equal and 8 apart, a lone button full width, the log centred.
   void expectLayout(WidgetTester tester, {required double width, required List<String> secondary}) {
     final body = tester.getRect(find.byKey(const ValueKey('body')));
     final primary = tester.getRect(find.widgetWithText(FilledButton, '帮我修复'));
@@ -54,7 +52,6 @@ void main() {
     expect(primary.left, closeTo(body.left, .5));
     expect(primary.right, closeTo(body.right, .5));
 
-    // Group the secondaries into rows by their top edge.
     final rows = <List<Rect>>[];
     for (final rect in buttons) {
       if (rows.isNotEmpty && (rows.last.first.top - rect.top).abs() < .5) {
@@ -72,11 +69,9 @@ void main() {
         expect(row[0].width, closeTo(row[1].width, .5));
         expect(row[1].left - row[0].right, closeTo(RecoveryActions.gap, .5));
       }
-      // Pairs first; only the last row may hold one button.
       if (paired && i < rows.length - 1) expect(row.length, 2);
     }
 
-    // Even vertical rhythm: primary, each row, the log, all 8 apart.
     final tops = [primary, for (final row in rows) row.first, log];
     for (var i = 1; i < tops.length; i++) {
       expect(tops[i].top - tops[i - 1].bottom, closeTo(RecoveryActions.gap, .5));

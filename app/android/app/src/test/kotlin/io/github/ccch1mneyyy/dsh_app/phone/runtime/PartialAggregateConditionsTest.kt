@@ -92,7 +92,6 @@ class PartialAggregateConditionsTest {
         assertEquals(before.snapshot.text, after.snapshot.text)
         assertEquals(ConditionCheck.Pending, changed(before, after))
         assertEquals(ConditionCheck.Pending, changed(after, before))
-        // Password-marked text in one observation is insufficient for a comparison.
         assertEquals(ConditionCheck.Pending, changed(check("Preview", password = true), before))
     }
 

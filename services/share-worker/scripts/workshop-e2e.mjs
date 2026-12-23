@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// One local-only rehearsal. Run from services/share-worker:
-//   node scripts/workshop-e2e.mjs
-// --skip-dart deliberately yields PARTIAL (exit 2), never the full PASS.
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
@@ -26,8 +23,6 @@ function flutterCommand(env) {
   check(executable, 'flutter_missing_use_skip_dart_only_for_partial');
   const args = ['--no-version-check', '--suppress-analytics', 'test', '--no-pub', '--reporter', 'json', 'test/workshop/workshop_local_e2e_test.dart'];
   if (process.platform !== 'win32') return { executable, args };
-  // Only this fixed command/arguments enter cmd.exe; secrets use the child
-  // environment, never its command line. Reject cmd metacharacters in PATH.
   check(!/["%\r\n&|<>^]/.test(executable), 'unsupported_flutter_command_path');
   return { executable: join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'),
     args: ['/d', '/s', '/c', `""${executable}" ${args.join(' ')}"`], verbatim: true };
@@ -47,21 +42,17 @@ function launch(executable, args, { cwd, env, secrets, onLine = () => {}, verbat
 }
 
 function stop(processHandle) {
-  // A stopped PID/group must not be visited again after it could be reused.
   return processHandle.stopping ??= stopOnce(processHandle);
 }
 
 async function stopOnce(processHandle) {
   const pid = processHandle.child.pid;
   if (processHandle.closed()) {
-    // An unexpected Wrangler-wrapper exit does not establish that workerd
-    // exited. Do not signal an already-released PID or claim cleanup success.
     check(!processHandle.service || !pid, 'service_tree_cleanup_unconfirmed');
     return;
   }
   if (!pid) { await processHandle.completion; return; }
   if (process.platform === 'win32') {
-    // Terminate only the tree rooted at the live child spawned by this run.
     const killer = spawn('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true, timeout: 5000 });
     const killed = await new Promise(resolveDone => {
       killer.once('error', () => resolveDone(false));
@@ -126,7 +117,6 @@ export async function run({ skipDart = false, log = console.log } = {}) {
   const children = [], completed = [], cleanupErrors = [], abort = new AbortController();
   const interrupted = () => abort.abort();
   process.once('SIGINT', interrupted); process.once('SIGTERM', interrupted);
-  // GitHub tokens are [A-Za-z0-9_]; hex keeps the synthetic one inside the Worker's shape check.
   const adminKey = randomBytes(32).toString('base64url'), githubToken = 'gho_' + randomBytes(32).toString('hex');
   const secrets = [adminKey, githubToken];
   const env = localEnvironment(process.env);
@@ -161,7 +151,7 @@ export async function run({ skipDart = false, log = console.log } = {}) {
       contentType: response.headers['content-type'] ?? null };
     let value;
     if (json || response.status !== status) {
-      try { value = JSON.parse(response.bytes); } catch { /* Summary never contains arbitrary response text. */ }
+      try { value = JSON.parse(response.bytes); } catch {  }
       if (typeof value?.error === 'string' && /^workshop_[a-z_0-9]{1,80}$/.test(value.error)) lastRequest.error = value.error;
     }
     check(response.status === status, 'unexpected_http_status');
@@ -300,7 +290,6 @@ export async function run({ skipDart = false, log = console.log } = {}) {
       check(public2.preview.sha256 === public1.preview.sha256 && public2.preview.path !== public1.preview.path, 'shared_preview_lost_version_binding');
       await expectError(public1.url, 404, 'workshop_not_found');
       await previewUnavailable(public1.preview.path);
-      // Independent, unwithdrawn controls distinguish a pause from withdrawal.
       await approve(await submit(fixtures.keep)); await approve(await submit(fixtures.companion));
       const after = (await catalog()).value;
       kept = after.entries.find(entry => entry.kind === 'pet' && entry.id === KEEP_ID);

@@ -1,5 +1,3 @@
-// Golden vectors: fixtures/noise-ik.json is copied verbatim from
-// ds-harness-remote `fixtures/crypto/v1/noise-ik.json` (MIT, synthetic keys).
 import 'dart:convert';
 import 'dart:io';
 
@@ -121,8 +119,6 @@ void main() {
       final ini = _m(statics['initiator']);
       final rogue = X25519KeyPair.generate();
       final message1 = initiator.writeHandshake();
-      // The rogue cannot even read message 1 (es/ss use the pinned key), so
-      // it answers with its own fresh session to the pinned static key.
       final rogueSide = NoiseIkSession(
         role: NoiseRole.responder,
         localPrivateKey: rogue.privateKeyBase64Url,
@@ -156,7 +152,6 @@ void main() {
       final a = initiator.encrypt(utf8.encode('first'));
       final b = initiator.encrypt(utf8.encode('second'));
       expect(utf8.decode(responder.decrypt(a)), 'first');
-      // Replay of `a` after it was consumed.
       expect(
         () => responder.decrypt(a),
         throwsA(isA<NoiseSessionError>().having((e) => e.code, 'code', 'NOISE_DECRYPT_FAILED')),
@@ -226,7 +221,6 @@ void main() {
     });
 
     test('fingerprint is the first 6 SHA-256 bytes in upper-case hex', () {
-      // sha256(32 zero bytes) = 66687aadf862bd776c8fc18b8e9f8e20...
       expect(identityFingerprint(toBase64Url(List<int>.filled(32, 0))), '66687AADF862');
       expect(formatFingerprint('66687AADF862'), '6668 7AAD F862');
     });

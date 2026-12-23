@@ -1,9 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { TextDecoder } from 'node:util';
 
-// These are bounded stderr observations, not a diagnosis of which peer or
-// network operator caused a failure. Never include argv, URLs, credentials or
-// arbitrary stderr text in a hint. Job lifecycle and outcome remain unchanged.
 const hint = (category, evidence, message) => Object.freeze({ category, evidence, message });
 const unknown = hint('unknown', 'none', '命令失败；错误输出不足以确定原因，尚不能归类为 DNS、连接或 TLS 错误。');
 const kinds = [
@@ -17,16 +14,11 @@ const kinds = [
     pattern: /SSL certificate problem|certificate verify failed|CERTIFICATE_VERIFY_FAILED|x509: certificate (?:signed by unknown authority|has expired|is not valid for)|hostname[^\r\n]{0,2048}(?:doesn't|does not) match/i },
 ];
 
-/** Takes the existing control wire job fields; performs no I/O or env access. */
 export function deriveLinuxJobDiagnostic({ state, outcome, stderr } = {}) {
-  // UNKNOWN, cancellation and signal termination are distinct facts. A stale
-  // TLS-looking tail cannot make an unfinished or cancelled command a failure.
   if (state !== 'settled' || !outcome || outcome.cancelled !== false ||
       outcome.signal !== null || outcome.notStarted === true ||
       !Number.isInteger(outcome.exitCode) || outcome.exitCode < 1 || outcome.exitCode > 255) return null;
 
-  // The producer retains at most 16 KiB. Do not infer a unique error from a
-  // partial tail: omitted text could contain an earlier or conflicting cause.
   if (!stderr || stderr.encoding !== 'base64' || typeof stderr.data !== 'string' ||
       stderr.data.length > 21848 || stderr.truncated !== false ||
       !Number.isSafeInteger(stderr.totalBytes) || stderr.totalBytes < 0 || stderr.totalBytes > 16384 ||

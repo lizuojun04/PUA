@@ -1,8 +1,3 @@
-// Regression for the local checkpoint corpus reader in session search: it must
-// use asynchronous File IO (await stat/readAsString), so the search page never
-// blocks the UI isolate on a burst of synchronous stat/read calls.
-// Real File I/O needs test() here; a testWidgets body would need runAsync.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -19,15 +14,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../plugins/support/fake_plugin_host.dart' show FakePluginCarrier;
 import 'support.dart';
 
-/// Counts the asynchronous IO the production reader performs.
 class _IoCounts {
   int stats = 0;
   int reads = 0;
 }
 
-/// A [File] that only exposes the asynchronous API. The synchronous methods
-/// fail loudly, so an implementation that still calls statSync/readAsStringSync
-/// reads no checkpoint and cannot pass this test.
 class _AsyncOnlyFile implements File {
   _AsyncOnlyFile(this._inner, this._counts);
 
@@ -60,7 +51,6 @@ class _AsyncOnlyFile implements File {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// [GuestFs] whose files are [_AsyncOnlyFile]s.
 class _FixtureGuestFs extends GuestFs {
   _FixtureGuestFs(super.root);
 
@@ -75,7 +65,6 @@ class _LocalHost extends ActiveHostController {
   HostRef build() => HostRef.local;
 }
 
-/// A session_projcache document with one turn per prompt in record.rows.
 String _checkpointJson(String pendingPrompt) => jsonEncode({
   'version': 7,
   'record': {
@@ -106,7 +95,6 @@ void main() {
   test('local checkpoint corpus reads files asynchronously and re-reads changed files', () async {
     final root = await Directory.systemTemp.createTemp('dsh_search_ckpt_');
     addTearDown(() => root.delete(recursive: true));
-    // GuestFs joins this onto its root again: the guest path starts with /root/.dsh.
     final checkpointDir = Directory('${root.path}/root/.dsh/storages/session_projcache/sessions');
     await checkpointDir.create(recursive: true);
     final checkpoint = File('${checkpointDir.path}/s1.json');
@@ -128,7 +116,6 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    // The corpus reader needs the settled session list; let its provider finish.
     await container.read(sessionsProvider.future);
 
     final backend = container.read(sessionContentSearchProvider);
@@ -140,13 +127,11 @@ void main() {
     expect(guestFs.counts.stats, 1);
     expect(guestFs.counts.reads, 1);
 
-    // The unchanged file is answered from the stat cache: stat again, no read.
     final second = await backend.search('磁盘里的排队');
     expect(second.items.map((hit) => hit.sessionId), ['s1']);
     expect(guestFs.counts.stats, 2);
     expect(guestFs.counts.reads, 1);
 
-    // A size change invalidates the cached entry: the new text becomes searchable.
     await checkpoint.writeAsString(_checkpointJson('更新后的排队问题，比上一次更长的内容'));
     final third = await backend.search('更新后的排队');
     expect(third.items.map((hit) => hit.sessionId), ['s1']);

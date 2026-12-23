@@ -36,8 +36,6 @@ from release_assets import (
     unique_delta_labels,
 )
 
-# Stands in for gh: `release list` prints $FAKE_RELEASES, `release download`
-# copies the asset files from $FAKE_ASSETS/<tag>/; every call goes to $FAKE_LOG.
 FAKE_GH = """#!{python}
 import json, os, shutil, sys
 args = sys.argv[1:]
@@ -258,7 +256,6 @@ class DeltaTest(unittest.TestCase):
     def test_a_patch_of_60_percent_or_more_is_left_out(self):
         old = apk(self.dir / "old.apk", 1)
         new = self.dir / "new.apk"
-        # Another runtime: nearly everything changes.
         with zipfile.ZipFile(new, "w") as z:
             z.writestr("assets/runtime/rootfs-arm64-v8a.tar.xz", random.Random(9).randbytes(300_000), compress_type=zipfile.ZIP_STORED)
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -269,7 +266,6 @@ class DeltaTest(unittest.TestCase):
     def add_base_layer(self, path, data):
         asset = "base-arm64-v8a.tar.xz"
         with zipfile.ZipFile(path, "a") as archive:
-            # This diagnostic compares the actual asset, not a possibly stale declared digest.
             archive.writestr("assets/runtime/manifest.json", json.dumps({"schema": 2, "layers": {
                 "base": {"asset": asset, "sha256": "a" * 64}}}))
             archive.writestr("assets/runtime/" + asset, data)
@@ -335,7 +331,6 @@ class PublishedTest(unittest.TestCase):
         self.assertEqual(previous_releases("v1.0.9", 3), ["v1.0.8", "v1.0.7", "v1.0.6"])
         self.assertEqual(previous_releases("v1.0.8", 3), ["v1.0.7", "v1.0.6", "v1.0.5"])
         self.assertEqual(previous_releases("v1.0.9", 1), ["v1.0.8"])
-        # A pre-release line ships other APKs: a stable release never patches from it.
         self.assertEqual(previous_releases("v1.0.9-beta.1", 1), ["v1.0.8-run.1"])
         self.assertIn("release list --exclude-drafts", self.log.read_text())
 
@@ -347,7 +342,6 @@ class PublishedTest(unittest.TestCase):
         self.assertEqual(got.read_bytes(), original.read_bytes())
         self.assertEqual(published_apk("v1.0.7", cache), got)
         self.assertEqual(self.log.read_text().count("release download v1.0.7"), 1)
-        # A damaged copy in the cache is fetched again.
         got.write_bytes(b"truncated")
         self.assertEqual(published_apk("v1.0.7", cache).read_bytes(), original.read_bytes())
         self.assertEqual(self.log.read_text().count("release download v1.0.7"), 2)

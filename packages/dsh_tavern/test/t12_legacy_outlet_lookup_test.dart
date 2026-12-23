@@ -8,8 +8,6 @@ import 'support/t24_engine_harness.dart' show t24Card, t24Preset;
 
 void main() {
   test('legacy outlet lookup preserves JavaScript whitespace and exact key identity', () {
-    // Literal outcomes from the original fixed-ST outlet routing and replacement.
-    // This pure macro matrix supplies already-joined outlet values, not WI scans.
     const rows = <(String, Map<String, String>, String, String)>[
       ('ordinary slot', {'slot': 'OUTLET'}, 'LEFT{{outlet::slot}}RIGHT', 'LEFTOUTLETRIGHT'),
       (
@@ -187,7 +185,6 @@ void main() {
     expect(ordinary.whereType<TavernTurnDone>(), hasLength(1));
     final ordinaryDone = ordinary.whereType<TavernTurnDone>().single;
     expect(model.bodies, hasLength(1));
-    // Independent snapshot: a later request cannot mutate the ordinary oracle.
     final ordinaryBody = _copy(model.bodies.single);
     expect(ordinaryBody['messages'], ordinaryMessages);
     final ordinaryUserId = (await facade.path(ordinaryChat))[1].nodeId;
@@ -200,8 +197,6 @@ void main() {
     stdout.writeln('LEGACY_OUTLET_LOOKUP_READY');
 
     final target = await facade.send(targetChat, 'H').toList();
-    // First target assertion: complete messages for both calls, before any target
-    // success or indexing. Raw097 instead inserts OUTLET in the second main.
     expect(model.bodies.map((body) => body['messages']).toList(), [ordinaryBody['messages'], targetMessages]);
     expect(target.whereType<TavernTurnFailed>(), isEmpty);
     expect(target.whereType<TavernTurnDone>(), hasLength(1));

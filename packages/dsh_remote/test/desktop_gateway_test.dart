@@ -355,7 +355,6 @@ void main() {
         for (var datagram = responder.receive(); datagram != null; datagram = responder.receive()) {
           final question = jsonDecode(utf8.decode(datagram.data)) as Map;
           final hash = gatewayKeyHash(keys.publicKeyBase64Url);
-          // One that is not it, then the one that is.
           responder.send(
             utf8.encode('{"pua":1,"here":"0000000000000000","port":1}'),
             datagram.address,

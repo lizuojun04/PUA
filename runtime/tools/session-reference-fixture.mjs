@@ -40,8 +40,6 @@ export async function fixture(api, texts, maxReferenceBytes = 4096) {
     }
     const query = ctx.sessionQuery;
     const resolver = ctx.sessionReferenceResolver;
-    // The receiving Agent is a fixed boundary. SessionData, the live Store,
-    // readSurface and reference preparation use the upstream implementations.
     const agent = { id: target.id, session: target, options: {} };
     const route = { provider: 'reference-fixture', model: 'reference-fixture' };
     const prepare = () => resolver.prepare(agent, [{ type: 'text', text: 'read this reference' }], [{ sessionId: source.id, label: 'source' }], route);

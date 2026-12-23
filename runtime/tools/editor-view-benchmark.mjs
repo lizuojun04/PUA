@@ -16,7 +16,6 @@ const c=cases[name];if(!c)throw Error(name);
 const f=await fixture(prefix,c.cap);let sink=0;
 try{
  await f.reset(c.text);
- // Keep only an independent expected output string, not an oracle-owned full view.
  const expected=Buffer.from(expectedView(f.path,c.text,c.cap,c.range),'utf16le').toString('utf16le');
  async function once(){const start=performance.now();const result=await f.view(c.range);const elapsed=performance.now()-start;assert.equal(result.isError,false);assert.equal(result.value,expected);assert.equal(result.content[0].text,expected);sink+=result.value.length;return elapsed;}
  for(let i=0;i<c.n;i++)await once();

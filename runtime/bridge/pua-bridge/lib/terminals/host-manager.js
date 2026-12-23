@@ -4,7 +4,6 @@ const failure = (code, message, details = {}, cause) => Object.assign(new Error(
 const unavailable = () => failure('terminal/unavailable', 'Host terminal is closed or unavailable');
 const badRequest = (message, cause) => failure('bad-request', message, {}, cause);
 
-// Cancellation ends one caller's wait, not the Host-owned accepted operation.
 function waiting(promise, signal) {
   if (!signal) return promise;
   if (signal.aborted) return Promise.reject(signal.reason);
@@ -19,9 +18,6 @@ function waiting(promise, signal) {
   });
 }
 
-// The consumer resumes this generator only after BrowserTerminal has decoded
-// and applied the yielded chunk to its screen. A partial UTF-8 chunk alone is
-// not first output. Starting a write must never await it in this output pump.
 async function* appliedOutput(output, applied) {
   const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
   for await (const chunk of output) {
@@ -31,10 +27,6 @@ async function* appliedOutput(output, applied) {
   }
 }
 
-/** One Host lifetime; services must belong to the same execution world.
- * config reads the existing TerminalController's effective configuration;
- * engine holds the running engine's terminal helpers (see engine.js).
- */
 export function createHostTerminalManager({ engine, subprocess, fs, workingDirectory, config: readConfig, onError, closedIds = new Set() }) {
   const { BrowserTerminal, TerminalRetention, resolveShell, discoverShells } = engine;
   const records = new Map(), lifetime = new AbortController();
@@ -71,8 +63,6 @@ export function createHostTerminalManager({ engine, subprocess, fs, workingDirec
   function prefill(record) {
     if (!record.initialInput || !record.applied || !record.terminal || record.attempted) return;
     if (record.lifetime.signal.aborted || record.exited) return;
-    // Commit the attempt before calling the provider: a rejected or interrupted
-    // write may have delivered bytes, so no create/reattach can replay it.
     record.attempted = true;
     record.initialWrite = write(record, record.initialInput).catch(error => {
       onError(failure('terminal/unavailable', 'Terminal initial input failed; it will not be replayed', {}, error));
@@ -125,7 +115,6 @@ export function createHostTerminalManager({ engine, subprocess, fs, workingDirec
       });
       signal.throwIfAborted();
       const handle = record.handle;
-      // Observe output for this Host terminal without replacing provider methods.
       const observed = {
         pid: handle.pid, done: handle.done,
         output: appliedOutput(handle.output, () => {
@@ -142,15 +131,9 @@ export function createHostTerminalManager({ engine, subprocess, fs, workingDirec
         record.exited = true;
       });
       record.terminal = new BrowserTerminal(observed, info, config.scrollback, config.maxBufferedBytes);
-      // One retention owner covers both prefill and browser input. It uses the
-      // same helper policy while allowing prefill to invalidate idle readings
-      // without entering BrowserTerminal's output/input serialization queue.
       record.retention = retention(record, () => record.terminal.close());
       prefill(record);
     } catch (error) {
-      // The provider owns failed allocation cleanup. Without a returned handle
-      // there is no uncertain terminal for this id to
-      // retain: a later request may try again after capacity or cwd changes.
       if (!record.handle) remove(record);
       if (record.handle && !record.terminal) {
         record.info = { ...info, state: 'failed', error: error instanceof Error ? error.message : String(error) };
@@ -170,8 +153,6 @@ export function createHostTerminalManager({ engine, subprocess, fs, workingDirec
       async next() {
         const next = await source.next();
         if (next.done) return next;
-        // Only an already-started prefill precedes user input. Waiting outside
-        // BrowserTerminal's input queue keeps its output pump free to drain.
         if (record.initialWrite) await waiting(record.initialWrite, cancelled);
         cancelled.throwIfAborted();
         return next;
@@ -215,8 +196,6 @@ export function createHostTerminalManager({ engine, subprocess, fs, workingDirec
           id: request.id, config, lifetime: new AbortController(), writes: Promise.resolve(),
           initialInput: request.initialInput, attempted: false, applied: false, exited: false,
         };
-        // Reserve before the first filesystem or provider await; this pool
-        // belongs only to Host terminals, independent of Session owners.
         records.set(record.id, record);
         record.allocation = allocate(record, { ...request });
         record.allocation.catch(() => {});

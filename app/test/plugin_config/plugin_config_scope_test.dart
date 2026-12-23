@@ -1,19 +1,3 @@
-// Which entries the plugin settings page offers, on what a real Host lists
-// (docs/design/plugin-config.md §7). The fixtures come from one r13 runtime
-// (DSH 0.2.1-rc.4 + pua-bridge 0.4.0) launched like the App launches it —
-// its own overlay, voice, sign-in, message search and phone control —
-// after the person switched on the official voice-input kit and installed a
-// local plugin (`local-notes`):
-//
-//   fixtures/bridge_catalog_r13.json   GET /pua/v1/plugin-config, as served
-//   fixtures/plugin_bundles_r13.json   pluginManager/listBundles, same moment
-//                                      (`meta.icon` data URLs cut to "<icon>",
-//                                      the local plugin's source path shortened)
-//
-// 202 entries, 84 configurable: 79 of them DSH's own core rows, one the
-// App's phone control, four the person's plugins. The old namespace
-// blacklist let 58 core entries through, writable.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,7 +10,6 @@ import 'fake_bridge.dart';
 
 Object? _fixture(String name) => jsonDecode(File('test/plugin_config/fixtures/$name').readAsStringSync());
 
-/// The list as the client parses it.
 List<PluginConfigEntrySummary> _listed() => [
   for (final e in (_fixture('bridge_catalog_r13.json')! as Map)['entries'] as List)
     ?PluginConfigEntrySummary.fromJson(e),
@@ -38,8 +21,6 @@ List<PluginBundle> _bundles([List<Map<String, Object?>>? raw]) => [
   for (final b in raw ?? _rawBundles()) PluginBundle.fromJson(b),
 ];
 
-/// The page's state on that Host: the bridge's list (forms read one at a
-/// time), scoped by [bundles].
 PluginConfigState _state(List<PluginBundle>? bundles, {List<PluginConfigEntrySummary>? listed}) => PluginConfigState(
   forms: const {},
   lazy: true,
@@ -58,7 +39,6 @@ PluginConfigState _state(List<PluginBundle>? bundles, {List<PluginConfigEntrySum
   scope: PluginConfigScope.of(bundles),
 );
 
-/// What the old blacklist kept out (curated + internal namespaces).
 const _sensitive = [
   'webserver',
   'connection',
@@ -69,7 +49,6 @@ const _sensitive = [
   'system-prompt',
 ];
 
-/// The person's plugins on that Host with something to set, in the Host's order.
 const _plugins = ['speech-to-text', 'speech-to-text-sensevoice', 'api-speech-to-text', 'local-notes'];
 
 Set<String> _rowsOf(String bundle) => {
@@ -88,7 +67,6 @@ void main() {
       expect(byId[id]?.configurable, isTrue, reason: '$id would take a write');
       expect(byId[id]?.package, startsWith('@deepseek-ai/'));
     }
-    // What the list carries: nothing that says core or plugin.
     final keys = {for (final e in (_fixture('bridge_catalog_r13.json')! as Map)['entries'] as List) ...(e as Map).keys};
     expect(keys, {'entryId', 'package', 'label', 'state', 'configurable', 'reason'});
   });
@@ -118,7 +96,6 @@ void main() {
       expect(state.isPlugin(id), isFalse, reason: id);
       expect(hasPluginConfig(state, id), isFalse, reason: id);
     }
-    // Nor the App's other rows, loaded by path.
     for (final id in ['pua-bridge', 'dsh-app-auth']) {
       expect(state.isPlugin(id), isFalse, reason: id);
     }
@@ -220,7 +197,6 @@ void main() {
       for (final name in ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-sdk-minimal']) {
         expect(PluginConfigScope.owns(bundles[name]!), isFalse, reason: name);
       }
-      // dsh-sdk-minimal (not selected) declares rows under core ids.
       expect(_rowsOf('@deepseek-ai/dsh-sdk-minimal'), containsAll(['llm-deepseek', 'sandbox']));
       expect(state.isPlugin('llm-deepseek'), isFalse);
       expect(state.isPlugin('sandbox'), isFalse);
@@ -243,8 +219,6 @@ void main() {
     });
 
     test('a chosen bundle re-declaring a core row, same id and same package: still not a plugin (CR-a17797b)', () {
-      // The review's observation, asserted the right way round: the core
-      // (dsh-web-app) declares `webserver` too: the id is not the chosen bundle's alone.
       final raw = _rawBundles();
       final local = raw.firstWhere((b) => b['name'] == 'pua-fixture-local-notes');
       final claim = {
@@ -299,13 +273,11 @@ void main() {
     }
     expect(host.writes(), isEmpty);
     expect(host.requests.where((r) => r.$2.startsWith('$dshGoPluginConfigPath/')), isEmpty);
-    // A plugin of the same list goes out (404 here: the fake serves no form).
     await expectLater(api.read('local-notes'), completion(isNull));
     expect(host.requests.where((r) => r.$2 == dshGoPluginConfigEntryPath('local-notes')), hasLength(1));
   });
 }
 
-/// The bridge answers here; the fallback is never asked.
 class _NoFallback implements PluginConfigApi {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('fallback asked: ${invocation.memberName}');

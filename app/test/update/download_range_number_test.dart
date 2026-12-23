@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 final _bytes = List<int>.generate(64, (i) => (i * 23) & 255);
 final _digest = sha256.convert(_bytes).toString();
 
-// Observe ownership for cleanup; all HTTP operations use the real client.
 class _Clients extends HttpOverrides {
   final clients = <HttpClient>[];
 
@@ -48,7 +47,6 @@ Future<void> _checkRange(String start, {required bool fallback}) async {
       );
     }
     request.response.add(body);
-    // A rejected response can close the peer before server-side completion.
     replies.add(request.response.close().then<void>((_) {}, onError: (Object _) {}));
   });
   try {

@@ -1,10 +1,3 @@
-// Subagents as first-class conversations: the 子代理 tab's lineage tree, the
-// header's 「N 个子代理」 capsule and sheet, and a child conversation's
-// breadcrumb back to its parent (no model chip there: a child's model is its
-// parent's to route). Goldens in light and dark; header geometry measured.
-//
-//   flutter test --update-goldens test/agents/lineage_test.dart
-
 import 'dart:async';
 
 import 'package:dsh_app/state/agents_state.dart';
@@ -106,9 +99,7 @@ void main() {
       expect(find.text('运行中'), findsOneWidget);
       expect(find.text('出错'), findsOneWidget);
       expect(find.text('派活记录'), findsOneWidget);
-      // The running child's time ticks from its open turn.
       expect(find.textContaining('47 秒'), findsOneWidget);
-      // The nested child sits one indent further in.
       final top = tester.getRect(
         find.descendant(of: find.widgetWithText(SubagentRow, '审查改动'), matching: find.byType(AgentAvatar)),
       );
@@ -182,9 +173,7 @@ void main() {
       expect(find.text('修复登录重复提交'), findsOneWidget);
       expect(find.descendant(of: find.byType(ChatHeader), matching: find.text('审查改动')), findsOneWidget);
       expect(find.byType(ModelChip), findsNothing);
-      // 「‹ 上级对话」 replaces ≡, so there is no 新对话 key to mirror it.
       expect(find.byKey(const ValueKey('chat-new-chat')), findsNothing);
-      // Its own child: one more level down.
       expect(find.descendant(of: find.byType(HeaderAgentsKey), matching: find.text('1')), findsOneWidget);
       await tester.tap(find.byType(HeaderBackKey));
       await pumpFrames(tester, 4);
@@ -213,7 +202,6 @@ void main() {
       await pumpFrames(tester, 4);
       await tester.tap(find.text('room'));
       await pumpFrames(tester, 8);
-      // 「‹ 伙伴小屋」 takes the menu key's place.
       expect(find.widgetWithText(HeaderBackPill, '伙伴小屋'), findsOneWidget);
       expect(find.byIcon(AppIcons.menu), findsNothing);
       await tester.tap(find.byType(HeaderBackPill));
@@ -240,7 +228,6 @@ void main() {
         ),
       );
       await pumpFrames(tester, 8);
-      // The chat on top only goes back; it starts no new chat of its own.
       expect(find.byKey(const ValueKey('chat-new-chat')), findsNothing);
       await tester.enterText(find.byType(TextField).last, '回来还在');
       await pumpFrames(tester, 2);
@@ -278,7 +265,6 @@ void main() {
       expect(capsule.height, closeTo(menu.height, 0.01));
       expect(capsule.center.dy, closeTo(menu.center.dy, 0.01));
       expect(capsule.left - title.right, greaterThanOrEqualTo(8 - 0.01));
-      // Glyph and count sit 14 in from each end, centred on one line.
       final glyph = tester.getRect(
         find.descendant(of: find.byType(HeaderAgentsKey), matching: find.byType(SizedBox)).first,
       );
@@ -302,7 +288,6 @@ void main() {
       expect(arrow.center.dy, closeTo(key.center.dy, 0.5));
       expect(label.center.dy, closeTo(key.center.dy, 0.5));
       expect(key.width, lessThanOrEqualTo(HeaderBackPill.maxWidth + 0.01));
-      // 12 from the screen edge, like the drawer key it replaces.
       expect(key.left, closeTo(12, 0.01));
     });
   });

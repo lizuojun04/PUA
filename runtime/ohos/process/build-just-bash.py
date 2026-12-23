@@ -50,7 +50,6 @@ def output_matches(path: Path, expected: dict[str, bytes]) -> bool:
 def build(package: Path, output: Path, config: Path) -> dict:
     package = package.resolve(strict=True)
     output = output.absolute()
-    # Resolve parents as well, so an output alias cannot write into the npm input.
     resolved_output = output.resolve(strict=False)
     if inside(resolved_output, package) or inside(package, resolved_output):
         raise ValueError("The private output must be separate from the npm input package")
@@ -79,7 +78,6 @@ def build(package: Path, output: Path, config: Path) -> dict:
         actual_names.add(item.relative_to(bundle).as_posix())
     if actual_names != set(pins["bundleFiles"]):
         raise ValueError("The complete npm bundle file set differs from the pin")
-    # Keep the verified byte objects for writing; do not reread mutable sources.
     inputs = {}
     for name, identity in pins["bundleFiles"].items():
         relative = Path(name)
@@ -95,8 +93,6 @@ def build(package: Path, output: Path, config: Path) -> dict:
 
     rewrite_path = config / "rewrite.py"
     rewrite_bytes = plain_file(rewrite_path)
-    # Execute the same local source bytes recorded in provenance, without a
-    # second read between hashing and execution. This is repository-owned code.
     namespace = {}
     exec(compile(rewrite_bytes, str(rewrite_path), "exec"), namespace)
     transformed = namespace["rewrite"]({name: inputs[name] for name in pins["changedBefore"]})
@@ -132,7 +128,6 @@ def build(package: Path, output: Path, config: Path) -> dict:
             raise ValueError("Existing private output differs; preserved without modification")
         return {"status": "already-built", **result}
 
-    # All source checks and transformations finish before any output allocation.
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".dsh-just-bash-build-", dir=output.parent))
     try:

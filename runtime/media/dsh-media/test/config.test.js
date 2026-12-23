@@ -60,8 +60,6 @@ test('schema serialization preserves extra catalog without creating a catalog va
   const config = Config({ services: [service()] });
   assert.equal(Object.hasOwn(runtimeSnapshot(config), 'catalog'), false);
   assert.equal(JSON.stringify(config.services.get()).includes(CATALOG_META_KEY), false);
-  // f87 schemaSections routes intersect/object nodes to groups before leaf roles.
-  // Keep the secret as a leaf so kindOf sees its secret role.
   for (const slot of Object.values(restored.dict.credentials.dict)) {
     const secret = slot.dict.apiKey;
     assert.equal(secret.meta.role, 'secret');
@@ -78,7 +76,6 @@ test('service IDs are unique; an explicit key reference is mandatory', () => {
   assert.throws(() => Config({ services: [{ id: 'office', enabled: true }] }));
   const config = Config({ services: [service(), service({ id: 'studio' })] });
   const parsed = runtimeSnapshot(config).services;
-  // Sharing exists only because the two entries explicitly choose the same ref.
   assert.deepEqual(parsed.map(row => row.keyRef), [CREDENTIAL_SLOTS[0], CREDENTIAL_SLOTS[0]]);
   assert.equal(runtimeSnapshot(Config({ services: [service({ id: 'renamed' })] }))
     .services[0].keyRef, CREDENTIAL_SLOTS[0]);
@@ -168,7 +165,6 @@ test('Gemini requires the evidenced explicit response format and cannot mix prot
 
 test('every advertised catalog value can be written with the shared header grammar', () => {
   for (const model of CATALOG.models) assert.equal(validateCatalogHeaderModel(model), model);
-  // Syntax-only future-video fixture; the installed M0 catalog remains image-only.
   const video = { kind: 'video', label: 'Video model', id: 'video/model:1',
     ratios: ['1:1', '16:9', '99:99'], resolutions: ['100p', '720p', '9999p'] };
   assert.equal(validateCatalogHeaderModel(video), video);

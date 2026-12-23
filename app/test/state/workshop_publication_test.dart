@@ -92,7 +92,6 @@ void main() {
     expect(WorkshopPublicationInput(titleEn: '我的猫').withDefaults(login: 'octo', fallbackId: 'pet-abc123').id, 'pet-abc123');
     expect(_valid().withDefaults(login: 'octo', fallbackId: 'x').errors(includeRights: false), isEmpty);
     expect(_valid().withDefaults(login: 'octo', fallbackId: 'x').source, 'https://source.example/cat');
-    // Without an account the author and source still have to be typed.
     expect(WorkshopPublicationInput(titleZh: '猫').withDefaults(fallbackId: 'pet-1').errors(includeRights: false).keys,
       containsAll(['author', 'source']));
     expect(WorkshopPublicationInput(titleZh: '猫', id: 'Bad Id').withDefaults(login: 'o', fallbackId: 'p').errors(includeRights: false).keys,

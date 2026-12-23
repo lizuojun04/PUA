@@ -1,12 +1,9 @@
-// Regression: a real Remote stream first reads after only the HMR plugin retires.
-// The sole controlled subsystem is the interval clock; source modules are unmodified.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, until } from './client-hmr-fixture.mjs';
 
 test('a stream admitted before HMR-only disposal must not recreate the poll timer on its first read', { timeout: 5000 }, async t => {
   const f = await fixture(t), live = await f.open();
-  // Gateway prepares the real method while it is live, before its generator starts.
   const late = await f.prepare();
   const beforeDispose = f.intervals();
   await f.retireHmr();
@@ -30,7 +27,6 @@ test('a stream admitted before HMR-only disposal must not recreate the poll time
   assert.equal(afterLateDispatch, 0, 'late stream must not recreate a polling timer after plugin cleanup');
   assert.equal(f.fired(), 0, 'disposed HMR must not wake later');
   if (lateError) {
-    // A captured method may reach Cordis's public inactive-context guard before yielding.
     assert.ok(['gateway/cancelled', 'gateway/service-unavailable', 'gateway/invocation-unavailable'].includes(lateError.code)
       || lateError.message === 'cannot get required service "clientModules" in inactive context',
       'late stream must end or explicitly report that its service context is unavailable');

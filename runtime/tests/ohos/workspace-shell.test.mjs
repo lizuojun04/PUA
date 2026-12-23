@@ -176,8 +176,6 @@ test('forced rm reports read-only rejection and still ignores absent files and d
   markerHex: (await fsp.readFile(path.join(f.temporary, 'marker'))).toString('hex'),
   grant: publisher.workspaceGrant('status', f.id, 1),
  };
- // Capture every requested command before the behavioral assertions so a
- // failed refusal does not hide the missing-path controls or lease cleanup.
  t.diagnostic(JSON.stringify({ fixtureRoot: f.root, readOnly: true, observations, physical }));
  for (const entry of observations) {
   const message = JSON.stringify(entry);
@@ -229,8 +227,6 @@ test('rmdir parents reports a nonempty parent and continues later operands', asy
  const second = { command: 'rmdir -pv blocked/leaf next/leaf' };
  second.response = await run(f, second.command);
  second.state = await observe();
- // Record both operations and completed filesystem effects before asserting
- // the failed parent's result, including the later operand's successful work.
  t.diagnostic(JSON.stringify({ fixtureRoot: f.root, observations: [first, second] }));
  for (const entry of [first, second]) {
   assert.equal(entry.response.failure, undefined, JSON.stringify(entry));

@@ -1,10 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Fei2411 and the DS Bot contributors
 // SPDX-License-Identifier: Apache-2.0
-// See THIRD_PARTY_NOTICES.md.
-// Modified: `views.js` normalisation, checks and summary translated to Dart;
-// lenient instead of strict (unknown properties ignored, a broken child becomes
-// a placeholder, limits truncate); a smaller catalog plus `compare` and
-// `steps`; phone-sized limits; Chinese messages.
 
 import 'dart:convert';
 import 'dart:math' as math;
@@ -24,12 +19,9 @@ part 'dsh_ui_plot_model.dart';
 part 'dsh_ui_tools_model.dart';
 part 'dsh_ui_chart_model.dart';
 
-/// 模型卡的上限。超了就截断并标注，只有源文本超过 [hardBytes] 才整块降级。
 abstract final class DshUiLimits {
-  /// 给模型的说明里写的大小。超过它照样画，只是说明里不鼓励。
   static const softBytes = 4096;
 
-  /// 超过这个字节数不解析，直接降级成代码块。
   static const hardBytes = 16384;
   static const nodes = 40;
   static const depth = 6;
@@ -45,8 +37,6 @@ abstract final class DshUiLimits {
   static const title = 80;
 }
 
-/// 一处问题：在哪（`view.children[2].type`）+ 怎么了。给「让它重发」用，
-/// 模型照着路径就能改。
 final class DshUiIssue {
   const DshUiIssue(this.path, this.message);
 
@@ -63,10 +53,7 @@ final class DshUiIssue {
   int get hashCode => Object.hash(path, message);
 }
 
-// ───────────────────────── 节点 ─────────────────────────
 
-/// 视图里的一个组件。[path] 是它在 JSON 里的位置，[truncation] 是超限截断的
-/// 说明（「已截断：只显示前 60 个点」），没截断时为 null。
 sealed class DshUiNode {
   const DshUiNode({required this.path, this.truncation});
 
@@ -74,7 +61,6 @@ sealed class DshUiNode {
   final String? truncation;
 }
 
-/// `stack`（竖排）/ `row`（横排，窄屏自动换行）。
 final class DshUiLayout extends DshUiNode {
   const DshUiLayout({required super.path, required this.row, required this.children, super.truncation});
 
@@ -82,7 +68,6 @@ final class DshUiLayout extends DshUiNode {
   final List<DshUiNode> children;
 }
 
-/// `text`：一段 Markdown。
 final class DshUiText extends DshUiNode {
   const DshUiText({
     required super.path,
@@ -95,15 +80,11 @@ final class DshUiText extends DshUiNode {
   final String text;
   final bool muted;
 
-  /// 插件视图：只认段落、换行、粗体、行内代码（链接只显示文字，图片只显示
-  /// 替代文字），不走完整 Markdown。
   final bool restricted;
 }
 
-/// 语义色调。模型卡的 metric 只认 good / warn / bad；插件视图另有 info、muted。
 enum DshUiTone { good, warn, bad, info, muted }
 
-/// `metric`：一个关键数字。[value] 已经是要显示的文字。
 final class DshUiMetric extends DshUiNode {
   const DshUiMetric({
     required super.path,
@@ -119,8 +100,6 @@ final class DshUiMetric extends DshUiNode {
   final DshUiTone? tone;
   final String? caption;
 
-  /// v2 `trend`: 2–30 points under the value (null keeps a gap); null when
-  /// the view has none.
   final List<double?>? trend;
 }
 
@@ -130,11 +109,9 @@ final class DshUiCompareItem {
   final String title;
   final String? badge;
 
-  /// `[名称, 值]`。
   final List<(String, String)> rows;
 }
 
-/// `compare`：2–4 张竖排的对比卡。
 final class DshUiCompare extends DshUiNode {
   const DshUiCompare({required super.path, required this.items, super.truncation});
 
@@ -151,7 +128,6 @@ final class DshUiStep {
   final String? detail;
 }
 
-/// `steps`：步骤与进度。
 final class DshUiSteps extends DshUiNode {
   const DshUiSteps({required super.path, required this.items, super.truncation});
 
@@ -160,7 +136,6 @@ final class DshUiSteps extends DshUiNode {
 
 enum DshUiCalloutTone { info, good, warn, bad }
 
-/// `callout`：提示与风险。
 final class DshUiCallout extends DshUiNode {
   const DshUiCallout({
     required super.path,
@@ -173,7 +148,6 @@ final class DshUiCallout extends DshUiNode {
   final String text;
   final DshUiCalloutTone tone;
 
-  /// 插件视图：受限文字（同 [DshUiText.restricted]）。
   final bool restricted;
 }
 
@@ -183,13 +157,11 @@ final class DshUiOption {
   final String label;
   final String? description;
 
-  /// 插件视图：点按时回传的值；null 时用 [label]。
   final String? value;
 
   String get key => value ?? label;
 }
 
-/// `options`：看完再选（回答组件）。
 final class DshUiOptions extends DshUiNode {
   const DshUiOptions({
     required super.path,
@@ -202,25 +174,19 @@ final class DshUiOptions extends DshUiNode {
     super.truncation,
   });
 
-  /// 模型卡：回复里认卡用的 id；插件视图：invoke 的动作 id（不合规时为空，
-  /// 选项只读）。
   final String id;
   final List<DshUiOption> options;
   final bool multi;
 
-  /// 用户还能在选项之外自己填一句（`freetext: true`，或直接给一个提示词）。
   final bool freetext;
 
-  /// 输入框的提示词；null 用 App 的「其他（自己填）」。
   final String? freetextHint;
 
-  /// 插件视图：当前选中项的 [DshUiOption.key]（由插件维护）。
   final List<String> selected;
 
   List<String> get labels => [for (final o in options) o.label];
 }
 
-/// `confirm`：确认后继续（回答组件）。
 final class DshUiConfirm extends DshUiNode {
   const DshUiConfirm({required super.path, required this.id, this.confirmLabel, this.cancelLabel});
 
@@ -229,7 +195,6 @@ final class DshUiConfirm extends DshUiNode {
 
   final String id;
 
-  /// 模型写的按钮字；null 时按钮显示 [defaultConfirm]。
   final String? confirmLabel;
   final String? cancelLabel;
 
@@ -237,16 +202,13 @@ final class DshUiConfirm extends DshUiNode {
   String get cancelText => cancelLabel ?? defaultCancel;
 }
 
-/// 画不出来的子节点：一行灰色占位，其余照画。
 final class DshUiPlaceholder extends DshUiNode {
   const DshUiPlaceholder({required super.path, required this.issue, this.type});
 
-  /// 模型写的 type（认识但缺属性时有值）。
   final String? type;
   final DshUiIssue issue;
 }
 
-/// 解析好的一张视图。
 final class DshUiView {
   const DshUiView({
     required this.root,
@@ -259,15 +221,10 @@ final class DshUiView {
     this.live,
   });
 
-  /// A live card (`"v": 2`): its template and data, to draw it again as its
-  /// inputs change. null for a static card.
   final DshUiLive? live;
 
-  /// The fence came in another plugin's format and was mapped onto a
-  /// read-only plugin view (`genui`); null for the app's own format.
   final String? dialect;
 
-  /// This view, marked as mapped from [name]'s format.
   DshUiView asDialect(String name, {List<DshUiIssue> notes = const []}) => DshUiView(
     root: root,
     title: title,
@@ -279,21 +236,16 @@ final class DshUiView {
     live: live,
   );
 
-  /// Only an explicit plugin-view v2 enables author styles. Model cards and
-  /// old plugin views retain the exact v1 rendering path.
   final int version;
   final Map<String, DshUiPluginStyle> styles;
 
   final DshUiNode root;
   final String? title;
 
-  /// 宽松模式放过去的问题（忽略的属性不算）：占位、截断、修过的 JSON。
   final List<DshUiIssue> issues;
 
-  /// 源文本的 UTF-8 字节数。
   final int bytes;
 
-  /// 深度优先遍历所有节点（含根）。
   Iterable<DshUiNode> get nodes sync* {
     Iterable<DshUiNode> walk(DshUiNode node) sync* {
       yield node;
@@ -311,7 +263,6 @@ final class DshUiView {
     yield* walk(root);
   }
 
-  /// 回答组件（`options` / `confirm`），按出现顺序。
   List<DshUiNode> get answerNodes => [
     for (final node in nodes)
       if (node is DshUiOptions || node is DshUiConfirm) node,
@@ -319,11 +270,9 @@ final class DshUiView {
 
   bool get interactive => answerNodes.isNotEmpty;
 
-  /// 有没有被截断的地方。
   bool get truncated => nodes.any((n) => n.truncation != null);
 }
 
-// ───────────────────────── 解析结果 ─────────────────────────
 
 sealed class DshUiParse {
   const DshUiParse();
@@ -335,34 +284,24 @@ final class DshUiParsed extends DshUiParse {
   final DshUiView view;
 }
 
-/// 整块画不了（JSON 坏了、根节点不认识、太大）：降级成代码块。
 final class DshUiInvalid extends DshUiParse {
   const DshUiInvalid(this.error, {this.dialect});
 
   final DshUiIssue error;
 
-  /// Set for another plugin's format (`genui`): nothing to resend, the
-  /// block is fine where it came from.
   final String? dialect;
 
-  /// 「让它重发」发出的文字（由用户点了才发）。
   String get resendText => dshUiResendText(error);
 }
 
-/// 「让它重发」的消息正文。
 String dshUiResendText(DshUiIssue error) => appL10n.viewUiResendMessage(error);
 
-// ───────────────────────── 入口 ─────────────────────────
 
-/// 解析围栏里的源文本，按文本缓存（列表每 32ms 重建一次，同一段不重复解析）。
 DshUiParse parseDshUi(String source) => _cache.get(source);
 
-/// 不走缓存的解析（测试、一次性用途）。
 DshUiParse parseDshUiUncached(String source) {
   final bytes = utf8.encode(source).length;
   if (bytes > DshUiLimits.hardBytes) {
-    // Only a genui block may use the larger panel budget (docs/design/plugin-seams.md);
-    // anything else is too big exactly as before.
     if (bytes <= DshUiProfile.panel.bytes) {
       Object? big;
       try {
@@ -383,15 +322,12 @@ DshUiParse parseDshUiUncached(String source) {
   try {
     json = jsonDecode(text);
   } on FormatException catch (e) {
-    // 宽松：模型偶尔带注释或尾逗号。修过还不行，才算格式有误。
     final relaxed = _relaxJson(text);
     Object? retry = _notJson;
     if (relaxed != text) {
       try {
         retry = jsonDecode(relaxed);
-      } on FormatException {
-        // 报原文的错：那才是模型写的位置。
-      }
+      } on FormatException catch (_) {}
     }
     if (identical(retry, _notJson)) {
       final message = e.offset == null
@@ -402,13 +338,10 @@ DshUiParse parseDshUiUncached(String source) {
     json = retry;
     repairs.add(DshUiIssue('view', appL10n.viewUiJsonRepaired));
   }
-  // 一万层的 `[[[…]]]` 不会是视图：先量嵌套，免得后面递归太深。
   final size = measureDshUiJson(json, maxBytes: DshUiLimits.hardBytes * 2, maxDepth: DshUiProfile.jsonNesting);
   if (size.tooDeep) {
     return DshUiInvalid(DshUiIssue('view', appL10n.plugViewTooDeep(DshUiProfile.jsonNesting)));
   }
-  // `"v": 2` is always the app's own live card, even where its root type is
-  // a name genui also uses (`tabs`, `form`).
   if (json is Map<String, Object?> && json['v'] == 2) {
     return parseDshUiLiveSource(json, bytes: bytes, issues: repairs);
   }
@@ -419,8 +352,6 @@ DshUiParse parseDshUiUncached(String source) {
   return dshUiFromJson(json, bytes: bytes, issues: repairs);
 }
 
-/// A genui block (docs/design/plugin-seams.md): mapped to a read-only
-/// plugin view under the panel budget. Never offers a resend.
 DshUiParse _parseGenui(Object? json) {
   final mapping = genuiToPluginView(json);
   final notes = [for (final path in mapping.notes) DshUiIssue(path, appL10n.viewUiDialectNote)];
@@ -436,7 +367,6 @@ DshUiParse _parseGenui(Object? json) {
 
 const _notJson = Object();
 
-/// 从已解码的 JSON 建视图：先 [normalizeDshUi]，再宽松校验。
 DshUiParse dshUiFromJson(
   Object? json, {
   int bytes = 0,
@@ -444,10 +374,7 @@ DshUiParse dshUiFromJson(
   DshUiProfile profile = DshUiProfile.model,
   Object? data,
 }) {
-  // A live card's template was normalised once, before its choices became
-  // text again: doing it here would turn "2" back into 2.
   var value = profile.plugin || profile.chat ? json : normalizeDshUi(json);
-  // 模型偶尔直接给一个组件数组：当作竖排。
   if (value is List) {
     value = <String, Object?>{'type': 'stack', 'children': value};
   }
@@ -483,12 +410,6 @@ DshUiParse dshUiFromJson(
   );
 }
 
-/// 规范化（照 DS Bot `normalizeView`）：有的供应商把嵌套数组编成
-/// `{"item": [...]}`（还可能套好几层），把数字编成字符串。数组解包；数值字段
-/// 和图表的 `values` 接受数字字符串。返回新对象，不改输入。
-///
-/// [keepText]: a live card's text field and its choices hold text, so their
-/// `value`s (`"007"`, an option `"2"`) are left as written.
 Object? normalizeDshUi(Object? value, {bool keepText = false}) {
   if (value is List) return [for (final item in value) normalizeDshUi(item, keepText: keepText)];
   if (value is! Map) return value;
@@ -521,7 +442,6 @@ Object? _numeric(Object? value) {
   return parsed == null || parsed.isNaN ? value : parsed;
 }
 
-// ───────────────────────── 校验 ─────────────────────────
 
 const _types = ['stack', 'row', 'text', 'metric', 'chart', 'compare', 'steps', 'callout', 'options', 'confirm'];
 
@@ -539,11 +459,9 @@ class _Ctx {
   int inputFields = 0;
   bool inForm = false;
 
-  /// A live card's current data: plots sample their formulas against it.
   Object? data;
   final inputBindings = <String>{};
 
-  /// 插件视图里已经有一个实心主色按钮了（之后的按普通画）。
   bool primaryUsed = false;
   final issues = <DshUiIssue>[];
 
@@ -557,7 +475,6 @@ class _Ctx {
 }
 
 DshUiNode _node(Object? raw, String path, int depth, _Ctx ctx) {
-  // 占位也算一个节点：上限管的是画出来的东西。
   ctx.nodes += 1;
   if (raw is! Map<String, Object?>) {
     return ctx.broken(path, appL10n.viewUiExpectedObject);
@@ -693,8 +610,6 @@ DshUiNode _metric(Map<String, Object?> raw, String path, _Ctx ctx) {
   );
 }
 
-/// v2 `metric.trend`: 2–30 finite numbers or nulls; anything else is a note
-/// and no line.
 List<double?>? _metricTrend(Object? raw, String path, _Ctx ctx) {
   if (raw == null || raw is DshUiMissing) return null;
   if (raw is! List || raw.length < 2 || raw.length > DshUiControlLimits.trendPoints) {
@@ -769,7 +684,6 @@ DshUiNode _compare(Map<String, Object?> raw, String path, _Ctx ctx) {
     final rawRows = item['rows'];
     final List<Object?> entries = switch (rawRows) {
       final List<Object?> list => list,
-      // 宽松：rows 写成 {名称: 值}。
       final Map<String, Object?> map => [
         for (final e in map.entries) [e.key, e.value],
       ],
@@ -938,10 +852,8 @@ DshUiNode _options(Map<String, Object?> raw, String path, _Ctx ctx) {
       ctx.note('$at.label', appL10n.viewUiSkippedItemLabel);
       continue;
     }
-    // 插件视图：点按回传 value（缺省 label）。
     final rawValue = ctx.p.plugin && item is Map ? item['value'] : null;
     final value = rawValue is String && rawValue.isNotEmpty ? _clip(rawValue, DshUiLimits.label) : null;
-    // 回复只带 label（插件视图带 value）：同名的两项分不出来，后一项丢掉。
     if (!seen.add(value ?? label)) {
       ctx.note('$at.label', appL10n.viewUiDuplicateLabel(_show(label)));
       continue;
@@ -958,7 +870,6 @@ DshUiNode _options(Map<String, Object?> raw, String path, _Ctx ctx) {
     return ctx.broken('$path.options', appL10n.viewUiNoOptions, type: 'options');
   }
   final multi = raw['multi'];
-  // `freetext: true` 开一个「自己填」；给字符串时同时当输入框提示词。
   final rawFreetext = raw['freetext'];
   final hint = rawFreetext is String ? _clip(rawFreetext.trim(), DshUiLimits.label) : null;
   final freetext = rawFreetext == true || rawFreetext == 'true' || (hint != null && hint.isNotEmpty);
@@ -989,7 +900,6 @@ DshUiNode _confirm(Map<String, Object?> raw, String path, _Ctx ctx) {
   );
 }
 
-/// 文字型属性：字符串照用；数字、布尔转成文字（宽松）。
 String? _string(Object? value) => switch (value) {
   final String s => s,
   DshUiMissing() => dshUiMissingText,
@@ -998,8 +908,6 @@ String? _string(Object? value) => switch (value) {
   _ => null,
 };
 
-/// 问题说明里引用的值：短 JSON；编不出来的（NaN、无穷大、取不到）照样
-/// 给一个字，不抛错。
 String _show(Object? value) => switch (value) {
   DshUiMissing() => dshUiMissingText,
   Map() => '{…}',
@@ -1019,7 +927,6 @@ final _whitespace = RegExp(r'\s+');
 final _dshUiOpenFence = RegExp(r'^(\s{0,3})(`{3,}|~{3,})\s*dsh-ui\s*$');
 final _anyOpenFence = RegExp(r'^\s{0,3}(`{3,}|~{3,})');
 
-/// 模型写的数字显示成文字：整数不带 .0，一万以上加千分位，小数最多两位。
 String formatDshUiValue(double value) {
   if (value == value.roundToDouble() && value.abs() < 1e15) {
     final whole = value.round();
@@ -1029,13 +936,9 @@ String formatDshUiValue(double value) {
   return value.abs() >= 10000 ? _group(fixed) : fixed;
 }
 
-/// Markdown inside a card with any ```dsh-ui fence turned into plain JSON
-/// code: a card never draws another card (which could answer the chat).
 String dshUiNoNestedViews(String text) =>
     text.replaceAllMapped(RegExp(r'^(\s{0,3}(?:`{3,}|~{3,}))\s*dsh-ui\b', multiLine: true), (m) => '${m.group(1)}json');
 
-/// [value] with exactly [digits] decimals, grouped by thousands from 1,000
-/// (`formatDshUiFixed(8000, 0)` → `8,000`). A formula's `digits` uses it.
 String formatDshUiFixed(double value, int digits) {
   var fixed = value.toStringAsFixed(digits);
   if (RegExp(r'^-0(\.0*)?$').hasMatch(fixed)) fixed = fixed.substring(1);
@@ -1056,10 +959,7 @@ String _group(String digits) {
   return '${negative ? '-' : ''}$out$frac';
 }
 
-// ───────────────────────── 宽松 JSON ─────────────────────────
 
-/// 去掉 `//`、`/* */` 注释和 `}` / `]` 前的尾逗号（跳过字符串里的内容）。
-/// 只在严格解析失败时用。
 String _relaxJson(String text) {
   final out = StringBuffer();
   var i = 0;
@@ -1128,15 +1028,10 @@ String _relaxJson(String text) {
   return out.toString();
 }
 
-// ───────────────────────── 摘要 ─────────────────────────
 
 const _summaryPart = 40;
 const _summaryCount = 8;
 
-/// 复制 / 导出时代替整块 JSON 的一行（照 DS Bot `viewSummary`）：容器本身
-/// 不出字，每个组件一小段，最多 8 段，每段最多 40 个字。
-///
-/// `[视图] 近 6 个月支出：月均=¥4,180；最高=¥5,920；图表：5月=3,800 元, …`
 String dshUiSummary(DshUiView view) {
   final parts = <String>[];
   void visit(DshUiNode node) {
@@ -1163,15 +1058,11 @@ String dshUiSummary(DshUiView view) {
   return body.isEmpty ? appL10n.viewUiSummaryBody(title) : appL10n.viewUiSummaryTitleBody(title, body);
 }
 
-/// A mini app's (```dsh-app) one line in a copied or shared reply: its title.
 String dshAppSummaryOf(String html) {
   final title = _appTitle(html)?.replaceAll(_whitespace, ' ').replaceAll(_tag, '').trim();
   return appL10n.viewUiSummaryApp(title == null || title.isEmpty ? appL10n.viewAppUntitled : _summaryClip(title));
 }
 
-/// The text of the first `<title>` in the first 8 KB, found by plain index
-/// scans (linear, whatever the page holds). Not closed in there: no title
-/// (not the rest of the page).
 String? _appTitle(String html) {
   final head = (html.length > 8192 ? html.substring(0, 8192) : html).toLowerCase();
   final open = head.indexOf('<title');
@@ -1184,16 +1075,11 @@ String? _appTitle(String html) {
 
 final _tag = RegExp(r'<[^<>]*>');
 
-/// Like the renderer, the first word of the info string decides: ```dsh-app demo.
 final _dshAppOpenFence = RegExp(r'^(\s{0,3})(`{3,}|~{3,})\s*dsh-app(?:\s.*)?$');
 
-/// The same inside a block quote (`> ```dsh-app`, nested too): the renderer
-/// runs it as an app there as well.
 final _quotedDshAppFence = RegExp(r'^((?:[ \t]{0,3}>[ \t]?)+)([ \t]{0,3})(`{3,}|~{3,})[ \t]*dsh-app(?:\s.*)?$');
 final _quoteLevel = RegExp(r'^[ \t]{0,3}>[ \t]?');
 
-/// [line] without [depth] levels of quote marks; null when it has fewer (the
-/// quote, and the block in it, ended).
 String? _unquote(String line, int depth) {
   var rest = line;
   for (var d = 0; d < depth; d++) {
@@ -1204,7 +1090,6 @@ String? _unquote(String line, int depth) {
   return rest;
 }
 
-/// 源文本 → 一行摘要；画不了时给一句通用的。
 String dshUiSummaryOf(String source) => switch (parseDshUi(source)) {
   DshUiParsed(:final view) => dshUiSummary(view),
   DshUiInvalid() => appL10n.viewUiSummaryInvalid,
@@ -1257,8 +1142,6 @@ String? _componentSummary(DshUiNode node) {
   };
 }
 
-/// 图表里的数（刻度、提示、摘要）：≥100 不带小数，≥10 一位，其余两位，
-/// 去掉末尾的 0，千分位分组（照 DS Bot `formatNumber`）。
 String formatDshUiNumber(double value) {
   if (!value.isFinite) return '—';
   final abs = value.abs();
@@ -1270,7 +1153,6 @@ String formatDshUiNumber(double value) {
   return _group(fixed);
 }
 
-/// 紧凑的刻度：一万以上用「万」，一亿以上用「亿」。
 String formatDshUiCompact(double value) {
   if (!value.isFinite) return '—';
   final abs = value.abs();
@@ -1297,11 +1179,7 @@ String formatDshUiCompact(double value) {
   return formatDshUiNumber(value);
 }
 
-// ───────────────────────── 复制 / 导出 ─────────────────────────
 
-/// 把 Markdown 里的 ```` ```dsh-ui ```` 块换成一行摘要（复制、分享、导出用）。
-/// 没闭合的块（被中断）也换掉；忘了写围栏的裸 JSON 先补上围栏再换。
-/// 其他代码块原样保留。
 String dshUiPlainText(String markdown) {
   final repaired = fenceBareDshUiViews(markdown);
   if (!repaired.contains('dsh-ui') && !repaired.contains('dsh-app')) return repaired;
@@ -1312,7 +1190,6 @@ String dshUiPlainText(String markdown) {
     final line = lines[i];
     final quoted = _quotedDshAppFence.firstMatch(line);
     if (quoted != null) {
-      // A quoted app: its line keeps the quote, the HTML goes.
       final prefix = quoted.group(1)!;
       final depth = '>'.allMatches(prefix).length;
       final fence = quoted.group(3)!;
@@ -1331,7 +1208,6 @@ String dshUiPlainText(String markdown) {
     final app = _dshAppOpenFence.firstMatch(line);
     final match = app ?? _dshUiOpenFence.firstMatch(line);
     if (match == null) {
-      // 别的围栏：整块原样保留，里面的 dsh-ui 字样不当作开头。
       final other = _anyOpenFence.firstMatch(line);
       out.add(line);
       i++;
@@ -1369,15 +1245,8 @@ bool _closes(String line, String fence) {
   return t.codeUnits.every((c) => c == ch);
 }
 
-/// A line starting with `{` after what `trimLeft` strips (U+0085 is not in `\s`).
 final _bareObjectLine = RegExp(r'(?:^|\n)(?:[^\S\n]|\u0085)*\{');
 
-/// 模型偶尔不写围栏:把视图 JSON 直接当正文发出来。渲染前把这些裸 JSON
-/// 补成 ```` ```dsh-ui ```` 围栏,
-/// 后面的围栏链路就能照常画成卡片。
-///
-/// 只认「单独成段、能完整解析成视图」的 JSON 对象:行内提到的 JSON、已有围栏
-/// 里的内容、还没写完的流式半截都原样保留。
 String fenceBareDshUiViews(String markdown) {
   if (!markdown.contains('{') || !markdown.contains('"') || !_bareObjectLine.hasMatch(markdown)) return markdown;
   final lines = markdown.split('\n');
@@ -1386,7 +1255,6 @@ String fenceBareDshUiViews(String markdown) {
   while (i < lines.length) {
     final fence = _openingFence(lines[i]);
     if (fence != null) {
-      // 别人的围栏:整块原样保留,里面的裸 JSON 不补。
       out?.add(lines[i]);
       i++;
       while (i < lines.length) {
@@ -1414,14 +1282,10 @@ String fenceBareDshUiViews(String markdown) {
   return out?.join('\n') ?? markdown;
 }
 
-/// 这一行开了一个围栏时返回围栏标记(``` 或 ~~~),否则 null。
 String? _openingFence(String line) => _anyOpenFence.firstMatch(line)?.group(1);
 
-/// 没有可选标注,最多扫这么多:再长也不会是视图。
 const _bareViewScanLimit = 64 * 1024;
 
-/// 从 [start] 行起的整体 JSON 对象;跨行、能配平才返回(流式半截返回 null)。
-/// 对象所在的最后一行后面不能有别的内容 —— 只认单独成段的 JSON。
 ({String source, int end})? _jsonBlockAt(List<String> lines, int start) {
   final buffer = StringBuffer();
   var depth = 0;
@@ -1457,7 +1321,6 @@ const _bareViewScanLimit = 64 * 1024;
     if (i > start) buffer.write('\n');
     buffer.write(line);
     if (depth == 0 && !inString) {
-      // 对象在这行的第 consumed 个字符收尾;后面只能有空白。
       if (line.substring(consumed).trim().isNotEmpty) return null;
       final source = buffer.toString().substring(0, buffer.length - (line.length - consumed)).trimRight();
       return (source: source, end: i + 1);
@@ -1467,7 +1330,6 @@ const _bareViewScanLimit = 64 * 1024;
   return null;
 }
 
-// ───────────────────────── 缓存 ─────────────────────────
 
 final _cache = _ParseCache(48);
 
@@ -1475,7 +1337,6 @@ class _ParseCache {
   _ParseCache(this.capacity);
 
   final int capacity;
-  // Map 字面量就是 LinkedHashMap：按插入顺序，最旧的在最前。
   final _entries = <String, DshUiParse>{};
   String? _language;
 

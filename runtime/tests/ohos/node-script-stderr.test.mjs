@@ -145,7 +145,6 @@ for (const [suffix, channel] of [['', 'stderr'], ['2>&1 | cat', 'stdout'], ['2> 
   });
 }
 
-// Worker stdio clones the whole buffer behind a written view; the command must not keep those clones.
 test('a buffered Node command keeps the bytes it was given, not the buffers they were cut from', { timeout: 20000 }, async t => {
   setFlagsFromString('--expose-gc');
   const collect = runInNewContext('gc');
@@ -182,6 +181,5 @@ while (!existsSync('release')) await new Promise(r => setTimeout(r, 10));`);
   const stdout = Buffer.from(result.stdout, 'latin1');
   assert.equal(stdout.length, views * length);
   assert.deepEqual(stdout, Buffer.alloc(views * length, Buffer.from([...Array(256).keys()])));
-  // 32 views of 8 MiB backings would hold 256 MiB; their own bytes are 2 MiB.
   assert.ok(held < 64 * 1024 * 1024, `held ${held} bytes while the command ran`);
 });

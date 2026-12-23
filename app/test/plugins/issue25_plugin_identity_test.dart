@@ -33,7 +33,6 @@ void main() {
       };
       final container = ProviderScope.containerOf(tester.element(find.byType(InstalledPluginsSliver)));
 
-      // The same enabled-first response the real host returns after a toggle.
       rows = [
         bundleJson('beta', enabled: true, official: official),
         bundleJson('alpha', enabled: false, official: official),

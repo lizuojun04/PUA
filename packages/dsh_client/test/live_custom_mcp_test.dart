@@ -1,16 +1,4 @@
-/// Custom MCP servers against a running `dsh web` (0.3): switches the
-/// Connectors bundle on, then adds, switches, edits, removes and imports a
-/// server through `connectors/*`.
-///
-/// Skipped unless `DSH_LIVE_URL` holds the launch URL (with `?token=`). It
-/// changes the Host's profile and reads its Codex / Claude Code files, so
-/// point every home at a throwaway directory:
-/// ```sh
-/// env HOME=/tmp/x/home DSH_HOME=/tmp/x/home/.dsh CODEX_HOME=/tmp/x/home/.codex \
-///   CLAUDE_CONFIG_DIR=/tmp/x/home dsh web --port 0 --no-open
 /// DSH_LIVE_URL='http://127.0.0.1:41629/?token=...' dart test test/live_custom_mcp_test.dart
-/// ```
-/// The import step expects a Codex `[mcp_servers.echo]` with a command there.
 @Tags(['live'])
 library;
 
@@ -39,7 +27,6 @@ void main() {
     }
 
     expect((await list()).available, isTrue);
-    // Switched off, so the save writes the row without starting a server.
     const draft = McpServerDraft(
       name: 'live-docs',
       url: 'https://mcp.example.invalid/v1',
@@ -56,7 +43,6 @@ void main() {
     row = (await list()).servers.singleWhere((s) => s.id == row.id);
     expect(row.state, 'off');
 
-    // An edit without a new token keeps the stored one by reference.
     final edit = row.draft!;
     await client.saveCustomMcpServer(
       McpServerDraft(

@@ -1,4 +1,3 @@
-// Real published boot, Loader, ConfigEditor and temporary files; no HTTP or device.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile, lstat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -61,7 +60,7 @@ async function fixture(t, { relative = false, disabled = false, homeOverride, ho
   const read = () => readFile(patchPath, 'utf8');
   const defer = (method = 'edit') => {
     const gate = Promise.withResolvers(), entered = Promise.withResolvers();
-    gate.promise.catch(() => {}); // Observe the external peer even on an engine that does not await it.
+    gate.promise.catch(() => {});
     const result = editor[method](entry, (current, inherited) => {
       entered.resolve({ current, inherited });
       return gate.promise;

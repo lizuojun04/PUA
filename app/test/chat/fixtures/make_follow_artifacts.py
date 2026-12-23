@@ -55,7 +55,6 @@ snapshot = {"type": "snapshot",
             "header": {"version": 4, "id": "session-artifacts", "createdAt": T0, "cwd": WS, "isSeeded": False, "agentPreset": "standard"},
             "cursor": -1, "records": [], "hasMore": False, "projections": {"asOfSeq": -1, "values": {}}}
 
-# Turn 1: deliverables ---------------------------------------------------------
 ev(0, "turn/start", {"turn": 1})
 user(10, "做一份季度销售报告 PDF,配一张趋势图。", "rpc-1")
 tool(2000, 1, 1, "m-1-1", "c-script", "write", {"file_path": f"{WS}/make_report.py", "content": "import matplotlib\n"},
@@ -67,7 +66,6 @@ ev(9501, "deliverables/presented", {"turn": 1, "callId": "c-present", "files": f
 message(11000, 1, 4, "m-1-4", "报告和趋势图都好了。![趋势](<out/chart.png>)")
 ev(11010, "turn/end", {"turn": 1, "reason": {"kind": "completed"}})
 
-# Turn 2: fallback rules -------------------------------------------------------
 ev(20000, "turn/start", {"turn": 2})
 user(20010, "顺便做个展示网页,数据导出成表格。", "rpc-2")
 tool(22000, 2, 1, "m-2-1", "c-html", "write", {"file_path": "site/index.html", "content": "<h1>Q3</h1>\n"},
@@ -84,14 +82,12 @@ message(30000, 2, 6, "m-2-6",
         "参考图 ![趋势](out/trend.png),官网 [年报](https://example.com/annual.pdf),脚本见 [make_report.py](<make_report.py#L2>)。")
 ev(30010, "turn/end", {"turn": 2, "reason": {"kind": "completed"}})
 
-# Turn 3: phone output folder --------------------------------------------------
 ev(40000, "turn/start", {"turn": 3})
 user(40010, "把表格存到手机上。", "rpc-3")
 tool(42000, 3, 1, "m-3-1", "c-cp", "bash", {"command": "mkdir -p /sdcard/Download/DSH && cp out/summary.xlsx /sdcard/Download/DSH/"}, "")
 message(44000, 3, 2, "m-3-2", "已经放到手机的「下载/DSH」里了。")
 ev(44010, "turn/end", {"turn": 3, "reason": {"kind": "completed"}})
 
-# Turn 4: still running --------------------------------------------------------
 ev(50000, "turn/start", {"turn": 4})
 user(50010, "再出一版英文的。", "rpc-4")
 files4 = [{"path": f"{WS}/out/report-en.pdf"}]

@@ -1,6 +1,3 @@
-/// Physical carrier for one `dsh web` Host: launch-token login, the
-/// authority-bound session cookie, plain HTTP exchanges and the WebSocket
-/// upgrade, all sent with the right `Host` header and never an `Origin`.
 library;
 
 import 'dart:async';
@@ -15,19 +12,11 @@ import 'json.dart';
 import 'mcp_trace.dart';
 import 'models.dart' show SessionSummary;
 
-/// A JSON body the caller already encoded, sent as these exact bytes.
 final class DshEncodedJson {
   const DshEncodedJson(this.bytes);
   final Uint8List bytes;
 }
 
-/// Signed browser-session cookie minted by `GET /?token=<launch token>`.
-///
-/// It is bound to the exact `host:port` authority the login used and stays
-/// valid for 30 days by default, across `dsh web` restarts that keep the same
-/// `DSH_HOME` (the signing secret lives in `$DSH_HOME/.credentials.yaml`).
-/// The launch token itself changes every process start. Persist the cookie
-/// (it is a bearer credential: use secure storage) and re-login only on 401.
 class DshCookie {
   const DshCookie({required this.name, required this.value, required this.authority, this.expiresAt});
 
@@ -38,13 +27,10 @@ class DshCookie {
     expiresAt: asEpochMs(json['expiresAt']),
   );
 
-  /// `dsh-auth-<base64url(sha256(authority))>`.
   final String name;
 
-  /// `v1.<payload>.<signature>`; opaque to the client.
   final String value;
 
-  /// `host:port` the cookie is bound to; requests must send this `Host`.
   final String authority;
   final DateTime? expiresAt;
 
@@ -63,7 +49,6 @@ class DshCookie {
   String toString() => 'DshCookie($name for $authority, expires $expiresAt)';
 }
 
-/// The URL `dsh web` prints on stdout once it is ready, e.g.
 /// `dsh web: http://127.0.0.1:3080/?token=...`.
 class DshLaunchUrl {
   const DshLaunchUrl(this.baseUri, this.token);
@@ -71,8 +56,6 @@ class DshLaunchUrl {
   final Uri baseUri;
   final String token;
 
-  /// Accepts the whole `dsh web: <url>` line or a bare URL; `null` when no
-  /// URL with a `token` query parameter is present.
   static DshLaunchUrl? tryParse(String text) {
     final match = RegExp(r'https?://\S+').firstMatch(text);
     if (match == null) return null;
@@ -87,7 +70,6 @@ class DshLaunchUrl {
   }
 }
 
-/// One traced wire exchange; used by `bin/probe.dart --record`.
 class DshTraceEntry {
   DshTraceEntry(this.direction, this.channel, Object? data)
     : time = DateTime.now(),
@@ -95,10 +77,8 @@ class DshTraceEntry {
 
   final DateTime time;
 
-  /// `out` (client to Host) or `in`.
   final String direction;
 
-  /// `rpc`, `mux`, `http`.
   final String channel;
   final Object? data;
 
@@ -112,8 +92,6 @@ class DshTraceEntry {
 
 typedef DshTracer = void Function(DshTraceEntry entry);
 
-/// Explicit cancellation for one or more owned HTTP exchanges. Completed
-/// exchanges unsubscribe, so a long-lived owner does not retain old requests.
 final class DshHttpAbort {
   bool _aborted = false;
   final _listeners = <void Function()>{};
@@ -128,7 +106,6 @@ final class DshHttpAbort {
       try {
         listener();
       } catch (_) {
-        /* Continue cancelling the remaining requests. */
       }
     }
   }
@@ -145,7 +122,6 @@ final class DshHttpAbort {
   }
 }
 
-/// Raw HTTP response with the body fully read.
 class DshHttpResponse {
   const DshHttpResponse(
     this.statusCode,
@@ -157,21 +133,16 @@ class DshHttpResponse {
 
   final int statusCode;
 
-  /// Raw `Set-Cookie` header values.
   final List<String> setCookies;
 
-  /// Lower-cased media type without parameters (`application/json`).
   final String contentType;
 
-  /// The media type's parameters (`boundary` of a multipart body).
   final Map<String, String?> contentTypeParameters;
   final Uint8List body;
 
   String get text => utf8.decode(body, allowMalformed: true);
 }
 
-/// A single-use response body owned by one streaming exchange. Cancelling it
-/// retires that response and its abort listener; the connection remains usable.
 class DshHttpStreamResponse {
   DshHttpStreamResponse(this.statusCode, this.contentType, this.body, this._cancel);
 
@@ -183,26 +154,14 @@ class DshHttpStreamResponse {
   Future<void> cancel() => _cancel();
 }
 
-/// Reachability of the Host as seen by [DshConnection.checkHealth].
 enum DshHealth {
-  /// `GET /` with the cookie returned 200: the Host is up and the cookie works.
   ok,
 
-  /// The Host answered 401/403: up, but log in again (or fix `Host`).
   unauthorized,
 
-  /// Nothing answered (connection refused, DNS, timeout).
   unreachable,
 }
 
-/// HTTP + WebSocket carrier to one Host.
-///
-/// The Host fence requires a loopback or `--trusted-host` `Host` header,
-/// refuses any `Origin` that differs from `Host` and any
-/// `sec-fetch-site: cross-site`. `dart:io` sends no `Origin` by default; this
-/// class never adds one. Use [hostHeader] when the socket goes through a
-/// tunnel whose public name the Host does not trust: the Host only checks the
-/// header, so a tunnel that preserves it can present `127.0.0.1:<port>`.
 class DshConnection {
   DshConnection(
     Uri baseUri, {
@@ -228,10 +187,8 @@ class DshConnection {
   /// `http://127.0.0.1:3080` (plus an optional mount path, no trailing `/`).
   final Uri baseUri;
 
-  /// A separately closeable stream or download to this same Host.
   HttpClient newHttpClient() => hostHttpClient(baseUri)..connectionTimeout = connectTimeout;
 
-  /// Overrides the `Host` header (`host:port`); defaults to [baseUri]'s authority.
   final String? hostHeader;
   final Duration connectTimeout;
   final Duration requestTimeout;
@@ -248,18 +205,12 @@ class DshConnection {
   BackgroundListReads? _backgroundReads;
   bool _closed = false;
 
-  /// True only for the unmodified stock transport without a tracer or custom
-  /// HttpClient/HttpOverrides. Custom behavior continues through postJson.
   bool get canReadSessionsInBackground =>
       runtimeType == DshConnection && _usesDefaultHttp && !_closed && tracer == null && HttpOverrides.current == null;
 
-  /// Explicit opt-in used by the HTTP client. A worker owns this read's entire
-  /// HTTP chain and decode; closing this connection retires its pending reads.
   Future<List<SessionSummary>> readSessionsInBackground() async =>
       (await readListInBackground(BackgroundListKind.sessions)) as List<SessionSummary>;
 
-  /// Internal typed-list dispatch. Only the fixed read-only operations in
-  /// [BackgroundListKind] can use the worker; mutations keep the normal RPC.
   Future<Object?> readListInBackground(BackgroundListKind kind, {List<String> credentialRefs = const []}) {
     if (!canReadSessionsInBackground) throw StateError('background session reads are unavailable');
     return (_backgroundReads ??= BackgroundListReads()).read(
@@ -276,7 +227,6 @@ class DshConnection {
     );
   }
 
-  /// Current session cookie; set by [login] or restored from storage.
   DshCookie? cookie;
 
   final HttpClient _http;
@@ -284,7 +234,6 @@ class DshConnection {
   final bool _usesDefaultHttp;
   final _streams = <_DshHttpStream>{};
 
-  /// Authority the Host sees, which is also what the cookie is bound to.
   String get authority => hostHeader ?? _authorityOf(baseUri);
 
   bool get hasCookie => cookie != null;
@@ -297,12 +246,6 @@ class DshConnection {
     );
   }
 
-  /// The address to dial for [url] when it names this engine, by the address
-  /// this connection dials or the authority the engine knows itself by; null
-  /// for anything else. Only these may carry [cookie]. The result is always on
-  /// [baseUri], never the address in [url], and keeps [url]'s query as written.
-  /// Root-relative API paths inside this mount also name the engine; other
-  /// relative paths retain their workspace-file meaning in Markdown.
   Uri? ownUri(String url) {
     var uri = Uri.tryParse(url);
     if (uri == null || uri.userInfo.isNotEmpty) return null;
@@ -323,13 +266,6 @@ class DshConnection {
     return http.replace(scheme: http.scheme == 'https' ? 'wss' : 'ws');
   }
 
-  /// Exchanges the launch token for the session cookie.
-  ///
-  /// The token is only accepted on `GET /` (a single `token` parameter); the
-  /// Host answers `303 Location: ./` with
-  /// `Set-Cookie: dsh-auth-...=v1....; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict`.
-  /// A wrong token, a token from another process, or a token sent on another
-  /// path answers 401.
   Future<DshCookie> login(String token) async {
     final uri = resolve('/', {'token': token});
     _trace('out', 'http', {'method': 'GET', 'path': '/?token=<redacted>'});
@@ -353,11 +289,6 @@ class DshConnection {
     return minted;
   }
 
-  /// Cheap readiness probe: `GET /` with the cookie. `dsh web` prints its URL
-  /// line only after startup completes, and the WebSocket route is mounted
-  /// only after application readiness, so 200 here plus a `ready` frame on
-  /// `$events` mean the Host is fully usable. There is no dedicated health
-  /// endpoint in 0.2.0-rc.2.
   Future<DshHealth> checkHealth({Duration? timeout}) async {
     try {
       final response = await _exchange('GET', resolve('/'), followRedirects: false, timeout: timeout ?? connectTimeout);
@@ -371,7 +302,6 @@ class DshConnection {
     }
   }
 
-  /// POSTs one JSON body and returns the raw response (any status).
   Future<DshHttpResponse> postJson(String path, Object? body, {Duration? timeout}) {
     return _exchange(
       'POST',
@@ -382,11 +312,6 @@ class DshConnection {
     );
   }
 
-  /// An explicitly selected streaming POST, used by OH speech. It preserves
-  /// this connection's client, Host and cookie policy. Redirects are refused.
-  /// [headerTimeout] bounds connection/headers; [idleTimeout] bounds an active
-  /// body read and does not run while the consumer pauses for playback capacity.
-  /// Explicit null keeps a task's approval wait open until its owner aborts.
   Future<DshHttpStreamResponse> postJsonStream(
     String path,
     Object? body, {
@@ -404,12 +329,6 @@ class DshConnection {
     ).start();
   }
 
-  /// POSTs a known-length byte stream without buffering the upload. The
-  /// source is cancelled after [length] bytes, on failure, or when [abort]
-  /// fires. The returned response owns the same cancellation until closed.
-  /// [headerTimeout] bounds opening the request and waiting for response
-  /// headers separately. [uploadIdleTimeout] bounds a lack of upload progress,
-  /// not the total upload duration; both default to [requestTimeout].
   Future<DshHttpStreamResponse> postStream(
     String path,
     Stream<List<int>> bytes, {
@@ -435,7 +354,6 @@ class DshConnection {
     ).start();
   }
 
-  /// POSTs raw bytes (used for `session/uploadFileBinary`).
   Future<DshHttpResponse> postBytes(
     String path,
     List<int> bytes, {
@@ -458,10 +376,6 @@ class DshConnection {
     );
   }
 
-  /// Authenticated GET returning the raw response (any status), e.g. the
-  /// Host's `/api/file?path=…` file route. [headers] adds request headers
-  /// (`if-none-match`). Optional limits keep this connection's custom client
-  /// and proxy/TLS policy; existing callers retain the same defaults.
   Future<DshHttpResponse> get(
     String path, {
     Map<String, String>? query,
@@ -480,15 +394,6 @@ class DshConnection {
     );
   }
 
-  /// A bounded authenticated GET for media: no redirects (not even same
-  /// origin), at most [maxBytes] of body, one [timeout] for the whole read.
-  /// It runs on a client of its own, closed (with its socket) as soon as the
-  /// read ends or fails, so nothing half-read goes back to a pool; [get] is
-  /// unchanged. Throws [DshHttpException] for a redirect,
-  /// [DshProtocolException] past [maxBytes] and [DshTransportException] for a
-  /// timeout or a failed socket. When [autoUncompress] is enabled, the
-  /// streamed byte budget applies after decompression. The default preserves
-  /// the original binary-media behavior.
   Future<DshHttpResponse> getBounded(
     String path, {
     Map<String, String>? query,
@@ -497,7 +402,6 @@ class DshConnection {
     Duration timeout = const Duration(seconds: 30),
   }) => _getBounded(resolve(path, query), maxBytes: maxBytes, autoUncompress: autoUncompress, timeout: timeout);
 
-  /// Reads one bounded response, closing only this GET when its owner retires.
   Future<DshHttpResponse> getBoundedCancellable(
     String path, {
     required DshHttpAbort abort,
@@ -505,8 +409,6 @@ class DshConnection {
     required Duration timeout,
   }) => _getBounded(resolve(path), maxBytes: maxBytes, autoUncompress: false, timeout: timeout, abort: abort);
 
-  /// [getBounded] for a whole [url] that [ownUri] accepts. Anything else is
-  /// refused here, before a socket opens, so the cookie can't leave this engine.
   Future<DshHttpResponse> getBoundedOwn(
     String url, {
     required int maxBytes,
@@ -530,8 +432,6 @@ class DshConnection {
     final http = newHttpClient()..autoUncompress = autoUncompress;
     final unsubscribe = abort?._listen(() => http.close(force: true));
     var timedOut = false;
-    // One deadline for connecting, headers and body: closing the client
-    // fails whichever await is pending.
     final deadline = Timer(timeout, () {
       timedOut = true;
       http.close(force: true);
@@ -580,10 +480,6 @@ class DshConnection {
     }
   }
 
-  /// Opens the authenticated WebSocket (`/api/remote.mux`).
-  ///
-  /// A missing/expired cookie fails the upgrade with HTTP 401 and a fence
-  /// failure with 403; both surface as [DshHttpException].
   Future<WebSocket> connectWebSocket(String path, {Duration? timeout}) async {
     final headers = <String, Object>{if (cookie != null) 'Cookie': cookie!.header, 'Host': ?hostHeader};
     final uri = webSocketUri(path);
@@ -591,8 +487,6 @@ class DshConnection {
     try {
       return await WebSocket.connect(uri.toString(), headers: headers, customClient: _http)
           .then((socket) {
-            // A timeout does not cancel the upgrade. Own a late socket until it
-            // can be handed to the caller; closing HttpClient cannot reclaim it.
             if (abandoned || _closed) {
               unawaited(socket.close().catchError((_) {}));
               throw const DshClosedException('WebSocket connection abandoned');
@@ -632,7 +526,6 @@ class DshConnection {
     if (_ownsClient) _http.close(force: force);
   }
 
-  // ---------------------------------------------------------------------------
 
   void _trace(String direction, String channel, Object? data) {
     tracer?.call(DshTraceEntry(direction, channel, data));
@@ -657,13 +550,11 @@ class DshConnection {
     var settled = false;
     final unsubscribe = abort?._listen(() {
       if (settled) return;
-      // Cancelling a pending moveNext can look like normal EOF to run().
       cancelled.completeError(const DshClosedException('HTTP request cancelled'));
       unawaited(responseBody?.cancel().catchError((Object _) {}));
       try {
         request?.abort(const DshClosedException('HTTP request cancelled'));
       } catch (_) {
-        /* Already closed. */
       }
     });
     Future<DshHttpResponse> run() async {
@@ -671,14 +562,10 @@ class DshConnection {
       final req = request!;
       final deadlineError = expired;
       if (deadlineError != null) {
-        // openUrl can finish after the exchange deadline (for example, while
-        // queued for a connection). Own the aborted request without sending it.
         unawaited(req.done.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
         req.abort(deadlineError);
         throw deadlineError;
       }
-      // A cancellation can win the same way. Never attach the cookie or body to
-      // the late request.
       if (abort != null && (abort.isAborted || settled)) {
         unawaited(req.done.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
         req.abort(const DshClosedException('HTTP request cancelled'));
@@ -695,8 +582,6 @@ class DshConnection {
       }
       final response = await req.close();
       if (expired != null || abort?.isAborted == true) {
-        // close() can deliver headers after the caller has already left. The
-        // response now owns the socket, even if the request was aborted.
         await response.listen(null, onError: (Object _, StackTrace _) {}).cancel();
         throw expired ?? const DshClosedException('HTTP request cancelled');
       }
@@ -729,8 +614,6 @@ class DshConnection {
       );
     } on TimeoutException catch (error) {
       expired = error;
-      // Once headers arrived, request.abort no longer owns the response body.
-      // Start cancellation without extending the caller's total deadline.
       unawaited(responseBody?.cancel().catchError((Object _) {}));
       request?.abort(error);
       throw DshTransportException('$method ${uri.path} timed out', error);
@@ -794,17 +677,13 @@ class DshConnection {
       } else if (key == 'expires' && expiresAt == null) {
         try {
           expiresAt = HttpDate.parse(attrValue);
-        } on Object {
-          // Keep the cookie without an expiry rather than failing login.
-        }
+        } on Object catch (_) {}
       }
     }
     return DshCookie(name: name, value: value, authority: authority, expiresAt: expiresAt);
   }
 }
 
-/// One response owns its reader and cancellation for the complete body
-/// lifetime, including the interval after headers and before the first listen.
 final class _DshHttpStream {
   _DshHttpStream(this.connection, this.uri, List<int> payload, this.abort, this.headerTimeout, this.idleTimeout)
     : payload = payload,
@@ -920,8 +799,6 @@ final class _DshHttpStream {
           }
           await request.addStream(Stream.value(chunk));
           sent += chunk.length;
-          // Empty chunks are not progress. A slow producer or blocked socket
-          // still expires, while a large active upload has no total deadline.
           if (chunk.isNotEmpty && !_closed) _armDeadline(uploadIdleTimeout!, 'upload stalled');
         }
       } finally {
@@ -933,13 +810,9 @@ final class _DshHttpStream {
     if (upload != null) _armDeadline(headerTimeout, 'headers timed out');
     final response = await request.close();
     final reader = _reader = StreamIterator<List<int>>(response);
-    // StreamIterator does not listen until moveNext. Subscribe now so an
-    // abort after headers owns the socket even before the caller reads body.
-    // The iterator pauses after this single chunk until the caller advances.
     _first = reader.moveNext();
     unawaited(_first!.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
     if (_closed || abort.isAborted || connection._closed) {
-      // Headers may arrive after cancellation won. Own that late response too.
       await reader.cancel();
       throw _reason ?? const DshClosedException('HTTP request cancelled');
     }
@@ -984,7 +857,6 @@ final class _DshHttpStream {
     try {
       _request?.abort(reason);
     } catch (_) {
-      // The response may have completed between the caller and this cleanup.
     }
     return _retirement = Future.wait([
       if (_uploadReader case final upload?) upload.cancel(),

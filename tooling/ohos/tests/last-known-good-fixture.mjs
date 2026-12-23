@@ -5,7 +5,6 @@ import {tmpdir} from 'node:os';
 import vm from 'node:vm';
 import {fileIo,fileHash,util} from './runtime-storage-fixture.mjs';
 
-// Actual ETS methods; only SDK metadata and FS boundary are Linux fixtures.
 export async function modules(hook=async()=>{},bundleHash='hap-fixture-v1') {
  const ts=createRequire(resolve(process.env.OHOS_TYPESCRIPT_PREFIX,'package.json'))('typescript');
  const fio={...fileIo};

@@ -1,11 +1,3 @@
-// 用 GitHub 登录: the workshop's own sign-in (workshopAccountProvider), and the
-// same sheet for the account pull requests are read with (pullRequestAccountProvider).
-//
-// GitHub's device flow: the sheet asks for a code as it opens, shows it large
-// enough to read off, and one button copies it and opens GitHub's page for it.
-// The sheet then just waits and closes itself once the account is in; closing
-// it earlier stops waiting (the code expires unused on GitHub).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -26,7 +18,6 @@ Future<void> showWorkshopSignInSheet(BuildContext context) => showGitHubSignInSh
   lead: context.l10n.workshopSignInLead,
 );
 
-/// The device-flow sheet for [account], headed [title] and [lead].
 Future<void> showGitHubSignInSheet(
   BuildContext context, {
   required NotifierProvider<WorkshopAccountController, WorkshopAccountState> account,
@@ -53,8 +44,6 @@ class _SignInSheetState extends ConsumerState<_SignInSheet> {
   @override
   void initState() {
     super.initState();
-    // Providers may not change while widgets build or are torn down, so both
-    // the start here and the cancel below run just after.
     scheduleMicrotask(() => unawaited(_account.startSignIn()));
   }
 
@@ -142,7 +131,6 @@ class _SignInSheetState extends ConsumerState<_SignInSheet> {
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(color: colors.danger),
         ),
-        // A deployment without a GitHub app won't have one on a second try.
         if (error != WorkshopAccountError.unconfigured) ...[
           const SizedBox(height: 16),
           FilledButton(

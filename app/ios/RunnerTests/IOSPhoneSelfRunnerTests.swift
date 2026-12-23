@@ -3,8 +3,6 @@ import CryptoKit
 import XCTest
 @testable import Runner
 
-/// Exercises the actual Swift owner with a recording native transport. No DDI,
-/// XCTest service or phone action is simulated as having succeeded by these tests.
 @MainActor
 final class IOSPhoneSelfRunnerTests: XCTestCase {
   private struct Config: Decodable {
@@ -107,8 +105,6 @@ final class IOSPhoneSelfRunnerTests: XCTestCase {
     native.rejectStart = true
     var inspected = false
     native.inspectStart = { data, pairing in
-      // Only fresh synthetic bytes are compared; no credential bytes are used
-      // as assertion messages or copied into recorded launch metadata.
       XCTAssertTrue(pairing == record, "separate byte input changed")
       let metadata = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
       XCTAssertEqual(Set(metadata?.keys.map { $0 } ?? []), Set([
@@ -199,7 +195,6 @@ final class IOSPhoneSelfRunnerTests: XCTestCase {
     let pending = Task { await owner.prepare(current: { true }) }
     try await wait { native.configurations.count == 1 }
     pending.cancel()
-    // Ready can arrive before the cancelled waiter's defer executes.
     let late = try native.ready()
     if case .failure(.cancelled) = await pending.value {} else { XCTFail("cancelled startup unexpectedly succeeded") }
     XCTAssertEqual(native.stops, [1])
@@ -214,7 +209,6 @@ final class IOSPhoneSelfRunnerTests: XCTestCase {
     let ready = try native.ready(1)
     let nextResult = await next.value
     XCTAssertEqual(try nextResult.get(), ready)
-    // A replay from the retired native session cannot replace the current endpoint.
     _ = try native.ready(0)
     XCTAssertTrue(owner.owns(ready))
     owner.stop()
@@ -330,7 +324,6 @@ final class IOSPhoneSelfRunnerTests: XCTestCase {
   }
 
   func testDisabledNativeClientCannotConfigureOrPrepare() async {
-    // The test bundle and imported Runner can have different compile conditions.
     let owner = IOSPhoneSelfRunner(native: nil, pairingURL: URL(fileURLWithPath: "/unused/pairingFile.plist"),
       runnerBundleId: "test.dsh.PhoneRunner.xctrunner", targetBundleId: "test.dsh")
     XCTAssertFalse(owner.isConfigured)

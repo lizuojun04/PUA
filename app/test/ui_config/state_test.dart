@@ -1,7 +1,3 @@
-// ui.json as app state: per-host loads, reloads, the last good config on a
-// fatal read, the cold-start cache, 「恢复默认」 and the merged values with
-// their source. Plus the real local wiring end to end (temp rootfs + inotify).
-
 import 'dart:io';
 
 import 'package:dsh_app/plugins/seams/seat_models.dart' show SeatOverride, SeatOverrides;
@@ -179,12 +175,10 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(UiIgnoresController.prefsKey), contains('theme.mode'));
 
-    // Same value rewritten (formatting changed): still set aside.
     local.text('{"version":1,"theme":{"mode":"dark"},"density":"compact"}');
     await settle();
     expect(c.read(uiThemeModeProvider).fromUiJson, isFalse);
 
-    // A new value applies again, and the record is dropped.
     local.text('{"version": 1, "theme": {"mode": "light"}, "density": "compact"}');
     await settle();
     expect(c.read(uiThemeModeProvider).value, ThemeMode.light);

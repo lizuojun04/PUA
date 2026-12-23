@@ -1,6 +1,3 @@
-// 新建 Bot: a name, a role, how it works, a
-// color and a model; 「创建」 stays above the keyboard.
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart' hide SettingsSection;
@@ -69,7 +66,6 @@ class _NewBotPageState extends ConsumerState<NewBotPage> {
     super.dispose();
   }
 
-  /// The model it starts on: picked here, else the host's default.
   ModelSelection? _effectiveModel(DsBotTeam? team) {
     if (_model != null) return _model;
     final ref = team?.defaultModel;
@@ -252,7 +248,6 @@ class _NewBotPageState extends ConsumerState<NewBotPage> {
   }
 }
 
-/// The avatar before the Bot has a name: its color behind a quiet glyph.
 class _Placeholder extends StatelessWidget {
   const _Placeholder({required this.color});
 

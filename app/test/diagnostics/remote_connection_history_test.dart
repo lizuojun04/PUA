@@ -248,8 +248,6 @@ class _HeldProbe extends FakeTransport {
   }
 }
 
-// Keep the real link and asynchronous startup; only its selected periodic
-// timer is driven by events. No wall-clock wait or product test seam is used.
 class _PeriodicTimer implements Timer {
   _PeriodicTimer(this.callback);
   final void Function(Timer) callback;
@@ -465,8 +463,6 @@ void main() {
     final link = _ManualLink();
     final f = _Fixture(link);
     f.links[_relay] = _ManualLink();
-    // A normal status consumer may keep the actual link alive while the
-    // active-connection consumer is absent.
     final statusRow = f.container.listen(hostLinkStatusProvider(_ssh), (_, _) {});
     addTearDown(statusRow.close);
     await f.container.pump();

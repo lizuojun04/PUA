@@ -227,7 +227,7 @@ void main() {
         ('tap', null, 'Clock', 'Clock', false, false, 'same'),
         ('tap', 'Sent', null, 'Clock', false, false, 'same'),
         ('tap', 'Sent', 'Clock', 'Clock', false, false, 'same'),
-        ('tap', 'Sent', null, '按钮 Sent', false, false, 'same'), // An old unquoted row can look like the required label.
+        ('tap', 'Sent', null, '按钮 Sent', false, false, 'same'),
         ('tap', 'Sent', 'Clock', '按钮 Sent', false, false, 'same'),
         ('tap', 'Sent', 'Sent', 'Sent', null, false, 'same'),
         ('tap', 'Sent', 'Sent', 'Sent', true, false, 'same'),
@@ -235,7 +235,6 @@ void main() {
         ('key', 'Sent', 'Sent', 'Sent', null, false, 'same'),
         ('key', 'Sent', 'Sent', 'Sent', false, false, 'same'),
         ('tap', 'Sent', 'Sent', 'Sent', false, true, 'same'),
-        // Another app in front showing the expected text does not establish the original write.
         ('tap', 'Sent', 'Sent', 'Sent', false, false, 'different'),
         ('tap', 'Sent', 'Sent', 'Sent', false, false, 'same-label'),
         ('tap', 'Sent', 'Sent', 'Sent', false, true, 'renamed'),

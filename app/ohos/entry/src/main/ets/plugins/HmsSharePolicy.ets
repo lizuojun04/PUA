@@ -1,4 +1,3 @@
-// Pure share protocol and size/item budgets (no HMS Kit calls).
 import util from '@ohos.util';
 import uniformTypeDescriptor from '@ohos.data.uniformTypeDescriptor';
 import fileUri from '@ohos.file.fileuri';
@@ -136,13 +135,13 @@ export function externalShareUri(value: string, ownBundle: string): boolean {
 
 export function outgoingUtd(path: string, mime: string): string {
   let value = '';
-  try { value = uniformTypeDescriptor.getUniformDataTypeByMIMEType(mime); } catch (_error) { /* Try suffix. */ }
+  try { value = uniformTypeDescriptor.getUniformDataTypeByMIMEType(mime); } catch (_error) {  }
   if (!value || value.startsWith('flex.') || value === uniformTypeDescriptor.UniformDataType.FILE) {
     const name = path.substring(path.lastIndexOf('/') + 1);
     const dot = name.lastIndexOf('.');
     if (dot > 0) {
       try { value = uniformTypeDescriptor.getUniformDataTypeByFilenameExtension(name.substring(dot).toLowerCase()); }
-      catch (_error) { /* Generic file fallback is documented as a product inference. */ }
+      catch (_error) {  }
     }
   }
   return !value || value.startsWith('flex.') ? uniformTypeDescriptor.UniformDataType.FILE : value;

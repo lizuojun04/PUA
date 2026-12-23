@@ -19,9 +19,6 @@ final _tail = <int>[..._frame(_content), ..._frame(_finish), ..._frame('[DONE]')
 final _double = <int>[..._bom, ..._bom, ..._frame(_first), ..._tail];
 final _quoted = <int>[..._bom, ..._frame(_quotedContent), ..._frame(_finish), ..._frame('[DONE]')];
 
-// A UTF-8 decoder consumes exactly one initial BOM. Further BOMs belong to
-// the field or quoted value. These expectations follow the fixed ST parser
-// and the SSE/Encoding contracts; no ModelDelta producer is substituted.
 void main() {
   test('parser consumes one initial BOM and preserves later BOM field and content boundaries', () async {
     final normalEvents = [_content, _finish, '[DONE]'];
@@ -51,9 +48,6 @@ void main() {
       await h.endpoint.verifyOneRequest();
       final done = _expectCompleted(events);
 
-      // First defect-specific oracle, after common successful completion.
-      // The parent produces FIRST海🌊 with the same one POST and stop Done.
-      // A missing terminal, HTTP error or timeout does not reproduce this.
       expect(events.whereType<TavernTextDelta>().map((delta) => delta.text).join(), _text);
       await _expectStoredSuccess(h, done, _text);
     });
@@ -145,8 +139,6 @@ Iterable<List<int>> _chunks(List<int> bytes, String mode) sync* {
     }
     return;
   }
-  // All three possible leading BOMs are split. The CJK/emoji cuts are used
-  // when present; the finish-only case intentionally has no content marker.
   final cuts = <int>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, bytes.length};
   final marker = utf8.encode(_text);
   for (var index = 0; index <= bytes.length - marker.length; index++) {
@@ -208,25 +200,17 @@ class _Endpoint {
       paths.add(request.uri.path);
       requests.add(jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, Object?>);
       request.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
-      // These are exact original bytes and their real HTTP content length.
-      // Do not decode/re-encode them, reset the socket or assume chunk cuts.
       request.response.contentLength = bytes.length;
       request.response.persistentConnection = false;
       request.response.add(bytes);
       try {
         await request.response.close();
-      } on SocketException {
-        // The client can stop at DONE before this final close completes.
-        // Exact successful terminal and body checks remain mandatory.
-      } on HttpException {
-        // Only final response close is allowed to race client completion.
-      }
+      } on SocketException catch (_) {} on HttpException catch (_) {}
     } catch (error) {
       errors.add(error);
       try {
         await request.response.close();
       } catch (_) {
-        /* Keep the handler error. */
       }
     }
   }

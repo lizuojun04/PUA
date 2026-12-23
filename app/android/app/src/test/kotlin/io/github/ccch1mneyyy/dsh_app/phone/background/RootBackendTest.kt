@@ -45,7 +45,7 @@ class RootBackendTest {
         val state = RootState()
         var gate = 1L
         val queuedTicket = gate
-        gate++ // UI off runs after the caller's earlier check but before root admission.
+        gate++
         state.disconnect()
         assertNull(state.beginIfAllowed { queuedTicket == gate })
         assertEquals(RootStatus(), state.status())
@@ -150,7 +150,6 @@ class RootBackendTest {
     private fun awaitExit(process: Process) { assertTrue("owned child must exit", process.waitFor(3, TimeUnit.SECONDS)) }
 }
 
-/** A real JVM subprocess. It uses the exact production Frames class, never a Python stand-in. */
 object RootProcessChild {
     @JvmStatic fun main(args: Array<String>) {
         when (args.single()) {

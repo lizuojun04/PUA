@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:dsh_client/dsh_client.dart';
 
-/// SSH aliases belong to the selected machine. Only direct PUA connections
-/// over loopback (including an authenticated forward) carry the owner credential.
 Future<Map<String, bool>> hostHiveLinks(DshConnection connection, {String? alias, bool enabled = false}) async {
   final cookie = connection.cookie;
   final uri = connection.baseUri;

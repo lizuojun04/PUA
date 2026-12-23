@@ -1,11 +1,5 @@
 // Portions derived from Libraries.dev Metal (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// Preview frames, only when asked:
-//   flutter test test/fx/metal/metal_preview_test.dart --dart-define=FX_PREVIEW_OUT=<dir>
-// Writes <dir>/{dark,light}_NNN.png over ten seconds (the halo appearing and
-// wandering, a press on the circle at 3 s, the light sweep from 5.4 s) and
-// <dir>/sheet_flutter.png, a raw 140×40 crop of the material at t = 2 s for a
-// pixel comparison with the numpy port of the shader.
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -61,7 +55,7 @@ void main() {
     await capture(sheetKey, 'sheet_flutter', ratio: 4);
 
     const stepMs = 16;
-    const everySteps = 8; // a frame every 128 ms
+    const everySteps = 8;
     TestGesture? press;
     var frame = 0;
     for (var step = 0; step * stepMs <= 10000; step++) {
@@ -191,7 +185,6 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// The raw material over a 140×40 box at shader scale 1.6, chromatic dark, t = 2 s.
 class _SheetPainter extends CustomPainter {
   _SheetPainter(this.shading);
 

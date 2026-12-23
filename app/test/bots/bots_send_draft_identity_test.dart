@@ -84,7 +84,6 @@ void main() {
           await c.read(dsBotProvider.notifier).refresh();
           old.handlers['state'] = (_) => sampleTeam();
           await c.read(dsBotProvider.notifier).refresh();
-          // Both state transitions precede the next rendered frame.
         }
         final newInput = mode.endsWith('new input');
         if (mode == 'new input cleared') {

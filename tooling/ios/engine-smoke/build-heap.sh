@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Builds only the C observer; the prepared framework is supplied to heap-drive.mjs.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="${1:?output executable}"

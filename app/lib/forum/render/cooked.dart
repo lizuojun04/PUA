@@ -1,20 +1,3 @@
-// Reads a Discourse post's cooked HTML into blocks the forum page draws
-// natively.
-//
-// Why cooked HTML and not the raw Markdown: Discourse's own extensions are
-// resolved on the server and exist only in the cooked form — `[quote]` becomes
-// `<aside class="quote">` with the quoted user's avatar, `@name` a mention
-// link, `:emoji:` an <img alt=":name:">, a bare link on its own line a
-// server-fetched onebox card, `upload://` short URLs real (CDN) image URLs
-// with sizes, plus polls, local dates, hashtags and plugin markup. Rebuilding
-// all of that from raw would mean re-implementing Discourse's pipeline (and
-// an extra request per post: topic JSON carries only cooked).
-//
-// So: prose (paragraphs, headings, lists, code, tables) is turned back into
-// Markdown and drawn by the app's own MarkdownBody, exactly like a chat reply;
-// quotes, oneboxes, images, share codes, details and polls become their own
-// blocks with native widgets.
-
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 
@@ -27,13 +10,11 @@ sealed class CookedBlock {
   const CookedBlock();
 }
 
-/// Prose for MarkdownBody.
 final class CookedMarkdown extends CookedBlock {
   const CookedMarkdown(this.markdown);
   final String markdown;
 }
 
-/// `[quote="name, post:3, topic:12"]`.
 final class CookedQuote extends CookedBlock {
   const CookedQuote({
     this.username,
@@ -49,18 +30,15 @@ final class CookedQuote extends CookedBlock {
   final int? topicId;
   final int? postNumber;
 
-  /// Set when the quote comes from another topic.
   final String? topicTitle;
   final List<CookedBlock> body;
 }
 
-/// A link preview Discourse fetched for a bare URL.
 final class CookedOnebox extends CookedBlock {
   const CookedOnebox({required this.url, this.source, this.title, this.description, this.imageUrl});
 
   final Uri url;
 
-  /// The site (`github.com/discourse/discourse`).
   final String? source;
   final String? title;
   final String? description;
@@ -70,10 +48,8 @@ final class CookedOnebox extends CookedBlock {
 final class CookedImage extends CookedBlock {
   const CookedImage({required this.src, this.fullSrc, this.alt = '', this.width, this.height});
 
-  /// The (optimized) picture to draw.
   final Uri src;
 
-  /// The original, for the full-screen view.
   final Uri? fullSrc;
   final String alt;
   final int? width;
@@ -82,13 +58,11 @@ final class CookedImage extends CookedBlock {
   double? get aspectRatio => width != null && height != null && width! > 0 && height! > 0 ? width! / height! : null;
 }
 
-/// A pua share link: drawn as an install card.
 final class CookedShare extends CookedBlock {
   const CookedShare(this.link, {this.label});
 
   final ShareLink link;
 
-  /// The link's own text when the author gave one.
   final String? label;
 }
 
@@ -98,7 +72,6 @@ final class CookedDetails extends CookedBlock {
   final List<CookedBlock> body;
 }
 
-/// A poll, a video or anything else best seen on the web.
 final class CookedEmbed extends CookedBlock {
   const CookedEmbed({required this.kind, this.url, this.label});
 
@@ -109,7 +82,6 @@ final class CookedEmbed extends CookedBlock {
 
 enum CookedEmbedKind { poll, video, other }
 
-/// Reads [cooked] (relative URLs resolve against [base]).
 List<CookedBlock> parseCooked(String cooked, {required Uri base}) {
   final fragment = html.parseFragment(cooked);
   final reader = _Reader(base);
@@ -117,8 +89,6 @@ List<CookedBlock> parseCooked(String cooked, {required Uri base}) {
   return reader.finish();
 }
 
-/// The share links in [cooked], in order (for a post's cards without
-/// drawing it; tests).
 List<ShareLink> shareLinksIn(String cooked, {required Uri base}) {
   final out = <ShareLink>[];
   void walk(List<CookedBlock> blocks) {
@@ -145,7 +115,6 @@ class _Reader {
   final _out = <CookedBlock>[];
   final _md = StringBuffer();
 
-  /// Share links met inside the current paragraph, emitted after it.
   final _pendingShares = <CookedShare>[];
 
   List<CookedBlock> finish() {
@@ -185,7 +154,6 @@ class _Reader {
     return reader.finish();
   }
 
-  // ── Blocks ────────────────────────────────────────────────────────────────
 
   void blocks(List<dom.Node> nodes) {
     final inline = <dom.Node>[];
@@ -207,7 +175,7 @@ class _Reader {
   }
 
   static const _blockTags = {
-    'p', 'div', 'aside', 'blockquote', 'pre', 'ul', 'ol', 'table', 'hr', 'details', 'section', 'article', //
+    'p', 'div', 'aside', 'blockquote', 'pre', 'ul', 'ol', 'table', 'hr', 'details', 'section', 'article',
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'figure', 'iframe', 'video', 'audio', 'header', 'footer',
   };
 
@@ -281,7 +249,6 @@ class _Reader {
     }
   }
 
-  /// A plain `<blockquote>`: Markdown parts get `> `, the rest stays as is.
   void _quoteMarkdown(List<CookedBlock> body) {
     for (final block in body) {
       if (block is CookedMarkdown) {
@@ -292,8 +259,6 @@ class _Reader {
     }
   }
 
-  /// A paragraph's worth of inline nodes; images and share links inside it
-  /// split it into blocks.
   void _inlineRun(List<dom.Node> nodes) {
     final buffer = <dom.Node>[];
     void flushText() {
@@ -323,7 +288,6 @@ class _Reader {
     flushText();
   }
 
-  /// An image that should stand alone (not an emoji, not an avatar).
   CookedImage? _standaloneImage(dom.Element e) {
     if (e.classes.contains('lightbox-wrapper')) return _lightbox(e);
     if (e.localName == 'a' && e.classes.contains('lightbox')) return _lightbox(e);
@@ -433,7 +397,6 @@ class _Reader {
     return href == null ? null : forumResolve(base, href);
   }
 
-  // ── Markdown pieces ───────────────────────────────────────────────────────
 
   String _fence(dom.Element pre) {
     final code = pre.querySelector('code');
@@ -494,8 +457,6 @@ class _Reader {
         rows.add(cells);
       }
     }
-    // A table with an empty header row (common in Discourse "info" tables)
-    // reads better with its first row as the header.
     if (header.every((c) => c.isEmpty) && rows.isNotEmpty) header = rows.removeAt(0);
     final width = [header.length, for (final r in rows) r.length].fold(0, (a, b) => a > b ? a : b);
     if (width == 0) return '';
@@ -504,13 +465,11 @@ class _Reader {
     return [line(header), '|${List.filled(width, ' --- ').join('|')}|', for (final r in rows) line(r)].join('\n');
   }
 
-  /// Inline nodes → Markdown.
   String _inline(List<dom.Node> nodes) {
     final out = StringBuffer();
     for (final node in nodes) {
       out.write(_inlineNode(node));
     }
-    // Collapse runs of spaces HTML would collapse, but keep hard breaks.
     return out
         .toString()
         .replaceAll(RegExp(r'[ \t]+'), ' ')
@@ -574,13 +533,11 @@ class _Reader {
       return '';
     }
     if (url.scheme != 'http' && url.scheme != 'https' && url.scheme != 'mailto') return label;
-    // Heading anchors and other empty links draw nothing.
     if (label.isEmpty) return '';
     final target = url.toString().replaceAll(' ', '%20').replaceAll('(', '%28').replaceAll(')', '%29');
     return '[$label]($target)';
   }
 
-  /// Share links written as plain text (not linkified).
   void _findShareText(String text) {
     if (!text.contains('share')) return;
     final link = ShareLink.find(text);
@@ -612,7 +569,6 @@ class _Reader {
 
   static String _escape(String text) => text.replaceAllMapped(_special, (m) => '\\${m[1]}');
 
-  /// Text that would start a list or heading at a line start.
   static String _escapeLineStarts(String text) =>
       text.replaceAllMapped(RegExp(r'(^|\\\n)(\s*)([-+=]|\d+[.)])(?=\s)', multiLine: true), (m) {
         final marker = m[3]!;

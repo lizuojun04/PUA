@@ -5,12 +5,8 @@ import { syncBuiltinESMExports } from 'node:module';
 
 const [mode, filename] = process.argv.slice(2);
 if (mode === 'fail-claim') process.on('SIGXFSZ', () => {});
-// A message listener references the child IPC channel while the explicit gate
-// is held; an unresolved Promise alone does not keep Node running.
 if (mode === 'hold-main' || mode === 'hold-claim' || mode === 'contend') process.on('message', () => {});
 
-// Pause only after a real exclusive claim write succeeds. Both entry points
-// delegate the real filesystem operation before reporting the gate.
 if (mode === 'hold-claim') {
   const pause = async path => {
     if (!String(path).includes('.takeover-')) return;

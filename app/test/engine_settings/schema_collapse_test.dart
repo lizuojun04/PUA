@@ -13,15 +13,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-/// The row (of any kind) a title sits in.
 Finder rowOf(String title) => find.ancestor(of: find.text(title), matching: find.byType(EngineFieldRow)).first;
 
-/// The card a widget sits in.
 Rect cardOf(WidgetTester tester, Finder child) =>
     tester.getRect(find.ancestor(of: child, matching: find.byType(GlassSurface)).first);
 
-/// Where the centre of the chevron's ink is on screen: a fixed point of its
-/// glyph, so a turned caret is measured at the same place as a still one.
 Offset chevronInk(WidgetTester tester, Finder row) {
   final chevron = find.descendant(
     of: row,

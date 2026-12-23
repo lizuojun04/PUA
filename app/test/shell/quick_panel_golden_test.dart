@@ -1,9 +1,3 @@
-// Golden screenshots of 快捷入口 over the real chat, and of the sheet that picks
-// its rows: at a phone's width, then at 320 dp with 1.3× text, some in English
-// (its labels are the longest), every destination listed.
-//
-//   flutter test --update-goldens test/shell/quick_panel_golden_test.dart
-
 import 'dart:ui' show GestureSettings;
 
 import 'package:dsh_app/state/adaptive_layout_state.dart';
@@ -22,7 +16,6 @@ import 'adaptive/support.dart';
 
 const _everything = DrawerDestination.values;
 
-/// The home screen, panel closed, as [homeApp] builds it, English on request.
 Future<void> _pumpHome(
   WidgetTester tester, {
   required Size size,
@@ -34,7 +27,6 @@ Future<void> _pumpHome(
   if (english) useEnglish();
   SharedPreferences.setMockInitialValues({QuickPanelController.itemsKey: ?items?.map((d) => d.name).toList()});
   useWindow(tester, size);
-  // Android's touch slop, as the swipe sees it on a phone.
   tester.view.gestureSettings = const GestureSettings(physicalTouchSlop: 16);
   if (textScale != 1) {
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -52,7 +44,6 @@ Future<void> _pumpHome(
   await pumpFrames(tester, 8);
 }
 
-/// The panel pulled all the way over, by a real swipe.
 Future<void> _pullPanel(WidgetTester tester, Size size) async {
   final finger = await tester.startGesture(Offset(size.width * 0.75, size.height / 2));
   for (var i = 0; i < 40; i++) {

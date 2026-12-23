@@ -23,20 +23,6 @@ import 'setup_progress.dart';
 
 enum _SetupView { choose, waiting, installing, done, failed }
 
-/// Unpacks the bundled Linux runtime (about 150 MB of xz into about 750 MB;
-/// the exact figures are in its manifest, see `local_footprint.dart`).
-///
-/// The screen is meant to be calm: one slowly filling halo, a percentage, one
-/// short line about what is happening, and a rough time estimate. Logs are one
-/// tap away but never on screen by default. On failure the halo turns the danger
-/// colour and the page offers retry, logs and a diagnostics export.
-///
-/// With [choose], a runtime that is not there yet is not installed at once:
-/// the page first asks where DSH runs, on this phone or on a remote host
-/// ([RuntimeChoiceView]).
-///
-/// With [waiting], it is first run's last stop: everything else is set and
-/// only the unpack is left.
 class RuntimeSetupPage extends ConsumerStatefulWidget {
   const RuntimeSetupPage({
     super.key,
@@ -48,25 +34,16 @@ class RuntimeSetupPage extends ConsumerStatefulWidget {
     this.leading,
   });
 
-  /// Called once, shortly after the runtime is installed.
   final VoidCallback onDone;
 
-  /// Ask first (first run): this phone or a remote host.
   final bool choose;
 
-  /// The way to a remote host instead of installing: the second choice
-  /// ([choose]) and, after a failed install, a quiet 「改用远程主机」.
   final VoidCallback? onRemote;
 
-  /// Picked 「本机」 in the choice: the caller starts the unpack and moves on
-  /// while it runs. Null: this page installs and shows the progress.
   final VoidCallback? onLocal;
 
-  /// Set up while unpacking and done with it: the progress says it will go
-  /// on by itself (and, when it can, that a notification will say so).
   final bool waiting;
 
-  /// Top-left key (the back key when opened from settings).
   final Widget? leading;
 
   @override
@@ -79,10 +56,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
   Timer? _finishTimer;
   bool _notifyPrimed = false;
 
-  /// The person picked 「本机」 (or nothing was asked): leaves the choice.
   bool _installRequested = false;
 
-  /// Asks where DSH runs before installing.
   bool get _asks => widget.choose && widget.onRemote != null;
 
   @override
@@ -97,11 +72,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
     });
   }
 
-  /// Through the one entry ([runtimeInstallProvider]): a request while an
-  /// unpack is on its way is that same unpack.
   void _install({bool dropKept = false}) {
     setState(() => _installRequested = true);
-    // Sample the time left from the start.
     ref.read(installEtaProvider);
     unawaited(ref.read(runtimeInstallProvider.notifier).install(dropKept: dropKept));
   }
@@ -127,9 +99,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
 
   void _primeNotifications(RuntimeProgressEvent? progress) {
     if (progress == null || _notifyPrimed) return;
-    // Reading the status creates the notification channels, which is what
-    // raises Android 13's permission prompt: let it come while this page
-    // waits rather than over the connect step.
     _notifyPrimed = true;
     unawaited(ref.read(notifyChannelProvider).status());
   }
@@ -137,7 +106,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
   void _scheduleFinish() {
     if (_finishing) return;
     _finishing = true;
-    // Let the ring fill, 100 and then the check land, and the light go out before moving on.
     _finishTimer = Timer(const Duration(milliseconds: 1400), () {
       if (mounted) widget.onDone();
     });
@@ -157,7 +125,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
     if (view == _SetupView.done) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleFinish());
     }
-    // Choosing → installing slides forward like a step of its own.
     return OnboardingSwitcher(
       child: view == _SetupView.choose
           ? RuntimeChoiceView(
@@ -200,15 +167,12 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
       _SetupView.failed => humanizeRuntimeError(state.status.error) ?? l10n.shellRuntimeExtractFailed,
     };
     final meta = view == _SetupView.installing ? installMetaLine(l10n, progress, ref.watch(installEtaProvider)) : null;
-    // Set up and waiting: when a notification can say it's done, say so. HarmonyOS
-    // has none for it, and suspends the app if it leaves the screen.
     final ohos = ref.watch(operatingSystemProvider) == 'ohos';
     final notifies =
         !ohos &&
         widget.waiting &&
         ref.watch(notifySystemStatusProvider.select((s) => s.value?.native == true && s.value?.enabled == true));
 
-    // A phone on its side: a smaller ring, so the page fits without scrolling.
     final short = MediaQuery.sizeOf(context).height < WindowClass.compactHeight;
     return OnboardingScaffold(
       leading: widget.leading,
@@ -220,7 +184,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             size: short ? 128 : 184,
             strokeWidth: 4,
             color: view == _SetupView.failed ? colors.danger : null,
-            // The percentage reads the ring as drawn, so the two climb together.
             builder: (context, shown, _) => AnimatedSwitcher(
               duration: AppMotion.of(context, AppMotion.emphasized),
               switchInCurve: AppMotion.enter,
@@ -229,7 +192,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
                 child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(animation), child: child),
               ),
               child: switch (view) {
-                // One figure from the unpack to done: it rolls on to 100 with the ring, then the check.
                 _SetupView.installing || _SetupView.done => SetupFigure(
                   key: const ValueKey('figure'),
                   value: shown,
@@ -291,7 +253,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
           ),
           const SizedBox(height: 8),
           Center(
-            // Quiet like the links below it: a way to get help, not the next step.
             child: TextButton(
               onPressed: () => unawaited(showDiagnosticsExportSheet(context)),
               style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
@@ -299,7 +260,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             ),
           ),
         ] else
-          // One quiet line instead of a card: what matters while it runs.
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -328,7 +288,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             ),
           )
         else if (state.status.keepFailed)
-          // The way out when kept files cannot go back: quiet, in the log link's place.
           Center(
             child: TextButton(
               onPressed: () => _install(dropKept: true),
@@ -337,7 +296,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             ),
           )
         else if (widget.onRemote case final onRemote?)
-          // Storage full, a broken package…: the other way in, just as quiet.
           Center(
             child: TextButton(
               onPressed: onRemote,
@@ -350,7 +308,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
   }
 }
 
-/// Glass sheet with the live runtime log (setup and engine screens).
 Future<void> showRuntimeLogSheet(BuildContext context, {String? title}) {
   return showAppSheet<void>(
     context,

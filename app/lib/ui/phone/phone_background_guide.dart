@@ -6,8 +6,6 @@ import '../common/app_dialog.dart';
 
 const phoneBackgroundGuideSeenKey = 'phone_background_guide_seen_v1';
 
-/// Advice for the phone-control feature; opens only the standard App info
-/// entry when chosen. Vendor menu names vary, so no private Intent is assumed.
 Future<bool> showPhoneBackgroundGuide(BuildContext context, PhoneDevice device) async {
   final manufacturer = device.manufacturer?.toLowerCase() ?? '';
   final vendorHint = ['vivo', 'iqoo', 'xiaomi', 'redmi'].any(manufacturer.contains);

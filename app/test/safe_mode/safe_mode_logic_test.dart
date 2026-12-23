@@ -1,6 +1,3 @@
-// Safe mode, Dart side: parsing the native status, the failure card's decision table,
-// the repair prompt, and the platform-channel calls.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/engine_control.dart';

@@ -1,10 +1,6 @@
-// The stdio MCP server the agent hub lends its sessions (dsh-ask.js): one
-// tool, ask_dsh, forwarded to DSH's loopback endpoint. Newline-delimited
-// JSON-RPC, no dependencies.
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
-// The endpoint and its token stay in ask.json: command lines can be read by others.
 const [, , file, key, cwd] = process.argv;
 const { url, token } = JSON.parse(readFileSync(file, 'utf8'));
 const PROGRESS_INTERVAL_MS = 30_000;
@@ -32,7 +28,6 @@ const send = message => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0',
 async function ask(id, { prompt = '', session_id: sessionId } = {}, progressToken) {
   const abort = new AbortController();
   calls.set(id, abort);
-  // Keeps a long DSH turn from looking stalled; counts updates, not work done.
   let progress = 0;
   const timer = progressToken === undefined ? undefined : setInterval(() => {
     send({ method: 'notifications/progress', params: { progressToken, progress: ++progress, message: 'Waiting for DSH' } });
@@ -53,7 +48,6 @@ async function ask(id, { prompt = '', session_id: sessionId } = {}, progressToke
         : `(DSH session_id: ${body.sessionId})`;
     return { content: [{ type: 'text', text: body.text ? `${body.text}\n\n${note}` : note }] };
   } catch (error) {
-    // A cancelled call gets no reply.
     return abort.signal.aborted ? undefined : { content: [{ type: 'text', text: `DSH failed: ${error.message}` }], isError: true };
   } finally {
     clearInterval(timer);
@@ -80,6 +74,5 @@ createInterface({ input: process.stdin }).on('line', line => {
     send({ id, error: { code: -32601, message: `method not found: ${method}` } });
   }
 }).on('close', () => {
-  // The agent went away: drop its calls, which withdraws their DSH work.
   for (const abort of calls.values()) abort.abort();
 });

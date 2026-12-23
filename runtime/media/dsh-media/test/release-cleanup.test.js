@@ -114,7 +114,6 @@ test('a failed prepare with no store still retains a real release error', async 
 });
 
 
-// Keep the actual admission/core/store from fixture; only host registration is local.
 async function imageTool(t, f) {
   const registered = new Map();
   const ctx = {
@@ -155,7 +154,6 @@ test('image tool preserves cleanup_failed when its second unsent release fails',
   let stage;
   f.context.resolveCredential = async () => {
     stage = await f.preparedStage();
-    // Both real ledger access and real store cleanup fail at this shared parent.
     await chmod(f.directory, 0o000);
     return 'synthetic-not-a-real-key';
   };

@@ -1,5 +1,3 @@
-// Model channels against the vendored dsh-TUI stores and a fake pi package on
-// PATH, in a temporary home: no real agent, credential, key or network.
 import assert from 'node:assert/strict';
 import { credentialScopeOf } from '../agent-host/lib/agents/api-keys.js';
 import { createServer } from 'node:http';
@@ -16,7 +14,6 @@ const KEY = 'dsh-test-key-0000000000wxyz';
 const NEW_KEY = 'dsh-test-key-1111111111$new';
 const OTHER = 'dsh-test-key-2222222222oooo';
 
-// pi keeps credentials in <agent dir>/auth.json as { provider: { type, key } }, as pi 1.10.0 does.
 const FAKE_SDK = `
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,7 +48,6 @@ function fixture(t) {
   const bin = join(root, 'bin');
   const agentDir = join(root, 'pi');
   mkdirSync(agentDir);
-  // npm's global layout: the package beside the bin directory's shim (Windows) or symlink (POSIX).
   const pkg = join(bin, 'node_modules', '@earendil-works', 'pi-coding-agent');
   mkdirSync(join(pkg, 'dist', 'bundle'), { recursive: true });
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@earendil-works/pi-coding-agent', type: 'module', main: './dist/index.js' }));
@@ -87,7 +83,6 @@ function fixture(t) {
     token: ref => vendor.fileChannelTokens().read(ref),
     async run(message) {
       const reply = await runAgentCommand(commands, { id: 1, ...message });
-      // A key goes up once and never comes back.
       assert.doesNotMatch(JSON.stringify(reply), /dsh-test-key/);
       return reply;
     },
@@ -116,7 +111,6 @@ test('a channel fits the agents its protocols reach; a one-route agent runs on i
   assert.deepEqual(off.result.channel.uses, []);
   assert.deepEqual(f.native('claude'), { channels: [] });
 
-  // As the backend list last detected them, with independent OAuth and runtime metadata.
   await f.hub.list();
   const listed = await f.run({ op: 'channels' });
   assert.deepEqual(listed.result.targets.map(({ backend, label, installed, mode, account, active, nativeProtocol, gatewayActive, liveCount }) => ({
@@ -140,7 +134,6 @@ test('pi holds a channel as its own provider key or as a custom endpoint, and le
   await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'acp:pi', on: false });
   assert.deepEqual(f.piAuth(), {});
 
-  // A provider whose sign-in wants more than the key does not take it, and no longer fits.
   await f.run({ op: 'channel-save', name: 'Gateway', endpoints: {}, piProvider: 'gateway', key: OTHER });
   assert.equal((await f.run({ op: 'channel-use', channelId: 'gateway', backend: 'acp:pi', on: true })).error.code, 'channel-unfit');
   assert.deepEqual(f.piAuth(), {});
@@ -163,7 +156,6 @@ test('a changed key reaches every agent that uses the channel', async t => {
   assert.deepEqual([edited.result.channel.uses, edited.result.channel.keyTail], [['claude', 'acp:pi'], '$new']);
   const row = f.native('claude').channels[0];
   assert.deepEqual([f.token(row.tokenRef), row.env.ANTHROPIC_MODEL], [NEW_KEY, 'deepseek-reasoner']);
-  // pi reads `$` as the start of a variable reference.
   assert.deepEqual(f.piAuth(), { deepseek: { type: 'api_key', key: NEW_KEY.replace('$', '$$$$') } });
 });
 
@@ -196,10 +188,8 @@ test('keys saved through the older ops become channels, one per service and key,
       models: ['deepseek-chat', 'deepseek-reasoner'], keyTail: 'wxyz', fits: ['claude', 'acp:pi'], uses: ['claude', 'acp:pi'] },
     { id: 'gemini', name: 'Gemini', endpoints: { gemini: '' }, models: [], keyTail: 'oooo', fits: ['acp:agy'], uses: [] },
   ]);
-  // Listing again adopts nothing more.
   assert.deepEqual((await f.run({ op: 'channels' })).result.channels, listed);
 
-  // The older ops change what the channel reports, and a change to the channel reaches the row they made.
   await f.run({ op: 'api-key-use', backend: 'claude', keyId: null });
   await f.run({ op: 'channel-save', channelId: 'deepseek', name: 'DeepSeek', endpoints: listed[1].endpoints, models: ['deepseek-chat'], key: NEW_KEY });
   assert.deepEqual((await f.run({ op: 'api-keys', backend: 'acp:pi' })).result.keys, [{ id: 'ds', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com',
@@ -241,11 +231,9 @@ test('a service is asked which models it serves, with the key typed or the saved
   const ask = fields => f.run({ op: 'channel-models', ...fields });
 
   assert.deepEqual((await ask({ endpoints: { openai: `${base}/v1` }, key: KEY })).result, { models: ['a-model', 'b-model'] });
-  // A service speaking Anthropic's protocol that wants a bearer is asked a second time.
   assert.deepEqual((await ask({ endpoints: { anthropic: `${base}/claude` }, key: KEY })).result, { models: ['claude-like'] });
   assert.deepEqual(seen.slice(-2), [['/claude/v1/models?limit=1000', KEY], ['/claude/v1/models?limit=1000', `Bearer ${KEY}`]]);
   assert.deepEqual((await ask({ endpoints: { gemini: `${base}/google` }, key: KEY })).result, { models: ['gemini-chat'] });
-  // The first address that lists anything answers.
   assert.deepEqual((await ask({ endpoints: { anthropic: `${base}/none`, openai: `${base}/v1` }, key: KEY })).result, { models: ['a-model', 'b-model'] });
 
   for (const [fields, detail] of [
@@ -258,7 +246,6 @@ test('a service is asked which models it serves, with the key typed or the saved
   }
   assert.equal((await ask({ endpoints: { openai: `${base}/v1` } })).error.code, 'bad-request');
 
-  // A saved channel is asked with its own key.
   await f.run({ op: 'channel-save', name: 'Relay', endpoints: { openai: `${base}/v1` }, models: ['a-model'], key: KEY });
   assert.deepEqual((await ask({ channelId: 'relay', endpoints: { openai: `${base}/v1` } })).result, { models: ['a-model', 'b-model'] });
   assert.equal((await ask({ channelId: 'nope', endpoints: { openai: `${base}/v1` } })).error.code, 'unknown-channel');

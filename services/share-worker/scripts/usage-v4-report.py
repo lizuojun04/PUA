@@ -31,8 +31,6 @@ READY = "has_base = 1 AND has_counts = 1 AND has_values = 1"
 def daily_query(first, last, span, source="chat_log"):
     lower, upper = {"chat_log": (1, 2), "tavern": (2, 4),
                     "companion": (4, 6), "engine": (27, 29)}[source]
-    # Missing expected bits prove a source unavailable. Historic engine bits
-    # overlapped crash/anr, so present bits alone cannot prove it was expected.
     unavailable = (f"has_base = 1 AND mask != 1 AND has_counts = 0 AND has_values = 0 "
                    f"AND mask % {1 << upper} < {(1 << upper) - (1 << lower)}")
     fields = [
@@ -130,7 +128,6 @@ def summarize_retention(cohort, row, today):
     sample = row.get("max_sample_interval", 0)
     result = {"day": str(cohort), "cohort_size": size or None, "max_sample_interval": sample or None}
     for n in (1, 7):
-        # Even a mature cohort can be incomplete when the query reports sampling.
         mature = (today - cohort).days > n + 7
         count = row.get(f"returned_d{n}", 0)
         result[f"d{n}_mature"] = mature

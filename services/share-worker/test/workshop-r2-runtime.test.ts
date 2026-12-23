@@ -1,5 +1,3 @@
-// Native local workerd/R2 API behavior. outboundService stands in for api.github.com;
-// no real key, external request, Cloudflare account or deployed bucket is used.
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';

@@ -6,7 +6,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual rootfs activation, including the retry states; no copied swap algorithm. */
 class DirectUpgradeAliasTest {
     private val base = Files.createTempDirectory("direct-upgrade").toFile()
     private val root = File(base, "rootfs")

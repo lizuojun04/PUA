@@ -1,4 +1,3 @@
-// Explicit owner runner: capability absence is BLOCKED (exit 2), never success.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ownerPrerequisites } from '../fixtures/companion-receipts-engine.mjs';

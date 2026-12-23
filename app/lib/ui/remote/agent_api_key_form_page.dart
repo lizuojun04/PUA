@@ -1,9 +1,3 @@
-// 添加 / 编辑 API Key for Claude, Codex or agy, laid out as 添加渠道 is: the
-// service (official, a compatible vendor, or a custom endpoint) and model,
-// then the address and the key; one pinned 「保存」. agy takes a Gemini key
-// alone: no address, no model. The Host keeps the key;
-// nothing here stores it, and after saving only its last characters come back.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -27,8 +21,6 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Where a key can point. Base URLs and models are the ones each vendor's own
-/// Claude / Codex guide sets; [name] is how the Host lists the key.
 typedef _Preset = ({String name, String baseUrl, String model});
 
 const _claudeOfficial = (name: 'Anthropic', baseUrl: 'https://api.anthropic.com', model: '');
@@ -37,12 +29,9 @@ const _claudeVendors = <_Preset>[
   (name: 'Kimi', baseUrl: 'https://api.moonshot.cn/anthropic', model: 'kimi-k3[1m]'),
   (name: '智谱 GLM', baseUrl: 'https://open.bigmodel.cn/api/anthropic', model: 'glm-5.4[1m]'),
 ];
-// Codex only speaks the Responses API, which few relays serve.
 const _codexOfficial = (name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: '');
-// Reaches agy as GEMINI_API_KEY; the Host keeps no address for it.
 const _gemini = (name: 'Gemini', baseUrl: '', model: '');
 
-/// The protocols a custom endpoint of pi's can speak, as pi names them.
 const _endpointApis = [
   (api: 'openai-completions', label: 'OpenAI'),
   (api: 'openai-responses', label: 'OpenAI Responses'),
@@ -50,17 +39,13 @@ const _endpointApis = [
   (api: 'google-generative-ai', label: 'Gemini'),
 ];
 
-/// Pops with the Host's keys once saved; the saved key is the one new chats use.
 class AgentApiKeyFormPage extends ConsumerStatefulWidget {
   const AgentApiKeyFormPage({super.key, required this.backend, required this.saved, this.existing});
 
-  /// `claude`, `codex` or `acp:agy`; `acp:pi` for one of its custom endpoints.
   final String backend;
 
-  /// What the Host already has: a key saved under the same name is replaced.
   final AgentApiKeys saved;
 
-  /// The key being edited; its secret is typed again (the Host never sends it).
   final AgentApiKey? existing;
 
   @override
@@ -68,7 +53,6 @@ class AgentApiKeyFormPage extends ConsumerStatefulWidget {
 }
 
 class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with FieldPaste<AgentApiKeyFormPage> {
-  /// agy: a Gemini key, with no address or model to fill.
   late final _keyOnly = widget.backend == 'acp:agy';
   late final _official = switch (widget.backend) {
     'claude' => _claudeOfficial,
@@ -77,14 +61,11 @@ class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with 
   };
   late final _vendors = widget.backend == 'claude' ? _claudeVendors : const <_Preset>[];
 
-  /// pi: an address of the person's own, with the protocol it speaks, a name
-  /// to list it under and the models it serves (pi cannot ask it for them).
   late final _endpoint = widget.backend == 'acp:pi';
   final _label = TextEditingController();
   late var _api = widget.existing?.api ?? _endpointApis.first.api;
   String? _modelError;
 
-  /// Null: 自定义.
   _Preset? _preset;
   final _url = TextEditingController();
   final _key = MaskedTextController();
@@ -139,8 +120,6 @@ class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with 
     if (!_saving) setState(() => _fill(preset));
   }
 
-  /// A preset's name; a custom endpoint keeps the name it was saved under, a
-  /// new one is listed under its host.
   String get _name => switch ((_endpoint && _label.text.trim().isNotEmpty ? _label.text.trim() : null) ??
       _preset?.name ??
       (_preset == null ? widget.existing?.name : null) ??

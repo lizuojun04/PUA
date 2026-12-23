@@ -1,5 +1,3 @@
-// The drawer's conversation row and section label.
-
 import 'package:flutter/material.dart';
 
 import '../../../feel/feel.dart';
@@ -11,11 +9,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../sessions_drawer.dart' show sessionSelectionColor;
 
-/// One conversation row: 44 high, the highlight on the 10 line, the title on
-/// the 20 line (plus [indent] inside a folder). At the end, one marker at
-/// most: what it waits for (待确认 / 待回答), a breathing dot while it works,
-/// or a quiet dot when it moved on since it was last seen. In multi-select a
-/// check slides in before the title.
 class SessionTile extends StatelessWidget {
   const SessionTile({
     super.key,
@@ -35,31 +28,24 @@ class SessionTile extends StatelessWidget {
   final String title;
   final bool running;
 
-  /// The open conversation (soft fill; ignored while selecting).
   final bool current;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final PendingKind? pending;
   final bool unread;
 
-  /// Shown as a small pin (inside folders; elsewhere 置顶 says it).
   final bool pinned;
 
-  /// Content inset from the 20 line (folder members: [folderIndent]).
   final double indent;
   final bool selecting;
   final bool selected;
 
   static const height = 44.0;
 
-  /// A folder's glyph (20) plus its gap (10): members' titles line up with
-  /// the folder's name.
   static const folderIndent = 30.0;
 
-  /// Width of the check slot while selecting (a 20 circle and a 10 gap).
   static const checkSlot = 30.0;
 
-  /// Size of the quiet markers at the end of the row.
   static const dot = 7.0;
 
   @override
@@ -87,7 +73,6 @@ class SessionTile extends StatelessWidget {
       if (pending == null && !running && unread) l10n.shellUnread,
       if (pinned) l10n.shellPinned,
     ].join(l10n.shellSemanticsSeparator);
-    // Touch and screen reader alike. Felt here: InkWell's own feedback is off for the long press.
     final tap = feelTap(onTap);
     final press = feelPress(onLongPress);
     return Semantics(
@@ -106,11 +91,8 @@ class SessionTile extends StatelessWidget {
           child: InkWell(
             onTap: tap,
             onLongPress: press,
-            // The long press is felt above; InkWell's own would buzz a second time.
             enableFeedback: press == null,
             customBorder: shape,
-            // Ink (not a container's decoration), so the splash draws over the
-            // fill; the fill fades in and out.
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: highlighted ? 1 : 0),
               duration: AppMotion.of(context, AppMotion.quick),
@@ -178,9 +160,6 @@ class _UnreadDot extends StatelessWidget {
   );
 }
 
-/// The check that slides in before the title while selecting: a 20 ring,
-/// filled with ink and a tick once chosen (ink, not the brand colour — the
-/// drawer keeps one primary element).
 class _CheckSlot extends StatelessWidget {
   const _CheckSlot({required this.selecting, required this.selected});
 
@@ -236,7 +215,6 @@ class _CheckSlot extends StatelessWidget {
   }
 }
 
-/// A section label in the drawer list: small, faint, on the 20 line.
 class DrawerEyebrow extends StatelessWidget {
   const DrawerEyebrow(this.text, {super.key});
 

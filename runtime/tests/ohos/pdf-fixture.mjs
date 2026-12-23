@@ -1,5 +1,3 @@
-// Real ETS/FS/native opener. HMS PDF, ImagePacker and pixel handles are explicit doubles.
-// Page geometry and selected output PNGs come from a real Poppler parse/render in pdf-linux.py.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -24,8 +22,6 @@ export async function pdfFixture(t,options={}){
  for(const p of [workspace,context.cacheDir,context.tempDir])await fsp.mkdir(p,{recursive:true});
  const source=join(workspace,'彩色文档.pdf');await fsp.copyFile(join(fixtures,'sample.pdf'),source);
  const stat=s=>({size:s.size,isFile:()=>s.isFile(),isDirectory:()=>s.isDirectory(),isSymbolicLink:()=>s.isSymbolicLink()});
- // Preserve actual Linux errors, translating only the documented OH BusinessError
- // code for ENOENT at the public API boundary. Product code never sees Node strings.
  const ohError=e=>{if(e.code==='ENOENT')e.code=13900002;throw e;};
  const api={OpenMode:{CREATE:fs.constants.O_CREAT,READ_WRITE:fs.constants.O_RDWR,NOFOLLOW:fs.constants.O_NOFOLLOW},
   mkdir:async p=>{try{await fsp.mkdir(p);}catch(e){if(e.code==='EEXIST')e.code=13900015;throw e;}},

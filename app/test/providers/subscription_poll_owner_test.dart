@@ -45,8 +45,6 @@ void main() {
       };
       wire.handlers['appAuth/answer'] = (args) {
         expect(args, {'attemptId': 'attempt-1', 'value': 'one-code'});
-        // The real bridge consumes the answer synchronously before replying.
-        // Delay delivery of that reply, not the state transition itself.
         phase = 'starting';
         answer = Completer<Object?>();
         return answer!.future;
@@ -79,7 +77,6 @@ void main() {
         expect(answer, isNotNull, reason: 'the real UI submission reached the SDK carrier');
         expect(wire.argsOf('appAuth/answer'), hasLength(1));
 
-        // The unchanged one-second timer fires while the answer ACK is pending.
         await tester.pump(const Duration(seconds: 1));
         expect(polls, 2);
         expect(held[2], isNotNull);
@@ -117,7 +114,6 @@ void main() {
         expect(polls, closedPolls, reason: 'closing stops all future SDK polls');
         expect(tester.takeException(), isNull);
       } finally {
-        // Release only operations that actually entered the carrier.
         if (answer case final gate? when !gate.isCompleted) gate.complete(<String, Object?>{});
         for (final gate in held.values) {
           if (!gate.isCompleted) gate.complete({'phase': 'starting'});

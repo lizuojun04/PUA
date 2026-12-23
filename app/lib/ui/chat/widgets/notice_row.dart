@@ -15,35 +15,24 @@ import '../../theme/theme.dart';
 import 'stream_row.dart';
 import 'turn_failure_text.dart';
 
-/// pi-ai's wording when a subscription's stored grant can't be refreshed
-/// (revoked, expired, signed out elsewhere) or is gone from its route.
 final _grantLost = RegExp(
   r'OAuth (?:refresh failed|refresh returned a token that expires too soon'
   r'|auth derivation failed) for ([\w.-]+)'
   r'|no credential for provider route "([\w.-]+)"',
 );
 
-/// The subscription (ChatGPT, Claude) whose sign-in a turn [failure] says
-/// has lapsed; null for any other failure.
 Subscription? lapsedSubscription(LlmFailure? failure, [String text = '']) {
   for (final source in [?failure?.message, text]) {
     final m = _grantLost.firstMatch(source);
     if (m == null) continue;
     final subscription = Subscription.fromWire(m.group(1) ?? m.group(2));
-    // These pi-ai errors must not offer the official, local-only login.
     return subscription == Subscription.chatgptOfficial ? null : subscription;
   }
   return null;
 }
 
-/// 说明行行尾的一个键(「重试」「继续」)。
 typedef NoticeAction = ({String label, VoidCallback onPressed});
 
-/// 一轮结束时的说明行:出错 / 停止 / 重试 / 输出上限……
-///
-/// 和过程行同一套几何([StreamRow]):图标在 24 的图形列里居中,文字从 32 起。
-/// 出错时图形是 danger 浅底的小方块、文字 danger 色;其余只是一行三级文字,
-/// 不打断阅读。带错误详情的点一下,下面展开原始的错误码和消息。
 class NoticeRow extends StatefulWidget {
   const NoticeRow({super.key, required this.item, this.action});
 
@@ -68,7 +57,6 @@ class _NoticeRowState extends State<NoticeRow> {
           return (AppIcons.noApiKey, appL10n.chatSubscriptionExpired(subscriptionLabel(lapsed)));
         }
         if (failure?.code == 'MISSING_CREDENTIAL') {
-          // pi-ai routes are the 模型渠道; the bare one is DeepSeek's key.
           if (failure!.message.startsWith('llm-pi-ai')) {
             return (AppIcons.noApiKey, appL10n.chatProviderKeyMissing);
           }
@@ -105,7 +93,6 @@ class _NoticeRowState extends State<NoticeRow> {
     final (icon, text) = _content(lapsed);
     final style = StreamRow.detail(context)?.copyWith(height: 1.45, color: isError ? dsh.danger : null);
 
-    // 一行最多一个键:登录失效、缺 Key 有自己的去处,其余用列表给的。
     final NoticeAction? action;
     if (lapsed != null) {
       action = (label: l10n.chatSignInAgain, onPressed: () => showSubscriptionLogin(context, lapsed));
@@ -140,7 +127,6 @@ class _NoticeRowState extends State<NoticeRow> {
               SizedBox.square(
                 dimension: StreamRow.lead,
                 child: DecoratedBox(
-                  // 出错时图形块是 danger 浅底(和工具图标块同形),其余不铺底。
                   decoration: ShapeDecoration(
                     color: isError ? dsh.dangerContainer : null,
                     shape: Squircle.border(StreamRow.lead * 0.32),
@@ -154,7 +140,6 @@ class _NoticeRowState extends State<NoticeRow> {
               ),
               const SizedBox(width: StreamRow.gap),
               Expanded(
-                // 文字首行与 24 的图形格竖直居中。
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2.5),
                   child: Text(text, style: style),
@@ -185,7 +170,6 @@ class _NoticeRowState extends State<NoticeRow> {
   }
 }
 
-/// 行尾的键:和图形格同高(24)的胶囊。
 class _NoticeKey extends StatelessWidget {
   const _NoticeKey({required this.label, required this.onPressed});
 
@@ -213,9 +197,6 @@ class _NoticeKey extends StatelessWidget {
   }
 }
 
-/// `ChatState.error` 的行内横幅:浮在输入条上方,可关闭。
-/// [info] 用于 `ChatState.notice`:提示而非失败,换成信息色和图标。
-/// 带 [details] 的点一下展开原始的错误码和消息,可选中、可复制,方便反馈。
 class ErrorBanner extends StatefulWidget {
   const ErrorBanner({
     super.key,
@@ -229,7 +210,6 @@ class ErrorBanner extends StatefulWidget {
 
   final String message;
 
-  /// The raw error behind [message]; null when the wording says it all.
   final String? details;
   final VoidCallback? onDismiss;
   final bool info;
@@ -255,15 +235,11 @@ class _ErrorBannerState extends State<ErrorBanner> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  // The keyboard coming or going changes the room the details may take.
   @override
   void didChangeMetrics() {
     if (_open && mounted) setState(() {});
   }
 
-  /// A fifth of the height the keyboard leaves, so the controls above stay on
-  /// screen in landscape with it open. Read from the view: the Scaffold above
-  /// takes the keyboard out of this subtree's MediaQuery.
   double _detailsHeight() {
     final view = View.of(context);
     final room = (view.physicalSize.height - view.viewInsets.bottom) / view.devicePixelRatio;
@@ -273,7 +249,6 @@ class _ErrorBannerState extends State<ErrorBanner> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(ErrorBanner oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Another error folds back up: its details are not the ones opened.
     if (widget.details != oldWidget.details) _open = false;
   }
 
@@ -370,7 +345,6 @@ class _ErrorBannerState extends State<ErrorBanner> with WidgetsBindingObserver {
                     ExpandReveal(
                       open: _open,
                       child: Padding(
-                        // Under the text, past the icon column.
                         padding: const EdgeInsets.only(left: 25, right: 8),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,

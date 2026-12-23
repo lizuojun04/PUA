@@ -21,9 +21,6 @@ import java.util.UUID
 
 internal class AcceptedSkillWriteException(val fingerprint: String, cause: IOException) : IOException(cause)
 
-/** Access on RuntimeController's serialized rootfs worker. No task or registry lock crosses IO.
- * Only the app-private record is authoritative. An app-private staged publication is replayed
- * after interruption; a conflicting independently edited guest document is never silently replaced. */
 internal class PhoneSkillStore(
     rootfs: File, privateDir: File,
     private val clean: (PhoneSkillDocument) -> PhoneSkillDocument,
@@ -49,7 +46,6 @@ internal class PhoneSkillStore(
     private data class Record(val name: String, val body: String?, val status: PhoneSkillStatus, val updated: Long,
         val versions: List<Version>, val script: Map<String, Any?>? = null, val previous: String? = null,
         val previousScript: String? = null, val statusOnly: Boolean = false, val legacyScoring: Boolean = false) {
-        // Old misses have no stored source; keep mirror bytes until accounting or enablement writes a new status.
         fun currentStatus() = if (legacyScoring) status.copy(scored = emptyList()) else status
         fun disk() = mapOf("body" to body,
             "status" to status.toMap().let { if (legacyScoring) it else it + ("scoringVersion" to 1L) }, "updated" to updated,
@@ -124,14 +120,12 @@ internal class PhoneSkillStore(
         return PhoneSkillListing(saved, pending, legacy, archived)
     }
 
-    /** Suppress unconfirmed same-prefix files in the engine provider without adopting their bytes. */
     fun quarantined(accepted: Set<String>): List<String> = children(skills).map { it.fileName.toString() }
         .filter { PhoneSkillDocument.validName(it) && it !in accepted }.sorted()
 
     fun get(name: String): PhoneSkillSaved = saved(existing(name))
 
     fun previewImport(markdown: String): PhoneSkillDocument = parseImport(markdown).also {
-        // A valid input can still exceed the size limit after adding managed frontmatter.
         PhoneSkillDocument.metadata(it.render("trial", "written", null))
     }
 
@@ -168,7 +162,6 @@ internal class PhoneSkillStore(
         } else null
         if (prior == null && pending.any { it.document.name == safe.name }) changedSkill()
         if (target == null && occupied(safe.name)) changedSkill()
-        // A replacement revokes the old review card, which can still be open in another UI.
         val next = PhoneSkillPending(UUID.randomUUID().toString(), safe, from, now(), source,
             prior?.original ?: base?.body,
             prior?.baseFingerprint ?: base?.body?.let { skillContentFingerprint(it, base.script) }, script)
@@ -184,7 +177,6 @@ internal class PhoneSkillStore(
             if (editedSections == null) return accepted
             val sections = checked(accepted.document.copy(sections = editedSections)).sections
             if (sections == accepted.document.sections) return accepted
-            // Only a confirmed write whose final I/O failed can continue editing this exact version.
             if (acceptedFingerprint == null || acceptedFingerprint != accepted.readFingerprint) changedSkill()
             return save(accepted.document.name, sections = sections, reportAcceptedWrite = true)
         }
@@ -200,7 +192,6 @@ internal class PhoneSkillStore(
                 guestHash(document.name, "script.json") != scriptHash(old.script)) {
             changedSkill()
         }
-        // An edited procedure no longer describes the compiled sequence that accompanied the card.
         val script = draft.script.takeIf { document.sections == draft.document.sections }
         val status = (if (original == null) PhoneSkillStatus() else old.status).copy(lastAccepted = id, needsRelearn = false)
         val next = Record(document.name, document.render(status.state, draft.source, draft.from), status, now(),
@@ -222,7 +213,6 @@ internal class PhoneSkillStore(
         val old = existing(name)
         val current = saved(old)
         val document = current.document
-        // Apply only the fields the user edited to the version current on this worker.
         val updatedSections = sectionEdits?.let { document.sections + it } ?: sections ?: document.sections
         val safe = checked(document.copy(display = display ?: document.display, description = description ?: document.description,
             whenToUse = whenToUse ?: document.whenToUse, sections = updatedSections))
@@ -265,7 +255,6 @@ internal class PhoneSkillStore(
         return changeStatus(old, old.currentStatus().enable(on))
     }
 
-    /** Replace only a proven program, after its original use and any natural use were scored. */
     fun repairScript(read: PhoneSkillReadStamp, script: PhoneSkillScript): PhoneSkillSaved {
         val old = existing(read.name)
         val current = saved(old)
@@ -308,7 +297,6 @@ internal class PhoneSkillStore(
     fun restore(name: String, expectedVersion: Long?): PhoneSkillSaved {
         val old = load(name) ?: changedSkill()
         val head = old.versions.firstOrNull()
-        // A detail row refers to the live skill and the archive it displayed before this request.
         if (expectedVersion != null && (old.body == null || head?.at != expectedVersion)) changedSkill()
         val version = head ?: invalidSkill("There is no previous version.")
         val (doc, source, from) = unpack(version.body)
@@ -326,19 +314,17 @@ internal class PhoneSkillStore(
             if (!Files.exists(dir, NOFOLLOW_LINKS)) return
             val md = dir.resolve("SKILL.md")
             if (Files.isRegularFile(md, NOFOLLOW_LINKS)) archiveLegacy(name, md)
-            // These are the only files the former installers owned. Leave unrelated files alone.
             for (file in listOf("SKILL.md", "route.json", "revision.json")) Files.deleteIfExists(dir.resolve(file))
             removeEmpty(dir)
             return
         }
         val old = load(name) ?: changedSkill()
         if (old.body == null) return
-        drafts() // Clear a completed accept receipt before deleting its published skill.
+        drafts()
         commit(old.copy(body = null, script = null, updated = now(), versions = archive(old)), guestHash(name), scriptHash(old.script))
     }
 
     private fun archiveLegacy(name: String, path: Path) {
-        // The old installer capped documents at 32 KiB. Bound an externally enlarged file too.
         val buffer = ByteArray(32 * 1024 + 1)
         var size = 0
         Files.newInputStream(path, NOFOLLOW_LINKS).use { input ->
@@ -401,7 +387,6 @@ internal class PhoneSkillStore(
     private fun occupied(name: String, old: Record? = load(name)): Boolean {
         if (old?.body != null) return true
         val dir = skillDir(name)
-        // Reclaim only the exact derived mirror of this confirmed deletion.
         if (old != null && Files.exists(dir, NOFOLLOW_LINKS)) {
             val mirror = dir.resolve(".state.json")
             if (Files.isRegularFile(mirror, NOFOLLOW_LINKS) && children(dir).singleOrNull() == mirror &&
@@ -432,7 +417,6 @@ internal class PhoneSkillStore(
     }
 
     private fun writeDrafts(rows: List<PhoneSkillPending>) {
-        // The stored rendering includes the actual source, origin and update state.
         val stored = rows.map { draft ->
             val rendered = draft.body
             unpack(rendered)
@@ -471,10 +455,8 @@ internal class PhoneSkillStore(
 
     private fun commit(next: Record, previous: String?, previousScript: String? = null, statusOnly: Boolean = false,
         stateBeforeCommit: Boolean = false, reportAcceptedWrite: Boolean = false): Record {
-        // Validate before even a restore's derived sidecar or a staged record can change.
         next.body?.let(::unpack)
         val staged = next.copy(previous = previous, previousScript = previousScript, statusOnly = statusOnly)
-        // A restore retry must not choose another version after reporting a mirror failure.
         if (stateBeforeCommit) projectState(staged)
         atomic(records.resolve(next.name + ".pending"), Json.write(staged.disk()))
         if (!publish(staged)) changedSkill()
@@ -494,8 +476,6 @@ internal class PhoneSkillStore(
     private fun publish(record: Record): Boolean {
         val pending = records.resolve(record.name + ".pending")
         if (record.statusOnly) {
-            // State is native-owned. An independently edited or unlinked guest document cannot
-            // veto a suspension and must not be replaced by our mirror. Never follow a guest link.
             val dir = skills.resolve(record.name)
             if (Files.isDirectory(dir, NOFOLLOW_LINKS)) {
                 val md = dir.resolve("SKILL.md")
@@ -513,7 +493,6 @@ internal class PhoneSkillStore(
         val desiredScript = scriptHash(record.script)
         if (actual != desired && actual != record.previous ||
             actualScript != desiredScript && actualScript != record.previousScript) {
-            // The previous private record is intact. Keep the foreign edit and retire this proposal.
             Files.delete(pending)
             return false
         }
@@ -545,7 +524,6 @@ internal class PhoneSkillStore(
             }
         }
         finish(record, pending)
-        // Prune expired mirrors only after the new private record has committed.
         if (versionsDir != null) {
             try {
                 val retained = record.versions.map { it.at }
@@ -560,16 +538,12 @@ internal class PhoneSkillStore(
                         Files.delete(path)
                 }
             } catch (_: IOException) {
-                // Cleanup must not report a committed restore as failed. Later ordinary
-                // publications can prune these extra mirrors after the obstacle is removed.
             } catch (_: DirectoryIteratorException) {
-                // Directory iteration wraps its I/O failures; defer this cleanup too.
             }
         }
         return true
     }
 
-    /** Recovery never needs this derived sidecar; an archived restore may leave it absent. */
     private fun projectState(record: Record) {
         val dir = skills.resolve(record.name)
         if (!Files.isDirectory(dir, NOFOLLOW_LINKS)) return
@@ -629,7 +603,7 @@ internal class PhoneSkillStore(
     }
 
     private fun removeEmpty(path: Path) {
-        try { Files.delete(path) } catch (_: DirectoryNotEmptyException) { /* Another file belongs to its writer. */ }
+        try { Files.delete(path) } catch (_: DirectoryNotEmptyException) {   }
     }
 
     private fun read(path: Path): String = Files.newInputStream(path, NOFOLLOW_LINKS).bufferedReader().use { it.readText() }
@@ -649,7 +623,6 @@ internal class PhoneSkillStore(
     }
 
     companion object {
-        // Script depth 16 plus the record -> versions -> version -> script wrapper.
         private const val RECORD_DEPTH = 19
     }
 }

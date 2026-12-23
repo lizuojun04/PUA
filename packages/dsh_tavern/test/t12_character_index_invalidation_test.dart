@@ -52,9 +52,6 @@ void main() {
     });
     expect(fault.hiddenLookups, greaterThan(0), reason: 'The real update must reach the selected lookup boundary.');
     final failure = error;
-    // Collect the actual public and disk outcome before asserting. On the old
-    // product this is a successful After edit with a still-readable Before
-    // summary, not a timeout or a failure to enter the injected boundary.
     final observed = <String, Object?>{
       'returnedName': returned?.name,
       'receivedExpectedError': failure is TavernAuthoringException && identical(failure.cause, expectedError),
@@ -88,8 +85,6 @@ void main() {
 
   setUp(() async {
     final temporary = await Directory.systemTemp.createTemp('dsh-tavern-index-invalidation-');
-    // Canonicalize before opening the engine so both spellings select the
-    // same real files on Windows and systems whose temp root is a symlink.
     root = Directory(await temporary.resolveSymbolicLinks());
     engine = await open();
     final imported = await engine.importCard(
@@ -143,8 +138,6 @@ void main() {
   });
 
   test('non-absence path-not-found error codes do not authorize source publication', () async {
-    // Fixed Dart 3.13.5 maps these Windows network errors to the same class as
-    // missing files. Exercise that class/code contract on every test host.
     for (final code in [53, 67]) {
       final unavailable = PathNotFoundException(index.path, OSError('Unavailable network path or name', code));
       final fault = _IndexFault(index, openError: unavailable, denyPendingWrite: true);
@@ -275,8 +268,6 @@ class _IndexFault {
         },
       );
     } finally {
-      // A failed assertion, or a broken product that forgets close, must not
-      // retain a real descriptor and make Windows temp-directory cleanup fail.
       for (final handle in handles) {
         await handle.releaseForCleanup();
       }

@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url';
 import http from 'node:http';
 import { once } from 'node:events';
 
-// This observer is a preload too; an inherited Worker must not execute the case again.
 if (isMainThread) {
   const config = JSON.parse(process.env.OHOS_BOOTSTRAP_CASE);
   const prefix = resolve(config.prefix), root = resolve(config.netRoot);
@@ -91,6 +90,5 @@ if (isMainThread) {
     if (server) await new Promise(resolve => server.close(resolve));
   }
   console.log(JSON.stringify(result));
-  // Stop before the real DSH bin is evaluated; this fixture measures the preload seam.
   process.exit(0);
 }

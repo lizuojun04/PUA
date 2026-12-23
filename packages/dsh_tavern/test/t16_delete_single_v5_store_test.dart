@@ -340,8 +340,6 @@ void main() {
         calls.add(node.message.nodeId);
         expect(raw(node.message.nodeId)['parent_id'], target);
         expect(database.select('SELECT id FROM nodes WHERE id=?', [target]), hasLength(1));
-        // The real facade may add a missing hash to the map it receives. Even
-        // a nested mutation here must not alter the pre-encoded physical full.
         (state['variables']! as Map<String, Object?>)['n'] = 900;
         if (node.message.nodeId == child) {
           final own = node.extra['dshgo']! as Map<String, Object?>;

@@ -35,7 +35,6 @@ if (![pins.sourceBefore, pins.sourceAfter].includes(sourceHash)) throw new Error
 if (![pins.bundleBefore, pins.bundleAfter].includes(hash(await readFile(bundle)))) throw new Error('Undici bundle SHA256 mismatch');
 
 async function generate(expected) {
-  // Node 24.22.1 deps/undici/src/package.json build:node and scripts/strip-comments.js.
   const result = await esbuild.build({ absWorkingDir: sourceRoot, entryPoints: ['index-fetch.js'],
     bundle: true, platform: 'node', outfile: 'undici-fetch.js',
     define: { esbuildDetection: '1' }, keepNames: true, write: false });

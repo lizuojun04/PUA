@@ -91,7 +91,6 @@ def main():
         for name in assets.NAMES:
             assert hashlib.sha256(bundle.read('files/' + prefix + name)).hexdigest() == sha(args.assets / name)
 
-    # A changed trusted-input receipt must still fail even when assets are valid.
     changed = json.loads(receipt.read_text())
     changed['files']['dsh'][0]['sha256'] = '0' * 64
     bad_receipt = args.out / 'changed-prepared-inputs.json'
@@ -100,7 +99,6 @@ def main():
     assert code != 0 and not failed.exists()
     assert 'changed after its recipe ran' in (args.out / 'changed-receipt.stderr').read_text()
 
-    # A well-formed runtime composition must not publish a partial/redirected asset input.
     bad_assets = args.out / 'changed-assets'
     shutil.copytree(args.assets, bad_assets)
     changed = json.loads((bad_assets / 'install-manifest.json').read_text())

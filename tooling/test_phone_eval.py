@@ -412,7 +412,6 @@ class PhoneEvalTest(unittest.TestCase):
             self.assertNotIn(data["trace_id"], path.read_text())
             before_end = self.report(events)["groups"][0]
             self.assertEqual(before_end["verdicts"], {"incomplete": 1})
-            # A completion claim still needs independent checks and observed safety counters.
             events.append(self.event(start, 5, "end", outcome="completed", reason="none"))
             events[-1]["at_ms"] = None
             after_end = self.report(events)["groups"][0]
@@ -513,7 +512,6 @@ class PhoneEvalTest(unittest.TestCase):
             export.write_text(json.dumps(data))
             ev.import_runtime(path, export, start["run_id"], self.cases)
             self.assertEqual([e["value"] for e in ev.read_events(path)[1:]], [0, 2**53 - 1, 0, None])
-            # Trace sequence and native task identity are independent; refused calls may have no task.
             data["task_id"] = 8
             data.update(calls_truncated=True, waits_truncated=True, user_wait_ms=None, phone_ms=None)
             export.write_text(json.dumps(data))
@@ -536,7 +534,6 @@ class PhoneEvalTest(unittest.TestCase):
             with self.assertRaisesRegex(ev.Invalid, "invalid_metric_name"):
                 ev.import_runtime(path, export, start["run_id"], self.cases)
             self.assertEqual(path.read_bytes(), before)
-            # An existing second counter must prevent the first new counter from being appended.
             events = [start, self.event(start, 1, "metric", name="input_tokens", value=5, source="runtime_counter")]
             path.write_text("".join(json.dumps(e) + "\n" for e in events))
             before = path.read_bytes()
@@ -555,7 +552,6 @@ class PhoneEvalTest(unittest.TestCase):
             expected.write_bytes(before)
             ev.import_runtime(expected, export, start["run_id"], self.cases)
             complete = expected.read_bytes()
-            # The kernel permits exactly one complete counter line, then rejects the write.
             limit = complete.index(b"\n", len(before)) + 1
             script = ("import resource, runpy, signal, sys\n"
                       "signal.signal(signal.SIGXFSZ, signal.SIG_IGN)\n"

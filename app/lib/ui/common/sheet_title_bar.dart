@@ -1,7 +1,3 @@
-// The title row of the sheet skeleton: title on the left, a round close key
-// on the right, both centred on one line, 20 in from the sheet's sides like
-// the content below it.
-
 import 'package:flutter/material.dart';
 
 import '../../feel/feel.dart';
@@ -11,27 +7,18 @@ import 'app_sheet.dart' show groupTitleStyle;
 import 'sheet_navigator.dart';
 import 'sheet_dismissal.dart';
 
-/// Shared title row. Draggable sheets use their handle for dismissal;
-/// button-only and standalone headers keep the close key. The title has
-/// mirrored insets when no trailing controls remain.
 class SheetTitleBar extends StatelessWidget {
   const SheetTitleBar(this.title, {super.key, this.onClose, this.actions = const [], this.maxLines = 1});
 
   final String title;
   final List<Widget> actions;
 
-  /// Defaults to popping the sheet's route.
   final VoidCallback? onClose;
 
-  /// One line, cut with an ellipsis, by default. More (null: any number)
-  /// wraps instead — a question that must be read whole — and the keys line
-  /// up with the first line.
   final int? maxLines;
 
-  /// 弹层内容的左右内缩。
   static const inset = 20.0;
 
-  /// 圆键看得见的直径与可点范围。
   static const keySize = 32.0;
   static const _hit = 44.0;
   static const _slack = (_hit - keySize) / 2;
@@ -46,7 +33,6 @@ class SheetTitleBar extends StatelessWidget {
     final trailing = close || actions.isNotEmpty;
     final style = theme.textTheme.titleLarge;
     final wraps = maxLines != 1;
-    // Wrapping: the first line's centre and the keys' centre on one level.
     var titleTop = 0.0;
     var keyTop = 0.0;
     if (wraps) {
@@ -73,8 +59,6 @@ class SheetTitleBar extends StatelessWidget {
               ).withTopInset(titleTop),
             ),
             if (trailing) const SizedBox(width: 8),
-            // Keys sit box to box: the 44 hit areas touch, so the 32 circles
-            // are 12 apart.
             for (final action in actions) key(action),
             if (close)
               key(
@@ -90,7 +74,6 @@ class SheetTitleBar extends StatelessWidget {
     );
   }
 
-  /// One line of [style] as [Text] lays it out here.
   static double _lineHeight(BuildContext context, TextStyle? style) {
     final base = DefaultTextStyle.of(context);
     final painter = TextPainter(
@@ -107,7 +90,6 @@ class SheetTitleBar extends StatelessWidget {
 }
 
 extension on Widget {
-  /// Pushed down by [top]; itself when that is zero (the one-line title bar).
   Widget withTopInset(double top) => top == 0
       ? this
       : Padding(
@@ -116,7 +98,6 @@ extension on Widget {
         );
 }
 
-/// 弹层标题行里的圆钮:32 的淡色圆 + 18 的图标,点击区 44。
 class SheetIconButton extends StatelessWidget {
   const SheetIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed});
 
@@ -128,7 +109,6 @@ class SheetIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
-    // Touch and screen reader alike.
     final tap = feelTap(onPressed);
     return Tooltip(
       message: tooltip,
@@ -162,19 +142,11 @@ class SheetIconButton extends StatelessWidget {
   }
 }
 
-/// 弹层里的分组小标题:**小而淡**,与页面、[SheetGroup] 的组标题同一种字
-/// ([groupTitleStyle]),比内容边再进 8,离下面的内容 8。
-///
-/// ```
-///   思考深度              ← inset + 8
-///   ((  不思考 ) 低  高  最高 )   ← inset
-/// ```
 class SheetSectionLabel extends StatelessWidget {
   const SheetSectionLabel(this.text, {super.key, this.inset = SheetTitleBar.inset});
 
   final String text;
 
-  /// The content's side inset the label sits 8 inside of.
   final double inset;
 
   @override

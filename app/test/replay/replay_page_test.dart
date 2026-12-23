@@ -1,9 +1,3 @@
-// 「对话回放」: goldens (light + dark, playing and finished), the transport
-// (play / pause, speed, seek, 全文), 「接着聊」, pictures from the file, and
-// the bar's symmetry.
-//
-//   flutter test --update-goldens test/replay/replay_page_test.dart
-
 import 'dart:convert';
 
 import 'package:dsh_app/share_code/conversation_share.dart';
@@ -79,7 +73,6 @@ Future<ProviderContainer> _open(
   return container;
 }
 
-/// The page's playback clock, read from the progress bar.
 double _progress(WidgetTester tester) => tester.widget<Slider>(find.byKey(const ValueKey('replay-progress'))).value;
 
 Future<void> _settleImages(WidgetTester tester) async {
@@ -102,7 +95,6 @@ void main() {
       await _open(tester, brightness: brightness);
       await tester.tap(find.byKey(const ValueKey('replay-all')));
       await tester.pumpAndSettle();
-      // From the top: the prompt with its picture, the folded process.
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 4000));
       await tester.pumpAndSettle();
       await _settleImages(tester);
@@ -111,7 +103,6 @@ void main() {
 
     testWidgets('playing replay golden ($mode)', (tester) async {
       await _open(tester, brightness: brightness);
-      // Mid-turn: the code reply streaming in, the todo list over the button.
       await tester.tap(find.byKey(const ValueKey('replay-play')));
       await tester.pump();
       for (var i = 0; i < 60; i++) {
@@ -152,7 +143,6 @@ void main() {
 
   testWidgets('plays, pauses, changes speed, seeks and shows everything', (tester) async {
     await _open(tester);
-    // Paused at the start: only the first turn's opening.
     expect(_progress(tester), 0);
     final play = find.byKey(const ValueKey('replay-play'));
     await tester.tap(play);
@@ -160,7 +150,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     final at1 = _progress(tester);
     expect(at1, greaterThan(0));
-    // 2×: the clock runs twice as fast.
     await tester.tap(find.byKey(const ValueKey('replay-speed')));
     await tester.pump();
     expect(find.text('2×'), findsOneWidget);
@@ -173,26 +162,22 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('replay-speed')));
     await tester.pump();
     expect(find.text('1×'), findsOneWidget);
-    // Pause holds the clock.
     await tester.tap(play);
     await tester.pump();
     final held = _progress(tester);
     await tester.pump(const Duration(seconds: 1));
     expect(_progress(tester), held);
 
-    // Seek to the end by dragging the bar.
     final bar = find.byKey(const ValueKey('replay-progress'));
     await tester.drag(bar, const Offset(600, 0));
     await tester.pumpAndSettle();
     expect(_progress(tester), 1);
     expect(find.textContaining('18 个登录测试全部通过'), findsOneWidget);
-    // Back to the start: the answer is gone again.
     await tester.drag(bar, const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(_progress(tester), 0);
     expect(find.textContaining('18 个登录测试全部通过'), findsNothing);
 
-    // 全文: everything, paused; the key has nothing left to do.
     await tester.tap(find.byKey(const ValueKey('replay-all')));
     await tester.pumpAndSettle();
     expect(_progress(tester), 1);
@@ -212,7 +197,6 @@ void main() {
     expect(_progress(tester), 1);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('18 个登录测试全部通过'), findsOneWidget);
-    // The todo list of the last turn stays, all done.
     expect(find.textContaining('全部完成', findRichText: true), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('replay-play')));
     await tester.pump();

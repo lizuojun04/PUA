@@ -1,4 +1,3 @@
-// Standalone near-heap-limit smoke; Simulator shares this Mac's filesystem.
 import {spawn} from 'node:child_process';
 import {mkdirSync, writeFileSync, realpathSync} from 'node:fs';
 import {resolve, join, dirname} from 'node:path';
@@ -47,7 +46,6 @@ clearTimeout(deadline);
 for (const line of stdout.split('\n').filter(Boolean)) {
   try { report.rows.push(JSON.parse(line)); } catch { report.errors.push('unexpected non-JSON stdout'); }
 }
-// The report is the only part of a failed run anyone can read without signing in.
 report.stderrTail = stderr.slice(-1500);
 const rows = report.rows;
 const expectedKinds = ['js-start', 'native-result', 'js-start', 'recovery-ok', 'native-result'];

@@ -1,7 +1,3 @@
-// Private STscript CC output policy and the single post-model effect unit.
-// SillyTavern 7e8663cd9c184a550b37238218bdd32c6efc68e9, script.js
-// 5485-5528 / 6442-6592 and reasoning.js 1429-1489 (AGPL-3.0).
-// The public B2 decoded-result contract is deliberately unchanged.
 part of 'engine.dart';
 
 class _SlashOutputPolicy {
@@ -90,8 +86,6 @@ class _SlashOutputPolicy {
   final String reasoningPrefix, reasoningSuffix, reasoningSeparator;
   final bool showThoughts;
 
-  /// Called at each real wire/cleanup stage. Only JSON decoding has the fixed
-  /// compatibility fallback; a macro failure is never caught as bad JSON.
   List<String> stoppingStrings(_MacroEnvironment environment, List<String> ephemeral) {
     Object? decoded;
     if (customStops.isNotEmpty) {
@@ -129,7 +123,6 @@ extension _SlashGenerationOutput on _ScriptCoordinator {
       frozenGeneration: frozen,
       collapseNewlinesOverride: policy.cleanup.collapseNewlines,
       prepareCharacterFieldsOnDemand: false,
-      // D-B3-COMPOSER-INPUT-01: frozen private composer projection is empty.
       input: '',
       generationType: spec.raw ? 'normal' : 'quiet',
     );
@@ -230,10 +223,7 @@ extension _SlashGenerationOutput on _ScriptCoordinator {
           }
           output = text;
         } else {
-          // C1's text is intentionally discarded; its effects remain in this unit.
           clean(decoded.text, phase: 'quietC1', incomplete: false, bias: true, trimNames: true, trimWrongNames: true);
-          // Provider reasoning is a separate channel. Do not inspect text tags or
-          // use the public result.reasoning presentation switch to infer absence.
           reasoning();
           var text = clean(
             decoded.text,
@@ -255,8 +245,6 @@ extension _SlashGenerationOutput on _ScriptCoordinator {
         unit.checkDependencies();
       } catch (_) {
         owner.observeIssues(diagnostics);
-        // Legacy compatibility catches cannot turn a missing real source into a
-        // literal fallback accepted by this compound operation.
         unit.checkDependencies();
         rethrow;
       }

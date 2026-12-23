@@ -7,8 +7,6 @@ import { dirname, join, parse } from 'node:path';
 import { createPaths } from '../../../direct/paths.mjs';
 import { createBudgetLedger } from '../src/budget-ledger.js';
 
-// Exercise real DAC failures. Root bypasses mode bits; Windows has no
-// equivalent POSIX directory read/search permission contract.
 const permissions = { skip: process.platform === 'win32' || process.getuid?.() === 0
   ? 'requires non-root POSIX DAC permissions' : false };
 const direct = Symbol.for('dsh.go.direct');
@@ -28,8 +26,6 @@ async function fixture(t, position = 'inside') {
     await rm(temporary, { recursive: true, force: true });
   });
   await mkdir(rootfs, { recursive: true, mode: 0o700 });
-  // Model the installer's established rootfs barrier before creating any
-  // ledger ancestors. A workspace/cwd has no corresponding guarantee.
   for (let path = rootfs; ; path = dirname(path)) {
     const handle = await open(path, 'r');
     try { await handle.sync(); } finally { await handle.close(); }
@@ -75,7 +71,6 @@ test('Direct budget syncs every new private ancestor through rootfs without open
 
 test('an unreadable ancestor inside Direct rootfs still rejects before initialization and allows retry', permissions, async t => {
   const f = await fixture(t), trace = traceStorage(t);
-  // A previous creator left the full directory chain, but no durable ledger.
   await mkdir(f.directory, { recursive: true, mode: 0o700 });
   const inside = join(f.rootfs, 'root', '.dsh');
   await f.restrict(inside);

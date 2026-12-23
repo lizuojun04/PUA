@@ -13,8 +13,6 @@ import '../common/segmented_pill.dart';
 import '../features/feature_widgets.dart';
 import '../theme/app_icons.dart';
 
-/// Host settings only: changing these defaults never selects a model in the
-/// conversation currently open behind the settings page.
 class NewChatDefaultsCard extends ConsumerStatefulWidget {
   const NewChatDefaultsCard({super.key});
 
@@ -67,8 +65,6 @@ class _NewChatDefaultsCardState extends ConsumerState<NewChatDefaultsCard> {
         setState(() => _error = settings?.errorOf(defaultModelIdField) ?? context.l10n.commonSaveFailed);
         return;
       }
-      // The mutation response confirms the write; re-read the resolved layers
-      // too. Inherited effort or another client's edit must not look saved.
       await controller.refresh();
       if (!mounted) return;
       if (!editor.active) {

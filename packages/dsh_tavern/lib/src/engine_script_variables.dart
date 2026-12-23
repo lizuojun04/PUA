@@ -169,8 +169,6 @@ extension _ScriptVariableOperations on _ScriptCoordinator {
     resolved.context.callbacks.add(token);
     late Map<String, Object?> replacement;
     try {
-      // The arbitrary user Future is not an engine storage operation. close()
-      // cancels this wait, while separately draining real accepted reads/writes.
       final answer = await Future.any<TavernJsonObject>([
         Future<TavernJsonObject>.sync(() => updater(before.value)),
         token.whenCancelled.then<TavernJsonObject>(
@@ -225,8 +223,6 @@ extension _ScriptVariableOperations on _ScriptCoordinator {
       final snapshot = await _writeVariable(
         resolved,
         (raw) {
-          // The global path plan receives a validated runtime projection, which
-          // can retain native Infinity even though its public JSON value is null.
           final next = nativeGlobal ? _runtimeCopy(raw.value! as Map<String, Object?>) : _variableObject(raw);
           for (final change in captured) {
             results.add(_applyVariableChange(next, change, jsonComparison: nativeGlobal));
@@ -262,9 +258,6 @@ extension _ScriptVariableOperations on _ScriptCoordinator {
   }
 
   _ScriptRawVariable _readMessageVariable(TavernScriptMessageRef ref) {
-    // Only this raw carrier is observed. Physical state and complete portable
-    // overrides have the same priority as _stateAt, without reading inspection
-    // or adding the unrelated chat hash used by native runtime state.
     return _fieldVariable(engine._store.scriptNodeState(ref.chatId, ref.nodeId), 'messageVariables');
   }
 
@@ -278,8 +271,6 @@ extension _ScriptVariableOperations on _ScriptCoordinator {
       try {
         raw = load();
       } on TavernScriptException catch (error) {
-        // A malformed outer carrier also has a commit-observed token. Record
-        // it inside the same resource queue, before another writer can run.
         onUnavailable?.call(error);
         rethrow;
       }
@@ -388,8 +379,6 @@ extension _ScriptVariableOperations on _ScriptCoordinator {
             late Map<String, Object?> runtime;
             late Map<String, Object?> value;
             if (mergeNativeGlobals) {
-              // CAS belongs to the actual committed carrier. Only after that
-              // check may a path mutation include pre-call native intent.
               checkVersion(current);
               _variableObject(current);
               runtime = _runtimeCopy(
@@ -545,7 +534,6 @@ extension _ScriptVariableOperations on _ScriptCoordinator {
           try {
             await _refreshContext(context);
           } catch (_) {
-            /* Preserve the committed storage failure. */
           }
         }
       }
@@ -604,15 +592,12 @@ extension _ScriptVariableOperations on _ScriptCoordinator {
       engine._cacheCharacterRecord(id, record);
       engine._notifyLists();
     } catch (error, stack) {
-      // card.json can commit before its derived summary fails. Evict and read
-      // the authoritative file; never publish the older cached character.
       engine._characterCache = null;
       unawaited(engine._characterDetails.remove(id));
       StoredCharacter? actual;
       try {
         actual = await engine._library.readMetadata(id);
       } catch (_) {
-        /* Preserve the original storage issue. */
       }
       if (actual != null) {
         engine._cacheCharacterRecord(id, actual);
@@ -792,8 +777,6 @@ extension _ScriptVariableOperations on _ScriptCoordinator {
   }
 }
 
-/// Shared calculation only. The native wrapper still checks its live context
-/// and commits at its original boundary; an authoring caller adopts locally.
 _ScriptPreparedData _prepareScriptMessageData(
   _ScriptDataContext context, {
   required String? nodeId,
@@ -994,9 +977,6 @@ extension _ScriptVariableVersions on _ScriptCoordinator {
   String _anticipatedVariableVersion(TavernVariableTarget target, _ScriptRawVariable raw) {
     final entry = _variableVersions[_targetKey(target)]!;
     final revision = entry.revision + (entry.fingerprint == _variableFingerprint(raw) ? 0 : 1);
-    // SQL can prepare its detached result before COMMIT without adopting a
-    // revision early. The synchronous commit observer adopts exactly this
-    // change; a rollback leaves the real counter untouched.
     return '$epoch:variable:${entry.identity}:$revision';
   }
 
@@ -1026,9 +1006,6 @@ extension _ScriptVariableVersions on _ScriptCoordinator {
   }
 
   void _observeVariable(_ScriptVariableVersion entry, _ScriptRawVariable Function() read) {
-    // These observers run after a real commit. A deleted/malformed target
-    // invalidates its old token, but no read/shape error can turn COMMIT into
-    // an apparent rollback or prevent notification of other targets.
     final chatId = entry.target.chatId ?? entry.target.messageRef?.chatId;
     final profile = chatId == null ? null : engine._turns[chatId]?.profile;
     final started = profile?.now;
@@ -1141,8 +1118,6 @@ extension _ScriptVariableVersions on _ScriptCoordinator {
     for (final entry in _variableVersions.values) {
       final target = entry.target;
       if (target.scope == TavernVariableScope.chat && chatIds.contains(target.chatId)) {
-        // updateChat(variables) also commits for an empty path and need not
-        // advance tree_revision. Always inspect this small chat carrier.
         _observeVariable(entry, () => _ScriptRawVariable(true, engine._store.chatVariables(target.chatId!)));
       } else if (target.scope == TavernVariableScope.message && chatIds.contains(target.messageRef!.chatId)) {
         final ref = target.messageRef!;
@@ -1150,10 +1125,7 @@ extension _ScriptVariableVersions on _ScriptCoordinator {
         try {
           revision = engine._store.treeRevision(ref.chatId);
         } catch (_) {
-          /* Deleted chat. */
         }
-        // Body checkpoints do not touch a saved state/portable override. All
-        // state writers and updateMessage(extra) do advance this revision.
         if (revision != null && revision == entry.messageTreeRevision) {
           continue;
         }

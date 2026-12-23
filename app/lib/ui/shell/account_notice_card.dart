@@ -1,7 +1,3 @@
-// A notice from the DeepSeek account, in the drawer: its title and words,
-// its buttons, and a close. One at a time; the next slides in when this one
-// goes.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +13,6 @@ import '../theme/theme.dart';
 class AccountNoticeCard extends ConsumerWidget {
   const AccountNoticeCard({super.key, required this.onLeave, this.padding = EdgeInsets.zero});
 
-  /// Called after opening a page over the drawer, to close it behind.
   final VoidCallback onLeave;
   final EdgeInsetsGeometry padding;
 
@@ -62,7 +57,6 @@ class _NoticeState extends ConsumerState<_Notice> {
   @override
   void initState() {
     super.initState();
-    // Reported once it has actually been laid out on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(accountNoticesProvider.notifier).displayed(widget.notice.id);
     });

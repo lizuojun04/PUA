@@ -1,5 +1,3 @@
-// The screen, draft store, controller, mux/follow and prompt/model/command RPCs
-// are real. Only create completion and the loopback Host's replies are staged.
 import 'dart:async';
 import 'dart:io';
 
@@ -111,7 +109,6 @@ class _CreationHarness {
   }
 
   Future<void> baseline(WidgetTester tester, String id) async {
-    // S is the harness's first follower; each newly selected target is last.
     await fixture.settleIo(tester, () => id == 'S' || h.follows.length >= 2);
     final follow = id == 'S' ? h.follows.first : h.follows.last;
     await tester.runAsync(() async {
@@ -278,7 +275,6 @@ void main() {
           expect(c.drafts['S'], isNull);
           expect(fixture.writes(c.h), isEmpty);
           if (next == 'sync') {
-            // The existing informational synchronizing banner is legitimate.
             expect(tester.widget<ErrorBanner>(find.byType(ErrorBanner)).message, syncingMessage);
             expect(c.h.container.read(chatProvider('T')).error, isNull);
             expect(c.h.container.read(chatProvider('T')).notice, isNull);
@@ -363,7 +359,6 @@ void main() {
       expect(records.single.message, endsWith(' category=remote_other code=gateway/internal'));
       expect(records.single.message, isNot(contains('EACCES')));
 
-      // Another client (another host, or this one again): that failure is not its own.
       c.connection(null);
       await tester.pump();
       c.connection(HostConnection(client: c.h.client, isLocal: true));
@@ -371,7 +366,6 @@ void main() {
       expect(find.byType(ErrorBanner), findsNothing);
       expect(find.textContaining('EACCES'), findsNothing);
 
-      // Another host on the same client (an unknown SSH host falls back to this one).
       await c.typeAndSend(tester, 'again');
       c.sessions.finish(1, error: const DshRemoteException('gateway/internal', 'EACCES again'));
       await pumpFrames(tester);
@@ -392,7 +386,6 @@ void main() {
       try {
         await c.typeAndSend(tester, 'hello');
         expect(c.busy(tester), isTrue);
-        // Same client: an unknown SSH host falls back to this one.
         c.h.container.read(activeHostProvider.notifier).select(const HostRef.ssh('gone'));
         await pumpFrames(tester);
         expect(c.busy(tester), isFalse);
@@ -651,8 +644,6 @@ void main() {
       await tester.pump();
       await c.baseline(tester, 'S');
       await tester.enterText(find.byType(TextField), 'S A');
-      // The actual Composer callback begins synchronously; its first await is
-      // _ensureSession even for an existing session. Navigate before it resumes.
       tester.widget<Composer>(find.byType(Composer)).onSend();
       c.select('T');
       c.select('S');

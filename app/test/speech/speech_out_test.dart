@@ -79,10 +79,8 @@ print('不读');
     test('the first piece goes at a comma once long enough; later ones wait for a sentence', () {
       final chunker = SpeechChunker(first: 8, target: 20, max: 60);
       chunker.add('好的，这周末北京以晴为主，周六最高二十度');
-      // 「好的，」 is too short to go alone; the next comma is far enough.
       expect(chunker.take(), ['好的，这周末北京以晴为主，']);
       chunker.add('，周日有小雨。');
-      // Later pieces stop at sentence ends only.
       expect(chunker.take(), isEmpty);
       expect(chunker.take(final_: true), ['周六最高二十度，周日有小雨。']);
     });
@@ -157,7 +155,6 @@ print('不读');
         ..finish();
       await pumpEventQueue();
       expect(out.heard, '');
-      // Each piece is 80 ms of audio here; each level tick is 40 ms heard.
       audio.emit(PlayLevel(out.id, 0.5));
       expect(out.heard, '第一句话');
       audio.emit(PlayLevel(out.id, 0.5));
@@ -205,7 +202,6 @@ print('不读');
   });
 }
 
-/// Every piece is 80 ms of 24 kHz PCM.
 class _Seconds implements DeepSeekSpeech {
   @override
   DeepSeekSpeechRoute get route => DeepSeekSpeechRoute.apiKey;

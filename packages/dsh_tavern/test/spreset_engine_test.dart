@@ -14,8 +14,6 @@ class SPresetHost extends ScriptHost implements TavernSPresetScriptHost, TavernS
   final released = <String>[];
   bool failFirstRelease = false;
   int actions = 0;
-  // Boundary fake only: actual page registration/cache/session semantics are
-  // covered by the Node tests loading the shipped asset.
   final _registeredToolsByChat = <String, List<Map<String, Object?>>>{};
   Future<TavernSPresetEvaluationResult> Function(TavernSPresetEvaluationRequest)? handler;
   @override

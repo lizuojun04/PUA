@@ -1,21 +1,15 @@
 part of 'timeline_sheet.dart';
 
-// A task's or a report's own page inside the Timeline sheet: everything the
-// Host keeps on it, live, with the way back at the top left.
 
-/// 「12/2 20:40」, or just the time today.
 String _stamp(L10n l10n, int ms) {
   final at = DateTime.fromMillisecondsSinceEpoch(ms);
   final clock = DateFormat.Hm(l10n.localeName).format(at);
   return DateUtils.isSameDay(at, DateTime.now()) ? clock : '${DateFormat.Md(l10n.localeName).format(at)} $clock';
 }
 
-/// The page frame: the title bar (back goes to the sheet's last page, close
-/// shuts the sheet), the sections rising in, and a bar of actions under them.
 class _DetailPage extends StatelessWidget {
   const _DetailPage({required this.page, required this.title, required this.sections, this.actions = const []});
 
-  /// Which page this is, so its scroll offset survives a visit deeper.
   final String page;
   final String title;
   final List<Widget> sections;
@@ -61,7 +55,6 @@ class _DetailPage extends StatelessWidget {
   }
 }
 
-/// What is shown when the task or report has left the Timeline meanwhile.
 class _Gone extends StatelessWidget {
   const _Gone();
 
@@ -83,7 +76,6 @@ class _Gone extends StatelessWidget {
   }
 }
 
-/// A titled part of a page, with a count beside its title.
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.child, this.count});
 
@@ -123,7 +115,6 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// Label-over-value pairs, two to a row.
 class _Facts extends StatelessWidget {
   const _Facts(this.facts);
 
@@ -164,7 +155,6 @@ class _Facts extends StatelessWidget {
   }
 }
 
-/// The raised panel a page opens with.
 class _Panel extends StatelessWidget {
   const _Panel({required this.child});
 
@@ -185,7 +175,6 @@ class _Panel extends StatelessWidget {
   }
 }
 
-/// Text the agent wrote, folded at [lines] with a toggle when it runs on.
 class _LongText extends StatefulWidget {
   const _LongText(this.text, {this.lines = 8, this.style});
 
@@ -237,12 +226,7 @@ class _LongTextState extends State<_LongText> {
   }
 }
 
-// ── A task ───────────────────────────────────────────────────────────────────
 
-/// A task's page: where it sits in the plan, how far it has got and by what
-/// measure, its note, description and details, its subtasks, every saved
-/// change, the reports that cover it and its discussion; and what you can
-/// ask of it.
 class _TaskDetail extends ConsumerStatefulWidget {
   const _TaskDetail({required this.sessionId, required this.treeId, required this.taskId});
 
@@ -475,8 +459,6 @@ class _TaskDetailState extends ConsumerState<_TaskDetail> {
   }
 }
 
-/// 「时间线功能演示 › 字段清单」: where a task sits; a group above it opens
-/// on a tap.
 class _Crumbs extends StatelessWidget {
   const _Crumbs({required this.plan, required this.path, required this.onTap});
 
@@ -512,7 +494,6 @@ class _Crumbs extends StatelessWidget {
   }
 }
 
-/// A subtask on its parent's page: state, title, how far, and a way in.
 class _SubtaskRow extends StatelessWidget {
   const _SubtaskRow({required this.task, required this.measure, required this.onTap});
 
@@ -566,8 +547,6 @@ class _SubtaskRow extends StatelessWidget {
   }
 }
 
-/// One saved change on the task's own little axis: when, the state it was
-/// left in and how its completion moved, then what the agent wrote with it.
 class _RevisionRow extends StatelessWidget {
   const _RevisionRow({required this.revision, required this.task, required this.first, required this.last});
 
@@ -656,11 +635,7 @@ class _RevisionRow extends StatelessWidget {
   }
 }
 
-// ── A report ─────────────────────────────────────────────────────────────────
 
-/// A report's page: when the work happened and how much of it there was,
-/// what needs you and what is unsure, all of its progress, the tasks it
-/// moved, the reports it sums up, and its discussion.
 class _ReportDetail extends ConsumerWidget {
   const _ReportDetail({required this.sessionId, required this.reportId});
 

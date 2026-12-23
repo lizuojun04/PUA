@@ -9,8 +9,6 @@ import 'connection_state.dart';
 import 'hosts_state.dart';
 import 'workspace_state.dart';
 
-// The browser and its preview routes share a cache key. A backend session ID
-// alone can collide with the same ID on another host or with a DSH session.
 const agentWorkspacePrefix = 'agent-workspace:';
 
 String agentWorkspaceId(HostRef host, String key) =>
@@ -29,7 +27,6 @@ WorkspaceSource? agentWorkspaceSource(Ref ref, String id) {
   if (session == null || client == null) return null;
   final channel = client.openAgentChannel();
   final changes = StreamController<void>.broadcast();
-  // Refresh after tool activity and at turn completion, without polling an idle phone.
   ref.listen(agentChatProvider.select((v) => (v.items.length, v.running)), (_, _) => changes.add(null));
   ref.onDispose(() {
     unawaited(changes.close());

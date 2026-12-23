@@ -1,19 +1,15 @@
-// Effect whitelist (docs/design/native-plugins-protocol.md §5): shorthand expansion, validation
-// and normalization of what a handler returns, and of manifest static effects.
 import { capabilityEffect, EFFECT_FEATURES, pickerEffect, PICKER_TYPES } from "./capabilities.js";
 import { LIMITS } from "./limits.js";
 import { chars, cleanBlock, cleanLine, isPlainObject, toJson, truncateChars } from "./util.js";
 
 export const STATIC_TYPES = new Set(["insert", "command", "open", "link", "toast", "copy"]);
 export const ALL_TYPES = new Set([...STATIC_TYPES, "refresh", "patch"]);
-/** What a deferred result may carry (protocol §4.7): no command / open / link / refresh. */
 export const DEFERRED_TYPES = new Set(["insert", "copy", "toast", "patch"]);
 const SHORTHAND = ["insert", "command", "open", "link", "toast", "copy", "refresh", "patch"];
 const COMMAND = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const PAGE = /^(panel:([A-Za-z0-9][A-Za-z0-9_.-]{0,39})|[a-z][a-z0-9-]{0,31})$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
 
-/** Handler return value -> list of raw effect candidates. Returns undefined for a malformed shape. */
 export function expand(result) {
   if (result === undefined || result === null) return [];
   const list = Array.isArray(result) ? result : [result];
@@ -40,15 +36,11 @@ function fromShorthand(key, v) {
   return { type: key };
 }
 
-/**
- * Validates one effect. `opts`: { panels: Set<panel id>, source?: panel id the tap came from,
- * static?: true for manifest effects }. Returns { effect } | { issue: {code, message, violation} }.
- */
 export function validate(e, opts) {
   const bad = (message) => ({ issue: { code: "bad-effect", message, violation: true } });
   if (!isPlainObject(e) || typeof e.type !== "string") return bad("effect must be an object with a string type");
-  if (EFFECT_FEATURES.includes(e.type)) return capabilityEffect(e, opts);   // v1.2, optional
-  if (PICKER_TYPES.includes(e.type)) return pickerEffect(e, opts);         // v1.3, optional
+  if (EFFECT_FEATURES.includes(e.type)) return capabilityEffect(e, opts);
+  if (PICKER_TYPES.includes(e.type)) return pickerEffect(e, opts);
   if (opts.fileResult && !["patch", "refresh", "toast"].includes(e.type)) return bad(`${e.type} is not allowed in a file selection callback`);
   const allowed = opts.static ? STATIC_TYPES : opts.deferred ? DEFERRED_TYPES : ALL_TYPES;
   if (!ALL_TYPES.has(e.type)) return { issue: { code: "unknown-effect", message: `unknown effect type ${JSON.stringify(e.type).slice(0, 40)}`, violation: false } };
@@ -73,7 +65,6 @@ export function validate(e, opts) {
       return { effect: { type: "toast", text } };
     }
     case "command": {
-      // Permission selection belongs to the user, never to a native effect.
       if (e.name === "permission") return bad("native effects cannot select permission presets");
       if (typeof e.name !== "string" || !COMMAND.test(e.name)) return bad("command.name is not a command name (no leading /)");
       if (e.args !== undefined && (typeof e.args !== "string" || chars(e.args) > LIMITS.commandArgsChars)) return bad(`command.args must be a string of <= ${LIMITS.commandArgsChars} characters`);
@@ -111,10 +102,6 @@ export function validate(e, opts) {
   return bad("unreachable");
 }
 
-/**
- * A handler result -> { effects, issues, violation }. Malformed results, structurally bad
- * effects and too many effects count as a violation; unknown types and toast truncation do not.
- */
 export function normalize(result, opts) {
   const issues = [];
   const list = expand(result);
@@ -139,14 +126,8 @@ export function normalize(result, opts) {
   return { effects, issues, violation };
 }
 
-/** SDK alias: handler return value -> { effects, issues, violation } (opts as for normalize). */
 export const checkEffects = normalize;
 
-/**
- * Deferred handler result (protocol §4.7): `{ pending: { label?, timeoutMs? } | true, result }`
- * where `result` is a Promise or `(signal) => value | Promise`. Returns undefined when `result`
- * is not a deferred request; otherwise { ok, label?, timeoutMs, work, issues, violation }.
- */
 export function splitPending(result) {
   if (!isPlainObject(result) || result.pending === undefined) return undefined;
   const issues = [];

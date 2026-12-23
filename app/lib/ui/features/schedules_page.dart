@@ -1,10 +1,3 @@
-// Native mirror of the official 自动化任务 page (`dsh-client-ui-schedule`):
-// the Host's task catalog with an 全部 / 已开启 / 已结束 filter, 「新建」, and a
-// detail page with the rule, the instruction, 编辑 (name, instruction, run
-// time: `schedule/update`), 立即运行, the run history and delete. A new task
-// is created by its conversation's model (`schedule_create`), from the exact
-// request the editor writes (schedule_editor/).
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -41,7 +34,6 @@ enum ScheduleFilter { all, active, ended }
 class SchedulesPage extends ConsumerStatefulWidget {
   const SchedulesPage({super.key, this.now});
 
-  /// Clock override (tests).
   final DateTime? now;
 
   @override
@@ -59,7 +51,6 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
     super.dispose();
   }
 
-  /// Like the official list: the stored name, the instruction and the rule.
   bool _matches(ScheduleTask t) {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return true;
@@ -144,7 +135,6 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
         ),
       ],
       children: [
-        // The on-device engine is suspended with the app: a remote host's tasks don't care.
         if (!ref.watch(androidSystemFeaturesProvider) && ref.watch(activeHostProvider).isLocal)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -182,8 +172,6 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
             ),
           ),
         ],
-        // A filter switch cross-fades the list (and its height) instead of
-        // swapping it in one frame.
         SmoothSize(
           duration: AppMotion.of(context, AppMotion.standard),
           curve: AppMotion.std,
@@ -222,7 +210,6 @@ class _TaskRow extends StatelessWidget {
   }
 }
 
-/// One task: rule, prompt, run history, related conversation, delete.
 class ScheduleDetailPage extends ConsumerStatefulWidget {
   const ScheduleDetailPage({super.key, required this.task, this.now});
 
@@ -239,7 +226,6 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
 
   void _toast(String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
 
-  /// The freshest copy of the task: the catalog's, else the last one seen.
   ScheduleTask _current() {
     final live = ref.read(schedulesProvider).value?.where((t) => t.id == _task.id).firstOrNull;
     return live ?? _task;

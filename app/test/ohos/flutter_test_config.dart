@@ -1,5 +1,3 @@
-// Non-visual platform-channel and file-consumer tests. These do not load or
-// render product fonts/assets. Visual tests keep test/flutter_test_config.dart.
 import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';

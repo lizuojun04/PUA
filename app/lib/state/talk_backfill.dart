@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -21,7 +20,6 @@ class TalkBackfill {
   Future<void>? _running;
 
 
-  /// A bound on one host's reading back: pages of history, across its chats.
   static const _pages = 2000;
 
   Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
@@ -30,7 +28,6 @@ class TalkBackfill {
     final talk = _ref.read(talkDaysProvider.notifier);
     await talk.ready;
     final now = _ref.read(visitClockProvider)();
-    // The heatmap's 53 weeks; counting has covered everything since [to].
     final from = DateTime(now.year, now.month, now.day - 7 * 53);
     final to = talk.since;
     final host = _ref.read(activeHostProvider);
@@ -44,13 +41,10 @@ class TalkBackfill {
     }
   }
 
-  /// A source that fails is left for next time; the others go on.
   static Future<void> _guard(Future<void> Function() read) async {
     try {
       await read();
-    } on Object {
-      // Not marked as read back: tried again the next time.
-    }
+    } on Object catch (_) {}
   }
 
   Future<void> _fillHost(
@@ -60,11 +54,10 @@ class TalkBackfill {
     DateTime from,
     DateTime to,
   ) async {
-    // Read back from [host] only while it is the one connected.
     bool current() => _ref.mounted && _ref.read(activeHostProvider) == host;
     if (!current()) return;
     final client = _ref.read(activeConnectionProvider).value?.client;
-    if (client == null) return; // Not connected yet: next time.
+    if (client == null) return;
     final isHers = _ref.read(companionSessionFilterProvider);
     final turns = <int, int>{};
     var pages = 0;
@@ -74,20 +67,15 @@ class TalkBackfill {
       try {
         pages += await _readSession(client, session.sessionId, from, to, turns, _pages - pages);
       } on DshRemoteException catch (error) {
-        // Gone from the host: the others still count. Anything else may pass,
-        // so the host is read again next time.
         if (error.code != 'session/not-found') rethrow;
       }
       if (!current()) return;
       talk.fill(source, turns);
-      // Bounded, so a vast history can't keep it reading: what's past it stays out.
       if (pages >= _pages) break;
     }
     if (current()) talk.fill(source, turns, done: true);
   }
 
-  /// Adds one chat's own prompts in [from, to) to [turns], newest first, and
-  /// returns the pages it took.
   static Future<int> _readSession(
     DshClient client,
     String sessionId,
@@ -114,9 +102,6 @@ class TalkBackfill {
   }
 }
 
-/// Adds the person's own prompts among [newestFirst] (a page of one chat's
-/// history) sent in [from, to) to [turns], by day. False once the rest is
-/// older: copied in by a fork, or before [from].
 @visibleForTesting
 bool countOwnPrompts(Iterable<SessionLogEvent> newestFirst, DateTime from, DateTime to, Map<int, int> turns) {
   for (final event in newestFirst) {

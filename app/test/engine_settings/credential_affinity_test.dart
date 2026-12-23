@@ -1,8 +1,3 @@
-// A key sheet opened on one host must not store a credential on the next one
-// (media-generation §5.8: the media page names credentials itself instead of
-// using a schema-declared secret slot, so the engine's snapshot affinity has
-// to cover that path too).
-
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'package:dsh_app/state/plugins_state.dart';

@@ -8,12 +8,6 @@ import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import kotlin.random.Random
 
-/**
- * Tucked half past the edge, she peeks round it now and then: leans out a little, has a look at
- * the screen, and slides back. [out] is how far out she is (0 tucked … 1 at [EdgeSnap.peek]);
- * [onMove] places her for it each frame, [onLook] turns her pose (leaning on the edge, or round it).
- * [canPeek] is asked when the wait is up: no (asleep, held, a slide on) waits for the next one.
- */
 internal class EdgePeek(
     private val main: Handler,
     private val canPeek: () -> Boolean,
@@ -28,19 +22,16 @@ internal class EdgePeek(
 
     private var waiting = false
 
-    /** The next peek, a while from now. */
     fun schedule() {
         main.removeCallbacks(next)
         waiting = true
         main.postDelayed(next, random.nextLong(WAIT_MIN_MS, WAIT_MAX_MS))
     }
 
-    /** Tucked and settled: a peek is waiting or under way, or one is scheduled now. */
     fun keepUp() {
         if (!waiting && anim == null) schedule()
     }
 
-    /** Out of the edge, put down or gone: no peek waits, one in flight ends where it is. */
     fun stop() {
         main.removeCallbacks(next)
         waiting = false
@@ -66,7 +57,6 @@ internal class EdgePeek(
                     ms < OUT_MS + hold -> 1f
                     else -> 1f - EASE.getInterpolation(((ms - OUT_MS - hold) / BACK_MS).coerceAtMost(1f))
                 }
-                // Her head goes back to the edge as she starts back, not once she is in.
                 if (looking && ms >= OUT_MS + hold) {
                     looking = false
                     onLook(false)

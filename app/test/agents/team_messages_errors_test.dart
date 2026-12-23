@@ -162,8 +162,6 @@ void main() {
     testWidgets('partial failure retains $readable rows and offers retry', (tester) async {
       final client = _Client(defaultRead: readable)..modes[reviewerId] = _Read.failed;
       await _open(tester, client);
-      // Rows that were read stay under a one-line notice; with none, the
-      // failure takes the empty inbox's place.
       final notice = readable == _Read.message ? appL10n.botsMessagesIncomplete : appL10n.botsMessagesReadFailed;
       expect(find.text(notice), findsOneWidget);
       expect(
@@ -177,7 +175,6 @@ void main() {
       expect(find.text('SYNTHETIC $reviewerId'), findsNothing);
       _expectCalls(client, 1);
       if (readable == _Read.message) {
-        // The notice line sits centred between the tabs and the card.
         final tabs = tester.getRect(find.byWidgetPredicate((widget) => widget is SegmentedPill));
         final line = tester.getRect(find.ancestor(of: find.text(notice), matching: find.byType(TextButton)));
         final card = tester.getRect(find.byType(ListPageCard));

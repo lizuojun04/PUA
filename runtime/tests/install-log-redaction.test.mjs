@@ -1,4 +1,3 @@
-// DSH_PREFIX points to an installed rc4 prefix with the pinned runtime patches applied.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';

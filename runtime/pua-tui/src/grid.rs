@@ -37,7 +37,6 @@ pub struct Cell {
     pub cols: usize,
 }
 
-// A run of checks shares display rows, but keeps one field per keyboard/mouse target.
 pub fn layout(fields: &[Field], width: usize, roomy: bool) -> (Vec<Cell>, usize) {
     let mut cells = Vec::with_capacity(fields.len());
     let mut offset = 0;

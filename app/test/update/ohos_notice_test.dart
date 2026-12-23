@@ -41,7 +41,6 @@ void main() {
     const feed = 'https://updates.example/ohos/update.json';
     const page = 'https://updates.example/ohos/releases/1.2.0';
     final manifest = jsonDecode(fixture('update.json')) as Map<String, dynamic>;
-    // Preserve the original APK-only assets: they must not become OH downloads.
     manifest['page'] = page;
     final http = FakeHttp({feed: (_, _) => textResponse(jsonEncode(manifest))});
     final container = ProviderContainer(overrides: [
@@ -52,7 +51,6 @@ void main() {
         UpdateSources(feed: Uri.parse(feed), useGithubApi: false, mirrors: const []),
       ),
       updateClockProvider.overrideWithValue(() => DateTime(2026, 11, 5, 5)),
-      // An Android-named build flavor must not expose the APK on OH.
       updateFlavorNameProvider.overrideWithValue('arm64'),
       updateDirectoryProvider.overrideWithValue(() async => dir),
     ]);
@@ -61,7 +59,6 @@ void main() {
     await controller.ready;
     final phase = await controller.check();
 
-    // First red on tip+433: check() returns idle before any manifest request.
     expect(phase, UpdateCheckPhase.available);
     final state = container.read(appUpdateProvider);
     expect(state.loaded, isTrue);

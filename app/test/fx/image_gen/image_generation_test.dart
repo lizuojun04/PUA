@@ -9,7 +9,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Serves an already-decoded picture synchronously, so fake-async tests can reveal it.
 class _TestImage extends ImageProvider<_TestImage> {
   const _TestImage(this.image, this.name);
 
@@ -30,7 +29,6 @@ class _TestImage extends ImageProvider<_TestImage> {
   int get hashCode => name.hashCode;
 }
 
-/// A picture whose decode finishes when the test says so.
 class _LateImage extends ImageProvider<_LateImage> {
   _LateImage(this.name);
 
@@ -90,14 +88,12 @@ void main() {
     await show(_TestImage(a, 'a'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(phases, [ImageGenerationPhase.reveal]);
-    // The reveal runs three seconds, then the image holds and the ticker stops.
     for (var i = 0; i < 32; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(phases.last, ImageGenerationPhase.visible);
     expect(tester.hasRunningAnimations, isFalse);
 
-    // Regenerate: the shown image breaks into the churn until the next one lands.
     await show(_TestImage(a, 'a'), generating: true);
     await tester.pump(const Duration(milliseconds: 100));
     expect(phases.last, ImageGenerationPhase.idle);
@@ -150,7 +146,6 @@ void main() {
   });
 
   testWidgets('without fragment programs the CPU path draws the same flow', (tester) async {
-    // Not awaited: an earlier test's fake zone may own the cached future.
     FxPrograms.load().ignore();
     await tester.pump();
     final programs = FxPrograms.ready;
@@ -251,7 +246,6 @@ void main() {
     await show(a, generating: true);
     await frames(10);
     phases.clear();
-    // b starts dissolving in over the churn; c arrives before it settles.
     await show(b);
     await frames(1);
     await show(c);
@@ -262,7 +256,6 @@ void main() {
     await frames(10);
     await show(d);
     await frames(1);
-    // Cleared mid-handoff: the churn fades out, and the next picture still comes in.
     await show(null);
     await frames(6);
     await show(b);

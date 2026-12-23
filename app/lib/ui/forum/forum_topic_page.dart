@@ -1,6 +1,3 @@
-// One forum topic (a detail page) — the title as the page hero, then the posts,
-// more as you scroll; likes, bookmarks, replies.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -33,10 +30,8 @@ class ForumTopicPage extends ConsumerStatefulWidget {
 
   final int topicId;
 
-  /// Shown until the topic loads (from the list row).
   final String? title;
 
-  /// Scroll to this post once it is loaded (from a notification).
   final int? postNumber;
 
   static Route<void> route({required int topicId, String? title, int? postNumber}) => MaterialPageRoute(
@@ -81,7 +76,6 @@ class _ForumTopicPageState extends ConsumerState<ForumTopicPage> {
     }
   }
 
-  /// Loads chunks until [widget.postNumber] is in, then scrolls to it.
   Future<void> _jump(ForumTopicDetail detail) async {
     final target = widget.postNumber;
     if (_jumped || target == null || target <= 1) return;
@@ -215,8 +209,6 @@ class _ForumTopicPageState extends ConsumerState<ForumTopicPage> {
     final hero = PageHero(
       title: title,
       titleMaxLines: 4,
-      // On the posts' column (16), not the usual 24: a reading page lines its
-      // title up with the avatars below it.
       padding: const EdgeInsets.fromLTRB(ForumPostTile.horizontal, 4, ForumPostTile.horizontal, 12),
       subtitle: detail == null
           ? null
@@ -348,8 +340,6 @@ class _ForumTopicPageState extends ConsumerState<ForumTopicPage> {
   }
 }
 
-/// The floating 「写回复…」 pill at the bottom (12 from the screen's edges,
-/// like the chat composer).
 class _ReplyBar extends StatelessWidget {
   const _ReplyBar({required this.label, required this.onTap, this.enabled = true});
 
@@ -401,7 +391,6 @@ class _ReplyBar extends StatelessWidget {
   }
 }
 
-/// One post: who and when, the body, then like · reply · bookmark · more.
 class ForumPostTile extends StatelessWidget {
   const ForumPostTile({
     super.key,
@@ -499,7 +488,6 @@ class ForumPostTile extends StatelessWidget {
   }
 }
 
-/// A 36 tall icon key (with an optional count) under a post.
 class _PostAction extends StatelessWidget {
   const _PostAction({
     required this.icon,
@@ -550,7 +538,6 @@ class _PostAction extends StatelessWidget {
   }
 }
 
-/// 「置顶了话题」 and other moderator actions: one quiet centred line.
 class _SmallAction extends StatelessWidget {
   const _SmallAction({required this.post});
 

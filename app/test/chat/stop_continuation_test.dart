@@ -1,6 +1,3 @@
-// Regressions integrated from the independent review of P12 a07b2d4.
-// Original same-byte evidence remains in independent-dart-review/.
-// The transport controls response timing; DshClient and ChatController are real.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -83,7 +80,6 @@ class _Wire extends DshCarrier {
   DshTracer? get tracer => null;
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) {
-    // The chat's panels seed themselves; this probe is about stopping, so they stay empty.
     if (endpoint == 'session/projections') return Future.value(const RpcOk(null));
     final call = _Call(endpoint, args);
     calls.add(call);
@@ -242,11 +238,6 @@ class _Harness {
 
   Future<void> ready(_Client c, {List<String> inbox = const []}) async {
     c.running(inbox: inbox);
-    // The controller publishes the status on its next coalesced frame (a
-    // 32 ms timer started when the event is handled). Wait for that state,
-    // not for a fixed 60 ms: on a loaded machine the event can be handled
-    // late enough that the fixed wait ends first (the file's first test,
-    // still compiling, under the full suite).
     await until(() => state.running);
     await settle();
     expect(state.running, isTrue);

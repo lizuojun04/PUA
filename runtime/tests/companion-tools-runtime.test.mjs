@@ -1,6 +1,3 @@
-// Real 0.3 ToolsService, native registry, pipeline, Session, Bash tool, local
-// shell and local subprocess service. The Agent and recall coordinator are
-// controlled peers; these checks do not certify a full AgentLoop/model route.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -34,8 +31,6 @@ async function fixture(t) {
   const home = await fs.mkdtemp(join(tmpdir(), 'companion-tools-'));
   const oldHome = process.env.DSH_HOME, testContext = process.env.NODE_TEST_CONTEXT;
   process.env.DSH_HOME = home;
-  // A nested node --test must report its real exit status instead of joining
-  // the parent runner's protocol. All process operations below remain real.
   delete process.env.NODE_TEST_CONTEXT;
   const ctx = new cordis.Context();
   let signals;
@@ -161,8 +156,6 @@ integration('0.3 compound and unknown shell commands retain exit facts without c
 
 integration('0.3 one batch preserves phone dispatch attribution and committed bash facts', async t => {
   const f = await fixture(t), callers = [];
-  // The phone body is a controlled native peer. Batch, pipeline, Session and
-  // the registered bash producer execute unchanged production code.
   tool(f, { name: 'mcp__phone__task', parameters: { type: 'object', properties: {
     phoneRunId: { type: 'string' }, dispatchSeq: { type: 'number' },
   } }, execute: async (args, exec) => {

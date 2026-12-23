@@ -1,4 +1,3 @@
-// Test-only setup and transparent entries: no return/path/grant/error substitution.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +16,7 @@ export function observeDirectoryCalls(LocalFileSystem, WorkspaceFiles) {
     const original = descriptor.value;
     const wrapper = function (...args) {
       calls.push({ layer, method, ...details(args) });
-      return Reflect.apply(original, this, args); // Exact original promise/object.
+      return Reflect.apply(original, this, args);
     };
     Object.defineProperty(prototype, method, { ...descriptor, value: wrapper });
     restorers.push(() => {

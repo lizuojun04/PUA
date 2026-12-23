@@ -40,7 +40,6 @@ function readJson(req) {
   });
 }
 
-/** Exact authenticated control routes; status queries never execute recovery. */
 export function registerLifecycleRoutes(ctx, coordinator, transport) {
   const handler = resultRoute => async (req, res) => {
     const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-type': 'application/json; charset=utf-8' };
@@ -78,7 +77,6 @@ export function registerLifecycleRoutes(ctx, coordinator, transport) {
         }
         const state = await coordinator.observeHost({ revision: body.revision, foreground: body.foreground,
           computePermission: body.computePermission }, true);
-        // Host acknowledgements stay bounded even after thousands of calls.
         const { v, host, nativeHost, busy, manualPaused, closed, blocked, paused, confirmedPause, controlVersion } = state;
         reply(200, { v, host, nativeHost, busy, manualPaused, observationRevision: body.revision, closed, blocked, paused, confirmedPause, controlVersion });
         return;
@@ -94,8 +92,6 @@ export function registerLifecycleRoutes(ctx, coordinator, transport) {
       reply(200, { ...status, transport: transport.status() });
     } catch (error) {
       const status = error.code === 'ERR_OHOS_LIFECYCLE_RESULT_ABSENT' ? 404 : error.status ?? (error instanceof TypeError ? 400 : 409);
-      // Result data stays in the authenticated result route. Raw causes can
-      // contain paths/credentials and never enter control errors or logs.
       reply(status, { error: { code: typeof error.code === 'string' ? error.code : 'ERR_OHOS_LIFECYCLE_CONTROL',
         message: STATUS_CODES[status] ?? 'Lifecycle operation failed' } });
     }
@@ -137,8 +133,6 @@ export async function apply(ctx, config = {}) {
     resolveAgent: id => ctx.agents.get(id), hasActiveRounds: () => ctx.agents.list().some(agent => agent.status === 'running'),
     hasActiveWork: () => jobs.hasActiveJobs() || ctx.subprocess.backend.live.size > 0 || ctx.subprocess.linux?.hasActiveWork() === true,
     revalidateTransport: () => transport.revalidate() });
-  // After teardown a patched scheduler sees a closed owner and fails closed;
-  // it must not fall back to unjournaled dispatch because a plugin unloaded.
   Object.defineProperty(globalThis, lifecycleSymbol, { value: coordinator, configurable: false, writable: false });
   ctx.provide('ohosLifecycle', coordinator);
   ctx.effect(() => async () => { await coordinator.close(); transport.close(); }, 'ohos lifecycle joined shutdown');

@@ -4,8 +4,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
-// These two pinned dependency internals drive its real session and channel
-// without a network server; the application only uses the public API.
 // ignore: implementation_imports
 import 'package:dartssh2/src/message/msg_channel.dart';
 // ignore: implementation_imports
@@ -96,19 +94,14 @@ class _Execution {
   final channel = _Session();
   final pending = Completer<SSHSession>();
 
-  // The original implementation has no frame. Keeping a synthetic marker in
-  // that case lets the same test reach its old runWithResult wait, not a
-  // missing-method or parsing failure. A Windows host gets the script on stdin.
   String get marker =>
       RegExp(r'DSHAPP_DONE_[0-9a-f]{32}').firstMatch('$command\n$script')?.group(0) ?? 'DSHAPP_DONE_BASELINE';
 
-  /// Everything written to the command's stdin.
   String get stdin =>
       ascii.decode([for (final message in channel.sent.whereType<SSH_Message_Channel_Data>()) ...message.data]);
 
   bool get stdinClosed => channel.sent.whereType<SSH_Message_Channel_EOF>().isNotEmpty;
 
-  /// The script Git Bash decodes from [stdin] on a Windows host.
   String get script => utf8.decode(base64.decode(stdin.trim()));
 
   String frame({bool stderr = false, int status = 0}) => '\n$marker ${stderr ? 'stderr' : 'stdout'} $status\n';
@@ -119,8 +112,6 @@ class _Execution {
   }
 }
 
-// runWithResult is inherited unchanged, so the baseline exercises the actual
-// dependency's original drain-and-done wait. Only opening the session is faked.
 class _Client extends SSHClient {
   _Client({this.holdExecute = false, this.banner})
     : super(
@@ -420,11 +411,7 @@ void main() {
         final h = _Harness();
         try {
           final badHome = File('${home.path}/not-a-directory')..writeAsStringSync('synthetic');
-          // The synthetic launch writes its URL synchronously before the
-          // background no-op. Neither path needs the script's sleep loop.
           final result = _Outcome(h.command(exitCode == 0 ? home.path : badHome.path, exitCode));
-          // Let POSIX sh itself remove the outer login-shell quoting. Running
-          // the resulting script directly avoids reading this machine's profile.
           final unquoted = await Process.run('/bin/sh', ['-c', 'set -- ${h.execution.command}; printf %s "\$3"']);
           expect(unquoted.exitCode, 0);
           final outerTrap = shQuote(r'_outer_status=$?; printf "OUTER_EXIT %s\n" "$_outer_status"');
@@ -462,8 +449,6 @@ void main() {
           try {
             final badHome = File('${home.path}/not-a-directory')..writeAsStringSync('synthetic');
             final result = _Outcome(h.command(exitCode == 0 ? home.path : badHome.path, exitCode));
-            // SSH passes the complete command to the account's shell first.
-            // Do not remove its outer quoting before executing it here.
             final ran = await Process.run(shell.value, [
               if (shell.key == 'fish') '--no-config',
               '-c',
@@ -503,8 +488,6 @@ void main() {
     });
   });
 
-  // #3682: cmd.exe ends a command at its first newline and the Windows command
-  // line loses backslashes, so a Windows host must get no script in it.
   const windowsBanner = 'SSH-2.0-OpenSSH_for_Windows_9.5';
   final plainWindowsCommand = RegExp(r'^powershell -NoProfile -NonInteractive -EncodedCommand [A-Za-z0-9+/]+=*$');
 
@@ -577,8 +560,6 @@ void main() {
           final result = _Outcome(h.command(exitCode == 0 ? home.path : badHome.path, exitCode));
           await pumpEventQueue();
           expect(h.execution.stdinClosed, isTrue);
-          // What the PowerShell launcher asks Git Bash to run, without -l so
-          // this machine's profile stays out. It passes stdin on unread.
           final launcher = base64.decode(h.execution.command.split(' ').last);
           final source = RegExp(r"""'-l -c "([^"]+)"'""").firstMatch(
             String.fromCharCodes([for (var i = 0; i < launcher.length; i += 2) launcher[i] | launcher[i + 1] << 8]),

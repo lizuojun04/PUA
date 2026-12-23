@@ -1,6 +1,3 @@
-// The Theme Studio: a live preview over the groups that edit one draft ThemePack, the entry to the raw JSON,
-// and the save into the local theme library.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -20,7 +17,6 @@ import 'theme_studio_json.dart';
 import 'theme_studio_preview.dart';
 import 'theme_studio_problems.dart';
 
-/// The groups in page order, with the names the jump row shows.
 const _groups = <(String id, String zh, String en)>[
   ('info', '基本信息', 'Basics'),
   ('colors', '颜色', 'Colors'),
@@ -31,7 +27,6 @@ const _groups = <(String id, String zh, String en)>[
   ('empty', '新对话页', 'New chat'),
 ];
 
-/// Creates a theme from [initial] as a template, or edits it in place when [editing]. Pops with the saved pack.
 class ThemeStudioSheet extends ConsumerStatefulWidget {
   const ThemeStudioSheet({super.key, this.initial, this.editing = false, this.existingIds = const {}});
 
@@ -44,8 +39,6 @@ class ThemeStudioSheet extends ConsumerStatefulWidget {
 }
 
 class _ThemeStudioSheetState extends ConsumerState<ThemeStudioSheet> {
-  /// The preview's theme follows the draft at most this often: building a ThemeData on every tick of a slider
-  /// would cost the drag its frames.
   static const _previewBeat = Duration(milliseconds: 80);
 
   late final _c = ThemeStudioController(
@@ -59,7 +52,6 @@ class _ThemeStudioSheetState extends ConsumerState<ThemeStudioSheet> {
   var _page = StudioPreviewPage.chat;
   bool _saving = false;
 
-  /// The draft as a theme, as of the last beat.
   ThemeData? _resolved;
   Map<String, String>? _savedFonts;
   bool _glassBlur = true;
@@ -101,7 +93,6 @@ class _ThemeStudioSheetState extends ConsumerState<ThemeStudioSheet> {
     );
   }
 
-  /// The first change shows at once; changes inside the beat after it show together when it ends.
   void _draftChanged() {
     if (_cooling != null) {
       _stale = true;
@@ -133,7 +124,6 @@ class _ThemeStudioSheetState extends ConsumerState<ThemeStudioSheet> {
       builder: (_) => ThemeStudioJsonSheet(controller: _c),
     );
     if (applied != true || !mounted) return;
-    // A file the JSON names but nobody picked is flagged at its control; unfold the groups hiding one.
     final pack = _c.pack;
     final parts = pack.components;
     final fonts = pack.typography;
@@ -184,7 +174,6 @@ class _ThemeStudioSheetState extends ConsumerState<ThemeStudioSheet> {
     if (picked != null && mounted) _c.applyTemplate(picked);
   }
 
-  /// The library's refusal in the studio's words, when it is about a field the studio knows.
   String _saveProblem(ThemeImportException error) {
     final detail = error.detail;
     if (error.problem == ThemeImportProblem.badPack && detail != null) {
@@ -354,8 +343,6 @@ class _ThemeStudioSheetState extends ConsumerState<ThemeStudioSheet> {
   }
 }
 
-/// The preview with its two switches beside it. With the keyboard up it gives its room to the fields: it
-/// shrinks, and on a short screen steps aside until the keyboard is gone.
 class _PreviewDock extends StatelessWidget {
   const _PreviewDock({
     required this.theme,
@@ -371,10 +358,8 @@ class _PreviewDock extends StatelessWidget {
   final ValueChanged<StudioPreviewPage> onPage;
   final ValueChanged<bool> onDark;
 
-  /// The handle, the title, the jump row and enough of the controls to work in.
   static const _reserved = 360.0;
 
-  /// Below this the page is too small to tell anything from.
   static const _least = 120.0;
 
   @override

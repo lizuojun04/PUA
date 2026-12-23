@@ -24,8 +24,6 @@ void main() {
     addTearDown(old.close);
     addTearDown(next.close);
     await old.loginWithPassword(FakeRemoteServer.account, FakeRemoteServer.password);
-    // Refuse revoke without revoking the shared identity. This response alone
-    // is delayed, so the new registration can legitimately succeed first.
     server.expireAccessTokens();
     final entered = Completer<void>();
     final release = Completer<void>();

@@ -1,7 +1,3 @@
-// A shared conversation at one moment of its replay, as the chat's own items
-// (ChatItem, TurnTrace, CommandNotice), so the replay is drawn by the chat's
-// row widgets and looks like the conversation did.
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -10,7 +6,6 @@ import '../../share_code/conversation_share.dart';
 import '../../state/chat_state.dart' show CommandNotice;
 import 'replay_timeline.dart';
 
-/// The parts of a conversation visible at one replay time.
 class ReplayFrame {
   const ReplayFrame({
     required this.items,
@@ -26,21 +21,15 @@ class ReplayFrame {
   final List<TurnTrace> turns;
   final List<CommandNotice> commands;
 
-  /// The todo list at that time (DSH's projection rules), null when none.
   final List<TodoItem>? todos;
 
-  /// The goal at that time, null when none.
   final GoalEntry? goal;
 
-  /// A turn is going on.
   final bool running;
 
-  /// How many entries have appeared.
   final int visible;
 }
 
-/// Builds [ReplayFrame]s of one conversation. Finished parts are built once
-/// and reused, so unchanged rows keep their identity from frame to frame.
 class ReplayFrames {
   ReplayFrames(this.share) : timeline = ReplayTimeline.of(share.entries);
 
@@ -53,11 +42,8 @@ class ReplayFrames {
   final Map<int, TurnTrace> _closed = {};
   final Map<int, ToolChatItem> _runningTools = {};
 
-  /// The sequence number entry [i] gets (turns start just before their
-  /// prompt; room for a turn's end after its last part).
   static int seqOf(int i) => (i + 1) * 4;
 
-  /// Attachment ids of shared pictures are their asset ids.
   static String imageKey(String assetId) => assetId;
 
   ReplayFrame at(double time) {
@@ -113,10 +99,8 @@ class ReplayFrames {
     );
   }
 
-  /// Elapsed time in the original conversation, before replay pacing.
   late final Duration originalSpan = share.span;
 
-  /// The whole conversation, everything finished.
   ReplayFrame get end => at(double.infinity);
 
   DateTime _time(int i) => share.start.add(Duration(milliseconds: share.entries[i].t));
@@ -199,7 +183,6 @@ class ReplayFrames {
 
   TurnTrace _trace(int i, TurnEntry e, {required bool done}) {
     final start = _time(i);
-    // The turn's parts: up to the next turn.
     var last = i;
     if (done) {
       for (var j = i + 1; j < share.entries.length && share.entries[j] is! TurnEntry; j++) {
@@ -229,7 +212,6 @@ class ReplayFrames {
     );
   }
 
-  /// The first [fraction] of [text], by characters (never half a character).
   String _prefix((int, bool) part, String text, double fraction) {
     if (fraction >= 1) return text;
     if (fraction <= 0 || text.isEmpty) return '';
@@ -243,7 +225,6 @@ class ReplayFrames {
       return positions;
     });
     final n = ((text.length - wide.length) * fraction).floor();
-    // Each two-unit rune before the boundary adds one UTF-16 code unit.
     var lo = 0;
     var hi = wide.length;
     while (lo < hi) {

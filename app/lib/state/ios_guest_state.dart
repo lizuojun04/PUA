@@ -1,6 +1,3 @@
-// 本机引擎 → Linux 环境 (iOS): the Linux root file system iSH runs, installed on demand. The
-// native side is app/ios/Runner/GuestChannel.swift, reached through lib/runtime/ios_guest.dart.
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -9,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../runtime/ios_guest.dart';
 
-/// What the page needs from the installer (a fake one in tests).
 abstract interface class GuestInstaller {
   Stream<Map<Object?, Object?>> get events;
   Future<IosGuestStatus> status();
@@ -39,12 +35,10 @@ class _Bridge implements GuestInstaller {
   Future<Map<String, int>> usage() => _bridge.usage();
 }
 
-/// Null where there is none: everywhere but iOS.
 final guestInstallerProvider = Provider<GuestInstaller?>(
   (ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? _Bridge() : null,
 );
 
-/// The step an install is in, as the native side reports it.
 enum GuestStep { download, verify, extract, publish }
 
 class GuestView {
@@ -59,27 +53,19 @@ class GuestView {
     this.justResumed = false,
   });
 
-  /// Null until the first answer, and off iOS.
   final IosGuestStatus? status;
   final GuestStep? step;
   final int done;
   final int total;
 
-  /// Space it takes, once installed.
   final int? bytes;
 
-  /// The last install or uninstall that didn't work, by its code without the `ios_guest_` prefix.
-  /// A cancelled install isn't one.
   final String? failure;
 
-  /// Installed while the app was open: the engine picks it up when it starts again.
   final bool justInstalled;
 
-  /// Turned back on after a run that didn't finish: like [justInstalled], it waits for the engine
-  /// to start again.
   final bool justResumed;
 
-  /// Within the current step, 0–1; null when there's nothing to measure yet.
   double? get fraction => total > 0 ? (done / total).clamp(0.0, 1.0) : null;
 
   bool get installing => switch (status?.phase) {
@@ -130,9 +116,7 @@ class IosGuestController extends Notifier<GuestView> {
     if (installer == null) return;
     try {
       _show(await installer.status());
-    } on Object {
-      // No native side (an app built without it): the section stays away.
-    }
+    } on Object catch (_) {}
   }
 
   void _onEvent(Map<Object?, Object?> event) {
@@ -167,9 +151,7 @@ class IosGuestController extends Notifier<GuestView> {
     try {
       final usage = await _installer!.usage();
       if (ref.mounted) state = state.copyWith(bytes: usage['totalBytes']);
-    } on Object {
-      // Measured again next time it's opened.
-    }
+    } on Object catch (_) {}
   }
 
   Future<void> install() async {
@@ -189,9 +171,7 @@ class IosGuestController extends Notifier<GuestView> {
   Future<void> cancel() async {
     try {
       await _installer?.cancel();
-    } on PlatformException {
-      // Too late to cancel: the install finishes and says so.
-    }
+    } on PlatformException catch (_) {}
   }
 
   Future<void> uninstall() async {
@@ -207,8 +187,6 @@ class IosGuestController extends Notifier<GuestView> {
     }
   }
 
-  /// After a Linux run that didn't finish (the app may have crashed with it), Linux stays paused
-  /// until the user turns it back on here.
   Future<void> resume() async {
     final installer = _installer;
     if (installer == null) return;

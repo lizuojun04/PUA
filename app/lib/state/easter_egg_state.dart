@@ -7,10 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const easterEggStorageKey = 'dsh_easter_egg_v1';
 
-/// Number of rapid taps on the author row required to open the secret door.
 const easterEggRequiredKnocks = 10;
 
-/// Maximum pause between two taps before the knock cadence resets.
 const easterEggKnockWindow = Duration(milliseconds: 2200);
 
 enum EasterEggBadgeId {
@@ -21,7 +19,6 @@ enum EasterEggBadgeId {
 
   const EasterEggBadgeId(this.wireId);
 
-  /// Stable identifier persisted locally and shareable on future social cards.
   final String wireId;
 
   static EasterEggBadgeId? fromWire(String raw) {
@@ -40,16 +37,12 @@ class EasterEggState {
     this.badges = const {},
   });
 
-  /// UTC epoch milliseconds when the 10-knock pass was first unlocked.
   final int? unlockedAtMs;
 
-  /// Deterministic 4-hex acoustic callsign derived from [unlockedAtMs].
   final String? callsign;
 
-  /// True once the person has tapped `chimneys.ai` on the About page.
   final bool visitedHorizon;
 
-  /// Unlocked badge IDs mapped to their unlock UTC epoch milliseconds.
   final Map<EasterEggBadgeId, int> badges;
 
   bool get isUnlocked => unlockedAtMs != null;
@@ -57,7 +50,6 @@ class EasterEggState {
   bool hasBadge(EasterEggBadgeId id) => badges.containsKey(id);
   int? badgeUnlockedAtMs(EasterEggBadgeId id) => badges[id];
 
-  /// Wire IDs ready to attach to a public companion card.
   List<String> get unlockedBadgeWireIds => [
     for (final id in EasterEggBadgeId.values)
       if (badges.containsKey(id)) id.wireId,
@@ -116,7 +108,6 @@ class EasterEggState {
   }
 }
 
-/// FNV-1a 16-bit fold of the unlock timestamp into a 4-char uppercase hex tag.
 String deriveEasterEggCallsign(int unlockedAtMs) {
   var hash = 0x811c9dc5;
   for (final unit in unlockedAtMs.toRadixString(16).codeUnits) {
@@ -128,10 +119,8 @@ String deriveEasterEggCallsign(int unlockedAtMs) {
   return nonZero.toRadixString(16).toUpperCase().padLeft(4, '0');
 }
 
-/// Local hours considered part of the late-night watch (`00:00`–`04:59`).
 bool isEasterEggNightWatch(DateTime localTime) => localTime.hour >= 0 && localTime.hour < 5;
 
-/// Injectable clock so late-night tests stay deterministic regardless of CI wall time.
 final easterEggClockProvider = Provider<DateTime Function()>((_) => DateTime.now);
 
 final easterEggProvider = NotifierProvider<EasterEggController, EasterEggState>(EasterEggController.new);
@@ -145,7 +134,6 @@ class EasterEggController extends Notifier<EasterEggState> {
     return const EasterEggState();
   }
 
-  /// Resolves once persisted state has been merged into memory.
   Future<void> get ready => _loading ?? Future.value();
 
   Future<void> _load() async {
@@ -161,9 +149,7 @@ class EasterEggController extends Notifier<EasterEggState> {
           hasRemoteHost: hasRemoteHost,
         );
       }
-    } on Object {
-      // Unreadable preferences leave in-memory state intact.
-    }
+    } on Object catch (_) {}
   }
 
   static bool _ambientFromPrefs(SharedPreferences prefs) {
@@ -180,7 +166,6 @@ class EasterEggController extends Notifier<EasterEggState> {
     return hasRemoteHost;
   }
 
-  /// Reads ambient companion/host hints from SharedPreferences and unlocks matching badges.
   Future<bool> readAmbientSignals() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -228,12 +213,9 @@ class EasterEggController extends Notifier<EasterEggState> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(easterEggStorageKey, jsonEncode(snapshot.toJson()));
-    } on Object {
-      // Missing platform storage in isolated widget tests leaves memory authoritative.
-    }
+    } on Object catch (_) {}
   }
 
-  /// Completes the 10-knock sequence and evaluates all eligible badges.
   ({bool newlyUnlocked, List<EasterEggBadgeId> newBadges}) unlockFromKnocks({
     DateTime? now,
     bool hasRemoteHost = false,
@@ -266,7 +248,6 @@ class EasterEggController extends Notifier<EasterEggState> {
     return (newlyUnlocked: !wasUnlocked, newBadges: added);
   }
 
-  /// Re-evaluates ambient badges once the secret door has already been unlocked.
   List<EasterEggBadgeId> syncAmbientBadges({
     DateTime? now,
     bool hasRemoteHost = false,
@@ -294,7 +275,6 @@ class EasterEggController extends Notifier<EasterEggState> {
     return added;
   }
 
-  /// Records a visit to `chimneys.ai`; lights up `horizonVoyager` immediately if unlocked.
   bool markHorizonVisited({DateTime? now}) {
     final ts = (now ?? ref.read(easterEggClockProvider)()).toUtc().millisecondsSinceEpoch;
     final nextBadges = <EasterEggBadgeId, int>{...state.badges};

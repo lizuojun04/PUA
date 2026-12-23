@@ -9,7 +9,6 @@ void main() {
   for (final theme in [buildLightTheme(), buildDarkTheme()]) {
     final scheme = theme.colorScheme;
     final surfaces = theme.extension<DshSurfaces>()!;
-    // An opaque card as it sits on the page, and the opaque sheet.
     final card = Color.alphaBlend(surfaces.card.fill, surfaces.backdropTop);
     final sheet = surfaces.sheet.fallbackFill;
 
@@ -20,19 +19,16 @@ void main() {
       const off = <WidgetState>{};
       const offDisabled = {WidgetState.disabled};
       const onDisabled = {WidgetState.selected, WidgetState.disabled};
-      // Both states carry an icon, so the off knob is as big as the on one.
       expect(sw.thumbIcon!.resolve(off), isNotNull);
       expect(sw.thumbIcon!.resolve(on), isNotNull);
       expect(sw.thumbIcon!.resolve(off)!.color, Colors.transparent);
       for (final states in [on, off, onDisabled, offDisabled]) {
         expect(sw.trackOutlineColor!.resolve(states), Colors.transparent);
       }
-      // Same light knob in both states.
       final knob = sw.thumbColor!.resolve(on)!;
       expect(sw.thumbColor!.resolve(off), knob);
       expect(knob.computeLuminance(), greaterThan(0.7));
       expect(contrastRatio(sw.thumbIcon!.resolve(on)!.color!, knob), greaterThan(3));
-      // On: the accent; off: a neutral track that reads on the card.
       expect(sw.trackColor!.resolve(on), scheme.primary);
       final offTrack = Color.alphaBlend(sw.trackColor!.resolve(off)!, card);
       expect(contrastRatio(offTrack, card), greaterThan(1.4));
@@ -42,7 +38,6 @@ void main() {
         greaterThan(contrastRatio(offTrack, card)),
         reason: 'on reads stronger than off',
       );
-      // Disabled is a fade of the same switch, well apart from enabled off.
       expect(sw.trackColor!.resolve(offDisabled)!.a, lessThan(sw.trackColor!.resolve(off)!.a / 2));
       expect(sw.trackColor!.resolve(onDisabled)!.a, lessThan(0.5));
       expect(sw.thumbColor!.resolve(offDisabled)!.a, lessThan(knob.a));

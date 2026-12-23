@@ -1,6 +1,3 @@
-// Actual pinned 0.3 service, SettingsForms, published command and model controllers.
-// ConfigEditor lock boundary is controlled; no whole Host or filesystem persistence claim.
-// DSH_PREFIX=/private/patched/prefix node --test runtime/tests/model-defaults.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -184,7 +181,6 @@ test('queued remember save rechecks fixed mode under the editor lock, even with 
   const c = commands(f.defaults);
   const pending = c.controller.selectModel({ sessionId: 'session-fixture', ...next });
   await entered.promise;
-  // Model the explicit settings mutation winning the editor lock before this callback.
   f.entry.options.config = { ...old, model: 'fixed', rememberLastSelection: false };
   gate.resolve();
   assert.deepEqual(await pending, { selected: next, defaultSave: fixedReceipt });
@@ -396,4 +392,3 @@ test('35-contribution browser assembly carries all four save receipts and preser
     }
   } finally { await dispose(); }
 });
-

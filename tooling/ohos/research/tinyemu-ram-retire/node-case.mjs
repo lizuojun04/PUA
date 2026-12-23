@@ -24,7 +24,6 @@ const promise = owner.join();
 assert.equal(owner.join(), promise);
 const result = await promise;
 const measured = native.__retentionStats();
-// Preserve the independent measurement even when the baseline fails below.
 console.log(JSON.stringify({ phase: 'observed', mode, result, measured,
   touchSource: 'test-only host mallocz wrapper, not guest instructions', scope: 'actual Node async join and TinyEMU objects; no SDK/device/PSS claim' }));
 socket.destroy();
@@ -54,7 +53,6 @@ if (mode === 'join-error' || mode === 'cancelled') {
     assert.equal(retirement.advisedBytes, 0);
     if (mode !== 'missing') assert.equal(measured.residentPages, measured.eligibleBytes / measured.pageBytes);
   } else {
-    // First red assertion is an observed missing system call, not a missing field.
     assert.equal(measured.adviceCalls, 1);
     assert.equal(retirement.eligible, true);
     assert.equal(retirement.attempted, true);

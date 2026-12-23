@@ -1,10 +1,3 @@
-// The launcher-shortcut and Quick Settings icons, measured from the
-// resources that ship: every glyph centred on the adaptive canvas and inside
-// the launcher's safe zone, left and right insets equal, the tile glyph inside
-// Material's live area. Plus the wiring the launcher depends on and nothing
-// checks at build time: shortcut actions, classes, package, labels, icons,
-// and the limits the Dart and Kotlin sides share.
-
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -19,14 +12,12 @@ const _kotlin = 'android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app';
 
 String _source(String relative) => File('$_kotlin/$relative').readAsStringSync();
 
-/// `const val NAME = <value>` in a Kotlin file.
 String _constant(String source, String name) {
   final m = RegExp('const val $name = ([^\\n]+)').firstMatch(source);
   expect(m, isNotNull, reason: '$name not found');
   return m!.group(1)!.trim().replaceAll('"', '');
 }
 
-/// `1L * 1024 * 1024` style Kotlin constants.
 int _bytes(String expression) =>
     expression.replaceAll('L', '').split('*').map((p) => int.parse(p.trim())).reduce((a, b) => a * b);
 
@@ -38,16 +29,13 @@ void main() {
       test('$name is centred, sized and inside the safe zone', () {
         final glyph = VectorGlyph.load(name);
         expect(glyph.viewport, const Size(108, 108));
-        // The 24-unit Material box: 40dp, centred on the 108dp canvas.
         expect(glyph.iconBox.width, closeTo(40, 0.01));
         expect(glyph.iconBox.center.dx, closeTo(54, 0.01));
         expect(glyph.iconBox.center.dy, closeTo(54, 0.01));
-        // Launchers mask to the middle 72dp; the 66dp circle is always shown.
         const centre = Offset(54, 54);
         for (final p in glyph.points) {
           expect((p - centre).distance, lessThan(33), reason: '$p');
         }
-        // Equal side insets (the drawn outline, not just its box).
         final b = glyph.bounds;
         expect(b.left - 34, closeTo(74 - b.right, 0.1));
         expect(glyph.fill, '@color/shortcut_icon_glyph');
@@ -71,7 +59,6 @@ void main() {
         final fg = resolveColor('@color/shortcut_icon_glyph', dark: dark);
         final hi = math.max(luminance(bg), luminance(fg));
         final lo = math.min(luminance(bg), luminance(fg));
-        // Icons are graphics: WCAG's 3:1 for non-text contrast.
         expect((hi + 0.05) / (lo + 0.05), greaterThan(3), reason: 'dark: $dark');
       }
     });
@@ -86,7 +73,6 @@ void main() {
     expect(b.right, lessThanOrEqualTo(22 + 0.05));
     expect(b.bottom, lessThanOrEqualTo(22 + 0.05));
     expect(b.left, closeTo(24 - b.right, 0.1));
-    // Same outline as the 新对话 shortcut.
     expect(glyph.pathData, VectorGlyph.load('ic_shortcut_new_chat_glyph').pathData);
   });
 
@@ -116,7 +102,6 @@ void main() {
         expect(File('$resDir/drawable/$icon.xml').existsSync(), isTrue, reason: icon);
       }
       expect(labels['tile_new_chat'], '新对话');
-      // English is the default resource set (values/), Chinese values-zh/.
       expect(readRes('values/entry_strings.xml'), contains('<string name="shortcut_new_chat">New chat</string>'));
     });
 

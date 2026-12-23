@@ -90,8 +90,6 @@ test('an earlier synchronous error survives a later rejecting thenable', async t
   assert.deepEqual(order, ['last', 'middle', 'first']);
 });
 
-// A plugin's grouped effect whose last cleanup rejects: removing the plugin
-// must still run the earlier cleanup (here standing in for a tool registration).
 test('removing a plugin runs every grouped cleanup when one rejects', async t => {
   const root = await mkdtemp(join(tmpdir(), 'effect-dispose-'));
   let ctx;

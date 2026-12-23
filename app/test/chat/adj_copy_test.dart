@@ -1,14 +1,7 @@
-// ADJ-COPY: two adjacent windows of the activity pill never show the same
-// line, judged by the text actually shown (not by the hash index), and the
-// same input always gives the same line. Started from the 023 counterexample;
-// nothing here depends on the time zone the test runs in, so run it under
-// several TZ values.
-
 import 'package:dsh_app/ui/chat/activity_copy.dart';
 import 'package:dsh_app/ui/chat/run_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Turn starts whose seeds do not draw the rare egg (it has its own pool).
 DateTime plainStart(DateTime from) {
   var t = from;
   while (rareTurn(t)) {
@@ -17,7 +10,6 @@ DateTime plainStart(DateTime from) {
   return t;
 }
 
-/// Every window's line from [from] to [to] (slots), at three moments inside it.
 List<String> shown(RunActivity a, int from, int to) {
   final start = a.since!;
   return [
@@ -142,7 +134,6 @@ void main() {
         final turnStart = plainStart(start.subtract(const Duration(seconds: 13)));
         for (final kind in [ActivityKind.waiting, ActivityKind.writing, ActivityKind.thinking]) {
           final a = RunActivity(kind: kind, title: '…', since: start, turnStart: turnStart);
-          // Up to 6 min 40 s: every tier change, but short of the 10-minute reminder.
           expectNoRepeat(shown(a, 0, 100), '$kind $start');
         }
       }

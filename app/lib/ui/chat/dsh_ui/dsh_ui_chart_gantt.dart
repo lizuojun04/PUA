@@ -1,14 +1,7 @@
-// A gantt chart: a row per task with its name on the left and a bar over a
-// time axis (its done part solid, the rest faint), milestones as diamonds, a
-// line at today. The axis picks hours, days, weeks, months or years for the
-// room it has; many rows scroll under it.
-
 part of 'dsh_ui_chart.dart';
 
-/// A task's row, when the card picks the size.
 const _ganttRow = 28.0;
 
-/// Rows a card shows before the rest scroll.
 const _ganttVisible = 10;
 
 const _hourMs = 3.6e6;
@@ -18,8 +11,6 @@ double _ms(DateTime t) => t.millisecondsSinceEpoch.toDouble();
 
 DateTime _at(double ms) => DateTime.fromMillisecondsSinceEpoch(ms.round(), isUtc: true);
 
-/// [from, to] drawn, in milliseconds: the first start to the last end with a
-/// little room either side.
 List<double> _ganttScale(DshUiChart chart) {
   final g = chart.gantt!;
   var lo = double.infinity;
@@ -33,8 +24,6 @@ List<double> _ganttScale(DshUiChart chart) {
   return [lo - pad, hi + pad];
 }
 
-/// How wide a gantt chart reads well at, for a page that can scroll it:
-/// hours, days or weeks given room enough to tell apart.
 double dshUiGanttWidth(DshUiChart chart, double viewport) {
   final scale = _ganttScale(chart);
   final days = (scale[1] - scale[0]) / _dayMs;
@@ -50,12 +39,8 @@ DateFormat? _format(String pattern) {
   }
 }
 
-/// Ticks over [lo]..[hi] (milliseconds) at least [gap] pixels apart over
-/// [width]: on the hour, at midnight, on Mondays, on the first of a month or
-/// of a year, each with its name.
 List<(double, String)> _timeTicks(double lo, double hi, double width, {required bool timed, double gap = 52}) {
   final perMs = width / math.max(1, hi - lo);
-  // (step in ms, roughly), kind, count.
   const units = [
     (_hourMs, 'h', 1),
     (2 * _hourMs, 'h', 2),
@@ -113,7 +98,6 @@ List<(double, String)> _timeTicks(double lo, double hi, double width, {required 
   return ticks;
 }
 
-/// Now, as the wall-clock time the plan's times are kept in.
 DateTime _wallNow() {
   final now = clock.now();
   return DateTime.utc(now.year, now.month, now.day, now.hour, now.minute);
@@ -123,8 +107,6 @@ class _GanttGeometry implements _Disposable {
   _GanttGeometry(this.chart, double width, this.row, this.axisHeight, _Styles styles, {double? viewport}) {
     final g = chart.gantt!;
     scale = _ganttScale(chart);
-    // The names stay at the page's left edge as a wide plan scrolls: kept to
-    // part of what shows at once (cut short), so the bars keep their room.
     final shown = math.min(width, viewport ?? width);
     names = [for (final t in g.tasks) styles.text(t.name, styles.label, maxWidth: math.min(width * 0.32, shown * 0.4))];
     final nameWidth = names.fold<double>(0, (w, p) => math.max(w, p.width));
@@ -143,7 +125,6 @@ class _GanttGeometry implements _Disposable {
     progress = [
       for (final t in g.tasks) t.progress == null ? null : styles.text(_percentText(t.progress!), styles.tick),
     ];
-    // Today: as given, else now while the plan runs.
     final (from, to) = (_ms(dshUiGanttSpan(g).$1), scale[1]);
     final now = g.showToday ? _ms(g.today ?? _wallNow()) : null;
     today = now != null && (g.today != null || (now >= from && now <= to)) ? now : null;
@@ -159,7 +140,6 @@ class _GanttGeometry implements _Disposable {
   late final List<double> scale;
   late final List<TextPainter> names;
 
-  /// Where the time axis runs, across the width.
   late final double left;
   late final double right;
   late final List<(double, TextPainter)> ticks;
@@ -194,7 +174,6 @@ class _GanttGeometry implements _Disposable {
   }
 }
 
-/// How far the page has scrolled sideways (0 without a pinned scroll).
 double _offsetOf(ScrollController? scroll, double width) {
   if (scroll == null || !scroll.hasClients || !scroll.position.hasPixels) return 0;
   return scroll.position.pixels.clamp(0.0, width);
@@ -296,7 +275,6 @@ extension on _DshUiChartViewState {
         ),
       ];
     }
-    // A plan of whole days ends on its last day, not at midnight after it.
     final end = dshUiGanttLastDay(g, task);
     final year = task.start.year != end.year;
     final length = task.end.difference(task.start);
@@ -366,7 +344,6 @@ class _GanttPainter extends CustomPainter {
         );
         continue;
       }
-      // Drawn out from its start as the chart first grows.
       final x1 = x0 + math.max(2.0, geo.x(_ms(task.end), scale) - x0) * grow;
       final bar = RRect.fromLTRBR(x0, mid - h / 2, x1, mid + h / 2, Radius.circular(math.min(4, h / 2)));
       if (task.progress case final p?) {
@@ -397,7 +374,6 @@ class _GanttPainter extends CustomPainter {
         );
       }
     }
-    // The names, over a strip of card at the page's left edge.
     final offset = _offsetOf(pinned, size.width);
     if (pinned != null) {
       canvas.drawRect(Rect.fromLTWH(offset, 0, geo.left, size.height), Paint()..color = styles.surface);
@@ -423,7 +399,6 @@ class _GanttPainter extends CustomPainter {
       !old.motion.same(motion);
 }
 
-/// The time axis above the rows (it stays while they scroll).
 class _GanttAxisPainter extends CustomPainter {
   _GanttAxisPainter(this.geo, this.styles, this.motion, this.pinned)
     : super(repaint: Listenable.merge([motion.listenable, ?pinned]));
@@ -437,7 +412,6 @@ class _GanttAxisPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final (_, scale) = motion.at(geo.chart, geo.scale);
     final offset = _offsetOf(pinned, size.width);
-    // Today's pill, where it goes: the dates give way to it.
     Rect? pill;
     if (geo.today case final today?) {
       final x = geo.x(today, scale);
@@ -459,8 +433,6 @@ class _GanttAxisPainter extends CustomPainter {
     for (final (at, label) in geo.ticks) {
       final x = geo.x(at, scale);
       if (x < geo.left - 0.5 || x > geo.right + 0.5) continue;
-      // Each name just right of its line; one that would touch the last, run
-      // off the end or run into today's pill is left out.
       final dx = x + 3;
       if (dx < after + 6 || dx + label.width > size.width) continue;
       if (pill != null && dx < pill.right + 4 && dx + label.width > pill.left - 4) continue;

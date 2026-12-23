@@ -1,4 +1,3 @@
-// Type-level consumer of the manifest checker's contribution counts.
 import { checkManifest } from '../../types/check.js'
 
 const report = checkManifest({

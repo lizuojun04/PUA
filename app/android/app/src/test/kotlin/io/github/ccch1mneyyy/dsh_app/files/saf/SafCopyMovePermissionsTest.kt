@@ -10,7 +10,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Fixed paths and owner permissions; these tests do not model Android descriptor races. */
 class SafCopyMovePermissionsTest {
     @get:Rule val temp = TemporaryFolder()
     private val root by lazy {
@@ -47,7 +46,6 @@ class SafCopyMovePermissionsTest {
         }
     }
 
-    /** Unlock each parent before traversing it, including a failed operation's partial tree. */
     private fun restoreOwnerAccess(file: File) {
         val stat = posix.lstat(file) ?: return
         when (stat.kind) {
@@ -55,16 +53,13 @@ class SafCopyMovePermissionsTest {
                 posix.chmod(file, stat.permissionBits or 0x1c0)
                 for (name in posix.list(file)) restoreOwnerAccess(File(file, name))
             }
-            // This fixed fixture has no concurrent actors. The JDK NOFOLLOW chmod opens the
-            // file read-only and cannot restore 0000; ordinary chmod can restore the owner bits.
             SafNodeKind.REGULAR -> Files.setAttribute(file.toPath(), "unix:mode", stat.permissionBits or 0x180)
             else -> Unit
         }
     }
 
-    /** Privileged environments must not turn a real EACCES measurement into a false pass. */
     private fun requireOwnerPermissionEnforcement() {
-        val probe = directory("permission-probe", 0x140) // 0500
+        val probe = directory("permission-probe", 0x140)
         val denied = try {
             posix.createFile(File(probe, "must-be-denied"), 0x180)
             false
@@ -77,7 +72,7 @@ class SafCopyMovePermissionsTest {
     }
 
     @Test fun creatingDirectoryDoesNotInheritDeletedRegularFileMode() = withFixture {
-        file("slot", mode = 0x180) // 0600 regular file
+        file("slot", mode = 0x180)
         ops.delete(workspace("slot"))
         ops.create(workspace(), "slot", directory = true)
         assertEquals(SafNodeKind.DIRECTORY, posix.lstat(at("slot"))!!.kind)
@@ -145,7 +140,7 @@ class SafCopyMovePermissionsTest {
     @Test fun copyingIntoRememberedReadOnlyDirectoryFillsTreeBeforeRestoringFinalMode() = withFixture {
         requireOwnerPermissionEnforcement()
         file("source/deep/child", "complete")
-        directory("slot", 0x140) // 0500 directory, so the type matches.
+        directory("slot", 0x140)
         ops.delete(workspace("slot"))
         ops.copy(workspace("source"), workspace(), "slot")
         assertEquals("complete", at("slot/deep/child").readText())
@@ -155,12 +150,12 @@ class SafCopyMovePermissionsTest {
 
     @Test fun movingIntoSshRepairsDescendantsBeforeRestoringUnsearchableParent() = withFixture {
         requireOwnerPermissionEnforcement()
-        verifyMoveIntoSsh(0x180) // The remembered directory is 0600.
+        verifyMoveIntoSsh(0x180)
     }
 
     @Test fun movingIntoSshRepairsDescendantsAndPreservesReadOnlyParent() = withFixture {
         requireOwnerPermissionEnforcement()
-        verifyMoveIntoSsh(0x140) // The remembered directory is 0500.
+        verifyMoveIntoSsh(0x140)
     }
 
     private fun verifyMoveIntoSsh(finalMode: Int) {
@@ -171,7 +166,6 @@ class SafCopyMovePermissionsTest {
         file("source/deep/key", "second", 0x1b6)
         ops.move(workspace("source"), workspace(".ssh"), "slot")
         assertEquals(finalMode, mode(".ssh/slot"))
-        // Observation requires search access when the requested final mode is 0600.
         posix.chmod(at(".ssh/slot"), finalMode or 0x1c0)
         assertEquals(0x180, mode(".ssh/slot/key"))
         assertEquals(0x1c0, mode(".ssh/slot/deep"))
@@ -231,7 +225,6 @@ class SafCopyMovePermissionsTest {
 
     @Test fun failedCopyCleansCompletedReadOnlySubtreeWithoutRecordingTemporaryModes() = withFixture {
         requireOwnerPermissionEnforcement()
-        // Seed same-kind directory caches through public deletion, without relying on store internals.
         directory("slot/first", 0x140)
         ops.delete(workspace("slot/first"))
         posix.chmod(at("slot"), 0x140)
@@ -254,7 +247,6 @@ class SafCopyMovePermissionsTest {
             observedOps.copy(workspace("source"), workspace(), "slot")
             fail("Reading the fixed 0000 source must fail")
         } catch (_: AccessDeniedException) {
-            // Expected failure after the first child directory has been finalized.
         }
         assertTrue("The error must occur after the read-only subtree was fully copied", completedReadOnlySubtree)
         assertNull("Rollback removes the whole new tree", posix.lstat(at("slot")))

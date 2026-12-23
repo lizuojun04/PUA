@@ -49,7 +49,6 @@ Future<Map<String, dynamic>> _capture(WidgetTester tester, Key key, String tag) 
   for (final property in ['inputType', 'obscureText', 'autocorrect', 'enableSuggestions', 'enableIMEPersonalizedLearning']) {
     expect(wire[property], config[property], reason: 'Observe the actual platform channel, $property');
   }
-  // Preserve machine-readable platform observations in the raw test stream.
   // ignore: avoid_print
   print('G53_SEARCH ${jsonEncode({
     'case': tag,

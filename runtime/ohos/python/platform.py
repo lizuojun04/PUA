@@ -31,9 +31,6 @@ def _dsh_install(context):
             value = os.fsdecode(value)
         candidate = os.path.join(current, value)
         trailing = candidate.endswith('/')
-        # Resolve ancestors for authorization, preserving leaf operations. A
-        # trailing slash makes the kernel resolve the leaf as a directory even
-        # for follow_symlinks=False, so its target needs a separate check.
         resolving = True
         try:
             if follow:
@@ -71,7 +68,6 @@ def _dsh_install(context):
             sys.path[0] = current
     os.chdir = chdir
 
-    # Never call process-wide setenv/putenv/chdir. Each subinterpreter gets a dict.
     os.environ = dict(context['env'])
     os.getenv = lambda key, default=None: os.environ.get(key, default)
     os.putenv = lambda key, value: os.environ.__setitem__(os.fsdecode(key), os.fsdecode(value))
@@ -121,7 +117,6 @@ def _dsh_install(context):
             return self
     sys.stdin = NoStdin()
 
-    # C extension filenames bypass Python's open, so adapt the specific entry.
     import sqlite3
     original_connect = sqlite3.connect
     def connect(database, *args, **kwargs):
@@ -132,14 +127,12 @@ def _dsh_install(context):
     sqlite3.connect = connect
     sqlite3.dbapi2.connect = connect
 
-    # Keep structures/sizeof/casts and all compiled _ctypes functionality; limit dlopen.
     approved = frozenset(context.get('approvedLibraries', ()))
     def audit(event, args):
         if event == 'ctypes.dlopen' and args[0] not in approved:
             raise PermissionError('ERR_OHOS_PYTHON_DLOPEN: library is not packaged and host-approved')
     sys.addaudithook(audit)
 
-    # Default requests trust the bundled CA and the host-initialized system store.
     if context.get('caFile'):
         import ssl
         original_context = ssl.create_default_context

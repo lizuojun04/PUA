@@ -1,6 +1,3 @@
-// Whole pinned 0.3 Cordis/Storage/Domain/JSON/atomic-write modules and unchanged
-// bridge task store. Real local files and child processes; no model/network.
-// The physical runner below is an explicit controlled asynchronous boundary.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -157,8 +154,6 @@ integration('unprotected routes and actual unsupported media fail before task da
   const facility = new f.m.domain.DomainFacility(f.ctx, { backend: 'json', routes: { companion_tasks: 'unprotected' } });
   await assert.rejects(f.m.bridge.openCompanionTaskStore({ facility, fs: {} }), { code: 'facet-unsupported' });
   assert.equal(loads, 0);
-  // The system temp directory may share the supported medium used above.
-  // This Linux suite uses real shared-memory storage for the negative case.
   const root = await mkdtemp(join('/dev/shm', 'companion-unsupported-medium-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const filesystem = await statfs(root, { bigint: true });

@@ -1,6 +1,3 @@
-// C907 ADDENDUM-04: the actual pinned tool pipeline and native bash producer.
-// Controlled callbacks expose scheduling boundaries; the coordinator, registry,
-// shell process, Session commit and metadata publisher remain production code.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { writeFileSync, existsSync } from 'node:fs';
@@ -30,8 +27,6 @@ async function admittedTool(t, label) {
   });
   const signal = new AbortController().signal;
   let observeLookup = () => {};
-  // 0.3 resolves the selected root through public registry get/getAll calls.
-  // Include a real registry without replacing that root or the batch pipeline.
   t.after(f.ctx.tools.include({
     get(name, scope) { observeLookup(); return registry.get(name, scope); },
     getAll(scope) { observeLookup(); return registry.getAll(scope); },
@@ -111,8 +106,6 @@ integration('retirement also closes later batch classification and execution cre
   assert.equal(signal.aborted, false);
   assert.equal(bodies(), 0);
   assert.equal(lateViews, 0, 'later batch phases must not re-enter the resolver after retirement');
-  // The existing scheduler may reject with its batch error after an early
-  // classification denial. Either shape is closed; successful bodies are not.
   assert(outcome.error || outcome.value.results.every(item => item.result.isError));
 });
 

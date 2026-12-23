@@ -1,4 +1,3 @@
-/* Link-time test observer only. Never compiled into production/HAP. */
 #include <node_api.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -32,7 +31,6 @@ void *__wrap_mallocz(size_t size) {
         begin = ((uintptr_t)ptr + page - 1) & ~(uintptr_t)(page - 1);
         uintptr_t end = ((uintptr_t)ptr + size) & ~(uintptr_t)(page - 1);
         eligible = end - begin;
-        /* Artificial host-side touch, not a Linux guest workload or PSS claim. */
         for (uintptr_t p = begin; p < end; p += page) *(volatile uint8_t *)p = 0x5a;
         ((uint8_t *)ram)[1024] = 0x31;
         ((uint8_t *)ram)[bytes - 1] = 0x79;
@@ -61,7 +59,6 @@ int __real_madvise(void *, size_t, int);
 int __wrap_madvise(void *start, size_t length, int advice) {
     atomic_fetch_add(&advice_calls, 1);
     if (!atomic_load(&joined) || start != (void *)begin || length != eligible || advice != MADV_DONTNEED) {
-        /* Turn an unsafe range/order into an observable failure, never execute it. */
         advice_errno = errno = EINVAL; return -1;
     }
     if (FAULT_MODE == 1) { advice_errno = errno = EIO; return -1; }
@@ -108,7 +105,7 @@ static napi_value stats(napi_env env, napi_callback_info info) {
     boolean(env, result, "joined", atomic_load(&joined));
     if (!atomic_load(&joined)) {
         napi_set_named_property(env, result, "residentPages", unknown);
-        return result; /* Never inspect machine-owned fields without actual join. */
+        return result;
     }
     number(env, result, "trackedBytes", bytes);
     number(env, result, "eligibleBytes", eligible);

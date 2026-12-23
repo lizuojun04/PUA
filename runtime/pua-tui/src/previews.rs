@@ -77,8 +77,6 @@ pub fn draw(
     if images.is_empty() || bottom < 7 || r.width < 6 {
         return bottom;
     }
-    // Keep room for the conversation. If even the compact grid overflows,
-    // scroll the preview window with the cursor in the composer.
     let native = images[0].preview.png.is_some();
     let max_cols = if native { 26 } else { 44 };
     let max_height = if native { 7 } else { 11 };
@@ -143,8 +141,6 @@ pub fn draw(
     top
 }
 
-// Kitty placements are separate from terminal cells. Erase just our images
-// when changing drafts, opening a menu, or moving the input on resize.
 #[derive(Default)]
 pub struct Graphics(Vec<(u32, Rect)>);
 impl Graphics {

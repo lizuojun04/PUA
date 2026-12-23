@@ -1,8 +1,3 @@
-// First run's welcome page, over 「开始」: the switch for anonymous usage
-// statistics (lib/usage/usage_stats.dart), on, and what it leaves out. Every
-// fresh install sees it, on this phone or a remote host; seeing it records
-// that the person was told — counting is on from the start.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,14 +10,6 @@ import '../../usage/usage_stats.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/theme.dart';
 
-/// ```
-///     发送匿名使用统计              ◉
-///     不含对话和个人信息，可随时关闭
-///   (               开始               )
-/// ```
-///
-/// Card-less and quiet, laid out as a settings row is: the text 16 in from
-/// the button's left edge, the switch's track ending 16 in from its right.
 class UsageNoticeRow extends ConsumerStatefulWidget {
   const UsageNoticeRow({super.key});
 
@@ -41,7 +28,6 @@ class _UsageNoticeRowState extends ConsumerState<UsageNoticeRow> {
 
   @override
   Widget build(BuildContext context) {
-    // Nothing goes out on HarmonyOS yet, so there is nothing to agree to.
     if (ref.watch(operatingSystemProvider) == 'ohos') return const SizedBox.shrink();
     final l10n = context.l10n;
     final theme = Theme.of(context);

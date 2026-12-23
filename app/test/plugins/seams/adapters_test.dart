@@ -179,7 +179,6 @@ void main() {
 
   group('P2 skeletons', () {
     test('dsh-ui-panel matches native panel cells only; pet matches nothing yet', () {
-      // Native panels occupy `pua:<id>` cells (test/plugins/native/native_panel_test.dart).
       for (final slot in [Slots.dshGoPanel, Slots.rightPaneTab, Slots.main]) {
         final native = SlotOccupant(slot: slot, package: 'dsh-cost', cell: 'pua:cost');
         final web = SlotOccupant(slot: slot, package: 'dsh-cost', cell: 'cost');

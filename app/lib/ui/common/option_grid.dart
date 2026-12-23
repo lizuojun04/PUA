@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Equal columns for a set of peers. Picker sheets build only visible rows.
 class OptionGrid extends StatelessWidget {
   const OptionGrid({super.key, required this.children, this.minWidth = 140}) : _count = null, itemBuilder = null;
 

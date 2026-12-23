@@ -2,18 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/motion.dart';
 
-/// First-appearance entrance: fades in while rising [AppMotion.rise] (8dp).
-///
-/// [index] staggers siblings by [AppMotion.stagger] (30ms); only the first
-/// [AppMotion.staggerLimit] (8) animate, later ones are simply there.
-///
-/// It plays **once per list**, not every time an item is built: inside a
-/// scroll view, items built more than [_window] after the first one (scrolled
-/// into view later, or rebuilt by a new query) appear without animating. Outside
-/// a scroll view it plays once per element.
-///
-/// Reduced motion shows the child at once. Semantics are always included, so
-/// finders and screen readers see the child during the fade.
 class FadeSlideIn extends StatefulWidget {
   const FadeSlideIn({
     super.key,
@@ -26,23 +14,17 @@ class FadeSlideIn extends StatefulWidget {
 
   final Widget child;
 
-  /// Position among siblings; drives the stagger.
   final int index;
 
-  /// Extra delay before the stagger (e.g. wait for a page transition).
   final Duration delay;
   final Duration duration;
 
-  /// Rise distance in logical pixels.
   final double offset;
 
-  /// The fluid tier rises this many times further.
   static const _fluidRise = 2.5;
 
-  /// How long after a scroll view's first entrance later items still animate.
   static const _window = Duration(milliseconds: 400);
 
-  /// First entrance per scroll view (keyed weakly on its state).
   static final Expando<DateTime> _firstSeen = Expando('FadeSlideIn.firstSeen');
 
   @override
@@ -53,7 +35,6 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
   AnimationController? _controller;
   Animation<double>? _curve;
 
-  /// The fluid tier: the rise on a spring of its own, from further down.
   Animation<double>? _rise;
   bool _decided = false;
 
@@ -124,9 +105,6 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
   }
 }
 
-/// A column whose children enter one after another ([FadeSlideIn] with their
-/// index). For a `ListView` / `SliverList`, use [FadeInList.wrap] on the
-/// children instead.
 class FadeInList extends StatelessWidget {
   const FadeInList({
     super.key,
@@ -141,7 +119,6 @@ class FadeInList extends StatelessWidget {
   final CrossAxisAlignment crossAxisAlignment;
   final double spacing;
 
-  /// Wraps each child in a [FadeSlideIn] with its index.
   static List<Widget> wrap(List<Widget> children, {Duration delay = Duration.zero}) => [
     for (final (i, child) in children.indexed) FadeSlideIn(index: i, delay: delay, child: child),
   ];

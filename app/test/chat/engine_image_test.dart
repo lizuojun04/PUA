@@ -58,7 +58,6 @@ void main() {
 
   setUp(() => reader = _Reader());
 
-  // #361: the engine's own assets answer 401 to a plain NetworkImage.
   testWidgets('an image on the engine address is read through the session', (tester) async {
     await tester.pumpWidget(scene(_emoji));
     await tester.pump();

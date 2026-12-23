@@ -6,21 +6,8 @@ import 'package:flutter/material.dart';
 import 'accent.dart';
 import 'palette.dart';
 
-/// 玻璃层级。决定填充透明度、是否模糊、描边与阴影。
-///
-/// | 层级 | 用在哪 | 模糊 |
-/// |---|---|---|
-/// | [chrome] | 顶栏胶囊、圆钮、输入条、底栏 —— 浮在滚动内容上的 | 有 |
-/// | [sheet] | 底部弹层、菜单、抽屉 | 有 |
-/// | [card] | 设置卡、审批卡、工具组 —— 躺在页面背景上的 | 无 |
-/// | [pill] | 思考胶囊、模型胶囊、状态 chip —— 滚动列表里的小件 | 无 |
-///
-/// 只有 chrome / sheet 真模糊:它们背后是会滚动的内容,模糊才有意义;
-/// card / pill 背后只是静态渐变,半透明白(或白光)就已经读作"磨砂",
-/// 再上 `BackdropFilter` 只是白白烧 GPU(列表里几十个就是几十次模糊)。
 enum GlassTier { chrome, sheet, card, pill }
 
-/// 一种玻璃材质的全部参数。
 @immutable
 class GlassStyle {
   const GlassStyle({
@@ -34,27 +21,19 @@ class GlassStyle {
     this.shadows = const [],
   });
 
-  /// 开启模糊时的填充(带透明度)。
   final Color fill;
 
-  /// 关闭模糊时的填充(低端机、省电、"减少透明度"、高对比度模式)。
-  /// 必须接近不透明,否则没有模糊时背后的字会透出来干扰阅读。
   final Color fallbackFill;
 
-  /// 发丝描边:界定玻璃边缘。浅色是冷墨 8%,深色是白 9%。
   final Color hairline;
   final double hairlineWidth;
 
-  /// 顶边高光起始色,向下 45% 处渐隐到透明 —— 光从上方打在玻璃边上。
   final Color rim;
 
-  /// 高斯模糊 σ(逻辑像素)。0 = 不模糊。
   final double blurSigma;
 
-  /// 模糊后的饱和度增益(1 = 不变)。iOS 式"透色":背后的颜色透过来更鲜一点。
   final double saturation;
 
-  /// 只画在形状**外部**的投影(玻璃内部不被阴影弄脏)。
   final List<BoxShadow> shadows;
 
   bool get blurs => blurSigma > 0;
@@ -111,10 +90,6 @@ class GlassStyle {
       Object.hash(fill, fallbackFill, hairline, hairlineWidth, rim, blurSigma, saturation, Object.hashAll(shadows));
 }
 
-/// 页面材质扩展:背景渐变、光晕、用户气泡、四种玻璃。
-///
-/// 与 `DshColors` 不同,这里**随 accent 变**(光晕与气泡带主色调),
-/// 也随"是否允许模糊"变。
 class DshSurfaces extends ThemeExtension<DshSurfaces> {
   const DshSurfaces({
     required this.backdropTop,
@@ -134,21 +109,16 @@ class DshSurfaces extends ThemeExtension<DshSurfaces> {
     this.wallpaperGuarded = false,
   });
 
-  /// 页面竖向渐变的顶 / 底。
   final Color backdropTop;
   final Color backdropBottom;
 
-  /// 右上角主色光晕(已含透明度)。
   final Color glowPrimary;
 
-  /// 左下角光晕(已含透明度):配主色的邻近色,雾蓝配暮紫。
   final Color glowSecondary;
 
-  /// 用户气泡:比页面深一档的主色调("按进去"的软气泡)。
   final Color userBubble;
   final Color onUserBubble;
 
-  /// 抽屉 / 模态遮罩(已含透明度)。
   final Color scrim;
 
   final GlassStyle chrome;
@@ -156,28 +126,18 @@ class DshSurfaces extends ThemeExtension<DshSurfaces> {
   final GlassStyle card;
   final GlassStyle pill;
 
-  /// 这套材质出自哪套配色。主题之外另起主题的地方(分享卡、终端页)
-  /// 用它照着当前配色重建,而不是退回默认。
   final AppAccent accent;
 
-  /// 总开关。关掉后所有 [GlassTier] 都走 `fallbackFill`,不再创建
-  /// `BackdropFilter`。由设置里的"减少透明效果"或性能探测决定。
   final bool blurEnabled;
 
-  /// 当前页面是否铺着自定义壁纸(由 `WallpaperBackdrop` 向下注入)。
-  /// 为真时卡片、代码块与卡内输入框改用更柔和的半透表面。
   final bool hasWallpaper;
 
-  /// 自定义壁纸且启用了自动文字保护(`guard`)。仅在受保护壁纸下将行内代码与表格表头
-  /// 切换为低透明微雾底，避免未保护极端明暗壁纸上文字对比度不足。
   final bool wallpaperGuarded;
 
   static DshSurfaces of(BuildContext context) => Theme.of(context).extension<DshSurfaces>()!;
 
   static DshSurfaces? maybeOf(BuildContext context) => Theme.of(context).extension<DshSurfaces>();
 
-  /// 壁纸背景上的柔化材质:保持前景对比度达标,同时让壁纸色温自然透出。
-  /// 主题包显式覆写了 `cardFill` 时保留其卡片材质,仅置位 [hasWallpaper]。
   DshSurfaces forWallpaper(Brightness brightness, {bool preserveCardFill = false, bool guarded = true}) {
     if (preserveCardFill) return copyWith(hasWallpaper: true, wallpaperGuarded: guarded);
     const white = Color(0xFFFFFFFF);
@@ -218,8 +178,6 @@ class DshSurfaces extends ThemeExtension<DshSurfaces> {
     GlassTier.pill => pill,
   };
 
-  /// 浅色:晨雾渐变 + 白玻璃。渐变、阴影、实色兜底跟配色的中性色走;
-  /// 玻璃本身是白的,高光也是白的 —— 换了配色,玻璃还是玻璃。
   factory DshSurfaces.light(AppAccent accent, {bool blurEnabled = true, bool hasWallpaper = false}) {
     final n = NeutralTones.forAccent(accent);
     final ink = n.shadowInk;
@@ -271,12 +229,10 @@ class DshSurfaces extends ThemeExtension<DshSurfaces> {
     );
   }
 
-  /// 深色:深海石板渐变 + 烟灰玻璃(石板与烟灰跟配色的中性色走)。
   factory DshSurfaces.dark(AppAccent accent, {bool blurEnabled = true, bool hasWallpaper = false}) {
     final n = NeutralTones.forAccent(accent);
     const white = Color(0xFFFFFFFF);
     const black = Color(0xFF000000);
-    // 雾蓝里是 OKLCH(0.30, 0.022, 266):比页面高一档的石板灰。
     final smoke = n.smoke;
     return DshSurfaces(
       backdropTop: n.nightTop,

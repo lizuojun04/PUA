@@ -1,5 +1,3 @@
-// Supplementary adapter-region regression. The public Dart lifecycle oracle is
-// exercised separately against an actual composed payload; this is not it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -15,10 +13,6 @@ assert(process.env.DSH_DISCOVERY_PREFIX, 'DSH_DISCOVERY_PREFIX must identify act
 const prefix = resolve(process.env.DSH_DISCOVERY_PREFIX);
 const source = await readFile(join(prefix, 'node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js'), 'utf8');
 const digest = createHash('sha256').update(source).digest('hex');
-// Upstream, the common chain (main's piai-discovery-response-cancel.diff now carries
-// the cleanup), the reviewed OH attachment follow-up, and the OH empty-models
-// collection change, plus OH text-only pre-abort. Both leave this discovery
-// region byte-identical; their complete adapter bytes are admitted explicitly.
 assert(['1a3ae58f9b4493e15459cc5000ec80f21b5d3f4a9dea6ffb6bc28e5b8817ae8a',
         '71bef2194ebc72d9d86a0ce3a0fe24345b808208a4752fb077f71cf6603b04aa',
         '083ff174256a8166633c1f655720aaab897368ea5e1a553cdcec7b0fa329202a',
@@ -31,8 +25,6 @@ const end = '\n//#endregion\n//#region lib/types/login.js';
 assert.equal(source.split(begin).length, 2);
 assert.equal(source.split(end).length, 2);
 const region = source.slice(source.indexOf(begin), source.indexOf(end));
-// Preserve the real function bytes. Scope only its fetch dependency; no global
-// fetch mutation. Drafts omit provider/key so catalog/credential paths stay out.
 const factory = new Function('fetch', 'LlmError', 'attributionHeaders', region + '\nreturn discoverModels;');
 const load = fetchImpl => factory(fetchImpl, LlmError, () => ({}));
 const request = {baseURL:'http://127.0.0.1/draft/v1', api:'openai-completions'};

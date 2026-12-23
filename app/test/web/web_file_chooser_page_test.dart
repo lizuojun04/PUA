@@ -1,5 +1,3 @@
-// Exercise the real page's chooser wiring, rather than only the chooser's
-// cancellation policy. No Android engine is needed for the widget lifecycle.
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:async';

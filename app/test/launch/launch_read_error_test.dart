@@ -6,7 +6,6 @@ import 'package:dsh_app/plugins/native/native_file_platform.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Keep the real channel adapter; observe its cancellation Future so cleanup is joined.
 class _Files extends MethodNativeFilePlatform {
   Future<void>? cancellation;
 
@@ -33,7 +32,6 @@ void main() {
           case 'capabilities':
             return {'files': true};
           case 'pick':
-            // Unknown length is a supported native selection; only read can report its limit.
             return code == 'empty-selection'
                 ? null
                 : [

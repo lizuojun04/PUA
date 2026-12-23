@@ -1,27 +1,16 @@
-// Windows Firewall elevation bridge (docs/design/desktop.md, "Windows 防火墙"):
-// asks the Windows runner (`dsh/windows` -> ShellExecuteExW("runas")) to add a
-// Private-network inbound allow rule for the host's `node.exe`, replacing any
-// prior block or stale-path rules. Never prompts automatically; callers invoke
-// [allowHost] only after explicit user consent.
-
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Outcome of a Windows Firewall elevation request.
 enum WindowsFirewallOutcome {
-  /// UAC succeeded and the Private-network inbound allow rule is in place.
   allowed,
 
-  /// The user dismissed or declined the UAC prompt (`ERROR_CANCELLED`).
   cancelled,
 
-  /// No known host program, not on Windows, or the native channel is absent.
   unavailable,
 
-  /// Elevation or `netsh` failed (see [WindowsFirewallResult.code]).
   failed,
 }
 
@@ -37,8 +26,6 @@ class WindowsFirewallResult {
 
   final WindowsFirewallOutcome outcome;
 
-  /// Stable machine-readable code (`allowed`, `cancelled`, `unavailable`,
-  /// `invalid_program`, `not_found`, `busy`, `elevation_failed`, `timeout`, `failed`).
   final String? code;
   final String? message;
 
@@ -56,7 +43,6 @@ class WindowsFirewallResult {
   String toString() => 'WindowsFirewallResult(${outcome.name}, code: $code${message == null ? '' : ', message: $message'})';
 }
 
-/// Dart client for the Windows runner's `dsh/windows` firewall elevation method.
 class WindowsFirewallChannel {
   const WindowsFirewallChannel({MethodChannel? channel, this.isWindows})
     : _channel = channel ?? const MethodChannel('dsh/windows');
@@ -64,8 +50,6 @@ class WindowsFirewallChannel {
   final MethodChannel _channel;
   final bool? isWindows;
 
-  /// Runs UAC elevation to allow [program] (defaults to `<exe dir>\data\node\node.exe`
-  /// on the native side) on Windows Private networks.
   Future<WindowsFirewallResult> allowHost({String? program}) async {
     if (!(isWindows ?? Platform.isWindows)) {
       return const WindowsFirewallResult.unavailable();

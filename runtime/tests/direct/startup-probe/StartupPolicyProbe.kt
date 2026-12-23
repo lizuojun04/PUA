@@ -9,7 +9,6 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Actual start/cleanup methods; only the child launcher and Android API edges are controlled. */
 fun main(args: Array<String>) {
     check(AndroidProcess.myUid() != 0) { "use a real non-root UID" }
     val base = File(args[0])
@@ -47,8 +46,7 @@ fun main(args: Array<String>) {
         else environment().remove("DSH_GO_RUNTIME_ROOT")
     }.start()
     val pid = child.pid().toInt()
-    Os.permittedSignalPids += pid // only this test's own child may ever receive a signal
-    // Host-runner daemons are not part of this app fixture's UID view.
+    Os.permittedSignalPids += pid
     Os.beforeStat = { observed -> if (observed != null && observed != pid) Os.foreignUid += observed }
     if (denied) Os.denyStatPids += pid
     if (case in setOf("default-owned", "default-captured-unknown")) Os.ignoreSignals += pid

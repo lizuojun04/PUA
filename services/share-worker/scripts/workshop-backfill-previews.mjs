@@ -1,34 +1,6 @@
 #!/usr/bin/env node
-// Preview-image backfill helper for the two legacy Companions missing a public
-// preview PNG, using POST /api/workshop/v1/admin/submissions/<sid>/rework.
-//
 // Known targets (verified against https://go.chimneys.ai/market/workshop.json):
-//   1. companion/companion-6b03fd ("小肥鱼", v1.0.0, author MAO绒绒家园)
-//      - Live2D sprite atlas only (no character/preview.png inside ZIP).
-//      - Capture a static <=512x512 PNG via App WorkshopCompanionAutoCover / Cubism stage.
-//   2. companion/companion-e0deac ("大肥鱼-小体型", v1.0.0, author yumekieta-crypto)
-//      - Uses the exact same Live2D model & 5 texture sheets as sibling
-//        companion/companion-b92a2e ("大肥鱼-标准体型"), which already ships
-//        a verified 292 KB character/preview.png.
-//      - You may either capture a dedicated small-body frame or download the
-//        public preview PNG from companion/companion-b92a2e and pass it via --item.
-//
-// Safe by default (--dry-run). Validates PNG signature, IHDR dimensions
-// (1..512, <=262144 px), byte cap (<=2 MiB), and rejects animated APNG (acTL)
-// before touching the network. Never embeds or logs admin keys.
-//
-// Usage:
-//   # Dry-run local PNG validation (no network calls required with --offline):
-//   node scripts/workshop-backfill-previews.mjs --dry-run --offline \
-//     --item companion-6b03fd=./xiao-feiyu.png \
-//     --item companion-e0deac=./da-feiyu-small.png
-//
-//   # Apply via admin rework (requires WORKSHOP_ADMIN_KEY):
-//   WORKSHOP_ADMIN_KEY="$(cat ~/.config/keys/dshgo-share-admin.txt)" \
-//     node scripts/workshop-backfill-previews.mjs --apply \
 //     --origin https://go.chimneys.ai \
-//     --item companion-6b03fd=./xiao-feiyu.png \
-//     --item companion-e0deac=./da-feiyu-small.png
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

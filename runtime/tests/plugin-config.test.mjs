@@ -21,7 +21,6 @@ async function fixture(t,{connection=true,entries=[],addressable=entries}={}){
 }
 function entry(id,graph,value={}){const schema=Object.assign(v=>v,{toJSON:()=>structuredClone(graph)});return {options:{id,name:'@scope/plugin',config:value},fiber:{uid:7,state:2,runtime:{Config:schema},config:value}};}
 const simple={uid:1,refs:{1:{type:'object',meta:{},dict:{visible:2}},2:{type:'string',meta:{}}}};
-// Same outer-role placement as the recorded Schemastery secret wrapper fixture.
 const credentialPair={uid:1,refs:{1:{type:'object',dict:{apiKey:2,keyRef:4}},2:{type:'transform',inner:3,meta:{role:'secret'}},3:{type:'string'},4:{type:'string',meta:{role:'credential-ref',default:'DEFAULT_REF'}}}};
 test('one secret and one credential-ref bind the running ref or its missing-value default',async t=>{
  const repeated=structuredClone(credentialPair);repeated.uid=5;repeated.refs[5]={type:'intersect',list:[1,1]};

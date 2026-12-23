@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneToolCatalog
 import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 import java.text.Normalizer
 
-/** Shared by model proposals and edits. Errors identify fields, never their original contents. */
 internal object PhoneSkillValidation {
     private const val PARAM = "<参数>"
     private val quoted = Regex("""“[^”\n]*”|‘[^’\n]*’|「[^」\n]*」|『[^』\n]*』|"[^"\n]*"|(?<![\p{L}\p{N}])'[^'\n]*'(?![\p{L}\p{N}])""")
@@ -17,9 +16,7 @@ internal object PhoneSkillValidation {
     private val tokenValue = Regex("""(?i)(?:\bsk-[a-z0-9_-]{16,}|\bgh[pousr]_[a-z0-9_]{16,}|\bgithub_pat_[a-z0-9_]{16,}|\b(?:bearer|basic)[ \t]+[a-z0-9./_+~=-]{8,})""")
     private val tool = Regex("""(?i)(?<![\w.])(?:mcp__phone__|phone\.)([a-z_][a-z0-9_-]*)""")
     private val secretMarker = Regex("""(?i)\b(?:api[_ -]?key|access[_ -]?token|passwd|pwd|sms[_ -]?code|auth[_ -]?code|verify[_ -]?code)\b""")
-    // Tool mentions must match the whole token, including dotted or hyphenated extensions.
     private val toolPackageToken = Regex("""(?<![\w.])[a-zA-Z][\w]*(?:\.[a-zA-Z][\w]*)+(?![\w-]|\.+[\w-])""")
-    // Preserve the existing number protection in package-specific prose and allow sentence periods.
     private val packageToken = Regex("""(?<![\w.])[a-zA-Z][\w]*(?:\.[a-zA-Z][\w]*)+(?!\w|\.+\w)""")
 
     fun clean(document: PhoneSkillDocument): PhoneSkillDocument {
@@ -36,7 +33,6 @@ internal object PhoneSkillValidation {
         fun checkTools(key: String, value: String) {
             for (mention in tool.findAll(value)) {
                 if (mention.groupValues[1] !in PhoneToolCatalog.names) {
-                    // A declared package may start with phone.; match its whole token, not a prefix.
                     val app = toolPackageToken.find(value, mention.range.first)
                     if (!mention.value.startsWith("phone.", ignoreCase = true) || app == null ||
                         app.range.first != mention.range.first || app.value !in document.apps) invalid(key)
@@ -53,7 +49,6 @@ internal object PhoneSkillValidation {
                 throw PhoneSkillProblem("sensitive", key)
             checkTools(key, normalized)
             val redacted = redact(text, document.apps, param)
-            // Keep the stored representation valid for the same check on its next edit.
             if (redacted != text) checkTools(key, Normalizer.normalize(redacted, Normalizer.Form.NFKC))
             return redacted
         }
@@ -68,8 +63,6 @@ internal object PhoneSkillValidation {
         return clean
     }
 
-    /** Early templates include safety instructions about secret fields. Preserve their instructions
-     * while removing private values from both the archived description and body. */
     fun redactLegacy(text: String): String = redact(text, emptyList(), PARAM)
 
     private fun appRanges(value: String, apps: List<String>): List<IntRange> {
@@ -81,7 +74,6 @@ internal object PhoneSkillValidation {
             if (start == end) return
             val normalized = Normalizer.normalize(value.substring(start, end), Normalizer.Form.NFKC).trimEnd('.')
             if (normalized in apps && packageToken.matches(normalized)) {
-                // Keep the original UTF-16 range, including any harmless sentence periods.
                 ranges += start until end
             }
         }
@@ -91,7 +83,6 @@ internal object PhoneSkillValidation {
             val raw = String(Character.toChars(point))
             val normalized = if (point < 128) raw else Normalizer.normalize(raw, Normalizer.Form.NFKC)
             val next = offset + Character.charCount(point)
-            // A currency symbol such as U+20A8 can normalize to letters; its raw amount must still be masked.
             if (Character.getType(point) == Character.CURRENCY_SYMBOL.toInt() || normalized.isEmpty() ||
                 normalized.any { it !in 'a'..'z' && it !in 'A'..'Z' && it !in '0'..'9' && it != '_' && it != '.' }) {
                 retain(offset)
@@ -122,7 +113,6 @@ internal object PhoneSkillValidation {
         val masked = mask(text)
         val normalized = Normalizer.normalize(masked, Normalizer.Form.NFKC)
         if (masked == normalized) return masked
-        // Retain original punctuation and characters unless normalization exposes a disguised value.
         val checked = mask(normalized)
         return if (checked == normalized) masked else checked
     }

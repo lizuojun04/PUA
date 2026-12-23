@@ -21,67 +21,31 @@ import io.flutter.plugin.common.MethodChannel
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * 声音与触感: MethodChannel `dsh/feel` (lib/feel/feel.dart).
- *
- * Every haptic is a few beats (lib/feel/feel_patterns.dart): when, how strong, how sharp, and for a
- * swell how long it builds. `patterns` hands them all over once; `haptic` plays one by name, built
- * the finest way the phone can:
- *
- *   Android 12+ with composition primitives (a linear motor): a tap is CLICK or TICK when sharp,
- *   THUD or LOW_TICK when round, scaled by strength; a swell is QUICK_RISE or SLOW_RISE ending where
- *   it should. Each primitive's real length (getPrimitiveDurations) places the next one. Android 11
- *   is left out: its arePrimitivesSupported says yes to everything, and an unsupported primitive
- *   plays nothing at all.
- *   Android 11+ whose motor has the phone maker's own tuned clicks (areEffectsSupported says yes,
- *   as many linear motors without the primitives do): each tap is TICK, CLICK or HEAVY_CLICK by
- *   strength (split so each rhythm keeps its shape: a question's second knock still lifts, an
- *   error still falls), started on time here, and a swell a ramp up to it. Those clicks are what
- *   the system's own touch feedback plays, driven and braked for that motor: crisper than a pulse
- *   of ours.
- *   Amplitude control: a waveform, a short pulse per tap (shorter when sharp) and a ramp per swell.
- *   Otherwise (Android 10+): the predefined effect closest to the pattern.
- *
- * Vibrations carry the touch usage, so the system's touch-feedback strength (and its off switch)
- * applies. Before Android 10 `probe` says no and Dart keeps Flutter's own HapticFeedback.
- *
- * Sounds are short WAVs the Dart side writes to the cache. They play on the media stream, so the
- * volume keys set them while the app is in front (the system stream follows the ringer, which most
- * keep loud for calls), and stay quiet while the ringer is on silent or vibrate, or Do Not Disturb is
- * on (it may let media through, the UI's sounds are not that).
- */
 class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var methods: MethodChannel
     private lateinit var context: Context
     private var vibrator: Vibrator? = null
 
-    /** The last haptic started, and until when (uptime ms) it may still be playing. */
     private var lastHaptic: String? = null
     private var lastHapticUntil = 0L
     private var pool: SoundPool? = null
     private val sounds = HashMap<String, Int>()
     private val ready = HashSet<Int>()
 
-    /** The last stream each sound started, so [stop] can cut it short. */
     private val playing = HashMap<String, Int>()
 
-    /** Sounds asked for while still decoding, by load id: the name and when (uptime ms). */
     private val wanted = HashMap<Int, Pair<String, Long>>()
     private val patterns = HashMap<String, List<Beat>>()
     private val plans = HashMap<String, List<Step>>()
     private var primitives: Primitives? = null
     private var motor: Motor? = null
 
-    /** Starts a tuned motor's later beats (tokened by the haptic's name). */
     private val later = Handler(Looper.getMainLooper())
 
-    /** One beat: ms from the start, 0–1 strength, 0–1 sharpness, and a swell's length in ms (0: a tap). */
     private data class Beat(val at: Int, val intensity: Float, val sharpness: Float, val swell: Int)
 
-    /** A haptic as this phone plays it: [effect] from [at] ms after the start, [length] ms long (a ramp's). */
     private class Step(val at: Int, val effect: VibrationEffect, val length: Int = 0)
 
-    /** How this phone plays a haptic, the finest first (see the class comment). */
     private enum class Motor { COMPOSED, TUNED, AMPLITUDE, BASIC }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -113,8 +77,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     mapOf(
                         "haptics" to (usable != null),
                         "sounds" to true,
-                        // How finely the motor plays: Dart keeps the faint, quick beats (a reply's texture, a
-                        // slider's steps) to a linear motor's primitives or tuned clicks.
                         "motor" to (usable?.let { motor(it).name.lowercase() } ?: "basic"),
                     ),
                 )
@@ -141,8 +103,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(null)
             }
             "stopPending" -> {
-                // The app left the front: a sound still decoding doesn't start behind it, nor a
-                // haptic's later beats.
                 wanted.clear()
                 later.removeCallbacksAndMessages(null)
                 result.success(null)
@@ -168,7 +128,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val vibrator = vibrator ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val steps = plans.getOrPut(name) { plan(vibrator, patterns[name] ?: return) ?: return }
-        // A new haptic takes over from one still playing, as one vibration does from another.
         later.removeCallbacksAndMessages(null)
         val start = SystemClock.uptimeMillis()
         for (step in steps) {
@@ -177,7 +136,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             } else {
                 later.postAtTime({
                     vibrateNow(vibrator, step.effect)
-                    // Started late on a stalled thread, it still plays for [stop] to cut short.
                     lastHapticUntil = max(lastHapticUntil, SystemClock.uptimeMillis() + step.length + 150)
                 }, name, start + step.at)
             }
@@ -195,7 +153,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    /** What this phone's motor can do, asked once. */
     private fun motor(vibrator: Vibrator): Motor = motor ?: when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Primitives(vibrator).also { primitives = it }.crisp ->
             Motor.COMPOSED
@@ -207,7 +164,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         Log.i(TAG, "haptics: $it")
     }
 
-    /** The motor plays the phone maker's own TICK, CLICK and HEAVY_CLICK (not the framework's stand-ins). */
     @RequiresApi(Build.VERSION_CODES.R)
     private fun tunedClicks(vibrator: Vibrator) = vibrator.areEffectsSupported(*TUNED_CLICKS).all {
         it == Vibrator.VIBRATION_EFFECT_SUPPORT_YES
@@ -226,10 +182,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         return predefined(beats)?.let { listOf(Step(0, it)) }
     }
 
-    /**
-     * Each tap the motor's own click nearest its strength, each swell a ramp where the motor has
-     * amplitude control (the click at its end takes over from it); started on time by [vibrate].
-     */
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun tuned(vibrator: Vibrator, beats: List<Beat>): List<Step>? {
         val steps = ArrayList<Step>()
@@ -251,7 +203,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         return steps.ifEmpty { null }
     }
 
-    /** What the motor can play, asked once (reliable from Android 12). */
     @RequiresApi(Build.VERSION_CODES.S)
     private class Primitives(vibrator: Vibrator) {
         private val ids = intArrayOf(
@@ -268,7 +219,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         fun has(id: Int) = supported[id] == true
         fun length(id: Int) = lengths[id] ?: 0
 
-        /** The two every tap falls back on. */
         val crisp get() =
             has(VibrationEffect.Composition.PRIMITIVE_CLICK) && has(VibrationEffect.Composition.PRIMITIVE_TICK)
     }
@@ -279,7 +229,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val click = VibrationEffect.Composition.PRIMITIVE_CLICK
         val tick = VibrationEffect.Composition.PRIMITIVE_TICK
         if (!kit.crisp) return null
-        // Round taps want the low primitives; a motor without them plays the crisp ones instead.
         fun tap(beat: Beat): Pair<Int, Float> {
             val light = beat.intensity < 0.45f
             val round = beat.sharpness < 0.5f
@@ -291,20 +240,17 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 light -> tick
                 else -> click
             }
-            // The light primitives are faint at their own full scale: a light beat sits higher in it.
             val scale = if (light) (beat.intensity * 1.8f).coerceIn(0.2f, 1f) else beat.intensity.coerceIn(0.2f, 1f)
             return id to scale
         }
         val composition = VibrationEffect.startComposition()
-        var cursor = 0 // where the last primitive ends, ms
+        var cursor = 0
         var added = 0
         for ((index, beat) in beats.withIndex()) {
             val (id, scale, start) = if (beat.swell > 0) {
                 val rise = if (beat.swell >= 250) VibrationEffect.Composition.PRIMITIVE_SLOW_RISE else VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
                 if (!kit.has(rise)) continue
-                // The swell ends where it should, however long this motor's rise is...
                 val from = max(beat.at, beat.at + beat.swell - kit.length(rise))
-                // ...or is left out if it would run into the next beat: the taps keep time with the sound.
                 val next = beats.getOrNull(index + 1)
                 if (next != null && max(cursor, from) + kit.length(rise) > next.at) continue
                 Triple(rise, beat.intensity.coerceIn(0.1f, 1f), from)
@@ -319,7 +265,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         return if (added == 0) null else composition.compose()
     }
 
-    /** A pulse per tap (sharp: shorter and harder), a ramp per swell. */
     private fun waveform(beats: List<Beat>): VibrationEffect {
         val timings = ArrayList<Long>()
         val amplitudes = ArrayList<Int>()
@@ -345,7 +290,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun amplitude(intensity: Float) = (intensity.coerceIn(0f, 1f) * 255).roundToInt().coerceIn(1, 255)
 
-    /** The phone maker's own effect nearest the pattern. */
     private fun predefined(beats: List<Beat>): VibrationEffect? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val taps = beats.filter { it.swell == 0 }
@@ -369,7 +313,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     val want = wanted.remove(id)
                     if (status != 0) return@setOnLoadCompleteListener
                     ready.add(id)
-                    // Asked for while it decoded (the launch sound, right after `load`): still in time?
                     if (want != null && SystemClock.uptimeMillis() - want.second <= LATE_MS) {
                         start(player, want.first, id)
                     }
@@ -386,7 +329,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val player = pool ?: return
         val id = sounds[name] ?: return
         if (id !in ready) {
-            // `load` answers before SoundPool has decoded: the sound starts once it has, if still in time.
             wanted[id] = name to SystemClock.uptimeMillis()
             return
         }
@@ -396,22 +338,14 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private fun start(player: SoundPool, name: String, id: Int) {
         val audio = context.getSystemService(AudioManager::class.java)
         if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        // Do Not Disturb in any form (priority, alarms, none): the filters after ALL.
         val zen = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter ?: 0
         if (zen > NotificationManager.INTERRUPTION_FILTER_ALL) return
         val stream = player.play(id, 1f, 1f, 1, 0, 1f)
         if (stream != 0) playing[name] = stream
     }
 
-    /**
-     * Cuts [name] short if it is still ringing, or keeps it from starting if it is still decoding
-     * (the launch sound, when the launch screen is skipped); and the haptic of that name, if it is
-     * the one still playing (the launch's runs over two seconds).
-     */
     private fun stop(name: String) {
         if (lastHaptic == name) {
-            // Its beats still to come, however late this is (a stalled main thread may not have
-            // started them yet); the motor only while it may still be playing.
             later.removeCallbacksAndMessages(null)
             if (SystemClock.uptimeMillis() < lastHapticUntil) vibrator?.cancel()
             lastHaptic = null
@@ -425,7 +359,6 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         private const val CHANNEL = "dsh/feel"
         private const val TAG = "DshFeel"
 
-        /** How late a sound asked for while decoding may still start, ms. */
         private const val LATE_MS = 300L
         private val TUNED_CLICKS = intArrayOf(
             VibrationEffect.EFFECT_TICK,
@@ -433,13 +366,11 @@ class FeelPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             VibrationEffect.EFFECT_HEAVY_CLICK,
         )
 
-        /** A vibration before Android 13: sonification is what the system takes as touch feedback. */
         private val TOUCH: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        /** The sounds: with the media volume, mixed with whatever else plays (no focus taken). */
         private val SOUNDS: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)

@@ -11,9 +11,6 @@ import { LinuxControl } from '../../ohos/linux/control.mjs';
 import { LinuxRuntimeBackend } from '../../ohos/linux/backend.mjs';
 import { GuestPeer, until } from './linux-control-fixture.mjs';
 
-// Production router, virtual shell Worker, Linux adapter, LinuxControl and
-// LinuxRuntimeBackend. Only the guest is an explicit peer on a real socket that
-// answers start frames the way the agent does; owner/native are not involved.
 async function fixture(t, { enable = true, waitMs } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'linux-routing-')));
   const work = join(root, 'work'), outside = join(root, 'outside'), spill = join(root, 'spill');
@@ -94,7 +91,6 @@ test('an agent script runs gh, python3 and pip as guest jobs that see only their
     assert.equal(start.env.HOME, '/workspace'); assert.equal(start.env.TMPDIR, f.router.temporaryRoot);
     assert.match(start.env.PATH, /^\/workspace\/\.local\/bin:/); assert.equal(start.env.PIP_BREAK_SYSTEM_PACKAGES, '1');
   }
-  // Statement-buffered, but the lane is free again after each job.
   f.replies.push(start => { f.write(start.job, 'stdout', 'x\n'); f.finish(start.job); });
   assert.equal((await f.bash('linux sh -c "echo x"')).stdout, 'x\n');
   assert.deepEqual(f.starts.at(-1).argv, ['sh', '-c', 'echo x']);
@@ -173,7 +169,6 @@ test('the App proxy applies to routed jobs; switching Linux off cancels a runnin
   f.command('setEnabled', { enabled: false });
   await until(() => f.peer.commands.some(command => command.op === 'cancel'));
   f.peer.frame('cancel-requested', { job: f.starts[1].job }); await f.finish(f.starts[1].job, { cancelled: true });
-  // The guest killed it; the shell sees 128+SIGKILL, as from any killed command.
   assert.equal((await running).exitCode, 137);
   await until(() => f.control.status().state === 'stopped');
   assert.equal(f.control.status().shutdownComplete, true);
@@ -197,7 +192,6 @@ test('an unconfirmed guest exit is never reported as exited, and its output erro
       const job = { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
         started: Promise.resolve(), done: Promise.reject(quarantine), terminate() {} };
       job.done.catch(() => {});
-      // Quarantine destroys both outputs with the same error.
       setImmediate(() => { job.stdout.destroy(quarantine); job.stderr.destroy(quarantine); });
       return job;
     },

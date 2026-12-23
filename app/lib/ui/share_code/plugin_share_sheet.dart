@@ -1,8 +1,3 @@
-// 「分享插件」 — a plugin as a link, a QR code, a picture card (when the market
-// knows it) or plain text. Entry points for the plugin pages:
-// [shareMarketPlugin] (a market entry) and [shareInstalledPlugin] (an
-// installed bundle). The card's page is the share panel's 「图片」.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -23,9 +18,6 @@ import '../share/share_image_page.dart';
 import 'share_code_panel.dart';
 import 'share_code_widgets.dart';
 
-/// 「分享插件」 from a market entry ([version] defaults to the newest); [card]
-/// adds 「图片」. [webLink] (the official market's page for it) is the link
-/// copied, shown as a QR code and shared in place of the share code's.
 Future<void> shareMarketPlugin(
   BuildContext context,
   MarketPlugin plugin, {
@@ -38,8 +30,6 @@ Future<void> shareMarketPlugin(
   return showSharePluginSheet(context, plugin: shared, icon: plugin.icon, card: card, webLink: webLink);
 }
 
-/// 「分享插件」 from an installed bundle (local installs can't be shared);
-/// [card] (the market's entry for it) adds 「图片」.
 Future<void> shareInstalledPlugin(BuildContext context, PluginBundle bundle, {MarketEntry? card}) {
   final shared = sharedPluginFromBundle(bundle);
   if (shared == null) return _cannotShare(context);
@@ -66,7 +56,6 @@ Future<void> showSharePluginSheet(
   ),
 );
 
-/// Source line of a shared plugin: `npm`, `GitHub · acme/notes`, `gitee.com`.
 String pluginSourceText(SharedPlugin p, {String? publisher}) => switch (p.source) {
   PluginSourceKind.npm => publisher == null ? 'npm' : 'npm · $publisher',
   PluginSourceKind.github => 'GitHub · ${p.repository ?? p.name}',
@@ -80,10 +69,8 @@ class PluginShareSheet extends ConsumerStatefulWidget {
   final SharedPlugin plugin;
   final String? icon;
 
-  /// The market's entry: its picture card is 「图片」.
   final MarketEntry? card;
 
-  /// The official market's page, in place of the share code's link.
   final String? webLink;
 
   @override
@@ -97,8 +84,6 @@ class _PluginShareSheetState extends ConsumerState<PluginShareSheet> {
   @override
   void initState() {
     super.initState();
-    // The registry's integrity makes the link checkable; the link works
-    // without it, so nothing waits for this.
     unawaited(
       withNpmFacts(ref.read(shareNetProvider), widget.plugin).then((p) {
         if (mounted && p.integrity != _plugin.integrity) {

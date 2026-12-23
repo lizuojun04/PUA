@@ -1,14 +1,3 @@
-// Where the person is told and can say no: first run's welcome page (over
-// 「开始」) and 设置 › 隐私与分享 › 改进 PUA. Measured, not eyeballed: the
-// welcome row's text starts 16 in from the button's left edge and the switch
-// track ends 16 in from its right, both centred on the row, the row as far
-// from either screen edge; at 320 dp with large text in both languages
-// nothing overflows or is cut. Seeing either one only records that the person
-// was told — counting is on by default — and the switch turns the full
-// statistics off, leaving Android's daily activity.
-//
-//   flutter test --update-goldens test/usage/usage_ui_test.dart
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/ui/onboarding/usage_notice_row.dart';
@@ -78,18 +67,14 @@ void main() {
         final sw = tester.getRect(find.byKey(_switch));
         final title = tester.getRect(find.text(appL10n.usageStatsTitle));
         final body = tester.getRect(find.text(appL10n.usageNoticeBody));
-        // As wide as the button, as far from either screen edge.
         expect(row.left, moreOrLessEquals(button.left, epsilon: 0.01));
         expect(row.right, moreOrLessEquals(button.right, epsilon: 0.01));
         expect(row.left, moreOrLessEquals(390 - row.right, epsilon: 0.01));
-        // Text 16 in on the left; the M3 track (4 inside the switch box) 16 in on the right.
         expect(title.left - button.left, moreOrLessEquals(16, epsilon: 0.01));
         expect(body.left, moreOrLessEquals(title.left, epsilon: 0.01));
         expect(button.right - (sw.right - 4), moreOrLessEquals(16, epsilon: 0.01));
-        // The switch and the two lines centred on the row.
         expect(sw.center.dy, moreOrLessEquals(row.center.dy, epsilon: 0.01));
         expect((title.top + body.bottom) / 2, moreOrLessEquals(row.center.dy, epsilon: 0.6));
-        // Over the button, clear of it.
         expect(button.top - row.bottom, moreOrLessEquals(20, epsilon: 0.01));
         expect(tester.takeException(), isNull);
       });
@@ -103,7 +88,6 @@ void main() {
         for (final paragraph in tester.allRenderObjects.whereType<RenderParagraph>()) {
           expect(paragraph.didExceedMaxLines, isFalse, reason: paragraph.text.toPlainText());
         }
-        // The button is still reachable, with the row over it.
         final row = tester.getRect(find.byKey(_row));
         expect(row.bottom, lessThanOrEqualTo(tester.getRect(find.byType(FilledButton)).top));
       });

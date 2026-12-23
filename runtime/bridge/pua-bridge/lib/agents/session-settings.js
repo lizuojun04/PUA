@@ -1,4 +1,3 @@
-// Serialized settings writes become visible only after the saved file is replaced.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

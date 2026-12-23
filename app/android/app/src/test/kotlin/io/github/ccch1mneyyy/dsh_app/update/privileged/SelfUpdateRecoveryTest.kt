@@ -45,7 +45,6 @@ class SelfUpdateRecoveryTest {
         assertFalse(SelfUpdateRecovery.canReuseInstalled(cached, installed.copy(signers = setOf("other")), 123, 42))
         assertFalse(SelfUpdateRecovery.canReuseInstalled(cached, installed.copy(packageName = "another.app"), 123, 42))
         assertEquals("unknown", SelfUpdateRecovery.state(cached, installed, 123, null, false, 43))
-        // A metadata change can become installed only after a fresh matching digest.
         assertEquals("installed", SelfUpdateRecovery.state(cached, installed, 123, hash, false, 43))
     }
 

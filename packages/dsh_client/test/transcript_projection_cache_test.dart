@@ -44,8 +44,6 @@ SessionSnapshotEvent snapshot(
   isResync: resync,
 );
 
-// The uncached public folds are the semantic reference. Assertions observe
-// values, not private cache state or allocation/identity promises.
 void check(ChatTranscript transcript) {
   final expectedTodos = foldTodos(transcript.projections, transcript.events);
   final expectedGoal = foldGoalProjection(transcript.projections, transcript.events);

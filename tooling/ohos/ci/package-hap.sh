@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Build a checked, unsigned OpenHarmony sideload HAP on the Linux runner.
 set -euo pipefail
 
 AOT="$(realpath "${1:?Pass the extracted ohos-aot directory}")"
@@ -11,7 +10,6 @@ HAP="$(realpath -m "${2:?Pass the output HAP path}")"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$REPO"
 
-# Local HAP builds keep this library optional; the official runner must ship it.
 IMAGE_CODEC="$DSH_OHOS_NATIVE_LIBS/libdsh_image_codec.so"
 if [[ ! -f "$IMAGE_CODEC" || ! -s "$IMAGE_CODEC" || ! -r "$IMAGE_CODEC" ]]; then
   printf '%s\n' "package-hap: required OH arm64 image codec is missing, empty, or unreadable: $IMAGE_CODEC" \

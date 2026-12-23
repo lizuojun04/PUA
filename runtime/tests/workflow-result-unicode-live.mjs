@@ -89,8 +89,6 @@ try {
     { id: 'fs-sandbox', config: { cwd: workspace } },
     { id: 'tool-executor-native', disabled: false },
     { id: 'tool-executor-ptc', disabled: true },
-    // Keep the complete rendered workflow text visible to the assertions.
-    // The workflow's own default maxResultChars=50000 remains untouched.
     { id: 'spill-policy', config: { maxInlineTokens: 1000000 } },
   );
   const file = join(root, 'patch.json');

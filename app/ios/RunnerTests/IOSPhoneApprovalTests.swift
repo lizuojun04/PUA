@@ -43,8 +43,6 @@ final class IOSPhoneApprovalTests: XCTestCase {
     XCTAssertFalse(content.isHidden)
     XCTAssertEqual(detail.text, "Synthetic input: alpha beta")
     XCTAssertNotNil(picture.image)
-    // Keep the injected active query true: the notification must itself redact
-    // synchronously, even before a separate state query catches up.
     center.post(name: UIApplication.willResignActiveNotification, object: nil)
     XCTAssertTrue(content.isHidden)
     XCTAssertTrue(controller.view.accessibilityElementsHidden)

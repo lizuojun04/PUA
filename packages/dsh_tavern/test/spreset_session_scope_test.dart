@@ -8,9 +8,6 @@ import 'p2_script_generation_test_support.dart';
 import 'spreset_engine_test.dart' show SPresetHost, preset, toolExtension;
 import 'support/stage1_engine_harness.dart';
 
-// The engine, SQLite and HTTP encoder/decoder are real. This controlled host
-// models the page adapter's session-keyed opaque state and delayed bridge RPC;
-// the companion Node test exercises the actual shipped adapter separately.
 class _SessionHost extends SPresetHost {
   _SessionHost({this.holdFirstOutput = false, this.holdFirstOutputRelease = false});
 

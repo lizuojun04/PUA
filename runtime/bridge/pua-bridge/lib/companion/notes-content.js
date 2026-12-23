@@ -1,4 +1,3 @@
-// Fixed notes content only. None of the model's fields is a filesystem action.
 import { estimateLookupInputTokens as estimateInputTokens } from './lookup-input.js';
 
 export const NOTES_LIMITS = Object.freeze({ files: 20, fileBytes: 64 * 1024,
@@ -83,8 +82,6 @@ export function readNotesProposal(output, inputs) {
     if (seen.has(key)) throw new NotesTaskError('duplicate_model_item', 'failed');
     seen.add(key);
   }
-  // This verifies structure and exact evidence. Whether the quote really assigns a task
-  // remains the selected model's semantic judgment, not a parser-proven fact.
   return value;
 }
 

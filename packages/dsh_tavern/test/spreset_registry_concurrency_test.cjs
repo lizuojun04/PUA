@@ -31,7 +31,6 @@ const names = response => response.tools.map(tool => tool.definition.name);
   await control('concurrent reads retain each request active set', async () => {
     const runtime = page();
     await registry(runtime, 'sync', ['a','b'], [binding('a'), binding('b')]);
-    // Both calls enter before either shouldRegister await has completed.
     const [all, none] = await Promise.all([
       registry(runtime, 'read', ['a','b']), registry(runtime, 'read', []),
     ]);

@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-// Builds public/, the Worker's static assets, from the site pages: the files
-// and the headers each is served with (public/_headers). Cloudflare serves
-// them without running the Worker (wrangler.jsonc assets); the Worker only
-// serves the viewer, with the headers this writes to src/generated/pages.ts.
-// A page's CSP is its own <meta> policy plus frame-ancestors (which a <meta>
-// policy can't carry). Runs before every `wrangler dev` / `wrangler deploy`.
-//
-// Input (made by app/tool/make_replay_viewer.py):
-//   site/build/share/c.html       the hosted viewer → public/c.html (the Worker serves it at /c/<id>)
-//   site/build/share/*            the landing page  → public/share/* (at /share/)
-// Input (static, in the repo):
-//   site/home/dist/*              the home page     → public/* (index.html at /, its
-//                                 files at their own paths: /app.js, /assets/…)
-//
-// SITE_BUILD=<dir> points at another build (tests use a fixture).
 
 import { writeGenerated } from './write-generated.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,7 +27,6 @@ if (!existsSync(join(source, 'c.html'))) {
 for (const name of LANDING) if (!existsSync(join(source, name))) fail(`${source}/${name} is missing`);
 if (!existsSync(join(home, 'index.html'))) fail(`${home}/index.html is missing`);
 
-/** The policy in a page's <meta http-equiv="Content-Security-Policy">. */
 function metaCsp(file) {
   const html = readFileSync(file, 'utf8');
   const tag = /<meta\s+http-equiv=["']Content-Security-Policy["']\s+content=(["'])(.*?)\1\s*\/?>/is.exec(html);
@@ -71,16 +55,13 @@ const page = (csp) => ({
   'Cache-Control': 'no-cache',
   'Content-Security-Policy': csp,
 });
-/** Only the home page and its files may be indexed (robots.txt says the same). */
 const indexable = ({ 'X-Robots-Tag': _, ...headers }) => headers;
 
-/** The home page's files as served: /app.js, /assets/…; dot files are left out. */
 const homeFiles = readdirSync(home, { recursive: true, withFileTypes: true })
   .filter((e) => e.isFile() && !e.name.startsWith('.') && e.name !== 'index.html')
   .map((e) => '/' + relative(home, join(e.parentPath, e.name)).split(sep).join('/'))
   .sort();
 
-/** Request path → headers, for every file served as is. */
 const served = {
   '/': indexable(page(metaCsp(join(home, 'index.html')))),
   ...Object.fromEntries(homeFiles.map((p) => [p, indexable(p.endsWith('.html') ? page(metaCsp(join(home, p))) : FILE)])),
@@ -89,7 +70,6 @@ const served = {
   '/favicon.svg': FILE,
   '/robots.txt': FILE,
 };
-// Cloudflare's limits for _headers.
 if (Object.keys(served).length > 100) fail(`${Object.keys(served).length} files: public/_headers takes 100 rules`);
 
 rmSync(out, { recursive: true, force: true });
@@ -97,7 +77,6 @@ mkdirSync(join(out, 'share'), { recursive: true });
 cpSync(join(source, 'c.html'), join(out, 'c.html'));
 for (const name of LANDING) cpSync(join(source, name), join(out, 'share', name));
 cpSync(join(source, 'favicon.svg'), join(out, 'favicon.svg'));
-// Search engines may index the home page and its files; nothing else.
 writeFileSync(
   join(out, 'robots.txt'),
   ['User-agent: *', 'Allow: /$', ...homeFiles.map((p) => `Allow: ${p}$`), 'Disallow: /', ''].join('\n'),
@@ -110,7 +89,6 @@ writeFileSync(
     .map(([path, headers]) => [path, ...Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`)].join('\n'))
     .join('\n') + '\n',
 );
-// The pages at directory paths; /index.html and /c.html go to the Worker (404).
 writeFileSync(join(out, '_redirects'), '/ /index.html 200\n/share/ /share/index.html 200\n');
 
 mkdirSync(join(worker, 'src/generated'), { recursive: true });

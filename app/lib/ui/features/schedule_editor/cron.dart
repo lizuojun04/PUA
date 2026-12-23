@@ -1,45 +1,31 @@
 // SPDX-FileCopyrightText: 2026 DeepSeek
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// The five-field cron dialect the Host accepts, ported from the official
-// `dsh-client-ui-schedule` (`task-cron.js`): parse an expression exactly as
-// `@deepseek-ai/dsh-schedule` would (or refuse it), describe it in one
-// Chinese sentence with the official zh copy, and recognise / spell the
-// common shapes the builder edits. The Host still canonicalises and picks
-// occurrences; this only keeps the form honest before a save.
 
 import '../../../l10n/l10n.dart';
 
-/// Field bounds, in `minute hour day-of-month month day-of-week` order.
 List<({String name, int min, int max, int count, int? fold})> get _fields => [
   (name: appL10n.featuresCronMinute, min: 0, max: 59, count: 60, fold: null),
   (name: appL10n.featuresCronHour, min: 0, max: 23, count: 24, fold: null),
   (name: appL10n.featuresDate, min: 1, max: 31, count: 31, fold: null),
   (name: appL10n.featuresCronMonth, min: 1, max: 12, count: 12, fold: null),
-  // Sunday is 0 or 7; 7 folds onto 0.
   (name: appL10n.featuresCronWeekday, min: 0, max: 7, count: 7, fold: 7),
 ];
 
 final _step = RegExp(r'^\*/(\d+)$');
 final _element = RegExp(r'^(\d+)(?:-(\d+))?(?:/(\d+))?$');
 
-/// One parsed field: matched values, Vixie's star flag, coverage.
 class CronField {
   const CronField(this.values, {required this.starred, required this.full});
 
-  /// Unique ascending values; Sunday 7 folded onto 0.
   final List<int> values;
 
-  /// The text starts with `*` (Vixie `DOM_STAR` / `DOW_STAR`).
   final bool starred;
 
-  /// Every value the field can take.
   final bool full;
 
   bool get unrestricted => starred && full;
 }
 
-/// A parsed expression, in evaluation order.
 class ParsedCron {
   const ParsedCron(this.minutes, this.hours, this.daysOfMonth, this.months, this.daysOfWeek);
 
@@ -48,12 +34,8 @@ class ParsedCron {
   final CronField daysOfMonth;
   final CronField months;
 
-  /// Sunday 0 through Saturday 6.
   final CronField daysOfWeek;
 
-  /// Whether a local date matches, under Vixie day-of-month / day-of-week
-  /// semantics (either restricted day field suffices only when neither text
-  /// starts with `*`). [weekday] is ISO (Monday 1 … Sunday 7).
   bool matchesDate(int month, int day, int weekday) {
     if (!months.values.contains(month)) return false;
     final dom = daysOfMonth.values.contains(day);
@@ -63,7 +45,6 @@ class ParsedCron {
   }
 }
 
-/// Why [parseCron] refused an expression, in one short line.
 class CronError {
   const CronError(this.message);
   final String message;
@@ -91,9 +72,6 @@ List<int>? _elementValues(String element, ({String name, int min, int max, int c
   return range(start, end, step);
 }
 
-/// Parses [expression] in the Host's dialect: `*`, `n`, `a-b`, `*/n`,
-/// `a-b/n` and comma lists of those; no names, no `?`/`L`/`W`. Returns the
-/// parsed rule or the reason the Host would refuse it.
 Object parseCron(String expression) {
   if (expression.trim().isEmpty) return CronError(appL10n.featuresCronRequired);
   if (expression.trim() != expression) return CronError(appL10n.featuresCronWhitespace);
@@ -116,13 +94,11 @@ Object parseCron(String expression) {
   return ParsedCron(parsed[0], parsed[1], parsed[2], parsed[3], parsed[4]);
 }
 
-/// [parseCron] when it succeeds.
 ParsedCron? tryParseCron(String expression) => switch (parseCron(expression)) {
   final ParsedCron p => p,
   _ => null,
 };
 
-// ── Description (official zh copy: `frequency-locales.js`) ──────────────────
 
 List<String> get _weekdayZh => [
   appL10n.featuresWeekdayMon,
@@ -164,7 +140,6 @@ List<List<int>> _runs(List<int> values) {
   return runs;
 }
 
-/// `周一至周五`, `周一、周三`.
 String _weekdayText(List<int> values) {
   String name(int iso) => appL10n.featuresWeekdayName(_weekdayZh[iso - 1]);
   final iso = [for (final v in values) v == 0 ? 7 : v]..sort();
@@ -180,7 +155,6 @@ String _weekdayText(List<int> values) {
 String _monthSuffix(List<int> months) =>
     months.length == 12 ? '' : appL10n.featuresCronMonthSuffix(months.map((m) => _monthZh[m - 1]).join(_join));
 
-/// Uniform step of a field covering its whole range, from [min].
 int? _fullRangeStep(List<int> values, int min, int max) {
   if (values.length < 2 || values.first != min) return null;
   final step = values[1] - values[0];
@@ -241,17 +215,13 @@ String _hourText(List<int> values) {
   );
 }
 
-/// One sentence for [p], as the official page words it: `周一至周五 09:00`,
-/// `每 15 分钟`, `每月 1 日 09:00`.
 String cronPreview(ParsedCron p) {
   final day = _dayText(p);
   final time = _timeText(p);
   return day.everyDay && time.interval ? time.text : '${day.text} ${time.text}';
 }
 
-// ── Builder shapes ───────────────────────────────────────────────────────────
 
-/// The structured shapes the builder edits (official `CronBuilderState`).
 sealed class CronShape {
   const CronShape();
 }
@@ -276,7 +246,6 @@ final class DailyShape extends CronShape {
 final class WeeklyShape extends CronShape {
   const WeeklyShape(this.weekdays, this.hour, this.minute);
 
-  /// ISO weekdays, ascending.
   final List<int> weekdays;
   final int hour;
   final int minute;
@@ -289,7 +258,6 @@ final class MonthlyShape extends CronShape {
   final int minute;
 }
 
-/// The shape [p] states, or null when only the raw expression can hold it.
 CronShape? recognizeCronShape(ParsedCron p) {
   if (!p.months.full) return null;
   final minuteStep = p.minutes.unrestricted ? 1 : _fullRangeStep(p.minutes.values, 0, 59);
@@ -313,8 +281,6 @@ CronShape? recognizeCronShape(ParsedCron p) {
 String _runField(List<int> values) =>
     _runs(values).map((run) => run.length >= 3 ? '${run.first}-${run.last}' : run.join(',')).join(',');
 
-/// The expression [shape] saves as; [recognizeCronShape] reads it back as the
-/// same shape.
 String cronShapeExpression(CronShape shape) => switch (shape) {
   MinutelyShape(:final step) => step == 1 ? '* * * * *' : '*/$step * * * *',
   HourlyShape(:final step, :final minute) => step == 1 ? '$minute * * * *' : '$minute */$step * * *',

@@ -22,7 +22,6 @@ ChatPreset _preset({
   Map<String, Map<String, Object?>> definitions = const {},
   Map<String, Object?> settings = const {},
 }) => ChatPreset({
-  // The assembler reserves three units independently of message content.
   'openai_max_context': capacity + 3, 'openai_max_tokens': 0,
   'new_chat_prompt': '', 'new_example_chat_prompt': '', 'new_group_chat_prompt': '',
   'scenario_format': '', 'personality_format': '', 'wi_format': '',
@@ -261,7 +260,6 @@ void main() {
     expect(normalCalls, isNot(contains('{{presetTail}}')));
     expect(normalCalls, isNot(contains('{{cardMain}}')));
     expect(normalCalls, isNot(contains('{{cardTail}}')));
-    // Initial eager card preparation precedes WI, so it remains observable.
     expect(baseCalls, containsAll(['{{cardMain}}', '{{cardTail}}']));
     expect(result.excluded.where((item) => item.reason == 'v3-disable-ui-prompt').map((item) => item.id), [
       'main',

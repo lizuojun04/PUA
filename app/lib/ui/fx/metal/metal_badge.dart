@@ -9,21 +9,16 @@ import 'metal_glow.dart';
 import 'metal_material.dart';
 import 'metal_shader.dart';
 
-/// 徽标中间那块干净的白底（原作的 `core`）：椭圆径向渐变。
 @immutable
 class MetalBadgeCore {
   const MetalBadgeCore({this.r = 46, this.blur = 100, this.a = 0.94, this.size = 49});
 
-  /// Solid radius, % of the ellipse.
   final double r;
 
-  /// Ramp width, %.
   final double blur;
 
-  /// Opacity.
   final double a;
 
-  /// Ellipse size, % of the box.
   final double size;
 
   @override
@@ -34,9 +29,6 @@ class MetalBadgeCore {
   int get hashCode => Object.hash(r, blur, a, size);
 }
 
-/// 「新」「New」金属小徽标（metal-fx v2 的 `<MetalBadge>`，Figma 1458:40880 原样）：白色胶囊，
-/// 金属盖在上面，文字下面留一块干净的白芯，所以金属只在边上；内侧有白色柔光和细亮边，
-/// 边上有游走的高光。尺寸按 Figma（45×25、字号 12.222）乘 [scale]，字长了会变宽。
 class MetalBadge extends StatefulWidget {
   const MetalBadge({
     super.key,
@@ -59,33 +51,25 @@ class MetalBadge extends StatefulWidget {
 
   final String text;
 
-  /// 原作配色；null 时用跟主题的石墨银。
   final MetalPreset? preset;
   final MetalMaterial? material;
   final Brightness? brightness;
 
-  /// 0..1，乘在金属和高光上。
   final double strength;
 
-  /// 乘在 Figma 尺寸上。
   final double scale;
 
-  /// 金属盖在白底上的量（0..1），再乘 [strength]。
   final double metalOpacity;
   final double shaderScale;
   final MetalBadgeCore core;
 
-  /// 从上到下的白色渐层（0..1）。
   final double gradient;
 
-  /// 内侧白色柔光的强度（0..1）。
   final double glow;
   final Color textColor;
 
-  /// 边上游走的高光（原作徽标是开的）。
   final bool halo;
 
-  /// 自己扫过的光；null 关掉。
   final MetalSweep? sweep;
   final bool paused;
 
@@ -200,7 +184,6 @@ class _MetalBadgeState extends MetalState<MetalBadge> {
   }
 }
 
-/// The white pill, the metal over it and the halo along its edge.
 class _BadgeMetalPainter extends CustomPainter {
   _BadgeMetalPainter(this.state, this.style) : super(repaint: state.repaint);
 
@@ -257,9 +240,6 @@ class _BadgeMetalPainter extends CustomPainter {
   bool shouldRepaint(_BadgeMetalPainter oldDelegate) => oldDelegate.style != style;
 }
 
-/// What sits above the metal and under the label: the `::after` edge rim, the
-/// clean white core, the top wash, the two inset white glows, the 0.833 px
-/// hairline and the top rim. Static.
 class _BadgeOverlayPainter extends CustomPainter {
   const _BadgeOverlayPainter({
     required this.radius,
@@ -287,8 +267,6 @@ class _BadgeOverlayPainter extends CustomPainter {
       ..save()
       ..clipRRect(pill);
 
-    // Clean white core: CSS `radial-gradient(ellipse size% size%, white r%,
-    // transparent (r+blur)%)` at the core's opacity.
     final rx = size.width * core.size / 100, ry = size.height * core.size / 100;
     canvas
       ..save()
@@ -323,8 +301,6 @@ class _BadgeOverlayPainter extends CustomPainter {
       );
     }
 
-    // Inset shadows: two soft white inner glows (0 0 8.333 px), the 0.833 px
-    // hairline at 50 % and the top rim (0 0.833 0) at 78 %.
     final outside = Path()
       ..fillType = PathFillType.evenOdd
       ..addRect(box.inflate(30 * k))

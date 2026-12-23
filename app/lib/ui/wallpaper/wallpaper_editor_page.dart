@@ -1,12 +1,3 @@
-// 设置 › 主题 › 壁纸 › 调整位置: the picture over the whole screen, as the screen will frame it.
-// Drag to move it, pinch to zoom (it always covers the screen); 完成 keeps the framing.
-//
-//   (×)                                  ( 完成 )
-//
-//               the picture, sharp
-//
-//              ( 拖动、双指缩放 · 复原 )
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -44,7 +35,6 @@ class WallpaperEditorPage extends ConsumerStatefulWidget {
 
   final CustomWallpaper wallpaper;
 
-  /// The picture is decoded at most this large on its long side: enough to zoom into.
   static const decodeSide = 2560;
 
   @override
@@ -94,14 +84,12 @@ class _WallpaperEditorPageState extends ConsumerState<WallpaperEditorPage> {
     }
   }
 
-  /// The picture laid out covering [screen].
   Size _cover(Size screen) {
     final p = _picture!;
     final scale = math.max(screen.width / p.width, screen.height / p.height);
     return Size(p.width * scale, p.height * scale);
   }
 
-  /// The matrix showing [zoom] at [alignX] / [alignY] in a [screen]-sized view.
   Matrix4 _matrixFor(Size screen, double zoom, double alignX, double alignY) {
     final child = _cover(screen);
     final z = zoom.clamp(1.0, CustomWallpaper.maxZoom);
@@ -113,7 +101,6 @@ class _WallpaperEditorPageState extends ConsumerState<WallpaperEditorPage> {
       ..scaleByDouble(z, z, 1, 1);
   }
 
-  /// The framing the view shows now.
   (double, double, double) _framing(Size screen) {
     final m = _transform.value;
     final z = m.getMaxScaleOnAxis();
@@ -146,7 +133,6 @@ class _WallpaperEditorPageState extends ConsumerState<WallpaperEditorPage> {
 
   @override
   Widget build(BuildContext context) {
-    // A photo's page, as the media viewer's: its keys in the dark theme of the palette in use.
     final surfaces = DshSurfaces.of(context);
     return Theme(
       data: buildDarkTheme(accent: surfaces.accent, glassBlur: surfaces.blurEnabled),
@@ -160,7 +146,6 @@ class _WallpaperEditorPageState extends ConsumerState<WallpaperEditorPage> {
     final screen = MediaQuery.sizeOf(context);
     final picture = _picture;
     if (picture != null && _screen != screen) {
-      // First layout (or the screen turned): the stored framing.
       final w = widget.wallpaper;
       final framing = _screen == null ? (w.zoom, w.alignX, w.alignY) : _framing(_screen!);
       _screen = screen;
@@ -233,7 +218,6 @@ class _WallpaperEditorPageState extends ConsumerState<WallpaperEditorPage> {
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       ),
               ),
-            // A soft shade under the status bar and the keys, so both read on any picture.
             const IgnorePointer(child: _Shade()),
             Positioned(
               left: 12,

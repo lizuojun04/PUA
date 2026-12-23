@@ -1,4 +1,3 @@
-// Public SDK 26 APIs; actual redirect/cookie/cancellation behavior awaits a device.
 import http from '@ohos.net.http';
 import type { BusinessError } from '@ohos.base';
 import { LifecycleTransport, HostLifecycleObservation, HostLifecycleAck, LifecycleFailure } from './RuntimeLifecycle';
@@ -45,7 +44,6 @@ export class OhosLifecycleTransport implements LifecycleTransport {
         }
         request.request(url, options).then((response: http.HttpResponse): void => finish(response, null),
           (error: BusinessError): void => {
-            // The SDK uses the same timeout code for connect and read/write.
             const kind = error.code === 2300007 ? 'connect' : error.code === 2300028 ? 'timeout' : 'transport';
             finish(null, 'ohos_lifecycle_' + phase + '_' + kind);
           });
@@ -58,7 +56,6 @@ export class OhosLifecycleTransport implements LifecycleTransport {
   }
 
   async send(baseUrl: string, token: string, observation: HostLifecycleObservation): Promise<HostLifecycleAck> {
-    // HostCore starts a fixed IPv4 loopback listener. Never accept a Dart URL.
     const match = /^http:\/\/127\.0\.0\.1:([0-9]{1,5})\/?$/.exec(baseUrl);
     if (match === null || Number(match[1]) < 1 || Number(match[1]) > 65535 || token.length === 0) {
       throw new LifecycleFailure('ohos_lifecycle_endpoint');
@@ -98,8 +95,6 @@ export class OhosLifecycleTransport implements LifecycleTransport {
     if (response.responseCode === 401) this.cookie = null;
     if (response.responseCode !== 200 || typeof response.result !== 'string') throw new LifecycleFailure('ohos_lifecycle_control');
     const ack: LifecycleAck = JSON.parse(response.result) as LifecycleAck;
-    // The caller revision correlates this response only. Native facts are not
-    // required to equal untrusted HTTP foreground/permission input.
     if (ack.v !== 1 || ack.observationRevision !== observation.revision ||
         typeof ack.busy !== 'boolean' || typeof ack.manualPaused !== 'boolean' ||
         typeof ack.confirmedPause !== 'boolean' || ack.closed !== false || ack.blocked !== false) {

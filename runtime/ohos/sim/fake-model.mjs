@@ -3,7 +3,6 @@ import { once } from 'node:events';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { join } from 'node:path';
 
-// A deterministic OpenAI Chat Completions peer. No model credentials or internet.
 export async function startFakeModel(workspace, { bashCommand = "printf 'shell-ok\\n'" } = {}) {
   const file = join(workspace, '中文 测试.txt');
   const script = [

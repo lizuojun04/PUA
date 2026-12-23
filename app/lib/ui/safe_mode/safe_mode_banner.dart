@@ -11,16 +11,11 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'safe_mode_actions.dart';
 
-/// Persistent strip for the chat and session list while the local engine is in safe
-/// mode (not dismissible), or on its two-minute trial back in normal mode.
-/// Renders nothing otherwise.
 class SafeModeBanner extends ConsumerWidget {
   const SafeModeBanner({super.key, this.onRepair, this.onDetails, this.padding = EdgeInsets.zero});
 
-  /// 「帮我修复」. Default: queue the repair prompt in [repairDraftProvider] (not sent).
   final VoidCallback? onRepair;
 
-  /// Tapping the banner itself, e.g. to open the engine page's safe-mode card.
   final VoidCallback? onDetails;
   final EdgeInsetsGeometry padding;
 

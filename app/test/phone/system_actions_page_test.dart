@@ -1,6 +1,3 @@
-// 系统操作's page and handoff prompt: true about what it can and can't do, no
-// switch without the disclosure, and only continue tells the AI to go on.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -136,7 +133,6 @@ void main() {
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    // The name and the promise of Android's page are nowhere on it.
     expect(find.text('手机操控'), findsNothing);
     expect(find.textContaining('无障碍'), findsNothing);
     expect(find.textContaining('悬浮'), findsNothing);

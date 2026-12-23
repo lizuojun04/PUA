@@ -11,8 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../chat/support/harness.dart';
 
-/// A Remote connection: workspace uploads on or off, each upload recorded and
-/// held until [release] completes when set.
 class _RemoteClient extends DshClient {
   _RemoteClient({this.uploads = true}) : super(DshConnection(Uri.parse('http://127.0.0.1:9')));
 
@@ -29,13 +27,11 @@ class _RemoteClient extends DshClient {
     sent.add((sessionId, name, bytes.length));
     await release?.future;
     if (error case final e?) throw e;
-    // The Host renames on a clash.
     final stored = name == 'a.txt' ? 'a (1).txt' : name;
     return WorkspaceUploadedFile(name: stored, path: './$stored', bytes: bytes.length);
   }
 }
 
-/// The active connection, switchable mid-test (another Host taking over).
 class _Active extends Notifier<AsyncValue<HostConnection?>> {
   static late HostConnection initial;
 

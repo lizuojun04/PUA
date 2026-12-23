@@ -1,7 +1,3 @@
-// The approved WI commands adapt SillyTavern world-info.js:1159–1449,
-// 2687–2724, 2756–2766, 4082–4148 and 4395–4409, commit
-// 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
-// They edit authoritative ST objects, not a reverse runtime-WI projection.
 part of 'engine.dart';
 
 const _slashWiDefinitions = <String, Object?>{
@@ -93,9 +89,7 @@ List<String> _slashParseStringArray(String value) {
   try {
     final parsed = ScriptCoercion.parseJson(value);
     if (parsed is List<Object?>) return [for (final item in parsed) ScriptCoercion.string(item)];
-  } on FormatException {
-    /* Only the fixed pure JSON compatibility fallback. */
-  }
+  } on FormatException catch (_) {}
   return value.split(',').map(trimJsWhitespace).where((item) => item.isNotEmpty).toList();
 }
 
@@ -140,7 +134,6 @@ void _slashSyncOriginalEntry(
         code: TavernScriptErrorCode.shapeMismatch,
       );
     }
-    // The actual string locator is never widened to a numeric UID match.
     if (entry is Map<String, Object?> && entry['uid'] is String && entry['uid'] == uid) {
       found = entry;
       break;
@@ -170,9 +163,6 @@ void _slashSyncOriginalEntry(
       );
     }
   }
-  // Fixed U2145–2159 can assign an array's non-index property. Such a
-  // property does not enter JSON; preserve that pure no-op, not a bad-shape
-  // rejection. Null and primitive receivers still fail before saving.
   if (!ScriptCoercion.setProperty(current, parts.last, _captureScriptJson(value))) {
     throw _slashArgument(
       invocation,
@@ -206,8 +196,6 @@ class _SlashBookFileEffect {
   }
 
   void onRenamed() {
-    // This is called by the original writer immediately after actual rename.
-    // Never check cancellation here or erase a file already adopted.
     adopted = true;
     scope.adopted();
     version = coordinator._resourceVersion('standalone:$bookId', raw);
@@ -258,8 +246,6 @@ extension _SlashWorldInfoOperations on _ScriptCoordinator {
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
       if (code != 2 && (!Platform.isWindows || code != 3)) rethrow;
-      // Only an absent directory is absence. File JSON and other I/O failures
-      // from an actually enumerated book are never converted to an empty book.
       if (result.isNotEmpty) rethrow;
     }
     return result;
@@ -328,10 +314,6 @@ extension _SlashWorldInfoOperations on _ScriptCoordinator {
         return engine._libraryOperation(() async {
           final cards = await engine._characterSummaries();
           owner.checkAlive();
-          // Fixed findChar(preferCurrentChar:false): actual avatar (including
-          // its .png shorthand) wins, then the first accent/case-insensitive
-          // name in the captured native list. This is not gen/sendas' unique-ID
-          // policy. Native list order is the package's explicit list projection.
           final candidates = [
             for (final card in cards)
               (
@@ -356,9 +338,6 @@ extension _SlashWorldInfoOperations on _ScriptCoordinator {
             selected ??= candidates
                 .where((candidate) => name.isEmpty || _slashNamesEqualIgnoreCaseAndAccents(candidate.card.name, name))
                 .firstOrNull;
-            // U1344 uses its real current character when findChar returned no
-            // avatar. The package maps that source to the captured context actor;
-            // an actorless group does not invent a current member.
             selected ??= fallback;
             if (selected == null) continue;
             final avatar = selected.avatar;
@@ -607,8 +586,6 @@ extension _SlashWorldInfoOperations on _ScriptCoordinator {
     final admission = await _captureSlashChat(owner);
     owner.checkAlive();
     final chatId = admission.capture.chatId;
-    // Capture the three actual values synchronously with their observation
-    // tokens. No async gap pairs old header data with newly read versions.
     final bindingVersions = _captureSlashBindingVersions(owner, admission);
     final current = engine._store.chat(chatId);
     final metadata = _slashMetadataSource(current).metadata;
@@ -654,9 +631,6 @@ extension _SlashWorldInfoOperations on _ScriptCoordinator {
                 );
               }
             }
-            // A valid canonical does not consume or validate the fallback binding.
-            // Removing only this detached header field exposes the original native
-            // chat source instead of feeding a stale canonical projection back in.
             final nativeMetadata = _copy(metadata)..remove('world_info');
             final nativeSettings = engine._effectiveSettings(current, nativeMetadata);
             final nativeValue = _map(nativeSettings['lorebooks'])['chat'];
@@ -691,8 +665,6 @@ extension _SlashWorldInfoOperations on _ScriptCoordinator {
               return (name: _slashBookReturnName(invocation, catalog, book), id: book.id, created: false);
             }
             if (_slashFalse(invocation, 'create')) return (name: '', id: '', created: false);
-            // The creation name is intentionally not consumed for existing books
-            // or create=false, matching the descriptor's real early-return scope.
             final supplied = invocation.has('name') ? _slashNamed(invocation, 'name') : null;
             bool occupied(String name) => catalog.any((book) => book.sourceName == name || book.displayName == name);
             final String name;
@@ -812,9 +784,6 @@ extension _SlashWorldInfoOperations on _ScriptCoordinator {
       scope.observe(failure);
       effect?.failed(failure);
       if (effect?.adopted == true) {
-        // Calling the metadata helper is not evidence that SQL started. A
-        // cancellation or target-version conflict can reject it before its
-        // actual transaction boundary. Only that carrier's ledger is factual.
         final bindingEffects = owner.effects
             .skip(bindingEffectsStart ?? owner.effects.length)
             .where(

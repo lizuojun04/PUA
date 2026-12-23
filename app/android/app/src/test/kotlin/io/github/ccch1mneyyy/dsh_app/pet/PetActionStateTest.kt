@@ -8,7 +8,6 @@ class PetActionStateTest {
         val draft = PetAskDraft()
         draft.edit("first question")
         val send = draft.beginSend("first question")!!
-        // Closing and recreating a bar copies the same draft, not a new edit.
         draft.edit(draft.text)
         assertTrue(draft.sending)
         assertNull(draft.beginSend("first question"))
@@ -22,7 +21,6 @@ class PetActionStateTest {
         draft.edit("first question")
         val send = draft.beginSend("first question")!!
         draft.edit("next question")
-        // Even changing back to identical text is a new edit with a new identity.
         draft.edit("first question")
         assertFalse(draft.finish(send, accepted = true)!!.cleared)
         assertEquals("first question", draft.text)

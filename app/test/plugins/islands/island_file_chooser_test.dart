@@ -1,5 +1,3 @@
-// The real island host/view/handle and shared chooser, with only WebView and
-// Android's document-picker channel replaced. This does not run Android UI.
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:async';

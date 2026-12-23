@@ -196,7 +196,6 @@ void main() {
         };
         await c.read(dsBotProvider.notifier).refresh();
       }
-      // Host change is checked even if confirmation happens before another frame.
       await t.tap(confirm);
       await frames(t);
       expect(old.endpoints, isNot(contains('duplicate-bot')));

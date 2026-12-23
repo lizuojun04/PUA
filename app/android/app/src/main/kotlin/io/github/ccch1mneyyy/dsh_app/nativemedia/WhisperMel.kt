@@ -10,7 +10,6 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Smart-turn's Whisper frontend. One worker owns this instance and its reused output. */
 internal class WhisperMel {
     private val normalized = FloatArray(SAMPLES)
     private val window = DoubleArray(FFT) { 0.5 - 0.5 * cos(2 * PI * it / FFT) }
@@ -36,7 +35,6 @@ internal class WhisperMel {
     private val lastBin = IntArray(MELS) { band -> filters[band].indexOfLast { it > 0.0 } }
     private val features = FloatArray(MELS * FRAMES)
 
-    /** [audio] is 8 seconds, left-padded with zeros; output is mel-major [1, 80, 800]. */
     fun compute(audio: FloatArray): FloatArray {
         var mean = 0.0
         for (sample in audio) mean += sample
@@ -49,7 +47,6 @@ internal class WhisperMel {
         val scale = 1.0 / sqrt(variance / SAMPLES + 1e-7)
         for (i in 0 until SAMPLES) normalized[i] = ((audio[i] - mean) * scale).toFloat()
 
-        // A short utterance is left-padded. Identical normalized samples give identical windowed FFT input.
         val firstBits = normalized[0].toRawBits()
         var prefix = 1
         while (prefix < SAMPLES && normalized[prefix].toRawBits() == firstBits) prefix++
@@ -94,7 +91,6 @@ internal class WhisperMel {
         private const val HOP = 160
     }
 
-    /** Mixed radix 4 x 4 x 5 x 5, with no per-frame allocations. */
     private class Fft400 {
         private val real = DoubleArray(FFT)
         private val imaginary = DoubleArray(FFT)

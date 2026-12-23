@@ -7,8 +7,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-// Fixtures were written by the real Store at 677acffb6dc33c9453a2812dc618599e4d8e4f00,
-// before intervention outcomes and the scoring window changed. Do not regenerate with the current Store.
 class PhoneSkillLegacyScoreWindowTest {
     @get:Rule val tmp = TemporaryFolder()
     private val name = "phone-legacy-score"
@@ -86,7 +84,6 @@ class PhoneSkillLegacyScoreWindowTest {
         val second = recordAndReopen("miss")
         println("LEGACY_SCORE second_state=${second.skill.status.state} uses=${second.skill.status.uses} " +
             "scored=${second.skill.status.scored}")
-        // The valid old record and all real writes/reopens precede this new-policy oracle.
         assertEquals("active", second.skill.status.state)
         assertNull(first.change)
         assertNull(unscored.change)
@@ -175,8 +172,6 @@ class PhoneSkillLegacyScoreWindowTest {
         val fingerprint = skillFingerprint(before["body"] as String)
         assertEquals(fingerprint, skillFingerprint(guest("SKILL.md").readText()))
         val mirrorBefore = guest(".state.json").readBytes()
-        // Reconstruct commit's durable prefix from the same old writer's before/after records.
-        // finish clears only these transient fields; accounting and content stay verbatim.
         pending.writeText(Json.write(after + mapOf("previous" to fingerprint,
             "previousScript" to null, "statusOnly" to true)))
         assertArrayEquals(resource("active-before-final-ok", "private/records/$name.json"), record.readBytes())
@@ -192,7 +187,6 @@ class PhoneSkillLegacyScoreWindowTest {
         assertTrue(recovered.status.scored.isEmpty())
         val confirmed = Json.parseStrict(record.readText()) as Map<*, *>
         assertEquals(3L, status(confirmed)["uses"])
-        // Recovery keeps the old private representation for exact derived-mirror identity.
         assertArrayEquals(resource("active", "private/records/$name.json"), record.readBytes())
         val confirmedBytes = record.readBytes()
         assertEquals(recovered, store().get(name))
@@ -219,7 +213,7 @@ class PhoneSkillLegacyScoreWindowTest {
 
     @Test fun legacyDeletedNamesRemainReusableAfterConfirmedOrPendingRecovery() {
         val before = row("active")
-        val deleted = row("deleted") // The same old writer's completed delete, including its archive.
+        val deleted = row("deleted")
         assertNull(deleted["body"])
         assertEquals(status(before), status(deleted))
         for (staged in listOf(false, true)) {
@@ -231,7 +225,6 @@ class PhoneSkillLegacyScoreWindowTest {
                     "previousScript" to skillFingerprint(Json.write(before["script"])), "statusOnly" to false)))
             } else {
                 install("deleted")
-                // The committed delete immediately before its final derived-mirror removal.
                 guest(".state.json").also {
                     it.parentFile.mkdirs()
                     it.writeBytes(resource("active", "rootfs/root/.dsh/skills/$name/.state.json"))
@@ -286,7 +279,7 @@ class PhoneSkillLegacyScoreWindowTest {
     @Test fun deletingAfterLegacyMetadataRecoveryKeepsTheOriginalMirrorIdentity() {
         install("active")
         val before = row("active")
-        val renamed = row("renamed") // Actual old Store.save changed only display, not status.
+        val renamed = row("renamed")
         assertEquals(status(before), status(renamed))
         assertNotEquals(before["body"], renamed["body"])
         val mirror = guest(".state.json").readBytes()
@@ -303,7 +296,6 @@ class PhoneSkillLegacyScoreWindowTest {
 
         store().delete(name)
         assertFalse(guest("").exists())
-        // Keep only the original sidecar at delete's finish-before-projectState prefix.
         guest(".state.json").also { it.parentFile.mkdirs(); it.writeBytes(mirror) }
         val draft = store().putDraft(recovered.document, PhoneSkillOrigin("legacy-renamed", 7))
         val accepted = store().accept(draft.id)

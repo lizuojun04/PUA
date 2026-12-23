@@ -4,8 +4,6 @@ import 'package:flutter/widgets.dart';
 import '../../l10n/l10n.dart';
 import '../settings/settings_widgets.dart';
 
-/// What this engine can't do like a computer's would, as rows of the runtime
-/// group. None when it doesn't say; a fact it doesn't know has no row.
 List<Widget> engineCapabilityRows(L10n l10n, RuntimeCapabilities? caps) {
   if (caps == null) return const [];
   final shell = switch (caps.shell.kind) {

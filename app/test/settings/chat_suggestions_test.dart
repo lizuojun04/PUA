@@ -66,7 +66,6 @@ Future<void> _openSettings(WidgetTester tester) async {
   Navigator.of(tester.element(find.byType(ChatScreen)))
       .push(MaterialPageRoute<void>(builder: (_) => const InterfacePage()));
   await pumpFrames(tester);
-  // Under 精简模式 at the top: below what the list has built yet.
   final page = find.descendant(
     of: find.byType(InterfacePage),
     matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down),
@@ -92,7 +91,6 @@ void main() {
     SharedPreferences.setMockInitialValues({_preference: false});
     final container = await _pumpChat(tester);
     _expectCards(false);
-    // Other preferences still copy the current choice forward.
     await container.read(settingsProvider.notifier).setThemeMode(ThemeMode.dark);
     await pumpFrames(tester);
     _expectCards(false);

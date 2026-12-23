@@ -46,7 +46,6 @@ class _Repository extends WorkshopRepository {
   Future<WorkshopPreparedUpload> _write(File destination, WorkshopPublication publication) async {
     await destination.writeAsBytes([1, 2, 3, 4]);
     if (fail) throw const WorkshopException('workshop_no_space');
-    // Tests the state/ownership seam, not an archive parser or hash verifier.
     return WorkshopPreparedUpload(file: destination, metadata: publication.withArchive('a' * 64, 4),
       files: const ['pack.json', 'idle.png']);
   }
@@ -402,7 +401,6 @@ void main() {
       expect(localInput.category, 'minimal');
       expect(localSource.recommendedTags, containsAll(['纸墨', '衬线']));
 
-      // Picked theme ZIP also prefills all fields and infers retro category for mono terminal theme.
       final retroZip = workshopZip(root, {
         'theme.json': utf8.encode(jsonEncode({
           'schema': 1,

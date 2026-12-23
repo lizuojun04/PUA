@@ -1,5 +1,3 @@
-// Regression cases derived from the independent F2 review; original evidence
-// remains separate and unchanged. These tests exercise actual widget layouts.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -38,7 +36,6 @@ void _phone(WidgetTester tester, {double scale = 1}) {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-/// The stepper's − / + target (both draw a glyph, not a text label).
 Finder _step(String path, {required bool up}) => find.descendant(
   of: find.byKey(ValueKey('stepper-${up ? 'up' : 'down'}:$path')),
   matching: find.byType(OutlinedButton),
@@ -354,7 +351,6 @@ void main() {
           expect(outlineWidth(), 2);
           tester.widget<Switch>(toggle).focusNode!.requestFocus();
           await tester.pumpAndSettle();
-          // Focus thickens the track outline; the row itself is never washed.
           expect(outlineWidth(), 3);
           final focused = await pixels();
           expect(focused.take(3), before.take(3), reason: 'Focus must not tint the verified graphic or its surface');

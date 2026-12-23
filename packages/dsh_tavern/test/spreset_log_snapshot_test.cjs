@@ -12,8 +12,6 @@ const fixtureSource = '() => { console.info("a".repeat(8193), "b".repeat(8194));
 function page() {
   const context = vm.createContext({console: {log() {}, info() {}, warn() {}, error() {}, debug() {}}});
   vm.runInContext(asset, context);
-  // Observe the actual production snapshot/serialization boundary. The host
-  // console deliberately does not serialize its original user arguments.
   vm.runInContext(`
     globalThis.observed = {longReads: 0, longSnapshotKeys: 0, longSerializedKeys: 0, maxSerializedChars: 0};
     const descriptor = Object.getOwnPropertyDescriptor;
@@ -134,8 +132,6 @@ if (process.argv.includes('--write-fixture')) {
     ['array slots', 'console.info(Array.from({length: 52}, (_, i) => i));', 2],
     ['object properties', 'console.info(Object.fromEntries(Array.from({length: 52}, (_, i) => ["k" + i, i])));', 2],
     ['depth subtree', 'let x = "leaf"; for (let i = 0; i < 7; i++) x = {x}; console.info(x);', 1],
-    // 45 whole arrays consume 496 nodes with the outer array. The next array
-    // retains 3 leaves, omits 7, then each of 4 remaining arrays is one cut.
     ['node subtrees', 'console.info(Array.from({length: 50}, () => Array(10).fill(1)));', 11],
     ['event preview', 'console.info(...Array(8).fill("a".repeat(8192)));', 1],
     ['function text', 'console.info(Function("/*" + "x".repeat(9000) + "*/"));', 1],

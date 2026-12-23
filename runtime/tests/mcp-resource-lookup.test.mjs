@@ -10,9 +10,6 @@ let serial = 0;
 async function fixture(t) {
   const ctx = new Context();
   t.after(() => ctx.fiber.dispose());
-  // 0.3 standalone batch: real data/projection, prompt, tools, native registry and
-  // MCP plugins. No model loop or JSONL logging is started. The caller is an
-  // opaque scoped identity; createScope/bindScopeParent own its actual routing.
   await ctx.plugin((await load('dsh-session-data')).SessionDataService);
   for (const name of ['dsh-session-projection', 'dsh-system-prompt', 'dsh-tools', 'dsh-mcp-resources']) await ctx.plugin((await load(name)).default);
   await ctx.plugin(await load('dsh-tool-registry-native'));

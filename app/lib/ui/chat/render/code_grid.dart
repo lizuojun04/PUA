@@ -5,9 +5,6 @@ import '../../theme/typography.dart';
 
 final _wide = RegExp(r'[\p{Script=Han}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]+', unicode: true);
 
-/// JetBrains Mono advances 0.6 em per cell. CJK sans advances one em;
-/// scale just those glyphs to two cells without changing the row pitch.
-/// Keep real text for selection and copy, including inside coloured tokens.
 TextSpan codeGrid(BuildContext context, TextSpan source, TextStyle base) {
   if (!isDesktop) return source;
   final body = AppType.chatBody(context);

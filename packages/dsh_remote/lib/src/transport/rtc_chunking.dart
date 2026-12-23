@@ -1,10 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// DataChannel chunking of upstream packages/webrtc/src/rtc-chunking.ts:
-// Noise ciphertext above 8 KiB travels as `RTCH` chunks (some Host WebRTC
-// stacks stall on large SCTP messages). Below Noise, above the DataChannel;
-// the wire format must match upstream byte for byte.
 library;
 
 import 'dart:typed_data';
@@ -15,9 +10,8 @@ const int rtcChunkMaxMessageBytes = 4 * 1024 * 1024;
 const int _maxTotal = rtcChunkMaxMessageBytes ~/ rtcChunkPayloadBytes;
 const int _maxInFlight = 8;
 const Duration _maxAssemblyAge = Duration(seconds: 30);
-const List<int> _magic = [0x52, 0x54, 0x43, 0x48]; // "RTCH"
+const List<int> _magic = [0x52, 0x54, 0x43, 0x48];
 
-/// Thrown for a chunk sequence that must close the connection.
 class RtcChunkError implements Exception {
   const RtcChunkError(this.message);
   final String message;
@@ -34,8 +28,6 @@ class _Assembly {
   DateTime updatedAt = DateTime.now();
 }
 
-/// `RTCH` framing: `magic(4) messageId(u32) index(u16) total(u16) payload`,
-/// big-endian. Messages up to 8 KiB go unchanged.
 class RtcChunkCodec {
   int _nextId = 1;
   final Map<int, _Assembly> _assemblies = {};
@@ -64,8 +56,6 @@ class RtcChunkCodec {
     return frames;
   }
 
-  /// The whole message once [frame] completes one, else `null`. Throws
-  /// [RtcChunkError] for anything out of order, duplicated or oversized.
   Uint8List? decode(Uint8List frame) {
     if (!_isChunk(frame)) {
       if (frame.length > rtcChunkMaxMessageBytes) {

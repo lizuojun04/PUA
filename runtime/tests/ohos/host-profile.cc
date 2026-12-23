@@ -1,5 +1,3 @@
-// Linux integration driver: generate the production Host profile, argv and
-// fixed environment (ARGV_JSON.env.json). This callback does not start Node.
 #include "host_core.h"
 
 #include <cstdlib>
@@ -40,7 +38,7 @@ int CaptureArguments(int argc, char** argv) {
   return file && environment ? 0 : 97;
 }
 int NoEngineToStop() { return 0; }
-}  // namespace
+}
 
 int main(int argc, char** argv) {
   if (argc != 8 && argc != 9) {

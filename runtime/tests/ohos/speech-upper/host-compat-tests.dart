@@ -1,5 +1,3 @@
-// Compile and execute the pinned a836, b452 and 1317 module/type contexts, with
-// original companion settings and diagnostics methods in each source tree.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

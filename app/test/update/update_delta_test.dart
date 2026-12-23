@@ -1,9 +1,3 @@
-// Delta updates in the app: the installed APK is hashed once per installed
-// build; a patch from it is downloaded like the APK and builds the APK the
-// install path then takes as before. Anything wrong with the patch falls back
-// to the whole APK, silently and for good for that release. Offers without a
-// patch for this APK, and old manifests without `patches`, work as before.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -141,7 +135,6 @@ void main() {
     var calls = 0;
     final dropping = fileRoute(_patch, dropAfter: 40);
     final full = fileRoute(_patch);
-    // Our copy doesn't have it; GitHub drops once.
     http.routes['$_dl/$_patchName'] = (_, _) => textResponse('Not Found', status: 404);
     http.routes['$_github/$_patchName'] = (url, headers) => calls++ == 0 ? dropping(url, headers) : full(url, headers);
     final (c, controller) = await checked();
@@ -185,7 +178,6 @@ void main() {
         expect(state.downloadSize, _new.length);
         expect(downloads().listSync().map((f) => f.uri.pathSegments.last), [_apk]);
 
-        // After a restart, with the APK gone: the whole APK straight away.
         built().deleteSync();
         http.requests.clear();
         final (again, next) = await checked();
@@ -225,14 +217,12 @@ void main() {
   });
 
   test('the installed APK is hashed once per installed build', () async {
-    // Remembered for this build: not hashed again (the file says otherwise).
     SharedPreferences.setMockInitialValues({'update_installed_sha256': '1:1000:${'a' * 64}'});
     http.routes[_feed] = (_, _) => textResponse(jsonEncode(_manifest(from: 'a' * 64)));
     var (c, _) = await checked();
     expect(c.read(appUpdateProvider).installedSha256, 'a' * 64);
     expect(c.read(appUpdateProvider).patch, isNotNull);
 
-    // Reinstalled since: hashed afresh.
     installer.app = app(lastUpdateTime: 2000);
     (c, _) = await checked();
     expect(c.read(appUpdateProvider).installedSha256, _sha(_old));
@@ -305,7 +295,7 @@ void main() {
 
     testWidgets('the APK\'s size when none does, or it failed', (tester) async {
       for (final state in [offer(), offer(installed: 'c' * 64), offer(installed: _sha(_old), failed: _version)]) {
-        await tester.pumpWidget(const SizedBox()); // a fresh ProviderScope each time
+        await tester.pumpWidget(const SizedBox());
         await pump(tester, state);
         expect(find.textContaining(formatUpdateSize(180107933)), findsOneWidget);
         expect(find.textContaining(formatUpdateSize(12345678)), findsNothing);

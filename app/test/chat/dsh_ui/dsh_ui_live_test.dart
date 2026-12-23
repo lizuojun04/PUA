@@ -1,8 +1,3 @@
-// Live dsh-ui cards (`"v": 2`): the bounded formula language they compute
-// with, how their source is read (data, calc, bindings, choices), plot and
-// quiz, and on the phone: edits redraw the card without the model, survive a
-// rebuild, a form answers as `[dsh-ui reply]` and then locks.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -103,7 +98,6 @@ void main() {
       expect(evaluateDshUiFormula('3 >= 2', null, live: true), 1);
       expect(evaluateDshUiFormula('3 == 2', null, live: true), 0);
       expect(evaluateDshUiFormula('if(data.vip, 0.8, 1)', {'vip': true}, live: true), 0.8);
-      // The branch not taken would fail (sqrt of a negative): it is never run.
       expect(evaluateDshUiFormula('if(1 < 2, 5, sqrt(-1))', null, live: true), 5);
       expect(evaluateDshUiFormula('if(1, 2)', null, live: true), isNull);
       expect(evaluateDshUiFormula('sqrt(-1)', null, live: true), isNull);
@@ -165,7 +159,6 @@ void main() {
         }),
         isTrue,
       );
-      // `"v": 2` wins over genui, whose `tabs` has the same name.
       final tabs = live({
         'v': 2,
         'type': 'tabs',
@@ -190,7 +183,6 @@ void main() {
       expect(input.readOnly, isFalse);
       expect(input.value, 2);
       expect(view.live!.calc.map((c) => c.$1), ['total', 'half']);
-      // Drawn again with other data: the same template, new numbers.
       final again = parseDshUiLive(view.live!, {'price': 5000, 'qty': 3}) as DshUiParsed;
       expect(only<DshUiMetric>(again.view).value, '¥15,000');
     });
@@ -248,8 +240,6 @@ void main() {
       expect((slider.bind, slider.value), ('data._input0', 4));
       expect(view.issues, isEmpty);
 
-      // A nested explicit binding takes its parent too; bounds the stepper
-      // rejects seed nothing (and do not throw).
       final nested = live({
         'v': 2,
         'type': 'stack',
@@ -279,7 +269,6 @@ void main() {
       );
       expect(dshUiLiveNumber(slider, 100.25), '100.25 kg');
       expect(dshUiLiveNumber(slider, 100), '100 kg');
-      // Fine steps and an end that a step stops short of keep their digits.
       DshUiInput stepper(Map<String, Object?> bounds) =>
           only<DshUiInput>(live({'v': 2, 'type': 'stepper', 'label': 's', 'bind': 's', ...bounds}));
       expect(dshUiLiveNumber(stepper({'min': 0, 'max': 1, 'step': 1e-7}), 1e-7), '0.0000001');
@@ -317,7 +306,6 @@ void main() {
       expect(plot.yMin, lessThan(0));
       expect(plot.yMax, greaterThan(25));
       expect(view.issues.map((i) => i.path), contains('view.fn[2]'));
-      // A flat curve far from 0 still gets a y range of its own.
       final flat = live({'v': 2, 'type': 'plot', 'fn': '1e20'}).root as DshUiPlot;
       expect(flat.yMax, greaterThan(flat.yMin));
     });
@@ -333,7 +321,6 @@ void main() {
       expect((quiz(1) as DshUiQuiz).answers, {1});
       expect((quiz('C') as DshUiQuiz).answers, {2});
       expect((quiz([0, 'B']) as DshUiQuiz).multi, isTrue);
-      // An empty option dropped from the list does not shift a numeric answer.
       final gappy =
           live({
                 'v': 2,
@@ -344,7 +331,6 @@ void main() {
               }).root
               as DshUiQuiz;
       expect(gappy.options[gappy.answers.single], 'B');
-      // A long option is matched in full, then clipped for show.
       final long = 'x' * 250;
       final clipped =
           live({
@@ -356,7 +342,6 @@ void main() {
               }).root
               as DshUiQuiz;
       expect(clipped.answers, {1});
-      // An answer among options past the limit cannot be graded.
       expect(
         parseDshUiUncached(
           jsonEncode({
@@ -396,7 +381,6 @@ void main() {
         ],
       );
       expect(dshUiChartsAlign(chart, b), isTrue);
-      // A point going away holds its value until the glide ends.
       expect(dshUiLerpChart(chart, b, 0.5).series.single.values, [2, 2]);
       expect(dshUiLerpChart(chart, b, 1).series.single.values, [3, null]);
     });
@@ -437,7 +421,6 @@ void main() {
               'label': 'scaled',
               'value': {'=': 's * 1e9', 'digits': 2},
             },
-            // Off its grid, a step still adds one step (6 → 16, not 20).
             {'type': 'stepper', 'label': 't', 'bind': 't', 'value': 6, 'min': 0, 'max': 100, 'step': 10},
           ],
         }),
@@ -456,7 +439,6 @@ void main() {
       await tester.pumpWidget(testApp(const Scaffold(body: SizedBox())));
       await pumpCard(tester, card(budget));
       expect(find.text('¥15,000'), findsOneWidget);
-      // Another message's card starts from its own data.
       await tester.pumpWidget(testApp(const Scaffold(body: SizedBox())));
       await pumpCard(tester, card(budget, message: 'a2'));
       expect(find.text('¥10,000'), findsOneWidget);
@@ -481,7 +463,6 @@ void main() {
       expect(find.text('生成行程'), findsNothing);
       expect(find.text('已提交'), findsOneWidget);
 
-      // Read back from the transcript: still answered, inputs locked.
       await tester.pumpWidget(testApp(const Scaffold(body: SizedBox())));
       await pumpCard(
         tester,

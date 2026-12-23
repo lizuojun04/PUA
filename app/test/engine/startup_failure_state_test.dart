@@ -91,8 +91,6 @@ void main() {
         ),
       ),
     );
-    // A STOPPING action has an indeterminate spinner. Advance virtual frames;
-    // never wait for that spinner or the real 180-second native deadline.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     return runtime;
@@ -276,11 +274,9 @@ void main() {
     await tester.scrollUntilVisible(
       find.text(appL10n.phoneEngineReset),
       500,
-      // Keep the gesture on the page; its live log is another Scrollable.
       continuous: true,
       scrollable: find.byType(Scrollable).first,
     );
-    // The rescue row sits just above reset, with the other ways out of trouble.
     final rescue = tester.widget<SettingsTile>(find.byKey(const ValueKey('workspace-recovery')));
     expect(rescue.onTap, isNull);
     expect(tileFor(tester, appL10n.phoneEngineReset).onTap, isNull);
@@ -318,8 +314,6 @@ void main() {
   testWidgets('a compatibility combination with launchFailed uses safe current text and keeps logs reachable', (
     tester,
   ) async {
-    // A legacy status can combine these fields even within one run. This input
-    // tests the consumer policy, not a native thread interleaving or record age.
     await pump(
       tester,
       _status(

@@ -1,10 +1,3 @@
-// What this phone last saw of each external-agent conversation (its event
-// log), so opening one draws it before the Host has answered.
-//
-// Memory: the last few conversations, as the chat held them. Disk: one file a
-// conversation, keeping the older dialogue without heavy tool output. Neither
-// is the truth: the Host's log replaces what they show as soon as it arrives.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,12 +6,8 @@ import 'package:crypto/crypto.dart' show sha1;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// One event of an agent session's log, as the Host sends it.
 typedef AgentEvent = Map<String, Object?>;
 
-/// The log as the Host keeps it: a reply's deltas go once its attempt ended, a
-/// tool's live output once its result came (`hub.js`, `#publish`). The chat
-/// runs this over what it collected while a turn streamed.
 List<AgentEvent> settleAgentEvents(List<AgentEvent> events) {
   final ended = <Object?>{};
   final resulted = <(Object?, Object?)>{};
@@ -45,13 +34,10 @@ List<AgentEvent> settleAgentEvents(List<AgentEvent> events) {
 bool _prompt(AgentEvent e) =>
     e['type'] == 'user.message' && e['parentCallId'] == null && (e['source'] ?? 'user') == 'user';
 
-/// A resumed page can restart turn numbering from one. Only an overlapping
-/// prompt identifies its place in the old log. Never revive a cleared log.
 List<AgentEvent> joinAgentHistory(List<AgentEvent> kept, List<AgentEvent> page) {
   if (kept.isEmpty || page.any((e) => e['type'] == 'session.reset')) return List.of(page);
   final first = page.where(_prompt).firstOrNull;
   final start = kept.lastIndexWhere((e) => e['type'] == 'session.reset') + 1;
-  // Some ACP harnesses acknowledge resume but send no replay.
   if (first == null) {
     if (page.any((e) => e['type'] == 'session.ready') &&
         !page.any((e) => e['type'] == 'assistant.message' || e['type'] == 'turn.start')) {
@@ -69,8 +55,6 @@ List<AgentEvent> joinAgentHistory(List<AgentEvent> kept, List<AgentEvent> page) 
   return [if (match > start) ..._dialogue(kept.getRange(start, match)), ...page];
 }
 
-/// Earlier messages must not collide with live positions or restore old
-/// tool state, reasoning and pending requests.
 List<AgentEvent> _dialogue(Iterable<AgentEvent> events) {
   final rows = <AgentEvent>[];
   AgentEvent? lastReply;
@@ -81,7 +65,6 @@ List<AgentEvent> _dialogue(Iterable<AgentEvent> events) {
       lastReply = null;
     }
     if (_prompt(e)) {
-      // Dropping traces must not turn a progress update before a steer into an answer.
       if (inTurn && lastReply != null) lastReply['phase'] = 'commentary';
       lastReply = null;
       rows.add({...e}..remove('turn'));
@@ -99,8 +82,6 @@ List<AgentEvent> _dialogue(Iterable<AgentEvent> events) {
   return rows;
 }
 
-/// Facts a session states once and a cut log would lose: the newest of each
-/// is kept in front of what remains.
 const _standing = {
   'session.ready',
   'session.title',
@@ -115,9 +96,6 @@ const _standing = {
   'rate-limit',
 };
 
-/// The newest part of [events] within [maxEvents] and about [maxBytes] of
-/// JSON, starting at a turn where one begins in reach, with the session's
-/// standing facts from the part left out. Returns the lines of the file.
 List<String> _tail(List<AgentEvent> events, {required int maxEvents, required int maxBytes}) {
   final lines = <String>[];
   var bytes = 0;
@@ -136,7 +114,6 @@ List<String> _tail(List<AgentEvent> events, {required int maxEvents, required in
   }
   var kept = lines.reversed.toList();
   if (from == 0) return kept;
-  // A whole turn reads better than the end of one.
   final turn = events.indexWhere((event) => event['type'] == 'turn.start', from);
   if (turn > from && turn < events.length - 1) {
     kept = kept.sublist(turn - from);
@@ -150,7 +127,6 @@ List<String> _tail(List<AgentEvent> events, {required int maxEvents, required in
     if (_standing.contains(type)) standing[type] = events[i];
   }
   return [
-    // session.ready first: it sets what the others then change.
     for (final event in standing.values)
       if (event['type'] == 'session.ready') jsonEncode(event),
     for (final event in standing.values)
@@ -163,11 +139,9 @@ List<String> _tail(List<AgentEvent> events, {required int maxEvents, required in
 class AgentTranscriptCache {
   AgentTranscriptCache({Future<Directory> Function()? root}) : _root = root ?? getApplicationCacheDirectory;
 
-  /// Conversations held in memory, and the events they may hold together.
   static const memoryLimit = 8;
   static const memoryEvents = 40000;
 
-  /// Files kept, and what one holds.
   static const fileLimit = 20;
   static const fileEvents = 1500;
   static const fileBytes = 1536 * 1024;
@@ -176,7 +150,6 @@ class AgentTranscriptCache {
 
   final Future<Directory> Function() _root;
 
-  /// Least recently used first.
   final _memory = <String, List<AgentEvent>>{};
   final _dirty = <String>{};
   Timer? _timer;
@@ -187,7 +160,6 @@ class AgentTranscriptCache {
 
   static String _file(String id) => '${sha1.convert(utf8.encode(id))}.jsonl';
 
-  /// What memory has of [key] on [host], at once.
   List<AgentEvent>? peek(String host, String key) {
     final id = _id(host, key);
     final events = _memory.remove(id);
@@ -195,7 +167,6 @@ class AgentTranscriptCache {
     return events;
   }
 
-  /// What is kept of [key] on [host]: memory's, else the file's.
   Future<List<AgentEvent>?> read(String host, String key) async {
     final held = peek(host, key);
     if (held != null) return held;
@@ -206,18 +177,14 @@ class AgentTranscriptCache {
       final file = File('${dir.path}/${_file(id)}');
       if (!file.existsSync()) return null;
       final lines = const LineSplitter().convert(await file.readAsString());
-      // The first line names the conversation: a hash is not an identity.
       if (lines.isEmpty || (jsonDecode(lines.first) as Map)['id'] != id) return null;
       final events = <AgentEvent>[for (final line in lines.skip(1)) (jsonDecode(line) as Map).cast<String, Object?>()];
-      // Written meanwhile: that is newer.
       return _memory[id] ?? _hold(id, events);
     } catch (_) {
       return null;
     }
   }
 
-  /// Keeps [events] as the latest of [key] on [host]; the file follows shortly
-  /// ([flush]: now).
   void write(String host, String key, List<AgentEvent> events) {
     final id = _id(host, key);
     _hold(id, events);
@@ -225,7 +192,6 @@ class AgentTranscriptCache {
     _timer ??= Timer(_writeDelay, () => unawaited(flush()));
   }
 
-  /// Forgets [key] on [host] (the Host no longer has it).
   void drop(String host, String key) {
     final id = _id(host, key);
     _memory.remove(id);
@@ -239,7 +205,6 @@ class AgentTranscriptCache {
     });
   }
 
-  /// Writes what waits.
   Future<void> flush() {
     _timer?.cancel();
     _timer = null;
@@ -261,7 +226,6 @@ class AgentTranscriptCache {
         }
         await _prune(dir);
       } catch (_) {
-        // A full disk or no cache folder: the conversation still opens from the Host.
       }
     });
   }
@@ -272,7 +236,6 @@ class AgentTranscriptCache {
     var total = _memory.values.fold(0, (sum, list) => sum + list.length);
     while (_memory.length > 1 && (_memory.length > memoryLimit || total > memoryEvents)) {
       final oldest = _memory.keys.first;
-      // Not yet on disk: its turn to be written comes first.
       if (_dirty.contains(oldest)) break;
       total -= _memory.remove(oldest)!.length;
     }
@@ -285,7 +248,6 @@ class AgentTranscriptCache {
       await dir.create(recursive: true);
       return dir;
     } catch (_) {
-      // No cache folder here (a test, a platform without one): memory only.
       return null;
     }
   }();

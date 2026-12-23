@@ -14,8 +14,6 @@ const checks = [], timings = {};
 const check = (name, pass, facts = {}) => {
   const row = { name, pass: !!pass, ...facts }; checks.push(row); console.log(JSON.stringify(row)); assert.ok(pass, name);
 };
-// Production LinuxControl/owner/backend/native guest. Only the pinned archive
-// download is served from the verified local file.
 const control = new LinuxControl({ hostPaths: { directory, nativeLibraryDirectory }, assetsDirectory }, {
   async loadModule() {
     return { loadLinuxInstallationManifest, createLinuxInstallationOwner: options => new LinuxInstallationOwner(options,
@@ -31,7 +29,6 @@ async function waitFor(predicate, label, milliseconds) {
   while (Date.now() < deadline) { const state = control.status(); if (predicate(state)) return state; await delay(100); }
   throw new Error(label + ' deadline');
 }
-// The agent's bash tool: one `bash -c` script under a prepared session policy.
 async function bash(label, script, { mode = 'workspace-write', signal } = {}) {
   const started = Date.now();
   const job = router.spawn({ argv: router.prepare(['bash', '-c', script], { mode, workspaceRoot: work }), cwd: work, graceMs: 15000, signal,

@@ -1,7 +1,3 @@
-// v1.2 capabilities in the app (docs/design/native-plugins-protocol.md §11):
-// nothing happens without a declaring plugin; one owner at a time; local
-// stop before any notice; listening asked per plugin and remembered.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -369,9 +365,7 @@ void main() {
       await platform.input.close();
       try {
         await directory.delete(recursive: true);
-      } on PathNotFoundException {
-        // The late download removed it already.
-      }
+      } on PathNotFoundException catch (_) {}
     });
 
     Future<void> finishDownload() async {
@@ -405,7 +399,6 @@ void main() {
       expect(platform.methods.where((m) => m == 'play'), isEmpty);
       expect(runtime.active, isTrue, reason: 'still listening while the person speaks');
       expect(await execute(_effect('audio', 'play')), isFalse, reason: 'another clip is a new tap and lease');
-      // The sentence is over: listening ends with the clip it guarded.
       platform.event('voice.speechEnd');
       await _tick(250);
       expect(platform.methods.where((m) => m == 'stopVoice').length, 1);

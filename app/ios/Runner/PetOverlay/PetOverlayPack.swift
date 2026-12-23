@@ -43,8 +43,6 @@ struct PetOverlayAnimation {
       width: Double(frameWidth), height: Double(frameHeight))
   }
 
-  // Same row-major cells, per-frame milliseconds, repeated-cell timing and
-  // final-frame hold as PetSprite/FrameClock. No fixed-fps approximation.
   func frameIndex(at elapsedMilliseconds: Int) -> Int {
     let total = duration, elapsed = max(0, elapsedMilliseconds)
     if !loops && elapsed >= total { return frames.count - 1 }
@@ -72,7 +70,7 @@ struct PetOverlayAnimation {
       boundary += frames[next].milliseconds
       next += 1
     }
-    return nil // A single-cell loop needs no redraw timer.
+    return nil
   }
 }
 
@@ -185,8 +183,6 @@ struct PetOverlayPack {
     return animations[(states[state]?.first ?? states["idle"]!.first)!]!
   }
 
-  /// Exact PetSprite size rule, in physical output pixels. The system may
-  /// scale the finished video in its PiP window; that final scale is not ours.
   func artScale(size: PetOverlaySize, deviceScale: Double) -> Double {
     guard pixelArt else { return size.bodyHeight * deviceScale / contentBox.height }
     func pixels(_ size: PetOverlaySize) -> Double {
@@ -226,8 +222,6 @@ struct PetOverlayFrameSelection {
   let nextMilliseconds: Int?
 }
 
-/// Presentation timing only. State/priority/tiers are already reduced in Dart.
-/// Calm states use the documented overlay's 8–15 second idle rhythm.
 struct PetOverlayFrameClock {
   private var key = ""
   private var primary: PetOverlayAnimation?
@@ -279,8 +273,6 @@ struct PetOverlayFrameClock {
         nextIdle = now + gap(random())
       }
       if playing == nil, now >= nextIdle {
-        // Match PetOverlay.kt: sleeping replays only sleeping, while idle
-        // prefers one ordinary blink/breath (weight 3) over its extra actions.
         let ordinary = PetOverlayIdle(animation: base.name, milliseconds: base.duration,
           weight: state.state == "sleeping" ? 1 : 3)
         let pool = ([ordinary] + (state.state == "sleeping" ? [] : pack.idlePool)).filter { $0.weight > 0 }

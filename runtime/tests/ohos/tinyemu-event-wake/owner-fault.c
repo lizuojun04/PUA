@@ -1,4 +1,3 @@
-/* Test-only link seams. The product binding and TinyEMU remain actual code. */
 #define _GNU_SOURCE
 #include <node_api.h>
 #include <pthread.h>
@@ -65,7 +64,7 @@ int __wrap_close(int fd) {
                 __real_close(sentinel[0]); sentinel[0] = fd;
             }
         }
-        errno = EINTR; return -1; /* Real close happened; errno makes ownership uncertain. */
+        errno = EINTR; return -1;
     }
     return result;
 }

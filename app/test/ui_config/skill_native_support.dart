@@ -1,5 +1,3 @@
-// File-transaction reference for Dart-only tests. The runtime channel is the
-// seam here; actual native worker/activation ordering is tested in Kotlin.
 import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';

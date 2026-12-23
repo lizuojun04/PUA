@@ -4,15 +4,12 @@ import android.content.Context
 import io.github.ccch1mneyyy.dsh_app.phone.SkillReplaySupport
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.MarkorNavigation
 
-/** Static native registration only. 3255 requires device evidence before adding an active entry.
- * Source-reviewed candidate code alone does not enable an App. */
 internal object PhoneSkillReplayApps {
     val descriptors: Map<String, PhoneSkillRoute.Descriptor> = emptyMap()
     data class Choice(val app: PhoneSkillReplaySelections.App, val label: String)
 
     fun choices(context: Context, descriptorId: String): List<Choice> {
         if (descriptorId !in descriptors) return emptyList()
-        // The only source-reviewed candidate relation; still NOT registered above.
         if (descriptorId != "markor-navigation-v1") return emptyList()
         return try {
             val info = context.packageManager.getApplicationInfo(MarkorNavigation.PACKAGE, 0)

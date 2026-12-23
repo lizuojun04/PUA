@@ -1,7 +1,3 @@
-// `accent: "app"` (docs/design/plugin-seams.md): a v2 view takes the
-// person's palette, still corrected to ≥ 4.5:1 on every painted background,
-// and parses again when the palette changes.
-
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui_model.dart';
 import 'package:dsh_app/ui/plugins/view/plugin_view.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -12,8 +8,6 @@ import 'support.dart';
 
 int _rgb(Color c) => c.toARGB32() & 0xFFFFFF;
 
-/// A small status card that leans on the accent: a tinted panel, accent
-/// text, a highlighted span.
 Map<String, Object?> _view() => {
   'v': 2,
   'accent': 'app',

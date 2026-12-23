@@ -1,5 +1,3 @@
-// Fakes and rendering helpers for the account tests.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/account_state.dart';
@@ -15,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/test_fonts.dart';
 
-// ── Views ────────────────────────────────────────────────────────────────────
 
 const links = AccountLinks(
   usageUrl: 'https://platform.deepseek.com/usage',
@@ -45,10 +42,7 @@ const sampleBalance = AccountBalance(
   bonus: [AccountWallet(currency: 'CNY', balance: '10.0000000000000000')],
 );
 
-// ── Fake Host ────────────────────────────────────────────────────────────────
 
-/// In-memory stand-in for the Host's `account/*` namespace. Unary calls answer
-/// from [current]; [emit] pushes a snapshot to every open `watch()`.
 class FakeAccountApi implements AccountApi {
   FakeAccountApi({AccountView? initial}) : current = initial ?? signedOutView();
 
@@ -56,7 +50,6 @@ class FakeAccountApi implements AccountApi {
   final calls = <String>[];
   final _watchers = <StreamController<AccountView>>[];
 
-  /// Overrides the default startSignIn answer (initializing attempt `att-1`).
   Future<AccountView> Function()? onStart;
   Future<AccountView> Function(String id)? onCancel;
   AccountProfile? profile = sampleProfile;
@@ -75,7 +68,6 @@ class FakeAccountApi implements AccountApi {
     }
   }
 
-  /// Fails every open watch stream.
   void failWatchers(Object error) {
     for (final c in [..._watchers]) {
       if (!c.isClosed) {
@@ -167,7 +159,6 @@ class FakeBrowser implements AccountBrowser {
   }
 }
 
-/// Lets a test swap the engine connection (null = engine stopped).
 class ApiSwitch extends Notifier<AccountApi?> {
   ApiSwitch(this.initial);
 
@@ -208,7 +199,6 @@ class FakeSettings extends SettingsController {
   Future<void> setApiKey(String key) async => state = state.copyWith(apiKey: key);
 }
 
-/// Controller frozen in [fixed] (goldens): no Host, no streams.
 class FixedAccount extends AccountController {
   FixedAccount(this.fixed);
 
@@ -218,8 +208,6 @@ class FixedAccount extends AccountController {
   AccountState build() => fixed;
 }
 
-/// Overrides shared by every account test: the engine connection is [api]
-/// (switchable through [apiSwitchProvider]), nothing touches the runtime.
 List<Override> accountOverrides({AccountApi? api, AccountBrowser? browser, int? engineStarts}) => [
   apiSwitchProvider.overrideWith(() => ApiSwitch(api)),
   accountApiProvider.overrideWith((ref) => ref.watch(apiSwitchProvider)),
@@ -230,12 +218,9 @@ List<Override> accountOverrides({AccountApi? api, AccountBrowser? browser, int? 
   settingsProvider.overrideWith(FakeSettings.new),
 ];
 
-// ── Rendering ────────────────────────────────────────────────────────────────
 
-/// Real fonts (see `test/support/test_fonts.dart`).
 Future<void> loadAccountFonts() => loadTestFonts();
 
-/// 390×844 logical phone at DPR 2 with system bar insets.
 void usePhoneSurface(WidgetTester tester) {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(390 * 2, 844 * 2);
@@ -269,7 +254,6 @@ Widget accountApp({
   );
 }
 
-/// Renders [home] in light and dark against `goldens/<name>_<mode>.png`.
 void goldenBoth(String name, Widget Function() home, {required List<Override> Function() overrides}) {
   for (final brightness in Brightness.values) {
     final mode = brightness == Brightness.dark ? 'dark' : 'light';

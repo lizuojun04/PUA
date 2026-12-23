@@ -86,8 +86,6 @@ def probe(args):
             raise OSError(errno.EIO, 'controlled close result after actual FD close')
 
     if args.probe == 'failed-owner':
-        # Production already uses closed=True after an unverified task reap.
-        # This must not be confused with the host's explicit normal close.
         agent.closed = True
     module.ctypes.CDLL, module.os.open, module.os.close = cdll, open_root, close_root
     caught = None

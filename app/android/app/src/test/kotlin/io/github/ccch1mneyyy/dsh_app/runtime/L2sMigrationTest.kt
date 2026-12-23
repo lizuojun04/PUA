@@ -11,12 +11,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * Fixtures are built the way PRoot 5.1.107.105's link2symlink builds them
- * (src/extension/link2symlink/link2symlink.c, move_and_symlink_path and
- * decrement_link_count), matching what an emulator install showed: a name's
- * symlink and the intermediate both hold host-absolute paths into the store.
- */
 class L2sMigrationTest {
     private val base = kotlin.io.path.createTempDirectory("l2s-migration").toFile()
     private val root = File(base, "rootfs").apply { mkdirs() }.canonicalFile
@@ -31,7 +25,6 @@ class L2sMigrationTest {
             Files.setPosixFilePermissions(toPath(), PosixFilePermissions.fromString(mode))
         }
 
-    /** PRoot's link(old, new) under --link2symlink with PROOT_L2S_DIR = the store. */
     private fun link(old: String, new: String) {
         val original = File(root, old).toPath()
         val name = File(root, new).toPath().also { Files.createDirectories(it.parent) }
@@ -46,7 +39,6 @@ class L2sMigrationTest {
         } else {
             var suffix = 1
             var candidate: Path
-            // access(2) follows: a dangling intermediate counts as a free slot.
             do candidate = store.resolve(".l2s." + original.fileName + "%04d".format(suffix++)) while (Files.exists(candidate))
             intermediate = candidate
             val final = Paths.get("$intermediate.0002")
@@ -57,7 +49,6 @@ class L2sMigrationTest {
         Files.createSymbolicLink(name, intermediate)
     }
 
-    /** PRoot's unlink(name): lower the count of a fake link (dropping its file at zero), then unlink. */
     private fun unlink(path: String) {
         val name = File(root, path).toPath()
         if (Files.isSymbolicLink(name)) {
@@ -87,7 +78,6 @@ class L2sMigrationTest {
     private fun migrate(free: Long = Long.MAX_VALUE, flush: () -> Unit = {}, beforeRename: () -> Unit = {}, binds: List<String> = BINDS) =
         L2sMigration(root, flush, { free }, binds).run(beforeRename = beforeRename)
 
-    /** chmod 000 for [block], as PRoot's bind placeholders read to the app on Android 16. */
     private fun <T> unreadable(path: String, block: () -> T): T {
         val dir = File(root, path).apply { mkdirs() }.toPath()
         Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("---------"))
@@ -196,7 +186,6 @@ class L2sMigrationTest {
     @Test fun orphanFilesAndDanglingIntermediatesAreRemovedButDirectoriesStay() {
         file("root/a", "x")
         link("root/a", "root/b")
-        // Names deleted outside PRoot: the count says 3, nothing names the file.
         Files.write(store.resolve(".l2s.gone0001.0003"), "orphan".toByteArray())
         Files.createSymbolicLink(store.resolve(".l2s.gone0001"), store.resolve(".l2s.gone0001.0003"))
         Files.createSymbolicLink(store.resolve(".l2s.lost0001"), store.resolve(".l2s.lost0001.0002"))
@@ -257,7 +246,7 @@ class L2sMigrationTest {
         val intermediate = Files.readSymbolicLink(names.first())
         Files.delete(Files.readSymbolicLink(intermediate))
         val orphan = Files.write(store.resolve(".l2s.unused0001.0002"), "orphan".toByteArray())
-        Files.delete(names.first()) // An earlier run removed only the first name.
+        Files.delete(names.first())
 
         fun beforeSlotRelease() {
             assertTrue(names.all { Files.notExists(it, LinkOption.NOFOLLOW_LINKS) })
@@ -271,7 +260,6 @@ class L2sMigrationTest {
             assertEquals("interrupted", e.message)
         }
         beforeSlotRelease()
-        // Restart with all names gone but their removal not known to be durable.
         var flushed = false
         migrate(flush = { beforeSlotRelease(); flushed = true })
         assertTrue(flushed)
@@ -343,8 +331,6 @@ class L2sMigrationTest {
         val intermediate = Files.readSymbolicLink(File(root, "root/published").toPath())
         val backing = Files.readSymbolicLink(intermediate)
         val renamedBacking = Paths.get(backing.toString().dropLast(4) + "0001")
-        // .98 decrements before unlink: the backing has moved, but updating
-        // the intermediate either has not happened or failed after its unlink.
         Files.move(backing, renamedBacking)
         if (removeIntermediate) Files.delete(intermediate)
         assertFalse(Files.exists(File(root, "root/published").toPath()))
@@ -367,7 +353,6 @@ class L2sMigrationTest {
     @Test fun aLinkMadeToAStoredFileItselfNestsAndStillResolves() {
         file("root/a", "nested")
         link("root/a", "root/b")
-        // `ln /root/.l2s/.l2s.a0001.0002 /root/x` under PRoot moves the stored file once more.
         link("root/.l2s/.l2s.a0001.0002", "root/x")
         assertTrue(Files.isSymbolicLink(store.resolve(".l2s.a0001.0002")))
 
@@ -388,7 +373,6 @@ class L2sMigrationTest {
         assertTrue(symlink("root/a") && symlink("root/b") && symlink("root/c"))
         assertEquals("x".repeat(10_000), text("root/c"))
 
-        // A file left with one name needs no copy, hence no room.
         unlink("root/b")
         unlink("root/c")
         assertEquals(L2sMigration.Result.Done(1, 0), migrate(free = 0))
@@ -458,7 +442,6 @@ class L2sMigrationTest {
             assertTrue(temps().isNotEmpty())
             if (flushes == 1) assertTrue((0 until 2_100).all { symlink("root/many/n$it") })
         }) as L2sMigration.Result.Done
-        // One stored file is one group: its copies go in one batch.
         assertEquals(1, flushes)
         assertEquals(2_101, result.links)
         assertTrue(temps().isEmpty())
@@ -473,7 +456,6 @@ class L2sMigrationTest {
         assertEquals("f2f2f2f2f2f2f2f2f2f2", text("root/more2/n999"))
     }
 
-    /** What PRoot needs at any point: each remaining symlink reaches a stored file whose count covers them all. */
     private fun assertProotConsistent(contents: Map<String, String>) {
         for ((name, content) in contents) assertEquals(name, content, text(name))
         val symlinksPerFile = HashMap<Path, Int>()
@@ -543,24 +525,22 @@ class L2sMigrationTest {
         link("root/a", "root/d")
         file("root/z", "Z")
         link("root/z", "root/y")
-        // Stop after the first copy of `a` replaced its name: b, c, d stay PRoot's.
         var at = 0
         runCatching { migrate(beforeRename = { if (at++ == 1) throw java.io.IOException("killed") }) }
         assertTrue(regular("root/a") && symlink("root/b") && symlink("root/c") && symlink("root/d"))
         assertTrue(storeEntries().contains(".l2s.a0001.0004"))
 
-        // PRoot reads every name, drops two of the remaining links, links again both kinds of name.
         for ((name, content) in mapOf("root/a" to "A", "root/b" to "A", "root/c" to "A", "root/d" to "A", "root/z" to "Z", "root/y" to "Z")) {
             assertEquals(name, content, text(name))
         }
         unlink("root/b")
         unlink("root/c")
-        assertEquals("A", text("root/d")) // count 4 -> 2, still one symlink: the file stays
+        assertEquals("A", text("root/d"))
         link("root/d", "root/e")
-        link("root/a", "root/f")          // a is a real file now: a new stored file
+        link("root/a", "root/f")
         assertTrue(storeEntries().containsAll(listOf(".l2s.a0001.0003", ".l2s.a0002.0002")))
         unlink("root/d")
-        unlink("root/e")                  // count 3 -> 1: no symlink left, the file is an orphan
+        unlink("root/e")
         assertTrue(storeEntries().contains(".l2s.a0001.0001"))
 
         val result = migrate() as L2sMigration.Result.Done
@@ -586,7 +566,6 @@ class L2sMigrationTest {
     @Test fun unreadableBindPlaceholdersAreSkippedAndTheMigrationCompletes() {
         file("root/a", "x")
         link("root/a", "root/b")
-        // Orphans go too: nothing under a bind target can be a PRoot name.
         Files.write(store.resolve(".l2s.gone0001.0002"), "orphan".toByteArray())
         val result = unreadable("system") { unreadable("apex") { migrate() } }
         assertEquals(L2sMigration.Result.Done(links = 2, removed = 1), result)
@@ -599,7 +578,6 @@ class L2sMigrationTest {
         file("root/a", "x")
         link("root/a", "root/b")
         val before = storeEntries()
-        // Without the bind, `system` is just a directory a name could hide in.
         for ((path, binds) in listOf("root/private" to BINDS, "system" to emptyList())) {
             try {
                 unreadable(path) { migrate(binds = binds) }
@@ -637,7 +615,6 @@ class L2sMigrationTest {
     @Test fun readableBindTargetsAreNotWalkedAndOddLinksAreLeftAlone() {
         file("root/a", "x")
         link("root/a", "root/b")
-        // A stray name under a bind target is the host's to the guest, never PRoot's.
         File(root, "dev").mkdirs()
         Files.createSymbolicLink(File(root, "dev/stray").toPath(), store.resolve(".l2s.a0001"))
         File(root, "tmp").mkdirs()
@@ -664,7 +641,6 @@ class L2sMigrationTest {
     }
 
     private companion object {
-        /** The guest sides of the runtime manifest's binds. */
         val BINDS = listOf("/dev", "/dev/random", "/proc", "/dev/fd", "/sys", "/sys/fs/selinux", "/dev/shm", "/system", "/apex")
     }
 }

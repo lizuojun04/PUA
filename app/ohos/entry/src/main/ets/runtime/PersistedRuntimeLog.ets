@@ -1,4 +1,3 @@
-// Only RuntimeLogs.append output may enter this store. Constructor/facts are pure memory.
 import fs from '@ohos.file.fs';
 import util from '@ohos.util';
 import { BusinessError } from '@ohos.base';
@@ -86,8 +85,6 @@ export class PersistedRuntimeLog {
     this.disk = work.then((): void => {}, (): void => {});
     return work;
   }
-  // Call after producers have quiesced. A continuously writing producer can
-  // extend this wait; status/guestRoot never call it. Success includes fsync/close.
   async flush(): Promise<void> {
     while (this.draining !== null || this.pending.length > 0 || this.omitted > 0) {
       if (this.draining === null) this.start();
@@ -150,8 +147,6 @@ export class PersistedRuntimeLog {
     const mode = fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.APPEND;
     let stat = await this.open(this.path, mode);
     if (stat.size > FILE_LIMIT) throw new Error('诊断日志超过既定文件限额。');
-    // A previous process may have died during a short write. Never merge the
-    // unfinished line with a later entry after restart.
     let size = stat.size;
     if (size > 0) {
       const last = await this.readRange(this.held!.fd, size - 1, 1);
@@ -181,8 +176,6 @@ export class PersistedRuntimeLog {
     await this.closeHeld();
   }
 
-  // Serializes behind the current disk operation, without waiting indefinitely
-  // for a live producer's pending queue. This reads committed on-disk lines only.
   tail(maxBytes: number): Promise<string[]> {
     const limit = Math.max(1024, Math.min(4 * 1024 * 1024, Math.trunc(maxBytes)));
     return this.serialize(async (): Promise<string[]> => {

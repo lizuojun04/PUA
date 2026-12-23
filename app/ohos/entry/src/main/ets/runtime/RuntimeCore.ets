@@ -1,4 +1,3 @@
-// Pure runtime-channel logic shared with Linux unit tests.
 export class RuntimeChannelError extends Error {
   code: string;
 
@@ -80,11 +79,9 @@ export function validateStartOptions(phoneStorage: boolean, mode: string | null)
   }
 }
 
-// Both values come from this application's public Context, never the channel env.
 export function resolveNativeLibraryDir(bundleCodeDir: string, nativeLibraryPath: string): string {
   const root = bundleCodeDir.replace(/\/+$/, '');
   let relative = nativeLibraryPath.endsWith('/') ? nativeLibraryPath.slice(0, -1) : nativeLibraryPath;
-  // HarmonyOS 7.0.0.111 reports the absolute sandbox path here, already under bundleCodeDir.
   if (root !== '' && relative.startsWith(root + '/')) relative = relative.substring(root.length + 1);
   if (!root.startsWith('/') || root === '' || root.includes('\0') || relative.includes('\0') ||
       relative.split('/').some((part: string) => part === '' || part === '.' || part === '..')) {
@@ -257,8 +254,6 @@ export class RuntimeInstaller {
         }
         let changed: RuntimeFile[] = [];
         if (previous === null && !resumed) {
-          // Nothing installed and nothing half-installed: there is nothing to reuse,
-          // and checking each of ~12k missing files took the phone minutes.
           changed = manifest.files;
         } else {
           let checked = 0;
@@ -272,8 +267,6 @@ export class RuntimeInstaller {
         const renamed = new Set<string>();
         let done = 0;
         progress({step: 'extract', done: done, total: total});
-        // Each file waits on flash for its fsync, so several are written at once. Files
-        // with the same content share a staging name and stay in one lane.
         const lanes = new Map<string, RuntimeFile[]>();
         for (const file of changed) {
           const lane = lanes.get(file.sha256);
@@ -307,8 +300,6 @@ export class RuntimeInstaller {
         await Promise.all(workers);
         if (failure !== null) throw failure as Error;
         progress({step: 'configure', done: 0, total: 1});
-        // A staging file renamed into place above is already gone; only leftovers of an
-        // interrupted run can remain.
         const leftovers = Array.from(staged).filter((hash: string) => !renamed.has(hash));
         for (let i = 0; i < leftovers.length; i += EXTRACT_LANES) {
           await Promise.all(leftovers.slice(i, i + EXTRACT_LANES).map((hash: string): Promise<void> =>
@@ -368,7 +359,6 @@ class ChildKeyStart {
   }
 }
 
-// Keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 across dsh-base / dsh-web-app rows.
 const REMOVED_PATCH_KEYS: Map<string, Set<string>> = new Map<string, Set<string>>([
   ['agent-loop', new Set<string>(['agents'])],
   ['tools', new Set<string>(['mode', 'maxParallelSubCalls'])],
@@ -608,7 +598,6 @@ function migrateJsonProfilePatch(text: string): ProfilePatchMigrationResult | nu
   return new ProfilePatchMigrationResult(serialized, removed);
 }
 
-/** Strips legacy DSH 0.2.x config keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 while keeping comments and `!!js`. */
 export function migrateLegacyProfilePatch(text: string): ProfilePatchMigrationResult {
   let mentionsTarget = false;
   REMOVED_PATCH_KEYS.forEach((_keys: Set<string>, id: string): void => {
@@ -901,7 +890,6 @@ function isThirdPartyBundle(name: string, deps: Set<string>): boolean {
   return deps.has(name) || !name.startsWith('@deepseek-ai/');
 }
 
-/** Enabled third-party bundle names in `profiles/web/package.json`. */
 export function findThirdPartyBundles(packageText: string): string[] {
   let raw: Object;
   try { raw = JSON.parse(packageText) as Object; } catch (_) { return []; }
@@ -933,7 +921,6 @@ export function findThirdPartyBundles(packageText: string): string[] {
   return out;
 }
 
-/** Removes enabled third-party bundles from `dsh.profile.bundles` without touching `dependencies`. */
 export function disableThirdPartyBundlesInManifest(packageText: string): ThirdPartyDisableResult {
   const disabled = findThirdPartyBundles(packageText);
   if (disabled.length === 0) return new ThirdPartyDisableResult(packageText, []);

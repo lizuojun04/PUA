@@ -1,5 +1,3 @@
-/* Direct tests of the unchanged production C backend linked to SDK fakes.
- * This is neither a replacement DshImageBackend nor a real codec/device test. */
 #include "image-ndk-host.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -95,7 +93,7 @@ static void inspect_without_sdk(void) {
   const uint8_t bad_png[] = {0x89, 'P', 'N', 'G', 0, 0, 0, 0};
   r = backend->inspect(bad_png, sizeof(bad_png), &f, &e);
   error_is(r, e, DSH_IMAGE_INVALID, "container-scan-invalid", 0);
-  const uint8_t unsupported_jpeg[] = {0xff, 0xd8, 0xff, 0xc3}; /* Lossless SOF. */
+  const uint8_t unsupported_jpeg[] = {0xff, 0xd8, 0xff, 0xc3};
   r = backend->inspect(unsupported_jpeg, sizeof(unsupported_jpeg), &f, &e);
   error_is(r, e, DSH_IMAGE_UNAVAILABLE, "container-scan-unsupported", 0);
   FX_REQUIRE(f.known == 0);
@@ -225,8 +223,6 @@ static void unconfirmed(void) {
   const FxStats *st = image_ndk_fixture_stats();
   FX_REQUIRE(f == retained && st->sdk_calls == calls && st->base_destroy_attempts == 1);
   FX_REQUIRE(st->live[FX_SOURCE] == 1 && st->live[FX_MAP] == 1 && st->bad_releases == 0);
-  /* Do not free retained owner or source to manufacture a zero-leak result.
-   * The planned separate process ends with the unconfirmed objects present. */
   pass("cleanup-unconfirmed-retains-owner-and-never-retries-release");
   FX_REQUIRE(passed == 1);
 }

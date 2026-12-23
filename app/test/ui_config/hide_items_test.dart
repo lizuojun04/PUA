@@ -1,7 +1,3 @@
-// Every ui.json `hide` item wired into the chat UI: turnFooter, tokenCount,
-// reasoningDetails (including the streaming typing-indicator fallback),
-// activityStrip, whaleTail (activity strip + empty state), todoPill, goalBar.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/goal_dock_state.dart';
@@ -85,7 +81,6 @@ void main() {
 
     testWidgets('ChatList hides TurnFootnote for turnFooter and omits tokens for tokenCount (live)', (tester) async {
       usePhoneView(tester);
-      // Wide viewport so ReplyActionRow's trailing TurnFootnote has room for its full tokens variant.
       tester.view.physicalSize = const Size(1600, 1688);
       final source = FakeUiSource()..push(const UiConfigAbsent());
       final harness = ChatHarness(session: 's1', states: {'s1': runInfoState(finished: true)});
@@ -101,7 +96,6 @@ void main() {
       expect(tester.widget<TurnFootnote>(find.byType(TurnFootnote)).showTokens, isTrue);
       expect(find.textContaining('80.1K tokens'), findsOneWidget);
 
-      // Hide tokenCount: footnote stays, token figures and speed disappear.
       source.text('{"version": 1, "hide": ["tokenCount"]}');
       await pumpFrames(tester, 6);
       expect(find.byType(TurnFootnote), findsOneWidget);
@@ -109,7 +103,6 @@ void main() {
       expect(find.textContaining('tokens'), findsNothing);
       expect(find.textContaining('1 分 23 秒'), findsOneWidget);
 
-      // Hide turnFooter: entire footnote disappears.
       source.text('{"version": 1, "hide": ["turnFooter"]}');
       await pumpFrames(tester, 6);
       expect(find.byType(TurnFootnote), findsNothing);
@@ -188,15 +181,12 @@ void main() {
         await pumpFrames(tester, 6);
       }
 
-      // Visible by default: long-press includes tokens/s.
       await pumpStrip(hideTokens: false);
       await tester.longPress(find.byType(ActivityStrip));
       await pumpFrames(tester, 4);
       expect(find.textContaining('42 tokens/秒'), findsOneWidget);
-      // Let the 4s stats timer expire cleanly before replacing widget tree.
       await tester.pump(ActivityStrip.statsFor + const Duration(milliseconds: 50));
 
-      // Hidden: long-press shows current step duration, without tokens/s.
       await pumpStrip(hideTokens: true);
       await tester.longPress(find.byType(ActivityStrip));
       await pumpFrames(tester, 4);
@@ -364,7 +354,6 @@ void main() {
       await pumpFrames(tester, 10);
       expect(find.byType(GoalBar), findsNothing);
       expect(tester.getSize(find.byType(DockSlot)).height, 0);
-      // Provider stays watched so an open goal confirmation dialog does not throw on a disposed notifier.
       final container = ProviderScope.containerOf(tester.element(find.byType(GoalDockSlot)));
       expect(container.exists(goalDockProvider('s1')), isTrue);
     });
@@ -420,7 +409,6 @@ void main() {
       expect(find.byType(ThinkingPill), findsOneWidget);
       expect(find.byType(TypingIndicator), findsNothing);
 
-      // Hide reasoningDetails while still thinking: dots appear instead of blank space.
       source.text('{"version": 1, "hide": ["reasoningDetails"]}');
       await pumpFrames(tester, 6);
       expect(find.byType(ThinkingPill), findsNothing);

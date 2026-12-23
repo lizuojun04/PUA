@@ -1,6 +1,3 @@
-// A branch's pull request read from GitHub's REST API: which one, how its checks,
-// review and merge stand, cached answers, and what each refusal means.
-
 import 'dart:convert';
 
 import 'package:dsh_app/state/pull_request/github_pulls.dart';
@@ -35,7 +32,6 @@ Map<String, Object?> _pull({
   'requested_teams': <Object?>[],
 };
 
-/// GitHub answering [routes] by path (`/repos/octo/app` cut off).
 MockClient _github(Map<String, Object? Function(http.Request request)> routes, {List<http.Request>? seen}) =>
     MockClient((request) async {
       seen?.add(request);
@@ -113,11 +109,9 @@ void main() {
         ('docs', CheckOutcome.skipped),
       ],
     );
-    // Only https links open.
     expect(pull.checks.firstWhere((c) => c.name == 'CodeRabbit').url, isNull);
     expect(pull.counted, 4);
     expect(pull.count(CheckOutcome.passed), 2);
-    // A dismissal undoes a request for changes; a later comment keeps an approval.
     expect(pull.review, ReviewDecision.approved);
     expect(pull.merge, MergeState.blocked);
     final list = seen.first.url;
@@ -312,16 +306,12 @@ void main() {
       ],
       '': (_) => {'fork': false},
     };
-    // New work on a reused branch name: that old PR is not its.
     expect(await GitHubPulls(_github(routes)).find(ahead), isNull);
-    // Behind what was merged (GitHub updated the branch): still its PR.
     expect((await GitHubPulls(_github(routes)).find(behind))?.state, PullState.merged);
-    // The head itself needs no more asking.
     final seen = <http.Request>[];
     const exact = WorkspaceGit(branch: 'feat/x', head: _repo, bases: [_repo], sha: 'merged9');
     expect((await GitHubPulls(_github(routes, seen: seen)).find(exact))?.number, 9);
     expect(seen, hasLength(1));
-    // An exact head counts however many older PRs the name had.
     final many = {
       ...routes,
       '/pulls': (_) => [
@@ -331,7 +321,6 @@ void main() {
       for (var n = 1; n <= 3; n++) '/pulls/$n/commits': (_) => <Object?>[],
     };
     expect((await GitHubPulls(_github(many)).find(exact))?.number, 4);
-    // Still newest first: a newer PR that has the commit wins over an older one headed at it.
     final newer = {
       ...routes,
       '/pulls': (_) => [
@@ -366,7 +355,6 @@ void main() {
         {'sha': 'old'},
       ],
     };
-    // Past PR 9: the branch's open PR is looked for as usual.
     final open = _openRoutes()..addAll(routes);
     expect((await GitHubPulls(_github(open)).find(moved))?.number, 12);
   });
@@ -388,7 +376,6 @@ void main() {
         _ => null,
       };
       if (body != null) return http.Response(jsonEncode(body), 200);
-      // The parent's checks and reviews: nothing to report.
       return http.Response(request.url.path.endsWith('/reviews') ? '[]' : '{}', 200);
     });
     final pull = await GitHubPulls(client).find(git);
@@ -458,7 +445,6 @@ void main() {
         throwsA(isA<GitHubException>().having((e) => e.failure, 'failure', failure));
 
     await expectLater(GitHubPulls(_github({})).find(_git), fails(GitHubFailure.notFound));
-    // A secondary limit is a 403 with quota left and no retry-after.
     final now = DateTime(2026, 11, 30, 12);
     await expectLater(
       GitHubPulls(
@@ -478,7 +464,6 @@ void main() {
             .having((e) => e.resetAt, 'resetAt', now.add(const Duration(minutes: 1))),
       ),
     );
-    // An organization that has not approved the app answers 403 even to a token.
     await expectLater(
       GitHubPulls(
         MockClient((_) async => http.Response('', 403, headers: {'x-ratelimit-remaining': '4000'})),

@@ -44,8 +44,6 @@ void main() {
       final document = StChatDocument.decode(file.fileName, file.bytes);
       expect(document.messages.single['mes'], '原文 $index 海🌊 {{user}}');
 
-      // First defect-specific oracle: the old product returns 306 bytes for
-      // the first case. The same public assertion runs on both products.
       expect(utf8.encode(file.fileName).length, lessThanOrEqualTo(255), reason: 'Case $index');
       expect(file.fileName, value.expected);
       expect(file.fileName.endsWith('.jsonl'), isTrue);

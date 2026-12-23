@@ -1,20 +1,16 @@
 import 'update_config.dart';
 import 'version.dart';
 
-/// The APK flavors the app ships (Gradle `abi` dimension).
 enum ApkFlavor {
   arm64('arm64-v8a'),
   x64('x86_64');
 
   const ApkFlavor(this.abi);
 
-  /// Android ABI name.
   final String abi;
 
-  /// From Flutter's `appFlavor` (`--flavor arm64`).
   static ApkFlavor? fromName(String? name) => values.where((f) => f.name == name).firstOrNull;
 
-  /// From an ABI or native library directory name (`arm64-v8a`, `arm64`, `x86_64`).
   static ApkFlavor? fromAbi(String? abi) => switch (abi) {
     'arm64-v8a' || 'arm64' => arm64,
     'x86_64' => x64,
@@ -22,34 +18,25 @@ enum ApkFlavor {
   };
 }
 
-/// File name of the APK for [version] and [flavor]: `PUA-1.2.0-arm64.apk`.
-/// No build number: GitHub rewrites `+` in asset names.
 String apkAssetName(AppVersion version, ApkFlavor flavor) => 'PUA-${version.name}-${flavor.name}.apk';
 
 final _apkAssetPattern = RegExp(r'^PUA-(.+)-(arm64|x64)\.apk$');
 
-/// What a manifest may name a file: it becomes a path in the download
-/// directory, so nothing that climbs out of it.
 final _fileName = RegExp(r'^[0-9A-Za-z][0-9A-Za-z._+-]*$');
 
-/// One downloadable APK.
 class ReleaseAsset {
   const ReleaseAsset({required this.name, required this.url, this.size, this.sha256});
 
   final String name;
   final Uri url;
 
-  /// Bytes; null when the source didn't say.
   final int? size;
 
-  /// Lowercase hex; null until resolved (GitHub API without a digest).
   final String? sha256;
 
   ReleaseAsset withSha256(String sha256) => ReleaseAsset(name: name, url: url, size: size, sha256: sha256);
 }
 
-/// A `DSHDLT01` patch (lib/update/delta.dart) that builds a release's APK from
-/// one installed APK. It sits next to that APK: same release, same mirrors.
 class ReleasePatch {
   const ReleasePatch({
     required this.from,
@@ -59,14 +46,11 @@ class ReleasePatch {
     this.fromVersion,
   });
 
-  /// SHA-256 of the APK it applies to (the installed `base.apk`).
   final String from;
 
-  /// What version that APK is; nothing depends on it.
   final String? fromVersion;
   final String name;
 
-  /// Bytes of the patch file, and its SHA-256.
   final int size;
   final String sha256;
 
@@ -78,7 +62,6 @@ class ReleasePatch {
     'sha256': sha256,
   };
 
-  /// An entry of `update.json`'s `patches`; null when it is incomplete.
   static ReleasePatch? tryParse(Object? json) {
     if (json is! Map) return null;
     final from = normalizeSha256(json['from']);
@@ -97,7 +80,6 @@ class ReleasePatch {
   }
 }
 
-/// The latest release as one source described it.
 class ReleaseInfo {
   const ReleaseInfo({
     required this.version,
@@ -116,30 +98,22 @@ class ReleaseInfo {
   final String tag;
   final Map<ApkFlavor, ReleaseAsset> apks;
 
-  /// Markdown.
   final String notes;
 
-  /// The same notes per language (`zh`, `en`), when the source splits them
-  /// (the beta channel's `update.json`).
   final Map<String, String> notesByLocale;
   final String? title;
   final DateTime? publishedAt;
   final Uri? pageUrl;
 
-  /// `SHA256SUMS` of this release, used when an asset carries no digest.
   final Uri? checksumsUrl;
 
-  /// Deltas to each flavor's APK, by the installed APK they start from.
   final Map<ApkFlavor, List<ReleasePatch>> patches;
 
   ReleaseAsset? apkFor(ApkFlavor? flavor) => flavor == null ? null : apks[flavor];
 
-  /// [flavor]'s patch from the installed APK hashing to [installed].
   ReleasePatch? patchFor(ApkFlavor? flavor, String? installed) =>
       installed == null ? null : patches[flavor]?.where((p) => p.from == installed).firstOrNull;
 
-  /// This release with [flavor]'s APK under [sha256] (one taken from
-  /// `SHA256SUMS`, or kept from an earlier answer). Unchanged without that APK.
   ReleaseInfo withApkSha256(ApkFlavor flavor, String sha256) {
     final apk = apks[flavor];
     if (apk == null) return this;
@@ -157,8 +131,6 @@ class ReleaseInfo {
     );
   }
 
-  /// `update.json` (schema 1): what the release script writes and what a
-  /// self-hosted feed serves. Also how the last offer is cached on the phone.
   Map<String, Object?> toManifestJson() => {
     'schema': 1,
     'version': version.toString(),
@@ -180,8 +152,6 @@ class ReleaseInfo {
   };
 }
 
-/// Normalizes a SHA-256 as GitHub (`sha256:…`) or `sha256sum` writes it.
-/// Null when it isn't 64 hex digits.
 String? normalizeSha256(Object? value) {
   if (value is! String) return null;
   var hex = value.trim().toLowerCase();
@@ -189,8 +159,6 @@ String? normalizeSha256(Object? value) {
   return RegExp(r'^[0-9a-f]{64}$').hasMatch(hex) ? hex : null;
 }
 
-/// Parses a GitHub `releases/latest` body. Throws [FormatException] when it
-/// isn't a usable release (draft, unparsable tag).
 ReleaseInfo parseGithubRelease(Object? json) {
   if (json is! Map) throw const FormatException('release is not an object');
   if (json['draft'] == true) throw const FormatException('draft release');
@@ -222,7 +190,6 @@ ReleaseInfo parseGithubRelease(Object? json) {
     version: version,
     tag: tag as String,
     apks: apks,
-    // Release bodies edited on github.com come with CRLF line ends.
     notes: (json['body'] as String? ?? '').replaceAll('\r\n', '\n'),
     title: title is String && title.trim().isNotEmpty ? title.trim() : null,
     publishedAt: DateTime.tryParse(json['published_at'] as String? ?? ''),
@@ -231,10 +198,6 @@ ReleaseInfo parseGithubRelease(Object? json) {
   );
 }
 
-/// Parses an `update.json` manifest ([ReleaseInfo.toManifestJson]). Relative
-/// asset URLs resolve against [base] (the manifest's own URL); a missing URL
-/// means the GitHub release asset for the tag. Files named anything but a
-/// plain file name, and incomplete patch entries, are left out.
 ReleaseInfo parseUpdateManifest(Object? json, {Uri? base}) {
   if (json is! Map) throw const FormatException('manifest is not an object');
   final schema = json['schema'];
@@ -283,7 +246,6 @@ ReleaseInfo parseUpdateManifest(Object? json, {Uri? base}) {
   );
 }
 
-/// Reads `sha256sum` output (`<hex>  <name>` or `<hex> *<name>`) into name → hex.
 Map<String, String> parseSha256Sums(String text) {
   final out = <String, String>{};
   for (final line in text.split('\n')) {
@@ -293,10 +255,6 @@ Map<String, String> parseSha256Sums(String text) {
   return out;
 }
 
-/// The release notes in [language]: exact `notesByLocale` entry first, then
-/// `zh` for Chinese or `en` for all other locales (from `notesByLocale` or
-/// `### 中文 … ### English …` changelog sections), falling back to Chinese
-/// or the raw notes when no matching section exists.
 String releaseNotesFor(ReleaseInfo release, String language) {
   final lang = language.startsWith('zh') ? 'zh' : 'en';
   final split = release.notesByLocale;
@@ -307,7 +265,6 @@ String releaseNotesFor(ReleaseInfo release, String language) {
   return (sections[lang] ?? sections['zh'] ?? release.notes).trim();
 }
 
-/// `### 中文` / `### English` sections of [notes]; empty without them.
 Map<String, String> _notesSections(String notes) {
   final heading = RegExp(r'^#{2,3}[ \t]*(中文|English)[ \t]*$', multiLine: true);
   final marks = heading.allMatches(notes).toList();

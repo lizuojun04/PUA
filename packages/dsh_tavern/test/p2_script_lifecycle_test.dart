@@ -52,7 +52,6 @@ void main() {
         ], options: quiet);
         final captured = await h.bridge.snapshot(context.id);
         if (rotate) {
-          // Structural writes cancel pending hooks; undo restores the physical node.
           await h.bridge.rotateChatMessages(context.id, 0, 2, 3, options: quiet);
           final deletion = await h.engine.deleteFrom(chat, target.nodeId);
           expect(await h.engine.undoDeleteFrom(chat, deletion), isTrue);
@@ -225,8 +224,6 @@ void main() {
           receivedReturning.complete();
         }
       } else if (request.name == 'MESSAGE_EDITED') {
-        // The App may serialize this derived listener after its parent
-        // RECEIVED while cache acknowledgements remain immediately reentrant.
         await receivedReturning.future;
         editedAcked.complete();
       } else if (request.name == 'GENERATION_ENDED' && !ended.isCompleted) {
@@ -484,8 +481,6 @@ void main() {
       firstCache.future,
       create.then<void>((_) => throw StateError('The message write completed before its held cache delivery.')),
     ]);
-    // A real carrier commit occurs while the earlier cache Ack is held. A pull
-    // must see it without moving the baseline used by the still-pending delta.
     await h.engine.setGlobalVariables({'afterPull': 'committed'});
     final cardFile = File('${h.root.path}/characters/$character/card.json');
     final cardRaw = scriptMap(jsonDecode(await cardFile.readAsString()));
@@ -516,10 +511,6 @@ void main() {
     expect(host.deliveries.where((request) => request.name != null), isEmpty);
     h.expectNoGeneration();
 
-    // listen() registers the native turn synchronously. Its first view awaits
-    // the global carrier before it can enqueue the character/preset read.
-    // The real resource mutation below therefore owns its resource queue
-    // while cancelling and draining that turn. No host or file fake unlocks it.
     h.bridge.attachHost(null);
     final deletedCharacter = await h.card('Delete during script view');
     final deletedChat = await h.emptyChat(deletedCharacter);
@@ -931,7 +922,6 @@ void main() {
       ]);
     }
 
-    // An explicit position still selects another sibling. B's old position belongs to C now.
     await h.engine.selectSibling(chat, b, 1);
     expect((await h.engine.path(chat)).single.nodeId, c);
     await expectSwipe(b, c, 1);

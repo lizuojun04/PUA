@@ -1,24 +1,3 @@
-// The ways in from the rest of the phone, sent where they
-// belong —
-//
-//   share sheet        a lone `.dshgo` file or a share link → the share-code
-//                      importer (as if opened); a hosted conversation link →
-//                      its replay; anything
-//                      else → 新对话 with the text and attachments in the
-//                      composer, not sent
-//   launcher shortcut  新对话 / 语音输入 → 新对话 (listening) · a recent
-//                      conversation → that conversation, on its host
-//   Quick Settings     新对话
-//   pet screenshot     新对话 with the image attached, focused and unsent
-//   a file opened with the app that no feature claims → 新对话 with it attached
-//
-// and keeps the launcher's recent conversations current. Bridges:
-// lib/links/share_intake.dart, lib/links/launcher_entries.dart; the composer
-// side: lib/state/compose_inbox.dart.
-//
-// Arrivals wait for this widget (the home shell): during the splash or
-// onboarding they are held, natively and in the bridges.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -38,11 +17,9 @@ import '../../state/phone_skill_draft_target.dart';
 import '../../state/sessions_state.dart';
 import '../common/discard_guard.dart';
 
-/// Draws nothing. Put it once in the home shell's stack, next to [LinkHost].
 class SystemEntryHost extends ConsumerStatefulWidget {
   const SystemEntryHost({super.key, this.onReveal});
 
-  /// Brings the chat out from under the sessions drawer (false: at once).
   final ValueChanged<bool>? onReveal;
 
   @override
@@ -78,7 +55,6 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
   }
 
   Future<void> _onShare(IncomingShare share) async {
-    // A share code goes to its importer, the same way as when it's opened.
     if (share.shareCodeFile case final file?) {
       ref.read(appLinksProvider).add(Uri.file(file.path));
       return;
@@ -91,28 +67,19 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
       ref.read(appLinksProvider).add(link.appLink);
       return;
     }
-    // Android's native side keeps only a few unread shares, dropping the oldest
-    // as the next arrives, with no way to say one is still wanted: read it now.
     final os = ref.read(operatingSystemProvider);
     if (os != 'ohos' && os != 'ios') {
       final request = await ComposeRequest.fromShare(share, heldBytes: _heldDraftBytes);
       if (mounted) await _compose(request);
       return;
     }
-    // HarmonyOS's and iOS's inboxes hold a batch until it is used. Read after
-    // the answer: shares arriving behind an unanswered 「放弃修改？」 wait in the
-    // cache, not in memory.
     await _showChat();
     if (!mounted) return ComposeRequest.discardShare(share);
     final request = await ComposeRequest.fromShare(share, heldBytes: _heldDraftBytes);
     if (mounted) ref.read(composeInboxProvider.notifier).push(request);
   }
 
-  /// Bytes the draft this arrival lands in already holds; share loading checks
-  /// the message's whole budget before buffering anything.
   int get _heldDraftBytes {
-    // iOS shares always merge into the new-chat draft, even when another
-    // conversation is selected. Its attachments own the pre-read budget.
     final key = ref.read(operatingSystemProvider) == 'ios' ? 'new' : ref.read(currentSessionProvider) ?? 'new';
     final draft = ref.read(draftStoreProvider).drafts[key];
     return totalAttachmentBytes(draft?.attachments ?? const []);
@@ -128,21 +95,16 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
         (selection == null ||
             (generation == _entryGeneration && ref.read(currentSessionProvider.notifier).selectionRevision == selection));
     if (entry is OpenChatEntry) {
-      // A cold start may still be reading her saved sessions.
       await ref.read(companionSessionsProvider.future);
       if (!current()) return;
       if (ref.read(companionSessionFilterProvider)(entry.host, entry.sessionId)) return;
     }
     switch (entry) {
       case NewChatEntry(:final voice, :final text):
-        // The microphone opens only for an app on screen; the shortcut's
-        // intent can arrive a beat before Flutter hears it is resumed.
         if (voice) await _untilResumed();
         if (mounted) await _compose(ComposeRequest(text: text, voice: voice));
       case ScreenshotEntry(:final path):
         final draft = ref.read(draftStoreProvider).drafts['new'];
-        // Reuse share intake's validation and cache cleanup; unlike an opened
-        // file, this copy belongs only to this pending attachment.
         final request = await ComposeRequest.fromShare(
           IncomingShare(
             files: [SharedFile(path: path, name: path.split('/').last)],
@@ -165,8 +127,6 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
             return;
           }
         }
-        // Always select the host: it also stops a pending restore of the last
-        // one from switching away on a cold start (as notification taps do).
         if (draftId != null && !ref.read(activeHostProvider).isLocal && ref.read(currentSessionProvider) != null) {
           final previousHost = ref.read(activeHostProvider);
           final session = ref.read(currentSessionProvider.notifier)..select(null);
@@ -199,7 +159,6 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
     }
   }
 
-  /// A file opened with the app that no feature registered for.
   Future<bool> _onFile(Uri uri) async {
     if (uri.scheme != 'file') return false;
     final request = await ComposeRequest.fromFile(uri.toFilePath(), heldBytes: _heldDraftBytes);
@@ -208,21 +167,13 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
     return true;
   }
 
-  /// Queues [request] for the new-chat composer. If the person keeps a page
-  /// with unsaved edits open, it still lands there, ready for when they're
-  /// back.
   Future<void> _compose(ComposeRequest request) async {
     final revealed = await _showChat();
     if (!mounted) return;
-    // Siri dictation needs the visible composer. Keeping an edit page open
-    // cancels this voice request; text and files may still wait in its draft.
     if (!revealed && request.voice && ref.read(operatingSystemProvider) == 'ios') return;
     ref.read(composeInboxProvider.notifier).push(request);
   }
 
-  /// Back to the chat: pages and sheets above it closed (unsaved edits only
-  /// with the person's say-so), the drawer pushed away. False when they chose
-  /// to stay.
   Future<bool> _showChat({bool Function()? current}) async {
     if (!mounted || !await DiscardGuard.confirmLeave(context) || !mounted || current?.call() == false) {
       return false;

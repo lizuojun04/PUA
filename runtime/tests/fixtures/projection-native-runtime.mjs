@@ -1,5 +1,3 @@
-// Real 0.3 Agent/SessionData/SessionStore/projection and JSONL composition.
-// Optional checkpoint cache uses the actual per-record JSON storage backend.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

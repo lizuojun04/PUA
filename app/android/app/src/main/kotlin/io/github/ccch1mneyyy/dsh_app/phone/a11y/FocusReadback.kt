@@ -1,15 +1,10 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
-/** Finite text evidence after one attempted selection replacement; never a dispatch receipt.
- * The caller separately validates the original owner/editor and obtains composition-handling consent.
- * Even a match proves neither causality, the unobserved field, nor application success. */
 internal object FocusReadback {
     enum class Kind { LOCAL_CONSISTENT, LOCAL_DIFFERENT, UNKNOWN }
     data class Sample(val text: String, val selectionStart: Int, val selectionEnd: Int, val offset: Int)
-    /** False means alignment uses the current caret, not a verified absolute field position. */
     data class Result(val kind: Kind, val absoluteAlignment: Boolean)
 
-    // Local memory budgets, not Android limits. Selected text may exceed a requested window.
     private const val MAX_SAMPLE_UNITS = 4096
     private const val MAX_INSERT_UNITS = 500
 
@@ -27,20 +22,17 @@ internal object FocusReadback {
         if (absolute && after.offset.toLong() + after.selectionStart != before.offset.toLong() + caret)
             return answer(Kind.LOCAL_DIFFERENT)
 
-        // Positions below are relative to expected. Unknown offsets are never converted to zero.
         val shift = if (absolute) after.offset.toLong() - before.offset.toLong()
             else caret.toLong() - after.selectionStart
         val overlapStart = maxOf(0L, shift)
         val afterEnd = shift + after.text.length
         val overlapEnd = minOf(expected.length.toLong(), afterEnd)
         if (overlapStart < overlapEnd) {
-            // The intersection guarantees both conversions/indexes are inside the bounded strings.
             for (i in overlapStart.toInt() until overlapEnd.toInt()) {
                 if (expected[i] != after.text[(i.toLong() - shift).toInt()])
                     return answer(Kind.LOCAL_DIFFERENT)
             }
         }
-        // Seeing only a suffix of inserted is insufficient, even when that suffix matches.
         if (shift > left || afterEnd < caret) return answer(Kind.UNKNOWN)
         return answer(Kind.LOCAL_CONSISTENT)
     }
@@ -50,7 +42,6 @@ internal object FocusReadback {
         sample.selectionStart in 0..sample.text.length && sample.selectionEnd in 0..sample.text.length &&
         boundary(sample.text, sample.selectionStart) && boundary(sample.text, sample.selectionEnd)
 
-    /** Edge half-surrogates away from the selection remain literal UTF-16 evidence, not anchors. */
     private fun boundary(text: String, at: Int): Boolean {
         if (at == 0) return text.isEmpty() || !Character.isLowSurrogate(text[0])
         if (at == text.length) return !Character.isHighSurrogate(text[at - 1])

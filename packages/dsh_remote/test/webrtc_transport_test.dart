@@ -1,8 +1,3 @@
-// Direct path (LAN / P2P / TURN) over a fake WebRTC stack: signaling order,
-// transport.selected before Noise, ciphertext on the DataChannel only, and
-// RTC-to-Relay fallback on the same tunnel; TURN retries use a fresh one. Upstream:
-// packages/webrtc/src/adaptive-transport.ts, rtc-data-channel.ts,
-// rtc-chunking.ts; Host side packages/plugin/src/server-connection.ts.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -26,7 +21,6 @@ void main() {
       final large = Uint8List.fromList(List.generate(20000, (i) => i % 253));
       final frames = codec.encode(large);
       expect([for (final f in frames) f.length], [12 + 8192, 12 + 8192, 12 + 20000 - 16384]);
-      // "RTCH", messageId 1, index 1, total 3 (big-endian).
       expect(frames[1].sublist(0, 12), [0x52, 0x54, 0x43, 0x48, 0, 0, 0, 1, 0, 1, 0, 3]);
 
       final decoder = RtcChunkCodec();
@@ -52,9 +46,7 @@ void main() {
       expect(selectedPeerPath(pairStats('host', '192.168.1.20', 'host', '10.0.0.5')), RemoteTransportMode.lan);
       expect(selectedPeerPath(pairStats('srflx', '203.0.113.7', 'srflx', '198.51.100.9')), RemoteTransportMode.p2p);
       expect(selectedPeerPath(pairStats('host', '192.168.1.20', 'relay', '198.51.100.9')), RemoteTransportMode.turn);
-      // Tailscale shows up as host candidates but is not a physical LAN.
       expect(selectedPeerPath(pairStats('host', '100.101.1.2', 'host', '100.88.3.4')), RemoteTransportMode.p2p);
-      // Android reports an mDNS-hidden LAN peer as prflx without an address.
       expect(
         selectedPeerPath(
           [...pairStats('host', '192.168.1.20', 'prflx', '')]
@@ -259,8 +251,6 @@ void main() {
       expect((request['payload']! as Map)['preferredTransports'], ['lan', 'p2p', 'turn', 'relay']);
       final seen = types();
       expect(seen.first, 'connect.request');
-      // The candidate the stack reported before createOffer returned waits
-      // for the offer: the Host has nothing to add it to before that.
       expect(seen.indexOf('signal.offer'), lessThan(seen.indexOf('signal.ice')));
       expect(seen.indexOf('signal.ice'), lessThan(seen.indexOf('transport.selected')));
       expect(seen.indexOf('transport.selected'), lessThan(seen.indexOf('secure.handshake')));
@@ -274,8 +264,6 @@ void main() {
       expect(host.handshakes, [link.id]);
       expect(client.remoteCarrier!.state!.transport, 'lan');
 
-      // A response over 8 KiB crosses as RTCH chunks, one over 48 KiB also
-      // as DSHF fragments; neither touches the Relay.
       final big = 'x' * (200 * 1024);
       final echoed = await client.rpc.call('session/search', {'big': big});
       expect((echoed! as Map)['big'], big);
@@ -818,8 +806,6 @@ void main() {
         );
         await _eventually(() => host.rpcMethods.contains('harness.transport.describe'));
         final id = await clientId();
-        // Keep the data plane alive so this exercises the Control failure,
-        // not a race with a separate Host DataChannel close.
         server.peers[id]!.ws.add(
           code == 'CONNECTION_REPLACED'
               ? jsonEncode(ControlFrame('error', {'code': code, 'message': code, 'retryable': false}).toJson())
@@ -924,7 +910,6 @@ void main() {
   });
 }
 
-// Injects a typed Control write failure without changing the RTC test stack.
 class _SignalControl implements RelayTransport {
   final List<String> signals = [];
   RemoteTransportException? signalError;

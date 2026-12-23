@@ -6,8 +6,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// Fourth-wave additions derived from the accepted B3 L.1-L.8 contract.
-// These are new tests; the unavailable historical 29 tests remain unavailable.
 void main() {
   test('delimiter escapes macro pipes and fixed comments preserve their public text boundary', () async {
     final h = await slashFixture();
@@ -117,9 +115,7 @@ void main() {
       '/if a=1 left=2 b=1 right=3 else={: /pass WRONG :} {: /pass FIRST :}': 'FIRST',
       '/if a=007 b=7 else={: /pass TEXT :} {: /pass NUMBER :}': 'NUMBER',
       '/if a=n b=7 else={: /pass TEXT :} {: /pass NUMBER :}': 'NUMBER',
-      // Fixed Scope.getVariable coerces an unindexed numeric string too.
       'n=007 /if a=n b=7 else={: /pass TEXT :} {: /pass NUMBER :}': 'NUMBER',
-      // A different scoped value still shadows the persistent n='007'.
       'n=8 /if a=n b=7 else={: /pass TEXT :} {: /pass NUMBER :}': 'TEXT',
       '/if a=\u039f\u03a3 b=\u03bf\u03c2 rule=eq else={: /pass WRONG :} {: /pass MATCH :}': 'MATCH',
       '/if a=\u03bf\u03c2 b=\u039f\u03a3 rule=neq else={: /pass MATCH :} {: /pass WRONG :}': 'MATCH',
@@ -209,8 +205,6 @@ void main() {
     final context = await h.context(chat, characterId: actor);
     await h.engine.setSettings({'macroEngine': 'legacy'});
     expect(scriptMap(jsonDecode(_rawMetadata(h, chat))).containsKey('chat_id_hash'), isFalse);
-    // Fixed SlashCommandClosure.substituteParams returns listValues, without
-    // its earlier scalar done value, when it reaches a genuine Closure.
     final result = await slashRun(
       h,
       context.id,

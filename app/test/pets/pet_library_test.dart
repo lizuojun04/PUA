@@ -11,9 +11,6 @@ import 'package:dsh_app/ui/pets/pet_picker.dart' show codexImportWarnings, codex
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
-/// A real (transparent) PNG of [w] × [h]; [data] replaces its image data
-/// (filter bytes included), [interlace] sets IHDR's interlace method,
-/// [chunks] are empty chunks of those types after IHDR.
 Uint8List png(int w, int h, {List<int>? data, int interlace = 0, List<String> chunks = const []}) {
   List<int> chunk(String type, List<int> data) {
     final body = [...ascii.encode(type), ...data];
@@ -25,14 +22,14 @@ Uint8List png(int w, int h, {List<int>? data, int interlace = 0, List<String> ch
   final header = ByteData(13)
     ..setUint32(0, w)
     ..setUint32(4, h)
-    ..setUint8(8, 8) // bit depth
-    ..setUint8(9, 6) // RGBA
+    ..setUint8(8, 8)
+    ..setUint8(9, 6)
     ..setUint8(12, interlace);
   final rows = <int>[
     for (var y = 0; y < h; y++) ...[0, ...List.filled(w * 4, 0)],
   ];
   return Uint8List.fromList([
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
     ...chunk('IHDR', header.buffer.asUint8List()),
     for (final type in chunks) ...chunk(type, const []),
     ...chunk('IDAT', ZLibCodec().encode(data ?? rows)),
@@ -40,7 +37,6 @@ Uint8List png(int w, int h, {List<int>? data, int interlace = 0, List<String> ch
   ]);
 }
 
-/// A small valid pack: one idle animation, two 16×16 cells side by side.
 Map<String, Object?> packJson({String id = 'cat', String name = '小猫', String sheet = 'idle.png', int frames = 2}) => {
   'schema': 1,
   'id': id,
@@ -93,17 +89,14 @@ void main() {
   ];
 
   test('an id for a folder, after the prefix, and two pets never share one', () {
-    // Already a folder name (or exported from here): kept.
     expect(userPetIdFor('cat'), 'user-cat');
     expect(userPetIdFor('user-cat'), 'user-cat');
     expect(userPetIdFor('my-cat'), 'user-my-cat');
-    // Anything else: made safe, told apart by a hash of the whole id.
     expect(userPetIdFor('My Cat!'), matches(RegExp(r'^user-my-cat-[0-9a-f]{8}$')));
     expect(userPetIdFor('小猫'), matches(RegExp(r'^user-pet-[0-9a-f]{8}$')));
     expect(userPetIdFor('a' * 60), matches(RegExp('^user-${'a' * 32}-[0-9a-f]{8}\$')));
     final ids = ['小猫', '小狗', 'my cat', 'My Cat', 'my-cat', 'my_cat', 'cat', 'Cat', 'a' * 60, 'a' * 61];
     expect({for (final id in ids) userPetIdFor(id)}, hasLength(ids.length));
-    // The same pet again: the same id.
     expect(userPetIdFor('小猫'), userPetIdFor('小猫'));
     expect(isUserPet('user-cat'), isTrue);
     expect(isUserPet('deepy-whale'), isFalse);
@@ -117,26 +110,18 @@ void main() {
   test('a whole PNG reads through; a cut-off or short one does not', () {
     final whole = png(32, 16);
     expect(pngIntact(whole), isTrue);
-    // Cut off: the header still reads, the rest doesn't.
     expect(pngSize(Uint8List.sublistView(whole, 0, whole.length - 20)), (32, 16));
     expect(pngIntact(Uint8List.sublistView(whole, 0, whole.length - 20)), isFalse);
     expect(pngIntact(Uint8List.sublistView(whole, 0, whole.length - 12)), isFalse, reason: 'no IEND');
-    // Every chunk whole, but fewer rows than the header says, or more.
     final row = [0, ...List.filled(32 * 4, 0)];
     expect(pngIntact(png(32, 16, data: [for (var y = 0; y < 8; y++) ...row])), isFalse);
     expect(pngIntact(png(32, 16, data: [for (var y = 0; y < 17; y++) ...row])), isFalse);
-    // A row with a filter there isn't.
     expect(pngIntact(png(32, 16, data: [9, ...row.skip(1), for (var y = 1; y < 16; y++) ...row])), isFalse);
-    // A flipped byte: its CRC no longer matches.
     expect(pngIntact(Uint8List.fromList(whole)..[40] ^= 0xff), isFalse);
-    // A chunk a decoder may skip (ancillary: lower-case first letter) is fine; an
-    // unknown critical one (upper-case first) or a name that isn't four letters is not.
     expect(pngIntact(png(32, 16, chunks: ['abCd'])), isTrue);
-    // One a decoder knows but that is malformed (an empty tEXt has no keyword) is not.
     expect(pngIntact(png(32, 16, chunks: ['tEXt'])), isFalse);
     expect(pngIntact(png(32, 16, chunks: ['ABCD'])), isFalse);
     expect(pngIntact(png(32, 16, chunks: ['ab1d'])), isFalse);
-    // Interlaced 2 × 2: Adam7 passes 1, 6 and 7 hold a row each (1, 1 and 2 pixels).
     expect(pngIntact(png(2, 2, interlace: 1, data: List.filled(5 + 5 + 9, 0))), isTrue);
     expect(pngIntact(png(2, 2, interlace: 1, data: List.filled(5 + 5 + 8, 0))), isFalse);
   });
@@ -185,7 +170,6 @@ void main() {
       contains('frames of idle'),
       reason: 'the app drops a frame without ms; the overlay refuses the pack',
     );
-    // Deepy's 5× cells, as the shipped pack has them.
     expect(
       overlayPackProblem({
         ...withIdle({
@@ -220,7 +204,6 @@ void main() {
     expect(pack.dir, dir.path);
     expect((await library.list()).map((p) => p.id), ['user-cat']);
     expect(leftovers(), isEmpty);
-    // What the overlay requires (scale) or reads the other way (pixelArt) is spelled out.
     final kept = jsonDecode(File('${dir.path}/pack.json').readAsStringSync()) as Map;
     expect(kept['id'], 'user-cat');
     expect(kept['scale'], 1);
@@ -234,7 +217,6 @@ void main() {
       );
     }
     expect({for (final p in await library.list()) p.name}, {'小猫', '小狗', 'my cat', 'my-cat'});
-    // The same one again replaces itself.
     final again = await library.install(
       zip({'pack.json': utf8.encode(jsonEncode(packJson(id: '小猫', name: '大猫'))), 'idle.png': png(32, 16)}),
     );
@@ -254,7 +236,6 @@ void main() {
 
     await library.remove('user-cat');
     expect((await library.list()).map((p) => p.id), ['user-dog']);
-    // Never a built-in one.
     await library.remove('deepy-whale');
     expect(leftovers(), isEmpty);
   });
@@ -267,7 +248,6 @@ void main() {
 
     test('killed between the two renames: the old one comes back', () async {
       await installCat();
-      // As if the app died after moving the old one aside, before the new one went in.
       Directory('${pets().path}/user-cat').renameSync('${pets().path}/.old-123-user-cat');
       Directory('${pets().path}/.staging-124').createSync();
       expect((await library.list()).map((p) => p.name), ['小猫']);
@@ -293,7 +273,6 @@ void main() {
 
     test('a replacement that landed is never undone; its backup goes', () async {
       await installCat();
-      // The old one's folder outlived the swap (it couldn't be deleted then).
       final backup = Directory('${pets().path}/.old-5-user-cat')..createSync();
       File('${backup.path}/pack.json').writeAsStringSync(jsonEncode(packJson(id: 'user-cat', name: '旧猫')));
       expect((await library.list()).map((p) => p.name), ['小猫']);
@@ -302,7 +281,6 @@ void main() {
 
     test('removed while a backup of it is left over: the backup never brings it back', () async {
       await installCat();
-      // A replacement whose old folder couldn't be deleted then.
       final backup = Directory('${pets().path}/.old-5-user-cat')..createSync();
       File('${backup.path}/pack.json').writeAsStringSync(jsonEncode(packJson(id: 'user-cat', name: '旧猫')));
       await library.remove('user-cat');
@@ -331,7 +309,6 @@ void main() {
         problem(PetImportProblem.badSheet),
       );
       expect((await library.list()).map((p) => p.name), ['小猫']);
-      // Nor one with a critical chunk the phone's decoder may not know.
       await expectLater(
         library.install(
           zip({
@@ -357,8 +334,6 @@ void main() {
     expect(result.id, 'user-cat');
     final dir = await library.folder(result.id);
     expect(dir.listSync().map((e) => e.uri.pathSegments.last).toSet(), {'pack.json', 'idle.png'});
-    // Falling back would report a missing Codex atlas. The authored pack's
-    // own schema error must remain the reason, and the installed pet survives.
     await expectLater(
       library.install(zip({'pack.json': utf8.encode('{'), 'pet.json': utf8.encode('{}')})),
       problem(PetImportProblem.badPack),
@@ -382,7 +357,6 @@ void main() {
   });
 
   test('oversized archive is rejected before reading its payload', () async {
-    // A sparse file exercises the declared-file gate without a large fixture.
     final file = File('${temp.path}/oversized.zip');
     final handle = file.openSync(mode: FileMode.write);
     handle.truncateSync(petArchiveByteCap + 1);
@@ -456,7 +430,6 @@ void main() {
     });
 
     test('cells outside the sheet, or a sheet too big to draw', () async {
-      // Three cells, two columns: the third needs a second row.
       await expectLater(
         library.install(zip({'pack.json': utf8.encode(jsonEncode(packJson(frames: 3))), 'idle.png': png(32, 16)})),
         problem(PetImportProblem.badSheet),
@@ -484,9 +457,7 @@ void main() {
     final l10n = lookupL10n(const Locale('zh'));
     expect(codexWarningText(l10n, warnings[0]), '往左走用的是往右走那一行的镜像');
     expect(codexWarningText(l10n, warnings[1]), '包里没写授权');
-    // One this app doesn't know yet: shown as it is.
     expect(codexWarningText(l10n, warnings[2]), 'something-new');
-    // Any other pet: nothing to say.
     expect(codexImportWarnings(PetPack.parse(packJson(), dir: dir.path.replaceAll('codex', 'none'))), isEmpty);
   });
 }

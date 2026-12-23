@@ -126,7 +126,6 @@ void main() {
         },
       },
     );
-    // Shared book keys are cached and unmodifiable.
     expect(identical(book.entries.first.keys, book.entries.first.keys), isTrue);
     expect(() => book.entries.first.keys.add('mutated'), throwsUnsupportedError);
 
@@ -150,7 +149,6 @@ void main() {
     expect(activatedUids, isNot(contains('3')), reason: 'entry without matchPersonaDescription must not reuse persona buffer');
     expect(activatedUids, isNot(contains('6')), reason: 'caseSensitive true must not match lowercase haystack');
 
-    // Mutable WorldInfoBook.fromJson must not return stale cached keys if raw is mutated.
     final mutableBook = WorldInfoBook.fromJson(
       id: 'mutable',
       source: WorldInfoSource.global,

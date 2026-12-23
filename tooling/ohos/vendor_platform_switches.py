@@ -20,7 +20,6 @@ APP = pathlib.Path(__file__).resolve().parents[2] / 'app'
 VENDOR = APP / 'ohos' / '.vendor'
 OVERRIDES = APP / 'pubspec_overrides.yaml'
 
-# Patterns only: `platform == TargetPlatform.android || ...` is a boolean and stays.
 PATTERNS = (
     (re.compile(r'^(\s*)case TargetPlatform\.android:', re.M), r'\1case TargetPlatform.ohos:\n\1case TargetPlatform.android:'),
     (re.compile(r'(?<![=!]= )TargetPlatform\.android(\s*(?:\|\||=>))'), r'TargetPlatform.ohos || TargetPlatform.android\1'),

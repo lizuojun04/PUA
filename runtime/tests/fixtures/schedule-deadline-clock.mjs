@@ -1,4 +1,3 @@
-// Test-only controllable deadline. Does not replace scheduling, authorization or persistence.
 export const name = 'schedule-deadline-clock';
 export const inject = ['webServer', 'connection'];
 export function apply(ctx) {

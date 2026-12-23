@@ -1,5 +1,3 @@
-// Real HMR, registry, generated Remote descriptor and Gateway; only interval time is controlled.
-// Loader entries and admitted owner Peers are fixtures, not authentication or Loader tests.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';

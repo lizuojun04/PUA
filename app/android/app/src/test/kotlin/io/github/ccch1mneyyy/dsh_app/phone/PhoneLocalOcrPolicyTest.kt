@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Calls the same single-key transaction that setPolicies uses; no fake settings algorithm. */
 class PhoneLocalOcrPolicyTest {
     @Test fun oldPolicyShapesDoNotTouchOcrOrItsPreferences() {
         for (value in listOf(null, emptyMap<String, Any?>(), mapOf("confirmMode" to "always"))) {

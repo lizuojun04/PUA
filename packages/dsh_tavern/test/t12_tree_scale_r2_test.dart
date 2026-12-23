@@ -6,8 +6,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// New r2 regression source. These semantic checks must pass on both the
-// recovered parent and the optimization; no timing or old-red requirement.
 void main() {
   test('selecting an indexed swipe leaves unrelated stored documents unread', () async {
     final h = await T24Harness.open();
@@ -114,9 +112,6 @@ void main() {
       });
     }
     final imported = (await h.engine.importChats(h.characterId, files)).chatIds.single;
-    // Import generates new ids and may visit independent branches in a
-    // different order. Unique previews identify nodes without erasing their
-    // sibling indexes, parent relation, selected path, visibility or labels.
     expect(_treeView(await h.engine.tree(imported)), _treeView(before));
     expect((await h.engine.path(imported)).map((node) => node.text), ['root-127', 'note']);
     expect((await h.engine.path(h.chatId)).single.text, 'G');
@@ -163,9 +158,6 @@ void main() {
     expect(store.chat(chat).currentLeafId, isNull);
     expect(store.path(chat), isEmpty);
     expect(store.allNodes(other).single.message.siblingCount, 1);
-    // Arbitrary identities are reachable through public ChatStore.append.
-    // Do not assert repaired BOM ids in the old DTO or imply engine JSONL
-    // accepts a caller-controlled physical node id.
   });
 
   test('soft deletion undo and single-node reparenting recompute visible groups in seq order', () {
@@ -213,7 +205,6 @@ void main() {
     expect(store.nodeState(chat, 'b'), {'n': 4});
     expect(store.path(chat).map((message) => message.nodeId), ['root', 'a', 'leaf']);
     expect(store.node(chat, 'root').selectedChildId, 'a');
-    // Other read APIs retain their established SQL sibling metadata.
     expect(store.children(chat, 'root').map((node) => node.message.siblingIndex), [0, 1, 2, 3]);
     expect(store.historyTo(chat, 'leaf').map((node) => node.message.siblingCount), [2, 4, 1]);
     expect((store.message(chat, 'b').siblingIndex, store.node(chat, 'b').message.siblingCount), (3, 4));

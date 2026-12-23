@@ -1,4 +1,3 @@
-// Runtime packages exclude the upstream testkit; keep its real SessionData construction path.
 export async function installMemorySessions(ctx, load) {
   const [{ SessionDataService, ArraySessionData }, { checkSessionLog }, { SessionStore }] = await Promise.all([
     load('dsh-session-data'), load('dsh-session'), load('dsh-session-store'),

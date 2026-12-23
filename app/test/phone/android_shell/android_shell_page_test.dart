@@ -129,9 +129,9 @@ void main() {
   testWidgets('opening, refreshing and resuming only read standalone status', (tester) async {
     final native = await _pump(tester);
     expect(_switch(tester).value, isFalse);
-    expect(_switch(tester).onChanged, isNotNull); // No Android 14, accessibility or DND prerequisite.
+    expect(_switch(tester).onChanged, isNotNull);
     expect(find.text(appL10n.androidShellConfirmationNote), findsOneWidget);
-    expect(find.text('2000'), findsNothing); // A selected backend is not an actual UID.
+    expect(find.text('2000'), findsNothing);
     await _tap(tester, 'android-shell-authorize');
     expect(native.callsOf('androidShellRequestPermission'), hasLength(1));
     native.calls.clear();
@@ -168,7 +168,7 @@ void main() {
       expect(native.callsOf('configureAndroidShell'), hasLength(attempt == 0 ? 0 : 2));
       await _tap(tester, 'risk-confirm');
       expect(_switch(tester).value, isTrue);
-      await _tap(tester, 'android-shell-enable'); // Turning off never needs the risk sheet.
+      await _tap(tester, 'android-shell-enable');
       expect(find.byType(RiskNoticeSheet), findsNothing);
       expect(_switch(tester).value, isFalse);
     }
@@ -268,7 +268,7 @@ void main() {
     await tester.pump();
     final submit = tester.widget<FilledButton>(find.byKey(const ValueKey('android-shell-adb-submit'))).onPressed!;
     await tester.enterText(find.byKey(const ValueKey('android-shell-pair-port')), '65536');
-    submit(); // No rebuilt button or disabled-state check may replace submit-time validation.
+    submit();
     await tester.pumpAndSettle();
     expect(native.callsOf('androidShellPair'), isEmpty);
     expect(find.byType(AlertDialog), findsOneWidget);

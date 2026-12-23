@@ -120,7 +120,7 @@ class PhoneDeviceBenchmarkTest {
         assertEquals(withoutNoise.screenReads, withNoise.screenReads)
         assertEquals(3, withNoise.events.count { it.fixtureNoise && it.duringWait && it.type == "content_changed" })
         val busy = PhoneDeviceBenchmarks.run(PhoneDeviceBenchmarks.scenarios().single { it.id == "continuous-feed" })
-        assertEquals(30, busy.events.size) // Ten scheduled future events have not happened at task completion.
+        assertEquals(30, busy.events.size)
     }
 
     @Test fun eventBucketsDistinguishDispatchFromWaitAndTheModelCannotUseOcrNumbersAsNativeIds() {

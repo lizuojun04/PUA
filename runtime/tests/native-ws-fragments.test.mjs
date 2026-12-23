@@ -1,5 +1,3 @@
-// Finite retained-fragment observations on the real codec, without changing its API.
-// node --test runtime/tests/native-ws-fragments.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -104,7 +102,6 @@ test('ws: empty fragments preserve message boundaries, UTF-8 and interleaved con
   assert.deepEqual(socket.out, [encodeFrame(10, 'control')]);
   let closeCode;
   ws.on('close', code => { closeCode = code; });
-  // A completed empty message must not leave continuation permission behind.
   feed(0, '');
   assert.equal(closeCode, 1002);
 });

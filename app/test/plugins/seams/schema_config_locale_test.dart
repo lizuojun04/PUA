@@ -71,8 +71,6 @@ Future<ProviderContainer> _pump(WidgetTester tester, List<String> namespaces, {b
         'revision': 1,
       }),
   };
-  // A missing occupancy report still permits the bundle-config inference.
-  // Settings sections use a reported cell, whose label is a plain string.
   final inventory = SeatInventory.from(
     ClientInventory.combine(
       bundles: [bundle],
@@ -115,8 +113,6 @@ Future<ProviderContainer> _pump(WidgetTester tester, List<String> namespaces, {b
   );
   addTearDown(container.dispose);
   await container.read(appLanguageProvider.notifier).set(AppLanguage.en);
-  // The independent settings read can already have schemas when the first
-  // plugin-config catalog read fails; keep that failure visible on the page.
   await container.read(engineSettingsProvider.future);
   await tester.pumpWidget(
     UncontrolledProviderScope(

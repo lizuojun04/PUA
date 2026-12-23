@@ -14,8 +14,6 @@ static struct dsh_path_span span(const char *path) {
 }
 
 #ifdef TEST_DARWIN
-// Exercise the production Darwin branch on Linux without emulating a filesystem.
-// Opening any ancestor is forbidden, as on the affected iOS device.
 #ifndef __APPLE__
 #define __APPLE__ 1
 #endif
@@ -40,7 +38,7 @@ static int admission_open(const char *path, int flags, ...) {
 static int admission_close(int fd) {
   assert(fd == 17);
   closes++;
-  errno = EBADF; // Cleanup must not mask the original admission failure.
+  errno = EBADF;
   return 0;
 }
 static int admission_fcntl(int fd, int command, ...) {
@@ -101,7 +99,7 @@ int main(void) {
   assert(closes == 1);
 
   reset();
-  open_error = ELOOP; // The final directory was swapped for a symlink.
+  open_error = ELOOP;
   assert(!admit(false) && errno == ELOOP);
   assert(opens == 1 && !path_queries && !closes && !root_calls);
 
@@ -111,7 +109,7 @@ int main(void) {
   assert(closes == 1 && !root_calls);
 
   reset();
-  path_changed = true; // An ancestor redirect/rename changed the opened path.
+  path_changed = true;
   assert(!admit(false) && errno == EPERM);
   assert(closes == 1 && !root_calls);
 
@@ -153,8 +151,6 @@ int main(int argc, char **argv) {
   path_join(child, workspace, "../workspace");
   assert(!dsh_admit_workspace(span(child), &blocked, 1, false) && errno == EINVAL);
 
-  // Recursive copy adjusts directory modes. Its descriptor must retain the
-  // readonly policy and must never follow a host symlink to another root.
   dsh_root *writable = dsh_admit_workspace(span(workspace), &blocked, 1, false);
   dsh_root *readonly = dsh_admit_workspace(span(workspace), &blocked, 1, true);
   assert(writable && readonly);

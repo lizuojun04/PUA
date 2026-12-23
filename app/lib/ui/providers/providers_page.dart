@@ -1,6 +1,3 @@
-// 模型渠道 (a list page): official DeepSeek and OpenAI, legacy subscriptions
-// through the engine's sign-in bridge, and the active engine's custom routes.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,9 +120,6 @@ class ProvidersPage extends ConsumerWidget {
   }
 }
 
-/// 「4 个渠道 · 2 个可用」(prefixed with the host when it is a remote one):
-/// every row but 「添加渠道」, and those ready to serve. Null until the
-/// custom providers are read, so the figures never jump.
 String? _summary(
   WidgetRef ref,
   HostConnection? conn,
@@ -162,8 +156,6 @@ bool _officialModelsReady(AsyncValue<ModelCatalog?> catalog) {
       models.groups.any((group) => group.id == wire && group.models.isNotEmpty);
 }
 
-/// DeepSeek uses the app's account / API key locally and the catalog remotely.
-/// OpenAI is only added when the local bridge offers official ChatGPT sign-in.
 class _OfficialAccounts extends ConsumerWidget {
   const _OfficialAccounts({required this.openAi, required this.openAiReady});
 
@@ -214,9 +206,6 @@ class _OfficialAccounts extends ConsumerWidget {
   }
 }
 
-/// 「订阅」: ChatGPT and Claude, signed in through the engine's bridge. Left
-/// out entirely when the engine has no bridge (older DSH, a remote host
-/// without it) or is not connected.
 class _SubscriptionAccounts extends StatelessWidget {
   const _SubscriptionAccounts({required this.statuses});
 
@@ -302,8 +291,6 @@ class _SubscriptionRow extends ConsumerWidget {
   }
 }
 
-/// The small 「登录」 capsule at the end of a row; its right edge is the row's
-/// 16dp edge, like the label on the left.
 class LoginCapsule extends StatelessWidget {
   const LoginCapsule({super.key, required this.onPressed, this.semanticLabel});
 
@@ -424,10 +411,8 @@ class _ProviderRow extends StatelessWidget {
   }
 }
 
-/// For callers outside this page (the model sheet, onboarding).
 void openProviders(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ModelChannelsPage()));
 
-/// A remote engine's catalog lists DeepSeek models (account or API Key).
 bool catalogHasDeepSeek(ModelCatalog? catalog) =>
     catalog?.groups.any((g) => g.id.startsWith('deepseek') && g.models.isNotEmpty) ?? false;

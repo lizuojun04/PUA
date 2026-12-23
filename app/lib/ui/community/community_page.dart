@@ -1,8 +1,3 @@
-// 社区: the community hub. Curated content from community.json: picked plugins
-// (installed through the plugin market), prompt ideas that open a new
-// conversation, group links with QR codes, and news. Nothing users write is
-// hosted here.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -31,8 +26,6 @@ import 'community_widgets.dart';
 class CommunityPage extends ConsumerWidget {
   const CommunityPage({super.key, this.onOpenForum});
 
-  /// 「论坛」 at the top of the hub, opening the forum's home; null shows the
-  /// project card there instead.
   final VoidCallback? onOpenForum;
 
   @override
@@ -44,7 +37,6 @@ class CommunityPage extends ConsumerWidget {
     final hasTrendingPlugins = stats != null && stats.plugins.values.any((s) => s.hasCounts);
     final children = <Widget>[_Overview(onOpenForum: onOpenForum, tagline: feed?.tagline)];
     if (feed == null) {
-      // The bundled copy loads in a frame or two; nothing to spin for.
     } else if (feed.isEmpty && !hasTrendingPlugins) {
       children.add(
         EmptyView(
@@ -69,14 +61,12 @@ class CommunityPage extends ConsumerWidget {
   }
 }
 
-/// The page's lead: the forum when there is one, else the project itself.
 class _Overview extends StatelessWidget {
   const _Overview({required this.onOpenForum, required this.tagline});
 
   final VoidCallback? onOpenForum;
   final String? tagline;
 
-  /// The glyph's height in the 52 avatar circle.
   static const _markSize = 26.0;
 
   @override
@@ -96,7 +86,6 @@ class _Overview extends StatelessWidget {
       semanticLabel: l10n.botsProjectHome,
       leading: DecoratedBox(
         decoration: ShapeDecoration(color: colors.identity[0], shape: const CircleBorder()),
-        // Centred on its visual centre, not its box.
         child: Center(
           child: Transform.translate(
             offset: BrandMark.opticalShift(_markSize),
@@ -111,8 +100,6 @@ class _Overview extends StatelessWidget {
   }
 }
 
-/// 精选插件: the picks found in the official or community market index, each
-/// opening the market's detail sheet.
 class _Plugins extends ConsumerWidget {
   const _Plugins({required this.picks});
 
@@ -212,8 +199,6 @@ class _Plugins extends ConsumerWidget {
   }
 }
 
-/// 玩法: two columns of prompt tiles; a tap opens a new conversation with the
-/// prompt in the composer (not sent).
 class _Prompts extends ConsumerWidget {
   const _Prompts({required this.prompts});
 
@@ -235,7 +220,6 @@ class _Prompts extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            // SettingsSection's title column: 16 page inset + 8.
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Semantics(
               header: true,
@@ -260,7 +244,6 @@ class _Prompts extends ConsumerWidget {
   }
 }
 
-/// 更新动态: newest first; a row with a link opens it.
 class _Updates extends StatelessWidget {
   const _Updates({required this.updates});
 

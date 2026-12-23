@@ -42,8 +42,6 @@ class _Relay extends FakeRelayBackend {
   }
 }
 
-// Only image I/O is held. Connection publication runs through RelayHostLink,
-// RemoteConnectionController, activeConnectionProvider and ArtifactFiles.
 class _Reader implements WorkspaceImageReader {
   final calls = <(String, String)>[];
   final replies = <Completer<LoadedImage>>[];

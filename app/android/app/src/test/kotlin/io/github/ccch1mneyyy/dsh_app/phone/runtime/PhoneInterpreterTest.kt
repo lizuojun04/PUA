@@ -106,7 +106,6 @@ class PhoneInterpreterTest {
             var actual = target
             val reference = wait.nativeReference as? Native
             if (reference != null && target != null) {
-                // These fixtures supply their whole native candidate list. The driver owns G1 selection.
                 val expected = identity(target)
                 val matched = DispatchTargetMatch.resolve(expected, target.bounds, current.formatted.elements,
                     reference.frame.formatted.elements.count { identity(it) == expected },
@@ -140,7 +139,6 @@ class PhoneInterpreterTest {
             dispatchFailure?.let { return RuntimeDispatch(it.outcome, current, it.message) }
             wait.onBeforeDispatch?.invoke(current)
             if (nextFrames.isNotEmpty()) current = nextFrames.removeFirst()
-            // Driver snapshots may replace the reference cache; plans already bound their ids.
             references.clear()
             references[current.snapshot.id] = current
             return await(current, wait).copy(message = if (action is PlanAction.Collect) collectionMessage ?: dispatchMessage else dispatchMessage,
@@ -1014,7 +1012,6 @@ class PhoneInterpreterTest {
         }
     }
 
-    /** Two application windows exist, but the native capture stopped after the front one. */
     private fun targetWindowFrame(capturedCount: Int): RuntimeFrame {
         val windows = (1..2).map { id -> UiWindow(id, WindowKind.APP, "example.app$id", null, bounds,
             UiNode(bounds = bounds, children = listOf(button("next")))) }
@@ -1105,7 +1102,7 @@ class PhoneInterpreterTest {
                 else tap(expect = condition, optional = true)
             val result = execute(host, step)
             assertEquals(PlanOutcome.AMBIGUOUS, result.outcome)
-            assertTrue(result.candidates.isEmpty()) // Source labels are not current-screen candidates.
+            assertTrue(result.candidates.isEmpty())
             assertEquals(current.snapshot.text, result.screen)
             assertEquals(0, host.actions.size)
             assertEquals(1, host.observes)
@@ -1498,7 +1495,6 @@ class PhoneInterpreterTest {
 
     @Test fun aFailedReadRetainsThePreviousSafeObservation() {
         val host = Host(frame())
-        // The first action needs no pre-read; its returned screen is already safe.
         host.observeFailure = RuntimeStop(PlanOutcome.STOPPED, "disconnected")
         val result = execute(host, PlanStep(PlanAction.Key(PhoneAction.GlobalKey.BACK)), PlanStep(PlanAction.Read))
         assertEquals(PlanOutcome.STOPPED, result.outcome)
@@ -1693,7 +1689,6 @@ class PhoneInterpreterTest {
         assertEquals(1, host.observes)
         assertNotNull((host.actions.single() as PlanAction.Type).on)
         assertNull(result.steps.single().resolved)
-        // Evaluate both real compiler entries before asserting either result.
         val (prepared, direct) = compileTypedRun(plan, result)
         val diagnostic = "prepared=" + prepared.script?.steps + ", rejection=" + prepared.rejection +
             ", direct=" + (direct as? PhoneSkillScriptCompiler.Result.Ready)?.script?.steps
@@ -1903,7 +1898,6 @@ class PhoneInterpreterTest {
                 expectedTargets += listOf(if (scoped) 2 else 1)
             }
         }
-        // Both compilers and both scope shapes ran before either playback assertion.
         assertEquals(List(4) { PlanOutcome.NOT_FOUND }, oldReplays.map { it.outcome })
         assertEquals(List(4) { 0 }, oldReplays.map { it.actions })
         assertEquals(List(4) { PlanOutcome.DONE }, actualReplays.map { it.outcome })

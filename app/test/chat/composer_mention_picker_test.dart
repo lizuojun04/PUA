@@ -1,8 +1,3 @@
-// The `@` picker on the chat screen: what it lists (files, subagents,
-// conversations, recent picks first), filtering as the person types, picking
-// by tap / send key / hardware keys, opening folders, and what is sent.
-// Goldens: `flutter test --update-goldens test/chat/composer_mention_picker_test.dart`.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/state/mention_state.dart';
@@ -31,7 +26,6 @@ class _Sessions extends FakeSessions {
   Future<List<SessionSummary>> build() async => list;
 }
 
-/// The chat harness with conversations on this phone.
 class _Harness extends ChatHarness {
   _Harness(this._sessions, {super.session, super.states, super.settings});
   final _Sessions _sessions;
@@ -82,7 +76,6 @@ Future<void> _type(WidgetTester tester, String text) async {
   await tester.pump();
 }
 
-/// Past the palette's cross-fade.
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
@@ -111,10 +104,8 @@ void main() {
     final conversation = tester.getRect(find.text('修复登录重复提交'));
     expect(files.top, lessThan(subagent.top));
     expect(subagent.top, lessThan(conversation.top));
-    // Another workspace says where it is.
     expect(find.textContaining('notes · '), findsOneWidget);
     expect(find.text('lib/'), findsOneWidget);
-    // Discovery runs against the open conversation.
     expect(setup.carrier.argsOf('fileReferences/list').first, {'agentId': 'main', 'query': ''});
     expect(setup.carrier.argsOf('sessionReferenceResolver/candidates').first, {'agentId': 'main', 'query': ''});
   });
@@ -135,7 +126,6 @@ void main() {
     expect(find.byType(MentionPicker), findsNothing);
     expect(setup.harness.controllers['main']!.sent, isEmpty);
 
-    // The rest of the message, then a real send: the wire text goes out.
     draft.value = TextEditingValue(
       text: '${draft.text}为什么报错',
       selection: TextSelection.collapsed(offset: draft.text.length + 4),
@@ -152,8 +142,6 @@ void main() {
     await _type(tester, '@mai');
     expect(find.text('main.dart'), findsOneWidget);
 
-    // Before the new lookup's debounce: the previous row has no authority
-    // over this query. As on a first lookup, Send can send the literal text.
     await tester.enterText(find.byType(TextField), '@missing');
     await tester.pump();
     await tester.tap(find.byIcon(AppIcons.send));
@@ -170,8 +158,7 @@ void main() {
     await tester.tap(find.text('修复登录重复提交'));
     await _settle(tester);
     expect(_draft(tester).text, '${formatSessionMention('login', '修复登录重复提交')} ');
-    expect(find.text('修复登录重复提交'), findsOneWidget); // the chip
-    // Picked lately: first under 「最近」 on the next bare @.
+    expect(find.text('修复登录重复提交'), findsOneWidget);
     await _type(tester, '@');
     expect(find.text('最近'), findsOneWidget);
     final recent = tester.getRect(find.descendant(of: find.byType(MentionPicker), matching: find.text('修复登录重复提交')));
@@ -188,9 +175,7 @@ void main() {
     expect(_draft(tester).text, '@lib/');
     expect(find.text('main.dart'), findsOneWidget);
     expect(find.text('ui/'), findsOneWidget);
-    // A path lists files only.
     expect(find.text('对话'), findsNothing);
-    // Picking the folder row itself makes a folder chip.
     await tester.tap(find.text('ui/'));
     await _settle(tester);
     expect(_draft(tester).text, '@lib/ui/ ');
@@ -202,7 +187,6 @@ void main() {
     await setup.pump(tester);
     await tester.tap(find.byType(TextField));
     await _type(tester, '@d');
-    // README.md (marked), lib/main.dart, lib/ui/login page.dart, …
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);

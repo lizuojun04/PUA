@@ -1,22 +1,7 @@
-// pua conversation viewer (docs/design/sharing.md). One source,
-// three ways a conversation arrives ([boot]):
-//
-//   - a `.dshgo` file picked or dropped on the landing page (site/share/);
-//   - the app's 「导出为网页」: this script inlined into one self-contained
-//     page with the file in it (app/tool/make_replay_viewer.py →
-//     app/lib/share_code/replay_viewer.g.dart);
 //   - a hosted link `https://<host>/c/<id>#k=<key>`: the page fetches
-//     `/api/v1/c/<id>` and decrypts it here with the key after `#`, which the
-//     browser never sends (AES-256-GCM, `DSG1` + IV + ciphertext, gzip inside).
-//
-// Reads a conversation share code (deflate-raw + SHA-256 checksum, the same
-// format as app/lib/share_code/share_codec.dart), checks the pictures against
-// their names, then renders and replays it. Nothing is uploaded or stored;
-// data only ever reaches the page as text nodes and data: URLs.
 'use strict';
 
 (function (root) {
-  // A non-browser runtime may expose a default navigator; keep tests in Chinese.
   var browserLanguage = typeof document !== 'undefined' && typeof navigator !== 'undefined' ? navigator.language || '' : '';
   var lang = !browserLanguage || /^zh/i.test(browserLanguage) ? 'zh' : 'en';
   if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
@@ -176,7 +161,6 @@
   var MAX_TOOL_TEXT = 64000;
   var IMAGE_TYPES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'image/gif': 1 };
 
-  // ── Decoding ───────────────────────────────────────────────────────────
 
   function b64urlToBytes(s) {
     if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new Error('format');
@@ -227,9 +211,6 @@
 
   async function sha256(bytes) { return new Uint8Array(await root.crypto.subtle.digest('SHA-256', bytes)); }
 
-  /** The checked JSON object inside `<data>.<sum>`. Without SubtleCrypto
-   *  (an old browser, a page opened from disk somewhere strict) the checksum
-   *  can't be checked; [opts.trust] accepts the body then. */
   async function decodeCode(code, opts) {
     opts = opts || {};
     if (typeof DecompressionStream === 'undefined') throw new Error('browser');
@@ -248,7 +229,6 @@
     return json;
   }
 
-  /** A `.dshgo` file's text (or a bare code): {code, kind, name, assets}. */
   function readEnvelope(text) {
     var t = String(text).trim();
     if (t.charAt(0) !== '{') return { code: t, assets: null };
@@ -265,7 +245,6 @@
 
   function num(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v) : null; }
 
-  // Keep the UTF-16 budget without cutting a valid surrogate pair.
   function textPrefix(v, end) {
     var last = v.charCodeAt(end - 1);
     var next = v.charCodeAt(end);
@@ -323,7 +302,6 @@
     }
   }
 
-  /** Validates a decoded conversation body (as ConversationShare.fromJson). */
   function readConversation(json) {
     if (typeof json.v !== 'number' || json.v < 1) throw new Error('format');
     if (json.v > BODY_VERSION) throw new Error('newer');
@@ -347,8 +325,6 @@
     };
   }
 
-  /** Pictures from `assets` that the conversation uses and whose bytes match
-   *  their names, as data: URLs. */
   async function readAssets(raw, conv, opts) {
     var out = {};
     if (!raw) return out;
@@ -371,7 +347,6 @@
     return out;
   }
 
-  /** A conversation from a `.dshgo` file's text (or a bare code). */
   async function openFile(text, opts) {
     var env = readEnvelope(text);
     var json = await decodeCode(env.code, opts);
@@ -380,12 +355,9 @@
   }
 
 
-  // ── Hosted links ──────────────────────────────────────────────────────
 
-  var MAGIC = [0x44, 0x53, 0x47, 0x31]; // "DSG1"
+  var MAGIC = [0x44, 0x53, 0x47, 0x31];
 
-  /** The `.dshgo` text inside a hosted blob: `DSG1` + 12-byte IV + AES-GCM
-   *  ciphertext (tag included) of the gzipped file. */
   async function decryptHosted(buffer, keyText) {
     var bytes = new Uint8Array(buffer);
     if (bytes.length < 4 + 12 + 16) throw new Error('format');
@@ -410,7 +382,6 @@
     return text;
   }
 
-  /** Fetches and opens a hosted conversation. */
   async function openHosted(id, keyText, fetchImpl) {
     var res;
     try {
@@ -430,7 +401,6 @@
     return opened;
   }
 
-  // ── Replay pacing (app/lib/ui/replay/replay_timeline.dart) ──────────────
 
   var PACE = {
     gapKnee: 500, gapRate: 0.2, maxGap: 1600, maxGapBeforePrompt: 900,
@@ -480,7 +450,6 @@
     return [0, 0];
   }
 
-  /** {beats: [{start, think, end}], turnEnds: {index: time}, duration}. */
   function timeline(entries) {
     var beats = [];
     var lastEndOrig = 0, lastEndV = 0, prevStartOrig = 0, prevStartV = 0;
@@ -518,7 +487,6 @@
     return { beats: beats, turnEnds: turnEnds, duration: duration };
   }
 
-  // ── DOM helpers ────────────────────────────────────────────────────────
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -559,13 +527,10 @@
     return svg;
   }
 
-  // ── Markdown (a safe subset; streaming-tolerant) ─────────────────────────
 
   var SAFE_URL = /^(https?:|mailto:)/i;
 
   function inline(text, parent) {
-    // Code spans first, then emphasis / links in the rest.
-    // Avoid lookbehind so older browsers can reach the compatibility message.
     var re = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|\*([^*\s][^*\n]*?)\*|(?:^|[\s(])_([^_\s][^_\n]*?)_(?=$|[\s).,!?;:])|\[([^\]\n]+)\]\(([^()\s]+)(?:\s+"[^"]*")?\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|\$([^$\n]+)\$/g;
     var at = 0;
     var m;
@@ -644,7 +609,6 @@
   }
 
   function list(lines, parent) {
-    // lines: [{indent, ordered, text, start}]
     var stack = [];
     lines.forEach(function (item) {
       while (stack.length && item.indent < stack[stack.length - 1].indent) stack.pop();
@@ -671,13 +635,12 @@
     var width = 0;
     for (var i = 0; i < line.length; i++) {
       if (line.charAt(i) === ' ') width++;
-      else if (line.charAt(i) === '\t') width += 4 - width % 4; // tab stops
+      else if (line.charAt(i) === '\t') width += 4 - width % 4;
       else break;
     }
     return width;
   }
 
-  /** What closes the code fence [line] opens (marker, length and indentation), or null. */
   function fenceCloser(line) {
     var fence = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
     if (!fence || (fence[1].charAt(0) === '`' && line.indexOf('`', fence[0].length) !== -1)) return null;
@@ -686,7 +649,6 @@
     return function (candidate) { return closing.test(candidate.trim()) && indentWidth(candidate) <= maxIndent; };
   }
 
-  /** A heading's text without its closing run of #s, which needs a space before it. */
   function headingText(s) {
     var t = s.trim(), k = t.length;
     while (k && t.charAt(k - 1) === '#') k--;
@@ -778,14 +740,13 @@
     flush();
   }
 
-  /** Text cut mid-stream, closed for display: an open code span or bold. */
   function repairStream(text) {
     var lines = text.split('\n');
     var closing = null;
     lines.forEach(function (l) {
       if (closing) { if (closing(l)) closing = null; } else closing = fenceCloser(l);
     });
-    if (closing) return text; // inside a code block: shown as code already
+    if (closing) return text;
     var last = lines[lines.length - 1];
     var ticks = (last.match(/`/g) || []).length;
     if (ticks % 2) last += '`';
@@ -795,11 +756,8 @@
     return lines.join('\n');
   }
 
-  /** The streaming caret at the end of the last text, however deep. */
   function caret(root) {
     var node = root;
-    // Down through blocks only (the text after a bold run belongs to its
-    // paragraph, not to the run).
     while (node.lastElementChild && /^(P|LI|OL|UL|BLOCKQUOTE|H[1-6]|DIV)$/.test(node.lastElementChild.tagName)) {
       node = node.lastElementChild;
     }
@@ -807,7 +765,6 @@
     node.appendChild(el('span', 'dv-caret'));
   }
 
-  // ── Code highlighting (keywords, strings, comments, numbers) ─────────────
 
   var KW = {
     js: 'async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new of return static super switch this throw try typeof var void while with yield interface type enum implements private public protected readonly as',
@@ -896,7 +853,6 @@
     return wrap;
   }
 
-  // ── Formatting ───────────────────────────────────────────────────────────
 
   var TONES = {
     bash: 0, pwsh: 0, job_output: 0, job_list: 0, job_kill: 0,
@@ -952,12 +908,7 @@
     return id.replace(/^deepseek-/i, 'DeepSeek-').replace(/-v(\d)/i, '-V$1').replace(/-pro$/i, '-Pro').replace(/-flash$/i, '-Flash');
   }
 
-  // ── The viewer ───────────────────────────────────────────────────────────
 
-  /**
-   * Mounts a conversation into [host]. opts: {assets, appLink, download,
-   * autoplay (default true)}. Returns {play, pause, seek, showAll, destroy}.
-   */
   function mount(host, conv, opts) {
     opts = opts || {};
     var assets = opts.assets || {};
@@ -965,7 +916,6 @@
     var plan = timeline(entries);
     var duration = plan.duration;
 
-    // Turn index of every entry (-1 before the first turn); a turn's parts.
     var turnOf = [];
     var current = -1;
     entries.forEach(function (e, i) { if (e.type === 'turn') current = i; turnOf.push(current); });
@@ -1040,7 +990,6 @@
       actions.appendChild(dl);
     }
     if (opts.fileText) {
-      // The file itself, for replaying (and going on) in the app.
       var save = el('button', 'dv-btn dv-secondary', tr('saveChat'));
       save.type = 'button';
       save.addEventListener('click', function () {
@@ -1060,7 +1009,6 @@
     page.appendChild(bottom);
     host.appendChild(page);
 
-    // ── State ──
     var now = 0;
     var speed = 1;
     var playing = false;
@@ -1068,9 +1016,9 @@
     var raf = 0;
     var lastTick = 0;
     var follow = true;
-    var rows = {};       // key → {el, sig}
-    var openKeys = {};   // keys the reader opened
-    var closedKeys = {}; // keys the reader closed (live groups)
+    var rows = {};
+    var openKeys = {};
+    var closedKeys = {};
     var todoOpen = false;
     var animate = false;
 
@@ -1092,7 +1040,6 @@
       return end != null && now >= end;
     }
 
-    // ── Rows ──
     function bubbleRow(e) {
       var row = el('div', 'dv-row dv-user');
       if (e.source && e.source !== 'user') row.appendChild(el('div', 'dv-source', e.source === 'goal' ? tr('goalResume') : e.source === 'schedule' ? tr('schedule') : tr('auto')));
@@ -1272,7 +1219,6 @@
       return row;
     }
 
-    // What the list shows at `now`: [{key, sig, build}].
     function model() {
       var out = [];
       var n = 0;
@@ -1281,7 +1227,6 @@
       while (i < n) {
         var e = entries[i];
         if (e.type === 'turn') {
-          // The turn's parts up to the next turn (or what has appeared).
           var j = i + 1;
           while (j < n && entries[j].type !== 'turn') j++;
           var closed = turnClosed(i) && e.end === 'completed';
@@ -1337,8 +1282,6 @@
     }
 
     function foldTurn(out, ti, to) {
-      // As the app's list: a turn folds only when it is one prompt's whole
-      // turn (a message sent while it ran keeps it open).
       var prompts = 0;
       for (var u = ti + 1; u < to; u++) if (entries[u].type === 'user') prompts++;
       var foot = footnote(entries[ti]);
@@ -1349,7 +1292,6 @@
       }
       var first = ti + 1;
       if (first < to && entries[first].type === 'user') { out.push(partOf(first)); first++; }
-      // The answer: the last reply with text, when no work follows it.
       var answer = -1;
       for (var i = to - 1; i >= first; i--) {
         var e = entries[i];
@@ -1373,7 +1315,6 @@
       if (answerThink) thoughts++;
       var keptParts = kept.map(function (k) { return partOf(k); }).filter(Boolean);
       if (tools === 0 && messages === 0 && procParts.length + (answerThink ? 1 : 0) <= 1) {
-        // A plain answer: its thinking pill is one line already.
         procParts.forEach(function (x) { out.push(x); });
         keptParts.forEach(function (x) { out.push(x); });
         if (answer >= 0) {
@@ -1414,7 +1355,6 @@
       return { key: 'r' + i, sig: 'a' + (foot || ''), build: function () { return replyRow(e, e.plain || e.text, false, true, foot); } };
     }
 
-    // ── Dock ──
     function renderDock() {
       var todos = null, goal = null, running = false;
       var n = 0;
@@ -1452,7 +1392,6 @@
           if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); }
         });
         dock.appendChild(row);
-        // A redraw during playback keeps keyboard focus on the row.
         if (refocus) row.focus({ preventScroll: true });
         if (todoOpen) {
           var ul = el('ul', 'dv-todos');
@@ -1618,7 +1557,6 @@
     return c;
   }
 
-  /** 「查看对话」: pick a `.dshgo` file or drop one anywhere on the page. */
   function opener(host, opts) {
     opts = opts || {};
     var selection = 0;
@@ -1675,15 +1613,11 @@
     document.addEventListener('drop', drop);
   }
 
-  /** Starts whichever page this is: the file inside it (the exported page),
-   *  a hosted link, or the file opener. */
   async function boot(host) {
     host = host || document.getElementById('dv-root');
     var data = document.getElementById('dshgo-data');
     var embedded = data ? data.textContent.trim() : '';
     try {
-      // The exported page has the file here; the template's own marker is
-      // split so filling it in can't touch this line.
       if (embedded && embedded !== '__DSHGO_' + 'DATA__') {
         var opened = await openFile(embedded, { trust: true });
         mount(host, opened.conversation, { assets: opened.assets, fileText: embedded });
@@ -1700,7 +1634,6 @@
         mount(host, hosted.conversation, {
           assets: hosted.assets,
           fileText: hosted.fileText,
-          // The app opens the same link (the key stays in the fragment).
           appLink: 'pua://' + location.host + location.pathname + location.hash
         });
         return;
@@ -1715,7 +1648,6 @@
     }
   }
 
-  /** An error's short text. */
   function errorText(e) {
     var m = String(e && e.message);
     return m === 'newer' ? tr('errorNewer')

@@ -1,6 +1,3 @@
-// Persist an actual failed driver boundary, then exit without graceful Agent
-// disposal (which intentionally cancels inbox on 0.3). The parent resumes the
-// same JSONL in a fresh Host. This is an abrupt process exit, not a power loss.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';

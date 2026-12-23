@@ -1,5 +1,3 @@
-// A failed rollback must be repaired before the live writer retries the same batch.
-// DSH_PREFIX=/path/to/patched-prefix node --test runtime/tests/jsonl-rollback-retry.test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';

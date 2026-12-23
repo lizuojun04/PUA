@@ -1,5 +1,3 @@
-// Bounded, same-publication-root transfers for the pet/adapter catalog.
-// Native R2 checksum verification keeps ZIPs out of the Worker's JS heap.
 import type { Env } from './env';
 import { ADAPTER_CAP } from './pet-catalog';
 
@@ -27,12 +25,9 @@ export const failureCode = (error: unknown): string => error instanceof PetMarke
 export const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 export const digest = async (bytes: Uint8Array) => hex(await crypto.subtle.digest('SHA-256', bytes));
 
-/** Never await cancellation: a tee sibling may still own the underlying source. */
 const cancel = (body: ReadableStream | null) => { void body?.cancel().catch(() => {}); };
 
 export async function upstream(base: string, relative: string, cap: number, size?: number): Promise<Response> {
-  // Callers construct these paths after validating the catalog; this is also a
-  // second guard against accidental external URLs, traversal and URL encoding.
   if (!/^[A-Za-z0-9._+/-]+$/.test(relative) || relative.startsWith('/') || relative.split('/').includes('..'))
     throw new PetMarketError('invalid-path');
   const response = await fetch(base + relative, {
@@ -79,9 +74,6 @@ export function storedAsset(object: R2Object | null, asset: MarketAsset): boolea
   return !!object && object.size === asset.size && !!object.checksums?.sha256 && hex(object.checksums.sha256) === asset.sha256;
 }
 
-// Migrated JSON may not carry R2's native SHA. Its bounded actual bytes still
-// have to pass checkJson; an explicitly supplied, wrong native SHA is never
-// treated as absent. Opaque ZIP/preview objects keep requiring a native SHA.
 function storedJsonMetadata(object: R2Object | null, asset: MarketAsset): boolean {
   return !!object && object.size === asset.size &&
     (!object.checksums?.sha256 || hex(object.checksums.sha256) === asset.sha256);
@@ -102,11 +94,6 @@ async function checkJson(bytes: Uint8Array, asset: MarketAsset, validateJson: (v
 
 export interface StoredJson { bytes: Uint8Array; etag: string; uploaded: Date }
 
-/** Existing objects can predate the current adapter profile. A native checksum
- *  proves their bytes, not their present semantics. Read and check the bounded
- *  complete JSON on every reuse/authorization; return the same verified bytes
- *  for serving so a later GET cannot substitute an unchecked representation.
- */
 export async function readStoredJson(env: Env, asset: MarketAsset,
   validateJson: (value: unknown) => boolean): Promise<StoredJson> {
   jsonSize(asset);
@@ -121,11 +108,6 @@ export async function readStoredJson(env: Env, asset: MarketAsset,
   return { bytes, etag: object.httpEtag, uploaded: object.uploaded };
 }
 
-/** Publish an immutable file once. A competing put cannot replace its bytes.
- *  R2 verifies sha256 before commit; FixedLengthStream rejects both a short
- *  and an oversized body, including a missing or dishonest Content-Length.
- *  JSON adapters are validated before upload, so they use the bounded buffer.
- */
 export async function mirrorAsset(env: Env, base: string, asset: MarketAsset, type: string,
   validateJson?: (value: unknown) => boolean, beforeTransfer?: (size: number) => void): Promise<void> {
   if (validateJson) jsonSize(asset);
@@ -156,8 +138,6 @@ export async function mirrorAsset(env: Env, base: string, asset: MarketAsset, ty
     let ended = false;
     const stop = () => {
       if (ended) return;
-      // Cancel through the owned reader even if a write is backpressured.
-      // pipeTo(signal) alone can wait for that pending write before canceling.
       void reader.cancel().catch(() => {});
       void writer.abort().catch(() => {});
       cancel(length.readable);
@@ -173,15 +153,12 @@ export async function mirrorAsset(env: Env, base: string, asset: MarketAsset, ty
       } catch (error) { stop(); throw error; }
       finally { ended = true; reader.releaseLock(); writer.releaseLock(); }
     })();
-    // Attach immediately: stream failure may win the race with R2.put.
     void pump.catch(() => {});
     try {
       result = await env.DL.put(key, length.readable, options);
       if (!result) stop();
       else await pump;
     } finally {
-      // On a rejected conditional put the readable might never be consumed.
-      // Aborting the pump cancels upstream and settles its rejected promise.
       stop();
     }
   }

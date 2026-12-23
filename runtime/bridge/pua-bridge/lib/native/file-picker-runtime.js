@@ -1,5 +1,3 @@
-// v1.3 selected files: authenticated same-host uploads, scoped to one tapped action.
-// These are read-only snapshots, not a sandbox for same-process Node plugins.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
 import { FILE_LIMITS as L, PICKER_TYPES } from './capabilities.js';
@@ -35,8 +33,6 @@ export class FilePickerRuntime {
     const actions = panel?.def.actions;
     return {
       origin: { uid: rec.uid, stamp: rec.stamp, kind, token: registration.token },
-      // Copy own functions before calling the action. A mutable actions object
-      // must not change the callback selected by an already running invocation.
       panel: panel && { token: panel.token, actions: new Map(Object.getOwnPropertyNames(actions ?? {}).map(k => [k, actions[k]])) },
       handler: handler && { token: handler.token, fn: handler.def },
     };
@@ -132,7 +128,6 @@ export class FilePickerRuntime {
     if ([...url.searchParams.keys()].some(k => !['stream', 'name', 'mediaType'].includes(k))
       || url.searchParams.getAll('name').length !== 1 || url.searchParams.getAll('mediaType').length > 1) return reject(400, 'bad-request', 'invalid upload metadata');
     const rawName = url.searchParams.get('name');
-    // Names are display labels, never paths. Neither the device URI nor its path crosses the wire.
     const name = truncateChars(cleanLine(rawName.split(/[\\/]/).at(-1) ?? '').replace(/[\u0000-\u001f\u007f]/g, ''), L.nameChars);
     const mediaType = url.searchParams.get('mediaType') ?? 'application/octet-stream';
     if (!name || !MIME.test(mediaType)) return reject(400, 'bad-request', 'invalid file name or media type');
@@ -141,7 +136,6 @@ export class FilePickerRuntime {
     const length = header === undefined ? undefined : Number(header);
     if (length !== undefined && (!Number.isSafeInteger(length) || length < 0 || length > L.bytes)) return reject(413, 'too-large', 'file exceeds 8 MiB');
     if (e.files.length >= e.maxFiles || (length !== undefined && e.bytes + length > L.totalBytes)) return reject(413, 'too-large', 'selection exceeds its count or byte budget');
-    // Unknown-length streams reserve the entire per-file cap; no unaccounted chunk list/copy.
     const capacity = length ?? Math.min(L.bytes, L.totalBytes - e.bytes);
     if (this.cacheBytes + capacity > L.cacheBytes) return reject(429, 'rate-limited', 'file upload memory budget exhausted');
     const buffer = Buffer.alloc(capacity);
@@ -200,8 +194,6 @@ export class FilePickerRuntime {
       signal: e.controller.signal, value: { status, files: e.files.map(f => this.metadata(f)) } };
     try {
       const result = await withTimeout(this.delivery.run(e, () => call(e.fn, { ...e.scope.scope }, event).then(result => {
-        // Own eager work even when metadata is invalid, the request is retired,
-        // or the callback settles after its timeout. Never start a lazy function.
         const deferred = splitPending(result);
         const work = deferred?.ok ? deferred.work : deferred ? result.result : undefined;
         if (typeof work?.then === 'function') work.then(undefined, () => {});

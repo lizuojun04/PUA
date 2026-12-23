@@ -1,4 +1,3 @@
-// Executes production ETS against real Linux descriptors. OH picker/URI/grants and Flutter are explicit doubles.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';

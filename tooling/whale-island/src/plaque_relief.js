@@ -3,11 +3,6 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { THEME_PRESETS } from './dna.js';
 import { createPlaqueSheenMaterial, mulberry32 } from './materials.js';
 
-// ============================================================================
-// Luxury Geometric Vector Glyph Strokes for True 3D Extruded Metal Relief!
-// Coordinates in normalized [0..1] x [0..1] cell (x: left->right, y: bottom->top)
-// Each glyph is an array of polylines (each polyline is [[x,y], ...]).
-// ============================================================================
 const GLYPH_STROKES = {
   '0': [[[0.18, 0.18], [0.18, 0.82], [0.34, 0.96], [0.66, 0.96], [0.82, 0.82], [0.82, 0.18], [0.66, 0.04], [0.34, 0.04], [0.18, 0.18]], [[0.32, 0.24], [0.68, 0.76]]],
   '1': [[[0.26, 0.78], [0.52, 0.96], [0.52, 0.04]], [[0.24, 0.04], [0.80, 0.04]]],
@@ -60,7 +55,6 @@ const GLYPH_STROKES = {
   '◆': [[[0.50, 0.82], [0.78, 0.50], [0.50, 0.18], [0.22, 0.50], [0.50, 0.82]]],
 };
 
-// Build a rounded-cap capsule 2D shape for one stroke segment
 function makeCapsuleShape(x0, y0, x1, y1, halfW) {
   const dx = x1 - x0;
   const dy = y1 - y0;
@@ -82,7 +76,6 @@ function makeCapsuleShape(x0, y0, x1, y1, halfW) {
   return s;
 }
 
-// Merge an array of non-indexed BufferGeometries into ONE single draw-call geometry!
 function mergeSimpleGeometries(geos) {
   let totalVerts = 0;
   const prepared = [];
@@ -109,9 +102,6 @@ function mergeSimpleGeometries(geos) {
   return out;
 }
 
-/**
- * Builds ONE merged true 3D beveled ExtrudeGeometry for a centered metallic relief string!
- */
 export function buildEmbossedTextGeometry(text, {
   charW = 0.088,
   charH = 0.13,
@@ -125,7 +115,6 @@ export function buildEmbossedTextGeometry(text, {
   const clean = String(text || '').toUpperCase().replace(/[^0-9A-Z@#.\-_:/?·◆ ]/g, '');
   if (!clean.trim()) return new THREE.BufferGeometry();
 
-  // Compute per-character advance widths (narrow punctuation looks luxury & kerning-balanced!)
   const advances = [];
   let totalW = 0;
   for (const ch of clean) {
@@ -172,9 +161,6 @@ export function buildEmbossedTextGeometry(text, {
   return geo;
 }
 
-/**
- * Builds a true 3D multi-faceted 5-point Star relief crest.
- */
 function buildStarCrestGeo(outerR = 0.082, innerR = 0.036, depth = 0.028) {
   const verts = [];
   const pts = [];
@@ -197,21 +183,15 @@ function buildStarCrestGeo(outerR = 0.082, innerR = 0.036, depth = 0.028) {
   return g;
 }
 
-/**
- * Builds a true 3D embossed miniature deepy-whale medallion crest!
- */
 function buildMiniWhaleCrestGeo() {
   const s = new THREE.Shape();
-  // Cute round chubby whale body + upturned forked fluke silhouette!
   s.moveTo(-0.072, -0.022);
   s.bezierCurveTo(-0.078, 0.036, -0.036, 0.068, 0.012, 0.064);
   s.bezierCurveTo(0.044, 0.060, 0.056, 0.024, 0.064, 0.016);
-  // Tail peduncle & upturned fluke
   s.bezierCurveTo(0.076, 0.028, 0.090, 0.056, 0.098, 0.052);
   s.bezierCurveTo(0.104, 0.046, 0.094, 0.024, 0.082, 0.010);
   s.bezierCurveTo(0.098, 0.016, 0.112, 0.008, 0.108, -0.004);
   s.bezierCurveTo(0.100, -0.018, 0.078, -0.014, 0.062, -0.018);
-  // Smooth flat cozy belly back to snout
   s.bezierCurveTo(0.036, -0.044, -0.054, -0.046, -0.072, -0.022);
   s.closePath();
 
@@ -227,10 +207,6 @@ function buildMiniWhaleCrestGeo() {
   return geo;
 }
 
-/**
- * Converts a grayscale heightfield canvas into a true Tangent-Space Sobel Normal Map!
- * Gives micro-engraved Chinese/English text and guilloché waves crisp 3D metallic lighting.
- */
 function heightCanvasToNormalMap(heightCanvas, strength = 2.6) {
   const w = heightCanvas.width;
   const h = heightCanvas.height;
@@ -282,10 +258,6 @@ function heightCanvasToNormalMap(heightCanvas, strength = 2.6) {
   return tex;
 }
 
-/**
- * Generates high-resolution 1536x320 luxury guilloché enamel bed + Sobel normal map + roughness map.
- * The big hero serial number, GitHub ID, and @handle float physically in TRUE 3D extruded metal above this bed!
- */
 function createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, starLit, themeKey }) {
   const theme = THEME_PRESETS[themeKey] || THEME_PRESETS.cream_studio;
   const metal = theme.metal;
@@ -305,7 +277,6 @@ function createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, s
 
   const rnd = mulberry32(4242 + (Number(serialNo) || 0));
 
-  // 1. Deep satin-enamel dark luxury metal bed
   const bg = c.createLinearGradient(0, 0, W, H);
   if (starLit) {
     bg.addColorStop(0, metal.plaqueBg[0]);
@@ -322,10 +293,9 @@ function createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, s
   hc.fillStyle = '#505050';
   hc.fillRect(0, 0, W, H);
 
-  rc.fillStyle = starLit ? '#929292' : '#b8b8b8'; // matte-satin recessed bed
+  rc.fillStyle = starLit ? '#929292' : '#b8b8b8';
   rc.fillRect(0, 0, W, H);
 
-  // 2. Swiss-watch guilloché subtle diamond wave texture across enamel bed
   c.strokeStyle = starLit ? 'rgba(255, 224, 158, 0.042)' : 'rgba(200, 214, 232, 0.028)';
   c.lineWidth = 1.4;
   hc.strokeStyle = '#626262';
@@ -342,13 +312,11 @@ function createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, s
     hc.stroke();
   }
 
-  // Fine hairline horizontal metal brush strokes
   for (let y = 0; y < H; y += 3) {
     c.fillStyle = rnd() > 0.5 ? 'rgba(255,240,210,0.024)' : 'rgba(0,0,0,0.05)';
     c.fillRect(0, y, W, 1);
   }
 
-  // 3. Double engraved ornamental border with notched Art-Deco inner corners
   const frameCol = starLit ? metal.borderHex : '#8994a4';
   c.strokeStyle = frameCol;
   c.lineWidth = 5;
@@ -364,7 +332,6 @@ function createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, s
   rc.lineWidth = 7;
   rc.strokeRect(14, 14, W - 28, H - 28);
 
-  // Subtle top & bottom micro-engraved Chinese & collector captions (framing the 3D extruded metal text!)
   const validSerial = Number.isFinite(Number(serialNo)) && Number(serialNo) > 0
     ? Math.floor(Number(serialNo))
     : null;
@@ -390,13 +357,11 @@ function createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, s
     c.font = font;
     hc.font = font;
     rc.font = font;
-    // Soft carved contact shadow on enamel bed
     c.fillStyle = 'rgba(0,0,0,0.65)';
     c.fillText(txt, W / 2, y + 2, W - 400);
     c.fillStyle = starLit ? metal.subInk : '#aeb7c6';
     c.fillText(txt, W / 2, y, W - 400);
 
-    // Heightfield & mirror-polished roughness on micro-engraved letters
     hc.fillStyle = '#dadada';
     hc.fillText(txt, W / 2, y, W - 400);
     rc.fillStyle = '#383838';
@@ -420,9 +385,6 @@ function createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, s
   return { map, normalMap, roughnessMap };
 }
 
-/**
- * Creates the full Museum-Grade True 3D Embossed Collector Metal Plaque!
- */
 export function buildCollectorPlaque3D({
   serialNo = 42,
   githubId = 1048576,
@@ -455,19 +417,16 @@ export function buildCollectorPlaque3D({
     metalness: 0.65,
   });
 
-  // 1. Stepped Double-Beveled Heavy Collector Frame (3.56 x 0.56 x 0.10)
   const W = 3.56;
   const H = 0.56;
   const outerBezel = new THREE.Mesh(new RoundedBoxGeometry(W, H, 0.095, 4, 0.026), bezelMat);
   outerBezel.castShadow = true;
   group.add(outerBezel);
 
-  // Inner stepped recessed shadow channel
   const innerChannel = new THREE.Mesh(new RoundedBoxGeometry(W - 0.14, H - 0.10, 0.088, 3, 0.012), darkRecessMat);
   innerChannel.position.z = 0.009;
   group.add(innerChannel);
 
-  // 4 Physical Raised Beveled Metal Frame Rails framing the recessed enamel bed!
   const railD = 0.024;
   const railT = 0.026;
   const topRail = new THREE.Mesh(new RoundedBoxGeometry(W - 0.14, railT, railD, 2, 0.006), bezelMat);
@@ -480,7 +439,6 @@ export function buildCollectorPlaque3D({
   rightRail.position.x = W / 2 - 0.068;
   group.add(topRail, botRail, leftRail, rightRail);
 
-  // 4 Precision Slotted 3D Dome Corner Screws
   const slotMat = new THREE.MeshStandardMaterial({ color: '#1b140d', roughness: 0.65 });
   for (const [sx, sy] of [[-1.67, 0.205], [1.67, 0.205], [-1.67, -0.205], [1.67, -0.205]]) {
     const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.018, 16), bezelMat);
@@ -492,7 +450,6 @@ export function buildCollectorPlaque3D({
     group.add(screw, slot);
   }
 
-  // 2. Left 3D Coin Medallion: Multi-Faceted Raised Gold Star Crest!
   const starCrestMat = new THREE.MeshStandardMaterial({
     color: starLit ? '#ffe28a' : '#8d97a8',
     emissive: new THREE.Color(starLit ? '#ffaa2e' : '#000000'),
@@ -509,7 +466,6 @@ export function buildCollectorPlaque3D({
   starCrest.position.set(-1.42, 0, 0.058);
   group.add(leftCoinRing, leftCoinBase, starCrest);
 
-  // 3. Right 3D Coin Medallion: Embossed Miniature Deepy-Whale Silhouette Crest!
   const rightCoinRing = leftCoinRing.clone();
   rightCoinRing.position.set(1.42, 0, 0.056);
   const rightCoinBase = leftCoinBase.clone();
@@ -518,7 +474,6 @@ export function buildCollectorPlaque3D({
   whaleCrest.position.set(1.42, 0.002, 0.064);
   group.add(rightCoinRing, rightCoinBase, whaleCrest);
 
-  // 4. Recessed Luxury Guilloché Enamel Bed with True Sobel Normal Map + Roughness Map!
   const bedW = 3.36;
   const bedH = 0.46;
   const initBed = createLuxuryPlaqueBedMaps({ serialNo, githubId, handle, daysTogether, starLit, themeKey });
@@ -534,12 +489,10 @@ export function buildCollectorPlaque3D({
   bedMesh.position.z = 0.053;
   group.add(bedMesh);
 
-  // 5. Physical Raised 3D Metallic Hairline Divider Bar between top & bottom 3D embossed registers!
   const dividerBar = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.008, 0.014), bezelMat);
   dividerBar.position.set(0, -0.018, 0.058);
   group.add(dividerBar);
 
-  // 6. TRUE PHYSICAL 3D EXTRUDED EMBOSSED TYPOGRAPHY (Hero Serial + GitHub ID + @Handle!)
   const reliefTextHolder = new THREE.Group();
   reliefTextHolder.position.z = 0.054;
   group.add(reliefTextHolder);
@@ -568,7 +521,6 @@ export function buildCollectorPlaque3D({
       : null;
     const cleanHandle = String(cfg.handle || 'STARGAZER').replace(/^@+/, '').trim().slice(0, 18) || 'STARGAZER';
 
-    // Top 3D Embossed Register: NO. 00042  ◆  ID #1048576
     const serialPart = lit && validSerial
       ? `NO. ${String(validSerial).padStart(5, '0')}`
       : 'NO. ?????';
@@ -591,7 +543,6 @@ export function buildCollectorPlaque3D({
     topReliefMesh.position.set(0, 0.056, 0);
     reliefTextHolder.add(topReliefMesh);
 
-    // Bottom 3D Embossed Register: @HANDLE
     const botStr = `@${cleanHandle}`;
     const botGeo = buildEmbossedTextGeometry(botStr, {
       charW: 0.064,
@@ -610,7 +561,6 @@ export function buildCollectorPlaque3D({
 
   rebuildEmbossedLetters({ serialNo, githubId, handle, starLit });
 
-  // 7. Subtle animated metallic diagonal sheen overlay across the enamel bed
   const sheenMat = createPlaqueSheenMaterial();
   sheenMat.uniforms.uColor.value.set(metal.rimHighlight);
   sheenMat.uniforms.uLit.value = starLit ? 1.0 : 0.18;

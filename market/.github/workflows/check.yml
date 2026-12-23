@@ -35,7 +35,6 @@ jobs:
             if(pr.state!=='open'){core.info('PR #'+pr.number+' already closed/merged; nothing to do');return;}
             if(pr.base.ref!=='main'||pr.base.repo.full_name!==context.repo.owner+'/'+context.repo.repo) throw new Error('Expected an open PR to main');
             core.setOutput('pr',String(n));core.setOutput('head',pr.head.sha);core.setOutput('base',pr.base.sha);
-      # Only trusted base scripts/dependencies run with a token. Never checkout PR code.
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.resolve.outputs.base }}

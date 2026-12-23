@@ -1,4 +1,3 @@
-// Executed inside the generated override tree against the installed filesystem service.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, symlink, rm } from 'node:fs/promises';
@@ -62,9 +61,6 @@ test('filesystem delegation preserves guest aliases, no-follow and cancellation'
   await assert.rejects(ctx.fs.lstat('/workspace/outside-link', options, signal), { code: 'FS_ABORTED' });
   assert.equal(mappings, before, 'cancelled calls must not resolve guest paths');
 
-  // Exercise the public tool with its real Session and working-directory options.
-  // The installed subprocess owns host-path recognition, including roots below
-  // /tmp on Linux; guest temp remains a separate mount.
   const processTemp = join(base, 'process-temp');
   await mkdir(processTemp);
   await ctx.plugin(Subprocess, { workspaceRoots: [workspaceRoot], temporaryRoot: processTemp });
@@ -128,8 +124,6 @@ test('filesystem delegation preserves guest aliases, no-follow and cancellation'
     ['/./workspace/' + filename, 'workspace literal'],
     ['//./workspace/' + filename, 'workspace literal'],
     ['/./tmp/' + filename, 'temporary literal'],
-    // With Linux's real /tmp host root, this must stay a host path rather than
-    // being remapped below temporaryRoot. Other hosts retain their native path.
     ['/./' + join(workspaceRoot, filename).slice(1), 'workspace literal'],
   ];
   const results = [];
@@ -177,7 +171,6 @@ test('filesystem delegation preserves guest aliases, no-follow and cancellation'
   assert.equal(await readFile(join(base, 'outside'), 'utf8'), 'outside content');
   const ordinaryEditor = await editor('ordinary', { command: 'view', path: join(workspaceRoot, 'editor.txt') }, false);
   assert.equal(ordinaryEditor.isError, false, JSON.stringify(ordinaryEditor));
-  // Current Sessions may rely on WorkingDirectory's default without header.cwd.
   const defaultData = await ctx.sessionData.create('ios-guest-default-directory', {});
   const defaultSession = ctx.sessions.prepare(defaultData, { mode: 'create' });
   await defaultData.flush();

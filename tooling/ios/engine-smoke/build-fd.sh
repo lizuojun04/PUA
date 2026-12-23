@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Builds only the standalone fd observer, using the same simulator target as smoke.c.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="${1:?output executable}"

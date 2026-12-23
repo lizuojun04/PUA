@@ -1,6 +1,3 @@
-// The Theme Studio's full colour list: every colour a pack can override, for light and dark, with a HEX field
-// and a picker per row.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -211,7 +208,6 @@ const List<(String zh, String en, List<_Token> tokens)> _colorGroups = [
   ),
 ];
 
-/// The name the colour list gives [key]; null for a key it has no name for.
 String? studioColorName(String key, {required bool english}) {
   for (final (_, _, tokens) in _colorGroups) {
     for (final token in tokens) {
@@ -221,7 +217,6 @@ String? studioColorName(String key, {required bool english}) {
   return null;
 }
 
-/// The highlighter's own colour for a syntax role.
 const _syntaxScopes = {
   'syntaxKeyword': 'keyword',
   'syntaxString': 'string',
@@ -231,7 +226,6 @@ const _syntaxScopes = {
   'syntaxType': 'type',
 };
 
-/// The colour [key] shows in [theme] when the pack leaves it alone, where that can be told from the theme.
 Color? _defaultColor(String key, ThemeData theme, ThemePack pack) {
   final scheme = theme.colorScheme;
   final surfaces = theme.extension<DshSurfaces>()!;
@@ -287,15 +281,12 @@ Color? _defaultColor(String key, ThemeData theme, ThemePack pack) {
   };
 }
 
-/// The draft as a theme for one brightness, colours only (no loaded fonts).
 ThemeData studioThemeOf(ThemePack pack, {required bool dark}) {
-  // Under its own ID the draft would pick up the special-cased accent of the built-in it started from.
   final draft = pack.copyWith(id: 'draft-preview');
   final accent = AppAccent.fromThemePack(draft);
   return dark ? buildDarkTheme(accent: accent, themePack: draft) : buildLightTheme(accent: accent, themePack: draft);
 }
 
-/// The colour [key] has in the draft: the pack's own, or else what [theme] falls back to.
 Color? studioTokenColor(String key, ThemeData theme, ThemePack pack) {
   final overrides = theme.brightness == Brightness.dark ? pack.palette.dark : pack.palette.light;
   final own = overrides[key];
@@ -328,7 +319,6 @@ class _ThemeStudioColorsSheetState extends State<ThemeStudioColorsSheet> {
       for (final (_, _, tokens) in _colorGroups)
         for (final token in tokens) token.key,
     };
-    // Tokens the model gains later still get a row, under their own key.
     final rest = [
       for (final key in ThemeColorOverrides.tokenKeys)
         if (!known.contains(key)) (key: key, zh: key, en: key, useZh: '', useEn: ''),
@@ -451,7 +441,6 @@ class _ColorRow extends StatelessWidget {
               onTap: () => onPick(shown ?? scheme.primary),
               child: SizedBox.square(
                 dimension: 32,
-                // A colour of the pack's own fills the disc; one that is only followed sits small inside the ring.
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -510,8 +499,6 @@ class _ColorRow extends StatelessWidget {
   }
 }
 
-/// A small picker over hue, lightness, chroma and opacity. Resolves to the ARGB picked, or null when dismissed.
-/// [opacity] off is for a colour that has to stay solid.
 Future<int?> showStudioColorPicker(BuildContext context, {required Color initial, bool opacity = true}) =>
     showAppSheet<int>(
       context,

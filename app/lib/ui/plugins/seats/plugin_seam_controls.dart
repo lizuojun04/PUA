@@ -1,5 +1,3 @@
-// Opt-in overlays and reported whole-page seams in one plugin's details.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';

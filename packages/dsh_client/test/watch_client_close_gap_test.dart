@@ -38,8 +38,6 @@ void main() {
                       onError: (Object error) => streamErrors.add(error),
                       onDone: () => streamDone = true,
                     );
-                // onListen is suspended at the already-ready mux Future. Close
-                // synchronously retires the mux before that continuation opens.
                 await connected.close();
               } catch (error, stack) {
                 scenarioError = (error, stack);
@@ -53,8 +51,6 @@ void main() {
             },
           ),
         );
-        // Actual WebSocket/mux/carrier teardown is the observation boundary;
-        // never await the possibly orphaned watch's done event on the baseline.
         await scenarioFinished.future;
         if (scenarioError case final failure?) Error.throwWithStackTrace(failure.$1, failure.$2);
         expect(unhandled, isEmpty, reason: 'watch failures must belong to the returned stream');

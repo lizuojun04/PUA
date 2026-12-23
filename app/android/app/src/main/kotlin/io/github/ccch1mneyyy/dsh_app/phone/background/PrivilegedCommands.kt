@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** The shell commands the ADB and root paths run: fixed text plus the APK paths ApplicationInfo gives. */
 object PrivilegedCommands {
     fun appProcess(sourceDir: String, splitSourceDirs: List<String> = emptyList()): String {
         val paths = listOf(sourceDir) + splitSourceDirs
@@ -11,7 +10,6 @@ object PrivilegedCommands {
     private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 }
 
-/** `su -c` takes exactly one shell command on Magisk, KernelSU and APatch. */
 internal object RootCommands {
     fun appProcess(sourceDir: String, splitSourceDirs: List<String> = emptyList()): List<String> =
         listOf("su", "-c", PrivilegedCommands.appProcess(sourceDir, splitSourceDirs))

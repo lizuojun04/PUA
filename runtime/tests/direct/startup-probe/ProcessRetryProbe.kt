@@ -9,7 +9,6 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Two production process objects, following RuntimeController's failed-start disposal order. */
 fun main(args: Array<String>) {
     check(AndroidProcess.myUid() != 0) { "This probe requires an actual non-root UID" }
     val base = File(args[0])
@@ -75,9 +74,6 @@ fun main(args: Array<String>) {
         val firstFailure = launch(first)
         val firstSignalCount = Os.sentSignals
         if (firstFailure != null) {
-            // RuntimeController's startProcess catch executes these production
-            // methods and then drops its object reference. The controller itself
-            // is not instantiated by this bounded JVM probe.
             controllerReference?.failStart(firstFailure.message ?: firstFailure.javaClass.simpleName)
             controllerReference?.awaitExit()
         }

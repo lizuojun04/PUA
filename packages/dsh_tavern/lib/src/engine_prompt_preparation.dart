@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-// Infer only known wire dialects from the configured connection. A preset's
-// saved source or URL must never redirect the user's active connection.
 String _modelChatCompletionSource(TavernModelConfig config) {
   if (config.deepseek) return 'deepseek';
   final host = Uri.tryParse(config.baseUrl)?.host.toLowerCase() ?? '';
@@ -11,9 +9,6 @@ String _modelChatCompletionSource(TavernModelConfig config) {
   return 'custom';
 }
 
-// These preparation segments own no engine or store. The native driver keeps
-// its user/secret/reply adoption points between the same segments; authoring
-// supplies a detached turn, local variables, a fixed clock and its own RNG.
 String _preparePromptRegex(
   _MacroEnvironment environment,
   String input, {
@@ -64,9 +59,6 @@ String _preparePromptUser(_MacroEnvironment environment, String input, {List<Map
       const {},
     );
 
-// Native manual/group messages persist global macro effects before this
-// state initialization. Keep it separate from text preparation so that await
-// and its failure semantics stay at the native call site.
 Map<String, Object?> _prepareAppendedMessageState(
   Map<String, Object?> state,
   _MacroEnvironment environment, {
@@ -124,7 +116,6 @@ Future<WorldInfoResult> _evaluatePreparedWorld({
         for (final node in eligibleHistory) WorldInfoMessage(node.message.text, speaker: node.message.speaker),
       ],
       messageCount: messageCount,
-      // ST script.js passes getMaxPromptTokens(), excluding the response.
       maxContext: environment.maxContext - environment.maxResponse,
       tokenCount: counter.countText,
       random: environment.random,

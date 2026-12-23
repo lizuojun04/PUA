@@ -1,5 +1,3 @@
-// Real NativeCore/routes and HTTP/WS frames. Only the two public clocks and the
-// interval scheduler are controlled; no connection fields or deadlines are injected.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash, randomBytes } from 'node:crypto';
@@ -49,14 +47,11 @@ async function fixture(t, { hello = true } = {}) {
     });
   });
   const fail = (phase, cause) => {
-    // A parsed, legal Close is the result. Later transport events cannot replace it.
     if (cleaning || receivedClose) return;
     failure ??= cause instanceof FixtureError ? cause : new FixtureError(phase, cause);
     for (const waiter of waiters.splice(0)) { waiter.cancel(); waiter.reject(failure); }
   };
   const next = phase => {
-    // Earlier transport failure is still a fixture error. Events after a parsed
-    // Close were ignored by fail(), so they cannot hide its queued frame.
     if (failure) return Promise.reject(failure);
     if (queued.length) return Promise.resolve(queued.shift());
     if (receivedClose) return Promise.reject(new FixtureError(`${phase}: no frame after Close`));
@@ -82,14 +77,12 @@ async function fixture(t, { hello = true } = {}) {
     else queued.push(frame);
   };
 
-  // Registered before any resource or mock is created, including preparation failures.
   t.after(async () => {
     cleaning = true;
     t.diagnostic(JSON.stringify({ steps, sent, received, receivedClose,
       ...(failure ? { fixtureFailure: failure.message } : {}) }));
     const errors = [];
     const attempt = fn => { try { fn(); } catch (error) { errors.push(error); } };
-    // Routes owns only post-mock heartbeat handles. Clear those before restoring APIs.
     attempt(() => routes?.dispose());
     attempt(() => upgradeRequest?.destroy());
     for (const owned of sockets) attempt(() => owned.destroy());
@@ -100,7 +93,6 @@ async function fixture(t, { hello = true } = {}) {
     for (const timer of watchdogs) realClearTimeout(timer);
     watchdogs.clear();
     attempt(() => t.mock.reset());
-    // HTTP's own real handles must not be passed to the mocked clearInterval.
     if (server) {
       attempt(() => server.closeAllConnections());
       try {
@@ -136,7 +128,6 @@ async function fixture(t, { hello = true } = {}) {
     server.listen(0, '127.0.0.1', () => { server.off('error', reject); resolve(); });
   }), 'HTTP server listen');
 
-  // Both connection timestamps must be born in this domain, at monotonic zero.
   clock = { wall: Date.now(), mono: 0 }; wallOrigin = clock.wall;
   t.mock.method(Date, 'now', () => clock.wall);
   t.mock.method(performance, 'now', () => clock.mono);
@@ -167,7 +158,6 @@ async function fixture(t, { hello = true } = {}) {
             && typeof message === 'object' && typeof message.t === 'string', 'JSON message shape');
           deliver({ type: 'message', message });
         } else if (opcode === 9) {
-          // Deliberately do not auto-pong: the test owns its explicit inbound frames.
           deliver({ type: 'ping', payload: payload.toString('hex') });
         } else if (opcode === 8) {
           requireFixture(payload.length >= 2, 'server Close contains a status');

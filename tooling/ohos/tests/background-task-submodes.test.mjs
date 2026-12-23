@@ -7,7 +7,6 @@ import {pathToFileURL} from 'node:url';
 import {continuous} from './transient-task-fixture.mjs';
 import {audioCalls} from './background-audio-fixture.mjs';
 
-// Keep the production owners intact; substitute only their system imports.
 const directory=await fs.mkdtemp(path.join(os.tmpdir(),'background-task-'));
 after(()=>fs.rm(directory,{recursive:true,force:true}));
 for(const name of ['RemoteAudioTask','OhosSpeechCallBackground']){

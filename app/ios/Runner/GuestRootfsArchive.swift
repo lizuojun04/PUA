@@ -1,4 +1,3 @@
-// Apple SDK compilation and device execution have not been verified.
 #if canImport(CryptoKit)
 import CryptoKit
 #endif
@@ -44,8 +43,6 @@ final class GuestCancellation {
   }
 }
 
-/// Accepts only the pinned GNU tar profile, not arbitrary archives. Guest links
-/// are regular host files; their Linux type and ownership live in meta.db.
 struct GuestRootfsArchive {
   static let version = "3.24.4"
   static let downloadURL = URL(string: "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.4-aarch64.tar.gz")!
@@ -74,7 +71,6 @@ struct GuestRootfsArchive {
     }
   }
 
-  /// Caller must provide a newly created, unpublished and exclusively owned stage.
   static func extract(_ url: URL, to stage: URL, cancel: GuestCancellation, progress: Progress) throws {
     let files = FileManager.default
     let dataRoot = stage.appendingPathComponent("data", isDirectory: true)
@@ -103,7 +99,6 @@ struct GuestRootfsArchive {
       let checksum = try number(h, 148..<156)
       let actual = h.enumerated().reduce(UInt64(0)) { $0 + UInt64((148..<156).contains($1.offset) ? 32 : $1.element) }
       guard checksum == actual else { throw GuestFailure("archive", "Invalid tar header checksum.") }
-      // This GNU profile has no USTAR prefix field (the bytes have GNU meaning).
       let name = try field(h, 0..<100)
       let path = try normalized(name)
       guard paths[path] == nil else { throw GuestFailure("archive", "Duplicate tar member.") }
@@ -126,7 +121,6 @@ struct GuestRootfsArchive {
       guard type == 0o100000 || size == 0, !path.isEmpty || type == 0o040000 else {
         throw GuestFailure("archive", "Invalid tar member size or root type.")
       }
-      // The pinned archive lists parents first. No symlinks are made on the host.
       if !path.isEmpty {
         let parent = path.lastIndex(of: "/").map { String(path[..<$0]) } ?? ""
         guard paths[parent] == 0o040000 else { throw GuestFailure("archive", "Missing directory parent.") }

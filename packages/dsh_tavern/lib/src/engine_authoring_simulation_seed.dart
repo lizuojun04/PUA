@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-// Complete, detached inputs for a fresh temporary root. Runtime preview
-// projections cannot reconstruct archived source text, IDs or diagnostics.
 final class _AuthoringSimulationSeed {
   const _AuthoringSimulationSeed({
     required this.resources,
@@ -109,8 +107,6 @@ Future<void> _writeAuthoringSimulationSeed(
       case TavernAuthoringTargetKind.lorebook:
         await write('lorebooks/${target.id}.json', utf8.encode(text));
       case TavernAuthoringTargetKind.regexLibrary:
-        // Fresh-open uses the complete saved record, including its original
-        // compatibility decision. Import/recheck would change that evidence.
         await write('regex-library.json', utf8.encode(text));
       case TavernAuthoringTargetKind.preset:
         break;
@@ -154,8 +150,6 @@ String _bootstrapAuthoringSimulationStore(TavernEngine engine, _AuthoringSimulat
     engine._store.bootstrapGameplaySimulationData(seed.gameplay);
     return id;
   });
-  // File JSON and native runtime values are deliberately distinct. This new
-  // base has no live pending writes and uses only the temporary file owner.
   engine._globalVariables.commit(seed.global, engine._globalVariables.revision);
   engine._liveVariables[chatId] = (
     leaf: seed.history.lastOrNull?.message.nodeId,

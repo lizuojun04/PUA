@@ -1,10 +1,10 @@
 package io.github.ccch1mneyyy.dsh_app.files.saf
 
 object SafPermissionPolicy {
-    const val DIRECTORY = 0x1ed // 0755
-    const val FILE = 0x1a4 // 0644
-    const val SSH_DIRECTORY = 0x1c0 // 0700
-    const val SSH_FILE = 0x180 // 0600
+    const val DIRECTORY = 0x1ed
+    const val FILE = 0x1a4
+    const val SSH_DIRECTORY = 0x1c0
+    const val SSH_FILE = 0x180
 
     private val executableRoots = listOf(
         "/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin",
@@ -28,7 +28,6 @@ object SafPermissionPolicy {
             val name = guestPath.substringAfterLast('/')
             if (name.endsWith(".so") || ".so." in name || executable(prefix)) mode = mode or DIRECTORY
         }
-        // An inherited mode never grants group/other access in a private SSH directory.
         return if (ssh) mode and 0xfc0 else mode
     }
 

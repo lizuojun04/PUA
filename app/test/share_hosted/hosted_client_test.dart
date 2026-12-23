@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// A share host in memory, behaving like services/share-worker.
 class FakeHost {
   final blobs = <String, Uint8List>{};
   final tokens = <String, String>{};
@@ -162,7 +161,7 @@ void main() {
     await client.delete(link);
     expect(host.blobs.containsKey(link.id), isFalse);
     expect(host.requests.last.headers['Authorization'], 'Bearer ${link.deleteToken}');
-    await client.delete(link); // 404: already gone
+    await client.delete(link);
     await expectLater(
       client.download(link.url),
       throwsA(isA<HostedShareException>().having((e) => e.kind, 'kind', HostedShareError.gone)),

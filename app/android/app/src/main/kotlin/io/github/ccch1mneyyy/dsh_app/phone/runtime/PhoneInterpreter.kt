@@ -7,11 +7,9 @@ import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillPostconditions
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillSelectorProjection
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillClippedSources
 
-/** Sequential execution only; physical actions and their authorization stay in the host. */
 internal class PhoneInterpreter(
     private val host: RuntimeHost,
     private val progress: (RuntimeProgress) -> Unit = {},
-    /** The host retains source provenance when receipt text is combined. */
     private val joinReceipts: (List<String>) -> String = { it.joinToString("\n") },
 ) {
     fun run(plan: PhonePlan, remainingMs: () -> Long, legacy: Boolean = false, verificationOnly: Boolean = false): PhonePlanResult {
@@ -39,7 +37,6 @@ internal class PhoneInterpreter(
         fun rememberReference(selector: PlanSelector.Literal, reference: RuntimeFrame) =
             nativeEvidence.remember(selector, reference, replaceComplete = false)
         checkpoint()
-        // Bind before dispatch changes the latest screen. Failed bindings stop only at their own step.
         val prepared = try {
             plan.steps.map { step ->
                 val start = host.nowMs()
@@ -52,7 +49,7 @@ internal class PhoneInterpreter(
                     else if (target == null) Bound.Failed(PlanOutcome.NOT_FOUND,
                         target = requested.id > reference.lastReturnedElementId && reference.complete &&
                             reference.targetComplete && reference.formatted.hidden == 0)
-                    else if (target.coordinate != null) bindStep(step, ::rememberReference) // Existing latest OCR path; no retained native grant.
+                    else if (target.coordinate != null) bindStep(step, ::rememberReference)
                     else {
                         val issued = host.nativeReference(requested.screen)
                         if (issued == null) Bound.Failed(PlanOutcome.DENIED,
@@ -89,8 +86,6 @@ internal class PhoneInterpreter(
         val optionalEvidence = NativeGoneConditions.Evidence()
         for (scope in optionalScopes) nativeEvidence.origins[scope]?.let { optionalEvidence.origins[scope] = it }
         nativeEvidence.origins.keys.retainAll(observedSelectors.toSet())
-        // Keep origin facts only for this invocation's conditions and declared optional scopes.
-        // Native-only samples cannot prove absence after an earlier OCR observation.
         val knownOcrSelectors = mutableSetOf<PlanSelector>()
         fun rememberConditions(current: RuntimeFrame?) {
             if (current == null) return
@@ -159,7 +154,6 @@ internal class PhoneInterpreter(
                     else -> step.expect
                 }
                 val selector = selector(action)
-                // Binding an id also produces a Literal. Eligibility comes only from the request.
                 val dispatchSelector = (selector as? PlanSelector.Literal)?.takeIf {
                     !legacy && selector(original.action) is PlanSelector.Literal &&
                         (action is PlanAction.Tap || action is PlanAction.Type || action is PlanAction.Scroll)
@@ -187,7 +181,6 @@ internal class PhoneInterpreter(
                 val targetCoverage = targetFrame != null && targetFrame.complete && targetFrame.targetComplete && targetFrame.formatted.hidden == 0
                 fun missingTarget(): PhonePlanResult? {
                     if (step.optional && !targetCoverage) {
-                        // A previously observed native scope can prove local absence despite unrelated unread rows.
                         val scopedGone = selector is PlanSelector.Literal && selector.within != null && targetFrame != null &&
                             RuntimeConditions.check(PlanCondition.Gone(selector),
                                 if (targetFrame.targetComplete) targetFrame else targetFrame.copy(complete = false), previousFrame,
@@ -338,7 +331,6 @@ internal class PhoneInterpreter(
                     onNativeTargetMissing = if (item.native != null && step.optional)
                         ({ nativeTargetMissing = true }) else null,
                     onDispatchTargetObserved = if (item.native != null) { actual ->
-                        // Only the actual native selection may produce a new public canonical target.
                         dispatchRecordable = actual.selectorResolvedRecordable == true
                         targetRecordable = dispatchRecordable == true && actual.selectorResolved != null
                         resolved = actual.selectorResolved.takeIf { targetRecordable }
@@ -369,8 +361,6 @@ internal class PhoneInterpreter(
                     resolveMs, actMs = null, waitMs = null, completed = false, targetRecordable = targetRecordable,
                     resolvedReadPackages = resolvedReadPackages)
                 checkpoint()
-                // Preserve the OCR precheck and accept a newly proven local condition on this
-                // fresh read. Other native conditions retain their existing await path.
                 val publicCheck = if ((action is PlanAction.Read || action is PlanAction.Wait) && dispatchFrame != null) {
                     val ocr = dispatchFrame.formatted.elements.any { it.coordinate != null }
                     val partial = dispatchFrame.formatted.nativeRead != null &&
@@ -425,15 +415,12 @@ internal class PhoneInterpreter(
                         is ConditionCheck.Ambiguous -> return finish(PlanOutcome.AMBIGUOUS, number, verified.candidates, dispatchExpect = expectMetAtDispatch)
                     }
                 }
-                // Publish postconditions together only after the returned frame has passed
-                // every required check. Failed, skipped and unacknowledged steps keep none.
                 fun publishedCondition(value: PlanCondition?): PlanCondition? {
                     val public = value?.publicCondition() ?: return null
                     if (public == value) return public
                     val publicOcr = knownOcrSelectors.map {
                         (it as? PlanSelector.Literal)?.publicLiteral() ?: it
                     }.toSet()
-                    // The wire predicate can hold after its public ordinal no longer does.
                     return public.takeIf {
                         RuntimeConditions.check(it, frame!!, before, selectorFrames, publicOcr, nativeEvidence.origins) == ConditionCheck.Met
                     }
@@ -518,7 +505,6 @@ internal class PhoneInterpreter(
             else host.reference(id.screen)) ?: return Bound.Failed(PlanOutcome.NOT_FOUND)
         val complete = reference.complete && reference.targetComplete && reference.formatted.hidden == 0
         if (!complete) {
-            // Only the source id must be eligible; an outer literal may appear in a later frame.
             if (PhoneSelector.resolve(id, reference.formatted, reference.snapshot.id,
                     complete = false) is SelectorResolution.Ambiguous)
                 return Bound.Failed(PlanOutcome.AMBIGUOUS)

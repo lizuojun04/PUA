@@ -26,7 +26,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 
-/** Flutter bridge for the local runtime: MethodChannel `dsh/runtime`, EventChannel `dsh/runtime/events`. */
 class RuntimePlugin :
     FlutterPlugin,
     ActivityAware,
@@ -94,7 +93,6 @@ class RuntimePlugin :
         sink = null
     }
 
-    /** Called only by a bridge worker; Flutter remains free to collect and publish on main. */
     private fun refreshDiagnostics(): Boolean {
         if (!diagnosticsAttached || Looper.myLooper() == Looper.getMainLooper()) return false
         val done = CountDownLatch(1)
@@ -116,7 +114,6 @@ class RuntimePlugin :
         return success.get()
     }
 
-    // ActivityAware
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding
@@ -172,12 +169,9 @@ class RuntimePlugin :
             }
             "install" -> {
                 val controller = ensureController()
-                // Wait for the initial disk probe outside the monitor so worker completion cannot deadlock.
                 controller.awaitInitialProbe()
                 synchronized(controller) {
-                    // Reserve the same monitor as maintenance before starting its foreground service.
                     if (controller.rootMaintenanceBlocksRuntime()) return result.error("root_maintenance_active", null, null)
-                    // A second call must not end the running unpack's foreground service.
                     if (controller.phase == RuntimeController.Phase.INSTALLING) return result.error("install_busy", null, null)
                     val intent = Intent(appContext, DshService::class.java).setAction(DshService.ACTION_INSTALL)
                         .putExtra("upgrade", controller.statusSnapshot()["installedVersion"] != null)
@@ -333,7 +327,6 @@ class RuntimePlugin :
         else -> fallback
     }
 
-    /** The system's "ignore battery optimizations" dialog, else the closest settings page that opens. */
     private fun requestBatteryExempt(): Boolean {
         val packageUri = Uri.parse("package:${appContext.packageName}")
         val host = activity?.activity
@@ -351,10 +344,6 @@ class RuntimePlugin :
         return false
     }
 
-    /**
-     * The vendor's own page for [switch] when one resolves, else this app's system details page:
-     * `vendor`, `details`, or null when neither opened.
-     */
     private fun openVendorSettings(switch: VendorSettings.Switch): String? {
         val pm = appContext.packageManager
         val packageName = appContext.packageName
@@ -382,13 +371,11 @@ class RuntimePlugin :
         return if (launch(details)) "details" else null
     }
 
-    /** Whether the active network is metered (mobile data, a metered hotspot); null when unknown. */
     private fun networkMetered(): Boolean? = runCatching {
         val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         if (cm.activeNetwork == null) null else cm.isActiveNetworkMetered
     }.getOrNull()
 
-    /** Asks for READ/WRITE_EXTERNAL_STORAGE; answers with the resulting status map. */
     private fun requestStorage(result: MethodChannel.Result) {
         if (PhoneStorage.isGranted(appContext)) return result.success(PhoneStorage.status(appContext))
         val host: Activity = activity?.activity ?: return result.error("no_activity", "no foreground activity", null)
@@ -411,7 +398,6 @@ class RuntimePlugin :
         requestCoarseLocation(host, { result.success(protection.status()) }, { result.error(it, null, null) })
     }
 
-    /** Called by a foreground settings action, never by a preference update or the service. */
     internal fun requestRemoteLocation(result: MethodChannel.Result) {
         val host = activity?.activity ?: return result.success(false)
         if (!MainActivity.inForeground || pendingLocationResult != null) return result.success(false)
@@ -421,7 +407,6 @@ class RuntimePlugin :
         val hasBackground = protection.hasBackgroundLocation()
         if (isReady()) return result.success(true)
         if (hasCoarse || remoteCoarseRequested && !host.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)) {
-            // Launching settings does not mean permission has already been granted.
             openLocationSettings(host, locationDisabled = hasBackground)
             return result.success(false)
         }
@@ -432,8 +417,6 @@ class RuntimePlugin :
     }
 
     private fun requestCoarseLocation(host: Activity, onFinished: () -> Unit, onError: (String) -> Unit) {
-        // With target 28, the system may offer background access as part of the coarse request.
-        // Otherwise the user can grant it separately in the app's system settings.
         if (pendingLocationResult != null) return onError("location_request_pending")
         pendingLocationResult = onFinished
         try {

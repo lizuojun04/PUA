@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Build/install the signed XCTest helper. Pairing is imported in the app, where
-# the user explicitly chooses device Keychain or session memory storage.
-# This performs device changes only when the user explicitly runs this setup tool.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 DEVICE=""

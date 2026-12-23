@@ -4,7 +4,6 @@ import { PassThrough, Writable } from 'node:stream';
 const failure = (code, message) => Object.assign(new Error(message), { code });
 export const pythonCommandName = command => /^(?:\/(?:usr\/)?bin\/)?(python3?|pip)$/.exec(command)?.[1];
 
-/** Host-injected backend. No process-wide builtin patch and no platform spoof. */
 export function createPythonBackend({ native } = {}) {
   return {
     supports(command) { return pythonCommandName(command) !== undefined; },
@@ -38,7 +37,6 @@ export function createPythonBackend({ native } = {}) {
         child.exitCode = exitCode; child.signalCode = exitSignal;
         child.stdin.destroy(); child.stdout.end(); child.stderr.end();
         child.emit('exit', exitCode, exitSignal);
-        // Native completion must follow its final output callback.
         setImmediate(() => child.emit('close', exitCode, exitSignal));
       };
       child.kill = (name = 'SIGTERM') => {
@@ -49,7 +47,6 @@ export function createPythonBackend({ native } = {}) {
         requestedSignal = name; job?.cancel(name); return true;
       };
       const abort = () => child.kill('SIGTERM');
-      // Defer host entry so consumers can attach error/output listeners first.
       queueMicrotask(() => {
         try {
           if (inputError || requestedSignal || signal?.aborted) { finish({ exitCode: null, signal: requestedSignal ?? 'SIGTERM' }); return; }
@@ -73,7 +70,6 @@ export function createPythonBackend({ native } = {}) {
   };
 }
 
-/** Existing VirtualSubprocessRuntime job shape; collector is its OutputCollector factory. */
 export function createPythonRuntimeBackend({ native, createCollector } = {}) {
   const backend = createPythonBackend({ native });
   const live = new Set(), resourceFailures = new Set();

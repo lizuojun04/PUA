@@ -12,7 +12,6 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Actual Root/ADB reader and pending table. The codec marshals each request/response once. */
 internal class FramedMuxSession<R>(
     private val input: InputStream,
     private val output: OutputStream,
@@ -44,7 +43,6 @@ internal class FramedMuxSession<R>(
                 check(pending.size < 3)
                 val id = nextId++
                 pending[id] = future
-                // Register and queue in one order. Caller interruption cannot break this writer.
                 writer.execute {
                     try {
                         synchronized(lock) { if (closed) return@execute }
@@ -94,11 +92,10 @@ internal class FramedMuxSession<R>(
         writer.shutdown()
         deadlines?.shutdownNow()
         abandoned.forEach { it.completeExceptionally(IOException("deviceUnavailable")) }
-        onClosed() // Outside pending/writer locks; actual transport close wakes its sole reader.
+        onClosed()
     }
 
     companion object {
-        /** Root and ADB alike: a reply that never comes retires the channel instead of holding its caller. */
         const val REQUEST_DEADLINE_MS = 30_000L
     }
 }

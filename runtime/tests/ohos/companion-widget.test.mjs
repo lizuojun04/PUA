@@ -37,7 +37,6 @@ for (const stale of ['old revision', 'unscoped line', 'other archive']) {
     const current = await f.call(fields({ ...binding, line: '另一件新事', saidAt: noon + 1 }), 'update', reopened).done;
     assert.deepEqual(current, { value: true });
     assert.equal((await f.snapshot()).line, '另一件新事');
-    // A newer control revision also clears an old line when it only changes status.
     await f.call(fields({ ...binding, memoryControlRevision: 5, statusWaiting: '稍后见' }), 'update', reopened).done;
     const refreshed = await f.snapshot();
     assert.deepEqual([refreshed.line, refreshed.saidAt, refreshed.statusWaiting], [undefined, undefined, '稍后见']);

@@ -3,15 +3,7 @@ import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
 
-// dsh/native-files, after ohos/.../NativeFilesPlugin.ets and android/.../nativefiles/: the
-// system's own pickers and nothing more, so no photo library permission and no grant that
-// outlives the selection. One selection at a time, five minutes at most from the pick, read
-// a chunk at a time within a byte budget counted on what actually comes off the file.
-//
-// Unlike those two, photos can't be read in place: the picker's file is gone once its callback
-// returns, so a copy goes in tmp for the life of the selection and is removed with it.
 
-/// The hard limits, whatever a file says about itself (NativeFilePolicy.ets).
 private final class FileBudget {
   private static let chunk = 64 * 1024
 
@@ -21,7 +13,6 @@ private final class FileBudget {
   private var counts: [String: Int] = [:]
   private var total = 0
 
-  /// `own`: the app's own pick for its look, never a plugin's.
   init?(maxFiles: Int, maxBytes: Int, maxTotalBytes: Int, own: Bool) {
     let fileLimit = own ? 30 * 1024 * 1024 : 8 * 1024 * 1024
     let totalLimit = own ? fileLimit : 16 * 1024 * 1024
@@ -39,7 +30,6 @@ private final class FileBudget {
     sizes.allSatisfy { $0 >= 0 && $0 <= maxBytes } && sizes.reduce(0, +) <= maxTotalBytes
   }
 
-  /// One byte past the limit is what catches a file that grew or lied, even at the exact cap.
   func chunkSize(_ handle: String) -> Int {
     min(Self.chunk, maxBytes - (counts[handle] ?? 0) + 1, maxTotalBytes - total + 1)
   }
@@ -60,10 +50,8 @@ private final class SelectedFile {
   let mediaType: String
   let size: Int?
 
-  /// From the document picker: reached through its security scope, by the file coordinator.
   let scoped: Bool
 
-  /// Only touched on the channel's io queue.
   var input: FileHandle?
   var ended = false
 
@@ -88,7 +76,6 @@ private final class SelectedFile {
     return cut.isEmpty || cut == "." || cut == ".." ? "file" : cut
   }
 
-  /// What the name suggests, not a claim about the content.
   private static func mediaType(of name: String) -> String {
     let fallback = "application/octet-stream"
     let ext = (name as NSString).pathExtension
@@ -105,7 +92,6 @@ private final class FileSelection {
   var files: [SelectedFile] = []
   var active = true
 
-  /// Where this selection's copies of photos are.
   var folder: URL?
   var loads: [Progress] = []
 
@@ -119,7 +105,6 @@ private struct NativeFileFailure: Error {
   let code: String
 }
 
-/// What the picker's callbacks gather, on whatever queue each one comes.
 private final class PhotoCopies {
   private let lock = NSLock()
   private var files: [Int: SelectedFile] = [:]
@@ -158,7 +143,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
 
   private let channel: FlutterMethodChannel
 
-  /// One read or one close at a time; nothing queues up behind them.
   private let io = DispatchQueue(label: "dsh.native-files")
   private var selection: FileSelection?
   private var pending: FlutterResult?
@@ -183,7 +167,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
       default: result(FlutterMethodNotImplemented)
       }
     }
-    // Left by a process that died mid-selection.
     io.async { try? FileManager.default.removeItem(at: Self.copiesRoot) }
   }
 
@@ -195,7 +178,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     FlutterError(code: code, message: "file selection: \(code)", details: nil)
   }
 
-  // MARK: Picking
 
   private func pick(_ args: [String: Any], result: @escaping FlutterResult) {
     guard
@@ -231,12 +213,10 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     top.present(shown, animated: true)
   }
 
-  /// No photo library given, so no permission and no way to the rest of the library.
   private func makePhotoPicker(limit: Int, videos: Bool) -> UIViewController {
     var configuration = PHPickerConfiguration()
     configuration.selectionLimit = limit
     configuration.filter = videos ? PHPickerFilter.any(of: [.images, .videos]) : PHPickerFilter.images
-    // HEIC as JPEG, HEVC as H.264: what the launch screen's import and a plugin's host can read.
     configuration.preferredAssetRepresentationMode = .compatible
     let photos = PHPickerViewController(configuration: configuration)
     photos.delegate = self
@@ -276,13 +256,11 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     revoke()
   }
 
-  /// A swipe down on the sheet doesn't reach either picker's delegate on every iOS.
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     shownPicker = nil
     revoke()
   }
 
-  /// A file refused partway through a selection mustn't leave the earlier ones' scopes open.
   private static func documents(_ urls: [URL]) throws -> [SelectedFile] {
     var files: [SelectedFile] = []
     do {
@@ -319,7 +297,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     }
   }
 
-  /// Each load's callback has to copy before it returns.
   private func copyPhotos(_ results: [PHPickerResult], for picked: FileSelection) {
     let folder = Self.copiesRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
     picked.folder = folder
@@ -355,7 +332,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     try manager.createDirectory(at: folder, withIntermediateDirectories: true)
     let copy = folder.appendingPathComponent(UUID().uuidString)
     try manager.copyItem(at: url, to: copy)
-    // The picker's own file name says nothing a person would know; the photo's has no extension.
     let ext = url.pathExtension
     let base = suggested ?? "file"
     let name = ext.isEmpty || (base as NSString).pathExtension.caseInsensitiveCompare(ext) == .orderedSame ? base : "\(base).\(ext)"
@@ -364,7 +340,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
 
   private func photosCopied(_ copies: PhotoCopies, expected: Int, for picked: FileSelection) {
     guard selection === picked, picked.active else {
-      // Cancelled while a load was still writing.
       if let folder = picked.folder { io.async { try? FileManager.default.removeItem(at: folder) } }
       return
     }
@@ -382,7 +357,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     reply?(files.map(\.metadata))
   }
 
-  // MARK: Reading
 
   private func read(_ args: [String: Any], result: @escaping FlutterResult) {
     guard
@@ -409,7 +383,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     }
   }
 
-  /// Bytes, or nil at the end. Never empty: Dart takes an empty chunk as a broken provider.
   private static func chunk(of file: SelectedFile, in picked: FileSelection) throws -> Data? {
     if file.ended { return nil }
     let input = try file.input ?? openFile(file, in: picked)
@@ -424,8 +397,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     return data
   }
 
-  /// A document may only exist in the cloud so far: the coordinator waits for it, and `revoke`
-  /// can cancel the wait. The size is checked again here, on the file that's actually open.
   private static func openFile(_ file: SelectedFile, in picked: FileSelection) throws -> FileHandle {
     let input: FileHandle
     if file.scoped {
@@ -452,7 +423,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     return input
   }
 
-  // MARK: Ending
 
   private func refuse(_ code: String) {
     let reply = pending
@@ -461,8 +431,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
     reply?(Self.failure(code))
   }
 
-  /// Ends the selection now: a picker still up goes away with no answer but "nothing chosen", and
-  /// what it opened is closed once the read in progress is done.
   private func revoke() {
     expiry?.cancel()
     expiry = nil

@@ -1,5 +1,3 @@
-// API keys for Claude Code and Codex go through the vendored dsh-TUI stores
-// into a temporary home: no real CLI, credential file, key or network.
 import assert from 'node:assert/strict';
 import { credentialScopeOf } from '../agent-host/lib/agents/api-keys.js';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -20,7 +18,6 @@ function fixture(t, { realCodex = false } = {}) {
   delete process.env.OPENAI_API_KEY;
   delete process.env.CODEX_API_KEY;
   if (realCodex) {
-    // A codex that only answers --version: detection never starts its app-server.
     mkdirSync(join(root, 'bin'));
     const windows = process.platform === 'win32';
     process.env.CODEX_EXECUTABLE = join(root, 'bin', windows ? 'codex.cmd' : 'codex');
@@ -86,11 +83,9 @@ test('a Claude Code key becomes the active channel the backend reads, and only i
   assert.equal(channels.channels[0].env.ANTHROPIC_MODEL, 'deepseek-flash[1m]');
   assert.equal(channels.channels[0].env.ANTHROPIC_DEFAULT_HAIKU_MODEL, 'deepseek-flash[1m]');
   assert.doesNotMatch(readFileSync(join(f.dir('claude'), 'channels.json'), 'utf8'), /sk-test/);
-  // What the Claude backend resolves at spawn: the active channel and its token.
   const tokens = vendor.fileChannelTokens();
   assert.equal(tokens.read(channels.channels[0].tokenRef), KEY);
   if (process.platform !== 'win32') assert.equal(statSync(join(process.env.DSH_HOME, '.credentials.yaml')).mode & 0o777, 0o600);
-  // The account's remembered model does not follow the session onto the relay.
   assert.deepEqual(f.prefs('claude'), { effort: 'high' });
   assert.deepEqual((await f.row('claude')).apiKey, { id: 'deepseek', name: 'DeepSeek' });
 });
@@ -102,7 +97,6 @@ test('an official Codex key is a channel whose model the next session starts on;
   const channel = f.channels('codex').channels[0];
   assert.deepEqual([channel.baseUrl, channel.tokenRef, channel.models], ['https://api.openai.com/v1', `CHANNEL_PUA_${f.scope}_CODEX_OPENAI_TOKEN`, { 'gpt-5.5': 'gpt-5.5' }]);
   assert.equal(f.prefs('codex').model, 'gpt-5.5');
-  // Codex reads the channel token through the host the hub hands it.
   await f.row('codex');
   assert.equal(f.hosts.codex.tokenStore.read(channel.tokenRef), KEY);
 
@@ -130,7 +124,6 @@ test('the real Codex detection takes the key as its credential, and drops it bac
 test('removing a key erases its token and nothing another channel stored', async t => {
   const f = fixture(t);
   mkdirSync(process.env.DSH_HOME, { recursive: true });
-  // dsh-TUI's own Claude channel of the same name shares the credential store.
   writeFileSync(join(process.env.DSH_HOME, '.credentials.yaml'), 'refs:\n  CHANNEL_KIMI_TOKEN: tui-token\n');
   await f.run({ op: 'api-key-save', backend: 'claude', name: 'Kimi', baseUrl: 'https://api.moonshot.cn/anthropic', key: KEY });
   await f.run({ op: 'api-key-save', backend: 'claude', name: 'api.example.com', baseUrl: 'https://api.example.com', key: 'sk-other-key-1234' });

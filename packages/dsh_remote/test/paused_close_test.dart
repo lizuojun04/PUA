@@ -59,7 +59,6 @@ void main() {
           expect(events.whereType<RemoteConnectionState>().last.phase, RemoteConnectionPhase.closed);
         }
       } finally {
-        // Even the failing baseline must release its pending close before teardown.
         await sub.cancel();
         await closing.timeout(const Duration(seconds: 2));
       }

@@ -1,9 +1,3 @@
-// 创意工坊 › 发现 and the item's detail sheet (ui/workshop/workshop_browse.dart,
-// workshop_item_sheet.dart): what each catalogue state looks like, that a
-// failed refresh keeps the rows, that installing goes through the controller
-// (and a refusal is said), the replacement question, and that nothing on
-// screen is an error code.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -130,7 +124,6 @@ class FixedInstall extends WorkshopInstallController {
   void cancel() => cancels++;
 }
 
-/// The controller hands these out; a page test only needs one to pass back.
 class FakeRequest implements WorkshopReplacementRequest {
   FakeRequest(this.entry);
 
@@ -231,7 +224,6 @@ Future<(FixedCatalog, FixedInstall)> pump(
       ),
     ),
   );
-  // A running install spins a ring for ever: step past the first frames instead.
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -515,17 +507,14 @@ void main() {
     expect(find.text('颜值在线'), findsOneWidget);
     expect(find.descendant(of: find.byType(WorkshopItemSheet), matching: find.text('230')), findsOneWidget);
 
-    // Tap like button -> count updates to 19 in both the sheet and underlying card.
     await tester.tap(find.byType(EngagementLikeButton));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(WorkshopItemSheet), matching: find.text('19')), findsOneWidget);
 
-    // Tap reaction chip -> count updates to 10.
     await tester.tap(find.text('颜值在线'));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(WorkshopItemSheet), matching: find.text('10')), findsOneWidget);
 
-    // Tap a tag chip inside the detail sheet -> closes sheet and filters browse list by that tag.
     await tester.tap(find.text('治愈').last);
     await tester.pumpAndSettle();
     expect(controller.state.tag, '治愈');
@@ -579,12 +568,10 @@ void main() {
     expect(find.byType(WorkshopThemePreviewSheet), findsOneWidget);
     expect(find.byType(ThemeStudioPreview), findsOneWidget);
 
-    // Toggle "应用到全 App 试看" ON -> themePreviewOverrideProvider becomes active.
     await tester.tap(find.byKey(const ValueKey('workshop-theme-preview-apply-switch')));
     await tester.pumpAndSettle();
     expect(container.read(themePreviewOverrideProvider)?.pack.name, 'Cobalt Codex');
 
-    // Tap "结束预览" -> override is 100% cleared and temp directory is deleted!
     await tester.tap(find.byKey(const ValueKey('workshop-theme-preview-stop')));
     await tester.pumpAndSettle();
     for (var i = 0; i < 20 && tempDir.existsSync(); i++) {
@@ -625,7 +612,6 @@ void main() {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     addTearDown(tester.view.reset);
 
-    // Mirror app.dart: root MaterialApp watches themePreviewOverrideProvider with real animations enabled.
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -668,7 +654,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('workshop-theme-preview-apply-switch')));
     await tester.pumpAndSettle();
 
-    // Stop preview and pump mid-exit animation frames: root theme rebuilds must NEVER flash EmptyView / retry.
     await tester.tap(find.byKey(const ValueKey('workshop-theme-preview-stop')));
     await tester.pump();
     expect(find.byType(EmptyView), findsNothing);

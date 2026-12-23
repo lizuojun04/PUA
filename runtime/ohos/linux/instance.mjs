@@ -12,8 +12,6 @@ const privateFile = info => info.isFile() && info.nlink === 1n && (info.mode & 0
 const exact = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
-// Names an explicit discard gives entries it has taken out of the instance
-// namespace. Such an entry is garbage: never an instance, never resumed.
 const discarded = /^\.discard-[A-Za-z0-9_-]+$/;
 
 export function cleanGuestClose(value, epoch) {
@@ -66,9 +64,6 @@ async function directoryIdentity(fs, name, handle, saved) {
   if (!named.isDirectory() || !held.isDirectory() || canonical !== name || !same(named, held) || (saved && !same(held, saved))) throw fail('ERR_OHOS_LINUX_DIRECTORY_IDENTITY', 'Linux private directory identity changed');
   return held;
 }
-// Opens the fixed private root, tightens only that verified inode to 0700 and
-// takes the real native flock on its fixed `.lock`. On failure every
-// descriptor opened here is closed again, which also releases the flock.
 async function lockRoot(fs, directory, lockExclusive) {
   const lockPath = join(directory, '.lock');
   let root, lock;
@@ -98,9 +93,6 @@ async function lockRoot(fs, directory, lockExclusive) {
     throw cause;
   }
 }
-// A directory goes recursively (fs.rm never follows a link inside it). Any
-// other entry, a planted symlink included, is unlinked by name: never opened,
-// never followed, so nothing outside the root can be touched.
 async function removeEntry(fs, path) {
   if ((await fs.lstat(path)).isDirectory()) await fs.rm(path, { recursive: true, force: true });
   else await fs.unlink(path);
@@ -110,9 +102,6 @@ async function removeDiscarded(fs, directory, names, verifyRoot, root) {
   if (names.length) await root.sync();
 }
 
-// All paths are fixed below the host-captured private root. The real native
-// flock is held until retirement AND metadata handling finish; its inode is
-// never replaced. fs is injectable only for precise persistence fault tests.
 export async function openLinuxInstance({ directory, manifest, lockExclusive }, { fs = promises } = {}) {
   checkRoot(directory, lockExclusive);
   const expected = assetIdentity(manifest);
@@ -142,16 +131,12 @@ export async function openLinuxInstance({ directory, manifest, lockExclusive }, 
     try { await file.writeFile(JSON.stringify(value) + '\n'); await file.sync(); }
     finally { await file.close(); }
     await fs.rename(pending, join(path, name));
-    // A failure here does NOT undo rename. The caller reports an unconfirmed
-    // checkpoint; the next process validates the current visible record only.
     await instance.sync();
   }
   async function persist(next) { await write('instance.json', next); record = next; }
   try {
     ({ root, lock, rootInfo, verifyRoot } = await lockRoot(fs, directory, lockExclusive));
     const listed = (await fs.readdir(directory)).filter(name => name !== '.lock');
-    // Conservative until a discard interrupted by a crash is finished: its
-    // leftovers are deleted under this lock before anything counts as data.
     existing = listed.length > 0;
     await removeDiscarded(fs, directory, listed.filter(name => discarded.test(name)), verifyRoot, root);
     const names = listed.filter(name => !discarded.test(name));
@@ -176,8 +161,6 @@ export async function openLinuxInstance({ directory, manifest, lockExclusive }, 
       } finally { if (file) await file.close(); }
       if (!same(record.root, rootInfo) || !same(record.instance, instanceInfo)) throw fail('ERR_OHOS_LINUX_DIRECTORY_IDENTITY', 'Retained Linux directory identity changed');
       await bindTarget();
-      // Mutable target bytes have no template checksum. Immutable boot copies
-      // do, and are verified anew before a resumed VM opens any disk.
       for (const key of ['bios', 'kernel', 'tools']) {
         const file = await fs.open(join(path, key + '.bin'), constants.O_RDONLY | constants.O_NOFOLLOW);
         try {
@@ -231,8 +214,6 @@ export async function openLinuxInstance({ directory, manifest, lockExclusive }, 
       await verify(); await fs.rm(path, { recursive: true, force: true }); await root.sync();
     },
     async release() {
-      // Closing this descriptor releases flock. Call only once native resources
-      // are confirmed retired; process death still relies on durable dirty state.
       const failures = [];
       for (const handle of handles()) try { await handle.close(); } catch (cause) { failures.push(cause); }
       if (failures.length) throw new AggregateError(failures, 'Linux instance descriptor release failed');
@@ -240,12 +221,6 @@ export async function openLinuxInstance({ directory, manifest, lockExclusive }, 
   });
 }
 
-// The explicit, user-confirmed way out of a retained instance that cannot be
-// resumed. Under the same real flock and root/lock identity checks as
-// openLinuxInstance, every entry but `.lock` is first renamed to `.discard-*`
-// (root fsync), so a crash can never leave half an instance that might be
-// resumed; then each is removed without following links (root fsync again).
-// The root and the `.lock` inode stay. The next open installs afresh.
 export async function discardLinuxInstance({ directory, lockExclusive }, { fs = promises } = {}) {
   checkRoot(directory, lockExclusive);
   const { root, lock, verifyRoot } = await lockRoot(fs, directory, lockExclusive);
@@ -264,7 +239,6 @@ export async function discardLinuxInstance({ directory, lockExclusive }, { fs = 
     return { removed: names.length };
   } catch (cause) { failed = true; throw cause; }
   finally {
-    // Closing the lock descriptor releases flock.
     const failures = [];
     for (const handle of [lock, root]) try { await handle.close(); } catch (cause) { failures.push(cause); }
     if (failures.length && !failed) throw new AggregateError(failures, 'Linux root descriptor release failed');

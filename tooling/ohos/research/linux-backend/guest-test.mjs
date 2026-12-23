@@ -19,7 +19,6 @@ try{
  if(mode==='disconnect'){
   const job=backend.spawn(spec(['python3','-c','import time;print("started",flush=True);time.sleep(60)'],{stdio:{stdin:'ignore',stdout:'pipe',stderr:'pipe'}}));
   await once(job.stdout,'data');
-  // Explicit test seam still uses the real 912 native session/socket.
   ownedSocket.destroy();
   await assert.rejects(job.done,{code:'ERR_OHOS_LINUX_UNKNOWN'});await assert.rejects(job.waitForExit(),{code:'ERR_OHOS_LINUX_UNKNOWN'});
   check('real transport loss retains unknown live owner',backend.state==='quarantined'&&backend.live.size===1);

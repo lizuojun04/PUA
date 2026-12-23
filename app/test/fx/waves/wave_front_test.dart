@@ -1,7 +1,5 @@
 // Portions derived from Libraries.dev Distortion waves (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// The original's WaveFrontTests, ported: the timeline, the rim's lumps and the
-// dots are plain maths, the same in both.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -23,7 +21,6 @@ WaveFront at(double seconds, {DistortionWaveStyle s = style, Offset? focus}) =>
 
 double hypot(double x, double y) => math.sqrt(x * x + y * y);
 
-/// The farthest point of the screen in the field's own metric.
 double farthest(WaveFront f) => hypot(button.center.dx * f.squash, button.center.dy);
 
 List<WaveParticle> particlesOf(DistortionWaveStyle s) => [for (var i = 0; i < s.particleCount; i++) WaveParticle(i, s)];
@@ -107,7 +104,6 @@ void main() {
     expect(open.origin.dx, greaterThan(button.center.dx + 40));
     expect(open.tilt, greaterThan(0.1));
 
-    // The front is further up the screen on the touched side.
     double frontHeight(double x, WaveFront f) {
       var y = f.origin.dy;
       while (y > 0) {
@@ -149,7 +145,6 @@ void main() {
     const easing = DistortionWaveEasing(0.22, 1, 0.36, 1);
     expect(easing(0), 0);
     expect(easing(1), 1);
-    // The curve's parameter at 1/2 gives x = 0.3425, y = 0.875 by hand.
     expect(easing(0.3425), closeTo(0.875, 0.0001));
     expect(easing.transform(0.3425), closeTo(0.875, 0.0001));
   });
@@ -292,7 +287,6 @@ void main() {
         expect(f.origin.dx, closeTo(avatar.center.dx, 0.001));
         expect(f.origin.dy, closeTo(avatar.center.dy, 0.001));
         expect(f.ring, isTrue);
-        // The token itself is held out of the wave.
         expect(f.hold, closeTo(32, 0.001));
       }
       expect(ring(center.anticipation).radius, closeTo(32, 0.01));
@@ -345,7 +339,6 @@ void main() {
     WaveFront side(double seconds, {Offset? focus}) =>
         WaveFront(progress: seconds / sideways.duration, source: edge, size: screen, style: sideways, focus: focus);
 
-    /// How far inside the front a point is: above 0 the front has passed it.
     double passed(Offset p, WaveFront f) {
       final dx = p.dx - f.origin.dx;
       final dy = p.dy - f.origin.dy;
@@ -388,7 +381,6 @@ void main() {
 
   group('style', () {
     test('duration covers the slowest part', () {
-      // 0.5 + max(1.368, 2.68, 3.12, 2.19)
       expect(style.duration, closeTo(3.62, 1e-9));
       expect(DistortionWaveStyle.center.duration, closeTo(0.25 + 3.93, 1e-9));
     });

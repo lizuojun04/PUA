@@ -1,5 +1,3 @@
-// Real dsh web HTTP + remote.mux authorization, isolated HOME, no model requests.
-// DSH_PREFIX=<patched prefix> node runtime/tests/schedule-remote-origin-live.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
@@ -13,7 +11,6 @@ if (!process.env.DSH_PREFIX) throw Error('Set DSH_PREFIX to an isolated patched 
 const prefix = resolve(process.env.DSH_PREFIX);
 const { default: WebSocket } = await import(pathToFileURL(join(prefix, 'node_modules/ws/wrapper.mjs')));
 const home = await mkdtemp(join(tmpdir(), 'dsh-schedule-live-'));
-// Offline synthetic existing-profile fixtures; no execution or model calls.
 const { createAfterScheduleRecord } = await import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai/dsh-schedule/lib/index.js')));
 const seeded = {};
 for (const kind of ['new_once', 'new']) {
@@ -84,7 +81,6 @@ try {
   const request = { title: 'Synthetic live schedule', prompt: 'Never sent to a model in this test', timing: { kind: 'after', after_seconds: 86400 }, target: { kind: 'session', sessionId: 'schedule-live' } };
   const before = (await rpc('schedule/catalog')).value;
   assert.equal(before.length, 2, 'real Host loaded offline existing-profile fixtures');
-  // The official page's calls: no acting Session, so a person's own action. Nothing is asked.
   for (const target of [{ kind: 'session', sessionId: 'schedule-live' }, { kind: 'new_once' }, { kind: 'new' }]) {
     const create = await rpc('schedule/create', { request: { ...request, target } });
     assert.equal(create.ok, true, JSON.stringify(create));

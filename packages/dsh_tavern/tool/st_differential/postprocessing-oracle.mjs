@@ -1,6 +1,3 @@
-// Execute the real, fixed ST 1.19.0 converter on synthetic inputs.
-// Usage: node tool/st_differential/postprocessing-oracle.mjs /path/to/ST/src/prompt-converters.js
-// No browser host, substitute macro engine, or copied conversion algorithm.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import vm from 'node:vm';

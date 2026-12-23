@@ -1,9 +1,6 @@
 import Foundation
 import Security
 
-/// The widget receives only this bounded display snapshot, never a host,
-/// conversation ID, token or pairing record. Missing fields preserve the last
-/// displayed line; explicit null clears it, matching the Dart channel contract.
 struct CompanionSnapshot: Codable, Equatable {
   var name = ""
   var status = ""
@@ -63,8 +60,6 @@ struct CompanionSnapshot: Codable, Equatable {
   }
 }
 
-/// A dedicated shared Keychain group works for both development and release
-/// signing, without granting the widget access to the app's credential group.
 enum CompanionSnapshotStore {
   static let kind = "DSHCompanionWidget"
   private static let service = "dsh.companion.widget.snapshot.v1"

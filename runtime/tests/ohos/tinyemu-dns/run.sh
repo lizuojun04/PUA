@@ -1,5 +1,4 @@
 #!/bin/sh
-# Build the pinned slirp resolver with real SDK declarations and controlled network properties.
 set -eu
 archive=${1:?provide the locked TinyEMU archive}
 headers=${2:?provide the SDK directory containing net_connection.h}

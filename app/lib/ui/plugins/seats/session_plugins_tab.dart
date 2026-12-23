@@ -1,7 +1,3 @@
-// 对话详情 › 插件 (docs/design/plugin-seams.md): the conversation's plugin tabs
-// (`sidebar.right.pane.tab`) and plugin views (`conversation.view`). One fills
-// the page under its name; several are a list, each opening a page of its own.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,10 +11,6 @@ import '../../theme/app_icons.dart';
 import 'plugin_seat_page.dart';
 import 'seat_links.dart';
 
-/// The detail tab and its contents share one plan: the conversation's plugin
-/// tabs, then its plugin views. Without conversation tabs, global panels
-/// remain alongside those views; they keep their root scope even though
-/// this entry lives inside a conversation.
 final sessionPluginPlanProvider = Provider.autoDispose.family<SeatPlan, String>((ref, sessionId) {
   final tabs = ref.watch(seatPlanProvider(SessionPluginsTab.requestFor(sessionId)));
   final views = ref.watch(seatPlanProvider(SessionPluginsTab.viewsFor(sessionId)));
@@ -34,12 +26,9 @@ class SessionPluginsTab extends ConsumerWidget {
 
   final String sessionId;
 
-  /// The seat behind the tab; 对话详情 shows the tab only while it has
-  /// something to show.
   static SeatRequest requestFor(String sessionId) =>
       SeatRequest(slot: Slots.rightPaneTab, placement: SeatPlacement.page, sessionId: sessionId);
 
-  /// The seat of the conversation's plugin views.
   static SeatRequest viewsFor(String sessionId) =>
       SeatRequest(slot: Slots.conversationView, placement: SeatPlacement.page, sessionId: sessionId);
 
@@ -52,8 +41,6 @@ class SessionPluginsTab extends ConsumerWidget {
     final bundles = ref.watch(installedPluginsProvider.select((s) => s.value));
     final inventory = ref.watch(seatInventoryProvider);
 
-    // The tab's own title (`sidebar.right.pane.tab.title`), else the
-    // occupant's name.
     String name(SlotOccupant o) => seatEntryTitle(o, inventory: inventory, bundle: seatBundleOf(bundles, o.package));
 
     SeatRequest pageOf(SlotOccupant o) => SeatRequest(
@@ -110,8 +97,6 @@ class SessionPluginsTab extends ConsumerWidget {
   }
 }
 
-/// One plugin tab filling the page under its name; when its island can't
-/// come up, the way to DSH Web alone (it names the tab itself).
 class _SingleTab extends ConsumerStatefulWidget {
   const _SingleTab({required this.seat, required this.item, required this.name});
 
@@ -124,15 +109,11 @@ class _SingleTab extends ConsumerStatefulWidget {
 }
 
 class _SingleTabState extends ConsumerState<_SingleTab> {
-  /// The island that fell back.
   IslandSpec? _fallen;
 
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    // A native panel: under the tab's name, scrolling like the page. Its
-    // card is signed with the plugin's name; when that is the tab's name
-    // too, the card alone says it.
     if (item.mode == SeatMode.native) {
       final signed = ref.watch(nativePluginTitleProvider(item.occupant.package));
       return ListView(
@@ -176,8 +157,6 @@ class _SingleTabState extends ConsumerState<_SingleTab> {
   }
 }
 
-/// The tab's name over its content, on the 24 column of the page's group
-/// titles.
 class _TabName extends StatelessWidget {
   const _TabName(this.name);
 

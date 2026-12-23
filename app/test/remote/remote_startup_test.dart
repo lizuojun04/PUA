@@ -129,7 +129,6 @@ void main() {
     await c.pump();
     final prefs = await SharedPreferences.getInstance();
     expect(HostRef.decode(prefs.getString(ActiveHostController.prefsKey)), HostRef.local);
-    // Turned back on: the next launch has nothing stale to return to.
     await c.read(remoteAutoConnectProvider.notifier).set(true);
     final next = container();
     await loaded(next);

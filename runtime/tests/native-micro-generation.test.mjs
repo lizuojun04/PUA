@@ -1,4 +1,3 @@
-// Real NativeCore/routes, public registrations and WebSocket frames. Only Loader identity is a fixture.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {once} from 'node:events';
@@ -77,8 +76,6 @@ test('micro queued value cannot flush after replacement before deferred sweep',a
   t.mock.method(performance,'now',()=>mono);
   f.service.micro('caption',{data(scope,publish){emit=publish;publish({text:'first'});return()=>{cleanups++};}});
   f.subscribe('m');await f.next(m=>m.t==='micro.data');
-  // Freeze both producer clocks, not the WebSocket: queue within 100ms, replace,
-  // and drive its actual production timeout before setImmediate can sweep.
   t.mock.timers.enable({apis:['setTimeout'],now:0});
   emit({text:'queued old'});
   f.service.micro('caption',{data(scope,publish){publish({text:'new'});}});

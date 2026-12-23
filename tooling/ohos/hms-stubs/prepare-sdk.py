@@ -53,8 +53,6 @@ if not target.exists():
     temporary = Path(tempfile.mkdtemp(prefix='sdk-hms-preparing-', dir=work))
     version = temporary / '26.0.0'
     version.mkdir()
-    # Copy tools, not symlinks to their directories: the kit resolver uses its
-    # own real __dirname. Keep this prepared tree across repeated builds.
     shutil.copytree(sdk / 'ets', version / 'ets', symlinks=False)
     for part in ('js', 'native', 'toolchains'):
         (version / part).symlink_to(sdk / part, target_is_directory=True)
@@ -70,7 +68,6 @@ if not target.exists():
 if json.loads(marker.read_text())['key'] != key:
     raise RuntimeError(f'Incomplete private SDK: {target}')
 private_ets = target / '26.0.0/ets'
-# All copied public declarations/tools are part of this identity, not just stubs.
 expected = dict(public_files)
 expected.update({relative.as_posix(): digest for entry, relative, digest in inputs})
 actual = {}

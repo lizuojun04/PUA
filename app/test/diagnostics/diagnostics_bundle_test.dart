@@ -1,7 +1,3 @@
-// The diagnostics bundle: which files it holds, what they say, and that no
-// key or token survives into any of them. Also the exporter (cache file,
-// Downloads, share sheet) with fake Android ends.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -287,7 +283,6 @@ void main() {
           clock: () => at,
         );
         final first = make('first export', _at).saveToDownloads();
-        // Own errors immediately, including a failure before the native boundary.
         final outcome = first.then<Object>((value) => value, onError: (Object error) => error);
         addTearDown(() async {
           if (!held.release.isCompleted) held.release.complete();
@@ -370,7 +365,6 @@ class _Files extends FilesChannel {
   }
 }
 
-/// Models FilesPlugin opening its source on the worker after the channel call.
 class _HeldFiles extends FilesChannel {
   final entered = Completer<String>();
   final release = Completer<void>();

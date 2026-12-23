@@ -8,7 +8,6 @@ import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Real launch planning/spawn with harmless executables, not a guest engine. */
 fun main(args: Array<String>) {
     check(AndroidProcess.myUid() != 0)
     val case = args[1]
@@ -34,7 +33,6 @@ fun main(args: Array<String>) {
     for (name in listOf("preload.mjs", "dns.mjs", "modules.mjs", "native-addons.json")) {
         File(root, "opt/pua/direct/$name").apply { parentFile.mkdirs(); writeText("fixture") }
     }
-    // Minimal static ELF64 metadata for the real DirectLaunch planner.
     File(root, "opt/dsh/node_modules/@vscode/ripgrep-linux-x64/bin/rg").apply {
         parentFile.mkdirs()
         writeBytes(ByteArray(120).also {
@@ -63,7 +61,6 @@ fun main(args: Array<String>) {
     }.start()
     val pid = child.pid().toInt()
     Os.permittedSignalPids += pid
-    // The app fixture owns this child, not the CI runner's background services.
     Os.beforeStat = { observed -> if (observed != null && observed != pid) Os.foreignUid += observed }
     if (captured) {
         Os.ignoreSignals += pid

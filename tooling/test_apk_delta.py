@@ -94,14 +94,12 @@ class ApkDeltaTest(unittest.TestCase):
     def test_stored_and_deflated(self):
         base = self.zip("base.apk", [("a.bin", TEXT, STORED), ("b.bin", TEXT, DEFLATED), ("c.bin", TEXT, STORED)])
         new = self.zip("new.apk", [("a.bin", TEXT, STORED), ("b.bin", TEXT, DEFLATED), ("c.bin", TEXT, DEFLATED)])
-        # Same name and CRC-32, but compressed now: other bytes.
         self.assertEqual(sorted(self.copied(base, new)), ["a.bin", "b.bin"])
         self.round_trip(base, new)
 
     def test_same_header_fields_but_other_bytes_are_data(self):
         base = self.zip("base.apk", [("a.bin", TEXT, STORED)])
         new = self.zip("new.apk", [("a.bin", TEXT, STORED)])
-        # Same name, CRC-32, size and method in the headers; the bytes differ.
         raw = bytearray(base.read_bytes())
         raw[self.base_offsets(base)["a.bin"] + 100] ^= 0xFF
         base.write_bytes(bytes(raw))
@@ -199,7 +197,7 @@ class ApkDeltaTest(unittest.TestCase):
     def test_failed_apply_keeps_existing_output_and_part(self):
         base, _, patch = self.staging_inputs()
         damaged = bytearray(patch.read_bytes())
-        damaged[40] ^= 1  # A wrong target digest, after real output is written.
+        damaged[40] ^= 1
         patch.write_bytes(damaged)
         out = self.dir / "restored.apk"
         out.write_bytes(b"previous complete output")

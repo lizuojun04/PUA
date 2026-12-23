@@ -1,8 +1,5 @@
 import 'json.dart';
 
-// These management replies can repeat a draft, legacy inline credentials or
-// authorization URLs. Hide only these RPCs and their full snapshot shapes;
-// no stream-id cache is needed to protect late frames after cancellation.
 Object? redactMcpTrace(String channel, Object? value) {
   final frame = asMap(value);
   if (frame == null) return value;
@@ -32,7 +29,6 @@ const _privateRpc = {
   'connectors/saveServer',
   'connectors/removeServer',
   'connectors/setServerEnabled',
-  // Picked command lines run as written and may carry a secret argument.
   'connectors/scanImports',
   'connectors/importServers',
   'mcpManager/probe',

@@ -27,7 +27,6 @@ parentPort.on('message', ({ source, context, close }) => {
   };
   try {
     const encoded = JSON.stringify(JSON.stringify(context));
-    // Execute host adaptation and user code with explicit fresh __main__ globals.
     const program = `import json,types,sys\n${platform}\n_dsh_context=json.loads(${encoded})\n_dsh_install(_dsh_context)\n` +
       `_dsh_main=types.ModuleType('__main__')\nsys.modules['__main__']=_dsh_main\n` +
       `if 'scriptFile' in _dsh_context: _dsh_main.__file__=_dsh_context['scriptFile']\n` +

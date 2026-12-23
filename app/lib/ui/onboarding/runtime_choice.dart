@@ -1,6 +1,3 @@
-// The first-run question 「DSH 在哪里运行？」 — on this phone (install the runtime) or
-// on a remote host — with what each costs.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,38 +10,14 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'onboarding_scaffold.dart';
 
-/// Where DSH runs.
 enum RuntimeOption { local, remote }
 
-/// Two option cards and one 「继续」:
-///
-/// ```
-///   ▣  DSH 在哪里运行？
-///      之后可以在设置里更改
-///
-///   ╭──────────────────────────────────╮
-///   │ [▯]  本机                     ◉  │   ring + filled radio when chosen
-///   │      约 750 MB 存储 · …          │
-///   ╰──────────────────────────────────╯
-///   ╭──────────────────────────────────╮
-///   │ [▭]  远程主机  推荐           ○  │   「推荐」 only on a phone short of
-///   │      连接电脑或服务器上的 DSH    │    memory or storage
-///   ╰──────────────────────────────────╯
-///
-///   (            继续            )
-/// ```
-///
-/// The figures come from the device and the bundled manifest
-/// ([localFootprintProvider]). The suggested card starts chosen until the
-/// person picks one. A build without the native runtime
-/// ([LocalRuntimeState.available]) greys 本机 out and goes on with 远程主机.
 class RuntimeChoiceView extends ConsumerStatefulWidget {
   const RuntimeChoiceView({super.key, required this.onLocal, required this.onRemote, this.leading});
 
   final VoidCallback onLocal;
   final VoidCallback onRemote;
 
-  /// Top-left key, as [OnboardingScaffold.leading].
   final Widget? leading;
 
   @override
@@ -124,10 +97,6 @@ class _RuntimeChoiceViewState extends ConsumerState<RuntimeChoiceView> {
   }
 }
 
-/// One choice: a 40 glyph tile, title (with an optional 「推荐」 tag) over
-/// one line of detail, and a radio mark. [pad] on every side, so the glyph
-/// and the mark sit the same distance from their edges; the ring is drawn
-/// inside the edge and moves nothing.
 class RuntimeOptionCard extends StatelessWidget {
   const RuntimeOptionCard({
     super.key,
@@ -146,7 +115,6 @@ class RuntimeOptionCard extends StatelessWidget {
   final bool selected;
   final bool recommended;
 
-  /// Null: shown but not choosable, dimmed.
   final VoidCallback? onTap;
   final Color? detailColor;
 
@@ -155,7 +123,6 @@ class RuntimeOptionCard extends StatelessWidget {
   static const mark = 22.0;
   static const gap = 12.0;
 
-  /// The ring round the chosen card.
   static const ring = 2.0;
 
   @override
@@ -254,7 +221,6 @@ class RuntimeOptionCard extends StatelessWidget {
   }
 }
 
-/// A small soft tag beside a title (小标签, radius 8).
 class _Tag extends StatelessWidget {
   const _Tag(this.text);
 

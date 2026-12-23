@@ -1,5 +1,3 @@
-// Exercise the real native service and HTTP routes in an isolated Node process.
-// The Loader context is a fixture; no unhandled-rejection listener is installed.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -186,7 +184,6 @@ async function probe(mode) {
     }
     if (mode.startsWith('timed-out-')) {
       await started;
-      // Drive the production deadline without adding a real three-second CI wait.
       mock.timers.tick(core.limits.handlerTimeoutMs);
     }
     const response = await work;
@@ -253,7 +250,6 @@ async function probe(mode) {
       assert.equal(core.health.get('deferred-owner-test')?.consecutive ?? 0, 0);
     }
     if (mode === 'valid-stream-thenable-success') assert.equal(thenCalls, 1);
-    // An actual event turn lets a forgotten rejection reach Node's default handling.
     await nextTurn();
     const healthy = await invoke('healthy');
     assert.equal(healthy.status, 200);

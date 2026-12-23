@@ -1,6 +1,5 @@
 part of 'engine.dart';
 
-/// One synchronous database admission, retained across all later IO.
 final class _GameplayAdmission {
   const _GameplayAdmission(this.request, this.snapshot, this.settings, {this.newGroupCharacterIds});
   final TavernGameplayContext request;
@@ -156,7 +155,6 @@ List<_GameplayPackInput> _gameplayPackInputs(StoredGameplaySnapshot snapshot) =>
       ),
 ];
 
-/// Carries definitions, not a new state session or an initialized value.
 final class _GameplayRuntime {
   const _GameplayRuntime({
     required this.effectiveConfigId,
@@ -191,7 +189,6 @@ Future<_GameplayRuntime?> _prepareGameplayRuntime(
   if (!admission.hasActivePacks && !force) {
     return null;
   }
-  // The host can be an actual C2 candidate. Never replace it with a live read.
   final cards = <String, Map<String, Object?>?>{admission.hostCharacterId: hostData};
   for (final id in <String>{admission.request.characterId, ...admission.rosterCharacterIds}) {
     if (!cards.containsKey(id)) {
@@ -455,8 +452,6 @@ _GameplayRuntime _compileGameplayRuntime(
     try {
       compiled = _compileGameplayRuntime(id, vector, definitions, sourceMap);
     } on StateError {
-      // Missing host/definition rows are malformed persisted structure.
-      // This boundary does not catch failures of the SQL read above.
       throw const FormatException('Incomplete saved gameplay configuration.');
     }
     return (referenced: true, config: compiled, issues: []);
@@ -543,8 +538,6 @@ TavernTurnInspection _gameplayInspection(TavernTurnInspection inspection, _Gamep
     ? inspection
     : inspection.copyWith(state: {...inspection.state, 'admissionConfigId': config.effectiveConfigId});
 
-/// Only a settlement that was actually accepted can ensure new explanation
-/// data. The caller must already be inside its real state-adoption transaction.
 void _ensureAdoptedGameplay(
   TavernEngine engine,
   _Turn turn,

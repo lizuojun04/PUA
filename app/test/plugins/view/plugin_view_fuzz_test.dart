@@ -1,8 +1,3 @@
-// Fuzzing the plugin-view parser (and the dsh-ui fence parser it shares):
-// random and hostile JSON must never throw, never hang, and never produce a
-// view over its budget. A smaller batch is also drawn, to catch layout
-// errors the parser cannot see.
-
 import 'dart:collection';
 import 'dart:math';
 
@@ -14,13 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 import 'fixtures.dart';
 
-// Wall-clock thresholds are useful on an idle benchmark worker, but include
-// time the OS does not schedule this process. Keep the original gates opt-in:
-// flutter test --dart-define=DSH_FUZZ_BENCHMARK=true <this file>
 const _benchmark = bool.fromEnvironment('DSH_FUZZ_BENCHMARK');
 
-// Count input work, not elapsed host time. Lazy wrappers retain shared/cyclic
-// identity and never recursively copy the hostile 100000-level fixture.
 class _InputWork {
   _InputWork(this.limit);
   final int limit;
@@ -97,23 +87,21 @@ class _WorkList extends ListBase<Object?> {
 }
 
 DshUiParse _boundedParse(Object? view, {Object? data, DshUiProfile profile = DshUiProfile.panel, int? limit}) {
-  // Several passes over a byte-bounded template are allowed. Hostile data
-  // gets an explicit linear cap, independent of host scheduling and GC.
   final work = _InputWork(limit ?? profile.bytes * 8);
   return parseDshUiPluginUncached(work.wrap(view), data: work.wrap(data), profile: profile);
 }
 
 const _types = [
-  'stack', 'row', 'text', 'metric', 'chart', 'compare', 'steps', 'callout', //
-  'options', 'confirm', 'list', 'keyValue', 'progress', 'table', 'actions', //
+  'stack', 'row', 'text', 'metric', 'chart', 'compare', 'steps', 'callout',
+  'options', 'confirm', 'list', 'keyValue', 'progress', 'table', 'actions',
   'image', 'gauge', '', 'STACK',
 ];
 
 const _keys = [
-  'type', 'children', 'items', 'title', 'subtitle', 'trailing', 'label', //
-  'value', 'values', 'max', 'tone', 'caption', 'kind', 'categories', //
-  'series', 'name', 'rows', 'columns', 'align', 'options', 'selected', //
-  'multi', 'id', 'action', 'args', 'style', 'icon', 'src', 'alt', //
+  'type', 'children', 'items', 'title', 'subtitle', 'trailing', 'label',
+  'value', 'values', 'max', 'tone', 'caption', 'kind', 'categories',
+  'series', 'name', 'rows', 'columns', 'align', 'options', 'selected',
+  'multi', 'id', 'action', 'args', 'style', 'icon', 'src', 'alt',
   'aspect', 'text', 'status', 'detail', 'badge', r'$', 'item', '__proto__',
 ];
 
@@ -158,7 +146,6 @@ class _Gen {
     for (var i = 0; i < r.nextInt(7); i++) _keys[r.nextInt(_keys.length)]: value(depth),
   };
 
-  /// A fixture with a few values swapped for random ones.
   Object? mutate(Object? v, [int depth = 0]) {
     if (r.nextInt(8) == 0) return value(depth);
     if (v is Map) {
@@ -193,7 +180,6 @@ final _fixtures = <Object?>[
   partlyBroken,
 ];
 
-/// Every invariant a parsed view keeps, whatever went in.
 void _checkBudget(DshUiView view, PluginViewBudget budget) {
   final p = budget.profile;
   expect(view.nodes.length, lessThanOrEqualTo(p.nodes));
@@ -319,7 +305,6 @@ void main() {
       expect(result, isA<DshUiInvalid>());
       expect(_boundedParse(deep, limit: 4096), isA<DshUiInvalid>());
       if (_benchmark) expect(took, lessThan(const Duration(milliseconds: 200)));
-      // As fence text too (the model path).
       final text = '${'[' * 6000}${']' * 6000}';
       expect(() => parseDshUiUncached(text), returnsNormally);
     });
@@ -367,8 +352,6 @@ void main() {
       final took = timed(() => result = parseDshUiPluginUncached(view, data: data));
       expect(result, isA<DshUiParsed>());
       _checkBudget((result as DshUiParsed).view, PluginViewBudget.panel);
-      // Invalid list rows are currently scanned until a valid item limit is
-      // reached: retain that linear behavior, but reject repeated full walks.
       final bounded = _boundedParse(view, data: data, limit: 4 * 200000 + 32768);
       expect(bounded, isA<DshUiParsed>());
       _checkBudget((bounded as DshUiParsed).view, PluginViewBudget.panel);
@@ -440,9 +423,6 @@ void main() {
     });
   });
 
-  // Ten new seeds per test: a failure reports its bounded batch and exact seed.
-  // Replay the preceding seed so every original adjacent update is still tested.
-  // This retains all 120 seeds, profiles, actions and 50 ms virtual pumps.
   for (var start = 0; start < 120; start += 10) {
     testWidgets('random views draw without errors: seeds $start..${start + 9}', (tester) async {
       await loadTestFonts();

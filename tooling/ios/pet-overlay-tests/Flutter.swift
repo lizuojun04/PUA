@@ -1,6 +1,3 @@
-// Standalone simulator fixture only. Apple UIKit/AVKit are real. This shim
-// checks the native method-channel contract without embedding a Dart engine;
-// it is not a substitute for the normal Runner build with Flutter's headers.
 import Foundation
 
 public typealias FlutterResult = (Any?) -> Void

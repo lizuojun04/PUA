@@ -1,7 +1,3 @@
-// The feedback widgets: 「来自 ui.json」 + 「恢复默认」, the quiet 「界面配置」
-// row and its sheet, the remote skill install entry. Goldens in light and
-// dark for the row pair and both sheets.
-
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/ui/settings/settings_widgets.dart';
 import 'package:dsh_app/ui_config/ui_config.dart';
@@ -31,8 +27,6 @@ const _sample = '''
 }
 ''';
 
-/// A settings card the way a settings page uses the pieces: a switch row greyed out
-/// with the tag before its control, and the status row.
 class _Page extends ConsumerWidget {
   const _Page();
 

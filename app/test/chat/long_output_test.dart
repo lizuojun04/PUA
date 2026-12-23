@@ -1,5 +1,3 @@
-// A long tool output is clipped in the chat row and whole on its own page.
-
 import 'package:dsh_app/ui/chat/output_page.dart';
 import 'package:dsh_app/ui/chat/render/ansi_text.dart';
 import 'package:dsh_app/ui/chat/render/long_text.dart';
@@ -14,7 +12,6 @@ import 'support/sample_chat.dart';
 
 String _numbered(int lines) => [for (var i = 1; i <= lines; i++) 'line $i'].join('\n');
 
-/// Everything on screen as text: plain and rich text, and selectable text.
 String _shown(WidgetTester tester) => [
   ...tester.widgetList<RichText>(find.byType(RichText)).map((w) => w.text.toPlainText()),
   ...tester.widgetList<SelectableText>(find.byType(SelectableText)).map((w) => w.data ?? w.textSpan!.toPlainText()),
@@ -68,7 +65,6 @@ void main() {
     });
 
     test('a cut never lands inside an escape sequence or a surrogate pair', () {
-      // Every position in the long line is the start of an escape or an emoji half.
       final coloured = '\x1B[38;2;10;20;30mab' * 20000;
       final clip = clipLongText(coloured);
       expect(stripAnsi(clip.head), matches(RegExp(r'^(ab)*$')));
@@ -80,7 +76,6 @@ void main() {
     });
 
     test('a cut never lands inside a hyperlink (OSC) sequence', () {
-      // The letters of the address are not the end of the sequence: BEL or ST is.
       for (final end in ['\x07', '\x1B\\']) {
         final link = '\x1B]8;;https://example.com/a/long/path/to/somewhere$end';
         final clip = clipLongText('${link}x' * 6000);
@@ -91,11 +86,9 @@ void main() {
 
     test('the tail carries the colour that was on where it starts', () {
       final middle = _numbered(3000);
-      // Set in the head and never reset; set in the hidden middle; reset before the tail.
       expect(clipLongText('\x1B[31m$middle', ansi: true).tailSgr, '\x1B[31m');
       expect(clipLongText('$middle\n\x1B[1;32mgreen\n$middle', ansi: true).tailSgr, '\x1B[1;32m');
       expect(clipLongText('\x1B[31mred\x1B[0m\n$middle', ansi: true).tailSgr, isEmpty);
-      // Text that is not parsed as ANSI is left alone.
       expect(clipLongText('\x1B[31m$middle').tailSgr, isEmpty);
     });
   });
@@ -110,7 +103,6 @@ void main() {
       carry.advanceTo(text.indexOf('d'));
       expect(carry.prefix, isEmpty);
       carry.advanceTo(text.length);
-      // A reset that also sets a colour leaves the colour; a non-colour sequence is not carried.
       expect(carry.prefix, '\x1B[34m');
       expect(carry.escapeChars, text.length - 'abcdef'.length);
     });
@@ -129,7 +121,6 @@ void main() {
         };
       }
 
-      // Each of these leaves some state on; "X" is then rendered both ways.
       for (final before in [
         '\x1B[31m',
         '\x1B[1;3;4m\x1B[22m',
@@ -193,7 +184,6 @@ void main() {
     expect(find.byType(OutputPage), findsOneWidget);
     expect(find.text('输出'), findsOneWidget);
     expect(find.text('line 1', findRichText: true), findsOneWidget);
-    // Rows are built as they scroll into view, not all 5000 at once.
     expect(find.text('line 2500', findRichText: true), findsNothing);
 
     await tester.tap(find.byTooltip('跳到末尾'));
@@ -232,7 +222,6 @@ void main() {
     await tester.tap(find.text('查看全部'));
     await tester.pumpAndSettle();
     expect(find.text('命令'), findsOneWidget);
-    // The prompt is decoration: the full page (and its copy) is the command itself.
     expect(tester.widget<OutputPage>(find.byType(OutputPage)).text, command);
   });
 
@@ -260,7 +249,6 @@ void main() {
     await tester.pump();
     expect(find.text('failed', findRichText: true), findsOneWidget);
     expect(find.textContaining('\x1B', findRichText: true), findsNothing);
-    // The red set on the second line is still on for the third, which is its own row.
     Color? colourOf(String row) {
       final span = tester.widget<RichText>(find.text(row, findRichText: true)).text;
       Color? colour;
@@ -274,7 +262,6 @@ void main() {
     expect(colourOf('failed'), isNotNull);
     expect(colourOf('here'), colourOf('failed'));
     expect(colourOf('ok'), isNot(colourOf('failed')));
-    // Characters counted without the colour codes.
     expect(find.text('共 3 行 · 14 字'), findsOneWidget);
     await tester.tap(find.byTooltip('复制全文'));
     await tester.pump();
@@ -289,13 +276,9 @@ void main() {
     final rows = tester.widgetList<RichText>(find.byType(RichText)).map((w) => w.text.toPlainText()).toList();
     final body = rows.where((r) => RegExp(r'^(ab|cd)').hasMatch(r)).toList();
     expect(body, isNotEmpty);
-    // No row is the whole line, and no escape sequence was cut in half.
     expect(body.every((r) => r.length <= 4000 && RegExp(r'^[abcd]+$').hasMatch(r)), isTrue);
   });
 
-  // Preparing the rows is one pass over the text. Done once per row or per cut
-  // (which is what a search to the end of the text, or back to its start, amounts
-  // to) these sizes would take minutes rather than a moment.
   testWidgets('opening the full page stays one pass over a huge output', (tester) async {
     final sparse = '\x1B[31monce\n${'plain line\n' * 300000}end';
     await tester.pumpWidget(testApp(OutputPage(title: '输出', text: sparse, ansi: true)));
@@ -307,7 +290,6 @@ void main() {
     await tester.pump();
     expect(find.text('共 1 行 · 8,000,000 字'), findsOneWidget);
 
-    // Megabytes of digits after ESC[ are not a colour: plain text, in bounded rows.
     final runaway = '\x1B[${'1;' * 2000000}m tail';
     await tester.pumpWidget(testApp(OutputPage(key: UniqueKey(), title: '输出', text: runaway, ansi: true)));
     await tester.pump();

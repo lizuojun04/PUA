@@ -70,7 +70,6 @@ void main() {
       final oldApi = container.read(dsBotProvider.notifier).api;
       if (transition == 'host before frame') {
         container.read(activeHostProvider.notifier).select(const HostRef.ssh('next'));
-        // Deliberately no pump: the visible callback is still the old one.
       } else if (transition == 'HTTP boot rehandshake') {
         reconnect = true;
         old.emit('hello', {'api': 1, 'boot': 'boot-2', 'seq': 0, 'revision': 1});
@@ -111,7 +110,6 @@ void main() {
       if (transition == 'host before frame' ||
           transition == 'HTTP boot rehandshake' ||
           transition == 'pause changed before frame') {
-        // The new generation still has an operable continuation button.
         final fresh = tester.widget<FilledButton>(button).onPressed;
         expect(fresh, isNotNull);
         fresh!();

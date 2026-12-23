@@ -51,7 +51,6 @@ export default class RemoteBackgroundPlugin implements FlutterPlugin, MethodCall
     if (this.background) return;
     this.background = true;
     if (!this.active || !this.audioEnabled) return;
-    // Keep the app scheduled while the audio task is being granted.
     this.requestDelay();
     const agent = this.audioAgent ?? prepareRemoteAudioAgent(this.context);
     this.audioAgent = undefined;
@@ -62,7 +61,6 @@ export default class RemoteBackgroundPlugin implements FlutterPlugin, MethodCall
     });
   }
 
-  // The OS only accepts a transient task from the foreground or onBackground.
   private requestDelay(): void {
     if (this.requestId !== -1) return;
     try {

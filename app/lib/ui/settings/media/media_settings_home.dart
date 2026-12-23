@@ -1,15 +1,3 @@
-// 设置 › 能力 › 图像与视频 (media-generation §5.8): the curated page over the
-// media plugin's own settings namespace — the default model per kind, the
-// services, and the cost guard. Services start from the provider presets the
-// catalogue publishes (plugin 0.3.0), or the app's fallback list for 0.2.x,
-// so the protocol, endpoint, models and credential name are never typed; the
-// details page edits what a preset cannot know (the key, models, advanced
-// values).
-//
-// A catalogue that is missing, damaged or empty leaves the existing services
-// editable but cannot name new ones or defaults: the page says so instead of
-// inventing models.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -33,8 +21,6 @@ import 'media_shared.dart';
 class MediaSettingsHomePage extends ConsumerWidget {
   const MediaSettingsHomePage({super.key, required this.ns});
 
-  /// The namespace the catalogue was found under (the host may rename the
-  /// plugin's instance).
   final String ns;
 
   @override
@@ -76,9 +62,6 @@ class MediaSettingsHome extends ConsumerWidget {
     ];
     final full = services.length >= mediaServiceLimit;
 
-    // 0.2.x plugins have one general default pair; only 0.3.0+ has the image
-    // and video pairs. Offer the shape the host's schema actually has, so a
-    // new app never writes fields an older plugin would reject.
     final kindDefaultsSupported = settings.nodeOf(FieldRef(ns, const ['defaults', 'imageServiceId'])) != null;
 
     Widget legacyDefaultRow() {
@@ -117,10 +100,6 @@ class MediaSettingsHome extends ConsumerWidget {
       );
     }
 
-    // A 0.3.0 plugin still keeps the old general pair for older clients and
-    // still fails closed when its service disappears. Surface it when it is
-    // set, so an upgraded host can see and clear a stale target instead of
-    // showing 「自动」 while generation keeps refusing.
     Widget legacyCompatibilityRow() {
       final pair = mediaDefaultPairLegacy(defaults)!;
       final entry = catalog.entries
@@ -338,9 +317,6 @@ class MediaSettingsHome extends ConsumerWidget {
   }
 }
 
-/// 请求与存储上限, kept off the main page but not removed: the old generated
-/// form exposed them and a low-bandwidth host may need them. The plugin's own
-/// descriptions are Chinese; these labels follow the app language.
 class _MediaLimitsPage extends ConsumerWidget {
   const _MediaLimitsPage({required this.ns});
 

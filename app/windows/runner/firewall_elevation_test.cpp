@@ -1,13 +1,3 @@
-// Standalone unit test for Windows firewall elevation path validation, Win32
-// CommandLineToArgvW quoting, and netsh command construction. Never mutates
-// host firewall rules or invokes UAC.
-//
-// Compile & run (x64 Native Tools / vcvars64.bat):
-//   cl /std:c++17 /W4 /WX /wd4100 /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX
-//      /D_HAS_EXCEPTIONS=0 firewall_elevation.cpp firewall_elevation_test.cpp
-//      shell32.lib ole32.lib /Fe:firewall_elevation_test.exe
-//   .\firewall_elevation_test.exe
-
 #include "firewall_elevation.h"
 
 #include <shellapi.h>
@@ -45,7 +35,6 @@ std::vector<std::wstring> ParseCommandLine(const std::wstring& cmdline) {
 }
 
 void TestValidateNodeProgramPath() {
-  // Valid paths: standard, forward slashes, spaces, parens, quotes-free punctuation, Unicode.
   {
     auto r = firewall::ValidateNodeProgramPath(
         L"C:\\Program Files\\PUA\\data\\node\\node.exe");
@@ -72,7 +61,6 @@ void TestValidateNodeProgramPath() {
     CHECK(r.normalized == L"C:\\a\\node\\node.exe");
   }
 
-  // Invalid paths: empty, whitespace, relative, UNC, device, non-node, injection chars, ADS.
   const wchar_t* bad_paths[] = {
       L"",
       L"   ",
@@ -135,7 +123,6 @@ void TestHelperParamsAndNetshCommands() {
       L"C:\\Users\\\u5F20\u4E09\\PUA (Portable) & '1' [x]\\data\\node\\node.exe";
   const std::wstring netsh = L"C:\\Windows\\System32\\netsh.exe";
 
-  // Helper parameters round-trip cleanly through CommandLineToArgvW.
   {
     std::wstring params = firewall::BuildHelperParameters(program);
     auto argv = ParseCommandLine(L"\"C:\\PUA\\dsh_go.exe\" " + params);
@@ -146,11 +133,9 @@ void TestHelperParamsAndNetshCommands() {
     }
   }
 
-  // Exact three netsh commands round-trip cleanly with Private-only rule.
   auto cmds = firewall::BuildNetshCommandLines(netsh, program);
   CHECK(cmds.size() == 3);
   if (cmds.size() == 3) {
-    // 1. Delete all inbound rules for this node.exe (removes Windows auto-block).
     auto a0 = ParseCommandLine(cmds[0]);
     CHECK(a0.size() == 8);
     if (a0.size() == 8) {
@@ -164,7 +149,6 @@ void TestHelperParamsAndNetshCommands() {
       CHECK(a0[7] == L"program=" + program);
     }
 
-    // 2. Delete stale "PUA 主机" inbound rule from any previous install path.
     auto a1 = ParseCommandLine(cmds[1]);
     CHECK(a1.size() == 7);
     if (a1.size() == 7) {
@@ -172,7 +156,6 @@ void TestHelperParamsAndNetshCommands() {
       CHECK(a1[6] == L"dir=in");
     }
 
-    // 3. Add Private-only inbound allow rule for this node.exe.
     auto a2 = ParseCommandLine(cmds[2]);
     CHECK(a2.size() == 11);
     if (a2.size() == 11) {
@@ -207,7 +190,7 @@ void TestIsRegularFile() {
   }
 }
 
-}  // namespace
+}
 
 int main() {
   TestValidateNodeProgramPath();

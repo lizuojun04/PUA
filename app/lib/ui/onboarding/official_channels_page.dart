@@ -1,7 +1,3 @@
-// First-launch & post-upgrade anti-piracy notice: lists the only official
-// download channels (GitHub repository and go.chimneys.ai) alongside the
-// author's own profiles, and warns against third-party downloads or repacks.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,9 +13,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'onboarding_scaffold.dart';
 
-/// Full-screen official-channels and anti-tampering notice shown once on fresh
-/// installs (right after the welcome screen) and once to existing users on
-/// their first launch after upgrading.
 class OfficialChannelsPage extends ConsumerWidget {
   const OfficialChannelsPage({super.key, required this.onContinue});
 
@@ -141,7 +134,6 @@ class OfficialChannelsPage extends ConsumerWidget {
     try {
       if (await ref.read(starLinkOpenerProvider)(url)) return;
     } catch (_) {
-      // Fall back to copying the URL when no browser can open it.
     }
     var copied = true;
     try {

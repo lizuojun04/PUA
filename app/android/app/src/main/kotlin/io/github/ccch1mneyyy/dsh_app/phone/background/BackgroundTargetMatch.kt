@@ -8,7 +8,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PhoneSelector
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanSelector
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.SelectorResolution
 
-/** Ordinary native element identities. These fields never grant screenshot coordinates. */
 internal object BackgroundTargetMatch {
     const val VERSION = 2
     data class Native(val windowId: Int, val bounds: ElementBounds, val checked: Boolean?, val labelHash: String,
@@ -46,7 +45,6 @@ internal object BackgroundTargetMatch {
             Box(bounds.left, bounds.top, bounds.right, bounds.bottom))
     }
 
-    /** The old three fields remain usable by peers that do not transmit native identities. */
     fun request(element: Element, original: List<Element>): Map<String, Any?> = linkedMapOf<String, Any?>(
         Proto.ELEMENT to element.id, Proto.EXPECT_ROLE to element.role, Proto.EXPECT_LABEL to element.label,
     ).apply {
@@ -98,7 +96,6 @@ internal object BackgroundTargetMatch {
         else DispatchTargetMatch.Result.Missing
     }
 
-    /** Record only the actual matched fact in this complete output, never the request's old index. */
     fun canonical(selected: Element, facts: List<BackgroundRuntime.Fact>, packageName: String,
                   complete: Boolean, omitted: Int): Element {
         if (facts.getOrNull(selected.id - 1)?.element != selected) return selected

@@ -25,7 +25,6 @@ async function fixture(t) {
 }
 
 async function limited(root, blocks, size = 4096) {
-  // All variable values are positional arguments, never interpolated shell code.
   const { stdout, stderr } = await execute('bash', ['-c', 'ulimit -S -f "$1"; shift; exec "$@"', '_',
     String(blocks), process.execPath, child, root, String(size)], { env: process.env });
   assert.equal(stderr, '');

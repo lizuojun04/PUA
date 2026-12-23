@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:dsh_client/companion.dart';
 
-// Synthetic Host envelopes for structural/SQLite tests. These are not outputs
-// from the receipt parser, an actual Host runner, or a PDF extractor.
 const receiptTime = 1795219200000;
 const workbookMediaType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 

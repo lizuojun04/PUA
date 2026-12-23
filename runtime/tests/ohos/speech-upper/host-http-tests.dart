@@ -1,5 +1,3 @@
-// No paid API. Real Dart HttpClient -> local TCP, with explicit raw HTTP
-// framing so response EOF and peer disconnection are independently observed.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -79,7 +77,6 @@ Future<Map<String, Object?>> cancelHeaders() async {
   final connection = DshConnection(server.base), abort = DshHttpAbort();
   try {
     final pending = connection.postJsonStream('/stream', {'fixture': 2}, abort: abort);
-    // Install an error observer before cancelling, independently of socket EOF.
     final observed = pending.then<Object?>((_) => null, onError: (Object error) => error);
     final peer = await server.next();
     abort.abort();

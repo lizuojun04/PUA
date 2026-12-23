@@ -87,7 +87,7 @@ class PhoneSkillBundleInstallerTest {
     @Test fun publishedButTamperedSidecarIsUnverifiedAndNotRemovedOrReinstalled() = withRoot { root, dir ->
         val doc = document()
         val result = I.install(root, doc, { true }, {
-            File(dir, "route.json").appendText(" ") // Semantically equal JSON still has different raw bytes.
+            File(dir, "route.json").appendText(" ")
             true
         })
         assertEquals(I.Result.Unverified(doc.identity, I.Publication.PUBLISHED, I.Verification.BUNDLE_INVALID), result)
@@ -113,7 +113,7 @@ class PhoneSkillBundleInstallerTest {
         })
         assertEquals(I.Result.Unverified(doc.identity, I.Publication.PUBLISHED, I.Verification.BUNDLE_INVALID), result)
         val read = PhoneSkillBundleReader.read(root, name, revision, descriptors) as PhoneSkillBundleReader.Read.Accepted
-        assertEquals(2L, read.draftRevision) // Valid current bundle is not the original confirmed bundle.
+        assertEquals(2L, read.draftRevision)
         assertTrue(File(dir, "SKILL.md").isFile)
     }
 

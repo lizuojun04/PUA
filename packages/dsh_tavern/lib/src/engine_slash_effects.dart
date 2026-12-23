@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// A literal plan shared by macro units and the existing B2 acceptance wrapper.
-/// There is no generation id, injection claim or model operation in this plan.
 class _ScriptEffectPlan {
   _ScriptEffectPlan({
     required this.context,
@@ -37,9 +35,6 @@ class _ScriptEffectPlan {
   Set<String> get carriers => {if (global.hasIntents) 'global', if (chatTargets.isNotEmpty) 'chat'};
 }
 
-/// An immutable observation after an actual runtime/file/SQL adoption.
-/// runtimeVersion observes live runtime, which can also contain later pending
-/// native writes. targetVersions identifies the committed target projection.
 class _ScriptCarrierAdoption {
   _ScriptCarrierAdoption({
     required this.targetKind,
@@ -54,8 +49,6 @@ class _ScriptCarrierAdoption {
   final Map<String, String> targetVersions;
 }
 
-/// onCommitted is deliberately first: a later version/observer failure cannot
-/// erase the already completed rename or outer SQL COMMIT.
 class _ScriptCarrierSignals {
   const _ScriptCarrierSignals({
     required this.onStarted,
@@ -125,7 +118,6 @@ extension _ScriptEffectCarriers on _ScriptCoordinator {
     }
   }
 
-  /// Same short non-cancelling gate as B2. Never wait on our own turn.done.
   Future<T> _scriptEffectChatWrite<T>(
     String chatId,
     T Function(_ToolPreparationPermit? permit) action, {
@@ -149,8 +141,6 @@ extension _ScriptEffectCarriers on _ScriptCoordinator {
     }();
   }
 
-  /// The caller owns the real storage operation and the cancellation check.
-  /// No cancellation race can return before a started carrier actually settles.
   Future<void> _commitScriptEffectPlan(
     _ScriptEffectPlan plan, {
     required void Function() checkAlive,
@@ -212,8 +202,6 @@ extension _ScriptEffectCarriers on _ScriptCoordinator {
     }
   }
 
-  /// Called only while the actual settings queue is owned. The cutoff is the
-  /// actual queue cutoff; native intents after it survive the later adoption.
   Future<void> _persistScriptEffectGlobals(
     Map<String, Object?> document,
     Map<String, Object?> runtime,
@@ -251,8 +239,6 @@ extension _ScriptEffectCarriers on _ScriptCoordinator {
     }
   }
 
-  /// Synchronous inside the short chat gate. SQL and portable state are one
-  /// outer transaction; live runtime is installed only by its onCommitted.
   void _persistScriptEffectChat(
     StoredChat chat,
     String? anchor,
@@ -348,8 +334,6 @@ extension _ScriptEffectCarriers on _ScriptCoordinator {
   }
 }
 
-/// A propagated error is another view of already observed diagnostics. Preserve
-/// the greatest observed multiplicity of each immutable Issue object.
 void _appendScriptIssuePropagation(List<TavernScriptIssue> target, Iterable<TavernScriptIssue> incoming) {
   final available = HashMap<TavernScriptIssue, int>.identity();
   for (final issue in target) {
@@ -363,9 +347,6 @@ void _appendScriptIssuePropagation(List<TavernScriptIssue> target, Iterable<Tave
   }
 }
 
-/// A key denotes one actual received ordered series, never an arbitrary catch.
-/// Distinct deliveries may legitimately contain the same immutable Issue.
-/// Repeated snapshots of one series must extend its unchanged original prefix.
 void _appendScriptIssueObservation(
   List<TavernScriptIssue> target,
   Map<Object, List<TavernScriptIssue>> observations,
@@ -400,8 +381,6 @@ class _ScriptEffectWaitOutcome<T> {
   final bool cancelled;
 }
 
-/// Per-operation ownership. Public substituteMacros owns a real cancellable
-/// operation, not a fabricated Slash execution or background generation.
 class _ScriptEffectScope {
   _ScriptEffectScope.slash(this.coordinator, _SlashExecutionOwner owner)
     : context = owner.context,
@@ -521,8 +500,6 @@ class _ScriptEffectScope {
       }
       final error = outcome.error;
       if (error != null) {
-        // Actual ACK facts were observed at _deliverCaptured through the
-        // registered scope. This aggregate is only propagation, not a new ACK.
         observe(error);
         Error.throwWithStackTrace(error, outcome.stack!);
       }
@@ -573,8 +550,6 @@ class _MacroEffectReceipt {
   };
 }
 
-/// A dependency failure is sticky because the selected legacy compatibility
-/// engine can catch ordinary macro-handler exceptions.
 class _MacroEffectDependencies {
   _MacroEffectDependencies(this.scope);
   final _ScriptEffectScope scope;
@@ -973,8 +948,6 @@ extension _ScriptMacroEffects on _ScriptCoordinator {
     await _commitCapturedMacroUnit(source, stage: stage, operation: operation);
   }
 
-  /// A failed synchronous expansion owns no carrier. Once commit entered,
-  /// its own finally retains responsibility for draining and closing the scope.
   void _discardMacroUnit(_SlashExecutionOwner owner, _MacroEffectCapture source) {
     if (source is! _ScriptMacroCapture || !identical(source.scope.execution, owner)) {
       throw _scriptError(
@@ -1137,7 +1110,6 @@ extension _ScriptEffectAccounting on _ScriptCoordinator {
         },
         onCommitted: (kind, status) {
           receipt.adopted.add({'targetKind': kind, 'status': status});
-          // Mark known adoption before deriving versions or publishing observers.
           scope.adopted();
         },
         onAdopted: (adoption) {
@@ -1189,8 +1161,6 @@ extension _ScriptEffectAccounting on _ScriptCoordinator {
   }
 
   void _recordMacroEffectFailure(_ScriptEffectScope scope, _MacroEffectReceipt receipt, TavernScriptException failure) {
-    // If post-adoption version derivation itself failed, retain the actual
-    // target adoption without inventing a token or publishing it twice.
     for (final item in receipt.adopted) {
       final kind = item['targetKind']! as String;
       if (!receipt.publishedAdoptions.contains(kind)) {
@@ -1232,8 +1202,6 @@ extension _ScriptEffectAccounting on _ScriptCoordinator {
     }
   }
 
-  /// Registration happens synchronously inside _refreshContext, after the
-  /// actual existing/new refresh future has been selected.
   void _attachScriptEffectCacheScope(Future<void> run, _ScriptEffectScope scope) {
     _detachScriptEffectCacheScope(scope);
     scope.cacheRun = run;
@@ -1253,8 +1221,6 @@ extension _ScriptEffectAccounting on _ScriptCoordinator {
     }
   }
 
-  /// The reception closure holds a refresh-run identity, never an ambient
-  /// context identity. A late join to that same run shares its actual ACK.
   void _observeScriptEffectCache(
     Future<void> run,
     TavernScriptDispatch request,
@@ -1270,8 +1236,6 @@ extension _ScriptEffectAccounting on _ScriptCoordinator {
     }
   }
 
-  /// Storage has already drained. Cache acknowledgement is a separate logical
-  /// wait; stop can release it without pretending that a host Future is I/O.
   Future<void> _confirmScriptEffectCaches(_ScriptEffectScope scope) async {
     for (final context in contexts.values.toList()) {
       scope.checkAlive();
@@ -1359,7 +1323,6 @@ class _ScriptEffectChatValue {
 }
 
 extension _ScriptSlashVariables on _ScriptCoordinator {
-  /// A target-only read. It does not load an actor, preset, book or model.
   _ScriptEffectChatValue _readScriptEffectChatValue(String chatId, String? anchor, {required String operation}) {
     final chat = engine._store.chat(chatId);
     final group = engine._store.groupChat(chatId);
@@ -1412,7 +1375,6 @@ extension _ScriptSlashVariables on _ScriptCoordinator {
           );
           globalValues = _runtimeCopy(engine._globalVariables);
         }
-        // No await occurs between these two requested target reads.
         scope.checkAlive();
         return _SlashVariablePair(chat: localValues, global: globalValues);
       });

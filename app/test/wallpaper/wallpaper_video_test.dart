@@ -1,8 +1,3 @@
-// A clip as the wallpaper, playing (lib/wallpaper/wallpaper_video.dart): one looping player at the
-// wallpaper's volume, nothing on screen until its first frame is; it holds where it is while the
-// app is behind and goes on in front; closed when nothing shows it. The backdrop lays its texture
-// over the bake, and the bars' bands show it too.
-
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_app/wallpaper/wallpaper_video.dart';
 import 'package:flutter/material.dart';
@@ -91,22 +86,17 @@ void main() {
       ),
     );
     expect(find.byType(Texture), findsNothing);
-    // Before the video texture is ready, the static poster veil backs the band.
     expect(find.descendant(of: find.byType(BackdropVeil), matching: find.byType(CustomPaint)), findsOneWidget);
     await showing(tester);
     await tester.pump();
-    // The page's layer, and the band's.
     expect(find.byType(Texture), findsNWidgets(2));
     expect(tester.widget<Texture>(find.byType(Texture).first).textureId, 9);
     expect(find.byType(ImageFiltered), findsNWidgets(2), reason: 'blurred as the bake is');
-    // The band's ShaderMask is sized to the cropped masked band (solid + feather + 2px cushion),
-    // strictly smaller than the full viewport while keeping the anti-hairline cushion.
     final veilSize = tester.getSize(find.byType(BackdropVeil));
     final maskSize = tester.getSize(find.descendant(of: find.byType(BackdropVeil), matching: find.byType(ShaderMask)));
     expect(maskSize.width, veilSize.width);
     expect(maskSize.height, 80 + 14 + 2);
     expect(maskSize.height, lessThan(veilSize.height));
-    // Once live video is playing at full fade, the static poster veil is omitted so it cannot bleed through the feather.
     expect(find.descendant(of: find.byType(BackdropVeil), matching: find.byType(CustomPaint)), findsNothing);
   });
 
@@ -118,7 +108,6 @@ void main() {
       if (call.method == 'open') {
         final id = nextId++;
         if (args['path'] == '/early.mp4') {
-          // Simulate a native first-frame callback arriving before open() completes on Dart.
           await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
             channel.name,
             const StandardMethodCodec().encodeMethodCall(MethodCall('showing', {'texture': id})),
@@ -158,20 +147,17 @@ void main() {
     expect(first.texture, 9);
     expect(calls.where((c) => c.startsWith('open')), hasLength(1));
 
-    // Leaving the chat page pauses without closing the native player.
     sub1.close();
     await tester.pump(const Duration(milliseconds: 500));
     expect(calls.last, 'pause');
     expect(calls.contains('close'), isFalse);
 
-    // Returning within the linger window reuses the exact warm player and resumes immediately.
     final sub2 = container.listen(wallpaperVideoProvider('/warm.mp4'), (_, _) {});
     expect(sub2.read(), same(first));
     await tester.pump();
     expect(calls.last, 'play');
     expect(calls.where((c) => c.startsWith('open')), hasLength(1));
 
-    // Leaving for longer than linger closes the native decoder cleanly.
     sub2.close();
     await tester.pump(const Duration(seconds: 3));
     expect(calls.last, 'close');

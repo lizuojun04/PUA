@@ -1,5 +1,3 @@
-// Production createLookup with controlled interface observations and a
-// network-free Resolver peer. No actual interfaces or DNS traffic are used.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import dns from 'node:dns';

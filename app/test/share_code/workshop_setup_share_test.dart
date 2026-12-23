@@ -207,7 +207,6 @@ void main() {
       expect(result.restorePoint, isFalse);
       expect(workshopRunner.installed.map((e) => e.metadata.identity), ['pet/dafeiyu', 'companion/chtholly']);
 
-      // Verify failure propagation for an individual Workshop item without aborting remaining items.
       final failingRunner = _FakeWorkshopRunner(
         {
           'pet/dafeiyu': WorkshopImportItemState(entry: petEntry),
@@ -334,7 +333,6 @@ void main() {
       expect(decoded.name, '海边桌搭');
       expect(decoded.workshop.map((w) => w.identity), ['pet/dafeiyu', 'theme/claude-paper']);
       expect(decoded.plugins.map((p) => p.name), ['@acme/dsh-notes']);
-      // Verify JSON bytes stay compact and clean.
       expect(jsonDecode(jsonEncode(decoded.toJson()))['kind'], 'profile');
     });
   });

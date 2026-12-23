@@ -134,9 +134,6 @@ try {
   assert.equal((await trace()).packs, afterHit.packs);
   assert.equal(hash(await readFile(cachePath)), c.request.sha256);
 
-  // Node's real open -> fstat -> read async resource sequence makes the file
-  // mutation deterministic. Hooks only schedule actual truncate/append syscalls;
-  // they do not replace fs exports, return values, constructors, or native reads.
   await rm(sourcePath);
   await writeFile(sourcePath, Buffer.concat([sourceBytes, Buffer.alloc(17, 0xab)]));
   const shortened = await atFirstRealFileRead(() => truncateSync(sourcePath, sourceBytes.byteLength), () => store.readImage(ref));
@@ -153,8 +150,6 @@ try {
   await writeFile(join(config.out, 'GROWTH-STAGES.json'), JSON.stringify(grown.stages, null, 2) + '\n');
   await writeFile(sourcePath, sourceBytes);
 
-  // Empty cached input remains a disposable failed probe, then re-encodes the
-  // verified original. Empty source still fails its digest before native work.
   await writeFile(cachePath, new Uint8Array());
   const emptyCache = await store.readImageRequest(ref, c.target);
   checkPublicBytes(emptyCache.data, c.request.sha256);
@@ -166,8 +161,6 @@ try {
   records.push({ label: 'actual empty source', code: 'ATTACHMENT_CORRUPT', readFile: shape(lastRead(sourcePath).value) });
   await writeFile(sourcePath, sourceBytes);
 
-  // An actual size-zero filesystem carrier exercises Node's real unknown-size
-  // readFile branch. No fake Buffer, fs return, or global constructor is used.
   await rm(sourcePath);
   execFileSync('mkfifo', [sourcePath], { env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'LD_PRELOAD')) });
   try {
@@ -184,8 +177,6 @@ try {
     await writeFile(sourcePath, sourceBytes);
   }
 
-  // Keep the earlier admitted coercion counterexample intact: this actor does
-  // not change the public codec or its Buffer.from snapshot.
   const own = new Uint8Array(Buffer.from(c.input.hex, 'hex'));
   const png = Buffer.from(oracle.cases.find(row => row.name === 'transparent-png').input.hex, 'hex');
   let conversions = 0;

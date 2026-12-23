@@ -1,5 +1,3 @@
-// pi's host sign-in and endpoints run against a fake pi package on PATH: the
-// helper imports its SDK, which signs nothing in anywhere. Keys are synthetic.
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -12,8 +10,6 @@ import { createAgentCommands, runAgentCommand } from '../bridge/pua-bridge/lib/a
 
 const vendor = await import('../bridge/pua-bridge/lib/vendor/agent-backends/agent-backends.mjs');
 
-// Credentials live in <agent dir>/auth.json as { provider: type }. `calls` records
-// what the SDK was asked; `<pid>.pid` appears once a login has started.
 const FAKE_SDK = `
 import { appendFileSync, existsSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -85,11 +81,9 @@ function fixture(t, { sdk = true } = {}) {
   const bin = join(root, 'bin');
   const agentDir = join(root, 'agent');
   mkdirSync(agentDir);
-  // npm's global layout: the package beside the bin directory's shim (Windows) or symlink (POSIX).
   const pkg = join(bin, 'node_modules', '@earendil-works', 'pi-coding-agent');
   mkdirSync(join(pkg, 'dist', 'bundle'), { recursive: true });
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@earendil-works/pi-coding-agent', type: 'module', main: './dist/index.js' }));
-  // npm marks a package's bin entry executable; the hub only takes a `pi` it may run.
   writeFileSync(join(pkg, 'dist', 'bundle', 'cli.js'), '', { mode: 0o755 });
   if (sdk) writeFileSync(join(pkg, 'dist', 'index.js'), FAKE_SDK);
   if (process.platform === 'win32') writeFileSync(join(bin, 'pi.cmd'), '@exit /b 95\r\n');
@@ -128,7 +122,6 @@ test('pi lists the providers it can sign in to, without hub-owned endpoints', as
   });
   delete process.env.KEYONLY_API_KEY;
   assert.equal((await auth('status')).auth, 'missing');
-  // A ready endpoint of the hub's own makes pi usable.
   signal('relay');
   assert.equal((await auth('status')).auth, 'ready');
 });
@@ -160,7 +153,6 @@ test('an API key login asks for the key, keeps it out of a failure, then signs i
   assert.equal(view.state, 'done');
   assert.equal(view.auth, 'ready');
   assert.deepEqual(row(view, 'keyonly'), { id: 'keyonly', name: 'Key Only', apiKey: 'Key Only API key', state: 'ready', via: 'api_key', source: 'stored' });
-  // As `pi auth login`: the catalog refresh follows a sign-in.
   assert.deepEqual(calls().slice(-2), [['login', 'keyonly', 'api_key', 'device'], ['refresh', 'keyonly']]);
 
   view = await auth('logout', { provider: 'keyonly' });
@@ -178,7 +170,6 @@ test('a device-code sign-in shows the page and code, one login at a time, until 
   assert.deepEqual({ url: view.url, code: view.code, prompt: view.prompt, state: view.state },
     { url: 'https://acme.example/device', code: 'WXYZ-1234', prompt: undefined, state: 'waiting' });
   await assert.rejects(auth('login', { provider: 'keyonly' }), { code: 'auth-busy' });
-  // A reopened panel finds it.
   assert.equal((await auth('status')).loginId, view.loginId);
 
   const pid = Number(readdirSync(agentDir).find(name => name.endsWith('.pid')).slice(0, -'.pid'.length));
@@ -226,19 +217,16 @@ test('pi endpoints live in models.json under hub-owned ids, beside what the user
   const file = join(root, 'models.json');
   const save = { op: 'api-key-save', name: 'My Relay', baseUrl: 'https://relay.example.com/v1/', key: 'dsh-test-$HOME!-wxyz', model: 'm1, m2' };
 
-  // No file before: removing the endpoint leaves none.
   assert.equal((await run(save)).ok, true);
   assert.deepEqual((await run({ op: 'api-key-remove', keyId: 'my-relay' })).result, { backend: 'acp:pi', active: null, keys: [] });
   assert.equal(existsSync(file), false);
 
-  // pi's own syntax: comments and trailing commas.
   writeFileSync(file, '// mine\n{ "providers": { "ollama": { "baseUrl": "http://localhost:11434/v1", "api": "openai-completions", "models": [{ "id": "q" },], }, }, }\n');
   const listed = await run({ ...save, api: 'anthropic-messages' });
   assert.deepEqual(listed.result, { backend: 'acp:pi', active: null,
     keys: [{ id: 'my-relay', name: 'My Relay', baseUrl: 'https://relay.example.com/v1', model: 'm1, m2', keyTail: 'wxyz', api: 'anthropic-messages' }] });
   const data = JSON.parse(readFileSync(file, 'utf8'));
   assert.deepEqual(data.providers.ollama, { baseUrl: 'http://localhost:11434/v1', api: 'openai-completions', models: [{ id: 'q' }] });
-  // `$` and `!` would make pi read an environment variable or run a command.
   assert.deepEqual(data.providers['pua-my-relay'], { name: 'My Relay', baseUrl: 'https://relay.example.com/v1', api: 'anthropic-messages',
     apiKey: 'dsh-test-$$HOME$!-wxyz', models: [{ id: 'm1' }, { id: 'm2' }] });
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);

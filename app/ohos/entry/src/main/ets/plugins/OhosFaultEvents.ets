@@ -1,4 +1,3 @@
-// Public HiAppEvent contract; SDK/HBN-AL00 behavior remains a device validation item.
 import hiAppEvent from '@ohos.hiviewdfx.hiAppEvent';
 import { Any } from '@ohos/flutter_ohos';
 import { DiagnosticEvidenceError, DiagnosticEvidenceRow, diagnosticEvidenceRow, OhosDiagnosticEvidence } from './OhosDiagnosticEvidence';
@@ -26,7 +25,6 @@ export class OhosFaultEvents {
       appEventFilters: [{ domain: hiAppEvent.domain.OS, names: [hiAppEvent.event.APP_CRASH, hiAppEvent.event.APP_FREEZE] }],
       triggerCondition: { row: 1 },
       onTrigger: (_rows: number, _bytes: number, _holder: hiAppEvent.AppEventPackageHolder): void => {
-        // Do not retain the OS package or its exception, hilog and thread bodies.
         if (OhosFaultEvents.owner === this) void this.drain();
       }
     };
@@ -35,7 +33,6 @@ export class OhosFaultEvents {
       this.holder = hiAppEvent.addWatcher(watcher);
       if (this.holder === null) { this.state = 'unavailable'; return; }
       this.holder.setRow(1);
-      // A former process's events are collected on the next engine attachment.
       void this.drain();
     } catch (_) {
       this.holder = null; this.state = 'unavailable';
@@ -53,7 +50,6 @@ export class OhosFaultEvents {
     if (this.work !== null) return this.work;
     if (OhosFaultEvents.owner !== this || this.holder === null) return Promise.resolve();
     const work: Promise<void> = Promise.resolve().then((): Promise<void> => this.collect());
-    // A subscription/storage failure is exposed in info.evidence.availability.
     this.work = work.then((): void => {}, (): void => { this.state = 'unavailable'; });
     const settled: Promise<void> = this.work;
     settled.then((): void => { if (this.work === settled) this.work = null; });
@@ -83,15 +79,11 @@ export class OhosFaultEvents {
         }, params.time);
         if (OhosFaultEvents.pending === null) continue;
       }
-      // Keep one sanitized event on write failure; a later info retries it.
-      // takeNext has no acknowledgement transaction with our private file.
       const pending: DiagnosticEvidenceRow = OhosFaultEvents.pending;
       await this.evidence.fault(pending);
       if (OhosFaultEvents.pending === pending) OhosFaultEvents.pending = null;
       corrupt = false;
     }
-    // A bounded batch never claims to have drained an unknown older backlog.
-    // The next info/onTrigger performs another batch, without a polling timer.
     this.state = 'unavailable';
   }
 }

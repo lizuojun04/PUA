@@ -1,7 +1,3 @@
-// `timer`, `countdown` and `checklist` in a live card: how they are read, and
-// on the phone a timer that starts, pauses, resets and says when the time is
-// up, a countdown to a moment, and a checklist whose ticks outlive the card.
-
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
@@ -129,7 +125,6 @@ void main() {
     await tester.tap(find.text('钥匙'));
     await pumpFrames(tester, 20);
     expect(find.text('2/2'), findsOneWidget);
-    // A new card for the same message (scrolled away and back).
     await tester.pumpWidget(card(const ValueKey(2)));
     await tester.pump();
     expect(find.text('2/2'), findsOneWidget);

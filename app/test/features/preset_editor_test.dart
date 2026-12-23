@@ -1,8 +1,3 @@
-// Agent 预设: 新建 / 复制 / 编辑 hand creator mode the exact bundle (a new
-// conversation switched to `cordis`, one request with both files), 删除
-// removes the declaring bundle; goldens (light + dark). Regenerate with
-// `flutter test --update-goldens test/features/preset_editor_test.dart`.
-
 import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -120,7 +115,6 @@ void main() {
     await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
     await Scrollable.ensureVisible(tester.element(finder), alignment: 0.4);
     await pumpFrames(tester);
-    // Clear of the pinned bottom bar.
     if (tester.getCenter(finder).dy > 600) {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -240));
       await tester.pumpAndSettle();
@@ -159,7 +153,6 @@ void main() {
     await pump(tester, const AgentPresetsPage());
     await tester.tap(find.text('Healthy preset'));
     await tester.pumpAndSettle();
-    // The list row shows the description too; look inside the sheet only.
     expect(
       find.descendant(of: find.byType(BottomSheet), matching: find.text('Saved custom preset')),
       findsOneWidget,

@@ -1,11 +1,5 @@
 // Portions derived from Libraries.dev Voice ring (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// The tube painter (tube.ts): a line drawn as a lit, solid tube. The line is
-// cut into short runs drawn far → near, so where it passes in front of
-// itself the near side covers the far one, a clear gap cut round it. Each run
-// is one gradient from its first point's light to its last's, with a thin
-// highlight laid along it toward the light. Each run starts a segment back
-// into the run before, with butt caps, so the runs meet with no seam.
 
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -15,11 +9,8 @@ import 'package:flutter/painting.dart';
 import 'frame.dart';
 import 'voice.dart';
 
-// segments per run: short enough that a crossing sorts cleanly
 const int _run = 6;
 
-/// The brightness the look gives a glow's colour: its emotion's own, or for
-/// a colour between emotions a blend, weighted by how near it is to each.
 double _emotionBrightness(FrameTube look, GlowFollower glow) {
   var sum = 0.0;
   var weight = 0.0;
@@ -37,17 +28,12 @@ double _emotionBrightness(FrameTube look, GlowFollower glow) {
   return weight > 1e-6 ? sum / weight : 1;
 }
 
-/// The colour for a light value [s]: grey with the tint on it; an emotion
-/// takes the tube over by [share], lit like the grey was — deep in the
-/// shadows, vivid in the light, toward white only at the very brightest.
 Color tubeColor(double s, bool dark, FrameTube look, {Rgb? tint, GlowFollower? glow, double share = 1}) {
-  // on dark, lit parts read pale; on paper, as darker ink
   final g = dark ? 255 * (0.16 + 0.84 * s) : 255 * (0.1 + 0.6 * (1 - s));
   var r = g;
   var gr = g;
   var b = g;
   if (tint != null) {
-    // a colour keeps the grey's light: toward black on dark, white on paper
     double shadeOf(double c) => dark ? c * g / 255 : c + (255 - c) * (g / 255) * 0.7;
     r += (shadeOf(tint.r) - r) * 0.85;
     gr += (shadeOf(tint.g) - gr) * 0.85;
@@ -62,7 +48,6 @@ Color tubeColor(double s, bool dark, FrameTube look, {Rgb? tint, GlowFollower? g
     r += (vivid(glow.r) - r) * k;
     gr += (vivid(glow.g) - gr) * k;
     b += (vivid(glow.b) - b) * k;
-    // saturation: toward the grey below 1, past the colour above it
     final sat = look.saturation;
     if (sat != 1) {
       final m = (r + gr + b) / 3;
@@ -82,7 +67,6 @@ class _Run {
   double z = 0;
 }
 
-/// Paints a tube frame. One per ring widget: it keeps its runs, paths and paints.
 class TubePainter {
   final List<_Run> _runs = [];
   final Path _path = Path();
@@ -115,7 +99,6 @@ class TubePainter {
           z += s.z![i % n];
         }
         if (used == _runs.length) _runs.add(_Run());
-        // a segment back into the run before, so the two overlap
         _runs[used++]
           ..stroke = s
           ..from = i0 - 1
@@ -127,8 +110,6 @@ class TubePainter {
       ..removeRange(used, _runs.length)
       ..sort((a, b) => a.z.compareTo(b.z));
 
-    // With an emotion, its colour fades round the ring into the neutral grey:
-    // full on one side, grey on the other as far as `gradient` says.
     final emo = glow != null && glow.amount > 0.005 ? glow : null;
     var cx = 0.0;
     var cy = 0.0;
@@ -169,11 +150,8 @@ class TubePainter {
       final b = at(run.to);
       final w = s.w * (1 - look.depth + look.depth * run.z);
 
-      // the gap: whatever it passes in front of is cut back round it — cut
-      // rather than shaded, so overlapping runs never darken twice
       canvas.drawPath(_path, _cut..strokeWidth = w * 1.35);
 
-      // the body, its light running from one end of the run to the other
       final x0 = s.pts[2 * a];
       final y0 = s.pts[2 * a + 1];
       final x1 = s.pts[2 * b];
@@ -189,8 +167,6 @@ class TubePainter {
       }
       canvas.drawPath(_path, _body..strokeWidth = w);
 
-      // the highlight, set toward the light (up and to the left), strongest
-      // where the run is brightest
       var lit = 0.0;
       for (var i = run.from; i <= run.to; i++) {
         lit += light(s, at(i));

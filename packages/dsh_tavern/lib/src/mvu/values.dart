@@ -31,7 +31,6 @@ bool _mvuEqual(Object? a, Object? b) {
   return a == b;
 }
 
-/// Merge into an owned destination. The source remains untouched.
 Object? _mvuMerge(Object? target, Object? source, {bool replaceArrays = false}) {
   if (source is MvuJson) {
     final result = target is MvuJson ? target : <String, Object?>{};
@@ -167,8 +166,6 @@ num? _mvuNumber(Object? value) {
   return number != null && number.isFinite ? number : null;
 }
 
-/// Parser output is a boundary: YAML aliases/keys and JSON5 nonfinite numbers
-/// must not become invalid persistent JSON or be silently changed to null.
 Object? _mvuJson(Object? value) {
   final parents = HashSet<Object>.identity();
   Object? visit(Object? item) {
@@ -215,8 +212,6 @@ Object? _mvuJson(Object? value) {
   return visit(value);
 }
 
-// json5 0.8.2 uses double.parse for hexadecimal tokens. Keep its parser
-// and syntax checks, adapting only complete value tokens outside strings/comments.
 Object? _mvuParseJson5(String source) {
   int skipTrivia(int index) {
     while (index < source.length) {
@@ -280,8 +275,6 @@ Object? _mvuParseJson5(String source) {
       final next = skipTrivia(end);
       if (end > prefix + 2 && (next == source.length || const [',', ']', '}'].contains(source[next]))) {
         final magnitude = BigInt.parse(source.substring(prefix + 2, end), radix: 16).toDouble();
-        // Overflow stays Infinity until the existing finite-JSON boundary;
-        // throwing here would incorrectly allow the repair fallback to adopt it.
         output.write((negative ? -magnitude : magnitude).toString());
         index = end;
         valuePosition = false;
@@ -303,7 +296,6 @@ Object? _mvuParseDocument(String source) {
     try {
       decoded = _mvuParseJson5(source);
     } on Exception {
-      // JSON5's public entry throws its unexported SyntaxException.
       decoded = jsonDecode(_repairMvuJson(source));
     }
   }
@@ -331,18 +323,14 @@ Object? _mvuParseArgument(Object? raw) {
   try {
     decoded = jsonDecode(source);
     parsed = true;
-  } on FormatException {
-    // Continue with data-literal parsers.
-  }
+  } on FormatException catch (_) {}
   if (parsed) {
     return _mvuJson(decoded);
   }
   try {
     decoded = _mvuParseJson5(source);
     parsed = true;
-  } on Exception {
-    // SyntaxException is not exported by package:json5/json5.dart.
-  }
+  } on Exception catch (_) {}
   if (parsed) {
     return _mvuJson(decoded);
   }
@@ -352,9 +340,7 @@ Object? _mvuParseArgument(Object? raw) {
   try {
     yamlValue = loadYaml(source);
     yamlParsed = true;
-  } on YamlException {
-    // A non-YAML string can still be an arithmetic expression or plain text.
-  }
+  } on YamlException catch (_) {}
   final quoted =
       source.length >= 2 &&
       (source.startsWith("'") && source.endsWith("'") || source.startsWith('"') && source.endsWith('"'));
@@ -446,7 +432,6 @@ num? _mvuCalculate(String source) {
   return result.isFinite ? double.parse(result.toStringAsPrecision(12)) : null;
 }
 
-// Same finite-number representation used by the existing macro engine.
 String _mvuNumberString(num value) {
   final number = value.toDouble();
   if (number == 0) {

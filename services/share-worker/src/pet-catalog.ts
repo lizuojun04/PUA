@@ -1,5 +1,3 @@
-// Wire contract shared with pua-market's schema/pets-index.schema.json.
-// This is metadata validation, not a model/probe or an image-content review.
 import type { MarketAsset } from './pet-market-io';
 
 export const INDEX_CAP = 2 * 1024 * 1024;
@@ -27,7 +25,6 @@ const VERSION = new RegExp(`^${NUM}\\.${NUM}\\.${NUM}(?:-${PRE}(?:\\.${PRE})*)?$
 const LICENSES = new Set(['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause']);
 export const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const fields = (v: object, allowed: string[]) => Object.keys(v).every(k => allowed.includes(k));
-// Python 3.12 str.isspace (Unicode 15) is the producer's nonempty test.
 const blank = /^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/u;
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && !blank.test(v) && Array.from(v).length <= max && !/[\u0000-\u001f\ud800-\udfff]/u.test(v);
 const hash = (v: unknown): v is string => typeof v === 'string' && HASH.test(v);
@@ -99,9 +96,6 @@ export function validatePetCatalog(value: unknown, kind: CatalogKind): value is 
   return true;
 }
 
-// Publication profile for c76 companion_adapt.dart / stage.js, not the old
-// C700 proposal's arbitrary semantic names or unimplemented toggles. This is
-// structural validation: only a model probe can validate target IDs and ranges.
 const PARAMS = new Set('ParamAngleX ParamAngleY ParamAngleZ ParamBodyAngleX ParamBodyAngleY ParamBodyAngleZ ParamBreath ParamEyeLOpen ParamEyeROpen ParamEyeBallX ParamEyeBallY ParamEyeSmile ParamMouthOpenY ParamMouthForm ParamBrowLY ParamBrowRY ParamBrowLAngle ParamBrowRAngle'.split(' '));
 const EMOTIONS = new Set('calm happy shy sad angry surprised confused smug sleepy worried'.split(' '));
 const ACTIONS = new Set('nod nodSmall shake tilt tiltLeft lookUp recoil duck sway stretch yawn wave'.split(' '));
@@ -135,5 +129,4 @@ export function validateAdapter(value: unknown, moc: string): boolean {
   return value.notes === undefined || text(value.notes, 4000);
 }
 
-// The persistent publication ledger uses exactly the public resource grammar.
 export { id as validPetId, hash as validMoc, version as validVersion, asset as validAsset };

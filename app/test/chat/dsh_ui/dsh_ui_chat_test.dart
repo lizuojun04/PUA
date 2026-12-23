@@ -1,8 +1,3 @@
-// dsh-ui inside the real chat: a reply's ```dsh-ui block draws as a card, a
-// tap sends the visible answer, and once the answer is in the transcript the
-// user's side shows a tag and the card turns read-only. Copying a reply never
-// copies the JSON.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -67,12 +62,9 @@ void main() {
     await pumpFrames(tester);
     expect(copied.single, contains('两个方案的月供差不多'));
     expect(copied.single, isNot(contains('"type"')));
-    // Let the "已复制" feedback run out.
     await tester.pump(const Duration(seconds: 4));
   });
 
-  // The model sometimes copies the AGENTS.md example's old shape: the JSON
-  // without a fence. The reply must still draw as a card, not a wall of JSON.
   testWidgets('a bare view JSON draws as a card', (tester) async {
     const bare = '''两个方案的月供差不多，主要差在总利息。
 
@@ -87,8 +79,6 @@ void main() {
     expect(find.text('方案 B'), findsOneWidget);
   });
 
-  // An options card may allow an answer beyond its presets: the input sits
-  // under the rows and what the person types comes back on its own line.
   testWidgets('options freetext sends the typed answer with the choice', (tester) async {
     const reply = '''两个方案的月供差不多，主要差在总利息。
 
@@ -102,7 +92,6 @@ void main() {
     );
     final field = find.descendant(of: find.byType(DshUiCard), matching: find.byType(TextField));
     expect(field, findsOneWidget);
-    // 只填字、不选预设也能发。
     await tester.enterText(field, '先算一次总利息');
     await pumpFrames(tester, 2);
     await tester.tap(find.descendant(of: find.byType(DshUiCard), matching: find.text('发送')));

@@ -1,8 +1,4 @@
 // A plugin's page in the official market: `https://go.chimneys.ai/p/<name>`
-// (docs/design/plugin-seams.md). The page itself is the share host's;
-// its 「用 PUA 打开」 hands over `pua://go.dshtui.com/p/<name>`, the
-// same scheme as hosted conversation links, and both open the plugin's
-// detail sheet here.
 
 import 'dart:async';
 
@@ -19,12 +15,8 @@ import 'link_router.dart';
 
 final _packageName = RegExp(r'^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$');
 
-/// The page of [name] in the official market, the package name encoded as
-/// one path segment (`/p/%40pua%2Fmedia`).
 String marketPluginLink(String name) => '$shareHostOrigin/p/${Uri.encodeComponent(name)}';
 
-/// The package a plugin link names — https or `pua://`, on the share host,
-/// the name encoded or not (`/p/@pua/media`); null for anything else.
 String? marketPluginLinkName(Uri uri) {
   final scheme = uri.scheme.toLowerCase();
   if (scheme != 'https' && scheme != appLinkScheme) return null;
@@ -37,22 +29,13 @@ String? marketPluginLinkName(Uri uri) {
   return _packageName.hasMatch(name) && name.length <= 214 ? name : null;
 }
 
-/// [name]'s market entry: the official market's, else the active community
-/// source's. Null when neither lists it.
 Future<MarketEntry?> findMarketEntry(ProviderContainer container, String name) async {
   try {
     if ((await container.read(officialMarketProvider.future)).byName[name] case final entry?) return entry;
-  } on MarketFetchException {
-    // The community directory may still list it.
-  } on MarketIndexException {
-    // Same.
-  }
+  } on MarketFetchException catch (_) {} on MarketIndexException catch (_) {}
   return (await container.read(marketCatalogProvider.future)).byName[name];
 }
 
-/// Opens [uri]'s plugin in its detail sheet over the home route; a plugin
-/// neither market lists, or a market that can't be read, gets a toast.
-/// False when [uri] isn't a plugin link.
 Future<bool> openMarketPluginLink(BuildContext context, Uri uri) async {
   final name = marketPluginLinkName(uri);
   if (name == null) return false;
@@ -75,8 +58,6 @@ Future<bool> openMarketPluginLink(BuildContext context, Uri uri) async {
   return true;
 }
 
-/// Registers `<share host>/p` with [router] (https and `pua://` alike).
-/// [LinkHost] calls it. Returns the unregister function.
 VoidCallback registerPluginLinks(LinkRouter router) {
   Future<bool> open(Uri uri) async {
     final context = router.context;

@@ -57,8 +57,6 @@ class _Fixture {
             );
             if (!f.nextSnapshot.isCompleted) f.nextSnapshot.complete();
           } else if (event is SessionLogEvent) {
-            // Capture provenance at ingress, before a caller can await or
-            // queue UI work. Never re-label this event using a later scope.
             final received = (event: event, from: f.scope);
             f.received.add(received);
             f.nextEvent?.complete(received);
@@ -146,7 +144,6 @@ void main() {
     expect(f.received, isEmpty, reason: 'A prompt ACK is only inbox acceptance');
     final queue = await f.event(type: 'inbox/splice');
     expect(receipt.committedEventIds(queue.event, from: queue.from, current: f.scope), isEmpty);
-    // Queue editing changes text while the request and physical touch persist.
     final commit = await f.event(text: '用户主动编辑后的原话');
     final ids = receipt.committedEventIds(commit.event, from: commit.from, current: f.scope);
     expect(ids, ['touch']);

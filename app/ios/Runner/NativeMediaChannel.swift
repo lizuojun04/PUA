@@ -3,16 +3,6 @@ import Darwin
 import Flutter
 import UIKit
 
-// dsh/native-media and its events, after ohos/.../NativeMediaPlugin.ets, NativeMediaPolicy.ets
-// and android/.../nativemedia/: a plugin's one audio clip and one caption line, for one owner
-// at a time. Dart (lib/plugins/native/native_capabilities.dart) decides what may run; this
-// side ends it by itself when the app leaves the screen, and reports `owner.revoked`.
-//
-// `voice` isn't offered, as on HarmonyOS. AVAudioEngine's echo cancelling is for what that
-// engine plays and this clip doesn't go through it, so the phone's own speaker would read as
-// the person speaking and stop the clip. Doing it properly means playing through the engine,
-// tuned on a real phone. Dart filters by `capabilities`, so a plugin that asks for listening
-// just goes without, and its clip and caption go on.
 
 private final class MediaOwner {
   let token: String
@@ -43,8 +33,6 @@ private struct MediaFailure: Error {
   let code: String
 }
 
-/// The caption dependency is created only for an actual overlay request.
-/// Disposal can hide an existing instance without constructing one.
 protocol IOSNativeMediaCaption: AnyObject {
   func setTop(_ value: CGFloat)
   func show(_ value: String) -> Bool
@@ -69,7 +57,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
   private let audioCoordinator: IOSAudioSessionCoordinator
   private let audio: IOSAudioSessionLease
 
-  /// Bumped by anything that ends the clip: one still being read must not start after that.
   private var clipGeneration = 0
   private var clipLoading = false
   private var wantPlaying = true
@@ -105,8 +92,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
   }
 
   deinit {
-    // No call to caption or disposeLocal here: lazy construction during
-    // NSObject deinit must not try to create a new weak reference to self.
     let oldPlayer = player
     let oldCaption = storedCaption
     let audio = audio
@@ -123,7 +108,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     return nil
   }
 
-  /// No one left to hear about it: nothing may keep playing.
   func onCancel(withArguments arguments: Any?) -> FlutterError? {
     sink = nil
     disposeLocal()
@@ -134,7 +118,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     UIApplication.shared.applicationState != .background
   }
 
-  // MARK: The channel
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     let args = arguments(call)
@@ -145,7 +128,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     }
     guard Self.methodsNamingAnOwner.contains(call.method) else { return result(FlutterMethodNotImplemented) }
     guard let current = owner, current.matches(args) else {
-      // An owner that's already gone is already disposed.
       return result(call.method == "disposeOwner" ? nil : Self.failure("stale-owner"))
     }
     switch call.method {
@@ -177,14 +159,12 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     guard let next = MediaOwner(args) else { return result(Self.failure("bad-request")) }
     guard onScreen else { return result(Self.failure("not-foreground")) }
     guard sink != nil else { return result(Self.failure("stale-owner")) }
-    // A new owner replaces the old one, which Dart has disposed (or is disposing) already.
     disposeLocal()
     owner = next
     if let top = args["top"] as? NSNumber { caption.setTop(CGFloat(top.doubleValue)) }
     result(nil)
   }
 
-  // MARK: The clip
 
   private func play(_ current: MediaOwner, _ args: [String: Any], result: @escaping FlutterResult) {
     guard onScreen else { return result(Self.failure("not-foreground")) }
@@ -195,9 +175,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
       Self.isClipPath(path, of: current)
     else { return result(Self.failure("media-invalid")) }
     releaseClip()
-    // A valid new foreground play request can recover after media reset.
-    // This is the existing authorized plugin effect entry, not proof that
-    // Swift observed a separate physical tap for each effect.
     let activeRequest = UIApplication.shared.applicationState == .active
       && UIApplication.shared.isProtectedDataAvailable
     if activeRequest { audioCoordinator.retry(userInitiated: true) }
@@ -232,9 +209,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     }
   }
 
-  /// Only `<caches>/native-media/<owner>/clip`, where Dart's download puts it
-  /// (path_provider's temporary directory is the caches directory here). Never a URL or
-  /// another path, and nothing on the way may be a link.
   private static func isClipPath(_ path: String, of current: MediaOwner) -> Bool {
     guard let caches = NSSearchPathForDirectoriesInDomains(.cachesDirectory, .userDomainMask, true).first else {
       return false
@@ -245,8 +219,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     return URL(fileURLWithPath: path).resolvingSymlinksInPath().path == "\(root)/native-media/\(current.token)/clip"
   }
 
-  /// nil for a type outside the channel's list. `audio/ogg` is on the list but no player here
-  /// reads it, so that one fails at `load`.
   private static func fileHint(_ type: String) -> String? {
     switch type {
     case "audio/mpeg": return AVFileType.mp3.rawValue
@@ -258,8 +230,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     }
   }
 
-  /// 1 byte to 16 MiB of a real file, read whole through one descriptor, so a path swapped
-  /// after the check changes nothing and the file is Dart's to delete from here on.
   private static func load(path: String, hint: String) throws -> AVAudioPlayer {
     let descriptor = Darwin.open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
     guard descriptor >= 0 else { throw MediaFailure(code: "media-invalid") }
@@ -282,8 +252,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
 
   private func start(_ clip: AVAudioPlayer) throws {
     do {
-      // Recording outranks media. Other outputs are synchronously stopped by
-      // the coordinator before this exclusive configuration is installed.
       audio.setOutputStop { [clip] in clip.delegate = nil; clip.stop() }
       try audio.acquire()
     } catch {
@@ -295,7 +263,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     guard clip.play(), player === clip, audio.isValid else { throw MediaFailure(code: "audio") }
   }
 
-  /// A pause while the clip is still being read holds until it's there.
   private func setPlaying(_ wanted: Bool) -> Bool {
     wantPlaying = wanted
     guard let player else { return clipLoading }
@@ -310,7 +277,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     return (player.isPlaying || player.play()) && self.player === player && audio.isValid
   }
 
-  /// Stop the actual output before releasing our exact coordinator token.
   private func releaseClip() {
     clipGeneration += 1
     clipLoading = false
@@ -320,7 +286,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     audio.release()
   }
 
-  /// Ended by itself: nothing more of it, then the event.
   private func clipOver(_ kind: String, reason: String? = nil) {
     guard let current = owner else { return }
     releaseClip()
@@ -345,13 +310,11 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     }
   }
 
-  // MARK: The system ending things
 
   @objc private func wentAway() {
     onMain { [weak self] in self?.revoke("background") }
   }
 
-  // MARK: The caption
 
   private func showCaption(_ args: [String: Any], update: Bool, result: @escaping FlutterResult) {
     let text = args["text"] as? String ?? ""
@@ -373,7 +336,6 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
     emit(current, "overlay.closed", reason: "user")
   }
 
-  // MARK: Ending the owner
 
   private func disposeLocal() {
     owner = nil
@@ -399,10 +361,7 @@ final class NativeMediaChannel: NSObject, FlutterStreamHandler, AVAudioPlayerDel
   }
 }
 
-// MARK: - The caption's view
 
-/// The one line a plugin may float over the app, under the chat header; the × is the app's. In
-/// the window rather than Flutter's view, which reorders its own subviews around platform views.
 private final class MediaCaption: IOSNativeMediaCaption {
   private var top: CGFloat = 96
   private var text: String?
@@ -438,7 +397,6 @@ private final class MediaCaption: IOSNativeMediaCaption {
     topConstraint = nil
   }
 
-  /// An empty text keeps it waiting, unseen, for the first line.
   private func place(_ value: String) -> Bool {
     if let pill {
       pill.setText(value)
@@ -474,7 +432,6 @@ private final class CaptionPill: UIView {
   private let close = UIButton(type: .custom)
   private let onClose: () -> Void
 
-  /// The app's 雾蓝 surfaces, as android/.../nativemedia/MediaOverlays.kt draws them.
   private static let surface = adaptive(0xEEF1F9, 0x1C1F28)
   private static let stroke = adaptive(0xDCE0E8, 0x343841)
   private static let ink = adaptive(0x1E232E, 0xE6E9F0)
@@ -493,7 +450,6 @@ private final class CaptionPill: UIView {
     }
   }
 
-  /// In the language the app shows: `flutter.app_language` is lib/state/locale_state.dart's.
   private static var closeLabel: String {
     AppLocalizer.string("Close caption")
   }
@@ -550,7 +506,6 @@ private final class CaptionPill: UIView {
     updateBorder()
   }
 
-  /// A layer's colours don't follow the system by themselves.
   private func updateBorder() {
     layer.borderColor = Self.stroke.resolvedColor(with: traitCollection).cgColor
   }

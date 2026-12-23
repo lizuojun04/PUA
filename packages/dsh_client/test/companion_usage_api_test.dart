@@ -4,9 +4,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-// Literal outputs of production routes plus locked LlmRuntime/adapter source.
-// Captured by checks/A05-usage-wire-fixtures.mjs, without real model network.
-// The oldRoute case is the actual original da7980270 companion route.
 const _hostWireJson = r'''
 {
   "pending": {

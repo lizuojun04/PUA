@@ -1,6 +1,3 @@
-// Developer-only receiver for the actual stage's probe and replacement methods.
-// It records native-call arguments; it does not implement Core, clamp, render,
-// infer model semantics, load resources, or grant an adapter permission.
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { defaultStageSha256, sha256 } from './replay-model-corpus.mjs';
@@ -56,8 +53,6 @@ export function createReplacementReplay(source, filename, expectedSha256 = defau
       },
       setParameterValueById: (handle, value, weight) => capture('set', handle, value, weight),
       addParameterValueById: (handle, value) => capture('add', handle, value),
-      // adapt performs these administrative native calls. Count them without
-      // pretending to reproduce native state, clamping, or pixel effects.
       setParameterValueByIndex: () => { resetCount++; },
       saveParameters: () => { saveCount++; },
     };
@@ -75,8 +70,6 @@ export function createReplacementReplay(source, filename, expectedSha256 = defau
       getLipSyncParameterId: (i) => manager.getId(lip[i]),
     });
     if (rules !== undefined) {
-      // Deliberate boundary fixtures can supply a rule table. This is labeled
-      // separately from the normal path, which runs actual fitParams above.
       current.ruleAlias = new Map(Object.entries(copy(rules)));
     }
     let currentAdapter = oldAdapter;

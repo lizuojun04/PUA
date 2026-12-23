@@ -51,7 +51,6 @@ for(const finish of ['continue','cancel','cancel-lossy'])test(`actual Node proce
   const script=`const n=require('node:net');const b=Buffer.from('中'),first=Buffer.concat([Buffer.from(${JSON.stringify(finish==='cancel-lossy'?'abc':'')}),b.subarray(0,1)]);process.stdout.write(first,()=>process.stderr.write(first,()=>{const s=n.connect(${server.address().port},'127.0.0.1',()=>s.write('ready'));s.once('data',()=>{process.stdout.write(b.subarray(1));process.stderr.write(b.subarray(1));s.end();});}));`;
   const child=ctx.subprocess.spawn({argv:[process.execPath,'-e',script],cwd:dir,env:{},graceMs:1000,stdio:{stdin:'ignore',stdout:{maxBytes:finish==='cancel-lossy'?1:64},stderr:{maxBytes:finish==='cancel-lossy'?1:64}}});
   await ready.promise;
-  // Control only the exact Jobs poll deadline; process lifecycle timers pass through.
   globalThis.setTimeout=(fn,ms,...args)=>{if(ms!==37)return nativeSet(fn,ms,...args);const token={};timers.set(token,()=>fn(...args));timerCount++;return token;};
   globalThis.clearTimeout=token=>{if(timers.delete(token))return;nativeClear(token);};
   let reads=0;
@@ -79,7 +78,6 @@ test('public BashExecutor readOutput joins a split UTF8 character exactly once',
   const file=join(dir,'child.cjs');
   await writeFile(file,`const net=require('node:net');const b=Buffer.from('中');process.stdout.write(b.subarray(0,1),()=>{const s=net.connect(${server.address().port},'127.0.0.1',()=>s.write('ready'));s.once('data',()=>{process.stdout.write(b.subarray(1));s.end();});});`);
   await ctx.plugin(LocalSubprocessRuntime);await ctx.plugin(LocalBashExecutor,{cwd:dir});
-  // Test-owned paths contain only these literal shell-safe characters.
   assert.match(process.execPath,/^[a-zA-Z0-9_./-]+$/);assert.match(file,/^[a-zA-Z0-9_./-]+$/);
   const handle=await ctx.shell.execute(ctx.shell.resolve({command:process.execPath+' '+file,onExpiry:'none'}));
   await ready.promise;const first=handle.readOutput();assert.deepEqual(first,{delta:'',lossy:false});

@@ -1,7 +1,3 @@
-// Renders the glow over time for a visual check against the original:
-//   flutter test test/fx/voice_glow/voice_beam_preview_test.dart --dart-define=FX_PREVIEW_OUT=<dir>
-// Writes <dir>/<scene>/fNNNN.png; skipped without the define.
-
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -13,8 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _out = String.fromEnvironment('FX_PREVIEW_OUT');
 
-/// The libraries.dev demo voice (`demoLevel` in voice-mocks.tsx): phrases of
-/// syllables, 6.6 s of speech in every 9.
 double demoLevel(double t) {
   final phrase = t % 9;
   if (phrase > 6.6) return 0;
@@ -41,8 +35,6 @@ class _Scene {
     this.hold,
   });
 
-  /// A constant level instead of the demo voice (the side-by-side shots
-  /// against the web original).
   final double? hold;
   final String name;
   final VoiceBeamType type;
@@ -60,8 +52,6 @@ const _chat = Size(371, 104);
 const _phone = Size(402, 874);
 const _call = [(_Phase.voice, 4.5), (_Phase.idle, 1.5), (_Phase.speaking, 4.0), (_Phase.idle, 1.0)];
 
-/// One frame after 2.5 s at a held level, for each state the web harness
-/// (headless Edge running the original stylesheet and driver) also shoots.
 List<_Scene> _compare() => [
   for (final (type, size, radius, ratio) in [
     (VoiceBeamType.standard, _chat, 20.0, 2.0),
@@ -217,7 +207,6 @@ void main() {
         while (t < end - 1e-9) {
           level.value = switch (phase) {
             _Phase.voice => scene.hold ?? demoLevel(t + 0.4),
-            // A TTS voice on −50…−10 dBFS: around −24 dBFS while speaking.
             _Phase.speaking => demoLevel(t + 4.9) * 0.7,
             _ => 0,
           };

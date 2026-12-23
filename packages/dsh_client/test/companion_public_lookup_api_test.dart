@@ -81,8 +81,6 @@ class _Host {
   Uri get uri => Uri.parse('http://127.0.0.1:${server.port}');
 }
 
-// These fixed peers match the frozen E02 handler's wire contract. They test
-// the real Dart connection and decoder, not a live engine or paid provider.
 void main() {
   late _Host host;
   late DshClient client;

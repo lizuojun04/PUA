@@ -1,11 +1,3 @@
-// 快捷入口: a left swipe over the chat pulls it in from the right, the mirror of
-// the drawer's swipe, through the real home screen and chat. Fingers move in
-// small steps at Android's touch slop (8dp, what FlutterView reports), as on a
-// phone: a single big move would cross every threshold at once and hide who
-// claims the gesture first.
-//
-//   flutter test test/shell/quick_panel_test.dart
-
 import 'dart:ui' show GestureSettings;
 
 import 'package:dsh_app/state/adaptive_layout_state.dart';
@@ -36,14 +28,10 @@ import 'adaptive/support.dart';
 const _phone = Size(390, 844);
 const _wide = Size(1280, 800);
 
-/// The panel on [_phone], with the conversation these tests have open: all it can have
-/// short of the 56 left for the chat.
 const _panelWidth = 334.0;
 
-/// At [_wide] the sidebar fits while 对话详情 is folded away.
 const _foldedDetail = LayoutPrefs(loaded: true, panelOpen: false);
 
-/// Android's touch slop in the view [useWindow] sets up (DPR 2).
 void _androidSlop(WidgetTester tester) => tester.view.gestureSettings = const GestureSettings(physicalTouchSlop: 16);
 
 ChatState _reply(String text) => ChatState(loading: false, items: [user(1, 'q'), assistant(2, text)]);
@@ -67,7 +55,6 @@ Future<void> _pump(
   await pumpFrames(tester, 8);
 }
 
-/// A finger on its way: [steps] moves of [by], a frame each.
 Future<void> _move(WidgetTester tester, TestGesture finger, Offset by, {int steps = 1}) async {
   for (var i = 0; i < steps; i++) {
     await finger.moveBy(by);
@@ -75,7 +62,6 @@ Future<void> _move(WidgetTester tester, TestGesture finger, Offset by, {int step
   }
 }
 
-/// Down at [from], [steps] moves of [by], a pause (no fling), up, settled.
 Future<void> _swipe(WidgetTester tester, Offset from, Offset by, {int steps = 40}) async {
   final finger = await tester.startGesture(from);
   await _move(tester, finger, by, steps: steps);
@@ -84,7 +70,6 @@ Future<void> _swipe(WidgetTester tester, Offset from, Offset by, {int steps = 40
   await pumpFrames(tester, 8);
 }
 
-/// The middle of the chat's message area on [_phone].
 const _chatMiddle = Offset(195, 420);
 
 Future<void> _swipeOpen(WidgetTester tester) => _swipe(tester, _chatMiddle, const Offset(-6, 0));
@@ -93,24 +78,18 @@ Finder get _panel => find.byType(QuickPanel);
 Finder get _drawer => find.byType(SessionsDrawer);
 Finder _row(DrawerDestination d) => find.byKey(ValueKey('quick-panel-${d.name}'));
 
-/// How far the panel's left edge has come in from the screen's right edge.
 double _panelIn(WidgetTester tester) => tester.view.physicalSize.width / 2 - tester.getTopLeft(_panel).dx;
 
-/// [_panelIn] with the finger [pulled] pixels along: the panel starts 24 past
-/// the edge and arrives with the finger [_panelWidth] along, as the
-/// drawer does.
 double _inAfter(double pulled) => pulled / _panelWidth * (_panelWidth + 24) - 24;
 
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(HomeShell, skipOffstage: false)));
 
-/// The horizontal scroll view holding [content].
 ScrollPosition _scrollAround(WidgetTester tester, Finder content) => tester
     .stateList<ScrollableState>(find.ancestor(of: content, matching: find.byType(Scrollable)))
     .firstWhere((s) => s.axisDirection == AxisDirection.right)
     .position;
 
-/// The horizontal scroll view inside [content].
 ScrollPosition _scrollInside(WidgetTester tester, Finder content) => tester
     .stateList<ScrollableState>(find.descendant(of: content, matching: find.byType(Scrollable)))
     .firstWhere((s) => s.axisDirection == AxisDirection.right)
@@ -143,7 +122,6 @@ void main() {
       await _move(tester, finger, const Offset(6, 0), steps: 5);
       expect(_panelIn(tester), closeTo(_inAfter(36), 0.01));
 
-      // Reversing past closed stays with the panel: the drawer never starts.
       await _move(tester, finger, const Offset(6, 0), steps: 15);
       expect(_panel, findsNothing);
       expect(_drawer, findsNothing);
@@ -199,14 +177,9 @@ void main() {
 
     testWidgets('the system taking the finger away is no fling: it goes by how far it came', (tester) async {
       await _pump(tester);
-      // [TestGesture] stamps every event zero unless told: real times, or no speed to measure.
       var time = Duration.zero;
       Future<void> pull(int steps) async {
         final finger = await tester.startGesture(_chatMiddle);
-        // Past the device slop and short of Flutter's default 18: the
-        // message text's selection recognizer measures sideways drags against
-        // the default, so a single event jumping both would be its to claim.
-        // A phone's touch events come far denser than that.
         time += const Duration(milliseconds: 16);
         await finger.moveBy(const Offset(-10, 0), timeStamp: time);
         await tester.pump(const Duration(milliseconds: 16));
@@ -219,7 +192,6 @@ void main() {
         await pumpFrames(tester, 8);
       }
 
-      // Fast, and leftwards: it would have flung open.
       await pull(3);
       expect(_panel, findsNothing);
 
@@ -255,7 +227,6 @@ void main() {
       await pumpFrames(tester, 8);
       expect(_drawer, findsOneWidget);
 
-      // From the scrim, and on past where the drawer is shut.
       final finger = await tester.startGesture(const Offset(370, 420));
       await _move(tester, finger, const Offset(-8, 0), steps: 45);
       expect(_panel, findsNothing);
@@ -292,8 +263,6 @@ void main() {
   });
 
   group('what has a sideways swipe of its own keeps it', () {
-    // At Android's slop and at Flutter's default one: the panel waits for the
-    // same distance either way.
     for (final android in [true, false]) {
       final slop = android ? 'Android slop' : 'default slop';
 
@@ -310,7 +279,6 @@ void main() {
         expect(code.pixels, greaterThan(90));
         expect(_panel, findsNothing);
 
-        // Back the same way: still the code, and never the drawer.
         final moved = code.pixels;
         await _move(tester, finger, const Offset(6, 0), steps: 5);
         expect(code.pixels, lessThan(moved));
@@ -321,8 +289,6 @@ void main() {
       });
 
       if (android) {
-        // A move landing exactly on the slop: neither claims it yet, and the
-        // next one goes to the code, which hears it first.
         testWidgets('a long code block, moves the size of the slop', (tester) async {
           await _pump(tester, reply: _code);
           final block = find.byType(CodeBlock);
@@ -399,7 +365,6 @@ void main() {
       await _swipe(tester, const Offset(1100, 420), const Offset(-6, 0));
       expect(_panel, findsNothing);
 
-      // The folded list leaves the drawer's swipe on, so this one too.
       await _swipe(tester, const Offset(500, 420), const Offset(-6, 0));
       expect(_panel, findsOneWidget);
     });
@@ -443,7 +408,6 @@ void main() {
       await _swipe(tester, const Offset(800, 420), const Offset(-6, 0));
       expect(_panel, findsNothing);
 
-      // Narrow again: closed, and the swipe is back.
       useWindow(tester, _phone);
       await pumpFrames(tester, 8);
       expect(_panel, findsNothing);

@@ -1,8 +1,3 @@
-// The runtime pack format (docs/design/pets.md §3): the two whale packs (鲸娘,
-// Deepy) parse with their measured values, animations resolve by state and
-// tier, hit boxes by the documented lookup order, and broken packs are refused
-// whole.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -17,7 +12,6 @@ import 'support.dart';
 Map<String, Object?> _json(String id) =>
     jsonDecode(File('assets/pets/$id/pack.json').readAsStringSync()) as Map<String, Object?>;
 
-/// A [math.Random] whose draw is fixed, so a pick can be checked.
 class _Pick implements math.Random {
   _Pick(this.index);
 
@@ -136,7 +130,6 @@ void main() {
       expect(deepy.idleEvery.max, 300000);
       expect(deepy.idleEvery.draw(0), const Duration(seconds: 45));
       expect(deepy.idleEvery.draw(0.999999), const Duration(minutes: 5));
-      // The median of min + Exp(mean − min) ≈ 45 + 75 × ln 2 s.
       expect(deepy.idleEvery.draw(0.5).inSeconds, inInclusiveRange(95, 98));
     });
   });
@@ -203,7 +196,6 @@ void main() {
         'tickle': 'tickle',
         'tickle3': 'drag',
       });
-      // The base name stays first: it is the one older apps play.
       expect(pack.reactions['tickle'], ['tickle', 'poke-left', 'drag']);
       expect(pack.reactions.keys, ['tickle']);
       expect(pack.reaction('tickle')!.name, 'tickle');
@@ -215,7 +207,6 @@ void main() {
       expect(pack.reactions['tickle2'], ['poke-left']);
       expect(pack.reactions['tickle3'], ['drag', 'tickle']);
       expect(pack.reactions.containsKey('tickle'), isFalse);
-      // An empty base name is the same as no base name.
       final noBase = withReactions({'tickle': [], 'tickle2': 'poke-left'});
       expect(noBase.reactions, {
         'tickle2': ['poke-left'],
@@ -237,9 +228,7 @@ void main() {
       });
       expect(pack.reaction('tickle')!.name, 'tickle');
       expect(pack.reaction('tapLeft')!.name, 'poke-left');
-      // A lone animation: that one, whatever the dice say.
       expect(pack.reactionOutOf('tapLeft', _Pick(1))!.name, 'poke-left');
-      // Several: the dice pick one of them; every entry is reachable.
       expect(pack.reactionOutOf('tickle', _Pick(0))!.name, 'tickle');
       expect(pack.reactionOutOf('tickle', _Pick(1))!.name, 'poke-left');
       expect(pack.reactionOutOf('tickle', _Pick(2))!.name, 'drag');
@@ -277,7 +266,6 @@ void main() {
       expect(pack.animFor(PetStateName.working, tier: 3).name, 'idle', reason: 'no tiers: the one animation');
       expect(pack.roam.name, 'idle');
       expect(pack.bonusOf(PetStateName.attention), isNull);
-      // Missing boxes and timings fall back to the documented defaults.
       expect(pack.hitBoxFor(pack.animations['idle']!), pack.contentBox);
       expect(pack.playOf(pack.animations['idle']!), 100);
       expect(pack.wakeDuration, 1500);

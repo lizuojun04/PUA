@@ -1,6 +1,3 @@
-// Process-local accounting observations for phone-owned ordinary full chat.
-// No prompt, output, header, credential or Session event is stored here.
-// A full cache must not change whether the ordinary model request is sent.
 import { randomUUID } from 'node:crypto';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -79,7 +76,6 @@ export function createCompanionUsage({ instanceId, now = Date.now, limits = {} }
   function room() {
     for (const group of roots.values()) {
       if (roots.size < maxRoots) return true;
-      // Never silently evict unfinished or merely prepared accounting work.
       if (group.ended && group.active === 0) evict(group);
     }
     return roots.size < maxRoots;
@@ -97,8 +93,6 @@ export function createCompanionUsage({ instanceId, now = Date.now, limits = {} }
       physicalRequests: observation === 'fetch-invoked' ? 1 : observation === 'preflight' ? 0 : null,
       terminal: 'incomplete', complete: false, httpStatus: null, errorCode: null,
       usage: initialUsage(call.provider, call.model, observed) };
-    // Reserve room for bounded timestamps, revision digits and terminal codes.
-    // Raw snapshots are charged separately; revisions cannot crowd out close.
     const baseCharge = Buffer.byteLength(JSON.stringify(data)) + 1024, charge = baseCharge + rawSize(data);
     for (const group of roots.values()) {
       if (receipts.size < maxReceipts && bytes + charge <= maxBytes) break;
@@ -123,8 +117,6 @@ export function createCompanionUsage({ instanceId, now = Date.now, limits = {} }
       let size = rawSize(data);
       if (size > maxRaw || bytes - receipt.charge + receipt.baseCharge + size > maxBytes) {
         gap(receipt.groups, 'usage-capacity');
-        // A new unavailable final must never leave an older final posing as
-        // the latest cumulative value. Preserve other already known evidence.
         if (droppedField === 'final_usage') { data.usage.final_usage = null; data.usage.final_event = null; }
         else if (droppedField === 'start_usage') { data.usage.start_usage = null; data.usage.start_event = null; }
         else if (droppedField === 'runtime_normalized_usage') {
@@ -230,7 +222,6 @@ export function createCompanionUsage({ instanceId, now = Date.now, limits = {} }
           if (call.closed) return;
           call.closed = true;
           if (!observed) {
-            // The SIWC adapter can finish an empty or interrupted response with usage and no output.
             if (!cancelled && call.provider === 'openai-siwc' && ['EMPTY_RESPONSE', 'SIWC_INCOMPLETE', 'STREAM_CLOSED', 'TRANSPORT'].includes(code(error))) {
               const reported = error?.[Symbol.for('pua.reportedResponseUsage')];
               if (object(reported)) update(call.record, data => {
@@ -265,8 +256,6 @@ export function createCompanionUsage({ instanceId, now = Date.now, limits = {} }
     },
     expireUnclaimed(owner, beforeMs) {
       for (const group of roots.values()) {
-        // Keep the first preparation time even after a parked lease is bounded
-        // away. Retries cannot extend it; claimed accounting outlives that TTL.
         if (group.owner === owner && !group.claimed && !group.ended &&
             group.active === 0 && group.calls === 0 && group.preparedAt < beforeMs) {
           group.ended = true;
@@ -299,7 +288,6 @@ export function createCompanionUsage({ instanceId, now = Date.now, limits = {} }
       let retiredOwner;
       for (const group of roots.values()) if (group.owner === owner) {
         if (owner !== null && (typeof owner === 'object' || typeof owner === 'function')) {
-          // Old receipts still recognize the exact owner without retaining its Session log.
           group.retiredOwner = retiredOwner ??= new WeakSet([owner]);
           group.owner = undefined;
         }

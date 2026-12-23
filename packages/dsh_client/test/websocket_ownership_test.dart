@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// Real HTTP upgrade, held after the request arrives. No fake client/socket.
 class _UpgradeHost {
   _UpgradeHost(this.server) {
     server.listen((request) async {
@@ -72,7 +71,6 @@ void main() {
   test('closing the connection before upgrade retires the late socket', () async {
     final rejected = expectLater(connection.connectWebSocket('/api/remote.mux'), throwsA(isA<DshClosedException>()));
     await host.received.future;
-    // Graceful HttpClient close lets this already pending upgrade finish.
     connection.close();
     host.release.complete(null);
     await rejected;

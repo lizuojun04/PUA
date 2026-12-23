@@ -17,9 +17,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWaiter
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.WaitedFor
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillClippedSources
 
-/** Adapts the existing flat wire elements; missing description/value/window metadata stays unknown. */
 internal object BackgroundRuntime {
-    /** Older peers omit the attempt bit on an expired target or rejected scroll geometry. */
     fun stoppedBeforeWrite(code: String?, attempted: Any?, accepted: Any?): Boolean =
         accepted != true && (attempted == false || attempted == null &&
             (code == "inputNotDispatched" || code == "staleSnapshot"))
@@ -40,7 +38,6 @@ internal object BackgroundRuntime {
         else -> 250L
     }
 
-    /** Missing/partial/canvas evidence keeps the old allowance; it is not a new refusal. */
     fun changed(before: RuntimeFrame?, after: RuntimeFrame): Boolean =
         before != null && comparable(before) && comparable(after) && before.observationKeys != after.observationKeys
 
@@ -49,7 +46,6 @@ internal object BackgroundRuntime {
 
     private fun comparable(frame: RuntimeFrame): Boolean = frame.complete && !frame.snapshot.poorTree
 
-    /** Only an already-required fresh baseline can add this refusal; no callback means no new read. */
     fun <T> beforeDispatch(wait: RuntimeWait?, read: () -> T?, frame: (T) -> RuntimeFrame,
                            publish: (T) -> ScreenSnapshot): ActionResult? {
         val accept = wait?.onBeforeDispatch ?: return null
@@ -57,7 +53,6 @@ internal object BackgroundRuntime {
         val fresh = captured?.let(frame)
         accept(fresh)
         if (fresh == null || !wait.shouldStopForSensitive(fresh.snapshot.hidden)) return null
-        // The same capture gets a real public id through the driver's existing publication gate.
         return ActionResult(false, "当前应用隐藏了无障碍内容，没有继续操作；请交回用户。", // l10n:keep
             publish(checkNotNull(captured)))
     }
@@ -77,9 +72,7 @@ internal object BackgroundRuntime {
                 e.isSecretField.toString(), e.isEditable.toString(), e.isScrollable.toString(),
                 fact.clickable.toString(), fact.longClickable.toString(), fact.focused.toString(), e.sensitive.toString())
             val observationKey = fields.joinToString("|") { "${it.length}:$it" }
-            // Dismissal permission can be absent from a coordinate baseline without a page change.
             val key = (fields + fact.dismissDescriptionSafe.toString()).joinToString("|") { "${it.length}:$it" }
-            // Match renderLine's public name; keep the wire text for safety checks and identity.
             ScreenElement(e.id, 0, e.packageName, e.id - 1,
                 when { e.isEditable -> ElementKind.INPUT; e.isScrollable -> ElementKind.LIST; else -> ElementKind.ITEM },
                 e.role, BackgroundTree.cap(e.label), e.label,
@@ -94,7 +87,6 @@ internal object BackgroundRuntime {
                 dispatchIdentity = native?.identity, dispatchIdentityCount = e.nativeIdentityCount ?: 0,
                 dispatchCaptureComplete = e.nativeCaptureComplete)
         }
-        // The wire selects one application window. Zero groups that window locally; it is not a native window id.
         val observed = nativeRead?.takeIf { !snapshot.hidden && it.elements.keys == facts.map { fact -> fact.element.id }.toSet() }
             ?.withValues(facts.associate { fact ->
                 val e = fact.element
@@ -119,19 +111,16 @@ internal object BackgroundRuntime {
                        val candidates: List<PlanCandidate> = emptyList(),
                        val yieldedForLocalAction: Boolean = false)
 
-    /** timeout_ms bounds a condition; unconditional settling only uses the call's budget. */
     fun postReadLimit(scope: RuntimeDriverWait.Scope, defaultMs: Long): Long =
         if (scope.request.condition != null) scope.limit(RuntimeDriverWait.DEFAULT_CONDITION_MS)
         else minOf(defaultMs, scope.request.remainingMs()).coerceAtLeast(0)
 
-    /** The driver supplies its existing invalidation/error behavior for rejected observations. */
     fun <T> observation(value: T, ok: Boolean, code: String?, allowPending: Boolean, validate: () -> Unit): T? {
         if (allowPending && !ok && code == Proto.FRAME_NOT_READY) return null
         validate()
         return value
     }
 
-    /** No event source exists on this wire: timed samples keep a constant event cursor. */
     fun <T> poll(initial: T?, timeoutMs: Long, remainingMs: () -> Long, nowMs: () -> Long,
                  sleep: (Long) -> Unit, cancelled: () -> Boolean, read: () -> T?,
                  condition: ((T) -> ConditionCheck)? = null, firstMs: Long = 250,
@@ -141,7 +130,6 @@ internal object BackgroundRuntime {
                  settleWithoutCondition: Boolean = yieldForLocalAction == null,
                  refreshIncomplete: Boolean = false): Poll<T> {
         val started = nowMs()
-        // Local-only cleanup inspects the already-returned postread without adding an observation or delay.
         if (condition == null && !settleWithoutCondition) {
             fun elapsed() = (nowMs() - started).coerceAtLeast(0)
             fun active() { if (cancelled() || remainingMs() <= 0) throw InterruptedException() }
@@ -191,8 +179,6 @@ internal object BackgroundRuntime {
             yieldForLocalAction = yieldForLocalAction?.let { detect -> { current: T? ->
                 current != null && detect(current)
             } }, refreshIncomplete = refreshIncomplete, start = started)
-        // A missing sample cannot prove a condition or stability. Retain the last actual
-        // observation only for the result, never as a replacement sample in the waiter.
         return Poll(lastValue, result.waitMs, result.waitedFor,
             result.candidates(checked), result.yieldedForLocalAction)
     }

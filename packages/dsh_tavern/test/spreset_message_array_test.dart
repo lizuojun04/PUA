@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 import 'p2_script_generation_test_support.dart';
 import 'spreset_engine_test.dart' show SPresetHost;
 
-// Only the page's evaluation result and HTTP peer are supplied. Requests use
-// the real engine, SQLite, prompt pipeline, model encoder and HTTP decoder.
 class _ArrayHost extends SPresetHost {
   _ArrayHost({this.result = const ['A'], this.hold}) {
     handler = (request) async {
@@ -75,8 +73,6 @@ Future<({ScriptFixture h, String chatId, _ArrayHost host})> _ordinary({
 }
 
 void main() {
-  // The fixed ST switch defaults to returning messages for every unrecognized
-  // mode, not only ''. Keep that distinction observable at actual transport.
   for (final mode in ['', 'none', 'future-unknown-mode']) {
     test('ordinary no-op mode "$mode" lets final processing repair primitive messages', () async {
       final fixture = await _ordinary(mode: mode);

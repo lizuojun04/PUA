@@ -25,7 +25,6 @@ const bytesOf = content => {
       || content.byteLength > maximumContentBytes) {
     throw fail('ERR_OHOS_GIT_RESOURCE_CONTENT', 'Git metadata requires a non-shared Uint8Array of at most 64 MiB');
   }
-  // Own the exact view, including its byteOffset/byteLength, before queuing.
   return Buffer.from(content);
 };
 const modeOf = (value = 0o644) => {
@@ -33,11 +32,6 @@ const modeOf = (value = 0o644) => {
   return value;
 };
 
-/**
- * A main-thread resource owner for exactly one Worker/job. roots are the
- * already-narrowed cwd/session-ticket roots, not all host workspace roots.
- * fs/onStage are explicit factory-test seams, never Worker message fields.
- */
 export function createOwnedGitResources({ roots, policy, getOwnership = borrowInstalledOwnership,
   fs = promises, onStage = () => {}, clearOwnedClone } = {}) {
   if (!isMainThread) throw fail('ERR_OHOS_OWNERSHIP_MAIN_THREAD', 'Git resources must be owned by the main engine');
@@ -76,9 +70,6 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
     try { return await owner()[method](...args); }
     catch (error) { providerFailures.add(error); throw error; }
   };
-  // Walk symlinks explicitly so an outward dangling link is an authority
-  // violation, not merely ENOENT. Internal symlinks may resolve within either
-  // root already granted to this job. No environment value extends these roots.
   const physical = (input, allowMissingLeaf = true, depth = 0) => {
     const path = absolute(input);
     const root = roots.find(value => inside(value, path));
@@ -137,8 +128,6 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
     checkRunning(); verifyResource(resource);
     const opened = await resource.file.stat({ bigint: true });
     if (!opened.isFile() || !sameIdentity(opened, resource.receipt)) throw fail('ERR_OHOS_GIT_RESOURCE_IDENTITY', 'Git resource handle identity changed');
-    // Rewriting the held inode can fail after modifying real bytes. Only a
-    // complete positional write + truncate + sync makes it committable again.
     resource.ready = false;
     await stage('before-write', resource);
     for (let offset = 0; offset < content.byteLength;) {
@@ -170,7 +159,6 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
       resource.token = await ledgerCall('reserve', resource.path, final);
       await stage('reserved', resource);
       checkRunning();
-      // Recheck the actual job authority after waiting for durable reserve.
       if (targetPath(targetInput) !== final || physical(resource.path) !== resource.path) throw denied();
       resource.openStarted = true;
       try {
@@ -203,9 +191,6 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
       if (resource.receipt) {
         if (physical(resource.path) !== resource.path) throw denied();
         if (!resource.file || resource.file.fd < 0) {
-          // A previous failed cleanup may already have closed this handle.
-          // Never retry unlink from a dev/ino receipt alone: inode numbers can
-          // be reused. Existing entries remain for marker-checked restart.
           try { lstatSync(resource.path); }
           catch (error) { if (error.code !== 'ENOENT') throw error; cleared = true; }
           if (!cleared) throw fail('ERR_OHOS_GIT_RESOURCE_HANDLE_CLOSED',
@@ -215,13 +200,11 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
           if (!opened.isFile() || !sameIdentity(opened, resource.receipt)) {
             throw fail('ERR_OHOS_GIT_RESOURCE_IDENTITY', 'Git cleanup handle identity changed');
           }
-          // The opened inode remains alive throughout the synchronous identity
-          // check and unlink. No filename-prefix scan or dev/ino-only restart.
           cleanupOwnedTemporary(resource.receipt);
           cleared = true;
         }
       } else if (!resource.openStarted || resource.knownNotCreated) {
-        cleared = true; // This process never created the path; preserve others.
+        cleared = true;
       } else {
         try { lstatSync(resource.path); }
         catch (error) { if (error.code !== 'ENOENT') throw error; cleared = true; }
@@ -251,9 +234,6 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
     if (!resource.ready) throw fail('ERR_OHOS_GIT_RESOURCE_DIRTY', 'Git resource has no complete durable write to commit');
     await stage('before-commit', resource);
     checkRunning(); verifyResource(resource);
-    // These entries share the same resolved parent. Use real rename, never
-    // the virtual fs.mv EXDEV copy fallback. An issued call must settle even
-    // after cancellation; a completed final file is not rolled back.
     await fs.rename(resource.path, resource.target);
     resource.committed = true;
     try {
@@ -266,9 +246,6 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
       throw failure;
     }
   };
-  // Clone work trees are private job directories, never the user's destination.
-  // Unlike Worker finally blocks, finish runs after hard termination and all
-  // accepted parent I/O has settled. File-ledger cleanup must precede this tree.
   const cloneRemover = () => {
     if (clearOwnedClone !== undefined) {
       if (typeof clearOwnedClone !== 'function') throw new TypeError('Invalid native clone cleanup seam');
@@ -319,14 +296,12 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
     const remove = cloneRemover();
     const { target, parent, info } = cloneTarget(payload.target);
     const id = randomUUID(), path = join(parent, `.dsh-git-clone-${id}`);
-    // No await between exclusive creation and opening/recording its identity.
-    // The fd is retained until cleanup or successful publication.
     const parentFd = openSync(parent, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
     let fd;
     try {
       mkdirSync(path, { mode: 0o700 });
       try { fd = openSync(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW); }
-      catch (error) { throw error; } // Preserve an empty shell if opening its identity fails.
+      catch (error) { throw error; }
     } catch (error) { closeSync(parentFd); throw error; }
     const resource = { id, target, parent, path, fd, parentFd, remove, receipt: identityOf(fstatSync(fd, { bigint: true })),
       parentIdentity: identityOf(fstatSync(parentFd, { bigint: true })), initial: info && identityOf(info),
@@ -344,8 +319,6 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
       throw fail('ERR_OHOS_GIT_CLONE_REPLACED', 'Clone destination changed during clone');
     }
     chmodSync(resource.path, resource.mode);
-    // Same-parent rename has no EXDEV copy fallback. A user file added to an
-    // existing empty destination makes rename fail; it is never recursively removed.
     renameSync(resource.path, resource.target);
     resource.committed = true;
     await cleanClone(resource);
@@ -394,8 +367,6 @@ export function createOwnedGitResources({ roots, policy, getOwnership = borrowIn
     let input;
     try { input = normalize(operation, payload); }
     catch (error) { return Promise.reject(error); }
-    // Register before the first asynchronous action can run. The caught tail
-    // preserves serialization while the caller retains its original failure.
     const result = tail.then(() => execute(operation, input));
     pending.add(result);
     tail = result.catch(() => {});

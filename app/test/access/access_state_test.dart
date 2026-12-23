@@ -1,6 +1,3 @@
-// What each feature needs on each maker's phone, the walk's order, the
-// states, the restricted-settings steps, and what first run keeps.
-
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/state/access_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,7 +88,6 @@ void main() {
     test('a maker\'s switch is never on: visited once the person says so', () {
       expect(accessStateOf(AccessItem.autostart, offPhone, const {}), AccessState.unknown);
       expect(accessStateOf(AccessItem.autostart, offPhone, {AccessItem.autostart}), AccessState.visited);
-      // Even without the native side: what the person said is what there is.
       expect(accessStateOf(AccessItem.popup, const AccessReadings(), const {}), AccessState.unknown);
       expect(AccessState.visited.settled, isTrue);
       expect(AccessState.unknown.settled, isFalse);
@@ -107,9 +103,7 @@ void main() {
       expect(step(RestrictedSettingsState.guarded), 1);
       expect(step(RestrictedSettingsState.acknowledged), 2);
       expect(step(RestrictedSettingsState.acknowledged, tried: true), 2);
-      // Allowed: back to the switch.
       expect(step(RestrictedSettingsState.clear, was: true), 3);
-      // Never restricted: no steps at all.
       expect(step(RestrictedSettingsState.clear, tried: true), isNull);
     });
 
@@ -151,7 +145,6 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool(onboardingWantsVoiceKey), isTrue);
 
-      // A new launch finds the same walk.
       c = await container();
       expect(c.read(accessSetupProvider).features, {AccessFeature.voice, AccessFeature.phone});
       expect(c.read(accessSetupProvider).skipped, {AccessItem.popup});
@@ -161,7 +154,6 @@ void main() {
 
       await c.read(accessSetupProvider.notifier).clear();
       expect(prefs.getString(AccessSetupController.prefsKey), isNull);
-      // The answer about voice stays for the voice feature.
       expect(prefs.getBool(onboardingWantsVoiceKey), isFalse);
     });
 

@@ -1,12 +1,5 @@
 // Portions derived from Libraries.dev Voice ring (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// The luminous painter (light.ts): a frame's rings drawn as coloured light.
-// One conic gradient carries the spectrum round the ring, so every pass —
-// halo, bloom, fringe, core, highlight — is a handful of path strokes. The
-// halo and bloom are stacks of wide, faint strokes on a layer of their own,
-// laid down through a blur; on a dark substrate everything adds (plus), so
-// overlaps run hot toward white like light does. On paper it reads as deeper
-// ink instead: plain source-over, no fringes, no highlight.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -17,12 +10,9 @@ import 'package:flutter/painting.dart';
 import 'frame.dart';
 import 'voice.dart';
 
-// The chromatic fringes either side of each ring: a cool teal just outside,
-// a deep blue just inside — the split a lens gives bright light.
 const Rgb _fringeOut = Rgb(120, 232, 214);
 const Rgb _fringeIn = Rgb(64, 72, 255);
 
-/// HSL, every channel 0–1.
 (double, double, double) toHsl(double r, double g, double b) {
   r /= 255;
   g /= 255;
@@ -51,7 +41,6 @@ const Rgb _fringeIn = Rgb(64, 72, 255);
   return (f(0) * 255, f(8) * 255, f(4) * 255);
 }
 
-// OKLab, where a straight line between two colours looks like an even blend
 double _lin(double c) {
   c /= 255;
   return c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
@@ -88,17 +77,12 @@ double _cbrt(double v) => v < 0 ? -math.pow(-v, 1 / 3).toDouble() : math.pow(v, 
   );
 }
 
-// Green runs from green to yellow, like light through leaves, rather than
-// round its own hue toward teal: near green the swing spans 81°–136°, faded
-// out over 40° so a colour crossfading through green turns smoothly.
 const double _green = 146 / 360;
 const double _greenFrom = 81;
 const double _greenTo = 136;
 
-/// How far round the hue wheel a recoloured spectrum swings, in turns.
 const double spectrumSwing = 0.1;
 
-/// The hue an emotion's spectrum swings round, and how far, in turns.
 (double, double) emotionHue(double eh) {
   const mid = (_greenFrom + _greenTo) / 720;
   const swing = (_greenTo - _greenFrom) / 720;
@@ -107,10 +91,6 @@ const double spectrumSwing = 0.1;
   return (eh + (mid - eh) * w, spectrumSwing + (swing - spectrumSwing) * w);
 }
 
-/// Each stop recoloured toward a gradient of one hue's neighbours, swinging
-/// round the ring so it closes seamlessly, at the stop's own saturation and
-/// lightness; blended in OKLab by [amount], never a turn of the hue (turning
-/// a whole spectrum tears the ring where neighbours turn opposite ways).
 SpectrumStop recolourStop(SpectrumStop stop, double hue, double swing, double amount) {
   final (o, r, g, b) = stop;
   final (_, sat, l) = toHsl(r, g, b);
@@ -125,8 +105,6 @@ SpectrumStop recolourStop(SpectrumStop stop, double hue, double swing, double am
   return (o, nr, ng, nb);
 }
 
-/// The spectrum graded in OKLab: hues turned by [hue] degrees, colourfulness
-/// scaled by [chroma], warmed by [warmth], lightness stretched by [contrast].
 List<SpectrumStop> gradeSpectrum(
   List<SpectrumStop> stops, {
   double hue = 0,
@@ -151,11 +129,7 @@ List<SpectrumStop> gradeSpectrum(
   return out;
 }
 
-/// The ring's colours resampled every 10° along a smooth curve through the
-/// stops, in OKLab: joined in straight lines the colours turn sharply at a
-/// stop, and the additive bloom turns that corner into a visible edge.
 List<SpectrumStop> smoothSpectrum(List<SpectrumStop> stops, [int samples = 36]) {
-  // the ring closes on itself: the stop at 1 is the one at 0 again
   final ring = [
     for (final s in stops)
       if (s.$1 < 1) s,
@@ -164,10 +138,8 @@ List<SpectrumStop> smoothSpectrum(List<SpectrumStop> stops, [int samples = 36]) 
   if (m < 3) return stops;
   final lab = [for (final (_, r, g, b) in ring) toLab(r, g, b)];
   int at(int i) => ((i % m) + m) % m;
-  // where stop i sits, counting laps round the ring
   double pos(int i) => ring[at(i)].$1 + (i / m).floorToDouble();
   double ch((double, double, double) v, int c) => c == 0 ? v.$1 : (c == 1 ? v.$2 : v.$3);
-  // the slope through each stop, from its neighbours: no corner at the stop
   double slope(int i, int c) => (ch(lab[at(i + 1)], c) - ch(lab[at(i - 1)], c)) / (pos(i + 1) - pos(i - 1));
   final out = <SpectrumStop>[];
   for (var k = 0; k <= samples; k++) {
@@ -191,7 +163,6 @@ List<SpectrumStop> smoothSpectrum(List<SpectrumStop> stops, [int samples = 36]) 
   return out;
 }
 
-/// The spectrum after tint, emotion and theme have had their say.
 List<SpectrumStop> lightPalette(List<SpectrumStop> stops, {required bool dark, Rgb? tint, GlowFollower? glow}) {
   final e = glow != null && glow.amount > 0.005 ? glow : null;
   final (double, double)? swing = e == null ? null : emotionHue(toHsl(e.r, e.g, e.b).$1);
@@ -199,28 +170,22 @@ List<SpectrumStop> lightPalette(List<SpectrumStop> stops, {required bool dark, R
   final out = <SpectrumStop>[];
   for (var stop in stops) {
     if (tint != null) {
-      // keep a breath of the hue variation so a tinted ring still shimmers
       final (o, r, g, b) = stop;
       stop = (o, r + (tint.r - r) * 0.85, g + (tint.g - g) * 0.85, b + (tint.b - b) * 0.85);
     }
     if (swing != null) stop = recolourStop(stop, swing.$1, swing.$2, e!.amount);
-    // on paper, light reads as deeper, saturated ink
     final (o, r, g, b) = stop;
     out.add((o, r * d, g * d, b * d));
   }
   return out;
 }
 
-// The ring's look over the painter's defaults: a fainter, wider, softer
-// bloom (aura.ts `bloom`, `bloomSize`, `softness`).
 const double _bloom = 0.55;
 const double _bloomSize = 1.4;
 const double _soft = 3.7;
 
 final ui.ImageFilter _softBlur = ui.ImageFilter.blur(sigmaX: _soft, sigmaY: _soft);
 
-/// Paints a luminous frame. One per ring widget: it keeps its paths, paints
-/// and the resolved spectrum between frames.
 class LightPainter {
   final Paint _stroke = Paint()
     ..style = PaintingStyle.stroke
@@ -234,7 +199,6 @@ class LightPainter {
     ..[10] = 1
     ..[15] = 1;
 
-  // the resolved spectrum, kept while nothing it depends on moves
   List<SpectrumStop>? _forStops;
   bool? _forDark;
   Rgb? _forTint;
@@ -251,7 +215,6 @@ class LightPainter {
       _offsets.add(clamp01(o));
       _colors.add(Color.fromARGB(255, r.round(), g.round(), b.round()));
     }
-    // an emotion moves the colours every frame, so it is never kept
     _forStops = glowing ? null : stops;
     _forDark = dark;
     _forTint = tint;
@@ -260,7 +223,6 @@ class LightPainter {
   void paint(Canvas canvas, OrbFrame frame, {required bool dark, required Rect bounds, Rgb? tint, GlowFollower? glow}) {
     final light = frame.light!;
     _resolve(light.stops, dark, tint, glow);
-    // the conic spectrum, turned to the light's angle about its centre
     final c = math.cos(light.angle);
     final s = math.sin(light.angle);
     _matrix
@@ -272,8 +234,6 @@ class LightPainter {
       ..[13] = light.cy;
     final spectrum = ui.Gradient.sweep(Offset.zero, _colors, _offsets, TileMode.clamp, 0, tau, _matrix);
 
-    // one path per ring, lit at its mean depth: per-segment opacity would
-    // seam where the wide, additive strokes overlap
     final rings = frame.strokes.length;
     while (_paths.length < rings) {
       _paths.add(Path());
@@ -313,10 +273,6 @@ class LightPainter {
       }
     }
 
-    // A wide, faint pass is laid down once, on the middle ring, with the whole
-    // bundle's opacity: those strokes are far wider than the rings are apart, so
-    // one reads as all of them (under the blur, side by side, the same light),
-    // and the frame costs about a third of stroking each ring.
     void bundle(double Function(double w) width, double Function(double a) alpha) {
       final mid = rings ~/ 2;
       var a = 0.0;
@@ -329,23 +285,17 @@ class LightPainter {
       canvas.drawPath(_paths[mid], paint);
     }
 
-    // the glow, on its own layer to be softened
     canvas.saveLayer(bounds, _layer..blendMode = op);
-    // 1 · halo: very wide, very faint, shared out between the rings so the
-    // total stays the same however many there are
     final haloK = light.halo * i * (dark ? 1 : 0.2) / count;
     for (final (wk, ak) in const [(0.7, 0.045), (0.42, 0.075), (0.24, 0.11), (0.12, 0.16)]) {
       bundle((_) => light.r * wk, (_) => ak * haloK);
     }
-    // 2 · bloom: three soft passes hugging each ring; across the bundle they
-    // sum into one luminous band, the glassy ribbon
     final bloomK = i * (dark ? 1 : 0.6) * _bloom;
     for (final (wk, ak) in const [(16.0, 0.05), (8.0, 0.11), (4.0, 0.2)]) {
       bundle((w) => w * wk * _bloomSize, (a) => ak * bloomK * a);
     }
     canvas.restore();
 
-    // 3 · chromatic fringes, scaled about the centre (dark substrates only)
     if (dark && light.fringe > 0) {
       paint.shader = null;
       for (final (scale, rgb, ak) in [(1 + light.fringe, _fringeOut, 0.16), (1 - light.fringe, _fringeIn, 0.22)]) {
@@ -365,10 +315,8 @@ class LightPainter {
       paint.shader = spectrum;
     }
 
-    // 4 · the crisp core of every ring
     pass((w) => w, (a) => 0.7 * a * (0.75 + 0.25 * i));
 
-    // 5 · specular hot spot: white pooled where the light sits
     if (dark) {
       final sp = light.spec;
       paint.shader = ui.Gradient.radial(

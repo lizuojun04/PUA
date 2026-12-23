@@ -26,8 +26,6 @@ void main() {
       final number = evaluateDshUiFormula(sample.formula, data);
       expect(number, sample.value);
 
-      // Exercise the public consumer entry used by plugin views, including
-      // formula resolution, missing-value rendering and parser diagnostics.
       final result = parsePluginView(source, data: data);
       expect(result, isA<DshUiParsed>());
       final parsed = (result as DshUiParsed).view;

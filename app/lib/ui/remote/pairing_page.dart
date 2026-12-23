@@ -1,10 +1,3 @@
-// 扫码配对电脑: the camera reads the code the computer's Remote plugin shows,
-// the person confirms the computer, the phone shows an 8-digit code to type
-// into the computer, and once the computer confirmed it the phone connects.
-//
-// The pairing code is shown only here: never logged, notified, copied or
-// shared, and the phone never confirms for the computer.
-
 import 'dart:async';
 
 import 'package:dsh_remote/dsh_remote.dart' show formatPairingFingerprint;
@@ -28,20 +21,15 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'host_key_dialog.dart' show activateHost;
 
-/// The live camera that reports the text of a QR code. Tests swap in a
-/// stand-in (there is no camera there).
 typedef PairingScannerBuilder = Widget Function(BuildContext context, ValueChanged<String> onCode);
 
 final pairingScannerProvider = Provider<PairingScannerBuilder>((ref) {
-  // HarmonyOS has no mobile_scanner: the system scan page reads the code there.
   if (ref.watch(operatingSystemProvider) == 'ohos') {
     return (context, onCode) => _SystemScanner(onCode: onCode);
   }
   return (context, onCode) => _CameraScanner(onCode: onCode);
 });
 
-/// Whether the current Remote Server pairs by scanning (the entry shows only
-/// then).
 final relayPairingSupportProvider = FutureProvider.autoDispose<bool>((ref) async {
   final backend = ref.watch(relayBackendProvider);
   if (!backend.available || backend is! RelayPairingBackend) return false;
@@ -51,11 +39,8 @@ final relayPairingSupportProvider = FutureProvider.autoDispose<bool>((ref) async
 class RemotePairingPage extends ConsumerStatefulWidget {
   const RemotePairingPage({super.key, this.computers = false, this.link});
 
-  /// Pairs a computer running PUA (its `pua://pair` code), which needs no account; else the page is
-  /// for DSH Remote's codes.
   final bool computers;
 
-  /// A `pua://pair` link that came by itself: shown for confirming at once.
   final String? link;
 
   static Route<void> route({bool computers = false, String? link}) => MaterialPageRoute<void>(
@@ -70,7 +55,6 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
   late final AppLifecycleListener _lifecycle;
   bool _finishing = false;
 
-  /// Paired, but switching to the computer failed: offer to try again.
   bool _switchFailed = false;
 
   @override
@@ -87,7 +71,6 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
     }
   }
 
-  /// Paired with a computer: connect to it.
   Future<void> _finishComputer(PairedComputer computer) async {
     if (_finishing) return;
     _finishing = true;
@@ -114,7 +97,6 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
     super.dispose();
   }
 
-  /// Paired: refresh the account (this phone is signed in now) and connect.
   Future<void> _finish(RelayHost host) async {
     if (_finishing) return;
     _finishing = true;
@@ -152,7 +134,6 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
       if (computer != null) unawaited(_finishComputer(computer));
     });
     final notifier = ref.read(remotePairingProvider.notifier);
-    // A shown code stays even if the account state flickers. A computer's code needs no account.
     final gated = !account.signedIn && flow.step.index < PairingStep.claiming.index && !widget.computers;
     final Widget body = gated
         ? const _DeepSeekGate()
@@ -182,7 +163,6 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
   }
 }
 
-// ── Pieces ──────────────────────────────────────────────────────────────────
 
 String _fingerprintLines(String fingerprint) {
   final groups = formatPairingFingerprint(fingerprint).split(' ');
@@ -220,8 +200,6 @@ class _Busy extends StatelessWidget {
   );
 }
 
-/// Pairing uses the DeepSeek account signed in on this phone: ask for it
-/// first. Only its account id goes along, never a password or token.
 class _DeepSeekGate extends ConsumerWidget {
   const _DeepSeekGate();
 
@@ -316,14 +294,11 @@ class _ScanStep extends ConsumerWidget {
   }
 }
 
-/// "Is this your computer?" — the Server, the computer's name and the full
-/// fingerprint the computer's Remote plugin shows.
 class _ConfirmStep extends ConsumerWidget {
   const _ConfirmStep({required this.offer, this.computer = false});
 
   final RelayPairingOffer offer;
 
-  /// A computer's own code: its addresses, no Server and no fingerprint to compare.
   final bool computer;
 
   @override
@@ -380,7 +355,6 @@ class _ConfirmStep extends ConsumerWidget {
                     shape: Squircle.border(AppShape.md, side: BorderSide(color: colors.codeWellBorder, width: 0.5)),
                   ),
                   child: Text(
-                    // Four groups a line: the same rows the computer shows, read one by one.
                     _fingerprintLines(offer.fingerprint),
                     style: AppType.mono(size: 13, color: colors.codeWellFg, height: 1.6),
                   ),
@@ -406,7 +380,6 @@ class _ConfirmStep extends ConsumerWidget {
   }
 }
 
-/// The code, digit by digit, until the computer submitted it.
 class _CodeStep extends ConsumerStatefulWidget {
   const _CodeStep({required this.flow});
 
@@ -545,8 +518,6 @@ class _Digit extends StatelessWidget {
   }
 }
 
-/// Paired (this phone is signed in, the key pinned), but switching to the
-/// computer did not happen: try again, or leave and pick it from the list.
 class _SwitchFailed extends StatelessWidget {
   const _SwitchFailed({required this.hostName, required this.onRetry});
 
@@ -634,7 +605,6 @@ class _FailedStep extends ConsumerWidget {
   }
 }
 
-// ── The camera ──────────────────────────────────────────────────────────────
 
 class _CameraScanner extends StatefulWidget {
   const _CameraScanner({required this.onCode});
@@ -656,8 +626,6 @@ class _CameraScannerState extends State<_CameraScanner> {
   @override
   void initState() {
     super.initState();
-    // Android disables ML Kit's eager provider for OCR privacy. Both the camera
-    // and photo decoder need the shared SDK before mobile_scanner uses it.
     _initialization = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
         ? const MethodChannel('dsh/app').invokeMethod<void>('initializePairingScanner')
         : Future<void>.value();
@@ -681,7 +649,6 @@ class _CameraScannerState extends State<_CameraScanner> {
     }
   }
 
-  /// A screenshot of the code instead of the camera (no camera permission).
   Future<void> _fromImage() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -765,9 +732,6 @@ class _CameraScannerState extends State<_CameraScanner> {
   }
 }
 
-/// HarmonyOS: a button that opens the system scan page (Scan Kit, through
-/// `dsh/app.scanQrCode`). That page owns the camera and has its own album entry,
-/// so there is no camera permission and no 从相册识别 here. Closing it does nothing.
 class _SystemScanner extends StatefulWidget {
   const _SystemScanner({required this.onCode});
 
@@ -793,7 +757,6 @@ class _SystemScannerState extends State<_SystemScanner> {
     try {
       text = await _app.invokeMethod<String>('scanQrCode');
     } on PlatformException catch (e) {
-      // 'busy': a scan page is already open and will answer for itself.
       failed = e.code != 'busy';
     } on MissingPluginException {
       failed = true;
@@ -874,7 +837,6 @@ class _CameraUnavailable extends StatelessWidget {
   }
 }
 
-/// Four corner brackets around the middle of the preview.
 class _FramePainter extends CustomPainter {
   const _FramePainter();
 

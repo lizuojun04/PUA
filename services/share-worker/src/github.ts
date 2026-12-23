@@ -1,17 +1,3 @@
-// The repository's star count for the home page: GET /api/github/stars →
-// {"stars": 123}.
-//
-// GitHub is asked from here, never from the visitor's browser: visitors' IPs
-// don't reach GitHub and the page needs no connect-src beyond 'self'. Each
-// colo keeps the answer in the edge cache and asks GitHub again after
-// 10 minutes (after a minute when GitHub failed); until then, and whenever
-// GitHub fails, it serves the last count. Never counted: 503, and the page
-// shows the bubble without a number.
-//
-// Unauthenticated, GitHub allows 60 requests an hour per IP, and Workers share
-// egress IPs; the optional GITHUB_TOKEN secret (any token, no scopes needed)
-// raises that to 5000 an hour.
-
 import { json } from './api';
 import type { Env } from './env';
 import type { Ctx } from './files';
@@ -19,14 +5,11 @@ import { GITHUB_REPO } from './routes';
 
 export const STARS_FRESH_MS = 10 * 60_000;
 export const STARS_RETRY_MS = 60_000;
-/** How long the edge keeps the last count, served while GitHub fails. */
 const KEEP_S = 30 * 86_400;
-/** Not reachable from outside: /__edge/ is 404 (src/index.ts). */
 const EDGE_KEY = '/__edge/github/stars';
 
 interface Entry {
   stars: number | null;
-  /** When to ask GitHub again (ms). */
   next: number;
 }
 
@@ -52,8 +35,6 @@ async function ask(env: Env): Promise<number | null> {
   }
 }
 
-// Share only the decoded count, never a request-owned Response or stream.
-// Authorization belongs to the binding, so different configured tokens stay separate.
 const pending = new Map<string, Promise<number | null>>();
 
 function refresh(env: Env, ctx: Ctx): Promise<number | null> {
@@ -64,8 +45,6 @@ function refresh(env: Env, ctx: Ctx): Promise<number | null> {
     if (pending.get(key) === task) pending.delete(key);
   });
   pending.set(key, task);
-  // Keep the originating request's I/O alive if its client disconnects while
-  // another request is awaiting the count. ask retains its existing 5s timeout.
   ctx.waitUntil(task);
   return task;
 }

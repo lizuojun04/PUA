@@ -1,10 +1,3 @@
-// The adaptive frame on its own, with stand-in columns: where each column
-// sits, what window each one sees (size, system insets, place in the
-// backdrop), the hairline on the panel's edge, the chat keeping its state
-// across rotation, and the columns moving together. Measured, not eyeballed.
-//
-//   flutter test test/shell/adaptive/adaptive_scaffold_test.dart
-
 import 'package:dsh_app/ui/shell/adaptive/adaptive_layout.dart';
 import 'package:dsh_app/ui/shell/adaptive/adaptive_scaffold.dart';
 import 'package:dsh_app/ui/theme/backdrop_frame.dart';
@@ -16,7 +9,6 @@ import '../../chat/support/harness.dart';
 const _top = 24.0;
 const _bottom = 16.0;
 
-/// Records what its column looks like from inside.
 class _Probe extends StatefulWidget {
   const _Probe(this.name);
 
@@ -80,8 +72,6 @@ AdaptiveLayout _layoutFor(WidgetTester tester, {bool panelOpen = true, bool side
   );
 }
 
-/// The frame with stand-ins; [layout] is read on every build so a test can
-/// change it and pump.
 class _Host extends StatefulWidget {
   const _Host({required this.layout, this.animate = false});
 
@@ -129,7 +119,6 @@ void main() {
       expect(_rect(tester, 'panel'), const Rect.fromLTWH(896, 0, 384, 800));
       expect(find.byKey(const ValueKey('probe-sidebar')), findsNothing);
 
-      // One physical pixel on the panel's edge, the full height.
       final line = tester.getRect(find.byKey(const ValueKey('adaptive-panel-hairline')));
       expect(line, const Rect.fromLTWH(896, 0, 0.5, 800));
     });
@@ -155,8 +144,6 @@ void main() {
     });
 
     testWidgets('side insets go to the edge columns only', (tester) async {
-      // A cutout on the left, the navigation bar on the right: the app's
-      // root mirrors the larger one (MirroredSideInsets), 48 on each side.
       const insets = EdgeInsets.fromLTRB(32, _top, 48, _bottom);
       _window(tester, const Size(1280, 800), padding: insets);
       await _pump(tester, () => _layoutFor(tester));
@@ -168,8 +155,6 @@ void main() {
       expect(_probe(tester, 'rail').media.padding.left, 48);
       expect(_rect(tester, 'rail').width, 68 + 48);
 
-      // The panel's content stops at the navigation bar; the bar's strip
-      // shows the page.
       final panel = _rect(tester, 'panel');
       expect(panel.right, 1280 - 48);
       expect(panel.width, layout.panelWidth);
@@ -218,7 +203,6 @@ void main() {
   }
 
   testWidgets('a phone on its side: the chat set in from both sides alike', (tester) async {
-    // Camera on the left; the root mirrors it onto the right.
     const insets = EdgeInsets.fromLTRB(36, 24, 0, 16);
     _window(tester, const Size(915, 412), padding: insets);
     await _pump(tester, () => _layoutFor(tester));
@@ -282,7 +266,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 120));
     final chat = _rect(tester, 'chat');
     final panel = _rect(tester, 'panel');
-    // Mid-way: the panel slides out at full width, its edge on the chat's.
     expect(chat.right, greaterThan(896));
     expect(chat.right, lessThan(1280));
     expect(panel.left, moreOrLessEquals(chat.right, epsilon: 0.01));
@@ -290,7 +273,6 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('probe-panel')), findsNothing);
-    // With the panel gone the sidebar fits again.
     expect(_rect(tester, 'chat').left, 320);
     expect(_rect(tester, 'chat').right, 1280);
   });
@@ -300,7 +282,6 @@ void main() {
     var open = true;
     await _pump(tester, () => _layoutFor(tester, panelOpen: open));
     AdaptiveChrome chrome() => tester.widget<AdaptiveChrome>(find.byType(AdaptiveChrome));
-    // Rail: its own ≡ key, the header's goes; the panel shows.
     expect(chrome().showsMenuKey, isFalse);
     expect(chrome().showsPanelKey, isFalse);
     expect(chrome().menuTooltip, '对话列表');
@@ -308,7 +289,6 @@ void main() {
     open = false;
     tester.state<_HostState>(find.byType(_Host)).rebuild();
     await tester.pump();
-    // Sidebar: the header's ≡ folds it; the corner key brings the panel.
     expect(chrome().showsMenuKey, isTrue);
     expect(chrome().menuTooltip, '收起对话列表');
     expect(chrome().showsPanelKey, isTrue);

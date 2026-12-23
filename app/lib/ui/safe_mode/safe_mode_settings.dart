@@ -10,9 +10,6 @@ import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 import 'safe_mode_actions.dart';
 
-/// Settings entries for safe mode: a manual "以安全模式启动" / "恢复正常模式" and the
-/// "自动进入安全模式" switch, which lives natively so the decision can be made with no
-/// UI attached. Settings rows, placed inside the settings screen's own group.
 class SafeModeSettingsTiles extends ConsumerWidget {
   const SafeModeSettingsTiles({
     super.key,
@@ -22,13 +19,10 @@ class SafeModeSettingsTiles extends ConsumerWidget {
     this.icon = true,
   });
 
-  /// The "自动进入安全模式" switch under the manual row. The settings hub
-  /// leaves it to the engine page ([SafeModeAutoSwitch]).
   final bool showAutoSwitch;
   final int tint;
   final bool tinted;
 
-  /// False: plain rows (本机引擎, where the rows beside it have none).
   final bool icon;
 
   @override
@@ -60,7 +54,6 @@ class SafeModeSettingsTiles extends ConsumerWidget {
     if (!showAutoSwitch) return manual;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      // The 2dp gap SheetGroup puts between rows.
       spacing: 2,
       children: [
         manual,
@@ -70,11 +63,9 @@ class SafeModeSettingsTiles extends ConsumerWidget {
   }
 }
 
-/// "自动进入安全模式": decided natively, so it works with no UI attached.
 class SafeModeAutoSwitch extends ConsumerWidget {
   const SafeModeAutoSwitch({super.key, this.icon = AppIcons.autoSwitch, this.tint = 3, this.tinted = true});
 
-  /// Null for a plain row (secondary pages).
   final IconData? icon;
   final int tint;
   final bool tinted;

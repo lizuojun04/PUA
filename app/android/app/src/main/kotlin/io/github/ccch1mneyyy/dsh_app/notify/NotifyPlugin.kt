@@ -14,16 +14,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 
-/**
- * Flutter bridge for chat notifications: MethodChannel `dsh/notify` (status / show / cancel /
- * openSettings / actionResult, the live activity's live / liveStatus / openLiveSettings, and a
- * live card countdown's scheduleTimer / cancelTimer in [TimerAlarm]),
- * EventChannel `dsh/notify/taps` (a notification was tapped) and `dsh/notify/actions` (an
- * approval button was tapped).
- *
- * Taps reach us as MainActivity's launch intent (cold start) or through onNewIntent (the activity
- * is singleTop). A tap that arrives before Dart listens is held and delivered on listen.
- */
 class NotifyPlugin :
     FlutterPlugin,
     ActivityAware,
@@ -53,7 +43,6 @@ class NotifyPlugin :
                 override fun onCancel(arguments: Any?) { actionSink = null }
             })
         }
-        // Defer stale live-activity cleanup past synchronous DshFlutterEngine.getOrCreate().
         main.post { if (instance === this) LiveActivity.refresh(appContext) }
     }
 
@@ -66,7 +55,6 @@ class NotifyPlugin :
         sink = null
     }
 
-    // ActivityAware
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding
@@ -97,7 +85,6 @@ class NotifyPlugin :
         if (s != null) s.success(tap) else pendingTap = tap
     }
 
-    // MethodChannel
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -167,7 +154,6 @@ class NotifyPlugin :
             }
             "liveStatus" -> {
                 val fresh = (call.arguments as? Map<*, *>)?.get("fresh") == true
-                // HyperOS answers its focus check over a binder call into SystemUI: not on the main thread.
                 Thread {
                     val status = runCatching { LiveActivity.status(appContext, fresh = fresh) }.getOrNull()
                     main.post { result.success(status) }
@@ -192,10 +178,8 @@ class NotifyPlugin :
         }
     }
 
-    /** Opens the system notification settings (or the app info page on ROMs without one). */
     private fun openSettings(channel: String?): Boolean = start(listOf(notifier.settingsIntent(channel), notifier.detailsIntent()))
 
-    /** This app's `dsh-live` channel when silenced, else its 「实时活动」 switch, else notification settings. */
     private fun openLiveSettings(): Boolean = start(
         buildList {
             LiveActivity.blockedChannelSettingsIntent(appContext)?.let(::add)
@@ -217,7 +201,6 @@ class NotifyPlugin :
         return false
     }
 
-    // EventChannel
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         sink = events
@@ -234,7 +217,6 @@ class NotifyPlugin :
     companion object {
         @Volatile private var instance: NotifyPlugin? = null
 
-        /** Sends a tapped approval button to Flutter; false when nothing listens (no engine yet). */
         fun dispatchAction(action: Map<String, Any?>): Boolean {
             val plugin = instance ?: return false
             val target = plugin.actionSink ?: return false
@@ -248,7 +230,6 @@ class NotifyPlugin :
             }
         }
 
-        /** Sends a tapped Stop button on the running live activity to Dart's `liveStop` handler on main thread. */
         fun emitLiveStop(host: String, sessionId: String): Boolean {
             val plugin = instance ?: return false
             val args = mapOf("host" to host, "sessionId" to sessionId)

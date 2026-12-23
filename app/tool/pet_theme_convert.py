@@ -33,9 +33,9 @@ sys.path.insert(0, HERE)
 import make_pet_pack as T              # noqa: E402
 from pet_svg_frames import rasterise    # noqa: E402
 
-CANVAS = 144                            # canvas and sheet pixels for smooth art
+CANVAS = 144
 SMOOTH_CANVAS = 144
-CRISP_MAX = 256                         # art this small and hard-edged keeps its size
+CRISP_MAX = 256
 SLEEP_AFTER_MS = 60000
 ROAM_FACES = 'front'
 
@@ -43,16 +43,13 @@ DGO_STATES = ['idle', 'thinking', 'working', 'juggling', 'error', 'attention',
               'notification', 'sweeping', 'carrying', 'sleeping', 'waking', 'roam']
 HOLDING = {'notification'}
 
-# When each clawd SVG animation is sampled: (seconds, how long that frame shows).
 SVG_TIMES = {
-    'idle': [(0.0, 5217), (5.217, 183)],                            # blink, 5.4 s
-    'roam': [(0.00, 150), (0.15, 150), (0.30, 150), (0.45, 150)],   # 0.6 s steps
-    'drag': [(i * 0.225, 225) for i in range(8)],                   # 1.8 s sway
+    'idle': [(0.0, 5217), (5.217, 183)],
+    'roam': [(0.00, 150), (0.15, 150), (0.30, 150), (0.45, 150)],
+    'drag': [(i * 0.225, 225) for i in range(8)],
 }
 RENAMES = {'drag': 'react-drag'}
 
-# Name -> state, checked on the file (and folder) name, exact first then as a
-# substring, in this order. English and Chinese words people actually use.
 STATE_WORDS = [
     ('idle', ['idle', 'wait', 'breathe', 'stand', 'default', 'still', '待机', '默认', '站立', '呼吸']),
     ('thinking', ['think', 'thinking', 'ponder', '思考', '想']),
@@ -230,7 +227,6 @@ def load_anims(theme_dir, theme, wanted):
     return anims
 
 
-# ---------------------------------------------------------------- image input
 
 IMAGE_EXTS = ('.png', '.gif', '.webp', '.apng', '.jpg', '.jpeg', '.bmp')
 
@@ -247,7 +243,6 @@ def image_frames(path):
 
 def sanitize(name):
     """A folder or file name as a pack animation name."""
-    # Letters of any script: 待机 and 思考 stay two names, each its own state.
     cleaned = re.sub(r'[^\w-]+', '-', name.lower()).strip('-')
     return cleaned or 'anim'
 

@@ -43,7 +43,7 @@ void main() {
     await call.finish();
     await events.done.future;
     final done = events.values.whereType<TavernTurnDone>().single.message;
-    expect(done.usage!.promptTokens, 91); // The legacy node field is unchanged.
+    expect(done.usage!.promptTokens, 91);
     expect(done.reportedUsage, isNull);
     expect((await h.engine.inspectTurn(h.chatId, nodeId: original.nodeId))!.reportedUsage, isNull);
     await h.reopen();
@@ -134,8 +134,6 @@ void main() {
     final h = await T24Harness.open();
     addTearDown(h.dispose);
     final reply = await h.reply('answer', usage: const TavernUsage(promptTokens: 41, cacheHitTokens: 9));
-    // Deliberately corrupt only the heavyweight inspection prompt, after a
-    // real terminal write populated the compact report. No report is faked.
     final db = sqlite3.open('${h.root.path}/tavern.sqlite3');
     try {
       db.execute(

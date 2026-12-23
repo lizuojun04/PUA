@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {COMPARE_DRAFT_SOURCE_BYTES, compareDraftTexts} from '../bridge/pua-bridge/lib/companion/compare-drafts-content.js';
 
-// Check coverage using the original inputs and returned ranges, independently
-// of the alignment algorithm. Unchanged gaps must be equal; replacing every
-// returned A range with its B range must reconstruct all of B, including EOF.
 function covered(a, b, report = compareDraftTexts(a, b)) {
   assert.equal(report.complete, true);
   assert.equal(report.minimumEditScriptGuaranteed, false);

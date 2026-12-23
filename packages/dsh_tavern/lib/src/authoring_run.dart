@@ -12,8 +12,6 @@ enum TavernAuthoringRequestStatus { registered, running, completed, cancelled, f
 
 enum TavernAuthoringToolStatus { succeeded, rejected, cancelled }
 
-/// The user's fixed rendering choices for an author conversation. The model
-/// selects changes only; it cannot replace the target, samples or viewport.
 final class TavernAuthoringRenderContext {
   const TavernAuthoringRenderContext({
     required this.physicalResourceId,
@@ -55,8 +53,6 @@ final class TavernAuthoringRenderContext {
   );
 }
 
-/// A separate author conversation. Inputs are captured synchronously at start;
-/// materials contain only user-supplied named text or finite JSON values.
 final class TavernAuthoringRunRequest {
   const TavernAuthoringRunRequest({
     required this.runId,
@@ -103,10 +99,6 @@ final class TavernAuthoringRunRequest {
   );
 }
 
-/// Registered application request and actual transport evidence. Attempt
-/// numbers are supplied by the transport; a registration alone is not a send.
-/// Missing markers do not prove that no send occurred. A request_record_failed
-/// run issue identifies response evidence that could not be saved durably.
 final class TavernAuthoringRequestSnapshot {
   const TavernAuthoringRequestSnapshot({
     required this.runId,
@@ -170,8 +162,6 @@ final class TavernAuthoringRequestSnapshot {
   );
 }
 
-/// One actual model call, stored atomically with any draft edit. Reading this
-/// receipt never executes the tool; provider argument text remains unchanged.
 final class TavernAuthoringToolReceipt {
   const TavernAuthoringToolReceipt({
     required this.runId,
@@ -339,13 +329,8 @@ final class TavernAuthoringRunEvent {
 abstract interface class TavernAuthoringRun {
   String get runId;
 
-  /// Each observer receives a current snapshot, then future events. Leaving an
-  /// event subscription does not cancel the run or resume it after reopening.
   Stream<TavernAuthoringRunEvent> get events;
 
-  /// Completion, budget, conflict and cancellation return their saved snapshot.
-  /// Model/storage failures retain their original exception; read the saved run
-  /// for its terminal status and evidence. This completes after actual drain.
   Future<TavernAuthoringRunSnapshot> get result;
   Future<void> cancel();
 }

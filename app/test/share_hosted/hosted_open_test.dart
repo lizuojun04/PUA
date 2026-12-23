@@ -1,7 +1,3 @@
-// Hosted links opened in the app (link router, shared text, `pua://`), the
-// landing page on the share host (old github.io links still read), and the
-// two entries to 「我的分享链接」.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,7 +22,6 @@ import '../chat/support/harness.dart';
 import 'hosted_client_test.dart' show FakeHost;
 import 'hosted_links_state_test.dart' show MemoryStore, link;
 
-/// The conversation file the app wrote (the replay timeline fixture).
 final _fileText =
     (jsonDecode(File('${Directory.current.path}/test/replay/fixtures/timeline.json').readAsStringSync()) as Map)['file']
         as String;

@@ -1,4 +1,3 @@
-/// A benchmark port for MethodChannel; Flutter's binary codec is not executed.
 class MethodCall {
   const MethodCall(this.method, [this.arguments]);
   final String method;

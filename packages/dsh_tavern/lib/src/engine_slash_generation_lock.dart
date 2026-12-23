@@ -89,8 +89,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
     String? reason,
     List<TavernScriptIssue> issues = const [],
   }) {
-    // The receiving path admits issues exactly once. This records only the
-    // target fact; an unrelated known flag never fabricates acquired/released.
     lease.owner.recordEffect(
       kind: TavernSlashEffectKind.generationLock,
       state: state,
@@ -225,8 +223,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
   }) {
     if (request.completed.isCompleted) return;
     final lease = request.lease;
-    // Retain the first observed business/request failure before publishing any
-    // event that could synchronously replace the host.
     lease.cleanupRequested = true;
     final issues = _slashLeaseFailureIssues(request, failure, preserveKnown: preserveFailureFacts);
     lease.owner.observeIssues(issues, committed: preserveFailureFacts && failure.committed);
@@ -263,8 +259,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
   }
 
   void _lateSlashLeaseAck(_SlashLeaseRequest request, TavernScriptGenerationLockAck ack) {
-    // A cancelled/revoked acquire, or a release whose delivery already lost,
-    // cannot acquire a successful state merely from a late success word.
     _publishSlashLease(
       request.lease,
       request.operation,
@@ -296,7 +290,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
       _lateSlashLeaseAck(request, ack);
       return;
     }
-    // These are received known facts, not proof that this lease was acquired.
     lease.owner.observeIssues(ack.issues, observationKey: request);
     try {
       _checkSlashLeaseRequest(request);
@@ -338,8 +331,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
       }
       request.completed.complete();
       if (request.operation == 'release') {
-        // The release is already accepted. Remove the active dependency before
-        // a synchronous watcher can detach the host in response to this fact.
         _finishSlashLease(lease);
       }
       _leaseEffect(
@@ -373,8 +364,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
     if (identical(failure, original)) {
       _failSlashLeaseRequest(request, original, stack, preserveFailureFacts: true);
     } else {
-      // The owner error wins control flow, without erasing a received host
-      // exception's independent known flag or original issues.
       _failSlashLeaseRequest(
         request,
         failure,
@@ -494,8 +483,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
       await owner.wait(future, TavernSlashWaitKind.generationLockAcquire);
       return lease;
     } catch (error, stack) {
-      // The acquire command wait has lost. No later acquire reply may add
-      // facts to this execution while independent release is being started.
       if (!pending.completed.isCompleted) {
         _failSlashLeaseRequest(pending, _normalizeSlashLeaseError(pending, error), stack);
       }
@@ -508,8 +495,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
     try {
       lease.owner.checkAlive();
       lease.lifetime.cancel('normal-release');
-      // The command wait is cancellable. The one release delivery has its own
-      // token and remains the independent cleanup if the script stops here.
       await lease.owner.wait(_beginSlashLeaseRelease(lease), TavernSlashWaitKind.generationLockRelease);
     } catch (_) {
       _cleanupSlashLease(lease);
@@ -572,15 +557,11 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
       _finishSlashLease(lease);
       return;
     }
-    // No second request is made when normal release is already in flight.
-    // Its pending delivery also remains registered for close/detach.
     if (lease.releaseRequest != null) return;
     unawaited(
       _beginSlashLeaseRelease(lease).then<void>(
         (_) {},
         onError: (Object _, StackTrace _) {
-          // The actual request's receiving path records its failure once.
-          // Cleanup never replaces or blocks the original business failure.
         },
       ),
     );
@@ -596,8 +577,6 @@ extension _SlashGenerationLocks on _ScriptCoordinator {
     lease.revocationReason ??= reason;
     if (ownership) lease.deliveryRevocationReason ??= reason;
 
-    // The reason is installed before any callbacks or shared host/context
-    // fields change. A synchronous replacement can never release to old host.
     final acquire = lease.acquireRequest;
     if (acquire != null) _noteSlashLeaseRequested(acquire);
     final release = lease.releaseRequest;

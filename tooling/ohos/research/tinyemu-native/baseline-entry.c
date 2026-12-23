@@ -1,7 +1,3 @@
-/* HOST TEST ONLY. The fatal/SIGPIPE baseline omits the event-wait patch.
- * Keep the current NAPI binding linked to the actual legacy controlled entry,
- * so a missing symbol cannot masquerade as an expected process-fatal result.
- * No event-wait behavior or production resource contract is inferred here. */
 #include "temu_embed.h"
 
 _Thread_local int dsh_temu_wait_error;

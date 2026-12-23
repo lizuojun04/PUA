@@ -86,7 +86,6 @@ void main() {
         expect(host.renames, save ? [('s1', '中文 ordinary 👋')] : isEmpty);
         expect(find.widgetWithText(SessionTile, save ? '中文 ordinary 👋' : 'Original A'), findsOneWidget);
         expect(find.widgetWithText(SessionTile, 'Original B'), findsOneWidget);
-        // Disposal must still happen once the dialog actually leaves the tree.
         expect(() => controller.addListener(() {}), throwsFlutterError);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());

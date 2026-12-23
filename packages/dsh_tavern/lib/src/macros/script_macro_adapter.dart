@@ -1,12 +1,7 @@
-// Scoped STscript substitution, ported from SillyTavern SlashCommandClosure
-// and SlashCommandScope at 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
-// This part does not change the ordinary native macro path.
 part of 'macro_engine.dart';
 
 typedef _ScriptMacroResolver = _ScriptMacroValue? Function(String name, List<String> arguments);
 
-// Callable identity stays out of the String macro protocol. The pure text
-// projection is irreversible when an ordinary macro consumes this value.
 class _ScriptMacroValue {
   const _ScriptMacroValue.text(this.text) : callable = null;
   const _ScriptMacroValue.callable(this.callable, this.text);
@@ -14,8 +9,6 @@ class _ScriptMacroValue {
   final String text;
 }
 
-/// Internal language bindings. Only a real scoped callable can produce a
-/// private typed result; no ordinary text is ever decoded into a callable.
 class ScriptMacroBindings {
   const ScriptMacroBindings({
     required this.pipe,
@@ -43,9 +36,6 @@ class ScriptMacroAdapter {
   }) {
     if (text.isEmpty) return '';
     if (legacy) {
-      // Legacy's scoped wrapper expands each ordinary substring separately.
-      // It deliberately asks lookup.index rather than its captured varIndex:
-      // the selected fixed-source legacy contract therefore ignores the index.
       final pattern = RegExp(r'\{\{(pipe|var::([^\s]+?)(?:::(?!}})(.+))?|arg::([^{}]+)|timesIndex)\}\}');
       Object? legacyPart(String remaining) {
         final output = StringBuffer();
@@ -80,8 +70,6 @@ class ScriptMacroAdapter {
           }
           if (bindings.isCallable(replacement)) {
             final parts = <Object?>[];
-            // Fixed legacy isList returns its current before/closure/tail
-            // list, without the earlier scalar `done` accumulation.
             if (match.start > 0) parts.add(before);
             parts.add(replacement);
             if (match.end + 1 < remaining.length) {
@@ -135,8 +123,6 @@ class ScriptMacroAdapter {
   }
 }
 
-/// Internal reuse of the actual JS-compatible macro coercion primitives.
-/// Storage and callback exceptions never enter these pure compatibility catches.
 abstract final class ScriptCoercion {
   static Object get undefined => _undefined;
   static bool isUndefined(Object? value) => identical(value, _undefined);
@@ -179,15 +165,11 @@ abstract final class ScriptCoercion {
     return match == null ? double.nan : _number(match[0]);
   }
 
-  // Scope.getVariable catches JSON parse failure only; indexed values return
-  // before the non-indexed Number conversion used by persistent getvar.
   static Object? lexicalVariable(Object? value, {String? index}) {
     if (index == null) return variable(value);
     try {
       value = _decodeJsJson(value);
-    } on FormatException {
-      /* Keep original value. */
-    }
+    } on FormatException catch (_) {}
     if (identical(value, _undefined)) throw ArgumentError('Cannot index undefined');
     final number = _number(index);
     value = _property(value, number.isNaN ? index : _numberString(number));
@@ -206,11 +188,7 @@ abstract final class ScriptCoercion {
         if (value == null || value is List<Object?> || value is Map<Object?, Object?>) {
           value = _jsJson(value);
         }
-      } on FormatException {
-        /* Keep the value reached by the fixed getter. */
-      } on ArgumentError {
-        /* Parsing null can succeed before property access fails. */
-      }
+      } on FormatException catch (_) {} on ArgumentError catch (_) {}
     }
     final number = _number(value);
     if ((value is String && trimJsWhitespace(value).isEmpty) || number.isNaN) return _truthy(value) ? value : '';
@@ -238,7 +216,6 @@ abstract final class ScriptCoercion {
       if (target.length <= position) target.length = position + 1;
       target[position] = value;
     }
-    // Non-index array properties do not appear in JSON.stringify.
     return true;
   }
 }

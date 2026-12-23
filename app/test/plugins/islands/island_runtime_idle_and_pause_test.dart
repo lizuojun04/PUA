@@ -71,7 +71,6 @@ void main() {
       expect(handle, isNotNull);
       expect(handle!.paused, isFalse);
 
-      // Closing the view drops views to 0 and immediately pauses during hiddenGrace.
       host.detachView(handle);
       await tester.pump();
       expect(handle.views, 0);
@@ -79,7 +78,6 @@ void main() {
       expect(handle.paused, isTrue);
       expect(platform.calls.where((c) => c == 'pause'), hasLength(1));
 
-      // Re-acquiring while still warm resumes cleanly.
       final warm = await host.acquire(
         spec,
         url: Uri.parse('http://127.0.0.1:3080/?token=t'),
@@ -117,7 +115,6 @@ void main() {
 
       final starting = handle.start();
       await tester.pump();
-      // Pause requested while attach is still pending: queued, not sent before attach completes.
       await handle.pause();
       expect(handle.paused, isFalse);
       expect(platform.calls.contains('pause'), isFalse);

@@ -2,7 +2,6 @@ import 'package:dsh_client/dsh_client.dart';
 
 import '../notify/answer_native_request.dart';
 
-/// Answers one native phone card only in the generation that presented it.
 Future<bool> answerPhoneApproval({
   required DshClient client,
   required MuxGeneration generation,

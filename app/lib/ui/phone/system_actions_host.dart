@@ -9,9 +9,6 @@ import '../../state/system_actions_state.dart';
 import '../common/app_sheet.dart';
 import '../theme/theme.dart';
 
-/// Put it once inside the home route (the home shell does, on HarmonyOS). It
-/// keeps 系统操作's session going and raises a handoff's prompt over whatever
-/// page is open. Draws nothing here.
 class SystemActionsHost extends ConsumerStatefulWidget {
   const SystemActionsHost({super.key});
 
@@ -23,7 +20,6 @@ class _SystemActionsHostState extends ConsumerState<SystemActionsHost> {
   @override
   void initState() {
     super.initState();
-    // At once: the shell can be rebuilt while a handoff already waits.
     ref.listenManual(systemActionsProvider.select((s) => s.handoff), (previous, next) {
       if (next == null || next.requestId == previous?.requestId) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -45,9 +41,6 @@ class _SystemActionsHostState extends ConsumerState<SystemActionsHost> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
-/// A handoff: what the AI wants the person to do, and the two answers. It stays
-/// up until one of them counts or the call ends (expired, stopped, the engine
-/// gone); only continue tells the AI to go on.
 class HandoffSheet extends ConsumerStatefulWidget {
   const HandoffSheet({super.key, required this.request});
 

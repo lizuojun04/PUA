@@ -1,10 +1,3 @@
-// Single-agent multi-backend permission UI:
-// - Honest ApprovalCard (3 distinct external actions + real allowAlwaysLabel + DSH native preserved)
-// - ToolGroupRow per-request offersAllowAlways gating
-// - Permission row inside the plus panel (calm default vs highlighted bypass with one-tap reset)
-// - Honest _ModeSheet (inline error, auto-close, asleep hint, Codex phone hint, synthetic note, risky default confirm)
-// - AgentConversationPanel watching agentChatControlsProvider for new & asleep chats
-// - AgentSettingsPage requiring fullAccess risk confirmation before saving risky default mode.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -186,7 +179,6 @@ void main() {
   testWidgets('ApprovalCard preserves DSH native behavior and splits external actions honestly', (tester) async {
     usePhoneView(tester);
 
-    // 1) DSH native card keeps legacy "本对话都允许" without external buttons.
     var nativeAllowAll = 0;
     const dshReq = ApprovalRequest(eventId: 'd1', sessionId: 's1', toolName: 'bash');
     await tester.pumpWidget(
@@ -207,7 +199,6 @@ void main() {
     await pumpFrames(tester);
     expect(nativeAllowAll, 1);
 
-    // 2) External agent card with offersAllowAlways shows real rule scope + session bypass with error SnackBar.
     var alwaysCount = 0;
     var sessionCount = 0;
     final extReq = _extApproval('e1', allowAlways: true, allowAlwaysLabel: 'Always allow git status');
@@ -241,13 +232,11 @@ void main() {
     expect(find.text('本对话全部放行'), findsOneWidget);
     expect(find.text('本对话都允许'), findsNothing);
 
-    // Tapping narrow "允许此类" does NOT open full-chat confirmation.
     await tester.tap(find.text('允许此类 · git status'));
     await pumpFrames(tester);
     expect(alwaysCount, 1);
     expect(find.byKey(const ValueKey('risk-confirm')), findsNothing);
 
-    // Tapping "本对话全部放行" confirms via RiskNotices.allowForChat and surfaces error in SnackBar.
     await tester.tap(find.text('本对话全部放行'));
     await pumpFrames(tester);
     expect(find.byKey(const ValueKey('risk-confirm')), findsOneWidget);
@@ -256,7 +245,6 @@ void main() {
     expect(sessionCount, 1);
     expect(find.text('sandbox policy refused'), findsOneWidget);
 
-    // 3) External agent card WITHOUT offersAllowAlways hides "允许此类" even when callback is non-null.
     final noAlwaysReq = _extApproval('e2', allowAlways: false);
     await tester.pumpWidget(
       testApp(
@@ -328,7 +316,6 @@ void main() {
     );
     await pumpFrames(tester);
 
-    // Two approval cards rendered inside the ToolGroup, but ONLY the one offering allow-always shows it.
     expect(find.byType(ApprovalCard), findsNWidgets(2));
     expect(find.byKey(const ValueKey('approval-allow-always')), findsOneWidget);
     expect(find.text('允许此类 · npm test'), findsOneWidget);
@@ -596,13 +583,11 @@ void main() {
     expect(find.descendant(of: capsule, matching: find.text('默认')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-mode-quick-reset')), findsNothing);
 
-    // Switch live view into bypassPermissions -> warning capsule + one-tap quick reset appears.
     controller.emit(_liveView('claude', mode: 'bypassPermissions', syntheticBypass: true));
     await pumpFrames(tester);
     expect(find.descendant(of: capsule, matching: find.text('跳过权限')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-mode-quick-reset')), findsOneWidget);
 
-    // Tapping quick-reset immediately switches back to default in one tap.
     await tester.tap(find.byKey(const ValueKey('agent-mode-quick-reset')));
     await pumpFrames(tester);
     expect(controller.setModeCalls, ['default']);
@@ -615,7 +600,6 @@ void main() {
     usePhoneView(tester);
     debugDesktop = false;
 
-    // Codex on phone + synthetic bypass + inline error then auto-close on retry.
     final codexController = _ScriptedAgentChat(
       _liveView('codex', mode: 'full-access', syntheticBypass: true),
       setModeError: 'agent refused mode switch',
@@ -643,13 +627,11 @@ void main() {
     expect(find.text('手机无沙箱，运行命令仍会询问；免确认请选「完全访问」'), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-mode-synthetic-note')), findsOneWidget);
 
-    // Switching while failing keeps sheet open and shows inline error INSIDE the sheet.
     await tester.tap(find.text('只读'));
     await pumpFrames(tester);
     expect(find.byKey(const ValueKey('agent-mode-error')), findsOneWidget);
     expect(find.text('agent refused mode switch'), findsOneWidget);
 
-    // Clear error and retry -> auto-closes the sheet cleanly.
     codexController.setModeError = null;
     await tester.tap(find.text('只读'));
     await pumpFrames(tester);
@@ -696,7 +678,6 @@ void main() {
     await pumpFrames(tester);
 
     expect(find.byKey(const ValueKey('agent-mode-asleep-hint')), findsOneWidget);
-    // Tapping "设为新对话默认" while current is bypassPermissions requires RiskNotices.fullAccess confirmation.
     await tester.tap(find.byKey(const ValueKey('agent-mode-set-default')));
     await pumpFrames(tester);
     expect(find.byKey(const ValueKey('risk-confirm')), findsOneWidget);
@@ -737,7 +718,6 @@ void main() {
     await pumpFrames(tester);
     expect(find.byKey(const ValueKey('agent-mode-asleep-hint')), findsOneWidget);
 
-    // Tapping the already-active mode pops the sheet cleanly without calling setMode.
     await tester.tap(find.text('计划模式').last);
     await pumpFrames(tester);
     expect(find.byKey(const ValueKey('agent-mode-asleep-hint')), findsNothing);
@@ -920,12 +900,10 @@ void main() {
     await tester.tap(find.text('跳过权限'));
     await pumpFrames(tester);
 
-    // Must pop RiskNotices.fullAccess before saving.
     expect(find.byKey(const ValueKey('risk-confirm')), findsOneWidget);
     final container = ProviderScope.containerOf(tester.element(find.byType(AgentSettingsPage)));
     expect(container.read(agentChatDefaultsProvider('claude')).mode, 'default');
 
-    // Confirming saves bypassPermissions.
     await tester.tap(find.byKey(const ValueKey('risk-confirm')));
     await pumpFrames(tester);
     expect(container.read(agentChatDefaultsProvider('claude')).mode, 'bypassPermissions');

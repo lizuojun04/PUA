@@ -1,11 +1,3 @@
-// The parameter sheet of generation mode (docs/design/media-generation.md
-// §4.2–§4.3): [图像 | 视频], the model (a page of its own in the sheet,
-// grouped by service), then the choices the model allows — aspect, number and
-// quality (「自动」 first: the host's) for pictures; length and resolution for
-// video — and 「约 ¥0.60」 when the catalogue has a price. A set the catalogue
-// leaves empty doesn't show. No 声音: header v1 has no sound field (§4.6.4).
-// A choice applies at once; the sheet has no done key.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show MediaCost;
@@ -25,7 +17,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'media_format.dart';
 
-/// Opens the sheet on [params]; every change goes to [onChanged].
 Future<void> showGenerateSheet(
   BuildContext context, {
   required GenerateParams params,
@@ -48,17 +39,13 @@ Future<void> showGenerateSheet(
   }
 }
 
-/// The values the sheet edits, outside its pages (the model page replaces
-/// the first one while it shows).
 class GenerateSheetController extends ValueNotifier<GenerateParams> {
   GenerateSheetController(super.value, this.onChanged) : _byKind = {value.kind: value};
 
   final ValueChanged<GenerateParams> onChanged;
 
-  /// Each kind keeps its own values while the sheet is open.
   final Map<GenerateKind, GenerateParams> _byKind;
 
-  /// [next], fitted to what its model allows, applied at once.
   void apply(GenerateParams next, MediaCatalog catalog) {
     final fitted = next.fitTo(catalog);
     if (fitted == value) return;
@@ -68,16 +55,12 @@ class GenerateSheetController extends ValueNotifier<GenerateParams> {
     onChanged(fitted);
   }
 
-  /// [kind]'s values: as last left in this sheet, else [start] (on this
-  /// host's models).
   void switchKind(GenerateKind kind, MediaCatalog catalog, GenerateParams start) {
     if (kind == value.kind) return;
     apply(_byKind[kind] ?? start.startOn(catalog), catalog);
   }
 }
 
-/// The estimate for [params] on [model]: per picture × number, or per
-/// second × length; null without a price.
 double? estimateCost(GenerateParams params, MediaModel? model) {
   final price = model?.price;
   if (price == null) return null;
@@ -103,7 +86,6 @@ class GenerateSheet extends ConsumerWidget {
         controller.switchKind(kind, ref.read(mediaCatalogProvider), ref.read(generateModeProvider).startOf(kind));
     final l10n = context.l10n;
     final catalog = ref.watch(mediaCatalogProvider);
-    // Null while the mode names a model this host can't pin: 「请选择」.
     final entry = catalog.resolve(params.model, params.kind);
     final model = entry?.model;
     final cost = estimateCost(params, model);
@@ -136,7 +118,6 @@ class GenerateSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // [图像 | 视频] only where the host has models of both.
         if (catalog.kinds.length == 1)
           const SizedBox(height: 4)
         else
@@ -163,7 +144,6 @@ class GenerateSheet extends ConsumerWidget {
                 (_) => _ModelPage(
                   kind: params.kind,
                   selected: entry?.key,
-                  // The model page outlives this one: it applies with its own ref.
                   onPick: (e, catalog) => controller.apply(controller.value.copyWith(model: e.ref), catalog),
                 ),
               ),
@@ -213,8 +193,6 @@ class GenerateSheet extends ConsumerWidget {
   }
 }
 
-/// A catalogue quality in words: 「标准」 · 「高清」 · 「4K」, 「低」 · 「中」 ·
-/// 「高」; any other value as it is. The header carries the value itself.
 String qualityWord(String id) => switch (id) {
   '1k' => appL10n.mediaQualityStandard,
   '2k' => appL10n.mediaQualityHigh,
@@ -225,8 +203,6 @@ String qualityWord(String id) => switch (id) {
   _ => id,
 };
 
-/// 「约 ¥0.60」: 13, tertiary, centred, tabular figures; a new value fades in.
-/// Nothing when the model has no price.
 class _CostLine extends StatelessWidget {
   const _CostLine({required this.text});
 
@@ -248,14 +224,11 @@ class _CostLine extends StatelessWidget {
   }
 }
 
-/// 模型: grouped by service (one model on two services is a row under each),
-/// each with its unit price; 管理 › at the end.
 class _ModelPage extends ConsumerWidget {
   const _ModelPage({required this.kind, required this.selected, required this.onPick});
 
   final GenerateKind kind;
 
-  /// [MediaEntry.key] of the mode's model.
   final String? selected;
   final void Function(MediaEntry entry, MediaCatalog catalog) onPick;
 
@@ -270,7 +243,6 @@ class _ModelPage extends ConsumerWidget {
       groups
           .putIfAbsent(
             '${e.namespace}/${e.service.id}',
-            // Two instances of the plugin: which one, too.
             () => (title: namespaces.length > 1 ? '${e.service.title} · ${e.namespace}' : e.service.title, rows: []),
           )
           .rows

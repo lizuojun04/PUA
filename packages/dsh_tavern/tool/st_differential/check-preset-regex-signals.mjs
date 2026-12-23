@@ -1,5 +1,3 @@
-// Fixed four-stage file checks only. Native UI, permissions, health and generation
-// completion remain independent observations; this tool never rewrites evidence.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -36,8 +34,6 @@ function json(text, label) {
 
 function markerCounts(raw, label) {
   const counts = Object.fromEntries(markers.map(marker => [marker, 0]));
-  // The complete JSON was validated first. Count decoded string tokens, including
-  // keys and strings shadowed by duplicate keys, without joining separate tokens.
   for (const token of raw.matchAll(/"(?:\\.|[^"\\])*"/g)) {
     const value = json(token[0], label);
     for (const marker of markers) counts[marker] += value.split(marker).length - 1;

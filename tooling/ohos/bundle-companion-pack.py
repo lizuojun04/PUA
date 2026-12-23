@@ -26,7 +26,6 @@ ASSET = 'assets/companion/whale-girl.zip'
 CHARACTER = 'character/character.json'
 REPO = Path(__file__).resolve().parents[2]
 
-# Flutter's StandardMessageCodec, as far as AssetManifest.bin uses it.
 NULL, TRUE, FALSE, INT32, INT64, FLOAT64, STRING, LIST, MAP = 0, 1, 2, 3, 4, 6, 7, 12, 13
 
 
@@ -146,7 +145,6 @@ def main():
     manifest_path = args.aot / 'flutter_assets/AssetManifest.bin'
     original = manifest_path.read_bytes()
     manifest, end = decode(original)
-    # Only rewrite a manifest this codec reproduces byte for byte.
     if end != len(original) or bytes(encode(manifest, bytearray())) != original:
         sys.exit('AssetManifest.bin does not round-trip; not touching it')
     if ASSET in manifest:

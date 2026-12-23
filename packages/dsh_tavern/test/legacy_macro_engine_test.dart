@@ -76,8 +76,6 @@ void main() {
     const text = '{{charPrompt}}|{{original}}|{{original}}';
     expect(engine.expand(text, c, overrides: {'original': 'MAIN'}), '{{original}}|MAIN|');
     expect(engine.expand(text, c, overrides: {'original': 'NEXT'}), '{{original}}|NEXT|');
-    // Other raw environment keys retain old Object.assign behavior. The
-    // uppercase spelling is an additional constant, not the dedicated input.
     expect(engine.expand('{{original}}/{{original}}', context(), overrides: {'ORIGINAL': 'X'}), 'X/X');
   });
 
@@ -194,11 +192,9 @@ void main() {
   });
 
   test('plain-string fast path preserves eager card errors, onDemand mode, dependency hooks and angle-to-curly chaining', () {
-    // 1. Eager card validation still throws on non-string field for plain text.
     final badCardCtx = context(card: {'description': 123});
     expect(() => engine.expand('plain text', badCardCtx), throwsArgumentError);
 
-    // 2. prepareCharacterFieldsOnDemand skips eager card side effects while still observing chatIdHash.
     final local = <String, Object?>{'n': 0};
     final hashes = <num>[];
     final deps = <String>[];
@@ -214,7 +210,6 @@ void main() {
     expect(hashes, hasLength(1));
     expect(deps, isEmpty);
 
-    // 3. Eager card field reading {{char}} still triggers onCharacterDependency even for plain outer text.
     final eagerDeps = <String>[];
     final eagerCtx = MacroContext(
       localVariables: local,
@@ -225,7 +220,6 @@ void main() {
     expect(engine.expand('plain text', eagerCtx), 'plain text');
     expect(eagerDeps, ['name']);
 
-    // 4. Angle tag expanding into curly macro still runs subsequent passes.
     final chainLocal = <String, Object?>{'k': 0};
     final chainCtx = MacroContext(
       localVariables: chainLocal,
@@ -338,8 +332,6 @@ String _jsType(Object? value) => switch (value) {
   _ => 'object',
 };
 
-// Test callback corresponding to the actual fixed-ST sanitizeRegexMacro. The
-// fixture records the macro result before this callback, including raw types.
 Object? _sanitizeForOracle(Object? value) {
   if (value is! String || value.isEmpty) return value;
   return value

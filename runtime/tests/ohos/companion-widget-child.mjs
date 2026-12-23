@@ -1,9 +1,8 @@
-// Independent OS process, loading the same product ETS, for disk/lock evidence.
 import { widgetFixture, until } from './companion-widget-fixture.mjs';
 const [mode, root, time] = process.argv.slice(2);
 const f = await widgetFixture(null, { root, now: Number(time), forms: [] });
 if (mode === 'hold') {
-  const keep = setInterval(() => {}, 1000); // Test process lifetime, never product.
+  const keep = setInterval(() => {}, 1000);
   f.change({ forms: [{ formId: 'held', bundleName: 'ccchimneyyy.dsh.go', moduleName: 'entry',
     abilityName: 'CompanionFormAbility', formName: 'companion_room' }],
     update: async () => { process.stdout.write('LOCKED\n'); await new Promise(() => {}); } });

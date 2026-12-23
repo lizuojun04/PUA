@@ -12,8 +12,6 @@ import '../render/markdown_body.dart';
 import '../widgets/chat_card.dart';
 import '../widgets/question_card.dart';
 
-/// Which card a backend's question needs: a plan to approve, a sign-in step,
-/// or DSH's own question card.
 Widget agentQuestionCard({
   required UserQuestionRequest request,
   required QuestionResponder onAnswer,
@@ -24,8 +22,6 @@ Widget agentQuestionCard({
   return QuestionCard(request: request, onAnswer: onAnswer, onReject: onDismiss);
 }
 
-/// Claude Code's ExitPlanMode / Codex's plan review: the plan, the backend's
-/// ways to go ahead, and 「继续规划」 with an optional note.
 class PlanReviewCard extends StatefulWidget {
   const PlanReviewCard({super.key, required this.request, required this.onAnswer});
 
@@ -193,7 +189,6 @@ class _PlanReviewCardState extends State<PlanReviewCard> {
   }
 }
 
-/// The plan in a quiet well: a few screens' worth folded, the rest on demand.
 class AgentPlanWell extends StatelessWidget {
   const AgentPlanWell({super.key, required this.text, required this.expanded});
 
@@ -236,8 +231,6 @@ class AgentPlanWell extends StatelessWidget {
   }
 }
 
-/// A sign-in step (Codex `/login`): pick a method, open a device-code link,
-/// or paste a key that is never shown again.
 class AgentAuthCard extends StatefulWidget {
   const AgentAuthCard({super.key, required this.request, required this.onAnswer, required this.onDismiss});
 

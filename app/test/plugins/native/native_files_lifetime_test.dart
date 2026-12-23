@@ -97,8 +97,6 @@ void main() {
             return oldRead.future;
           case 'cancel':
             cancels.add(args!['owner'] as String);
-            // Native cancellation acknowledges immediately, but its provider
-            // is deliberately still busy. No artificial read reply unblocks us.
             return null;
           default:
             throw StateError(call.method);
@@ -123,8 +121,6 @@ void main() {
       debugPrint(
         'F3_READ_DEADLINE partial=$partial done=$doneAtDeadline statuses=$statusesAtDeadline holds=$holds releases=$releases cancels=$cancels',
       );
-      // Always unblock the fixture if the regression returns, to keep a red
-      // test from retaining pending work into the following test.
       if (!doneAtDeadline) {
         oldRead.complete(null);
         await tester.pump();

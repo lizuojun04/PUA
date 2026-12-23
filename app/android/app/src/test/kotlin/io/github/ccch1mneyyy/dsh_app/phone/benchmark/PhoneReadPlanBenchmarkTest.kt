@@ -64,8 +64,6 @@ class PhoneReadPlanBenchmarkTest {
                 mapOf("do" to "tap", "on" to mapOf("text" to "Details", "index" to 1)), steps.last())
             if (scenario.id == "continuous-feed") assertEquals(
                 mapOf("do" to "scroll", "on" to mapOf("role" to "list"), "dir" to "down"), steps.last())
-            // ScriptedPhoneDriver.begin checks the original viewId, action, text and submit flag;
-            // run() also checks South details / Page 2 item 5 / Completed in the returned screen.
         }
     }
 
@@ -73,7 +71,6 @@ class PhoneReadPlanBenchmarkTest {
         val scenario = PhoneDeviceBenchmarks.scenarios().single { it.id == "toggle-setting" }
         val row = PhoneDeviceBenchmarks.run(scenario, BenchmarkWaitPolicy.RUNTIME, requests(scenario)) { tool, _, output ->
             assertEquals("run", tool)
-            // The initial read stays inside this call; the caller has never received its stable rows.
             assertTrue(output.text, "Fixture detail 1" in output.text)
         }
         assertEquals(1, row.modelCalls)
@@ -146,7 +143,6 @@ class PhoneReadPlanBenchmarkTest {
 
     @Test fun anExhaustedActionQueueWithTheWrongFinalScreenCannotProduceARow() {
         val original = PhoneDeviceBenchmarks.scenarios().single { it.id == "form-submit" }
-        // Fault control only: the reported 25 scenarios above never use this altered device.
         val wrongLastFrame = original.copy(transitions = original.transitions.dropLast(1) +
             original.transitions.last().copy(next = original.initial))
         val failure = assertThrows(IllegalStateException::class.java) { run(wrongLastFrame) }

@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Helpers for testing dsh-app on the local emulator (or any adb device).
-#   tooling/emu.sh install <apk>     install (replacing) the APK
-#   tooling/emu.sh launch            start the app
-#   tooling/emu.sh shot <name>       save a screenshot to tooling/shots/<name>.png
-#   tooling/emu.sh log [lines]       app logcat (Flutter + runtime)
-#   tooling/emu.sh tap <x> <y>       tap at screen coordinates
-#   tooling/emu.sh text <string>     type text into the focused field
-#   tooling/emu.sh wait-boot         block until the emulator finished booting
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 PKG=io.github.ccch1mneyyy.dsh_app
@@ -28,7 +20,6 @@ case "${1:-}" in
   text)
     send_text() { adb shell input text "'$(printf '%s' "$1" | sed "s/'/'\\\\''/g; s/ /%s/g")'"; }
     remaining=$2
-    # Android input turns %s into a space; split a literal pair between calls.
     while [[ $remaining == *%s* ]]; do
       send_text "${remaining%%\%s*}%"
       remaining="s${remaining#*%s}"

@@ -1,5 +1,3 @@
-// Fixed SPreset handler and conditional-tag function; downstream squash is an
-// explicit observation boundary. This does not assert whole follow equivalence.
 const fs = require('node:fs'), vm = require('node:vm');
 const assert = require('node:assert/strict'), crypto = require('node:crypto');
 const source = fs.readFileSync(process.argv[2], 'utf8');

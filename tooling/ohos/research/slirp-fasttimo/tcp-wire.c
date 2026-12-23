@@ -1,4 +1,3 @@
-/* Real slirp TCP/loopback; guest Ethernet packets and monotonic time are explicit fixtures. */
 #include "slirp/slirp.h"
 #include <assert.h>
 #include <fcntl.h>

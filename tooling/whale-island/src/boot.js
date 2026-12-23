@@ -20,8 +20,6 @@ function parseBootConfig() {
   cfg.dna = normalizeDna(cfg.dna);
   if (params.has('mood')) cfg.mood = params.get('mood');
 
-  // The HUD ships hidden; only the standalone page in a desktop browser turns it on.
-  // Inside the Flutter WebView the app draws its own chrome, so leave it off.
   const embedded = params.get('embed') === '1' || params.get('hud') === '0';
   cfg.embedded = embedded;
   if (!embedded) document.getElementById('hudLayer')?.classList.add('standalone');

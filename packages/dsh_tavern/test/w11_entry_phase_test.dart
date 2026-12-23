@@ -27,7 +27,6 @@ void main() {
       return TavernScriptDispatchAck(eventId: event.eventId);
     };
     final events = await h.engine.send(f.chat, 'native input').toList();
-    // Finish the independent background stream before assertion/teardown.
     nestedPlan!.delta('background completed');
     nestedPlan!.finish();
     await nested!.result;
@@ -116,7 +115,6 @@ void main() {
       expect(native.body['tools'] ?? const [], nestedReady ? hasLength(1) : isEmpty);
       if (nestedReady) expect(nested!.body['tools'], hasLength(1));
       expect(_modes(host), ['sync', 'read', 'read', 'refresh']);
-      // The refresh really appears after wire selection in the request trace.
       final next = await _helper(h, f.context.id);
       expect(next.body['tools'], hasLength(1));
       expect(host.conditions, 1);

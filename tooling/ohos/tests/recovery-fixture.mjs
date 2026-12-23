@@ -11,8 +11,6 @@ export async function loadRecovery() {
   const module={exports:{}};vm.runInNewContext(code,{module,exports:module.exports,require:name=>{if(name==='./RuntimeCore')return {RuntimeChannelError};throw new Error(name);}});
   return module.exports.RuntimeRecovery;
 }
-// Real Linux files, rename and fsync. The platform adapter has separate tests;
-// this fixture is the RecoveryStorage boundary, not a copy of recovery logic.
 export class RecoveryFiles {
   constructor(root,hook=async()=>{}){this.root=resolve(root);this.hook=hook;this.events=[];}
   async event(op,paths=[]){this.events.push({op,paths});await this.hook(op,paths);}

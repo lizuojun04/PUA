@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-/// The agent host's package as it is in the repository.
 Map<String, Uint8List> agentHostSources() {
   const root = '../runtime/agent-host';
   return {

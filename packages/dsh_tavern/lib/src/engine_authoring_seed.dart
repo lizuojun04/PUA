@@ -238,10 +238,7 @@ Future<({DecodedCardSeed seed, Map<String, Object?>? conversion})> _decodeAuthor
       if (seed.json['spec'] == null || seed.json['spec'] == 'chara_card_v2') {
         try {
           conversion = codec.decode(Uint8List.fromList(utf8.encode(seed.rawText))).json;
-        } on TavernImportError {
-          // A valid container can hold an unfinished raw card. Keep that seed;
-          // an explicit author change must repair it before a real adoption.
-        }
+        } on TavernImportError catch (_) {}
       }
       return (seed: seed, conversion: conversion);
     });

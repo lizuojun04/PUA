@@ -15,7 +15,6 @@ import kotlin.random.Random
 
 class LauncherIconsTest {
 
-    /** PackageManager's stored settings, as the plugin applies them (enable list, then disable). */
     private class Device {
         val states = HashMap<String, Int>()
         val writes = ArrayList<LauncherIcons.Step>()
@@ -63,11 +62,9 @@ class LauncherIconsTest {
         assertTrue(plan.disable.isEmpty())
         device.apply(plan)
         assertEquals(listOf(ORIGINAL, alias(FROST)), device.on())
-        // The picker and new shortcuts use the choice while the old entry is waiting.
         assertEquals(FROST, LauncherIcons.current(device.stateOf, FROST))
         assertEquals(FROST, LauncherIcons.current(device.stateOf, null))
         assertEquals(alias(FROST), LauncherIcons.aliasFor(FROST, device.stateOf))
-        // Home: it is now safe to disable the original, without a three-second delay.
         val settled = LauncherIcons.plan(FROST, device.stateOf, originalInUse = false)
         assertTrue(settled.enable.isEmpty())
         assertEquals("[LauncherMist=$STATE_DISABLED]", settled.disable.toString())
@@ -112,8 +109,6 @@ class LauncherIconsTest {
     @Test fun aSetCompletingAfterHomeCanSettleWithoutAnotherStopEvent() {
         val tasks = listOf(task(ORIGINAL, 1))
         val device = Device()
-        // The stop callback ran before switchTo set its deferred flag. The set completion must
-        // consult current visibility as well, without waiting for another lifecycle event.
         device.apply(LauncherIcons.plan(NIGHT, device.stateOf, LauncherIcons.originalInUse(tasks)))
         assertEquals(2, device.on().size)
         device.apply(LauncherIcons.plan(NIGHT, device.stateOf, keep(tasks, visible = false)))
@@ -144,9 +139,7 @@ class LauncherIconsTest {
     @Test fun customTabsAndDocumentPickersKeepTheirOriginalTaskEvenAfterHome() {
         val tasks = listOf(task(ORIGINAL, 2, top = "com.android.documentsui"))
         assertTrue(keep(tasks, visible = false))
-        // A second task resumes while the picker still lives on the original: leave both alone.
         assertTrue(keep(tasks + task(alias(NIGHT), 1, id = 2), resumed = 2))
-        // Once the picker returns, a later Home can finish the deferred switch.
         assertFalse(keep(listOf(task(ORIGINAL, 1)), visible = false))
     }
 
@@ -168,8 +161,6 @@ class LauncherIconsTest {
     }
 
     @Test fun nextLaunchWaitsForResumeBeforeRetiringAnOldTaskWithActivityRecords() {
-        // A killed process need not have numActivities=0 in Recents. Do not close the old task
-        // while the new activity is still starting, or if the user reopened the old entry.
         val tasks = listOf(task(ORIGINAL, 1), task(alias(NIGHT), 1, id = 2))
         assertTrue(keep(tasks, resumed = null))
         assertTrue(keep(tasks, resumed = 1))
@@ -194,14 +185,11 @@ class LauncherIconsTest {
         assertTrue(LauncherIcons.originalInUse(listOf(task(ORIGINAL, 1))))
         assertTrue(LauncherIcons.originalInUse(listOf(task(ORIGINAL, 2, viaOrigActivity = true))))
         assertFalse(LauncherIcons.originalInUse(listOf(task(alias(NIGHT), 1), task(MIST_ALT, 1))))
-        // A card with no activities can be removed. A process kill may instead keep activity records.
         assertFalse(LauncherIcons.originalInUse(listOf(task(ORIGINAL, 0))))
         assertFalse(LauncherIcons.originalInUse(listOf(task(ORIGINAL, 0), task(alias(NIGHT), 1))))
     }
 
     @Test fun theNextStartThroughTheNewEntryEndsTwoEntriesLeftByAnEndedProcess() {
-        // Switched to 夜幕 from a task opened through the original, then the process ended before
-        // the original went: two entries, and the old task only a card in Recents.
         val device = Device()
         device.apply(LauncherIcons.plan(NIGHT, device.stateOf, originalInUse = true))
         assertEquals(listOf(ORIGINAL, alias(NIGHT)), device.on())
@@ -217,7 +205,6 @@ class LauncherIconsTest {
     @Test fun theNextStartThroughTheOriginalStillWaitsForHome() {
         val device = Device()
         device.apply(LauncherIcons.plan(NIGHT, device.stateOf, originalInUse = true))
-        // Opened through the old entry again: keep its visible task until the user goes Home.
         val start = LauncherIcons.plan(
             LauncherIcons.current(device.stateOf, NIGHT), device.stateOf,
             LauncherIcons.originalInUse(listOf(task(ORIGINAL, 1))),
@@ -252,7 +239,6 @@ class LauncherIconsTest {
         device.apply(back)
         assertEquals(listOf(MIST_ALT), device.on())
         assertEquals(MIST, LauncherIcons.current(device.stateOf, null))
-        // Away from 雾蓝 again: its twin goes back to the manifest's "off", nothing is DISABLED.
         val again = LauncherIcons.plan(INK, device.stateOf, originalInUse = true)
         assertEquals("[LauncherMistAlt=$STATE_DEFAULT]", again.disable.toString())
         assertFalse(again.deferred)
@@ -267,13 +253,11 @@ class LauncherIconsTest {
                 val pick = LauncherIcons.variants.random(random)
                 val inUse = random.nextBoolean()
                 chosen = pick
-                // New entry first: never a moment without one.
                 device.apply(LauncherIcons.plan(pick, device.stateOf, inUse)) { assertTrue(device.on().isNotEmpty()) }
                 assertEquals(pick, LauncherIcons.current(device.stateOf, chosen))
                 val on = device.on()
                 assertTrue(on.toString(), on.size == 1 || (on.size == 2 && ORIGINAL in on))
                 if (random.nextInt(3) == 0) {
-                    // A later safe background/start checkpoint finishes the deferred switch-off.
                     device.apply(LauncherIcons.plan(LauncherIcons.current(device.stateOf, chosen), device.stateOf, false))
                     assertEquals(1, device.on().size)
                     assertEquals(pick, LauncherIcons.current(device.stateOf, null))
@@ -287,7 +271,6 @@ class LauncherIconsTest {
     }
 
     @Test fun anInterruptedSwitchIsSettledTowardsTheLastPick() {
-        // Killed between "enable frost" and "disable night": two entries, the pick remembered.
         val device = Device()
         device.states[ORIGINAL.className] = STATE_DISABLED
         device.states[alias(NIGHT).className] = STATE_ENABLED
@@ -300,7 +283,6 @@ class LauncherIconsTest {
     @Test fun rebootRollbackToManifestDefaultsRestoresTheSavedChoiceWithoutClosingItsOldTask() {
         val device = Device()
         device.apply(LauncherIcons.plan(FROST, device.stateOf, originalInUse = true))
-        // chosen=frost was synchronously persisted, but PM had not flushed its alias settings.
         device.states.clear()
         assertEquals(listOf(ORIGINAL), device.on())
         assertEquals(MIST, LauncherIcons.current(device.stateOf, FROST))
@@ -311,7 +293,6 @@ class LauncherIconsTest {
         device.apply(restart) { assertTrue(device.on().isNotEmpty()) }
         assertEquals(listOf(ORIGINAL, alias(FROST)), device.on())
         assertEquals(FROST, LauncherIcons.current(device.stateOf, FROST))
-        // Home finishes the repair using the same persisted choice.
         device.apply(LauncherIcons.settlePlan(device.stateOf, FROST, originalInUse = false))
         assertEquals(listOf(alias(FROST)), device.on())
     }
@@ -358,7 +339,6 @@ class LauncherIconsTest {
         device.apply(LauncherIcons.plan(NIGHT, device.stateOf, originalInUse = false))
         val plan = LauncherIcons.settlePlan(device.stateOf, FROST, originalInUse = false)
         assertEquals(alias(FROST), plan.target)
-        // PM throws before the enable step is applied; the persisted intent is not a success.
         assertEquals(NIGHT, LauncherIcons.current(device.stateOf, FROST))
         val retry = LauncherIcons.settlePlan(device.stateOf, FROST, originalInUse = false)
         assertEquals(plan.enable.toString(), retry.enable.toString())
@@ -384,7 +364,7 @@ class LauncherIconsTest {
 
     @Test fun userDisabledCountsAsOff() {
         val device = Device()
-        device.states[alias(INK).className] = 3 // COMPONENT_ENABLED_STATE_DISABLED_USER
+        device.states[alias(INK).className] = 3
         assertFalse(LauncherIcons.isOn(alias(INK), 3))
         assertEquals(MIST, LauncherIcons.current(device.stateOf, INK))
     }

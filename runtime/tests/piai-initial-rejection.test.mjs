@@ -1,5 +1,3 @@
-// Actual pi-ai 1.9.1 Anthropic decoder + SDK and public Harness adapter.
-// The fetch transport returns synthetic SSE; no external provider is called.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolve } from 'node:path';

@@ -19,8 +19,6 @@ import 'workshop_state_support.dart' show stateSettled, stateSignal;
 const _theme = WorkshopPublishSource(kind: 'theme', localId: 'theme',
   author: 'Author', license: 'CC0-1.0', source: 'https://source.example/cat');
 
-/// A shape-valid server result. File/PNG equality is covered separately by the
-/// real preparation tests; this fake only drives the actual notifier protocol.
 WorkshopSubmission _pending(WorkshopMetadata metadata) => WorkshopSubmission.fromJson({
   ...workshopSubmissionJson(id: 'b' * 32, metadata: metadata.toJson(), status: 'pending'),
   if (metadata.previewSource != null) 'preview': {
@@ -33,7 +31,7 @@ class _OldPreviewClient extends PublishClient {
   _OldPreviewClient(super.events) {
     transport = FakeWorkshopHttp((method, url, headers, body) {
       if (method == 'GET' && url.path == '/api/workshop/v1/capabilities') {
-        return workshopJsonResponse(workshopCaps()); // An older worker has no preview contract.
+        return workshopJsonResponse(workshopCaps());
       }
       if (method == 'POST' && url.path == '/api/workshop/v1/submissions') {
         final metadata = WorkshopMetadata.fromJson(jsonDecode(utf8.decode(body!)));

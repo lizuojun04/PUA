@@ -14,8 +14,6 @@ const recoveryPendingKey = 'workshop.pending.v1';
 const recoveryRequestsKey = 'workshop.request_ids.v1';
 const recoveryDisclosuresKey = 'workshop.disclosures.v1';
 
-/// The real plugin's in-memory platform, with only its pending-key write and
-/// storage read boundaries controlled. All successful calls delegate to it.
 class RecoveryPlatformStore extends InMemorySharedPreferencesStore {
   RecoveryPlatformStore(Map<String, Object> values)
     : super.withData({for (final entry in values.entries) 'flutter.${entry.key}': entry.value});
@@ -66,9 +64,6 @@ RecoveryPlatformStore recoveryPlatform([Map<String, Object> values = const {}]) 
   return platform;
 }
 
-/// Reuses the existing publisher harness without weakening the real journal.
-/// Disclosure is the existing auth fake; all journal/id operations and both
-/// recovery operations use the same real PrefsWorkshopPreferences instance.
 class RecoveryPreferences extends PublishPreferences implements WorkshopPendingRecoveryStore {
   RecoveryPreferences(super.events);
   final real = const PrefsWorkshopPreferences();

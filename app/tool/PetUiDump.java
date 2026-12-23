@@ -8,7 +8,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import org.xmlpull.v1.XmlSerializer;
 
-/** Shell-only test helper: observe overlays without suspending their accessibility service. */
 public final class PetUiDump {
     public static void main(String[] args) throws Exception {
         Looper.prepareMainLooper();

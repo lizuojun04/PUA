@@ -38,8 +38,6 @@ for key, name in names.items():
 archive = args.archive.resolve()
 assert archive.stat().st_size == manifest['archive']['bytes'] and sha(archive) == manifest['archive']['sha256']
 native = args.native_library_dir.resolve() / 'libdsh_linux.so'
-# The driver imports the runtime in place: process modules need their composed
-# node_modules and the built just-bash, exactly as the router tests do.
 sources = sorted([*(ROOT / 'runtime/ohos/linux').glob('*.mjs'), *(ROOT / 'runtime/ohos/process').glob('*.mjs'),
                   ROOT / 'runtime/ohos/linux/guest-agent.py', ROOT / 'runtime/ohos/process/build/just-bash/index.js',
                   HERE / 'guest-routing.mjs'])
@@ -56,7 +54,6 @@ argv = [args.node, '--jitless', '--import', str(ROOT / 'runtime/ohos/sim/preload
         '--import', str(ROOT / 'runtime/ohos/process/node-worker-preload.mjs'), str(HERE / 'guest-routing.mjs'),
         str(args.native_library_dir.resolve()), str(assets), str(archive), str(output / 'private-linux'),
         str(output / 'workspace'), str(output / 'RESULT.json')]
-# An explicit, non-secret environment: guest jobs inherit no coordinator proxy or token.
 env = {'PATH': str(Path(args.node).resolve().parent) + ':/usr/bin:/bin', 'HOME': str(home), 'TMPDIR': str(temporary),
        'LANG': 'C.UTF-8', 'LD_PRELOAD': str(args.publication_fixture.resolve()), 'DSH_GO_OHOS_SIM_PLATFORM': 'openharmony',
        'DSH_GO_OHOS_SIM_ADDONS': json.dumps([str(native)])}

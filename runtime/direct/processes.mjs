@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 export const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
-/** Plan one public child_process/node-pty invocation without changing its argv text. */
 export function createCommands(config, paths) {
   const { bin, node, rootfs } = config;
   const directBins = new Set([`${bin}/node`, `${bin}/pnpm`, `${bin}/pnpx`, `${bin}/guest`]);
@@ -52,7 +51,6 @@ export function createCommands(config, paths) {
   }
 
   function command(file, args = [], options = {}) {
-    // Preserve Node's own validation/error contract for malformed overloads.
     if (typeof file !== 'string' || !Array.isArray(args) || (options != null && typeof options !== 'object')) {
       return { file, args, options };
     }
@@ -74,19 +72,11 @@ export function createCommands(config, paths) {
         ? { file: config.loader, args: ['--library-path', config.libraryPath, executable, ...args], options: out }
         : { file: executable, args, options: out };
     }
-    // Only executable identity is mapped. Both old /root and physical file
-    // arguments are visible inside the guest, so no shell-text replacement.
     return { file: `${bin}/guest`, args: [executable, ...args], options: guestOptions(out) };
   }
   return { command, shellWrapper, guestOptions, nodeOptions };
 }
 
-/**
- * Cover the public APIs used by DSH, execa, plugins, and child Nodes. node-pty
- * calls execvp in native code and uses the separately pinned DSH seam patch.
- * Native spawn/execFile retain validation, AbortSignal, timeout, detached PGID,
- * stdio, IPC descriptors, and result/ChildProcess ownership.
- */
 export function installCommands(config, paths) {
   const adapter = createCommands(config, paths);
   const original = Object.fromEntries(['spawn', 'spawnSync', 'execFile', 'execFileSync', 'exec', 'execSync', 'fork']

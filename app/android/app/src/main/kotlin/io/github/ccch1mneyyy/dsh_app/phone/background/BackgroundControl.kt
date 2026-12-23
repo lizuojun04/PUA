@@ -21,17 +21,6 @@ import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
 
-/**
- * The 不打扰模式 surface the core's `PhonePlugin` calls into: the `background` block of `status`,
- * and the actions behind `setBackgroundMode`, `requestShizukuPermission`, `adbStartPairing`,
- * `adbPair`, `adbConnect`. It owns the shared Shizuku/Sui, self-ADB and explicit root starters.
- *
- * Admission is only: a mode other than off, Android 14+, and the selected channel connected and
- * authorized ([BackgroundPolicy.capacity]), minus real momentary occupancy. Choosing a channel
- * connects it and nothing more; real display/input failures come back from the task's own
- * operation with their error codes. An unconfirmed release remains bound to its original peer
- * until release succeeds or the peer is known to have lost its displays.
- */
 class BackgroundControl private constructor(context: Context) {
     private val app = context.applicationContext
 
@@ -47,7 +36,6 @@ class BackgroundControl private constructor(context: Context) {
     }
     @Volatile private var selfCheckBorrow: SelfCheckBorrow? = null
 
-    // These reservations cover actual setup/self-check/grant bodies, including their cleanup finally.
     private fun beginTransportUse(): Boolean = synchronized(keepGuard) {
         if (selfCheckBorrow != null || selectingResource || interruptRequested) false
         else { transportUsers++; true }
@@ -57,7 +45,6 @@ class BackgroundControl private constructor(context: Context) {
         finishInterrupt()
     }
 
-    /** Capture only an already-published peer; this never connects or restores consent. */
     internal fun tryBorrowSelfCheck(): SelfCheckBorrow? {
         val borrowed = synchronized(this) {
             synchronized(keepGuard) {
@@ -68,7 +55,6 @@ class BackgroundControl private constructor(context: Context) {
                 SelfCheckBorrow(current, keep.selectionTicket()).also { selfCheckBorrow = it }
             }
         }
-        // Starter identity is checked outside controller locks; the reservation blocks new setup.
         val published = when (borrowed.selection.mode) {
             "root" -> rootLazy.isInitialized() && root.isPublished(borrowed.channel)
             "adb" -> adbLazy.isInitialized() && adb.isPublished(borrowed.channel)
@@ -82,7 +68,6 @@ class BackgroundControl private constructor(context: Context) {
                     selfCheckBorrow = null
                 }
             }
-            // Start may run on main. Failed local reservation must never disconnect there.
             recovery.execute { finishInterrupt() }
             return null
         }
@@ -93,15 +78,12 @@ class BackgroundControl private constructor(context: Context) {
         selfCheckBorrow === borrowed && !interruptRequested && keep.selectionCurrent(borrowed.selection)
     }
 
-    /** Coordinator worker only; still holds its registry reservation during pending disconnect. */
     internal fun releaseSelfCheckBorrow(borrowed: SelfCheckBorrow): Boolean {
         val released = synchronized(keepGuard) {
             if (borrowed.returned) true
             else if (selfCheckBorrow !== borrowed) false
             else { borrowed.returned = true; selfCheckBorrow = null; true }
         }
-        // The run's screen is released, or its channel was discarded. A disconnect failure keeps the
-        // existing interrupt gate closed; it must not turn a returned borrow into a false result.
         if (released) runCatching { finishInterrupt() }
         return released
     }
@@ -120,13 +102,10 @@ class BackgroundControl private constructor(context: Context) {
         PhoneControl.switchedOn(app), Build.VERSION.SDK_INT >= BackgroundPolicy.MIN_SDK)
     private val recoveryLazy = lazy {
         Executors.newSingleThreadExecutor { r -> Thread(r, "dsh-privileged-keep").apply { isDaemon = true } }.also { exec ->
-            // The journal of the removed resource-recovery admission. Delete off-main once recovery runs.
             exec.execute { runCatching { app.deleteSharedPreferences("phone-background-resources") } }
         }
     }
     private val recovery by recoveryLazy
-    // Pairing from the App and from the notification share one queue: an older attempt can't
-    // stop a newer one's discovery, and its result can't replace the newer one's notification.
     private val pairing by lazy { Executors.newSingleThreadExecutor { r -> Thread(r, "dsh-adb-pair").apply { isDaemon = true } } }
     @Volatile private var restoring: FutureTask<PrivilegedChannel?>? = null
     private var restoringTicket: PrivilegedKeepState.Ticket? = null
@@ -134,7 +113,6 @@ class BackgroundControl private constructor(context: Context) {
     private val networkGuard = Any()
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
-    // Only an actual failed attempt records a transport error.
     private val gate = BackgroundGateState()
     private val shizukuLazy = lazy {
         ShizukuStarter(app, {
@@ -151,7 +129,6 @@ class BackgroundControl private constructor(context: Context) {
     @Volatile private var rootSelected = mode == "root"
     @Volatile private var channel: PrivilegedChannel? = null
     private val taskResource = BackgroundTaskSlot<BackgroundDisplay, PrivilegedChannel>(this)
-    // Lock order: this -> keepGuard -> previewGuard (either prefix may be omitted). Never IPC or a reverse lock under previewGuard.
     private val previewGuard = Any()
     @Volatile private var previewTargets = emptyMap<Long, BackgroundPreviewTarget>()
     @Volatile var onPreviewChanged: () -> Unit = {}
@@ -175,7 +152,6 @@ class BackgroundControl private constructor(context: Context) {
 
     fun previewTarget(taskId: Long): BackgroundPreviewTarget? = previewTargets[taskId]
 
-    /** Memory publication only; callers notify after releasing controller locks. */
     private fun replaceChannel(value: PrivilegedChannel?): Boolean = synchronized(previewGuard) {
         if (channel === value) false else {
             channel = value
@@ -184,7 +160,6 @@ class BackgroundControl private constructor(context: Context) {
         }
     }
 
-    /** Ready belongs to its original record; it does not select a preview consumer. */
     private fun publishPreviewTarget(record: BackgroundTaskSlot.TaskResource<BackgroundDisplay, PrivilegedChannel>,
                                      value: PrivilegedChannel) {
         val changed = synchronized(this) {
@@ -202,7 +177,6 @@ class BackgroundControl private constructor(context: Context) {
         if (changed) onPreviewChanged()
     }
 
-    /** Called after sealing dispatch; no callback or platform work here. */
     private fun withdrawPreviewTarget(value: BackgroundDisplay): Boolean = synchronized(previewGuard) {
         val old = previewTargets.entries.firstOrNull { it.value.driver === value } ?: return false
         previewTargets = previewTargets - old.key
@@ -213,7 +187,6 @@ class BackgroundControl private constructor(context: Context) {
     private var interruptFinishing = false
     private var interruptStopping = false
 
-    /** Disconnect a failed settings or self-check channel after its exclusive use. */
     internal fun discardPeer(peer: PrivilegedChannel) {
         var withdrawn = false
         val changed = synchronized(this) {
@@ -235,7 +208,6 @@ class BackgroundControl private constructor(context: Context) {
 
     private fun androidOk(): Boolean = Build.VERSION.SDK_INT >= BackgroundPolicy.MIN_SDK
 
-    // ---- status ------------------------------------------------------------
 
     internal data class StatusSnapshot(
         val map: Map<String, Any?>,
@@ -243,7 +215,6 @@ class BackgroundControl private constructor(context: Context) {
         val adb: AdbStatus,
     )
 
-    /** The `background` sub-map of the `dsh/phone` `status` method. */
     fun status(): Map<String, Any?> = statusSnapshot().map
 
     internal fun statusSnapshot(): StatusSnapshot = buildBackgroundStatusSnapshot(
@@ -278,14 +249,12 @@ class BackgroundControl private constructor(context: Context) {
         rootLegacyClient = { AppStrings.get(app, R.string.background_root_legacy_client) },
     )
 
-    /** A kept channel that is down, or the last connection failure while no channel is live. */
     private fun connectionReason(): String? {
         if (channel?.alive() == true) return null
         if (keep.connectionUnavailable(false)) return AppStrings.get(app, R.string.background_not_ready)
         return gate.snapshot.connectionError?.let { AppStrings.get(app, it) }
     }
 
-    /** A failed connection attempt: the starter's own stage, never a capability verdict. */
     private fun setupFailureResource(code: String?): Int = when (code) {
         "bindTimeout" -> R.string.background_setup_bind_timeout
         "unbindTimeout", "bindingBusy" -> R.string.background_setup_unbind_wait
@@ -320,10 +289,8 @@ class BackgroundControl private constructor(context: Context) {
             "heldSlots" to heldSlots, "reason" to reason)
     }
 
-    /** Main-thread delivery check: only reads the already published preference. */
     internal fun configuredParallelLimit(): Int = parallelLimit
 
-    /** Registry-safe memory snapshot: no controller locks, IPC, permission query or disk. */
     internal fun parallelism(): Parallelism {
         val configured = parallelLimit
         val busy = selfCheckBorrow != null || selectingResource || interruptRequested ||
@@ -332,9 +299,7 @@ class BackgroundControl private constructor(context: Context) {
         return Parallelism(configured, capacity.effective, capacity.reason)
     }
 
-    // ---- actions -----------------------------------------------------------
 
-    /** Save before publication; existing logical leases and original resources remain owned. */
     internal fun setBackgroundParallelLimit(value: Any?): Map<String, Any?> {
         if (value !is Int || value !in 1..3)
             return mapOf("ok" to false, "reason" to AppStrings.get(app, R.string.background_parallel_limit_invalid))
@@ -346,7 +311,6 @@ class BackgroundControl private constructor(context: Context) {
         else mapOf("ok" to false, "reason" to AppStrings.get(app, R.string.background_parallel_limit_save_failed))
     }
 
-    /** Preference only. Existing drivers keep their captured viewport until released. */
     fun setBackgroundViewport(value: Any?): Map<String, Any?> {
         val selected = BackgroundPolicy.Viewport.parse(value)
             ?: return mapOf("ok" to false, "reason" to AppStrings.get(app, R.string.background_viewport_invalid))
@@ -374,7 +338,6 @@ class BackgroundControl private constructor(context: Context) {
                 synchronized(keepGuard) {
                     if (selectingResource || interruptRequested || selfCheckBorrow != null ||
                         transportUsers != 1 || restoring != null || selectionChange != null || !changing && taskResource.occupied) return transportBusy()
-                    // Same-mode rechecks reserve the selection too, before any connection work.
                     selectingResource = true
                     if (changing) taskResource.seal().forEach { it.driver.seal() }
                 }
@@ -395,7 +358,6 @@ class BackgroundControl private constructor(context: Context) {
                 if (previewChanged) onPreviewChanged()
                 if (transition != null) {
                     try {
-                        // Retire the old family before admitting new borrowers; no long IPC under keepGuard.
                         disconnectTransports { selected == "off" || it == transition.second }
                         gate.reset()
                     } finally {
@@ -403,8 +365,6 @@ class BackgroundControl private constructor(context: Context) {
                             if (selectionChange !== transition.first) false
                             else { selectionChange = null; true }
                         }
-                        // configure() may have changed keep generation while cleanup ran. The transition
-                        // owns its own completion, and a newly saved keep must get another restore chance.
                         if (finished) restoreKeptChannel()
                     }
                 }
@@ -417,7 +377,6 @@ class BackgroundControl private constructor(context: Context) {
                 when (selected) {
                     "off" -> { notifyChanged(); return mapOf("ok" to true) }
                     "shizuku", "sui" -> shizuku.ensureListeners()
-                    // 不打扰模式's only su; tasks just connect() to what it leaves.
                     "root" -> root.start(allowed)?.let { connected ->
                         val changed = synchronized(this) {
                             synchronized(keepGuard) { allowed() && replaceChannel(connected) }
@@ -427,8 +386,6 @@ class BackgroundControl private constructor(context: Context) {
                 }
                 notifyChanged()
                 if (!allowed()) return keepFailure("selectionChanged")
-                // Connect now so a missing grant or a dead service shows at once. Choosing the channel
-                // already in use is the settings page's recheck: the same connect and one round trip.
                 val failure = connectAndCheck(selection, allowed)
                 return mapOf("ok" to (failure == null), "reason" to failure)
             } finally {
@@ -442,7 +399,6 @@ class BackgroundControl private constructor(context: Context) {
     fun requestShizukuPermission(provider: String? = null): Boolean =
         (provider == null || provider == shizuku.status().provider) && shizuku.requestPermission()
 
-    /** Root for the explicit WSS grant; it never changes the background mode. */
     fun prepareRoot(mayStart: () -> Boolean): Map<String, Any?> {
         if (!beginTransportUse()) return transportBusy()
         var ownsSelection = false
@@ -460,8 +416,6 @@ class BackgroundControl private constructor(context: Context) {
                 }
             }
             rootSelected = true
-            // A different family is an authorized temporary WSS path. Its transport reservation
-            // prevents mode switching until finally; the current background peer remains untouched.
             val connected = if (original != null) original.takeIf { mayStart() && it.alive() }
                 else root.start { mayStart() && !interruptRequested }
             return if (connected != null) mapOf("ok" to true)
@@ -475,9 +429,7 @@ class BackgroundControl private constructor(context: Context) {
 
     fun rootGrantSelected(): Boolean = rootSelected
 
-    /** Detach invalidates only the caller's unpublished UI attempt, not borrowed healthy channels. */
     fun cancelUnwantedPending() {
-        // Published peers stay pinned.
         if (rootLazy.isInitialized()) root.cancelUnwantedPending()
         if (shizukuLazy.isInitialized()) shizuku.cancelUnwantedPending()
         if (adbLazy.isInitialized()) adb.cancelUnwantedPending()
@@ -485,14 +437,12 @@ class BackgroundControl private constructor(context: Context) {
 
     fun cancelRootSelection() {
         rootSelected = false
-        // Revoke unpublished authorization now; a borrowed resource pin closes only after cleanup.
         if (rootLazy.isInitialized()) root.cancelUnwantedPending()
     }
 
     private fun secureSettingsGranted(): Boolean =
         app.checkSelfPermission(SecureSettingsGrant.PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    /** The RPC result isn't the answer: the permission itself is. An existing root connection is required. */
     fun grantRootSecureSettings(): Map<String, Any?> {
         if (!beginTransportUse()) return transportBusy()
         try {
@@ -513,7 +463,6 @@ class BackgroundControl private constructor(context: Context) {
 
     fun adbPair(code: String, port: Int?): Map<String, Any?> = pairing.submit<Map<String, Any?>> { adb.pair(code, port) }.get()
 
-    /** The code typed into the notification: paired after anything queued, its result shown from the queue. */
     fun adbPairFromNotification(code: String) {
         pairing.execute { AdbPairingNotification.showResult(app, adb.pair(code, null)) }
     }
@@ -547,17 +496,10 @@ class BackgroundControl private constructor(context: Context) {
         }
     }
 
-    // ---- 自动恢复无障碍 (WRITE_SECURE_SETTINGS through the engine) -------------
 
-    /** The one-tap way to the permission right now ([SecureSettingsGrant.path]). */
     fun grantPath(granted: Boolean): String =
         if (granted) SecureSettingsGrant.GRANTED else SecureSettingsGrant.path(false, shizuku.status(), adb.status())
 
-    /**
-     * Has the engine grant the permission over [via] (`shizuku` / `adb`): 不打扰模式's channel when it
-     * uses the same starter, else one opened for this and closed after. Blocks (an adb connect can
-     * take seconds). Retains this attempt before closing any temporary channel.
-     */
     fun grantSecureSettings(via: String, mayStart: () -> Boolean): SecureSettingsGrant.Attempt {
         if (!beginTransportUse()) return SecureSettingsGrant.Attempt.UNAVAILABLE
         try {
@@ -570,7 +512,6 @@ class BackgroundControl private constructor(context: Context) {
                 else -> adb.connect(mayStart = mayStart)
             }
             try {
-                // A connect may return null because the original UI lease was cancelled.
                 if (!mayStart()) return SecureSettingsGrant.Attempt.CANCELLED
                 if (ch == null) return SecureSettingsGrant.Attempt.UNAVAILABLE
                 val request = Bundle().apply {
@@ -582,7 +523,6 @@ class BackgroundControl private constructor(context: Context) {
                     SecureSettingsGrant.attempt(response.getBoolean(Proto.OK), response.getString(Proto.ERROR))
                 }.getOrDefault(SecureSettingsGrant.Attempt.UNAVAILABLE)
             } finally {
-                // Shared task channels remain owned by their task; only retire this temporary link.
                 if (!shared) if (sharedApi) shizuku.disconnectIfCurrent(ch) else adb.disconnectIfCurrent(ch)
             }
         } finally { endTransportUse() }
@@ -590,7 +530,6 @@ class BackgroundControl private constructor(context: Context) {
 
     fun requestShizukuPermission(then: () -> Unit): Boolean = shizuku.requestPermission(then)
 
-    /** Read-only diagnostics: only the already selected live link; never starts a transport or gate. */
     fun collectSystemIme(mayStart: () -> Boolean): Map<String, Any?> {
         val evidence = io.github.ccch1mneyyy.dsh_app.diagnostics.SystemImeEvidence
         if (!mayStart()) return evidence.result("cancelled")
@@ -634,17 +573,13 @@ class BackgroundControl private constructor(context: Context) {
         } catch (_: Exception) { evidence.result(if (mayStart()) "unavailable" else "cancelled") }
     }
 
-    // ---- task lifecycle (called by the bridge/core) ------------------------
 
-    /** Sessions calls this outside registry/Tasks/worker locks, before acquiring BG leases. */
     internal fun prepareForTask(owner: PhoneTasks.Owner, currentOwner: () -> Boolean): String? {
         if (!currentOwner()) return AppStrings.get(app, R.string.background_selection_cancelled)
         if (mode == "off" || !androidOk()) return unavailableReason()
         synchronized(this) {
-            // Reuse does not create a slot or replace a peer. Other WSS users must not revoke it.
             if (taskResource.find(owner) != null) return null
         }
-        // A dead Binder can still advertise its old limit until the disconnect callback runs.
         val cached = channel
         if (keep.enabled && (cached == null || cached.backgroundLimit == 0 || cached.resourcesGone)) {
             try { restoreKeptChannel()?.get() } catch (_: InterruptedException) {
@@ -656,7 +591,6 @@ class BackgroundControl private constructor(context: Context) {
         return null
     }
 
-    /** The status reason, else the starter's own failed-connect stage; never a self-check verdict. */
     private fun unavailableReason(): String = readiness()
         ?: (if (mode == "shizuku" || mode == "sui") shizuku.connectReasonCode else null)
             ?.let { AppStrings.get(app, setupFailureResource(it)) }
@@ -687,7 +621,6 @@ class BackgroundControl private constructor(context: Context) {
         }
     }
 
-    /** Read-only original record lookup. No bootstrap, slot acquisition, IPC or target change. */
     fun existingReplayDriver(owner: PhoneTasks.Owner, app: PhoneAppIdentity,
                              currentOwner: () -> Boolean): BackgroundDisplay? {
         fun current() = owner.active && currentOwner() && !Thread.currentThread().isInterrupted
@@ -699,8 +632,6 @@ class BackgroundControl private constructor(context: Context) {
                 taskResource.find(owner)?.takeIf { channel === it.peer } ?: return null
             }
         }
-        // mayUse consults the original Tasks owner; never call it under controller/keep locks.
-        // The driver inspects its original peer/IO state without platform calls.
         if (!record.driver.existingReplayTarget(app) || !current()) return null
         return synchronized(this) {
             synchronized(keepGuard) {
@@ -711,7 +642,6 @@ class BackgroundControl private constructor(context: Context) {
         }
     }
 
-    /** The lease already exists. The actual channel returned here becomes this driver's peer. */
     fun driverForTask(owner: PhoneTasks.Owner, currentOwner: () -> Boolean,
                       admitOwner: ((() -> Unit) -> Boolean)): BackgroundDisplay? {
         fun current() = currentOwner() && !Thread.currentThread().isInterrupted
@@ -725,10 +655,8 @@ class BackgroundControl private constructor(context: Context) {
             }
         }
         fun allowed() = current() && keep.selectionCurrent(selection)
-        // Bootstrap before the lease was only preparation. Capture this invocation's actual peer;
-        // no controller monitor is held while checking or establishing the authorized channel.
         val peer = activeChannel(::allowed) ?: return null
-        val ocr = MlKitLocalOcr.get(app) // First preference read stays outside resource monitors.
+        val ocr = MlKitLocalOcr.get(app)
         val acquired = synchronized(this) {
             synchronized(keepGuard) {
                 if (!allowed() || channel !== peer || selfCheckBorrow != null || interruptRequested ||
@@ -753,7 +681,6 @@ class BackgroundControl private constructor(context: Context) {
         return acquired.driver
     }
 
-    /** Immediately seals every selected original; null explicitly means all. */
     fun sealTask(expectedTaskId: Long? = null) {
         var changed = false
         synchronized(this) {
@@ -771,7 +698,6 @@ class BackgroundControl private constructor(context: Context) {
 
     internal fun deadPeerOwners(): List<PhoneTasks.Owner> = taskResource.deadPeerOwners { it.resourcesGone }
 
-    /** An outstanding receipt keeps the original sealed screen available for cleanup retry. */
     fun endTask(expectedTaskId: Long? = null) {
         check(releaseTaskScreens(expectedTaskId)) { "Task screen release is unconfirmed" }
     }
@@ -791,7 +717,6 @@ class BackgroundControl private constructor(context: Context) {
         return released
     }
 
-    /** Keep the gate closed until the logical stop batch has committed outside controller locks. */
     fun requestInterrupt(stopTasks: () -> Unit) {
         var changed = false
         synchronized(this) {
@@ -803,11 +728,8 @@ class BackgroundControl private constructor(context: Context) {
             }
         }
         if (changed) onPreviewChanged()
-        // The screen-off caller has already stopped the self-check Run. Do not move that
-        // cancellation past this boundary: its beforeSend commits under the original Run lock.
         stopTasks()
         synchronized(this) { interruptStopping = false }
-        // The caller schedules finishInterrupt on its existing cleanup executor, never on main.
     }
 
     fun finishInterrupt() {
@@ -824,9 +746,6 @@ class BackgroundControl private constructor(context: Context) {
             disconnected = true
         } finally {
             synchronized(this) {
-                // Merge overlapping screen-off intents only after the latest logical stop
-                // has returned. No new resource can publish while requested stays true.
-                // Clearing finishing in this SAME commit prevents a lost cleanup wake-up.
                 if (disconnected && !interruptStopping) interruptRequested = false
                 interruptFinishing = false
             }
@@ -834,7 +753,6 @@ class BackgroundControl private constructor(context: Context) {
         }
     }
 
-    // ---- channel plumbing --------------------------------------------------
 
     private fun activeChannel(mayStart: () -> Boolean = { true }, explicit: Boolean = false,
                               transportReserved: Boolean = false): PrivilegedChannel? {
@@ -849,7 +767,6 @@ class BackgroundControl private constructor(context: Context) {
                     Triple(keep.selectionTicket(), channel, taskResource.boundPeer)
                 }
             }
-            // Starter guards may call this; the predicate must not acquire controller locks.
             val allowed = { mayStart() && !interruptRequested && selectionChange == null && keep.selectionCurrent(selection) }
             val selected = selection.mode
             if ((selected == "shizuku" || selected == "sui") && shizuku.status().provider != selected) return null
@@ -861,7 +778,6 @@ class BackgroundControl private constructor(context: Context) {
                     else { gate.connected(observed); cached }
                 }
             }
-            // A live task's peer is never replaced under it; that task's end releases the slot.
             if (bound != null || !allowed() || keep.enabled && !explicit) return null
             synchronized(this) {
                 synchronized(keepGuard) {
@@ -871,13 +787,10 @@ class BackgroundControl private constructor(context: Context) {
                         selectingResource = true
                         ownsSelection = true
                     }
-                    // Otherwise the explicit settings caller owns the same existing reservation.
                 }
             }
             if (ownsSelection) notifyChanged()
             val connected = when (selected) {
-                // A refused older service (still running from before an App update) was unbound with
-                // removal by that refusal; the one retry binds the current APK's service.
                 "shizuku", "sui" -> shizuku.connect(mayStart = allowed)
                     ?: if (shizuku.connectReasonCode == "protocolMismatch") shizuku.connect(mayStart = allowed) else null
                 "root" -> root.connect()
@@ -913,12 +826,6 @@ class BackgroundControl private constructor(context: Context) {
         if (closes("root") && rootLazy.isInitialized()) root.disconnect()
     }
 
-    /**
-     * Settings owns one outer transport use; no task holds the channel (a same-mode recheck is
-     * refused while one does). Connects the selected channel and sends it one OP_PROBE. A channel
-     * that does not answer is dropped and connected once more; a failure here is the only result.
-     * Success means the channel is published and just answered.
-     */
     private fun connectAndCheck(selection: PrivilegedKeepState.Ticket, mayStart: () -> Boolean): String? {
         when (mode) {
             "shizuku", "sui" -> shizuku.reason()
@@ -948,7 +855,6 @@ class BackgroundControl private constructor(context: Context) {
     private fun connectSelected(selection: PrivilegedKeepState.Ticket, mayStart: () -> Boolean): PrivilegedChannel? {
         val peer = activeChannel(mayStart, explicit = true, transportReserved = true)
         if (peer?.alive() == true || selection.mode != "root" || !mayStart()) return peer
-        // Reached only from the user's explicit setBackgroundMode: a dead root peer restarts here.
         root.start(mayStart)?.let { fresh ->
             val changed = synchronized(this) {
                 synchronized(keepGuard) { mayStart() && replaceChannel(fresh) }
@@ -958,15 +864,12 @@ class BackgroundControl private constructor(context: Context) {
         return activeChannel(mayStart, explicit = true, transportReserved = true)
     }
 
-    /** One real round trip on [peer]: the service is there and answers. */
     private fun answers(peer: PrivilegedChannel): Boolean = try {
         peer.execute(Bundle().apply { putString(Proto.OP, Proto.OP_PROBE) }).getBoolean(Proto.OK)
     } catch (_: InterruptedException) { Thread.currentThread().interrupt(); false }
     catch (_: Exception) { false }
 
-    // ---- explicit channel keep consent and event-driven recovery ------------
 
-    /** Main-thread intent boundary. The returned ticket is persisted on the short control queue. */
     internal fun changeKeep(selected: String, enabled: Boolean): Pair<PrivilegedKeepState.Ticket?, String?> {
         val failure = when {
             enabled && !androidOk() -> "unsupportedAndroid"
@@ -974,8 +877,6 @@ class BackgroundControl private constructor(context: Context) {
             else -> null
         }
         if (failure != null) return null to failure
-        // Checked under the guard keep.select takes: an off or a switch queued just before this tap
-        // either lands first (selectionChanged) or resets this consent, never leaves the old mode kept.
         val ticket = synchronized(keepGuard) {
             if (selected != mode || selected !in PrivilegedKeepState.MODES) null
             else keep.configure(if (enabled) selected else "off")
@@ -986,7 +887,6 @@ class BackgroundControl private constructor(context: Context) {
         return ticket to null
     }
 
-    /** A previously disabled phone must not revive an old persisted keep on the next process start. */
     internal fun preparePhoneEnable(): Boolean = PhoneControl.switchedOn(app) || saveKeep(clearKeep())["ok"] == true
 
     internal fun clearKeepForMode(requested: String): PrivilegedKeepState.Ticket? {
@@ -995,7 +895,6 @@ class BackgroundControl private constructor(context: Context) {
         return if (selected != mode || selected == "off") clearKeep() else null
     }
 
-    /** Called immediately on mode/off intents, before any queued or blocked transport operation. */
     internal fun clearKeep(): PrivilegedKeepState.Ticket {
         val ticket = synchronized(keepGuard) { keep.configure("off") }
         cancelUnwantedPending()
@@ -1028,7 +927,6 @@ class BackgroundControl private constructor(context: Context) {
             else -> R.string.background_selection_cancelled
         }))
 
-    /** Foreground/start/BOOT hook; existing explicit keep consent only. */
     fun restoreKeptChannel(): Future<PrivilegedChannel?>? {
         if (interruptRequested || !PhoneControl.switchedOn(app) || !androidOk() || !keep.enabled) return null
         updateKeepListeners()
@@ -1041,8 +939,6 @@ class BackgroundControl private constructor(context: Context) {
                     return it
                 }
                 val ticket = keep.begin(SystemClock.elapsedRealtime()) ?: return null
-                // The same monitor protects both this reservation and future slot publication.
-                // A queued restore retains this exact peer even if its last record later clears.
                 val original = taskResource.boundPeer
                 val task = FutureTask { restore(ticket, original) }
                 restoring = task
@@ -1075,7 +971,6 @@ class BackgroundControl private constructor(context: Context) {
         try {
             if (!allowed()) return null
             value = if (original != null) {
-                // No fallback start/connect, even when this original is now dead or unknown.
                 original.takeIf { it.alive() }
             } else when (ticket.mode) {
                 "root" -> root.start { allowed() }.also {
@@ -1128,7 +1023,6 @@ class BackgroundControl private constructor(context: Context) {
         }
     }
 
-    /** Only a connect rejected by an older busy owner can register this one-shot callback. */
     private fun recoveryAvailable(ticket: PrivilegedKeepState.Ticket) {
         val run = synchronized(keepGuard) {
             if (!keep.current(ticket)) return
@@ -1141,7 +1035,6 @@ class BackgroundControl private constructor(context: Context) {
     private fun transportChanged(source: String) {
         if (mode == source || source == "sharedApi" && mode in setOf("sui", "shizuku")) {
             recovery.execute {
-                // Platform liveness checks stay outside the preview/controller monitors.
                 val dead = previewTargets.values.filter { !it.channel.alive() }
                 val removed = synchronized(previewGuard) {
                     val ids = dead.filter { previewTargets[it.taskId] === it }.map { it.taskId }
@@ -1193,14 +1086,12 @@ class BackgroundControl private constructor(context: Context) {
     }
 
     companion object {
-        /** UserHandle.PER_USER_RANGE: a uid's user is uid / this. */
         private const val PER_USER_RANGE = 100_000
 
         @Volatile private var instance: BackgroundControl? = null
 
         fun peek(): BackgroundControl? = instance
 
-        /** Cheap preference check so PhoneControl avoids instantiating BackgroundControl when kept mode is off. */
         internal fun hasKeptMode(context: Context): Boolean {
             if (Build.VERSION.SDK_INT < BackgroundPolicy.MIN_SDK) return false
             val app = context.applicationContext

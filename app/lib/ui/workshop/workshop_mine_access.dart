@@ -1,12 +1,3 @@
-// What stands between a person and the pages that act as their GitHub account
-// (我的投稿, 举报): signing in with GitHub, the workshop's own checks, and
-// agreeing that the workshop is handed the GitHub token.
-//
-// Signing in is the sign-in sheet's (workshop_sign_in.dart). The agreement is asked
-// here because both pages need it and neither can send the person to the
-// other; what is confirmed is the very object the sheet showed
-// (workshopAccessProvider, contract §6).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,18 +12,13 @@ import 'workshop_disclosure.dart';
 import 'workshop_sign_in.dart';
 import 'workshop_text.dart';
 
-/// Where the person is on the way to acting as their GitHub account.
 enum WorkshopAuthorGate {
-  /// The stored token or the workshop's checks are still being read.
   checking,
 
-  /// Not signed in.
   signIn,
 
-  /// The workshop's checks failed (unreachable, another account system, …).
   failed,
 
-  /// Signed in, but hasn't agreed to hand the credential to the workshop.
   consent,
   open,
 }
@@ -45,8 +31,6 @@ WorkshopAuthorGate workshopAuthorGate(WorkshopAccessState access) {
   return access.disclosureAccepted ? WorkshopAuthorGate.open : WorkshopAuthorGate.consent;
 }
 
-/// The gate as a designed state: one glyph, one line, at most one button
-/// (登录 / 重试 / 查看说明). While checking, and once open, a quiet ring.
 class WorkshopAuthorGateView extends ConsumerWidget {
   const WorkshopAuthorGateView({
     super.key,
@@ -56,11 +40,9 @@ class WorkshopAuthorGateView extends ConsumerWidget {
     this.compact = false,
   });
 
-  /// Why this page wants a signed-in account.
   final String signInTitle;
   final String signInMessage;
 
-  /// What agreeing lets the person do here.
   final String consentMessage;
   final bool compact;
 
@@ -104,10 +86,6 @@ class WorkshopAuthorGateView extends ConsumerWidget {
   }
 }
 
-/// Shows which workshop receives the GitHub token and which account system it
-/// is checked with, and records the answer. The object confirmed is the one the
-/// sheet showed; if the account or the workshop changed meanwhile, the state
-/// layer refuses it and the gate says so.
 Future<void> confirmWorkshopDisclosure(BuildContext context, WidgetRef ref) async {
   final l10n = context.l10n;
   final offered = ref.read(workshopAccessProvider).disclosure;
@@ -119,8 +97,6 @@ Future<void> confirmWorkshopDisclosure(BuildContext context, WidgetRef ref) asyn
   if (agreed == null || !context.mounted) return;
   await ref.read(workshopAccessProvider.notifier).confirmDisclosure(agreed);
   if (!context.mounted) return;
-  // Agreed for now, but not written down: say so instead of promising that
-  // the question won't come back.
   final access = ref.read(workshopAccessProvider);
   if (access.disclosureAccepted && access.preferenceError != null) {
     showBriefNotice(context, l10n.workshopDisclosureUnsaved);

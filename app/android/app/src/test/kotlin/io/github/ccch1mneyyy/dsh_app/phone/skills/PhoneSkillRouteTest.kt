@@ -38,7 +38,7 @@ class PhoneSkillRouteTest {
         R.Parameter("choice", R.ParameterKind.ENUM, listOf("more", "notebook")),
         R.Parameter("query", R.ParameterKind.TEXT, maxCodeUnits = 64))
     private val descriptor = R.Descriptor("fixture-only", setOf("app1", "app2"), parameters, steps)
-    private val descriptors = mapOf("fixture-only" to descriptor) // Test constants only; no production registry.
+    private val descriptors = mapOf("fixture-only" to descriptor)
 
     @Suppress("UNCHECKED_CAST") private fun document() = Json.parse(source) as MutableMap<String, Any?>
     @Suppress("UNCHECKED_CAST") private fun objects(root: Map<String, Any?>, key: String) = root[key] as MutableList<MutableMap<String, Any?>>
@@ -53,7 +53,7 @@ class PhoneSkillRouteTest {
     @Test fun realByteParserAcceptsSixFiniteRelationsAndReturnsImmutableValues() {
         val route = accepted(raw(source))
         assertEquals(R.Op.entries.toSet(), route.steps.map { it.op }.toSet())
-        assertEquals(32, route.parameters.single { it.key == "query" }.maxCodeUnits) // Narrower than descriptor's 64.
+        assertEquals(32, route.parameters.single { it.key == "query" }.maxCodeUnits)
         assertEquals(listOf("app1"), route.slots)
         assertEquals(R.Value.Reference("query"), route.steps[4].value)
         assertThrows(UnsupportedOperationException::class.java) { (route.steps as MutableList<R.Step>).clear() }
@@ -69,7 +69,6 @@ class PhoneSkillRouteTest {
         val tap = objects(root, "steps")[1]
         tap["targetKey"] = "about_link"
         tap["post"] = mapOf("kind" to "page_is", "pageKey" to "about")
-        // home, about_link and about all exist, but only settings -> about_link -> about is allowed.
         rejected(R.Reason.UNSUPPORTED, read(root))
         tap["pageKey"] = "settings"
         accepted(read(root))
@@ -115,16 +114,16 @@ class PhoneSkillRouteTest {
         rejected(R.Reason.SCHEMA, read(root))
         root = document()
         objects(root, "steps")[2]["value"] = mapOf("literal" to true)
-        rejected(R.Reason.SCHEMA, read(root)) // desired is declared but unused.
+        rejected(R.Reason.SCHEMA, read(root))
         root = document()
         objects(root, "parameters").removeAt(0)
-        rejected(R.Reason.SCHEMA, read(root)) // The reference remains, so it is not silently defaulted.
+        rejected(R.Reason.SCHEMA, read(root))
     }
 
     @Test fun limitsApplyToRawBytesIntegerTokensAndListLengths() {
         rejected(R.Reason.SIZE, R.parse(ByteArray(0), name, revision, descriptors))
         rejected(R.Reason.SIZE, raw(" ".repeat(16 * 1024) + source))
-        rejected(R.Reason.SIZE, raw("\"" + "中".repeat(6000) + "\"")) // <16K chars, >16K bytes.
+        rejected(R.Reason.SIZE, raw("\"" + "中".repeat(6000) + "\""))
         val compact = Json.write(document())
         for (token in listOf("1.0", "1e0", "2", "null")) {
             rejected(R.Reason.SCHEMA, raw(compact.replace("\"schema\":1", "\"schema\":$token")))

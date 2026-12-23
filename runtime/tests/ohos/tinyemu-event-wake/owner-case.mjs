@@ -24,7 +24,7 @@ if (mode !== 'rollback-close') {
     assert.match(output, /900-BEFORE-POWEROFF/);
   }
   assert.throws(() => owner.join(), { code: 'ERR_OHOS_LINUX_STOP_REQUIRED' });
-  await readFile(config); // UV_THREADPOOL_SIZE=1 still services ordinary IO.
+  await readFile(config);
   assert.equal(owner.requestStop(), undefined);
   assert.equal(owner.requestStop(), undefined);
   if (mode === 'reference-fail') assert.throws(() => owner.join(), { code: 'ERR_OHOS_LINUX_JOIN' });

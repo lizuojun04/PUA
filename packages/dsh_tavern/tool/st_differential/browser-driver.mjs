@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Synthetic-input driver for the real SillyTavern browser application.
-// Public exports and request shapes checked against SillyTavern 1.19.0:
-// 7e8663cd9c184a550b37238218bdd32c6efc68e9, public/script.js,
-// public/scripts/{openai,power-user,world-info,authors-note,variables,
-// group-chats,RossAscends-mods,PromptManager,welcome-screen,system-messages}.js.
-// The session guard suppresses two UI previews, never native Generate or its
-// prompt assembly, macros, world-info scan, or tokenizer.
 const recorderUrl = new URL(import.meta.url).origin;
 const stOrigin = globalThis.location?.origin;
 if (!stOrigin || !['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location.hostname)) {
@@ -51,9 +44,6 @@ function assertState(actual, expected, label) {
 
 async function installUiGuard() {
   function requireFreshPage() {
-    // openWelcomeScreen awaits its panel/assistant before pushing this pair.
-    // An empty chat can mean that initialization is still in flight; allowing
-    // it would let a later welcome continuation append to the fixture's chat.
     const [assistant, welcome] = script.chat;
     const types = script.system_message_types;
     const readyWelcome = script.chat.length === 2
@@ -108,7 +98,6 @@ async function installUiGuard() {
     if (openai.promptManager !== manager || manager.tryGenerate !== previewGuard) {
       throw new Error('The native PromptManager or its session guard changed during recording.');
     }
-    // Also cover a mutation in the current task before the observer microtask.
     suppressCounters();
   }
   function restore() {
@@ -125,8 +114,6 @@ async function installUiGuard() {
       errors.push(error);
     } finally {
       active = false;
-      // Keep the exact Element and value, including empty attributes and nodes
-      // removed from the document while the session was active.
       for (const [element, value] of counters) {
         try { element.setAttribute('data-token-counter', value); }
         catch (error) { errors.push(error); }
@@ -155,9 +142,6 @@ async function installUiGuard() {
       await new Promise(resolve => setTimeout(resolve, 1));
     } while (true);
     assertActive();
-    // The original function sets its private nonce synchronously at entry.
-    // With no counter elements, it only cancels older suspended UI scans.
-    // A same-millisecond call would not establish that cancellation.
     await ross.RA_CountCharTokens();
     requireFreshPage();
     assertActive();
@@ -169,8 +153,6 @@ async function installUiGuard() {
   }
 }
 
-// Imports and fixture loading above must finish before any reversible UI change.
-// Keep the guard installed between fixtures and after errors until dispose().
 const uiGuard = await installUiGuard();
 export function guardStatus() { return uiGuard.status(); }
 export function dispose() {
@@ -214,7 +196,6 @@ async function importCard(fixture) {
   return avatar;
 }
 function applySettings(fixture, proxy) {
-  // ST Default contains empty connection fields: preserve the connected local proxy.
   const preset = clone(fixture.preset);
   for (const [key, [, setting]] of Object.entries(openai.settingsToUpdate)) {
     if (Object.hasOwn(preset, key)) openai.oai_settings[setting] = preset[key];
@@ -232,7 +213,6 @@ function applySettings(fixture, proxy) {
     persona_description_lorebook: '', pin_examples: settings.pinExamples, strip_examples: settings.stripExamples,
     custom_stopping_strings: JSON.stringify(settings.stops), custom_stopping_strings_macro: true,
   });
-  // The real WI scanner loads these exported-cache entries; no hits are preselected.
   for (const book of fixture.books) world.worldInfoCache.set(book.id, clone(book.json));
   world.updateWorldInfoSettings(clone(settings.worldInfo), fixture.books.map(book => book.id));
   extensions.extension_settings.regex = [];
@@ -243,8 +223,6 @@ function applySettings(fixture, proxy) {
 function resetMutableInput(fixture) {
   const note = fixture.settings.authorNote;
   const metadata = clone(fixture.chatHeader.chat_metadata);
-  // The native chat was already saved under its own integrity UUID. Replacing
-  // it with a fixture UUID would trigger ST's normal save-conflict protection.
   if (typeof script.chat_metadata.integrity !== 'string' || !script.chat_metadata.integrity) {
     throw new Error('The imported character chat has no native integrity identifier.');
   }
@@ -259,7 +237,6 @@ function resetMutableInput(fixture) {
   extensions.extension_settings.variables.global = clone(fixture.globalVariables);
   script.chat.splice(0, script.chat.length, ...clone(fixture.messages));
   for (const key of Object.keys(script.extension_prompts)) delete script.extension_prompts[key];
-  // setFloatingPrompt reads the native textarea as well as chat metadata.
   globalThis.$('#extension_floating_prompt').val(note?.content ?? '');
   notes.setFloatingPrompt();
   globalThis.$('#send_textarea').val('');
@@ -281,7 +258,6 @@ export async function runFixture(id) {
     applySettings(fixture, proxy);
     resetMutableInput(fixture);
     await script.redisplayChat({ fade: false });
-    // UI rendering may evaluate macros; restore the declared inputs before Generate.
     resetMutableInput(fixture);
     const before = await jsonFetch(`${recorderUrl}/health`);
     await jsonFetch(`${recorderUrl}/active-case`, { method: 'POST', headers: { 'Content-Type': 'application/json' },

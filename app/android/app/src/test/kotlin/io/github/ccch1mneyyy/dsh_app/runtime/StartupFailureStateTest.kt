@@ -3,10 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * Pure product state selection only. These tests do not run the Android Handler,
- * Process waiter, stop signals, controller ownership, or the 180-second deadline.
- */
 class StartupFailureStateTest {
     private val noToken = "no startup token received within 180s"
     private val noPort = "token seen but port 3080 never accepted connections"

@@ -4,9 +4,6 @@ import ImageIO
 import XCTest
 @testable import Runner
 
-/// Synthetic pixels/observations exercise the real image/geometry/ownership
-/// code. The one Vision case recognizes generated text, not a device screenshot;
-/// no test here proves a foreground app, input focus, or physical HID mapping.
 @MainActor
 final class IOSPhoneScreenTests: XCTestCase {
   private let owner = "87654321-4321-4321-8321-cba987654321"
@@ -108,8 +105,6 @@ final class IOSPhoneScreenTests: XCTestCase {
       text("ASDFGHJKL", x: 0.05, y: 0.22, width: 0.90, height: 0.04)]
   }
 
-  /// Runs the production PNG decoder, canonical pixel comparison and geometry
-  /// rules. Only the OCR candidates and pixels are synthetic, not the matcher.
   private func compare(_ before: Picture, _ after: Picture,
                        oldTexts: [IOSPhoneScreen.Text], newTexts: [IOSPhoneScreen.Text],
                        input: Bool = false, target: CGPoint? = nil) async throws -> IOSPhoneScreen.FreshFrame {
@@ -189,7 +184,6 @@ final class IOSPhoneScreenTests: XCTestCase {
     let pending = Task { try await screen.observe(reply: frame, binding: binding,
       image: true, detail: true, current: { true }) }
     try await wait { gate.started }
-    // This MainActor continuation runs while the actual render entry is held.
     XCTAssertTrue(Thread.isMainThread)
     XCTAssertEqual(gate.mainThread, false)
     gate.finish()
@@ -218,7 +212,6 @@ final class IOSPhoneScreenTests: XCTestCase {
         image: false, detail: false, current: { true })
     }
     gate.finish()
-    // The newer attempt invalidates the old observation even when it is busy.
     await expect(.cancelled) { _ = try await pending.value }
     XCTAssertTrue(gate.completed)
     XCTAssertNil(screen.approvalPreview(screen: "s1", binding: binding))
@@ -573,8 +566,6 @@ final class IOSPhoneScreenTests: XCTestCase {
   }
 
   func testEqualLuminanceRecolouringStillCountsEveryChangedPixel() async throws {
-    // These encoded sRGB values have the same 77R+150G+29B numerator.
-    // Production compares canonical RGBA, not this synthetic luma assertion.
     XCTAssertEqual(77 * 150 + 150 * 77, 150 * 154)
     let before = try picture(width: 400, height: 300) { context in
       let colour = UIColor(red: 150.0 / 255.0, green: 77.0 / 255.0, blue: 0, alpha: 1)

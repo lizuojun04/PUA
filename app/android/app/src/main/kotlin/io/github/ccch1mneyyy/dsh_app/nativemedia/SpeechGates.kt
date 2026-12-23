@@ -4,10 +4,6 @@ import ai.onnxruntime.OrtEnvironment
 import android.content.res.AssetManager
 import android.util.Log
 
-/**
- * The models ship in the APK; where ONNX Runtime cannot load them, or once
- * crashed the app on this phone ([NativeTrial]), the energy gate does the work.
- */
 object SpeechGates {
     fun create(assets: AssetManager, echoCancelled: Boolean, marks: NativeTrial.Marks): TurnGate {
         var vad: OrtSilero? = null
@@ -23,8 +19,6 @@ object SpeechGates {
             if (proving) trial.begin()
             vad = OrtSilero(load(assets, "silero_vad.onnx"))
             turn = OrtSmartTurn(load(assets, "smart-turn-v3.2-cpu.onnx"))
-            // Initialize the streaming VAD; smart-turn runs on its worker, and
-            // once here the first time, so both have answered before the mark goes.
             vad.probability(ShortArray(512))
             vad.reset()
             if (proving) {
@@ -46,8 +40,6 @@ object SpeechGates {
         return SpeechGate(echoCancelled)
     }
 
-    // AssetInputStream.available() is the remaining uncompressed length, so the model
-    // usually lands in one array; read to EOF anyway, since the API calls it an estimate.
     private fun load(assets: AssetManager, name: String): ByteArray = assets.open("speech/$name").use { input ->
         val head = ByteArray(input.available())
         var n = 0

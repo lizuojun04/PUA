@@ -51,8 +51,6 @@ void image_ndk_fixture_check_normal_end(void);
 void image_ndk_fixture_require(int, const char *, int);
 #define FX_REQUIRE(x) image_ndk_fixture_require(!!(x), #x, __LINE__)
 
-/* Source arrays are real self-generated RGB PNGs. Fake pack output packets
- * are complete structural containers only; the fake decoder invents pixels. */
 extern const uint8_t image_ndk_rgb_png[];
 extern const size_t image_ndk_rgb_png_size;
 extern const uint8_t image_ndk_exif6_png[];

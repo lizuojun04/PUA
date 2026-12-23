@@ -12,33 +12,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.github.ccch1mneyyy.dsh_app.notify.LiveActivity
 
-/**
- * MethodChannel `dsh/pet_overlay` (Dart: `lib/pets/overlay_channel.dart`).
- *
- * Dart → here:
- * - `push {state, tier, bubble?: {id, kind, text, title?, host, sessionId, untilMs, detail?,
- *   ask?: {eventId, kind, text, approvable, choices}}, sessionId?, host?, active, foreground, packId,
- *   size, canStop, hosts: [{ref, label, current}]}`: the state PetMood reduced; nothing is reduced
- *   again here (`foreground` is read from the activity lifecycle instead);
- * - `reloadPack {id}`: a brought pet's files changed (imported again, removed); the overlay and the
- *   live activity's portrait read it again;
- * - `setEnabled {enabled}`, `setAlwaysShow {on}`, `unsnooze` → status;
- * - `status` → status; `permissionStatus` → status after adding a test window (the real check);
- * - `requestPermission` → bool: opens 「显示在其他应用上层」 for this app;
- * - `openAppDetails` → bool: the app's system info page (restricted settings, vendor switches).
- *
- * Here → Dart: `status {…}` when it changes; `openSettings` after 「宠物设置」 in the pet's menu; and
- * what the bar, the bubble and the menu ask, each answered by Dart (`lib/pets/pet_overlay_actions.dart`):
- * - `askTarget {fresh}` → `{offer, current?: {sessionId, host, line}, fresh: {host, line}, problem?, voice}`;
- * - `ask {offer, text, fresh, sessionId?, host?}` → `{sent: true}` | `{problem}`;
- * - `answer {host, sessionId, eventId, token, kind, decision?: allow|reject, choice?}` → `{result: handled|gone|failed}`;
- * - `transcribe {wav}` → `{text}` | `{problem}`; `stop {host, sessionId}`; `switchHost {host}`.
- * - `voiceFallback {text}` → `{text}` after foreground offline recording, then return to the overlay.
- * No answer (no handler yet, the engine going away) reads as null: 问一句 then hands its text to the app.
- *
- * Status: `{enabled, alwaysShow, permission: accessibility|granted|blocked|denied, canDraw,
- * accessibility, snoozed, showing, sdk, manufacturer}`.
- */
 class PetOverlayPlugin : FlutterPlugin, ActivityAware {
     private lateinit var context: Context
     private lateinit var channel: MethodChannel
@@ -56,7 +29,6 @@ class PetOverlayPlugin : FlutterPlugin, ActivityAware {
         channel = currentChannel
         val assets = binding.flutterAssets
         assetResolver = { path -> assets.getAssetFilePathByName(path) }
-        // Defer SharedPreferences/receiver setup off DshFlutterEngine.getOrCreate(); bind assets only.
         PetOverlay.bindAssets(context, assetResolver)
         var token = 0L
         token = PetOverlay.attachProducer(object : PetOverlay.Listener {
@@ -126,7 +98,6 @@ class PetOverlayPlugin : FlutterPlugin, ActivityAware {
     private fun openAppDetails() =
         start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
 
-    /** From the activity when there is one (stays in the app's task), else as a new task. */
     private fun start(intent: Intent): Boolean = try {
         val a = activity
         if (a != null) a.startActivity(intent) else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

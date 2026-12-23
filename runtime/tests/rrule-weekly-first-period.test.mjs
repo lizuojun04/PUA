@@ -1,5 +1,3 @@
-// Exercise real recurrence APIs without a Host, timers, or clock replacement.
-// DSH_PREFIX=<isolated patched prefix> node --test runtime/tests/rrule-weekly-first-period.test.mjs
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -66,7 +64,6 @@ test('full-week positions retain DTSTART minute and second defaults', () => {
   );
   const first = '2027-03-02T17:42:13.000Z';
   const second = '2027-03-09T17:42:13.000Z';
-  // Monday has the first two clock candidates; Tuesday at 17:42:13 is fourth.
   assert.equal(rule.next(Date.parse(first) - 1), first);
   assert.equal(rule.next(Date.parse(first)), second);
   assert.equal(rule.next(Date.parse(second)), undefined);

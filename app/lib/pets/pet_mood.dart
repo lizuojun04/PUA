@@ -1,68 +1,27 @@
-// The pet's mood reducer (docs/design/pets.md §4). A pure function from the
-// app's signals (what runs where, what waits on the person, how turns ended,
-// the last touch) to what the pet shows. The chat page's pet layer and the
-// overlay both draw its result. States, priorities and timings follow Clawd on
-// Desk (error 8 > notification 7 > sweeping 6 > attention 5 > carrying =
-// juggling 4 > working 3 > thinking 2 > idle 1 > sleeping 0; `minDisplay` /
-// `autoReturn`). Turn ends are debounced: a goal's next round starting at once
-// is not a finish.
-//
-// | 宠物状态 | 信号 | 类型 |
-// |---|---|---|
-// | idle | nothing in scope runs | level |
-// | thinking | waiting for the model, reasoning, retrying | level |
-// | working | a tool runs or the reply streams; tier = running conversations on every host (1–3) | level |
-// | juggling | subagents run; tier = running subagents (1 / 2+) | level |
-// | sweeping | compacting (autoReturn caps it) | level |
-// | notification | an approval or a question waits — until handled | level |
-// | attention | a turn finished, and no new round started within 1.5 s | one-off |
-// | error | a turn failed (an engine restart is not one) | one-off |
-// | carrying | reserved: a file upload / import | level |
-// | sleeping | idle and untouched for sleepAfter | level |
-// | waking | touched or spoken to while asleep | one-off, wakeMs |
-//
-// Stopping keeps the state it had; a stopped turn goes quietly back to idle.
-//
-// Scope: standing on the run strip the pet speaks for the conversation on
-// screen ([PetScope.focus], like the strip it replaces the whale tail of);
-// on the composer and in the overlay it speaks for everything
-// ([PetScope.global]). Tiers always count globally. Bubbles and the most
-// relevant conversation are global only.
-
 import 'package:flutter/foundation.dart';
 
 import '../state/hosts_state.dart';
 import 'pet_pack.dart';
 import 'pet_state.dart';
 
-/// Whose state the pet shows.
 enum PetScope {
-  /// Every conversation on every host: the highest priority wins.
   global,
 
-  /// The conversation on screen only.
   focus,
 }
 
-/// What the conversation on screen is doing (from `runActivityOf`).
 enum PetActivity {
-  /// Not running.
   none,
 
-  /// Waiting for the first token, reasoning, retrying.
   thinking,
 
-  /// A tool runs or the reply streams.
   working,
 
-  /// An approval or a question waits on the person.
   waiting,
 
-  /// Being stopped: keeps whatever it showed.
   stopping,
 }
 
-/// A running conversation (or subagent) on some host.
 @immutable
 class PetRun {
   const PetRun(this.host, this.sessionId, {this.subagent = false, String? root, this.since, this.title})
@@ -72,13 +31,10 @@ class PetRun {
   final String sessionId;
   final bool subagent;
 
-  /// The top-level conversation (itself unless a subagent).
   final String root;
 
-  /// When it was last seen starting (the most recently active one wins).
   final DateTime? since;
 
-  /// The top-level conversation's title, unmasked; null until the host listed it.
   final String? title;
 
   @override
@@ -95,7 +51,6 @@ class PetRun {
   int get hashCode => Object.hash(host, sessionId, subagent, root, since, title);
 }
 
-/// Something waiting on the person: an approval or a question.
 @immutable
 class PetPending {
   const PetPending({
@@ -110,24 +65,17 @@ class PetPending {
 
   final HostRef host;
 
-  /// The top-level conversation.
   final String sessionId;
 
-  /// The request's identity (its eventId, or a synthetic kind fallback when
-  /// derived only from [pendingInteractionsProvider]).
   final String key;
   final bool question;
 
-  /// True when this pending request is an inline-approvable tool approval.
   final bool approvable;
 
-  /// True when [key] is a synthetic fallback label rather than a real host eventId.
   final bool syntheticKey;
 
-  /// Optional masked one-line preview of what waits on the person.
   final String? detail;
 
-  /// Real host eventId; null when [syntheticKey] is true or [key] is empty.
   String? get realEventId => syntheticKey || key.isEmpty ? null : key;
 
   String get id => '${host.kind.name}:${host.id}|$sessionId|$key';
@@ -149,7 +97,6 @@ class PetPending {
   int get hashCode => Object.hash(host, sessionId, key, question, approvable, syntheticKey, detail);
 }
 
-/// The conversation the chat page shows.
 @immutable
 class PetFocus {
   const PetFocus({
@@ -166,12 +113,10 @@ class PetFocus {
   final HostRef host;
   final String sessionId;
 
-  /// The current chat state's title, before notification masking.
   final String? title;
   final PetActivity activity;
   final bool compacting;
 
-  /// The open approval (or question) card's eventId, if one waits.
   final String? waitingKey;
   final bool waitingQuestion;
   final bool waitingApprovable;
@@ -199,7 +144,6 @@ class PetFocus {
       Object.hash(host, sessionId, title, activity, compacting, waitingKey, waitingQuestion, waitingApprovable);
 }
 
-/// The level signals at one moment.
 @immutable
 class PetSignals {
   const PetSignals({
@@ -214,27 +158,20 @@ class PetSignals {
 
   final PetFocus? focus;
 
-  /// The person is looking at [focus] (the app and the chat are on screen).
   final bool viewed;
 
-  /// Every running conversation and subagent on every connected host.
   final List<PetRun> runs;
 
-  /// Everything waiting on the person, by top-level conversation.
   final List<PetPending> pending;
 
-  /// The last touch anywhere on the chat page.
   final DateTime lastInteraction;
 
-  /// Reserved: a file is being uploaded or imported.
   final bool carrying;
 
-  /// 安静模式: no bubbles.
   final bool quiet;
 
   int get subRuns => runs.where((r) => r.subagent).length;
 
-  /// Running top-level conversations, the focus counted once.
   int get topRuns {
     final focus = this.focus;
     final listed = runs.where((r) => !r.subagent).length;
@@ -243,13 +180,11 @@ class PetSignals {
     return has ? listed : listed + 1;
   }
 
-  /// Whether [sessionId] on [host] runs (a new round started).
   bool runsNow(HostRef host, String sessionId) =>
       (focus?.isOf(host, sessionId) ?? false) && focus!.running ||
       runs.any((r) => !r.subagent && r.host == host && r.sessionId == sessionId);
 }
 
-/// An edge from the alerts: a turn ended, or a request arrived.
 enum PetEventKind { done, failed, stopped, approval, question }
 
 @immutable
@@ -269,22 +204,16 @@ class PetEvent {
   final PetEventKind kind;
   final HostRef host;
 
-  /// The top-level conversation.
   final String sessionId;
 
-  /// `turn`, or the request's eventId.
   final String key;
   final String? title;
   final DateTime at;
 
-  /// May raise a bubble: the alert went to the pet or to the system (not the
-  /// conversation on screen, not switched off in 通知).
   final bool bubble;
 
-  /// A request the bubble shows and may answer (approval, question).
   final PetAsk? ask;
 
-  /// 问一句's reply, for its done bubble.
   final String? preview;
 
   PetTarget get target => PetTarget(host, sessionId);
@@ -298,7 +227,6 @@ class PetEvent {
   };
 }
 
-/// The reducer's clock settings: the pack's, over Clawd's defaults.
 @immutable
 class PetTimings {
   const PetTimings({
@@ -312,14 +240,12 @@ class PetTimings {
     if (pack == null) return const PetTimings();
     return PetTimings(
       minDisplay: {...defaultMinDisplay, ...pack.minDisplay},
-      // notification waits until handled (§4.2): no fold-back for it.
       autoReturn: {...defaultAutoReturn, ...pack.autoReturn}..remove('notification'),
       sleepAfter: pack.sleepAfter,
       wake: Duration(milliseconds: pack.wakeDuration),
     );
   }
 
-  /// Clawd on Desk's defaults (Deepy's theme.json), ms.
   static const defaultMinDisplay = {
     'attention': 5200,
     'error': 4800,
@@ -331,20 +257,14 @@ class PetTimings {
   };
   static const defaultAutoReturn = {'attention': 5200, 'error': 4800, 'sweeping': 300000, 'carrying': 3200};
 
-  /// A finished turn waits this long for a next round before it celebrates.
   static const doneHold = Duration(milliseconds: 1500);
 
-  /// A lower tier must hold this long before the tier steps down.
   static const tierHold = Duration(seconds: 5);
 
-  /// Alerts within this long of a bubble merge into it.
   static const mergeWindow = Duration(seconds: 2);
 
-  /// A queued bubble older than this is dropped instead of shown.
   static const queueFor = Duration(seconds: 10);
 
-  /// A bubble with a request to answer, or 问一句's reply to read, stays this
-  /// long (an answered request goes at once: it is stale).
   static const readFor = Duration(seconds: 30);
 
   final Map<String, int> minDisplay;
@@ -352,11 +272,8 @@ class PetTimings {
   final Duration sleepAfter;
   final Duration wake;
 
-  /// Out of the app the pet is on its own at the screen's edge, and nobody
-  /// pokes it as often as on the chat page: it naps after this long untouched.
   static const awaySleepAfter = Duration(minutes: 5);
 
-  /// These timings while the app is in the background.
   PetTimings away() => sleepAfter >= awaySleepAfter
       ? this
       : PetTimings(minDisplay: minDisplay, autoReturn: autoReturn, sleepAfter: awaySleepAfter, wake: wake);
@@ -382,8 +299,6 @@ class PetTimings {
   );
 }
 
-/// Clawd on Desk's state priority: a higher one takes over at once, a lower
-/// one waits for the current state's minDisplay.
 int petPriority(PetStateName s) => switch (s) {
   PetStateName.error => 8,
   PetStateName.notification => 7,
@@ -398,7 +313,6 @@ int petPriority(PetStateName s) => switch (s) {
 
 bool _busy(PetStateName s) => s == PetStateName.thinking || s == PetStateName.working || s == PetStateName.juggling;
 
-/// A brief state after an event (attention, error).
 @immutable
 class PetFlash {
   const PetFlash(this.state, this.until, this.target);
@@ -408,7 +322,6 @@ class PetFlash {
   final PetTarget target;
 }
 
-/// A turn end or failure not yet looked at.
 @immutable
 class PetUnseen {
   const PetUnseen(this.kind, this.at);
@@ -417,7 +330,6 @@ class PetUnseen {
   final DateTime at;
 }
 
-/// The reducer's state: what shows, since when, and what it waits for.
 @immutable
 class PetMood {
   const PetMood({
@@ -441,43 +353,33 @@ class PetMood {
     this.next,
   });
 
-  /// The first mood: idle, now.
   factory PetMood.initial(DateTime now) => PetMood(shown: PetStateName.idle, since: now, lastBusy: now);
 
   final PetStateName shown;
   final DateTime since;
   final int tier;
 
-  /// A lower tier of [shown] waiting out [PetTimings.tierHold], since when.
   final int? lowerTier;
   final DateTime? lowerSince;
   final PetFlash? flash;
 
-  /// Finished turns waiting [PetTimings.doneHold] for a next round.
   final List<PetEvent> held;
   final PetBubble? bubble;
 
-  /// When [bubble] went up, and the conversations merged into it.
   final DateTime? bubbleAt;
   final Set<PetTarget> merged;
 
-  /// The one bubble waiting its turn.
   final PetBubble? queued;
   final DateTime? queuedAt;
   final Map<PetTarget, PetUnseen> unseen;
 
-  /// Waiting requests by [PetPending.id] → first seen.
   final Map<String, DateTime> pendingSince;
 
-  /// When the current compaction started (sweeping folds back after autoReturn).
   final DateTime? compactSince;
 
-  /// The last time the target was something other than idle.
   final DateTime? lastBusy;
   final DateTime? wakingUntil;
 
-  /// Run the reducer again at this time (a timer runs out); null: only on a
-  /// new signal.
   final DateTime? next;
 
   PetMood copyWith({PetBubble? bubble, bool clearBubble = false}) => PetMood(
@@ -502,7 +404,6 @@ class PetMood {
   );
 }
 
-/// Reduces [signals] (and the [events] since the last call) at [now].
 PetMood reducePetMood(
   PetMood prev,
   PetSignals signals,
@@ -532,7 +433,6 @@ PetMood reducePetMood(
 
   void flashOf(PetStateName state, PetTarget target) {
     if (!inScope(target.host, target.sessionId)) return;
-    // A success never hides a failure that is still showing.
     if (flash != null && petPriority(flash!.state) > petPriority(state)) return;
     final hold = timings.autoReturnOf(state) ?? timings.minDisplayOf(state);
     flash = PetFlash(state, now.add(hold), target);
@@ -556,7 +456,6 @@ PetMood reducePetMood(
       bubbleAt = now;
       merged = {e.target};
     } else if (current.kind == kind && now.difference(bubbleAt ?? now) < PetTimings.mergeWindow) {
-      // Several in a row: one bubble, 「3 个对话做完了」.
       if (!merged.contains(e.target)) {
         merged = {...merged, e.target};
         bubble = current.copyWith(count: merged.length, until: now.add(kind.shownFor));
@@ -575,7 +474,6 @@ PetMood reducePetMood(
     }
   }
 
-  // ── Events ───────────────────────────────────────────────────────────────
   for (final e in events) {
     switch (e.kind) {
       case PetEventKind.done:
@@ -587,12 +485,10 @@ PetMood reducePetMood(
       case PetEventKind.approval || PetEventKind.question:
         offer(e);
       case PetEventKind.stopped:
-        // Quietly back to idle: no celebration, no error.
         held.removeWhere((h) => h.host == e.host && h.sessionId == e.sessionId);
     }
   }
 
-  // A finish counts once no new round started within doneHold.
   for (final h in [...held]) {
     if (signals.runsNow(h.host, h.sessionId)) {
       held.remove(h);
@@ -609,12 +505,10 @@ PetMood reducePetMood(
     offer(h);
   }
 
-  // ── Bubbles ──────────────────────────────────────────────────────────────
   final pendingIds = {for (final p in signals.pending) p.id};
   bool stale(PetBubble b) {
     if (!b.kind.waits) return false;
     final prefix = '${b.target.host.kind.name}:${b.target.host.id}|${b.target.sessionId}|';
-    // Answered (here or elsewhere): it waited before and waits no more.
     return prev.pendingSince.keys.any((id) => id.startsWith(prefix)) && !pendingIds.any((id) => id.startsWith(prefix));
   }
 
@@ -646,10 +540,8 @@ PetMood reducePetMood(
   at(queuedAt?.add(PetTimings.queueFor));
   at(flash?.until);
 
-  // Looked at: no longer unseen.
   if (signals.viewed && focus != null) unseen.remove(focus.target);
 
-  // ── Levels ───────────────────────────────────────────────────────────────
   final pendingSince = <String, DateTime>{for (final id in pendingIds) id: prev.pendingSince[id] ?? now};
   final compactSince = focus?.compacting ?? false ? (prev.compactSince ?? now) : null;
 
@@ -678,13 +570,11 @@ PetMood reducePetMood(
   } else if (activity == PetActivity.thinking) {
     candidates.add((PetStateName.thinking, 0));
   } else if (activity == PetActivity.stopping) {
-    // Stopping keeps what it showed.
     candidates.add(_busy(prev.shown) ? (prev.shown, prev.tier) : (PetStateName.thinking, 0));
   }
   candidates.sort((a, b) => petPriority(b.$1).compareTo(petPriority(a.$1)));
   var (target, targetTier) = candidates.firstOrNull ?? (PetStateName.idle, 0);
 
-  // ── Sleep and waking ─────────────────────────────────────────────────────
   var lastBusy = prev.lastBusy ?? prev.since;
   if (target != PetStateName.idle) lastBusy = now;
   final touched = signals.lastInteraction.isAfter(lastBusy) ? signals.lastInteraction : lastBusy;
@@ -725,7 +615,6 @@ PetMood reducePetMood(
   }
 
   if (wakingUntil != null) {
-    // Errors and waiting requests don't wait for the yawn.
     if (petPriority(target) < petPriority(PetStateName.notification)) {
       at(wakingUntil);
       return settle(PetStateName.waking, 0);
@@ -733,11 +622,9 @@ PetMood reducePetMood(
     wakingUntil = null;
   }
 
-  // ── Holding ──────────────────────────────────────────────────────────────
   final shown = prev.shown == PetStateName.waking ? PetStateName.idle : prev.shown;
   if (target == shown) {
     if (targetTier >= prev.tier) return settle(target, targetTier);
-    // A lower tier steps down only after holding tierHold.
     final since = prev.lowerTier == targetTier ? prev.lowerSince ?? now : now;
     final end = since.add(PetTimings.tierHold);
     if (end.isAfter(now)) {
@@ -747,7 +634,6 @@ PetMood reducePetMood(
     return settle(target, targetTier);
   }
   if (petPriority(target) <= petPriority(shown) && prev.shown != PetStateName.waking) {
-    // The shown state stays at least its minDisplay.
     final end = prev.since.add(timings.minDisplayOf(shown));
     if (end.isAfter(now)) {
       at(end);
@@ -757,9 +643,6 @@ PetMood reducePetMood(
   return settle(target, targetTier);
 }
 
-/// The most relevant conversation (docs/design/pets.md §2.7): waiting on the
-/// person (the longest), failed unseen, finished unseen, running (the most
-/// recently started), the one last looked at.
 PetTarget? petTarget(PetMood mood, PetSignals signals) {
   PetPending? longest;
   DateTime? first;
@@ -789,6 +672,5 @@ PetTarget? petTarget(PetMood mood, PetSignals signals) {
   return focus?.target;
 }
 
-/// Something runs, waits on the person, or a bubble is up.
 bool petActive(PetMood mood, PetSignals signals) =>
     signals.runs.isNotEmpty || (signals.focus?.running ?? false) || signals.pending.isNotEmpty || mood.bubble != null;

@@ -9,9 +9,6 @@ export class PhoneReminderDenied extends Error {
   constructor(code: string, message: string) { super(message); this.code = code; }
 }
 
-// The service said no: nothing was scheduled, so this is not an unknown outcome.
-// 1700002 is also how a device without the agent-powered reminder entitlement can
-// answer, and only the permit's holder can tell the two apart.
 export class PhoneReminderRefused extends Error {
   constructor(message: string) { super(message); }
 }
@@ -31,8 +28,6 @@ function integer(args: Map<string, Object>, key: string, low: number, high: numb
   return value;
 }
 
-// Only publication is serialized: querying the app's valid reminders and choosing
-// a notification ID must not race another phone reminder. No retries or timers.
 export class PhoneReminders {
   private static tail: Promise<void> = Promise.resolve();
   private static nextNotificationId: number = 1500000000;
@@ -56,8 +51,6 @@ export class PhoneReminders {
       if (slot && (slot.enabled === false || slot.notificationLevel === notificationManager.SlotLevel.LEVEL_NONE)) {
         throw new PhoneReminderDenied('permission_denied', '服务通知通道已关闭，不能设置提醒。');
       }
-      // Existing IDs survive an Ability/process restart. Never overwrite or cancel
-      // another valid reminder, including those created outside this phone tool.
       const existing = await reminderAgentManager.getAllValidReminders();
       const used = new Set<number>();
       existing.forEach((item: reminderAgentManager.ReminderInfo): void => {
@@ -70,8 +63,6 @@ export class PhoneReminders {
       PhoneReminders.nextNotificationId = id >= 2147483646 ? 1500000000 : id + 1;
       const closeTitle = await context.resourceManager.getStringByName('phone_reminder_close');
       request.actionButton = [{ title: closeTitle, type: reminderAgentManager.ActionButtonType.ACTION_BUTTON_TYPE_CLOSE }];
-      // Recheck the original native permit after every asynchronous preparation,
-      // immediately before the one real system side effect.
       dispatch();
       let reminderId: number;
       try {

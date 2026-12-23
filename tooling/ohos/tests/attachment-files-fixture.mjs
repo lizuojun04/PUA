@@ -1,5 +1,3 @@
-// Production ETS executes against real Linux files. Picker/URI grants, Flutter
-// and OH metadata are explicit API doubles; this is not a device picker test.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -160,8 +158,6 @@ export async function attachmentFixture(t, initial = {}) {
     const uri = 'file://docs/' + number + '/' + encodeURIComponent(name); uris.set(uri, local); return uri;
   }
   async function cached() {
-    // Recursive readdir can observe a directory removed during traversal.
-    // Retry the observation; do not turn a failed snapshot into an empty cache.
     for (let attempt = 0; ; attempt++) {
       try { return (await fsp.readdir(context.cacheDir, { recursive: true })).sort(); }
       catch (error) {

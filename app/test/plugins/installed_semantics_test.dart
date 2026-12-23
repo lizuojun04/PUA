@@ -63,7 +63,6 @@ void main() {
       expect(rowData.flagsCollection.isButton, isTrue);
       expect(rowData.hasAction(ui.SemanticsAction.tap), isTrue);
 
-      // Check spoken fragments whether Text merged into the row or stayed separate.
       final spokenLines = find.semantics
           .byPredicate((node) => !node.isMergedIntoParent)
           .evaluate()

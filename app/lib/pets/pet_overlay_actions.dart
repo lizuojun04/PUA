@@ -1,6 +1,3 @@
-// User actions from the floating pet. Offers pin the host, connection and
-// generation; sending still goes through ChatController, including sync,
-// history, prompt receipts and retries. No background host is selected here.
 import 'dart:async';
 import 'dart:convert';
 
@@ -20,8 +17,6 @@ import 'overlay_channel.dart';
 import 'pet_signals.dart';
 import 'pet_state.dart';
 
-/// Unlike persisted host preferences, an action must never decode malformed
-/// input as permission to act on the local engine.
 HostRef? petActionHost(Object? raw) {
   if (raw is! String) return null;
   try {
@@ -77,7 +72,6 @@ class PetOverlayActions {
     final args = call.arguments is Map ? call.arguments as Map : const {};
     switch (call.method) {
       case 'touch':
-        // The floating pet touched: as a touch on the chat page's (it wakes, sleep waits again).
         ref.read(petInteractionProvider.notifier).touch();
         return null;
       case 'askTarget':
@@ -224,8 +218,6 @@ class PetOverlayActions {
     }
   }
 
-  /// Only the phone's installed SenseVoice model. A remote or cloud selection
-  /// must never silently receive a recording from the floating microphone.
   Future<(DshClient, SpeechCatalog, MuxGeneration)?> _voice() async {
     final client = ref.read(localConnectionProvider).value?.client;
     final generation = client?.mux.generation;

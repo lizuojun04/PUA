@@ -56,8 +56,6 @@ test('raw-end observation does not consume pending UTF8 or a small-cap undeliver
   assert.deepEqual(c.readFrom(0),before);assert.deepEqual(c.snapshot(),snapshot);
   c.seal();const expected=c.snapshot().bytes.toString('utf8');assert.equal(c.readFrom(0).text,expected);assert.equal(c.readFrom(0).lossy,cap<4);
  }
- // With 636, the previous-cursor read is deferred; without it, historical decoding is retained.
- // The fast path is required to leave that existing policy and both readers untouched.
 });
 test('consumed spilled output keeps the same spillPath before and after seal',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'subprocess-idle-spill-'));let c;

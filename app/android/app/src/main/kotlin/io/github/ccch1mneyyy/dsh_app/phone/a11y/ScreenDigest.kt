@@ -1,17 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
-/**
- * The screen an action hands back: what the previous one already showed is not repeated.
- *
- * Element ids are handed out in reading order, so when the new screen has the same elements in
- * the same order their ids are the previous screen's ids. Then unchanged lines can be left out —
- * the model still holds the previous screen (or an earlier result in the same turn). When the
- * count grows, unique keys may prove that every old element still has its old id and new ids
- * only follow them. Deletions, moved ids, ambiguous matches or a longer digest send the full
- * screen, keeping the existing "ids unchanged" protocol meaningful to every consumer.
- * The caller must know the previous screen reached the consumer; private plan captures need
- * a full result even when the element alignment itself is valid.
- */
 internal object ScreenDigest {
     // l10n:keep agent screen format
     private const val NOTE = "提示："
@@ -24,7 +12,6 @@ internal object ScreenDigest {
     fun text(previousId: String?, previous: FormattedScreen?, currentId: String, current: FormattedScreen, canReuse: Boolean = true, observationChanged: Boolean = false): String {
         val full = current.text
         if (previous == null || previousId == null || !canReuse || previous.elements.isEmpty() || current.elements.isEmpty()) return full
-        // OCR can also contain unnumbered, read-only lines. Its ids and text are replaced together.
         if (previous.elements.any { it.coordinate != null } || current.elements.any { it.coordinate != null }) return full
         if (previous.elements.size != current.elements.size) return appended(previousId, previous, current) ?: full
         val elements = current.elements
@@ -32,7 +19,6 @@ internal object ScreenDigest {
         for (index in elements.indices) {
             val old = previous.elements[index]
             val now = elements[index]
-            // A different window or ancestor needs the full current context.
             if (old.packageName != now.packageName || old.windowId != now.windowId ||
                 old.parentId != now.parentId || old.listId != now.listId) return full
             if (old.observationKey != now.observationKey || old.sensitiveWord != now.sensitiveWord) {
@@ -40,7 +26,6 @@ internal object ScreenDigest {
                 if (changed.size > elements.size / 3) return full
             }
         }
-        // The text budget may have hidden the only changed element.
         if (changed.isEmpty() && observationChanged) return full
         // l10n:keep agent screen format
         if (changed.isEmpty()) return "${headAndNotes(current)}\n（与 $previousId 相同，编号不变）"
@@ -52,16 +37,12 @@ internal object ScreenDigest {
     }
 
     private fun appended(previousId: String, previous: FormattedScreen, current: FormattedScreen): String? {
-        // A budget omission is not an element removal. Only align one element-window context,
-        // without secret fields; canReuse already guards full capture/window/IME changes.
         if (current.elements.size <= previous.elements.size || previous.hidden != 0 || current.hidden != 0) return null
         val context = previous.elements.first().let { it.packageName to it.windowId }
         if ((previous.elements + current.elements).any { (it.packageName to it.windowId) != context || it.password || it.secret }) return null
         val oldByKey = previous.elements.associateBy { it.key }
         val newByKey = current.elements.associateBy { it.key }
         if (oldByKey.size != previous.elements.size || newByKey.size != current.elements.size) return null
-        // The text consumer retains old ids only for the existing "ids unchanged" suffix.
-        // Matching by label alone must never rename or remove one of those retained targets.
         if (previous.elements.any { old -> newByKey[old.key]?.id != old.id }) return null
 
         val changed = current.elements.filter { now ->
@@ -111,7 +92,6 @@ internal object ScreenDigest {
         return out
     }
 
-    /** Header line(s) and notes only: no element lines, no zone headings. */
     private fun headAndNotes(screen: FormattedScreen): String =
         screen.text.split('\n').filterIndexed { index, line -> index == 0 || line.startsWith(NOTE) }.joinToString("\n")
 }

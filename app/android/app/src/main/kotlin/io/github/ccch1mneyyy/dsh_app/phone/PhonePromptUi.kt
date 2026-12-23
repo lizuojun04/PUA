@@ -27,7 +27,6 @@ import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.injectGuard
 
-/** Fixed application chrome; request text is never parsed as markup, links or actions. */
 internal object PhonePromptUi {
     fun title(ctx: Context, kind: PromptKind): String = AppStrings.get(ctx, when (kind) {
         PromptKind.APPROVAL -> R.string.phone_prompt_approval_title
@@ -36,7 +35,6 @@ internal object PhonePromptUi {
         PromptKind.HANDOFF -> R.string.phone_prompt_handoff_title
     })
 
-    /** The card's title: a handoff behind a hard rule names the rule (「密码和验证码需要你来输入」). */
     fun title(ctx: Context, content: PromptContent): String =
         content.cause?.let { "PUA · " + handoffCause(ctx, it) } ?: title(ctx, content.kind)
 
@@ -75,7 +73,6 @@ internal object PhonePromptUi {
             textSize = 14f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, 0, dp(ctx, 8))
         })
-        // Keep attribution outside the scroll area, including short landscape windows/large text.
         val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         content.addView(TextView(ctx).apply {
             text = p.ticket.content.text
@@ -158,10 +155,6 @@ internal object PhonePromptUi {
         }
     }
 
-    /**
-     * 在主屏接手: moves the app kept on the background screen to the main screen. The card stays,
-     * so Continue still ends the handoff; the button reports the move and then steps aside.
-     */
     private fun takeOverButton(ctx: Context, p: PromptPresentation, takeover: HandoffTakeover, armedAt: Long, main: Handler,
                                style: (TextView) -> TextView): View {
         val idle = AppStrings.get(ctx, R.string.overlay_take_over)
@@ -176,7 +169,6 @@ internal object PhonePromptUi {
                         else AppStrings.get(ctx, R.string.overlay_took_over, PhoneControl.peek()?.label(pkg) ?: pkg)
                     button.isEnabled = false; button.alpha = 0.7f
                 }
-                // An earlier request is still moving it; let that one finish before offering again.
                 "pending" -> main.postDelayed({ if (p.live) ready() }, 3_000)
                 else -> { ready(); button.text = AppStrings.get(ctx, R.string.overlay_take_over_failed) }
             }
@@ -189,7 +181,6 @@ internal object PhonePromptUi {
                 if (!isEnabled || control == null) return@setOnClickListener
                 isEnabled = false; alpha = 0.55f
                 text = AppStrings.get(ctx, R.string.overlay_taking_over)
-                // The move waits for the task's own lane; keep it off the main thread.
                 Thread({
                     try { control.takeOverBackgroundTask(takeover.owner.taskId, takeover) { reply -> main.post { answered(reply) } } }
                     catch (_: Exception) { main.post { answered(null) } }
@@ -201,7 +192,6 @@ internal object PhonePromptUi {
 
     private fun dp(ctx: Context, value: Int) = (ctx.resources.displayMetrics.density * value).toInt()
 
-    /** Same injected/obscured-input boundary as ControlOverlay, also used by the Activity fallback. */
     internal class PromptButton(ctx: Context, private val armedAt: Long, private val live: () -> Boolean) : TextView(ctx) {
         private val a11y = ctx.getSystemService(AccessibilityManager::class.java)
         private var rejected = false

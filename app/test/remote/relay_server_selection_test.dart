@@ -48,8 +48,6 @@ Future<void> _frames(WidgetTester tester) async {
   }
 }
 
-// The screen, sheet, origin validation, stored selection and account controller
-// are real. Only the network backend and local runtime are controlled seams.
 Future<_Fixture> _open(WidgetTester tester, {bool noProviders = false, Completer<void>? passwordGate}) async {
   SharedPreferences.setMockInitialValues({});
   usePhoneSurface(tester);

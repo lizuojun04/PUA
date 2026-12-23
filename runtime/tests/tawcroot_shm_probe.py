@@ -70,7 +70,6 @@ def check_file(reader, name, backing_path):
             if output != payload:
                 raise RuntimeError("absolute-path reader returned different bytes")
         finally:
-            # 只有独占创建成功后才会走到这里，且只删除本次文件。
             os.unlink(path)
         require_missing(path)
         require_missing(name, dir_fd=dir_fd)
@@ -95,7 +94,6 @@ def probe(host_self_test):
         stdout=subprocess.PIPE,
     )
     try:
-        # 等待独立 exec 后的解释器就绪，再创建文件，不靠时间猜测顺序。
         ready, _, _ = select.select([reader.stdout], [], [], PIPE_TIMEOUT)
         if not ready:
             raise RuntimeError("timed out waiting for reader readiness")

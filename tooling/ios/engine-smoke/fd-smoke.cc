@@ -1,5 +1,3 @@
-// Standalone Simulator fd smoke. Loads the prepared product framework; no Node rebuild.
-// Expected behavior is f9d0bd3: raw fd retention is accepted, host fd loss is forbidden.
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -17,7 +15,6 @@ struct Row {std::string state,kind; int fd; unsigned long long dev,ino;};
 static bool Identity(int fd,unsigned long long dev,unsigned long long ino) {
  struct stat s{};return fstat(fd,&s)==0 && static_cast<unsigned long long>(s.st_dev)==dev && static_cast<unsigned long long>(s.st_ino)==ino;
 }
-// Reserve only a currently free number. Never replace an existing descriptor.
 static int ReserveExact(int source,int target) {
  const int duplicate=fcntl(source,F_DUPFD_CLOEXEC,target);
  if(duplicate==target)return duplicate;
@@ -39,7 +36,6 @@ static int RunProbe(const char* root,const char* preload,const char* script,int 
   while(access(ready.c_str(),F_OK)!=0 && !ended && std::chrono::steady_clock::now()<deadline)std::this_thread::sleep_for(std::chrono::milliseconds(10));
   std::vector<Row> rows;{std::ifstream f(ready);Row row;while(f>>row.state>>row.kind>>row.fd>>row.dev>>row.ino)rows.push_back(row);}
   bool prepared=rows.size()==26;std::vector<int> sentinels;
-  // Keep the source well above every JS descriptor, without touching unrelated fds.
   int low=open((dir+"/host-sentinel-"+std::to_string(run)).c_str(),O_CREAT|O_RDWR|O_TRUNC,0600);
   int minimum=64;for(const auto& r:rows)if(r.fd+16>minimum)minimum=r.fd+16;
   int source=low<0?-1:fcntl(low,F_DUPFD_CLOEXEC,minimum);if(low>=0)close(low);
@@ -47,9 +43,7 @@ static int RunProbe(const char* root,const char* preload,const char* script,int 
   for(const auto& r:rows)if(r.state=="OPEN" && !Identity(r.fd,r.dev,r.ino))prepared=false;
   for(const auto& r:rows)if(r.state=="CLOSED") {
    errno=0;
-   // Only duplicate onto a descriptor proven absent while diagnostic JS is idle.
    if(fcntl(r.fd,F_GETFD)!=-1 || errno!=EBADF || source<0){prepared=false;continue;}
-   // Atomically reserve a free number; never overwrite a racing native owner.
    const int duplicate=ReserveExact(source,r.fd);
    if(duplicate<0){prepared=false;continue;}
    sentinels.push_back(duplicate);
@@ -70,10 +64,8 @@ static int RunProbe(const char* root,const char* preload,const char* script,int 
   const bool pass=prepared&&requested==1&&code==0&&closed==2&&reused==0&&leaked==16&&rawOpen==16&&handleClosed==2&&handleOpen==0&&sentinels.size()==8&&lost==0&&hostSourceAlive&&retainedOpen==16*run;
   std::printf("{\"run\":%d,\"pid\":%ld,\"prepared\":%s,\"stopRequested\":%d,\"engineCode\":%d,\"ownedClosed\":%d,\"ownedStillOpen\":%d,\"ownedNumberReused\":%d,\"sentinels\":%zu,\"sentinelsLost\":%d,\"hostSourceAlive\":%s,\"rawOpenTotal\":%d,\"rawStillOpen\":%d,\"fileHandleClosed\":%d,\"fileHandleStillOpen\":%d,\"pass\":%s}\n",run,static_cast<long>(getpid()),prepared?"true":"false",requested,code,closed,leaked,reused,sentinels.size(),lost,hostSourceAlive?"true":"false",retainedOpen,rawOpen,handleClosed,handleOpen,pass?"true":"false");std::fflush(stdout);
   all&=pass;
-  // Clean up only descriptors whose identity remains this fixture's file.
   for(int fd:sentinels)if(Identity(fd,sentinel.st_dev,sentinel.st_ino))close(fd);
   if(hostSourceAlive)close(source);
-  // Retain raw fds across rounds to measure the accepted accumulation directly.
   if(!prepared||code!=0)break;
  }
  for(const auto& r:retained)if(Identity(r.fd,r.dev,r.ino))close(r.fd);
@@ -100,11 +92,9 @@ static int RunMain(int argc,char** argv) {
  if(argc!=6){std::fprintf(stderr,"usage: fd-smoke <host library> <new fixture directory> <preload> <main script> <rounds>\n");return 64;}
  char* end=nullptr;const long rounds=std::strtol(argv[5],&end,10);
  if(!end||*end||rounds<1||rounds>20)return 64;
- // Bound a stuck Stop inside the actual simulator process, not only its xcrun parent.
  std::thread([rounds]{std::this_thread::sleep_for(std::chrono::seconds(120*rounds+30));std::fprintf(stderr,"FD_SMOKE_DEADLINE\n");_exit(124);}).detach();
  if(mkdir(argv[2],0700)!=0){std::perror("new fixture directory");return 65;}
  if(!ReservationControl(std::string(argv[2])+"/reservation"))return 1;
- // Test process only: no inherited CLI options or DSH overlay is part of this probe.
  unsetenv("NODE_OPTIONS");unsetenv("DSH_IOS_SMOKE_PATCH");unsetenv("DSH_IOS_SMOKE_IMPORT");
  void* host=dlopen(argv[1],RTLD_NOW|RTLD_GLOBAL);
  if(!host){std::fprintf(stderr,"fd-smoke dlopen: %s\n",dlerror());return 70;}

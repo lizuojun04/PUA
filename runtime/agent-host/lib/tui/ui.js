@@ -4,7 +4,6 @@ export const cancel = Symbol('cancel');
 export const option = (label, value, detail = '') => ({ label: String(label), value, detail: String(detail || '') });
 export const items = (object) => Object.entries(object).map(([id, label]) => option(label, id));
 
-// Keep the row identity local. Values may contain private Host data.
 function identity({ value, label }) {
   if (value && typeof value === 'object') return value.key ?? value.id ?? value.path ?? label;
   return value;
@@ -18,7 +17,6 @@ export class UI {
   notice(text) {
     this.send({ notice: noticeText(String(text)) });
   }
-  // Keep fast transitions silent and never spin while waiting for a choice.
   wait() {
     this.timer = setTimeout(() => {
       this.pending = true;
@@ -41,8 +39,6 @@ export class UI {
       this.send({ menu: { id, ...spec } });
     });
   }
-  // Keep the last page painted until its replacement is ready, even if
-  // loading that page needs a round trip to another host.
   finish() {
     this.ready();
     if (this.visible !== undefined) this.send({ dismiss: this.visible });
@@ -73,7 +69,6 @@ export class UI {
       ...position,
       ...extras,
     });
-    // Live rows may have changed between drawing a frame and receiving Enter.
     if (extras.hive && value !== undefined) {
       Object.assign(cursor, { anchor: value, value: filter });
       return value;

@@ -23,13 +23,13 @@ class CoordinateDispatchTest {
         val hold = Any(); val ready = CountDownLatch(1)
         val caller = Thread {
             Thread.currentThread().interrupt(); ready.countDown()
-            synchronized(hold) { } // Alive and interrupted until the test completes the main start.
+            synchronized(hold) { }
         }
         var sent = 0
         synchronized(hold) {
             caller.start(); assertTrue(ready.await(5, TimeUnit.SECONDS))
             val interrupted = CoordinateDispatch(caller, { true }, { it() }) { sent++; true }
-            assertFalse(Thread.currentThread().isInterrupted) // Main's interrupt bit is unrelated.
+            assertFalse(Thread.currentThread().isInterrupted)
             interrupted.run(); assertFalse(interrupted.awaitStart(0))
         }
         caller.join(5_000)
@@ -47,7 +47,7 @@ class CoordinateDispatchTest {
                 Thread.currentThread().interrupt()
                 assertFalse(ticket.awaitStart(10_000))
                 restored.set(Thread.currentThread().isInterrupted)
-                Thread.interrupted() // Reuse the same caller after its completed invocation.
+                Thread.interrupted()
             }.get(5, TimeUnit.SECONDS)
             assertTrue(restored.get())
             value.get().run(); assertEquals(0, sent.get())
@@ -71,7 +71,7 @@ class CoordinateDispatchTest {
             caller.start(); assertTrue(ready.await(5, TimeUnit.SECONDS))
             val job = main.submit { ticket.get().run() }
             assertTrue(entered.await(5, TimeUnit.SECONDS)); caller.interrupt()
-            assertEquals(1L, returned.count) // No completion before original dispatch body returned.
+            assertEquals(1L, returned.count)
             finish.countDown(); job.get(5, TimeUnit.SECONDS)
             assertTrue(returned.await(5, TimeUnit.SECONDS)); assertTrue(restored.get()); assertEquals(1, sent.get())
             ticket.get().run(); assertEquals(1, sent.get())
@@ -89,7 +89,6 @@ class CoordinateDispatchTest {
         try {
             var sent = 0
             val first = CoordinateDispatch(Thread.currentThread(), { true }, ::admit) {
-                // If dispatch inherited Tasks.lock this other thread would block here.
                 pool.submit { tasks.stop("during actual start") }.get(5, TimeUnit.SECONDS)
                 sent++; true
             }
@@ -103,16 +102,16 @@ class CoordinateDispatchTest {
     @Test fun windowTransitionAfterVerificationRefusesTheQueuedStartForKnownAndUnknownScopes() {
         val state = MainVisualState(Any())
         for ((window, pkg) in listOf(7 to "example.app", null to null)) {
-            state.observed(window, pkg); state.publish("s1") // The screenshot the model saw.
-            val transitions = state.transitions() // tapXY samples this before verifying.
-            state.observed(window, pkg) // Verification capture: still the same window.
+            state.observed(window, pkg); state.publish("s1")
+            val transitions = state.transitions()
+            state.observed(window, pkg)
             val scope = state.scope("s1")
             var sent = 0
             fun start() = CoordinateDispatch(Thread.currentThread(), { state.isCurrent(scope, transitions) }, { it() }) { sent++; true }
             val unchanged = start(); unchanged.run(); assertTrue(unchanged.awaitStart(0))
             val queued = start()
-            state.windowChanged() // The event is handled on main before the queued start runs.
-            assertSame(scope, state.scope("s1")) // No capture ran: the cached scope alone would still pass.
+            state.windowChanged()
+            assertSame(scope, state.scope("s1"))
             queued.run(); assertFalse(queued.awaitStart(0)); assertEquals(1, sent)
         }
     }
@@ -138,7 +137,6 @@ class CoordinateDispatchTest {
                 true
             }) { sent++; true }
             ticket.run()
-            // A swallowed get timeout must not look like a successful stop-at-admission check.
             assertTrue(checked.get()); assertFalse(ticket.awaitStart(0)); assertEquals(0, sent)
         } finally { pool.shutdownNow() }
     }

@@ -53,7 +53,6 @@ addon=build/'registration.node'
 compile_run('compile-registration',[compiler,*flags,str(here/'registration.cc'),'-o',str(addon)])
 null_lib=build/'null-environment.so'
 compile_run('compile-null',[compiler,*flags,str(here/'null-environment.cc'),'-o',str(null_lib)])
-# The reviewed Linux test shim delegates real main -> exact dsh_node_start -> node::Start.
 shim=runtime.parent/'tests/ohos/host-startup-linux.cc'
 assert shim.is_file()
 host_lib=build/'reviewed-host-test.so'
@@ -114,9 +113,6 @@ for phase in ['before','after']:
  run_case('instrumented-bootstrap-'+phase+'-wrapper',cli,env,wanted=0 if phase=='before' else 1,
           contains=None if phase=='before' else 'ERR_OHOS_PUBLICATION_BINDING_MISSING',
           sentinel_absent=None if phase=='before' else sentinel)
-# Preserve the exact runner and one CLI import. Only the old registration is
-# linked to an explicit test no-op, and the imported wrapper is a marked fixture.
-# Thus this is a feasible experiment, not the unchanged product or a HAP test.
 candidate=build/'single-import/runtime/ohos/preload.mjs'
 candidate.parent.mkdir(parents=True)
 shutil.copy2(here/'single-import-wrapper.mjs',candidate)
@@ -130,7 +126,6 @@ for name,enabled,equal_form in [('dynamic-single-import-split',True,False),('dyn
  run_case(name,cli,env,wanted=0 if enabled else 1,
           contains=None if enabled else 'ERR_OHOS_PUBLICATION_BINDING_MISSING',
           sentinel_absent=None if enabled else sentinel)
-# Keep the whole observation matrix even if one assertion failed.
 inputs_after={str(p.relative_to(runtime)):sha(p.read_bytes()) for p in sorted(runtime.rglob('*')) if p.is_file()}
 report={'scope':'M6-5 experimental public API and timing only; production sources unchanged',
  'nodeVersion':subprocess.check_output([str(node),'--version'],text=True).strip(),'nodeSHA256':sha(node.read_bytes()),

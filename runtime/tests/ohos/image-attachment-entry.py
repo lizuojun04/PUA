@@ -29,8 +29,6 @@ IMAGE = Path('runtime/ohos/image')
 NODE_HEADERS = ('node_api.h', 'node_api_types.h', 'js_native_api.h',
                 'js_native_api_types.h', 'node_version.h')
 METRICS = ('packs', 'sourceDecodes', 'verificationDecodes', 'scales')
-# Composer.dependencies removes these development files from the formal payload.
-# Component prefixes still contain them and must satisfy every final pin.
 COMPOSER_DEVELOPMENT_SUFFIXES = ('.map', '.d.ts', '.d.cts', '.d.mts')
 
 
@@ -107,8 +105,6 @@ def selected_inputs(args):
     inputs = [record(path) for path in (Path(__file__).resolve(), catalog_path, cc, cxx,
                                         node, Path(sys.executable), publication)]
     inputs += [record(headers / name) for name in NODE_HEADERS]
-    # The SDK headers and image samples are fixed evidence. Product sources use
-    # current file hashes so normal reviewed changes do not invalidate the runner.
     for field in ('frozenTests', 'frozenSource'):
         for row in catalog[field]:
             path = inside(source, row['path'])
@@ -245,8 +241,6 @@ def build_commands(selection, native):
                          'timeoutSeconds': 60, 'artifact': str(target)})
         objects.append(target)
     target = native / 'libdsh_image_codec.so'
-    # The host integration uses ordinary Node API symbols. The bridge does not
-    # receive DSH_IMAGE_HOST_FIXTURE, so the original real factory is preserved.
     argv = [selection['cxx'], '-std=c++17', '-O2', '-g0', '-fPIC', '-fvisibility=hidden',
             '-shared', '-DNAPI_VERSION=8', '-pthread', '-I', selection['headers'], '-I', image,
             image / 'addon.cc', *objects, '-o', target]

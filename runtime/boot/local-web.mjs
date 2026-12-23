@@ -1,5 +1,3 @@
-// All local launch modes prepare the same profile before the CLI reads its bundles.
-// Keep this outside the optional boot cache: a failed profile write must fail startup.
 import './boot-cache.mjs';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat } from 'node:fs/promises';
@@ -13,8 +11,6 @@ const [{ initProfile, readProfileManifest, resolveProfileDir }, { PROFILE_TEMPLA
     import('../dsh/node_modules/yaml/dist/index.js'),
   ]);
 
-// DSH 0.2.x settings writes persisted inherited non-volatile defaults (such as
-// agent-loop.agents: []) into cordis.patch.yml; DSH 0.3 rejects removed keys (0.3.0-rc.2 deprecates agent-loop.agents).
 const REMOVED_CONFIG_KEYS = {
   'agent-loop': ['agents'],
   tools: ['mode', 'maxParallelSubCalls'],
@@ -61,8 +57,6 @@ async function migratePatchFile(patchPath) {
   await writeFileAtomic(patchPath, after, { mode });
 }
 
-// The shim also admits Android's exact rescue invocation. Consume its official
-// reset before adding the bundle, so the CLI cannot replace the result again.
 const name = process.argv[2] === '--profile' ? process.argv[3] : 'web';
 if (name !== 'web') {
   const { initializeProfileFromDefault } = await import('../dsh/node_modules/@deepseek-ai/dsh/lib/profile-boot.js');

@@ -39,7 +39,6 @@ class ShizukuCleanupTest {
         var removeCalls = 0
         val detach = {
             detachCalls++
-            // API 13.1.5 get(args) creates an empty connection when the cache entry is absent.
             callbacks.getOrPut("tag") { Any() }
             callbacks.clear()
         }

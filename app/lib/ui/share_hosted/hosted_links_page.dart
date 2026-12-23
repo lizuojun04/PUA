@@ -1,7 +1,3 @@
-// 「我的分享链接」, a list page: every hosted link made on this phone, with when it
-// stops working, copy and delete. Delete asks first, then can be undone for a
-// few seconds before the link is removed from the host.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -22,15 +18,12 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../common/brief_notice.dart';
 
-/// 「11 月 24 日到期」「永久有效」「已过期」.
 String hostedExpiryText(HostedLink link, DateTime now) => linkExpiryText(link.expiresAt, now);
 
-/// The same for any link that ends at [expiresAt] (null: never).
 String linkExpiryText(DateTime? expiresAt, DateTime now) {
   final expires = expiresAt?.toLocal();
   if (expires == null) return appL10n.remoteHostedNeverExpires;
   if (!now.isBefore(expires)) return appL10n.remoteHostedExpired;
-  // Compare calendar dates independently of daylight-saving day lengths.
   final today = DateTime.utc(now.year, now.month, now.day);
   final day = DateTime.utc(expires.year, expires.month, expires.day);
   final days = day.difference(today).inDays;
@@ -57,7 +50,6 @@ class _HostedLinksPageState extends ConsumerState<HostedLinksPage> {
   @override
   void initState() {
     super.initState();
-    // A previously failed read gets another attempt when the page opens.
     Future.microtask(() {
       if (mounted) {
         final links = ref.read(hostedLinksProvider.notifier);
@@ -102,7 +94,6 @@ class _HostedLinksPageState extends ConsumerState<HostedLinksPage> {
     );
     if (ok != true || !context.mounted) return;
     Feel.thud();
-    // Undo can come after the page closed: hold on to the notifier.
     final links = ref.read(hostedLinksProvider.notifier);
     final removed = await links.remove(link.id);
     if (!context.mounted) return;
@@ -192,7 +183,6 @@ class _HostedLinksPageState extends ConsumerState<HostedLinksPage> {
   };
 }
 
-/// One link: title, when it stops working, copy and delete.
 class HostedLinkRow extends StatelessWidget {
   const HostedLinkRow({super.key, required this.link, required this.now, required this.onCopy, required this.onDelete});
 
@@ -201,7 +191,6 @@ class HostedLinkRow extends StatelessWidget {
   final VoidCallback onCopy;
   final VoidCallback onDelete;
 
-  /// Compact icon button: 40 box, 20 glyph, so 10 of air at each side.
   static const _buttonAir = 10.0;
 
   @override
@@ -223,7 +212,6 @@ class HostedLinkRow extends StatelessWidget {
       title: link.title,
       subtitle: hostedExpiryText(link, now),
       trailing: Transform.translate(
-        // The last glyph ends 16 from the card edge, where a row's text ends.
         offset: const Offset(_buttonAir, 0),
         child: Row(
           mainAxisSize: MainAxisSize.min,

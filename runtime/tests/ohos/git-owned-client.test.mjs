@@ -145,6 +145,5 @@ test('an adapter without explicit metadata context remains readable but refuses 
   assert.deepEqual(await fs.readFile(target), original);
 });
 
-// Exercise real native ownership with the mounted Git link reader.
 import './process-git-link-first-hop.test.mjs';
 import './git-path-output.test.mjs';

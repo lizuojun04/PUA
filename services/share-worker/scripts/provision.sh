@@ -1,26 +1,4 @@
 #!/usr/bin/env bash
-# Provisions and deploys dshgo-share on our Cloudflare account. Touches only
-# its own resources:
-#   R2 bucket dshgo-share (+ its lifecycle rules), KV namespace
-#   dshgo-share-quota, Worker dshgo-share (+ its ADMIN_KEY secret and its
-#   cron), one Workers Custom Domain (go.<zone>, else s.<zone>), which creates
-#   its own DNS record, and one zone Redirect Rule, found by its description
-#   (the plugin market's files to the public bucket, below). Never reads or
-#   changes other Workers, DNS records, rules or zone settings.
-#
-#   CF_TOKEN_FILE=<file> scripts/provision.sh check    read-only: what exists, which domain
-#   CF_TOKEN_FILE=<file> scripts/provision.sh apply    create what's missing, deploy, e2e
-#   CF_TOKEN_FILE=<file> scripts/provision.sh deploy   redeploy the code only (+ the redirect rule)
-#   … apply|deploy --no-analytics   without the Analytics Engine datasets (wrangler.jsonc), for
-#                                   an account that hasn't enabled it; DSH_ANALYTICS=0 does the same
-#
-# Works from the public tree: the account id and the KV namespace id come from
-# the environment or files outside it (scripts/cloudflare.sh; apply writes the
-# KV id's file), are checked against the account, and only go into a temporary
-# copy of wrangler.jsonc that wrangler deploys with. The tracked file never changes.
-#
-# The token is only ever passed as `$(cat "$CF_TOKEN_FILE")` straight into
-# curl / wrangler: never echoed, stored or put in a URL. Don't add `set -x`.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -32,7 +10,6 @@ case "${2:-}" in --no-analytics) ANALYTICS=0 ;; --analytics) ANALYTICS=1 ;; '') 
 : "${CF_TOKEN_FILE:?set CF_TOKEN_FILE to the API token file}"
 [[ -r "$CF_TOKEN_FILE" ]] || die "can't read CF_TOKEN_FILE"
 source scripts/cloudflare.sh
-# The placeholders are refused before anything runs; apply may still make the KV namespace.
 real_id "$ACCOUNT" || die "no Cloudflare account id: set CF_ACCOUNT_ID or write it to $ACCOUNT_FILE (wrangler.jsonc has only a placeholder in the public tree)"
 real_id "$KV_ID" || KV_ID=
 [[ -n "$KV_ID" || "$mode" != deploy ]] || die "no KV namespace id: set CF_KV_QUOTA_ID or write it to $KV_ID_FILE (provision.sh apply does)"
@@ -44,7 +21,7 @@ ADMIN_FILE=${ADMIN_FILE:-$HOME/.config/keys/dshgo-share-admin.txt}
 CANDIDATES=("go.$ZONE_NAME" "s.$ZONE_NAME")
 API=${CF_API:-https://api.cloudflare.com/client/v4}
 
-cf() { # METHOD PATH [JSON]
+cf() {
   local args=(-sS -X "$1" "$API$2" -H "Authorization: Bearer $(cat "$CF_TOKEN_FILE")" -H 'Content-Type: application/json')
   [[ $# -ge 3 ]] && args+=(--data "$3")
   curl "${args[@]}"
@@ -52,7 +29,6 @@ cf() { # METHOD PATH [JSON]
 
 ok() { jq -e '.success == true' >/dev/null <<<"$1"; }
 
-# ── Read-only discovery ──────────────────────────────────────────────────
 zone_json=$(cf GET "/zones?name=$ZONE_NAME&account.id=$ACCOUNT")
 ok "$zone_json" || die "zone lookup failed: $(jq -c '.errors' <<<"$zone_json")"
 ZONE=$(jq -r '.result[0].id // empty' <<<"$zone_json")
@@ -69,8 +45,6 @@ ok "$domains" || die "listing Workers custom domains failed"
 routes=$(cf GET "/zones/$ZONE/workers/routes")
 ok "$routes" || die "listing Worker routes failed"
 
-# A host is free when no DNS record has its name, no custom domain claims it
-# and no Worker route pattern would catch it. Re-runs keep our own domain.
 host_state() {
   local host=$1
   local owner
@@ -121,7 +95,6 @@ for ((kv_page=1; ; kv_page++)); do
   ok "$kv_list" || die "listing KV namespaces failed"
   FOUND_KV=$(jq -r --arg t "$KV_TITLE" '[.result[] | select(.title == $t) | .id] | first // empty' <<<"$kv_list")
   [[ -n "$FOUND_KV" || "$(jq '.result | length' <<<"$kv_list")" == 0 ]] && break
-  # Pagination metadata is optional; an empty page also ends discovery.
   if jq -e '.result_info | select(.page and .per_page and .total_count) | .page * .per_page >= .total_count' <<<"$kv_list" >/dev/null; then break; fi
 done
 echo "kv $KV_TITLE: ${FOUND_KV:-missing}$([[ -n "$KV_ID" ]] || echo " (no id in CF_KV_QUOTA_ID / $KV_ID_FILE yet)")"
@@ -129,7 +102,6 @@ echo "kv $KV_TITLE: ${FOUND_KV:-missing}$([[ -n "$KV_ID" ]] || echo " (no id in 
 
 [[ "$mode" == check ]] && exit 0
 
-# ── Writes: only our own resources ───────────────────────────────────────
 if [[ "$mode" == apply ]]; then
   if [[ $WORKER_EXISTS != 0 && "$(host_state "$HOST")" != ours && "${ALLOW_EXISTING_WORKER:-}" != 1 ]]; then
     die "a Worker named $WORKER already exists and isn't on $HOST; not touching it (ALLOW_EXISTING_WORKER=1 if it is ours)"
@@ -140,7 +112,6 @@ if [[ "$mode" == apply ]]; then
     ok "$res" || die "creating bucket failed: $(jq -c '.errors' <<<"$res") (R2 may need enabling in the dashboard first)"
     echo "created bucket $BUCKET"
   fi
-  # Our bucket only: replaces its rule set with exactly these.
   res=$(cf PUT "/accounts/$ACCOUNT/r2/buckets/$BUCKET/lifecycle" '{"rules":[
     {"id":"expire-7d","enabled":true,"conditions":{"prefix":"7d/"},"deleteObjectsTransition":{"condition":{"type":"Age","maxAge":604800}}},
     {"id":"expire-30d","enabled":true,"conditions":{"prefix":"30d/"},"deleteObjectsTransition":{"condition":{"type":"Age","maxAge":2592000}}},
@@ -170,7 +141,6 @@ if [[ "$mode" == apply ]]; then
 fi
 
 [[ -n "$FOUND_KV" ]] || die "KV namespace $KV_TITLE is missing: run apply"
-# Our ids and the chosen host, in a copy of wrangler.jsonc next to it.
 wrangler_config "$HOST"
 echo "analytics: $([[ $ANALYTICS == 1 ]] && echo 'on (DOWNLOADS, CHECKS, USAGE)' || echo 'off (--no-analytics)')"
 wr deploy
@@ -186,13 +156,6 @@ for _ in $(seq 1 60); do
 done
 node scripts/e2e.mjs "https://$HOST" --admin-key-file "$ADMIN_FILE"
 
-# ── The plugin market off the Worker ─────────────────────────────────────
-# The cron puts the market's files on the public bucket every 10 minutes
-# (src/market.ts); apps read them there (docs/design/plugin-seams.md).
-# Apps that ask go.<zone>/market/… get a 302 there from one zone Redirect
-# Rule, created once the bucket serves what the Worker does. A request with
-# an Origin header (a web page's fetch, which needs the Worker's CORS header)
-# still reaches the Worker, and so does every other path.
 DL_BASE=$(wrangler_json | jq -r '.vars.DL_BASE_URL // empty')
 [[ -n "$DL_BASE" ]] || { echo "market redirect: skipped (no DL_BASE_URL)"; exit 0; }
 DL_BASE=${DL_BASE%/}

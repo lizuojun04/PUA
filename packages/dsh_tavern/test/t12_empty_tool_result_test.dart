@@ -26,7 +26,6 @@ void main() {
     final result = _assemble(history, context: 2000, tools: tools);
     final wire = _wire(result);
 
-    // Common premises must succeed before the complete semantic comparison.
     expect(result.body['thinking'], {'type': 'enabled'});
     expect(result.body.containsKey('tools'), isFalse);
     expect(result.body.containsKey('tool_choice'), isFalse);
@@ -39,8 +38,6 @@ void main() {
     expect(jsonEncode(tools), toolsBefore);
     print('T12 empty-tool READY: call and reasoning P present; tools unmounted; finite budget; inputs unchanged');
 
-    // S2 predicts exactly the first and third messages; no indexing can hide
-    // the missing empty result behind a convenience exception.
     expect(wire, _expectedWire);
     expect(result.beforePostProcessing.map((item) => item.message).toList(), [
       {'role': 'assistant', 'content': '', 'tool_calls': _calls},
@@ -67,16 +64,12 @@ void main() {
       PromptHistoryMessage(id: 'result', role: 'tool', content: '', toolCallId: 'call-1'),
     ];
 
-    // Declared toy costs: fixed overhead 3, prefix 1, call 2, result 2.
-    // OLD cannot fit; keeping a structural result does not make it free.
     final exact = _assemble(history, context: 8);
     expect(exact.budget, 8);
     expect(_wire(exact), _expectedWire);
     expect(exact.remainingBudget, 0);
     expect(exact.excluded.where((item) => item.reason == 'history-budget').map((item) => item.id).toList(), ['old']);
 
-    // After overhead and prefix, one unit cannot admit the newest result.
-    // Preserve the existing newest-first stop, without pairing or force-fit.
     final narrow = _assemble(history, context: 5);
     expect(narrow.budget, 5);
     expect(_wire(narrow), [
@@ -160,7 +153,6 @@ String _historySnapshot(List<PromptHistoryMessage> history) => jsonEncode([
     },
 ]);
 
-// Declared fixture costs, not a tokenizer, provider bill, or timing probe.
 final class _DeclaredToolCounter implements PromptTokenCounter {
   const _DeclaredToolCounter();
 

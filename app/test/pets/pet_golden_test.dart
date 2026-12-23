@@ -1,11 +1,3 @@
-// The chat page's pet, light and dark: both pets on the composer at the
-// three sizes, held up high (the lifted pose whole), on the run strip (the
-// whale tail steps aside), its bubble. Regenerate with
-// `flutter test --update-goldens test/pets/pet_golden_test.dart`.
-//
-// With `--dart-define=PET_PREVIEW_OUT=/abs/dir` it also writes phone-sized
-// screenshots (the review set) to that folder.
-
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -64,8 +56,6 @@ Future<ProviderContainer> scene(
   return ProviderScope.containerOf(tester.element(find.byType(ChatBottomHarness)));
 }
 
-/// The whole view → `$_out/<name>.png`, at the view's own device pixels
-/// (so the art pixels are exactly as a phone shows them).
 Future<void> shoot(WidgetTester tester, String name) async {
   if (_out.isEmpty) return;
   await tester.pump();
@@ -81,8 +71,6 @@ Future<void> shoot(WidgetTester tester, String name) async {
   });
 }
 
-/// At the view's own device pixels (2×): the art pixels as a phone shows
-/// them, not resampled to 1×.
 Future<void> golden(WidgetTester tester, String name) async {
   await tester.pump();
   final image = await tester.runAsync(() {
@@ -116,8 +104,6 @@ void main() {
       }
     }
 
-    // Held up as high as it goes (the drag reaction is the lifted pose):
-    // the whole pose is drawn, nothing above the head or at the sides cut.
     for (final (pack, short) in [(deepy, 'deepy'), (girl, 'girl')]) {
       testWidgets('$short held up high, the lifted pose whole, $tone', (tester) async {
         final drag = pack.reaction('drag')!;
@@ -189,7 +175,6 @@ void main() {
     testWidgets('previews', (tester) async {
       if (_out.isEmpty) return;
       const phone = Size(390, 844);
-      // A vivo-like screen: 2.75 device pixels per dp.
       Future<ProviderContainer> shot({
         PetPack? pack,
         Brightness brightness = Brightness.light,
@@ -197,18 +182,15 @@ void main() {
         Iterable<String> warm = const [],
       }) => scene(tester, view: phone, dpr: 2.75, pack: pack, brightness: brightness, config: config, warm: warm);
       Future<void> fresh() async {
-        // A new provider scope for each scene.
         await tester.pumpWidget(const SizedBox());
         PetSheets.instance.clear();
         clock = TestClock();
         runClock = clock.call;
       }
 
-      // 1. On the composer.
       await shot();
       await shoot(tester, '01-composer');
 
-      // 2. On the run strip, working (the whale tail aside).
       await fresh();
       var c = await shot(config: const HarnessConfig(strip: true), warm: ['typing']);
       c
@@ -224,7 +206,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await shoot(tester, '02-strip');
 
-      // 3. A bubble.
       await fresh();
       c = await shot(warm: ['happy']);
       c
@@ -245,7 +226,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await shoot(tester, '03-bubble');
 
-      // 4. Asleep.
       await fresh();
       c = await shot(warm: ['sleeping']);
       clock.advance(const Duration(seconds: 61));
@@ -254,7 +234,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 900));
       await shoot(tester, '04-sleeping');
 
-      // 5. Held and dragged along.
       await fresh();
       await shot(warm: ['react-drag']);
       final start = petCanvas(tester).center + const Offset(0, 8);
@@ -267,7 +246,6 @@ void main() {
       await gesture.up();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // 6. Dark, on the strip, 鲸娘.
       await fresh();
       c = await shot(
         pack: girl,
@@ -288,7 +266,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await shoot(tester, '06-dark-girl-strip');
 
-      // 7. Dark, Deepy, with a waiting request's bubble.
       await fresh();
       c = await shot(brightness: Brightness.dark, warm: ['notification']);
       c

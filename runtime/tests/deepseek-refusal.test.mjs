@@ -1,5 +1,3 @@
-// Exercise the installed DeepSeek adapter with synthetic Messages events over loopback HTTP.
-// Preserve 0.3's CONTENT_REFUSED throw while keeping observed usage and no replay.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -17,8 +15,6 @@ const [{ DeepSeekAdapter, DeepSeekFileStore, DeepSeekUploadIndex, resolveAdapter
 const model = 'c750-fixture-model';
 const prompt = 'Synthetic refusal fixture prompt';
 
-// Same ordinary Messages envelope/block sequence as companion-recall-engine.mjs.
-// These are synthetic protocol events, not the reporter's captured stream.
 function responseEvents(text, stopReason) {
   return [
     { type: 'message_start', message: { id: 'synthetic-refusal-message', type: 'message', role: 'assistant',
@@ -91,7 +87,6 @@ async function fixture(t, events) {
     },
     assertRequest() {
       assert.deepEqual(serverErrors, []);
-      // This count applies only to the direct adapter call, not the full loop.
       assert.equal(received.length, 1);
       assert.equal(received[0].method, 'POST');
       assert.equal(received[0].path, '/anthropic/v1/messages');
@@ -139,7 +134,6 @@ for (const [label, text] of [['empty text', ''], ['already streamed partial text
     await assert.rejects(f.consume(), error => error instanceof LlmError &&
       error.code === 'CONTENT_REFUSED' && error.failure.code === 'CONTENT_REFUSED');
     f.assertRequest();
-    // Existing chunks remain observable here; this does not assert UI withdrawal.
     assert.equal(f.chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => chunk.text).join(''), text);
     assert.deepEqual(f.chunks.filter(chunk => chunk.type === 'block-end'),
       [{ type: 'block-end', index: 0, block: { type: 'text', text } }]);

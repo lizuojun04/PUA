@@ -70,8 +70,6 @@ try {
   let cancelledState, queuedState, oldSettledState;
   control.arm(cachePath, {
     before() {
-      // Finite real libuv jobs make a possible busy-pool ordering reproducible.
-      // They do not implement fs, produce ENOENT, or replace native image work.
       blockers = Array.from({ length: 4 }, (_, index) => new Promise((resolve, reject) => {
         event('crypto-submitted', { index });
         pbkdf2('local-scheduler-control', 'fixed-not-a-secret', 500000, 32, 'sha256', error => {
@@ -100,7 +98,6 @@ try {
   oldOperation = [...store.requestInflight.values()][0];
   assert(oldOperation);
   const oldDone = oldOperation.promise.then(value => ({ unexpectedValue: value }), error => {
-    // Synchronous snapshot does not yield to the retry's filesystem callbacks.
     oldSettledState = { sameReason: error === reason, sdk: snapshot(),
       active: store.compression.active, queued: store.compression.waiting.length,
       cacheExists: existsSync(cachePath), replacementStillInMap: [...store.requestInflight.values()].includes(retryOperation) };

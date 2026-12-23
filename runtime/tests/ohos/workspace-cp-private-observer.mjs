@@ -1,4 +1,3 @@
-// Test-only, module-local observations. No built-in replacement or strong byte references.
 const tags = new WeakMap();
 const reads = [], conversions = [], writes = [];
 let nextId = 1;
@@ -8,7 +7,6 @@ export function observeRead(bytes, size, partCount) {
   reads.push({ id, size, partCount, isBuffer: Buffer.isBuffer(bytes), byteLength: bytes.byteLength });
 }
 export function copyFrom(...args) {
-  // This is the original operation, called only if the source conversion branch is evaluated.
   const result = Buffer.from(...args);
   const content = args[0];
   conversions.push({ readId: content !== null && typeof content === 'object' ? tags.get(content) ?? null : null,

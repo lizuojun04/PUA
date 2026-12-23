@@ -153,8 +153,6 @@ test('real directory name/FD replacement is detected before tightening a differe
 test('replacement of the fixed lock name after a genuine flock is detected before selecting data', async t => {
   const { f, owner, active } = await installed(t); await owner.dispose();
   const { g, owner: second } = await next(t, f), nativeLock = g.internals.lockExclusive;
-  // This test uses a real asynchronous file operation at the next lstat boundary;
-  // it does not replace the native lock implementation or invent an inode.
   let changed = false;
   g.internals.instance = { fs: { ...fs, async lstat(path, ...args) {
     if (path === join(f.data, '.lock') && !changed) {
@@ -167,7 +165,6 @@ test('replacement of the fixed lock name after a genuine flock is detected befor
   await fs.access(active.target); assert.equal((await read(active)).state, 'clean');
 });
 
-// 重新安装 Linux: the explicit, user-confirmed discard under the real flock.
 const discard = (f, extra) => discardLinuxInstance({ directory: f.data, lockExclusive: f.internals.lockExclusive }, extra);
 const entries = async f => (await fs.readdir(f.data)).sort();
 async function opensFresh(f) {
@@ -216,7 +213,6 @@ test('discard is refused while a live owner holds the real flock, and deletes no
 
 test('a discard interrupted between rename and delete leaves garbage the next open deletes and never resumes', async t => {
   const { f, owner, active } = await installed(t); await owner.dispose();
-  // The instance is clean and of this asset generation: resumable, were it not renamed.
   const fault = { fs: { ...fs, async rm() { throw Object.assign(new Error('explicit interruption after rename'), { code: 'EIO' }); } } };
   await assert.rejects(discard(f, fault), { code: 'EIO' });
   const [left] = (await entries(f)).filter(name => name !== '.lock');

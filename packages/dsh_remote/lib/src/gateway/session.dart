@@ -1,6 +1,3 @@
-// One encrypted gateway connection to a computer (docs/design/desktop.md): the Noise IK
-// handshake, then streams with credit, and ping.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -12,8 +9,6 @@ import 'channel.dart';
 
 const _prologue = 'pua-gateway/1';
 
-/// A refusal or a break: [code] is `unknown`, `expired`, `version` (the host said so),
-/// or `handshake`, `closed`, `timeout`, `reset`.
 class GatewayException implements Exception {
   const GatewayException(this.code, [this.message = '']);
 
@@ -24,7 +19,6 @@ class GatewayException implements Exception {
   String toString() => 'GatewayException($code${message.isEmpty ? '' : ': $message'})';
 }
 
-/// This device's long-term key: its identity.
 class GatewayIdentity {
   const GatewayIdentity({required this.privateKey, required this.publicKey});
 
@@ -33,12 +27,10 @@ class GatewayIdentity {
     return GatewayIdentity(privateKey: pair.privateKeyBase64Url, publicKey: pair.publicKeyBase64Url);
   }
 
-  /// base64url.
   final String privateKey;
   final String publicKey;
 }
 
-/// What the host says of itself in its handshake answer.
 class GatewayHostInfo {
   const GatewayHostInfo({
     required this.name,
@@ -53,7 +45,6 @@ class GatewayHostInfo {
   final String platform;
   final String version;
 
-  /// For the host's HTTP interface; it only travels inside the encrypted connection.
   final String token;
 }
 
@@ -66,10 +57,8 @@ class GatewayTimings {
 
   final Duration handshake;
 
-  /// Without any message for this long a ping goes out.
   final Duration pingAfter;
 
-  /// Without any answer to it for this long the connection is given up.
   final Duration deadAfter;
 }
 
@@ -94,15 +83,11 @@ class GatewaySession {
   int _nextId = 1;
   bool _closed = false;
 
-  /// Streams the host opens (even numbers).
   Stream<GatewayStream> get incoming => _incoming.stream;
 
-  /// Completes when the connection is over, with the reason as an error when it broke.
   Future<void> get done => _done.future;
   bool get closed => _closed;
 
-  /// Connects over [channel]: the handshake, and the host's answer. [hostKey] is the public key
-  /// the host is known by; a different host fails it. [pair] is a pairing secret on first contact.
   static Future<GatewaySession> connect(
     GatewayByteChannel channel, {
     required GatewayIdentity identity,
@@ -174,7 +159,6 @@ class GatewaySession {
       final ready = GatewaySession._(channel, noise, timings, host).._subscription = subscription;
       session = ready;
       ready._watch();
-      // The host counts the connection as up once a message decrypts: a replayed hello cannot.
       ready._send(_Frame.ping, 0);
       return ready;
     } on Object {
@@ -185,7 +169,6 @@ class GatewaySession {
     }
   }
 
-  /// Opens a stream to [service]: `agents`, `dsh` or `hive`.
   GatewayStream open(String service) {
     if (_closed) throw const GatewayException('closed');
     final stream = GatewayStream._(this, _nextId, service);
@@ -201,7 +184,6 @@ class GatewaySession {
     await _channel.close();
   }
 
-  // ---------------------------------------------------------------------------
 
   void _send(_Frame type, int stream, [List<int> content = const []]) {
     if (_closed) return;
@@ -274,7 +256,6 @@ class GatewaySession {
     if (reason == null) {
       _done.complete();
     } else {
-      // Whoever does not wait for it should not be told by an uncaught error.
       _done.future.ignore();
       _done.completeError(reason);
     }
@@ -283,7 +264,6 @@ class GatewaySession {
   void _forget(GatewayStream stream) => _streams.remove(stream.id);
 }
 
-/// One logical connection inside a [GatewaySession], with its own flow control.
 class GatewayStream {
   GatewayStream._(this._session, this.id, this.service) {
     _controller = StreamController<Uint8List>(
@@ -302,8 +282,6 @@ class GatewayStream {
   final String service;
   late final StreamController<Uint8List> _controller;
 
-  /// What the other side sends; reading it gives credit back, so a slow reader slows the sender
-  /// of this stream and no other.
   late final Stream<Uint8List> data;
   int _sendCredit = _initialCredit;
   int _unreturned = 0;
@@ -311,7 +289,6 @@ class GatewayStream {
   bool _localDone = false, _remoteDone = false, _gone = false;
   final _ended = Completer<void>();
 
-  /// Completes when both sides are finished, or errors when it was reset or the connection broke.
   Future<void> get done => _ended.future;
 
   void _credit(int more) {
@@ -335,7 +312,6 @@ class GatewayStream {
     _session._send(_Frame.credit, id, back);
   }
 
-  /// Sends [bytes], waiting for credit when the other side has not taken what was sent.
   Future<void> write(List<int> bytes) async {
     var at = 0;
     while (at < bytes.length) {
@@ -351,7 +327,6 @@ class GatewayStream {
     }
   }
 
-  /// This side has nothing more to say.
   void end() {
     if (_gone || _localDone) return;
     _localDone = true;
@@ -359,7 +334,6 @@ class GatewayStream {
     _settle();
   }
 
-  /// Gives the stream up; [reason] goes to the other side.
   void reset([String reason = '']) {
     if (_gone) return;
     _session._send(_Frame.reset, id, utf8.encode(reason));

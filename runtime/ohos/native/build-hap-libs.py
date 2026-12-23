@@ -177,7 +177,6 @@ def main():
                         '--sqlite3-package', str(args.sqlite3_package.resolve()), '--output', str(work / 'sqlite')],
                        check=True)
         shutil.copyfile(work / 'sqlite/libsqlite3.so', output / 'libsqlite3.so')
-    # Not in the sysroot: the SDK ships it beside its compiler. Only needed if something in the set says so.
     shared = 'libc++_shared.so'
     if any(shared in Elf(path, sdk / 'llvm/bin').needed for path in output.glob('*.so')):
         shutil.copyfile(sdk / 'llvm/lib/aarch64-linux-ohos' / shared, output / shared)

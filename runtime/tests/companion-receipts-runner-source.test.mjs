@@ -118,7 +118,6 @@ test('J SOURCE_HTTP workbook opening copies only its selected saved artifact', a
   assert.equal(Number(actual.length), artifact.size); assert.equal(actual.cache, 'no-store');
   assert.equal(createHash('sha256').update(actual.bytes).digest('hex'), artifact.sha256);
   assert.deepEqual(actual.bytes, originalWorkbook); assert.equal(entryCalls, 1); assert.equal(fileCalls, 1);
-  // Its expected-grid store.read() is outside the measured download entry.
   const workbook = parseActualWorkbook(f, snapshot, actual.bytes);
   assert.equal(workbook.cells, 20); assert.deepEqual(workbook.rows.slice(1).map(row => row.slice(0, 3)),
     Array.from({length: 4}, () => ['2026-11-20', '交通', 'CNY 128.50']));
@@ -130,7 +129,6 @@ test('J SOURCE_HTTP workbook opening copies only its selected saved artifact', a
   assert.notEqual(received[0], selected.reference.directory);
   assert.notEqual(received[0].target, selected.reference.directory.target);
   assert.equal(received[0], received[2].reference.directory); assert.equal(received[1], selected.relativePath);
-  // Only mutate detached arguments after the real asynchronous file read completed.
   received[2].identity = 'detached'; received[2].reference.outputName = 'detached.xlsx';
   received[0].identity = 'detached'; received[0].target.displayPath = 'detached';
   assert.equal(JSON.stringify(f.store.stored(snapshot.taskId)), recordJson);
@@ -436,7 +434,6 @@ test('J SOURCE_RESTART actual old publication discovered after accepted ' + oper
   const original = next.store.snapshot(f.body.taskId); assert.equal(original.artifacts.length, 0);
   const command = {v:1,hostStoreId:f.body.hostStoreId,kind:f.body.kind,operationId:'late-'+operation,expectedTaskRev:1,taskRev:2, ...(operation === 'amend' ? {changes: {
     args: {...f.body.args, outputName: '新的约定.xlsx'}, deadlineAtMs: null, afterExit: 'continue', allowQueue: true}} : {})};
-  // The original store really accepts this command before its supervised read-only reconciliation.
   const response = await next.request(`/${f.body.taskId}/${operation}`, command);
   assert.equal(response.status, 200, JSON.stringify(response.body)); assert.equal(response.body.taskRev, 2);
   next.start(); await next.settled(); const after = next.store.snapshot(f.body.taskId);

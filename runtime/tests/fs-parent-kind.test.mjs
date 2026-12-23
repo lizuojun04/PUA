@@ -1,4 +1,3 @@
-// DSH_TEST_PREFIX=/absolute/prepared-prefix node --test runtime/tests/fs-parent-kind.test.mjs
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

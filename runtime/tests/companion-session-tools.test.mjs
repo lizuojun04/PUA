@@ -129,8 +129,6 @@ test('host web calls narrow existing-memory mutations for this turn', async t =>
   const f = await fixture(t);
   const first = await f.open('u1'); await f.claim();
   await f.event('tool/call', { turn: 1, name: 'web_fetch' });
-  // Reopening an already claimed id must not move its callback onto a fresh
-  // phone or reset the per-turn restriction, even when the original went away.
   const same = await f.post('open', { sessionId: 'cabin', requestId: 'u1', tools: offered });
   assert.equal(same.status, 409);
   assert.equal((await same.json()).error.code, 'companion/device-request-in-use');

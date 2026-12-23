@@ -13,7 +13,6 @@ class ImageObservationTest {
         assertFalse(mainOcrEpochCurrent(4L, null))
         assertFalse(mainOcrEpochCurrent(4L, 6L))
         assertTrue(mainOcrEpochCurrent(6L, 6L))
-        // A publicly returned image has independent existing visual qualification.
         assertTrue(mainOcrEpochCurrent(null, null))
         assertTrue(mainOcrEpochCurrent(null, 6L))
     }
@@ -77,7 +76,6 @@ class ImageObservationTest {
         assertTrue(old.sameViewportAs(ImageObservation(geometry, 2_000, frame()), 2_000))
         assertFalse(old.sameViewportAs(ImageObservation(geometry, 900, frame()), 2_000))
         assertFalse(old.sameViewportAs(ImageObservation(geometry, 2_001, frame()), 2_000))
-        // A fresh verification frame cannot renew an expired original screenshot.
         assertTrue(old.sameViewportAs(ImageObservation(geometry, 31_001, frame()), 31_001))
         assertTrue(old.sameViewportAs(ImageObservation(geometry, 91_000, frame()), 91_000))
         assertFalse(old.sameViewportAs(ImageObservation(geometry, 91_001, frame()), 91_001))
@@ -90,11 +88,8 @@ class ImageObservationTest {
         val sampledPixel = frame { x, y -> if (x == 2 && y == 2) 0xffffffff.toInt() else 0xff808080.toInt() }
         assertTrue(ImageObservation(geometry, 1_000, before).sameViewportAs(
             ImageObservation(geometry, 2_000, sampledPixel), 2_000))
-        // Viewport validation is not pixel-target matching. Even large canvas changes are
-        // only reported after the action; the original tree/window checks remain separate.
         assertTrue(ImageObservation(geometry, 1_000, before).sameViewportAs(
             ImageObservation(geometry, 2_000, frame { _, _ -> 0xffffffff.toInt() }), 2_000))
-        // One pixel is not evidence that the intended action succeeded.
         assertEquals(VisualFrame.Change.UNCHANGED, after.changeFrom(before))
     }
 

@@ -7,7 +7,6 @@ class RootMaintenanceActiveException : IllegalStateException("Ubuntu root mainte
 class SafShareSaveException(cause: Throwable? = null) :
     IllegalStateException("could not save document sharing; retry the change", cause)
 
-/** One process-wide admission gate shared by the runtime and document callbacks. */
 class SafShareState(workspace: Boolean = false, rootMaintenance: Boolean = false) {
     private val access = Any()
     private val requestLock = Any()
@@ -27,26 +26,21 @@ class SafShareState(workspace: Boolean = false, rootMaintenance: Boolean = false
         if (runtimeBlocked) throw RootMaintenanceActiveException()
     }
 
-    // Called on the runtime worker, with begin serialized against admission by its monitor.
-    // Neither method takes access: document callbacks may read the runtime under that monitor.
     fun beginRootChange() = changeRequest(Request.MAINTENANCE, 1)
     fun endRootChange() = changeRequest(Request.MAINTENANCE, -1)
 
-    /** Publish before queuing a close or waiting for access; releasing one request cannot release another. */
     fun requestClose(scope: String): Closeable = request(when (scope) {
         "workspace" -> Request.WORKSPACE_CLOSE
         "rootfs" -> Request.ROOT_CLOSE
         else -> throw IllegalArgumentException("unknown document scope")
     })
 
-    /** The runtime worker calls this outside its controller monitor, around the complete installer action. */
     fun <T> withRootMutation(revoke: () -> Unit, changed: () -> Unit, action: () -> T): T {
         val mutation = request(Request.NAMESPACE)
         var failure: Throwable? = null
         try {
             changed()
             return synchronized(access) {
-                // Engine updates may replace entries while retaining the root directory inode.
                 workspaceGeneration++
                 rootGeneration++
                 revoke()
@@ -70,7 +64,6 @@ class SafShareState(workspace: Boolean = false, rootMaintenance: Boolean = false
         else -> throw IllegalArgumentException("unknown document scope")
     }
 
-    /** Keep framework grant bookkeeping in the same transaction as its delegated document mutation. */
     fun <T> withDocumentCall(action: () -> T): T {
         checkNamespaceRequest()
         return synchronized(access) {
@@ -87,7 +80,6 @@ class SafShareState(workspace: Boolean = false, rootMaintenance: Boolean = false
     ): T {
         checkRequests(scope)
         return synchronized(access) {
-            // A request can arrive while this call waits for access, or during a reentrant operation step.
             checkRequests(scope)
             val enabled = when (scope) {
                 "workspace" -> workspaceEnabled
@@ -124,8 +116,6 @@ class SafShareState(workspace: Boolean = false, rootMaintenance: Boolean = false
     ) = withCloseRequest("rootfs", enabled) {
         if (enabled) checkStopped()
         synchronized(access) { update("rootfs", enabled, persist, revoke, changed) }
-        // Only discard pending starts after a successful commit, without holding access.
-        // The caller keeps its root-change admission barrier until this callback returns.
         if (enabled) onEnabled()
     }
 
@@ -192,8 +182,6 @@ class SafShareState(workspace: Boolean = false, rootMaintenance: Boolean = false
         try {
             if (!persist(enabled)) throw SafShareSaveException()
         } catch (error: Exception) {
-            // commit() updates the preference cache even when disk persistence fails.
-            // Retire live grants and descriptors, then remove that failed cached enable.
             publish(scope, false)
             runCatching { persist(false) }
             runCatching { revoke() }

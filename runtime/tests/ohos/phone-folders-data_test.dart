@@ -29,8 +29,6 @@ Map<String, Object?> record({
   'engineAttached': false,
 };
 
-// Dynamic access lets this same test run against the pre-change real decoder;
-// absence of the new data-layer accessor is a behavioral red, not a fake stub.
 String? logicalRoot(Map<String, Object?> raw) {
   return workspaceRoot(AuthorizedWorkspace.fromChannel(raw));
 }

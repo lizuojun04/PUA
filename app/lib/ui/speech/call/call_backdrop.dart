@@ -1,8 +1,3 @@
-// What a call shows behind its light (CallBackdrop): deep water (always drawn,
-// the others sit on it), the person's own picture softened and darkened so the
-// words stay readable, or her — 伙伴小屋's character, alone on the water,
-// mouthing the call's voice. Chosen from the call page's 背景 key or 设置 › 语音.
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -24,10 +19,8 @@ import '../../settings/voice_settings_page.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-/// The largest picture kept for a backdrop.
 const _maxBytes = 30 * 1024 * 1024;
 
-/// Where a picked picture is kept, replacing the one before. Null when cancelled.
 final callBackdropPickerProvider = Provider<Future<String?> Function()>(
   (ref) => () async {
     final picked = await FilePicker.pickFile(type: FileType.image);
@@ -37,7 +30,6 @@ final callBackdropPickerProvider = Provider<Future<String?> Function()>(
     final folder = Directory('${(await getApplicationSupportDirectory()).path}/call');
     await folder.create(recursive: true);
     final ext = (picked.extension ?? 'jpg').toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
-    // A new name each time: the image cache never shows the old one.
     final file = File('${folder.path}/backdrop-${DateTime.now().millisecondsSinceEpoch}.$ext');
     final sink = file.openWrite();
     try {
@@ -54,9 +46,7 @@ final callBackdropPickerProvider = Provider<Future<String?> Function()>(
   },
 );
 
-// ── Layers ─────────────────────────────────────────────────────────────────
 
-/// The person's picture: covering, softened, darkened toward the bottom.
 class ImageBackdrop extends StatelessWidget {
   const ImageBackdrop({super.key, required this.path, required this.blur});
 
@@ -96,16 +86,11 @@ class ImageBackdrop extends StatelessWidget {
   }
 }
 
-// ── Choosing ───────────────────────────────────────────────────────────────
 
-/// The two backdrops side by side; picking one applies it at once.
-/// [inCall]: opened from a call, which also offers her voice and the
-/// recognition; [beforeVoice] runs before her voice's page opens.
 Future<void> showCallBackdropSheet(BuildContext context, {bool inCall = false, VoidCallback? beforeVoice}) =>
     showAppSheet<void>(
       context,
       isScrollControlled: true,
-      // Scrolls on a short screen (a phone on its side): the in-call rows are below the fold there.
       builder: (sheet) => SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -376,7 +361,6 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// A still of the water for its card.
 class _SeaSwatch extends StatelessWidget {
   const _SeaSwatch();
 
@@ -420,7 +404,6 @@ class _Placeholder extends StatelessWidget {
   );
 }
 
-/// 快 / 适中 / 耐心, for 停顿多久算说完 here and in the settings.
 List<PillSegment<CallPause>> callPauseSegments(L10n l10n) => [
   PillSegment(CallPause.quick, l10n.speechCallPauseQuick),
   PillSegment(CallPause.normal, l10n.speechCallPauseNormal),

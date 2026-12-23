@@ -18,8 +18,6 @@ export async function until(predicate) {
   assert.fail('fixture observation did not arrive');
 }
 
-// The guest/native boundary is an explicit test double. Both endpoints really
-// are net.Socket objects; the production controller/backend decode all bytes.
 export class GuestPeer extends EventEmitter {
   commands = []; sequence = 0; epoch = undefined; buffer = '';
   constructor(socket) {
@@ -78,8 +76,6 @@ export async function ownerFixture(t, { progress = () => {}, open = true, joinBa
   let created = 0, stopped = 0, joined = 0, owner;
   const options = { directory: data, nativeLibraryDirectory: '/trusted/native', manifest, onProgress: progress };
   const internals = {
-    // The session/guest are explicit controlled boundaries; exclusion is the
-    // real linked native flock also used by production, never a JS mutex.
     lockExclusive: process._linkedBinding('dsh_ohos_publication').lockExclusive,
     download: { fetch: async () => new Response(archive, { status: 200 }) },
     createSession(configPath) {

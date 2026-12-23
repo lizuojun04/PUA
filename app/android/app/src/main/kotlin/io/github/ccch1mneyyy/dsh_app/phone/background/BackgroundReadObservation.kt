@@ -7,12 +7,10 @@ import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 
-/** Optional traversal facts. Missing, oversized or malformed metadata leaves coverage unknown. */
 internal object BackgroundReadObservation {
     private const val MAX_BYTES = 64 * 1024
     private const val MAX_NODES = 600
 
-    /** The same emitted prefix defines both ids and the regions whose output was omitted. */
     fun encodePrefix(builder: NativeReadObservation.Builder, nodes: List<Int>, count: Int): ByteArray? {
         if (count !in 0..nodes.size || nodes.any { it < 0 }) return null
         for ((index, node) in nodes.withIndex()) {

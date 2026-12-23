@@ -1,14 +1,3 @@
-// A tap on a plugin's native control and what it may do next
-// (docs/design/native-plugins-protocol.md), plus ui.json's own actions, which run through the same hands.
-//
-// - A control with a static effect runs it here and never asks the plugin.
-// - Otherwise the tap goes to the plugin (`invoke`); what comes back is read
-//   against the whitelist and runs only within 3 s of the tap — except data
-//   updates. While the call is out, the control shows it is working.
-// - `insert` fills the composer and never sends. `link` asks every time,
-//   naming the host. `command` needs an open conversation.
-// - A plugin that reads the draft, the clipboard or the message asks once.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -40,30 +29,18 @@ import '../../settings/settings_screen.dart';
 import 'native_panel.dart';
 import 'native_voice_consent.dart';
 
-/// The composer a tap may write into: the chat screen lends its own.
 abstract interface class NativeComposerHost {
-  /// The conversation on screen; null on the new-chat screen.
   String? get sessionId;
 
-  /// Identity of this draft's ownership, retired when the page or client
-  /// changes, including leaving and returning to the same conversation.
-  /// Editing the text within that ownership does not change it.
   Object get draftOwner;
 
-  /// What is typed right now.
   String get draft;
 
-  /// Puts [text] in at the caret (as a word of its own) and focuses the
-  /// field. Never sends.
   void insert(String text);
 
-  /// The chat screen's context while it is mounted: where a tap made in a
-  /// sheet that has since closed carries on.
   BuildContext? get context;
 }
 
-/// Hands the chat screen's composer (and its [ref], for controls drawn by
-/// plain widgets such as a reply's menu) to the plugin controls below it.
 class NativeComposerScope extends InheritedWidget {
   const NativeComposerScope({super.key, required this.host, required this.ref, required super.child});
 
@@ -78,32 +55,23 @@ class NativeComposerScope extends InheritedWidget {
   bool updateShouldNotify(NativeComposerScope oldWidget) => !identical(oldWidget.host, host);
 }
 
-// ── Controls at work ─────────────────────────────────────────────────────────
 
-/// Which control a tap came from: one per plugin control (per reply for
-/// message-menu items, per conversation for session actions).
 String nativeControlKey(String package, NativeSurface surface, String id, {String? messageId, String? sessionId}) {
   final item = surface == NativeSurface.sessionActions ? sessionId : messageId;
   return '$package|${surface.wire}|$id|${item ?? ''}';
 }
 
-/// A control whose tap is still out.
 @immutable
 class NativeWork {
   const NativeWork({this.label, this.cancel, this.owner});
 
-  /// Identity of this invocation; an obsolete completion cannot finish its successor.
   final Object? owner;
 
-  /// What the plugin says it is doing, if anything.
   final String? label;
 
-  /// Drops a deferred result (v1.1); null while the call itself is out.
   final VoidCallback? cancel;
 }
 
-/// Controls at work right now (their capsule shows a ring; a second tap is
-/// not sent).
 class NativeWorkController extends Notifier<Map<String, NativeWork>> {
   @override
   Map<String, NativeWork> build() {
@@ -127,12 +95,8 @@ class NativeWorkController extends Notifier<Map<String, NativeWork>> {
 
 final nativeWorkProvider = NotifierProvider<NativeWorkController, Map<String, NativeWork>>(NativeWorkController.new);
 
-/// The work behind [key], if any.
 final nativeWorkOfProvider = Provider.family<NativeWork?, String>((ref, key) => ref.watch(nativeWorkProvider)[key]);
 
-/// One invocation belongs to the host, bridge, stream and surface that sent it.
-/// A refresh in its own valid response may advance the surface generation;
-/// unrelated refreshes/reconnects invalidate every later response from it.
 class _NativeInvokeGuard {
   _NativeInvokeGuard(this.ref, this.package, this.client, this.target, this.stillCurrent)
     : host = ref.read(activeHostProvider) {
@@ -176,13 +140,9 @@ class _NativeInvokeGuard {
   }
 }
 
-// ── Taps ─────────────────────────────────────────────────────────────────────
 
-/// Toasts per plugin, at most one every 2 s.
 final _toasts = ToastThrottle();
 
-/// A tap on [action] (a capsule or a message-menu item). [message] is the
-/// reply's text, sent only to a plugin that wants it.
 Future<void> runNativeAction(
   BuildContext context,
   WidgetRef ref,
@@ -195,8 +155,6 @@ Future<void> runNativeAction(
   if (!context.mounted || !ref.context.mounted) return;
   composer ??= NativeComposerScope.maybeOf(context);
   final targetComposer = composer;
-  // A capsule/menu closure can still carry the previous session before the
-  // next frame. Do not send that scope with the new composer's contents.
   if (targetComposer != null && targetComposer.sessionId != scope.sessionId) return;
   final owner = targetComposer?.draftOwner;
   final host = ref.read(activeHostProvider);
@@ -244,14 +202,6 @@ Future<void> runNativeAction(
   );
 }
 
-/// Sends a tap on [package]'s control [id] on [surface] to the plugin and
-/// runs what comes back. In a panel, [id] is the panel's id, [action] the
-/// view control's action and [value] its arguments; [target] is the panel a
-/// `patch` / `refresh` lands on. [stillCurrent] may additionally bind the call
-/// to its initiating widget identity. [gestureAt] retains a queued action's
-/// original tap time; dispatch never grants a new gesture. Without a fresh
-/// gesture, only data effects may run. Obsolete responses have no effects and
-/// return false; a valid answer returns true.
 Future<bool> runNativeTap(
   BuildContext context,
   WidgetRef ref, {
@@ -296,7 +246,6 @@ Future<bool> runNativeTap(
   if (!guard.current) return false;
   final owner = Object();
 
-  // What may travel with this tap, after asking once.
   final wants = switch (surface) {
     NativeSurface.composerActions ||
     NativeSurface.composerTools => {if (plugin.wantsDraft) 'draft', if (plugin.wantsClipboard) 'clipboard'},
@@ -316,12 +265,9 @@ Future<bool> runNativeTap(
   String? clipboard;
   if (wants.contains('clipboard')) {
     if (ref.read(operatingSystemProvider) == 'ohos') {
-      // 允许 above only said what may travel with a tap; the system's own button
-      // still grants this read, and pressing it is the gesture from here on.
       final result = await ref.read(pasteReaderProvider).begin().finish();
       if (!context.mounted || !guard.current) return false;
       if (pasteFailureText(result) case final message?) _toast(context, message);
-      // An empty clipboard goes on without one, as on Android; the rest end the tap.
       if (result.status != PasteStatus.text && result.status != PasteStatus.empty) return false;
       clipboard = result.text;
       tappedAt = clock();
@@ -336,10 +282,8 @@ Future<bool> runNativeTap(
   }
 
   work.start(control, NativeWork(owner: owner));
-  // A connection for a deferred result to come back on (v1.1).
   final stream = ref.read(nativeStreamProvider);
   try {
-    // Quick on the device's own engine; the tap's 3 s include it.
     final conn = await stream?.hold(timeout: const Duration(seconds: 1));
     if (!context.mounted || !guard.current) return false;
     guard.stream = stream;
@@ -385,10 +329,6 @@ Future<bool> runNativeTap(
   }
 }
 
-/// Hands back the file requests of an answer nobody acts on (the panel went
-/// away meanwhile): the bridge gave them out already, and the next pick on the
-/// connection would wait for them. execute closes them as cancelled before
-/// any picker opens.
 Future<void> _releaseFiles(
   NativeFileCoordinator? files,
   List<NativeEffect> effects,
@@ -437,7 +377,6 @@ Future<bool> _invoke(
   final diagnostics = ref.read(nativeDiagnosticsProvider.notifier);
   final work = ref.read(nativeWorkProvider.notifier);
   final clock = ref.read(nativeClockProvider);
-  // Read now: the panel may be gone (and its ref with it) when the answer comes.
   final files = ref.read(nativeFileCoordinatorProvider);
   final DshGoInvokeResult result;
   final invokedAt = clock();
@@ -469,7 +408,6 @@ Future<bool> _invoke(
 
   final issues = [for (final i in result.issues) NativeIssue.fromBridge(i)];
   final arrived = clock();
-  // v1.2 capability effects go their own way (below); the rest as in v1.1.
   final requestedCapabilities = [
     for (final e in result.effects)
       if (NativeCapabilityEffect.isType(e['type'])) e,
@@ -537,8 +475,6 @@ Future<bool> _invoke(
       );
       if (selected == null || !current() || !context.mounted) continue;
       issues.addAll(selected.issues.map(NativeIssue.fromBridge));
-      // The system chooser may take minutes. Its callback is data-only and cannot
-      // inherit the original gesture to open another picker or launch a command.
       for (final returned in parseNativeEffects(selected.effects, issues)) {
         if (!current()) break;
         if (returned is PatchEffect || returned is RefreshEffect) {
@@ -569,10 +505,6 @@ Future<bool> _invoke(
       if (current() && context.mounted) _toast(context, message);
     }
   }
-  // Only an immediate answer starts audio, listening or a caption: never a
-  // static effect, never a deferred result. The 3 s window counts to the
-  // answer's arrival, not to the end of a consent question — which comes
-  // first, before anything starts playing.
   if (!guard.current) return false;
   bool? mayListen;
   if (capabilityEffects.any((e) => e['type'] == 'voice' && e['op'] == 'start') && context.mounted) {
@@ -600,10 +532,6 @@ Future<bool> _invoke(
   if (!guard.current) return false;
   diagnostics.report(package, '/runtime/$id', issues);
 
-  // A pending acknowledgement must itself arrive in the original tap window
-  // before its later result can inherit gesture effects. Data remains allowed.
-  // Deferred (v1.1): the control stays at work until the result comes on
-  // the stream, or is void; a tap on it (or 取消) drops it.
   final pending = result.pending;
   if (pending == null || stream == null) return true;
   var cancelled = false;
@@ -613,7 +541,6 @@ Future<bool> _invoke(
   }
 
   work.start(control, NativeWork(label: pending.label, cancel: cancel, owner: owner));
-  // No control on screen to show it (a menu item, the strip): a note does.
   final note = !authorisedResponse || surface == NativeSurface.composerActions || !context.mounted
       ? null
       : ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -628,7 +555,6 @@ Future<bool> _invoke(
   if (context.mounted) note?.close();
   work.finish(control, owner: owner);
   if (!guard.current) return false;
-  // The control's own context may be gone (a closed menu): the chat's stays.
   final host = context.mounted ? context : composer?.context;
   switch (outcome) {
     case DshGoDone(effects: final done, issues: final dropped):
@@ -670,7 +596,6 @@ Future<bool> _invoke(
   return true;
 }
 
-/// A `context` field is at most 16 KiB of UTF-8 (protocol §1.4).
 String? _cap(String? text) {
   if (text == null || text.isEmpty) return null;
   const max = 16 * 1024;
@@ -686,8 +611,6 @@ String? _cap(String? text) {
   return String.fromCharCodes(runes.take(end));
 }
 
-/// The surface a data effect lands on: the named panel (in the tapped one's
-/// scope), else the tapped one.
 NativeSurfaceController? _dataEffect(
   WidgetRef ref,
   NativePlugin plugin,
@@ -717,7 +640,6 @@ NativeSurfaceController? _dataEffect(
   return null;
 }
 
-/// The surface key of [panel] in [scope].
 NativeSurfaceKey nativePanelKey(NativePanel panel, DshGoScope scope) => NativeSurfaceKey(
   package: panel.package,
   surface: NativeSurface.panel,
@@ -773,9 +695,7 @@ Future<void> _runEffect(
   }
 }
 
-// ── Shared with ui.json ──────────────────────────────────────────────────────
 
-/// Runs a ui.json control's [action] (`send`, `open`, `command`, `link`).
 Future<void> runUiAction(BuildContext context, WidgetRef ref, UiAction action) async {
   Feel.tick();
   final composer = NativeComposerScope.maybeOf(context);
@@ -792,8 +712,6 @@ Future<void> runUiAction(BuildContext context, WidgetRef ref, UiAction action) a
   }
 }
 
-/// Into the chat composer, never sent: the lent one when there is one, else
-/// back to the chat with it.
 void insertIntoComposer(
   BuildContext context,
   WidgetRef ref,
@@ -812,7 +730,6 @@ void insertIntoComposer(
   inserts.request(ComposerInsert(token: text, sessionId: sessionId));
 }
 
-/// `/name args` in [sessionId]; a short note without an open conversation.
 Future<void> runComposerCommand(BuildContext context, WidgetRef ref, String line, {String? sessionId}) async {
   if (sessionId == null) {
     _toast(context, context.l10n.plugslotsNeedsChat);
@@ -821,7 +738,6 @@ Future<void> runComposerCommand(BuildContext context, WidgetRef ref, String line
   await ref.read(chatProvider(sessionId).notifier).runCommand(line);
 }
 
-/// An app page by its ui.json / 全部功能 id, `new-chat` or `settings`.
 Future<void> openNativePage(
   BuildContext context,
   WidgetRef ref,
@@ -830,13 +746,11 @@ Future<void> openNativePage(
   VoidCallback? onReveal,
 }) async {
   final os = ref.read(operatingSystemProvider);
-  // On HarmonyOS, Android's own pages lead to its form of them; with none, say so.
   final page = os == 'ohos' ? SettingsIndex.ohosLink(id) : id;
   if (!ref.read(androidSystemFeaturesProvider) && SettingsIndex.androidOnlyLink(page, ios: os == 'ios')) {
     _toast(context, context.l10n.harmonyPageUnavailable);
     return;
   }
-  // A page only HarmonyOS has is no page at all elsewhere.
   if (os != 'ohos' && SettingsIndex.ohosOnlyLink(page)) return;
   final navigator = Navigator.of(context);
   switch (page) {
@@ -852,7 +766,6 @@ Future<void> openNativePage(
   }
   final item = [for (final section in featureSections) ...section.items].where((i) => i.id == page).firstOrNull;
   if (item == null) {
-    // Settings left 全部功能 for 设置; their ids still open the same page.
     if (settingsPageForLink(page, sessionId: sessionId) case final settings? when context.mounted) {
       await navigator.push(MaterialPageRoute<void>(builder: (_) => settings));
     }
@@ -872,7 +785,6 @@ Future<void> openNativePage(
   }
 }
 
-/// An https page in the browser, after a confirmation that names its host.
 Future<void> openConfirmedLink(BuildContext context, Uri url, {bool Function()? stillCurrent}) async {
   if (url.scheme != 'https') return;
   final l10n = context.l10n;

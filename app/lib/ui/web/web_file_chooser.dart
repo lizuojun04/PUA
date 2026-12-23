@@ -6,11 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-/// A document chooser belongs to the document that requested it. Navigation,
-/// a renderer loss or disposal retires it even if Android returns a file later.
-/// The platform returns temporary content URIs (on HarmonyOS the system
-/// picker's `file://docs/…` and `file://media/…`), without copying file contents
-/// into Dart or granting the page access to app-private filesystem paths.
 class WebFileChooser {
   WebFileChooser({MethodChannel? channel, bool? ohos, this._canChoose})
     : _channel = channel ?? const MethodChannel('dsh/web-files'),
@@ -31,8 +26,6 @@ class WebFileChooser {
         (params) => choose(params, webViewId: platform.webViewIdentifier, currentUrl: controller.currentUrl),
       );
     } else if (_ohos) {
-      // oh-flutter's controller has the same method and fields, but its package
-      // is only in the HarmonyOS build.
       final dynamic ohos = platform;
       await ohos.setOnShowFileSelector(
         (dynamic params) => choose(
@@ -55,8 +48,6 @@ class WebFileChooser {
     required int webViewId,
     required Future<String?> Function() currentUrl,
   }) async {
-    // A file upload never creates/overwrites a local file. Capture is a hint:
-    // use the system document UI without silently acquiring camera/mic access.
     if (_disposed || _busy || _canChoose?.call() == false || params.mode == FileSelectorMode.save) return const [];
     _busy = true;
     final generation = _generation;
@@ -80,14 +71,10 @@ class WebFileChooser {
       final after = await currentUrl();
       if (!current() || after != url) return const [];
       if (files == null || files.isEmpty) return const [];
-      // Native also validates grants/providers. Never hand an app-private path
-      // or a malformed plugin response to the WebView.
       if (!files.every(_grantedUri)) return const [];
       if (params.mode == FileSelectorMode.open && files.length != 1) return const [];
       return files;
     } on Object {
-      // The WebChromeClient must always receive an answer, including when a
-      // renderer/platform disappears while either URL or chooser is pending.
       return const [];
     } finally {
       if (_owner == owner) _owner = null;

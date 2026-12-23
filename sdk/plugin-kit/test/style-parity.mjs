@@ -1,5 +1,3 @@
-// One JSON batch for the Dart/JS diagnostic parity test. No expected results
-// are generated or committed: both live parsers consume the same inputs.
 import { readFileSync } from 'node:fs'
 import { checkView } from '../lib/view-check.js'
 import { readableColor } from '../lib/style-check.js'

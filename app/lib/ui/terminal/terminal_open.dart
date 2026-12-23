@@ -1,6 +1,3 @@
-// Opening the terminal from anywhere, the same way: from a DSH chat, an
-// external agent's chat, or a place that shows a command to run on the Host.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -17,14 +14,8 @@ import '../common/app_dialog.dart';
 import '../theme/app_icons.dart';
 import 'terminal_page.dart';
 
-/// [path] as one word for a POSIX shell.
 String shellQuoted(String path) => "'${path.replaceAll("'", r"'\''")}'";
 
-/// Opens the terminal: in [cwd] when given, with [command] typed but not run
-/// (the person presses Enter). In a DSH chat ([sessionId]) it is that chat's
-/// terminal. Outside one it is the Host's own, started in [cwd]; a Host
-/// without those lends the terminal of the DSH chat last open on it (or of a
-/// new one), and `cd` is typed to get to [cwd].
 Future<void> openTerminal(
   BuildContext context,
   WidgetRef ref, {
@@ -40,7 +31,6 @@ Future<void> openTerminal(
   final ssh = host.kind == HostKind.ssh ? ref.read(hostsProvider).sshById(host.id) : null;
   final system = ssh?.auth == SshAuthMethod.openSsh;
   if (sessionId == null && Platform.isLinux && (host.isThisComputer || system)) {
-    // AgentHub-only hosts don't have a DSH PTY. Never execute supplied text.
     if (typed != null) {
       final copy = await showAppDialog<bool>(
         context: context,
@@ -127,7 +117,6 @@ Future<bool> launchLinuxTerminal(String? cwd, {List<String>? programs, String? a
       unawaited(process.stdin.close());
       unawaited(process.stdout.drain<void>());
       unawaited(process.stderr.drain<void>());
-      // Some launchers hand off to another process and quit immediately.
       if (await process.exitCode.timeout(const Duration(milliseconds: 450), onTimeout: () => 0) == 0) return true;
     } on ProcessException {
       continue;

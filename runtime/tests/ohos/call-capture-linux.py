@@ -41,7 +41,6 @@ def main():
                 'OhosPcmStream', 'PcmByteQueue', 'HmsTextToSpeechKit',
                 'PcmStreamTypes', 'OhosSpeechPlayback', 'HmsKits', 'HmsSpeechKit', 'HmsAsrLease']]
     reference = repo / 'app/android/app/src/main/kotlin/ai/dsh/go/SpeechPlugin.kt'
-    # Android is a read-only method-name oracle for speech-call-channel.test.mjs.
     if not reference.exists():
         reference = next((repo / 'app/android').rglob('SpeechPlugin.kt'))
     sources = sorted(set(drivers + products + [reference]))

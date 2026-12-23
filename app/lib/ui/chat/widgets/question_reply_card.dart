@@ -6,7 +6,6 @@ import '../../theme/theme.dart';
 import '../secret_mask.dart';
 import '../tool_view.dart';
 
-/// Readable answers from the saved tool result; no optimistic user message.
 class QuestionReplyCard extends StatelessWidget {
   const QuestionReplyCard({super.key, required this.replies});
 

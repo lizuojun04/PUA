@@ -21,11 +21,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[3]
 AMALGAMATION_SHA256 = '0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9'
 VERSION, VERSION_DIR = '3.54.1', 'sqlite-amalgamation-3540100'
-# The package's defaults minus what only Windows means: localtime_s is the MSVC CRT form
-# (musl has localtime_r); defaults(windows) adds SQLITE_API=__declspec(dllexport) there.
 WINDOWS_ONLY = {'SQLITE_HAVE_LOCALTIME_S', 'SQLITE_API'}
-# Used symbols a define gates. The package asks sqlite3_compileoption_used before calling
-# them, and its own prebuilt libraries leave the define off too.
 GATED = {'sqlite3_column_table_name': 'SQLITE_ENABLE_COLUMN_METADATA'}
 
 
@@ -115,7 +111,6 @@ def main():
         work = Path(temporary)
         source = work / VERSION_DIR
         source.mkdir()
-        # Only the two files the build reads, by exact name; nothing else leaves the archive.
         with zipfile.ZipFile(zipped) as archive:
             for name in ('sqlite3.c', 'sqlite3.h'):
                 (source / name).write_bytes(archive.read(f'{VERSION_DIR}/{name}'))
@@ -127,14 +122,12 @@ def main():
         if missing:
             raise SystemExit(f'build-sqlite: SQLite {VERSION} does not provide {missing}, which sqlite3 {version} uses')
 
-        # The hook's Linux version script: every used symbol global, everything else local.
         script = work / 'sqlite.map'
         script.write_text('{\n  global:\n' + ''.join(f'    {name};\n' for name in used) + '  local:\n    *;\n};\n')
         binary = work / 'libsqlite3.so'
         command = [str(clang), '--target=aarch64-linux-ohos', f'--sysroot={sdk / "sysroot"}',
                    '-shared', '-fPIC', '-O2', '-g0', f'-ffile-prefix-map={work}=.',
                    *[f'-D{name}' if value is None else f'-D{name}={value}' for name, value in defines],
-                   # The hook's Linux hardening and section flags, as native_toolchain_c passes them.
                    '-ffunction-sections', '-fdata-sections', '-fstack-protector-strong',
                    '-fstack-clash-protection', '-D_FORTIFY_SOURCE=2', '-mbranch-protection=standard',
                    '-Wl,-Bsymbolic', f'-Wl,--version-script={script}', '-Wl,--undefined-version',
@@ -143,8 +136,6 @@ def main():
                    '-o', str(binary)]
         subprocess.run(command, check=True, cwd=work)
         subprocess.run([str(strip), str(binary)], check=True)
-        # hvigor strips every library again with --keep-section=.permission; audit-hap holds the
-        # HAP's copy to these exact bytes, so that pass has to be a no-op.
         again = work / 'restripped.so'
         subprocess.run([str(strip), '--keep-section=.permission', str(binary), '-o', str(again)], check=True)
         if again.read_bytes() != binary.read_bytes():

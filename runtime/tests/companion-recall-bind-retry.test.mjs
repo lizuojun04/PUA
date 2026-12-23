@@ -1,5 +1,3 @@
-// Real Agent/Session/LLM services; only marker filesystem failures and the
-// synthetic model transport are controlled by this fixture.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as fs from 'node:fs/promises';
@@ -116,11 +114,9 @@ integration('a bound route cannot refresh its identity or reuse an old physical 
   };
   await f.send(agent, 'Establish a real physical admission.');
   assert.equal(f.requests.length, 1);
-  assert.equal(admissions.length, 2); // logical admission, then the physical POST
+  assert.equal(admissions.length, 2);
   const admission = admissions.at(-1);
   f.replaceRegistration();
-  // Call the adapter before capability/status can retire the old binding.
-  // A blanket resnapshot here would revive the old route and is forbidden.
   await assert.rejects(f.adapter.resolveTarget(agent.id), code('adapter-unavailable'));
   assert.equal((await f.coordinator.status(binding.bindingId)).status, 'retired');
   await assert.rejects(f.coordinator.admit({ ...admission.input, attemptId: 'late-physical-attempt' }), code('retired'));

@@ -1,4 +1,3 @@
-// Actual product ETS after TypeScript erasure; OS and Flutter are explicit test doubles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import fs from 'node:fs';
@@ -46,7 +45,6 @@ function fixture({ start = () => Promise.resolve(), zone = () => 'Asia/Shanghai'
       if (name === '@ohos.util') return { default: { TextEncoder: class {
         encodeInto(value) { return new TextEncoder().encode(value); }
       } } };
-      // Its own channel test: frame-rate-channel.test.mjs.
       if (name === './OhosFrameRate') return { OhosFrameRateKeeper: class { close() {} setVisible() {} } };
       throw new Error(`Unexpected runtime import ${name}`);
     },

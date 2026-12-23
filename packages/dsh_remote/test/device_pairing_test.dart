@@ -5,7 +5,6 @@ import 'package:dsh_remote/dsh_remote.dart';
 import 'package:dsh_remote/src/util/bytes.dart' show fromBase64Url, toBase64Url;
 import 'package:test/test.dart';
 
-/// Upstream `fixtures/pairing/v1/proof.json` (public test keys only).
 final Map<String, Object?> vectors =
     jsonDecode(File('test/fixtures/pairing/proof_v1.json').readAsStringSync()) as Map<String, Object?>;
 

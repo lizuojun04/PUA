@@ -28,8 +28,6 @@ void main() {
     final attempt = await h.attempt(fault);
     final bytesAfterFault = await h.file.readAsBytes();
 
-    // Reuse a returned owner, or reopen after failure releases the root.
-    // Both products then perform the same successful public update.
     h.engine = attempt.engine ?? await h.openFresh();
     await h.engine.setSettings({
       'recovery': {'B': true},
@@ -37,8 +35,6 @@ void main() {
     await h.reopen();
     final settings = await h.engine.readSettings();
 
-    // First defect-specific oracle: old code returns an empty owner and
-    // commits B-only / empty globals over the original successful saves.
     expect(
       <String, Object?>{
         'faultOpenReturned': attempt.engine != null,
@@ -102,8 +98,6 @@ void main() {
     await h.engine.setGlobalVariables(globals);
     await h.engine.close();
 
-    // Add only a UTF-8 byte-order mark to JSON committed through public APIs.
-    // Quoted BOM keys and values are distinct from this encoding prefix.
     final committed = await h.file.readAsBytes();
     await h.file.writeAsBytes([0xef, 0xbb, 0xbf, ...committed], flush: true);
     final saved = await h.file.readAsBytes();
@@ -157,8 +151,6 @@ void main() {
       await _rejectAndRecover(h, saved, _ReadFault(h.file, readError: error, typeResult: type), error);
     }
 
-    // The directory control uses the real filesystem, with the committed
-    // document retained intact and restored only after any owner has closed.
     final retained = await h.file.rename('${h.file.path}.retained');
     final obstruction = Directory(h.file.path);
     late final _OpenAttempt attempted;
@@ -252,7 +244,6 @@ class _Fixture {
         error = caught;
       }
     });
-    // Own every returned engine before an assertion can fail.
     final accepted = opened;
     if (accepted != null) {
       engine = accepted;

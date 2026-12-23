@@ -6,11 +6,6 @@ class _SPresetUndefined {
   const _SPresetUndefined();
 }
 
-/// Runs at the GENERATE_AFTER_DATA boundary, before provider post-processing.
-/// historyIds identifies the assembler's complete chatHistory collection.
-/// A caller whose remaining conversion is a no-op can retain a postprocessor's
-/// arbitrary JSON message array in the request body. Its typed admission
-/// snapshot remains [input]; no primitive is recast as a fabricated message.
 Future<List<PromptSegment>> spresetSquashSegments(
   List<PromptSegment> input,
   SPresetConfig config,
@@ -483,9 +478,6 @@ List<Object?> spresetStops(SPresetConfig config, List<Object?> stops) {
   return data['stop']! as List<Object?>;
 }
 
-/// The source event mutates the request: absence/falsy stop and an existing
-/// (even empty) array take different branches. JSON string stops use substring
-/// includes and Unicode iteration, not array-only validation.
 void spresetApplyStops(SPresetConfig config, Map<String, Object?> data) {
   final settings = config.chatSquash;
   if (!presetTruthy(settings['enabled']) || !presetTruthy(settings['enable_stop_string'])) return;

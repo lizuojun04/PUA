@@ -1,11 +1,9 @@
-// Open-Meteo client: city name -> daily forecast. No API key. Data CC BY 4.0
 // (https://open-meteo.com/en/license); the card credits the source.
 
 const GEOCODE = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST = 'https://api.open-meteo.com/v1/forecast'
 const TIMEOUT_MS = 12000
 
-/** Clamp the requested day count to what the card shows well (1–7). */
 export function clampDays(days) {
   if (!Number.isInteger(days)) return 3
   return Math.min(7, Math.max(1, days))
@@ -20,12 +18,6 @@ async function getJson(url, fetchImpl, signal) {
   return res.json()
 }
 
-/**
- * Look up a city and fetch its daily forecast.
- * @param {{ city: string, days?: number, language?: 'zh' | 'en' }} args
- * @param {{ fetch?: typeof fetch, signal?: AbortSignal }} [options]
- * @returns {Promise<import('./view.js').Forecast>}
- */
 export async function fetchForecast(args, options = {}) {
   const fetchImpl = options.fetch ?? globalThis.fetch
   const language = args.language === 'en' ? 'en' : 'zh'

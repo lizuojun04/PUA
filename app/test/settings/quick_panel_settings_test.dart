@@ -1,8 +1,3 @@
-// 设置 › 界面 › 左滑快捷入口: the switch, and the sheet that picks and orders
-// the destinations. What's stored is the destinations' names, in order.
-//
-//   flutter test test/settings/quick_panel_settings_test.dart
-
 import 'package:dsh_app/state/quick_panel_state.dart';
 import 'package:dsh_app/ui/settings/interface_page.dart';
 import 'package:dsh_app/ui/settings/quick_panel_items_sheet.dart';
@@ -24,7 +19,6 @@ Future<void> _pump(WidgetTester tester) => engine.pumpPage(
   tester,
   const InterfacePage(),
   overrides: engine.engineOverrides(DshClient.withCarrier(engine.FakeSettingsHost())),
-  // Tall enough for the rows under 精简模式 to be built.
   height: 2200,
 );
 
@@ -38,7 +32,6 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Future<void> _openSheet(WidgetTester tester) async {
-  // At 320 dp and 1.3× text the row is below what the list has built yet.
   final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
   await tester.scrollUntilVisible(find.byKey(_itemsRow), 200, scrollable: page.first);
   await tester.ensureVisible(find.byKey(_itemsRow));
@@ -52,7 +45,6 @@ Finder _inSheet(Finder finder) => find.descendant(of: find.byType(QuickPanelItem
 
 Finder _sheetRow(DrawerDestination destination) => _inSheet(find.byKey(ValueKey(destination)));
 
-/// The rows from top to bottom.
 List<DrawerDestination> _rows(WidgetTester tester) {
   final rows = [...DrawerDestination.values]
     ..sort((a, b) => tester.getTopLeft(_sheetRow(a)).dy.compareTo(tester.getTopLeft(_sheetRow(b)).dy));
@@ -62,8 +54,6 @@ List<DrawerDestination> _rows(WidgetTester tester) {
 Future<List<String>?> _stored() async =>
     (await SharedPreferences.getInstance()).getStringList(QuickPanelController.itemsKey);
 
-/// Lifts [destination] by its handle and drops it [rows] rows down (up when
-/// negative), in small steps.
 Future<void> _drag(WidgetTester tester, DrawerDestination destination, int rows) async {
   final handle = find.descendant(of: _sheetRow(destination), matching: find.byIcon(AppIcons.dragHandle));
   final finger = await tester.startGesture(tester.getCenter(handle));
@@ -137,7 +127,6 @@ void main() {
       DrawerDestination.remote,
     ]);
 
-    // Unticked, a row stays where it is until the sheet is opened again.
     expect(_rows(tester).take(2), [DrawerDestination.plugins, DrawerDestination.engine]);
     await tester.tap(_sheetRow(DrawerDestination.engine));
     await _settle(tester);
@@ -156,7 +145,6 @@ void main() {
     expect(_rows(tester).take(3), [DrawerDestination.settings, DrawerDestination.plugins, DrawerDestination.engine]);
     expect(await _stored(), ['settings', 'plugins', 'engine']);
 
-    // An unticked row moved up, then ticked, takes the place it was put in.
     await _drag(tester, DrawerDestination.features, -5);
     expect(_rows(tester).take(3), [DrawerDestination.settings, DrawerDestination.features, DrawerDestination.plugins]);
     expect(await _stored(), ['settings', 'plugins', 'engine']);

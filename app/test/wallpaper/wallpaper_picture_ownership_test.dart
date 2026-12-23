@@ -20,7 +20,6 @@ void main() {
         pixelRatio: 1,
         look: WallpaperLook.forAccent(AppAccent.mist, ui.Brightness.light),
       );
-      // 32 * 24 is below the renderer's 1 << 17 compute threshold.
       final renderer = WallpaperRenderer();
       final previousCreate = ui.Picture.onCreate;
       final previousDispose = ui.Picture.onDispose;

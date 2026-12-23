@@ -1,10 +1,3 @@
-// 「跳到这一轮」 and a message's time on a tap, on the real chat screen: a turn
-// picked in 对话详情's trajectory lands with its prompt just under the header,
-// whether it is on screen (a glide), far up the list (a fade across) or not
-// loaded yet (older pages first); the page over the chat steps back for it.
-// A tap on a message opens one quiet line with its time, one message at a
-// time.
-
 import 'package:dsh_app/state/chat_reveal.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -48,13 +41,10 @@ Future<ProviderContainer> _pump(WidgetTester tester, ChatState state, {List<Over
   return _container(tester);
 }
 
-/// Where [text] starts, from the top of the screen.
 double _top(WidgetTester tester, String text) => tester.getTopLeft(find.text(text)).dy;
 
-/// The header's bottom edge: what the list scrolls under.
 double _headerBottom(WidgetTester tester) => tester.view.padding.top / tester.view.devicePixelRatio + 56;
 
-/// History before `Prompt 30` is still on the Host until [loadOlder] fetches it.
 class _PagedChat extends FakeChatController {
   _PagedChat() : super('p1', ChatState(items: _turns(30, 40), hasMoreHistory: true, loading: false));
 
@@ -97,7 +87,6 @@ void main() {
     testWidgets('a turn on screen: the list glides it up', (tester) async {
       await _pump(tester, ChatState(items: _turns(0, 30), loading: false));
       final container = _container(tester);
-      // Read back a little: the prompt sits low on the screen, room above it.
       await tester.drag(find.text('Prompt 28'), const Offset(0, 300));
       await pumpFrames(tester);
       expect(find.text('Prompt 28').hitTestable(), findsOneWidget);
@@ -105,8 +94,8 @@ void main() {
       expect(before, greaterThan(_headerBottom(tester) + 200));
 
       container.read(chatRevealProvider.notifier).reveal('s1', promptSeq: _prompt(28).seq, toTurn: true);
-      await tester.pump(); // Found; the glide starts after this frame.
-      await tester.pump(); // Its first tick is its start: nothing has moved yet.
+      await tester.pump();
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       final midway = _top(tester, 'Prompt 28');
       expect(midway, lessThan(before), reason: 'moving, not a cut');

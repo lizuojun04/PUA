@@ -13,8 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
 
-/// A [DshClient] that records the calls [ChatController.send] and the queue
-/// actions make, and plays back a scripted event stream.
 class _FakeClient extends DshClient {
   _FakeClient() : super(DshConnection(Uri.parse('http://127.0.0.1:9')));
 
@@ -25,11 +23,8 @@ class _FakeClient extends DshClient {
   final queue = <(String itemId, bool remove, bool steer)>[];
   var cancels = 0;
 
-  /// Every call in order: `upload:<name>`, `prompt:<mode>:<text>`, `cancel`,
-  /// `remove:<item>`, `steer:<item>`.
   final calls = <String>[];
 
-  /// Refuse inline images like DSH does for a text-only model (V4 Pro).
   bool textOnlyModel = false;
 
   bool uploadsAllowed = true;
@@ -42,7 +37,6 @@ class _FakeClient extends DshClient {
   Completer<void>? cancelResult;
   Object? responseError;
 
-  /// Holds the prompt's result until completed.
   Completer<String>? promptResult;
 
   @override
@@ -128,7 +122,6 @@ class _FakeClient extends DshClient {
     }
   }
 
-  /// Inbox items the agent already took (`updateQueue` answers not-found).
   final gone = <String>{};
 }
 
@@ -163,10 +156,7 @@ void main() {
         ),
       ],
     );
-    // Keep the controller alive and listening for the whole test.
     container.listen(chatProvider('s1'), (_, _) {});
-    // Real watch() always begins with a baseline. G54 now waits for it
-    // before admitting sends; this fake must model the same contract.
     client.events.add(
       SessionSnapshotEvent.fromJson('s1', {
         'header': {'id': 's1'},
@@ -185,8 +175,6 @@ void main() {
   });
 
   Future<void> inTestClock(WidgetTester tester) async {
-    // Build the event subscription inside this test's fake clock, so the
-    // normal 32ms publish timer is advanced by pump, never a wall wait.
     container.dispose();
     await client.events.close();
     client = _FakeClient();
@@ -342,9 +330,6 @@ void main() {
       await chat().send('之后再说', mode: SendMode.queue);
       expect(client.calls, ['prompt:queue:之后再说']);
 
-      // Only a prompt that arrives after the stopped turn has ended starts the
-      // next one: while it winds down, an interjection it hands back drops the
-      // wake (#1762).
       client.calls.clear();
       final sending = chat().send('停一下', mode: SendMode.interrupt, attachments: [file]);
       await waitForChat((next) => next.stopping);
@@ -393,8 +378,6 @@ void main() {
       await settle();
       expect(state().pending.single.mode, SendMode.steer);
 
-      // Back on screen or reconnected: a new follow makes this send the old
-      // one's business. Its answer can never be matched to the bubble again.
       client.events.add(SessionSyncEvent(SessionFollowEpoch()));
       await settle();
 
@@ -410,7 +393,6 @@ void main() {
       await settle();
       expect(state().pending.single.mode, SendMode.steer);
 
-      // The Host's own baseline says it holds nothing and never echoed it.
       client.events.add(
         SessionSnapshotEvent.fromJson('s1', {
           'header': {'id': 's1'},
@@ -468,8 +450,6 @@ void main() {
     });
 
     testWidgets('a turn still going after ten seconds gets the key back', (tester) async {
-      // Its own client and container, on the tester's fake clock. The chat
-      // controller watches the selected host, which reads saved preferences.
       SharedPreferences.setMockInitialValues({});
       final client = _FakeClient();
       final container = ProviderContainer(
@@ -538,7 +518,6 @@ void main() {
       'requestIds': client.prompts.map((p) => p.requestId).toList(),
       'images': client.imageData,
     };
-    // A complete synthetic-only line for the separate Node admission check.
     // ignore: avoid_print
     print('P179_RESULT ${jsonEncode(observation)}');
     expect(
@@ -640,7 +619,6 @@ void main() {
       client.promptError = null;
       expect(await chat().send('你好', attachments: [image]), isTrue);
       expect(client.prompts.last.requestId, requestId);
-      // Delivered: the next message is a new one.
       expect(await chat().send('你好', attachments: [image]), isTrue);
       expect(client.prompts.last.requestId, isNot(requestId));
     });
@@ -712,8 +690,6 @@ void main() {
       splice(removed: 1);
       await settle();
 
-      // Reconnected before the agent wrote it down: the Host's baseline has an
-      // empty inbox, because the claim moved the prompt into the agent.
       client.events.add(
         SessionSnapshotEvent.fromJson('s1', {
           'header': {'id': 's1'},
@@ -759,7 +735,6 @@ void main() {
         await settle();
         expect(state().pending.single.requestId, claimed, reason: 'Keep feedback while the hook is running.');
 
-        // A replayed older ending cannot settle a later claim.
         client.events.add(
           SessionLogEvent.fromJson({
             'seq': 0,
@@ -774,8 +749,6 @@ void main() {
         await settle();
         expect(state().pending.single.requestId, claimed);
 
-        // Identical content is a distinct request. It may still be in flight
-        // when the first prompt's plugin finishes without a user/message.
         await chat().send('!pwd', mode: SendMode.queue);
         final inFlight = client.prompts.last.requestId!;
         expect(inFlight, isNot(claimed));
@@ -866,8 +839,6 @@ void main() {
             expect(state().pending.single.attachments, [image, file]);
           }
           if (terminal.startsWith('restored-')) {
-            // Restored requests can later be consumed normally, without a
-            // stale failed/claimed mark resurrecting the recovery card.
             emit('turn/start', {'turn': 2});
             splice(removed: 1);
             emit('turn/end', {
@@ -1060,7 +1031,6 @@ void main() {
       expect(state().items.whereType<UserChatItem>().single.requestId, id);
       expect(await chat().send('retry accepted input'), isTrue);
       expect(client.prompts.map((prompt) => prompt.requestId), [id, id]);
-      // The real Host's idempotent response does not append a second echo.
       client.events.add(const SessionStatusEvent('s1', false));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 32));
@@ -1113,7 +1083,6 @@ void main() {
           'event': {'seq': ++seq, 'time': 1792700000000 + seq, 'type': type, 'data': data},
         };
         final records = [
-          // Replayed endings older than this request must not consume it.
           record('turn/end', {
             'turn': 0,
             'reason': {'kind': 'completed'},
@@ -1342,8 +1311,6 @@ void main() {
       expect(client.queue, [('q1', false, true), ('q2', true, false)]);
     });
 
-    // Withdrawn elsewhere (canceled), turned into a steer (canceled, then
-    // re-added to next-step) or claimed by the agent (no outcome).
     for (final outcome in ['canceled', 'steered', 'claimed']) {
       test('an inbox $outcome keeps the bubble only while it is due', () async {
         client.events.add(const SessionStatusEvent('s1', true));
@@ -1409,8 +1376,6 @@ void main() {
     });
   });
 
-  // DSH keeps the inbox across a stop but starts no turn for it: what waits
-  // goes again under its own request id, which wakes the agent.
   group('sending what waits right away', () {
     var seq = 0;
     Map<String, Object?> msg(String id, String text, String rpcId, {bool file = false}) => {
@@ -1446,9 +1411,6 @@ void main() {
 
     setUp(() => seq = 0);
 
-    /// A running turn with [steps] (interjections) and [turns] (queued)
-    /// sent from here and placed in the inbox as `i-<text>`; their request
-    /// ids in that order.
     Future<List<String>> waiting(List<String> steps, [List<String> turns = const []]) async {
       client.events.add(const SessionStatusEvent('s1', true));
       await waitForChat((next) => next.running);
@@ -1516,8 +1478,6 @@ void main() {
         },
         zoneSpecification: ZoneSpecification(
           createTimer: (self, parent, zone, duration, callback) {
-            // Running is published normally; only the following inbox batch
-            // arrives after the old fixture's fixed 60ms wait has elapsed.
             if (duration == const Duration(milliseconds: 32) && ++publishes == 2) {
               duration = const Duration(milliseconds: 120);
             }
@@ -1548,7 +1508,6 @@ void main() {
       client.events.add(const SessionStatusEvent('s1', false));
       expect(await sending, isEmpty);
       expect(client.calls, ['remove:i-用中文', 'cancel', 'prompt:steer:用中文']);
-      // Back in under a new request id: the Host would only acknowledge the old one.
       expect(client.prompts.last.requestId, isNot(ids.single));
       expect(state().stopping, isFalse);
     });
@@ -1558,23 +1517,19 @@ void main() {
       client.promptResult = Completer<String>();
       final sending = chat().sendNow(bubble('用中文'));
       await settle();
-      // The removal comes back as a canceled splice, like a withdrawal.
       splice('next-step', removed: 1, canceled: true);
       await settle();
       final out = state().pending.single;
       expect(out.requestId, ids.single);
       expect(out.inboxId, isNull);
       expect(out.mode, SendMode.now);
-      // Back before the inbox says so: still there.
       client.events.add(const SessionStatusEvent('s1', false));
       await settle();
-      // Back in under a new request id: the Host would only acknowledge the old one.
       final reissued = client.prompts.last.requestId!;
       expect(reissued, isNot(ids.single));
       client.promptResult!.complete(reissued);
       expect(await sending, isEmpty);
       await settle();
-      // The bubble follows it, and its echo lands there.
       expect(state().pending.single.requestId, reissued);
       splice('next-step', inserted: [msg('i2', '用中文', reissued)]);
       await settle();
@@ -1601,11 +1556,9 @@ void main() {
       await settle();
       client.calls.clear();
       expect(await sendNowAfterStop(bubble('看看这个')), isEmpty);
-      // Taking it out retired the receipt of the first upload.
       expect(client.calls, ['remove:i1', 'cancel', 'upload:notes.md', 'prompt:steer:看看这个']);
       expect(client.prompts.last.receipts, ['receipt-notes.md']);
       expect(client.prompts.last.images, 1);
-      // Back in under a new request id: the Host would only acknowledge the old one.
       expect(client.prompts.last.requestId, isNot(id));
     });
 
@@ -1697,7 +1650,6 @@ void main() {
       await waiting(['用中文']);
       client.promptError = const DshRemoteException('session/agent-busy', 'busy', {'reason': 'x'});
       final prompt = bubble('用中文');
-      // What DSH reports for the removal.
       splice('next-step', removed: 1, canceled: true);
       final lost = await sendNowAfterStop(prompt);
       expect([for (final p in lost) p.text], ['用中文']);
@@ -1710,7 +1662,6 @@ void main() {
       final ids = await waiting(['用中文']);
       client.promptError = const DshCarrierLostException('gone');
       expect(await sendNowAfterStop(bubble('用中文')), hasLength(1));
-      // It went back in under a new id; that one may have landed, so the retry keeps it.
       final reissued = client.prompts.last.requestId;
       expect(reissued, isNot(ids.single));
       client.promptError = null;
@@ -1739,16 +1690,13 @@ void main() {
       await publish();
       splice('next-turn', removed: 1, canceled: true);
       await publish();
-      // Ours while it is out: the bubble stays.
       expect(bubble('电脑上发的').requestId, 'other');
       client.events.add(const SessionStatusEvent('s1', false));
       await publish();
       client.promptResult!.complete('other');
       await sending;
       expect(client.calls, ['remove:i1', 'cancel', 'prompt:queue:电脑上发的']);
-      // Back in under a new request id: the Host would only acknowledge the old one.
       expect(client.prompts.last.requestId, isNot('other'));
-      // testWidgets checks pending timers before the outer tearDown runs.
       container.dispose();
     });
 
@@ -1764,7 +1712,6 @@ void main() {
       final ids = await waiting(['插话一', '插话二'], ['排队一', '排队二']);
       expect(await chat().cancel(), isEmpty);
       expect(client.calls, ['cancel', 'remove:i-排队二', 'prompt:queue:排队二']);
-      // Back in under a new request id: the Host would only acknowledge the old one.
       expect(client.prompts.last.requestId, isNot(ids.last));
     });
 

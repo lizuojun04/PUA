@@ -1,14 +1,5 @@
 // Portions derived from Libraries.dev Image (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// img-fx, pass 1 of the mosaic (IMGFX_PASS 1 in shaders.ts): the effect colour
-// of every cell, one fragment per cell, into a gridX×gridY image. With
-// u_raw = 1 it is instead the raw field (u_dotMode 0) the reveal mask and the
-// regenerate churn read back, one fragment per sample point.
-//
-// Only the three effect branches the bundled presets use are kept: 11 Nebula
-// (pixels-mechanic), 22 Chromium Flow (pixels-organic), 25 Gradient Sweep
-// (sweep-gradient). All bundled palettes have every alpha at 1, so the u_alphaN
-// weights are folded away. Coordinates follow WebGL: uv origin at the bottom left.
 
 #version 460 core
 
@@ -16,10 +7,10 @@
 
 precision highp float;
 
-uniform vec2 u_size;       // card size, logical px (the shader's CSS px)
-uniform vec2 u_target;     // render target size: the mosaic grid, or the sample edge
-uniform vec2 u_cells;      // mosaic grid (cells along x / y)
-uniform float u_raw;       // 0: cell field, 1: raw field sample
+uniform vec2 u_size;
+uniform vec2 u_target;
+uniform vec2 u_cells;
+uniform float u_raw;
 uniform float u_time;
 uniform float u_speed;
 uniform float u_effect;
@@ -145,7 +136,6 @@ vec3 computeEffect(vec2 uv, float aspect, float t) {
   int effect = int(u_effect + 0.5);
 
   if (effect == 11) {
-    // Nebula
     vec2 q = vec2(nfbm(p * 0.5 + vec2(t * 0.05, 0.0)), nfbm(p * 0.5 + vec2(0.0, t * 0.07)));
     vec2 r = vec2(nfbm(p * 0.6 + q * (1.0 + dist * 1.5) + vec2(1.7, 9.2) + t * 0.03),
                   nfbm(p * 0.6 + q * (1.0 + dist * 1.5) + vec2(8.3, 2.8) + t * 0.04));
@@ -155,7 +145,6 @@ vec3 computeEffect(vec2 uv, float aspect, float t) {
                     (nfbm(p * 0.4 - t * 0.02) * 0.5 + 0.5) * u_intensity);
 
   } else if (effect == 22) {
-    // Chromium Flow
     vec2 w = warp(p * 0.7, t * 0.5);
     vec2 w2 = warp(p * 0.4 + w * 0.3, t * 0.3);
     vec2 wp = p + w * (0.4 + dist * 0.6);
@@ -172,7 +161,6 @@ vec3 computeEffect(vec2 uv, float aspect, float t) {
     col = softBlend(w1, w2c, w3);
 
   } else if (effect == 25) {
-    // Gradient Sweep
     float d = (uv.x + (1.0 - uv.y)) * 0.5;
     float w = 0.9 / max(u_scale, 0.25);
     float cyc = t * 0.08;
@@ -183,7 +171,6 @@ vec3 computeEffect(vec2 uv, float aspect, float t) {
 
     vec2 cell = floor(uv * u_cells);
     float clk = t * 1.6;
-    // Wrap the stepped clock to keep sin() arguments small (mediump GPUs).
     float step0 = mod(floor(clk), 1024.0);
     float step1 = mod(step0 + 1.0, 1024.0);
     float fz = smoothstep(0.0, 1.0, fract(clk));
@@ -199,7 +186,6 @@ vec3 computeEffect(vec2 uv, float aspect, float t) {
   return col;
 }
 
-/** Effect colour at sampleUV, with the optional 5-tap blur. */
 vec3 effectColor(vec2 sampleUV, float aspect, float t) {
   if (u_blur < 0.01) {
     return computeEffect(sampleUV, aspect, t);
@@ -215,14 +201,11 @@ vec3 effectColor(vec2 sampleUV, float aspect, float t) {
 
 void main() {
   vec2 fc = FlutterFragCoord().xy;
-  // Cell field: the fragment centre is the cell centre in grid units. Raw
-  // sample: the fragment centre is the sample point.
   vec2 uv = vec2(fc.x, u_target.y - fc.y) / u_target;
   float aspect = u_size.x / u_size.y;
   float t = u_time * u_speed;
   vec3 col = effectColor(uv, aspect, t);
   if (u_raw > 0.5) {
-    // imgfx_shade at u_dotMode 0: gamma and vignette; alpha stays 1.
     col = pow(col, vec3(1.3));
     vec2 cssCoord = uv * u_size;
     float edgeDistPx = min(min(cssCoord.x, u_size.x - cssCoord.x), min(cssCoord.y, u_size.y - cssCoord.y));

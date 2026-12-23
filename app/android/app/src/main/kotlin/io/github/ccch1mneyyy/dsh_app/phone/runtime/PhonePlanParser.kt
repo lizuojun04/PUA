@@ -6,7 +6,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneScreen
 
 class PlanParseException(val path: String, reason: String) : IllegalArgumentException("$path: $reason")
 
-/** Model input only. Normalize non-target integer bounds and ignore extras; never coerce types or execute. */
 object PhonePlanParser {
     const val MAX_STEPS = 30
     const val MAX_TEXT_CHARS = 2_000
@@ -21,7 +20,6 @@ object PhonePlanParser {
     private const val MAX_WARNING_PATHS = 12
 
     fun parse(text: String): PhonePlan {
-        // The escaped JSON can be larger than its decoded strings.
         if (text.length > MAX_TOTAL_TEXT_CHARS * 6) fail("plan", "JSON too large")
         val value = try { Json.parseStrict(text, maxDepth = 32) }
         catch (_: Json.JsonException) { fail("plan", "invalid JSON") }
@@ -30,7 +28,6 @@ object PhonePlanParser {
 
     fun parse(value: Any?): PhonePlan = Reader(recover = true).parse(value)
 
-    /** Stored callers retain their exact grammar instead of silently changing saved instructions. */
     internal fun parseExact(value: Any?): PhonePlan = Reader(recover = false).parse(value)
 
     private class Reader(private val recover: Boolean) {

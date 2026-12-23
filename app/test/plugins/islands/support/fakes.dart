@@ -1,10 +1,3 @@
-// Fakes for the islands tests: a WebView platform with no web engine (a box
-// where the page would be, a record of the scripts the app ran, and the
-// channel / navigation callbacks for the test to drive) and an islands
-// platform that records the Android calls.
-
-// The platform interface is what webview_flutter itself builds on; the app
-// only depends on webview_flutter.
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:async';
@@ -64,7 +57,6 @@ class FakeWebViewController extends PlatformWebViewController {
     void Function(PlatformWebViewPermissionRequest request) onPermissionRequest,
   ) async {}
 
-  /// The page posts [message] on the island channel.
   void post(String message) => channels['DshGoIsland']!.onMessageReceived(JavaScriptMessage(message: message));
 
   @override
@@ -73,15 +65,12 @@ class FakeWebViewController extends PlatformWebViewController {
   @override
   Future<void> runJavaScript(String javaScript) async => scripts.add(javaScript);
 
-  /// The page finished loading.
   Future<void> finish() async => delegate!.onPageFinished?.call(loads.last.toString());
 
-  /// The main frame failed to load.
   void fail() => delegate!.onWebResourceError?.call(
     const WebResourceError(errorCode: -2, description: 'net::ERR_CONNECTION_REFUSED', isForMainFrame: true),
   );
 
-  /// What the island's navigation policy says about [url].
   Future<NavigationDecision> navigate(String url, {bool mainFrame = true}) async =>
       await delegate!.onNavigationRequest!(NavigationRequest(url: url, isMainFrame: mainFrame));
 }
@@ -123,23 +112,18 @@ class FakeNavigationDelegate extends PlatformNavigationDelegate {
   Future<void> setOnSSlAuthError(SslAuthErrorCallback onSslAuthError) async {}
 }
 
-/// Where the page would be.
 const fakeWebViewKey = ValueKey('fake-island-webview');
 
 class _FakeWebViewWidget extends PlatformWebViewWidget {
   _FakeWebViewWidget(super.params) : super.implementation();
 
   @override
-  /// Opaque to touches, like a platform view.
   Widget build(BuildContext context) => const Listener(
     behavior: HitTestBehavior.opaque,
     child: SizedBox.expand(key: fakeWebViewKey),
   );
 }
 
-/// The Android side, recorded. Has no WebView identifiers (the fake
-/// controller isn't an Android one), so attach / destroy never get called
-/// with one; [device] answers what the test sets.
 class FakeIslandPlatform extends IslandPlatform {
   FakeIslandPlatform({this.deviceInfo = const IslandDevice(totalMem: 8 << 30)});
 
@@ -180,8 +164,6 @@ class FakeIslandPlatform extends IslandPlatform {
   Stream<IslandPlatformEvent> get events => _events.stream;
 }
 
-/// The real recipes, read synchronously (no real IO inside fake async); the
-/// scripts are stand-ins the tests can recognise.
 class TestIslandAssets extends IslandAssets {
   TestIslandAssets() : _book = IslandRecipeBook.parse(File('assets/islands/recipes.json').readAsStringSync());
 

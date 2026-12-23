@@ -1,11 +1,3 @@
-/// Engine-side speech recognition (`speech/*`), served only while the
-/// optional voice-input bundle is enabled.
-///
-/// Verified against DSH 0.2.1-rc.2 (`@deepseek-ai/dsh-experimental-api-speech-to-text`
-/// typings and Remote descriptors, `dsh-experimental-speech-to-text` wave
-/// validator, and a throwaway `dsh web`, which answers HTTP 404 "not served"
-/// while the bundle is off). Recognition is whole-recording only: the client
-/// sends one canonical 16 kHz mono PCM16 WAV as base64 and gets the final text.
 library;
 
 import 'dart:convert';
@@ -16,7 +8,6 @@ import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
 
-/// One recognizer and its resource state.
 class SpeechProviderView {
   const SpeechProviderView({
     required this.id,
@@ -32,7 +23,6 @@ class SpeechProviderView {
     final map = asMap(json);
     final id = asString(map?['id']);
     if (map == null || id == null || id.isEmpty) return null;
-    // Providers without preparation controls are immediately usable.
     final preparation = SpeechPreparation.fromJson(map['preparation']);
     return SpeechProviderView(
       id: id,
@@ -48,27 +38,20 @@ class SpeechProviderView {
   final String id;
   final String name;
 
-  /// `host-local` or `cloud`.
   final String location;
   final List<String> languages;
 
-  /// `unprepared`, `ready`, `standby`, `downloading`, `checking`, `loading`,
-  /// `waking`, `cancelling`, `cancelled`, `unavailable` or `failed`.
   final String phase;
 
-  /// The Host-owned preparation state behind [phase].
   final SpeechPreparation preparation;
 
-  /// Origins the provider downloads its resources from (empty: no choice).
   final List<String> downloadSources;
 
-  /// Recording now works: ready, or prepared and woken on demand.
   bool get usable => phase == 'ready' || phase == 'standby' || phase == 'waking';
 
   bool get preparing => const {'checking', 'downloading', 'loading', 'cancelling'}.contains(phase);
 }
 
-/// `SpeechPreparationState`: one provider's resource preparation.
 class SpeechPreparation {
   const SpeechPreparation({
     required this.phase,
@@ -97,25 +80,19 @@ class SpeechPreparation {
 
   final String phase;
 
-  /// `sign-in-required` for an unavailable DeepSeek provider, not a download failure.
   final String? reason;
 
-  /// `check`, `model`, `vad`, `verify` or `load`.
   final String? step;
 
-  /// The file being downloaded (`downloading` only).
   final String? resource;
   final int? completedBytes;
   final int? totalBytes;
 
-  /// Untranslated reason of a `failed` preparation.
   final String? message;
 
-  /// Why a download failed, when one did.
   final SpeechDownloadFailure? failure;
 }
 
-/// `SpeechDownloadFailure`: safe diagnostics of a failed resource download.
 class SpeechDownloadFailure {
   const SpeechDownloadFailure({required this.resource, required this.source, required this.reason, this.code, this.status});
 
@@ -134,16 +111,13 @@ class SpeechDownloadFailure {
 
   final String resource;
 
-  /// Origin only, no credentials or query.
   final String source;
 
-  /// `network`, `dns`, `timeout`, `certificate`, `http`, `integrity`, `storage` or `unknown`.
   final String reason;
   final String? code;
   final int? status;
 }
 
-/// `speech/catalog`: recognizers, the saved selection and the intake limits.
 class SpeechCatalog {
   const SpeechCatalog({
     required this.providers,
@@ -172,16 +146,12 @@ class SpeechCatalog {
   final String? providerId;
   final String? language;
 
-  /// `auto` or `explicit`; null on Hosts predating automatic provider choice.
   final String? selectionMode;
   final int maxAudioBytes;
   final double maxDurationSeconds;
 
-  /// The saved recognizer, when it is registered.
   SpeechProviderView? get selected => providers.where((p) => p.id == providerId).firstOrNull;
 
-  /// The longest recording the Host accepts, in whole seconds (WAV header
-  /// included in the byte limit).
   int get maxSeconds {
     final byBytes = (maxAudioBytes - 44) ~/ 32000;
     final limit = maxDurationSeconds.floor();
@@ -192,17 +162,13 @@ class SpeechCatalog {
 class SpeechTranscript {
   const SpeechTranscript(this.text, this.audioSeconds);
 
-  /// Empty when nothing was recognized.
   final String text;
   final double audioSeconds;
 }
 
 extension SpeechApi on DshClient {
-  /// Local routing only; [speechCatalog] checks the connected Host.
   bool get canTranscribe => supportsEndpoint('speech/catalog') && supportsEndpoint('speech/transcribe');
 
-  /// `speech/catalog`; null when this endpoint is absent or the carrier cannot
-  /// reach speech. Service lifecycle, permission and protocol failures stay visible.
   Future<SpeechCatalog?> speechCatalog() async {
     const endpoint = 'speech/catalog';
     if (!canTranscribe) return null;
@@ -218,9 +184,6 @@ extension SpeechApi on DshClient {
     }
   }
 
-  /// `speech/prepare`: starts (or joins) the Host-owned preparation of
-  /// [providerId] and returns at once; progress shows in [speechCatalog].
-  /// [downloadSource] must be one of the provider's `downloadSources`.
   Future<void> prepareSpeech(String providerId, {String? downloadSource}) async {
     await rpc.call('speech/prepare', {
       'providerId': providerId,
@@ -228,20 +191,16 @@ extension SpeechApi on DshClient {
     });
   }
 
-  /// `speech/cancelPreparation`: returns after the preparation settled.
-  /// Completed readiness stays.
   Future<void> cancelSpeechPreparation(String providerId, {Duration? timeout}) async {
     await rpc.call('speech/cancelPreparation', {'providerId': providerId}, timeout);
   }
 
-  /// `speech/configure`: saves the default recognizer and language hint.
   Future<void> configureSpeech({String? providerId, String? language}) async {
     await rpc.call('speech/configure', {
       'patch': {'providerId': ?providerId, 'language': ?language},
     });
   }
 
-  /// `speech/transcribe` for one canonical 16 kHz mono PCM16 WAV recording.
   Future<SpeechTranscript> transcribe(Uint8List wav, {String? providerId, String? language, Duration? timeout}) async {
     final value = asMapOrEmpty(
       await rpc.call('speech/transcribe', {

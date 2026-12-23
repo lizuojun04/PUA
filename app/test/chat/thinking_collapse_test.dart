@@ -1,12 +1,3 @@
-// 展开的思考正文本身也是收起的落点:点它和再点一次头部等价 —— 回到三行
-// 实时窗口(思考中)或行内预览(一轮结束)。正文里的链接、译文切换按钮
-// 是更靠里的手势目标,不能被收起吞掉。
-//
-// 正文自带文本选择(SelectionArea),选择区自己也装了一个 tap 手势,而且比
-// 外层包装更先摸到指针;控件因此把选择区套在收起手势的**外面**(见
-// thinking_pill.dart 的 _CollapsibleReasoningBody)。这里用真实的点击路径
-// 验证,不直接调回调。
-
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/links/app_links.dart';
@@ -53,7 +44,6 @@ Future<void> _expand(WidgetTester tester, {bool active = false}) async {
   await pumpFrames(tester, 6);
 }
 
-/// 正文里一段 [label] 文字的中心点(按排版框量,而不是猜坐标)。
 Offset _labelCenter(WidgetTester tester, String label) {
   final paragraph = tester.renderObject<RenderParagraph>(
     find.descendant(
@@ -109,13 +99,11 @@ void main() {
     await _expand(tester);
     expect(_body, findsOneWidget);
 
-    // 再点头部:收起。
     await tester.tap(find.text('思考'));
     await pumpFrames(tester, 8);
     expect(_body, findsNothing);
     expect(find.text(_preview), findsOneWidget);
 
-    // 还能再点开。
     await _expand(tester);
     expect(_body, findsOneWidget);
   });
@@ -160,7 +148,6 @@ void main() {
     expect(opened, ['phone']);
     expect(find.text('page phone'), findsOneWidget);
 
-    // 链接吞掉了这次点击:回到上面,思考正文还是展开的。
     Navigator.of(tester.element(find.text('page phone'))).pop();
     await tester.pumpAndSettle();
     expect(_body, findsOneWidget);
@@ -192,7 +179,6 @@ void main() {
     await tester.tap(find.text('翻译'));
     await pumpFrames(tester, 4);
     expect(find.text(_translated), findsOneWidget);
-    // 工具栏不在收起手势里:切译文不会把正文收起来。
     expect(_body, findsOneWidget);
     expect(_ticker, findsNothing);
 
@@ -242,12 +228,9 @@ void main() {
     final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
     expect(scrollable.position.pixels, 0);
 
-    // 从正文里一个确定落在文字上的点开始拖(不校验 finder 的 render box:
-    // MarkdownBody 这个 finder 落在包装层上,不参与命中)。
     await tester.dragFrom(tester.getTopLeft(_body) + const Offset(120, 12), const Offset(0, -40));
     await pumpFrames(tester, 8);
     expect(scrollable.position.pixels, greaterThan(0));
-    // 拖动不该被当成点按:正文还是展开的。
     expect(_body, findsOneWidget);
     expect(_ticker, findsNothing);
   });

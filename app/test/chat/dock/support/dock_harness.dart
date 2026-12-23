@@ -16,7 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/harness.dart';
 import 'goal_fakes.dart';
 
-/// Tue 2026-10-20 15:00 (as the strip goldens): a fixed turn clock.
 final dockNow = DateTime(2026, 10, 20, 15);
 
 const todosRunning = [
@@ -35,7 +34,6 @@ const todosDone = [
   TodoItem('补一个连点测试', 'completed'),
 ];
 
-/// The strip of a running `flutter test`, as the chat shows it under the dock.
 RunActivity dockStrip() => RunActivity(
   kind: ActivityKind.tool,
   title: '跑',
@@ -45,7 +43,6 @@ RunActivity dockStrip() => RunActivity(
   turnStart: dockNow.subtract(const Duration(seconds: 47)),
 );
 
-/// A chat column as in ChatScreen: 12 from the sides, dock, strip, composer.
 class DockHarness {
   DockHarness({ChatState state = const ChatState(loading: false), FakeGoalBackend? backend})
     : initial = state,
@@ -101,7 +98,6 @@ class DockHarness {
                                   if (strip)
                                     Padding(
                                       padding: const EdgeInsets.only(bottom: 6),
-                                      // As the chat page: the count shows on the strip while the todo bar is folded behind it.
                                       child: Consumer(
                                         builder: (context, ref, _) => ActivityStrip(
                                           activity: dockStrip(),
@@ -142,7 +138,6 @@ class DockHarness {
         overrides: [
           goalBackendProvider.overrideWithValue(backend),
           chatProvider.overrideWith2((id) => controllers[id] = FakeChatController(id, initial)),
-          // No Host: the dock's session panels (the timeline bar) stay empty.
           activeConnectionProvider.overrideWithValue(const AsyncData<HostConnection?>(null)),
         ],
       ),
@@ -150,7 +145,6 @@ class DockHarness {
     await pumpFrames(tester, 4);
   }
 
-  /// The log moves on.
   Future<void> emit(WidgetTester tester, ChatState state) async {
     chat.emit(state);
     await pumpFrames(tester, 6);

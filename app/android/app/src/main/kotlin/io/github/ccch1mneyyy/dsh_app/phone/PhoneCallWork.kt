@@ -4,7 +4,6 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-/** One bridge call's native reply commit; a timed-out body still owns its original drain. */
 class PhoneCallWork(
     private val invoke: () -> String,
     private val remainingMs: (() -> Long)? = null,
@@ -16,7 +15,6 @@ class PhoneCallWork(
     private var committed = false
     private var timer: ScheduledFuture<*>? = null
 
-    /** Numbered observations join the actual reply. The focus ticket remains free of payloads and callbacks. */
     private class NumberedReply(val ticket: PhoneReplyCommit) {
         var output: ToolOutput? = null
         var register: (() -> Unit)? = null
@@ -44,13 +42,11 @@ class PhoneCallWork(
             try {
                 if (normal != null && normal === encoded) encodedRegistration?.invoke()
             } catch (_: Throwable) {
-                // A local lookup failure cannot replace the reply that already won.
             } finally {
                 output = null
                 register = null
                 encoded = null
                 encodedRegistration = null
-                // Resource cleanup cannot discard an already chosen transport reply.
                 takeDrain()?.let { runCatching(it) }
             }
         }
@@ -100,12 +96,10 @@ class PhoneCallWork(
             }
         } finally {
             if (previous == null) invoking.remove() else invoking.set(previous)
-            // No driver, task or publication callback runs under the timer's arbitration lock.
             numbered?.finish(normal)
         }
     }
 
-    /** May be called before the body starts. Never executes device cleanup or socket IO. */
     internal fun expire(): String? {
         val reply = synchronized(lock) {
             if (committed || remainingMs == null || remainingMs.invoke() > 0) return null
@@ -113,7 +107,6 @@ class PhoneCallWork(
             timer?.cancel(false)
             checkNotNull(expiredReply).invoke()
         }
-        // A drained producer can still be paused after encoding. Free its slot off the deadline thread.
         numbered?.takeDrain()?.let { drained ->
             java.util.concurrent.ForkJoinPool.commonPool().execute { runCatching(drained) }
         }
@@ -126,7 +119,7 @@ class PhoneCallWork(
             timer = executor.schedule({
                 val reply = expire()
                 if (reply != null) deliver(reply)
-                else schedule(executor, deliver) // A wakeup never grants an earlier deadline.
+                else schedule(executor, deliver)
             }, remainingMs.invoke().coerceAtLeast(0), TimeUnit.MILLISECONDS)
         }
     }

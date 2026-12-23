@@ -1,11 +1,5 @@
 // Portions derived from Libraries.dev Bot avatars (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-/* The material caches: forms per outline × texture size × depth, piles per
-   form × resolution × light × style. The author bakes them on idle time and
-   shares them across every avatar of a type; here they bake on a background
-   isolate (compute) and land through [BotAvatarBakery.instance], a
-   ChangeNotifier the widgets listen to. The pile's alpha planes become
-   images on the UI isolate, with its hairs stroked over them. */
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -17,11 +11,9 @@ import 'package:flutter/painting.dart';
 import 'bot_avatar_form.dart';
 import 'bot_avatar_fur.dart';
 
-/// A baked pile, as images.
 class BotAvatarFur {
   BotAvatarFur._(this.r, this.rb, this._images);
 
-  /// the halo's side (the body square) and the films' side (the wider square)
   final int r;
   final int rb;
   final Map<String, ui.Image> _images;
@@ -54,7 +46,6 @@ BotAvatarForm _bakeForm(_FormJob j) => buildForm(rasterizeOutline(j.polys, j.n),
 
 int _jsRound(double v) => (v + 0.5).floor();
 
-/// The shared bakes. Listen to it to repaint when a bake lands.
 class BotAvatarBakery extends ChangeNotifier {
   BotAvatarBakery._();
 
@@ -65,11 +56,8 @@ class BotAvatarBakery extends ChangeNotifier {
   final _furs = <String, BotAvatarFur>{};
   final _furJobs = <String, Future<BotAvatarFur>>{};
 
-  /// Whether any bake is still under way.
   bool get pending => _formJobs.isNotEmpty || _furJobs.isNotEmpty;
 
-  /// The form for an outline. A form takes a few milliseconds, so it is made
-  /// here: the first frame already has the body (only the fur waits).
   BotAvatarForm? form(String key, List<Float64List> polys, int n, double halfDepth) {
     final id = '$key|$n|${_jsRound(halfDepth)}';
     final hit = _forms[id];
@@ -79,7 +67,6 @@ class BotAvatarBakery extends ChangeNotifier {
     return _forms[id] = made;
   }
 
-  /// The form for an outline, when it lands.
   Future<BotAvatarForm> formAsync(String key, List<Float64List> polys, int n, double halfDepth) {
     final id = '$key|$n|${_jsRound(halfDepth)}';
     final hit = _forms[id];
@@ -95,8 +82,6 @@ class BotAvatarBakery extends ChangeNotifier {
 
   static int _lightBin(double lx, double ly) => _jsRound(math.atan2(ly, lx) / (math.pi / 12));
 
-  /// The pile for a form, or (while it bakes) the same shape's pile at another
-  /// tier or light, or null when there is none yet.
   BotAvatarFur? fur(
     BotAvatarForm form,
     String key,
@@ -112,8 +97,6 @@ class BotAvatarBakery extends ChangeNotifier {
     final id = '$prefix$r|${_lightBin(lx, ly)}|${style.id}|${lights.id}';
     final hit = _furs[id];
     if (hit != null) return hit;
-    /* a large pile takes a while: with nothing of this shape to stand in
-       meanwhile, the smallest one is baked first */
     if (r > 192 && !_furJobs.containsKey(id)) {
       final any = _furs.keys.any((k) => k.startsWith(prefix)) || _furJobs.keys.any((k) => k.startsWith(prefix));
       if (!any) fur(form, key, halfDepth, 1, lx, ly, style, lights);
@@ -205,7 +188,6 @@ Path _strokePath(Float32List c) {
   return p;
 }
 
-/* an alpha plane as a white image (premultiplied-safe: every channel the alpha) */
 Future<ui.Image> _alphaImage(Uint8List a, int side) {
   final px = Uint8List(side * side * 4);
   for (var i = 0; i < side * side; i++) {

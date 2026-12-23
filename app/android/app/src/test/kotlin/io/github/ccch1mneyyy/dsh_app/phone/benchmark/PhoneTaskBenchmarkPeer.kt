@@ -8,7 +8,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
-/** Stdio replaces the platform transport; task admission and both native execution paths are real. */
 internal class TaskBenchmarkRpc {
     private val nextId = AtomicLong()
     private val pending = ConcurrentHashMap<Long, CompletableFuture<Any?>>()
@@ -91,7 +90,6 @@ internal class TaskBenchmarkDevice(
         }
     }
 
-    /** Keep the original response assertions; extra reads cannot consume an expected action. */
     @Synchronized private fun recordNative(name: String, args: Map<String, Any?>, output: ToolOutput, source: String) {
         val plan = output.nativePlanResult
         val rawStep = if (name == "run") (args["steps"] as List<*>).single() as Map<*, *> else null
@@ -103,8 +101,6 @@ internal class TaskBenchmarkDevice(
         val expected = scenario.model.getOrNull(verified)
         val currentScreen = plan?.screen ?: output.text.takeIf { source == "main" && name == "screen" }
         val currentId = currentScreen?.let { Regex("^屏幕 ([sb][0-9]+)").find(it)?.groupValues?.get(1) }
-        // A new slow-navigation strategy may poll while Loading. Preserve the
-        // original final Search-results assertion; these reads do not satisfy it.
         val successfulRead = action == "read" && rawStep?.containsKey("expect") == false &&
             plan?.outcome == PlanOutcome.DONE && plan.steps.singleOrNull()?.completed == true ||
             source == "main" && name == "screen"
@@ -139,8 +135,6 @@ internal class TaskBenchmarkDevice(
         require(ms >= 0)
         if (fast) fastRequests++
         if (activeSteps.get() != 0) {
-            // Preserve actual execution, but do not silently serialize model generation
-            // with an overlapping native prelaunch and call that a complete timeline.
             concurrentModelDelay = true
             return mapOf("advanced" to false, "at_ms" to fixture.clock.now - 1)
         }
@@ -249,8 +243,6 @@ object PhoneTaskBenchmarkPeer {
         if (args.size == 2) {
             require(args[1] == "--hold-loading" && scenario.id == "slow-navigation")
             val transition = scenario.transitions.single()
-            // Separate negative world: never reveal the final page. The original
-            // Search-results assertion and every production budget remain intact.
             scenario = scenario.copy(transitions = listOf(transition.copy(next = checkNotNull(transition.during))))
         }
         val rpc = TaskBenchmarkRpc()

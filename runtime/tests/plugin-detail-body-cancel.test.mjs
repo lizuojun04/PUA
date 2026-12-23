@@ -9,8 +9,6 @@ const { fetchBody, DetailFailure } = await import(pathToFileURL(join(
   prefix, 'node_modules/@deepseek-ai/dsh-plugin-detail/lib/index.js',
 )));
 
-// Observe the real Response's public iterator entry. The original fetch,
-// Response, iterator and chunks are retained; no extra read advances the body.
 async function fixture(t, { complete = false, maxBytes = 1024 } = {}) {
   const entered = Promise.withResolvers();
   const disconnected = Promise.withResolvers();
@@ -39,8 +37,6 @@ async function fixture(t, { complete = false, maxBytes = 1024 } = {}) {
     await new Promise(resolve => server.close(resolve));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  // Only the helper's deadline is controlled. No wall-clock wait, and no
-  // replacement authorization, request, Response or business result.
   AbortSignal.timeout = milliseconds => {
     assert.equal(milliseconds, 30000);
     timeoutCalls++;

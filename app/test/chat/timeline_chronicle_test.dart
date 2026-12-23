@@ -1,6 +1,3 @@
-// The chronicle (时间脉络): reports, task updates and discussions on one axis,
-// and the fields of the Timeline projection it is built from.
-
 import 'package:dsh_app/state/timeline_chronicle.dart';
 import 'package:dsh_app/state/timeline_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,14 +70,12 @@ void main() {
     expect(report.report.id, 'r4h', reason: 'the 1h and 15m reports sit inside it');
     expect(report.at, reported);
 
-    // The task the report's turns moved is listed on it, not as a burst of its own.
     expect(report.tasks.map((t) => t.taskId), containsAll(['c', 'g2']));
     final group = report.tasks.firstWhere((t) => t.taskId == 'g2');
     expect((group.from, group.to, group.moved), (0.67, 0.65, true));
 
     final delegatedBurst = chronicle.entries[1] as ChronicleMilestone;
     expect(delegatedBurst.events.map((e) => e.taskId), ['a', 'b']);
-    // A task edited twice in one burst: where it began and where it ended up.
     final a = delegatedBurst.events.first;
     expect((a.from, a.to, a.status), (0.0, 1.0, 'done'));
 

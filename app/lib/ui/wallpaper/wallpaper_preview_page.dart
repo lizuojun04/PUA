@@ -1,7 +1,3 @@
-// 设置 › 主题 › 壁纸 › 预览: a conversation on the backdrop in use, over the whole screen, drawn
-// with the chat's own materials (chrome glass for the header and the composer, the person's
-// bubble, a tool's card, reply text in its three colours). A tap anywhere, or back, closes it.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,8 +37,6 @@ class WallpaperPreviewPage extends StatelessWidget {
   );
 }
 
-/// A short conversation laid out as the chat lays out its own: the header's pieces, a question,
-/// an answer, the composer.
 class WallpaperSampleChat extends ConsumerWidget {
   const WallpaperSampleChat({super.key});
 
@@ -90,7 +84,6 @@ class WallpaperSampleChat extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 20),
-            // A tool's row, on a card as the chat draws one.
             GlassSurface(
               key: const ValueKey('wallpaper-sample-card'),
               tier: GlassTier.card,

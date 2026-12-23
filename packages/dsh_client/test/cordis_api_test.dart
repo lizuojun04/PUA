@@ -12,8 +12,6 @@ Map<String, Object?> fail(String code, String message) => {
   'error': {'code': code, 'message': message, 'details': <String, Object?>{}},
 };
 
-/// An inventory row as `dynamicCordisRunner/inventory` returns it
-/// (`DynamicCordisInventoryRow`, DSH 0.2.1-rc.2).
 const _clock = {
   'pluginId': 'clock-a1b2',
   'agentId': 'session-1',

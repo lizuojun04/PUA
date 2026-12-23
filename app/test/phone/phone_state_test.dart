@@ -1,6 +1,3 @@
-// PhoneController: loading, events, the master switch and its engine restart,
-// safe mode and remote hosts, app rules.
-
 import 'dart:async';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -146,7 +143,6 @@ void main() {
     expect(s.status.ready, isTrue);
     expect(s.policies!.denyPackages, contains('com.eg.android.AlipayGphone'));
     expect(s.log, hasLength(4));
-    // Newest first.
     expect(s.log.first.summary, '点「路线」');
     expect(native.listening, isTrue);
 

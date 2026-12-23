@@ -1,9 +1,3 @@
-// The drawer's workspace switcher: one quiet row above the conversations
-// (「全部对话 ⌄」 / 「dsh-app ⌄」) that opens a sheet of the host's workspaces —
-// pinned first, then groups, then the rest — with 「添加工作区」 and
-// 「管理工作区」. Picking one filters the drawer and new conversations start
-// there (official sidebar: `dsh-client-ui-workspace`).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,16 +18,11 @@ import '../theme/theme.dart';
 import 'workspace_actions.dart';
 import 'workspace_format.dart';
 
-/// The row in the drawer. Hidden until the host's workspace list arrives
-/// (and on hosts without one).
 class WorkspaceSwitcher extends ConsumerWidget {
   const WorkspaceSwitcher({super.key, required this.onManage});
 
-  /// Opens the management page (the drawer closes behind it).
   final VoidCallback onManage;
 
-  /// Row height; the label sits on the drawer's 20 text line, the pressed
-  /// highlight on its 10 edge line.
   static const height = 36.0;
 
   @override
@@ -102,7 +91,6 @@ class WorkspaceSwitcher extends ConsumerWidget {
 
 enum _SheetAction { add, manage }
 
-/// 「工作区」: 全部对话, the host's workspaces, 「添加工作区」, 「管理工作区」.
 Future<void> showWorkspaceSheet(BuildContext context, {required VoidCallback onManage}) async {
   final action = await showAppSheet<_SheetAction>(
     context,
@@ -150,7 +138,6 @@ class _WorkspaceSheetState extends ConsumerState<WorkspaceSheet> {
     final prefs = ref.read(workspacePrefsProvider.notifier);
 
     if (query.isNotEmpty) {
-      // Filtering before grouping could reorder groups. Pinned rows still match their saved group.
       final groups = ref.watch(workspacePrefsProvider.select((p) => p.groups));
       bool matches(String? text) => text?.toLowerCase().contains(query) ?? false;
       final filtered = <WorkspaceSection>[];
@@ -179,7 +166,6 @@ class _WorkspaceSheetState extends ConsumerState<WorkspaceSheet> {
       top: false,
       minimum: EdgeInsets.only(bottom: searchable ? MediaQuery.viewInsetsOf(context).bottom : 0),
       child: ConstrainedBox(
-        // Keep the field still as the result list shrinks.
         constraints: BoxConstraints(minHeight: searchable ? height : 0, maxHeight: height),
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -261,8 +247,6 @@ class _WorkspaceSheetState extends ConsumerState<WorkspaceSheet> {
   }
 }
 
-/// A row of the switcher: glyph, title (+ path), conversation count, and a
-/// check on the one shown.
 class _ChoiceRow extends StatelessWidget {
   const _ChoiceRow({
     required this.icon,
@@ -293,7 +277,6 @@ class _ChoiceRow extends StatelessWidget {
           title: title,
           subtitle: subtitle,
           meta: count == 0 ? null : '$count',
-          // The ✓'s ink ends on the edge 「管理工作区」's › ends on.
           trailing: RowCheck(visible: selected),
           onTap: onTap,
         ),

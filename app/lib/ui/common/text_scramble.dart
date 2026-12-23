@@ -6,15 +6,6 @@ import 'package:flutter/material.dart';
 import '../theme/motion.dart';
 import 'fluid_bits.dart';
 
-/// 短标题与状态词的轻度字符解码出场原语（默认关闭，需开启 `AppMotion.textScramble`）。
-///
-/// 零抖动与克制约束：
-/// - 仅用于短标题、模型名或状态标签切换，绝不用于长正文流式输出；
-/// - 脚本分集采样：CJK 汉字只从目标剩余汉字/温和汉字池采样，ASCII 按大小写与数字分集采样，
-///   空格与标点符号原样保留，视觉节奏安静不跳乱；
-/// - 双层锁定包围盒：底层以 `Opacity(0)` 渲染目标最终文本锁死宽高，上层 `Positioned.fill`
-///   绘制解码中的文本，动画期间容器尺寸 0px 跳动；
-/// - 未开启 `AppMotion.textScramble(context)`（含系统关闭动画）时退化为 [FluidTextSwap] / 纯 [Text]。
 class TextScramble extends StatefulWidget {
   const TextScramble(
     this.text, {
@@ -38,7 +29,6 @@ class TextScramble extends StatefulWidget {
   final TextAlign? textAlign;
   final bool? softWrap;
 
-  /// 是否在首次挂载时也播放一次解码；默认 false，仅在 [text] 切换时触发。
   final bool animateOnMount;
 
   @override
@@ -55,7 +45,6 @@ bool _isAsciiDigit(int cp) => cp >= 0x30 && cp <= 0x39;
 bool _isAsciiUpper(int cp) => cp >= 0x41 && cp <= 0x5A;
 bool _isAsciiLower(int cp) => cp >= 0x61 && cp <= 0x7A;
 
-/// 生成 [target] 在解码进度 [progress]（0..1）时的单帧字符序列（测试可直接校验脚本分集）。
 @visibleForTesting
 String scrambleTextFrame(String target, double progress, {math.Random? random}) {
   if (target.isEmpty || progress >= 1.0) return target;
@@ -96,7 +85,6 @@ String scrambleTextFrame(String target, double progress, {math.Random? random}) 
     } else if (_isAsciiLower(cp)) {
       out[i] = pick(lowerRunes, cp);
     } else {
-      // 空格、中英文标点、符号与其它文字原样保留。
       out[i] = cp;
     }
   }

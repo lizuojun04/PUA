@@ -6,7 +6,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Observe the existing driver callbacks while real Core admission and receipt consumers run. */
 class PhoneTargetReceiptBenchmarkTest {
     private fun frame(text: String, id: String, bounds: Box = Box(20, 40, 120, 80)) =
         DeviceFrame(listOf(UiWindow(1, WindowKind.APP, DeviceFrame.PACKAGE, null, DeviceFrame.DISPLAY,

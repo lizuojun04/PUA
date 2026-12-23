@@ -1,7 +1,3 @@
-// 扫码配对电脑 on HarmonyOS: the box opens the system scan page through
-// dsh/app.scanQrCode instead of a camera (the native side is
-// tooling/ohos/tests/scan-channel.test.mjs). Android keeps its camera.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/android_features.dart';
@@ -16,7 +12,6 @@ import '../chat/support/harness.dart';
 
 const _code = 'https://dsh.r2049.cn/pair#v1.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
 
-/// A camera that never opens: the Android box must not reach a real one.
 class _NoCamera extends MobileScannerPlatform {
   @override
   Stream<BarcodeCapture?> get barcodesStream => const Stream.empty();
@@ -88,7 +83,6 @@ void main() {
     expect(reported, isEmpty);
     expect(find.textContaining('扫码器不可用'), findsNothing);
     expect(find.text('用系统扫码，也支持从相册选截图'), findsOneWidget);
-    // Ready for another try.
     answer = () async => _code;
     await tester.tap(find.text('扫码'));
     await tester.pumpAndSettle();
@@ -116,7 +110,6 @@ void main() {
   }
 
   testWidgets('HarmonyOS: a build without the native method says the reader is unavailable', (tester) async {
-    // What the channel answers when no native handler knows the method.
     answer = () async => throw MissingPluginException();
     await tester.pumpWidget(app('ohos'));
     await tester.tap(find.text('扫码'));

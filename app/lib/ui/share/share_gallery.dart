@@ -1,11 +1,3 @@
-// The pictures on a share card. A prompt's attachments come from
-// `session/attachment` and a reply's `![…](…)` from the workspace, the web or a
-// `data:` URL — the same roads the chat takes — and are drawn as a gallery: one
-// at its own shape, two side by side, three as one tall and two stacked, four
-// and more as a 2 × 2 grid with 「+N」 on the fourth. A picture that cannot be
-// had is a quiet tile, never an error line, and the export waits until every
-// picture is in ([shareImagesSettled]).
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -24,7 +16,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'share_content.dart';
 
-/// The conversation and shared decode limit for a card's galleries.
 class ShareImageScope extends InheritedWidget {
   const ShareImageScope({super.key, required this.sessionId, this.decodeBound = maxDecodeBound, required super.child});
 
@@ -32,10 +23,8 @@ class ShareImageScope extends InheritedWidget {
   final int decodeBound;
 
   static const maxDecodeBound = 1200;
-  // Eight full-size square pictures, about 44 MiB of retained RGBA pixels.
   static const _decodePixelBudget = 8 * maxDecodeBound * maxDecodeBound;
 
-  /// Count mounted cells, not URLs hidden behind a gallery's +N tile.
   static int decodeBoundFor(Iterable<ShareBlock> blocks) {
     var cells = 0;
     for (final block in blocks) {
@@ -64,21 +53,15 @@ class ShareImageScope extends InheritedWidget {
       sessionId != oldWidget.sessionId || decodeBound != oldWidget.decodeBound;
 }
 
-/// Waits (at most [timeout]) until every picture under [context] has been
-/// decoded or given up on, then for the frame that paints them: what an
-/// export calls before it takes the picture.
 Future<void> shareImagesSettled(BuildContext context, {Duration timeout = const Duration(seconds: 8)}) async {
   final pending = [for (final cell in _cells(context)) cell.settled];
   if (pending.isEmpty) return;
   try {
     await Future.wait(pending).timeout(timeout);
-  } on TimeoutException {
-    // Whatever has not come by now is drawn as its quiet tile.
-  }
+  } on TimeoutException catch (_) {}
   await WidgetsBinding.instance.endOfFrame;
 }
 
-/// Pictures under [context] still on their way.
 @visibleForTesting
 int shareImagesPending(BuildContext context) => _cells(context).where((c) => !c.isSettled).length;
 
@@ -95,17 +78,13 @@ List<_ShareImageCellState> _cells(BuildContext context) {
   return cells;
 }
 
-/// Pictures of one message laid out by [ShareGalleryLayout], [width] wide
-/// (a prompt's at most [ShareGalleryLayout.questionWidth], right-aligned).
 class ShareGallery extends StatelessWidget {
   const ShareGallery({super.key, required this.images, required this.width, this.question = false});
 
   final List<ShareImage> images;
 
-  /// The column's width.
   final double width;
 
-  /// A prompt's pictures: narrower, square frames, at the right edge.
   final bool question;
 
   @override
@@ -212,8 +191,6 @@ class ShareGallery extends StatelessWidget {
   }
 }
 
-/// One picture of a gallery: [size] (cover) in a grid, or its own shape
-/// within [maxWidth] and the layout's height when alone.
 class _ShareImageCell extends ConsumerStatefulWidget {
   const _ShareImageCell({
     super.key,
@@ -233,7 +210,6 @@ class _ShareImageCell extends ConsumerStatefulWidget {
   final bool question;
   final BorderRadius radius;
 
-  /// Pictures left out after this one (「+N」).
   final int more;
 
   @override
@@ -243,7 +219,6 @@ class _ShareImageCell extends ConsumerStatefulWidget {
 class _ShareImageCellState extends ConsumerState<_ShareImageCell> {
   var _settled = Completer<void>();
 
-  /// Done once the picture is drawn or given up on.
   Future<void> get settled => _settled.future;
   bool get isSettled => _settled.isCompleted;
 
@@ -368,8 +343,6 @@ class _ShareImageCellState extends ConsumerState<_ShareImageCell> {
     }
   }
 
-  /// The session's working directory, when the app knows it (as the chat's
-  /// own images resolve relative paths); only a chat already open is asked.
   String? _cwdOf(String sessionId) {
     final chat = chatProvider(sessionId);
     final header = ref.exists(chat) ? ref.read(chat.notifier).header : null;
@@ -404,7 +377,6 @@ class _ShareImageCellState extends ConsumerState<_ShareImageCell> {
   void _useSvg(Uint8List bytes) {
     if (!mounted) return;
     setState(() => _svg = bytes);
-    // The SVG is parsed off the frame; give it a moment before it counts.
     Future<void>.delayed(const Duration(milliseconds: 300)).then((_) => _settle());
   }
 
@@ -425,7 +397,6 @@ class _ShareImageCellState extends ConsumerState<_ShareImageCell> {
     if (widget.size case final fixed?) {
       size = fixed;
     } else if (failed) {
-      // A lone picture that cannot be had: a small calm tile, not a big hole.
       final aspect = (widget.image.aspect ?? ShareGalleryLayout.fallbackAspect(question: widget.question)).clamp(
         0.75,
         1.5,
@@ -502,8 +473,6 @@ class _ShareImageCellState extends ConsumerState<_ShareImageCell> {
   }
 }
 
-/// Where a picture is (or was meant to be): a faint fill and, when there is
-/// room for it to read as a picture, a small glyph. No words.
 class _Placeholder extends StatelessWidget {
   const _Placeholder({required this.color, this.glyph = true});
 

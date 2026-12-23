@@ -98,7 +98,6 @@ class PhoneSkillDraftsTest {
     @Test fun utf8RequestBudgetIsMeasuredAfterNormalization() {
         val f = Fixture(); val source = candidate(2, 16); f.manager.offer(f.manager.currentEpoch(), source)
         val view = (f.manager.open(f.client, source.owner, true) as PhoneSkillDrafts.Shown).view
-        // Fullwidth A shrinks to ASCII under NFKC: both raw-request and normalized byte limits matter.
         for (character in listOf("汉", "Ａ")) {
             val edit = PhoneSkillDrafts.Edit("目标", "前提", List(16) { character.repeat(1000) }, (0..15).toList())
             assertEquals(PhoneSkillDrafts.Code.TOO_LARGE, code(f.manager.edit(f.client, view.draftId, 2, 1, edit)))
@@ -148,7 +147,7 @@ class PhoneSkillDraftsTest {
             assertTrue(write.beginCommit())
             assertEquals(PhoneSkillWrite.Phase.COMMITTING,
                 (f.manager.view(f.client, view.draftId, 1) as PhoneSkillDrafts.Shown).view.phase)
-            write.finish(failure) // The installer may finish before its notification callback runs.
+            write.finish(failure)
             val expected = PhoneSkillDrafts.Code.valueOf(failure.name)
             repeat(2) {
                 assertEquals(expected, code(f.manager.view(f.client, view.draftId, 1)))
@@ -321,7 +320,7 @@ class PhoneSkillDraftsTest {
                 old.draftId, old.revision, doc)))
         }
         assertEquals(old, (f.manager.view(f.client, old.draftId, old.owner.taskId) as PhoneSkillDrafts.Shown).view)
-        assertNull((f.save(old) as PhoneSkillDrafts.Started).write.bundle) // No route is inferred from Trace.
+        assertNull((f.save(old) as PhoneSkillDrafts.Started).write.bundle)
     }
 
     @Test fun anyAcceptedEditDropsThePreviousRouteAndReturnsToTemplateSaving() {
@@ -358,7 +357,7 @@ class PhoneSkillDraftsTest {
             val next = candidate(2)
             assertTrue(f.manager.offer(f.manager.currentEpoch(), next))
             assertTrue(f.manager.open(f.client, next.owner, true) is PhoneSkillDrafts.Shown)
-            assertEquals(receipt, f.manager.saved(bound.draftId, write)) // Late callback cannot replace new editor.
+            assertEquals(receipt, f.manager.saved(bound.draftId, write))
         }
     }
 
@@ -467,7 +466,7 @@ class PhoneSkillDraftsTest {
         fun begin() = manager.beginCheck(client, view.draftId, 20, view.skillName, view.bundleRevision!!) as PhoneSkillDrafts.Query
         val first = begin()
         val identity = write.bundle!!.identity
-        first.receipt.write.clear() // Real WeakReference cleared; Receipt owns its original small metadata.
+        first.receipt.write.clear()
         assertEquals(identity, first.binding.identity)
         val bad = manager.completeCheck(first, PhoneSkillInstallResult.BundleSaved(identity.copy(skillSha256 = "0".repeat(64))))
         assertEquals(B.Verification.BUNDLE_INVALID, (bad as PhoneSkillDrafts.Unverified).code)
@@ -494,7 +493,7 @@ class PhoneSkillDraftsTest {
         manager.completeCheck(evicted, PhoneSkillInstallResult.BundleUnverified(evicted.binding.identity,
             B.Publication.PUBLISHED, B.Verification.ORIGIN_UNAVAILABLE))
         val write = (manager.beginSave(client, view.draftId, 9, view.revision, true) as PhoneSkillDrafts.Started).write
-        assertEquals(8, manager.saveResults().size) // Seven pinned receipts + one reserved in-flight write.
+        assertEquals(8, manager.saveResults().size)
         assertTrue(write.beginCommit()); write.finish(PhoneSkillInstallResult.BundleSaved(write.bundle!!.identity))
         assertTrue(manager.saved(view.draftId, write) is PhoneSkillDrafts.Saved)
         assertEquals(8, manager.saveResults().size)

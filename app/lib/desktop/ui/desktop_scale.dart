@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/settings_state.dart';
 
-/// Lay out the navigator and all of its overlays at the same logical size.
-/// Keep the transform at 100% too so zoom changes preserve routes and focus.
 class DesktopScale extends ConsumerWidget {
   const DesktopScale({super.key, required this.child});
 

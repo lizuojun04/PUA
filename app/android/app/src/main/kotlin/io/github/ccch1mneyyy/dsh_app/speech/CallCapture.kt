@@ -17,17 +17,6 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * The microphone during a voice call: 16 kHz mono from the voice-communication source with the
- * platform's echo canceller and noise suppressor when the phone has them, cut into utterances by a
- * [SpeechGate]. Each utterance (with the 300 ms before speech was detected, so the first syllable is
- * kept) is handed over as a WAV once the person pauses; nothing else is kept, and nothing at all is
- * recorded while muted.
- *
- * While the app's own voice plays ([setPlaying]) the gate is stricter. With [bargeIn] the person
- * speaking over it starts an utterance (the owner stops the playback); without it, speech during
- * playback is ignored.
- */
 class CallCapture(
     private val main: Handler,
     private val listener: Listener,
@@ -55,7 +44,6 @@ class CallCapture(
         }
     @Volatile var bargeIn = true
 
-    /** How long a pause ends what the person says; a change applies from the next frame. */
     @Volatile var pause = TurnPause.NORMAL
         set(value) {
             field = value
@@ -64,13 +52,12 @@ class CallCapture(
         }
     private var session = 0
 
-    /** The platform echo canceller is on for this capture. */
     var echoCancelled = false
         private set
 
     val active get() = record != null
 
-    @SuppressLint("MissingPermission") // SpeechPlugin checks RECORD_AUDIO first.
+    @SuppressLint("MissingPermission")
     fun start(): Boolean {
         stop()
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -118,7 +105,6 @@ class CallCapture(
         return true
     }
 
-    /** The app's own voice started or stopped playing. */
     fun setPlaying(on: Boolean) {
         playing = on
         val g = gate ?: return
@@ -158,7 +144,6 @@ class CallCapture(
                 if (filled < frame.size) continue
                 filled = 0
                 if (muted) {
-                    // Nothing heard, nothing kept: an utterance under way is dropped.
                     synchronized(g) { g.reset() }
                     utterance = null
                     preroll.clear()
@@ -219,7 +204,6 @@ class CallCapture(
         main.post { if (mine == session && running) block() }
     }
 
-    /** Ends the capture: the thread leaves its read, the recorder and effects are released. */
     fun stop() {
         session++
         running = false
@@ -242,8 +226,7 @@ class CallCapture(
     companion object {
         const val RATE = 16000
         const val JOIN_MS = 300L
-        const val PREROLL_FRAMES = 15 // 300 ms
-        // DeepSeek's recognizer takes at most 120 s; an utterance is cut well before.
+        const val PREROLL_FRAMES = 15
         const val MAX_MS = 110_000L
 
         fun wav(pcm: ByteArray): ByteArray {

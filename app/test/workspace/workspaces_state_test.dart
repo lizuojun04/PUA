@@ -1,8 +1,3 @@
-// Workspace state: following `workspace/follow`, the registry mutations, the
-// phone's per-host view (selection, pins, groups, recent folders), the list
-// sections, new conversations landing in the selected workspace, and the
-// display text.
-
 import 'dart:convert';
 
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -59,7 +54,6 @@ void main() {
       expect(state.ready, isTrue);
       expect([for (final w in state.workspaces) w.title], ['a']);
 
-      // A workspace added elsewhere goes to the front.
       final b = host.seedWorkspace('/root/b');
       host.push({'type': 'upsert', 'workspace': b});
       host.push({
@@ -79,7 +73,6 @@ void main() {
       expect([for (final w in state.workspaces) w.title], ['a']);
       expect(state.pinnedSessionIds, ['s1']);
 
-      // A late upsert never brings a removed workspace back.
       host.push({'type': 'upsert', 'workspace': b});
       await _settle();
       expect(container.read(workspacesProvider).workspaces, hasLength(1));
@@ -229,7 +222,6 @@ void main() {
       );
       expect(fallbacks, [('ops-ptc', 'standard')]);
 
-      // No default at all: the same, with nothing to name as missing.
       host.defaultPreset = null;
       await createSessionInWorkspace(
         client,
@@ -240,8 +232,6 @@ void main() {
       expect(fallbacks.last, (null, 'standard'));
       host.defaultPreset = 'ops-ptc';
 
-      // A preset that loads is asked for by name and never retried; with
-      // nothing left that loads, the Host's own error stands.
       host.calls.clear();
       await createSessionInWorkspace(client, null, cwd: '/root/workspace', agentPreset: 'minimal');
       expect(host.argsOf('session/create'), hasLength(1));
@@ -299,7 +289,6 @@ void main() {
       final sections = workspaceSections(ws, prefs);
       expect([for (final s in sections) s.title], ['置顶', '工作', '个人', '其他']);
       expect([for (final s in sections) s.items.map((w) => w.title).join()], ['d', 'ae', 'c', 'b']);
-      // No pins or groups: one untitled block.
       final plain = workspaceSections(ws, const WorkspacePrefs(loaded: true));
       expect(plain.single.title, isNull);
       expect(plain.single.items, hasLength(5));

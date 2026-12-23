@@ -6,7 +6,6 @@ import 'phone_trace.dart';
 import 'phone_trace_engine.dart';
 import 'phone_trace_self_check.dart';
 
-/// Android-only diagnostics channel; it never dispatches a phone action.
 class PhoneTraceChannel {
   const PhoneTraceChannel();
 
@@ -21,7 +20,6 @@ class PhoneTraceChannel {
     ]);
   }
 
-  /// Null means that retention removed this record since the list was read.
   Future<PhoneTrace?> read(String traceId) async {
     final map = await _channel.invokeMapMethod<Object?, Object?>('read', {'trace_id': traceId});
     if (map == null) return null;
@@ -30,7 +28,6 @@ class PhoneTraceChannel {
     return trace;
   }
 
-  /// Reads the independently stored three-read diagnostic, never an ordinary model task.
   Future<PhoneTraceSelfCheckSnapshot?> readSelfCheck(String runHandle) async {
     final map = await _channel.invokeMapMethod<Object?, Object?>('readSelfCheck', {'run_handle': runHandle});
     if (map == null) return null;
@@ -50,9 +47,7 @@ class PhoneTraceChannel {
     if (localClient != null) {
       try {
         attempts = await readPhoneEngineAttempts(localClient, trace);
-      } on DshException {
-        // An offline, deleted or unavailable history cannot identify engine attempts.
-      }
+      } on DshException catch (_) {}
     }
     return PhoneTraceSummary(trace, engineAttempts: attempts, requestLog: requestLog);
   }

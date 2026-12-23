@@ -1,4 +1,3 @@
-// Shared test input only. Native Bash independently checks every expected byte.
 const binary = Buffer.from([0, 255, 195, 169, 128, 10]);
 const doubled = Buffer.concat([binary, binary]);
 const allBytes = Buffer.from(Array.from({ length: 256 }, (_, index) => index));

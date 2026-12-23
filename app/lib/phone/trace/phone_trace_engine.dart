@@ -2,8 +2,6 @@ import 'package:dsh_client/dsh_client.dart';
 
 import 'phone_trace.dart';
 
-/// Reads durable history without activating a session, starting a model request,
-/// retaining messages, or changing the conversation selected by the UI.
 Future<List<PhoneEngineAttempt>?> readPhoneEngineAttempts(DshClient client, PhoneTrace trace) async {
   final session = trace.sessionId;
   final turn = trace.engineTurn;
@@ -14,21 +12,16 @@ Future<List<PhoneEngineAttempt>?> readPhoneEngineAttempts(DshClient client, Phon
   try {
     cut = await client.projections(session);
   } on StateError {
-    // The optional SDK read can fail when its HTTP client is retired. This
-    // boundary also includes SDK decoding; native and attribution parsing do not.
     return null;
   }
   if (cut == null || cut.asOfSeq < 0) return null;
   final events = <SessionLogEvent>[];
   int? before;
-  // Native tasks can outlive the chat history window. Page to this exact turn,
-  // with a bound on a developer export's work; missing history remains unknown.
   while (events.length < 10000) {
     final HistoryPage page;
     try {
       page = await client.history(session, throughSeq: cut.asOfSeq, beforeSeq: before, maxMessages: 500);
     } on StateError {
-      // A partial history cannot establish a complete set of engine attempts.
       return null;
     }
     if (page.events.isEmpty) return null;
@@ -44,9 +37,6 @@ Future<List<PhoneEngineAttempt>?> readPhoneEngineAttempts(DshClient client, Phon
 bool _hasCompleteCalls(PhoneTrace trace) =>
     trace.entry.taskId != null && trace.entry.completed && trace.calls.isNotEmpty && !trace.entry.callsTruncated;
 
-/// Reads terminal engine attempts, including retries visible in the log. An
-/// adapter may preflight or retry internally, so these are not physical model
-/// request counters and their reported usage cannot prove complete turn costs.
 List<PhoneEngineAttempt>? phoneEngineAttempts(PhoneTrace trace, Iterable<SessionLogEvent> history) {
   final turn = trace.engineTurn;
   if (turn == null || !_hasCompleteCalls(trace)) {
@@ -58,8 +48,6 @@ List<PhoneEngineAttempt>? phoneEngineAttempts(PhoneTrace trace, Iterable<Session
   if (starts.length != 1 || ends.length != 1 || ends.single.seq <= starts.single.seq) return null;
   final start = starts.single, end = ends.single;
   final run = events.where((event) => event.seq >= start.seq && event.seq <= end.seq).toList();
-  // A missing event could hold another attempt. Duplicates also invalidate the
-  // association; overlapping pages must not repeat the same reported usage.
   if (run.length != end.seq - start.seq + 1) return null;
   run.sort((a, b) => a.seq.compareTo(b.seq));
   for (var index = 0; index < run.length; index++) {
@@ -76,7 +64,6 @@ List<PhoneEngineAttempt>? phoneEngineAttempts(PhoneTrace trace, Iterable<Session
     final id = event.callId;
     final call = nativeCalls[id];
     if (call == null) {
-      // Another native task in this turn would share the same engine usage.
       if (event.name.startsWith('mcp__phone__')) return null;
     } else if (event.name != 'mcp__phone__${call.tool}' || !matched.add(id)) {
       return null;
@@ -113,7 +100,6 @@ List<PhoneEngineAttempt>? phoneEngineAttempts(PhoneTrace trace, Iterable<Session
     int? count(String key) {
       final value = fields?[key];
       if (value is! int || value < 0 || value > 9007199254740991) return null;
-      // Older adapters normalized missing fields to zero for UI rendering.
       return reported is! Map && value == 0 ? null : value;
     }
 
@@ -130,8 +116,6 @@ List<PhoneEngineAttempt>? phoneEngineAttempts(PhoneTrace trace, Iterable<Session
       ),
     );
   }
-  // A crash may close the turn with no terminal record for its final attempt.
-  // Earlier records do not then prove a complete list of engine observations.
   if (startsByStep.isNotEmpty ||
       run.whereType<StepStartedEvent>().any((event) => !terminalSteps.contains(event.step))) {
     return null;

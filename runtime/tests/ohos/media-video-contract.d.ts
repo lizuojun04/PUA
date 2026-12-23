@@ -1,5 +1,3 @@
-// Host-only declarations transcribed from public API pages (see docs/design/harmonyos/platform-channels.md).
-// These catch interface/type mistakes; they are not SDK headers or ArkTS proof.
 declare function setTimeout(callback: () => void, milliseconds: number): number;
 declare function clearTimeout(id: number): void;
 

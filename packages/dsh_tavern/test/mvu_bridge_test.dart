@@ -18,8 +18,6 @@ bool _isMvu(TavernScriptDispatch request) => const {
   'mag_variable_update_ended',
 }.contains(request.name);
 
-// These are the actual chat, node and state carriers. This is not an assertion
-// that arbitrary macro/listener side effects cannot write other resources.
 ScriptJson _rows(ScriptFixture h) => h.inspect(
   (db) => <String, Object?>{
     'chats': [for (final row in db.select('SELECT * FROM chats ORDER BY id')) Map<String, Object?>.from(row)],
@@ -30,8 +28,6 @@ ScriptJson _rows(ScriptFixture h) => h.inspect(
   },
 );
 
-// Retain the exact Future returned to the engine by the real fixture host.
-// Waiting for it below is test cleanup after the engine's cancellation race.
 class _MvuHost extends ScriptHost {
   Future<TavernScriptDispatchAck>? parsedDispatch;
 
@@ -116,7 +112,6 @@ void main() {
               },
             ]);
           }
-          // Omitted commands preserve the preceding context's actual list.
           return TavernScriptDispatchAck(
             eventId: request.eventId,
             mvu: TavernScriptMvuFeedback(data: data),
@@ -156,8 +151,6 @@ void main() {
       (first.id, 'mag_variable_update_ended'),
       (second.id, 'mag_variable_update_ended'),
     ]);
-    // Ended feedback changes the core comparison candidate. Without that
-    // feedback, the changed counter would generate its schema property.
     expect(result.data['schema'], <String, Object?>{'type': 'object', 'properties': <String, Object?>{}});
     await events.until(
       (event) =>
@@ -272,8 +265,6 @@ void main() {
     expect(_rows(h), stored);
     expect(previous, _data());
 
-    // A completed macro effect remains committed when a later MVU phase
-    // rejects its candidate. The public parse still never writes that candidate.
     host.onDispatch = (request, cancellation) async => TavernScriptDispatchAck(
       eventId: request.name == 'mag_variable_update_started' ? 'wrong-${request.eventId}' : request.eventId,
     );
@@ -290,8 +281,6 @@ void main() {
     expect(savedGlobals['mvu_receipt'], 'saved');
     expect(_rows(h), stored);
 
-    // Native init expansion creates a pending global intent, but a failed
-    // settings write must not be reported as an adopted file or MVU candidate.
     host.onDispatch = (request, cancellation) async => TavernScriptDispatchAck(eventId: request.eventId);
     await h.bridge.replaceBook(context.id, TavernScriptBookRef.embedded(characterId: character), <String, Object?>{
       'name': 'MVU pending global',
@@ -323,8 +312,6 @@ void main() {
     } finally {
       await blocker.delete();
     }
-    // Explicitly replace through the real writer to settle the failed native
-    // intent before the rest of this same fixture continues.
     await h.bridge.replaceVariables(context.id, globalTarget, savedGlobals);
 
     final entered = Completer<void>();
@@ -348,12 +335,9 @@ void main() {
       });
     };
     final running = h.bridge.parseMvuMessage(context.id, "_.add('counter', 1);", previous);
-    // Observe the original rejection immediately; keep its actual error as
-    // the oracle even if a gate assertion fails before the normal await.
     final outcome = running.then<Object>((value) => value, onError: (Object error, StackTrace _) => error);
     try {
       await entered.future.timeout(const Duration(seconds: 5));
-      // The caller closes while a different context owns the pending Ack.
       await h.bridge.closeContext(context.id);
       expect(
         await outcome.timeout(const Duration(seconds: 5)),

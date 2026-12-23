@@ -1,9 +1,3 @@
-// First run's 「想让 PUA 帮你做哪些事」 end to end with a fake phone: the
-// pick (and what picking asks first), the walk (dialogs answer at once,
-// pages on coming back, a maker's switch on the person's word, the
-// restricted-settings steps), the summary, a walk resumed after the app was
-// killed, and 设置 › 系统权限.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -105,12 +99,10 @@ void main() {
 
       await _tapText(tester, '手机操控');
       await _tapText(tester, '同意并开启');
-      // Then how it confirms (test/access/phone_mode_test.dart).
       await _tapText(tester, '关键步骤先问我');
       await _tapText(tester, '继续');
       expect(tester.getSemantics(find.text('手机操控')), isSemantics(isChecked: true, hasCheckedState: true));
       expect(c.read(phoneProvider).disclosureAccepted, isTrue);
-      // Accepted once: unpicking and picking again doesn't show it again.
       await _tapText(tester, '手机操控');
       await _tapText(tester, '手机操控');
       expect(find.text('开启手机操控前'), findsNothing);
@@ -137,7 +129,6 @@ void main() {
         answer: (item, r) => switch (item) {
           AccessItem.mic => readingsWith(r, mic: true),
           AccessItem.notifications => readingsWith(r, notifications: true),
-          // Dismissed the first time, allowed the second.
           AccessItem.battery => readingsWith(r, battery: ++batteryAsks > 1),
           _ => r,
         },
@@ -148,7 +139,6 @@ void main() {
       await _tapText(tester, '后台持续运行');
       await _tapPrimary(tester);
 
-      // 1 / 5: the microphone's dialog answers when the call returns.
       expect(find.text('允许使用麦克风'), findsOneWidget);
       expect(find.text('1 / 5'), findsOneWidget);
       expect(find.text('语音输入要用到'), findsOneWidget);
@@ -156,7 +146,6 @@ void main() {
       await _tapPrimary(tester);
       expect(driver.opened, ['mic']);
 
-      // 2 / 5: notifications' page; on when the person comes back with it on.
       expect(find.text('允许通知'), findsOneWidget);
       expect(find.text('2 / 5'), findsOneWidget);
       await _tapPrimary(tester);
@@ -164,7 +153,6 @@ void main() {
       await awayAndBack(tester);
       expect(driver.opened, ['mic', 'notifications']);
 
-      // 3 / 5: dismissed: 还没开启, 重试 asks again.
       expect(find.text('允许在后台运行'), findsOneWidget);
       await _tapPrimary(tester);
       expect(find.text('还没开启'), findsOneWidget);
@@ -172,7 +160,6 @@ void main() {
       await _tapPrimary(tester);
       expect(driver.opened.last, 'battery+');
 
-      // 4 / 5: vivo's own switch, with where it lives; the person's word for it.
       expect(find.text('允许后台高耗电'), findsOneWidget);
       expect(find.text('位置：电池 › 后台耗电管理 › PUA'), findsOneWidget);
       expect(_primaryLabel(tester), '去设置');
@@ -185,13 +172,11 @@ void main() {
       await _tapPrimary(tester);
       expect(c.read(accessVisitedProvider), {AccessItem.vendorBackground});
 
-      // 5 / 5: skipped.
       expect(find.text('允许自启动'), findsOneWidget);
       expect(find.text('5 / 5'), findsOneWidget);
       await _tapText(tester, '跳过');
       expect(c.read(accessSetupProvider).skipped, {AccessItem.autostart});
 
-      // Where everything ended up, and what voice does next.
       expect(find.text('还有 1 项没开'), findsOneWidget);
       expect(find.text('随时可在「设置 › 通用 › 系统权限」补开'), findsOneWidget);
       for (final (title, state) in [
@@ -316,7 +301,6 @@ void main() {
   });
 
   group('继续 on the summary', () {
-    /// Picks 读写手机里的文件 (through its risk notice) and starts the walk.
     Future<void> pickFiles(WidgetTester tester) async {
       await _tapText(tester, '读写手机里的文件');
       await tester.tap(find.byKey(const ValueKey('risk-confirm')));
@@ -331,7 +315,6 @@ void main() {
         offPhone,
         answer: (item, r) => item == AccessItem.storage ? readingsWith(r, storage: true) : r,
       );
-      // Running, started before any of this: without the phone's files.
       final engine = FakeEngine(RuntimePhase.running);
       var done = 0;
       final c = await _pump(
@@ -348,7 +331,6 @@ void main() {
       await _tapText(tester, '跳过');
       expect(find.text('还有 1 项没开'), findsOneWidget);
 
-      // Its row: the same step, allowed this time, back on the summary.
       await _tapText(tester, '允许访问文件');
       expect(find.byType(AccessWalk), findsOneWidget);
       await _tapPrimary(tester);
@@ -360,7 +342,6 @@ void main() {
       await _frames(tester);
       expect(done, 1);
       expect(c.read(settingsProvider).phoneStorage, isTrue);
-      // Restarted once, and this start has them.
       expect(engine.stops, 1);
       expect(engine.starts, [true]);
       expect(engine.storageMounted, isTrue);
@@ -383,7 +364,6 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('access-summary-done')));
       await _frames(tester);
-      // 访问手机文件 not written yet: killed now, the next launch comes back here.
       expect(done, 0);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.containsKey(AccessSetupController.prefsKey), isTrue);
@@ -427,7 +407,6 @@ void main() {
           reason: title,
         );
       }
-      // 通知 under both features that need it, one state.
       for (final feature in [AccessFeature.phone, AccessFeature.background]) {
         final section = find.byKey(ValueKey('access-section-${feature.name}'));
         await tester.scrollUntilVisible(section, -120, scrollable: list);
@@ -461,7 +440,6 @@ void main() {
         findsOneWidget,
       );
 
-      // A switch already visited opens again rather than closing at once.
       await tester.scrollUntilVisible(find.byKey(const ValueKey('access-item-autostart')), -120, scrollable: list);
       await tester.tap(find.byKey(const ValueKey('access-item-autostart')));
       await _frames(tester);

@@ -1,5 +1,3 @@
-// Production EntryAbility/plugin bodies. SDK, chooser, grants and lifecycle are
-// explicit doubles; Preferences flush writes an actual temporary Linux file.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';

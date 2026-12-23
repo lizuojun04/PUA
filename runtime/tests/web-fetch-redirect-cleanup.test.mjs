@@ -19,7 +19,6 @@ async function fixture(t, location, maxRedirects = 3) {
       return;
     }
     res.writeHead(302, { 'content-type': 'text/plain', ...(location === undefined ? {} : { location }) });
-    // A valid persistent response: the provider must cancel before closing its Agent.
     res.write('redirect body remains open');
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -32,7 +31,6 @@ async function fixture(t, location, maxRedirects = 3) {
   setGlobalDispatcher(dispatcher);
   let pending;
   t.after(async () => {
-    // Rescue the original unread-body path after a red assertion; never await a deadline.
     controller.abort(new Error('fixture cleanup'));
     if (pending) await pending;
     server.closeAllConnections();
@@ -43,8 +41,6 @@ async function fixture(t, location, maxRedirects = 3) {
   const provider = new HttpFetchProvider({
     timeoutMs: 30000, maxRedirects, maxResponseBytes: 1024, maxBodyChars: 1024, userAgent: 'redirect-cleanup-test',
   });
-  // rc.1 uses the process dispatcher. Only DNS is directed to the local server;
-  // provider requestOnce, Response streams and body cancellation remain real.
   const requestOnce = provider.requestOnce, responses = [];
   provider.requestOnce = async function (...args) {
     const response = await requestOnce.apply(this, args);

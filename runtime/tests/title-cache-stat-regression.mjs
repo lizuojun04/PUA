@@ -1,4 +1,3 @@
-// Real Domain + per-record JSON checks. Run: node title-cache-stat-regression.mjs <dsh-prefix>
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rename, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -72,7 +71,7 @@ await check('missing malformed schema-invalid and read-error never negative-cach
     await rm(file, { recursive: true, force: true });
     if (shape === 'malformed') await writeFile(file, '{broken');
     if (shape === 'schema') await writeFile(file, JSON.stringify({ version: 1, record: { wrong: true } }));
-    if (shape === 'directory') await mkdir(file); // real EISDIR from readFile, including root hosts
+    if (shape === 'directory') await mkdir(file);
     const before = counts().reads;
     assert.equal(await table.refresh('s'), undefined); assert.equal(await table.refresh('s'), undefined);
     assert.equal(counts().reads, before + 2, shape);

@@ -14,8 +14,6 @@ private func check(_ condition: @autoclosure () -> Bool, _ label: String) throws
   print("PASS " + label)
 }
 
-// The native gate is tested separately with real subprocesses. This fake models
-// its published contract to verify the production Flutter boundary.
 private final class ContractKernel: GuestKernelAccess {
   private let lock = NSLock()
   let marker: URL
@@ -76,8 +74,6 @@ private func publishFixture(_ installer: GuestRootfsInstaller) throws {
 
 @main struct CrashChannelContract {
   static func main() {
-    // The production channel replies on DispatchQueue.main. Run assertions on
-    // a worker and keep the main dispatcher alive, as the real app does.
     DispatchQueue.global().async {
       do { try run(); exit(0) }
       catch { fputs("FAIL \(error)\n", stderr); exit(1) }
@@ -162,7 +158,6 @@ private func publishFixture(_ installer: GuestRootfsInstaller) throws {
     try check(!uninstalled.installed && uninstalled.suspended && uninstalled.state == "suspended",
       "uninstall cannot bypass a paused startup")
     if CommandLine.arguments.count == 2 {
-      // The caller supplies the existing pinned archive; this test never downloads.
       let suppliedArchive = URL(fileURLWithPath: CommandLine.arguments[1])
       try GuestRootfsArchive.verify(suppliedArchive, cancel: GuestCancellation(), progress: { _, _, _ in })
       try files.copyItem(at: suppliedArchive, to: installer.base.appendingPathComponent("rootfs.tar.gz"))

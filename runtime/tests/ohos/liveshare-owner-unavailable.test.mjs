@@ -12,7 +12,6 @@ import { bootstrapDshNetwork } from '../../ohos/net/bootstrap.mjs';
 
 const prefix = resolve(process.env.OHOS_TEST_DSH_PREFIX);
 const marker = Symbol.for('dsh.go.ohos.sim');
-// The route dispatcher uses the same network owner installed at DSH startup.
 const priorStartupMarker = Object.getOwnPropertyDescriptor(globalThis, marker);
 globalThis[marker] = true;
 try { bootstrapDshNetwork(join(prefix, 'node_modules/@deepseek-ai/dsh/lib/bin.js')); }
@@ -32,7 +31,6 @@ async function observe({ ohos, mode }) {
   const priorMarker = Object.getOwnPropertyDescriptor(globalThis, marker);
   const ctx = new Context();
   const routes = [];
-  // The actual plugin registers its HTTP routes here. No owner algorithm is replaced.
   ctx.provide('connection', { fetch: { register(...args) { routes.push(args); return () => {}; } } });
   const upgrades = [];
   const httpPaths = [];
@@ -50,7 +48,6 @@ async function observe({ ohos, mode }) {
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url, 'http://localhost');
-    // A private loopback relay accepts only this fixture's explicit synthetic receipt.
     if (url.pathname !== '/__tunnel_gateway__' || request.headers['x-liveshare-owner-credential'] !== 'fixture-owner') {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
@@ -88,7 +85,6 @@ async function observe({ ohos, mode }) {
       try { created = { ok: true, value: await api.create({ sessionId: 'fixture-session' }) }; }
       catch (error) { created = { ok: false, code: error.code, message: error.message }; }
     }
-    // A bounded observation for the original saved-share startup path; not a lifetime claim.
     if (mode === 'restore') await delay(1000);
     const listed = await api.list();
     observation = {

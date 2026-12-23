@@ -1,5 +1,3 @@
-// Keep the real DSH five-tool/two-approval round. Only its deterministic model
-// peer's bash command changes; actual interpreter, Worker and files do the work.
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { startFakeModel as standardModel } from '../../ohos/sim/fake-model.mjs';

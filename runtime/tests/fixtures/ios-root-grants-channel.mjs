@@ -1,5 +1,3 @@
-// Production bootstrap/provider/native-channel with a synthetic N-API boundary.
-// The FD below is owned by this fixture; native Owner/Env lifetime has its own test.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { closeSync, constants, fstatSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
@@ -71,8 +69,6 @@ test('a real native-channel suspension latch blocks later root approval and stag
   assert.equal(f.observed.approvals, 1);
   assert.throws(() => owner.activateRootGrant(ticket, f.argv, policy, f.workspace, f.task.signal), { code: 'ERR_IOS_GUEST_SUSPENDED' });
   assert.throws(() => owner.activateRootGrant(ticket, f.argv, policy, f.workspace, f.task.signal), { code: 'ERR_IOS_GUEST_ROOT_GRANT' });
-  // The N-API status is still cold/available, as after a disk marker resume;
-  // the existing JS owner keeps its latch and cannot acquire a new identity.
   assert.equal((await execute()).exitCode, 126);
   assert.equal(f.observed.starts, 1);
   assert.equal(f.observed.identities, 1);

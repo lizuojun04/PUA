@@ -25,8 +25,6 @@ async function fixture(t, owned = false) {
   t.after(async () => {
     try { await runtime.dispose(); }
     finally {
-      // This test also records its allocation so the deliberately failing old
-      // implementation cannot leak it. No prefix scanning or guessed path.
       if (owned) await fs.rm(allocation, { recursive: true, force: true });
       await fs.rm(root, { recursive: true, force: true });
     }

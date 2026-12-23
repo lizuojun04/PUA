@@ -1,5 +1,3 @@
-// One physical microphone across ordinary dictation and native plugin activity.
-// A failed SDK release retains the token. Business owners remain in each plugin.
 import { VoiceFailure } from './VoiceTypes';
 
 export class VoiceMicToken {
@@ -30,8 +28,6 @@ export class VoiceMicLease {
     try {
       const previous = VoiceMicLease.held;
       if (previous) await previous.close();
-      // A close Promise alone must not free a physical reservation. Only the
-      // resource's actual onReleased callback can clear the old identity.
       if (VoiceMicLease.held) throw new VoiceFailure('busy', '上一语音会话尚未释放麦克风。', 8);
       VoiceMicLease.held = token;
     } finally { VoiceMicLease.taking = false; }
@@ -42,8 +38,6 @@ export class VoiceMicLease {
   }
   static async retryRetiredDictation(): Promise<void> {
     const token = VoiceMicLease.held;
-    // Preserve the existing dsh/voice explicit cancel recovery after engine
-    // replacement; this never cancels an active plugin or active dictation.
     if (token?.role === 'dictation' && token.retired?.() === true) await token.close();
   }
   static release(token: VoiceMicToken): void {

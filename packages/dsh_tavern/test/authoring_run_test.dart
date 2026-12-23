@@ -397,8 +397,6 @@ void main() {
           expect((h.requests.length, h.keyReads), (1, 1));
           expect(await archive.exists(), isTrue);
         } finally {
-          // Release test-owned I/O before waiting for the original owners, even
-          // when an assertion fails before the explicit cancel/close above.
           gate.release();
           await plan.dispose();
           final closeDrain = closing ?? h.close();
@@ -415,8 +413,6 @@ void main() {
     await h.engine.putLorebook('broken-preview', {'name': 'Before', 'entries': <String, Object?>{}});
     await h.engine.bindLorebooks(['broken-preview']);
     final draft = await h.engine.createAuthoringDraft([target]);
-    // This is an actual externally malformed dependency, not malformed model
-    // arguments or a replacement of the capture implementation.
     await File('${h.root.path}/lorebooks/broken-preview.json').writeAsString('{');
     final plan = h.stream();
     final run = h.engine.startAuthoringRun(
@@ -610,8 +606,6 @@ void main() {
           closeDone = true;
         });
         await Future<void>.delayed(Duration.zero);
-        // The fixture peer does not implement AbortableRequest. Its accepted
-        // SSE body is still real owned work, so none of these may finish yet.
         expect((runDone, cancelDone, backedUp, closeDone), (false, false, false, false));
         expect(h.peers.last.closed, isFalse);
         second.delta('LATE_AFTER_AUTHOR_CANCEL');
@@ -639,8 +633,6 @@ void main() {
         ]);
         expect(h.requests, hasLength(2));
       } finally {
-        // Release the test-owned body even if an assertion fails. Keep the
-        // started backup/close futures ahead of the directory's tearDown.
         await second.dispose();
         final closeDrain = closing ?? h.close();
         await Future.wait<void>([?cancelling, ?backup, closeDrain]);
@@ -684,8 +676,6 @@ void main() {
         },
       );
       expect(createdAgain, isFalse);
-      // Exercise the actual storage transaction independently of transport; no
-      // HTTP or model adoption is claimed for this registered storage fixture.
       store.registerAuthoringRequestData(input.runId, 1, {'messages': <Object?>[]}, onCommitted: (_) {});
       store.finishAuthoringRequestData(
         input.runId,

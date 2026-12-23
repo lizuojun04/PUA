@@ -6,8 +6,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Only the transport boundary is controlled. The provider, resilient workspace
-// stream, ready handshake, frame parsing and cancellation all run unchanged.
 class _Carrier extends DshCarrier {
   final link = _Link();
   int closes = 0;
@@ -108,9 +106,6 @@ class _Harness {
   }
 }
 
-// SDK cancellation can return a cached Future owned by the root Zone.
-// Drain both queues, including Riverpod's zero-time disposal task, without
-// advancing a nonzero timer or waiting for wall-clock time.
 Future<void> _drain(WidgetTester tester) async {
   await tester.pump(Duration.zero);
   await tester.runAsync(() => Future<void>.value());
@@ -162,7 +157,7 @@ void main() {
     await _drain(tester);
     final oldId = h.link.opened.single;
     h.container.updateOverrides([activeConnectionProvider.overrideWithValue(AsyncData(_host(next)))]);
-    h.container.read(hostWorkspacesProvider); // The editor rebuild reads its changed dependency.
+    h.container.read(hostWorkspacesProvider);
     await _drain(tester);
     final newId = nextCarrier.link.opened.single;
     nextCarrier.link.baseline(newId);

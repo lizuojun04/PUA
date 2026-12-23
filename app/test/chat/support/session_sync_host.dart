@@ -1,5 +1,3 @@
-// Real loopback HTTP/WS support for G54 admission/recovery tests. Product
-// client/watch/controller are used without overriding their implementations.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -86,7 +84,6 @@ class SyncHarness {
 
   ChatController get chat => container.read(chatProvider('S').notifier);
   ChatState get state => container.read(chatProvider('S'));
-  // Action-order assertions omit the shared panel's read-only projection seed.
   List<String> get methods => [
     for (final call in host.rpcCalls)
       if (call['method'] != 'session/projections') call['method']! as String,
@@ -136,9 +133,6 @@ class SyncHarness {
         'value': {'records': <Object?>[], 'hasMore': false},
       };
       host.onOpen = (socket, id, endpoint, payload) {
-        // The header watches the conversation's background jobs. Held unanswered, like
-        // the 'hold' follow: these tests close links on purpose, and a reply could
-        // land on a closed socket.
         if (endpoint == 'job/list') return;
         if (endpoint == 'session/control') {
           socket.item(id, {'type': 'baseline', 'value': {'projections': <String, Object?>{}}});
@@ -201,7 +195,7 @@ class SyncHarness {
   });
 
   Future<void> enter(String phase, {bool unchangedInbox = true}) async {
-    backendRun = 2; // Backend advances independently; its new snapshot is held.
+    backendRun = 2;
     switch (phase) {
       case 'terminal-follow-error':
         followMode = 'error';
@@ -267,7 +261,6 @@ class SyncHarness {
 
 void syncTrace(String name, Object data) => debugPrint('G54 ${jsonEncode({'case': name, 'data': data})}');
 
-/// Hold a real HTTP result at the await boundary, after the server received it.
 class ReplyHold {
   String? endpoint;
   Completer<void>? release;
@@ -313,7 +306,6 @@ class HeldReplyCarrier extends DshCarrier {
   }
 }
 
-// A passive tap only: all watch frames still come from the real implementation.
 class ObservedSyncClient extends DshClient {
   ObservedSyncClient(super.carrier, this.observe) : super.withCarrier(muxOptions: _muxOptions);
   final void Function(DshEvent) observe;

@@ -3,8 +3,6 @@ import { once } from 'node:events';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { join } from 'node:path';
 
-// iOS smoke peer, derived from runtime/ohos/sim/fake-model.mjs.
-// Script steps belong to the latest user turn, including a restored session.
 export async function startGuestModel(workspace) {
   const calls = new Map();
   const scripts = {
@@ -44,7 +42,6 @@ export async function startGuestModel(workspace) {
         res.writeHead(400); res.end('streaming chat completion required'); return;
       }
       const tools = (body.tools ?? []).map((tool) => tool.function?.name);
-      // DSH also emits clock/runtime context as user messages; find our authored turn marker.
       const lastUser = body.messages.findLastIndex((message) => message.role === 'user' &&
         JSON.stringify(message.content).includes('[DSH_IOS_SMOKE:'));
       if (tools.length && lastUser < 0) throw new Error('smoke turn marker missing');

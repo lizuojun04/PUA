@@ -1,5 +1,3 @@
-// Lazy HMS Kit dynamic loaders (compiled via --hms-stubs; verify Kit loading on device).
-// Type imports do not load a Kit. Each feature loads only at its first actual use.
 import type { pdfService } from '@kit.PDFKit';
 import type { systemShare } from '@kit.ShareKit';
 import type { speechRecognizer } from '@kit.CoreSpeechKit';
@@ -46,7 +44,6 @@ export class SpeechKit {
   }
 }
 
-// The system's own scan page (Scan Kit default view): camera, torch and its album entry.
 export class ScanKit {
   startScan: (context: common.Context, options: scanBarcode.ScanOptions) => Promise<scanBarcode.ScanResult>;
   qrCode: scanCore.ScanType;

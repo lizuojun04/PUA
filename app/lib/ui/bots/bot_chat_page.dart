@@ -1,7 +1,3 @@
-// A Bot's own chat: the whole conversation across its parts as DS Bot lays
-// it out, the reply it is writing, its cards (a question, a view, a model to
-// pick, a DSH approval) and the chat's composer.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -72,7 +68,6 @@ class _BotChatPageState extends ConsumerState<BotChatPage> {
     super.dispose();
   }
 
-  /// Whether what the person sends now still goes to this page's Bot.
   bool _sendsTo(BotActionScope target, String part) {
     if (!mounted || target.botId != widget.botId || !target.current(context, ref)) return false;
     final status = ref.read(dsBotProvider);
@@ -90,7 +85,6 @@ class _BotChatPageState extends ConsumerState<BotChatPage> {
     );
   }
 
-  /// A card's answer, sent as the person's message (`[dsh-ui reply] …`).
   Future<bool> _reply(BotActionScope target, String part, String text) async =>
       _sendsTo(target, part) && await ref.read(botChatProvider(widget.botId).notifier).send(text);
 
@@ -111,7 +105,6 @@ class _BotChatPageState extends ConsumerState<BotChatPage> {
       );
     }
     final feed = botChatProvider(widget.botId);
-    // The transcript owns the live row. Its words only rebuild that row.
     ref.watch(
       feed.select((s) => (s.items, s.pending, s.loading, s.loadingEarlier, s.hasEarlier, s.error, s.streaming != null)),
     );
@@ -256,7 +249,6 @@ class _BotChatPageState extends ConsumerState<BotChatPage> {
   }
 }
 
-/// Picks [bot]'s model in the chat's model sheet and saves it.
 Future<void> pickBotModel(BuildContext context, WidgetRef ref, DsBot bot, {BotActionScope? scope}) {
   final target = scope ?? BotActionScope(ref, botId: bot.id);
   if (!target.current(context, ref)) return Future.value();
@@ -270,15 +262,11 @@ Future<void> pickBotModel(BuildContext context, WidgetRef ref, DsBot bot, {BotAc
     context,
     current: botModelSelection(bot),
     onSelected: (selection) async {
-      // A modal can outlive a host switch, reconnect, or removal of this Bot.
-      // Check before any write; never redirect an old choice through hub.api.
       if (!current()) return;
       try {
         await api!.updateBot(
           bot.id,
           model: '${selection.provider}/${selection.model}',
-          // A model without levels clears the previous Bot override.
-          // Omission means "keep" to DS Bot, not "use the default".
           effort: selection.reasoningEffort ?? '',
         );
         if (current()) await hub.refresh();
@@ -289,7 +277,6 @@ Future<void> pickBotModel(BuildContext context, WidgetRef ref, DsBot bot, {BotAc
   );
 }
 
-/// A Bot's model as the model sheet names it.
 ModelSelection? botModelSelection(DsBot bot) {
   final ref = bot.modelRef;
   if (ref == null) return null;
@@ -315,7 +302,6 @@ class _Thinking extends StatelessWidget {
   );
 }
 
-/// The empty chat: the Bot's face, name and role.
 class _Intro extends StatelessWidget {
   const _Intro({required this.bot});
 
@@ -339,8 +325,6 @@ class _Intro extends StatelessWidget {
   }
 }
 
-/// DSH's own approval requests in the Bot's chat (a member's in a group are
-/// answered in the group's details).
 class _OwnApprovals extends ConsumerStatefulWidget {
   const _OwnApprovals({required this.sessionId});
 
@@ -406,8 +390,6 @@ class _OwnApprovalsState extends ConsumerState<_OwnApprovals> {
   }
 }
 
-/// A reply's dsh-ui cards, answered here as in a chat: whether one still can be comes from
-/// what followed it in this Bot's transcript.
 class _WithCards extends StatelessWidget {
   const _WithCards({
     required this.chat,

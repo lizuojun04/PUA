@@ -10,8 +10,6 @@ void main() {
     const modern = MacroEngine();
     const legacy = LegacyMacroEngine();
     const pattern = 'Y|YY|gg|GG|YYYY|gggg|GGGG';
-    // Actual Moment 2.30.1 output at June 15 noon UTC, for both en and zh-cn.
-    // June stays inside the same calendar, locale-week and ISO-week year.
     const rows = <(int, String)>[
       (-101, '-0101|-01|-01|-01|-0101|-0101|-0101'),
       (-100, '-0100|00|00|00|-0100|-0100|-0100'),
@@ -98,8 +96,6 @@ void main() {
 
     final boundary = await facade.sendOnly(chatId, input);
     const boundaryBody = '-0001|-01|-01|-01|-0001|-0001|-0001';
-    // First target assertion: raw097 instead returns the complete body
-    // -1|99|99|99|-0001|-0001|-0001 (source prediction, not a Dart run).
     expect(boundary.text, boundaryBody);
     expect(boundary.role, TavernRole.user);
     expect(boundary.parentId, ordinary.nodeId);

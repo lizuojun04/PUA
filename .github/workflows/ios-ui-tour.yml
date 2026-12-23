@@ -1,7 +1,5 @@
 name: iOS UI tour
 
-# Screenshots and a video of the main screens on the Simulator, for looking at them without a Mac.
-# Much quicker than iOS compile: no engine.
 on:
   push:
     branches:

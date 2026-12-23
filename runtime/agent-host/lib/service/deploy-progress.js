@@ -2,7 +2,6 @@ import { stripVTControlCharacters } from 'node:util';
 
 const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-// Keep stdout available for the command on the far side of an SSH connection.
 export async function deployment(alias, run, output = process.stderr) {
   const tty = output.isTTY && process.env.TERM !== 'dumb';
   const color = (code, text) => tty && !process.env.NO_COLOR ? `\x1b[${code}m${text}\x1b[0m` : text;
@@ -11,7 +10,6 @@ export async function deployment(alias, run, output = process.stderr) {
   function line(icon, done) {
     let text = `${icon} ${current} · ${elapsed()}`;
     if (tty) {
-      // Keep subsequent frames on the same line in a narrow terminal.
       if (output.columns && stripVTControlCharacters(text).length >= output.columns) {
         text = stripVTControlCharacters(text).slice(0, output.columns - 1);
       }

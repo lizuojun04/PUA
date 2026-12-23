@@ -11,8 +11,6 @@ backgroundTaskManager.on=(type,fn)=>{fn.eventType=type;continuous.listeners.add(
 backgroundTaskManager.off=(_type,fn)=>continuous.listeners.delete(fn);
 backgroundTaskManager.startBackgroundRunning=async(context,request)=>{
  continuous.requests.push({context,request});
- // API 21+ requires one matching submode per mode. Model only the three modes
- // used by these owners; this fixture grants no device permissions or CPU time.
  const modes=request.backgroundTaskModes,submodes=request.backgroundTaskSubmodes;
  if(!Array.isArray(modes)||!Array.isArray(submodes)||modes.length===0||modes.length!==submodes.length||
     modes.some((mode,index)=>![2,3,9].includes(mode)||submodes[index]!==2)){

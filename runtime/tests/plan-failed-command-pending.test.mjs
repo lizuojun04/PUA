@@ -1,4 +1,3 @@
-// A later command error cannot erase the last successful queued plan choice.
 import test from 'node:test';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -11,7 +10,6 @@ async function rejectedOffWithImage(t, f) {
   const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: { r: 100, g: 120, b: 140 } } }).png().toBuffer();
   const saved = [];
   const original = f.ctx.attachments.saveImages.bind(f.ctx.attachments);
-  // Observe actual successful storage; never replace admission or file I/O.
   const spy = t.mock.method(f.ctx.attachments, 'saveImages', async inputs => {
     const refs = await original(inputs); saved.push(...refs); return refs;
   });
@@ -65,13 +63,11 @@ test('version 5 cached wrong result is discarded and the real state map refolds 
   const second = await f.open(true, { beforeAgent: async ctx => {
     const table = ctx.storageDomain.get('session_projcache').table('sessions');
     const old = structuredClone(table.get(f.id));
-    // Exact 0.3 version-5 fold result at this cut, in a detached cache record.
     old.rows.plan = { ...old.rows.plan, ver: 5, val: { ...old.rows.plan.val, wanted: null } };
     await table.put(f.id, old);
     const rows = ctx.sessionProjectionCache.checkpointRowsForHeader(header);
     assert.equal(rows.plan.ver, 5);
     assert.equal(rows.plan.val.wanted, null);
-    // 0.3 seeds checkpoints only on a read open; writable resume refolds independently.
     const cold = await ctx.sessionData.open(f.id, { mode: 'read' });
     try { assert.equal(cold.getState('plan').value.wanted, true); }
     finally { await cold.close(); }

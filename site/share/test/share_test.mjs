@@ -1,6 +1,3 @@
-// Verifies site/share/share.js profile titles and optional workshop rendering.
-//   node site/share/test/share_test.mjs
-
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -77,7 +74,6 @@ async function runSharePage(payload, language, globals = {}) {
     ...globals,
   };
   runInNewContext(shareSource, sandbox);
-  // Allow async decode() microtasks/streams to flush.
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 10));
   return { document, nodes };
 }

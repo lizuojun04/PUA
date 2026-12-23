@@ -9,8 +9,6 @@ enum IOSPhoneDDIError: String, Error {
   case cancelled = "ERR_PHONE_CANCELLED"
 }
 
-/// Public, fixed build assets only. Pairing records/TSS responses never enter
-/// this downloader, its cache, URLSession configuration, or progress messages.
 @MainActor
 final class IOSPhoneDDICache {
   enum Variant: String, CaseIterable { case personalized, cryptex }
@@ -32,11 +30,8 @@ final class IOSPhoneDDICache {
   private var progressCompleted: Int64 = 0
 
   init(root: URL? = nil) {
-    // Resolve only the trusted container prefix. Never resolve a cache-owned
-    // symlink into authority to write elsewhere. Library/Caches is not backed up.
     let container = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).resolvingSymlinksInPath()
     if let root {
-      // Test seam: an already-created, trusted directory. Never a channel input.
       self.root = root; self.anchor = root; self.components = []
     } else {
       self.anchor = container
@@ -74,8 +69,6 @@ final class IOSPhoneDDICache {
 
   static func source(_ variant: Variant, asset: Asset) -> URL {
     let directory = variant == .personalized ? "Xcode_iOS_DDI_Personalized" : "Xcode_iOS_DDI_Cryptex"
-    // Exact commit and filenames; neither the model nor a channel argument can
-    // select a host, URL, archive entry, hash, or destination path.
     return URL(string: "https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/\(sourceCommit)/PersonalizedImages/\(directory)/\(asset.filename)")!
   }
 
@@ -110,8 +103,6 @@ final class IOSPhoneDDICache {
     for asset in Self.assets(variant) { directory.remove(asset.filename) }
   }
 
-  /// Internal FFI input. Rust independently opens anchored, no-follow FDs and
-  /// verifies every byte; a previous Swift cache check grants no file authority.
   func nativeConfiguration() -> [String: Any] {
     var result: [String: Any] = ["catalogId": Self.catalogID, "directory": root.path]
     for variant in Variant.allCases {
@@ -137,7 +128,6 @@ final class IOSPhoneDDICache {
     for asset in assets {
       try Task.checkCancellation()
       let cached = try? await Self.verifyOnWorker { try directory.verify(asset) }
-      // A cancelled verifier is not a cache miss that may start a download.
       try Task.checkCancellation()
       if cached == true {
         completed += asset.bytes; report(completed, total: total, id: preparation, sink: progress); continue
@@ -151,8 +141,6 @@ final class IOSPhoneDDICache {
         })
       try await transfer.run()
       try Task.checkCancellation()
-      // Each immutable catalog file is individually published atomically. A
-      // cancelled partial bundle is never accepted by Rust's all-file checks.
       try directory.publish(temporary, as: asset.filename)
       completed += asset.bytes; report(completed, total: total, id: preparation, sink: progress)
     }
@@ -166,10 +154,6 @@ final class IOSPhoneDDICache {
     sink(progressCompleted, total)
   }
 
-  /// The caller retains its busy gate and directory capability until this
-  /// worker has joined, including cancellation. No verification result is
-  /// accepted after cancellation; a blocking filesystem call can still finish
-  /// before the next cooperative check. This never grants Rust file authority.
   nonisolated static func verifyOnWorker(_ work: @escaping @Sendable () throws -> Bool) async throws -> Bool {
     try Task.checkCancellation()
     let worker = Task.detached(priority: .utility) {
@@ -232,9 +216,6 @@ final class IOSPhoneDDICache {
   }
 }
 
-/// Retained across every await and delegate callback. All cache mutations use
-/// this directory capability, never a path re-resolved after network activity.
-/// A swapped ancestor/symlink cannot redirect writes into another directory.
 private final class IOSPhoneDDIDirectory: @unchecked Sendable {
   private let descriptor: Int32
   private init(_ descriptor: Int32) { self.descriptor = descriptor }
@@ -245,8 +226,6 @@ private final class IOSPhoneDDIDirectory: @unchecked Sendable {
       components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("/") && !$0.contains("\0") }) else {
       throw IOSPhoneDDIError.cache
     }
-    // Start at the app container itself. Opening its ancestors would ask for
-    // directory access that the iOS sandbox does not grant to the application.
     var parent = open(anchor.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
     guard parent >= 0 else { throw IOSPhoneDDIError.cache }
     do {
@@ -285,8 +264,6 @@ private final class IOSPhoneDDIDirectory: @unchecked Sendable {
   func remove(_ temporary: String) { _ = unlinkat(descriptor, temporary, 0) }
 }
 
-/// URLSession owns the temporary public-asset file. No unbounded in-memory
-/// response and no redirects/cookies/credentials; progress is actual bytes.
 private final class IOSPhoneDDITransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
   private let source: URL
   private let directory: IOSPhoneDDIDirectory

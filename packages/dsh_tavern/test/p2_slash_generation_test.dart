@@ -393,8 +393,6 @@ void main() {
     final initialMetadata = readMetadata();
     expect(initialMetadata.containsKey('timedWorldInfo'), isFalse);
     expect(initialMetadata.containsKey('decoratorState'), isFalse);
-    // The source macro is nonblank in every case. Admission must use its
-    // first expanded value. ECMAScript retains NEL but trims FEFF and ASCII.
     const cases = <(String, String, bool, String)>[
       ('NEL', '\u0085', true, '\u0085ANSWER'),
       ('FEFF', '\ufeff', false, 'ANSWER'),
@@ -415,9 +413,6 @@ void main() {
       );
       final result = await execution.result;
       expect(result.pipe, entry.$4, reason: entry.$1);
-      // Quiet performs real WI preparation even with no entries. The first
-      // request initializes its durable timer/decorator state; the later
-      // requests reuse it. This adoption is independent of bias whitespace.
       expect(result.effects.committed, index == 0, reason: entry.$1);
       final adoptions = result.effects.entries
           .where(

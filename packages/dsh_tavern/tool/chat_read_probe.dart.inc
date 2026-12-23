@@ -1,5 +1,3 @@
-// Appended to the SHA-pinned W7 heavy benchmark. Setup, writes and assertions
-// stay outside _probeRead; only the end-to-end public read is timed.
 void _registerChatReadProbes(Uint8List Function() card) {
   test('ADD03/watchChats cold, repeated and one changed tail', () async {
     expect(_entries, 1000);
@@ -38,7 +36,6 @@ void _registerChatReadProbes(Uint8List Function() card) {
         expect(after.keys.where((id) => before[id] != after[id]).toList(), [chatId]);
         expect(after[chatId], contains(marker));
       }
-      // ignore: avoid_print
       print('ADD03 verified: 50 real chats, repeated list and exactly one changed tail.');
     } finally {
       await engine.close();
@@ -57,7 +54,6 @@ void _registerChatReadProbes(Uint8List Function() card) {
       await engine.importLorebook(_worldJson(_entries), fileName: 'w.json');
       final character = await engine.importCard(card(), fileName: 'heavy.png');
       final opaque = _statusHtml(32, 19);
-      // ignore: avoid_print
       print('ADD03 payload per extra/original field: ${opaque.length} UTF-16 code units, ${utf8.encode(opaque).length} UTF-8 bytes; last 60 nodes.');
       final imported = await engine.importChats(character.id, [
         TavernChatFile(fileName: 'plain.jsonl', bytes: _readProbeJsonl(character.name, 1000)),
@@ -69,7 +65,6 @@ void _registerChatReadProbes(Uint8List Function() card) {
       final padded = await engine.path(ids['opaque']!, limit: 60);
       expect(plain, hasLength(60));
       expect(_probeRows(plain, identities: false), _probeRows(padded, identities: false));
-      // Open before any checkpoint: open's recovery must not terminate the experiment.
       final store = ChatStore.open('${root.path}/tavern.sqlite3');
       writer = store;
       final retained = store.node(ids['opaque']!, padded.last.nodeId);
@@ -93,7 +88,6 @@ void _registerChatReadProbes(Uint8List Function() card) {
           final otherBefore = _probeRows(await engine.path(otherId, limit: 60));
           final leaf = first.last;
           await engine.edit(chatId, leaf.nodeId, '${leaf.text}\nADD03_EDIT_$sample');
-          // edit runs the real regex/macro pipeline; compare to its persisted result.
           final editedText = store.message(chatId, leaf.nodeId).text;
           final edited = await _probeRead('$label/edited', () => engine.path(chatId, limit: 60));
           expect(edited.last.text, editedText);
@@ -111,7 +105,6 @@ void _registerChatReadProbes(Uint8List Function() card) {
           final body = await _probeRead('$label/other-connection-checkpoint', () => engine.path(chatId, limit: 60));
           expect(body.last.text, checkpoint);
           expect(body.last.reasoning, 'ADD03_REASON_$sample');
-          // Finish the checkpoint before the next engine reopen.
           store.updateMessage(chatId, leaf.nodeId, text: checkpoint, reasoning: 'ADD03_REASON_$sample');
           final branchSource = store.node(chatId, leaf.nodeId);
           final sibling = store.append(
@@ -135,7 +128,6 @@ void _registerChatReadProbes(Uint8List Function() card) {
           await engine.selectNode(chatId, leaf.nodeId);
         }
       }
-      // ignore: avoid_print
       print('ADD03 verified: 1000-node paths, repeat/edit/checkpoint/sibling; checkpoint uses another connection, no native model turn.');
     } finally {
       await writer?.close();
@@ -166,7 +158,6 @@ Future<T> _probeRead<T>(String name, Future<T> Function() read) async {
   late T value;
   Object? failure;
   StackTrace? trace;
-  // Let the original measure finish/cancel its Timer even if the read fails.
   await _measure<void>(name, () async {
     try {
       value = await read();

@@ -1,6 +1,3 @@
-// A native adapter must not claim a namespace that its form renders empty.
-// Exercise the real inventory, planner, schema seat, island and web fallback.
-
 // ignore_for_file: depend_on_referenced_packages
 
 import 'package:dsh_app/plugins/seams/seams.dart';
@@ -75,8 +72,6 @@ EngineSettings _settings(int nesting, {bool hidden = false}) {
   return EngineSettings(namespaces: description.namespaces);
 }
 
-/// A namespace whose schema the native form has no control for: the form
-/// would hold only a web fallback row.
 EngineSettings _fallbackOnly() {
   final description = SettingsDescription.fromJson({
     'namespaces': [

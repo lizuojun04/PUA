@@ -18,8 +18,6 @@ import '../theme/theme.dart';
 
 String get voiceScribePageTitle => appL10n.voiceScribeTitle;
 
-/// This route belongs to the connection that opened it. It never retargets a
-/// surviving edit sheet to another host, even when the same client returns.
 class VoiceScribeSettingsPage extends ConsumerStatefulWidget {
   const VoiceScribeSettingsPage({super.key, required this.source, required this.entryId});
   final HostConnection source;
@@ -164,13 +162,11 @@ class _VoiceScribeSettingsPageState extends ConsumerState<VoiceScribeSettingsPag
                   ),
                 ],
               ),
-              // What the plugin reads from its own config: shown, not edited here.
               if (data.providers.isNotEmpty)
                 SettingsSection(
                   title: appL10n.voiceScribeProviders,
                   children: [
                     for (final provider in data.providers)
-                      // The model gets the row's width; host and key share the line under it.
                       EngineFieldRow(
                         title: provider.model,
                         subtitle: [

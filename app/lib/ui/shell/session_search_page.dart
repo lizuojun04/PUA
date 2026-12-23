@@ -28,8 +28,6 @@ import 'drawer/session_deletion.dart';
 import 'page_frame.dart';
 import 'sessions_drawer.dart' show sessionSelectionColor, sessionTitle;
 
-/// "搜索对话" at the top of the sessions drawer. Opens [SessionSearchPage];
-/// picking a result opens that conversation and closes the drawer.
 class SessionSearchBar extends ConsumerWidget {
   const SessionSearchBar({
     super.key,
@@ -38,12 +36,9 @@ class SessionSearchBar extends ConsumerWidget {
     this.trailing,
   });
 
-  /// Closes the drawer.
   final VoidCallback onClose;
   final EdgeInsetsGeometry padding;
 
-  /// A key beside the bar, outside it (the list's options when nothing else
-  /// in the drawer has room for them).
   final Widget? trailing;
 
   Future<void> _open(BuildContext context, WidgetRef ref) async {
@@ -101,7 +96,6 @@ class SessionSearchBar extends ConsumerWidget {
   }
 }
 
-/// Opens the search page; resolves to the picked session id, or null.
 Future<String?> showSessionSearch(BuildContext context, {bool archivedOnly = false}) {
   return Navigator.of(context).push<String>(
     PageRouteBuilder<String>(
@@ -122,25 +116,16 @@ Future<String?> showSessionSearch(BuildContext context, {bool archivedOnly = fal
   );
 }
 
-/// Full-screen search over the active host's conversations: titles match as
-/// you type, the Host's message-content search (when it has one) adds hits
-/// with an excerpt, archived conversations come last and can be restored.
-/// Pops with the picked session id.
 class SessionSearchPage extends ConsumerStatefulWidget {
   const SessionSearchPage({super.key, this.now, this.archivedOnly = false});
 
-  /// Browse archived chats without first knowing a title or search keyword.
   final bool archivedOnly;
 
-  /// A window [width] wide centres the field over the results' reading
-  /// column when that clears the back key (12 + 44 + 8 from the edge).
   static bool centresField(double width) => !isDesktop && (width - AppSpace.floatingWidth) / 2 >= 12 + 44 + 8;
 
-  /// The results' side padding: 12, or the reading column's edge plus 12.
   static double sideFor(double width) =>
       isDesktop ? AppSpace.chatGutter(AppSpace.gutter) : math.max(12, (width - AppSpace.readingWidth) / 2 + 12);
 
-  /// Clock override for the date labels (goldens).
   @visibleForTesting
   final DateTime? now;
 
@@ -269,7 +254,6 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
         child: AppBackdrop(
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            // A phone on its side: clear of the cutout on both sides.
             body: SideSafeArea(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -277,7 +261,6 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
                   SizedBox(height: padding.top),
                   BackdropGroup(
                     child: Padding(
-                      // 12 on both sides, like every page header.
                       padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
                       child: LayoutBuilder(
                         builder: (context, constraints) {
@@ -298,8 +281,6 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
                             autofocus: !widget.archivedOnly,
                             hint: widget.archivedOnly ? l10n.shellArchived : null,
                           );
-                          // Wide: the field over the results' column, centred;
-                          // the back key stays at the edge, like a page's.
                           if (SessionSearchPage.centresField(constraints.maxWidth + 24)) {
                             return Stack(
                               alignment: Alignment.center,
@@ -372,8 +353,6 @@ class _SearchField extends StatelessWidget {
       tier: GlassTier.chrome,
       stadium: true,
       grouped: true,
-      // As tall as the 44 dp back button (a bare TextField takes 48); large
-      // text grows it.
       child: SizedBox(
         height: math.max(44, MediaQuery.textScalerOf(context).scale(15) * 1.3 + 22),
         child: TextField(
@@ -382,7 +361,6 @@ class _SearchField extends StatelessWidget {
           autofocus: autofocus,
           textInputAction: TextInputAction.search,
           inputFormatters: [LengthLimitingTextInputFormatter(200)],
-          // On phones the search key hides the soft keyboard; on desktop Enter opens the highlighted result.
           onSubmitted: (_) => onSubmit != null ? onSubmit!() : focusNode.unfocus(),
           style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15, height: 1.3),
           textAlignVertical: TextAlignVertical.center,
@@ -553,8 +531,6 @@ class _SearchBody extends ConsumerWidget {
   }
 }
 
-/// Archived conversations can't be opened as they are (the Host stops their
-/// work); offer to restore before opening, or permanently delete them.
 Future<void> _openArchived(
   BuildContext context,
   WidgetRef ref,
@@ -633,8 +609,6 @@ Future<void> _openArchived(
     }
 }
 
-/// One search hit: highlighted title with its date, the folder when the host's
-/// conversations span several, and the Host's excerpt around a content match.
 class SearchResultTile extends StatelessWidget {
   const SearchResultTile({
     super.key,
@@ -652,7 +626,6 @@ class SearchResultTile extends StatelessWidget {
   final bool showFolder;
   final bool current;
 
-  /// Keyboard-selected hit on desktop (↑ / ↓ + Enter).
   final bool highlighted;
   final DateTime now;
   final VoidCallback onTap;
@@ -789,7 +762,6 @@ class SearchResultTile extends StatelessWidget {
   }
 }
 
-/// [text] with [ranges] drawn in [highlight] over [style].
 class HighlightedText extends StatelessWidget {
   const HighlightedText(
     this.text, {
@@ -825,11 +797,8 @@ class HighlightedText extends StatelessWidget {
   }
 }
 
-/// Short date for a result: the time today, 昨天, `M月d日` this year, else
-/// `yyyy/M/d`.
 String searchDateLabel(DateTime at, DateTime now) {
   final local = at.toLocal();
-  // Compare calendar dates on a fixed-length day axis, including across DST.
   final today = DateTime.utc(now.year, now.month, now.day);
   final day = DateTime.utc(local.year, local.month, local.day);
   final diff = today.difference(day).inDays;
@@ -839,8 +808,6 @@ String searchDateLabel(DateTime at, DateTime now) {
   return '${local.year}/${local.month}/${local.day}';
 }
 
-/// Content-search status under the results: searching, titles only on this
-/// host, a failure with retry, or the Host's 20-hit cap.
 class _ContentFooter extends ConsumerWidget {
   const _ContentFooter({required this.view, this.centered = false}) : _pending = false;
 
@@ -848,7 +815,6 @@ class _ContentFooter extends ConsumerWidget {
 
   final SessionSearchView view;
 
-  /// Under the "nothing found" notice: centred like it.
   final bool centered;
   final bool _pending;
 

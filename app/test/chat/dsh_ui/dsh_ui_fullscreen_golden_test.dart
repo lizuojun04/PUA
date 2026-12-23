@@ -1,8 +1,3 @@
-// Full-screen dsh-ui pieces on a phone, light and dark: a plot with a
-// reading, a table scrolled both ways under its pinned header and first
-// column, and cards with the expand key. Look at each image after
-// regenerating (`--update-goldens`).
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -93,7 +88,6 @@ Widget card(String title, Widget child) => GlassSurface(
   ),
 );
 
-/// Opens [node] full screen from a plain page.
 Future<void> open(WidgetTester tester, DshUiNode node, Brightness brightness, {String? title}) async {
   await tester.pumpWidget(
     testApp(

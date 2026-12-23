@@ -1,4 +1,3 @@
-// Public JSONL plugin/deletion seam, original codecs, real files and native writer locks.
 import test from 'node:test';
 import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
@@ -28,7 +27,6 @@ async function fixture(t) {
   const session = Session.fromData(data, { mode: 'create' });
   session.append('user/message', createUserMessage({ content: [{ type: 'text', text: 'preserved historical input' }], source: { kind: 'user', rpcId: 'historical-request' } }), { surfaceOp: 'append' });
   const header = { ...session.header, version: 3, delegationDepth: 0 };
-  // The actual released encoder validates this historical header, not a synthetic format adapter.
   const original = Buffer.from([releasedV3SessionFormatCodec.encodeHeader(header, 0), ...(await session.readEvents()).map(event => releasedV3SessionFormatCodec.encodeEvent(event))].map(value => JSON.stringify(value)).join('\n') + '\n');
   await data.close();
   const directory = join(root, '_no-cwd', id);

@@ -69,8 +69,6 @@ for name in app_files:
                 replacement = "import 'dart:io' hide Platform;\n" + replacement
             transformed = transformed.replace(literal, replacement)
             substitutions.append({'from': literal, 'to': replacement})
-    # Several real app services share one explicit host boundary module. Keep
-    # one import of it so host analysis has no artificial duplicate-import warning.
     seen_imports = set()
     lines = []
     for line in transformed.splitlines(keepends=True):
@@ -112,8 +110,6 @@ for package, names in fixture_packages:
         shutil.copyfile(fixtures / name, folder / name)
 config_path = args.deps_config.resolve()
 config = json.loads(config_path.read_text())
-# Use only these real locked HTTP dependencies. The host framework boundaries
-# below must not collide with entries in a real application's package_config.
 http_packages = {'async', 'collection', 'http', 'http_parser', 'meta', 'path',
                  'source_span', 'string_scanner', 'term_glyph', 'typed_data', 'web'}
 config['packages'] = [package for package in config['packages'] if package['name'] in http_packages]

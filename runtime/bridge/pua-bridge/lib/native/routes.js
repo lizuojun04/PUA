@@ -1,8 +1,6 @@
 import { featuresOf } from "./capabilities.js";
 import { CapabilityRuntime } from "./capability-runtime.js";
 import { FilePickerRuntime } from "./file-picker-runtime.js";
-// Native plugin routes (docs/design/native-plugins-protocol.md §4): contributions, views, invoke,
-// assets and the stream. The caller (index.js) has already passed Connection's guard.
 import { randomBytes } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, sep } from "node:path";
@@ -63,7 +61,6 @@ function parseCaps(sp) {
     components,
     features,
     key: JSON.stringify([versions, app, locale.toLowerCase(), ...(features.length ? [features] : []), ...(placements.length ? [placements] : [])]),
-    // Omitted lists preserve the SDK's v1 defaults; explicit empty lists stay empty.
     forPlugin: () => ({ protocol: PROTOCOL, app, locale,
       ...(sp.has("surfaces") ? { surfaces: [...surfaces] } : {}),
       ...(sp.has("components") ? { components: [...components] } : {}),
@@ -71,7 +68,6 @@ function parseCaps(sp) {
   };
 }
 
-/** `<pkg>/<rest...>` where a scoped package takes two segments. */
 function splitPackagePath(rest) {
   let segs;
   try {
@@ -120,11 +116,11 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
   const L = core.limits;
   const conns = new Set();
   const connById = new Map();
-  const pendings = new Map();   // pending id -> {id, pkg, conn, controller, settled, timer}
+  const pendings = new Map();
   const capabilities = new CapabilityRuntime(core, fail);
   const files = new FilePickerRuntime(core, { fail, sendJson, readJsonBody });
   let disposed = false;
-  const staticViews = new Map();   // file -> {stamp, view: normalized JSON value and byte size}
+  const staticViews = new Map();
 
   const pluginOrFail = (pkg, caps) => {
     const rec = core.plugin(pkg);
@@ -135,7 +131,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     return rec;
   };
 
-  // Whether pkg is still the plugin load and registration that origin was taken from.
   const isCurrent = (pkg, kind, id, origin) => {
     const now = core.plugin(pkg);
     return !disposed && now !== undefined && core.stateOf(now) === "ok"
@@ -143,7 +138,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
       && core.registration(pkg, kind, id)?.token === origin.token;
   };
 
-  // -------------------------------------------------------------- contributions
 
   function contributions(req, res, url) {
     if (req.method !== "GET") fail(405, "method-not-allowed", "GET only");
@@ -158,7 +152,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     sendJson(res, 200, body, { etag });
   }
 
-  // -------------------------------------------------------------- views
 
   async function staticView(file) {
     let st;
@@ -196,7 +189,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     const item = rec.parsed.items.panels.find((p) => p.id === id);
     if (item === undefined) fail(404, "not-found", `${pkg} declares no panel ${id}`);
     const reg = core.registration(pkg, "panels", id);
-    // Like invoke: a view or first data that finishes after a reload answers no-handler.
     const origin = { uid: rec.uid, stamp: rec.stamp, token: reg?.token };
     const requireCurrent = () => {
       if (!isCurrent(pkg, "panels", id, origin)) fail(409, "no-handler", "panel registration was unloaded or changed");
@@ -259,7 +251,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     sendJson(res, 200, { v: PROTOCOL, pkg, id, title: panelTitle(item, caps.locale), view: viewJson.value, data, rev, live, stats, issues });
   }
 
-  // -------------------------------------------------------------- invoke
 
   async function invoke(req, res) {
     if (req.method !== "POST") fail(405, "method-not-allowed", "POST only");
@@ -304,14 +295,12 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     let fn = isPanel && body.action !== undefined ? panel?.def.actions?.[body.action] : undefined;
     if (fn == null) { kind = "handlers"; registration = handler; fn = handler?.def; }
     if (typeof fn !== "function") fail(409, "no-handler", `no handler for ${body.id}${body.action ? `/${body.action}` : ""}`);
-    // Bind all results (not only file capabilities) to this exact registration.
     const origin = { uid: rec.uid, stamp: rec.stamp, token: registration.token };
     const current = () => isCurrent(body.pkg, kind, body.id, origin);
     const rejectStale = () => {
       controller.abort();
       return sendJson(res, 200, { v: PROTOCOL, effects: [], issues: [{ path: "/runtime/effects", code: "bad-effect", severity: "warn", message: "invocation registration was unloaded or changed" }] });
     };
-    // An action may explicitly patch a different panel; don't patch its replacement either.
     const targets = new Map(rec.parsed.items.panels.map(p => [p.id, core.registration(body.pkg, "panels", p.id)?.token]));
     const filterPatches = norm => {
       norm.effects = norm.effects.filter(effect => {
@@ -320,8 +309,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
         return false;
       });
     };
-    // Freeze file authority before user code runs (including its synchronous prefix).
-    // A result from this invocation cannot acquire a replacement registration's callback.
     const fileInvocation = rec.parsed.capabilities?.includes("files")
       ? files.captureInvocation(rec, { kind, registration, panel, handler }) : undefined;
 
@@ -339,9 +326,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     try {
       ({ result, deferred } = await withTimeout(call(fn, arg, event).then(result => {
         const deferred = splitPending(result);
-        // Own eager work even if the outer handler finishes after its deadline.
-        // Assimilate a thenable once; later delivery consumes this same Promise.
-        // Never start lazy work, and never mutate the plugin's result object.
         const work = deferred?.ok ? deferred.work : deferred ? result.result : undefined;
         if (typeof work !== "function" && typeof work?.then === "function") {
           const owned = Promise.resolve(work);
@@ -377,10 +361,8 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     sendJson(res, 200, { v: PROTOCOL, effects: norm.effects, issues: norm.issues });
   }
 
-  // -------------------------------------------------------------- deferred results (§4.7)
 
   function startPending(res, { settleUsage, pkg, id, streamId, scope, panels, source, controller, deferred, current, filterPatches }) {
-    // A refused deferred result must not leave an eager rejected Promise unhandled.
     const swallow = () => { if (typeof deferred.work?.then === "function") deferred.work.then(undefined, () => {}); };
     if (!deferred.ok) {
       settleUsage(2);
@@ -415,7 +397,7 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     const work = typeof deferred.work === "function" ? call(deferred.work, controller.signal) : Promise.resolve(deferred.work);
     work.then(async (value) => {
       await gate;
-      if (entry.settled) return;   // expired, cancelled or disconnected: the late result is dropped
+      if (entry.settled) return;
       if (!current()) return settle(entry, { t: "void", reason: "cancelled" });
       const norm = normalizeEffects(value, { panels, source, deferred: true });
       if (!current()) return settle(entry, { t: "void", reason: "cancelled" });
@@ -437,7 +419,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     responded();
   }
 
-  /** Each pending id settles exactly once; only its own connection hears about it. */
   function settle(entry, msg, abort = true, outcome = msg.reason === "cancelled" ? 3 : 2) {
     if (entry.settled) return;
     entry.settled = true;
@@ -462,7 +443,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     conn.pendings.clear();
   }
 
-  // -------------------------------------------------------------- assets
 
   async function asset(req, res, rest) {
     if (req.method !== "GET" && req.method !== "HEAD") fail(405, "method-not-allowed", "GET only");
@@ -497,7 +477,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     res.end(req.method === "HEAD" ? undefined : bytes);
   }
 
-  // -------------------------------------------------------------- stream
 
   const offChanged = core.onChanged(() => {
     for (const entry of [...pendings.values()]) if (!entry.current()) settle(entry, { t: "void", reason: "cancelled" });
@@ -589,7 +568,7 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
         return;
       }
       case "ping": return conn.send(typeof msg.at === "number" ? { t: "pong", at: msg.at } : { t: "pong" });
-      default: return;   // unknown types are ignored (forward compatible)
+      default: return;
     }
   }
 
@@ -615,7 +594,6 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     if (state !== "ok") return end("not-native");
     const declared = rec.parsed.ids.get(msg.id);
     if (declared !== "panels" && declared !== "composer.strip" && declared !== "turn.note") return end("not-found");
-    // A turn's note belongs to a conversation.
     if (declared === "turn.note" && scope.scope.sessionId === undefined) return end("not-found");
     const feed = core.feed(msg.pkg, msg.id, declared === "panels" ? "panel" : declared === "turn.note" ? "note" : "strip", scope, conn.locale);
     if (feed === undefined) return end("limit");
@@ -631,9 +609,7 @@ export function createNativeRoutes(core, { beginUsage = () => () => {} } = {}) {
     feed.attach(sub, msg.rev);
   }
 
-  // -------------------------------------------------------------- dispatch
 
-  /** Handles a /pua/v1/<native route>; returns false for paths it does not own. */
   async function handle(req, res, path, url) {
     let route;
     if (path === `${BASE}contributions`) route = () => contributions(req, res, url);

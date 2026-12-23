@@ -1,7 +1,3 @@
-// The islands' pure parts: the bridge's message parsing (untrusted input),
-// recipes and navigation targets, the memory policy, the security gate, the
-// navigation fence and the theme tokens.
-
 import 'dart:io';
 
 import 'package:dsh_app/plugins/seams/seat_models.dart';
@@ -23,7 +19,7 @@ void main() {
       expect(ready, isA<IslandReady>().having((m) => m.found, 'found', 2).having((m) => m.cell, 'cell', 'pet'));
       expect(parseIslandMessage('{"t":"size","h":212.5}'), isA<IslandSize>().having((m) => m.height, 'h', 212.5));
       final hit = parseIslandMessage('{"t":"hit","rects":[[10,20,30,40],[0,0,0,5]],"dpr":2.6}') as IslandHit;
-      expect(hit.rects, [const Rect.fromLTWH(10, 20, 30, 40)]); // empty boxes dropped
+      expect(hit.rects, [const Rect.fromLTWH(10, 20, 30, 40)]);
       expect(parseIslandMessage('{"t":"link","url":"https://example.com/a"}'), isA<IslandLink>());
       expect(parseIslandMessage('{"t":"session","id":"session-1a2b"}'), isA<IslandOpenSession>());
     });
@@ -43,13 +39,13 @@ void main() {
         '{"t":"nope"}',
         '{"t":"size","h":-1}',
         '{"t":"size","h":"10"}',
-        '{"t":"link","url":"http://example.com"}', // https only
+        '{"t":"link","url":"http://example.com"}',
         '{"t":"link","url":"javascript:alert(1)"}',
         '{"t":"link","url":"https://user:pw@example.com"}',
         '{"t":"session","id":"../../etc"}',
         '{"t":"hit","rects":[[1,2,3]]}',
-        '{"t":"hit","rects":${List.filled(17, [0, 0, 1, 1])}}', // > 16 regions
-        '{"t":"ready","pad":"${'x' * (17 * 1024)}"}', // > 16 KiB
+        '{"t":"hit","rects":${List.filled(17, [0, 0, 1, 1])}}',
+        '{"t":"ready","pad":"${'x' * (17 * 1024)}"}',
       ]) {
         expect(parseIslandMessage(raw), isNull, reason: raw);
       }
@@ -151,7 +147,7 @@ void main() {
     });
 
     test('a form the slot does not take, or no recipe: no island', () {
-      expect(book.targetFor(_spec('conversation.input.dock', session: 's1')), isNull); // page
+      expect(book.targetFor(_spec('conversation.input.dock', session: 's1')), isNull);
       expect(book.targetFor(_spec('conversation.chat.turnTail', session: 's1')), isNull);
       expect(book.supports(_spec('anything', form: IslandForm.probe)), isTrue);
     });

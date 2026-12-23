@@ -1,8 +1,3 @@
-// Mounts tool/e2e/relay-node.ts on a copy of upstream apps/server/src
-// (RELAY_ATTACH=1 in run_e2e.sh): the gateway then negotiates
-// `transport.relay.attach` and hands each side of a connection its own Relay
-// assignment, as the hosted Server does. Fails loudly if upstream moved.
-// Usage: node patch-relay-attach.mjs <server src dir> <relay endpoint>
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

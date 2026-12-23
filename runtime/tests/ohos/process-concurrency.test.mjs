@@ -114,7 +114,6 @@ test('dispose 等待两类已启动任务退出，并取消两类队列中尚未
   const { runtime, spawn } = await fixture(t);
   const handles = [spawn(['bash', '-c', 'sleep 30']), spawn(grep())];
   const queued = [spawn(['bash', '-c', 'echo must-not-run']), spawn(grep())];
-  // startNext 的 microtask 已创建实际 Worker；其模块初始化尚未完成。
   await Promise.resolve();
   await runtime.dispose();
   for (const handle of [...handles, ...queued]) {

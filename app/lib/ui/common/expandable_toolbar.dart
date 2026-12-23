@@ -10,12 +10,6 @@ import '../theme/shapes.dart';
 import '../theme/surfaces.dart';
 import 'smooth_size.dart';
 
-/// 浮动工具栏弹簧浮现与尺寸平滑过渡原语（受 `AppMotion.dynamicToolbar` 门控）。
-///
-/// - 首次浮现：从 [initialScale]（默认 0.92，严禁 0）+ 轻微位移 [slideOffset]（默认 4dp）
-///   沿 [AppMotion.popCurve] 弹入；透明度独立走单调曲线 [AppMotion.enter]，绝不喂入回弹曲线；
-/// - 内容切换：[animateSize] 为 true 时经 [SmoothSize] 横向/纵向平滑过渡尺寸；
-/// - 当 `!AppMotion.dynamicToolbar(context)`（含系统关闭动画）时直接透传 [child]，零动画开销。
 class DynamicToolbar extends StatefulWidget {
   const DynamicToolbar({
     super.key,
@@ -117,15 +111,6 @@ class _DynamicToolbarState extends State<DynamicToolbar> with SingleTickerProvid
   }
 }
 
-/// 贴合胶囊锚点的就地可展开紧凑工具栏（受 `AppMotion.dynamicToolbar` 门控）。
-///
-/// 在锚点工具条（[bar]，可选）上方（或下方，由 [expandUpward] 控制）平滑撑开紧凑面板 [panel]：
-/// - 展开走 [AppMotion.layoutSpring] 弹簧仿真（全程可打断、接管初速度），收起走 [AppMotion.quick]
-///   + [AppMotion.exit]（退场快于进场）；
-/// - 展开态自动接入 `TapRegion`（点击外部收起）与 `Esc` 快捷键收起；
-/// - 面板内容切换时经 [SmoothSize] + 交叉淡变平滑调整尺寸；
-/// - 当 `!AppMotion.dynamicToolbar(context)`（含系统关闭动画）时零动画直接展开/收起；
-/// - 完全收起后移出面板子树，零离屏模糊与命中开销。
 class ExpandableToolbar extends StatefulWidget {
   const ExpandableToolbar({
     super.key,
@@ -145,38 +130,26 @@ class ExpandableToolbar extends StatefulWidget {
 
   final bool expanded;
 
-  /// 展开时显示的紧凑内容；收起动画期间保留上一份非空内容以防内容骤然消失。
   final Widget? panel;
 
-  /// 可选锚点底栏/顶栏，与展开面板共享同一个 `TapRegion` 分组。
   final Widget? bar;
 
-  /// 点击外部区域或按下 `Esc` 时触发的收起回调。
   final VoidCallback? onDismiss;
 
-  /// true：在 [bar] 上方撑开（如输入条上方）；false：在 [bar] 下方撑开。
   final bool expandUpward;
 
-  /// 展开面板与 [bar] 之间的间距（仅当提供 [bar] 时生效）。
   final double gap;
 
-  /// 用于在保持展开状态下切换不同面板内容时的交叉淡变键。
   final Key? panelKey;
 
-  /// 自定义 `TapRegion` 分组 ID，便于与外部独立挂载的胶囊锚点共享区域。
   final Object? tapGroupId;
 
-  /// 是否由原语自动套上 `GlassSurface(tier: GlassTier.chrome)` 外壳。
   final bool decoratePanel;
 
-  /// [decoratePanel] 为 true 时的内边距。
   final EdgeInsetsGeometry panelPadding;
 
-  /// [decoratePanel] 为 true 时的圆角，默认 `AppShape.radiusXl`。
   final BorderRadiusGeometry? borderRadius;
 
-  /// 当该 [FocusNode] 拥有焦点时，把 `Esc` 留给焦点树自身消费（例如输入条先拦截 `Esc`
-  /// 关闭面板，避免硬件键回调与焦点树快捷键双重触发）。
   final FocusNode? deferEscapeToFocus;
 
   @override

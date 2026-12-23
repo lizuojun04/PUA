@@ -35,9 +35,6 @@ void main() {
         });
       }
 
-      // Preserve each fixture's original admitted set, then route those rules
-      // through the protected display execution path. This reuses the frozen
-      // ST output/event oracle without claiming prompt/write-back is isolated.
       final placement = (testCase['placement'] as num? ?? 1).toInt();
       final engine = RegexEngine(
         globalScripts: _oracleScripts(testCase, 'global', placement),

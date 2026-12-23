@@ -16,7 +16,6 @@ void main() {
   ];
   for (final sample in cases) {
     test('conversation filename: ${sample.label}', () async {
-      // All titles are valid Unicode and fit the existing 120-code-unit title budget.
       expect(utf8.decode(utf8.encode(sample.title)), sample.title);
       expect(sample.title.length, lessThan(120));
       final dir = await Directory.systemTemp.createTemp('conversation-file-name-');
@@ -33,7 +32,6 @@ void main() {
           expect(await listed.readAsString(), 'content:${format.name}');
           observations.add((format: format, name: name, file: file, listedName: listed.uri.pathSegments.last));
         }
-        // Measure the real writes before asserting the name invariant; no fileStem copy is used.
         for (final observation in observations) {
           final (:format, :name, :file, :listedName) = observation;
           expect(utf8.decode(utf8.encode(name)), name, reason: 'a legal title must not create an unpaired surrogate');

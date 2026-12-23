@@ -138,7 +138,6 @@ def dart_gradient(g):
     cx, cy = g['c']
     if 'matrix' in g:
         sa, _, _, sd, e, h = g['matrix']
-        # gradient space (centre cx, cy, radius r) → grid, column-major
         m = [sa, 0, 0, 0, 0, sd, 0, 0, 0, 0, 1, 0, e, h, 0, 1]
         mat = ', '.join(f(v) for v in m)
         return (f'ui.Gradient.radial(Offset({f(cx)}, {f(cy)}), {f(g["r"])}, const [{cols}], const [{stops}], '
@@ -156,7 +155,6 @@ def main():
         if key not in p:
             sys.exit(f'glyph-light.svg: path id="{key}" missing')
 
-    # ink box and visual centre: tail/body and bubble (the fin and belly lie inside the body)
     ink = flatten(p['body']) + flatten(p['bubble-layer'])
     xs = [x for poly in ink for x, _ in poly]
     ys = [y for poly in ink for _, y in poly]

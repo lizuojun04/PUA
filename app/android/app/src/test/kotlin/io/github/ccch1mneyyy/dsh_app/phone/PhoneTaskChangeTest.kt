@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual Tasks lifecycle receipts. Registry integration races live in PhoneTaskSessionsTest. */
 class PhoneTaskChangeTest {
     @Test fun deferredStopPublishesOriginalSnapshotNotWhateverScopeExistsLater() {
         val tasks = PhoneTasks()
@@ -11,7 +10,7 @@ class PhoneTaskChangeTest {
         val seen = mutableListOf<PhoneTasks.Snapshot>()
         tasks.addListener { seen += it }
         val change = tasks.stopForOwner(owner, "stop")!!
-        assertTrue(seen.isEmpty()) // No listener under a caller's registry lock.
+        assertTrue(seen.isEmpty())
         tasks.clearStop()
         val next = (tasks.begin() as PhoneTasks.Begin.Go).owner
         seen.clear()
@@ -30,7 +29,7 @@ class PhoneTaskChangeTest {
         val owner = (tasks.begin() as PhoneTasks.Begin.Go).owner
         val queuedEpoch = tasks.admissionEpoch()
         assertTrue(tasks.stopIfCurrent(owner, "SafetyGate stop"))
-        time = 11 // Beyond the hold; the old admission still must not start a new task.
+        time = 11
         assertTrue(tasks.begin(queuedEpoch) is PhoneTasks.Begin.Refused)
         assertFalse(tasks.isActive)
         assertTrue(tasks.begin(tasks.admissionEpoch()) is PhoneTasks.Begin.Go)

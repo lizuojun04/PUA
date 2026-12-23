@@ -1,5 +1,3 @@
-// 设置里的开屏预览：自定义画面播完前按返回，它的播放器随页面一起释放。
-
 import 'dart:async';
 
 import 'package:dsh_app/launch/custom_launch.dart';

@@ -1,4 +1,3 @@
-// Test entry only; actual Bash/createFilesystem/native addon, not a fake shell.
 import {parentPort,workerData} from 'node:worker_threads';
 import {createRequire} from 'node:module';
 const binding=createRequire(import.meta.url)(workerData.binding);

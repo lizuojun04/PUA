@@ -87,7 +87,6 @@ class PhoneSkillKnowledgeServiceTest {
             ScreenFormat.observationKeys(windows), true)
     }
 
-    /** The real interpreter verifies the returned frames; this host supplies only local fixtures. */
     private inner class Host(private val frames: List<RuntimeFrame>, private val observeDispatch: Boolean,
                              initial: RuntimeFrame) : RuntimeHost {
         private var current = initial
@@ -158,7 +157,6 @@ class PhoneSkillKnowledgeServiceTest {
             val top = 20 + index * 60
             val box = Box(20, top, 380, top + 45)
             nodes += builder.add(NativeReadObservation.Key(4, app, box, "Button", selector.viewId), -1, true)
-            // Published background rows have no individual package field on the flat wire.
             val element = Element(index + 1, "按钮", label, Region.MIDDLE, viewId = selector.viewId,
                 bounds = ElementBounds(box.left, box.top, box.right, box.bottom))
             BackgroundRuntime.Fact(element, clickable = true, longClickable = false, focused = false)
@@ -289,7 +287,6 @@ class PhoneSkillKnowledgeServiceTest {
         assertTrue(groups.any { (it as Map<*, *>)["selectors"] == expected })
     }
 
-    /** The trace records a real fixture call; the verified native close receipt is supplied as data. */
     private fun tracedClose(label: String, long: Boolean = false): LocalActionResult {
         val pkg = "example.popup"
         val index = trace.snapshot(owner)!!.steps.size
@@ -315,7 +312,6 @@ class PhoneSkillKnowledgeServiceTest {
         val index = trace.snapshot(owner)!!.steps.size
         val target = TargetInfo("s1", 2, "按钮", "Skip", popupPackage, null, false, false, false)
         trace.finish(trace.beginAction(owner, PhoneAction.Tap("s1", 2, false), target), true, false, true)
-        // Native receipts are fixtures here; the real Runs/Service consumes them without a Core substitute.
         val local = LocalActionResult("Skip", PlanOutcome.DONE, true,
             PlanSelector.Literal(text = "Skip"), popupPackage, index)
         val nativeResult = original.copy(steps = original.steps.dropLast(1) +
@@ -391,7 +387,6 @@ class PhoneSkillKnowledgeServiceTest {
             assertTrue(drained.plans.all { it.closedControls.isEmpty() })
             assertEquals(emptyList<String>(), read(store, "example.popup")["closedControls"])
             assertEquals("Skip", native.steps.single().localActions.single().label)
-            // Check knowledge values, not arbitrary JSON substrings such as "ki" in structural keys.
             assertEquals(1, (read(store)["groups"] as List<*>).size)
         }
     }
@@ -419,7 +414,6 @@ class PhoneSkillKnowledgeServiceTest {
         val epoch = runs.start(owner, key.session, key.run)!!
         val actions = listOf(PlanAction.Type("q".repeat(300), input), PlanAction.Tap(next), PlanAction.Tap(next))
         val original = execute(actions = actions, record = false)
-        // Synthetic scan pressure, not a Core candidate or a claim of a physically closed 8 KiB label.
         val pressure = LocalActionResult("x".repeat(8_000), PlanOutcome.DONE, true,
             PlanSelector.Literal(text = "Skip"), "example.popup", 1)
         val native = original.copy(steps = original.steps.dropLast(1) + original.steps.last().copy(localActions = listOf(pressure)))
@@ -430,7 +424,6 @@ class PhoneSkillKnowledgeServiceTest {
         assertTrue(drained.plans.single().closedControls.isEmpty())
         assertEquals("limit", reply["knowledgeError"])
         assertNotNull(reply["ticket"]); assertNotNull(reply["prompt"])
-        // The original S13 fact is new in this task; preserving an old file alone would not prove this.
         assertEquals(1, (read(store)["groups"] as List<*>).size)
         assertEquals(emptyList<String>(), read(store, "example.popup")["closedControls"])
         val control = PhoneSkillScriptCompiler.appendPrepared(emptyList(), PhoneSkillScriptCompiler.prepareRun(plan, original))
@@ -564,7 +557,6 @@ class PhoneSkillKnowledgeServiceTest {
         val store = store()
         var epoch = runs.start(owner, key.session, key.run)!!
         execute(List(2) { conjunction })
-        // Two taps can suggest a text draft; replay still needs three accepted calls.
         val (short, shortReply) = finish(store, epoch)
         assertNotNull(shortReply["ticket"])
         assertFalse(short.trace.canLearn)

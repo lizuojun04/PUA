@@ -1,4 +1,3 @@
-// Execute only fixed ST support/model-selection functions, not the site runtime.
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
@@ -41,7 +40,6 @@ const cases = input.cases.map(row => {
     custom_prompt_post_processing: '',
   };
   context.model_list = row.catalog;
-  // Verify the host-facing fixture fact against the source's actual first match.
   const match = vm.runInContext('Array.isArray(model_list) ? model_list.find(m => m.id === getChatCompletionModel()) : null', context);
   assert.deepEqual(row.lookup, match ? {kind:'matched',row:JSON.parse(JSON.stringify(match))} : {kind:'noMatch'}, row.id);
   let expected;

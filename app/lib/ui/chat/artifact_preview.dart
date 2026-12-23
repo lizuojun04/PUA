@@ -1,11 +1,3 @@
-// In-app previews of chat artifacts and workspace files: text and code page by
-// page with syntax colours, Markdown rendered (front matter as fields), images
-// zoomable, PDFs and the Office documents the Host converts as natively
-// rendered pages, CSV / TSV / XLSX as tables, web pages and SVG rendered (or
-// as source), sound and video played, a ZIP's contents listed. The preview
-// follows its file (`workspaceFiles/changes`) and reloads when it changes.
-// Anything else opens in an Android app.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -58,22 +50,17 @@ import 'preview/zip_listing.dart';
 part 'preview/pdf_pages.dart';
 part 'preview/rich_previews.dart';
 
-/// Lines per text page, and the most a preview holds.
 const previewPageLines = 500;
 const previewMaxLines = 3000;
 
-/// CSV / TSV: one byte window (the Host's largest), at most this many rows.
 const _tableWindow = 2 * 1024 * 1024;
 const _tableRows = 5000;
 
-/// XLSX parsed on the phone up to this size (the official preview's limit).
 const _workbookBytes = 16 * 1024 * 1024;
 
-/// Remote images and PDFs are fetched for a preview up to these sizes.
 const _remoteImageBytes = 32 * 1024 * 1024;
 const _remotePdfBytes = 64 * 1024 * 1024;
 
-/// [path] 所在的目录;没有目录部分时为 null(交给会话的工作目录)。
 String? _folderOf(String path) {
   final cut = path.lastIndexOf('/');
   if (cut < 0) return null;
@@ -86,37 +73,28 @@ String _extensionOf(String path) {
   return dot <= 0 ? '' : name.substring(dot + 1);
 }
 
-/// How a file is shown.
 enum PreviewMode {
   image,
   pdf,
 
-  /// Converted to PDF by the Host.
   office,
 
-  /// XLSX, read on the phone.
   workbook,
 
-  /// CSV / TSV.
   table,
   markdown,
   text,
 
-  /// HTML, with what it loads from its folder.
   web,
   svg,
   video,
   audio,
 
-  /// ZIP: what it holds.
   archive,
 
-  /// Opened in another app instead.
   unsupported,
 }
 
-/// [path]'s preview; Office documents need [officeToPdf] (the Host converts).
-/// Unknown types try text: a binary file then says it can't be previewed.
 PreviewMode previewModeOf(String path, {bool officeToPdf = false}) {
   final ext = _extensionOf(path);
   if (ext == 'xlsx' || ext == 'xlsm') return PreviewMode.workbook;
@@ -130,7 +108,6 @@ PreviewMode previewModeOf(String path, {bool officeToPdf = false}) {
     ArtifactKind.image => ext == 'svg' ? PreviewMode.svg : PreviewMode.image,
     ArtifactKind.pdf => PreviewMode.pdf,
     ArtifactKind.markdown => PreviewMode.markdown,
-    // Played where the app has a player (not iOS); MIDI needs a synthesizer it doesn't have.
     ArtifactKind.video => _playsMedia ? PreviewMode.video : PreviewMode.unsupported,
     ArtifactKind.audio => _playsMedia && ext != 'mid' && ext != 'midi' ? PreviewMode.audio : PreviewMode.unsupported,
     ArtifactKind.text || ArtifactKind.web || ArtifactKind.other => PreviewMode.text,
@@ -155,7 +132,6 @@ const _textNames = {
 
 const _textExtensions = {'txt', 'log', 'text', 'rst', 'adoc', 'lock', 'svg'};
 
-/// Code, configuration and plain text, by name.
 bool isTextLikePath(String path) {
   final name = baseName(path).toLowerCase();
   if (_textNames.contains(name)) return true;
@@ -163,13 +139,9 @@ bool isTextLikePath(String path) {
   return languageForPath(path) != null;
 }
 
-/// App 里能直接预览的:位图、PDF、Markdown、文本与代码、CSV / TSV / XLSX、
-/// 网页与 SVG、ZIP 的目录,安卓和鸿蒙上还有音频和视频;
-/// [officeToPdf](Host 能转换)时还有 Office 文档(转成 PDF 再看)。
 bool artifactPreviewable(Artifact artifact, {bool officeToPdf = false}) {
   final mode = previewModeOf(artifact.path, officeToPdf: officeToPdf);
   if (mode == PreviewMode.unsupported) return false;
-  // A saved page (.mhtml) reads better in a browser than as its source.
   if (artifact.kind == ArtifactKind.web && mode == PreviewMode.text) return false;
   if (mode == PreviewMode.text && artifact.kind == ArtifactKind.other) {
     return isTextLikePath(artifact.path);
@@ -177,8 +149,6 @@ bool artifactPreviewable(Artifact artifact, {bool officeToPdf = false}) {
   return true;
 }
 
-/// Runs a file action (artifact menus, the 文件 page's long press); errors
-/// become a snack bar. A workspace-relative path is made absolute first.
 Future<void> runArtifactAction(
   BuildContext context,
   WidgetRef ref, {
@@ -222,9 +192,7 @@ Future<void> runArtifactAction(
   }
 }
 
-/// [artifact] with an absolute path (the Host resolves a relative one).
 Future<Artifact> _absolute(WidgetRef ref, String sessionId, Artifact artifact) async {
-  // A historical image must remain readable even after its source was deleted.
   if (artifact.snapshotImage || artifact.path.startsWith('/')) return artifact;
   final source = ref.read(workspaceSourceProvider(sessionId));
   if (source == null) throw const ArtifactError('offline');
@@ -240,7 +208,6 @@ Future<Artifact> _absolute(WidgetRef ref, String sessionId, Artifact artifact) a
   );
 }
 
-/// A preview failure in words, and whether it is about the file itself.
 ({String title, String? message, _Fix fix}) _problemOf(Object error) {
   final code = switch (error) {
     ImageSnapshotMissing() => 'missing',
@@ -267,11 +234,6 @@ Future<Artifact> _absolute(WidgetRef ref, String sessionId, Artifact artifact) a
 
 enum _Fix { none, retry, open }
 
-/// 一个文件的预览页:图片可缩放,PDF 逐页显示,Markdown 排版显示,文本带行号,
-/// 表格固定表头。右上角:分享和更多操作(打开、存到「下载」、复制路径)。
-/// 文件变了自动刷新。
-/// Where a preview opened under it goes; without one, a page of its own.
-/// 伙伴小屋 keeps them over her room instead, so she stays in sight.
 class PreviewHost extends InheritedWidget {
   const PreviewHost({super.key, required this.show, required super.child});
 
@@ -283,7 +245,6 @@ class PreviewHost extends InheritedWidget {
   bool updateShouldNotify(PreviewHost oldWidget) => false;
 }
 
-/// Opens [page], a preview, where [context] keeps them ([PreviewHost]).
 Future<void> openPreview(BuildContext context, Widget page) async {
   if (PreviewHost.maybeOf(context) case final host?) return host.show(page);
   await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -306,7 +267,6 @@ class ArtifactPreviewPage extends ConsumerStatefulWidget {
 
   final bool embedded;
 
-  /// Bitmap workspace files only. File actions and the watch follow the current page.
   final List<Artifact>? gallery;
   final int initial;
 
@@ -326,19 +286,14 @@ class ArtifactPreviewPage extends ConsumerStatefulWidget {
 class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
   bool _busy = false;
 
-  /// Bumped when the file changes: the content reloads.
   int _revision = 0;
 
-  /// Deleted while open.
   bool _gone = false;
 
-  /// CSV that is not a table after all (bad quoting): shown as text.
   bool _asText = false;
 
-  /// XLSX this phone could not read: the Host's PDF of it instead.
   bool _asPdf = false;
 
-  /// A web page or SVG shown as its source rather than rendered.
   bool _source = false;
 
   StreamSubscription<DshWorkspaceWatchFrame>? _watch;
@@ -392,7 +347,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
     _follow();
   }
 
-  /// Watches the file: a new version reloads, deletion says so.
   void _follow() {
     if (_artifact.snapshotImage) return;
     final epoch = _watchEpoch;
@@ -405,8 +359,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
             if (!mounted || epoch != _watchEpoch) return;
             switch (frame) {
               case DshWorkspaceWatchReady():
-                // The first one only says the watch is on; later ones follow
-                // a reconnect, when changes may have been missed.
                 if (_ready) _changed();
                 _ready = true;
               case DshWorkspaceWatchChange(absent: true):
@@ -422,8 +374,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
   }
 
   void _changed() {
-    // Agent activity invalidates the whole workspace, including an unchanged
-    // movie. Restarting the player here would rewind playback on every step.
     if (widget.embedded && (_artifact.kind == ArtifactKind.video || _artifact.kind == ArtifactKind.audio)) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
@@ -470,8 +420,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
 
   VoidCallback? get _openElsewhere => _busy ? null : () => _act(ArtifactAction.open);
 
-  /// The folder the file is in: relative to the workspace when it is in it
-  /// (「工作区」 at its top), else as the Host names it.
   String _where() {
     final root = ref.watch(workspaceRootProvider(widget.sessionId));
     final path = _artifact.path;
@@ -485,12 +433,10 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen(workspaceSourceProvider(widget.sessionId), (_, _) {
-      // Keep a pending refresh for the selected file.
       _stopWatch();
       _follow();
     });
     final l10n = context.l10n;
-    // Only Office files depend on the connection (can the Host convert?).
     final office = isOfficePath(_artifact.path);
     final convert = office && ref.watch(artifactFilesProvider).canConvertOfficeFor(widget.sessionId);
     var mode = previewModeOf(_artifact.path, officeToPdf: convert);
@@ -515,7 +461,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
         page: _index,
         itemCount: _images.length,
         actions: [
-          // Capture the selected file, including across an asynchronous save.
           GallerySaveButton(
             key: ValueKey((_index, artifact.path)),
             name: artifact.name,
@@ -534,8 +479,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
                 itemCount: _images.length,
                 initialPage: widget.initial,
                 onPageChanged: _select,
-                // Only the selected file is read. Changing pages resets its
-                // preview and binds the watch before loading the new pixels.
                 itemBuilder: (_, index) =>
                     index == _index ? currentImage(zoomable: false) : const _Spinner(color: Colors.white70),
               ),
@@ -543,7 +486,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
     }
     final rendered = mode == PreviewMode.web || mode == PreviewMode.svg;
     final canSwitch = rendered || (widget.embedded && mode == PreviewMode.markdown);
-    // Rendered or as source: one button flips between them.
     final actions = [
       if (canSwitch)
         GlassIconButton(
@@ -594,7 +536,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
     if (mode == PreviewMode.video && !_gone) {
       return _VideoPreview(
         embedded: widget.embedded,
-        // A new version of the file is a new video.
         key: ValueKey((_artifact.path, _revision)),
         sessionId: widget.sessionId,
         artifact: _artifact,
@@ -680,8 +621,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
   }
 }
 
-/// A file that can't (or can no longer) be shown: a glyph, a line or two,
-/// at most one way out.
 class PreviewNotice extends StatelessWidget {
   const PreviewNotice({
     super.key,
@@ -701,7 +640,6 @@ class PreviewNotice extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
-  /// A quiet spinner above the text (a conversion running).
   final bool busy;
 
   @override
@@ -757,7 +695,6 @@ class PreviewNotice extends StatelessWidget {
   }
 }
 
-/// The notice for [error], with its way out wired to [onRetry] / [onOpen].
 Widget _noticeFor(
   Object error, {
   required Artifact artifact,
@@ -794,10 +731,7 @@ Widget _noticeFor(
   );
 }
 
-// ── Frames ──────────────────────────────────────────────────────────────────
 
-/// Bar (back, title, actions) over a full-height body: PDFs, tables,
-/// notices.
 class _FramePage extends StatelessWidget {
   const _FramePage({
     required this.title,
@@ -810,9 +744,6 @@ class _FramePage extends StatelessWidget {
   final String title;
   final String? meta;
 
-  /// [meta] starts with where the file is (mono, like any path); else it is
-  /// the file's description, in the text face like [AppPage]'s (a size down:
-  /// the bar keeps its one line of meta).
   final bool metaIsPath;
   final List<Widget> actions;
   final Widget child;
@@ -885,7 +816,6 @@ class _FramePage extends StatelessWidget {
   }
 }
 
-// ── Text and Markdown ───────────────────────────────────────────────────────
 
 class _TextPreview extends ConsumerStatefulWidget {
   const _TextPreview({
@@ -939,14 +869,12 @@ class _TextPreviewState extends ConsumerState<_TextPreview> {
     if (old.revision != widget.revision) unawaited(_load(again: true));
   }
 
-  /// From the top; [again] keeps as many lines as were shown.
   Future<void> _load({bool again = false}) async {
     final source = _source;
     if (source == null) {
       setState(() => _error = const ArtifactError('offline'));
       return;
     }
-    // A page started during this read must keep its own busy state.
     final wasPaging = _more;
     final token = ++_token;
     final limit = again && _lines > previewPageLines
@@ -967,12 +895,10 @@ class _TextPreviewState extends ConsumerState<_TextPreview> {
       });
     } catch (error) {
       if (!mounted || token != _token) return;
-      // A reload that fails keeps what is on screen.
       setState(() {
         if (wasPaging) _more = false;
         if (!_loaded) _error = error;
       });
-      // 文件较大 says how large.
       if (_bytes == null && widget.artifact.bytes == null) {
         try {
           final stat = await source.stat(widget.artifact.path);
@@ -996,7 +922,6 @@ class _TextPreviewState extends ConsumerState<_TextPreview> {
       );
       if (!mounted || token != _token) return;
       if (page.version.isNotEmpty && _version.isNotEmpty && page.version != _version) {
-        // The file changed between pages: start over rather than mix them.
         setState(() => _more = false);
         await _load(again: true);
         return;
@@ -1113,7 +1038,6 @@ class _TextPreviewState extends ConsumerState<_TextPreview> {
   );
 }
 
-/// A notice placed in a page's flow rather than filling a frame.
 class _InlineNotice extends StatelessWidget {
   const _InlineNotice({required this.child});
 
@@ -1123,7 +1047,6 @@ class _InlineNotice extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(height: MediaQuery.sizeOf(context).height * 0.5, child: child);
 }
 
-/// The end of what the preview holds: one line and the way to the rest.
 class _MoreElsewhere extends StatelessWidget {
   const _MoreElsewhere({required this.text, this.onOpen});
 
@@ -1148,9 +1071,6 @@ class _MoreElsewhere extends StatelessWidget {
   }
 }
 
-/// A leading YAML front matter block (`---` … `---`): its fields, then the
-/// rest. Fields are the block's top-level `key: value` lines; a block with
-/// anything else is kept as written.
 ({List<(String, String)>? fields, String? raw, String body}) splitFrontMatter(String text) {
   final lines = text.split('\n');
   if (lines.isEmpty || lines.first.trimRight() != '---') {
@@ -1234,7 +1154,6 @@ class _MarkdownDocument extends StatelessWidget {
           )
         else if (front.raw case final raw?)
           CodeBlock(code: raw, language: 'yaml'),
-        // 文档里的相对图片路径从它自己的目录算起。
         MarkdownImageScope(
           sessionId: sessionId,
           baseDir: _folderOf(path),
@@ -1245,9 +1164,7 @@ class _MarkdownDocument extends StatelessWidget {
   }
 }
 
-// ── Tables ──────────────────────────────────────────────────────────────────
 
-/// Parses off the UI isolate.
 List<SheetGrid> _readWorkbook(Uint8List bytes) => parseXlsx(bytes, maxRows: _tableRows);
 
 class _TablePreview extends ConsumerStatefulWidget {
@@ -1265,8 +1182,6 @@ class _TablePreview extends ConsumerStatefulWidget {
   final bool workbook;
   final int revision;
 
-  /// The content isn't a table this view can read: false when the page has
-  /// no other way to show it.
   final bool Function() onNotTable;
   final VoidCallback? onOpen;
 
@@ -1421,7 +1336,6 @@ class _TablePreviewState extends ConsumerState<_TablePreview> {
   }
 }
 
-// ── PDF and Office ──────────────────────────────────────────────────────────
 
 class _PdfPreview extends ConsumerStatefulWidget {
   const _PdfPreview({
@@ -1449,7 +1363,6 @@ class _PdfPreviewState extends ConsumerState<_PdfPreview> {
   int? _bytes;
   int _token = 0;
 
-  /// Bumped with every new file, so the pages render again.
   int _shown = 0;
 
   @override
@@ -1483,7 +1396,6 @@ class _PdfPreviewState extends ConsumerState<_PdfPreview> {
       }
       if (!mounted || token != _token) return;
       if (_file != null) {
-        // The renderer keeps the old document open by path.
         await ref.read(filesChannelProvider).pdfClose().catchError((Object _) {});
       }
       if (!mounted || token != _token) return;
@@ -1507,7 +1419,6 @@ class _PdfPreviewState extends ConsumerState<_PdfPreview> {
     }
     if (_error case final error?) {
       if (widget.office && _problemOf(error).fix == _Fix.retry) {
-        // Conversion failed: the phone's own apps stay one tap away.
         return PreviewNotice(
           glyph: FileGlyph(name: widget.artifact.name, size: 56),
           title: l10n.viewArtifactConvertFailed,
@@ -1532,7 +1443,6 @@ class _PdfPreviewState extends ConsumerState<_PdfPreview> {
   }
 }
 
-// ── Images ──────────────────────────────────────────────────────────────────
 
 class _ImagePreview extends ConsumerStatefulWidget {
   const _ImagePreview({
@@ -1569,7 +1479,6 @@ class _ImagePreviewState extends ConsumerState<_ImagePreview> {
 
   @override
   void dispose() {
-    // Its full-size decode would sit in the image cache; the next visit evicts it first anyway.
     if (_file case final file?) PaintingBinding.instance.imageCache.evict(FileImage(file), includeLive: false);
     super.dispose();
   }
@@ -1593,7 +1502,6 @@ class _ImagePreviewState extends ConsumerState<_ImagePreview> {
       }
       final file = await files.materialize(widget.sessionId, await _absolute(ref, widget.sessionId, widget.artifact));
       if (!mounted || token != _token) return;
-      // A gallery revisit may have missed changes while another file was watched.
       await FileImage(file).evict();
       if (!mounted || token != _token) return;
       setState(() {
@@ -1628,8 +1536,6 @@ class _ImagePreviewState extends ConsumerState<_ImagePreview> {
   }
 }
 
-/// 全屏看一张不在工作区里的图片(回复里的网页图片、`data:` 图片):和产物
-/// 预览的图片页同一个样子,文件操作只有「保存到相册」。
 class ImageViewerPage extends StatefulWidget {
   const ImageViewerPage({super.key, required String this._title, required ImageProvider this._image})
     : images = null,
@@ -1716,7 +1622,6 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
   }
 }
 
-/// 图片预览的外框:黑底全屏,左上返回 + 标题,右上操作。
 class _ImageViewerFrame extends StatelessWidget {
   const _ImageViewerFrame({
     required this.title,
@@ -1825,7 +1730,6 @@ Widget _viewerImage(BuildContext context, ImageProvider image, String semanticLa
   ),
 );
 
-/// A conversion in progress or failed, with "open with an app" instead.
 class _Waiting extends StatelessWidget {
   const _Waiting({required this.text, required this.busy, this.onOpen});
 

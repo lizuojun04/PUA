@@ -1,8 +1,3 @@
-/// App-owned companion state for lightweight mode. No engine, network or timer.
-///
-/// Give this store the App's private support directory, never an export/download
-/// directory. One isolate owns a directory; instances in that isolate share a
-/// queue. Other isolates/processes must route their requests to that owner.
 library;
 
 import 'dart:async';
@@ -18,28 +13,21 @@ const _types = ['visit', 'pet', 'snack', 'play', 'rest'];
 const _maxBytes = 1024 * 1024;
 const _maxMemories = 256;
 const _maxSafe = 9007199254740991;
-// DateTime (used by the shared models) has a smaller range than JS safe ints.
 const _maxDateTime = 8640000000000000;
 const _maxClock = _maxDateTime - 24 * 60 * 60 * 1000;
 final _uuidPattern = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
   caseSensitive: false,
 );
-// ECMAScript trim whitespace, exactly as C303. Dart trim additionally removes
-// U+0085, which is an allowed nonblank C303 string.
 final _blankText = RegExp(r'^[\u0009-\u000D\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]*$');
 final _queues = <String, Future<void>>{};
 
 typedef _Json = Map<String, Object?>;
 
-// Reuse the page's existing DshRemoteException conflict handling. These are
-// local failures; their details carry a status but no file path or memory text.
 const _invalid = DshRemoteException('companion/invalid-request', 'Invalid companion request', {'status': 400});
 const _corrupt = DshRemoteException('companion/corrupt-store', 'Companion store requires recovery', {'status': 503});
 const _ioError = DshRemoteException('companion/io-error', 'Companion storage operation failed', {'status': 500});
 
-/// Bounded, unexpired pinned records, not keyword or semantic retrieval.
-/// Rebuild on every submitted user turn; a revision alone does not track expiry.
 class CompanionLocalContext {
   const CompanionLocalContext({
     required this.storeId,
@@ -69,8 +57,6 @@ class CompanionLocalStore {
 
   Future<CompanionSnapshot> companionSnapshot() => _transaction((doc, at) => _snapshot(doc, at));
 
-  /// Stale versions fail before cooldown is considered. A cooldown no-op returns
-  /// the same revision; the caller still gives immediate local touch feedback.
   Future<CompanionSnapshot> companionEvent(String storeId, int expectedRevision, String type) {
     _versionInput(storeId, expectedRevision);
     if (!_types.contains(type)) throw _invalid;
@@ -126,7 +112,6 @@ class CompanionLocalStore {
     ),
   );
 
-  /// A missing old store stays missing. Never initialize it merely to migrate.
   Future<CompanionMigrationSnapshot?> probeForMigration() => _enqueue(() async {
     final doc = await _readExisting();
     return doc == null
@@ -140,7 +125,6 @@ class CompanionLocalStore {
           });
   });
 
-  /// Only a snapshot already committed and read back on the phone may call this.
   Future<int> removeMigratedMemories(String storeId, int revision, Set<String> ids) {
     _versionInput(storeId, revision);
     if (!ids.every(_uuid)) throw _invalid;
@@ -160,13 +144,10 @@ class CompanionLocalStore {
     });
   }
 
-  /// Call only after the user has reviewed and confirmed the exact record.
-  /// A model's text or a source.kind value is not evidence of confirmation.
   Future<int> saveCompanionMemory(String storeId, int revision, CompanionMemory memory) {
     _versionInput(storeId, revision);
     final input = memory.toWrite();
     if (!_validMemory(input, stored: false)) throw _invalid;
-    // Detach before queueing: a caller may change its keywords while awaiting.
     final detached = _clone(input)..['id'] = memory.id.toLowerCase();
     return _transaction((doc, at) async {
       _checkVersion(doc, storeId, revision);
@@ -206,8 +187,6 @@ class CompanionLocalStore {
     });
   }
 
-  /// Keeps identity, vitals, activity and event cooldowns. Clearing an empty
-  /// list is a no-op, exactly as the host's memories/clear endpoint.
   Future<int> clearCompanionMemories(String storeId, int revision) {
     _versionInput(storeId, revision);
     return _transaction((doc, _) async {
@@ -220,9 +199,6 @@ class CompanionLocalStore {
     });
   }
 
-  /// Local-only explicit reset: atomically replace state AND memories with a
-  /// new store identity. Does not touch chat history, exports, keys or the host.
-  /// A corrupt store still refuses this operation; it needs explicit recovery.
   Future<CompanionSnapshot> resetCompanion(String storeId, int revision) {
     _versionInput(storeId, revision);
     return _transaction((doc, at) async {
@@ -242,9 +218,6 @@ class CompanionLocalStore {
     },
   );
 
-  /// The empty-query pinned subset of C303, with a smaller default text budget.
-  /// No injection happens here. At most two pinned records are eligible before
-  /// applying [limit]/[textCodePointBudget], and records are never cut mid-text.
   Future<CompanionLocalContext> pinnedCompanionContext({int limit = 2, int textCodePointBudget = 512}) {
     if (limit < 1 || limit > 12 || textCodePointBudget < 1 || textCodePointBudget > 2048) throw _invalid;
     return _transaction((doc, at) {
@@ -342,9 +315,7 @@ class CompanionLocalStore {
       if (handle != null) {
         try {
           await handle.close();
-        } on FileSystemException {
-          /* Best effort close. */
-        }
+        } on FileSystemException catch (_) {}
       }
     }
   }
@@ -368,9 +339,7 @@ class CompanionLocalStore {
     } finally {
       try {
         if (created) await temporary.delete();
-      } on FileSystemException {
-        /* Missing after rename, or best effort cleanup. */
-      }
+      } on FileSystemException catch (_) {}
     }
   }
 

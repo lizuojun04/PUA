@@ -209,5 +209,4 @@ Future<WorkshopReportSample> reportInvalidReason() => _report(invalidReason: tru
 Future<WorkshopReportSample> reportUnknown() => _report(unknown: true);
 Future<WorkshopReportSample> reportNewAfterUnknownConfirmed() => _report(newAfterUnknown: true);
 Future<WorkshopReportSample> reportRateLimited() => _report(throttled: true);
-/// Forward-compatible safe-code display, not a rule in the current Worker.
 Future<WorkshopReportSample> reportUnknownFutureErrorCode() => _report(futureError: true);

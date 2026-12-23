@@ -35,8 +35,6 @@ class _Secrets extends MemorySecretStore {
   }
 }
 
-/// Only the platform preferences boundary is replaced. The real plugin still
-/// updates its cache, encodes the method call, and decodes bool/error replies.
 class _Rig {
   _Rig() {
     SharedPreferences.resetStatic();
@@ -176,8 +174,6 @@ void main() {
 
       expect(rig.hostWrites, 1);
       expect(rig.platformHost, _host, reason: 'this platform fixture refused before storing the new configuration');
-      // A failure reply does not roll back the existing optimistic app state
-      // or the preferences plugin cache; this is an acknowledgement fix only.
       expect(rig.container.read(hostsProvider).ssh.single.name, _editedName);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(HostsController.prefsKey), contains(_editedName));

@@ -87,7 +87,6 @@ void main() {
 
       await hold.received!.future;
       await waitSync(() => streams.isNotEmpty, 'shared control stream open');
-      // Give any accidental duplicate opens a chance to arrive.
       await Future<void>.delayed(const Duration(milliseconds: 40));
 
       expect(streams, hasLength(1), reason: 'all 3 controllers must share 1 session/control stream');
@@ -102,7 +101,6 @@ void main() {
         'all 3 hydrated from shared seed',
       );
 
-      // Push live deltas on the single control stream and verify all 3 update.
       for (final entry in _projectionValues('live', 25).entries) {
         streams.single.socket.item(streams.single.id, {
           'type': 'projection',
@@ -120,7 +118,6 @@ void main() {
         'all 3 updated from shared live delta',
       );
 
-      // Closing all 3 subscriptions disposes the autoDispose hub and cancels the stream.
       uSub.close();
       pSub.close();
       tSub.close();
@@ -175,7 +172,6 @@ void main() {
       expect(streams, hasLength(1));
       expect(seedCalls, 1);
 
-      // Deliver a live delta after the baseline before the second controller attaches.
       for (final entry in _projectionValues('delta', 42).entries) {
         streams.single.socket.item(streams.single.id, {
           'type': 'projection',
@@ -187,7 +183,6 @@ void main() {
       }
       await waitSync(() => c.read(sessionUsageProvider('S')).output == 42, 'first saw delta');
 
-      // Attach SessionPanelsController late: it must replay baseline + delta with 0 new RPCs.
       final pSub = c.listen(sessionPanelsProvider('S'), (_, _) {});
       addTearDown(pSub.close);
       await waitSync(
@@ -197,7 +192,6 @@ void main() {
       expect(streams, hasLength(1));
       expect(seedCalls, 1, reason: 'late subscriber with resident baseline skips extra initial seed');
 
-      // Explicit team refresh still performs a fresh projections RPC.
       final tSub = c.listen(teamProvider('S'), (_, _) {});
       addTearDown(tSub.close);
       await waitSync(() => c.read(teamProvider('S')).value?.failure == 'delta', 'late team replayed');
@@ -249,7 +243,6 @@ void main() {
       final hub = c.read(sessionControlHubProvider(client));
       expect(hub.hasResidentBaseline('S'), isTrue);
 
-      // Hold reconnects rejected (503) so the mux stays disconnected after socket loss.
       host
         ..rejectWebSocket = true
         ..rejectedWebSocketStatus = 503;
@@ -307,7 +300,6 @@ void main() {
       await waitSync(() => c.read(sessionUsageProvider('S')).output == 10, 'gen 1 baseline delivered');
       expect(streams, hasLength(1));
 
-      // Non-disconnect remote error terminates the underlying watchSessionControl() stream.
       streams.single.socket.send({
         'type': 'error',
         'streamId': streams.single.id,
@@ -315,7 +307,6 @@ void main() {
       });
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
-      // Re-login / reconnect establishes a new ready generation: hub must re-subscribe.
       final priorGen = client.mux.lastReadyGenerationNumber;
       client.mux.reconnect();
       await waitSync(
@@ -326,7 +317,6 @@ void main() {
         'hub recovered control stream on next ready generation',
       );
 
-      // Live deltas on the recovered stream still flow to subscribers.
       streams.last.socket.item(streams.last.id, {
         'type': 'projection',
         'sessionId': 'S',
@@ -386,7 +376,6 @@ void main() {
       expect(hub.hasResidentBaseline('S'), isTrue);
       expect(streams, hasLength(1));
 
-      // Logical stream RPC_TIMEOUT while physical mux stays connected (same generation).
       final genBefore = client.mux.lastReadyGenerationNumber;
       streams.single.socket.send({
         'type': 'error',
@@ -394,7 +383,6 @@ void main() {
         'error': {'code': 'RPC_TIMEOUT', 'message': 'stream open timed out'},
       });
 
-      // Stale baseline must be cleared immediately so a late subscriber never skips seed.
       await waitSync(() => !hub.hasResidentBaseline('S'), 'timeout clears stale baseline');
       final beforeLate = seedCalls;
       final pSub = c.listen(sessionPanelsProvider('S'), (_, _) {});
@@ -404,7 +392,6 @@ void main() {
         'late panels seeds fresh data after stream timeout',
       );
 
-      // Hub auto-retries within the same generation and resumes live projection delivery.
       await waitSync(() => streams.length == 2, 'hub auto-retried within same mux generation');
       expect(client.mux.lastReadyGenerationNumber, genBefore);
       streams.last.socket.item(streams.last.id, {

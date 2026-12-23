@@ -1,6 +1,3 @@
-// Where a share code goes — the clipboard, the Android share sheet, a `.dshgo`
-// file in Download/PUA. A seam: tests record instead.
-
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -39,7 +36,6 @@ class ShareOut {
 
   Future<void> shareText(String text) => _share(ShareParams(text: text));
 
-  /// `pua-profile-20261024.dshgo` / `pua-plugin-notes.dshgo`.
   String fileName({required bool profile, String? name}) {
     final t = _clock();
     String two(int n) => n.toString().padLeft(2, '0');
@@ -48,7 +44,6 @@ class ShareOut {
     return 'pua-plugin-${slug.isEmpty ? 'plugin' : slug}.$shareFileExtension';
   }
 
-  /// Writes [content] into the cache's `share_code/` (keeping the last few).
   Future<File> write(String name, String content) async {
     final dir = Directory('${(await _cacheRoot()).path}/share_code');
     await dir.create(recursive: true);
@@ -64,7 +59,6 @@ class ShareOut {
     return file;
   }
 
-  /// The Android share sheet with the file (and [text] for apps that take both).
   Future<void> shareFile(File file, {String? text}) => _share(
     ShareParams(
       files: [XFile(file.path, mimeType: shareFileMime, name: file.uri.pathSegments.last)],
@@ -72,10 +66,8 @@ class ShareOut {
     ),
   );
 
-  /// Into `Download/PUA`; returns where it landed.
   Future<String> save(String name, String content) async {
     final dir = await Directory('${(await _cacheRoot()).path}/share_code').create(recursive: true);
-    // A dismissed sheet may reopen while the native worker still reads its source.
     final operation = await dir.createTemp('save-');
     try {
       final file = File('${operation.path}/$name');
@@ -85,7 +77,6 @@ class ShareOut {
       try {
         await operation.delete(recursive: true);
       } catch (_) {
-        // Cache cleanup must not change the native save result or original error.
       }
     }
   }

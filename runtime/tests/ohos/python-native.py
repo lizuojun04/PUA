@@ -55,8 +55,6 @@ execute([compiler, '-shared', '-fPIC', '-std=c11',
                 '-Wl,-rpath,' + str(lib.parent), '-lpthread', '-ldl', '-lm', '-o', str(addon)])
 env = {**os.environ, 'OHOS_PYTHON_PROBE': str(addon)}
 if args.production:
-    # An existing empty store is still a negative trust input, without making
-    # the same Node process's system-CA scan warn about a nonexistent directory.
     empty_certs = args.output.resolve() / 'empty-default-certs'
     empty_certs.mkdir(exist_ok=True)
     empty_ca = args.output.resolve() / 'empty-default-ca.pem'
@@ -68,8 +66,6 @@ if args.production:
     env['OHOS_PYTHON_SYSTEM_TLS_CERT'] = str(system_cert)
     env['OHOS_PYTHON_SYSTEM_TLS_KEY'] = str(system_key)
     extension = args.output.resolve() / ('_dsh_link_probe' + sysconfig.get_config_var('EXT_SUFFIX'))
-    # Deliberately no libpython link: distro extensions resolve its public ABI
-    # from the embedding process. Builtin-only Python distributions hid this.
     execute([compiler, '-shared', '-fPIC', '-std=c11', '-I' + sysconfig.get_path('include'),
              str(root / 'runtime/tests/ohos/python-link-probe.c'), '-o', str(extension)])
     env['OHOS_PYTHON_HOST_CONFIG'] = json.dumps({'addon': str(addon), 'home': sys.base_prefix, 'caFile': str(cert), 'paths': [sysconfig.get_path('stdlib'), str(Path(sysconfig.get_path('stdlib')) / 'lib-dynload'), str(args.output.resolve())]})

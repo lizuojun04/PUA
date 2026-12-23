@@ -8,13 +8,11 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome
 import java.util.UUID
 import java.util.WeakHashMap
 
-/** Local counters only. The clock includes suspend; no arguments or returned text are retained. */
 class PhoneTrace(
     private val clock: () -> Long,
     private val completed: (Map<String, Any?>) -> Unit,
     private val process: String = UUID.randomUUID().toString(),
 ) {
-    /** The same incarnation prefixes every trace_id, including records retained after a restart. */
     val processId: String get() = process
 
     private class Task(val traceId: String, var taskId: Long?, val session: String?, val run: String?, var start: Long,
@@ -54,10 +52,8 @@ class PhoneTrace(
     private val invoking = ThreadLocal<Invocation>()
     private var sequence = 0L
 
-    /** Includes registry waits and the original worker's drain notification and synchronous cleanup. */
     fun call(tasks: PhoneTasks?, caller: PhoneCaller?, tool: String, startedAt: Long, block: () -> ToolOutput): ToolOutput {
         val previous = invoking.get()
-        // Replay transforms the registry output. Keep its outer response, without a second call.
         if (previous != null && previous.tasks === tasks && previous.caller == caller && previous.tool == tool) return block()
         val invocation = Invocation(tasks, caller, tool, startedAt)
         invoking.set(invocation)
@@ -72,7 +68,6 @@ class PhoneTrace(
             val steps = readSteps(result, invocation.stepLimit)
             val snapshot = synchronized(lock) {
                 val endedAt = maxOf(now, invocation.drainedAt ?: now)
-                // A refusal before begin() has no admitted native owner.
                 val record = invocation.task ?: newTask(invocation).also { it.ended = endedAt }
                 if (after?.stopped == true && (record.taskId == null || after.id == record.taskId)) record.stopped = true
                 if (record.calls.size < MAX_CALLS) {
@@ -109,7 +104,6 @@ class PhoneTrace(
         }
     }
 
-    /** Bind the owner returned by begin(), after any idle rollover and before driver/gate work. */
     fun bind(owner: PhoneTasks.Owner) {
         val call = invoking.get() ?: return
         val tasks = call.tasks ?: return
@@ -131,7 +125,6 @@ class PhoneTrace(
                 pending?.waits ?: WaitState()).also { active[tasks] = it }
             record.stopped = record.stopped || observed?.stopped == true
             if (state.id == owner.taskId && state.lifecycle == owner.lifecycle && state.paused && record.waits.pause == null) {
-                // The state is known, but its opening callback has not been observed.
                 record.waits.truncated = true
                 observePause(record.waits, true, clock())
             }
@@ -139,14 +132,12 @@ class PhoneTrace(
             record.callCount++
             record.inFlight++
             record.executing = call
-            // The remaining budget can only shrink before this call returns.
             call.stepLimit = if (record.calls.size < MAX_CALLS) record.stepsLeft else 0
             call.task = record
         }
         if (retired != null) publishCompleted()
     }
 
-    /** The registry reply and its original worker's drain each release one completion hold. */
     internal fun retainUntilDrained(): (() -> Unit)? {
         val invocation = invoking.get() ?: return null
         val record = synchronized(lock) { invocation.task?.also { it.inFlight++ } } ?: return null
@@ -174,17 +165,14 @@ class PhoneTrace(
             it.callCount = 1; it.inFlight = 1
         }
 
-    /** Called by the existing task-state listener, outside the task/registry locks. */
     fun state(tasks: PhoneTasks, state: PhoneTasks.Snapshot) {
         val snapshot = synchronized(lock) {
             val current = tasks.snapshot()
             val now = clock()
-            // Listener delivery is outside PhoneTasks' lock and may arrive out of order.
             if (state.id != current.id || state.lifecycle != current.lifecycle) return
             val record = active[tasks]?.takeIf { it.taskId == state.id }
             if (record == null) {
                 val previous = pendingPauses[tasks]?.takeIf { it.taskId == state.id }
-                // End/stop advances lifecycle, but still closes this task's observed pause.
                 if (!state.active) {
                     val terminal = previous ?: PendingPause(state.id, state.lifecycle).also { pendingPauses[tasks] = it }
                     observePause(terminal.waits, false, now)
@@ -214,7 +202,6 @@ class PhoneTrace(
         if (snapshot != null) publishCompleted()
     }
 
-    /** The delegated gate still owns the decision, presentation and cancellation. */
     fun <T> wait(tasks: PhoneTasks, kind: String, denied: (T) -> Boolean = { false }, block: () -> T): T {
         val start = clock()
         val (wait, invocation) = synchronized(lock) {
@@ -243,7 +230,6 @@ class PhoneTrace(
         else if (!paused) { waits.pause?.end = now; waits.pause = null }
     }
 
-    // lock held; returned snapshots are independent of the mutable record.
     private fun finish(tasks: PhoneTasks?, record: Task): Map<String, Any?>? {
         val end = record.ended ?: return null
         if (record.inFlight != 0) return null
@@ -257,7 +243,6 @@ class PhoneTrace(
         }
     }
 
-    /** Keep sealing order while the callback remains outside the task-state lock. */
     private fun publishCompleted() {
         synchronized(lock) {
             if (publishing) return
@@ -297,7 +282,6 @@ class PhoneTrace(
         const val MAX_STEPS_PER_TASK = 2000
         private val TOOLS = setOf("apps", "open", "intent", "calendar_list", "notify", "clipboard", "screen", "collect",
             "tap", "type", "scroll", "key", "tap_xy", "handoff", "android_shell", "diagnostics", "replay", "run", "task")
-        /** Native producer metadata only; model-facing text and selectors are never parsed. */
         private fun readSteps(result: PhonePlanResult?, limit: Int): List<Map<String, Any?>> =
             result?.steps?.take(limit)?.map { step -> linkedMapOf(
                 "index" to (step.step - 1), "resolve_ms" to step.resolveMs,

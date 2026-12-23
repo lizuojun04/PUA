@@ -1,4 +1,3 @@
-// Node production emit -> coalescing timer -> Feed.#flush; oracle outside timed samples.
 import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import { performance } from 'node:perf_hooks';

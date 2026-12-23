@@ -89,10 +89,8 @@ void main() {
         execHostProblem(_unavailable('ssh: connect to host 10.0.0.2 port 22: Operation timed out')),
         ExecHostProblem.network,
       );
-      // The computer was reached; it could not fetch Node.
       expect(execHostProblem(_unavailable('curl: (6) Could not resolve host: nodejs.org')), ExecHostProblem.prepare);
       expect(execHostProblem(_unavailable('node download failed: HTTP 503')), ExecHostProblem.prepare);
-      // 「tar」 is a word, not part of 「start」.
       expect(execHostProblem(_unavailable('daemon did not start')), ExecHostProblem.unavailable);
     });
   });

@@ -55,8 +55,6 @@ void main() {
         await view.selection();
       }
 
-      // Use the real host selector and preference controller. Only the
-      // platform storage read is held; no provider lifecycle is mocked.
       final saving = view.select('local-workspace');
       container.read(activeHostProvider.notifier).select(remote);
       expect(container.read(activeHostProvider), remote);
@@ -75,8 +73,6 @@ void main() {
         'recent': <String>[],
       });
 
-      // Read from the platform again, then reopen the real controllers:
-      // isolation must survive a restart, not merely the current UI state.
       SharedPreferences.resetStatic();
       final restarted = ProviderContainer();
       addTearDown(restarted.dispose);

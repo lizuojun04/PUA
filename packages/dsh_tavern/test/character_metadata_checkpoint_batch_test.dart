@@ -83,7 +83,6 @@ void main() {
       expect(projected.assets.first.localPath, '${imported.directoryPath}/resources/smile.png');
       expect(projected.assets.last.localPath, isNull);
 
-      // PNG card sets hasPng=true and resolves ccdefault: without loading PNG bytes.
       final pngBytes = const CardCodec().encode(
         TavernCard(
           json: _cardDoc(
@@ -103,7 +102,6 @@ void main() {
       expect(pngMeta.card.originalBytes, isNull);
       expect(pngMeta.toCharacter().assets.single.localPath, '${pngCard.directoryPath}/source.png');
 
-      // Full export still packs complete binary media and original bytes.
       final exported = const CardCodec().decode(await library.exportCard(imported.id, format: TavernCardFormat.charx));
       expect(exported.assets['smile.png'], orderedEquals(sprite));
       expect((await library.read(imported.id))!.card.originalBytes, orderedEquals(rawCharx));
@@ -128,7 +126,6 @@ void main() {
       final imported = await engine.importCard(rawCharx, fileName: 'vn.charx');
       final chatId = await engine.createChat(imported.id);
 
-      // Open a script context and write character-scoped variables.
       final ctx = await engine.scripts.openContext(
         TavernScriptContextSpec(instanceId: 'test', chatId: chatId, characterId: imported.id),
       );
@@ -229,7 +226,6 @@ void main() {
       final countAfterStart = pathEvents.length;
       expect(countAfterStart, greaterThanOrEqualTo(1));
 
-      // Emit deltas across >1.1s so the 500ms checkpoint timer fires at least twice.
       controller.add(utf8.encode('data: ${jsonEncode({'choices': [{'index': 0, 'delta': {'content': 'alpha '}}]})}\n\n'));
       await Future<void>.delayed(const Duration(milliseconds: 600));
       controller.add(utf8.encode('data: ${jsonEncode({'choices': [{'index': 0, 'delta': {'content': 'beta'}}]})}\n\n'));
@@ -237,7 +233,6 @@ void main() {
 
       expect(pathEvents.length, countAfterStart, reason: 'bodyOnly checkpoints must not trigger pathChanges');
 
-      // Live display still overlays the active streaming text on {{lastMessage}}.
       final history = await engine.path(chatId);
       final displayed = await engine.displayText(
         chatId,
@@ -278,10 +273,10 @@ void main() {
       final scripts = <RegexScript>[
         rule('/a/g', 'b', id: 'r0'),
         rule('/(b)/g', r'[$1]', id: 'r1', patch: {'trimStrings': ['x']}),
-        rule('/c/y', 'C', id: 'r2'), // literal-fallback
-        rule('/(/', 'bad', id: 'r3'), // incompatible-pattern
+        rule('/c/y', 'C', id: 'r2'),
+        rule('/(/', 'bad', id: 'r3'),
         rule('/\\[b\\]/g', 'Z', id: 'r4', patch: {'minDepth': 0, 'maxDepth': 5}),
-        rule('/Z/g', 'Q', id: 'r5', patch: {'minDepth': 3}), // filtered out at depth 1
+        rule('/Z/g', 'Q', id: 'r5', patch: {'minDepth': 3}),
         rule('/Z/g', 'OK', id: 'r6'),
       ];
       final engine = RegexEngine(characterScripts: scripts);

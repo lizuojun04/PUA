@@ -5,8 +5,6 @@ import { actionFor } from './actions.mjs';
 
 const result = (text, isError = false) => ({ content: [{ type: 'text', text }], isError });
 const failure = (code, text) => result(`${code}: ${text}`, true);
-// These need nobody on screen in PUA, and answer with a page or a screenshot, a good deal
-// larger than anything else here.
 const isBrowser = request => /^(browser|runner)-/.test(request.action.kind);
 const isSystem = request => request.action.kind.startsWith('system-');
 const SYSTEM_RESULT_BYTES = 32768;
@@ -15,11 +13,8 @@ const BROWSER_RESULT_BYTES = 512 * 1024;
 const BROWSER_IMAGE_BYTES = 1200 * 1024;
 const BODY_BYTES = 32768;
 const RESULT_BODY_BYTES = 2 * 1024 * 1024;
-// Someone signing in to a site takes longer than someone answering a prompt.
 const HANDOFF_MS = 600000;
 
-// Swift owns the bootstrap secret and every actual confirmation/action. This server has
-// no approval endpoint; /begin only confirms that the already-confirmed call is still live.
 export async function createPhoneBridge({ token, runId, timeoutMs = 120000, browserAction, systemAction }) {
   if (!/^[0-9a-f]{64}$/.test(token) || typeof runId !== 'string' || !runId) throw new Error('Invalid iOS phone bootstrap');
   const secret = Buffer.from(`Bearer ${token}`);
@@ -57,7 +52,6 @@ export async function createPhoneBridge({ token, runId, timeoutMs = 120000, brow
       if (body?.runId !== runId || closed) { reply(res, 410, { error: 'retired' }); return; }
       if (req.url === '/claim') {
         const occupied = [...pending.values()].some(row => row.state !== 'pending');
-        // With the app away, only what can run with nobody on screen.
         const row = occupied ? undefined : [...pending.values()].find(row =>
           row.state === 'pending' && (body.background !== true || isBrowser(row.request)));
         if (row) row.state = 'claimed';
@@ -80,7 +74,6 @@ export async function createPhoneBridge({ token, runId, timeoutMs = 120000, brow
             (image !== undefined && (!browser || typeof image !== 'string' || image.length > BROWSER_IMAGE_BYTES))) {
           reply(res, 400, { error: 'result' }); return;
         }
-        // A declined prompt may finish in claimed state; success requires /begin.
         if (!body.isError && row.state !== 'executing') { reply(res, 409, { error: 'not-begun' }); return; }
         const value = result(body.text, body.isError);
         if (image !== undefined) value.content.push({ type: 'image', data: image, mimeType: 'image/jpeg' });

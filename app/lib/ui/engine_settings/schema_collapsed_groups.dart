@@ -13,13 +13,8 @@ import 'field_row.dart';
 import 'schema_fields.dart';
 import 'schema_form.dart' show SchemaFieldSpec, SchemaFormSection;
 
-/// A collapsed container: its structural identity, its label, and how many
-/// keys deep its object sits (its own fields are one deeper).
 typedef _CollapseGroup = ({String key, String title, int depth});
 
-/// Keep structural ancestors: flattening an intersect loses the metadata of
-/// the member object that owns a field. Later members take precedence, as in
-/// schemaAt. Structural identities also distinguish equal display labels.
 List<_CollapseGroup> _groupsForField(SchemaFieldSpec field, EngineSettings settings, String? heading) {
   final view = settings[field.ns];
   if (view == null) return const [];
@@ -79,9 +74,6 @@ List<_CollapseGroup> _groupsForField(SchemaFieldSpec field, EngineSettings setti
   return walk(view.schema, field.path, const [], const [], <SchemaNode>{}) ?? const [];
 }
 
-/// A legacy/curated section can contain fields from different intersection
-/// members. Split only at a different collapsed ancestry; never fold an
-/// unrelated free sibling just because it shared the original section.
 List<SchemaFormSection> splitCollapsedSections(List<SchemaFormSection> sections, EngineSettings? settings) {
   if (settings == null) return sections;
   if (!sections.any(
@@ -134,17 +126,8 @@ List<SchemaFormSection> splitCollapsedSections(List<SchemaFormSection> sections,
   return result;
 }
 
-/// One section of a form with its rows built.
 typedef SchemaFormEntry = ({SchemaFormSection section, List<Widget> rows});
 
-/// [entries] as the cards of a page. A run of entries under a collapsed
-/// container becomes one card whose first row is the container's header;
-/// open, the fields follow in the same card, and a collapsed container inside
-/// it is one more header row there. [uniform] wraps a card with the sections
-/// it shows, whose capsule rows share one layout.
-///
-/// Honor only metadata actually received from settings/describe. Some engine
-/// projections strip container meta; the app must not invent it from plugins.
 List<Widget> collapseSchemaGroups(
   List<SchemaFormEntry> entries,
   EngineSettings? settings, {
@@ -168,8 +151,6 @@ List<Widget> collapseSchemaGroups(
   PageStorageKey<String> storageKey(_CollapseGroup group, int index) =>
       PageStorageKey('schema-collapse:${group.key}:${entries[index].section.fields.first.ref.key}');
 
-  /// The run [start, end) under [group] (entry [depth] of their paths), as
-  /// the rows of its card.
   ({List<Widget> rows, List<SchemaFormSection> sections, int count}) inside(
     int start,
     int end,
@@ -177,8 +158,6 @@ List<Widget> collapseSchemaGroups(
     _CollapseGroup group,
   ) {
     bool own(int index) => entries[index].section.fields.first.path.length == group.depth + 1;
-    // The heading the container's own fields carry: a plain object inside
-    // it is labelled relative to that.
     final heading = [
       for (var index = start; index < end; index++)
         if (paths[index].length == depth && own(index)) entries[index].section.title,
@@ -254,11 +233,6 @@ List<Widget> collapseSchemaGroups(
   return cards;
 }
 
-/// A collapsed container: a card (or, [nested] in an open one, a run of that
-/// card's rows) whose first row is the header — the title, how many settings
-/// it holds, a chevron that turns down while open — with the fields under it
-/// once open, at the card's own row insets and gaps. The open state survives
-/// scrolling away (kept under its [PageStorageKey]).
 class SchemaCollapsedGroup extends StatefulWidget {
   const SchemaCollapsedGroup({
     super.key,
@@ -271,17 +245,13 @@ class SchemaCollapsedGroup extends StatefulWidget {
 
   final String title;
 
-  /// The settings inside, nested containers' included.
   final int count;
   final List<Widget> children;
 
-  /// Rows in an open container's card rather than a card of its own.
   final bool nested;
 
-  /// A note under the card while it is open.
   final String? footer;
 
-  /// The gap between the rows of a card, as in [SettingsSection]'s.
   static const gap = 2.0;
 
   @override
@@ -323,8 +293,6 @@ class _SchemaCollapsedGroupState extends State<SchemaCollapsedGroup> {
   }
 }
 
-/// The name of a plain object's fields inside a container's card, where a
-/// card's title would be.
 class SchemaGroupLabel extends StatelessWidget {
   const SchemaGroupLabel(this.text, {super.key});
 

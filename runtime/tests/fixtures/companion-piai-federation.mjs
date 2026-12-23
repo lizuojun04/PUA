@@ -1,5 +1,3 @@
-// Real Cordis/Loader/Llm/PiAiAdapter and locked SDK federation-cache fixture.
-// The only simulated parts are local credential values and loopback HTTP replies.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -13,7 +11,6 @@ import { pathToFileURL } from 'node:url';
 const prefix = resolve(process.argv[2]);
 const expectedExchanges = Number(process.argv[3]);
 assert([1, 2].includes(expectedExchanges));
-// The parent test spawns this with an isolated environment and no provider secrets.
 assert.equal(Object.keys(process.env).some(key => /^ANTHROPIC_|^CLAUDE_/.test(key)), false);
 const require = createRequire(join(prefix, 'package.json'));
 const load = name => import(pathToFileURL(require.resolve('@deepseek-ai/' + name)));
@@ -33,7 +30,6 @@ assert.equal(versions['@earendil-works/pi-ai'], '1.9.1');
 assert.equal(versions['@anthropic-ai/sdk'], '0.129.0');
 const dir = await mkdtemp(join(tmpdir(), 'piai-federation-probe-'));
 const identityPath = join(dir, 'synthetic-identity-token.jwt');
-// Syntactically JWT-shaped, unsigned test assertion; accepted only by our fixture.
 const syntheticIdentity = 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJsb29wYmFjay1maXh0dXJlIn0.synthetic';
 await writeFile(identityPath, syntheticIdentity + '\n', { mode: 0o600 });
 const model = 'synthetic-federation-model';

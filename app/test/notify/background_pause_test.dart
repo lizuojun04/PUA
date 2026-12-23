@@ -1,8 +1,3 @@
-// HarmonyOS's quiet line about a pause in the background
-// (lib/runtime/background_pause.dart, lib/ui/notify/background_pause_host.dart):
-// when it shows, when it doesn't, where it sits and how it goes. The shell
-// shows it only where Android's line isn't.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/background_pause.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -304,7 +299,6 @@ void main() {
       expect(pill.top, moreOrLessEquals(ChatHeader.heightOf(tester.element(finder)), epsilon: 0.01));
       expect(pill.center.dx, moreOrLessEquals(390 / 2, epsilon: 0.01));
       expect(pill.height, greaterThanOrEqualTo(BackgroundLinePill.minHeight));
-      // Nothing to go and set, so no action to offer.
       expect(find.byKey(const ValueKey('background-net-action')), findsNothing);
 
       await tester.tap(finder);

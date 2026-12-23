@@ -1,7 +1,3 @@
-// 「历史会话」: the external agent's saved sessions on this Host, in every
-// folder; a pick opens it in the chat. The drawer's list (its kept copy at
-// once, the Host's behind it), newest first.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -19,8 +15,6 @@ import '../../shell/drawer/agent_session_list.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-/// The history of the agent on screen, [label] its name. [onPicked] runs once a
-/// session is picked and the sheet has closed.
 Future<void> showAgentHistorySheet(BuildContext context, {required String label, VoidCallback? onPicked}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   if (container.read(activeAgentBackendProvider) == null) return;
@@ -52,7 +46,6 @@ class _AgentHistorySheetState extends ConsumerState<AgentHistorySheet> {
   @override
   void initState() {
     super.initState();
-    // What is kept shows at once; the Host's list comes in behind it.
     final sessions = ref.read(agentSessionsProvider(null).notifier);
     scheduleMicrotask(() {
       if (mounted) sessions.refreshIfStale();

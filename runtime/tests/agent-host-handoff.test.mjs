@@ -1,6 +1,3 @@
-// Handoffs project only recorded structured facts. Calls, prose and missing
-// fields are never promoted into successful work or verified assertions.
-//   node --test runtime/tests/agent-host-handoff.test.mjs
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';

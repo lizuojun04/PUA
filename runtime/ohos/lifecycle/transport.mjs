@@ -2,11 +2,6 @@ const networkSymbol = Symbol.for('dsh.go.ohos.net');
 const policySymbol = Symbol.for('dsh.go.ohos.lifecycle.transport');
 const failure = (code, message) => Object.assign(new Error(message), { code });
 
-/**
- * Retire only the default transport installed by the OH startup seam. This is
- * a new-connection boundary, not a health assertion or replay mechanism.
- * Old close() drains accepted operations; destroy() is never used on them.
- */
 export function createLifecycleTransport(network = globalThis[networkSymbol]) {
   let owned = network?.globalDispatcherApi?.baseDispatcher ?? network?.dispatcher;
   let generation = 0, closed = false, last, policyOwner;
@@ -34,9 +29,6 @@ export function createLifecycleTransport(network = globalThis[networkSymbol]) {
       }
       const policy = network.dispatcher?.[policySymbol];
       if (policy?.protocolVersion === 1) {
-        // The pinned DSH proxy owns route selection. Renew its internal pools
-        // in place; replacing this wrapper with a direct dispatcher would lose
-        // the selected proxy/no_proxy policy and its teardown ownership.
         policy.renew(); policyOwner = policy; generation++;
         last = { defaultDispatcher: 'policy-connections-renewed',
           globalDispatcher: network.globalDispatcherApi?.getGlobalDispatcher() === network.dispatcher ? 'same-policy-owner' : 'custom-preserved' };
@@ -53,7 +45,6 @@ export function createLifecycleTransport(network = globalThis[networkSymbol]) {
         if (replaceGlobal) api.setGlobalDispatcher(replacement);
         network.dispatcher = replacement;
       } catch (cause) {
-        // Only the not-yet-published replacement is ours to destroy here.
         if (replaceGlobal && api.getGlobalDispatcher() === replacement) api.setGlobalDispatcher(owned);
         await replacement.destroy();
         throw failure('ERR_OHOS_LIFECYCLE_TRANSPORT', 'Could not publish the new default connection owner');
@@ -64,8 +55,6 @@ export function createLifecycleTransport(network = globalThis[networkSymbol]) {
       retire(previous);
       return status();
     },
-    // Unloading this observer must not abort an unrelated in-flight request or
-    // destroy a dispatcher still installed as the application's default.
     close() { closed = true; },
   };
 }

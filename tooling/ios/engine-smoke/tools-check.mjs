@@ -1,8 +1,3 @@
-// Runs NativeToolsTests in the app's own process on the Simulator, then puts what each tool answered
-// through the same checks the engine applies to it. The permissions are granted up front, since
-// nobody is there to answer a prompt; only the app's own sheet gets tapped, by the test.
-//
-//   node tools-check.mjs --simulator <udid> --app <Runner.app> --work <new dir>
 import { checkSiriRows } from './siri-results.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync } from 'node:fs';
@@ -35,7 +30,6 @@ const runner = spawn('xcodebuild', ['test', '-workspace', 'ios/Runner.xcworkspac
   '-destination', `id=${values.simulator}`, '-only-testing:RunnerTests/NativeToolsTests', '-parallel-testing-enabled', 'NO',
   '-resultBundlePath', join(work, 'result.xcresult'),
   'CODE_SIGNING_ALLOWED=NO'], {
-  // xcodebuild passes these on to the test with the prefix removed. It only looks in its environment.
   cwd: 'app', stdio: ['ignore', log, log], env: { ...process.env, TEST_RUNNER_DSH_TOOLS_CHECK_DIR: work },
 });
 let timedOut = false;
@@ -59,14 +53,13 @@ if (shareRows.length !== 2 || files.length !== 1 || files[0].files !== 9
   problems.push('share: missing or incorrect collection result');
 }
 const lines = [];
-// A page read is mostly a list of elements, and what matters is whether it saw the page.
 const brief = (row) => {
   const text = String(row.text);
   if (row.group === 'browser' && row.name === 'read' && !row.isError) {
     try {
       const page = JSON.parse(text.slice(text.indexOf('{')));
       return `${page.title} | ${page.elements.length} elements | ${String(page.text).replace(/\s+/g, ' ').slice(0, 60)}`;
-    } catch { /* Shown as it came. */ }
+    } catch {  }
   }
   return text.replace(/\s+/g, ' ').slice(0, row.isError ? 200 : 90);
 };
@@ -90,15 +83,12 @@ for (const row of rows) {
 }
 for (const group of ['system', 'browser', 'siri', 'share']) {
   const all = lines.filter((_, index) => rows[index].group === group).join('\n') || 'no calls recorded';
-  // An annotation holds about 4 KB.
   for (let at = 0, part = 1; at < all.length; at += 3400, part++) notice(`${group} tools ${part}`, all.slice(at, at + 3400));
 }
 
 const logged = existsSync(logFile) ? readFileSync(logFile, 'utf8').split('\n') : [];
 const failures = [...new Set(logged.filter((line) => /error:|BUILD FAILED|TEST FAILED|TEST EXECUTE FAILED/.test(line)))]
   .map((line) => line.slice(0, 400)).slice(0, 25);
-// A failed assertion only reaches the log as a summary line. Each one, with its line, is in the
-// result bundle's tree of tests.
 const tree = spawnSync('xcrun', ['xcresulttool', 'get', 'test-results', 'tests', '--path', join(work, 'result.xcresult'), '--compact'],
   { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const failedAssertions = (nodes = []) => nodes.flatMap((node) => [
@@ -107,7 +97,7 @@ const failedAssertions = (nodes = []) => nodes.flatMap((node) => [
 ]);
 try {
   problems.push(...new Set(failedAssertions(JSON.parse(tree.stdout).testNodes)));
-} catch { /* A build that failed leaves no result to read; the log has why. */ }
+} catch {  }
 if (timedOut) problems.push('xcodebuild ran out of time');
 if (code !== 0) problems.push(`xcodebuild ended with ${code}`);
 if (!rows.length) problems.push('no tool was called');

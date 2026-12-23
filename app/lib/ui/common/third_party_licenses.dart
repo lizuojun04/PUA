@@ -3,31 +3,19 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Registers the licences of the third-party code, assets and libraries that ship in the APK
-/// or HAP with [LicenseRegistry], so `showLicensePage` lists them. Call once in `main()` before
-/// `runApp`; the bundled fonts are registered by `registerFontLicenses()`. [os] is the OS by
-/// Dart's name for it, for tests.
-///
-/// MIT, Apache-2.0 and LGPL-3.0 require the notices to travel with every copy, and the APK is
 /// a copy, so the one-line source headers are not enough. Copyright holders and licences match
-/// THIRD_PARTY_NOTICES.md at the repository root; each package appears in exactly one entry.
 void registerThirdPartyLicenses({String? os}) {
   final harmony = (os ?? Platform.operatingSystem) == 'ohos';
   LicenseRegistry.addLicense(
     () => Stream<LicenseEntry>.fromIterable([..._copiedCode, ...harmony ? _inTheHap : _inTheApk, ..._iconsAndData]),
   );
   LicenseRegistry.addLicense(() async* {
-    // The HAP carries no WebRTC (flutter_webrtc is Android's).
     if (!harmony) {
-      // Preserve the complete release-tag bundle verbatim, including all upstream
-      // third-party sections. The embedded top-level notice also supplies PATENTS.
-      // Provenance and the binary/asset hashes are in THIRD_PARTY_NOTICES.md.
       final bundledNotices = await rootBundle.loadString('assets/licenses/webrtc-150.7871.04.md');
       yield LicenseEntryWithLineBreaks(<String>['WebRTC'], '$_webrtcBsd\n$bundledNotices');
     }
     final unicodeNotice = await rootBundle.loadString('assets/licenses/unicode-15.0.txt');
     yield LicenseEntryWithLineBreaks(<String>['Unicode Character Database (15.0.0)'], unicodeNotice);
-    // The libraries a card's scripts find on the tavern's canvas page, as 酒馆助手's pages
     // give them; each package's own LICENSE file, verbatim.
     yield LicenseEntryWithLineBreaks(<String>[
       'jQuery',
@@ -41,8 +29,6 @@ void registerThirdPartyLicenses({String? os}) {
     yield LicenseEntryWithLineBreaks(<String>[
       'YAML (eemeli/yaml)',
     ], await rootBundle.loadString('assets/licenses/yaml-2.9.1-LICENSE.txt'));
-    // The streaming recognizer's model, downloaded on demand (語音 › 实时识别). HarmonyOS
-    // has no streaming recognizer (sherpa-onnx ships Android's libraries only).
     if (!harmony) {
       yield LicenseEntryWithLineBreaks(<String>[
         'Streaming Zipformer zh-en (sherpa-onnx)',
@@ -51,7 +37,6 @@ void registerThirdPartyLicenses({String? os}) {
   });
 }
 
-/// Code copied or adapted into the source.
 const _copiedCode = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['PiPilot'], _pipilotMit),
   LicenseEntryWithLineBreaks(<String>['DeepSeek Harness'], _dshMit),
@@ -63,7 +48,6 @@ const _copiedCode = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['Paper Shaders'], _paperShadersNotice + _apache2),
 ];
 
-/// Libraries bundled by Gradle.
 const _inTheApk = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['Google ML Kit Text Recognition (Chinese)'], _mlkitNotice),
   LicenseEntryWithLineBreaks(<String>['Shizuku-API'], _shizukuMit),
@@ -75,25 +59,19 @@ const _inTheApk = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['AndroidX WebKit'], _androidxWebkitNotice + _apache2),
   LicenseEntryWithLineBreaks(<String>['AndroidX Media3'], _androidxMedia3Notice + _apache2),
   LicenseEntryWithLineBreaks(<String>['ONNX Runtime'], _onnxRuntimeMit),
-  // Speech models bundled as assets (app/android/app/src/main/assets/speech).
   LicenseEntryWithLineBreaks(<String>['Silero VAD'], _sileroMit),
   LicenseEntryWithLineBreaks(<String>['smart-turn'], _smartTurnBsd2),
-  // Native launcher built from source (runtime/tawcroot/build.py).
   LicenseEntryWithLineBreaks(<String>['tawcroot (tawc)'], _tawcMit),
-  // flutter_webrtc's own MIT licence comes with its pub package; these are its NOTICE and
-  // the native WebRTC it bundles.
   LicenseEntryWithLineBreaks(<String>['flutter_webrtc'], _flutterWebrtcNotice + _apache2),
   LicenseEntryWithLineBreaks(<String>['AudioSwitch'], _audioSwitchNotice + _apache2),
 ];
 
-/// What the HAP carries instead: Node in its native library, and the virtual shell's
 /// packages, whose own licence texts go with the runtime in the package.
 const _inTheHap = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['Node.js'], _nodeMit),
   LicenseEntryWithLineBreaks(<String>['HarmonyOS runtime packages'], _harmonyRuntimeNotice),
 ];
 
-/// Icons and data.
 const _iconsAndData = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['Phosphor Icons'], _phosphorMit),
   LicenseEntryWithLineBreaks(<String>['Material Icons'], _materialIconsNotice + _apache2),
@@ -138,8 +116,6 @@ Node.js bundles third-party components under their own licences, listed in the L
 of its source release.
 ''';
 
-/// PiPilot: the files headed `Portions derived from PiPilot` (chat screen, common widgets,
-/// drawer shell and theme).
 const _pipilotMit = '''
 MIT License
 
@@ -147,8 +123,6 @@ Copyright (c) 2026 CikeSeven
 
 $_mitTerms''';
 
-/// DeepSeek Harness: the files headed `Portions derived from DeepSeek Harness` (secret mask,
-/// think glyph, deliverables, session search, cron dialect, settings copy and others).
 const _dshMit = '''
 MIT License
 
@@ -156,8 +130,6 @@ Copyright (c) 2026 DeepSeek
 
 $_mitTerms''';
 
-/// Phase: phone control (accessibility actions, control overlay and the do-not-disturb
-/// privileged display), used under the MIT License with the author's permission.
 const _phaseNotice = '''
 Portions of the phone control feature are derived from Phase
 (https://github.com/CikeSeven/phase), used under the MIT License
@@ -169,7 +141,6 @@ Copyright (c) 2026 CikeSeven
 
 $_mitTerms''';
 
-/// DS Bot: its NOTICE lines, what is derived from it, then the Apache License 2.0.
 const _dsBotNotice = '''
 DS Bot
 Copyright 2026 Fei2411 and the DS Bot contributors
@@ -181,7 +152,6 @@ Apache License 2.0:
 
 ''';
 
-/// ds-harness-remote: the remote connection in `packages/dsh_remote`.
 const _dshRemoteMit = '''
 MIT License
 
@@ -189,7 +159,6 @@ Copyright (c) 2026 DSH Remote contributors
 
 $_mitTerms''';
 
-/// DSHA: the `app_process` entry of the do-not-disturb privileged process.
 const _dshaMit = '''
 MIT License
 
@@ -197,7 +166,6 @@ Copyright (c) 2026 qiannianhuanxiang
 
 $_mitTerms''';
 
-/// ONNX Runtime for Android (`com.microsoft.onnxruntime:onnxruntime-android`), 1.27.0.
 const _onnxRuntimeMit = '''
 MIT License
 
@@ -205,7 +173,6 @@ Copyright (c) Microsoft Corporation
 
 $_mitTerms''';
 
-/// Silero VAD v6.2 (`silero_vad.onnx`).
 const _sileroMit = '''
 MIT License
 
@@ -213,7 +180,6 @@ Copyright (c) 2020-present Silero Team
 
 $_mitTerms''';
 
-/// smart-turn v3.2 (`smart-turn-v3.2-cpu.onnx`), Pipecat.
 const _smartTurnBsd2 = r'''
 BSD 2-Clause License
 
@@ -240,7 +206,6 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''';
 
-/// Libraries.dev (UI effects in lib/ui/fx), commit 387b049.
 const _librariesDevMit = '''
 MIT License
 
@@ -248,7 +213,6 @@ Copyright (c) 2026 Jakub Antalik
 
 $_mitTerms''';
 
-/// Paper Shaders' liquidMetal stage, by way of Libraries.dev metal-fx (its NOTICE, verbatim but for the path).
 const _paperShadersNotice = '''
 This product includes software developed by Paper Design, Inc.
 
@@ -263,8 +227,6 @@ Libraries.dev metal-fx, translated to Flutter GLSL.
 
 ''';
 
-/// Shizuku-API (`dev.rikka.shizuku:api`, `provider`).
-/// tawc's tawcroot launcher (libtawcroot.so), commit a49a4075; everything outside tawc's deps/ is MIT.
 const _tawcMit = '''
 MIT License
 
@@ -279,7 +241,6 @@ Copyright (c) 2021 RikkaW
 
 $_mitTerms''';
 
-/// libadb-android, dual-licensed GPL-3.0-or-later / Apache-2.0, used under Apache-2.0.
 const _libadbNotice = '''
 libadb-android
 Copyright 2021 Muntashir Al-Islam
@@ -289,8 +250,6 @@ used under the Apache License 2.0:
 
 ''';
 
-/// spake2-android, pulled in by libadb-android. LGPL-3.0 builds on the GPL-3.0 and asks for
-/// both texts to accompany the work.
 const _spake2Notice = '''
 spake2-android
 Copyright 2021 Muntashir Al-Islam
@@ -300,7 +259,6 @@ GNU General Public License v3.0, so both texts follow.
 
 ''';
 
-/// Conscrypt (`org.conscrypt:conscrypt-android`): its NOTICE, then the Apache License 2.0.
 const _conscryptNotice = '''
 Copyright 2016 The Android Open Source Project
 
@@ -334,7 +292,6 @@ which can be obtained at:
     * https://harmony.apache.org/
 ''';
 
-/// AndroidX WebKit (`androidx.webkit:webkit`).
 const _androidxWebkitNotice = '''
 AndroidX WebKit
 Copyright The Android Open Source Project
@@ -343,8 +300,6 @@ Licensed under the Apache License 2.0:
 
 ''';
 
-/// AndroidX Media3 (`androidx.media3:media3-exoplayer`): the launch screen's and the wallpaper's
-/// clips.
 const _androidxMedia3Notice = '''
 AndroidX Media3
 Copyright The Android Open Source Project
@@ -353,7 +308,6 @@ Licensed under the Apache License 2.0:
 
 ''';
 
-/// Material Icons: the launcher shortcut and quick settings tile glyphs.
 const _materialIconsNotice = '''
 Material Icons (https://github.com/google/material-design-icons)
 Copyright Google
@@ -362,8 +316,6 @@ Licensed under the Apache License 2.0:
 
 ''';
 
-/// Phosphor Icons: the glyphs of `assets/fonts/DshIcons.ttf` (generated by
-/// `tool/make_icon_font.py`; a few are drawn on its grid and outlines).
 const _phosphorMit = '''
 MIT License
 
@@ -371,7 +323,6 @@ Copyright (c) 2023 Phosphor Icons
 
 $_mitTerms''';
 
-/// Lobe Icons: the external agents' marks (`assets/agents/`), from `@lobehub/icons-static-png`.
 const _lobeIconsMit = '''
 Lobe Icons 2.13.0 (https://github.com/lobehub/lobe-icons), the agent marks in assets/agents.
 The marks are their owners' trademarks.
@@ -382,7 +333,6 @@ Copyright (c) 2023 LobeHub
 
 $_mitTerms''';
 
-/// discourse-emojis: the forum emoji names and aliases (`lib/forum/emoji_data.g.dart`, data
 /// only). The project ships no LICENSE file; its gemspec declares MIT.
 const _discourseEmojisMit = '''
 discourse-emojis (https://github.com/discourse/discourse-emojis)
@@ -392,7 +342,6 @@ Released under the MIT License (per discourse-emojis.gemspec):
 
 $_mitTerms''';
 
-/// Bouncy Castle (`bcprov`, `bcpkix-jdk15to18`): the MIT terms under its own name.
 const _bouncyCastle = '''
 Copyright (c) 2000-2023 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org)
 
@@ -413,7 +362,6 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 DEALINGS IN THE SOFTWARE.
 ''';
 
-/// XZ for Java (`org.tukaani:xz`).
 const _xzForJava0bsd = '''
 Copyright (C) The XZ for Java authors and contributors
 
@@ -430,9 +378,6 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ''';
 
-/// Apache License 2.0: DS Bot, libadb-android, Conscrypt, AndroidX WebKit and Material Icons.
-/// flutter_webrtc's NOTICE: Android code it took from react-native-webrtc (MIT) and Shiguredo's
-/// simulcast encoder wrapper (Apache-2.0).
 const _flutterWebrtcNotice =
     '''
 react-native-webrtc
@@ -452,8 +397,6 @@ Licensed under the Apache License 2.0:
 
 ''';
 
-/// libwebrtc (io.github.webrtc-sdk:android, m150) with Google's patent grant. The third-party
-/// components it links are listed in THIRD_PARTY_NOTICES.md.
 const _webrtcBsd = '''
 Copyright (c) 2011, The WebRTC project authors. All rights reserved.
 
@@ -511,7 +454,6 @@ for this implementation of the WebRTC code package shall terminate as
 of the date such litigation is filed.
 ''';
 
-/// AudioSwitch (davidliu's fork of twilio/audioswitch), pulled in by flutter_webrtc.
 const _audioSwitchNotice = '''
 AudioSwitch
 Copyright 2020 Twilio, inc.

@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _budget = Duration(milliseconds: 1731);
 
-/// Only the public get() budget is manual; socket I/O uses the real event loop.
 class _Deadline implements Timer {
   _Deadline(this.callback);
 
@@ -47,7 +46,6 @@ class _ObservedRequest {
   Object? failure;
 }
 
-/// Observes real requests without replacing their close/abort/body behavior.
 class _ObservedClient implements HttpClient {
   _ObservedClient(this.inner);
 
@@ -130,7 +128,6 @@ void main() {
           await received.future;
           final observed = overrides.requests.single;
           expect(observed.completed, isFalse);
-          // getUrl completed; only the wait for response headers remains.
           expect(deadlines.where((timer) => timer.isActive), hasLength(1));
           final result = expectLater(pending, throwsA(isA<TimeoutException>()));
           deadlines.singleWhere((timer) => timer.isActive).fire();

@@ -129,7 +129,6 @@ class PhoneSkillObservedConditionTest {
             assertEquals(ConditionCheck.Met, RuntimeConditions.check(expected, replay, null))
             assertFalse(Json.write(script.toMap()).contains("12 results"))
         }
-        // A repeated resource id or a different enclosing scope does not prove the same target.
         for (other in listOf(locator.copy(index = 0),
             locator.copy(within = PlanSelector.Literal(text = "Other panel")))) {
             val explicit = PlanCondition.Exists(other)

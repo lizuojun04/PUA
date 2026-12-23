@@ -558,7 +558,6 @@ class PhoneSkillPreparedRunTest {
             (bound.steps[1].action as PlanAction.Wait).until)
         assertSame(verified, result.steps[1].satisfiedUntil)
 
-        // The new receipt must still pass the existing strict condition sanitizer.
         val partial = "Value: $privateValue"
         val strictPlan = plan.copy(steps = listOf(plan.steps[0],
             PlanStep(PlanAction.Wait(requested.copy(text = partial)))))
@@ -761,7 +760,6 @@ class PhoneSkillPreparedRunTest {
     }
 
     @Test fun parserAcceptedRolesRemainStructuralWhenTheyEqualInput() {
-        // This tests the Parser contract, not whether a device exposes a particular custom role.
         val role = "custom-widget"
         val selector = mapOf("role" to role, "in" to mapOf("role" to role))
         val records = append(prepareParsed(listOf(mapOf("do" to "type", "text" to role,

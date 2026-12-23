@@ -1,4 +1,3 @@
-// Exercise the production socket parser with deterministic TCP segmentation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
@@ -20,8 +19,6 @@ function connection() {
   return { socket, ws, messages };
 }
 
-// Count only explicit buffer assembly, not masking, UTF-8 decoding or elapsed CPU.
-// The window is synchronous and all wire fixtures are built beforehand.
 function copiedBytes(run) {
   const concat = Buffer.concat;
   const copy = Buffer.prototype.copy;
@@ -68,7 +65,6 @@ test("ws buffer: coalesced frames, partial tail and UTF-8/control fragmentation"
   const tail = encodeFrame(1, "after", { mask: true });
   const { socket, messages, ws } = connection();
   socket.emit("data", first.subarray(0, 1));
-  // Exceeds the staging cap; includes many complete frames and a partial next frame.
   socket.emit("data", Buffer.concat([first.subarray(1), first, tail.subarray(0, 3)]));
   for (const byte of tail.subarray(3)) socket.emit("data", Buffer.from([byte]));
   const utf8 = Buffer.from("中");

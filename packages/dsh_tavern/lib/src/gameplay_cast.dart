@@ -2,25 +2,19 @@ import 'authoring.dart';
 import 'authoring_seed.dart';
 import 'gameplay_packs.dart';
 
-/// These selectors use distinct, explicit local-id namespaces.
 enum TavernCastSourceKind { card, packManifest, packResource }
 
-/// A captured existing card, a manifest cast list, or one castCard resource.
-/// Importing never chooses a source by display name or array position.
 final class TavernCastSource {
   const TavernCastSource.card({required TavernAuthoringSource this.card, this.copyMedia = false})
     : kind = TavernCastSourceKind.card,
       packRef = null,
       assetResourceIds = const [];
 
-  /// localCastId at import identifies manifest.dshgo.cast[].id.
   const TavernCastSource.pack({required TavernPackVersionRef this.packRef, this.assetResourceIds = const []})
     : kind = TavernCastSourceKind.packManifest,
       card = null,
       copyMedia = false;
 
-  /// localCastId at import identifies a resource with kind == castCard.
-  /// That resource contains a complete CCv3 JSON envelope.
   const TavernCastSource.packResource({required TavernPackVersionRef this.packRef, this.assetResourceIds = const []})
     : kind = TavernCastSourceKind.packResource,
       card = null,
@@ -31,8 +25,6 @@ final class TavernCastSource {
   final bool copyMedia;
   final TavernPackVersionRef? packRef;
 
-  /// Explicit asset resources from this same immutable pack version.
-  /// Their stored paths are retained. The import treats this list as a set.
   final List<String> assetResourceIds;
 
   Map<String, Object?> toJson() {
@@ -57,8 +49,6 @@ final class TavernCastSource {
   }
 }
 
-/// Provenance of one confirmed adopted character import.
-/// A newer pack version never silently replaces this character.
 final class TavernCastMapping {
   const TavernCastMapping({
     required this.source,
@@ -83,8 +73,6 @@ final class TavernCastMapping {
   };
 }
 
-/// The original prepared-import outcome and its adoption-dependent mapping.
-/// A reserved newTarget alone does not establish a successful import.
 final class TavernCastImportResult {
   const TavernCastImportResult({required this.receipt, this.mapping});
 

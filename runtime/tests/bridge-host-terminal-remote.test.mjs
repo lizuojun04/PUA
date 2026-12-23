@@ -1,5 +1,3 @@
-// The installed engine's screen/input helper over a controlled provider. These
-// tests do not exercise a live Gateway, Relay allowlist, native PTY, or account.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -134,8 +132,6 @@ test('a newer observer takes input, and disconnect during a write never replays 
   assert.equal((await oldOutput).data, 'visible');
   assert.equal((await nextOutput).data, 'visible');
   assert.deepEqual(f.writes, [['write', 'once']]);
-  // Carriers independently supply live owner authority; the public contract
-  // does not require their Peer objects to be the same JavaScript instance.
   const otherCarrier = Object.create(f.remote); otherCarrier.ctx = context();
   await otherCarrier.write('term-1', 'next', 'cross-carrier');
   assert.deepEqual(f.writes, [['write', 'once'], ['write', 'cross-carrier']]);

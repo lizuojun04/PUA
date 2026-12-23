@@ -13,9 +13,6 @@ import 'support/t24_engine_harness.dart' show t24Preset;
 typedef _Json = Map<String, Object?>;
 typedef _Request = ({String method, Uri url, _Json body});
 
-// These are new public group-API tests, not old-side probes. The production
-// encoder, response decoder, engine, files and SQLite are used throughout.
-// Only the HTTP peer, clock and random source are synthetic.
 void main() {
   test('group calls use actor cards and all member books with one durable shared path', () async {
     final h = await _Harness.open();
@@ -46,8 +43,6 @@ void main() {
     final second = h.json('RAW');
     final savedBeforeSecond = <(String, String, String?)>[];
     second.beforeResponse = () async {
-      // A separate SQLite reader cannot see merely buffered A text. The
-      // current B staging row may already exist with an empty body.
       final db = sqlite3.open('${h.root.path}/tavern.sqlite3');
       try {
         savedBeforeSecond.addAll(
@@ -81,7 +76,6 @@ void main() {
       {'role': 'assistant', 'content': 'Alpha: A_SAVED'},
       {'role': 'system', 'content': 'NEXT Beta;ALL Alpha, Beta, Muted;ACTIVE Alpha, Beta'},
     ]);
-    // Two complete independently specified wire bodies, not marker-only checks.
     expect(h.requests.map((request) => request.body), [expectedA, expectedB]);
     expect((first.sends, second.sends, h.keyReads), (1, 1, 2));
     expect(savedBeforeSecond, [('user', 'Q', null), ('character', 'A_SAVED', a)]);
@@ -242,7 +236,6 @@ void main() {
     ]);
     expect(path.map((row) => row.parentId), [null, path[0].nodeId, path[1].nodeId]);
     final identities = path.map((row) => row.nodeId).toList();
-    // A paused observer must not hold close, persistence or a new engine open.
     await h.reopen();
     await paused.detach();
     expect((await h.engine.path(chat)).map((row) => row.nodeId), identities);
@@ -690,8 +683,6 @@ void main() {
     expect(after.latestSuccess!.id, savedDirector);
     expect(h.requests, hasLength(3));
 
-    // A successful child of a later failed batch keeps its legal state edit,
-    // but must not advance the story or schedule another automatic helper.
     h.json('A retained', tools: [_stateCall(30)], reason: 'tool_calls');
     h.response({
       'error': {'message': 'fixture rejected'},
@@ -784,8 +775,6 @@ void main() {
       activation: TavernGroupActivation.listOrder,
       addGreetings: false,
     );
-    // Explicit actor selection permits a muted member. Capture the real
-    // proposal after this edit so its group-member fingerprint stays valid.
     await h.engine.updateGroupMember(chat, actor, muted: true);
     await h.engine.setSettings({
       'director': {'enabled': true, 'secretsEnabled': true, 'every': 1},
@@ -891,8 +880,6 @@ void main() {
       expect(_text(result.assembly!.body), isNot(contains('ACTOR_SCHEMA_MUST_NOT_RUN')));
       expect(jsonEncode(trace), isNot(contains('bindReceiptId')));
     }
-    // Regenerating this root uses null as parent, so the original anchor
-    // gate rejects it; this does not claim to reach the physical-child gate.
     final regenerated = await preview('regenerate');
     expect(regenerated.status, TavernAuthoringPreviewStatus.complete);
     expect(regenerated.secretTrace['adoptedLocally'], isFalse);
@@ -908,7 +895,6 @@ void main() {
 
     final native = h.json(' continued');
     native.beforeResponse = () async {
-      // The real native B/audit must already be committed at provider entry.
       final bind = (await h.engine.readAgentRuns(
         chat,
         limit: 1000,
@@ -1308,9 +1294,6 @@ class _Harness {
       for (final plan in allPlans) {
         await plan.dispose();
       }
-      // Engine cancellation releases its tree without promising async* HTTP
-      // drainage. The fixture owns these synthetic peers and waits for their
-      // actual finally/close after it has released every response stream.
       await Future.wait([for (final peer in peers) peer.closedSignal.future]);
       if (await root.exists()) await root.delete(recursive: true);
     }

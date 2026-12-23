@@ -8,8 +8,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real facade, character/persona files, source tree, SQLite and assembly. Only
-// model output, clock and random use the existing deterministic harness.
 const _secret = 'T18-HIDDEN-SECRET';
 const _outline = 'T18-PRIVATE-OUTLINE';
 const _notes = 'T18-PRIVATE-NOTES';
@@ -331,8 +329,6 @@ void main() {
       expect(run.sourceKind, 'empty');
       expect(await h.engine.undoDeleteFrom(h.chatId, deletion), isTrue);
       if (emptySelection) {
-        // A valid persisted empty selected path can retain visible roots, e.g.
-        // after a JSONL emptySelectedPath import. Keep that state explicit here.
         _db(
           h,
           (db) =>

@@ -1,6 +1,3 @@
-// DART_BIN=/path/to/dart node --test tooling/companion/replay-adapt-replacement.test.mjs
-// No model, Core, browser, API, GPU or visual claim: exact stage source and the
-// real pure Dart checker are joined through the same serialized probe contract.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -77,12 +74,10 @@ test('C900 old adapter-only alias cannot certify the face in its own full replac
   const checked = check('C900 exact face-only replacement', model, face());
   assert.equal(checked.empty, true);
   assert.deepEqual(checked.dropped, ['emotions.happy.face.ParamMouthForm']);
-  // Rejecting a proposal has not changed the old model. The caller must keep it.
   assert.equal(model.aliases().ParamMouthForm.scale, 1);
   assert.equal(model.aliases().ParamMouthForm.offset, 0);
   const oldCall = model.call('add', 'ParamMouthForm', 0.5);
   assert.deepEqual(oldCall, [{ operation: 'add', id: 'SmileShape', value: 0.5, physical: true }]);
-  // A control bypasses the checker to expose the exact former failure mode.
   model.replace(face());
   const bypass = model.call('add', 'ParamMouthForm', 0.5);
   assert.deepEqual(bypass, [{ operation: 'add', id: 'ParamMouthForm', value: 0.5, physical: false }]);

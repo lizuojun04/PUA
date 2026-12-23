@@ -1,6 +1,3 @@
-// `dsh/paste` as the native window answers it, and Flutter's clipboard, so a test
-// can tell which of the two a field read.
-
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -31,13 +28,10 @@ class FakePaste {
     });
   }
 
-  /// What the next read answers.
   Map<String, Object?> reply;
 
-  /// What Flutter's clipboard holds.
   final String? flutterText;
 
-  /// Holds the native reply back, as an open window does.
   Completer<void>? gate;
 
   final reads = <String>[];

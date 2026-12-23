@@ -1,5 +1,3 @@
-// Test-only DSH plugin. It is copied into the host fixture and never shipped.
-// Runs the registered tools/provider contracts, including normal policy hooks.
 import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
 
@@ -12,9 +10,6 @@ export function apply(ctx) {
       const id = randomUUID();
       const filename = process.env.DSH_GO_HOST_PROBE_FILE ?? `/root/workspace/direct-probe-${id}.txt`;
       const content = `direct-tool-write-read:${id}\n`;
-      // The timed operation updates an existing observed file in both modes.
-      // New-file creation with PRoot link2symlink is covered separately: its
-      // directory-entry/identity mismatch must not be hidden in a timing test.
       const observed = process.env.DSH_GO_HOST_PROBE_FILE ? await tools.execute({ callId: `${id}:observe`, name: 'read', agent,
         arguments: { file_path: filename }, signal: AbortSignal.timeout(5000) }) : null;
       const start = performance.now();

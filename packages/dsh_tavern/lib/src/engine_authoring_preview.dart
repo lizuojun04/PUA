@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-// A captured model describes assembly only. It cannot call the live key
-// supplier, retain transport headers, or choose an auxiliary transport.
 Future<String?> _noAuthoringTransportKey() async => null;
 
 final class _AuthoringPromptTask implements TavernAuthoringTask<TavernAuthoringPromptPreview> {
@@ -80,8 +78,6 @@ extension _AuthoringPromptPreviews on TavernEngine {
     return _startAuthoringPrompt(input, host: host);
   }
 
-  // An already-admitted author run may continue while backup waits for its
-  // owner. Share the real task/driver without opening external admission.
   _AuthoringPromptTask _startAuthoringPrompt(
     TavernAuthoringPromptRequest input, {
     ModelCancellation? cancellation,
@@ -110,8 +106,6 @@ extension _AuthoringPromptPreviews on TavernEngine {
     );
     _operations.add(task.drained.future);
     _authoringPreviewCancellations.add(task.cancellation);
-    // Capture starts in this admission's synchronous slice. Delaying it to a
-    // later event would silently select a newer current leaf or draft.
     unawaited(_driveAuthoringPrompt(task));
     return task;
   }
@@ -124,8 +118,6 @@ extension _AuthoringPromptPreviews on TavernEngine {
     var origin = <String, Object?>{};
     _AuthoringPromptContextCapture? capture;
     try {
-      // Type checking the built-in final implementation executes no callback
-      // counter getter or count function, even on the unsupported path.
       if (_counter is! EstimatedTokenCounter) {
         throw const TavernAuthoringException(
           'unsupported_counter',
@@ -192,8 +184,6 @@ extension _AuthoringPromptPreviews on TavernEngine {
         issues: [TavernAuthoringIssue(type: error.code.name, message: error.message)],
       );
     } catch (error, stack) {
-      // Preserve unexpected storage/codec failures. A preview's lack of
-      // writes does not justify replacing the actual failure with success.
       failure = error;
       failureStack = stack;
     } finally {
@@ -397,8 +387,6 @@ extension _AuthoringPromptPreviews on TavernEngine {
   }
 }
 
-/// The prepared user/reply really inhabit this task's branch. Final secret
-/// checks read its installed reply state, never a live store or invented audit.
 final class _AuthoringPromptBranch {
   _AuthoringPromptBranch(this.history, this.leaf);
   final List<StoredNode> history;

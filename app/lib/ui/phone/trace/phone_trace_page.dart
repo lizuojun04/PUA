@@ -16,7 +16,6 @@ import '../../common/list_page_row.dart';
 import '../../shell/page_frame.dart';
 import '../../theme/app_icons.dart';
 
-/// A deliberately small developer view of the bounded local task records.
 class PhoneTracePage extends ConsumerStatefulWidget {
   const PhoneTracePage({super.key});
 
@@ -57,9 +56,7 @@ class _PhoneTracePageState extends ConsumerState<PhoneTracePage> {
         } finally {
           try {
             await operation.delete(recursive: true);
-          } on FileSystemException {
-            // A cache cleanup failure cannot replace the native copy result.
-          }
+          } on FileSystemException catch (_) {}
         }
       } else {
         await Clipboard.setData(ClipboardData(text: json));

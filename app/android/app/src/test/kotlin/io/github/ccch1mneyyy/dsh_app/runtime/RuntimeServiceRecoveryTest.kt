@@ -152,7 +152,6 @@ class RuntimeServiceRecoveryTest {
             recovery.clear()
             val options = RuntimeServiceRecovery.Snapshot(true, false)
             recovery.request(options, hasTemporaryEnvironment)
-            // START is accepted but not consumed, so runGen has not advanced.
             assertNotEquals(oldOwner, recovery.stopOwner)
             val accepted = RuntimeServiceRecovery.acceptsStop(
                 unchangedGeneration, unchangedGeneration, oldOwner, recovery.stopOwner,
@@ -171,7 +170,6 @@ class RuntimeServiceRecoveryTest {
         val oldOwner = recovery.runStopOwner
         recovery.clear()
         recovery.request(RuntimeServiceRecovery.Snapshot(true, false), false)
-        // A stop emitted after request acceptance still captures the previous run's owner.
         assertEquals(oldOwner, recovery.runStopOwner)
         assertFalse(RuntimeServiceRecovery.acceptsStop(7, 7, recovery.runStopOwner, recovery.stopOwner))
         recovery.beginRun()
@@ -196,7 +194,6 @@ class RuntimeServiceRecoveryTest {
         assertFalse(RuntimeServiceRecovery.acceptsStop(1, 1, "old-process", "new-process"))
         assertFalse(RuntimeServiceRecovery.acceptsStop(1, 1, null, "new-process"))
         assertTrue(RuntimeServiceRecovery.acceptsStop(1, 1, "new-process", "new-process"))
-        // The notification's manual stop intentionally has no generation or owner.
         assertTrue(RuntimeServiceRecovery.acceptsStop(null, 1, null, "new-process"))
     }
 }

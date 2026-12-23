@@ -1,8 +1,3 @@
-// 订阅渠道模型的「上下文长度」：目录给的值不对时（例如 GPT-6.1 Sol 的目录写
-// 500K），用户可以在订阅详情里给单个模型覆盖——写到
-// `llm-pi-ai.providers.<route>.modelOverrides.<modelId>`，引擎下一请求就按新值
-// 计算上下文占用与压缩。留空 = 回到目录值。
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/ui/providers/model_context_page.dart';
@@ -27,7 +22,6 @@ const _catalog = ModelCatalog(
 );
 
 void main() {
-  /// The ChatGPT page on a fake engine whose route already has [overrides].
   Future<FakeProviderBackend> pumpPage(
     WidgetTester tester, {
     Map<String, ModelOverride> overrides = const {},

@@ -70,7 +70,6 @@ class TavernGroupProgress {
   final String? generationId;
   final List<String> plannedCharacterIds;
 
-  /// Unstarted actors only; excludes the current actor.
   final List<String> remainingCharacterIds;
   final List<String> completedNodeIds;
   String? get nextCharacterId => remainingCharacterIds.isEmpty ? null : remainingCharacterIds.first;

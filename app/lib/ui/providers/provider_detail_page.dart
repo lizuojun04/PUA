@@ -1,7 +1,3 @@
-// 渠道详情 (a detail page): what one custom provider is, whether it works (a cheap
-// 「测试连接」: the endpoint's model listing with the stored key), its models, edit
-// and delete.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,7 +17,6 @@ import 'provider_form_page.dart';
 import 'provider_model_page.dart';
 import 'provider_widgets.dart';
 
-/// Short protocol name for the hero's figures.
 String _protocolShort(ProviderApi? api) => switch (api) {
   ProviderApi.openaiCompletions => 'OpenAI',
   ProviderApi.anthropicMessages => 'Anthropic',
@@ -32,14 +27,12 @@ String _protocolShort(ProviderApi? api) => switch (api) {
 class ProviderDetailPage extends ConsumerStatefulWidget {
   const ProviderDetailPage({super.key, required this.providerId});
 
-  /// Looked up in the live read-back, so edits made elsewhere show up.
   final String providerId;
 
   @override
   ConsumerState<ProviderDetailPage> createState() => _ProviderDetailPageState();
 }
 
-/// Outcome of 「测试连接」.
 sealed class _Probe {
   const _Probe();
 }
@@ -64,7 +57,6 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
 
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-  /// 模型设置, saved on the spot (only the `models` list is written).
   void _editModel(CustomProvider provider, ProviderModelSpec model) => _push(
     ProviderModelPage(
       model: model,
@@ -287,7 +279,6 @@ class _ProviderDetailPageState extends ConsumerState<ProviderDetailPage> {
   }
 }
 
-/// 「测试连接」 and its outcome on the second line.
 class _TestRow extends StatelessWidget {
   const _TestRow({required this.probe, required this.onTap});
 

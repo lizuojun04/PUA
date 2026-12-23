@@ -1,7 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-// Shipped adapter in independent page realms, as in the owner's chat routing.
 const quiet = {log() {}, info() {}, warn() {}, error() {}, debug() {}};
 let sequence = 0;
 function page() {
@@ -37,7 +36,6 @@ async function action(p, scope) {
     const early = await registry(p, 'outer', undefined, [], []);
     assert.deepEqual(early.registryModes, ['sync', 'read', 'refresh']);
     assert.equal(early.registryMode, 'sync');
-    // STOP restores defaults, but read cannot invent an excluded registration.
     const selected = await registry(p, 'outer', 'read', undefined);
     assert.equal(selected.registryMode, 'read');
     assert.deepEqual(selected.tools, []);
@@ -65,7 +63,6 @@ async function action(p, scope) {
     await registry(p, 'outer', undefined, [binding('selected')]);
     const selected = await registry(p, 'outer', 'read', undefined);
     const frozen = JSON.stringify(selected.tools);
-    // A different UUID replaces the registration without rebinding this run.
     await registry(p, 'outer', 'refresh', [binding('future')]);
     assert.equal(JSON.stringify(selected.tools), frozen);
     assert.equal(await action(p, 'outer'), 'selected');

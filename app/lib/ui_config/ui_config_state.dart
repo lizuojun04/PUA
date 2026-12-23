@@ -1,10 +1,3 @@
-// ui.json as app state. Each host has its own file: [uiConfigProvider] follows
-// one host's, keeps its last good text per host for the next cold start, and
-// [uiOverridesProvider] gives the active host's configuration minus the
-// settings set aside with 「恢复默认」. The ui*Provider values at the bottom merge
-// ui.json over the app's own settings for the screens to read, each with the
-// entry that set it (for 「来自 ui.json」).
-
 import 'dart:async';
 import 'dart:io';
 
@@ -28,13 +21,9 @@ import 'ui_config_model.dart';
 import 'ui_config_parser.dart';
 import 'ui_config_source.dart';
 
-// ── Wiring (tests override these) ───────────────────────────────────────────
 
-/// Moments to look again: the app came to the front, the network changed.
 final uiConfigKicksProvider = Provider<Stream<void>>((ref) => ref.watch(networkKicksProvider));
 
-/// Moments to look at the on-device file again: the app came to the front
-/// (a network change says nothing about a local file).
 final uiLocalKicksProvider = Provider<Stream<void>>((ref) {
   final kicks = StreamController<void>.broadcast();
   final lifecycle = AppLifecycleListener(onResume: () => kicks.add(null));
@@ -45,7 +34,6 @@ final uiLocalKicksProvider = Provider<Stream<void>>((ref) {
   return kicks.stream;
 });
 
-/// The on-device rootfs (guest `/`), or null before the runtime is installed.
 typedef UiRootfsResolver = Future<Directory?> Function();
 
 final uiRootfsResolverProvider = Provider<UiRootfsResolver>(
@@ -53,18 +41,12 @@ final uiRootfsResolverProvider = Provider<UiRootfsResolver>(
       () async => (await GuestFs.local())?.root,
 );
 
-/// Makes the source for [host], using the caller's [ref] (so the config
-/// follows the connection); null when the host can't be read now.
 typedef UiConfigSourceBuilder = UiConfigSource? Function(Ref ref, HostRef host);
 
-/// What [uiConfigSourceBuilderProvider] uses; tests swap in a no-op builder so
-/// pages that read `ui.json` do not open `dsh/runtime/events` unasked.
 UiConfigSourceBuilder defaultUiConfigSourceBuilder = defaultUiConfigSource;
 
 final uiConfigSourceBuilderProvider = Provider<UiConfigSourceBuilder>((ref) => defaultUiConfigSourceBuilder);
 
-/// Local: the rootfs file, looked at again on resumes and runtime changes.
-/// Remote: only the active host's, over its open connection.
 UiConfigSource? defaultUiConfigSource(Ref ref, HostRef host) {
   if (host.isLocal) {
     final kicks = StreamController<void>.broadcast();
@@ -85,9 +67,6 @@ UiConfigSource? defaultUiConfigSource(Ref ref, HostRef host) {
     host: DshUiRemoteHost(
       conn.client,
       knownSessions: () async {
-        // Reuse the active host's already-loaded or in-flight session list
-        // instead of downloading the full unpaginated session/list a second
-        // time over a remote link.
         if (!ref.mounted || !ref.exists(sessionsProvider)) return null;
         if (ref.read(activeHostProvider) != host) return null;
         if (!identical(ref.read(activeConnectionProvider).value?.client, conn.client)) return null;
@@ -111,41 +90,27 @@ UiConfigSource? defaultUiConfigSource(Ref ref, HostRef host) {
   );
 }
 
-// ── One host's file ─────────────────────────────────────────────────────────
 
-/// Whether and how a host's ui.json is being followed.
 enum UiConfigAvailability {
-  /// Not started yet.
   idle,
 
-  /// Following the file; [UiConfigState.load] is current.
   live,
 
-  /// Not reachable now (another host is active, offline); [UiConfigState.load]
-  /// is the last good one remembered for this host, if any.
   cached,
 
-  /// There is no ui.json.
   absent,
 
-  /// The on-device runtime is not installed.
   noRuntime,
 
-  /// A remote host with no conversation yet.
   noSession,
 
-  /// A remote host where the pua-ui skill is not installed and DSH home
-  /// is unknown.
   noSkill,
 
-  /// The host can't read files for the app (some relays).
   unsupported,
 
-  /// The host refused to read the file.
   denied,
 }
 
-/// A host's ui.json as far as the app knows it.
 class UiConfigState {
   const UiConfigState({
     this.load,
@@ -154,18 +119,13 @@ class UiConfigState {
     this.skillMissing = false,
   });
 
-  /// The last read, or null when there is no file (or none read yet).
   final UiConfigLoad? load;
   final UiConfigAvailability availability;
 
-  /// The remembered configuration has been looked up (cold start: wait for
-  /// this before drawing what ui.json decides, to avoid a flash).
   final bool restored;
 
-  /// A remote host without the pua-ui skill.
   final bool skillMissing;
 
-  /// Offer to install the skill (remote hosts only).
   bool get needsSkill => skillMissing || availability == UiConfigAvailability.noSkill;
 
   UiConfigState copyWith({
@@ -181,7 +141,6 @@ class UiConfigState {
   );
 }
 
-/// Follows one host's ui.json.
 class UiConfigController extends Notifier<UiConfigState> {
   UiConfigController(this.host);
 
@@ -194,7 +153,6 @@ class UiConfigController extends Notifier<UiConfigState> {
   bool _sawLive = false;
   UiConfigSource? _source;
 
-  /// The newest good configuration (for a fatal read to keep).
   UiConfig? get _lastGood {
     final load = _now.load;
     if (load == null) return null;
@@ -203,8 +161,6 @@ class UiConfigController extends Notifier<UiConfigState> {
 
   @override
   UiConfigState build() {
-    // Keep the singleton local host warm across brief host switches while
-    // allowing remote host entries to auto-dispose once inactive.
     if (host.isLocal) ref.keepAlive();
     final source = ref.read(uiConfigSourceBuilderProvider)(ref, host);
     _source = source;
@@ -295,8 +251,6 @@ class UiConfigController extends Notifier<UiConfigState> {
           UiConfigUnavailableReason.unsupported => UiConfigAvailability.unsupported,
           UiConfigUnavailableReason.denied => UiConfigAvailability.denied,
         };
-        // Nothing to read on the phone: no file. Elsewhere keep what the
-        // host said last.
         if (reason == UiConfigUnavailableReason.noRuntime) {
           _lastText = null;
           _set(UiConfigState(availability: availability, restored: true));
@@ -315,22 +269,16 @@ final uiConfigProvider = NotifierProvider.autoDispose.family<UiConfigController,
   UiConfigController.new,
 );
 
-// ── The active host's configuration ─────────────────────────────────────────
 
-/// The active host's ui.json after 「恢复默认」: what the screens apply.
 class UiOverrides {
   const UiOverrides({required this.host, this.config = UiConfig.empty, this.load});
 
   final HostRef host;
 
-  /// Applied settings (set-aside ones removed).
   final UiConfig config;
 
-  /// The read it came from (issues, time), null without a file.
   final UiConfigLoad? load;
 
-  /// The entry behind [key] when ui.json sets it now; null when the app's
-  /// own setting applies.
   UiConfigEntry? entryFor(UiSettingKey key) => config.entries[key];
 
   bool fromUiJson(UiSettingKey key) => config.entries.containsKey(key);
@@ -350,22 +298,16 @@ final uiOverridesProvider = Provider<UiOverrides>((ref) {
   return UiOverrides(host: host, config: load.config.without(aside), load: load);
 });
 
-/// The ui.json entry behind one setting on the active host (null: the app's
-/// own value applies). What [FromUiJsonBadge] and greyed-out controls read.
 final uiSettingEntryProvider = Provider.family<UiConfigEntry?, UiSettingKey>(
   (ref, key) => ref.watch(uiOverridesProvider.select((o) => o.entryFor(key))),
 );
 
-/// 「恢复默认」 for [key] on the active host: the app's own setting applies
-/// again while the file keeps this value.
 Future<void> restoreUiDefault(UiOverrides overrides, UiIgnoresController ignores, UiSettingKey key) async {
   final entry = overrides.entryFor(key);
   if (entry != null) await ignores.ignore(overrides.host, entry);
 }
 
-// ── Merged values ───────────────────────────────────────────────────────────
 
-/// A value and, when ui.json set it, the entry that did.
 class UiValue<T> {
   const UiValue(this.value, [this.entry]);
 
@@ -381,7 +323,6 @@ class UiValue<T> {
   int get hashCode => Object.hash(value, entry);
 }
 
-/// Light / dark: ui.json's `theme.mode` over 设置 › 外观.
 final uiThemeModeProvider = Provider<UiValue<ThemeMode>>((ref) {
   final mode = ref.watch(uiOverridesProvider.select((o) => o.config.themeMode));
   if (mode == null) return UiValue(ref.watch(settingsProvider.select((s) => s.themeMode)));
@@ -392,9 +333,6 @@ final uiThemeModeProvider = Provider<UiValue<ThemeMode>>((ref) {
   }, ref.watch(uiSettingEntryProvider(UiSettingKey.themeMode)));
 });
 
-/// The palette: ui.json's `theme.accentPreset` / `theme.accent` over 外观's.
-/// A custom colour goes through the same derivation and contrast guard as
-/// the appearance page's.
 final uiAccentProvider = Provider<UiValue<AppAccent>>((ref) {
   final accent = ref.watch(uiOverridesProvider.select((o) => o.config.accent));
   if (accent == null) return UiValue(ref.watch(accentProvider));
@@ -403,28 +341,24 @@ final uiAccentProvider = Provider<UiValue<AppAccent>>((ref) {
   return UiValue(AppAccent.derive(Color(0xFF000000 | accent.rgb!)), entry);
 });
 
-/// The drawer's order: ui.json's `drawer.sort` over the drawer's own.
 final uiDrawerSortProvider = Provider<UiValue<DrawerSort>>((ref) {
   final sort = ref.watch(uiOverridesProvider.select((o) => o.config.drawerSort));
   if (sort == null) return UiValue(ref.watch(drawerViewProvider.select((v) => v.sort)));
   return UiValue(DrawerSort.values.byName(sort.name), ref.watch(uiSettingEntryProvider(UiSettingKey.drawerSort)));
 });
 
-/// The filter the drawer opens with (the drawer's own filter is per run).
 final uiDrawerFilterProvider = Provider<UiValue<DrawerFilter>>((ref) {
   final filter = ref.watch(uiOverridesProvider.select((o) => o.config.drawerFilter));
   if (filter == null) return const UiValue(DrawerFilter.all);
   return UiValue(DrawerFilter.values.byName(filter.name), ref.watch(uiSettingEntryProvider(UiSettingKey.drawerFilter)));
 });
 
-/// Row density (no app setting yet: comfortable).
 final uiDensityProvider = Provider<UiValue<UiDensity>>((ref) {
   final density = ref.watch(uiOverridesProvider.select((o) => o.config.density));
   if (density == null) return const UiValue(UiDensity.comfortable);
   return UiValue(density, ref.watch(uiSettingEntryProvider(UiSettingKey.density)));
 });
 
-/// Applied ui.json `plugins.seats`, before the planner merges local preferences.
 final uiSeatOverridesProvider = Provider<SeatOverrides>((ref) {
   final seats = ref.watch(uiOverridesProvider.select((o) => o.config.seats));
   if (seats.isEmpty) return SeatOverrides.none;
@@ -436,7 +370,6 @@ final uiSeatOverridesProvider = Provider<SeatOverrides>((ref) {
   });
 });
 
-/// Whether ui.json hides [UiHideItem] on the active host.
 final uiHiddenProvider = Provider.family<bool, UiHideItem>(
   (ref, item) => ref.watch(uiOverridesProvider.select((o) => o.hides(item))),
 );

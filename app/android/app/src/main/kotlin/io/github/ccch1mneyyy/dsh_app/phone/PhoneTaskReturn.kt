@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-/** Return after an exact task was closed. OS start acceptance and actual resumed are distinct. */
 class PhoneTaskReturn(
     private val current: () -> Boolean,
     private val visible: () -> Boolean,

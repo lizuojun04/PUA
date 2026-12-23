@@ -42,7 +42,7 @@ def main():
     shutil.copytree(args.process_prefix / 'node_modules', process / 'node_modules', symlinks=True)
     link = process / 'node_modules/@deepseek-ai'
     if link.is_symlink():
-        link.unlink()  # resolve DSH against the copied prefix, never the development tree
+        link.unlink()
     shutil.copy2(args.process_prefix / 'package.json', process / 'package.json')
     filesystem = process / 'filesystem.mjs'
     text = filesystem.read_text()
@@ -58,7 +58,7 @@ def main():
     for name in ('rewrite.py', 'just-bash-3.6.0.json'):
         shutil.copy2(repo / 'runtime/ohos/process/bash-src' / name, config / 'bash-src' / name)
     pins = json.loads((config / 'bash-src/just-bash-3.6.0.json').read_text())
-    pins['omitFromPrivateEsm'] = ['browser.js', 'index.cjs']  # exact pre-composition omission list
+    pins['omitFromPrivateEsm'] = ['browser.js', 'index.cjs']
     (config / 'bash-src/just-bash-3.6.0.json').write_text(json.dumps(pins, indent=2) + '\n')
     command = ['python3', '-I', '-B', str(config / 'build-just-bash.py'),
         '--package', str(args.process_prefix / 'node_modules/just-bash'), '--out', str(process / 'build/just-bash')]

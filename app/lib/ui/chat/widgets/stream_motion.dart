@@ -2,13 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../theme/motion.dart';
 
-/// 第一次出现:淡入 + 上移 8,高度从 0 长到全高,只播一次;[index] 每项晚
-/// 30ms(最多 8 项)。[enabled] 为 false 时直接是终态。
-///
-/// 高度也跟着长:贴底跟随时,上面的内容随之平滑上移,而不是新行一出现
-/// 整列"顿"地跳上去一截(卡片、整段回复尤其明显)。
-///
-/// [rise]:刚发出的气泡。灵动档下它从输入框方向弹着升起来,高度还是原来的节奏。
 class StreamFadeIn extends StatefulWidget {
   const StreamFadeIn({super.key, required this.child, this.enabled = true, this.index = 0, this.rise = false});
 
@@ -25,10 +18,8 @@ class _StreamFadeInState extends State<StreamFadeIn> with SingleTickerProviderSt
   AnimationController? _controller;
   Animation<double>? _t;
 
-  /// 升起的进度,会超过 1;不升起时是 null,整棵树都不多这一层。
   Animation<double>? _lift;
 
-  /// 气泡升起的距离,大约从输入框到列表底。
   static const _riseBy = 36.0;
   static const _riseScale = 0.94;
 
@@ -54,10 +45,7 @@ class _StreamFadeInState extends State<StreamFadeIn> with SingleTickerProviderSt
       parent: controller,
       curve: Interval(
         start,
-        // 高度和透明度还是原来那么长,只有升起的弹簧走完全程。
         rise ? (delay + AppMotion.standard).inMicroseconds / total.inMicroseconds : 1,
-        // 与输入条上胶囊的升降同一条曲线:新行长高、胶囊收回同时发生时
-        // 内容只朝一个方向走,不会先顶上去再落回来。
         curve: AppMotion.std,
       ),
     );
@@ -78,19 +66,13 @@ class _StreamFadeInState extends State<StreamFadeIn> with SingleTickerProviderSt
       animation: t,
       child: widget.child,
       builder: (context, child) {
-        // Same wrappers before and after the end: swapping them for the bare
-        // child would rebuild the row and lose its state (an open tool row,
-        // a bubble easing out of "发送中"). At rest they paint nothing extra.
         final v = t.value.clamp(0.0, 1.0);
         final lift = _lift?.value;
         return ClipRect(
-          // 升起的气泡从下面露出来,不能被自己正在长高的行裁掉。
           clipBehavior: v < 1 && lift == null ? Clip.hardEdge : Clip.none,
           child: Align(
             alignment: Alignment.topCenter,
             heightFactor: v,
-            // Align loosens the row's full width; give it back, or a narrow
-            // row (the user bubble) drifts to the middle.
             child: SizedBox(
               width: double.infinity,
               child: Opacity(

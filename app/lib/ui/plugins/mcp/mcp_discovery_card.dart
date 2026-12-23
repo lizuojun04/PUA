@@ -6,7 +6,7 @@ import '../../../state/agent_known_state.dart';
 import '../../../state/agent_mcp_access.dart';
 import '../../../state/mobile_runtime.dart';
 import '../../chat/agent/agent_mark.dart';
-import '../../chat/widgets/peer_message.dart' show peerName;
+import '../../chat/agent/agent_name.dart' show mcpAgentName;
 import '../../common/brief_notice.dart';
 import '../../common/list_page_row.dart';
 import '../../theme/app_icons.dart';
@@ -101,7 +101,7 @@ class _McpDiscoveryCardState extends ConsumerState<McpDiscoveryCard> {
     final labels = {for (final agent in ref.watch(knownAgentsProvider)) agent.id: agent.label};
     Widget item(Map row) {
       final agent = row['agent'] as String;
-      final label = labels[agent] ?? peerName(agent);
+      final label = labels[agent] ?? mcpAgentName(agent);
       final ready = row['status'] == 'ready';
       return ListPageRow(
         leading: AgentMark(id: agent, label: label),

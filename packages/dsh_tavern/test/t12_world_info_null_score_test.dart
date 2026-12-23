@@ -34,7 +34,7 @@ void main() {
           books: [book],
           messages: const [WorldInfoMessage('a b c')],
           maxContext: 10000,
-          tokenCount: (text) => text.length, // Explicit toy UTF-16 counter; budget is deliberately ample.
+          tokenCount: (text) => text.length,
           settings: WorldInfoSettings.fromJson(_settings),
           random: () {
             randomReads++;
@@ -49,7 +49,6 @@ void main() {
       expect(result.overflowed, isFalse, reason: row.$1);
       expect(result.regexDiagnostics, isEmpty, reason: row.$1);
       expect(randomReads, 0, reason: row.$1);
-      // Activation retains its existing getter default without rewriting raw.
       expect(book.entries.first.selectiveLogic, row.$5, reason: row.$1);
       expect(book.raw, before, reason: row.$1);
       expect(row.$2, before, reason: row.$1);
@@ -178,7 +177,6 @@ void main() {
     expect(ordinary.whereType<TavernTurnDone>(), hasLength(1));
     final ordinaryDone = ordinary.whereType<TavernTurnDone>().single;
     expect(model.bodies, hasLength(1));
-    // Independent deep copy; the second generation cannot rewrite this oracle.
     final ordinaryBody = _copy(model.bodies.single);
     expect(ordinaryBody['messages'], ordinaryMessages);
     await checkSaved(
@@ -198,8 +196,6 @@ void main() {
     stdout.writeln('WI_NULL_SCORE_READY');
 
     final target = await facade.send(targetChat, 'a b c').toList();
-    // First target assertion: all complete model messages, before success or indexing.
-    // Raw097 instead sends BODY_A in the second request's first system message.
     expect(model.bodies.map((body) => body['messages']).toList(), [ordinaryBody['messages'], targetMessages]);
     expect(target.whereType<TavernTurnFailed>(), isEmpty);
     expect(target.whereType<TavernTurnDone>(), hasLength(1));

@@ -198,7 +198,6 @@ class _Endpoint {
       return;
     }
     requests++;
-    // Observe a real client disconnect independently of the server's EOF.
     final socket = await request.response.detachSocket(writeHeaders: false);
     socket.listen(
       (_) {},
@@ -236,7 +235,6 @@ class _Endpoint {
       socket.add(ascii.encode('0\r\n\r\n'));
       await socket.flush();
     } catch (_) {
-      // The request was aborted while this response was held open.
     } finally {
       socket.destroy();
     }

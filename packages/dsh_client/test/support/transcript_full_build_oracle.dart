@@ -1,9 +1,3 @@
-/// Folds [DshEvent]s from `DshClient.watch` into renderable chat items.
-///
-/// Feed every event to [ChatTranscript.apply] and render [ChatTranscript.items].
-/// Durable events are merged by `seq` (so resync snapshots and older history
-/// pages are idempotent); live assistant-stream frames become a streaming
-/// draft that is replaced by the durable `assistant/message` when it lands.
 library;
 
 import 'dart:collection';
@@ -16,11 +10,9 @@ import 'package:dsh_client/src/todos_fold.dart';
 sealed class ChatItem {
   const ChatItem();
 
-  /// Stable key for list diffing.
   String get key;
 }
 
-/// What the person typed (plus images/files).
 final class UserChatItem extends ChatItem {
   const UserChatItem({
     required this.seq,
@@ -38,7 +30,6 @@ final class UserChatItem extends ChatItem {
   final List<ImageAttachment> images;
   final List<FileAttachment> files;
 
-  /// Matches the `requestId` returned by `DshClient.prompt` (optimistic echo).
   final String? requestId;
   final String sourceKind;
 
@@ -46,7 +37,6 @@ final class UserChatItem extends ChatItem {
   String get key => 'u$seq';
 }
 
-/// Assistant text + reasoning of one step (tool calls follow as [ToolChatItem]s).
 final class AssistantChatItem extends ChatItem {
   const AssistantChatItem({
     required this.id,
@@ -63,26 +53,20 @@ final class AssistantChatItem extends ChatItem {
     this.rowKey,
   });
 
-  /// `a<seq>` for durable messages, `d<attemptId>` for live drafts.
   final String id;
 
-  /// `m<turn>.<step>`, shared by a draft and the message it commits to, so the row keeps its widget state.
   final String? rowKey;
   final int? seq;
   final DateTime? time;
   final String text;
   final String reasoning;
 
-  /// Still receiving deltas.
   final bool streaming;
 
-  /// The turn was cancelled mid-stream; [text] is the delivered prefix.
   final bool interrupted;
 
-  /// The committed message contains explicitly marked final-answer text.
   final bool isFinalAnswer;
 
-  /// An already spoken companion screen line committed without another model request.
   final bool screenLine;
   final TokenUsage? usage;
   final String? model;
@@ -92,21 +76,16 @@ final class AssistantChatItem extends ChatItem {
 }
 
 enum ToolStatus {
-  /// Arguments are still streaming from the model.
   streaming,
 
-  /// Dispatched, no result yet.
   running,
 
-  /// An `approval/request` for this call is waiting for an answer.
   awaitingApproval,
   succeeded,
   failed,
 
-  /// The approval was rejected/cancelled/unavailable.
   denied,
 
-  /// The turn ended before a result arrived.
   cancelled,
 }
 
@@ -128,7 +107,6 @@ final class ToolChatItem extends ChatItem {
   final String callId;
   final String name;
 
-  /// Raw JSON arguments (possibly partial while [status] is streaming).
   final String arguments;
   final ToolStatus status;
   final int? seq;
@@ -137,7 +115,6 @@ final class ToolChatItem extends ChatItem {
   final ToolFailure? failure;
   final ApprovalOutcome? approvalOutcome;
 
-  /// Answer this with `DshClient.respondApproval` to unblock the call.
   final ApprovalRequest? pendingApproval;
   final Object? meta;
 
@@ -147,13 +124,11 @@ final class ToolChatItem extends ChatItem {
   String get key => callSeq == null ? 't$callId' : 'tool-call:$callSeq:$callId';
 }
 
-/// Turn-level notices: errors, cancellation, retries, max-tokens.
 final class NoticeChatItem extends ChatItem {
   const NoticeChatItem({required this.seq, required this.kind, required this.text, this.failure});
 
   final int seq;
 
-  /// `error`, `aborted`, `blocked`, `max-tokens`, `retry`, `interrupted`.
   final String kind;
   final String text;
   final LlmFailure? failure;
@@ -165,7 +140,6 @@ final class NoticeChatItem extends ChatItem {
 class ChatTranscript {
   ChatTranscript({this.showSyntheticUserMessages = false});
 
-  /// Show injected context (`runtime-context`, `skill-catalog`, ...) too.
   final bool showSyntheticUserMessages;
 
   final SplayTreeMap<int, SessionLogEvent> _log = SplayTreeMap();
@@ -185,7 +159,6 @@ class ChatTranscript {
   String? _title;
   int cursor = -1;
 
-  /// Older history exists before [oldestSeq]; load it with `history()`.
   bool hasMoreHistory = false;
   DshConnectionState? connectionState;
 
@@ -193,20 +166,14 @@ class ChatTranscript {
   int? get oldestSeq => _log.isEmpty ? null : _log.firstKey();
   int? get newestSeq => _log.isEmpty ? null : _log.lastKey();
 
-  /// Pending approvals for this session, keyed by eventId.
   Map<String, ApprovalRequest> get pendingApprovals => Map.unmodifiable(_approvals);
   Map<String, UserQuestionRequest> get pendingQuestions => Map.unmodifiable(_questions);
 
-  /// Prompts accepted by the Host but not yet in the transcript: steering
-  /// messages (picked up at the running turn's next step) first, then those
-  /// queued for the next turn. DSH writes `user/message` only once a prompt
-  /// leaves the inbox.
   List<QueuedPrompt> get inbox => [
     for (final m in _inbox['next-step'] ?? const <Message>[]) QueuedPrompt(m, steering: true),
     for (final m in _inbox['next-turn'] ?? const <Message>[]) QueuedPrompt(m, steering: false),
   ];
 
-  /// Whether a turn is in progress (Host status when known, else derived).
   bool get running {
     if (_runningOverride != null) return _runningOverride!;
     int? lastStart;
@@ -220,13 +187,8 @@ class ChatTranscript {
 
   Iterable<SessionLogEvent> get events => _log.values;
 
-  /// Where each loaded turn's time went ([traceTurns] over the merged log).
-  /// Finished turns keep their [TurnTrace] instance across later events.
   List<TurnTrace> get turns => _traces ??= traceTurns(_log.values, reuse: _previousTraces);
 
-  /// The session's current todo list, as the Host's `todos` projection has
-  /// it ([foldTodos]): the latest `todo/write`, cleared when the next turn
-  /// starts, kept after its turn ends. Null when there is none.
   List<TodoItem>? get todos {
     final cached = _todos;
     if (cached != null) return cached.todos;
@@ -235,8 +197,6 @@ class ChatTranscript {
     return todos;
   }
 
-  /// The session's current goal, as the Host's `goal` projection has it
-  /// ([foldGoalProjection]). Null when there is none (or it was cleared).
   GoalProjection? get goal {
     final cached = _goal;
     if (cached != null) return cached.goal;
@@ -256,8 +216,6 @@ class ChatTranscript {
   List<ChatItem> get items {
     final durable = _durable ??= _build();
     if (_drafts.isEmpty) return durable;
-    // A draft shares its step's row key with the message it commits to; keys stay unique when a step
-    // is already committed or has more than one live attempt (the latest keeps the key).
     final used = {for (final item in durable) item.key};
     final latest = {for (final draft in _drafts.values) draft.rowKey: draft};
     return [
@@ -267,7 +225,6 @@ class ChatTranscript {
     ];
   }
 
-  /// Applies one event; returns `true` when [items] may have changed.
   bool apply(DshEvent event) {
     switch (event) {
       case SessionSnapshotEvent():
@@ -363,7 +320,6 @@ class ChatTranscript {
     _inbox = {..._inbox, event.target: list};
   }
 
-  /// Merges an older page from `DshClient.history(beforeSeq: oldestSeq)`.
   void prependHistory(HistoryPage page) {
     for (final e in page.events) {
       _log[e.seq] = e;
@@ -373,7 +329,6 @@ class ChatTranscript {
     _logChanged();
   }
 
-  /// Latest `session/title` in the merged log wins; else the projection.
   void _recomputeTitle() {
     _title = null;
     for (final e in _log.values) {
@@ -382,7 +337,6 @@ class ChatTranscript {
   }
 
   List<ChatItem> _build() {
-    // ChatItem or _ToolPlaceholder (resolved once all results are known).
     final items = <Object>[];
     final tools = <String, _ToolBuilder>{};
     final callsBySeq = <int, _ToolBuilder>{};
@@ -391,7 +345,6 @@ class ChatTranscript {
     final messageKeys = <String>{};
     final unresolved = <_ToolBuilder>{};
 
-    // An advertised call and its dispatch share a builder; a later start is a new invocation.
     _ToolBuilder tool(String callId, String name, String arguments, int seq, {bool start = false}) {
       final previous = tools[callId];
       if (previous != null && !(start && previous.dispatched)) return previous;
@@ -450,11 +403,9 @@ class ChatTranscript {
             ..dispatched = true
             ..callSeq = event.seq;
           callsBySeq[event.seq] = builder;
-        // A replacement only changes how a result is shown; the call keeps the original.
         case ToolResultEvent(isSurfaceReplacement: false):
           final referenced = callsBySeq[event.callSeq];
           if (referenced != null && referenced.callId != event.callId) break;
-          // A result whose start is paged out must not settle another call with the same provider ID.
           if (referenced == null && event.callSeq != null && tools[event.callId] != null) break;
           final builder = referenced ?? tool(event.callId, 'tool', '', event.seq);
           unresolved.remove(builder);
@@ -669,46 +620,30 @@ class _Draft {
   }
 }
 
-/// One prompt waiting in the agent inbox.
 class QueuedPrompt {
   const QueuedPrompt(this.message, {required this.steering});
 
   final Message message;
 
-  /// In `next-step` (joins the running turn) rather than `next-turn`.
   final bool steering;
 
-  /// Inbox item id, for `session/updateQueue`.
   String get id => message.id;
 
-  /// The client `requestId` it was sent with, when sent by a client.
   String? get requestId => message.source.requestId;
   String get text => message.text;
 }
 
-// =============================================================================
-// Turn traces: where one turn's time went
-// =============================================================================
 
-/// What one [TraceSpan] of a turn was spent on.
 enum TraceKind {
-  /// One model request: from the step's start to its committed message
-  /// (retries included).
   model,
 
-  /// A dispatched tool call, from `tool/call` (or from the approval answer
-  /// that let it run) to `tool/result`.
   tool,
 
-  /// The turn waits for the person to answer an approval prompt.
   approval,
 
-  /// The turn waits for the person to answer an `ask_user_question` call.
   question,
 }
 
-/// Token use summed over model requests (DSH reports uncached input apart
-/// from cache reads and writes; billed input is all three).
 class TraceUsage {
   const TraceUsage({
     this.uncachedInput = 0,
@@ -726,17 +661,14 @@ class TraceUsage {
   final int cacheWrite;
   final int output;
 
-  /// Part of [output] the model spent reasoning, when the provider reports it.
   final int reasoning;
 
-  /// Requests that reported usage.
   final int requests;
 
   int get input => uncachedInput + cacheRead + cacheWrite;
   int get total => input + output;
   bool get isEmpty => requests == 0;
 
-  /// Share of input served from the provider's prompt cache.
   double? get cacheHitRate => input == 0 ? null : cacheRead / input;
 
   TraceUsage add(TokenUsage? usage) {
@@ -761,9 +693,6 @@ class TraceUsage {
   );
 }
 
-/// One timed span of a turn. Times are the Host's durable event timestamps;
-/// [end] is null while the span is still going on (nothing is invented for
-/// work in progress).
 class TraceSpan {
   const TraceSpan({
     required this.kind,
@@ -793,63 +722,46 @@ class TraceSpan {
 
   final TraceKind kind;
 
-  /// DSH step number (one model request plus the tool calls it made).
   final int step;
 
-  /// The event that names the span: `assistant/message` (model; -1 while the
-  /// request is in flight), `tool/call` (tool, question), `approval/asked`.
   final int seq;
   final DateTime start;
   final DateTime? end;
 
-  /// Ended by the turn ending (cancelled, failed), not by its own event.
   final bool cutShort;
 
-  // --- model requests ---
   final TokenUsage? usage;
   final String? provider;
   final String? model;
 
-  /// First streamed token (earlier failed attempts included), when recorded.
   final DateTime? firstToken;
 
-  /// Last streamed token, when recorded.
   final DateTime? lastToken;
   final int retries;
   final List<String> retryFailures;
   final bool hasText;
   final bool hasReasoning;
 
-  /// Tool calls the message asked for.
   final int toolCalls;
 
-  /// The message was cut off by a cancel.
   final bool interrupted;
 
-  // --- tool calls, questions, approvals ---
   final String? callId;
   final String? toolName;
 
-  /// Raw JSON arguments of the call.
   final String? arguments;
 
-  /// When the call was dispatched; [start] is later when it waited for an
-  /// approval first.
   final DateTime? dispatched;
 
-  /// The result was an error.
   final bool failed;
 
-  /// Approvals: the answer. Tools: the answer that let them run (or not).
   final ApprovalOutcome? outcome;
 
   bool get open => end == null;
 
-  /// Waiting for the person rather than for the agent.
   bool get waiting => kind == TraceKind.approval || kind == TraceKind.question;
   Duration? get duration => end?.difference(start);
 
-  /// Time to first token: step start to the first streamed token.
   Duration? get ttft {
     final first = firstToken;
     if (kind != TraceKind.model || first == null) return null;
@@ -857,8 +769,6 @@ class TraceSpan {
     return value.isNegative ? null : value;
   }
 
-  /// First token to the committed message (the official trajectory view's
-  /// "decoding": TTFT plus decoding is the request's whole time).
   Duration? get decoding {
     final first = firstToken;
     final last = end ?? lastToken;
@@ -867,7 +777,6 @@ class TraceSpan {
     return value.isNegative ? null : value;
   }
 
-  /// Output tokens per second while decoding; null when not measurable.
   double? get tokensPerSecond {
     final output = usage?.outputTokens;
     final decoding = this.decoding;
@@ -878,7 +787,6 @@ class TraceSpan {
   }
 }
 
-/// One turn (`turn/start` … `turn/end`) folded into timed [spans].
 class TurnTrace {
   TurnTrace({
     required this.turn,
@@ -894,30 +802,23 @@ class TurnTrace {
   final int startSeq;
   final DateTime start;
 
-  /// `turn/end`; null while the turn runs.
   final int? endSeq;
   final DateTime? end;
   final TurnEndReason? endReason;
 
-  /// In start order (ties by seq).
   final List<TraceSpan> spans;
 
   bool get running => end == null;
   Duration? get duration => end?.difference(start);
 
-  /// Model requests made (DSH steps that reached the model).
   late final int steps = spans.where((s) => s.kind == TraceKind.model && s.seq >= 0).length;
 
   late final TraceUsage usage = spans.fold(TraceUsage.zero, (sum, s) => sum.add(s.usage));
 
-  /// Time to first token of the turn's first model request, when recorded.
   late final Duration? ttft = spans.where((s) => s.kind == TraceKind.model).firstOrNull?.ttft;
 
-  /// The span still going on (the latest one), while the turn runs.
   TraceSpan? get current => running ? spans.lastWhereOrNull((s) => s.open) : null;
 
-  /// Summed durations of closed spans by kind (spans may overlap when tools
-  /// run concurrently, so the parts can exceed the turn's duration).
   late final Duration modelTime = _sum((s) => s.kind == TraceKind.model);
   late final Duration toolTime = _sum((s) => s.kind == TraceKind.tool);
   late final Duration waitTime = _sum((s) => s.waiting);
@@ -925,7 +826,6 @@ class TurnTrace {
   Duration _sum(bool Function(TraceSpan) test) =>
       spans.where((s) => test(s) && !s.open).fold(Duration.zero, (sum, s) => sum + s.duration!);
 
-  /// The model of the turn's last request (`provider`, `model`).
   ({String? provider, String? model}) get lastModel {
     for (final span in spans.reversed) {
       if (span.kind == TraceKind.model && span.model != null) {
@@ -946,24 +846,6 @@ extension<T> on Iterable<T> {
   }
 }
 
-/// Folds durable session events into one [TurnTrace] per turn, oldest first.
-///
-/// - A model span runs from `step/start` (else from the previous boundary:
-///   turn start, last tool result, last message) to its `assistant/message`;
-///   TTFT comes from the timed stream stored with the message, as in the
-///   official trajectory view (step start to first token, earlier failed
-///   attempts included).
-/// - A tool span runs from `tool/call` to `tool/result`; when the call waited
-///   for an approval, the wait is its own [TraceKind.approval] span and the
-///   tool span starts at the answer.
-/// - `ask_user_question` calls are [TraceKind.question] spans.
-/// - Turns whose `turn/start` is not loaded are skipped (no honest start).
-/// - While a turn runs, unfinished work is an open span; when nothing is
-///   dispatched the model is being asked, so an open model span from the
-///   last boundary stands for it.
-///
-/// [reuse]: earlier traces; finished turns with the same start and end are
-/// returned as the same instance (durable events never change).
 List<TurnTrace> traceTurns(Iterable<SessionLogEvent> events, {List<TurnTrace> reuse = const []}) {
   final finished = {
     for (final trace in reuse)
@@ -1022,10 +904,8 @@ class _TurnTracer {
   final int startSeq;
   final DateTime start;
 
-  /// Latest moment the agent was between two pieces of work.
   DateTime boundary;
 
-  /// Time of the latest event of the turn.
   DateTime lastSeen;
   int lastStep = 0;
   final List<TraceSpan> spans = [];
@@ -1143,8 +1023,6 @@ class _TurnTracer {
     );
   }
 
-  /// Closes everything still open at [time] (the turn ended, or a new turn
-  /// started without a `turn/end`: the Host went away).
   TurnTrace finish(TurnEndedEvent? event, DateTime time) {
     final all = [
       ...spans,
@@ -1166,7 +1044,6 @@ class _TurnTracer {
     );
   }
 
-  /// The turn still runs: open spans for what is in flight.
   TurnTrace running() {
     final open = <TraceSpan>[
       for (final asked in approvals.values) _approvalSpan(asked, null),
@@ -1178,13 +1055,11 @@ class _TurnTracer {
         open.add(_inFlight(step, start));
       }
     } else if (open.isEmpty) {
-      // Nothing dispatched and no step marker: the model is being asked.
       open.add(_inFlight(lastStep + 1, boundary));
     }
     return TurnTrace(turn: turn, startSeq: startSeq, start: start, spans: _ordered([...spans, ...open]));
   }
 
-  /// A model request still in flight (retries so far included).
   TraceSpan _inFlight(int step, DateTime start) {
     final failures = retries[step] ?? const <String>[];
     return TraceSpan(
@@ -1203,7 +1078,6 @@ class _TurnTracer {
       ..sort((a, b) {
         final byStart = a.start.compareTo(b.start);
         if (byStart != 0) return byStart;
-        // An open model request (seq -1) follows what closed at the same time.
         final aSeq = a.seq < 0 ? 1 << 62 : a.seq;
         final bSeq = b.seq < 0 ? 1 << 62 : b.seq;
         return aSeq.compareTo(bSeq);
@@ -1212,9 +1086,6 @@ class _TurnTracer {
   }
 }
 
-/// First and last token times of a stored assistant stream (the compact
-/// `AssistantStreamRecord[]` of `assistant/message` / `assistant/attempt`),
-/// without expanding every chunk.
 ({DateTime? first, DateTime? last}) _streamBounds(Object? records) {
   int? first;
   int? last;

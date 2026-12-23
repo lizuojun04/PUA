@@ -1,5 +1,3 @@
-// Generate the real request, or check a recorded candidate, without an API key.
-// dart tooling/companion/adapt-dry-run.dart probe.json [candidate.json]
 import 'dart:convert';
 import 'dart:io';
 

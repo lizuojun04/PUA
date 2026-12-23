@@ -1,12 +1,8 @@
-// What a computer's gateway says of itself (docs/design/desktop.md): whether it can be
-// reached, the link that pairs a device, and the devices it knows.
-
 import 'json.dart';
 
 class GatewayPairing {
   const GatewayPairing({required this.link, required this.expires});
 
-  /// `pua://pair?…`, what the QR code holds.
   final String link;
   final DateTime expires;
 
@@ -35,12 +31,10 @@ class GatewayDevice {
   final String name;
   final String platform;
 
-  /// Another computer with agents of its own; else an app.
   final bool computer;
   final bool dial;
   final bool online;
 
-  /// How it is reached now; null while away.
   final GatewayPath? path;
   final DateTime? lastSeen;
 
@@ -78,8 +72,6 @@ class GatewayState {
   final int? port;
   final List<String> addresses;
 
-  /// Windows only, once it listens beyond this computer: `allowed`, `blocked` (a block rule wins) or `missing`
-  /// (the firewall will ask, or phones will not get in); null when unknown or not applicable.
   final String? firewall;
   final GatewayPairing? pairing;
   final List<GatewayDevice> devices;

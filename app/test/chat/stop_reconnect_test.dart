@@ -1,7 +1,3 @@
-// Regressions integrated from independent P12 probes (baseline d2abfb6).
-// The original same-byte evidence is retained in stop-investigation/.
-// Only event delivery and the transport are scripted. ChatController and
-// DshClient.cancel/updateQueue/prompt retain their real implementations.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -50,7 +46,6 @@ class _Carrier extends DshCarrier {
   DshTracer? get tracer => null;
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
-    // The chat's panels seed themselves; this probe is about stopping, so they stay empty.
     if (endpoint == 'session/projections') return const RpcOk(null);
     calls.add({'client': name, 'endpoint': endpoint, 'args': args});
     if (realHttp case final real?) return real.call(endpoint, args, timeout: timeout);
@@ -293,8 +288,6 @@ class _Loopback {
   }
 }
 
-// The inherited method constructs Dart's real HttpClient, without consulting
-// Flutter's global test override (Dart 3.13.7 _http/overrides.dart:80).
 class _RealHttp extends HttpOverrides {}
 
 void main() {
@@ -350,8 +343,6 @@ void main() {
       },
       zoneSpecification: ZoneSpecification(
         createTimer: (self, parent, zone, duration, callback) {
-          // The snapshot arrives normally; only its following running status
-          // is published after the old fixture's fixed 60ms wait.
           if (duration == const Duration(milliseconds: 32) && ++publications == 1) {
             duration = const Duration(milliseconds: 120);
           }
@@ -494,7 +485,6 @@ void main() {
       'itemId': 'last',
       'action': {'kind': 'remove'},
     });
-    // Back in under a new request id: the Host would only acknowledge the old one.
     final reissued = ((a.wire.calls[2]['args']! as Map)['request'] as Map)['requestId'];
     expect(reissued, allOf(isA<String>(), isNot('request-last')));
     expect(
@@ -704,8 +694,6 @@ void main() {
   });
 
   testWidgets('P12 B5 real HTTP in-flight failure after graceful close pollutes new stop', (tester) async {
-    // Keep real loopback I/O, but drive provider updates and the chat's 32 ms
-    // publication timer with the test clock rather than a wall-clock sleep.
     await HttpOverrides.runWithHttpOverrides(() async {
       final host = (await tester.runAsync(_Loopback.start))!;
       final h = _LocalHarness();
@@ -733,8 +721,6 @@ void main() {
         await tester.pump(Duration.zero);
         expect(b.watched, ['S']);
         b.running('S');
-        // Deliver the asynchronous status first, then advance its publication
-        // timer. A watched stream alone does not mean cancel() can run yet.
         await tester.pump(Duration.zero);
         await tester.pump(const Duration(milliseconds: 32));
         expect(h.state.running, isTrue, reason: 'The replacement status must publish before cancel');
@@ -826,8 +812,6 @@ void main() {
     await _waitFor(() => h.c.read(petRunsProvider).isNotEmpty);
     a.hosts.add(const HostReadyEvent('A-reconnected', '/home/a'));
     await _waitFor(() => a.wire.lists.length == 2);
-    // Valid network ordering: the unary list snapshot was taken while S
-    // ran, then a later status edge arrived before that delayed response.
     a.hosts.add(const SessionStatusEvent('S', false));
     await _waitFor(() => h.c.read(petRunsProvider).isEmpty);
     a.wire.lists.last.complete(_sessions('S', true));

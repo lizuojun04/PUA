@@ -1,4 +1,3 @@
-// Secure fd -> owned PDF snapshot. No HMS API and no arbitrary file:// grant conversion.
 import fs from '@ohos.file.fs';
 import { BusinessError } from '@ohos.base';
 
@@ -73,8 +72,6 @@ export class PdfInput {
     if (this.created) {
       try { await fs.unlink(this.path); }
       catch (error) {
-        // cacheDir may be cleared by the system or user. Only the documented
-        // "No such file or directory" result means this owned file is gone.
         if ((error as BusinessError).code !== 13900002) throw error as Error;
       }
       this.created = false;
@@ -85,11 +82,8 @@ export class PdfInput {
         if (!stat.isDirectory() || stat.isSymbolicLink() || (await fs.listFile(this.directory)).length !== 0) {
           throw new PdfChannelError('pdf_cache', 'PDF 临时目录已变化，未删除非预期内容。');
         }
-        // OH rmdir is recursive: only call it after proving this owned slot is empty.
         await fs.rmdir(this.directory);
       } catch (error) {
-        // The same private slot can disappear between lstat/listFile/rmdir.
-        // Permission, I/O, changed-type and non-empty errors retain ownership.
         if ((error as BusinessError).code !== 13900002) throw error as Error;
       }
       this.directory = undefined;

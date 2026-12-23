@@ -1,5 +1,3 @@
-// Dart data ownership only. The MethodChannel receiver records ACKs; the
-// real native discard is covered by the separate 435 cross-language case.
 import 'dart:async';
 import 'dart:io';
 
@@ -45,7 +43,6 @@ Future<_Input> _input({bool ohos = true}) async {
   final serial = ++_serial;
   final channel = MethodChannel('test/share-consumption-$serial');
   final directory = await Directory.systemTemp.createTemp('share-consumption-');
-  // The handler is installed before ShareIntake's original ready call.
   late _Input input;
   final calls = <MethodCall>[];
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

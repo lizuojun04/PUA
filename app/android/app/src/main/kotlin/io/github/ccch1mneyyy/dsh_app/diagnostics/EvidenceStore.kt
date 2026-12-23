@@ -7,7 +7,6 @@ import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/** Content-free records only. Both disk reads and retained JSON have hard byte limits. */
 internal class EvidenceStore(private val directory: File) {
     @Synchronized
     fun read(kind: String): List<Map<String, Any?>> {
@@ -29,7 +28,6 @@ internal class EvidenceStore(private val directory: File) {
     @Synchronized
     fun append(kind: String, fields: Map<*, *>, at: Long = System.currentTimeMillis()) {
         val record = requireNotNull(sanitize(kind, fields, at)) { "invalid_evidence" }
-        // A corrupt old file is replaced by the next valid event, not an unbounded retry.
         val records = (runCatching { read(kind) }.getOrDefault(emptyList()).takeLast(MAX_ENTRIES - 1) + record).toMutableList()
         var bytes = JSONArray(records).toString().toByteArray(Charsets.UTF_8)
         while (bytes.size > MAX_FILE_BYTES && records.size > 1) {

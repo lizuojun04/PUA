@@ -1,5 +1,3 @@
-// Local drafts for view v2. Remote data is authoritative for clean fields;
-// edits made after a request starts always survive that request's response.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -24,8 +22,6 @@ class _Request {
   final done = Completer<bool>();
 }
 
-/// The 250 ms interval matches the existing native data channel's 4 Hz policy.
-/// It is a rate policy, not a claimed device latency measurement.
 class PluginDraftController extends ChangeNotifier {
   PluginDraftController({Object? data, DateTime Function()? clock}) : _remote = data, _clock = clock ?? DateTime.now;
 
@@ -53,19 +49,12 @@ class PluginDraftController extends ChangeNotifier {
 
   bool get enabled => !_disposed && handler != null;
 
-  /// Forms may be sent now. A plugin's always can; a live chat card's only
-  /// while its message waits for an answer.
   bool submits = true;
 
-  /// Inputs inside a form may change: a live chat card locks them once the
-  /// form was sent or can no longer be.
   bool formsOpen = true;
 
-  /// Said under a form that cannot be sent (「回复结束后可以提交」, 「已提交」).
   String? submitNote;
 
-  /// A live chat card sends one form at a time and holds its fields still
-  /// meanwhile, so the locked form shows what was sent.
   bool holdFormsWhileSending = false;
 
   bool editable(DshUiInput input) =>
@@ -73,10 +62,8 @@ class PluginDraftController extends ChangeNotifier {
 
   bool busy(String path) => _busy.contains(path);
 
-  /// The person's edits by binding, to keep across a rebuilt card.
   Map<String, Object?> get draftValues => {for (final e in _drafts.entries) e.key: e.value.value};
 
-  /// Puts back [values] from [draftValues] (before the first build).
   void restoreDrafts(Map<String, Object?> values) {
     for (final e in values.entries) {
       _drafts[e.key] = _Draft(e.value, ++_revision);
@@ -90,7 +77,6 @@ class PluginDraftController extends ChangeNotifier {
     return draft == null ? input.value : draft.value;
   }
 
-  /// Called while rebuilding, so it intentionally does not notify listeners.
   void syncRemote(Object? data) {
     if (identical(_remote, data)) return;
     final previous = _remote;
@@ -105,7 +91,6 @@ class PluginDraftController extends ChangeNotifier {
     }
   }
 
-  /// Only the currently parsed (therefore budgeted) inputs can retain state.
   void syncInputs(Iterable<DshUiInput> inputs) {
     _inputs
       ..clear()
@@ -126,8 +111,6 @@ class PluginDraftController extends ChangeNotifier {
     }
   }
 
-  /// Copy only paths being edited. The source and plugin-owned objects are
-  /// never mutated; writable paths cannot create arbitrarily large arrays.
   Object? get data {
     Object? out = _remote;
     for (final entry in _drafts.entries) {
@@ -214,8 +197,6 @@ class PluginDraftController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    // The submit carries these latest values. Drop changes not yet dispatched;
-    // an already running request completes before this submit is sent.
     for (final binding in values.keys) {
       _timers.remove(binding)?.cancel();
       _queue.remove('change:$binding')?.done.complete(false);
@@ -242,8 +223,6 @@ class PluginDraftController extends ChangeNotifier {
     return ok;
   }
 
-  /// v2 buttons share the same lane as changes and submits. There is never an
-  /// older local invoke response arriving after a newer local invoke response.
   Future<bool> invoke(PluginAction action) {
     final stamped = action.source == PluginActionSource.change || action.gestureAt != null
         ? action
@@ -275,8 +254,6 @@ class PluginDraftController extends ChangeNotifier {
       while (_queue.isNotEmpty && !_disposed) {
         var key = _queue.keys.first;
         if (_changeCooldown != null && _queue[key]!.action.source == PluginActionSource.change) {
-          // Explicit submit/tap need not wait for a change rate slot. A submit
-          // already removed queued changes for its own fields.
           final explicit = _queue.entries.where((e) => e.value.action.source != PluginActionSource.change).firstOrNull;
           if (explicit == null) break;
           key = explicit.key;
@@ -304,7 +281,6 @@ class PluginDraftController extends ChangeNotifier {
         }
         for (final binding in request.bindings) {
           final draft = _drafts[binding];
-          // A later keystroke belongs to the next request, never this one.
           if (draft == null || draft.revision != request.revisions[binding]) {
             continue;
           }
@@ -327,7 +303,6 @@ class PluginDraftController extends ChangeNotifier {
     }
   }
 
-  /// Disconnects stop pending changes without retrying actions automatically.
   void setHandler(PluginActionHandler? next) {
     handler = next;
     if (next != null) return;

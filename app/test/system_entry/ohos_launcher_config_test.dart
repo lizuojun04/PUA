@@ -1,6 +1,3 @@
-// How the HarmonyOS project wires the launcher's ways in: the parts a build
-// accepts even when they're wrong, and a device only shows by doing nothing.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -42,7 +39,6 @@ Matcher _isNear(Color expected) => predicate<Color>(
   'close to $expected',
 );
 
-/// `$media:name` as a layered icon under [resources]: both layers exist, 1024 px.
 void _expectLayered(String resources, String reference) {
   expect(reference, startsWith(r'$media:'));
   final icon = _json('$resources/base/media/${reference.substring(7)}.json')['layered-image'] as Map<String, dynamic>;
@@ -78,7 +74,6 @@ void main() {
       for (final choice in AppIcon.values.where((icon) => icon != AppIcon.mist)) {
         final art = AppIconArt.of(choice);
         final background = await _decode('$_project/AppScope/resources/base/media/${choice.name}_background.png');
-        // The corners of the visible 72 of the 108 grid lie inside the gradient's ends.
         expect(_pixel(background, 0, 0), _isNear(_lerp(art, 0.069)), reason: '${choice.name} top left');
         expect(_pixel(background, 1023, 1023), _isNear(_lerp(art, 0.931)), reason: '${choice.name} bottom right');
         final foreground = await _decode('$_project/AppScope/resources/base/media/${choice.name}_foreground.png');

@@ -2,11 +2,6 @@ import Flutter
 import Speech
 import UIKit
 
-// dsh/diagnostics, after android/.../diagnostics/DiagnosticsPlugin.kt and
-// ohos/.../DiagnosticsPlugin.ets: facts only the platform knows, for the bundle a person
-// sends with a bug report. Nothing here reads user content, keys or tokens. `engineLog` has no
-// lines: the engine's log only lives in memory here (`getLogs` on dsh/runtime), with no file
-// that outlives the app for this to read.
 
 final class DiagnosticsChannel {
   private static let megabyte: UInt64 = 1024 * 1024
@@ -24,7 +19,6 @@ final class DiagnosticsChannel {
     }
   }
 
-  /// UIKit and the recognizer here on the main thread, the disk off it.
   private static func info(_ result: @escaping FlutterResult) {
     let device: [String: Any] = [
       "platform": "ios",
@@ -51,7 +45,6 @@ final class DiagnosticsChannel {
     }
   }
 
-  /// The engine this build carries, checksums left out. Empty in a build without one.
   private static func bundledRuntime() -> [String: Any] {
     guard
       let url = Bundle.main.url(forResource: "runtime", withExtension: "zip", subdirectory: "dsh-runtime"),
@@ -66,7 +59,6 @@ final class DiagnosticsChannel {
     ]
   }
 
-  /// `iPhone14,5`: the kind of phone, not this one.
   private static func model() -> String {
     if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
     var system = utsname()
@@ -76,7 +68,6 @@ final class DiagnosticsChannel {
     }
   }
 
-  /// No dpi: iOS has no public figure for it.
   private static func display() -> [String: Any] {
     let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
     let screen = scene?.screen ?? UIScreen.main
@@ -105,7 +96,6 @@ final class DiagnosticsChannel {
   }
 }
 
-/// What this build is, for the diagnostics and for usage statistics.
 enum AppFacts {
   static var versionName: String? {
     Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String

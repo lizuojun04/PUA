@@ -36,7 +36,6 @@ function identity() {
 
 class Storage extends SqliteDoStorage {
   alarm: number | null = null;
-  // Synchronous KV shares the same SQLite transaction/rollback as SQL.
   constructor() { super(); this.db.exec('CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT)'); }
   readonly kv = {
     get: (k: string) => {
@@ -714,7 +713,6 @@ describe('fish cards and blind mail', () => {
     const box = boxes.entry(fish.id), deadline = START + WEEK;
     expect(box.storage.alarm).toBe(deadline);
 
-    // Delivery consumes the alarm, but the wall clock may now precede its deadline.
     box.storage.alarm = null;
     vi.setSystemTime(deadline - 1);
     await box.object.alarm();
@@ -769,7 +767,6 @@ describe('fish cards and blind mail', () => {
   it('backfills an existing queue across restart, late expiry, repeated acks and a storage rollback', async () => {
     const { fish, boxes, post, call, get } = setup();
     const bytes = new Uint8Array(8192);
-    // Build an old-format data set with live and soon-to-expire rows, no cached total.
     await post(bytes);
     vi.setSystemTime(START + 60_000);
     for (let i = 0; i < 7; i++) await post(bytes, '192.0.2.' + (i + 10));
@@ -781,7 +778,6 @@ describe('fish cards and blind mail', () => {
     const { frames } = await (await get()).json();
     expect(frames).toHaveLength(7);
     const ack = () => call(fish.signed('POST', 'mail/ack', JSON.stringify({ ids: [frames[0].id, frames[0].id] })));
-    // Fail the SQL commit after applying the mutation: its tentative total must roll back too.
     const transaction = storage.transactionSync.bind(storage);
     vi.spyOn(storage, 'transactionSync').mockImplementationOnce(apply => transaction(() => {
       apply();
@@ -801,7 +797,6 @@ describe('fish cards and blind mail', () => {
     const bytes = new Uint8Array(8192);
     for (let i = 0; i < 7; i++) await post(bytes, '192.0.2.' + (i + 10));
     const { db } = boxes.entry(fish.id).storage;
-    // The prior version operates on frame rows while the current code is off-line.
     db.prepare('INSERT INTO frames VALUES (?, ?, ?, ?)').run('old-id', START, Buffer.from(bytes).toString('base64url'), bytes.length);
     boxes.restart(fish.id);
     await expectError(await post(Uint8Array.of(1)), 413, 'mailbox_full');
@@ -847,7 +842,7 @@ describe('fish cards and blind mail', () => {
     for (let i = 0; i < 32; i++) {
       now = START + i;
       const res = await post(bytes, i % 2 ? '2001:db8::1' : '2001:db8::2', i % 2 ? fish : fish2);
-      expect(res.status).toBe(i < 4 ? 204 : 429); // Recipient-share rejections still reserve the hourly allowance.
+      expect(res.status).toBe(i < 4 ? 204 : 429);
     }
     expect(quotas.objects.size).toBe(1);
     const name = [...quotas.objects.keys()][0]!;
@@ -885,7 +880,6 @@ describe('fish cards and blind mail', () => {
     const later = START + 600_000;
     const boxes = Array.from({ length: 17 }, identity);
     const bytes = new Uint8Array(8192);
-    // Commit 256 KiB across sixteen recipients, with a backward clock correction in between.
     for (let i = 0; i < 32; i++) {
       now = i < 16 ? later : START;
       expect((await post(bytes, undefined, boxes[Math.floor(i / 2)])).status).toBe(204);
@@ -908,16 +902,13 @@ describe('fish cards and blind mail', () => {
     const quotas = namespace(FishMailQuota);
     const { object, storage } = quotas.entry('opaque-test-name');
     const peak = START + 1000;
-    // A prior Worker stored raw clock readings in commit order.
     storage.kv.put('deliveries', [
       { at: START - 3000, bytes: 128 }, { at: peak, bytes: 2 }, { at: START - 1000, bytes: 2 },
     ]);
     vi.setSystemTime(START - 3000 + HOUR);
     await object.alarm();
     expect(storage.alarm).toBe(peak + HOUR);
-    // A rolling-byte budget of 256 KiB admits this amount only after BOTH remaining charges expire.
     const reserve = (n: number) => object.fetch(new Request('https://quota/reserve', { method: 'POST', body: String(n) }));
-    // Fill all but three bytes, respecting the Worker's per-frame ingress cap.
     for (let i = 0; i < 31; i++) expect((await reserve(8192)).status).toBe(204);
     expect((await reserve(8185)).status).toBe(204);
     vi.setSystemTime(START - 1000 + HOUR);
@@ -936,7 +927,6 @@ describe('fish cards and blind mail', () => {
     for (let i = 0; i < 31; i++) await reserve(8192);
     await reserve(8191);
     vi.setSystemTime(START + HOUR - 1);
-    // The first expiry need not free enough bytes for this frame.
     await expectError(await reserve(2), 429, 'rate_limited', 1);
     vi.setSystemTime(START + HOUR);
     await expectError(await reserve(2), 429, 'rate_limited', 1800);
@@ -950,7 +940,6 @@ describe('fish cards and blind mail', () => {
   it('preserves replay and source limits in existing rowid tables across restart, ack and expiry', async () => {
     const { fish, boxes, post, call, get } = setup();
     const { storage } = boxes.entry(fish.id);
-    // These tables were created before the WITHOUT ROWID deployment.
     storage.db.exec(`
       CREATE TABLE frames (id TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL, bytes INTEGER NOT NULL);
       CREATE TABLE frame_sources (id TEXT PRIMARY KEY REFERENCES frames(id) ON DELETE CASCADE, source TEXT NOT NULL);

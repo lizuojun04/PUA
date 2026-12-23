@@ -43,8 +43,6 @@ void main() {
           if (projected != null) projections.add(projected);
         }
         expect([for (final item in projections) item.reasoning], vector['toolMessageReasoning']);
-        // The real source visits history newest first. Its recorded arguments
-        // include the full cloned invocation records before setToolCalls.
         expect(
           [for (final item in projections) item.invocations],
           [for (final item in _rows(vector['toolProjections']).reversed) item['invocations']],
@@ -61,8 +59,6 @@ void main() {
         final original = jsonEncode(vector['input']);
         final input = _rows(vector['input']).single;
         final extra = _object(input['extra']);
-        // This is the prepared row boundary, not a replacement for ST's
-        // complete chat/name/media adapter. These fixtures have no media.
         final row = ToolReasoningHistoryRow.fromJson({
           'role': input['is_user'] == true ? 'user' : 'assistant',
           'content': (input['mes']! as String).replaceAll('\r', ''),
@@ -93,8 +89,6 @@ void main() {
   group('ordinary reasoning controls stay outside invocation selection', () {
     for (final vector in _rows(fixture['ordinaryReasoning'])) {
       test('${vector['mode']}/add=${vector['addToPrompts']}', () {
-        // PromptReasoning produced this string in the real source oracle.
-        // P1 does not implement or rerun that independent ordinary-body stage.
         final row = ToolReasoningHistoryRow.fromJson({
           'role': 'assistant',
           'content': vector['result'],

@@ -118,7 +118,6 @@ int dsh_workspace_ticket_retire(const char* text){return Call([&]()->int64_t{
 
 int dsh_workspace_snapshot(DshWorkspaceSnapshotEntry emit,void* data){return Call([&]()->int64_t{
  if(!emit)throw dsh::GrantError("ERR_WORKSPACE_BUFFER");
- // Copy under registry/state locks; callback cannot reenter a held owner lock.
  auto records=dsh::WorkspaceGrantOwner().SnapshotActive();
  for(const auto& row:records)if(emit(row.id.data(),row.id.size(),row.generation,row.writable,data))throw dsh::GrantError("ERR_WORKSPACE_SNAPSHOT");
  return 0;});}

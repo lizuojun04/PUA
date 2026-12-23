@@ -1,5 +1,3 @@
-// Runs the production Foundation installer on the CI Mac, before simulator boot.
-// The resulting fakefs is consumed unchanged by the real iSH kernel.
 import Foundation
 @main struct GuestInstallFixture {
   static func main() throws {

@@ -308,8 +308,6 @@ void main() {
     expect(container.read(engineSettingsProvider).value![field.ns]!.revision, 3);
   });
 
-  // The engine pages' queue has the shape of CR-e0b8ece B1 (plugin config):
-  // an edit made on top of an earlier one still in flight.
   test('an edit queued behind one refused for a same-field conflict is not sent on the new revision', () async {
     final host = HeldDescribeHost();
     final container = await start(host);

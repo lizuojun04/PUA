@@ -31,7 +31,6 @@ class _Save {
 }
 
 class _NativeSaves {
-  // Constructed in runAsync: these barriers belong to the real file-I/O zone.
   final entered = List.generate(2, (_) => Completer<_Save>());
   final release = List.generate(2, (_) => Completer<void>());
   final read = List.generate(2, (_) => Completer<void>());
@@ -74,9 +73,6 @@ ReplaySource _replay(String text) {
 }
 
 Future<void> _settled(WidgetTester tester, List<SharePanelModel> models) async {
-  // A disposed panel no longer notifies listeners. Wait for its public work
-  // state as well, yielding event turns for the real channel/FS continuations.
-  // Neither a fixed delay nor a fixed number of turns stands in for completion.
   await tester.runAsync(() async {
     while (models.any((model) => model.work != null)) {
       await Future<void>(() {});
@@ -100,7 +96,6 @@ Future<SharePanelModel> _open(WidgetTester tester, ConversationFormat format) as
 }
 
 Future<void> _close(WidgetTester tester) async {
-  // The production drag handle closes the dismissible sheet even during save.
   await tester.tap(find.byType(SheetDragHandle));
   await tester.pumpAndSettle();
   expect(find.byType(SharePanel), findsNothing);

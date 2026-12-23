@@ -1,8 +1,3 @@
-// Which files a turn delivered or generated (lib/state/artifacts.dart) and
-// where their card sits among the chat rows, over a synthetic session in the
-// DSH 0.2.1 wire shape (test/chat/fixtures/follow_artifacts.jsonl) and the
-// presented-files fixture of packages/dsh_client.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -79,7 +74,6 @@ void main() {
     expect(again[0], same(first[0]));
     expect(again[1], same(first[1]));
 
-    // A late declaration changes a reused trace, including integral JSON doubles.
     transcript.apply(
       SessionLogEvent.fromJson({
         'seq': 47,
@@ -99,7 +93,6 @@ void main() {
     expect(late[0], same(first[0]));
     expect(late.last.files.single.path, '$_ws/late.xlsx');
 
-    // An older page can replace an event without replacing its TurnTrace.
     final old = transcript.events.whereType<AssistantMessageEvent>().firstWhere((event) => event.seq == 31);
     final replacement = _CountedMessage(
       Message.fromJson({
@@ -256,7 +249,6 @@ void main() {
       expect(turn3.files.single.origin, ArtifactOrigin.phoneOutput);
       expect(turn3.files.single.bytes, 18432);
       expect(groups.expand((g) => g.files).where((f) => f.path.endsWith('old.pdf')), isEmpty);
-      // Without the listing the turn made nothing for the user.
       expect(_derive(t).map((g) => g.turn), [1, 2]);
     });
 
@@ -319,7 +311,6 @@ void main() {
     });
 
     test('several finished turns in one segment each get their card', () {
-      // Two auto-triggered turns (no user message between them).
       final start = DateTime(2026, 10, 24, 9);
       TurnTrace trace(int turn, int startSeq, int endSeq) => TurnTrace(
         turn: turn,
@@ -344,7 +335,6 @@ void main() {
           TurnArtifacts(turn: 2, endSeq: 7, files: [file(2)]),
         ],
       );
-      // Each turn closes on its own: its card right after its reply.
       expect(_types(all), [UserRow, AssistantRow, ArtifactCardRow, AssistantRow, ArtifactCardRow]);
       expect(all.whereType<ArtifactCardRow>().map((c) => c.group.turn), [1, 2]);
     });

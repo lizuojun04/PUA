@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-/// The documented helper tree, also used by the existing owner data bridge.
-/// A present modern empty list intentionally suppresses the legacy field.
 Object? scriptTreeFromExtensions(Map<String, Object?> extensions) {
   final helper = extensions['tavern_helper'];
   return helper is Map<String, Object?> && helper['scripts'] != null
@@ -16,8 +14,6 @@ bool isScriptFolder(Map<String, Object?> node) =>
 
 typedef ScriptTreeLeaf = ({Map<String, Object?> raw, bool enabled, String path});
 
-/// Legacy card/preset trees keep the same permissive traversal as the original
-/// App parser. A leaf without a usable identity is diagnosed by its caller.
 Iterable<ScriptTreeLeaf> scriptTreeLeaves(List<Object?> tree, {String path = r'$', bool enabled = true}) sync* {
   for (var i = 0; i < tree.length; i++) {
     final node = tree[i];
@@ -38,8 +34,6 @@ Iterable<ScriptTreeLeaf> scriptTreeLeaves(List<Object?> tree, {String path = r'$
   }
 }
 
-/// Bare script/folder objects, or this engine's complete-library array.
-/// Optional export fields (info/data/button/export_with) stay optional.
 List<Map<String, Object?>> decodeScriptLibraryImport(String text) {
   final value = jsonDecode(text.startsWith('\ufeff') ? text.substring(1) : text);
   final List<Object?> tree;
@@ -54,7 +48,6 @@ List<Map<String, Object?>> decodeScriptLibraryImport(String text) {
   return [for (final node in tree) node! as Map<String, Object?>];
 }
 
-/// Called once at the settings-file boundary, not on internal reads/writes.
 void validateStoredScriptLibrary(Object? value) {
   if (value == null) return;
   if (value is! List<Object?>) throw const FormatException('scriptLibrary must be a tree array.');

@@ -1,4 +1,3 @@
-// Listing known backends need not probe every external command.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

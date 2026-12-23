@@ -1,12 +1,8 @@
 export function toolName(e) {
-  // Some ACP adapters supply only the generic category in name and put
-  // the tool identifier before the arguments in the presentation title.
   if (e.name && e.name !== 'other') return e.name;
   return e.presentation?.title?.match(/^[\w.-]+(?=[\s(:]|$)/)?.[0] || 'Tool';
 }
 
-// Replay and live events use the same counters. Some backends send only
-// turn totals, others also send one usage event per model step.
 export class Metrics {
   turns = 0;
   steps = 0;
@@ -19,7 +15,6 @@ export class Metrics {
   tools = new Map();
 
   add(usage) {
-    // Host usage.input excludes both cache reads and writes.
     this.tokens +=
       usage.total ?? (usage.input || 0) + (usage.output || 0) + (usage.cacheRead || 0) + (usage.cacheWrite || 0);
     this.cached += usage.cacheRead || 0;
@@ -75,8 +70,6 @@ export class Metrics {
           if (e.usage) this.add(e.usage);
           else for (const usage of this.messageUsage || []) this.add(usage);
         }
-        // Codex may replay a whole thread but report only its last step's
-        // usage after the final turn.end. Never extrapolate it over history.
         if (!this.hasUsage) this.partial = true;
         const output = this.output - this.previousOutput;
         this.rate = duration && output > 0 ? (output * 1000) / duration : undefined;

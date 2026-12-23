@@ -75,12 +75,8 @@ function request(source, extra = {}) {
   const lateResult=await late;
   assert.equal(lateResult.committed, undefined);
   assert.equal(local.get('late-effect'), 'yes');
-  // The App, not this function, immediately settles its cancelled RPC as
-  // unknown. AbortSignal cannot stop arbitrary user JS or establish no effect.
   await assert.rejects(runtime.evaluate(request('function declared(value) { return value; }',
     {kind:'syncFunctionExpression',stage:'ChatSquash',reset:true,arguments:['text']})), /must evaluate/);
-  // Optional differential against the fixed original function only. Do not
-  // execute the external runtime, its imports, DOM hooks or any user presets.
   if (process.argv[2]) {
     const source = fs.readFileSync(process.argv[2], 'utf8');
     const start = source.indexOf('  function runPostScript(target, messageArrayMode = false) {');

@@ -218,8 +218,6 @@ void main() {
       });
       addTearDown(sub.cancel);
       final next = Completer<AgentAttachment>();
-      // Losing one attached stream retires the other. Start the next attach
-      // in that cleanup's microtask, before the deferred Down event.
       f.host.afterClose = () => scheduleMicrotask(() {
         unawaited(f.channel.attach(nextKey).then<void>((attachment) {
           order.add('attachment');
@@ -358,8 +356,6 @@ class _Fixture {
   late final AgentChannel channel;
 }
 
-// A protocol-level Host sink. Real Gateway integration is in the Node engine
-// fixture; this measures the actual Dart carrier and public AgentChannel.
 class _Host {
   final calls = <Map<String, Object?>>[];
   final log = <Map<String, Object?>>[{'type': 'session.ready', 'sessionId': 'live'}];

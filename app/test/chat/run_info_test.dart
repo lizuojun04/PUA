@@ -1,8 +1,3 @@
-// Run information derived from turn traces: formatting, the live activity,
-// footnote placement, trajectory rows and numbered diff hunks, over the
-// synthetic timed session (support/run_info_fixture.dart) and the captured
-// DSH frames.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -67,7 +62,6 @@ void main() {
     test('output tokens over decoding time, aggregated across turns', () {
       final first = _modelTrace(output: 300);
       expect(turnTokensPerSecond(first), 300);
-      // 400 tokens over 3 s, not the mean of the two turns' rates.
       final second = _modelTrace(turn: 2, output: 100, decoding: const Duration(seconds: 2));
       expect(tracesTokensPerSecond([first, second]), closeTo(400 / 3, 1e-9));
     });
@@ -80,7 +74,6 @@ void main() {
 
     test('one decimal below ten, whole numbers at ten and up', () {
       expect(speedFigure(8.34), '8.3');
-      // 9.95 already rounds up: no '10.0'.
       expect(speedFigure(9.94), '9.9');
       expect(speedFigure(9.96), '10');
       expect(speedFigure(10.4), '10');
@@ -111,7 +104,7 @@ void main() {
           },
       ];
       expect(labels, [
-        '思考', '读取', '搜索', //
+        '思考', '读取', '搜索',
         '思考', '更新待办', '编辑',
         '思考', '等待确认', '运行',
         '思考', '写入', '更新待办',
@@ -210,7 +203,6 @@ void main() {
       final t = _load('test/chat/fixtures/follow_file_changes.jsonl');
       final turnTwo = t.items.whereType<ToolChatItem>().skip(6).toList();
       final readme = fileChangesOf(turnTwo).first;
-      // An update by whole-file write: placed by its new text in the result.
       expect(readme.created, isFalse);
       expect(readme.hunks.single.newStart, 2);
       expect(readme.hunks.single.oldStart, 2);
@@ -218,15 +210,11 @@ void main() {
       final login = turnOne.firstWhere((f) => f.fileName == 'login_controller.dart');
       expect(login.edits, 2);
       expect(login.hunks.map((h) => h.edit), [1, 2]);
-      // The read saw the file, so the first edit lands; the second is placed
-      // in the content as the first edit left it.
       expect(login.hunks.every((h) => h.numbered), isTrue);
     });
   });
 }
 
-/// One model request that decoded [output] tokens over [decoding]; no usage
-/// when [output] is null, no first token when [firstToken] is false.
 TurnTrace _modelTrace({
   int turn = 1,
   int? output = 300,
@@ -254,7 +242,6 @@ TurnTrace _modelTrace({
   );
 }
 
-/// `knownPricing` stays empty until DeepSeek's prices are in the repo.
 bool get knownPricingIsEmpty =>
     turnCostLabel(
       TurnTrace(

@@ -1,5 +1,3 @@
-// The elapsed gesture time belongs to the click before the F2 queue, not to
-// runNativeTap's eventual dispatch. Uses the real NativePanel and effect path.
 import 'dart:async';
 import 'dart:convert';
 
@@ -125,7 +123,7 @@ class _FilePlatform implements NativeFilePlatform {
   @override
   Future<List<NativeSelectedFile>> pick(PickFileEffect effect) async {
     picks++;
-    return const []; // The chooser opens; the controlled user cancels it.
+    return const [];
   }
 
   @override

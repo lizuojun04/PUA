@@ -1,4 +1,3 @@
-// Test-only observer: the original O0 controller still drives all real tools.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -60,8 +59,6 @@ export function apply(ctx, config) {
         pause: paused.status, resume: resumed.status, result: result.status, invalid: invalid.status,
         unsupportedMethod: method.status, missingResult: absent.status, oversized: oversized.status };
       record.state = before.body; record.afterResume = resumed.body; record.exactStoredSessionData = true;
-      // Last observer action: the real owner closes, and the same authenticated
-      // read-only route must stop advertising reconciliation on its next GET.
       await ctx.ohosLifecycle.close();
       const closedCapabilities = await request(capabilityPath, { headers: { cookie } });
       assert.equal(closedCapabilities.status, 200); assert.equal(closedCapabilities.body.background.resume, 'none');

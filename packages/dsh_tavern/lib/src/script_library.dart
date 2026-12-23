@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'scripts.dart';
 
-/// One managed global script or folder, including fields unknown to this
-/// engine. Data and button rows are projected from their current bridge stores.
 final class TavernScriptLibraryEntry {
   TavernScriptLibraryEntry(Map<String, Object?> raw) : _raw = _copy(raw);
 
@@ -20,7 +18,6 @@ final class TavernScriptLibraryEntry {
   ]);
 }
 
-/// A script selected for the App to run. Reading this value never executes it.
 final class TavernRunnableScript {
   TavernRunnableScript({
     required this.owner,
@@ -39,8 +36,6 @@ final class TavernRunnableScript {
   final List<TavernScriptButton> buttons;
 }
 
-/// Global, current-preset, then character scripts, in each tree's order.
-/// A group without an explicit character has no character scripts.
 final class TavernChatScripts {
   TavernChatScripts({
     required this.chatId,

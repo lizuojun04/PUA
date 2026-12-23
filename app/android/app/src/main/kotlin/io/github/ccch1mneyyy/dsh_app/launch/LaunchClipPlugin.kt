@@ -26,28 +26,12 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.concurrent.thread
 
-/**
- * The app's clips (app/lib/launch/launch_video.dart): MethodChannel `dsh/launch_clip`. Media3's
- * ExoPlayer onto a Flutter texture: a custom launch screen's clip, played once (the last frame
- * stays), and a video wallpaper, looping without a seam (the next round is buffered before the end).
- *
- * - `probe {path, poster}` → `{durationMs, width, height, audio}` (rotation applied; `audio`: it has
- *   a sound track) and the first frame written as a PNG at `poster`; null when it isn't a playable
- *   video.
- * - `open {path, loop, volume}` → `{texture, rotation}` once prepared and the texture rotation is
- *   known. `volume` 0–1; heard only with the ringer on (silent and vibrate keep it quiet, also when
- *   switched while it plays), mixed with whatever else plays (no audio focus taken).
- * - `play {texture}` (again after `pause`: resumes); native → Dart `showing {texture}` at the first
- *   frame drawn, `done {texture}` at the end (never, looping).
- * - `pause {texture}`, `volume {texture, volume}`, `close {texture}`.
- */
 class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var methods: MethodChannel
     private lateinit var textures: TextureRegistry
     private var audio: AudioManager? = null
     private var context: Context? = null
 
-    /** The ringer switched to silent, vibrate or back: every clip's volume follows it. */
     private val ringer = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             for (clip in clips.values) applyVolume(clip)
@@ -60,7 +44,6 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         var prepared = false
         var volume = 0f
 
-        /** Its first frame is on the texture (ExoPlayer draws it once ready, before it plays). */
         var rendered = false
     }
 
@@ -110,8 +93,6 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "play" -> {
                 val clip = clips[call.argument<Number>("texture")?.toLong() ?: -1L]
                 if (clip != null) {
-                    // The ringer may have changed since it was opened or paused. Asked before it is
-                    // ready, it starts once it is.
                     applyVolume(clip)
                     clip.player.play()
                 }
@@ -138,7 +119,6 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    /** [Clip.volume], or nothing with the ringer on silent or vibrate. */
     private fun applyVolume(clip: Clip) {
         val heard = audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL
         val v = if (heard) clip.volume.coerceIn(0f, 1f) else 0f
@@ -152,7 +132,6 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
         val app = context ?: return result.success(null)
         val producer = textures.createSurfaceProducer()
-        // Mixed with whatever else plays: no audio focus taken.
         val player = ExoPlayer.Builder(app)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
@@ -175,8 +154,6 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             } else {
                 LaunchClips.rotation(player.videoFormat?.rotationDegrees ?: 0)
             }
-            // Report whether the first frame is already on the texture inside the open reply so
-            // Dart cannot miss an early `showing` callback while registering its listener.
             answer(mapOf("texture" to id, "rotation" to angle, "showing" to clip.rendered))
         }
         try {
@@ -197,8 +174,6 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     if (size.width <= 0 || size.height <= 0) return
                     val resized = producer.width != size.width || producer.height != size.height
                     producer.setSize(size.width, size.height)
-                    // ImageReaderSurfaceProducer marks createNewReader=true on setSize; re-bind the
-                    // updated Surface so ExoPlayer stops rendering into the initial 1x1 ImageReader.
                     if (resized && !producer.handlesCropAndRotation()) {
                         player.setVideoSurface(producer.surface)
                     }
@@ -206,7 +181,6 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
                 override fun onRenderedFirstFrame() {
                     clip.rendered = true
-                    // Before the answer nobody listens for this texture yet: publish() includes it.
                     if (answered) methods.invokeMethod("showing", mapOf("texture" to id))
                 }
 
@@ -216,7 +190,6 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                             clip.prepared = true
                             publish()
                         }
-                        // Played once to its end (a looping one never gets here).
                         Player.STATE_ENDED -> methods.invokeMethod("done", mapOf("texture" to id))
                         else -> {}
                     }
@@ -270,16 +243,12 @@ class LaunchClipPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 }
 
-/** Pure parts of [LaunchClipPlugin], unit-tested on the JVM. */
 internal object LaunchClips {
-    /** The poster's long side at most: a phone screen's. */
     private const val POSTER_SIDE = 1440
 
-    /** The frame as shown: a quarter turn swaps the stored width and height. */
     fun shown(width: Int, height: Int, rotation: Int): Pair<Int, Int> =
         if (rotation(rotation) == 90 || rotation(rotation) == 270) height to width else width to height
 
-    /** Normalized clockwise video rotation in quarter turns (0, 90, 180, 270). */
     fun rotation(degrees: Int): Int = when (((degrees % 360) + 360) % 360) {
         90 -> 90
         180 -> 180

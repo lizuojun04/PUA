@@ -1,5 +1,3 @@
-// Actual boot, Loader, resolution service and HMR, with a private HTTP registry
-// and the caller's real pnpm executable. No package/update method is replaced.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -154,8 +152,6 @@ export async function openUpdateRuntime({ scenario, initialEnabled = true, holdC
     assert.equal(original(original(manager).ownerContext.get('hmr')), hmr);
     for (const callback of ready) callback();
     await hmr.applicationReady;
-    // Initial file-watch notifications can still be queued after readiness.
-    // Let their real reconciliation finish before the scenario or disposal.
     await hmr.runExclusive(async () => {});
     ctx.on('plugin-manager/update-state', state => operationEvents.push({ type: 'update', ...state }));
     ctx.on('plugin-manager/install-state', state => operationEvents.push({ type: 'install', ...state }));

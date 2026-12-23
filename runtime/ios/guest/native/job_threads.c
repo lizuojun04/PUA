@@ -38,9 +38,6 @@ static void *entry(void *argument) {
   void *arg = r->argument;
   uint64_t id = m->current;
   pthread_mutex_unlock(&m->lock);
-  // Guest-created pipes/sockets also write through upstream realfs/sock ops.
-  // Block host SIGPIPE for the lifetime of our dedicated native thread; guest
-  // EPIPE/signal semantics remain in the emulated kernel. No global disposition.
   sigset_t block;
   sigemptyset(&block); sigaddset(&block, SIGPIPE);
   if (pthread_sigmask(SIG_BLOCK, &block, NULL)) {
@@ -67,8 +64,6 @@ static void *reap(void *argument) {
     if (!m->head)
       m->tail = NULL;
     pthread_mutex_unlock(&m->lock);
-    // Join returns after pthread cleanup handlers AND TLS destructors, unlike
-    // exit_hook.
     int result = pthread_join(r->thread, NULL);
     pthread_mutex_lock(&m->lock);
     if (result) {
@@ -157,7 +152,6 @@ int dsh_job_threads_spawn(dsh_job_threads *m, uint64_t id, pthread_t *out,
     free(r);
     return EAGAIN;
   }
-  // The new thread blocks on this same lock until its identity is published.
   int e = pthread_create(&r->thread, NULL, entry, r);
   if (e) {
     pthread_mutex_unlock(&m->lock);

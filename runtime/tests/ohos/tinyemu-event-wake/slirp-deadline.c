@@ -1,5 +1,3 @@
-/* 1247 actual slirp deadline component. Explicit frames/clock/output capacity.
- * Original branch has no new helper; its existing TCP poll red stays separate. */
 #define main saved_tcp_wire_main
 #define slirp_output saved_tcp_wire_output
 #define slirp_can_output saved_tcp_wire_can_output
@@ -13,7 +11,7 @@ static unsigned udp_packets;
 static int output_ready = 1;
 int slirp_can_output(void *opaque)
 {
-    (void)opaque; return output_ready; /* Explicit VirtIO capacity boundary. */
+    (void)opaque; return output_ready;
 }
 void slirp_output(void *opaque, const uint8_t *bytes, int length)
 {
@@ -22,12 +20,8 @@ void slirp_output(void *opaque, const uint8_t *bytes, int length)
         udp_packets++;
 }
 
-/* Inclusion exposes private stamps to this study without a production API. */
 #include SLIRP_STUDY_SOURCE
 
-/* Candidate arithmetic only: same monotonic epoch, duration in ms, fresh us.
- * No absolute deadline addition; positive fixed durations bound multiplication.
- * For original 32-bit stamps this is intentionally NOT sufficient at high uptime. */
 static unsigned study_remaining_us(uint64_t now_us, uint64_t started_ms,
                                    uint32_t duration_ms, unsigned cap_us)
 {
@@ -146,7 +140,7 @@ static Slirp *udp_pair(uint64_t base, int *peer, struct socket **socket_out,
     char bytes[8]; size = sizeof(*actual_source);
     assert(recvfrom(*peer, bytes, sizeof(bytes), MSG_DONTWAIT, (void *)actual_source, &size) == 4);
     assert(!memcmp(bytes, "ping", 4));
-    fill(s); clock_at(s, base); /* Existing UDP-only do_slowtimo is retained. */
+    fill(s); clock_at(s, base);
     return s;
 }
 
@@ -160,7 +154,6 @@ static int udp_expiry_case(void)
     assert(s->udb.so_next == so && fcntl(descriptor, F_GETFD) >= 0);
     unsigned stale = study_wait_us(s, udp_curtime_ms * 1000, 10000);
     unsigned fresh = study_wait_us(s, (base + SO_EXPIRE) * 1000, 10000);
-    /* A fresh read does not mutate curtime / UDP arming history. */
     assert(udp_curtime_ms == base + SO_EXPIRE - 1);
     fill(s); int stale_retained = s->udb.so_next == so;
     clock_at(s, base + SO_EXPIRE); fill(s);
@@ -211,7 +204,7 @@ static int queued_case(void)
     int ready_after_drain = select(highest + 1, &r, &w, &e, &tv);
     assert(ready_after_drain == 0);
     unsigned blocked_wait = study_wait_us(s, 1000000, 10000);
-    output_ready = 1; /* Explicit equivalent of guest publishing RX capacity. */
+    output_ready = 1;
     unsigned ready_wait = study_wait_us(s, 1000000, 10000);
     slirp_select_poll(s, &r, &w, &e, 1);
     int passed = blocked_wait == 10000 && ready_wait == 0 && udp_packets == 1
@@ -252,7 +245,6 @@ static int empty_case(void)
     Slirp *s = new_slirp(); clock_at(s, UINT64_C(0x200000000)); fill(s);
     unsigned wait = study_wait_us(s, udp_curtime_ms * 1000, 10000);
     int passed = !do_slowtimo && !fasttimo_pending && wait == 10000;
-    /* Fresh-us helper honours a fractional millisecond; no forced ceil. */
     unsigned fractional = study_remaining_us(1000500, 1000, 2, 10000);
     assert(fractional == 1500);
     printf("{\"case\":\"no-active-timer\",\"waitUs\":%u,\"fractionalRemainingUs\":%u,\"passed\":%s}\n", wait, fractional, passed ? "true" : "false");

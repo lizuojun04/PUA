@@ -1,9 +1,3 @@
-// The viewer page inside the app (replay_viewer.g.dart) is built from
-// site/share/viewer.{js,css,html} by app/tool/make_replay_viewer.py; this
-// fails when the sources changed and the tool wasn't run.
-//
-//   flutter test test/share_code/replay_viewer_sync_test.dart
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,7 +40,6 @@ void main() {
     ).firstMatch(html)!;
     expect(block.group(1), isNot(contains('<')));
     expect(jsonDecode(block.group(1)!), jsonDecode(file));
-    // The script after it is the same one the hash pins.
     expect('<script>'.allMatches(html).length, 1);
   });
 }

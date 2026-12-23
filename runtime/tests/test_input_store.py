@@ -134,7 +134,6 @@ class InputStoreTest(unittest.TestCase):
             missing.write_bytes(raw)
         for path in defaults:
             path.unlink()
-        # Explicit selection replaces default npm locks; it is not a full-default claim.
         self.assertEqual(len(store.inventory(repo, [selected])), 63)
 
     def test_collect_original_bytes_under_extensionless_digest_name(self):

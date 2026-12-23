@@ -1,13 +1,3 @@
-// Full-screen dsh-ui pieces (dsh_ui_fullscreen*.dart): which pieces offer it,
-// the key's touch target and how it shares a drag with the plot under it,
-// opening and closing (close key, system back, reduced motion, turning the
-// phone meanwhile), a plot zoomed, panned and reset with its curves sampled
-// again for the window (a near-flat one too), a pinch that never flicks, a
-// table whose header row and first column stay put, and short pages (on its
-// side, large text) that scroll rather than squeeze a chart or plot. Inline:
-// a plot parsed again unchanged does not glide, a table that grows past the
-// key's limit keeps its scroll.
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -42,8 +32,6 @@ final parabola = only<DshUiPlot>({
   ],
 });
 
-/// One curve: no key above the plot, so the plot starts right under the
-/// expand key's band.
 final single = only<DshUiPlot>({
   'v': 2,
   'type': 'plot',
@@ -59,7 +47,6 @@ DshUiTable table(int columns, int rows) => only<DshUiTable>({
   ],
 });
 
-/// The page under test: [child] in a card-like column, or a key that opens [node].
 Future<void> pumpPage(WidgetTester tester, Widget child) async {
   usePhoneView(tester);
   await tester.pumpWidget(
@@ -86,21 +73,18 @@ Future<void> openDirect(WidgetTester tester, DshUiNode node) async {
 DshUiPlotZoomController zoomOf(WidgetTester tester) =>
     tester.widget<DshUiPlotZoom>(find.byType(DshUiPlotZoom)).controller!;
 
-/// Turns the phone on its side and doubles the text.
 void useShortPage(WidgetTester tester) {
   tester.view.physicalSize = const Size(1688, 780);
   tester.platformDispatcher.textScaleFactorTestValue = 2;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-/// The scroll of a full-screen chart's or plot's page.
 ScrollPosition pageScroll(WidgetTester tester) => tester
     .state<ScrollableState>(
       find.descendant(of: find.byType(DshUiFullscreenFill), matching: find.byType(Scrollable)).first,
     )
     .position;
 
-/// Where a full-screen plot draws (its painter's box).
 Finder plotDrawing() => find.byWidgetPredicate((w) => w is CustomPaint && '${w.painter.runtimeType}' == '_PlotPainter');
 
 void main() {
@@ -126,7 +110,6 @@ void main() {
   });
 
   test('a plot reads its curves exactly, past its range, within their own domain', () {
-    // k is the card's data when the plot was made.
     expect(parabola.yOf(0, 10), 200);
     expect(parabola.yOf(0, -0.5), 0.5);
     expect(parabola.yOf(1, 1.5), 1.5);
@@ -148,7 +131,6 @@ void main() {
     expect(size.width, greaterThanOrEqualTo(44));
     expect(size.height, greaterThanOrEqualTo(44));
 
-    // From the part of the key's square that lies over the plot, sideways.
     final start = tester.getRect(key).bottomCenter - const Offset(0, 6);
     final drag = await tester.startGesture(start);
     for (var i = 0; i < 6; i++) {
@@ -209,7 +191,6 @@ void main() {
     final home = zoom.window!;
     expect(zoom.moved, isFalse);
 
-    // Fingers side by side, spreading: x zooms in, y stays.
     final center = tester.getCenter(find.byType(DshUiPlotZoom));
     final a = await tester.startGesture(center - const Offset(40, 0), pointer: 1);
     final b = await tester.startGesture(center + const Offset(40, 0), pointer: 2);
@@ -224,17 +205,14 @@ void main() {
 
     final zoomed = zoom.window!;
     expect(zoom.moved, isTrue);
-    // The spread before the pinch is claimed does not count.
     expect(zoomed.x1 - zoomed.x0, lessThan((home.x1 - home.x0) * 0.6));
     expect(zoomed.y0, closeTo(home.y0, 1e-9));
     expect(zoomed.y1, closeTo(home.y1, 1e-9));
-    // Sampled anew around the window, not over the plot's own range.
     final (from, to) = zoom.sampled!;
     expect(from, lessThanOrEqualTo(zoomed.x0));
     expect(to, greaterThanOrEqualTo(zoomed.x1));
     expect(to - from, closeTo(2 * (zoomed.x1 - zoomed.x0), 1e-9));
 
-    // A one-finger drag pans: content follows the finger.
     await tester.dragFrom(center, const Offset(120, 0));
     await tester.pumpAndSettle();
     final panned = zoom.window!;
@@ -243,12 +221,10 @@ void main() {
     final (pannedFrom, _) = zoom.sampled!;
     expect(pannedFrom, lessThanOrEqualTo(panned.x0));
 
-    // A tap reads the curves there, exactly.
     await tester.tapAt(center);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('x = '), findsOneWidget);
 
-    // Double-tap: back home.
     await tester.tapAt(center);
     await tester.pump(const Duration(milliseconds: 60));
     await tester.tapAt(center);
@@ -270,7 +246,6 @@ void main() {
 
     await tester.dragFrom(const Offset(250, 500), const Offset(0, -300));
     await tester.pumpAndSettle();
-    // The scrolling copy went up; the pinned one did not.
     expect(tops('列3'), contains(headerTop));
     expect(tops('列3').any((t) => t < headerTop), isTrue);
 
@@ -288,7 +263,6 @@ void main() {
     var ms = 0;
     Duration tick() => Duration(milliseconds: ms += 8);
 
-    // One finger, fast: the window carries on after it lifts.
     final one = await tester.startGesture(center, pointer: 1);
     for (var i = 0; i < 8; i++) {
       await one.moveBy(const Offset(30, 0), timeStamp: tick());
@@ -301,8 +275,6 @@ void main() {
     expect(zoom.window!.x0, lessThan(flung.x0));
     await tester.pumpAndSettle();
 
-    // Two fingers spread, one lifts, the other moves on as fast and lifts:
-    // the window stays where the fingers left it.
     final a = await tester.startGesture(center - const Offset(40, 0), pointer: 2);
     final b = await tester.startGesture(center + const Offset(40, 0), pointer: 3);
     for (var i = 0; i < 6; i++) {
@@ -396,7 +368,6 @@ void main() {
     await tester.pumpAndSettle();
     final card = tester.getRect(find.byType(TextButton));
     final screen = Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
-    // Every edge on its way from the card to the screen's, equally far.
     double t(double now, double from, double to) => (now - from) / (to - from);
     final left = t(panel.left, card.left, screen.left);
     expect(t(panel.top, card.top, screen.top), closeTo(left, 0.02));
@@ -497,7 +468,6 @@ void main() {
     expect(tester.getRect(view).bottom, lessThanOrEqualTo(viewport.bottom));
     expect(tester.getRect(find.textContaining('五个月')).bottom, lessThanOrEqualTo(viewport.bottom + 0.5));
 
-    // Upright, normal text: it fills the page, nothing to scroll.
     tester.platformDispatcher.clearTextScaleFactorTestValue();
     tester.view.physicalSize = const Size(780, 1688);
     await tester.pumpAndSettle();
@@ -603,7 +573,6 @@ void main() {
     final before = zoom.window!;
 
     final center = tester.getCenter(find.byType(DshUiPlotZoom));
-    // Initial pan flips controller.moved false -> true once (parent shows Reset button).
     await tester.dragFrom(center, const Offset(40, 0));
     await tester.pumpAndSettle();
     expect(zoom.moved, isTrue);

@@ -1,13 +1,9 @@
-// Adapted from SillyTavern src/prompt-converters.js (AGPL-3.0).
-// Source commit: 7e8663cd9c184a550b37238218bdd32c6efc68e9 (1.19.0).
 import 'dart:convert';
 import 'dart:math';
 
 import 'preset.dart';
 import 'prompt_types.dart';
 
-/// ST's user-selected prompt conversion, before provider-specific conversion.
-/// Unknown/none modes leave the sequence unchanged, as ST's switch does.
 List<PromptSegment> postProcessPrompt(
   List<PromptSegment> input,
   String mode, {
@@ -117,8 +113,6 @@ List<PromptSegment> _mergeMessages(
         !(separateLast && index == input.length - 1) &&
         merged.last.message['role'] == message['role'] &&
         presetTruthy(text) &&
-        // Unlike ST 1.19 (which merges only content and drops later tool calls),
-        // preserve the message boundary and tool_calls metadata.
         !(tools && message['tool_calls'] is List && (message['tool_calls']! as List).isNotEmpty) &&
         message['role'] != 'tool') {
       final previous = merged.removeLast();

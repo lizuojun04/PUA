@@ -18,8 +18,6 @@ async function withService(value, fn) {
 }
 const publish = () => { throw new Error('capability reads must never publish'); };
 
-// These malformed/legacy declarations are explicit test inputs; the separate
-// SIGKILL integration suite reads a real installed service in fresh processes.
 test('absent and older v1 services report unknown without inventing support', async () => {
   await withService(undefined, () => assert.deepEqual(readPublicationCapabilities(), unknown));
   await withService(Object.freeze({ protocolVersion: 1, publish }), () => assert.deepEqual(readPublicationCapabilities(), unknown));

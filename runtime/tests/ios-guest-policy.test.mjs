@@ -45,7 +45,6 @@ for (const mode of ['read-only', 'workspace-write', 'danger-full-access']) {
     const { workspace, temporary, outside, requests, execute } = fixture(t);
     const policy = Object.freeze({ mode, workspaceRoot: workspace });
     const { result } = await execute(policy, {
-      // Neither caller hints nor environment entries can add a host mount.
       temporaryRoot: outside, env: { HOME: outside, TMPDIR: outside, PATH: outside },
     });
     assert.equal(result.exitCode, 0);

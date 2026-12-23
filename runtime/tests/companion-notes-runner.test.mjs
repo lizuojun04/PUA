@@ -177,7 +177,7 @@ test('SOURCE_INTEGRATION actual hardlink followed by lost result is reconciled w
 test('SOURCE_INTEGRATION failed publication projects unknown and never silently retries the link', async t => {
   const f = await fixture(t, {link: async () => {throw Object.assign(new Error('unsupported'), {code: 'ENOTSUP'});}});
   await launch(f); await until(() => snapshot(f).state === 'unknown', 'unknown publication');
-  await f.store.create(f.body); // exact original replay may reconcile, never issue another link
+  await f.store.create(f.body);
   await f.store.stop();
   assert.equal(f.counters.links, 1); assert.equal(snapshot(f).steps.at(-1).state, 'unknown');
   assert(f.store.read(f.body.taskId).notes['1'].publicationAttempted);

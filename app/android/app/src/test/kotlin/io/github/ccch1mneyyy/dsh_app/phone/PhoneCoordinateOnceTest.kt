@@ -7,7 +7,6 @@ import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core, Gate, Tasks and observation ledger; the image and physical driver are test ports. */
 class PhoneCoordinateOnceTest {
     private class Fixture(val which: PhoneScreen) : AutoCloseable {
         val tasks = PhoneTasks()

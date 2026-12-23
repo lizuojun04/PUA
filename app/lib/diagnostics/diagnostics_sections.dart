@@ -4,8 +4,6 @@ import 'diagnostics_bundle.dart';
 import 'diagnostics_channel.dart';
 import 'redact.dart';
 
-/// Only these content-free facts may be sent by automatic analysis. Manual
-/// exports retain their existing, broader collection and consent boundary.
 Map<String, Object?> diagnosticsAnalysisFacts(DiagnosticsSnapshot s) {
   Object? fact(Object? value) => value is num || value is bool
       ? value
@@ -44,8 +42,6 @@ Map<String, Object?> diagnosticsAnalysisFacts(DiagnosticsSnapshot s) {
 
 const diagnosticsSectionBytes = 16 * 1024;
 
-/// Each MCP section is independently bounded. JSON stays parseable even when
-/// old observations must be dropped; a long log cannot hide crash evidence.
 Map<String, String> diagnosticsSections(DiagnosticsSnapshot s) {
   final at = s.at.toUtc().toIso8601String();
   final evidence = diagnosticEvidenceFacts(s.native.evidence);
@@ -96,7 +92,6 @@ String _boundedLog(List<String> lines, String at) {
   final retained = <String>[];
   var bytes = 0;
   var truncated = false;
-  // A fixed line count also bounds redaction work on old engine output.
   for (final line in lines.reversed.take(200)) {
     final redacted = redactDiagnostics(line);
     final size = utf8.encode(redacted).length + 1;

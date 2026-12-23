@@ -1,13 +1,3 @@
-// The picture a submission shows in the workshop, on the 投稿 form.
-//
-// A pixel pet's is cut by the workshop from the first frame of its idle
-// animation; the form can show the matching local thumbnail. Theme covers are generated locally or picked by the person. setPreview drops
-// the packed result and takes back the rights tick, but leaves form text alone.
-//
-// The state layer keeps a cover's bytes to itself, so the page holds its own
-// copy just to draw the thumbnail ([WorkshopCover]); that copy is only shown
-// while it is the one the state layer has.
-
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -30,10 +20,8 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'workshop_publish_text.dart';
 
-/// The input given to the publisher and the same bytes for the thumbnail.
 typedef WorkshopCover = ({WorkshopPreviewInput input, Uint8List bytes});
 
-/// Picks an image and returns its upload-ready PNG, or null on cancellation.
 final workshopCoverPickerProvider = Provider<Future<Uint8List?> Function()>(
   (ref) => () async {
     final picked = await FilePicker.pickFile(type: FileType.image);
@@ -42,12 +30,9 @@ final workshopCoverPickerProvider = Provider<Future<Uint8List?> Function()>(
   },
 );
 
-/// Whether this workshop takes a picture with a submission of [kind].
 bool workshopTakesPreview(WorkshopAccessState access, String kind) =>
     access.capabilities?.preview?.sources.contains(workshopPreviewSources[kind]) ?? false;
 
-/// Hands [preview] (null: no picture) to the state layer. A refusal leaves
-/// everything as it was and is said once, in a notice.
 bool workshopPublishSetPreview(BuildContext context, WidgetRef ref, WorkshopPreviewInput? preview) {
   if (ref.read(workshopPublishProvider.notifier).setPreview(preview)) return true;
   final l10n = context.l10n;
@@ -56,9 +41,6 @@ bool workshopPublishSetPreview(BuildContext context, WidgetRef ref, WorkshopPrev
   return false;
 }
 
-/// A cover in the item's square (the shape of `WorkshopEntryAvatar`). Without
-/// [bytes] — the page was opened again and no longer has them — or when they
-/// cannot be drawn, a picture glyph stands in.
 class WorkshopCoverThumb extends StatelessWidget {
   const WorkshopCoverThumb({super.key, required this.bytes, this.size = 64, this.pixelArt = false});
 
@@ -102,9 +84,6 @@ class WorkshopCoverThumb extends StatelessWidget {
   }
 }
 
-/// The form's 「预览图」 (a pet) or 「封面」 (a theme) group. Absent when
-/// the workshop takes no picture for this kind — unless one is already set,
-/// which must stay removable.
 class WorkshopPublishPreviewGroup extends ConsumerStatefulWidget {
   const WorkshopPublishPreviewGroup({
     super.key,
@@ -115,13 +94,10 @@ class WorkshopPublishPreviewGroup extends ConsumerStatefulWidget {
     this.enabled = true,
   });
 
-  /// The source as the state layer has it now, with its picture.
   final WorkshopPublishSource source;
 
-  /// The page's copy of the cover in [source], when it has one.
   final WorkshopCover? cover;
 
-  /// The state layer took another cover, or none.
   final ValueChanged<WorkshopCover?> onCover;
   final bool generatingCover, enabled;
 
@@ -130,8 +106,6 @@ class WorkshopPublishPreviewGroup extends ConsumerStatefulWidget {
 }
 
 class _WorkshopPublishPreviewGroupState extends ConsumerState<WorkshopPublishPreviewGroup> {
-  /// Why the last picked file was not taken, as a stable code ('' when it
-  /// could not be read at all).
   String? _problem;
   bool _picking = false;
 
@@ -155,7 +129,6 @@ class _WorkshopPublishPreviewGroupState extends ConsumerState<WorkshopPublishPre
     }
     if (!mounted) return;
     if (cover == null) {
-      // Closed without picking: what was said before still stands.
       if (problem != null) setState(() => _problem = problem);
       return;
     }
@@ -287,14 +260,11 @@ class _WorkshopPublishPreviewGroupState extends ConsumerState<WorkshopPublishPre
   }
 }
 
-/// The packed result's 「预览图」 row: what picture, if any, will be public
-/// with it. [source] is the prepared metadata's preview source.
 class WorkshopPublishPreviewRow extends StatelessWidget {
   const WorkshopPublishPreviewRow({super.key, required this.source, this.cover});
 
   final String? source;
 
-  /// The page's copy of the cover that was packed, when it has one.
   final WorkshopCover? cover;
 
   @override

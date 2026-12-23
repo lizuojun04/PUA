@@ -19,7 +19,7 @@ const tools = [
   tool('mcp_configure', 'Replace arguments of your private package. The user configures credentials in the app.',
     { ...named, ...args }, ['name','args']),
   tool('mcp_uninstall', 'Remove a private MCP you installed, only when the user requests removal.', named, ['name']),
-  tool('mcp_tools', 'List tools on a granted server, including previous installs. Use the native tools for peers and phone.', named, ['name']),
+  tool('mcp_tools', 'List tools on a granted server, including previous installs. Use the native phone tools for device access.', named, ['name']),
   tool('mcp_call', 'Call a tool on a server granted to this session, including previous installs.',
     { ...named, tool: string, arguments: object }, ['name','tool']),
 ];
@@ -65,8 +65,6 @@ export function mcpManager(access, connectors) {
             Object.keys(input).some(k => !Object.hasOwn(spec.properties, k))) throw new Error('mcp-invalid');
         if (op === 'mcp_search') return result(await search(input.query.trim(), signal));
         if (op === 'mcp_tools' || op === 'mcp_call') {
-          // Direct servers and discovery calls go through the same live ACL
-          // and the same revision snapshot in McpAccess.lend().
           if (typeof name !== 'string') throw new Error('mcp-invalid');
           if (op === 'mcp_tools') return result(await invoke(name, 'tools/list', {}));
           return await invoke(name, 'tools/call', { name: input.tool, arguments: input.arguments });
@@ -74,7 +72,7 @@ export function mcpManager(access, connectors) {
         const rows = (await access.list()).servers.filter(row => row.agents.includes(actor));
         if (op === 'mcp_list') return result(rows.map(row => ({
           name: row.name, source: row.source, package: row.packageName, version: row.packageVersion,
-          access: !attached(row) ? 'new-session' : ['peers', 'phone'].includes(row.name) ? 'direct-only' : 'granted',
+          access: !attached(row) ? 'new-session' : row.name === 'phone' ? 'direct-only' : 'granted',
           manageable: row.manageable && row.origin === actor && row.agents.length === 1,
         })));
         let settings, revision;
@@ -119,7 +117,7 @@ export function mcpManager(access, connectors) {
           if (row && !attached(row)) {
             return result({ code, next: 'Access granted after this session opened. Start a new conversation to use it.' }, true);
           }
-          if (row && ['peers', 'phone'].includes(row.name)) {
+          if (row && row.name === 'phone') {
             return result({ code, next: 'Use the dedicated direct tools for this server.' }, true);
           }
         }

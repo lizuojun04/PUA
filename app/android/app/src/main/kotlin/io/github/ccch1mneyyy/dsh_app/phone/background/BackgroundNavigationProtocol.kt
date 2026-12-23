@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Fixed private relation; model arguments never choose a native selector or register an App. */
 internal object BackgroundNavigationProtocol {
     const val DESCRIPTOR = "markor-navigation-v1"
     const val PACKAGE = "net.gsantner.markor"

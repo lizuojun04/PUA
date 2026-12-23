@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.files.saf
 
 import java.io.Closeable
 
-/** An opened ordinary inode. Name changes cannot redirect these operations. */
 interface SafFileHandle : Closeable {
     val canReadPrefix: Boolean get() = true
     fun stat(): SafStat

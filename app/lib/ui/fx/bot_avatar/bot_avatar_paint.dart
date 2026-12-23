@@ -1,11 +1,5 @@
 // Portions derived from Libraries.dev Bot avatars (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-/* The renderer (the author's draw.ts). The body is a stack of copies of its
-   outline along a depth axis with a pillow profile, each projected with the
-   head's yaw and pitch, so the stack reads as a rounded solid that turns,
-   flips and shows its side — or, in plastic and fabric, the material's
-   inflated relief. The face lives on a sphere behind the front and follows
-   it; the whirl rings a spinning body. */
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -23,26 +17,18 @@ import 'bot_avatar_outline.dart';
 import 'bot_avatar_plastic.dart';
 import 'bot_avatar_types.dart';
 
-/// The canvas is drawn larger than the avatar's box, so a hop or a flip can
-/// leave the box without being clipped.
 const botAvatarOverscan = 1.5;
 
-/// The body's centre sits this fraction of the box below the canvas centre:
-/// hops and flips need the room above, not below.
 const botAvatarRise = 0.1;
 
-/* Copies through the depth, and the stock half-depth in body units. */
 const _slices = 17;
 const _halfDepth = 15.0;
-/* Cap scale at the ends of the pillow, at the stock rim width. */
 const _capScale = 0.9;
 double _profile(double z, double cap) => cap + (1 - cap) * math.sqrt(math.max(0, 1 - z * z));
 
-/* Big, plain dark eyes: they carry the face at 24px. */
 const _eyeGap = 25.0;
 const _eyeRx = 6.3;
 
-/// The stock outlines, parsed once.
 final Map<String, BotAvatarSolid> _solids = {};
 BotAvatarSolid _solid(String key, String d) => _solids.putIfAbsent(key, () {
   final o = BotAvatarOutline.parse(d);
@@ -60,7 +46,6 @@ List<BotAvatarSolid> _parts(BotAvatarType type) => _partSolids.putIfAbsent(type,
   ];
 });
 
-/// The light each material looks its best in where the look leaves it.
 class _LightDefaults {
   const _LightDefaults(this.shadow, this.highlight, this.light, this.rim, this.spread);
   final double shadow;
@@ -73,7 +58,6 @@ class _LightDefaults {
 const _fabricLight = _LightDefaults(1.15, 1.45, 295, 0.6, 1.6);
 const _otherLight = _LightDefaults(0.35, 1.3, 300, 0.5, 1.55);
 
-/// Everything that decides how an avatar looks (not how it moves).
 class BotAvatarLook {
   BotAvatarLook({
     required this.type,
@@ -112,24 +96,20 @@ class BotAvatarLook {
 
   final BotAvatarType type;
 
-  /// The body colour, as drawn (brightness and saturation already applied).
   final Color color;
 
-  /// The face's ink: dark, or light on a dark body.
   final Color ink;
   final BotAvatarFace face;
   final BotAvatarShading shading;
   final double shadow;
   final double highlight;
 
-  /// Where the light comes from, degrees clockwise from the top.
   final double light;
   final double rim;
   final double spread;
   final double depth;
   final double roundness;
 
-  /// 0–1: how much colour the light keeps past the palette's full saturation.
   final double vivid;
   final double? backLight;
   final double lightFront;
@@ -146,10 +126,8 @@ class BotAvatarLook {
   BotAvatarSolid get solid => _solid(type.name, botAvatarShapes[type]!);
   List<BotAvatarSolid> get parts => _parts(type);
 
-  /// Whether the look is drawn on a baked material (plastic, fabric).
   bool get material => shading == BotAvatarShading.plastic || shading == BotAvatarShading.fabric;
 
-  /// A key for cached still frames: everything that changes the picture.
   String get id => [
     type.name,
     color.toARGB32(),
@@ -173,7 +151,6 @@ class BotAvatarLook {
   ].join('|');
 }
 
-/// Per avatar: the material's state for each outline it draws.
 class BotAvatarRenderState {
   final _plastic = <String, PlasticState>{};
 
@@ -227,9 +204,6 @@ _Palette _palette(Color color, double shadow, double highlight) {
 Float64List _m4(List<double> m) =>
     Float64List.fromList([m[0], m[1], 0, 0, m[2], m[3], 0, 0, 0, 0, 1, 0, m[4], m[5], 0, 1]);
 
-/* The whirl: one tapered trail on a tilted ring, made of the body's own
-   material — a translucent plastic tube in the body colour, lit from the same
-   light. The near half is drawn over the face, the far half behind. */
 const _whirlSegments = 34;
 const _whirlSpan = math.pi * 1.55;
 const _whirlRx = 57.0;
@@ -289,7 +263,6 @@ void _drawWhirl(Canvas canvas, BotAvatarPose pose, BotAvatarLook look, double lx
   canvas.restore();
 }
 
-/// Whether the look's material is baked for a box (the bakes start here).
 bool botAvatarReady(BotAvatarLook look, double box, double dpr) {
   if (!look.material) return true;
   final dev = box * math.min(2, dpr);
@@ -321,8 +294,6 @@ bool botAvatarReady(BotAvatarLook look, double box, double dpr) {
   return (math.sin(a), -math.cos(a));
 }
 
-/// Draws one frame. The canvas is `box × botAvatarOverscan` square with the
-/// body's centre `botAvatarRise × box` below its middle.
 void paintBotAvatar(
   Canvas canvas,
   double box,
@@ -344,14 +315,10 @@ void paintBotAvatar(
 
   final cy0 = math.cos(pose.yaw), sy = math.sin(pose.yaw);
   final cp0 = math.cos(pose.pitch), sp = math.sin(pose.pitch);
-  /* which cap faces the viewer: the front while this is positive */
   final facing = cy0 * cp0;
-  /* edge-on, every slice would thin to a line; a floor keeps it a solid */
   double floor(double v) => v.abs() < 0.22 ? (v < 0 ? -0.22 : 0.22) : v;
   final cy = floor(cy0), cp = floor(cp0);
 
-  /* body space: the box centre plus the pose's offset, its roll and squash
-     about the body's base, so a landing keeps the feet on the ground */
   final cr = math.cos(pose.roll), sr = math.sin(pose.roll), kx = pose.sx * s, ky = pose.sy * s;
   final lift = 50 * (1 - pose.sy) * s;
   final body = <double>[
@@ -375,7 +342,6 @@ void paintBotAvatar(
     backSoft: look.backSoftness,
   );
 
-  // Parts share this paint's plastic target, while each keeps its own fade.
   Float32List? plasticTarget;
   void fillPlastic(Float32List out, Frame frame) {
     final source = plasticTarget;
@@ -387,7 +353,6 @@ void paintBotAvatar(
     plasticTarget = out;
   }
 
-  /* plastic's hairline lays itself over the avatar's own pixels only */
   final layered = mode == BotAvatarShading.plastic && box * math.min(2, dpr) >= 256;
   if (layered) canvas.saveLayer(Rect.fromLTWH(0, 0, full, full), Paint());
 
@@ -480,8 +445,6 @@ void paintBotAvatar(
       canvas.restore();
       union?.addPath(solid.path, Offset.zero, matrix4: m);
     }
-    /* smooth: a soft shadow from the lower right and a light from the upper
-       left, laid over the whole form so nothing has an edge */
     if (union != null) {
       canvas.save();
       canvas.clipPath(union);
@@ -523,21 +486,16 @@ void paintBotAvatar(
     return false;
   }
 
-  /* the far half of the whirl sits behind everything */
   canvas.save();
   canvas.transform(_m4(body));
   _drawWhirl(canvas, pose, look, lx, ly, false);
   canvas.restore();
 
-  /* the thin parts first with a fraction of the depth, as moulded plastic */
   for (final p in look.parts) {
     drawSolid(p, halfDepth * 0.4, false);
   }
   final plasticDone = drawSolid(look.solid, halfDepth, true);
 
-  /* the face: each feature sits on a sphere behind the front, so a turn
-     slides it round the head; the cushion of plastic and fabric has no front
-     cap, so its outline is taken a little over halfway up the face */
   final preset = look.type.preset;
   final zf = facing >= 0 ? 1.0 : -1.0;
   final sf = plasticDone ? 1.0 : _profile(zf, cap);
@@ -559,25 +517,19 @@ void paintBotAvatar(
   canvas.transform(_m4(body));
   if (facing > -0.2) {
     canvas.save();
-    /* the face is printed on the front of the body, so it cannot leave it */
     canvas.clipPath(look.solid.path.transform(_m4([fm0, fm1, 0, fm3, fe, ffo])));
     canvas.translate(preset.faceX - 50, preset.faceY - 50);
     canvas.scale(preset.faceScale, preset.faceScale);
-    /* under a clear coat the print shows the gloss faintly through it */
     _drawFace(canvas, pose, look, mode == BotAvatarShading.plastic && plasticDone ? 0.93 : 1);
     canvas.restore();
   }
-  /* the near half of the whirl passes in front of the face */
   _drawWhirl(canvas, pose, look, lx, ly, true);
   canvas.restore();
   if (layered) canvas.restore();
 }
 
-/* Radius of the sphere the face is drawn on, in body units. */
 const _faceR = 30.0;
 
-/* A feature's place on the sphere: its screen offset, its foreshortening, and
-   how much it faces the viewer. */
 (double, double, double, double, double) _onSphere(double x, double y, double yaw, double pitch) {
   final lon = math.asin((x / _faceR).clamp(-1.0, 1.0)) + yaw;
   final lat = math.asin((-y / _faceR).clamp(-1.0, 1.0)) + pitch;
@@ -585,7 +537,6 @@ const _faceR = 30.0;
   return (_faceR * math.sin(lon) * cl, -_faceR * math.sin(lat), math.cos(lon), cl, math.cos(lon) * cl);
 }
 
-/* An eye's curve as a short polyline, cached by its numbers. */
 const _eyeSteps = 8;
 final _eyePaths = <int, Path>{};
 Path _eyePath(double x0, double y0, double cy) {
@@ -603,8 +554,6 @@ Path _eyePath(double x0, double y0, double cy) {
   return _eyePaths[key] = p;
 }
 
-/* The mouth's outline: corners at ±hw, a top edge and a bottom edge as cubics,
-   round caps of radius t0 at the corners. */
 final _mouthSin = math.sin(0.684), _mouthCos = math.cos(0.684);
 final _mouthPaths = <String, Path>{};
 Path _mouthPath(double hw0, double t00, double a0, double yt0, double ab0, double yb0) {
@@ -637,7 +586,6 @@ void _drawFace(Canvas canvas, BotAvatarPose pose, BotAvatarLook look, double pri
   final yaw = pose.yaw, pitch = pose.pitch;
   final paint = Paint();
 
-  /* place a feature: skip it once it has gone round the side */
   void at(double x, double y, void Function(Paint) fn) {
     final (qx, qy, qsx, qsy, qz) = _onSphere(x, y, yaw, pitch);
     if (qz <= 0.02) return;
@@ -649,8 +597,6 @@ void _drawFace(Canvas canvas, BotAvatarPose pose, BotAvatarLook look, double pri
     canvas.restore();
   }
 
-  /* each eye is one stroked curve — endpoints at ±x0,y0, a control at 0,cy,
-     width w, round caps — so a blend of the numbers is a real morph */
   double past(double v, double d) => v.abs() <= d ? 0 : (v.sign * (v.abs() - d)) / (1 - d);
   double clamp1(double v) => v.clamp(-1.0, 1.0);
   final up = past(clamp1(-pose.pitch / 0.26 - pose.lookY / 7), 0.34);
@@ -681,7 +627,6 @@ void _drawFace(Canvas canvas, BotAvatarPose pose, BotAvatarLook look, double pri
   }
 
   if (look.face == BotAvatarFace.mouth) {
-    /* one mouth for every state, so a switch morphs it */
     final kd = (0.6 + 0.4 * wd) * (1 + 0.06 * pose.breath);
     final kw = (0.6 + 0.4 * ww) * (1 + (0.25 * math.max(0.0, -pose.y)) / 26);
     final r = 2.7 * ws * (1 + 0.25 * pose.breath);

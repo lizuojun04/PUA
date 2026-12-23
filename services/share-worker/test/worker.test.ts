@@ -369,8 +369,6 @@ describe('delete', () => {
 });
 
 describe('pages', () => {
-  // The site is files served without the Worker; the Worker runs first only
-  // for its own routes and the files it hides.
   it('runs the Worker first only for its routes', () => {
     for (const p of ['/api/v1/c', '/api/usage/v1', '/api/github/stars', '/c/Ab3dE5gH9k', '/market/index.json', '/market',
       '/p/@scope/plugin', '/beta', '/beta/update.json', '/download', '/download/get', '/share', '/c.html', '/index.html']) {
@@ -472,14 +470,9 @@ describe('home page', () => {
 
   it('loads only what its policy allows, and every file it names is there', async () => {
     const page = site('index.html');
-    // No inline scripts or handlers (script-src 'self'), no <style> blocks
-    // (style-src-elem 'self'), nothing from another origin (img-src 'self').
     expect(page).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/i);
     expect(page).not.toMatch(/\son[a-z]+\s*=/i);
     expect(page).not.toMatch(/<style[\s>]/i);
-    // Every resource the page pulls in stays on this origin. Plain <a href>
-    // links may point anywhere: they are navigations, not loads, and the CSP
-    // does not govern where a click goes. The footer's friend links live there.
     const refs = [
       ...[...page.matchAll(/<(?:script|img)\b[^>]*\ssrc="([^"#][^"]*)"/gi)].map((m) => m[1]!),
       ...[...page.matchAll(/<link\b[^>]*\srel="(?:stylesheet|icon|apple-touch-icon)"[^>]*\shref="([^"#][^"]*)"/gi)].map((m) => m[1]!),

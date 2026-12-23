@@ -1,10 +1,3 @@
-// Hosts whose plugin-config list does not say who carries an entry — 0.9.9's
-// runtime r12 (no pua plugin-config routes: DSH's own settings/describe)
-// and a bridge before R7 — see exactly what they saw before the R7 changes:
-// the same entries, the same names (a row's own title), no read-only mark,
-// the same page titles and search results. This file only uses what the app
-// had before R7, so it runs unchanged against that code too.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -29,9 +22,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine_settings/support.dart';
 import 'support.dart';
 
-/// The voice-input kit before R7: three entries with settings (SenseVoice
-/// covered by an overlay, which such a Host only says once it is read),
-/// the translator and the weather plugin.
 MemoryPluginConfigApi _kit() => MemoryPluginConfigApi([
   MemoryPluginEntry(
     ns: 'speech-to-text',
@@ -48,7 +38,6 @@ MemoryPluginConfigApi _kit() => MemoryPluginConfigApi([
   weatherEntry(),
 ], writable: true);
 
-/// [configBundles] with the kit's rows and titles as the Host lists them.
 List<Object?> _kitBundles() => [
   for (final bundle in configBundles().cast<Map<String, Object?>>())
     if (bundle['name'] == '@deepseek-ai/dsh-experimental-voice-input-bundle')
@@ -76,23 +65,19 @@ List<Object?> _kitBundles() => [
 
 FakeSettingsHost _kitHost() => FakeSettingsHost()..bundles = _kitBundles();
 
-/// The titles of 设置 › 引擎参数's plugin rows, in order.
 List<String> _hubPlugins(WidgetTester tester) => [
   for (final tile in tester.widgetList<SettingsTile>(find.byType(SettingsTile)))
     if (tile.icon == AppIcons.plugin) tile.title ?? tile.spot!.title(lookupL10n(AppLocale.zhCN)),
 ];
 
-/// The 设置 rows of a bundle's sheet.
 List<String> _sheetRows(WidgetTester tester) => [
   for (final row in tester.widgetList<ListPageRow>(find.byType(ListPageRow)))
     if (row.icon == AppIcons.configure) row.title!,
 ];
 
-/// A bundle sheet's 设置 row titled [title] (its load status lists rows too).
 Finder _row(String title) =>
     find.byWidgetPredicate((w) => w is ListPageRow && w.icon == AppIcons.configure && w.title == title);
 
-/// A settings search result titled [title].
 Finder _result(String title) => find.byWidgetPredicate((w) => w is ListPageRow && w.title == title);
 
 Future<void> _openSheet(WidgetTester tester, PluginBundle bundle, List<Override> overrides) async {
@@ -172,7 +157,6 @@ void main() {
       await pumpConfigPage(tester, const PluginConfigPage(ns: 'speech-to-text-sensevoice'), _kit(), host: _kitHost());
       expect(find.text('SenseVoice 本地识别'), findsWidgets);
       expect(find.text('语音输入 · SenseVoice 本地识别'), findsNothing);
-      // The one-entry sample kit: its row's title too.
       await pumpConfigPage(tester, const PluginConfigPage(ns: 'translator'), sampleConfigApi());
       expect(find.text('翻译'), findsWidgets);
     });
@@ -221,8 +205,6 @@ void main() {
   });
 }
 
-/// Settings search, opened once the plugin settings were read (as from the
-/// hub).
 Future<void> _openSearch(WidgetTester tester) async {
   await pumpPage(
     tester,

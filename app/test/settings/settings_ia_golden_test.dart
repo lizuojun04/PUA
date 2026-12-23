@@ -1,9 +1,3 @@
-// Goldens of the regrouped settings:
-// the whole hub on a tall phone, with values in its rows, and the pages it
-// gained — 个性化, 界面, 隐私与分享, 关于 PUA — light and dark.
-//
-//   flutter test --update-goldens test/settings/settings_ia_golden_test.dart
-
 import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -32,7 +26,6 @@ import '../engine_settings/support.dart' as engine;
 import '../phone/support.dart' show FixedActiveHost, FixedHosts;
 import '../shell/golden_harness.dart';
 
-/// Pins the shown version so the baselines don't change with every release.
 class _FixedVersion extends AppUpdateController {
   @override
   AppUpdateState build() => super.build().copyWith(current: const AppVersion(1, 0, 2, build: 1));
@@ -49,8 +42,6 @@ List<Override> _local({bool autoApprove = false}) => [
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  // The whole hub at once: 完全权限 for new chats (warning), 后台运行 not yet
-  // allowed (warning), one saved SSH host.
   for (final brightness in Brightness.values) {
     final mode = brightness == Brightness.dark ? 'dark' : 'light';
     testWidgets('settings_hub_full ($mode)', (tester) async {
@@ -97,7 +88,6 @@ void main() {
 
   goldenBoth('about', () => const AboutPage(), overrides: _local);
 
-  // The two pages that also show the host's own settings.
   for (final (name, page) in [('interface', const InterfacePage()), ('privacy', const PrivacyPage())]) {
     for (final brightness in Brightness.values) {
       final mode = brightness == Brightness.dark ? 'dark' : 'light';
@@ -116,7 +106,6 @@ void main() {
   }
 }
 
-/// A guest file system that exists (个人偏好 shows only with one at hand).
 GuestFs tempGuestFs() {
   final dir = Directory.systemTemp.createTempSync('ia-guest-');
   return GuestFs(Directory('${dir.path}/rootfs')..createSync());

@@ -30,7 +30,6 @@ export const csv = (text) => [
   ),
 ];
 
-// Drafts belong to this invocation. Only an explicit submit may commit them.
 export async function form(ui, { title, values = {}, fields, submit, action, focus, save = 'Save' }) {
   let first, message, error;
   for (;;) {

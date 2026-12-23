@@ -4,7 +4,6 @@ import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import io.github.ccch1mneyyy.dsh_app.phone.SafetyRules
 
-/** SearchView's editor may expose AutoCompleteTextView; qualify its native parent, never its id. */
 internal object NativeSearchInput {
     fun matches(node: AccessibilityNodeInfo, imeSearch: Boolean = false): Boolean =
         try { knownSearchInput(node, imeSearch) } catch (_: Exception) { false }

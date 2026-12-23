@@ -17,7 +17,6 @@ def prepare_bridge_fixture(runtime, dsh, out):
     asset = native / 'assets/proof.png'
     asset.write_bytes((here / 'host-bridge-fixture/proof.png').read_bytes())
 
-    # Pre-existing private durable objects, not an OH image upload/codec success.
     image = asset.read_bytes()
     image_hash = hashlib.sha256(image).hexdigest()
     assert image[:8] == b'\x89PNG\r\n\x1a\n' and image[12:16] == b'IHDR' and image[16:24] == b'\0\0\0\x01\0\0\0\x01'
@@ -76,14 +75,11 @@ def prepare_bridge_fixture(runtime, dsh, out):
     manifest['dsh']['profile']['bundles'].append('pua-fixture-host-config-bundle')
     save(manifest_path, manifest)
     patch = profile / 'cordis.patch.yml'
-    # dsh-app-boot creates this commented empty template during --dump-config.
-    # Only that exact known template, or an already empty array, is eligible.
     default_empty = ('# Your patch layer for this dsh profile, applied after every bundle layer:\n'
                      '# a top-level YAML array of loader patch entries (id-targeted config\n'
                      '# overrides, disables, and insert lists; `!!js` expressions allowed).\n[]')
     assert not patch.exists() or patch.read_text().strip() in ['', '[]', default_empty], 'Never overwrite a nonempty profile'
     save(patch, [{'insert': [{'id': 'add12-owned-fixture', 'name': str(native / 'index.mjs')}]}])
-    # This fixture never inserts the bridge. Only the production Host profile may do so.
     modules = profile / 'node_modules'
     modules.mkdir(exist_ok=True)
     for name, target in [('pua-fixture-host-config', plugin), ('pua-fixture-host-config-bundle', bundle)]:

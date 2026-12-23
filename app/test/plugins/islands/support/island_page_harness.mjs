@@ -1,60 +1,3 @@
-// Runs assets/islands/island.js for a navigated island (a conversation view,
-// a sidebar panel, a settings section, a right pane tab, a Cordis view) against a model of
-// DSH Web 0.2.1-rc.4's page (node, no DOM library) and prints what the
-// island said and did, as JSON. Used by
-// test/plugins/islands/island_view_target_test.dart and
-// island_names_test.dart.
-//
-//   node island_page_harness.mjs <island.js> <scenario JSON>
-//
-// The model follows rc.4's client sources (the runtime rootfs, r12):
-//   view      `[data-conversation-tabs]` (role=tablist) of `button[role=tab]`,
-//             label in a `span`, no id; the More button (aria-label
-//             「更多会话视图」) beside it opens a `role=menu` portal of
-//             `button[role=menuitem]` rows. Picking stores the view's id in
-//             the conversation's state (`setView`), persisted at once to
-//             localStorage `dsh.conversation.<session>`; the
-//             `conversation.view` slot draws the view stored there, else Chat.
-//   panel     the sidebar's one `nav` (「全局面板」) of rows
-//             `button[aria-label=<label>][aria-current=page]`, no id; picking
-//             sets the layout's active panel (memory only) and `main` draws
-//             it, else the conversation (key "conversation").
-//   settings  `[data-shortcut-modal=settings]` with a nav of
-//             `button[aria-current=true]`, label in `span`, no id; the
-//             `settings.section` slot draws the active one, else the first.
-//   rightbar  dockkit panes; a tab body is `[data-sidebar-right-tab=<tabN>]`
-//             around the `sidebar.right.pane.tab` slot; the guide tab's
-//             entries are `button[data-sidebar-right-guide-entry=<kind>]`;
-//             the layout is persisted at once to
-//             `dsh.sidebar-right.v1.<session>` (`bySession.<s>.layout`).
-//   cordis    rc.1 CordisRunRow wraps each visible `tool.view.cordis`
-//             outlet in `data-cordis-business-view=<pluginId>.<packageId>`.
-//             Only already drawn views are modelled, not plugin execution.
-//
-// Scenario (all):
-//   target    'view' | 'panel' | 'settings' | 'rightbar' | 'cordis' (default 'view')
-//   cell      the id asked for;  names  its names (zh, en)
-//   occupants {slot: [{cell, label}]}  what pua-bridge reports (adds the bridge)
-//   run       virtual ms to run (default 60000)
-// view:      views [{id, label, menu?}], stored, persist (false: a pick is
-//            not recorded), rewrites [ms], later {at, view}, pagehide
-// panel:     panels [{id, label}], active, sessions [titles] (conversation
-//            rows in the sidebar), ignoreClicks
-// settings:  sections [{id, label}] (the first shows first), ignoreClicks,
-//            sectionButtons [texts] (buttons inside the section drawn),
-//            webOpenOk (false: opener reports failure), webOnly (no then step)
-// rightbar:  types [{id, kind, title}], open [kind] (tabs already in the
-//            pane), split kind (another pane, before ours, showing it),
-//            expanded, bridge 'openTab' | 'openTab-fail' (else none),
-//            layoutPersist (false: the layout is not written)
-// cordis:    views [{pluginId, packageId}], anchors (false: omit business
-//            anchors to check the existing unanchored selection behaviour)
-//
-// Output: {messages, clicks, shown, island, stored, layout, trace}
-//   messages  what island.js posted (ready / empty / error), without size / hit
-//   clicks    every click on a modelled control
-//   shown     what the page draws at the end (view, panel, section, active tab kind)
-//   island    what the outlet the island shows draws (its content's model id)
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -64,7 +7,6 @@ const target = s.target || 'view';
 const session = s.session || 's1';
 const out = { messages: [], clicks: [] };
 
-// ---- a virtual clock --------------------------------------------------------
 
 let now = 1000;
 let seq = 0;
@@ -77,7 +19,7 @@ function schedule(fn, ms, every) {
 const setTimeoutV = (fn, ms) => schedule(fn, ms, 0);
 const setIntervalV = (fn, ms) => schedule(fn, ms, Math.max(1, +ms || 1));
 const clearTimer = (id) => { timers.delete(id); };
-const later = (fn) => setTimeoutV(fn, 16); // React draws a change a moment later
+const later = (fn) => setTimeoutV(fn, 16);
 
 async function settle() {
   for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
@@ -98,7 +40,6 @@ async function runUntil(limit) {
   now = Math.max(now, limit);
 }
 
-// ---- elements ---------------------------------------------------------------
 
 function parseSelector(list) {
   return list.split(',').map((part) => {
@@ -123,7 +64,6 @@ function parseSelector(list) {
         });
       };
     });
-    // Descendant combinator: the last word matches the element, the others an ancestor each, in order.
     return (el) => {
       if (!tests[tests.length - 1](el)) return false;
       let i = tests.length - 2;
@@ -140,7 +80,7 @@ class El {
     this.kids = [];
     this.parentElement = null;
     this.ownText = text;
-    this.box = null; // {width, height}
+    this.box = null;
     this.onclick = null;
     this.style = { props: {}, setProperty(k, v) { this.props[k] = v; }, removeProperty(k) { delete this.props[k]; } };
   }
@@ -211,7 +151,6 @@ class El {
     return { left: 0, top: 0, width: b.width, height: b.height, right: b.width, bottom: b.height };
   }
   getClientRects() { return this.isConnected ? [this.getBoundingClientRect()] : []; }
-  // A click runs the handlers on the way up, as a bubbling click does.
   click() {
     if (this.clickName) out.clicks.push(this.clickName);
     for (let e = this; e; e = e.parentElement) if (e.onclick) e.onclick();
@@ -223,7 +162,6 @@ const head = new El('head');
 const body = new El('body');
 html.append(head, body);
 
-/** A control: a button with [attrs], [label] in a span (an icon before it when [icon]). */
 function button(attrs, label, clickName, onclick, icon) {
   const b = new El('button', { type: 'button', ...attrs });
   if (icon) b.append(new El('svg', { 'aria-hidden': 'true' }));
@@ -233,7 +171,6 @@ function button(attrs, label, clickName, onclick, icon) {
   return b;
 }
 
-/** A slot outlet (display: contents) drawing one box for [model]. */
 function outlet(slot) {
   const el = new El('div', { 'data-slot': slot });
   el.display = 'contents';
@@ -248,7 +185,6 @@ function draw(slotEl, model) {
   return box;
 }
 
-// ---- storage ------------------------------------------------------------------
 
 function storage() {
   const map = new Map();
@@ -262,7 +198,6 @@ const localStorage = storage();
 const sessionStorage = storage();
 localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: session }));
 
-// ---- the official page --------------------------------------------------------
 
 const sidebar = new El('aside', { 'data-slot': 'sidebar' });
 body.append(sidebar);
@@ -270,8 +205,6 @@ const model = { shown: () => null };
 
 const windowExtra = {};
 
-// rc.1 long-tail owners: the footer renders its list directly, settings uses
-// aria-controls/selected tabs, plugin details are explicitly package-marked.
 if (target === 'footer' || target === 'overlay') {
   const slot = outlet(target === 'footer' ? 'sidebar.footer.action' : 'shell.overlay');
   const box = new El('div');
@@ -363,14 +296,12 @@ if (target === 'cordis') {
 if (target === 'view') {
   const key = 'dsh.conversation.' + session;
   const views = s.views || [];
-  // The conversation's state: rehydrated from storage at boot, persisted whole on every change.
   let state = { draft: '', view: null, viewRequest: null };
   if (s.stored != null) {
     state = { ...state, view: s.stored };
     localStorage.setItem(key, JSON.stringify(state));
   }
   const persist = () => { if (s.persist !== false) localStorage.setItem(key, JSON.stringify(state)); };
-  // resolveActiveView: the stored view when it is registered, else Chat.
   const active = () => (views.find((v) => v.id === state.view) || views.find((v) => v.id === 'chat') || {}).id;
 
   const conversation = new El('div', { 'data-slot': 'conversation.session' });
@@ -488,10 +419,8 @@ if (target === 'settings') {
     const id = sections.find((x) => x.id === activeId)?.id ?? sections[0]?.id;
     if (slot.firstElementChild?.model === id) return;
     const box = draw(slot, id);
-    // Controls inside the section drawn (a general item's own buttons).
     for (const text of s.sectionButtons || []) box.append(button({}, text, 'in section:' + text, () => {}));
   }
-  // The open bridge (dsh_web_open.js) opens settings on a section: the modal comes up a moment later.
   windowExtra.__dshAppOpen = (web) => {
     if (!web.settings || dialog) return;
     out.clicks.push('open settings:' + web.settings);
@@ -552,12 +481,10 @@ if (target === 'rightbar') {
 
   const expand = button({ 'aria-label': '打开右侧边栏' }, undefined, 'expand', () => {
     layout.expanded = true;
-    // An expansion of an empty column seeds it with the guide.
     if (layout.nodes.pane1.tabs.length === 0) addTab('pane1', 'guide');
     change();
   }, true);
   const rightbar = new El('div', { 'data-slot': 'rightbar' });
-  // The conversation the pane belongs to is on screen.
   const conversation = new El('div', { 'data-slot': 'conversation.session' });
   conversation.display = 'contents';
   body.append(conversation, expand, rightbar);
@@ -568,7 +495,6 @@ if (target === 'rightbar') {
     guide.model = 'guide';
     for (const type of types) {
       const entry = button({ 'data-sidebar-right-guide-entry': type.kind }, undefined, 'entry:' + type.kind, () => {
-        // Opens that type as a page in the guide tab's place.
         const pane = layout.nodes[paneId];
         delete layout.tabs[tabId];
         pane.tabs = pane.tabs.filter((id) => id !== tabId);
@@ -636,7 +562,6 @@ if (target === 'rightbar') {
   model.layout = () => JSON.parse(localStorage.getItem(key) || 'null');
 }
 
-// ---- the window ----------------------------------------------------------------
 
 const windowHandlers = {};
 const documentHandlers = {};
@@ -673,7 +598,7 @@ if (s.occupants || windowExtra.openTab) {
     version: 1,
     occupants: (slot) => ((s.occupants && s.occupants[slot]) || []).map((o) => {
       const filters = (out.filters || []).filter((f) => f.slot === slot);
-      if (!filters.length) return { ...o }; // Preserve a legacy entry with no masked field.
+      if (!filters.length) return { ...o };
       return {
         ...o,
         masked: !!o.masked || filters.some((f) => !f.allow.some((a) => a.package === o.package && a.cell === o.cell)),

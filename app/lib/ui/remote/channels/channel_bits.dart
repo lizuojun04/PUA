@@ -1,7 +1,3 @@
-// Pieces the channel pages, the quick sheet, the chat and the sidebar share:
-// the quiet tags after a channel's name, the official sign-in's dot and word,
-// a channel's one-line summary, and what an agent runs on in a few words.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
@@ -10,8 +6,6 @@ import '../../../state/model_channels_state.dart';
 import '../../common/status_chip.dart';
 import '../../theme/theme.dart';
 
-/// A small tag after a channel's name (「网关」「直连」「使用中」); [accent]
-/// tints it with the primary colour for what is in use.
 class ChannelTag extends StatelessWidget {
   const ChannelTag(this.text, {super.key, this.accent = false});
 
@@ -47,7 +41,6 @@ class ChannelTag extends StatelessWidget {
   }
 }
 
-/// A few tags in a row, for a row's badge slot.
 class ChannelTags extends StatelessWidget {
   const ChannelTags(this.tags, {super.key});
 
@@ -60,15 +53,12 @@ class ChannelTags extends StatelessWidget {
 String channelTransportLabel(L10n l10n, String transport) =>
     transport == 'direct' ? l10n.channelTransportDirect : l10n.channelTransportGateway;
 
-/// The official sign-in's dot and word.
 (StatusTone, String) channelOauthState(L10n l10n, String oauth) => switch (oauth) {
   'ok' => (StatusTone.ok, l10n.channelOauthSignedIn),
   'missing' => (StatusTone.warn, l10n.channelOauthMissing),
   _ => (StatusTone.idle, l10n.channelOauthUnknown),
 };
 
-/// Where the Host found the official sign-in, in words; null for what it
-/// reports that has no words here (the row says what the sign-in is instead).
 String? channelOauthSource(L10n l10n, String? detail) => switch (detail) {
   'credentials-file' || 'oauth-file' || 'auth-file' => l10n.channelOauthFromFile,
   'oauth-env' => l10n.channelOauthFromEnv,
@@ -77,7 +67,6 @@ String? channelOauthSource(L10n l10n, String? detail) => switch (detail) {
   _ => null,
 };
 
-/// A channel's second line: where it answers, on what, its key's tail and note.
 String channelSummary(ModelChannel channel) => [
   ?channelHostOf(channel.endpoints),
   channel.endpoints.keys.map(channelProtocolLabel).join(' / '),
@@ -85,19 +74,14 @@ String channelSummary(ModelChannel channel) => [
   if (channel.note.trim().isNotEmpty) channel.note.trim(),
 ].join(' · ');
 
-/// Whether the Host can switch [backend] between its sign-in and channels: a
-/// Host that has channels says which one an agent runs on, or its OAuth state.
 bool agentHasChannels(AgentBackendInfo? backend) =>
     backend != null && (backend.activeChannel != null || backend.oauth != null);
 
-/// What an agent runs on, in a few words: its official sign-in, or the
-/// channel's name and how it is reached.
 String agentRouteLabel(L10n l10n, AgentBackendInfo? backend) {
   final active = backend?.activeChannel;
   return active == null ? l10n.channelOfficial : '${active.name} · ${channelTransportLabel(l10n, active.transport)}';
 }
 
-/// What a probe found, in a line: 「128 ms · /models」, or why it failed.
 String channelProbeLine(L10n l10n, ModelChannelTestResult result) {
   if (!result.ok) {
     return [

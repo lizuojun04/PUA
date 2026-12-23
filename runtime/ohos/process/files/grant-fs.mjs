@@ -15,14 +15,11 @@ export class NativeGrantFs {
     return Buffer.concat(parts,size);}
   async readFileBuffer(value){return this.#readBuffer(value);}
   async #readCopyBuffer(value){return this.#readBuffer(value);}
-  // Same 64 MiB resource ceiling as whole reads; never report a truncated file
-  // as EOF. The caller owns this handle until iteration closes.
   async *readFileChunks(value,signal){const relative=this.#path(value);let size=0;
     while(true){signal?.throwIfAborted();
       const bytes=this.#call('read',relative,size,Math.min(chunk,limit-size+1));
       signal?.throwIfAborted();if(bytes.length===0)return;
       size+=bytes.length;if(size>limit)throw failure('ERR_WORKSPACE_LIMIT');yield bytes;}}
-  // Raw bytes from the requested offset; no whole-file read or text conversion.
   async readFileWindow(value,{offset,length},signal){const relative=this.#path(value);
     if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(length)||length<0||!Number.isSafeInteger(offset+length))throw failure('EINVAL');
     const parts=[];let size=0;
@@ -75,7 +72,6 @@ export class NativeGrantFs {
   async symlink(){throw failure('ENOTSUP');}
 }
 
-// One opaque metadata domain for read observations and the private edit scope.
 export function grantFileObservation(info,grant){
   if(info.schemaVersion!==1)throw failure('ERR_WORKSPACE_HOST_ABI');
   return {type:info.type===1?'file':info.type===2?'directory':info.type===3?'symlink':'other',size:Number(info.size),

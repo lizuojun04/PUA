@@ -18,7 +18,6 @@ import 'settings_widgets.dart';
 import '../common/row_marks.dart';
 import '../common/smooth_size.dart';
 
-/// Platform-specific background guidance and opt-in native protection.
 class BackgroundGuidePage extends ConsumerWidget {
   const BackgroundGuidePage({super.key});
 
@@ -27,14 +26,6 @@ class BackgroundGuidePage extends ConsumerWidget {
       ref.watch(androidSystemFeaturesProvider) ? const _KeepRunningGuide() : const _SuspendedPage();
 }
 
-/// Keeping conversations running in the background: this phone maker's own
-/// switch first (one tap opens it where the ROM allows, else the app's system
-/// page), the system battery exemption, then where the other makers keep theirs.
-///
-/// The vendor pages are reverse-engineered and move between ROM versions:
-/// the native side tries them only when they
-/// resolve and falls back to the app's details page, and every row also says
-/// where the switch lives.
 class _KeepRunningGuide extends ConsumerStatefulWidget {
   const _KeepRunningGuide();
 
@@ -42,7 +33,6 @@ class _KeepRunningGuide extends ConsumerStatefulWidget {
   ConsumerState<_KeepRunningGuide> createState() => _KeepRunningGuideState();
 }
 
-/// One maker's switch: the name it has in their settings, and the way there.
 typedef _VendorSwitch = ({String name, String key, String path});
 
 class _KeepRunningGuideState extends _ProtectionPageState<_KeepRunningGuide> {
@@ -65,7 +55,6 @@ class _KeepRunningGuideState extends _ProtectionPageState<_KeepRunningGuide> {
     super.dispose();
   }
 
-  /// This phone's row, by the native vendor key; `{app}` is the app's name in system settings.
   static Map<String, _VendorSwitch> get _switches => <String, _VendorSwitch>{
     'vivo': (name: 'vivo / iQOO', key: appL10n.pluginsAllowHighPower, path: appL10n.pluginsVivoBatteryPath('{app}')),
     'xiaomi': (
@@ -95,7 +84,6 @@ class _KeepRunningGuideState extends _ProtectionPageState<_KeepRunningGuide> {
     ),
   };
 
-  /// Every maker, for phones of the others: (vendor keys, label, where).
   static List<(Set<String>, String, List<String>)> get _vendors => [
     ({'vivo'}, appL10n.brandVivoOs, [appL10n.pluginsVivoBatteryPath('{app}'), appL10n.pluginsVivoBatteryStep]),
     (
@@ -151,7 +139,6 @@ class _KeepRunningGuideState extends _ProtectionPageState<_KeepRunningGuide> {
         ? ref.watch(backgroundProtectionProvider)
         : const AsyncData<BackgroundProtection?>(null);
     final actual = protection.value;
-    // Null without the native side (or on error): no row.
     final exempt = ref.watch(batteryExemptProvider).value;
     final settings = ref.watch(backgroundSettingsProvider).value;
     final app = settings?.label ?? AppInfo.name;
@@ -234,7 +221,6 @@ abstract class _ProtectionPageState<T extends ConsumerStatefulWidget> extends Co
       failed = true;
     }
     if (!mounted) return;
-    // A request is not a grant, including when the system dialog was dismissed.
     try {
       final actual = await ref.refresh(backgroundProtectionProvider.future);
       failed =
@@ -295,7 +281,6 @@ abstract class _ProtectionPageState<T extends ConsumerStatefulWidget> extends Co
   }
 }
 
-/// Older native hosts retain the suspension guide instead of non-working switches.
 class _SuspendedPage extends ConsumerStatefulWidget {
   const _SuspendedPage();
 
@@ -326,7 +311,6 @@ class _SuspendedPageState extends _ProtectionPageState<_SuspendedPage> {
   Future<void> _openNotifications() async {
     final opened = await ref.read(notifyChannelProvider).openSettings();
     if (!mounted) return;
-    // A half-sheet over the app: there may be no resume to read again on.
     ref.invalidate(notifySystemStatusProvider);
     if (!opened) showBriefNotice(context, context.l10n.accessOpenFailed);
   }
@@ -411,7 +395,6 @@ class _SuspendedPageState extends _ProtectionPageState<_SuspendedPage> {
       return _protectionPage(actual, readFailed: protection.hasError, ios: os == 'ios');
     }
     final system = ref.watch(notifySystemStatusProvider).value;
-    // Unknown (not answered, or it couldn't tell): no value rather than a wrong one.
     final notifications = system == null || !system.native ? null : system.allOpen;
     final longTask = ref.watch(localRuntimeProvider.select((s) => s.status.longTaskEligible));
     return AppPage.list(
@@ -549,7 +532,6 @@ class _Step extends StatelessWidget {
   }
 }
 
-/// One phone brand: tap to unfold where its switch lives (size + fade).
 class _VendorRow extends StatefulWidget {
   const _VendorRow({required this.vendor, required this.steps});
 
@@ -593,7 +575,6 @@ class _VendorRowState extends State<_VendorRow> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: SettingsMetrics.rowHeight),
               child: Padding(
-                // The ⌄'s ink ends 16 in, on the edge the › above ends on.
                 padding: const EdgeInsets.fromLTRB(SettingsMetrics.inset, 6, SettingsMetrics.inset, 6),
                 child: Row(
                   children: [

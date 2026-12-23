@@ -1,15 +1,4 @@
 // Portions derived from Libraries.dev Metal (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
-//
-// The liquid-metal material: Paper Shaders' `liquidMetal` fragment stage
-// (Apache-2.0, paper-design/shaders @ 0.0.80) in the full-fill (`shape: none`)
-// mode metal-fx v2 uses, translated line for line from the author's SwiftUI
-// port (MetalFxKit `MetalFxShaders.metal`, `mfxLiquidMetal`).
-//
-// As in that port: the web's sheet crop is a uv mapping (uv = uOrigin + pos *
-// uScale), the stripe anti-aliasing width is a finite difference over one
-// texel of the web's 192-px sheet instead of `fwidth`, and whatever the paint
-// covers (a ring band, glyphs through srcIn, a pill) is the mask.
-// Output is premultiplied.
 
 #version 460 core
 
@@ -17,20 +6,20 @@
 
 precision highp float;
 
-uniform vec2 uOrigin;      // 0, 1
-uniform vec2 uScale;       // 2, 3
-uniform float uTime;       // 4: seconds × preset speed
-uniform vec4 uColorBack;   // 5..8
-uniform vec4 uColorTint;   // 9..12: colour-burn tint, .a is the amount
-uniform float uRepetition; // 13
-uniform float uSoftness;   // 14
-uniform float uShiftRed;   // 15
-uniform float uShiftBlue;  // 16
-uniform float uDistortion; // 17
-uniform float uContour;    // 18
-uniform float uAngle;      // 19
-uniform float uOpacity;    // 20: strength × preset shaderOpacity (× metalOpacity)
-uniform float uDither;     // 21: device pixel ratio
+uniform vec2 uOrigin;
+uniform vec2 uScale;
+uniform float uTime;
+uniform vec4 uColorBack;
+uniform vec4 uColorTint;
+uniform float uRepetition;
+uniform float uSoftness;
+uniform float uShiftRed;
+uniform float uShiftBlue;
+uniform float uDistortion;
+uniform float uContour;
+uniform float uAngle;
+uniform float uOpacity;
+uniform float uDither;
 
 out vec4 fragColor;
 
@@ -73,7 +62,6 @@ float mfxSs(float e0, float e1, float x) {
   return smoothstep(e0, max(e1, e0 + 1e-6), x);
 }
 
-// One channel of the stripe field, with the colour-burn tint.
 float mfxColorChanges(float c1, float c2, float stripeP, vec3 w, float blurIn, float bump, float tint, float tintA) {
   float blur = max(blurIn, 1e-5);
   float ch = mix(c2, c1, mfxSs(0.0, 2.0 * blur, stripeP));
@@ -92,12 +80,10 @@ float mfxColorChanges(float c1, float c2, float stripeP, vec3 w, float blurIn, f
   return ch;
 }
 
-// Everything that depends on uv, up to (but not including) the stripe fract.
 void mfxField(vec2 uv, float t, float noise, float cw,
               out float direction, out float bump, out float edge, out float diagBL, out float diagTL) {
   vec2 uvc = clamp(uv, 0.0, 1.0);
 
-  // Full-fill edge mask, on the web's square sheet.
   vec2 mask = min(uvc, 1.0 - uvc);
   float maskX = pow(mfxSs(0.0, 0.5, mask.x), 0.25);
   float maskY = pow(mfxSs(0.0, 0.5, mask.y), 0.25);
@@ -146,7 +132,6 @@ void mfxField(vec2 uv, float t, float noise, float cw,
   direction -= t;
 }
 
-// The material at `uv` (0..1 over the web's square sheet, y down), premultiplied.
 vec4 mfxMaterial(vec2 uv, vec2 dither) {
   float t = 0.3 * (uTime + 2.8);
   float cw = uRepetition * 2.0;
@@ -158,7 +143,6 @@ vec4 mfxMaterial(vec2 uv, vec2 dither) {
   float diagBL;
   float diagTL;
   mfxField(uv, t, noise, cw, direction, bump, edge, diagBL, diagTL);
-  // Stripe AA width: finite difference over one texel of the web's sheet.
   float dx;
   float dy;
   float unused0;
@@ -169,7 +153,6 @@ vec4 mfxMaterial(vec2 uv, vec2 dither) {
   mfxField(uv + vec2(0.0, MFX_TEXEL), t, noise, cw, dy, unused0, unused1, unused2, unused3);
   float fw = abs(dx - direction) + abs(dy - direction);
 
-  // Full-fill opacity: only the sheet's outermost sliver ever reaches .9.
   const float fwE = 0.002;
   vec2 uvc = clamp(uv, 0.0, 1.0);
   vec2 mask = min(uvc, 1.0 - uvc);
@@ -207,7 +190,6 @@ vec4 mfxMaterial(vec2 uv, vec2 dither) {
   color = color + bgColor * (1.0 - opacity);
   opacity = opacity + uColorBack.a * (1.0 - opacity);
 
-  // Banding fix (dither), as in Paper's shader.
   color += 1.0 / 256.0 * (fract(sin(dot(0.014 * dither, vec2(12.9898, 78.233))) * 43758.5453123) - 0.5);
   return vec4(color, opacity);
 }

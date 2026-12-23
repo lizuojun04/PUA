@@ -13,8 +13,6 @@ for (const shutdownFails of [false, true]) {
     const firstReady = ready(f);
     await until(() => f.trace.includes('tts.create'));
     const stopped = call(f, 'stop');
-    // The SDK allocation really completes now. No precomputed ready reply is
-    // reordered and no SDK success is fabricated after a cancelled generation.
     creation.resolve();
     assert.deepEqual(await firstReady, { value: false });
     const stopReply = await stopped;
@@ -22,9 +20,6 @@ for (const shutdownFails of [false, true]) {
     else assert.deepEqual(stopReply, { value: null });
     assert.equal(f.engines[0].calls.length, 0);
 
-    // The finite failure is gone. A bare readiness retry may either decline
-    // pending retirement or recover. It must not report true then reject a
-    // valid first line merely because the same engine was never prepared.
     f.change({ create: undefined, shutdownError: false });
     const retryReady = await ready(f);
     const retrySpeak = await speak(f, 'retry');
@@ -34,8 +29,6 @@ for (const shutdownFails of [false, true]) {
       trace: [...f.trace],
     };
 
-    // Explicit stop is the existing recovery contract; finish it even when
-    // the earlier assertion is going to be red. No handle is left pending.
     assert.deepEqual(await call(f, 'stop'), { value: null });
     assert.deepEqual(await ready(f), { value: true });
     assert.deepEqual(await speak(f, 'after-explicit-stop'), { value: true });

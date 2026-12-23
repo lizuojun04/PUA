@@ -2,9 +2,6 @@ import { open, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-// The SDK refuses uncompressed rollouts above 64 MiB. Only read the
-// paginated format's completed, visible messages. Never replay raw model
-// inputs (they include injected instructions), reasoning or tool outputs.
 export async function largeCodexPreview(sessionId, limit = 200, home = process.env.CODEX_HOME || join(homedir(), '.codex'), before) {
   if (!/^[a-f0-9-]{36}$/i.test(sessionId)) return;
   let path;
@@ -35,8 +32,6 @@ export async function largeCodexPreview(sessionId, limit = 200, home = process.e
     const events = [];
     let bytes = 0;
     let next;
-    // A prompt isn't a page boundary. Skip even multi-buffer tool output
-    // and keep scanning until the next visible item would exceed the budget.
     pages: for (let end = before ?? size; end > 0;) {
       const offset = Math.max(0, end - tail.length);
       const { bytesRead } = await file.read(tail, 0, end - offset, offset);

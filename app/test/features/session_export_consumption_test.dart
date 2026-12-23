@@ -1,5 +1,3 @@
-// Controlled native-consumption boundary, not an Android device test.
-// Production page/exporter/client/files channel; actual loopback HTTP and files.
 import 'dart:async';
 import 'dart:io';
 
@@ -172,8 +170,6 @@ void main() {
           expect(call.method, 'saveToDownloads');
           final save = _Save((call.arguments as Map)['path'] as String);
           saves.add(save);
-          // Kotlin FilesPlugin queues a worker/permission continuation before
-          // file.inputStream/copyTo. Hold this same pre-read boundary explicitly.
           if (saves.length == 1) await save.release.future;
           save.consumed = await File(save.path).readAsBytes();
           return 'Download/PUA/${(call.arguments as Map)['name']}';

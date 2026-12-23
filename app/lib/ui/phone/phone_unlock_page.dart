@@ -1,25 +1,3 @@
-// 设置 › 手机操控 › 解除限制: the hard rules a person may lift, one by one, at
-// their own risk (docs/guide 手机操控 › 解除限制). All off by default.
-// Turning one on goes through a full confirmation page — what AI may then do,
-// what can go wrong, the disclaimer — and a 1.5 s hold; turning it off is one
-// tap. Nothing can be turned on while a task runs: the agent driving the
-// phone must not be able to widen its own reach.
-//
-// ```
-//   解除限制
-//   让 AI 去做默认由你来做的事
-//   ╭──────────────────────────────────╮
-//   │ ⚙ 系统设置                   ( ●) │
-//   │   含权限页、安装器、安全中心、通知栏 │
-//   │ ⚿ 密码和验证码               ( ●) │
-//   │ ▭ PUA 自身                ( ●) │
-//   ╰──────────────────────────────────╯
-//   ╭──────────────────────────────────╮
-//   │ ☰ 银行、支付类 App               › │
-//   ╰──────────────────────────────────╯
-//   开启后的后果由你承担。…
-// ```
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -58,7 +36,6 @@ extension PhoneUnlockText on PhoneUnlock {
     PhoneUnlock.ownApp => AppIcons.unlockOwnApp,
   };
 
-  /// What stays with the person while this rule holds (确认方式's list).
   String yours(L10n l10n) => switch (this) {
     PhoneUnlock.systemPages => l10n.phoneYoursSystem,
     PhoneUnlock.secretFields => l10n.phoneYoursSecrets,
@@ -71,14 +48,12 @@ extension PhoneUnlockText on PhoneUnlock {
     PhoneUnlock.ownApp => l10n.phoneUnlockConfirmOwnAppTitle,
   };
 
-  /// 开启后，AI 可以.
   List<String> can(L10n l10n) => switch (this) {
     PhoneUnlock.systemPages => [l10n.phoneUnlockSystemCan1, l10n.phoneUnlockSystemCan2, l10n.phoneUnlockSystemCan3],
     PhoneUnlock.secretFields => [l10n.phoneUnlockSecretsCan1, l10n.phoneUnlockSecretsCan2, l10n.phoneUnlockSecretsCan3],
     PhoneUnlock.ownApp => [l10n.phoneUnlockOwnAppCan1, l10n.phoneUnlockOwnAppCan2],
   };
 
-  /// 可能出什么事.
   List<String> risks(L10n l10n) => switch (this) {
     PhoneUnlock.systemPages => [l10n.phoneUnlockSystemRisk1, l10n.phoneUnlockSystemRisk2],
     PhoneUnlock.secretFields => [l10n.phoneUnlockSecretsRisk1, l10n.phoneUnlockSecretsRisk2],
@@ -86,7 +61,6 @@ extension PhoneUnlockText on PhoneUnlock {
   };
 }
 
-/// The disclaimer, the same for each rule (and in the guide).
 List<String> phoneUnlockDisclaimer(L10n l10n) => [
   l10n.phoneUnlockDisclaimer1,
   l10n.phoneUnlockDisclaimer2,
@@ -95,7 +69,6 @@ List<String> phoneUnlockDisclaimer(L10n l10n) => [
   l10n.phoneUnlockDisclaimer5,
 ];
 
-/// The row value for 解除限制: 未开启 / 已开启 2 项; null while unread.
 String? phoneUnlockSummary(L10n l10n, PhonePolicies? policies) {
   if (policies == null) return null;
   final n = policies.unlocks.length;
@@ -110,7 +83,6 @@ class PhoneUnlockPage extends ConsumerStatefulWidget {
 }
 
 class _PhoneUnlockPageState extends ConsumerState<PhoneUnlockPage> {
-  /// The rule being switched (its switch waits).
   PhoneUnlock? _busy;
 
   PhoneController get _phone => ref.read(phoneProvider.notifier);
@@ -118,7 +90,6 @@ class _PhoneUnlockPageState extends ConsumerState<PhoneUnlockPage> {
   @override
   void initState() {
     super.initState();
-    // Fresh: a task may have started, or the rules changed, since the provider's last read.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_phone.refresh());
     });
@@ -172,7 +143,6 @@ class _PhoneUnlockPageState extends ConsumerState<PhoneUnlockPage> {
                 _UnlockRow(
                   unlock: unlock,
                   on: policies?.unlocks.contains(unlock) ?? false,
-                  // Unread rules can't be switched; a running task only blocks turning on.
                   onChanged: policies == null || _busy != null ? null : (on) => unawaited(_set(unlock, on)),
                   busy: _busy == unlock,
                 ),
@@ -213,7 +183,6 @@ class _UnlockRow extends StatelessWidget {
       child: ListPageRow(
         key: ValueKey('unlock-${unlock.name}'),
         icon: unlock.icon,
-        // Lifted: the glyph takes the warning colour, like the page's tag.
         iconColor: on ? DshColors.of(context).warning : null,
         title: unlock.label(l10n),
         subtitle: unlock.hint(l10n),
@@ -231,9 +200,6 @@ class _UnlockRow extends StatelessWidget {
   }
 }
 
-/// The confirmation before one rule is lifted: what AI may then do, what can
-/// go wrong, the disclaimer, and 「我了解风险，开启」 held for 1.5 s. Pops true
-/// once the rule is lifted.
 class PhoneUnlockConfirmPage extends ConsumerStatefulWidget {
   const PhoneUnlockConfirmPage({super.key, required this.unlock});
 
@@ -283,7 +249,6 @@ class _PhoneUnlockConfirmPageState extends ConsumerState<PhoneUnlockConfirmPage>
         ),
         gap,
         _Disclaimer(lines: phoneUnlockDisclaimer(l10n)),
-        // Room for the bar, its hint and the gesture area under it.
         const SizedBox(height: FormBottomBar.height + 40),
       ],
     );
@@ -323,7 +288,6 @@ class _PhoneUnlockConfirmPageState extends ConsumerState<PhoneUnlockConfirmPage>
   }
 }
 
-/// 免责声明: a card in the danger tone, the same five lines for every rule.
 class _Disclaimer extends StatelessWidget {
   const _Disclaimer({required this.lines});
 
@@ -372,7 +336,6 @@ class _Disclaimer extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // The bullet sits on the line's first-line centre, under the icon's.
                         SizedBox(
                           width: 20,
                           height: (theme.textTheme.bodyMedium?.fontSize ?? 14) * 1.5,
@@ -399,8 +362,6 @@ class _Disclaimer extends StatelessWidget {
   }
 }
 
-/// 「已解除限制」 under 手机操控's overview: a small tag while any rule is
-/// lifted, opening 解除限制.
 class UnlockedTag extends StatelessWidget {
   const UnlockedTag({super.key, required this.onTap});
 

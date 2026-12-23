@@ -62,7 +62,6 @@ class PhoneTraceStateRaceTest {
         var stopper: Thread? = null
         try {
             await(aRead)
-            // This injected predicate holds the trace monitor as a deterministic scheduling seam.
             trace.wait(tasks, "confirm", denied = { _: Unit ->
                 trace.call(tasks, PhoneCaller("s", "r", "b", 1), "screen", 101) {
                     trace.bind((tasks.begin() as PhoneTasks.Begin.Go).owner)
@@ -74,7 +73,7 @@ class PhoneTraceStateRaceTest {
                     await(stopEntered)
                     blockedOnTrace(checkNotNull(stopper))
                     time.set(103)
-                    ToolOutput("second") // The finalizer reenters the held trace monitor first.
+                    ToolOutput("second")
                 }
                 false
             }) { Unit }

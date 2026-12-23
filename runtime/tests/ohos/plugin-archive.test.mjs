@@ -13,7 +13,6 @@ import { extractPackage, ARCHIVE_LIMITS } from '../../ohos/plugins/archive.mjs';
 
 const manifest = { name: '@ohos-test/pure-js', version: '1.0.0' };
 const sri = (bytes, algorithm = 'sha512') => `${algorithm}-${createHash(algorithm).update(bytes).digest('base64')}`;
-// Independent USTAR encoder, including raw PAX/GNU extension records for adversarial fixtures.
 function entry(name, body = '', type = '0', linkname = '', declaredSize) {
   body = Buffer.from(body);
   const header = Buffer.alloc(512);

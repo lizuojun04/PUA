@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Bundle
 import io.github.ccch1mneyyy.dsh_app.phone.selfcheck.TargetContract
 
-/** Bound before publication; no platform allocation occurs in this value or Core construction. */
 internal data class HostedScope(
     val owner: String,
     val probe: Boolean = false,
@@ -13,7 +12,6 @@ internal data class HostedScope(
     val maintenance: Boolean get() = probe || target != null
 }
 
-/** Only fixed completion facts survive Core retirement; never a screen, reader, or arbitrary Bundle. */
 internal data class HostedRelease(val owner: String, val neverCreated: Boolean, val target: SelfCheckTargetCompletion?) {
     fun reply(request: Bundle): Bundle? {
         if (target != null) {
@@ -34,11 +32,6 @@ internal data class HostedRelease(val owner: String, val neverCreated: Boolean, 
     }
 }
 
-/**
- * Actual Binder/framed-server router; resource Core instances have independent fixed owners.
- * Every display belongs to this process: if the App cannot confirm a release it disconnects the
- * channel, and the system reclaims whatever this process still holds when it exits.
- */
 internal class PrivilegedDisplayHost(private val context: Context) {
     val peerInstance: String = java.util.UUID.randomUUID().toString()
     private val trees = PrivilegedTreeAccess(context)
@@ -72,7 +65,6 @@ internal class PrivilegedDisplayHost(private val context: Context) {
         val inner = Bundle(request).apply { remove(Proto.OWNER_SCOPE_VERSION) }
         val opening = op in setOf(Proto.OP_CREATE, Proto.OP_LAUNCH, Proto.OP_SELF_CHECK_PROBE, Proto.OP_SELF_CHECK_TARGET_CREATE)
         val initial = if (opening) initial(inner, owner) else null
-        // Known identities never receive scopeAccepted=false for malformed subsequent requests.
         val handoff = op == Proto.OP_HANDOFF_TO_MAIN
         if (handoff && inner.keySet() != setOf(Proto.OP, Proto.OWNER)) return failure("invalidArguments")
         val entry = scopes.enter(owner, opening && initial != null, initial?.maintenance == true,

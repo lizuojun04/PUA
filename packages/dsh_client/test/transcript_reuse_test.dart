@@ -1,7 +1,3 @@
-// What the transcript hands out stays the same object while nothing about it
-// changed: the chat list keeps those rows (values are covered by the
-// full-build oracle in transcript_incremental_test.dart).
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -72,7 +68,6 @@ void main() {
       'turn': 1,
       'reason': {'kind': 'completed'},
     });
-    // The turn ended before a and c had a result: they change, b does not.
     expect(tool('a').status, ToolStatus.cancelled);
     expect(tool('b'), same(done));
   });
@@ -150,7 +145,6 @@ void main() {
     expect(second, isNot(same(first)));
     expect((first.last as AssistantChatItem).text, 'First');
     expect((second.last as AssistantChatItem).text, 'First second');
-    // A replayed chunk is ignored and cannot disturb the current projection.
     chunk('live', 0, const TextDeltaChunk(0, 'duplicate'));
     expect(t.items, same(second));
     t.apply(const AssistantStreamEnded('live', 2, index: 2, committed: true, committedSeq: 99));
@@ -171,7 +165,6 @@ void main() {
     expect(old.whereType<AssistantChatItem>().map((item) => item.text), ['Old']);
     log('assistant/attempt', {'turn': 1, 'step': 1});
     expect(t.items.whereType<AssistantChatItem>().map((item) => item.text), ['Other']);
-    // A fresh attempt for the same step after that commit is not retired by it.
     start('later', after: seq);
     chunk('later', 0, const TextDeltaChunk(0, 'Later'));
     expect(t.items.whereType<AssistantChatItem>().map((item) => item.text), ['Other', 'Later']);

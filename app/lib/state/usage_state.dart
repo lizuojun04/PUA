@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'connection_state.dart';
 import 'session_control_stream.dart';
 
-/// Token use and context pressure of one session, from DSH projections
-/// (`tokenUsage`, `contextPressure`, `contextBreakdown`, `sessionStats`).
 class SessionUsage {
   const SessionUsage({
     this.uncachedInput = 0,
@@ -25,7 +23,6 @@ class SessionUsage {
     this.toolMs,
   });
 
-  /// Reads the projection values map (missing keys stay null / zero).
   factory SessionUsage.fromProjections(Map<String, Object?> values) {
     Map<String, Object?> map(String key) {
       final v = values[key];
@@ -60,17 +57,13 @@ class SessionUsage {
 
   static const empty = SessionUsage();
 
-  /// Session totals. DSH reports uncached input separately; billed input is
-  /// uncached + cache reads + cache writes.
   final int uncachedInput;
   final int output;
   final int cacheRead;
   final int cacheWrite;
 
-  /// Tokens the last request occupied in the context window.
   final int? pressureTokens;
 
-  /// Estimate for the next request (pressure + what was added since).
   final int? projectedTokens;
   final int? contextWindow;
   final int? systemTokens;
@@ -82,14 +75,10 @@ class SessionUsage {
 
   int get input => uncachedInput + cacheRead + cacheWrite;
 
-  /// Share of input served from the provider's prompt cache; null before
-  /// the first request.
   double? get cacheHitRate => input == 0 ? null : cacheRead / input;
 
-  /// Estimated next request, or the most recent provider sample as a fallback.
   int? get contextTokens => projectedTokens ?? pressureTokens;
 
-  /// Fraction of the context window in use, when both values are available.
   double? get contextFraction {
     final window = contextWindow;
     final tokens = contextTokens;
@@ -100,7 +89,6 @@ class SessionUsage {
   bool get hasTokens => input > 0 || output > 0;
 }
 
-/// Per-million-token prices of one model route, when they are known.
 class TokenPricing {
   const TokenPricing({
     required this.currency,
@@ -115,32 +103,22 @@ class TokenPricing {
   final double outputPerMillion;
 }
 
-/// Prices by `provider/model`. Deliberately empty: neither DSH's catalog nor
-/// any API the app can reach states what `deepseek-flash` / `deepseek-v4-pro`
-/// cost, and a guessed number on a bill is worse than none. The usage sheet
-/// shows a cost line only for routes listed here.
 const Map<String, TokenPricing> knownPricing = {};
 
-/// Estimated spend of [usage] at [pricing]; cache writes bill as input.
 double estimateCost(SessionUsage usage, TokenPricing pricing) =>
     ((usage.uncachedInput + usage.cacheWrite) * pricing.inputPerMillion +
         usage.cacheRead * pricing.cacheHitPerMillion +
         usage.output * pricing.outputPerMillion) /
     1e6;
 
-/// Live [SessionUsage] for one session: seeded from `session/projections`,
-/// then kept current by the `session/control` stream (baseline per
-/// generation, then per-key frames).
 class SessionUsageController extends Notifier<SessionUsage> {
   SessionUsageController(this.sessionId);
 
   final String sessionId;
   Map<String, Object?> _values = const {};
 
-  /// Seq each key was last set at: an older seed or frame never overwrites it.
   final Map<String, int> _keySeq = {};
 
-  // A control baseline starts a new cut, even on the same client.
   int _seedTicket = 0;
   bool _hasControlCut = false;
 
@@ -161,13 +139,9 @@ class SessionUsageController extends Notifier<SessionUsage> {
   }
 
   Future<void> _seed(SessionControlHub hub) async {
-    // Notifier.ref changes when dependencies rebuild; this read belongs to this build.
     final r = ref;
     final client = hub.client;
     final ticket = ++_seedTicket;
-    // HTTP projections remain usable without a ready WebSocket. Retire the
-    // reply if a newer mux generation became ready after this read started,
-    // including before the first control baseline reached this controller.
     final readyGeneration = client.mux.lastReadyGenerationNumber;
     try {
       final projections = await hub.projections(sessionId);
@@ -179,7 +153,6 @@ class SessionUsageController extends Notifier<SessionUsage> {
       }
       _merge(projections);
     } catch (_) {
-      // Quiet: the control stream fills it in, and the ring just stays hidden.
     }
   }
 
@@ -187,16 +160,12 @@ class SessionUsageController extends Notifier<SessionUsage> {
     if (!ref.mounted) return;
     switch (update) {
       case SessionControlBaseline(:final projections):
-        // The initial query may be newer than the first resident baseline.
-        // Later cuts must retire reads started under the previous cut.
         if (_hasControlCut) ++_seedTicket;
         _hasControlCut = true;
         final mine = projections[sessionId];
         if (mine != null) {
           _replace(mine);
         } else {
-          // The control baseline enumerates resident sessions only. A cold
-          // session needs a query, not deletion of its last visible values.
           _keySeq.clear();
           unawaited(_seed(hub));
         }
@@ -222,7 +191,6 @@ class SessionUsageController extends Notifier<SessionUsage> {
     state = SessionUsage.fromProjections(_values);
   }
 
-  /// A seed: only keys no newer frame has set yet.
   void _merge(SessionProjections projections) {
     final values = {..._values};
     for (final key in _keys) {

@@ -1,17 +1,8 @@
-// A paint-only fade on the edges of a horizontal scroll
-// view, so wide tables, long code lines and formulas show there is more to
-// swipe to. The child stays mounted (and keeps its scroll position) when the
-// fade comes and goes; with nothing hidden it draws without a layer. And
-// [RollFade]: the same idea for a character rolling through its place.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-/// 横向滚动区域两端还有内容时,那一端淡出 24。
-///
-/// 只听自己那一层(depth 0)的滚动通知,不拦截,外层照常收到。
 class HorizontalEdgeFade extends StatefulWidget {
   const HorizontalEdgeFade({super.key, required this.child});
 
@@ -25,7 +16,6 @@ class _HorizontalEdgeFadeState extends State<HorizontalEdgeFade> {
   double _start = 0;
   double _end = 0;
 
-  /// 不到 1 的余量是浮点误差,不算有内容。
   static double _edge(double extent) => extent < 1 ? 0 : math.min(extent / 24, 1);
 
   bool _onMetrics(ScrollMetrics metrics) {
@@ -51,8 +41,6 @@ class _HorizontalEdgeFadeState extends State<HorizontalEdgeFade> {
   );
 }
 
-/// Markdown 里的横向滚动(表格、成块公式)套上 [HorizontalEdgeFade];
-/// 自己已经套好的(代码井、diff)不重复套。
 class EdgeFadeScrollBehavior extends MaterialScrollBehavior {
   const EdgeFadeScrollBehavior();
 
@@ -67,8 +55,6 @@ class EdgeFadeScrollBehavior extends MaterialScrollBehavior {
   }
 }
 
-/// Paint-only edge mask along [axis]. Allocates no [ShaderMaskLayer] when both
-/// [start] and [end] are 0.
 class EdgeFadeMask extends SingleChildRenderObjectWidget {
   const EdgeFadeMask({
     super.key,
@@ -154,21 +140,13 @@ class RenderHorizontalEdgeFade extends RenderProxyBox {
   }
 }
 
-/// Something rolling through its place (a digit, a count) while [active]:
-/// drawn a little past its top and bottom edges ([bleed] of its height), with
-/// both ends faded clear, so what rolls out fades away instead of being cut at
-/// the edge. Paint only: the layout is the child's. Inactive (at rest) it
-/// draws the child as it is, without a layer.
 class RollFade extends SingleChildRenderObjectWidget {
   const RollFade({super.key, this.active = true, super.child});
 
   final bool active;
 
-  /// How far past its edges, in heights, the roll is still drawn as it fades.
   static const bleed = 0.25;
 
-  /// How far inside its edges the fade reaches: short of where a figure's ink
-  /// starts, so a character in place is not dimmed.
   static const feather = 0.1;
 
   @override

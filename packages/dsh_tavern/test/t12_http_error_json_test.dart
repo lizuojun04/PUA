@@ -12,8 +12,6 @@ const _escapedError = r'{"error":{"code":"context_length_exceede\u0064"}}';
 const _key = 'http-json-fixture-key';
 final _url = Uri.parse('https://http-json.invalid/v1/chat/completions');
 
-// The HTTP peer is synthetic; request encoding, error-body reading, failure
-// mapping, Tavern.send, files and SQLite are production paths.
 void main() {
   test('HTTP errors decode context strings while preserving raw and status precedence', () async {
     for (final row in <(int, String, TavernFailure)>[
@@ -165,8 +163,6 @@ void main() {
     stdout.writeln('HTTP_JSON_CONTEXT_READY');
 
     final target = await facade.send(chatId, 'escaped context error').toList();
-    // First target assertion is the full public failure-kind list. The old
-    // raw substring classifier produces [TavernFailure.invalidParameters].
     expect(target.whereType<TavernTurnFailed>().map((event) => event.kind).toList(), [TavernFailure.contextTooLong]);
     expect(target.whereType<TavernTurnDone>(), isEmpty);
     expect(target.whereType<TavernTurnStarted>(), hasLength(1));

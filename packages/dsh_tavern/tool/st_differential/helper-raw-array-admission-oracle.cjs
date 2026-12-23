@@ -1,12 +1,7 @@
-// Actual fixed Helper raw builder + ST message/budget classes. The only token
-// adapter returns the measured native cost for the one plain message, and
-// throws if an array unexpectedly reaches it. No image token value is guessed.
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const crypto = require('node:crypto'), assert = require('node:assert/strict');
 const { stripTypeScriptTypes } = require('node:module');
 const root = path.resolve(process.argv[2]);
-// These estimates were measured by the unchanged native default counter in
-// the separately frozen helper-array-budget audit (native JSON SHA below).
 const measuredPlainCost = 4, measuredNativePartsCost = 36;
 const plain = { role: 'user', content: 'Q' };
 const image = 'data:image/png;base64,AQ==';
@@ -105,7 +100,6 @@ async function run(test) {
   const config = { order: test.explicitInput ? ['user_input'] : [], overrides: { chat_history: [], with_depth_entries: false } };
   if (test.kind !== 'plain') {
     config.image = test.kind === 'emptyArray' ? [] : [test.kind === 'failedArray' ? 'https://fixture.invalid/failure.png' : image];
-    // Actual inputProcessor only prepares nonempty arrays before handleCustomPath.
     if (config.image.length) config.processedImageArray = await ctx.processImageArrayDirectly('Q', config.image);
   }
   const base = { characterInfo: {}, worldInfo: {}, chatContext: { oaiMessages: [], oaiMessageExamples: [] } };

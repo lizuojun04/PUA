@@ -1,10 +1,3 @@
-// What teaches the model to write visual replies: the pua-visual skill
-// (assets/skills/pua-visual/) and the short always-on 「可视化回复」 section
-// that GuestSetup.kt, EngineChannel.swift and RuntimeController.ets each write
-// into AGENTS.md. A model copies the cards it is shown, so every ```dsh-ui
-// card in them must parse with no issue at all; the three hand-kept copies of
-// the section must say the same thing and send the model to the skill.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,8 +14,6 @@ final _card = RegExp(r'^```dsh-ui\r?\n([\s\S]*?)\r?\n```\s*$', multiLine: true);
 
 Future<String> _readAsset(String key) => File(key).readAsString();
 
-/// Every ```dsh-ui card in [text] parses cleanly, within the size the prompt
-/// asks for, root keys in streaming order. Returns how many there were.
 int _expectCleanCards(String text, String where) {
   var count = 0;
   for (final match in _card.allMatches(text)) {
@@ -37,7 +28,6 @@ int _expectCleanCards(String text, String where) {
     expect(view.truncated, isFalse, reason: at);
     final limit = view.live == null ? DshUiLimits.softBytes : 8192;
     expect(utf8.encode(source).length, lessThanOrEqualTo(limit), reason: at);
-    // The order the skill teaches: the card shows while it is written.
     final keys = (jsonDecode(source) as Map<String, Object?>).keys.toList();
     expect(keys.last, 'children', reason: at);
     expect(keys.indexOf('type'), lessThanOrEqualTo(keys.contains('v') ? 1 : 0), reason: at);
@@ -45,13 +35,11 @@ int _expectCleanCards(String text, String where) {
   return count;
 }
 
-/// The text of the zh section in each platform file, as lines.
 List<String> _kotlinSection(String name) {
   final source = File(_kotlin).readAsStringSync();
   final start = source.indexOf('private val $name = ');
   final end = source.indexOf('.trimMargin()', start);
   expect(start, greaterThanOrEqualTo(0), reason: name);
-  // `|text`, with the string's own quotes around the first and last lines.
   final margin = RegExp(r'^\s*(?:""")?\s*\|(.*?)(?:"""\)?)?$');
   return _trimBlank([
     for (final line in source.substring(start, end).split('\n'))
@@ -110,7 +98,6 @@ void main() {
       expect(RegExp(r'^description: \S', multiLine: true).hasMatch(skill), isTrue);
       expect(RegExp(r'^whenToUse: \S', multiLine: true).hasMatch(skill), isTrue);
       expect(isManagedUiSkill(skill), isTrue);
-      // Each reference SKILL.md links to is installed where the link points.
       for (final link in RegExp(r'\]\((references/[^)]+)\)').allMatches(skill)) {
         expect(bundle.files.keys, contains(link.group(1)), reason: link.group(0));
       }
@@ -122,7 +109,6 @@ void main() {
         r'^```json\r?\n(\{"type":"chart"[\s\S]*?)\r?\n```\s*$',
         multiLine: true,
       ).allMatches(text).map((m) => m.group(1)!).toList();
-      // Five of them are the schedule, funnel, waterfall, box and candle kinds.
       expect(fragments.length, greaterThanOrEqualTo(5));
       for (final (i, fragment) in fragments.indexed) {
         final parsed = parseDshUi('{"type":"stack","children":[$fragment]}');
@@ -161,7 +147,6 @@ void main() {
         final text = lines.join('\n');
         expect(text, contains('`pua-visual`'), reason: name);
         expect(_expectCleanCards(text, name), 1, reason: name);
-        // Sent with every request: the full manual lives in the skill.
         expect(text.length, lessThan(name.endsWith('EN') ? 3200 : 1600), reason: '$name: ${text.length}');
       }
     });

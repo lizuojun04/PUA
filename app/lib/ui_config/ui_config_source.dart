@@ -1,9 +1,3 @@
-// Where ui.json comes from. On the phone's own engine the app reads the file
-// straight from the rootfs and follows it with inotify; on a remote host it
-// reads through the Host's `workspaceFiles/read` and follows
-// `workspaceFiles/changes`, falling back to a 60-second check while the app is
-// in front. Both only read.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -16,14 +10,11 @@ import 'ui_config_model.dart';
 import 'ui_config_parser.dart' show UiMessages;
 import 'ui_config_schema.dart';
 
-// ── Events ──────────────────────────────────────────────────────────────────
 
-/// One observation of a host's ui.json.
 sealed class UiConfigRead {
   const UiConfigRead();
 }
 
-/// The file's text, with the source's freshness token.
 final class UiConfigText extends UiConfigRead {
   const UiConfigText(this.text, {this.version});
 
@@ -31,16 +22,12 @@ final class UiConfigText extends UiConfigRead {
   final String? version;
 }
 
-/// There is no ui.json. On a remote host whose DSH home was only guessed,
-/// [skillMissing] says the pua-ui skill is not installed there either.
 final class UiConfigAbsent extends UiConfigRead {
   const UiConfigAbsent({this.skillMissing = false});
 
   final bool skillMissing;
 }
 
-/// The file exists but cannot be used at all (too large, not text): a fatal
-/// issue with [message].
 final class UiConfigBroken extends UiConfigRead {
   const UiConfigBroken(this.message, {this.version});
 
@@ -48,7 +35,6 @@ final class UiConfigBroken extends UiConfigRead {
   final String? version;
 }
 
-/// The file cannot be looked at right now.
 final class UiConfigUnavailable extends UiConfigRead {
   const UiConfigUnavailable(this.reason);
 
@@ -56,39 +42,26 @@ final class UiConfigUnavailable extends UiConfigRead {
 }
 
 enum UiConfigUnavailableReason {
-  /// The on-device runtime is not installed yet.
   noRuntime,
 
-  /// A remote host with no conversation: `workspaceFiles/*` needs one.
   noSession,
 
-  /// A remote host where neither the skill nor `$HOME` reveal DSH home.
   noSkill,
 
-  /// The host does not offer `workspaceFiles/read` (some relays).
   unsupported,
 
-  /// The host refused the read (its sandbox or file permissions).
   denied,
 }
 
-/// A watched ui.json.
 abstract interface class UiConfigSource {
-  /// The current state first, then every change. Single subscription.
   Stream<UiConfigRead> watch();
 }
 
-/// A source that can keep the app's reading next to the file
-/// (`ui.status.json`), for the agent to check its own work.
 abstract interface class UiConfigStatusSink {
   Future<void> writeStatus(UiConfigLoad? load);
 }
 
-// ── On-device engine ────────────────────────────────────────────────────────
 
-/// `<rootfs>/root/.dsh/pua/ui.json`, followed with a directory watch
-/// (inotify) and re-read on every [kicks] event (app resumes, runtime state
-/// changes); bursts settle for [debounce] first.
 class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
   LocalUiConfigSource({
     required this.rootfs,
@@ -99,19 +72,12 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
 
   static bool _always() => true;
 
-  /// The rootfs directory (guest `/`), or null before the runtime is
-  /// installed. Asked again on every kick.
   final Future<Directory?> Function() rootfs;
   final Stream<void> kicks;
   final Duration debounce;
 
-  /// Whether the app may create `pua/` or write `ui.status.json` now:
-  /// not while an install swaps the rootfs and moves /root around
-  /// (RuntimeInstaller.activateRootfs), where a new file could make the
-  /// move fail.
   final bool Function() mayWrite;
 
-  /// DSH home inside the guest.
   static const guestDshHome = '/root/.dsh';
 
   StreamController<UiConfigRead>? _out;
@@ -168,8 +134,6 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
     }
   }
 
-  /// Finds the directory and (re)starts the watch; creates `pua/` once
-  /// DSH home exists.
   Future<void> _arm() async {
     Directory? root;
     try {
@@ -209,7 +173,6 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
         onDone: () => unawaited(_lost()),
       );
     } catch (_) {
-      // No inotify here: kicks still re-read.
     }
   }
 
@@ -290,8 +253,6 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
     }
   }
 
-  /// `pua/ui.status.json`: what the app applied, for the agent. Written
-  /// only when it changes; removed when there is no ui.json.
   @override
   Future<void> writeStatus(UiConfigLoad? load) =>
       _statusWrites = _statusWrites.then((_) => _writeStatus(load));
@@ -322,38 +283,27 @@ class LocalUiConfigSource implements UiConfigSource, UiConfigStatusSink {
       await tmp.rename(file.path);
       _lastStatus = key;
     } catch (_) {
-      // Best effort: the app works without it.
     }
   }
 }
 
-// ── Remote hosts ────────────────────────────────────────────────────────────
 
-/// What [RemoteUiConfigSource] needs from a connected host; [DshUiRemoteHost]
-/// is the real one, tests fake it.
 abstract interface class UiRemoteHost {
   bool supports(String endpoint);
 
-  /// A conversation to scope `workspaceFiles/*` to (the most recent one).
   Future<String?> recentSessionId();
 
-  /// `skills/list`'s path of the `pua-ui` skill (its SKILL.md).
   Future<String?> skillFile(String sessionId);
 
-  /// The host user's `$HOME` (from the connection handshake).
   String? get userHome;
 
   Future<DshWorkspaceText> read(String sessionId, String path, {int offset = 1, int limit = workspaceMaxPageLines});
 
   Stream<DshWorkspaceWatchFrame> watch(String sessionId, String path);
 
-  /// Moments a conversation or the skill may have appeared (a conversation
-  /// was added, the connection came back).
   Stream<void> get changes;
 }
 
-/// DSH home from the skill's SKILL.md path: `<home>/skills/pua-ui/SKILL.md`
-/// (or the folder itself). Null when the path does not have that shape.
 String? dshHomeFromSkillPath(String path) {
   final parts = path.split('/');
   while (parts.isNotEmpty && parts.last.isEmpty) {
@@ -365,7 +315,6 @@ String? dshHomeFromSkillPath(String path) {
   return home.isEmpty ? null : home;
 }
 
-/// A remote host's `$DSH_HOME/pua/ui.json` over `workspaceFiles/*`.
 class RemoteUiConfigSource implements UiConfigSource {
   RemoteUiConfigSource({
     required this.host,
@@ -404,7 +353,6 @@ class RemoteUiConfigSource implements UiConfigSource {
   bool _reading = false;
   bool _readAgain = false;
 
-  /// The path being read, once DSH home is known (for tests and the UI).
   String? get path => _path;
 
   @override
@@ -553,14 +501,12 @@ class RemoteUiConfigSource implements UiConfigSource {
           _emit(UiConfigBroken(appL10n.shellConfigNotTextFile));
           _follow();
         case 'workspace-file/unknown-workspace' || 'session/not-found':
-          // The conversation went away: pick another one.
           _forget();
           unawaited(Future<void>.microtask(_start));
         default:
           _emit(const UiConfigUnavailable(UiConfigUnavailableReason.denied));
       }
     } catch (_) {
-      // Lost link or timeout: the next kick or reconnect reads again.
     } finally {
       _reading = false;
       if (_readAgain) {
@@ -570,11 +516,6 @@ class RemoteUiConfigSource implements UiConfigSource {
     }
   }
 
-  /// Follows the file: `workspaceFiles/changes` when the host has it (DSH
-  /// 0.2.1 watches a file outside the workspace, and a missing one: it
-  /// reports the creation), else a check every [pollEvery] while the app is
-  /// in front. A refused watch falls back to polling, and is tried again once
-  /// the file shows up.
   void _follow() {
     if (_watch != null || _session == null || _path == null) return;
     if (!_watchFailed && host.supports('workspaceFiles/changes')) {
@@ -607,7 +548,6 @@ class RemoteUiConfigSource implements UiConfigSource {
     _poll = Timer.periodic(pollEvery, (_) => unawaited(_check()));
   }
 
-  /// One cheap look (a one-line page) and a full read when the version moved.
   Future<void> _check() async {
     final session = _session;
     final path = _path;
@@ -631,7 +571,6 @@ class RemoteUiConfigSource implements UiConfigSource {
   }
 }
 
-/// [UiRemoteHost] over a connected [DshClient].
 class DshUiRemoteHost implements UiRemoteHost {
   DshUiRemoteHost(this.client, {this.knownSessions});
 
@@ -647,8 +586,6 @@ class DshUiRemoteHost implements UiRemoteHost {
     final known = await knownSessions?.call();
     if (known != null && known.isNotEmpty) {
       final picked = _pickRecentSessionId(known);
-      // If a previously picked known id was rejected (e.g. deleted remotely),
-      // fall back to a fresh session/list read instead of looping on it.
       if (picked != null && picked != _lastKnownId) {
         _lastKnownId = picked;
         return picked;

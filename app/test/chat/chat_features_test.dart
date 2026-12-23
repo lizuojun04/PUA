@@ -1,8 +1,3 @@
-// Tool-group summaries, change cards + diff page, slash palette, usage sheet,
-// balance banner and the empty model catalog: behaviour tests and goldens
-// (light + dark). Regenerate with
-// `flutter test --update-goldens test/chat/chat_features_test.dart`.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -53,7 +48,6 @@ const _compact = CommandNotice(
   text: 'Compacted 9 history items (~34000 tokens).',
 );
 
-/// The synthetic file-editing session as the chat controller would publish it.
 ChatState fileChangesState() {
   final t = _fixture();
   return ChatState(
@@ -135,7 +129,7 @@ Widget _featureSheet(List<FileChange> turnOne) {
                 tools[0],
                 tools[1],
                 tool('x', 'web_search', {'query': 'flutter double submit'}),
-                tools.last, // the failed CHANGELOG edit
+                tools.last,
               ],
               onRespond: _noRespond,
             ),
@@ -167,7 +161,6 @@ Widget _featureSheet(List<FileChange> turnOne) {
   );
 }
 
-/// ＋ › 上下文.
 Future<void> _openUsageSheet(WidgetTester tester) async {
   await tester.tap(find.byType(AttachButton));
   await pumpFrames(tester, 8);
@@ -185,7 +178,6 @@ void main() {
   group('behaviour', () {
     testWidgets('a finished turn ends with its change card', (tester) async {
       await pumpChat(tester, _changesHarness());
-      // The latest turn sits right above the composer, its card last.
       expect(find.text('改动了 1 个文件'), findsOneWidget);
       final card = tester.getRect(find.text('改动了 1 个文件'));
       final answer = tester.getRect(find.textContaining('加好了'));
@@ -204,7 +196,6 @@ void main() {
         return null;
       });
       await pumpFrames(tester);
-      // Finished turns fold their process; the cards stay outside.
       final folds = find.byType(TurnProcess).evaluate().length;
       expect(folds, greaterThan(0));
       for (var i = 0; i < folds; i++) {
@@ -287,7 +278,6 @@ void main() {
       expect(chat.commandLines, ['/compact']);
       expect(tester.widget<TextField>(field).controller!.text, isEmpty);
 
-      // A command with input fills the composer and closes the palette.
       await tester.enterText(field, '/权');
       await pumpFrames(tester, 3);
       await tester.tap(find.textContaining('/permission').first);
@@ -301,7 +291,6 @@ void main() {
       expect(chat.commandLines, ['/compact', '/permission read-only']);
       expect(chat.sent, isEmpty, reason: 'commands never become prompts');
 
-      // Unknown name with input: a normal message (a path, for example).
       await tester.enterText(field, '/sdcard/notes.txt 总结一下');
       await pumpFrames(tester, 2);
       expect(find.byType(SlashPalette), findsNothing);
@@ -325,8 +314,6 @@ void main() {
       expect(harness.controllers['s1']!.commandLines, isEmpty);
       expect(harness.controllers['s1']!.sent, isEmpty);
 
-      // A command that normally runs immediately must also retain the draft
-      // until the user explicitly sends it. Start a fresh draft for this case.
       controller.clear();
       controller.value = const TextEditingValue(text: '  /已有文字', selection: TextSelection.collapsed(offset: 3));
       await pumpFrames(tester, 3);
@@ -335,8 +322,6 @@ void main() {
       expect(controller.text, '  /compact 已有文字');
       expect(harness.controllers['s1']!.commandLines, isEmpty);
 
-      // Completing inside a known name replaces it without duplicating its
-      // unselected suffix or discarding the arguments.
       controller.clear();
       controller.value = const TextEditingValue(
         text: '/permission read-only',
@@ -351,8 +336,6 @@ void main() {
       await pumpFrames(tester, 3);
       expect(palette, findsNothing);
 
-      // Sending still resolves the complete command line, independent of
-      // where the cursor was left while editing it.
       controller.value = const TextEditingValue(text: '/comp', selection: TextSelection.collapsed(offset: 0));
       await tester.tap(find.byIcon(AppIcons.send));
       await pumpFrames(tester, 3);
@@ -401,8 +384,8 @@ void main() {
       await _openUsageSheet(tester);
       expect(find.text('用量'), findsOneWidget);
       expect(find.text('6%'), findsOneWidget);
-      expect(find.text('71K'), findsOneWidget); // input incl. cache
-      expect(find.text('74%'), findsOneWidget); // cache hit rate
+      expect(find.text('71K'), findsOneWidget);
+      expect(find.text('74%'), findsOneWidget);
       expect(find.text('¥110.00'), findsOneWidget);
       expect(harness.balanceRequests, [testKey], reason: 'throttled');
     });
@@ -423,7 +406,6 @@ void main() {
         catalog: ModelCatalog.fromJson(const {'groups': <Object?>[]}),
       );
       await pumpChat(tester, harness);
-      // The new chat's header chip (and the composer's, once typing) asks for one.
       expect(find.descendant(of: find.byType(ModelChip), matching: find.text('选择模型')), findsOneWidget);
       await tester.tap(find.byType(TextField));
       await tester.pump();

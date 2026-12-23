@@ -38,8 +38,8 @@ class BlankDebugSectionsTest(unittest.TestCase):
         size_field = 0x140 + 2 * 64 + 32
         self.assertEqual(struct.unpack_from('<Q', blanked, size_field)[0], 0)
         rest = lambda b: b[:0x100] + b[0x120:size_field] + b[size_field + 8:]
-        self.assertEqual(rest(blanked), rest(original))  # headers, PT_LOAD, .text, section table
-        with self.assertRaises(SystemExit):  # a debug section inside PT_LOAD is never touched
+        self.assertEqual(rest(blanked), rest(original))
+        with self.assertRaises(SystemExit):
             rt.blank_debug_sections(elf(debug_offset=0x80))
 
 

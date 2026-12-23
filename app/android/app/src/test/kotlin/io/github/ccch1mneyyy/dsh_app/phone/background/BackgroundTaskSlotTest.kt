@@ -7,7 +7,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Actual resource table, real task lifetimes and physical I/O admission. */
 class BackgroundTaskSlotTest {
     private fun begin(tasks: PhoneTasks) = (tasks.begin() as PhoneTasks.Begin.Go).owner
     private fun task(id: Long) = PhoneTasks(clock = { 100L }, idSource = { id })
@@ -224,18 +223,16 @@ class BackgroundTaskSlotTest {
         val second = slot.acquire(b, peer, 3, { true }) { BackgroundDisplayIo() }!!
         first.driver.call { first.driver.startResource(peer, { commit -> commit(); true }) { it } }
         second.driver.call { second.driver.startResource(peer, { commit -> commit(); true }) { it } }
-        // A ends and its release is not confirmed: BackgroundControl.endTask discards the peer.
         assertSame(first, slot.seal(a.taskId).singleOrNull())
         first.driver.seal()
         assertFalse(first.driver.release { false })
         val evicted = slot.evict(peer)
         evicted.forEach { it.driver.seal() }
         assertEquals(listOf(first, second), evicted)
-        assertFalse(slot.complete(first)) // Already out; endTask's own complete is a no-op.
+        assertFalse(slot.complete(first))
         assertFalse(slot.occupied)
         assertNull(slot.boundPeer)
         assertNull(slot.find(b))
-        // B's worker fails its next call with the usual stop error instead of using the dead screen.
         assertEquals("Background resource admission was stopped",
             assertThrows(IllegalStateException::class.java) { second.driver.call { } }.message)
         assertNotNull(slot.acquire(c, nextPeer, 3, { true }) { BackgroundDisplayIo() })

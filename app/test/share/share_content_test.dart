@@ -1,6 +1,3 @@
-// What goes on a share card: masking, images, code segments, the question
-// and stats from the conversation, keeping long replies whole.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/share/share_content.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -160,7 +157,6 @@ void main() {
         ],
       );
       final first = turn(1, 50, 3);
-      // Two replies of the first turn count it once.
       expect(shareStatsOf([first, turn(2, 40, 5), first]), '1 分 30 秒 · 8 步');
       expect(shareStatsOf([first, null]), isNull);
     });

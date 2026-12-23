@@ -14,7 +14,6 @@ afterEach(() => { vi.restoreAllMocks(); resetStatsMemo(); });
 async function seeded() {
   const f = makeEnv();
   f.salts.now = () => NOW;
-  // Existing DO salt, cold isolate memo: no pretend DO input-gate concurrency.
   const expected = await deviceCode(f.env, request(), NOW);
   resetStatsMemo();
   f.salts.calls = 0;

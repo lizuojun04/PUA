@@ -17,19 +17,6 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.security.SecureRandom
 
-/**
- * Turns tawcroot's emulated hard links back into real files. tawcroot (tawc's
- * link store, format 1) moves a file that gets a second name to
- * `<runtime>/tawcroot/link/<token>` and makes every name a symlink whose target
- * is the literal `tawcroot:link:<token>`. Only tawcroot can read such a name, so
- * before PRoot or Direct start, each name gets a copy of its object (mode and
- * mtime kept) renamed over it. One rename per name: a killed run leaves every
- * name readable by tawcroot or already a file, and the next start carries on.
- *
- * [within] limits the walk to these rootfs-relative paths (what a reset keeps);
- * otherwise the whole rootfs is converted and the store removed once nothing
- * refers to it.
- */
 class TawcrootLinks(
     rootfs: File,
     private val flush: () -> Unit,
@@ -37,9 +24,6 @@ class TawcrootLinks(
     private val within: List<String>? = null,
 ) {
     sealed class Result {
-        /** [names] became real files; [storeRemoved] when the whole tree was done; [unseen] when a
-         * directory could not be read ([unreadableDirs]) or a name's object is gone ([missingObjects]),
-         * in which case the store stays. */
         data class Done(
             val names: Int,
             val storeRemoved: Boolean,
@@ -55,7 +39,6 @@ class TawcrootLinks(
     private val objects = store.resolve("link")
     private val random = SecureRandom()
 
-    /** Throws on an IO error, leaving every name readable. [onSlow] runs once when this takes more than a moment. */
     fun run(onSlow: () -> Unit = {}): Result {
         if (!pending(root.toFile())) return Result.Done(0, false)
         recoverNewNames()
@@ -66,7 +49,6 @@ class TawcrootLinks(
         }
 
         val names = ArrayList<Pair<Path, Path>>()
-        // A name we could not see or whose object is gone: keep the store for it.
         var unreadableDirs = 0
         var missingObjects = 0
         val starts = within?.map { root.resolve(it.trimStart('/')).normalize() }?.filter { it.startsWith(root) } ?: listOf(root)
@@ -76,13 +58,11 @@ class TawcrootLinks(
             } catch (_: NoSuchFileException) {
                 continue
             } catch (_: IOException) {
-                unreadableDirs++ // can't tell: never treat it as absent
+                unreadableDirs++
                 continue
             }
             Files.walkFileTree(start, object : SimpleFileVisitor<Path>() {
                 override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
-                    // The runtime's and phone storage's bind mount points can't be read by the app,
-                    // and tawcroot never stores links through a bind.
                     if (file.parent != root || file.fileName.toString() !in MOUNT_POINTS) unreadableDirs++
                     return FileVisitResult.CONTINUE
                 }
@@ -98,7 +78,7 @@ class TawcrootLinks(
                             else missingObjects++
                         }
                     } else if (attrs.isRegularFile && TEMP.matches(file.fileName.toString())) {
-                        Files.delete(file) // a copy from a run that was killed before its rename
+                        Files.delete(file)
                     }
                     return FileVisitResult.CONTINUE
                 }
@@ -110,8 +90,6 @@ class TawcrootLinks(
             when {
                 attrs.isSymbolicLink -> 0L
                 attrs.isRegularFile -> blocks(attrs.size())
-                // NEW can store a FIFO after a denied hard link. Files.copy opens it for
-                // reading and waits for a writer; reject before publishing any batch.
                 else -> throw IOException("tawcroot: cannot convert linked special file /${root.relativize(name)}; turn tawcroot on again")
             }
         }
@@ -147,13 +125,9 @@ class TawcrootLinks(
         return Result.Done(done, true)
     }
 
-    /** Finish only NEW's missing names before walking. Keep the journal/counts for tawc if this
-     * conversion stops or is limited to [within]; converting names only reduces live token refs. */
     private fun recoverNewNames() {
         val input = try { Files.newInputStream(store.resolve("intent")) } catch (_: NoSuchFileException) { return }
         val (token, source, destination) = DataInputStream(input).use { stream ->
-            // Pinned format 1's intent_hdr on arm64/x64: uint64 cnt at 8, lengths at 16/20/24,
-            // then four padding bytes. Only NEW (3) can have moved an original name out of view.
             val header = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN)
             stream.readFully(header.array())
             if (header.getInt(0) != 0x494c5754) throw IOException("tawcroot: invalid link intent")
@@ -177,25 +151,20 @@ class TawcrootLinks(
         val staged = listOf(work.resolve("$token.dst") to destination, work.resolve("$token.src") to source)
         if (objectPresent) {
             for ((entry, recorded) in staged) {
-                if (!matchesToken(entry, token)) continue // consumed: never recreate from the recorded path
+                if (!matchesToken(entry, token)) continue
                 val name = recoveryPath(recorded) ?: continue
                 try {
-                    Files.move(entry, name) // no REPLACE/ATOMIC_MOVE: a later occupant belongs to its writer
+                    Files.move(entry, name)
                 } catch (_: FileAlreadyExistsException) {
-                    // Like tawc's NOREPLACE recovery, leave the staged entry parked.
                 } catch (_: NoSuchFileException) {
-                    // The recorded parent vanished; do not recreate a directory or a name elsewhere.
                 }
             }
         } else {
-            // NEW never moved the original: discard only its staged/published token names.
             for ((entry, _) in staged) if (matchesToken(entry, token)) Files.delete(entry)
             recoveryPath(destination)?.let { if (matchesToken(it, token)) Files.delete(it) }
         }
     }
 
-    /** Recorded paths are host paths, not guest symlink targets. Resolve only the existing parent:
-     * the leaf may be a dangling token, and a renamed parent must not send recovery outside rootfs. */
     private fun recoveryPath(recorded: String): Path? {
         if (recorded.isEmpty()) return null
         val path = root.fileSystem.getPath(recorded)
@@ -237,10 +206,8 @@ class TawcrootLinks(
 
         private fun blocks(size: Long) = 4096 + (size + 4095) / 4096 * 4096
 
-        /** tawcroot derives its store from the rootfs: `<rootfs>/../tawcroot`. */
         fun storeOf(rootfs: File): File = File(rootfs.canonicalFile.parentFile, "tawcroot")
 
-        /** Whether tawcroot ever stored a linked file for this rootfs. */
         fun pending(rootfs: File): Boolean = try {
             val store = storeOf(rootfs).toPath()
             val dir = store.resolve("link")

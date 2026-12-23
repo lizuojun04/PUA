@@ -1,22 +1,3 @@
-// A new chat with an external agent, before the first message: DSH's own
-// new-chat page (ChatEmptyState) with the agent in its head.
-//
-// ```
-//                   ✳              ← the agent's mark, bare, where the whale tail stands
-//              Claude Agent
-//         由 Claude 驱动的编程 Agent    ← 「正在启动…」 while it starts
-//    ⚙ Claude Agent ⌄  ⛨ 默认 ⌄  ▢ dsh-app ⌄   ← DSH's options row: the engine, the mode, the folder
-//
-//   ┌ ▣ 讲讲这个项目 ┐ ┌ ▣ 找个 bug 修掉 ┐
-//   └ 结构、入口和运行 ┘ └ 复现、修好再验证 ┘
-//   ┌ ▣ 补几个测试   ┐ ┌ ▣ 看看最近的改动 ┐
-//   └ 挑最缺测试的地方 ┘ └ 提交和本地修改   ┘
-//    💡 点顶部的标题，看进度、子代理和改动   2/7 ›
-// ```
-//
-// While the agent starts, the cards wait dimmed as DSH's do while its engine
-// boots. The tips are the ones true of this chat.
-
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -39,7 +20,6 @@ import '../empty_state.dart';
 import 'agent_mark.dart';
 import 'agent_mode_sheet.dart' show showAgentModeSheet;
 
-/// What the agent is, in a few words; null says nothing (a custom agent).
 String? agentIntro(L10n l10n, String backendId) => switch (backendId) {
   'claude' => l10n.agentIntroClaude,
   'codex' => l10n.agentIntroCodex,
@@ -59,13 +39,10 @@ class AgentEmptyState extends ConsumerWidget {
 
   final String backendId;
 
-  /// The agent's name, the page's title.
   final String label;
 
-  /// The agent is starting: the cards wait.
   final bool opening;
 
-  /// A card's prompt.
   final ValueChanged<String> onSuggestion;
 
   static List<ChatSuggestion> suggestions(L10n l10n) => [
@@ -99,8 +76,6 @@ class AgentEmptyState extends ConsumerWidget {
     ),
   ];
 
-  /// DSH's tips that hold here, and the agent chat's own. Claude and Codex
-  /// take a message mid-turn; an ACP agent does not.
   static List<String> tips(L10n l10n, String backendId) => [
     l10n.agentTipDetails,
     l10n.agentTipHistory,
@@ -114,15 +89,12 @@ class AgentEmptyState extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final compact = DshThemeStyle.of(context).emptyState.layout == ThemeEmptyLayout.compact;
-    // Where the session will start, by its folder's name.
     final local = isDesktop && ref.watch(activeHostProvider).isThisComputer;
     final workspace = local ? null : ref.watch(selectedWorkspaceProvider);
     final folder = workspace != null
         ? workspaceTitle(workspace)
         : folderLabel(ref.watch(agentNewChatCwdProvider)) ??
               (local ? l10n.desktopPickFolder : l10n.viewEmptyHostDefaultDirectory);
-    // What the chat will start on, where DSH's new chat has its preset and
-    // permissions: light items in one line.
     final controls = ref.watch(agentChatControlsProvider).view;
     final modes = controls.capabilities.modes;
     final mode = modes.where((m) => m.id == controls.mode).firstOrNull?.label ?? l10n.commonDefault;
@@ -186,8 +158,6 @@ class AgentEmptyState extends ConsumerWidget {
   }
 }
 
-/// The agent's mark where DSH's whale tail stands: bare, lifted by a soft
-/// shadow of its own shape. An agent without one keeps its lettered tile.
 class _HeroMark extends StatelessWidget {
   const _HeroMark({required this.id, required this.label, required this.size});
 

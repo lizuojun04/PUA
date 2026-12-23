@@ -20,17 +20,12 @@ class AttachmentPickPending {
   }
 }
 
-// Logical cancel keeps the slot while its Ability is live. Retirement frees
-// admission without claiming that DocumentViewPicker or in-flight I/O stopped.
 let activePick: AttachmentPickPending | null = null;
 
-// Keep only batches, not old Dart results or Ability bindings. A retry takes
-// one snapshot and runs serially; repeated picks neither await it nor fan out I/O.
 const deferredCleanup: Set<AttachmentFileBatch> = new Set<AttachmentFileBatch>();
 let cleanupRetry: Promise<void> | null = null;
 
 function cleanupWarning(): void {
-  // No URI, filename, file contents or private key is logged.
   hilog.warn(0, 'DshAttachmentFiles', 'Attachment cache cleanup failed');
 }
 
@@ -91,7 +86,7 @@ export default class AttachmentFilesPlugin implements FlutterPlugin, AbilityAwar
     if (!request.responded) {
       request.responded = true;
       try { request.result.success([]); }
-      catch (_) { /* A retired reply transport must not retain picker ownership. */ }
+      catch (_) {  }
     }
   }
 
@@ -110,8 +105,6 @@ export default class AttachmentFilesPlugin implements FlutterPlugin, AbilityAwar
       if (this.pending === request) this.pending = null;
       if (activePick === request) activePick = null;
     }, (error: Error): void => {
-      // Dart has already released ownership and may never return this owner.
-      // Retain only the unfinished batch; cleanup failure cannot strand admission.
       deferredCleanup.add(request.batch);
       if (this.pending === request) this.pending = null;
       if (activePick === request) activePick = null;

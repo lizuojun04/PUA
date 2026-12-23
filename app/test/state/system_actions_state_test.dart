@@ -1,7 +1,3 @@
-// 系统操作's session as the app drives it: real DshPhoneSession and loopback HTTP,
-// a stand-in native side and engine. It opens with the switch, the engine and the
-// screen; a call already under way outlives leaving the screen; nothing replays.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -14,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Real loopback sockets, as the session insists; no external network is used.
 class _LocalSocketBinding extends AutomatedTestWidgetsFlutterBinding {
   @override
   bool get overrideHttpClient => false;
@@ -86,8 +81,6 @@ class _Native implements DshPhoneNative {
       DshPhoneCheck(pending: pending, foreground: true, nowMs: 1000, deadlineMs: claim.request.deadlineMs);
 }
 
-/// The engine's phone routes, enough of them: a queue of calls, long polls that
-/// wait, and the receipts it got.
 class _Engine {
   _Engine._(this.server) : uri = Uri.parse('http://127.0.0.1:${server.port}') {
     server.listen(_serve);
@@ -139,7 +132,6 @@ class _Engine {
         }
         if (queued.isEmpty) return;
         final request = queued.first;
-        // The session's owner moved on from the generation the call was queued for.
         if (request['bridgeGeneration'] != body['bridgeGeneration']) {
           request['bridgeGeneration'] = body['bridgeGeneration'];
         }
@@ -235,7 +227,6 @@ Future<_Rig> _rig({
 }
 
 void _setLifecycle(AppLifecycleState next) {
-  // Through the states between, as the platform reports them.
   const order = [AppLifecycleState.resumed, AppLifecycleState.inactive, AppLifecycleState.hidden];
   final binding = WidgetsBinding.instance;
   final from = order.indexOf(binding.lifecycleState ?? AppLifecycleState.resumed);
@@ -323,7 +314,6 @@ void main() {
     r.engine.enqueue('33333333-3333-4333-8333-333333333333', 'mcp__phone__handoff', {'reason': 'x'}, 1);
     await _until(() => r.state.handoff != null);
     _setLifecycle(AppLifecycleState.hidden);
-    // The native record expired or was revoked: no success is invented.
     r.native.pending = false;
     await _until(() => r.native.retires == 1);
     expect(r.native.continued, 0);

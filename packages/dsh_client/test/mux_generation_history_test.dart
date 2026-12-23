@@ -84,7 +84,6 @@ void main() {
         expect(client.mux.state, DshConnectionState.closed);
         expect(client.mux.generation, isNull);
       } finally {
-        // The pre-fix failure must still release the paused stream in teardown.
         await sub.cancel();
         await closing;
       }

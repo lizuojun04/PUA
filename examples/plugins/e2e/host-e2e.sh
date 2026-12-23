@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# End-to-end on a desktop host: installs the three example plugins into a throwaway DSH profile
-# the way a person does (`dsh plugin --profile web add <path>`), boots `dsh web` with the pua
-# bridge loaded by path (as the app's on-device runtime does), and checks what the app would get
-# from the bridge (host-e2e.mjs). Never touches ~/.dsh; nothing is published or committed.
-#
-#   examples/plugins/e2e/host-e2e.sh [--dsh-prefix DIR] [--pnpm BIN] [--port N] [--keep] [--capture FILE]
-#
-# --capture: route the checks through sdk/plugin-kit/scripts/wire-capture.mjs and record the traffic.
-#
-# Defaults: runtime/.work/x86_64/dsh-prefix (the runtime build's DSH, route guard applied) and
-# runtime/.work/x86_64/pnpm-prefix (pnpm 11, as on the phone).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
@@ -43,13 +32,10 @@ trap 'exit 130' INT TERM
 
 mkdir -p "$TMP/home/.dsh" "$TMP/bin" "$TMP/plugins" "$TMP/work"
 ln -s "$PNPM" "$TMP/bin/pnpm"
-# Copies, as a person would put them on the host (the repo checkout stays untouched).
 for p in weather usage quick; do
   cp -r "$REPO/examples/plugins/pua-example-$p" "$TMP/plugins/"
   rm -rf "$TMP/plugins/pua-example-$p/test"
 done
-# A probe that runs one weather_forecast call through DSH's own tool registry (pre-policy, guards,
-# output schema, presentationMeta snapshot) and returns the result, meta included.
 mkdir -p "$TMP/probe"
 cat > "$TMP/probe/index.js" <<'JS'
 export const name = 'pua-e2e-probe'
@@ -91,7 +77,6 @@ grep -o '"pua-example-[a-z]*": "[^"]*"' "$TMP/home/.dsh/profiles/web/package.jso
 
 echo "== boot dsh web"
 cd "$TMP/work"
-# env execs node: $! is the DSH process itself, so cleanup stops it.
 "${ENVV[@]}" "$NODE" "$DSH" web --patch "$TMP/bridge.patch.yml" --host 127.0.0.1 --port "$PORT" --no-open > "$TMP/dsh-web.log" 2>&1 &
 DSH_PID=$!
 TOKEN=""

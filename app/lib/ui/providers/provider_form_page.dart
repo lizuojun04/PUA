@@ -1,7 +1,3 @@
-// 添加 / 编辑渠道: name, protocol, Base URL, API Key, optional headers, then models —
-// fetched from the endpoint (`llm/discoverModels`) and picked in a sheet, or
-// added by hand. One pinned 「保存」.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -27,13 +23,9 @@ import '../theme/theme.dart';
 import 'provider_model_page.dart';
 import 'provider_widgets.dart';
 
-/// What a model added here starts as: most current models take images and
-/// think. 模型设置 keeps both editable per model.
 const List<String> _newModelInput = ['text', 'image'];
 const Map<String, String?> _newModelEfforts = {'off': null, 'low': 'low', 'medium': 'medium', 'high': 'high'};
 
-/// [spec] with the defaults above for what it leaves unsaid (an endpoint's
-/// own input list wins).
 ProviderModelSpec _withModelDefaults(ProviderModelSpec spec) => ProviderModelSpec(
   id: spec.id,
   name: spec.name,
@@ -45,26 +37,21 @@ ProviderModelSpec _withModelDefaults(ProviderModelSpec spec) => ProviderModelSpe
       : {...spec.extra, 'reasoningEfforts': _newModelEfforts},
 );
 
-/// Protocol choices, in the adapter's order. 「兼容」 lives in the field label
-/// so all three labels fit one capsule without shrinking.
 const _protocols = [
   PillSegment(ProviderApi.openaiCompletions, 'OpenAI'),
   PillSegment(ProviderApi.anthropicMessages, 'Anthropic'),
   PillSegment(ProviderApi.openaiResponses, 'Responses'),
 ];
 
-/// Pops with the provider id once saved.
 class ProviderFormPage extends ConsumerStatefulWidget {
   const ProviderFormPage({super.key, this.existing});
 
-  /// Null to add a new provider.
   final CustomProvider? existing;
 
   @override
   ConsumerState<ProviderFormPage> createState() => _ProviderFormPageState();
 }
 
-/// The fields that can carry an error, in page order.
 enum _F { baseUrl, key, headers, models }
 
 class _HeaderDraft {
@@ -88,8 +75,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   ];
   bool _headersOpen = false;
 
-  /// The provider being edited; set after a create whose key failed, so the
-  /// next 「保存」 only retries what is missing.
   late CustomProvider? _editing = widget.existing;
 
   bool _obscure = true;
@@ -98,20 +83,16 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
 
   Map<_F, String> _errors = const {};
 
-  /// Discovery's failure, under the models card.
   String? _modelsError;
 
-  /// 「已补全为 …」 under the Base URL, after discovery added `/v1`.
   String? _baseUrlNote;
 
-  /// A failure that isn't about one field.
   String? _formError;
 
   final _fieldKeys = {for (final f in _F.values) f: GlobalKey()};
 
   bool get _isEdit => _editing != null;
 
-  /// A stored base is authoritative until its address or protocol is edited.
   String _baseUrlForRequest(String raw, ProviderApi api) {
     final existing = _editing;
     if (existing != null && existing.api == api && existing.baseUrl == raw) return raw;
@@ -129,8 +110,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
       ]);
 
   String? _headersError() {
-    // Existing settings can come from a newer or differently configured Host.
-    // An unrelated edit must not rewrite or reject those stored fields.
     if (!_headersEdited) return null;
     return providerHeadersError([
       for (final header in _headers)
@@ -198,7 +177,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _fieldKeys[first]!.currentContext;
       if (target == null || !target.mounted) return;
-      // Already in view between the top bar and the bottom bar: stay put.
       final box = target.findRenderObject();
       if (box is RenderBox && box.hasSize) {
         final media = MediaQuery.of(context);
@@ -268,9 +246,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
         _baseUrl.text = result.baseUrl;
         setState(() => _baseUrlNote = context.l10n.engineProviderCompletedUrl(result.baseUrl));
       }
-      // Keep pasted endpoints intact: saving must normalize the original input
-      // once, not strip a second suffix from discovery's normalized base.
-      // An actual discovery fallback belongs to this request; later edits do not.
       expectedUrl = _baseUrl.text;
       if (result.models.isEmpty) {
         setState(() => _modelsError = context.l10n.engineProviderNoDiscoveredModels);
@@ -303,7 +278,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
 
   void _remove(ProviderModelSpec model) => setState(() => _models = [..._models]..remove(model));
 
-  /// 模型设置; what comes back replaces the row and is saved with the form.
   Future<void> _editModel(ProviderModelSpec model) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final edited = await Navigator.of(context).push(
@@ -369,7 +343,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
     final scheme = theme.colorScheme;
     final colors = DshColors.of(context);
     final backend = ref.watch(providerBackendProvider);
-    // Keeps the read-back alive: its revision guards the edit, its ids the create.
     final snapshot = ref.watch(customProvidersProvider).value;
     final keyStored = switch (_editing) {
       final p? => snapshot?.keyStored(p) ?? p.apiKeyEnv != null,
@@ -381,8 +354,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
 
     final page = AppPage.list(
       title: _isEdit ? l10n.engineProviderEdit : l10n.engineProviderAdd,
-      // One column, not a lazy list: every field stays built so the first one
-      // with a problem can be scrolled into view.
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -427,7 +398,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
                         controller: _baseUrl,
                         keyboardType: TextInputType.url,
                         autocorrect: false,
-                        // Android adds a password variation when suggestions are disabled.
                         enableSuggestions: true,
                         textInputAction: TextInputAction.next,
                         onChanged: (_) {
@@ -621,8 +591,6 @@ class _ProviderFormPageState extends ConsumerState<ProviderFormPage> with FieldP
   }
 }
 
-/// 「模型」: the fetch action, the chosen models (each opens its settings),
-/// 「手动添加」; discovery's outcome right under the card.
 class _ModelsCard extends StatelessWidget {
   const _ModelsCard({
     required this.models,
@@ -643,7 +611,6 @@ class _ModelsCard extends StatelessWidget {
   final ValueChanged<ProviderModelSpec>? onOpen;
   final ValueChanged<ProviderModelSpec>? onRemove;
 
-  /// An error (danger colour).
   final String? message;
 
   @override
@@ -709,7 +676,6 @@ class _ModelRow extends StatelessWidget {
       title: model.label,
       subtitle: subtitle.isEmpty ? null : subtitle,
       onTap: onTap,
-      // The glyph's ink ends 16 from the card edge, like a chevron's.
       trailing: Transform.translate(
         offset: const Offset(SettingsMetrics.trailingPad + 10 - SettingsMetrics.inset, 0),
         child: IconButton(
@@ -776,11 +742,7 @@ class _ManualModelDialogState extends State<_ManualModelDialog> {
   }
 }
 
-// ── Model picker ─────────────────────────────────────────────────────────────
 
-/// The models an endpoint listed, to tick and add. Models already in the form
-/// show ticked and can't be unticked here. A short list starts all ticked; a
-/// long one (a gateway with hundreds) starts empty, with a search field.
 Future<List<DiscoveredModel>?> showModelPicker(
   BuildContext context, {
   required List<DiscoveredModel> candidates,
@@ -800,13 +762,10 @@ class ModelPickerSheet extends StatefulWidget {
   final List<DiscoveredModel> candidates;
   final Set<String> added;
 
-  /// What starts ticked; null ticks a short list whole and a long one not at all.
   final Set<String>? picked;
 
-  /// The button's words for a choice of this many; null says they are being added.
   final String Function(int count)? confirmLabel;
 
-  /// Up to this many start ticked; more get a search field.
   static const shortList = 8;
 
   @override

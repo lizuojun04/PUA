@@ -1,8 +1,3 @@
-// A finished turn folds its process into one line; a plugin tool's native
-// card stays in the stream (between the folded line and the answer), the
-// way the artifact card stays outside the fold. The whole chat screen, so
-// the list's spacing and keys are the real ones.
-
 import 'dart:convert';
 
 import 'package:dsh_app/state/chat_state.dart';
@@ -100,14 +95,11 @@ void main() {
 
   testWidgets('folded: the card stays, its tool row is inside', (tester) async {
     await _pump(tester, Brightness.light);
-    // Both turns folded.
     expect(find.byType(TurnProcess), findsNWidgets(2));
-    // The card is in the stream, alone: no tool line above it.
     expect(find.byType(PluginToolCard), findsOneWidget);
     expect(find.text('东京 · 周末'), findsOneWidget);
     expect(find.text('21° / 15°'), findsOneWidget);
     final card = tester.getRect(find.byType(PluginToolCard));
-    // The list builds bottom-up: the second turn's fold is the lower one.
     Finder secondFold() {
       final all = find.byType(TurnProcess).evaluate().toList()
         ..sort(
@@ -124,9 +116,7 @@ void main() {
     final answer = tester.getRect(find.textContaining('更适合出门'));
     expect(card.top, greaterThan(tester.getRect(folds).bottom));
     expect(card.bottom, lessThan(answer.top));
-    // The first turn had no card: nothing of it is outside its fold.
     expect(find.text('镰仓、箱根、日光……'), findsNothing);
-    // Opening the fold shows the tool row (titled), not a second card.
     await tester.tap(folds);
     await pumpFrames(tester, 16);
     final opened = secondFold();

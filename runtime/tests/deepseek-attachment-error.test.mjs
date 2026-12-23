@@ -1,4 +1,3 @@
-// Installed adapter entry, with real missing-object I/O and no provider traffic.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -37,15 +36,13 @@ function fixture(t, read) {
   });
   const adapter = new DeepSeekAdapter({
     options: () => connection,
-    // Only this service boundary is supplied; the missing-object case below
-    // delegates to the installed attachment store's real filesystem reader.
     resolveAttachments: () => ({
       async readImageRequest(ref, _target, signal) {
         calls.reads++;
         return read(ref, signal);
       },
     }),
-    resolveFiles: () => ({}), // Files operations wait for image preparation.
+    resolveFiles: () => ({}),
     resolveAuth: async () => {
       calls.auth++;
       throw new Error('Unexpected authentication');

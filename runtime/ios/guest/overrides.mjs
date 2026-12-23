@@ -1,5 +1,3 @@
-// Loaded only by the installed-only preload chosen by the native host.
-// Keep original module URLs: relative imports and package identity stay unchanged.
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 const root = new URL('../../../', import.meta.url);

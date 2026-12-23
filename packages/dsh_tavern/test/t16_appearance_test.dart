@@ -8,8 +8,6 @@ import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:image/image.dart' as image;
 import 'package:test/test.dart';
 
-// Real card containers, library files and (in the facade case) SQLite.
-// A loopback server counts prohibited downloads; no external request is made.
 void main() {
   const codec = CardCodec();
   late Directory root;
@@ -665,8 +663,6 @@ Future<Map<String, String>> _files(Directory directory, {bool includeCard = true
   return result;
 }
 
-// PNG fixture insertion uses archive's CRC implementation, not the codec's
-// private chunk helpers. The original chunks are copied byte-for-byte.
 Uint8List _insertText(Uint8List png, String keyword, String text) {
   final payload = [...latin1.encode(keyword), 0, ...latin1.encode(text)];
   final chunk = Uint8List(payload.length + 12);

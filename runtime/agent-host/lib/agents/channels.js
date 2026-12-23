@@ -1,15 +1,3 @@
-// Model channels: an API key entered once on the host and handed to every
-// coding agent that can use it (Claude Code, Codex, Antigravity, Pi, Gemini
-// CLI, OpenCode, Qwen Code, and custom ACP agents).
-//
-// The registry, model-channels.json in the hub's data root, keeps each
-// channel's name, addresses per protocol, models, optional modelSlots,
-// authHeader, headers, extraEnv, transport ('direct' | 'gateway'), fallbackIds,
-// note, piProvider, dsh route tag, and ACP backend bindings. Keys live in the
-// DSH credential store under dataRoot-scoped refs.
-//
-// A native row the registry does not know (a key configured by hand) becomes a channel when channels are listed; rows of the same service
-// and key under several agents become one.
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AgentError } from './errors.js';
@@ -24,7 +12,6 @@ const ONE_ROUTE_NATIVE = ['claude', 'codex', 'acp:agy'];
 const ACP_BOUND_BUILTIN = ['acp:gemini', 'acp:opencode', 'acp:qwen', 'acp:kimi', 'acp:zcode', 'acp:dsh', 'dsh'];
 export const CHANNEL_TARGETS = [...ONE_ROUTE_NATIVE, 'acp:pi', ...ACP_BOUND_BUILTIN];
 
-// Native direct protocol each single-protocol agent speaks without the gateway.
 const ROUTE = { claude: 'anthropic', codex: 'responses', 'acp:agy': 'gemini', 'acp:gemini': 'gemini', 'acp:qwen': 'openai', 'acp:kimi': 'openai', 'acp:zcode': 'openai', 'acp:dsh': 'openai', dsh: 'openai' };
 const PROTOCOL_OF = Object.fromEntries(Object.entries(PI_APIS).map(([protocol, api]) => [api, protocol]));
 export const PROTOCOLS = ['anthropic', 'openai', 'responses', 'gemini'];
@@ -34,7 +21,6 @@ const TRANSPORTS = new Set(['gateway', 'direct']);
 const HEADER_NAME = /^[A-Za-z0-9-]{1,128}$/;
 const HEADER_VALUE = /^[\x20-\x7e]{0,2048}$/;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
-// Empty address defaults per protocol.
 const OFFICIAL_BASE = {
   anthropic: 'https://api.anthropic.com',
   openai: 'https://api.openai.com/v1',
@@ -62,7 +48,6 @@ const unique = (wanted, taken, separator) => {
   return value;
 };
 
-/** Ordered list of channel-capable backend ids currently registered in the hub. */
 export function targetIdsOf(backends) {
   if (!backends) return [...CHANNEL_TARGETS];
   const builtin = CHANNEL_TARGETS.filter(id => backends.has(id));
@@ -74,13 +59,11 @@ const isNativeBacked = backend => ONE_ROUTE_NATIVE.includes(backend);
 const isAcpBound = backend => ACP_BOUND_BUILTIN.includes(backend) || backend.startsWith('acp:custom-');
 const primaryModelOf = channel => channel.modelSlots?.default || channel.models?.[0];
 
-/** How pi takes the channel: its own provider's key login, a custom endpoint, or not at all. */
 function piRoute(channel, offers, auth) {
   const hasModels = channel.models.length > 0 || Boolean(channel.modelSlots?.default);
   const hasEndpoint = Object.keys(channel.endpoints).length > 0 && hasModels;
   if (channel.transport === 'gateway') return hasEndpoint ? 'endpoint' : undefined;
   if (channel.piProvider !== undefined && offers?.has(channel.piProvider) !== false) {
-    // Preserve an existing OAuth login in auth.json by routing via models.json when possible.
     if (auth && piHasOAuth(auth, channel.piProvider) && hasEndpoint) return 'endpoint';
     return 'provider';
   }
@@ -120,7 +103,6 @@ function usesOf(channel, key, { rows, auth, bindings }, targetIds) {
   });
 }
 
-/** The addresses the App sent, checked; an empty Gemini address (or any empty address in gateway mode) stays empty. */
 function endpointsOf(module, endpoints, { allowEmpty = false, allowLanHttp = false } = {}) {
   if (!isObject(endpoints) || Object.entries(endpoints).some(([protocol, address]) => !PROTOCOLS.includes(protocol)
     || typeof address !== 'string' || address.length > 2048)) {
@@ -132,15 +114,12 @@ function endpointsOf(module, endpoints, { allowEmpty = false, allowLanHttp = fal
       : checkedUrl(module, endpoints[protocol], { allowLanHttp }).replace(/\/$/, '')]));
 }
 
-/** The key as typed: absent is undefined, empty is refused. */
 function keyOf(raw) {
   const key = raw.key === undefined ? undefined : text(raw.key, 8192);
   if (raw.key !== undefined && key === undefined) throw bad('key must not be empty');
   return key && checkedKey(key);
 }
 
-// A custom DSH provider has no built-in model catalog. Only advertise
-// levels the channel owner has explicitly enabled for that model.
 export const DSH_EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
 function dshEffortsOf(raw, fields) {
@@ -231,9 +210,6 @@ function noteOf(raw) {
   return trimmed || undefined;
 }
 
-// Where each protocol lists its models and how it takes the key, in the
-// order the addresses are asked. Anthropic's own takes x-api-key; services
-// that speak its protocol often take a bearer instead.
 const bearer = key => ({ authorization: `Bearer ${key}` });
 const MODEL_LISTS = {
   openai: (base, key) => [[`${base || OFFICIAL_BASE.openai}/models`], [bearer(key)]],
@@ -262,12 +238,10 @@ function authCandidates(protocol, defaultAuths, key, authHeader) {
   return defaultAuths;
 }
 
-/** The model ids in a list answer: OpenAI's and Anthropic's `data`, Gemini's `models`, or a bare list. */
 function modelIds(body) {
   const rows = [body, body?.data, body?.models].find(Array.isArray);
   if (rows === undefined) return [];
   const ids = rows
-    // Gemini also lists what cannot chat (embeddings and the like).
     .filter(row => !Array.isArray(row?.supportedGenerationMethods) || row.supportedGenerationMethods.includes('generateContent'))
     .map(row => (typeof row === 'string' ? row : row?.id ?? row?.name))
     .filter(id => text(id, 256))
@@ -275,10 +249,6 @@ function modelIds(body) {
   return [...new Set(ids)].sort();
 }
 
-/**
- * Asks the service which models it serves: the first address that answers
- * with a list wins. A redirect is not followed, since the key would go with it.
- */
 export async function listChannelModels({ endpoints, key, authHeader, headers: extraHeaders }, { timeoutMs = 15_000 } = {}) {
   let failure;
   for (const protocol of Object.keys(MODEL_LISTS).filter(each => endpoints[each] !== undefined)) {
@@ -309,7 +279,6 @@ export async function listChannelModels({ endpoints, key, authHeader, headers: e
   throw new AgentError('models-unavailable', failure ?? 'no address to ask');
 }
 
-/** A channel from the App: checked addresses, models and key; an absent key is undefined. */
 function fieldsOf(module, raw) {
   const name = text(raw.name, 128);
   if (!name) throw bad('a channel needs a name');
@@ -349,7 +318,6 @@ function chosenProtocolOf(channel, backendId) {
   return PROTOCOLS.find(p => channel.endpoints[p] !== undefined);
 }
 
-/** Read-only summary of the active channel for `hub.list()`, without opening the credential store. */
 export function activeChannelSummary(file, dirOf, backendId) {
   let store;
   try {
@@ -407,7 +375,6 @@ export class ModelChannels {
   #tokens;
   #scope;
 
-  /** `login`: the hub's AgentLogin, which signs pi in. */
   constructor({ module, file, dataRoot, dirOf, debug, login }) {
     this.#module = module;
     this.#file = file;
@@ -455,7 +422,6 @@ export class ModelChannels {
     if (this.#tokens.read(ref) !== key) throw storeFailed();
   }
 
-  /** What the agents' own stores hold now: native key rows, pi credentials, and ACP bindings. */
   #natives(bindings) {
     const storedBindings = bindings ?? this.#readStore().bindings;
     const nativeBackends = [...ONE_ROUTE_NATIVE, 'acp:pi'];
@@ -469,7 +435,6 @@ export class ModelChannels {
     };
   }
 
-  /** Asks pi which providers take a key only when a channel names one (in direct mode). */
   #offers(channels) {
     return channels.some(channel => channel.piProvider !== undefined && channel.transport !== 'gateway')
       ? this.#login.piKeyProviders()
@@ -513,7 +478,6 @@ export class ModelChannels {
     return { channel: this.#view(channel, natives, await this.#offers([channel]), targetIds) };
   }
 
-  /** Native rows no channel derives become channels, or join one of the same service and key. */
   #adopt(store, natives) {
     const { channels } = store;
     let changed = false;
@@ -549,7 +513,6 @@ export class ModelChannels {
     return store;
   }
 
-  /** What to ask for a model list: the addresses as sent (or saved channel's), with the typed or saved key. */
   modelSource(raw) {
     const saved = raw.channelId === undefined ? undefined : this.#find(this.#readStore().channels, raw.channelId);
     const hasRawEndpoints = raw.endpoints !== undefined && (!isObject(raw.endpoints) || Object.keys(raw.endpoints).length > 0);
@@ -564,7 +527,6 @@ export class ModelChannels {
     return { endpoints, key, ...(authHeader ? { authHeader } : {}), ...(headers ? { headers } : {}) };
   }
 
-  /** Resolves probe inputs for `channel-test` without exposing the saved API key. */
   testSource(raw) {
     const saved = raw.channelId === undefined ? undefined : this.#find(this.#readStore().channels, raw.channelId);
     const probe = raw.probe ?? 'auto';
@@ -596,7 +558,6 @@ export class ModelChannels {
     return store.channels.map(channel => this.#view(channel, natives, offers, targetIds));
   }
 
-  /** Snapshot of `{ channels, activeByBackend, gatewayByBackend }` for `hub.channels()`. */
   async snapshot(targetIds = CHANNEL_TARGETS) {
     const store = this.#readStore();
     const natives = this.#natives(store.bindings);
@@ -619,7 +580,6 @@ export class ModelChannels {
     return { channels: views, activeByBackend, gatewayByBackend };
   }
 
-  /** Synchronously resolves the active channel + real API key + fallbacks for `backendId`. */
   resolveForBackend(backendId) {
     const store = this.#readStore();
     let channel;
@@ -643,7 +603,6 @@ export class ModelChannels {
     return this.#resolvedEntry(channel, key, store.channels);
   }
 
-  /** Resolves a per-channel Pi gateway route when Pi has multiple gateway providers in models.json. */
   resolvePiBySlug(slug, slugOf) {
     const store = this.#readStore();
     const providers = (() => {
@@ -694,10 +653,6 @@ export class ModelChannels {
     return resolved?.channel.transport === 'gateway';
   }
 
-  /**
-   * Ensures a gateway-backed backend's on-disk store (`channels.json`, `api-keys.json`,
-   * `models.json`, or `channel-homes/`) points to the current loopback port and token.
-   */
   async syncGatewayForBackend(backendId, ensureGateway) {
     if (!this.isBackendGatewayActive(backendId)) return false;
     const store = this.#readStore();
@@ -729,7 +684,6 @@ export class ModelChannels {
 
     if (isNativeBacked(backend)) {
       const targetId = nativeId(channel, backend);
-      // Clean up stale managed channel rows on this one-route backend before switching.
       for (const row of natives.rows[backend]?.keys ?? []) {
         if (row.id === targetId) continue;
         if (store.channels.some(ch => nativeId(ch, backend) === row.id)) {
@@ -766,7 +720,6 @@ export class ModelChannels {
         putPiEndpoint({
           id: nativeId(channel, backend),
           name: channel.name,
-          // Gateway mode never writes the real upstream API key into models.json.
           key: isGateway ? gw.token : key,
           url,
           api: PI_APIS[protocol],
@@ -792,7 +745,6 @@ export class ModelChannels {
     }
   }
 
-  /** Takes the channel out of the agent's store: native row, pi provider/endpoint, or ACP binding. */
   async #unapply(backend, channel, key, natives, store) {
     if (isNativeBacked(backend)) {
       const id = nativeId(channel, backend);
@@ -819,7 +771,6 @@ export class ModelChannels {
     }
   }
 
-  /** Creates a channel, or edits one and applies it again wherever it is used. */
   async save(raw, { targetIds = CHANNEL_TARGETS, ensureGateway } = {}) {
     const { key, fields } = fieldsOf(this.#module, raw);
     const store = this.#readStore();
@@ -869,7 +820,6 @@ export class ModelChannels {
     const store = this.#readStore();
     const natives = this.#natives(store.bindings);
     if (id === null) {
-      // Return this backend to official OAuth / CLI default environment.
       for (const ch of store.channels) {
         const key = this.#key(ch);
         if (usesOf(ch, key, natives, [backend]).includes(backend)) {
@@ -891,7 +841,6 @@ export class ModelChannels {
       if (typeof key !== 'string' || !key) {
         throw new AgentError('missing-key', 'this channel has no saved API key on this host; save a key first');
       }
-      // Adopt unadopted native rows before switching a one-route backend so nothing is lost.
       if (isNativeBacked(backend)) this.#adopt(store, natives);
       const offers = await this.#offers([channel]);
       if (!fitsOf(channel, offers, targetIds, natives.auth).includes(backend)) {
@@ -929,7 +878,6 @@ export class ModelChannels {
     return {};
   }
 
-  /** Which of the DSH engine's routes the App also gave this channel to; the engine keeps the route. */
   async dsh(id, route, { targetIds = CHANNEL_TARGETS } = {}) {
     const store = this.#readStore();
     const channel = this.#find(store.channels, id);

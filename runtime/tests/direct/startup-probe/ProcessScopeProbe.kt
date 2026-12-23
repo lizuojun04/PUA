@@ -8,7 +8,6 @@ import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Production launcher replacement: canonical scope, isolation and retirement. */
 fun main(args: Array<String>) {
     check(AndroidProcess.myUid() != 0)
     val case = args[1]

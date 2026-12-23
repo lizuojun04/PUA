@@ -1,4 +1,3 @@
-// Type-level test: compiled with tsc --noEmit by test/sync.test.js.
 import { stack, row, metric, chart, list, keyValue, progress, table, actions, image, text, callout, confirm, options, bind, action, toolCard, localize, adaptView, effects, type View, type DshGoService, type InvokeHandler, type Manifest } from '../../types/index.js'
 import { createTestHost } from '../../types/testing.js'
 
@@ -72,7 +71,6 @@ void checkPlugin('.', { load: true }).then((r) => r.views?.length)
 void new SchemaSet().validate({}, 'view.schema.json')
 
 
-// The official toolbox registers the declared turn-note id "turn".
 const turnNoteManifest: Manifest = {
   v: 1,
   contributes: { 'turn.note': [{ id: 'turn' }] },
@@ -93,7 +91,6 @@ void checkManifest(turnNotePackage, {
   registrations: { ...registrationsWithoutNotes, notes: ['turn'] },
 })
 
-// Omitting notes keeps the existing empty-registration meaning.
 void checkManifest(turnNotePackage, {
   registrations: registrationsWithoutNotes,
 })
@@ -106,7 +103,6 @@ void checkManifest(turnNotePackage, {
   },
 })
 
-// v1.2 additions remain opt-in; static/deferred effects do not gain audio.
 import type { DshGoService as VoiceService, Effect as VoiceEffect, DeferredEffect as VoiceDeferred } from '../../types/index.js'
 declare const voiceService: VoiceService
 voiceService.media('clip', (scope, event) => { event.signal.throwIfAborted(); return { body: new Uint8Array([1]), contentType: 'audio/wav' } })

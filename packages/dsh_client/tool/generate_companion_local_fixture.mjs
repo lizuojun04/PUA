@@ -1,5 +1,3 @@
-// Oracle: run the unchanged C303 Node store from the snapshot, not a JS port of Dart.
-// Usage: node tool/generate_companion_local_fixture.mjs /absolute/path/to/companion/store.js
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -83,7 +81,7 @@ try {
         if (action.op === 'clear') await store.clearMemories(version);
       } catch (e) { error = e.code; }
       const exported = await store.exportData();
-      delete exported.capabilities; // Storage owner / supported context API intentionally differ.
+      delete exported.capabilities;
       action.expected = {error, exported, stored: JSON.parse(await fs.readFile(filePath, 'utf8')),
         pinned: await store.getContext({query: '', limit: 2})};
     }

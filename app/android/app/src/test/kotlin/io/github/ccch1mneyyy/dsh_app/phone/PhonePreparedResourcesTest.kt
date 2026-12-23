@@ -19,7 +19,6 @@ class PhonePreparedResourcesTest {
         assertEquals(setOf(first, second, sameUid), call.knownApps)
         assertTrue(call.borrowsMainForBackgroundOpen)
         assertFalse(call.unknownApp)
-        // Resource admission and native confirmation are still separate facts.
         assertFalse(call.borrowedMainForBackgroundOpen)
         assertFalse(call.backgroundOpenConfirmed)
     }

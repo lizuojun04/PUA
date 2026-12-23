@@ -3,31 +3,21 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
-/// Why an island gave up (`empty` / `error` messages, or the app's own
-/// timers): every one of them falls back to "open in DSH Web".
 enum IslandFailure {
-  /// The official client didn't come up.
   boot,
 
-  /// No outlet for the slot (a DSH upgrade renamed it, the plugin is off).
   slotMissing,
 
-  /// The outlet is there with nothing in it.
   empty,
 
-  /// island.js threw.
   crash,
 
-  /// No `ready` in time.
   timeout,
 
-  /// The page didn't load.
   load,
 
-  /// The WebView's renderer died (every island goes with it).
   renderer,
 
-  /// The budget closed it (memory, background, an island that ranks higher).
   evicted;
 
   static IslandFailure parse(Object? code) => switch (code) {
@@ -39,32 +29,23 @@ enum IslandFailure {
   };
 }
 
-/// One message from island.js on the `DshGoIsland` channel (§6.3). The
-/// channel is reachable from every frame on the page, so everything here is
-/// untrusted input: [parseIslandMessage] checks types, sizes and ranges and
-/// drops anything else.
 @immutable
 sealed class IslandMessage {
   const IslandMessage();
 }
 
-/// The slot is on screen: show the island.
 final class IslandReady extends IslandMessage {
   const IslandReady({required this.slot, this.cell, this.release, this.found = 0, this.probe = false});
   final String slot;
   final String? cell;
 
-  /// DSH Web's release (`__DSH_BOOT__.release.version`).
   final String? release;
 
-  /// Entries in the slot's outlet.
   final int found;
 
-  /// A probe island finished (the bridge reported its occupancy).
   final bool probe;
 }
 
-/// The island can't show its slot: close it and fall back.
 final class IslandGaveUp extends IslandMessage {
   const IslandGaveUp({required this.slot, required this.failure, this.detail = ''});
   final String slot;
@@ -72,32 +53,26 @@ final class IslandGaveUp extends IslandMessage {
   final String detail;
 }
 
-/// A panel island's content height, CSS px (= logical px).
 final class IslandSize extends IslandMessage {
   const IslandSize(this.height);
   final double height;
 }
 
-/// An overlay island's touch regions, CSS px; touches elsewhere go through.
 final class IslandHit extends IslandMessage {
   const IslandHit(this.rects);
   final List<Rect> rects;
 }
 
-/// A link the island's content wants to open outside: https only, and the
-/// app asks first.
 final class IslandLink extends IslandMessage {
   const IslandLink(this.url);
   final Uri url;
 }
 
-/// The plugin wants a conversation opened: the app checks it exists first.
 final class IslandOpenSession extends IslandMessage {
   const IslandOpenSession(this.sessionId);
   final String sessionId;
 }
 
-/// Limits on what the page may send.
 abstract final class IslandMessageLimits {
   static const maxBytes = 16 * 1024;
   static const maxRects = 16;
@@ -107,7 +82,6 @@ abstract final class IslandMessageLimits {
   static final sessionId = RegExp(r'^[A-Za-z0-9._:-]{1,200}$');
 }
 
-/// Null for anything that isn't a well-formed message of ours.
 IslandMessage? parseIslandMessage(String raw) {
   if (raw.length > IslandMessageLimits.maxBytes) return null;
   final Object? json;

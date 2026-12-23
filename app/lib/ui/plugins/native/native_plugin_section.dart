@@ -1,7 +1,3 @@
-// 设置 › 插件 › 某插件, the plugin's native part: a switch per place it shows
-// up, and one quiet status line — problems, the last view's size, the last tap's round trip — that opens the
-// problems with their paths. Plugins without a native part get nothing here.
-
 import 'package:dsh_client/dsh_client.dart' show DshGoPanel, PluginBundle;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,11 +15,9 @@ import '../../shell/page_frame.dart';
 import '../../theme/app_icons.dart';
 import 'native_panel.dart';
 
-/// `3.2 KB`, `860 B`.
 String nativeBytes(int bytes) =>
     bytes < 1024 ? '$bytes B' : '${(bytes / 1024).toStringAsFixed(bytes < 10 * 1024 ? 1 : 0)} KB';
 
-/// The plugin's problems: the bridge's (declaration) and this run's.
 List<NativeIssue> nativeIssuesOf(NativePlugin plugin, NativeDiagnostics diagnostics) => [
   ...diagnostics.issues,
   ...plugin.issues,
@@ -39,14 +33,12 @@ IconData _surfaceIcon(NativeSurface surface) => switch (surface) {
   NativeSurface.turnNote => AppIcons.info,
 };
 
-/// The packages a bundle's native parts can sit in: its own, and each component's.
 List<String> nativePackagesOf(PluginBundle bundle) => {
   bundle.name,
   for (final row in bundle.rows)
     if (row.moduleName.isNotEmpty) row.moduleName,
 }.toList();
 
-/// The panels [package] asked to show on its own detail page.
 class NativePluginPanels extends ConsumerWidget {
   const NativePluginPanels({super.key, required this.package});
 
@@ -75,14 +67,11 @@ class NativePluginPanels extends ConsumerWidget {
   }
 }
 
-/// The rows in the plugin's sheet; nothing for a plugin without a native
-/// part.
 class NativePluginSection extends ConsumerWidget {
   const NativePluginSection({super.key, required this.package, this.named = false});
 
   final String package;
 
-  /// A component on its bundle's page: says whose it is, or two of these would read the same.
   final bool named;
 
   @override
@@ -128,12 +117,10 @@ class NativePluginSection extends ConsumerWidget {
                   );
                 },
               ),
-          // v1.2: whether it may hear the person speak (asked on first use).
           if (plugin.native && plugin.capabilities.contains('voice'))
             Builder(
               builder: (context) {
                 final on = ref.watch(nativeVoiceConsentProvider)[NativeVoiceConsents.keyOf(host, package)] == true;
-                // HarmonyOS says whether it can listen at all: no dead switch where it can't.
                 final cannot =
                     ref.watch(operatingSystemProvider) == 'ohos' &&
                     !(ref.watch(nativePlatformFeaturesProvider).value?.contains('voice') ?? true);
@@ -169,7 +156,6 @@ class NativePluginSection extends ConsumerWidget {
   }
 }
 
-/// The problems, each with where it is.
 class NativePluginIssuesPage extends ConsumerWidget {
   const NativePluginIssuesPage({super.key, required this.package});
 

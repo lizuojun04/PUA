@@ -30,7 +30,6 @@ void main() {
       restored = await IOOverrides.runZoned(
         () => restoreTavernDirectory(archive.path, root.path),
         fseGetType: (path, followLinks) => parent.run(() async {
-          // Arm the failure only after the real publishing rename has completed.
           if (!committed && path == '${journal.path}.writing' && await journal.exists()) {
             final record = jsonDecode(await journal.readAsString()) as Map<String, Object?>;
             committed = record['phase'] == 'committed';
@@ -73,8 +72,6 @@ void main() {
     await h.closeOwner();
     final afterFault = await h.artifacts();
 
-    // Both products now make the same normal public open attempt. The old
-    // empty root obstructs rollback; the fixed product can restore previous.
     final retry = await h.attempt();
     final recovered = await h.visibleSnapshot();
     expect(
@@ -107,8 +104,6 @@ void main() {
     final h = await _Fixture.preparedGap();
     addTearDown(h.dispose);
     final saved = await h.artifacts();
-    // Only the initial type lookup lies. The identity operation is native and
-    // really finds the regular, readable journal; it must still fail closed.
     final fault = _LookupFault(h.journal);
     final attempt = await h.attempt(fault);
     final createdDuringFault = await h.root.exists();
@@ -181,8 +176,6 @@ void main() {
       expect(await h.artifacts(), saved);
     }
 
-    // A missing-like probe cannot override a later no-follow classification.
-    // These classifications are injected, not real symlink/socket fixtures.
     for (final type in [
       FileSystemEntityType.file,
       FileSystemEntityType.link,
@@ -201,7 +194,6 @@ void main() {
       expect(await h.artifacts(), saved);
     }
 
-    // Preserve the existing rejection of a real directory at the journal path.
     final held = await h.journal.rename('${h.journal.path}.held');
     final obstacle = Directory(h.journal.path);
     await obstacle.create();
@@ -234,10 +226,6 @@ class _Fixture {
   final String nodeId;
   TavernEngine? engine;
 
-  // Both databases come from real public operations. The incoming tree is
-  // produced by backup + restore, then normally edited and closed. Only the
-  // prepared journal and the between-renames placement are constructed; this
-  // is not an actual killed process or a claim about power-loss durability.
   static Future<_Fixture> preparedGap() async {
     final temporary = await Directory.systemTemp.createTemp('dsh-t12-journal-gap-');
     final parent = Directory(await temporary.resolveSymbolicLinks());
@@ -338,7 +326,6 @@ class _Fixture {
     } else {
       await fault.run(open);
     }
-    // Acquire every returned owner before an assertion or cleanup can fail.
     engine = opened;
     return _OpenAttempt(opened, error);
   }

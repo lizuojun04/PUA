@@ -9,20 +9,14 @@ import 'connection_state.dart';
 import 'features_state.dart';
 import 'hosts_state.dart';
 
-/// Where a slash command runs.
 enum SlashCommandKind {
-  /// A DSH command (`commands/list`), run with `commands/execute`.
   host,
 
-  /// Handled by the app itself (`/new`, `/model`).
   app,
 
-  /// A skill (`skills/list`): `/name …` is sent as a normal message and
-  /// the Host loads the skill, like the official "/" menu's skill group.
   skill,
 }
 
-/// One row of the slash palette.
 class SlashCommand {
   const SlashCommand({
     required this.name,
@@ -34,26 +28,20 @@ class SlashCommand {
     this.group,
   });
 
-  /// Registered name without the slash (`compact`); what gets executed.
   final String name;
 
-  /// Short Chinese title (`压缩`); also accepted as a typed alias (`/压缩`).
   final String label;
   final String description;
 
-  /// Input placeholder when the command takes free-form input.
   final String? hint;
   final SlashCommandKind kind;
   final bool acceptsAttachments;
 
-  /// The heading the bare "/" list shows it under; null for one plain list.
   final String? group;
 
-  /// Commands without an input descriptor run as soon as they are picked.
   bool get takesInput => hint != null;
 }
 
-/// App-level commands, always available.
 List<SlashCommand> appSlashCommands({bool harmony = false}) => [
   SlashCommand(
     name: 'new',
@@ -91,9 +79,6 @@ List<SlashCommand> appSlashCommands({bool harmony = false}) => [
   ),
 ];
 
-/// Chinese faces for DSH's first-party commands, selected by `definitionId`
-/// like the official web client does (`dsh-client-ui-commands` locales), so a
-/// plugin's same-name override keeps its own copy.
 Map<String, ({String name, String label, String description, String? hint})> get _firstParty => {
   '@deepseek-ai/dsh-command-compact': (
     name: 'compact',
@@ -127,15 +112,10 @@ Map<String, ({String name, String label, String description, String? hint})> get
   ),
 };
 
-/// The Host's `/export` asks for a browser download the app can't receive;
-/// the app's own `/export` ([appSlashCommands]) fetches the ZIP instead.
 const _hiddenCommands = {'export'};
 
-/// Palette order: app commands, then the first-party ones in this order,
-/// then anything else in catalog order.
 const _order = ['new', 'model', 'compact', 'permission', 'plan', 'goal', 'feedback', 'export', 'terminal', 'features'];
 
-/// Parses one `CommandDescriptor` (`commands/list` item); null when unusable.
 SlashCommand? slashCommandFromJson(Object? json) {
   if (json is! Map) return null;
   final name = json['name'];
@@ -153,7 +133,6 @@ SlashCommand? slashCommandFromJson(Object? json) {
       name: name,
       label: face.label,
       description: face.description,
-      // Keep "takes input" exactly as the Host declares it.
       hint: input is Map ? (face.hint ?? hostHint) : null,
       acceptsAttachments: attachments,
     );
@@ -167,7 +146,6 @@ SlashCommand? slashCommandFromJson(Object? json) {
   );
 }
 
-/// `commands/list` result → host commands (Web-only ones dropped).
 List<SlashCommand> parseCommandList(Object? value) {
   if (value is! List) return const [];
   return [
@@ -176,8 +154,6 @@ List<SlashCommand> parseCommandList(Object? value) {
   ];
 }
 
-/// App commands + [host] + [skills], in palette order; a host command never
-/// shadows an app one with the same name, and a skill never shadows either.
 List<SlashCommand> mergeSlashCommands(
   List<SlashCommand> host, {
   List<SlashCommand> skills = const [],
@@ -206,21 +182,16 @@ List<SlashCommand> mergeSlashCommands(
   return [for (final (_, c) in indexed) c];
 }
 
-/// What the composer holds when it starts with `/`.
 class SlashInput {
   const SlashInput(this.token, this.rest);
 
-  /// The typed name after the slash (may be empty or partial).
   final String token;
 
-  /// Everything after the name, separator included; null = still typing it.
   final String? rest;
 
   bool get hasArgs => rest != null;
 }
 
-/// Parses a composer value as a command line (slash as the first token,
-/// then a name up to the first whitespace); null when it is not one.
 SlashInput? parseSlashInput(String text) {
   text = text.trimLeft();
   if (!text.startsWith('/')) return null;
@@ -229,8 +200,6 @@ SlashInput? parseSlashInput(String text) {
   return SlashInput(text.substring(1, match.start), text.substring(match.start));
 }
 
-/// Palette filter: name prefix, then title prefix, then substring, then
-/// ordered subsequence of the name; ties keep palette order.
 List<SlashCommand> filterSlashCommands(List<SlashCommand> all, String token) {
   final query = token.trim().toLowerCase();
   if (query.isEmpty) return all;
@@ -251,7 +220,6 @@ List<SlashCommand> filterSlashCommands(List<SlashCommand> all, String token) {
   return [for (final (_, _, c) in scored) c];
 }
 
-/// The command [token] names exactly (by name or Chinese title), if any.
 SlashCommand? resolveSlashCommand(List<SlashCommand> all, String token) {
   final query = token.trim().toLowerCase();
   if (query.isEmpty) return null;
@@ -271,15 +239,8 @@ bool _isSubsequence(String needle, String haystack) {
   return i == needle.length;
 }
 
-/// Last catalog per host: the new-chat palette never borrows another host's
-/// plugin commands.
 final Map<HostRef, List<SlashCommand>> _lastHostCommands = {};
 
-/// `commands/list` for [sessionId] (null = new chat: the last known list).
-///
-/// Re-fetched when the Host reports `commands/change` (a plugin registered or
-/// dropped a command) or `agent-preset/selected`. Failures are quiet: the
-/// palette still offers the app commands.
 final hostCommandsProvider = FutureProvider.autoDispose.family<List<SlashCommand>, String?>((ref, sessionId) async {
   final conn = ref.watch(activeConnectionProvider).value;
   final host = ref.watch(activeHostProvider);
@@ -295,7 +256,6 @@ final hostCommandsProvider = FutureProvider.autoDispose.family<List<SlashCommand
   try {
     final value = await conn.client.rpc.call('commands/list', {'agentId': sessionId});
     final commands = parseCommandList(value);
-    // A retired request must not replace the catalog used by new chats.
     if (ref.mounted) _lastHostCommands[host] = commands;
     return commands;
   } catch (_) {
@@ -303,7 +263,6 @@ final hostCommandsProvider = FutureProvider.autoDispose.family<List<SlashCommand
   }
 });
 
-/// The session's skills as palette rows (none for a new chat).
 final skillCommandsProvider = Provider.autoDispose.family<List<SlashCommand>, String?>((ref, sessionId) {
   if (sessionId == null) return const [];
   final skills = ref.watch(skillsProvider(sessionId)).value ?? const [];
@@ -313,7 +272,6 @@ final skillCommandsProvider = Provider.autoDispose.family<List<SlashCommand>, St
   ];
 });
 
-/// Everything the palette offers for [sessionId].
 final slashCommandsProvider = Provider.autoDispose.family<List<SlashCommand>, String?>((ref, sessionId) {
   final host = ref.watch(hostCommandsProvider(sessionId)).value ?? const [];
   return mergeSlashCommands(

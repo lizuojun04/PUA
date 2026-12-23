@@ -43,7 +43,6 @@ function attachmentIdentity(id, attachmentId) {
   }
 }
 
-// Return must interrupt a pending next before joining the underlying iterator.
 function stream(make, signal) {
   const control = new AbortController();
   const source = make(AbortSignal.any([signal, control.signal]), control)[Symbol.asyncIterator]();

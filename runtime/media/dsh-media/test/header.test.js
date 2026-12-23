@@ -5,9 +5,6 @@ import {
   parseGenerationMessage, formatGenerationMessage, GenerationHeaderError,
 } from '../src/header.js';
 
-// The App-owned v1 golden is the shared authority, not a second edited copy.
-// In a repository checkout this path is stable; standalone validation must stage
-// the exact supplied App fixture at the same repository-relative location.
 const cases = JSON.parse(readFileSync(new URL(
   '../../../../app/test/media/fixtures/header_grammar_v1.json', import.meta.url,
 ), 'utf8'));
@@ -42,7 +39,6 @@ for (const entry of cases.formatRejects) {
       error => error instanceof GenerationHeaderError && error.code === entry.code);
   });
 }
-// cases.titles belongs to the App title display path, not this plugin parser.
 test('unpaired surrogate is rejected before UTF-8 replacement', () => {
   assert.throws(() => parseGenerationMessage('〔生成图像〕\n' + String.fromCharCode(0xd800)),
     { code: 'invalid_message' });
@@ -85,13 +81,10 @@ test('header syntax is not a provider-capability claim', () => {
   const parsed = parseGenerationMessage('〔生成图像 · 3:4 · 质量=unsupported · Unknown〕\n猫');
   assert.equal(parsed.quality, 'unsupported');
   assert.deepEqual(parsed.model, { label: 'Unknown' });
-  // Catalog resolution and the tool's server-side parameter validation must reject it.
 });
 
 
-// §4.6.1 requires the label itself to classify as a model. The shared 119
 // examples do not yet exercise these marked-label cases; do not edit that
-// App-owned fixture locally to make it appear that it covered them.
 for (const label of ['1.5p', '-3:4', '1.5 张', '+1秒', '+1P', '-2K', '-0.5:2', '1:1.5']) {
   test('reserved-shape label cannot be hidden by an identity marker: ' + label, () => {
     for (const kind of ['image', 'video']) {

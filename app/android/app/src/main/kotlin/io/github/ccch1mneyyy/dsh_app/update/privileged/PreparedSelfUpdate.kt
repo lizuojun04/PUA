@@ -8,7 +8,6 @@ import java.io.File
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Native-only one-shot capability; no caller-supplied command, package or installer identity. */
 class PreparedSelfUpdate internal constructor(
     val versionName: String,
     val versionCode: Long,
@@ -65,7 +64,6 @@ internal class SelfUpdateSnapshot(val file: File, val size: Long) : Closeable {
 
     override fun close() {
         runCatching { descriptor.close() }
-        // Only this randomly named, privately created snapshot is ever removed.
         file.delete()
     }
 }

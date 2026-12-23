@@ -1,6 +1,3 @@
-// Fakes for the safe-mode tests: a runtime controller that records how it was
-// started, and a bridge that answers the safe-mode calls without a device.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 
@@ -9,7 +6,6 @@ class RecordingRuntime extends LocalRuntimeController {
 
   final LocalRuntimeState initial;
 
-  /// `start` (mode kept) or the [EngineMode] name, in call order.
   final starts = <String>[];
   int stops = 0;
 

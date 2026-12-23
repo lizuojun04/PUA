@@ -1,20 +1,3 @@
-// Live end-to-end: real dartssh2 → real sshd → real PUA Host, through the
-// local forward, logged in with DshClient. Opt-in:
-//
-//   DSH_APP_LIVE_SSH=1 \
-//   DSH_APP_LIVE_SSH_PORT=22422 DSH_APP_LIVE_SSH_USER=$USER \
-//   DSH_APP_LIVE_SSH_KEY=/path/to/throwaway_ed25519 \
-//   DSH_APP_LIVE_SSH_HOST_PUB=/path/to/host_ed25519.pub \
-//   flutter test test/remote/live_ssh_test.dart
-//
-// To test password authentication, supply DSH_APP_LIVE_SSH_PASSWORD instead of a key.
-// Any sshd works. Without a system one, an unprivileged sshd on loopback is
-// enough: host key + authorized_keys in a temp dir, `UsePAM no`,
-// `StrictModes no`, `ListenAddress 127.0.0.1`, `Port 22422`, run with
-// `/usr/bin/sshd -D -e -f <config>` (nothing in ~/.ssh is touched).
-//
-// Use a disposable account with a private home. The test installs PUA there
-// exactly as a real login would and leaves the host running for reconnection.
 import 'dart:io';
 
 import 'package:dsh_app/remote/link_status.dart';
@@ -39,7 +22,6 @@ void main() {
   late SshSecrets secrets;
   final links = <SshHostLink>[];
 
-  // A bare Node host supports chats even without the desktop connector bundle.
   Future<void> checkHost(SshHostLink link, DshClient client) async {
     final managed = await client.connection.agentHostPing();
     expect(link.toolsAddress != null, managed);

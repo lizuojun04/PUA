@@ -71,7 +71,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('share-code-save')));
       await entered.future;
     });
-    // Disposing/reopening resets the page-local busy flag, as dismissible profile sheets do.
     await show('second');
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const ValueKey('share-code-save')));
@@ -109,8 +108,6 @@ void main() {
         overrides: [shareOutProvider.overrideWithValue(out)],
       ),
     );
-    // The save does real file I/O: wait until its key is back, not a fixed time (a busy CI
-    // runner can take longer than any guess).
     final key = find.byKey(const ValueKey('share-code-save'));
     Future<void> save() async {
       await tester.runAsync(() => tester.tap(key));

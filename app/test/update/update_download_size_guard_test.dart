@@ -1,5 +1,3 @@
-// Owner-adopted draft for app/test/update; not executed in the author environment.
-// The response bodies are finite (6–9 bytes). File writes/close/rename/SHA are real.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -16,8 +14,6 @@ final _bytes = utf8.encode('PKdemo');
 const _name = 'bounded.apk';
 DownloadUrl _url(String host) => DownloadUrl(Uri.parse('https://$host/$_name'), mirrorId: host, label: host);
 
-// Observe the actual closed part before production can delete or rename it.
-// No write, close, delete, or cancellation result is replaced.
 class _ObservedSink implements IOSink {
   _ObservedSink(this.inner, this.file, this.closedLengths);
 

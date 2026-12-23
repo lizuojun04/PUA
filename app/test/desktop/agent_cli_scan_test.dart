@@ -1,12 +1,3 @@
-// Tests for CLI scan contract v1 on the Flutter side:
-// - Stale-While-Revalidate (SWR) instant display + background refresh
-// - Two-phase progressive probing (fast -> bounded concurrent per-backend)
-// - Slow/failing probe isolation & legacy Host graceful degradation
-// - Cooldown-gated auto-refresh vs explicit manual rescan
-// - Claude needs-component fix, broken diagnostics, path/source/Off-PATH,
-//   built-in custom CLI path override, WSL card + toggle + badges, and
-//   DesktopFirstRun real progressive lighting without artificial delay.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -144,11 +135,9 @@ void main() {
       final container = ProviderContainer(overrides: _baseOverrides(carrier));
       addTearDown(container.dispose);
 
-      // Keep provider alive and trigger lazy activation.
       final sub = container.listen(agentBackendsProvider, (_, _) {});
       addTearDown(sub.close);
 
-      // Let SWR SharedPreferences hydration complete while Host call is pending.
       await Future<void>.delayed(const Duration(milliseconds: 20));
       final swrValue = container.read(agentBackendsProvider).value;
       expect(swrValue, isNotNull);
@@ -156,7 +145,6 @@ void main() {
       expect(container.read(agentBackendsScanProvider).fromCache, isTrue);
       expect(container.read(agentBackendsScanProvider).isRescanning, isTrue);
 
-      // Now let the Host respond with updated version.
       hostGate.complete(
         const RpcOk({
           'backends': [
@@ -182,7 +170,6 @@ void main() {
       expect(container.read(agentBackendsScanProvider).fromCache, isFalse);
       expect(container.read(agentBackendsScanProvider).isRescanning, isFalse);
 
-      // Updated summary was persisted back to SharedPreferences.
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(AgentBackendsScanController.swrPrefsKey(_testHost));
       expect(saved, contains('2.1.50'));
@@ -250,7 +237,6 @@ void main() {
       addTearDown(sub.close);
 
       await Future<void>.delayed(const Duration(milliseconds: 30));
-      // Claude already settled to ready while Codex is still checking; Gemini was NOT probed.
       final mid = container.read(agentBackendsProvider).value!;
       expect(mid.backends.firstWhere((b) => b.id == 'claude').isReady, isTrue);
       expect(mid.backends.firstWhere((b) => b.id == 'claude').version, '2.1.34');
@@ -259,7 +245,6 @@ void main() {
       expect(container.read(agentBackendsScanProvider).probingIds, {'codex'});
       expect(carrier.calls.where((c) => (c.$2['only'] as List?)?.contains('acp:gemini') == true), isEmpty);
 
-      // Fail codex probe — must isolate into broken without dropping claude.
       codexGate.complete(const RpcError(DshRemoteException('agent-backends/timeout', 'probe timed out after 15s')));
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
@@ -293,7 +278,6 @@ void main() {
       final snap = container.read(agentBackendsProvider).value!;
       expect(snap.backends.single.isReady, isTrue);
       expect(snap.backends.single.version, '1.0.9');
-      // 1 failed fast attempt + 1 fallback full call; zero `only` calls.
       expect(carrier.calls.length, 2);
       expect(carrier.calls.last.$2.containsKey('mode'), isFalse);
     });
@@ -317,18 +301,15 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(carrier.calls.length, 1);
 
-      // Within 30s cooldown: maybeRefresh is a no-op.
       now = now.add(const Duration(seconds: 15));
       await container.read(agentBackendsScanProvider.notifier).maybeRefresh();
       expect(carrier.calls.length, 1);
 
-      // Past 30s cooldown: maybeRefresh fires with refresh: true.
       now = now.add(const Duration(seconds: 20));
       await container.read(agentBackendsScanProvider.notifier).maybeRefresh();
       expect(carrier.calls.length, 2);
       expect(carrier.calls.last.$2['refresh'], isTrue);
 
-      // Immediately after (within cooldown): manual rescan bypasses cooldown.
       now = now.add(const Duration(seconds: 2));
       await container.read(agentBackendsScanProvider.notifier).rescan();
       expect(carrier.calls.length, 3);
@@ -342,7 +323,6 @@ void main() {
         final carrier = _FakeScanCarrier((endpoint, request) async {
           final only = request['only'] as List<Object?>?;
           if (only == null) {
-            // Phase 1 fast: Claude missing SDK has no version yet; Codex not installed; WSL available & enabled with empty cache.
             return const RpcOk({
               'backends': [
                 {
@@ -363,7 +343,6 @@ void main() {
             });
           }
           if (only.isEmpty && request['wsl'] == true) {
-            // Dedicated Phase 2 WSL scan returns matches for both claude and native-uninstalled codex.
             return const RpcOk({
               'backends': <Object?>[],
               'live': <Object?>[],
@@ -409,14 +388,11 @@ void main() {
 
         await Future<void>.delayed(const Duration(milliseconds: 30));
 
-        // Dedicated WSL probe ran immediately and populated wslMatches even on non-probed `codex`!
         final mid = container.read(agentBackendsProvider).value!;
         expect(mid.backends.firstWhere((b) => b.id == 'codex').wslMatches.single.distro, 'Ubuntu-24.04');
         expect(mid.backends.firstWhere((b) => b.id == 'claude').wslMatches.single.distro, 'Ubuntu-24.04');
         expect(carrier.calls.any((c) => (c.$2['only'] as List?)?.isEmpty == true && c.$2['wsl'] == true), isTrue);
 
-        // Now complete Claude's Phase 2 probe (which was called with wsl: false so item.wslMatches is empty):
-        // version & hint populate AND previously discovered wslMatches stay intact.
         claudeProbeGate.complete(
           const RpcOk({
             'backends': [
@@ -496,7 +472,6 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(container.read(agentBackendsProvider).value!.backends.single.wslMatches.single.distro, 'Ubuntu');
 
-      // Manual rescan also refreshes WSL with refresh: true.
       await container.read(agentBackendsScanProvider.notifier).rescan();
       expect(
         carrier.calls.any(
@@ -592,7 +567,6 @@ void main() {
       await tester.pumpWidget(_wrapApp(const AgentsPage(), _baseOverrides(carrier)));
       await tester.pumpAndSettle();
 
-      // Claude needs-component bug fixed: shows version + needs-component + source + Off-PATH + Install button, NOT 未安装.
       expect(find.textContaining('2.1.34'), findsOneWidget);
       expect(find.textContaining('已找到 CLI · 需装组件'), findsOneWidget);
       expect(find.textContaining('npm'), findsWidgets);
@@ -601,11 +575,9 @@ void main() {
       expect(find.text('安装'), findsOneWidget);
       expect(find.text('未安装'), findsNothing);
 
-      // Broken diagnostic shown directly.
       expect(find.textContaining('检测异常'), findsOneWidget);
       expect(find.textContaining('spawn EACCES'), findsOneWidget);
 
-      // Scroll down to verify WSL card & toggle.
       final wslCard = find.byKey(const ValueKey('agents-wsl-card'));
       await tester.scrollUntilVisible(wslCard, 200);
       expect(find.text('WSL 环境'), findsOneWidget);
@@ -615,12 +587,10 @@ void main() {
       expect(find.text('Debian'), findsOneWidget);
       expect(find.text('休眠中 · 快照'), findsOneWidget);
 
-      // Toggle WSL scan off -> calls op: settings { scanWsl: false }.
       await tester.tap(find.byKey(const ValueKey('agents-wsl-toggle')));
       await tester.pumpAndSettle();
       expect(carrier.calls.any((c) => c.$2['op'] == 'settings' && c.$2['scanWsl'] == false), isTrue);
 
-      // Explicit rescan button calls list with refresh: true.
       final beforeRescan = carrier.calls.length;
       await tester.tap(find.byKey(const ValueKey('agents-rescan')));
       await tester.pumpAndSettle();
@@ -680,7 +650,6 @@ void main() {
       expect(find.textContaining('不在 PATH 中'), findsWidgets);
       expect(find.byKey(const ValueKey('agent-settings-rescan')), findsOneWidget);
 
-      // Open custom CLI path sheet, enter custom path, save and check.
       await tester.tap(find.byKey(const ValueKey('agent-custom-cli-path-row')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('custom-cli-path-input')), r'D:\bin\claude.exe');
@@ -697,7 +666,6 @@ void main() {
       expect(find.textContaining('可用'), findsOneWidget);
       expect(find.text('自定义路径'), findsOneWidget);
 
-      // Open again and reset to auto-detect.
       final customPathRow = find.byKey(const ValueKey('agent-custom-cli-path-row'));
       await tester.ensureVisible(customPathRow);
       await tester.pumpAndSettle();
@@ -756,13 +724,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Codex is immediately visible (no fake 320ms stagger timer), while Claude is actively checking.
       expect(find.text('Codex'), findsOneWidget);
       expect(find.text('Claude Code'), findsOneWidget);
       expect(find.textContaining('正在检测…'), findsOneWidget);
       expect(find.byType(AgentRowSpinner), findsOneWidget);
 
-      // Resolve Claude's probe -> immediately transitions to settled without waiting on any timer.
       claudeProbe.complete(
         const RpcOk({
           'backends': [
@@ -783,7 +749,6 @@ void main() {
       expect(find.textContaining('2.1.34'), findsOneWidget);
       expect(find.byType(AgentRowSpinner), findsNothing);
 
-      // Rescan button in DesktopFirstRun triggers a fresh scan.
       final rescanButton = find.byKey(const ValueKey('first-run-rescan'));
       expect(rescanButton, findsOneWidget);
       final before = carrier.calls.length;
@@ -824,7 +789,6 @@ void main() {
         }),
       );
 
-      // 1) AgentsPage: shows 版本过旧 + 更新 pill (NOT 检测异常) and elides long WSL badge without overflow.
       await tester.pumpWidget(_wrapApp(const AgentsPage(), _baseOverrides(carrier)));
       await tester.pumpAndSettle();
       expect(find.textContaining('版本过旧'), findsOneWidget);
@@ -832,7 +796,6 @@ void main() {
       expect(find.byKey(const ValueKey('agent-update-codex')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // 2) AgentSettingsPage: shows 版本过旧 + 更新 card (NOT broken diagnostic card).
       await tester.pumpWidget(_wrapApp(const AgentSettingsPage(backendId: 'codex'), _baseOverrides(carrier)));
       await tester.pumpAndSettle();
       expect(find.textContaining('版本过旧'), findsOneWidget);
@@ -840,7 +803,6 @@ void main() {
       expect(find.byKey(const ValueKey('agent-broken-diagnostic')), findsNothing);
       expect(tester.takeException(), isNull);
 
-      // 3) DesktopFirstRun: shows 版本过旧 + 更新 button.
       await tester.pumpWidget(
         KeyedSubtree(
           key: const ValueKey('stale-first-run'),

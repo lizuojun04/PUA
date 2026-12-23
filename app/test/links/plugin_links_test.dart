@@ -1,7 +1,4 @@
-// A plugin's page in the official market: the link the detail sheet shares
 // (`https://go.chimneys.ai/p/<encoded name>`), and the same path coming back —
-// as the web page's `pua://` hand-over or the https link itself — opening
-// the plugin's detail sheet.
 
 import 'dart:io';
 
@@ -144,10 +141,7 @@ void main() {
       client.close();
     });
 
-    // The real LinkHost wiring, in a home route.
     Future<void> pumpHome(WidgetTester tester, {OfficialMarketFetcher? official}) async {
-      // Register the stream inside the widget test's clock/zone: its handler
-      // awaits the catalogue before scheduling the detail sheet.
       links = AppLinks();
       router = LinkRouter(links.links, grace: Duration.zero);
       usePhoneView(tester);

@@ -118,7 +118,7 @@ test('root or receipt capacity never evicts unfinished work and explicitly marks
   c.prepare('other', other);
 
   now += 30 * 60000 - 1;
-  c.prepare('abandoned'); // The same POST must not renew its first timestamp.
+  c.prepare('abandoned');
   c.prepare('retryable'); c.context.discard(c.agent, human('retryable'));
   now++;
   c.context.render(c.agent);

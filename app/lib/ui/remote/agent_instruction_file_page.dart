@@ -1,7 +1,3 @@
-// One instruction file an external agent reads (CLAUDE.md, AGENTS.md), read
-// and written on the Host through the open session: the text in a mono
-// field, one pinned 「保存」, as 添加 API Key is laid out.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' hide SettingsSection;
@@ -21,7 +17,6 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// `/w/app/CLAUDE.md` → `CLAUDE.md`.
 String instructionFileName(String path) => path.split(RegExp(r'[/\\]')).where((p) => p.isNotEmpty).lastOrNull ?? path;
 
 class AgentInstructionFilePage extends ConsumerStatefulWidget {
@@ -35,7 +30,6 @@ class AgentInstructionFilePage extends ConsumerStatefulWidget {
   final String backendId;
   final String path;
 
-  /// False: the file is not there yet, and saving creates it.
   final bool exists;
 
   @override
@@ -46,7 +40,6 @@ class _AgentInstructionFilePageState extends ConsumerState<AgentInstructionFileP
   final _text = TextEditingController();
   late final AgentChatController _controller = ref.read(agentChatProvider.notifier);
 
-  /// What the Host has; the page is unsaved while the field differs.
   var _clean = '';
   late var _loading = widget.exists;
   Object? _loadError;
@@ -97,7 +90,6 @@ class _AgentInstructionFilePageState extends ConsumerState<AgentInstructionFileP
     try {
       await _controller.saveInstructionFile(widget.path, _text.text);
       Feel.finished();
-      // A new file is there now.
       ref.invalidate(agentInventoryProvider(widget.backendId));
       _clean = _text.text;
       if (mounted) Navigator.of(context).pop();

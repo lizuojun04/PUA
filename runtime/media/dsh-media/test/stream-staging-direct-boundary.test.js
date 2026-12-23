@@ -11,8 +11,6 @@ import { createPaths } from '../../../direct/paths.mjs';
 import { prepareImageStore } from '../src/storage.js';
 import { createStreamStager } from '../src/stream-staging.js';
 
-// Real DAC errors, not injected errno values. Root bypasses these mode bits;
-// Windows does not implement this POSIX directory-permission contract.
 const permissions = { skip: process.platform === 'win32' || process.getuid?.() === 0
   ? 'requires non-root POSIX DAC permissions' : false };
 const direct = Symbol.for('dsh.go.direct');
@@ -34,7 +32,6 @@ async function fixture(t, { mounted = false } = {}) {
     await rm(temporary, { recursive: true, force: true });
   });
   await mkdir(rootfs, { recursive: true });
-  // Model the installed-root barrier before creating a new workspace below it.
   for (const path of [rootfs, outside, temporary, dirname(temporary)]) {
     const handle = await open(path, 'r');
     try { await handle.sync(); } finally { await handle.close(); }

@@ -1,4 +1,3 @@
-// Test-only platform/DSO fixture. No product SIM source or authority is changed.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

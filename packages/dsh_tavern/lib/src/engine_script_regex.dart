@@ -91,7 +91,6 @@ extension _ScriptRegexBridge on _ScriptCoordinator {
       source['version'] = _scriptRegexVersion(source);
       sources.add(source);
       try {
-        // The same real loader and bucket gate serve query and ready-cache views.
         final packed = _resolveGameplayResources(
           gameplay,
           settings,
@@ -134,8 +133,6 @@ extension _ScriptRegexBridge on _ScriptCoordinator {
         return;
       }
       for (final (index, item) in value.indexed) {
-        // A query keeps its established non-executable-member projection.
-        // read-for-write separately requires the complete physical array.
         if (item is! Map<String, Object?>) {
           if (forCache) {
             issues.add({
@@ -357,7 +354,6 @@ extension _ScriptRegexBridge on _ScriptCoordinator {
       ],
       'issues': view.issues,
     };
-    // This is an execution-cache token. It is not a physical write CAS.
     return view.json = {'version': _scriptRegexVersion(value), ...value};
   }
 
@@ -503,8 +499,6 @@ extension _ScriptRegexBridge on _ScriptCoordinator {
       if (resourceConflict || resourceFailure != null) {
         return true;
       }
-      // applyDisplay catches rule replacement errors. Preserve a real store
-      // error here and rethrow it after its original worker Future is drained.
       try {
         resourceConflict = !_gameplayResourcesCurrent(engine, gameplayCapture);
       } catch (error, stackTrace) {
@@ -550,7 +544,6 @@ extension _ScriptRegexBridge on _ScriptCoordinator {
     if (!context.closed && !_closed && !engine._closing) {
       checkGameplay();
     }
-    // Both phases stay detached: no variable/hash or SQL writes and no generation receipt.
     return TavernDisplayResult(
       text: rendered.text,
       warnings: rendered.warnings,
@@ -643,8 +636,6 @@ Map<String, Object?> _scriptInlineRegexLocation(
   return {
     'kind': 'inlineGlobal', 'scope': chatOwned ? 'chat' : 'global', 'field': field,
     if (chatOwned) 'chatId': chatId,
-    // A root shadow alias can be selected only by a chat's null override.
-    // Its physical globalInline target still selects the other root field.
     if (!chatOwned && field == rootField) 'writeTarget': const TavernScriptRegexWriteTarget.globalInline().toJson(),
   };
 }

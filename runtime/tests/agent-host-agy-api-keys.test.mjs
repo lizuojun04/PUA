@@ -1,5 +1,3 @@
-// A real bundled ACP factory starts only the local protocol fixture. Keys and
-// DSH_HOME are synthetic; receiving an env value is not proof of agy sign-in.
 import assert from 'node:assert/strict';
 import { credentialScopeOf } from '../agent-host/lib/agents/api-keys.js';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -142,7 +140,6 @@ for (const implementation of implementations) {
     assert.equal(f.last('session/new').key, KEY_A);
     const versionCount = f.calls().filter(call => call.method === 'version').length;
     assert.equal((await f.save('Gemini B', KEY_B)).ok, true);
-    // No intervening detect: the catalog still holds the launch made under A.
     assert.equal((await f.hub.sessions('acp:agy'))[0].id, 'saved');
     assert.equal(f.last('session/list').key, KEY_B);
     assert.equal(f.calls().filter(call => call.method === 'version').length, versionCount);

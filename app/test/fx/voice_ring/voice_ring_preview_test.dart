@@ -1,9 +1,3 @@
-// Preview frames for review, only when asked:
-//   flutter test test/fx/voice_ring/voice_ring_preview_test.dart --dart-define=FX_PREVIEW_OUT=<dir>
-// Writes anim/*.png (a 2×2 timeline: ring and mono, dark and light), stills_*.png
-// (every state and emotion across palettes) and lens_* (a leaned frame and the
-// edge lens's uniforms, for a numpy run of the shader, which flutter test cannot load).
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -25,7 +19,6 @@ const out = String.fromEnvironment('FX_PREVIEW_OUT');
 
 double _now = 0;
 
-/// A voice as the call's meters report it: dBFS every 40 ms.
 double _speechDb(double t, {double seed = 0, double gain = 0}) {
   final tq = (t / 0.04).floorToDouble() * 0.04;
   final ph = (tq + seed) % 2.9;
@@ -181,8 +174,6 @@ void main() {
   }, skip: out.isEmpty);
 
   testWidgets('lens', (tester) async {
-    // A 300 px ring centred on a 390 px phone, leaning hard right: the room
-    // to either edge is 13 px past the 32 px margin.
     const size = 300.0;
     const dpr = 2.0;
     final segs = (140 * math.sqrt(1.4)).round();

@@ -1,23 +1,15 @@
-// What the person chose about the wide-screen columns (sidebar unfolded,
-// detail panel shown), kept across launches, and the one 对话详情 tab shared
-// by the page, the sheet and the panel.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'session_tab.dart';
 
-/// The person's choices for wide windows. Both start unfolded.
 class LayoutPrefs {
   const LayoutPrefs({this.sidebarOpen = true, this.panelOpen = true, this.loaded = false});
 
-  /// The conversation list unfolds into a sidebar when it fits.
   final bool sidebarOpen;
 
-  /// 对话详情 stays open beside the chat.
   final bool panelOpen;
 
-  /// The stored values are in (until then, the defaults show).
   final bool loaded;
 
   LayoutPrefs copyWith({bool? sidebarOpen, bool? panelOpen, bool? loaded}) => LayoutPrefs(
@@ -59,13 +51,10 @@ class LayoutPrefsController extends Notifier<LayoutPrefs> {
         loaded: true,
       );
     } catch (_) {
-      // No preferences backend: the defaults, for this run.
       if (ref.mounted) state = state.copyWith(loaded: true);
     }
   }
 
-  /// Applies after the stored values are in, so a late load can't undo a
-  /// toggle made right after launch.
   Future<void> _save(String key, bool value, LayoutPrefs next) async {
     await _loaded;
     if (!ref.mounted) return;
@@ -73,7 +62,6 @@ class LayoutPrefsController extends Notifier<LayoutPrefs> {
     try {
       await (await SharedPreferences.getInstance()).setBool(key, value);
     } catch (_) {
-      // Kept for this run only.
     }
   }
 
@@ -89,8 +77,6 @@ class LayoutPrefsController extends Notifier<LayoutPrefs> {
 
 final layoutPrefsProvider = NotifierProvider<LayoutPrefsController, LayoutPrefs>(LayoutPrefsController.new);
 
-/// The 对话详情 tab on screen. One value for every form the detail takes, so
-/// folding a sheet into the panel, or reopening the panel, keeps the tab.
 class SessionDetailTabController extends Notifier<SessionTab> {
   @override
   SessionTab build() => SessionTab.trajectory;

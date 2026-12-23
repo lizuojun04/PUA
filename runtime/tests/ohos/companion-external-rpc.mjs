@@ -1,5 +1,3 @@
-// Actual EntryAbility/CompanionVoicePlugin/playback lane. Only HMS callbacks,
-// Flutter transport and the existing fixture's SDK boundaries are controlled.
 import readline from 'node:readline';
 import { deferred, systemTtsFixture } from './system-tts-fixture.mjs';
 

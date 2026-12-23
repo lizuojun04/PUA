@@ -1,4 +1,3 @@
-// Actual product ETS after TypeScript erasure; OS and Flutter are explicit test doubles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19,7 +18,6 @@ const shortcut = kind => ({ parameters: { dshShortcut: kind } });
 const fromLauncher = { launchReason: 0, launchReasonMessage: 'ReasonMessage_DesktopShortcut' };
 const fromElsewhere = { launchReason: 0 };
 
-// A fresh module per test: the pending queue is a process-wide static.
 function fixture() {
   const channels = [], sent = [];
   class Channel {
@@ -119,7 +117,6 @@ test('voice opens the microphone only for the launcher: any other app gets a pla
   await f.call('ready');
   f.Plugin.receive(shortcut('voice'), fromElsewhere);
   f.Plugin.receive(shortcut('voice'), { launchReason: 0, launchReasonMessage: 'ReasonMessage_SystemShare' });
-  // The launcher's reason is the system's to set; a parameter claiming it means nothing.
   f.Plugin.receive({ parameters: { dshShortcut: 'voice', 'ohos.params.launchReasonMessage': 'ReasonMessage_DesktopShortcut' } }, fromElsewhere);
   assert.deepEqual(f.sent.map(v => v.args), [{ kind: 'new' }, { kind: 'new' }, { kind: 'new' }]);
   f.Plugin.receive(shortcut('voice'), fromLauncher);

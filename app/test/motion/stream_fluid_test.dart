@@ -1,6 +1,3 @@
-// The fluid tier's streaming: paced text, a thinking window in continuous motion, a list
-// that glides after a growing reply, and nothing moving when a reply finishes.
-
 import 'dart:math' as math;
 
 import 'package:dsh_app/state/chat_state.dart';
@@ -61,13 +58,11 @@ void main() {
       var arrived = 0;
       final steps = <int>[];
       for (var i = 0; i < 600; i++) {
-        // 40 characters every 20 frames: a lumpy 120 characters a second.
         if (i % 20 == 0) arrived += 40;
         final before = pacer.shown;
         pacer.advance(frame, arrived);
         if (i > 120) steps.add(pacer.shown - before);
       }
-      // Without pacing one frame in 20 would carry all 40, the rest none.
       expect(steps.reduce(math.max), lessThan(12));
       expect(steps.where((s) => s == 0).length, lessThan(steps.length ~/ 2));
     });
@@ -76,7 +71,7 @@ void main() {
       final pacer = StreamPacer();
       var arrived = 0;
       for (var i = 0; i < 300; i++) {
-        arrived += 50; // 3000 characters a second
+        arrived += 50;
         pacer.advance(1 / 60, arrived);
         if (i > 60) expect(arrived - pacer.shown, lessThan(3000 * StreamPacer.maxLag * 1.2));
       }
@@ -117,7 +112,6 @@ void main() {
         if (!next.startsWith(previous.substring(0, 40))) changes++;
         previous = next;
       }
-      // The plain window moves its start on every character.
       expect(changes, lessThan(3));
     });
 
@@ -246,8 +240,6 @@ void main() {
       fluid: fluid,
     );
 
-    /// The top of the text: what the eye follows. A new line comes in below the window
-    /// and only this rise brings it up, so a line landing at once would show here.
     double top(WidgetTester tester) => tester.getRect(find.byType(Text).first).top;
 
     testWidgets('keeps its height and rises in small steps, never a line at once', (tester) async {
@@ -305,7 +297,6 @@ void main() {
 
     testWidgets('a big lump rises instead of landing at once', (tester) async {
       usePhoneView(tester);
-      // Inside the length limit, past which the head of the text is what moves.
       var text = '开始想这个问题，接着往下想一点内容。' * 5;
       await tester.pumpWidget(window(text));
       final line = tester.getSize(find.byType(ThinkingTicker)).height / ThinkingTicker.rows;
@@ -419,8 +410,6 @@ void main() {
       expect(position(tester).pixels, parked);
     });
 
-    // A reply growing every frame while the finger moves a little at a time: nothing
-    // may take the drag away, in either tier.
     for (final fluid in [true, false]) {
       final tier = fluid ? 'fluid' : 'standard';
 

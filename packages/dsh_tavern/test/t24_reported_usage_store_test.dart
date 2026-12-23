@@ -30,8 +30,6 @@ void main() {
       chat,
       node,
       inspection: {
-        // Deliberately not a PromptAssembly. This projection reads only the
-        // owned identity and the small reported value, never the prompt tree.
         'prompt': {
           'body': {
             'messages': List<Object?>.filled(1000, {'content': 'irrelevant'}),

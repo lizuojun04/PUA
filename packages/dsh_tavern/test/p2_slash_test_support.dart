@@ -7,13 +7,8 @@ import 'p2_script_generation_test_support.dart';
 
 export 'p2_script_generation_test_support.dart';
 
-// This is a newly authored replacement, not recovered pre-outage source.
-// It uses the unchanged real B1/B2 storage and production HTTP fixture.
 Future<ScriptFixture> slashFixture({bool allowModel = false}) async {
   final fixture = await ScriptFixture.open(allowModel: allowModel, cleanupMarker: 'P2_B3_CLEANUP');
-  // Registered after the fixture's real disposal and therefore run first.
-  // A held beforeResponse or host callback remains owned by its individual
-  // test; that test must register its own completer release after this helper.
   addTearDown(() async {
     for (final plan in fixture.plans) {
       await plan.dispose();
@@ -54,8 +49,6 @@ Future<T> slashSignal<T>(TavernSlashExecution execution, Future<T> signal) => Fu
   execution.result.then<T>((_) => throw TestFailure('Slash completed before the expected fixture boundary.')),
 ]);
 
-// Callback delivery is recorded before invoking any test handler, so a
-// synchronous attachHost/close/stop inside a handler sees its true request.
 class SlashHost extends GenerationHost {
   final interactions = <TavernScriptUiRequest>[];
   final resolutions = <TavernSlashReference>[];
@@ -83,7 +76,6 @@ class SlashHost extends GenerationHost {
   }
 }
 
-// The optional lock interface is deliberately absent from SlashHost.
 class SlashLockHost extends SlashHost implements TavernScriptGenerationLockHost {
   final acquisitions = <TavernScriptGenerationLockAcquireRequest>[];
   final releases = <TavernScriptGenerationLockReleaseRequest>[];

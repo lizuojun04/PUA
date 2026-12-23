@@ -1,4 +1,3 @@
-// Android SpeechGate / TurnPause energy fallback, not Silero or smart-turn.
 export enum CallEdge { None, Start, End }
 
 export class CallEnergyGate {

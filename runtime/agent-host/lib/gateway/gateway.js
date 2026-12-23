@@ -1,8 +1,4 @@
 import { StringDecoder } from 'node:string_decoder';
-// The gateway of docs/design/desktop.md: who may reach this host from outside, and how. Devices (phones,
-// other computers) hold a key that the host knows; a Noise IK handshake over TCP proves it, and inside
-// that connection streams carry the host's own HTTP port (`agents`), the DSH on this computer (`dsh`)
-// and the hive between two computers (`hive`). Nothing listens until the first pairing.
 import { firewallState } from './firewall.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
@@ -33,27 +29,23 @@ function addressOf(entry) {
   return { host: entry.slice(0, at).replace(/^\[|\]$/g, ''), port: Number(entry.slice(at + 1)) };
 }
 
-/** What the HTTP and WebSocket side of a host, or a computer's DSH, sees of a stream: a TCP connection. */
 function tunnel(stream, socket) {
   const end = () => { stream.destroy(); socket.destroy(); };
   socket.on('error', end);
   stream.on('error', end);
-  // Normal EOF leaves pipe responsible for draining queued writes before END.
   socket.on('close', () => { if (!socket.readableEnded) stream.destroy(); });
   stream.on('close', () => socket.destroy());
   stream.pipe(socket);
   socket.pipe(stream);
 }
 
-/** A hive feed of this host that a neighbouring computer may read: what a phone lets through too. */
 function allowedFeed(name) {
   if (typeof name !== 'string') return false;
   const own = name.slice(name.indexOf('/') + 1);
-  return own === 'hive' || own === 'talk' || own.startsWith('t/') || own.startsWith('to/');
+  return own === 'hive';
 }
 
 function closeUdp(udp) {
-  // A failed bind may already have closed the handle.
   try { udp.close(); } catch (failure) {
     if (failure.code !== 'ERR_SOCKET_DGRAM_NOT_RUNNING') throw failure;
   }
@@ -61,10 +53,6 @@ function closeUdp(udp) {
 
 const refused = failure => failure instanceof GatewayError && ['unknown', 'expired', 'version'].includes(failure.code);
 
-/**
- * The dialling side: `identity` {privateKey, publicKey}, the host's `hostKey` (public, Buffer), tried
- * `addresses` ("ip:port"), and the `hello` ({name, platform, pair?, kind?}). Resolves `{ wire, reply, socket }`.
- */
 export async function dialGateway({ addresses, ...options }) {
   let last;
   for (const address of addresses) {
@@ -91,7 +79,7 @@ async function dial(address, { hostKey, identity, hello, pingMs, connectMs = 300
       socket.once('close', () => reject(new GatewayError('closed', 'closed during the handshake')));
       socket.once('error', reject);
       messages.handler = message => {
-        messages.handler = undefined; // what follows is for the wire
+        messages.handler = undefined;
         try { resolve(JSON.parse(session.readHandshake(message))); } catch (failure) { reject(failure); }
       };
       socket.write(frame(session.writeHandshake(Buffer.from(JSON.stringify({ v: 1, ...hello })))));
@@ -99,7 +87,6 @@ async function dial(address, { hostKey, identity, hello, pingMs, connectMs = 300
     if (reply.error) throw new GatewayError(reply.error);
     messages.max = 65535;
     const wire = new Wire({ socket, session, initiator: true, messages, pingMs });
-    // The host takes this for a connection only once something decrypts in it, so a replayed handshake is not one.
     wire.send(PING, 0);
     return { wire, reply, socket };
   } catch (failure) {
@@ -118,7 +105,6 @@ export function parseLink(link) {
   return { publicKey: k, secret: s, name: url.searchParams.get('n') ?? '', addresses: a.split(',').filter(Boolean) };
 }
 
-/** Broadcast addresses of this computer's networks, and the general one. */
 function broadcasts() {
   const found = new Set(['255.255.255.255']);
   for (const entry of Object.values(networkInterfaces()).flat()) {
@@ -133,7 +119,6 @@ function readJson(path, fallback) {
   try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return fallback; }
 }
 
-/** Written whole or not at all, readable by this person only. */
 function saveJson(path, value) {
   const temp = `${path}.${process.pid}.tmp`;
   writeFileSync(temp, JSON.stringify(value, null, 2), { mode: 0o600 });
@@ -143,31 +128,24 @@ function saveJson(path, value) {
 export class Gateway extends EventEmitter {
   #dir;
   #identity;
-  #devices = new Map(); // id -> { id, publicKey, name, platform, kind, lastSeen, addresses?, dial? }
-  #connections = new Map(); // id -> { wire, dialed, since }
+  #devices = new Map();
+  #connections = new Map();
   #pending = new Set();
   #pairing = null;
   #pairTimer;
   #server;
   #udp;
-  #dials = new Map(); // id -> { timer, wait }
+  #dials = new Map();
   #firewall = null;
   #firewallEpoch = 0;
   #checkFirewall;
-  #watching = new Map(); // response -> cleanup fn of open `?watch` streams
+  #watching = new Map();
   #closed = false;
   #changed = false;
 
-  /**
-   * `dataRoot`; `version`; `token()`: the host's HTTP token, given to devices inside the encrypted connection;
-   * `target()`: `{host, port}` of the host's HTTP server; `node()`: the hive node; `dsh`: from createDsh.
-   * `listen`: `{host, port, discoveryPort}` (a `discoveryPort` of null is none); `name`; `pingMs`;
-   * `backoff` `{min, max}`; `handshakeMs`; `maxPending`.
-   */
   constructor({ dataRoot, version, token, target, node, dsh, name, listen = {}, firewall = firewallState, pingMs, backoff = {}, handshakeMs = 10_000, maxPending = 16, pairingMs = PAIRING_MS, renewMs = 60_000, discovery = {}, logger }) {
     super();
     Object.assign(this, { version, token, target, node, dsh, pingMs, handshakeMs, maxPending, pairingMs, renewMs, logger });
-    // Where a computer that was out of reach asks for the other (docs/design/desktop.md, "Finding it again").
     this.discovery = { port: DISCOVERY_PORT, targets: undefined, ...discovery };
     this.#checkFirewall = firewall;
     this.listenOptions = { host: '0.0.0.0', port: 0, discoveryPort: DISCOVERY_PORT, ...listen };
@@ -195,7 +173,6 @@ export class Gateway extends EventEmitter {
 
   get name() { return this.#identity.name; }
 
-  // ── what is persisted ──────────────────────────────────────────────────────
 
   #saveIdentity() { saveJson(join(this.#dir, 'identity.json'), this.#identity); }
   #saveDevices() { saveJson(join(this.#dir, 'devices.json'), [...this.#devices.values()]); }
@@ -206,7 +183,6 @@ export class Gateway extends EventEmitter {
     queueMicrotask(() => { this.#changed = false; this.emit('change'); });
   }
 
-  // ── state ──────────────────────────────────────────────────────────────────
 
   addresses() {
     const port = this.#server?.address()?.port;
@@ -229,9 +205,7 @@ export class Gateway extends EventEmitter {
     };
   }
 
-  // ── the listener ───────────────────────────────────────────────────────────
 
-  /** Listening exactly while a pairing is open or there is a device to hear from. */
   #sync() {
     const wanted = !this.#closed && (this.#pairing !== null || [...this.#devices.values()].length > 0);
     if (wanted && !this.#server) this.#listen();
@@ -243,7 +217,6 @@ export class Gateway extends EventEmitter {
     const server = this.#server = net.createServer(socket => this.#accept(socket));
     const { host, port } = this.listenOptions;
     const bind = at => server.listen(at, host);
-    // The port of last time, unless something else took it.
     let again = Boolean(this.#identity.port);
     server.on('error', failure => { if (again && (failure.code === 'EADDRINUSE' || failure.code === 'EACCES')) { again = false; bind(port); } });
     server.once('listening', () => {
@@ -261,7 +234,6 @@ export class Gateway extends EventEmitter {
     return host === '127.0.0.1' || host === '::1' || host === 'localhost';
   }
 
-  /** Only where something outside can reach the listener: on the loopback there is nothing to ask. */
   #lookAtFirewall(server) {
     if (this.#isLoopback()) return;
     const epoch = ++this.#firewallEpoch;
@@ -272,7 +244,6 @@ export class Gateway extends EventEmitter {
     });
   }
 
-  /** Re-reads Windows firewall state (e.g. right after UAC elevation) and notifies watchers on change. */
   async refreshFirewall() {
     if (this.#closed || this.#isLoopback()) return this.state();
     const epoch = ++this.#firewallEpoch;
@@ -316,7 +287,6 @@ export class Gateway extends EventEmitter {
     udp.bind(discoveryPort, host === '::' ? '0.0.0.0' : host);
   }
 
-  // ── pairing ────────────────────────────────────────────────────────────────
 
   async pair() {
     if (this.#pairing && this.#pairing.expires - Date.now() > this.renewMs) {
@@ -352,7 +322,6 @@ export class Gateway extends EventEmitter {
     return this.state();
   }
 
-  /** The one-time secret, if `given` is it and it is still good; consumed either way it is right. */
   #takeSecret(given) {
     const pairing = this.#pairing;
     if (!pairing || pairing.expires <= Date.now() || typeof given !== 'string' || !same(given, pairing.secret)) return false;
@@ -362,7 +331,6 @@ export class Gateway extends EventEmitter {
     return true;
   }
 
-  // ── devices ────────────────────────────────────────────────────────────────
 
   #add(device) {
     this.#devices.set(device.id, device);
@@ -393,14 +361,12 @@ export class Gateway extends EventEmitter {
     return this.state();
   }
 
-  // ── the host side of a connection ──────────────────────────────────────────
 
   #accept(socket) {
     socket.on('error', () => {});
     if (this.#pending.size >= this.maxPending) return void socket.destroy();
     this.#pending.add(socket);
     socket.once('close', () => { clearTimeout(timer); this.#pending.delete(socket); });
-    // Until the first message that decrypts: a stranger that keeps its side open is dropped too.
     const timer = setTimeout(() => socket.destroy(), this.handshakeMs);
     const session = new NoiseSession({ initiator: false, privateKey: this.key.privateKey, prologue: PROLOGUE });
     const messages = new Messages(socket, { max: 1024 });
@@ -412,30 +378,28 @@ export class Gateway extends EventEmitter {
       const reply = this.#admit(session.remoteStatic, hello);
       const sealed = frame(session.writeHandshake(Buffer.from(JSON.stringify(reply.body))));
       if (!reply.device) {
-        messages.handler = () => {}; // nothing more is wanted from it
+        messages.handler = () => {};
         return void socket.end(sealed);
       }
       socket.write(sealed);
       messages.handler = first => {
         let plain;
         try { plain = session.decrypt(first); } catch { return socket.destroy(); }
-        if (this.#devices.get(reply.device.id) !== reply.device) return socket.destroy(); // removed meanwhile
+        if (this.#devices.get(reply.device.id) !== reply.device) return socket.destroy();
         clearTimeout(timer);
         this.#pending.delete(socket);
-        messages.max = 65535; // the limit was for strangers
+        messages.max = 65535;
         const wire = new Wire({ socket, session, initiator: false, messages, pingMs: this.pingMs, autostart: false });
         if (this.#adopt(reply.device, wire, false)) wire.run(plain);
       };
     };
   }
 
-  /** Who this is: a known device, or one that holds the pairing secret; otherwise why not. */
   #admit(publicKey, hello) {
     if (hello.v !== 1) return { body: { v: 1, error: 'version' } };
     const id = fingerprint(publicKey);
     let device = this.#devices.get(id);
     if (device && device.publicKey !== publicKey.toString('base64url')) return { body: { v: 1, error: 'unknown' } };
-    // A known device that pairs again (two computers joining each other) uses the secret up too.
     const paired = hello.pair !== undefined && this.#takeSecret(hello.pair);
     if (!device) {
       if (hello.pair === undefined) return { body: { v: 1, error: 'unknown' } };
@@ -446,10 +410,6 @@ export class Gateway extends EventEmitter {
     return { device, body: { v: 1, name: this.name, id: this.id, platform: process.platform, version: this.version, token: this.token() } };
   }
 
-  /**
-   * Takes a connection that passed the handshake. A device has one: a new connection of the same one
-   * replaces it, and when two computers dialled each other the one dialled by the smaller key stays, on both ends.
-   */
   #adopt(device, wire, dialed, token) {
     const held = this.#connections.get(device.id);
     if (held) {
@@ -477,10 +437,7 @@ export class Gateway extends EventEmitter {
     return true;
   }
 
-  // ── what a device asks for ─────────────────────────────────────────────────
 
-  // Only an outbound pairing returned an owner credential. An incoming phone
-  // or Hive connection never grants control of the other device.
   computer(id) {
     const held = this.#connections.get(id);
     if (!held?.token) throw new GatewayError('offline', 'Paired computer unavailable');
@@ -503,13 +460,11 @@ export class Gateway extends EventEmitter {
     stream.destroy(new Error('no such service'));
   }
 
-  /** Lines of JSON: `{node}` first, then the hive node's frames, linked to this host's node. */
   #hive(device, stream) {
     const node = this.node();
     linkHive(node, stream);
   }
 
-  // ── another computer ───────────────────────────────────────────────────────
 
   async join(link) {
     const { publicKey, secret, name, addresses } = parseLink(link);
@@ -538,7 +493,6 @@ export class Gateway extends EventEmitter {
         let result;
         try { result = await connect(device.addresses); } catch (failure) {
           if (refused(failure)) throw failure;
-          // Its address may have changed: ask the network, and believe the answer once the handshake there works.
           const found = (await this.#find(device)).filter(address => !device.addresses.includes(address));
           if (!found.length || this.#closed || !this.#devices.has(device.id)) throw failure;
           result = await connect(found);
@@ -550,14 +504,13 @@ export class Gateway extends EventEmitter {
         if (this.#closed || !this.#devices.has(device.id)) return wire.close('gone');
         this.#adopt(device, wire, true, result.reply.token);
       } catch (failure) {
-        if (failure.code === 'unknown' && this.#devices.has(device.id)) return void this.remove(device.id); // the other side removed this computer
+        if (failure.code === 'unknown' && this.#devices.has(device.id)) return void this.remove(device.id);
         dial.wait = Math.min(dial.wait * 2, this.backoff.max);
         if (!this.#closed && this.#devices.has(device.id)) this.#redial(device, dial.wait);
       }
     }, wait).unref();
   }
 
-  /** The addresses at which a computer with this key says it is: asked of the whole network, UDP 47115. */
   #find(device) {
     const { port, targets = broadcasts() } = this.discovery;
     return new Promise(resolve => {
@@ -575,7 +528,7 @@ export class Gateway extends EventEmitter {
         try {
           const answer = JSON.parse(message);
           if (answer.here === device.id && Number.isInteger(answer.port)) found.add(`${from.address}:${answer.port}`);
-        } catch { /* not an answer */ }
+        } catch {  }
       });
       udp.bind(0, () => {
         if (!timer) return;
@@ -586,9 +539,7 @@ export class Gateway extends EventEmitter {
     });
   }
 
-  // ── HTTP ───────────────────────────────────────────────────────────────────
 
-  /** `/pua/v1/gateway`; `io`: { send, readJson, error } of server.js. */
   async handle(req, res, url, { send, readJson, error }) {
     if (req.method === 'GET') {
       if (!url.searchParams.has('watch')) return send(res, 200, this.state());
@@ -623,7 +574,6 @@ export class Gateway extends EventEmitter {
     clearTimeout(this.#pairTimer);
     for (const { timer } of this.#dials.values()) clearTimeout(timer);
     for (const { wire } of this.#connections.values()) wire.close('closing');
-    // A watcher left open would keep the host's HTTP server from closing.
     for (const [res, done] of [...this.#watching]) { done(); res.end(); }
     this.#sync();
   }
@@ -646,7 +596,6 @@ export function linkHive(node, stream, onReady) {
       return;
     }
     if (!Array.isArray(value) || typeof value[0] !== 'string') return stream.destroy();
-    // The same as a phone lets through: nothing of the person's conversations.
     if (value[0] === 'open' && !allowedFeed(value[2])) return write(['data', value[1], null]);
     link.receive(value);
   };

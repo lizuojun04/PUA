@@ -2,27 +2,19 @@ import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
 
-/// What the custom-provider screens need from one engine, as a seam the tests
-/// can fake. [ClientProviderBackend] is the real one, over a [DshClient].
 abstract class ProviderBackend {
-  /// The on-device engine (keys typed here are also kept on the phone).
   bool get isLocal;
 
-  /// "本机", "电脑 · SSH" …
   String get hostLabel;
 
-  /// Fires when the pi-ai section, a credential or the route set changes.
   Stream<void> get changes;
 
-  /// The pi-ai section; null when the engine does not mount the adapter.
   Future<ProviderSettings?> read();
 
   Future<Map<String, CredentialStatus>> credentials(List<String> refs);
 
-  /// Routes currently registered with the LLM service (`llm/listProviders`).
   Future<Set<String>> registeredRoutes();
 
-  /// Configuration diagnostics by route (`llm/listConfigurableProviders`).
   Future<Map<String, String>> diagnostics();
 
   Future<ProviderSettings> create(ProviderProfile profile);
@@ -40,9 +32,6 @@ abstract class ProviderBackend {
 
   Future<ProviderSettings> remove(String id, {int? expectedRevision});
 
-  /// Writes one `modelOverrides.<modelId>` entry of a catalog route — how a
-  /// model the installed catalog ships (a subscription's, say) gets a
-  /// corrected context length without restating the route's model list.
   Future<ProviderSettings> setModelOverride(
     String route,
     String modelId,
@@ -50,8 +39,6 @@ abstract class ProviderBackend {
     int? expectedRevision,
   });
 
-  /// Drops one model override, back to the catalog's figure. [last] also
-  /// removes the then-empty `modelOverrides` dict.
   Future<ProviderSettings> clearModelOverride(
     String route,
     String modelId, {

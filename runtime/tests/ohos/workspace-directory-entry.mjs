@@ -1,5 +1,3 @@
-// Owned-directory watch admission, listing and search through actual services.
-// SDK chooser and Preferences are explicit fixtures, not phone execution.
 import { isMainThread } from 'node:worker_threads';
 import { createSession, installMemorySessions } from './session-fixture.mjs';
 if (isMainThread) {
@@ -12,7 +10,6 @@ if (isMainThread) {
   const { observeDirectoryCalls } = await import('./workspace-directory-instrumentation.mjs');
   const config = JSON.parse(await fs.readFile(process.env.OHOS_937_DIRECTORY_CONFIG, 'utf8'));
   const names = ['physical-workspace-list', 'selected-logical-workspace-list'];
-  // Independent complete object; never constructed from a response or UI decoder.
   const expected = Object.freeze({ path: '', entries: [
     Object.freeze({ name: 'a.txt', type: 'file', size: 6 }),
     Object.freeze({ name: 'b-dir', type: 'directory' }),
@@ -172,7 +169,6 @@ if (isMainThread) {
         entry.targetCallStarted = true;
         let actual, rejection;
         try {
-          // scope is the exact object from the registered production resolver.
           actual = await ctx.workspaceFiles.list(scope, entry.arguments.path, signal);
           entry.targetReturned = true;
         } catch (error) {
@@ -197,7 +193,6 @@ if (isMainThread) {
             assert.equal(session.header.cwd, directory);
             assert.equal(ctx.sessions.get(id), session);
           } catch (error) { entry.behaviorErrors.push({ kind: 'listing-contract', ...errorInfo(error) }); }
-          // Full-object assertion precedes this optional JSON evidence projection.
           try { entry.result = JSON.parse(JSON.stringify(actual)); }
           catch (error) { entry.resultSerializationError = errorInfo(error); }
         }
@@ -295,8 +290,6 @@ if (isMainThread) {
       assert.equal(row.candidatePath, null);
       assert.equal(f.fds.size, 0);
       logicalBacking = f.uriPaths.get(uri);
-      // Backing path is only for owned fixture construction and readback.
-      // The actual lookup and API receive the logical Session cwd unchanged.
       await prepareOwned(logicalBacking);
       report.logicalBefore = await ownedDirectory(logicalBacking);
       const directory = '/workspaces/' + id;
@@ -328,7 +321,6 @@ if (isMainThread) {
       }
       report.ownedDirectoriesUnchanged = true;
     } catch (error) { report.cleanupErrors.push({ stage: 'final-owned-directory-readback', ...errorInfo(error) }); }
-    // Ordinary final teardown only; no subsequent read, revoke test or reselect.
     try {
       f?.background();
       if (row) {

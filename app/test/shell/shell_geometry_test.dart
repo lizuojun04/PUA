@@ -1,9 +1,3 @@
-// Measured alignment of the shell's chrome: the drawer's 10 / 20 grid, the
-// secondary-page bar, the search header, the sheet header and the onboarding
-// step bar. Numbers, not eyeballing.
-//
-//   flutter test test/shell/shell_geometry_test.dart
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -67,15 +61,12 @@ void main() {
       expect(tile.left - drawer.left, _near(10));
       expect(drawer.right - tile.right, _near(10));
       expect(search.left - drawer.left, _near(10));
-      // With no workspace row the list's options key ends the search row on the 10 line.
       final options = find.descendant(of: find.byType(SessionSearchBar), matching: find.byType(DrawerViewButton));
       final searchRowEnd = options.evaluate().isEmpty ? search.right : tester.getRect(options).right;
       expect(drawer.right - searchRowEnd, _near(10));
       expect(drawer.right - newChat.right, _near(10));
-      // The pill and the lockup share a centre line.
       expect(newChat.center.dy, _near(lockup.center.dy));
       expect(newChat.height, _near(36));
-      // The lockup itself: glyph centred on the word's cap height, sized and spaced by it.
       await expectBrandLockup(tester, find.byType(BrandLockup));
     });
 
@@ -95,7 +86,6 @@ void main() {
       expect(features.height, _near(44));
       expect(drawer.right - settings.right, _near(10));
       expect(settings.left - features.right, _near(8));
-      // One centre line through the avatar and both buttons.
       expect(features.center.dy, _near(avatar.center.dy));
       expect(settings.center.dy, _near(avatar.center.dy));
     });
@@ -118,13 +108,11 @@ void main() {
       final back = tester.getRect(find.byType(GlassIconButton));
       expect(back.left - screen.left, _near(12));
       expect(back.size, const Size(44, 44));
-      expect(back.top, _near(32 + 6)); // status bar + (56 - 44) / 2
+      expect(back.top, _near(32 + 6));
       final titles = find.text('示例');
       expect(titles, findsNWidgets(2));
-      // The large title starts on the 24 line, where the back glyph sits.
       final large = tester.getRect(titles.first);
       expect(large.left, _near(24));
-      // The bar title is centred on the screen.
       final bar = tester.getRect(titles.last);
       expect(bar.center.dx, _near(screen.center.dx));
     });
@@ -209,7 +197,6 @@ void main() {
     expect(sheet.right - title.right, _near(kSheetGutter));
     expect(find.byType(SheetIconButton), findsNothing);
     expect(find.byType(SheetDragHandle), findsOneWidget);
-    // Default groups in a sheet follow the same gutter.
     expect(group.left - sheet.left, _near(kSheetGutter));
     expect(sheet.right - group.right, _near(kSheetGutter));
   });

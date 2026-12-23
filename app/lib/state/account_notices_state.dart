@@ -1,7 +1,3 @@
-// Notices from the DeepSeek account the Host is signed in to (DSH 0.3
-// account notifications): fetched at the pace the server asks, shown one at
-// a time, and their display, button press or dismissal reported once.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -20,10 +16,8 @@ AccountNotificationClientMetadata _metadata() => AccountNotificationClientMetada
 class AccountNoticesController extends Notifier<List<AccountNotification>> {
   Timer? _next;
 
-  /// Reported as displayed this run; a notice is reported once.
   final _shown = <String>{};
 
-  /// Dismissed or acted on here: gone before the next fetch says so.
   final _gone = <String>{};
 
   DshClient? _client;
@@ -45,7 +39,7 @@ class AccountNoticesController extends Notifier<List<AccountNotification>> {
       if (!identical(client, _client)) return;
       if (batch == null) {
         state = const [];
-        return; // Unsupported or signed out: nothing to come back for.
+        return;
       }
       wait = Duration(seconds: batch.nextPollAfterSeconds.clamp(60, 6 * 3600).round());
       final now = DateTime.now();
@@ -55,7 +49,6 @@ class AccountNoticesController extends Notifier<List<AccountNotification>> {
             notice,
       ];
     } catch (_) {
-      // A failed fetch keeps what is shown and tries again later.
     }
     if (identical(client, _client)) _next = Timer(wait, () => unawaited(_fetch(client)));
   }
@@ -66,18 +59,15 @@ class AccountNoticesController extends Notifier<List<AccountNotification>> {
     unawaited(client.reportAccountNotificationEvent(id, event, client: _metadata()).then((_) {}, onError: (_) {}));
   }
 
-  /// The notice was on screen.
   void displayed(String id) {
     if (_shown.add(id)) _report(id, AccountNotificationEvent.displayed);
   }
 
-  /// A button that goes somewhere was pressed.
   void acted(String id) {
     _report(id, AccountNotificationEvent.ctaClicked);
     _drop(id);
   }
 
-  /// Closed, or its dismiss button pressed.
   void dismissed(String id) {
     _report(id, AccountNotificationEvent.dismissed);
     _drop(id);

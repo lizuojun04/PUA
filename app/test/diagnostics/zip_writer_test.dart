@@ -1,6 +1,3 @@
-// The diagnostics ZIP, read back with an independent reader
-// (`support/zip_reader.dart`).
-
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -33,13 +30,11 @@ void main() {
     expect(utf8.decode(entries[2].data), '没有崩溃');
     expect(entries[3].data, noise);
     expect(entries[4].data, isEmpty);
-    // Repetitive text is deflated; noise that would grow is stored.
     expect(entries[1].method, 8);
     expect(entries[3].method, 0);
     expect(entries[4].method, 0);
     for (final e in entries) {
       expect(e.flags & 0x0800, 0x0800, reason: 'UTF-8 names');
-      // 2026-10-24 15:30:12 in DOS form (two-second steps).
       expect(e.date, ((2026 - 1980) << 9) | (10 << 5) | 24);
       expect(e.time, (15 << 11) | (30 << 5) | 6);
     }

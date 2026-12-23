@@ -1,4 +1,3 @@
-// Host record mode uses native rg; replay mode uses only the virtual runtime.
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

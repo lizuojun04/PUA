@@ -1,11 +1,3 @@
-// Replay pacing (lib/ui/replay/replay_timeline.dart) and the frames built
-// from it. The fixture test/replay/fixtures/timeline.json holds a conversation
-// file and its schedule; site/share/test/viewer_test.mjs checks the web viewer
-// against the same file.
-//
-//   flutter test test/replay/replay_timeline_test.dart
-//   UPDATE_FIXTURES=1 flutter test test/replay/replay_timeline_test.dart
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -55,31 +47,23 @@ void main() {
     final plan = ReplayTimeline.of(share.entries);
     final beats = plan.beats;
     final types = [for (final e in share.entries) e.type];
-    // turn, user, reply, tool, todos, reply, command, turn, user, tool, tool, goal, reply, notice
     expect(types.first, 'turn');
-    // Starts never go backwards.
     for (var i = 1; i < beats.length; i++) {
       expect(beats[i].start, greaterThanOrEqualTo(beats[i - 1].start));
     }
-    // The first reply streamed 3 s with thinking: thinking at least 0.6 s.
     final reply = beats[2];
     expect(reply.thinkEnd - reply.start, greaterThanOrEqualTo(ReplayPace.minThinking));
-    // The 20 s bash run plays in at most 2.5 s.
     final bash = beats[3];
     expect(bash.end - bash.start, lessThanOrEqualTo(ReplayPace.maxTool));
     expect(bash.end - bash.start, greaterThan(ReplayPace.minTool));
-    // An hour-long pause before the second prompt plays in under a second.
     final secondPrompt = types.indexOf('user', 2);
     final before = beats.sublist(0, secondPrompt).map((b) => b.end).reduce((a, b) => a > b ? a : b);
     expect(beats[secondPrompt].start - before, lessThanOrEqualTo(ReplayPace.maxGapBeforePrompt));
-    // Two calls that ran side by side appear one after the other.
     final a = beats[secondPrompt + 1];
     final b = beats[secondPrompt + 2];
     expect(b.start - a.start, ReplayPace.minStagger);
-    // The 41 s stream of the last reply is capped.
     final last = share.entries.lastIndexWhere((e) => e is ReplyEntry);
     expect(beats[last].end - beats[last].thinkEnd, lessThanOrEqualTo(ReplayPace.maxStream));
-    // Turns close after their last part; the whole replay is short.
     expect(plan.turnEnds.keys, [0, 7]);
     expect(plan.turnEnds[0], greaterThan(beats[6].end));
     expect(plan.duration, lessThan(25000));
@@ -112,7 +96,6 @@ void main() {
     expect(done, isNot(same(running)));
     expect(done.arguments, running.arguments);
 
-    // The todo list appears with its write and goes when the next turn starts.
     expect(frames.at(plan.beats[4].start).todos, hasLength(2));
     expect(frames.at(plan.beats[7].start).todos, isNull);
     expect(frames.at(plan.beats[11].start).goal?.text, '登录不再重复提交');
@@ -126,9 +109,7 @@ void main() {
     expect(end.turns.first.steps, 2);
     expect(end.turns.first.usage.total, 2400);
     expect(end.commands.single.name, 'compact');
-    // Finished parts keep their identity from frame to frame.
     expect(identical(frames.end.items.first, end.items.first), isTrue);
-    // A turn's end comes before the next prompt.
     final second = end.items.whereType<UserChatItem>().last;
     expect(end.turns.first.endSeq, lessThan(second.seq));
     expect(end.turns.last.startSeq, lessThan(second.seq));
@@ -173,8 +154,6 @@ void main() {
       file.writeAsStringSync(text);
     }
     final saved = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-    // The file's own bytes change with the export time only; the schedule
-    // must match exactly.
     expect(saved['timeline'], fixture['timeline']);
     final read = decodeConversationFile(saved['file']! as String);
     expect(read.assets.keys, [asset.id]);

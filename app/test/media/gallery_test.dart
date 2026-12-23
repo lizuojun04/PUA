@@ -1,8 +1,3 @@
-// 「保存到相册」: pictures keep their own bytes when a gallery takes them
-// (PNG, JPEG, GIF, WebP) and become PNG otherwise; they are named after
-// what the conversation calls them, with the right extension; `dsh/media`
-// gets the bytes, and the person gets 「已保存到相册」 or why not.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,18 +17,16 @@ final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
 
-/// A 1×1 red 24-bit BMP: decodable, but not something a gallery takes.
 final _bmp = Uint8List.fromList([
-  0x42, 0x4D, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, // file header
-  40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, // info header
-  0, 0, 0, 0, 4, 0, 0, 0, 0x13, 0x0B, 0, 0, 0x13, 0x0B, 0, 0, //
-  0, 0, 0, 0, 0, 0, 0, 0, //
-  0x00, 0x00, 0xFF, 0x00, // one pixel (B, G, R) and the row padding
+  0x42, 0x4D, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+  40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0,
+  0, 0, 0, 0, 4, 0, 0, 0, 0x13, 0x0B, 0, 0, 0x13, 0x0B, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0,
+  0x00, 0x00, 0xFF, 0x00,
 ]);
 
 const _channel = MethodChannel('dsh/media');
 
-/// Records `dsh/media` calls; answers with [answer].
 List<MethodCall> _mockMedia(Future<Object?> Function(MethodCall call) answer) {
   final calls = <MethodCall>[];
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (call) {

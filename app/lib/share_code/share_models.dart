@@ -1,26 +1,15 @@
-// What a share code carries (分享码, docs/design/sharing.md): one plugin, or a
-// profile bundle exported from an engine. Readers are strict about what may be
-// installed from a link — public npm packages at an exact version, GitHub /
-// https git at a ref, or an official bundle to switch on — and lenient about
-// display text.
-
 import 'package:dsh_client/dsh_client.dart' show isExactSemver;
 import 'package:flutter/foundation.dart';
 
 import '../workshop/workshop_models.dart' show WorkshopVersion, workshopId;
 import 'settings_sanitizer.dart' show isShareableNamespace;
 
-/// Body format version of plugins and profiles. A reader refuses bodies
-/// newer than it knows.
 const shareFormatVersion = 1;
 
-/// Body kinds.
 enum ShareKind {
   plugin,
   profile,
 
-  /// A conversation to read and replay (`conversation_share.dart`): not a
-  /// [SharePayload], nothing is installed from it.
   conversation;
 
   static ShareKind? parse(Object? value) => switch (value) {
@@ -31,7 +20,6 @@ enum ShareKind {
   };
 }
 
-/// Something in a share body is malformed or not allowed.
 class ShareFormatException implements Exception {
   const ShareFormatException(this.reason);
   final String reason;
@@ -40,13 +28,11 @@ class ShareFormatException implements Exception {
   String toString() => 'ShareFormatException: $reason';
 }
 
-/// Where a shared plugin comes from.
 enum PluginSourceKind {
   npm,
   github,
   git,
 
-  /// An official optional bundle shipped with DSH: only switched on.
   official,
 }
 
@@ -61,7 +47,6 @@ final _integrity = RegExp(r'^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$');
 
 bool isPackageName(String name) => name.length <= 214 && _packageName.hasMatch(name);
 
-/// One shared plugin.
 @immutable
 class SharedPlugin {
   const SharedPlugin({
@@ -75,27 +60,21 @@ class SharedPlugin {
     this.summary,
   });
 
-  /// npm package name (the bundle name DSH lists it under).
   final String name;
   final PluginSourceKind source;
 
-  /// What `pluginManager/installBundle` gets; null for [PluginSourceKind.official].
   final String? spec;
 
-  /// Exact version (npm: required; git: informational).
   final String? version;
 
-  /// npm `dist.integrity` at share time (`sha512-…`).
   final String? integrity;
   final String? title;
   final String? author;
 
-  /// One line.
   final String? summary;
 
   String get displayTitle => (title?.trim().isNotEmpty ?? false) ? title!.trim() : name;
 
-  /// `owner/repo` of a GitHub source; the host of another git source.
   String? get repository {
     final s = spec;
     if (s == null) return null;
@@ -106,15 +85,12 @@ class SharedPlugin {
     return null;
   }
 
-  /// npm for a plain version; the git ref otherwise.
   String? get gitRef {
     final s = spec;
     if (s == null) return null;
     return (_githubShorthand.firstMatch(s) ?? _gitHttps.firstMatch(s))?.group(3);
   }
 
-  /// Validates and builds; throws [ShareFormatException] for anything a link
-  /// may not install.
   factory SharedPlugin.fromJson(Object? json) {
     if (json is! Map) throw const ShareFormatException('plugin is not an object');
     final name = _str(json['name']);
@@ -151,8 +127,6 @@ class SharedPlugin {
     );
   }
 
-  /// From an installed bundle's `pnpm add` spec ([PluginBundle.source]):
-  /// null for local paths, tarballs and anything else a link can't carry.
   static SharedPlugin? fromInstalledSource({
     required String name,
     required String? source,
@@ -189,13 +163,11 @@ class SharedPlugin {
     );
   }
 
-  /// `name`, `name@range`, `npm:name@range`: a registry dependency.
   static bool _isRegistrySpec(String spec, String name) {
     final s = spec.startsWith('npm:') ? spec.substring(4) : spec;
     if (s == name) return true;
     if (!s.startsWith('$name@')) return false;
     final range = s.substring(name.length + 1);
-    // A version or range, not a URL / path / alias of something else.
     return RegExp(r'^[\w.^~<>=|* -]+$').hasMatch(range);
   }
 
@@ -229,7 +201,6 @@ class SharedPlugin {
   int get hashCode => Object.hash(name, source, spec);
 }
 
-/// An agent preset a profile's plugins add.
 @immutable
 class SharedPreset {
   const SharedPreset({required this.id, this.name, this.bundle});
@@ -244,7 +215,6 @@ class SharedPreset {
   final String id;
   final String? name;
 
-  /// The shared plugin that declares it.
   final String? bundle;
 
   String get displayName => name ?? id;
@@ -252,7 +222,6 @@ class SharedPreset {
   Map<String, Object?> toJson() => {'id': id, 'name': ?name, 'bundle': ?bundle};
 }
 
-/// A user skill: its folder's text files (`SKILL.md` first).
 @immutable
 class SharedSkill {
   const SharedSkill({required this.name, required this.files});
@@ -279,25 +248,18 @@ class SharedSkill {
   static const maxFiles = 12;
   static const maxFileChars = 64 * 1024;
 
-  /// A relative path inside the skill folder: no `..`, no hidden segments.
   static bool isSafePath(String path) =>
       _path.hasMatch(path) && !path.split('/').any((s) => s == '..' || s == '.' || s.startsWith('.'));
 
   final String name;
 
-  /// Relative path → text.
   final Map<String, String> files;
 
   Map<String, Object?> toJson() => {'name': name, 'files': files};
 }
 
-/// Workshop kinds allowed in a setup/profile share.
 const shareWorkshopKinds = {'pet', 'theme'};
 
-/// One Workshop creation referenced by public `(kind, id)` identity only.
-///
-/// Never carries a download URL or archive digest: importing must resolve the
-/// entry from the current trusted Workshop catalog and run full verification.
 @immutable
 class SharedWorkshopItem {
   const SharedWorkshopItem({
@@ -359,7 +321,6 @@ class SharedWorkshopItem {
   int get hashCode => Object.hash(kind, id);
 }
 
-/// A shared body.
 @immutable
 sealed class SharePayload {
   const SharePayload();
@@ -368,7 +329,6 @@ sealed class SharePayload {
 
   Map<String, Object?> toJson();
 
-  /// Validates a decoded body.
   static SharePayload fromJson(Object? json) {
     if (json is! Map) throw const ShareFormatException('body is not an object');
     final v = json['v'];
@@ -377,7 +337,6 @@ sealed class SharePayload {
     return switch (ShareKind.parse(json['kind'])) {
       ShareKind.plugin => PluginShare(SharedPlugin.fromJson(json['plugin'])),
       ShareKind.profile => ProfileShare.fromJson(json),
-      // Read with ConversationShare.fromJson (the share-code host routes it).
       ShareKind.conversation => throw const ShareFormatException('conversation'),
       null => throw const ShareFormatException('unknown kind'),
     };
@@ -458,7 +417,6 @@ final class ProfileShare extends SharePayload {
   final String? name;
   final DateTime? created;
 
-  /// Namespace → the profile's own (user-layer) values.
   final Map<String, Map<String, Object?>> settings;
   final List<SharedPlugin> plugins;
   final List<SharedPreset> presets;
@@ -489,7 +447,6 @@ final class ProfileShare extends SharePayload {
 
 String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
 
-/// Display text: trimmed, one line, at most [max] characters.
 String? _text(Object? v, int max) {
   if (v is! String) return null;
   final t = v.replaceAll(RegExp(r'\s+'), ' ').trim();

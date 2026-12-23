@@ -17,7 +17,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Real SAF operations followed by the Kotlin migrations, using fixed on-disk layouts. */
 class SafPoolMigrationTest {
     @get:Rule val temp = TemporaryFolder()
     private val root by lazy { File(temp.root, "runtime/rootfs").apply { mkdirs() }.canonicalFile }
@@ -68,7 +67,6 @@ class SafPoolMigrationTest {
     }
     private fun newIntent(store: File, token: String, source: File, destination: File): ByteArray {
         val fields = listOf(token, source.path, destination.path).map { it.toByteArray(Charsets.UTF_8) }
-        // Format 1's LP64 intent_hdr includes four trailing padding bytes.
         val header = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN)
             .putInt(0x494c5754).putInt(3).putLong(-1L)
             .putInt(fields[0].size).putInt(fields[1].size).putInt(fields[2].size)
@@ -121,7 +119,6 @@ class SafPoolMigrationTest {
         library("libmoved.so").writeText("independent")
         assertEquals("shared-content", library("libstay.so").readText())
         assertEquals("shared-content-edited", written.file.readText())
-        // Neither migration owns pre-existing .dsh-saf files; this is not restart cleanup.
         assertEquals("unowned marker", unowned.readText())
         assertEquals(tempsBefore, safTemps())
     }
@@ -187,7 +184,6 @@ class SafPoolMigrationTest {
         val count = File(store, "link/81.cnt").apply { writeText("0000000002\n") }
         val stagedSource = File(store, "work/81.src")
         val stagedDestination = File(store, "work/81.dst")
-        // Fixed NEW snapshot: dst is published, source moved to the object, src still staged.
         link(destination, TawcrootLinks.PREFIX + "81")
         link(stagedSource, TawcrootLinks.PREFIX + "81")
         val journal = newIntent(store, "81", source, destination)

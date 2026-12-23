@@ -17,9 +17,6 @@ test('Bedrock metadata cache counts reach reported usage and the bridge', option
   const { BlockAssembler } = await import(pathToFileURL(resolve(prefix,
     'node_modules/@deepseek-ai/dsh-llm/lib/index.js')));
   let raw;
-  // Replace only the SDK transport result. The installed public adapter calls
-  // the real Bedrock streamSimple/buildBaseOptions/stream and usage mapper.
-  // These are modeled SDK events, not a paid AWS request or an HTTP decoder test.
   const send = t.mock.method(BedrockRuntimeClient.prototype, 'send', async command => {
     assert.equal(command.constructor.name, 'ConverseStreamCommand');
     return {

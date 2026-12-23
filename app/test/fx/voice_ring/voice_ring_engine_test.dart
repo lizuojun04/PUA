@@ -60,10 +60,8 @@ void main() {
     });
 
     test('meter levels go back to the author\'s RMS × 5', () {
-      // mic: 0.8 shown is −20 dBFS, an RMS of 0.1
       expect(VoiceRingLevel.mic(0.8), closeTo(0.5, 1e-9));
       expect(VoiceRingLevel.playback(0.75), closeTo(0.5, 1e-9));
-      // a closed meter falls under the noise gate
       expect(shapeLevel(VoiceRingLevel.mic(0) * 0.85, 0.04), 0);
       expect(shapeLevel(VoiceRingLevel.playback(0) * 0.85, 0.04), 0);
     });
@@ -76,7 +74,6 @@ void main() {
       expect(loud.level, greaterThan(0.9));
       expect(loud.soft, greaterThan(0.85));
       expect(loud.spectrum.reduce(math.max), greaterThan(0.3));
-      // the voice clock outruns the ambient clock while someone speaks
       expect(loud.drive, greaterThan(f.t));
     });
 
@@ -142,7 +139,6 @@ void main() {
       final r = 100 * 0.56 * 1.17;
       expect(sx / n, closeTo(0, 1.5));
       expect(sy / n, closeTo(0, 1.5));
-      // the rings lie a little off the view axis, so they read slightly smaller
       expect(sr / n, closeTo(r, r * 0.12));
       final light = frame.light!;
       expect(light.intensity, closeTo((0.62 + 0.55) * 0.78, 1e-9));
@@ -248,7 +244,6 @@ void main() {
         expect(off, lessThan(48), reason: 'stop $i at $h°, theme $hue°');
         expect(chroma(s), lessThan(chroma(auraSpectrum[i])));
       }
-      // a grey theme keeps only a whisper of colour
       final grey = VoiceRingPalette.of(
         ColorScheme.fromSeed(seedColor: Colors.grey, dynamicSchemeVariant: DynamicSchemeVariant.monochrome),
       );

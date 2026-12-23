@@ -1,16 +1,12 @@
 import Foundation
 import CoreFoundation
 
-// Fixed consent tables below are derived from Unicode 17/18 data.
 // Unicode data copyright 2025 and 2026 Unicode, Inc.; Unicode-3.0.
-// The full notice is shipped as the UnicodeData-LICENSE.txt app resource.
 
 struct IOSPhoneOperationError: Error {
   let message: String
 }
 
-/// An immutable, completely validated plan shared by consent and execution.
-/// Backend selection is absent from the tool arguments by construction.
 struct IOSPhoneOperation {
   enum Method: String { case apps, open, screen, collect, tap, tapXY = "tap_xy", type, scroll, key }
   let method: Method
@@ -45,16 +41,12 @@ struct IOSPhoneOperation {
       allowed = ["screen", "id", "text", "submit"]
       _ = try requiredString("screen", limit: 96); _ = try integer("id", in: 1...400)
       let text = try requiredString("text", limit: 4096)
-      // Both native ASCII and XCTest typeText can turn LF/TAB into keys. A
-      // literal text argument cannot authorize Enter or move focus implicitly.
       guard !text.unicodeScalars.contains(where: Self.isConsentControl) else {
         throw IOSPhoneOperationError(message: "输入含不支持的控制或不可见字符，没有派发任何按键。")
       }
       if text.utf8.allSatisfy({ $0 < 128 }), text.utf8.count > 1024 {
         throw IOSPhoneOperationError(message: "ASCII 输入超过 1024 字节，没有截断或分批输入。")
       }
-      // Short all-digit strings commonly represent OTP/PIN/CVV. Refuse this
-      // conservative class even if OCR failed to recognize the nearby label.
       let numeric = text.unicodeScalars.filter { !Self.isNumericSeparator($0) }
       if (3...8).contains(numeric.count), numeric.allSatisfy({ CharacterSet.decimalDigits.contains($0) }) {
         throw IOSPhoneOperationError(message: "这段输入可能是验证码或安全码，请用 handoff 交给用户。")
@@ -93,8 +85,6 @@ struct IOSPhoneOperation {
   var submits: Bool { parameters["submit"] as? Bool == true }
   var pages: Int { parameters["max_pages"] as? Int ?? 10 }
 
-  /// Only the conservative numeric-code heuristic ignores these separators.
-  /// The immutable execution text is never normalized or rewritten.
   private static func isNumericSeparator(_ scalar: UnicodeScalar) -> Bool {
     switch scalar.value {
     case 0x002d, 0x2010, 0x2011, 0x2013, 0x2212: return true
@@ -102,8 +92,6 @@ struct IOSPhoneOperation {
     }
   }
 
-  /// Identifiers are quoted and bounded; input has a complete visible rendering.
-  /// Clipboard contents and pairing data are never consulted to build this text.
   func consentDescription(targetLabel: String?) -> String {
     let target = targetLabel.map { "\n上次观察中的目标：\(Self.quotedDisplay($0))" } ?? ""
     switch method {
@@ -140,9 +128,6 @@ struct IOSPhoneOperation {
   private func requiredString(_ key: String, limit: Int) throws -> String {
     guard let value = parameters[key] as? String, !value.isEmpty, value.utf8.count <= limit,
       !value.contains("\0") else { throw IOSPhoneOperationError(message: "参数 \(key) 无效。") }
-    // Non-text strings also reach native consent. They must not inject lines,
-    // directional controls or paragraph separators into trusted explanation.
-    // The text branch uses the same predicate and preserves its specific error.
     guard key == "text" || !value.unicodeScalars.contains(where: Self.isConsentControl) else {
       throw IOSPhoneOperationError(message: "参数 \(key) 无效。")
     }
@@ -157,12 +142,8 @@ struct IOSPhoneOperation {
       || (0x202a...0x202e).contains(value) || (0x2066...0x2069).contains(value)
   }
 
-  /// Refuse format controls and the explicitly listed blank/annotation ranges
-  /// in model arguments. Do not silently remove them from execution values.
   private static func isInvisibleConsentScalar(_ scalar: UnicodeScalar) -> Bool {
     if scalar.properties.generalCategory == .format { return true }
-    // Fixed Unicode 17 Cf table plus explicit blank/annotation ranges so older
-    // system Unicode tables never turn an invisible format scalar into plain text.
     switch scalar.value {
     case 0x00ad, 0x0600...0x0605, 0x061c, 0x06dd: return true
     case 0x070f, 0x0890...0x0891, 0x08e2, 0x180e: return true
@@ -176,8 +157,6 @@ struct IOSPhoneOperation {
 
   private static func isConsentQuotation(_ scalar: UnicodeScalar) -> Bool {
     if scalar.properties.isQuotationMark { return true }
-    // Unicode 17/18 quotation marks, quote-only confusables and ornaments.
-    // This is a finite display rule, not a proof about every font or glyph.
     switch scalar.value {
     case 0x0022, 0x0027, 0x0060, 0x00ab: return true
     case 0x00b4, 0x00bb, 0x02b9...0x02be, 0x02c8: return true
@@ -191,7 +170,6 @@ struct IOSPhoneOperation {
     case 0x301d...0x301f, 0xa78c, 0xfe41...0xfe44, 0xff02: return true
     case 0xff07, 0xff40, 0xff62...0xff63, 0x16f51...0x16f52: return true
     case 0x1f676...0x1f678: return true
-    // Retain the 17 set and add the four new quote-only mappings in 18.
     case 0x055b, 0x2cff, 0xa78b, 0x1e94b: return true
     default: return false
     }
@@ -217,10 +195,6 @@ struct IOSPhoneOperation {
     return "\\u{" + digits + "}"
   }
 
-  /// Presentation only: the immutable plan retains the full validated value.
-  /// OCR may still supply rejected controls: escape them instead of rendering
-  /// their layout effects. Ordinary Unicode whitespace is folded for display.
-  /// The scalar budget applies to identifiers only; input text is never cut.
   private static func quotedDisplay(_ value: String, scalarLimit: Int? = 80) -> String {
     let scalars = value.unicodeScalars
     var rendered = "\""

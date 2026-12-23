@@ -4,7 +4,6 @@ import { readFile } from 'node:fs/promises';
 
 const root = new URL('./', import.meta.resolve('pdfjs-dist/package.json'));
 const MAX_ITEMS = 50000;
-// Closed names from pdfjs-dist 6.5.438, resolved only inside that installed package.
 const assets = new Set(`cmaps/78-EUC-H.bcmap
 cmaps/78-EUC-V.bcmap
 cmaps/78-H.bcmap
@@ -190,8 +189,6 @@ standard_fonts/LiberationSans-Regular.ttf`.split('\n'));
 
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 
-// This one worker never renders; keep optional native canvas out even when an
-// unrelated Host installation has it. Other inherited module hooks remain intact.
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === '@napi-rs/canvas') fail('MODULE_NOT_FOUND');

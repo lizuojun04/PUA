@@ -446,8 +446,6 @@ void main() {
   });
 
   test('a recognized native literal compile failure no longer falls back to text', () async {
-    // Explicit T21 protection difference from the original native fallback.
-    // The malformed flag suffix remains ordinary ST text.
     final result = await _evaluate([
       _native([
         {

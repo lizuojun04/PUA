@@ -1,4 +1,3 @@
-// Test-only OH platform setup and transparent PUBLIC API/provider observation.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,7 +51,7 @@ export function observeWholeBytes(LocalFileSystem, WorkspaceFiles) {
           try { row.outcome = { status: 'rejected', error: errorValue(error) }; }
           catch (failure) { row.observationError = errorValue(failure); }
         });
-        return returned; // The original Promise, receiver, arguments and result are preserved.
+        return returned;
       };
       Object.defineProperty(owner.prototype, method, { ...descriptor, value: wrapper });
       restores.push(() => {

@@ -110,7 +110,6 @@ class SafetyGateTest {
                 newer.enterDriver()
                 newer.conclude(verified = false, uncertain = true)
 
-                // The same admission sees the new requirement during its live policy recheck.
                 assertTrue(check(earlier))
                 earlier.conclude(verified = verified, uncertain = !verified)
                 val scenario = "direct=$existingOnly initial=$initiallyPending verified=$verified"
@@ -187,19 +186,16 @@ class SafetyGateTest {
                 gate(unlocks).checkWrite(WriteKind.TAP, target, pkg, null)
             fun refused(v: SafetyGate.Verdict) = (v as? SafetyGate.Verdict.Refuse)?.rule
 
-            // System pages: through once lifted (asked like any app in ASK, straight in ALWAYS).
             assertNull(refused(verdict(PhoneUnlocks(systemPages = true), "com.android.settings")))
             assertNull(refused(verdict(PhoneUnlocks(systemPages = true), "com.android.systemui")))
             assertEquals("secret-field", refused(verdict(PhoneUnlocks(systemPages = true), "example.app", target(password = true))))
             assertEquals("own-app", refused(verdict(PhoneUnlocks(systemPages = true), SafetyRules.OWN_PACKAGE)))
 
-            // Password and code fields.
             for (t in listOf(target(password = true), target(secret = true))) {
                 assertNull(refused(verdict(PhoneUnlocks(secretFields = true), "example.app", t)))
             }
             assertEquals("system-page", refused(verdict(PhoneUnlocks(secretFields = true), "com.android.settings")))
 
-            // The own-app setting permits reading and opening. Model writes still stop.
             val own = gate(PhoneUnlocks(ownApp = true))
             assertEquals("own-app", refused(own.checkWrite(WriteKind.TAP, target(), SafetyRules.OWN_PACKAGE, null)))
             assertNull(own.checkRead(SafetyRules.OWN_PACKAGE, null))
@@ -208,7 +204,6 @@ class SafetyGateTest {
             assertSame(screen, own.filterScreen(screen))
             assertEquals("system-page", refused(own.checkWrite(WriteKind.TAP, target(), "com.android.settings", null)))
 
-            // The 不碰 list is the person's own list, not one of these: it still refuses.
             assertEquals("deny-list", refused(verdict(all, "com.icbc")))
             assertEquals("deny-list", gate(all).checkRead("com.icbc", null)?.rule)
             if (mode == ConfirmMode.ALWAYS) {
@@ -271,17 +266,14 @@ class SafetyGateTest {
         assertFalse(PhonePolicies.fromMap(mapOf("unlocks" to "yes")).unlocks.any)
         val odd = PhonePolicies.fromMap(mapOf("unlocks" to mapOf("systemPages" to "true", "secretFields" to 1, "ownApp" to null)))
         assertEquals(PhoneUnlocks(), odd.unlocks)
-        // A partial update keeps what it doesn't name, the other way round too.
         val one = PhonePolicies.fromMap(mapOf("unlocks" to mapOf("secretFields" to true)))
         assertEquals(PhoneUnlocks(secretFields = true), one.unlocks)
         val both = PhonePolicies.fromMap(mapOf("unlocks" to mapOf("ownApp" to true)), base = one)
         assertEquals(PhoneUnlocks(secretFields = true, ownApp = true), both.unlocks)
         val off = PhonePolicies.fromMap(mapOf("unlocks" to mapOf("secretFields" to false)), base = both)
         assertEquals(PhoneUnlocks(ownApp = true), off.unlocks)
-        // Other settings leave them alone, and they leave the others alone.
         assertEquals(both.unlocks, PhonePolicies.fromMap(mapOf("confirmMode" to "always"), base = both).unlocks)
         assertEquals(both.denyPackages, PhonePolicies.fromMap(mapOf("unlocks" to mapOf("ownApp" to false)), base = both).denyPackages)
-        // Stored and read back as written.
         val stored = Json.parse(Json.write(both.toMap())) as Map<*, *>
         assertEquals(both, PhonePolicies.fromMap(stored))
     }
@@ -348,12 +340,9 @@ class SafetyGateTest {
         assertTrue(first.reason.startsWith("sensitive:"))
         assertEquals("confirmed-app", (gate.resolve(first, SerialWorker.Scope(), owner) as SafetyGate.Result.Go).decision)
         assertTrue(tasks.hasGrant("example.app", first.reason))
-        // 同 app 同类动作本轮不再询问。
         assertSame(SafetyGate.Verdict.Allow, gate.checkWrite(WriteKind.TAP, target("发送"), "example.app", "Example"))
-        // 同类但另一个 app、同 app 但另一类动作仍要问。
         assertTrue(gate.checkWrite(WriteKind.TAP, target("发送"), "other.app", "Other") is SafetyGate.Verdict.Confirm)
         assertTrue(gate.checkWrite(WriteKind.TAP, target("删除"), "example.app", "Example") is SafetyGate.Verdict.Confirm)
-        // 下一轮是新任务：重新询问。
         tasks.endTask(); tasks.begin()
         assertTrue(gate.checkWrite(WriteKind.TAP, target("发送"), "example.app", "Example") is SafetyGate.Verdict.Confirm)
     }
@@ -364,20 +353,15 @@ class SafetyGateTest {
         val gate = SafetyGate({ PhonePolicies(alwaysAllowEnabled = true, alwaysAllowPackages = listOf(pkg)) },
             tasks, { null })
         fun ruleOf(verdict: SafetyGate.Verdict) = (verdict as? SafetyGate.Verdict.Refuse)?.rule
-        // 普通首问与敏感词直接放行。
         assertSame(SafetyGate.Verdict.Allow, gate.checkWrite(WriteKind.TAP, target("打开"), pkg, "Example"))
         assertSame(SafetyGate.Verdict.Allow, gate.checkWrite(WriteKind.TAP, target("发送"), pkg, "Example"))
-        // 硬规则不因始终允许而放行。
         assertEquals("deny-list", ruleOf(gate.checkWrite(WriteKind.TAP, target(), SafetyRules.DEFAULT_DENY.first(), null)))
         assertEquals("system-page", ruleOf(gate.checkWrite(WriteKind.TAP, target(), "com.android.settings", null)))
         assertEquals("secret-field", ruleOf(gate.checkWrite(WriteKind.TAP, target(password = true), pkg, "Example")))
-        // 未列入名单的 app 仍要问。
         assertTrue(gate.checkWrite(WriteKind.TAP, target("打开"), "other.app", "Other") is SafetyGate.Verdict.Confirm)
-        // 开关关闭时名单不生效。
         val off = SafetyGate({ PhonePolicies(alwaysAllowEnabled = false, alwaysAllowPackages = listOf(pkg)) },
             tasks, { null })
         assertTrue(off.checkWrite(WriteKind.TAP, target("发送"), pkg, "Example") is SafetyGate.Verdict.Confirm)
-        // tap_xy 保留自己的确认，不受始终允许影响。
         assertTrue(gate.checkWrite(WriteKind.TAP_XY, null, pkg, "Example", point = 1 to 2,
             coordinate = PhoneAction.TapXY("s1", 1, 2)) is SafetyGate.Verdict.Confirm)
     }
@@ -416,7 +400,6 @@ class SafetyGateTest {
                     } else assertSame(SafetyGate.Verdict.Allow, verdict)
                 }
             }
-            // ASK 下的同 App / 动作授权仍不代替坐标确认；TASK / ALWAYS 免确认照常生效。
             val owner = tasks.activeOwner()!!
             assertTrue(tasks.confirmIfCurrent(owner, pkg = "example.app",
                 grant = PhoneTasks.grantKey("example.app", "tap_xy")))

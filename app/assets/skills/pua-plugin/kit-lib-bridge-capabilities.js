@@ -1,15 +1,9 @@
-// Optional v1.2 capabilities (docs/design/native-plugins-protocol.md §11): manifest declarations,
-// capability effects and the micro data model. Pure; vendored byte for byte into the plugin kit.
-// A plugin that declares none of this parses, renders and validates exactly as under v1.1.
 import { ID } from "./limits.js";
 import { chars, isPlainObject, toJson } from "./util.js";
 
 export const FEATURES = ["audio", "voice", "micro", "overlay", "files"];
-/** Capability effect types (`micro` is a data channel, not an effect). */
 export const EFFECT_FEATURES = ["audio", "voice", "overlay"];
 export const PICKER_TYPES = ["pickFile", "pickImage"];
-// Policy budgets, not measured platform limits. Keep one selection small enough for a
-// phone and a remote host; account allocated upload buffers against the global budget.
 export const FILE_LIMITS = Object.freeze({
   count: 4, bytes: 8 * 1024 * 1024, totalBytes: 16 * 1024 * 1024,
   cacheBytes: 64 * 1024 * 1024, requests: 8, requestMs: 5 * 60 * 1000,
@@ -27,13 +21,11 @@ export const CAP_EVENTS = Object.freeze({
   "voice.speechStart": "voice", "voice.speechEnd": "voice", "voice.stopped": "voice", "voice.error": "voice",
   "overlay.closed": "overlay",
 });
-/** Events that end their role (each role ends at most once per lease). */
 export const TERMINAL_EVENTS = new Set(["audio.ended", "audio.stopped", "audio.error", "voice.stopped", "voice.error", "overlay.closed"]);
 export const featuresOf = (value) => (Array.isArray(value) ? FEATURES.filter((x) => value.includes(x)) : []);
 export const KEY = /^[A-Za-z0-9_-]{1,128}$/;
 const FEATURE_OF = { media: "audio", micro: "micro", overlays: "overlay" };
 
-/** A micro value -> the complete small model `{text?, progress?}`, or undefined. */
 export function microModel(value) {
   if (!isPlainObject(value)) return undefined;
   const keys = Object.keys(value);
@@ -45,11 +37,6 @@ export function microModel(value) {
   return json && json.bytes <= CAP_LIMITS.microBytes && Object.keys(json.value).length > 0 ? json.value : undefined;
 }
 
-/**
- * Reads `capabilities`, `contributes.{media,micro,overlays}`, action `requires` and panel `micro`
- * into `out` (a parseManifest result). Without `capabilities` the new keys stay what they were
- * under v1.1: an unknown surface or field, ignored.
- */
 export function parseCapabilities(raw, out) {
   const ptr = (...parts) => `/dshGo/${parts.map((p) => String(p).replaceAll("~", "~0").replaceAll("/", "~1")).join("/")}`;
   const push = (path, code, severity, message) => out.issues.push({ path, code, severity, message });
@@ -104,7 +91,6 @@ export function parseCapabilities(raw, out) {
       const i = out.rawIndex.get(item.id);
       const input = list[i];
       if (input?.requires === undefined) continue;
-      // An unsatisfiable requirement fails closed: the action never becomes ready.
       const ok = Array.isArray(input.requires) && input.requires.length > 0 && input.requires.every((x) => caps.has(x));
       item.requires = ok ? featuresOf(input.requires) : ["unsupported"];
       if (!ok) push(ptr("contributes", surface, i, "requires"), "invalid-field", "error", "requires must list capabilities this plugin declares");
@@ -121,12 +107,6 @@ export function parseCapabilities(raw, out) {
   }
 }
 
-/**
- * Validates an audio / voice / overlay effect. `opts.capabilities` = {declared, features, media,
- * overlays}: what the plugin declared and what the tapping app negotiated. Not declared: the
- * v1.1 answer (unknown effect, no violation). Declared but not negotiated by this app: dropped,
- * no violation. Declared and negotiated but malformed: a bad effect.
- */
 export function capabilityEffect(e, opts) {
   const unknown = (message) => ({ issue: { code: "unknown-effect", message, violation: false } });
   const bad = (message) => ({ issue: { code: "bad-effect", message, violation: true } });
@@ -135,7 +115,6 @@ export function capabilityEffect(e, opts) {
   if (opts.static || opts.deferred || opts.fileResult) return bad(`${e.type} is only allowed in an immediate invoke result`);
   if (!(p.features ?? []).includes(e.type)) return unknown(`${e.type} is not supported by this app; dropped`);
   if (typeof e.instance !== "string" || !ID.test(e.instance)) return bad("instance must match ^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$");
-  // Unknown fields are dropped, as for every effect; the bridge adds `lease` itself.
   const out = { type: e.type, op: e.op, instance: e.instance };
   if (e.type === "audio") {
     if (!["play", "pause", "resume", "stop"].includes(e.op)) return bad("audio op must be play, pause, resume or stop");
@@ -156,7 +135,6 @@ export function capabilityEffect(e, opts) {
   return { effect: out };
 }
 
-/** v1.3: selection is an immediate, explicitly tapped action, never a data emission. */
 export function pickerEffect(e, opts) {
   const unknown = (message) => ({ issue: { code: "unknown-effect", message, violation: false } });
   const bad = (message) => ({ issue: { code: "bad-effect", message, violation: true } });

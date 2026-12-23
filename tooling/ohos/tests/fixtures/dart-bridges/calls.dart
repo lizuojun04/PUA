@@ -19,5 +19,4 @@ void callback() {
   });
 }
 
-// first.invokeMethod('comment-must-not-appear');
 const text = "first.invokeMethod('string-must-not-appear')";

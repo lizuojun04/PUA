@@ -1,15 +1,9 @@
-// A funnel: one centred bar per stage, as wide as its value, joined to the
-// next by a faint band, with what share of the stage before it reached the
-// next. One colour, lighter stage by stage.
-
 part of 'dsh_ui_chart.dart';
 
-/// A stage's row, when the card picks the size.
 const _funnelRow = 40.0;
 
 String _percentText(double fraction) => '${formatDshUiNumber(fraction * 100)}%';
 
-/// [value] of [before] as a fraction; null without both, or from nothing.
 double? _rate(double? value, double? before) => value == null || before == null || before <= 0 ? null : value / before;
 
 extension on _DshUiChartViewState {
@@ -82,7 +76,6 @@ class _FunnelGeometry implements _Disposable {
         else
           null,
     ];
-    // Later stages a little lighter, so the eye runs down the funnel.
     colors = [for (var i = 0; i < n; i++) _oklabMix(styles.series(0), styles.surface, n <= 1 ? 0 : 0.42 * i / (n - 1))];
   }
 
@@ -91,7 +84,6 @@ class _FunnelGeometry implements _Disposable {
   late final List<TextPainter> names;
   late final List<TextPainter> valueLabels;
 
-  /// The conversion from the stage before, under each stage but the first.
   late final List<TextPainter?> rates;
   late final List<Color> colors;
   late final double center;
@@ -126,7 +118,6 @@ class _FunnelPainter extends CustomPainter {
     double halfOf(int i) {
       final v = values[i];
       if (v == null) return 0;
-      // v / top first: both may be as large as a double holds.
       return math.max(top > 0 ? geo.half * (v / top) : 0, 1.5) * grow;
     }
 
@@ -136,7 +127,6 @@ class _FunnelPainter extends CustomPainter {
       final w = halfOf(i);
       final dim = styles.fadeUnselected && active != null && active != i;
       final color = geo.colors[i].withValues(alpha: dim ? 0.3 : 1);
-      // The band down to the next stage.
       if (i + 1 < values.length) {
         final next = halfOf(i + 1);
         final y0 = mid + h / 2;

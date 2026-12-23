@@ -1,6 +1,3 @@
-// The Dart side of the floating pet: what goes over `dsh/pet_overlay`, how the
-// status reads, and the switch's permission flow (docs/design/pets.md §6.4).
-
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -149,13 +146,11 @@ void main() {
       final (c, overlay) = await controller(native);
       await overlay.turnOn();
       expect(native.methods, containsAllInOrder(['setEnabled', 'permissionStatus', 'requestPermission']));
-      // Back from settings, still denied: the switch goes back off and the row says 未授权.
       await overlay.refresh();
       final s = c.read(petOverlayProvider);
       expect(s.enabled, isFalse);
       expect(s.refused, isTrue);
       expect(native.enabled, isFalse);
-      // Granted on the next try.
       await overlay.turnOn();
       native.permission = 'granted';
       await overlay.refresh();

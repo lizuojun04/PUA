@@ -22,8 +22,6 @@ export class OceanPulse {
     ).one().at;
   }
 
-  // Once a snapshot has expired devices or forgotten a day, a clock step or
-  // eviction must not publish an earlier snapshot. Persist only a timestamp.
   private snapshotTime(): number {
     const now = this.now();
     if (now > this.observedAt) {
@@ -53,7 +51,6 @@ export class OceanPulse {
         cutoff,
       ).one();
     } else {
-      // Nothing can expire from an empty online set or before the cutoff moves.
       const expired = previous.online === 0 || previous.at === at ? 0 : sql.exec<{ expired: number }>(
         'SELECT COUNT(*) AS expired FROM devices WHERE last_seen >= ? AND last_seen < ?',
         previous.at - ONLINE_MS, cutoff,
@@ -61,8 +58,6 @@ export class OceanPulse {
       counts = { today: previous.today, online: previous.online - expired };
     }
 
-    // Only the outer Worker supplies these headers. The timestamp belongs to
-    // the salt that produced the code, even if the RPC arrived after midnight.
     const code = request.headers.get('X-Pulse-Code');
     const observed = Number(request.headers.get('X-Pulse-Time'));
     if (code && nextDayStart(observed) === midnight) {
@@ -91,8 +86,6 @@ export class OceanPulse {
     this.clearOldDays(midnight);
     this.midnight = 0;
     this.counts = undefined;
-    // A delayed or retried alarm must preserve today's first heartbeat and
-    // leave a cleanup scheduled for its day, even if the object is evicted.
     if (this.state.storage.sql.exec('SELECT 1 FROM devices LIMIT 1').toArray().length) {
       await this.state.storage.setAlarm(midnight);
       this.midnight = midnight;

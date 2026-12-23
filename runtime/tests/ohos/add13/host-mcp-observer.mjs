@@ -1,5 +1,3 @@
-// Private Host fixture, never a product plugin. Loaded as an ordinary test row.
-// Calls the actual registered MCP definition; it does not replace MCP/SDK/transport.
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { isAbsolute, join } from 'node:path';

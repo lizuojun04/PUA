@@ -55,7 +55,6 @@ void main() {
           await delivered.future;
           await Future<void>.value();
           await events.cancel();
-          // Both transports finish. No permanently pending request or real sleep.
           if (rejectPrompt) {
             reply.completeError(const DshRemoteException('session/not-found', 'gone'));
           } else {

@@ -1,6 +1,3 @@
-// The whole-turn fold (DSH Web's foldCompletedTurns, dsh-TUI's settled groups)
-// for the native chat list.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -13,21 +10,6 @@ import '../chat_rows.dart';
 import 'stream_row.dart';
 import 'tool_images.dart';
 
-/// 一轮结束后收起的过程:一行安静的摘要,点开在下面按原样列出思考、
-/// 工具调用和中间消息,左边一道细线表示"属于这一轮"([StreamThread])。
-///
-/// ```
-/// ✓ 已完成 · 7 次工具调用 · 1 条消息  ⌄
-/// │ ⚛ 思考 · 先看 pubspec…
-/// │ ▣ 读取 · lib/main.dart
-/// ```
-///
-/// 用时不写在这里:回答下面的回合脚注已经有了。
-///
-/// 打开会话时已有的行在列表里是"往上长"的(见 ChatList 的两段 sliver),
-/// 直接展开会把摘要行顶上去。这里自己驱动展开动画,每一帧在布局之前把
-/// 滚动位置补回长出来的高度:摘要行不动,内容向下展开。上面的内容不够
-/// 一屏时滚到顶就停(不留空白),摘要行只上移到顶上内容允许的位置。
 class TurnProcess extends StatefulWidget {
   const TurnProcess({
     super.key,
@@ -39,20 +21,16 @@ class TurnProcess extends StatefulWidget {
 
   final TurnProcessRow row;
 
-  /// 这一轮刚在眼前结束:先按展开的样子出现,再收成摘要。
   final bool settle;
 
-  /// 展开后每一行怎么画(就是列表自己的行)。
   final Widget Function(ChatRow row) buildRow;
 
-  /// 行与行之间的间距(列表的规则)。
   final double Function(ChatRow row, ChatRow? previous) gapBefore;
 
   @override
   State<TurnProcess> createState() => _TurnProcessState();
 }
 
-/// 摘要:`已完成 · 12 次工具调用 · 2 条消息`;只有几段思考时 `已完成 · 3 段思考`。
 String turnProcessLabel(TurnProcessRow row) {
   late final thoughts = row.rows.whereType<AssistantRow>().where((r) => r.item.reasoning.trim().isNotEmpty).length;
   return [
@@ -80,24 +58,19 @@ class _TurnProcessState extends State<TurnProcess> with SingleTickerProviderStat
   late final AnimationController _reveal = AnimationController(vsync: this, duration: AppMotion.collapse)
     ..addListener(_holdHeader)
     ..addStatusListener((status) {
-      // 收完了:把内容从树上拿掉。
       if (status == AnimationStatus.dismissed && mounted) setState(() {});
     });
   late final CurvedAnimation _factor = CurvedAnimation(parent: _reveal, curve: AppMotion.collapseCurve);
   late final Animation<double> _summaryFactor = ReverseAnimation(_factor);
 
-  // 展开时先让出空间再淡入,收起时先淡出再收高度(同 ExpandReveal)。
   late final CurvedAnimation _fade = CurvedAnimation(
     parent: _reveal,
     curve: const Interval(0.3, 1, curve: Curves.easeOut),
   );
   final _body = GlobalKey();
 
-  /// 已经补进滚动位置的高度(内容在动画途中还可能变高,按高度记账)。
   double _held = 0;
 
-  /// Automatic completion follows ChatList's content boundary, without the
-  /// title compensation used when the person manually expands the process.
   late bool _settling = widget.settle;
 
   bool get _open => _reveal.status == AnimationStatus.forward || _reveal.status == AnimationStatus.completed;
@@ -111,9 +84,6 @@ class _TurnProcessState extends State<TurnProcess> with SingleTickerProviderStat
       _settling = false;
       return;
     }
-    // Match the reply action row's reveal: the old process shrinks while
-    // its summary and the actions grow by the same progress. Start in this
-    // frame, too; a post-frame start would leave the actions one frame ahead.
     _factor.reverseCurve = AppMotion.std.flipped;
     _reveal.value = 1;
     _reveal.reverse().whenCompleteOrCancel(() {
@@ -141,8 +111,6 @@ class _TurnProcessState extends State<TurnProcess> with SingleTickerProviderStat
     setState(() {});
   }
 
-  /// 动画的每一帧(布局之前):在往上长的那段里,把长出来的高度从滚动
-  /// 位置里扣掉。内容高度要等第一次布局后才知道,那之前先记着,帧后再补。
   void _holdHeader() {
     if (!mounted || _settling) return;
     final box = _body.currentContext?.findRenderObject() as RenderBox?;
@@ -217,9 +185,6 @@ class _TurnProcessState extends State<TurnProcess> with SingleTickerProviderStat
       ],
     );
     if (_settling) {
-      // Keep the running rows' width and spacing until they disappear. Adding
-      // the expanded thread's indent/padding would change their height at t=0.
-      // The emerging summary becomes interactive when this brief handoff ends.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

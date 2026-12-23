@@ -1,23 +1,3 @@
-// 网页模式's home — the active host's official DSH Web, full screen, with the
-// native handle in its back button's seat (web_handle.dart) and the app's
-// system integration underneath:
-//
-//   notifications      the alert controller and its taps (ChatAlertHost)
-//                      select the host and the conversation; the page
-//                      follows the current conversation, so it opens there
-//   launcher shortcut  新对话 → a new conversation in the page; a recent
-//                      conversation → that one, on its host
-//   share sheet        text and files → a new conversation's composer, as a
-//                      paste; what the page can't take: the text to the
-//                      clipboard and one short line. Share codes and hosted
-//                      conversation links still open their native pages.
-//   links              LinkHost / ForumLinkHost, as on the native home
-//   the floating pet   its states and its 「宠物设置」, as on the native home
-//
-// The page reports the conversation on screen back to the app
-// (dsh_web_state.js), so the native interface, a cold start and the launcher's
-// recent conversations agree with it.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -53,16 +33,11 @@ import 'web_handle.dart';
 import 'web_target.dart';
 import 'web_view_page.dart';
 
-/// Most a share may bring into the page's composer in one paste (files are
-/// handed over as base64 text).
 const maxWebComposeBytes = 16 * 1024 * 1024;
 
-/// 网页模式's home page.
 class WebHome extends ConsumerStatefulWidget {
   const WebHome({super.key, this.initial});
 
-  /// Where to land first (a switch from the native interface: its
-  /// conversation). Null: the page restores its own last conversation.
   final DshWebTarget? initial;
 
   @override
@@ -74,7 +49,6 @@ class _WebHomeState extends ConsumerState<WebHome> {
 
   bool get _scripted => ref.read(activeHostProvider).kind != HostKind.relay;
 
-  /// The conversation the page last reported (or was sent to).
   String? _webSession;
 
   @override
@@ -84,20 +58,14 @@ class _WebHomeState extends ConsumerState<WebHome> {
       _webSession = target.sessionId;
       if (_scripted) unawaited(_link.open(target));
     }
-    // Another host's page has not opened anything yet: a conversation chosen
-    // there opens even when its id is the one this page last showed.
     ref.listenManual(activeHostProvider, (previous, next) {
       if (previous == next) return;
       setState(() {
         _webSession = null;
-        // A page still attaching, or a switch away and back within one frame,
-        // cannot deliver the previous host's queued navigation to this page.
         _link.retire();
         _link = DshWebLink();
       });
     });
-    // Something chose a conversation (a notification, a recent shortcut, the
-    // banner): the page goes there, once it has been rebuilt for the host.
     ref.listenManual(currentSessionProvider, (_, next) {
       if (next == null || next == _webSession) return;
       _webSession = next;
@@ -129,9 +97,6 @@ class _WebHomeState extends ConsumerState<WebHome> {
   }
 
   Future<void> _open(WebOpenRequest request, DshWebLink link) async {
-    // A DSH Remote host's page takes no scripts (remote_web_page.dart), nor
-    // does the empty page while it is away: it stays where it is, and a share
-    // falls back at once, not in 30 seconds or on some later host's page.
     final scripted = identical(link, _link) && _scripted;
     if (scripted) await link.open(request.target);
     final compose = request.compose;
@@ -165,7 +130,6 @@ class _WebHomeState extends ConsumerState<WebHome> {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(problems.first)));
   }
 
-  /// 切回原生界面: the native home opens on the conversation the page shows.
   Future<void> _toNative() async {
     final id = _webSession;
     if (id != null && ref.read(currentSessionProvider) != id) {
@@ -185,13 +149,11 @@ class _WebHomeState extends ConsumerState<WebHome> {
     final Widget page = switch (access) {
       LocalDshWeb() => LocalWebScreen(key: ObjectKey(link), handle: _handle, link: link, onSession: onSession),
       SshDshWeb(:final url, :final hostName) => WebViewPage(
-        // A new forward (reconnect) or layout switch: a new page.
         key: ValueKey((link, url, phoneLayout)),
         url: url,
         title: context.l10n.webTitle,
         subtitle: hostName,
         externalDisabledReason: context.l10n.webSshAppOnly,
-        // Android suspends the page in the background and its socket drops.
         reloadAfterBackground: const Duration(seconds: 60),
         dshWeb: true,
         phoneLayout: phoneLayout,
@@ -200,7 +162,6 @@ class _WebHomeState extends ConsumerState<WebHome> {
         link: link,
         onSession: onSession,
       ),
-      // A new Noise session (a reconnect): a new page and lease.
       RelayDshWeb(:final carrier, :final session) => RemoteWebPage(
         key: ObjectKey(session),
         carrier: carrier,
@@ -225,8 +186,6 @@ class _WebHomeState extends ConsumerState<WebHome> {
   }
 }
 
-/// The floating pet outside the app, as on the native home: it hears every
-/// pet state, and its menu's 「宠物设置」 opens the settings page here.
 class _PetHost extends ConsumerStatefulWidget {
   const _PetHost();
 
@@ -258,9 +217,6 @@ class _PetHostState extends ConsumerState<_PetHost> {
   }
 }
 
-/// The active host has no web page the app can reach right now (not yet
-/// connected, a DSH Remote host without DSH Web, HarmonyOS over DSH Remote):
-/// say so, with the handle's ways out at hand.
 class _NoWeb extends StatelessWidget {
   const _NoWeb({required this.reason, required this.handle});
 
@@ -288,8 +244,6 @@ class _NoWeb extends StatelessWidget {
   }
 }
 
-/// The ways in from the rest of the phone while the web page is the home
-/// (网页模式's counterpart of SystemEntryHost). Draws nothing.
 class WebEntryHost extends ConsumerStatefulWidget {
   const WebEntryHost({super.key});
 
@@ -323,7 +277,6 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
   }
 
   Future<void> _onShare(IncomingShare share) async {
-    // Share codes and links open their native pages, as on the native home.
     if (share.shareCodeFile case final file?) {
       ref.read(appLinksProvider).add(Uri.file(file.path));
       return;
@@ -336,8 +289,6 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
       ref.read(appLinksProvider).add(link.appLink);
       return;
     }
-    // Read now on Android, where the native cache can drop what waits unread; read
-    // after the answer on HarmonyOS, whose inbox holds it. As on the native home.
     if (ref.read(operatingSystemProvider) != 'ohos') {
       final request = await ComposeRequest.fromShare(share, maxBytes: maxWebComposeBytes);
       if (mounted) await _compose(request);
@@ -353,15 +304,12 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
   Future<void> _onEntry(LauncherEntry entry) async {
     final generation = ++_entryGeneration;
     if (entry is OpenChatEntry) {
-      // A cold start may still be reading her saved sessions.
       await ref.read(companionSessionsProvider.future);
       if (!mounted) return;
       if (ref.read(companionSessionFilterProvider)(entry.host, entry.sessionId)) return;
     }
     switch (entry) {
       case NewChatEntry(:final text):
-        // Dictation is the native composer's; Siri's supplied text still
-        // belongs in the web composer, without sending it.
         if (mounted) {
           final request = ref.read(operatingSystemProvider) == 'ios' && text.isNotEmpty
               ? ComposeRequest(text: text)
@@ -389,7 +337,6 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
           }
         }
         Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
-        // The page follows the current conversation (WebHome).
         ref.read(activeHostProvider.notifier).select(host);
         ref.read(currentSessionProvider.notifier).select(sessionId);
     }
@@ -403,8 +350,6 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
     return true;
   }
 
-  /// A new conversation in the page, with [request]'s text and files in its
-  /// composer.
   Future<void> _compose(ComposeRequest? request) async {
     if (!mounted || !await DiscardGuard.confirmLeave(context) || !mounted) return;
     _open(request);

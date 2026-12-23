@@ -1,19 +1,3 @@
-// The restore point a profile import leaves on the on-device engine, so 安全模式's
-// 「恢复上次正常的配置」 undoes it.
-//
-// That feature restores the record native code keeps at
-// `filesDir/runtime/lkg/lkg.json` (runtime/LastKnownGood.kt): the main
-// profile's enabled bundles, installed packages with versions, and its
-// settings layer (`cordis.patch.yml`). Native code writes it after a healthy
-// two-minute run, from the profile the engine booted with. Right before an
-// import we write the same record from the profile as it is now — so until
-// the imported setup has itself run healthily after a restart, restoring
-// brings back exactly what was there before the import. The format must stay
-// in step with LastKnownGood.kt (`load` / `save`).
-//
-// Skills and AGENTS.md aren't part of that record: what an import replaces is
-// copied under `/root/.dsh/backups/` (not a skill root).
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,13 +9,10 @@ class RestorePoint {
 
   final GuestFs fs;
 
-  /// `filesDir/runtime/lkg/lkg.json` (the rootfs is `filesDir/runtime/rootfs`).
   File get lkgFile => File('${fs.root.parent.path}/lkg/lkg.json');
 
   Directory get _profile => fs.dir('${GuestFs.dshHome}/profiles/web');
 
-  /// Records the main profile as the last good one. False when there is no
-  /// profile yet (nothing to come back to) or it can't be read.
   Future<bool> pinCurrentProfile({DateTime? now}) async {
     try {
       final pkg = File('${_profile.path}/package.json');
@@ -79,15 +60,12 @@ class RestorePoint {
     }
   }
 
-  /// `/root/.dsh/backups/share-import-<stamp>` for files an import replaces.
   String backupDir(DateTime now) {
     String two(int n) => n.toString().padLeft(2, '0');
     final stamp = '${now.year}${two(now.month)}${two(now.day)}-${two(now.hour)}${two(now.minute)}${two(now.second)}';
     return '${GuestFs.dshHome}/backups/share-import-$stamp';
   }
 
-  /// Rechecks, backs up and replaces a skill without an async handoff.
-  /// A rejected or failed backup must never reach the destructive write.
   void replaceSkill(String backup, SharedSkill skill) {
     final files = fs.readSkillForImport(skill.name);
     if (files != null) {
@@ -107,13 +85,11 @@ class RestorePoint {
     fs.writeSkill(skill);
   }
 
-  /// Copies the original AGENTS.md bytes into a new directory beside [backup].
   Future<void> backupAgentsMd(String backup) async {
     final source = fs.file(GuestFs.importedAgentsMd);
     if (!source.existsSync()) return;
     final parent = fs.dir(backup).parent;
     parent.createSync(recursive: true);
-    // Two imports may share the timestamp; each copy owns a fresh directory.
     final prefix = backup.substring(backup.lastIndexOf('/') + 1);
     final saved = parent.createTempSync('$prefix-');
     final target = File('${saved.path}/AGENTS.md');

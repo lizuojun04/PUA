@@ -63,7 +63,6 @@ def main():
         assert count > 0, 'Test no longer matches the exact import-only rewrite contract: ' + name
         target = tests / source.name
         target.write_text(updated)
-        # Reversing only the module root must recover every original assertion byte.
         assert updated.replace(module_root, '../../ohos/process/') == text
         rewrite.append({'file': source.name, 'sourceSha256': sha(source.read_bytes()),
                         'testSha256': sha(target.read_bytes()), 'importReplacements': count})

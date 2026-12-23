@@ -128,8 +128,6 @@ def main():
         run('link-dsh', [args.node, process / 'link-dsh.mjs', runtime])
         run('build-just-bash', [sys.executable, process / 'build-just-bash.py'])
         run('build-re2js', [args.node, process / 'build-rg-regex.mjs', args.esbuild_prefix])
-        # The development copy must exercise the same OH-only variants as the
-        # ordinary composer; the shared prefix and repository remain untouched.
         generated_root = out / 'generated-ohos-deletion'
         variants = runpy.run_path(str(ROOT / 'runtime/ohos/package/compose-runtime.py'))['deletion_variants'](
             ROOT, args.prefix, generated_root)
@@ -179,15 +177,12 @@ def main():
     environment = {**base_env, **captured}
     run('actual-consumers', [args.node, '--jitless', HERE / 'host-layout-consumers.mjs', runtime, guest,
         str(argv_path) + '.env.json', out / 'consumers.json'], env=environment, cwd=workspace)
-    # Dump is diagnostic-only: remove the web listening flags, add dump-config.
     run('actual-dump', [args.node, *argv[1:8], '--dump-config'], env=environment, cwd=workspace)
     dump = (out / 'actual-dump.stdout.log').read_text()
     assert str(workspace) in dump and 'ohos-subprocess' in dump and 'sandbox-policy' in dump
 
     fixture = runpy.run_path(str(HERE / 'host-bridge-fixture.py'))['prepare_bridge_fixture'](runtime, dsh, out)
 
-    # Reuse all real five-tool/approval assertions from the repository round.
-    # Only its fixture layout, argv/env inputs and omitted session cwd change.
     source_round = ROOT / 'runtime/ohos/sim/round.mjs'
     round_text = source_round.read_text()
     replacements = [
@@ -210,8 +205,6 @@ def main():
     for before, after in replacements:
         assert round_text.count(before) == 1, before
         round_text = round_text.replace(before, after)
-    # The test fixture never supplies a bridge entry. A missing production bridge
-    # must fail authenticated inventory before any positive fixture operation.
     round_text = 'import { runBridgeRouteContract } from ' + json.dumps((HERE / 'host-bridge-routes.mjs').as_uri()) + ';\n' + round_text
     before = "  report.status = 'PASS';\n  report.stage = 'complete';"
     after = """  if (report.approvals !== 2) throw new Error('expected exactly two real approvals');
@@ -250,8 +243,6 @@ def main():
     assert report['engineLifecycle']['exit']['code'] == 0
     assert report['engineLifecycle']['exit']['signal'] is None
     assert not any(item['signal'] == 'SIGKILL' for item in report['engineLifecycle']['requested'])
-    # Read-only image lookup must not mutate its durable inputs, including after
-    # the unrelated disposable Session is actually deleted and Host is closed.
     for row in fixture['attachments']['objects']:
         path = Path(row['path'])
         assert path.stat().st_size == row['bytes'] and sha(path) == row['sha256']

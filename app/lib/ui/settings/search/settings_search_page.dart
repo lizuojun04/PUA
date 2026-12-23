@@ -1,8 +1,3 @@
-// 搜索设置: the field on top; before typing, a few common words and the last
-// searches; then results in two groups (设置, 功能), each a title and the way
-// there; with none, 「问 AI」 with the question as typed. A result opens its
-// page straight over this one — back comes here — with the row lit.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -37,8 +32,6 @@ import '../../theme/app_icons.dart';
 import '../index/settings_pages.dart';
 import 'settings_search.dart';
 
-/// The last searches that led somewhere, newest first ([limit] at most), kept
-/// in `settings_search.recent`.
 class RecentSearches extends Notifier<List<String>> {
   static const key = 'settings_search.recent';
   static const limit = 5;
@@ -66,7 +59,6 @@ class RecentSearches extends Notifier<List<String>> {
 
 final recentSearchesProvider = NotifierProvider<RecentSearches, List<String>>(RecentSearches.new);
 
-/// Why [condition] keeps an entry from showing right now; null when it shows.
 String? unavailableReason(WidgetRef ref, SpotCondition? condition, L10n l10n) {
   final met = switch (condition) {
     null => true,
@@ -80,7 +72,6 @@ String? unavailableReason(WidgetRef ref, SpotCondition? condition, L10n l10n) {
     SpotCondition.animationsOn =>
       !ref.watch(performanceDefaultsProvider.select((d) => d.reduceMotion)) &&
           !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations,
-    // Unknown until the host answers; the page says so itself.
     SpotCondition.engineField => true,
   };
   return met ? null : condition!.label(l10n);
@@ -91,7 +82,6 @@ class SettingsSearchPage extends ConsumerStatefulWidget {
 
   static Route<void> route() => MaterialPageRoute<void>(builder: (_) => const SettingsSearchPage());
 
-  /// The few words offered before anything is typed.
   static List<String> suggestions(L10n l10n) => [
     l10n.searchSuggestDark,
     if (!isDesktop) l10n.searchSuggestBackground else l10n.hubSettingsInterface,
@@ -137,7 +127,6 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
       unawaited(openSpot(context, spot, sessionId: session));
       return;
     }
-    // Put away by 精简模式: its switches, where it comes back.
     final slim = ref.read(slimModeProvider);
     bool putAway(SpotCondition? condition) => switch (condition) {
       SpotCondition.petsShown => !slim.shows(SlimFeature.pets),
@@ -148,7 +137,6 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
       unawaited(openSpot(context, Spots.slimMode, sessionId: session));
       return;
     }
-    // Not there right now: the page it would be on, which says why.
     final page = spot.isEntry ? SettingsIndex.page(spot.opens!).parent ?? SettingsPageId.hub : spot.page;
     unawaited(
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => settingsPage(page, sessionId: session))),
@@ -171,7 +159,7 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final query = _field.text;
-    ref.watch(_pluginSpotsProvider); // alive between searches, as before the index
+    ref.watch(_pluginSpotsProvider);
     final desktop = isDesktop;
     final androidFeatures = !desktop && ref.watch(androidSystemFeaturesProvider);
     List<SearchHit> search({required bool androidFeatures}) => ref
@@ -268,8 +256,6 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
 
 typedef _IndexKey = ({bool androidFeatures, bool desktop, String locale});
 
-/// Catalog or language changes rebuild the index; query edits do not.
-/// Older plugin titles use AppLocale.current even when passed a locale.
 final _searchIndexProvider = Provider.autoDispose.family<SettingsSearchIndex, _IndexKey>(
   (ref, key) => SettingsSearchIndex(
     spots: [...SettingsIndex.spots, ...ref.watch(_pluginSpotsProvider)],
@@ -283,10 +269,6 @@ final _searchIndexProvider = Provider.autoDispose.family<SettingsSearchIndex, _I
   ),
 );
 
-/// A plugin's own settings form, found once the host has said it has one,
-/// under the name 设置 › 引擎参数 › 插件 lists it by (in both languages).
-/// Only when the host's settings were read already: opening search doesn't
-/// ask the host for them.
 final _pluginSpotsProvider = Provider.autoDispose<List<SettingSpot>>((ref) {
   if (ref.exists(pluginConfigProvider)) {
     if (ref.watch(pluginConfigProvider).value case final config?) {
@@ -300,7 +282,6 @@ final _pluginSpotsProvider = Provider.autoDispose<List<SettingSpot>>((ref) {
   if (!ref.exists(engineSettingsProvider)) return const [];
   final settings = ref.watch(engineSettingsProvider).value;
   if (settings == null) return const [];
-  // Plugins only (PluginConfigScope), so only once the plugin list was read.
   if (!ref.exists(installedPluginsProvider)) return const [];
   final scope = ref.watch(pluginConfigScopeProvider);
   return [
@@ -319,7 +300,6 @@ class _SpotResult extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // An entry is there when its page is; a row when it and its page are.
     final reason =
         unavailableReason(ref, spot.condition, l10n) ??
         (spot.isEntry ? null : unavailableReason(ref, SettingsIndex.page(spot.page).condition, l10n));
@@ -332,14 +312,11 @@ class _SpotResult extends ConsumerWidget {
   }
 }
 
-/// No settings matched: the question, as typed, for 问 AI (not in 网页模式,
-/// where there is no native chat to take it).
 class _NoResults extends ConsumerWidget {
   const _NoResults({required this.query, required this.notHere});
 
   final String query;
 
-  /// Android's version would have found it: a feature this one lacks, not a typo.
   final bool notHere;
 
   @override

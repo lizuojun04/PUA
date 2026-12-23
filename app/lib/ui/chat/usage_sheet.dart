@@ -1,6 +1,3 @@
-// The usage sheet, and the figures and colours every context readout shares
-// (accent below 60%, warning to 85%, danger above).
-
 import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart';
@@ -16,9 +13,6 @@ import '../common/sheet_title_bar.dart';
 import '../theme/theme.dart';
 import 'balance_widgets.dart';
 
-/// `999` / `1K` / `43K` / `500K` / `1.05M` / `100M`: K is a thousand and M a
-/// million in every UI language (no 万/亿), the same units model context
-/// windows are quoted in.
 String formatTokens(int n) {
   String trimZeros(String text) {
     if (!text.contains('.')) return text;
@@ -43,21 +37,17 @@ String formatTokens(int n) {
   }
   if (value < 1000000) {
     final k = value / 1000;
-    // 43K and 500K stay whole; below 100 one decimal reads better (8.4K).
     final text = trimZeros(k >= 100 ? k.toStringAsFixed(0) : k.toStringAsFixed(1));
-    // 999,900…999,999 would round up to 1000K: show the carry as M instead.
     if (text != '1000') return '$sign${text}K';
   }
   return '$sign${trimZeros((value / 1000000).toStringAsFixed(2))}M';
 }
 
-/// `12%`;大于 0 但不到 1% 时写 `<1%`。
 String formatPercent(double fraction) {
   if (fraction > 0 && fraction < 0.01) return '<1%';
   return '${(fraction * 100).round()}%';
 }
 
-/// 上下文占用的颜色:<60% 主色、60–85% warning、>85% danger。
 Color contextTone(BuildContext context, double fraction) {
   final dsh = DshColors.of(context);
   if (fraction > 0.85) return dsh.danger;
@@ -65,7 +55,6 @@ Color contextTone(BuildContext context, double fraction) {
   return Theme.of(context).colorScheme.primary;
 }
 
-/// 用量弹层:上下文窗口、本对话的 token、DeepSeek 余额。
 Future<void> showUsageSheet(BuildContext context, {required String sessionId, ModelSelection? model, String? speed}) {
   return showAppSheet<void>(
     context,
@@ -74,24 +63,12 @@ Future<void> showUsageSheet(BuildContext context, {required String sessionId, Mo
   );
 }
 
-/// ```
-///                    ───
-///   用量                                   (×)
-///     上下文
-///   ╭──────────────────────────────────────╮
-///   │ 6%                      61.8K / 1M │
-///   │ ▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ │
-///   │ 系统 1.5K · 工具 5.2K · 消息 54.9K    │
-///   ╰──────────────────────────────────────╯
-///     本对话 …          DeepSeek 余额 …
-/// ```
 class UsageSheet extends ConsumerWidget {
   const UsageSheet({super.key, required this.sessionId, this.model, this.speed});
 
   final String sessionId;
   final ModelSelection? model;
 
-  /// This conversation's decoding speed, its figure only (`117`).
   final String? speed;
 
   static const _margin = EdgeInsets.symmetric(horizontal: SheetTitleBar.inset);
@@ -147,7 +124,6 @@ class _SubscriptionQuota extends ConsumerWidget {
       loading: () => message(l10n.activityQuotaLoading),
       error: (_, _) => message(l10n.activityQuotaUnavailable),
       data: (profile) {
-        // A route with an API key is not a subscription, even if named anthropic.
         if (profile == null) return message(l10n.activityQuotaUnavailable);
         if (!isSubscriptionRoute(profile)) return const SizedBox.shrink();
         return ref
@@ -256,11 +232,6 @@ class _SubscriptionQuota extends ConsumerWidget {
   }
 }
 
-/// 上下文窗口 + 本对话 token 两块(用量弹层与对话详情共用)。
-///
-/// 页面里(默认)沿用 [SheetGroup] 自带的组标题,与页面上其他分组一致;
-/// 弹层里传 [margin](20)和 `sheet: true`,组标题换成弹层的小而淡的
-/// [SheetSectionLabel],块与块之间 16。
 class SessionUsageSections extends StatelessWidget {
   const SessionUsageSections({
     super.key,
@@ -274,7 +245,6 @@ class SessionUsageSections extends StatelessWidget {
   final SessionUsage usage;
   final TokenPricing? pricing;
 
-  /// This conversation's decoding speed, its figure only (`117`); null hides it.
   final String? speed;
   final bool sheet;
   final EdgeInsets margin;
@@ -302,8 +272,6 @@ class SessionUsageSections extends StatelessWidget {
   }
 }
 
-/// 一个数:数字是等宽数字,后面的单位(`K`、`M`、`%`)小一号、次要色。
-/// `71K` → **71** K;`¥110.00` → ¥ **110.00**。纯文本仍是原字符串。
 class UsageFigure extends StatelessWidget {
   const UsageFigure(this.text, {super.key, required this.style, this.color});
 
@@ -414,7 +382,6 @@ class _ContextSection extends StatelessWidget {
   }
 }
 
-/// 6 高的细条;占用变化时平滑走到新位置。
 class UsageBar extends StatelessWidget {
   const UsageBar({super.key, required this.fraction, required this.color});
 

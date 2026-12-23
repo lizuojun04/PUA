@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
-// Local changes: blocking with a timeout; API 30–33 full-display capture with the overlay
-// hidden; element numbers drawn on the image; near-black frames omitted; JPEG, long
-// side ≤ 1300 px.
 
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
@@ -28,19 +25,15 @@ import kotlin.math.roundToInt
 
 internal class Shot(
     val bytes: ByteArray?, val mime: String?, val geometry: ImageGeometry?, val secure: Boolean, val error: String?,
-    /** When the system took the frame (device clock, ms), from [AccessibilityService.ScreenshotResult.getTimestamp]. */
     val takenAtMillis: Long? = null,
     val observation: ImageObservation? = null,
     val localText: LocalOcrResult = LocalOcrResult.Unavailable(LocalOcrResult.Reason.NO_FRAME),
     val rawWidth: Int = 0,
     val rawHeight: Int = 0,
     val viewport: io.github.ccch1mneyyy.dsh_app.phone.VisualBounds? = null,
-    /** Actual window API target; null denotes the display API when a frame was returned. */
     val capturedWindowId: Int? = null,
-    /** This capture's successful UI hide receipt; not a compositor/frame acknowledgement. */
     val hiddenOverlayWindowIds: Set<Int> = emptySet(),
 ) {
-    /** Geometry and raw dimensions travel together even when no JPEG was requested. */
     fun visualText(): LocalOcrVisual.Output? {
         val imageGeometry = geometry ?: return null
         val rawViewport = viewport ?: return null
@@ -50,7 +43,6 @@ internal class Shot(
 
 internal class ScreenShooter(private val service: AccessibilityService, private val overlay: ControlOverlay,
     private val localOcr: LocalOcr = NoLocalOcr) {
-    /** Querying an absent backend must not capture a frame just to report its absence. */
     fun localTextWithoutFrame(): LocalOcrResult = LocalOcrResult.Unavailable(
         localOcr.unavailableReason ?: LocalOcrResult.Reason.NO_FRAME)
     private val captureLock = Any()
@@ -61,22 +53,15 @@ internal class ScreenShooter(private val service: AccessibilityService, private 
             executor.execute(callback)
         } catch (e: RejectedExecutionException) {
             if (!synchronized(captureLock) { closed }) throw e
-            // The system still owns pending callbacks after close. They only release their
-            // buffer now; rejecting them can also strand the framework's callback entry.
             callback.run()
         }
     }
 
     fun close() {
         synchronized(captureLock) { closed = true }
-        executor.shutdown() // drain already queued callbacks so their buffers are closed
+        executor.shutdown()
     }
 
-    /**
-     * Captures [window] with the API 34+ window API, or the display after the controls' hide
-     * operation completes. UI completion is not a compositor ACK. Greys out [secrets] (see
-     * [secretFieldBounds]) and draws [marks].
-     */
     fun shoot(window: UiWindow?, screen: Box, marks: List<ScreenElement>, secrets: List<Box>, timeoutMs: Long, image: Boolean = true,
         readLocalText: Boolean = false, localTextPrivacyAllowed: Boolean = false,
         localTextCancelled: () -> Boolean = { false },
@@ -180,7 +165,6 @@ internal class ScreenShooter(private val service: AccessibilityService, private 
                             val software = try { hardware?.copy(Bitmap.Config.ARGB_8888, false) }
                             finally { hardware?.recycle() }
                             // l10n:keep agent screenshot result
-                            // ScreenshotResult.getTimestamp(): milliseconds on the uptime clock.
                             val wallClock = ScreenshotClock.wallTime(screenshot.timestamp, SystemClock.uptimeMillis(), System.currentTimeMillis())
                             Raw(software, false, if (software == null) "截图失败" else null, wallClock, screenshot.timestamp)
                         } catch (_: Throwable) {
@@ -214,7 +198,7 @@ internal class ScreenShooter(private val service: AccessibilityService, private 
                 synchronized(captureLock) {
                     if (!closed) {
                         received = result
-                        result = null // the caller now owns this bitmap
+                        result = null
                         retry = tooSoon
                     }
                 }
@@ -227,7 +211,6 @@ internal class ScreenShooter(private val service: AccessibilityService, private 
             }
             // l10n:keep agent screenshot result
             if (!retry || attempt == 1) return received ?: Raw(null, false, "截图失败")
-            // The retry shares the original budget, including the system interval wait.
             if (deadline - SystemClock.uptimeMillis() <= 1_050) return received ?: Raw(null, false, "截图超时")
             Thread.sleep(1_050)
         }
@@ -235,7 +218,6 @@ internal class ScreenShooter(private val service: AccessibilityService, private 
         return Raw(null, false, "截图失败")
     }
 
-    /** ≥ 97% of a 32×32 sample near-black: a FLAG_SECURE layer blanked out of a display capture. */
     private fun looksBlack(bitmap: Bitmap): Boolean {
         var dark = 0
         val n = 32

@@ -1,17 +1,3 @@
-// A small QR Code encoder (byte mode, ISO/IEC 18004) and its painter, for the
-// links on share cards and community groups. The structure follows the public
-// description of the standard (and the layout of Project Nayuki's reference
-// encoder); the module matrices are checked against libqrencode in
-// test/share/qr_code_test.dart.
-//
-// Hand-written instead of a package: share cards only ever encode short URLs,
-// ~300 lines cover it with no new dependency in the shared pubspec.
-//
-// A short link can carry the app's tile in its centre (QrCodeView.logo): the
-// code moves to level H and leaves a plate of light modules for the tile, sized
-// per version in QrCode.logoPlates. test/share/qr_logo_test.dart checks every
-// plate against the function patterns and the error-correction budget.
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -20,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../../l10n/l10n.dart';
 import '../shell/brand_mark.dart';
 
-/// Error correction level. M (~15 % recoverable) is the default for links.
 enum QrEcc {
   low(1),
   medium(0),
@@ -29,17 +14,12 @@ enum QrEcc {
 
   const QrEcc(this.formatBits);
 
-  /// The two bits of the format information.
   final int formatBits;
 }
 
-/// An encoded QR Code: a square of dark / light modules, without quiet zone.
 class QrCode {
   QrCode._(this.version, this.ecc, this.mask, this._modules);
 
-  /// Encodes [text] (UTF-8, byte mode) in the smallest version from
-  /// [minVersion] up that holds it at [ecc]. [mask] forces one of the eight
-  /// masks (tests); by default the one with the lowest penalty is used.
   factory QrCode.encode(String text, {QrEcc ecc = QrEcc.medium, int? mask, int minVersion = 1}) {
     final data = utf8.encode(text);
     final version = versionFor(data.length, ecc, minVersion: minVersion);
@@ -47,17 +27,12 @@ class QrCode {
     return _build(version, ecc, data, version < 10 ? 8 : 16, mask);
   }
 
-  /// [text] at level H with room for a centred logo ([logoPlate]): the
-  /// smallest version from [logoMinVersion] to [logoMaxVersion] that holds it
-  /// (up to 58 bytes), or null when it needs more.
   static QrCode? withLogo(String text) {
     final data = utf8.encode(text);
     final version = versionFor(data.length, QrEcc.high, minVersion: logoMinVersion, maxVersion: logoMaxVersion);
     return version == null ? null : _build(version, QrEcc.high, data, 8, null);
   }
 
-  /// The smallest version in [minVersion]–[maxVersion] that holds [bytes]
-  /// bytes at [ecc]; null when none does.
   static int? versionFor(int bytes, QrEcc ecc, {int minVersion = 1, int maxVersion = 40}) {
     for (var version = minVersion; version <= maxVersion; version++) {
       final countBits = version < 10 ? 8 : 16;
@@ -67,53 +42,27 @@ class QrCode {
     return null;
   }
 
-  // ── A centred logo ─────────────────────────────────────────────────────────
 
-  /// Side of the plate a centred logo clears, in modules, by version (level H
-  /// only).
-  ///
-  /// The plate is the logo, about 22 % of the code's width, with one light
-  /// module round it: an odd number of whole modules, so it centres on the
-  /// middle module. Each keeps clear of every function pattern and covers at
-  /// most a third of what level H corrects, leaving every block at least a
-  /// third of its own correction for blur, glare and downscaling
-  /// (test/share/qr_logo_test.dart):
-  ///
-  /// | version | side | plate | logo      | codewords touched, worst block |
-  /// |---------|------|-------|-----------|--------------------------------|
-  /// | 4       | 33   | 9     | 7 (21 %)  | 5 of the 8 it corrects         |
-  /// | 5       | 37   | 9     | 7 (19 %)  | 4 of 11                        |
-  /// | 6       | 41   | 11    | 9 (22 %)  | 6 of 14                        |
-  ///
-  /// Versions 1–3 leave no room for a mark worth drawing (short text is
-  /// encoded at version 4 instead); 7–13 put an alignment pattern on the very
-  /// centre; 14 and up stay plain, too dense to give modules up to a logo.
   static const logoPlates = {4: 9, 5: 9, 6: 11};
   static const logoMinVersion = 4;
   static const logoMaxVersion = 6;
 
-  /// Where a centred logo may go on this code; null below level H or outside
-  /// [logoPlates].
   QrLogoPlate? get logoPlate {
     final side = ecc == QrEcc.high ? logoPlates[version] : null;
     return side == null ? null : QrLogoPlate._((size - side) ~/ 2, side);
   }
 
-  /// 1–40; the side is `4 * version + 17` modules.
   final int version;
   final QrEcc ecc;
 
-  /// The mask applied (0–7).
   final int mask;
   final List<List<bool>> _modules;
 
   int get size => _modules.length;
 
-  /// Whether the module at column [x], row [y] is dark.
   bool isDark(int x, int y) => _modules[y][x];
 
   static QrCode _build(int version, QrEcc ecc, List<int> data, int countBits, int? forcedMask) {
-    // Bit stream: mode 0100, count, bytes, terminator, byte padding, pad codewords.
     final capacity = _dataCodewords(version, ecc) * 8;
     final bits = _BitBuffer()
       ..append(4, 4)
@@ -143,7 +92,7 @@ class QrCode {
           best = penalty;
           mask = m;
         }
-        grid.applyMask(m); // XOR again undoes it
+        grid.applyMask(m);
       }
     }
     grid.applyMask(mask);
@@ -151,7 +100,6 @@ class QrCode {
     return QrCode._(version, ecc, mask, grid.modules);
   }
 
-  // ── Capacity tables (index 0 unused) ──────────────────────────────────────
 
   // dart format off
   static const _eccPerBlock = <QrEcc, List<int>>{
@@ -169,7 +117,6 @@ class QrCode {
   };
   // dart format on
 
-  /// Modules left for data + ECC after the function patterns.
   static int _rawModules(int version) {
     var result = (16 * version + 128) * version + 64;
     if (version >= 2) {
@@ -183,8 +130,6 @@ class QrCode {
   static int _dataCodewords(int version, QrEcc ecc) =>
       _rawModules(version) ~/ 8 - _eccPerBlock[ecc]![version] * _blocks[ecc]![version];
 
-  /// Splits [data] into blocks, appends each block's Reed–Solomon ECC and
-  /// interleaves them column by column.
   static Uint8List _interleave(int version, QrEcc ecc, List<int> data) {
     final blockCount = _blocks[ecc]![version];
     final eccLen = _eccPerBlock[ecc]![version];
@@ -205,7 +150,6 @@ class QrCode {
     var n = 0;
     for (var i = 0; i < blocks.first.length; i++) {
       for (var j = 0; j < blocks.length; j++) {
-        // The short blocks' placeholder byte is not transmitted.
         if (i != shortLen - eccLen || j >= shortBlocks) out[n++] = blocks[j][i];
       }
     }
@@ -239,7 +183,6 @@ class QrCode {
     return result;
   }
 
-  /// Multiplication in GF(2^8) modulo x^8 + x^4 + x^3 + x^2 + 1.
   static int _gfMul(int x, int y) {
     var z = 0;
     for (var i = 7; i >= 0; i--) {
@@ -250,8 +193,6 @@ class QrCode {
   }
 }
 
-/// The square of modules a centred logo leaves light: [side] modules from
-/// column and row [start]. The logo sits one module in from each edge.
 @immutable
 class QrLogoPlate {
   const QrLogoPlate._(this.start, this.side);
@@ -259,10 +200,8 @@ class QrLogoPlate {
   final int start;
   final int side;
 
-  /// First column and row of the logo.
   int get logoStart => start + 1;
 
-  /// Side of the logo, in modules.
   int get logoSide => side - 2;
 
   bool contains(int x, int y) => x >= start && x < start + side && y >= start && y < start + side;
@@ -288,7 +227,6 @@ class _BitBuffer {
   }
 }
 
-/// The module matrix while it is being drawn.
 class _Grid {
   _Grid(this.version)
     : size = version * 4 + 17,
@@ -321,7 +259,7 @@ class _Grid {
         _alignment(align[i], align[j]);
       }
     }
-    drawFormatBits(ecc, 0); // reserves the area; redrawn with the real mask
+    drawFormatBits(ecc, 0);
     _versionBits();
   }
 
@@ -379,7 +317,7 @@ class _Grid {
     for (var i = 8; i < 15; i++) {
       _set(8, size - 15 + i, bit(i));
     }
-    _set(8, size - 8, true); // the dark module
+    _set(8, size - 8, true);
   }
 
   void _versionBits() {
@@ -397,7 +335,6 @@ class _Grid {
     }
   }
 
-  /// Places the codewords in the two-column zigzag, skipping function modules.
   void drawCodewords(List<int> data) {
     var i = 0;
     for (var right = size - 1; right >= 1; right -= 2) {
@@ -416,7 +353,6 @@ class _Grid {
     }
   }
 
-  /// XORs [mask] over the non-function modules (applying twice undoes it).
   void applyMask(int mask) {
     for (var y = 0; y < size; y++) {
       for (var x = 0; x < size; x++) {
@@ -435,7 +371,6 @@ class _Grid {
     }
   }
 
-  /// The standard's mask penalty (runs, 2×2 blocks, finder look-alikes, balance).
   int penalty() {
     var result = 0;
     for (var pass = 0; pass < 2; pass++) {
@@ -480,7 +415,7 @@ class _Grid {
   }
 
   void _addHistory(int run, List<int> history) {
-    if (history[0] == 0) run += size; // light border before the first run
+    if (history[0] == 0) run += size;
     for (var i = history.length - 1; i > 0; i--) {
       history[i] = history[i - 1];
     }
@@ -498,18 +433,12 @@ class _Grid {
       _addHistory(run, history);
       run = 0;
     }
-    run += size; // light border after the last run
+    run += size;
     _addHistory(run, history);
     return _finderLike(history);
   }
 }
 
-/// Paints a [QrCode]: dark modules in [color] on a [background] square with
-/// a [quietZone] of light modules around it (4 per the standard; 2 still
-/// scans in every common reader and keeps small codes larger).
-///
-/// With [logo], the app's tile sits in the centre on a plate of [background]
-/// (see [QrCode.logoPlates]).
 class QrCodeView extends StatelessWidget {
   const QrCodeView({
     super.key,
@@ -530,22 +459,12 @@ class QrCodeView extends StatelessWidget {
   final int quietZone;
   final QrEcc ecc;
 
-  /// Centre the app's tile on the code when [data] is short enough to carry
-  /// it at level H ([QrCode.withLogo]) with modules no finer than
-  /// [logoMinModule]; otherwise the code is drawn plain at [ecc].
   final bool logo;
 
   final String? semanticLabel;
 
-  /// The tile in the centre, when there is one.
   static const logoKey = ValueKey('qr-logo');
 
-  /// The finest module, in logical pixels, a code with a logo is drawn at.
-  ///
-  /// Level H needs a version or two more than M, so its modules are finer.
-  /// Measured on share-card codes in halved exports with zxing-cpp: 1.36 a
-  /// module (version 6 at 64) misread, logo or not; 1.49 and up held. The
-  /// card's 72 takes every logo version (6 is 1.53).
   static const logoMinModule = 1.45;
 
   static final _cache = <(String, QrEcc, bool), QrCode?>{};
@@ -555,10 +474,6 @@ class QrCodeView extends StatelessWidget {
     return _cache.putIfAbsent((data, ecc, logo), make);
   }
 
-  /// The code drawn for [data] in a [size] square with [quietZone] modules
-  /// round it, and the plate its logo clears: with a logo when [logo] asks for
-  /// one, [data] fits ([QrCode.withLogo]) and its modules stay at least
-  /// [logoMinModule] wide; else plain at [ecc], with no plate.
   static (QrCode, QrLogoPlate?) codeFor(
     String data,
     QrEcc ecc, {
@@ -592,8 +507,6 @@ class QrCodeView extends StatelessWidget {
             : Stack(
                 children: [
                   modules,
-                  // On whole modules, so the plate's light ring is one module on
-                  // every side and the tile's centre is the code's.
                   Positioned(
                     left: (quietZone + plate.logoStart) * cell,
                     top: (quietZone + plate.logoStart) * cell,
@@ -618,7 +531,6 @@ class _QrPainter extends CustomPainter {
   final Color background;
   final int quietZone;
 
-  /// Left light under the logo.
   final QrLogoPlate? plate;
 
   bool _dark(int x, int y) => code.isDark(x, y) && !(plate?.contains(x, y) ?? false);
@@ -636,7 +548,6 @@ class _QrPainter extends CustomPainter {
           x++;
           continue;
         }
-        // One rectangle per horizontal run: no hairline seams between modules.
         var end = x;
         while (end < code.size && _dark(end, y)) {
           end++;

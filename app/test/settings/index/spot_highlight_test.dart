@@ -1,8 +1,3 @@
-// A page opened for one row (a search result, a row link) scrolls the row a
-// third of the way down the screen, even when the lazy list hasn't built it
-// yet, and flashes its background twice; the row keeps its size the whole
-// time. With animations off the highlight holds still for a second.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/links/page_links.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -56,7 +51,6 @@ Future<void> _pump(WidgetTester tester, Widget home, {bool reduced = false}) asy
   );
 }
 
-/// The highlight's colour under [id] (null: none).
 Color? _highlight(WidgetTester tester, String id) {
   final box = tester.widget<DecoratedBox>(
     find.descendant(of: find.byKey(SpotKey(id)), matching: find.byType(DecoratedBox)).first,
@@ -67,7 +61,6 @@ Color? _highlight(WidgetTester tester, String id) {
 void main() {
   testWidgets('a row past the first screen is scrolled to a third of the way down and flashes twice', (tester) async {
     await _pump(tester, SpotFocus(target: _target.id, child: _longPage()));
-    // Not built at first: the page walks down until it is.
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
@@ -81,7 +74,6 @@ void main() {
     expect(rect.top, moreOrLessEquals(screen / 3, epsilon: 60), reason: 'about a third of the way down');
     expect(rect.height, SettingsMetrics.rowHeight);
 
-    // Twice 0 → 0.5 → 0 over 1.6 s; the row's size never moves.
     final peaks = <double>[];
     var last = 0.0;
     var rising = true;
@@ -127,7 +119,6 @@ void main() {
     usePhoneSurface(tester);
     final page = pageForId('chat-text-size', null);
     expect(page, isA<SpotFocus>());
-    // The hub's last group, by its spot.
     await tester.pumpWidget(
       goldenApp(
         home: spotPage(Spots.community),

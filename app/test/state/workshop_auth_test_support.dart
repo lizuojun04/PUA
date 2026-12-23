@@ -26,7 +26,6 @@ WorkshopAccountState authSignedIn({WorkshopAccountCredential? credential, int? u
   id: userId, login: userId == null ? null : 'test-user',
 );
 
-/// Holds a fixed account state instead of reading secure storage or GitHub.
 class AuthAccountController extends WorkshopAccountController {
   AuthAccountController(this.initial);
   final WorkshopAccountState initial;
@@ -65,8 +64,6 @@ class AuthPreferences implements WorkshopPreferences {
     accepted.add(pair(worker, account));
   }
 
-  // Auth has no submission journal responsibility. These calls would be a
-  // test failure instead of silently persisting credentials or creating work.
   @override
   Future<String> reserveSubmissionRequestId(String fingerprint, String proposed) async => throw StateError('Auth touched request ids');
   @override

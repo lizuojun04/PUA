@@ -10,7 +10,6 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
 
-/** A Flutter engine attachment, independent of Activity detach/reattach. */
 internal class ManagedSkillOwner {
     @Volatile var attached = true
         private set
@@ -18,20 +17,16 @@ internal class ManagedSkillOwner {
     fun detach() { attached = false }
 }
 
-/** Observed runtime readiness and its attachment permission; never a launcher. */
 internal class ManagedSkillRuntimeGate {
     internal class Scope(val owner: ManagedSkillOwner, val runtimeGeneration: Int, val token: String, val generation: Long)
     private data class Ready(val runtimeGeneration: Int, val token: String)
     @Volatile private var active: Scope? = null
     private var owner: ManagedSkillOwner? = null
-    // A real onReady can precede attachment or still be publishing RUNNING. Preserve
-    // that fact independently of the owner, but never across runtime retirement.
     private var confirmed: Ready? = null
     private var stoppedGeneration = -1
     private var latestRuntimeGeneration = -1
     private var serial = 0L
 
-    /** Only the latest Flutter attachment may install. Old handlers cannot borrow its grant. */
     @Synchronized fun attach(next: ManagedSkillOwner): ManagedSkillOwner? {
         val previous = owner
         previous?.detach()
@@ -53,7 +48,6 @@ internal class ManagedSkillRuntimeGate {
         grantReady()
     }
 
-    /** Caller holds this monitor. No IO, callbacks, or Controller lock acquisition. */
     private fun grantReady() {
         val ready = confirmed ?: return
         val attached = owner?.takeIf { it.attached } ?: return
@@ -61,7 +55,7 @@ internal class ManagedSkillRuntimeGate {
         if (previous == null || previous.owner !== attached ||
             previous.runtimeGeneration != ready.runtimeGeneration || previous.token != ready.token) {
             active = null
-            if (serial == Long.MAX_VALUE) return // never wrap into an earlier grant
+            if (serial == Long.MAX_VALUE) return
             active = Scope(attached, ready.runtimeGeneration, ready.token, ++serial)
         }
     }
@@ -80,7 +74,6 @@ internal class ManagedSkillRuntimeGate {
     fun current(scope: Scope): Boolean = active === scope && scope.owner.attached
 }
 
-/** Only the app's bundled skills use this private channel. Never log its arguments. */
 internal class ManagedSkillRequest private constructor(
     val id: String,
     val expectedRoot: String,
@@ -96,7 +89,6 @@ internal class ManagedSkillRequest private constructor(
         private val names = setOf("pua-ui", "pua-plugin", "pua-guide", "pua-support", "pet-theme", "pua-visual")
         private val path = Regex("^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$")
 
-        /** Cheap bounded checks on the main thread; UTF-8 encoding happens on the runtime worker. */
         fun parse(raw: Any?): ManagedSkillRequest? {
             val args = raw as? Map<*, *> ?: return null
             val id = args["requestId"] as? String ?: return null
@@ -128,11 +120,6 @@ internal class ManagedSkillRequest private constructor(
 
 internal data class ManagedSkillOutcome(val result: String? = null, val reason: String? = null)
 
-/**
- * File transaction on RuntimeController's worker, also used by rootfs activation/reset.
- * Cancellation stops later commits. An already-started filesystem operation can finish;
- * it is not rollback. SKILL.md is committed last so a first partial install stays hidden.
- */
 internal object ManagedSkillInstaller {
     private const val MARKER = "# pua:managed"
     private const val MAX_LINKS = 40
@@ -166,8 +153,6 @@ internal object ManagedSkillInstaller {
             val dir = File(home, "skills/${request.name}")
             val rootPath = root.canonicalFile.toPath()
             val dirPath = dir.canonicalFile.toPath()
-            // Fail closed for an escaped managed directory/file. This is not a sandbox against
-            // another writer changing symlinks concurrently; rootfs swaps are serialized above.
             if (!dirPath.startsWith(rootPath)) return ManagedSkillOutcome("userOwned")
             for (path in bytes.keys) {
                 val file = File(dir, path)
@@ -202,7 +187,6 @@ internal object ManagedSkillInstaller {
                     Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
                     changed = true
                 } finally {
-                    // A failed/retired stage must not poison the next run's managed install.
                     if (tmp.exists()) tmp.delete()
                 }
             }
@@ -210,12 +194,10 @@ internal object ManagedSkillInstaller {
         } catch (_: Retired) {
             return ManagedSkillOutcome(reason = "cancelled")
         } catch (_: Exception) {
-            // No file contents, token, path or filesystem error text crosses into runtime logs.
             return ManagedSkillOutcome(reason = "io")
         }
     }
 
-    /** A complete PRoot pool chain is readable; publication still replaces the guest name. */
     private fun l2sFile(root: File, file: File): Boolean {
         val pool = File(root, "root/.l2s")
         if (!Files.isDirectory(pool.toPath(), LinkOption.NOFOLLOW_LINKS)) return false
@@ -233,11 +215,7 @@ internal object ManagedSkillInstaller {
         return false
     }
 
-    /** Bounded, strict UTF-8, with the same leading-BOM behavior as Dart File.readAsString. */
     private fun readText(root: File, file: File, limit: Int): String? = try {
-        // tawc hard links are unreadable to Android; resolve their bytes only.
-        // Writes still replace the original name, leaving a hard-link backup intact.
-        // /sdcard is also Android's primary-storage alias.
         val source = file.takeIf { it.isFile } ?: GuestFiles.resolve(
             root, "/${file.relativeTo(root).invariantSeparatorsPath}", phoneRoot = PhoneStorage.GUEST_PATH,
         )
@@ -259,11 +237,6 @@ internal object ManagedSkillInstaller {
     private class Retired : RuntimeException()
 }
 
-/**
- * One active and one latest pending request, across all engine attachments. The active
- * slot is held until physical work exits even if its caller cancels. Never run file IO
- * or callbacks under [lock]; enqueue each successor separately on the same runtime worker.
- */
 internal class ManagedSkillQueue(
     private val execute: (() -> Unit) -> Unit,
     private val deliver: (() -> Unit) -> Unit,
@@ -272,8 +245,6 @@ internal class ManagedSkillQueue(
     private var active: Job? = null
     private var pending: Job? = null
 
-    // Callback delivery retains this small permission record, not a cancelled
-    // pending request's up-to-1MiB bundle. Physical work still retains its slot.
     private class Permission(val owner: ManagedSkillOwner, val scopeCurrent: () -> Boolean) {
         @Volatile var cancelled = false
         fun current() = !cancelled && owner.attached && scopeCurrent()
@@ -287,7 +258,7 @@ internal class ManagedSkillQueue(
         val callback: (Map<String, Any?>) -> Unit,
     ) {
         val permission = Permission(owner, scopeCurrent)
-        var responded = false // guarded by queue.lock
+        var responded = false
         fun current() = permission.current()
     }
 

@@ -19,9 +19,6 @@ String _memoryLocalDay(int atMs, int offsetMinutes) =>
 DateTime _memoryDayDate(String day) => DateTime.parse('${day}T00:00:00Z');
 
 extension CompanionAffinityStore on CompanionMemoryStore {
-  /// The caller reports one actually visible/resumed attachment interval using
-  /// its original wall-clock anchor and monotonically measured elapsed time.
-  /// Repeating a checkpoint adds only the newly observed part of the interval.
   void recordCompanionPresence({
     required String characterId,
     required String segmentId,
@@ -80,9 +77,7 @@ extension CompanionAffinityStore on CompanionMemoryStore {
           _withPresenceJournal(create: true, (journal) {
             _journalFinalPresence(journal, characterId, segmentId, startedAtMs, elapsedMs, offsetMinutes);
           });
-        } on SqliteException {
-          // The live owner still holds the measured interval for another attempt.
-        }
+        } on SqliteException catch (_) {}
       }
       rethrow;
     }
@@ -106,9 +101,6 @@ extension CompanionAffinityStore on CompanionMemoryStore {
 
   void _restoreFinalPresence() {
     _withPresenceJournal((journal) {
-      // The first restored measurement sets this character's policy start day.
-      // Within one local date, the first physical start supplies the day's offset.
-      // Shifting by one whole day keeps integer division correct just before the Unix epoch.
       for (final row in journal.select(
         'SELECT * FROM checkpoints WHERE archive=?1 '
         'ORDER BY character,(start + offset * 60000 + ?2) / ?2,start,segment',
@@ -124,7 +116,6 @@ extension CompanionAffinityStore on CompanionMemoryStore {
             offsetMinutes: row['offset'] as int,
           );
         }
-        // The main commit comes first. A replay after interruption adds only the same cumulative checkpoint.
         journal.execute(
           'DELETE FROM checkpoints WHERE archive=? AND character=? AND segment=? AND start=? AND offset=? AND elapsed=?',
           [_presenceArchiveId, role, row['segment'], row['start'], row['offset'], row['elapsed']],
@@ -133,8 +124,6 @@ extension CompanionAffinityStore on CompanionMemoryStore {
     });
   }
 
-  /// These are actual application events, not sentences from model context.
-  /// Chat additionally deduplicates by the already committed original source.
   void recordCompanionInteraction({
     required String characterId,
     required String eventId,
@@ -247,11 +236,9 @@ extension CompanionAffinityStore on CompanionMemoryStore {
   bool _presentationPrecedesAnswer(MemoryRow ticket, MemoryRow answer) {
     final fromSeq = ticket['answer_from_seq'] as int?;
     if (fromSeq != null) return (answer['first_seq'] as int) >= fromSeq;
-    // Older tickets and followup receipts have only their observed wall time.
     if ((ticket['presented_at_ms'] as int) > (answer['said_at_utc'] as int)) return false;
     final questionId = ticket['assistant_source_id'];
     if (questionId == null) return true;
-    // A clock correction can put the opening remark at or after the shown question's wall time.
     return _db
         .select(
           '''
@@ -266,8 +253,6 @@ extension CompanionAffinityStore on CompanionMemoryStore {
     return rows.isEmpty ? null : Map<String, Object?>.from(rows.single);
   }
 
-  /// Called only after an actual presentation. A question uses its saved
-  /// assistant source; a followup uses the already shown opportunity receipt.
   void recordCompanionPresentation({
     required String characterId,
     required String presentationId,
@@ -281,7 +266,6 @@ extension CompanionAffinityStore on CompanionMemoryStore {
     if (kind == 'question' || kind == 'assistant') {
       if (assistantSourceId == null || opportunityId != null) throw ArgumentError('Invalid assistant presentation');
       final source = _db.select('SELECT * FROM memory_messages WHERE id=?', [assistantSourceId]);
-      // The source was saved before this frame, even if the wall clock moved back in between.
       if (source.isEmpty ||
           source.single['character_id'] != characterId ||
           source.single['role'] != 'assistant' ||
@@ -326,14 +310,11 @@ extension CompanionAffinityStore on CompanionMemoryStore {
     ''',
       [
         presentationId, characterId, kind, assistantSourceId, opportunityId, presentedAtMs,
-        // A later edit keeps its original first_seq. Repeating this frame keeps the same boundary.
         assistantSourceId == null ? null : archive['next_seq'],
       ],
     );
   });
 
-  /// Installation-wide legacy binding: phone once plus one chosen Host store.
-  /// The old sources contribute a maximum baseline, never a sum or old visits.
   bool importCompanionAffinity({
     required String characterId,
     required String sourceKind,
@@ -397,8 +378,6 @@ extension CompanionAffinityStore on CompanionMemoryStore {
     });
   }
 
-  /// Deterministic v2.0 settlement. Today stays open. Delayed work visits each
-  /// completed day in order; an already settled date is never reopened.
   List<MemoryRow> settleCompanionAffinity({required int nowMs, required int offsetMinutes}) {
     _checkAffinityFact('settlement', nowMs, offsetMinutes);
     final today = _memoryDayDate(_memoryLocalDay(nowMs, offsetMinutes));
@@ -467,7 +446,6 @@ extension CompanionAffinityStore on CompanionMemoryStore {
     ''',
       [characterId, day, atMs, day, day, lastAtMs],
     );
-    // column is chosen only from the closed internal map or presence constant.
     _db.execute(
       '''
       INSERT INTO memory_affinity_days(character_id,local_day,offset_minutes,first_at_ms,last_at_ms,$column)

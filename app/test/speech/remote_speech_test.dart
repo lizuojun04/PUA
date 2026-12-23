@@ -22,7 +22,6 @@ import 'speech_fakes.dart';
 
 const _model = 'sensevoice-local';
 
-// Keep the real tunnel allowlist, RPC envelope, error folding and client API.
 class _Host implements remote.RemoteRpcClient {
   final _closed = Completer<remote.SecureChannelClosed>();
   final calls = <(String, Map<String, Object?>)>[];
@@ -108,7 +107,6 @@ Future<ProviderContainer> _page(WidgetTester tester, _Host host, {VoiceCloud? fa
 
 Future<void> _close(WidgetTester tester, _Host host) async {
   await tester.pumpWidget(const SizedBox.shrink());
-  // RemoteTunnelCarrier.close yields one event turn for the final mux state.
   final closing = host.client.close();
   await tester.pump();
   await tester.pump(Duration.zero);
@@ -153,7 +151,6 @@ void main() {
       ],
     ]);
 
-    // Changing the Host default is not consent to send a recording there.
     expect(await scope.read(callRecognizerProvider)(), isNull);
     final settings = scope.read(voiceSettingsProvider.notifier);
     final input = TextEditingController();

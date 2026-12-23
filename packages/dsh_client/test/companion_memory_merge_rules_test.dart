@@ -63,7 +63,6 @@ void main() {
   late MemoryRow second;
   late MemoryMergeBatch batch;
   setUp(() {
-    // Literal B1 card/quote pairs from 09s. Storage-only fields are synthetic.
     first = _row('m11', 2, '你买酸奶只选原味。', 's11', '酸奶我只买原味。');
     second = _row('m12', 4, '酸奶你只买原味的。', 's12', '我买酸奶还是只选原味。', day: 16);
     batch = MemoryMergeBatch(id: 'b1', controlRevision: 9, memoryRevision: 12, rows: [first, second]);
@@ -78,7 +77,6 @@ void main() {
       {'message_id': 's11', 'quote': '酸奶我只买原味。'},
       {'message_id': 's12', 'quote': '我买酸奶还是只选原味。'},
     ]);
-    // Different dates of saying an enduring preference are allowed.
     expect(sameMemoryMergeConditions(first, second), isTrue);
   });
 
@@ -113,7 +111,6 @@ void main() {
   test('a complete empty result is a proposal, not proof that mutable database state is current', () {
     final parsed = parseMergeProposal(jsonEncode(_envelope(batch, [])), batch);
     expect(parsed['operations'], isEmpty);
-    // Current claim/control/source checks belong to commitMerge in store tests.
     expect(batch.controlRevision, 9);
   });
 
@@ -194,7 +191,7 @@ void main() {
   test('represented period and condition differences reject a merge even if the model keeps target text', () {
     first['event_time'] = {'local_date': '2026-11-20', 'precision': 'day', 'wording': '周五'};
     second['event_time'] = {'wording': '周五', 'precision': 'day', 'local_date': '2026-11-20'};
-    expect(sameMemoryMergeConditions(first, second), isTrue); // JSON key order is irrelevant.
+    expect(sameMemoryMergeConditions(first, second), isTrue);
     (second['event_time'] as MemoryRow)['local_date'] = '2026-11-27';
     expect(
       () => parseMergeProposal(jsonEncode(_envelope(batch, [_merge(first, second)])), batch),
@@ -224,8 +221,6 @@ void main() {
       final operation = _merge(daily, birthday)..['text'] = rewrite;
       expect(() => parseMergeProposal(jsonEncode(_envelope(input, [operation])), input), throwsFormatException);
     }
-    // The parser checks retention/source/version contracts. It is not a model
-    // replay claiming that all naturally worded exceptions are recognized.
   });
 
   test('complete connected groups include every old card when one card joins two literal edges', () {
@@ -241,8 +236,6 @@ void main() {
     final groups = memoryMergeGroups([a, b, c]);
     expect(groups, hasLength(1));
     expect(groups.single.map((row) => row['id']), ['a', 'b', 'c']);
-    // No A/B then C/A pairing can mark B/C as examined without sending them.
-    // The store budget test must send this entire group or keep it unchecked.
   });
 
   test('candidate groups exclude unsupported keywords and keep represented conditions apart', () {
@@ -261,7 +254,5 @@ void main() {
     expect(memoryMergeGroups([a, b]), isEmpty);
     b['text'] = '  你喜欢马铃薯。  ';
     expect(memoryMergeGroups([a, b]), hasLength(1));
-    // Only candidate grouping normalizes text. Local exact must keep raw text
-    // and source/time conditions, and parseMergeProposal still retains target.
   });
 }

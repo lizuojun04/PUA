@@ -1,4 +1,3 @@
-// Explicit in-memory sink for bridge Remote boundary tests. No real Agent CLI.
 import { AgentError } from '../bridge/pua-bridge/lib/agents/hub.js';
 
 export const tick = () => new Promise(resolve => setImmediate(resolve));

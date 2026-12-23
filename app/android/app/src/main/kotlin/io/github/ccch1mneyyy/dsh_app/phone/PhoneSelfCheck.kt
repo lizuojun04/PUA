@@ -18,11 +18,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.selfcheck.TargetState
 import java.util.UUID
 import java.util.concurrent.Executors
 
-/**
- * One local diagnostic, with the same registry and original physical peer as phone tasks.
- * This lock owns only the run/report. Registry, background, UI and physical I/O are all outside it.
- * A run always ends: a release it cannot confirm disconnects the borrowed channel instead.
- */
 internal class PhoneSelfCheck(
     private val sessions: PhoneTaskSessions,
     private val background: BackgroundControl,
@@ -63,7 +58,6 @@ internal class PhoneSelfCheck(
 
     val needsReceiver: Boolean get() = synchronized(lock) { starting != null || latest?.held == true }
 
-    /** Called by the local main-thread UI entry; reservation and receiver setup do not run a probe. */
     fun start(client: Any, live: () -> Boolean, profile: Profile = Profile.PROBE_B,
               host: () -> Activity? = { null }): Map<String, Any?> {
         unavailable()?.let { return refused(it) }
@@ -72,12 +66,11 @@ internal class PhoneSelfCheck(
             if (starting != null || latest?.held == true) return responseLocked(false, Reason.BUSY)
             Starting(client, live).also { starting = it }
         }
-        // Registration is on the existing main-thread entry, before the physical reservation.
         if (!prepareReceiver()) return abandonStart(ticket, Reason.UNAVAILABLE)
         val lease = sessions.tryReserveSelfCheck() ?: return abandonStart(ticket, Reason.BUSY)
         val borrow = background.tryBorrowSelfCheck()
         if (borrow == null) {
-            sessions.releaseSelfCheck(lease) // No peer was pinned and no operation was dispatched.
+            sessions.releaseSelfCheck(lease)
             return abandonStart(ticket, Reason.CHANNEL_UNAVAILABLE)
         }
         val run = Run(client, live, lease, borrow, profile, host)
@@ -122,7 +115,6 @@ internal class PhoneSelfCheck(
         return synchronized(lock) { responseLocked(true) }
     }
 
-    /** Local detach affects only its captured attachment; global stops seal every pending run. */
     fun stop(client: Any? = null) {
         val run = synchronized(lock) {
             starting?.takeIf { client == null || it.client === client }?.cancelled = true
@@ -146,7 +138,6 @@ internal class PhoneSelfCheck(
             sessions.selfCheckCurrent(run.lease) && background.selfCheckBorrowCurrent(run.borrow) &&
             unavailable() == null
 
-    /** Cancellation and this exact IO submission share the Run monitor; exchange/storage stay outside. */
     private fun admit(run: Run, commit: () -> Unit): Boolean {
         if (!sessions.selfCheckCurrent(run.lease) || !background.selfCheckBorrowCurrent(run.borrow) ||
             unavailable() != null) return false
@@ -176,7 +167,6 @@ internal class PhoneSelfCheck(
                 channelReady = true
                 update(run, Stage.CHANNEL, State.PASS, true, durationMs = clock() - probeStarted)
                 if (!mayStart(run)) { cancelFromWorker(run); return@call }
-                // One request creates the probe's own screen and runs the input check on it.
                 update(run, Stage.DISPLAY, State.RUNNING, false)
                 update(run, Stage.INPUT_PROBE, State.RUNNING, false)
                 val request = Bundle().apply {
@@ -219,7 +209,6 @@ internal class PhoneSelfCheck(
         } finally { cleanup(run) }
     }
 
-    /** Fixed native target only. UI work never occupies the physical I/O lane or registry lock. */
     private fun executeTarget(run: Run) {
         val target = checkNotNull(run.target)
         val targetRun = checkNotNull(run.targetRun)
@@ -238,7 +227,6 @@ internal class PhoneSelfCheck(
                         clock() - beganStageAt)
                     return@call null
                 }
-                // The fixed target needs Android 14 task fields; the service reports whether it has them.
                 if ((cap.get(run.targetVersionKey) as? Int) != 1) {
                     update(run, Stage.CHANNEL, State.FAIL, true, Reason.UNSUPPORTED_PEER,
                         clock() - beganStageAt)
@@ -253,7 +241,6 @@ internal class PhoneSelfCheck(
                     putInt(Proto.RELEASE_RECEIPT, 1)
                 }
                 if (!mayStart(run)) { cancelFromWorker(run); return@call null }
-                // Commit this exact request immediately after pin; cancellation cannot leave an unused pin.
                 val reply = OwnerScopeProtocol.first(run.io, peer, request) { commit -> admit(run, commit) }
                 if (run.io.wasNotAdmitted()) {
                     update(run, Stage.DISPLAY, State.SKIPPED, false, Reason.UNAVAILABLE)
@@ -368,7 +355,6 @@ internal class PhoneSelfCheck(
                 }
                 if (!continuity || frame == FrameStage.CONTINUITY_FIRST)
                     update(run, pendingStage, State.RUNNING, false)
-                // The previous exact pixel ACK is accepted before this fixed next phase can exist.
                 if (!PhoneSelfCheckTarget.advance(target, frame)) {
                     update(run, pendingStage, State.UNKNOWN, false, Reason.TARGET_FRAME_UNAVAILABLE,
                         clock() - beganStageAt)
@@ -434,7 +420,6 @@ internal class PhoneSelfCheck(
         changed()
         val startedAt = clock()
         val unused = run.io.peer() == null || run.io.wasNotAdmitted()
-        // A pending Android launch/target must be sealed and truly closed before the VD can go away.
         val targetClosed = run.target?.let { target ->
             try { PhoneSelfCheckTarget.close(target).also { recordTargetFacts(run, it) }.closed }
             catch (_: Exception) {
@@ -457,7 +442,6 @@ internal class PhoneSelfCheck(
                 })
                 val ok = reply.get(Proto.OK) == true
                 if (ok && run.profile == Profile.TARGET_C2) {
-                    // Measurement decode failure cannot retract an already confirmed release.
                     try {
                         synchronized(lock) {
                             run.report.acceptFinalMain(run.io.owner, checkNotNull(run.targetRun),
@@ -474,9 +458,7 @@ internal class PhoneSelfCheck(
                 ok
             }
         } catch (_: Exception) { false }
-        // Unconfirmed: the borrowed channel's process goes away with whatever it still holds.
         if (!released) background.discardPeer(run.borrow.channel)
-        // Return of the original borrow, then registry release, in that order.
         background.releaseSelfCheckBorrow(run.borrow)
         sessions.releaseSelfCheck(run.lease)
         synchronized(lock) {

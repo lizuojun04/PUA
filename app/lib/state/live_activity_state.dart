@@ -1,6 +1,3 @@
-// Keeps the live activity (lib/notify/live_activity.dart) fed: the global pet
-// state in words, pushed to `dsh/notify` whenever it changes.
-
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,11 +14,8 @@ import 'notify_state.dart';
 
 export '../notify/live_activity.dart';
 
-/// Titles seen running or focused, so a finished conversation keeps its name.
 final _liveTitlesProvider = Provider<Map<PetTarget, String>>((ref) => <PetTarget, String>{});
 
-/// What the live activity shows now; null: nothing. Reads the pet's own
-/// signals, so it sees exactly what the pet sees.
 final liveActivityProvider = Provider<LiveActivity?>((ref) {
   ref.watch(appLanguageProvider);
   final signals = ref.watch(petSignalsProvider);
@@ -39,8 +33,6 @@ final liveActivityProvider = Provider<LiveActivity?>((ref) {
   );
 });
 
-/// What `dsh/notify` is told: off with notifications or the switch, else the
-/// activity and the pet whose pictures it uses.
 final livePushProvider = Provider<LivePush>((ref) {
   ref.watch(appLanguageProvider);
   final os = ref.watch(operatingSystemProvider);
@@ -71,9 +63,6 @@ final livePushProvider = Provider<LivePush>((ref) {
   );
 });
 
-/// What iOS draws besides the [LivePush]: the theme's accent (light, dark),
-/// locale, and whether 停止 can work, which is when the floating pet's own stop
-/// can ([PetState.canStop]) and the card is about the pet's conversation.
 typedef IosLive = ({LivePush push, int tint, int tintDark, bool canStop, String locale});
 
 final iosLiveProvider = Provider<IosLive>((ref) {
@@ -91,8 +80,6 @@ final iosLiveProvider = Provider<IosLive>((ref) {
   );
 });
 
-/// Watch it to keep the live activity fed (with the pet overlay's bridge, in
-/// both 原生 and 网页 modes). Equal pushes are not sent twice.
 final liveActivityBridgeProvider = Provider<void>((ref) {
   final os = ref.read(operatingSystemProvider);
   if (os == 'ios') {
@@ -102,8 +89,6 @@ final liveActivityBridgeProvider = Provider<void>((ref) {
     }, fireImmediately: true);
     return;
   }
-  // Only OH owns an ordinary fallback here. Android keeps its original
-  // native live-activity lifecycle and receives no extra disposal message.
   if (os == 'ohos') {
     final channel = ref.read(notifyChannelProvider);
     ref.onDispose(() => unawaited(channel.live(const LivePush(enabled: false))));
@@ -114,8 +99,6 @@ final liveActivityBridgeProvider = Provider<void>((ref) {
   }, fireImmediately: true);
 });
 
-/// One push at a time, in order: the still for an older state, slow to draw,
-/// can't land on a newer one. Each picture crosses the channel once.
 class _IosLiveSender {
   _IosLiveSender(this.ref);
 
@@ -144,8 +127,6 @@ class _IosLiveSender {
       'declineLabel': ?activity?.declineLabel,
       'badgeCount': ?activity?.badgeCount,
       'labels': {'stop': l10n.liveStop, 'stale': l10n.liveStale},
-      // Null says so: native keeps extras a push leaves out, so the last pet's
-      // picture would otherwise stay on a pet that has none.
       'artKey': art?.key,
       'artPixel': art?.pixelArt ?? false,
       if (art != null && art.key != _sent) 'art': art.png,
@@ -156,7 +137,6 @@ class _IosLiveSender {
   Future<LiveArt?> _art(String packId, PetStateName mood) async {
     try {
       final pack = await ref.read(petPackProvider(packId).future);
-      // The pack object, not its id: a pet brought again under the same id is new.
       final key = '${identityHashCode(pack)}/${mood.name}';
       if (_arts[key] case final art?) return art;
       final art = await liveArtOf(pack, mood, ref.read(petAssetBundleProvider));
@@ -169,7 +149,6 @@ class _IosLiveSender {
   }
 }
 
-/// What the phone offers; re-read with `ref.invalidate` when the app comes back.
 final liveSystemStatusProvider = FutureProvider<LiveSystemStatus>(
   (ref) => ref.watch(notifyChannelProvider).liveStatus(fresh: true),
 );

@@ -37,13 +37,9 @@ class WorkshopPendingSubmission {
     'directoryName': directoryName, 'metadata': metadata.toJson(), 'files': files};
 }
 
-/// Only disclosure acknowledgements and non-secret idempotency identifiers.
-/// GitHub tokens remain exclusively in workshopAccountProvider's secure store.
 abstract interface class WorkshopPreferences {
   Future<bool> disclosureAccepted(Uri worker, Uri account);
   Future<void> acceptDisclosure(Uri worker, Uri account);
-  /// Atomically keeps the first identifier for these exact account/metadata
-  /// bytes. A replacement controller gets the same identifier before sending.
   Future<String> reserveSubmissionRequestId(String fingerprint, String proposed);
   Future<void> retireSubmissionRequestId(String fingerprint, String expectedRequestId);
   Future<WorkshopPendingSubmission?> pendingSubmission(String scope);
@@ -53,14 +49,10 @@ abstract interface class WorkshopPreferences {
 
 enum WorkshopPendingAbandonRange { currentAccount, allLocalAccounts }
 
-/// A storage-owned version token. It exposes only the warning's scope, never
-/// raw damaged preference data or a path that a caller could try to delete.
 abstract interface class WorkshopPendingRecoverySnapshot {
   WorkshopPendingAbandonRange get range;
 }
 
-/// Optional for custom preference implementations. Recovery must use the same
-/// backing store as the ordinary journal, not an unrelated fallback instance.
 abstract interface class WorkshopPendingRecoveryStore {
   Future<WorkshopPendingRecoverySnapshot> pendingRecovery(String scope);
   Future<void> abandonPendingRecovery(WorkshopPendingRecoverySnapshot snapshot);
@@ -88,8 +80,6 @@ class PrefsWorkshopPreferences implements WorkshopPreferences, WorkshopPendingRe
     final result = _tail.then((_) async {
       try {
         final preferences = await SharedPreferences.getInstance();
-        // Setters update the shared cache before platform writes complete.
-        // Read workshop values afresh without overwriting other settings.
         final stored = await SharedPreferencesStorePlatform.instance.getAll();
         final values = <String, Object?>{
           for (final key in [_disclosuresKey, _requestsKey, _pendingKey])
@@ -222,10 +212,6 @@ class PrefsWorkshopPreferences implements WorkshopPreferences, WorkshopPendingRe
     });
   }
 
-  // Type tags distinguish an absent key, stored null, and the supported
-  // SharedPreferences value types. Strings retain their exact stored value;
-  // string lists have an unambiguous JSON representation. No digest collision
-  // assumption is needed for the version comparison.
   static String _pendingVersion(Map<String, Object?> values) {
     if (!values.containsKey(_pendingKey)) return 'absent';
     final raw = values[_pendingKey];
@@ -238,8 +224,6 @@ class PrefsWorkshopPreferences implements WorkshopPreferences, WorkshopPendingRe
     workshopInvalid('workshop_preferences');
   }
 
-  /// A malformed entry is still removable without parsing it. A malformed
-  /// container cannot be represented as a current-account-only operation.
   static Map<String, Object?>? _recoveryContainer(Map<String, Object?> values) {
     if (!values.containsKey(_pendingKey)) return {};
     final raw = values[_pendingKey];
@@ -273,8 +257,6 @@ class PrefsWorkshopPreferences implements WorkshopPreferences, WorkshopPendingRe
     if (snapshot is! _PrefsPendingRecoverySnapshot) workshopInvalid('workshop_confirmation_stale');
     return _exclusive((prefs, values) async {
       if (_pendingVersion(values) != snapshot.version) {
-        // A platform setter may have persisted and then reported failure.
-        // Absence needs no write; a different live record is never removed.
         if (snapshot.range == WorkshopPendingAbandonRange.currentAccount) {
           final all = _recoveryContainer(values);
           if (all != null && !all.containsKey(snapshot.scope)) return;

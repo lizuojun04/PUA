@@ -1,9 +1,3 @@
-// Optional semantic oracle and paired component timing. Run from dsh_client:
-//   dart run tool/reasoning_fragments_probe.dart oracle
-//   dart compile exe tool/reasoning_fragments_probe.dart -o /tmp/fragments-probe
-//   /tmp/fragments-probe cost
-//   /tmp/fragments-probe small
-// This measures splitting only, not an App frame, RPC, or device memory peak.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -67,8 +61,6 @@ void _oracle() {
       _compare(source, 4000, running, checked++);
     }
   }
-  // The original limit=1 + leading high surrogate can fail to advance.
-  // It is not the default-budget performance problem and is not exercised.
   for (final limit in [-1, 0, 1]) {
     for (final running in [false, true]) {
       _compare('a b\n\nc', limit, running, checked++);
@@ -129,7 +121,6 @@ void _cost() {
               'elapsed_us': clock.elapsedMicroseconds,
               'fragments': fragments.length,
               'current_rss': ProcessInfo.currentRss,
-              // Both variants share one process; this cannot attribute a peak.
               'process_max_rss': ProcessInfo.maxRss,
             }),
           );
@@ -153,8 +144,6 @@ String _input(String shape, int length) {
   return (phrase * ((length + phrase.length - 1) ~/ phrase.length)).substring(0, length);
 }
 
-// A batched control for the first matrix's small-call negative observation.
-// Both variants include the same call loop and result consumption in timing.
 void _small() {
   const iterations = 32;
   final functions = <String, _Split>{'baseline': _baseline, 'candidate': reasoningFragments};
@@ -192,7 +181,6 @@ void _small() {
   print(jsonEncode({'mode': 'small', 'done': true, 'sink': _sink}));
 }
 
-// Pinned b4f2d24 reference: only the function name differs from the original.
 final RegExp _paragraphBreak = RegExp(r'\r?\n(?:[\t ]*\r?\n)+');
 
 List<ReasoningFragment> _baseline(String text, {required bool running, required int maxTextChars}) {

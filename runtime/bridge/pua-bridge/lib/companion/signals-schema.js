@@ -9,8 +9,6 @@ const id = (value) => typeof value === 'string' && value.length > 0 && Buffer.by
   && !/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(value);
 const nullableInteger = (value, min, max) => value === null || integer(value, min, max);
 
-// This validates the private producer's metadata. It does not grant authority to
-// arbitrary Session/tool metadata; the caller must use the committed publisher.
 export function projectRunResult(record, generation) {
   if (typeof generation !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(generation)) return null;
   if (!keys(record, ['source', 'metadata'])) return null;

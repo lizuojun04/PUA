@@ -1,9 +1,3 @@
-// Goldens of the native plugin slots, light and dark, Chinese and English:
-// the bar above the composer (a plugin's status line, ui.json's capsules and
-// a plugin's), a reply's menu with a plugin group, a native panel page, and
-// the plugin's native settings. Regenerate with
-// `flutter test --update-goldens test/plugins/native/native_slots_golden_test.dart`.
-
 import 'package:dsh_app/plugins/native/native_model.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/plugins/seams/seams.dart';
@@ -27,7 +21,6 @@ import '../../chat/support/harness.dart';
 import '../../support/english_preview.dart';
 import 'support.dart';
 
-/// The strings a bridge would give in each language.
 class _Copy {
   const _Copy.zh()
     : quick = '快捷指令',
@@ -173,8 +166,6 @@ void main() {
       const c1 = _Copy.en();
       final c = english ? c1 : c0;
 
-      // No seats unless a test brings its own: the capsule row asks them
-      // whether to show 「插件」, and the real ones would open a connection.
       Widget app(
         Widget home,
         FakeBridge bridge, {
@@ -288,8 +279,6 @@ void main() {
           ),
         );
         await pumpFrames(tester);
-        // ⋯ under the reply: a long-press selects text now, and on a narrow
-        // English toolbar 「More」 folds into the overflow.
         await tester.tap(find.byTooltip(english ? 'More' : '更多'));
         await tester.pumpAndSettle();
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/message_menu_$suffix.png'));

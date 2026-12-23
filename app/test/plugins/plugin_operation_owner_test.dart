@@ -82,7 +82,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       if (destination == 'ready') {
-        await ac.mux.ready(); // Actual ready frame from the existing carrier link.
+        await ac.mux.ready();
         await tester.pumpAndSettle();
         expect(ac.mux.lastReadyGenerationNumber, greaterThan(0));
       }
@@ -93,7 +93,6 @@ void main() {
       if (!['same', 'refresh'].contains(destination)) {
         expect(snackBarOnTop(tester, '主机已切换，未执行'), isTrue, reason: 'never left under the plugin sheet');
       }
-      // An accepted uninstall waits out its undo window before reaching the Host.
       expect(a.argsOf('pluginManager/removeBundle'), isEmpty);
       await tester.pump(InstalledPluginsController.removalUndoWindow);
       await tester.pumpAndSettle();
@@ -133,7 +132,7 @@ void main() {
     expect(a.argsOf('pluginManager/setBundleEnabled'), hasLength(1));
     c.read(switchConnectionProvider.notifier).set(bh);
     await flush(c);
-    enabled = false; // authoritative A inventory independently changed while away.
+    enabled = false;
     c.read(switchConnectionProvider.notifier).set(ah);
     await flush(c);
     expect(c.read(installedPluginsProvider).value!.single.enabled, isFalse);

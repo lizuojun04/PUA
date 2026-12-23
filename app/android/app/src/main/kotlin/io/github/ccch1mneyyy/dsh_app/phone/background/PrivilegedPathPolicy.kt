@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Pure status/selection rules. A recommendation never starts a process or asks for permission. */
 object PrivilegedPathPolicy {
     val modes = listOf("off", "shizuku", "sui", "root", "adb")
 
@@ -10,7 +9,6 @@ object PrivilegedPathPolicy {
         else -> requested
     }
 
-    /** Keep the old three-mode Dart enum and its exhaustive UI switches valid. */
     fun legacyMode(mode: String): String = when (mode) {
         "sui" -> "shizuku"
         "shizuku", "adb" -> mode
@@ -19,14 +17,11 @@ object PrivilegedPathPolicy {
 
     fun legacyReady(mode: String, ready: Boolean): Boolean = legacyMode(mode) != "off" && ready
 
-    /** PhoneControl also consumes the old reason for failed background tool calls. */
     fun legacyReason(mode: String, actualReason: String?, rootCompatibilityReason: String): String? =
         if (mode == "root" && actualReason == null) rootCompatibilityReason else actualReason
 
-    /** A screen-off keeps root's idle process: tasks never run su, Shizuku/Sui and ADB reopen by themselves. */
     fun closesOnInterrupt(starter: String): Boolean = starter != "root"
 
-    /** Sui and the legacy Shizuku grant name share one UserService connection. */
     fun sharesGrantChannel(mode: String, via: String): Boolean = when (via) {
         "shizuku", "sui" -> mode == "shizuku" || mode == "sui"
         "adb" -> mode == "adb"

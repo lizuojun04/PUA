@@ -11,7 +11,6 @@ class InstallAlertTest {
     }
 
     @Test fun staysQuietWhileTheAppIsOnScreen() {
-        // The waiting page moves on (or shows the failure) by itself.
         assertNull(InstallAlert.choose(ok = true, inForeground = true, notificationsEnabled = true))
         assertNull(InstallAlert.choose(ok = false, inForeground = true, notificationsEnabled = true))
     }

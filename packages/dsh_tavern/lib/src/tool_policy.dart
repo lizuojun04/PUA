@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'api.dart' show TavernModelConfig;
 import 'tools.dart';
 
-/// Pure scope capture. The caller owns the real settings read and admission
-/// timing; this function neither reads a card nor grants wire authorization.
 TavernToolPolicySnapshot toolPolicySnapshot({
   required Map<String, Object?> globalSettings,
   Map<String, Object?>? chatSettings,
@@ -87,8 +85,6 @@ _ScopePolicy _readScope(
   return result;
 }
 
-/// Only the card's tool domain and malformed-parent evidence are captured.
-/// No prompt, hidden state or complete character data is retained here.
 class ToolCardPolicy {
   ToolCardPolicy._(Map<String, Object?> value) : _data = _copy(value);
   final Map<String, Object?> _data;
@@ -116,8 +112,6 @@ ToolCardPolicy captureToolCardPolicy(Map<String, Object?> cardData, {required St
   });
 }
 
-/// Internal declaration parsing shared with pure inspection. No character
-/// identity, scope permission or model-wire authorization is manufactured.
 Map<String, Object?> parseToolCardDeclaration(Map<String, Object?> cardData) {
   final diagnostics = <Map<String, Object?>>[];
   final captured = <String, Object?>{};
@@ -191,8 +185,6 @@ Map<String, Object?> parseToolCardDeclaration(Map<String, Object?> cardData) {
   };
 }
 
-/// The fixed scope and host/actor veto snapshot for one admitted operation.
-/// The pending/ready persistence envelope belongs to the engine and store.
 class ToolCapturedPolicy {
   ToolCapturedPolicy._(Map<String, Object?> value) : _data = _copy(value);
   final Map<String, Object?> _data;
@@ -233,7 +225,6 @@ ToolCapturedPolicy captureToolPolicy({
   });
 }
 
-/// New tools use non-strict schemas; local parameter validation is decisive.
 List<Map<String, Object?>> ordinaryToolDefinitions(ToolCapturedPolicy policy) => [
   if (policy.rollAllowed)
     {
@@ -371,8 +362,6 @@ Map<String, Object?> captureToolPolicyPatch(Map<String, Object?> patch, {require
   return captured;
 }
 
-/// Merge against the caller's fresh carrier. Unknown original fields survive;
-/// malformed existing containers are rejected instead of silently repaired.
 Map<String, Object?> mergeToolPolicySettings(
   Map<String, Object?> currentSettings,
   Map<String, Object?> capturedPatch, {

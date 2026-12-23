@@ -1,5 +1,3 @@
-// Admission uses the actual host checker; native view tests use the kit's
-// deliberately smaller test host. Set DSH_PREFIX to a verified runtime.
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { resolve, join } from 'node:path'

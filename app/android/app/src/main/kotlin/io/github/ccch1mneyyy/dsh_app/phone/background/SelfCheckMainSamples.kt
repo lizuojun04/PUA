@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Four actual query slots. Raw task identities stay inside this one live Core scope. */
 internal class SelfCheckMainSamples(
     private val vector: () -> List<Task>?,
     private val focus: () -> Focus?,
@@ -17,7 +16,6 @@ internal class SelfCheckMainSamples(
 
     fun sample(slot: Slot): Result {
         results[slot.ordinal]?.let { return it }
-        // Install an unknown result before any query: no exceptional path retries a historical slot.
         results[slot.ordinal] = Result(Value.UNAVAILABLE, Value.UNAVAILABLE)
         val actualVector = runCatching { vector()?.takeIf { rows -> rows.size <= 64 &&
             rows.all { it.id >= 0 && it.user >= 0 && it.display == 0 && it.position >= 0 } &&
@@ -41,6 +39,5 @@ internal class SelfCheckMainSamples(
     }
 }
 
-/** Only the last strict completion. No new query or physical operation occurs on exact replay. */
 internal data class SelfCheckTargetCompletion(val request: SelfCheckTargetRelease, val neverCreated: Boolean,
                                              val main: SelfCheckMainSamples.Result)

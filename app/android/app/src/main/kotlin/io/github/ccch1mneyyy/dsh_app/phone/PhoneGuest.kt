@@ -5,20 +5,6 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/**
- * The DSH side of phone control, written into the rootfs by the app at every engine start
- * (no rootfs rebuild):
- *
- *  - `/opt/dsh-app/phone/relay.cjs`: stdio ⇄ the bridge socket, no tool definitions.
- *  - `/opt/dsh-app/phone/phone.patch.yml`: an extra `--patch` overlay that inserts DSH's own
- *    `@deepseek-ai/dsh-mcp-client` at the root of the tree as server `phone`. Verified on DSH
- *    0.2.1-rc.2: `dsh web --patch a --patch b` stacks overlays, the inserted row lands at the root,
- *    and root tools are inherited by every agent preset, so the model sees `mcp__phone__*`.
- *  - `/var/lib/dsh-app/phone/bridge.json` (0600): this launch's socket name and token.
- *
- * Safe mode: the overlay is not passed and bridge.json is removed. Normal mode keeps the bridge
- * for diagnostics even when control is off; all other calls still require the control switch.
- */
 object PhoneGuest {
     const val GUEST_DIR = "/opt/dsh-app/phone"
     const val RELAY = "$GUEST_DIR/relay.cjs"
@@ -28,28 +14,18 @@ object PhoneGuest {
     const val STATE_DIR = "/var/lib/dsh-app/phone"
     const val CONFIG = "$STATE_DIR/bridge.json"
 
-    /** Where the overlay goes in the launch command: right after the app's own overlay, else after `dsh web`. */
     private const val WEB_PATCH_ARG = "--patch /etc/dsh-app/dsh-web.patch.yml"
     private const val DSH_WEB = "/usr/local/bin/dsh web"
 
-    /** MCP server name: the model sees `mcp__phone__<tool>`. */
     const val SERVER_NAME = "phone"
 
-    /** DSH's per-server MCP timeout; 11 min only for `handoff`, everything else has its own native budget. */
     const val TOOL_CALL_TIMEOUT_MS = 660_000L
 
-    /** Recorded in the installed runtime's manifest only after the matching MCP schema is patched. */
     internal const val CALLER_PATCH = "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-caller.diff"
 
     data class Endpoint(val abstractName: String?, val tcpPort: Int?, val token: String)
 
-    /**
-     * The launch shell command with the phone overlay added, or null when [arg] has no anchor
-     * (then phone control can't be mounted with this runtime's template). Launcher flags must come
-     * before the first app flag (`--host`), so the overlay is inserted next to the existing one.
-     */
     fun launchArg(arg: String): String? {
-        // Only the normal `dsh web` launch; never a command that selects another profile (safe mode).
         val web = arg.indexOf("$DSH_WEB ")
         if (web < 0 || arg.indexOf("$DSH_WEB ", web + 1) >= 0 || arg.contains("--profile")) return null
         val patch = arg.indexOf(WEB_PATCH_ARG, web)
@@ -83,7 +59,6 @@ export function apply(ctx) {
 }
 """
 
-    // The scoped policy denies inherited and future global tools; native registration hides root PTC.
     // l10n:keep agent diagnostic persona
     const val DIAGNOSTICS_PRESET_YAML = """    - id: preset-pua-diagnostics
       name: '@deepseek-ai/dsh-agent-preset'
@@ -107,7 +82,6 @@ export function apply(ctx) {
                 用中文给出有证据的发现、判断置信度与最小人工下一步。缺少证据就明确说明未知，不能猜测原因或声称已完成操作。
 """
 
-    /** Appended to the managed $DSH_HOME/AGENTS.md while phone control is on. */
     // l10n:keep agent config comment
     val AGENTS_SECTION = """
         |
@@ -140,7 +114,6 @@ export function apply(ctx) {
         ),
     ) + "\n"
 
-    /** Writes the relay, fixed diagnostic policy and overlay (world-readable, no secrets). */
     fun writeFiles(rootfs: File, skillsModule: String) {
         val dir = realDir(guestFile(rootfs, GUEST_DIR), ownerOnly = false)
         writeIfChanged(File(dir, "relay.cjs"), RELAY_JS)
@@ -148,7 +121,6 @@ export function apply(ctx) {
         writeIfChanged(File(dir, "skills.mjs"), skillsModule)
         val patch = patchYaml(rootfs)
         writeIfChanged(File(dir, "phone.patch.yml"), patch)
-        // The agent service registers the phone client only for granted backends.
         val presets = patch.substringAfter(PATCH_YAML).substringAfter("dshGoPhoneCaller: true\n")
         writeIfChanged(File(dir, "agent-presets.patch.yml"), "- insert:\n$presets")
     }
@@ -168,14 +140,12 @@ export function apply(ctx) {
     }
 
     private fun diagnosticsPresetYaml(rootfs: File): String {
-        // New tool registries replaced executors; an older installed runtime must still boot.
         val registry = "@deepseek-ai/dsh-tool-registry-native"
         return if (guestFile(rootfs, "/opt/dsh/node_modules/$registry/package.json").isFile) {
             DIAGNOSTICS_PRESET_YAML.replace("@deepseek-ai/dsh-tool-executor-native", registry)
         } else DIAGNOSTICS_PRESET_YAML
     }
 
-    /** Writes this launch's socket name and token, owner-only. */
     fun writeConfig(rootfs: File, endpoint: Endpoint) {
         val dir = realDir(guestFile(rootfs, STATE_DIR), ownerOnly = true)
         writeAtomic(File(dir, "bridge.json"), config(endpoint), ownerOnly = true)
@@ -206,7 +176,6 @@ export function apply(ctx) {
         if (exec) f.setExecutable(true, true)
     }
 
-    /** Sibling temp file renamed over [file]; owner-only files never exist with wider permissions. */
     private fun writeAtomic(file: File, text: String, ownerOnly: Boolean) {
         val tmp = File(file.parentFile, ".${file.name}.dsh-app-${System.nanoTime()}.tmp")
         try {
@@ -221,12 +190,6 @@ export function apply(ctx) {
         }
     }
 
-    /**
-     * MCP stdio ⇄ the app's bridge. Tries the abstract unix socket (proot passes abstract
-     * addresses through untranslated), then loopback TCP if this launch offers it. Sends one hello
-     * line with the token, then copies bytes both ways. No tool definitions live here: they come
-     * from the APK. Written without the dollar sign so the Kotlin raw string needs no escaping.
-     */
     // l10n:keep agent config comment
     const val RELAY_JS = """#!/usr/bin/env node
 // dsh-app phone relay: MCP stdio <-> the PUA App's phone bridge. Rewritten by the app at every

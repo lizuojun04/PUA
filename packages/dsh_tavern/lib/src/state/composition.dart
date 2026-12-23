@@ -1,10 +1,7 @@
 part of 'state_engine.dart';
 
-/// Internal compile-only input. The caller already retained each source's
-/// presence/version eligibility and passes its original state declaration.
 typedef StateCompositionRuleSource = ({Map<String, Object?> source, String sourcePath, Map<String, Object?> state});
 
-/// Plain owned inspection data, never a runnable definition or session.
 final class StateCompositionInspection {
   const StateCompositionInspection({
     required this.executable,
@@ -27,8 +24,6 @@ final class StateCompositionInspection {
   final List<Map<String, Object?>> secretIssues;
 }
 
-/// Compiles the final schema once. Rule identity/counting stays within each
-/// original source while declaration slots share the existing total limit.
 StateCompositionInspection inspectStateComposition(
   Object? state, {
   Object? version = 1,

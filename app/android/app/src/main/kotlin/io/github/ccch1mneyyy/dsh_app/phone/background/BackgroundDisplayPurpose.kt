@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Task content should survive unexpected display removal. Maintenance activities are disposable. */
 internal enum class BackgroundDisplayPurpose {
     TASK, INPUT_PROBE, TARGET_SELF_CHECK;
 

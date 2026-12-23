@@ -15,53 +15,36 @@ import '../remote/secret_store.dart';
 import '../secrets/secure_storage.dart';
 import '../usage/usage_stats.dart';
 
-// ── Shared engagement contract constants ─────────────────────────────────────
 
-/// Dedicated secure-storage slot for market & workshop voting/install signing.
-/// Strictly separate from `companion.social.identity.v1`.
 const marketVoterIdentityKey = 'market.voter.identity.v1';
 
-/// Header sent on client-tracked workshop downloads so the Worker skips
-/// passive server-side counting and avoids double-counting.
 const marketClientTelemetryHeader = 'X-Market-Client-Telemetry';
 
-/// Ordered read sources for the public engagement snapshot (`stats.json`).
 const marketStatsUrls = <String>[
   'https://dl.chimneys.ai/market/stats.json',
   'https://go.chimneys.ai/market/stats.json',
 ];
 
-/// Default origin for signed engagement write APIs (`/api/market/v1/*`).
 const marketApiOrigin = 'https://go.chimneys.ai';
 
-/// SharedPreferences cache key for the lightweight `stats.json` snapshot.
 const marketStatsCacheKey = 'market.stats.v1';
 
-/// SharedPreferences persistence key for this device's likes and reactions.
 const marketEngagementMeKey = 'market.engagement.me.v1';
 
-/// How long a cached `stats.json` snapshot is used without revalidating.
 const marketStatsFresh = Duration(minutes: 10);
 
-/// Maximum size accepted for `stats.json` responses.
 const _maxMarketStatsBytes = 2 * 1024 * 1024;
 
-/// Fixed whitelist of bilingual reaction tags shared across plugins & workshop.
 const marketReactionWhitelist = <String>['stable', 'adapted', 'useful', 'cute', 'polished', 'fun'];
 
 const _marketReactionWhitelistSet = <String>{'stable', 'adapted', 'useful', 'cute', 'polished', 'fun'};
 
-/// Maximum reaction tags one device may pick per target item.
 const marketMaxReactionsPerTarget = 2;
 
-/// Canonical target key for a plugin package.
 String pluginStatsTarget(String packageName) => 'plugin:$packageName';
 
-/// Canonical target key for a workshop entry (`kind` in `pet|companion|theme`).
 String workshopStatsTarget(String kind, String id) => 'workshop:$kind/$id';
 
-/// Filters [tags] to the fixed whitelist, deduplicating in order and capping
-/// at [marketMaxReactionsPerTarget].
 List<String> sanitizeMarketReactions(Iterable<String> tags) {
   final result = <String>[];
   for (final tag in tags) {
@@ -73,7 +56,6 @@ List<String> sanitizeMarketReactions(Iterable<String> tags) {
   return List<String>.unmodifiable(result);
 }
 
-// ── Independent Ed25519 voter identity ───────────────────────────────────────
 
 class _MarketSecretStore implements SecretStore {
   const _MarketSecretStore();
@@ -91,10 +73,8 @@ class _MarketSecretStore implements SecretStore {
 
 final marketVoterIdentityStoreProvider = Provider<SecretStore>((ref) => const _MarketSecretStore());
 
-/// Unpadded base64url encoder matching the Worker's `decodeFishBase64`.
 String encodeMarketBase64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 
-/// Strict unpadded base64url decoder expecting exactly [length] bytes.
 Uint8List decodeMarketBase64(String value, int length) {
   if (value.length != (length * 8 + 5) ~/ 6) {
     throw const FormatException('Invalid base64url length');
@@ -111,7 +91,6 @@ Uint8List decodeMarketBase64(String value, int length) {
   return bytes;
 }
 
-/// Canonical signing payload verified by `/api/market/v1/*`.
 String marketRequestSigningPayload({
   required String method,
   required String path,
@@ -119,20 +98,16 @@ String marketRequestSigningPayload({
   required String bodySha256Hex,
 }) => 'dsh.market.req.v1\n${method.toUpperCase()}\n$path\n$unixSeconds\n$bodySha256Hex';
 
-/// Per-device Ed25519 key pair stored strictly under [marketVoterIdentityKey].
 class MarketVoterIdentity {
   MarketVoterIdentity._(this._signingPair, SimplePublicKey publicKey)
     : publicKey = encodeMarketBase64(publicKey.bytes);
 
   final SimpleKeyPair _signingPair;
 
-  /// 32-byte Ed25519 public key encoded as unpadded base64url (`X-Market-Key`).
   final String publicKey;
 
   static final _loading = Expando<Future<MarketVoterIdentity>>();
 
-  /// Loads or generates the Ed25519 key pair in [store], deduplicating
-  /// concurrent callers against the same store.
   static Future<MarketVoterIdentity> load(SecretStore store) =>
       _loading[store] ??= _load(store).whenComplete(() => _loading[store] = null);
 
@@ -160,12 +135,9 @@ class MarketVoterIdentity {
     return MarketVoterIdentity._(pair, await pair.extractPublicKey());
   }
 
-  /// Signs raw [bytes] with Ed25519 and returns unpadded base64url.
   Future<String> sign(List<int> bytes) async =>
       encodeMarketBase64((await Ed25519().sign(bytes, keyPair: _signingPair)).bytes);
 
-  /// Produces the signed request headers (`X-Market-Key`, `X-Market-Time`,
-  /// `X-Market-Sig`) for an `/api/market/v1/*` request.
   Future<Map<String, String>> signRequest({
     required String method,
     required String path,
@@ -187,7 +159,6 @@ class MarketVoterIdentity {
     };
   }
 
-  /// Verifies an Ed25519 [signature] produced by [sign].
   static Future<bool> verify(List<int> bytes, {required String signature, required String publicKey}) =>
       Ed25519().verify(
         bytes,
@@ -203,7 +174,6 @@ final marketVoterIdentityProvider = FutureProvider<MarketVoterIdentity>(
   retry: (_, _) => null,
 );
 
-// ── Engagement snapshot models ───────────────────────────────────────────────
 
 int _nonNegativeInt(Object? raw) {
   if (raw is int) return raw < 0 ? 0 : raw;
@@ -235,7 +205,6 @@ Map<String, int> _parseReactionCounts(Object? raw) {
   return parsed.isEmpty ? const {} : Map<String, int>.unmodifiable(parsed);
 }
 
-/// Aggregated public stats for one plugin or workshop item.
 @immutable
 class ItemEngagementStats {
   const ItemEngagementStats({
@@ -253,14 +222,10 @@ class ItemEngagementStats {
   final int recentScore;
   final Map<String, int> reactions;
 
-  /// Whale Island serial number of a workshop author, when claimed.
   final int? authorIslandNo;
 
-  /// True when either downloads or likes are non-zero (used to keep cold-start
-  /// cards free of `0` counters).
   bool get hasCounts => downloads > 0 || likes > 0;
 
-  /// True when downloads, likes, or any reaction count is positive.
   bool get hasAnyActivity => downloads > 0 || likes > 0 || reactions.values.any((c) => c > 0);
 
   int reactionCount(String tag) => reactions[tag] ?? 0;
@@ -315,7 +280,6 @@ class ItemEngagementStats {
   );
 }
 
-/// Parsed `stats.json` (schema 1) snapshot for plugins and workshop items.
 @immutable
 class MarketStatsSnapshot {
   const MarketStatsSnapshot({
@@ -336,7 +300,6 @@ class MarketStatsSnapshot {
 
   ItemEngagementStats? workshopStats(String kind, String id) => workshop['$kind/$id'];
 
-  /// Looks up a canonical target key (`plugin:<pkg>` or `workshop:<kind>/<id>`).
   ItemEngagementStats? statsForTarget(String target) {
     if (target.startsWith('plugin:')) return plugins[target.substring('plugin:'.length)];
     if (target.startsWith('workshop:')) return workshop[target.substring('workshop:'.length)];
@@ -388,9 +351,7 @@ class MarketStatsSnapshot {
   }
 }
 
-// ── Stats snapshot fetching & lightweight SharedPreferences cache ────────────
 
-/// One fetched `stats.json` file and its ETag; [text] is null on HTTP 304.
 typedef MarketStatsFile = ({String? text, String? etag});
 
 typedef MarketStatsFileFetcher = Future<MarketStatsFile> Function(Uri url, {String? etag});
@@ -432,11 +393,9 @@ Future<void> _writeStatsCopy(_StatsCopy copy) async {
       }),
     );
   } catch (_) {
-    // Missing or unwritable preferences: non-fatal, next launch fetches again.
   }
 }
 
-/// Fetches [url] with optional `If-None-Match` [etag].
 Future<MarketStatsFile> fetchMarketStatsFile(Uri url, {String? etag}) async {
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 10)
@@ -469,9 +428,6 @@ Future<MarketStatsFile> fetchMarketStatsFile(Uri url, {String? etag}) async {
   }
 }
 
-/// Loads `stats.json` with 10-minute cache freshness, `If-None-Match` 304
-/// renewal, mirror fallback, offline fallback, and silent degradation to
-/// [MarketStatsSnapshot.empty] on failure so UI rendering is never blocked.
 Future<MarketStatsSnapshot> fetchMarketStats({
   MarketStatsFileFetcher get = fetchMarketStatsFile,
   List<Uri>? urls,
@@ -501,7 +457,6 @@ Future<MarketStatsSnapshot> fetchMarketStats({
           text = existing!;
           snapshot = parsed;
         } else {
-          // 304 pointed to a corrupt local copy: refetch unconditionally once.
           cached = null;
           file = await get(url);
           final freshText = file.text;
@@ -515,9 +470,7 @@ Future<MarketStatsSnapshot> fetchMarketStats({
       }
       await _writeStatsCopy(_StatsCopy(text: text, etag: file.etag, url: url.toString(), at: clock()));
       return snapshot;
-    } on Object {
-      // Try next mirror; degrade silently if all fail.
-    }
+    } on Object catch (_) {}
   }
 
   if (cached != null) {
@@ -539,14 +492,11 @@ final marketStatsFetcherProvider = Provider<MarketStatsFetcher>((ref) {
   return () => fetchMarketStats(get: get, refresh: reads++ > 0, now: clock);
 });
 
-/// Public engagement stats snapshot. Never throws: degrades silently to
-/// [MarketStatsSnapshot.empty] when offline or unpublished.
 final marketStatsProvider = FutureProvider<MarketStatsSnapshot>(
   (ref) => ref.watch(marketStatsFetcherProvider)(),
   retry: (_, _) => null,
 );
 
-// ── Signed write API client (`/api/market/v1/*`) ─────────────────────────────
 
 enum MarketApiErrorKind { rateLimited, offline, server }
 
@@ -568,7 +518,6 @@ typedef MarketReactionsResponse = ({String target, List<String> tags, Map<String
 typedef MarketInstallResponse = ({String target, int downloads, int likes, bool counted});
 typedef MarketMeResponse = ({Set<String> likes, Map<String, List<String>> reactions});
 
-/// HTTP client for `/api/market/v1/*` with Ed25519 request signing.
 class MarketApiClient {
   MarketApiClient({
     required this.origin,
@@ -735,7 +684,6 @@ final marketApiClientProvider = Provider<MarketApiClient>(
   ),
 );
 
-// ── Local engagement state & optimistic mutations ────────────────────────────
 
 @immutable
 class ItemStatsOverride {
@@ -783,8 +731,6 @@ class ItemStatsOverride {
   );
 }
 
-/// Device-local likes, reaction choices, and short-lived optimistic/calibrated
-/// count overlays until the next fresher `stats.json` snapshot arrives.
 @immutable
 class MarketEngagementState {
   const MarketEngagementState({
@@ -811,8 +757,6 @@ class MarketEngagementState {
 
   bool isReactionsPending(String target) => pendingReactions.contains(target);
 
-  /// Merges any unexpired local optimistic/server-calibrated count overlay on
-  /// top of [snapshot].
   ItemEngagementStats resolve(
     String target,
     ItemEngagementStats? snapshot, {
@@ -892,7 +836,6 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
     return const MarketEngagementState();
   }
 
-  /// Resolves once persisted local likes & reactions have been read.
   Future<void> ensureLoaded() => _loadFuture;
 
   DateTime _now() => ref.read(marketStatsClockProvider)();
@@ -927,7 +870,6 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
           if (clean.isNotEmpty) persistedReactions[key] = clean;
         }
       }
-      // Merge without clobbering any targets already modified during this session.
       final mergedLikes = <String>{
         for (final t in persistedLikes)
           if (!_touchedLikes.contains(t)) t,
@@ -972,9 +914,6 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
     );
   }
 
-  /// Optimistically toggles the like on [target], syncs via `PUT /api/market/v1/like`,
-  /// calibrates with server counts on success, or rolls back and throws
-  /// [MarketApiException] on failure.
   Future<void> toggleLike(String target, {ItemEngagementStats? currentStats}) async {
     await _loadFuture;
     if (!ref.mounted || state.pendingLikes.contains(target)) return;
@@ -1059,9 +998,6 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
     }
   }
 
-  /// Optimistically updates reaction tags (0..2 whitelisted tags) on [target],
-  /// syncs via `PUT /api/market/v1/reactions`, calibrates with server counts,
-  /// or rolls back and throws [MarketApiException] on failure.
   Future<void> setReactions(String target, List<String> tags, {ItemEngagementStats? currentStats}) async {
     await _loadFuture;
     if (!ref.mounted || state.pendingReactions.contains(target)) return;
@@ -1160,7 +1096,6 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
     }
   }
 
-  /// Checks whether anonymous telemetry is currently enabled in user settings.
   Future<bool> _isAnonymousStatsEnabled() async {
     final usage = ref.read(usageStatsProvider);
     if (usage.loaded) return usage.enabled;
@@ -1173,8 +1108,6 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
     }
   }
 
-  /// Fire-and-forget install report (`POST /api/market/v1/install`).
-  /// Respects the anonymous usage statistics opt-out toggle and never throws.
   Future<void> reportInstall(String target) async {
     try {
       if (!await _isAnonymousStatsEnabled()) return;
@@ -1194,13 +1127,9 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
           ),
         },
       );
-    } on Object {
-      // Never propagate telemetry errors into install flows.
-    }
+    } on Object catch (_) {}
   }
 
-  /// Low-frequency on-demand sync with `GET /api/market/v1/me`.
-  /// Returns true on success and degrades silently when offline.
   Future<bool> syncMyEngagement() async {
     try {
       await _loadFuture;
@@ -1226,9 +1155,6 @@ final marketEngagementProvider = NotifierProvider<MarketEngagementController, Ma
   MarketEngagementController.new,
 );
 
-/// Effective engagement stats for a single target (`plugin:<pkg>` or
-/// `workshop:<kind>/<id>`), combining the latest `stats.json` snapshot with
-/// any local optimistic or server-calibrated mutations.
 final marketItemStatsProvider = Provider.family<ItemEngagementStats, String>((ref, target) {
   final snapshot = ref.watch(marketStatsProvider).value;
   final base = snapshot?.statsForTarget(target);
@@ -1239,13 +1165,9 @@ final marketItemStatsProvider = Provider.family<ItemEngagementStats, String>((re
   );
 });
 
-// ── Shared sort order & generic engagement sorter ────────────────────────────
 
-/// Sort orders shared across the plugin market and the Creative Workshop.
 enum MarketSort { defaultOrder, trending, downloads, likes, newest }
 
-/// Sorts [items] stably by [sort] using [statsOf], [dateOf], and optional
-/// [fallbackScoreOf]. Ties always fall back to the original input order.
 List<T> sortByEngagement<T>(
   List<T> items,
   MarketSort sort, {

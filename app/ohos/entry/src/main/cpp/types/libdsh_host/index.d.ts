@@ -1,17 +1,12 @@
-// OpenHarmony Ark bridge. Target SDK compilation and device behavior require validation.
 export interface HostOptions {
   runtimeRoot: string;
-  // Same trusted Context as the runtime/file channels; not supplied by Dart.
   guestRoot: string;
   dshHome: string;
   workspaceRoots: string[];
   cacheDir: string;
-  // Ark resolves this from its own Context installation paths; never from Dart.
   nativeLibraryDir: string;
-  // Independent writable Linux data, derived from the same trusted Context.
   linuxDirectory: string;
   env: Record<string, string>;
-  // Selects only the fixed rescue profile; no caller-supplied argv or paths.
   safeMode?: boolean;
 }
 
@@ -41,10 +36,8 @@ export const stop: () => void;
 export const getState: () => HostState;
 export const drainEvents: () => HostEvent[];
 
-// Ark supplies its trusted workspace/cache root. Caller owns and must close fd.
 export const openUserFile: (root: string, relative: string) => number;
 
-// Internal Ark bridge only; never expose these mutation methods on a Dart channel.
 export interface HostLifecycleSnapshot {
   version: number; engineGeneration: number; ownerGeneration: number; revision: number;
   grantGeneration: number; nowMs: number; deadlineMs: number; drainAtMs: number;

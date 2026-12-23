@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual registry/Core/worker/trace/run lifecycle; only device calls and cleanup are fake. */
 class PhoneSkillSessionsTest {
     private data class Started(val owner: PhoneTasks.Owner, val key: PhoneSkillRuns.Key, val epoch: Long)
     private data class Completion(val owner: PhoneTasks.Owner, val epoch: Long, val classification: String, val accepted: Boolean)
@@ -94,7 +93,6 @@ class PhoneSkillSessionsTest {
         fun started(owner: PhoneTasks.Owner) = scopes.single { it.owner === owner }
         fun drain(owner: PhoneTasks.Owner): PhoneSkillRuns.Drained? {
             val scope = started(owner)
-            // Consume the real entry outside registry callbacks, with the test's existing timeout.
             return pool.submit<PhoneSkillRuns.Drained?> { runs.awaitFinish(scope.key, scope.epoch) }.get(5, TimeUnit.SECONDS)
         }
         fun end(session: String, completion: String = "completed") { sessions.admitEnd(session, "1", completion)?.let(sessions::settleEnd) }
@@ -235,7 +233,6 @@ class PhoneSkillSessionsTest {
             val task = f.task("A"); f.sessions.stop(task, "stop")
             val oldStopped = task.tasks.snapshot()
             assertNull(f.trace.snapshot(old)); assertEquals(1, f.completions.size)
-            // Preserve the original order: the stopped run has not been claimed before resume.
             assertTrue(f.sessions.resume(task))
             assertFalse(f.call("A", PhoneToolCatalog.OPEN).isError); val fresh = f.nativeOwner("A")
             assertNotEquals(PhoneTaskTrace.key(old), PhoneTaskTrace.key(fresh))
@@ -258,7 +255,7 @@ class PhoneSkillSessionsTest {
             val stopped = checkNotNull(f.drain(old))
             assertEquals(PhoneTaskTrace.key(old), stopped.trace.owner)
             assertTrue(stopped.trace.ended); assertFalse(stopped.trace.eligible)
-            assertNull(f.drain(old)) // Check once-only consumption before this Key is reused.
+            assertNull(f.drain(old))
             assertTrue(f.sessions.resume(task))
             assertFalse(f.call("A", PhoneToolCatalog.OPEN).isError); val fresh = f.owner("A")
             assertNotEquals(PhoneTaskTrace.key(old), PhoneTaskTrace.key(fresh))
@@ -327,7 +324,6 @@ class PhoneSkillSessionsTest {
             val drained = checkNotNull(f.drain(fresh))
             assertEquals(PhoneTaskTrace.key(fresh), drained.trace.owner); assertTrue(drained.trace.canDraft)
             assertTrue(f.completions.last().accepted); assertNull(f.drain(fresh))
-            // Reserve a real admission only after A and B settled, so it cannot hold their cleanup.
             val late = f.sessions.admit(PhoneCaller("late", "1", "late-call", runLifecycle = 1))
             assertNotNull(late.task); assertNull(late.refusal)
             val starts = f.starts.get(); val scopes = f.scopes.size; val completions = f.completions.size

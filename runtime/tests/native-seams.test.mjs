@@ -1,5 +1,3 @@
-// The places added after the first four: the ＋ panel's tools, a conversation's actions, per-turn
-// notes, a panel on the plugin's own page and a panel that opens as a sheet.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -117,7 +115,6 @@ test("every surface has its limits", () => {
 });
 
 test("core: a turn note feed cuts text, drops junk and keeps the newest turns", async (t) => {
-  // The feed's own timers don't hold the process open.
   const alive = setInterval(() => {}, 1000);
   t.after(() => clearInterval(alive));
   const a = pkgDir("note-feed", { v: 1, contributes: { "turn.note": [{ id: "cost" }] } });
@@ -226,7 +223,6 @@ test("requires, micro and reports go by the entry that was accepted, not an earl
     capabilities: ["audio", "micro"],
     contributes: {
       micro: [{ id: "m" }],
-      // The first entry of each pair has no label or title, so it is rejected.
       "composer.tools": [{ id: "t" }, { id: "t", label: "T", effect, requires: ["audio"] }, { id: "u" }, { id: "u", label: "U", effect, requires: ["voice"] }],
       "session.actions": [{ id: "s", requires: ["audio"] }, { id: "s", label: "S", effect }],
       panels: [{ id: "p" }, { id: "p", title: "P", micro: "m" }, { id: "gone" }],
@@ -251,7 +247,6 @@ test("issue paths point at the entry in the manifest, past the rejected ones", (
   const { dir, pkg } = pkgDir("issue-paths", {
     v: 1,
     contributes: {
-      // Each list starts with an entry that is rejected, so nothing else sits at index 0.
       "composer.actions": [{ id: "a" }, { id: "a", label: "this label is far too long for a capsule" }],
       "composer.strip": [{ id: "!" }, { id: "s" }],
       "turn.note": [{ id: "!" }, { id: "n" }],

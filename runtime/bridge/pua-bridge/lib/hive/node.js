@@ -1,48 +1,18 @@
-// A node: its own feeds, copies of others' feeds, and links to neighbours.
-//
-// Five frames, the same on every link:
-//   ['node', id, seq, links, boot]       a node's own card; passed on when newer
-//   ['open', ch, feed, {epoch, after, mark, done}]  read `node/name` from a position
-//   ['data', ch, entries, {head, epoch, floor}?]  entries. The first answer names the
-//                                        head, so the reader knows when it is up to date;
-//                                        an epoch means "start over, from floor"; null
-//                                        instead of entries: there is no such feed
-//   ['ack', ch, epoch, done]             done with everything up to here
-//   ['close', ch]                        no longer reading
-//
-// A position is given by the feed's writer, so it means the same on every copy:
-// a reader may change route at any time and carry on. A node asked for a feed it
-// does not write reads it once from its neighbour and serves every reader from that.
-//
-// A message to node B is an entry in this node's own feed `to/B`, which B reads.
-// So delivery, order and retry are the reader's position, nothing else.
-//
-// `after` and `done` differ only on the way: a relay has received more than the
-// addressee has stored, and only what the addressee stored may be let go.
-//
-// A writer whose disk went back in time is told so by the first reader that knows
-// better: their marks differ. It gives the feed a new epoch, everybody starts over,
-// and since an entry is known by its run and position, nobody takes it twice.
-//
-// Every node knows every card, so it knows who is linked to whom and each step of a
-// route brings a feed strictly closer. No card, no route: the reader just waits.
 import { Feed, newId, sizeOf } from './feed.js';
 
-// What may be under way on a link follows the link: as much as it carries without
-// making whatever comes next wait longer than DELAY. Messages do not queue behind it.
 const CHUNK = 16 * 1024, DELAY = 150, LEAST = 2 * 1024, MOST = 1024 * 1024, MESSAGES = 64 * 1024;
-const FORGET = 10 * 60_000; // a node out of reach this long is no longer told about
+const FORGET = 10 * 60_000;
 const split = feed => { const i = feed.indexOf('/'); return [feed.slice(0, i), feed.slice(i + 1)]; };
 
 export class Node {
   constructor(id, { journal = [], may = () => true, onMessage = () => {}, onNodes = () => {}, onRival = () => {}, clock = Date.now, now = () => performance.now(), mint = newId } = {}) {
     Object.assign(this, { id, journal, may, onMessage, onNodes, onRival, clock, now, mint, boot: mint() });
-    this.feeds = new Map(); // own feeds by name
-    this.copies = new Map(); // `node/name` -> { feed, readers, sub }
-    this.links = new Map(); // neighbour id -> link
-    this.cards = new Map(); // node id -> { seq, links, boot }
+    this.feeds = new Map();
+    this.copies = new Map();
+    this.links = new Map();
+    this.cards = new Map();
     this.subscriptions = new Set();
-    this.taken = new Map(); // sender -> where reading it goes on: { epoch, after, mark, runs }
+    this.taken = new Map();
     this.#recover();
     this.#introduce();
   }
@@ -51,21 +21,17 @@ export class Node {
     return this.feeds.get(name) ?? this.feeds.set(name, new Feed({ ...options, epoch: options?.epoch ?? this.mint() })).get(name);
   }
 
-  // ── what must survive a restart ────────────────────────────────────────────
 
-  /** Append to a feed of this node's that is kept on disk. */
   append(name, body, notes) {
     const feed = this.feed(name), marked = { ...notes, b: this.boot };
-    this.#write({ feed: name, epoch: feed.epoch, body, notes: marked }); // stored before anyone can read it
+    this.#write({ feed: name, epoch: feed.epoch, body, notes: marked });
     return feed.append(body, marked);
   }
 
-  /** One journal entry is written whole or not at all. */
   #write(row) {
     if (this.writing) this.writing.push(row); else this.journal.push([row]);
   }
 
-  /** Everything `run` writes is stored together, or nothing of it. */
   atOnce(run) {
     if (this.writing) return run();
     this.writing = [];
@@ -81,22 +47,20 @@ export class Node {
       else if (from !== undefined) { this.#taken(from, epoch, pos, notes.b); open.set(`${from}/${notes.b}/${pos}`, [from, pos, body, notes]); }
       else open.delete(`${act}/${notes.b}/${pos}`);
     }
-    for (const message of open.values()) this.#act(...message); // stored, never acted on
+    for (const message of open.values()) this.#act(...message);
   }
 
-  // ── messages ───────────────────────────────────────────────────────────────
 
   send(to, body) {
     return this.append(`to/${to}`, body);
   }
 
-  /** Read what `from` has for this node; survives either side restarting. */
   listen(from) {
     return this.subscribe(`${from}/to/${this.id}`, this.taken.get(from), (entries, { epoch }) => {
       for (const [pos, body, notes] of entries) {
-        if (pos <= (this.taken.get(from)?.runs.get(notes.b) ?? 0)) continue; // told again after a fresh start
+        if (pos <= (this.taken.get(from)?.runs.get(notes.b) ?? 0)) continue;
         this.#taken(from, epoch, pos, notes.b);
-        this.#write({ from, epoch, pos, body, notes }); // stored before it is acknowledged
+        this.#write({ from, epoch, pos, body, notes });
         this.#act(from, pos, body, notes);
       }
     });
@@ -107,7 +71,6 @@ export class Node {
     this.taken.set(from, { epoch, after: pos, mark, runs: runs.set(mark, pos) });
   }
 
-  /** Whatever a message makes this node write is stored together with "acted on". */
   #act(from, pos, body, notes) {
     this.atOnce(() => {
       const effect = this.onMessage(from, body, this);
@@ -115,9 +78,7 @@ export class Node {
     });
   }
 
-  // ── who is there ───────────────────────────────────────────────────────────
 
-  /** Publish this node's card: whom it is linked to and what it offers. */
   #introduce(minSeq = 0) {
     const seq = Math.max(this.clock(), (this.cards.get(this.id)?.seq ?? 0) + 1, minSeq + 1);
     this.#learn([this.id, seq, [...this.links.keys()], this.boot]);
@@ -127,8 +88,6 @@ export class Node {
     if (this.retired) return;
     const current = this.cards.get(id);
     if (id === this.id && from && boot !== this.boot && seq >= (current?.seq ?? -1)) {
-      // An earlier life still going round (including a same-tick seq tie) is answered once.
-      // One that answers back is alive: two nodes with one name would write the same feeds, so this one stops.
       if (this.rival === boot) return this.#retire();
       this.rival = boot;
       return this.#introduce(seq);
@@ -154,7 +113,6 @@ export class Node {
     this.onRival();
   }
 
-  /** The neighbour one step closer to `owner`; a link counts when both ends name it, so a node that died is not there. */
   #next(owner) {
     if (this.links.has(owner)) return this.links.get(owner);
     const seen = new Set([owner]);
@@ -184,9 +142,7 @@ export class Node {
     }
   }
 
-  // ── reading ────────────────────────────────────────────────────────────────
 
-  /** Follow a feed over whatever route there is. `onEntries(entries, {reset, epoch, floor, head})`. */
   subscribe(feed, { epoch, after = 0, mark, done = after } = {}, onEntries, { relay = false, onGone } = {}) {
     const sub = { feed, epoch, after, mark, done, onEntries, onGone, relay, link: undefined, ch: undefined };
     this.subscriptions.add(sub);
@@ -210,9 +166,7 @@ export class Node {
     sub.link = undefined;
   }
 
-  // ── links ──────────────────────────────────────────────────────────────────
 
-  /** `write(frame)` sends to the neighbour; hand its frames to the returned `receive`. */
   link(peer, write) {
     this.links.get(peer)?.down();
     const link = { peer, lastCh: 0, reading: new Map(), serving: new Map(), up: !this.retired, turns: 0, flight: 0, budget: CHUNK, quickest: Infinity };
@@ -242,7 +196,7 @@ export class Node {
     if (type === 'close') { link.serving.delete(ch); this.#stopServing(reader); return this.#pump(link); }
     if (type !== 'ack') return;
     const [epoch, done] = args;
-    if (reader.over || epoch !== reader.epoch) return; // about the writer's earlier life
+    if (reader.over || epoch !== reader.epoch) return;
     while (reader.inflight[0]?.[0] <= done) this.#landed(link, reader, reader.inflight.shift());
     reader.onDone?.(done);
     this.#pump(link);
@@ -250,7 +204,7 @@ export class Node {
 
   #landed(link, reader, [, bytes, sent]) {
     reader.flight -= bytes;
-    if (reader.rank === 0) return; // the addressee may take its time
+    if (reader.rank === 0) return;
     const full = link.flight > link.budget / 2, took = this.now() - sent;
     link.flight -= bytes;
     link.quickest = Math.min(link.quickest, took);
@@ -279,7 +233,6 @@ export class Node {
     sub.link?.post(['ack', sub.ch, sub.epoch, pos]);
   }
 
-  // ── serving ────────────────────────────────────────────────────────────────
 
   #serve(link, ch, name, from = {}) {
     const [owner, own] = split(name), mine = owner === this.id, addressed = own.startsWith('to/');
@@ -287,7 +240,7 @@ export class Node {
     const copy = mine ? undefined : this.#copy(name, from);
     const feed = copy?.feed ?? this.feed(own);
     const agrees = feed.agrees(from);
-    if (mine && !agrees && from.epoch === feed.epoch) { // this node's disk went back in time
+    if (mine && !agrees && from.epoch === feed.epoch) {
       feed.epoch = this.mint();
       this.#write({ renew: own, epoch: feed.epoch });
     }
@@ -309,13 +262,12 @@ export class Node {
     this.#pump(link);
   }
 
-  /** This node's copy of another's feed, reaching back at least as far as this reader needs. */
   #copy(name, from) {
     const relay = split(name)[1].startsWith('to/'), held = this.copies.get(name);
     if (held) {
       const { feed, sub } = held, need = feed.agrees(from) ? from.after : 0;
       if (need >= feed.floor) return held;
-      const { link } = sub; // an older reader than any so far: read it again from there
+      const { link } = sub;
       feed.restart(feed.epoch, need);
       feed.floorMark = need ? from.mark : undefined;
       this.#leave(sub);
@@ -340,7 +292,6 @@ export class Node {
     return copy;
   }
 
-  // A second route may still be draining the same addressed feed.
   #ackCopy(copy) {
     let through = copy.feed.head;
     for (const reader of copy.readers) {
@@ -365,13 +316,12 @@ export class Node {
     this.copies.delete(copy.name);
   }
 
-  /** Entries are chosen when there is room to send them: what was superseded meanwhile never goes. */
   #pump(link) {
     if (link.pumping) return;
     link.pumping = true;
     queueMicrotask(() => {
       link.pumping = false;
-      for (const rank of [0, 1, 2]) { // messages, then what is live, then files
+      for (const rank of [0, 1, 2]) {
         for (let more = true; more;) {
           const waiting = [...link.serving.values()].filter(reader => reader.rank === rank).sort((a, b) => a.turn - b.turn || a.ch - b.ch);
           more = false;
@@ -383,7 +333,7 @@ export class Node {
 
   #step(link, reader) {
     const { feed, copy, first } = reader;
-    if (!link.up || (copy && copy.head === undefined)) return false; // a copy nothing has arrived for yet
+    if (!link.up || (copy && copy.head === undefined)) return false;
     const over = reader.over || reader.epoch !== feed.epoch || reader.pos < feed.floor;
     if (!over && !first && reader.pos >= feed.head) return false;
     if (over) {

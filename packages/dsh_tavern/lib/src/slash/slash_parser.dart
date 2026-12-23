@@ -1,5 +1,3 @@
-// Fixed default (non-strict) SlashCommandParser delimiter state, not a global
-// backslash-parity lexer. Port source is identified by slash_language.dart.
 part of 'slash_language.dart';
 
 class SlashParser {
@@ -20,8 +18,6 @@ class SlashParser {
 
   void _consumed() {
     _work++;
-    // Keep at most the last consumed code unit pending. This recognizes each
-    // complete brace pair without rescanning the entire prefix at a pipe.
     while (_macroScan + 1 < _index) {
       if (text.startsWith('{{', _macroScan)) {
         _macroDepth++;
@@ -152,7 +148,6 @@ class SlashParser {
       } else if (_symbol('/')) {
         final command = await _command(injectPipe);
         commands.add(command);
-        // The special break node does not consume the pending || setting.
         if (command.name != 'break') injectPipe = true;
       } else {
         while (!_end()) {
@@ -198,7 +193,6 @@ class SlashParser {
         _take(2);
         levels--;
         if (levels == 0) return;
-        // A completed child returns to the parent's unconditional take().
         _take();
       } else if (_symbol('/*')) {
         _take(2);

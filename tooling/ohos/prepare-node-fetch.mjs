@@ -1,5 +1,3 @@
-// OHOS build input only. Composes the unchanged, already accepted O7a body fix
-// with O5 abort-reason preservation. Does not modify runtime/ohos/node/.
 import { createHash } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -56,7 +54,6 @@ async function replaceFile(filename, bytes) {
   finally { await rm(temporary, { force: true }); }
 }
 
-// Verify every bundled transitive source before writing, not only the two leaves.
 const currentExpected = before.body === pins.bodyBefore ? pins.bundleOriginal
   : before.index === pins.indexBefore ? pins.bundleFormdata : pins.bundleAfter;
 await generate(currentExpected);

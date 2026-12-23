@@ -16,39 +16,27 @@ fn count(n: usize, noun: &str) -> String {
     format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
 }
 
-fn activity(data: &[Value], width: u16, accent: Color) -> Lines {
+fn activity(data: &Value, selected: &Value, width: u16, accent: Color) -> Lines {
     let mut lines = vec![
         Line::from("Activity".bold().fg(accent)),
-        "Room and task status".gray().into(),
+        string(&selected["label"]).gray().into(),
         Line::default(),
     ];
-    if data.is_empty() {
-        lines.push("No activity yet".dark_gray().into());
+    if let Some(error) = selected["error"].as_str() {
+        lines.push("Unavailable".light_yellow().into());
+        lines.push(error.to_owned().into());
     }
-    for item in data {
-        let (state, color) = match item["state"].as_str() {
-            Some("doing") => ("Working", Color::LightGreen),
-            Some("need") => ("Waiting", Color::LightYellow),
-            Some("done" | "Done") => ("Done", Color::Green),
-            Some("Paused") => ("Paused", Color::LightYellow),
-            _ => ("Open", Color::Gray),
-        };
-        let mut line = Line::from(state.fg(color).bold());
-        if item["by"].is_string() {
-            let name = string(&item["by"]);
-            if line.width() + 3 + Span::raw(&name).width() <= width as usize {
-                line.push_span(format!(" · {name}"));
-            } else {
-                lines.push(line);
-                line = name.into();
-            }
-        }
-        lines.push(line);
-        if item["task"].is_string() {
-            lines.push(string(&item["task"]).into());
-        }
-        lines.push(string(&item["room"]).gray().into());
-        lines.push(Line::default());
+    for item in data["activity"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a["host"] == selected["value"])
+    {
+        let (icon, state, color) = layouts::status(item);
+        lines.push(Line::from(vec![
+            format!("{icon} {state}  ").fg(color),
+            string(&item["label"]).into(),
+        ]));
     }
     lines
         .into_iter()
@@ -56,9 +44,9 @@ fn activity(data: &[Value], width: u16, accent: Color) -> Lines {
         .collect()
 }
 
-fn rooms(f: &mut Frame, area: Rect, m: &Menu, accent: Color, hit: &mut Vec<(Rect, usize)>) {
+fn device_list(f: &mut Frame, area: Rect, m: &Menu, accent: Color, hit: &mut Vec<(Rect, usize)>) {
     let row = |y| Rect::new(area.x, area.y + y, area.width, 1);
-    f.render_widget("Rooms".bold().fg(accent), row(0));
+    f.render_widget("Devices".bold().fg(accent), row(0));
     editor(f, row(1), &m.edit, false, " ", accent, !m.vim);
     let rows = m.data["rows"].as_array().unwrap();
     let step = if area.height >= 7 { 2 } else { 1 };
@@ -85,7 +73,7 @@ fn rooms(f: &mut Frame, area: Rect, m: &Menu, accent: Color, hit: &mut Vec<(Rect
         ));
     }
     if m.matches.is_empty() {
-        f.render_widget("No matching rooms".gray(), row(2));
+        f.render_widget("No matching devices".gray(), row(2));
     }
 }
 
@@ -100,7 +88,7 @@ pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usi
     let layout = data["layout"].as_str().unwrap_or("E");
     let name = match layout {
         "A" => "Device clusters",
-        "B" => "Room hub",
+        "B" => "Device hub",
         "D" => "Agent matrix",
         _ => "Honeycomb",
     };
@@ -120,7 +108,7 @@ pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usi
         .gray(),
     ]);
     let legend = Line::from(vec![
-        " Lead   ".fg(accent),
+        " Ready   ".fg(accent),
         " Working   ".light_green(),
         " Waiting".light_yellow(),
     ]);
@@ -154,32 +142,28 @@ pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usi
                 .border_style(Color::DarkGray),
             center,
         );
-        rooms(f, left, m, accent, hit);
+        device_list(f, left, m, accent, hit);
         (
             center.inner(Margin::new(2, 0)),
             right.inner(Margin::new(1, 0)),
         )
     } else {
         let n = (body.height / 3).max(3);
-        rooms(f, Rect { height: n, ..body }, m, accent, hit);
+        device_list(f, Rect { height: n, ..body }, m, accent, hit);
         (
             Rect::new(body.x, body.y + n, body.width, body.height - n),
             Rect::default(),
         )
     };
-    let room = m
+    let selected = m
         .matches
         .get(m.select)
         .map(|&i| &m.data["rows"][i])
         .unwrap_or(&Value::Null);
-    let board = layouts::Board {
-        devices,
-        room,
-        accent,
-    };
+    let board = layouts::Board { devices, accent };
     let width = center.width as usize;
     let activity_width = if wide { right.width } else { center.width };
-    let mut events = activity(data["activity"].as_array().unwrap(), activity_width, accent);
+    let mut events = activity(data, selected, activity_width, accent);
     let map = if details && !wide {
         std::mem::take(&mut events)
     } else {
@@ -225,9 +209,7 @@ pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usi
     let hint = if !m.vim {
         "Type to filter   Esc back".to_string()
     } else {
-        format!(
-            "v layout   i {info}{page}   j/k move   Enter open   n new room   / filter   Esc back"
-        )
+        format!("v layout   i {info}{page}   j/k move   / filter   Esc back")
     };
     f.render_widget(hint.gray(), Rect::new(a.x, a.bottom() - 1, a.width, 1));
     max

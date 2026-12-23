@@ -16,7 +16,6 @@ LLVM_VERSION = '23.1.1'
 LLVM_SOURCE_SHA256 = 'ebe9be46fe8756d58c5b198ffad0fa2a766257add81a4dc52179bfacc7888ee6'
 TARGET = 'aarch64-linux-ohos'
 TRIPLE = 'aarch64-unknown-linux-ohos'
-# The runtimes build reads only these trees; the rest of llvm-project is about 2 GB of tests and tools.
 SOURCE_TREES = ('cmake', 'compiler-rt', 'libc', 'libcxx', 'libcxxabi', 'libunwind',
                 'llvm/cmake', 'llvm/utils/llvm-lit', 'runtimes', 'third-party')
 
@@ -79,7 +78,6 @@ def main():
         f'-DCMAKE_AR={tools / "llvm-ar"}', f'-DCMAKE_NM={tools / "llvm-nm"}',
         f'-DCMAKE_RANLIB={tools / "llvm-ranlib"}',
         f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags}', f'-DCMAKE_ASM_FLAGS={flags}',
-        # Nothing can link for the target before these libraries exist.
         '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY',
         '-DLLVM_ENABLE_RUNTIMES=compiler-rt;libunwind;libcxxabi;libcxx',
         '-DLLVM_INCLUDE_TESTS=OFF', '-DLLVM_INCLUDE_DOCS=OFF',
@@ -91,7 +89,6 @@ def main():
         '-DLIBUNWIND_INCLUDE_TESTS=OFF',
         '-DLIBCXXABI_ENABLE_SHARED=OFF', '-DLIBCXXABI_USE_COMPILER_RT=ON', '-DLIBCXXABI_USE_LLVM_UNWINDER=ON',
         '-DLIBCXXABI_HERMETIC_STATIC_LIBRARY=ON', '-DLIBCXXABI_INCLUDE_TESTS=OFF',
-        # The static try-compile cannot tell this is missing from the SDK libc; libc++abi then falls back to a weak reference.
         '-DLIBCXXABI_HAS_CXA_THREAD_ATEXIT_IMPL=OFF',
         '-DLIBCXX_ENABLE_SHARED=OFF', '-DLIBCXX_USE_COMPILER_RT=ON', '-DLIBCXX_HAS_MUSL_LIBC=ON',
         '-DLIBCXX_CXX_ABI=libcxxabi', '-DLIBCXX_HERMETIC_STATIC_LIBRARY=ON',
@@ -109,7 +106,6 @@ def main():
                         'install-cxxabi', 'install-cxx'],
                        env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
 
-    # The layout the OHOS clang driver searches: resource dir for builtins, -L/-stdlib++-isystem for the rest.
     install = work / 'install'
     resource = output / 'clang-resource'
     target_lib = resource / 'lib' / TARGET

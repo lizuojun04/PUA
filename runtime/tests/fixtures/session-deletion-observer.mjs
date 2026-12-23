@@ -1,4 +1,3 @@
-// Local test-only gates around the real Host deletion hook, never a replacement seam.
 export const inject = ['sessionPersistence', 'webServer', 'agents', 'sessions'];
 export function apply(ctx) {
   const storage = ctx.sessionPersistence;
@@ -7,8 +6,6 @@ export function apply(ctx) {
   const create = storage.create;
   storage.create = async function (...args) {
     const writer = await create.apply(this, args);
-    // Hold the existing batching window, so the first deletion is deterministically pre-durable.
-    // drainLive/flush/close are the original methods and still perform every real write.
     writer.drainPaused = true;
     return writer;
   };
@@ -28,7 +25,6 @@ export function apply(ctx) {
     const agent = ctx.agents.get(id);
     try {
       return await original.call(seam, id, {...hooks, dispose: async (sessionId, options) => {
-        // Gate the real disposal point: the fence is already held and no agent is torn down yet.
         if (gate) {
           gate.entered = true;
           await gate.promise;

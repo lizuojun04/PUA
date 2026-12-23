@@ -133,8 +133,6 @@ export function unpack(bytes) {
       maxMetaEntrySize: 1024 * 1024,
       onReadEntry: (entry) => {
         const path = entry.path;
-        // Match the eventual extraction target. Directory suffixes share an unsuffixed target;
-        // Empty segments and Windows filename rules can alias another name after extraction.
         const target = entry.type === 'Directory' && path.endsWith('/') ? path.slice(0, -1) : path;
         const targetKey = target.toLowerCase();
         if (
@@ -176,7 +174,6 @@ export function unpack(bytes) {
       if (!stopped) resolve({ files, size: total });
     });
     try {
-      // Bound decompression before parsing; compressed bombs never expand without limit.
       const tar = gunzipSync(bytes, { maxOutputLength: MAX_BYTES + 16 * 1024 * 1024 });
       parser.end(tar);
     } catch (e) {
@@ -216,7 +213,6 @@ export function scan(files, pkg) {
       )
     )
       add('network', path);
-    // Dynamic destinations cannot be proven workspace-contained by text scanning.
     if (
       /\b(?:writeFile(?:Sync)?|appendFile(?:Sync)?|createWriteStream|mkdir(?:Sync)?|rm(?:Sync)?|unlink(?:Sync)?|rename(?:Sync)?|copyFile(?:Sync)?)\s*\(/.test(
         source,

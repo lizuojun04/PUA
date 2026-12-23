@@ -1,5 +1,3 @@
-// Diagnostic only: lawful elapsed time can invalidate a test's fixed-time
-// expectation. This does not assert a Worker defect or a historical failure.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { resetBetaCache } from '../src/beta';
@@ -55,13 +53,12 @@ describe('market test reference-time boundary', () => {
       const pair = catalog();
       const upstream = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
         Response.json(String(input).endsWith('index.json') ? pair.index : pair.sidecar));
-      // Separate source URLs prevent the real module's memory snapshot crossing cases.
       const { env } = makeEnv({ MARKET_SOURCE_URL: `https://example.com/clock-diagnostic-${elapsed}/` });
       const first = await run(env, '/market/index.json');
       expect(first.status).toBe(200);
       expect(first.headers.get('cache-control')).toBe('public, max-age=600');
       expect(upstream).toHaveBeenCalledTimes(2);
-      clock.mockReturnValue(t0 + elapsed); // one controlled, forward-only time change
+      clock.mockReturnValue(t0 + elapsed);
       const second = await run(env, '/market/index.json');
       expect(second.status).toBe(200);
       expect(upstream).toHaveBeenCalledTimes(2);
@@ -94,8 +91,8 @@ describe('download test day-reference boundary', () => {
       });
       const routes = ['cn', 'global', 'github'];
       expect((await run(env, '/download/get?via=cn&v=0.9.8')).status).toBe(302);
-      expect(downloads.points).toHaveLength(1); // real waitUntil work has settled
-      clock.mockReturnValue(t0 + 1); // no wall-clock sleep or production interval change
+      expect(downloads.points).toHaveLength(1);
+      clock.mockReturnValue(t0 + 1);
       for (const route of routes.slice(1)) {
         expect((await run(env, `/download/get?via=${route}&v=0.9.8`)).status).toBe(302);
       }
@@ -109,7 +106,6 @@ describe('download test day-reference boundary', () => {
       const originalTestExpectation = routes.map(() => statsDay());
       if (crossing) expect(dates).not.toEqual(originalTestExpectation);
       else expect(dates).toEqual(originalTestExpectation);
-      // No assertion about different random salts or HMAC collision probability.
     });
   }
 });

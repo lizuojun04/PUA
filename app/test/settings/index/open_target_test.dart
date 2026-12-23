@@ -1,7 +1,3 @@
-// A ui.json or native plugin `open` target that named a settings card of
-// 全部功能 before the cards moved to 设置 still opens the same page: every
-// such id resolves through the settings index.
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/engine_settings/runtime_settings_pages.dart';

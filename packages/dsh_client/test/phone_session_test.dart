@@ -24,8 +24,6 @@ const _confirmed = DshPhoneResult(
   message: '用户已确认',
 );
 
-// This test adapter is not native authorization evidence. HTTP uses real Linux
-// sockets; the production data pump, ownership and timer paths execute unchanged.
 class _Native implements DshPhoneNative {
   _Native(this.owner);
   final DshPhoneOwner owner;
@@ -118,7 +116,7 @@ class _Fixture {
       Object answer;
       switch (req.uri.path.split('/').last) {
         case 'next':
-          if (nextCount++ > 0) return; // Real long poll; session.close owns its socket.
+          if (nextCount++ > 0) return;
           answer = {'v': 1, 'request': request};
         case 'claim':
           answer = {'request': request, 'executionNonce': _nonce};
@@ -328,8 +326,6 @@ void main() {
         await sub.cancel();
         expect(f.native.continued, 0);
         expect(f.native.retired, 1);
-        // HttpClient has its own periodic pool bookkeeping. Bind this check
-        // to callback timers, rather than misreporting unrelated SDK timers.
         final owned = timers.where((timer) => origins[timer]!.contains('DshPhoneSession._pump')).toList();
         print(
           jsonEncode({

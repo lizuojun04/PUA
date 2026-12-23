@@ -1,10 +1,3 @@
-// The QR encoder against libqrencode 4.1.1: same text, level and byte mode
-// must give the same module matrix (libqrencode picks its mask with its own
-// penalty arithmetic, so the match is checked against all eight masks; the
-// mask the encoder picks itself is checked separately).
-//
-// Fixtures: python3 test/share/fixtures/make_qr_fixtures.py > test/share/fixtures/qr_libqrencode.json
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -56,7 +49,6 @@ void main() {
     final code = QrCode.encode('https://github.com/lizuojun04/PUA');
     expect(code.version, 3);
     expect(code.ecc, QrEcc.medium);
-    // Finder corners: dark outer ring, light separator.
     for (final (x, y) in [(0, 0), (code.size - 1, 0), (0, code.size - 1)]) {
       expect(code.isDark(x, y), isTrue);
     }

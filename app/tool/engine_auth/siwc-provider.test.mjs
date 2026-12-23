@@ -700,8 +700,6 @@ test('catalog and explicitly rejected inference recover in the same call with on
     if (headers.Authorization === 'Bearer ' + fakeToken) {
       if (++denied === 2) bothRejected.resolve()
       await bothRejected.promise
-      // Catalog is read-only; a bare 401 is sufficient to renew. Inference
-      // requires explicit invalid_token so an ambiguous failure isn't replayed.
       return listing ? new Response(null, { status: 401 })
         : Response.json({ error: { code: 'invalid_token' } }, { status: 401 })
     }

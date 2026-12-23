@@ -14,7 +14,7 @@ import { history, sessionRows, pickWorkspace, browse, handoff, respond } from '.
 import { trajectory } from './navigation.js';
 import { agents, channels, mcp, login, launchArgs } from './manage.js';
 import { hive, setHiveLayout } from './hive.js';
-import { hosts, hiveLinks, dashboard, jobs, profiles } from './work.js';
+import { hosts, profiles } from './work.js';
 
 export const commands = {
   new: 'Start a new chat',
@@ -51,14 +51,9 @@ export const commands = {
   images: 'Attach or remove images',
   diff: 'Inspect changes',
   tools: 'Expand or collapse tools',
-  dashboard: 'All hosts, chats and jobs',
   host: 'Switch host',
   hosts: 'Manage SSH hosts',
-  jobs: 'Run and manage jobs',
-  logs: 'Job logs',
-  hive: 'Multi-agent collaboration',
-  links: 'Background Hive links',
-  tasks: 'Hive tasks',
+  hive: 'Agent status across devices',
   ...sessionTools,
   open: 'Open window or split',
   layout: 'Save tmux layout',
@@ -307,20 +302,12 @@ export async function command(app, name, arg) {
       return channels(app);
     case 'mcp':
       return mcp(app);
-    case 'links':
-      return hiveLinks(app);
-    case 'dashboard':
-      return dashboard(app);
     case 'host':
     case 'hosts':
       return hosts(app, name === 'hosts', arg);
-    case 'logs':
-    case 'jobs':
-      return jobs(app, arg);
-    case 'tasks':
     case 'hive':
       if (name === 'hive' && arg) await setHiveLayout(app, arg.trim().toUpperCase());
-      return hive(app, name === 'tasks');
+      return hive(app);
     case 'files':
       return browse(app);
     case 'images': {

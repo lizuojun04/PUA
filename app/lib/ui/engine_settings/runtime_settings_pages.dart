@@ -1,10 +1,3 @@
-// 「Agent 循环」 and 「命令执行」: the parallel tool-call cap of `agent-loop` and
-// the shell executor's limits (`bash-sandbox`, or `pwsh-sandbox` on Windows
-// hosts), with the copy of `dsh-client-ui-settings-agent-loop` / `-shell`.
-// The agent loop page also holds what shapes every turn's prompt: the
-// persona around the system prompt (`system-prompt`, no official page) and
-// whether the skills that offer action cards are listed (`action-cards`).
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';

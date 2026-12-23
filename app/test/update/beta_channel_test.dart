@@ -1,6 +1,3 @@
-// Builds with a channel token include go.chimneys.ai/beta in their checks
-// and download from it with the token; the token never goes anywhere else.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -28,7 +25,6 @@ const _githubFeed = 'https://github.com/lizuojun04/PUA/releases/latest/download/
 
 final _bytes = utf8.encode('PK pretend this is the 1.2.0 beta for arm64');
 
-/// What scripts/publish-release.sh puts at beta/update.json.
 String _manifest({List<int>? apk}) => jsonEncode({
   'schema': 1,
   'version': '1.2.0+10261200',
@@ -46,13 +42,11 @@ String _manifest({List<int>? apk}) => jsonEncode({
   },
 });
 
-/// A route that answers only with the token, like the Worker.
 Route _guarded(Route inner) => (url, headers) {
   if (headers['authorization'] != _auth) return textResponse('Unauthorized', status: 401);
   return inner(url, headers);
 };
 
-/// Every request that carried the token went to the channel.
 void _expectTokenOnlyOnChannel(FakeHttp http) {
   for (final (url, headers) in http.requests) {
     final carries = headers.values.any((v) => v.contains(_token));

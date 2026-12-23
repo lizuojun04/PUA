@@ -1,13 +1,8 @@
-// The quiet filter capsule used where a filter has too
-// many options for a SegmentedPill (plugin categories, phone brands).
-
 import 'package:flutter/material.dart';
 
 import '../../feel/feel.dart';
 import 'pressable.dart';
 
-/// 筛选胶囊:未选是很淡的底,选中是墨色实心(筛选不是主操作,不用品牌色)。
-/// 放在横向滚动的一行里,彼此间距 8。
 class CapsuleChoiceChip extends StatelessWidget {
   const CapsuleChoiceChip({
     super.key,
@@ -21,7 +16,6 @@ class CapsuleChoiceChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onSelected;
 
-  /// A small mark before the label, for a capsule of another kind in the row.
   final IconData? icon;
 
   @override
@@ -32,8 +26,6 @@ class CapsuleChoiceChip extends StatelessWidget {
     return Pressable(
       behavior: HitTestBehavior.translucent,
       child: Theme(
-        // The chip's Material paints canvasColor under the fill; in dark mode
-        // that opaque canvas hides the card the 7% white should sit on.
         data: dark ? theme.copyWith(canvasColor: Colors.transparent) : theme,
         child: ChoiceChip(
           label: Text(label),

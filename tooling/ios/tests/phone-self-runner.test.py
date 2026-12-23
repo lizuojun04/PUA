@@ -168,7 +168,6 @@ class PhoneAppleHandshake(unittest.TestCase):
     def test_model_plan_cannot_invoke_private_activation_or_choose_return_target(self):
         with tempfile.TemporaryDirectory(prefix='phone-operation-') as temporary:
             temporary = Path(temporary)
-            # The actual Foundation-only request envelope, without UIKit views.
             source = (ROOT / 'app/ios/Runner/IOSPhoneActions.swift').read_text()
             request = source[source.index('struct IOSPhoneRequest:'):source.index('struct IOSPhoneOutcome')]
             request_file = temporary / 'request.swift'
@@ -191,8 +190,6 @@ class PhoneAppleHandshake(unittest.TestCase):
 
 
 def load_tests(loader, tests, pattern):
-    # This is the existing macOS CI entry point. Include the real portable
-    # collector/build-input suite so notice publication is an automatic gate.
     path = ROOT / 'tooling/ios/phone-self-runner/tests/test_build_inputs.py'
     spec = importlib.util.spec_from_file_location('phone_native_build_inputs', path)
     inputs = importlib.util.module_from_spec(spec)

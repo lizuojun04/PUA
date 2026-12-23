@@ -7,7 +7,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// What the engine reported for a real interrupted bash call.
 final _fixture = jsonDecode(
   File('../packages/dsh_client/test/fixtures/lifecycle-real-unknown.json').readAsStringSync(),
 ) as Map<String, dynamic>;

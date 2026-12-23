@@ -1,20 +1,3 @@
-// The diagnostics bundle, one ZIP a user can attach to a
-// bug report. Gathered into a [DiagnosticsSnapshot] first, so the archive
-// itself is built by pure functions (and tested as such).
-//
-//   pua-diagnostics-20261024-153012.zip
-//   ├── summary.json       app and DSH versions, device, Android, runtime
-//   │                      manifest, engine state, connection kind
-//   ├── settings.json      app settings, secrets reduced to "set or not"
-//   ├── system-ime.json    input-method evidence, only when the person agreed
-//   ├── crash.json         the last crash classification (when there is one)
-//   ├── app-evidence.json  bounded failure evidence the native side kept
-//   ├── engine.log         recent engine output
-//   ├── failure.log        output around the last failure (when there is one)
-//   └── app-errors.json    the app's own error log (when there are errors)
-//
-// Every string goes through `redactDiagnostics` on the way in.
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -36,10 +19,8 @@ import 'system_ime_diagnostics.dart';
 import 'system_ime_evidence.dart';
 import 'zip_writer.dart';
 
-/// Most engine log lines a bundle carries (the native in-memory log's size).
 const diagnosticsLogLines = 2000;
 
-/// Everything a bundle is made of, read from the app and Android.
 class DiagnosticsSnapshot {
   const DiagnosticsSnapshot({
     required this.at,
@@ -61,11 +42,8 @@ class DiagnosticsSnapshot {
   final AppSettings settings;
   final NativeDiagnostics native;
 
-  /// A current local status sample; notReady means no observation, not disabled.
   final PhoneStatus phone;
 
-  /// Last observed connection state and remote link stage; may be stale.
-  /// `not_observed` means no active observation is currently retained.
   final Map<String, Object?> connection;
   final Map<String, Object?> performance;
   final VoiceMode voiceMode;
@@ -73,15 +51,12 @@ class DiagnosticsSnapshot {
   final List<String> failureLog;
   final List<AppErrorRecord> appErrors;
 
-  /// Only a deliberate manual publication/export includes retained opt-in evidence.
   final SystemImeEvidence? systemIme;
 }
 
 abstract final class DiagnosticsBundle {
   static const mime = 'application/zip';
 
-  /// `pua-diagnostics-20261024-153012.zip` (ASCII: it travels through
-  /// share targets and mail clients).
   static String fileName(DateTime at) {
     String two(int n) => n.toString().padLeft(2, '0');
     return 'pua-diagnostics-${at.year}${two(at.month)}${two(at.day)}-'
@@ -127,7 +102,6 @@ abstract final class DiagnosticsBundle {
     };
   }
 
-  /// The app's settings; the API key only as whether one is set.
   static Map<String, Object?> settingsSummary(AppSettings s) => {
     'hasApiKey': s.hasApiKey,
     'customProviders': s.customProviderIds.length,
@@ -142,9 +116,6 @@ abstract final class DiagnosticsBundle {
     'visualReplies': s.visualReplies,
   };
 
-  /// The native crash classification: the last unexpected exit and, when it
-  /// is a different one, the main profile's last failure. Null without
-  /// either.
   static Map<String, Object?>? crash(RuntimeStatus status) {
     final latest = status.failure;
     final main = status.mainFailure;
@@ -169,7 +140,6 @@ abstract final class DiagnosticsBundle {
     'diagnostics': f.diagnostics,
   };
 
-  /// The archive's files, every string redacted.
   static List<ZipEntry> entries(DiagnosticsSnapshot s) {
     const json = JsonEncoder.withIndent('  ');
     ZipEntry text(String name, String body) => ZipEntry(name, utf8.encode(body));
@@ -195,8 +165,6 @@ abstract final class DiagnosticsBundle {
   static Uint8List build(DiagnosticsSnapshot s) => buildZip(entries(s), modified: s.at);
 }
 
-/// Reads a [DiagnosticsSnapshot] from the app's state and Android. Every
-/// source is optional: a part that can't be read is left out.
 Future<DiagnosticsSnapshot> collectDiagnostics(Ref ref, DateTime at, {bool includeSystemIme = false}) async {
   final runtime = ref.read(localRuntimeProvider);
   final logs = ref.read(localRuntimeLogsProvider);
@@ -216,8 +184,6 @@ Future<DiagnosticsSnapshot> collectDiagnostics(Ref ref, DateTime at, {bool inclu
 
   final native = await attempt(channel.info, const NativeDiagnostics());
   final phone = await attempt(() => ref.read(phoneChannelProvider).status(), const PhoneStatus.notReady());
-  // The log file outlives the app process; the in-memory log is the
-  // fallback (and what tests see).
   var engineLog = await attempt(channel.engineLog, const <String>[]);
   if (engineLog.isEmpty) {
     engineLog = await attempt(() => bridge.logs(lines: diagnosticsLogLines), logs);

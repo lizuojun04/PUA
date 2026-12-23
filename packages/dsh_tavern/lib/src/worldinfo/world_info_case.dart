@@ -1,8 +1,3 @@
-// Limited default lowercase for world-info plaintext matching.
-// Unicode SpecialCasing supplies U+0130 and Final_Sigma; context properties
-// come from the runtime. Five UnicodeData ranges add Cherokee, Mtavruli and
-// Adlam; other mappings retain the runtime's existing lowercase.
-// This is not a complete, version-pinned JavaScript lowercase implementation.
 // https://www.unicode.org/Public/17.0.0/ucd/SpecialCasing.txt
 // https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt
 // https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G33992
@@ -18,8 +13,6 @@ String lowercaseWorldInfoPlain(String text) {
     return text.toLowerCase();
   }
 
-  // Keep original UTF-16 offsets: no encoding, normalization or reconstruction
-  // of unpaired surrogates. Context is always read from the original input.
   final output = StringBuffer();
   var plainStart = 0;
   var offset = firstSpecial;
@@ -108,7 +101,6 @@ _CaseContext _classifyCaseContext(String text, int start, int end) {
     return _CaseContext.boundary;
   }
   final token = text.substring(start, end);
-  // These properties overlap (for example U+0345); Case_Ignorable must win.
   if (_caseIgnorable.hasMatch(token)) return _CaseContext.ignored;
   if (_cased.hasMatch(token)) return _CaseContext.cased;
   return _CaseContext.boundary;

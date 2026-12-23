@@ -1,6 +1,3 @@
-// A field's 粘贴: Android reads Flutter's clipboard untouched; HarmonyOS goes through the
-// system's paste button, says what came of it once, and lets go when the field goes.
-
 import 'dart:async';
 
 import 'package:dsh_app/ui/common/field_paste.dart';

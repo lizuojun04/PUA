@@ -1,4 +1,3 @@
-// Ordinary controlled cancellation: real Native writes and original public Promises.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -70,7 +69,7 @@ const methods = ['beginWholeOutput', 'writeWholeOutput', 'closeWholeOutput', 'st
 const calls = [], restorers = [], leaseIds = new Map();
 function nativeInput(method, args) {
   if (!leaseIds.has(args[0])) leaseIds.set(args[0], leaseIds.size + 1);
-  const input = { leaseId: leaseIds.get(args[0]) }; // opaque ordinal; no FD or ticket exposed
+  const input = { leaseId: leaseIds.get(args[0]) };
   if (method === 'beginWholeOutput') Object.assign(input, { relative: args[1], policy: args[2], priorMode: args[3], createIfAbsent: args[4] });
   if (method === 'writeWholeOutput') input.content = bytesIdentity(args[1]);
   return input;
@@ -86,8 +85,6 @@ try {
       try { value = Reflect.apply(original, this, args); }
       catch (error) { row.outcome = { status: 'threw', error: errorValue(error) }; throw error; }
       row.outcome = { status: 'returned', value: plain(value) };
-      // Only after the real first successful write returns, enqueue one ordinary
-      // cancellation request. Never replace the original result or native call.
       if (method === 'writeWholeOutput' && armed && !armed.scheduled && Number.isInteger(value) && value > 0) {
         const state = armed;
         state.scheduled = true;

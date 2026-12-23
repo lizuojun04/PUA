@@ -9,7 +9,6 @@ class WhisperMelTest {
         val shift = 100
         for (onset in listOf(359, 360, 361)) {
             val audio = FloatArray(WhisperMel.SAMPLES)
-            // Repeat the same onset away from the leading padding, with the same 160-sample hop alignment.
             for (start in listOf(onset, onset + shift * 160)) {
                 for (i in 0 until 400) audio[start + i] = (400 - i) / 400f
             }

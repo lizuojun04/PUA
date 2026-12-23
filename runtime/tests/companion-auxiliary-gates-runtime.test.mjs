@@ -1,7 +1,3 @@
-// Actual 0.3 title executor and BasicCompactionEngine, with real Cordis,
-// Session/Store/Data/Projections, token meter and LlmRuntime. Only the model
-// adapter and Agent shape are controlled. This invokes the summarization hook,
-// not the automatic pressure/replacement transaction or a physical provider.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -68,8 +64,6 @@ async function fixture(t) {
   const title = () => titles.executeSessionTitleLlm(ctx, titleConfig, { session, route, signal }, 'controlled-title-provider', {
     system: 'Produce a title', input: 'ordinary source message', messageSeqs: [event.seq], selectReasoningEffort: () => undefined,
   });
-  // The independent prefix is intentional: a Session-owned quarantine must
-  // block summarization even when its freshly rebuilt Messages have no tags.
   const input = { messages: [user('detached replay prefix')] };
   const summarize = () => ctx.compaction.summarize(input, agent, signal);
   const history = () => store.appendPluginRecord(session, 'plugin:pua/companion-recall', { v: 1 });

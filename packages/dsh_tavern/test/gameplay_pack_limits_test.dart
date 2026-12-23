@@ -12,15 +12,12 @@ void main() {
   test('pack size accounting precedes inflation and catalog adoption', () async {
     final h = await ScriptFixture.open();
     final original = _zip();
-    // The payloads stay tiny: inconsistent central sizes make any attempted
-    // content read fail, so the specific size error proves metadata preflight.
     final oneLargeFile = _withSizes(original, {'unlisted.bin': 128 * 1024 * 1024 + 1});
     await expectLater(h.engine.importGameplayPack(oneLargeFile), throwsA(_sizeError()));
     final aggregate = _withSizes(original, {'declared.bin': 64 * 1024 * 1024, 'unlisted.bin': 64 * 1024 * 1024});
     await expectLater(h.engine.importGameplayPack(aggregate), throwsA(_sizeError()));
     expect(await h.engine.listGameplayPacks(), isEmpty);
 
-    // A dishonest smaller size must still hit archive's actual decode limit.
     final understated = _withSizes(original, {'declared.bin': 1});
     expect(() => decodeGameplayPack(understated), throwsA(isA<ArchiveException>()));
     h.expectNoGeneration();
@@ -39,8 +36,6 @@ void main() {
     final header = _centralHeader(link, 'unlisted.bin');
     view.setUint16(header + 4, (3 << 8) | 20, Endian.little);
     view.setUint32(header + 38, 0xa1ff << 16, Endian.little);
-    // ZipDecoder normally reads a link target before invoking its callback.
-    // Its deliberately broken CRC would otherwise hide the symlink rejection.
     view.setUint32(header + 16, view.getUint32(header + 16, Endian.little) ^ 1, Endian.little);
     expect(
       () => decodeGameplayPack(link),
@@ -123,7 +118,6 @@ Uint8List _withSizes(Uint8List original, Map<String, int> sizes) {
   return bytes;
 }
 
-// These fixtures are small, non-ZIP64 archives with no archive comment.
 int _centralHeader(Uint8List bytes, String name) {
   final view = ByteData.sublistView(bytes);
   var at = view.getUint32(bytes.length - 6, Endian.little);

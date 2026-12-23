@@ -35,15 +35,6 @@ import 'relay_login_sheet.dart';
 import 'ssh_host_form.dart';
 import 'session_backup_page.dart';
 
-/// 远程主机 (a list page): the computers and servers this phone can drive.
-///
-/// From the top: the DSH Remote account (李国宝's ds-harness-remote,
-/// end-to-end encrypted relay, no network setup) — who is signed in, or the
-/// way to sign in; the host in use; the account's hosts; SSH hosts
-/// (self-contained: dsh-app starts `dsh web` over SSH and tunnels to it);
-/// then the connection settings and the rest. Picking a host makes it the
-/// active one; the chat and the session list follow. A host's DSH Web opens
-/// from 网页版, as on every host (dsh_web_launcher.dart).
 class RemoteScreen extends ConsumerStatefulWidget {
   const RemoteScreen({super.key});
 
@@ -55,9 +46,6 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
   @override
   void initState() {
     super.initState();
-    // The account's hosts as they are now: who came online since the list
-    // was read (it is read once at start). Signed out: nothing to do. After
-    // the first frame: providers can't change while the tree builds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(ref.read(hostsProvider.notifier).ready);
@@ -74,7 +62,6 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
           title: l10n.remoteConsole,
           subtitle: 'dsh.r2049.cn',
           allowOpenExternal: true,
-          // Android suspends the page in the background and its connection drops.
           reloadAfterBackground: const Duration(seconds: 60),
         ),
       ),
@@ -84,8 +71,6 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
   Future<void> _use(HostRef host) async {
     final navigator = Navigator.of(context);
     if (ref.read(activeHostProvider) == host) {
-      // Tapping the active host after a failure: confirm trust if that was
-      // the problem, then connect again.
       final failed = ref.read(hostLinkStatusProvider(host)).value?.phase == HostLinkPhase.failed;
       if (!failed) {
         navigator.maybePop();
@@ -100,15 +85,11 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
     if (ok && navigator.mounted) navigator.maybePop();
   }
 
-  /// An offline host may have come online since the list was read: look
-  /// again, then connect, or say it is still offline — or that the look
-  /// failed (the list then still holds the old entry).
   Future<void> _useOffline(RelayHost host) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     await ref.read(relayAccountProvider.notifier).refresh();
     if (!mounted) return;
     final account = ref.read(relayAccountProvider).value;
-    // Signed out meanwhile, or the host left the account: the page shows it.
     final now = account?.hostById(host.id);
     if (account == null || !account.signedIn || now == null) return;
     if (!account.hostsFailed && now.online) {
@@ -125,8 +106,6 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
       );
   }
 
-  /// A host added while this phone has nothing to run on (no runtime, first
-  /// run) is the one to use: take it at once instead of a second tap.
   Future<void> _addSsh() async {
     final saved = await Navigator.of(context)
         .push<SshHostConfig>(MaterialPageRoute(builder: (_) => const SshHostFormPage()));
@@ -193,7 +172,6 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
         SettingsSection(
           title: l10n.remoteConnectionSettings,
           children: [
-            // Only meaningful once there is a host to come back to.
             if (ssh.isNotEmpty || signedIn)
               SettingsSwitchTile(
                 key: const ValueKey('remote-auto-connect'),
@@ -202,7 +180,6 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
                 value: ref.watch(remoteAutoConnectProvider),
                 onChanged: (value) => unawaited(ref.read(remoteAutoConnectProvider.notifier).set(value)),
               ),
-            // Always here: settings search lands on it, signed in or not.
             SettingsSwitchTile(
               key: const ValueKey('remote-compact-history'),
               spot: Spots.remoteCompactHistory,
@@ -243,8 +220,6 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
   }
 }
 
-/// The DSH Remote account, first on the page and on its own: who is signed
-/// in (and the way out), or the sign-in card.
 class _AccountCard extends ConsumerWidget {
   const _AccountCard();
 
@@ -255,12 +230,10 @@ class _AccountCard extends ConsumerWidget {
     final account = async.value ?? const RelayAccountState();
     final user = account.user;
     if (user == null) {
-      // Known before the stored sign-in has been read.
       final available = ref.watch(relayBackendProvider).available;
       final server = account.server;
       return SettingsSection(
         title: 'DSH Remote',
-        // The credit's link takes taps in the margin below it, so it carries it.
         margin: available ? RelayCredit.sectionMargin : kSettingsGroupMargin,
         footer: available
             ? RelayCredit(server: server.isEmpty || server == 'dsh.r2049.cn' ? null : server)
@@ -279,7 +252,6 @@ class _AccountCard extends ConsumerWidget {
         [
           'DSH Remote',
           if (user.provider case final p?) _providerName(p),
-          // A self-hosted server is worth naming; the official one goes without.
           if (account.server.isNotEmpty && account.server != 'dsh.r2049.cn') account.server,
         ].join(' · '),
         maxLines: 1,
@@ -317,8 +289,6 @@ class _AccountCard extends ConsumerWidget {
   }
 }
 
-/// What the chat is talking to right now (only for a remote host), with live
-/// state, the way back to 本机, and the failure with its one fix.
 class _ActiveCard extends ConsumerWidget {
   const _ActiveCard({required this.active});
 
@@ -333,8 +303,6 @@ class _ActiveCard extends ConsumerWidget {
     final name = ref.watch(hostNameProvider(active)) ?? l10n.commonRemoteHost;
     final ssh = active.kind == HostKind.ssh ? ref.watch(hostsProvider).sshById(active.id) : null;
     final error = status.error;
-    // Errors a retry can't fix go to the host's settings (SSH) or the trust
-    // check (relay) instead.
     final needsLogin = active.kind == HostKind.relay && error?.kind == HostLinkErrorKind.notLoggedIn;
     final needsSettings = ssh != null && error != null && !error.retryable;
     final needsTrust =
@@ -342,7 +310,6 @@ class _ActiveCard extends ConsumerWidget {
         (error?.kind == HostLinkErrorKind.hostKeyMismatch || error?.kind == HostLinkErrorKind.hostKeyUnverified);
     void reconnect() => ref.read(remoteConnectionProvider(active).notifier).retry();
     final failed = status.phase == HostLinkPhase.failed && error != null;
-    // No runtime on this phone: 本机 is nowhere to go back to.
     final canGoLocal = ref.watch(localRuntimeProvider.select((s) => !s.status.runtimeMissing));
     return OverviewCard(
       leading: OverviewGlyph(hostKindIcon(active.kind), tint: hostKindTint(active.kind)),
@@ -435,7 +402,6 @@ class _ActiveCard extends ConsumerWidget {
   }
 }
 
-/// Dot + word on the right of a host row.
 class _HostState extends StatelessWidget {
   const _HostState(this.view);
 
@@ -454,20 +420,17 @@ class _HostState extends StatelessWidget {
   }
 }
 
-/// A trailing text button whose label ends exactly at the row's 16dp edge.
 class _EdgeTextButton extends StatelessWidget {
   const _EdgeTextButton({required this.label, required this.onPressed});
 
   final String label;
   final VoidCallback? onPressed;
 
-  /// Horizontal padding inside the button.
   static const _pad = 8.0;
 
   @override
   Widget build(BuildContext context) {
     return Transform.translate(
-      // Row padding (12) + button padding (8) − nudge (4) = 16 to the label.
       offset: const Offset(SettingsMetrics.trailingPad + _pad - SettingsMetrics.inset, 0),
       child: TextButton(
         style: TextButton.styleFrom(
@@ -482,7 +445,6 @@ class _EdgeTextButton extends StatelessWidget {
   }
 }
 
-/// A trailing 20dp icon button whose glyph ends at the row's 16dp edge.
 class _EdgeIconButton extends StatelessWidget {
   const _EdgeIconButton({required this.icon, required this.tooltip, required this.onPressed});
 
@@ -492,7 +454,6 @@ class _EdgeIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Compact box 40, glyph 20: 10 of air; row padding 12 → nudge 6.
     return Transform.translate(
       offset: const Offset(SettingsMetrics.trailingPad + 10 - SettingsMetrics.inset, 0),
       child: IconButton(
@@ -506,7 +467,6 @@ class _EdgeIconButton extends StatelessWidget {
   }
 }
 
-/// Computers paired by their PUA code (no account, no SSH).
 class _ComputersSection extends ConsumerWidget {
   const _ComputersSection();
 
@@ -555,7 +515,6 @@ class _ComputersSection extends ConsumerWidget {
   }
 }
 
-/// Renames a paired computer, or removes it.
 Future<void> _editComputer(BuildContext context, WidgetRef ref, PairedComputer computer) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -670,9 +629,7 @@ class _SshRow extends ConsumerWidget {
   }
 }
 
-// ── DSH Remote hosts ─────────────────────────────────────────────────────────
 
-/// The signed-in account's hosts (the account itself is [_AccountCard]).
 class _RelayHostsSection extends ConsumerWidget {
   const _RelayHostsSection({required this.onUse, required this.onOffline});
 
@@ -728,7 +685,6 @@ class _RelayHostsSection extends ConsumerWidget {
   }
 }
 
-/// GitHub first (the usual way in), then the Server's own order.
 List<RelayAuthProvider> _orderedProviders(List<RelayAuthProvider> providers) => [
   for (final p in providers)
     if (p.id == 'github') p,
@@ -792,8 +748,6 @@ class _LoginCard extends ConsumerWidget {
           if (account.loggingIn)
             _Waiting(url: account.loginUrl, onCancel: notifier.cancelLogin)
           else if (account.providers.isEmpty)
-            // No provider list (a Server too old to list them, or unreachable):
-            // one generic browser sign-in.
             FilledButton.icon(
               onPressed: available && !loading ? () => unawaited(notifier.login()) : null,
               icon: const Icon(AppIcons.openExternal, size: 18),
@@ -826,8 +780,6 @@ class _LoginCard extends ConsumerWidget {
   }
 }
 
-/// One button per sign-in provider: the first (GitHub, see
-/// [_orderedProviders]) is the page's filled action, the rest stay tonal.
 List<Widget> _signInButtons(
   BuildContext context,
   RelayAccountState account,

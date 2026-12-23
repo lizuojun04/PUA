@@ -1,6 +1,3 @@
-// Real web prompt -> official mock model -> official schedule_create -> user question.
-// Timeout executes the real authorization callback via a test-only clock; never waits 120 seconds.
-// DSH_PREFIX=<patched rc.1> DSH_MOCK_PREFIX=<rc.1 prefix with official mock> node this-file
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -139,7 +136,6 @@ try {
       results.push({ mode, decision, modelRequests: mock.requests.length, saved: tasks.length, elapsedMs: Date.now() - began });
       socket.terminate(); await stop(child);
     } catch (error) {
-      // Never expose launch tokens, cookies, mock headers, or configured keys.
       throw Error(`${mode}/${decision}: ${String(error.message).replaceAll(token ?? 'NO_TOKEN', '<redacted>').replaceAll(apiKey, '<redacted>')}`);
     } finally { socket?.terminate(); await stop(child); await mock.close(); }
   }

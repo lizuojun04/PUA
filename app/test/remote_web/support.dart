@@ -31,7 +31,6 @@ Map<String, Object?> webReply() => {
 class WebRpc implements RemoteRpcClient {
   final calls = <String>[];
   FutureOr<Object?> Function(String)? handler;
-  // Bind completion to the widget test zone, not the outer setUp zone.
   late final _done = Completer<SecureChannelClosed>();
 
   @override
@@ -122,7 +121,6 @@ class TestWebController extends FakeWebViewController {
   TestWebController(super.params);
   final requests = <LoadRequestParams>[];
 
-  /// Exchange pages, loaded as HTML at a base URL on the tunnel's origin.
   final exchanges = <({String html, String? baseUrl})>[];
   TestWebDelegate get navigation => delegate! as TestWebDelegate;
 

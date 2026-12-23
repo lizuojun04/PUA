@@ -52,7 +52,6 @@ for (const bytes of [64, 1048576, 8388608]) {
         times.push(performance.now() - start);
         assert.deepEqual(result, first);
       }
-      // Public event-search correctness control, outside every timed interval.
       const eventPage = await ctx.sessionQuery.searchEvents({ sessionId: session.id, ...request });
       assert.equal(eventPage.items.length, 1);
       assert.deepEqual(eventPage.items[0], first.items[0].bestMatch);

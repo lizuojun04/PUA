@@ -17,7 +17,6 @@ class BackgroundRuntimeRecoveryTest {
 
     private data class Read(val frame: RuntimeFrame? = null, val ok: Boolean = false, val code: String? = "frameNotReady")
 
-    /** Actual interpreter/scope/waiter; only the transport replies and monotonic clock are scripted. */
     private class Host(var current: RuntimeFrame, replies: List<Read> = emptyList(), val repeat: Read? = null) : RuntimeHost {
         val queued = ArrayDeque(replies)
         val scopes = RuntimeDriverWait()
@@ -78,9 +77,9 @@ class BackgroundRuntimeRecoveryTest {
             assertEquals(PlanOutcome.DONE, result.outcome)
             assertEquals(2, host.acknowledgements)
             assertEquals(2, host.actions.size)
-            assertEquals(3, host.reads) // Pending, ready, then the next action's unchanged confirmation.
+            assertEquals(3, host.reads)
             assertEquals(0, host.invalidations)
-            assertEquals(2, host.conditionChecks) // Initial reply and ready frame, never a missing sample.
+            assertEquals(2, host.conditionChecks)
             assertEquals(500L, result.steps.first().waitMs)
             assertEquals(WaitedFor.EXPECT, result.steps.first().waitedFor)
             assertTrue(result.steps.first().completed)
@@ -209,7 +208,7 @@ class BackgroundRuntimeRecoveryTest {
         assertEquals(PlanOutcome.DONE, result.outcome)
         assertEquals(0L, result.steps.first().waitMs)
         assertEquals(WaitedFor.EXPECT, result.steps.first().waitedFor)
-        assertEquals(1, ready.reads) // Only the following unconditional action settles.
+        assertEquals(1, ready.reads)
         assertEquals(250L, ready.time)
         val expired = Host(frame("Start"), repeat = Read())
         assertEquals(PlanOutcome.TIMEOUT, run(expired,

@@ -1,5 +1,3 @@
-// Test boundary only: actual Linux libz streaming, exposed to the exact ETS
-// algorithm. This is not the OpenHarmony zlib NAPI binary or an Ark SDK test.
 #include <node_api.h>
 #include <zlib.h>
 #include <cstring>

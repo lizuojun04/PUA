@@ -1,11 +1,4 @@
-// Start wrangler dev in services/share-worker, then from packages/dsh_remote:
-// Set PUB_HOSTED_URL to the hosted URL in packages/dsh_remote/pubspec.lock
 // (currently https://pub.flutter-io.cn); a different mirror fails locked setup.
-//   dart pub get --enforce-lockfile
-//   dart --packages=.dart_tool/package_config.json ../../services/share-worker/scripts/fish-mail-e2e.dart [origin]
-// Retry an incomplete cleanup with the same command and --cleanup <recovery.json>.
-// Cleanup checks current state; let earlier unconfirmed writes finish before
-// relying on that snapshot to discard the recovery credentials.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -40,7 +33,6 @@ enum _Punctuation {
 String _canonical(Object? value) {
   final output = StringBuffer();
   final pending = <Object?>[value];
-  // Emit even deeply nested, size-compliant cards without recursive calls.
   while (pending.isNotEmpty) {
     final item = pending.removeLast();
     if (item is _Punctuation) {
@@ -130,8 +122,6 @@ Uri _origin(String value) {
 Future<File> _saveRecovery(Uri origin, List<_Fish> fish) async {
   final directory = await Directory.systemTemp.createTemp('dsh-fish-smoke-');
   try {
-    // Windows inherits the user's temp directory ACL; use a private per-user
-    // TEMP there. On POSIX restrict both modes before writing any seed bytes.
     if (!Platform.isWindows) {
       final result = await Process.run('chmod', ['700', directory.path]);
       _check(result.exitCode == 0, 'could not restrict recovery directory');
@@ -195,7 +185,6 @@ Future<({Uri origin, List<_SigningIdentity> identities})> _loadRecovery(
     for (final identity in identities) {
       identity.signing.destroy();
     }
-    // JSON/base64 FormatException includes its source: never echo that source.
     throw const FormatException('recovery file is invalid or unreadable');
   }
 }
@@ -245,7 +234,6 @@ class _Mailbox {
     final req = await client.openUrl(method, uri);
     req.followRedirects = false;
     if (signer != null) {
-      // Identical reads in the same millisecond would have identical signatures.
       final time = math.max(
         lastTime + 1,
         DateTime.now().millisecondsSinceEpoch,
@@ -280,7 +268,6 @@ class _Mailbox {
     try {
       await subscription.asFuture<void>().timeout(const Duration(seconds: 20));
     } finally {
-      // The response is already available, so request.abort no longer applies.
       await subscription.cancel();
     }
     final text = output.toString();
@@ -347,7 +334,6 @@ class _Mailbox {
     _Fish recipient,
     Json senderCard,
   ) async {
-    // Both parties have already fetched and verified their neighbor's card.
     final outgoing = sender.session(
       NoiseRole.initiator,
       peerCard,

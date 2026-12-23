@@ -1,8 +1,5 @@
 import 'dart:io';
 
-/// The selected offline suites may use local fixture servers, never a model
-/// endpoint or DNS name. MockClient does not open an HttpClient connection.
-/// This is a Dart HTTP boundary for those suites, not an OS network sandbox.
 class CompanionOfflineHttpOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {

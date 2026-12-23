@@ -2,8 +2,6 @@ part of 'companion_memory_store.dart';
 
 typedef _ReplayedReceipt = ({String table, String id, String? hostRequest, String checksum});
 
-/// Preserve a returned classifier receipt while the archive is write-locked.
-/// The auxiliary database only holds accounting for the original request.
 extension CompanionScreenUsageStore on CompanionMemoryStore {
   bool deferScreenUsage({
     required String archiveId,
@@ -15,8 +13,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
     bool notSent = false,
   }) {
     return _writeScreenReceipt((journal) {
-      // Earlier versions read and consume bare provider receipts. Keep the
-      // confirmed dispatch independently so a later upgrade can still replay it.
       journal.execute('BEGIN IMMEDIATE');
       _saveUsageReceipt(journal, 'receipts', archiveId, requestId, provider, model, usage);
       if (observedSentAtMs != null) {
@@ -33,15 +29,11 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
     SqliteException? failure;
     final saved = _withScreenUsageJournal(write, create: true, waitForLock: waitForLock, onFailure: (error) => failure = error);
     if (failure case final error? when _damagedJournal(error)) {
-      // The write handle is closed. Replay both kinds before retiring a mixed
-      // journal, even if its empty damaged table was readable through an index.
       var isolated = false;
       final polling = _pollingRecoveryJournal;
       final timeout = waitForLock ? null : _db.select('PRAGMA busy_timeout').single.values.single as int;
       try {
         if (timeout != null) {
-          // A completed reply can reach this path while its primary write is
-          // still blocked. Its recovery must yield just like the journal write.
           _pollingRecoveryJournal = true;
           _db.execute('PRAGMA busy_timeout=0');
         }
@@ -53,15 +45,12 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
         if (timeout != null) _db.execute('PRAGMA busy_timeout=$timeout');
       }
       if (isolated) {
-        // The caller still owns the returned receipt. Try the same write once
-        // after the old journal was moved, and report this write's own result.
         return _withScreenUsageJournal(write, create: true, waitForLock: waitForLock);
       }
     }
     return saved;
   }
 
-  /// Only the filtered receipt for this dispatched notice crosses into the accounting journal.
   bool deferNoticeUsage({
     required String requestId,
     required String provider,
@@ -79,8 +68,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
     )''');
     final identity = [archiveId, requestId, provider, model];
     if (_sameReceiptPayload(_savedUsageReceipt(journal, table, identity), payload)) return;
-    // A different payload or route for this primary key aborts the entire
-    // journal transaction. An equivalent retry keeps the original bytes.
     final receipt = [...identity, jsonEncode(payload)];
     journal.execute('INSERT INTO $table VALUES(?,?,?,?,?,?)', [...receipt, _screenUsageChecksum(receipt)]);
   }
@@ -93,16 +80,12 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
     return stored is String && _screenUsageChecksum([...identity, stored]) == saved.single['checksum'] ? stored : null;
   }
 
-  /// The Host proved this request never left preflight. Keep its observed
-  /// receipt and release the reservation in one primary transaction.
   void recordUnsentUsage(String id, Map<String, Object?> usage) => _transaction(() {
     _recordUnsentUsage(_request(id), usage);
   });
 
   void _recordUnsentUsage(Row row, Map<String, Object?> usage) {
     if (row['sent_at_ms'] != null || (row['state'] == 'released' && row['terminal'] != 'not_sent')) throw _conflict;
-    // Startup can release an unsent reservation before its journal is read.
-    // The Host proof also owns the usage, with no inferred dispatch timestamp.
     _storeUsage(row, usage);
     if (row['state'] != 'released') {
       _db.execute("UPDATE memory_requests SET state='released',terminal='not_sent' WHERE id=?", [row['id']]);
@@ -135,8 +118,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
         } on SqliteException catch (error) {
           if (!_damagedUsagePage(error)) rethrow;
           unreadable ??= error;
-          // A separate confirmed dispatch can still be read. An unsent proof
-          // must not settle a request whose primary receipt could dispute it.
           if (table == 'receipts') readablePrimary = false;
           log('Companion could not read journal table $table (SQLite ${error.extendedResultCode})',
               name: 'companion.memory');
@@ -153,8 +134,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
             pendingEarlierScreenIds: pendingEarlierScreenIds, salvaging: true) : null,
         onFailure: (error) => usageFailure = error, (journal) {
       if (recoverOriginals || !_pollingRecoveryJournal) return replay(journal);
-      // This optional usage pass precedes the ordinary maintenance write. A
-      // busy archive must not make both writes wait for the caller's timeout.
       final timeout = _db.select('PRAGMA busy_timeout').single.values.single as int;
       _db.execute('PRAGMA busy_timeout=0');
       try {
@@ -168,8 +147,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
       if (const [SqlError.SQLITE_BUSY, SqlError.SQLITE_LOCKED, SqlError.SQLITE_FULL].contains(error.resultCode)) {
         final probe = _probeTranscriptOriginal(verifyReceipts: true,
             throughId: throughId, pendingEarlierScreenIds: pendingEarlierScreenIds);
-        // A peer lock hides the rows we just saw. A readable check can release
-        // the barrier if those rows have since been settled, deleted or invalidated.
         final keepOnBusy = observedOriginal || _recoveringOnOpen || _originalRecoveryFailure != null;
         _originalRecoveryFailure = probe == _TranscriptProbe.pending || (probe == _TranscriptProbe.busy && keepOnBusy)
             ? error : null;
@@ -195,12 +172,8 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
       var retain = false;
       _ReplayedReceipt? settledProof;
       void awaitEvidence(Row row) {
-        // Keep both original payloads. An expired or terminal request only
-        // stops vetoing isolation after SQLite confirms this file is damaged.
         retain = true;
         final since = (row['uncertain_at_ms'] ?? row['reserved_at_ms']) as int;
-        // Cold opening also releases reservations. A readable first receipt
-        // can still match its not-sent proof if that proof becomes available.
         final hasFirstReceipt = table == 'receipts' || disputed.contains(requestId);
         final pending = row['state'] == 'reserved' || row['terminal'] == 'dispatch_unknown' ||
             (hasFirstReceipt && row['terminal'] == 'not_sent' && row['raw_usage'] == null);
@@ -221,22 +194,16 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
           return;
         }
         if (row['raw_usage'] != null && !_sameReceiptPayload(row['raw_usage'], usage)) {
-          // A legacy reader may already have consumed the bare receipt. Keep
-          // the contradictory proof for an unresolved request.
           if (notSent && row['sent_at_ms'] == null && row['state'] != 'released') awaitEvidence(row);
           return;
         }
         if (notSent) {
-          // A request already settled another way keeps that terminal; the
-          // proof is no longer needed and must not stop the archive opening.
           if (row['sent_at_ms'] == null && (row['state'] != 'released' || row['terminal'] == 'not_sent')) {
             _recordUnsentUsage(row, usage);
           }
           return;
         }
         if (row['state'] == 'released' || (row['sent_at_ms'] == null && row['uncertain_at_ms'] == null)) {
-          // An unsent reservation cannot take an ordinary usage receipt alone.
-          // Pair it with its durable proof before discarding the first provider bytes.
           if (table == 'receipts' && hasUnsentProofs && row['raw_usage'] == null && row['sent_at_ms'] == null &&
               (row['state'] == 'reserved' || row['terminal'] == 'not_sent')) {
             final String? proof;
@@ -245,8 +212,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
                   [saved['archive_id'], requestId, saved['provider'], saved['model']]);
             } on SqliteException catch (error) {
               if (error.resultCode != SqlError.SQLITE_CORRUPT) rethrow;
-              // Keep the bare receipt for this request until its proof is readable.
-              // Other requests can still have independent confirmation of dispatch.
               disputed.add(requestId);
               awaitEvidence(row);
               return;
@@ -256,8 +221,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
               settledProof = (table: 'unsent_receipts', id: requestId, hostRequest: null,
                 checksum: _screenUsageChecksum([saved['archive_id'], requestId, saved['provider'], saved['model'], proof]));
             } else if (proof != null) {
-              // Older writers could pair different payloads. Keep both until
-              // the request acquires a matching primary receipt.
               disputed.add(requestId);
               awaitEvidence(row);
             }
@@ -281,7 +244,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
         }
       });
       if (retain) continue;
-      // A crash between these two commits can only replay the same receipt.
       _deleteReplayedReceipt(journal, deferLockedCleanup,
           (table: table, id: saved['request_id']! as String, hostRequest: null, checksum: saved['checksum']! as String));
       if (settledProof case final proof?) _deleteReplayedReceipt(journal, deferLockedCleanup, proof);
@@ -295,11 +257,7 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
         [archiveId, receipt.id, ?receipt.hostRequest, receipt.checksum]);
   }
 
-  // Only this DELETE follows a completed or superseded primary write. Keep
-  // its key for later without treating a read-only journal as a failed chat.
   void _deleteReplayedReceipt(Database journal, bool deferLockedCleanup, _ReplayedReceipt receipt) {
-    // Finish the read snapshot before cleaning its settled copies. A busy
-    // journal commit then leaves the original available to the next chat.
     if (!journal.autocommit) {
       _settledReceiptCleanup.add(receipt);
       return;
@@ -331,12 +289,9 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
         return true;
       });
     });
-    if (done) _settledReceiptCleanup.clear(); // Includes a file removed in the meantime.
+    if (done) _settledReceiptCleanup.clear();
   }
 
-  // Create all three legacy tables and their order triggers before the first
-  // new receipt commits. A downgraded writer may then insert a different kind
-  // with its existing schema and still obtain the next journal position.
   void _prepareOriginalReceiptOrder(Database journal) {
     journal.execute('''CREATE TABLE IF NOT EXISTS shown_screen_lines (
       archive_id TEXT NOT NULL, source_id TEXT NOT NULL, cutoff INTEGER NOT NULL,
@@ -358,8 +313,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
       receipt_table TEXT NOT NULL, slot INTEGER NOT NULL, UNIQUE(receipt_table,slot)
     )''');
     for (final table in ['shown_screen_lines', 'completed_chat_replies', 'confirmed_host_replies']) {
-      // INSERT OR IGNORE retains the original position. An older consumer
-      // deleting a receipt also frees its position before rowid reuse.
       journal.execute('''CREATE TRIGGER IF NOT EXISTS ${table}_record_order AFTER INSERT ON $table BEGIN
         INSERT INTO original_receipt_order(receipt_table,slot) VALUES('$table',NEW.rowid);
       END;
@@ -378,8 +331,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
     final path = '$_mainFile.screen-usage.sqlite';
     if (!create && !File(path).existsSync()) {
       if (!ifMissing) return false;
-      // A hidden parent also makes existsSync return false. A settled receipt
-      // is known to be gone only when checking its metadata confirms that.
       try {
         File(path).lastModifiedSync();
       } on PathNotFoundException {
@@ -419,8 +370,6 @@ extension CompanionScreenUsageStore on CompanionMemoryStore {
         }
       }
       onFailure?.call(error);
-      // The live owner still has its receipt. An existing durable entry
-      // survives an unavailable archive or journal for the next local retry.
       return false;
     } finally {
       journal?.close();

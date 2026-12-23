@@ -141,7 +141,6 @@ void main() {
     return f;
   }
 
-  // The row sits near the foot of the page, below what the list builds up front.
   Future<void> toBottom(WidgetTester tester) async {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -6000));
     await tester.pumpAndSettle();

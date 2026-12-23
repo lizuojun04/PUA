@@ -6,8 +6,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// New public WI regressions. Literal oracles come from the accepted H/D/A2/A3
-// contract and fixed ST/Fuse sources, not private definitions or a WI projection.
 void main() {
   test('chat books resolve source names and canonical bindings before lazy creation options', () async {
     final h = await slashFixture();
@@ -104,8 +102,6 @@ void main() {
     await _noBookCreationFailure(h, empty.id, emptyChat, '/getchatbook name=""', TavernScriptErrorCode.invalidArgument);
     await _noBookCreationFailure(h, empty.id, emptyChat, '/getchatbook name=CANON', TavernScriptErrorCode.duplicateId);
 
-    // Native chat IDs use ASCII UUID characters, so this case needs no copied
-    // sanitizer: the actual base name is under 64 characters and already valid.
     final baseName = 'Chat Book $emptyChat';
     expect(baseName.length, 46);
     expect(RegExp(r'^[A-Za-z0-9 -]+$').hasMatch(baseName), isTrue);
@@ -434,10 +430,6 @@ void main() {
         },
       });
       final ref = TavernScriptBookRef.standalone(bookId: id);
-      // NFD keeps these two isolated surrogate units on opposite sides of U+0301.
-      // Removing that mark makes U+10400; the next String lowercase stage maps it
-      // to U+10428. Only this transient argument is ill formed; the stored card
-      // name and the resolved real avatar are ordinary well-formed strings.
       final names = await slashRun(
         h,
         context.id,
@@ -557,8 +549,6 @@ void main() {
       },
     });
     await _readOnlySearch(h, context.id, ref, '/findentry file=Search $query64', '73');
-    // Only the second query chunk matches, at its exact expected offset 32.
-    // This distinguishes full chunk traversal from keeping the first 32 bits.
     const secondOnly64 =
         'cccccccccccccccccccccccccccccccc'
         'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -572,9 +562,6 @@ void main() {
       },
     });
     await _readOnlySearch(h, context.id, ref, '/findentry file=Search $query64', '74');
-    // Fixed Fuse uses ECMAScript default lowercase on both query and indexed
-    // text. Final_Sigma is contextual; ordinary simple per-code-point casing
-    // would leave one mismatch in these two-code-unit strings (1/2 > 0.3).
     await h.bridge.replaceBook(context.id, ref, {
       'entries': {
         '0': {
@@ -593,8 +580,6 @@ void main() {
       },
     });
     await _readOnlySearch(h, context.id, ref, '/findentry file=Search \u03bf\u03c2', '82');
-    // U+0130 has a full lowercase expansion to i + COMBINING DOT ABOVE.
-    // An earlier plain-i entry must not win by simple casing or accent folding.
     await h.bridge.replaceBook(context.id, ref, {
       'entries': {
         '0': {
@@ -621,8 +606,6 @@ void main() {
       },
     });
     await _readOnlySearch(h, context.id, ref, '/findentry file=Search i\u0307', '86');
-    // This consumer must retain accents and canonical representation. The
-    // separate Names matching consumer performs NFD/mark removal; Fuse does not.
     await h.bridge.replaceBook(context.id, ref, {
       'entries': {
         '0': {
@@ -764,8 +747,6 @@ void _expectTypedBook(ScriptJson raw) {
       'names': ['Alpha'],
       'tags': <Object?>[],
     },
-    // Fixed setter initializes a missing virtual field before its filter branch.
-    // These fields are not part of the separate createentry template.
     'characterFilterNames': <Object?>[], 'characterFilterExclude': false, 'characterFilterTags': <Object?>[],
   });
   expect(entry['order'], isA<String>());

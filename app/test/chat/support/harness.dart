@@ -31,13 +31,9 @@ export '../../support/test_fonts.dart' show cjkFamily, loadTestFonts;
 
 ThemeData testTheme(Brightness brightness) {
   final base = brightness == Brightness.dark ? buildDarkTheme() : buildLightTheme();
-  // The device resolves CJK through the system fallback chain; the test
-  // engine only knows what was loaded, so name the fallback explicitly.
   return withTestFonts(base.copyWith(textTheme: base.textTheme.apply(fontFamilyFallback: const [cjkFamily])));
 }
 
-/// Phone-sized view (390×844 logical, dpr 2) with a status bar and a
-/// gesture bar.
 void usePhoneView(WidgetTester tester) {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(780, 1688);
@@ -57,15 +53,12 @@ Widget testApp(Widget home, {Brightness brightness = Brightness.light, List<Over
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      // As the app's root does (lib/app.dart).
       builder: (context, child) => MirroredSideInsets(child: child!),
       home: home,
     ),
   );
 }
 
-/// A client that is never asked to talk to anything: every provider that
-/// would use it is overridden.
 final fakeConnection = HostConnection(client: DshClient(DshConnection(Uri.parse('http://127.0.0.1:9'))), isLocal: true);
 
 final testCatalog = ModelCatalog(
@@ -107,7 +100,6 @@ final testCatalog = ModelCatalog(
   failures: const [],
 );
 
-/// Chat controller that serves a fixed [ChatState] and records calls.
 class FakeChatController extends ChatController {
   FakeChatController(super.sessionId, this.initial);
 
@@ -126,7 +118,6 @@ class FakeChatController extends ChatController {
   var cancels = 0;
   var loadOlderCalls = 0;
 
-  /// Kept alive like the real controller, which outlives a plain read.
   @override
   ChatState build() {
     ref.keepAlive();
@@ -239,18 +230,14 @@ class FakeChatController extends ChatController {
     state = state.copyWith(autoApprove: enabled);
   }
 
-  // Message actions: nothing is branchable or ratable unless a test says so.
 
-  /// Reply seq -> fork cut, for [branchPointAfter].
   final branchPoints = <int, int>{};
 
-  /// Reply seq -> DSH message id, for [replyMessageId].
   final replyIds = <int, String>{};
   final branched = <int>[];
   final edited = <int>[];
   final reported = <String>[];
 
-  /// What a fork returns; null = it failed.
   ForkOutcome? forkOutcome = const ForkOutcome('fork-session');
 
   @override
@@ -265,7 +252,6 @@ class FakeChatController extends ChatController {
     return forkOutcome;
   }
 
-  /// The `action` each fork before a prompt was asked with.
   final forkActions = <String>[];
 
   @override
@@ -288,13 +274,10 @@ class FakeSessions extends SessionsController {
   final String created;
   var creates = 0;
 
-  /// The preset each create asked for (null: the Host's default).
   final createdPresets = <String?>[];
 
-  /// Holds each create until completed.
   Completer<void>? gate;
 
-  /// What the session list says.
   var listed = const <SessionSummary>[];
 
   @override
@@ -324,7 +307,6 @@ class FixedSession extends CurrentSessionController {
   String? build() => initial;
 }
 
-/// Settings with a key, no storage behind them.
 class TestSettings extends SettingsController {
   TestSettings([this.initial = const AppSettings(loaded: true, apiKey: testKey)]);
   final AppSettings initial;
@@ -342,7 +324,6 @@ const healthyBalance = BalanceOk(DeepSeekBalance(currency: 'CNY', total: 110, gr
 
 const lowBalance = BalanceOk(DeepSeekBalance(currency: 'CNY', total: 3.2, granted: 0, toppedUp: 3.2));
 
-/// Serves a fixed [SessionUsage] instead of watching the Host.
 class FakeUsage extends SessionUsageController {
   FakeUsage(super.sessionId, this.usage);
   final SessionUsage usage;
@@ -351,7 +332,6 @@ class FakeUsage extends SessionUsageController {
   SessionUsage build() => usage;
 }
 
-/// `commands/list` as DSH 0.2.x returns it (descriptor JSON).
 final testHostCommands = parseCommandList([
   {
     'definitionId': '@deepseek-ai/dsh-command-goal',
@@ -389,7 +369,6 @@ final testHostCommands = parseCommandList([
   },
 ]);
 
-/// Everything ChatScreen reads, overridden with fakes.
 class ChatHarness {
   ChatHarness({
     this.session,
@@ -417,29 +396,20 @@ class ChatHarness {
   final ModelCatalog? catalog;
   final LocalRuntimeController Function()? runtime;
 
-  /// Overrides of providers the harness leaves alone (the active host, updates).
   final List<Override> extra;
   final FakePicker picker;
 
-  /// Let the new-chat preset/permission chips read the Host's catalogs.
-  /// Off by default: suites that script their Host's traffic must not leave
-  /// catalog requests in flight (test/chat/new_chat_options_test.dart opts in).
   final bool newChatCatalogs;
   final controllers = <String, FakeChatController>{};
   final balanceRequests = <String>[];
 
-  /// How many times the model catalog was read (`models/catalog`).
   var catalogReads = 0;
 
-  /// While set, a catalog read waits for it (the Host still listing models).
   Completer<void>? catalogHold;
 
   List<Override> get overrides => [
     activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(connected ? fakeConnection : null)),
-    // Local-engine features (account sign-in) read the on-device engine
-    // directly; there is no native runtime in tests.
     localConnectionProvider.overrideWith(NoLocalEngine.new),
-    // The engine banners (safe mode, failures) read the runtime status.
     localRuntimeProvider.overrideWith(runtime ?? StaticRuntime.new),
     modelCatalogProvider.overrideWith((ref) async {
       catalogReads++;
@@ -448,8 +418,6 @@ class ChatHarness {
     }),
     attachmentPickerProvider.overrideWithValue(picker),
     settingsProvider.overrideWith(() => TestSettings(settings)),
-    // The test key must not send dictation to DeepSeek: the phone's and the
-    // engine's recognizers as before (test/speech covers the cloud ones).
     voiceCloudProvider.overrideWithValue((_) async => null),
     voiceCloudLikelyProvider.overrideWithValue(() => false),
     balanceFetcherProvider.overrideWithValue((key) async {
@@ -471,32 +439,27 @@ class ChatHarness {
   ];
 }
 
-/// Pumps a few frames without waiting for repeating animations to settle.
 Future<void> pumpFrames(WidgetTester tester, [int frames = 6]) async {
   for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
 
-/// Clipboard calls in tests go nowhere instead of throwing.
 void mockClipboard(WidgetTester tester) {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
 }
 
 Uint8List bytesOf(String path) => File(path).readAsBytesSync();
 
-/// The on-device engine isn't running (no platform channels in tests).
 class NoLocalEngine extends LocalConnectionController {
   @override
   Future<HostConnection?> build() async => null;
 }
 
-/// A 4×4 PNG: real bytes, so thumbnails decode in tests.
 final tinyPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGPwTt/yHxkzkC4AAAPnJlH/osXzAAAAAElFTkSuQmCC',
 );
 
-/// System pickers stand-in: hands back whatever the test queued.
 class FakePicker implements AttachmentPicker {
   List<DraftAttachment> images = [];
   DraftAttachment? photo;
@@ -529,7 +492,6 @@ class FakePicker implements AttachmentPicker {
   }
 }
 
-/// The on-device runtime, running normally (no native side in tests).
 class StaticRuntime extends LocalRuntimeController {
   @override
   LocalRuntimeState build() =>

@@ -1,5 +1,3 @@
-/* Real file I/O through the complete production TinyEMU sources. The only
-   device substitute is bounded RAM/IRQ storage; no CPU or guest is started. */
 #include <errno.h>
 #include <signal.h>
 #include <sys/resource.h>
@@ -8,9 +6,6 @@
 #include "virtio.c"
 #include "slirp/libslirp.h"
 
-/* This block-only fixture starts no CPU/network. The full production temu.c
-   retains the slirp callback address for its event-wait identity check. Keep
-   the real header ABI, but fail if that unrelated callback is ever entered. */
 void slirp_select_fill(Slirp *slirp, int *pnfds,
                        fd_set *readfds, fd_set *writefds, fd_set *xfds)
 {

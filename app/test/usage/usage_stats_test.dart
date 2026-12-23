@@ -1,10 +1,3 @@
-// Anonymous usage statistics end to end on the phone's side, the network
-// faked: on by default; each past day once, the day after; back 7 days at
-// most; off leaves only Android's daily-activity base row, with its other
-// counts and their local data gone; a new install id every 90 days; 3 quiet
-// tries a day; a body with exactly the contract's fields; and the counts
-// coming from where they happen.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -76,14 +69,12 @@ extension on ProviderContainer {
     await settle();
   }
 
-  /// Back to the app, the way Android says so.
   Future<void> comeBack() async {
     resume!();
     await settle();
   }
 }
 
-/// Answers the first request, then the network is gone.
 class _RefusedThenOffline extends FakeUsageHttp {
   @override
   Future<int> post(Uri url, String json, {Duration timeout = const Duration(seconds: 10)}) {
@@ -92,7 +83,6 @@ class _RefusedThenOffline extends FakeUsageHttp {
   }
 }
 
-/// Keeps the first answer until the test gives it.
 class _FirstHeld extends FakeUsageHttp {
   final first = Completer<int>();
 
@@ -169,7 +159,6 @@ void main() {
     c.usage.chatLogUsage({'inputTokens': 123}, local: false);
     now = now.add(const Duration(days: 1));
     await c.comeBack();
-    // The full statistics, without the switch ever having been shown.
     expect(http.urls.any((url) => url.path.endsWith('/v1')), isTrue);
     final v4 = http.requests.indexWhere((body) => body['v'] == 4);
     expect(v4, isNonNegative);
@@ -183,7 +172,6 @@ void main() {
     final sent = http.requests.length;
     now = now.add(const Duration(days: 1));
     await c.comeBack();
-    // The daily-activity package alone: no v1, no tokens, no device model.
     expect(http.requests, hasLength(sent + 1));
     final daily = http.requests.last;
     expect(daily['v'], 4);
@@ -236,7 +224,6 @@ void main() {
     expect(http.days, [for (var d = 21; d <= 27; d++) '2026-10-$d']);
     await c.comeBack();
     expect(http.requests, hasLength(7));
-    // All sent, nothing older kept; today (in use) is all that is left.
     final left = UsageLedger.decode((await stored())[UsageStatsController.daysKey] as String?);
     expect(left.days.keys, ['2026-10-28']);
   });
@@ -264,7 +251,6 @@ void main() {
       expect(prefs.containsKey(key), isFalse, reason: key);
     }
 
-    // Days go by with the app in use: still not a single request.
     for (var d = 29; d <= 31; d++) {
       now = DateTime(2026, 10, d, 12);
       await c.count(UsageCount.turns, 2);
@@ -275,14 +261,12 @@ void main() {
     expect(http.requests, hasLength(1));
     expect((await stored()).containsKey(UsageStatsController.daysKey), isFalse);
 
-    // A cold start remembers it is off.
     final again = await start(prefs: Map<String, Object>.from(await stored()));
     expect(again.read(usageStatsProvider).enabled, isFalse);
     now = DateTime(2026, 11, 2, 9);
     await again.comeBack();
     expect(http.requests, hasLength(1));
 
-    // On again: a new id, nothing from before.
     await again.usage.setEnabled(true);
     await again.count(UsageCount.voice);
     now = DateTime(2026, 11, 3, 9);
@@ -321,15 +305,12 @@ void main() {
     http.offline = true;
     now = DateTime(2026, 10, 30, 9);
     await c.comeBack();
-    // Two days due: the round stops at the first failure.
     expect(http.days, ['2026-10-28']);
 
-    // Straight back: too soon to try again.
     await c.comeBack();
     await c.comeBack();
     expect(http.requests, hasLength(1));
 
-    // Too many requests, and a server error: failures too.
     http
       ..offline = false
       ..replies.addAll([429, 503]);
@@ -339,7 +320,6 @@ void main() {
     await c.comeBack();
     expect(http.days, ['2026-10-28', '2026-10-28', '2026-10-28']);
 
-    // The 28th is given up after 3; the 29th still has all of its tries.
     http.offline = false;
     now = now.add(const Duration(minutes: 11));
     await c.comeBack();
@@ -376,18 +356,15 @@ void main() {
       await c.comeBack();
     }
     expect(http.requests, hasLength(1));
-    // A cold start the same day remembers it.
     final again = await start(prefs: Map<String, Object>.from(await stored()));
     await again.comeBack();
     expect(http.requests, hasLength(1));
-    // The next day, it goes (with all of its tries).
     now = DateTime(2026, 10, 29, 9);
     await again.comeBack();
     expect(http.days, ['2026-10-27', '2026-10-27', '2026-10-28']);
   });
 
   test('a body the host would refuse is never sent', () async {
-    // No native side: no build number, no ABI.
     final c = await start(
       prefs: noticed,
       phoneFacts: const UsageDevice(app: '0.9.9', sdk: 34, maker: 'vivo'),
@@ -533,7 +510,6 @@ void main() {
       'engine': 'direct',
       'counts': {'turns': 5, 'voice': 2, 'phone': 0, 'share': 1, 'gen': 1, 'plugins': 3},
     });
-    // Nothing in it reads like content or an identifier of the phone.
     final text = jsonEncode(body);
     for (final word in ['model', 'android_id', 'imei', 'serial', 'host', 'key', 'token', 'text']) {
       expect(text.toLowerCase(), isNot(contains('"$word')), reason: word);
@@ -585,7 +561,6 @@ void main() {
   test('debounced ledger writes flush to SharedPreferences on background transition', () async {
     final c = await start(prefs: noticed);
     await c.count(UsageCount.turns, 3);
-    // Count is debounced in memory until the debounce window or background flush.
     c.read(appForegroundProvider.notifier).set(false);
     await settle();
     final saved = UsageLedger.decode((await stored())[UsageStatsController.daysKey] as String?);
@@ -627,7 +602,6 @@ void main() {
       await tester.pump();
       expect(c.read(usageStatsProvider).collecting, isTrue);
 
-      // Background with local engine stopped: immediate flush once, then timer pauses (0 ticks over 5 min).
       c.read(appForegroundProvider.notifier).set(false);
       await tester.pump();
       final afterBackgroundStop = localConn.collectCalls;
@@ -640,7 +614,6 @@ void main() {
         reason: 'idle stopped engine must not run periodic background lease ticks',
       );
 
-      // Local engine running while still backgrounded: timer stays active and renews the 3-min bridge lease.
       runtime.setPhase(RuntimePhase.running, mode: 'direct');
       await tester.pump();
       for (var i = 0; i < 5; i++) {
@@ -652,7 +625,6 @@ void main() {
         reason: 'running local engine must renew the 3-min usage lease every minute even in background',
       );
 
-      // Stopping the local engine while still backgrounded pauses the timer again.
       runtime.setPhase(RuntimePhase.installed);
       await tester.pump();
       final afterEngineStopped = localConn.collectCalls;

@@ -1,6 +1,3 @@
-// Shared setup for the drawer tests: a host that archives, fixed
-// pending / unread state, the stored folders and the emoji font.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,7 +8,6 @@ import 'package:flutter/services.dart';
 
 import '../workspace/support.dart';
 
-/// [FakeWorkspaceHost] that also archives and unarchives.
 class DrawerHost extends FakeWorkspaceHost {
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
@@ -33,7 +29,6 @@ class DrawerHost extends FakeWorkspaceHost {
   }
 }
 
-/// Pending requests fixed for a test.
 class FixedPending extends PendingInteractionsController {
   FixedPending(this.initial);
 
@@ -43,11 +38,8 @@ class FixedPending extends PendingInteractionsController {
   Map<String, PendingKind> build() => initial;
 }
 
-/// Stored drawer view of 本机, as shared preferences hold it.
 Map<String, Object> storedView(DrawerView view) => {'drawer.view.local.local': jsonEncode(view.toJson())};
 
-/// Two folders over the golden harness' sample conversations: 工作 (blue)
-/// holds s3 and s4, 学习 (green, closed) holds s7.
 const sampleFolders = DrawerView(
   loaded: true,
   folders: [
@@ -58,8 +50,6 @@ const sampleFolders = DrawerView(
 
 bool _emojiLoaded = false;
 
-/// Noto Color Emoji under the family [FolderMarkGlyph] names as a fallback,
-/// when the machine has it.
 Future<void> loadEmojiFont() async {
   if (_emojiLoaded) return;
   _emojiLoaded = true;

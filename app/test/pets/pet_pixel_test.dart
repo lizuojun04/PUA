@@ -1,9 +1,3 @@
-// Pixel art stays sharp (docs/design/pets.md §2.10, §11): at device pixel
-// ratios 2.0 / 2.625 / 2.75 / 3.0 / 3.5 every art pixel of 鲸娘 is the same
-// whole number of device pixels (blocks of one colour, no blending), and
-// Deepy's 5× sheets are sampled nearest-neighbour: no colour on screen that
-// is not in the sheet.
-
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -19,8 +13,6 @@ import 'support.dart';
 
 const ratios = [2.0, 2.625, 2.75, 3.0, 3.5];
 
-/// Renders [anim]'s first frame at [size] on a [dpr] view, at the origin of a
-/// repaint boundary (a device-pixel corner), and returns its RGBA bytes.
 Future<(Uint8List, int, int, int)> render(
   WidgetTester tester,
   PetPack pack,
@@ -79,7 +71,6 @@ void main() {
           for (var x = 0; x < w; x++) {
             final c = px(rgba, w, x, y);
             if (c & 0xff != 0) painted++;
-            // The art pixel's top-left device pixel holds its one colour.
             expect(c, px(rgba, w, x - x % k, y - y % k), reason: 'block at ($x, $y), k $k');
           }
         }
@@ -90,7 +81,6 @@ void main() {
     testWidgets('Deepy at ${dpr}x: nearest-neighbour from the 5× sheet, no blended colours', (tester) async {
       final anim = deepy.animFor(PetStateName.idle);
       final (rgba, w, h, k) = await render(tester, deepy, anim, PetSize.medium, dpr);
-      // Colours of the first cell on the sheet.
       final palette = await tester.runAsync(() async {
         final sheet = PetSheets.instance.peek(deepy, anim)!;
         final data = (await sheet.toByteData())!.buffer.asUint8List();
@@ -122,8 +112,6 @@ void main() {
       for (final pack in [deepy, girl]) {
         final ks = [for (final s in PetSize.presets) petDevicePixels(pack, s, dpr)];
         expect(ks[0] < ks[1] && ks[1] < ks[2], isTrue, reason: '${pack.id} at $dpr: $ks');
-        // Standard is the doc's formula (round(30 dp × dpr ÷ body)) unless
-        // that equals small.
         final standard = (30 * dpr / pack.contentBox.height).round();
         if (standard > ks[0]) expect(ks[1], standard);
       }
@@ -143,11 +131,6 @@ void main() {
   });
 
   test('the out-of-app overlay uses the same k: pinned here and in PetPackTest.kt', () {
-    // The floating pet (Kotlin PetPack.screenScale / devicePixels) must draw
-    // at these numbers too, else it is a size off from the chat page. The
-    // same table is asserted in
-    // app/android/app/src/test/kotlin/io/github/ccch1mneyyy/dsh_app/pet/PetPackTest.kt
-    // (`screenScaleMatchesTheAppForTheShippedPacks`): change one, change both.
     const expected = [
       ('whale-girl', 2.0, [1, 2, 3]),
       ('whale-girl', 2.625, [1, 2, 3]),

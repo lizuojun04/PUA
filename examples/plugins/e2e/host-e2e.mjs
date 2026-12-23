@@ -1,7 +1,3 @@
-// What the pua app gets from the bridge for the three example plugins (host-e2e.sh).
-// Node 22+ built-ins only (fetch, WebSocket).
-//
-//   node host-e2e.mjs <base-url> <launch-token> <repo>
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 

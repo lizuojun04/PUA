@@ -1,7 +1,3 @@
-// The goal bar above the composer, after DSH's `dsh-client-ui-goal` GoalBar
-// (`conversation.input.dock#goal`): the session's long-term goal, its state,
-// and a tap for the actions.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
@@ -12,8 +8,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'dock_pill.dart';
 
-/// 「⚑ 目标 把登录迁到新接口… ⋯」;暂停时图形换成暂停、目标字淡下去、右边
-/// 写「已暂停」,受阻时是警示色的「受阻」。点一下打开目标操作。
 class GoalBar extends StatelessWidget {
   const GoalBar({super.key, required this.goal, this.onTap});
 
@@ -86,7 +80,6 @@ class GoalBar extends StatelessWidget {
   }
 }
 
-/// The objective on one line: its first non-empty line.
 String goalHeadline(String objective) {
   for (final line in objective.split('\n')) {
     final trimmed = line.trim();
@@ -95,8 +88,6 @@ String goalHeadline(String objective) {
   return objective.trim();
 }
 
-/// How a goal's state reads: the bar's glyph and status word, the sheet's
-/// status line.
 class GoalLook {
   const GoalLook({required this.icon, required this.iconColor, required this.status, this.state, this.stateColor});
 
@@ -125,10 +116,8 @@ class GoalLook {
   final IconData icon;
   final Color iconColor;
 
-  /// The sheet's status word: 「进行中」「已暂停」「受阻」.
   final String status;
 
-  /// The bar's status word; null while the goal simply runs.
   final String? state;
   final Color? stateColor;
 }

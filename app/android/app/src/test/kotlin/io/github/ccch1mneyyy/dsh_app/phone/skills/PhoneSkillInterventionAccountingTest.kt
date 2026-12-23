@@ -13,8 +13,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Real admission, action receipts, end/drain and persisted skill accounting. Device IO and
- * PhonePrompts' selected response plus its original-owner callback are the simulated boundaries. */
 class PhoneSkillInterventionAccountingTest {
     @get:Rule val tmp = TemporaryFolder()
     private val root get() = File(tmp.root, "rootfs")
@@ -93,7 +91,6 @@ class PhoneSkillInterventionAccountingTest {
     }
 
     private fun assertVoid(result: Finished, events: List<Map<String, Any?>>) {
-        // All real ownership, finish and reopen assertions have run before this new-policy oracle.
         assertEquals(listOf("void"), result.saved.status.recent)
         assertTrue(result.saved.status.scored.isEmpty())
         assertEquals("trial", result.saved.status.state)
@@ -179,7 +176,6 @@ class PhoneSkillInterventionAccountingTest {
                 confirmOwners += PhoneTaskTrace.key(owner)
                 if (!rejectNext) return Decision.ALLOW_ONCE
                 rejectNext = false
-                // PhonePrompts calls this same original-owner callback before returning DENY.
                 intervenedOwners += PhoneTaskTrace.key(owner)
                 trace.userIntervened(owner)
                 return Decision.DENY
@@ -187,7 +183,6 @@ class PhoneSkillInterventionAccountingTest {
             override fun handoff(reason: String, timeoutMs: Long): HandoffResult = error("Owner required")
             override fun handoff(reason: String, timeoutMs: Long, cause: HandoffCause?,
                                  owner: PhoneTasks.Owner): HandoffResult {
-                // Only the selected response is simulated; Core still performs its handoff.
                 intervenedOwners += PhoneTaskTrace.key(owner)
                 trace.userIntervened(owner)
                 return HandoffResult.CONTINUE
@@ -208,7 +203,7 @@ class PhoneSkillInterventionAccountingTest {
             override fun backgroundUnavailable() = "Main-screen fixture"
             override fun zone() = ZoneId.of("UTC")
             override fun notifyFix(kind: String) = error("Unexpected unavailable device")
-            override fun onTaskStarted(owner: PhoneTasks.Owner) {} // Managed scope starts in Sessions.
+            override fun onTaskStarted(owner: PhoneTasks.Owner) {}
             override fun system() = object : SystemApi {
                 override fun apps() = listOf(app)
                 override fun isInstalled(pkg: String) = pkg == DeviceFrame.PACKAGE

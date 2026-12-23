@@ -1,9 +1,3 @@
-// 「联网搜索」, after `dsh-client-ui-settings-web-search`: the switch between
-// DeepSeek Messages search (`web-search-deepseek`) and the Search / Fetch
-// APIs (`web-deepseek-api`), which writes both provider selections of `web`
-// together; then the selected API's key, endpoint and per-search limit. The
-// key goes to the credential the selected section names.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,14 +11,11 @@ import 'field_row.dart';
 import 'namespace_copy.dart';
 import 'schema_form.dart';
 
-/// Provider ids the switch writes, by `web` field and position.
 const webSearchProviders = {
   'searchProvider': (api: 'deepseek-search-api', messages: 'deepseek-official'),
   'fetchProvider': (api: 'deepseek-fetch-api', messages: 'http'),
 };
 
-/// The `web` edits for one switch position: a target equal to the composed
-/// value clears the override instead of storing a copy of it.
 List<SettingsOp> webSearchSwitchOps(SettingsNamespaceView web, {required bool api}) => [
   for (final MapEntry(:key, :value) in webSearchProviders.entries)
     if (lookupPath(web.base, [key]).$2 == (api ? value.api : value.messages))

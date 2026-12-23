@@ -36,8 +36,6 @@ void main() {
     message.last ^= 1;
     expect(() => pinned.readHandshake(message), throwsA(isA<NoiseSessionError>()));
     expect(pinned.isDestroyed, isTrue);
-    // The existing pinned session retains the decrypted static even when the
-    // payload fails later and the session is destroyed.
     expect(toBase64Url(pinned.remoteStatic!), senderKeys['publicKey']);
     expect(
       () => NoiseIkSession.openFirstMessage(recipient: receiver, prologue: prologue, message: message),

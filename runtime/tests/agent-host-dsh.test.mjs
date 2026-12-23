@@ -1,5 +1,3 @@
-// DSH boot, readiness probe, proxy bypass, shim resolution, version caching, and failure reporting
-// (runtime/agent-host/lib/dsh.js). Every test runs against a temporary home and data directory.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -13,7 +11,6 @@ import { startAgentHost } from '../agent-host/lib/server.js';
 const TIMEOUT = { timeout: 30_000 };
 const WINDOWS = process.platform === 'win32';
 
-/** LIFO cleanup so child processes stop before their cwd temp directories are removed. */
 function cleanup(t) {
   const undo = [];
   t.after(async () => { for (const fn of undo.reverse()) await fn(); });
@@ -83,7 +80,7 @@ test('dsh boot: probes GET /?token=... directly (bypassing env proxy) and reject
     dataRoot,
     home,
     env: {
-      PATH: bin, // no node directory on PATH: must use bundled process.execPath
+      PATH: bin,
       HTTP_PROXY: 'http://127.0.0.1:1',
       HTTPS_PROXY: 'http://127.0.0.1:1',
       ALL_PROXY: 'socks5://127.0.0.1:1',
@@ -219,7 +216,6 @@ process.exit(1);
   assert.equal(third.version, '0.3.0-a');
   assert.equal(readFileSync(countFile, 'utf8').trim().split('\n').length, 1, 'coalesced and cached');
 
-  // Replacing the binary updates mtime/size and invalidates the cache.
   const target = WINDOWS ? entry : join(bin, 'dsh');
   const nextScript = WINDOWS ? makeScript('0.3.1-b') : `#!/usr/bin/env node\n${makeScript('0.3.1-b')}`;
   writeFileSync(target, nextScript, { mode: 0o755 });

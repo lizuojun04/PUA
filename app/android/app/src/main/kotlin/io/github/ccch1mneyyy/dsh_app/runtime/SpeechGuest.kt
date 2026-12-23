@@ -3,17 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 import java.io.File
 import java.io.IOException
 
-/**
- * Voice input on the phone: a `--patch` overlay for the voice-input bundle's local recognizer
- * (`speech-to-text-sensevoice`). Its worker process holds the SenseVoice model (about 390 MB
- * resident once loaded) and by default stays 5 minutes after the last recording; on a phone that
- * memory is better given back sooner. A wake costs a model load (about 1 s on a desktop CPU, a
- * few seconds on a phone), so 90 s still covers a run of dictations in one conversation.
- *
- * A patch row replaces the entry's whole `config`, so it repeats the bundle's `dataRoot`. While the
- * bundle is off the row matches no entry: DSH logs a warning and skips it (cordis-plugin-include
- * `applyEntryPatches`), and switching the bundle on later applies it live.
- */
 object SpeechGuest {
     const val PATCH = "/opt/dsh-app/speech.patch.yml"
     const val IDLE_TIMEOUT_MS = 90_000
@@ -32,7 +21,6 @@ object SpeechGuest {
     threads: $THREADS
 """
 
-    /** The launch shell command with this overlay right after the app's own one; null when [arg] is not the `dsh web` launch. */
     fun launchArg(arg: String): String? {
         val web = arg.indexOf("$DSH_WEB ")
         if (web < 0 || arg.indexOf("$DSH_WEB ", web + 1) >= 0 || arg.contains("--profile")) return null
@@ -43,7 +31,6 @@ object SpeechGuest {
 
     fun file(rootfs: File) = File(rootfs, PATCH.removePrefix("/"))
 
-    /** Writes the overlay; false when it could not be written, so this launch leaves it out. Cleanup is best effort. */
     fun writeFiles(rootfs: File): Boolean {
         val target = file(rootfs)
         return try {

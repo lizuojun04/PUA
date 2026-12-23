@@ -435,8 +435,6 @@ void main() {
         await controller.refresh();
         var reads = 0;
         packages.list = () {
-          // The first read belongs to _readLocal; the second is the real
-          // repository.installedStates projection, held independently of HTTP.
           if (++reads == 2) {
             entered.complete();
             return projected.future;

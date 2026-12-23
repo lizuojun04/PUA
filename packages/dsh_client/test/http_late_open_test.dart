@@ -44,7 +44,6 @@ void main() {
           if (!expired) {
             expect((await pending).statusCode, HttpStatus.ok);
           }
-          // A successful subsequent exchange is a real finite queue-drain barrier.
           final barrier = await http.getUrl(base.resolve('/barrier'));
           await (await barrier.close()).drain<void>();
           expect(paths, expired ? ['/occupied', '/barrier'] : ['/occupied', '/late', '/barrier']);

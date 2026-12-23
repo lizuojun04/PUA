@@ -23,7 +23,6 @@ List<TavernScriptIssue> _mvuIssues(
     ),
 ];
 
-/// One real caller owns waits across every same-chat phase recipient.
 class _MvuCaller {
   _MvuCaller(this.coordinator, this.capture) : hostVersion = coordinator._hostVersion {
     capture.context.callbacks.add(token);
@@ -107,7 +106,6 @@ extension _NativeMvu on _ScriptCoordinator {
   }
 }
 
-/// A physical variable carrier. Null node is reserved for a real group root.
 class _MvuFrame {
   _MvuFrame(this.chat, this.node, this.state, this.data, this.version, this.pathRevision, this.checkedVersion);
   final StoredChat chat;
@@ -213,8 +211,6 @@ TavernScriptException _mvuFailure(
 }
 
 extension _NativeMvuStorage on _ScriptCoordinator {
-  // MVU needs the complete effective state, but not inspection or the imported
-  // body. This accepts only the store's detached display projection.
   Map<String, Object?> _mvuState(String chatId, StoredNode? node, {StoredChat? chat}) {
     if (node == null) return engine._store.groupInitialState(chatId);
     final own = node.extra['dshgo'];
@@ -340,8 +336,6 @@ extension _NativeMvuStorage on _ScriptCoordinator {
     try {
       _checkMvuResources(resources);
       final prepared = <({_MvuFrame frame, _ScriptPreparedData data})>[];
-      // A state write advances the tree revision. Prepare the whole greeting
-      // family before the first write, while every captured frame is current.
       for (final update in updates) {
         final frame = update.frame;
         final expansion = update.expansion;
@@ -355,8 +349,6 @@ extension _NativeMvuStorage on _ScriptCoordinator {
             data.remove(field);
           }
         }
-        // The MVU fields leave dshgo unchanged, so preparation returns before
-        // consuming extra. The commit still merges the fresh full raw extra.
         final next = _prepareMessageData(resources.dataContext, nodeId: frame.nodeId, baseline: state, data: data);
         if (!_stateJsonEqual(expansion.localBefore, expansion.environment.local)) {
           if (!_stateJsonEqual(_map(state['variables']), expansion.localBefore)) {

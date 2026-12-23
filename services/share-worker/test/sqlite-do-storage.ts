@@ -1,8 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
 
-/** Real in-memory SQLite adapter matching Cloudflare DurableObjectStorage.sql
- *  and transactionSync semantics so DDL, AUTOINCREMENT, UNIQUE constraints,
- *  and rollbacks are exercised against SQLite itself. */
 export class SqliteDoStorage {
   readonly db = new DatabaseSync(':memory:');
   private txDepth = 0;

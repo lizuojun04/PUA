@@ -9,8 +9,6 @@ import 'support/t24_engine_harness.dart';
 void main() {
   test('modern conditions and lazy defaults use JavaScript boolean whitespace', () {
     const macros = MacroEngine();
-    // Fixed ST 7e8663cd uses utils.isFalseBoolean for both if and the
-    // variable walker's || / ||= operations. NEL is not JavaScript trim.
     for (final row in const <(String, bool)>[
       ('false', false),
       ('OFF', false),
@@ -98,8 +96,6 @@ void main() {
     stdout.writeln('BOOLEAN_WHITESPACE_READY');
 
     final result = await facade.sendOnly(chatId, 'KEPT[{{.flag ||= CHANGED}}]');
-    // First target assertion is the whole public message. The old helper
-    // trims NEL, treats the saved value as false, and returns KEPT[CHANGED].
     expect(result.text, 'KEPT[\u0085false]');
     expect(result.role, TavernRole.user);
     expect(result.parentId, ready.nodeId);

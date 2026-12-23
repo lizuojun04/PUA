@@ -177,8 +177,6 @@ void main() {
     final roots = store.children(chat, null);
     expect(roots[1].message.reasoning, isNull);
     expect(roots[1].message.at, _time);
-    // T11 assigns identity to every imported variant, including one whose
-    // ordinary swipe_info was absent. No hash has been computed for this file.
     expect(roots[1].extra, {
       'dshgo': {
         'tavernState': {'stChatId': 'missing', 'stChatIdHash': null, 'chatJsonlSourceFile': 'missing'},
@@ -309,8 +307,6 @@ void main() {
   });
 
   test('reversed multilevel main_chat merges semantic prefixes and keeps internal stops', () {
-    // All three files explicitly share their pick cache. Without it, the
-    // child's main_chat=branch is a distinct fallback identity from main.
     final main = _document(
       'main.jsonl',
       [

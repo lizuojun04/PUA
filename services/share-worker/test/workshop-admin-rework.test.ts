@@ -11,7 +11,7 @@ const USERS: Record<string, { id: number; login: string }> = {
   token_alice: { id: 42, login: 'Alice fixture' }, token_bob: { id: 7, login: 'Bob fixture' },
 };
 beforeEach(() => vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-  if (!input) return new Response(JSON.stringify(USERS.token_alice!)); // vitest cleanup may probe fetch without an input
+  if (!input) return new Response(JSON.stringify(USERS.token_alice!));
   const request = input instanceof Request ? input : new Request(typeof input === 'string' ? input : String(input), init);
   const token = (request.headers.get('Authorization') || '').replace('Bearer ', '');
   return new Response(JSON.stringify(USERS[token] ?? USERS.token_alice!));
@@ -80,7 +80,6 @@ it('keeps the author bound and refuses moving a row to another work id', async (
   const other = await f.create(pet(), {}, 'token_bob');
   const blocked = await f.rework(other.sid, { version: '2.0.0', reason: 'same id under another author' });
   expect(blocked.status).toBe(409); expect(await blocked.json()).toEqual({ error: 'workshop_owner_conflict' });
-  // The archive binds its own work id; an id change needs the author to repack.
   const moved = await f.rework(other.sid, { id: 'sample-bob', version: '1.0.0', reason: '新作品标识' });
   expect(moved.status).toBe(400); expect(await moved.json()).toEqual({ error: 'workshop_bad_request' });
   expect(f.state().submissions.find((s: any) => s.submissionId === other.sid).status).toBe('pending');
@@ -109,8 +108,6 @@ it('registers an explicitly supplied PNG preview and rejects malformed ones', as
   expect(served.status).toBe(200); expect(Buffer.from(await served.arrayBuffer())).toEqual(image);
   const bad = await f.rework(item.sid, { version: '1.0.2', preview: 'not-base64!', reason: '坏预览' });
   expect(bad.status).toBe(400); expect(await bad.json()).toEqual({ error: 'workshop_bad_preview' });
-  // A 20 KB body exceeds the 16 KiB default JSON cap; the bytes reach the PNG
-  // check instead of being rejected as an oversized body.
   const oversize = await f.rework(item.sid, { version: '1.0.3', preview: 'A'.repeat(20_000), reason: '大预览' });
   expect(oversize.status).toBe(400); expect(await oversize.json()).toEqual({ error: 'workshop_png_header' });
 });

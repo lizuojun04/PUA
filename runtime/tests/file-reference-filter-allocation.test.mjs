@@ -25,8 +25,6 @@ test('bare file completion keeps intermediate candidate copies within the result
   const signal = new AbortController().signal;
   await search.list('warm-index', signal);
 
-  // Count copied references from the actual cached index, without replacing
-  // its traversal, predicate, ranking or returned candidates.
   const filter = Array.prototype.filter;
   const copies = [];
   Array.prototype.filter = function (predicate, thisArg) {
@@ -53,7 +51,6 @@ test('bare file completion keeps intermediate candidate copies within the result
   assert.deepEqual(full.map(row => row.kind), Array(maxResults).fill('file'));
   for (let i = 0; i < maxResults; i++) assert.equal(prefix[i], full[i]);
 
-  // Explicit dot and directory requests keep their existing visibility rules.
   const dotted = (await search.list('.file', signal)).map(row => row.path);
   assert.equal(dotted[0], '.file.txt');
   assert.ok(dotted.includes('.hidden/file.txt'));

@@ -1,5 +1,3 @@
-// Node 24.22.1 / Undici 7.30.1 and 8.11.2 transport. Fetch owns the web semantics;
-// node:http(s) owns the parser, so this path never instantiates llhttp's WASM.
 import http from 'node:http';
 import https from 'node:https';
 import { Blob } from 'node:buffer';
@@ -111,7 +109,6 @@ export function createHttpDispatcher({
   lookup, ca, proxyEnv, autoSelectFamily, connectTimeout = 10_000,
   headersTimeout = 300_000, bodyTimeout = 300_000,
 } = {}) {
-  // Preserve the original factory-time proxy configuration snapshot.
   const agents = new Map([
     ['http:/other', new http.Agent({ keepAlive: true, lookup, proxyEnv, autoSelectFamily })],
     ['https:/other', new https.Agent({ keepAlive: true, lookup, ca, proxyEnv, autoSelectFamily })],
@@ -220,8 +217,6 @@ export function createHttpDispatcher({
         connectTimer = timer(connectTimeout, 'UND_ERR_CONNECT_TIMEOUT', 'HTTP connection timed out');
         const headerDelay = options.headersTimeout ?? headersTimeout;
         headersTimer = headerDelay > 0 ? setTimeout(() => {
-          // Producing a request body is not waiting for response headers.
-          // A blocked socket write still needs the upstream inactivity bound.
           if (request.writableFinished || request.writableNeedDrain || request.socket?.writableNeedDrain) {
             fail(transportError('UND_ERR_HEADERS_TIMEOUT', 'HTTP response headers timed out'));
           }
@@ -271,7 +266,6 @@ export function createHttpDispatcher({
           if (done) { socket.destroy(); return; }
           try {
             if (!options.upgrade || !handler.onUpgrade) throw new TypeError('Unexpected HTTP upgrade');
-            // Bytes after the HTTP headers already belong to the upgraded stream.
             if (head.length) socket.unshift(head);
             if (handler.onUpgrade(incoming.statusCode, incoming.rawHeaders, socket) === false) {
               throw new TypeError('HTTP upgrade was refused');
@@ -281,7 +275,6 @@ export function createHttpDispatcher({
           } catch (error) { socket.destroy(); fail(error); }
         });
         let written = 0;
-        // Match Undici's byte view normalization, including offset and length.
         const source = body instanceof Blob ? body.stream() : ArrayBuffer.isView(body)
           ? Buffer.from(body.buffer, body.byteOffset, body.byteLength)
           : body instanceof ArrayBuffer ? Buffer.from(body) : body;

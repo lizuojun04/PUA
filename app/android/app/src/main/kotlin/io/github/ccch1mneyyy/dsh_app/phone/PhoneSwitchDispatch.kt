@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 import java.util.concurrent.Executor
 import java.util.concurrent.FutureTask
 
-/** Disable promptly; reserve cleanup's position before later background work is submitted. */
 internal fun dispatchPhoneDisable(
     controlIo: Executor,
     backgroundIo: Executor,

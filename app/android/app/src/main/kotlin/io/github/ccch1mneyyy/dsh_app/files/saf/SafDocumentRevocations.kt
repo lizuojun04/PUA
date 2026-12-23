@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.files.saf
 
-/** Defers invalid IDs until the framework has transferred a call's exact URI grants. */
 class SafDocumentRevocations(private val revoke: (String) -> Unit) {
     private val pending = ThreadLocal<MutableSet<String>>()
 
@@ -36,7 +35,6 @@ class SafDocumentRevocations(private val revoke: (String) -> Unit) {
     }
 
     companion object {
-        /** Accepts URI path segments already decoded by Android, without decoding IDs again. */
         fun isRetiredGrant(oldId: SafDocumentId, segments: List<String>): Boolean {
             val value = when {
                 segments.size == 2 && (segments[0] == "document" || segments[0] == "tree") -> segments[1]

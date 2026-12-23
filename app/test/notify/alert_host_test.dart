@@ -1,6 +1,3 @@
-// The in-app half: banner over any page, tap routing (notification or banner),
-// and the "is the chat on screen" signal (lib/ui/notify/chat_alert_host.dart).
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/bots_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
@@ -32,7 +29,6 @@ class _Local extends LocalConnectionController {
   Future<HostConnection?> build() async => connection;
 }
 
-/// The drawer's workspace switcher would open a socket on the fake host.
 class _Workspaces extends WorkspacesController {
   @override
   WorkspacesState build() => const WorkspacesState();
@@ -258,7 +254,6 @@ void main() {
   testWidgets('系统通知直接收起抽屉，不播动画', (tester) async {
     final container = await pumpHome(tester, drawer: true);
     channel.tapController.add(const NotifyTap(host: HostRef.local, sessionId: 's2', kind: 'done'));
-    // The handler resumes after its (empty) discard check, then one frame.
     await tester.pump();
     await tester.pump();
     expect(drawerVisible(tester), isFalse);

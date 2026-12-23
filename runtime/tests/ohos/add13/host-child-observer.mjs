@@ -1,4 +1,3 @@
-// Private test plugin. All successful child processes only execute owned-child.mjs.
 import cp, { spawn as spawnAlias, spawnSync as spawnSyncAlias, exec as execAlias,
   execSync as execSyncAlias, execFile as execFileAlias, execFileSync as execFileSyncAlias,
   fork as forkAlias, ChildProcess } from 'node:child_process';

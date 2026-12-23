@@ -1,21 +1,3 @@
-// A screenshot tool, not a test: renders the chat page under the default look
-// and every built-in theme pack, light and dark, and writes PNGs to a folder
-// so a theme can be judged by eye on a machine with no emulator.
-//
-// Skipped unless DSH_THEME_GALLERY_OUT names the output folder:
-//
-//   DSH_TEST_FONT_DIR=<fonts> DSH_THEME_GALLERY_OUT=<folder> \
-//     flutter test test/themes/theme_gallery_dump_test.dart
-//
-// Per theme and brightness: `<id>-<light|dark>-chat.png` (one screen of
-// conversation, idle composer) and `<id>-<light|dark>-empty.png` (the new-chat
-// page with a draft in the composer). Both are the real ChatScreen over the
-// chat tests' fake providers, 390×844 at 2x.
-//
-// The `serif` font role draws with Noto Serif SC when the font folder has
-// `NotoSerifSC-VF.ttf` (or DSH_THEME_GALLERY_SERIF names a font file);
-// otherwise Noto Sans CJK stands in for it.
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -39,8 +21,6 @@ import '../chat/support/harness.dart';
 import '../chat/support/sample_chat.dart';
 import '../support/test_fonts.dart';
 
-/// What gets drawn: an id for the file names and the pack (null = the app
-/// without a theme pack). Add a pack here to look at it.
 final galleryThemes = <(String id, ThemePack? pack)>[
   ('default', null),
   for (final pack in ThemePack.builtIns) (pack.id, pack),
@@ -66,9 +46,6 @@ Future<void> submit() async {
 }
 ```''';
 
-/// Two finished turns, the short one first: when a theme's type runs taller
-/// than the screen it is the short turn that slides under the header, and the
-/// reply with every Markdown piece a theme restyles stays whole.
 ChatState _conversation() => ChatState(
   items: [user(1, '先跑一下登录相关的测试。'), assistant(2, '跑过了，有 1 个失败：连点会重复提交。'), user(3, '帮我看看怎么修。'), assistant(4, _longReply)],
   title: '修复登录重复提交',
@@ -76,8 +53,6 @@ ChatState _conversation() => ChatState(
   model: const ModelSelection(provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: 'high'),
 );
 
-/// As the app's root builds it (lib/app.dart), with the test engine's fonts
-/// named as `testTheme` does for the plain theme.
 ThemeData _theme(ThemePack? pack, Brightness brightness) {
   final accent = pack == null ? AppAccent.mist : AppAccent.fromThemePack(pack);
   final base = brightness == Brightness.dark
@@ -86,7 +61,6 @@ ThemeData _theme(ThemePack? pack, Brightness brightness) {
   return withTestFonts(base.copyWith(textTheme: base.textTheme.apply(fontFamilyFallback: const [cjkFamily])));
 }
 
-/// `testApp` with a theme pack's theme, inside the boundary that is captured.
 Widget _app(GlobalKey shot, ThemePack? pack, Brightness brightness, ChatHarness harness) {
   return RepaintBoundary(
     key: shot,
@@ -117,8 +91,6 @@ Future<void> _dump(WidgetTester tester, GlobalKey shot, String name) async {
   });
 }
 
-/// The `serif` role names the family `serif`, which a phone answers with its
-/// system serif and the test engine with boxes: give it real glyphs.
 Future<void> _loadSerif() async {
   final fontDir = Platform.environment['DSH_TEST_FONT_DIR'] ?? '/usr/share/fonts/noto-cjk';
   final asked = Platform.environment['DSH_THEME_GALLERY_SERIF'];
@@ -164,9 +136,6 @@ void main() {
           final shot = GlobalKey();
           await tester.pumpWidget(_app(shot, pack, brightness, ChatHarness()));
           await pumpFrames(tester, 10);
-          // A draft, here where there is room for the taller composer: the
-          // send key in the theme's own colours (the conversation shot has
-          // the idle composer).
           await tester.enterText(find.byType(TextField), '帮我看看这个项目的结构');
           await pumpFrames(tester, 6);
           await _dump(tester, shot, '$id-$mode-empty.png');

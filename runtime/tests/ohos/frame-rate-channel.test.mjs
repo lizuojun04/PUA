@@ -1,4 +1,3 @@
-// Actual product ETS after TypeScript erasure; timers, thermal, the engine and Flutter are test doubles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -83,7 +82,6 @@ function fixture({ lightweight = false } = {}) {
   };
 }
 
-/** Attached, on screen, auto and no motion yet: where the app sits after launch. */
 async function ready(options) {
   const f = fixture(options);
   f.foreground();
@@ -91,7 +89,6 @@ async function ready(options) {
   return f;
 }
 
-/** The timer is off and stays off: nothing more reaches the engine. */
 function assertStopped(f) {
   assert.equal(f.timers.size, 0, 'a timer is still running');
   const before = f.napi.calls;
@@ -99,7 +96,6 @@ function assertStopped(f) {
   assert.equal(f.napi.calls, before);
 }
 
-/** Exactly one timer is on and every tick reaches the engine. */
 function assertRunning(f) {
   assert.equal(f.timers.size, 1);
   const before = f.napi.calls;

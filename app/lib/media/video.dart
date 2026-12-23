@@ -9,21 +9,15 @@ import '../state/android_features.dart';
 import '../state/artifact_files.dart';
 import '../state/artifacts.dart';
 
-/// No URL entry point: the caller must materialize through its captured Host.
 class MediaVideoChannel {
   const MediaVideoChannel([this.channel = const MethodChannel('dsh/media_video')]) : _refreshMaterializedPoster = false;
   const MediaVideoChannel.ohos([this.channel = const MethodChannel('dsh/media_video')])
     : _refreshMaterializedPoster = true;
-  // The viewer has explicitly materialized this file again. OH refreshes its
-  // poster then; ordinary scrolling and the default channel retain the cache.
   final bool _refreshMaterializedPoster;
   final MethodChannel channel;
 
-  // One decoder request at a time across channel instances. Queued requests
-  // retain paths only, never decoded frames or full video buffers.
   static Future<void> _posterTail = Future<void>.value();
 
-  /// [audio]: a sound file, played without a picture (width and height 0).
   Future<MediaVideoHandle> open(String path, {bool audio = false}) async {
     _localPath(path);
     final Map<String, dynamic>? value;
@@ -64,7 +58,6 @@ class MediaVideoChannel {
       channel.invokeMethod<void>('seek', {'texture': texture, 'positionMs': positionMs});
   Future<void> close(int texture) => channel.invokeMethod<void>('close', {'texture': texture});
 
-  /// Playback speed (1 is normal). False where the platform can't change it.
   Future<bool> speed(int texture, double speed) async {
     try {
       await channel.invokeMethod<void>('speed', {'texture': texture, 'speed': speed});
@@ -108,11 +101,9 @@ class MediaVideoHandle {
   final int durationMs;
   final int rotation;
 
-  /// What a sound file says about itself, where it does (Android).
   final String? title;
   final String? artist;
 
-  /// Its cover picture's encoded bytes.
   final Uint8List? artwork;
   double get aspectRatio => width > 0 && height > 0 ? width / height : 16 / 9;
 }
@@ -128,12 +119,8 @@ final mediaVideoChannelProvider = Provider<MediaVideoChannel>(
   (ref) => ref.watch(operatingSystemProvider) == 'ohos' ? const MediaVideoChannel.ohos() : const MediaVideoChannel(),
 );
 
-// Keyed by captured ArtifactFiles, not a mutable active-host provider. Bounded
-// per Host snapshot, with weak ownership when that connection is discarded.
 final _posters = Expando<Map<(String, String), Future<ImageProvider?>>>();
 
-/// Card thumbnail: NEVER downloads a remote video simply because it scrolled
-/// into view. Remote posters become available after an explicit viewer open.
 Future<ImageProvider?> mediaVideoThumbnail(
   ArtifactFiles files,
   MediaVideoChannel video,
@@ -147,7 +134,6 @@ Future<ImageProvider?> mediaVideoThumbnail(
   return cacheMediaVideoThumbnail(files, video, sessionId, item);
 }
 
-/// After user-requested materialization, also seed the card's remote poster.
 Future<ImageProvider?> cacheMediaVideoThumbnail(
   ArtifactFiles files,
   MediaVideoChannel video,
@@ -170,7 +156,6 @@ Future<ImageProvider?> cacheMediaVideoThumbnail(
       final bytes = await video.poster(file.path);
       return bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
     } catch (_) {
-      // Optional decoration: a failed poster never prevents playback or retries.
       return null;
     }
   }();
@@ -181,7 +166,6 @@ Future<ImageProvider?> cacheMediaVideoThumbnail(
   return future;
 }
 
-/// Playback speeds, in the order a tap steps through them.
 const mediaSpeeds = [1.0, 1.25, 1.5, 2.0, 0.5, 0.75];
 
 double nextMediaSpeed(double speed) {
@@ -189,7 +173,6 @@ double nextMediaSpeed(double speed) {
   return mediaSpeeds[(at + 1) % mediaSpeeds.length];
 }
 
-/// 1×, 1.25×, 0.5×.
 String mediaSpeedLabel(double speed) {
   final text = speed.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   return '$text×';

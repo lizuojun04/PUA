@@ -1,5 +1,3 @@
-// Controlled catch-priority checks on the production controller constructor.
-// Loaded only by session-preset-resume-errors.test.mjs in its private Host.
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 

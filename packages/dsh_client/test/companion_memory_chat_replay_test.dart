@@ -1,5 +1,3 @@
-// Frozen proposals exercise production storage, selection and SDK HTTP. The
-// loopback peer acknowledges wire delivery; it does not run an engine/model.
 import 'dart:convert';
 import 'dart:io';
 
@@ -219,7 +217,6 @@ void main() {
       expect(items.map((item) => item['text']), unorderedEquals(['你平常点无糖拿铁。', '你生日这杯拿铁要半糖。']));
       expect(items.any((item) => item['id'] == from['id']), isFalse);
     }
-    // Supplying both conditional sentences does not prove a model used them.
   });
 
   test('fixture 14 deleted source never topic and story stay out of the next SDK chat after reopen', () async {

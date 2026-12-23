@@ -10,7 +10,6 @@ function approvalPolicyOf(service, session) {
   return service.overrideOf(session) ?? service.config.policy ?? 'ask';
 }
 
-// Owns only the real factory handles it created/resumed. No normal prompt is sent.
 export function createNotesExecutionOwner(ctx, store) {
   const handles = new Map();
   let closing = false;
@@ -82,9 +81,7 @@ export function createNotesExecutionOwner(ctx, store) {
             if (!stored) {
               appendPluginRecord(agent.session, 'plugin:pua/session-owner',
                 {kind:'companion-fixed-task',sessionId:agent.id});
-              // A policy event can cancel synchronously, before the factory observes a setup Promise.
               signal?.throwIfAborted();
-              // Start flush callbacks only after the factory has received the setup Promise.
               return Promise.resolve().then(() => sessions.flush(agent.session)).then(durable => {
                 if (durable !== true) throw taskError(503,'unavailable','Task session is not durable');
                 return {commit:model.guard};
@@ -92,7 +89,6 @@ export function createNotesExecutionOwner(ctx, store) {
             }
             return {commit:model.guard};
           }};
-        // A selected output folder never changes the standing workspace boundary.
         const handle = stored ? await agents.resume({...options,resumeSessionId:agentId}) :
           await agents.create({...options,sessionId:agentId,...model.policy ? {meta:{cwd:model.policy.workspaceRoot}} : {}});
         try {
@@ -147,7 +143,6 @@ export function createNotesExecutionOwner(ctx, store) {
           if (decision.data.outcome === 'rejected' || decision.data.outcome === 'cancelled' && !foregroundRetry)
             throw taskError(409,'conflict','The original approval did not authorize this task step');
         } else {
-          // A remote event not proven decided cannot be replaced by another visible card.
           throw taskError(503,'unavailable','The original task approval is still unresolved');
         }
       }

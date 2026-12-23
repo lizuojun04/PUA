@@ -26,8 +26,6 @@ internal fun checkEngineCompatibility(
     } else null
     val previous = readRuntimeInfo(rootfs)
     if (File(baseDir, "rootfs.old").exists()) {
-        // Legacy activation wrote this marker after restoring home and syncing data,
-        // before deleting rootfs.old. A matching marker leaves only retired-tree cleanup.
         val committed = runCatching { File(baseDir, "rootfs.version").readText() }.getOrNull()
         if (committed.isNullOrEmpty() || committed != previous.optString("runtimeVersion")) {
             throw RuntimeUpgradeBlocked("legacy_interrupted")
@@ -39,8 +37,6 @@ internal fun checkEngineCompatibility(
     if (previous.has("upgrade")) {
         if (parseUpgrade(previous).baseId != next.baseId) throw RuntimeUpgradeBlocked("base")
     } else {
-        // One-time adoption of old bundles. Do not infer compatibility just
-        // from rNN or Node versions. Keep Python and all user pip packages.
         if (previous.optString("ubuntuVersion") != next.ubuntuVersion ||
             !(if (base != null) matchesPython(rootfs, base.python3Sha256) else samePython(rootfs, payloadTree))) {
             throw RuntimeUpgradeBlocked("base")
@@ -49,7 +45,6 @@ internal fun checkEngineCompatibility(
     return next
 }
 
-/** Both layers have been extracted; verify their shared base identity before the first activation. */
 internal fun checkLayeredFirstInstall(tree: File, raw: JSONObject, version: String, abi: String) {
     val shipped = readRuntimeInfo(tree)
     if (parseUpgrade(shipped) != parseUpgrade(raw) || shipped.optString("runtimeVersion") != version) {
@@ -79,7 +74,6 @@ private fun parseBaseCompatibility(raw: JSONObject): BaseCompatibility = try {
 }
 
 private fun readRuntimeInfo(tree: File): JSONObject = try {
-    // An existing image may still hold a tawc backup token before any new launch.
     val file = File(tree, "etc/dsh-app/runtime.json").takeIf { it.isFile }
         ?: GuestFiles.resolve(tree, "/etc/dsh-app/runtime.json", PhoneStorage.GUEST_PATH)
         ?: throw RuntimeUpgradeBlocked("manifest")
@@ -132,4 +126,3 @@ private fun samePython(old: File, next: File): Boolean = try {
 private fun matchesPython(tree: File, expected: String?): Boolean = try {
     expected != null && pythonDigest(tree).joinToString("") { "%02x".format(it) } == expected
 } catch (_: Exception) { false }
-

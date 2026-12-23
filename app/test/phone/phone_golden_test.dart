@@ -1,9 +1,3 @@
-// Golden screenshots of phone control: the main page (mid-setup and off), the
-// 显著披露 sheet, the restricted-settings guide and the app list (不打扰模式 is
-// dnd_mode_golden_test.dart).
-//
-//   flutter test --update-goldens test/phone/phone_golden_test.dart
-
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/ui/phone/app_rules_page.dart';
 import 'package:dsh_app/ui/phone/a11y_restore_sheet.dart';
@@ -41,7 +35,6 @@ void phoneGolden(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  // Turned on, accessibility still off on a sideloaded vivo: the usual first visit.
   phoneGolden('phone_main', () => const PhoneControlScreen(), size: const Size(390, 1720));
 
   phoneGolden(
@@ -91,7 +84,6 @@ void main() {
 
   phoneGolden('phone_app_rules', () => const PhoneAppRulesPage(), size: const Size(390, 1000));
 
-  // 解除限制: all off, one on (its tag on the main page), the confirmation page and its hold.
   phoneGolden('phone_unlocks', () => const PhoneUnlockPage());
 
   phoneGolden(
@@ -119,7 +111,6 @@ void main() {
 
   phoneGolden('phone_unlock_confirm', () => const PhoneUnlockConfirmPage(unlock: PhoneUnlock.secretFields));
 
-  // The whole page, for reading every line.
   phoneGolden(
     'phone_unlock_confirm_full',
     () => const PhoneUnlockConfirmPage(unlock: PhoneUnlock.systemPages),
@@ -145,7 +136,6 @@ void main() {
     'phone_unlock_holding',
     () => const PhoneUnlockConfirmPage(unlock: PhoneUnlock.ownApp),
     before: (tester) async {
-      // Halfway through the hold.
       final gesture = await tester.startGesture(tester.getCenter(find.byType(HoldToConfirmButton)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 750));

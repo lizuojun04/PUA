@@ -1,15 +1,3 @@
-// The rows of one agent's route choice: its official sign-in first, then the
-// channels that fit it, each a radio of the same group (an agent that holds
-// several at once, pi, ticks as many as it likes). A channel's ⋯ has what
-// else can be done to it: edit, test, remove.
-//
-// ```
-//   ╭ ◎  官方登录（OAuth）  [使用中]      ● 已登录  ✓ ╮
-//   │    账号订阅，额度归官方                           │
-//   │ D  DeepSeek  [网关]                       ⋯  ◯ │
-//   ╰    api.deepseek.com · Anthropic · …9f3c          ╯
-// ```
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
@@ -26,8 +14,6 @@ import '../../theme/theme.dart';
 import '../agent_sign_in_page.dart' show AgentRowSpinner;
 import 'channel_bits.dart';
 
-/// The agent's own sign-in, always first and never hidden by a channel: its
-/// real state, the check when new chats use it, 「登录」 when it needs one.
 class OfficialLoginRow extends StatelessWidget {
   const OfficialLoginRow({
     super.key,
@@ -75,9 +61,6 @@ class OfficialLoginRow extends StatelessWidget {
                 ],
               ),
         chevron: false,
-        // pi signs in per service: its own page has them. Off a channel, a tap
-        // goes back to the official route even before signing in (「登录」 is
-        // its own button); on it, the only thing left is to sign in.
         onTap: target.many
             ? onSignIn
             : !selected
@@ -90,7 +73,6 @@ class OfficialLoginRow extends StatelessWidget {
   }
 }
 
-/// One channel of the agent's choice.
 class ChannelRow extends StatelessWidget {
   const ChannelRow({
     super.key,
@@ -110,13 +92,10 @@ class ChannelRow extends StatelessWidget {
   final VoidCallback? onSelect;
   final VoidCallback? onMore;
 
-  /// Whether the ⋯ is there at all (the quick sheet only switches).
   final bool actions;
 
-  /// Reached through the gateway translating the agent's protocol.
   final bool translated;
 
-  /// The last probe's line, in place of the summary while it is fresh.
   final String? probe;
 
   @override
@@ -159,7 +138,6 @@ class ChannelRow extends StatelessWidget {
   }
 }
 
-/// What can be done to a channel besides switching to it.
 enum ChannelAction { edit, test, remove }
 
 Future<ChannelAction?> showChannelActions(BuildContext context, ModelChannel channel) {

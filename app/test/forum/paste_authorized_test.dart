@@ -1,6 +1,3 @@
-// Runs against the original public picker before adding any new product API.
-// The MethodChannel boundary stands in for a genuine native authorized result;
-// this is not evidence that a Linux machine can grant PasteButton permission.
 import 'package:dsh_app/forum/forum_share.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:flutter/services.dart';
@@ -18,7 +15,7 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.getData') ordinaryReads++;
-      return null; // Ordinary OH package has no unrestricted read permission.
+      return null;
     });
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'readText') {

@@ -1,11 +1,5 @@
 // Portions derived from Libraries.dev Bot avatars (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-/* The rig. A pose is a handful of numbers — head yaw / pitch / roll, a
-   position, squash, how open the eyes are, where they look — and blend
-   weights for the three states. A Sim advances a pose through time: each
-   state sets targets and wanders around them, runs its own events (a
-   flip, a hop, a nod, a blink), and a state change eases from one set of
-   targets to the next on a timed curve, so it starts and ends softly. */
 
 import 'dart:math' as math;
 
@@ -13,14 +7,10 @@ import 'bot_avatar_types.dart';
 
 const _states = BotAvatarState.values;
 
-/* the working state's hop: its period, and the height of the spinning one */
 const _hopT = 0.68;
 const _hopSpinH = 26.0;
-/* a flip is that spinning hop on its own: a crouch before it, the hop, and
-   the landing's recovery after — measured in hop periods */
 const _flipPre = 0.2;
 
-/// The jump's numbers: an idle flip's and a tap's.
 class BotAvatarJump {
   const BotAvatarJump({
     this.height = _hopSpinH,
@@ -40,47 +30,34 @@ class BotAvatarJump {
     this.land = 0,
   });
 
-  /// How high, in body units (the body is 100 tall).
   final double height;
 
-  /// Seconds in the air.
   final double time;
 
-  /// How much the body stretches in the air, 0–2.
   final double stretch;
 
-  /// How much it squashes on the ground, before take-off and on landing, 0–2.
   final double squash;
 
-  /// Seconds the landing squash takes, contact to recovered.
   final double squashTime;
   final BotAvatarSquashEase squashEase;
 
-  /// Seconds the body holds its deepest squash on the ground.
   final double groundTime;
   final BotAvatarSquashEase groundEase;
 
-  /// Seconds the body takes to rise from its deepest squash back to shape.
   final double riseTime;
   final BotAvatarSquashEase riseEase;
 
-  /// Seconds a tap's jump takes for its crouch and landing squash.
   final double clickSquashTime;
 
-  /// Whole turns in the air.
   final double spin;
 
-  /// Degrees of lean into it.
   final double lean;
 
-  /// Seconds between idle jumps, roughly (±40 %); 0 for none.
   final double every;
 
-  /// When the landing squash begins: seconds before (negative) or after touch-down.
   final double land;
 }
 
-/* where in its time each easing reaches the deepest squash */
 const _squashPeak = {
   BotAvatarSquashEase.sharp: 0.0,
   BotAvatarSquashEase.pulse: 2 / 7,
@@ -88,8 +65,6 @@ const _squashPeak = {
   BotAvatarSquashEase.bouncy: 0.144,
 };
 
-/* a tap's jump crouches for its squash time before take-off and lands with a
-   squash of the same length; an idle jump's crouch is the working hop's */
 double _flipPreOf(BotAvatarJump j, bool poked) => poked ? j.clickSquashTime : _flipPre * j.time;
 double _flipDuration(BotAvatarJump j, bool poked) =>
     _flipPreOf(j, poked) +
@@ -100,8 +75,6 @@ double _flipDuration(BotAvatarJump j, bool poked) =>
     math.max(0, j.land) +
     0.05;
 
-/* the rise: how the body comes back from its deepest squash to its own
-   shape, 1 → 0 over the rise time */
 double _risePulse(double v, BotAvatarSquashEase ease) {
   if (v <= 0) return 1;
   if (v >= 1) return 0;
@@ -118,10 +91,8 @@ double _risePulse(double v, BotAvatarSquashEase ease) {
   }
 }
 
-/* the weight settling through the hold, as a gain on the deepest squash */
 double _groundShape(double v, BotAvatarSquashEase ease) => 1 + 0.25 * _squashPulse(v, ease);
 
-/* the landing squash over its time, 0–1 → its depth, 0–1 at the peak */
 double _squashPulse(double u, BotAvatarSquashEase ease) {
   if (u <= 0 || u >= 1) return 0;
   double x;
@@ -140,47 +111,36 @@ double _squashPulse(double u, BotAvatarSquashEase ease) {
   return x * tail * tail * (3 - 2 * tail);
 }
 
-/* the hop's shaping: squash on the ground, stretch at the top */
 double _hopSquash(double a) => math.exp(-math.pow(math.min(a.abs(), (a - 1).abs()) / 0.11, 2));
 
-/// The rig's numbers for one frame.
 class BotAvatarPose {
   BotAvatarPose();
 
-  /// radians; yaw > 0 turns the face to the viewer's right, pitch > 0 looks up
   double yaw = 0;
   double pitch = 0;
   double roll = 0;
 
-  /// body-box units (the 100×100 design space)
   double x = 0;
   double y = 0;
   double sx = 1;
   double sy = 1;
 
-  /// 0 shut … 1 open, before blinks
   double eyeOpen = 1;
 
-  /// how far each lid is down right now, 0 … 1
   double blinkL = 0;
   double blinkR = 0;
   double lookX = 0;
   double lookY = 0;
 
-  /// the breathing cycle, −1 … 1
   double breath = 0;
 
-  /// working only: how far the eyes have closed into a laugh, 0 … 1
   double laugh = 0;
 
-  /// the whirl round a spinning body: strength 0 … 1, and where its head is
   double whirl = 0;
   double whirlAngle = 0;
 
-  /// blend weights: idle, working, sleeping — they sum to 1
   final List<double> w = [1, 0, 0];
 
-  /// The still pose of a state, for reduced motion and cached frames.
   factory BotAvatarPose.rest(BotAvatarState state) {
     final r = _rest[state]!;
     final p = BotAvatarPose()
@@ -199,14 +159,11 @@ class BotAvatarPose {
 const _deg = math.pi / 180;
 const _tau = math.pi * 2;
 
-/* How long a switch takes. Settling down takes longer than getting to work:
-   coming back to idle the body has to let go of the hops. */
 const _switchTo = {BotAvatarState.idle: 1.2, BotAvatarState.working: 0.7, BotAvatarState.sleeping: 1.4};
 const _switchFromSleep = 1.0;
 
 int _imul(int a, int b) => (a * b) & 0xFFFFFFFF;
 
-/// Deterministic per-instance randomness (mulberry32), as the author's.
 double Function() mulberry32(int seed) {
   var a = (seed * 0x9e3779b1) & 0xFFFFFFFF;
   if (a == 0) a = 1;
@@ -219,12 +176,10 @@ double Function() mulberry32(int seed) {
   };
 }
 
-/// Exponential approach: `rate` per second, frame-rate independent.
 double _approach(double cur, double target, double rate, double dt) =>
     cur + (target - cur) * (1 - math.exp(-rate * dt));
 
 double _easeInOut(double p) => p < 0.5 ? 4 * p * p * p : 1 - math.pow(-2 * p + 2, 3) / 2;
-/* gentler at both ends than the cubic: for drifting off and waking */
 double _easeSine(double p) => 0.5 - 0.5 * math.cos(math.pi * p);
 
 double _smooth(double a, double b, double v) {
@@ -232,9 +187,6 @@ double _smooth(double a, double b, double v) {
   return x * x * (3 - 2 * x);
 }
 
-/* A value that drifts: picks a new target inside its range every hold and
-   moves to it. The head channels move as a lightly damped spring, the eyes
-   dart with an exponential approach. */
 class _Wander {
   _Wander(this._rand, this.amp, this.holdMin, this.holdMax, this.rate, {this.spring = false});
 
@@ -263,7 +215,6 @@ class _Wander {
     }
   }
 
-  /// aim at a value and stay there: the rig picks the next one
   void aim(double v) {
     _target = v;
     _next = double.infinity;
@@ -278,7 +229,6 @@ class _Wander {
   }
 }
 
-/* A one-shot event: progress 0 → 1 over its duration, then idle at -1. */
 class _Event {
   _Event(this.duration);
 
@@ -295,7 +245,6 @@ class _Event {
   }
 }
 
-/* The idle gaze: how far the head swings, and how long it stays. */
 const _gazeYaw = 35 * _deg;
 const _gazePitch = 14 * _deg;
 const _gazeRoll = 3.2 * _deg;
@@ -311,15 +260,12 @@ class _Rest {
   final double lookY;
 }
 
-/* Resting targets per state; everything the wanderers and events add sits on
-   top of these. */
 const _rest = {
   BotAvatarState.idle: _Rest(0, 0, 0, 0, 0),
   BotAvatarState.working: _Rest(5 * _deg, 0, 0, 0, 0),
   BotAvatarState.sleeping: _Rest(-16 * _deg, 6 * _deg, 3, 0, 1),
 };
 
-/// Advances a [BotAvatarPose] through time (the author's `Sim`).
 class BotAvatarSim {
   BotAvatarSim(double seed, [BotAvatarState state = BotAvatarState.idle])
     : _rand = mulberry32((seed * 1e6).floor() + 1) {
@@ -329,11 +275,9 @@ class BotAvatarSim {
     _rollW = _Wander(r, 5 * _deg, 1.6, 3.2, 2, spring: true);
     _lookXW = _Wander(r, 3.6, 0.5, 2, 14);
     _lookYW = _Wander(r, 2.4, 0.5, 2, 14);
-    /* every instance starts somewhere else in its loops */
     _t = r() * 10;
     _hopPhase = r();
     _breathPhase = r();
-    /* event timers count from that start, so nothing fires on the first tick */
     _blinkAt = _t + 1 + r() * 3;
     _flipAt = _nextFlip(_t, 1);
     _nodAt = _t + 3 + r() * 4;
@@ -384,7 +328,6 @@ class BotAvatarSim {
   double _breathPhase = 0;
   double _baseYaw = 0;
 
-  /// Whether a hop or a flip is under way (a tap's included).
   bool get jumping => _flip.active;
 
   void setState(BotAvatarState next, {bool immediate = false}) {
@@ -404,8 +347,6 @@ class BotAvatarSim {
     }
     switch (next) {
       case BotAvatarState.idle:
-        /* the head holds a place, then swings to the next over about a
-           second; the gaze picks where */
         _yawW.set(_gazeYaw, 2.6, 5.4, 2);
         _pitchW.set(_gazePitch, 2.8, 5.8, 1.8);
         _rollW.set(_gazeRoll, 3.4, 6.6, 1.5);
@@ -433,7 +374,6 @@ class BotAvatarSim {
     }
   }
 
-  /// A hop and a full turn, right now, whatever the state.
   void poke() {
     if (_flip.active && _flip.p < 0.6) return;
     _flipPoked = true;
@@ -443,8 +383,6 @@ class BotAvatarSim {
     _flipAt = _nextFlip(_t, 1.1);
   }
 
-  /// How far the head turns to the side while idle: 1 as the gaze has it, 0
-  /// keeps it facing forward.
   void setTurn(double k) {
     final next = math.max(0.0, k);
     if (next == _turnK) return;
@@ -452,15 +390,12 @@ class BotAvatarSim {
     if (state == BotAvatarState.idle) _gazeAt = 0;
   }
 
-  /// The jump's numbers.
   void setJump(BotAvatarJump j) {
     final every = _jump.every;
     _jump = j;
     if (j.every != every) _flipAt = _nextFlip(_t, 1);
   }
 
-  /* Where the head looks next: from a corner it mostly swings straight across
-     to the opposite one, now and then only sideways, or back to the middle. */
   (double, double) _nextGaze() {
     final r = _rand;
     final (px, py) = _gazeDir;
@@ -474,13 +409,11 @@ class BotAvatarSim {
     return corners[(r() * corners.length).floor()];
   }
 
-  /// when the next idle jump is due: `every` seconds, give or take 40 %
   double _nextFlip(double t, double k) {
     final every = _jump.every;
     return every > 0 ? t + every * k * (0.625 + _rand() * 0.75) : double.infinity;
   }
 
-  /// Advance by `dt` seconds (already scaled by the speed).
   void update(double dt) {
     dt = math.min(dt, 0.05);
     _t += dt;
@@ -488,7 +421,6 @@ class BotAvatarSim {
     final p = pose;
     final w = p.w;
 
-    /* the state change eases from the weights it started with on an S-curve */
     if (_tr < 1) {
       _tr = math.min(1, _tr + dt / _trDuration);
       final e = _easeSine(_tr);
@@ -499,7 +431,6 @@ class BotAvatarSim {
     }
     final wd = w[0], ww = w[1], ws = w[2];
 
-    /* rest targets, blended */
     var rPitch = 0.0, rRoll = 0.0, rY = 0.0, rLookX = 0.0, rLookY = 0.0;
     for (var i = 0; i < 3; i++) {
       final r = _rest[_states[i]]!;
@@ -510,7 +441,6 @@ class BotAvatarSim {
       rLookY += r.lookY * w[i];
     }
 
-    /* the idle gaze: a place to look, a while to stay, then the swing */
     if (state == BotAvatarState.idle && t >= _gazeAt) {
       final (gx, gy) = _nextGaze();
       _gazeDir = (gx, gy);
@@ -527,8 +457,6 @@ class BotAvatarSim {
     _lookXW.update(t, dt);
     _lookYW.update(t, dt);
 
-    /* the base pose: the blended rest plus the smoothed wander (the author's
-       pointer following is a mouse feature; on a phone its pull is zero) */
     _baseYaw = _approach(_baseYaw, _yawW.value, 5, dt);
     final basePitch = rPitch + _pitchW.value;
     final baseRoll = rRoll + _rollW.value;
@@ -536,13 +464,11 @@ class BotAvatarSim {
     final baseLookX = rLookX + _lookXW.value;
     final baseLookY = rLookY + _lookYW.value;
 
-    /* ── events ── */
     var spin = 0.0, hopY = 0.0, sx = 1.0, sy = 1.0, pitchAdd = 0.0, rollAdd = 0.0, blinkClose = 0.0;
     var lookXAdd = 0.0, lookYAdd = 0.0, laugh = 0.0, whirl = 0.0, whirlAngle = 0.0;
     double envelope(double q) => _smooth(0.1, 0.26, q) * (1 - _smooth(0.66, 0.9, q));
     double ringAngle(double q) => _tau * (1.5 * q + 0.9 * _easeInOut(q));
 
-    /* blinks: idle and working blink; a double blink now and then */
     if (t >= _blinkAt && !_blink.active && wd + ww > 0.5) {
       _blink.fire();
       _blinkAgain = !_blinkAgain && _rand() < 0.22;
@@ -551,7 +477,6 @@ class BotAvatarSim {
     _blink.update(dt);
     if (_blink.active) blinkClose = math.sin(math.pi * _blink.p);
 
-    /* eye darts: a quick glance to the side and back */
     if (t >= _dartAt && !_dart.active && wd + ww > 0.5) {
       _dart.fire();
       _dartX = (_rand() * 2 - 1) * 4;
@@ -567,7 +492,6 @@ class BotAvatarSim {
       lookYAdd += _dartY * hold * (wd + ww);
     }
 
-    /* idle: a full turn now and then, with a jump */
     if (state == BotAvatarState.idle && t >= _flipAt && !_flip.active) {
       _flipPoked = false;
       _flip.duration = _flipDuration(_jump, false);
@@ -606,8 +530,6 @@ class BotAvatarSim {
       }
     }
 
-    /* working: hops all the time; every third one spins. Leaving the state,
-       the hop under way flies its whole arc and lands a jump's landing. */
     final exitHold = math.max(0.0, j.groundTime);
     final exitFor = exitHold + j.riseTime;
     if (state == BotAvatarState.working) _hopGain = ww;
@@ -647,7 +569,6 @@ class BotAvatarSim {
       rollAdd += (_hopCount % 2 == 0 ? 1 : -1) * 6 * _deg * arc * g;
     }
 
-    /* working: now and then a laugh shuts the eyes into arcs */
     if (state == BotAvatarState.working && t >= _laughAt && !_laughEv.active) {
       _laughEv.fire();
       _laughEv.duration = 0.6 + _rand() * 0.5;
@@ -659,7 +580,6 @@ class BotAvatarSim {
       laugh = math.max(laugh, q < 0.18 ? q / 0.18 : (q > 0.78 ? (1 - q) / 0.22 : 1.0));
     }
 
-    /* sleeping: the head drops, then jerks back up */
     if (state == BotAvatarState.sleeping && t >= _nodAt && !_nod.active) {
       _nod.fire();
       _nodAt = t + 4 + _rand() * 4;
@@ -671,7 +591,6 @@ class BotAvatarSim {
       pitchAdd -= 13 * _deg * dip * ws;
     }
 
-    /* breathing, always, deeper and slower asleep */
     _breathPhase += dt / (3.6 + 1.2 * ws);
     final breath = math.sin(_breathPhase * _tau);
     p.breath = breath;
@@ -679,11 +598,8 @@ class BotAvatarSim {
     sy += breath * (0.012 + 0.02 * ws);
     final bob = math.sin(t * _tau / 3.4) * 2 * (1 - ws);
 
-    /* ── compose ── */
     p.yaw = _baseYaw + spin;
 
-    /* the jelly: the faster the head turns, the more the body stretches along
-       the turn, on a spring that overshoots and settles */
     var dyaw = _baseYaw - _prevYaw;
     dyaw = ((dyaw + math.pi) % _tau + _tau) % _tau - math.pi;
     _prevYaw = _baseYaw;

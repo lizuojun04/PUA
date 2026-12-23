@@ -1,9 +1,3 @@
-// Goldens for in-app updates: the 关于 rows with the new-version mark, and the
-// update sheet in its main states (offer, downloading, signature mismatch).
-// Plus widget checks of the sheet's buttons, the manual check entry and the
-// launch check. The goldens use a page holding only the 关于 group, so other
-// settings rows changing doesn't move them.
-
 import 'dart:convert';
 
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -26,7 +20,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../shell/golden_harness.dart';
 import 'support.dart';
 
-/// Fixed state; records what the sheet asked for.
 class FakeUpdate extends AppUpdateController {
   FakeUpdate(this.initial, {UpdateCheckPhase? checkResult, this.checkedRelease})
     : checkResult = checkResult ?? (initial.hasUpdate ? UpdateCheckPhase.available : UpdateCheckPhase.upToDate);
@@ -67,7 +60,6 @@ class FakeUpdate extends AppUpdateController {
     state = state.copyWith(skippedVersion: () => state.latest?.version.toString());
   }
 
-  /// What [autoCheckIfDue] answers.
   bool offer = false;
 
   @override
@@ -79,7 +71,6 @@ class FakeUpdate extends AppUpdateController {
   @override
   Future<void> onAppResumed({Duration confirmGrace = Duration.zero}) async => calls.add('resumed');
 
-  /// What [installWithSystem] answers.
   bool systemInstallerOpens = true;
 
   @override
@@ -88,7 +79,6 @@ class FakeUpdate extends AppUpdateController {
     return systemInstallerOpens;
   }
 
-  /// What [exportApk] answers; null = the copy failed. Counts the calls.
   String? exportResult = 'Download/PUA/PUA-1.2.0-arm64.apk';
   int exports = 0;
 
@@ -133,7 +123,6 @@ List<Override> _overrides(FakeUpdate update) => [
   appUpdateProvider.overrideWith(() => update),
 ];
 
-/// The 关于 group as 设置 lays it out.
 class _AboutPage extends StatelessWidget {
   const _AboutPage();
 
@@ -160,7 +149,6 @@ Future<void> _openSheet(WidgetTester tester) async {
 }
 
 void main() {
-  // 设置 → 关于 with a new version waiting.
   goldenBoth('settings_about_update', () => const _AboutPage(), overrides: () => _overrides(FakeUpdate(_offer())));
 
   goldenBoth(

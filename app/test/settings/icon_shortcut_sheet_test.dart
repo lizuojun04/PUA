@@ -1,9 +1,3 @@
-// 图片快捷方式: the bitmap puts the crop in the launcher's visible middle, the sheet picks,
-// asks the launcher, says what happens next, and closes when the launcher reports the shortcut
-// added. Goldens:
-//
-//   flutter test --update-goldens test/settings/icon_shortcut_sheet_test.dart
-
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -65,7 +59,6 @@ class _Launcher extends LauncherIconChannel {
   Future<AppIconState?> state() async => const AppIconState(current: AppIcon.mist);
 }
 
-/// Four quarters, red / green / blue / yellow: where each lands says how the crop mapped.
 Future<ui.Image> _quarters(int side) {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
@@ -94,10 +87,8 @@ void main() {
     test('the crop fills the visible middle 72 of 108; the picture carries on around it', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       final picture = await _quarters(400);
-      // The middle 200 px: the four quarters meet at its centre.
       final png = await shortcutBitmap(picture, const Rect.fromLTWH(100, 100, 200, 200), const Color(0xFFFFFFFF));
       expect(await _pixel(png, 0, 0), isNot((255, 255, 255, 255)), reason: 'the picture reaches the corner');
-      // 432 px: the visible middle is 72..360. Its quarter points are the four colours.
       expect(await _pixel(png, 144, 144), (255, 0, 0, 255));
       expect(await _pixel(png, 288, 144), (0, 255, 0, 255));
       expect(await _pixel(png, 144, 288), (0, 0, 255, 255));
@@ -107,7 +98,6 @@ void main() {
     test('where the picture ends, the fill colour', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       final picture = await _quarters(200);
-      // The whole picture as the crop: the ring around it is beyond the picture.
       final png = await shortcutBitmap(picture, const Rect.fromLTWH(0, 0, 200, 200), const Color(0xFF123456));
       expect(await _pixel(png, 10, 10), (0x12, 0x34, 0x56, 255));
       expect(await _pixel(png, 100, 100), (255, 0, 0, 255));
@@ -169,7 +159,6 @@ void main() {
       final add = tester.widget<FilledButton>(find.byKey(const ValueKey('shortcut-add')));
       expect(add.onPressed, isNull);
       expect(find.text('选择图片'), findsOneWidget);
-      // The honest note is always there.
       expect(find.textContaining('部分桌面会在它的角上加一个小标'), findsOneWidget);
     });
 
@@ -181,13 +170,11 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
       await tester.pumpAndSettle();
       expect(channel.pins.single.$1, '我的助手');
-      // A 432 px PNG.
       final png = channel.pins.single.$2;
       expect(png.sublist(1, 4), 'PNG'.codeUnits);
       expect(find.text('在弹出的窗口里确认'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('shortcut-settings')));
       expect(channel.settings, 1);
-      // The launcher reports it added: the sheet closes and says so.
       channel.reportPinned();
       await tester.pumpAndSettle();
       expect(find.byType(IconShortcutSheet), findsNothing);

@@ -1,4 +1,3 @@
-// Test-only routes. Session creation uses the real production RPC and controller.
 import { access, readFile, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';

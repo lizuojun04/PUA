@@ -1,4 +1,3 @@
-// Real public AgentLoop and SessionData; the model adapter stops before provider IO.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -42,7 +41,6 @@ async function fixture() {
     const { agent } = await ctx.agents.create({ sessionId: 'synthetic-session',
       agentOptions: { provider: 'synthetic', model: 'test' } });
     assert.equal(ctx.agents.get(agent.id), agent);
-    // Keep the observed real step/admission path, then stop before any provider request.
     agent.buildRequest = () => { throw Error('synthetic post-admission failure'); };
     const wake = agent.wakeDriver;
     agent.wakeDriver = function (...args) { counters.wake++; return wake.apply(this, args); };

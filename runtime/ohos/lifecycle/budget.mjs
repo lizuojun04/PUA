@@ -1,10 +1,5 @@
 import { performance } from 'node:perf_hooks';
 
-/**
- * Only explicit, confirmed logical pauses in this process affect this clock.
- * Unannounced SIGSTOP, busy CPU and delayed callbacks remain elapsed budget.
- * It neither changes wall time nor owns connection/authentication deadlines.
- */
 export class ActiveBudgetClock {
   #pauseStart;
   #excluded = 0;
@@ -21,9 +16,6 @@ export class ActiveBudgetClock {
   get pendingCount() { return this.#deadlines.size; }
   pause() {
     if (this.paused) return;
-    // An already expired budget cannot be resurrected by pausing before its
-    // delayed timer callback happens to run. Publish the frozen boundary before
-    // synchronous abort listeners observe the clock or create another deadline.
     this.#pauseStart = performance.now();
     const now = this.now();
     for (const entry of [...this.#deadlines]) if (entry.end <= now) entry.expire();
@@ -34,8 +26,6 @@ export class ActiveBudgetClock {
       this.#excluded += performance.now() - this.#pauseStart;
       this.#pauseStart = undefined;
     }
-    // Without a confirmed pause, elapsed monotonic time is still charged.
-    // Reconciliation also handles a due callback not yet delivered by libuv.
     for (const entry of this.#deadlines) entry.arm();
   }
   deadline(upstream, timeoutMs, reason) {

@@ -2,7 +2,6 @@ import '../regex/regex_engine.dart';
 import '../regex/regex_types.dart';
 import '../regex_library.dart';
 
-/// Inspects execution views without mutating JSON or expanding any macro.
 Future<List<TavernRegexDiagnostic>> inspectRegexScripts(
   Object? value,
   RegexExecutor worker, {

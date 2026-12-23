@@ -1,12 +1,8 @@
-// Keep the Android RuntimeLogs file budget (2 MiB and one backup). Pending
-// UTF-8 records, including the one being written, share the same byte budget.
 import { mkdir, open, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const LIMIT_BYTES = 2 * 1024 * 1024;
 
-/** Host diagnostics keep their stderr sink; disk writes are ordered and best effort.
- *  The hub cleans every line before it gets here (diagnostics.js). */
 export function createDiagnosticLog(dataRoot, stderr) {
   const directory = join(dataRoot, 'logs'), file = join(directory, 'agent-host.log');
   let queue = [], queuedBytes = 0, dropped = 0, running, output, size = 0;
@@ -73,8 +69,6 @@ export function createDiagnosticLog(dataRoot, stderr) {
     mirror(level, line);
     if (closed || failed) return;
     const text = record(level, line), length = Buffer.byteLength(text);
-    // Drop whole records, never a credential or UTF-8 fragment. Keep callbacks
-    // synchronous without letting a slow filesystem grow an unbounded queue.
     if (queuedBytes + length > LIMIT_BYTES) dropped += 1;
     else {
       queue.push(Buffer.from(text));

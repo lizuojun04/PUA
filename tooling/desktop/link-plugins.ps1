@@ -1,6 +1,3 @@
-# Flutter links each Windows plugin into windows/flutter/ephemeral/.plugin_symlinks with symbolic
-# links, which need Developer Mode or an elevated shell. Directory junctions do the same job
-# for the CMake build without either, so create or refresh them here (after `flutter pub get`).
 param([string]$App = (Join-Path $PSScriptRoot '../../app'))
 $ErrorActionPreference = 'Stop'
 $App = (Resolve-Path $App).Path

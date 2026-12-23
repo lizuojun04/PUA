@@ -1,11 +1,6 @@
-// Subscription sign-in (`appAuth/*`, dsh-app's engine-side auth bridge):
-// request shapes and parsing. The scripted values are what the bridge answered
-// on a real DSH 0.2.1-rc.2 (authorize URLs shortened).
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// Unary calls only, scripted per endpoint.
 class _ScriptedCarrier extends DshCarrier {
   _ScriptedCarrier(this.handlers);
 
@@ -42,7 +37,6 @@ class _ScriptedCarrier extends DshCarrier {
 
 RpcResult ok(Object? value) => RpcOk(value);
 
-/// The recorded calls as `[endpoint, args]` lists (records compare maps by identity).
 List<List<Object?>> _sent(_ScriptedCarrier carrier) => [
   for (final (endpoint, args) in carrier.calls) [endpoint, args],
 ];

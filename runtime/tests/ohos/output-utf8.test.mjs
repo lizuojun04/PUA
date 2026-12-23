@@ -6,8 +6,6 @@ import { tmpdir } from 'node:os';
 import { join, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// This test-only input selects an independently patched fixed npm module.
-// No production environment switch is introduced by the output patch.
 const modulePath = process.env.DSH_OUTPUT_COLLECTOR_TEST_MODULE;
 const moduleSha = process.env.DSH_OUTPUT_COLLECTOR_TEST_SHA256;
 assert(modulePath && isAbsolute(modulePath), 'DSH_OUTPUT_COLLECTOR_TEST_MODULE must be an absolute module path');

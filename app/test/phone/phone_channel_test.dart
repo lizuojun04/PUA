@@ -1,6 +1,3 @@
-// The typed wrapper over `dsh/phone`: parsing the contract's maps, and staying
-// usable when the native side is missing or throws.
-
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,7 +109,6 @@ void main() {
     final s = await channel.status();
     expect(s.ready, isTrue);
     expect(s.device.manufacturer, isNull);
-    // Unknown → the restricted-settings hint may apply.
     expect(s.device.mayNeedRestrictedSettings, isTrue);
     expect(const PhoneDevice(sdkInt: 32, sideloaded: true).mayNeedRestrictedSettings, isFalse);
     expect(const PhoneDevice(sdkInt: 34, sideloaded: false).mayNeedRestrictedSettings, isFalse);
@@ -174,7 +170,6 @@ void main() {
     expect(native.callsOf('adbPair').single.arguments, {'code': '482913', 'port': 37123});
     expect(native.callsOf('adbConnect').single.arguments, {'port': 45269});
     expect(native.callsOf('actionLog').single.arguments, {'limit': 7});
-    // The two lists, 始终允许 and the confirm mode go over the wire.
     expect(native.callsOf('setPolicies').single.arguments, {
       'denyPackages': ['cmb.pb'],
       'confirmEveryWritePackages': ['com.tencent.mm'],
@@ -277,8 +272,8 @@ void main() {
     expect(p.ruleFor('com.eg.android.AlipayGphone'), AppRule.deny);
     expect(p.ruleFor('com.tencent.mm'), AppRule.confirmEachStep);
     expect(p.ruleFor('com.taobao.taobao'), AppRule.normal);
-    expect(p.labelFor('com.unionpay'), '云闪付 App'); // native label wins
-    expect(p.labelFor('com.tencent.mm'), '微信'); // built-in fallback
+    expect(p.labelFor('com.unionpay'), '云闪付 App');
+    expect(p.labelFor('com.tencent.mm'), '微信');
     expect(p.labelFor('org.example.x'), 'org.example.x');
     expect(p.defaultRuleFor('com.tencent.mm'), AppRule.confirmEachStep);
 
@@ -309,9 +304,7 @@ void main() {
     expect(log[2].time, isNull);
     expect(log[2].decision, PhoneDecision.unknown);
     expect(log[2].rawDecision, 'something-new');
-    // Native `timeout` is the tool running out of time, not an unanswered question.
     expect(log[3].decision, PhoneDecision.failed);
-    // Native `allowed` means no question was needed.
     expect(log[4].decision, PhoneDecision.done);
     expect(log[5].decision, PhoneDecision.blocked);
     expect(log[6].decision, PhoneDecision.stopped);

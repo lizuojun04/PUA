@@ -1,6 +1,5 @@
 part of 'engine.dart';
 
-/// The real host owns definitions. Each actor keeps its own prompt and regex.
 class _GroupView {
   _GroupView(this.group, this.host, this.cards);
   final TavernGroupChat group;
@@ -16,7 +15,6 @@ class _GroupView {
   ];
 }
 
-/// Name-only consumers do not load every member's original card and media.
 class _GroupNames {
   _GroupNames(List<String> names, List<String> enabledNames)
     : names = List.unmodifiable(names),
@@ -187,7 +185,6 @@ class _GroupCoordinator {
             },
           )
         : null;
-    // Keep the original resource gates after the final asynchronous preparation.
     if (engine._deletingCharacters.contains(host.id) || ids.any(engine._deletingCharacters.contains)) {
       throw TavernGroupException(TavernGroupError.characterNotFound);
     }
@@ -558,7 +555,6 @@ class _GroupCoordinator {
   Future<void> _run(_GroupRound round) async {
     _Turn? last;
     try {
-      // Finish actual local reads before releasing a cancelled batch.
       round.view = await capture(round.group, checkCancelled: round.cancellation.check);
       round.cancellation.check();
       final view = round.view!;
@@ -579,8 +575,6 @@ class _GroupCoordinator {
           : null;
       round.cancellation.check();
       final leaf = engine._store.chat(round.group.chatId).currentLeafId;
-      // Input macros also need this path. The binding stamp covers all SQLite
-      // writes and excludes an uncommitted view, regardless of the data read.
       final writesSelection = round.explicitActor == null && round.group.activation == TavernGroupActivation.director;
       final version = round.input.isNotEmpty && leaf != null && !writesSelection
           ? engine._store.readGameplayBindingStamp()
@@ -676,7 +670,6 @@ class _GroupCoordinator {
         round.remaining.removeAt(0);
         round.phase = TavernGroupPhase.speaking;
         round.failed = null;
-        // Deltas arrive after this actor has bound its reply and before it settles.
         late final streamingProgress = round.progress;
         child.onEvent = (event) {
           if (event is TavernTurnFailed) round.failed = event;
@@ -714,7 +707,6 @@ class _GroupCoordinator {
       }
       if (last != null) {
         await engine._scripts.drainWrites(round.group.chatId, round.cancellation);
-        // Only a complete batch advances the chapter and automatic helper tick.
         last.state = engine._stateAt(last.chat.id, last.reply!.nodeId);
         last.variables = _runtimeCopy(_map(last.state['variables']));
         last.gameplayPreviousConfig = _gameplayHistoricalConfig(engine, last.state).config;
@@ -831,8 +823,6 @@ class _GroupCoordinator {
         if (pool.isNotEmpty) selected.add(pool[(engine._random() * pool.length).floor()]);
         break;
       case TavernGroupActivation.natural:
-        // Adapted from ST 7e8663cd group-chats.js / utils.js (AGPL-3.0).
-        // Last system supplies no text, but its name can still ban a speaker.
         final banned =
             !round.group.allowSelfResponses &&
                 round.input.isEmpty &&
@@ -932,7 +922,6 @@ class _GroupCoordinator {
         try {
           data = jsonDecode(event.data!);
         } catch (_) {
-          /* Report below. */
         }
         final id = data is Map<String, Object?> ? data['characterId'] : null;
         if (id is! String || !enabled.contains(id) || selected.contains(id)) {
@@ -954,8 +943,6 @@ class _GroupCoordinator {
   void actorCommitted(_Turn turn) {
     final round = turn.groupRound;
     if (round == null) return;
-    // The script-bridge layer can extend this post-SQL boundary. This layer
-    // has no script host and does not manufacture a successful hook Ack.
     round.phase = TavernGroupPhase.settling;
     round.emit(TavernGroupProgressChanged(round.progress));
   }

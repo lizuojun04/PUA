@@ -1,8 +1,3 @@
-// The export waits for the card's pictures: a capture started while a
-// picture is still on its way finishes only once it is drawn, and a picture
-// that never comes is given up on after the timeout rather than holding the
-// export.
-
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -17,7 +12,6 @@ import 'package:image/image.dart' as img;
 
 import 'support.dart';
 
-/// A picture whose bytes arrive when [gate] completes.
 class _GatedImage extends ImageProvider<_GatedImage> {
   _GatedImage(this.gate, this.bytes);
 
@@ -119,8 +113,6 @@ void main() {
         live++;
         if (live > peak) peak = live;
         heights.add(image.height);
-        // Simulate a preview repaint/dismissal between the first and later
-        // rasterisations. Every scene must already own the old picture tree.
         if (!blur && created == 1) layer.removeAllChildren();
       };
       ui.Image.onDispose = (image) {
@@ -147,8 +139,6 @@ void main() {
       expect((decoded.width, decoded.height), ((8.5 * ratio).ceil(), pixelHeight));
       img.Image? reference;
       if (blur) {
-        // A small-width full raster is safe in CI and exposes missing blur
-        // input at seams; it is not the production long-image capture path.
         final bytes = (await tester.runAsync(() async {
           final image = await boundary.toImage(pixelRatio: ratio);
           try {

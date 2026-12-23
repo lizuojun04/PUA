@@ -1,6 +1,3 @@
-// Actual loopback HTTP -> production companion route -> actual Domain/JSON.
-// Authentication, fixed runner wake and FS result observers are explicit peers;
-// this does not claim a full engine run, actual directory policy or model IO.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';

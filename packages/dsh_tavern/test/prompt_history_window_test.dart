@@ -11,8 +11,6 @@ import 'p2_script_test_support.dart' show ScriptHost;
 import 'support/stage1_engine_harness.dart';
 import 'support/t24_engine_harness.dart';
 
-// Real imports, store, macros and assembler. The callback counter deliberately
-// retains the complete-history path with exactly the same token convention.
 void main() {
   test('cache trimming keeps an admitted boundary across sends and resets on a branch', () async {
     final h = await _Harness.open();
@@ -232,14 +230,11 @@ void main() {
     expect(fastWorld.activated.any((hit) => hit.bookId == 'scan' && hit.uid == '3'), isFalse);
     expect(fastWorld.timedWorldInfo, completeWorld.timedWorldInfo);
     final sticky = fastWorld.timedWorldInfo['sticky']! as Map<String, Object?>;
-    // 161 imported nodes, two ST-system nodes excluded, then the new user.
     expect((sticky.values.single! as Map<String, Object?>)['start'], 160);
     final saved = await fast.engine.path(fast.chat, limit: 1000);
     expect(saved.first.text, 'TRUE ROOT');
     expect(saved, hasLength(163));
 
-    // Unbinding a book leaves its live timer on the branch. A shorter prompt
-    // window must not look like a rewind and erase that remembered duration.
     for (final h in [fast, complete]) {
       await h.engine.putLorebook('timed', {
         'entries': {
@@ -317,8 +312,6 @@ void main() {
       await h.send('The new question.');
       expect(h.engine.variables(h.chat)['bookReads'], 1);
 
-      // No raw value contains a double brace. The WI capture replacement
-      // creates the macro, so raw-string eligibility cannot decide this path.
       await h.engine.putLorebook('dynamic-book', {
         'entries': {
           '0': {

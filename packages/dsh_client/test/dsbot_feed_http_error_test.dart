@@ -5,8 +5,6 @@ import 'dart:mirrors';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-// Transparent VM-only observation: every network operation is delegated to
-// native dart:io. No replacement bytes, tee, buffering or second subscription.
 dynamic delegate(Object target, Invocation invocation) {
   final mirror = reflect(target);
   if (invocation.isGetter) return mirror.getField(invocation.memberName).reflectee;
@@ -46,7 +44,7 @@ class ObservedResponse extends Stream<List<int>> implements HttpClientResponse {
   Future<E> drain<E>([E? futureValue]) => native
       .map((bytes) {
         if (!bodyRead.isCompleted) bodyRead.complete(bytes.length);
-        return bytes; // Same native chunk; passive single-subscription observation.
+        return bytes;
       })
       .drain<E>(futureValue);
   @override
@@ -76,8 +74,6 @@ class _Host {
     server.listen((request) {
       unawaited(
         _serve(request).catchError((Object error) {
-          // Native peer cancellation may reject the server's close. It is not
-          // a fabricated client cleanup rejection or the status under test.
           errors.add(error);
         }),
       );
@@ -139,8 +135,6 @@ void main() {
         onDone: completed.complete,
       );
       try {
-        // Actual native body delivery vs public error. No clock advance,
-        // fake bytes, second reader or private production callback.
         final first = await Future.any([
           failure.future.then((_) => 'http-error'),
           bodyRead.future.then((_) => 'error-body-read'),

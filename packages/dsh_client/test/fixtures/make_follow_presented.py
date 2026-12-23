@@ -52,7 +52,6 @@ snapshot = {"type": "snapshot",
             "cursor": -1, "records": [], "hasMore": False,
             "projections": {"asOfSeq": -1, "values": {}}}
 
-# Turn 1 ----------------------------------------------------------------------
 ev(0, "turn/start", {"turn": 1})
 user(10, "做一份季度销售报告 PDF,再配一张趋势图。", "rpc-1")
 message(2000, 1, 1, "m-1-1", "先写生成脚本。", [("c-script", "write", {"file_path": f"{WS}/make_report.py", "content": "import matplotlib\n"})])
@@ -78,7 +77,6 @@ ev(13101, "deliverables/presented", {"turn": 1, "callId": "c-present2", "files":
 message(15000, 1, 5, "m-1-5", "报告和趋势图都好了,见下方文件。")
 ev(15010, "turn/end", {"turn": 1, "reason": {"kind": "completed"}})
 
-# Turn 2 ----------------------------------------------------------------------
 ev(20000, "turn/start", {"turn": 2})
 user(20010, "把图再导出一份 SVG。", "rpc-2")
 message(22000, 2, 1, "m-2-1", "", [("c-present3", "present", {"files": [{"path": f"{WS}/out/chart.svg"}]})])

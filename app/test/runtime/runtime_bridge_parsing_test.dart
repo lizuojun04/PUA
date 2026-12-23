@@ -1,5 +1,3 @@
-// Owner-side 5310 control; outside the production patch. Not compiled or run.
-// Destination: app/test/runtime/runtime_bridge_parsing_test.dart.
 import 'dart:async';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -25,7 +23,6 @@ void main() {
       for (final subscription in subscriptions) {
         await subscription.cancel();
       }
-      // Separate EOF cleanup for the baseline's retained source, after assertions.
       final ended = Completer<void>();
       await messenger.handlePlatformMessage(name, null, (_) => ended.complete());
       await ended.future.timeout(const Duration(seconds: 2));

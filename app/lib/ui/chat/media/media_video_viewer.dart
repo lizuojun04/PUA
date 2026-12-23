@@ -15,8 +15,6 @@ import '../../../state/artifacts.dart';
 import '../../common/brief_notice.dart';
 import '../../theme/app_icons.dart';
 
-/// Capture the Host before navigation; a later active-host switch cannot move
-/// this viewer's download, retry, save or external playback to another Host.
 Future<void> openMediaVideoViewer(
   BuildContext context,
   WidgetRef ref,
@@ -54,7 +52,6 @@ class MediaVideoViewerPage extends StatefulWidget {
   final MediaChannel gallery;
   final bool embedded;
 
-  /// After 保存到相册 (a file preview's 分享).
   final List<Widget> actions;
 
   @override
@@ -77,7 +74,6 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
   int _generation = 0;
   double _speed = 1;
 
-  /// False once the platform says it can't change speed: the control goes.
   bool _canSpeed = true;
 
   Artifact get _artifact => Artifact(path: widget.item.path, origin: ArtifactOrigin.linked, turn: 0);
@@ -94,7 +90,6 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
       try {
         await widget.video.close(handle.texture);
       } catch (_) {
-        /* Already released by Android. */
       }
     }
   }
@@ -135,7 +130,6 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
         _handle = handle;
         _playback.value = (positionMs: 0, durationMs: handle.durationMs, playing: false);
         _loading = false;
-        // A new player starts at normal speed.
         _speed = 1;
       });
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) await widget.video.play(handle.texture);
@@ -218,7 +212,6 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
         try {
           await widget.video.pause(handle.texture);
         } catch (_) {
-          /* External fallback must still work. */
         }
       }
       await widget.files.open(widget.sessionId, _artifact);
@@ -401,7 +394,6 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
                       ? const SizedBox.shrink()
                       : AspectRatio(
                           aspectRatio: handle.aspectRatio,
-                          // Dimensions already describe the display; rotate the buffer inside them.
                           child: RotatedBox(
                             quarterTurns: handle.rotation ~/ 90,
                             child: Texture(textureId: handle.texture),

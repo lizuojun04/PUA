@@ -57,8 +57,6 @@ def required_entries(repo=None):
 
 
 def safe_integer(value):
-    # JSON 1.0 and -0 are JavaScript numbers; booleans are not. Check the range
-    # before int conversion so non-finite and arbitrarily large values fail.
     return type(value) in (int, float) and -MAX_SAFE_INTEGER <= value <= MAX_SAFE_INTEGER and int(value) == value
 
 
@@ -113,8 +111,6 @@ def inspect_deflate(raw, entry, expected_sha):
             require(len(pending) == length, 'short compressed member')
             remaining -= length
         previous_size = len(pending)
-        # One byte beyond the declared size is enough to prove overflow. Do
-        # not expand an entire bomb just to discover a forged one-byte size.
         output = stream.decompress(pending, min(CHUNK, entry.file_size - received + 1))
         pending = stream.unconsumed_tail
         received += len(output)

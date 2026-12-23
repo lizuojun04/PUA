@@ -67,8 +67,6 @@ void main() {
     expect((inspection.raw! as Json)['state'], state);
     expect(((inspection.raw! as Json)['state']! as Json)['init'], isEmpty);
 
-    // The same schema has a real runtime failure. Explicit value validation
-    // must still use validate, without the initialization/derive path.
     expect(nativeState.initialPreview().valid, isFalse);
     final value = <String, Object?>{'n': 5};
     final checked = validateDshgoStateValue(raw, valueExists: true, value: value);
@@ -277,7 +275,6 @@ void main() {
       ),
     );
 
-    // The native afterTurn wrapper uses this same pure helper at its old tick boundary.
     expect(directorEvery(settings: {'every': null}, card: {'every': 100}), (every: 1, invalid: true));
     expect(directorEvery(card: {'every': 100}), (every: 100, invalid: false));
     expect(directorEvery(), (every: 1, invalid: false));

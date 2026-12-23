@@ -1,5 +1,3 @@
-// dsh/speech playback contract, aligned with the 8faafe6 Android snapshot.
-// Call capture uses the Android energy fallback; no NeuralGate equivalence claim.
 import UIAbility from '@ohos.app.ability.UIAbility';
 import {
   AbilityAware, AbilityPluginBinding, Any, FlutterPlugin, FlutterPluginBinding,
@@ -12,7 +10,6 @@ import { OhosSpeechCall } from './OhosSpeechCall';
 import { OhosSpeechCallBackground } from './OhosSpeechCallBackground';
 import { CallCaptureListener } from './OhosCallCapture';
 
-// One pending callStart's choices, including changes before a capture owner exists.
 class SpeechCallStart {
   muted: boolean;
   pause: string;
@@ -129,7 +126,7 @@ export default class SpeechPlugin implements FlutterPlugin, AbilityAware {
         try { result.notImplemented(); } catch (_) {} return;
       }
       this.handle(call, binding).then((value: Any): void => {
-        try { result.success(value); } catch (_) { /* transport retired; exactly one reply attempt */ }
+        try { result.success(value); } catch (_) {  }
       }, (_error: Error): void => {
         try { result.error('speech-output', '音频输出操作未完成，请停止后重试。', null); } catch (_) {}
       });
@@ -168,7 +165,7 @@ export default class SpeechPlugin implements FlutterPlugin, AbilityAware {
   private emit(owner: SpeechStreamOwner, what: string): void {
     if (this.owner !== owner || this.engine !== owner.engine || this.methods !== owner.methods) return;
     const event: Map<string, Any> = new Map<string, Any>([['type', 'play'], ['what', what], ['id', owner.id]]);
-    try { owner.methods.invokeMethod('event', event); } catch (_) { /* retired Flutter transport */ }
+    try { owner.methods.invokeMethod('event', event); } catch (_) {  }
   }
   private emitLevel(owner: SpeechStreamOwner, value: number): void {
     if (!this.current(owner)) return;
@@ -177,11 +174,11 @@ export default class SpeechPlugin implements FlutterPlugin, AbilityAware {
   }
   private callEvent(binding: FlutterPluginBinding, event: Map<string, Any>): void {
     if (this.engine !== binding || SpeechPlugin.currentPlugin !== this || !this.callAllowed()) return;
-    try { this.methods?.invokeMethod('event', event); } catch (_) { /* retired Flutter transport */ }
+    try { this.methods?.invokeMethod('event', event); } catch (_) {  }
   }
   private emitEngineEvent(event: Map<string, Any>): void {
     if (this.engine === null || SpeechPlugin.currentPlugin !== this) return;
-    try { this.methods?.invokeMethod('event', event); } catch (_) { /* retired Flutter transport */ }
+    try { this.methods?.invokeMethod('event', event); } catch (_) {  }
   }
   private syncCallPlaying(): void {
     const owner: SpeechStreamOwner | null = this.owner;
@@ -192,8 +189,6 @@ export default class SpeechPlugin implements FlutterPlugin, AbilityAware {
     owner.terminal = true; owner.active = false;
     this.syncCallPlaying();
     this.emit(owner, kind);
-    // Keep the resource handle. A terminal error does not prove release succeeded;
-    // stop and the next open must join/retry the backend's physical close.
   }
   async closeOwner(owner: SpeechStreamOwner): Promise<void> {
     owner.active = false;
@@ -304,7 +299,6 @@ export default class SpeechPlugin implements FlutterPlugin, AbilityAware {
       },
       level: (value: number): void => this.emitLevel(owner, value),
       terminal: (kind: PcmTerminalKind, _reason: string): void => {
-        // A failed preflight must not close Dart as a successful user stop.
         const result = kind === PcmTerminalKind.Stopped && !owner.opened && this.requestCurrent(request)
           ? PcmTerminalKind.Error : kind;
         this.ended(owner, result);
@@ -358,7 +352,6 @@ export default class SpeechPlugin implements FlutterPlugin, AbilityAware {
         }
         this.syncCallPlaying(); return outcome;
       } finally {
-        // A retired request may settle after the following call has begun.
         if (this.callStartRequest === request) this.callStartRequest = null;
       }
     }

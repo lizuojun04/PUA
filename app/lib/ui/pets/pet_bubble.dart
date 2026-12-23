@@ -1,31 +1,20 @@
-// The pet's speech bubble (docs/design/pets.md §2.6): one glass capsule over
-// its head — 「做完了」, 「标题 · 等你确认」, 「3 个对话做完了」. Only the (masked) title, never the
-// conversation's text, never buttons. It replaces the glass banner while the
-// pet is on screen, so it carries the banner's accessibility: a live region,
-// focusable, tappable.
-
 import 'package:flutter/material.dart';
 
 import '../../feel/feel.dart';
 import '../../pets/pet_state.dart';
 import '../theme/theme.dart';
 
-/// The bubble's make-up, measured in `test/pets/pet_parts_test.dart`.
 abstract final class PetBubbleMetrics {
   static const height = 32.0;
 
-  /// Left and right inside the capsule (equal: the dot has no air of its own).
   static const pad = 12.0;
   static const dot = 6.0;
   static const dotGap = 8.0;
   static const maxWidth = 260.0;
 
-  /// Between the bubble's bottom and the top of the pet's body.
   static const lift = 6.0;
 }
 
-/// A tone per kind: done in the success colour, a failure in danger,
-/// waiting requests in warning (as the run strip shows them).
 Color petBubbleTone(BuildContext context, PetBubbleKind kind) {
   final dsh = DshColors.of(context);
   return switch (kind) {
@@ -35,7 +24,6 @@ Color petBubbleTone(BuildContext context, PetBubbleKind kind) {
   };
 }
 
-/// The capsule itself.
 class PetBubbleView extends StatelessWidget {
   const PetBubbleView({super.key, required this.bubble, this.onTap});
 
@@ -109,12 +97,9 @@ class PetBubbleView extends StatelessWidget {
   }
 }
 
-/// The bubble coming and going: rises out of the pet's head (scale from its
-/// bottom centre + fade), fades when it goes. Instant without animations.
 class PetBubbleSwitcher extends StatelessWidget {
   const PetBubbleSwitcher({super.key, required this.child});
 
-  /// The bubble (keyed by its id) or nothing.
   final Widget? child;
 
   @override

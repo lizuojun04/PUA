@@ -1,6 +1,3 @@
-// The Android side of the diagnostics bundle
-// (`diagnostics/DiagnosticsPlugin.kt`).
-
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -9,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/android_features.dart';
 import 'system_ime_evidence.dart';
 
-/// A second content boundary for the native voice observation. Unexpected
-/// transcript/audio fields never enter an export, even from an older plugin.
 Map<String, Object?> voiceDiagnosticsFacts(Object? raw) {
   if (raw is! Map) return const {};
   Map<String, Object?> fields(Map row) {
@@ -89,7 +84,6 @@ const diagnosticErrorTypes = {
 };
 final _evidenceLocation = RegExp(r'^package:(?:dsh_app|flutter)/[A-Za-z0-9_/.-]{1,120}\.dart:[0-9]{1,7}:[0-9]{1,7}$');
 
-/// Never accept exception bodies, audio, traces or arbitrary native strings.
 Map<String, Object?> diagnosticEvidenceFacts(Object? raw) {
   const kinds = ['appErrors', 'voiceStages', 'processExits'];
   final input = raw is Map ? raw : const {};
@@ -153,7 +147,6 @@ Map<String, Object?> diagnosticEvidenceFacts(Object? raw) {
   };
 }
 
-/// App, device and bundled-runtime facts only Android knows.
 class NativeDiagnostics {
   const NativeDiagnostics({
     this.app = const {},
@@ -175,26 +168,17 @@ class NativeDiagnostics {
     );
   }
 
-  /// `versionName`, `versionCode`, `abi`.
   final Map<String, Object?> app;
 
-  /// `manufacturer`, `brand`, `model`, `android`, `sdkInt`, `abis`,
-  /// `memoryMb`, `freeStorageMb`, and `display` (`widthPx`, `heightPx`,
-  /// `density`, `densityDpi`, `fontScale`).
   final Map<String, Object?> device;
 
-  /// Summary of `assets/runtime/manifest.json`: versions, sizes, file count.
   final Map<String, Object?> manifest;
 
-  /// Content-free recognition service facts and at most 20 failure observations.
   final Map<String, Object?> voice;
 
-  /// Bounded persisted failure metadata, with explicit per-source availability.
   final Map<String, Object?> evidence;
 }
 
-/// MethodChannel `dsh/diagnostics`. Without the native side (tests, other
-/// platforms) it answers empty.
 class DiagnosticsChannel {
   const DiagnosticsChannel([this.channel = const MethodChannel('dsh/diagnostics')]) : _imeSource = 'privilegedIme';
   const DiagnosticsChannel.ohos([this.channel = const MethodChannel('dsh/diagnostics')]) : _imeSource = 'ohosWindowGeometry';
@@ -213,15 +197,9 @@ class DiagnosticsChannel {
   Future<void> _record(String method, Map<String, Object?> fields) async {
     try {
       await channel.invokeMethod<void>(method, fields);
-    } on MissingPluginException {
-      // Older apps have no persistent evidence API.
-    } on PlatformException {
-      // Native availability reports a failed write; the original error/voice chain stays intact.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 
-  /// Explicit user export. Android prompts for privileged capture; OH reads
-  /// only its own bounded window geometry, with no system log permission.
   Future<SystemImeEvidence> collectSystemIme() async {
     try {
       final raw = await channel.invokeMethod<Object?>('collectSystemIme');
@@ -240,11 +218,7 @@ class DiagnosticsChannel {
   Future<void> cancelSystemIme() async {
     try {
       await channel.invokeMethod<void>('cancelSystemIme');
-    } on MissingPluginException {
-      // Older apps have no pending system capture.
-    } on PlatformException {
-      // The Dart generation is revoked even when native cancellation fails.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 
   Future<NativeDiagnostics> info() async {
@@ -256,8 +230,6 @@ class DiagnosticsChannel {
     }
   }
 
-  /// The last lines of the engine's log file, up to [maxBytes]: unlike the
-  /// in-memory log it survives the app being closed.
   Future<List<String>> engineLog({int maxBytes = 512 * 1024}) async {
     try {
       return await channel.invokeListMethod<String>('engineLog', {'maxBytes': maxBytes}) ?? const [];

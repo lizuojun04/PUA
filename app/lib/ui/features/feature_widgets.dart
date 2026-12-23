@@ -11,8 +11,6 @@ import '../theme/theme.dart';
 import 'feature_format.dart';
 import 'feature_kit.dart';
 
-/// Empty / failed / not-connected message inside a feature page: one glyph,
-/// one line, at most one button ([EmptyView]).
 class FeatureMessage extends StatelessWidget {
   const FeatureMessage({super.key, this.icon, this.tile, required this.title, this.body, this.action})
     : assert(icon != null || tile != null);
@@ -25,7 +23,6 @@ class FeatureMessage extends StatelessWidget {
 
   final IconData? icon;
 
-  /// The feature's own graphic instead of [icon] (an empty list: 还没有…).
   final FeatureKind? tile;
   final String title;
   final String? body;
@@ -46,8 +43,6 @@ class FeatureMessage extends StatelessWidget {
   );
 }
 
-/// "Not connected" for pages that need the active host: a spinner while
-/// connecting, a retry when the connection failed.
 class FeatureOffline extends ConsumerWidget {
   const FeatureOffline({super.key});
 
@@ -84,7 +79,6 @@ class FeatureOffline extends ConsumerWidget {
   }
 }
 
-/// Loading inside a feature page: a small quiet ring.
 class FeatureLoading extends StatelessWidget {
   const FeatureLoading({super.key});
 
@@ -92,7 +86,6 @@ class FeatureLoading extends StatelessWidget {
   Widget build(BuildContext context) => const QuietSpinner();
 }
 
-/// Footnote under a group: faint, lined up with the rows' content.
 class FeatureNote extends StatelessWidget {
   const FeatureNote(this.text, {super.key});
 
@@ -108,14 +101,11 @@ class FeatureNote extends StatelessWidget {
   );
 }
 
-/// Opens [sessionId] in the chat: selects it and returns to the home page.
 void openSessionInChat(BuildContext context, WidgetRef ref, String? sessionId) {
   ref.read(currentSessionProvider.notifier).select(sessionId);
   Navigator.of(context).popUntil((route) => route.isFirst);
 }
 
-/// Full-width, start-aligned content inside a [SheetGroup] (whose column
-/// centres narrower children).
 class FeatureBlock extends StatelessWidget {
   const FeatureBlock({super.key, required this.padding, required this.child});
 

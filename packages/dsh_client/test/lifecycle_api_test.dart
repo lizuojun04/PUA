@@ -73,7 +73,6 @@ void main() {
     expect(call.phase, 'dispatch');
     expect(call.reconciliationBlocking, isNull);
     expect(call.hasFinalOutcome, isFalse);
-    // Repeated reads never POST, resume, prompt, or acknowledge.
     await client.getLifecycleStatus(session);
     expect(requests, ['GET $lifecyclePath', 'GET $lifecyclePath']);
   });

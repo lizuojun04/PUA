@@ -126,8 +126,6 @@ void main() {
       ),
       groupBefore,
     );
-    // A distinct later call can commit to the actual empty-group carrier.
-    // Missing key occurs after those effects, so there is still no fake node.
     h.engine.configure(
       TavernModelConfig(
         apiKey: () async {

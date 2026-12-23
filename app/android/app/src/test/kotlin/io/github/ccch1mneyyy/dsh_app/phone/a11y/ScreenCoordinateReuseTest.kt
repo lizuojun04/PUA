@@ -25,7 +25,7 @@ class ScreenCoordinateReuseTest {
         val before = capture("09:00")
         val current = capture("09:01")
         assertTrue(current.reusableCoordinates(before, 200, 200))
-        assertFalse(current.reusableCoordinates(before)) // Existing scroll/OCR context still compares the full screen.
+        assertFalse(current.reusableCoordinates(before))
     }
 
     @Test fun unreadableWindowIdentityCannotPassAnUnchangedLocalTarget() {
@@ -80,7 +80,6 @@ class ScreenCoordinateReuseTest {
 
     @Test fun theNeighbourhoodUsesOneEighthOfEachScreenDimensionIncludingItsBoundary() {
         val before = screen(listOf(target()))
-        // For (200,200), x=150..250 and y=100..300 belong to the neighbourhood.
         for (bounds in listOf(Box(150, 150, 151, 151), Box(250, 150, 251, 151),
             Box(190, 100, 191, 101), Box(190, 300, 191, 301))) {
             assertFalse(screen(listOf(target(), UiNode(text = "new", bounds = bounds))).reusableCoordinates(before, 200, 200))
@@ -119,7 +118,7 @@ class ScreenCoordinateReuseTest {
             val current = screen(emptyList(), keyboard = true, unavailable = unreadable)
             assertFalse(current.reusableCoordinates(before, 200, 200))
             assertFalse(current.reusableCoordinates(before))
-            assertFalse(current.comparableTo(before)) // The gesture still does not prove semantic success.
+            assertFalse(current.comparableTo(before))
         }
     }
 

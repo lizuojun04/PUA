@@ -1,7 +1,3 @@
-// Code streaming into a reply's code block is highlighted again at most every
-// 250 ms; what came since shows plain until then, and the end result is the
-// whole block highlighted.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/chat/render/code_block.dart';
 import 'package:flutter/material.dart';
@@ -138,22 +134,18 @@ void main() {
     int keywords() => leaves().where((leaf) => leaf.text == 'final' && leaf.style?.color != null).length;
     expect(keywords(), 1);
 
-    // The first growth is highlighted at once.
     code.value += 'final b = 2;\n';
     await tester.pump();
     expect(keywords(), 2);
 
-    // More within 250 ms: drawn, plain, after what was highlighted.
     code.value += 'final c = 3;\n';
     await tester.pump(const Duration(milliseconds: 32));
     code.value += 'final d = 4;';
     await tester.pump(const Duration(milliseconds: 32));
     expect(keywords(), 2);
-    // The block drops the code's last newline, so the plain tail starts with it.
     expect(leaves().last.text, '\nfinal c = 3;\nfinal d = 4;');
     expect(leaves().map((leaf) => leaf.text).join(), code.value.trimRight());
 
-    // Then the rest is highlighted, with no more input.
     await tester.pump(const Duration(milliseconds: 250));
     expect(keywords(), 4);
     expect(leaves().map((leaf) => leaf.text).join(), code.value.trimRight());
@@ -190,12 +182,10 @@ void main() {
     final highlighted = code.value;
     expect(keywords(), 2);
 
-    // Within the cooldown more arrives: plain tail.
     code.value += 'final c = 3;';
     await tester.pump(const Duration(milliseconds: 32));
     expect(leaves().last.text, '\nfinal c = 3;');
 
-    // Then the code is exactly what was highlighted again (a resync).
     code.value = highlighted;
     await tester.pump(const Duration(milliseconds: 32));
     expect(leaves().map((leaf) => leaf.text).join(), highlighted.trimRight());

@@ -152,7 +152,6 @@ void main() {
     });
 
     test('a build without the APK installer (HarmonyOS) never checks or offers', () async {
-      // A real channel with no handler behind it, as on HarmonyOS.
       TestWidgetsFlutterBinding.ensureInitialized();
       final c = ProviderContainer(
         overrides: [
@@ -222,7 +221,6 @@ void main() {
         latest: ReleaseInfo(version: AppVersion.tryParse(latest)!, tag: 'v1.2.0', apks: const {}),
         skippedVersion: skipped,
       );
-      // The manifest's 1.2.0+N and the API's tag v1.2.0 are one release.
       expect(offer('1.2.0', '1.2.0+11170000').isSkipped, isTrue);
       expect(offer('1.2.0+11170000', '1.2.0').isSkipped, isTrue);
       expect(offer('1.2.0+11170001', '1.2.0+11170000').isSkipped, isFalse);
@@ -289,7 +287,6 @@ void main() {
       await controller.requestInstallPermission();
       expect(installer.calls, contains('openInstallPermission'));
 
-      // Came back without granting it: still waiting.
       await controller.onAppResumed();
       expect(c.read(appUpdateProvider).task, UpdateTaskPhase.needsPermission);
 
@@ -327,7 +324,7 @@ void main() {
 
     test('no checksum anywhere → refuses to download', () async {
       http.routes[_api] = (_, _) => textResponse(fixture('github_release.json'));
-      flavor = 'x64'; // the fixture's x64 asset has no digest, and there is no SHA256SUMS route
+      flavor = 'x64';
       final c = container();
       final controller = await ready(c);
       await controller.check();
@@ -360,7 +357,6 @@ void main() {
       await controller.install();
       expect(c.read(appUpdateProvider).task, UpdateTaskPhase.ready);
       expect(c.read(appUpdateProvider).problem, UpdateProblem.installCancelled);
-      // The same checked file goes to the system's own installer.
       expect(await controller.installWithSystem(), isTrue);
       expect(installer.calls.last, 'openWithSystemInstaller');
       expect(installer.installed.last, installer.installed.first);
@@ -389,7 +385,6 @@ void main() {
       await controller.check();
       await controller.startDownload();
       expect(c.read(appUpdateProvider).task, UpdateTaskPhase.ready);
-      // Room for one more copy, not two: the cached APK is checked and reused.
       installer.app = InstalledApp(
         versionName: '1.0.0',
         versionCode: 1,
@@ -416,7 +411,6 @@ void main() {
       await controller.onAppResumed(confirmGrace: const Duration(milliseconds: 10));
       expect(c.read(appUpdateProvider).task, UpdateTaskPhase.ready);
       expect(c.read(appUpdateProvider).problem, UpdateProblem.installUnconfirmed);
-      // A late answer from the abandoned attempt changes nothing.
       installer.pending!.complete(const InstallResult(InstallStatus.failure));
       await installing;
       expect(c.read(appUpdateProvider).task, UpdateTaskPhase.ready);

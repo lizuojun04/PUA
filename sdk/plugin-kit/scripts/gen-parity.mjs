@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Regenerates test/parity/expected.json from test/parity/inputs.json with the JS twin
-// (lib/view-check.js). The app's Dart parser must produce the same: the app-side parity
-// test reads both files. Review every diff before committing: an unexpected change here
-// means the twin no longer matches the app.
-//
-//   node scripts/gen-parity.mjs           write
-//   node scripts/gen-parity.mjs --check   exit 1 when out of date
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

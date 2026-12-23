@@ -82,8 +82,6 @@ class RuntimeConsumers(unittest.TestCase):
             target.write(json.dumps(value, **options)[:100])
             raise OSError(errno.ENOSPC, 'injected manifest write failure')
 
-        # A default two-ABI build stops while publishing x86_64's manifest;
-        # after freeing space, the next build selects only arm64-v8a.
         for abi in ('x86_64', 'arm64-v8a'):
             out = self.root / abi
             assets = out / 'assets/runtime'
@@ -103,8 +101,6 @@ class RuntimeConsumers(unittest.TestCase):
             args = SimpleNamespace(abi=abi, report=str(report), jnilibs=str(self.fixture.jni),
                                    versions=json.dumps(versions), out=str(assets / 'manifest.json'))
             if abi == 'x86_64':
-                # Inject a short write in the real manifest writer, regardless
-                # of which output name it opens; this is not a full-disk test.
                 with mock.patch.object(layers.rt.json, 'dump', side_effect=partial_write):
                     with self.assertRaises(OSError) as failed:
                         layers.rt.cmd_manifest(args)
@@ -113,8 +109,6 @@ class RuntimeConsumers(unittest.TestCase):
                 with mock.patch.object(sys, 'stdout', io.StringIO()):
                     layers.rt.cmd_manifest(args)
 
-        # The shipped consumer reads both ABI directories, even for a single
-        # ABI rebuild. A truncated final manifest used to make this fail.
         result = self.run_python(code, self.root)
         self.assertEqual(result.returncode, 0, result.stderr)
         index = json.loads((self.root / 'manifest.json').read_text())

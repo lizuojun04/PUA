@@ -30,7 +30,7 @@ class _Harness extends ChatHarness {
   @override
   List<Override> get overrides {
     final list = super.overrides;
-    list.removeLast(); // The harness's final override is chatProvider.
+    list.removeLast();
     list.add(
       chatProvider.overrideWith2(
         (id) => id == 's1'

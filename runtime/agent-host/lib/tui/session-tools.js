@@ -10,7 +10,6 @@ export const sessionTools = {
   upload: 'Upload a local file',
   goal: 'Manage session goal',
   workers: 'Subagents & background tasks',
-  review: 'Request a second opinion',
   account: 'Account & limits',
   init: 'Initialize workspace instructions',
   servers: 'Session MCP servers',
@@ -24,7 +23,6 @@ async function uploadFile(app, input) {
     const info = await file.stat();
     if (!info.isFile()) throw Error('Select a regular file');
     await app.ui.confirm('Upload to ' + app.host + '?', path + '\n→ ' + app.cwd + '/.pua/uploads/');
-    // Match the graphical client's chunks so base64 fits the Host frame.
     const buffer = Buffer.alloc(Math.min(info.size, 2 * 1024 * 1024));
     let offset = 0,
       upload;
@@ -87,23 +85,6 @@ export async function sessionTool(app, name, arg) {
         },
         log.goal?.objective || '',
       );
-    }
-    case 'review': {
-      const agents = app.agents.filter((b) => b.installed && b.id !== app.agent);
-      if (!agents.length) throw Error('No other agent available');
-      return form(ui, {
-        title: 'Review · ' + app.cwd,
-        save: 'Request review',
-        values: { backend: agents[0].id, focus: arg || '' },
-        fields: [
-          choice('backend', 'Reviewer', Object.fromEntries(agents.map((a) => [a.id, a.label]))),
-          field('focus', 'Focus', 'Optional', { multiline: true }),
-        ],
-        async submit({ backend, focus }) {
-          await ui.confirm('Share this conversation with ' + backend + ' for review?', app.cwd);
-          return app.call('review', { backend, messages: log.messages(), focus });
-        },
-      });
     }
     case 'servers': {
       const { mcpServers = [] } = await app.call('inventory');

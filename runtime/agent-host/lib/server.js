@@ -6,7 +6,6 @@ import { createServer } from 'node:http';
 import { createDiagnosticLog } from './diagnostic-log.js';
 import { createDsh } from './dsh.js';
 import { createAgentCommands } from './agents/commands.js';
-import { jobs } from './service/jobs.js';
 import { Gateway, linkHive } from './gateway/gateway.js';
 import { claimHost, DEFAULT_DATA_ROOT, lastHost } from './instance.js';
 import { readAutostart, setAutostart } from './service/autostart.js';
@@ -51,11 +50,6 @@ async function readJson(req, limit = 4096) {
 
 function error(res, status, code, message) { send(res, status, { error: { code, message } }); }
 
-/**
- * [build]: the installed version this is, when the runner (service/run.mjs) started it; [onRestart]
- * is then called once it has closed to let the installed version take over. [gateway] and [dsh] are for tests:
- * options of the Gateway (gateway/gateway.js) and of createDsh (dsh.js).
- */
 export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = DEFAULT_DATA_ROOT, logger, build, hostBuild, onRestart, gateway: gatewayOptions, dsh: dshOptions, toolsAnchor } = {}) {
   await mkdir(dataRoot, { recursive: true });
   const last = await lastHost(dataRoot), lastPort = Number(last?.url?.split(':').at(-1));
@@ -75,7 +69,6 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const anchor = toolsAnchor ?? (managedPrefix && join(managedPrefix, 'pua-tools/package.json'));
   const tools = anchor && await applicationTools({ dir: dataRoot, anchor, origin });
   const hub = new AgentHub({ dataRoot, logger: diagnosticLog, appVersion: VERSION, mcpAccess: tools?.access, peers: [] });
-  if (process.platform === 'linux') hub.jobs = jobs(dataRoot);
   const operations = createAgentCommands(hub);
   const connections = new Connections({
     ssh: openSsh,
@@ -136,7 +129,6 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     }
     if (url.pathname === '/pua/cli' && req.method === 'POST') {
       if (!owner(req)) return error(res, 403, 'owner-required', 'owner required');
-      // Base64 expansion of the supported 2 MiB of images plus message text.
       const message = await readJson(req, 4 * 1024 * 1024);
       try {
         if (message.op === 'watch') {
@@ -185,12 +177,10 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     if (!await routes.handle(req, res, url.pathname, url)) error(res, 404, 'not-found', 'no such route');
   }
 
-  /** The host itself rather than its agents: what it is, whether it starts with the computer, ending and restarting it. */
   async function service(req, res, url) {
     let autostartChanged = false;
     if (req.method === 'POST') {
       const { action, autostart } = await readJson(req);
-      // Asked for here: a signal would end the process on Windows before it could tidy up.
       if (action === 'stop') res.once('close', () => { void close().catch(() => {}); });
       else if (action === 'restart' && onRestart) res.once('close', restart);
       else if (action === 'restart-idle' && onRestart) restarting ??= setInterval(restartIfIdle, 2000);
@@ -204,7 +194,6 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       } else return error(res, 400, 'bad-request', 'action must be stop, restart or restart-idle, or autostart a boolean; only an installed host restarts or starts by itself');
     } else if (req.method !== 'GET') return error(res, 405, 'method-not-allowed', 'method not allowed');
     else if (url.searchParams.get('ping') === '1') {
-      // Liveness probes only check reachability: avoid spawning OS login-item tools (reg.exe on Windows).
       return send(res, 200, { v: 1, version: VERSION, ...(tools && { applicationTools: true }), build, program: process.execPath, startedAt, restarting: restarting !== undefined });
     }
     const readCurrentAutostart = () => {
@@ -222,7 +211,6 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     });
   }
 
-  /** The person's own DSH, when there is one (dsh.js). */
   async function dshRoute(req, res) {
     if (req.method === 'GET') return send(res, 200, await dsh.status());
     if (req.method !== 'POST') return error(res, 405, 'method-not-allowed', 'method not allowed');
@@ -272,7 +260,6 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   });
 
   const listen = async at => { server.listen(at, host); await once(server, 'listening'); };
-  // The port of the host before this one, unless something else took it.
   if (port === 0 && lastPort > 0) await listen(lastPort).catch(() => listen(0));
   else await listen(port);
 
@@ -284,19 +271,16 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     gateway?.close();
     const stopped = new Promise((resolve, reject) => server.close(failure => failure ? reject(failure) : resolve()));
     try { await Promise.all([hub.dispose().finally(() => tools?.close()).finally(() => diagnosticLog.close()), stopped]); }
-    // Left in place for the one that takes over.
     finally { if (!restart) await release?.(); }
   })();
 
   const address = server.address();
   const hostname = address.family === 'IPv6' ? `[${address.address}]` : address.address;
-  // Reached from this computer, where an address such as 0.0.0.0 is not one to connect to.
   const local = { '0.0.0.0': '127.0.0.1', '::': '[::1]' }[address.address] ?? hostname;
   try {
     gateway = new Gateway({
       dataRoot, version: VERSION, token: () => token, node: () => hub.node, dsh, logger: diagnosticLog,
       target: () => ({ host: local.replace(/^\[|\]$/g, ''), port: address.port }),
-      // PUA_GATEWAY_HOST: where the gateway listens (default every interface); 127.0.0.1 for runs that must not meet a firewall.
       ...process.env.PUA_GATEWAY_HOST ? { listen: { host: process.env.PUA_GATEWAY_HOST } } : {}, ...gatewayOptions,
     });
     release = await claimHost(dataRoot, { v: 1, client: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, hostBuild, program: process.execPath });

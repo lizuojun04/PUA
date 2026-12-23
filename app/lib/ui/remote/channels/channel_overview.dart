@@ -1,18 +1,3 @@
-// 「全部渠道」: every channel the Host keeps, entered once and reused by any
-// agent (one aggregator with several protocol addresses counts once), then
-// what each agent runs on now, then the gateway when it has news.
-//
-// ```
-//     API 渠道
-//   ╭ D  DeepSeek  [网关]                          › ╮
-//   │    api.deepseek.com · …9f3c · Claude Code、Pi   │
-//   │ +  添加渠道                                     │
-//   ╰─────────────────────────────────────────────────╯
-//     各 Agent 走哪条路
-//   ╭ ✳  Claude Code                              ● › ╮
-//   ╰    DeepSeek · 网关                               ╯
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -37,7 +22,6 @@ class ChannelOverview extends ConsumerWidget {
 
   final ModelChannels all;
 
-  /// Shows one agent's route choice in place.
   final ValueChanged<String> onPickAgent;
 
   @override
@@ -97,7 +81,6 @@ class ChannelOverview extends ConsumerWidget {
                 subtitle: _route(l10n, target),
                 trailing: ProviderDot(_tone(l10n, target)),
                 chevron: true,
-                // One not on the Host yet: how to get it, on its own page.
                 onTap: target.installed
                     ? () => onPickAgent(target.backend)
                     : () => push(AgentSettingsPage.route(target.backend)),
@@ -113,7 +96,6 @@ class ChannelOverview extends ConsumerWidget {
   ModelChannel? _active(ModelChannelTarget target) =>
       all.channels.where((channel) => channel.id == target.active).firstOrNull ?? all.usedBy(target.backend);
 
-  /// What new chats with [target] run on, in a few words.
   String _route(L10n l10n, ModelChannelTarget target) {
     if (!target.installed) return l10n.agentBackendNotInstalled;
     if (target.many) {

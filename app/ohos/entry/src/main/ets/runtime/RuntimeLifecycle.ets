@@ -1,5 +1,4 @@
 import type { HostLifecycleSnapshot } from 'libdsh_host.so';
-// UI observations do not prove that the OS has frozen or granted CPU time.
 export interface HostLifecycleObservation {
   revision: number;
   foreground: boolean;
@@ -101,7 +100,6 @@ export class RuntimeLifecycle {
     }, (error: Error): void => {
       if (this.generation === generation && this.revision === revision) {
         this.failure = error instanceof LifecycleFailure ? error.code : 'ohos_lifecycle_unavailable';
-        // Retry only this idempotent host observation, never a tool or prompt.
         this.retry = setTimeout((): void => {
           this.retry = null; this.requested = -1; this.push();
         }, this.retryDelay);

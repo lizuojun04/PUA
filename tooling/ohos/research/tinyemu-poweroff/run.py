@@ -15,7 +15,6 @@ def child(lib, config, console):
     with open(os.devnull,'rb') as inp, open(console,'wb') as out:
         result=call(os.fsencode(config),inp.fileno(),out.fileno(),None,None)
     print(json.dumps({'returned':result,'hostSurvived':True}),flush=True)
-    # -3 deliberately does not mean resources were released.
     return 0 if result == -3 else 1
 
 if len(sys.argv)>1 and sys.argv[1]=='--child':
@@ -35,7 +34,6 @@ def run(argv,label,cwd=out):
     (out/'commands.json').write_text(json.dumps(commands,indent=2)+'\n')
     return r
 
-# Guest emits bytes through actual HTIF, then writes tohost=1 (poweroff).
 def addi(rd,value): return ((value&4095)<<20)|(rd<<7)|0x13
 def sw(rs,offset): return (rs<<20)|(1<<15)|(2<<12)|(offset<<7)|0x23
 marker=b'900-BEFORE-POWEROFF\n'

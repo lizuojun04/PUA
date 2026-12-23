@@ -1,5 +1,3 @@
-// Expose private functions only in a temporary test module beside the installed provider.
-// The original provider bytes are never changed by this test helper.
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';

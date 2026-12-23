@@ -4,7 +4,6 @@ import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Prevent a manually frozen service version from reusing an APK-bound host across upgrades. */
 class ShellShizukuBackendContractTest {
     @Test fun bothShizukuServicesTrackTheInstalledApkVersion() {
         val phone = File("src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone")

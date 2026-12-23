@@ -43,8 +43,6 @@ void main() {
     expect(settings.secretConfigured(key), isTrue);
     expect(settings.canWrite('subagent'), isTrue);
     expect(settings.isLocked('subagent'), isFalse);
-    // bash-sandbox's composition (60 s) differs from its schema default
-    // (120 s): that is the deployment's value, not a lock.
     expect(settings.isLocked('bash-sandbox'), isFalse);
     expect(settings.inheritedOf(const FieldRef('bash-sandbox', ['timeoutMs'])), 60000);
   });
@@ -147,7 +145,6 @@ void main() {
     expect(await controller().set(loop, 4), isFalse);
     expect(host.mutates(), isEmpty);
 
-    // Same value as the composition: only the refused write tells.
     host.namespaces['subagent']!.overlay = {'maxDepth': 1};
     expect(await controller().set(depth, 2), isFalse);
     expect(read().errorOf(depth), '由配置文件固定');

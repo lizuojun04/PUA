@@ -1,9 +1,7 @@
 import 'dart:convert';
 
-/// Expansion is synchronous; a turn supplies its own mutable variable context.
 typedef PromptExpansion = String Function(String text, Map<String, String> overrides);
 
-/// Counts a serialized message using the same budget convention as ST.
 abstract interface class PromptTokenCounter {
   String get name;
   bool get exact;
@@ -11,8 +9,6 @@ abstract interface class PromptTokenCounter {
   int countText(String text);
 }
 
-/// Per reply-002: approximately one CJK character per token, other text / 3.6.
-/// Inject an exact counter when reproducing context-boundary decisions.
 final class EstimatedTokenCounter implements PromptTokenCounter {
   const EstimatedTokenCounter();
   @override
@@ -30,7 +26,6 @@ final class EstimatedTokenCounter implements PromptTokenCounter {
           (rune >= 0xAC00 && rune <= 0xD7AF)) {
         cjk++;
       } else {
-        // Count surrogate pairs twice; this errs on the conservative side for emoji.
         other += rune > 0xFFFF ? 2 : 1;
       }
     }
@@ -46,12 +41,10 @@ final class EstimatedTokenCounter implements PromptTokenCounter {
       return 0;
     }
     final text = message.values.map((value) => value is String ? value : jsonEncode(value)).join('\n\n');
-    // Estimated wrapper overhead, not a claim about the supplier's billed usage.
     return countText(text) + 2;
   }
 }
 
-/// Test, recording, or application adapter; it must declare its accuracy.
 final class CallbackTokenCounter implements PromptTokenCounter {
   const CallbackTokenCounter({required this.name, required this.exact, required this.message, required this.text});
   @override
@@ -75,27 +68,18 @@ final class PromptSource {
   Map<String, Object?> toJson() => {'kind': kind, 'id': id, 'label': label, 'details': details};
 }
 
-/// Content and its origin before it is placed into a message.
 final class PromptFragment {
   const PromptFragment(this.content, this.source, {this.role, this.trimOnOverflow = false, this.expandMacros = true});
   final String content;
   final PromptSource source;
 
-  /// Explicit V3 role. Null inherits the enclosing prompt's existing role.
   final String? role;
 
-  /// Remove this complete source entry before truncating history at capacity.
-  /// Expanded results are retained; removal must not replay macro calls.
   final bool trimOnOverflow;
 
-  /// Generated state/effect text is already resolved. Keep its literal values
-  /// out of both preparation and later history macro expansion. Existing ST
-  /// fragments retain their observable expansion phases by default.
   final bool expandMacros;
 }
 
-/// One ST worldInfoExamples item, in the original mixed before/after order.
-/// Assembly expands each item before inserting its blocks at the chosen end.
 final class PromptExample {
   const PromptExample({required this.fragment, required this.before});
   final PromptFragment fragment;
@@ -123,8 +107,6 @@ final class PromptHistoryMessage {
   final bool isSystem;
   final bool forceAvatar;
 
-  /// Prepared request input shares its exact value with WI scanning.
-  /// Stored history retains the existing later macro phase by default.
   final bool expandMacros;
   final List<Map<String, Object?>>? toolCalls;
   final String? toolCallId;
@@ -150,19 +132,11 @@ final class PromptInjection {
   final int depth;
   final int order;
 
-  /// Preserve source sorting independently of the collision-free assembler id.
-  /// Existing extensions continue to sort by their original source identifier.
   final String? sortKey;
   final int sourceOrder;
 
-  /// A CCV3 depth/reverse_depth is bounded by the available history, not by
-  /// ST's native 10000-message extension limit. Native injections retain it.
   final bool v3Depth;
 
-  /// Optional complete, ordered pieces of this injection, including its base
-  /// text. A nonempty list replaces [fragment]'s aggregate text while that
-  /// fragment still supplies the extension identifier/anchor. Use this when
-  /// an author's note or depth group mixes roles or optional and required WI.
   final List<PromptFragment> fragments;
 }
 
@@ -179,8 +153,6 @@ final class PromptSegment {
   final List<PromptSource> sources;
   final int tokens;
 
-  /// Prompt-manager collection identity, including controls in chatHistory.
-  /// Internal grouping metadata; never part of a provider's message body.
   final String? collectionId;
   Map<String, Object?> toJson() => {
     'id': id,
@@ -198,9 +170,6 @@ final class PromptExclusion {
   Map<String, Object?> toJson() => {'id': id, 'reason': reason, 'sources': sources.map((s) => s.toJson()).toList()};
 }
 
-/// Admission choices retained after history first exceeds its available budget.
-/// The caller owns path/configuration invalidation and commits this value only
-/// when the assembled request is admitted. Dynamic prompt text may still change.
 final class PromptHistoryWindow {
   PromptHistoryWindow({
     required this.firstNodeId,
@@ -213,14 +182,9 @@ final class PromptHistoryWindow {
 
   final String firstNodeId;
 
-  /// Block ordinals are local to their source, so another WI source appearing
-  /// ahead of an admitted example does not change its identity.
   final Set<({String kind, String id, int block})> admittedExamples;
   final Set<({String kind, String id})> excludedOptionalSources;
 
-  /// Opaque identities of depth pieces previously excluded by the budget.
-  /// Keeping those choices prevents freed history space from refilling with
-  /// an older injection in front of the retained history prefix.
   final Set<String> excludedInjections;
 
   Map<String, Object?> toJson() => {

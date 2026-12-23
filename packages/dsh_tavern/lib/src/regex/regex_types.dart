@@ -1,5 +1,3 @@
-/// Host limits for the protected display/keyword regex path.
-/// Sizes count UTF-8 bytes, while match positions remain UTF-16 offsets.
 final class RegexLimits {
   const RegexLimits({
     this.maxRules = 200,
@@ -22,9 +20,6 @@ final class RegexLimits {
 
 enum RegexDialect { script, nativeKeyword, v3Keyword }
 
-/// literalFallback means the native WI parser did not identify a regex and
-/// the caller may use its original plain-keyword path. A script's historical
-/// whole-string fallback is still compatible, with code=literal-fallback.
 enum RegexCompileStatus { compatible, literalFallback, incompatible, skipped }
 
 final class RegexCompileResult {
@@ -35,8 +30,6 @@ final class RegexCompileResult {
   final String? message;
 }
 
-/// A skipped regex is indeterminate, never boolean false. In particular it
-/// must not become a successful NOT/exclusion condition in a world book.
 enum RegexMatchStatus { matched, notMatched, skipped }
 
 final class RegexMatchResult {
@@ -48,8 +41,6 @@ final class RegexMatchResult {
   final String? message;
 }
 
-/// Pure compile/match seam. Each caller owns its per-evaluation rule budget;
-/// a shared worker never shares that budget between chats or display calls.
 abstract interface class RegexExecutor {
   RegexLimits get limits;
 
@@ -91,8 +82,6 @@ final class RegexDisplayWarning {
   };
 }
 
-/// Effective inclusive depth bounds of a display rule. Unnumbered floors
-/// (hidden or system) bypass the bounds, as in the display engine.
 typedef RegexDepthLimit = ({num? min, num? max});
 
 extension RegexDepthLimitMatch on RegexDepthLimit {
@@ -115,18 +104,12 @@ final class RegexDisplayResult {
   final List<RegexDepthLimit> depthLimits;
 }
 
-/// A UTF-16 code unit accounts for one to three UTF-8 bytes. Scan only when
-/// the bounds straddle [limit] and the exact count could change admission.
 bool regexExceedsUtf8Limit(String text, int limit) {
   if (text.length > limit) return true;
   if (text.length <= limit ~/ 3) return false;
   return regexUtf8Length(text, stopAfter: limit) > limit;
 }
 
-/// Counts without allocating an encoded copy and without changing the text.
-/// An unpaired surrogate has the same three-byte replacement size as Dart's
-/// UTF-8 encoder, but the original code unit remains in the actual string.
-/// If [stopAfter] is exceeded, any value greater than that limit suffices.
 int regexUtf8Length(String text, {int? stopAfter}) {
   var bytes = 0;
   for (var index = 0; index < text.length; index++) {

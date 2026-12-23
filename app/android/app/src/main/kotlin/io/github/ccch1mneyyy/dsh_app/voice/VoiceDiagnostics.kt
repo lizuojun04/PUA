@@ -11,7 +11,6 @@ import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Bounded, content-free observations, persisted independently of the engine process. */
 object VoiceDiagnostics {
     private const val PREFS = "voice_recognition_health"
     private const val FAILED_ENVIRONMENT = "failed_environment"
@@ -20,7 +19,6 @@ object VoiceDiagnostics {
 
     @Suppress("DEPRECATION")
     fun environment(context: Context): VoiceEnvironment {
-        // VOICE_RECOGNITION_SERVICE is not part of the public Settings.Secure constants.
         val component = runCatching {
             Settings.Secure.getString(context.contentResolver, "voice_recognition_service")
                 ?.let(ComponentName::unflattenFromString)
@@ -36,7 +34,6 @@ object VoiceDiagnostics {
             recognizerAvailable = runCatching {
                 SpeechRecognizer.isRecognitionAvailable(context)
             }.getOrDefault(false),
-            // Both this query and the on-device factory were introduced in API 31, not 33.
             onDeviceAvailable = if (Build.VERSION.SDK_INT >= 31) {
                 runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrNull()
             } else null,
@@ -66,7 +63,6 @@ object VoiceDiagnostics {
         }
         edit.apply()
     } }.onFailure {
-        // Diagnostics must not suppress the original platform result. No exception message.
         Log.w("VoicePlugin", "diagnosticsUnavailable code=$code stage=${stage.take(16)}")
     }
 

@@ -1,5 +1,3 @@
-// The trusted OH preload captures one fixed HAP library before plugins load.
-// This module never chooses a backend from an environment flag or caller input.
 import { Buffer } from 'node:buffer';
 import { createRequire } from 'node:module';
 
@@ -20,8 +18,6 @@ function snapshot(data) {
   if (!(data instanceof Uint8Array) || !(data.buffer instanceof ArrayBuffer)) {
     throw failure('INVALID_IMAGE', 'Expected non-shared encoded image bytes.', 'input');
   }
-  // Bind header admission and full decode to the same bytes. The bridge makes
-  // its own native snapshot and retains that storage until confirmed close.
   return Buffer.from(data);
 }
 
@@ -69,8 +65,6 @@ function checkedTarget(target) {
 }
 
 function postCloseError(error) {
-  // Retain the native operation error as cause; its pre-close retirement field
-  // is a historical observation, not the result of our subsequent close.
   const result = failure(error?.code ?? 'ATTACHMENT_WRITE_FAILED',
     error instanceof Error ? error.message : 'Image operation failed.',
     error?.stage ?? 'image-operation', error, true);
@@ -80,8 +74,6 @@ function postCloseError(error) {
 }
 
 async function usingFrame(open, data, limits, operation) {
-  // Failed opens are cleaned by the bridge before rejection. When retirement
-  // cannot be confirmed, its original error retains the failed owner.
   const frame = await open(data, limits);
   if (!frame || typeof frame.close !== 'function') {
     throw failure('OHOS_IMAGE_CLEANUP_UNCONFIRMED', 'Image frame has no close contract.', 'frame-contract', undefined, false);
@@ -128,8 +120,6 @@ function checkedEncoded(value, source, target, format) {
     throw failure('ATTACHMENT_WRITE_FAILED', 'Native encoding changed the source alpha contract.', 'encoded-alpha');
   }
   return {
-    // The bridge output owns independent storage; closing the frame cannot
-    // release this ArrayBuffer. This view does not copy another C-sized result.
     data: new Uint8Array(value.data.buffer, value.data.byteOffset, value.data.byteLength),
     mediaType: mimeType,
     width: facts.width,
@@ -175,7 +165,6 @@ if (process.platform === 'openharmony') {
     protocolVersion: 1,
     identity() { ready(); return descriptor; },
     async probe(data) {
-      // Container facts only: never infer source sRGB/alpha from converted pixels.
       return imageMetadata(await ready().inspect(snapshot(data)));
     },
     async detect(data, limits) {
@@ -184,7 +173,6 @@ if (process.platform === 'openharmony') {
       const budget = limitsFor(limits);
       const facts = await binding.inspect(bytes);
       dimensions(facts);
-      // Preserve attachment admission order: total pixels, then side length.
       if (BigInt(facts.width) * BigInt(facts.height) > BigInt(budget.maxPixels)) {
         throw failure('IMAGE_TOO_MANY_PIXELS', 'Image exceeds the configured decoded-pixel limit.', 'source-pixels');
       }
@@ -201,8 +189,6 @@ if (process.platform === 'openharmony') {
         if (typeof frame.encode !== 'function') throw failure('ATTACHMENT_WRITE_FAILED', 'Image frame cannot encode.', 'frame-contract');
         const format = source.hasAlpha === false ? 'jpeg' : 'webp';
         const encoded = await frame.encode({ width: target.width, height: target.height, softMaxBytes: target.maxBytes, format });
-        // The native finite ladder runs once; JavaScript neither retries a
-        // failed quality nor treats the soft target as an allocation capacity.
         return checkedEncoded(encoded, source, target, format);
       });
     },

@@ -9,8 +9,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// Real engine, resource files, SQLite and existing script bridge. Faults act
-// at actual file returns or SQL statements; no adoption result is supplied.
 const _deadline = Duration(seconds: 10);
 
 void main() {
@@ -20,7 +18,6 @@ void main() {
     await h.engine.putLorebook(target.id, {'name': 'Before', 'entries': <String, Object?>{}});
     final draft = await _draft(h.engine, [target], [_set('name', target, '/name', 'After')]);
     final previousToken = _source(draft, target).authorityRevision!;
-    // The exact version-1 source shape written by 2A had no authority token.
     await h.reopen(
       whileClosed: () async {
         h.inspect((db) {
@@ -171,7 +168,7 @@ void main() {
     final bookFile = _bookFile(h, book.id);
     final bookDocument = (await _json(bookFile))..['vendorEnvelope'] = [1, null];
     await bookFile.writeAsString(jsonEncode(bookDocument));
-    await h.engine.lorebook(book.id); // The exact writer must also replace these warm caches.
+    await h.engine.lorebook(book.id);
     final draft = await _draft(
       h.engine,
       [card, book],
@@ -610,8 +607,6 @@ void main() {
       await expectLater(restoreTavernDirectory(clean.path, h.root.path), throwsA(_authoringError('pending_operation')));
       expect(await File('${trash.path}/original.json').readAsBytes(), original);
 
-      // Construct a correctly hashed incoming archive below the public facade
-      // to verify it rejects an unresolved ledger before any staged library tidy.
       final incomingArchive = File('${work.path}/unresolved.zip');
       final store = ChatStore.open('${h.root.path}/tavern.sqlite3');
       backup_io.TavernBackupSnapshot? snapshot;

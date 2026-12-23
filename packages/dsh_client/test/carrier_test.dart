@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// In-memory carrier: a scripted Host behind [DshClient.withCarrier].
 class _MemoryCarrier extends DshCarrier {
   final Map<String, RpcResult Function(Map<String, Object?> args)> handlers = {};
   final List<_MemoryLink> links = [];
@@ -190,7 +189,7 @@ void main() {
     final stream = client.claimQuestionWait('s', 'c');
     expect(stream.supportsUplink, isFalse);
     expect(() => stream.send(1), throwsUnsupportedError);
-    stream.endUplink(); // no-op
+    stream.endUplink();
     expect(carrier.links.single.uplinked, isEmpty);
     await stream.cancel();
 
@@ -235,7 +234,6 @@ void main() {
           link.item(id, entry.value.snapshot);
           await first.future;
         }
-        // Let the generator return from yield and wait for the next item.
         await Future<void>.delayed(Duration.zero);
         final cancellation = subscription.cancel();
         var finished = false;
@@ -243,8 +241,6 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         final cancelledWhileIdle = link.cancelled.contains(id);
         final finishedWhileIdle = finished;
-        // The failing implementation still needs an item to leave its await.
-        // Release it before asserting so a regression never strands teardown.
         if (!cancelledWhileIdle) link.item(id, entry.value.snapshot);
         await cancellation.timeout(const Duration(seconds: 2));
         expect(cancelledWhileIdle, isTrue, reason: 'cancellation must not need another Host snapshot');

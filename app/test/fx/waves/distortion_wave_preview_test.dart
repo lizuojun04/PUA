@@ -1,8 +1,5 @@
 // Portions derived from Libraries.dev Distortion waves (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// Preview frames, only when asked:
-//   flutter test --dart-define=FX_PREVIEW_OUT=<dir> test/fx/waves/distortion_wave_preview_test.dart
-// The tester runs the shaders (the bundle's SkSL), so these are the real frames.
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -26,7 +23,6 @@ ThemeData theme(Brightness brightness) {
   );
 }
 
-/// The home: a title, a few cards, an input at the bottom.
 class _Home extends StatelessWidget {
   const _Home();
 
@@ -78,7 +74,6 @@ class _Home extends StatelessWidget {
   }
 }
 
-/// The companion's room: a soft field, her, a line of hers.
 class _Room extends StatelessWidget {
   const _Room();
 
@@ -162,7 +157,6 @@ void main() {
     final key = GlobalKey();
     for (final variant in variants) {
       final dir = Directory('$out/${variant.name}')..createSync(recursive: true);
-      // 15 frames a second over the whole wave.
       final frames = (variant.style.duration * 15).ceil();
       for (var i = 0; i <= frames; i++) {
         final p = i / frames;
@@ -194,8 +188,6 @@ void main() {
     }
   });
 
-  // The route in real time: the home captured on the second frame, pushed
-  // over, then popped back.
   testWidgets('preview the route', skip: out.isEmpty, (tester) async {
     tester.view
       ..physicalSize = size

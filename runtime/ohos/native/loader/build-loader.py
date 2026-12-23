@@ -141,7 +141,6 @@ def main():
     native = source / 'packages/native'
     binding = json.loads((native / 'binding.gyp').read_text())['targets'][0]
     source_names = list(binding['sources'])
-    # The original default branch is napi; nodeabi is not used or relabelled.
     source_names += binding['conditions'][0][2]['sources']
     sources = [native / name for name in source_names]
     for path in sources:

@@ -1,6 +1,5 @@
 part of 'deepseek_speech.dart';
 
-// OH alone selects these owners.
 DeepSeekSpeech? _resolveOhosSpeech(
   DeepSeekSpeechRoute? bridge,
   DshCarrier? carrier,

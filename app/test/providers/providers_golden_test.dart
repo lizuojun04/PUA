@@ -1,8 +1,3 @@
-// Goldens of the 模型渠道 pages (light + dark): the list, the add / edit form
-// (empty-save errors, filled after a fetch), the model picker and a detail page.
-//
-//   flutter test --update-goldens test/providers
-
 import 'package:dsh_app/ui/providers/provider_detail_page.dart';
 import 'package:dsh_app/ui/providers/provider_form_page.dart';
 import 'package:dsh_app/ui/providers/providers_page.dart';
@@ -25,8 +20,6 @@ import '../engine_settings/support.dart' as engine;
 import '../shell/golden_harness.dart';
 import 'support.dart';
 
-// Only the two overview goldens use this modern Host. Other provider pages
-// retain their existing backend fixtures and network behavior.
 List<Override> _withNewChatDefaults(List<Override> overrides) {
   final host =
       engine.FakeSettingsHost(
@@ -89,8 +82,6 @@ List<Override> _withNewChatDefaults(List<Override> overrides) {
 }
 
 void main() {
-  // Everything at once: DeepSeek, both subscriptions (one signed in), three
-  // custom providers in three states.
   goldenTall(
     'providers_list',
     height: 1080,
@@ -190,7 +181,6 @@ void main() {
     overrides: () => providerOverrides(sampleBackend()),
   );
 
-  // The sign-in sheet's three waiting steps.
   for (final (name, step) in const [
     ('subscription_sheet_open', LoginStep(phase: LoginPhase.open, url: 'https://auth.example.com/oauth/authorize')),
     (
@@ -245,7 +235,6 @@ void main() {
     ],
   );
 
-  // The catalog couldn't be read: the error with 「重试」, not 「暂无模型」 (D5).
   goldenBoth(
     'subscription_page_models_failed',
     () => const SubscriptionPage(subscription: Subscription.chatgpt),
@@ -263,7 +252,6 @@ void main() {
   );
 }
 
-/// A blank page with a button that opens the ChatGPT sign-in sheet.
 class _SheetHost extends StatelessWidget {
   const _SheetHost();
 

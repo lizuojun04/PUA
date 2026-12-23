@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../clipboard/binary_text.dart';
 import 'attachments.dart';
 
-/// What is in the composer of one conversation and not sent yet.
 class ChatDraft {
   const ChatDraft({this.text = '', this.attachments = const [], required this.updatedAt});
 
@@ -20,15 +19,11 @@ class ChatDraft {
 class DraftState {
   const DraftState({this.drafts = const {}, this.loaded = false});
 
-  /// By session id; `new` is the new-chat screen.
   final Map<String, ChatDraft> drafts;
 
-  /// The saved texts are in (they arrive a moment after launch).
   final bool loaded;
 }
 
-/// Composer drafts per conversation. The text of the latest 30 survives a
-/// restart; attachments only live as long as the app.
 class DraftStore extends Notifier<DraftState> {
   static const preferenceKey = 'chat_drafts_v1';
   static const limit = 30;
@@ -36,7 +31,6 @@ class DraftStore extends Notifier<DraftState> {
   Timer? _write;
   final _forgotten = <String>{};
   Future<void>? _restored;
-  // Null once preferences were read; until then, keep even cleared edits.
   Set<String>? _editedBeforeRestore = {};
 
   @override
@@ -55,8 +49,6 @@ class DraftStore extends Notifier<DraftState> {
       final raw = prefs.getString(preferenceKey);
       if (raw != null) {
         for (final MapEntry(:key, :value) in (jsonDecode(raw) as Map).entries) {
-          // A picture pasted as its bytes (#1684) is no one's draft, and put
-          // back in the composer it costs the launch: keep what was typed.
           var text = value['t'] as String;
           if (looksLikeBytes(text)) text = typedBeforeBytes(text);
           if (text.isEmpty) continue;
@@ -67,7 +59,6 @@ class DraftStore extends Notifier<DraftState> {
         }
       }
     } catch (_) {
-      // No preferences backend (tests) or an unreadable value: start empty.
     }
     if (!ref.mounted) return;
     if (readable) {
@@ -76,7 +67,6 @@ class DraftStore extends Notifier<DraftState> {
     } else {
       _restored = null;
     }
-    // Anything typed before the load finished wins.
     state = DraftState(
       drafts: _latest({...restored, ...state.drafts}..removeWhere((key, _) => _forgotten.contains(key))),
       loaded: true,
@@ -88,7 +78,6 @@ class DraftStore extends Notifier<DraftState> {
     return Map.unmodifiable(Map.fromEntries(entries.take(limit)));
   }
 
-  /// Empty text and no attachments drops the slot.
   void save(String key, String text, List<DraftAttachment> attachments) {
     if (_forgotten.contains(key)) return;
     final current = state.drafts[key];
@@ -109,8 +98,6 @@ class DraftStore extends Notifier<DraftState> {
 
   void clear(String key) => save(key, '', const []);
 
-  /// A deleted session cannot regain a draft through a late preferences load
-  /// or the outgoing chat screen's save-on-selection/dispose callback.
   void forget(String key) {
     _forgotten.add(key);
     state = DraftState(drafts: Map.unmodifiable({...state.drafts}..remove(key)), loaded: state.loaded);
@@ -118,11 +105,9 @@ class DraftStore extends Notifier<DraftState> {
     _write = Timer(const Duration(milliseconds: 400), () => unawaited(flush()));
   }
 
-  /// Writes the texts now (also done 400 ms after the last change).
   Future<void> flush() async {
     _write?.cancel();
     _write = null;
-    // Writing before the saved drafts are in would drop them.
     await _restored;
     if (_restored == null) {
       if (!ref.mounted) return;

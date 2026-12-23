@@ -89,7 +89,6 @@ test('A4 rejected native join after ordinary off is not promoted to success or r
     save('A4-rejected', { done, disk, counts: f.counts() });
     assert.equal(done.state, 'unknown'); assert.equal(done.shutdownComplete, false);
     assert.equal(done.retirement.native, null); assert.equal(done.retirement.cleanCheckpoint, false);
-    // Backend quarantine deliberately exposes UNKNOWN and retains the original join error as its cause.
     assert.equal(done.retirement.releaseErrorCode, 'ERR_OHOS_LINUX_UNKNOWN');
     assert.equal(disk.state, 'active'); assert.equal(f.counts().joined, 1);
   } finally { await f.control.shutdown(); }

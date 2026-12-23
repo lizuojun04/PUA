@@ -1,14 +1,3 @@
-// The download page: PUA, the latest build and the routes it can be
-// fetched from (docs/design/sharing.md).
-//
-//  - key mode, /beta: an access key in; /beta/api/unlock answers with the
-//    release card rendered here, and beta.js puts it on the page.
-//  - public mode, /download: the release card straight away.
-//
-// Rendered on the server in the visitor's language (?lang=, else
-// Accept-Language). Routes switch with radio buttons and CSS, so the public
-// page runs no script at all. Self-contained: no site build needed.
-
 import type { Build } from './beta';
 import { LINK_TTL_SECONDS } from './beta-auth';
 import { COMMON } from './files';
@@ -22,7 +11,6 @@ interface Text {
   title: Record<Mode, string>;
   tag: Record<Mode, string>;
   slogan: string;
-  /** Two phrases, each kept on one line where it fits. */
   pitch: [string, string];
   key: string;
   unlock: string;
@@ -45,7 +33,6 @@ interface Text {
   notes: string;
   openInBrowser: string;
   footer: string;
-  /** What is counted and what isn't (docs/design/sharing.md). */
   privacy: string;
   other: { lang: Lang; label: string };
 }
@@ -120,8 +107,6 @@ const TEXT: Record<Lang, Text> = {
   },
 };
 
-/** ?lang=zh|en, else the browser's first language: Chinese for zh-*, English
- *  for anything else, Chinese when it doesn't say. */
 export function pickLang(request: Request): Lang {
   const asked = new URL(request.url).searchParams.get('lang');
   if (asked === 'zh' || asked === 'en') return asked;
@@ -133,7 +118,6 @@ export function asLang(value: unknown): Lang | null {
   return value === 'zh' || value === 'en' ? value : null;
 }
 
-// ── Pieces ───────────────────────────────────────────────────────────────
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -161,14 +145,11 @@ function megabytes(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
-/** YYYY-MM-DD in UTC+8, where releases are made. */
 function day(iso: string | null): string {
   const at = iso ? Date.parse(iso) : NaN;
   return Number.isFinite(at) ? new Date(at + 8 * 3600_000).toISOString().slice(0, 10) : '';
 }
 
-/** Release notes as the changelog writes them: "- item", "### Heading" or
- *  "**Heading**" on its own line, paragraphs, **bold**. Everything escaped. */
 export function renderNotes(md: string): string {
   const inline = (text: string) =>
     text
@@ -213,7 +194,6 @@ function routePicker(t: Text, routes: readonly Route[], selected: RouteId): stri
   const labels = routes.map((r, i) => `<label for="via-${i}">${t.route[r.id]}</label>`).join('');
   const panes = routes
     .map((r, i) => {
-      // Our own file: a download. Elsewhere: no referrer. /download/get redirects.
       const attr = /^\/(beta|download)\/[^?]+\.apk(\?|$)/.test(r.url) ? ' download' : r.url.startsWith('/') ? '' : ' rel="noreferrer"';
       return `
       <div class="pane p${i}">
@@ -235,7 +215,6 @@ export interface CardData {
   selected: RouteId;
 }
 
-/** The release: routes and download button, facts, install steps, notes. */
 export function releaseCard(lang: Lang, data: CardData): string {
   const t = TEXT[lang];
   const { build } = data;
@@ -304,7 +283,6 @@ function hint(text: string): string {
   </section>`;
 }
 
-/** /beta: the key form; the release card replaces it once a key works. */
 export function lockPage(lang: Lang, inApp: boolean): string {
   const t = TEXT[lang];
   if (inApp) return page(lang, 'key', hint(t.openInBrowser), { inApp });
@@ -325,7 +303,6 @@ export function lockPage(lang: Lang, inApp: boolean): string {
   return page(lang, 'key', body, { script: true });
 }
 
-/** /download: the release, or a hint in WeChat / QQ, or "nothing yet". */
 export function publicPage(lang: Lang, inApp: boolean, data: CardData | null, via?: RouteId): string {
   const t = TEXT[lang];
   if (inApp) return page(lang, 'public', hint(t.openInBrowser), { inApp });
@@ -489,7 +466,6 @@ form .btn { margin-top: 12px; }
 }
 `;
 
-/** beta.js: the key form on /beta. The card comes rendered from the server. */
 export const PAGE_SCRIPT = `'use strict';
 (function () {
   var form = document.getElementById('form');

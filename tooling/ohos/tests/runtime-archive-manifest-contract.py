@@ -73,7 +73,6 @@ def main():
         value = copy.deepcopy(base); value['files'] = [item for item in value['files'] if item['path'] != entry]
         add('missing-required-' + entry, value, False)
     top('non-json-constant-in-unused-field', 'unused', float('nan'), False)
-    # These are syntactically valid JSON numbers, unlike the NaN/Infinity tokens.
     cases.append({'name': 'unused-numeric-overflow', 'json': json.dumps(base)[:-1] + ',"unused":1e999}', 'expected': True})
     cases.append({'name': 'schema-exponent-one', 'json': json.dumps(base).replace('"schema": 1', '"schema": 1e0'), 'expected': True})
 

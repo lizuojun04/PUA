@@ -1,5 +1,3 @@
-// Exercise the real specialized store and real disk I/O. Only directory-open
-// permissions are restricted to model the iOS container boundary; no ImageIO runs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

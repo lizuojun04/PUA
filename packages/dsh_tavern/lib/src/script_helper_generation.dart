@@ -1,6 +1,5 @@
 part of 'scripts.dart';
 
-/// Explicit Helper semantics, separate from the native background request API.
 abstract interface class TavernHelperGenerationRequest {
   TavernHelperGenerationOptions get helperOptions;
   TavernJsonObject toHelperJson();
@@ -49,7 +48,6 @@ final class TavernHelperRawRequest extends TavernScriptRawRequest implements Tav
   TavernJsonObject toHelperJson() => helperOptions.toJson();
 }
 
-/// JSON-only capture. App File objects become data URI strings before this boundary.
 final class TavernHelperGenerationOptions {
   TavernHelperGenerationOptions._read(TavernJsonObject json, {required this.raw}) : _json = _scriptObject(json) {
     final id = _scriptOptionalString(_json, 'generation_id');
@@ -171,7 +169,6 @@ final class TavernHelperCustomApi {
   TavernJsonObject toJson() => _scriptObject(_json);
 }
 
-/// Optional shared engine capability. These operations cover only Helper tasks.
 abstract interface class TavernHelperGenerationControl {
   TavernHelperGenerationControlState get helperGenerationState;
   Stream<TavernHelperGenerationControlState> watchHelperGenerations();
@@ -188,7 +185,6 @@ final class TavernHelperGenerationControlState {
   bool get blocksMainGeneration => nonSilentIds.isNotEmpty;
 }
 
-/// A named proxy is supplied by the App's actual proxy settings, never invented.
 abstract interface class TavernHelperProxyHost {
   Future<TavernHelperProxy?> resolveHelperProxy(String name, TavernScriptCancellation cancellation);
 }
@@ -198,21 +194,12 @@ final class TavernHelperProxy {
   final String url, key;
 }
 
-/// An App may resolve URL images when its network/File layer owns that work.
-/// Report only actual download/base64 failures with
-/// [TavernHelperImageConversionFailure]. These follow the source's undefined
-/// result and produce a visible issue while generation continues without that
-/// image. Missing capabilities, invalid return values, cancellation and other
-/// host errors remain generation failures.
 abstract interface class TavernHelperImageHost {
   Future<String> resolveHelperImage(String source, TavernScriptCancellation cancellation);
 }
 
 enum TavernHelperImageConversionStage { download, base64 }
 
-/// An observed failure inside the fixed Helper's fetch/blob/base64 try block.
-/// The App must not use this type for cancellation, page replacement, an RPC
-/// protocol error or an unavailable image capability.
 final class TavernHelperImageConversionFailure implements Exception {
   const TavernHelperImageConversionFailure({required this.stage, required this.message});
   final TavernHelperImageConversionStage stage;
@@ -222,9 +209,6 @@ final class TavernHelperImageConversionFailure implements Exception {
   String toString() => 'TavernHelperImageConversionFailure(${stage.name}): $message';
 }
 
-/// Optional factual model-catalog capability. The current page connection is
-/// supplied before a per-request custom_api override; do not infer vision from
-/// an OpenRouter model name or substitute the request's destination model.
 abstract interface class TavernHelperImageCapabilityHost {
   Future<bool> supportsHelperModelImages(
     TavernHelperImageCapabilityRequest request,
@@ -315,12 +299,10 @@ List<TavernScriptPromptPart> _helperOrderedPrompts(TavernJsonObject json, List<i
   for (final (index, item) in raw.indexed) {
     final path = 'ordered_prompts[$index]';
     if (item is String) {
-      // The raw control slots are located case-insensitively by upstream
-      // process/handle functions. Its other system-prompt names stay exact.
       final lower = item.toLowerCase();
       final name = const {'chat_history', 'user_input', 'dialogue_examples'}.contains(lower) ? lower : item;
       final kind = _helperPlaceholderNames[name];
-      if (kind == null) continue; // The fixed raw builder ignores unmatched source names.
+      if (kind == null) continue;
       result.add(TavernScriptPromptPart.placeholder(kind));
     } else {
       final role = _helperRolePrompt(

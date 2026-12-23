@@ -1,17 +1,3 @@
-// Which conversations want the person's attention, for the drawer's markers
-// and its 待确认 / 未读 filters:
-//
-// * pending — an approval, plan review or question waits on them. Source:
-//   the mux's pending host requests (`approval/request` and
-//   `user-questions/request` waterfalls the Host redelivers to every new
-//   connection until answered), the same state the notifications use.
-//   Subagent requests count for their top-level conversation, like the
-//   official sidebar's `pendingInteraction` marker.
-// * unread — a conversation moved on since the person last looked at it
-//   (the official "未读完成提醒"). This phone remembers, per host, the
-//   activity time it last saw of each conversation; everything already there
-//   the first time counts as seen.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -26,15 +12,12 @@ import 'hosts_state.dart';
 import 'notify_state.dart' show viewedChatProvider;
 import 'sessions_state.dart';
 
-// ── Pending requests ─────────────────────────────────────────────────────────
 
-/// What a conversation waits for, strongest first.
 enum PendingKind {
   approval,
   plan,
   question;
 
-  /// The row's marker text.
   String get label => switch (this) {
     approval => appL10n.stateCordisPending,
     plan => appL10n.statePlanPending,
@@ -42,8 +25,6 @@ enum PendingKind {
   };
 }
 
-/// Where pending requests come from: `$events` and the requests the mux holds
-/// for the current generation.
 typedef PendingSource = ({Stream<HostEvent> events, List<HostEvent> Function() pending});
 
 final pendingSourceProvider = Provider<PendingSource?>((ref) {
@@ -52,11 +33,8 @@ final pendingSourceProvider = Provider<PendingSource?>((ref) {
   return (events: conn.client.hostEvents, pending: () => conn.client.mux.pendingRequests);
 });
 
-/// How long a request has to stay open before it is marked, so one answered
-/// at once (「本对话都允许」, another device) never flashes.
 final pendingSettleProvider = Provider<Duration>((ref) => const Duration(milliseconds: 800));
 
-/// Top-level conversation id → what it waits for.
 class PendingInteractionsController extends Notifier<Map<String, PendingKind>> {
   final Set<String> _ripe = {};
   final Map<String, Timer> _timers = {};
@@ -81,7 +59,6 @@ class PendingInteractionsController extends Notifier<Map<String, PendingKind>> {
           break;
       }
     }, onError: (Object _) {});
-    // Subagent lineage arrives with the list.
     ref.listen(sessionsProvider, (_, _) => _refresh());
     ref.onDispose(() {
       unawaited(sub.cancel());
@@ -143,7 +120,6 @@ class PendingInteractionsController extends Notifier<Map<String, PendingKind>> {
     return out;
   }
 
-  /// The top-level conversation a (sub)agent belongs to.
   String _rootOf(String sessionId) {
     final all = {for (final s in ref.read(sessionsProvider.notifier).allSessions) s.sessionId: s};
     var id = sessionId;
@@ -169,10 +145,7 @@ final pendingInteractionsProvider = NotifierProvider<PendingInteractionsControll
   PendingInteractionsController.new,
 );
 
-// ── Unread ───────────────────────────────────────────────────────────────────
 
-/// What this phone has seen of one host's conversations: the activity time
-/// (host clock, ms) last seen of each, and the baseline for the rest.
 class DrawerSeen {
   const DrawerSeen({this.loaded = false, this.baseline, this.seen = const {}});
 
@@ -192,7 +165,6 @@ class DrawerSeen {
 
   final bool loaded;
 
-  /// Everything at or before this counts as seen (set on first sight).
   final int? baseline;
   final Map<String, int> seen;
 
@@ -219,7 +191,6 @@ class DrawerSeenController extends Notifier<DrawerSeen> {
       _markViewed();
     });
     ref.listen(viewedChatProvider, (_, _) => _markViewed());
-    // Leaving a conversation: what it showed then is what was seen.
     ref.listen(currentSessionProvider, (previous, _) {
       if (previous != null) markSeen(previous);
     });
@@ -236,7 +207,6 @@ class DrawerSeenController extends Notifier<DrawerSeen> {
       loaded = const DrawerSeen(loaded: true);
     }
     if (_key != key || !ref.mounted) return;
-    // Marks made before the store answered win over it.
     state = loaded.copyWith(seen: {...loaded.seen, ...state.seen});
     _seedBaseline();
     _markViewed();
@@ -257,7 +227,6 @@ class DrawerSeenController extends Notifier<DrawerSeen> {
     if (viewed != null && viewed.host == ref.read(activeHostProvider)) markSeen(viewed.sessionId);
   }
 
-  /// Records [sessionId]'s current activity time as seen.
   void markSeen(String sessionId) {
     SessionSummary? summary;
     for (final s in _sessions) {
@@ -273,7 +242,6 @@ class DrawerSeenController extends Notifier<DrawerSeen> {
     state = next;
     if (!next.loaded) return;
     final key = _key;
-    // Only conversations still listed are worth remembering.
     final listed = {for (final s in _sessions) s.sessionId};
     final kept = listed.isEmpty
         ? next
@@ -288,7 +256,6 @@ class DrawerSeenController extends Notifier<DrawerSeen> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(key, jsonEncode(kept.toJson()));
       } catch (_) {
-        // Kept in memory for this run.
       }
     }());
   }
@@ -296,8 +263,6 @@ class DrawerSeenController extends Notifier<DrawerSeen> {
 
 final drawerSeenProvider = NotifierProvider<DrawerSeenController, DrawerSeen>(DrawerSeenController.new);
 
-/// Conversations that moved on since they were last seen: idle (a running
-/// one shows its own dot) and not the one open now.
 final unreadSessionIdsProvider = Provider<Set<String>>((ref) {
   final seen = ref.watch(drawerSeenProvider);
   if (!seen.loaded || seen.baseline == null) return const {};

@@ -23,7 +23,6 @@ const line = (id, text = '我们一起看到 star 涨了。', at = saidAtUtc) =>
 const screenEvents = session => session.snapshotEvents().filter(event =>
   event.type === 'assistant/message' && event.data.message.id.startsWith('screen:'));
 
-// Cold-read validation uses the real 0.3 SessionData owner and Session constructor.
 function restoredSession(f, reader, read) {
   const log = f.engine.session.checkSessionLog(reader.header.id, structuredClone(reader.header),
     read.events, reader.inheritedEventCount, read.eventState);
@@ -50,13 +49,9 @@ async function fixture(t, overrides = {}) {
   return { ...f, agent, disposeAgent, screen };
 }
 
-// Real Gateway, registered codecs, Peer and SessionController.prompt. The
-// ordinary command admission boundary is a spy; screen writes use the same
-// real Agent/JSONL fixture as the HTTP tests above. No external Relay is used.
 async function rpcFixture(t, overrides = {}) {
   const f = await fixture(t, overrides);
   await f.ctx.plugin((await f.engine.load('dsh-typert-registry')).default).await();
-  // Even a caller allowed ordinary prompts must not author assistant history.
   f.ctx.provide('remoteAccess', { decide: () => ({ kind: 'allow' }) });
   const api = f.ctx.isolate('sessionController');
   await api.plugin((await f.engine.load('dsh-api-gateway')).default).await();
@@ -466,7 +461,6 @@ test('a repeated screen line reaches storage after its first checkpoint fails', 
   const log = join(root, logs[0]), held = log + '-held';
   await rename(log, held);
   try {
-    // Only the temporary session log is unwritable. Keep its real owner and admission state live.
     await mkdir(log);
     assert.equal((await f.screen.append(item)).status, 'dropped');
     assert.equal(screenEvents(f.agent.session).length, 2);
@@ -740,7 +734,6 @@ test('HTTP screen route uses owner admission and validates target before append'
 test('a restored legacy direction accepts only its first visible words and keeps both journal entries', options, async t => {
   const f = await fixture(t);
   const marker = line(f.agent.id, '【动作:点头】'), seen = line(f.agent.id, '🚏');
-  // The old phone wrote this before the bridge learned to reject bare directions.
   assert.equal((await f.agent.dshGoAppendScreenLine(marker)).status, 'appended');
   assert.equal((await f.screen.append(seen)).status, 'appended');
   await f.disposeAgent();

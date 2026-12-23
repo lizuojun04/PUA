@@ -150,7 +150,6 @@ void main() {
       'ok': true,
       'value': {'items': []},
     };
-    // The production connector receives the launch token from the native status.
     final c = container(key: 'fake-key', url: host.baseUri.toString());
     try {
       final result = connected(c);
@@ -201,7 +200,6 @@ void main() {
       final seen = <AsyncValue<HostConnection?>>[];
       final sub = c.listen(localConnectionProvider, (_, v) => seen.add(v));
       try {
-        // A refusal that lands first closes the client, and the key's RPC never leaves.
         await Future.any([entered.future, refused.future]);
         await refused.future;
         expect(client.mux.lastError, isA<DshHttpException>().having((e) => e.statusCode, 'status', status));

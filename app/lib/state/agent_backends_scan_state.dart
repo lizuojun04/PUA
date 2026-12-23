@@ -1,7 +1,3 @@
-// Two-phase progressive Agent CLI scanning with Stale-While-Revalidate (SWR)
-// caching, bounded per-backend probing, cooldown-gated auto-refresh, and
-// explicit manual rescan / custom CLI path override / WSL scan toggle.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -21,16 +17,13 @@ import 'hosts_state.dart';
 
 String get _scanLang => appL10n.localeName.startsWith('zh') ? 'zh' : 'en';
 
-/// Clock used for scan cooldown checks; overridable in tests.
 final agentScanClockProvider = Provider<DateTime Function()>(
   (_) =>
       () => clock.now(),
 );
 
-/// Container-scoped in-memory SWR snapshot cache keyed by `<hostKind>.<hostId>`.
 final _agentBackendsMemoryCacheProvider = Provider<Map<String, AgentBackendsSnapshot>>((_) => {});
 
-/// Progressive scan state for the active Host's external agent backends.
 @immutable
 class AgentBackendsScanState {
   const AgentBackendsScanState({
@@ -47,26 +40,19 @@ class AgentBackendsScanState {
 
   final AgentBackendsSnapshot? snapshot;
 
-  /// False when the Host cannot run external agents or returned `agent-backends/unsupported`.
   final bool supported;
 
-  /// True only during cold start before any snapshot (cache or Host) is available.
   final bool loading;
 
-  /// True while a scan (fast phase or background probes) is in flight.
   final bool rescanning;
 
-  /// Backend ids currently awaiting Phase 2 (`only: [id]`) probe completion.
   final Set<String> probingIds;
 
-  /// Fatal error when no snapshot is available (or last failed initial fetch).
   final Object? error;
   final StackTrace? stackTrace;
 
-  /// True while [snapshot] came only from local SWR cache before the Host answered.
   final bool fromCache;
 
-  /// Timestamp when the most recent scan completed (used for cooldown gating).
   final DateTime? lastCompletedAt;
 
   bool get isRescanning => rescanning || probingIds.isNotEmpty;
@@ -97,12 +83,6 @@ class AgentBackendsScanState {
   );
 }
 
-/// Manages SWR hydration, two-phase progressive CLI scanning, cooldown-gated
-/// auto-refresh, manual rescan, custom CLI path overrides, and WSL scan toggle.
-///
-/// Stays completely inert until [ensureActivated] is called by the real
-/// (non-overridden) [agentBackendsProvider], so tests overriding
-/// [agentBackendsProvider] never trigger background network I/O.
 class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   static const defaultCooldown = Duration(seconds: 30);
   static const _maxProbeConcurrency = 4;
@@ -145,8 +125,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     return const AgentBackendsScanState();
   }
 
-  /// Lazily kicks off initial SWR hydration + progressive scan when watched by
-  /// the real [agentBackendsProvider]. Never mutates state synchronously.
   void ensureActivated() {
     if (_activated) return;
     final connection = _connection;
@@ -161,11 +139,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     );
   }
 
-  /// Quietly re-scans if activated, idle, and past [cooldown].
-  ///
-  /// Passes `refresh: true` so the Host re-reads Registry/login-shell PATH and
-  /// directory listings to pick up newly installed CLIs when returning to the
-  /// window or revisiting the Agents page.
   Future<void> maybeRefresh({Duration cooldown = defaultCooldown}) async {
     if (!_activated || _inFlight || !state.supported) return;
     final connection = _connection;
@@ -176,8 +149,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     await _runScan(force: true, allowSwr: false);
   }
 
-  /// Explicit user-triggered rescan (bypasses cooldown, keeps current list
-  /// visible while refreshing).
   Future<void> rescan({bool force = true}) async {
     if (!_activated) {
       ref.invalidate(agentBackendsProvider);
@@ -190,8 +161,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     await _runScan(force: force, allowSwr: false);
   }
 
-  /// Merges a single freshly detected backend row (e.g. from `backend-path-set`)
-  /// into the current snapshot immediately.
   void applyBackendUpdate(AgentBackendInfo item) {
     final current = state.snapshot;
     if (current == null) return;
@@ -205,9 +174,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     _rememberSnapshot(updated, persist: !state.isRescanning);
   }
 
-  /// Sets or clears a built-in backend's custom CLI path override on the Host
-  /// and immediately applies the returned detection row. Returns null on
-  /// success, or an error message on failure.
   Future<String?> setBackendPath(String backendId, String? path) async {
     final connection = _connection;
     if (connection == null || !connection.client.canReachAgentBackends) return '';
@@ -227,8 +193,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     }
   }
 
-  /// Toggles WSL CLI discovery on the Host (`settings.scanWsl`) and triggers a
-  /// fresh scan so the WSL card and `WSL · <distro>` badges update immediately.
   Future<String?> setScanWsl(bool enabled) async {
     final connection = _connection;
     if (connection == null || !connection.client.canReachAgentBackends) return '';
@@ -304,9 +268,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
 
       if (!hasPhase2) return;
 
-      // Phase 2: bounded concurrent single-backend probes (wsl: false) plus at
-      // most one dedicated WSL refresh (only: [], wsl: true) when WSL scanning
-      // is available and enabled.
       var cursor = 0;
       Future<void> worker() async {
         while (true) {
@@ -336,8 +297,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       }
     } catch (error, stackTrace) {
       if (!ref.mounted || gen != _generation) return;
-      // Preserve any existing snapshot so transient refresh failures don't
-      // wipe the screen; only surface async error when nothing is on screen.
       state = state.copyWith(
         loading: false,
         rescanning: false,
@@ -369,7 +328,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
           }
         }
       } catch (_) {
-        // Corrupted or unavailable prefs: proceed cleanly with live fetch.
       }
     }
     if (!ref.mounted || generation != _generation || cached == null || state.snapshot != null) return;
@@ -384,21 +342,11 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     ref.read(knownAgentsProvider.notifier).keep(cached.backends);
   }
 
-  /// Phase 1: tries `mode: 'fast'`; gracefully degrades to a normal full call
-  /// for older Hosts that reject `mode`. Returns null if unsupported.
   Future<AgentBackendsSnapshot?> _fetchPhase1(HostConnection connection, {required bool force}) async {
     try {
       return await connection.client.agentBackends(lang: _scanLang, refresh: force, mode: 'fast');
     } on DshRemoteException catch (error) {
       if (error.code == 'agent-backends/unsupported') return null;
-      if (error.code == 'agent-backends/bad-request') {
-        try {
-          return await connection.client.agentBackends(lang: _scanLang, refresh: force);
-        } on DshRemoteException catch (fallbackError) {
-          if (fallbackError.code == 'agent-backends/unsupported') return null;
-          rethrow;
-        }
-      }
       rethrow;
     }
   }
@@ -441,9 +389,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     }
   }
 
-  /// Dedicated Phase 2 WSL scan (`only: [], wsl: true`) so running distros are
-  /// refreshed even when no native CLI needs probing and without blocking
-  /// per-backend CLI probes. Rebuilds `wslMatches` across ALL backends.
   Future<void> _probeWsl(HostConnection connection, {required bool force, required int generation}) async {
     try {
       final response = await connection.client.agentBackends(
@@ -462,7 +407,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       state = state.copyWith(snapshot: updated, fromCache: false);
       ref.read(knownAgentsProvider.notifier).keep(updated.backends);
     } catch (_) {
-      // Non-fatal: keep Phase 1 WSL snapshot without failing native CLI cards.
     }
   }
 

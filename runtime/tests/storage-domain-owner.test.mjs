@@ -68,7 +68,6 @@ for (const stage of ['open', 'loadAll', 'backupRecord']) {
     const result = await outcome;
     const lateCloses = gate.closes();
     t.diagnostic(`stage=${stage} close=${lateCloses} retired-domains=${facility.domains.size} retained-unit=${backend.open.has(current.name)}`);
-    // Keep the baseline failure finite and release only its returned handle.
     if (result.value) t.after(() => result.value.close());
     assert.equal(lateCloses, 1);
     assert.equal(facility.domains.size, 0);

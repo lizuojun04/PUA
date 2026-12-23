@@ -39,8 +39,6 @@ class _RelayActive extends ActiveHostController {
   HostRef build() => const HostRef.relay('host');
 }
 
-/// 网页版 as every native entry opens it ([openDshWeb]): nothing watches the
-/// active host's DSH Web before the tap.
 class _Opener extends ConsumerWidget {
   const _Opener();
 
@@ -204,7 +202,6 @@ void main() {
 
   testWidgets('taps merge into one open; the grant is posted by a form on the tunnel origin', (tester) async {
     await pump(tester);
-    // The first tap opens: nothing watched the session before it.
     final tap = tester.widget<TextButton>(find.byType(TextButton)).onPressed!;
     tap();
     tap();
@@ -219,7 +216,6 @@ void main() {
     expect(web.requests, isEmpty, reason: 'no native POST: it can carry an opaque Origin');
     expect(web.channels, isEmpty);
     expect(find.text(appL10n.remoteWebOpening), findsOneWidget);
-    // Android reports the exchange page as about:blank: not a foreign document.
     web.navigation.onPageStarted!('about:blank');
     await _frames(tester);
     expect(find.text(appL10n.remoteWebOpening), findsOneWidget);

@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// Newly authored while the workspace is unavailable. This cloud source is a
-// draft, not an applied or executed patch and not recovered historical tests.
 void main() {
   test('messages returns saved text without display regex or macro adoption', () async {
     final h = await slashFixture();
@@ -50,7 +48,6 @@ void main() {
     });
     final before = await _allMessages(h, context.id);
     final rowsBefore = generationNodes(h, chat);
-    // This ordinary positive witness does not evaluate the stored macro text.
     final display = await h.bridge.formatAsTavernRegexedString(
       context.id,
       'SRC',
@@ -214,7 +211,6 @@ void main() {
     } finally {
       h.inspect((db) => db.execute('DROP TRIGGER IF EXISTS b3_delete_abort'), writable: true);
     }
-    // del uses a finite positive integral JS Number, unlike the range grammar.
     expect((await slashRun(h, context.id, '/del 2e0')).pipe, 'C\nD\n');
     expect((await _allMessages(h, context.id)).messages.map((m) => m.message), ['A', 'B']);
     expect((await slashRun(h, context.id, '/cut 1')).pipe, 'B\n');
@@ -316,7 +312,6 @@ void main() {
         try {
           await pending;
         } catch (_) {
-          // The original awaited operation already owns its test failure.
         }
       }
     });

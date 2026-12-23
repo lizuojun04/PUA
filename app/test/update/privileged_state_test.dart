@@ -273,7 +273,6 @@ void main() {
         canAcknowledge: canAcknowledge,
       );
       await controller.install(route: UpdateInstallRoute.adb);
-      // The definite result above can finish locally; restore the native pending state by reading it.
       await controller.reconcileSelfUpdate();
       await controller.acknowledgeUnknownSelfUpdate();
       expect(privileged.calls.where((call) => call == 'acknowledge'), isEmpty);

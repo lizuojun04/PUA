@@ -1,8 +1,3 @@
-// The goal bar's state (official dsh-client-ui-goal GoalDock behaviour): the
-// goal comes from the log, the activation from `goals/get` and live edges,
-// mutations are compare-and-set and single-flight, a cleared goal stays
-// hidden until the log catches up, refusals read as short sentences.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/chat_state.dart';
@@ -36,7 +31,6 @@ class _Setup {
   DockGoal? get shown => container.read(goalDockProvider('s1'));
   GoalDockController get controller => container.read(goalDockProvider('s1').notifier);
 
-  /// The log moves on (a `goal/change` folded into ChatState).
   void log(GoalProjection? goal, {bool running = false}) =>
       chats['s1']!.emit(ChatState(loading: false, goal: goal, running: running));
 
@@ -74,7 +68,6 @@ void main() {
       expect(s.shown!.stopped, isFalse);
       expect(backend.calls, ['read s1']);
 
-      // The same revision again: no new read.
       s.log(goal);
       await _settle();
       expect(backend.calls, ['read s1']);
@@ -120,7 +113,6 @@ void main() {
       expect(s.shown!.canPause, isTrue);
       expect(s.shown!.canResume, isFalse);
 
-      // A live edge still tells.
       backend.emitActivation('s1', const GoalRef('goal-1', 1), GoalActivation.disarmed);
       await _settle();
       expect(s.shown!.canResume, isTrue);
@@ -185,7 +177,6 @@ void main() {
       expect(s.shown!.goal.revision, 2);
       expect(s.shown!.canResume, isTrue);
 
-      // The log catches up, then moves past it: the log wins again.
       s.log(nextOf(goal, phase: GoalPhase.paused));
       await _settle();
       expect(s.shown!.goal.revision, 2);

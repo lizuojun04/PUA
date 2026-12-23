@@ -1,7 +1,5 @@
 import 'package:sqlite3/sqlite3.dart';
 
-/// Reconstruct a real previous schema before exercising the production upgrade.
-/// Changing only user_version would leave new columns and hide migration bugs.
 void restoreOldMemorySchema(Database database, int version) {
   if (version < 25) {
     database.execute('DROP TRIGGER IF EXISTS memory_legacy_read_guard_insert');
@@ -59,13 +57,11 @@ CREATE INDEX memory_cleanup_message ON memory_card_cleanup_sources(message_id);
       ''');
       database.execute('COMMIT');
     } catch (_) {
-      // SQLite may already have rolled back (a full disk): keep the original error.
       if (!database.autocommit) database.execute('ROLLBACK');
       rethrow;
     }
   }
   if (version < 17) {
-    // Rebuild both CHECK constraints and keep the v16 card dependents/triggers intact.
     final triggers = database.select("SELECT sql FROM sqlite_schema WHERE type='trigger' AND tbl_name='memory_cards'");
     database.execute('PRAGMA foreign_keys=OFF');
     try {
@@ -149,7 +145,6 @@ CREATE TABLE memory_agent_calls (
       database.execute('DROP INDEX $index');
     }
     database.execute('DROP INDEX IF EXISTS memory_messages_screen_replay');
-    // Drop the columns carrying CHECKs before their referenced collection.
     for (final column in ['day_zone_id', 'local_day', 'character_id', 'collection']) {
       database.execute('ALTER TABLE memory_cards DROP COLUMN $column');
     }

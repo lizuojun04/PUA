@@ -30,7 +30,7 @@ void main() {
             for (final value in fixture['messages']! as List<Object?>) _message(value! as Map<String, Object?>),
           ],
           maxContext: fixture['maxContext'] as int? ?? 10000,
-          tokenCount: (text) => text.length, // Same explicit UTF-16 toy counter as source harness.
+          tokenCount: (text) => text.length,
           random: () {
             expect(randomUsed, lessThan(random.length));
             return (random[randomUsed++]! as num).toDouble();
@@ -97,8 +97,6 @@ void main() {
   for (final raw in edgeOracle['vectors']! as List<Object?>) {
     final fixture = raw! as Map<String, Object?>;
     test('actual ST timed edge source: ${fixture['name']}', () async {
-      // Decode the original JSON text here: pre-decoding/reserializing in the
-      // JavaScript harness would erase unsafe-integer UID conversion cases.
       final book = WorldInfoBook.fromJson(
         id: fixture['bookId']! as String,
         source: WorldInfoSource.values.byName(fixture['source']! as String),

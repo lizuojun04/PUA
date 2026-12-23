@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url';
 
 const { apply } = await import(pathToFileURL(join(resolve(process.env.DSH_PREFIX), 'node_modules/@deepseek-ai/dsh-tool-terminal/lib/index.js')));
 
-// Capture actual public tool definitions. No terminal backend or PTY is simulated.
 function registered(maxResultBytes = 262144) {
   const tools = new Map();
   apply({

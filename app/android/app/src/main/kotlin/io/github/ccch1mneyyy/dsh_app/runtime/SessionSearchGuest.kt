@@ -3,19 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 import java.io.File
 import java.io.IOException
 
-/**
- * Message search for the local engine. DSH ships `session-query-sqlite`, but its default config
- * is `openAt: never`: `session/search` answers "session search is disabled", and the drawer's
- * search can only match titles (the official Web client behaves the same). This overlay opens the
- * index on the first search instead, so nothing changes at startup.
- *
- * Verified on 0.2.1-rc.2 (x86_64, Node 24): content search works. The index splits words on
- * punctuation, so English words and identifiers are found, while a Chinese word inside an
- * unpunctuated run is not. The first search reads every log once to build the index.
- *
- * Written at every engine start like phone control's overlay (no rootfs rebuild); passed with
- * --patch on normal launches only, never in safe mode, and only when the file is in place.
- */
 object SessionSearchGuest {
     const val PATCH = "/opt/dsh-app/search.patch.yml"
 
@@ -31,7 +18,6 @@ object SessionSearchGuest {
     openAt: first-search
 """
 
-    /** The launch shell command with the overlay right after the app's own one; null when [arg] is not the `dsh web` launch. */
     fun launchArg(arg: String): String? {
         val web = arg.indexOf("$DSH_WEB ")
         if (web < 0 || arg.indexOf("$DSH_WEB ", web + 1) >= 0 || arg.contains("--profile")) return null
@@ -42,7 +28,6 @@ object SessionSearchGuest {
 
     fun file(rootfs: File) = File(rootfs, PATCH.removePrefix("/"))
 
-    /** Writes the overlay; false when it could not be written, so this launch leaves it out. Cleanup is best effort. */
     fun writeFiles(rootfs: File): Boolean {
         val target = file(rootfs)
         return try {

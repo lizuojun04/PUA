@@ -52,8 +52,6 @@ class JsonPeer:
             self._pending.pop(request_id, None)
             future.cancel()
             raise
-        # Cancellation leaves the future in the map until its late reply arrives.
-        # That reply is consumed without affecting another outstanding request.
         return await future
 
     async def _send(self, frame):

@@ -1,7 +1,3 @@
-// Every editor sheet of a field has one anatomy: the title with its × (the
-// only way out), the body, and 完成 (with 恢复默认 beside it once the value
-// is the user's) — the text sheet's header and button spacing exactly.
-
 import 'package:dsh_app/ui/common/app_sheet.dart';
 import 'package:dsh_app/ui/common/sheet_title_bar.dart';
 import 'package:flutter/material.dart';
@@ -45,7 +41,6 @@ void main() {
       final reference = measure(tester);
       expect(reference.doneHeight, 48);
       for (final name in ['bits', 'tuple', 'toggles', 'data', 'password']) {
-        // A fresh tree: the last scene's sheet must not stay on its route.
         await tester.pumpWidget(const SizedBox());
         await pumpCatalogScene(tester, scenes[name]!, brightness: Brightness.light, scale: scale);
         expect(
@@ -75,7 +70,6 @@ void main() {
         expect(geometry.doneLeft, closeTo(geometry.doneRight, 0.5), reason: '$name: 完成 centred');
       }
 
-      // An object list's entry page: 完成 beside 删除, on the same footing.
       await tester.pumpWidget(const SizedBox());
       await pumpCatalogScene(tester, scenes['table']!, brightness: Brightness.light, scale: scale);
       await tester.tap(find.text('Voice route'));

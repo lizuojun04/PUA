@@ -1,8 +1,5 @@
-// Read-only extraction of fixed ST functions/classes. No application, network,
-// private preset or product Dart is executed. See explicit boundaries below.
 const fs = require('node:fs'), vm = require('node:vm');
 const crypto = require('node:crypto'), assert = require('node:assert/strict');
-// Usage: node tool/st_differential/tool-reasoning-oracle.cjs OPENAI_JS PROMPT_MANAGER_JS REASONING_JS
 const sourceFiles = process.argv.slice(2);
 assert.equal(sourceFiles.length, 3, 'Supply the three exact ST 1.19.0 source files.');
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');

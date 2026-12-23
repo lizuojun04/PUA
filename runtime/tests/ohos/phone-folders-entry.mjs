@@ -1,5 +1,3 @@
-// Real DSH bin + sole product preload + public SandboxedFileSystem. The OS
-// picker, access-token service and fileShare state are explicit SDK fixtures.
 import { isMainThread } from 'node:worker_threads';
 if (isMainThread) {
   const assert = (await import('node:assert/strict')).default;
@@ -88,8 +86,6 @@ if (isMainThread) {
       assert.equal(await fs.readFile(join(chosen, 'marker'), 'utf8'), 'written by actual Node provider\n');
     });
     await check('deactivation retires native admission before a subsequent Node read', async () => {
-      // In the real SDK, Picker's temporary grant and persisted grant are
-      // distinct. Explicitly activate before testing deactivate's lifecycle.
       await call('activate', { id: row.id });
       row = (await call('attach', { id: row.id })).workspaces[0];
       await call('deactivate', { id: row.id });

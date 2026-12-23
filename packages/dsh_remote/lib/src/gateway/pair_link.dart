@@ -1,27 +1,19 @@
-// The `pua://pair` link a computer shows to pair with (docs/design/desktop.md): the QR
-// code and the copyable link are the same text.
-
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart' as hashes;
 
 import '../util/bytes.dart';
 
-/// The host's key, one-time secret, name and the addresses to try.
 class GatewayPairLink {
   const GatewayPairLink({required this.key, required this.secret, this.name = '', this.addresses = const []});
 
-  /// The host's X25519 public key, base64url.
   final String key;
 
-  /// The pairing secret, base64url.
   final String secret;
   final String name;
 
-  /// `ip:port`, in the order to try them.
   final List<String> addresses;
 
-  /// Null for anything that is not a version 1 pair link.
   static GatewayPairLink? tryParse(String text) {
     final uri = Uri.tryParse(text.trim());
     if (uri == null || uri.scheme.toLowerCase() != 'pua' || uri.host.toLowerCase() != 'pair') return null;
@@ -42,7 +34,6 @@ class GatewayPairLink {
   );
 }
 
-/// `ip:port` or `[ipv6]:port`.
 ({String host, int port})? parseGatewayAddress(String text) {
   final match = RegExp(r'^(?:\[([^\]]+)\]|([^:\[\]]+)):(\d{1,5})$').firstMatch(text);
   if (match == null) return null;
@@ -50,9 +41,7 @@ class GatewayPairLink {
   return port < 1 || port > 65535 ? null : (host: match[1] ?? match[2]!, port: port);
 }
 
-/// What a computer is called on the network search: the first 16 hex digits of SHA-256 of its key.
 String gatewayKeyHash(String publicKey) => hashes.sha256.convert(fromBase64Url(publicKey)).toString().substring(0, 16);
 
-/// `{"pua":1,"find":…}`, the question a lost computer is looked for with.
 List<int> gatewayFindRequest(String publicKey) =>
     utf8.encode(jsonEncode({'pua': 1, 'find': gatewayKeyHash(publicKey)}));

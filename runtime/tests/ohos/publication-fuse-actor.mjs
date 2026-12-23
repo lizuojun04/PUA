@@ -1,6 +1,3 @@
-// Runs as the final --import before the *real locked* DSH bin. It intentionally
-// exits before the DSH CLI main: this is provider/preload integration, not an
-// authenticated complete-App round.
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import { writeSync } from 'node:fs';
@@ -42,8 +39,6 @@ function snapshot() {
   assert.deepEqual(observed.state(), before, 'reading capabilities must not rewrite the persistent state');
   assert.equal(observed.wrapperCalls, calls, 'reading capabilities must not enter native rename');
   assert.equal(observed.realNativeCalls, realCalls);
-  // The real production reader returns the structured O6 fragment. HTTP
-  // authentication/serialization and Dart parsing remain separate gates.
   const publicationCapability = capability.publication;
   return { atomic: atomic ?? null, publicationCapability, ownerId: service.ownerId,
     systemVersion: service.systemVersion ?? null, recoverySummary: service.recoverySummary,

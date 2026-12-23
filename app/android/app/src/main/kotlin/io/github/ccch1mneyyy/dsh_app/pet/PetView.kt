@@ -22,21 +22,6 @@ import android.widget.FrameLayout
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * The pet itself, in a window of one of [PetFrames]' frames (the wide hit box at rest, grown
- * around the lifted pose while held, around the current animation's cell when it reaches past
- * rest): one cell of the current animation placed at its box on the canvas, whole, a whole number
- * of physical pixels per art pixel and unfiltered for 1× pixel art, smoothly scaled for hi-res
- * packs. Software drawn (the window asks for no hardware acceleration): a small view redrawn only
- * when the frame changes.
- *
- * Touch, on the body ([PetFrames.hit]): drag moves the window, one tap plays with the pet, two in a
- * row open the conversation, a long press opens the menu. A touch that starts elsewhere in a grown
- * window does nothing.
- *
- * Tucked half past the edge, the sprite leans on it ([lean]): turned about the middle of its rest
- * frame's foot, which is where the screen ends, so only the half off screen swings past the window.
- */
 @SuppressLint("ViewConstructor")
 internal class PetView(context: Context, private val listener: Listener) : FrameLayout(context) {
 
@@ -50,19 +35,15 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         fun onDrag(dx: Int, dy: Int)
         fun onDragEnd(velocityX: Float)
         fun onDragCancel()
-        /** One tap: play. ([x], [y]) is where, in 0–1 of the companion's viewport when she is shown. */
         fun onPoke(leftHalf: Boolean, x: Float, y: Float)
 
-        /** The second tap of a quick pair, or the accessibility click: open the conversation. */
         fun onTap(leftHalf: Boolean)
         fun onLongPress(rawX: Float?, rawY: Float?)
         fun onMenuMove(rawX: Float, rawY: Float)
         fun onMenuEnd(rawX: Float, rawY: Float, cancelled: Boolean)
 
-        /** A visibility notification actually delivered by the window system; not an occlusion guarantee. */
         fun onShownChanged(shown: Boolean)
 
-        /** The outgoing picture is gone; its part of the window can be released. */
         fun onBlendEnd()
     }
 
@@ -73,7 +54,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
     private var anim: PetAnimation? = null
     private var cell = -1
 
-    /** Whether an animation change may crossfade: the overlay's motion policy (reduce motion, paused). */
     var blends = true
         set(value) {
             field = value
@@ -84,23 +64,18 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
             }
         }
 
-    /** The picture fading out after an animation change (smooth art only), and since when. */
     private var fromAnim: PetAnimation? = null
     private var fromCell = -1
     private var fadeStart = 0L
     private val fadeOut = Paint()
     private val fadeIn = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
-    /** The window's frame now, around the rest frame's origin (see [PetFrames]). */
     var frame = FramePx(0, 0, 0, 0)
         private set
 
-    /** The animation on screen (null before the first sheet arrives). */
     val shown: PetAnimation? get() = anim
 
-    /** The previous animation still drawn during a crossfade. */
     val fadingFrom: PetAnimation? get() = fromAnim
 
-    /** Degrees the sprite leans, clockwise; 0 upright. Her float leans on the stage instead. */
     var lean = 0f
         set(value) {
             if (value == field) return
@@ -119,10 +94,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         invalidate()
     }
 
-    /**
-     * Draws into [next] from now on (the window is resized to it in the same main-thread turn, so
-     * the pet stays put on screen). False when it already was.
-     */
     fun setFrame(next: FramePx): Boolean {
         if (next == frame) return false
         frame = next
@@ -131,10 +102,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         return true
     }
 
-    /**
-     * Shows [frameIndex] of [animation] if its sheet is decoded (else keeps the last picture and
-     * returns false). Redraws only when the cell actually changes.
-     */
     fun show(animation: PetAnimation, frameIndex: Int): Boolean {
         val s = sprites ?: return false
         if (s.sheet(animation) == null) return false
@@ -152,11 +119,9 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         return true
     }
 
-    /** The window's size at rest. */
     val pixelWidth: Int get() = sprites?.frames?.rest?.width ?: 0
     val pixelHeight: Int get() = sprites?.frames?.rest?.height ?: 0
 
-    /** Every frame the window may take while docked ([PetFrames.reach]). */
     val reach: FramePx get() = sprites?.frames?.reach ?: frame
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -166,7 +131,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
     }
 
-    // Every gesture, including the initial DOWN, belongs to the existing native listener.
     override fun onInterceptTouchEvent(event: MotionEvent) = true
 
     override fun onDraw(canvas: Canvas) {
@@ -182,7 +146,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
             canvas.rotate(lean, (rest.left + rest.right) / 2f - frame.left, (rest.bottom - frame.top).toFloat())
         }
         if (from != null && t < 1f && s.sheet(from) != null) {
-            // Old × (1 − t) plus new × t in one layer: a true crossfade, the body never goes see-through.
             val layer = canvas.saveLayer(null, null)
             fadeOut.set(paint)
             fadeOut.alpha = ((1f - t) * 255).roundToInt()
@@ -195,7 +158,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         } else {
             if (from != null) {
                 fromAnim = null
-                // Resize after drawing, even when the player next wakes seconds from now.
                 post { listener.onBlendEnd() }
             }
             drawCell(canvas, s, a, cell, paint)
@@ -212,8 +174,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         val row = cell / a.cols
         src.set(col * cw, row * ch, (col + 1) * cw, (row + 1) * ch)
         if (src.right > sheet.bitmap.width || src.bottom > sheet.bitmap.height) return
-        // Placed on whole physical pixels, from the rest origin whatever the frame (the pet doesn't
-        // move when the window grows); the size is whole too for 1× pixel art (k is an integer).
         val at = s.frames.cell(a)
         dst.set(
             (at.left - frame.left).toFloat(), (at.top - frame.top).toFloat(),
@@ -227,7 +187,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         listener.onShownChanged(visibility == VISIBLE)
     }
 
-    // ---- touch ---------------------------------------------------------------------------------
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val longPressMs = ViewConfiguration.getLongPressTimeout().toLong()
@@ -256,8 +215,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                // Off the body (a thought cloud, the air over a jump): not the pet's, and the rest
-                // of the gesture isn't either.
                 if (!onBody(event.x, event.y)) return false
                 downX = event.rawX
                 downY = event.rawY
@@ -294,7 +251,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
                     longPressed -> listener.onMenuEnd(event.rawX, event.rawY, false)
                     dragging -> listener.onDragEnd(velocity())
                     else -> {
-                        // Left and right halves split at the body's centre line (anchor.x), not the window's.
                         val left = event.x + frame.left <
                             (sprites?.let { (it.pack.anchorX - it.window.x) * it.screenScale } ?: (width / 2f))
                         if (taps.second(event.downTime, event.eventTime, event.rawX, event.rawY)) listener.onTap(left)
@@ -308,7 +264,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         return true
     }
 
-    /** Whether ([x], [y]) in the view is on the shown animation's body, or anywhere before any is shown. */
     private fun onBody(x: Float, y: Float): Boolean {
         val f = sprites?.frames ?: return true
         return f.hit(anim).contains(x + frame.left, y + frame.top)
@@ -345,7 +300,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
         super.onDetachedFromWindow()
     }
 
-    // ---- accessibility: a button that opens the conversation, long-press for the menu ----------
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
@@ -363,7 +317,6 @@ internal class PetView(context: Context, private val listener: Listener) : Frame
     }
 
     private companion object {
-        /** Crossfade between two animations of a smooth (non-pixel) pack; matches Dart's petBlend. */
         const val BLEND_MS = 180f
     }
 }

@@ -1,16 +1,11 @@
-// Plugin views used by the tests in this directory: one per component, the
-// samples in docs/design/native-plugins-views.md, and a few broken ones.
-
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// A 192 × 108 PNG (dusk over the sea), 771 bytes.
 const duskPng =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAABsCAIAAACzYCrFAAACyklEQVR42u3S2UrUYRyH8e8FdQXRQlFEEUXhvptmmmaaae454+zjLDrquIyORBFFEUUURRTRPXQxHXUwJ0FQ8OP9v7zCA58beODRyaYjwEynmo8AM51urgNmOttSB8x0rrUOmOl82yFgpgtth4CZLrYfAGa61HEAmOlyxwFgpiudNcBMV7tqgJmuddcAM13v3gfMdKNnHzDTzd49wExNvXuAmVr69gAztfbvAmZq798FzNR5axcwU9fADmCmnsEdwEy9g1XATP23q4CZBoaqgJkGh7YBMw3d2QbMNDy8DZhpZGQLMNPoyBZgprG7m4CZxkc3ATNNjG4CZpocqwBmmrpXAcw0PV4BzDQzvgGYafb+BmCmuYl1wEwLE+uAmZYm1wEzLT8oA2ZamSoDZopPlQEzrT4sAWZKTpcAM6Wmi4CZMjNFwEy5R0XATPnZAmCmwmwBMFNprgCYqTy/Bp9+/dz+t+OVo435NXjw32/+diy6VFnII2qGexrCT9PWYh7RMa/zp5ADVV3MIyJO7mkItlE7SzlEweE9DWFmam85B+ec39MQYKlqj3NwLqKBAizVweMs3IronobQYlVfycKhSO9pCKpXR7EMHPIwUFC9ehLLwCEPAwXVq6fxDFzxcE9DOMl6tpqGK94GCidZzxNpuOJtoHCS9SKRhiveBgonWS+TKbjibaBwkvUqlYIr3gYKJ1mvU0m44m2gcJL1Jp2EK94GCidZbzNJuOJtoHCS9S6bgCveBgonWe+zCbjibaBwkvUhl4BDHu4Jqlcf86twyMNAQfXqU34VDnkYKKhefV6Lw61I7wktVl8KcTgX0T0BluprMQ7nIhoowFJ9K8YQBef3hJmp76UYIuLwnmAb9aMcQ3Sc3BNyoE6c6QPMGAgMBAYCA4GBAAYCA4GBwEAAA4GBwEBgIICBwEBgIDAQwEBgIDAQGAgMBFj8BngD9EmXLNCsAAAAAElFTkSuQmCC';
 
 Uint8List get duskBytes => base64Decode(duskPng.substring(duskPng.indexOf(',') + 1));
 
-/// The weather tool card of the spec (§1, §8.1).
 final Map<String, Object?> weatherCard = {
   'type': 'stack',
   'title': '东京 · 未来 3 天',
@@ -38,7 +33,6 @@ final Map<String, Object?> weatherCard = {
   ],
 };
 
-/// A usage panel bound to [usageData].
 final Map<String, Object?> usagePanel = {
   'type': 'stack',
   'title': '用量',
@@ -194,7 +188,6 @@ final Map<String, Object?> textView = {
   ],
 };
 
-/// Things that are not right, each in its own way.
 final Map<String, Object?> partlyBroken = {
   'type': 'stack',
   'title': '部分有误',

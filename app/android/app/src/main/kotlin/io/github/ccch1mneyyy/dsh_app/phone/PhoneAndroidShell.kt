@@ -1,18 +1,15 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
-/** The native backend is selected only by App settings, never by model arguments. */
 fun interface PhoneShellExecutor {
     fun execute(ownerId: Long, command: String, timeoutMs: Long, stillWanted: () -> Boolean,
                 confirm: (String, Int) -> Decision): Map<String, Any?>
 }
 
-/** A separate grant: UI app/task waivers deliberately have no effect here. */
 object PhoneAndroidShell {
     const val MAX_COMMAND_BYTES = 2048
     const val DEFAULT_TIMEOUT_MS = 30_000L
     const val MAX_TIMEOUT_MS = 60_000L
 
-    /** 本轮允许 key for shell commands (they have no target app). */
     const val GRANT = "android-shell"
     data class Request(val command: String, val timeoutMs: Long)
 
@@ -38,7 +35,6 @@ object PhoneAndroidShell {
         "truncated" to false, "errorCode" to code,
     )
 
-    /** Shell grants are per command; unavailable or unanswered UI is not a user denial. */
     fun confirmationError(decision: Decision): String? = when (decision) {
         Decision.ALLOW_ONCE, Decision.ALLOW_APP_FOR_TASK -> null
         Decision.UNAVAILABLE -> "confirmationUnavailable"
@@ -52,7 +48,6 @@ object PhoneAndroidShell {
             gate: () -> UserGate?, ui: PhoneUiText): Map<String, Any?> {
         fun live() = tasks.isCurrent(owner) && !tasks.isPaused && enabled() && !locked() &&
             !Thread.currentThread().isInterrupted
-        // 通道未开启 / 锁屏 / 本轮已结束 refuse this one command; they never end the turn.
         if (!enabled()) return failure("disabled")
         if (locked()) return failure("locked")
         if (!tasks.isCurrent(owner) || tasks.isPaused || Thread.currentThread().isInterrupted) return failure("stopped")

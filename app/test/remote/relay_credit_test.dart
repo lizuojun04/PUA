@@ -1,7 +1,3 @@
-// The credit under the DSH Remote card: only the project name opens
-// github.com/liguobao/ds-harness-remote; its tap area reaches 48dp tall into
-// the empty space around the line and stays clear of every control near it.
-
 import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -30,11 +26,9 @@ class _SelfHostedRelay extends FakeRelayBackend {
 }
 
 void main() {
-  /// What the browser app was asked to open (the project link's opener).
   late List<Uri> opened;
   late Future<bool> Function(Uri) opener;
 
-  /// What the sign-in opener (Custom Tab) was asked to open.
   late List<Uri> signInPages;
 
   setUp(() {
@@ -82,11 +76,8 @@ void main() {
     find.descendant(of: find.byType(RelayCredit), matching: find.byType(RichText)).first,
   );
 
-  /// The credit as laid out: the word joiner and the glyph's placeholder
-  /// follow the name.
   String creditText(WidgetTester tester) => paragraph(tester).text.toPlainText(includeSemanticsLabels: false);
 
-  /// [part] of the credit as drawn, in screen coordinates.
   Rect partRect(WidgetTester tester, String part) {
     final p = paragraph(tester);
     final text = creditText(tester);
@@ -102,7 +93,6 @@ void main() {
     return MatrixUtils.transformRect(p.getTransformTo(null), Offset.zero & p.size);
   }
 
-  /// A tap at [point] reaches the link's recognizer.
   bool hitsLink(WidgetTester tester, Offset point) => tester
       .hitTestOnBinding(point)
       .path
@@ -114,8 +104,6 @@ void main() {
         },
       );
 
-  /// Every point of the page between [top] and [bottom] whose tap goes to the
-  /// link, on a [step] grid: their bounds.
   Rect? linkRegion(WidgetTester tester, double top, double bottom, {double step = 1}) {
     Rect? region;
     for (var y = top; y <= bottom; y += step) {
@@ -143,7 +131,6 @@ void main() {
     await frames(tester, 2);
     expect(opened, [Uri.parse(_project)]);
 
-    // The glyph after the name is part of the link.
     final glyph = tester.getRect(find.descendant(of: find.byType(RelayCredit), matching: find.byType(Icon)));
     await tester.tapAt(glyph.center);
     await frames(tester, 2);
@@ -154,12 +141,10 @@ void main() {
     await pump(tester);
     await tester.tapAt(partRect(tester, '服务由').center);
     await tester.tapAt(partRect(tester, '提供').center);
-    // Just past either end of the link, on its line.
     final name = partRect(tester, 'liguobao/ds-harness-remote');
     final glyph = tester.getRect(find.descendant(of: find.byType(RelayCredit), matching: find.byType(Icon)));
     await tester.tapAt(Offset(name.left - 2, name.center.dy));
     await tester.tapAt(Offset(glyph.right + 3, name.center.dy));
-    // Below the reach of the link, and beside it in the space it reaches into.
     await tester.tapAt(Offset(name.center.dx, lineRect(tester).bottom + 23.5));
     await tester.tapAt(Offset(partRect(tester, '服务由').center.dx, lineRect(tester).bottom + 10));
     await frames(tester, 2);
@@ -181,7 +166,6 @@ void main() {
   testWidgets('the tap area is 48dp tall and overlaps no other control', (tester) async {
     await pump(tester);
     final relayCard = tester.getRect(card('登录 DSH Remote'));
-    // One button per sign-in provider; the lowest one sits nearest the credit line.
     final signIn = tester.getRect(find.byWidgetPredicate((w) => w is FilledButton).last);
     final selfHosted = tester.getRect(find.widgetWithText(TextButton, '自建服务器 · 邮箱登录'));
     final sshTitle = tester.getRect(find.text('SSH 主机'));
@@ -190,18 +174,15 @@ void main() {
     final name = partRect(tester, 'liguobao/ds-harness-remote');
     final glyph = tester.getRect(find.descendant(of: find.byType(RelayCredit), matching: find.byType(Icon)));
 
-    // Every point from the sign-in button to the SSH card, 1dp apart.
     final region = linkRegion(tester, signIn.top, sshCard.bottom)!;
     expect(region.top, greaterThanOrEqualTo(relayCard.bottom), reason: 'stays out of the card');
     expect(region.bottom, lessThan(sshTitle.top), reason: 'stays out of the next section');
     for (final (label, rect) in [('sign-in', signIn), ('self-hosted', selfHosted), ('SSH card', sshCard)]) {
       expect(region.overlaps(rect), isFalse, reason: '$label $rect vs link $region');
     }
-    // Only the name and its glyph across.
     expect(region.left, closeTo(name.left, 1.01));
     expect(region.right, closeTo(glyph.right, 1.01));
 
-    // Height to a quarter dp, through the middle of the name.
     var top = line.center.dy, bottom = line.center.dy;
     while (hitsLink(tester, Offset(name.center.dx, top - 0.25))) {
       top -= 0.25;
@@ -212,7 +193,6 @@ void main() {
     expect(bottom - top, greaterThanOrEqualTo(kMinInteractiveDimension - 0.5));
     expect(bottom - top, lessThanOrEqualTo(kMinInteractiveDimension + 0.5));
 
-    // The neighbours keep their own edges.
     for (final edge in [
       Offset(selfHosted.center.dx, selfHosted.bottom - 0.5),
       Offset(sshCard.center.dx, sshCard.top + 0.5),
@@ -225,7 +205,6 @@ void main() {
   testWidgets('the layout is that of a plain footer', (tester) async {
     await pump(tester);
     final line = lineRect(tester);
-    // Card → 8 → the line → the section margin (24) → the next section's title.
     expect(line.top - tester.getRect(card('登录 DSH Remote')).bottom, closeTo(8, 0.01));
     expect(tester.getRect(find.text('电脑')).top - line.bottom, closeTo(24, 0.01));
   });
@@ -290,7 +269,6 @@ void main() {
     await tester.tapAt(partRect(tester, 'liguobao/ds-harness-remote').center);
     await frames(tester, 2);
     expect(opened, [Uri.parse(_project)]);
-    // The same reach above and below the line.
     final x = partRect(tester, 'liguobao/ds-harness-remote').center.dx;
     await tester.tapAt(Offset(x, lineRect(tester).top - 7));
     await tester.tapAt(Offset(x, lineRect(tester).bottom + 20));

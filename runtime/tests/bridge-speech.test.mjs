@@ -1,5 +1,3 @@
-// Real bridge HTTP routes and a loopback upstream. No engine packages or live credentials.
-//   node --test runtime/tests/bridge-speech.test.mjs
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, request as httpRequest } from 'node:http';
@@ -104,7 +102,6 @@ async function fixture(t, options = {}) {
     effect(fn) { const stop = fn(); if (typeof stop === 'function') dispose.push(stop); },
     inject(deps, fn) { if (deps.every(name => (ctx.get(name) ?? ctx[name]) !== undefined)) fn(ctx); },
   };
-  // Even a broken implementation must never send a test credential to the real service.
   t.mock.method(globalThis, 'fetch', (url, init) => {
     const target = new URL(url);
     assert.equal(target.hostname, '127.0.0.1', 'test attempted a non-loopback request');
@@ -551,13 +548,12 @@ test('chunked uploads enforce both byte limits without Content-Length', async t 
 
 for (const ending of ['client disconnect', 'credential revocation']) test(`slow audio backpressure settles on ${ending}`, { timeout: 10000 }, async t => {
   const block = Buffer.alloc(64 * 1024, 1);
-  const total = 1024; // 64 MiB exceeds loopback socket and fetch stream buffers.
+  const total = 1024;
   let writes = 0, completed = false, stopped = false;
   const started = deferred(), upstreamClosed = deferred();
   const pressure = deferred();
   let waitingForDrain = false, readsBeforeDrain = 0, backpressureCount = 0, bridgeResponse;
   const revoked = new AbortController();
-  // Call the original transport methods; do not add another stream queue.
   const f = await fixture(t, {
     observeBridgeResponse(res) {
       bridgeResponse = res;
@@ -611,8 +607,6 @@ for (const ending of ['client disconnect', 'credential revocation']) test(`slow 
   assert.equal(response.statusCode, 200);
   await started.promise;
   await bounded(pressure.promise, 'bridge never reached actual downstream backpressure');
-  // Observe the real relay boundary. Socket/fetch buffers need not finish
-  // filling within a wall-clock window, even while the client is paused.
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(completed, false, 'the entire audio was consumed while the client was paused');
   assert.ok(writes < total, `read ${writes} of ${total} upstream blocks despite a paused client`);
@@ -750,7 +744,6 @@ test('oversized error bodies are discarded entirely instead of echoing a truncat
   assert.equal(result.text.includes(TOKEN.slice(0, Math.floor(TOKEN.length / 2))), false);
 });
 
-// Boundary fixture only: the real DeepSeekAuth integration is exercised separately.
 function publicSpeech(f, options = {}) {
   const state = { requests: [], reads: [], privateReads: 0 };
   const account = { async resolveRequestCredential() { return undefined; } };

@@ -1,6 +1,3 @@
-// Load the real 0.3 SettingsFormModel from the shipped primitives bundle.
-// The observable snapshot store is a boundary adapter: no form save, draft,
-// credential, or validation algorithm is copied into this fixture.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

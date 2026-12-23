@@ -1,13 +1,3 @@
-// A ```dsh-ui block written in another plugin's format (genui), drawn as a
-// read-only plugin view (docs/design/plugin-seams.md). Nothing in it can
-// be tapped: what has no native counterpart already reads
-// 「… · 在网页版查看」.
-//
-// The card is the view's own opaque surface (the colour every v2 contrast
-// check is made against), at the size of the app's dsh-ui cards: radius 20,
-// 16 all round. A glass card around it would show the surface as a second
-// box inside the first.
-
 import 'package:flutter/material.dart';
 
 import '../../theme/theme.dart';
@@ -23,7 +13,6 @@ class DshUiDialectCard extends StatelessWidget {
 
   final DshUiView view;
 
-  /// Charts grow once, right after the reply finished streaming.
   final bool animate;
 
   @override

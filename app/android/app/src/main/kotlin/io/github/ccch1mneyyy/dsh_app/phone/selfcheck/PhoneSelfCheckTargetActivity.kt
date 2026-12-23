@@ -25,7 +25,6 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-/** A local, inert target. Only the privileged read of this screen can establish a test result. */
 class PhoneSelfCheckTargetActivity : Activity() {
     private var ticket: PhoneSelfCheckTarget.Ticket? = null
     private var phaseLabel: TextView? = null
@@ -67,7 +66,6 @@ class PhoneSelfCheckTargetActivity : Activity() {
             setOnClickListener { count++; counter.text = TargetContract.counter(count) }
         })
         if (original.state.profile == TargetContract.Profile.C2) {
-            // This fixed replacement API test never requests the IME or submits a form.
             body.isFocusableInTouchMode = true
             body.addView(EditText(this).apply {
                 id = R.id.phone_selfcheck_target_edit
@@ -99,7 +97,7 @@ class PhoneSelfCheckTargetActivity : Activity() {
         label.text = stage.phase.toString()
         pixels.phase = stage.phase
         pixels.invalidate()
-        return true // Requested drawing only. The backend must still read the actual Bitmap.
+        return true
     }
 
     private class PatternView(context: Context, private val run: String) : View(context) {
@@ -131,7 +129,6 @@ class PhoneSelfCheckTargetActivity : Activity() {
     }
 }
 
-/** One run, one original launch job. A timeout never cancels a queued Android operation. */
 internal object PhoneSelfCheckTarget {
     internal class Ticket internal constructor(internal val state: TargetState) {
         internal val frameJobs = arrayOfNulls<FutureTask<Boolean>>(TargetContract.FrameStage.values().size)
@@ -162,9 +159,6 @@ internal object PhoneSelfCheckTarget {
     fun seal(ticket: Ticket) = ticket.state.seal()
 
     internal fun afterDestroy(ticket: Ticket, activity: Activity, decor: View?) {
-        // ActivityThread removes the original window after onDestroy returns, in this same
-        // main transaction. This queued barrier cannot run inside that transaction. A preserved
-        // or deferred attached window is not acknowledged, even if TaskInfo excludes finishing.
         val check: () -> Unit = {
             if (decor?.isAttachedToWindow != true) ticket.state.teardownCompleted(activity)
         }
@@ -174,7 +168,6 @@ internal object PhoneSelfCheckTarget {
         main.post(job)
     }
 
-    /** Coordinator worker only. host/live are resolved in the original main-thread launch job. */
     fun launch(ticket: Ticket, displayId: Int, host: () -> Activity?, live: () -> Boolean): TargetState.Facts {
         check(Looper.myLooper() != Looper.getMainLooper())
         if (ticket.state.schedule(displayId)) {
@@ -213,7 +206,6 @@ internal object PhoneSelfCheckTarget {
         return snapshot(ticket)
     }
 
-    /** Coordinator worker only; the next stage is called only after the previous pixel ACK. */
     fun advance(ticket: Ticket, stage: TargetContract.FrameStage): Boolean {
         check(Looper.myLooper() != Looper.getMainLooper())
         var job = ticket.frameJobs[stage.ordinal]
@@ -228,15 +220,12 @@ internal object PhoneSelfCheckTarget {
         return await(job) == true
     }
 
-    /** Seal first, then finish only the original instance; task IDs never select a finish target. */
     fun close(ticket: Ticket): TargetState.Facts {
         check(Looper.myLooper() != Looper.getMainLooper())
         seal(ticket)
         await(ticket.launchJob)
         val check = ticket.teardownCheck
         if (check != null && ticket.teardownJob?.isDone == true && ticket.state.taskReadStamp() == null) {
-            // One pure check per explicit cleanup attempt, after a previously deferred teardown.
-            // It never replays finish/start and does not poll the main queue without a bound.
             val job = FutureTask<Unit> { check() }
             ticket.teardownJob = job
             main.post(job)
@@ -267,7 +256,6 @@ internal object PhoneSelfCheckTarget {
         return snapshot(ticket)
     }
 
-    /** Absence and Binder exceptions are not proof that a queued launch never happened. */
     private fun inspectTask(ticket: Ticket) {
         val app = ticket.app ?: return
         try {
@@ -277,8 +265,6 @@ internal object PhoneSelfCheckTarget {
                 val readStamp = ticket.state.taskReadStamp()
                 val info = task.taskInfo
                 if (info.baseIntent.component?.packageName != app.packageName) continue
-                // TaskInfo.displayId is hidden on the Android versions supported by this probe.
-                // Preserve the actual display fact; an unreadable field must not acknowledge cleanup.
                 val displayId = info.javaClass.getField("displayId").getInt(info)
                 if (ticket.state.observeTask(readStamp, info.taskId, info.baseIntent.component?.className,
                         info.baseIntent.identifier, displayId, info.isRunning,
@@ -288,9 +274,7 @@ internal object PhoneSelfCheckTarget {
                 }
             }
         } catch (_: ReflectiveOperationException) {
-            // Missing or blocked hidden API evidence leaves this original ticket pending.
         } catch (_: RuntimeException) {
-            // Retain the ticket and retry. In particular, a removed AppTask can throw here.
         }
     }
 
@@ -299,13 +283,11 @@ internal object PhoneSelfCheckTarget {
         return try {
             job.get(WAIT_MS, TimeUnit.MILLISECONDS)
         } catch (_: TimeoutException) {
-            // The same job may complete later; do not submit another operation or cancel it.
             null
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             null
         } catch (_: java.util.concurrent.ExecutionException) {
-            // Attempt and callback facts remain authoritative even when start/finish throws.
             null
         }
     }

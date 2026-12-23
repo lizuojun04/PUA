@@ -246,7 +246,6 @@ void main() {
       carrier.handlers['pluginManager/listBundles'] = (_) => sampleBundles;
       container = ProviderContainer(overrides: pluginOverrides(fakeHost(client)));
       await client.mux.ready(timeout: const Duration(seconds: 2));
-      // Keep the providers alive like the screen does.
       container.listen(installedPluginsProvider, (_, _) {});
       container.listen(pluginInstallsProvider, (_, _) {});
       await container.read(installedPluginsProvider.future);
@@ -376,7 +375,6 @@ void main() {
       expect(job.phase, PluginInstallPhase.succeeded);
       final order = [for (final (e, _) in carrier.calls) e].where((e) => e != 'pluginManager/listBundles').toList();
       expect(order, ['pluginManager/removeBundle', 'pluginManager/installBundle']);
-      // `applied`, but the running engine keeps the old module until it restarts.
       expect(job.needsRestart, isTrue);
       expect(job.phaseLabel, '已安装，重启后生效');
     });
@@ -446,8 +444,6 @@ void main() {
           .read(pluginInstallsProvider.notifier)
           .install(failed.request.withApprovedBuilds(failed.failure!.pendingBuilds));
       expect(retried.phase, PluginInstallPhase.succeeded);
-      // The first attempt removed the old copy; the retry only installs, and the
-      // engine still runs the old module until it restarts.
       expect(carrier.argsOf('pluginManager/removeBundle'), hasLength(1));
       expect(retried.needsRestart, isTrue);
       expect(retried.phaseLabel, '已安装，重启后生效');

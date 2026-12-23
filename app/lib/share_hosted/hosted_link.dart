@@ -1,11 +1,8 @@
-// A hosted conversation link as the app keeps it.
-
 import '../l10n/l10n.dart';
 import '../links/link_router.dart' show appLinkScheme;
 import 'hosted_config.dart';
 import 'hosted_crypto.dart';
 
-/// How long a link lives. [wire] is the API's `ttl`.
 enum HostedTtl {
   week('7d'),
   month('30d'),
@@ -15,7 +12,6 @@ enum HostedTtl {
 
   final String wire;
 
-  /// For a picker: 「7 天」「30 天」「永久」.
   String get label => switch (this) {
     HostedTtl.week => appL10n.remoteHostedTtlWeek,
     HostedTtl.month => appL10n.remoteHostedTtlMonth,
@@ -27,11 +23,8 @@ enum HostedTtl {
   static HostedTtl parse(String? wire) => values.firstWhere((t) => t.wire == wire, orElse: () => fallback);
 }
 
-/// Ids the share host hands out: 10 base62 characters.
 final hostedIdPattern = RegExp(r'^[0-9A-Za-z]{10}$');
 
-/// One link: enough to open it again, show it in 「我的分享链接」 and delete it.
-/// [key] and [deleteToken] are secrets; the list lives in secure storage.
 class HostedLink {
   const HostedLink({
     required this.id,
@@ -47,21 +40,16 @@ class HostedLink {
 
   final String id;
 
-  /// base64url AES key, only ever in the fragment.
   final String key;
   final String deleteToken;
   final String title;
   final DateTime createdAt;
   final HostedTtl ttl;
 
-  /// Null for 永久.
   final DateTime? expiresAt;
 
-  /// The host it was made on, so a later change of [shareHostOrigin] keeps old
-  /// links working.
   final String origin;
 
-  /// Confirmed for deletion, waiting out the undo window (or the next start).
   final bool deleting;
 
   /// `https://<host>/c/<id>#k=<key>`.
@@ -93,7 +81,6 @@ class HostedLink {
     if (deleting) 'deleting': true,
   };
 
-  /// Null for anything malformed (the entry is dropped, not the whole list).
   static HostedLink? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'];
@@ -119,14 +106,9 @@ class HostedLink {
   }
 }
 
-/// Share hosts whose links the app opens itself (a link names where its
-/// ciphertext is, so only our own hosts are fetched from).
 const hostedOrigins = [shareHostOrigin, legacyShareHostOrigin];
 
 /// The id and key in a hosted link: `https://<host>/c/<id>#k=<key>`, or the
-/// same as an app link, `pua://<host>/c/<id>#k=<key>` (what the web viewer's
-/// 「用 pua 打开」 hands over). Null for anything else; [origin] limits it to
-/// one host.
 ({String origin, String id, String key})? parseHostedUrl(String text, {String? origin}) {
   final uri = Uri.tryParse(text.trim());
   if (uri == null || (uri.scheme != 'https' && uri.scheme != appLinkScheme) || uri.host.isEmpty) return null;
@@ -140,18 +122,13 @@ const hostedOrigins = [shareHostOrigin, legacyShareHostOrigin];
   return (origin: base, id: match.group(1)!, key: key);
 }
 
-/// Whether [uri] is a hosted link on one of [hostedOrigins].
 bool isHostedLink(Uri uri) {
   final ref = parseHostedUrl(uri.toString());
   return ref != null && hostedOrigins.contains(ref.origin);
 }
 
-/// The first hosted link on one of [hostedOrigins] in [text] (a shared or
-/// pasted message), as its https URL.
 Uri? findHostedUrl(String text) {
   final hosts = hostedOrigins.map((o) => RegExp.escape(Uri.parse(o).host)).join('|');
-  // The key is exactly 43 base64url characters, so punctuation right after a
-  // link (「…#k=…。」) isn't taken for part of it.
   final pattern = RegExp(
     '(?:https|$appLinkScheme)://(?:$hosts)/c/[0-9A-Za-z]{10}/?#k=[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])',
     caseSensitive: false,

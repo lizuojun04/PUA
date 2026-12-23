@@ -17,8 +17,6 @@ import '../workshop/workshop_repository.dart';
 import 'app_info.dart';
 import 'appearance_state.dart';
 
-/// Our own deployment unless the build names another; an empty value builds
-/// without a Workshop. Never an implicit third-party host.
 final workshopOriginProvider = Provider<Uri?>((ref) {
   const configured = String.fromEnvironment('DSH_WORKSHOP_ORIGIN', defaultValue: 'https://go.chimneys.ai');
   if (configured.isEmpty) return null;
@@ -27,7 +25,6 @@ final workshopOriginProvider = Provider<Uri?>((ref) {
   return workshopOrigin(parsed);
 });
 
-/// Tests replace the existing storage/network seams, without loading a page.
 final workshopDirectoryProvider = Provider<Future<Directory> Function()>(
   (ref) => () async => Directory('${(await getApplicationSupportDirectory()).path}/workshop'),
 );
@@ -59,7 +56,6 @@ final workshopClientProvider = FutureProvider<WorkshopClient>((ref) async {
   return client;
 }, retry: (_, _) => null);
 
-/// Local receipts and receipt-fenced removal work without a configured Worker.
 final workshopPackagesProvider = FutureProvider<WorkshopPackages>((ref) async {
   final pets = ref.watch(petLibraryProvider);
   final themes = ref.watch(themeLibraryProvider);
@@ -72,8 +68,6 @@ final workshopRepositoryProvider = FutureProvider<WorkshopRepository>((ref) asyn
   final packagesFuture = ref.watch(workshopPackagesProvider.future);
   final directory = ref.watch(workshopDirectoryProvider);
   final version = ref.watch(workshopAppVersionProvider);
-  // Capture every watched dependency before the first suspension. The client
-  // provider owns the connection; this repository only borrows it.
   final dependencies = await Future.wait<Object>([clientFuture, packagesFuture, directory()]);
   final client = dependencies[0] as WorkshopClient;
   final packages = dependencies[1] as WorkshopPackages;
@@ -87,7 +81,6 @@ final workshopRepositoryProvider = FutureProvider<WorkshopRepository>((ref) asyn
   );
 }, retry: (_, _) => null);
 
-/// Called only by explicit actions. Healthy dependencies remain shared/open.
 void retryWorkshopDependencies(Ref ref, {bool includeLocal = false}) {
   final clientFailed = ref.exists(workshopClientProvider) && ref.read(workshopClientProvider).hasError;
   final packagesFailed = includeLocal && ref.exists(workshopPackagesProvider) &&
@@ -131,10 +124,6 @@ Future<void> _waitPetPreferences(Ref ref) async {
   }
 }
 
-/// A successful filesystem mutation also refreshes the existing pet consumers.
-/// Controllers report failure here separately: the package has already changed.
-/// This hook does not watch the Worker, so an already-committed old-origin
-/// operation can still refresh the local resource it changed.
 final workshopPackageChangedProvider = Provider<WorkshopPackageChanged>((ref) {
   return (item, {required removed}) async {
     if (item.receipt.kind == 'theme') {

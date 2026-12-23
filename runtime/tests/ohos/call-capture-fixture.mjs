@@ -1,4 +1,3 @@
-// Real ETS bodies. AudioCapturer and monotonic time are explicit OS boundaries.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -48,7 +47,7 @@ export function captureFixture(options = {}) {
       const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
       inRead = true;
       try { this.listeners.get('readData')?.(buffer); } finally { inRead = false; }
-      new Uint8Array(buffer).fill(0x55); // SDK owns and may immediately recycle the read buffer.
+      new Uint8Array(buffer).fill(0x55);
     }
     interrupt(hintType = 3) { this.listeners.get('audioInterrupt')?.({ hintType }); }
   }

@@ -96,8 +96,6 @@ class _Client extends DshClient {
   }
 }
 
-// Observe whether the watcher scans a page after its owner is already gone.
-// The page remains valid; a late read must be rejected before using its rows.
 class _ObservedEvents extends ListBase<SessionLogEvent> {
   _ObservedEvents(this.events);
   final List<SessionLogEvent> events;
@@ -169,8 +167,6 @@ class _Harness {
 
   void reconnect() => clock.run((_) => client.mux.reconnect());
 
-  // Cancellation can return a cached Future owned by the outer Zone. Drain
-  // both queues without advancing a nonzero timer or waiting on real time.
   Future<void> flush() async {
     for (var i = 0; i < 16; i++) {
       clock.flushMicrotasks();

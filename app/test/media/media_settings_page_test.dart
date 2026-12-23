@@ -1,8 +1,3 @@
-// The curated 「图像与视频」 page (media-generation §5.8) against the fake
-// Host: the defaults from the catalogue, services added from provider presets
-// (one credential per provider), the key written into the credential store,
-// and deleting a service clearing the defaults that named it.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'package:dsh_app/state/media_generation.dart';
@@ -15,7 +10,6 @@ import '../engine_settings/support.dart';
 
 final _zh = lookupL10n(AppLocale.zhCN);
 
-/// One catalogue model, only the fields the settings page reads.
 Map<String, Object?> _model(String id, String label, String kind, String profile) => {
   'id': id,
   'label': label,
@@ -47,9 +41,6 @@ Map<String, Object?> _preset({
   'keyGroup': keyGroup,
 };
 
-/// A 0.3.0-style catalogue: Ark (image + video), OpenAI and Gemini, with the
-/// presets that name them. No presets (and no video) makes a 0.2.1 one; the
-/// app's fallback list then keeps the page usable.
 Map<String, Object?> _catalog({bool presets = true, bool video = true}) => {
   'v': 1,
   'contract': 'pua/media/catalog',
@@ -111,7 +102,6 @@ Map<String, Object?> _catalog({bool presets = true, bool video = true}) => {
     ],
 };
 
-/// One row of the plugin's `value.services`.
 Map<String, Object?> _service({
   String id = 'ark_image',
   String label = '火山方舟',
@@ -191,7 +181,6 @@ Map<String, Object?> _schema(Map<String, Object?>? catalog, {bool kindDefaults =
   },
 };
 
-/// `settings/describe` with the media plugin's one namespace.
 Map<String, Object?> _describe({
   required List<Map<String, Object?>> services,
   Map<String, Object?> defaults = const {},
@@ -267,14 +256,10 @@ void main() {
     expect(find.text(_zh.mediaKindImage), findsOneWidget);
     expect(find.text(_zh.mediaKindVideo), findsOneWidget);
     expect(find.text(_zh.mediaSettingsServices), findsOneWidget);
-    // The one service: its preset name, its models, and its key is set.
     expect(find.text('火山方舟'), findsOneWidget);
     expect(find.textContaining('Seedream 5.0'), findsWidgets);
     expect(find.textContaining(_zh.mediaSettingsKeyMissing), findsNothing);
-    // There is a video model in the catalogue but no ready video service:
-    // the video default row says which half is missing.
     expect(find.text(_zh.mediaSettingsNoVideoService), findsOneWidget);
-    // Cost protection reuses the native form's fields.
     expect(find.text(_zh.mediaSettingsBudget), findsOneWidget);
     expect(find.text(_zh.mediaSettingsDailyBudget), findsOneWidget);
     expect(find.text(_zh.mediaSettingsUnknownPriceHold), findsOneWidget);
@@ -284,7 +269,6 @@ void main() {
     await open(tester, describe: _describe(services: []));
     expect(find.text(_zh.mediaSettingsNoServices), findsOneWidget);
     expect(find.text(_zh.mediaSettingsAddService), findsOneWidget);
-    // Models exist but nothing is ready to use them: say that, not "no model".
     expect(find.text(_zh.mediaSettingsNoImageService), findsOneWidget);
     expect(find.text(_zh.mediaSettingsNoVideoService), findsOneWidget);
   });
@@ -332,7 +316,6 @@ void main() {
     expect(row['profile'], 'ark-image');
     expect(row['models'], 'doubao-seedream-5-0-pro');
     expect(row['keyRef'], 'DSH_MEDIA_ARK_API_KEY');
-    // The preset's own page opened, ready for its key.
     expect(find.text('火山方舟 · 图片'), findsWidgets);
     expect(find.text(_zh.mediaSettingsApiKey), findsOneWidget);
   });
@@ -354,7 +337,6 @@ void main() {
     expect(video['models'], 'doubao-seedance-2-0');
     expect(video['keyRef'], image['keyRef']);
     expect(video['keyRef'], 'DSH_MEDIA_ARK_API_KEY');
-    // The service page's key row reads that shared credential, not a new one.
     expect(find.text(_zh.mediaSettingsApiKey), findsOneWidget);
     expect(find.text('DSH_MEDIA_ARK_API_KEY'), findsWidgets);
   });

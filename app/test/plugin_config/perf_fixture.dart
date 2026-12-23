@@ -1,12 +1,3 @@
-// A long plugin form and the means to see how much of it draws again: an
-// 80-field plugin with nested groups, live and reload fields, keys and
-// lists ([bigEntry]); the widgets the framework builds per interaction
-// ([BuildCounter], from debugOnRebuildDirtyWidget); and the numbers
-// plugin_config_perf_test.dart reports with `--dart-define=PERF_REPORT=true`
-// ([perfReportTests]: builds and debug-build frame times for opening the
-// page, a tap, a keystroke, a group opened, the keyboard sliding in, the
-// push from the bundle sheet, and what one page build computes).
-
 import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -29,9 +20,6 @@ import 'support.dart';
 
 const bigNs = 'big-assistant';
 
-/// A long plugin as a market one is written: a dozen top-level fields (a
-/// live service, a key, choices, plumbing), seven groups — two of them with
-/// groups of their own — about 80 fields in all.
 MemoryPluginEntry bigEntry() => MemoryPluginEntry(
   ns: bigNs,
   schema: fields({
@@ -200,7 +188,6 @@ MemoryPluginEntry bigEntry() => MemoryPluginEntry(
   },
 );
 
-/// The bundle that brings [bigEntry] (installed from the market).
 Map<String, Object?> bigBundle() => {
   'name': '@acme/dsh-big-assistant',
   'version': '2.0.0',
@@ -216,12 +203,10 @@ Map<String, Object?> bigBundle() => {
   ],
 };
 
-/// The widgets built, by type, between [start] and [stop] (debug builds).
 class BuildCounter {
   final counts = <Type, int>{};
   var total = 0;
 
-  /// The first frame after the action, in ms (debug build: relative only).
   var frameMs = 0.0;
 
   void start() {
@@ -237,7 +222,6 @@ class BuildCounter {
 
   int of(Type type) => counts[type] ?? 0;
 
-  /// The field widgets: each field's tile and the view that draws it.
   int get fields => of(SchemaFieldView) + of(SecretFieldTile);
 
   String get summary =>
@@ -259,7 +243,6 @@ Future<void> openBig(WidgetTester tester, MemoryPluginConfigApi api, {double hei
 ProviderContainer containerOf(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(PluginConfigPage)));
 
-/// What [action] and the frames after it build: [settle], or [flush] when [async] (a write in flight).
 Future<BuildCounter> measure(WidgetTester tester, Future<void> Function() action, {bool async = false}) async {
   final counter = BuildCounter()..start();
   try {
@@ -278,10 +261,8 @@ Future<BuildCounter> measure(WidgetTester tester, Future<void> Function() action
   return counter;
 }
 
-/// The host that lists [bigBundle] beside the usual ones.
 FakeSettingsHost bigHost() => FakeSettingsHost()..bundles = [...configBundles(), bigBundle()];
 
-/// A button that pushes [page] as the app does (a plain page route).
 Widget pushButton(Widget page) => Builder(
   builder: (context) => Center(
     child: TextButton(
@@ -291,7 +272,6 @@ Widget pushButton(Widget page) => Builder(
   ),
 );
 
-/// The keyboard sliding in over [frames] frames, 300 high at the end.
 Future<void> slideKeyboardIn(WidgetTester tester, {int frames = 6}) async {
   for (var i = 1; i <= frames; i++) {
     tester.view.viewInsets = FakeViewPadding(bottom: 300 * 2 * i / frames);
@@ -300,7 +280,6 @@ Future<void> slideKeyboardIn(WidgetTester tester, {int frames = 6}) async {
   addTearDown(tester.view.resetViewInsets);
 }
 
-/// The numbers: each scenario adds its lines to [report].
 void perfReportTests(List<String> report) {
   testWidgets('numbers: the page', (tester) async {
     final api = bigApi();

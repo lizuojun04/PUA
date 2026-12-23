@@ -16,8 +16,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'settings_widgets.dart';
 
-/// Re-reads what the system allows whenever the app comes back (the person may
-/// have just changed it in system settings).
 mixin _RefreshOnResume<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   AppLifecycleListener? _lifecycle;
 
@@ -28,8 +26,6 @@ mixin _RefreshOnResume<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       onResume: () {
         ref.invalidate(notifySystemStatusProvider);
         ref.invalidate(liveSystemStatusProvider);
-        // 实时活动 may have just been allowed there: force-offer the running activity
-        // again (bypassing native caches/dedup after returning from settings).
         unawaited(ref.read(notifyChannelProvider).refreshLive(ref.read(livePushProvider)));
       },
     );
@@ -42,11 +38,9 @@ mixin _RefreshOnResume<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 }
 
-/// 设置 → 对话 → 通知: the current state at a glance; opens [NotificationSettingsPage].
 class NotificationSettingsTile extends ConsumerStatefulWidget {
   const NotificationSettingsTile({super.key, this.tint = 3});
 
-  /// The hub group's hue.
   final int tint;
 
   @override
@@ -83,8 +77,6 @@ class _NotificationSettingsTileState extends ConsumerState<NotificationSettingsT
   }
 }
 
-/// Master switch, one switch per kind of event, and the way back to the
-/// system settings when notifications are blocked there.
 class NotificationSettingsPage extends ConsumerStatefulWidget {
   const NotificationSettingsPage({super.key});
 
@@ -116,8 +108,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     if (!opened) _settingsFailed();
   }
 
-  /// On iOS, `.notDetermined` answers a direct permission prompt before falling
-  /// back to system Settings (where previously denied permissions live).
   Future<void> _enableNotifications() async {
     if (_ios) {
       final granted = await ref.read(notifyChannelProvider).requestPermission();
@@ -165,7 +155,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     );
   }
 
-  /// On HarmonyOS a half-sheet over the app, closed by now: there may be no resume to read again on.
   void _readAgainOnHarmony() {
     if (!_ohos) return;
     ref.invalidate(notifySystemStatusProvider);
@@ -183,7 +172,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
       text = appL10n.pluginsBackgroundNoAlerts;
       onOpen = () => unawaited(_enableNotifications());
     } else if (_ohos) {
-      // One system slot carries both kinds of alert: there is one switch to name.
       title = appL10n.harmonyAlertsOffTitle;
       text = appL10n.harmonyAlertsOffText;
     } else if (!system.attention) {
@@ -219,7 +207,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     );
   }
 
-  /// The live activity is on here but the system holds it back: the way to its switch.
   Widget _liveNote(LiveSystemStatus live) {
     final String title;
     final String text;
@@ -312,12 +299,9 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     final prefs = ref.watch(notifyPrefsProvider);
     final notifier = ref.read(notifyPrefsProvider.notifier);
     final system = ref.watch(notifySystemStatusProvider).value ?? const NotifySystemStatus();
-    // Unknown until the phone answers: no 「不支持」 flashing up meanwhile.
     final live = ref.watch(liveSystemStatusProvider).value;
     final ohos = ref.watch(operatingSystemProvider) == 'ohos';
     final ios = wordsForIos || ref.watch(operatingSystemProvider) == 'ios';
-    // HarmonyOS has no live card in this build, only a plain progress notification.
-    // A read that failed says nothing about whether it has one: the switch stays as it is.
     final liveSupported = ohos
         ? (live == null || live.readFailed || live.ordinaryFallback)
         : (live == null || live.supported || live.focusNeedsEnable);
@@ -422,7 +406,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
         ),
         SettingsSection(
           title: l10n.pluginsSystemSettings,
-          // Android posts a public version for the lock screen; here the real text goes to the system.
           footer: Text(ohos ? l10n.harmonyLockScreenPrivacy : l10n.pluginsLockScreenPrivacy),
           children: [
             SettingsTile(

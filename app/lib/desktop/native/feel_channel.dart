@@ -1,7 +1,3 @@
-// `dsh/feel` on Windows: the sounds. There are no haptics on a computer, so `probe` says so and
-// the app skips them. Each WAV is read into memory once and played through winmm's PlaySoundW,
-// which mixes nothing: a new sound cuts the one still playing, fine for short interface cues.
-
 import 'dart:ffi';
 import 'dart:io';
 
@@ -38,13 +34,9 @@ PlaySoundFn? _playSound() {
   return _resolvedPlaySound;
 }
 
-/// Cue name to its WAV in native memory (kept for the life of the process: PlaySound reads it
-/// while it plays).
 final _loaded = <String, Pointer<Uint8>>{};
 String? _playing;
 
-/// Minimal RIFF/WAVE header check so an empty or corrupt cache file is never handed to
-/// `PlaySoundW(SND_MEMORY)`.
 bool _isValidWav(List<int> bytes) =>
     bytes.length >= 12 &&
     bytes[0] == 0x52 &&
@@ -77,7 +69,6 @@ Future<Object?> handleFeelChannel(String method, Object? arguments) async {
         } on FileSystemException catch (error) {
           throw PlatformException(code: 'load_failed', message: error.message);
         }
-        // Re-check after the await so overlapping loads never overwrite and leak native memory.
         if (_loaded.containsKey(name)) continue;
         if (!_isValidWav(bytes)) {
           throw PlatformException(code: 'invalid_wav', message: 'sound "$name" is empty or not a WAV file');
@@ -106,7 +97,6 @@ Future<Object?> handleFeelChannel(String method, Object? arguments) async {
 
 void _stop(PlaySoundFn playSound) {
   _playing = null;
-  // Passing nullptr with flags 0 stops any active asynchronous sound for this process.
   playSound(nullptr, nullptr, 0);
 }
 

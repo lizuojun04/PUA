@@ -1,7 +1,3 @@
-// The engine page's rescue on HarmonyOS: a failure says only what's known, and a
-// reset's three answers (saved, not saved, can't tell) each read as what they are,
-// through the app reopening. On Android none of this shows.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';

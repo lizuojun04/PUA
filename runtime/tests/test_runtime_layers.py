@@ -200,7 +200,6 @@ class LayerPackaging(unittest.TestCase):
                                  {**dependencies, **kept_dependencies})
 
     def test_assembly_without_file_digest_keeps_archives_and_report(self):
-        # Simulate the missing Python 3.11 API, not a different interpreter.
         runner = ('import hashlib, runpy, sys; '
                   'hashlib.__dict__.pop("file_digest", None); '
                   'sys.argv = sys.argv[1:]; '
@@ -210,7 +209,6 @@ class LayerPackaging(unittest.TestCase):
                 baseline, report = self.build(name + '-baseline', layered=layered)
                 out, command = self.command(name + '-without-file-digest', layered=layered)
                 if layered:
-                    # Exercise a fresh base build, rather than reusing the baseline archive.
                     command[command.index('--base-cache') + 1] = str(out / 'cache')
                 result = subprocess.run(command[:2] + ['-c', runner] + command[2:],
                                         capture_output=True, text=True)

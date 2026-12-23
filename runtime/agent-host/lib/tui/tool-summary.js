@@ -1,4 +1,3 @@
-// These verbs add useful context without exposing arbitrary positional arguments.
 const verbs = new Map(
   Object.entries({
     git: 'add am apply bisect blame branch checkout cherry-pick clean clone commit config describe diff fetch grep init log ls-files merge mv pull push rebase reflog remote reset restore revert rm show stash status submodule switch tag worktree',
@@ -34,8 +33,6 @@ function commandName(words) {
   return cmd;
 }
 
-// Read shell structure only. Quoted scripts, command substitutions and heredoc
-// bodies are opaque arguments, even when they contain line breaks or pipes.
 function shellSummary(text) {
   const rows = [],
     words = [],
@@ -129,7 +126,6 @@ export function toolSummary(event, name, shell, detail) {
     try {
       args = JSON.parse(event.argsJson);
     } catch {
-      /* Some adapters only provide diffs. */
     }
     if (Array.isArray(args?.changes) && args.changes.length) {
       return args.changes

@@ -1,12 +1,4 @@
 'use strict';
-// What dsh-attachment-local asks of sharp, done with what's already on an iPhone. sharp's native
-// library can't load here, and without this the engine refuses every image: photos the user
-// attaches and screenshots from the tools alike. The store's own rules (limits, normalizing,
-// content addressing, verifying what it wrote) stay as they are and run against this.
-//
-// The containers are read here so the answers don't depend on what ImageIO chooses to report,
-// and pixels go through ImageIO in runtime/ios/host/image_binding.cc. ImageIO can't write WebP,
-// so tooling/ios/specialize-runtime.py has the store keep alpha in PNG instead.
 
 const { crc32 } = require('node:zlib');
 
@@ -14,7 +6,6 @@ const invalid = () => Object.assign(new Error('Unsupported or malformed image da
 const native = () => process._linkedBinding('dsh_ios_image');
 const startsWith = (data, at, text) => data.toString('latin1', at, at + text.length) === text;
 
-// The orientation tag from an Exif block, or undefined.
 function exifOrientation(data, start, end) {
   if (end - start < 8) return undefined;
   const little = startsWith(data, start, 'II');
@@ -58,7 +49,6 @@ function jpeg(data) {
       const components = data[body + 5];
       info.space = components === 1 ? 'b-w' : components === 4 ? 'cmyk' : 'srgb';
     } else if (marker === 0xe1 && startsWith(data, body, 'Exif\0\0')) {
-      // The first one is the one decoders go by.
       if (!info.exif) {
         const orientation = exifOrientation(data, body + 6, end);
         if (orientation !== undefined) info.orientation = orientation;
@@ -80,7 +70,6 @@ function jpeg(data) {
       break;
     }
   }
-  // A file cut short has no end marker after its first scan. The decoder can paper over that.
   if (scan < 0 || info.width === undefined || data.lastIndexOf(Buffer.from([0xff, 0xd9])) < scan) throw invalid();
   return info;
 }
@@ -97,7 +86,6 @@ function png(data) {
     const body = at + 8;
     if (body + size + 4 > data.length) throw invalid();
     if (at === 8 && (type !== 'IHDR' || size !== 13)) throw invalid();
-    // ImageIO can return part of an image from a damaged file without saying so.
     if (crc32(data.subarray(at + 4, body + size)) !== data.readUInt32BE(body + size)) throw invalid();
     if (type === 'IHDR') {
       info.width = data.readUInt32BE(body);
@@ -222,8 +210,6 @@ function inspect(data) {
   return info;
 }
 
-// ImageIO writes its own Exif and colour profile into what it encodes. The pixels are in sRGB
-// already, and the store only accepts output that carries nothing but pixels.
 function bare(data) {
   const parts = [];
   if (data[0] === 0xff) {
@@ -269,11 +255,9 @@ class Pipeline {
     this.plan.orient = true;
     return this;
   }
-  // Everything this writes is sRGB.
   toColourspace() {
     return this;
   }
-  // Always fit:inside without enlarging, the only way the store resizes.
   resize({ width, height }) {
     this.plan.width = width ?? 0;
     this.plan.height = height ?? 0;
@@ -295,7 +279,6 @@ class Pipeline {
   async toBuffer(options) {
     const { orient = false, width = 0, height = 0, output, quality = 85 } = this.plan;
     if (output === 'raw') {
-      // The store only wants to know that every pixel decodes, so they stay out of the JS heap.
       await native().decode(this.data);
       return Buffer.alloc(0);
     }

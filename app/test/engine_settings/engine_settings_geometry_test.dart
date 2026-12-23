@@ -1,7 +1,3 @@
-// Measured symmetry of the engine settings controls: the number sheet's
-// mirrored stepper and its two equal buttons, row heights, the trailing edge
-// shared by switches and capsules, and the 已修改 tag centred on its title.
-
 import 'package:dsh_app/ui/engine_settings/field_row.dart';
 import 'package:dsh_app/ui/engine_settings/field_sheets.dart';
 import 'package:dsh_app/ui/engine_settings/general_settings_page.dart';
@@ -100,13 +96,10 @@ void main() {
     await pumpPage(tester, const GeneralSettingsPage(), overrides: engineOverrides(DshClient.withCarrier(host)));
     final card = cardOf(tester, find.text('显示代码工作视图'));
     final switchBox = tester.getRect(find.byType(Switch).first);
-    // The track sits 4 inside the switch's box.
     final trackRight = switchBox.right - 4;
     expect(card.right - trackRight, closeTo(16, 0.5));
     Rect pillOf(String label) =>
         tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(GestureDetector)).last);
-    // One layout per card: 「收起时机」 needs its capsule underneath, so
-    // 「性能与用量」 in the same card stacks too, edge to edge alike.
     final timing = pillOf('有新消息时');
     final usage = pillOf('简洁');
     expect(usage.width, timing.width);

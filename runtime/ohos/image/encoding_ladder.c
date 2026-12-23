@@ -55,7 +55,6 @@ enum dsh_image_encode_status dsh_image_encode_ladder(
       return DSH_IMAGE_ENCODE_OK;
     }
     if (best.data == NULL || length < best.length) {
-      /* Release the old best first: live owned encoding payload <= C + C. */
       dsh_image_encoded_bytes_release(&best);
       best.data = (uint8_t *)malloc(length);
       if (best.data == NULL) {

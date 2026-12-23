@@ -20,8 +20,6 @@ async function persistence(f) {
 }
 
 async function phoneHttp(f, httpFetch) {
-  // Owner admission and an already displayed screen line are explicit ports.
-  // Route validation, actual Agent resolution, Session and JSONL remain real.
   f.ctx.provide('connection', { admit: () => ({ peer: { principal: { kind: 'owner' } } }) });
   const screen = createCompanionScreenLines({ ctx: f.ctx });
   f.ctx.provide('dshGoCompanionScreenLines', screen);
@@ -101,8 +99,6 @@ test('a phone-bound room keeps pre-user screen history after a complete engine c
     await first.dispose();
     evidence.phase = 'first-context-disposed';
 
-    // Fresh engine services and bridge Maps; only the actual JSONL home is shared.
-    // Do not reconstruct a Session by feeding the old object or a manual seed.
     second = await createFixture({ withRecall: false, home, keepHome: true });
     assert.notEqual(second.ctx, first.ctx);
     assert.notEqual(second.promptContext, first.promptContext);
@@ -190,8 +186,6 @@ test('ordinary phone prepare tolerates persistence failure but still rejects a r
       v: 1, instanceId: f.promptContext.info(target).instanceId, sessionId: target.id, requestId, events: [],
       phoneMemory: { ...phone, block },
     });
-    // The only failure port is the persistence boundary. Session, ownership
-    // projection, HTTP preparation and the later provider request remain real.
     f.ctx.sessions.flush = async () => { throw new Error('S24B_FLUSH_REJECTED'); };
     const prepared = await prepare(agent, 'phone-prepare-despite-flush');
     assert.equal(prepared.status, 200);
@@ -259,8 +253,6 @@ test('model restoration retries on the same empty phone-bound Session after its 
   assert.equal(unavailable.status, 409);
   assert.equal(unavailable.body.error.code, 'companion/model-unavailable');
 
-  // App partial-create keeps this empty room, then binds it before retrying
-  // its original model. The provider really is absent until registered here.
   const binding = { sessionId: agent.id, archiveId: 'S24C_PHONE', controlRevision: 0, historyAfterSeq: 0 };
   assert.deepEqual(await http.post('phone-memory/bind', binding), { status: 200, body: binding });
   const ownership = session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership');
@@ -274,8 +266,6 @@ test('model restoration retries on the same empty phone-bound Session after its 
   assert.deepEqual(agent.model.current(), model);
   assert.equal(f.requests.length, 0, 'restoring configuration does not send a model request');
 
-  // The ownership exception grants no right to overwrite another selection
-  // or to restore into a room after ordinary conversation has begun.
   const changed = { provider: f.route.provider, model: f.route.model, reasoningEffort: 'off' };
   agent.model.select(changed);
   assert.equal((await restore(model)).body.error.code, 'companion/selection-changed');
@@ -305,8 +295,6 @@ test('explicit phone bind reports an append failure while ordinary preparation k
       phoneMemory: { ...phone, block: '{"type":"companion_memory","version":3,"scope":"real","items":[]}' },
     });
     const proofs = target => target.session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership');
-    // Only the adapter append boundary fails, before writing a record; the
-    // actual Session, projection, HTTP route and successful flush stay real.
     f.phoneOwnership.bind = () => { throw new Error('S24C_APPEND_REJECTED'); };
     assert.equal((await http.post('phone-memory/bind', binding(agent))).status, 500);
     assert.equal((await http.info(agent.id)).body.memoryMode, 'phone');

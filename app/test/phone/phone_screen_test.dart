@@ -1,7 +1,3 @@
-// PhoneControlScreen, section by section: master switch + disclosure, blockers
-// (未就绪 / safe mode / remote host), permission rows with fixes, the test read,
-// a running task, the recent log and live status events.
-
 import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -138,11 +134,9 @@ void main() {
         const PhoneControlScreen(),
         native: FakePhoneNative(status: phoneStatus(enabled: false)),
       );
-      // The status card's line; 始终允许's row says 未开启 too when off.
       expect(find.descendant(of: find.byType(OverviewCard), matching: find.text('未开启')), findsOneWidget);
       expect(find.text('开启后能做什么'), findsOneWidget);
       expect(find.text('准备'), findsNothing);
-      // Setup and Shell remain reachable while off; background controls do not.
       expect(find.text('不打扰模式'), findsNothing);
 
       await tester.tap(find.byType(Switch).first);
@@ -180,14 +174,12 @@ void main() {
       expect(prefs.getBool(PhoneController.disclosureKey), isTrue);
       expect(prefs.getBool(phoneBackgroundGuideSeenKey), isTrue);
 
-      // Return to the master card after checking the lower advanced section.
       await tester.scrollUntilVisible(
         find.descendant(of: find.byType(OverviewCard), matching: find.byType(Switch)),
         -200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      // Off, then on again: no second disclosure.
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       expect(h.native!.callsOf('setEnabled').last.arguments, {'enabled': false});
@@ -238,7 +230,6 @@ void main() {
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       expect(h.native!.callsOf('setEnabled').single.arguments, {'enabled': false});
-      // Safe mode loads no plugins: no restart needed.
       expect(h.runtime.stops, 0);
       expect(find.text('已关闭'), findsOneWidget);
     });
@@ -255,7 +246,6 @@ void main() {
     testWidgets('accessibility: opens settings, detects on resume, else points at restricted settings', (tester) async {
       final h = await pumpPhone(tester, const PhoneControlScreen());
       expect(find.text('还差一步：打开无障碍'), findsOneWidget);
-      // vivo, Android 15, sideloaded: the hint is there from the start.
       expect(find.text('无障碍开关点不动？'), findsOneWidget);
       expect(find.text('侧载安装的 App 要先「允许受限制的设置」'), findsOneWidget);
 
@@ -263,7 +253,6 @@ void main() {
       await tester.pump();
       expect(h.native!.callsOf('openAccessibilitySettings'), hasLength(1));
 
-      // Came back without turning it on.
       await leaveAndResume(tester);
       expect(find.text('看起来没开成。侧载的 App 要先「允许受限制的设置」'), findsOneWidget);
 
@@ -390,7 +379,6 @@ void main() {
       ],
     };
     final h = await pumpPhone(tester, const PhoneControlScreen(), native: FakePhoneNative(status: selected(12)));
-    // A tap already on its way when B became the selected task.
     final shownForA = tester.widget<FixButton>(inTile('正在操作「美团」', find.byType(FixButton))).onPressed!;
     h.native!.push(selected(13));
     await settlePhone(tester);
@@ -434,11 +422,9 @@ void main() {
     expect(selectedHolder.id, 70);
     expect(selectedHolder.active, isTrue);
     expect(selectedHolder.stopped, isFalse);
-    // ensureVisible(waiter) can scroll the earlier holder out of the lazy list.
     await tester.scrollUntilVisible(holder, -200, scrollable: find.byType(Scrollable).first);
     expect(find.text('正在操作「美团」'), findsOneWidget);
 
-    // The already-displayed row keeps its identity even if selection changes.
     h.native!.push(selected(72));
     await settlePhone(tester);
     shownFor71();
@@ -629,7 +615,7 @@ void main() {
 
     final first = button(11).onPressed!;
     first();
-    first(); // Second tap can arrive before a frame disables the old button.
+    first();
     await tester.pump();
     expect(calls(), [{'taskId': 11}]);
     expect(button(11).onPressed, isNull);
@@ -641,7 +627,7 @@ void main() {
     generation.value++;
     await settlePhone(tester);
     expect(button(11).onPressed, isNull);
-    first(); // The old route has now been disposed.
+    first();
     await tester.tap(find.byKey(const ValueKey('phone-resume-12')));
     await tester.pump();
     expect(calls(), [{'taskId': 11}, {'taskId': 12}]);
@@ -707,9 +693,9 @@ void main() {
     expect(parked[11]!.backgroundSlot, isTrue);
     expect(parked[12]!.backgroundSlot, isTrue);
     Finder button(int id) => find.byKey(ValueKey('phone-resume-$id'));
-    expect(button(11), findsOneWidget); // Also present in the native run registry.
-    expect(button(12), findsOneWidget); // Its run has retired.
-    expect(button(13), findsOneWidget); // Another run can resume normally.
+    expect(button(11), findsOneWidget);
+    expect(button(12), findsOneWidget);
+    expect(button(13), findsOneWidget);
     expect(button(14), findsNothing);
     await tester.ensureVisible(button(12));
     await tester.tap(button(12));

@@ -1,6 +1,3 @@
-// A session's staged images outlive a failed cleanup: the hub keeps them and
-// removes them on a later dispose, without disposing the backend again.
-//   node --test runtime/tests/agent-host-retirement-cleanup.test.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -15,11 +12,8 @@ const limits = {
   maxMessageImageBytes: 1024, maxImageDimension: 10, maxImagePixels: 100,
 };
 
-// Make removing the directory fail until the returned function runs: Windows
-// refuses to remove a process's working directory, Unix a read-only parent.
 async function pin(directory) {
   if (process.platform === 'win32') {
-    // The child holds its working directory once its script runs, not at spawn.
     const child = spawn(process.execPath, ['-e', 'process.stdout.write("ready"); setInterval(() => {}, 1000)'],
       { cwd: directory, stdio: ['ignore', 'pipe', 'ignore'] });
     await once(child.stdout, 'data');
@@ -43,7 +37,6 @@ for (const [name, path] of [
   }, async t => {
     const { AgentHub } = await import(path);
     const root = await mkdtemp(join(tmpdir(), 'agent-retirement-cleanup-'));
-    // os.tmpdir() reads these on every call, so staging lands in this test's root.
     const saved = { TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP };
     Object.assign(process.env, { TMPDIR: root, TMP: root, TEMP: root });
     let unpin;

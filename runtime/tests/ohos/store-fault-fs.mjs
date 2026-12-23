@@ -1,4 +1,3 @@
-// Test-only imported-fs boundary. It never changes node:fs exports or globals.
 import * as real from 'node:fs';
 import { resolve, sep } from 'node:path';
 export * from 'node:fs';

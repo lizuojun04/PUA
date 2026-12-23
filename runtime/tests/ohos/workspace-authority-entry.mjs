@@ -1,6 +1,3 @@
-// Imported after the sole product preload with argv[1] equal to the actual DSH
-// bin. SDK picker/Preferences boundaries are explicit fixtures; FD publication,
-// N-API owner, public Cordis runtime and every positive shell Worker are real.
 import { isMainThread, Worker } from 'node:worker_threads';
 if (isMainThread) {
   const assert = (await import('node:assert/strict')).default;
@@ -94,8 +91,6 @@ if (isMainThread) {
         success(physical, 'PHYSICAL\n');
         await next.fiber.dispose(); contexts.delete(next);
         await assert.rejects(ctx.subprocess.backend.dispose(), { code: 'ERR_WORKSPACE_DRAIN' });
-        // Cordis logs cleanup errors; the provider's disposal promise is the
-        // authoritative failure observation, not the framework's aggregate.
         await ctx.fiber.dispose(); contexts.delete(ctx);
       });
     } else {

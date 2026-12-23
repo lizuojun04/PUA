@@ -13,7 +13,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.background.BackgroundControl
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-/** Activity-owned, per-call consent. Never remembers approval or uses phone-control prompt state. */
 internal class SystemImePrompt : Application.ActivityLifecycleCallbacks {
     private val main = Handler(Looper.getMainLooper())
     private var host: Activity? = null
@@ -45,7 +44,6 @@ internal class SystemImePrompt : Application.ActivityLifecycleCallbacks {
     fun collect(result: MethodChannel.Result) {
         if (pending != null || running.get()) { result.success(SystemImeEvidence.result("busy")); return }
         val activity = host
-        // Consent is a main-screen user action, never a virtual-display automation target.
         if (activity == null || !resumed || activity.isFinishing || activity.isDestroyed ||
             activity.window.decorView.display?.displayId != android.view.Display.DEFAULT_DISPLAY) {
             result.success(SystemImeEvidence.result("cancelled")); return
@@ -101,8 +99,6 @@ internal class SystemImePrompt : Application.ActivityLifecycleCallbacks {
         pending = null
         call.consent.cancel()
         call.timeout?.let { main.removeCallbacks(it) }
-        // Never interrupt a shared ADB/root exchange: that would retire the phone-control link.
-        // In-flight reads finish under the privileged logcat deadline; their result is discarded.
         call.dialog?.dismiss()
         call.result.success(value)
     }

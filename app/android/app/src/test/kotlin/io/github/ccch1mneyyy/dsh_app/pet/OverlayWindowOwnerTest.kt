@@ -4,7 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import kotlin.random.Random
 
-/** Platform registration, delayed attachment and deferred removal are separate fixture events. */
 class OverlayWindowOwnerTest {
     private class Window { var attached = false }
     private class Host {
@@ -33,7 +32,6 @@ class OverlayWindowOwnerTest {
     @Test fun oldAttachmentGuardLeavesTwoRegisteredWindowsBeforeFirstTraversal() {
         val host = Host()
         var current: Window? = null
-        // The old attachPet/remove conditions, with the platform's first attach deferred.
         fun oldEvaluate() {
             if (current?.attached == true) return
             current?.let { if (it.attached) host.remove(it) }
@@ -47,7 +45,6 @@ class OverlayWindowOwnerTest {
         host.registered.forEach { it.attached = true }
         assertNotSame(orphan, current)
         assertTrue(orphan.attached)
-        // The animation owner's single current reference cannot drive the orphan.
     }
 
     @Test fun successfulAddOwnsPetBeforeAttachmentAndSecondClaimIsRejected() {
@@ -213,7 +210,7 @@ class OverlayWindowOwnerTest {
         assertTrue(owner.owns(next))
         assertTrue(owner.owns(menu))
         assertTrue(owner.owns(pet))
-        owner.remove(bubble) // Late timeout for the previous bubble.
+        owner.remove(bubble)
         assertTrue(owner.owns(next))
     }
 

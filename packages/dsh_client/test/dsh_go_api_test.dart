@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// Shaped like docs/design/native-plugins-protocol.md §4.1.
 const _contributions = {
   'v': 1,
   'bridge': '0.2.0',
@@ -383,7 +382,6 @@ void main() {
       expect(request.query['locale'], 'zh-CN');
       expect(request.query['v'], '1');
 
-      // Unchanged: 304, and the same object back.
       final again = await client.readDshGoContributions(previous: first);
       expect(identical(again, first), isTrue);
       expect(host.requests.last.ifNoneMatch, '"r1"');
@@ -545,7 +543,6 @@ void main() {
       expect(events.first, isA<DshGoData>().having((e) => e.rev, 'rev', '1'));
       expect(events.last, isA<DshGoData>().having((e) => e.data, 'data', {'text': '本对话 ¥0.50', 'tone': 'muted'}));
 
-      // A patch on a base the app doesn't hold: the app asks again with its rev.
       host.push({
         't': 'patch',
         'sub': 's1',
@@ -578,7 +575,6 @@ void main() {
         subscription = stream.subscribe(pkg: '@acme/usage', id: 'cost').listen((event) {
           events.add(event);
           if (event is DshGoEnded) {
-            // NativeSurfaceController._onEvent calls _stop(), which cancels.
             unawaited(subscription.cancel().then((_) => ended.complete()));
           }
         });
@@ -777,7 +773,6 @@ void main() {
       addTearDown(sub.cancel);
       await _settle(() => stream.link == DshGoLink.open);
 
-      // Back within the grace: nothing happens.
       stream.background();
       stream.foreground();
       await Future<void>.delayed(const Duration(milliseconds: 60));
@@ -821,13 +816,11 @@ void main() {
       }, backoff: (_) => const Duration(milliseconds: 5));
       addTearDown(stream.close);
 
-      // No subscriptions: a hold still opens the socket and waits for welcome.
       final conn = stream.hold();
       await _settle(() => sockets.length == 1 && sockets.single.sent.isNotEmpty);
       sockets.single.push({'t': 'welcome', 'v': 1, 'bridge': '0.3.0', 'hb': 25, 'conn': 'Yc1'});
       expect(await conn, 'Yc1');
 
-      // done after the invoke answered.
       final first = stream.outcome('p1', timeout: const Duration(seconds: 1));
       sockets.single.push({
         't': 'done',
@@ -838,32 +831,27 @@ void main() {
       });
       expect(await first, isA<DshGoDone>().having((d) => d.effects.single['text'], 'text', 'Hello'));
 
-      // done before the invoke answered (out of order): kept for a moment.
       sockets.single.push({'t': 'done', 'pending': 'p2', 'effects': []});
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(await stream.outcome('p2', timeout: const Duration(seconds: 1)), isA<DshGoDone>());
 
-      // cancel → void cancelled.
       final third = stream.outcome('p3', timeout: const Duration(seconds: 1));
       stream.cancel('p3');
       expect(sockets.single.sent.last, {'t': 'cancel', 'pending': 'p3'});
       sockets.single.push({'t': 'void', 'pending': 'p3', 'reason': 'cancelled'});
       expect(await third, isA<DshGoVoid>().having((v) => v.reason, 'reason', 'cancelled'));
 
-      // Our own timeout.
       expect(
         await stream.outcome('p4', timeout: const Duration(milliseconds: 20)),
         isA<DshGoVoid>().having((v) => v.reason, 'reason', 'timeout'),
       );
 
-      // A drop voids what was waiting, and the new connection has no id yet.
       final fifth = stream.outcome('p5', timeout: const Duration(seconds: 1));
       sockets.single.drop();
       expect(await fifth, isA<DshGoVoid>().having((v) => v.reason, 'reason', 'disconnected'));
       expect(stream.conn, isNull);
       await _settle(() => sockets.length == 2);
 
-      // Last hold gone, nothing subscribed: the socket closes.
       stream.release();
       expect(stream.link, DshGoLink.idle);
       expect(sockets.last.closedWith, 1000);
@@ -943,7 +931,6 @@ class _Request {
   final String? ifNoneMatch;
 }
 
-/// `dsh web` with the bridge's dshGo routes.
 class _FakeHost {
   _FakeHost._(this._server);
 
@@ -1049,7 +1036,6 @@ class _FakeHost {
   }
 }
 
-/// A pull queue over a stream (just what the tests need).
 class _Queue<T> {
   _Queue(Stream<T> stream) {
     stream.listen((v) {

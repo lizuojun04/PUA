@@ -442,12 +442,10 @@ void main() {
           await Future<void>.delayed(Duration.zero);
           expect(attempts, 1, reason: '$error must stay suppressed until hosts change or reconnect');
 
-          // Host list change re-enables probing.
           bridge.updateHosts(const [_host, _secondHost]);
           await _until(() => attempts == 2);
           expect(retryTimers, 0);
 
-          // Local connection reconnect re-enables probing and connects once engine supports it.
           shouldFail = false;
           bridge.kick(retryUnsupported: true);
           await _until(() => sockets.length == 1);
@@ -462,7 +460,6 @@ void main() {
       );
     }
 
-    // Transient transport failure still schedules backoff retry.
     var transientAttempts = 0;
     final retryDelays = <Duration>[];
     await runZoned(

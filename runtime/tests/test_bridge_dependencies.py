@@ -30,7 +30,6 @@ composition = load('bridge_ohos_composition', ROOT / 'runtime/ohos/package/compo
 companion_source = load('companion_task_source', ROOT / 'runtime/tests/fixtures/prepare-companion-task-source.py')
 
 
-# Real filesystem operations; only comparison uses the other platform's Path rules.
 class _PosixOrderedPath(type(Path())):
     def __lt__(self, other):
         return PurePosixPath(self.as_posix()) < PurePosixPath(other.as_posix())
@@ -131,8 +130,6 @@ class BridgeDependencyTests(unittest.TestCase):
 
 
 class CompanionSourceDependencyPins(unittest.TestCase):
-    # Linux's existing pin order is Z.js, a/child.js, a.js, package.json.
-    # Sorting whole path strings would put a.js before a/child.js instead.
     PIN = '7d92a82dae1cf1e0e6d5e4af7835e8e6bbc78e5029d7cff62fa4054a94fd37be'
 
     def setUp(self):

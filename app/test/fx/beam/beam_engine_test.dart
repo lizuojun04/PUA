@@ -16,11 +16,10 @@ void main() {
     });
 
     test('ease each segment with the timing function', () {
-      // Halfway through the 25%→55% segment of breathe.
       final mid = beamKeyframes(beamBreathe, 0.4, Curves.easeInOut);
       expect(mid, closeTo((1.25 + 0.85) / 2, 1e-9));
       final early = beamKeyframes(beamBreathe, 0.3, Curves.easeInOut);
-      expect(early, greaterThan(1.25 - (1.25 - 0.85) / 6)); // eased: slower off the stop
+      expect(early, greaterThan(1.25 - (1.25 - 0.85) / 6));
     });
   });
 
@@ -38,10 +37,8 @@ void main() {
     });
 
     test('derived periods are rounded to 0.1 s like the web', () {
-      // 3.1 × 1.3 = 4.03 → 4.0 s: a quarter of it lands on the 25% stop.
       expect(LineFrame.at(1.0, 3.1).h, closeTo(1.25, 1e-9));
       expect(LineFrame.at(4.0, 3.1).h, closeTo(0.8, 1e-9));
-      // 3.1 × 1.7 = 5.27 → 5.3 s.
       expect(LineFrame.at(5.3 / 2, 3.1).spike2, closeTo(1.4, 1e-9));
     });
   });
@@ -72,8 +69,8 @@ void main() {
       final outside = PulseParams.of(inner: false, dark: false, duration: 4.6);
       expect(outside.op, 0);
       expect(outside.frozenBloomAlpha, 1);
-      expect(outside.bs, closeTo(3.7 * 2, 1e-9)); // periods scale with duration / 2.3
-      expect(outside.huePeriod, 14); // the hue revolution does not
+      expect(outside.bs, closeTo(3.7 * 2, 1e-9));
+      expect(outside.huePeriod, 14);
       expect(outside.oscillators, hasLength(17));
     });
 
@@ -82,8 +79,8 @@ void main() {
       expect(PulseFrame.oscillate(2, 4, 1, 0, 0.5), closeTo(4, 1e-9));
       expect(PulseFrame.oscillate(2, 4, 1, 0.25, 0.25), 2);
       final frame = PulseFrame(PulseParams.of(inner: true, dark: true, duration: 2.3))..sample(0);
-      expect(frame.values[0], closeTo(1 - 0.28, 1e-9)); // bw1 starts at a
-      expect(frame.values[13], closeTo(1 - 0.48, 1e-9)); // tl opacity
+      expect(frame.values[0], closeTo(1 - 0.28, 1e-9));
+      expect(frame.values[13], closeTo(1 - 0.48, 1e-9));
       expect(frame.hue(8), closeTo(180, 1e-9));
     });
 
@@ -163,9 +160,8 @@ void main() {
         final hsl = HSLColor.fromColor(c);
         final d = ((hsl.hue - hue + 540) % 360) - 180;
         expect(d.abs(), lessThanOrEqualTo(36.5));
-        expect(hsl.saturation, lessThanOrEqualTo(0.67)); // 0.6 × 1.1 plus 8-bit rounding
+        expect(hsl.saturation, lessThanOrEqualTo(0.67));
       }
-      // Grey seeds still get a little colour.
       final grey = BeamPalette.fromSeed(const Color(0xFF808080));
       expect(HSLColor.fromColor(grey.border[0]).saturation, greaterThan(0.35));
     });

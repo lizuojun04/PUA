@@ -1,30 +1,18 @@
 package io.github.ccch1mneyyy.dsh_app.runtime
 
-/**
- * Why the local DSH stopped when nobody asked it to.
- * DSH fatal markers and explicit early V8 heap exhaustion can count toward recovery.
- * An unmarked exit (low-memory kill, battery saver, child-process limits) never does.
- */
 enum class FailureKind(val wire: String) {
-    /** PRoot, the shell/loader or direct preload could not start DSH before ready. */
     LAUNCH_FAILED("launchFailed"),
 
-    /** Exited with a fatal marker before the runtime reported ready. */
     STARTUP_FAILED("startupFailed"),
 
-    /** Exited with a fatal marker within [CrashClassifier.EARLY_WINDOW_MS] of the ready transition. */
     CRASHED_EARLY("crashedEarly"),
 
-    /** Exited with a fatal marker after running longer than that. */
     CRASHED_LATE("crashedLate"),
 
-    /** Exited without a recognized startup/fatal marker; an external kill is possible. */
     KILLED("killed"),
 
-    /** The output mentions a full disk. */
     NO_SPACE("noSpace");
 
-    /** Counts toward the consecutive failures that lead into safe mode. */
     val counts: Boolean get() = this == STARTUP_FAILED || this == CRASHED_EARLY
 
     companion object {
@@ -35,23 +23,14 @@ enum class FailureKind(val wire: String) {
 data class RunFailure(
     val kind: FailureKind,
     val exitCode: Int,
-    /** Wall-clock time of the exit (ms). */
     val at: Long,
-    /** The failed run was a safe-mode run. */
     val safeMode: Boolean,
-    /** First fatal or launch error line, without the `dsh: ` prefix and with credentials masked. */
     val summary: String?,
-    /** Required rows the startup audit names (`agent-loop (required)`): broken, not necessarily the culprit. */
     val requiredRows: List<String>,
-    /** Third-party packages named by stack paths or `Package:` lines. */
     val suspects: List<String>,
-    /** Bundles enabled or upgraded since the last good run (filled in by the controller). */
     val recent: List<String> = emptyList(),
-    /** Guest path of DSH's startup diagnostics file, if it printed one. */
     val diagnostics: String?,
-    /** Seconds between the ready transition and exit; null when ready was never reported. */
     val upSeconds: Long?,
-    /** The guest shell couldn't resolve its working directory or execute DSH under PRoot. */
     val prootCompatibilityFailure: Boolean = false,
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
@@ -69,17 +48,14 @@ data class RunFailure(
     )
 }
 
-/** Pure classification of one finished run from its exit code, timing and last output lines. */
 object CrashClassifier {
     const val EARLY_WINDOW_MS = 120_000L
 
-    /** Output lines kept per run for classification and the failure log. */
     const val TAIL_LINES = 300
 
     private val FATAL = listOf(
         Regex("^dsh: startup failed:"),
         Regex("^dsh: fatal (uncaught exception|load failure):"),
-        // Thrown before startup proper: a malformed patch layer, a .env with a launch-only variable, or local-web prep.
         Regex("^[A-Za-z]*Error: dsh(?:-app)?: "),
         Regex("^dsh: profile startup and cleanup failed"),
     )
@@ -88,18 +64,14 @@ object CrashClassifier {
             "Allocation failed - JavaScript heap out of memory$",
     )
     private val NO_SPACE = Regex("ENOSPC|No space left on device")
-    // Fixed executable and shell prefix: a plugin's generic error is not launch evidence.
     private val EXEC_FAILED = Regex(
         "^(?:/bin/)?(?:sh|bash|dash): (?:[0-9]+: )?exec: /usr/local/bin/dsh: " +
             "(?:Bad address|Exec format error|Permission denied|not found|Function not implemented|Operation not permitted)$",
     )
-    // The first guest command failed before env or DSH could run; this is not an Android kill.
     private val PROOT_EXEC_FAILED = Regex(
         "^proot error: execve\\(\"/usr/bin/env\"\\): (?:Permission denied|Too many symbolic links encountered)$",
     )
-    // The fixed guest env command could not execute its shell before DSH started.
     private const val ENV_SHELL_EXEC_FAILED = "/usr/bin/env: '/bin/sh': No such file or directory"
-    // This exact early assertion comes from the pinned PRoot, not an Android kill.
     private const val PROOT_ASSERT_FAILED =
         "./tracee/event.c:704: int handle_tracee_event(Tracee *, int): assertion \"IS_IN_SYSENTER(tracee)\" failed"
     private val DIRECT_FAILED = listOf(
@@ -109,16 +81,11 @@ object CrashClassifier {
         Regex("^Error \\[ERR_MODULE_NOT_FOUND]: Cannot find module ['\"].*/opt/pua/direct/(?:preload|dns|paths|processes|modules)\\.mjs['\"].*$"),
         Regex("^DshDirectModuleIdentityError: this file needs compatible launch; stop the engine and turn off Direct engine$"),
     )
-    /**
-     * 128 + SIGSYS: Android's seccomp filter killed the direct loader or node for a
-     * syscall it forbids (glibc's `access` on x86_64). The kill prints nothing.
-     */
     const val SIGSYS_EXIT = 128 + 31
     private const val SECCOMP_KILLED = "killed by the system's syscall filter (SIGSYS)"
     private val DIAGNOSTICS = Regex("^Full diagnostics: (\\S+)")
     private val REQUIRED_ROW = Regex("^\\s{2}(\\S+) \\(required\\)")
     private val PACKAGE = Regex("^\\s+Package: (\\S+)")
-    // Singular token names are credentials except explicit counts and pagination cursors.
     internal const val TOKEN_NAME =
         "(?!(?:[A-Za-z0-9_.-]*[_.-])?" +
         "(?:(?:max|min|prompt|completion|input|output|next|prev|previous|continuation|page|cursor|total)[_-]?)+" +
@@ -128,7 +95,6 @@ object CrashClassifier {
     private const val SHIPPED_SCOPE = "@deepseek-ai/"
     private const val SUMMARY_MAX = 240
 
-    /** A token deadline must not hide existing evidence, nor invent it for a silent loader. */
     fun classifyAfterTokenTimeout(tokenTimedOut: Boolean, failure: RunFailure): Boolean =
         tokenTimedOut && failure.kind in setOf(
             FailureKind.STARTUP_FAILED, FailureKind.NO_SPACE, FailureKind.LAUNCH_FAILED,
@@ -148,10 +114,6 @@ object CrashClassifier {
 
     fun redact(line: String): String = TOKEN.replace(line) { "${it.groupValues[1]}=•••" }
 
-    /**
-     * [readyAt] and [now] share one monotonic clock (elapsedRealtime); [readyAt] is null when
-     * the runtime never reported ready. [wallClock] only stamps the result.
-     */
     fun classify(
         exitCode: Int,
         readyAt: Long?,
@@ -161,8 +123,6 @@ object CrashClassifier {
         safeMode: Boolean,
         directEngine: Boolean = false,
     ): RunFailure {
-        // V8 running out of heap while starting or just after counts like a DSH fatal (#75);
-        // later it stays KILLED, which restarts. Neither names a culprit plugin.
         val early = exitCode != 0 && (readyAt == null || now - readyAt <= EARLY_WINDOW_MS)
         val fatal = tail.firstOrNull(::isFatal) ?: tail.firstOrNull { HEAP_OOM.matches(it) }?.takeIf { early }
         val launch = if (readyAt == null && exitCode != 0) tail.firstOrNull {
@@ -202,7 +162,6 @@ object CrashClassifier {
         )
     }
 
-    /** `…/profiles/web/node_modules/[.pnpm/x@1/node_modules/]<pkg>/…` → `<pkg>` (scoped names kept whole). */
     fun stackPackage(line: String): String? {
         val start = line.indexOf(WEB_MODULES)
         if (start < 0) return null

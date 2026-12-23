@@ -1,6 +1,3 @@
-// Pure Dart regression checks; no Flutter engine or real model request.
-// After packages/dsh_client pub get:
-// dart --packages=packages/dsh_client/.dart_tool/package_config.json tooling/companion/check-context.dart
 import 'dart:convert';
 
 import 'package:dsh_client/companion.dart' show MemoryRow, selectMemoryContext;

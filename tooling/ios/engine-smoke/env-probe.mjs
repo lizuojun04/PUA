@@ -1,5 +1,3 @@
-// Runs env-probe-main.mjs in the Simulator under a named time zone, and puts the answers where they
-// can be read without signing in. It records; it doesn't judge, so it never fails the build.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -16,7 +14,6 @@ const root = realpathSync(work);
 const runtime = resolve(values.runtime);
 const preload = join(root, 'runtime/ohos/preload.mjs');
 mkdirSync(dirname(preload), { recursive: true, mode: 0o700 });
-// Same single preload as the image check, so this reads the build the engine really runs on.
 const publication = pathToFileURL(join(runtime, 'runtime/ohos/publication/preload.mjs')).href;
 writeFileSync(preload, `await import(${JSON.stringify(publication)});\n`, { mode: 0o600 });
 const home = join(root, 'home');

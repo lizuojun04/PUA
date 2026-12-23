@@ -514,8 +514,6 @@ void main() {
       },
     });
     final failures = await _withFailingPublication(h, () => context.reportUsage(invalid), active.events.done.future);
-    // The fault remains active for observation, response seal and terminal
-    // adoption; a one-shot failure would let the old seal refresh hide the bug.
     expect(failures, greaterThanOrEqualTo(3));
     final failed = active.events.values.whereType<TavernTurnFailed>().single;
     expect(active.events.values.whereType<TavernTurnDone>(), isEmpty);
@@ -586,8 +584,6 @@ void main() {
     final h = await Stage1Harness.open(state: false);
     final active = await h.start();
     const actual = TavernUsage(promptTokens: 7, completionTokens: 2, cacheHitTokens: 0);
-    // No text, reasoning or earlier usage can set the old output flag before
-    // this ModelUsage is durably adopted and its notification throws.
     final failures = await _withFailingPublication(
       h,
       () => active.call.add(ModelUsage(actual, report: stage1Usage(index: 0, prompt: 7, completion: 2, cache: 0))),
@@ -719,8 +715,6 @@ Future<void> _throughText(T24Events events, String text) {
   ]);
 }
 
-/// VM-only fault injection at the existing real store notification boundary.
-/// No product hook or alternate store/transaction implementation is installed.
 Future<int> _withFailingPublication(Stage1Harness h, void Function() trigger, Future<void> settled) async {
   final library = mirrors.reflectClass(TavernEngine).owner as mirrors.LibraryMirror;
   final store =

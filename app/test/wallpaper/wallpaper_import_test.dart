@@ -1,8 +1,3 @@
-// 自定义壁纸的导入（启动画面那条链路，换成壁纸的预算）和持久化：照片 15 MB 以内、
-// PNG / JPEG / WebP（动图记成动图）、坏文件拒收、换图删旧文件、取景和观感的读写与回退。只收照片的
-// 时候（酒馆背景、鸿蒙）视频也拒收；能播视频的平台收 30 MB 以内的视频，第一帧当 poster、记下有没有
-// 声音，图片照旧 15 MB。
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -63,7 +58,6 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  /// Photos only, unless [videos] (the app's wallpaper where clips play).
   WallpaperImport importer(_Platform platform, {bool videos = false, ClipProber? probe}) =>
       WallpaperImport(platform: platform, directory: () async => dir, videos: videos, probeClip: probe);
 
@@ -82,7 +76,6 @@ void main() {
       expect(wallpaper.path, startsWith(dir.path));
       expect(wallpaper.path, endsWith('.jpg'));
       expect(File(wallpaper.path).readAsBytesSync(), _bytes(brightFixture));
-      // The edge colour (the launch chain's), drawn while it bakes.
       expect(wallpaper.edge, isNotNull);
       expect(wallpaper.on, isTrue);
       expect((wallpaper.zoom, wallpaper.alignX, wallpaper.alignY), (1.0, 0.0, 0.0));
@@ -101,7 +94,6 @@ void main() {
       expect(problem, isNull);
       expect((wallpaper!.width, wallpaper.height), (120, 200));
       expect((wallpaper.animated, wallpaper.play), (true, true));
-      // Replaced by a still: the choices stay, the animation doesn't.
       final tuned = wallpaper.copyWith(guard: false, play: false);
       final (still, _) = await importer(_Platform([])).keep(Stream.value(_bytes(pngFixture)), previous: tuned);
       expect((still!.animated, still.play, still.guard), (false, false, false));
@@ -110,7 +102,6 @@ void main() {
     test('over 15 MB: refused before and while copying, nothing left behind', () async {
       final big = _file(Uint8List(16), length: 15 * 1024 * 1024 + 1);
       expect((await importer(_Platform([big])).pick()).$2, LaunchImportProblem.tooLarge);
-      // The size the picker said was wrong: the copy stops at the limit.
       final lying = NativeSelectedFile(
         name: 'pick',
         length: 10,
@@ -159,7 +150,6 @@ void main() {
       expect(File(second!.path).existsSync(), isTrue);
       expect((second.blur, second.lighten, second.dim), (0.7, 0.1, 0.6));
       expect((second.zoom, second.alignX), (1.0, 0.0));
-      // A refused pick keeps the old one.
       final (none, refused) = await importer(_Platform([_file(_bytes(brokenFixture))])).pick(previous: second);
       expect(none, isNull);
       expect(refused, LaunchImportProblem.unreadable);
@@ -170,7 +160,6 @@ void main() {
   group('clips, where the platform plays them', () {
     final mp4 = Uint8List.fromList([0, 0, 0, 0x18, ...'ftypmp42'.codeUnits, ...List.filled(64, 0)]);
 
-    /// A probe that finds a 1080 × 1920 clip, with or without sound, and writes its first frame.
     ClipProber probe({bool audio = true}) => (path, poster) async {
       File(poster).writeAsBytesSync(_bytes(brightFixture));
       return ClipProbe(duration: const Duration(seconds: 6), width: 1080, height: 1920, audio: audio);
@@ -202,7 +191,6 @@ void main() {
         videos: true,
         probe: probe(audio: false),
       ).pick(previous: wallpaper.copyWith(volume: 0.6, blur: 0.8));
-      // The look comes along; the sound starts silent again (and this clip has none).
       expect((silent!.audio, silent.volume, silent.blur), (false, 0.0, 0.8));
     });
 
@@ -365,7 +353,6 @@ void main() {
       await CustomWallpaper.save(w);
       expect(await CustomWallpaper.load(), w);
       expect(jsonOf(w), contains('"volume":0.35'));
-      // A picture says nothing of sound.
       expect(CustomWallpaper(path: clip.path, width: 1, height: 1).toJson().keys, isNot(contains('volume')));
       poster.deleteSync();
       expect(await CustomWallpaper.load(), isNull);
@@ -391,7 +378,6 @@ void main() {
       );
       await CustomWallpaper.save(w);
       expect(await CustomWallpaper.load(), w);
-      // Stored before these existed: guarded, a still, and it would play.
       final old = CustomWallpaper.fromJson(
         w.toJson()..removeWhere((k, _) => const {'guard', 'animated', 'play'}.contains(k)),
       )!;
@@ -461,7 +447,6 @@ void main() {
       expect((now.blur, now.lighten, now.dim), (0.55, 0.3, 0.65));
       expect(now.toneFor(Brightness.light), 0.3);
       expect(now.toneFor(Brightness.dark), 0.65);
-      // What the next launch reads.
       expect(await CustomWallpaper.load(), now);
     });
   });

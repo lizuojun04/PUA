@@ -8,7 +8,6 @@ class LaunchStartTest {
 
     @Test fun startsAnInstalledIdleRuntimeWhenTheSettingIsOn() {
         assertEquals(true, LaunchStart.shouldStart(true, installed, SafeState.OFF.wire, autoSafe = true, strikes = 0))
-        // Safe mode and its trial start too: start() keeps the current mode.
         assertEquals(true, LaunchStart.shouldStart(true, installed, SafeState.ON.wire, autoSafe = false, strikes = 3))
         assertEquals(true, LaunchStart.shouldStart(true, installed, SafeState.PROBATION.wire, autoSafe = false, strikes = 2))
     }
@@ -25,7 +24,6 @@ class LaunchStartTest {
         assertEquals(false, LaunchStart.shouldStart(true, null, SafeState.OFF.wire, autoSafe = true, strikes = 0))
     }
 
-    /** EngineControl.shouldAutoStart: after two failures with automatic safe mode off, the card waits. */
     @Test fun failureCardWaitsForTheUser() {
         assertEquals(false, LaunchStart.shouldStart(true, installed, SafeState.OFF.wire, autoSafe = false, strikes = 2))
         assertEquals(true, LaunchStart.shouldStart(true, installed, SafeState.OFF.wire, autoSafe = false, strikes = 1))

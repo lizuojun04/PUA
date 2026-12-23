@@ -35,8 +35,6 @@ void main() {
       () => store.transaction<int>(
         () {
           store.updateChat(chat, title: 'uncommitted candidate', metadata: {'candidate': 'B'});
-          // The real chats FK is DEFERRABLE INITIALLY DEFERRED: this SQL succeeds,
-          // so only the outer COMMIT can detect the unresolved node identity.
           database.execute('UPDATE chats SET current_leaf_id = ? WHERE id = ?', ['not-a-node', chat]);
           operationReturned = true;
           return 42;

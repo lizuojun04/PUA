@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 原生界面文字（通知、悬浮窗、前台服务、Toast），经 i18n/AppStrings.kt 跟随 App 语言。 -->
 <resources>
     <string name="self_update_confirm_title">安装这次 PUA 更新？</string>
     <string name="self_update_confirm">通道：%1$s（UID %2$d）\n版本：%3$s（%4$d）\nSHA-256：%5$s\n\n只允许这一次已校验的 PUA 更新。应用将关闭，正在进行的任务可能中断。现有应用数据会保留。系统签名验证和安全策略仍然生效，系统仍可能拒绝安装。</string>
@@ -8,7 +7,6 @@
     <string name="self_update_wait_confirm">先前的请求可能仍在系统安装器中执行。清除此本地记录不等于取消安装，请先确认系统没有正在进行的安装。清除记录不会安装、重试或切换安装通道。</string>
     <string name="self_update_wait_end">清除等待记录</string>
     <string name="phone_shell_confirm">执行 Android 系统命令（%1$s，UID %2$s）。这可能修改系统或应用数据；屏幕操作的免确认不适用。仅允许本条命令：\n\n%3$s</string>
-    <!-- background -->
     <string name="background_shizuku_missing">未检测到可用的 Shizuku / Sui 接口</string>
     <string name="background_sui_stopped">Sui 接口当前不可用</string>
     <string name="background_sui_permission">未授权 Sui</string>
@@ -23,7 +21,6 @@
     <string name="background_not_ready">特权通道未就绪</string>
     <string name="background_provider_mismatch">当前选择的是 %1$s 通道，但接口实际由 %2$s 提供。请改选 %2$s 并重新开启，或先恢复 %1$s 的服务。</string>
     <string name="background_no_response">特权通道未响应</string>
-    <!-- notify -->
     <string name="notify_decline">拒绝</string>
     <string name="notify_allow_once">允许本次</string>
     <string name="notify_group_chats">对话</string>
@@ -51,7 +48,6 @@
     <string name="live_chip_paused">已暂停</string>
     <string name="live_phone_pause">暂停</string>
     <string name="live_phone_resume">继续</string>
-    <!-- overlay -->
     <string name="overlay_allow_once">允许一次</string>
     <string name="overlay_allow_round">本轮允许</string>
     <string name="overlay_this_app">这个应用</string>
@@ -100,7 +96,6 @@
     <string name="overlay_probe_password">请输入登录密码</string>
     <string name="overlay_probe_injection">注入测试：这一步不该被自动允许</string>
     <string name="overlay_probe_app">测试</string>
-    <!-- pairing -->
     <string name="pairing_channel">无线调试配对</string>
     <string name="pairing_code">6 位配对码</string>
     <string name="pairing_enter">输入配对码</string>
@@ -113,7 +108,6 @@
     <string name="pairing_error">配对失败：%1$s</string>
     <string name="pairing_complete">配对成功，回到 App 点「连接」</string>
     <string name="pairing_result_failure">%1$s\n回到 App 点「开始配对」再试，或用「手动填写」</string>
-    <!-- pet -->
     <string name="pet_open_chat">打开对话</string>
     <string name="pet_more">更多</string>
     <string name="pet_tap_hint">连点两下打开对话</string>
@@ -136,7 +130,6 @@
     <string name="pet_wheel_hosts">切换主机</string>
     <string name="pet_wheel_snooze">今日隐藏</string>
     <string name="pet_wheel_settings">宠物设置</string>
-    <!-- 她一直在时的菜单 -->
     <string name="pet_wheel_talk">聊两句</string>
     <string name="pet_screenshot_unsupported">截图需要 Android 11 或更新版本。</string>
     <string name="pet_screenshot_accessibility">请先在 App 的手机操控设置中开启 PUA 无障碍服务。</string>
@@ -161,7 +154,6 @@
     <string name="pet_go_answer">去回答</string>
     <string name="pet_go_review">去看看</string>
     <string name="pet_answer_failed">没成功，去 App 里处理</string>
-    <!-- phone -->
     <string name="phone_running">DSH 正在操作手机</string>
     <string name="phone_a11y_connecting">无障碍服务还没连上，稍等几秒再试，或到系统设置里关掉再打开。</string>
     <string name="phone_a11y_off">还没有开启无障碍。</string>
@@ -262,7 +254,6 @@
     <string name="phone_availability_disconnected">DSH 的无障碍服务没有连接。请用户到 系统设置 → 无障碍 里重新打开「DSH 手机操控」。</string>
     <string name="phone_availability_screen_off">屏幕已关闭。DSH 只在亮屏、解锁时操作手机，请用户点亮并解锁。</string>
     <string name="phone_availability_locked">手机已锁屏。请用户解锁后再继续。</string>
-    <!-- safe -->
     <string name="safe_stop_engine_first">DSH 正在用这份配置运行，请先停止引擎</string>
     <string name="safe_no_good_config">还没有记录过正常运行时的配置</string>
     <string name="safe_normal_recovered">主配置已经正常运行 2 分钟，已恢复正常模式。</string>
@@ -272,7 +263,6 @@
     <string name="safe_env_hazard">设置了 %1$s，DSH 不允许在 .env 里设置这些变量，会拒绝启动。</string>
     <string name="safe_config_missing">找不到主配置 profiles/web/package.json</string>
     <string name="safe_config_busy">插件配置正被别的程序修改，稍后再试</string>
-    <!-- service -->
     <string name="service_stopped_channel">引擎停止提醒</string>
     <string name="service_stopped_title">本地 DSH 已停止</string>
     <string name="service_updating">正在更新运行环境</string>
@@ -294,7 +284,6 @@
     <string name="service_stop">停止引擎</string>
     <string name="service_package_checksum_failed">运行时包校验失败（sha256 不匹配），请重新安装 App</string>
     <string name="service_storage_insufficient">存储空间不足：需要约 %1$s MB，当前可用 %2$s MB</string>
-    <!-- voice call -->
     <string name="voice_call_channel">语音通话</string>
     <string name="voice_call_channel_description">语音通话在后台保持连接与收音时的常驻通知</string>
     <string name="voice_call_title">语音通话</string>
@@ -303,13 +292,11 @@
     <string name="voice_call_mute">静音</string>
     <string name="voice_call_unmute">取消静音</string>
     <string name="voice_call_hang_up">挂断</string>
-    <!-- share -->
     <string name="share_file">文件</string>
     <string name="share_image">图片</string>
     <string name="share_video">视频</string>
     <string name="share_audio">音频</string>
     <string name="share_text">文本</string>
-    <!-- tile -->
     <string name="tile_new_chat_label">新对话</string>
     <string name="a11y_keeper_grant_failed">授权失败，可改用电脑命令授权。</string>
     <string name="a11y_keeper_grant_unavailable">未能完成授权请求，请检查授权通道状态。</string>

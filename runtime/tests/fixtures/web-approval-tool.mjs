@@ -1,4 +1,3 @@
-// Test-only tool: the real approval service gates one isolated marker write.
 import { appendFile } from 'node:fs/promises';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 export const name = 'web-approval-fixture';

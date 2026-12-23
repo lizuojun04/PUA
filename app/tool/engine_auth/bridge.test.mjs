@@ -1,14 +1,4 @@
 // SPDX-License-Identifier: MIT
-//
-// Unit tests for the engine-side auth bridge (app/assets/engine/auth/), against
-// a fake DSH context: an authorization seam that runs scripted flows shaped like
-// pi-ai's logins as llm-pi-ai relays them, a credential store and a settings
-// service.
-//
-//   node --test app/tool/engine_auth/bridge.test.mjs      (Node 22+)
-//
-// The plugin shell test (index.mjs) also needs a DSH install; it is skipped
-// when DSH_INSTALL (default: ~/.dsh-runtime's global npm install) is missing.
 
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -18,7 +8,6 @@ import { test } from 'node:test'
 
 import { AuthBridge, BridgeError, COPY, ERRORS, accountOf, describeFailure, redact } from '../../assets/engine/auth/bridge.mjs'
 
-// ── fakes ──────────────────────────────────────────────────────────────────
 
 class FakeCredentials {
   records = new Map()
@@ -30,7 +19,6 @@ class FakeCredentials {
   }
 }
 
-/** `settings` over one namespace: a base layer plus the user layer mutate() edits. */
 class FakeSettings {
   constructor(ns = 'llm-pi-ai', base = {}) {
     this.ns = ns
@@ -55,11 +43,6 @@ class FakeSettings {
   }
 }
 
-/**
- * The parts of `ctx.authorization` the bridge uses, with the seam's semantics:
- * one flow per key, `begin` resolves `authorized` after the flow committed and
- * `cancelled` when the request signal withdraws it.
- */
 class FakeAuthorization {
   constructor(credentials) {
     this.credentials = credentials
@@ -110,13 +93,6 @@ const CODEX_TOKEN = fakeCodexToken({
   'https://api.openai.com/auth': { chatgpt_plan_type: 'plus', chatgpt_account_id: 'acct' },
 })
 
-/**
- * A pi-ai browser login as llm-pi-ai relays it: pick a method (select), show
- * the authorize page (notice with url), then race the loopback callback
- * against a pasted code / redirect URL (text prompt with its own signal).
- * [callback] resolves with a code, rejects like pi-ai's callback server, or
- * stays pending; null means the server could not start (paste only).
- */
 function browserLogin({ provider, state = 'state-1', callback, progress = false }) {
   const calls = { methods: [], pastes: [] }
   const run = async ({ signal, notify, prompt, commit }) => {
@@ -190,7 +166,6 @@ function setup({ ttlMs, portFree = true, settingsBase, withSettings = true, siwc
   return { bridge, credentials, authorization, settings, logs }
 }
 
-/** Polls until [predicate] holds for the step (the flow runs on the event loop). */
 async function waitFor(bridge, attemptId, predicate, label = 'step') {
   for (let i = 0; i < 200; i++) {
     const step = bridge.poll(attemptId)
@@ -202,7 +177,6 @@ async function waitFor(bridge, attemptId, predicate, label = 'step') {
 
 const phase = (name) => (step) => step.phase === name
 
-// ── tests ──────────────────────────────────────────────────────────────────
 
 test('open → done: browser callback, then the route is declared and list shows the account', async () => {
   const { bridge, credentials, authorization, settings } = setup()
@@ -244,7 +218,6 @@ test('the callback withdrawing the paste prompt shows "finishing" until the gran
   const gate = deferred()
   const login = browserLogin({ provider: 'anthropic', callback: callback.promise, progress: true })
   authorization.register('llm-pi-ai/anthropic', async (session) => {
-    // Hold the commit so the in-between step is observable.
     await login.run({ ...session, commit: async (record) => (await gate.promise, session.commit(record)) })
   })
   const { attemptId } = await bridge.begin('anthropic')
@@ -381,7 +354,6 @@ test('failure texts: denied, network, unavailable, generic', async () => {
     const { attemptId } = await bridge.begin('openai-codex')
     assert.deepEqual(await waitFor(bridge, attemptId, phase('failed')), { phase: 'failed', error: text }, error.message)
   }
-  // No llm-pi-ai flow (adapter not mounted): the attempt fails, begin itself does not throw.
   const { bridge } = setup()
   const { attemptId } = await bridge.begin('anthropic')
   assert.deepEqual(await waitFor(bridge, attemptId, phase('failed')), { phase: 'failed', error: ERRORS.unavailable })
@@ -454,7 +426,6 @@ test('list repairs a missing route for a stored grant and never declares one wit
   const { providers } = await bridge.list()
   assert.deepEqual(providers[1], { id: 'anthropic', signedIn: true })
   assert.deepEqual(settings.user, { providers: { anthropic: { displayName: 'Claude' } } })
-  // A user's own route for the provider is never replaced.
   settings.user.providers.anthropic = { displayName: 'Mine', apiKeyEnv: 'K' }
   await bridge.list()
   assert.deepEqual(settings.user.providers.anthropic, { displayName: 'Mine', apiKeyEnv: 'K' })
@@ -596,13 +567,12 @@ test('dispose withdraws live attempts', async () => {
   await waitFor(bridge, attemptId, phase('cancelled'))
 })
 
-// ── the plugin shell against a real DSH install ───────────────────────────
 
 const DSH_INSTALL = process.env.DSH_INSTALL ?? join(homedir(), '.dsh-runtime/npm/lib/node_modules/@deepseek-ai/dsh')
 
 test('index.mjs loads the host protocol package and exposes SRC-compatible Remote methods', { skip: !existsSync(join(DSH_INSTALL, 'lib/bin.js')) && `no DSH install at ${DSH_INSTALL}` }, async () => {
   const argv1 = process.argv[1]
-  process.argv[1] = join(DSH_INSTALL, 'lib/bin.js') // what the `dsh` launcher runs
+  process.argv[1] = join(DSH_INSTALL, 'lib/bin.js')
   let AppAuth
   try {
     ;({ default: AppAuth } = await import('../../assets/engine/auth/index.mjs'))
@@ -610,7 +580,6 @@ test('index.mjs loads the host protocol package and exposes SRC-compatible Remot
     process.argv[1] = argv1
   }
   assert.deepEqual(AppAuth.inject, ['credentials', 'authorization'])
-  // The Gateway's source-mode reading of a method's parameter list (dsh-api-gateway `methodParameterNames`).
   const wireNames = (method) => {
     const source = Function.prototype.toString.call(AppAuth.prototype[method])
     const body = source.slice(source.indexOf('(') + 1, source.indexOf(')')).trim()

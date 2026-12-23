@@ -1,6 +1,3 @@
-// Local storage, atomic install/remove, export and dynamic font loader for
-// user and Workshop theme packs (<app support>/themes/user-<id>/).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -66,7 +63,6 @@ final themePackByIdProvider = FutureProvider.family<ThemePack?, String?>((ref, i
   }
 });
 
-/// Dynamically loads bundled .ttf/.otf font files from a theme pack's folder.
 class ThemeFonts {
   ThemeFonts._();
 
@@ -100,9 +96,7 @@ class ThemeFonts {
         await loader.load();
         _loaded[cacheKey] = family;
         result[fileName] = family;
-      } on Object {
-        // Fallback to system/role font if platform rejects font bytes.
-      }
+      } on Object catch (_) {}
     }
     return Map.unmodifiable(result);
   }
@@ -153,9 +147,7 @@ class ThemeLibrary {
       try {
         final jsonFile = File('${entity.path}/theme.json');
         found.add((await jsonFile.lastModified(), await _load(root, id)));
-      } on Object {
-        // Skip broken or incomplete folders.
-      }
+      } on Object catch (_) {}
     }
     found.sort((a, b) => a.$1.compareTo(b.$1));
     return [for (final (_, pack) in found) pack];
@@ -192,10 +184,6 @@ class ThemeLibrary {
     return (id: id, replaced: backup != null);
   });
 
-  /// Saves a user-created or edited theme pack directly into the local library.
-  /// [pack.id] must be the public theme ID (unless [editingLocalId] is given).
-  /// When [allowOverwrite] is false, an existing folder with the same ID is
-  /// rejected with `theme_exists` instead of silently replacing it.
   Future<ThemePack> saveCustom(
     ThemePack pack, {
     Map<String, Uint8List> assets = const {},
@@ -468,16 +456,11 @@ String _nameOf(FileSystemEntity entity) =>
 Future<void> _discard(Directory dir) async {
   try {
     await dir.delete(recursive: true);
-  } on FileSystemException {
-    // Cleaned up on a subsequent tidy.
-  }
+  } on FileSystemException catch (_) {}
 }
 
-/// The width a pack's avatar is decoded at (24dp at up to 4x).
 const themeAvatarDecodeWidth = 96;
 
-/// Forgets what was decoded from [file], so the next picture under its name shows: the full
-/// image and the avatar's smaller decode, which the cache keeps under a key of its own.
 void evictThemeImage(File file) {
   final image = FileImage(file);
   PaintingBinding.instance.imageCache.evict(image);
@@ -492,9 +475,7 @@ Future<void> _evictFolderImages(Directory dir) async {
         evictThemeImage(entity);
       }
     }
-  } on Object {
-    // Pure Dart tests without PaintingBinding initialized.
-  }
+  } on Object catch (_) {}
 }
 
 Future<Uint8List> _readArchiveBytes(File file) async {
@@ -699,8 +680,6 @@ Future<void> _exportThemePack((String, String, Map<String, String>) args) async 
   } finally {
     try {
       if (await temporary.exists()) await temporary.delete();
-    } on FileSystemException {
-      // Ignored.
-    }
+    } on FileSystemException catch (_) {}
   }
 }

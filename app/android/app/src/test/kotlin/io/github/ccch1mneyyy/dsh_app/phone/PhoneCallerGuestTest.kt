@@ -103,12 +103,10 @@ class PhoneCallerGuestTest {
             assertTrue(relay.setLastModified(sentinelTime))
             assertTrue(skills.setLastModified(sentinelTime))
 
-            // Identical content skips temp+rename, keeping mtime unchanged.
             PhoneGuest.writeFiles(root, "export const v = 1;")
             assertEquals(sentinelTime, relay.lastModified())
             assertEquals(sentinelTime, skills.lastModified())
 
-            // Changed content updates only the modified file.
             PhoneGuest.writeFiles(root, "export const v = 2;")
             assertEquals(sentinelTime, relay.lastModified())
             assertEquals("export const v = 2;", skills.readText())

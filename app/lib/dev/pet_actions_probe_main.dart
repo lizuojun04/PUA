@@ -1,7 +1,3 @@
-// Debug-only entry: real native overlay -> Dart actions -> loopback HTTP/mux.
-// No live engine, credentials, model downloads or paid requests. See
-// docs/testing/device-probes.md. Test fixtures are deliberately reused only
-// by this dev entry; neither production main nor the native plugin imports it.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -83,7 +79,6 @@ class _ProbeSessions extends SessionsController {
   }) async => (await client.createSession(cwd: '/probe', agentPreset: agentPreset)).sessionId;
 }
 
-/// Observes the real MethodChannel handler; never supplies a fake success.
 class _ObservedOverlay extends PetOverlayChannel {
   _ObservedOverlay(this.log);
   final void Function(String, Map<String, Object?>) log;
@@ -102,9 +97,6 @@ class _ObservedOverlay extends PetOverlayChannel {
   }
 }
 
-/// Only the foreground fallback recorder is scripted. Native overlay recording
-/// remains native. The fallback still uses PetVoiceDialog/VoiceInputController
-/// and speech/transcribe over HTTP, with a canonical one-second PCM WAV.
 class _FallbackRecorder implements VoiceBridge {
   _FallbackRecorder(this.log);
   final void Function(String, Map<String, Object?>) log;
@@ -166,7 +158,6 @@ class PetActionsProbe {
 
   static Future<PetActionsProbe> start({int? controlPort}) async {
     if (!kDebugMode) throw StateError('Pet actions probe requires a debug build');
-    // This debug-only acceptance entry must not replace the user's persisted Dart settings.
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     final p = PetActionsProbe._(await FakeDsh.start());

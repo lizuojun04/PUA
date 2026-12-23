@@ -1,9 +1,3 @@
-// Secondary pages on wide windows: the headline and the content keep the
-// reading width, centred; the bar's keys stay on the window's edges. Phones
-// are untouched.
-//
-//   flutter test test/shell/adaptive/page_frame_wide_test.dart
-
 import 'package:dsh_app/ui/shell/page_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,9 +31,7 @@ void main() {
       final side = (width - 720) / 2;
       expect(card.left, side + 16);
       expect(width - card.right, side + 16);
-      // The headline on the column's 24.
       expect(tester.getRect(find.text('设置').first).left, side + 24);
-      // The back key stays on the window's 12.
       expect(tester.getRect(find.byTooltip('返回')).left, 12);
     });
   }

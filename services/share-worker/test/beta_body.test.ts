@@ -69,7 +69,7 @@ describe('beta unlock body read budget', () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'invalid_key' });
     console.info(JSON.stringify({ totalBytes: bytes.length, deliveredBytes: source.sent(), cancels: source.cancels(), rejectCancel }));
-    expect(source.sent()).toBe(4608); // First over-budget chunk, no HWM prefetch.
+    expect(source.sent()).toBe(4608);
     expect(source.cancels()).toBe(1);
   });
 
@@ -78,7 +78,7 @@ describe('beta unlock body read budget', () => {
       for (const bom of ['', '\uFEFF']) {
         const ctx = await seeded();
         const bytes = encode(bom + padded(character, 1024));
-        const source = streamed(bytes, 7); // Also splits UTF-8 sequences across chunks.
+        const source = streamed(bytes, 7);
         const res = await send(ctx, source.stream);
         expect(res.status).toBe(200);
         expect((await res.json() as { version: string }).version).toBe('1.0.10');

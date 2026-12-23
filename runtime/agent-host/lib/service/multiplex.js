@@ -1,8 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { createInterface } from 'node:readline';
 
-// The stream carries independent agents channels. Only this host sees its
-// bearer token. Closing a view releases its subscriptions, never its session.
 export function multiplex(input, output, accept) {
   const views = new Map();
   const lines = createInterface({ input, crlfDelay: Infinity });
@@ -33,7 +31,7 @@ export function multiplex(input, output, accept) {
       packet = JSON.parse(line);
     } catch {
       return;
-    } // SSH site banners
+    }
     if (!Array.isArray(packet)) return;
     const [id, data] = packet;
     const entry = views.get(id);

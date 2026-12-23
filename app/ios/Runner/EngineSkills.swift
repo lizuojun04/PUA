@@ -1,9 +1,5 @@
 import Foundation
 
-/// Installs the app's own skills into the engine's home, only while the engine that
-/// asked is actually ready and the Flutter engine that asked is still attached. Files are
-/// replaced one by one with SKILL.md last, so a cancelled install can be repaired by the
-/// next one; there is no rollback. Same contract as Android and HarmonyOS.
 final class EngineSkills {
   final class Owner {
     fileprivate(set) var attached = true
@@ -61,7 +57,6 @@ final class EngineSkills {
 
   private let guestRoot: URL
   private let isCurrent: (Int, String) -> Bool
-  /// Everything here runs on the controller's queue except the file work itself.
   private let queue: DispatchQueue
   private let io = DispatchQueue(label: "dsh.engine.skills", qos: .utility)
 
@@ -117,7 +112,6 @@ final class EngineSkills {
     retire()
   }
 
-  /// Call after stop retires all jobs. Earlier file work finishes before this runs.
   func afterWrites(_ work: @escaping () -> Void) {
     io.async(qos: .userInitiated) { work() }
   }
@@ -191,8 +185,6 @@ final class EngineSkills {
   }
 
   private func schedule(_ job: Job) {
-    // The permission check hops back to the controller's queue, so a stop that arrives
-    // during the IO retires the next write, not only the next job.
     let current: () -> Bool = { [queue] in queue.sync { job.current } }
     io.async { [self] in
       let outcome = run(job.request, current: current)
@@ -309,7 +301,6 @@ final class EngineSkills {
     }
   }
 
-  /// No symbolic link on the way down, including the file itself.
   private func permits(_ path: String, under root: String) -> Bool {
     guard path.hasPrefix(root + "/") else { return false }
     var walked = root
@@ -335,7 +326,6 @@ final class EngineSkills {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let temporary = directory.appendingPathComponent(".pua-tmp-" + target.lastPathComponent)
     defer { unlink(temporary.path) }
-    // Atomic, so a link left at the temporary name is replaced rather than written through.
     try bytes.write(to: temporary, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     guard current() else { throw Retired() }
     guard rename(temporary.path, path) == 0 else { throw POSIXError(.EIO) }

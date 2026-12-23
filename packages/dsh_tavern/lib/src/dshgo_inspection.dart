@@ -8,12 +8,8 @@ import 'tool_policy.dart' show parseToolCardDeclaration;
 
 enum TavernDshgoBlockOwner { engine, app, opaque }
 
-/// A declaration summary, separate from its native definition's executable flag.
-/// Conditional declarations still need their normal runtime context or admission.
 enum TavernDshgoBlockStatus { absent, executable, conditional, unsupported, invalid, opaque }
 
-/// Paths are JSON Pointers relative to the supplied dshgo extension.
-/// Diagnostic maps keep their original fields and add a sourcePath.
 final class TavernDshgoBlockInspection {
   const TavernDshgoBlockInspection({
     required this.path,
@@ -29,8 +25,6 @@ final class TavernDshgoBlockInspection {
   final bool present;
   final TavernDshgoBlockStatus status;
 
-  /// The native definition flag, or null where no such definition gate exists.
-  /// True does not imply that every child declaration is executable.
   final bool? executable;
   final List<Map<String, Object?>> issues;
 
@@ -44,7 +38,6 @@ final class TavernDshgoBlockInspection {
   };
 }
 
-/// Detached inspection of the supplied JSON. No live resource or runtime is read.
 final class TavernDshgoInspection {
   const TavernDshgoInspection({required this.present, required this.raw, required this.blocks, required this.issues});
 
@@ -61,9 +54,6 @@ final class TavernDshgoInspection {
   };
 }
 
-/// Only validates the explicitly supplied value; defaults and derive never run.
-/// sourcePath is rooted at /value for value diagnostics, or /state when the
-/// definition is not executable and the native validator returns its issues.
 final class TavernDshgoValueValidation {
   const TavernDshgoValueValidation({
     required this.raw,
@@ -77,9 +67,6 @@ final class TavernDshgoValueValidation {
   final bool valueExists;
   final Object? value;
 
-  /// Equals StateDefinition.executable. When false, even an empty issues list
-  /// means no value validation ran. When true, issues are the native validator's
-  /// result and do not certify unsupported child constraints.
   final bool validated;
   final List<Map<String, Object?>> issues;
 
@@ -92,9 +79,6 @@ final class TavernDshgoValueValidation {
   };
 }
 
-/// Parses declarations without initializing state, evaluating user conditions,
-/// executing rules, or importing cast members. Finite JSON is captured once;
-/// unsupported fields and wrong JSON shapes remain available in [TavernDshgoInspection.raw].
 TavernDshgoInspection inspectDshgoExtension(Object? raw, {bool present = true}) {
   final captured = _captureJson(raw);
   final extension = present && captured is Map<String, Object?> ? captured : null;
@@ -167,8 +151,6 @@ TavernDshgoInspection inspectDshgoExtension(Object? raw, {bool present = true}) 
   final toolFields = extension?['tools'];
   for (final name in const ['roll', 'remember']) {
     final declared = toolFields is Map<String, Object?> && toolFields.containsKey(name);
-    // Parent/field diagnostics are kept once on /tools. These summaries only
-    // report availability of the declaration, never scope or wire permission.
     blocks.add(
       TavernDshgoBlockInspection(
         path: '/tools/$name',
@@ -234,8 +216,6 @@ TavernDshgoInspection inspectDshgoExtension(Object? raw, {bool present = true}) 
   return TavernDshgoInspection(present: present, raw: captured, blocks: blocks, issues: issues);
 }
 
-/// Uses the same state parser and validator as native state operations. A missing
-/// or non-executable schema never turns an empty diagnostic list into validation.
 TavernDshgoValueValidation validateDshgoStateValue(Object? raw, {required bool valueExists, Object? value}) {
   final captured = _captureJson(raw);
   final capturedValue = _captureJson(value);

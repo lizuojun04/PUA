@@ -1,15 +1,11 @@
-// One reading per conversation: what is being read, when its sound started, and who shows the
-// caption. The caption ticks (10 times a second at most — the bridge enforces it anyway) only
-// while sound plays; without a reading or a subscriber there is no timer at all.
 import { randomBytes } from 'node:crypto'
 import { captionAt, plan, plainText, synthesize } from './speech.js'
 
 const TICK_MS = 100
 
-/** Readings keyed by conversation; [now] is the clock (tests move it). */
 export function createReadings({ now = () => Date.now(), lead = 150 } = {}) {
   const readings = new Map()
-  const viewers = new Map() // sessionKey -> Set<emit>
+  const viewers = new Map()
   const keyOf = (scope) => scope?.sessionId ?? '-'
 
   function tick(sessionKey) {
@@ -35,7 +31,6 @@ export function createReadings({ now = () => Date.now(), lead = 150 } = {}) {
   }
 
   return {
-    /** A tap on 朗读: the reply's text becomes the next reading; null when there is nothing to read. */
     begin(scope, message) {
       const text = plainText(message)
       if (!text) return null
@@ -46,19 +41,16 @@ export function createReadings({ now = () => Date.now(), lead = 150 } = {}) {
       return r.key
     },
 
-    /** The app asks for the sound of reading [key]: the clip, and the caption starts with it. */
     clip(scope, key) {
       const sessionKey = keyOf(scope)
       const r = readings.get(sessionKey)
       if (!r || r.key !== key) return null
       const body = synthesize(r.plan)
-      // The app plays it as soon as it has it; start the caption a moment later.
       r.startedAt = now() + lead
       start(sessionKey)
       return body
     },
 
-    /** The sound ended, was stopped, or the person spoke: the caption stops where it is. */
     end(scope) {
       const r = readings.get(keyOf(scope))
       if (!r) return
@@ -66,7 +58,6 @@ export function createReadings({ now = () => Date.now(), lead = 150 } = {}) {
       stop(r)
     },
 
-    /** A caption viewer (the app's micro subscription); returns its cancel. */
     watch(scope, emit) {
       const sessionKey = keyOf(scope)
       if (!viewers.has(sessionKey)) viewers.set(sessionKey, new Set())
@@ -82,7 +73,6 @@ export function createReadings({ now = () => Date.now(), lead = 150 } = {}) {
       }
     },
 
-    /** Tests. */
     get(scope) {
       return readings.get(keyOf(scope))
     },

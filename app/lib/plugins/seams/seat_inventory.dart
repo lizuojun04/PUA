@@ -1,7 +1,3 @@
-// The client inventory (plugin-seams.md §5) as the seats read it: one
-// PluginClientInfo per package, occupancy with labels in the app's language,
-// and the Tier A guesses for slots a package list can still name.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 
@@ -10,7 +6,6 @@ import '../native/native_model.dart' show NativePanel;
 import 'seat_models.dart';
 import 'slot_catalog.dart';
 
-/// Packages and slot occupancy of the active host.
 @immutable
 class SeatInventory {
   const SeatInventory({
@@ -27,15 +22,11 @@ class SeatInventory {
 
   static const empty = SeatInventory();
 
-  /// Cells of the native panels' occupants: `pua:<panel id>`.
   static const nativeCellPrefix = 'pua:';
 
-  /// The panel id of a native occupant's [cell]; null for any other cell.
   static String? nativePanelId(String cell) =>
       cell.startsWith(nativeCellPrefix) ? cell.substring(nativeCellPrefix.length) : null;
 
-  /// [inventory] with each package's drawable settings namespaces taken from
-  /// [namespaces] (`settings/describe`, null while unknown).
   factory SeatInventory.from(
     ClientInventory inventory, {
     Map<String, SettingsNamespaceView>? namespaces,
@@ -94,47 +85,32 @@ class SeatInventory {
 
   final ClientInventoryTier tier;
 
-  /// DSH release label of the host.
   final String? release;
   final String? bootRev;
   final Map<String, PluginClientInfo> packages;
 
-  /// Tier B slot → occupants (official ones included); null when the bridge
-  /// is missing or no page has reported yet.
   final Map<String, List<SlotOccupant>>? occupancy;
 
-  /// The bridge's table is missing or belongs to another boot graph.
   final bool occupancyStale;
 
-  /// The host's plugin routes are guarded: required for islands on the
-  /// local engine.
   final bool routeGuard;
 
-  /// The host serves DSH Web to this connection.
   final bool webReachable;
 
-  /// Native panels the host's plugins declare (switched-on ones): they
-  /// occupy 对话详情's 「插件」 tab (`session.tab`) and 全部功能 (`features`)
-  /// as cells `pua:<id>`, ahead of their package's web entries.
   final List<NativePanel> nativePanels;
 
-  /// The native panel behind [package]'s [cell], if it is one.
   NativePanel? nativePanel(String package, String cell) {
     final id = nativePanelId(cell);
     if (id == null) return null;
     return nativePanels.where((p) => p.package == package && p.id == id).firstOrNull;
   }
 
-  /// The bridge is there but needs a probe island to refresh its table.
   bool get needsProbe => tier == ClientInventoryTier.bridge && occupancyStale;
 
   PluginClientInfo infoOf(String package) => packages[package] ?? PluginClientInfo.assumed(package);
 
   bool isOfficial(String package) => packages[package]?.official ?? isOfficialPackageName(package);
 
-  /// The occupants of [slot] (official ones included; the planner skips
-  /// them): the bridge's table, plus Tier A guesses while that table is
-  /// missing or stale. [package] and [cell] narrow the list.
   List<SlotOccupant> occupantsFor(String slot, {String? package, String? cell}) {
     final reported = occupancy?[slot] ?? const <SlotOccupant>[];
     final guessed = occupancy == null || occupancyStale ? _inferred(slot) : const <SlotOccupant>[];

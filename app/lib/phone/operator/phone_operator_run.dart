@@ -19,7 +19,6 @@ bool _otherRunPlane(Object? value, String prefix) => switch (value) {
   _ => false,
 };
 
-// Native DONE for a condition that requires changed already compares against the dispatch capture.
 bool _requiresChange(Map<String, Object?> condition) => switch (condition) {
   {'changed': true} => true,
   {'all': List<Map<String, Object?>> children} => children.any(_requiresChange),
@@ -36,8 +35,6 @@ bool _conflictingWriteFrame(String raw, String prefix) {
   return _header.firstMatch(lines[start])![1]![0] != prefix;
 }
 
-/// One NDJSON step gets exactly one native plan. Never retry via a different tool
-/// once this plan may have reached the device.
 Future<PhoneOperatorStepResult> _runOne(
   PhoneOperatorLegacy native,
   PhoneOperatorStep step,
@@ -125,8 +122,6 @@ Future<PhoneOperatorStepResult> _runOne(
                 plan['stopped_at'] is int &&
                 plan['stopped_at'] == 1 &&
                 const {'open', 'key', 'tap', 'type', 'scroll'}.contains(step.action));
-    // Native DONE includes its expectation check. Bind that fact to the original
-    // same-route post-frame; a later passive read cannot supply this attestation.
     final nativeTapVerified =
         step.action == 'tap' &&
         actionConfirmed &&
@@ -141,7 +136,6 @@ Future<PhoneOperatorStepResult> _runOne(
         step.json['submit'] == true ||
         step.action == 'tap' && (outcome != PhoneOperatorOutcome.done || reply.targetSensitive != false);
     const effectNotice = '动作已执行，效果未核实，勿重试';
-    // A later SCREEN can supply a public frame, but cannot attest what the native observation checked.
     final verifiedObservation = step.verificationOnly && actionConfirmed && reply.postScreenConfirmed &&
         outcome == PhoneOperatorOutcome.done && after != null && !after.partial;
     if (reply.userInterjected || task.isCancelled) {
@@ -218,8 +212,6 @@ Future<PhoneOperatorStepResult> _runOne(
       return unknown();
     }
     if (sourceReadDenied) {
-      // Core can retain the original failure after discarding the source's data.
-      // Replan only with this receipt's public frame. Never read again to rebuild it.
       if (done || verifyWrite ||
           (outcome == PhoneOperatorOutcome.expectFailed || outcome == PhoneOperatorOutcome.notFound) && after == null) {
         return unknown();
@@ -227,8 +219,6 @@ Future<PhoneOperatorStepResult> _runOne(
       return PhoneOperatorStepResult(
         outcome,
         screen,
-        // A restricted reply cannot also publish a partial input receipt. Never use a
-        // contradictory stage flag to forward raw target or input text.
         detail: step.action == 'type' && reply.partialInputAcknowledgedOn != null
             ? ''
             : plan['message'] is String ? plan['message'] as String : '',
@@ -239,7 +229,6 @@ Future<PhoneOperatorStepResult> _runOne(
     }
     if (verifyWrite) {
       if (conflictingWriteFrame) return unknown();
-      // A failure's raw screen can be the interpreter's pre-action baseline.
       final read = await native._read(task, current, background: before.id.startsWith('b'));
       if (read.outcome != PhoneOperatorOutcome.done) {
         return PhoneOperatorStepResult(
@@ -299,10 +288,6 @@ Future<PhoneOperatorStepResult> _runOne(
         warnings: warnings,
       );
     }
-    // ScreenDigest has no complete rows for unchanged elements. A separate passive
-    // observation may supply a full screen but cannot change the recorded step outcome.
-    // Without this private native fact, a successful write may contain the pre-dispatch
-    // snapshot retained by PhoneInterpreter when the driver lost its post-action frame.
     final needsPostRead =
         done && row!['skipped'] != true && step.action != 'read' && step.action != 'wait' && !reply.postScreenConfirmed;
     if (digest || (needsPostRead && (raw == null || after != null))) {
@@ -333,7 +318,6 @@ Future<PhoneOperatorStepResult> _runOne(
           current,
           data: data,
           detail: digest ? '未取得完整后屏，勿重试动作。所附为上次完整读屏；本次公开差异：\n$raw' : '未取得可靠后屏，勿重试动作。所附为上次完整读屏',
-          // Native already ran it: the continuation must still see it as done.
           actionConfirmed: actionConfirmed,
           effectUnverified: actionConfirmed && risk,
           warnings: warnings,
@@ -350,7 +334,6 @@ Future<PhoneOperatorStepResult> _runOne(
         warnings: warnings,
       );
     }
-    // An expectation already true before dispatch cannot show that this tap worked.
     final expected = step.json['expect'];
     final missingTapBaseline = step.action == 'tap' && expected is Map<String, Object?> &&
         reply.expectMetAtDispatch == null && !(nativeTapVerified && _requiresChange(expected));
@@ -377,23 +360,17 @@ Future<PhoneOperatorStepResult> _runOne(
         warnings: warnings,
       );
     }
-    // Only the actual tap target classified by the native gate can exempt an acknowledged ordinary tap.
     if (risk && !(outcome == PhoneOperatorOutcome.notFound && matches && row['resolved'] == null)) {
       final condition = step.json['expect'];
       var effectVerified = false;
       if (outcome == PhoneOperatorOutcome.done && condition is Map<String, Object?>) {
-        // The native index needs this direct gone to be false at the actual dispatch.
-        // A composite fact cannot establish when an individual branch became true.
         final allowIndexedNativeGone =
             actionConfirmed && reply.expectMetAtDispatch == false && condition.keys.single == 'gone';
         try {
           effectVerified =
               _matches(condition, after, before, allowIndexedNativeGone: allowIndexedNativeGone) &&
               _newExpectedState(condition, after, before, allowIndexedNativeGone: allowIndexedNativeGone);
-        } on _StepStop {
-          // Native selectors may use attributes absent from the public frame.
-          // That leaves the effect unverified without undoing the acknowledgement.
-        }
+        } on _StepStop catch (_) {}
       }
       if (!effectVerified) {
         if (actionConfirmed) {
@@ -412,7 +389,6 @@ Future<PhoneOperatorStepResult> _runOne(
     return PhoneOperatorStepResult(outcome, screen, detail: settleDetail, data: data, warnings: warnings,
         verifiedObservation: verifiedObservation, verificationApp: verifiedObservation ? verificationApp : null);
   } catch (_) {
-    // No native receipt establishes permission to resume this invocation or read its source.
     return unknown();
   }
   // l10n:keep-end

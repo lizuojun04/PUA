@@ -1,18 +1,3 @@
-// The agent chat's "/" menu, in two groups: 「App」, what the app does itself
-// (a sheet, a page, a new chat), then the agent's own commands under its
-// name, sent as messages. A known command gets a short name, a line on what it
-// does and an icon when the agent sends none (or only English); the agent's
-// commands that need a screen (/cost, /usage, /agents, /mcp) open it instead.
-//
-// ```
-//   App
-//   ⊕  新对话  /new                 命令 · 执行 · 开一段新对话…
-//   ◇  模型   /model               命令 · 执行 · 换模型和思考深度
-//   ⛨  权限模式 /permissions        …
-//   Claude Agent
-//   ⑂  审查   /review <PR>          命令 · 填入 · 审查改动，找出问题
-// ```
-
 import 'package:dsh_client/dsh_client.dart' show AgentCommand, AgentSessionCapabilities;
 import 'package:flutter/material.dart';
 
@@ -22,7 +7,6 @@ import '../../../state/commands_state.dart';
 import '../../theme/app_icons.dart';
 import '../slash_palette.dart' show slashIcon;
 
-/// What one of the App's rows does when picked.
 enum AgentSlashAction {
   newChat,
   login,
@@ -41,7 +25,6 @@ enum AgentSlashAction {
   terminal,
 }
 
-/// The action of a row the App runs ([SlashCommandKind.app]).
 AgentSlashAction? agentSlashAction(String name) => switch (name) {
   'new' || 'clear' => AgentSlashAction.newChat,
   'login' => AgentSlashAction.login,
@@ -61,12 +44,9 @@ AgentSlashAction? agentSlashAction(String name) => switch (name) {
   _ => null,
 };
 
-/// The palette for [view]'s chat; [agent] is the agent's name, its group's heading.
-/// [channels]: the Host can switch the agent between its sign-in and channels.
 List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required String agent, bool channels = false}) {
   final caps = view.capabilities;
   final transcript = view.transcript;
-  // The mode row goes by the agent's own word for it.
   final mode = switch (view.backendId) {
     'claude' => 'permissions',
     'codex' => 'approvals',
@@ -98,7 +78,6 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
   ];
 }
 
-/// One of the agent's own commands under its [group].
 SlashCommand _agentRow(
   L10n l10n,
   AgentCommand command,
@@ -108,7 +87,6 @@ SlashCommand _agentRow(
 }) {
   final face = _faceOf(l10n, command.name);
   final native = command.description?.trim() ?? '';
-  // Shown as a screen rather than sent: a sheet with nothing in it is not one.
   final opens = switch (command.name) {
     'cost' || 'usage' || 'agents' || 'mcp' => true,
     'mode' || 'permissions' || 'approvals' => caps.modes.isNotEmpty,
@@ -127,10 +105,8 @@ SlashCommand _agentRow(
 
 final _cjk = RegExp(r'[㐀-鿿]');
 
-/// A row's icon: the known commands' own, else the palette's.
 IconData agentSlashIcon(SlashCommand command) => _faceOf(appL10n, command.name)?.icon ?? slashIcon(command);
 
-/// A known command's short name, what it does, its icon.
 ({String label, String hint, IconData icon})? _faceOf(L10n l10n, String name) => switch (name) {
   'new' => (label: l10n.commonNewChat, hint: l10n.agentSlashNewHint, icon: AppIcons.newChat),
   'clear' => (label: l10n.agentSlashClearLabel, hint: l10n.agentSlashNewHint, icon: AppIcons.clear),

@@ -28,9 +28,7 @@ export '../notify/notify_channel.dart';
 
 final notifyChannelProvider = Provider<NotifyChannel>((ref) => NotifyChannel());
 
-// ── Settings ─────────────────────────────────────────────────────────────────
 
-/// 设置 → 通知: a master switch plus one per kind of event.
 class NotifyPrefs {
   const NotifyPrefs({
     this.enabled = true,
@@ -44,19 +42,14 @@ class NotifyPrefs {
 
   final bool enabled;
 
-  /// 一轮正常完成.
   final bool done;
 
-  /// 一轮出错或被停下.
   final bool failed;
 
-  /// 等你确认（审批）.
   final bool approval;
 
-  /// 向你提问.
   final bool question;
 
-  /// 实时活动: the status bar chip / island while DSH works (lib/notify/live_activity.dart).
   final bool live;
   final bool loaded;
 
@@ -119,20 +112,16 @@ class NotifyPrefsController extends Notifier<NotifyPrefs> {
         loaded: true,
       );
     } catch (_) {
-      // No preferences backend (tests): defaults, all on.
       state = state.copyWith(loaded: true);
     }
   }
 
-  /// Applies after the stored values are in, so a load finishing late can't
-  /// undo a switch flipped right after launch.
   Future<void> _save(String key, bool value, NotifyPrefs Function(NotifyPrefs) apply) async {
     await _loaded;
     state = apply(state);
     try {
       await (await SharedPreferences.getInstance()).setBool(key, value);
     } catch (_) {
-      // Kept for this run only.
     }
   }
 
@@ -146,15 +135,11 @@ class NotifyPrefsController extends Notifier<NotifyPrefs> {
 
 final notifyPrefsProvider = NotifierProvider<NotifyPrefsController, NotifyPrefs>(NotifyPrefsController.new);
 
-/// What the system allows; re-read with `ref.invalidate` (the settings page
-/// does on resume, after the person may have changed it).
 final notifySystemStatusProvider = FutureProvider<NotifySystemStatus>(
   (ref) => ref.watch(notifyChannelProvider).status(),
 );
 
-// ── Where the person is looking ──────────────────────────────────────────────
 
-/// A simple settable flag (set by [ChatAlertHost] in the UI).
 class FlagController extends Notifier<bool> {
   FlagController(this._initial);
 
@@ -168,22 +153,14 @@ class FlagController extends Notifier<bool> {
   }
 }
 
-/// The app is on screen (resumed or briefly inactive, e.g. the notification
-/// shade is down). Set from the app lifecycle by the alert host.
 final appForegroundProvider = NotifierProvider<FlagController, bool>(() => FlagController(true));
 
-/// The app is in `AppLifecycleState.inactive` (e.g. power button / screen lock
-/// transition or system sheet). Terminal alerts on the viewed chat are buffered
-/// briefly so they aren't dropped if `paused`/`hidden` follows immediately.
 final appInactiveProvider = NotifierProvider<FlagController, bool>(() => FlagController(false));
 
-/// The chat is the current route (no settings page or sheet pushed over it).
 final chatOnScreenProvider = NotifierProvider<FlagController, bool>(() => FlagController(true));
 
-/// A conversation on a host.
 typedef ChatTarget = ({HostRef host, String sessionId});
 
-/// The conversation a voice call is having, while the call is up.
 final callChatProvider = NotifierProvider<CallChat, ChatTarget?>(CallChat.new);
 
 class CallChat extends Notifier<ChatTarget?> {
@@ -193,8 +170,6 @@ class CallChat extends Notifier<ChatTarget?> {
   void set(ChatTarget? target) => state = target;
 }
 
-/// The conversation the person is looking at right now, or null. On a call,
-/// the call's: they hear it and speak to it, though the chat is under the call.
 final viewedChatProvider = Provider<ChatTarget?>((ref) {
   if (!ref.watch(appForegroundProvider)) return null;
   if (ref.watch(callChatProvider) case final call?) return call;
@@ -204,25 +179,18 @@ final viewedChatProvider = Provider<ChatTarget?>((ref) {
   return (host: ref.watch(activeHostProvider), sessionId: session);
 });
 
-// ── Delivery ─────────────────────────────────────────────────────────────────
 
-/// Where a connected host's alerts come from (tests swap in a fake).
 final alertSourceFactoryProvider = Provider<AlertSource Function(HostConnection connection)>(
   (ref) =>
       (connection) => DshAlertSource(connection.client),
 );
 
-/// How long a request waits before alerting, and how long after a reconnect
-/// the Host gets to redeliver what is still pending.
 final alertTimingProvider = Provider<({Duration announce, Duration reconcile})>(
   (ref) => (announce: const Duration(milliseconds: 800), reconcile: const Duration(seconds: 3)),
 );
 
 enum AlertDelivery { none, banner, pet, system }
 
-/// System notification in the background, a banner in the foreground — or
-/// the pet's bubble when it is on screen ([petOnScreen]: one reminder, not
-/// two) — and nothing for the conversation already on screen.
 AlertDelivery deliveryFor(
   ChatAlert alert, {
   required NotifyPrefs prefs,
@@ -231,17 +199,12 @@ AlertDelivery deliveryFor(
   bool petOnScreen = false,
 }) {
   if (!prefs.allows(alert.kind)) return AlertDelivery.none;
-  // A user-initiated Stop already happened in front of the person; keep
-  // unexpected/hook/parent stops and all errors alerting.
   if (alert.kind == AlertKind.stopped && alert.cancelCause == 'user') return AlertDelivery.none;
-  // A lifecycle listener may still see the last foreground viewed target.
   if (!foreground) return AlertDelivery.system;
   if (isViewedChat(viewed, alert.host, alert.sessionId)) return AlertDelivery.none;
   return petOnScreen ? AlertDelivery.pet : AlertDelivery.banner;
 }
 
-/// Whether [host]'s [sessionId] is the conversation being looked at ([viewedChatProvider]). Its
-/// alerts aren't delivered; the chat page feels them itself (lib/ui/chat/chat_screen.dart).
 bool isViewedChat(ChatTarget? viewed, HostRef host, String sessionId) =>
     viewed != null && viewed.host == host && viewed.sessionId == sessionId;
 
@@ -295,12 +258,6 @@ class _PhoneAlertPrompt {
   }
 }
 
-/// Watches the on-device engine and the active remote host for alerts, posts
-/// system notifications or raises the in-app banner (the state: the banner on
-/// screen, or null), and clears what the person has seen.
-///
-/// Remote hosts are best effort: alerts come only while the app process lives
-/// and the link is up.
 class ChatAlertsController extends Notifier<ChatAlert?> {
   static const _maxBannerQueue = 3;
   static const _inactiveBufferTtl = Duration(seconds: 3);
@@ -313,8 +270,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   _PhoneAlertPrompt? _phonePrompt;
   bool _iosPromptChecked = false;
 
-  /// False while [build] runs (listeners fire immediately, before there is a
-  /// state to read or replace).
   bool _built = false;
   StreamSubscription<NotifyAction>? _actions;
 
@@ -348,8 +303,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       }
       _trackers.clear();
     });
-    // Watching the phone task from the start, wherever alerts are (web mode too), so the turn
-    // that drove the phone is known when it ends (_onAlert).
     ref.listen(phoneTurnEndProvider, (_, _) {});
     ref.listen(localConnectionProvider, (_, next) {
       _attach(HostRef.local, next.value);
@@ -366,7 +319,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       if (viewed != null) _seen(viewed);
     }, fireImmediately: true);
     ref.listen(notifyPrefsProvider.select((p) => p.enabled), (was, enabled) {
-      // Switched off: what is already in the shade goes too.
       if (was == true && !enabled) {
         _banner = null;
         _bannerQueue.clear();
@@ -375,14 +327,9 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       }
     });
     ref.listen(appInactiveProvider, (_, inactive) {
-      // Returned to active resumed screen: buffered terminal alerts were seen.
       if (!inactive && ref.read(appForegroundProvider)) _inactiveTerminal.clear();
     });
     ref.listen(appForegroundProvider, (_, foreground) {
-      // Attention banners are recovered from pending requests below, exactly
-      // once. Only terminal banners (active + queued) and terminal alerts that
-      // arrived during `inactive` (screen-lock / swipe-home transition) need a
-      // separate migration to the shade.
       if (!foreground) {
         final terminal = <ChatAlert>[];
         final banner = _banner;
@@ -407,8 +354,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
         }
       }
       if (!foreground) {
-        // A request may have been quiet because its conversation was visible.
-        // Revisit every host; only local requests can use the phone prompt.
         final pending = [for (final (_, tracker) in _trackers.values) ...tracker.pendingAlerts];
         for (final alert in pending) {
           if (!_offerPhonePrompt(alert)) _deliver(alert);
@@ -419,7 +364,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     return null;
   }
 
-  /// Answers the approval behind a tapped notification button on its host.
   Future<NotifyActionResult> respondAction(NotifyAction action) async {
     if (ref.read(operatingSystemProvider) == 'ohos') return _respondOhosAction(action);
     final attached = _trackers[action.host];
@@ -457,8 +401,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
         attached.$2.petRequestMatches(action.eventId, sessionId, token);
     if (!current()) return NotifyActionResult.gone;
     if (generation == null) return NotifyActionResult.failed;
-    // Notification previews deliberately allow more than the floating pet can show.
-    // The displayed session is the root; the original request can belong to a subagent.
     final request = attached.$2.approvalFor(action.eventId);
     if (request == null) return NotifyActionResult.gone;
     try {
@@ -475,10 +417,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     }
   }
 
-  /// Answers a request from the floating pet's bubble, the way the
-  /// notification's buttons do: an approval only if the bubble showed all of
-  /// it ([HostAlertTracker.petApprovalFor]) and only allow once / reject; a
-  /// question only with one of its own choices ([petChoices]).
   Future<NotifyActionResult> answerFromPet(
     HostRef host,
     String eventId, {
@@ -540,7 +478,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     }
   }
 
-  /// The host a remote connection belongs to; null for 本机.
   HostRef? _remoteRef(HostConnection connection) {
     final id = connection.hostId;
     if (connection.isLocal || id == null) return null;
@@ -559,8 +496,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     if (current != null &&
         connection != null &&
         identical(current.$1.client, connection.client)) {
-      // A name/cwd refresh wraps the same live client. Keep its pending scopes,
-      // phone card and alert history.
       _trackers[host] = (connection, current.$2);
       return;
     }
@@ -614,8 +549,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       return;
     }
     if (_offerPhonePrompt(alert) || ref.read(dsBotSessionFilterProvider)(alert.host, alert.sessionId)) return;
-    // HostReady invalidates old action tokens even when the same event is redelivered.
-    // Refresh only a system notification; do not replay banners or pet activity.
     if (deliveryFor(
           alert,
           prefs: ref.read(notifyPrefsProvider),
@@ -628,14 +561,10 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     }
   }
 
-  /// Notes a prompt submission so a fast-fail turn whose `running=true` edge
-  /// was missed still probes `lastTurn` when it settles idle.
   void markPromptActivity(HostRef host, String sessionId) {
     _trackers[host]?.$2.markPromptActivity(sessionId);
   }
 
-  /// Surfaces a client-side / pre-turn `send()` failure when the person already
-  /// switched away or locked the screen before the RPC returned.
   void reportSendFailure({
     required HostRef host,
     required String sessionId,
@@ -689,9 +618,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
         identical(attached.$1.client.mux.generation, generation) &&
         attached.$2.source.connected;
     if (_offerPhonePrompt(alert)) return;
-    // The turn that drove the phone: its overlay closes and the app may come
-    // back to the conversation first (state/phone_turn_end.dart); the alert
-    // follows, so it lands where the person is by then.
     final phoneController = ref.read(phoneTurnEndProvider.notifier);
     if (!ownerWaited &&
         phoneController.deferTurnEnd(alert, () {
@@ -703,7 +629,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     if (phone == null) return _deliver(alert);
     unawaited(
       phone.then((result) {
-        // Asked back and blocked (some vendors): the notification is the way there.
         if (current() && result.current && !result.notified) _deliver(alert);
       }),
     );
@@ -765,14 +690,10 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   Future<void> _phoneFallback(_PhoneAlertPrompt prompt) async {
     if (!_phoneCurrent(prompt)) return;
     if (prompt.scope.read(appForegroundProvider)) {
-      // The native app fallback may already have brought the person here.
       final viewed = prompt.scope.read(viewedChatProvider);
       if (viewed?.host != prompt.alert.host || viewed?.sessionId != prompt.alert.sessionId) _banner = prompt.alert;
       return;
     }
-    // A phone operation waiting on a person remains accessible even when
-    // ordinary chat notifications are off. This last fallback only opens the
-    // exact conversation; it never offers a truncated approval action.
     await prompt.scope
         .read(notifyChannelProvider)
         .tryShow(
@@ -835,8 +756,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       if (approval != null &&
           decision != null &&
           identical(prompt.tracker.phoneApprovalFor(prompt.alert.eventId!)?.request, approval.request)) {
-        // All ownership checks run immediately before the actual RPC. Engine
-        // answers contain the original request, not UI text or a screen read.
         final generation = prompt.generation;
         if (generation == null) {
           await _phoneFallback(prompt);
@@ -850,8 +769,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
           current: () => _phoneCurrent(prompt),
         );
       } else if (result.decision != PhonePromptDecision.stopped) {
-        // OPEN proves a navigation attempt, not that Android resumed the app.
-        // If still in the background, retain the exact request's review entry.
         await _phoneFallback(prompt);
       }
     } catch (_) {
@@ -869,11 +786,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   }
 
   void _deliver(ChatAlert alert) {
-    // DS Bot's own conversations: it sends its own notifications.
     if (ref.read(dsBotSessionFilterProvider)(alert.host, alert.sessionId)) return;
-    // The companion's reply is on her page; it isn't a finished task. A request
-    // that really waits on the person (an older host's preset has tools) still
-    // goes through.
     if (!alert.kind.attention && ref.read(companionSessionFilterProvider)(alert.host, alert.sessionId)) return;
     final prefs = ref.read(notifyPrefsProvider);
     final foreground = ref.read(appForegroundProvider);
@@ -884,8 +797,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       viewed: ref.read(viewedChatProvider),
       petOnScreen: ref.read(petOnScreenProvider),
     );
-    // The pet hears every alert (it moves for the one on screen too); it
-    // speaks up for those that would have reached the person.
     petHearAlert(ref, alert, bubble: delivery == AlertDelivery.pet || delivery == AlertDelivery.system);
     switch (delivery) {
       case AlertDelivery.none:
@@ -977,10 +888,8 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     if (banner != null && banner.host == host && banner.sessionId == sessionId) _advanceBanner();
   }
 
-  /// The person is looking at [chat]: its notifications and banner are moot.
   void _seen(ChatTarget chat) => _clearSessionNotifications(chat.host, chat.sessionId);
 
-  /// Hides [alert]'s banner (timeout or swipe); shows the next queued banner if any.
   void dismissBanner(ChatAlert alert) {
     if (identical(_banner, alert)) {
       _advanceBanner();
@@ -989,10 +898,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     }
   }
 
-  /// Opens [sessionId] on [host] (a tapped notification or banner).
   void open(HostRef host, String sessionId) {
-    // Always select: it also stops a still-pending restore of the last host
-    // from switching away again on a cold start.
     ref.read(activeHostProvider.notifier).select(host);
     ref.read(currentSessionProvider.notifier).select(sessionId);
   }

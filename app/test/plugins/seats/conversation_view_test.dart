@@ -1,11 +1,3 @@
-// A plugin's View of a conversation (`conversation.view`, rc.4;
-// docs/design/plugin-seams.md) opens in 对话详情 › 插件 as a page
-// island: only with the bridge's occupancy (it is found by the name the
-// occupancy reports), the route guard on this phone's engine, and room in
-// the island budget. Every way it can't — no guard, no room, no bridge, no
-// name, no ready within 12 s, the page giving up — is 「在网页版打开」, never
-// an error and never Chat in the plugin's place.
-
 import 'dart:io';
 
 import 'package:dsh_app/plugins/seams/seams.dart';
@@ -27,7 +19,6 @@ import 'support.dart';
 SlotOccupant _view(String cell, {String package = probe, String? label, bool official = false}) =>
     SlotOccupant(slot: Slots.conversationView, package: package, cell: cell, label: label, official: official);
 
-/// The probe's 「记忆」 view beside the official Chat and Trajectory.
 final _views = <String, List<SlotOccupant>>{
   Slots.conversationView: [
     _view('chat', package: '@deepseek-ai/dsh-client-ui-conversation', label: 'Chat', official: true),

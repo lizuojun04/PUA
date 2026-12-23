@@ -1,4 +1,3 @@
-// No engine start, arbitrary destination or content logging in this service.
 import { ManagedSkillOwner, ManagedSkillScope, ManagedSkillGate, ManagedSkillQueue, ManagedSkillRequest } from './ManagedSkillCore';
 import { OhosManagedSkillStorage } from './ManagedSkillInstaller';
 

@@ -1,6 +1,3 @@
-// The real open bridge on a model of DSH Web's settings dialog. The model
-// only renders controls and records clicks/current state; it does not choose
-// section names. Needs node on PATH; skipped without it.
 import 'dart:convert';
 import 'dart:io';
 

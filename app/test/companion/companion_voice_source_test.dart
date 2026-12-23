@@ -1,6 +1,3 @@
-// An external voice: what is sent, what comes back, how loud it is, and the
-// order sentences play in (with the phone's voice standing in when one fails).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -20,7 +17,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 
-/// Interleaved 16-bit PCM: silence followed by a tone at the given channel gains.
 Uint8List _wav({int quiet = 200, int loud = 200, int rate = 16000, List<int> gains = const [1]}) {
   final samples = [
     for (var i = 0; i < rate * quiet ~/ 1000; i++) 0,
@@ -107,7 +103,7 @@ void main() {
 
     test('her mouth stays closed in silence and opens with the voice', () {
       final levels = companionLoudness(_wav())!;
-      expect(levels, hasLength(10)); // 400 ms at 40 ms.
+      expect(levels, hasLength(10));
       expect(levels.take(5), everyElement(0));
       expect(levels.skip(5), everyElement(greaterThan(0.6)));
       expect(levels, everyElement(lessThanOrEqualTo(0.9)));
@@ -426,13 +422,12 @@ void main() {
 
       expect(await refused(Stream.value(utf8.encode('hello, not audio'))), 'not-audio');
       expect(await refused(Stream.fromIterable(List.generate(8, (_) => List.filled(1024 * 1024, 0)))), 'too-large');
-      // The good one is still the one kept, and nothing else is lying around.
       expect(folder.listSync().map((f) => f.uri.pathSegments.last), ['voice-sample.wav']);
     });
 
     test('a preset without its key is not set up; keys stay out of plain preferences', () {
       const settings = CompanionVoiceSettings(source: CompanionVoiceSource.preset, presetKeys: {'openai': 'sk-o'});
-      expect(settings.configured, isFalse); // MiMo is chosen, its key is missing.
+      expect(settings.configured, isFalse);
       expect(jsonEncode(settings.plain()), isNot(contains('sk-o')));
     });
   });
@@ -470,9 +465,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
       try {
         folder.deleteSync(recursive: true);
-      } on FileSystemException {
-        // The system clears temp.
-      }
+      } on FileSystemException catch (_) {}
     });
 
     Future<void> native(String type, String id, {int? start, int? end}) =>
@@ -539,7 +532,6 @@ void main() {
       expect(events.firstWhere((e) => e.id == 'a').loudness, isNotEmpty);
 
       await native('done', 'a');
-      // b couldn't be fetched: the phone's voice reads it, and says so.
       await until(() => calls.any((c) => c.method == 'speak'));
       expect((calls.lastWhere((c) => c.method == 'speak').arguments as Map)['text'], '坏的。');
       expect(events.map((e) => (e.type, e.id)), contains((CompanionVoiceEventType.fallback, 'b')));
@@ -549,7 +541,6 @@ void main() {
       await until(() => calls.where((c) => c.method == 'play').length == 2);
       expect((calls.lastWhere((c) => c.method == 'play').arguments as Map)['id'], 'c');
       await native('done', 'c');
-      // Played files don't stay.
       await until(() => folder.listSync().isEmpty);
     });
 
@@ -674,7 +665,6 @@ void main() {
         expect(calls.map((c) => c.method).where((m) => m != 'stop'), ['ready', 'speak', 'speak']);
         expect(calls.where((c) => c.method == 'speak').map((c) => (c.arguments as Map)['id']), ['a', 'b']);
 
-        // The engine won't take it: no progress will come, so it ends here.
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           channel,
           (call) async => false,
@@ -791,7 +781,7 @@ void main() {
         expect(events.any((e) => e.type == CompanionVoiceEventType.done), isFalse);
         heard.write(text);
         await native('done', id);
-        await native('done', id); // Duplicate receipts can arrive after the next piece is admitted.
+        await native('done', id);
       }
       await until(() => calls.any((c) => c.method == 'play'));
       expect(heard.toString(), long);
@@ -1109,9 +1099,7 @@ void main() {
               request.response.add([1, 0]);
             }
             await request.response.close();
-          } on IOException {
-            // The first capability request may have lost its client.
-          }
+          } on IOException catch (_) {}
         });
         final original = scope.read(deepSeekSpeechProvider);
         Future<DeepSeekSpeech?> observed({DshHttpAbort? abort}) async {
@@ -1156,9 +1144,7 @@ void main() {
           final body = jsonDecode(await utf8.decoder.bind(request).join());
           calls.add(body['text'] as String);
           request.response.write(jsonEncode({'received': body['text']}));
-        } on HttpException {
-          // The first upload is deliberately interrupted.
-        } finally {
+        } on HttpException catch (_) {} finally {
           await request.response.close();
         }
       });
@@ -1196,11 +1182,7 @@ void main() {
         try {
           request.response.add([2, 0]);
           await request.response.close();
-        } on HttpException {
-          // The owning preview can abort the request before any response headers.
-        } on SocketException {
-          // The same boundary is reported as a socket close on some platforms.
-        }
+        } on HttpException catch (_) {} on SocketException catch (_) {}
       });
       final speaker = CompanionSpeaker(CompanionVoice(), http.Client.new, () async => folder, () async => bridge);
       addTearDown(() async {
@@ -1251,7 +1233,6 @@ void main() {
       expect(calls.where((c) => c.method == 'play'), isEmpty);
       expect(calls.map((c) => c.method), contains('stop'));
 
-      // The response already arrived, but the original file write is pending.
       holdFolder = true;
       final writingPreview = speaker.preview(external, '写入中的试听。');
       await folderEntered.future;
@@ -1260,7 +1241,6 @@ void main() {
       expect(await writingPreview, 'cancelled');
       expect(calls.where((c) => c.method == 'play'), isEmpty);
 
-      // Android's first system-voice initialization can also finish after stop.
       final readyEntered = Completer<void>();
       final ready = Completer<bool>();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
@@ -1284,7 +1264,6 @@ void main() {
   });
 }
 
-// Deliberately permits late replies after close, as well as counting transport releases.
 class _VoiceTestClient extends MockClient {
   _VoiceTestClient(super.handler);
 

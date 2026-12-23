@@ -2,11 +2,8 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { RE2JS, RE2JSSyntaxException } from './build/re2js-unicode.mjs';
 
 const escape = character => character.replace(/[\\.*+?()[\]{}|^$]/g, '\\$&');
-// rg's glob engine matches bytes; this bijection keeps one regex scalar per UTF-8 byte.
 const byteString = text => Buffer.from(text, 'utf8').toString('latin1');
 
-// Glob matching is against the current entry. Descendant exclusion is enforced
-// by walking/pruning directories, so an explicit root does not inherit a pruned parent.
 function globRule(pattern, ignoreFile = false) {
   pattern = byteString(pattern);
   while (pattern.endsWith(' ') && !pattern.endsWith('\\ ')) pattern = pattern.slice(0, -1);
@@ -45,7 +42,6 @@ function globRule(pattern, ignoreFile = false) {
         while (i < pattern.length) {
           const c = pattern[i++];
           if (c === ']') { closed = true; break; }
-          // glob classes treat backslash as a member, not as a regex escape.
           if (c === '\\') cls += '\\\\';
           else if (c === '[' || c === '^') cls += '\\' + c;
           else cls += c;
@@ -68,7 +64,6 @@ function globRule(pattern, ignoreFile = false) {
   let regex;
   try { regex = RE2JS.compile('^(?:' + sequence() + ')$', RE2JS.DOTALL); }
   catch (error) {
-    // The search tool classifies glob syntax separately from I/O failures.
     if (!(error instanceof RE2JSSyntaxException)) throw error;
     throw new Error(`rg: error parsing glob: ${error.message}`, { cause: error });
   }
@@ -124,8 +119,6 @@ export async function selectRgFiles(ctx, options, globs, roots, sortByPath = fal
         const stat = await ctx.fs.stat(join(base, '.git'));
         if (!stat.isDirectory && !stat.isFile) throw new Error('rg: .git 不是普通文件或目录');
         value.repo = true;
-        // Worktree/submodule gitdir can lie outside the authorized workspace.
-        // A .git file starts a repository boundary; do not follow its pointer.
         value.git = stat.isDirectory ? await readRules(base, '.git/info/exclude') : [];
       }
       value.rg = [...value.rg, ...await readRules(base, '.rgignore')];
@@ -157,8 +150,6 @@ export async function selectRgFiles(ctx, options, globs, roots, sortByPath = fal
       rules = await context(path);
       entries = ctx.fs.readdirWithFileTypes ? await ctx.fs.readdirWithFileTypes(path) : await Promise.all((await ctx.fs.readdir(path)).map(async name => ({ name, ...await ctx.fs.lstat(join(path, name)) })));
     } catch (error) {
-      // An unreadable directory does not discard files selected elsewhere.
-      // A resource budget still stops the entire traversal below.
       if (!isRgFilesystemError(error)) throw error;
       diagnostic(error);
       return;

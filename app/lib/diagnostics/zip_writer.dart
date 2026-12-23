@@ -1,21 +1,14 @@
-// The smallest ZIP writer the diagnostics bundle needs
-// (deflated or stored entries, UTF-8 names, no ZIP64, no encryption).
-
 import 'dart:convert' show utf8;
 import 'dart:io' show ZLibEncoder;
 import 'dart:typed_data';
 
-/// One file of a [buildZip] archive.
 class ZipEntry {
   const ZipEntry(this.name, this.bytes);
 
-  /// Path inside the archive (`/`-separated, no leading slash).
   final String name;
   final List<int> bytes;
 }
 
-/// A ZIP archive of [entries], each deflated unless that would not shrink
-/// it. [modified] is every entry's time stamp (local time, 2-second steps).
 Uint8List buildZip(List<ZipEntry> entries, {required DateTime modified}) {
   final out = BytesBuilder(copy: false);
   final central = BytesBuilder(copy: false);
@@ -33,7 +26,7 @@ Uint8List buildZip(List<ZipEntry> entries, {required DateTime modified}) {
 
     out.add(
       _header(0x04034b50, [
-        (20, 2), // version needed
+        (20, 2),
         (_utf8Flag, 2),
         (method, 2),
         (time, 2),
@@ -42,7 +35,7 @@ Uint8List buildZip(List<ZipEntry> entries, {required DateTime modified}) {
         (payload.length, 4),
         (data.length, 4),
         (name.length, 2),
-        (0, 2), // extra
+        (0, 2),
       ]),
     );
     out
@@ -51,8 +44,8 @@ Uint8List buildZip(List<ZipEntry> entries, {required DateTime modified}) {
 
     central.add(
       _header(0x02014b50, [
-        (20, 2), // version made by
-        (20, 2), // version needed
+        (20, 2),
+        (20, 2),
         (_utf8Flag, 2),
         (method, 2),
         (time, 2),
@@ -61,11 +54,11 @@ Uint8List buildZip(List<ZipEntry> entries, {required DateTime modified}) {
         (payload.length, 4),
         (data.length, 4),
         (name.length, 2),
-        (0, 2), // extra
-        (0, 2), // comment
-        (0, 2), // disk
-        (0, 2), // internal attributes
-        (0, 4), // external attributes
+        (0, 2),
+        (0, 2),
+        (0, 2),
+        (0, 2),
+        (0, 4),
         (offset, 4),
       ]),
     );
@@ -77,19 +70,18 @@ Uint8List buildZip(List<ZipEntry> entries, {required DateTime modified}) {
     ..add(directory)
     ..add(
       _header(0x06054b50, [
-        (0, 2), // this disk
-        (0, 2), // directory disk
+        (0, 2),
+        (0, 2),
         (entries.length, 2),
         (entries.length, 2),
         (directory.length, 4),
         (directoryOffset, 4),
-        (0, 2), // comment
+        (0, 2),
       ]),
     );
   return out.takeBytes();
 }
 
-/// Names are UTF-8 (general purpose bit 11).
 const _utf8Flag = 0x0800;
 
 Uint8List _header(int signature, List<(int, int)> fields) {
@@ -123,7 +115,6 @@ final Uint32List _crcTable = () {
   return table;
 }();
 
-/// CRC-32 (IEEE 802.3), as ZIP stores it.
 int crc32(List<int> bytes) {
   var crc = 0xFFFFFFFF;
   for (final b in bytes) {

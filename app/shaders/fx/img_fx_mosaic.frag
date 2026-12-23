@@ -1,10 +1,5 @@
 // Portions derived from Libraries.dev Image (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// img-fx, pass 2 of the mosaic (IMGFX_PASS 2 in shaders.ts): every pixel reads
-// its cell's colour from the field image (img_fx_field.frag) and is shaded as a
-// pixel-mosaic cell (u_dotMode 1): vignette, gap mask, highlight wave, edge fade
-// and the fade against the card colour. Output is premultiplied for Flutter.
-// Coordinates follow WebGL: uv origin at the bottom left.
 
 #version 460 core
 
@@ -12,8 +7,8 @@
 
 precision highp float;
 
-uniform vec2 u_size;       // card size, logical px (the shader's CSS px)
-uniform vec2 u_cells;      // mosaic grid (cells along x / y)
+uniform vec2 u_size;
+uniform vec2 u_cells;
 uniform float u_time;
 uniform float u_speed;
 uniform float u_scale;
@@ -26,7 +21,7 @@ uniform float u_edgeFade;
 uniform float u_fadeStr;
 uniform float u_vignette;
 uniform float u_vigOpacity;
-uniform float u_opacity;   // shaderOpacity × strength × the reveal's cross-fade
+uniform float u_opacity;
 uniform vec3 u_cardBg;
 uniform sampler2D u_field;
 
@@ -59,7 +54,6 @@ float snoise(vec2 v) {
   return 130.0 * dot(m, g);
 }
 
-/** Highlight wave weight of the cell centred at cellCenter. */
 float cellHighlight(vec2 cellCenter, float aspect, float t) {
   if (u_highlight <= 0.01 && u_hlScale <= 0.01) return 0.0;
   vec2 cp2 = (cellCenter - 0.5) * u_scale;
@@ -79,12 +73,10 @@ void main() {
 
   vec2 cell = floor(uv * u_cells);
   vec2 cellCenter = (cell + 0.5) / u_cells;
-  // The field image's first row is the top cell row.
   vec3 col = texture(u_field, vec2(cellCenter.x, 1.0 - cellCenter.y)).rgb;
   float hlFactor = cellHighlight(cellCenter, aspect, t);
   vec3 baseCol = col;
 
-  // CSS-pixel distance to the nearest edge.
   vec2 cssCoord = uv * u_size;
   float edgeDistPx = min(min(cssCoord.x, u_size.x - cssCoord.x), min(cssCoord.y, u_size.y - cssCoord.y));
   float vigRangePx = 40.0 * (1.0 + u_vignette * 3.0);

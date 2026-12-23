@@ -1,13 +1,3 @@
-// The capsule row above the composer — ui.json's `composer.quickActions`
-// (docs/design/plugin-seams.md) and the plugins' `composer.actions` in one row.
-// ui.json's come first and in its order; plugins add up to two each, up to eight in all. A tap puts text in
-// the composer or does what the capsule says; nothing is ever sent by it. The
-// row steps aside while a reply is generating (the activity strip takes the
-// place). Last, outside the eight, 「插件」 opens the conversation's plugin
-// sheet (chat_plugins_sheet.dart) while it has something. The chat's own
-// pills (「自动允许中」, 「完全权限」, the generation mode) lead the row, pinned
-// while the capsules scroll: one row above the composer, not two.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show DshGoScope;
@@ -28,50 +18,37 @@ import 'chat_plugins_sheet.dart';
 import 'native_taps.dart';
 import 'rise_reveal.dart';
 
-/// One capsule.
 @immutable
 class CapsuleItem {
   const CapsuleItem({required this.id, required this.label, this.icon, this.source, this.busyKey, required this.onTap});
 
-  /// Stable across rebuilds (`ui:2`, `<package>#<id>`).
   final String id;
   final String label;
   final IconData? icon;
 
-  /// The plugin it comes from (read out with the label).
   final String? source;
 
-  /// The control whose work it shows ([nativeControlKey]); null for one
-  /// that never waits.
   final String? busyKey;
   final VoidCallback onTap;
 }
 
-/// Capsule geometry, shared with the geometry tests.
 abstract final class CapsuleMetrics {
   static const height = 34.0;
 
-  /// Left and right of the content, equal on both sides.
   static const inset = 14.0;
   static const icon = 16.0;
   static const iconGap = 6.0;
 
-  /// Between capsules.
   static const gap = 8.0;
 
-  /// Between the row and the composer (the banners' rhythm).
   static const below = 8.0;
 }
 
-/// A glass capsule: an optional icon and a label, the same air left and
-/// right, the height of the row. At work, its content gives way to a small
-/// ring in the middle: the capsule keeps its size, nothing moves.
 class ComposerCapsule extends ConsumerWidget {
   const ComposerCapsule({super.key, required this.item});
 
   final CapsuleItem item;
 
-  /// The working ring.
   static const ring = 14.0;
 
   @override
@@ -83,7 +60,6 @@ class ComposerCapsule extends ConsumerWidget {
     final key = item.busyKey;
     final work = key == null ? null : ref.watch(nativeWorkOfProvider(key));
     final busy = work != null;
-    // At work on a deferred result: a tap drops it.
     final cancel = work?.cancel;
     final duration = AppMotion.of(context, AppMotion.quick);
     final l10n = context.l10n;
@@ -100,7 +76,6 @@ class ComposerCapsule extends ConsumerWidget {
         tier: GlassTier.chrome,
         stadium: true,
         grouped: true,
-        // Keep the wallpaper visible without Android backdrop sampling artifacts.
         style: ref.watch(operatingSystemProvider) == 'android'
             ? DshSurfaces.of(context).chrome.copyWith(blurSigma: 0)
             : null,
@@ -146,26 +121,15 @@ class ComposerCapsule extends ConsumerWidget {
   }
 }
 
-/// A row of capsules that scrolls sideways when it doesn't fit, fading at
-/// the edge that has more.
-///
-/// The first capsule lines up with the composer's edge, but the scrolling
-/// band reaches [bleed] further on each side (the screen's gutter) and
-/// [shadowRoom] above and below, so the glass shadows are never cut and
-/// capsules slide out under the screen's edge, not the composer's. A
-/// [leading] widget stays put at the left; the band starts after it.
 class ComposerCapsuleRow extends StatelessWidget {
   const ComposerCapsuleRow({super.key, required this.items, this.leading, this.bleed = 12});
 
   final List<CapsuleItem> items;
 
-  /// Pinned before the capsules (the chat's pills), centred on the row.
   final Widget? leading;
 
-  /// How far the band reaches past the row on each side.
   final double bleed;
 
-  /// The chrome glass shadow's reach (blur 24, offset 8).
   static const shadowRoom = 32.0;
 
   @override
@@ -182,7 +146,6 @@ class ComposerCapsuleRow extends StatelessWidget {
                   leading,
                   if (items.isNotEmpty) ...[
                     const SizedBox(width: CapsuleMetrics.gap),
-                    // Under the pinned pills nothing slides: the band starts here.
                     Expanded(child: _band(left: 0)),
                   ],
                 ],
@@ -218,9 +181,6 @@ class ComposerCapsuleRow extends StatelessWidget {
   );
 }
 
-/// The capsules of the composer on screen, in order: ui.json's (commands
-/// only with a conversation open), then each plugin's switched-on ones, at
-/// most [NativeLimits.capsulesTotal].
 List<CapsuleItem> composerCapsules(
   BuildContext context,
   WidgetRef ref, {
@@ -249,15 +209,12 @@ List<CapsuleItem> composerCapsules(
   return items.length > NativeLimits.capsulesTotal ? items.sublist(0, NativeLimits.capsulesTotal) : items;
 }
 
-/// The row on the chat screen. [visible] false (a reply generating, read
-/// only) folds it away; with no capsules and no [leading] it takes no room.
 class ComposerCapsuleBar extends ConsumerStatefulWidget {
   const ComposerCapsuleBar({super.key, required this.sessionId, required this.visible, this.leading});
 
   final String? sessionId;
   final bool visible;
 
-  /// See [ComposerCapsuleRow.leading].
   final Widget? leading;
 
   @override
@@ -265,7 +222,6 @@ class ComposerCapsuleBar extends ConsumerStatefulWidget {
 }
 
 class _ComposerCapsuleBarState extends ConsumerState<ComposerCapsuleBar> {
-  /// The last capsules and pills shown: they stay while the row folds away.
   List<CapsuleItem> _last = const [];
   Widget? _lastLeading;
 
@@ -295,8 +251,6 @@ class _ComposerCapsuleBarState extends ConsumerState<ComposerCapsuleBar> {
       open: open,
       child: _last.isEmpty && _lastLeading == null
           ? const SizedBox(width: double.infinity)
-          // The chat page's pet stands on the row's top edge, above the
-          // capsules (never on them); not while the row sinks.
           : PetPerch(
               kind: PerchKind.plugin,
               active: open,

@@ -1,16 +1,11 @@
 import 'regex_types.dart';
 
-/// Matches `$0`, `$1`, `$<name>` capture references in ST replacement templates.
 final captureReferencePattern = RegExp(r'\$(\d+)|\$<([^>]+)>');
 
 const _elseMarker = '\u0000\u001fELSE\u001f\u0000';
 final _macroAngleNames = RegExp(r'<(USER|BOT|CHAR|GROUP|CHARIFNOTGROUP)>', caseSensitive: false);
 final _macroEscapedBraces = RegExp(r'\\([{}])');
 
-/// Returns true if [text] contains any token that `MacroEngine.expand` can
-/// transform (`{{`, legacy angle-bracket names, escaped braces, or internal
-/// else markers). Strings returning false are guaranteed to be identity under
-/// `MacroEngine.expand` with zero side effects.
 bool hasDisplayMacroSyntax(String text) {
   if (text.contains('{{') || text.contains(_elseMarker)) return true;
   if (text.contains(r'\') && _macroEscapedBraces.hasMatch(text)) return true;
@@ -69,8 +64,6 @@ Object? regexMatchCapture(RegExpMatch match, String input, Match reference) {
     final index = int.tryParse(number);
     if (index == null) return null;
     if (index <= match.groupCount) return match[index];
-    // Preserve ST 1.19's actual callback-argument indexing, not JavaScript's
-    // built-in replacement-string syntax: the next two slots are offset/input.
     if (index == match.groupCount + 1) return match.start;
     if (index == match.groupCount + 2) return input;
     if (index == match.groupCount + 3 && match.groupNames.isNotEmpty) return const RegexNamedGroups();
@@ -80,8 +73,6 @@ Object? regexMatchCapture(RegExpMatch match, String input, Match reference) {
   return match.groupNames.contains(name) ? match.namedGroup(name) : null;
 }
 
-/// Replaces capture references in a pure (macro-free) display template inside
-/// the worker isolate, preserving ST trim semantics and bounded output checks.
 String replacePureDisplayTemplate({
   required String scriptName,
   required String template,

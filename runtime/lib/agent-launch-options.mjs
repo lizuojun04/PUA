@@ -1,10 +1,6 @@
-// Keep protocol subcommands and channel options under the adapter's control.
-// Apply the same extension to both copies and fail the build on upstream drift.
 export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
   for (const [from, to] of [
-    // Built-in adapters used a local picture count in addition to their byte
-    // budgets. Keep a numeric capability for clients without imposing a count.
     ...[[5, 20], [20, 20], [5, 8]].map(([mb, count]) => {
       const field = `maxImageBytes: ${mb} * 1024 * 1024,\n  maxImagesPerMessage: `;
       return [field + count + ',', field + 'Number.MAX_SAFE_INTEGER,'];
@@ -17,9 +13,8 @@ export function withLaunchOptions(bundle) {
     config => codexAuthRoute(config, env).firstParty, host.debug);
   let hub = shared?.hub ?? acquireCodexHub(settings, deps);
   let release = shared?.release ?? hub.retain();`],
-    ['catalogSource: catalogSource(settings.env, hub.info?.codexHome),', 'sharedSandbox: shared?.sandbox,\n      catalogSource: catalogSource(settings.env, hub.info?.codexHome),'],
-    // An idle or restored thread may never receive a limits notification. Read
-    // once without submitting a command or delaying the first frame.
+    ['catalogSource: catalogSource(settings.env, hub.info?.codexHome),', 'sharedDaemon: hub === shared?.hub,\n      sharedSandbox: shared?.sandbox,\n      catalogSource: catalogSource(settings.env, hub.info?.codexHome),'],
+    ['if (busy) await input.interrupt(false)', 'if (busy && !deps.sharedDaemon) await input.interrupt(false)'],
     ['const accountUsage = deps.auth?.source !== "channel";',
       `const accountUsage = deps.auth?.source !== "channel";
   let limitsUpdated = false;`],
@@ -59,7 +54,6 @@ export function withLaunchOptions(bundle) {
   return withCodexMaintenance(source);
 }
 
-// The Host queries the native daemon with the same proxy and handshake as resume.
 export function withCodexMaintenance(source) {
   const marker = '    fingerprint,\n    get diagnostics()';
   if (source.split(marker).length !== 2 || !source.includes('function acquireCodexHub('))

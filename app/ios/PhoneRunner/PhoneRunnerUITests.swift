@@ -16,11 +16,7 @@ private enum PhoneRunnerDiagnostic {
   }
 }
 
-/// Structured cross-app phone control for the local engine, served by a long-lived UI test.
-/// The Mac path discovers its loopback endpoint through the existing App Group file.
-/// The opt-in on-device owner receives an encrypted endpoint over testmanagerd instead.
 final class PhoneRunnerUITests: XCTestCase {
-  /// The last thing XCTest objected to. A failure inside an action must not end the server.
   static var lastIssue: String?
   private var serving = false
 
@@ -38,13 +34,11 @@ final class PhoneRunnerUITests: XCTestCase {
   }
 
   override func record(_ issue: XCTIssue) {
-    // Not starting at all is a real failure, and should look like one.
     guard serving else { return super.record(issue) }
     PhoneRunnerUITests.lastIssue = issue.compactDescription
   }
 }
 
-// MARK: - The server
 
 final class PhoneServer {
   private static let bodyLimit = PhoneRunnerHTTPEnvelope.bodyLimit
@@ -54,8 +48,6 @@ final class PhoneServer {
   private let token: String
   private let bootstrap: (runId: String, publicKey: String)?
   private let handle: (String, [String: Any], PhoneRunnerCallContext) -> [String: Any]
-  /// XCTest spins the main run loop while it works, so a request arriving during one action
-  /// would run inside it. They wait their turn here instead. Main thread only.
   private var jobs: [() -> Void] = []
   private var running = false
 
@@ -71,7 +63,6 @@ final class PhoneServer {
         let runId = environment[PhoneRunnerHandshake.runIdEnvironment], UUID(uuidString: runId) != nil else {
         throw CocoaError(.fileReadCorruptFile)
       }
-      // Validate before starting; a malformed opt-in must never fall back to a plaintext file.
       _ = try PhoneRunnerHandshake.seal(PhoneRunnerEndpoint(port: 1, token: credential, runId: runId), publicKeyBase64: key)
       bootstrap = (runId, key)
     } else {
@@ -96,8 +87,6 @@ final class PhoneServer {
           let encrypted = try PhoneRunnerHandshake.seal(endpoint, publicKeyBase64: bootstrap.publicKey)
           PhoneRunnerDiagnostic.write("endpoint sealed")
           DispatchQueue.main.async {
-            // The paired testmanagerd channel carries this activity to the app's native owner.
-            // Its title is encrypted; neither a bearer nor a private key enters the test log.
             XCTContext.runActivity(named: PhoneRunnerHandshake.activityPrefix + encrypted) { _ in }
             PhoneRunnerDiagnostic.write("readiness activity sent")
           }
@@ -112,7 +101,6 @@ final class PhoneServer {
     listener.start(queue: queue)
   }
 
-  /// A test run on the Simulator has no signing, and so no App Group, and says where instead.
   private static func directory() throws -> URL {
     if let path = ProcessInfo.processInfo.environment["DSH_PHONE_RUNNER_DIR"] {
       return URL(fileURLWithPath: path, isDirectory: true)
@@ -171,8 +159,6 @@ final class PhoneServer {
     }
   }
 
-  /// A peer close is observable only once Network reports it. Reject extra
-  /// pipelined bytes as well: this connection has exactly one authenticated job.
   private func watchDisconnect(_ connection: NWConnection, cancellation: PhoneRunnerCallCancellation) {
     connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { [weak self] data, _, finished, error in
       if finished || error != nil || data?.isEmpty == false { cancellation.cancel() }
@@ -182,13 +168,11 @@ final class PhoneServer {
 
   private typealias Request = PhoneRunnerHTTPEnvelope.Request
 
-  /// Nil until the whole request has arrived.
   private static func parse(_ data: Data) -> Request? {
     PhoneRunnerHTTPEnvelope.parse(data)
   }
 
   private func answer(_ request: Request, on connection: NWConnection, cancellation: PhoneRunnerCallCancellation) {
-    // A web page can reach loopback too, and it can't help saying where it's from.
     guard request.headers["origin"] == nil, Self.same(request.headers["authorization"] ?? "", "Bearer " + token) else {
       return respond(connection, status: 401, ["ok": false, "error": "unauthorized"])
     }
@@ -247,9 +231,7 @@ final class PhoneServer {
   }
 }
 
-// MARK: - The tools
 
-/// The phone tools of Android's catalog, the same names and arguments. Main thread only.
 final class PhoneTools {
   private struct Element {
     let frame: CGRect
@@ -259,7 +241,6 @@ final class PhoneTools {
     let value: String
     let placeholder: String
     var secure: Bool { type == .secureTextField }
-    /// XCTest reports an empty field's value as its placeholder.
     var shownText: String { !placeholder.isEmpty && value == placeholder ? "" : value }
   }
 
@@ -292,8 +273,6 @@ final class PhoneTools {
       switch method {
       case "apps": result = apps(params)
       case "open", "activate":
-        // Same resolver as the protected open implementation. Refuse a known
-        // CoreDevice-only destination BEFORE its first app.activate().
         if let wanted = params["app"] as? String, !wanted.isEmpty,
           let identifier = PhoneRunnerAppCatalog.bundleID(for: wanted)
             ?? PhoneRunnerAppCatalog.bundleID(for: wanted, apps: allApps()) {
@@ -314,8 +293,6 @@ final class PhoneTools {
           }
           try context.check()
           lastOpened = identifier
-          // No screenshot/remember/invalidate here: an input still needs the
-          // exact original observation and fresh validation after returning.
           result = ["text": "已返回本次批准的目标应用。", "appBundleID": identifier]
         } else { result = try open(params) }
       case "screen": result = try screen(params)
@@ -352,12 +329,9 @@ final class PhoneTools {
     return result
   }
 
-  // MARK: Which app
 
   private func allApps() -> [[String: String]] {
     if installed.isEmpty {
-      // iOS can deny LaunchServices enumeration to a development-signed test.
-      // A setup-time inventory remains local to the helper's data container.
       if let root = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
         let data = try? Data(contentsOf: root.appendingPathComponent("dsh-app-catalog.json")),
         data.count <= 1024 * 1024,
@@ -372,8 +346,6 @@ final class PhoneTools {
     return installed
   }
 
-  /// The app on screen. The list of active apps can lag, so each is asked: an app in the
-  /// background has no window, and querying one is how XCTest ends up spinning.
   private func frontApplication() throws -> Application {
     guard let context = activeContext else { throw PhoneRunnerObservationError.invalid }
     try context.check()
@@ -382,8 +354,6 @@ final class PhoneTools {
     if active.isEmpty { candidates += allApps().compactMap { $0["id"] } }
     var seen = Set<String>()
     var foreground: [Application] = []
-    // A PiP owner can be reported foreground alongside the app underneath.
-    // Its video is a control overlay, never this task's target application.
     for identifier in candidates where identifier != Self.springBoard
       && identifier != context.controllerBundleID
       && identifier != Bundle.main.bundleIdentifier && seen.insert(identifier).inserted {
@@ -428,7 +398,6 @@ final class PhoneTools {
     return try screen([:])
   }
 
-  // MARK: Reading
 
   private func context(input: Bool = false) throws -> PhoneRunnerCallContext {
     guard let context = activeContext else { throw PhoneRunnerObservationError.invalid }
@@ -478,14 +447,11 @@ final class PhoneTools {
       if consume { inputBinding = (original, record.frame) }
       return record
     } catch {
-      // A failed final check must not return the matching input ticket.
       if consume, observation.latest?.screen == screen { observation.invalidate(); observedApplication = nil }
       throw error
     }
   }
 
-  /// Internal RPC only. Reading this acknowledgement does not consume the
-  /// observation: the actual method must capture and check again before acting.
   private func validate(_ params: [String: Any]) throws -> [String: Any] {
     guard Set(params.keys) == ["screen"], let screen = params["screen"] as? String else {
       throw PhoneRunnerObservationError.invalid
@@ -495,15 +461,12 @@ final class PhoneTools {
       "appBundleID": record.frame.appBundleID]
   }
 
-  /// A compound method may intentionally change pixels, but it never gains a
-  /// second app, direction or deadline by doing so.
   private func inputApplication() throws -> Application {
     let context = try context(input: true)
     guard let binding = inputBinding else { throw PhoneRunnerObservationError.stale }
     let current = try frontApplication()
     guard current.identifier == binding.application.identifier,
       binding.application.app.state == .runningForeground else { throw PhoneRunnerObservationError.app }
-    // Flat or unknown: the interface keeps the orientation the bound frame was checked in.
     let reading = XCUIDevice.shared.orientation.rawValue
     let direction = (1...4).contains(reading) ? reading : binding.frame.orientation
     guard direction == binding.frame.orientation else {
@@ -513,8 +476,6 @@ final class PhoneTools {
     return binding.application
   }
 
-  /// Just after an action a push or a flashing scroll indicator may still be moving. Read again a
-  /// couple of times before refusing; only a picture that held still across the snapshot is kept.
   private func stillScreen() throws -> (before: Captured, root: XCUIElementSnapshot, after: Captured) {
     for attempt in 1...3 {
       do {
@@ -522,10 +483,8 @@ final class PhoneTools {
         let root = try before.application.app.snapshot()
         let after = try capture(input: false)
         if before.frame.matches(after.frame) { return (before, root, after) }
-        // Numbers only, for working out what moves on a real screen; never pixels or text.
         print("[phone-runner] frame changed (read \(attempt) of 3): \(before.frame.difference(after.frame))")
       } catch PhoneRunnerObservationError.app where attempt < 3 {
-        // Going home or opening an app: which app is in front is itself still changing.
         print("[phone-runner] front app changing (read \(attempt) of 3)")
       }
       if attempt < 3 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)) }
@@ -541,8 +500,6 @@ final class PhoneTools {
     serial += 1
     var found: [Int: Element] = [:]
     var lines: [String] = []
-    // Even image=false takes local original screenshots. Only the explicit
-    // image flag authorizes adding image bytes to the model-facing response.
     let screenshot = after.image
     let bounds = screenshot.size
     measured = (screenSizeKey(showing: app), bounds)
@@ -563,8 +520,6 @@ final class PhoneTools {
     return result
   }
 
-  /// Finding out costs a whole screenshot, and every action ends by reading the screen. The answer
-  /// only changes with the app in front or the way the phone is held.
   private func screenSizeKey(showing app: XCUIApplication) -> String {
     "\(app.identifierForDisplay)|\(XCUIDevice.shared.orientation.rawValue)"
   }
@@ -584,7 +539,6 @@ final class PhoneTools {
     let frame = node.frame
     if !frame.isEmpty, frame.intersects(bounds) {
       let type = node.elementType
-      // A password's value never leaves this process, not even as its length.
       let value = type == .secureTextField ? "" : (node.value as? String ?? node.value.map { "\($0)" } ?? "")
       let label = node.label.isEmpty ? node.placeholderValue ?? node.title : node.label
       if Self.worthShowing(type, label: label, value: value) {
@@ -641,7 +595,6 @@ final class PhoneTools {
     }
   }
 
-  /// Text gathered over several screens, for reading a long list once.
   private func collect(_ params: [String: Any]) throws -> [String: Any] {
     let pages = min(max(params["max_pages"] as? Int ?? 10, 1), 30)
     let frame: CGRect?
@@ -687,7 +640,6 @@ final class PhoneTools {
     return ["text": prefix + gathered.joined(separator: "\n")]
   }
 
-  // MARK: Acting
 
   private func element(_ params: [String: Any]) throws -> Element {
     guard params["screen"] as? String == "s\(serial)" else {
@@ -699,7 +651,6 @@ final class PhoneTools {
 
   private func touch(_ point: CGPoint, seconds: TimeInterval = 0.05) {
     if PhoneRunnerSupport.touch(at: point, seconds: seconds) { return }
-    // Public, and it waits for the app to settle first.
     let origin = XCUIApplication(bundleIdentifier: Self.springBoard).coordinate(withNormalizedOffset: .zero)
     let target = origin.withOffset(CGVector(dx: point.x, dy: point.y))
     if seconds > 0.2 { target.press(forDuration: seconds) } else { target.tap() }
@@ -710,7 +661,6 @@ final class PhoneTools {
     do {
       return try screen([:])
     } catch PhoneRunnerObservationError.changed, PhoneRunnerObservationError.app {
-      // The action itself went through; saying it stopped would invite doing it twice.
       throw ToolError("这一步已经做了，但屏幕还在变化，没有读到稳定的画面。请重新 screen 核对结果，不要重复这一步。")
     }
   }
@@ -734,7 +684,6 @@ final class PhoneTools {
     guard x.isFinite, y.isFinite, x >= 0, y >= 0, x < Double(metrics.width), y < Double(metrics.height) else {
       throw ToolError("坐标不在这张截图内，没有点击。")
     }
-    // Recheck the original pixels, retaining the exact approved image's scale.
     try validateObservation(params["observation"] as? String, consume: true)
     _ = try inputApplication()
     touch(CGPoint(x: CGFloat(x) / metrics.scale, y: CGFloat(y) / metrics.scale))
@@ -756,23 +705,17 @@ final class PhoneTools {
     _ = try inputApplication()
     touch(CGPoint(x: target.frame.midX, y: target.frame.midY))
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
-    // Seen empty in the observation: a focused field that then reports no value at all is empty too.
     let seenEmpty = target.shownText.isEmpty
     let initial = try preparedTextInput(target, unreportedIsEmpty: seenEmpty)
     guard initial.value == target.shownText, initial.value.count <= 1024 else {
       throw ToolError("输入焦点中的原值与观察不一致，没有继续输入；请重新 screen。")
     }
     if !initial.raw.isEmpty {
-      // Everything the field shows goes, the placeholder too: deleting in an empty field does
-      // nothing, and text that happens to equal the placeholder still has to go.
       _ = try inputApplication()
       initial.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: initial.raw.count))
       try checkTypingResult()
     }
     let cleared = try preparedTextInput(target, unreportedIsEmpty: seenEmpty && initial.value.isEmpty)
-    // A partly deleted string is not proof of empty; the field's own placeholder is how XCTest
-    // reports an empty field. A field that reports no value is only taken as empty where it was
-    // seen empty, and then what it holds afterwards has to be exactly the new text.
     guard cleared.value.isEmpty else {
       throw ToolError("未能确证原内容已清空，没有写入新文字；请核对屏幕并用 handoff。")
     }
@@ -786,7 +729,6 @@ final class PhoneTools {
       do {
         read = try preparedTextInput(target, unreportedIsEmpty: false)
       } catch {
-        // The text has gone in by now. Whatever stops the read, the model must not type it again.
         print("[phone-runner] no readback after typing: \(error)")
         throw ToolError("文字已经输入，但没能读回输入框核对；请重新 screen 核对，不要重复输入。")
       }
@@ -807,11 +749,6 @@ final class PhoneTools {
     return try settled()
   }
 
-  /// Each new typing primitive gets fresh pixels around its AX focus snapshot.
-  /// This is intentionally conservative when a keyboard, clock or caret moves.
-  /// No absence of a sensitive hint proves that an arbitrary field is safe.
-  /// Focus moves a field and brings up the keyboard; a picture still moving is read again
-  /// rather than refused at once. Every read checks the whole binding again.
   private typealias TextRead = (app: XCUIApplication, value: String, raw: String, unreported: Bool)
 
   private func preparedTextInput(_ target: Element, unreportedIsEmpty: Bool) throws -> TextRead {
@@ -853,8 +790,6 @@ final class PhoneTools {
         throw ToolError("无法把当前输入焦点绑定到观察中的目标，没有继续输入；请重新 screen。")
       }
       if snapshot.frame != target.frame {
-        // Focus often moves or narrows a field: a Cancel button appears, or the keyboard lifts a
-        // bottom search bar. Then only the one field of this type and label in the app will do.
         let peers = app.descendants(matching: target.type)
           .matching(NSPredicate(format: "label == %@ OR placeholderValue == %@", label, label))
         guard !label.isEmpty, peers.count == 1 else {
@@ -868,9 +803,6 @@ final class PhoneTools {
       raw = reported
       unreported = false
     } else if snapshot.value == nil, unreportedIsEmpty {
-      // Contacts' search field, focused and empty, reports neither "" nor its placeholder but
-      // no value at all. The caller only allows this for a field it saw empty, and reads back
-      // the whole new text after typing.
       print("[phone-runner] focused field reports no value (placeholder \(snapshot.placeholderValue?.count ?? 0) characters)")
       raw = ""
       unreported = true
@@ -904,7 +836,6 @@ final class PhoneTools {
     let reach = (direction == "up" || direction == "down" ? area.height : area.width) * 0.3
     let vector: CGVector
     switch direction {
-    // "Scroll down" brings up what's below, so the finger moves up.
     case "down": vector = CGVector(dx: 0, dy: -reach)
     case "up": vector = CGVector(dx: 0, dy: reach)
     case "right": vector = CGVector(dx: -reach, dy: 0)
@@ -948,7 +879,6 @@ final class PhoneTools {
         _ = try inputApplication()
         button.tap()
       } else {
-        // The edge swipe most screens answer to.
         let height = latest.frame.pointSize.height
         try validateObservation(params["screen"] as? String, consume: true)
         _ = try inputApplication()
@@ -969,7 +899,6 @@ final class PhoneTools {
 }
 
 extension XCUIApplication {
-  /// `description` is all there is without private API, and it names the bundle.
   fileprivate var identifierForDisplay: String {
     let text = description
     if let start = text.range(of: "'"), let end = text.range(of: "'", range: start.upperBound..<text.endIndex) {

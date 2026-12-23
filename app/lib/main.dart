@@ -28,19 +28,11 @@ Future<void> _startApp() async {
   if (!frameProbeEnabled) SteadyFrameBinding();
   WidgetsFlutterBinding.ensureInitialized();
   appErrorCapture.install();
-  // The first frame is already in the chosen language (设置 → 语言), and is the launch
-  // window's own picture (启动画面, lib/launch/launch_state.dart).
   await Future.wait([AppLanguageController.load(), LaunchController.begin(), LocalPaths.load()]);
-  // MIT / OFL notices must ship with the APK, not just the sources.
-  // 声音与触感: the stored choices and the launch sound first; the remaining 16 WAVs
-  // and shader warmups defer until after the first frame / launch settles.
   unawaited(Feel.load(deferRest: true));
   registerThirdPartyLicenses();
   registerFontLicenses();
-  // Edge-to-edge with transparent system bars; pages refine the icon brightness
-  // through AnnotatedRegion(dshSystemOverlay(...)).
   if (isDesktop) {
-    // No system bars to colour; the window is set up (frameless, remembered place, tray) first.
     await DesktopWindow.instance.init();
   } else {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -60,8 +52,6 @@ Future<void> _startApp() async {
 void _scheduleDeferredWarmup() {
   void runWarmup() {
     unawaited(Feel.loadRestSounds());
-    // The effects' shaders load off the launch path so the first wave or metal
-    // word is ready without contending with cold start or the whale motion.
     unawaited(DistortionWave.precache());
     unawaited(MetalShader.load());
   }

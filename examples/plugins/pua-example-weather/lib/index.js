@@ -1,8 +1,3 @@
-// pua-example-weather: one tool, `weather_forecast`. The model reads the
-// text from `render`; the pua app draws `presentationMeta`'s
-// "pua/view" as a native card. Nothing else is needed: no bridge, no
-// manifest, and it works on every host (the card is stored with the tool
-// result in the conversation log).
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { fetchForecast } from './open-meteo.js'
 import { forecastText, forecastView } from './view.js'
@@ -12,15 +7,8 @@ export const inject = ['tools']
 
 const nullableNumber = { oneOf: [{ type: 'number' }, { type: 'null' }] }
 
-/** Limit for a tool card: it is written into the conversation log. */
 const CARD_MAX_BYTES = 8 * 1024
 
-/**
- * Wrap a view builder for `presentationMeta`. DSH fails the whole tool call
- * when presentationMeta throws or returns anything that is not lossless JSON
- * (undefined, NaN, Infinity, -0), so: catch, round-trip through JSON, cap the
- * size, and fall back to no card. Same as `toolCard()` in @pua/plugin-kit.
- */
 function toolCard(build) {
   return (args, value) => {
     try {

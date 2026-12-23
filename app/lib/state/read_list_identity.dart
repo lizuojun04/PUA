@@ -16,8 +16,6 @@ import 'hosts_state.dart';
 import 'read_list_epoch.dart';
 import 'settings_state.dart';
 
-/// The source of a *display* snapshot. No endpoint token, password, header or
-/// credential value is retained. The format version separates future DTOs.
 class ReadListIdentity {
   const ReadListIdentity(this.digest);
 
@@ -32,8 +30,6 @@ class ReadListIdentity {
   int get hashCode => digest.hashCode;
 }
 
-/// Resolve the real root asynchronously. An absent/unknown root is not an
-/// identity. Installation changes retry the resolution; start/stop does not.
 final localReadListRootProvider = FutureProvider<String?>((ref) async {
   ref.watch(
     localRuntimeProvider.select(
@@ -84,8 +80,6 @@ typedef _ReadListMux = ({DshConnectionState state, MuxGeneration? generation});
 
 final _readListMuxProvider = StreamProvider.autoDispose.family<_ReadListMux, DshClient>(
   (ref, client) => Stream.multi((controller) {
-    // Subscribe and sample without an await gap; a lost state must not be
-    // missed between the initial value and the following events.
     final sub = client.mux.states.listen(
       (_) => controller.addSync((state: client.mux.state, generation: client.mux.generation)),
       onError: controller.addErrorSync,
@@ -96,9 +90,6 @@ final _readListMuxProvider = StreamProvider.autoDispose.family<_ReadListMux, Dsh
   }),
 );
 
-/// A previous connection carried through AsyncLoading is not a live source.
-/// In particular, an unknown SSH selection can fall back to the local engine
-/// in activeConnectionProvider; that fallback never qualifies for this cache.
 HostConnection? readListConnection(AsyncValue<HostConnection?> value, HostRef selected) {
   if (value.isLoading || value.hasError) return null;
   final connection = value.value;
@@ -107,9 +98,6 @@ HostConnection? readListConnection(AsyncValue<HostConnection?> value, HostRef se
   return connection;
 }
 
-/// RemoteConnectionController can retain its last client during reconnect.
-/// Observed mux loss therefore revokes the *live display authority* too.
-/// Listening to states does not open/start a client or the local engine.
 final readListLiveConnectionProvider = Provider<HostConnection?>((ref) {
   final connection = readListConnection(ref.watch(activeConnectionProvider), ref.watch(activeHostProvider));
   if (connection == null) return null;
@@ -126,13 +114,7 @@ final readListIdentityProvider = Provider<ReadListIdentity?>((ref) {
   final selected = ref.watch(activeHostProvider);
   final epoch = ref.watch(readListCredentialEpochProvider);
   final connection = readListConnection(ref.watch(activeConnectionProvider), selected);
-  // Host credential events cover writes from other clients while connected.
-  // Offline external changes are unknowable: cached rows remain explicitly
-  // stale/read-only and expire, rather than claiming current authorization.
   if (connection != null) {
-    // A ready generation can change without changing the client/API object or
-    // retained account display fields. Its identity proof must recompute now,
-    // before a model response can be stamped with the old account's key.
     ref.watch(_readListMuxProvider(connection.client));
     final sub = connection.client.hostEvents.listen((event) {
       if (event is CredentialUpdatedEvent || event is UnknownHostEvent && event.event == 'credentials/record-updated') {
@@ -159,8 +141,6 @@ final readListIdentityProvider = Provider<ReadListIdentity?>((ref) {
       final root = ref.watch(localReadListRootProvider).value;
       if (resetting || !loaded || root == null || version == null || version.isEmpty) return null;
       if (!ref.watch(settingsProvider.select((s) => s.loaded))) return null;
-      // AccountController deliberately keeps the last known login across a
-      // process disconnect. Unknown identities are never inferred as signed out.
       final account = ref.watch(accountProvider);
       final accountController = ref.read(accountProvider.notifier);
       if (connection == null
@@ -186,7 +166,6 @@ final readListIdentityProvider = Provider<ReadListIdentity?>((ref) {
         epoch,
       ]);
     case HostKind.computer:
-      // Nothing here vouches for who the lists belong to; they are read afresh.
       return null;
     case HostKind.ssh:
       final hosts = ref.watch(hostsProvider);

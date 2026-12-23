@@ -46,8 +46,6 @@ for module in sorted((ROOT / 'runtime/ohos/linux').glob('*.mjs')):
     shutil.copy2(module, source / module.name)
 shutil.copytree(ROOT / 'runtime/ohos/net', output / 'source/runtime/ohos/net')
 shutil.copytree(assets, source / 'assets')
-# Host-side fixture preparation only. No symlink operation is enabled in the
-# constrained child, and the locked dependency prefix is never modified.
 (output / 'node_modules').symlink_to(args.dsh_prefix.resolve() / 'node_modules', target_is_directory=True)
 shutil.copy2(HERE / 'guest-control.mjs', output / 'guest-control.mjs')
 auth_path = args.dsh_prefix.resolve() / 'node_modules/@deepseek-ai/dsh-client-connection/lib/index.js'

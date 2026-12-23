@@ -18,7 +18,6 @@ import '../common/smooth_size.dart';
 import '../onboarding/onboarding_scaffold.dart';
 import '../common/brief_notice.dart';
 
-/// Opens a Platform page (top-up, usage) the same way sign-in does.
 Future<void> openAccountLink(BuildContext context, WidgetRef ref, String url) async {
   final l10n = context.l10n;
   final uri = Uri.tryParse(url);
@@ -29,8 +28,6 @@ Future<void> openAccountLink(BuildContext context, WidgetRef ref, String url) as
   }
 }
 
-/// Round profile picture; falls back to the name's first character, or a
-/// person glyph when only a masked phone/email is known.
 class AccountAvatar extends StatelessWidget {
   const AccountAvatar({super.key, this.profile, this.size = 56});
 
@@ -81,13 +78,11 @@ class AccountAvatar extends StatelessWidget {
   }
 }
 
-/// Halo, title and one calm sentence for a running (or just finished) sign-in.
 class SignInStatus extends StatelessWidget {
   const SignInStatus({super.key, required this.state, this.succeeded = false, this.haloSize = 132});
 
   final AccountState state;
 
-  /// Show the brief "登录成功" beat before the caller moves on.
   final bool succeeded;
   final double haloSize;
 
@@ -181,9 +176,6 @@ class SignInStatus extends StatelessWidget {
   }
 }
 
-/// The standard size animation, as [SmoothSize] (a zero-duration
-/// AnimatedSize re-dirties itself during layout and throws under the
-/// onboarding's IntrinsicHeight when "remove animations" is on).
 class _MaybeSmoothSize extends StatelessWidget {
   const _MaybeSmoothSize({required this.child});
 
@@ -197,8 +189,6 @@ class _MaybeSmoothSize extends StatelessWidget {
   }
 }
 
-/// Actions under [SignInStatus]: reopen / copy the link while the browser step
-/// is pending, and always a way out.
 class SignInActions extends ConsumerWidget {
   const SignInActions({super.key, required this.state});
 
@@ -250,7 +240,6 @@ class SignInActions extends ConsumerWidget {
   }
 }
 
-/// Inline, dismissible explanation of the last failed sign-in.
 class SignInFailureCard extends ConsumerWidget {
   const SignInFailureCard({super.key, required this.failure});
 
@@ -296,10 +285,6 @@ class SignInFailureCard extends ConsumerWidget {
   }
 }
 
-/// Settings row for the DeepSeek account: avatar, name and masked contact when
-/// signed in, otherwise a sign-in prompt. Opens [AccountPage].
-///
-/// Place it inside a `SheetGroup`, for example as the first row of "模型与密钥".
 class AccountTile extends ConsumerWidget {
   const AccountTile({super.key});
 
@@ -343,7 +328,6 @@ class AccountTile extends ConsumerWidget {
         leading = const _TileIcon();
         value = Text(l10n.engineAccountSignedOut, style: TextStyle(color: colors.textTertiary));
       case AccountPhase.unknown:
-        // Engine not connected yet: don't claim either way.
         title = l10n.engineAccountDeepSeek;
         subtitle = l10n.engineAccountNoKeyNeeded;
         leading = const _TileIcon();
@@ -403,7 +387,6 @@ class AccountTile extends ConsumerWidget {
   }
 }
 
-/// Same 32dp round tinted glyph as the other settings rows.
 class _TileIcon extends StatelessWidget {
   const _TileIcon();
 
@@ -411,7 +394,6 @@ class _TileIcon extends StatelessWidget {
   Widget build(BuildContext context) => const SettingsIcon(AppIcons.account);
 }
 
-/// Three plain facts about account sign-in, on the account page and in onboarding.
 class AccountFacts extends StatelessWidget {
   const AccountFacts({super.key});
 

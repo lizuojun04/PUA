@@ -1,9 +1,3 @@
-// 技能 › 「在对话里用」 / 「新对话里用」. Both put `/name ` into a composer
-// (the official client applies a skill by its literal text) and go back to
-// the chat; a project skill takes the new conversation into its workspace.
-// Goldens: the skill sheet, light and dark. Regenerate with
-// `flutter test --update-goldens test/features/skill_use_test.dart`.
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/agents_state.dart';
 import 'package:dsh_app/state/composer_insert.dart';
@@ -87,7 +81,6 @@ List<Override> _overrides({bool subagent = false, String? selected}) => [
   workspacePrefsProvider.overrideWith(() => _Prefs(selected)),
 ];
 
-/// The chat (a stand-in) with the skill page pushed over it.
 Future<ProviderContainer> _open(
   WidgetTester tester, {
   bool subagent = false,
@@ -125,10 +118,8 @@ void main() {
       expect(fresh.width, moreOrLessEquals(here.width, epsilon: 0.5));
       expect(fresh.top, here.top);
       expect(here.left - fresh.right, moreOrLessEquals(12, epsilon: 0.5));
-      // Mirror insets: both edges on the sheet gutter.
       expect(fresh.left, moreOrLessEquals(kSheetGutter, epsilon: 0.5));
       expect(390 - here.right, moreOrLessEquals(kSheetGutter, epsilon: 0.5));
-      // No copy button.
       expect(find.textContaining('复制'), findsNothing);
     });
 
@@ -164,7 +155,6 @@ void main() {
       expect(find.byType(SkillsPage), findsNothing);
       expect(find.text('聊天'), findsOneWidget);
       expect(container.read(composerInsertProvider), ComposerInsert.skill('pdf', sessionId: 's1'));
-      // The drawer's workspace is left alone.
       expect(container.read(workspacePrefsProvider).selected, isNull);
     });
 

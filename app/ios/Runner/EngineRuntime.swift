@@ -65,7 +65,6 @@ struct RuntimeManifest: Codable {
     {
       return false
     }
-    // Native code lives in the signed bundle, never in writable data.
     return path.range(of: #"(\.node|\.so(\.[0-9]+)*|\.dylib)$"#, options: [.regularExpression, .caseInsensitive]) == nil
   }
 
@@ -74,8 +73,6 @@ struct RuntimeManifest: Codable {
   }
 }
 
-/// The bundled archive: the fixed ZIP32 profile compose-runtime.py writes, not a general
-/// extractor. The first member is a Stored manifest and the rest are Deflate.
 final class RuntimeArchive {
   private struct Entry {
     let flags: UInt16
@@ -97,7 +94,6 @@ final class RuntimeArchive {
   init(url: URL) throws {
     let bytes: Data
     do {
-      // Mapped: the pages are file-backed, so a 50 MB archive doesn't count against the app.
       bytes = try Data(contentsOf: url, options: .alwaysMapped)
     } catch {
       throw EngineFailure("ios_payload_missing", "App 里没有运行时载荷。")
@@ -145,7 +141,6 @@ final class RuntimeArchive {
       } else {
         guard name.hasPrefix("files/"), method == 8 else { throw invalid }
       }
-      // Every local header too: no hidden prefix, gaps, duplicate records or extras.
       guard headerOffset + 30 + nameLength <= directoryOffset, u32(headerOffset) == 0x0403_4b50,
         u16(headerOffset + 6) == Int(flags), u16(headerOffset + 8) == Int(method),
         u32(headerOffset + 18) == packedSize, u32(headerOffset + 22) == size,
@@ -178,8 +173,6 @@ final class RuntimeArchive {
     self.entries = entries
   }
 
-  /// Inflates a member to `target`. The installer checks the digest afterwards; this
-  /// checks size and that no native code gets into writable data.
   func extract(_ file: RuntimeFile, to target: URL) throws {
     guard let entry = entries["files/" + file.path], entry.size == file.size else {
       throw EngineFailure("ios_archive_invalid", "随包运行时归档缺少清单中的文件。")
@@ -236,9 +229,6 @@ final class RuntimeArchive {
   }
 }
 
-/// Fixed code directory, a journal of what the install owns, and one atomic replace per
-/// file: an upgrade writes only what changed, and an interrupted one refuses to start
-/// until it has finished.
 final class RuntimeInstaller {
   private struct Journal: Codable {
     let schema: Int
@@ -296,8 +286,6 @@ final class RuntimeInstaller {
       schema: 1, runtimeVersion: manifest.runtimeVersion, ownedPaths: Array(owned), stagingHashes: Array(staged))
     try JSONEncoder().encode(journal).write(to: journalURL, options: .atomic)
 
-    // An upgrade can turn a file into a directory or the other way round, so what's gone
-    // takes its emptied parents with it. rmdir stops at anything this install doesn't own.
     let current = Set(manifest.files.map(\.path))
     for path in owned.lazy.filter({ !current.contains($0) }).sorted(by: { $0.count > $1.count }) {
       let file = root.appendingPathComponent(path)
@@ -363,8 +351,6 @@ final class RuntimeInstaller {
   }
 }
 
-/// Strips legacy DSH 0.2.x config keys removed (`z.never()`) or deprecated (`agent-loop.agents`)
-/// in DSH 0.3.0-rc.2 from user `cordis.patch.yml` layers before launch so installed runtimes recover in place.
 enum ProfilePatchMigration {
   struct Result: Equatable {
     let text: String
@@ -445,7 +431,6 @@ enum ProfilePatchMigration {
 
   private static func migrateBlockYaml(_ text: String) -> Result {
     let eol = text.contains("\r\n") ? "\r\n" : "\n"
-    // Swift treats CRLF as one Character, so normalize before splitting on LF.
     let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
     let trailingNewline = normalized.hasSuffix("\n")
     var lines = normalized.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -856,8 +841,6 @@ enum ProfilePatchMigration {
   }
 }
 
-/// Reads and disables third-party bundles in `profiles/web/package.json` without uninstalling
-/// packages or touching `cordis.patch.yml`, giving iOS a one-tap plugin recovery path.
 enum ProfilePlugins {
   private static func manifestURL(dshHome: URL) -> URL {
     dshHome.appendingPathComponent("profiles/web/package.json")

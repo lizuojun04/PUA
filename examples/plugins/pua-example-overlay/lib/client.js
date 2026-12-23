@@ -76,7 +76,6 @@ window.__ModuleLoader__.load({
       };
 
       useEffect(() => {
-        // Tracks the clipped chat viewport as native keyboard layout resizes it.
         const sync = () => setPosition((point) => point ? clamp(point) : maxOrigin());
         sync();
         const observer = new ResizeObserver(sync);
@@ -138,7 +137,6 @@ window.__ModuleLoader__.load({
         onPointerUp: (event) => finish(event, false),
         onPointerCancel: (event) => finish(event, true),
         onLostPointerCapture: (event) => finish(event, true),
-        // Pointer taps count on pointerup; detail=0 keeps keyboard activation working.
         onClick: (event) => { if (event.detail === 0) setCount((value) => value + 1); },
       },
         h("span", { style: dotStyle }),

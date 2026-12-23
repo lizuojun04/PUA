@@ -8,7 +8,6 @@ import '../../state/bots_state.dart';
 import 'bot_chat_kit.dart';
 import 'install_card.dart';
 
-/// Owns pending-answer state for one Host, boot, Bot Session and card.
 class BotPendingCard extends ConsumerStatefulWidget {
   const BotPendingCard({
     super.key,
@@ -72,8 +71,6 @@ class _BotPendingCardState extends ConsumerState<BotPendingCard> {
   Future<bool> _run(Future<void> Function() call) async {
     if (!_current() || ref.read(dsBotProvider).readOnly != null) return false;
     try {
-      // A request already sent can finish on its original Host. Retirement only
-      // prevents its completion from refreshing or reporting into a new target.
       await call();
       if (!_current()) return false;
       await ref.read(dsBotProvider.notifier).refresh();

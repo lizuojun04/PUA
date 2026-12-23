@@ -1,5 +1,3 @@
-// Desktop paints diagrams locally. Mobile keeps the existing Mermaid.js viewer.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -16,20 +14,15 @@ import '../../theme/theme.dart';
 import '../../web/web_view_guard.dart';
 import '../../web/web_view_page.dart' show RendererGone;
 
-/// Where Mermaid is fetched from, in order: npmmirror first (reachable in
-/// mainland China), then jsDelivr and unpkg.
 const mermaidScriptUrls = [
   'https://registry.npmmirror.com/mermaid/11.4.1/files/dist/mermaid.min.js',
   'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js',
   'https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js',
 ];
 
-/// The page Mermaid renders [source] in. `securityLevel: strict` keeps the
-/// chart from running scripts or links of its own.
 @visibleForTesting
 String mermaidHtml(String source, {required bool dark, required Color background, required Color foreground}) {
   String css(Color c) => 'rgb(${(c.r * 255).round()},${(c.g * 255).round()},${(c.b * 255).round()})';
-  // `</script>` inside the chart must not end the script element.
   final json = jsonEncode(source).replaceAll('</', r'<\/');
   final urls = jsonEncode(mermaidScriptUrls);
   final origins = mermaidScriptUrls.map((url) => Uri.parse(url).origin).toSet().join(' ');
@@ -68,7 +61,6 @@ load(0);
 </script></body></html>''';
 }
 
-/// 全屏预览一张 Mermaid 图表:可双指缩放;没网或语法有误时一句话说明。
 class MermaidPreviewPage extends StatefulWidget {
   const MermaidPreviewPage({super.key, required this.source});
 
@@ -87,8 +79,6 @@ class _MermaidPreviewPageState extends State<MermaidPreviewPage> {
   bool _ready = false;
   String? _problem;
 
-  /// The renderer died: the chart says so until it is reopened (a new
-  /// WebView, [_generation]).
   bool _gone = false;
   int _generation = 0;
 
@@ -126,7 +116,6 @@ class _MermaidPreviewPageState extends State<MermaidPreviewPage> {
           controller.addJavaScriptChannel('Dsh', onMessageReceived: (message) => _onMessage(message.message)),
           controller.setNavigationDelegate(
             NavigationDelegate(
-              // The chart is the only page: links inside it go nowhere.
               onNavigationRequest: (request) => request.url == 'about:blank' || request.url.startsWith('data:')
                   ? NavigationDecision.navigate
                   : NavigationDecision.prevent,
@@ -135,7 +124,6 @@ class _MermaidPreviewPageState extends State<MermaidPreviewPage> {
         ].map((f) => f.catchError((_) {})),
       );
       if (!mounted || controller != _controller) return;
-      // After the navigation delegate: a dead renderer is reported, not fatal.
       await _guard.attach(controller, dark: theme.brightness == Brightness.dark, textZoom: textZoom);
       if (!mounted || controller != _controller) return;
       await controller.loadHtmlString(html).catchError((_) {});
@@ -177,8 +165,6 @@ class _MermaidPreviewPageState extends State<MermaidPreviewPage> {
       value: dshSystemOverlay(theme.brightness),
       child: Scaffold(
         backgroundColor: theme.colorScheme.surface,
-        // The page colour runs under the system bars and a side cutout; the
-        // header and the chart stay clear of them.
         body: Padding(
           padding: EdgeInsets.fromLTRB(padding.left, padding.top, padding.right, padding.bottom),
           child: Column(

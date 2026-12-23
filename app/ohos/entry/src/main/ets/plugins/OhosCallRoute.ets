@@ -1,8 +1,6 @@
 import audio from '@ohos.multimedia.audio';
 import { retiredVoice } from './VoiceTypes';
 
-// One CallOwner owns this app-level preference, including CoreSpeech's renderer.
-// No scene or media routing change. API 20; 未在真机核实。
 export class OhosCallRoute {
   private session: audio.AudioSessionManager | undefined;
   private previous: audio.DeviceType = audio.DeviceType.DEFAULT;
@@ -34,7 +32,6 @@ export class OhosCallRoute {
     this.work = (async (): Promise<void> => {
       this.check();
       const session: audio.AudioSessionManager = audio.getAudioManager().getSessionManager();
-      // Do not adopt or later deactivate another owner's active app session.
       if (session.isAudioSessionActivated()) throw retiredVoice();
       this.previous = session.getDefaultOutputDevice(); this.session = session;
       this.subscribed = true; session.on('audioSessionDeactivated', this.interrupted);
@@ -58,8 +55,6 @@ export class OhosCallRoute {
     await session.setDefaultOutputDevice(on ? audio.DeviceType.SPEAKER : audio.DeviceType.EARPIECE);
     if (!session.isAudioSessionActivated()) { this.sessionLost(); throw retiredVoice(); }
     this.check();
-    // This confirms the SDK-accepted default, not the physical route: a headset
-    // still takes precedence and some devices have no built-in earpiece.
   }
   close(): Promise<void> {
     this.active = false;
@@ -68,9 +63,6 @@ export class OhosCallRoute {
         try { await this.work; } catch (_) {}
         const session: audio.AudioSessionManager | undefined = this.session;
         if (!session) return;
-        // A deactivation ends our activation ownership, not the persisted
-        // default preference. Restore it while inactive; never stop a newly
-        // active session whose ownership this API cannot identify.
         if (!session.isAudioSessionActivated()) this.activationAttempted = false;
         if (this.lostSession && session.isAudioSessionActivated()) throw retiredVoice();
         let failure: Error | undefined;

@@ -40,8 +40,6 @@ for (const id of ['ordinary', 'constructor', 'toString']) {
       if (typeof builtin === 'function') assert.deepEqual(Object.getOwnPropertyDescriptor(builtin, 'id'), originalId);
     } finally {
       await ctx.fiber.dispose();
-      // The baseline bug may assign id to an inherited builtin function. Restore
-      // its exact descriptor in this isolated test process, even after a failure.
       if (typeof builtin === 'function') {
         if (originalId) Object.defineProperty(builtin, 'id', originalId);
         else delete builtin.id;

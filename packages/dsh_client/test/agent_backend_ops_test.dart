@@ -1,4 +1,3 @@
-// Host operation wire behavior through an in-memory AgentChannel; no agent process.
 import 'dart:typed_data';
 import 'dart:async';
 import 'dart:convert';
@@ -21,10 +20,15 @@ class _Socket extends StreamView<dynamic> implements WebSocket {
   void add(dynamic data) {
     final request = jsonDecode(data as String) as Map<String, Object?>;
     sent.add(request);
-    if (handle != null) { handle!(request); } else if (error != null) {
+    if (handle != null) {
+      handle!(request);
+    } else if (error != null) {
       push({'id': request['id'], 'ok': false, 'error': error});
-    } else { reply(request, result); }
+    } else {
+      reply(request, result);
+    }
   }
+
   @override
   Future<void> close([int? code, String? reason]) => incoming.close();
   @override
@@ -55,13 +59,18 @@ void main() {
     socket.result = {'removed': true};
     await channel.uninstallBackend(agent.id, agent.uninstallTarget!);
     expect(socket.sent.single, {
-      'id': socket.sent.single['id'], 'op': 'uninstall', 'backend': 'claude', 'target': 'Claude Agent SDK',
+      'id': socket.sent.single['id'],
+      'op': 'uninstall',
+      'backend': 'claude',
+      'target': 'Claude Agent SDK',
     });
     socket.result = {};
     await expectLater(channel.uninstallBackend(agent.id, agent.uninstallTarget!), throwsA(isA<DshRemoteException>()));
     socket.error = {'code': 'agent-busy', 'message': 'Busy'};
-    await expectLater(channel.uninstallBackend(agent.id, agent.uninstallTarget!),
-        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'agent-backends/agent-busy')));
+    await expectLater(
+      channel.uninstallBackend(agent.id, agent.uninstallTarget!),
+      throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'agent-backends/agent-busy')),
+    );
   });
 
   test('backend auth preserves the host view and names one explicit action per request', () async {
@@ -69,19 +78,41 @@ void main() {
     const base = {'backend': 'codex', 'method': 'device-code', 'command': 'codex login --device-auth', 'login': true};
     socket.result = {...base, 'auth': 'missing'};
     final status = await channel.backendAuthStatus('codex');
-    expect((status.backend, status.method, status.command, status.canLogin, status.auth), ('codex', 'device-code', 'codex login --device-auth', true, 'missing'));
-    socket.result = {...base, 'loginId': 'job', 'state': 'waiting', 'url': 'https://auth.openai.com/codex/device', 'code': 'AB-CD'};
+    expect(
+      (status.backend, status.method, status.command, status.canLogin, status.auth),
+      ('codex', 'device-code', 'codex login --device-auth', true, 'missing'),
+    );
+    socket.result = {
+      ...base,
+      'loginId': 'job',
+      'state': 'waiting',
+      'url': 'https://auth.openai.com/codex/device',
+      'code': 'AB-CD',
+    };
     final waiting = await channel.loginBackend('codex');
-    expect((waiting.loginId, waiting.state, waiting.url, waiting.code, waiting.input), ('job', 'waiting', 'https://auth.openai.com/codex/device', 'AB-CD', null));
+    expect(
+      (waiting.loginId, waiting.state, waiting.url, waiting.code, waiting.input),
+      ('job', 'waiting', 'https://auth.openai.com/codex/device', 'AB-CD', null),
+    );
     socket.result = {...base, 'loginId': 'job', 'state': 'failed', 'error': 'auth-command-failed'};
     final failed = await channel.backendAuthStatus('codex', loginId: 'job');
     expect((failed.state, failed.error, failed.url, failed.code), ('failed', 'auth-command-failed', null, null));
     socket.result = {...base, 'loginId': 'job', 'state': 'cancelled'};
     expect((await channel.cancelBackendLogin('codex', 'job')).state, 'cancelled');
     expect(socket.sent.map((r) => (r['op'], r['backend'], r['action'], r['loginId'])), [
-      ('auth', 'codex', 'status', null), ('auth', 'codex', 'login', null), ('auth', 'codex', 'status', 'job'), ('auth', 'codex', 'cancel', 'job'),
+      ('auth', 'codex', 'status', null),
+      ('auth', 'codex', 'login', null),
+      ('auth', 'codex', 'status', 'job'),
+      ('auth', 'codex', 'cancel', 'job'),
     ]);
-    socket.result = {'backend': 'acp:agy', 'method': 'paste-code', 'command': 'agy acp --login', 'login': false, 'requiresTerminal': true, 'auth': 'unknown'};
+    socket.result = {
+      'backend': 'acp:agy',
+      'method': 'paste-code',
+      'command': 'agy acp --login',
+      'login': false,
+      'requiresTerminal': true,
+      'auth': 'unknown',
+    };
     final terminal = await channel.backendAuthStatus('acp:agy');
     expect((terminal.canLogin, terminal.requiresTerminal, terminal.auth), (false, true, 'unknown'));
   });
@@ -92,10 +123,17 @@ void main() {
     const url = 'https://accounts.google.com/o/oauth2/auth?state=s';
     socket.result = {...base, 'loginId': 'job', 'state': 'waiting', 'url': url, 'input': 'code'};
     final waiting = await channel.loginBackend('acp:agy');
-    expect((waiting.canLogin, waiting.requiresTerminal, waiting.state, waiting.url, waiting.input, waiting.code),
-      (true, false, 'waiting', url, 'code', null));
-    socket.result = {...base, 'loginId': 'job', 'state': 'failed', 'error': 'auth-command-failed',
-      'tail': ['Error: invalid authorization code [redacted]']};
+    expect(
+      (waiting.canLogin, waiting.requiresTerminal, waiting.state, waiting.url, waiting.input, waiting.code),
+      (true, false, 'waiting', url, 'code', null),
+    );
+    socket.result = {
+      ...base,
+      'loginId': 'job',
+      'state': 'failed',
+      'error': 'auth-command-failed',
+      'tail': ['Error: invalid authorization code [redacted]'],
+    };
     final failed = await channel.submitBackendLoginCode('acp:agy', 'job', '4/0Awrong');
     expect((failed.state, failed.input), ('failed', null));
     expect(failed.tail, ['Error: invalid authorization code [redacted]']);
@@ -111,7 +149,13 @@ void main() {
   test('switching accounts forces a new login; a failed one carries the Host\'s cleaned output', () async {
     final (socket, channel) = fixture();
     const base = {'backend': 'codex', 'method': 'device-code', 'command': 'codex login --device-auth', 'login': true};
-    socket.result = {...base, 'loginId': 'job', 'state': 'failed', 'error': 'auth-command-failed', 'tail': ['Error: logout failed', 'exit 1']};
+    socket.result = {
+      ...base,
+      'loginId': 'job',
+      'state': 'failed',
+      'error': 'auth-command-failed',
+      'tail': ['Error: logout failed', 'exit 1'],
+    };
     final failed = await channel.loginBackend('codex', force: true);
     expect((failed.state, failed.error), ('failed', 'auth-command-failed'));
     expect(failed.tail, ['Error: logout failed', 'exit 1']);
@@ -121,14 +165,33 @@ void main() {
       {'op': 'auth', 'backend': 'codex', 'action': 'login', 'force': true},
       {'op': 'auth', 'backend': 'codex', 'action': 'login'},
     ]);
-    socket.result = {'backend': 'claude', 'method': 'host', 'command': 'claude login', 'login': false, 'auth': 'unknown'};
+    socket.result = {
+      'backend': 'claude',
+      'method': 'host',
+      'command': 'claude login',
+      'login': false,
+      'auth': 'unknown',
+    };
     final claude = await channel.backendAuthStatus('claude');
-    expect((claude.method, claude.command, claude.canLogin, claude.requiresTerminal), ('host', 'claude login', false, false));
+    expect(
+      (claude.method, claude.command, claude.canLogin, claude.requiresTerminal),
+      ('host', 'claude login', false, false),
+    );
   });
 
   test('a session with its own sign-in offers login, which runs on that session', () async {
-    expect(AgentSessionCapabilities.fromJson({'auth': {'login': true}}).login, true);
-    expect(AgentSessionCapabilities.fromJson({'auth': {'login': false}}).login, false);
+    expect(
+      AgentSessionCapabilities.fromJson({
+        'auth': {'login': true},
+      }).login,
+      true,
+    );
+    expect(
+      AgentSessionCapabilities.fromJson({
+        'auth': {'login': false},
+      }).login,
+      false,
+    );
     expect(AgentSessionCapabilities.fromJson({}).login, false);
     final (socket, channel) = fixture();
     await channel.login('k1');
@@ -143,8 +206,16 @@ void main() {
 
   test('a session flags each control it has; an older Host reads as having none', () {
     const flags = ['goals', 'subagents', 'subagentHistory', 'mcpReconnect', 'mcpToggle', 'rename', 'fork', 'rewind'];
-    List<bool> read(AgentSessionCapabilities c) =>
-        [c.goals, c.subagents, c.subagentHistory, c.mcpReconnect, c.mcpToggle, c.rename, c.fork, c.rewind];
+    List<bool> read(AgentSessionCapabilities c) => [
+      c.goals,
+      c.subagents,
+      c.subagentHistory,
+      c.mcpReconnect,
+      c.mcpToggle,
+      c.rename,
+      c.fork,
+      c.rewind,
+    ];
     final all = AgentSessionCapabilities.fromJson({for (final flag in flags) flag: true});
     expect(read(all), List.filled(flags.length, true));
     expect(read(all.copyWith(mode: 'plan')), List.filled(flags.length, true));
@@ -180,32 +251,64 @@ void main() {
   test('a subagent transcript pages back from where the last page began', () async {
     final (socket, channel) = fixture();
     socket.result = {
-      'events': [{'type': 'assistant.message', 'parentCallId': 'task1', 'text': 'looked'}],
-      'parentAgentId': null, 'uuids': ['u1'], 'hasOlder': true, 'skippedFromStart': 40, 'sourceCursor': 'next',
+      'events': [
+        {'type': 'assistant.message', 'parentCallId': 'task1', 'text': 'looked'},
+      ],
+      'parentAgentId': null,
+      'uuids': ['u1'],
+      'hasOlder': true,
+      'skippedFromStart': 40,
+      'sourceCursor': 'next',
     };
     final newest = await channel.subagentHistory('k1', 'task1');
-    expect((newest.events.single['text'], newest.parentAgentId, newest.hasOlder, newest.skippedFromStart, newest.sourceCursor),
-      ('looked', null, true, 40, 'next'));
+    expect(
+      (
+        newest.events.single['text'],
+        newest.parentAgentId,
+        newest.hasOlder,
+        newest.skippedFromStart,
+        newest.sourceCursor,
+      ),
+      ('looked', null, true, 40, 'next'),
+    );
     socket.result = {'events': [], 'hasOlder': false, 'skippedFromStart': 20};
     final older = await channel.subagentHistory('k1', 'task1', before: newest, count: 20);
     expect((older.events.length, older.hasOlder, older.sourceCursor), (0, false, null));
     expect(socket.sent.map((r) => r['window']), [
-      null, {'count': 20, 'skipFromStart': 40, 'sourceCursor': 'next'},
+      null,
+      {'count': 20, 'skipFromStart': 40, 'sourceCursor': 'next'},
     ]);
   });
 
   test('context usage asks for the full detail only when told, and keeps the summary shape either way', () async {
     final (socket, channel) = fixture();
-    socket.result = {'used': 10, 'max': 100, 'categories': [{'name': 'Messages', 'tokens': 6, 'kind': 'messages'}]};
+    socket.result = {
+      'used': 10,
+      'max': 100,
+      'categories': [
+        {'name': 'Messages', 'tokens': 6, 'kind': 'messages'},
+      ],
+    };
     final summary = await channel.contextUsage('k1');
     expect((summary.used, summary.max), (10, 100));
     expect(summary.categories, [(name: 'Messages', tokens: 6)]);
     expect([...summary.sections, ...summary.files, ...summary.skills, ...summary.tools], isEmpty);
     socket.result = {
-      'used': 10, 'categories': [],
-      'sections': [{'name': 'Tone', 'tokens': 2}], 'files': [{'path': '/work/CLAUDE.md', 'tokens': 4}],
-      'skills': [{'name': 'review', 'tokens': 1}],
-      'tools': [{'name': 'Read', 'tokens': 3}, {'name': 'search', 'tokens': 5, 'server': 'github'}],
+      'used': 10,
+      'categories': [],
+      'sections': [
+        {'name': 'Tone', 'tokens': 2},
+      ],
+      'files': [
+        {'path': '/work/CLAUDE.md', 'tokens': 4},
+      ],
+      'skills': [
+        {'name': 'review', 'tokens': 1},
+      ],
+      'tools': [
+        {'name': 'Read', 'tokens': 3},
+        {'name': 'search', 'tokens': 5, 'server': 'github'},
+      ],
     };
     final full = await channel.contextUsage('k1', full: true);
     expect(full.sections, [(name: 'Tone', tokens: 2)]);
@@ -231,16 +334,26 @@ void main() {
     expect(limits.mediaTypes, ['image/png', 'image/jpeg']);
     expect((limits.maxImageBytes, limits.maxImagesPerMessage, limits.maxImageDimension), (2097152, 20, 2000));
     expect(AgentSessionCapabilities.fromJson({'images': null}).images, false);
-    expect(AgentSessionCapabilities.fromJson({'images': {'maxImageBytes': 1}}).images, false);
+    expect(
+      AgentSessionCapabilities.fromJson({
+        'images': {'maxImageBytes': 1},
+      }).images,
+      false,
+    );
     expect(caps.copyWith(model: 'm').imageLimits, same(limits));
 
     final (socket, channel) = fixture();
     socket.result = {'accepted': true};
     await channel.submit('k1', 'look', clientMessageId: 'c1');
-    await channel.submit('k1', 'look', clientMessageId: 'c2', images: [
-      (mediaType: 'image/png', bytes: [1, 2, 3], name: 'a.png'),
-      (mediaType: 'image/jpeg', bytes: [4], name: null),
-    ]);
+    await channel.submit(
+      'k1',
+      'look',
+      clientMessageId: 'c2',
+      images: [
+        (mediaType: 'image/png', bytes: [1, 2, 3], name: 'a.png'),
+        (mediaType: 'image/jpeg', bytes: [4], name: null),
+      ],
+    );
     expect(socket.sent.map((r) => r['input']), [
       {'text': 'look', 'clientMessageId': 'c1'},
       {
@@ -292,8 +405,15 @@ void main() {
 
   test('custom agents retain their host ids and literal argument arrays', () async {
     final (socket, channel) = fixture();
-    const row = {'id': 'acp:custom-one', 'label': 'Local', 'command': '/a path/agent', 'args': ['--name', 'two words']};
-    socket.result = {'agents': [row]};
+    const row = {
+      'id': 'acp:custom-one',
+      'label': 'Local',
+      'command': '/a path/agent',
+      'args': ['--name', 'two words'],
+    };
+    socket.result = {
+      'agents': [row],
+    };
     final listed = (await channel.customAgents()).single;
     expect((listed.id, listed.label, listed.command), ('acp:custom-one', 'Local', '/a path/agent'));
     socket.result = row;
@@ -301,26 +421,57 @@ void main() {
     socket.result = {};
     await channel.removeCustomAgent(added.id);
     expect(socket.sent.map((r) => r['op']), ['custom-agents', 'custom-agent-add', 'custom-agent-remove']);
-    expect(socket.sent[1]['agent'], {'label': 'Local', 'command': '/a path/agent', 'args': ['--name', 'two words']});
+    expect(socket.sent[1]['agent'], {
+      'label': 'Local',
+      'command': '/a path/agent',
+      'args': ['--name', 'two words'],
+    });
     expect(socket.sent[2]['backend'], 'acp:custom-one');
   });
 
   test('API keys: the key goes up once, only its tail comes back, and null switches to the account', () async {
     final (socket, channel) = fixture();
-    const key = {'id': 'deepseek', 'name': 'DeepSeek', 'baseUrl': 'https://api.deepseek.com/anthropic', 'model': 'deepseek-flash[1m]', 'keyTail': 'wxyz'};
-    socket.result = {'backend': 'claude', 'active': 'deepseek', 'keys': [key]};
-    final saved = await channel.saveApiKey('claude', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/anthropic', key: 'sk-secret');
-    expect((saved.active, saved.current?.name, saved.current?.model, saved.current?.keyTail), ('deepseek', 'DeepSeek', 'deepseek-flash[1m]', 'wxyz'));
-    socket.result = {'backend': 'claude', 'active': null, 'keys': [key]};
+    const key = {
+      'id': 'deepseek',
+      'name': 'DeepSeek',
+      'baseUrl': 'https://api.deepseek.com/anthropic',
+      'model': 'deepseek-flash[1m]',
+      'keyTail': 'wxyz',
+    };
+    socket.result = {
+      'backend': 'claude',
+      'active': 'deepseek',
+      'keys': [key],
+    };
+    final saved = await channel.saveApiKey(
+      'claude',
+      name: 'DeepSeek',
+      baseUrl: 'https://api.deepseek.com/anthropic',
+      key: 'sk-secret',
+    );
+    expect(
+      (saved.active, saved.current?.name, saved.current?.model, saved.current?.keyTail),
+      ('deepseek', 'DeepSeek', 'deepseek-flash[1m]', 'wxyz'),
+    );
+    socket.result = {
+      'backend': 'claude',
+      'active': null,
+      'keys': [key],
+    };
     final account = await channel.useApiKey('claude', null);
     expect((account.active, account.current, account.keys.single.id), (null, null, 'deepseek'));
     await channel.useApiKey('claude', 'deepseek');
     await channel.removeApiKey('claude', 'deepseek');
     await channel.apiKeys('codex');
-    // A Gemini key for agy is a name and the key alone.
     await channel.saveApiKey('acp:agy', name: 'Gemini', key: 'AIza-secret');
     expect(socket.sent.map((r) => {...r}..remove('id')), [
-      {'op': 'api-key-save', 'backend': 'claude', 'name': 'DeepSeek', 'baseUrl': 'https://api.deepseek.com/anthropic', 'key': 'sk-secret'},
+      {
+        'op': 'api-key-save',
+        'backend': 'claude',
+        'name': 'DeepSeek',
+        'baseUrl': 'https://api.deepseek.com/anthropic',
+        'key': 'sk-secret',
+      },
       {'op': 'api-key-use', 'backend': 'claude', 'keyId': null},
       {'op': 'api-key-use', 'backend': 'claude', 'keyId': 'deepseek'},
       {'op': 'api-key-remove', 'backend': 'claude', 'keyId': 'deepseek'},
@@ -332,7 +483,10 @@ void main() {
   test('a backend running on an API key needs no sign-in, whatever its account says', () {
     final row = {'id': 'claude', 'label': 'Claude Code', 'kind': 'native', 'installed': true, 'auth': 'missing'};
     expect(AgentBackendInfo.fromJson(row).signInMissing, true);
-    final keyed = AgentBackendInfo.fromJson({...row, 'apiKey': {'id': 'kimi', 'name': 'Kimi'}});
+    final keyed = AgentBackendInfo.fromJson({
+      ...row,
+      'apiKey': {'id': 'kimi', 'name': 'Kimi'},
+    });
     expect((keyed.signInMissing, keyed.apiKey?.name, keyed.apiKey?.keyTail), (false, 'Kimi', null));
   });
 
@@ -343,7 +497,14 @@ void main() {
     socket.result = {
       'revision': 7,
       'updates': [
-        {'backend': 'codex', 'source': 'managed', 'current': '1.0.0', 'latest': '1.1.0', 'canUpdate': true, 'available': true},
+        {
+          'backend': 'codex',
+          'source': 'managed',
+          'current': '1.0.0',
+          'latest': '1.1.0',
+          'canUpdate': true,
+          'available': true,
+        },
         {'backend': 'acp:agy', 'source': 'external', 'maintenance': 'login'},
       ],
     };
@@ -368,14 +529,31 @@ void main() {
     channel.installProgress.listen(seen.add, onDone: closed.complete);
     try {
       final progress = channel.installProgress.first;
-      socket.handle = (r) => socket.push({'op': 'install-progress', 'backend': 'codex', 'requestId': r['id'], 'stage': 'output', 'manager': 'npm', 'text': 'working', 'registry': 'https://registry.npmjs.org'});
+      socket.handle = (r) => socket.push({
+        'op': 'install-progress',
+        'backend': 'codex',
+        'requestId': r['id'],
+        'stage': 'output',
+        'manager': 'npm',
+        'text': 'working',
+        'registry': 'https://registry.npmjs.org',
+      });
       var completed = false;
-      final install = channel.installBackend('codex').then((value) { completed = true; return value; });
+      final install = channel.installBackend('codex').then((value) {
+        completed = true;
+        return value;
+      });
       final event = await progress;
       expect(completed, false);
-      expect((event.backend, event.requestId, event.stage, event.manager, event.text, event.registry), ('codex', socket.sent.single['id'], 'output', 'npm', 'working', 'https://registry.npmjs.org'));
+      expect(
+        (event.backend, event.requestId, event.stage, event.manager, event.text, event.registry),
+        ('codex', socket.sent.single['id'], 'output', 'npm', 'working', 'https://registry.npmjs.org'),
+      );
       expect(seen.single, same(event));
-      socket.reply(socket.sent.single, {'ok': false, 'tail': ['failed']});
+      socket.reply(socket.sent.single, {
+        'ok': false,
+        'tail': ['failed'],
+      });
       final result = await install;
       expect(result.ok, false);
       expect(result.tail, ['failed']);
@@ -383,7 +561,9 @@ void main() {
       socket.result = {'ok': true};
       expect((await channel.installBackend('codex')).ok, true);
       expect(socket.sent.map((r) => (r['op'], r['backend'])), [('install', 'codex'), ('install', 'codex')]);
-    } finally { await channel.dispose(); }
+    } finally {
+      await channel.dispose();
+    }
     await closed.future;
   });
 
@@ -391,14 +571,28 @@ void main() {
     final (socket, channel) = fixture();
     const zero = {'amount': 0, 'currency': 'JPY', 'source': 'backend'};
     const credit = {'amount': -1.25, 'currency': 'EUR', 'source': 'estimate'};
-    socket.result = {'backends': [], 'live': [{'key': 'codex/s', 'cost': zero}, {'key': 'codex/unknown'}]};
+    socket.result = {
+      'backends': [],
+      'live': [
+        {'key': 'codex/s', 'cost': zero},
+        {'key': 'codex/unknown'},
+      ],
+    };
     final live = (await channel.list()).live;
     expect((live.first.cost?.amount, live.first.cost?.currency, live.first.cost?.source), (0, 'JPY', 'backend'));
     expect(live.last.cost, null);
     socket.result = {'key': 'codex/s', 'cost': credit};
     final attached = await channel.attach('codex/s');
-    expect((attached.session.cost?.amount, attached.session.cost?.currency, attached.session.cost?.source), (-1.25, 'EUR', 'estimate'));
-    for (final fields in <Map<String, Object?>>[{'cost': zero}, {'cost': credit}, {'cost': null}, {}]) {
+    expect(
+      (attached.session.cost?.amount, attached.session.cost?.currency, attached.session.cost?.source),
+      (-1.25, 'EUR', 'estimate'),
+    );
+    for (final fields in <Map<String, Object?>>[
+      {'cost': zero},
+      {'cost': credit},
+      {'cost': null},
+      {},
+    ]) {
       final next = channel.pushes.first;
       socket.push({'op': 'events', 'key': 'codex/s', 'events': [], ...fields});
       final cost = ((await next) as AgentEventsPush).cost;
@@ -410,13 +604,26 @@ void main() {
   test('inventory keeps what each row names, and instruction files go up and come back by path', () async {
     final (socket, channel) = fixture();
     socket.result = {
-      'mcpServers': [{'name': 'github', 'status': 'connected', 'toolCount': 12, 'scope': 'user'}, {'name': 'figma', 'status': 'needs-auth', 'toolCount': null, 'scope': null}, {'status': 'failed'}],
-      'skills': [{'name': 'pdf', 'description': 'Read PDFs', 'scope': 'user'}],
-      'subagents': [{'name': 'reviewer'}],
-      'instructionFiles': [{'path': '/w/CLAUDE.md', 'scope': 'project', 'exists': false}],
+      'mcpServers': [
+        {'name': 'github', 'status': 'connected', 'toolCount': 12, 'scope': 'user'},
+        {'name': 'figma', 'status': 'needs-auth', 'toolCount': null, 'scope': null},
+        {'status': 'failed'},
+      ],
+      'skills': [
+        {'name': 'pdf', 'description': 'Read PDFs', 'scope': 'user'},
+      ],
+      'subagents': [
+        {'name': 'reviewer'},
+      ],
+      'instructionFiles': [
+        {'path': '/w/CLAUDE.md', 'scope': 'project', 'exists': false},
+      ],
     };
     final inventory = await channel.inventory('claude/s');
-    expect(inventory.mcpServers.map((s) => (s.name, s.status, s.toolCount, s.scope)), [('github', 'connected', 12, 'user'), ('figma', 'needs-auth', null, null)]);
+    expect(inventory.mcpServers.map((s) => (s.name, s.status, s.toolCount, s.scope)), [
+      ('github', 'connected', 12, 'user'),
+      ('figma', 'needs-auth', null, null),
+    ]);
     expect((inventory.skills.single.description, inventory.subagents.single.description), ('Read PDFs', null));
     expect(inventory.instructionFiles.map((f) => (f.path, f.scope, f.exists)), [('/w/CLAUDE.md', 'project', false)]);
     socket.result = {'path': '/w/CLAUDE.md', 'text': '# Notes'};
@@ -435,12 +642,15 @@ void main() {
     socket.result = {'upload': 'u1', 'path': '/w/.pua/uploads/a.bin'};
     expect(await channel.putFile('claude/s', 'a.bin', Uint8List(3)), '/w/.pua/uploads/a.bin');
     expect(await channel.putFile('claude/s', 'a.bin', Uint8List(5 * 1024 * 1024)), '/w/.pua/uploads/a.bin');
-    expect(socket.sent.map((r) => (r['op'], r['name'], base64Decode(r['data']! as String).length, r['upload'], r['more'])), [
-      ('put-file', 'a.bin', 3, null, null),
-      ('put-file', 'a.bin', 2 * 1024 * 1024, null, true),
-      ('put-file', 'a.bin', 2 * 1024 * 1024, 'u1', true),
-      ('put-file', 'a.bin', 1024 * 1024, 'u1', null),
-    ]);
+    expect(
+      socket.sent.map((r) => (r['op'], r['name'], base64Decode(r['data']! as String).length, r['upload'], r['more'])),
+      [
+        ('put-file', 'a.bin', 3, null, null),
+        ('put-file', 'a.bin', 2 * 1024 * 1024, null, true),
+        ('put-file', 'a.bin', 2 * 1024 * 1024, 'u1', true),
+        ('put-file', 'a.bin', 1024 * 1024, 'u1', null),
+      ],
+    );
   });
 
   test('preview follows the file cursor and delivers each page oldest first', () async {
@@ -448,7 +658,9 @@ void main() {
     socket.handle = (r) {
       final page = r['before'] as int? ?? 3;
       socket.reply(r, {
-        'events': [{'type': 'user.message', 'id': 'u$page'}],
+        'events': [
+          {'type': 'user.message', 'id': 'u$page'},
+        ],
         'hasEarlier': page > 1,
         if (page > 1) 'next': page - 1,
       });
@@ -460,7 +672,12 @@ void main() {
 
   test('a preview is the saved history; null says the Host could not read it, not that it is empty', () async {
     final (socket, channel) = fixture();
-    socket.result = {'events': [{'type': 'user.message', 'id': 'u1', 'text': 'hi'}], 'hasEarlier': true};
+    socket.result = {
+      'events': [
+        {'type': 'user.message', 'id': 'u1', 'text': 'hi'},
+      ],
+      'hasEarlier': true,
+    };
     final preview = await channel.preview('claude', 's1', cwd: '/work');
     expect((preview!.events.single['id'], preview.hasEarlier), ('u1', true));
     expect(socket.sent.single, {'id': 1, 'op': 'preview', 'backend': 'claude', 'sessionId': 's1', 'cwd': '/work'});
@@ -472,17 +689,38 @@ void main() {
 
   test('model channels: one key, who can use it and who does; changes name the channel, never the request', () async {
     final (socket, channel) = fixture();
-    const row = {'id': 'deepseek', 'name': 'DeepSeek', 'endpoints': {'anthropic': 'https://api.deepseek.com/anthropic'},
-      'models': ['deepseek-chat'], 'keyTail': 'wxyz', 'piProvider': 'deepseek', 'dsh': 'custom-deepseek',
-      'fits': ['claude', 'acp:pi'], 'uses': ['claude']};
-    socket.result = {'channels': [row], 'targets': [
-      {'backend': 'claude', 'label': 'Claude Agent', 'installed': true, 'mode': 'one', 'account': 'missing'},
-      {'backend': 'acp:pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'unknown'}]};
+    const row = {
+      'id': 'deepseek',
+      'name': 'DeepSeek',
+      'endpoints': {'anthropic': 'https://api.deepseek.com/anthropic'},
+      'models': ['deepseek-chat'],
+      'keyTail': 'wxyz',
+      'piProvider': 'deepseek',
+      'dsh': 'custom-deepseek',
+      'fits': ['claude', 'acp:pi'],
+      'uses': ['claude'],
+    };
+    socket.result = {
+      'channels': [row],
+      'targets': [
+        {'backend': 'claude', 'label': 'Claude Agent', 'installed': true, 'mode': 'one', 'account': 'missing'},
+        {'backend': 'acp:pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'unknown'},
+      ],
+    };
     final all = await channel.modelChannels();
     final one = all.channels.single;
     expect((one.keyTail, one.piProvider, one.dsh), ('wxyz', 'deepseek', 'custom-deepseek'));
-    expect([one.fits, one.uses], [{'claude', 'acp:pi'}, {'claude'}]);
-    expect(all.targets.map((t) => (t.backend, t.many, t.account)), [('claude', false, 'missing'), ('acp:pi', true, 'unknown')]);
+    expect(
+      [one.fits, one.uses],
+      [
+        {'claude', 'acp:pi'},
+        {'claude'},
+      ],
+    );
+    expect(all.targets.map((t) => (t.backend, t.many, t.account)), [
+      ('claude', false, 'missing'),
+      ('acp:pi', true, 'unknown'),
+    ]);
     expect(all.usedBy('claude')?.id, 'deepseek');
     socket.result = {'channel': row};
     await channel.saveModelChannel(name: 'DeepSeek', endpoints: one.endpoints, models: one.models, key: 'sk-test');
@@ -490,23 +728,39 @@ void main() {
     await channel.useModelChannel('deepseek', 'acp:pi', on: true);
     await channel.noteModelChannelDsh('deepseek', null);
     await channel.removeModelChannel('deepseek');
-    socket.result = {'models': ['a', 'b']};
+    socket.result = {
+      'models': ['a', 'b'],
+    };
     expect(await channel.listChannelModels(one.endpoints, key: 'sk-test'), ['a', 'b']);
-    expect(await channel.listChannelModels(one.endpoints, id: 'deepseek'), ['a', 'b']);
+    expect(await channel.listChannelModels(one.endpoints, channelId: 'deepseek'), ['a', 'b']);
     expect(socket.sent.skip(6).map((r) => (r['op'], r['channelId'], r['key'])), [
-      ('channel-models', null, 'sk-test'), ('channel-models', 'deepseek', null)]);
-    expect(socket.sent.last['endpoints'], one.endpoints);
-    expect(socket.sent.skip(1).take(5).map((r) => (r['op'], r['channelId'], r['key'], r['backend'], r['on'], r.containsKey('route'))), [
-      ('channel-save', null, 'sk-test', null, null, false), ('channel-save', 'deepseek', null, null, null, false),
-      ('channel-use', 'deepseek', null, 'acp:pi', true, false), ('channel-dsh', 'deepseek', null, null, null, true),
-      ('channel-remove', 'deepseek', null, null, null, false),
+      ('channel-models', null, 'sk-test'),
+      ('channel-models', 'deepseek', null),
     ]);
+    expect(socket.sent.last['endpoints'], one.endpoints);
+    expect(
+      socket.sent
+          .skip(1)
+          .take(5)
+          .map((r) => (r['op'], r['channelId'], r['key'], r['backend'], r['on'], r.containsKey('route'))),
+      [
+        ('channel-save', null, 'sk-test', null, null, false),
+        ('channel-save', 'deepseek', null, null, null, false),
+        ('channel-use', 'deepseek', null, 'acp:pi', true, false),
+        ('channel-dsh', 'deepseek', null, null, null, true),
+        ('channel-remove', 'deepseek', null, null, null, false),
+      ],
+    );
   });
 
   test('outer request failures stay exceptions and never become successful operation results', () async {
     final (socket, channel) = fixture();
     socket.error = {'code': 'unsupported', 'message': 'host refused'};
-    final failure = throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'agent-backends/unsupported').having((e) => e.message, 'message', 'host refused'));
+    final failure = throwsA(
+      isA<DshRemoteException>()
+          .having((e) => e.code, 'code', 'agent-backends/unsupported')
+          .having((e) => e.message, 'message', 'host refused'),
+    );
     await expectLater(channel.loginBackend('other'), failure);
     await expectLater(channel.installBackend('other'), failure);
     expect(socket.sent.length, 2);
@@ -520,7 +774,6 @@ void main() {
     socket.result = {'mode': 'acceptEdits'};
     expect(await channel.setMode('claude/s1', 'acceptEdits'), (mode: 'acceptEdits', synthetic: false));
 
-    // Older Hosts return an empty map `{}`.
     socket.result = <String, Object?>{};
     expect(await channel.setMode('claude/s1', 'plan'), (mode: 'plan', synthetic: false));
 
@@ -535,7 +788,11 @@ void main() {
     final (socket, channel) = fixture();
     socket.handle = (r) {
       if (r['op'] == 'link') {
-        socket.push({'id': r['id'], 'ok': false, 'error': {'code': 'unknown-op', 'message': 'no links'}});
+        socket.push({
+          'id': r['id'],
+          'ok': false,
+          'error': {'code': 'unknown-op', 'message': 'no links'},
+        });
         return;
       }
       socket.reply(r, {
@@ -568,7 +825,6 @@ void main() {
     final opens = socket.sent.where((r) => r['op'] == 'open').toList();
     expect(opens.map((r) => r['mode']), ['bypassPermissions', 'acceptEdits']);
 
-    // Also supports top-level syntheticBypass on attachment snapshot.
     final fromTop = AgentAttachment.fromJson({'key': 'claude/s2', 'syntheticBypass': true, 'capabilities': {}});
     expect(fromTop.capabilities.syntheticBypass, isTrue);
   });
@@ -610,7 +866,6 @@ void main() {
   test('model channels parse legacy defaults and extended gateway/slot/header/oauth fields', () async {
     final (socket, channel) = fixture();
 
-    // Legacy Host payload: omits new channel/target fields and gateway status.
     socket.result = {
       'channels': [
         {
@@ -649,7 +904,9 @@ void main() {
     expect(c0.fallbackIds, isEmpty);
     expect(legacy.channels[1].hasKey, isFalse);
     expect(
-      legacy.targets.map((t) => (t.backend, t.oauth, t.oauthDetail, t.nativeProtocol, t.active, t.gatewayActive, t.liveCount)),
+      legacy.targets.map(
+        (t) => (t.backend, t.oauth, t.oauthDetail, t.nativeProtocol, t.active, t.gatewayActive, t.liveCount),
+      ),
       [
         ('claude', 'ok', null, 'anthropic', null, false, 0),
         ('codex', 'missing', null, 'responses', null, false, 0),
@@ -661,15 +918,16 @@ void main() {
       ],
     );
 
-    // Const constructors default to gateway transport and derive hasKey/oauth/nativeProtocol.
     const draft = ModelChannel(id: 'draft', name: 'Draft', keyTail: '9999');
     expect((draft.transport, draft.authHeader, draft.hasKey, draft.note), ('gateway', 'auto', true, ''));
     const noKeyDraft = ModelChannel(id: 'draft2', name: 'Draft2');
     expect(noKeyDraft.hasKey, isFalse);
     const targetDraft = ModelChannelTarget(backend: 'codex', label: 'Codex', account: 'ok');
-    expect((targetDraft.oauth, targetDraft.nativeProtocol, targetDraft.gatewayActive, targetDraft.liveCount), ('ok', 'responses', false, 0));
+    expect(
+      (targetDraft.oauth, targetDraft.nativeProtocol, targetDraft.gatewayActive, targetDraft.liveCount),
+      ('ok', 'responses', false, 0),
+    );
 
-    // Full new Host payload with gateway status, routes, slots, headers, env, fallbacks, independent OAuth.
     socket.result = {
       'channels': [
         {
@@ -726,7 +984,10 @@ void main() {
     };
     final full = await channel.modelChannels();
     final relay = full.channels.single;
-    expect((relay.note, relay.authHeader, relay.transport, relay.hasKey), ('primary pool', 'x-api-key', 'gateway', true));
+    expect(
+      (relay.note, relay.authHeader, relay.transport, relay.hasKey),
+      ('primary pool', 'x-api-key', 'gateway', true),
+    );
     expect(relay.fallbackIds, ['backup-1', 'backup-2']);
     expect(relay.modelSlots, {'default': 'claude-sonnet', 'opus': 'claude-opus', 'fast': 'claude-haiku'});
     expect(relay.headers, {'X-Tenant': 'team-a'});
@@ -734,8 +995,16 @@ void main() {
 
     final claudeTarget = full.targets.single;
     expect(
-      (claudeTarget.backend, claudeTarget.active, claudeTarget.account, claudeTarget.oauth, claudeTarget.oauthDetail,
-          claudeTarget.nativeProtocol, claudeTarget.gatewayActive, claudeTarget.liveCount),
+      (
+        claudeTarget.backend,
+        claudeTarget.active,
+        claudeTarget.account,
+        claudeTarget.oauth,
+        claudeTarget.oauthDetail,
+        claudeTarget.nativeProtocol,
+        claudeTarget.gatewayActive,
+        claudeTarget.liveCount,
+      ),
       ('claude', 'relay', 'ok', 'missing', 'no local credentials', 'anthropic', true, 2),
     );
 
@@ -743,216 +1012,241 @@ void main() {
     expect((gw.running, gw.host, gw.port), (true, '127.0.0.1', 43120));
     final route = gw.routeFor('claude')!;
     expect(
-      (route.backend, route.channelId, route.channelName, route.upstreamProtocol, route.translated, route.requests,
-          route.failovers, route.lastError, route.lastLatencyMs),
+      (
+        route.backend,
+        route.channelId,
+        route.channelName,
+        route.upstreamProtocol,
+        route.translated,
+        route.requests,
+        route.failovers,
+        route.lastError,
+        route.lastLatencyMs,
+      ),
       ('claude', 'relay', 'My Relay', 'openai', true, 14, 1, 'HTTP 429', 186),
     );
     expect(gw.routeFor('codex'), isNull);
   });
 
-  test('saveModelChannel, switchModelChannel, listChannelModels, testModelChannel and gatewayStatus wire contract', () async {
-    final (socket, channel) = fixture();
-    const savedRow = {
-      'id': 'relay',
-      'name': 'Relay',
-      'endpoints': {'openai': 'https://relay.example.com/v1'},
-      'models': ['m1'],
-      'keyTail': 'wxyz',
-      'transport': 'gateway',
-      'uses': ['codex'],
-    };
+  test(
+    'saveModelChannel, switchModelChannel, listChannelModels, testModelChannel and gatewayStatus wire contract',
+    () async {
+      final (socket, channel) = fixture();
+      const savedRow = {
+        'id': 'relay',
+        'name': 'Relay',
+        'endpoints': {'openai': 'https://relay.example.com/v1'},
+        'models': ['m1'],
+        'keyTail': 'wxyz',
+        'transport': 'gateway',
+        'uses': ['codex'],
+      };
 
-    // saveModelChannel omits null optional params and sends explicitly provided ones (including empty clearing values).
-    socket.result = {'channel': savedRow};
-    await channel.saveModelChannel(name: 'Relay', endpoints: {'openai': 'https://relay.example.com/v1'}, key: 'sk-1');
-    await channel.saveModelChannel(
-      id: 'relay',
-      name: 'Relay',
-      endpoints: {'openai': 'https://relay.example.com/v1'},
-      models: ['m1'],
-      note: 'corp relay',
-      modelSlots: {'default': 'm1', 'fast': 'm-fast'},
-      authHeader: 'bearer',
-      headers: {'X-Org': 'eng'},
-      extraEnv: {'FOO': 'bar'},
-      transport: 'gateway',
-      fallbackIds: ['backup'],
-    );
-    await channel.saveModelChannel(
-      id: 'relay',
-      name: 'Relay',
-      endpoints: {'openai': 'https://relay.example.com/v1'},
-      note: '',
-      headers: const {},
-      fallbackIds: const [],
-    );
-
-    expect(socket.sent[0]..remove('id'), {
-      'op': 'channel-save',
-      'name': 'Relay',
-      'endpoints': {'openai': 'https://relay.example.com/v1'},
-      'models': <String>[],
-      'key': 'sk-1',
-    });
-    expect(socket.sent[1]..remove('id'), {
-      'op': 'channel-save',
-      'channelId': 'relay',
-      'name': 'Relay',
-      'endpoints': {'openai': 'https://relay.example.com/v1'},
-      'models': ['m1'],
-      'note': 'corp relay',
-      'modelSlots': {'default': 'm1', 'fast': 'm-fast'},
-      'authHeader': 'bearer',
-      'headers': {'X-Org': 'eng'},
-      'extraEnv': {'FOO': 'bar'},
-      'transport': 'gateway',
-      'fallbackIds': ['backup'],
-    });
-    expect(socket.sent[2]..remove('id'), {
-      'op': 'channel-save',
-      'channelId': 'relay',
-      'name': 'Relay',
-      'endpoints': {'openai': 'https://relay.example.com/v1'},
-      'models': <String>[],
-      'note': '',
-      'headers': <String, String>{},
-      'fallbackIds': <String>[],
-    });
-
-    // switchModelChannel switches to a channel and back to official OAuth (channelId: null).
-    socket.result = {
-      'channels': [savedRow],
-      'targets': [
-        {'backend': 'codex', 'label': 'Codex', 'installed': true, 'mode': 'one', 'active': 'relay', 'oauth': 'ok'},
-      ],
-      'hotSwitched': true,
-      'restartRequired': false,
-      'closedLive': 0,
-    };
-    final switched = await channel.switchModelChannel(channelId: 'relay', backend: 'codex');
-    expect((switched.hotSwitched, switched.restartRequired, switched.closedLive), (true, false, 0));
-    expect(switched.state.usedBy('codex')?.id, 'relay');
-    expect(switched.state.targets.single.active, 'relay');
-
-    // Legacy useModelChannel also handles a Host reply containing only {channels, targets}.
-    final legacyUse = await channel.useModelChannel('relay', 'codex', on: true);
-    expect(legacyUse.id, 'relay');
-
-    socket.result = {
-      'channels': <Object?>[],
-      'targets': [
-        {'backend': 'codex', 'label': 'Codex', 'installed': true, 'mode': 'one', 'active': null, 'oauth': 'ok'},
-      ],
-      'hotSwitched': false,
-      'restartRequired': true,
-      'closedLive': 2,
-    };
-    final toOauth = await channel.switchModelChannel(channelId: null, backend: 'codex', restartLive: true);
-    expect((toOauth.hotSwitched, toOauth.restartRequired, toOauth.closedLive), (false, true, 2));
-    expect(toOauth.state.targets.single.active, isNull);
-
-    expect(socket.sent[3]..remove('id'), {
-      'op': 'channel-use',
-      'channelId': 'relay',
-      'backend': 'codex',
-      'on': true,
-      'restartLive': false,
-    });
-    expect(socket.sent[5]..remove('id'), {
-      'op': 'channel-use',
-      'channelId': null,
-      'backend': 'codex',
-      'on': false,
-      'restartLive': true,
-    });
-
-    // listChannelModels accepts channelId, authHeader, headers without key.
-    socket.result = {'models': ['m1', 'm2']};
-    expect(
-      await channel.listChannelModels(
-        {'openai': 'https://relay.example.com/v1'},
-        channelId: 'relay',
-        authHeader: 'x-api-key',
+      socket.result = {'channel': savedRow};
+      await channel.saveModelChannel(name: 'Relay', endpoints: {'openai': 'https://relay.example.com/v1'}, key: 'sk-1');
+      await channel.saveModelChannel(
+        id: 'relay',
+        name: 'Relay',
+        endpoints: {'openai': 'https://relay.example.com/v1'},
+        models: ['m1'],
+        note: 'corp relay',
+        modelSlots: {'default': 'm1', 'fast': 'm-fast'},
+        authHeader: 'bearer',
         headers: {'X-Org': 'eng'},
-      ),
-      ['m1', 'm2'],
-    );
-    expect(socket.sent[6]..remove('id'), {
-      'op': 'channel-models',
-      'channelId': 'relay',
-      'endpoints': {'openai': 'https://relay.example.com/v1'},
-      'authHeader': 'x-api-key',
-      'headers': {'X-Org': 'eng'},
-    });
+        extraEnv: {'FOO': 'bar'},
+        transport: 'gateway',
+        fallbackIds: ['backup'],
+      );
+      await channel.saveModelChannel(
+        id: 'relay',
+        name: 'Relay',
+        endpoints: {'openai': 'https://relay.example.com/v1'},
+        note: '',
+        headers: const {},
+        fallbackIds: const [],
+      );
 
-    // testModelChannel: saved channel success & draft failure.
-    socket.result = {
-      'ok': true,
-      'status': 200,
-      'latencyMs': 94,
-      'method': 'models',
-      'protocol': 'openai',
-      'models': ['m1', 'm2'],
-    };
-    final okTest = await channel.testModelChannel(channelId: 'relay');
-    expect(
-      (okTest.ok, okTest.status, okTest.latencyMs, okTest.method, okTest.protocol, okTest.modelCount),
-      (true, 200, 94, 'models', 'openai', 2),
-    );
-    expect(okTest.models, ['m1', 'm2']);
-    socket.result = {
-      'ok': false,
-      'status': 401,
-      'latencyMs': 41,
-      'method': 'chat',
-      'protocol': 'anthropic',
-      'error': 'unauthorized',
-      'hint': 'check auth header',
-    };
-    final failTest = await channel.testModelChannel(
-      protocol: 'anthropic',
-      baseUrl: 'https://relay.example.com',
-      key: 'sk-bad',
-      model: 'claude-sonnet',
-      authHeader: 'x-api-key',
-      headers: {'X-Env': 'prod'},
-      probe: 'chat',
-    );
-    expect(
-      (failTest.ok, failTest.status, failTest.latencyMs, failTest.method, failTest.protocol, failTest.modelCount,
-          failTest.error, failTest.hint),
-      (false, 401, 41, 'chat', 'anthropic', null, 'unauthorized', 'check auth header'),
-    );
-    expect(socket.sent[7]..remove('id'), {'op': 'channel-test', 'channelId': 'relay', 'probe': 'auto'});
-    expect(socket.sent[8]..remove('id'), {
-      'op': 'channel-test',
-      'protocol': 'anthropic',
-      'baseUrl': 'https://relay.example.com',
-      'key': 'sk-bad',
-      'model': 'claude-sonnet',
-      'authHeader': 'x-api-key',
-      'headers': {'X-Env': 'prod'},
-      'probe': 'chat',
-    });
+      expect(socket.sent[0]..remove('id'), {
+        'op': 'channel-save',
+        'name': 'Relay',
+        'endpoints': {'openai': 'https://relay.example.com/v1'},
+        'models': <String>[],
+        'key': 'sk-1',
+      });
+      expect(socket.sent[1]..remove('id'), {
+        'op': 'channel-save',
+        'channelId': 'relay',
+        'name': 'Relay',
+        'endpoints': {'openai': 'https://relay.example.com/v1'},
+        'models': ['m1'],
+        'note': 'corp relay',
+        'modelSlots': {'default': 'm1', 'fast': 'm-fast'},
+        'authHeader': 'bearer',
+        'headers': {'X-Org': 'eng'},
+        'extraEnv': {'FOO': 'bar'},
+        'transport': 'gateway',
+        'fallbackIds': ['backup'],
+      });
+      expect(socket.sent[2]..remove('id'), {
+        'op': 'channel-save',
+        'channelId': 'relay',
+        'name': 'Relay',
+        'endpoints': {'openai': 'https://relay.example.com/v1'},
+        'models': <String>[],
+        'note': '',
+        'headers': <String, String>{},
+        'fallbackIds': <String>[],
+      });
 
-    // gatewayStatus parses running and stopped payloads.
-    socket.result = {
-      'running': true,
-      'host': '127.0.0.1',
-      'port': 51000,
-      'routes': [
-        {'backend': 'codex', 'channelId': 'relay', 'channelName': 'Relay', 'upstreamProtocol': 'openai', 'translated': true},
-      ],
-    };
-    final running = await channel.gatewayStatus();
-    expect((running.running, running.host, running.port, running.routes.single.translated), (true, '127.0.0.1', 51000, true));
+      socket.result = {
+        'channels': [savedRow],
+        'targets': [
+          {'backend': 'codex', 'label': 'Codex', 'installed': true, 'mode': 'one', 'active': 'relay', 'oauth': 'ok'},
+        ],
+        'hotSwitched': true,
+        'restartRequired': false,
+        'closedLive': 0,
+      };
+      final switched = await channel.switchModelChannel(channelId: 'relay', backend: 'codex');
+      expect((switched.hotSwitched, switched.restartRequired, switched.closedLive), (true, false, 0));
+      expect(switched.state.usedBy('codex')?.id, 'relay');
+      expect(switched.state.targets.single.active, 'relay');
 
-    socket.result = <String, Object?>{};
-    final stopped = await channel.gatewayStatus();
-    expect((stopped.running, stopped.host, stopped.port), (false, '127.0.0.1', 0));
-    expect(stopped.routes, isEmpty);
-    expect(socket.sent[9]..remove('id'), {'op': 'gateway-status'});
-  });
+      final legacyUse = await channel.useModelChannel('relay', 'codex', on: true);
+      expect(legacyUse.id, 'relay');
+
+      socket.result = {
+        'channels': <Object?>[],
+        'targets': [
+          {'backend': 'codex', 'label': 'Codex', 'installed': true, 'mode': 'one', 'active': null, 'oauth': 'ok'},
+        ],
+        'hotSwitched': false,
+        'restartRequired': true,
+        'closedLive': 2,
+      };
+      final toOauth = await channel.switchModelChannel(channelId: null, backend: 'codex', restartLive: true);
+      expect((toOauth.hotSwitched, toOauth.restartRequired, toOauth.closedLive), (false, true, 2));
+      expect(toOauth.state.targets.single.active, isNull);
+
+      expect(socket.sent[3]..remove('id'), {
+        'op': 'channel-use',
+        'channelId': 'relay',
+        'backend': 'codex',
+        'on': true,
+        'restartLive': false,
+      });
+      expect(socket.sent[5]..remove('id'), {
+        'op': 'channel-use',
+        'channelId': null,
+        'backend': 'codex',
+        'on': false,
+        'restartLive': true,
+      });
+
+      socket.result = {
+        'models': ['m1', 'm2'],
+      };
+      expect(
+        await channel.listChannelModels(
+          {'openai': 'https://relay.example.com/v1'},
+          channelId: 'relay',
+          authHeader: 'x-api-key',
+          headers: {'X-Org': 'eng'},
+        ),
+        ['m1', 'm2'],
+      );
+      expect(socket.sent[6]..remove('id'), {
+        'op': 'channel-models',
+        'channelId': 'relay',
+        'endpoints': {'openai': 'https://relay.example.com/v1'},
+        'authHeader': 'x-api-key',
+        'headers': {'X-Org': 'eng'},
+      });
+
+      socket.result = {
+        'ok': true,
+        'status': 200,
+        'latencyMs': 94,
+        'method': 'models',
+        'protocol': 'openai',
+        'models': ['m1', 'm2'],
+      };
+      final okTest = await channel.testModelChannel(channelId: 'relay');
+      expect(
+        (okTest.ok, okTest.status, okTest.latencyMs, okTest.method, okTest.protocol, okTest.modelCount),
+        (true, 200, 94, 'models', 'openai', 2),
+      );
+      expect(okTest.models, ['m1', 'm2']);
+      socket.result = {
+        'ok': false,
+        'status': 401,
+        'latencyMs': 41,
+        'method': 'chat',
+        'protocol': 'anthropic',
+        'error': 'unauthorized',
+        'hint': 'check auth header',
+      };
+      final failTest = await channel.testModelChannel(
+        protocol: 'anthropic',
+        baseUrl: 'https://relay.example.com',
+        key: 'sk-bad',
+        model: 'claude-sonnet',
+        authHeader: 'x-api-key',
+        headers: {'X-Env': 'prod'},
+        probe: 'chat',
+      );
+      expect(
+        (
+          failTest.ok,
+          failTest.status,
+          failTest.latencyMs,
+          failTest.method,
+          failTest.protocol,
+          failTest.modelCount,
+          failTest.error,
+          failTest.hint,
+        ),
+        (false, 401, 41, 'chat', 'anthropic', null, 'unauthorized', 'check auth header'),
+      );
+      expect(socket.sent[7]..remove('id'), {'op': 'channel-test', 'channelId': 'relay', 'probe': 'auto'});
+      expect(socket.sent[8]..remove('id'), {
+        'op': 'channel-test',
+        'protocol': 'anthropic',
+        'baseUrl': 'https://relay.example.com',
+        'key': 'sk-bad',
+        'model': 'claude-sonnet',
+        'authHeader': 'x-api-key',
+        'headers': {'X-Env': 'prod'},
+        'probe': 'chat',
+      });
+
+      socket.result = {
+        'running': true,
+        'host': '127.0.0.1',
+        'port': 51000,
+        'routes': [
+          {
+            'backend': 'codex',
+            'channelId': 'relay',
+            'channelName': 'Relay',
+            'upstreamProtocol': 'openai',
+            'translated': true,
+          },
+        ],
+      };
+      final running = await channel.gatewayStatus();
+      expect(
+        (running.running, running.host, running.port, running.routes.single.translated),
+        (true, '127.0.0.1', 51000, true),
+      );
+
+      socket.result = <String, Object?>{};
+      final stopped = await channel.gatewayStatus();
+      expect((stopped.running, stopped.host, stopped.port), (false, '127.0.0.1', 0));
+      expect(stopped.routes, isEmpty);
+      expect(socket.sent[9]..remove('id'), {'op': 'gateway-status'});
+    },
+  );
 
   test('AgentBackendInfo activeChannel suppresses signInMissing and preserves independent oauth state', () {
     const base = {'id': 'claude', 'label': 'Claude Code', 'kind': 'native', 'installed': true, 'auth': 'missing'};
@@ -973,8 +1267,13 @@ void main() {
     expect(viaChannel.signInMissing, isFalse);
     expect(viaChannel.oauth, 'missing');
     expect(
-      (viaChannel.activeChannel?.id, viaChannel.activeChannel?.name, viaChannel.activeChannel?.transport,
-          viaChannel.activeChannel?.protocol, viaChannel.activeChannel?.host),
+      (
+        viaChannel.activeChannel?.id,
+        viaChannel.activeChannel?.name,
+        viaChannel.activeChannel?.transport,
+        viaChannel.activeChannel?.protocol,
+        viaChannel.activeChannel?.host,
+      ),
       ('deepseek', 'DeepSeek', 'gateway', 'anthropic', 'api.deepseek.com'),
     );
   });
@@ -993,7 +1292,13 @@ void main() {
     final channel = client.openAgentChannel();
     addTearDown(channel.dispose);
 
-    nextResult = {'ok': true, 'latencyMs': 33, 'method': 'models', 'protocol': 'openai', 'models': ['m1']};
+    nextResult = {
+      'ok': true,
+      'latencyMs': 33,
+      'method': 'models',
+      'protocol': 'openai',
+      'models': ['m1'],
+    };
     expect((await channel.testModelChannel(channelId: 'relay')).ok, isTrue);
 
     nextResult = {'running': true, 'port': 40001, 'routes': <Object?>[]};
@@ -1011,10 +1316,12 @@ void main() {
 
   test('listChannelModels omits empty endpoints for a saved channel so the Host uses stored endpoints', () async {
     final (socket, channel) = fixture();
-    socket.result = {'models': ['m1']};
+    socket.result = {
+      'models': ['m1'],
+    };
 
     expect(await channel.listChannelModels(const {}, channelId: 'relay'), ['m1']);
-    expect(await channel.listChannelModels(const {}, id: 'relay', authHeader: 'bearer'), ['m1']);
+    expect(await channel.listChannelModels(const {}, channelId: 'relay', authHeader: 'bearer'), ['m1']);
     expect(await channel.listChannelModels(const {}, key: 'sk-draft'), ['m1']);
     expect(await channel.listChannelModels({'openai': 'https://override.example.com/v1'}, channelId: 'relay'), ['m1']);
 
@@ -1022,7 +1329,11 @@ void main() {
       {'op': 'channel-models', 'channelId': 'relay'},
       {'op': 'channel-models', 'channelId': 'relay', 'authHeader': 'bearer'},
       {'op': 'channel-models', 'endpoints': <String, String>{}, 'key': 'sk-draft'},
-      {'op': 'channel-models', 'channelId': 'relay', 'endpoints': {'openai': 'https://override.example.com/v1'}},
+      {
+        'op': 'channel-models',
+        'channelId': 'relay',
+        'endpoints': {'openai': 'https://override.example.com/v1'},
+      },
     ]);
   });
 }

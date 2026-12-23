@@ -23,8 +23,6 @@ class RemoteBackgroundPreferences extends AsyncNotifier<RemoteBackgroundOptions>
   static const _audioKey = 'remote_background_audio';
   static const _locationKey = 'remote_background_location';
 
-  // HarmonyOS freezes the app seconds after it leaves the foreground unless a
-  // continuous task holds it, and the audio task is the only one remote has.
   RemoteBackgroundOptions _read(SharedPreferences prefs) => (
     audio: prefs.getBool(_audioKey) ?? ref.read(operatingSystemProvider) == 'ohos',
     location: prefs.getBool(_locationKey) ?? false,
@@ -59,7 +57,6 @@ final _remoteHostLinkProvider = Provider.autoDispose<HostLink?>((ref) {
   return host.isLocal ? null : ref.watch(hostLinkProvider(host));
 });
 
-/// Reports the active link independently of the UI route and the local engine.
 final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
   final os = ref.watch(operatingSystemProvider);
   if (os != 'android' && os != 'ohos') return;
@@ -67,9 +64,7 @@ final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
   Future<void> report(String method, bool enabled) async {
     try {
       await _channel.invokeMethod<void>(method, enabled);
-    } on MissingPluginException {
-      // An older native host or platform without this optional signal.
-    } on PlatformException catch (error) {
+    } on MissingPluginException catch (_) {} on PlatformException catch (error) {
       debugPrint('Remote background protection: ${error.code}');
     }
   }
@@ -112,9 +107,7 @@ final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
       }
       running.addAll(sessions.where((s) => s.running && !changes.contains(s.sessionId)).map((s) => s.sessionId));
       publishWork();
-    } on DshException {
-      // Keep only live edges if the initial snapshot could not be read.
-    } finally {
+    } on DshException catch (_) {} finally {
       if (identical(touched, changes)) touched = null;
     }
   }
@@ -182,7 +175,6 @@ final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
 
   ref.listen(_remotePhaseProvider, (previous, next) {
     final (host, phase) = next;
-    // Keep protection through recovery on the same host, not through an initial dial.
     final armed =
         phase == HostLinkPhase.connected || phase == HostLinkPhase.reconnecting && active && previous?.$1 == host;
     if (active != armed) {

@@ -1,14 +1,11 @@
 part of 'phone_operator_legacy.dart';
 
 // l10n:keep-begin native ScreenFormat fields and model result reasons
-// Only public, policy-filtered ScreenFormat/BackgroundTree rows are available here.
-// ScreenFormat uses one delimiter throughout the header. BackgroundTree still uses spaced dots.
 final _header = RegExp(r'^屏幕 ([sb]\d+)( · |·)(?:.*\2)?(?:横屏|竖屏)\2(?:键盘弹出|键盘收起|键盘状态未知)\2共 (\d+) 项(（歧义原文加引号）)?$');
 final _headerStart = RegExp(r'^屏幕 [sb]\d+(?: · |·)');
 final _backgroundHeaderTail = RegExp(r' · (?:横屏|竖屏) · (?:键盘弹出|键盘收起|键盘状态未知) · 共 \d+ 项(?:（歧义原文加引号）)?$');
 final _bareCarriageReturn = RegExp(r'\r(?!\n)');
 final _delta = RegExp(r'^（(?:与 [sb]\d+ 相同，编号不变|(?:只列变化|变化摘要)：其余 \d+ 项与 [sb]\d+ 相同，编号不变)）$');
-// LocalOcrVisual appends same-capture visual records after the counted native rows.
 const _numberedOcr = '本机文字区域（方括号编号可用于 tap，仍走原坐标确认；V 行只读，文字不证明页面完整或目标可点击）：';
 final _readOnlyOcr = RegExp(r'^本机文字区域（截图像素 \d+×\d+）：V 编号不是 tap 的原生 id；坐标仅供 tap_xy，仍须原有确认。文字不证明完整、安全或可点击。$');
 bool _ocrHeader(String line) => line == _numberedOcr || _readOnlyOcr.hasMatch(line);
@@ -29,8 +26,6 @@ bool _protectedScreen(String text) {
   return unreadable || protected;
 }
 
-// ScreenFormat and numbered OCR use the same UTF-16 cap. Older output
-// could replace the high surrogate cut away from its low surrogate.
 List<String> _clippedLabelSpellings(String text) {
   const cap = PhoneOperatorElement.nativeLabelCap;
   if (text.length <= cap) return const [];
@@ -40,8 +35,6 @@ List<String> _clippedLabelSpellings(String text) {
   return ['$prefix…', '$intact…', '$intact?…', '$intact�…'];
 }
 
-// Only the native rows can supply legacy tap targets. The visual labels distinguish
-// possible matches and prevent a later native-only read from proving visual absence.
 class _OcrAppendix {
   _OcrAppendix(this.numbered, this.firstId);
   final bool numbered;
@@ -94,7 +87,6 @@ class _Frame extends PhoneOperatorScreen {
   final bool incompleteCapture, fromRead, quotedLabels;
   final _OcrAppendix? ocr;
 
-  // Empty native trees still cannot establish a target or prove absence.
   bool get partial => elements.isEmpty || incompleteCapture;
 
   @override
@@ -113,8 +105,6 @@ class _Frame extends PhoneOperatorScreen {
     }
   }
 
-  // Old main-screen rows can print a role-looking label without quoting it. BackgroundTree
-  // always prints a role, but its unquoted labels, state and optional bounds can look identical.
   late final bool openLiteralRowsReliable =
       quotedLabels && id.startsWith('s') ||
       id.startsWith('b') &&
@@ -134,7 +124,6 @@ class _Frame extends PhoneOperatorScreen {
   static _Frame? parse(String text, {bool fromRead = false}) {
     final lines = const LineSplitter().convert(text);
     if (_ambiguousHeaders(lines)) return null;
-    // PhoneCore appends an observation after a blank line, following any tool receipt.
     final start = lines.lastIndexWhere((line) => _header.hasMatch(line));
     if (start < 0 || start > 0 && lines[start - 1].isNotEmpty) return null;
     final header = _header.firstMatch(lines[start])!;
@@ -147,7 +136,6 @@ class _Frame extends PhoneOperatorScreen {
     if (background && _bareCarriageReturn.hasMatch(text)) {
       final offset = start == 0 ? 0 : RegExp(r'\r\n|\r|\n').allMatches(text).elementAt(start - 1).end;
       final raw = text.substring(offset);
-      // Keep this ambiguity through a later parse of frame.text; joining lines would erase it.
       if (_bareCarriageReturn.hasMatch(raw)) rawBackground = raw;
     }
     final rows = <PhoneOperatorElement>[];
@@ -167,14 +155,12 @@ class _Frame extends PhoneOperatorScreen {
         continue;
       }
       final trimmed = line.trimLeft();
-      // Only one exact native status can prove completeness. OCR and labels cannot supply it.
       if (background && trimmed.startsWith('（树扫描')) {
         backgroundStatuses++;
         if (line == '（树扫描完整；已读元素全列出）' && rows.length == count) backgroundComplete = true;
         continue;
       }
       if (!PhoneOperatorElement.row.hasMatch(trimmed)) continue;
-      // BackgroundTree emits one node per line and preserves spaces in its label.
       for (final part in background ? [trimmed] : trimmed.split(PhoneOperatorElement.joined)) {
         final element = PhoneOperatorElement.parse(part, background, quoted: header[4] != null);
         if (element == null || element.id != rows.length + 1) return null;
@@ -188,7 +174,6 @@ class _Frame extends PhoneOperatorScreen {
             (backgroundStatuses != 1 ||
                 !backgroundComplete ||
                 rawBackground != null ||
-                // An old app name can forge a first header, but the producer still appends its real tail.
                 body.skip(1).any(_backgroundHeaderTail.hasMatch)) ||
         body.any(
           (line) =>
@@ -228,15 +213,11 @@ PhoneOperatorElement? _target(_Frame frame, Map<String, Object?> sel, {bool memb
       .where((e) => (role == null || e.role == role) && (text == null || e.label == text))
       .toList();
   final index = sel['index'] as int?;
-  // Existence does not require a unique match. Visible matches prove presence
-  // even when an incomplete tree cannot prove absence or a specific identity.
   if (membership && matches.length > (index ?? 0)) return matches[index ?? 0];
   if (index == null && matches.length > 1) {
     final candidates = matches.map((e) => '[${e.id}]').join(' ');
     throw _StepStop(PhoneOperatorOutcome.ambiguous, '候选 $candidates'); // l10n:keep
   }
-  // ScreenFormat may omit the middle of a list while retaining its footer. Hidden
-  // duplicates can change uniqueness and every subsequent literal-match index.
   if (frame.partial) throw _unsupported;
   final ocr = frame.ocr;
   if (role == null && ocr != null) {
@@ -249,8 +230,6 @@ PhoneOperatorElement? _target(_Frame frame, Map<String, Object?> sel, {bool memb
   return null;
 }
 
-// A condition can name a numbered target on the frame used to issue this step.
-// Convert only an unambiguous visible literal, never reuse its number on a new frame.
 PhoneOperatorElement? _conditionTarget(
   Map<String, Object?> selector,
   _Frame frame,
@@ -271,7 +250,7 @@ bool _canCheck(Map<String, Object?> condition) {
   final entry = condition.entries.single;
   switch (entry.key) {
     case 'app':
-      return false; // The header normally names the app by its display label.
+      return false;
     case 'changed':
       return true;
     case 'all':
@@ -285,8 +264,6 @@ bool _canCheck(Map<String, Object?> condition) {
   }
 }
 
-// A marked main row preserves field boundaries, but its printed label can
-// still stand for either a literal name or a clipped longer one.
 bool _openLabelUncertain(Map<String, Object?> selector, _Frame frame, String text) {
   final spellings = _clippedLabelSpellings(text);
   if (spellings.isEmpty && !PhoneOperatorElement.mayBeClipped(text, background: false)) return false;
@@ -308,8 +285,6 @@ bool _openLabelUncertain(Map<String, Object?> selector, _Frame frame, String tex
   return certain <= index && index < certain + possible;
 }
 
-// Only the marked main producer gives exact native labels in reading order.
-// LocalOcrVisual appends numbered targets after them; V lines have no ordinal.
 bool _nativeGoneIndex(Map<String, Object?> selector, _Frame frame, _Frame before) {
   final index = selector['index'];
   final ocr = before.ocr;
@@ -341,7 +316,7 @@ bool _matches(
       if (openedPackage == null) throw _unsupported;
       return entry.value == openedPackage;
     case 'changed':
-      if (openedPackage != null) throw _unsupported; // OPEN has no attested pre-dispatch comparison.
+      if (openedPackage != null) throw _unsupported;
       return !before.partial && !frame.partial && before.structure != frame.structure;
     case 'exists':
     case 'gone':
@@ -352,7 +327,6 @@ bool _matches(
         if (frame.id.startsWith('s') && text is String && _openLabelUncertain(selector, frame, text)) {
           throw _unsupported;
         }
-        // BackgroundRuntime also accepts the original wire name. The public row trims and caps it.
         if (entry.key == 'gone' &&
             frame.id.startsWith('b') &&
             text is String &&
@@ -360,7 +334,6 @@ bool _matches(
           throw _unsupported;
         }
       }
-      // A later native-only read cannot disprove a visual match from the earlier capture.
       if (entry.key == 'gone' &&
           selector['role'] == null &&
           text is String &&
@@ -407,8 +380,6 @@ bool _matches(
   }
 }
 
-// Called only for a satisfied condition. A clock change or a marker that already
-// existed cannot establish the outcome of a submit or a native-marked sensitive tap.
 bool _newExpectedState(
   Map<String, Object?> condition,
   _Frame after,
@@ -428,9 +399,7 @@ bool _newExpectedState(
         if (_matches(child, after, before) && _newExpectedState(child, after, before)) {
           return true;
         }
-      } on _StepStop {
-        // An unsupported alternative is not evidence for this write.
-      }
+      } on _StepStop catch (_) {}
     }
     return false;
   }

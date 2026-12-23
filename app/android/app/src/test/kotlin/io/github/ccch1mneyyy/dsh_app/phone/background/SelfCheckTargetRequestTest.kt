@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual request and once-state production classes; no Android Bundle/platform simulation. */
 class SelfCheckTargetRequestTest {
     private val owner = "123e4567-e89b-42d3-a456-426614174000"
     private val run = "123e4567-e89b-42d3-a456-426614174001"
@@ -48,7 +47,7 @@ class SelfCheckTargetRequestTest {
     @Test fun admissionConsumesFailedCreateAndCannotBeRetriedWithAnotherNonce() {
         val sequence = SelfCheckTargetSequence(owner, run)
         val create = request(SelfCheckTargetRequest.Step.CREATE)
-        assertNull(sequence.enter(create)) // Allocation may now fail; do not call complete.
+        assertNull(sequence.enter(create))
         assertEquals("alreadyAttempted", sequence.enter(create.copy(nonce = nonce(8))))
         assertEquals("outOfOrder", sequence.enter(request(SelfCheckTargetRequest.Step.READ)))
     }

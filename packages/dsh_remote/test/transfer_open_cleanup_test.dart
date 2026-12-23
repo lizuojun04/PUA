@@ -1,5 +1,3 @@
-// Real REST, Control/Relay WebSockets, Noise and RemoteRpcClient. Only the
-// existing RPC deadline and the Host's open reply are explicitly scheduled.
 import 'dart:async';
 
 import 'package:dsh_remote/dsh_remote.dart';
@@ -7,7 +5,6 @@ import 'package:test/test.dart';
 
 import 'support/fake_remote.dart';
 
-// Public per-call deadline, below the existing 25-second health interval.
 const _callTimeout = Duration(seconds: 3);
 const _watchdog = Duration(seconds: 5);
 final _largeText = 'x' * (3 * 1024 * 1024);
@@ -92,8 +89,6 @@ void main() {
       gate.release();
     }
     try {
-      // Release held replies before closing the real sockets, including when
-      // an assertion failed. The same-connection reply drains earlier frames.
       await client.listSessions().timeout(_watchdog);
     } finally {
       await account.close();
@@ -143,9 +138,6 @@ void main() {
     deadlines.timers.single.fire();
     await failed;
 
-    // Completing the caller's Future is not evidence that cleanup has arrived.
-    // Release the old reply, then receive a later real RPC on the same ordered
-    // encrypted connection before inspecting the Host's transfer allocation.
     gate.release();
     await client.listSessions().timeout(_watchdog);
     expect(host.connections.values.single, same(connection));
@@ -168,7 +160,7 @@ void main() {
     final firstId = await firstGate.entered.future.timeout(_watchdog);
     final secondDeadlines = _RpcDeadlines();
     final second = secondDeadlines.run(() => largeCall('second'));
-    second.ignore(); // A failed assertion still permits teardown to close it.
+    second.ignore();
     final secondId = await secondGate.entered.future.timeout(_watchdog);
     final connection = host.connections.values.single;
     expect(secondId, isNot(firstId));

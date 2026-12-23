@@ -13,8 +13,6 @@ function api() {
   return modulePromise;
 }
 
-// Capture the public stream's real OpenAI SDK request. The fixed error response
-// avoids a paid API call and makes no claim about provider-side acceptance.
 async function body(baseUrl, compat) {
   const { stream } = await api();
   const captures = [];

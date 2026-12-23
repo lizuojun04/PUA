@@ -1,7 +1,3 @@
-// A reply's long-press menu with plugins: one group per plugin under its
-// name, after the menu's own; a tap goes to the plugin with the reply's id
-// (and its text, only after the one-time 「要读取这条回复」).
-
 import 'dart:io';
 
 import 'package:dsh_app/state/chat_state.dart';
@@ -45,7 +41,6 @@ Future<FakeComposer> pumpReply(
     padding: const EdgeInsets.all(16),
     child: AssistantMessage(item: item, showActions: true),
   );
-  // As on the chat screen, the bar above the composer keeps the plugins read.
   final chat = Column(
     children: [
       Expanded(child: body),
@@ -133,10 +128,8 @@ void main() {
     await openMenu(tester);
     final groups = tester.widgetList<SheetGroup>(find.byType(SheetGroup)).toList();
     expect(groups.map((g) => g.title), [null, '快捷指令', '朗读助手']);
-    // The app's own 朗读 and each plugin's.
     expect(find.text('朗读'), findsNWidgets(3));
     expect(find.text('要点'), findsOneWidget);
-    // The plugin groups come after 复制.
     expect(tester.getTopLeft(find.text('要点')).dy, greaterThan(tester.getTopLeft(find.text('复制')).dy));
   });
 
@@ -173,7 +166,6 @@ void main() {
     );
     await pumpReply(tester, bridge);
     await openMenu(tester);
-    // The plugin's, under its name (after the app's own 朗读).
     await tester.tap(find.text('朗读').last);
     await tester.pumpAndSettle();
     expect(find.text('「朗读助手」要读取这条回复'), findsOneWidget);
@@ -182,7 +174,6 @@ void main() {
     expect(bridge.invocations.single.message, '这是**回复**正文。');
 
     await openMenu(tester);
-    // The plugin's, under its name (after the app's own 朗读).
     await tester.tap(find.text('朗读').last);
     await tester.pumpAndSettle();
     expect(find.text('「朗读助手」要读取这条回复'), findsNothing);

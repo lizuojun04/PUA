@@ -1,5 +1,3 @@
-// What iOS calls things, and what it doesn't offer. Other platforms keep their wording.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/voice_settings.dart';
 import 'package:dsh_app/ui/chat/widgets/image_actions.dart';

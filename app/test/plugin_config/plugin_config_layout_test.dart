@@ -1,8 +1,3 @@
-// How a plugin's page orders its fields: what must be filled in, keys,
-// switches, choices and live fields first; plumbing folded under 「高级」 on a
-// long form; a search over titles, descriptions (both languages), keys and
-// choices that shows folded fields too.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -37,7 +32,6 @@ void main() {
     expect(configTierOf('bingEndpoint', node(str(def: 'https://x'))), ConfigTier.advanced);
     expect(configTierOf('segmentSeconds', node(number(def: 30))), ConfigTier.advanced);
     expect(configTierOf('threshold', node(number(def: 0.5, min: 0, max: 1, role: 'slider'))), ConfigTier.regular);
-    // A plugin that tunes it live means people change it.
     expect(configTierOf('timeoutMs', node(natural(def: 1)), live: true), ConfigTier.primary);
   });
 
@@ -93,7 +87,6 @@ void main() {
     expect(layout.authored, isTrue);
     expect(layout.fieldCount, greaterThan(40));
     expect(layout.advanced, isEmpty, reason: 'nothing pulled out of the author\'s groups');
-    // Common items still lead within a group: each provider's key first.
     final groq = layout.sections.firstWhere((s) => s.fields.any((f) => f.path.join('.') == 'cloudAsr.groq.model'));
     expect(groq.fields.first.key, 'apiKey');
     expect(declaresCollapse(PluginConfigForm(voiceEntry().view()).view.schema), isFalse);

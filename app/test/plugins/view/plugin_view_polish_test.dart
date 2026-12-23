@@ -1,5 +1,3 @@
-// Measured layout for the view-v2 visual polish: equal-height rows, aligned
-// fields, selection states, field-like pickers, primary actions and symmetry.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -43,7 +41,6 @@ double _contrast(Color a, Color b) =>
     (math.max(a.computeLuminance(), b.computeLuminance()) + .05) /
     (math.min(a.computeLuminance(), b.computeLuminance()) + .05);
 
-/// The nearest painted shape around [finder] (a segment, chip or field).
 ShapeDecoration _shape(WidgetTester tester, Finder finder) => tester
     .widgetList<DecoratedBox>(find.ancestor(of: finder, matching: find.byType(DecoratedBox)))
     .map((d) => d.decoration)
@@ -127,7 +124,6 @@ void main() {
         expect(a.top, b.top);
         expect(a.bottom, b.bottom);
         expect(a.width, closeTo(b.width, 0.01));
-        // Content keeps its natural height at the top of the taller card.
         final value = tester.getRect(find.text('70%'));
         expect(value.top - b.top, lessThan(b.height / 2));
         expect(tester.takeException(), isNull);
@@ -248,8 +244,6 @@ void main() {
         tester.getRect(find.textContaining('Line four', findRichText: true)).bottom,
         lessThanOrEqualTo(after[0].bottom),
       );
-      // Before this change a Table kept the old row height and the opened
-      // content painted over the next node.
       expect(tester.getRect(find.text('After')).top, greaterThan(after[0].bottom));
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
@@ -320,12 +314,10 @@ void main() {
           expect(a.color!.a, 1);
           expect(b.color!.a, 1);
         }
-        // A chosen chip also carries a check mark: not colour alone.
         Finder icons(String o) =>
             find.descendant(of: find.byKey(ValueKey('choice:view.children[1]:$o')), matching: find.byType(Icon));
         expect(icons('Green'), findsOneWidget);
         expect(icons('Red'), findsNothing);
-        // Selection is never the app's solid approval style.
         expect(find.byType(FilledButton), findsNothing);
         final scheme = Theme.of(tester.element(find.text('Week'))).colorScheme;
         expect(_shape(tester, find.text('Week')).color, isNot(scheme.primary));
@@ -401,13 +393,11 @@ void main() {
           expect(text.center.dx, closeTo(box.center.dx, .5));
           expect(text.center.dy, closeTo(box.center.dy, .5));
         }
-        // The track is symmetric: equal inset outside the outer segments.
         final track = tester.getRect(find.byKey(const ValueKey('plugin-segmented-track')));
         final shapes = [
           for (final o in options)
             tester.getRect(find.ancestor(of: find.text(o), matching: find.byType(DecoratedBox)).first),
         ];
-        // The painted segments, not just their targets, share a row height.
         for (final r in shapes) {
           for (final other in shapes.where((o) => (o.top - r.top).abs() < .01)) {
             expect(other.height, closeTo(r.height, .01));
@@ -421,7 +411,6 @@ void main() {
           shapes.map((r) => r.top).reduce(math.min) - track.top,
           closeTo(track.bottom - shapes.map((r) => r.bottom).reduce(math.max), .01),
         );
-        // Chips in one run share a height; each chip target is 48 dp.
         final chips = [
           for (final o in ['Red', 'Green', 'Blue']) tester.getRect(find.byKey(ValueKey('choice:view.children[1]:$o'))),
         ];
@@ -546,7 +535,6 @@ void main() {
         for (var i = 1; i < 5; i++) {
           expect(rects[i].left, closeTo(rects[i - 1].right, .01));
         }
-        // The first glyph starts at the same edge as the field label.
         final label = tester.getRect(find.text('Score'));
         final glyph = tester.getRect(find.descendant(of: stars.first, matching: find.byType(Icon)));
         expect(glyph.left, closeTo(label.left, .5));
@@ -676,22 +664,17 @@ void main() {
           );
           final toggle = find.byKey(const ValueKey('plugin-toggle-switch'));
           final track = tester.getRect(toggle);
-          // The label starts where every other field label starts.
           expect(label.left, closeTo(fieldLabel.left, .5));
           expect(row.left, closeTo(field.left, .01));
           expect(row.right, closeTo(field.right, .01));
           expect(row.height, greaterThanOrEqualTo(48));
           if (track.top >= label.bottom - .01) {
-            // Too narrow for one line: the switch sits under the label, same edge.
             expect(track.left, closeTo(label.left, .5));
           } else {
-            // The switch track ends where every input ends; both are centred
-            // on the 48 dp row.
             expect(track.right, closeTo(field.right, .5));
             expect(track.center.dy, closeTo(row.center.dy, .5));
             expect(label.center.dy, closeTo(row.center.dy, .5));
           }
-          // The whole row is one labelled toggle a screen reader can flip.
           final node = tester.getSemantics(toggle).getSemanticsData();
           expect(node.label, contains('Enable notifications'));
           expect(node.flagsCollection.isToggled, ui.Tristate.isTrue);
@@ -749,22 +732,18 @@ void main() {
             final box = tester.getRect(picker);
             final text = tester.getRect(find.descendant(of: picker, matching: find.text(value)));
             final glyph = tester.getRect(find.descendant(of: picker, matching: find.byType(Icon)));
-            // Same width and edges as the text field above it.
             expect(box.left, closeTo(outer.left, .01), reason: key);
             expect(box.right, closeTo(outer.right, .01), reason: key);
             expect(box.height, greaterThanOrEqualTo(48));
-            // The value starts where typed text starts; the icon mirrors that inset.
             expect(text.left - box.left, closeTo(inset, .5), reason: key);
             expect(box.right - glyph.right, closeTo(inset, .5), reason: key);
             expect(glyph.center.dy, closeTo(box.center.dy, .5), reason: key);
             expect(text.top - box.top, closeTo(box.bottom - text.bottom, .5), reason: key);
             expect(tester.widget<Icon>(find.descendant(of: picker, matching: find.byType(Icon))).icon, icon);
-            // Never truncated, never a button.
             final shown = tester.widget<Text>(find.descendant(of: picker, matching: find.text(value)));
             expect(shown.maxLines, isNull);
             expect(shown.overflow, isNull);
             expect(find.descendant(of: picker, matching: find.byType(OutlinedButton)), findsNothing);
-            // The same outline and fill as a text field.
             final material = tester.widget<Material>(
               find.descendant(of: picker, matching: find.byType(Material)).first,
             );
@@ -773,20 +752,17 @@ void main() {
             expect(side.width, enabled.width, reason: key);
             expect(material.color, decorator.decoration.fillColor);
             expect(_contrast(_textColor(tester, value), material.color!), greaterThanOrEqualTo(4.5));
-            // A labelled button for assistive technology, with its value.
             final node = tester.getSemantics(picker).getSemanticsData();
             expect(node.flagsCollection.isButton, isTrue);
             expect(node.label, contains(value));
             expect(node.hasAction(SemanticsAction.tap), isTrue);
           }
-          // A single-line picker is exactly as tall as a single-line text field.
           if (scale < 2) {
             expect(
               tester.getRect(find.byKey(const ValueKey('date:view.children[10]'))).height,
               closeTo(editable.height + 2 * vertical, .5),
             );
           }
-          // Stepper: one outlined field, − at the start, + at the end, value centred.
           final stepper = find.byKey(const ValueKey('stepper-field:view.children[3]'));
           if (stepper.evaluate().isNotEmpty) {
             final frame = tester.getRect(stepper);
@@ -804,7 +780,6 @@ void main() {
             expect(value.center.dy, closeTo(frame.center.dy, .5));
             if (scale < 2) expect(frame.height, closeTo(editable.height + 2 * vertical, .5));
           }
-          // Slider: the label on the field-label edge, the value on the input edge.
           final level = tester.getRect(find.byKey(const ValueKey('slider-value:view.children[5]')));
           expect(level.right, closeTo(outer.right, .5));
           expect(tester.getRect(find.text('Level')).left, closeTo(outer.left, .5));
@@ -869,7 +844,6 @@ void main() {
             expect(row.left, closeTo(group.left, .01));
             expect(row.right, closeTo(group.right, .01));
             expect(row.height, greaterThanOrEqualTo(48));
-            // Equal insets: title from the start edge, caret from the end edge.
             expect(title.left - row.left, closeTo(row.right - glyph.right, .5), reason: label);
             expect(title.left - row.left, greaterThan(0));
             expect(glyph.center.dy, closeTo(row.center.dy, .5));
@@ -880,12 +854,10 @@ void main() {
             expect(node.flagsCollection.isExpanded, ui.Tristate.isFalse);
             expect(node.hasAction(SemanticsAction.tap), isTrue);
           }
-          // Accordion sections share one outline, divided by a hairline.
           final a = tester.getRect(find.byKey(const ValueKey('plugin-fold-header:view.children[2]:0')));
           final b = tester.getRect(find.byKey(const ValueKey('plugin-fold-header:view.children[2]:1')));
           expect(b.top - a.bottom, closeTo(1, .01));
           expect(a.height, closeTo(b.height, .01));
-          // Opening turns the caret and reveals content on the title's edge.
           await tester.tap(find.text('Folded content'));
           await tester.pumpAndSettle();
           final header = find.byKey(const ValueKey('plugin-fold-header:view.children[1]:0'));
@@ -921,15 +893,12 @@ void main() {
             expect(r.height, closeTo(48, .01));
           }
           expect(p.top, n.top);
-          // Centred as a group.
           expect(p.left - column.left, closeTo(column.right - n.right, .5));
-          // Icon only, no label text, no idle outline.
           for (final f in [previous, next]) {
             expect(find.descendant(of: f, matching: find.byType(Text)), findsNothing);
             final material = tester.widget<Material>(find.descendant(of: f, matching: find.byType(Material)).first);
             expect((material.shape! as OutlinedBorder).side.color, material.color);
           }
-          // Position: dots (wide active dot in the accent) or "1 / 2".
           final dots = find.byKey(const ValueKey('carousel-dots:view.children[3]'));
           if (dots.evaluate().isNotEmpty) {
             final shapes = tester
@@ -956,7 +925,6 @@ void main() {
           expect(data(title).label, 'Page two · 2/2');
           expect(data(next).flagsCollection.isEnabled, ui.Tristate.isFalse);
           expect(data(previous).flagsCollection.isEnabled, ui.Tristate.isTrue);
-          // The title starts on the content edge.
           expect(tester.getRect(title).left, closeTo(column.left, .5));
           expectAllButtonsTappable();
           handle.dispose();
@@ -1015,7 +983,6 @@ void main() {
           final code = tester.getRect(find.byType(SelectableText));
           final glyph = tester.getRect(find.descendant(of: find.text('javascript'), matching: find.byType(RichText)));
           expect(header.height, greaterThanOrEqualTo(48));
-          // Copy at the far edge, on the language's line, both centred.
           expect(target.right, closeTo(header.right, .01));
           expect(target.top, lessThan(glyph.bottom));
           expect(glyph.top, lessThan(target.bottom));
@@ -1023,10 +990,8 @@ void main() {
           expect(glyph.center.dy, closeTo(header.center.dy, .5));
           expect(target.width, greaterThanOrEqualTo(48));
           expect(target.height, greaterThanOrEqualTo(48));
-          // The language starts where the code starts.
           expect(language.left, closeTo(code.left, .5));
           expect(language.left - header.left, greaterThan(0));
-          // Readable on the header strip.
           final strip = tester.widget<ColoredBox>(find.byKey(const ValueKey('plugin-code-header:$path'))).color;
           expect(_contrast(_textColor(tester, 'javascript'), strip), greaterThanOrEqualTo(4.5));
           final button = tester.widget<OutlinedButton>(
@@ -1086,7 +1051,6 @@ void main() {
         expect(decoration.color!.a, 1);
         expect(_contrast(_textColor(tester, 'Ready'), decoration.color!), greaterThanOrEqualTo(4.5));
         expect(find.ancestor(of: find.text('Ready'), matching: find.byType(OutlinedButton)), findsNothing);
-        // The text sits centred in the label.
         final box = tester.getRect(badge);
         final text = tester.getRect(find.text('Ready'));
         expect(text.center.dx, closeTo(box.center.dx, .5));
@@ -1148,7 +1112,6 @@ void main() {
           expect(b.side.width, 1);
           expect(b.side.color, first.side.color);
         }
-        // The hairline is quieter than an input's edge but still visible.
         final surface = Theme.of(tester.element(find.text('First tab'))).colorScheme.surface;
         expect(_contrast(first.side.color, surface), greaterThan(1.15));
         expect(_contrast(first.side.color, surface), lessThan(3));
@@ -1196,8 +1159,6 @@ void main() {
         _size(tester, scale == 1 ? 390 : 320, scale);
         await tester.pumpWidget(_bed(styleGallery));
         await tester.pump();
-        // The requested inset survives 2x text at 320 dp: text never touches
-        // a tinted or outlined edge.
         for (final (path, inset) in [
           ('view.children[3].children[0]', 12.0),
           ('view.children[3].children[1]', 12.0),

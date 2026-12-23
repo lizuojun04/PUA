@@ -4,13 +4,11 @@ import { closeMessage } from './messages.mjs'
 
 const GITHUB_ACTIONS_BOT_ID = 41898282
 const CI_ONLY_PR_AUTHOR_IDS = new Set([
-  49699333, // dependabot[bot]
-  41898282, // github-actions[bot]
+  49699333,
+  41898282,
 ])
 const COMMENT_MARKER = '<!-- pua-pr-gate -->'
 
-// PUA 目前不接受任何外部 PR：作者不是协作者、也不在 APPROVED_CONTRIBUTORS
-// 里时关闭 PR，并留一条指向 CONTRIBUTING.md 的评论。维护者 reopen 视为放行。
 export async function runPrGate({ github, context, core, workspace = process.env.GITHUB_WORKSPACE }) {
   const pullNumber = context.payload.pull_request.number
   const defaultBranch = context.payload.repository.default_branch
@@ -31,8 +29,6 @@ export async function runPrGate({ github, context, core, workspace = process.env
       })
       return data.permission
     } catch (error) {
-      // 404: 不是协作者。401/403/限流/5xx 必须抛出——吞掉会把
-      // write 协作者当成路人，reopen 例外也会失效。
       if (error.status === 404) return null
       throw error
     }

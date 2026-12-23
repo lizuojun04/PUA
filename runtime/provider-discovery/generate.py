@@ -54,8 +54,6 @@ def header_schema(strict):
 
 
 def remote_code(text, browser=False):
-    # Reuse the published discovery codecs and their full Host aggregate. Only
-    # this request shape changes; rebuilding the workspace loses unrelated faces.
     for strict in (False, True):
         suffix = '_strict' if strict else ''
         symbol = '_deepseek_ai_dsh_llm_llm_discoverModels_parameter_1' + suffix + '$schema'
@@ -158,8 +156,6 @@ def build_candidate(prefix, output):
         values[name] = rtbuild.apply_hunks(values[name], hunks, path)
     output.mkdir(parents=True, exist_ok=True)
     for name, value in values.items():
-        # A release map describes the unpatched program. Do not advertise it for
-        # the changed file; source TS remains available for debugging and tools.
         value = re.sub(r'^//# sourceMappingURL=.*\n?', '', value, flags=re.MULTILINE)
         (output / name).write_text(value, encoding='utf-8', newline='\n')
 
@@ -198,7 +194,6 @@ def package_artifacts(prefix, build):
         if name not in patches:
             patches[name] = '# ' + PURPOSES[package] + '\n'
             pins['patches'][name] = {DSH_VERSION: {}}
-        # Unified diff splits physical LF lines, including U+2028 in JS strings.
         def lines(data):
             pieces = data.decode('utf-8').split('\n')
             return [part + '\n' for part in pieces[:-1]] + ([pieces[-1]] if pieces[-1] else [])

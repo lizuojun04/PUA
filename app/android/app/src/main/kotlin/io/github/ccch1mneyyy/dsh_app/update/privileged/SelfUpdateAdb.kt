@@ -16,7 +16,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Independent connection, shared already-paired private identity; never pairs or launches app_process. */
 internal class SelfUpdateAdb private constructor(private val context: Context) : SelfUpdateTransport {
     private val keys = AdbKeyStore(context)
     private val manager = object : AbsAdbConnectionManager() {
@@ -62,7 +61,6 @@ internal class SelfUpdateAdb private constructor(private val context: Context) :
     }
 
     override fun install(prepared: PreparedSelfUpdate, userId: Int, requestId: String): SelfUpdateReceipt {
-        // The controller has persisted before this call. Opening exec can already create a system session.
         return try {
             timed(SelfUpdatePolicy.INSTALL_TIMEOUT_MS + 2000) {
                 val stream = manager.openStream(SelfUpdatePolicy.adbInstallService(userId, prepared.snapshot.size))
@@ -134,7 +132,6 @@ internal class SelfUpdateAdb private constructor(private val context: Context) :
             try {
                 val port = manualPort ?: transport.discoverPort() ?: throw SelfUpdateException("connectFailed")
                 if (port !in 1..65535) throw SelfUpdateException("invalidArguments")
-                // mDNS contributes only a local port; no remote address is ever used as a socket target.
                 if (!transport.timed(10000) { transport.manager.connect("127.0.0.1", port) })
                     throw SelfUpdateException("connectFailed")
                 transport.verifyIdentity()

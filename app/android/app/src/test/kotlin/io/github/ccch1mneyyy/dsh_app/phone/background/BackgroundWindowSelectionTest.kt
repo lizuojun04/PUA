@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Pure selection/scan-order contract; Android node traversal and image admission need device validation. */
 class BackgroundWindowSelectionTest {
     private val target = "test.target"
 

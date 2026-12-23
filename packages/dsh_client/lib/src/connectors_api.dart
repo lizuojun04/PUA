@@ -4,8 +4,6 @@ import 'mcp_stream.dart';
 import 'plugins_api.dart';
 import 'session_api.dart';
 
-/// The catalog shipped by the official Connectors tab. A missing bundle is not
-/// evidence that this Host can install it; use the plugin manager's inspection.
 class OfficialConnector {
   const OfficialConnector({required this.id, this.bundle});
   final String id;
@@ -17,9 +15,6 @@ class OfficialConnector {
 
 const _officialIds = ['feishu', 'wecom', 'dingtalk', 'tencent-meeting', 'notion', 'tencent-docs', 'linear'];
 
-/// Credential-free registry presentation. Preserve the plugin's localized
-/// copy, button commands, confirmation text and recovery advice without
-/// interpreting an operation kind as a universal sign-in/sign-out action.
 class ConnectorAccount {
   const ConnectorAccount({
     required this.key,
@@ -58,15 +53,11 @@ class ConnectorAccount {
   final String key;
   final String? packageName;
 
-  /// title/hint and activation {title,body,connect}, each LocalizedText JSON.
   final Map<String, Object?> copy;
 
-  /// phase/status/badge/buttons/connect/detail/notes/failure from the Host.
-  /// Parse text with LocalizedText.fromJson; start only the published command.
   final Map<String, Object?> display;
   final String? operationId;
 
-  /// Only the client that started this operation should open its URL.
   final String? authorizationUrl;
   final String? resultId;
   final LocalizedText? resultNotice;
@@ -75,8 +66,6 @@ class ConnectorAccount {
 }
 
 extension ConnectorsApi on DshClient {
-  /// Uses the existing all-bundles call so old Hosts need no new options arg.
-  /// Toggle/install/remove continue through PluginsApi and its Host results.
   Future<List<OfficialConnector>?> listOfficialConnectors() async {
     const endpoint = 'pluginManager/listBundles';
     if (!supportsEndpoint(endpoint)) return null;
@@ -98,8 +87,6 @@ extension ConnectorsApi on DshClient {
 
   Future<List<ConnectorAccount>?> listConnectorAccounts() => watchConnectorAccounts().first;
 
-  /// [operation] must be one the current display's button/connect advertises.
-  /// The returned identity scopes both the browser handoff and cancellation.
   Future<String> startConnectorAccountOperation(String key, String operation) async {
     final id = await rpc.call('connectorAccounts/start', {'key': key, 'operation': operation});
     if (id is! String) throw const FormatException('connectorAccounts/start: invalid operation id');

@@ -1,6 +1,3 @@
-// Cross-platform live CLI environment synthesis (Windows registry PATH + safe
-// recursive %VAR% expansion + bundled Node injection; POSIX whitelisted login
-// shell probe with -ilc -> -lc fallback and sentinel stripping).
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync as fsExistsSync } from 'node:fs';
@@ -25,7 +22,6 @@ const SHELL_TIMEOUT_MS = 5_000;
 const WIN_TTL_MS = 15_000;
 const POSIX_TTL_MS = 60_000;
 
-/** Splits a PATH string, trimming whitespace and matching surrounding quotes. */
 export function splitPathEnv(value, platform = process.platform) {
   if (typeof value !== 'string' || !value) return [];
   const sep = platform === 'win32' ? ';' : ':';
@@ -40,7 +36,6 @@ export function splitPathEnv(value, platform = process.platform) {
   return result;
 }
 
-/** Canonical PATH key name present in `env` (`Path` on Windows when present, else `PATH`). */
 export function pathKeyOf(env = {}, platform = process.platform) {
   if (platform === 'win32') {
     for (const key of Object.keys(env)) {
@@ -50,7 +45,6 @@ export function pathKeyOf(env = {}, platform = process.platform) {
   return 'PATH';
 }
 
-/** Case-insensitive on Windows, exact on POSIX, preserving first-seen order. */
 export function dedupePathEntries(entries, platform = process.platform) {
   const isWin = platform === 'win32';
   const seen = new Set();
@@ -63,7 +57,6 @@ export function dedupePathEntries(entries, platform = process.platform) {
     }
     if (!entry) continue;
     let key = isWin ? entry.replace(/\//g, '\\') : entry;
-    // Strip trailing slashes except drive roots (`C:\`) or POSIX root (`/`).
     if (isWin) {
       if (!/^[a-zA-Z]:\\$/.test(key)) key = key.replace(/\\+$/, '');
       key = key.toLowerCase();
@@ -77,11 +70,6 @@ export function dedupePathEntries(entries, platform = process.platform) {
   return kept;
 }
 
-/**
- * Merges `baseEnv` and `overrides` into a clean record. On Windows, matching
- * keys are reconciled case-insensitively so `{ ...process.env, PATH: ... }`
- * never leaves both `Path` and `PATH`. `undefined` override values unset keys.
- */
 export function normalizeEnv(baseEnv = {}, overrides = {}, platform = process.platform) {
   const isWin = platform === 'win32';
   const result = {};
@@ -115,7 +103,6 @@ export function normalizeEnv(baseEnv = {}, overrides = {}, platform = process.pl
   return result;
 }
 
-/** Ensures the running Node executable's directory is present on PATH (appended if absent). */
 export function injectNodeDir(env, execPath = process.execPath, platform = process.platform) {
   const nodeDir = execPath ? (platform === 'win32' ? win32.dirname(execPath) : posix.dirname(execPath)) : '';
   if (!nodeDir) return normalizeEnv(env, {}, platform);
@@ -128,10 +115,6 @@ export function injectNodeDir(env, execPath = process.execPath, platform = proce
   return normalized;
 }
 
-/**
- * Recursively expands Windows `%VAR%` placeholders up to `maxDepth` levels
- * with cycle detection. Unknown or cyclic variables stay literal.
- */
 export function expandWindowsEnvVars(value, lookup, maxDepth = 32) {
   if (typeof value !== 'string' || !value.includes('%')) return value ?? '';
   const expand = (text, depth, stack) => {
@@ -149,7 +132,6 @@ export function expandWindowsEnvVars(value, lookup, maxDepth = 32) {
   return expand(value, 0, new Set());
 }
 
-/** Parses `reg.exe query <key>` stdout into `{ [upperName]: { name, type, value } }`. */
 export function parseRegQueryValues(stdout) {
   const values = {};
   for (const line of String(stdout ?? '').split(/\r?\n/)) {
@@ -186,7 +168,6 @@ function getCaseInsensitive(env, upperName) {
   return undefined;
 }
 
-/** Finds Windows fnm `aliases\\default` directories (never written to the registry by `fnm env`). */
 export function resolveWindowsFnmDefaultDirs({ env = process.env, home = homedir(), existsSync = fsExistsSync } = {}) {
   const roots = [
     getCaseInsensitive(env, 'FNM_DIR'),
@@ -204,7 +185,6 @@ export function resolveWindowsFnmDefaultDirs({ env = process.env, home = homedir
   return dedupePathEntries(dirs, 'win32');
 }
 
-/** Reads Windows HKCU + HKLM Environment registry keys and expands PATH safely. */
 export async function readWindowsRegistryEnvironment({
   baseEnv = process.env,
   home = homedir(),
@@ -222,7 +202,6 @@ export async function readWindowsRegistryEnvironment({
   for (const [key, value] of Object.entries(baseEnv ?? {})) {
     if (typeof value === 'string') procUpper.set(key.toUpperCase(), value);
   }
-  // Lookup priority: process -> user registry -> system registry.
   const lookup = upper => {
     if (procUpper.has(upper)) return procUpper.get(upper);
     if (userMap[upper] !== undefined) return userMap[upper].value;
@@ -235,7 +214,6 @@ export async function readWindowsRegistryEnvironment({
   const userPath = expandWindowsEnvVars(userPathRaw, lookup, 32);
   const systemPath = expandWindowsEnvVars(systemPathRaw, lookup, 32);
 
-  // Pull selected non-PATH tool env vars from registry when missing in baseEnv.
   const extraVars = {};
   for (const upper of REG_INHERITED_VARS) {
     if (procUpper.has(upper)) continue;
@@ -291,7 +269,7 @@ function probePosixShell(shell, args, { env, cwd, mark, spawnImpl = spawn, timeo
     const killGroup = () => {
       if (!child.pid) return;
       try { process.kill(-child.pid, 'SIGKILL'); } catch {
-        try { child.kill('SIGKILL'); } catch { /* already ended */ }
+        try { child.kill('SIGKILL'); } catch {  }
       }
     };
     const timer = setTimeout(() => {
@@ -309,7 +287,6 @@ function probePosixShell(shell, args, { env, cwd, mark, spawnImpl = spawn, timeo
     child.once('error', () => finish(undefined));
     child.once('close', () => {
       const parts = text.split(mark);
-      // Use the last sentinel pair so profile banners/MOTD before it are ignored.
       if (parts.length < 3) return finish(undefined);
       const rawJson = parts[parts.length - 2];
       try {
@@ -328,7 +305,6 @@ function probePosixShell(shell, args, { env, cwd, mark, spawnImpl = spawn, timeo
   });
 }
 
-/** Whitelisted POSIX login-shell environment probe (-ilc with -lc fallback). */
 export async function readPosixLoginShellEnv({
   baseEnv = process.env,
   home = homedir(),
@@ -342,7 +318,6 @@ export async function readPosixLoginShellEnv({
   const shell = ALLOWED_POSIX_SHELLS.has(name) ? rawShell : (platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
   const shellName = basename(shell).toLowerCase();
   const mark = `__dsh_go_env_${randomBytes(6).toString('hex')}__`;
-  // A delimiter inside the JSON makes the final sentinel pair unparseable.
   const script = `${shellSingleQuote(execPath)} -e 'const {PUA_ENV_MARK:m,...env}=process.env;process.stdout.write(m+JSON.stringify(env)+m)'`;
 
   const attempts = (shellName === 'zsh' || shellName === 'bash')
@@ -358,10 +333,6 @@ export async function readPosixLoginShellEnv({
   return undefined;
 }
 
-/**
- * Synthesizes a fresh CLI discovery & spawn environment for the host platform,
- * always keeping bundled Node on PATH so `.cmd`/`.js` shims work without global Node.
- */
 export async function resolveCliEnvironment({
   baseEnv = process.env,
   platform = process.platform,
@@ -439,7 +410,6 @@ export async function resolveCliEnvironment({
   };
 }
 
-/** Cached cross-platform environment resolver with short TTL and forced refresh support. */
 export class CliEnvironmentManager {
   #platform;
   #home;
@@ -480,7 +450,6 @@ export class CliEnvironmentManager {
     return this.#cached?.at ?? 0;
   }
 
-  /** Synchronous best-effort snapshot (uses last resolved env or baseEnv + bundled Node). */
   cachedEnv(baseEnv = process.env) {
     const basePath = baseEnv[pathKeyOf(baseEnv, this.#platform)] ?? '';
     if (this.#cached && this.#cached.basePath === basePath) {
@@ -489,7 +458,6 @@ export class CliEnvironmentManager {
     return injectNodeDir(normalizeEnv(baseEnv, {}, this.#platform), this.#execPath, this.#platform);
   }
 
-  /** Returns only synthesized PATH + discovered tool vars (never copying unrelated process.env keys). */
   cachedDelta(baseEnv = process.env) {
     const basePath = baseEnv[pathKeyOf(baseEnv, this.#platform)] ?? '';
     if (this.#cached && this.#cached.basePath === basePath && this.#cached.result.delta) {
@@ -533,10 +501,6 @@ export class CliEnvironmentManager {
   }
 }
 
-/**
- * Lightweight fallback locator used only when a unit test supplies a mock
- * backend module without upstream `locateExecutable` / `discoverExecutable`.
- */
 export function fallbackLocateExecutable(command, { env = process.env, executableOverride, platform = process.platform, existsSync = fsExistsSync } = {}) {
   const target = (typeof executableOverride === 'string' && executableOverride.trim()) ? executableOverride : command;
   if (!target || typeof target !== 'string') return undefined;

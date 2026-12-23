@@ -1,5 +1,3 @@
-// Root app_process path. Magisk/KernelSU/APatch command syntax checked against upstream
-// source; authorization UI, SELinux and display behavior have NOT been verified on devices.
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
 import android.content.Context
@@ -7,10 +5,6 @@ import android.os.Bundle
 import android.os.Process
 import java.io.IOException
 
-/**
- * su runs only from [start]: behind an explicit user action, or, once the person turned on
- * keeping root, from the keeper. Tasks and [grantSecureSettings] only use what a start left alive.
- */
 class RootStarter(private val context: Context, private val onChanged: () -> Unit) {
     private val guard = Any()
     private val startLock = Any()
@@ -24,7 +18,6 @@ class RootStarter(private val context: Context, private val onChanged: () -> Uni
         return synchronized(guard) { state.status() }
     }
 
-    /** Short ownership read; never reconnects, probes, or waits for transport work. */
     internal fun isPublished(expected: PrivilegedChannel): Boolean = synchronized(guard) {
         channel === expected
     }
@@ -34,10 +27,6 @@ class RootStarter(private val context: Context, private val onChanged: () -> Uni
         return synchronized(guard) { channel }
     }
 
-    /**
-     * [mayStart] (a lock-free read of the caller's UI or explicit keep ticket) is checked under the guard [disconnect]
-     * takes, so a cancel either comes first and nothing starts, or ends this start's ticket.
-     */
     fun start(mayStart: () -> Boolean = { true }): PrivilegedChannel? = synchronized(startLock) start@{
         discardDead()
         val ticket = synchronized(guard) {
@@ -60,7 +49,6 @@ class RootStarter(private val context: Context, private val onChanged: () -> Uni
             onChanged()
             return@start null
         }
-        // Registered, disconnect() closes it mid-authorization; already cancelled, it closes now.
         val registered = synchronized(guard) {
             if (state.current(ticket)) { pending = process; true } else false
         }
@@ -107,7 +95,6 @@ class RootStarter(private val context: Context, private val onChanged: () -> Uni
         result
     }
 
-    /** The fixed grant uses the connected root process; it never starts or retries su. */
     fun grantSecureSettings(): Boolean {
         val current = connect() ?: return false
         val ok = current.execute(Bundle().apply {
@@ -121,7 +108,6 @@ class RootStarter(private val context: Context, private val onChanged: () -> Uni
         return ok
     }
 
-    /** Revokes only a still-pending attempt whose own caller no longer wants it. */
     fun cancelUnwantedPending() {
         var closing: RootProcess? = null
         val cancelled = synchronized(guard) {
@@ -145,7 +131,6 @@ class RootStarter(private val context: Context, private val onChanged: () -> Uni
         onChanged()
     }
 
-    /** Ends this exact process (its displays go with it); a newer connection is left alone. */
     fun disconnectIfCurrent(expected: PrivilegedChannel) {
         val closing = synchronized(guard) {
             if (channel !== expected) return
@@ -174,7 +159,6 @@ class RootStarter(private val context: Context, private val onChanged: () -> Uni
     }
 
     companion object {
-        // App policy, not the managers' own authorization timeouts.
         const val START_TIMEOUT_MS = 30_000L
         private fun reason(error: Exception): String =
             error.message.takeIf { error is IOException && it in setOf("rootTimeout", "rootCancelled") } ?: "rootStartFailed"

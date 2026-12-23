@@ -24,7 +24,6 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual Core, policy and observation ownership; only device services use fixtures. */
 class PhoneRuntimeCoreTest {
     private val bounds = Box(0, 0, 400, 800)
     private class NativeFixture(val issuer: PhoneDriver, val frame: RuntimeFrame,
@@ -320,7 +319,6 @@ class PhoneRuntimeCoreTest {
                     if (!reference.allowed()) return ActionResult(false, "reference revoked")
                     selectedFingerprint = found.fingerprint
                 }
-                // Model the native action's existing capture independently of the diagnostic consumer.
                 val observed = nativeCapture ?: dispatchCapture?.invoke()
                 waiting.current()?.request?.onExistingDispatchCapture?.invoke(observed)
                 if (reportDispatchObservation) waiting.current()?.request?.onDispatchObservation?.invoke(observed)
@@ -349,7 +347,6 @@ class PhoneRuntimeCoreTest {
             override fun perform(action: PhoneAction, allowed: () -> Boolean,
                                  coordinateAdmission: ((() -> Boolean) -> Boolean)?,
                                  actionSourcesAllowed: (Set<String>) -> Boolean): ActionResult {
-                // Model sources reported by the native action's existing capture.
                 actionReadPackages?.let { if (!actionSourcesAllowed(it)) return ActionResult(false, "sources refused") }
                 return perform(action, allowed, coordinateAdmission)
             }
@@ -610,7 +607,6 @@ class PhoneRuntimeCoreTest {
                 try {
                     val work = if (route == "probe") sessions.nativeToolWork(call) { _, _ -> if (stage == "encoded") alter() }
                     else {
-                        // The bridge's original prepared call, with an observer immediately after MCP encoding.
                         val a = sessions.admit(caller)
                         val ticket = PhoneReplyCommit()
                         PhoneCallWork({ call.runWithCommit(ticket) { n, args, _ -> sessions.run(a, n, args) }.also {
@@ -796,7 +792,6 @@ class PhoneRuntimeCoreTest {
                         f.policyReadDeniedPackages = listOf(denied)
                         if (postread) f.afterRuntimeFrame = {
                             if (driver.counter == 2) {
-                                // Dispatch sees its allowed snapshot; final publication sees the revocation.
                                 f.policyReadCountdown = 2
                                 f.afterRuntimeFrame = {}
                             }
@@ -1408,7 +1403,6 @@ class PhoneRuntimeCoreTest {
             val driver = if (screen == PhoneScreen.MAIN) f.main else f.background
             driver.nodes = emptyList()
             driver.localOcr = ocr("Continue", readOnly)
-            // Preserve the actual accepted frame while selecting the following capture's input.
             f.afterRuntimeFrame = { driver.localOcr = when (driver.reads) {
                 2 -> ocr("Unrelated")
                 else -> null
@@ -1562,7 +1556,6 @@ class PhoneRuntimeCoreTest {
         assertEquals(screen, request["screen"])
     }
 
-    /** Device services are fixtures; Core, formatter, digest and model text consumption are real. */
     private fun presentationEvidence(name: String, f: Fixture, model: ScriptedPhoneModel, out: ToolOutput) {
         println("S06_PRESENTATION " + Json.write(mapOf(
             "case" to name, "output_chars" to out.text.length, "screen" to out.nativePlanResult?.screen,
@@ -1639,7 +1632,7 @@ class PhoneRuntimeCoreTest {
             val model = ScriptedPhoneModel()
             f.main.nodes = appendScreenNodes(12)
             f.main.digestActionScreens = true
-            f.main.observe(false, false) // A private capture, not a model tool result or owned screen.
+            f.main.observe(false, false)
             f.afterAction = { f.main.nodes = appendScreenNodes(13) }
             val out = f.core.call(PhoneToolCatalog.KEY, mapOf("key" to "back"))
             model.receive(out, ModelStep(PhoneToolCatalog.KEY))
@@ -2186,8 +2179,6 @@ class PhoneRuntimeCoreTest {
     @Test fun aPlanReadRequestsBackgroundMetadataInItsOnlyObservation() {
         for (screen in PhoneScreen.entries) Fixture().use { f ->
             val driver = if (screen == PhoneScreen.MAIN) f.main else f.background
-            // The background wire requires detailed bounds for a complete runtime frame.
-            // This fixture checks the Core request boundary, not Android serialization.
             if (screen == PhoneScreen.BACKGROUND) {
                 f.beforeObserve = { driver.completeRead = driver.observeDetails.last() }
             }
@@ -2404,7 +2395,7 @@ class PhoneRuntimeCoreTest {
             driver.nodes = listOf(UiNode(ref = 1, text = "Active", scrollable = true,
                 className = "android.widget.ListView", viewId = "active", bounds = bounds,
                 children = listOf(input(hint = "Search"))))
-            driver.reportDispatchObservation = false // submit has no passive dispatch observation.
+            driver.reportDispatchObservation = false
             val elements = listOf(
                 BackgroundElement(1, "列表", BackgroundTree.label(privateScope, "", false, false, false),
                     BackgroundRegion.MIDDLE, packageName = "capture.app", isScrollable = true, viewId = "active"),
@@ -2563,7 +2554,7 @@ class PhoneRuntimeCoreTest {
         val name = "Query: " + "x".repeat(400)
         for (revoke in listOf(false, true)) Fixture().use { f ->
             f.main.nodes = listOf(input(focused = false, hint = name))
-            f.main.reportDispatchObservation = false // MAIN submit has only its existing target capture.
+            f.main.reportDispatchObservation = false
             f.main.dispatchCapture = {
                 f.main.additionalReadPackages = setOf("capture.app")
                 try { f.main.runtimeBaseline() } finally { f.main.additionalReadPackages = emptySet() }
@@ -2592,7 +2583,6 @@ class PhoneRuntimeCoreTest {
         val next = "Continue: " + "y".repeat(400)
         for (revoke in listOf(false, true)) Fixture().use { f ->
             f.main.nodes = listOf(input(focused = false, hint = name))
-            // Model submit's existing target capture and the later tap's passive observation.
             f.main.reportDispatchObservation = false
             f.main.dispatchCapture = {
                 f.main.additionalReadPackages = if (f.actions.isEmpty()) setOf("capture.app") else emptySet()
@@ -2691,7 +2681,6 @@ class PhoneRuntimeCoreTest {
 
     @Test fun learnedPostconditionsAreClearedWhenTheirOriginalCaptureSourceIsRevoked() {
         for (revoke in listOf(false, true)) Fixture().use { f ->
-            // The fixture's native target capture exists independently of its consumers.
             f.main.dispatchCapture = { f.main.runtimeBaseline() }
             f.afterAction = {
                 f.main.packageName = "next.app"
@@ -2822,7 +2811,6 @@ class PhoneRuntimeCoreTest {
             assertEquals(2, f.actions.size)
             assertEquals("Skip", result.steps.single().localActions.single().label)
             assertEquals(true, result.steps.single().localActions.single().closed)
-            // Absent before the original tap, already visible before the auxiliary Skip.
             val expected = PlanCondition.Exists(PlanSelector.Literal(text = "Observed result", role = "button"))
             assertEquals(expected, result.steps.single().observedPostconditions.first())
             val prepared = PhoneSkillScriptCompiler.prepareRun(
@@ -2841,7 +2829,7 @@ class PhoneRuntimeCoreTest {
             val result = checkNotNull(f.lastOutput!!.nativePlanResult)
             assertTrue(f.lastOutput!!.isError)
             assertNotEquals(PlanOutcome.DONE, result.outcome)
-            assertTrue(result.steps.single().completed) // An unsuccessful receipt was fully returned.
+            assertTrue(result.steps.single().completed)
             assertTrue(result.steps.single().observedPostconditions.isEmpty())
             assertEquals(1, f.actions.size)
         }
@@ -2860,8 +2848,6 @@ class PhoneRuntimeCoreTest {
             f.main.resolvedTarget = { it.copy(inputLabel = "native_account_name") }
             f.afterRuntimeFrame = {
                 if (f.main.counter == 2) {
-                    // The post-action publish already took its allowed policy snapshot.
-                    // Dispatch is still readable; only the final result snapshot denies it.
                     f.policyReadCountdown = 2
                     f.afterRuntimeFrame = {}
                 }
@@ -2920,7 +2906,6 @@ class PhoneRuntimeCoreTest {
         Fixture().use { f ->
             f.answer = { f.main.nodes = listOf(button("继续"), button("派发前B", 60)); Decision.ALLOW_ONCE }
             f.afterAction = { f.main.nodes = listOf(button("继续")) }
-            // The response happens to match the original published page A. Only B -> A proves changed.
             val result = f.run(tap("继续", "expect" to mapOf("changed" to true)))
             assertEquals("done", result["outcome"])
             assertEquals(1, f.actions.size)
@@ -4064,7 +4049,7 @@ class PhoneRuntimeCoreTest {
                     if (f.actions.size == stopAt) {
                         entered.countDown()
                         while (release.count != 0L) {
-                            try { release.await() } catch (_: InterruptedException) { /* Driver has not returned. */ }
+                            try { release.await() } catch (_: InterruptedException) {   }
                         }
                     } else if (action is PhoneAction.Type) {
                         driver.nodes = listOf(input(text = "private_value"), button("Skip", 220, "sample.app:id/skip"))
@@ -4316,7 +4301,7 @@ class PhoneRuntimeCoreTest {
             Fixture().use { other ->
                 val consumer = f.main
                 val issuer = when (kind) {
-                    "other-driver" -> other.main // Same screen ID and native contents, distinct driver.
+                    "other-driver" -> other.main
                     "other-route" -> f.background
                     else -> consumer
                 }
@@ -4623,7 +4608,6 @@ class PhoneRuntimeCoreTest {
                 val result = f.runOn(screen, mapOf("do" to "tap",
                     "on" to mapOf("screen" to "${screen.prefix}1", "id" to original.id)))
                 val accepted = exact || covered
-                // Native G1 may act, but the existing final hidden-frame guard still prevents DONE.
                 assertEquals(if (accepted) "stopped" else "ambiguous", result["outcome"])
                 assertEquals(if (accepted) 1 else 0, f.actions.size)
                 assertEquals(if (accepted) 1 else 0, driver.nativeSelections.size)
@@ -4756,7 +4740,6 @@ class PhoneRuntimeCoreTest {
                 f.core.call(PhoneToolCatalog.SCREEN, mapOf("background" to (screen == PhoneScreen.BACKGROUND), "image" to false))
                 assertEquals("${prefix}1", driver.latest!!.snapshot.id)
                 val beforeReads = driver.reads
-                // A later invalid target rejects before even the earlier valid tap can run.
                 val steps = listOf(tap("继续"), mapOf("do" to "tap", "on" to on, "extra" to "PRIVATE_VALUE"))
                 val out = f.core.call(PhoneToolCatalog.RUN, mapOf("screen" to screen.name.lowercase(), "steps" to steps))
                 assertTrue("$screen/$on: ${out.text}", out.isError)
@@ -4892,7 +4875,6 @@ class PhoneRuntimeCoreTest {
     @Test fun aPreparationFailureKeepsKnownWarningsAndTheActualFailure() {
         Fixture().use { f ->
             val owner = (f.tasks.begin() as PhoneTasks.Begin.Go).owner
-            // This fixture's URL preparation throws before any native launch can begin.
             val args = mapOf("steps" to listOf(mapOf("do" to "open", "url" to "https://example.com", "extra" to true)))
             val out = (f.core.prepareCall(PhoneToolCatalog.RUN, args, owner) as Either.Left).value
             assertTrue(out.isError)
@@ -4955,7 +4937,6 @@ class PhoneRuntimeCoreTest {
                 f.main.nodes = listOf(button("private-after-action"))
                 f.afterRuntimeFrame = {
                     f.afterRuntimeFrame = {}
-                    // returnedScreen froze its policy; dispatch still reads it before finalization revokes it.
                     f.policyReadCountdown = 2
                 }
             }
@@ -5018,7 +4999,6 @@ class PhoneRuntimeCoreTest {
             f.policyReadDeniedPackages = listOf(denied)
             f.afterRuntimeFrame = {
                 f.afterRuntimeFrame = {}
-                // Observation is still readable; refusal takes effect at plan finalization.
                 f.policyReadCountdown = 2
             }
             val out = if (runtime) {
@@ -5068,8 +5048,6 @@ class PhoneRuntimeCoreTest {
                 f.main.nodes = listOf(button("private-candidate"), button("private-candidate", 60))
             }
             f.afterAwaitSettled = {
-                // Main's late availability gate can discard the frame after the real condition
-                // has produced candidates; its fallback observation may belong to another app.
                 f.main.available = false
                 f.policies = f.policies.copy(denyPackages = listOfNotNull(denied))
                 f.beforeObserve = {
@@ -5183,7 +5161,6 @@ class PhoneRuntimeCoreTest {
                     driver.collectReason = "原位置现在是「$matchLabel」，没有收集。"
                     driver.collectSources = setOf("sample.app", "earlier.app")
                     if (denied != null) driver.afterCollect = {
-                        // The batch and dispatch policies permit the diagnostic; final settlement revokes its source.
                         f.policyReadDeniedPackages = listOf(denied)
                         f.policyReadCountdown = 3
                     }
@@ -5249,7 +5226,6 @@ class PhoneRuntimeCoreTest {
             driver.collectScreen = withScreen
             driver.collectSources = setOf("earlier.app", "sample.app")
             driver.collectStop = RuntimeStop(PlanOutcome.TIMEOUT, "deadline stopped before next scroll")
-            // Batch and dispatch checks pass; revoke the earlier page at final result settlement.
             driver.afterCollect = {
                 f.policyReadDeniedPackages = listOf("earlier.app")
                 f.policyReadCountdown = 3
@@ -5348,7 +5324,6 @@ class PhoneRuntimeCoreTest {
                     f.policyReadDeniedPackages = listOf("earlier.app")
                     f.policyReadCountdown = 3
                 }
-                // Retire after full Core settlement, before SerialWorker can deliver its value.
                 f.worker.afterDrained(f.tasks) { drained = true; f.worker.retire() }
             }
             val out = f.core.call(PhoneToolCatalog.RUN, mapOf("screen" to screen.name.lowercase(),
@@ -5698,7 +5673,6 @@ class PhoneRuntimeCoreTest {
             f.main.collectSources = setOf("sample.app", "final.app")
             f.main.afterCollect = {
                 if (revoke) f.afterRuntimeFrame = { if (f.policyReadCountdown == null) f.policyReadCountdown = 3 }
-                // Retire after the body returns, before SerialWorker publishes its value.
                 f.worker.afterDrained(f.tasks) { drained = true; f.worker.retire() }
             }
             f.run(mapOf("do" to "collect", "on" to mapOf("role" to "列表"),
@@ -5857,7 +5831,7 @@ class PhoneRuntimeCoreTest {
                 f.afterAction = { if (f.actions.size == 2) {
                     entered.countDown()
                     while (release.count != 0L) {
-                        try { release.await() } catch (_: InterruptedException) { /* controlled late driver */ }
+                        try { release.await() } catch (_: InterruptedException) {   }
                     }
                 } }
                 val pending = pool.submit<ToolOutput> {

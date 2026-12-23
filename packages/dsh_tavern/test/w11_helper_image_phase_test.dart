@@ -238,7 +238,6 @@ void main() {
     h.bridge.attachHost(_ImageHost((source, token) async => throw StateError('resolver protocol broke')));
     final generation = await _generate(h, context.id, raw: true, image: _url);
     final failure = await generationFailure(generation);
-    // Preserve the existing bridge's StateError mapping; no new skip/fallback.
     expect(failure.code, TavernScriptErrorCode.notFound);
     expect(failure.issues.where((issue) => issue.code == 'helperImageConversionFailed'), isEmpty);
     expect(h.requests, isEmpty);

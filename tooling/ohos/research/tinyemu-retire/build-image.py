@@ -7,8 +7,6 @@ sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 assert sha(a.diskimage)=='808ecc1b32efdd76103172129b77b46002a616dff2270664207c291e4fde9e14'
 assert sha(a.alpine)=='010683db6c73b3ad1c334fc8f93f64ae748ef67ae6d69e964929aeaf8517bff3'
 out=a.output.resolve();out.mkdir(parents=True,exist_ok=False);root=out/'build-root';root.mkdir();image=out/'image';image.mkdir()
-# Only the HAP build machine extracts a root tree. The application downloads a
-# single archive, then the guest does all link-creating extraction inside ext4.
 with tarfile.open(a.alpine) as t:t.extractall(root,filter='tar')
 with tarfile.open(a.diskimage) as t:
  for name in ['bbl64.bin','kernel-riscv64.bin']:(image/name).write_bytes(t.extractfile('diskimage-linux-riscv-2018-09-23/'+name).read())
@@ -45,7 +43,6 @@ for name,tree in [('bootstrap.ext4',root),('empty.ext4',None)]:
  r=subprocess.run(cmd,capture_output=True);commands.append({'argv':cmd,'exitCode':r.returncode});(out/(name+'.stdout')).write_bytes(r.stdout);(out/(name+'.stderr')).write_bytes(r.stderr);assert r.returncode==0
  with target.open('rb') as inp,(image/(name+'.gz')).open('wb') as raw:
   with gzip.GzipFile(filename='',fileobj=raw,mode='wb',mtime=0) as z:shutil.copyfileobj(inp,z)
-# Device equivalents require only ordinary-file gzip expansion and copy/truncate.
 for variant in ['baseline','candidate']:
  v=out/variant;v.mkdir();shutil.copyfile(image/'empty.ext4',v/'target.ext4');shutil.copyfile(a.alpine,v/'download.block')
  with (v/'download.block').open('r+b') as f:f.truncate((a.alpine.stat().st_size+511)//512*512)

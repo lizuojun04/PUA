@@ -37,7 +37,6 @@ export function createReceiptsToSheetRunner({ctx, store, execution}) {
   const fs = ctx.get('fs'), queue = new Set();
   let closed = false, drain = null, active = null;
   if (!receiptsToSheetSupported(fs)) throw new ReceiptTaskError('receipt_filesystem_unavailable');
-  // read = store.stored for checks that discard the record.
   function guard(id, rev, signal, owner, read = store.read) {
     signal?.throwIfAborted();
     if (closed) throw new ReceiptTaskError('task_owner_stopping', 'waiting');
@@ -60,7 +59,6 @@ export function createReceiptsToSheetRunner({ctx, store, execution}) {
     const claim = await store.claimStep(id, rev, key, {reserveMs,
       retryKnownSafe: stepOf(store.stored(id), key, rev)?.state === 'waiting'});
     const clock = new AbortController();
-    // The reserve is capped at the deadline, so both can fire together; the deadline is the real reason.
     const timer = setTimeout(() => clock.abort(new ReceiptTaskError(
       claim.deadlineAtMs !== null && Date.now() >= claim.deadlineAtMs ? 'deadline_expired' : 'execution_budget_exhausted')),
     claim.reserveMs);
@@ -223,9 +221,7 @@ export function createReceiptsToSheetRunner({ctx, store, execution}) {
       if (notes.publishIntent && (notes.publicationAttempted === true ||
           (await fs.dshGoInspectNotesPublication(reference, signal)).state !== 'absent'))
         throw new ReceiptTaskError('publication_unconfirmed', 'unknown');
-      // Persist the exact retained object before any later guard can interrupt us.
       await store.savePublishIntent(claim, reference);
-      // Only sources included as current in this candidate may support its published cells.
       for (let index = 0; index < 4; index++) if (candidate.report.sources[index].verifiedAtPublish) {
         current(store.stored); await verifyOriginal(notes.inputs.observations[index], signal);
       }
@@ -236,7 +232,7 @@ export function createReceiptsToSheetRunner({ctx, store, execution}) {
         await reopenWorkbook(saved, verified, candidate, signal);
         return {...artifactResult(saved, verified, candidate), elapsedMs: elapsed()};
       });
-      try { await fs.dshGoReleaseNotesStage(reference, signal, policy); } catch { /* Receipt already committed. */ }
+      try { await fs.dshGoReleaseNotesStage(reference, signal, policy); } catch {  }
       return {artifactId: snapshot.artifacts.find(value => value.taskRev === rev)?.artifactId ?? null, report: candidate.report};
     });
   }
@@ -274,7 +270,7 @@ export function createReceiptsToSheetRunner({ctx, store, execution}) {
     while (!closed && queue.size) {
       const id = queue.values().next().value; queue.delete(id); const controller = new AbortController();
       active = {id, rev: store.read(id).taskRev, controller};
-      try { await run(id, controller); } catch { /* Original unresolved facts stay durable. */ }
+      try { await run(id, controller); } catch {  }
       finally { controller.abort(); active = null; }
     }
   }

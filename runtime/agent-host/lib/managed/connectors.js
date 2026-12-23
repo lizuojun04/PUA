@@ -12,7 +12,6 @@ async function context(anchor, origin, dir) {
   const ctx = new Context();
   const links = { [Symbol.for('pua.official.cli')]: new Map(), [Symbol.for('pua.official.mcp')]: new Map() };
   ctx.provide('mobileLinks', links);
-  // There is no model or prompt here. Tools are published exclusively via McpAccess.
   const ignore = () => () => {};
   ctx.provide('tools', { register: ignore });
   ctx.provide('systemPrompt', { getSectionOrder: () => 0, getContextOrder: () => 0, section: ignore, context: ignore });
@@ -31,8 +30,6 @@ async function context(anchor, origin, dir) {
   } catch (error) { await ctx.fiber.dispose(); throw error; }
 }
 
-// The app owns installations and account lifetimes. The persisted catalog is a
-// discovery hint only. Every call checks the live account again after a cold start.
 export async function mobileConnectors({ dir, anchor, origin, install = installConnector }) {
   const root = join(dir, 'connectors'), file = join(root, 'installed.json');
   let records;

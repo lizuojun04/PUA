@@ -1,5 +1,3 @@
-// SillyTavern default/content/presets/openai/Default.json (AGPL-3.0).
-// Source commit: 7e8663cd9c184a550b37238218bdd32c6efc68e9 (1.19.0).
 const stDefaultPresetJson = r'''{
     "chat_completion_source": "openai",
     "openai_model": "gpt-5.6-terra",

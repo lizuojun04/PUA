@@ -51,7 +51,6 @@ test('detach during bundle query cannot deliver old success',async()=>{
 });
 test('old binding detach does not remove a replacement usage channel',async()=>{
  const f=fixture(),plugin=f.plugins.find(p=>p.getUniqueClassName?.()==='DshUsagePlugin');plugin.onAttachedToEngine({getBinaryMessenger:()=>({})});plugin.onDetachedFromEngine(f.binding);assert.equal(plugin.getUniqueClassName(),'DshUsagePlugin');
- // Old handler identity cannot be used to read through the new binding.
  await assert.rejects(f.call(),e=>e.code==='ohos_detached');
  const current=f.channels.at(-1);const data=await new Promise((resolve,reject)=>current.handler.onMethodCall({method:'device'},{success:resolve,error:reject}));assert.equal(data.get('apiVersion'),23);
 });

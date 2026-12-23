@@ -15,62 +15,37 @@ import 'island_platform.dart';
 import 'island_recipes.dart';
 import 'island_theme.dart';
 
-/// Where an island is in its life.
 enum IslandPhase {
-  /// Loading DSH Web, navigating, waiting for the slot (hidden, skeleton on
-  /// top).
   loading,
 
-  /// The slot is on screen.
   ready,
 
-  /// It gave up ([IslandHandle.failure]): the seat falls back.
   failed,
 
-  /// Destroyed; the handle is spent.
   closed,
 }
 
 abstract final class IslandTiming {
-  /// From the first load to `ready`, a session hop's reload and island.js's
-  /// two retries included. Measured on the emulator (software rendering):
-  /// 0.8–3.4 s typically, 11.3 s once a first click was lost and retried;
-  /// 5 s leaves no room for a hop plus a retry.
   static const ready = Duration(seconds: 15);
 
-  /// A conversation view's page island (`recipes.json` "ready": "view"),
-  /// under the loading skeleton. The same measurements: 0.8–3.4 s
-  /// typically, 11.3 s at worst, which is when a conversation is opened
-  /// for the first time and the page loads again into it. 12 s lets that
-  /// first open come up instead of falling back.
   static const viewReady = Duration(seconds: 12);
 
-  /// The chat page's 「插件」 sheet island (`recipes.json` "ready":
-  /// "sheet"). The same measurements (0.8–3.4 s typically, 11.3 s at
-  /// worst); a sheet is a glance, so past 8 s it is the way to DSH Web.
   static const sheetReady = Duration(seconds: 8);
 
-  /// A recipe's `ready` name; null (unnamed or unknown): [ready].
   static Duration? named(Object? name) => switch (name) {
     'view' => viewReady,
     'sheet' => sheetReady,
     _ => null,
   };
 
-  /// island.js waits this long for the client to boot, then for the slot.
   static const bootMs = 9000;
   static const slotMs = 4000;
 
-  /// `link` / `session` requests the page may make: at most one a second.
   static const requestGap = Duration(seconds: 1);
 
-  /// The App's theme cross-fades: only its last frame reaches the page.
   static const themeSettle = Duration(milliseconds: 160);
 }
 
-/// One island: a WebView on the host's DSH Web, isolated to one slot. Lives
-/// in the [IslandHost]'s pool and outlives the views that show it (a warm
-/// island comes back without a reload). Views listen to it.
 class IslandHandle extends ChangeNotifier {
   IslandHandle({
     required this.spec,
@@ -89,17 +64,14 @@ class IslandHandle extends ChangeNotifier {
 
   final IslandSpec spec;
 
-  /// The launch URL (`/?token=…`).
   final Uri url;
 
-  /// island.js's navigation target ([IslandRecipeBook.targetFor]).
   final Map<String, Object?> target;
   final IslandRecipe? recipe;
   final IslandRecipeBook book;
   final IslandAssets _assets;
   final IslandPlatform _platform;
 
-  /// Told about every phase change (the host keeps its books with it).
   final void Function(IslandHandle handle)? onPhase;
 
   late final WebViewController controller;
@@ -113,38 +85,29 @@ class IslandHandle extends ChangeNotifier {
   IslandFailure? get failure => _failure;
   IslandFailure? _failure;
 
-  /// What `ready` said.
   IslandReady? get ready => _ready;
   IslandReady? _ready;
 
-  /// A panel island's content height (logical px), once reported.
   double? get contentHeight => _contentHeight;
   double? _contentHeight;
 
-  /// An overlay island's touch regions (logical px, in the island's box).
   List<Rect> get hitRects => _hitRects;
   List<Rect> _hitRects = const [];
 
-  /// The underlying WebView (null where its controller has no identifier, as in tests).
   int? get webViewId => _webViewId;
   int? _webViewId;
 
-  /// When the load started, for the PoC's timings.
   final Stopwatch clock = Stopwatch();
 
-  /// How long `ready` took.
   Duration? get readyAfter => _readyAfter;
   Duration? _readyAfter;
 
-  /// Book-keeping for the host.
   int views = 0;
   bool get visible => _visible;
   bool _visible = false;
   set visible(bool value) {
     if (_visible == value) return;
     _visible = value;
-    // A warm document can outlive its view. Returning to that same document
-    // must not receive a selection requested before leaving the panel.
     if (!value) _files.invalidate();
   }
 
@@ -155,27 +118,18 @@ class IslandHandle extends ChangeNotifier {
 
   IslandTheme _theme;
 
-  /// What attach and init gave the page (later themes go by setTheme).
   final IslandTheme _initialTheme;
   EdgeInsets _insets = EdgeInsets.zero;
   Timer? _readyTimer;
   final _requests = StreamController<IslandMessage>.broadcast();
 
-  /// Counts injections; island.js echoes the latest one it got in every
-  /// message, so what a document the page already left still says (a
-  /// session hop's first half) is dropped.
   int _load = 0;
   Timer? _requestGate;
   Timer? _themeTimer;
   IslandTheme? _sentTheme;
 
-  /// `link` and `session` requests for the view to act on (it has the
-  /// context for a confirmation and a route).
   Stream<IslandMessage> get requests => _requests.stream;
 
-  /// The launch URL plus what pua-bridge picks up at boot: island mode
-  /// for a list slot whose official entries it masks, or the right-pane tab
-  /// to open (never both: masking that slot would empty official tabs too).
   Uri get _loadUrl {
     final cell = spec.cell ?? '';
     if (spec.slot == rightPaneTabSlot) {
@@ -189,7 +143,6 @@ class IslandHandle extends ChangeNotifier {
 
   static const rightPaneTabSlot = 'sidebar.right.pane.tab';
 
-  /// Creates the WebView, takes it over on the platform side, loads.
   Future<void> start() async {
     clock.start();
     controller = WebViewController(onPermissionRequest: (request) => unawaited(request.deny()));
@@ -205,7 +158,6 @@ class IslandHandle extends ChangeNotifier {
             onPageFinished: (_) => unawaited(_inject()),
             onWebResourceError: (error) {
               if (kDebugMode) {
-                // URLs and descriptions may contain the Host's token.
                 debugPrint(
                   '[island] ${spec.slot} resource: code=${error.errorCode} '
                   'type=${error.errorType?.name ?? 'unknown'} mainFrame=${error.isForMainFrame}',
@@ -215,14 +167,11 @@ class IslandHandle extends ChangeNotifier {
             },
           ),
         ),
-        // Before the first load: Android only injects channels on load.
         controller.addJavaScriptChannel('DshGoIsland', onMessageReceived: (m) => _onMessage(m.message)),
       ].map((f) => f.catchError((Object _) {})),
     );
     _webViewId = _identifierOf(controller);
     final id = _webViewId;
-    // Closed (e.g. evicted by the budget) before the id existed: close() had
-    // nothing to destroy then, so the WebView is ours to destroy now.
     if (_phase == IslandPhase.closed) {
       if (id != null) {
         if (views > 0) await SchedulerBinding.instance.endOfFrame;
@@ -244,9 +193,6 @@ class IslandHandle extends ChangeNotifier {
     await controller.loadRequest(_loadUrl).catchError((Object _) => _fail(IslandFailure.load));
   }
 
-  /// The platform controller's `webViewIdentifier` (webview_flutter_android's
-  /// and webview_flutter_ohos's alike), without depending on either package (the
-  /// app only depends on webview_flutter). Null where a controller has none.
   static int? _identifierOf(WebViewController c) {
     try {
       final Object? id = (c.platform as dynamic).webViewIdentifier;
@@ -269,8 +215,6 @@ class IslandHandle extends ChangeNotifier {
     }
   }
 
-  /// Every load: the open bridge, the island runtime, then init. A session
-  /// hop's reload comes back here and picks up where it left off.
   Future<void> _inject() async {
     if (_phase == IslandPhase.closed || _phase == IslandPhase.failed) return;
     try {
@@ -280,11 +224,9 @@ class IslandHandle extends ChangeNotifier {
       await controller.runJavaScript(await _assets.runtime);
       await controller.runJavaScript('window.__dshGoIsland && window.__dshGoIsland.init(${jsonEncode(config)});');
     } catch (_) {
-      // A page without a DOM (an error page): the load error handles it.
     }
   }
 
-  /// `__dshGoIsland.init`'s argument.
   Future<Map<String, Object?>> initConfig() async => {
     'slot': spec.slot,
     'slots': ?recipe?.slots,
@@ -331,9 +273,6 @@ class IslandHandle extends ChangeNotifier {
     }
   }
 
-  /// Messages say which load they come from; one from a document the page
-  /// has already left (a session hop's first half) is dropped. Messages
-  /// without one are taken (nothing to check them against).
   bool _fromCurrentLoad(String raw) {
     if (raw.length > IslandMessageLimits.maxBytes) return false;
     try {
@@ -365,7 +304,6 @@ class IslandHandle extends ChangeNotifier {
     _failure = failure;
     if (kDebugMode) {
       debugPrint('[island] ${spec.slot} ${spec.cell ?? ''} gave up: ${failure.name}');
-      // What island.js got to before giving up (debug builds only).
       if (failure != IslandFailure.evicted && failure != IslandFailure.renderer) {
         unawaited(inspect().then((i) => debugPrint('[island] ${spec.slot} trace: ${jsonEncode(i)}')));
       }
@@ -373,11 +311,8 @@ class IslandHandle extends ChangeNotifier {
     _setPhase(IslandPhase.failed);
   }
 
-  /// Gives up from the outside (the renderer died, the budget closed it).
   void giveUp(IslandFailure failure) => _fail(failure);
 
-  /// The App's look changed: no reload. A theme switch animates, so the
-  /// page gets the last frame of it, not every one.
   void setTheme(IslandTheme theme) {
     if (theme == _theme || _phase == IslandPhase.closed) return;
     _theme = theme;
@@ -396,7 +331,6 @@ class IslandHandle extends ChangeNotifier {
     await _run('window.__dshGoIsland && window.__dshGoIsland.setTheme(${jsonEncode(theme.toJson())});');
   }
 
-  /// Room the frame keeps clear at the top and bottom (logical px).
   Future<void> setInsets(EdgeInsets insets) async {
     if (insets == _insets) return;
     _insets = insets;
@@ -412,7 +346,6 @@ class IslandHandle extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// What island.js says about itself (the PoC's leak check).
   Future<Object?> inspect() async {
     try {
       final raw = await controller.runJavaScriptReturningResult(
@@ -443,8 +376,6 @@ class IslandHandle extends ChangeNotifier {
     if (id != null && _attached) await _platform.resume(id);
   }
 
-  /// Destroys the WebView once no view shows it (the views drop their
-  /// WebViewWidget on [IslandPhase.closed], a frame later it's detached).
   Future<void> close({IslandFailure? because}) async {
     if (_phase == IslandPhase.closed) return;
     _files.dispose();

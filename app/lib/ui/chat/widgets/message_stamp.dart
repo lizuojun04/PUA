@@ -1,27 +1,16 @@
-// A message's moment: its time, shown when the message is tapped, and the
-// soft light behind a prompt the chat just jumped to.
-
 import 'package:flutter/material.dart';
 
 import '../../common/expand_reveal.dart';
 import '../../theme/theme.dart';
 
-/// One quiet line under a message, for when it was sent (or answered, and by
-/// which model). Hidden while reading; the message's tap opens it, the next
-/// tap or a tap on another message folds it. [open] holds the one message
-/// whose line shows.
 class MessageStampLine extends StatelessWidget {
   const MessageStampLine({super.key, required this.id, required this.open, required this.label, this.end = false});
 
   final String id;
   final ValueNotifier<String?> open;
 
-  /// Read when the line opens: 「今天」 is still today then, however long the
-  /// message has been on screen.
   final String Function() label;
 
-  /// Under a sent bubble: the line ends 8 in from its straight edge, like the
-  /// sending line it replaces.
   final bool end;
 
   @override
@@ -44,9 +33,6 @@ class MessageStampLine extends StatelessWidget {
   }
 }
 
-/// The prompt the chat just jumped to: a band of the theme's colour comes up
-/// behind it, stays a moment and fades, so the eye finds where it landed.
-/// Plays when [glow] turns to [id]; nothing with animations off.
 class LandingGlow extends StatefulWidget {
   const LandingGlow({super.key, required this.id, required this.glow, required this.child});
 
@@ -98,8 +84,6 @@ class _LandingGlowState extends State<LandingGlow> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final strength = Theme.of(context).brightness == Brightness.dark ? 0.18 : 0.12;
-    // Painted behind the message, not around it in the tree: the message keeps
-    // its element whether or not it glows, and only this row repaints.
     return CustomPaint(
       painter: _GlowPainter(_controller, scheme.primary.withValues(alpha: strength)),
       child: widget.child,
@@ -113,7 +97,6 @@ class _GlowPainter extends CustomPainter {
   final AnimationController progress;
   final Color color;
 
-  /// Up fast, held while the eye arrives, then a long ease away.
   static double _envelope(double t) {
     if (t < 0.12) return Curves.easeOut.transform(t / 0.12);
     if (t < 0.42) return 1;
@@ -125,7 +108,6 @@ class _GlowPainter extends CustomPainter {
     if (!progress.isAnimating) return;
     final strength = _envelope(progress.value);
     if (strength <= 0) return;
-    // Into the gutter at the sides and a little into the gaps above and below.
     final band = RRect.fromRectAndRadius((Offset.zero & size).inflate(8), const Radius.circular(18));
     canvas.drawRRect(band, Paint()..color = color.withValues(alpha: color.a * strength));
   }

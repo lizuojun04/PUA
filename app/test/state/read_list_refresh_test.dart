@@ -385,8 +385,6 @@ void main() {
     c = ProviderContainer(overrides: listOverrides(host, workspaces: registry));
     await c.read(sessionsProvider.future);
     expect(c.read(drawerScopeProvider)!.sessions, hasLength(2));
-    // The registry and SessionsController have independent workspace/follow
-    // subscriptions. One can deliver this confirmed frame before the other.
     registry.set(const WorkspacesState(status: WorkspacesStatus.ready, archivedSessionIds: ['A-0']));
     expect(c.read(drawerScopeProvider)!.sessions.single.sessionId, 'A-1');
     c.read(switchConnectionProvider.notifier).set(null);

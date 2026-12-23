@@ -26,10 +26,10 @@ class OwnerScopesTest {
         val whileBusy = enter(table, "A", release = true) as OwnerScopes.Entry.Refused<Any, String>
         assertEquals("releasePending", whileBusy.code); assertFalse(whileBusy.unknown)
         assertEquals("scopeCapacity", (enter(table, "B") as OwnerScopes.Entry.Refused<Any, String>).code)
-        table.leave(original) // actual body returned, not a logical timeout
+        table.leave(original)
         assertEquals("releasePending", (enter(table, "A") as OwnerScopes.Entry.Refused<Any, String>).code)
         val retry = record(enter(table, "A", release = true)); assertSame(original, retry)
-        table.leave(retry) // physical cleanup unknown
+        table.leave(retry)
         assertEquals("scopeCapacity", (enter(table, "B") as OwnerScopes.Entry.Refused<Any, String>).code)
         table.leave(record(enter(table, "A", release = true)), "original completion")
         assertEquals("original completion", (enter(table, "A", release = true) as OwnerScopes.Entry.Completed<Any, String>).receipt)
@@ -43,12 +43,11 @@ class OwnerScopesTest {
             table.leave(record(enter(table, "$i")))
             table.leave(record(enter(table, "$i", release = true)), "receipt-$i")
         }
-        assertTrue(enter(table, "next") is OwnerScopes.Entry.Acquired) // never "history full"
+        assertTrue(enter(table, "next") is OwnerScopes.Entry.Acquired)
         for (i in 44 until 300) {
             assertEquals("identityChanged", (enter(table, "$i") as OwnerScopes.Entry.Refused<Any, String>).code)
             assertEquals("receipt-$i", (enter(table, "$i", release = true) as OwnerScopes.Entry.Completed<Any, String>).receipt)
         }
-        // A forgotten owner is unknown: its late RELEASE fails, and the App disconnects instead.
         assertTrue((enter(table, "0", release = true) as OwnerScopes.Entry.Refused<Any, String>).unknown)
     }
 
@@ -61,7 +60,7 @@ class OwnerScopesTest {
         table.leave(record(enter(table, "probe", maintenance = true)))
         assertEquals("scopeBusy", (enter(table, "new") as OwnerScopes.Entry.Refused<Any, String>).code)
         table.leave(record(enter(table, "probe", release = true)))
-        assertEquals("scopeBusy", table.enterGlobal()) // failed cleanup still owns maintenance
+        assertEquals("scopeBusy", table.enterGlobal())
         table.leave(record(enter(table, "probe", release = true)), "probe done")
         assertNull(table.enterGlobal()); table.leaveGlobal()
     }
@@ -69,7 +68,7 @@ class OwnerScopesTest {
     @Test fun publishedEarlyFailureCanReleaseItsOriginalObjectWithoutReplacingIt() {
         val table = OwnerScopes<Any, String>()
         val original = record(enter(table, "early"))
-        table.leave(original) // parser/keyguard failed before platform allocation
+        table.leave(original)
         val release = record(enter(table, "early", release = true))
         assertSame(original.core, release.core)
         table.leave(release, "never-created fact from original Core")

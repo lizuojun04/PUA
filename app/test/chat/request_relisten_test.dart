@@ -7,8 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// One Host survives replacement client objects. Only still-pending waterfalls
-// are replayed to each ready connection, as on the production mux protocol.
 class _Host {
   final pending = <String, Map<String, Object?>>{};
   final links = <_Link>[];
@@ -180,11 +178,7 @@ class _Harness {
         AsyncData(HostConnection(client: next, label: 'same host', isLocal: true)),
       ),
     ]);
-    // A standalone container schedules rebuilds on Timer.zero. Drive that
-    // virtual timer before awaiting anything that depends on the rebuild.
     await flush(tester);
-    // This must also hold after the watch's existing reconnect grace period:
-    // a later reconciliation must not be mistaken for a permanently stale card.
     await tester.pump(const WatchOptions().hostRequestGrace);
     await flush(tester);
     expect(chat, same(before), reason: 'dependency rebuild retains the real controller');
@@ -204,7 +198,7 @@ void main() {
         await h.flush(tester);
         expect(kind == 'question' ? h.state.questions.single.eventId : h.state.approvals.single.eventId, 'old');
         await h.clients.single.close();
-        h.host.settle('old'); // Resolved on the computer while this client was away.
+        h.host.settle('old');
         final next = await h.replace(tester, alreadyReady: alreadyReady);
         expect(next.mux.pendingRequests, isEmpty);
         expect(h.state.questions, isEmpty);

@@ -1,7 +1,3 @@
-// A group chat: every message with its speaker's face and name, the round's
-// events, who speaks now, members waiting for approval, the `@` member
-// picker over the chat's composer.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -90,8 +86,6 @@ class _RoomChatPageState extends ConsumerState<RoomChatPage> {
   }
 
   Future<void> _continue(DsBotRoom room, BotActionScope target) async {
-    // The rendered button belongs to this connection and these parked calls.
-    // A click may arrive after a host/boot change but before the next frame.
     if (!mounted || !target.current(context, ref)) return;
     final hub = ref.read(dsBotProvider.notifier);
     final api = target.api;
@@ -113,8 +107,6 @@ class _RoomChatPageState extends ConsumerState<RoomChatPage> {
     try {
       await api.continueRoom(room.id);
       if (!current()) return;
-      // The queued round clears these calls asynchronously. Do not enqueue
-      // another Continue while the same parked calls remain in state.
       setState(() => _continuedPause = pause);
       await hub.refresh();
     } catch (error) {
@@ -361,14 +353,12 @@ class _RoomChatPageState extends ConsumerState<RoomChatPage> {
   }
 }
 
-/// A member waiting for the user's approval inside the group.
 class GroupApprovalCard extends StatefulWidget {
   const GroupApprovalCard({super.key, required this.approval, required this.bot, required this.onAnswer});
 
   final DsBotApproval approval;
   final DsBot? bot;
 
-  /// Null on a read-only team: both keys disabled.
   final Future<void> Function(bool allow)? onAnswer;
 
   @override
@@ -380,7 +370,6 @@ class _GroupApprovalCardState extends State<GroupApprovalCard> {
 
   Future<void> _answer(bool allow) async {
     final answer = widget.onAnswer;
-    // A second tap can land before the rebuild that disables the keys.
     if (_busy || answer == null) return;
     setState(() => _busy = true);
     try {
@@ -446,7 +435,6 @@ class _GroupApprovalCardState extends State<GroupApprovalCard> {
   }
 }
 
-/// The empty group: who is in it.
 class _Members extends StatelessWidget {
   const _Members({required this.room, required this.team});
 

@@ -1,9 +1,3 @@
-// Goldens for the optional on-device runtime: the first-run choice, the
-// install page, a failed install's way out, and 本机 without its runtime on
-// the engine page, the host list and the drawer.
-//
-//   flutter test --update-goldens test/onboarding/local_optional_golden_test.dart
-
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/runtime/local_footprint.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -94,7 +88,6 @@ Future<void> _openSheet(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// One English golden, light: `goldens/en_<name>_light.png`.
 void _english(
   String name,
   Widget Function() home,
@@ -113,7 +106,6 @@ void _english(
   });
 }
 
-/// One golden, light only: `goldens/<name>_light.png`.
 void _light(String name, Widget Function() home, List<Override> Function() overrides) {
   testWidgets('$name (light)', (tester) async {
     await tester.runAsync(loadGoldenFonts);
@@ -136,7 +128,6 @@ void main() {
 
   _light(
     'setup_failed_remote',
-    // First run: step 1 of 4.
     () => OnboardingProgress(
       step: 1,
       steps: 4,

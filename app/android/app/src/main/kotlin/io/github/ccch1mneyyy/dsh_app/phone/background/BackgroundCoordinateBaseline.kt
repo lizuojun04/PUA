@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneAppIdentity
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWait
 
-/** Optional private pre-action facts, consumed only after the original coordinate ACK is verified. */
 internal object BackgroundCoordinateBaseline {
     fun valid(expected: PhoneAppIdentity, value: (String) -> Any?): Boolean {
         if (value(Proto.COORDINATE_BEFORE_VERSION) != 1 ||
@@ -25,8 +24,6 @@ internal object BackgroundCoordinateBaseline {
         return true
     }
 
-    /** Malformed attachments do not erase a verified ACK. The callback is late,
-     * but its facts were captured before injection; this is comparison evidence, not admission. */
     fun <T> accept(wait: RuntimeWait?, expected: PhoneAppIdentity, attachment: () -> T?,
                    value: (T, String) -> Any?, frame: (T) -> RuntimeFrame) {
         val active = wait?.onBeforeDispatch

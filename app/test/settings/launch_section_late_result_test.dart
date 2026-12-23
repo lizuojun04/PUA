@@ -203,7 +203,6 @@ void main() {
         expect(importer.started, 1, reason: 'the real section action must own the pending import');
         expect(importer.finished, false);
 
-        // Pop only the settings route. The App scope and real controller survive.
         final back = find.byType(BackButton);
         expect(back, findsOneWidget);
         await tester.tap(back);
@@ -220,8 +219,6 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         expect(prefs.getString(CustomLaunch.prefsKey), success ? contains(image.path) : isNull);
       } finally {
-        // Release the input even when a preceding assertion fails; no predicted
-        // native-success gate or timeout is needed to join this real seam.
         if (!importer.reply.isCompleted) importer.reply.complete((null, LaunchImportProblem.cancelled));
         await tester.pump();
         await tester.pumpWidget(const SizedBox.shrink());

@@ -6,29 +6,17 @@ import java.io.File
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 
-/** Enabled bundles, installed packages and settings layer of the main profile at one moment. */
 data class ProfileSnapshot(
-    /** `dsh.profile.bundles`, in order. */
     val bundles: List<String>,
-    /** `dependencies` (installed third-party packages). */
     val deps: Set<String>,
-    /** Installed versions of [deps] that could be read from node_modules. */
     val versions: Map<String, String>,
-    /** `cordis.patch.yml` text, or null when the file is absent. */
     val patch: String?,
 )
 
-/**
- * What restoring the last good snapshot changes in the current profile: the bundle list
- * goes back to the snapshot's, minus packages uninstalled or upgraded since (an upgraded package
- * can only be turned off, not downgraded); the settings layer goes back when it differs.
- * Nothing is installed or removed.
- */
 data class LkgPlan(
     val target: List<String>,
     val disable: List<String>,
     val enable: List<String>,
-    /** Enabled packages whose installed version differs from the snapshot's (part of [disable]). */
     val changed: List<String>,
     val patchChanged: Boolean,
     val bundlesChanged: Boolean,
@@ -52,8 +40,8 @@ data class LkgPlan(
             }
             val target = lkg.bundles.filter { name ->
                 when {
-                    name !in lkg.deps -> true // ships with DSH
-                    name !in current.deps -> false // uninstalled since
+                    name !in lkg.deps -> true
+                    name !in current.deps -> false
                     else -> sameVersion(name)
                 }
             }.distinct()
@@ -76,33 +64,21 @@ data class LkgPlan(
     }
 }
 
-/**
- * The last good plugin set of profile `web`, kept outside the rootfs in
- * `filesDir/runtime/lkg/lkg.json` and recorded after each healthy two-minute normal run.
- */
 object LastKnownGood {
     class Record(val at: Long, val snapshot: ProfileSnapshot)
 
     fun webDir(rootfs: File): File = File(rootfs, "root/.dsh/profiles/web")
 
-    /** The main profile as it is now; null before DSH has created it. */
     fun read(rootfs: File): ProfileSnapshot? {
         val dir = webDir(rootfs)
         val pkg = profileSource(rootfs, "package.json") ?: return null
         return parse(JSONObject(pkg.readText()), dir, rootfs)
     }
 
-    // Capture happens before a PRoot start materializes tawc names. Resolve only for reads;
-    // locks, replacements and deletions still belong to the original profile name.
     private fun profileSource(rootfs: File, name: String): File? =
         File(webDir(rootfs), name).takeIf { it.isFile }
             ?: io.github.ccch1mneyyy.dsh_app.files.GuestFiles.resolve(rootfs, "/root/.dsh/profiles/web/$name", PhoneStorage.GUEST_PATH)
 
-    /**
-     * What a normal run booted with, fixed when it reports ready: [atLaunch], or on a first boot
-     * (DSH creates the profile after the launch read found none) the profile [readNow] returns.
-     * Null when it is still missing or can't be read.
-     */
     fun bootedAtReady(atLaunch: ProfileSnapshot?, readNow: () -> ProfileSnapshot?): ProfileSnapshot? =
         atLaunch ?: try {
             readNow()
@@ -110,10 +86,6 @@ object LastKnownGood {
             null
         }
 
-    /**
-     * A healthy run pins exactly what it booted with, never a later read of the disk: the app may
-     * have imported a profile since that nobody has seen run. False, keeping the old pin, without one.
-     */
     fun pinBooted(booted: ProfileSnapshot?, save: (ProfileSnapshot) -> Unit): Boolean {
         save(booted ?: return false)
         return true
@@ -174,10 +146,6 @@ object LastKnownGood {
         SafeMode.writeAtomic(file, json.toString(2) + "\n")
     }
 
-    /**
-     * Applies [LkgPlan.of] to the main profile under DSH's `package.json.lock`. The settings
-     * layer being replaced is kept as `cordis.patch.yml.bak-<stamp>`.
-     */
     fun restore(
         rootfs: File, lkg: ProfileSnapshot, stamp: String,
         missingConfig: String = "找不到主配置 profiles/web/package.json", // l10n:keep test default
@@ -194,7 +162,6 @@ object LastKnownGood {
                 val dsh = json.optJSONObject("dsh") ?: JSONObject().also { json.put("dsh", it) }
                 val profile = dsh.optJSONObject("profile") ?: JSONObject().also { dsh.put("profile", it) }
                 profile.put("bundles", JSONArray(plan.target))
-                // Android's org.json escapes every '/' as "\/"; undo that so the file stays as DSH writes it.
                 SafeMode.writeAtomic(pkg, json.toString(2).replace("\\/", "/") + "\n")
             }
             if (plan.patchChanged) {
@@ -213,22 +180,16 @@ object LastKnownGood {
         "@deepseek-ai/dsh-client-ui-exec-host",
     )
 
-    /** Bundles in `dsh.profile.bundles` that are installed dependencies or outside `@deepseek-ai/`. */
     fun thirdPartyBundles(bundles: List<String>, deps: Set<String>): List<String> =
         bundles.filter { name ->
             name !in CORE_BUNDLES && (name in deps || !name.startsWith("@deepseek-ai/"))
         }.distinct()
 
-    /** Currently enabled third-party bundles in profile `web`; empty when the profile is absent. */
     fun readThirdPartyBundles(rootfs: File): List<String> {
         val snapshot = read(rootfs) ?: return emptyList()
         return thirdPartyBundles(snapshot.bundles, snapshot.deps)
     }
 
-    /**
-     * Removes enabled third-party bundles from `profiles/web/package.json` under DSH's lock
-     * without uninstalling packages or touching `cordis.patch.yml`. Returns the disabled names.
-     */
     fun disableThirdPartyBundles(
         rootfs: File,
         missingConfig: String = "找不到主配置 profiles/web/package.json", // l10n:keep test default
@@ -255,10 +216,6 @@ object LastKnownGood {
         }
     }
 
-    /**
-     * Whether the holder of a DSH lock record (`<pid>\n` or `<pid>\n<boot_id>:<starttime>\n`)
-     * is gone. A recorded identity that no longer matches means the PID was reused.
-     */
     internal fun lockHolderExited(record: String, proc: File = File("/proc")): Boolean {
         val lines = record.lines()
         val pid = lines.first().trim().toIntOrNull() ?: return false
@@ -267,18 +224,12 @@ object LastKnownGood {
         val boot = runCatching { File(proc, "sys/kernel/random/boot_id").readText().trim() }.getOrNull() ?: return false
         if (boot != identity[0]) return true
         val stat = runCatching { File(proc, "$pid/stat").readText() }.getOrNull() ?: return false
-        // The command name can contain spaces and parentheses; starttime is field 22.
         val end = stat.lastIndexOf(") ")
         if (end < 0) return false
         val start = stat.substring(end + 2).split(' ').getOrNull(19) ?: return false
         return start != identity[1]
     }
 
-    /**
-     * DSH's writer lock (`dsh-atomic-write`): a sibling `<file>.lock` created exclusively,
-     * holding the writer's pid (and, from PUA's 0.3 patch, its boot/start identity);
-     * a lock whose holder is gone is taken over.
-     */
     private fun <T> withLock(
         file: File,
         busyConfig: String,
@@ -290,7 +241,6 @@ object LastKnownGood {
         val owner = File.createTempFile(".dsh-lkg-lock-", ".pid", file.parentFile)
         var published = false
         try {
-            // Readers follow the relative link, which is published only after its PID is complete.
             owner.writeText("${pid()}\n")
             while (true) {
                 try {
@@ -298,7 +248,6 @@ object LastKnownGood {
                     published = true
                     break
                 } catch (_: FileAlreadyExistsException) {
-                    // Keep the existing PID read and stale-lock takeover rules.
                 }
                 val record = try {
                     lock.readText()
@@ -313,7 +262,6 @@ object LastKnownGood {
             }
             return block()
         } finally {
-            // A lock we could not unlink must keep its readable PID record.
             if (!published || lock.delete()) owner.delete()
         }
     }

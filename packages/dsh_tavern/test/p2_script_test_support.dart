@@ -24,8 +24,6 @@ const scriptMessage = TavernVariableTarget(scope: TavernVariableScope.message);
 const scriptCharacter = TavernVariableTarget(scope: TavernVariableScope.character);
 const scriptOwner = TavernVariableTarget(scope: TavernVariableScope.script);
 
-// Real model encoder/decoder, card files and SQLite. Only HTTP responses,
-// clock/random and the App host are supplied by the tests.
 class ScriptFixture {
   ScriptFixture(this.root, this.allowModel, {this.cleanupMarker = 'P2_SCRIPT_CLEANUP'});
 
@@ -157,8 +155,6 @@ class ScriptFixture {
   );
 
   Future<String> emptyChat(String characterId) async {
-    // Native createChat stores its greeting even when that body is empty.
-    // Exercise an actually empty selection through the public delete API.
     final chat = await engine.createChat(characterId);
     for (final greeting in (await engine.path(chat)).reversed) {
       await engine.deleteMessage(chat, greeting.nodeId);
@@ -213,8 +209,6 @@ class ScriptFixture {
       for (final plan in plans) {
         await plan.dispose();
       }
-      // Logical generation completion does not imply async* HTTP drainage.
-      // Release every owned response, then wait for the real client's finally.
       await Future.wait([for (final peer in peers) peer.closedSignal.future]);
       if (await root.exists()) {
         await root.delete(recursive: true);
@@ -460,7 +454,6 @@ ScriptJson scriptStateExtension({int initial = 0}) => {
   },
 };
 
-// Shape from the public "getScriptTrees" documentation, not helper source.
 ScriptJson scriptContainer(String initial) => {
   'variables': {'card-variable': initial},
   'unknown_container': {'keep': true},

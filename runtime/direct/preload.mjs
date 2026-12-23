@@ -1,5 +1,3 @@
-// Versioned runtime-owned preload. Configuration contains paths/argv only;
-// credentials and caller environments never get written into it.
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createPaths } from './paths.mjs';
@@ -13,9 +11,6 @@ try {
   const config = JSON.parse(fs.readFileSync(`${rootfs}/opt/dsh-app/direct/config.json`, 'utf8'));
   if (config.schema !== 2 || config.rootfs !== rootfs) throw new Error('direct launch configuration does not match this rootfs');
   const paths = createPaths(rootfs, config.mounts);
-  // Existing PRoot fake hard links require PRoot's filesystem semantics. The
-  // Android planner falls back before launch; this closes the preparation race
-  // and also protects child node launches after a guest command creates one.
   const backing = `${rootfs}/root/.l2s`;
   let backingInfo;
   try { backingInfo = fs.lstatSync(backing); }
@@ -33,13 +28,11 @@ try {
   const nativeModules = JSON.parse(fs.readFileSync(`${rootfs}/opt/pua/direct/native-addons.json`, 'utf8'));
   installModules(paths, nativeModules);
   installLookup({ resolvConf: `${rootfs}/etc/resolv.conf`, hostsFile: `${rootfs}/etc/hosts` });
-  // pnpm 11's exact environment spelling is covered by the locked-source test.
   process.env.pnpm_config_package_import_method = 'copy';
   process.env.npm_config_package_import_method = 'copy';
   const main = process.env.DSH_GO_DIRECT_MAIN === '1';
   delete process.env.DSH_GO_DIRECT_MAIN;
   if (main) fs.writeFileSync(`${rootfs}/tmp/dsh-web.pid`, `${process.pid}\n`, { mode: 0o600 });
-  // Share profile preparation with PRoot/tawcroot before the CLI reads it.
   if (main) await import(pathToFileURL(`${rootfs}/opt/pua/local-web.mjs`).href);
 } catch (error) {
   console.error(`[dsh-app-direct] launch failed: ${error instanceof Error ? error.message : String(error)}`);

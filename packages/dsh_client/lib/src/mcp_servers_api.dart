@@ -17,8 +17,6 @@ class McpCleanupResult {
   final String? cleanupError;
 }
 
-/// Manager states extend the connection supervisor's states. Keep the original
-/// fields so a new Host's reason is not confused with a successful connection.
 class McpServerStatus {
   McpServerStatus._(this.state, this.fields);
 
@@ -80,7 +78,6 @@ class McpManagedServer {
 
   final String name;
 
-  /// False for a removed row whose failed cleanup still needs attention.
   final bool configured;
   final McpServerStatus status;
   final McpAuthorizationAttempt? authorization;
@@ -127,7 +124,6 @@ class McpProbeResult {
   final bool ok;
   final double durationMs;
 
-  /// A successful probe can still have incomplete closure or cleanup.
   final McpCleanupResult cleanup;
   final Map<String, Object?>? serverInfo;
   final List<String> toolNames;
@@ -137,21 +133,17 @@ class McpProbeResult {
 }
 
 extension McpServersApi on DshClient {
-  /// Complete snapshots. Null is exact endpoint absence or a known carrier
-  /// restriction; cancelling sends Mux cancel. Resubscribe after carrier loss.
   Stream<List<McpManagedServer>?> watchMcpServers() => watchMcpRemote(this, 'mcpManager/watch', (value) {
     if (value is! List<Object?>) throw const FormatException('mcpManager/watch: invalid list');
     return value.map(McpManagedServer.fromJson).toList(growable: false);
   });
 
-  /// There is no unary list export; cancel after the initial watch snapshot.
   Future<List<McpManagedServer>?> listMcpServers() => watchMcpServers().first;
 
   Future<void> restartMcpServer(String name) async {
     await rpc.call('mcpManager/restart', {'name': name});
   }
 
-  /// Probes even a disabled server without replacing its live instance.
   Future<McpProbeResult> probeMcpServer(String name) async =>
       McpProbeResult.fromJson(await rpc.call('mcpManager/probe', {'name': name}));
 }

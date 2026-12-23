@@ -12,7 +12,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Real training, approval, replay and settlement; only device frames and draft prose are supplied. */
 class PhoneSkillReplayEventsTest {
     @get:Rule val folder = TemporaryFolder()
 

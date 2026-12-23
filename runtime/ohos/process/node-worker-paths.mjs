@@ -12,7 +12,6 @@ const failure = (code, message) => Object.assign(new Error(message), { code });
 const inside = (root, path) => path === root || path.startsWith(root + '/');
 const installed = Symbol.for('dsh.go.ohos.nodeWorker.paths');
 
-/** Install only inside one dedicated script Worker, before its entry loads. */
 export function installNodeWorkerPaths(config) {
   if (isMainThread) throw failure('ERR_OHOS_NODE_WORKER_ONLY', 'Node script path rebasing is confined to its dedicated Worker');
   if (globalThis[installed]) throw failure('ERR_OHOS_NODE_WORKER_DUPLICATE', 'Worker path rebasing was already installed');
@@ -45,8 +44,6 @@ export function installNodeWorkerPaths(config) {
   };
   const rememberDescriptor = (fd, handle) => {
     const owned = { fd, handle }; descriptors.set(fd, owned);
-    // Keep a strong FileHandle reference until close/transfer or Worker exit.
-    // GC closing an unreferenced handle must not leave an authorized old fd.
     if (handle) handle.once('close', () => { if (descriptors.get(fd) === owned) descriptors.delete(fd); });
     return owned;
   };
@@ -60,11 +57,7 @@ export function installNodeWorkerPaths(config) {
     }
     throw failure('ERR_INVALID_ARG_TYPE', 'A path must be a string, Buffer or file URL');
   };
-  // Check existing ancestors against actual symlink resolution. This is a
-  // compatibility boundary, not an atomic OS sandbox against path replacement.
   const checkPath = (path, noFollow = false, ancestor = false) => {
-    // Node's public realpath walks ancestor lstat entries. Permit only that
-    // metadata view of known root ancestors, never directory reads or writes.
     const allowed = value => permitted(value) || (ancestor && (value === '/' || roots.some(root => inside(value, root))));
     const normalized = resolve(path);
     if (!allowed(normalized)) throw denied();
@@ -87,7 +80,6 @@ export function installNodeWorkerPaths(config) {
     }
     const text = pathString(value);
     if (text.includes('\0')) throw failure('ERR_INVALID_ARG_VALUE', 'A path must not contain NUL');
-    // An empty ordinary path remains invalid independently of either cwd.
     if (!text && !prefix) return value;
     const path = isAbsolute(text) ? text : cwd + '/' + text;
     checkPath(path, noFollow, ancestor);
@@ -135,14 +127,12 @@ export function installNodeWorkerPaths(config) {
       return args;
     }
     for (const index of rule.paths) {
-      // Stream constructors intentionally ignore path when an fd is supplied.
       if (rule.stream && args[1]?.fd !== undefined && args[1]?.fd !== null) { requireDescriptor(args[1].fd); continue; }
       args[index] = rebase(args[index], rule);
     }
     if (rule.symlink) {
       const target = pathString(args[0]);
       checkPath(isAbsolute(target) ? target : dirname(pathString(args[1])) + '/' + target);
-      // POSIX relative symlink targets are relative to the link, never cwd.
       if (args[0] instanceof URL) args[0] = target;
     }
     if (operation === 'cp') {
@@ -192,8 +182,6 @@ export function installNodeWorkerPaths(config) {
       },
     });
   };
-  // Build every wrapper before replacing an export; validation above leaves
-  // main/ordinary Workers untouched, including if the fixed surface changed.
   const replacements = new Map();
   for (const [name, entry] of Object.entries(fsPathTable)) {
     const value = original[name];
@@ -201,7 +189,6 @@ export function installNodeWorkerPaths(config) {
     if (typeof value !== 'function') throw failure('ERR_OHOS_NODE_FS_SURFACE_CHANGED', 'Node path export changed type: ' + name);
     const replacement = wrap(value, entry);
     if (name === 'realpath' || name === 'realpathSync') {
-      // Proxy property definition would mutate the original function itself.
       const native = wrap(value.native, entry);
       replacements.set(name, new Proxy(replacement, { get(target, key, receiver) {
         return key === 'native' ? native : Reflect.get(target, key, receiver);
@@ -211,15 +198,10 @@ export function installNodeWorkerPaths(config) {
   const promiseReplacements = new Map(Object.entries(promisesPathTable).map(([name, entry]) => [name, wrap(promises[name], entry)]));
   for (const [name, write] of Object.entries(fdOperations)) {
     const value = original[name];
-    // Preserve Node's own symbol metadata, especially customPromisifyArgs on
-    // read/write/readv/writev; replacing them with plain functions loses the
-    // original multi-value Promise result even when callbacks still work.
     replacements.set(name, new Proxy(value, { apply(target, receiver, args) {
         try {
           const owned = requireDescriptor(args[0]);
           if (readOnly && write) throw denied();
-          // Revoke before handing close to libuv. Waiting for its callback leaves
-          // a real interval where another thread can already reuse the number.
           if (name === 'close' || name === 'closeSync') {
             if (descriptors.get(owned.fd) === owned) descriptors.delete(owned.fd);
           }

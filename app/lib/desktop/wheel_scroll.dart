@@ -12,8 +12,6 @@ PointerScrollEvent _withDelta(PointerScrollEvent event, Offset delta) => Pointer
   embedderId: event.embedderId,
 );
 
-/// Each notch finishes independently. Repeated input adds velocity without
-/// restarting an animation or extending a backlog after the wheel stops.
 class WheelScroll {
   WheelScroll(this._send);
 
@@ -34,7 +32,6 @@ class WheelScroll {
       return;
     }
 
-    // High-resolution devices already supply their own intermediate steps.
     final keyboard = HardwareKeyboard.instance;
     final delta = event.scrollDelta;
     if (durationMs == 0 || delta.distance < 40 || keyboard.isControlPressed || keyboard.isMetaPressed) {
@@ -68,7 +65,6 @@ class WheelScroll {
       _cancel();
       return;
     }
-    // Keep the original hit point when the cursor moves between panels.
     var event = _notches.first.event;
     var delta = Offset.zero;
     for (final notch in _notches) {
@@ -98,7 +94,6 @@ class _Notch {
   bool get done => _progress == 1;
 
   Offset advance(Duration now) {
-    // Respond on the first frame, then slow to zero over the selected duration.
     _start ??= now - const Duration(milliseconds: 8);
     final t = ((now - _start!).inMicroseconds / ((durationMs + 8) * Duration.microsecondsPerMillisecond)).clamp(
       0.0,

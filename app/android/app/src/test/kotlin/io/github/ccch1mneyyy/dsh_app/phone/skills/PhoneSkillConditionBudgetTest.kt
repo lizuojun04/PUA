@@ -10,7 +10,6 @@ class PhoneSkillConditionBudgetTest {
     private val pkg = "example.conditionbudget"
     private val app = mapOf<String, Any?>("app" to pkg)
 
-    /** Each all contributes one node in addition to its children. */
     private fun condition(nodes: Int): Map<String, Any?> {
         if (nodes == 1) return app
         val children = mutableListOf<Map<String, Any?>>()
@@ -54,7 +53,6 @@ class PhoneSkillConditionBudgetTest {
     private fun preservesFullBudget(calls: List<List<Map<String, Any?>>>, prepared: Boolean) {
         val steps = calls.flatten()
         val admitted = PhonePlanParser.parse(mapOf("steps" to steps))
-        // The same concatenation is exactly at the parser boundary, not merely valid per call.
         assertThrows(PlanParseException::class.java) {
             PhonePlanParser.parse(mapOf("steps" to steps + read(1)))
         }

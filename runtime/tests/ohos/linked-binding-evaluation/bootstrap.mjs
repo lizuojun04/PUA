@@ -1,4 +1,3 @@
-// Test instrumentation: deliberately dynamic addon registration after Node init.
 import { isMainThread } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';

@@ -1,4 +1,3 @@
-// Actual 0.3 services exercise Android recovery; the platform-only legacy fixture stays scoped to its simulator.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -12,7 +11,6 @@ if (globalThis[Symbol.for('dsh.go.ohos.sim')] !== true) {
   const { fixture, load, message, interruptedSeed, events, admitted, ids, selection } = await import('./fixtures/input-recovery-runtime.mjs');
   const { buildForkSeed, SessionSeq, SessionLogOffset } = await load('dsh-session');
 
-  // This is the client splice reducer, not a second recovery implementation.
   function clientQueue(log) {
     const queue = { 'next-turn': [], 'next-step': [] };
     for (const event of log) if (event.type === 'agent/inbox/spliced') {
@@ -390,7 +388,6 @@ if (globalThis[Symbol.for('dsh.go.ohos.sim')] !== true) {
     assert.equal(first.adapter.requests.length, 0);
     assert.deepEqual(first.agent.inbox.readState().claim.pending, [original]);
     assert.deepEqual(original.content, [{ type: 'text', text: originalText }]);
-    // Identical text under another business identity remains a separate input.
     assert.deepEqual(await first.submit('rpc-b', { text: originalText }), accepted);
     const distinct = inserted(first.agent, 'rpc-b')[0];
     assert.notEqual(distinct.id, original.id);
@@ -451,11 +448,6 @@ const { z } = require('zod');
 const { AgentModel, modelSelectionProjectionDefinition } = await import(pathToFileURL(join(deps, 'node_modules/@deepseek-ai/dsh-agent/lib/index.js')));
 const { ToolActivationError } = await import(pathToFileURL(join(deps, 'node_modules/@deepseek-ai/dsh-tools/lib/index.js')));
 const sessionApi = await import(pathToFileURL(join(deps, 'node_modules/@deepseek-ai/dsh-session/lib/index.js')));
-// The companion recall gates (runtime/patches/*-companion-recall-gates.diff)
-// add an import of dshGoRecall to the agent loop; the extracted classes need it
-// in scope. With no recall module registered its gates let everything through.
-// From the dependency tree, else from the patched candidate itself (a separate
-// deps prefix may be an older, unpatched install).
 async function recallBinding() {
   for (const llm of [
     join(deps, 'node_modules/@deepseek-ai/dsh-llm/lib/index.js'),
@@ -465,7 +457,6 @@ async function recallBinding() {
       const { dshGoRecall: binding } = await import(pathToFileURL(llm));
       if (binding !== undefined) return binding;
     } catch {
-      // Not there: try the next tree.
     }
   }
   throw Error('no patched @deepseek-ai/dsh-llm with dshGoRecall in the deps prefix or beside the candidate');
@@ -495,7 +486,6 @@ const bindings = {
   deepFreeze: value => value,
   assertNever: value => { throw Error(`Unexpected ${value}`); },
 };
-// The OHOS agent calls this module-local helper before claiming input.
 const lifecycleHelper = source.match(/^function ohosLifecycle\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
 const api = Function(...Object.keys(bindings), [
   lifecycleHelper,
@@ -571,9 +561,7 @@ function fixture({ events = [], assemble, preStep, prepareCall, failAppend, noti
     },
   };
   const agent = new api.ReactLoopAgent(ctx, session.id, { provider: 'synthetic', model: 'test', reasoningEffort: 'max' }, session, { modelSelection: () => modelSelectionProjectionDefinition.init(), inbox: () => state }, log.findLast(e => e.type === 'turn/start')?.data.turn ?? 0);
-  // The factory now calls recovery after SessionStore announcement; this isolated class fixture models that handoff.
   agent.inbox.recover();
-  // Exercise the real step/admission path, then stop before starting any real model request.
   agent.buildRequest = () => { throw Error('synthetic post-admission failure'); };
   const originalWake = agent.wakeDriver;
   agent.wakeDriver = function (...args) { counters.wake++; return originalWake.apply(this, args); };
@@ -602,8 +590,6 @@ function assertClientSees(f) {
   assert.deepEqual(clientInbox(f.log), view);
 }
 
-// OHOS-only integration: the real module helper and coordinator own admission.
-// The existing fixture retains the real ReactLoopAgent/inbox and synthetic LLM.
 if (globalThis[Symbol.for('dsh.go.ohos.sim')] === true) {
   try {
     assert.equal(source.match(/^function ohosLifecycle\(\) \{[\s\S]*?^\}/gm)?.length, 1,
@@ -687,7 +673,6 @@ if (globalThis[Symbol.for('dsh.go.ohos.sim')] === true) {
       assert.deepEqual(recovered.state().inFlight, []);
     });
   } catch (error) {
-    // Node --test-isolation=none can otherwise lose a top-level import failure.
     test('OHOS lifecycle fixture dependencies initialize', () => { throw error; });
   }
 }

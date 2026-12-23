@@ -18,7 +18,6 @@ export function apply(ctx){for(const provider of ['openai-codex','anthropic'])ct
 ''')
 profile=home/'profiles/web';profile.mkdir(parents=True);(profile/'package.json').write_text(json.dumps({'name':'local-auth-test','private':True,'dsh':{'profile':{'bundles':['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app']}}}))
 rows=[{'id':x,'disabled':True}for x in ['session-title-llm','llm-deepseek-account','session-telemetry-otel','web-search-deepseek','web-deepseek-api','web-fetch-http','tool-web']]
-# Real authorization service in a separate public Cordis scope; built-in OAuth flows are never called.
 rows += [{'insert':[{'id':'synthetic-auth-scope','name':'cordis:group','group':True,'isolate':{'authorization':True},'config':[{'id':'local-authorization','name':'@deepseek-ai/dsh-authorization'},{'id':'local-provider','name':str(fixture/'index.mjs')},{'id':'dsh-app-auth','name':str(repo/'app/assets/engine/auth/index.mjs')}]}]}]
 (profile/'cordis.patch.yml').write_text(json.dumps(rows));env={k:os.environ[k]for k in ['PATH','LANG','LC_ALL','TMPDIR']if k in os.environ};env.update(HOME=str(home),DSH_HOME=str(home),DSH_TELEMETRY_DISABLED='1')
 log=root/'private-host.log';handle=log.open('w');host=None;audit=[];base=f'http://127.0.0.1:{a.port}'

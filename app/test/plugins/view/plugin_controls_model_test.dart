@@ -18,15 +18,12 @@ Map<String, Object?> field(String type, String bind, [Map<String, Object?> props
   ...props,
 };
 
-// F1 separately reports correction of its default accent; control assertions
-// below inspect input diagnostics. The shared corpus retains every issue.
 Iterable<DshUiIssue> controlIssues(DshUiView view) => view.issues.where((issue) => issue.path != 'view.accent');
 
 void main() {
   test('v2 owns the new catalog; plugin v1 remains unchanged', () {
     final source = field('textField', 'data.name');
     expect(parseDshUiPluginUncached(source), isA<DshUiInvalid>());
-    // A model card with `"v": 2` is a live chat card, not a plugin view.
     final live = parseDshUiUncached(jsonEncode({'v': 2, ...source}));
     expect((live as DshUiParsed).view.live, isNotNull);
     expect(view({'v': 2, ...source}).version, 2);

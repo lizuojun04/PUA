@@ -48,8 +48,6 @@ def main():
         'runtime/ohos/process/files/authority.mjs', 'runtime/ohos/process/files/grant-fs.mjs',
         'runtime/ohos/process/files/process-authority.mjs',
     ]
-    # The helper can legitimately be absent from a baseline red. Its presence
-    # and exact bytes are recorded without synthesizing a substitute.
     helper = payload / 'runtime/ohos/process/files/workspace-paths.mjs'
     paths = [HERE / name for name in ['workspace-frontend-entry.mjs', 'workspace-frontend-instrumentation.mjs', 'workspace-frontend-entry.py']]
     paths += [payload / name for name in product_paths]

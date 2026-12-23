@@ -55,8 +55,6 @@ class _FlipState extends State<_Flip> {
 }
 
 void main() {
-  // The tester loads the bundle's SkSL, so the widget tests below run the
-  // shader path: snapshots, blurred copies, both shaders, the dots.
   setUpAll(WavePrograms.load);
 
   test('the shaders are compiled into the bundle and load', () {
@@ -81,7 +79,6 @@ void main() {
     );
     final alphas = tester.layers.whereType<OpacityLayer>().map((l) => l.alpha).toList();
     expect(alphas, containsAll([64, 191]));
-    // Mid-wave neither side takes touches.
     expect(find.text('a').hitTestable(), findsNothing);
     expect(find.text('b').hitTestable(), findsNothing);
     progress.value = 1;
@@ -100,7 +97,6 @@ void main() {
     await tester.tap(find.text('flip'));
     await tester.pump();
     await tester.pump(seconds(1));
-    // Mid-wave neither side takes touches.
     expect(find.text('review').hitTestable(), findsNothing);
     expect(find.text('receipt').hitTestable(), findsNothing);
     expect(finished, 0);
@@ -111,7 +107,6 @@ void main() {
     await tester.tap(find.text('receipt'));
     expect(taps, 1);
 
-    // The way back is quicker.
     await tester.tap(find.text('flip'));
     await tester.pump();
     await tester.pump(seconds(DistortionWaveStyle.vertical.duration / DistortionWaveStyle.vertical.returnSpeed + 0.05));
@@ -185,10 +180,8 @@ void main() {
     navigator.push(route);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    // Still gathering: the new page isn't on screen yet, and takes no touches.
     expect(find.text('companion').hitTestable(), findsNothing);
     await tester.pump(seconds(1.4));
-    // The front has crossed: the page takes touches while its edges clear.
     expect(find.text('companion').hitTestable(), findsOneWidget);
     expect(route.animation!.isCompleted, isFalse);
     await tester.pumpAndSettle();
@@ -208,7 +201,6 @@ void main() {
     late NavigatorState navigator;
     await tester.pumpWidget(
       MaterialApp(
-        // Above the navigator, where the route asks.
         builder: (context, child) =>
             MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
         home: Builder(
@@ -264,7 +256,6 @@ void main() {
   });
 
   testWidgets('the outgoing side keeps its mask until the front has crossed, swell or not', (tester) async {
-    // A linear easing: the swell dies (x ≥ 0.55) well before the front crosses.
     final style = DistortionWaveStyle.vertical.copyWith(easing: const DistortionWaveEasing(0, 0, 1, 1));
     final p = (style.anticipation + 0.7 * style.travel) / style.duration;
     final view = tester.view.physicalSize / tester.view.devicePixelRatio;
@@ -283,7 +274,6 @@ void main() {
         ),
       ),
     );
-    // Drawn through the shader from a snapshot, not composited as it is.
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(outgoing));
     expect(boundary.debugLayer!.parent, isNull);
   });

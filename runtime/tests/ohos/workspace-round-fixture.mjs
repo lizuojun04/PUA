@@ -1,4 +1,3 @@
-// Test-only plugin for the unchanged O0b HTTP/WS five-tool script.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -40,9 +39,6 @@ export async function apply(ctx, config) {
   for (const filepath of [externalFile, '未改动.txt', '.gitignore']) await git.add({ fs, dir: directory, filepath });
   await git.commit({ fs, dir: directory, message: 'O0 workspace snapshot fixture', author: { name: 'OHOS fixture', email: 'fixture@example.invalid', timestamp: 1, timezoneOffset: 0 } });
   const metadataBefore = gitState(join(directory, '.git'));
-  // Prepare outside the worktree, then move in synchronously after baseline.
-  // A broken ignored-gitlink branch now changes the snapshot and is observable
-  // through the production summary, rather than existing unchanged in both trees.
   const stagedNested = fs.mkdtempSync(join(dirname(directory), 'fixture-nested-'));
   await git.init({ fs, dir: stagedNested, defaultBranch: 'main' });
   fs.writeFileSync(join(stagedNested, 'nested.txt'), 'nested repository content\n', { flag: 'wx' });
@@ -54,8 +50,6 @@ export async function apply(ctx, config) {
   ctx.on('session/event', (session, event) => {
     if (event.type === 'workspace/changes') announced.set(session.id, event.seq);
     if (event.type === 'tool/result' && !changed) {
-      // An outside writer is not observed by fs/write-intent. Only a real
-      // repository snapshot can report this change; file-tool fallback cannot.
       fs.writeFileSync(join(directory, externalFile), 'after\n');
       fs.writeFileSync(join(directory, 'ignored.txt'), 'ignored-after\n');
       fs.renameSync(stagedNested, join(directory, 'ignored-nested'));
@@ -63,8 +57,6 @@ export async function apply(ctx, config) {
     }
   });
 
-  // workspaceChanges is injected, so its own serial stopping listener was
-  // installed before ours. Its snapshot and records exist before this runs.
   ctx.on('agent/turn-stopping', async ({ agent, turn, signal }) => {
     const record = { status: 'BLOCKED', turn, externalMutationObserved: changed };
     try {
@@ -92,7 +84,6 @@ export async function apply(ctx, config) {
       assert.deepEqual(gitState(join(directory, 'ignored-nested/.git')), nestedMetadataBefore, 'snapshot must not change nested repository metadata');
       record.repositoryMetadataUnchanged = true;
 
-      // Read the same authenticated HTTP endpoints as the existing client.
       const origin = ctx.webServer.getOrigin();
       const entries = [];
       ctx.emit(ctx.webServer, 'webserver/entry-url', origin, entries);

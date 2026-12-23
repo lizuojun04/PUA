@@ -1,6 +1,3 @@
-// A body timeout mid-answer must read as a timeout, not a dropped connection, in the
-// message the engine's existing classifier sees. Only the real provider code runs here:
-// fetch is the one double, and it fails the body the way the OH dispatcher does.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';

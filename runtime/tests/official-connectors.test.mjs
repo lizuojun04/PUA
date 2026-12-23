@@ -1,4 +1,3 @@
-// The account owner is the pinned plugin process, not the receiving backend.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -153,7 +152,7 @@ const anchor = resolve(process.env.DSH_PREFIX ?? 'runtime/.work/arm64-v8a/dsh-pr
 test('the packaged SDK calls both connector types through a scoped stdio loan', { skip: !existsSync(anchor) }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'connector-stdio-'));
   const { access, connectors } = await standalone(dir);
-  const server = new PeerServer({}, dir);
+  const server = new PeerServer(dir);
   t.after(async () => {
     await server.close();
     await access.close();
@@ -170,7 +169,6 @@ test('the packaged SDK calls both connector types through a scoped stdio loan', 
   assert.deepEqual(other.servers.map(s => s.name), ['official_notion']);
   other.end();
   const loan = await server.lend(access, 'codex');
-  loan.bind('codex/test');
   assert.equal(loan.servers.length, 2);
   for (const spec of loan.servers) {
     assert.doesNotMatch(JSON.stringify(spec), /private-grant|fixture-user|example.org/);

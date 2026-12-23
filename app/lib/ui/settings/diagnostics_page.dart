@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'dart:convert';
 
@@ -33,8 +32,6 @@ import 'settings_widgets.dart';
 import 'direct_engine_settings.dart';
 import '../common/brief_notice.dart';
 
-/// Self-service diagnostics: what the app knows about the runtime and the
-/// connection, plus a copyable report with every secret redacted.
 class DiagnosticsPage extends ConsumerWidget {
   const DiagnosticsPage({super.key});
 
@@ -134,9 +131,7 @@ class DiagnosticsPage extends ConsumerWidget {
             InfoRow(label: 'API Key', value: settings.hasApiKey ? l10n.pluginsConfigured : l10n.commonNotSet),
           ],
         ),
-        // Its failure evidence is recorded natively: Android's own, HarmonyOS's from HiAppEvent.
         const AutomaticDiagnosticsSection(),
-        // Android reads the system log through a privileged channel; HarmonyOS, this app's own window.
         const SystemImeDiagnosticsSection(),
         DiagnosticsExportCard(
           title: l10n.pluginsExport,
@@ -155,8 +150,6 @@ class DiagnosticsPage extends ConsumerWidget {
             ),
           ],
         ),
-        // The note belongs to the export card; the next group starts 24 below
-        // it, as groups do.
         const DiagnosticsBundleNote(),
         if (ref.watch(androidSystemFeaturesProvider)) ...[const SizedBox(height: 24), const DirectEngineSettings()],
       ],
@@ -164,7 +157,6 @@ class DiagnosticsPage extends ConsumerWidget {
   }
 }
 
-/// One opt-in, one status, one ordinary report-session entry.
 class AutomaticDiagnosticsSection extends ConsumerStatefulWidget {
   const AutomaticDiagnosticsSection({super.key});
 
@@ -297,7 +289,6 @@ class _AutomaticDiagnosticsSectionState extends ConsumerState<AutomaticDiagnosti
                 onTap: !local
                     ? null
                     : () {
-                        // Only a deliberate tap selects this ordinary conversation.
                         if (!ref.read(activeHostProvider).isLocal) return;
                         ref.read(currentSessionProvider.notifier).select(id);
                         Navigator.of(context).popUntil((route) => route.isFirst);
@@ -310,7 +301,6 @@ class _AutomaticDiagnosticsSectionState extends ConsumerState<AutomaticDiagnosti
   }
 }
 
-/// Only this visible, user-owned section can start a native consent request.
 class SystemImeDiagnosticsSection extends ConsumerStatefulWidget {
   const SystemImeDiagnosticsSection({super.key});
 
@@ -338,8 +328,6 @@ class _SystemImeDiagnosticsSectionState extends ConsumerState<SystemImeDiagnosti
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // A native consent dialog makes Flutter inactive without leaving the Activity.
-    // Native onActivityPaused also revokes consent when the user actually leaves.
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
       _diagnostics.cancelPending();
     }
@@ -358,7 +346,6 @@ class _SystemImeDiagnosticsSectionState extends ConsumerState<SystemImeDiagnosti
     builder: (context, _) {
       final l10n = context.l10n;
       final evidence = _diagnostics.evidence;
-      // HarmonyOS records this app's own window geometry: no privileged log, nothing to grant.
       final ohos = ref.watch(operatingSystemProvider) == 'ohos';
       final status = _diagnostics.collecting
           ? l10n.systemImeCollecting
@@ -418,8 +405,6 @@ class _SystemImeDiagnosticsSectionState extends ConsumerState<SystemImeDiagnosti
   );
 }
 
-/// The engine process as the native side observes it (never the saved
-/// preference), then the latest launch attempt, kept after it exits.
 class RuntimeLaunchFacts extends StatelessWidget {
   const RuntimeLaunchFacts({super.key, required this.status});
   final RuntimeStatus status;
@@ -434,7 +419,6 @@ class RuntimeLaunchFacts extends StatelessWidget {
       'ohos-embedded' => l10n.harmonyLaunchEmbedded,
       _ => mode,
     };
-    // One child of the card: keep SheetGroup's 2dp between its rows.
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 2,
@@ -446,7 +430,6 @@ class RuntimeLaunchFacts extends StatelessWidget {
             null => l10n.phoneLaunchNotObserved,
           },
         ),
-        // A live process is that launch: the attempt only adds news once it ended.
         if (status.launchSelectedMode case final selected? when status.currentExecutionMode == null)
           InfoRow(label: l10n.phoneLastLaunchSelection, value: method(selected)),
         if (status.directEngineFallbackReason case final reason?)

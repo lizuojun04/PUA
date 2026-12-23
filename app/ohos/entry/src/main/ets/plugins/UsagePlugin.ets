@@ -1,4 +1,3 @@
-// Device query only. The Android-only usage v1 envelope stays ineligible on OHOS.
 import bundleManager from '@ohos.bundle.bundleManager';
 import deviceInfo from '@ohos.deviceInfo';
 import { Any, FlutterPlugin, FlutterPluginBinding, MethodCall, MethodChannel, MethodResult } from '@ohos/flutter_ohos';
@@ -20,7 +19,7 @@ export default class UsagePlugin implements FlutterPlugin {
       if (call.method !== 'device') { try { result.notImplemented(); } catch (_) {} return; }
       this.device().then((value: Map<string, Any>): void => {
         if (this.binding !== binding || generation !== this.generation) { this.fail(result, 'ohos_detached'); return; }
-        try { result.success(value); } catch (_) { /* The retired messenger cannot receive a result. */ }
+        try { result.success(value); } catch (_) {  }
       }, (): void => this.fail(result, 'ohos_usage_unavailable'));
     } });
   }
@@ -45,8 +44,6 @@ export default class UsagePlugin implements FlutterPlugin {
       .replace(/^[^a-z0-9]+/, '').substring(0, 32).trim() || 'unknown';
     return new Map<string, Any>([['versionName', info.versionName], ['versionCode', info.versionCode],
       ['platform', 'ohos'], ['apiVersion', api],
-      // sdk means Android API level in usage v1. Zero is the existing unknown
-      // sentinel, so usageProblem rejects sending this as Android statistics.
       ['sdk', 0], ['abi', abi], ['maker', maker]]);
   }
 }

@@ -1,11 +1,3 @@
-//! Owned display-service media, using the SAME RSD adapter as CoreDevice/HID.
-//!
-//! The pinned Apple DDI daemon's ARM64 data flow assigns
-//! SessionWrapper.identifier = ConnectionInfo.streamConfig.RemoteSSRC and
-//! matches StopRequest.identifiers against it. See README's evidence scope.
-//! This is static protocol evidence, not a successful run on a device.
-//! No global stopAll is sent. A preflight status check is not an atomic lock
-//! against a different controller starting a concurrent media session.
 use std::borrow::Cow;
 use std::collections::{BTreeSet, VecDeque};
 use std::net::IpAddr;
@@ -77,8 +69,6 @@ fn connection(value: &plist::Value) -> Result<Connection, Failure> {
     let config = dict(field(value, "streamConfig")?)?;
     let identifier = uint(config, "RemoteSSRC")?.try_into().map_err(|_| PROTOCOL)?;
     let peer_ssrc = uint(config, "LocalSSRC")?.try_into().map_err(|_| PROTOCOL)?;
-    // Keep both the negotiated connection and transport fields consistent. The
-    // server can choose its source port; the host's bound receiver port is ours.
     if string(config, "SourceIP")?.parse::<IpAddr>().map_err(|_| PROTOCOL)? != sender_ip
         || string(config, "DestIp")?.parse::<IpAddr>().map_err(|_| PROTOCOL)? != receiver_ip
         || uint(config, "SourcePort")? != sender_port as u64
@@ -89,8 +79,6 @@ struct Server { running: bool, healthy: bool, connections: Vec<Connection> }
 fn server(value: &plist::Value) -> Result<Server, Failure> {
     let value = dict(value)?;
     let running = field(value, "running")?.as_boolean().ok_or(PROTOCOL)?;
-    // SessionInfo.connection is optional. A missing connection in an active
-    // record is not evidence of an idle server or of ownership.
     let sessions = match value.get("sessions") {
         Some(plist::Value::Array(sessions)) => sessions.as_slice(),
         None if !running => &[],
@@ -107,7 +95,6 @@ fn server(value: &plist::Value) -> Result<Server, Failure> {
         healthy &= uint(status, "connectionErrors")? == 0;
         uint(status, "runDurationSeconds")?;
         let connection = connection(field(session, "connection")?)?;
-        // A duplicated numeric identifier would make a selective stop ambiguous.
         if !identifiers.insert(connection.identifier) { return Err(PROTOCOL); }
         connections.push(connection);
     }
@@ -126,9 +113,6 @@ pub(crate) async fn probe(tunnel: &mut Tunnel) -> Result<(), Failure> {
     Ok(())
 }
 
-// The pinned DisplayServiceClient exports only stopAll=true. This small typed
-// extension keeps its exact CoreDevice v2 action envelope, but preserves UInt64
-// XPC encoding for the UInt32 stop identifiers (plist conversion uses Int64).
 struct SelectiveStop { inner: RemoteXpcClient<Box<dyn ReadWrite>> }
 impl RsdService for SelectiveStop {
     fn rsd_service_name() -> Cow<'static, str> { DISPLAY.into() }
@@ -259,16 +243,12 @@ impl OwnedMedia {
         let sender_ip = tunnel.adapter.peer_ip();
         self.plans = vec![Plan { kind: Kind::Audio, receiver_ip, receiver_port: audio_port, sender_ip },
             Plan { kind: Kind::Video, receiver_ip, receiver_port: video_port, sender_ip }];
-        // These are the pinned upstream's captured negotiation compatibility
-        // constants, not claims about this host's actual Mac/OS identity.
         let call_info = CallInfoBlob { call_id: 0, client_version: 1, device_type: "Mac17,7".into(),
             framework_version: "2205.3.1".into(), os_version: "25F71".into(), device_name: None, audio_device_uid: None };
         let offer = build_screen_audio_offer(&uuid::Uuid::new_v4().to_string().to_uppercase(), &call_info).map_err(|_| PROTOCOL)?;
         let audio_params = build_start_audio_parameters(&receiver_ip.to_string(), audio_port, &sender_ip.to_string(),
             50000, offer, FEATURES, self.session);
         self.pending_start = true;
-        // The daemon can replace a duplicate existing stream as part of start.
-        // Therefore this flag precedes media start, not just the first HID send.
         may_have_acted.store(true, Ordering::Release);
         let answer = self.client.as_mut().ok_or(PROTOCOL)?.start_media_stream(audio_params).await.map_err(|_| SERVICE)?;
         let audio_connection = connection(field(dict(&answer)?, "connection")?)?;
@@ -276,8 +256,6 @@ impl OwnedMedia {
         self.confirmed.push(audio_connection.clone());
         self.pending_start = false;
         self.drains[0].feedback.send(Some(audio_connection)).map_err(|_| STREAM_LOST)?;
-        // Recheck after audio, before video. This is still a best-effort guard,
-        // not a cross-controller atomic acquisition primitive.
         let current = status(tunnel).await?;
         if current.connections.len() != 1 || self.owned(&current)?.len() != 1 || !current.healthy { return Err(FOREIGN); }
         let our_ssrc = uuid::Uuid::new_v4().as_u128() as u32;
@@ -306,15 +284,10 @@ impl OwnedMedia {
             let mut stop = SelectiveStop::connect_rsd(&mut tunnel.adapter, &mut tunnel.handshake).await.map_err(|_| SERVICE)?;
             let after = stop.stop(&identifiers).await?;
             if !self.owned(&after)?.is_empty() { return Err(STOP_UNCONFIRMED); }
-            // A successful stop RPC alone is insufficient: independently query
-            // the actual server and confirm our UUID/endpoints have gone.
             let after = status(tunnel).await?;
             if !self.owned(&after)?.is_empty() { return Err(STOP_UNCONFIRMED); }
         }
         if self.pending_start {
-            // A dropped start future may still be committing on the device.
-            // An empty status snapshot cannot prove that no late creation will
-            // occur. Preserve the poison even after removing observed matches.
             return Err(STOP_UNCONFIRMED);
         }
         Ok(())
@@ -334,15 +307,10 @@ impl OwnedMedia {
 }
 impl Drop for OwnedMedia {
     fn drop(&mut self) {
-        // Runtime drop joins/cancels these local tasks. Remote cleanup is only
-        // ever confirmed by cleanup(), never by dropping an async future.
         for drain in &self.drains { drain.task.abort(); }
     }
 }
 
-// RTP is discarded, never decoded, logged, stored, or sent to the model. Small
-// RTCP receiver reports keep the negotiated media gate alive. Their packet
-// counters use only observed headers and have a bounded duplicate window.
 #[derive(Default)]
 struct ReceiveStats {
     first: Option<u32>, highest: u32, received: u32,
@@ -418,8 +386,6 @@ async fn drain(socket: UdpSocketHandle, feedback: watch::Receiver<Option<Connect
 mod tests {
     use super::*;
     fn connection_fixture(session: uuid::Uuid, kind: &str, port: u16, id: u32) -> plist::Value {
-        // Constructed from the fixed Apple DDI reflection schema and pinned
-        // protocol source. This fixture is NOT a captured device response.
         let json = serde_json::json!({"direction":"output","type":kind,
             "receiver":{"ipv6Address":"fd00::1","port":port},
             "sender":{"ipv6Address":"fd00::2","port":50000},
@@ -454,7 +420,6 @@ mod tests {
         assert_eq!(input.get("stopAll"), Some(&XPCObject::Bool(false)));
         assert_eq!(input.get("identifiers"), Some(&XPCObject::Array(vec![XPCObject::UInt64(7), XPCObject::UInt64(9)])));
         assert!(stop_envelope(&[]).is_err()); assert!(stop_envelope(&[7, 7]).is_err()); assert!(stop_envelope(&[1, 2, 3]).is_err());
-        // This exercises the real upstream XPC serialization, not a JSON mock.
         let encoded = XPCObject::Dictionary(envelope.clone()).encode().unwrap();
         assert_eq!(XPCObject::decode(&encoded).unwrap(), XPCObject::Dictionary(envelope));
     }

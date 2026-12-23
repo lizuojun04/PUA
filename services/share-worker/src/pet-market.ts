@@ -22,7 +22,6 @@ const failure = (status: number, code: string, head = false) => new Response(hea
 function remember(env: Env, kind: CatalogKind, value: Snapshot): void {
   let saved = memory.get(env);
   if (!saved) memory.set(env, saved = new Map());
-  // Only the public view is cached; readers never authorize from cached history.
   saved.set(kind, { text: value.text, catalog: value.catalog, etag: value.etag });
 }
 function assets(entry: PetEntry | AdapterEntry): [MarketAsset, string][] {
@@ -54,17 +53,10 @@ function assertForward(previous: Snapshot | null, candidate: { text: string; cat
 function transferBudget(): (size: number) => void {
   let transfers = 0, bytes = 0;
   return size => {
-    // Resumable staging across cron runs, shared across both catalogs. The
-    // scheduled run also needs two plugin and two companion index fetches.
     if (transfers >= 24 || bytes + size > 256 * 1024 * 1024) throw new PetMarketError('stage-budget');
     transfers++; bytes += size;
   };
 }
-/** One envelope is one R2 compare-and-swap: catalogue + lifetime release
- *  bindings commit together. Staging failures or CAS losers create no history.
- *  Verified, unlisted resources may remain. No second public index is written;
- *  the HTTP route projects the authoritative envelope. No upstream reader fetch.
- */
 export async function publishPetCatalog(env: Env, kind: CatalogKind, budget = transferBudget()): Promise<void> {
   const base = marketSource(env);
   const response = await upstream(base, `${kind}.json`, INDEX_CAP);
@@ -73,8 +65,6 @@ export async function publishPetCatalog(env: Env, kind: CatalogKind, budget = tr
   assertForward(previous, candidate);
   const unchanged = previous?.text === candidate.text;
   const stateText = nextPublication(previous, candidate, kind);
-  // Preserve the validated catalogue order: exact candidate bytes and the
-  // build-generated validation profile bind the durable cursor to this list.
   const pending = entries(candidate.catalog).flatMap(entry => assets(entry).map(([asset, type]) => ({ entry, asset, type })));
   const stage = await resumeStage(env, kind, candidate.text, base, previous?.etag ?? null, pending.length);
   let cursor = stage.cursor;
@@ -82,8 +72,6 @@ export async function publishPetCatalog(env: Env, kind: CatalogKind, budget = tr
     const stop = Math.min(cursor + STAGE_ASSETS, pending.length);
     for (; cursor < stop; cursor++) {
       const { entry, asset, type } = pending[cursor]!;
-      // Unchanged and metadata-only pet catalogues also verify presence and
-      // repair missing ZIPs/previews. JSON always receives current validation.
       await mirrorAsset(env, base, asset, type, 'moc' in entry ? v => validateAdapter(v, entry.moc) : undefined, budget);
     }
     if (cursor < pending.length) throw new PetMarketError('stage-budget');
@@ -91,9 +79,6 @@ export async function publishPetCatalog(env: Env, kind: CatalogKind, budget = tr
     if (error instanceof PetMarketError && error.code === 'stage-budget') await saveStage(env, stage, cursor);
     throw error;
   }
-  // A checkpoint CAS loser cannot publish. Reset completed unchanged sweeps
-  // so the next cron really rechecks missing objects; changed publications
-  // invalidate their completed checkpoint by advancing the base ETag.
   if (stage.etag !== null) await saveStage(env, stage, unchanged ? 0 : cursor);
   if (unchanged) return;
   const result = await env.DL.put(publicationKey(kind), stateText, {
@@ -109,14 +94,11 @@ export async function publishPetMarket(env: Env): Promise<void> {
   for (const kind of ['pets', 'adapters'] as const) {
     try { await publishPetCatalog(env, kind, budget); }
     catch (error) {
-      // Do not log upstream response bodies, URLs, or exception messages.
       const code = failureCode(error);
       failures.push(`${kind}=${code}`);
       console.error('pet market publish failed', kind, code);
     }
   }
-  // stage-budget means a durably saved, incomplete sweep. It is deliberately
-  // reported to Cron as deferred failure, never as completed publication.
   if (failures.length) throw new Error(`pet-market-publish-failed:${failures.join(';')}`);
 }
 
@@ -133,10 +115,6 @@ function jsonResponse(request: Request, text: string, etag: string, stale: boole
   });
 }
 
-/** Adapters fit in the bounded JSON buffer. Serve precisely the bytes just
- *  verified, including for conditional/HEAD/Range requests; never re-read a
- *  different R2 body after granting the current-profile authorization.
- */
 function adapterResponse(request: Request, value: StoredJson): Response {
   const h = new Headers({ ...headers, ETag: value.etag, 'Last-Modified': value.uploaded.toUTCString(),
     'Cache-Control': 'public, max-age=300', 'Accept-Ranges': 'bytes', 'X-Cache': 'MISS' });
@@ -151,7 +129,6 @@ function adapterResponse(request: Request, value: StoredJson): Response {
   const head = request.method === 'HEAD', size = value.bytes.length;
   let range = head ? null : parseRange(request.headers.get('Range'));
   const ifRange = range ? request.headers.get('If-Range') : null;
-  // The content-addressed URL was checked against these exact bytes.
   if (ifRange !== null && !matchesIfRange(ifRange, value.etag, h.get('Last-Modified'), true)) range = null;
   if (range) {
     const start = 'suffix' in range ? Math.max(0, size - range.suffix) : range.offset ?? 0;
@@ -169,10 +146,6 @@ function adapterResponse(request: Request, value: StoredJson): Response {
   return new Response(head ? null : value.bytes, { status: 200, headers: h });
 }
 
-/** Only listed current artifacts are served by the fallback host. CDN hard
- *  removal additionally needs object deletion and cache purge; the index's
- *  withdrawal ledger is authoritative for the App's install/update gate.
- */
 export async function petMarket(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const path = new URL(request.url).pathname, head = request.method === 'HEAD';
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
@@ -198,7 +171,6 @@ export async function petMarket(request: Request, env: Env, ctx: Ctx): Promise<R
   }
   if (!value) return failure(404, 'not_published', head);
   if (isIndex) return jsonResponse(request, value.text, value.etag, stale);
-  // Stale data remains browseable, but cannot authorize an install or adapter.
   if (stale) return failure(503, 'catalog_unavailable', head);
   const catalog = value.catalog;
   if (lookup) {

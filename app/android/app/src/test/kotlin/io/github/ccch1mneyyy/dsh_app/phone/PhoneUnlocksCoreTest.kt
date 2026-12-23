@@ -5,10 +5,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * 解除限制 through the real PhoneCore: a password typed once allowed never shows its value in the
- * action log or the status line, and a handoff after a hard refusal names the rule on its card.
- */
 class PhoneUnlocksCoreTest {
     private val tasks = PhoneTasks()
     private var policies = PhonePolicies(confirmMode = ConfirmMode.ALWAYS)
@@ -94,7 +90,6 @@ class PhoneUnlocksCoreTest {
         assertFalse(handoff().isError)
         assertEquals(listOf<HandoffCause?>(HandoffCause.SECRET), handoffs)
 
-        // Used once: the next handoff is the model's own.
         assertFalse(handoff().isError)
         assertEquals(null, handoffs.last())
 

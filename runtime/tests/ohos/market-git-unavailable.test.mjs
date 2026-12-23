@@ -67,7 +67,6 @@ async function observe(ohos) {
 }
 
 async function isolatedCase(ohos) {
-  // Only the child installs the real process-denying preload; the canary records executions.
   const flags = ['--unhandled-rejections=strict', '--expose-internals', '--experimental-import-meta-resolve'];
   if (ohos) flags.push('--jitless', '--import', fileURLToPath(new URL('../../ohos/sim/preload.mjs', import.meta.url)));
   const { stdout, stderr } = await promisify(execFile)(process.execPath, [...flags, fileURLToPath(import.meta.url)], {

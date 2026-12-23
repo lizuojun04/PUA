@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 
-/// Counts calls in the OH Controller. These are not CPU time or device rates.
 class OhosIdleDiagnosticsWindow {
   OhosIdleDiagnosticsWindow._({
     required this.id,
@@ -34,7 +33,6 @@ class OhosIdleDiagnosticsWindow {
 
   final String id;
 
-  /// Unix wall-clock milliseconds; clock adjustments can affect these values.
   final int startedAtMs;
   final int? stoppedAtMs;
   final Map<String, int> counters;
@@ -63,7 +61,6 @@ class OhosIdleDiagnosticsSnapshot {
   final bool enabled;
   final int observedAtMs;
 
-  /// Null means no window has been started, rather than a measured zero.
   final OhosIdleDiagnosticsWindow? window;
 }
 
@@ -74,8 +71,6 @@ int _integer(Object? value, String field) {
   throw FormatException('Invalid OH idle diagnostics integer: $field');
 }
 
-/// OH-only diagnostics entry points. Nothing enables collection automatically.
-/// Unsupported native versions keep their MissingPluginException.
 class OhosIdleDiagnosticsChannel {
   const OhosIdleDiagnosticsChannel([this.channel = const MethodChannel('dsh/runtime')]);
 
@@ -83,8 +78,6 @@ class OhosIdleDiagnosticsChannel {
 
   Future<OhosIdleDiagnosticsSnapshot> read() => _invoke('getIdleDiagnostics');
 
-  /// Repeated true keeps the current window; false retains its final counts.
-  /// Enabling again after a stop starts a new window with a new identity.
   Future<OhosIdleDiagnosticsSnapshot> setEnabled(bool enabled) =>
       _invoke('setIdleDiagnosticsEnabled', {'enabled': enabled});
 

@@ -1,5 +1,3 @@
-// Exercise the real pinned npm provider, including its probe/guard/publication path.
-// DSH_TEST_PREFIX=/path/to/dsh-prefix node --test --test-isolation=none runtime/tests/fs-create-exclusive.test.mjs
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile, open, link } from 'node:fs/promises';
 import { createRequire } from 'node:module';

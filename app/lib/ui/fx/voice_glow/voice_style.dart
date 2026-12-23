@@ -1,29 +1,17 @@
 // Portions derived from Libraries.dev Voice (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
-//
-// The look's constants, ported from `voice-glow`: the seven lobes
-// (`styles.ts`), the eight palettes and the two theme presets, the band
-// colours (`VoiceBeam.tsx`), and the geometry each host type tunes
-// (`presets.ts`, as resolved by the author's SwiftUI port).
 
 import 'package:flutter/material.dart';
 
-/// 宿主类型：按包住的东西调光的几何（作者的 `type`）。
 enum VoiceBeamType {
-  /// 聊天输入框或卡片，约 350 宽（作者的 `default`，SwiftUI 版叫 `standard`）。
   standard,
 
-  /// 约 150×44 的录音胶囊。
   pill,
 
-  /// 手机整屏的底部：范围更宽、升得更高。
   mobile,
 }
 
-/// 作者的八套配色，和 border-beam 同一套。
 enum VoiceBeamColorVariant { colorful, mono, ocean, sunset, forest, candy, ice, gold }
 
-/// One soft ellipse fanning out from the bottom centre, in px for a ~350px
-/// host. `band` is the voice band it follows: 0 lows, 1 mids, 2 highs.
 @immutable
 class VoiceLobe {
   const VoiceLobe(this.x, this.w, this.h, this.band);
@@ -34,8 +22,6 @@ class VoiceLobe {
   final int band;
 }
 
-/// Centre first, then the pairs outward: the centre follows the lows, its
-/// neighbours the mids, the outer pair the highs, the far pair the mids again.
 const voiceLobes = <VoiceLobe>[
   VoiceLobe(0, 74, 46, 0),
   VoiceLobe(-36, 54, 40, 1),
@@ -46,13 +32,10 @@ const voiceLobes = <VoiceLobe>[
   VoiceLobe(108, 42, 26, 1),
 ];
 
-/// Resting distance between neighbouring lobes, px.
 const voiceLobeSpacing = 36.0;
 
-/// Width of the ring the lobes travel around — one full turn of the flow.
 const voiceLobeSpan = voiceLobeSpacing * 7;
 
-/// The ceiling the glow is masked to, px at multiplier 1.
 const voiceCeilingHalfWidth = 170.0;
 const voiceCeilingHeight = 64.0;
 
@@ -219,20 +202,14 @@ const _palettes = <VoiceBeamColorVariant, (List<Color>, List<Color>)>{
   ),
 };
 
-/// The seven lobe colours of an author palette, centre first.
 List<Color> voicePalette(VoiceBeamColorVariant variant, {required bool dark}) {
   final (darkColors, lightColors) = _palettes[variant]!;
   return dark ? darkColors : lightColors;
 }
 
-/// 默认配色：跟着主题色走——主色和它两侧相邻的色相，饱和度压低，亮暗跟主题
-/// （和通话页 `CallPalette.of` 同一个思路）。中心是主色，往外每对各偏一点，
-/// 所以流动时屏幕上相邻的总是相邻的色相，不会出现彩虹。浅色背景上淡色会化进
-/// 白里，所以浅色时饱和度高一点、颜色深一点（作者的浅色配色也是这样）。
 List<Color> voiceThemeColors(ColorScheme scheme, {required bool dark}) {
   final base = HSLColor.fromColor(scheme.primary);
   final sat = dark ? (base.saturation * 0.62).clamp(0.28, 0.5) : (base.saturation * 0.8).clamp(0.4, 0.6);
-  // Centre, then the pairs outward: ring positions 0, −1, +1, −2, +2, −3, +3.
   const shifts = [0.0, -14.0, 14.0, -28.0, 28.0, -42.0, 42.0];
   const lift = [0.0, 0.03, -0.02, 0.05, 0.0, 0.06, 0.03];
   final l = dark ? 0.66 : 0.54;
@@ -242,13 +219,10 @@ List<Color> voiceThemeColors(ColorScheme scheme, {required bool dark}) {
   ];
 }
 
-/// The band's colours: the core ridge and its chromatic fringes above,
-/// between and below.
 @immutable
 class VoiceBandColors {
   const VoiceBandColors({required this.core, required this.above, required this.mid, required this.below});
 
-  /// White core with red / green / blue fringes on dark.
   static const dark = VoiceBandColors(
     core: Color.fromARGB(255, 255, 255, 255),
     above: Color.fromARGB(255, 255, 70, 80),
@@ -256,7 +230,6 @@ class VoiceBandColors {
     below: Color.fromARGB(255, 80, 140, 255),
   );
 
-  /// A lavender core with rose / sky / mint on light.
   static const light = VoiceBandColors(
     core: Color.fromARGB(255, 197, 139, 255),
     above: Color.fromARGB(255, 255, 122, 182),
@@ -264,8 +237,6 @@ class VoiceBandColors {
     below: Color.fromARGB(255, 45, 255, 171),
   );
 
-  /// The theme-following band: the fringes are the theme hue's neighbours
-  /// instead of red, green and blue.
   factory VoiceBandColors.theme(ColorScheme scheme, {required bool dark}) {
     final base = HSLColor.fromColor(scheme.primary);
     final sat = (base.saturation * 0.8).clamp(0.4, 0.62);
@@ -286,7 +257,6 @@ class VoiceBandColors {
   final Color below;
 }
 
-/// The per-theme layer weights and colour tuning (`themePresets`).
 @immutable
 class VoiceThemePreset {
   const VoiceThemePreset._({
@@ -315,8 +285,6 @@ class VoiceThemePreset {
     strength: 1,
   );
 
-  /// On white: the deep light palettes at far higher opacity, a touch less
-  /// brightness, a wider and quicker hue drift nudged 5° warmer.
   static const light = VoiceThemePreset._(
     strokeOpacity: 1.2,
     innerOpacity: 0.85,
@@ -342,8 +310,6 @@ class VoiceThemePreset {
   final double strength;
 }
 
-/// The colour tuning a type carries on top of the theme preset
-/// (`voiceTypeStyle`): null keeps the theme's own.
 ({double? brightness, double? saturation, double? strength}) voiceTypeStyle(VoiceBeamType type, {required bool dark}) =>
     switch ((type, dark)) {
       (VoiceBeamType.standard, true) => (brightness: 1.15, saturation: null, strength: null),
@@ -353,9 +319,6 @@ class VoiceThemePreset {
       (_, false) => (brightness: null, saturation: null, strength: null),
     };
 
-/// The geometry and response knobs a type preset tunes (`VoiceGeometry` in
-/// `presets.ts`). Lengths are px for the default host; [scaled] multiplies
-/// them by `scale` the way the component does.
 @immutable
 class VoiceGeometry {
   const VoiceGeometry({
@@ -398,10 +361,6 @@ class VoiceGeometry {
     this.bloomHeight = 1,
   });
 
-  /// The full geometry for a type on a theme: the defaults, the light
-  /// theme's own tweaks where the type leaves them alone, the type, then the
-  /// type's light-theme band strength — the order `resolveVoiceDefaults`
-  /// applies.
   factory VoiceGeometry.resolve(VoiceBeamType type, {required bool dark}) => switch (type) {
     VoiceBeamType.standard =>
       dark ? const VoiceGeometry() : const VoiceGeometry(reach: 1.8, spread: 0.8, coreLight: 1.8, bandStrength: 1.7),
@@ -496,9 +455,6 @@ class VoiceGeometry {
   final double bloomScale;
   final double bloomHeight;
 
-  /// The knobs the widget exposes, over the preset; then every px length
-  /// multiplied by the scale, as `VoiceBeam.tsx` does before it builds the
-  /// stylesheet and the driver config.
   VoiceGeometry resolved({
     double? scale,
     double? glowSize,

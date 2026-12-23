@@ -10,8 +10,6 @@ void main() {
     const modern = MacroEngine();
     const legacy = LegacyMacroEngine();
     const zero = '2024-01-01T00:00:00Z';
-    // Literal three-hour oracles from the actual fixed-ST handlers and Moment
-    // 2.30.1. Each accepted operand used its ISO branch, without host fallback.
     const futureRows = <(String, String, String)>[
       ('ordinary Z', '2024-01-01T03:00:00Z', zero),
       ('space', '2024-01-01T03:00:00 Z', zero),
@@ -27,7 +25,6 @@ void main() {
       ('basic hour', '20240101T03 Z', '20240101T00Z'),
       ('basic minute', '20240101T0300 Z', '20240101T0000Z'),
     ];
-    // Scope controls for the new ISO branch, not host-Date fallback oracles.
     const rejected = [
       '2024-01-01t03:00:00 Z',
       '2024-01-01T03:00:00 z',
@@ -42,8 +39,6 @@ void main() {
       '2024-02-30T03:00:00 Z',
       '2024-01-01T24:01:00 Z',
     ];
-    // These no-gap forms were already accepted. Preserve that local behavior;
-    // this does not claim Moment's host fallback accepts the same spellings.
     const retained = [
       '2024-01-01t03:00:00z',
       '20240101T03:00:00Z',
@@ -78,8 +73,6 @@ void main() {
         for (final left in retained) {
           expect(render(left, zero), future, reason: '$mode $locale retained $left');
         }
-        // Modern argument slicing removes the trailing space before dispatch;
-        // legacy passes it through. Only the former reaches the new ISO form.
         expect(
           render('2024-01-01T03:00:00 Z ', zero),
           isLegacy ? 'Invalid date' : future,
@@ -144,8 +137,6 @@ void main() {
       chatId,
       'LEFT{{timeDiff::2024-01-01T03:00:00 Z::2024-01-01T00:00:00Z}}RIGHT',
     );
-    // First target assertion. Raw097 predicts LEFTInvalid dateRIGHT because
-    // its ISO regex rejects the internal space (not a prior Dart run).
     expect(boundary.text, body);
     expect(boundary.role, TavernRole.user);
     expect(boundary.parentId, ordinary.nodeId);

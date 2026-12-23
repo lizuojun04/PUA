@@ -9,8 +9,6 @@ function context() { const bucket = new PetBucket(); return { bucket, env: makeE
 it('reserves withdrawal capacity before admitting drafts instead of filling all authority bytes', async () => {
   const f = context(), previous = await loadState(f.env), state = editState(previous), now = '2026-11-11T00:00:00.000Z', metadata = metaFor(pet());
   for (let n = 0; n < 500; n++) state.submissions.push({ submissionId: n.toString(16).padStart(32, '0'), owner, metadata, status: 'draft', createdAt: now, updatedAt: now });
-  // Their JSON fits below8MiB; their admitted future withdrawal/audit budget
-  // does not. Refusing here preserves the ability to moderate existing work.
   await expect(commitState(f.env, previous, state, now)).rejects.toMatchObject({ code: 'capacity', status: 503 });
   expect(f.bucket.objects.has(STATE_KEY)).toBe(false);
 });

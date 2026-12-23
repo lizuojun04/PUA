@@ -25,7 +25,6 @@ class _NoPendingInstall extends ChannelPrivilegedInstaller {
   Future<SelfUpdatePending> reconcile() async => const SelfUpdatePending();
 }
 
-// Lifecycle tests control when metadata arrives, not streamed HTTP timing.
 class _ReleaseResponse extends UpdateHttpResponse {
   _ReleaseResponse(this.version) : super(status: 200, body: const Stream.empty());
 
@@ -45,7 +44,6 @@ String _release(String version) => jsonEncode({
 });
 
 Future<ProviderContainer> _mount(WidgetTester tester, FakeHttp http, DateTime Function() clock) async {
-  // Keep a known offer in preferences so startup doesn't need filesystem I/O.
   SharedPreferences.setMockInitialValues({'update_latest': _release('1.2.0')});
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   addTearDown(() {

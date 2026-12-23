@@ -1,8 +1,3 @@
-// `quiz`: a question that checks itself on the phone. One answer checks on
-// the tap; several are picked, then checked. The right option turns green
-// with a check drawing itself, a wrong pick shakes once and turns red, the
-// explanation unfolds. Nothing is sent to the model.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -30,7 +25,6 @@ class DshUiQuizView extends StatefulWidget {
 }
 
 class _DshUiQuizViewState extends State<DshUiQuizView> {
-  /// Without a live card around it (a preview), the quiz keeps its own state.
   DshUiQuizPick _own = DshUiQuizPick.none;
 
   DshUiQuizPick _pick(DshUiQuizState? shared) => shared?.of(widget.node.path) ?? _own;
@@ -58,10 +52,8 @@ class _DshUiQuizViewState extends State<DshUiQuizView> {
   }
 
   void _check(DshUiQuizState? shared, Set<int> picked) {
-    // A Check still on screen while its panel folds away does nothing.
     if (picked.isEmpty) return;
     final right = _same(picked, widget.node.answers);
-    // Wrong: one soft low beat, which (unlike a tool's texture) every motor plays.
     right ? Feel.moment(Haptic.success) : Feel.moment(Haptic.stopped);
     _set(shared, DshUiQuizPick(picked, checked: true));
   }
@@ -108,7 +100,6 @@ class _DshUiQuizViewState extends State<DshUiQuizView> {
               onTap: pick.checked ? null : () => _tap(shared, i),
             ),
           ],
-          // The check of a pick-all, then the verdict; heights glide, no jumps.
           ExpandReveal(
             open: node.multi && !pick.checked && pick.picked.isNotEmpty,
             child: Padding(
@@ -165,7 +156,6 @@ class _QuizRow extends StatefulWidget {
 }
 
 class _QuizRowState extends State<_QuizRow> with SingleTickerProviderStateMixin {
-  /// One short shake when this pick turns out wrong (fluid tier only).
   late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
 
   @override
@@ -213,8 +203,6 @@ class _QuizRowState extends State<_QuizRow> with SingleTickerProviderStateMixin 
         ),
       ),
     };
-    // Pressable carries the label with its tap action, so a screen reader can
-    // pick the option; once checked it reads the verdict and takes no action.
     final row = Semantics(
       selected: state == _RowState.picked,
       child: Pressable(
@@ -283,7 +271,6 @@ class _QuizRowState extends State<_QuizRow> with SingleTickerProviderStateMixin 
       builder: (context, child) {
         final t = _shake.value;
         if (t == 0 || t == 1) return child!;
-        // Two and a half swings, fading out: a "no", not an alarm.
         final dx = math.sin(t * math.pi * 5) * 6 * (1 - t);
         return Transform.translate(offset: Offset(dx, 0), child: child);
       },

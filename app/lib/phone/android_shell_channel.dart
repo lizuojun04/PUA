@@ -42,7 +42,6 @@ class AndroidShellAdbStatus {
   final bool connected;
 }
 
-/// Independent of the screen-control/background-display status and permissions.
 class AndroidShellStatus {
   const AndroidShellStatus({
     this.supported = false,
@@ -106,9 +105,6 @@ class AndroidShellResult {
   final String? errorCode;
 }
 
-/// Setup only: opening/refreshing never authorizes, connects or runs a command.
-/// Native reason/exception messages are deliberately not surfaced: they may
-/// contain pairing input. The UI localizes stable error codes instead.
 class AndroidShellChannel {
   const AndroidShellChannel();
 

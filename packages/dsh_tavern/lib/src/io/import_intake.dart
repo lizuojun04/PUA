@@ -9,9 +9,6 @@ import '../state/state_engine.dart' as state_core;
 import '../worldinfo/world_info.dart';
 import 'world_info_intake.dart';
 
-/// Import inspection is CPU work over owned JSON, with no engine/store access.
-/// Materialize iterable inputs before crossing the isolate boundary so a lazy
-/// caller iterator cannot carry an engine or queue into the worker.
 Future<TavernImportReport> assessImportAsync({
   required TavernImportKind kind,
   required Map<String, Object?> document,
@@ -39,13 +36,6 @@ Future<TavernImportReport> assessImportAsync({
   );
 }
 
-/// Static capability inspection. JSON, macros, scripts and remote assets are
-/// never executed here. Regex evidence comes from the protected importer.
-/// State inspection only compiles explicit definitions; it does not construct
-/// initial values, evaluate derive/rules, or inspect saved chat state.
-/// [path] can retain an imported array member's original location. Preset
-/// envelope findings use `$.envelope`; supplied codec issues retain their own
-/// original import path, which may include `$.preset.data`.
 TavernImportReport assessImport({
   required TavernImportKind kind,
   required Map<String, Object?> document,
@@ -218,14 +208,11 @@ final class _Intake {
 
   void stateDefinition(Map<String, Object?> dshgo, String path) {
     final raw = _map(dshgo['state']);
-    // Absence of schema is the legacy-card contract. Do not infer a schema,
-    // reinterpret opaque extension values, or add new counts to old reports.
     if (raw == null || !raw.containsKey('schema')) {
       return;
     }
     count('stateDefinitions');
     final rules = raw['rules'];
-    // Declared rows, including invalid ones; this is not an execution count.
     count('stateRules', rules is List<Object?> ? rules.length : 0);
     final definition = state_core.StateDefinition.parse(raw, version: dshgo.containsKey('v') ? dshgo['v'] : 1);
     final before = findings.length;
@@ -398,8 +385,6 @@ final class _Intake {
     final identifier = raw['id'] is String ? raw['id'] as String : null;
     final view = RegexScript.fromJson(raw);
     final inactive = view.disabled;
-    // Patterns are not display HTML. Replacement/trim strings are macro
-    // inputs, but only a display script's replacement is rendered directly.
     text(
       raw['replaceString'],
       '$path.replaceString',
@@ -436,8 +421,6 @@ final class _Intake {
           diagnostic.code == 'invalid-world-book' ? TavernImportFindingKind.invalid : TavernImportFindingKind.unknown,
         _ => TavernImportFindingKind.conditional,
       };
-      // A header may contain several patterns on the same source line. Keep
-      // every receipt, without inventing a UTF-16 offset for its parsed key.
       final detail = diagnostic.keyIndex == null
           ? null
           : '${diagnostic.decorator ?? 'decorator'}:${diagnostic.keyIndex}';
@@ -468,8 +451,6 @@ final class _Intake {
     for (final issue in inspected.findings) {
       add(issue);
     }
-    // Reuse the actual loader's source paths, UID normalization and disabled
-    // semantics. Stored rows include shadowed V3 ids, unlike view.entries.
     final WorldInfoBook view;
     try {
       view = WorldInfoBook.fromJson(
@@ -478,7 +459,7 @@ final class _Intake {
         json: raw,
       );
     } on FormatException {
-      return; // The WI helper already recorded the invalid structure.
+      return;
     } on JsonUnsupportedObjectError {
       return;
     }
@@ -489,8 +470,6 @@ final class _Intake {
   }
 
   void bookEntry(WorldInfoEntry entry, String path, {required bool v3}) {
-    // Native disables only literal true; V3 enables only literal true. Fields
-    // from the other dialect remain opaque preserved metadata in both cases.
     text(entry.raw['content'], '$path.content', identifier: entry.uid, conditional: entry.disabled);
     for (final key in v3 ? const ['keys', 'secondary_keys'] : const ['key', 'keysecondary']) {
       strings(entry.raw[key], '$path.$key', identifier: entry.uid, render: false, conditional: entry.disabled);
@@ -653,8 +632,6 @@ Map<String, Object?>? _map(Object? value) => value is Map<String, Object?> ? val
 
 final _pathField = RegExp(r'^[A-Za-z_$][A-Za-z0-9_$]*$');
 
-/// The pure compiler reports JSON Pointers relative to state. Walk the raw
-/// containers so an object key "0" cannot be confused with an array index.
 String _stateIssuePath(Object? raw, String path, String pointer) {
   var current = raw;
   for (final escaped in pointer.split('/').skip(1)) {
@@ -721,9 +698,6 @@ final class _TextField {
 typedef _MacroUse = ({String name, int offset, bool nested});
 final _macroSpace = RegExp(r'\s');
 
-/// A name/position scanner, deliberately not a macro evaluator or arity
-/// checker. Nested calls may be inside a skipped branch or comment, so their
-/// limitations are conditional. Markdown code does not suppress macro input.
 List<_MacroUse> _macroUses(String text) {
   final stack = <int>[];
   final uses = <_MacroUse>[];
@@ -803,10 +777,6 @@ final class _HtmlTag {
   final int? bodyStart;
 }
 
-/// Conservative lexical HTML evidence, with source UTF-16 positions. This is
-/// not a browser/Markdown parser: no entities, CSS escapes, macros, template
-/// output or remote document is expanded. A negative result is not a promise
-/// about eventual rendered output.
 Iterable<_HtmlTag> _htmlTags(String text) sync* {
   var index = 0;
   int? fence;
@@ -851,8 +821,6 @@ Iterable<_HtmlTag> _htmlTags(String text) sync* {
         index = _afterLine(text, index);
         continue;
       }
-      // Obvious indented code lines are not positive markup evidence. An
-      // eventual Markdown renderer may apply additional surrounding context.
       if (text.codeUnitAt(index) == 9 || text.startsWith('    ', index)) {
         index = _afterLine(text, index);
         continue;
@@ -1012,7 +980,6 @@ _HtmlTag? _readTag(String text, int start) {
         value = text.substring(valueStart, index);
       }
     }
-    // HTML ignores later duplicate attributes; they are not extra scripts.
     attributes.putIfAbsent(attributeName, () => _HtmlAttribute(value, attributeStart));
   }
   return null;
@@ -1033,15 +1000,12 @@ int _rawTagClose(String text, int start, String name) {
 }
 
 Iterable<int> _crossMessageSelectors(String css) sync* {
-  // Mask quoted values and comments without changing any source offsets.
   final units = css.codeUnits.toList();
   var index = 0;
   while (index < units.length) {
     if (css.startsWith('/*', index)) {
       final close = css.indexOf('*/', index + 2);
       final end = close < 0 ? css.length : close + 2;
-      // A comment between #chat and .mes is not a descendant combinator.
-      // NUL is an internal ignored marker, never inserted into source JSON.
       while (index < end) {
         units[index++] = 0;
       }
@@ -1109,9 +1073,6 @@ Iterable<int> _crossMessageSelectors(String css) sync* {
   }
 }
 
-/// Recognizes exact #chat ... .mes and .mes +/~ .mes selector relationships.
-/// Attribute values and functional pseudo-class arguments are deliberately
-/// opaque. A comma starts a new selector rather than relating two messages.
 bool _crossSelector(String selector) {
   var chat = false;
   var afterChat = false;
@@ -1159,7 +1120,6 @@ bool _crossSelector(String selector) {
       while (index < selector.length && _cssNameUnit(selector.codeUnitAt(index))) {
         index++;
       }
-      // Escaped identifiers require a CSS parser. Do not accept a prefix.
       if (index < selector.length && selector.codeUnitAt(index) == 92) {
         chat = false;
         afterChat = false;
@@ -1239,7 +1199,6 @@ const _eventAttributes = <String>{
   'ondrop',
 };
 
-// Excludes prompt/macros such as <USER>, <BOT>, <CHAR>, <GROUP> and <START>.
 const _htmlNames = <String>{
   'html',
   'head',

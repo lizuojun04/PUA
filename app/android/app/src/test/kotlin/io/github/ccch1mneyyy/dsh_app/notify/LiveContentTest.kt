@@ -65,7 +65,6 @@ class LiveContentTest {
         assertTrue(waiting.canApprove)
         assertFalse(waiting.canStop)
 
-        // Nested fields take precedence over top-level extras when both are present, and unsigned 32-bit Longs convert cleanly.
         val overridden = LiveContent.fromMap(
             running + ("kind" to "waiting") + ("focusChip" to "待确认") + ("badgeCount" to 1),
             topLevel + ("accentArgb" to 0xFF4D6BFEL),
@@ -83,22 +82,18 @@ class LiveContentTest {
     }
 
     @Test fun canStopFollowsDartEligibilityFlagAndNonBlankTarget() {
-        // Legacy callers omitting canStop default to allowed when host & sessionId are present.
         val defaultAllowed = LiveContent.fromMap(running)!!
         assertTrue(defaultAllowed.stopAllowed)
         assertTrue(defaultAllowed.canStop)
 
-        // Explicit top-level canStop = false suppresses the Stop action and participates in equality.
         val blockedTopLevel = LiveContent.fromMap(running, mapOf("canStop" to false))!!
         assertFalse(blockedTopLevel.stopAllowed)
         assertFalse(blockedTopLevel.canStop)
         assertNotEquals(defaultAllowed, blockedTopLevel)
 
-        // Explicit nested canStop = false also suppresses Stop.
         val blockedNested = LiveContent.fromMap(running + ("canStop" to false))!!
         assertFalse(blockedNested.canStop)
 
-        // Blank host or sessionId suppresses Stop even when canStop = true.
         val blankHost = LiveContent.fromMap(running + ("host" to "   "), mapOf("canStop" to true))!!
         assertFalse(blankHost.canStop)
         val blankSession = LiveContent.fromMap(running + ("sessionId" to "   "), mapOf("canStop" to true))!!
@@ -137,7 +132,6 @@ class LiveContentTest {
         assertNull(LiveContent.fromMap(running - "title"))
         assertNull(LiveContent.fromMap(running + ("title" to "  ")))
         assertNull(LiveContent.fromMap(running + ("kind" to "sleeping")))
-        // Phone control is native's alone: Dart can't post a 「正在操作手机」.
         assertNull(LiveContent.fromMap(running + ("kind" to "phone")))
     }
 

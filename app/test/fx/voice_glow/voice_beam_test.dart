@@ -64,7 +64,6 @@ void main() {
       paused = false;
       active = false;
     });
-    // Fades out even though it was paused, then the ticker stops.
     final frames = await tester.pumpAndSettle(const Duration(milliseconds: 16));
     expect(frames, inInclusiveRange(30, 40));
     expect(tester.takeException(), isNull);
@@ -107,7 +106,6 @@ void main() {
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);
     level.value = 0.6;
-    // The level repaints the frame; no loop starts.
     expect(tester.binding.hasScheduledFrame, isTrue);
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);

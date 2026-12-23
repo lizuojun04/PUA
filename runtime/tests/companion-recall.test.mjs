@@ -14,9 +14,6 @@ import { validateBind, validateRevoke } from '../bridge/pua-bridge/lib/companion
 import { createCompanionRoutes } from '../bridge/pua-bridge/lib/companion/routes.js';
 import { formatRecallSection, normalizeRecallText, RECALL_SELECTOR, selectRecallContext } from '../bridge/pua-bridge/lib/companion/recall-selector.js';
 
-// These fixtures exercise the real store/selector/coordinator/marker/HTTP code.
-// Agent lifecycle/provider certification is a controlled adapter boundary here;
-// the separate companion-recall-engine suite covers actual pinned engine paths.
 const uuid = (number) => `00000000-0000-4000-8000-${number.toString(16).padStart(12, '0')}`;
 const deferred = () => {
   let resolve, reject;
@@ -106,7 +103,7 @@ test('selector uses the explicit whitespace set, UTF16 accounting and first-over
   records[1].text += 'x';
   const stop = selectRecallContext(records, 100);
   assert.equal(stop.textUtf16, 800);
-  assert.deepEqual(stop.memories.map((m) => m.id), [uuid(1)]); // Never skip #2 to fit #3.
+  assert.deepEqual(stop.memories.map((m) => m.id), [uuid(1)]);
   assert.equal(selectRecallContext(Array.from({ length: 15 }, (_, i) => stored(i + 1)), 100).memories.length, 12);
 });
 
@@ -174,7 +171,6 @@ test('warm new-turn recall prepares avoid full-store memory copies and detach se
   const counts = () => ({ arrays: 0, records: 0, keywords: 0, sources: 0 });
   const wholeStore = counts(), selectedOutput = counts();
   function observe(input, output, total) {
-    // Candidate rows have { memory, text, id, updatedAt }; they are not record copies.
     if (!Array.isArray(input) || !Array.isArray(output) || input.length === 0
       || input.length !== output.length || !input.every(memory) || !output.every(memory)) return;
     total.arrays += Number(output !== input);
@@ -204,7 +200,6 @@ test('warm new-turn recall prepares avoid full-store memory copies and detach se
   const first = await f.coordinator.prepare(prep(f.first, 1, 1));
   const second = await f.coordinator.prepare(prep(f.first, 2, 1));
   const recallCopies = { ...wholeStore }, outputCopies = { ...selectedOutput };
-  // The same observer must still see the existing copies of a memory-returning read.
   const prior = { ...wholeStore };
   await f.baseStore.getMemories();
   const listCopies = Object.fromEntries(Object.keys(prior).map((key) => [key, wholeStore[key] - prior[key]]));
@@ -266,7 +261,7 @@ test('explicit bind is scoped to exact Agent, host and provider; tokens cannot b
 test('unsupported provider, unclean history, invalid full scope and store/revision mismatch never bind', async (t) => {
   const f = await fixture(t);
   f.first.supported = false;
-  assert.equal((await f.coordinator.capability()).supported, true); // Host coverage is not target coverage.
+  assert.equal((await f.coordinator.capability()).supported, true);
   await assert.rejects(f.bind(), code('recall-adapter-unavailable'));
   f.first.supported = true; f.first.session.clean = false;
   await assert.rejects(f.bind(), code('recall-session-not-clean'));
@@ -385,7 +380,7 @@ test('retire/write and attempt admission have one order; stop drain never holds 
   const mutation = f.coordinator.mutateMemory('clearMemories', version(snapshot));
   release.resolve();
   const prepared = await pending;
-  await mutation; // Must not wait for engine.stop's never-yet-resolved drain.
+  await mutation;
   assert.equal((await f.coordinator.status(a.bindingId)).status, 'retired');
   await assert.rejects(f.coordinator.admit({ ...prep(f.first), stamp: prepared.stamp, attemptId: 1 }), code('recall-retired'));
   assert.equal(f.state.stops.length, 1);
@@ -418,8 +413,6 @@ test('earliest prepared-memory expiry accumulates across later turns, with no re
   const a = await f.bind();
   const one = await f.coordinator.prepare(prep(f.first, 1));
   assert.equal(one.stamp.expiresAt, 5000);
-  // Controlled store response changes the next selection while retaining its
-  // version. It tests accumulator semantics independently of selector ordering.
   f.state.transform = (context) => ({ ...context, expiresAt: null, text: '', memories: [] });
   const two = await f.coordinator.prepare(prep(f.first, 2));
   assert.equal(two.stamp.expiresAt, 5000);
@@ -469,7 +462,7 @@ test('marker write failure, corruption and post-publication binding failure cann
     },
   } });
   await assert.rejects(afterLink.write('A', f.initial.storeId), code('recall-tag-unavailable'));
-  assert.equal(afterLink.readSync('A').storeId, f.initial.storeId); // Published failure stays quarantined.
+  assert.equal(afterLink.readSync('A').storeId, f.initial.storeId);
   f.adapter.markBound = () => { throw new Error('synthetic append failed'); };
   await assert.rejects(f.bind(), code('recall-adapter-unavailable'));
   assert(f.markers.readSync('A'));
@@ -620,7 +613,6 @@ test('recall presentation requires the exact engine-proven assembly, never match
   assert.deepEqual(f.coordinator.sectionForAssembly(context), { ...value.section, order: 100 });
   assert.equal(f.coordinator.sectionForAssembly({ ...context }), undefined);
   assert.equal(f.coordinator.sectionForAssembly({ agent: f.first, scope: f.first }), undefined);
-  // rc.1 assembleContextFor omits the optional public Session field.
   const legacy = { agent: f.first, scope: f.first, signal };
   proofs.set(legacy, { ...value.section, order: 100 });
   assert.deepEqual(f.coordinator.sectionForAssembly(legacy), { ...value.section, order: 100 });

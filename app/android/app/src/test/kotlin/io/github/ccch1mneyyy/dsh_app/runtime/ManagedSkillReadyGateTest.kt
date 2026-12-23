@@ -70,7 +70,7 @@ class ManagedSkillReadyGateTest {
             val gate = ManagedSkillRuntimeGate()
             if (withOwner) gate.attach(ManagedSkillOwner())
             gate.ready(4, "current")
-            gate.retire() // new STARTING, install/reset, exit/error
+            gate.retire()
             val next = ManagedSkillOwner()
             gate.attach(next)
             assertNull(gate.generationFor("current"))

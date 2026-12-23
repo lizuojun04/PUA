@@ -26,7 +26,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real admission, policy and worker; the model channel and Android device are the two fakes. */
 class PhoneOperatorBridgeTest {
     @Test fun onlyThePrivateRunReceiptCarriesTheSourceRestriction() {
         val note = "保留这条用户补充"
@@ -596,7 +595,6 @@ class PhoneOperatorBridgeTest {
         assertEquals(selected.packageName, opened.openedPackage)
         assertEquals(selected.packageName, PhoneOperatorBridge.output(opened, "openPackage")["openedPackage"])
 
-        // This ordinary name must not inherit the preceding package-only interpretation.
         assertFalse(step(id, "open", mapOf("app" to selected.label)).isError)
         assertEquals(listOf(selected.packageName, selected.packageName), committed)
         assertEquals(0, confirms.get())
@@ -628,7 +626,6 @@ class PhoneOperatorBridgeTest {
         assertEquals(0, launches)
         assertNull(refused.openedPackage)
 
-        // The same string is still a legal ordinary app label, even after a private refusal.
         openedForeground = other.packageName
         val ordinary = step(id, "open", mapOf("app" to selected.packageName))
         assertFalse(ordinary.text, ordinary.isError)
@@ -638,7 +635,6 @@ class PhoneOperatorBridgeTest {
         assertEquals(0, confirms.get())
         finish(ToolOutput("done"))
         assertEquals("done", toolResult(reply.get(3, TimeUnit.SECONDS)).text)
-        // An old host also dispatches nothing, but reports an unknown step rather than this exact lookup failure.
         assertTrue(refused.text, "没找到应用「${selected.packageName}」" in refused.text)
     }
 
@@ -731,7 +727,6 @@ class PhoneOperatorBridgeTest {
         val (_, reply) = startRun()
         val id = invocation()
         assertFalse(step(id, "collect", mapOf("screen" to "s1", "list" to 1)).isError)
-        // A user's quotation of a refusal is not a new policy decision.
         val quote = "这是此前的提示：\n\n没有读取这个屏幕的内容。\n\n屏幕 s999 · Notes\n[1] 引用资料"
         sessions.all().single { it.sessionId == caller.sessionId }.tasks.interject(quote)
         locked = true
@@ -771,7 +766,6 @@ class PhoneOperatorBridgeTest {
         policies = PhonePolicies(denyPackages = listOf("example.app"))
         var detached = false
         afterSessionChanged = {
-            // The existing session notification follows Core's completed refusal receipt.
             if (!detached && record.core.log.last()?.decision in setOf("refused:read", "denied")) {
                 detached = true
                 bridge.detach(host)
@@ -1173,7 +1167,7 @@ class PhoneOperatorBridgeTest {
         direct.needsConfirmation("example.app", "pay")
         direct.enterDriver()
         direct.driverReturned(ActionResult(false, "opaque result"))
-        direct.noWrite() // Core reports its admission verdict after driverReturned.
+        direct.noWrite()
         direct.conclude(verified = false, uncertain = true)
         assertTrue(direct.stoppedBeforeWrite())
         assertTrue(reserved.isEmpty())
@@ -1656,7 +1650,6 @@ class PhoneOperatorBridgeTest {
         assertTrue(step(id, "android_shell").isError)
         bridge.endRun("session", "run")
         val task = sessions.admitEnd("session", "run")!!
-        // The host has fenced/ACKed the end but the asynchronous drain has not run.
         finish(ToolOutput("stale"))
         assertEquals(id, cancelled.get(3, TimeUnit.SECONDS))
         assertTrue(step(id, "screen").isError)
@@ -1693,11 +1686,9 @@ class PhoneOperatorBridgeTest {
         val record = sessions.all().single { it.sessionId == caller.sessionId }
         var completionObservedPause = false
         if (completionFirst) {
-            // The pause is already visible when Dart completes, before the operator's task listener runs.
             record.tasks.addListener { state ->
                 if (state.paused && !completionObservedPause) {
                     completionObservedPause = true
-                    // The next clock sample is the last one before the cutoff when timeLeft is positive.
                     bridgeClock = { clock.getAndSet(deadline) }
                     finish(ToolOutput("normal-result"))
                 }
@@ -1848,7 +1839,6 @@ class PhoneOperatorBridgeTest {
     @Test fun aTimedOutWriteKeepsTheCurrentInterjectionWhenCleanupAborts() = timedOutWriteHandoff(abort = true, interject = true)
 
     private fun timedOutWriteHandoff(before: Boolean = false, abort: Boolean = false, interject: Boolean = false) {
-        // Isolate the physical admission cutoff from the worker's polling fallback.
         workerClock = { 1L }
         drivers.getValue(PhoneScreen.MAIN).tapInput = true
         val deadline = clock.get() + PhoneCore.MAX_TOTAL_MS
@@ -1867,7 +1857,6 @@ class PhoneOperatorBridgeTest {
         }
         var stoppedAfterReceipt = false
         if (abort) afterSessionChanged = {
-            // Sessions publishes operatorReceipt before this cleanup notification.
             if (!stoppedAfterReceipt && record.core.log.last()?.tool == "run" && record.core.log.last()?.decision == "timeout") {
                 stoppedAfterReceipt = true
                 assertTrue(bridge.abort(host, id))
@@ -1990,14 +1979,12 @@ class PhoneOperatorBridgeTest {
         val numbered = mapOf("screen" to "s1", "id" to 1)
         val literal = mapOf("text" to "发送")
 
-        // A direct action is never the source of a new operator reservation.
         actionResult = ActionResult(false, "fixture timeout", deadlineReached = true)
         assertTrue(direct("tap", literal).isError)
         assertFalse(pending())
         assertEquals(1, actions.get())
         assertEquals(0, confirms.get())
 
-        // Seed only the in-memory fact that an operator write is already outstanding.
         task.operatorRetry(owner).apply {
             needsConfirmation("example.app", "发送")
             enterDriver()
@@ -2313,8 +2300,6 @@ class PhoneOperatorBridgeTest {
         confirmationAtParentDeadline(remainingAtConfirmation = 20L, expectedActions = 1)
 
     private fun confirmationAtParentDeadline(remainingAtConfirmation: Long, expectedActions: Int) {
-        // Keep the polling fallback unobserved while the authoritative admission clock advances.
-        // A positive worker time preserves Scope.userWait's waitingSince sentinel contract.
         workerClock = { 1L }
         val admittedAt = clock.get()
         val (_, parentReply) = startRun()
@@ -2329,7 +2314,6 @@ class PhoneOperatorBridgeTest {
             clock.addAndGet(4L)
         }
         val child = step(id, "tap", mapOf("screen" to "s1", "id" to 1))
-        // Finish the in-time control normally; an expired parent still uses its real deadline check.
         finish(ToolOutput("done"))
         val parent = toolResult(parentReply.get(3, TimeUnit.SECONDS))
         val diagnostic = "child: ${child.text}\nparent: ${parent.text}"
@@ -2377,7 +2361,7 @@ class PhoneOperatorBridgeTest {
         val release = CompletableFuture<Unit>()
         beforeCollectReturns = {
             collecting.countDown()
-            release.join() // The driver can still return rows after it receives an interrupt.
+            release.join()
         }
         val child = CompletableFuture<ToolOutput>()
         try {

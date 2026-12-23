@@ -19,7 +19,6 @@ void main() {
       'use_regex': true, 'case_sensitive': false, 'caseSensitive': true,
       'matchScenario': true, 'probability': 0,
       'sticky': ['2'], 'cooldown': '3', 'delay': '1',
-      // These V3-shaped fields are inert in a native map entry.
       'enabled': false, 'keys': ['shadow'], 'insertion_order': -1,
       'vendor': {'unknown': null},
       'extensions': {'vendor_flag': false, 'useProbability': true},
@@ -119,8 +118,6 @@ void main() {
       'id': 'same-form',
     });
 
-    // The native scorer distinguishes nullish logic from numeric zero even
-    // though activation's selectiveLogic getter returns zero for both.
     final nullish = _book(false, [
       {...nativeRow, 'selectiveLogic': null},
     ]);

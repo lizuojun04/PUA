@@ -1,12 +1,9 @@
 package io.github.ccch1mneyyy.dsh_app.runtime
 
-/** Ordinary system reclamation only; the snapshot is a recovery hint, not a launch authorization. */
 internal class RuntimeServiceRecovery(
     initial: Snapshot?,
-    // True means the asynchronous update was submitted, not that it reached disk.
     private val publishUpdate: (Snapshot?) -> Boolean,
 ) {
-    /** This allowlist deliberately cannot hold temporary environment variables or credentials. */
     data class Snapshot(val phoneStorage: Boolean, val visualReplies: Boolean) {
         fun encode(): Int = (if (phoneStorage) 2 else 0) + (if (visualReplies) 1 else 0)
 
@@ -26,9 +23,7 @@ internal class RuntimeServiceRecovery(
     @Volatile var runStopOwner: String = stopOwner
         private set
 
-    /** A live start can use temporary env; a new process must never silently drop it. */
     @Synchronized fun request(options: Snapshot, hasTemporaryEnvironment: Boolean, newStart: Boolean = true) {
-        // Fence an old STOP before the Service consumes START and advances the runtime generation.
         if (newStart) stopOwner = java.util.UUID.randomUUID().toString()
         requested = options
         updateHint(if (hasTemporaryEnvironment) null else options)
@@ -37,7 +32,6 @@ internal class RuntimeServiceRecovery(
     @Synchronized fun optionsForStart(recreated: Boolean): Snapshot? = if (recreated) hint else requested ?: hint
 
     @Synchronized fun beginRun() {
-        // Automatic stops belong to this run, even after a later request has been accepted.
         runStopOwner = stopOwner
     }
 
@@ -48,7 +42,6 @@ internal class RuntimeServiceRecovery(
 
     private fun updateHint(next: Snapshot?) {
         hint = null
-        // A new process with no snapshot on disk refuses recovery, even after an accepted update.
         if (publishUpdate(next)) hint = next
     }
 

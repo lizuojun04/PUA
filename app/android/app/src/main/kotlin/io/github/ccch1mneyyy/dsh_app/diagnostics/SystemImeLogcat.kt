@@ -5,7 +5,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Runs only in the existing privileged core. stdout is parsed here, never relayed or logged. */
 object SystemImeLogcat {
     data class Capture(val code: String, val capturedAt: Long, val events: List<SystemImeEvent> = emptyList())
     private val busy = AtomicBoolean(false)
@@ -54,7 +53,6 @@ object SystemImeLogcat {
                     } else oversized = true
                 }
             }
-            // Ignore an incomplete final line. A hung logcat is still killed after EOF.
             if (!process.waitFor(SystemImeEvidence.RUNTIME_MS, TimeUnit.MILLISECONDS) || expired.get())
                 return Capture("timeout", at)
             if (process.exitValue() != 0) return Capture("unavailable", at)

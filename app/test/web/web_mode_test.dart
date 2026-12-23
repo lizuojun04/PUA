@@ -1,8 +1,3 @@
-// 网页模式: the official DSH Web as the app's home. Where the native handle
-// sits in every layout (against the room the injected CSS reserves in the
-// page), how the two modes hand the conversation over, and how the rest of
-// the phone (shares, launcher shortcuts, 「在网页版打开」) lands in the page.
-
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:convert';
@@ -39,7 +34,6 @@ final _url = Uri.parse('http://127.0.0.1:41234/?token=t');
 
 typedef _Window = ({String name, Size size, EdgeInsets padding});
 
-/// The four widths and a phone on its side (emulator punch-hole on the left).
 const _windows = <_Window>[
   (name: 'phone', size: Size(411.4, 914.3), padding: EdgeInsets.fromLTRB(0, 52, 0, 24)),
   (name: 'phone on its side', size: Size(914.3, 411.4), padding: EdgeInsets.fromLTRB(52, 28, 0, 24)),
@@ -63,8 +57,6 @@ void _useWindow(WidgetTester tester, _Window w) {
   addTearDown(tester.view.reset);
 }
 
-/// A native plugin channel (SharePlugin.kt / ShortcutsPlugin.kt): pushes
-/// once Dart says `ready`.
 class _Native {
   _Native(this.tester, String name, this.method) : channel = MethodChannel(name) {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => true);
@@ -89,7 +81,6 @@ late List<MethodCall> _platformCalls;
 
 FakeWebViewController get _page => _platform.controllers.last;
 
-/// The page's open-bridge calls, as targets.
 List<Map<String, Object?>> _opened() => [
   for (final s in _page.scripts)
     if (s.startsWith('window.__dshAppOpen && window.__dshAppOpen('))
@@ -136,13 +127,11 @@ Future<ProviderContainer> _pumpHome(
 }
 
 Future<void> _finishWebPage(WidgetTester tester) async {
-  // The WebView loads once it is set up and guarded.
   for (var i = 0; i < 20 && _page.loads.isEmpty; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump();
   }
   _page.finish();
-  // The bridges load from the asset bundle: real time, then frames.
   for (var i = 0; i < 40 && !_page.scripts.any((s) => s.contains('window.__dshAppOpen = function')); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
@@ -169,12 +158,8 @@ void main() {
         final insets = WebPageInsets.resolve(size: w.size, padding: padding, keyboard: 0, dshWeb: true, adapt: true);
         final handle = tester.getRect(_handle);
         expect(handle.size, const Size.square(WebChromeMetrics.button));
-        // One mark of the app, nothing else in its seat.
         expect(find.byTooltip('返回'), findsNothing);
         if (insets.chrome == WebChrome.inline) {
-          // Beside the drawer button, inside the header row's leading room
-          // (--dsh-app-lead / --dsh-app-lead-h): the page's title, actions,
-          // composer and scroll-to-bottom key all start past it.
           final menu = tester.getRect(find.byTooltip('对话与工作区'));
           expect(handle.left, padding.left + WebChromeMetrics.edge);
           expect(handle.top, padding.top + WebChromeMetrics.inlineTop);
@@ -189,11 +174,8 @@ void main() {
           expect(_inside(handle, room), isTrue, reason: '$handle in $room');
           expect(room.right - menu.right, greaterThanOrEqualTo(8));
           expect(menu.bottom, lessThanOrEqualTo(room.bottom));
-          // Full-screen layers start below both.
           expect(insets.layerTop, greaterThan(menu.bottom));
         } else {
-          // Tablets: the official layout; the band above the sidebar holds
-          // it, centred on the icon rail's column.
           expect(w.name, '1280');
           expect(find.byTooltip('对话与工作区'), findsNothing);
           final band = Rect.fromLTWH(padding.left, padding.top, WebChromeMetrics.rail, insets.band);
@@ -210,7 +192,6 @@ void main() {
       _page.post('DshAppState', jsonEncode({'session': 's9'}));
       await tester.pump();
       expect(container.read(currentSessionProvider), 's9');
-      // Its own report doesn't send the page anywhere.
       await pumpFrames(tester, 2);
       expect(_opened().where((t) => t['session'] == 's9'), isEmpty);
     });
@@ -274,12 +255,12 @@ void main() {
       final original = _page;
       original.start();
       container.read(currentSessionProvider.notifier).select('old-loading');
-      await tester.pump(); // The frame hands the jump to the still-loading page.
+      await tester.pump();
 
       final hosts = container.read(activeHostProvider.notifier);
       hosts.select(const HostRef.ssh('studio'));
       hosts.select(HostRef.local);
-      original.finish(); // The old WebView answers before Flutter rebuilds the host.
+      original.finish();
       await tester.idle();
       expect(original.scripts.where((s) => s.startsWith('window.__dshAppOpen &&')), isEmpty);
       await tester.pump();
@@ -308,7 +289,6 @@ void main() {
 
     testWidgets('a notification tap opens its conversation in the page', (tester) async {
       final container = await _pumpHome(tester, _windows.first, session: 's1');
-      // What a tap (system or banner) does: ChatAlertHost → chatAlertsProvider.
       container.read(chatAlertsProvider.notifier).open(HostRef.local, 's7');
       await pumpFrames(tester, 2);
       expect(container.read(activeHostProvider), HostRef.local);
@@ -335,7 +315,6 @@ void main() {
       expect(container.read(currentSessionProvider), 's4');
     });
 
-    // English smoke golden (i18n): the handle and its sheet, light.
     testWidgets('the handle sheet (en)', (tester) async {
       useEnglish();
       final container = await _pumpHome(tester, _windows.first, session: 's1');
@@ -353,7 +332,6 @@ void main() {
       expect(_platformCalls.map((c) => c.method), contains('SystemNavigator.pop'));
     });
 
-    // The owner's report: back in the page's settings went to the launcher.
     testWidgets('back in the page\'s settings closes them; the app is left only from the page\'s root', (tester) async {
       await _pumpHome(tester, _windows.first);
       final open = ['layer'];
@@ -402,8 +380,6 @@ void main() {
           _page.post('DshAppCompose', jsonEncode(reply));
           await pumpFrames(tester, 2);
         }
-        // With lateFirst, A timed out before B began; its success arrives late.
-        // B's response is deliberately withheld to exercise its own timeout.
         await tester.pump(const Duration(seconds: 31));
         await pumpFrames(tester, 3);
         final copied = <Object?>[
@@ -569,7 +545,6 @@ void main() {
       expect(find.text('原生首页'), findsNothing);
       expect(find.textContaining('网页首页'), findsNothing);
       await tester.pumpAndSettle();
-      // A cold start in web mode: the page restores its own conversation.
       expect(find.text('网页首页 null'), findsOneWidget);
       expect(find.text('原生首页'), findsNothing);
     });
@@ -585,7 +560,6 @@ void main() {
       await container.read(uiModeProvider.notifier).set(UiMode.web);
       await tester.pumpAndSettle();
       expect(find.text('网页首页 {session: s1}'), findsOneWidget);
-      // A new chat on the native side is a new conversation in the page.
       await container.read(uiModeProvider.notifier).set(UiMode.native);
       await tester.pumpAndSettle();
       container.read(currentSessionProvider.notifier).select(null);

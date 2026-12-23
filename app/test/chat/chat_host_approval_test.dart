@@ -43,7 +43,6 @@ class _Peer {
       return {'ok': true};
     };
     host.onOpen = (socket, id, endpoint, _) {
-      // The chat's panels follow session/control too; this host sends none.
       if (endpoint == 'session/control') return;
       if (endpoint != 'session/follow') throw StateError(endpoint);
       peer.follows++;
@@ -113,8 +112,6 @@ class _Harness {
     a.ask('ask-A-initial');
     await waitSync(() => state.openApproval?.eventId == 'ask-A-initial', 'initial A approval');
     await chat.allowAll(state.openApproval!);
-    // setAutoApprove already starts the pending request; allowAll's second
-    // deduplicated call need not wait for that first request's HTTP response.
     await waitSync(() => a.answers.length == 1, 'initial A approval HTTP');
     expect(a.answers.single['eventId'], 'ask-A-initial');
     expect(a.answers.single['outcome'], {'kind': 'result', 'value': 'allowed-once'});

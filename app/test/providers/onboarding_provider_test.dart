@@ -1,6 +1,3 @@
-// First run with only a custom provider: 「其他模型渠道」 on the connect step
-// opens the add form; saving finishes the step and stops it coming back.
-
 import 'package:dsh_app/phone/operator/phone_operator_credentials.dart';
 import 'package:dsh_app/state/account_state.dart';
 import 'package:dsh_app/state/onboarding_state.dart';
@@ -38,7 +35,6 @@ void main() {
     );
     await settle(tester);
 
-    // The two quiet ways on share the row equally.
     final other = tester.getRect(find.widgetWithText(TextButton, '其他模型渠道'));
     final later = tester.getRect(find.widgetWithText(TextButton, '稍后设置'));
     expect(other.width, moreOrLessEquals(later.width, epsilon: 0.6));

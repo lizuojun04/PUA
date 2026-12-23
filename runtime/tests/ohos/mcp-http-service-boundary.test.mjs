@@ -1,7 +1,3 @@
-// Use DSH_PREFIX (or OHOS_TEST_DSH_PREFIX) for an actual composed engine tree.
-// Use the product node-worker-preload import; strict simulation adds platform restrictions.
-// Real Cordis, MCP SDK, HTTP sockets and CommandRouter Workers are exercised;
-// session data uses the explicit in-memory test seam, not persistence claims.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

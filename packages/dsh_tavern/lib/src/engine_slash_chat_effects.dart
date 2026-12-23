@@ -4,9 +4,6 @@ extension _SlashChatEffects on _ScriptCoordinator {
   ({String? source, ChatJsonlMetadataSource target, Map<String, Object?> metadata}) _slashMetadataSource(
     StoredChat chat,
   ) {
-    // metadataForNode uses root metadata for an empty selected path. For a
-    // real page, capture the concrete carrier, including a files fallback's
-    // slot. The private string is a route identity, not merely its raw label.
     final target = engine._chatCodec.metadataSourceForNode(engine._store, chat.id);
     final metadata = engine._chatCodec.readMetadataSource(chat.metadata, target)!;
     return (
@@ -141,8 +138,6 @@ extension _SlashChatEffects on _ScriptCoordinator {
                 plan = _ScriptMessagePlan(this, admission.capture, operation, const TavernScriptWriteOptions());
                 prepare(plan);
                 mutation = plan.commit();
-                // Projection is prepared in the same SQL transaction. A projection
-                // failure rolls back; the COMMIT callback does no SQL or host work.
                 return project(plan, mutation);
               },
               onCommitted: () {
@@ -480,9 +475,6 @@ extension _SlashChatEffects on _ScriptCoordinator {
                       fingerprint: entry.value.fingerprint,
                     ),
                   );
-                  // A real same-payload replacement is a new incarnation of this
-                  // exact selected source. Prepare its value in SQL; adopt once
-                  // before the ordinary observer without touching another header.
                   observed.value.fingerprint = entry.value.fingerprint;
                   observed.value.revision++;
                   final version = _persistentInjectionToken(observation, observed);

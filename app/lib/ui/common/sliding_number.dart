@@ -1,11 +1,3 @@
-// A whole number whose digits roll to their new values, each place on its own
-// spring (after motion-primitives' Sliding Number: stiffness 280, damping 18,
-// mass 0.3). A place rolls the way the number moved — 9 → 10 carries its ones
-// forward one step to 0 — and never more than nine steps, however far the
-// number jumped. A rolling digit fades out past the place's edges instead of
-// being cut there, and blurs a little along the roll while it moves fast.
-// Under reduced motion the digits change in place.
-
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/physics.dart';
@@ -19,13 +11,10 @@ class SlidingNumber extends StatelessWidget {
 
   final int value;
 
-  /// Set with tabular figures, so the digits keep their widths as they roll.
   final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
-    // One em per line: a place is as tall as its figures, so a step of one
-    // place height carries a digit wholly out of sight.
     final style = AppType.tabular(
       DefaultTextStyle.of(context).style.merge(this.style),
     ).copyWith(height: 1, leadingDistribution: TextLeadingDistribution.even);
@@ -40,8 +29,6 @@ class SlidingNumber extends StatelessWidget {
         children: [
           if (value < 0) Text('-', style: style),
           for (var i = 0; i < digits.length; i++)
-            // Keyed by place from the right: a new leading digit leaves the
-            // others (and their springs) where they are.
             _Place(
               key: ValueKey(digits.length - 1 - i),
               count: value.abs() ~/ _power(digits.length - 1 - i),
@@ -63,13 +50,9 @@ class SlidingNumber extends StatelessWidget {
 
 const _spring = SpringDescription(mass: 0.3, stiffness: 280, damping: 18);
 
-/// The most a roll blurs, in places (ems), and the speed (places a second) it
-/// takes: a one-step roll peaks near a third of that.
 const _blurMax = 0.06;
 const _blurAtSpeed = 24.0;
 
-/// One place. It tracks the number down to that place ([count]: 123 is 12 at
-/// the tens), so a carry is one step on, and shows its last digit.
 class _Place extends StatefulWidget {
   const _Place({super.key, required this.count, required this.style});
 
@@ -92,8 +75,6 @@ class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
       _at.value = target;
       return;
     }
-    // Whole turns of ten look the same: bring the roll within nine steps of
-    // the target, on the side it came from.
     var from = _at.value;
     while (target - from > 9.999) {
       from += 10;
@@ -119,15 +100,12 @@ class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
     return AnimatedBuilder(
       animation: _at,
       builder: (context, _) {
-        // A spring settles within a hair of its target: that is the target.
         final raw = _at.value;
         final at = (raw - raw.roundToDouble()).abs() < 1e-3 ? raw.roundToDouble() : raw;
         final below = at.floorToDouble();
         final shift = at - below;
         final digit = below.toInt() % 10;
         final blur = em * _blurMax * (_at.velocity.abs() / _blurAtSpeed).clamp(0.0, 1.0);
-        // Sized by a 0; the digit leaving goes up as the next comes from below,
-        // fading out past the place's edges rather than cut at them.
         return RollFade(
           active: shift > 0,
           child: ImageFiltered(

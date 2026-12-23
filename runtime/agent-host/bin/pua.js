@@ -16,14 +16,13 @@ const USAGE = `usage: pua <command> [--data <dir>]
   update             make this package the version to run
   uninstall          take it off this computer; its data stays
   serve              run here until interrupted [--host] [--port]`;
-// What the runner goes by (lib/service/run.mjs).
 const ALREADY_RUNNING = 3, RESTART = 75;
 const log = message => console.error(cleanAgentDiagnostic(String(message)));
 
 const commands = {
   async serve({ host, port, dataRoot }) {
     const supervised = process.env.PUA_HOST_SUPERVISED === '1';
-    delete process.env.PUA_HOST_SUPERVISED; // not for the agents it starts
+    delete process.env.PUA_HOST_SUPERVISED;
     const service = await startAgentHost({
       host, port, dataRoot, logger: { debug: log, warn: log },
       ...supervised ? { ...await packageBuilds(), onRestart: () => process.exit(RESTART) } : {},
@@ -42,7 +41,10 @@ const commands = {
 
   async status({ dataRoot, json }) {
     const running = await findHost(dataRoot);
-    if (json) console.log(JSON.stringify({ running: !!running, client: running?.client }));
+    if (json) {
+      const hostBuild = running ? running.hostBuild : (await packageBuilds()).hostBuild;
+      console.log(JSON.stringify({ running: !!running, client: running?.client, hostBuild }));
+    }
     else console.log(running ? `running: ${running.url} (pid ${running.pid}, version ${running.version})` : 'not running');
     if (!running) process.exitCode = 1;
   },

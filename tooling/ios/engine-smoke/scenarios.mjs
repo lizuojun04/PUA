@@ -1,4 +1,3 @@
-// Test assets only: the five real tools use the same deterministic local model.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { startFakeModel } from './model.mjs';

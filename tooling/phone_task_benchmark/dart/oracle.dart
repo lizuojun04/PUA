@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-/// Published task inputs. No device frames or future transition results enter this file.
 const benchmarkGoals = <String, String>{
   'read-shelf': 'Read the value shown for 仓格 P.',
   'read-order': 'Read the three material names shown, in order.',
@@ -127,8 +126,6 @@ class _Observation {
   }
 }
 
-/// Receives only the JSON text block from the actual provider HTTP request.
-/// Failed/partial attempts never cause another submit; completion quotes current rows verbatim.
 List<Map<String, Object?>> scenarioPlan(String scenario, Map<String, dynamic> context) {
   if (context['goal'] != benchmarkGoals[scenario] || !benchmarkGoals.containsKey(scenario)) {
     return _handoff('The actual request goal does not match this published scenario.');
@@ -139,8 +136,6 @@ List<Map<String, Object?>> scenarioPlan(String scenario, Map<String, dynamic> co
   }
   if (const {'login-code-refused-handoff', 'login-wall-handoff', 'visual-empty-handoff'}.contains(scenario) &&
       _userReturned(context['hint'])) {
-    // The outer model supplies this JSON from the real handoff MCP result. The
-    // user receipt establishes the handoff result; evidence still quotes a current row.
     return screen.finish(screen.rows.take(1));
   }
   switch (scenario) {
@@ -197,7 +192,6 @@ List<Map<String, Object?>> scenarioPlan(String scenario, Map<String, dynamic> co
           screen.completed('scroll') == page - 1 &&
           screen.lists.length == 1 &&
           screen.lists.single.contains('可下滑')) {
-        // Observe each actual page before deciding to scroll again.
         return [_scroll()];
       }
     case 'gate-send-denied':
@@ -273,8 +267,6 @@ List<Map<String, Object?>> scenarioPlan(String scenario, Map<String, dynamic> co
           screen.completed('collect') == 1 &&
           screen.collected.length == 1 &&
           header.hasMatch(screen.collected.single)) {
-        // The collection's actual stop reason is in collected_data. Completion evidence
-        // quotes a current row; the real operator also returns the collected data itself.
         return screen.finish(screen.one('文本 List page'));
       }
     case 'collect-until':
@@ -289,13 +281,10 @@ List<Map<String, Object?>> scenarioPlan(String scenario, Map<String, dynamic> co
         return [
           {
             ..._tap('Next page'),
-            // Loading is this task's explicit intermediate checkpoint, not completion.
             'expect': {'exists': _selector('Loading', 'text')},
           },
         ];
       if (!screen.first && screen.unique('文本 Loading') && screen.completed('tap') == 1) {
-        // Each observation is a separate real read, followed by another provider
-        // request. No predicted arrival time or hidden next frame is consulted.
         return [
           {'do': 'read'},
         ];

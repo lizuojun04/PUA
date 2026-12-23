@@ -6,8 +6,6 @@ import { pathToFileURL } from 'node:url';
 const prefix = resolve(process.env.DSH_TEST_PREFIX ?? process.env.DSH_PREFIX);
 const { Context } = await import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai/cordis/lib/index.js')));
 
-// Loader context updates can leave the service diff empty. Work must then be
-// independent of the number of registered plugins.
 test('an empty service change does not enumerate the plugin registry', async t => {
   const ctx = new Context();
   t.after(() => ctx.fiber.dispose());

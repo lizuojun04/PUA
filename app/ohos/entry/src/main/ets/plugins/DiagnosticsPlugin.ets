@@ -1,4 +1,3 @@
-// Public OH facts and bounded persisted redacted logs. No host import or user-content scan.
 import common from '@ohos.app.ability.common';
 import bundleManager from '@ohos.bundle.bundleManager';
 import display from '@ohos.display';
@@ -145,6 +144,6 @@ export default class DiagnosticsPlugin implements FlutterPlugin, AbilityAware {
       if (!Number.isSafeInteger(size)) return;
       target.set('runtimeVersion', value.runtimeVersion); target.set('dshVersion', value.dshVersion);
       target.set('nodeVersion', value.nodeVersion); target.set('files', value.files.length); target.set('uncompressedBytes', size);
-    } catch (_) { /* Malformed/missing bundled facts do not abort a diagnostic export. */ }
+    } catch (_) {  }
   }
 }

@@ -111,7 +111,6 @@ export function dayRange(agreement) {
     const date = Temporal.PlainDate.from(agreement.args.localDate, {overflow: 'reject'});
     const start = date.toZonedDateTime(agreement.args.timeZone);
     const end = date.add({days: 1}).toZonedDateTime(agreement.args.timeZone);
-    // A civil date skipped by its zone is not silently moved to another date.
     if (start.toPlainDate().toString() !== agreement.args.localDate || end.epochMilliseconds <= start.epochMilliseconds)
       throw new Error('missing local date');
     return {startAtMs: start.epochMilliseconds, endAtMs: end.epochMilliseconds};

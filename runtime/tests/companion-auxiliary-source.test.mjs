@@ -27,8 +27,6 @@ sourceTest('locked runtime and actual adapter serialize exactly one text-only mo
   const g = await sourceFixture(root, { image: true });
   const imageCapability = await g.llm.companionScreenCapability(g.config.provider, g.config.model, g.abort.signal);
   assert.equal(imageCapability.transientImage, 'jpeg-512-inline');
-  // A bounded SOF envelope isolates encoded dimensions and exact serialization;
-  // this transport fixture is not a JPEG decoder or a device screenshot test.
   const image = { mediaType: 'image/jpeg', width: 1, height: 1, data: '/9j/wAALCAABAAEBAREA/9k=' };
   const imageCall = await g.prepare();
   await collect(imageCall.stream({ system: 'Classify external screen data.', input: 'SCREEN_TEXT', screenImage: image }));
@@ -182,8 +180,6 @@ sourceTest('sync fetch throw is an invocation; truncated SSE retains raw usage w
   await assert.rejects(g.run(), { code: 'STREAM_CLOSED' }); assert.equal(g.requests.length, 1);
   assert.equal(g.events.some(e => e.type === 'complete'), false);
   assert.deepEqual(g.events.find(e => e.event === 'message_delta').raw, { output_tokens: 7 });
-  // This final-fetch seam models the TypeError from redirect:error. It is an
-  // invocation with unknown remote delivery, not a not-sent or text-retry case.
   const pi = await piAiSourceFixture(root, g, { image: true,
     transport: () => { throw new TypeError('synthetic fetch redirect failure'); } });
   const piCall = await pi.prepare();
@@ -271,7 +267,6 @@ sourceTest('locked pi-ai prepareCall and streamWithSnapshot preserve the current
     { role: 'system', content: 'Fixed extraction' },
     { role: 'user', content: 'PI_AI_ONLY_SOURCE' },
   ]);
-  // The provider receives the transcript after Models normalizes the request-level prompt.
   assert.deepEqual(pi.calls[0].context.messages, [
     { role: 'system', content: 'Fixed extraction', timestamp: 0 },
     { role: 'user', content: 'PI_AI_ONLY_SOURCE', timestamp: 0 },

@@ -1,5 +1,3 @@
-// Run with App package configuration, or a Dart-only package config containing
-// http ^1.6.0. Imports the actual light history/SSE implementation, no Flutter.
 import 'dart:convert';
 import 'dart:io';
 

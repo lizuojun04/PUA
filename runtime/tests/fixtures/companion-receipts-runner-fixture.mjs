@@ -1,5 +1,3 @@
-// Actual pinned Domain/JSON, raw anchored filesystem, PDF worker and loopback HTTP.
-// The fixed-turn execution owner is controlled unless an explicit executionFactory is supplied.
 import assert from 'node:assert/strict';
 import {link, mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';

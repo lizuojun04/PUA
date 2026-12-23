@@ -1,17 +1,3 @@
-// Beta builds behind an access key:
-//
-//   GET  /beta                      the page: key in, the release card out (src/download-page.ts)
-//   POST /beta/api/unlock           {key, lang?} → the latest build, its routes, a signed link (10 min)
-//   GET  /beta/<version>/<file>     ?exp&sig (signed link), or Authorization: Bearer <channel token>
-//   GET  /beta/update.json          the app's update manifest; channel token only
-//
-// With DOWNLOAD_ACCESS=public the page moves to /download (src/download.ts)
-// and /beta redirects there; the rest stays as it is.
-//
-// R2: beta/update.json (latest; goes up last), beta/<version>/<file>.
-// Written by scripts/publish-release.sh; grants by scripts/beta-keys.sh.
-// Without BETA_SECRET everything here is 404 (apart from that redirect).
-
 import type { Env } from './env';
 import { failureCategory, readCapped } from './api';
 import { channelAuthorized, grantActive, linkAuthorized, lookupKey, signLink } from './beta-auth';
@@ -31,9 +17,6 @@ export const FILE = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,119}$/;
 const FILE_PATH = /^\/beta\/([^/]+)\/([^/]+)$/;
 const NO_STORE = 'private, no-store';
 
-/** Edge copies live under this path of our own origin. Requests there reach
- *  the Worker (a custom domain runs it before any cache) and get 404; the copy
- *  is only looked up after an access check. /download (public mode) shares it. */
 const EDGE_PATH = '/__edge/beta/';
 
 export function edgeKey(origin: string, version: string, name: string): string {
@@ -57,12 +40,10 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
   });
 }
 
-/** WeChat and QQ's in-app browsers don't download APKs. */
 export function inAppBrowser(request: Request): boolean {
   return /MicroMessenger|\sQQ\//i.test(request.headers.get('User-Agent') ?? '');
 }
 
-// ── The latest build ─────────────────────────────────────────────────────
 
 interface Manifest {
   version?: unknown;
@@ -70,7 +51,6 @@ interface Manifest {
   notes?: unknown;
   notesByLocale?: { zh?: unknown; en?: unknown };
   assets?: Record<string, { name?: unknown; size?: unknown; sha256?: unknown }>;
-  /** Where publish-release.sh put the files besides R2 (and checked them). */
   routes?: unknown;
 }
 
@@ -82,9 +62,7 @@ export interface Build {
   sha256: string;
   publishedAt: string | null;
   notes: { zh: string; en: string };
-  /** Routes the files are on (src/routes.ts); always includes global. */
   routeIds: RouteId[];
-  /** On the public download bucket too (`dl` in `routes`). */
   onDl: boolean;
 }
 
@@ -94,12 +72,10 @@ interface LatestEntry {
 }
 let latest = new WeakMap<R2Bucket, LatestEntry>();
 
-/** For tests. */
 export function resetBetaCache(): void {
   latest = new WeakMap();
 }
 
-/** The arm64 build in beta/update.json; null when nothing is published. */
 export async function latestBuild(env: Env, ctx: Ctx, now = Date.now()): Promise<Build | null> {
   let entry = latest.get(env.BUCKET);
   if (!entry) { entry = {}; latest.set(env.BUCKET, entry); }
@@ -121,12 +97,10 @@ export async function latestBuild(env: Env, ctx: Ctx, now = Date.now()): Promise
       console.error('release manifest failed', { stage, category: failureCategory(cause) });
       build = null;
     }
-    // Preserve the existing 30s memo, including a missing/unreadable release.
     owner.memo = { at: now, build };
     return build;
   })().finally(() => { if (owner.pending === task) delete owner.pending; });
   owner.pending = task;
-  // Only the decoded Build crosses requests; retain the initiating R2 read.
   ctx.waitUntil(task);
   return task;
 }
@@ -154,10 +128,8 @@ function toBuild(m: Manifest): Build | null {
   };
 }
 
-// ── Routes ───────────────────────────────────────────────────────────────
 
 async function readBody(request: Request): Promise<{ key?: unknown; lang?: unknown }> {
-  // A 1024-code-unit UTF-8 body fits below this bound, including its optional BOM.
   const bytes = await readCapped(request, 4096).catch(() => null);
   if (!bytes) return {};
   const text = new TextDecoder().decode(bytes);
@@ -178,14 +150,11 @@ async function unlock(request: Request, env: Env, ctx: Ctx): Promise<Response> {
 
   const body = await readBody(request);
   const grant = await lookupKey(env, body.key ?? null);
-  // An unreadable grant still denies access, but is not a wrong-key attempt.
   if (grant === undefined) return json(403, { error: 'invalid_key' });
   if (!grantActive(grant)) {
-    // Five wrong keys, then ten minutes of nothing (src/beta-guard.ts).
     const counted = await guard(env, ip, 'fail');
     console.log('beta wrong key', counted?.count ?? 'uncounted');
     if (counted?.blocked) return busy();
-    // Unknown, revoked and expired keys all read the same.
     return json(403, { error: 'invalid_key' });
   }
 
@@ -207,8 +176,6 @@ export async function beta(request: Request, env: Env, ctx: Ctx): Promise<Respon
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
-  // Old links to the page (group notices) go to the public one. 302: the
-  // switch can be turned back.
   if ((path === '/beta' || path === '/beta/') && accessMode(env) === 'public' && (method === 'GET' || method === 'HEAD')) {
     return new Response(null, { status: 302, headers: { ...COMMON, Location: `/download${url.search}`, 'Cache-Control': 'no-store' } });
   }
@@ -231,7 +198,6 @@ export async function beta(request: Request, env: Env, ctx: Ctx): Promise<Respon
 
   if (path === '/beta/update.json') {
     if (!(await channelAuthorized(env, request))) return unauthorized();
-    // An installed app checking for updates: the near-daily-active count.
     if (method === 'GET') ctx.waitUntil(countCheck(env, request));
     return serveObject(request, env, ctx, { key: BETA_MANIFEST, name: 'update.json', cacheControl: NO_STORE });
   }
@@ -254,7 +220,6 @@ export async function beta(request: Request, env: Env, ctx: Ctx): Promise<Respon
     key: `${BETA_PREFIX}${version}/${name}`,
     name,
     cacheControl: NO_STORE,
-    // update.json in a version directory could be rewritten; APKs never are.
     edgeKey: name.endsWith('.apk') ? edgeKey(url.origin, version, name) : undefined,
   });
 }

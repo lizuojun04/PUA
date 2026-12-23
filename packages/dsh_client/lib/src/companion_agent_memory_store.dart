@@ -19,7 +19,6 @@ class CompanionRawEraseResult {
   final List<String> changedCardIds;
 }
 
-/// A receipt contains identities and effects, never a second copy of a reply.
 class CompanionAgentMemoryResult {
   const CompanionAgentMemoryResult({
     required this.turnId,
@@ -186,8 +185,6 @@ List<String> _rawEraseRows(Iterable<MemoryRow> rows) => rows.map(_canonicalJson)
 
 String _entrySignature(_AgentEntryWrite write) => _canonicalJson({
   'text': write.text, 'kind': write.kind, 'keywords': write.keywords,
-  // Group UUIDs are allocation identities, not proof meaning. Keep duplicate
-  // complete groups as a multiset and every member within its original AND.
   'proof': [for (final group in write.proofGroups)
     _canonicalJson(_rawEraseRows(group.map((proof) => {
       'message_id': proof['message_id'], 'source_rev': proof['source_rev'], 'quote': proof['quote'],
@@ -199,8 +196,6 @@ String _entrySignature(_AgentEntryWrite write) => _canonicalJson({
 });
 
 extension CompanionAgentMemoryStore on CompanionMemoryStore {
-  /// This is a projection, not an offer or permission to erase. In particular,
-  /// reading it during build never starts a deadline or notifies an observer.
   CompanionPendingRawErase? pendingRawErase({required String? characterId}) {
     final pending = _pendingRawErase;
     if (pending == null) return null;
@@ -244,7 +239,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       }
       return (state: state, fence: null);
     });
-    // Do not move a previous refusal or turn a late click into a new deadline.
     if (decision.fence != null) pending.declinedAt = decision.fence;
     pending.finish(decision.state);
     return CompanionRawEraseResult(id: id, state: pending.state);
@@ -267,8 +261,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       return CompanionRawEraseResult(id: id, state: pending.state);
     }
     final result = _transaction(() {
-      // Every database fence, including newly related members, is read under
-      // this same write lock. The original model turn may already be closed.
       final state = _rawEraseState(pending, characterId);
       if (state != 'awaiting') return CompanionRawEraseResult(id: id, state: state);
       final plan = pending.plan!;
@@ -295,8 +287,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       } on _AgentMemoryRejected {
         return CompanionRawEraseResult(id: id, state: 'invalidated');
       }
-      // The first forget has already written ordinary clauses. Only frozen
-      // raw-dependent changes run now, using actual post-forget revisions.
       for (final entry in plan.raw.refreshValues.entries) {
         for (final group in plan.raw.withdrawnGroups[entry.key] ?? const <String>{}) {
           _withdrawSourceGroup(entry.key, group);
@@ -311,16 +301,13 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       for (final write in writes) {
         _closeAgentFollowups(write.id, 'revised');
       }
-      // All surviving raw proof/cleanup owners were in the validated plan.
-      // Their complete groups have been withdrawn or replaced before erasure.
       for (final message in plan.raw.rawMessages) {
         _eraseMessage(message);
       }
       _bumpMemory();
-      _bumpControl(); // The first forget set its cutoff; a click is not new chat.
+      _bumpControl();
       return CompanionRawEraseResult(id: id, state: 'confirmed', changedCardIds: plan.changed);
     });
-    // An exception, including COMMIT failure, leaves the live plan unconsumed.
     if (result.state != 'deferred' && result.state != 'awaiting') pending.finish(result.state);
     return result;
   }
@@ -333,8 +320,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     return pending.state;
   }
 
-  // Retry and physical confirmation independently recheck the original and
-  // most recent requester against the frozen post-forget database state.
   bool _rawEraseCurrent(_PendingRawErase pending, String? characterId) {
     final anchor = pending.anchor;
     if (anchor == null || anchor.characterId != characterId || pending.characterId != characterId) return false;
@@ -363,8 +348,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         !_rawEraseCurrent(pending, character)) {
       throw const _AgentMemoryRejected('raw_retry_unavailable');
     }
-    // first_seq identifies the original admission event. A later edit and the
-    // caller-supplied said_at_utc must never make an earlier submission fresh.
     final firstSeq = source['first_seq'] as int;
     final originalEvent = _db.select(
       'SELECT queued_at_ms FROM memory_events WHERE seq=? AND message_id=? AND source_rev=1',
@@ -431,9 +414,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     final rawIds = jsonEncode(plan.raw.erasedSources.toList()..sort());
     final domain = _memoryDomainCards(characterId);
     final affected = {...plan.raw.affected};
-    // Deleted roots remain literal matching seeds, never new raw selectors.
-    // Both old and surviving rewritten bodies participate; duplicate IDs do
-    // not collapse proof groups or grant a card. This is the literal-only plan.
     final snapshot = [...domain, ...plan.raw.seeds];
     for (final seed in plan.raw.seeds) {
       final role = seed['character_id'];
@@ -526,8 +506,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     );
   }
 
-  /// One source revision owns one budget across all model continuation calls.
-  /// Reading an existing closed turn does not grant a new execution opportunity.
   MemoryRow beginAgentTurn({
     required String messageId,
     required int expectedSourceRev,
@@ -565,7 +543,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     _db.execute('UPDATE memory_agent_turns SET closed=1 WHERE id=?', [turnId]);
   });
 
-  /// Only the caller that actually supplied these cards to the model grants them.
   void grantAgentCards({required String turnId, required Map<String, int> cardRevisions}) => _transaction(() {
     final turn = _agentTurn(turnId);
     try {
@@ -583,8 +560,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     return rows.isEmpty ? null : _rawEraseResult(_agentResult(rows.single, replayed: true));
   }
 
-  // A later pin or grouped revision may advance a stored edge. Preserve
-  // the reference grants actually used when this particular write succeeded.
   String? _organizeReferenceRevisions(Row turn, MemoryRow input) {
     final ids = <String>{};
     void collect(Object? value) {
@@ -606,8 +581,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     return _canonicalJson({for (final id in ids) id: granted[id]});
   }
 
-  /// This transaction is the shared path for chat and the memory keeper.
-  /// The model decides meaning; this layer validates identities and write bounds.
   CompanionAgentMemoryResult applyAgentMemoryTool({
     required String turnId,
     required String callId,
@@ -615,9 +588,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     required MemoryRow input,
     List<String>? rankedRecallIds,
   }) {
-    // OpenAI-compatible channels that call tools in strict mode fill every optional
-    // field; an empty string there means the field was left out (#3661). Dropped
-    // before the receipt digest, so a retry that leaves it out is the same call.
     if (const ['remember', 'person', 'diary', 'impression'].contains(toolName)) {
       input = {
         for (final MapEntry(:key, :value) in input.entries)
@@ -642,8 +612,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       final retrying = call['code'] == 'storage_full' || call['code'] == 'storage_full_retry';
       if (revisiting && (!repeated || retrying) && organizeWrite) {
         final creating = input['card'] == null && const {'remember', 'person', 'diary', 'impression'}.contains(toolName);
-        // Without a per-call snapshot, revision one proves that the parent
-        // has never changed. The claim's card grants advance over time.
         final applied = _db.select('''
           SELECT c.* FROM memory_agent_calls c
           LEFT JOIN memory_agent_organize_references g ON g.turn_id=c.turn_id AND g.call_id=c.call_id
@@ -675,18 +643,14 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
             selection = _agentRecallSelection(turn, input, rankedRecallIds, source?['text'] as String?);
             _grantAgentSelection(turn, selection);
             control = _agentRecallControl(turn, input, replayedCall: call);
-          } on _AgentMemoryRejected {
-            // A saved read receipt is not permission to revive a closed turn.
-          }
+          } on _AgentMemoryRejected catch (_) {}
         }
         if (toolName == 'related' && call['state'] == 'applied') {
           try {
             final source = _agentCheckCurrent(turn);
             final anchor = input.containsKey('rawEraseRetry') ? _readRawRetry(turn, input, receipt: call) : null;
             related = _agentRelated(turn, input, source?['text'] as String?, retry: anchor?.plan);
-          } on _AgentMemoryRejected {
-            /* A saved read is not a new grant. */
-          }
+          } on _AgentMemoryRejected catch (_) {}
         }
         return _agentResult(
           call,
@@ -766,7 +730,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
             throw const _AgentMemoryRejected('unknown_memory_tool');
         }
         final changed = {..._agentIds(turn['changed_cards'] as String), ...effect.changed};
-        // A read tool can grant a fresh related set in this same transaction.
         final shown = _agentRevisions(_agentTurn(turnId)['shown_cards'] as String);
         if (recallSelection != null) {
           for (final id in recallSelection.ids) {
@@ -792,7 +755,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
           final claim = _agentClaim(turn['claim_id'] as String);
           final proofs = _fullWriteProofs(toolName, input, _agentRevisions(claim['source_revisions'] as String).keys.toSet());
           if (proofs != null && proofs.references.isNotEmpty) {
-            // A grouped revision can write the parent its child now references.
             _db.execute('INSERT INTO memory_agent_extraction_references(turn_id,call_id,revisions) VALUES(?,?,?)', [
               turnId, callId, _canonicalJson({for (final id in proofs.references) if (shown.containsKey(id)) id: shown[id]}),
             ]);
@@ -877,8 +839,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       _overriddenExtractionWrites.putIfAbsent(turnId, () => {}).add((toolName, _canonicalJson(input)));
     }
     if (repaired != null) _unrecordedOrganizeWrites.remove(repaired);
-    // A read-only rejection or rollback never replaces another valid pending.
-    // Only a committed ordinary forget or fresh retry publishes a new confirmation.
     if (candidate != null) _pendingRawErase = candidate;
     return _rawEraseResult(result, fallback: runtimeState);
   }
@@ -938,8 +898,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       'evidence': const <Object?>[],
     }, controls: controls);
     if (matches.isEmpty) return null;
-    // One actual read target is bound to the existing durable call receipt.
-    // A replay can only reread that target at its original control revision.
     return controls.singleWhere((control) => control['topic_id'] == matches.first);
   }
 
@@ -951,8 +909,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     _db.execute('UPDATE memory_agent_turns SET shown_cards=? WHERE id=?', [_canonicalJson(shown), turn['id']]);
   }
 
-  /// Task adapters use this durable ordinal with the existing task fingerprint.
-  /// A pending cold receipt is a lookup target, not permission to invent a call.
   CompanionAgentMemoryResult reserveAgentTaskCall({
     required String turnId,
     required String callId,
@@ -971,7 +927,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     return _agentResult(_agentStoredCall(turnId, callId), replayed: false);
   });
 
-  /// An accepted original task can settle after its window/turn has closed.
   CompanionAgentMemoryResult finishAgentTaskCall({
     required String turnId,
     required String callId,
@@ -1013,7 +968,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
   Row _agentCurrentSource(Row turn) =>
       _agentCheckCurrent(turn) ?? (throw const _AgentMemoryRejected('not_a_chat_turn'));
 
-  // Chat owns the source admitted by _taskSource; a maintenance turn has no user invitation.
   Row? _agentCheckCurrent(Row turn) {
     if (turn['closed'] != 0) throw const _AgentMemoryRejected('turn_closed');
     if (turn['archive_id'] != archive['id']) throw const _AgentMemoryRejected('archive_changed');
@@ -1137,8 +1091,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     if ((turn['origin_kind'] == 'extract' && call['tool_name'] == 'remember' &&
             (_appliedScreenExtraction(turn, write, input, call['input_sha256'] as String) ||
                 _appliedOrdinaryExtraction(turn, write, input))) || _repeatedExtractionWrite(turn, call, input)) {
-      // The original receipt committed with the card. Do not grant an old
-      // target or mark the source done: the turn may still discover other facts.
       return (changed: <String>{}, target: null);
     }
     _agentBudget(turn, {id}, creating: {id});
@@ -1161,7 +1113,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     final owners = allQueued
         ? proofs.sources
         : _fullWriteOwners(claim, proofs.sources, events, _agentMaintenanceSources(claim, turn['character_id'] as String?));
-    // Most new user messages have no earlier extraction to look up.
     if (allQueued && proofs.references.isEmpty && _db.select('''
       SELECT 1 FROM json_each(?) event JOIN memory_events e ON e.seq=event.value
       WHERE e.applied_extraction_turn IS NOT NULL LIMIT 1
@@ -1179,8 +1130,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         !write.proofSources.any(isCompanionScreenMemorySource)) {
       return false;
     }
-    // Compare the original creation, even after an owner edit. A single source
-    // has two spellings, and every new fact may omit its default kind.
     final alternate = switch ((input['source'], input['sources'])) {
       (final String id, null) => {...input, 'sources': [id]}..remove('source'),
       (null, [final String id]) => {...input, 'source': id}..remove('sources'),
@@ -1195,7 +1144,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       ]) {
         void include(MemoryRow value) => digests.add(sha256.convert(utf8.encode(_canonicalJson(value))).toString());
         include(candidate);
-        // An omitted reference list and an empty one both create this source-only story.
         if (!candidate.containsKey('references')) {
           include({...candidate, 'references': <String>[]});
         } else if (candidate['references'] case []) {
@@ -1207,8 +1155,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     if (alternate != null) includeSpelling(alternate);
     final claim = _agentClaim(turn['claim_id'] as String);
     final sources = {for (final row in write.proofSources) row['id'] as String: row['source_rev'] as int};
-    // Creating a proof group keeps each source once. For a pair, both possible
-    // orders give the same group unless event_time binds it to the first source.
     final listed = input['sources'];
     if (listed is List && sources.length == 2) {
       final pair = sources.keys.toList();
@@ -1219,9 +1165,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         includeSpelling({...input, 'sources': order});
       }
     }
-    // A new extraction can legitimately receive an old, already completed
-    // screen line as context. Only an actual queued event still pending for
-    // this role in BOTH claims proves that its unfinished work was resumed.
     final receipts = _db.select('''
       SELECT c.input_sha256,c.target_id FROM memory_agent_calls c
       JOIN memory_agent_turns t ON t.id=c.turn_id
@@ -1264,14 +1207,11 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     final claim = _agentClaim(turn['claim_id'] as String);
     final event = _agentRevisions(claim['event_sequences'] as String)[id];
     if (event == null || event != source['event_seq']) return false;
-    // Compare what was created even if the owner has since pinned or edited it.
     String digest(MemoryRow value) => sha256.convert(utf8.encode(_canonicalJson(value))).toString();
     var spellings = <MemoryRow>[
       {'source': id, 'text': write.text},
       {'sources': [id], 'text': write.text},
     ];
-    // An omitted or null field takes its creation default. An explicit keyword
-    // list only shares that default when it contains exactly the original text.
     for (final (key, value, isDefault) in [
       ('collection', write.collection, true),
       ('kind', write.kind, write.kind == 'fact'),
@@ -1285,10 +1225,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       ];
     }
     final digests = [digest(input), ...spellings.map(digest)];
-    // Both claims must own this exact queued revision. Another pending member
-    // of either claim cannot make completed context an interrupted creation.
-    // A failed continuation can close the parent as finished with this event
-    // still pending. A successful extraction would have marked it done.
     return _db.select('''
       SELECT 1 FROM memory_agent_calls c
       JOIN memory_agent_turns t ON t.id=c.turn_id
@@ -1302,9 +1238,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     ''', [id, event, turn['character_id'], turn['archive_id'], source['source_rev'], jsonEncode(digests)]).isNotEmpty;
   }
 
-  // Alternate source spellings, argument defaults and evidence ordering can
-  // produce the exact same write. Check the original creation's stored effect;
-  // a later revision is no longer a historical record of what that call wrote.
   bool _sameScreenCreation(String id, _AgentEntryWrite write) {
     final cards = _db.select('''
       SELECT * FROM memory_cards WHERE id=? AND row_rev=1 AND manual=0 AND status='current'
@@ -1324,8 +1257,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         stored.every((row) => expected.contains((row['message_id'], row['source_rev'], row['quote'])));
   }
 
-  /// The read phase contains every refusal. No public transaction is called
-  /// from the write phase and no later _AgentMemoryRejected can commit a prefix.
   ({Set<String> changed, String? target, bool forgotten, _RawErasePlan? raw}) _agentControlGroup(
     Row turn,
     MemoryRow input, {
@@ -1336,8 +1267,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       throw const _AgentMemoryRejected('invalid_delete_chat');
     }
     final wantsRaw = forgetting && input['deleteChat'] == true;
-    // Maintenance may forget cards, but it has no present owner's permission
-    // to queue or execute a physical source erase.
     final raw = wantsRaw && turn['origin_kind'] == 'chat'
         ? _agentPlanControlGroup(turn, input, forgetting: forgetting, deleteChat: true)
         : null;
@@ -1358,8 +1287,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       final literal = _agentLiteralEffects(current, roots);
       _skipRemovedFactSources(roots, {
         ...ordinary.deleted,
-        // Read the old body/proof before a surviving clause is rewritten.
-        // An independent or reference-only rewrite keeps its own pending source.
         for (final write in ordinary.writes)
           if (literal.contains(write.id)) write.id,
       }, includeUnlinkedPending: true);
@@ -1425,8 +1352,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       final primaryId = _agentText(input, 'card');
       if (!deleted.contains(primaryId)) throw const _AgentMemoryRejected('invalid_raw_target');
       final ownRole = originals[primaryId]!['character_id'];
-      // Keep an actually granted stale primary in the snapshot. Other deleted
-      // changes are effects, not permission to erase their independent originals.
       final domain = _memoryDomainCards(turn['character_id'] as String?);
       final removal = _planFactRelations(
         {primaryId},
@@ -1435,8 +1360,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       );
       requiredEffects.addAll(removal.cards);
       erasedSources.addAll(removal.rawSources);
-      // The current chat source owns this turn/call through ON DELETE CASCADE.
-      // Maintenance has no source FK; it keeps its existing claim/current gates.
       if (turn['origin_kind'] == 'chat' && erasedSources.contains(turn['source_message_id'])) {
         throw const _AgentMemoryRejected('current_source');
       }
@@ -1447,8 +1370,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
               .select('SELECT card_id FROM memory_card_cleanup_sources WHERE message_id=?', [sourceId])
               .map((row) => row['card_id'] as String),
         );
-        // Deleting a message removes every revision's proof rows. Capture whole
-        // AND groups, including cards outside the current role, before any write.
         for (final group in _db.select(
           'SELECT DISTINCT card_id,support_group FROM memory_card_sources WHERE message_id=?',
           [sourceId],
@@ -1459,8 +1380,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         }
       }
       for (final id in rawAffected) {
-        // Per-root subtraction keeps A -> B required even when both cards have
-        // raw effects. Such a dependency needs an explicit rewrite or deletion.
         requiredEffects.addAll(_agentEffectSet(turn, {id}).difference({id}));
       }
       affected.addAll({...rawAffected, ...requiredEffects});
@@ -1491,8 +1410,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       if (values == null) throw const _AgentMemoryRejected('incomplete_effect_set');
       refreshValues[id] = Map.unmodifiable(values);
       refreshedRevisions[id] = (card['row_rev'] as int) + 1;
-      // A changing ancestor would require this card in the explicit effect
-      // set. A source-only card keeps its unchanged reference closure.
       final parents = {
         for (final reference in _db.select('SELECT parent_card_id FROM memory_card_references WHERE card_id=?', [id]))
           reference['parent_card_id'] as String,
@@ -1515,8 +1432,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       final existing = prepared[id];
       if (existing != null) return existing;
       if (!preparing.add(id)) throw const _AgentMemoryRejected('reference_cycle');
-      // Resolve each referenced member's final proofs, basis and source time
-      // before the dependent's checks, regardless of input order.
       final write = _agentPrepareEntry(
         turn,
         id,
@@ -1562,8 +1477,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     final reach = {
       for (final id in plan.affected) id: _agentEffectSet(turn, {id}).intersection(plan.affected),
     };
-    // Paths may pass through a card that will be rewritten rather than deleted.
-    // Close the old group's paths before choosing its deleted source components.
     for (final via in reach.keys) {
       for (final from in reach.keys) {
         if (from != via && reach[from]!.contains(via)) {
@@ -1581,8 +1494,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     final affected = {...roots};
     for (final root in current.where((card) => roots.contains(card['id']))) {
       final ownRole = root['character_id'];
-      // A private story cannot be a hidden author of a shared entry. Shared
-      // facts may affect this captured role, never a different private role.
       final eligible = ownRole == null ? current : current.where((card) => card['character_id'] == ownRole).toList();
       affected.addAll(_planFactRelations({root['id'] as String}, domainSnapshot: eligible).cards);
     }
@@ -1629,8 +1540,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
           .select('SELECT DISTINCT message_id FROM memory_card_sources WHERE card_id=?', [root])
           .map((row) => row['message_id'])
           .toSet();
-      // Two independent facts may have been stated together. Reading one
-      // does not invite a never-proactive topic from the other.
       final invited = explicitUserInput == null ? const <String>{} : explicitMemoryTopics(explicitUserInput, domain);
       for (final candidate in domain) {
         if (candidate['topic_mode'] == 'never' && !invited.contains(candidate['topic_id'])) continue;
@@ -1782,9 +1691,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         {'message_id': source['id'], 'proof_withdrawn': 0, 'direct_source_rev': source['source_rev']},
     ];
     if (retained != null) {
-      // Only this already-read card's current proofs are retained. Keep each
-      // AND group and each OR alternative; the control utterance is not Y's
-      // evidence. No old source body is returned to the model by this path.
       final withdrawnSources = <String>{};
       for (final group in _supportGroups(_card(retained)).values) {
         if (group.any((proof) => erasedSources.contains(proof['message_id']))) {
@@ -1875,8 +1781,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     if (controlled.length > 1) throw const _AgentMemoryRejected('ambiguous_controlled_topic');
     var keywords = _agentKeywords(input, text);
     if (retained != null && input['keywords'] == null) {
-      // Omitted keywords follow the rewritten fact, not a removed old clause.
-      // Keep old terms still present in that body; otherwise use its text.
       final previousKeywords = (jsonDecode(retained['keywords'] as String) as List).cast<String>();
       final normalizedText = normalizeMemoryText(text);
       final safeKeywords = previousKeywords
@@ -1969,8 +1873,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     final remaining = {for (final write in writes) write.id: write};
     final at = _checkedNow();
     while (remaining.isNotEmpty) {
-      // Acyclicity was checked while still read-only. This ordering also lets
-      // cleanup origins follow another member's planned final revision.
       final ready = remaining.values.firstWhere((write) => !write.references.keys.any(remaining.containsKey));
       final previous = ready.previous;
       final topic = ready.controlledTopic ?? (previous?['topic_id'] as String?) ?? _createId();
@@ -2015,8 +1917,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
             ))
               origin['message_id'] as String,
         };
-        // Referenced writes have already applied their planned relations in
-        // this transaction. Keep those sources, but retire the links we replace.
         _skipRemovedFactSources({ready.id}, {ready.id}, retainedSources: retainedSources);
         _db.execute(
           '''
@@ -2068,8 +1968,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
           reference.key,
           reference.value,
         ]);
-        // A reference copies cleanup identity, never the parent's direct origin.
-        // The conflict update also leaves this card's own direct version intact.
         _db.execute(
           '''
           INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn)
@@ -2162,8 +2060,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         if (!preparing.add(id)) throw const _AgentMemoryRejected('reference_cycle');
         var basis = mergedRows.map((row) => row['current_basis_seq'] as int? ?? 0).reduce(math.max);
         var sourceAt = mergedRows.map((row) => row['source_at_ms'] as int).reduce(math.max);
-        // Keep the merged direct proofs, then resolve the references that will
-        // survive. A rewritten parent's old proof is not part of this plan.
         final sources = <MemoryRow>[
           for (final source in _db.select('''
             SELECT DISTINCT m.* FROM memory_card_sources s
@@ -2235,8 +2131,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     }
     final at = _checkedNow();
     void mergeBody() {
-      // The original AND groups remain AND groups; distinct support groups
-      // remain alternatives. A merge never masquerades as revise then forget.
       _db.execute('DELETE FROM memory_card_sources WHERE card_id=?', [targetId]);
       for (final group in proofs) {
         final groupId = _createId();
@@ -2307,7 +2201,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       for (final fromId in fromIds) {
         _db.execute('DELETE FROM memory_cards WHERE id=?', [fromId]);
       }
-      // Preserve every quiet control's identity and anchors, even when empty.
       for (final topicId in {for (final row in mergedRows) row['topic_id']}) {
         _db.execute(
           "DELETE FROM memory_topics WHERE id=? AND mode='normal' "
@@ -2370,8 +2263,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         throw const _AgentMemoryRejected('presentation_not_current');
       }
     }
-    // All source/ticket/closed-day checks precede the first change. A model
-    // can classify an actual display, never manufacture its receipt or time.
     if (ticket != null && ticket['kind'] == 'assistant') {
       _db.execute("UPDATE memory_affinity_presentations SET kind='question' WHERE id=?", [ticket['id']]);
     }
@@ -2427,8 +2318,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     _agentBudget(turn, ids);
     if (mode == 'never') _skipRemovedFactSources(ids, ids);
     if (mode == 'normal') {
-      // Match the existing normal control without revising cards or
-      // retiring live invitations.
       _db.execute(
         '''
         UPDATE memory_cards SET maintenance_row_rev=0 WHERE topic_id=?
@@ -2502,8 +2391,6 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     return (changed: {id}, target: opportunity);
   }
 
-  // The source revision, card and opening time identify the original invitation,
-  // including older receipts that did not mark the source's extraction event.
   String? _appliedExtractionInvitation(Row turn, MemoryRow source, String card, int when) {
     final rows = _db.select('''
       SELECT f.*,EXISTS (SELECT 1 FROM memory_initiative_spends spend
@@ -2647,8 +2534,6 @@ String _agentText(MemoryRow input, String key) {
 
 List<String> _agentKeywords(MemoryRow input, String text) {
   final value = input['keywords'];
-  // Keep the existing finite selector. This fallback enables an exact-text
-  // query; it is not semantic retrieval or a new source/intent rule.
   if (value == null) return [text];
   if (value is! List || value.any((word) => word is! String || word.trim().isEmpty)) {
     throw const _AgentMemoryRejected('invalid_keywords');

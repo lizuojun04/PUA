@@ -1,7 +1,3 @@
-// The side panel with a conversation open: 信息 and 插件, the terminal and the full page
-// beside them, the shortcuts at its foot.
-// Everything else about a conversation is on the page behind its title.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,7 +14,6 @@ import 'conversation_overview.dart' show openConversationTab;
 import 'conversation_panes.dart';
 import 'new_chat_overview.dart';
 
-/// Which side is showing, and which plugin; they come back as they were left.
 class ConversationPaneController extends Notifier<String> {
   @override
   String build() => ConversationPanel.info;
@@ -86,7 +81,6 @@ class ConversationPanel extends ConsumerWidget {
           ),
         ),
         Expanded(
-          // Not the chat's scroll controller, which a tap on the status bar goes to.
           child: PrimaryScrollController.none(
             child: AnimatedSwitcher(
               duration: AppMotion.of(context, AppMotion.quick),
@@ -106,7 +100,6 @@ class ConversationPanel extends ConsumerWidget {
   }
 }
 
-/// The side panel's foot: the shortcuts 快捷入口 lists, as keys.
 class PanelShortcuts extends StatelessWidget {
   const PanelShortcuts({super.key, required this.destinations, required this.onOpen});
 
@@ -118,7 +111,6 @@ class PanelShortcuts extends StatelessWidget {
     final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      // Every shortcut ticked on a narrow phone doesn't fit on one line.
       child: Wrap(
         alignment: WrapAlignment.spaceEvenly,
         children: [
@@ -135,8 +127,6 @@ class PanelShortcuts extends StatelessWidget {
   }
 }
 
-/// 插件: always there. One panel fills it, several get a row to pick from, none says so
-/// and leads to where plugins come from.
 class _Plugins extends ConsumerWidget {
   const _Plugins({required this.sessionId, required this.onOpen});
 
@@ -208,7 +198,6 @@ class _Plugins extends ConsumerWidget {
   }
 }
 
-/// One of several panes to pick between: a capsule with its glyph and name.
 class PanelChip extends StatelessWidget {
   const PanelChip({super.key, required this.icon, required this.label, required this.selected, required this.onTap});
 
@@ -255,7 +244,6 @@ class PanelChip extends StatelessWidget {
   }
 }
 
-/// A key in the panel's head or foot: a glyph, named by its tooltip.
 class PanelKey extends StatelessWidget {
   const PanelKey({super.key, required this.icon, required this.label, required this.onTap});
 

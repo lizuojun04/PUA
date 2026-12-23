@@ -1,5 +1,3 @@
-// Public real JSON backend/domain, temporary files, actual POSIX permission failures.
-// DSH_PREFIX=<isolated patched prefix> node --test 2108-storage-postpublish.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, chmod, open, rename, readFile, rm } from 'node:fs/promises';
@@ -47,7 +45,6 @@ async function publishedRecord(path, layout) {
 async function uncertain(operation, publishedPath, layout) {
   const result = await operation.then(() => ({ ok: true }), error => ({ error }));
   assert.equal(result.ok, undefined, 'publication completion must reject');
-  // Establish actual rename effects before the expected baseline failure on classification.
   assert.deepEqual(await publishedRecord(publishedPath, layout), { n: 2 });
   assert.equal(result.error?.code, 'unknown-state', 'published bytes confirmed; failure must quarantine the handle');
   assert.equal(result.error.cause?.code, 'EACCES');
@@ -87,7 +84,6 @@ for (const layout of ['single', 'per-record']) {
     const value = await ctx.storageDomain.open(spec);
     await value.table('rows').put('a', { n: 1 });
     if (!await proveNoRead(t, parent)) return;
-    // Both submissions precede the first queued operation's asynchronous publish completion.
     const first = value.table('rows').put('a', { n: 2 });
     const queued = value.table('rows').put('b', { n: 3 });
     const queuedResult = queued.then(() => ({ ok: true }), error => ({ error }));

@@ -311,9 +311,6 @@ void main() {
   });
 
   test('I actual Host wire survives SDK HTTP, phone acceptance, report import and reopen unchanged', () async {
-    // The fixture is actual pinned Host Domain/JSON/anchored FS/loopback output
-    // from synthetic originals and a controlled model. This test replays that
-    // wire through the SDK; it does not repeat Host IO or call a paid model.
     final wire =
         jsonDecode(File('test/fixtures/companion_compare_host_wire.json').readAsStringSync()) as Map<String, Object?>;
     expect(wire['scope'], 'ACTUAL_PINNED_SOURCE_LOOPBACK_SYNTHETIC_IO_CONTROLLED_MODEL');
@@ -457,8 +454,6 @@ void main() {
   test(
     'I actual cancelled Host wire preserves its old unpublished report and current cancellation after reopen',
     () async {
-      // Actual Host cancellation during the fourth whole-file read. The fixture
-      // contains the resulting wire, not a newly synthesized report envelope.
       final wire =
           jsonDecode(File('test/fixtures/companion_compare_cancelled_host_wire.json').readAsStringSync())
               as Map<String, Object?>;

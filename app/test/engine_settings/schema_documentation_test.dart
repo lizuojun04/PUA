@@ -24,7 +24,6 @@ class NoNetwork extends HttpOverrides {
   }
 }
 
-/// The heading the sheet shows for the entry at [path], in the current locale.
 String heading(String fixture, String path) =>
     schemaDocumentation(SchemaNode.fromJson(catalogFixture(fixture)), 'en').singleWhere((e) => e.path == path).heading;
 
@@ -58,7 +57,6 @@ void main() {
     expect(plainSchemaText('- __Hold__ to talk'), 'Hold to talk');
     expect(plainSchemaText('2 * 3 = 6, a_b_c'), '2 * 3 = 6, a_b_c');
     final hotkey = SchemaNode.fromJson(catalogFixture('schemastery-description')).dict['hotkey']!;
-    // Its first sentence names the field; the list under it is the hint.
     expect(labelFor('hotkey', hotkey, const FieldCopy()), '按住快捷键开始录音');
     expect(hintFor(hotkey, const FieldCopy()), '松开后发送。');
     expect(hintFor(hotkey, const FieldCopy(label: '快捷键')), '按住快捷键开始录音。');
@@ -143,7 +141,6 @@ void main() {
             ],
           },
         )
-          // Installed from the market: its row is a plugin's.
           ..bundles = [
             {
               'name': '@goodandready/dsh-voice',
@@ -176,7 +173,6 @@ void main() {
         await flush(tester);
         final help = find.byTooltip('字段说明');
         expect(help.hitTestable(), findsOneWidget);
-        // AppPage uses the shared 44dp navigation action target.
         expect(tester.getSize(help).height, greaterThanOrEqualTo(44));
         await tester.tap(help);
         await settle(tester);
@@ -186,7 +182,6 @@ void main() {
         final scroll = find.descendant(of: sheet, matching: find.byType(Scrollable)).first;
         final provider = heading('goodandready-dsh-voice-0.9.42', r'$.dictation.chain[].provider');
         final hotkey = heading('goodandready-dsh-voice-0.9.42', r'$.hotkey');
-        // The page under the sheet has rows with the same names.
         Finder inSheet(String text) => find.descendant(of: sheet, matching: find.text(text));
         await tester.scrollUntilVisible(inSheet(provider), 200, scrollable: scroll);
         expect(

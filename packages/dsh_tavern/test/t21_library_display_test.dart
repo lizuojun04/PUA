@@ -231,8 +231,6 @@ void main() {
     expect(h.model.bodies, isEmpty);
     print('T12 based-depth READY: imported rule active without depth; no warning; stored A and raw source intact');
 
-    // Fixed ST coerces this unsigned hex string to positive 2^63, so 0 is below it.
-    // The old explicit-radix int parser instead returns null, producing NaN and B.
     expect(withDepth.text, 'A');
     expect(withDepth.replacements, 0);
     expect(jsonDecode(await h.engine.exportRegex(regexId: script.id)), raw);
@@ -424,7 +422,6 @@ void main() {
       ], reason: 'complete stored path after stage $stage');
       expect(path.first.nodeId, anchorNodeId);
       if (lastNodeId != null) expect(path.last.nodeId, lastNodeId);
-      // exportChat returns the current path first and also preserves other imported paths/branches.
       final exported = (await h.engine.exportChat(chat)).first;
       final rows = StChatDocument.decode(exported.fileName, exported.bytes).messages;
       expect(rows.map((row) => (row['is_user'], row['is_system'] ?? false, row['mes'])), [
@@ -483,7 +480,6 @@ void main() {
       expect(updated.preset.raw, expected);
       expect((await h.engine.preset(a.preset.id))!.raw, expected);
       expect(jsonDecode(await h.engine.exportPreset(a.preset.id)), expected);
-      // updatePreset validates the saved document; it does not recompile rules.
     }
 
     Future<void> expectDisplay(String nodeId, String text) async {
@@ -511,7 +507,6 @@ void main() {
       expect(completed, hasLength(1));
       final reply = completed.single.message;
       expect(h.model.bodies, hasLength(stage));
-      // These are generate-interface assembly snapshots, not HTTP wire bytes.
       final body = h.model.bodies.last;
       expect(body.containsKey('tools'), isFalse);
       expect(body.containsKey('tool_choice'), isFalse);

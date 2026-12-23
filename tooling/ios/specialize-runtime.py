@@ -11,16 +11,8 @@ import tempfile
 HELPER = 'runtime/ohos/process/build/just-bash/chunks/chunk-GN6CQ3J4.js'
 PROVENANCE = 'runtime/ohos/process/build/just-bash/PROVENANCE.json'
 PIN = '7703634b9ac323b0de2361790c055b9ec032ee1f71dd64a5248b549c39c35a9e'
-# The shared rewrite (runtime/ohos/process/bash-src/rewrite.py) already encodes
-# UTF-8 output through Buffer's latin1 view, which bounds the per-byte cons-string
-# amplification iOS used to patch here. iOS takes the module as it is, and refuses
-# a build that has lost that bound.
 BOUNDED = 'return ohosBuffer.from(t,"utf8").toString("latin1")'
 
-# The shared store selects the HarmonyOS native codec through one explicit switch.
-# iOS keeps the store's request budgets and resize loop, using the ImageIO shim in
-# the Sharp path. ImageIO cannot write WebP, so alpha uses PNG and its own cache
-# identity. Each exact edit must match once, or the build stops.
 ATTACHMENTS = 'node_modules/@deepseek-ai/dsh-attachment-local/lib/index.js'
 IMAGE_CODEC = 'node_modules/@deepseek-ai/dsh-attachment-local/lib/ios-sharp.cjs'
 WORKER_ENV = 'runtime/ios/process/worker-env.mjs'
@@ -29,7 +21,6 @@ RELOCATION_FILES = ('runtime/ios/storage/relocate.mjs', 'runtime/ios/storage/pre
 PRELOAD_BEFORE = "await import('./publication/preload.mjs');\n"
 PRELOAD_AFTER = PRELOAD_BEFORE + "await import('../ios/storage/preload.mjs');\n"
 APP_EXEC_PRELOAD = "await import('./local-web-preload.mjs');\n"
-# Keep platform diagnostics local to the iOS output; each exact edit must match once.
 DIAGNOSTIC_EDITS = {
     'runtime/ohos/process/rg.mjs': (
         ('鸿蒙本机尚不支持', 'iOS 本机尚不支持'),
@@ -132,9 +123,6 @@ ATTACHMENT_HOME_EDITS = (
      '* below the filesystem root (or installed Direct root) are durable. Existence\n'
      '* alone is insufficient: another creator may not have synced the parent yet.',
      '* Sync the native iOS default DSH_HOME entry within its host-owned HOME.\n* Custom store homes retain the shared filesystem-root boundary.'),
-    # The native host owns HOME and validates the default DSH_HOME = HOME/.dsh.
-    # Only that default home may stop before the shared filesystem-root boundary.
-    # Publication still uses its shared owner; its OHOS boundary is not iOS HOME.
     ('\t\tconst directRoot = globalThis[Symbol.for("dsh.go.direct")]?.root;\n'
      '\t\tconst boundary = typeof directRoot === "string" && (home === directRoot || home.startsWith(directRoot + "/")) ? directRoot : parse(home).root;\n'
      '\t\tconst ohosBoundary = process.platform === "openharmony"\n'
@@ -145,7 +133,6 @@ ATTACHMENT_HOME_EDITS = (
      '\t\tawait ensureDurableDirectory(home, boundary);'),
 )
 ATTACHMENT_IMAGE_EDITS = (
-    # Publication remains on its shared owner; only image operations change codec.
     ('const useOhosImageCodec = process.platform === "openharmony";',
      'const useOhosImageCodec = false;'),
     ('const requireSharp = createLazyRequire("sharp", import.meta.url);',
@@ -154,7 +141,6 @@ ATTACHMENT_IMAGE_EDITS = (
      'const mediaType = hasAlpha ? "image/png" : "image/jpeg";'),
     ('(mediaType === "image/webp" ? pipeline.webp({\n\t\tquality,\n\t\teffort: 0\n\t}) : pipeline.jpeg({ quality }))',
      '(mediaType === "image/png" ? pipeline.png() : pipeline.jpeg({ quality }))'),
-    # PNG has no quality ladder: repeat encodes would produce the same pixels and bytes.
     ('return IMAGE_ENCODING_QUALITIES.map((quality) => (() => encode(prepared.clone(), mediaType, quality)));',
      'return (hasAlpha ? IMAGE_ENCODING_QUALITIES.slice(0, 1) : IMAGE_ENCODING_QUALITIES).map((quality) => (() => encode(prepared.clone(), mediaType, quality)));'),
     ('transformVersion: useOhosImageCodec ? `${REQUEST_IMAGE_TRANSFORM_VERSION}-ohos-ndk26-v1` : REQUEST_IMAGE_TRANSFORM_VERSION,',
@@ -178,7 +164,6 @@ def attachments_for_ios(original):
     return text.encode()
 
 
-# Activity budgets are specialized only in the iOS output. Shared inputs stay intact.
 ACTIVITY_CLOCK = 'runtime/ios/lifecycle/clock.mjs'
 ACTIVITY_EDITS = {
     'runtime/ohos/lifecycle/budget.mjs': (
@@ -266,8 +251,6 @@ def specialize(expanded, out, composer):
     preload = (expanded / 'files' / PRELOAD).read_text()
     if preload.count(PRELOAD_BEFORE) != 1 or '../ios/storage/preload.mjs' in preload:
         raise ValueError('iOS relocation preload differs from the shared input')
-    # The iOS runner also exposes openharmony; exclude OH profile preparation
-    # before creating either the ordinary or guest preload.
     if preload.count(APP_EXEC_PRELOAD) != 1:
         raise ValueError('iOS local profile preload differs from the shared input')
     preload = preload.replace(APP_EXEC_PRELOAD, '')
@@ -298,8 +281,6 @@ def specialize(expanded, out, composer):
         'generatorSha256': composer.digest(Path(__file__).read_bytes()),
     }
     out.parent.mkdir(parents=True, exist_ok=True)
-    # Atomic publication of a separate generated tree/archive. Shared composition
-    # and npm prefixes remain byte-for-byte unchanged, including failure paths.
     with tempfile.TemporaryDirectory(prefix='.ios-runtime-', dir=out.parent) as temp:
         stage = Path(temp) / 'result'
         tree = stage / 'expanded/dsh-runtime'
@@ -335,7 +316,6 @@ def specialize(expanded, out, composer):
         }))
         manifest['runtimeVersion'] = 'ios-' + identity[:24]
         (tree / 'manifest.json').write_bytes(composer.json_bytes(manifest))
-        # Reuse the existing ZIP32 constraints and full member/hash round trip.
         archive = composer.write_runtime_archive(tree, stage / 'runtime.zip')
         (stage / 'ios-report.json').write_bytes(composer.json_bytes({
             'schema': 1, 'runtimeVersion': manifest['runtimeVersion'],

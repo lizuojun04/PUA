@@ -1,5 +1,3 @@
-// Actual product ETS after TypeScript erasure, real Linux files and the production
-// C++ descriptor opener. Flutter, picker and album services are explicit doubles.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -89,7 +87,6 @@ async function fixture(t, options = {}) {
       return (await promisify(fs.write)(fd, Buffer.from(buffer), 0, length, opts.offset)).bytesWritten;
     },
     fsync: fd => promisify(fs.fsync)(fd), rename: fsp.rename, unlink: fsp.unlink,
-    // Public OH rmdir recursively removes contents; Node rmdir does not.
     rmdir: path => fsp.rm(path, { recursive: true }),
   };
   class Channel {
@@ -132,11 +129,8 @@ async function fixture(t, options = {}) {
         } };
       } };
       if (name === '@ohos/flutter_ohos') return { MethodChannel: Channel };
-      // PDF page behaviour has its own suite, files-pdf-channel.test.mjs.
       if (name === './HmsPdfPages') return { HmsPdfPages: class { async close() {} } };
       if (name === './PdfInput') return { PdfChannelError: class extends Error { constructor(code, message) { super(message); this.code = code; } } };
-      // The controller's path derivation is actual product code. Its native
-      // lifecycle is independently exercised by runtime-channel.test.mjs.
       if (name === '../runtime/RuntimeController') return { RuntimeController: {
         get(actual) { assert.equal(actual, context); return { paths }; },
       } };
@@ -438,7 +432,6 @@ test('late old engine detach cannot remove the current file channel owner', asyn
   assert.equal(await fsp.readFile(result.value, 'utf8'), 'hello');
 });
 
-// 125: real source file -> production resolveGuest snapshot, not a private helper mirror.
 test('valid long Chinese export retains the dshgo routing extension', async t => {
   const f = await fixture(t);
   const original = '文'.repeat(81) + '.dshgo';
@@ -459,7 +452,6 @@ test('actual outgoing share wire retains extension after local export', async t 
   const reply = await f.call('dsh/files', 'resolveGuest', { path: source });
   assert.equal(typeof reply.value, 'string');
   const share = await shareFixture(t);
-  // Same application cache Context across the two actual platform consumers.
   share.app.cacheDir = f.context.cacheDir;
   const call = share.call(share.outgoing, 'share', { paths: [reply.value], mimeTypes: ['application/octet-stream'] });
   await shareUntil(() => share.panels.some(p => p.visible), 'actual HMS adapter received exported path');

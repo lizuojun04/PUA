@@ -2,8 +2,6 @@
 set -eu
 
 root=$(dirname "$(readlink -f "$0")")
-# The agent service may outlive the GUI. Never start it from a temporary
-# AppImage mount, or a later restart will have no Node executable.
 base=${XDG_DATA_HOME:-"$HOME/.local/share"}/pua
 node="$base/@NODE@"
 if [ ! -x "$node/bin/node" ]; then
@@ -11,7 +9,6 @@ if [ ! -x "$node/bin/node" ]; then
     tmp=$(mktemp -d "$base/.install-XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
     tar -xJf "$root/usr/data/node.tar.xz" -C "$tmp" --strip-components=1
-    # Another launch can finish extraction while this one is starting.
     mv -Tn "$tmp" "$node"
     test -x "$node/bin/node"
     rm -rf "$tmp"

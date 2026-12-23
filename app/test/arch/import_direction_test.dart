@@ -1,10 +1,3 @@
-// Dependency direction in lib/: ui/ may import anything; nothing outside ui/
-// imports ui/ (the entry points main.dart and app.dart aside). The edges that
-// predate this guard are listed below. The list only shrinks: remove an edge
-// here when the import goes away, never add one — put the shared type or
-// function outside ui/ instead (docs/architecture.md, 目录).
-//
-// `cd app && dart run tool/import_graph.dart --edges` prints the current edges.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

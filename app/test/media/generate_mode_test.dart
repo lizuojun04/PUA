@@ -1,10 +1,3 @@
-// Generation mode (media-generation §4.2, revised 2026-10-28): 生成 in the ＋
-// panel only where the host has the media plugin; the mode capsule on the
-// composer's edge (left on the composer, 34 high, equal end insets, beside a
-// 34 round ⚠ when the permission pill shows); the parameter sheet; and a send
-// that is an ordinary message with the parameter header (v1, §4.6). What the
-// host offers comes from its catalogue (§4.3): none it can read, no mode.
-
 import 'package:dsh_app/state/attachments.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/media_generation.dart';
@@ -104,8 +97,6 @@ void main() {
       expect(_capsule, findsNothing);
     });
 
-    // CR-722ae3f must-fix 1: no catalogue the app can read, no generation
-    // mode — and no built-in models standing in for one.
     for (final (name, catalog) in [
       ('missing', () => testMediaCatalogWith(catalog: null)),
       ('damaged', () => testMediaCatalogWith(catalog: {'v': 1, 'models': 'gpt-image-2'})),
@@ -158,8 +149,6 @@ void main() {
   });
 
   group('round trip', () {
-    // What the app sends: no edge whitespace (typed text is trimmed), inner
-    // blank lines and indentation kept.
     const sent = '〔生成图像 · 16:9 · 2 张 · 质量=1k · 通义千问图像 3.0〈bailian/qwen-image-3.0-pro〉〕\n一只猫\n\n  在窗台上';
 
     Future<ChatHarness> pumpSent(WidgetTester tester, String text, {MediaCatalog? catalog}) => pumpGenerate(
@@ -185,7 +174,6 @@ void main() {
       await pumpFrames(tester);
       await tester.tap(find.widgetWithText(SettingsTile, '编辑后重发'));
       await pumpFrames(tester);
-      // The fork's own toast would hold the queue for a few seconds.
       tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first).clearSnackBars();
       await pumpFrames(tester);
     }
@@ -223,7 +211,6 @@ void main() {
       await pumpFrames(tester);
       await tester.tapAt(const Offset(195, 100));
       await pumpFrames(tester);
-      // The toast sits over the send key.
       tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first).clearSnackBars();
       await pumpFrames(tester);
       await tester.tap(find.byIcon(AppIcons.send));
@@ -304,7 +291,6 @@ void main() {
       await tester.tap(find.text('视频'));
       await pumpFrames(tester);
       expect(find.text('时长'), findsOneWidget);
-      // Header v1 has no sound field: nothing to switch (§4.6.4).
       expect(find.text('声音'), findsNothing);
       expect(find.text('约 ¥4'), findsOneWidget);
       expect(find.descendant(of: _capsule, matching: find.text('视频 · 5 秒 · 720p')), findsOneWidget);
@@ -381,7 +367,6 @@ void main() {
       expect(find.text('管理'), findsOneWidget);
       await tester.tap(find.text('通义千问图像 3.0'));
       await pumpFrames(tester);
-      // Back on the first page, the model's own choices.
       expect(find.text('9:16'), findsNothing);
       expect(find.text('16:9'), findsOneWidget);
     });
@@ -395,7 +380,6 @@ void main() {
       await tester.pump();
       await tester.tap(find.byIcon(AppIcons.send));
       await pumpFrames(tester);
-      // Header v1 (§4.6): quality 自动 is left out; the model carries its marker.
       expect(harness.controllers['s1']!.sent, [
         '〔生成图像 · 1:1 · 1 张 · Seedream 5.0〈ark/doubao-seedream-5-0-pro〉〕\n画一只在窗台上打盹的橘猫',
       ]);
@@ -454,7 +438,6 @@ void main() {
       await tester.pump();
       await tester.tap(find.byIcon(AppIcons.send));
       await pumpFrames(tester);
-      // This model takes no last frame: the send waits and says so.
       expect(harness.controllers['s1']?.sent ?? const <String>[], isEmpty);
       expect(find.text('这个模型不支持尾帧'), findsOneWidget);
     });
@@ -530,7 +513,6 @@ void main() {
         );
         await pumpFrames(tester);
         await enterMode(tester);
-        // The capsule beside the ⚠, the summary cut before it wraps.
         await tester.enterText(find.byType(TextField), '一只橘猫');
         await pumpFrames(tester, 4);
         expect(tester.takeException(), isNull);

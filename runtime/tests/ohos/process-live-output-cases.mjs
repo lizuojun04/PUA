@@ -1,4 +1,3 @@
-// The first six programs are the unchanged independent v2 review cases.
 export const independentOpenFiles = {
   'result.bin': Buffer.from('seed'),
   b: Buffer.from([0, 255, 195, 169, 128, 10]),

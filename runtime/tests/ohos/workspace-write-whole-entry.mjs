@@ -1,4 +1,3 @@
-// Four ordinary after-only cases for the new WHOLE_WRITE_V1 group. Source preparation only in365.
 import { isMainThread } from 'node:worker_threads';
 import { createSession, installMemorySessions } from './session-fixture.mjs';
 if (isMainThread) {
@@ -89,7 +88,6 @@ if (isMainThread) {
     report.hostWorkspacesBefore = await hostRoot(); assert.deepEqual(report.hostWorkspacesBefore, { exists: false });
     assert.equal(globalThis[Symbol.for('dsh.go.direct')], undefined); report.noSeparateDirectMapping = true;
     assert.equal(typeof globalThis[Symbol.for('dsh.go.ohos.workspace-edit')]?.workspaceEditScope, 'function');
-    // Normal setup; sequential loading avoids introducing a parallel ESM/CJS driver race.
     const { Context } = await load('cordis'); const { Session } = await load('dsh-session-store');
     const { SystemPrompt } = await load('dsh-system-prompt'); const { SessionProjectionRegistry } = await load('dsh-session-projection');
     const { SandboxPolicyService } = await load('dsh-sandbox-policy'); const { SandboxedFileSystem } = await load('dsh-fs-sandbox');
@@ -107,8 +105,6 @@ if (isMainThread) {
         entry.fileBefore = await snapshot(backing);
         if (entry.existing) assertFile(entry.fileBefore, BEFORE, 0o644); else assert.deepEqual(entry.fileBefore, { exists: false });
         if (!entry.existing) {
-          // Independent OS default witness in the same actual fixture parent.
-          // No chmod, global umask update, identity/permission switch, or oracle from the writer.
           entry.defaultReferencePath = join(dirname(backing), 'directory-default-reference.txt');
           const reference = await fs.open(entry.defaultReferencePath, 'wx', 0o666);
           let observed;
@@ -119,7 +115,6 @@ if (isMainThread) {
           assert.equal(entry.defaultReference.gid, String(observed.gid));
           assert.equal(entry.defaultReference.exactStat.dev, String(observed.dev));
           assert.equal(entry.defaultReference.exactStat.ino, String(observed.ino));
-          // App-workspace files keep the upstream (and Android) 0600; granted folders follow the directory default.
           entry.expectedNewMode = entry.logical ? entry.defaultReference.mode : 0o600; entry.expectedNewGid = entry.defaultReference.gid;
           entry.defaultReferenceBasis = 'normal Node wx(0666), same backing parent; no mode/gid changes';
         }

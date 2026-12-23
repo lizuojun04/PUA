@@ -1,5 +1,3 @@
-# Builds app/windows/runner/resources/app_icon.ico from the iOS icon master: the square is
-# rounded the way Windows shows app icons, and every size is a PNG frame.
 param(
   [string]$Source = (Join-Path $PSScriptRoot '../../app/ios/Runner/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png'),
   [string]$Out = (Join-Path $PSScriptRoot '../../app/windows/runner/resources/app_icon.ico')

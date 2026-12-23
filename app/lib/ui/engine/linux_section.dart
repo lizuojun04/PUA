@@ -1,6 +1,3 @@
-// 本机引擎 → Linux 环境 (iOS only): install, follow, cancel, measure and remove the Linux root
-// file system that commands the virtual shell can't run go to (lib/state/ios_guest_state.dart).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -63,7 +60,6 @@ class LinuxSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // The install you watched finished: Linux is here.
     ref.listen(iosGuestProvider, (before, now) {
       if ((before?.installing ?? false) && !now.installing && now.failure == null && (now.status?.installed ?? false)) {
         Feel.finished();
@@ -71,7 +67,6 @@ class LinuxSection extends ConsumerWidget {
     });
     final view = ref.watch(iosGuestProvider);
     final status = view.status;
-    // An app built without it, or not known yet: nothing to offer.
     if (status == null || !status.available) return const SizedBox.shrink();
     final guest = ref.read(iosGuestProvider.notifier);
     final colors = DshColors.of(context);
@@ -121,7 +116,6 @@ class LinuxSection extends ConsumerWidget {
   }
 }
 
-/// The step, how far it has got, and a way to stop while it still can.
 class _Progress extends StatelessWidget {
   const _Progress({required this.label, required this.fraction, required this.onCancel});
 

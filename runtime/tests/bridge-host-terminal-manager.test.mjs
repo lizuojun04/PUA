@@ -1,5 +1,3 @@
-// The installed engine's terminal screen/retention helpers with controlled
-// public providers. Paths are provider-owned strings; no PTY or Windows runs.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test as nodeTest } from 'node:test';
@@ -241,7 +239,6 @@ test('one Host pool counts pending and failed cleanup until successful close, th
 });
 
 test('an active follow holds an idle terminal; detachment resumes the existing idle policy', async t => {
-  // Polls stay coarser than Windows' ~16 ms timer so consecutive idle readings count.
   const f = fixture(t, { idle: true, config: { unattendedTimeoutMs: 60, activityPollIntervalMs: 25 } });
   await f.create();
   const view = f.attach();

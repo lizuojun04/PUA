@@ -6,7 +6,5 @@
 #if defined(__OHOS__) || defined(__ANDROID__)
 #error "Host annotation shim must never enter an OH/Android product build"
 #endif
-/* Keep SDK declarations unchanged. GCC cannot check OH API availability;
- * erase only this annotation, never a function type, enum, or declaration. */
 #define __availability__(...)
 #endif

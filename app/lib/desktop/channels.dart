@@ -1,12 +1,3 @@
-// The phone's native channels (`dsh/…`) on a computer. Their native sides are Android, iOS and
-// HarmonyOS code; the desktop runner has none, so every call would fail with
-// MissingPluginException. One messenger answers them here instead:
-//
-//  - a channel with a handler below gets a real Dart implementation;
-//  - an event channel is silent: it listens and nothing ever comes (no phone events here);
-//  - any other call is left to the engine, which answers "not implemented", the answer every
-//    caller already treats as "this platform has no such thing".
-
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -20,17 +11,13 @@ import 'native/app_channel.dart';
 import 'native/feel_channel.dart';
 import 'native/files_channel.dart';
 
-/// Answers one method call of a channel; [DesktopChannels.notAvailable] is "not implemented".
 typedef ChannelHandler = Future<Object?> Function(String method, Object? arguments);
 
 Future<Object?> _handleNotifyChannel(String method, Object? arguments) async {
-  // Keep `status` / `show` / `live` unavailable so NotifyChannel treats desktop as having
-  // no phone notification service, while still refreshing tray labels on language switches.
   if (method == 'updateChannels') {
     final locale = arguments is Map ? arguments['locale'] : null;
     final resolved = switch (locale) {
       String code when code.isNotEmpty => AppLocale.resolve(Locale(code), null),
-      // AppLanguage.system sends null before MaterialApp rebuilds AppLocale.current.
       _ => AppLocale.resolve(null, WidgetsBinding.instance.platformDispatcher.locales),
     };
     await DesktopWindow.instance.refreshTrayMenu(locale: resolved);
@@ -40,7 +27,6 @@ Future<Object?> _handleNotifyChannel(String method, Object? arguments) async {
 }
 
 abstract final class DesktopChannels {
-  /// What a handler returns for a method that has no desktop version.
   static const notAvailable = _NotAvailable();
 
   static final Map<String, ChannelHandler> handlers = {
@@ -50,7 +36,6 @@ abstract final class DesktopChannels {
     'dsh/notify': _handleNotifyChannel,
   };
 
-  /// The phone's event streams (`EventChannel`s): listening works, nothing is ever sent.
   static const silentEvents = {
     'dsh/companion_screen/state',
     'dsh/guest/events',
@@ -70,11 +55,8 @@ class _NotAvailable {
   const _NotAvailable();
 }
 
-/// [inner] with the desktop answers on a computer, as it is on a phone. Every binding's
-/// `createBinaryMessenger` goes through this.
 BinaryMessenger withDesktopChannels(BinaryMessenger inner) => isDesktop ? DesktopMessenger(inner) : inner;
 
-/// Wraps [inner], the engine's messenger, with the desktop answers above.
 class DesktopMessenger implements BinaryMessenger {
   DesktopMessenger(this._inner);
 
@@ -95,7 +77,6 @@ class DesktopMessenger implements BinaryMessenger {
     final call = _codec.decodeMethodCall(message);
     try {
       final result = await handler(call.method, call.arguments);
-      // A null reply is what an embedder with no such method sends: MissingPluginException.
       if (identical(result, DesktopChannels.notAvailable)) return null;
       return _codec.encodeSuccessEnvelope(result);
     } on PlatformException catch (e) {

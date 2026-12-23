@@ -2,15 +2,12 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-/// Asset namespaces are independent: the same id may occur in two libraries.
 enum TavernImportKind { character, preset, lorebook, regex }
 
-/// A report describes capabilities, not whether a disabled item will activate.
 enum TavernImportVerdict { usable, partial, preserveOnly }
 
 enum TavernImportFindingKind { unsupported, conditional, deferred, invalid, unknown }
 
-/// One finding at one source location. Messages never reproduce source bodies.
 final class TavernImportFinding {
   const TavernImportFinding({
     required this.path,
@@ -31,7 +28,6 @@ final class TavernImportFinding {
   final String? identifier;
   final int? line;
 
-  /// Zero-based UTF-16 offset in the string at [path], when available.
   final int? offset;
   final bool conditional;
   final bool fallback;
@@ -61,11 +57,6 @@ final class TavernImportFinding {
   );
 }
 
-/// Persisted capability snapshot. Asset reads compare the current inspection-input
-/// fingerprint with [fingerprint] to determine [stale]. Restoring a match can make
-/// [stale] false; [checkedAt] and [findings] still describe the saved snapshot.
-/// Explicit rechecking and updateRegexScript refresh the snapshot. Reading never executes
-/// macros, scripts, or another compatibility probe.
 final class TavernImportReport {
   TavernImportReport({
     this.version = 1,
@@ -93,10 +84,8 @@ final class TavernImportReport {
   final Map<String, int> counts;
   final List<TavernImportFinding> findings;
 
-  /// Null means there is no HTML rendering recommendation for this asset.
   final int? renderLevel;
 
-  /// Identity of the inspected JSON and embedded resource paths, not file bytes.
   final String fingerprint;
   final bool stale;
 
@@ -139,8 +128,6 @@ final class TavernImportReport {
   );
 }
 
-/// Canonical JSON makes object key ordering irrelevant while preserving array
-/// order and values. The fingerprint is an edit detector, not a signature.
 String importFingerprint(
   TavernImportKind kind,
   Map<String, Object?> document, {

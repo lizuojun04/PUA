@@ -11,13 +11,10 @@ const { Context } = await load('cordis');
 const { SkillRegistry } = await load('dsh-skill');
 const filesystem = await load('dsh-skill-filesystem');
 
-// Windows reports these names with a \\?\ prefix.
 const polls = directory => process.report.getReport().libuv
   .filter(handle => handle.type === 'fs_poll' && handle.is_active && handle.filename?.includes(directory + sep))
   .map(handle => handle.filename.slice(handle.filename.indexOf(directory)));
 
-// A missing root waits on its parent's events; only a link already standing in its
-// place keeps the 100 ms stat poll, since retargeting it raises no event there.
 test('missing skill roots wait on events, except behind a dangling link', async t => {
   const directory = await fs.realpath(await fs.mkdtemp(join(tmpdir(), 'dsh-skill-root-idle-')));
   const plain = join(directory, 'plain', '.agents', 'skills');

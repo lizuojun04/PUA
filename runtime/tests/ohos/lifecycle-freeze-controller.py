@@ -72,8 +72,6 @@ def run_case(mode, logical, tool):
     def send(value): proc.stdin.write((value + '\n').encode()); proc.stdin.flush()
     try:
         ready = stage('ready')
-        # procfs can belong to an outer PID namespace. Signals still use our
-        # Popen PID; observe only the identity reported by this exact child.
         assert ready['pid'] == proc.pid
         assert isinstance(ready['procfsPid'], int) and ready['procfsPid'] > 0
         procfs = Path('/proc') / str(ready['procfsPid'])
@@ -95,8 +93,6 @@ def run_case(mode, logical, tool):
             time.sleep(0.002)
         else: raise AssertionError('kernel did not acknowledge stopped state')
         stopped = time.monotonic(); release.set()
-        # This wait measures an intentionally controlled stop after /proc T;
-        # it is not used by the product to infer an unannounced freeze.
         time.sleep((ready['budget'] + 500) / 1000)
         os.kill(proc.pid, signal.SIGCONT)
         frozen_ms = (time.monotonic() - stopped) * 1000

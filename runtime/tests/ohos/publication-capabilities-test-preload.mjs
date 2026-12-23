@@ -1,5 +1,3 @@
-// Test instrumentation only: observe the real service without adding an HTTP
-// mutation route. The parent controls a private child-process IPC channel.
 const original = process._linkedBinding;
 let nativeCalls = 0;
 process._linkedBinding = function (name) {

@@ -1,4 +1,3 @@
-// Synthetic fixtures: image date is drawn as pixels, not hidden PDF text.
 import { deflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 const latin = (text) => Buffer.from(text, 'latin1');
@@ -74,8 +73,6 @@ const chinesePdf = pdf([
 ]);
 
 
-// Genuine PDF Standard Security revision 2, used only as a synthetic rejection
-// fixture. The test reader does not accept or guess a document password.
 function encryptedPdf() {
   const padding = Buffer.from('28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a', 'hex');
   const padded = password => Buffer.concat([latin(password), padding]).subarray(0, 32);

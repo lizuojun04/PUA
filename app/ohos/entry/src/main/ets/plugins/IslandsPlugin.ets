@@ -1,14 +1,3 @@
-// Web islands, ArkTS side: MethodChannel `dsh/islands` (lib/ui/plugins/islands/island_platform.dart),
-// the counterpart of android/.../islands/IslandsPlugin.kt.
-//
-// `id` is webview_flutter_ohos's identifier (OhosWebViewController.webViewIdentifier): its
-// InstanceManager holds the WebViewPlatformView under it. Dark mode and the renderer callback live on
-// that view because they are attributes of its Web component (tooling/ohos/fork-fixes), which may not
-// exist yet: a view is only built once a WebViewWidget shows it, and a call that needs the component
-// before then has nothing to act on. Dart treats every call but `attach` as best effort.
-//
-// The app is phone only, where ArkWeb's default is one renderer for every Web component, so Dart's
-// "one renderer, every WebView goes with it" holds as on Android; each affected component reports.
 import AbilityConstant from '@ohos.app.ability.AbilityConstant';
 import appManager from '@ohos.app.ability.appManager';
 import EnvironmentCallback from '@ohos.app.ability.EnvironmentCallback';
@@ -20,7 +9,6 @@ import { systemMemoryBytes } from './OhosDeviceFacts';
 
 const WEBVIEW_PLUGIN: string = 'WebViewFlutterPlugin';
 
-/** `MemoryLevel` as the `ComponentCallbacks2` level it means; null where IslandPolicy.forwardsTrim wouldn't forward. */
 function trimLevel(level: AbilityConstant.MemoryLevel): number | null {
   switch (level) {
     case AbilityConstant.MemoryLevel.MEMORY_LEVEL_LOW: return 10;
@@ -55,7 +43,7 @@ export default class IslandsPlugin implements FlutterPlugin, MethodCallHandler {
     };
     try {
       this.memoryWatch = binding.getApplicationContext().getApplicationContext().on('environment', watcher);
-    } catch (_) { /* No pressure reports; the budget still holds. */ }
+    } catch (_) {  }
   }
 
   onDetachedFromEngine(binding: FlutterPluginBinding): void {
@@ -102,7 +90,6 @@ export default class IslandsPlugin implements FlutterPlugin, MethodCallHandler {
     }
   }
 
-  /** The WebView `call` names, or null when there's no such WebView. */
   private webView(call: MethodCall): Any {
     const id: Any = call.argument('id');
     if (typeof id !== 'number' || !Number.isSafeInteger(id)) return null;
@@ -112,7 +99,6 @@ export default class IslandsPlugin implements FlutterPlugin, MethodCallHandler {
     return plugin.getInstanceManager()?.getInstance(id) ?? null;
   }
 
-  /** No Web component to act on yet (17100001) is no error here: the call just has no effect. */
   private onWebView(call: MethodCall, result: MethodResult, action: (view: Any) => void): void {
     const view: Any = this.webView(call);
     try {
@@ -136,16 +122,14 @@ export default class IslandsPlugin implements FlutterPlugin, MethodCallHandler {
       });
       return true;
     } catch (_) {
-      return false; // The identifier of something that isn't a WebView.
+      return false;
     }
   }
 
-  /** The fork's own text zoom: WebSettings drives the Web component's textZoomRatio. */
   private setTextZoom(view: Any, percent: Any): void {
     if (typeof percent === 'number') view.getWebSettings().setTextZoom(Math.min(300, Math.max(50, Math.round(percent))));
   }
 
-  /** What the system won't say stays absent; no totalMem is Dart's IslandDevice.unknown. No provider string for `webView`. */
   private async device(): Promise<Map<string, Any>> {
     const facts: Map<string, Any> = new Map<string, Any>();
     const total = systemMemoryBytes();
@@ -161,7 +145,6 @@ export default class IslandsPlugin implements FlutterPlugin, MethodCallHandler {
     return facts;
   }
 
-  /** kB, as `Debug.getPss`. The async form: reading smaps_rollup is slow. */
   private appPss(result: MethodResult): void {
     const fail = (): void => result.error('ohos_islands_memory', 'App memory is unavailable.', null);
     try {

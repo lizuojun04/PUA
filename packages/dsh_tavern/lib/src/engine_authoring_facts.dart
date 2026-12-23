@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// Capture-owned facts. The proof reader separates captured real audits from
-/// the one locally adopted frame; a sample ledger supplies neither proof.
 final class _AuthoringSecretFacts {
   const _AuthoringSecretFacts({
     required this.settings,
@@ -243,8 +241,6 @@ List<PromptInjection> _secretTurnInjectionsFromFacts(
   return _secretReleaseInjections(turn, releases);
 }
 
-/// Checks the locally installed reply and the final included facts. This has
-/// no client-call attempt and does not manufacture a committed bind audit.
 TavernTurnInspection? _prepareSecretRequestFromFacts(
   _Turn turn,
   _AuthoringSecretFacts facts, {
@@ -337,8 +333,6 @@ String? _secretBindingReasonFromFacts(
       : 'secret_source_changed';
 }
 
-/// null means prepare was not entered. A rejected result still retains the
-/// original session, budget, receipts and trace, without an adopted frame.
 _AuthoringSecretPreparation? _prepareSecretBindingFromFacts(
   _Turn turn,
   Map<String, Object?> data,
@@ -385,8 +379,6 @@ _AuthoringSecretPreparation? _prepareSecretBindingFromFacts(
   if (capability == null) {
     return null;
   }
-  // The detached turn constructor supplies this capture-scoped identity.
-  // Never fall back to the live invocation RNG in a preview.
   final preparation = _prepareSecretBindingPlan(turn, data, proposal, state.input, capability, turn.stateInvocationId!);
   if (preparation == null) {
     return null;

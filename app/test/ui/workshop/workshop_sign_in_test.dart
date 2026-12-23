@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../account/support.dart' show FakeBrowser;
 import '../../chat/support/harness.dart' show testApp;
 
-/// The sheet's side of the account: what it asked for, and a state the test sets.
 class _Account extends WorkshopAccountController {
   int starts = 0, cancels = 0;
 
@@ -24,7 +23,6 @@ class _Account extends WorkshopAccountController {
   void show(WorkshopAccountState next) => state = next;
 }
 
-/// The sheet keeps a ring turning while it waits, so it never settles on its own.
 Future<void> settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));

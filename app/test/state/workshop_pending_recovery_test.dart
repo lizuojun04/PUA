@@ -22,7 +22,7 @@ void main() {
     final ids = await platform.raw(recoveryRequestsKey);
     final snapshot = await preferences.pendingRecovery(scope);
     expect(snapshot.range, WorkshopPendingAbandonRange.currentAccount);
-    expect(await platform.raw(recoveryPendingKey), raw); // Offering is read-only.
+    expect(await platform.raw(recoveryPendingKey), raw);
     await preferences.abandonPendingRecovery(snapshot);
     expect(await preferences.pendingSubmission(scope), isNull);
     expect((await preferences.pendingSubmission(other))!.toJson(), pending.toJson());
@@ -101,7 +101,7 @@ void main() {
       await authSignal(entered, clearing);
       final writing = two.savePendingSubmission(other, recoveryPending(scope: other));
       written = authSettled(writing);
-      expect(platform.pendingWrites, 2); // Original save and held clear only.
+      expect(platform.pendingWrites, 2);
       release.complete();
       await clearing;
       await writing;

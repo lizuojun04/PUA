@@ -1,20 +1,16 @@
 part of 'agent_backends_api.dart';
 
-/// Sessions read as feeds over this channel's link to the Host ([HiveNode]).
-/// What was read stays here, so coming back after a dropped socket brings only
-/// what was missed, and a slow line is sent what still matters.
 class _AgentFeeds {
   _AgentFeeds(this._push, HiveNode? node) : node = node ?? HiveNode(newHiveId());
 
-  static const _keep = 4; // sessions left behind, in case they are opened again
+  static const _keep = 4;
 
   final void Function(AgentChannelPush push) _push;
   final HiveNode node;
   HiveLink? _link;
 
-  /// The Host's node, as it named itself when this link began.
   String? host;
-  final _early = <List<Object?>>[]; // frames ahead of the answer that names the Host
+  final _early = <List<Object?>>[];
   final _sessions = <String, _SessionFeed>{};
 
   void linked(String host, void Function(List<Object?> frame) write) {
@@ -36,7 +32,6 @@ class _AgentFeeds {
     }
   }
 
-  /// [view] is the Host's answer to `attach` or `open`: all but the events.
   Future<AgentAttachment> follow(JsonMap view, Duration timeout) async {
     final key = asString(view['key']) ?? '', feed = asString(view['feed']) ?? '';
     var session = _sessions.remove(key);
@@ -73,20 +68,17 @@ class _SessionFeed {
   final String key;
   final String feed;
   final void Function(AgentChannelPush push) _push;
-  final _copy = Feed(epoch: '', maxEntries: 20000); // as many as the Host keeps
+  final _copy = Feed(epoch: '', maxEntries: 20000);
   FeedSubscription? _sub;
   Completer<void>? _ready;
 
-  /// Where the Host's feed stood when it first answered on this link.
   int? _aim;
 
-  /// How far whoever attached has been told; null while nobody listens.
   int? _told;
   JsonMap? _state;
 
   bool get followed => _sub != null;
 
-  /// Completes once everything up to the Host's answer is here.
   Future<void> follow() {
     _sub ??= _node.subscribe(
       feed,
@@ -99,8 +91,6 @@ class _SessionFeed {
     return ready.future;
   }
 
-  /// The link went away: the subscription goes on where it was once there is
-  /// another, but says nothing until somebody attaches again.
   void pause() {
     _told = _aim = null;
     if (_ready?.isCompleted ?? false) _ready = null;
@@ -146,7 +136,6 @@ class _SessionFeed {
 
   AgentAttachment attachment(JsonMap view) {
     final at = _copy.head;
-    // Whoever attached takes the log in before it is told what came since.
     Timer.run(() {
       if (_sub == null || _aim == null) return;
       _told = at;

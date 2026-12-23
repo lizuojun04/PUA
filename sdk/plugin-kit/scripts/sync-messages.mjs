@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Copies the app's wording for view problems (app/lib/l10n/parts/{view,plugview}_{zh,en}.arb)
-// into lib/messages.json, so `check` says exactly what the app's plugin details page says.
-//
-//   node scripts/sync-messages.mjs           write
-//   node scripts/sync-messages.mjs --check   exit 1 when out of date
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,7 +19,6 @@ function read(locale) {
       if (k.startsWith('@') || typeof v !== 'string') continue
       if (!prefixes.some((p) => k.startsWith(p)) && !EXTRA.includes(k)) continue
       out[k] = v
-      // Positional order of the generated Dart method = declaration order of the placeholders.
       const names = Object.keys(arb[`@${k}`]?.placeholders ?? {})
       if (names.length > 0) params[k] = names
     }

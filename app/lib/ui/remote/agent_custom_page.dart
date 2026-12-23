@@ -1,7 +1,3 @@
-// 自定义 Agent: ACP agents the owner adds to the active Host, any CLI that
-// speaks the Agent Client Protocol over stdio. The Host runs them; they join
-// the host sheet's 「Agent 引擎」 list as `acp:custom-…` backends.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -27,12 +23,8 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Name and command line the add sheet fills in.
-// Agents the Host does not already list (Gemini CLI, OpenCode, Qwen Code, Pi
-// and Antigravity are built in; Claude Code and Codex are native).
 const _presets = [('Goose', 'goose acp')];
 
-/// The active Host's custom agents; null without a connection.
 final _customAgentsProvider = FutureProvider.autoDispose<List<AgentCustomAgent>?>((ref) async {
   final connection = ref.watch(activeConnectionProvider.select((connection) => connection.value));
   if (connection == null) return null;
@@ -50,8 +42,6 @@ Future<T> _withChannel<T>(HostConnection connection, Future<T> Function(AgentCha
 
 String _reason(Object error) => error is DshException ? error.message : '$error';
 
-/// Splits a command line at spaces; '…' and "…" keep theirs. Backslashes
-/// stay as typed (Windows paths).
 List<String> splitCommandLine(String line) {
   final words = <String>[];
   final word = StringBuffer();
@@ -80,7 +70,6 @@ List<String> splitCommandLine(String line) {
   return words;
 }
 
-/// The words as one line again, quoting those with spaces or quotes.
 String joinCommandLine(Iterable<String> words) => words
     .map((w) => w.isNotEmpty && !w.contains(RegExp('[\\s\'"]')) ? w : (w.contains('"') ? "'$w'" : '"$w"'))
     .join(' ');
@@ -95,8 +84,6 @@ class AgentCustomAgentsPage extends ConsumerStatefulWidget {
 }
 
 class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
-  /// Rows being removed. A removed id stays: its row keeps the spinner until
-  /// the list reloads without it.
   final _removing = <String>{};
 
   void _changed() {
@@ -147,7 +134,6 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
     if (ref.read(primaryAgentProvider).value == agent.id) {
       unawaited(ref.read(primaryAgentProvider.notifier).select(null));
     }
-    // The chat should not stay on an agent that is gone.
     if (ref.read(agentBackendChoiceProvider) == agent.id) {
       unawaited(ref.read(agentBackendChoiceProvider.notifier).select(null));
     }
@@ -209,7 +195,6 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
   }
 }
 
-/// Name, the command line in mono, and copy / delete behind a menu.
 class _AgentRow extends StatelessWidget {
   const _AgentRow({required this.agent, required this.busy, required this.onCopy, required this.onRemove});
 
@@ -276,7 +261,6 @@ class _AgentRow extends StatelessWidget {
   }
 }
 
-/// 「添加 Agent」: presets, a name, one command line and what it will run.
 class _AddAgentSheet extends StatefulWidget {
   const _AddAgentSheet({required this.connection});
 
@@ -384,7 +368,6 @@ class _AddAgentSheetState extends State<_AddAgentSheet> {
                         enabled: !_saving,
                         style: AppType.mono(size: 15, color: scheme.onSurface, height: 1.4),
                         autocorrect: false,
-                        // iOS would turn `--flag` into `—flag` and quotes into curly ones.
                         smartDashesType: SmartDashesType.disabled,
                         smartQuotesType: SmartQuotesType.disabled,
                         decoration: const InputDecoration(hintText: 'my-agent acp'),
@@ -417,8 +400,6 @@ class _AddAgentSheetState extends State<_AddAgentSheet> {
   }
 }
 
-/// 「将运行」 and the words the Host gets: the program first, then each
-/// argument in its own pill, so a quoted one shows as one.
 class _Preview extends StatelessWidget {
   const _Preview(this.words);
 

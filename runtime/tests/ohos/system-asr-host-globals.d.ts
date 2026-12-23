@@ -1,4 +1,3 @@
-// Nonofficial host boundary declarations. Not an OHOS/HMS SDK or runtime implementation.
 declare function canIUse(capability: string): boolean;
 declare function setTimeout(callback: () => void, milliseconds: number): number;
 declare function clearTimeout(id: number): void;

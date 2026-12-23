@@ -20,8 +20,6 @@ MAX_LINE = 131072
 WINDOW = 65536
 CHUNK = 4096
 UID = GID = 60081
-# App directories exported over virtio-9p, one tag each, mounted once per boot
-# in a root-only directory. Jobs see them only through their own bind mounts.
 EXPORTS = '/run/dsh-9p'
 EXPORT_OPTIONS = 'trans=virtio,version=9p2000.L,cache=none,access=any'
 MS_RDONLY, MS_NOSUID, MS_NODEV, MS_REMOUNT, MS_BIND, MS_REC, MS_PRIVATE = 1, 2, 4, 32, 4096, 16384, 1 << 18
@@ -93,7 +91,6 @@ def mount(source, target, fstype, flags, data=None):
     libc.mount.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_ulong, ctypes.c_char_p]
     encode = lambda value: None if value is None else value.encode()
     if libc.mount(encode(source), target.encode(), encode(fstype), flags, encode(data)) != 0:
-        # Not an OSError: a missing path here is no missing command (exit 126).
         raise RuntimeError(f'mount {target}: {os.strerror(ctypes.get_errno())}')
 
 
@@ -166,8 +163,6 @@ def start_namespace(spec, info, cancel, stdin, stdout, stderr):
         namespace_init(spec, info, stdin, stdout, stderr)
     for fd in (stdin, stdout, stderr):
         os.close(fd)
-    # EOF on the private cancellation pipe also means the owning controller died.
-    # The namespace init cannot escape this ownership by changing process group.
     wake_r, wake_w = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
     signal.signal(signal.SIGCHLD, lambda *_: None)
     signal.set_wakeup_fd(wake_w)
@@ -283,8 +278,6 @@ class Agent:
             try:
                 write_all(job['cancel'], b'K')
             except BrokenPipeError:
-                # The namespace may already have completed while sink ACKs
-                # are pending; the private reap facts still decide completion.
                 pass
             job['cancelled'] = True
             job['input'] = b''
@@ -306,8 +299,6 @@ class Agent:
         job = self.active
         if (job is None and operation == 'cancel' and self.last_job > 0
                 and type(command.get('job')) is int and command['job'] == self.last_job):
-            # Complete may be in flight while the Host still cancels this job.
-            # The job is already reaped; another reply would outlive its identity.
             return
         if job is None or command.get('job') != job['id']:
             raise ValueError('guest job identity mismatch')
@@ -426,7 +417,6 @@ class Agent:
                          (job['cancelled'] and job['namespace'] == signal.SIGKILL))
             if not valid_tree or job['failure'] is not None or (job['leader'] is None and not job['cancelled']):
                 self.frame('failed', job['id'], code='ERR_OHOS_GUEST_REAP', message=job['failure'] or 'task tree completion is unverified')
-                # A failed owner is not reusable merely because some pipes closed.
                 self.closed = True
             else:
                 raw = job['leader']
@@ -476,8 +466,6 @@ class Agent:
                 raise
             self.frame('closed', rootfsSync=True, syncMethod='syncfs', syncScope='rootfs')
         finally:
-            # Losing the controller closes its private cancellation pipe; the
-            # starter kills its PID namespace. Native transport loss must quarantine.
             if self.active:
                 self.cancel()
                 os.close(self.active['cancel'])

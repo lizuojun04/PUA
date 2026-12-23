@@ -19,7 +19,7 @@ class PrivilegedActionGateTest {
             assertTrue(entered.await(2, TimeUnit.SECONDS))
             val rootTicket = gate.select()
             val rootAction = queue.submit { if (gate.current(rootTicket)) starts.incrementAndGet() }
-            gate.select() // off / master switch off / engine detach, on the UI thread
+            gate.select()
             release.countDown()
             rootAction.get(2, TimeUnit.SECONDS)
             assertEquals(0, starts.get())

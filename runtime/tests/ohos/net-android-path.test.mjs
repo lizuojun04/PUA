@@ -7,7 +7,6 @@ import { pathToFileURL } from 'node:url';
 import { installFetch } from '../../ohos/net/fetch.mjs';
 
 assert.ok(process.env.OHOS_TEST_BASE_PREFIX && process.env.OHOS_TEST_DSH_PREFIX, 'provide both unchanged and patched npm-ci verification trees');
-// The old environment switch must not enable a production Android branch.
 process.env.DSH_GO_OHOS_SIM = '1';
 assert.notEqual(globalThis[Symbol.for('dsh.go.ohos.sim')], true);
 Object.defineProperty(process, 'platform', { value: 'android' });
@@ -42,7 +41,6 @@ for (const [name, prefix] of [['base', process.env.OHOS_TEST_BASE_PREFIX], ['pat
       assert.equal(result.body.content, 'same behavior');
       assert.equal(proxyRouteFor(new URL('http://child.skip.invalid/')).proxied, false);
       assert.equal(proxyRouteFor(new URL('http://127.0.0.1/')).proxied, false);
-      // rc.1 main deliberately delegates all HTTP(S) addresses to the dispatcher.
       const direct = await provider.fetch({ url: `${proxyUrl}/direct` });
       assert.equal(direct.body.content, 'same behavior');
       assert.equal(seen.length, 2);

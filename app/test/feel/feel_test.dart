@@ -41,7 +41,6 @@ void main() {
     Feel.debugReset();
     Feel.tick();
     Feel.tap();
-    // Three beats: the strongest, once (the rhythm would need timers outliving the test).
     Feel.moment(Haptic.error, Cue.error);
     await pumpEventQueue();
     expect(flutter, [
@@ -123,8 +122,6 @@ void main() {
     });
     Feel.debugCacheDir = () async => cacheRoot;
 
-    // Pre-populate cached digest files with sentinel bytes so any unexpected
-    // rootBundle overwrite would be immediately visible.
     final soundsDir = Directory('${cacheRoot.path}/sounds')..createSync(recursive: true);
     final sentinel = <int>[0x53, 0x45, 0x4E, 0x54];
     for (final cue in Cue.values) {
@@ -150,7 +147,6 @@ void main() {
       for (final cue in Cue.values)
         if (cue != Cue.launch) cue.file,
     });
-    // Cached files were reused directly without reading or rewriting from rootBundle.
     expect(
       File('${soundsDir.path}/${Cue.launch.file}-${Feel.soundDigests[Cue.launch]}.wav').readAsBytesSync(),
       sentinel,
@@ -196,7 +192,6 @@ void main() {
     await restLoadStarted.future.timeout(const Duration(seconds: 5));
     expect(events, ['load-launch', 'load-rest-start']);
 
-    // A second cue while rest sounds are still loading also waits instead of playing early.
     Feel.cue(Cue.send);
     await pumpEventQueue();
     expect(events, ['load-launch', 'load-rest-start']);
@@ -231,7 +226,6 @@ void main() {
     Feel.debugTimedBeats = true;
     unawaited(Feel.launch());
     await tester.pump(const Duration(milliseconds: 2400));
-    // Into the water, out of it, the landing, the bead; the swells are nothing Flutter's own can play.
     expect(flutter, [
       'HapticFeedbackType.selectionClick',
       'HapticFeedbackType.lightImpact',
@@ -307,7 +301,6 @@ void main() {
   test('a launch sound not loaded in time is not played late', () async {
     SharedPreferences.setMockInitialValues({});
     Feel.debugReset();
-    // The platform never answers: the sounds never load.
     messenger.setMockMethodCallHandler(channel, (call) {
       native.add('${call.method} ${call.arguments}');
       return Completer<Object?>().future;
@@ -430,7 +423,6 @@ void main() {
   }
 
   group('a streaming reply, piece by piece', () {
-    /// The beat of each piece as it arrives.
     List<StreamBeat?> felt(List<String> pieces) {
       final texture = StreamTexture();
       var text = '';

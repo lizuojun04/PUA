@@ -1,4 +1,3 @@
-// Fixed metadata search and original-version verification. No model, Agent, Session or write.
 import {randomUUID} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {Temporal} from '@js-temporal/polyfill';
@@ -58,7 +57,6 @@ export function createFindDraftRunner({ctx, store}) {
   function clock(claim, controller) {
     const budget = new AbortController();
     const timers = [];
-    // The reserve is capped at the deadline, so both can run out together; the deadline is the real reason.
     const spent = () => stopped(claim.deadlineAtMs !== null && store.now() >= claim.deadlineAtMs
       ? 'deadline_expired' : 'execution_budget_exhausted');
     if (claim.reserveMs <= 0) budget.abort(spent());
@@ -77,7 +75,6 @@ export function createFindDraftRunner({ctx, store}) {
     for (const step of record.steps.filter(value => value.finishedAtMs === null)) {
       const claim = claimOf(record, step), selection = record.notes[String(step.taskRev)]?.selection;
       if (step.stepKey === 'readInputs' && selection) {
-        // This is pure settlement of durable observations. No re-enumeration or read.
         await store.finishFind(claim, {...findings(selection, step.taskRev, new Map(), 'verification_interrupted'), elapsedMs:null});
       } else {
         await store.finishStep(claim, {state:'unknown', reason:'scan_interrupted', result:null, elapsedMs:null});
@@ -112,7 +109,6 @@ export function createFindDraftRunner({ctx, store}) {
     let record = store.read(id);
     if (record.kind !== FIND_KIND || closed || !record.originalCreate || record.cancelRequested || done.has(record.state)) return;
     const rev = record.taskRev;
-    // Replaying the original create never re-scans a lost or completed original selection.
     if (stepAt(record, 'selectInputs')) return;
     if (record.agreement.afterExit !== 'continue') {await store.wait(id,rev,'foreground_control_unavailable');return;}
     let claim, timer;
@@ -124,8 +120,6 @@ export function createFindDraftRunner({ctx, store}) {
       const args = record.agreement.args, range = record.notes[String(rev)].dayRange;
       guard(id, rev, timer.signal, claim.reserveMs);
       const listing = await fs.dshGoListDrafts(store.folder(args.folderRef), {...range,extensions:args.extensions}, timer.signal);
-      // Even a late cancel/amend retains this already observed original batch. The next
-      // persisted read claim receives zero time if its agreement no longer permits IO.
       const selection = {...listing, entries:listing.entries.map(entry => ({...entry,sourceRef:randomUUID()})),
         scope:{...structuredClone(args),displayPath:listing.directory.target.displayPath,...range}};
       await store.finishFindSelection(claim, selection, duration(start));
@@ -141,7 +135,6 @@ export function createFindDraftRunner({ctx, store}) {
       } else if (!claim && record.taskRev === rev && !record.cancelRequested && !done.has(record.state)) {
         await store.stopPlan(id,rev,'failed',error.findReason ?? 'find_unavailable');
       }
-      // A failed persistence boundary stays unresolved for recovery; never invent a report.
     } finally {timer?.stop();}
   }
   async function work() {
@@ -150,7 +143,7 @@ export function createFindDraftRunner({ctx, store}) {
       const record=store.read(id);
       if (record.kind !== FIND_KIND) continue;
       const controller=new AbortController();active={id,rev:record.taskRev,controller};
-      try {await run(id,controller);} catch { /* Persisted claims remain explicit recovery evidence. */ }
+      try {await run(id,controller);} catch {  }
       finally {active=null;controller.abort();}
     }
   }

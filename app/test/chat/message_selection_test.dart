@@ -1,5 +1,3 @@
-// 选区朗读不把凭据交给语音：选中的一段属于密钥的部分去掉，按整条消息认。
-
 import 'package:dsh_app/ui/chat/widgets/message_selection.dart';
 import 'package:flutter_test/flutter_test.dart';
 

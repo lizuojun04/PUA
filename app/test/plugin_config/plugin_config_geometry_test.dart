@@ -1,9 +1,3 @@
-// Measured symmetry of a plugin's configuration page: the save bar's two
-// equal, mirrored buttons on the cards' gutter with the status centred over
-// them; the search capsule, the web row and the folded 「高级」 card on the
-// same column as the fields; and a narrow phone at large text that neither
-// overflows nor squeezes the buttons apart.
-
 import 'package:dsh_app/ui/plugins/config/plugin_config_page.dart';
 import 'package:dsh_app/ui/plugins/config/plugin_config_save_bar.dart';
 import 'package:dsh_app/ui/theme/theme.dart';

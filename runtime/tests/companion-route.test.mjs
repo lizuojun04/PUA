@@ -186,7 +186,6 @@ test('aborting a partial JSON request does not write or kill the HTTP server', a
       setImmediate(() => req.destroy());
     }));
   });
-  // The next request also makes any pending abort event observable to the server loop.
   const result = await f.request();
   assert.equal(result.status, 200);
   assert.equal(result.body.revision, 0);

@@ -1,5 +1,3 @@
-// Cached catalog replies belong to their requesting channel; query lifetime
-// belongs to the hub. No real agent, account or network service.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';

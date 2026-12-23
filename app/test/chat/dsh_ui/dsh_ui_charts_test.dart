@@ -1,8 +1,3 @@
-// The chart kinds model cards gained after v1 (scatter / bubble, radar,
-// gauge, heatmap, stacked bars and areas, a line over bars on its own axis):
-// lenient reading, plugin views kept as they were, glides between live
-// values, touch readouts, sizes and what the chart reads as.
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -20,8 +15,6 @@ DshUiView ok(Object? json) {
 
 DshUiChart chartOf(Object? json) => ok(json).nodes.whereType<DshUiChart>().single;
 
-/// The issue of [json] drawn as a placeholder (next to a text, so the view
-/// as a whole still draws).
 DshUiIssue broken(Object? json) {
   final root = ok({
     'type': 'stack',
@@ -107,7 +100,6 @@ void main() {
         [(170.0, 60.0, null, null), (180.0, 72.0, 3.0, null), (175.0, 66.0, 2.0, '小王')],
       );
 
-      // Points straight on the chart, or a series that is just its points.
       expect(
         chartOf({
           'type': 'chart',
@@ -214,7 +206,6 @@ void main() {
       });
       final g = chart.gauge!;
       expect((g.value, g.min, g.max, g.target, g.label), (72.0, 0.0, 100.0, 80.0, 'CPU'));
-      // 120 is clamped to the maximum, where the bad band already ends.
       expect(
         [for (final b in g.bands) (b.to, b.tone)],
         [(60.0, DshUiTone.good), (85.0, DshUiTone.warn), (100.0, DshUiTone.bad)],
@@ -225,7 +216,6 @@ void main() {
       expect(((reversed.root as DshUiChart).gauge!.min, (reversed.root as DshUiChart).gauge!.max), (0.0, 10.0));
       expect(reversed.issues.single.path, 'view.max');
       expect(broken({'type': 'chart', 'kind': 'gauge', 'value': 'lots'}).path, 'view.children[0].value');
-      // A min past 100 and no max: the arc still starts at that min.
       final high = ok({'type': 'chart', 'kind': 'gauge', 'value': 150, 'min': 200});
       expect(((high.root as DshUiChart).gauge!.min, (high.root as DshUiChart).gauge!.max), (200.0, 400.0));
       expect(high.issues, isEmpty);
@@ -233,7 +223,6 @@ void main() {
 
     test('a right-hand unit follows its series', () {
       String summary(Object json) => dshUiSummaryOf(jsonEncode(json));
-      // A line on the right listed first reads in the right-hand unit.
       expect(
         summary({
           'type': 'chart',
@@ -254,7 +243,6 @@ void main() {
         }),
         '[视图] 图表：a=5%',
       );
-      // Everything on the right is one axis, on the left, in its unit.
       final all = chartOf({
         'type': 'chart',
         'kind': 'line',
@@ -275,7 +263,6 @@ void main() {
       expect(ticks.first, lessThanOrEqualTo(1e15));
       expect(ticks.last, greaterThanOrEqualTo(1e15 + 10));
       expect(ticks.toSet(), hasLength(ticks.length));
-      // Everyday ticks are still tidy.
       expect(dshUiNiceTicks(0, 0.7), [0, 0.2, 0.4, 0.6, 0.8]);
     });
 
@@ -313,7 +300,6 @@ void main() {
       ]);
       expect(flat.rows, ['', '', '']);
 
-      // A year of days (7 × 53) fits; 30 × 20 does not.
       final year = chartOf({
         'type': 'chart',
         'kind': 'heatmap',
@@ -354,7 +340,6 @@ void main() {
       final line = ok(bars(stacked: true, kind: 'line'));
       expect((line.root as DshUiChart).stacked, isFalse);
       expect(line.issues.single.path, 'view.stacked');
-      // One series has nothing to stand on.
       expect(
         chartOf(
           bars(
@@ -392,7 +377,6 @@ void main() {
       expect(chart.dual, isTrue);
       expect(chart.unitRight, '%');
 
-      // Everything on the right is one axis on the left; hbars have one axis.
       final all = chartOf(
         bars(
           series: [
@@ -540,7 +524,6 @@ void main() {
         unit: '%',
         gauge: DshUiGauge(value: v),
       );
-      // Only the chart changes: the app around it stays as it is.
       final shown = ValueNotifier(gauge(40));
       addTearDown(shown.dispose);
       Widget view({bool reduced = false}) => host(
@@ -588,7 +571,6 @@ void main() {
   });
 
   testWidgets('the same data parsed again keeps the chart as it is', (tester) async {
-    // A streamed reply parses an unchanged chart into a new node each time.
     String source() => jsonEncode(bars(stacked: true));
     DshUiChart parsed() => (parseDshUiUncached(source()) as DshUiParsed).view.root as DshUiChart;
     final shown = ValueNotifier(parsed());
@@ -614,7 +596,6 @@ void main() {
     await tester.pump();
     expect(tester.binding.transientCallbackCount, 0);
     expect(find.text('合计'), findsOneWidget);
-    // Same geometry: nothing is measured or painted again.
     final after = tester.widget<CustomPaint>(painter('_XYPainter')).painter!;
     expect(after.shouldRepaint(before!), isFalse);
   });
@@ -637,7 +618,6 @@ void main() {
     await tester.pumpWidget(host(DshUiChartView(chart: chart)));
     final bar = painter('_HBarPainter');
     final width = tester.getSize(bar).width;
-    // Name, the two parts, then the total (7) right of the positive part.
     expect(
       bar,
       paints
@@ -671,7 +651,6 @@ void main() {
         return true;
       }),
     );
-    // a, 10, b, -10: the loss's number clears the name of its row.
     expect(texts, hasLength(4));
     expect(texts[3].$1, greaterThanOrEqualTo(texts[2].$2));
   });
@@ -731,7 +710,6 @@ void main() {
           [0, max],
         ],
       });
-      // Reduced motion: each draw shows its own bounds, not a glide.
       await tester.pumpWidget(host(DshUiChartView(chart: chart), reduced: true));
       Color? first;
       expect(
@@ -766,7 +744,6 @@ void main() {
   });
 
   group('a stacked area across zero', () {
-    /// The bands of a stacked area of [series] over two categories, in order.
     Future<List<Rect>> bands(WidgetTester tester, List<List<num>> series, {List<Path>? paths}) async {
       final chart = chartOf({
         'type': 'chart',
@@ -792,8 +769,6 @@ void main() {
     }
 
     testWidgets('each sign stacks on its own side of zero', (tester) async {
-      // A gain of 10, a loss of 15, a gain of 10: the second gain lies on
-      // the first, the loss hangs from zero.
       final [gain, loss, more] = await bands(tester, [
         [10, 10],
         [-15, -15],
@@ -802,7 +777,6 @@ void main() {
       final zero = gain.bottom;
       expect(loss.top, moreOrLessEquals(zero, epsilon: 0.5));
       expect(more.bottom, moreOrLessEquals(gain.top, epsilon: 0.5));
-      // 15 below zero is one and a half times the first gain's height.
       expect(loss.height, moreOrLessEquals(gain.height * 1.5, epsilon: 0.5));
     });
 
@@ -812,15 +786,12 @@ void main() {
         [10, -10],
         [5, 5],
       ], paths: paths);
-      // The swing goes from 10 above to 10 below zero, crossing halfway.
       final zero = swing.center.dy;
       final middle = swing.center.dx;
       final step = swing.height / 20;
       expect(rest.bottom, lessThanOrEqualTo(zero + 0.5), reason: 'nothing stacked on a loss');
-      // Where the swing crosses zero, what lies on it comes down to zero too.
       expect(paths[1].contains(Offset(middle, zero - step * 2)), isTrue);
       expect(paths[1].contains(Offset(middle, zero - step * 7)), isFalse);
-      // The swing's two halves: above zero before the crossing, below after.
       expect(paths[0].contains(Offset(middle - swing.width / 4, zero - step * 2)), isTrue);
       expect(paths[0].contains(Offset(middle - swing.width / 4, zero + step * 2)), isFalse);
       expect(paths[0].contains(Offset(middle + swing.width / 4, zero + step * 2)), isTrue);
@@ -846,7 +817,6 @@ void main() {
       expect(find.textContaining('5 cm', findRichText: true), findsOneWidget);
       expect(find.textContaining('5 kg', findRichText: true), findsOneWidget);
       expect(find.text('大小'), findsOneWidget);
-      // Far from any point: nothing.
       await tester.tapAt(box.topLeft + const Offset(40, 4));
       await tester.pump();
       expect(find.text('小王'), findsNothing);
@@ -866,7 +836,6 @@ void main() {
       });
       await tester.pumpWidget(host(DshUiChartView(chart: chart)));
       final box = tester.getRect(painter('_HeatPainter'));
-      // The second column of the first row: empty.
       await tester.tapAt(Offset(box.right - 20, box.top + 40));
       await tester.pump();
       expect(find.text('早 · 二'), findsOneWidget);

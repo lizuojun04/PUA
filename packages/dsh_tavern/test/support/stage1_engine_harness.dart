@@ -9,8 +9,6 @@ import 'package:test/test.dart';
 
 import 't24_engine_harness.dart';
 
-/// Production facade, files and SQLite. Only provider responses and dice are
-/// controlled; each test still enters through the public turn/tool APIs.
 class Stage1Harness {
   Stage1Harness._(this.root, this.model, this.config, this.engine, this.characterId, this.chatId, this.dice);
 

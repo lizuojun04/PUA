@@ -1,5 +1,3 @@
-// Standalone fd ownership smoke; Simulator shares this Mac's filesystem.
-// Build with build-fd.sh, then pass the already prepared f9d0bd3+ frameworks.
 import {spawn} from 'node:child_process';
 import {mkdirSync,writeFileSync,realpathSync} from 'node:fs';
 import {resolve,join,dirname} from 'node:path';

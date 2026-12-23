@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.selfcheck.TargetContract
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The exact accumulator consumed by Core.walk. These are not AccessibilityNodeInfo tests. */
 class SelfCheckTargetEvidenceTest {
     private val run = "12345678-1234-1234-1234-123456789012"
     private fun id(name: String) = TargetContract.viewId(Proto.APP_PACKAGE, name)

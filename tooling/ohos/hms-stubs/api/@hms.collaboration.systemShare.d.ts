@@ -1,4 +1,3 @@
-// Non-official HMS ShareKit stubs for caller type-checking only; final compatibility is governed by the real HMS SDK.
 import common from '@ohos.app.ability.common';
 import Want from '@ohos.app.ability.Want';
 declare namespace systemShare {

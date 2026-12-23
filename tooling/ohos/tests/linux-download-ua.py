@@ -63,7 +63,6 @@ checks.append({'case': 'Python constructs an explicit product UA',
                'pass': len(observed) == 1 and observed[0]['userAgent'] == 'pua-ohos-linux/1',
                'observation': observed})
 
-# Existing pinned inputs are read only: do not redownload, copy or modify them.
 lock = json.loads((PREPARE.parent / 'packages.lock.json').read_text())
 paths = ['diskimage-linux-riscv-2018-09-23.tar.gz', 'alpine-minirootfs-3.24.4-riscv64.tar.gz']
 paths += ['apks/' + row['filename'] for row in lock]
@@ -101,7 +100,7 @@ try:
                       ROOT / 'runtime/tests/ohos/linux-base-user-agent.test.mjs'], 'https-' + mode, env)
         checks.append({'case': 'actual production HTTPS/TLS/UA ' + mode, 'pass': result.returncode == 0})
 finally:
-    key.unlink(missing_ok=True)  # Test-only private key is not an evidence artifact.
+    key.unlink(missing_ok=True)
 
 passed = all(row['pass'] for row in checks)
 source_paths = [PREPARE, ROOT / 'runtime/ohos/linux/base-download.mjs', Path(__file__),

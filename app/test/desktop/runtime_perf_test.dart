@@ -138,7 +138,6 @@ void main() {
     var emissions = 0;
     container.listen(agentChatProvider, (_, _) => emissions++);
 
-    // Attach to codex/s1 via resume().
     final notifier = container.read(agentChatProvider.notifier);
     await notifier.resume(
       const AgentSessionSummary(id: 's1', cwd: '/work', title: 'Bench'),
@@ -147,7 +146,6 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     final baselineEmissions = emissions;
 
-    // Push 60 streaming delta frames in one burst.
     for (var i = 0; i < 60; i++) {
       server.pushEvents([
         {
@@ -158,7 +156,6 @@ void main() {
         },
       ]);
     }
-    // Wait for all 60 frames to arrive over loopback WebSocket and flush.
     for (var i = 0; i < 100; i++) {
       final text = container.read(agentChatProvider).items.whereType<AssistantChatItem>().single.text;
       if (text.length == 60) break;
@@ -170,7 +167,6 @@ void main() {
     final streamed = container.read(agentChatProvider).items.whereType<AssistantChatItem>().single;
     expect(streamed.text.length, 60);
 
-    // Terminal events flush immediately without waiting for the coalesce window.
     final beforeEnd = emissions;
     server.pushEvents([
       {
@@ -220,12 +216,10 @@ void main() {
     await tester.pump();
     expect(find.textContaining('4:32'), findsOneWidget);
 
-    // Advance virtual time while offstage: countdown must not tick or schedule rebuilds.
     now = now.add(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 5));
     expect(find.textContaining('4:32'), findsOneWidget);
 
-    // Bring onstage: timer resumes and updates countdown on the next 1s tick.
     enabled.value = true;
     await tester.pump();
     now = now.add(const Duration(seconds: 1));

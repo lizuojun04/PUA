@@ -78,12 +78,7 @@ Map<String, Object?> _directorSourceFromFacts(
       'groupMembers': [
         for (final member in group.members) {'characterId': member.characterId, 'muted': member.muted},
       ],
-    // Include every ancestor id to invalidate deletion/reparenting without
-    // comparing a later descendant's state with this immutable source.
     'path': [for (final node in history) node.message.nodeId],
-    // Older source ancestors may be represented by a saved summary. Keep
-    // their body/visibility revision in the eligibility hash without sending
-    // their complete text to the helper or comparing later descendants.
     'historyFingerprint': _directorHash([
       for (final node in history)
         {
@@ -270,8 +265,6 @@ class _DirectorJob {
   bool discarded = false;
 }
 
-/// Apply before constructing a request's existing ModelRequestContext, so
-/// native raw-usage observation still sees that outer context unchanged.
 ModelCancellation _gameplayRequestCancellation(
   TavernEngine engine,
   _GameplayAdmission? admission,
@@ -288,8 +281,6 @@ ModelCancellation _gameplayResourceRequestCancellation(
     ? original
     : _GameplayRequestCancellation(() => _gameplayResourcesCurrent(engine, capture), original);
 
-/// Native transport checks after its key await and before each send. Source
-/// changes also revoke the rest of an admitted request through its real token.
 final class _GameplayRequestCancellation extends ModelCancellation {
   _GameplayRequestCancellation(this.current, this.original);
   final bool Function() current;
@@ -345,9 +336,6 @@ class _DirectorCoordinator {
   bool get hasJobs => _queues.values.any((jobs) => jobs.isNotEmpty) || _preparations.isNotEmpty;
 
   Future<T> _prepareIO<T>(_DirectorJob job, Future<T> operation) {
-    // Cancellation stops using the result, but cannot abort filesystem IO.
-    // Keep the actual operation (not just its cancellation race) owned until
-    // completion so close, deletion and backup cannot race a late tidy/read.
     final tracked = engine._trackOperation(operation);
     final drained = tracked.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     _preparations[job] = drained;
@@ -495,8 +483,6 @@ class _DirectorCoordinator {
       final chat = engine._store.chat(turn.chat.id);
       final selection = engine._personas.resolve(personaId: chat.personaId);
       final settings = _personaSettings(engine._effectiveSettings(chat), selection);
-      // A global settings update need not cancel a main turn. Recheck the
-      // current effective switch before admitting a newly billable helper.
       if (!_enabled(settings) ||
           engine._mutations.containsKey(chat.id) ||
           engine._deletingCharacters.contains(chat.characterId)) {
@@ -536,8 +522,6 @@ class _DirectorCoordinator {
       if (count % every != 0) {
         return;
       }
-      // The frozen card keeps its original revision even if the user edited
-      // the live card while this main response was streaming.
       final job = _capture(
         chat.id,
         automatic: true,
@@ -553,8 +537,6 @@ class _DirectorCoordinator {
         job.issues.add(_directorIssue('invalid_director_every'));
       }
       _admit(job);
-      // This separate opt-in spends at most one extra request per due tick.
-      // Ordinary output owns the last queue slot when only one remains.
       if (_secretsEnabled(settings) && turn.directorCard != null) {
         final secret = _capture(
           chat.id,
@@ -574,8 +556,6 @@ class _DirectorCoordinator {
         }
       }
     } catch (_) {
-      // The main response is already committed and terminal. Its success
-      // cannot be undone by an optional background-trigger storage failure.
       _transientIssues[turn.chat.id] = [_directorIssue('director_trigger_failed')];
       changed(turn.chat.id);
     } finally {
@@ -682,9 +662,6 @@ class _DirectorCoordinator {
       job.issues.addAll([
         for (final missing in loaded.missing) _directorIssue('catalog_book_missing', id: missing['bookId'] as String?),
       ]);
-      // An older unprotected card can become protected while this job waits.
-      // Read that changed definition before deciding whether the legacy frozen
-      // input is still usable; a second edit during this read is unavailable.
       if ((_cardRevisions[job.characterId] ?? 0) != job.cardRevision &&
           !(job.gameplay?.secrets ?? _secretDefinition(job.card!)).defined &&
           !job.source.containsKey('secretRuntime')) {
@@ -725,8 +702,6 @@ class _DirectorCoordinator {
         try {
           final run = _directorRun(previous);
           final priorPolicy = previous.result['secretPolicy'];
-          // Unprotected ordinary notes keep their established inheritance.
-          // Any protected side requires both provenance and current knowledge.
           if ((job.gameplay == null &&
                   !previous.result.containsKey('effectiveConfigId') &&
                   priorPolicy == null &&
@@ -811,8 +786,6 @@ class _DirectorCoordinator {
       }
       result = _publish(job, output: output.toJson());
     } catch (error) {
-      // A provider can echo its input in an error body. Persist a category,
-      // plus only our fixed internal details, never arbitrary provider text.
       const safeDetails = {
         'cancelled',
         'director_character_missing',
@@ -883,7 +856,6 @@ class _DirectorCoordinator {
                     job.finishReason = reason;
                   case ModelText():
                   case ModelReasoning():
-                    // These channels are neither the direct output nor chat text.
                     if (finishes != 0) {
                       badTerminal = true;
                     }
@@ -906,8 +878,6 @@ class _DirectorCoordinator {
       }
       return accumulator.finish();
     } finally {
-      // A test/plugin client may ignore cancellation or return a cancel Future
-      // that never settles. No late callback can write through this receiver.
       if (!complete.isCompleted) {
         complete.complete();
       }
@@ -954,8 +924,6 @@ class _DirectorCoordinator {
     );
     if (!job.discarded && !engine._closed) {
       try {
-        // Deleting an individual source node keeps an unanchored audit, while
-        // sourceNodeId in the result still identifies the now-stale source.
         String? physical = job.nodeId;
         if (physical != null) {
           try {
@@ -997,8 +965,6 @@ class _DirectorCoordinator {
                     'version': 1, 'runId': job.id, 'source': 'director', 'status': 'pending',
                     'sourceKind': raw['sourceKind'], 'sourceNodeId': job.nodeId,
                     'sourceFingerprint': job.fingerprint, 'createdAt': now.toUtc().toIso8601String(),
-                    // Group routing authenticates this position even when the
-                    // host defines no executable card event rules.
                     if (job.eventCapability != null || job.group != null) 'outputIndex': i,
                     'name': events[i]['name'], 'data': events[i]['data'],
                     'eventTarget': ?eventTarget,
@@ -1110,9 +1076,6 @@ class _DirectorCoordinator {
     unawaited(_changes.close());
   }
 
-  // Simulation waits for the finite work admitted by its real turn. This
-  // does not cancel a helper or prove its ignored transport cancel drained;
-  // the simulation's recording client owns that separate original Future.
   Future<void> drainNaturally(String chatId) async {
     while (true) {
       final pending = <Future<void>>[
@@ -1133,7 +1096,6 @@ class _DirectorCoordinator {
       try {
         return engine._stateAt(chatId, chat.currentLeafId);
       } on StateError {
-        // An unreadable ancestry is unknown history, never an empty carrier.
         return null;
       }
     }
@@ -1143,8 +1105,6 @@ class _DirectorCoordinator {
     StoredCharacter? record;
     if (observedHistory?.referenced != true) {
       record = await engine._record(chat.characterId);
-      // A read may await IO while close has begun. Re-read the actual
-      // selection; a newly adopted reference must not fall back to that card.
       engine._ensureOpen();
       chat = engine._store.chat(chatId);
       observedState = readSaved();
@@ -1171,8 +1131,6 @@ class _DirectorCoordinator {
       try {
         return _personaSettings(engine._effectiveSettings(chat), selection);
       } catch (_) {
-        // Metadata can require the current state chain. An unreadable chain
-        // cannot be replaced by global/default settings or grant eligibility.
         issues.add(_directorIssue('director_settings_unavailable'));
         return null;
       }
@@ -1200,8 +1158,6 @@ class _DirectorCoordinator {
     final attempt = _transient[chatId] ?? (storedAttempt?.id == storedSuccess?.id ? success : decode(storedAttempt));
     var stale = storedSuccess != null;
     if (success != null) {
-      // The saved definition contains no complete historical prose card.
-      // It can interpret the ledger, but cannot prove a helper's full input.
       final reason = historical == null || historical.referenced
           ? 'director_source_unavailable'
           : currentData == null
@@ -1232,12 +1188,8 @@ class _DirectorCoordinator {
         return null;
       }
       try {
-        // A historical view can still expose its raw carrier and diagnostics.
-        // Missing current settings never grants automatic execution.
         return read(settings ?? const {});
       } catch (_) {
-        // An unavailable auxiliary view is not an empty or disabled ledger.
-        // Keep the main source diagnosis and report this read failure apart.
         issues.add(_directorIssue(issue));
         return null;
       }
@@ -1297,9 +1249,6 @@ class _DirectorCoordinator {
     _GameplayRuntime? gameplay,
   }) {
     try {
-      // Do not fetch a source, settings, secret proof or story state before
-      // the preceding gate: an unavailable later carrier is not an earlier
-      // path failure. Preview uses the same predicates on captured facts.
       final path = run.sourceKind == 'empty' ? const <String>[] : engine._store.ancestorIds(run.chatId, contextNodeId);
       final pathReason = _directorPathReason(run, contextNodeId, path);
       if (pathReason != null) {
@@ -1337,9 +1286,6 @@ class _DirectorCoordinator {
     }
     try {
       final run = _directorRun(stored);
-      // A first-root regenerate can have an empty prompt prefix, even while
-      // the selected path is empty. It starts fresh instead of resuming the
-      // saved empty-chat variables that an empty-source director captured.
       final reason = run.sourceKind == 'empty' && turn.kind == _TurnKind.regenerate
           ? 'director_source_not_on_path'
           : _eligibility(
@@ -1453,8 +1399,6 @@ String _directorMemoryId(String chatId) => 'dshgo:memory:$chatId';
       issues.add(_directorIssue('memory_expired', id: row.id));
       continue;
     }
-    // Native fields win over compatibility aliases. Never write this
-    // projection back to entry_json or allow entry text to rename its row.
     entries[row.id] = {
       ...entry,
       if (!entry.containsKey('key') && entry.containsKey('keywords')) 'key': entry['keywords'],
@@ -1515,7 +1459,6 @@ _rememberMemoryBookFromRows(String id, List<StoredRememberMemory> rows) {
     stWorldName: id,
     json: {'name': 'Remembered facts', 'entries': entries},
   );
-  // Only a real row projected into this exact book can own a memory reference.
   return (book: book, owners: {for (final entry in book.entries) entry.uid: book}, issues: issues);
 }
 
@@ -1599,8 +1542,6 @@ List<WorldInfoBook> _directorBooks(
   required String? requestedLeafId,
 }) {
   final prepared = turn.directorPrepared;
-  // Legacy eligibility is unchanged. Remembered facts also participate in an
-  // ordinary turn with no eligible director result, using its actual branch.
   final legacy = prepared != null && prepared.eligible
       ? _directorMemoryBook(engine, turn.chat.id, turn.at)
       : (book: null, issues: <Map<String, Object?>>[]);

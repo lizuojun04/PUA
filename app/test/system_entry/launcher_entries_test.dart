@@ -56,7 +56,6 @@ void main() {
       chat as OpenChatEntry;
       expect(chat.sessionId, 's1');
       expect(chat.host, const HostRef.ssh('box'));
-      // No host recorded: the phone's own engine.
       expect((LauncherEntry.parse({'kind': 'chat', 'sessionId': 's2'}) as OpenChatEntry).host, HostRef.local);
     });
 

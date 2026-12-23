@@ -4,14 +4,10 @@ import 'authoring.dart';
 import 'authoring_preview.dart';
 import 'scripts.dart' show TavernScriptCancellation;
 
-/// Only static markup is connected. This mode never runs preparation hooks,
-/// injection filters, live script callbacks or a model request.
 enum TavernAuthoringRenderMode { staticMarkup }
 
 enum TavernAuthoringRenderStatus { complete, unsupported, cancelled, superseded, failed }
 
-/// Caller choices. Candidates, media and capture identity are supplied by the
-/// engine from this exact saved revision, never accepted from the caller.
 final class TavernAuthoringRenderRequest {
   TavernAuthoringRenderRequest({
     required this.requestId,
@@ -50,9 +46,6 @@ final class TavernAuthoringRenderRequest {
   };
 }
 
-/// A detached resource delivered across the host boundary. Actual current raw
-/// and its old authority token are independent facts; the token does not
-/// attest to raw which has not been observed by a managed writer.
 final class TavernAuthoringCapturedResource {
   const TavernAuthoringCapturedResource({
     required this.target,
@@ -77,14 +70,9 @@ final class TavernAuthoringCapturedResource {
   final List<String> mediaRefs;
   final Map<String, Uint8List> media;
 
-  /// JSON belongs to this delivery. Local mutations cannot change the private
-  /// capture or another reader/render delivery.
   final Map<String, Object?>? document, candidate;
 }
 
-/// During openPreview, named dependencies may join this capture. After seal,
-/// already captured values remain readable; new dependencies are unsupported.
-/// Cancellation closes all reader admission. There is no path/network reader.
 abstract interface class TavernAuthoringCaptureReader {
   Future<TavernAuthoringCapturedResource> read(TavernAuthoringTarget target);
 }
@@ -104,8 +92,6 @@ final class TavernAuthoringHostCapture {
   final TavernAuthoringCaptureReader reader;
 }
 
-/// The engine creates this only after dependency capture has sealed. Rendering
-/// consumes these values and does not implicitly perform prompt preparation.
 final class TavernAuthoringHostRenderRequest {
   TavernAuthoringHostRenderRequest({
     required this.request,
@@ -118,9 +104,6 @@ final class TavernAuthoringHostRenderRequest {
   TavernAuthoringCapturedResource get resource => resources[request.physicalResourceId]!;
 }
 
-/// Actual capabilities of this new rendering domain. The byte limit is
-/// checked before decoding; decoded dimensions are checked after decoding.
-/// These limits are not a promise about the decoder's allocation budget.
 final class TavernAuthoringHostBinding {
   TavernAuthoringHostBinding({
     required this.hostEpoch,
@@ -137,9 +120,6 @@ final class TavernAuthoringHostBinding {
   final int maxImageBytes, maxPixelWidth, maxPixelHeight;
 }
 
-/// App-supplied independent renderer. This interface is not a sandbox: the App
-/// must disconnect live SDK/network capabilities and resolve only capture media.
-/// A failed open must clean up any domain for which no session was delivered.
 abstract interface class TavernAuthoringPreviewHost {
   Future<TavernAuthoringPreviewSession> openPreview(
     TavernAuthoringHostCapture capture,
@@ -150,20 +130,12 @@ abstract interface class TavernAuthoringPreviewHost {
 abstract interface class TavernAuthoringPreviewSession {
   TavernAuthoringHostBinding get binding;
 
-  /// Synchronously invalidated if the copied source environment changes before
-  /// seal. Changes after seal never redirect the isolated domain to live data.
   TavernScriptCancellation get sourceInvalidated;
   Future<TavernAuthoringRenderResult> render(TavernAuthoringHostRenderRequest request);
 
-  /// Idempotent. Success proves this domain and every returned callback Future
-  /// have ended. Failure means cleanup is unconfirmed, not a successful cancel.
-  /// A post-cleanup notification failure must be reported separately.
   Future<void> close();
 }
 
-/// Host results echo every identity, including errors. Only engine-accepted
-/// complete results carry a verified PNG/JPEG image. Bytes are detached and
-/// unmodifiable; HTML/source strings are not image results.
 final class TavernAuthoringRenderResult {
   TavernAuthoringRenderResult({
     required this.requestId,

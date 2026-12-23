@@ -410,8 +410,6 @@ void main() {
   test('DeepSeek top_p handles NaN and zero before nonfinite JSON normalization', () {
     const keys = ['temperature', 'top_p', 'presence_penalty', 'frequency_penalty'];
     const epsilon = 2.220446049250313e-16;
-    // Independent fixed-ST Number -> DeepSeek OR -> JSON expectations. The
-    // previous oracle incorrectly grouped NaN with Infinity for this field.
     for (final (label, value, generic, deepSeekTopP) in <(String, Object?, num?, num?)>[
       ('finite', 0.75, 0.75, 0.75),
       ('finite string', '0.25', 0.25, 0.25),

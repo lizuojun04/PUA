@@ -7,10 +7,6 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Keep the real public operation, process, pipes, log and error handling. The
-// spawn observer only exposes the real pipe so its read can fail at a known
-// boundary. Each chunk has already reached onOutput (and disk) before that
-// pipe is destroyed. No private collector is extracted or replaced.
 const cases = [
   { stream: 'stdout', fault: 'pipe' },
   { stream: 'stderr', fault: 'pipe' },
@@ -35,10 +31,6 @@ for (const scenario of cases) {
     const fd = stream === 'stdout' ? 1 : 2;
     const manifest = JSON.stringify({ name: 'utf8-error-profile', version: '1.0.0', dependencies: {}, dsh: { profile: { bundles: [] } } });
     await writeFile(join(dir, 'package.json'), manifest);
-    // A local listening handle keeps the process alive until the operation's
-    // own cancellation ends it. In the EOF case only the selected descriptor
-    // closes; the process and the other pipe stay alive. This checks that a
-    // tail callback failure still goes through the existing cancellation path.
     await writeFile(script, `import {createServer} from 'node:net';
 import {writeSync,closeSync} from 'node:fs';
 const hold=createServer();

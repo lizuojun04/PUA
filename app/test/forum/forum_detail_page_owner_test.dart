@@ -47,8 +47,6 @@ void main() {
           }
           if (request.url.path == '/t/7.json') {
             final fresh = ++topicReads > 1;
-            // Initial first page has 20/21 posts. After post 1 is deleted,
-            // the next topic reload contains 2..21, including a new revision of 21.
             return http.Response(
               jsonEncode({
                 'id': 7,

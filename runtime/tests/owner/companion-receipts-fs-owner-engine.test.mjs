@@ -1,4 +1,3 @@
-// Real Cordis, local FS and JSON task store; the execution owner must stay unused.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cp, mkdir, mkdtemp, rm, stat, symlink } from 'node:fs/promises';
@@ -33,7 +32,6 @@ test('receipt runner rejects a different real filesystem installed by its origin
   const replacement = new LocalFileSystem(replacementCtx, config);
   await mkdir(join(fixtureHome, 'documents'));
 
-  // Resolve the unchanged bridge's package imports against the verified prefix.
   const source = fileURLToPath(new URL('../../bridge/pua-bridge/', import.meta.url));
   const staged = join(fixtureHome, 'fixture-bridge');
   await mkdir(staged);
@@ -54,7 +52,6 @@ test('receipt runner rejects a different real filesystem installed by its origin
   } });
   store.attachRunner(runner);
 
-  // Use the providing fiber's public setter, without unloading the runner.
   ctx.set('fs', replacement);
   await runner.wake(body.taskId);
 

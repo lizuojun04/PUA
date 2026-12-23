@@ -1,8 +1,3 @@
-// The header clock's source: one conversation's active tasks from
-// `schedule/catalog`, read once the Host is ready, again on `schedule/changed`
-// and on a new ready generation; a failed read keeps the last tasks and isn't
-// retried.
-
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/header_schedule_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';

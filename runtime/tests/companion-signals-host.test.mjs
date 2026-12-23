@@ -1,6 +1,3 @@
-// Actual pinned Tools/Session/bash execution and real loopback HTTP/SSE routes.
-// The outer connection credential is a controlled transport boundary; this is
-// not a full Web Host, Android boot, OS sandbox, or real model invocation.
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { createServer, request } from 'node:http';
@@ -23,8 +20,6 @@ async function until(check) {
 function countSubscriptions(f) {
   const actual = f.ctx.tools.dshGoCompanionResults;
   const state = { started: 0, stopped: 0, callbacks: [] };
-  // Instrument subscription ownership only; all capture/finalize/commit and
-  // published values still use the real registry's private WeakMaps.
   f.ctx.tools.dshGoCompanionResults = Object.freeze({ ...actual, subscribe(callback) {
     state.started++; state.callbacks.push(callback);
     const stop = actual.subscribe(callback);
@@ -103,7 +98,6 @@ integration('capability does not subscribe; explicit actual HTTP SSE publishes o
   assert.equal((await http.json(ROOT, 'GET', 'Bearer unapproved')).status, 401);
   await f.execute('node --test success.test.mjs');
   assert.equal(subscriptions.started, 0, 'A run without consent does not attach the Host observer');
-  // No route needs to scan Session history to project a new committed result.
   f.agent.session.snapshotEvents = () => { throw new Error('A live summary must not read Session history'); };
   const stream = await http.stream();
   assert.deepEqual((await stream.next('companion/ready')).data, { v: 1, generation: cap.body.generation });

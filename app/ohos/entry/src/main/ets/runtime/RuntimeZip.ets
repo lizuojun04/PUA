@@ -1,7 +1,6 @@
 import util from '@ohos.util';
 import { RuntimeChannelError, RuntimeFile, RuntimeManifest, validateManifest } from './RuntimeCore';
 
-// Deliberately a bounded ZIP32 profile, not a general-purpose archive extractor.
 export interface RuntimeArchiveSource {
   length: number;
   read(offset: number, length: number): Promise<ArrayBuffer>;
@@ -58,8 +57,6 @@ function makeCrcTable(): Uint32Array {
   return table;
 }
 
-// The SHA256 check in RuntimeInstaller remains the content authority. ZIP CRC
-// additionally detects malformed archive metadata and the stored manifest.
 export function runtimeCrc32(bytes: Uint8Array, previous: number = 0): number {
   let crc = previous ^ 0xffffffff;
   for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
@@ -143,10 +140,6 @@ export class RuntimeZip {
     }
     if (cursor !== directorySize || nextHeader !== directoryOffset) invalid();
 
-    // Check every local header, including files that an incremental install will
-    // skip. There can be no hidden prefix, gaps, duplicate local records or extras.
-    // Headers are read a window at a time: ~12k separate reads held every start of
-    // the app on a phone for about 4 s.
     let window = new Uint8Array(0);
     let windowStart = 0;
     for (const entry of ordered) {

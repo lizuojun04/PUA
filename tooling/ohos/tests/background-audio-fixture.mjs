@@ -1,4 +1,3 @@
-// Observe the remote owner's renderer calls without starting native audio.
 export const audioCalls=[];
 const AudioState={STATE_PREPARED:1,STATE_RUNNING:2,STATE_STOPPED:3,STATE_PAUSED:4,STATE_RELEASED:5};
 export const audio={

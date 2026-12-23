@@ -9,7 +9,6 @@ const source = new URL('../scripts/e2e.mjs', import.meta.url);
 const usage = 'usage: node scripts/e2e.mjs <base-url> [--admin-key-file <file>]\n';
 let root: string;
 
-// Keep platform temp-directory symlinks separate from URL-encoding coverage.
 beforeEach(() => { root = realpathSync(mkdtempSync(join(tmpdir(), 'dshgo-e2e-cli-'))); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 

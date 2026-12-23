@@ -3,9 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
-/// Decode enough detail for BoxFit.cover at the physical display size.
-/// A cropped axis can exceed the display box; fitting both axes would blur the crop.
-/// Full-screen viewers keep their original provider so zoom still has full detail.
 ImageProvider imageForDisplay(
   ImageProvider image, {
   required double width,
@@ -50,13 +47,8 @@ class _CoverImage extends ImageProvider<_CoverImageKey> {
       return decode(
         buffer,
         getTargetSize: (int sourceWidth, int sourceHeight) {
-          // Keep native resolution when cover cannot shrink both axes. Passing
-          // neither dimension avoids the codec's floating-point single-axis math.
           if (width >= sourceWidth || height >= sourceHeight) return const ui.TargetImageSize();
 
-          // Both dimensions come from one rational cover scale. Round the other
-          // axis up by less than one pixel; exact ratios stay exact. This keeps
-          // the cover lower bound without stretching to an unrelated box ratio.
           if (width * sourceHeight >= height * sourceWidth) {
             return ui.TargetImageSize(width: width, height: (sourceHeight * width + sourceWidth - 1) ~/ sourceWidth);
           }
@@ -65,7 +57,6 @@ class _CoverImage extends ImageProvider<_CoverImageKey> {
       );
     });
     completer.addEphemeralErrorListener((error, stack) {
-      // The source provider can only evict its own key, not this wrapper's entry.
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
     });
     return completer;

@@ -1,7 +1,3 @@
-// Actual pinned Session/AgentRegistry/PresetRegistry/SystemPrompt/AgentLoop,
-// production bridge adapter/coordinator, actual direct DeepSeek serialization,
-// and bounded HTTP routes. Controller activation and permission selection are
-// controlled Host boundaries; this is not a complete Web Host or Android boot.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
@@ -33,8 +29,6 @@ async function http(t, f) {
     send(res, status, value) { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)); },
   });
   const server = createServer((req, res) => {
-    // Only this fixture's synthetic credential gates the route boundary.
-    // This does not exercise the actual WebServer/Connection authentication.
     if (req.headers.authorization !== AUTH) { req.resume(); res.writeHead(401); res.end('{}'); return; }
     void routes.handle(req, res, new URL(req.url, 'http://fixture.invalid').pathname);
   });
@@ -169,7 +163,6 @@ integration('an identical session id cannot substitute another actual Session ob
   const f = await fixture(t), { agent } = await f.createAgent('SESSION_OBJECT');
   const binding = await f.bind(agent.id), original = agent.session;
   const replacement = f.detachedSession(agent.id);
-  // Explicit controlled swap boundary; both values are actual pinned Sessions.
   agent.session = replacement;
   try {
     assert.equal((await f.coordinator.status(binding.bindingId)).status, 'retired');
@@ -188,8 +181,6 @@ integration('v1 clean checkpoints are refolded before a legacy persona record ca
   const key = 'dshGoCompanionRecallClean';
   const old = { [key]: { ver: 1, seq: events.at(-1).seq,
     val: { v: 1, sessionId: agent.id, eligible: true } } };
-  // Actual SessionData reads and restores the checkpoint. Only persistence
-  // bytes and the stale cache row are controlled; no replacement fold runs.
   let closes = 0;
   f.ctx.provide('sessionPersistence', { async open() { return {
     header: agent.session.header, inheritedEventCount: agent.session.inheritedEventCount,

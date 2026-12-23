@@ -1,6 +1,3 @@
-// Real app selection/provider lifecycle, SDK, Noise and loopback WebSockets.
-// Only delivery of the first raw Control socket is gated. No timer or sleep
-// triggers the switch; the guard below only bounds a broken test.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -23,8 +20,6 @@ import '../../../packages/dsh_remote/test/support/fake_rtc.dart';
 
 const _guard = Duration(seconds: 10);
 
-// These are plain async tests. Keep their real loopback HTTP/WS instead of
-// the widget binding's synthetic HTTP 400 response.
 class _LoopbackBinding extends AutomatedTestWidgetsFlutterBinding {
   @override
   bool get overrideHttpClient => false;
@@ -35,8 +30,6 @@ class _NoLocalConnection extends LocalConnectionController {
   Future<HostConnection?> build() async => null;
 }
 
-// Observe only frame types, never token-bearing payloads. Everything is
-// delegated to the actual dart:io socket, including its close handshake.
 class _ObservedSocket extends Stream<dynamic> implements WebSocket {
   _ObservedSocket(this.socket);
   final WebSocket socket;
@@ -95,8 +88,6 @@ class _ObservedSocket extends Stream<dynamic> implements WebSocket {
 
 class _FirstControlGate {
   _FirstControlGate() {
-    // A connector failure is still delivered to both its caller and observers.
-    // Attach an early handler so teardown can await it without an unhandled gap.
     delivered.future.ignore();
   }
 
@@ -128,8 +119,6 @@ class _FirstControlGate {
   }
 
   Future<void> closeSockets() async {
-    // Attempt every owned socket even when one close fails. Future.wait keeps
-    // the first failure while waiting for the other bounded cleanups.
     await Future.wait<void>([
       for (final observed in sockets) Future<void>.sync(() async => await observed.socket.close()).timeout(_guard),
     ]);
@@ -150,8 +139,6 @@ class _Fixture {
 
   static Future<_Fixture> start({required bool attach}) async {
     final server = await FakeRemoteServer.start();
-    // Register ownership immediately. The test runner executes every teardown
-    // in reverse order even after setup, assertions or an earlier cleanup fail.
     addTearDown(() => server.close().timeout(_guard));
     server.relayAttach = attach;
     final a = await FakeRemoteHost.start(server, name: 'A');
@@ -181,7 +168,6 @@ class _Fixture {
     );
     final secrets = app_secrets.MemorySecretStore();
     final backend = DshRemoteRelayBackend(secrets: secrets, account: account, direct: false);
-    // The override below does not run the production provider's disposer.
     addTearDown(() => backend.close().timeout(_guard));
     await backend.loginWithPassword(FakeRemoteServer.account, FakeRemoteServer.password);
     for (final host in await backend.listHosts()) {
@@ -286,8 +272,6 @@ void main() {
       final oldLink = fixture.container.read(hostLinkProvider(fixture.hostA))!;
       final oldCarrier = fixture.backend.account.activeClient!.remoteCarrier!;
 
-      // This is the real selection/disposal path, not concurrent direct
-      // calls to RemoteAccount.connectHost.
       await fixture.select(fixture.hostB);
       final current = await fixture.ready(fixture.hostB);
       await fixture.container.pump();
@@ -307,8 +291,6 @@ void main() {
       } on Object catch (error) {
         rpcError = error;
       }
-      // All observations are collected before the first behavioral
-      // assertion, so a red hello assertion does not hide B's RPC result.
       debugPrint(
         'RELAY_OWNER ${jsonEncode({'mode': mode, 'retiredClosed': oldCarrier.isClosed, 'lateFrameTypes': late.frameTypes, 'lateCloseCalls': late.closeCalls, 'currentPhase': current.client.remoteCarrier?.state?.phase.name, 'currentFailureCode': current.client.remoteCarrier?.lastFailure?.code, 'rpcSucceeded': rpcError == null})}',
       );

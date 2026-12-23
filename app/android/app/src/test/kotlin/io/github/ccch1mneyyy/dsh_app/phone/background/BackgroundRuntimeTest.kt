@@ -46,8 +46,6 @@ class BackgroundRuntimeTest {
         fun captured(element: Element = node, descriptionSafe: Boolean) = frame(listOf(
             BackgroundRuntime.Fact(element, true, false, false, dismissDescriptionSafe = descriptionSafe)))
             .formatted.elements.single()
-        // Normal screen() keeps this positive permission in a safe single-window context.
-        // detailedElements() for the same dispatch tree omits it by default.
         val published = captured(descriptionSafe = true)
         val dispatch = captured(descriptionSafe = false)
         assertNotEquals(published.fingerprint, dispatch.fingerprint)
@@ -216,12 +214,11 @@ class BackgroundRuntimeTest {
             assertNull(current.formatted.elements.single().description)
             assertFalse(BackgroundPolicy.needsConfirm(Proto.FLAG_CLICKABLE, "Skip", false, false))
         }
-        // An old peer never established this fact, even when its bounded tree is complete.
         val oldPeer = frame(listOf(BackgroundRuntime.Fact(raw.element, true, false, false)))
         assertTrue(oldPeer.complete)
         assertNull(LocalDismissCandidates.find(oldPeer))
         val extraWindow = frame(listOf(raw), singleWindow = false)
-        assertTrue(extraWindow.complete) // Privacy traversal alone does not emit the other window's candidates.
+        assertTrue(extraWindow.complete)
         assertNull(LocalDismissCandidates.find(extraWindow))
     }
 
@@ -357,7 +354,7 @@ class BackgroundRuntimeTest {
             condition = { checks++; ConditionCheck.Pending })
         assertEquals(listOf(250L, 250L, 100L), sleeps)
         assertEquals(2, reads)
-        assertEquals(3, checks) // Initial reply plus the two actual reads; none at the expired deadline.
+        assertEquals(3, checks)
         assertEquals(600L, result.waitMs)
         assertEquals(WaitedFor.TIMEOUT, result.waitedFor)
     }
@@ -541,8 +538,6 @@ class BackgroundRuntimeTest {
             assertTrue(BackgroundRuntime.validRequest(op, true, 1))
             assertTrue(BackgroundRuntime.validRequest(op, false, null))
         }
-        // An explicit condition can return immediately, so this capability cannot preserve
-        // the coordinate operation's mandatory original 250 ms post-injection allowance.
         for (op in listOf(null, Proto.OP_COORDINATE, Proto.OP_CREATE, Proto.OP_LAUNCH, Proto.OP_OBSERVE, Proto.OP_PROBE,
             Proto.OP_RELEASE, Proto.OP_PREVIEW)) {
             assertFalse(BackgroundRuntime.validRequest(op, true, 1))

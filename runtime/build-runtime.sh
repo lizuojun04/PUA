@@ -1,78 +1,43 @@
 #!/usr/bin/env bash
-# Builds the bundled Linux runtime for dsh-app (Ubuntu Base + Node.js + DeepSeek Harness,
-# run through Termux proot) for each Android ABI, entirely on an x86_64 Linux host without
-# executing any foreign-architecture code.
-#
-#   runtime/build-runtime.sh                 # both ABIs (x86_64 first)
-#   runtime/build-runtime.sh x86_64          # one ABI
-#   COMPRESS=gz runtime/build-runtime.sh     # .tar.gz instead of .tar.xz
-#   RUNTIME_LAYERS=1 runtime/build-runtime.sh # opt in to base + engine assets
-#   RUNTIME_OUT=/path runtime/build-runtime.sh   # stage outputs outside runtime/out (not packaged)
-#
-# The DSH tree is patched with runtime/patches/*.diff (pinned per DSH version in
-# runtime/patches/pins.json; an unvetted DSH version fails the build) and the pua-bridge
-# plugin (runtime/bridge/pua-bridge) is installed at /opt/pua/pua-bridge and loaded by
-# the `dsh web` overlay. Check both on the host with runtime/tests/run-guard-tests.sh
-# runtime/.work/x86_64/dsh-prefix, or end to end with runtime/test-host.sh.
-#
-# Outputs (consumed by app/android/app/build.gradle.kts flavors):
-#   runtime/out/<abi>/assets/runtime/rootfs-<abi>.tar.xz
-#     or base-<abi>.tar.xz + engine-<abi>.tar.xz when RUNTIME_LAYERS=1
-#   runtime/out/<abi>/assets/runtime/manifest.json      (versions, hashes, launch template)
-#   runtime/out/<abi>/assets/runtime/licenses/...
-#   runtime/out/<abi>/jniLibs/<abi>/lib{proot,proot-loader,talloc,android-shmem}.so
-#   runtime/out/<abi>/build-report.json                  (ELF audit, pruned files, warnings)
-#   runtime/out/<abi>/debug/<runtimeVersion>/...         (Node/ORT with DWARF; not packaged)
-#   runtime/out/manifest.json                            (index of all built ABIs)
-#
-# Idempotent: downloads are cached in runtime/.cache and verified on every run; the npm
-# trees are pinned by runtime/locks/dsh-<version>/package-lock.json and
-# runtime/locks/pnpm-<version>/package-lock.json (created on the first run, reused with
-# `npm ci` afterwards; pnpm's tarball integrity is additionally pinned below).
 set -euo pipefail
 
 HERE="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CACHE="$HERE/.cache"
 WORK="$HERE/.work"
-OUT="${RUNTIME_OUT:-$HERE/out}"   # the app build reads runtime/out; RUNTIME_OUT stages a build elsewhere
-RUNTIME_LAYERS="${RUNTIME_LAYERS:-0}"  # opt in until Android/host validation completes
+OUT="${RUNTIME_OUT:-$HERE/out}"
+RUNTIME_LAYERS="${RUNTIME_LAYERS:-0}"
 BASE_LAYER_CACHE="${BASE_LAYER_CACHE:-$CACHE/base-layers}"
 LOCKS="$HERE/locks"
 PY=(python3 -I "$HERE/lib/rtbuild.py")
 
-# ---- pinned inputs (override via environment; pinned hashes then must be updated too) ----
-RUNTIME_REVISION="${RUNTIME_REVISION:-r17}"  # DSH 0.3.0-rc.2 and Node 24.22.3
+RUNTIME_REVISION="${RUNTIME_REVISION:-r17}"
 DSH_VERSION="${DSH_VERSION:-0.3.0-rc.2}"
 NODE_VERSION="${NODE_VERSION:-24.22.3}"
-# pnpm runs DSH's plugin installs (pluginManager / `dsh plugin`); the version the DSH repo pins.
 PNPM_VERSION="${PNPM_VERSION:-11.28.5}"
-# dist.integrity of pnpm-$PNPM_VERSION.tgz, identical on registry.npmjs.org and npmmirror
 PNPM_INTEGRITY="${PNPM_INTEGRITY:-sha512-SEVj0wtMKtJ8tIqpT/KzAtvOvI/2vyiBbCWJiG4UbOf3bzVPO8GkOOb16XaMMCqgpvet2CMpA81M+BQmy8FNng==}"
 UBUNTU_VERSION="${UBUNTU_VERSION:-24.04.5}"
 PROOT_VERSION="5.1.107.105"
 TALLOC_VERSION="2.5.0"
 SHMEM_VERSION="0.7"
-UBUNTU_EXTRA="${UBUNTU_EXTRA:-tzdata ca-certificates git}"   # extra noble debs (+ dependency closure)
+UBUNTU_EXTRA="${UBUNTU_EXTRA:-tzdata ca-certificates git}"
 PYTHON_VERSION="${PYTHON_VERSION:-3.12.15}"
-PBS_RELEASE="${PBS_RELEASE:-20261021}"    # astral-sh/python-build-standalone release tag
-COMPRESS="${COMPRESS:-xz}"          # xz | gz
-XZ_PRESET="${XZ_PRESET:-6}"         # 8 MiB dictionary: modest memory for xz-java on phones
-XZ_THREADS="${XZ_THREADS:-4}"       # xz 5.8.1 -6, 136704-byte sample: -T1=408 B, -T2/-T4=416 B; threads can change bytes
-PRUNE_DEV_METADATA="${PRUNE_DEV_METADATA:-1}"   # drop *.map / *.d.ts from node_modules
-SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1767225600}"  # 2026-01-01T00:00:00Z, fixed tar mtimes
+PBS_RELEASE="${PBS_RELEASE:-20261021}"
+COMPRESS="${COMPRESS:-xz}"
+XZ_PRESET="${XZ_PRESET:-6}"
+XZ_THREADS="${XZ_THREADS:-4}"
+PRUNE_DEV_METADATA="${PRUNE_DEV_METADATA:-1}"
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1767225600}"
 
 UBUNTU_MIRROR="https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntu-base/releases/24.04/release"
 NODE_MIRROR="https://npmmirror.com/mirrors/node"
 NPM_REGISTRY="https://registry.npmmirror.com"
 TERMUX_REPO="https://packages.termux.dev/apt/termux-main"
-UBUNTU_ARCHIVE_AMD64="https://mirrors.tuna.tsinghua.edu.cn/ubuntu"        # InRelease verified with gpgv
+UBUNTU_ARCHIVE_AMD64="https://mirrors.tuna.tsinghua.edu.cn/ubuntu"
 UBUNTU_ARCHIVE_ARM64="https://mirrors.tuna.tsinghua.edu.cn/ubuntu-ports"
 UBUNTU_DEB_FALLBACK="https://launchpad.net/ubuntu/+archive/primary/+files"
 PBS_OFFICIAL="https://github.com/astral-sh/python-build-standalone/releases/download"
 PBS_MIRROR="https://registry.npmmirror.com/-/binary/python-build-standalone"
 
-# sha256 pins, cross-checked against cdimage.ubuntu.com / nodejs.org / the Termux Packages
-# index. Unpinned version overrides still resolve the upstream checksum metadata.
 declare -A PIN=(
   [ubuntu-base-24.04.5-base-arm64.tar.gz]=a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2
   [ubuntu-base-24.04.5-base-amd64.tar.gz]=e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86
@@ -86,7 +51,6 @@ declare -A PIN=(
   [libandroid-shmem_0.7_x86_64.deb]=ffa9e4c87467b158b148d0ff92dda796aa038276c2075af3269cdcdb06f25797
   [cpython-3.12.15+20261021-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz]=b4567aa5a11f51b540c4dfd9e082ebf23e554f8ac17b85caa6cea23e83693394
   [cpython-3.12.15+20261021-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz]=6d7521138fd33afddc1ccd08abb007d9a2829e38117c2576f9efdc0ec73ce772
-  # GPL-2.0 source of the proot binary (same archive Termux's build recipe pins); used for COPYING.
   [proot-v5.1.107.105.zip]=d41ccba799f2998b19f13b89cf1bcc756cdd1f264f8d74f41fbf6bcf77990971
 )
 
@@ -100,20 +64,17 @@ for tool in curl sha256sum python3 tar xz; do
   command -v "$tool" >/dev/null || die "missing host tool: $tool"
 done
 
-RUNTIME_INPUT_STORE_URL="${RUNTIME_INPUT_STORE_URL:-}"  # explicit HTTPS or local file:// CAS directory
+RUNTIME_INPUT_STORE_URL="${RUNTIME_INPUT_STORE_URL:-}"
 case "$RUNTIME_INPUT_STORE_URL" in
   ""|https://*|file:///*) ;;
   *) die "RUNTIME_INPUT_STORE_URL must be an HTTPS or absolute file:// URL" ;;
 esac
 
-# fetch URL DEST [expected-sha256] [fallback-url]: verified cache, origin, then retained bytes.
 fetch() {
   local url="$1" dest="$2" want="${3:-}"
   mkdir -p "$(dirname "$dest")" || die "cannot create download directory for $dest"
   if [[ -f "$dest" && -n "$want" && "$(sha256 "$dest")" == "$want" ]]; then return 0; fi
   if [[ -f "$dest" && -z "$want" ]]; then return 0; fi
-  # Handle transport failure here: callers include command substitutions, where
-  # errexit is disabled, and a conditional fetch call would disable it too.
   local candidate fetched=0 retained=""
   if [[ -n "$want" && -n "$RUNTIME_INPUT_STORE_URL" ]]; then
     retained="${RUNTIME_INPUT_STORE_URL%/}/sha256-$want"
@@ -144,10 +105,7 @@ pin_of() {
   if [[ -n "${PIN[$name]:-}" ]]; then printf '%s' "${PIN[$name]}"; fi
 }
 
-# ---------------------------------------------------------------------------
-# inputs
-# ---------------------------------------------------------------------------
-ubuntu_base() {  # $1 = ubuntu arch; echoes path
+ubuntu_base() {
   local arch="$1" name="ubuntu-base-${UBUNTU_VERSION}-base-$1.tar.gz"
   local dir="$CACHE/ubuntu/$UBUNTU_VERSION"
   local pin; pin="$(pin_of "$name")"
@@ -160,7 +118,7 @@ ubuntu_base() {  # $1 = ubuntu arch; echoes path
   printf '%s' "$dir/$name"
 }
 
-node_dist() {  # $1 = node arch (arm64|x64); echoes path
+node_dist() {
   local name="node-v${NODE_VERSION}-linux-$1.tar.xz" dir="$CACHE/node/v$NODE_VERSION"
   local pin; pin="$(pin_of "$name")"
   if [[ -z "$pin" ]]; then
@@ -172,16 +130,14 @@ node_dist() {  # $1 = node arch (arm64|x64); echoes path
   printf '%s' "$dir/$name"
 }
 
-termux_deb() {  # $1 = package, $2 = version, $3 = termux arch; echoes path
+termux_deb() {
   local pkg="$1" ver="$2" arch="$3" name="$1_$2_$3.deb"
   local dest="$CACHE/termux/$name" pin; pin="$(pin_of "$name")"
   local file
   if [[ -n "$pin" ]]; then
-    # Debian pool convention: lib* uses four characters, other names use one.
     local pool="${pkg:0:1}"; [[ "$pkg" != lib* ]] || pool="${pkg:0:4}"
     file="pool/main/$pool/$pkg/$name"
   else
-    # Unknown overrides still resolve path + hash from the original Packages index.
     local idx="$CACHE/termux/Packages-$arch"
     fetch "$TERMUX_REPO/dists/stable/main/binary-$arch/Packages" "$idx.new" && mv "$idx.new" "$idx"
     local rec; rec="$(awk -v RS= -v p="$pkg" -v v="$ver" \
@@ -193,12 +149,7 @@ termux_deb() {  # $1 = package, $2 = version, $3 = termux arch; echoes path
   printf '%s' "$dest"
 }
 
-# Extra Ubuntu noble packages (tzdata, ca-certificates, git and their dependency closure).
-# Chain of trust: InRelease of noble / noble-updates / noble-security verified with gpgv against
-# ubuntu-archive-keyring.gpg from the checksum-verified Ubuntu Base tarball -> Packages.xz hash
-# -> each .deb hash. The resolved set is pinned in runtime/locks/ubuntu-noble-<arch>.json
-# (re-resolve with UPDATE_DEB_LOCK=1).
-ubuntu_extra_debs() {  # $1 = ubuntu arch, $2 = verified base tarball; echoes deb paths, one per line
+ubuntu_extra_debs() {
   local arch="$1" base="$2" lock="$LOCKS/ubuntu-noble-$1.json" mirror
   [[ "$arch" == amd64 ]] && mirror="$UBUNTU_ARCHIVE_AMD64" || mirror="$UBUNTU_ARCHIVE_ARM64"
   if [[ ! -f "$lock" || "${UPDATE_DEB_LOCK:-0}" == 1 ]] || \
@@ -229,19 +180,15 @@ PYEOF
     "${PY[@]}" resolve-debs --base "$base" --arch "$arch" "${idx[@]}" --want $UBUNTU_EXTRA --out "$lock" >&2
   fi
   local name file sum
-  # pipefail must carry lock-reader errors to the caller, including after output.
   python3 -I -c 'import json,sys; [print(p["filename"], p["sha256"]) for p in json.load(open(sys.argv[1]))["packages"]]' "$lock" |
   while read -r file sum; do
     name="$(basename "$file")"
-    # Superseded versions can leave the mirror; keep the locked bytes and hash.
     fetch "$mirror/$file" "$CACHE/ubuntu/debs/$name" "$sum" "$UBUNTU_DEB_FALLBACK/$name"
     printf '%s\n' "$CACHE/ubuntu/debs/$name"
   done
 }
 
-# Relocatable CPython (python-build-standalone, install_only_stripped). Checksums come from the
-# checked-in pins, or SHA256SUMS on GitHub for an unpinned version override.
-python_dist() {  # $1 = aarch64|x86_64; echoes path
+python_dist() {
   local name="cpython-${PYTHON_VERSION}+${PBS_RELEASE}-$1-unknown-linux-gnu-install_only_stripped.tar.gz"
   local dir="$CACHE/python/$PBS_RELEASE" pin; pin="$(pin_of "$name")"
   if [[ -z "$pin" ]]; then
@@ -254,12 +201,10 @@ python_dist() {  # $1 = aarch64|x86_64; echoes path
   printf '%s' "$dir/$name"
 }
 
-# Node used to run npm on the build host (the official x64 build; never the foreign one).
 host_npm() {
   if [[ "$(uname -m)" == "x86_64" ]]; then
     local tarball; tarball="$(node_dist x64)"
     local dir="$CACHE/host-node/node-v${NODE_VERSION}-linux-x64"
-    # node can exist before the rest of an interrupted extraction is complete.
     if [[ ! -x "$dir/bin/node" || ! -f "$dir/.complete" ]]; then
       rm -rf "$dir" || die "cannot clear incomplete host Node cache $dir"
       mkdir -p "$CACHE/host-node" || die "cannot create host Node cache"
@@ -273,11 +218,7 @@ host_npm() {
   fi
 }
 
-# ---------------------------------------------------------------------------
-# DSH npm tree
-# ---------------------------------------------------------------------------
-# npm flags for a host-side install into a prefix (no user/global config, no scripts).
-npm_prefix_flags() {  # $1 = npm cpu, $2 = prefix dir; sets the caller's npm_flags array
+npm_prefix_flags() {
   : > "$WORK/empty-user-npmrc"; : > "$WORK/empty-global-npmrc"
   npm_flags=(
     --prefix "$2" --cpu="$1" --os=linux --libc=glibc
@@ -287,7 +228,7 @@ npm_prefix_flags() {  # $1 = npm cpu, $2 = prefix dir; sets the caller's npm_fla
   )
 }
 
-warm_npm_cache() {  # $1 = host npm bin dir, $2 = pinned lock; updates caller's npm_flags
+warm_npm_cache() {
   [[ -n "$RUNTIME_INPUT_STORE_URL" ]] || return 0
   PATH="$1:$PATH" python3 -I "$HERE/lib/input_store.py" warm-npm \
     --repo "$HERE/.." --lock "$2" --store "$CACHE/input-store" \
@@ -297,7 +238,7 @@ warm_npm_cache() {  # $1 = host npm bin dir, $2 = pinned lock; updates caller's 
   npm_flags+=(--offline)
 }
 
-install_dsh() {  # $1 = npm cpu, $2 = prefix dir
+install_dsh() {
   local cpu="$1" prefix="$2" bin; bin="$(host_npm)"
   local lockdir="$LOCKS/dsh-$DSH_VERSION"
   rm -rf "$prefix"; mkdir -p "$prefix"
@@ -310,9 +251,6 @@ install_dsh() {  # $1 = npm cpu, $2 = prefix dir
   else
     log "npm install @deepseek-ai/dsh@$DSH_VERSION (cpu=$cpu) — first run, will pin the lock"
     PATH="$bin:$PATH" npm install "${npm_flags[@]}" --save-exact "@deepseek-ai/dsh@$DSH_VERSION"
-    # npm nests an exact-pinned dependency in every dependent when another version wins the top
-    # level (0.2.1-rc.2: 50 copies of zod 4.4.3, ~26k files). Pin those as direct dependencies so
-    # one copy is hoisted, then reinstall.
     local -a hoist=(); mapfile -t hoist < <("${PY[@]}" hoist-candidates "$prefix/package-lock.json")
     if [[ ${#hoist[@]} -gt 0 ]]; then
       log "hoisting duplicated exact dependencies: ${hoist[*]}"
@@ -328,8 +266,7 @@ install_dsh() {  # $1 = npm cpu, $2 = prefix dir
   [[ "$got" == "$DSH_VERSION" ]] || die "installed dsh $got != $DSH_VERSION"
 }
 
-# The bridge has a separate exact lock; optional native canvas is never installed.
-install_bridge() {  # $1 = npm cpu, $2 = private npm prefix, $3 = staged bridge
+install_bridge() {
   local cpu="$1" prefix="$2" output="$3" bin; bin="$(host_npm)"
   local source="$HERE/bridge/pua-bridge"
   rm -rf "$prefix" "$output"; mkdir -p "$prefix"
@@ -340,9 +277,7 @@ install_bridge() {  # $1 = npm cpu, $2 = private npm prefix, $3 = staged bridge
   python3 -I "$HERE/lib/bridge_dependencies.py" --prefix "$prefix" --out "$output"
 }
 
-# pnpm for the guest (zero dependencies, plain JS). Same lock-then-`npm ci` scheme as DSH; the
-# lock's integrity must equal PNPM_INTEGRITY, so a regenerated lock cannot swap the tarball.
-install_pnpm() {  # $1 = npm cpu, $2 = prefix dir
+install_pnpm() {
   local cpu="$1" prefix="$2" bin; bin="$(host_npm)"
   local lockdir="$LOCKS/pnpm-$PNPM_VERSION"
   rm -rf "$prefix"; mkdir -p "$prefix"
@@ -375,9 +310,6 @@ sys.exit(0 if ok else 1)
 PYEOF
 }
 
-# ---------------------------------------------------------------------------
-# per-ABI build
-# ---------------------------------------------------------------------------
 build_abi() {
   local abi="$1" ubuntu_arch node_arch npm_cpu termux_arch elf_name
   case "$abi" in
@@ -394,7 +326,7 @@ build_abi() {
   local base node proot_deb talloc_deb shmem_deb proot_src
   base="$(ubuntu_base "$ubuntu_arch")"
   node="$(node_dist "$node_arch")"
-  ubuntu_extra_debs "$ubuntu_arch" "$base" > "$work/extra-debs.txt"   # set -e aborts on any failure inside
+  ubuntu_extra_debs "$ubuntu_arch" "$base" > "$work/extra-debs.txt"
   local -a extra_debs=(); mapfile -t extra_debs < "$work/extra-debs.txt"
   [[ ${#extra_debs[@]} -gt 0 ]] || die "Ubuntu package resolution produced nothing"
   local python; python="$(python_dist "$termux_arch")"
@@ -404,7 +336,6 @@ build_abi() {
   proot_src="$CACHE/termux/proot-v$PROOT_VERSION.zip"
   fetch "https://github.com/termux/proot/archive/v$PROOT_VERSION.zip" "$proot_src" "$(pin_of "proot-v$PROOT_VERSION.zip")"
 
-  # -- jniLibs: Termux binaries, renamed lib*.so so the package manager extracts them --
   local debx="$work/debs"; rm -rf "$debx"
   local d
   for d in "$proot_deb" "$talloc_deb" "$shmem_deb"; do "${PY[@]}" deb-extract "$d" "$debx"; done
@@ -415,7 +346,6 @@ build_abi() {
   cp "$tprefix/lib/libandroid-shmem.so"    "$jni/libandroid-shmem.so"
   local orig_proot orig_talloc
   orig_proot="$(sha256 "$jni/libproot.so")"; orig_talloc="$(sha256 "$jni/libtalloc.so")"
-  # APKs can only carry lib*.so, so the DT_NEEDED/SONAME "libtalloc.so.2" becomes "libtalloc.so".
   "${PY[@]}" patch-dynstr "$jni/libproot.so" libtalloc.so.2 libtalloc.so >&2
   "${PY[@]}" patch-dynstr "$jni/libtalloc.so" libtalloc.so.2 libtalloc.so >&2
   chmod 0755 "$jni"/*.so
@@ -447,7 +377,6 @@ for name, (pkg, ver, deb, inner, patch, orig) in src.items():
     }
 json.dump(res, open(out, "w"), indent=2)
 PYEOF
-  # licenses for the native bits
   python3 -I - "$proot_src" "$assets/licenses/proot-COPYING.txt" <<'PYEOF'
 import sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
@@ -457,7 +386,6 @@ PYEOF
   cp "$debx/data/data/com.termux/files/usr/share/doc/libandroid-shmem/copyright" "$assets/licenses/libandroid-shmem-copyright.txt"
   sed -n '1,/\*\//p' "$tprefix/include/talloc.h" > "$assets/licenses/libtalloc-notice.txt"
 
-  # -- DSH --
   local prefix="$work/dsh-prefix"
   install_dsh "$npm_cpu" "$prefix"
   log "patching DSH (runtime/patches, pinned for $DSH_VERSION)"
@@ -470,7 +398,6 @@ PYEOF
   local pnpm_prefix="$work/pnpm-prefix"
   install_pnpm "$npm_cpu" "$pnpm_prefix"
 
-  # -- runtimeVersion: hash of every input + the recipe itself --
   local lockfile="$LOCKS/dsh-$DSH_VERSION/package-lock.json"
   local pnpm_lockfile="$LOCKS/pnpm-$PNPM_VERSION/package-lock.json"
   local inputs_sha
@@ -479,7 +406,6 @@ PYEOF
       sha256 "$base"; sha256 "$node"; sha256 "$python"; sha256sum "${extra_debs[@]}" | cut -d' ' -f1
       sha256 "$proot_deb"; sha256 "$talloc_deb"; sha256 "$shmem_deb"
       sha256 "$lockfile"; sha256 "$pnpm_lockfile"; sha256 "$HERE/lib/bridge_dependencies.py"
-      # Preserve the reviewed pre-OHOS Android identity; changed Android inputs still invalidate it.
       python3 -I "$HERE/lib/android_recipe.py" --dsh-version "$DSH_VERSION"
     } | sha256sum | cut -c1-12 )"
   local runtime_version="${RUNTIME_REVISION}-dsh${DSH_VERSION}-node${NODE_VERSION}-ubuntu${UBUNTU_VERSION}-${inputs_sha}"
@@ -488,7 +414,6 @@ PYEOF
     "$runtime_version" "$abi" "$DSH_VERSION" "$NODE_VERSION" "$PNPM_VERSION" "$UBUNTU_VERSION" "$PROOT_VERSION" \
     "$(cat "$work/dsh-patches.json")" "$bridge_version")"
 
-  # -- rootfs archive --
   local -a archives=("$assets/rootfs-$abi.tar.$COMPRESS")
   local -a archive_args=(--out "${archives[0]}")
   if [[ "$RUNTIME_LAYERS" == 1 ]]; then
@@ -510,7 +435,6 @@ PYEOF
   "${PY[@]}" manifest --abi "$abi" --report "$out/build-report.json" --jnilibs "$work/jnilibs.json" \
     --versions "$versions" --out "$assets/manifest.json" >&2
 
-  # -- verification: every jniLib and every ELF in the rootfs must match the ABI --
   local f bad=0
   for f in "$jni"/*.so; do
     file -b "$f" | grep -q "$elf_name" || { log "ABI mismatch: $f: $(file -b "$f")"; bad=1; }

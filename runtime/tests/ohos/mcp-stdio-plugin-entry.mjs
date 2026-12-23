@@ -1,5 +1,3 @@
-// Real Cordis MCP plugin + current production routing and byte protocol.
-// The owner/native session/guest-kernel edges are explicit host fixtures.
 import assert from 'node:assert/strict';
 import { appendFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile, readdir, copyFile } from 'node:fs/promises';
@@ -82,9 +80,6 @@ try {
   const load = name => import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai', name, 'lib/index.js')));
   const [{ Context }, { SystemPrompt }, { ToolRuntime }, { SubprocessRuntime }, mcp] =
     await Promise.all(['cordis', 'dsh-system-prompt', 'dsh-tools', 'dsh-subprocess', 'dsh-mcp-client'].map(load));
-  // The ordinary Cordis provider seam carries the fixture installation owner.
-  // Actual routing/facade methods are delegated unchanged; MCP/SDK methods are
-  // never replaced, and no Node built-in is globally redirected.
   class FixtureSubprocess extends SubprocessRuntime {
     constructor(context) {
       super(context); this.backend = router; this.capabilities = router.capabilities;
@@ -116,8 +111,6 @@ try {
   report.mainJob = main.id;
   for (const text of ['第一条：雪', 'second request before EOF']) {
     const value = await tool.execute({ text }, { signal: new AbortController().signal });
-    // createExecutor projects successful MCP responses to the ToolRuntime
-    // content vocabulary; isError:false is not a field of that public value.
     assert.deepEqual(value, { content: [{ type: 'text', text }] });
     assert.equal(main.inputEnded, false);
     assert.equal(main.close, null);

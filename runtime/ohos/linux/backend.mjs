@@ -4,8 +4,6 @@ import { statSync } from 'node:fs';
 import { LinuxController, failure, offset } from './controller.mjs';
 import { GuestInput, GuestOutput } from './streams.mjs';
 import { loadLinuxNative } from './native-session.mjs';
-// Dependencies are composed beside the existing process runtime, not beside
-// this optional provider. Use that fixed package context and its public export.
 const requireProcess = createRequire(new URL('../process/runtime.mjs',import.meta.url));
 const { OutputCollector } = requireProcess('@deepseek-ai/dsh-subprocess-local/output');
 const deferred=()=>{const value=Promise.withResolvers();value.promise.catch(()=>{});return value;};
@@ -24,18 +22,14 @@ export class LinuxRuntimeBackend {
     if(typeof configPath!=='string'||!isAbsolute(configPath)||configPath.includes('\0')||!/^[a-f0-9]{64}$/.test(epoch))throw new TypeError('Trusted native config and private epoch are required');
     if(!Number.isFinite(closeTimeoutMs)||closeTimeoutMs<=0||closeTimeoutMs>2147483647)throw new TypeError('Invalid guest close timeout');
     this.closeTimeoutMs=closeTimeoutMs;
-    // Tags of the App directories this VM booted with; jobs may mount only these.
     this.#exports=new Set(exports);
     this.temporaryRoot=temporaryRoot;this.onSpillFailure=onSpillFailure;this.opened=this.#opened.promise;
-    // Explicit owner-only seam for protocol tests; never argv/env/SIM selected.
     const createSession=internals.createSession??(path=>loadLinuxNative({nativeLibraryDirectory}).create(path));
     this.#session=createSession(configPath);
     this.#controller=new LinuxController(this.#session.socket,epoch);
     this.#controller.on('frame',frame=>this.#frame(frame));
     this.#controller.on('fault',error=>this.#quarantine(error));
   }
-  // A historical wire fact alone is not a clean checkpoint. Owners must use
-  // successful dispose() plus actual native retirement, never this after catch.
   get guestClose(){return this.#guestClose;}
   prepare(_argv,_policy,signal){signal?.throwIfAborted();throw failure('ERR_OHOS_BACKEND_CONFINEMENT','Linux guest does not yet provide authorized workspace mounts or read-only confinement; no execution ticket was issued');}
   async resolveExecutable(command,_env,signal){signal?.throwIfAborted();if(typeof command!=='string'||!command||command.includes('\0')||(!isAbsolute(command)&&command.includes('/')))throw new TypeError('Invalid guest command');return command;}
@@ -135,8 +129,6 @@ export class LinuxRuntimeBackend {
     if(this.#failure)return;const error=failure('ERR_OHOS_LINUX_UNKNOWN','Guest completion/resource state is unknown; owner remains quarantined');error.cause=cause;
     this.#failure=error;this.closed=true;this.state='quarantined';this.#opened.reject(error);this.#closedFrame.reject(error);
     for(const job of this.#jobs.values()){clearTimeout(job.cancelTimer);job.unknown=true;job.spec.signal?.removeEventListener('abort',job.handle.terminate);job.input.cancelled=true;job.input.destroy(error);for(const stream of Object.values(job.outputs))stream.fail(error);for(const collector of Object.values(job.collected)){try{collector.seal();}catch{}}job.startedResult.reject(error);job.done.reject(error);job.gone.reject(error);}
-    // Keep live jobs and the native owner as unresolved evidence. No synthetic
-    // complete/closed or removal of caller workspace/spill roots.
     if(!this.#controller.failed)this.#controller.break(error);
   }
   dispose(){

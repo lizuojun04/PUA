@@ -1,74 +1,8 @@
 #!/usr/bin/env bash
-# Publishes a build (docs/release.md「发版到三条线路」). From <dist> (tooling/release_assets.py),
-# every file SHA256SUMS lists (the APKs, the delta patches) and SHA256SUMS itself
-# go to every route:
-#
-#   R2       beta/<version>/ in the dshgo-share bucket (the app's channel)
-#   dl       download/<version>/ in the public dshgo-dl bucket at DL_BASE_URL
 #            (wrangler.jsonc; https://dl.chimneys.ai/): the page's Global route, and
-#            update.json at its root for the app (releases only, not prereleases).
-#            --no-dl to leave it out
-#   run      with --run: publishes a standalone DSH Run preview build ONLY to
-#            dshgo-dl's run/<version>/ and run/update.json (never touches beta/,
-#            download/, root update.json, or GitHub Releases)
-#   China    <version>/ in the Hong Kong bucket, with ossutil or coscli; on when
-#            CN_BASE_URL (wrangler.jsonc) is set, --no-cn to leave it out
-#   GitHub   a release v<version> on lizuojun04/PUA, with update.json, notes from
-#            docs/changelog.md; only with --github. Made as a draft, published at the end
-#
-# Then every file is downloaded back from every route (the channel token for R2,
-# the public URLs for dl and China, the GitHub API for the draft) and checked for
-# size and SHA-256. Only when all of them match does the release go live: the
-# GitHub draft is published, dl's update.json is replaced, and
-# beta/<version>/update.json and finally beta/update.json — what the page and the
-# app read, with `routes` saying where the files are — go up. Afterwards the live
-# page is checked to offer the new build on each route.
-#
-#   CF_TOKEN_FILE=<file> scripts/publish-release.sh ../../dist --dry-run         print every step, touch nothing
-#   CF_TOKEN_FILE=<file> CN_…=… scripts/publish-release.sh ../../dist --github   the real thing
-#   CF_TOKEN_FILE=<file> scripts/publish-release.sh ../../dist-run --run         standalone DSH Run preview channel
-#   … --no-latest     upload and check, but leave the page and the app on the current version
-#   … --no-dl         skip the public download bucket
-#   … --no-cn         skip the Hong Kong bucket even when it's configured
-#   … --skip-verify   don't download anything back (needs --no-latest: nothing unchecked goes live)
-#
-# Rehearse it with `npm run smoke:publish`: dry runs, then real runs against
-# wrangler dev and fake ossutil / coscli / gh, with made-up keys.
-#
-# Settings (environment):
-#   CF_TOKEN_FILE              Cloudflare API token (R2 writes, both buckets)
-#   CF_ACCOUNT_ID              the account R2 lives in; else CF_ACCOUNT_ID_FILE (default
-#                              ~/keys/dshgo-cloudflare-account-id), else wrangler.jsonc's, which the
-#                              public tree only has as a placeholder (tooling/oss-redact.txt)
-#   BETA_TOKEN_FILE            channel token, default ~/keys/dshgo-beta-channel.token (reads R2 back)
-#   BETA_KEY_FILE              a live access key; checks /beta afterwards while DOWNLOAD_ACCESS=key
-#   CN_PROVIDER                oss (Aliyun OSS, ossutil 2.x) or cos (Tencent COS, coscli)
-#   CN_BUCKET                  bucket name (COS: name-appid)
-#   CN_REGION                  cn-hongkong (OSS) or ap-hongkong (COS)
-#   CN_ACCESS_KEY_ID_FILE      the AccessKey that may only write this bucket: id …
-#   CN_ACCESS_KEY_SECRET_FILE  … and secret, each in its own file
-#   CN_BASE_URL                default: wrangler.jsonc's; the bucket's public URL
-#   DL_BUCKET                  default dshgo-dl: the public download bucket, on the same account
-#   DL_BASE_URL                default: wrangler.jsonc's; its public URL. Either empty: dl is off
-#   GH_TOKEN_FILE              optional; otherwise gh's own login
-#   CHANGELOG                  default ../../docs/changelog.md
 #   BETA_ORIGIN                default https://go.chimneys.ai
-#   R2_LOCAL_PERSIST           local testing: write R2 into this `wrangler dev --persist-to` dir
-#   DL_LOCAL_ROOT              local testing: the dl bucket is this directory (served at DL_BASE_URL)
-#   GITHUB_DOWNLOAD_BASE       local testing: where the release's public files are
-#
-# Secrets are only read from files, into a config file under a private temp
-# dir (shredded on exit) or one command's environment; never printed, never on
-# a command line. Writes only under beta/ in our bucket, download/<version>/ and
-# update.json in dshgo-dl, <version>/ in the Hong Kong bucket and the release
-# v<version>. A version already up with a different file is refused: they are
-# cached at the edge and in browsers, so a fix needs a new version name. Needs
-# jq, curl, python3; rclone for resumable R2 uploads (else wrangler); ossutil /
-# coscli; gh.
 set -euo pipefail
-# Python's stdio defaults to the ANSI code page on Windows (GBK here); 1.1.0's Chinese notes came out garbled.
 export PYTHONUTF8=1
-# Native Windows jq.exe writes CRLF, and MSYS2 rewrites `/beta/...` arguments to Windows paths.
 case "$(uname -s)" in
   MINGW*|MSYS*)
     export MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:+$MSYS2_ARG_CONV_EXCL;}/beta/;/download/;/run/"
@@ -242,7 +176,6 @@ if [[ $RUN_MODE == 1 ]]; then
   cleanup() { rm -rf "$TMP"; }
   trap cleanup EXIT
 
-  # Keep notes from update.json if present; otherwise optionally look up CHANGELOG (not required for preview builds).
   EXISTING_NOTES=$(jq -r '.notes // empty' "$MANIFEST")
   mkdir -p "$TMP/run"
   if [[ -n "$EXISTING_NOTES" ]]; then
@@ -417,7 +350,6 @@ trap cleanup EXIT
 (umask 077; : >"$TMP/auth")
 if [[ -s "$TOKEN_FILE" && $DRY == 0 ]]; then printf 'Authorization: Bearer %s\n' "$(tr -d '[:space:]' <"$TOKEN_FILE")" >"$TMP/auth"; fi
 
-# Notes: the version's 中文 and English sections of the changelog.
 python3 - "$CHANGELOG" "$VERSION" >"$TMP/notes.json" <<'PY' || die "no '## $VERSION' with ### 中文 and ### English in $CHANGELOG"
 import json, re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
@@ -472,8 +404,6 @@ Most phones should use \`$ARM64\` from the Assets below. The x86_64 build is onl
 NOTES
 fi
 
-# Beta APK paths resolve against the manifest's host, so the app can keep
-# its channel token on that host. GitHub's manifest derives its own URLs.
 jq --arg base "/beta/$VERSION/" --arg page "$ORIGIN/beta" --slurpfile n "$TMP/notes.json" \
   --argjson routes "$(printf '%s\n' "${ROUTES[@]}" | jq -R . | jq -sc .)" '
   .assets |= with_entries(.value.url = $base + .value.name)
@@ -487,13 +417,10 @@ jq --slurpfile n "$TMP/notes.json" --arg page "https://github.com/$REPO/releases
   | .page = $page
   | .notes = $n[0].all
   | .notesByLocale = {zh: $n[0].zh, en: $n[0].en}' "$MANIFEST" >"$TMP/github/update.json"
-# dl's: GitHub's, with absolute URLs on dl. Patches carry none on any route:
-# they sit next to the APK.
 mkdir "$TMP/dl"
 jq --arg base "${DL_BASE_URL}download/$VERSION/" '.assets |= with_entries(.value.url = $base + .value.name)' \
   "$TMP/github/update.json" >"$TMP/dl/update.json"
 
-# Which page is live: /download answers once DOWNLOAD_ACCESS=public.
 MODE=unknown
 if [[ $DRY == 0 && $VERIFY == 1 && $LATEST == 1 ]]; then
   case "$(curl -sS --retry 5 --retry-all-errors -o /dev/null -w '%{http_code}' "$ORIGIN/download" || echo 000)" in
@@ -505,13 +432,9 @@ if [[ $DRY == 0 && $VERIFY == 1 && $LATEST == 1 ]]; then
   [[ $MODE != key || -s "${BETA_KEY_FILE:-}" ]] || die "the page wants a key: set BETA_KEY_FILE to a file holding a live access key"
 fi
 
-# ── 1. R2: dshgo-share, dshgo-dl ─────────────────────────────────────────
 step "1/5 R2 $BUCKET/beta/$VERSION/$([[ $DL_ON == 1 ]] && echo ", $DL_BUCKET/download/$VERSION/")"
-# Already up? Same size: skip it (step 4 still checks the bytes). Another size: refuse.
-# Only a completed HEAD 404 permits an upload; a failed check is not absence.
-up() { # URL NAME [curl args…]
+up() {
   local code length checked
-  # tr: Windows builds of curl end -w output with \r\n.
   checked=$(curl -sS --retry 5 --retry-all-errors -o /dev/null -I "${@:3}" -w '%{http_code} %header{content-length}\n' "$1" | tr -d '\r') || die "can't check $1 before upload"
   read -r code length <<<"$checked"
   [[ "$code" == 404 ]] && return 1
@@ -520,14 +443,8 @@ up() { # URL NAME [curl args…]
   note "already there: $2"
 }
 
-# Uploads go through R2's S3 API with rclone when it's there: files over 8 MiB
-# in parts, every request retried on its own (one 180 MB request over a slow
-# uplink can die after ten minutes; small API calls time out now and then).
-# The S3 key pair is derived from the API token (its id, and the SHA-256 of
-# its value) and only lives in rclone's environment. Without rclone: wrangler,
-# one request per file, three tries.
 R2_ID=''
-r2_put() { # BUCKET KEY FILE CONTENT-TYPE [CACHE-CONTROL]
+r2_put() {
   local headers=(--header-upload "Content-Type: $4") meta=(--content-type "$4")
   [[ -z "${5:-}" ]] || { headers+=(--header-upload "Cache-Control: $5"); meta+=(--cache-control "$5"); }
   if [[ $1 == "$DL_BUCKET" && -n "${DL_LOCAL_ROOT:-}" ]]; then
@@ -542,8 +459,6 @@ r2_put() { # BUCKET KEY FILE CONTENT-TYPE [CACHE-CONTROL]
       return
     fi
     if [[ -z "$R2_ID" ]]; then
-      # Header via `-K -` (stdin), not `-H @<(…)`: Git Bash's native curl can't open /proc/…/fd.
-      # User tokens verify at /user/…, account-owned tokens only at /accounts/<id>/….
       local verify
       for verify in user "accounts/$ACCOUNT"; do
         R2_ID=$(printf 'header = "Authorization: Bearer %s"\n' "$(tr -d '[:space:]' <"$CF_TOKEN_FILE")" |
@@ -579,8 +494,6 @@ for name in "${FILES[@]}"; do
   [[ $DRY == 0 && -s "$TMP/auth" ]] && up "$ORIGIN/beta/$VERSION/$name" "$name" -H @"$TMP/auth" && continue
   r2_put "$BUCKET" "beta/$VERSION/$name" "$DIST/$name" "${TYPE[$name]}"
 done
-# The public bucket serves what each object says: immutable, like the files.
-# (Its HEAD carries a query of its own, so a 404 the edge kept can't meet step 4.)
 if [[ $DL_ON == 1 ]]; then
   [[ $DRY == 0 ]] || plan "HEAD ${DL_BASE_URL}download/$VERSION/<file>: same size → skip, other size → stop"
   for name in "${FILES[@]}"; do
@@ -589,10 +502,9 @@ if [[ $DL_ON == 1 ]]; then
   done
 fi
 
-# ── 2. China: the Hong Kong bucket ───────────────────────────────────────
 step "2/5 China $([[ $CN_ON == 1 ]] && echo "${CN_PROVIDER} $CN_BUCKET/$VERSION/" || echo '(off)')"
 CN_CFG="$TMP/cn.cfg"
-cn_config() { # The CLI's config file, credentials included; private, shredded on exit.
+cn_config() {
   [[ -f "$CN_CFG" ]] && return
   local id secret
   id=$(tr -d '[:space:]' <"$CN_ACCESS_KEY_ID_FILE")
@@ -609,7 +521,7 @@ cn_config() { # The CLI's config file, credentials included; private, shredded o
     esac >"$CN_CFG"
   )
 }
-cn_put() { # KEY FILE CONTENT-TYPE CACHE-CONTROL
+cn_put() {
   [[ $DRY == 1 ]] || cn_config
   local try
   for try in 1 2 3; do
@@ -631,7 +543,6 @@ else
   note "skipped: $([[ -z "$CN_BASE_URL" ]] && echo 'CN_BASE_URL is empty in wrangler.jsonc' || echo '--no-cn')"
 fi
 
-# ── 3. GitHub: a draft release ───────────────────────────────────────────
 step "3/5 GitHub $([[ $GITHUB == 1 ]] && echo "$REPO $TAG" || echo '(off; --github to publish there)')"
 gh_() { if [[ -n "${GH_TOKEN_FILE:-}" ]]; then GH_TOKEN="$(tr -d '[:space:]' <"$GH_TOKEN_FILE")" gh "$@"; else gh "$@"; fi; }
 run_gh() { if [[ $DRY == 1 ]]; then printf '  [dry-run] gh %s\n' "$(quote "$@")"; else gh_ "$@"; fi; }
@@ -661,7 +572,6 @@ if [[ $GITHUB == 1 ]]; then
       elif [[ $GH_DRAFT == 0 && -n "${SHA[$name]:-}" && -z "$digest" ]]; then
         die "$TAG: no digest for the published $name, so it can't be checked before update.json is replaced (older gh such as 2.65 leaves asset digests out of \`release view --json assets\`: upgrade gh)"
       elif [[ $GH_DRAFT == 0 && $name == update.json ]]; then
-        # update.json only carries metadata (notes, routes): a published release always takes the current one.
         replace+=("$path")
       elif [[ "$have" != "$(stat -c %s "$path")" ]] ||
            [[ $GH_DRAFT == 1 && -z "$digest" ]] ||
@@ -673,12 +583,10 @@ if [[ $GITHUB == 1 ]]; then
     done
     if ((${#missing[@]})); then run_gh release upload "$TAG" "${missing[@]}" --repo "$REPO" || die "gh release upload failed"; fi
     if ((${#replace[@]})); then run_gh release upload "$TAG" "${replace[@]}" --repo "$REPO" --clobber || die "gh release upload failed"; fi
-    # Rerunning on a published release refreshes its notes from the changelog.
     if [[ $GH_DRAFT == 0 ]]; then run_gh release edit "$TAG" --repo "$REPO" --notes-file "$TMP/gh-notes.md" >/dev/null || die "updating the release notes failed"; fi
   fi
 fi
 
-# ── 4. Download everything back ──────────────────────────────────────────
 step "4/5 check: every file from every route, size and SHA-256"
 hash_stream() { python3 -c '
 import hashlib, sys
@@ -686,13 +594,11 @@ h, n = hashlib.sha256(), 0
 for block in iter(lambda: sys.stdin.buffer.read(1 << 20), b""):
     h.update(block)
     n += len(block)
-sys.stdout.buffer.write(f"{h.hexdigest()} {n}\n".encode())'; }  # bytes: print() ends lines with \r\n on Windows
-check() { # LABEL NAME (curl args…) → dies unless the bytes match dist
+sys.stdout.buffer.write(f"{h.hexdigest()} {n}\n".encode())'; }
+check() {
   local label=$1 name=$2 got got_size attempt
   shift 2
   if [[ $DRY == 1 ]]; then plan "download $label $name, expect ${SIZE[$name]} bytes, sha256 ${SHA[$name]:0:12}…"; return; fi
-  # To a file that resumes: on a line that drops connections, a 194 MB file never made it
-  # in one go. HTTP/1.1 because the HTTP/2 stream resets came with the same drops.
   local part="$TMP/check.part"
   rm -f "$part"
   for attempt in 1 2 3 4 5 6 7 8 9 10; do
@@ -700,7 +606,6 @@ check() { # LABEL NAME (curl args…) → dies unless the bytes match dist
     read -r got got_size < <(hash_stream <"$part" 2>/dev/null || echo "- -")
     [[ "$got" == "${SHA[$name]}" && "$got_size" == "${SIZE[$name]}" ]] && break
     [[ $attempt == 10 ]] && die "$label $name doesn't match ($got_size bytes, sha256 $got)"
-    # All of it and still wrong: resuming can't help.
     [[ "$got_size" =~ ^[0-9]+$ ]] && ((got_size >= SIZE[$name])) && rm -f "$part"
     echo "  $label $name: got $got_size bytes, downloading again"
     sleep 5
@@ -730,15 +635,11 @@ else
   fi
 fi
 
-# ── 5. Go live ───────────────────────────────────────────────────────────
 step "5/5 go live: $([[ $LATEST == 1 ]] && echo "GitHub release, update.json on dl, beta/$VERSION/update.json, beta/update.json" || echo "the version's update.json only (--no-latest)")"
 if [[ $GITHUB == 1 && $LATEST == 1 && $GH_DRAFT == 1 ]]; then
   run_gh release edit "$TAG" --repo "$REPO" --draft=false || die "publishing the GitHub release failed"
 fi
 if [[ $GITHUB == 1 && $LATEST == 1 ]]; then
-  # Public now: its download URL answers, for the same size. (One byte: the
-  # bytes themselves were checked through the API; the asset CDN's signed
-  # redirects needn't allow HEAD.)
   if [[ $DRY == 1 ]]; then plan "GET bytes 0-0 of $GITHUB_DOWNLOAD_BASE/$TAG/$ARM64 (following redirects): of ${SIZE[$ARM64]}"
   else
     for attempt in 1 2 3 4 5 6; do
@@ -773,7 +674,6 @@ if [[ $DRY == 1 ]]; then
 fi
 [[ $VERIFY == 1 && $LATEST == 1 ]] || { echo "uploaded $VERSION (not live)"; exit 0; }
 
-# ── Afterwards: what the app and the page now see ────────────────────────
 got=$(curl -fsS --retry 3 --retry-all-errors -H @"$TMP/auth" "$ORIGIN/beta/update.json" | jq -r .version)
 [[ "$got" == "$FULL" ]] || die "/beta/update.json is '$got', not $FULL"
 echo "ok - /beta/update.json (channel token) is $FULL"
@@ -785,9 +685,7 @@ fi
 
 CN_URL="$CN_BASE_URL$VERSION/$ARM64"
 GH_URL="https://github.com/$REPO/releases/download/$TAG/$ARM64"
-# Global: the public bucket's file once dl has it (src/download.ts), else the Worker's.
 GLOBAL_URL=$([[ $DL_ON == 1 ]] && echo "${DL_BASE_URL}download/$VERSION/$ARM64" || echo "$ORIGIN/download/$VERSION/$ARM64")
-# The Worker remembers the latest manifest for 30 s per isolate.
 if [[ $MODE == public ]]; then
   for attempt in 1 2 3 4 5 6 7 8; do
     curl -fsS "$ORIGIN/download?lang=zh" >"$TMP/page.html" || true
@@ -795,8 +693,6 @@ if [[ $MODE == public ]]; then
     [[ $attempt == 8 ]] && die "the page still doesn't offer $VERSION"
     sleep 10
   done
-  # Each button goes through /download/get (which counts a GET; HEAD isn't
-  # counted) to the file on its route.
   for r in "${ROUTES[@]}"; do
     case $r in
       global) want=${GLOBAL_URL#"$ORIGIN"} ;;
@@ -804,7 +700,6 @@ if [[ $MODE == public ]]; then
       cn) want="$CN_URL" ;;
       github) want="$GH_URL" ;;
     esac
-    # The Worker adds &lang= only when the request names a language it keeps.
     grep -qE "href=\"/download/get\\?via=$r&amp;v=${VERSION//./\\.}(&amp;lang=zh)?\"" "$TMP/page.html" || die "the page has no $r button for $VERSION"
     got=$(curl -sS -o /dev/null -I -w '%header{location}' "$ORIGIN/download/get?via=$r&v=$VERSION" || true)
     [[ "$got" == "$want" ]] || die "the $r button leads to '$got', not $want (are the Worker's CN_BASE_URL and DL_BASE_URL the same?)"

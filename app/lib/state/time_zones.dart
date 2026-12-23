@@ -1,9 +1,3 @@
-// IANA time zones for the run-time editor: the phone's own zone (the
-// default, like the official page's system zone), the zone list with UTC
-// offsets and Chinese city names, and wall-clock math in any zone. Rules come
-// from the default IANA database in `package:timezone` so they cover the
-// editor's selectable dates and recurring-task preview.
-
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -14,14 +8,12 @@ import '../l10n/l10n.dart';
 
 bool _ready = false;
 
-/// Loads the zone rules once.
 void ensureTimeZones() {
   if (_ready) return;
   tzdata.initializeTimeZones();
   _ready = true;
 }
 
-/// The location for [name], or null when the rules don't know it.
 tz.Location? zoneLocation(String name) {
   ensureTimeZones();
   if (name == 'UTC') return tz.UTC;
@@ -32,11 +24,8 @@ tz.Location? zoneLocation(String name) {
   }
 }
 
-/// Whether the Host would take [name]: `UTC` or an `Area/Location` the rules
-/// know.
 bool isKnownZone(String name) => zoneLocation(name) != null;
 
-/// `UTC+08:00`, `UTC−03:30`, `UTC` for zero.
 String formatUtcOffset(Duration offset) {
   if (offset == Duration.zero) return 'UTC';
   final minutes = offset.inMinutes.abs();
@@ -44,7 +33,6 @@ String formatUtcOffset(Duration offset) {
   return 'UTC$sign${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
 }
 
-/// Current offset of [name] at [at] (default now).
 Duration? zoneOffset(String name, {DateTime? at}) {
   final location = zoneLocation(name);
   if (location == null) return null;
@@ -52,7 +40,6 @@ Duration? zoneOffset(String name, {DateTime? at}) {
   return location.timeZone(instant).offset;
 }
 
-/// Chinese names for the zones people pick most; others show their city part.
 String? _zoneName(String name) => switch (name) {
   'UTC' => appL10n.featuresZoneUTC,
   'Asia/Shanghai' => appL10n.featuresZoneShanghai,
@@ -111,18 +98,13 @@ String? _zoneName(String name) => switch (name) {
   _ => null,
 };
 
-/// Whether [name] is one of the zones people pick most (it has a Chinese
-/// name).
 bool isCommonZone(String name) => _zoneName(name) != null;
 
-/// `上海`, `纽约`; unknown zones read their last segment (`Kathmandu`).
 String zoneCity(String name) => _zoneName(name) ?? name.split('/').last.replaceAll('_', ' ');
 
-/// One selectable zone.
 class ZoneChoice {
   const ZoneChoice(this.name, this.offset);
 
-  /// IANA name (`Asia/Shanghai`) or `UTC`.
   final String name;
   final Duration offset;
 
@@ -138,7 +120,6 @@ class ZoneChoice {
   }
 }
 
-/// Every `Area/Location` zone plus `UTC`, by current offset then name.
 List<ZoneChoice> allZones({DateTime? at}) {
   ensureTimeZones();
   final instant = (at ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
@@ -154,7 +135,6 @@ List<ZoneChoice> allZones({DateTime? at}) {
   return zones;
 }
 
-/// Zones preferred when only an offset is known, one per common offset.
 const _byOffset = {
   480: 'Asia/Shanghai',
   540: 'Asia/Tokyo',
@@ -172,8 +152,6 @@ const _byOffset = {
   600: 'Australia/Sydney',
 };
 
-/// The phone's IANA zone: `TZ`, then the system's default time zone (Android,
-/// HarmonyOS), then the Linux zone files, then a zone with the current offset, then `UTC`.
 Future<String> detectDeviceTimeZone() async {
   ensureTimeZones();
   bool usable(String? name) => name != null && name.isNotEmpty && isKnownZone(name);
@@ -198,21 +176,15 @@ Future<String> detectDeviceTimeZone() async {
         }
       }
     }
-  } on Object {
-    // Fall through to the offset match.
-  }
+  } on Object catch (_) {}
   return _zoneForOffset(DateTime.now().timeZoneOffset);
 }
 
-/// Android's system zone without starting a child process. The optional offset
-/// makes the existing fallback deterministic in channel tests.
 Future<String> detectAndroidTimeZone({Duration? fallbackOffset}) async {
   try {
     final name = (await const MethodChannel('dsh/app').invokeMethod<String>('getTimeZoneId'))?.trim();
     if (name != null && name.isNotEmpty && isKnownZone(name)) return name;
-  } on Object {
-    // A missing activity channel or platform failure uses the same fallback.
-  }
+  } on Object catch (_) {}
   return _zoneForOffset(fallbackOffset ?? DateTime.now().timeZoneOffset);
 }
 
@@ -225,15 +197,11 @@ String _zoneForOffset(Duration offset) {
   return 'UTC';
 }
 
-/// [instant] as wall-clock fields in [zone] (null when the zone is unknown).
 tz.TZDateTime? inZone(DateTime instant, String zone) {
   final location = zoneLocation(zone);
   return location == null ? null : tz.TZDateTime.from(instant, location);
 }
 
-/// The instant of a wall-clock time in [zone]; null for an unknown zone or a
-/// time the zone skips (a DST gap). Repeated times use the earlier occurrence,
-/// matching the Host.
 DateTime? zonedInstant(String zone, int year, int month, int day, int hour, int minute, [int second = 0]) {
   final location = zoneLocation(zone);
   if (location == null) return null;

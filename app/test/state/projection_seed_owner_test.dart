@@ -241,8 +241,6 @@ class _Probe {
 
   Future<void> releaseA() async {
     a.hold.finish();
-    // Flush the held RPC and the controller continuation before asserting
-    // absence of a stale publication; server response was received earlier.
     for (var i = 0; i < 5; i++) {
       await Future<void>.delayed(Duration.zero);
       await container.pump();

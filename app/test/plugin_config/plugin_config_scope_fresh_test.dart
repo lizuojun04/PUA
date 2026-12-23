@@ -1,13 +1,3 @@
-// CR-a17797b: which entries are plugins is decided only by the plugin list
-// the Host confirmed last, on this connection. A list kept on screen after a
-// failed refresh, one being read again, an optimistic switch not yet
-// answered, or one from another connection grants nothing: no detail GET, no
-// write, no credential call. Over the real providers, controller,
-// BridgePluginConfigApi and DshClient, against the HTTP fake bridge.
-//
-// The first two cases are the review's counterexample (a17797b let the GET
-// and the POST through after a failed refresh) and its control.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/engine_settings_state.dart';
@@ -30,8 +20,6 @@ const _voice = '@deepseek-ai/dsh-experimental-voice-input-bundle';
 
 typedef _Rig = ({FakeBridgeHost host, ProviderContainer c, PluginConfigController controller});
 
-/// Waits for [done] (a state reached over real HTTP), not a fixed number of
-/// event-loop turns.
 Future<void> _until(bool Function() done, {String what = 'the condition'}) async {
   for (var i = 0; i < 500; i++) {
     if (done()) return;
@@ -69,7 +57,6 @@ PluginConfigState _state(ProviderContainer c) => c.read(pluginConfigProvider).va
 
 PluginConfigApi _api(_Rig rig) => rig.c.read(pluginConfigApiProvider)!;
 
-/// Requests that named [_ns]'s own route, since [from].
 List<String> _touched(_Rig rig, [int from = 0]) => [
   for (final (method, path, _) in rig.host.requests.skip(from))
     if (path == dshGoPluginConfigEntryPath(_ns)) '$method $path',
@@ -114,7 +101,6 @@ void main() {
       expect(_touched(rig, before), isEmpty, reason: 'neither the GET nor the POST goes out');
       expect(rig.host.entries[_ns]!.user, isEmpty);
 
-      // Read again successfully: the plugin is back.
       rig.host.failListBundles = false;
       await _refreshPlugins(rig);
       await _until(() => _state(rig.c).isPlugin(_ns), what: 'the scope from the new list');
@@ -165,7 +151,6 @@ void main() {
         () => rig.c.read(installedPluginsProvider).value!.firstWhere((b) => b.name == _voice).enabled,
         what: 'the optimistic switch',
       );
-      // On on screen, not yet answered: an optimistic list grants nothing.
       final before = rig.host.requests.length;
       expect(rig.c.read(pluginConfigScopeProvider).allows(_ns), isFalse);
       expect(rig.c.read(pluginConfigScopeProvider).status, PluginScopeStatus.pending);
@@ -175,7 +160,6 @@ void main() {
       rig.host.holds.clear();
       hold.complete();
       expect((await on).succeeded, isTrue);
-      // The Host's own list says on: in scope.
       await _refreshPlugins(rig);
       await _until(() => _state(rig.c).isPlugin(_ns), what: 'the confirmed switch');
       await rig.controller.load(_ns);
@@ -266,7 +250,6 @@ void main() {
           'refs': ['SENSEVOICE_KEY'],
         },
       ]);
-      // The plugin's own key goes through.
       await api.setCredential('SENSEVOICE_KEY', 'sk-plugin');
       expect(rig.host.credentials, {'SENSEVOICE_KEY': 'sk-plugin'});
     });
@@ -297,7 +280,6 @@ void main() {
   });
 }
 
-/// The bundles as read over [client]: the Host's answer, stamped like a real read.
 class _Stamped extends InstalledPluginsController {
   _Stamped(this.bundles, this.client);
 

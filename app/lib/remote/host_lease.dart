@@ -4,8 +4,6 @@ import 'dart:io';
 
 import 'package:dsh_client/dsh_client.dart' show AgentHostPlace;
 
-/// An open response owns one reference to a daemon connection. Closing a
-/// window releases that reference even if the process exits abruptly.
 class HostLease {
   HostLease._(this._client, this.address, StreamIterator<String> lines) {
     done = lines.moveNext().then<void>((_) {}, onError: (Object _) {}).whenComplete(close);

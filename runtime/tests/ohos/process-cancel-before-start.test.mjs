@@ -13,7 +13,6 @@ async function fixture(run) {
   await mkdir(work); await mkdir(temp);
   const runtime = new VirtualSubprocessRuntime({ workspaceRoots: [work], temporaryRoot: temp });
   let starts = 0;
-  // Observe real Node Worker creation; do not replace Worker or its scheduler.
   const hook = createHook({ init(_id, type) { if (type === 'WORKER') starts++; } });
   const spawn = (file, signal) => runtime.spawn({ argv: ['bash', '-c', `printf complete > ${file}`],
     cwd: work, signal, graceMs: 100, env: {},
@@ -24,8 +23,6 @@ async function fixture(run) {
   } finally {
     hook.disable();
     await runtime.dispose();
-    // A broken before-image can have an orphan whose handle already settled.
-    // Let that actual Worker exit before removing this test's private files.
     if (starts && runtime.live.size === 0) await delay(200);
     await rm(base, { recursive: true, force: true });
   }
@@ -36,7 +33,6 @@ for (const action of ['terminate', 'abort', 'dispose']) {
     const controller = new AbortController();
     const handle = f.spawn('canceled.txt', controller.signal);
     let disposed;
-    // Deliberately no await between spawn and cancellation.
     if (action === 'terminate') handle.terminate();
     else if (action === 'abort') controller.abort();
     else disposed = f.runtime.dispose();

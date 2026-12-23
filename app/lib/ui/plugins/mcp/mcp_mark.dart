@@ -4,7 +4,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../state/mcp_registry.dart';
 import '../official_connectors.dart';
 
-// Bundled marks are available offline, including for servers added in chat.
 Widget? connectorLogo(String name, {String? package}) {
   for (final id in [name, ?package]) {
     final known = OfficialConnector.values.where((c) => id == c.packageName || id.startsWith('@${c.id}/')).firstOrNull;

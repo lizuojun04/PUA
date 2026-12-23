@@ -26,14 +26,6 @@ import android.widget.TextView
 import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 
-/**
- * What a plugin's capabilities show over the app (never over other apps): the listening indicator
- * and the one-line caption, stacked at the top centre just under the chat header. Both are the
- * app's own views in the activity, so they are only there while the app is on screen and need no
- * window permission. The indicator is drawn by the app, not the plugin: its text names the plugin,
- * its 停止 ends the plugin's listening and playback, and it cannot be hidden while listening runs.
- * The caption's text comes from the plugin; its × is the app's.
- */
 internal class MediaOverlays(private val onStop: () -> Unit, private val onCaptionClosed: () -> Unit) {
     private var activity: Activity? = null
     private var column: LinearLayout? = null
@@ -46,7 +38,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
     val listening get() = listeningTitle != null
     val captionShown get() = captionText != null
 
-    /** The activity to draw in (or none); what was showing comes back in the new one. */
     fun attach(host: Activity?) {
         if (host === activity) return
         detachViews()
@@ -55,7 +46,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         captionText?.let { placeCaption(it) }
     }
 
-    /** Where the stack starts, in dp from the top of the window (under the chat header). */
     fun setTop(dp: Float) {
         if (dp <= 0f || dp == topDp) return
         topDp = dp
@@ -65,7 +55,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         }
     }
 
-    /** Shows the indicator for [pluginTitle]; false when there is no activity to show it in. */
     fun showIndicator(pluginTitle: String): Boolean {
         listeningTitle = pluginTitle
         val col = ensureColumn() ?: return false
@@ -86,17 +75,12 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         removeColumnIfEmpty()
     }
 
-    /**
-     * Shows (or replaces) the caption line; false without an activity. An empty text keeps it
-     * waiting, unseen, for the first line.
-     */
     fun showCaption(text: String): Boolean {
         if (activity == null) return false
         captionText = text
         return placeCaption(text)
     }
 
-    /** New caption text: the same view, only its text changes. */
     fun updateCaption(text: String): Boolean {
         if (captionText == null) return false
         captionText = text
@@ -141,7 +125,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
             gravity = Gravity.CENTER_HORIZONTAL
             clipChildren = false
             clipToPadding = false
-            // Room for the pills' shadow.
             val pad = host.px(SHADOW_DP)
             setPadding(pad, 0, pad, pad)
         }
@@ -180,7 +163,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         v.animate().alpha(1f).translationY(0f).setDuration(160).start()
     }
 
-    // ---- views ---------------------------------------------------------------------------------
 
     private fun indicatorView(context: Context, pluginTitle: String): View {
         val c = Palette.of(context)
@@ -189,7 +171,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             pill(this, c)
-            // The 停止 key sits KEY_INSET from the pill on its top, right and bottom.
             setPadding(context.px(16f), context.px(KEY_INSET_DP), context.px(KEY_INSET_DP), context.px(KEY_INSET_DP))
             addView(
                 View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c.danger) } },
@@ -268,7 +249,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         }
     }
 
-    /** ×, 14 dp, in a 32 dp round key. */
     private class CloseKey(context: Context, private val c: Palette) : View(context) {
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -297,7 +277,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         }
     }
 
-    /** The app's 雾蓝 surfaces (as phone/a11y/ControlOverlay.kt draws them). */
     internal class Palette(
         val top: Int, val bottom: Int, val stroke: Int, val ink: Int, val muted: Int,
         val field: Int, val ripple: Int, val danger: Int,

@@ -1,4 +1,3 @@
-// Actual ETS; public thermal/memory/clock and Flutter are explicit boundary doubles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -25,7 +24,6 @@ export function performanceFixture(options = {}) {
     '@ohos.thermal': {default:thermal},
     '@ohos.systemDateTime': {default:{TimeType:{ACTIVE:1},getUptime(type){assert.equal(type,1);calls.push('clock');if(opt.clockError)throw Error('clock');return clock;}}},
     '@ohos.hidebug': {default:{getSystemMemInfo(){calls.push('memory');if(opt.memoryError)throw Error('memory');return {totalMem:opt.memoryKb ?? 8n*1024n*1024n};}}},
-    // sysconf answers -1 for what it can't tell; a fixture that says nothing knows nothing.
     '@ohos.process': {default:{ProcessManager:class { getSystemConfig(name){reads.push('sysconf '+name);if(opt.sysconfError)throw Error('sysconf');return name===83?opt.cores??-1:name===84?opt.online??opt.cores??-1:-1;} }}},
     '@ohos.display': {default:{getDefaultDisplaySync(){reads.push('display');if(opt.displayError)throw Error('display');return {supportedRefreshRates:opt.refreshRates};}}},
     '@ohos.deviceInfo': {default:{sdkApiVersion:26,manufacture:'fixture maker',brand:'fixture brand',productModel:'fixture model',osFullName:'OpenHarmony fixture',abiList:'arm64-v8a,x86_64'}},

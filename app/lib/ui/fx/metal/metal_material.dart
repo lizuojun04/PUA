@@ -4,11 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 原作的三套配色（metal-fx v2 `presets.ts`）：同一种银色材质，靠颜色加深（color-burn）
-/// 的色调和红蓝色散区分。不传预设时用 [MetalMaterial.themed]（跟主题的石墨银）。
 enum MetalPreset { chromatic, silver, gold }
 
-/// Paper Shaders `liquidMetal` 的参数，加上 metal-fx 合成时乘的整体不透明度。
 @immutable
 class MetalMaterial {
   const MetalMaterial({
@@ -25,7 +22,6 @@ class MetalMaterial {
     this.shaderOpacity = 1,
   });
 
-  /// The author's three looks, in the theme's light or dark tuning.
   factory MetalMaterial.preset(MetalPreset preset, Brightness brightness) {
     final dark = brightness == Brightness.dark;
     return switch ((preset, dark)) {
@@ -48,8 +44,6 @@ class MetalMaterial {
     };
   }
 
-  /// 默认的石墨银：原作 silver 的材质，色调取主题主色的色相、饱和度压得很低，
-  /// 色散也收一点，深浅主题都不扎眼。
   factory MetalMaterial.themed(Color primary, Brightness brightness) {
     final base = HSLColor.fromColor(primary);
     final tint = HSLColor.fromAHSL(0.55, base.hue, (base.saturation * 0.3).clamp(0.04, 0.14), 0.72).toColor();
@@ -61,39 +55,28 @@ class MetalMaterial {
     );
   }
 
-  /// [preset] in [brightness]'s tuning, or the theme's graphite silver when null.
   static MetalMaterial resolve(MetalPreset? preset, Color primary, Brightness brightness) =>
       preset == null ? MetalMaterial.themed(primary, brightness) : MetalMaterial.preset(preset, brightness);
 
-  /// Backdrop RGBA, composited under the material. Transparent for rings.
   final Color colorBack;
 
-  /// Tint applied as colour-burn; its alpha is the blend amount, not an opacity.
   final Color colorTint;
 
-  /// Time multiplier.
   final double speed;
 
-  /// Stripe density (1..10).
   final double repetition;
 
-  /// Stripe transition blur (0..1).
   final double softness;
 
-  /// R / B channel dispersion (-1..1).
   final double shiftRed;
   final double shiftBlue;
 
-  /// Simplex-noise warp over the stripes (0..1).
   final double distortion;
 
-  /// Edge-following strength (0..1).
   final double contour;
 
-  /// Drift direction, degrees.
   final double angle;
 
-  /// Global alpha the material is composited at.
   final double shaderOpacity;
 
   @override
@@ -126,13 +109,7 @@ class MetalMaterial {
     shaderOpacity,
   );
 
-  // ── CPU sampler ─────────────────────────────────────────────────────────
-  // The shader's arithmetic on the CPU (minus dithering), as in the author's
-  // SwiftUI port: the glow hunts luminance with it at 16 points instead of
-  // reading pixels back from the GPU.
 
-  /// Linear RGB (0..1) of the material at sheet coordinate ([u], [v]) after
-  /// [time] seconds (before [speed]).
   (double, double, double) sample(double u, double v, double time) {
     final t = 0.3 * (time * speed + 2.8);
     final cw = repetition * 2;
@@ -175,7 +152,6 @@ class MetalMaterial {
     return (r * opacity + colorBack.r * back, g * opacity + colorBack.g * back, b * opacity + colorBack.b * back);
   }
 
-  /// Rec. 709 luminance of [sample].
   double luminance(double u, double v, double time) {
     final (r, g, b) = sample(u, v, time);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -259,10 +235,6 @@ class MetalMaterial {
 
 typedef _Field = ({double direction, double bump, double edge, double diagBL, double diagTL});
 
-/// How a box maps onto the web's material sheet. The web renders the material
-/// onto one square sheet and crops a window per instance, sized by the box
-/// against a 140×40 canonical pill divided by `shaderScale`; larger boxes clamp
-/// to the whole sheet. `uv = origin + position * scale`.
 @immutable
 class MetalSheetMapping {
   factory MetalSheetMapping(Size size, double shaderScale) {
@@ -289,7 +261,6 @@ double _fract(double x) => x - x.floorToDouble();
 
 double _mix(double a, double b, double t) => a + (b - a) * t;
 
-/// The shader's `mfxSs`: a smoothstep that tolerates e1 <= e0.
 double _ss(double e0, double e1, double x) {
   final e1c = math.max(e1, e0 + 1e-6);
   final t = ((x - e0) / (e1c - e0)).clamp(0.0, 1.0);

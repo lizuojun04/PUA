@@ -5,8 +5,6 @@ import 'dart:typed_data';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// Rebuilt in wave 2 from HANDOFF and CANCEL-AND-STATE-RECOVERY. The lost
-// first-wave 35-test file is not the source of this file.
 void main() {
   group('T11 JSONL runtime state', () {
     late ChatStore store;
@@ -186,7 +184,6 @@ void main() {
             unorderedEquals(['M', 'B']),
           );
         }
-        // Retain raw provenance even when H4 can share a runtime node.
         final files = _map(_map(store.chat(chat).metadata['dshgo'])['chatJsonl'])['files']! as List<Object?>;
         expect(files.map((file) => _map(_map(_map(file)['header'])['chat_metadata'])['chat_id_hash']), [
           c.first,
@@ -266,7 +263,6 @@ void main() {
           label,
           state: {
             'variables': {'n': variable},
-            // Missing stChatIdHash is intentional old-v1 input; not null.
           },
           own: {
             'version': 1,

@@ -1,4 +1,3 @@
-// Real directory permissions and the public file attachment API; no injected errno.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -43,8 +42,6 @@ async function fixture(t, { mounted = false, enabled = true } = {}) {
   });
   await fs.mkdir(rootfs, { recursive: true });
   if (mounted) await fs.mkdir(external);
-  // The app establishes this barrier before publishing its installed version.
-  // Create DSH_HOME below it only later, during the first actual save.
   for (const path of [rootfs, outside, temporary, dirname(temporary)]) {
     const handle = await fs.open(path, 'r');
     try { await handle.sync(); } finally { await handle.close(); }

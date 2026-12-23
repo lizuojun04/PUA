@@ -76,7 +76,6 @@ void main() {
     host.value = replacement;
     await tester.pump();
     final failure = tester.takeException();
-    // Keep the actual framework result in the raw log if the hypothesis fails.
     debugPrint('[P15_INDEPENDENT_BUILD] phase=${voice.phase.name} input=${input.text} exception=$failure');
     expect(failure, isNull, reason: 'Restoring the draft must not write provider state during Composer.build.');
     expect(voice.phase, VoicePhase.idle);

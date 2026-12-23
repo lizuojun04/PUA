@@ -1,5 +1,3 @@
-// Platform boundary fixture only: no actual picker, URI grant or Ark WebView.
-// Product handlers and policy execute unchanged after import/type adaptation.
 import assert from 'node:assert/strict';
 
 export const state = {

@@ -6,9 +6,6 @@ import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 
-// Offline recovery draft: not compiled, formatted, or run. The proposed gate
-// belongs to the facade; every fixture below goes through the real T4 HTTP
-// client, JSON/SSE decoder, generation lifecycle, and SQLite store.
 void main() {
   for (final thinking in [false, true]) {
     for (final stream in [true, false]) {
@@ -82,8 +79,6 @@ void main() {
     expect(h.wire.requests, hasLength(1));
     expect(_map(h.wire.requests.single['thinking'])['type'], 'disabled');
 
-    // The server fixture contains one reasoning SSE event and then throws:
-    // there are no content, usage, finish_reason, or [DONE] packets.
     final files = await h.engine.exportChat(chatId);
     final document = StChatDocument.decode(files.first.fileName, files.first.bytes);
     expect(document.messages.map((row) => row['mes']), ['G']);
@@ -96,8 +91,6 @@ void main() {
     test('disabled continue preserves OLD reasoning and prefix with old body "$oldBody"', () async {
       final h = await _open(deepseek: true, thinking: false, stream: true);
       addTearDown(h.close);
-      // Deliberately no reasoning regex in these cases: this verifies history
-      // preservation, independently of the fresh-reply placement-6 tests.
       await h.engine.setSettings({
         'reasoning': {'add_to_prompts': false},
       });
@@ -122,8 +115,6 @@ void main() {
       expect(events.whereType<TavernReasoningDelta>(), isEmpty);
       expect(events.whereType<TavernTextDelta>().map((event) => event.text).join(), 'TAIL');
       expect(done.nodeId, target.nodeId);
-      // The fixture explicitly configures an empty continue_postfix so this
-      // assertion does not depend on ordinary-space/newline postfix rules.
       expect(done.text, '${oldBody}TAIL');
       expect(done.reasoning, 'OLD');
       _expectUsage(done.usage);

@@ -1,7 +1,3 @@
-// Native adapters and the seat planner (docs/design/plugin-seams.md §4):
-// each third-party occupant of a seat gets one presentation, native adapter
-// first, web island second, "open in DSH Web" last.
-
 import 'package:dsh_client/dsh_client.dart' show ClientInventoryTier;
 import 'package:flutter/widgets.dart';
 
@@ -13,25 +9,17 @@ import 'seat_inventory.dart';
 import 'seat_models.dart';
 import 'slot_catalog.dart';
 
-/// How much of an occupant an adapter draws.
 enum NativeCoverage {
-  /// Everything: no island or web entry for it.
   full,
 
-  /// Part of it (Cordis: the list, not the plugin's interactive region): the
-  /// rest still goes to an island or a web entry after the native item.
   partial,
 }
 
-/// Draws some occupants with native widgets.
 abstract interface class NativeSlotAdapter {
-  /// `schema-config`, `cordis`, `dsh-ui-panel`, `pet`.
   String get id;
 
-  /// Slot keys it serves.
   Set<String> get slots;
 
-  /// Read-only, no requests: [info] comes from the inventory.
   bool canRender(SlotOccupant o, PluginClientInfo info);
 
   NativeCoverage coverage(SlotOccupant o);
@@ -39,10 +27,8 @@ abstract interface class NativeSlotAdapter {
   Widget build(BuildContext context, SeatContext seat, SlotOccupant o);
 }
 
-/// How one occupant is shown.
 enum SeatMode { native, island, webLink, hidden }
 
-/// One planned occupant.
 @immutable
 class SeatItem {
   const SeatItem.native(this.occupant, NativeSlotAdapter this.adapter)
@@ -61,23 +47,19 @@ class SeatItem {
       island = null,
       configNamespace = null;
 
-  /// One unsupported sibling beside a package's native settings namespaces.
   const SeatItem.schemaFallback(this.occupant, this.configNamespace)
     : mode = SeatMode.webLink,
       adapter = null,
       island = null;
 
-  /// Hidden by ui.json, or nothing can show it here (no web on this host).
   const SeatItem.hidden(this.occupant) : mode = SeatMode.hidden, adapter = null, island = null, configNamespace = null;
 
   final SlotOccupant occupant;
   final SeatMode mode;
   final String? configNamespace;
 
-  /// Set when [mode] is [SeatMode.native].
   final NativeSlotAdapter? adapter;
 
-  /// Set when [mode] is [SeatMode.island].
   final IslandSpec? island;
 
   @override
@@ -96,13 +78,11 @@ class SeatItem {
   String toString() => 'SeatItem(${mode.name}${adapter == null ? '' : ' ${adapter!.id}'}, $occupant)';
 }
 
-/// The native adapters, in priority order, and the planner.
 class SlotAdapterRegistry {
   SlotAdapterRegistry([Iterable<NativeSlotAdapter> adapters = const []]) {
     adapters.forEach(register);
   }
 
-  /// The first batch (§4.2): schema forms, Cordis, declarative panels, pets.
   factory SlotAdapterRegistry.standard() =>
       SlotAdapterRegistry(const [SchemaConfigAdapter(), CordisAdapter(), DshUiPanelAdapter(), PetAdapter()]);
 
@@ -110,8 +90,6 @@ class SlotAdapterRegistry {
 
   List<NativeSlotAdapter> get adapters => List.unmodifiable(_adapters);
 
-  /// Registered at app start; registration order is priority. An adapter
-  /// with an id already present replaces it in place.
   void register(NativeSlotAdapter adapter) {
     final at = _adapters.indexWhere((a) => a.id == adapter.id);
     if (at < 0) {
@@ -121,7 +99,6 @@ class SlotAdapterRegistry {
     }
   }
 
-  /// The first adapter that serves [o]'s slot and can draw it.
   NativeSlotAdapter? adapterFor(SlotOccupant o, PluginClientInfo info) {
     for (final adapter in _adapters) {
       if (adapter.slots.contains(o.slot) && adapter.canRender(o, info)) return adapter;
@@ -129,10 +106,6 @@ class SlotAdapterRegistry {
     return null;
   }
 
-  /// Pure: drops official occupants and repeated cells, orders by `order`
-  /// (reported order on ties), then per occupant: ui.json override →
-  /// native adapter → island → "open in DSH Web" → hidden. A slot the app
-  /// never seats (a replacement point of its own UI) plans to nothing.
   List<SeatItem> plan(
     String slot,
     List<SlotOccupant> occupants,
@@ -152,9 +125,6 @@ class SlotAdapterRegistry {
           (index, o),
     ]..sort((a, b) => a.$2.order != b.$2.order ? a.$2.order.compareTo(b.$2.order) : a.$1.compareTo(b.$1));
 
-    // A package with a native panel here shows it instead of its web
-    // entries — unless ui.json asks for the web (island / web), which then
-    // drops the native ones.
     final native = {
       for (final (_, o) in ordered)
         if (SeatInventory.nativePanelId(o.cell) != null) o.package,
@@ -186,14 +156,12 @@ class SlotAdapterRegistry {
             items.add(SeatItem.schemaFallback(o, ns));
           }
         }
-        // The rest of a partly drawn occupant, unless ui.json pinned it native.
         if (override == null && adapter.coverage(o) == NativeCoverage.partial) {
           final rest = _webItem(info, policy, o, seat, budget, inventory, override);
           if (rest != null) items.add(rest);
         }
         continue;
       }
-      // A native panel has no web side.
       if (SeatInventory.nativePanelId(o.cell) != null) {
         items.add(SeatItem.hidden(o));
         continue;
@@ -218,8 +186,6 @@ class SlotAdapterRegistry {
     return null;
   }
 
-  /// The island [o] could open in [seat], before the budget is asked; null
-  /// when the rules of §3, §5 and §9 rule one out.
   static IslandSpec? islandSpecFor(
     SlotInfo? info,
     SeatPolicy policy,
@@ -233,14 +199,11 @@ class SlotAdapterRegistry {
     if (override == SeatOverride.web) return null;
     if (policy.optIn && override != SeatOverride.island) return null;
     if (!seat.webAvailable) return null;
-    // Local islands only once the engine guards its plugin routes.
     if (seat.host.isLocal && !inventory.routeGuard) return null;
-    // Hiding official entries takes the bridge, and a reported occupant.
     if (policy.needsOccupancy && (inventory.tier != ClientInventoryTier.bridge || o.inferred)) return null;
     if (o.inferred && policy.inference == SlotInference.none) return null;
     if ((info?.needsSession ?? false) && seat.sessionId == null) return null;
     final whole = form == IslandForm.panel;
-    // A page or overlay island lands on one cell; it has to be known.
     if (!whole && o.cell.isEmpty && info?.kind != SlotKind.single) return null;
     return IslandSpec(
       host: seat.host,

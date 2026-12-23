@@ -8,7 +8,6 @@ import '../../theme/theme.dart';
 import 'dsh_ui_style.dart';
 import '../../common/smooth_size.dart';
 
-/// 骨架里的一块。
 enum DshUiGhost {
   metrics,
   chart,
@@ -27,7 +26,6 @@ enum DshUiGhost {
   block,
 }
 
-/// 骨架的一块和它的数量（几个指标、几个选项、几行…）。
 final class DshUiGhostPart {
   const DshUiGhostPart(this.kind, [this.count = 1]);
 
@@ -44,7 +42,6 @@ final class DshUiGhostPart {
   String toString() => '${kind.name}×$count';
 }
 
-/// 从半截源文本猜出来的形状。
 final class DshUiShape {
   const DshUiShape({this.title, required this.parts});
 
@@ -61,12 +58,9 @@ final _labelPattern = RegExp(r'"label"\s*:');
 final _itemTitlePattern = RegExp(r'"title"\s*:');
 final _categoriesPattern = RegExp(r'"categories"\s*:\s*\[([^\]]*)');
 
-/// 流式中、围栏没闭合时：不解析 JSON，只用正则抠出已经写出来的组件类型
-/// （`"type":"chart"`）和数量，猜一个形状，让骨架的高度接近成品、少跳动。
 DshUiShape guessDshUiShape(String partial) {
   String? title;
   final titleMatch = _titlePattern.firstMatch(partial);
-  // 只认根节点的标题：它在第一个子组件之前。
   final firstChild = _typePattern.allMatches(partial).skip(1).firstOrNull;
   if (titleMatch != null && (firstChild == null || titleMatch.start < firstChild.start)) {
     try {
@@ -104,7 +98,6 @@ DshUiShape guessDshUiShape(String partial) {
         } else if (kind == 'heatmap') {
           parts.add(const DshUiGhostPart(DshUiGhost.grid));
         } else if (const {'gantt', 'timeline', 'schedule', 'roadmap', 'funnel'}.contains(kind)) {
-          // One bar per task or stage, as far as the source tells yet.
           final n = _rowLabelPattern.allMatches(segment).length;
           parts.add(DshUiGhostPart(DshUiGhost.hbar, n.clamp(3, 8)));
         } else if (const {'boxplot', 'box', 'boxPlot', 'whisker'}.contains(kind) &&
@@ -163,8 +156,6 @@ DshUiShape guessDshUiShape(String partial) {
   return DshUiShape(title: title, parts: parts);
 }
 
-/// 视图还在生成：同一张卡片外框里放形状相近的灰块，慢慢呼吸（系统关了动画
-/// 就静止）。
 class DshUiSkeleton extends StatefulWidget {
   const DshUiSkeleton({super.key, required this.shape});
 
@@ -206,9 +197,6 @@ class _DshUiSkeletonState extends State<DshUiSkeleton> {
   }
 }
 
-/// Grey blocks shaped like [parts], breathing slowly (still when animations
-/// are off): the body of a skeleton card, or, inside a card being streamed,
-/// the component still being written below the finished ones.
 class DshUiGhostParts extends StatefulWidget {
   const DshUiGhostParts({super.key, required this.parts});
 
@@ -259,7 +247,6 @@ class _DshUiGhostPartsState extends State<DshUiGhostParts> with SingleTickerProv
         animation: _pulse,
         child: body,
         builder: (context, child) {
-          // 0.55 ↔ 1 的余弦呼吸。
           final v = 0.775 + 0.225 * math.cos(_pulse.value * 2 * math.pi);
           return Opacity(opacity: v, child: child);
         },
@@ -512,7 +499,6 @@ class _GhostPart extends StatelessWidget {
   }
 }
 
-/// The ring of a gauge still being written: half a thick arc.
 class _GaugeGhost extends CustomPainter {
   const _GaugeGhost(this.color);
 

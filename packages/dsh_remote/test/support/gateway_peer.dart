@@ -1,6 +1,3 @@
-// A gateway host stripped to the protocol, to test the client against: the Noise responder, the
-// answer to the handshake, and raw frames in and out.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -8,7 +5,6 @@ import 'dart:typed_data';
 import 'package:dsh_remote/dsh_remote.dart';
 import 'package:dsh_remote/src/util/bytes.dart';
 
-/// Two ends of an in-memory byte stream.
 (GatewayByteChannel, GatewayByteChannel) memoryChannels() {
   final toB = StreamController<List<int>>(), toA = StreamController<List<int>>();
   return (_Memory(toA.stream, toB), _Memory(toB.stream, toA));
@@ -36,7 +32,6 @@ class _Memory implements GatewayByteChannel {
 class PeerFrame {
   PeerFrame(this.type, this.stream, this.content);
 
-  /// 0 open, 1 data, 2 end, 3 reset, 4 credit, 5 ping, 6 pong.
   final int type;
   final int stream;
   final Uint8List content;
@@ -51,14 +46,11 @@ class GatewayPeer {
 
   final X25519KeyPair keys;
 
-  /// Accepts a first contact that brings this.
   final String? pairSecret;
 
-  /// Answers every handshake with this error.
   final String? error;
   final int version;
 
-  /// Device keys (base64url) that are known; a pair secret adds to them.
   final Set<String> knownDevices;
   final received = <PeerFrame>[];
   final _frames = StreamController<PeerFrame>.broadcast();
@@ -69,7 +61,6 @@ class GatewayPeer {
 
   Stream<PeerFrame> get frames => _frames.stream;
 
-  /// The first frame of [type] that arrives, new or already there.
   Future<PeerFrame> next(int type, {int? stream}) async {
     for (final frame in received) {
       if (frame.type == type && (stream == null || frame.stream == stream)) {

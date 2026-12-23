@@ -1,8 +1,3 @@
-// The drawer's conversation list once it has loaded:
-// DS Bot's row, 置顶, the folders (opening and closing in place), then the
-// rest by day; or, under a status filter, just the matches. Loading, error
-// and empty-host states stay with the drawer (sessions_drawer.dart).
-
 import 'package:dsh_client/dsh_client.dart' show SessionSummary;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,23 +28,17 @@ class DrawerConversationList extends ConsumerWidget {
     this.readOnly = false,
   });
 
-  /// Opens a conversation (and closes the drawer).
   final ValueChanged<String> onOpen;
 
-  /// Closes the drawer after choosing a folder for a new conversation.
   final VoidCallback? onNewChat;
 
-  /// A conversation's actions.
   final void Function(SessionSummary session) onLongPress;
 
-  /// Above everything when nothing is filtered or chosen (DS Bot's row).
   final Widget? leading;
 
-  /// Clock override for the day groups (tests).
   final DateTime? now;
   final bool readOnly;
 
-  /// The list's padding: rows' edges on the drawer's 10 line.
   static const padding = EdgeInsets.fromLTRB(10, 4, 10, 16);
 
   @override
@@ -102,8 +91,6 @@ class DrawerConversationList extends ConsumerWidget {
       );
     }
 
-    // Keep only builders for off-screen rows: preparing a title and a tile for
-    // every conversation makes even a selection change scale with the history.
     final rows = <({Key key, WidgetBuilder builder})>[];
     void add(Key key, WidgetBuilder builder) => rows.add((key: key, builder: builder));
     void addSessions(List<SessionSummary> items) {
@@ -169,8 +156,6 @@ class DrawerConversationList extends ConsumerWidget {
           addSessions(items);
       }
     }
-    // Preserve keyed row/folder state when pinning, sorting or hiding the
-    // leading row changes indices. A new filter still starts at the top.
     final indices = {for (var i = 0; i < rows.length; i++) rows[i].key: i};
     return FluidFadeIn(
       key: ValueKey(filter),
@@ -185,7 +170,6 @@ class DrawerConversationList extends ConsumerWidget {
   }
 }
 
-/// A status filter with no matches.
 class _FilterEmpty extends StatelessWidget {
   const _FilterEmpty(this.filter, {super.key});
 

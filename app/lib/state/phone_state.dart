@@ -17,7 +17,6 @@ export '../phone/phone_channel.dart';
 
 final phoneChannelProvider = Provider<PhoneChannel>((ref) => PhoneChannel());
 
-/// What the phone-control page shows: native status, the app list, the log.
 class PhoneState {
   const PhoneState({
     this.status = const PhoneStatus.notReady(),
@@ -32,26 +31,18 @@ class PhoneState {
 
   final PhoneStatus status;
 
-  /// False until the first `status` reply (ready or not).
   final bool loaded;
 
-  /// Null until read, or when the native side doesn't answer.
   final PhonePolicies? policies;
 
-  /// Packages the person changed this session: they stay listed after leaving
-  /// both lists, so a change can be undone without typing the package again.
   final List<String> retained;
 
-  /// Newest first.
   final List<PhoneLogEntry> log;
 
-  /// The master switch is being flipped.
   final bool toggling;
 
-  /// Physical task IDs awaiting a reply to a local cleanup retry.
   final Set<int> retryingCleanup;
 
-  /// The 显著披露 was accepted once (persisted).
   final bool disclosureAccepted;
 
   PhoneState copyWith({
@@ -75,20 +66,17 @@ class PhoneState {
   );
 }
 
-/// Outcome of flipping the master switch.
 class PhoneToggleResult {
   const PhoneToggleResult({required this.ok, this.restarting = false});
 
   final bool ok;
 
-  /// The local engine is restarting so the plugin mounts or unmounts.
   final bool restarting;
 }
 
 class PhoneController extends Notifier<PhoneState> {
   static const disclosureKey = 'phone_disclosure_v1';
 
-  /// First run's 关键步骤先问我 / 全程自动 until the native side has it.
   static const confirmPendingKey = 'phone_confirm_pending';
 
   StreamSubscription<PhoneStatus>? _sub;
@@ -113,11 +101,9 @@ class PhoneController extends Notifier<PhoneState> {
         state = state.copyWith(disclosureAccepted: true);
       }
     } catch (_) {
-      // No preferences backend: ask again next time, which is the safe side.
     }
   }
 
-  /// Status, app list and recent log, all at once.
   Future<bool> refresh() async {
     final ready = await refreshStatus();
     if (!ref.mounted || !ready) return false;
@@ -125,7 +111,6 @@ class PhoneController extends Notifier<PhoneState> {
     return ready;
   }
 
-  /// True only when this read supplies an accepted, ready native snapshot.
   Future<bool> refreshStatus() async {
     final revisionAtRequest = _statusRevision;
     final status = await _channel.status();
@@ -133,7 +118,6 @@ class PhoneController extends Notifier<PhoneState> {
     if (!status.ready) {
       if (_statusRevision != revisionAtRequest) return false;
       if (_statusRevision != null) {
-        // A transport failure is not evidence that the last task ended.
         state = state.copyWith(status: state.status.copyWith(ready: false, error: status.error), loaded: true);
       } else {
         _apply(status);
@@ -142,7 +126,6 @@ class PhoneController extends Notifier<PhoneState> {
     }
     final accepted = _apply(status);
     if (accepted) {
-      // Only now: activating the event stream with no native side reports an error.
       _sub ??= _channel.statusChanges.listen(_apply, onError: (_) {});
     }
     return accepted;
@@ -172,7 +155,6 @@ class PhoneController extends Notifier<PhoneState> {
       return;
     }
     state = state.copyWith(policies: policies);
-    // A first-run choice the native side didn't take yet goes in now.
     if (await _pendingConfirmMode() != null && ref.mounted) {
       unawaited(applyPendingConfirmMode());
     }
@@ -196,9 +178,6 @@ class PhoneController extends Notifier<PhoneState> {
     } catch (_) {}
   }
 
-  /// Flips 「手机操控」, then restarts a running local engine so the phone plugin
-  /// mounts or unmounts (tools are fixed per DSH launch). In safe mode nothing
-  /// loads plugins anyway: turning on is refused, turning off needs no restart.
   Future<PhoneToggleResult> setEnabled(bool enabled) async {
     if (state.toggling) return const PhoneToggleResult(ok: false);
     final runtime = ref.read(localRuntimeProvider).status;
@@ -240,7 +219,6 @@ class PhoneController extends Notifier<PhoneState> {
     return ok;
   }
 
-  /// Null when the original click for this physical task is still awaiting its reply.
   Future<bool?> retryTaskCleanup(int taskId) async {
     if (state.retryingCleanup.contains(taskId)) return null;
     state = state.copyWith(retryingCleanup: {...state.retryingCleanup, taskId});
@@ -291,15 +269,12 @@ class PhoneController extends Notifier<PhoneState> {
 
   Future<bool> setBackgroundPreview(bool enabled) => _thenRefresh(_channel.setBackgroundPreview(enabled));
 
-  /// Refused before any channel call when the native side doesn't offer [mode].
   Future<PhoneResult> setPrivilegedMode(PhonePrivilegedMode mode) =>
       _ifSupported(mode, () => _channel.setPrivilegedMode(mode));
 
-  /// Only an explicit keep choice; rebuilding or refreshing never writes it.
   Future<PhoneResult> setBackgroundKeep(PhonePrivilegedMode mode, bool enabled) =>
       _ifSupported(mode, () => _channel.setBackgroundKeep(mode, enabled));
 
-  /// Only an explicit tap: refresh, build and status events never prepare root.
   Future<PhoneResult> prepareRoot() => _ifSupported(PhonePrivilegedMode.root, _channel.prepareRoot);
 
   Future<PhoneResult> _ifSupported(PhonePrivilegedMode mode, Future<PhoneResult> Function() action) =>
@@ -307,7 +282,6 @@ class PhoneController extends Notifier<PhoneState> {
       ? _thenRefresh(action())
       : Future.value(PhoneResult(false, appL10n.phonePrivilegedUpgrade));
 
-  /// The old Shizuku choice asks whichever provider serves the shared API now, Sui included.
   Future<bool> requestPrivilegedPermission(PhonePrivilegedMode mode) {
     final background = state.status.background;
     if (mode != PhonePrivilegedMode.shizuku && mode != PhonePrivilegedMode.sui) return Future.value(false);
@@ -324,7 +298,6 @@ class PhoneController extends Notifier<PhoneState> {
 
   Future<PhoneResult> adbConnect({int? port}) => _thenRefresh(_channel.adbConnect(port: port));
 
-  /// Changes one app's rule; false when the native side refused (nothing changes).
   Future<bool> setRule(String package, AppRule rule) async {
     final current = state.policies;
     if (current == null) return false;
@@ -338,8 +311,6 @@ class PhoneController extends Notifier<PhoneState> {
     return true;
   }
 
-  /// 始终允许: the switch and the app list, written together. False when the
-  /// native side refused (nothing changes).
   Future<bool> setAlwaysAllow({required bool enabled, required List<String> packages}) async {
     final current = state.policies;
     if (current == null) return false;
@@ -350,9 +321,6 @@ class PhoneController extends Notifier<PhoneState> {
     return true;
   }
 
-  /// 每次都询问 / 本任务免确认 / 始终免确认; false when the native side refused
-  /// (nothing changes). Written, it also settles a first-run choice still
-  /// pending: the latest word wins.
   Future<bool> setConfirmMode(PhoneConfirmMode mode) async {
     final current = state.policies;
     if (current == null) return false;
@@ -364,8 +332,6 @@ class PhoneController extends Notifier<PhoneState> {
     return true;
   }
 
-  // The old setter writes these fields. Preserve newer read-only settings,
-  // unlocks, OCR and dismissal state rather than restoring the pre-await object.
   PhonePolicies? _acceptedPolicyWrite(PhonePolicies written) {
     final current = state.policies;
     if (current == null) return null;
@@ -410,26 +376,17 @@ class PhoneController extends Notifier<PhoneState> {
     return ok;
   }
 
-  /// First run's 关键步骤先问我 / 全程自动, through the same `setPolicies` as
-  /// 设置 › 手机操控 › 确认方式. Kept (`phone_confirm_pending`) until written:
-  /// with the native side not answering yet, or a write that failed, it goes
-  /// in on the next read of the policies (the summary's 继续, the app's next
-  /// start, opening 设置 › 手机操控). True once written.
   Future<bool> chooseConfirmMode(PhoneConfirmMode mode) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(confirmPendingKey, mode.name);
     } catch (_) {
-      // No preferences backend: this one attempt is all there is.
       return _applyPending(mode);
     }
-    // One in flight read the choice before this one: let it land, then write this.
     await _applying;
     return applyPendingConfirmMode();
   }
 
-  /// Writes a pending first-run choice; true when none is left. One attempt
-  /// at a time.
   Future<bool> applyPendingConfirmMode() => _applying ??= () async {
     try {
       final mode = await _pendingConfirmMode();
@@ -466,10 +423,6 @@ class PhoneController extends Notifier<PhoneState> {
     } catch (_) {}
   }
 
-  /// 解除限制: lifts or restores one hard rule. Lifting is refused while any
-  /// task may act (read afresh; native refuses it too): the agent driving the
-  /// phone must not widen its own reach. False when refused or the native side
-  /// said no (nothing changes).
   Future<bool> setUnlock(PhoneUnlock unlock, bool on) async {
     if (state.policies == null) return false;
     if (on) {
@@ -495,9 +448,6 @@ final phoneProvider = NotifierProvider<PhoneController, PhoneState>(PhoneControl
 
 const _phoneSettingsObservingChannel = MethodChannel('dsh/phone/settings_observing');
 
-/// Reference-counted Android polling lease held only while a phone settings screen
-/// is mounted, so [phoneStopWatcherProvider]'s permanent event sink does not keep
-/// 2 s foreground status polling running on unrelated screens.
 final phoneSettingsObservingProvider = Provider.autoDispose<void>((ref) {
   if (ref.watch(operatingSystemProvider) != 'android') return;
 
@@ -507,26 +457,18 @@ final phoneSettingsObservingProvider = Provider.autoDispose<void>((ref) {
         'setSettingsObserving',
         {'observing': observing},
       );
-    } on MissingPluginException {
-      // Older native host or test environment without this lease channel.
-    } on PlatformException {
-      // Best-effort polling hint; push events and manual refresh still work.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 
   unawaited(setObserving(true));
   ref.onDispose(() => unawaited(setObserving(false)));
 });
 
-/// Why phone control can't work right now; null when nothing stands in the way.
 enum PhoneBlocker {
-  /// The native module didn't answer: 未就绪.
   notReady,
 
-  /// The local engine runs (or will start) the rescue profile, which loads no plugins.
   safeMode,
 
-  /// The chat is on a remote host; phone tools exist only in the local engine.
   remoteHost,
 }
 
@@ -540,8 +482,6 @@ final phoneBlockerProvider = Provider<PhoneBlocker?>((ref) {
   return null;
 });
 
-/// A first-run 确认方式 still pending ([PhoneController.chooseConfirmMode]) is
-/// written once the home shell is up; the policies' next read tries again.
 final phoneConfirmPendingProvider = Provider<void>((ref) {
   unawaited(() async {
     try {
@@ -555,10 +495,6 @@ final phoneConfirmPendingProvider = Provider<void>((ref) {
   }());
 });
 
-/// Legacy-only launches keep the original cancel-all watcher. Modern stops are
-/// native and session-scoped; without an atomic host run-cancel protocol they
-/// refuse further phone calls but do not claim to stop host reasoning. Mixed
-/// launches never borrow legacy cancel-all to cancel another modern session.
 final phoneStopWatcherProvider = Provider<void>((ref) {
   final channel = ref.watch(phoneChannelProvider);
   StreamSubscription<PhoneStatus>? sub;
@@ -580,12 +516,10 @@ final phoneStopWatcherProvider = Provider<void>((ref) {
   });
   unawaited(() async {
     final status = await channel.status();
-    // No native side (tests, an older build): nothing to watch.
     if (disposed || !acceptStatus(status)) return;
     var userStopped = status.task.stopped && (status.task.stopSource == null || status.task.stopSource == 'USER');
     var active = status.task.active;
     var launch = status.callerCapability?.launch;
-    // iOS reports its authenticated singleton owner on task, without Android's task list.
     var modernSeen =
         status.callerCapability?.modernSeen == true ||
         status.task.ownerSessionId != null ||
@@ -603,25 +537,15 @@ final phoneStopWatcherProvider = Provider<void>((ref) {
         versioned = true;
         userStopped = s.task.stopped && (s.task.stopSource == null || s.task.stopSource == 'USER');
         active = s.task.active;
-        return; // A new launch is a baseline, not a stop edge.
+        return;
       }
       modernSeen = modernSeen || capability?.modernSeen == true || modernTasks;
       versioned = versioned || s.taskProtocol == 1 || capability != null;
-      // Session-aware native owns targeted stopping. The host API has no atomic
-      // expected-run cancellation, so never cancel a later turn or every conversation.
-      // Native also reports a stop when the screen goes off or the service leaves while no
-      // phone task runs. That interrupted nothing, so it must not end the conversations
-      // (1.0.14 lost native's own "only a running task stops" check: #848, #926, #968).
-      // Newer native says so itself, decided as it stopped. Status pushes are re-sampled, not
-      // queued, so the neighbouring snapshots can miss a task that just began or just ended;
-      // they are only the fallback for a native that doesn't report it.
       final interrupted = s.task.interrupted ?? (active || s.task.active);
-      // Ambient interruption stops phone work, not every conversation on the host.
       final userStop = s.task.stopped && (s.task.stopSource == null || s.task.stopSource == 'USER');
       if (userStop && !userStopped && interrupted && !modernSeen && (capability != null || !versioned)) {
         unawaited(_cancelLocalTurns(ref));
       }
-      // A later ambient source in the same hold must not re-arm cancel-all.
       userStopped = s.task.stopped && (userStopped || userStop);
       active = s.task.active;
     }, onError: (_) {});
@@ -638,6 +562,5 @@ Future<void> _cancelLocalTurns(Ref ref) async {
       }
     }
   } catch (_) {
-    // The engine may be restarting; nothing left to stop then.
   }
 }

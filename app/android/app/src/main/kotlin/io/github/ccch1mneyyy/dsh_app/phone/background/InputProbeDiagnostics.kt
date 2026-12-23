@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Fixed, content-free observations; never serializes a Throwable message, stack or class name. */
 internal object InputProbeDiagnostics {
     enum class Stage(val wire: String) {
         PRECONDITION("precondition"), UI_DISPATCH("ui_dispatch"),

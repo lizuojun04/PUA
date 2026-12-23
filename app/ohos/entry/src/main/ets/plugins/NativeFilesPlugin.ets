@@ -1,5 +1,3 @@
-// System selection only: no storage permission, persistent grant, or cache copy.
-// Byte access begins in Dart's separate read call, never inside the PhotoPicker callback.
 import fs from '@ohos.file.fs';
 import picker from '@ohos.file.picker';
 import photoAccessHelper from '@ohos.file.photoAccessHelper';
@@ -34,15 +32,13 @@ class SelectedNativeFile {
       try {
         const type = uniformTypeDescriptor.getUniformDataTypeByFilenameExtension(sourceName.substring(dot));
         mime = nativeFileMime(uniformTypeDescriptor.getTypeDescriptor(type)?.mimeTypes[0] ?? mime);
-      } catch (_) { /* Unknown metadata remains application/octet-stream. */ }
+      } catch (_) {  }
     }
     this.mediaType = mime;
   }
   metadata(): Map<string, Any> {
     const out: Map<string, Any> = new Map<string, Any>();
     out.set('handle', this.handle); out.set('name', this.name);
-    // The public PhotoPicker guide forbids opening its URI in the select callback.
-    // Dart explicitly permits unknown lengths; first read checks fstat plus the actual byte stream.
     out.set('bytes', null); out.set('mediaType', this.mediaType); return out;
   }
 }
@@ -63,8 +59,6 @@ class NativeSelection {
   }
 }
 
-// This lease represents actual platform work across engine/plugin replacements.
-// Cancelling Flutter's result cannot dismiss a public OH picker or abort fs.read.
 let fileLease: NativeSelection | null = null;
 const foregroundAbilities: WeakSet<UIAbility> = new WeakSet();
 
@@ -92,7 +86,7 @@ export default class NativeFilesPlugin implements FlutterPlugin, AbilityAware {
       else if (call.method === 'cancel') {
         if (call.argument('owner') === this.selection?.request.owner) this.cancel();
         this.success(result, null);
-      } else { try { result.notImplemented(); } catch (_) { /* The old messenger may be gone. */ } }
+      } else { try { result.notImplemented(); } catch (_) {  } }
     } });
   }
 
@@ -116,10 +110,10 @@ export default class NativeFilesPlugin implements FlutterPlugin, AbilityAware {
     try {
       if (error instanceof NativeFileError) result.error(error.code, error.message, null);
       else result.error('failed', '无法读取所选文件，请重试。', null);
-    } catch (_) { /* Never turn a failed transport into a second method reply. */ }
+    } catch (_) {  }
   }
   private success(result: MethodResult, value: Any): void {
-    try { result.success(value); } catch (_) { /* Resource retirement must continue after engine teardown. */ }
+    try { result.success(value); } catch (_) {  }
   }
 
   private pick(call: MethodCall, result: MethodResult): void {
@@ -130,9 +124,6 @@ export default class NativeFilesPlugin implements FlutterPlugin, AbilityAware {
         throw new NativeFileError('unavailable', '请在应用前台点击选择文件。');
       }
       if (fileLease !== null) {
-        // A detached plugin has no method handler left to retry a failed close.
-        // Only retired, idle leases are retried; this request still reports busy
-        // until physical closure finishes. No picker can appear after cancel.
         if (this.selection !== fileLease || fileLease.engine !== engine || fileLease.request.owner !== request.owner) {
           this.closeWhenIdle(fileLease);
         }
@@ -208,7 +199,6 @@ export default class NativeFilesPlugin implements FlutterPlugin, AbilityAware {
     this.assertCurrent(selected);
     if (entry.ended) return null;
     if (entry.file === null) {
-      // The URI comes only from this selection, never from a method-call path argument.
       entry.file = await fs.open(entry.uri, fs.OpenMode.READ_ONLY | fs.OpenMode.NONBLOCK);
       this.assertCurrent(selected);
       const stat = await fs.stat(entry.file.fd);

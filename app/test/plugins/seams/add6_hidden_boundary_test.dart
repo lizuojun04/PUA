@@ -1,5 +1,3 @@
-// First two cases reproduce independent reviewer R1 regressions.
-// The additional cases check hidden ancestors and visible sibling preservation.
 // ignore_for_file: depend_on_referenced_packages
 import 'package:dsh_app/plugins/seams/seams.dart';
 import 'package:dsh_app/state/engine_settings_state.dart';

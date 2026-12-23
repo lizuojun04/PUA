@@ -13,8 +13,6 @@ Future<SharedPreferences> _seed({HostRef host = HostRef.local, bool autoConnect 
     RemoteAutoConnectController.prefsKey: autoConnect,
     'last_session_id': ?legacyId,
   });
-  // main() also warms this cache before building the UI. The tests do not
-  // manufacture a cold or delayed preferences backend.
   return SharedPreferences.getInstance();
 }
 
@@ -64,7 +62,6 @@ void main() {
     expect(local.read(activeHostProvider), HostRef.local);
     local.read(currentSessionProvider.notifier).select('local-session');
     await _settle(local);
-    // Keeping the remembered remote is existing, intentional startup behavior.
     expect(HostRef.decode(prefs.getString(ActiveHostController.prefsKey)), _remote);
 
     final next = _open();

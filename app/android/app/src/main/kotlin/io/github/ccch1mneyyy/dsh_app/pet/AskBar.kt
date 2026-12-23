@@ -23,12 +23,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/**
- * Where 问一句 sends, as Dart answers `askTarget` (docs/design/pets.md §2.7): the conversation the
- * pet stands for when it has one and it is idle ([current]), else a new chat on the host in use
- * ([fresh]); [problem] when nothing can be sent there (the engine is off, no host); whether the
- * offline voice model can take a recording ([voice]).
- */
 data class AskTarget(
     val current: AskChat?,
     val fresh: AskChat?,
@@ -36,13 +30,10 @@ data class AskTarget(
     val voice: String,
     val offer: Long? = null,
 ) {
-    /** One conversation (null [sessionId]: a new one) and its one line, 「修复登录 · 本机」. */
     data class AskChat(val sessionId: String?, val host: String?, val line: String)
 
-    /** Where a send goes: [fresh] when asked for (「新对话」) or when there is no [current]. */
     fun chat(wantFresh: Boolean): AskChat? = if (wantFresh || current == null) fresh else current
 
-    /** The 「新对话」 switch shows: there is a conversation to switch away from. */
     val canSwitch: Boolean get() = current != null && fresh != null
 
     companion object {
@@ -72,9 +63,7 @@ data class AskTarget(
     }
 }
 
-/** Where the bar goes: beside the docked pet, towards the middle, at its height; above the keyboard. */
 object AskPlace {
-    /** What is left beside the pet's picture [pet] on [side], within [min]…[max] and the screen. */
     fun width(pet: ScreenRect, side: Side, area: SafeArea, gap: Int, margin: Int, min: Int, max: Int): Int {
         val room = if (side == Side.RIGHT) pet.left - gap - (area.left + margin) else area.screenW - area.right - margin - (pet.right + gap)
         val full = area.screenW - area.left - area.right - 2 * margin
@@ -89,17 +78,11 @@ object AskPlace {
         )
     }
 
-    /** IME insets describe overlap with this small window, not the keyboard's full screen height. */
     fun lift(y: Int, screenY: Int, overlap: Int, gap: Int, area: SafeArea, margin: Int): Int =
         if (overlap <= 0) screenY else minOf(y, screenY - overlap - gap).coerceAtLeast(EdgeSnap.minY(area, margin))
 
 }
 
-/**
- * 问一句's input bar (docs/design/pets.md §2.7): the target in one line with a 「新对话」 switch, the
- * text, hold-to-talk and send, a status line for what can't be done. A window of its own that
- * takes focus while it is open, so the keyboard comes; a touch outside or back closes it.
- */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 internal class AskBarView(
     context: Context,
@@ -109,12 +92,10 @@ internal class AskBarView(
         fun onSend(text: String)
         fun onSwitch()
 
-        /** Pressed ([down]) and let go, or slid off ([cancelled]). */
         fun onMic(down: Boolean, cancelled: Boolean)
         fun onDraft(text: String)
         fun onClose()
 
-        /** The keyboard covers this much of the bar's bottom, px, and whether it is up at all. */
         fun onIme(overlap: Int, visible: Boolean)
 
     }
@@ -129,7 +110,6 @@ internal class AskBarView(
         shade = context.dp(SHADE_DP).toFloat(),
     ).apply { tail = null }
 
-    /** The room round the card for its shadow, on every side: the window is this much larger. */
     val shadePx: Int get() = card.shade.toInt()
 
     private val target = TextView(context).apply {
@@ -142,7 +122,6 @@ internal class AskBarView(
         visibility = GONE
     }
     val input: EditText = object : EditText(context) {
-        // Back with the keyboard up closes the bar at once, as phone control's input does.
         override fun onKeyPreIme(keyCode: Int, event: KeyEvent?): Boolean {
             if (keyCode == KeyEvent.KEYCODE_BACK && event?.action == KeyEvent.ACTION_UP) {
                 listener.onClose()
@@ -257,7 +236,6 @@ internal class AskBarView(
         isFocusable = true
     }
 
-    /** The target's line, and the switch: [on] when 「新对话」 is chosen. */
     fun setTarget(line: String?, switchShown: Boolean, on: Boolean) {
         target.text = line ?: ""
         setSwitch(on, switchShown)
@@ -274,17 +252,12 @@ internal class AskBarView(
         }
     }
 
-    /** One line under the input; [error] in the danger tone. Null hides it. */
     fun setStatus(text: String?, error: Boolean = false) {
         status.text = text
         status.setTextColor(if (error) palette.danger else palette.muted)
         status.visibility = if (text == null) GONE else VISIBLE
     }
 
-    /**
-     * [problem]: nothing can be sent now; [sending]: a send is on its way. Her chat keeps its input
-     * (and the keyboard) while a send goes: only the send key waits.
-     */
     fun setState(problem: Boolean = blocked, sending: Boolean = busy, listening: Boolean = this.listening) {
         blocked = problem
         busy = sending
@@ -306,7 +279,6 @@ internal class AskBarView(
 
     private fun circle(color: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
 
-    /** Puts [words] in at the cursor (a recording's text), with a space between Latin words. */
     fun insert(words: String) {
         if (words.isEmpty()) return
         val e = input.text ?: return
@@ -331,7 +303,6 @@ internal class AskBarView(
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val s = shadePx
-        // The shadow round the card is this window's, but to the person it is outside the card.
         val offCard = event.x < s || event.y < s || event.x > width - s || event.y > height - s
         if (event.actionMasked == MotionEvent.ACTION_OUTSIDE || event.actionMasked == MotionEvent.ACTION_DOWN && offCard) {
             listener.onClose()
@@ -340,7 +311,6 @@ internal class AskBarView(
         return super.dispatchTouchEvent(event)
     }
 
-    /** The window's size at [width] (the card and its shadow). */
     fun measureFor(width: Int): Pair<Int, Int> {
         measure(
             MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
@@ -352,10 +322,8 @@ internal class AskBarView(
     companion object {
         const val MAX_TEXT = 4_000
 
-        /** The panel's shadow falls this far round it. */
         const val SHADE_DP = 10f
 
-        /** Something typed, nothing in the way, nothing on its way, not recording. */
         fun canSend(text: String?, problem: Boolean, sending: Boolean, listening: Boolean): Boolean =
             !text.isNullOrBlank() && !problem && !sending && !listening
     }

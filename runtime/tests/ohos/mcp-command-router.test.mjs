@@ -41,7 +41,6 @@ for (const [name, Transport] of [['esm', StdioClientTransport], ['cjs', CjsTrans
   test(`${name}: SDK write callback failure preserves the real stream error`, async () => {
     const failure = Object.assign(new Error('owned input failure'), { code: 'EIO' });
     const stdin = new Writable({ write(_data, _encoding, callback) { callback(failure); } });
-    // The actual transport installs this observer when it starts a process.
     stdin.on('error', () => {});
     const transport = new Transport({ command: 'unused' }); transport._process = { stdin };
     await assert.rejects(transport.send(message), error => error === failure);

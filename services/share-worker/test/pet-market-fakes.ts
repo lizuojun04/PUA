@@ -1,5 +1,3 @@
-// The pet publication tests exercise R2 checksum/CAS and exact stream length.
-// This stand-in models those contracts; it is not a Cloudflare deployment.
 import { createHash } from 'node:crypto';
 import { FakeBucket } from './fakes';
 
@@ -35,7 +33,6 @@ export class PetBucket extends FakeBucket {
     const metadata = { key: value.key, size: value.size, uploaded: value.uploaded,
       customMetadata: value.customMetadata, etag: hash, httpEtag,
       checksums: { sha256: new Uint8Array(Buffer.from(hash, 'hex')).buffer } };
-    // R2 conditional GET returns metadata WITHOUT body when a condition fails.
     const noneMatch = options?.onlyIf instanceof Headers ? options.onlyIf.get('If-None-Match')
       : options?.onlyIf?.etagDoesNotMatch;
     if (noneMatch === httpEtag || noneMatch === hash || noneMatch === '*') {

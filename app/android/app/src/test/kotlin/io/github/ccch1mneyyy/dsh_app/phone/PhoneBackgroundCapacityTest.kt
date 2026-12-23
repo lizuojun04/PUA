@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual registry, preparation, Core, owner ledger and workers; only device services are fake. */
 class PhoneBackgroundCapacityTest {
     private class Fixture(val park: ((Long) -> Boolean)? = null) : AutoCloseable {
         val time = AtomicLong(1_000)
@@ -138,7 +137,6 @@ class PhoneBackgroundCapacityTest {
             fun end(run: String) = f.sessions.settleEnd(checkNotNull(f.sessions.admitEnd("chat", run)))
             end(first)
             f.time.addAndGet(PhoneTaskSessions.PARK_IDLE_MS - 1)
-            // The surviving run counts as fresh activity for the other run's parked display.
             assertFalse(call(second, PhoneToolCatalog.SCREEN, mapOf("background" to true)).isError)
             f.time.incrementAndGet()
             f.sessions.expireParkedDisplays()
@@ -146,7 +144,6 @@ class PhoneBackgroundCapacityTest {
             end(second)
             assertEquals(ids, f.sessions.parkedDisplays().map { it["taskId"] }.toSet())
             assertEquals(2, f.sessions.backgroundHeldSlots())
-            // Both a later phone turn and a text-only turn renew all surviving screens.
             f.time.addAndGet(PhoneTaskSessions.PARK_IDLE_MS - 2)
             assertFalse(call("next", PhoneToolCatalog.APPS, emptyMap()).isError)
             f.time.addAndGet(2)
@@ -434,7 +431,6 @@ class PhoneBackgroundCapacityTest {
                 releases += physicalId
                 assertEquals(1, f.sessions.backgroundHeldSlots())
                 assertEquals(true, f.sessions.parkedDisplay(id)?.get("releasing"))
-                // Another close during the follow-up must not start a third attempt.
                 f.sessions.sessionRemoved(0, "chat")
                 if (releases.size == 1 || !retrySucceeds) error("unconfirmed")
             }
@@ -458,7 +454,6 @@ class PhoneBackgroundCapacityTest {
             val waiting = f.waitFor("D", "background")
             val d = f.pool.submit<ToolOutput> { f.open("D", f.d) }
             assertTrue(waiting.await(5, TimeUnit.SECONDS)); assertFalse(d.isDone)
-            // D did not take MAIN while waiting for BG. An existing holder can open again.
             assertFalse(f.open("A", f.a).isError)
             f.end("B")
             assertFalse(d.get(5, TimeUnit.SECONDS).isError); assertEquals(3, f.sessions.backgroundHeldSlots())
@@ -621,7 +616,6 @@ class PhoneBackgroundCapacityTest {
                 assertTrue(waiting.await(5, TimeUnit.SECONDS)); f.capacity(1)
                 val a = f.screen("A", true)
                 assertTrue(a.isError); assertTrue(a.text.contains("等待环"))
-                // Even releasing C and D leaves B occupying the only allowed slot.
                 f.end("C"); f.end("D"); assertEquals(1, f.sessions.backgroundHeldSlots())
                 releaseWaiter.countDown(); f.end("A"); assertFalse(b.get(5, TimeUnit.SECONDS).isError)
             } finally { releaseWaiter.countDown() }
@@ -638,7 +632,6 @@ class PhoneBackgroundCapacityTest {
                 assertTrue(waiting.await(5, TimeUnit.SECONDS))
                 f.cleanup = { error("release unconfirmed") }
                 assertTrue(f.sessions.stop(f.task("B"), "stop"))
-                // B is still inside its real wait callback and has not cleared waitingOwner.
                 assertNotNull(f.task("B").waitingOwner)
                 assertEquals(1, f.sessions.backgroundHeldSlots()); assertNull(f.sessions.tryReserveSelfCheck())
                 val aWaiting = f.waitFor("A", "background")
@@ -679,15 +672,12 @@ class PhoneBackgroundCapacityTest {
             val a = f.pool.submit<ToolOutput> { f.screen("A", true) }
             try {
                 assertTrue(entered.await(5, TimeUnit.SECONDS))
-                // Retirement only interrupts a running body. First exercise the real budget
-                // abandonment path while this fixture deliberately retains that body.
                 f.time.addAndGet(PhoneCore.budgetMs(PhoneToolCatalog.SCREEN) + 1)
                 assertTrue(a.get(5, TimeUnit.SECONDS).isError)
                 assertTrue(f.task("A").running)
                 f.sessions.retire(); assertEquals(1, f.sessions.backgroundHeldSlots())
                 assertNull(f.sessions.tryReserveSelfCheck())
                 exit.countDown(); assertTrue(cleaned.await(5, TimeUnit.SECONDS))
-                // Registry removal follows the cleanup callback; a status callback observes that commit.
                 val released = CountDownLatch(1)
                 f.changed = { if (f.sessions.backgroundHeldSlots() == 0) released.countDown() }
                 if (f.sessions.backgroundHeldSlots() == 0) released.countDown()
@@ -739,7 +729,6 @@ class PhoneBackgroundCapacityTest {
                 val d = f.pool.submit<ToolOutput> { f.screen("D", true) }
                 assertTrue(dWaiting.await(5, TimeUnit.SECONDS)); assertFalse(d.isDone)
                 f.end("C"); assertFalse(d.get(5, TimeUnit.SECONDS).isError)
-                // End the two genuine callers without allowing either to act on the other's app.
                 f.sessions.stop(f.task("A"), "test done"); f.sessions.stop(f.task("B"), "test done")
                 releaseWaiters.countDown()
                 assertTrue(a.get(5, TimeUnit.SECONDS).isError); assertTrue(b.get(5, TimeUnit.SECONDS).isError)

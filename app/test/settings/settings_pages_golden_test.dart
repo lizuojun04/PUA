@@ -1,9 +1,3 @@
-// Goldens of the settings family's secondary pages that have no other home:
-// diagnostics, background running, and the settings hub signed in to a
-// DeepSeek account.
-//
-//   flutter test --update-goldens test/settings
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
@@ -21,7 +15,6 @@ import '../shell/golden_harness.dart';
 import '../support/english_preview.dart';
 
 void main() {
-  // English smoke golden (i18n): the settings hub, light.
   testWidgets('settings_signed_in (en)', (tester) async {
     useEnglish();
     await tester.runAsync(loadGoldenFonts);
@@ -74,10 +67,8 @@ void main() {
     },
   );
 
-  // The hub's overview card for a signed-in account: avatar, name, balance.
   goldenBoth(
     'settings_signed_in',
-    // The harness pins the wallets to null at the root; this scope has them.
     () => ProviderScope(
       overrides: [accountWalletBalanceProvider.overrideWithValue(sampleBalance)],
       child: const SettingsScreen(),
@@ -94,8 +85,6 @@ void main() {
   );
 }
 
-/// [runningStatus] as the native side reports a running engine: the process
-/// it observes, launched compatibly.
 const _runningCompatible = RuntimeStatus(
   phase: RuntimePhase.running,
   abi: 'arm64-v8a',

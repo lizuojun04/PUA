@@ -86,7 +86,6 @@ void main() {
           expect(container.read(dsBotProvider).hello?.boot, 'boot-2');
           expect(container.read(dsBotProvider.notifier).api, isNot(same(originalApi)));
         }
-        // Still no rendered frame after the identity/read-only change.
         composer.onSend();
         await frames(tester);
         expect(

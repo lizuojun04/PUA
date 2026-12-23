@@ -17,8 +17,6 @@ Future<void> showRemoteNetworkDetails(BuildContext context, HostRef host) => sho
   builder: (_) => RemoteNetworkDetailsSheet(host: host),
 );
 
-/// Only route names, timings and IP/protocol enums reach this surface.
-/// Candidate addresses, credentials and raw errors never belong in this sheet.
 class RemoteNetworkDetailsSheet extends ConsumerStatefulWidget {
   const RemoteNetworkDetailsSheet({super.key, required this.host});
 
@@ -63,7 +61,6 @@ class _RemoteNetworkDetailsSheetState extends ConsumerState<RemoteNetworkDetails
     final status = ref.watch(hostLinkStatusProvider(widget.host)).value ?? HostLinkStatus.idle;
     final name = ref.watch(hostNameProvider(widget.host)) ?? l10n.commonRemoteHost;
     final relay = widget.host.kind == HostKind.relay;
-    // No WebRTC there (hostsProvider's peer connector): the relay isn't a fallback.
     final ohos = ref.watch(operatingSystemProvider) == 'ohos';
     final connected = status.isConnected;
     final network = connected && relay ? status.network : null;

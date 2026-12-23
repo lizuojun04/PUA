@@ -1,5 +1,3 @@
-// Test-only, exact-module instrumentation. The native getter and Node builtins
-// are untouched; these records count source-level validations/frozen copies.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { registerHooks } from 'node:module';

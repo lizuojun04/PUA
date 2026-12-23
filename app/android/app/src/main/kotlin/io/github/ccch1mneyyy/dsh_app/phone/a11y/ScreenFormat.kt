@@ -3,24 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.a11y
 import io.github.ccch1mneyyy.dsh_app.phone.Json
 import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 
-// The compact screen text the model reads:
-//
-//   屏幕 s7·高德地图·竖屏·键盘收起·共 12 项（歧义原文加引号）
-//   顶部
-//    [1] 按钮 返回
-//    [2] 输入框 "" = "瑞幸咖啡" · 已聚焦
-//   列表 [4] "" · 可下滑
-//    [5] 瑞幸咖啡(科技园店) · 4.6分 · 320m · 营业中
-//      [6] 按钮 路线   [7] 按钮 电话
-//   底部
-//    [11] 标签 综合排序 · 已选   [12] 标签 距离优先
-//
-// Rules: one element per "interactive or has text" node, layout nodes folded, a
-// clickable row takes the text of its non-interactive descendants (TalkBack's
-// reading unit); text → contentDescription → hint → view-id tail; 60 chars per
-// label, ~3000 per page with "…另有 N 项"; zones 顶部 / 中部 / 底部 by position, one
-// indent level per scrollable; `⚠` where SafetyGate will ask, `+` on what is new
-// since the previous snapshot; password contents never rendered. Plain Kotlin.
 
 class ScreenInput(
     val screenId: String,
@@ -29,34 +11,25 @@ class ScreenInput(
     val screenWidth: Int,
     val screenHeight: Int,
     val keyboardShown: Boolean?,
-    /** Top-most first; the last one is the main window, the others render as 弹窗. */
     val windows: List<UiWindow>,
     val detail: Boolean = false,
-    /** Element keys of the previous snapshot of the same app (`+` marks); null = no marks. */
     val previousKeys: Set<String>? = null,
-    /** Extra lines under the header (protected page, secure window …). */
     val notes: List<String> = emptyList(),
-    /** The front window gave us no content at all (probably filtered): not the same as a poor tree. */
     val unreadable: Boolean = false,
     val charBudget: Int = 3000,
-    /** All native content windows and nodes were read; independent of the text budget. */
     internal val captureComplete: Boolean = false,
 )
 
 enum class ElementKind { ITEM, INPUT, LIST }
 
-/** One numbered element of a snapshot. */
 class ScreenElement(
     val id: Int,
     val windowId: Int,
     val packageName: String?,
-    /** Index into the capture's native nodes. */
     val ref: Int,
     val kind: ElementKind,
     val role: String,
-    /** As rendered: masked, capped for this formatter. For an input, its name (never its content). */
     val label: String,
-    /** Masked, uncapped (≤ 300): the row with its texts, for collect and the action log. */
     val fullText: String,
     val bounds: Box,
     val clickable: Boolean,
@@ -68,41 +41,25 @@ class ScreenElement(
     val scroll: Int,
     val horizontal: Boolean,
     val viewId: String?,
-    /** The sensitive word that makes tapping this ask first (`⚠`), if any. */
     val sensitiveWord: String?,
-    /** Enclosing list's id. */
     val listId: Int?,
-    /** Enclosing row's id, for a control inside a row (路线 inside a POI card). */
     val parentId: Int?,
-    /** Re-verified before every action: window | bounds | role | text / view id (| checked). */
     val fingerprint: String,
-    /** What `+` compares with the previous snapshot. */
     val key: String,
-    /** Masked content and state, not just the stable action-target identity. */
     internal val observationKey: String = fingerprint,
-    /** Independent, masked content description for literal selectors; not input contents. */
     val description: String? = null,
-    /** Readable, masked INPUT content; null for secrets or unknown content, not an empty-value claim. */
     val value: String? = null,
     val focused: Boolean = false,
-    /** OCR regions have no native node; only tap may map this point to a coordinate gesture. */
     internal val coordinate: Pair<Int, Int>? = null,
-    /** Masked OCR line before display clipping, retained for the original sensitive-word check. */
     internal val ocrText: String? = null,
-    /** Existing peer sensitivity evidence when the matching word itself is not transmitted. */
     internal val nativeSensitive: Boolean = false,
     internal val enabled: Boolean = true,
-    /** Positive native description check for automatic dismissal, independent of ordinary confirmation. */
     internal val nativeDismissAllowed: Boolean = true,
-    /** Already masked formatter sources; consumed only for learning from an actual dispatch target. */
     internal val unclippedLabel: String? = null,
     internal val unclippedDescription: String? = null,
     internal val clippedSources: List<io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillClippedSources.Fact> = emptyList(),
-    /** Original masked background name; other screens do not give fullText selector semantics. */
     internal val selectorName: String? = null,
-    /** Native action identity, independent of clipped labels and entered input contents. */
     internal val dispatchIdentity: DispatchTargetMatch.Identity? = null,
-    /** Same-capture multiplicity before the page budget hides any native elements. */
     internal val dispatchIdentityCount: Int = 0,
     internal val dispatchCaptureComplete: Boolean = false,
 )
@@ -110,23 +67,17 @@ class ScreenElement(
 class FormattedScreen(
     val text: String,
     val elements: List<ScreenElement>,
-    /** Nodes with any text or description (poor tree below [ScreenFormat.POOR_TREE]). */
     val textNodes: Int,
     val poorTree: Boolean,
     val keys: Set<String>,
-    /** Elements left out by the page budget. */
     val hidden: Int,
-    /** Same-capture masked V lines; presence only, without target ids, ancestry or OCR coverage. */
     internal val readOnlyOcrTexts: List<String> = emptyList(),
-    /** Private native-region facts from this same tree, never from OCR or public row numbers. */
     internal val nativeRead: NativeReadObservation? = null,
-    /** Set by the native formatter only when all contributing windows have this package. */
     internal val nativeWindowPackage: String? = null,
 ) {
     fun element(id: Int): ScreenElement? = elements.getOrNull(id - 1)?.takeIf { it.id == id } ?: elements.firstOrNull { it.id == id }
 }
 
-/** Every element of a capture regardless of the page budget (re-verification, collect). */
 class IndexedElement(
     val fingerprint: String,
     val ref: Int,
@@ -135,9 +86,7 @@ class IndexedElement(
     val role: String,
     val bounds: Box,
     val fullText: String,
-    /** For a list: its items' texts in on-screen order. */
     val itemTexts: List<String>,
-    /** Same masked native facts before the display budget, without a published target id. */
     internal val element: ScreenElement,
 )
 
@@ -148,10 +97,8 @@ object ScreenFormat {
     private const val ROW_CAP = 64
     private const val MERGE_LABEL = 16
     private const val NEW_RATIO_LIMIT = 0.6
-    // A terminal header marker distinguishes this grammar from old literal quote characters.
     // l10n:keep model screen format
     private const val QUOTED_LABELS = "（歧义原文加引号）"
-    // Raw labels can otherwise imitate a role, including a parenthesized input description.
     // l10n:keep model screen format
     private val rolePrefix = Regex("^(?:输入框\\(|(?:输入框|列表|按钮|开关|勾选框|单选|滑块|下拉框|链接|标签|文本|标题|图片)(?: |（|$))")
     private val coordinateSuffix = Regex(" @-?\\d+,-?\\d+$")
@@ -170,7 +117,6 @@ object ScreenFormat {
             return (if (!node.text.isNullOrBlank() || !node.desc.isNullOrBlank()) 1 else 0) +
                 node.children.sumOf { count(it, window, index) }
         }
-        // Reuse the formatter's existing text-count walk over the copied nodes.
         val textNodes = input.windows.sumOf { w -> w.root?.let { count(it, w, -1) } ?: 0 }
         val lines = mutableListOf<Line>()
         val windows = input.windows.filter { it.root != null }
@@ -191,11 +137,8 @@ object ScreenFormat {
         val header = StringBuilder()
         val notes = input.notes.toMutableList()
         val poor = textNodes < POOR_TREE && windows.isNotEmpty()
-        // 读不到内容(大概率被敏感视图策略挡了)不能说成"游戏、自绘界面",那会把模型带到
-        // 另一个方向;这时 publish() 已经给了一条更准确的说明。
         if (poor && !input.unreadable) notes += POOR_TREE_NOTE
 
-        // Page budget: keep the 底部 zone (navigation) and cut the middle with a hint.
         val headerLen = 40 + QUOTED_LABELS.length + (input.appLabel?.length ?: 0) + notes.sumOf { it.length + 1 }
         val lengths = lines.map { it.estimate(input.detail, labelCap) }
         val total = headerLen + lengths.sum()
@@ -217,7 +160,6 @@ object ScreenFormat {
             kept = out
         }
 
-        // Ids in reading order.
         val ids = LinkedHashMap<Item, Int>()
         var next = 1
         for (line in kept) for (item in line.items()) ids[item] = next++
@@ -274,7 +216,6 @@ object ScreenFormat {
             nativeRead = nativeRead.build().takeUnless { input.unreadable }, nativeWindowPackage = nativeWindowPackage)
     }
 
-    /** All elements of [windows] (no budget, no ids), for matching a fingerprint or reading a list. */
     fun index(windows: List<UiWindow>): List<IndexedElement> {
         val out = mutableListOf<IndexedElement>()
         fun walk(items: List<Item>) {
@@ -292,7 +233,6 @@ object ScreenFormat {
         return out
     }
 
-    /** Masked content/state for observation comparison, including elements outside the text budget. */
     internal fun observationKeys(windows: List<UiWindow>): List<String> {
         val out = mutableListOf<String>()
         fun walk(items: List<Item>) {
@@ -302,11 +242,9 @@ object ScreenFormat {
         return out
     }
 
-    /** A prior list number is local to the package and window that supplied its row. */
     internal fun hasListSource(windows: List<UiWindow>, original: ScreenElement): Boolean =
         !original.packageName.isNullOrBlank() && windows.singleOrNull { it.id == original.windowId }?.packageName == original.packageName
 
-    /** Follow the last verified container across collection pages, including peers hidden by the text budget. */
     internal class ListFollower(first: IndexedElement, index: List<IndexedElement>, complete: Boolean) {
         private var previous = first
         private var lastComplete = complete
@@ -316,7 +254,6 @@ object ScreenFormat {
         fun follow(index: List<IndexedElement>, complete: Boolean): IndexedElement? {
             val source = previous.element.packageName?.takeIf { it.isNotBlank() } ?: return null
             val identity = previous.element.dispatchIdentity ?: return null
-            // A distinct list may occupy the old bounds as the single original container moves.
             val lists = index.filter { it.element.packageName == source && it.element.dispatchIdentity == identity }
             val result = DispatchTargetMatch.resolve(identity, previous.bounds, lists, lastCount, lastComplete, complete,
                 identity = { it.element.dispatchIdentity }, bounds = { it.bounds },
@@ -330,25 +267,20 @@ object ScreenFormat {
         }
     }
 
-    // ---- flattening -------------------------------------------------------------------------
 
     private class Item(
         val node: UiNode,
         val window: UiWindow,
         val kind: ElementKind,
         val role: String,
-        /** Masked, single-line, uncapped. Input: its name. */
         val label: String,
         val states: List<String>,
-        /** Input content (masked); null for empty / password / secret. */
         val content: String?,
         val subs: List<Item>,
         val checkedState: Boolean?,
         val secret: Boolean,
         val horizontal: Boolean = false,
-        /** Actual nodes supplying this row's aggregated text or absorbed check state. */
         val directSources: List<UiNode> = emptyList(),
-        /** Own label or a child's label absorbed independently of its checked state. */
         val labelSource: UiNode? = null,
         val labelParts: List<String> = emptyList(),
     ) {
@@ -359,7 +291,6 @@ object ScreenFormat {
             SensitiveWords.confirmHit(label, node.viewId) else null
 
         fun fingerprint(): String {
-            // Variable fields are length-prefixed; a missing id is distinct from the literal "null".
             fun field(value: String?) = value?.let { "${it.length}:$it" } ?: "-1:"
             val identity = when (kind) {
                 ElementKind.LIST -> "${field(node.className)}|${field(node.viewId)}|${field(label)}"
@@ -438,8 +369,6 @@ object ScreenFormat {
     }
 
     private fun observedOwnValue(node: UiNode, secret: Boolean = false): NativeReadObservation.Value {
-        // Direct facts stay separate from values assembled from a possibly incomplete subtree.
-        // Use the existing masking and exclude secret input contents before computing a digest.
         val privateText = node.password || secret || SensitiveWords.secretHit(node.hint, node.desc,
             node.viewId.takeIf { node.editable }) != null
         return NativeReadObservation.Value("main-own-v1", NativeReadObservation.digestFields(listOf(
@@ -471,7 +400,7 @@ object ScreenFormat {
             // l10n:keep model screen format
             node.heading -> "标题"
             // l10n:keep model screen format
-            role(node, true, parentClass) == "标签" -> "标签" // e.g. the selected bottom tab, often not clickable
+            role(node, true, parentClass) == "标签" -> "标签"
             // l10n:keep model screen format
             node.text.isNullOrBlank() && isImage(node) -> "图片"
             // l10n:keep model screen format
@@ -497,8 +426,6 @@ object ScreenFormat {
         }
         val content = if (node.password || secret || node.showingHint) null else clean(node.text)
         val states = mutableListOf<String>()
-        // Only a shown hint proves the field empty: some apps never expose a field's text (vivo's
-        // calculator display reads "" while showing 12+30), and 「空」 there reads as "my taps did nothing".
         // l10n:keep model screen format
         if (content == null && !node.password && !secret && node.showingHint) states += "空"
         // l10n:keep model screen format
@@ -546,7 +473,6 @@ object ScreenFormat {
         }
         gather(node)
 
-        // A row with one non-clickable switch / checkbox inside reads as that switch (Settings rows).
         var checkNode: UiNode? = if (node.checkable) node else null
         var checkRole: String? = null
         var absorbedLabelSource: UiNode? = null
@@ -568,7 +494,7 @@ object ScreenFormat {
         val own = clean(node.text) ?: clean(node.desc)
         val merged = texts.distinct().filter { it != own }
         val readable = own ?: merged.joinToString(" · ").ifEmpty { null } ?: clean(node.hint)
-        if (readable == null && subs.isNotEmpty() && checkNode == null) return subs // a wrapper: its controls speak for it
+        if (readable == null && subs.isNotEmpty() && checkNode == null) return subs
         val label = readable ?: idTail(node.viewId)
 
         var role = role(node, own != null, parentClass)
@@ -601,7 +527,6 @@ object ScreenFormat {
         // l10n:keep model screen format
         if (!node.enabled) states += "不可用"
         val sources = (if (own == null) textSources else emptyList()) + listOfNotNull(check.takeUnless { it === node })
-        // The absorbed check's label was appended last. Preserve its original child boundaries.
         val parts = when {
             own != null -> emptyList()
             checkParts.isNotEmpty() -> merged.dropLast(1) + checkParts
@@ -647,9 +572,7 @@ object ScreenFormat {
         }
     }
 
-    // ---- lines --------------------------------------------------------------------------------
 
-    // Keep existing layout budgets, but render each two-space indentation unit as one space.
     private sealed class Line(val indent: Int, val reserved: Boolean) {
         abstract fun items(): List<Item>
         open fun elementCount() = items().size
@@ -702,7 +625,6 @@ object ScreenFormat {
         val byZone = items.groupBy(::zone)
         byZone[Zone.TOP]?.let { out += Line.Header(Zone.TOP.title); emit(it, 2, out, false, null, null) }
         byZone[Zone.MIDDLE]?.let { middle ->
-            // A list in the middle stands as its own header (the example's `列表 [4] 可下滑`).
             var needHeader = true
             var run = mutableListOf<Item>()
             fun flush() { if (run.isNotEmpty()) { if (needHeader) out += Line.Header(Zone.MIDDLE.title); needHeader = false; emit(run, 2, out, false, null, null); run = mutableListOf() } }
@@ -762,7 +684,6 @@ object ScreenFormat {
             sb.append('[').append(id).append(']')
             if (item.role.isNotEmpty()) sb.append(' ').append(item.role)
         }
-        // Encode only ambiguous raw labels; keep native label/value and selector identity unchanged.
         sb.append(' ').append(displayLabel(clip(item.label, labelCap)))
         if (item.kind == ElementKind.INPUT && item.content != null) {
             sb.append(" = ").append(Json.write(clip(item.content, labelCap)))
@@ -780,19 +701,15 @@ object ScreenFormat {
             coordinateSuffix.containsMatchIn(label) || label.any {
                 it == '"' || it == '\\' || it < ' ' || (it != ' ' && it.isWhitespace())
             }
-        // Preserve exact idTail fallback spaces without creating a joined-control separator.
         return if (quote) Json.write(label).replace("  ", " \\u0020") else label
     }
 
-    // ---- text helpers -------------------------------------------------------------------------
 
     private val space = Regex("\\s+")
     private val invisible = Regex("[\\u200B-\\u200F\\u2060\\uFEFF]")
 
-    /** Single-line, masked, null when blank. */
     fun clean(value: String?): String? = normalizeText(value)?.let(ScreenMask::mask)
 
-    /** Display normalization before context-sensitive masking. */
     internal fun normalizeText(value: String?): String? {
         if (value.isNullOrBlank()) return null
         val flat = space.replace(invisible.replace(value, ""), " ").trim()
@@ -821,7 +738,6 @@ object ScreenFormat {
 
     private fun fmt(value: Float) = if (value == value.toLong().toFloat()) value.toLong().toString() else "%.1f".format(value)
 
-    /** Nodes with text or a description in [windows]: below [POOR_TREE] the page is "poor". */
     fun textCount(windows: List<UiWindow>) = windows.sumOf { w -> w.root?.let(::countText) ?: 0 }
 
     private fun countText(node: UiNode): Int =

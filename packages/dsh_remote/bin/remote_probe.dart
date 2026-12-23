@@ -1,15 +1,4 @@
-// Drives a remote Host through ds-harness-remote with the same DshClient API
-// the app uses. Never sends model prompts.
-//
 //   dart run bin/remote_probe.dart --server http://127.0.0.1:8080 \
-//       --email you@example.com --state /tmp/probe-state.json \
-//       [--host <id|name>] [--create-session --cwd /path] [--watch-seconds 3] \
-//       [--reconnect-test] [--trace]
-//
-// The password is read from DSH_REMOTE_PASSWORD (never from argv). Without
-// --email the probe starts a QR / browser sign-in and prints the URL.
-// --state keeps the device identity, tokens and Host pins between runs
-// (written 0600; delete it to start over).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

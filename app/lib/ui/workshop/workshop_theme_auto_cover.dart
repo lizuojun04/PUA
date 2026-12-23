@@ -10,9 +10,6 @@ import '../../wallpaper/wallpaper_frames.dart';
 import '../../workshop/workshop_models.dart';
 import '../theme/theme.dart';
 
-/// Renders a still of a fictional chat. Pass the installed library for a local
-/// source, or the staging library for a picked ZIP. Never mounts a chat page
-/// or reads the current theme, wallpaper, locale, or conversation.
 Future<Uint8List> workshopGenerateThemeCover({required ThemeLibrary library, required String localId}) async {
   if (!isUserThemeId(localId) || !isValidThemeId(publicThemeIdFor(localId))) {
     throw const ThemeImportException(ThemeImportProblem.badPack, 'id');
@@ -26,8 +23,6 @@ Future<Uint8List> workshopGenerateThemeCover({required ThemeLibrary library, req
   final surfaceSpec = pack.surfaces;
   final backdrop = surfaceSpec.backdropOpacity > 0 ? surfaceSpec.backdropImage : null;
   try {
-    // Read only displayed assets of the already validated pack; shared slots
-    // use the same decoded first frame.
     for (final name in {backdrop, pack.components.userAvatar, pack.components.assistantAvatar}.nonNulls) {
       final file = style.assetFile(name)!;
       const maxSide = 2048;
@@ -68,8 +63,6 @@ Future<Uint8List> workshopGenerateThemeCover({required ThemeLibrary library, req
 
 Future<Map<String, String>> _coverFonts(ThemePack pack) {
   if (pack.referencedFonts.isEmpty) return Future.value(const {});
-  // A staged ZIP can have the same ID and font filenames as an installed pack.
-  // Keep it out of the active theme's font cache, including after a replacement.
   final scope = sha256.convert(utf8.encode('${pack.folderPath}#${pack.assetRevision}'));
   return ThemeFonts.instance.loadFor(pack.copyWith(id: 'workshop-cover-$scope'));
 }

@@ -1,20 +1,3 @@
-// A branch's pull request on GitHub and how it stands, over the REST API. Public
-// repositories answer without a token (60 requests an hour per network address);
-// with one, private repositories answer too and the limit is 5000.
-//
-//   GET /repos/{base}/pulls?head={owner}:{branch}&state=all   the PR, open one first,
-//                                                             from every base
-//   GET /repos/{base}/pulls/{n}/commits                       a closed one: is the
-//                                                             branch's commit in it
-//   GET /repos/{base}/pulls/{n}                               mergeable_state  ┐
-//   GET /repos/{base}/commits/{sha}/check-runs                checks           │ open
-//   GET /repos/{base}/commits/{sha}/status                    commit statuses  │ PRs
-//   GET /repos/{base}/pulls/{n}/reviews                       review decision  ┘ only
-//
-// Every answer is kept with its ETag and asked again with If-None-Match, so an
-// unchanged one comes back as an empty 304. The token goes only to
-// api.github.com: redirects are followed by hand, and only on that origin.
-
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -28,11 +11,8 @@ enum PullState { open, draft, merged, closed }
 
 enum CheckOutcome { failed, running, cancelled, passed, skipped }
 
-/// What reviewers said: the latest decisive review of each, or who is still
-/// asked. Branch protection's own requirement is not in the REST answers.
 enum ReviewDecision { none, required, approved, changesRequested }
 
-/// `mergeable_state`: [unknown] while GitHub is still working it out.
 enum MergeState { unknown, ready, conflicts, blocked, behind }
 
 @immutable
@@ -42,7 +22,6 @@ class PullCheck {
   final String name;
   final CheckOutcome outcome;
 
-  /// The run's page, or a status's target.
   final Uri? url;
 
   @override
@@ -75,13 +54,10 @@ class PullRequestStatus {
   final Uri url;
   final PullState state;
 
-  /// Branch names: the PR's source and target.
   final String head, base;
 
-  /// Failed first, then running, cancelled, passed, skipped; by name within each.
   final List<PullCheck> checks;
 
-  /// More than the first page (100) of check runs.
   final bool checksTruncated;
   final ReviewDecision review;
   final MergeState merge;
@@ -90,7 +66,6 @@ class PullRequestStatus {
 
   int count(CheckOutcome outcome) => checks.where((check) => check.outcome == outcome).length;
 
-  /// Checks that count toward 「4/5」: all but the skipped ones.
   int get counted => checks.length - count(CheckOutcome.skipped);
 
   @override
@@ -114,17 +89,12 @@ class PullRequestStatus {
 }
 
 enum GitHubFailure {
-  /// The repository is not there for this caller: private without a token, or
-  /// a token without access to it.
   notFound,
 
-  /// GitHub no longer takes the token.
   unauthorized,
 
-  /// Out of requests until [GitHubException.resetAt].
   rateLimited,
 
-  /// Offline, an outage, or an answer this client cannot read.
   unavailable,
 }
 
@@ -146,15 +116,11 @@ class GitHubPulls {
   final DateTime Function() _now;
   final _cache = <String, ({String etag, Object? body})>{};
 
-  /// From the latest answer: requests left this hour, and when they refill.
   int? remaining;
   DateTime? resetAt;
 
   bool get signedIn => _token != null;
 
-  /// The pull request of [git]'s branch, from all of its bases: the newest open
-  /// one; else the newest closed or merged one that has the branch's commit (an
-  /// older PR of a reused branch name is not this work's). Null when none is.
   Future<PullRequestStatus?> find(WorkspaceGit git) async {
     if (git.pinned case (:final repo, :final number)) {
       try {
@@ -169,7 +135,6 @@ class GitHubPulls {
     final found = <(GitHubRepo, Map<String, Object?>)>[];
     GitHubException? missing;
     final answered = <GitHubRepo>{};
-    // GitHub drops a `head` it cannot read and lists every PR instead.
     final label = '${git.head.owner}:${git.branch}'.toLowerCase();
     Future<void> ask(GitHubRepo base) async {
       try {
@@ -187,7 +152,6 @@ class GitHubPulls {
         }
         answered.add(base);
       } on GitHubException catch (error) {
-        // A fork's parent may be private while the fork is not: ask the next.
         if (error.failure != GitHubFailure.notFound) rethrow;
         missing = error;
       }
@@ -208,13 +172,10 @@ class GitHubPulls {
         if (detail is! Map<String, Object?> || detail['number'] != number) {
           throw const GitHubException(GitHubFailure.unavailable);
         }
-        // A push or close can land between the list and this detail. Its head owns the checks.
         found[i] = (repo, detail);
         if (detail['state'] == 'open') return _status(repo, detail);
       }
-      // Newest first. A head at the branch's commit needs no asking, however
-      // far down; reading a PR's commits is for the newest three.
-      newestFirst(); // A just-closed detail may be newer than every closed entry in the list.
+      newestFirst();
       var read = 0;
       for (final (repo, pull) in found.where((f) => !rejected.contains(f.$2))) {
         final carries = _isHead(pull, git.sha) || (read++ < 3 && await _carries(repo, pull, git.sha!));
@@ -228,8 +189,6 @@ class GitHubPulls {
       await ask(base);
     }
     if (await pick() case final pull?) return pull;
-    // A clone of a fork knows only `origin`: its PRs are on the fork's parent
-    // (even when the fork has an old closed one of its own).
     if (answered.contains(git.head)) {
       final full = _field(_field(await _get(git.head, ''), 'parent'), 'full_name');
       final names = full is String ? full.split('/') : const <String>[];
@@ -243,12 +202,8 @@ class GitHubPulls {
     return null;
   }
 
-  /// Whether [sha], the branch's commit, is where a PR's head is. Unknown
-  /// counts as yes.
   static bool _isHead(Map<String, Object?> pull, String? sha) => sha == null || _field(pull['head'], 'sha') == sha;
 
-  /// Whether a closed PR has [sha] among its commits (the branch is behind what
-  /// was merged; GitHub lists up to 250, a page of 100 at a time).
   Future<bool> _carries(GitHubRepo repo, Map<String, Object?> pull, String sha) async {
     if (_isHead(pull, sha)) return true;
     final number = pull['number'];
@@ -338,7 +293,6 @@ class GitHubPulls {
 
   static Object? _field(Object? map, String key) => map is Map ? map[key] : null;
 
-  /// An https link from an answer; anything else is not opened.
   static Uri? _link(Object? value) {
     final uri = value is String ? Uri.tryParse(value) : null;
     return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty ? uri : null;
@@ -362,14 +316,12 @@ class GitHubPulls {
         });
       final http.Response response;
       try {
-        // The whole answer, body included: a stalled body must not hold the read forever.
         response = await _http.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 20));
       } on Object {
         throw const GitHubException(GitHubFailure.unavailable);
       }
       _noteLimit(response.headers);
       final status = response.statusCode;
-      // A renamed or moved repository answers with where it is now.
       if (const {301, 302, 307, 308}.contains(status) && hops < 2) {
         final next = Uri.tryParse(response.headers['location'] ?? '');
         if (next != null && next.origin == gitHubApi.origin) {
@@ -412,20 +364,15 @@ class GitHubPulls {
       if (status == 429 || headers['x-ratelimit-remaining'] == '0') {
         return GitHubException(GitHubFailure.rateLimited, resetAt: resetAt);
       }
-      // A secondary limit names itself in the message, with quota left and no
-      // retry-after; GitHub asks for at least a minute's wait.
       if (body.toLowerCase().contains('secondary rate limit')) {
         return GitHubException(GitHubFailure.rateLimited, resetAt: _now().add(const Duration(minutes: 1)));
       }
-      // No access: a private repository without a token, or an organization
-      // that has not approved this app for the token's account.
       return const GitHubException(GitHubFailure.notFound);
     }
     return const GitHubException(GitHubFailure.unavailable);
   }
 }
 
-/// A check run's outcome: anything not completed is still running.
 CheckOutcome checkRunOutcome(String? status, String? conclusion) {
   if (status != 'completed') return CheckOutcome.running;
   return switch (conclusion) {
@@ -433,13 +380,10 @@ CheckOutcome checkRunOutcome(String? status, String? conclusion) {
     'skipped' || 'neutral' => CheckOutcome.skipped,
     'cancelled' => CheckOutcome.cancelled,
     'failure' || 'timed_out' || 'action_required' || 'startup_failure' => CheckOutcome.failed,
-    // Stale, or a conclusion GitHub added later: not settled.
     _ => CheckOutcome.running,
   };
 }
 
-/// Each reviewer's latest approval or request for changes (a later comment does
-/// not undo either; a dismissal does), else whether a review is still asked for.
 ReviewDecision reviewDecisionOf(List<Object?> reviews, {required bool requested}) {
   final latest = <Object, String>{};
   for (final review in reviews.whereType<Map<String, Object?>>()) {

@@ -16,25 +16,8 @@ const _manifestName = 'manifest.json';
 const _restoreFormat = 'dshgo-tavern-restore';
 final _restoreOwners = <String>{};
 
-/// The shared identity for facade admission and backup/recovery journals.
-///
-/// The URI ends in a slash, so directory-prefix comparisons preserve component
-/// boundaries. Existing paths use native link resolution before URI conversion;
-/// missing paths also follow a root alias left dangling between restore renames.
-/// This inspects paths only and never creates the requested directory.
 Future<String> tavernDirectoryIdentity(Directory directory) async => _rootKey(await _canonicalDirectory(directory));
 
-/// Captures committed files while the facade holds its write-admission barrier.
-///
-/// [backupDatabase] must use SQLite's backup API, wait for real completion,
-/// close its destination handle, and return its actual PRAGMA user_version.
-/// The supplied destination does not yet exist. Neither this method nor the
-/// callback may abandon an active native backup through Future.timeout.
-///
-/// The caller may release its barrier when this future completes. Compression
-/// only reads the resulting immutable snapshot and can happen afterwards.
-/// Root-level character-index is a recoverable cache and is excluded, including
-/// any concurrent cache repair triggered by a read-only character watcher.
 Future<TavernBackupSnapshot> captureTavernBackup(
   Directory root, {
   required Future<int> Function(File destination) backupDatabase,
@@ -111,7 +94,6 @@ Future<TavernBackupSnapshot> captureTavernBackup(
   }
 }
 
-/// A detached snapshot. Dispose it after its final ZIP write.
 final class TavernBackupSnapshot {
   TavernBackupSnapshot._(this._source, this._work, this._files, this._directories, this._personaAvatars, this.info);
 
@@ -124,9 +106,6 @@ final class TavernBackupSnapshot {
   bool _disposed = false;
   Completer<void>? _writer;
 
-  /// Writes to a temporary sibling and publishes only a fully closed ZIP.
-  /// The destination must be outside both the live root and this snapshot.
-  /// Its raw path must end in a file name, not a separator, dot or dot-dot.
   Future<TavernBackupInfo> writeZip(File destination) async {
     if (_disposed) {
       throw StateError('The backup snapshot has been disposed.');
@@ -162,7 +141,6 @@ final class TavernBackupSnapshot {
     }
   }
 
-  /// Waits for any active encoder before deleting its input files.
   Future<void> dispose() async {
     _disposed = true;
     await _writer?.future;
@@ -170,19 +148,6 @@ final class TavernBackupSnapshot {
   }
 }
 
-/// Restores into a directory whose engine and every database handle are closed.
-///
-/// The facade owns that admission rule. This module first validates the archive
-/// and hashes in an independent sibling directory. [validateStaging] must check
-/// the database's actual version against the supplied source version, reject
-/// unsupported store versions, run integrity/FK checks and any migrations only
-/// in staging, and close every opened handle before returning. It must not
-/// re-import cards, execute embedded content, or rewrite opaque resources.
-///
-/// The input ZIP must be outside the destination, since restoration replaces
-/// that whole directory. The returned information describes the source snapshot.
-/// Only recorded, backed-up persona avatarPath fields are rebased to the final
-/// root before validation; opaque data and external references stay unchanged.
 Future<TavernBackupInfo> restoreTavernBackup(
   File archive,
   Directory root, {
@@ -247,8 +212,6 @@ Future<TavernBackupInfo> restoreTavernBackup(
       }
       Error.throwWithStackTrace(error, stack);
     }
-    // Both renames and the committed journal are already published. Cleanup
-    // failures leave that journal for the next open.
     await _finishCleanup(journalFile, work);
     return info;
   } finally {
@@ -259,11 +222,6 @@ Future<TavernBackupInfo> restoreTavernBackup(
   }
 }
 
-/// Must run before a factory creates or opens [root].
-///
-/// An interrupted, uncommitted directory switch rolls back. A committed switch
-/// keeps the new root and retries cleanup. Ambiguous/damaged journals fail
-/// closed instead of allowing a factory to silently create an empty database.
 Future<void> recoverPendingTavernRestore(Directory root) async {
   final destination = await _canonicalDirectory(root);
   _requireNamedDirectory(destination);
@@ -278,8 +236,6 @@ Future<void> recoverPendingTavernRestore(Directory root) async {
   }
 }
 
-/// Both the initiating operation and its rollback failed. Leave all journal
-/// artifacts in place and run recovery before opening this directory again.
 final class TavernRestoreRecoveryError implements Exception {
   const TavernRestoreRecoveryError(this.journalPath, this.cause, this.recoveryError);
   final String journalPath;
@@ -363,7 +319,6 @@ Future<void> _writeZip(
       }
       await encoder.close();
     } finally {
-      // ZipFileEncoder.close/addFile do not own every exceptional close path.
       await output.close();
     }
     await temporary.rename(target.path);
@@ -525,8 +480,6 @@ Future<void> _extractFile(ArchiveFile entry, File destination, int expectedSize)
   }
 }
 
-/// The actual decoder output is checked, not just its advertised ZIP length.
-/// Payload writes use a file-backed sink instead of ArchiveFile.readBytes.
 final class _ExactFileOutput extends OutputStream {
   _ExactFileOutput(this._output, this._expected) : super(byteOrder: _output.byteOrder);
   final OutputFileStream _output;
@@ -625,8 +578,6 @@ Future<void> _recover(Directory root) async {
   final journalType = await _type(file.path);
   if (journalType == FileSystemEntityType.notFound) {
     try {
-      // Unlike type(), identical() preserves lookup errors and does not read
-      // file contents or follow the final link. A successful probe is not absence.
       await FileSystemEntity.identical(file.path, file.path);
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
@@ -730,10 +681,7 @@ Future<void> _finishCleanup(File journal, Directory work) async {
   try {
     await work.delete(recursive: true);
     await journal.delete();
-  } on FileSystemException {
-    // State was committed or rolled back before cleanup started. Keep its
-    // journal until deletion succeeds, without making a valid root unusable.
-  }
+  } on FileSystemException catch (_) {}
 }
 
 Future<bool> _directoryOrMissing(Directory directory) async {
@@ -788,7 +736,6 @@ Future<List<_PersonaAvatar>> _capturePersonaAvatars(
     final bytes = await File('${payload.path}/personas/index.json').readAsBytes();
     value = jsonDecode(utf8.decode(bytes));
   } on FormatException {
-    // A backup preserves opaque source bytes; the restore loader owns validity.
     return const [];
   }
   if (value is! Map<String, Object?> || value['version'] != 1 || value['personas'] is! List<Object?>) {
@@ -822,9 +769,7 @@ Future<List<_PersonaAvatar>> _capturePersonaAvatars(
       if (captured != null) {
         result.add(_PersonaAvatar(item['id']! as String, path, captured));
       }
-    } on FileSystemException {
-      // Missing references stay unchanged; outside files are never copied.
-    }
+    } on FileSystemException catch (_) {}
   }
   return List.unmodifiable(result);
 }
@@ -951,8 +896,6 @@ void _requireNamedDirectory(Directory directory) {
 String _name(FileSystemEntity entity) => entity.uri.pathSegments.where((part) => part.isNotEmpty).last;
 
 String _backupFileName(String path) {
-  // Uri.file removes a final dot/dot-dot, changing the requested destination.
-  // Inspect the raw last component before resolving or creating its parent.
   final name = path.split(Platform.isWindows ? RegExp(r'[/\\]') : RegExp('/')).last;
   if (path.isEmpty || name.isEmpty || name == '.' || name == '..') {
     throw ArgumentError.value(path, 'destination', 'The backup destination must end in a file name.');
@@ -972,16 +915,12 @@ Future<Directory> _resolveDirectory(Directory directory, Set<String> resolvingLi
   final absolute = directory.absolute;
   final followedType = await FileSystemEntity.type(absolute.path);
   if (followedType == FileSystemEntityType.directory) {
-    // Directory.uri already removes dot segments. Keep the raw path here so
-    // the OS resolves link/.. in its own order (different on POSIX/Windows).
     return Directory(await absolute.resolveSymbolicLinks());
   }
   if (followedType != FileSystemEntityType.notFound) {
     throw FileSystemException('A parent path is not a directory.', absolute.path);
   }
 
-  // A trailing separator follows a dangling directory link even with lstat.
-  // Strip it for the link inspection, preserving POSIX and Windows drive roots.
   var path = absolute.path;
   while (path.length > 1 && (path.endsWith('/') || (Platform.isWindows && path.endsWith(r'\')))) {
     if (Platform.isWindows && path[path.length - 2] == ':') {
@@ -1037,7 +976,5 @@ Future<void> _discard(FileSystemEntity entity) async {
     if (await _type(entity.path) != FileSystemEntityType.notFound) {
       await entity.delete(recursive: true);
     }
-  } on FileSystemException {
-    // Cleanup is best-effort; never hide the operation's original failure.
-  }
+  } on FileSystemException catch (_) {}
 }

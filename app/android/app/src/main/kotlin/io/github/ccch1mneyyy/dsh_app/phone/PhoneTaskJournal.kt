@@ -2,16 +2,10 @@ package io.github.ccch1mneyyy.dsh_app.phone
 
 import java.util.UUID
 
-/** The logical interruption record only. No payload, replay or physical-resource receipts.
- * Its storage lock never calls Tasks, the registry, listeners or UI. status() is memory-only.
- * A record left by an earlier process is only a hint: that process can never save its end state,
- * so refusing calls until it was acknowledged locked phone control for good (#3621). */
 class PhoneTaskJournal(
     private val read: () -> String?,
     private val commit: (String) -> Boolean,
     private val processInstance: String = PROCESS_INSTANCE,
-    /** Non-blocking write for a later action of a committed record. Losing it only makes the
-     * hint show an earlier action; a later commit carries the in-memory state anyway. */
     private val save: (String) -> Unit = { commit(it) },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -54,14 +48,10 @@ class PhoneTaskJournal(
         }
     }
 
-    /** Runs on the bridge call thread, before Begin/prepare and outside all task locks.
-     * Only storage that cannot be read or written refuses; an earlier process's records never do. */
     fun refusal(): String? = synchronized(lock) {
         if (!loadLocked() || error != null) STORAGE_MESSAGE else null
     }
 
-    /** The first action of a scope is committed before it runs. Later actions of the same scope
-     * only refresh what the hint shows and never refuse the call. */
     fun mark(record: Record, tool: String, detail: String): Boolean = synchronized(lock) {
         if (!loadLocked() || error != null) return false
         val acting = Record(record.token, record.process, record.taskId, record.lifecycle, record.startedAt, tool, detail, clock())
@@ -71,7 +61,6 @@ class PhoneTaskJournal(
             try { save(encode(records)) } catch (_: Exception) {}
             return true
         }
-        // Unacknowledged hints of earlier processes make room for new work instead of refusing it.
         val evicted = records.filter { it.process != processInstance }.sortedBy { it.at }
             .take((records.size + 1 - MAX_RECORDS).coerceAtLeast(0)).map { it.token }.toSet()
         val next = records.filterNot { it.token in evicted } + acting
@@ -79,8 +68,6 @@ class PhoneTaskJournal(
         write(next)
     }
 
-    /** Caller has proved this exact scope's body and strict cleanup finished. Even an unconfirmed
-     * mark is removed with a real commit: a failed prior write is not evidence of absence. */
     fun clear(record: Record): Boolean = synchronized(lock) {
         if (!loadLocked()) return false
         val ok = write(records.filterNot { it.token == record.token })
@@ -102,8 +89,6 @@ class PhoneTaskJournal(
         write(records.filterNot { it.process != processInstance && it.token in batch })
     }
 
-    /** Retry an actual read or persist the last known snapshot after a failed transaction.
-     * Failed ACK is not replayed; the original visible batch still needs its user's ACK. */
     fun retryStorage(): Boolean = synchronized(lock) {
         if (corruptToken != null) return false
         if (!loaded) { attempted = false; return loadLocked() }
@@ -145,7 +130,6 @@ class PhoneTaskJournal(
         require(list.size <= MAX_RECORDS)
         val decoded = list.map { item ->
             val m = item as? Map<*, *> ?: error("record")
-            // 1.9.0 wrote no action keys; its records still decode and show only their time.
             require(m.keys - ACTION_KEYS == setOf("token", "processInstance", "taskId", "lifecycle", "startedAt"))
             fun uuid(key: String): String = (m[key] as? String)?.takeIf {
                 runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false)
@@ -163,26 +147,19 @@ class PhoneTaskJournal(
         private val PROCESS_INSTANCE = UUID.randomUUID().toString()
         private const val MAX_RECORDS = 256
         private val ACTION_KEYS = setOf("tool", "detail", "at")
-        // Typed text, share text and notification bodies are never kept.
         private val DETAIL_KEYS = listOf("command", "app", "url", "skill", "kind", "key", "direction", "dir", "target_text")
         private const val DETAIL_MAX = 120
         private val WHITESPACE = Regex("\\s+")
         private val SHELL_BREAKS = Regex("[;&|()]+")
         private val PROGRAM = Regex("[A-Za-z0-9_./+-]+")
-        // Escapes and quoted spans, an unterminated quote running to the end. Each becomes a quote
-        // mark that stays inside its word, so that word never passes PROGRAM.
         private val QUOTED = Regex("""(?s)\\.|'[^']*'?|"(?:\\.|[^"\\])*"?""")
 
-        /** What the call was about to do, for the hint after a crash. Never credentials: a shell
-         * command keeps only its program names and a URL only its scheme and host. */
         fun detail(args: Map<*, *>): String {
             val text = summarize(args)?.replace(WHITESPACE, " ") ?: return ""
             if (text.length <= DETAIL_MAX) return text
-            // Never persist half of a surrogate pair.
             return text.take(if (text[DETAIL_MAX - 1].isHighSurrogate()) DETAIL_MAX - 1 else DETAIL_MAX) + "…"
         }
 
-        // A local plan nests its actions; its first described step says where it was acting.
         private fun summarize(args: Map<*, *>): String? = DETAIL_KEYS.firstNotNullOfOrNull { key ->
             val value = (args[key] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@firstNotNullOfOrNull null
             when (key) { "command" -> programs(value); "url" -> site(value); else -> value }.takeIf { it.isNotEmpty() }

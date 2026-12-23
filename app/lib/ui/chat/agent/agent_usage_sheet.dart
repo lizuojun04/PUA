@@ -1,23 +1,3 @@
-// An external agent's 用量, from the ＋ panel, a limit bar or /context:
-// DSH's usage sheet with what the agent reports.
-//
-// ```
-//                    ───
-//   用量                                   (×)
-//     上下文
-//   ╭──────────────────────────────────╮
-//   │ 34%                  68K / 200K │
-//   │ ▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ │
-//   │ 系统提示词                    3K │
-//   │ 消息                        52K │
-//   │ ⊞ 压缩上下文                      │
-//   ╰──────────────────────────────────╯
-//     用量限制
-//   ╭ 5 小时          86% · 重置于 18:00 ╮
-//   ╰ ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱ ╯
-//   ╭ 本会话花费                   $0.42 ╮
-// ```
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -40,7 +20,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../usage_sheet.dart' show UsageBar, UsageFigure, contextTone, formatPercent, formatTokens;
 
-/// A rate-limit window's name: 「5 小时」「7 天 · Opus」; unknown ones as sent.
 String agentRateWindowLabel(L10n l10n, String name) => switch (name) {
   'five_hour' => l10n.agentControlWindowFiveHour,
   'seven_day' => l10n.agentControlWindowWeekly,
@@ -49,7 +28,6 @@ String agentRateWindowLabel(L10n l10n, String name) => switch (name) {
   _ => name,
 };
 
-/// `$0.42`; under a cent `<$0.01`.
 String agentMoney(({double amount, String currency}) cost) {
   final symbol = switch (cost.currency) {
     'USD' => r'$',
@@ -61,7 +39,6 @@ String agentMoney(({double amount, String currency}) cost) {
   return '$symbol${cost.amount.toStringAsFixed(2)}';
 }
 
-/// Claude's context categories in the reader's language; others as sent.
 String agentContextCategory(L10n l10n, String name) {
   const suffix = ' (deferred)';
   final deferred = name.endsWith(suffix);
@@ -101,15 +78,11 @@ Future<void> showAgentUsageSheet(BuildContext context) => showAppSheet<void>(
   ),
 );
 
-/// 上下文, 用量限制 and what the session has cost: the usage sheet's body, and
-/// 用量 in the conversation's detail.
 class AgentUsageBody extends ConsumerStatefulWidget {
   const AgentUsageBody({super.key, required this.inset, this.onCompacting});
 
-  /// The cards' side inset.
   final double inset;
 
-  /// Compaction was confirmed and is starting.
   final VoidCallback? onCompacting;
 
   @override
@@ -121,8 +94,6 @@ class _AgentUsageBodyState extends ConsumerState<AgentUsageBody> {
 
   late final AgentChatController _controller = ref.read(agentChatProvider.notifier);
 
-  /// What fills the context, read as the sheet opens and again as a turn ends:
-  /// the figure above it moves with every response, the parts with this.
   AgentContextUsage? _usage;
 
   @override
@@ -212,8 +183,6 @@ class _AgentUsageBodyState extends ConsumerState<AgentUsageBody> {
   }
 }
 
-/// 「34%      68K / 200K」, the bar, then what fills it when the backend can
-/// tell.
 class _ContextCard extends StatelessWidget {
   const _ContextCard({required this.used, required this.max, required this.categories, this.detail});
 
@@ -221,7 +190,6 @@ class _ContextCard extends StatelessWidget {
   final int? max;
   final List<({String name, int tokens})> categories;
 
-  /// What each part is made of, where the agent itemizes it.
   final AgentContextUsage? detail;
 
   @override
@@ -309,14 +277,11 @@ class _ContextCard extends StatelessWidget {
   }
 }
 
-/// A file with the folder it is in: 「dsh-app/CLAUDE.md」, as several share a name.
 String _shortPath(String path) {
   final parts = path.split(RegExp(r'[/\\]')).where((part) => part.isNotEmpty).toList();
   return parts.skip(math.max(0, parts.length - 2)).join('/');
 }
 
-/// 「明细」: the instruction files, skills, tools and prompt sections in the
-/// context, each group largest first; folded until asked for.
 class _ContextDetail extends StatefulWidget {
   const _ContextDetail(this.usage);
 
@@ -327,7 +292,6 @@ class _ContextDetail extends StatefulWidget {
 }
 
 class _ContextDetailState extends State<_ContextDetail> {
-  /// Rows a group shows; the rest are summed up in one.
   static const _shown = 12;
 
   var _open = false;
@@ -381,7 +345,6 @@ class _ContextDetailState extends State<_ContextDetail> {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: Transform.translate(
-            // The button's own inset lines up with the rows above.
             offset: const Offset(-8, 0),
             child: FormSmallButton(
               label: _open ? l10n.commonCollapse : l10n.agentContextDetail,
@@ -414,8 +377,6 @@ class _ContextDetailState extends State<_ContextDetail> {
   }
 }
 
-/// 「5 小时            86% · 重置于 今天 18:00」 over a thin bar; from 80% on
-/// the bar and the figure turn the warning tone.
 class _LimitRow extends StatelessWidget {
   const _LimitRow({required this.window});
 

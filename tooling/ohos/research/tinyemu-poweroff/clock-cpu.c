@@ -1,4 +1,3 @@
-/* Deterministic real CPU/CLINT test. Clock injection is test-only, never in temu. */
 #include <time.h>
 #include <stdint.h>
 #include <stdio.h>

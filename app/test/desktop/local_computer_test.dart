@@ -1,6 +1,3 @@
-// This computer's host, installed and started from the app's own files with no shell
-// (lib/desktop/local_computer.dart), against the real host in a temporary home.
-
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -66,9 +63,7 @@ void main() {
       final connection = place.connection(Uri(scheme: 'http', host: '127.0.0.1', port: place.port));
       await connection.changeAgentHost(action: 'stop');
       connection.close();
-    } on Object {
-      // Not running.
-    }
+    } on Object catch (_) {}
     for (var i = 0; home.existsSync() && i < 20; i++) {
       try {
         home.deleteSync(recursive: true);
@@ -218,7 +213,6 @@ void main() {
       return (result: result, elevated: elevated);
     }
 
-    // 1. Running host reports program in host.json -> reported program takes precedence over bundledNode.
     final withProgram = await runCase(
       bundled: bundledNode,
       hostJson: {'url': 'http://127.0.0.1:${server.port}', 'token': 'tok-1', 'program': reportedNode},
@@ -226,7 +220,6 @@ void main() {
     expect(withProgram.result.isAllowed, isTrue);
     expect(withProgram.elevated, [reportedNode]);
 
-    // 2. Older running host omits program in host.json -> falls back to bundledNode instead of unavailable.
     final withBundledFallback = await runCase(
       bundled: bundledNode,
       hostJson: {'url': 'http://127.0.0.1:${server.port}', 'token': 'tok-2'},
@@ -234,7 +227,6 @@ void main() {
     expect(withBundledFallback.result.isAllowed, isTrue);
     expect(withBundledFallback.elevated, [bundledNode]);
 
-    // 3. Running host omits program and no bundledNode exists -> returns unavailable without elevating.
     final withoutEither = await runCase(
       bundled: null,
       hostJson: {'url': 'http://127.0.0.1:${server.port}', 'token': 'tok-3'},

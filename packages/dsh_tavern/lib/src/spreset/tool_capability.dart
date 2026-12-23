@@ -1,14 +1,5 @@
 part of '../spreset.dart';
 
-/// Optional factual catalog lookup for native streaming tool formatting.
-/// Existing TavernScriptHost implementations need not implement this interface.
-/// Read the active chat page's actual catalog, taking its first strictly equal
-/// model id. An id-only list is not evidence of absent capability fields.
-///
-/// A synchronous result preserves the decoder's synchronous observation path.
-/// A Future must settle after cancellation or page teardown; cancellation and
-/// host replacement prevent its result from being adopted. Do not fetch a new
-/// catalog for each packet when the App already owns the current local data.
 abstract interface class TavernSPresetToolCapabilityHost {
   FutureOr<TavernSPresetToolModelLookup> lookupSPresetToolModel(
     TavernSPresetToolCapabilityRequest request,
@@ -16,9 +7,6 @@ abstract interface class TavernSPresetToolCapabilityHost {
   );
 }
 
-/// The connection captured for this generation, before FinalRequestProcessing
-/// changes its wire body. Public generation ids can be reused; this request is
-/// answered by the returned value/Future, not by matching that id alone.
 final class TavernSPresetToolCapabilityRequest {
   const TavernSPresetToolCapabilityRequest({
     required this.generationId,
@@ -32,9 +20,6 @@ final class TavernSPresetToolCapabilityRequest {
 
 enum TavernSPresetToolModelLookupKind { notSupplied, noMatch, matched }
 
-/// Keep unavailable catalog evidence distinct from an actual empty/no-match
-/// catalog and from a matching row whose capability field is absent. The first
-/// two use ST's empty-catalog provider fallback, without certifying the model.
 final class TavernSPresetToolModelLookup {
   const TavernSPresetToolModelLookup.notSupplied({this.reason})
     : kind = TavernSPresetToolModelLookupKind.notSupplied,
@@ -54,10 +39,6 @@ final class TavernSPresetToolModelLookup {
   Map<String, Object?>? get row => _row == null ? null : _spObjectCopy(_row);
 }
 
-/// Catalog portion of ST 1.19 ToolManager.isToolCallingSupported, fixed at
-/// 7e8663cd9c184a550b37238218bdd32c6efc68e9, tool-calling.js:638-690.
-/// This reads metadata for formatting; it does not authorize tool actions.
-/// Common preset/API/model gates remain with the generation's captured inputs.
 bool spresetToolModelSupportsTools(String source, TavernSPresetToolModelLookup lookup) {
   final row = lookup._row;
   if (lookup.kind == TavernSPresetToolModelLookupKind.matched && row != null) {

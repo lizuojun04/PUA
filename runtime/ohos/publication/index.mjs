@@ -12,9 +12,6 @@ const simulationSymbol = Symbol.for('dsh.go.ohos.sim');
 let installing = false;
 let installedOwnership;
 
-// Borrow the one already-open main-engine ledger. A subprocess job must not
-// acquire a second flock, close this process-wide owner, or use the publication
-// state slot for unrelated Git data. Workers receive only a job-bound RPC.
 export function borrowInstalledOwnership() {
   if (!isMainThread) {
     throw Object.assign(new Error('Ownership resources belong to the main engine'),
@@ -31,8 +28,6 @@ export async function installPublication() {
   if (process.platform !== 'openharmony' && globalThis[simulationSymbol] !== true) {
     return { installed: false, reason: 'not-openharmony' };
   }
-  // Worker startup inherits --import arguments. This service belongs to the
-  // single main engine; unrelated virtual shell workers must remain startable.
   if (!isMainThread) return { installed: false, reason: 'not-main-thread' };
   if (process.versions.node !== nodeVersion) {
     throw Object.assign(new Error(`OpenHarmony publication requires Node ${nodeVersion}`),
@@ -71,12 +66,8 @@ export async function installPublication() {
       throw Object.assign(new Error('OpenHarmony publication requires an explicit valid DSH_HOME', { cause }),
         { code: 'ERR_OHOS_PUBLICATION_DATA_DIRECTORY' });
     }
-    // The embedded host provisions and syncs HOME before Node starts. Only its
-    // canonical HOME/.dsh may borrow that durability; do not reread mutable env.
     const attachmentBoundary = configuredHome === home && basename(home) === '.dsh' &&
       dirname(home) === hostHome && hostHome !== parse(home).root ? hostHome : undefined;
-    // Read the actual platform identity before opening or mutating old state.
-    // No environment variable, Node version or kernel release substitutes it.
     const build = readSystemBuildIdentity(binding.getSystemBuildIdentity);
     ledger = await openOwnershipLedger({
       directory: join(home, 'ohos-ownership'),

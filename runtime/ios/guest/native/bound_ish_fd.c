@@ -66,7 +66,6 @@ int dsh_bound_fsetattr(struct fd *f, struct attr a) {
   case attr_mode:
     result = dsh_file_chmod(f->data, a.mode & ~S_IFMT);
     break;
-  // Guest uid/gid are virtual metadata, not host chown arguments.
   case attr_uid:
   case attr_gid:
     return dsh_file_readonly(f->data) ? _EROFS : _ENOTSUP;

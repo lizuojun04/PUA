@@ -1,5 +1,3 @@
-// A cancelled install also ends what its package manager leaves running in
-// its process group. Real Linux process groups; the manager is a fake.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

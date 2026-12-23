@@ -1,8 +1,3 @@
-// Agent preset compositions as the editor reads and writes them, against the
-// documents a DSH 0.2.1-rc.2 Host returns from `agentPresets/read`
-// (fixtures/preset_*.yaml): rows, official names, the persona prompt, the
-// rendered list and the bundle files.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,7 +7,6 @@ import 'package:yaml/yaml.dart';
 
 String _fixture(String id) => File('test/features/fixtures/preset_$id.yaml').readAsStringSync();
 
-/// Reads YAML that carries `!!js` the way the Loader does (as text here).
 Object? _load(String yaml) =>
     loadYaml(yaml.replaceAllMapped(RegExp(r'!!js\s+(.*)$', multiLine: true), (m) => jsonEncode('!!js ${m[1]}')));
 

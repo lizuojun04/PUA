@@ -8,7 +8,6 @@ import android.os.SystemClock
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Immutable publication; reading it never enters BackgroundControl's IPC-owning monitor. */
 data class BackgroundPreviewTarget(
     val taskId: Long,
     val owner: String,
@@ -16,7 +15,6 @@ data class BackgroundPreviewTarget(
     val driver: BackgroundDisplay,
 )
 
-/** Local-only pixels. Main-thread consumers share one low-priority, non-cancellable IPC lane. */
 class BackgroundPreview(
     context: Context,
     private val target: (Long) -> BackgroundPreviewTarget?,
@@ -33,7 +31,7 @@ class BackgroundPreview(
     @Volatile var enabled = prefs.getBoolean("enabled", false)
         private set
     private val consumers = LinkedHashMap<Any, Consumer>()
-    private var selectedTaskId: Long? = null // Selection survives a not-yet-ready target.
+    private var selectedTaskId: Long? = null
     private var current: BackgroundPreviewTarget? = null
     private val delivery = BackgroundPreviewDelivery()
     @Volatile private var requestToken = Any()
@@ -71,7 +69,6 @@ class BackgroundPreview(
         reconcile()
     }
 
-    /** Cross-thread callbacks only post to main; no privileged IPC or BackgroundControl monitor here. */
     fun refresh() {
         if (Looper.myLooper() == Looper.getMainLooper()) reconcile() else main.post { reconcile() }
     }
@@ -106,7 +103,6 @@ class BackgroundPreview(
             scheduled = false
             if (old != null) disable(old)
         }
-        // A losing task can end while the selected source stays unchanged: it still needs OFF.
         consumers.values.toList().forEach { publishInitial(it, changed) }
         schedule()
         retireIdleWorker()
@@ -138,8 +134,6 @@ class BackgroundPreview(
         val old = pendingOff.firstOrNull() ?: return
         cleanupBusy = true
         io().execute {
-            // Busy is not an ACK. Keep this off barrier so a quick off/on cannot overtake it.
-            // A sealed driver delegates physical preview cleanup to its strict release on this lane.
             val done = old.driver.previewClosed() || runCatching {
                 old.driver.tryPreview(request(old, false))?.get(Proto.OK) == true
             }.getOrDefault(false)
@@ -178,7 +172,6 @@ class BackgroundPreview(
         lastPollAt = SystemClock.uptimeMillis()
         io().execute {
             val result = runCatching {
-                // The starter already checked the peer's revision. Ask the owned screen for its real result.
                 if (requestToken === token && target(selected.taskId) === selected && allowed(selected.taskId))
                     selected.driver.tryPreview(request(selected, true, after)) else null
             }.getOrElse { Bundle().apply { putBoolean(Proto.OK, false) } }
@@ -205,9 +198,6 @@ class BackgroundPreview(
     }
 }
 
-/** Actual controller selection: visibility/allowed filtering happens before this call, not readiness.
- * Same-task consumers share the selection; no JPEG or second consumer registry lives here.
- */
 internal fun choosePreviewTask(consumers: List<BackgroundPreview.Consumer>, current: Long?): Long? {
     val app = consumers.filter { it.kind == BackgroundPreview.ConsumerKind.APP_DIALOG }
     val highest = app.ifEmpty { consumers }

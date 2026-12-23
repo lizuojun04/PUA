@@ -264,9 +264,7 @@ class ScreenObservationFormatTest {
                 target.follow(ScreenFormat.index(windows), index != 0 || middleComplete)?.ref
             }
         }
-        // A stays at 20 while B appears at 180; only B remains on the next page.
         assertEquals(listOf(1, null), follow(listWindows(20, 180), listWindows(180)))
-        // A moved to 80; B now occupies its old position. Only A at 80 is the last exact match.
         assertEquals(listOf(1, 2), follow(listWindows(80), listWindows(20, 80)))
         assertEquals(listOf(1, null), follow(listWindows(20), listWindows(80), middleComplete = false))
         assertEquals(listOf(1, 1), follow(listWindows(80), listWindows(130)))

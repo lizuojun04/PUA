@@ -91,7 +91,6 @@ void main() {
     final value = (await client.companionPromptCapability(session))!;
     expect(value.memoryMode, 'automatic');
     expect(value.memoryEpoch, 7);
-    // This field does not assert that a C902 binding is currently ready.
     for (final changes in [
       {'memoryMode': 'unknown'},
       {'memoryMode': null},

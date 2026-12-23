@@ -1,7 +1,3 @@
-// The pieces the system-permission pages share: the step header, a feature
-// row with its checkbox, an item row with its state, and the buttons under
-// a step.
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -11,9 +7,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'access_text.dart';
 
-/// Top of a step, drawn as `OnboardingHeader` is (52 tile, 22, title, 6, one
-/// line), with an optional counter level with the tile's centre and the tile
-/// turning into a check once the item is on.
 class AccessHeader extends StatelessWidget {
   const AccessHeader({
     super.key,
@@ -28,7 +21,6 @@ class AccessHeader extends StatelessWidget {
   final String title;
   final String? message;
 
-  /// 「2 / 5」, top right.
   final String? counter;
   final bool done;
 
@@ -86,10 +78,8 @@ class AccessHeader extends StatelessWidget {
   }
 }
 
-/// One line under a feature's name: what it needs, or what it costs.
 typedef AccessLine = ({String text, Color? color});
 
-/// A feature to pick: line icon · name over what it needs · checkbox.
 class AccessFeatureRow extends StatelessWidget {
   const AccessFeatureRow({
     super.key,
@@ -103,7 +93,6 @@ class AccessFeatureRow extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
-  /// Under the name; empty: [AccessFeatureText.needs].
   final List<AccessLine> lines;
 
   @override
@@ -121,8 +110,6 @@ class AccessFeatureRow extends StatelessWidget {
   }
 }
 
-/// Something to tick: line icon · name over its [lines] · checkbox. The
-/// checkbox ends 16 in, as far in as the icon starts.
 class CheckRow extends StatelessWidget {
   const CheckRow({
     super.key,
@@ -206,8 +193,6 @@ class CheckRow extends StatelessWidget {
   }
 }
 
-/// An item with where it stands: 已开启 / 未开启 / 已去设置 / 去设置. Opens its
-/// step unless it is on.
 class AccessItemTile extends StatelessWidget {
   const AccessItemTile({super.key, required this.item, required this.state, this.vendor, this.onTap});
 
@@ -233,9 +218,6 @@ class AccessItemTile extends StatelessWidget {
   }
 }
 
-/// The buttons under a step: the one thing to do, and under it the quiet
-/// ways on in equal halves (or one, full width). [hidden] keeps their room,
-/// so nothing moves while an item that just came on moves along.
 class AccessActions extends StatelessWidget {
   const AccessActions({
     super.key,

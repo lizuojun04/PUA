@@ -1,7 +1,3 @@
-// Freestanding Linux/aarch64 regression fixture; no Python or libc required.
-// Build with LLVM clang --target=aarch64-linux-musl -nostdlib -static -fuse-ld=lld.
-// Modes r/w/p must terminate with SIGBUS (135); f checks it in a fork child.
-// Mode x tests MAP_FIXED and partial-page EOF/private-copy semantics.
 typedef unsigned long word;
 static long call(long nr, word a, word b, word c, word d, word e, word f) {
   register word x0 __asm__("x0") = a, x1 __asm__("x1") = b;
@@ -34,7 +30,7 @@ static int run(char mode) {
   if (address < 0) return 3;
   volatile char *p = (volatile char *)address;
   if (p[0] || p[4096] != mark || p[4097] || p[8191]) return 4;
-  p[4096] = 12; // private writes never change the workspace file
+  p[4096] = 12;
   if (call(67, fd, (word)&mark, 1, 4096, 0, 0) != 1 || mark != 83) return 5;
   if (mode == 'p' && call(226, address, 12288, 7, 0, 0, 0)) return 6;
   if (mode == 'f') {
@@ -51,16 +47,14 @@ static int run(char mode) {
     if (p[8192]) return 11;
     p[8192] = 91;
     if (p[8192] != 91) return 12;
-    // A map whose offset is entirely past EOF also succeeds; access faults.
     long empty = call(222, 0, 4096, 3, 2, fd, 8192);
     if (empty < 0) return 13;
     return 0;
   }
   if (mode == 'w') p[8192] = 1;
   else { volatile char value = p[8192]; (void)value; }
-  return 99; // reaching this means a whole EOF page was exposed
+  return 99;
 }
-// Preserve Linux's initial stack pointer before the C prologue.
 __attribute__((naked)) void _start(void) {
   __asm__("mov x0, sp\n bl entry\n");
 }

@@ -200,7 +200,6 @@ void main() {
     await backup;
     expect(h.model.generated, 0);
     expect((await h.engine.readSettings()).containsKey('rejected'), isFalse);
-    // A denied delete must not leave the admission marker behind.
     await h.engine.createChat(h.characterId);
     final target = Directory('${work.path}/restored');
     await restoreTavernDirectory(archive.path, target.path);
@@ -363,8 +362,6 @@ void main() {
     expect(await h.root.exists(), isFalse);
     expect(await File('${fixture.work.path}/previous/tavern.sqlite3').exists(), isTrue);
     expect(await fixture.journal.exists(), isTrue);
-    // A failed factory must release its reservation. After the explicit
-    // fixture repair, the original root can be opened again.
     await Directory('${fixture.work.path}/previous').rename(h.root.path);
     await fixture.journal.delete();
     await fixture.work.delete();
@@ -459,8 +456,6 @@ Future<(Directory, String)> _oldTarget(Directory parent) async {
   }
 }
 
-// Builds the persistent state left by a process exit. This does not claim to
-// simulate an OS power loss or the durability of parent-directory fsync.
 Future<({Directory work, File journal})> _interruptedReplacement(T24Harness h, {required String phase}) async {
   final root = Directory(await h.root.resolveSymbolicLinks());
   await h.engine.close();

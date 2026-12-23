@@ -1,9 +1,3 @@
-// 设置 › 主题 › 启动画面: the two phones are measured (a symmetric pair on the page's picker
-// grid), choosing and switching work through the stored state, a refused file says why, and
-// the card is drawn light and dark with and without a picture. Goldens:
-//
-//   flutter test --update-goldens test/settings/launch_screen_section_test.dart
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -49,7 +43,6 @@ class _Launcher extends LauncherIconChannel {
   Future<AppIconState?> state() async => const AppIconState(current: AppIcon.mist);
 }
 
-/// A photo-like picture: sky to sea, a sun.
 Future<String> _photo(Directory dir) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
@@ -118,7 +111,6 @@ void main() {
         ],
       ),
     );
-    // Prefs and the thumbnail are real I/O: let them land, a frame at a time.
     for (var i = 0; i < 8; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pump();
@@ -147,11 +139,8 @@ void main() {
       expect(b.width, moreOrLessEquals(a.width, epsilon: 0.01));
       expect(b.height, moreOrLessEquals(a.height, epsilon: 0.01));
       expect(a.top, b.top);
-      // 16 under the card's own top, like every picker on the page (+4 for the card's inset).
       expect(a.top - card.top, moreOrLessEquals(PickerGrid.inset + 4, epsilon: 0.6));
-      // The phone is the screen's own shape.
       expect(a.width / a.height, moreOrLessEquals(390 / 844, epsilon: 0.002));
-      // Names centred under their phones.
       expect(tester.getCenter(find.text('默认')).dx, moreOrLessEquals(a.center.dx, epsilon: 0.01));
       expect(tester.getCenter(find.text('自定义')).dx, moreOrLessEquals(b.center.dx, epsilon: 0.01));
     });
@@ -175,7 +164,6 @@ void main() {
       expect(find.text('调整位置'), findsOneWidget);
       expect(find.text('背景色'), findsOneWidget);
       expect(find.text('更换图片或视频'), findsOneWidget);
-      // Stored, in use.
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(CustomLaunch.prefsKey), contains('"on":true'));
       handle.dispose();
@@ -274,7 +262,6 @@ void main() {
       final stored = (await CustomLaunch.load())!;
       expect(stored.alignX, greaterThan(0.3));
 
-      // Tapping the active custom phone in fill mode also opens the editor; 复原 resets framing.
       await tester.tap(find.byKey(const ValueKey('launch-custom')));
       for (var i = 0; i < 12; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
@@ -327,7 +314,6 @@ void main() {
         if (replace) {
           import.pending!.complete();
           await tester.pump();
-          // The file can disappear before its delete Future completes and clears the picker.
           final picker = find.byType(LaunchScreenPicker, skipOffstage: false);
           for (var i = 0; i < 12 && tester.widget<LaunchScreenPicker>(picker).busy; i++) {
             await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
@@ -382,8 +368,6 @@ void main() {
         ),
       );
       final rect = tester.getRect(find.byType(RawImage));
-      // 390 × 844 screen, 540 × 960 image: cover is 474.75 × 844; at 2× zoom it is 949.5 × 1688,
-      // aligned to the left (-1 -> left == 0) and bottom (1 -> bottom == 844).
       expect(rect.width, moreOrLessEquals(949.5, epsilon: 0.05));
       expect(rect.height, moreOrLessEquals(1688, epsilon: 0.05));
       expect(rect.left, moreOrLessEquals(0, epsilon: 0.05));
@@ -424,7 +408,6 @@ void main() {
     });
   });
 
-  // ── Goldens ─────────────────────────────────────────────────────────────
 
   for (final brightness in Brightness.values) {
     final mode = brightness == Brightness.dark ? 'dark' : 'light';

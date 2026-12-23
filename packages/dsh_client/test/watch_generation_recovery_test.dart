@@ -6,8 +6,6 @@ import 'package:test/test.dart';
 
 import 'support/fixtures.dart';
 
-// Only transport is controlled. Watch, mux ready/generations, RPC and history
-// parsing are the real SDK, driven on fake time without a live Host.
 class _Carrier extends DshCarrier {
   final links = <_Link>[];
   final pages = <Completer<RpcResult>>[];
@@ -76,8 +74,6 @@ class _Link implements DshMuxLink {
   void endUplink(String streamId) {}
 }
 
-// Broadcast subscription cancellation can return an SDK-cached Future from
-// the outer zone. Drain that zone too; do not mistake it for a product wait.
 Future<void> pump(FakeAsync clock) async {
   for (var turn = 0; turn < 32; turn++) {
     clock.elapse(Duration.zero);
@@ -148,7 +144,7 @@ void main() {
             expect(carrier.links, hasLength(snapshotGap ? 3 : 2));
             final successor = carrier.links.last;
             successor.ready();
-            await pump(async); // The non-replay generation event has been delivered.
+            await pump(async);
             expect(client.mux.generation, isNotNull);
             expect(client.mux.generation, isNot(same(oldGeneration)));
             expect(client.mux.state, DshConnectionState.connected);

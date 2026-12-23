@@ -1,6 +1,3 @@
-// The keys of the desktop window (docs/design/desktop.md), and the small sheet that lists
-// them (Ctrl+/).
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -56,7 +53,6 @@ class _BackAction extends Action<_Back> {
 
   final VoidCallback onBack;
 
-  // Never steal Esc while a CJK IME composition window is open.
   @override
   bool isEnabled(_Back intent) => !(intent.fromEscape && desktopImeComposing());
 
@@ -146,7 +142,6 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
   );
 }
 
-/// What each key does, in a small card.
 Future<void> showDesktopShortcuts(BuildContext context) =>
     showAppDialog<void>(context: context, builder: (context) => const _ShortcutSheet());
 

@@ -48,7 +48,6 @@ void main() {
     expect(call.sourceCancelCalls, 0);
     call.add(const ModelText('-away'));
     call.add(const ModelReasoning('-away'));
-    // The producer callbacks are synchronous; no 500ms checkpoint is needed.
     final second = T24Events(h.engine.resumeTurn(h.chatId));
     call.add(const ModelText('-after'));
     call.add(const ModelReasoning('-after'));

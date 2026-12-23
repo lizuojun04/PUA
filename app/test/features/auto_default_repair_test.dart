@@ -15,8 +15,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../plugins/support/fake_plugin_host.dart';
 import '../remote/support/wait.dart';
 
-/// The main profile once an older app saved Auto as the default for new chats
-/// (DSH's settings forms write it this way).
 const _poisoned = '''
 # Your patch layer for this dsh profile, applied after every bundle layer:
 - id: model
@@ -28,15 +26,12 @@ const _poisoned = '''
     defaultPreset: auto
 ''';
 
-/// The on-device engine: it reads the profile when it starts, and an Auto
-/// default fails its permission presets (DSH 0.2.1 `PermissionPresetService`).
 class _Engine extends LocalRuntimeController {
   _Engine(this.patch);
 
   final File patch;
   final calls = <String>[];
 
-  /// Whether each start's permission presets failed.
   final boots = <bool>[];
   bool get presetsFailed => boots.last;
 
@@ -91,7 +86,6 @@ void main() {
     engine = _Engine(patch);
     carrier = FakePluginCarrier();
     connects = 0;
-    // A failed plugin is missing from the settings forms, and its service is down.
     carrier.handlers['settings/describe'] = (_) => {
       'writable': true,
       'namespaces': [

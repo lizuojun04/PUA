@@ -1,8 +1,5 @@
 import { ActiveBudgetClock } from '../../ohos/lifecycle/budget.mjs';
 
-// iOS owns its cleanup budget independently of the OHOS lifecycle plugin.
-// The specialized clock uses the native activity clock and never pauses for
-// logical tool pauses, so a cancelled guest still has a bounded exit wait.
 export function createCleanupBudget() {
   let clock;
   let closed = false;

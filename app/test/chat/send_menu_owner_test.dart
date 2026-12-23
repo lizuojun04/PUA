@@ -15,7 +15,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/composer_fakes.dart';
 import 'support/harness.dart';
 
-// Controlled frames through the real DshMux, with no socket or altered mux code.
 class _HistoryCarrier extends FakeRpcCarrier {
   _HistoryCarrier() : super({});
   _HistoryLink? latest;

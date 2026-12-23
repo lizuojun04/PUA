@@ -62,7 +62,6 @@ class SystemDispatchTest {
                 dispatch.commitStart()
             }
             assertTrue(committed.await(5, TimeUnit.SECONDS))
-            // No action is running under the task lock: stop finishes before perform is released.
             tasks.stop("already committed")
             assertEquals(0, calls.get())
             perform.countDown()
@@ -121,7 +120,6 @@ class SystemDispatchTest {
         val reader = Executors.newSingleThreadExecutor()
         var observed: String? = null
         tasks.addListener {
-            // fire catches listener exceptions, so assert the completed value afterwards too.
             observed = reader.submit<String?> { tasks.snapshot().app }.get(5, TimeUnit.SECONDS)
         }
         try {
@@ -142,7 +140,6 @@ class SystemDispatchTest {
                 tasks.setApp("successor")
             }
         }
-        // Publication was valid; the listener can retire it before this method returns.
         assertTrue(tasks.setAppIfCurrent(original, "old result"))
         assertFalse(tasks.isCurrent(original))
         assertFalse(tasks.systemDispatch(original).commitStart())

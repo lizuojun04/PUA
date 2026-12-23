@@ -21,7 +21,6 @@ Map<String, Object?> styledText(Map<String, Object?> style, {Object? spans}) => 
   'spans': ?spans,
 };
 
-// Independent reference formula used on the colours returned by the parser.
 double referenceRatio(int a, int b) {
   double luminance(int rgb) {
     final channels = [rgb ~/ 65536 % 256, rgb ~/ 256 % 256, rgb % 256];

@@ -1,6 +1,3 @@
-// The Timeline sheet: the chronicle tab (时间脉络) after DSH-better-sidebar,
-// cards that open in place, and the task and report pages inside the sheet.
-
 import 'package:dsh_app/state/session_detail_state.dart';
 import 'package:dsh_app/state/timeline_actions.dart';
 import 'package:dsh_app/state/timeline_state.dart';
@@ -35,7 +32,6 @@ Future<void> _open(WidgetTester tester) async {
     ),
   );
   await tester.tap(find.text('open'));
-  // The plan breathes while a task is under way: frames, not settling.
   await pumpFrames(tester, 8);
 }
 
@@ -100,8 +96,6 @@ void main() {
     expect(find.text('这段时间推进的任务'), findsOneWidget);
     expect(find.text('下级汇总'), findsOneWidget);
 
-    // Scrolled down, down a level, and back up twice; the page is where it
-    // was left.
     double scrolled() => Scrollable.of(tester.element(find.text('下级汇总'))).position.pixels;
     await tester.drag(find.text('下级汇总'), const Offset(0, -160));
     await pumpFrames(tester, 6);
@@ -162,7 +156,6 @@ void main() {
     expect(find.text('同时进行'), findsNothing, reason: 'on the subtask now');
     expect(find.byIcon(AppIcons.back), findsOneWidget);
 
-    // Its trail leads back up to the group.
     await tester.tap(find.text('字段清单'));
     await pumpFrames(tester, 6);
     expect(find.text('子任务'), findsOneWidget);
@@ -236,16 +229,13 @@ void main() {
     await tester.tap(find.text('open'));
     await pumpFrames(tester, 8);
 
-    // Task tree uses ListView.builder: top task visible, far-offscreen task #59 not built.
     expect(find.text('任务条目 #0'), findsWidgets);
     expect(find.text('任务条目 #59', skipOffstage: false), findsNothing);
 
-    // Switch to chronicle: top report visible, far-offscreen report #39 not built.
     await tester.tap(find.textContaining('时间脉络'));
     await pumpFrames(tester, 6);
     expect(find.textContaining('第 0 条周期报告正文内容'), findsOneWidget);
     expect(find.textContaining('第 39 条周期报告正文内容', skipOffstage: false), findsNothing);
-    // Live pulse indicator is isolated inside a RepaintBoundary.
     expect(
       find.ancestor(of: find.byType(ScaleTransition).first, matching: find.byType(RepaintBoundary)),
       findsWidgets,

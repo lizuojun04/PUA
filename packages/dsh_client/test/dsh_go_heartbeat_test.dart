@@ -15,7 +15,7 @@ void main() {
       await h.controlPingRoundTrip();
       expect(original.incoming.all, hasLength(received), reason: 'control frames stay inside dart:io');
 
-      clock.elapse(const Duration(seconds: 5)); // 30 s since the last text.
+      clock.elapse(const Duration(seconds: 5));
       await h.drainProbeIfSent();
       clock.elapse(const Duration(seconds: 30));
 
@@ -54,7 +54,6 @@ void main() {
     test('business data without a supported welcome does not enable probes ($version)', () {
       final clock = _Clock();
       return clock.run(() async {
-        // The Host still sends initial data. It is not proof of welcome.
         final h = await _Harness.start(clock, welcomeVersion: version);
         clock.elapse(const Duration(seconds: 30));
         expect(h.socket.sent.where((m) => m['t'] == 'ping'), isEmpty);
@@ -164,8 +163,6 @@ class _Harness {
     addTearDown(client.close);
     final h = _Harness(clock, host, client);
     h.stream = DshGoStream(() async {
-      // The same authenticated connector and io adapter as openDshGoStream;
-      // this delegate only records text and close calls for I/O barriers.
       final socket = await client.connection.connectWebSocket(dshGoStreamPath);
       final observed = _ObservedSocket(DshGoSocket.io(socket));
       h.sockets.add(observed);
@@ -186,14 +183,10 @@ class _Harness {
     final before = clock.count(const Duration(seconds: 25));
     host.current.socket.pingInterval = const Duration(seconds: 25);
     clock.elapse(const Duration(seconds: 25));
-    // Fixed dart:io creates the initial ping timer, its no-pong deadline,
-    // then a fresh ping timer only after the real peer's pong is consumed.
     await clock.whenCount(const Duration(seconds: 25), before + 3).timeout(_watchdog);
   }
 
   Future<void> drainProbeIfSent() async {
-    // Advance real I/O only for bytes this version actually sent. The base
-    // has no probe; it still reaches the same final link-state assertion.
     final sent = socket.sent.where((m) => m['t'] == 'ping').length;
     while (host.current.messages.all.where((m) => m['t'] == 'ping').length < sent) {
       await host.current.messages.nextWhere((m) => m['t'] == 'ping');
@@ -336,8 +329,6 @@ class _Inbox<T> {
   }
 }
 
-/// Advances only the documented 25 s control heartbeat, 30 s probe, 60 s
-/// silence and 1 s initial reconnect. Real I/O/microtasks and watchdogs run.
 class _Clock {
   Duration elapsed = Duration.zero;
   final _timers = <_ManualTimer>[];

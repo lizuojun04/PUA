@@ -9,7 +9,6 @@ const fastMux = MuxOptions(readyTimeout: Duration(seconds: 2), retryCaps: [Durat
 
 Map<String, Object?> ok(Object? value) => {'ok': true, 'value': value};
 
-/// `schedule/catalog` entries as DSH 0.2.1-rc.2 returns them.
 const _daily = {
   'id': 'sch-daily',
   'kind': 'daily',
@@ -263,7 +262,6 @@ void main() {
     test('agent presets: ordered list, read, default via settings/update', () async {
       host.handlers['agentPresets/list'] = (_) => ok({
         'presets': [
-          // The actual Host already returns its authoritative order.
           {'id': 'standard', 'order': 1, 'isDefault': true},
           {'id': 'ptc', 'order': 2, 'isDefault': false},
           {'id': 'mine', 'name': '我的', 'broken': 'bad yaml'},

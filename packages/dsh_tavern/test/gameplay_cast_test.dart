@@ -139,8 +139,6 @@ void main() {
     });
     expect(await parentFile.readAsBytes(), original);
 
-    // Use the real existing inspection callback to change the source after
-    // decode/portrait work, while the prepared importer still owns its queue.
     await h.close();
     final store = ChatStore.open('${h.root.path}/tavern.sqlite3');
     var inspected = false;
@@ -231,8 +229,6 @@ void main() {
     expect((await h.engine.character(mapping.characterId))!.name, 'Adopted child');
     h.inspect((db) => db.execute('DROP TRIGGER cast_marker_abort'), writable: true);
 
-    // The physical rename is known to the live owner, but its stored prepared
-    // row is still inconclusive. Reading this API must not reconcile that row.
     final beforeRead = _operations(h);
     final pending = await h.engine.readDshgoCastImport(mapping.domainId, mapping.operationId);
     expect(pending!.receipt.committed, isNull);

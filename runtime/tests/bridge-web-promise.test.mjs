@@ -1,5 +1,3 @@
-// Actual bridge registration and served-page scripts, with modeled Cordis and
-// WebServer lifetimes. Node VM realms are not a WebView or a running DSH Host.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import vm from 'node:vm';
@@ -35,8 +33,6 @@ function oldPage(t) {
 }
 
 test('the served page installs the missing method before injected head scripts and READY', async t => {
-  // Exact READY expression from dsh-host-webserver/src/injections.ts at
-  // 66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db; head rows run before this body tail.
   const html = '<html><head><script>globalThis.head = Promise.withResolvers(); head.resolve(7)</script></head>' +
     '<body><script>(globalThis.__DSH_BOOT_READY__ ??= Promise.withResolvers()).resolve()</script></body></html>';
   const context = vm.createContext({AbortController, AbortSignal});
@@ -49,7 +45,6 @@ test('the served page installs the missing method before injected head scripts a
 
 test('an existing browser implementation keeps its identity and property descriptor', t => {
   const context = vm.createContext({AbortController, AbortSignal});
-  // A callable already supplied by this browser must not be replaced.
   vm.runInContext('Object.defineProperty(Promise, "withResolvers", {value: function existing() {}, configurable: true})', context);
   const before = vm.runInContext('Object.getOwnPropertyDescriptor(Promise, "withResolvers")', context);
   const html = bridge(t).render('<head></head>');

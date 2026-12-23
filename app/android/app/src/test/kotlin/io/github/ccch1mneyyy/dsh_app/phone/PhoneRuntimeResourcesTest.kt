@@ -21,7 +21,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual Sessions -> Core -> interpreter -> owner ledger; only device services are synthetic. */
 class PhoneRuntimeResourcesTest {
     private data class Opened(val tasks: PhoneTasks, val app: PhoneAppIdentity)
 
@@ -76,7 +75,6 @@ class PhoneRuntimeResourcesTest {
                 }
                 override fun <T> withRuntimeWait(wait: RuntimeWait, block: () -> T): RuntimeDriverResult<T> {
                     val result = block()
-                    // The real Core has already aggregated the open receipt; the body has not drained.
                     afterInvoke(tasks)
                     return RuntimeDriverResult(result)
                 }
@@ -192,7 +190,6 @@ class PhoneRuntimeResourcesTest {
                 assertTrue(f.task("plan").heldApps.isEmpty())
                 assertFalse(f.task("plan").holdsUnknownApp)
                 assertEquals(false, f.view("plan")["backgroundSlot"])
-                // A waiter cannot reserve the free first app or MAIN before its second app is free.
                 assertFalse(f.open("independent", f.a).isError)
                 f.end("independent")
                 f.end("holder")
@@ -287,8 +284,6 @@ class PhoneRuntimeResourcesTest {
             assertEquals(1, f.prompts.size)
             assertTrue(f.physicalOpens("cancelled").isEmpty())
             assertTrue(f.task("cancelled").tasks.snapshot().active)
-            // A different known app isolates MAIN from the existing unknown-app exclusion.
-            // Retain the plan's app/BG leases; only its new temporary MAIN borrowing ends.
             assertEquals(setOf(f.a), f.task("cancelled").heldApps)
             assertEquals(true, f.view("cancelled")["backgroundSlot"])
             val next = f.pool.submit<ToolOutput> { f.open("next", f.b) }

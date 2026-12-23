@@ -1,8 +1,6 @@
 #ifndef DSH_WORKSPACE_FIDS_H
 #define DSH_WORKSPACE_FIDS_H
 #include "workspace_grants.h"
-// Internal native object consumer. No descriptor is exposed to guest or Node.
-// One shared admission lease remains live until the last FID disappears.
 namespace dsh {
 class WorkspaceFid : public std::enable_shared_from_this<WorkspaceFid> {
  std::shared_ptr<WorkspaceLease> lease_;

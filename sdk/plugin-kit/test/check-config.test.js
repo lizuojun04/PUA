@@ -19,8 +19,6 @@ function fixture(t, source) {
 const check = dir => checkPlugin(dir, { load: true, lang: 'en' })
 const cli = dir => spawnSync(process.execPath, [cliPath, dir, '--load', '--json', '--lang', 'en'], { encoding: 'utf8' })
 
-// A plugin-owned Standard Schema has no checker dependency. The same protocol
-// is applied by Cordis before invoking a plugin with its effective config.
 test('load applies default Config before registering tools, through API and CLI', async t => {
   const dir = fixture(t, `
     let calls = 0;

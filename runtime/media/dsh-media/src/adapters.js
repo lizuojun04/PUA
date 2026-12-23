@@ -1,5 +1,3 @@
-// Provider wire protocols. Every endpoint and model whitelist lives in the catalog.
-// No retry of creation: a lost response can already be a charged operation.
 import { CATALOG } from './config.js';
 import { prepareHttpRequest, parseMediaUrl } from './http.js';
 import { checkAbort, fail } from './errors.js';
@@ -80,7 +78,6 @@ export function normalizeTask(profile, value, expectedId) {
   } else if (profile === 'ali-video') {
     id = value?.output?.task_id; state = ({ PENDING: 'queued', RUNNING: 'running', SUCCEEDED: 'succeeded', CANCELED: 'cancelled', FAILED: 'failed', UNKNOWN: 'unknown' })[value?.output?.task_status]; url = value?.output?.video_url;
   } else if (profile === 'silicon-video') {
-    // SiliconFlow query receipts do not echo requestId; the exact request binds the response.
     id = expectedId; state = ({ InQueue: 'queued', InProgress: 'running', Succeed: 'succeeded', Failed: 'failed' })[value?.status];
     if (state === 'succeeded' && value?.results?.videos?.length !== 1) fail('response');
     url = value?.results?.videos?.[0]?.url;
@@ -94,7 +91,7 @@ export function createMediaClient({ transport, queryTimeoutMs = 30_000 } = {}) {
   async function prepareSend(service, descriptor, secret, { signal, maxResponseBytes = 32 * 1024 * 1024, timeoutMs = 180_000 } = {}, queryId) {
     checkAbort(signal);
     const url = providerEndpoint(service, descriptor.path);
-    parseMediaUrl(url); // Test transports rewrite a validated production URL internally.
+    parseMediaUrl(url);
     const timer = AbortSignal.timeout(timeoutMs);
     const active = signal ? AbortSignal.any([signal, timer]) : timer;
     const body = descriptor.body === undefined ? undefined : Buffer.from(JSON.stringify(descriptor.body));
@@ -139,7 +136,6 @@ export function createMediaClient({ transport, queryTimeoutMs = 30_000 } = {}) {
       return createFrom(request, () => send(request.service, createDescriptor(request, refs), secret, options));
     },
     async prepareCreate(request, refs, secret, options) {
-      // Custom transports remain behind the caller's submission gate.
       const perform = transport === undefined
         ? await prepareSend(request.service, createDescriptor(request, refs), secret, options)
         : () => send(request.service, createDescriptor(request, refs), secret, options);
@@ -155,12 +151,10 @@ export function createMediaClient({ transport, queryTimeoutMs = 30_000 } = {}) {
       taskId(id);
       const profile = request.service.profile;
       if (CATALOG.profiles[profile]?.cancel !== 'queued-only') return 'unsupported';
-      // A fresh query avoids deleting Ark's completed result record by mistake.
       const status = await this.query(request, id, secret, options);
       if (status.state !== 'queued') return status.state === 'cancelled' ? 'cancelled' : 'not-cancellable';
       const path = CATALOG.profiles[profile].queryPath.replace('{id}', encodeURIComponent(id)) + (profile === 'ali-video' ? '/cancel' : '');
       await send(request.service, { method: profile === 'ali-video' ? 'POST' : 'DELETE', path }, secret, { ...options, timeoutMs: 15_000 });
-      // A DELETE acknowledgement alone is not evidence of cancellation if a race completed the task.
       const after = await this.query(request, id, secret, options);
       return after.state === 'cancelled' ? 'cancelled' : 'unconfirmed';
     },

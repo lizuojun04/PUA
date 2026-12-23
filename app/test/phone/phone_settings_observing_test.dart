@@ -104,18 +104,15 @@ void main() {
     await settlePhone(tester);
     expect(recorded, [true]);
 
-    // Pushing PhoneDndPage on top keeps the single shared lease without duplicate calls.
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.push(MaterialPageRoute<void>(builder: (_) => const PhoneDndPage()));
     await settlePhone(tester);
     expect(recorded, [true]);
 
-    // Popping PhoneDndPage leaves PhoneControlScreen mounted, so lease stays active.
     nav.pop();
     await settlePhone(tester);
     expect(recorded, [true]);
 
-    // Unmounting PhoneControlScreen releases the lease cleanly.
     await tester.pumpWidget(const SizedBox.shrink());
     await settlePhone(tester);
     expect(recorded, [true, false]);

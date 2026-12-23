@@ -28,7 +28,6 @@ Widget _app(Widget body) => MaterialApp(
   home: Scaffold(body: body),
 );
 
-/// The studio as the app opens it: a sheet over a page, here a phone 390 wide.
 Future<void> _openStudio(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 844);
@@ -94,7 +93,6 @@ void main() {
     expect(find.byType(ChatEmptyState), findsOneWidget);
     expect(find.byType(CodeBlock), findsNothing);
 
-    // The jump row brings a group up from below the fold.
     final shapes = find.text('形状与间距').last;
     expect(tester.getTopLeft(shapes).dy, greaterThan(844));
     final jump = find.byKey(const ValueKey('theme-studio-jump-shapes'));
@@ -109,7 +107,6 @@ void main() {
     await tester.tap(back);
     await tester.pumpAndSettle();
 
-    // The draft reaches the preview's theme a beat after the control.
     await tester.tap(find.text('深色'));
     await tester.tap(find.text('青瓷'));
     await tester.pump(const Duration(milliseconds: 200));
@@ -117,7 +114,6 @@ void main() {
     expect(preview.brightness, Brightness.dark);
     expect(preview.extension<DshThemeStyle>()!.pack!.palette.seed, 0xFF2B6A58);
 
-    // A swatch of the quick fields opens the same picker as the colour list.
     await tester.tap(
       find.descendant(of: find.byKey(const ValueKey('theme-studio-seed-hex')), matching: find.byType(InkResponse)),
     );
@@ -157,7 +153,6 @@ void main() {
     expect(c.isDirty, isTrue);
     final staged = c.previewPack;
     expect(File('${staged.folderPath}/avatar-assistant.png').readAsBytesSync(), tinyPng);
-    // The draft still saves from the template's own folder (a built-in has none).
     expect(c.pack.folderPath, isNull);
 
     await tester.pumpWidget(
@@ -170,7 +165,6 @@ void main() {
         ),
       ),
     );
-    // The avatar decodes at the size it is drawn, so its file sits inside a ResizeImage.
     final avatar = (tester.widget<Image>(find.byType(Image)).image as ResizeImage).imageProvider as FileImage;
     expect(avatar.file.parent.path, Directory(staged.folderPath!).path);
 
@@ -185,15 +179,12 @@ void main() {
     addTearDown(c.dispose);
     await c.useFont(ThemeFontRole.ui, 'Regular.otf', font(1));
     await c.useFont(ThemeFontRole.code, 'Regular.otf', font(2));
-    // The same file again shares the name it already has.
     await c.useFont(ThemeFontRole.heading, 'Regular.otf', font(1));
     final t = c.pack.typography;
     expect((t.uiFont, t.codeFont, t.headingFont), ('Regular.otf', 'Regular-2.otf', 'Regular.otf'));
     expect(c.assets['Regular.otf']!.last, 1);
     expect(c.assets['Regular-2.otf']!.last, 2);
 
-    // A pack takes names that differ only in case for one name: a third font can't be regular.otf,
-    // and the first one picked again under that spelling is still Regular.otf.
     await c.useFont(ThemeFontRole.code, 'regular.otf', font(3));
     await c.useFont(ThemeFontRole.ui, 'REGULAR.otf', font(1));
     expect((c.pack.typography.codeFont, c.pack.typography.uiFont), ('regular-3.otf', 'Regular.otf'));
@@ -209,14 +200,12 @@ void main() {
     expect(studioProblemText('emptyState.heroImage is required when heroStyle is customImage'), '「主视觉图」还没填。');
     expect(studioProblemText('components.userLabel.zh must be non-empty up to 16 chars'), '「我的小标签（中文）」要填 1 到 16 个字。');
     expect(studioProblemText('theme.json name must be non-empty up to 120 chars'), '「主题名称」要填 1 到 120 个字。');
-    // A sentence it has no words for is left alone.
     expect(studioProblemText('theme.json schema must be 1'), 'theme.json schema must be 1');
   });
 
   testWidgets('a capped field counts code points, as the pack does', (tester) async {
     var typed = '';
     await tester.pumpWidget(_app(StudioField.text(value: '', maxLength: 4, onChanged: (text) => typed = text)));
-    // Each flag is two code points, four UTF-16 units and one character on screen.
     await tester.enterText(find.byType(TextField), '🇨🇳🇨🇳🇨🇳');
     await tester.pump();
     expect(typed, '🇨🇳🇨🇳');
@@ -281,7 +270,6 @@ void main() {
     final save = find.byKey(const ValueKey('theme-studio-save'));
     await tester.ensureVisible(save);
     await tester.tap(save);
-    // The save is real file I/O: let it run, then let the test zone see each step finish.
     for (var i = 0; i < 100 && saved == null; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();
@@ -335,7 +323,6 @@ void main() {
     expect(apply().onPressed, isNull);
     expect(c.pack.name, 'JSON 主题');
 
-    // Broken JSON: the status says which line, and a tap on it puts the caret there.
     await tester.enterText(field, '{\n  "schema": 1,\n  "id": oops\n}');
     await tester.pump();
     expect(find.text('JSON 在第 3 行附近写错了，点这里跳过去。'), findsOneWidget);
@@ -345,7 +332,6 @@ void main() {
     expect(caret.isCollapsed, isTrue);
     expect(caret.baseOffset, '{\n  "schema": 1,\n  "id": '.length);
 
-    // A theme being edited keeps its ID whatever the JSON says.
     final editing = ThemeStudioController(initial: ThemePack.paper.copyWith(id: 'mine'), editing: true);
     addTearDown(editing.dispose);
     editing.replaceWith(ThemePack.parse(valid));
@@ -421,7 +407,6 @@ void main() {
     expect(studioProblemText('shapes.bubbleMaxWidth must be between 0.65 and 0.92'), '「气泡最大宽度」要在 0.65 到 0.92 之间。');
     expect(studioProblemText('surfaces.backdropGradient is invalid'), '「背景渐变方向」填得不对。');
 
-    // Rename is undoable, clearing one gradient end preserves the other, and same-format image replacement undoes.
     final beforeName = c.pack.name;
     c.setName('新名字');
     expect(c.pack.name, '新名字');

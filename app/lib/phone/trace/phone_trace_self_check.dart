@@ -1,5 +1,3 @@
-/// Three local read intervals, reconstructed from persisted native trace records.
-/// This is independent of model tasks and the background self-check profiles.
 class PhoneTraceSelfCheckRead {
   const PhoneTraceSelfCheckRead._(this.index, this.persisted, this.startMs, this.endMs, this.durationMs, this.outcome);
   final int index;

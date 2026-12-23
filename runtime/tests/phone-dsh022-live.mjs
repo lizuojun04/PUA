@@ -1,7 +1,3 @@
-// Real rc.1 loader, PhoneGuest overlay/relay, scoped native/PTC dispatch.
-// The TCP peer is synthetic: Android approval UI and real actions need a device.
-// DSH_PREFIX=/absolute/test-prefix node runtime/tests/phone-dsh022-live.mjs
-// Test prefix also needs @deepseek-ai/dsh-llm-mock-server@0.2.2-rc.1.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';

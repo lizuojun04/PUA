@@ -1,7 +1,3 @@
-// 模型渠道 logic: id / slug rules, field validation, error copy, the
-// read-back snapshot, writes against the active engine, and the local-only
-// key self-heal.
-
 import 'dart:async';
 import 'dart:math';
 
@@ -594,7 +590,6 @@ void main() {
   });
 }
 
-/// Settings that are loaded and touch nothing but the vault.
 class _LoadedSettings extends SettingsController {
   @override
   AppSettings build() => const AppSettings(loaded: true);

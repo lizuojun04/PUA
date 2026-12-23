@@ -1,4 +1,3 @@
-// Explicit test-only pre-import. Production never consumes this configuration.
 import * as fs from 'node:fs';
 import * as promises from 'node:fs/promises';
 import { join } from 'node:path';
@@ -25,8 +24,6 @@ Object.defineProperty(globalThis, Symbol.for('dsh.go.ohos.fuse.test'), { value: 
 function gate(phase, source, target, input) {
   send({ type: 'gate', phase, source, target, state: state(),
     wrapperCalls: observed.wrapperCalls, realNativeCalls: observed.realNativeCalls, input });
-  // Synchronous, inside the native wrapper: no timer or Promise may run between
-  // the production identity check and the real rename, even in this fixture.
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
   throw new Error('test gate unexpectedly resumed');
 }
@@ -61,11 +58,7 @@ process._linkedBinding = function(name) {
   return wrapped;
 };
 if (config.mode === 'jit') {
-  // The real provider chooses its outer OH path by process.platform. A marker
-  // alone installs the service but does not select that provider branch.
   Object.defineProperty(process, 'platform', { value: 'openharmony' });
-  // A normal Linux hard link succeeds and would never reach rename. Only the
-  // JIT comparison injects this one fallback prerequisite; strict O0 does it.
   const denied = async () => { throw Object.assign(new Error('explicit test link prerequisite'), { code: 'EACCES' }); };
   promises.default.link = denied;
   syncBuiltinESMExports();

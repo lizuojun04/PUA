@@ -35,7 +35,6 @@ class EmuShotTest(unittest.TestCase):
                 tooling.mkdir()
                 script = tooling / "emu.sh"
                 script.write_bytes(SCRIPT.read_bytes())
-                # The generated env.sh only exports toolchain locations and PATH.
                 (tooling / "env.sh").write_text(":\n")
                 binary = root / "bin"
                 binary.mkdir()

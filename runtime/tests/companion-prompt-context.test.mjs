@@ -17,8 +17,6 @@ function fixture() {
     if (!agents.has(id)) agents.set(id, { id, session: { id } });
     return agents.get(id);
   };
-  // Stable synthetic target objects adapt the original id-oriented test data;
-  // lifecycle and Inbox behavior are covered with real pinned objects below.
   const service = { ...raw,
     prepare: (input, ...args) => raw.prepare(agent(input.sessionId), input, ...args),
     info: id => raw.info(agent(id)), profile: id => raw.profile(agent(id)), render: id => raw.render(agent(id)),
@@ -281,8 +279,6 @@ for (const delivery of ['pending', 'discarded', 'discarded and rebuilt']) {
     s.render('s');
     let wall = START + 8 * minute;
     f.setTime(wall);
-    // A discard has no delivery proof. A new request can still use the same
-    // interaction while the observed eight minutes plus elapsed are in range.
     s.prepare(input('s', 'retry-in-time', { events: [first] }));
     s.claim('s', message('retry-in-time'), 1);
     assert.match(s.render('s'), /same-pet/);
@@ -302,8 +298,6 @@ for (const delivery of ['pending', 'discarded', 'discarded and rebuilt']) {
     assert.doesNotMatch(s.render('s'), /same-pet/);
     s.end('s');
 
-    // A distinct timestamp is a distinct unconsumed interaction. Another
-    // Session also owns its own observation, even with equal ids and times.
     s.prepare(input('s', 'corrected-time', { events: [event('same-pet', wall)] }));
     s.claim('s', message('corrected-time'), 4);
     assert.match(s.render('s'), /same-pet/);
@@ -331,9 +325,7 @@ test('literal hostile text stays data, with strict bounded fields and Unicode li
   service.claim('s', message(), 1);
   assert.equal(service.render('s').split('</companion_context>').length - 1, 1);
   assert(service.render('s').includes('\\u003c/companion_context\\u003e'));
-  // Screen lines now live in ordinary session history, not a volatile sidecar.
   assert.equal(Object.hasOwn(service.info('s'), 'screenEvents'), false);
-  // Her persona and names are as long as the person likes.
   validatePromptContext(input('s', 'x', {
     profile: { ...profile, name: '🐋'.repeat(80), persona: '设'.repeat(9000) }, expectedProfileRevision: 0,
   }));

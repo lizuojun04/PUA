@@ -1,6 +1,3 @@
-// Public previews are an explicit submission choice, never an arbitrary
-// archive-member endpoint. The old package acceptance domain stays unchanged
-// when metadata does not request a preview.
 import { PET_LIMITS } from './generated/workshop-data';
 import { record } from './pet-catalog';
 import { crc32, strictJson, WorkshopArchive } from './workshop-archive';
@@ -19,8 +16,6 @@ function previewHeader(bytes: Uint8Array): void {
   need(previewDimensions(view.getUint32(16), view.getUint32(20)), 'preview_dimensions');
 }
 export function validatePublicPng(bytes: Uint8Array): PngInfo {
-  // The smaller public-image envelope is checked before image/metadata inflate.
-  // Header checks alone never confer validity: the complete PNG gate follows.
   previewHeader(bytes); return validatePng(bytes);
 }
 function companionBytes(zip: WorkshopArchive): Uint8Array {
@@ -62,7 +57,7 @@ export async function derivePreview(bytes: Uint8Array, meta: SubmissionMeta): Pr
   if (meta.kind === 'pet') {
     const { path, region } = petCell(zip);
     const longest = Math.max(region.width, region.height);
-    const limit = PREVIEW_CONTRACT.maxWidth; // Both public sides have the same cap.
+    const limit = PREVIEW_CONTRACT.maxWidth;
     const fit = (size: number) => longest <= limit ? size : Math.max(1, Math.round(size * limit / longest));
     const width = fit(region.width), height = fit(region.height);
     const rgba = cropPng(zip.read(path, PET_LIMITS.sheetBytes), region, width, height);
@@ -74,10 +69,6 @@ export async function derivePreview(bytes: Uint8Array, meta: SubmissionMeta): Pr
   return { bytes: image, descriptor: { path: previewUrl(meta, sha), sha256: sha, size: image.length, width: info.width, height: info.height } };
 }
 
-// RGBA8, filter 0, noninterlaced, one IDAT. RFC 1950/1951 stored blocks avoid
-// an encoder dependency and make the worst-case encoded size deterministic:
-// N = h*(4*w+1), total = N + 5*ceil(N/65535) + 6 + 57 <= 1,049,236.
-// This byte bound is not an assertion about isolate peak memory or frame time.
 export function encodePreviewPng(rgba: Uint8Array, width: number, height: number): Uint8Array {
   need(previewDimensions(width, height), 'preview_dimensions');
   need(rgba.length === width * height * 4, 'png_decode');

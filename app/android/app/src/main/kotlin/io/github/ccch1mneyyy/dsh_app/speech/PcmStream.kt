@@ -11,19 +11,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * One stream of raw PCM16 mono audio played as it arrives (DeepSeek's TTS sends 24 kHz little-endian
- * samples while it is still synthesizing). The app writes chunks in order; a writer thread feeds an
- * [AudioTrack] in stream mode, so the first chunk is heard as soon as it lands.
- *
- * [end] means nothing more is coming: the stream reports [Listener.onDone] once the last sample has
- * actually played (a little silence after it makes even a very short line start). [write] answers
- * how many bytes wait to be played, so the app holds back when it runs far ahead of playback. [stop] silences it at once (from any thread); a stopped stream reports nothing
- * more after [Listener.onStopped]. The writer thread owns the track and releases it.
- *
- * With [levels] on, it reports how loud each 40 ms is, timed to when that audio is heard (for a mouth
- * or a speaking indicator).
- */
 class PcmStream(
     val id: String,
     private val rate: Int,
@@ -42,7 +29,6 @@ class PcmStream(
 
     private val queue = LinkedBlockingQueue<ByteArray>()
 
-    /** Bytes written by the app and not yet handed to the track. */
     private val waiting = AtomicLong(0)
     private var bufferBytes = 0
     @Volatile private var stopped = false
@@ -50,7 +36,6 @@ class PcmStream(
     private var track: AudioTrack? = null
     private var thread: Thread? = null
 
-    /** Heard or about to be: the track has started. */
     @Volatile var started = false
         private set
 
@@ -72,7 +57,6 @@ class PcmStream(
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build(),
                 )
-                // About 400 ms: enough to ride out network jitter, small enough to stop at once.
                 .setBufferSizeInBytes(max(min, rate * 2 * 2 / 5))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
@@ -82,14 +66,12 @@ class PcmStream(
             return false
         }
         bufferBytes = runCatching { t.bufferSizeInFrames * 2 }.getOrDefault(rate * 2 * 2 / 5)
-        // Start playing after 100 ms of audio, not a whole buffer (Android 12+).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { t.setStartThresholdInFrames(rate / 10) }
         track = t
         thread = Thread({ run(t) }, "dsh-speech-pcm").also { it.start() }
         return true
     }
 
-    /** Queues one chunk; answers the bytes now waiting, or -1 once the stream has ended or stopped. */
     fun write(bytes: ByteArray): Long {
         if (stopped || finished) return -1
         if (bytes.isNotEmpty()) {
@@ -99,22 +81,18 @@ class PcmStream(
         return waiting.get()
     }
 
-    /** The bytes waiting to be played, or -1 once it has ended or stopped. */
     fun waiting(): Long = if (stopped) -1 else waiting.get()
 
-    /** Nothing more is coming. */
     fun end() {
         if (stopped || finished) return
         finished = true
         queue.offer(END)
     }
 
-    /** Quieter while the person may be speaking over it ([on]), or back to full. */
     fun duck(on: Boolean) {
         runCatching { track?.setVolume(if (on) DUCKED else 1f) }
     }
 
-    /** Silence now. Safe from any thread; the writer releases the track. */
     fun stop() {
         if (stopped) return
         stopped = true
@@ -139,7 +117,6 @@ class PcmStream(
                 val chunk = queue.take()
                 if (chunk === END) break
                 waiting.addAndGet(-chunk.size.toLong())
-                // Samples are two bytes; an odd chunk leaves its last byte for the next.
                 val data = carry?.let { byteArrayOf(it) + chunk } ?: chunk
                 val even = data.size and 1.inv()
                 carry = if (even < data.size) data[data.size - 1] else null
@@ -158,7 +135,6 @@ class PcmStream(
                     }
                     if (n == 0) Thread.sleep(5)
                     if (samples != null) {
-                        // Levels per 40 ms of what was just written, posted for when it will be heard.
                         var i = offset
                         while (i < offset + n) {
                             val take = min(frameBytes - pendingLength, offset + n - i)
@@ -167,7 +143,6 @@ class PcmStream(
                             i += take
                             if (pendingLength == frameBytes) {
                                 val value = loudness(pending, samples)
-                                // Frames queued ahead of this one: written before it, less what has played.
                                 val ahead = (frames + (i - offset) / 2 - t.playbackHeadPosition.toLong()).coerceAtLeast(0)
                                 main.postDelayed({ if (!stopped) listener.onLevel(this, value) }, ahead * 1000 / rate)
                                 pendingLength = 0
@@ -180,8 +155,6 @@ class PcmStream(
                 if (failed != null) break
             }
             if (!stopped && failed == null && started) {
-                // A buffer of silence after the last sample: a line shorter than the start
-                // threshold starts too, and nothing is cut off. It is not counted in [frames].
                 val silence = ByteArray(bufferBytes)
                 var at = 0
                 while (at < silence.size && !stopped) {
@@ -189,7 +162,6 @@ class PcmStream(
                     if (n <= 0) break
                     at += n
                 }
-                // Ended: wait until the last written sample has played (head position counts frames).
                 val deadline = System.nanoTime() + (frames * 1000 / rate + 1500) * 1_000_000
                 while (!stopped && t.playbackHeadPosition.toLong() and 0xFFFFFFFFL < frames && System.nanoTime() < deadline) {
                     Thread.sleep(20)
@@ -219,7 +191,6 @@ class PcmStream(
             samples[k] = ((bytes[2 * k].toInt() and 0xFF) or (bytes[2 * k + 1].toInt() shl 8)).toShort()
         }
         val db = SpeechGate.levelOf(samples, samples.size)
-        // −50 dBFS and below is closed; −10 dBFS is wide open.
         return ((db + 50.0) / 40.0).coerceIn(0.0, 1.0)
     }
 
@@ -227,7 +198,6 @@ class PcmStream(
         val END = ByteArray(0)
         const val LEVEL_MS = 40
 
-        /** About −12 dB: still heard, out of the way of the person speaking. */
         const val DUCKED = 0.25f
     }
 }

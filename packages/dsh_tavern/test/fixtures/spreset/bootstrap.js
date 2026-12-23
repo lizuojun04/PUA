@@ -1,12 +1,9 @@
 function injectScript(iframe, id, url) {
-  /* inject a script into the parent window */
   let parent = iframe.parentElement;
-  // go up until body
   while (parent && parent.tagName !== 'BODY') {
     parent = parent.parentElement;
   }
   console.log(parent);
-  // skip if script already exists
   if (document.getElementById(id)) {
     console.log('script already exists');
     return;

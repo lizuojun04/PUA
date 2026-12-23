@@ -44,7 +44,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      # Match ci.yml's font inputs; different glyph versions produce different goldens.
       - name: Restore golden fonts
         id: fonts
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

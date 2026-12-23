@@ -1,5 +1,3 @@
-// Node-only TU: fixed Node 24.22.1 headers, production full napi-rename.h.
-// No Ark/NDK/uv headers. Backend work never calls a Node-API function.
 #include <node_api.h>
 #include "codec_bridge.h"
 
@@ -26,22 +24,22 @@ struct Frame;
 enum class Kind { Inspect, Open, Encode, Close, Cleanup };
 
 struct Frame {
-  State* state = nullptr;                 // Cleared before State can be deleted.
+  State* state = nullptr;
   napi_env owner_env = nullptr;
   DshImageFrame* native = nullptr;
-  std::vector<uint8_t> input;             // Retained until confirmed close.
+  std::vector<uint8_t> input;
   DshImageFacts source{};
   DshImageFacts working{};
-  std::deque<Job*> waiting;               // Created but not yet queued work.
+  std::deque<Job*> waiting;
   Job* active = nullptr;
-  Job* close_job = nullptr;               // Pre-created before open dispatch.
+  Job* close_job = nullptr;
   bool close_requested = false;
   bool closed = false;
   bool wrapper_gone = false;
   bool close_unconfirmed = false;
   napi_deferred close_deferred = nullptr;
   napi_ref close_promise = nullptr;
-  napi_deferred failed_open = nullptr;    // Reject only after close has settled.
+  napi_deferred failed_open = nullptr;
   DshImageStatus open_error = DSH_IMAGE_INTERNAL;
   int32_t open_native_status = 0;
   const char* open_stage = "open";
@@ -54,10 +52,10 @@ struct State {
   bool closing = false;
   bool cleanup_queued = false;
   bool quarantined = false;
-  size_t scheduled = 0;                  // Includes running, until complete.
+  size_t scheduled = 0;
   size_t cleanup_unconfirmed = 0;
   napi_async_cleanup_hook_handle cleanup_hook = nullptr;
-  Job* cleanup_job = nullptr;             // Created at module initialization.
+  Job* cleanup_job = nullptr;
   std::unordered_map<Frame*, std::shared_ptr<Frame>> frames;
 };
 
@@ -216,7 +214,6 @@ napi_value Facts(napi_env env, const DshImageFacts& f) {
           ? String(env, f.color_space == DSH_IMAGE_COLOR_SRGB ? "srgb" : "other") : Null(env)) ||
       !Put(env, out, "retainedMetadata", (f.known & DSH_IMAGE_FACT_METADATA)
           ? Bool(env, f.retained_metadata != 0) : Null(env))) return nullptr;
-  // Decimal text keeps this uint64_t exact; it is not a pixel-memory estimate.
   const std::string allocation = std::to_string(f.allocation_bytes);
   if (!Put(env, out, "allocationBytes", (f.known & DSH_IMAGE_FACT_ALLOCATION)
       ? String(env, allocation.c_str()) : Null(env))) return nullptr;
@@ -338,7 +335,6 @@ void PumpFrame(const std::shared_ptr<Frame>& f, bool allow_js) {
   f->close_unconfirmed = true;
   state->quarantined = true;
   if (allow_js) SettleClose(state->env, f, DSH_IMAGE_CLEANUP_UNCONFIRMED, "queue-close", 0);
-  // Native resources and input stay owned for the env cleanup pass.
   DeleteUnqueued(job);
 }
 
@@ -351,8 +347,6 @@ void FrameFinalizer(napi_env env, void* data, void*) {
     if (env) napi_delete_reference(env, f->close_promise);
     f->close_promise = nullptr;
   }
-  // No creation/settlement of JS values from a GC finalizer. Queue is a
-  // node_api_basic_env operation; work was created before the frame escaped.
   PumpFrame(f, false);
   delete holder;
 }
@@ -399,7 +393,6 @@ void Execute(napi_env, void* data) {
   Job* job = static_cast<Job*>(data);
   State* state = job->state;
   const DshImageBackend* b = state->backend;
-  // Only native data is accessed here. Never call any napi_* API.
   try {
     switch (job->kind) {
       case Kind::Inspect:
@@ -435,8 +428,6 @@ void Execute(napi_env, void* data) {
     }
     if (job->error.stage) job->stage = job->error.stage;
   } catch (...) {
-    // A backend must not throw across the C ABI. Defensively retain ownership
-    // rather than unwind through Node; real backend conformance is separate.
     job->result = DSH_IMAGE_INTERNAL;
     job->stage = "backend-contract";
     if (job->kind == Kind::Cleanup) ++state->cleanup_unconfirmed;
@@ -448,8 +439,6 @@ void MaybeStartCleanup(State* state) {
   Job* job = state->cleanup_job;
   state->cleanup_queued = true;
   if (job && Queue(job)) return;
-  // No work can still touch a frame. This rare scheduling failure is a
-  // synchronous native-only fallback, not an asynchronous latency claim.
   Execute(nullptr, job);
   Complete(state->env, napi_ok, job);
 }
@@ -471,8 +460,6 @@ void CleanupHook(napi_async_cleanup_hook_handle handle, void* data) {
       f->close_job = nullptr;
     }
   }
-  // No cancellation claim: already queued/running work reaches its complete
-  // callback. Do not delete it early, nor wait on the event loop synchronously.
   MaybeStartCleanup(state);
 }
 
@@ -484,7 +471,6 @@ void Complete(napi_env env, napi_status status, void* data) {
     --state->scheduled;
     if (frame) frame->active = nullptr;
   }
-  // Even cancelled work is deleted only in its complete callback.
   if (job->work) napi_delete_async_work(env, job->work);
   job->work = nullptr;
   if (status != napi_ok) {
@@ -492,8 +478,6 @@ void Complete(napi_env env, napi_status status, void* data) {
     job->stage = "async-work-not-executed";
   }
   if (job->kind == Kind::Cleanup) {
-    // Do not infer retirement from a success counter if execute was cancelled
-    // or exited early. The actual remaining handle is the final authority.
     for (const auto& entry : state->frames)
       if (entry.second->native) ++state->cleanup_unconfirmed;
     state->cleanup_job = nullptr;
@@ -501,8 +485,6 @@ void Complete(napi_env env, napi_status status, void* data) {
     if (state->cleanup_unconfirmed) {
       state->quarantined = true;
       std::fputs("OH image cleanup unconfirmed; environment retirement withheld\n", stderr);
-      // Do not free still-owned input/handles, or falsely acknowledge teardown.
-      // Real NDK backend must close this condition before production admission.
       return;
     }
     for (auto& entry : state->frames) {
@@ -549,8 +531,6 @@ void Complete(napi_env env, napi_status status, void* data) {
     if (job->kind == Kind::Close) {
       SettleClose(env, frame, job->result, job->stage ? job->stage : "close", job->error.native_status);
     } else if (job->kind == Kind::Open && job->result != DSH_IMAGE_OK && frame->native) {
-      // A failed NDK open can still own source/PixelMap resources. The input
-      // and deferred rejection stay alive until its automatic close completes.
       RecordFailedOpen(frame, job);
     } else if (job->result != DSH_IMAGE_OK) {
       Reject(env, job->kind == Kind::Close ? frame->close_deferred : job->deferred,
@@ -727,7 +707,7 @@ napi_value Close(napi_env env, napi_callback_info info) {
   napi_value promise = nullptr;
   if (!Check(env, napi_create_promise(env, &f->close_deferred, &promise)) ||
       !Check(env, napi_create_reference(env, promise, 1, &f->close_promise))) return nullptr;
-  f->close_requested = true;              // Synchronous admission close.
+  f->close_requested = true;
   if (f->closed) {
     napi_value value = Undefined(env);
     if (value) napi_resolve_deferred(env, f->close_deferred, value);
@@ -763,7 +743,7 @@ napi_value FixtureHold(napi_env env, napi_callback_info info) {
 }
 #endif
 
-}  // namespace
+}
 
 NAPI_MODULE_INIT() {
   const napi_node_version* version = nullptr;

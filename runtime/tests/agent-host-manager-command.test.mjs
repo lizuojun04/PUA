@@ -1,4 +1,3 @@
-// Discover commands in an isolated Node/PATH layout; nothing found is executed.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -14,7 +13,6 @@ const installers = [
 ];
 const posix = { skip: process.platform === 'win32' && 'POSIX executable-directory fixture; Windows is not simulated' };
 
-/** An executable `npm` directory comes first on PATH; a valid npm comes after it. */
 async function discover(t, installer, { javascript = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'agent-manager-command-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

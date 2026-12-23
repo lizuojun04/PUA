@@ -1,5 +1,3 @@
-// 0.3 removed SSE/Connection-wait responses. Exercise the replacement Remote
-// generator's cancellation and teardown; these checks also pass without a patch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './support/client-hmr-fixture.mjs';

@@ -1,15 +1,3 @@
-// Engine settings (`settings/describe`, `settings/mutate`, `credentials/*`)
-// and the plugin inventory (`pluginInventory/list`) of the active host: the
-// state behind the native 引擎设置 pages (lib/ui/engine_settings/).
-//
-// The engine owns the values. Every namespace is one Loader entry with a
-// schemastery schema and three layers (`base` beneath the profile, the
-// profile's own `user` layer, the resolved `value`); a home patch or a
-// command-line overlay sits above them and makes the whole entry read-only.
-// Writes are optimistic and per namespace in order, each sent with the
-// revision the previous one returned; a stale revision is re-read and retried
-// once when nobody else touched the same field.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -36,9 +24,7 @@ export 'package:dsh_client/dsh_client.dart'
         jsonEquals,
         lookupPath;
 
-// ── Model ────────────────────────────────────────────────────────────────────
 
-/// One field of one namespace.
 @immutable
 class FieldRef {
   const FieldRef(this.ns, this.path);
@@ -60,24 +46,14 @@ class FieldRef {
   String toString() => '$ns:${path.join('.')}';
 }
 
-/// Where a field's value comes from.
 enum FieldLayer {
-  /// The deployment's value: schema default or the composition beneath the
-  /// profile.
   inherited,
 
-  /// Set by the user (the profile's own layer); can go back to [inherited].
   user,
 
-  /// A home patch or command-line overlay decides it: read-only here.
   locked,
 }
 
-/// What a value at [node] is once it is there: the one member of an optional
-/// value (`union([X, const(undefined)])`, schemastery's "X or nothing", as
-/// `fallback: union([object({provider, model}), const(undefined)])` in
-/// @nanmicoder/dsh-agent-teams 0.1.27), else [node] with wrappers resolved.
-/// A single constant stays a union: "this value or nothing" is a choice.
 SchemaNode schemaValueOf(SchemaNode node) {
   final n = node.effective;
   if (!n.nullable) return n;
@@ -85,8 +61,6 @@ SchemaNode schemaValueOf(SchemaNode node) {
   return members.length == 1 && members.single.type != 'const' ? members.single : n;
 }
 
-/// The schema node at [path] under [root] (object fields, array items by
-/// index, dict values by key); null when the schema has no such field.
 Map<String, SchemaNode>? schemaObjectFields(SchemaNode root, [Set<SchemaNode>? ancestors]) {
   final node = schemaValueOf(root);
   final seen = ancestors ?? <SchemaNode>{};
@@ -122,7 +96,6 @@ SchemaNode? schemaAt(SchemaNode root, List<String> path) {
   return node;
 }
 
-/// A disabled object locks its descendants as well as its own row.
 bool schemaPathDisabled(SchemaNode root, List<String> path) {
   bool? walk(SchemaNode source, List<String> remaining, bool inherited, Set<SchemaNode> ancestors) {
     final node = schemaValueOf(source);
@@ -131,8 +104,6 @@ bool schemaPathDisabled(SchemaNode root, List<String> path) {
     if (remaining.isEmpty) return disabled;
     final next = {...ancestors, node};
     if (node.type == 'intersect') {
-      // Match schemaAt's last-member precedence, without flattening away the
-      // metadata of the object member that owns this particular field.
       for (final member in node.list.reversed) {
         final result = walk(member, remaining, disabled, next);
         if (result != null) return result;
@@ -155,11 +126,8 @@ bool schemaPathDisabled(SchemaNode root, List<String> path) {
   return walk(root, path, false, <SchemaNode>{}) ?? false;
 }
 
-/// [EngineSettings.isLocked] by snapshot (snapshots never change).
 final _lockedOf = Expando<Map<String, bool>>('EngineSettings.isLocked');
 
-/// The active engine's settings as the pages read them: the namespaces (with
-/// optimistic edits applied), credential states and what is saving or failed.
 @immutable
 class EngineSettings {
   const EngineSettings({
@@ -178,36 +146,24 @@ class EngineSettings {
 
   final Map<String, SettingsNamespaceView> namespaces;
 
-  /// The profile accepts writes.
   final bool writable;
 
-  /// `credentials/describe` by reference, for secret fields that name one.
   final Map<String, CredentialStatus> credentials;
 
-  /// [FieldRef.key]s with a write in flight.
   final Set<String> saving;
 
-  /// Last failure by [FieldRef.key], in words.
   final Map<String, String> errors;
 
-  /// Namespaces a write found overridden by a home patch.
   final Set<String> locked;
 
-  /// [FieldRef.key]s edited but not saved yet (a plugin form's fields that
-  /// take effect on a reload).
   final Set<String> staged;
 
-  /// Secret positions whose binding the Host described (the pua bridge),
-  /// by [FieldRef.key]: the credential each is bound to, or null for a bare
-  /// secret that is not written here.
   final Map<String, String?> secretBindings;
 
-  /// A bare secret: the plugin has to bind it to a credential first.
   bool secretUnbound(FieldRef secret) => secretBindings.containsKey(secret.key) && secretBindings[secret.key] == null;
   final bool local;
   final String? _hostLabel;
 
-  /// The connection generation that produced this snapshot (not serialized).
   final Object? _origin;
   String get hostLabel => _hostLabel ?? appL10n.commonThisPhone;
 
@@ -220,11 +176,8 @@ class EngineSettings {
     return view == null ? null : schemaAt(view.schema, field.path);
   }
 
-  /// The resolved value; null when unset.
   Object? valueOf(FieldRef field) => lookupPath(namespaces[field.ns]?.value, field.path).$2;
 
-  /// What the field falls back to without a user value: the composition's
-  /// value, else the schema default, else [fallback].
   Object? inheritedOf(FieldRef field, {Object? fallback}) {
     final view = namespaces[field.ns];
     if (view == null) return fallback;
@@ -235,9 +188,6 @@ class EngineSettings {
     return fallback;
   }
 
-  /// Whole namespace decided above the profile: refused once, or its values
-  /// differ from what its layers give. Every row of a form asks (twice) and
-  /// the answer walks the whole namespace: worked out once per snapshot.
   bool isLocked(String ns) => (_lockedOf[this] ??= <String, bool>{})[ns] ??= _isLocked(ns);
 
   bool _isLocked(String ns) {
@@ -256,7 +206,6 @@ class EngineSettings {
   static bool _overridden(SettingsNamespaceView view, List<String> path) {
     final (inValue, value) = lookupPath(view.value, path);
     final (inUser, user) = lookupPath(view.user, path);
-    // A user object sets some of a group's fields: the rest come from below.
     if (inUser && user is Map && value is Map) {
       return {...user.keys, ...value.keys}.any((key) => _overridden(view, [...path, '$key']));
     }
@@ -273,7 +222,6 @@ class EngineSettings {
     return lookupPath(view.user, field.path).$1 ? FieldLayer.user : FieldLayer.inherited;
   }
 
-  /// Writes can go to [ns] now.
   bool canWrite(String ns) => writable && (namespaces[ns]?.writable ?? false) && !isLocked(ns);
 
   bool isSaving(FieldRef field) => saving.contains(field.key);
@@ -282,9 +230,6 @@ class EngineSettings {
 
   String? errorOf(FieldRef field) => errors[field.key];
 
-  /// The credential a secret field is read from: the value of a sibling
-  /// `role('credential-ref')` field (or its default). Null when the secret is
-  /// stored in the settings document itself.
   String? credentialRefOf(FieldRef secret) {
     if (secretBindings.containsKey(secret.key)) return secretBindings[secret.key];
     final view = namespaces[secret.ns];
@@ -303,7 +248,6 @@ class EngineSettings {
     return null;
   }
 
-  /// A secret field holds a value (credential store or settings document).
   bool secretConfigured(FieldRef secret) {
     final slots = namespaces[secret.ns]?.secrets ?? const [];
     final slotSet = slots.any((s) => listEquals(s.path, secret.path) && s.set);
@@ -312,7 +256,6 @@ class EngineSettings {
     return slotSet;
   }
 
-  /// The secret can be written: the launch environment does not supply it.
   bool secretWritable(FieldRef secret) {
     if (secretUnbound(secret)) return false;
     final ref = credentialRefOf(secret);
@@ -344,9 +287,6 @@ class EngineSettings {
   );
 }
 
-/// The credential references secret fields of [namespaces] read from, and
-/// the ones the media plugin's services name (whether a service can generate
-/// depends on its key being there: media-generation §4.3).
 Set<String> credentialRefsOf(Map<String, SettingsNamespaceView> namespaces) {
   final probe = EngineSettings(namespaces: namespaces);
   return {
@@ -356,9 +296,6 @@ Set<String> credentialRefsOf(Map<String, SettingsNamespaceView> namespaces) {
   };
 }
 
-/// [view] with [ops] applied the way the Host applies them: `set` writes the
-/// value and the user layer, `unset` drops the user value and falls back to
-/// the composition (or the schema default).
 SettingsNamespaceView applyOps(SettingsNamespaceView view, List<SettingsOp> ops) {
   var value = view.value;
   var user = view.user ?? const <String, Object?>{};
@@ -377,9 +314,7 @@ SettingsNamespaceView applyOps(SettingsNamespaceView view, List<SettingsOp> ops)
   return view.copyWith(value: value, user: user);
 }
 
-// ── Errors ───────────────────────────────────────────────────────────────────
 
-/// A settings failure already in words.
 class EngineSettingsFailure implements Exception {
   const EngineSettingsFailure(this.message);
   final String message;
@@ -388,14 +323,12 @@ class EngineSettingsFailure implements Exception {
   String toString() => message;
 }
 
-/// A schema bound in plain digits, or null when the Host text there is not a number.
 String? _bound(String raw) {
   final n = num.tryParse(raw);
   if (n == null || !n.isFinite) return null;
   return n == n.roundToDouble() ? n.round().toString() : n.toString();
 }
 
-/// One short Chinese sentence for a failed settings or credentials call.
 String describeSettingsError(Object error) {
   if (error is EngineSettingsFailure) return error.message;
   if (error is DshRemoteException) {
@@ -438,7 +371,6 @@ String describeSettingsError(Object error) {
   return appL10n.commonSaveFailed;
 }
 
-// ── Controller ───────────────────────────────────────────────────────────────
 
 class _CredentialRead {
   _CredentialRead(this.refs, this.result);
@@ -453,27 +385,20 @@ class _Write {
   final List<SettingsOp> ops;
   final List<FieldRef> fields;
 
-  /// What each field showed when the edit was made (conflict check).
   final Map<String, Object?> seen;
   bool retried = false;
 }
 
-/// What a schema form writes through: the engine's settings, or a plugin's
-/// configuration (lib/state/plugin_config/).
 abstract interface class SettingsEditor {
   void clearError(FieldRef field);
 
-  /// False when nothing was sent or the write failed (the field carries why).
   Future<bool> set(FieldRef field, Object? value, {Object? fallback});
   Future<bool> reset(FieldRef field);
 
-  /// Throws [EngineSettingsFailure].
   Future<void> setSecret(FieldRef field, String value);
   Future<void> clearSecret(FieldRef field);
 }
 
-/// A writer tied to the snapshot that opened an editor. The notifier is
-/// reused across hosts; an editor must never acquire its newer destination.
 class SettingsEditSession implements SettingsEditor {
   SettingsEditSession._(this._controller, this._snapshot);
   final EngineSettingsController _controller;
@@ -516,15 +441,11 @@ class SettingsEditSession implements SettingsEditor {
     await _controller.clearSecret(field);
   }
 
-  /// Writes a credential the page names itself, against the snapshot this
-  /// editor came from: a key sheet left open across a host switch must not
-  /// store the key on the new host.
   Future<void> setCredential(String ref, String value) async {
     if (!active) throw EngineSettingsFailure(_staleEditorMessage);
     await _controller.setCredentialFor(_snapshot._origin!, ref, value);
   }
 
-  /// Removes a directly named credential, with the same snapshot affinity.
   Future<void> clearCredential(String ref) async {
     if (!active) throw EngineSettingsFailure(_staleEditorMessage);
     await _controller.clearCredentialFor(_snapshot._origin!, ref);
@@ -533,8 +454,6 @@ class SettingsEditSession implements SettingsEditor {
 
 String get _staleEditorMessage => appL10n.engineSettingsHostChanged;
 
-/// The active engine's settings; null while not connected. Re-read when the
-/// engine says a namespace or a credential changed.
 class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
   DshClient? _client;
   MuxGeneration? _generation;
@@ -557,12 +476,9 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
         mux.state != DshConnectionState.closed;
   }
 
-  /// What the Host last confirmed, per namespace (edits not applied).
   Map<String, SettingsNamespaceView> _confirmed = const {};
   bool _writable = true;
-  // Latest full refresh request; superseded responses cannot publish.
   int _refreshEpoch = 0;
-  // Writes and conflict reads invalidate descriptions already in flight.
   int _confirmedEpoch = 0;
   final Map<String, List<_Write>> _pending = {};
   final Map<String, Future<void>> _queues = {};
@@ -648,7 +564,7 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
 
   void _acceptCredentialRead(_CredentialRead read, Map<String, CredentialStatus>? values) {
     read.settled = true;
-    if (values == null) return; // A failed latest read preserves known status.
+    if (values == null) return;
     for (final ref in read.refs) {
       if (!identical(_credentialReads[ref], read)) continue;
       final value = values[ref];
@@ -674,13 +590,10 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     _refreshTimer = Timer(const Duration(milliseconds: 250), () => unawaited(refresh().catchError((Object _) {})));
   }
 
-  /// Re-reads every namespace; ones with writes in flight keep their edits.
   Future<void> refresh() async {
     final origin = _origin;
     final client = _client;
     if (client == null) return;
-    // An initial build has not published a snapshot yet. Finish that
-    // generation before refreshing, so its late return cannot undo this read.
     if (_current == null) {
       await future;
       if (!_accepts(origin)) return;
@@ -696,9 +609,6 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
       if (!_accepts(origin)) return;
       _acceptCredentialRead(credentialRead, credentials);
       if (!current()) return;
-      // A write acknowledgement or conflict read superseded the snapshot
-      // while this read was in flight. Re-read so other namespaces and
-      // profile permissions still refresh; never publish the stale view.
       if (confirmedEpoch != _confirmedEpoch) continue;
       _confirmed = {
         for (final MapEntry(:key, :value) in described.namespaces.entries)
@@ -708,8 +618,6 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
       _publish();
       return;
     }
-    // Sustained writes must not turn one refresh into an unbounded RPC loop.
-    // Keep confirmed data and coalesce another read through the existing timer.
     if (current()) _scheduleRefresh();
   }
 
@@ -725,9 +633,6 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
         if (!_accepts(origin)) return;
         _acceptCredentialRead(read, credentials);
       }
-      // Follow only existing requests for the currently visible refs. A full
-      // refresh may be reading a different, not-yet-published schema. Waiting
-      // here creates no RPCs and never waits again on a settled request.
       reads = {
         for (final ref in credentialRefsOf(_current!.namespaces))
           if (_credentialReads[ref] case final read? when !read.settled) read,
@@ -739,7 +644,6 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     }
   }
 
-  /// Rebuilds the visible state: confirmed views with pending edits on top.
   void _publish({Map<String, String>? errors, Set<String>? locked}) {
     final current = _current;
     if (current == null || !ref.mounted) return;
@@ -763,26 +667,20 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     );
   }
 
-  /// Sets one field. A value equal to what the field inherits clears the user
-  /// value instead of storing a copy of it. False when nothing was sent.
   Future<bool> set(FieldRef field, Object? value, {Object? fallback}) {
     final current = _current;
     if (current == null) return Future.value(false);
     final inherited = current.inheritedOf(field, fallback: fallback);
     final inUser = lookupPath(current[field.ns]?.user, field.path).$1;
     if (jsonEquals(value, inherited)) {
-      // Already inherited: nothing to send.
       if (!inUser) return Future.value(false);
       return write(field.ns, [SettingsOp.unset(field.path)], fields: [field]);
     }
     return write(field.ns, [SettingsOp.set(field.path, value)], fields: [field]);
   }
 
-  /// Back to the inherited value.
   Future<bool> reset(FieldRef field) => write(field.ns, [SettingsOp.unset(field.path)], fields: [field]);
 
-  /// Applies [ops] to [ns] together (optimistically); [fields] are marked
-  /// saving and carry the failure. Resolves to whether the Host took it.
   Future<bool> write(String ns, List<SettingsOp> ops, {required List<FieldRef> fields}) {
     final current = _current;
     final client = _client;
@@ -808,9 +706,6 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     var ok = false;
     final base = _confirmed[ns];
     if (!write.retried && base != null && !_holds(base, write)) {
-      // Made on top of unconfirmed state: an earlier in-flight edit was
-      // refused, or a newer read brought someone else's value. Do not send
-      // against an unseen revision; surface the Host's value and earlier reason.
       final current = _current;
       errors = {for (final f in write.fields) f.key: current?.errors[f.key] ?? appL10n.stateSettingsRefreshed};
     } else {
@@ -852,9 +747,6 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     return ok;
   }
 
-  /// Re-reads [ns] after a stale revision. True when the fields this write
-  /// touches still hold what the user saw (someone changed something else):
-  /// then the write goes again on the new revision.
   Future<bool> _resolveConflict(DshClient client, String ns, _Write write, Object origin) async {
     if (!_accepts(origin)) return false;
     try {
@@ -869,21 +761,15 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     }
   }
 
-  /// [confirmed] still holds in [write]'s fields what the user saw when
-  /// making it.
   static bool _holds(SettingsNamespaceView confirmed, _Write write) =>
       write.fields.every((f) => jsonEquals(lookupPath(confirmed.value, f.path).$2, write.seen[f.key]));
 
-  /// Clears a field's failure (the user is editing it again).
   void clearError(FieldRef field) {
     final current = _current;
     if (current == null || !current.errors.containsKey(field.key)) return;
     _publish(errors: {...current.errors}..remove(field.key));
   }
 
-  /// Stores a secret: in the credential store when the field names a
-  /// reference (as the official pages do), otherwise in the settings
-  /// document. Throws [EngineSettingsFailure].
   Future<void> setSecret(FieldRef field, String value) async {
     final origin = _origin;
     final client = _client;
@@ -904,7 +790,6 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     await _refreshCredentials();
   }
 
-  /// Removes a secret. Throws [EngineSettingsFailure].
   Future<void> clearSecret(FieldRef field) async {
     final origin = _origin;
     final client = _client;
@@ -925,16 +810,8 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     await _refreshCredentials();
   }
 
-  /// Stores a credential the page names itself, not one a schema field
-  /// declares. The media settings page gives every service its own
-  /// environment-style reference (`DSH_MEDIA_<SERVICE>_API_KEY`), so its key
-  /// rows write here instead of through a fixed secret slot. Throws
-  /// [EngineSettingsFailure]; the host decides whether [ref] may be written.
   Future<void> setCredential(String ref, String value) => setCredentialFor(_origin, ref, value);
 
-  /// [setCredential] against the host generation [origin] the caller's
-  /// snapshot came from, so a page or sheet built against an older host
-  /// cannot acquire the new one's credential store.
   Future<void> setCredentialFor(Object origin, String ref, String value) async {
     if (!_accepts(origin)) throw EngineSettingsFailure(_staleEditorMessage);
     final client = _client;
@@ -948,10 +825,8 @@ class EngineSettingsController extends AsyncNotifier<EngineSettings?> {
     await _refreshCredentials();
   }
 
-  /// Removes a credential named directly, as [setCredential] wrote it.
   Future<void> clearCredential(String ref) => clearCredentialFor(_origin, ref);
 
-  /// [clearCredential] against the snapshot's host generation.
   Future<void> clearCredentialFor(Object origin, String ref) async {
     if (!_accepts(origin)) throw EngineSettingsFailure(_staleEditorMessage);
     final client = _client;
@@ -971,9 +846,7 @@ final engineSettingsProvider = AsyncNotifierProvider<EngineSettingsController, E
   retry: (_, _) => null,
 );
 
-// ── Plugin inventory ─────────────────────────────────────────────────────────
 
-/// How an inventory row reads.
 enum InventoryStatus {
   running,
   off,
@@ -1006,7 +879,6 @@ InventoryStatus inventoryStatus({required bool enabled, String? fiberPhase, bool
   };
 }
 
-/// `@deepseek-ai/dsh-web-app` → `web-app`; `cordis-plugin-timer` → `timer`.
 String shortModuleName(String name) {
   var short = name;
   final slash = short.lastIndexOf('/');
@@ -1020,7 +892,6 @@ String shortModuleName(String name) {
   return short;
 }
 
-/// The bundles the app's own pages name in words.
 Map<String, String> get _bundleNames => {
   '@deepseek-ai/dsh-base': appL10n.stateBundleBuiltIn,
   '@deepseek-ai/dsh-web-app': appL10n.commonWeb,
@@ -1030,7 +901,6 @@ Map<String, String> get _bundleNames => {
   '@deepseek-ai/dsh-acp-app': 'ACP',
 };
 
-/// One inventory row with where it came from.
 @immutable
 class InventoryItem {
   const InventoryItem({
@@ -1056,25 +926,18 @@ class InventoryItem {
   final String? icon;
   final InventoryStatus status;
 
-  /// The bundle that brings it, in words (「DSH 内置」, 「智能体团队」).
   final String? source;
 
-  /// Package name of that bundle.
   final String? bundle;
   final String? version;
 
-  /// A preset row's disabled expression.
   final String? condition;
   final String? metaError;
 
-  /// Presets that compose it (global rows provided per session).
   final List<String> enabledIn;
 
-  /// The package carries no Chinese name: an internal component, listed
-  /// under 「系统组件」 by its package id.
   final bool system;
 
-  /// The bundle row id, which is also its settings namespace.
   String get rowId => entryId.startsWith('include:') ? entryId.substring('include:'.length) : entryId;
 
   bool matches(List<String> terms) {
@@ -1086,9 +949,6 @@ class InventoryItem {
 
 final _cjk = RegExp(r'[\u3400-\u9fff]');
 
-/// The Chinese variant of a package text (`zh`, `zh-CN`…, or plain text
-/// written in Chinese); null when the package has none — English is never
-/// shown in its place.
 String? chineseText(LocalizedText? text) {
   if (text == null) return null;
   for (final MapEntry(:key, :value) in text.values.entries) {
@@ -1098,8 +958,6 @@ String? chineseText(LocalizedText? text) {
   return plain != null && _cjk.hasMatch(plain) ? plain.trim() : null;
 }
 
-/// The inventory joined with the bundle list: titles in Chinese, the bundle
-/// and version each entry comes from. Pure for testing.
 ({List<InventoryItem> global, Map<String, List<InventoryItem>> presets}) inventoryItems(
   PluginInventory inventory,
   List<PluginBundle> bundles,
@@ -1179,7 +1037,6 @@ String? chineseText(LocalizedText? text) {
   return (global: global, presets: presets);
 }
 
-/// The inventory as the page shows it.
 @immutable
 class InventorySnapshot {
   const InventorySnapshot({required this.inventory, required this.global, required this.presets});
@@ -1187,13 +1044,9 @@ class InventorySnapshot {
   final PluginInventory inventory;
   final List<InventoryItem> global;
 
-  /// Rows of each preset's composition, by preset id.
   final Map<String, List<InventoryItem>> presets;
 }
 
-/// `pluginInventory/list` of the active host (`pluginManager/listPlugins`
-/// where the relay does not let it through), joined with the bundle list;
-/// refreshed on plugin changes. Null while not connected.
 final pluginInventoryProvider = FutureProvider.autoDispose<InventorySnapshot?>((ref) async {
   final conn = ref.watch(activeConnectionProvider.select((c) => c.value));
   if (conn == null) return null;
@@ -1212,7 +1065,6 @@ final pluginInventoryProvider = FutureProvider.autoDispose<InventorySnapshot?>((
   try {
     inventory = await client.pluginInventory();
   } on DshRemoteException catch (error, stack) {
-    // The relay's allow-list (or an older Host) has no inventory Remote.
     try {
       inventory = PluginInventory.fromEntries(await client.listPlugins());
     } catch (_) {

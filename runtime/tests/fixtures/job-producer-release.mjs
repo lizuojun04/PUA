@@ -1,4 +1,3 @@
-// A real local subprocess settles while its job remains queryable; forced GC runs only in this isolated fixture.
 import assert from 'node:assert/strict';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';

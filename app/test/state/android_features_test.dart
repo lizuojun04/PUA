@@ -1,8 +1,3 @@
-// A build on an OS without Android's own concepts (HarmonyOS): none of them
-// show anywhere, in the hub, 全部功能, search, links, the pages that mention
-// them or first run; the relay goes straight to its server. And on Android,
-// every one is still there.
-
 import 'package:dsh_app/links/page_links.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/pets/pet_prefs.dart';
@@ -102,7 +97,6 @@ List<Override> _on({required bool android, String? os, RuntimeStatus status = ru
   settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
 ];
 
-/// A surface tall enough that a list page builds every row.
 Future<void> _pump(
   WidgetTester tester,
   Widget home, {
@@ -307,7 +301,6 @@ void main() {
       ]) {
         expect(ids(q, android: false), contains('page:systemActions'), reason: q);
       }
-      // Its words don't promise what it can't do.
       for (final q in ['无障碍', '点按', 'tap', 'accessibility']) {
         expect(ids(q, android: false), isNot(contains('page:systemActions')), reason: q);
       }
@@ -437,7 +430,6 @@ void main() {
         await tester.pump();
         expect(find.byType(BackgroundNetHost), android ? findsOneWidget : findsNothing);
         expect(find.byType(BackgroundPauseHost), android ? findsNothing : findsOneWidget);
-        // Away from the shell before its first timers matter.
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 1));
       });

@@ -1,7 +1,3 @@
-// 执行在: where this session's tools run (DSH 0.3 execution hosts). A row in
-// the conversation overview, and a sheet to choose this machine or a
-// registered SSH computer, then a folder on it.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -25,14 +21,11 @@ import '../remote/ssh_host_form.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// The overview's 执行在 row: shown wherever the Host offers the option, even
-/// before there is a computer to pick, so the way to add one is findable.
 class ExecHostRow extends ConsumerWidget {
   const ExecHostRow({super.key, required this.sessionId, required this.under, required this.readOnly});
 
   final String sessionId;
 
-  /// The value goes under the title on a narrow panel.
   final bool under;
   final bool readOnly;
 
@@ -61,7 +54,6 @@ class ExecHostRow extends ConsumerWidget {
   }
 }
 
-/// 「这台手机」, or 「构建机 · api」.
 String execHostLabel(L10n l10n, ExecHostState state, {required bool phone}) {
   final selection = state.selection;
   if (selection == null) return phone ? l10n.execHostLocalPhone : l10n.execHostLocal;
@@ -69,8 +61,6 @@ String execHostLabel(L10n l10n, ExecHostState state, {required bool phone}) {
   return '$host · ${folderLabel(selection.cwd) ?? selection.cwd}';
 }
 
-/// The headline for [problem], and OpenSSH's own words under it where they
-/// add something.
 String execHostProblemText(L10n l10n, ExecHostProblem problem) => switch (problem) {
   ExecHostProblem.noFolder => l10n.execHostErrNoFolder,
   ExecHostProblem.unknownHost => l10n.execHostErrUnknownHost,
@@ -87,8 +77,6 @@ String execHostProblemText(L10n l10n, ExecHostProblem problem) => switch (proble
 
 String? _detailOf(Object error) => error is DshRemoteException && error.message.isNotEmpty ? error.message : null;
 
-/// Choose where the session's tools run: this machine, or a computer and then
-/// a folder on it. The two steps slide between each other.
 class ExecHostSheet extends ConsumerStatefulWidget {
   const ExecHostSheet({super.key, required this.sessionId});
 
@@ -99,7 +87,6 @@ class ExecHostSheet extends ConsumerStatefulWidget {
 }
 
 class _ExecHostSheetState extends ConsumerState<ExecHostSheet> {
-  /// The computer whose folders are being browsed; null on the list.
   ExecHostInfo? _browsing;
   bool _busy = false;
 
@@ -124,8 +111,6 @@ class _ExecHostSheetState extends ConsumerState<ExecHostSheet> {
     }
   }
 
-  /// A computer saved here reaches the Host a moment later: read the list
-  /// again until it shows up.
   Future<void> _add() async {
     Feel.tick();
     final provider = execHostStateProvider(widget.sessionId);
@@ -204,8 +189,6 @@ class _Hosts extends StatelessWidget {
 
   final ExecHostState? state;
 
-  /// The Host is this phone's own engine: computers come from the ones saved
-  /// under Remote, and one can be added from here.
   final bool phone;
   final bool busy;
   final VoidCallback onLocal;
@@ -281,8 +264,6 @@ class _Hosts extends StatelessWidget {
   }
 }
 
-/// No computer yet: on the phone, add one; on a computer's DSH, the line in
-/// its SSH config that makes one appear.
 class _NoHosts extends StatelessWidget {
   const _NoHosts({required this.phone, required this.onAdd});
 
@@ -331,7 +312,6 @@ class _NoHosts extends StatelessWidget {
   }
 }
 
-/// A few lines to copy, set as code.
 class _Snippet extends StatelessWidget {
   const _Snippet({required this.text});
 
@@ -378,8 +358,6 @@ class _Snippet extends StatelessWidget {
   }
 }
 
-/// A folder browser on [host]: crumbs to step back up, home, a typed path,
-/// its folders with the hidden ones folded away, and a button to run here.
 class _Folders extends ConsumerStatefulWidget {
   const _Folders({
     super.key,
@@ -392,7 +370,6 @@ class _Folders extends ConsumerStatefulWidget {
 
   final ExecHostInfo host;
 
-  /// The folder chosen before, to open on.
   final String? start;
   final bool busy;
   final VoidCallback onBack;
@@ -406,14 +383,11 @@ class _FoldersState extends ConsumerState<_Folders> {
   ExecHostDirectoryListing? _listing;
   Object? _error;
 
-  /// The path the failed or pending read asked for, to try again.
   String? _asked;
   bool _loading = false;
   bool _showHidden = false;
   bool _typing = false;
 
-  /// The first connection to a computer can set it up first; said once it
-  /// has taken a while.
   bool _slow = false;
   Timer? _slowTimer;
   int _seq = 0;
@@ -496,14 +470,10 @@ class _FoldersState extends ConsumerState<_Folders> {
     bool isHidden(DirectoryEntry dir) => dir.hidden || dir.name.startsWith('.');
     final hidden = [...?listing?.directories.where(isHidden)];
     final shown = [...?listing?.directories.where((d) => _showHidden || !isHidden(d))];
-    // Home has nothing to offer while the first read is on its way, at home,
-    // or when it was home that failed to open.
     final atHome = error == null ? listing == null || listing.path == listing.home : _asked == null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Back to the computers, then the crumbs (or the typed path), home
-        // and the key that turns the crumbs into a path to type.
         SizedBox(
           height: 40,
           child: Row(
@@ -547,7 +517,6 @@ class _FoldersState extends ConsumerState<_Folders> {
                               for (final (i, crumb) in [...?listing?.crumbs].indexed) ...[
                                 if (i > 0) Center(child: Icon(AppIcons.disclosure, size: 12, color: dsh.textTertiary)),
                                 TextButton(
-                                  // The folder open now reads strongest; the ones above it are the way back.
                                   style: TextButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
                                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -582,7 +551,6 @@ class _FoldersState extends ConsumerState<_Folders> {
             ],
           ),
         ),
-        // A thin line while a folder opens, over the one still shown.
         SizedBox(
           height: 2,
           child: AnimatedOpacity(
@@ -682,7 +650,6 @@ class _FoldersState extends ConsumerState<_Folders> {
   }
 }
 
-/// The first read of a computer: connecting, then why it is taking a while.
 class _Connecting extends StatelessWidget {
   const _Connecting({super.key, required this.host, required this.slow});
 
@@ -703,7 +670,6 @@ class _Connecting extends StatelessWidget {
             const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
             const SizedBox(height: 14),
             Text(l10n.execHostConnecting(host), textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-            // Its room is kept, so nothing above moves when it appears.
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: AnimatedOpacity(
@@ -724,7 +690,6 @@ class _Connecting extends StatelessWidget {
   }
 }
 
-/// A read that failed: what happened, OpenSSH's words under it, and the ways on.
 class _Problem extends StatelessWidget {
   const _Problem({super.key, required this.problem, required this.detail, required this.onRetry, this.onHome});
 

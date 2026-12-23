@@ -1,5 +1,3 @@
-// A fresh certificate for this process's numeric-loopback rehearsal only.
-// RFC 5280 v3 profile: no host input, external tools, stored key, or global trust.
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 
 function der(tag, ...parts) {
@@ -29,13 +27,13 @@ export function localTlsCredentials(now = new Date()) {
   const publicDer = publicKey.export({ format: 'der', type: 'spki' });
   const serial = randomBytes(16);
   serial[0] = (serial[0] & 0x7f) || 1;
-  const algorithm = sequence(oid('2a864886f70d01010b'), der(0x05)); // sha256WithRSAEncryption
+  const algorithm = sequence(oid('2a864886f70d01010b'), der(0x05));
   const name = sequence(der(0x31, sequence(oid('550403'), der(0x0c, Buffer.from('DSH workshop local rehearsal')))));
   const extensions = sequence(
-    extension('551d13', sequence(critical, der(0x02, Buffer.from([0]))), true), // CA, pathLen=0
-    extension('551d0f', der(0x03, Buffer.from([2, 0xa4])), true), // digitalSignature, keyEncipherment, keyCertSign
-    extension('551d25', sequence(oid('2b06010505070301'))), // serverAuth
-    extension('551d11', sequence(der(0x87, Buffer.from([127, 0, 0, 1])))), // only this IP SAN
+    extension('551d13', sequence(critical, der(0x02, Buffer.from([0]))), true),
+    extension('551d0f', der(0x03, Buffer.from([2, 0xa4])), true),
+    extension('551d25', sequence(oid('2b06010505070301'))),
+    extension('551d11', sequence(der(0x87, Buffer.from([127, 0, 0, 1])))),
     extension('551d0e', octets(createHash('sha256').update(publicDer).digest().subarray(0, 20))),
   );
   const certificate = sequence(

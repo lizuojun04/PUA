@@ -1,10 +1,5 @@
-// A box plot: per group, a box from the lower to the upper quartile with the
-// median across it, whiskers out to the furthest values within 1.5 IQR, the
-// rest as open dots. Upright over categories, or lying across rows.
-
 part of 'dsh_ui_chart.dart';
 
-/// A lying box's row, when the card picks the size.
 const _boxRow = 36.0;
 
 List<double> _boxTicks(DshUiChart chart) => dshUiValueAxis([
@@ -26,7 +21,6 @@ class _BoxGeometry implements _Disposable {
       band = frame!.band;
       return;
     }
-    // Lying: names on the left, the value axis along the bottom.
     frame = null;
     names = [for (final c in chart.categories) styles.text(c, styles.label, maxWidth: size.width * 0.3)];
     final nameWidth = names.fold<double>(0, (w, p) => math.max(w, p.width));
@@ -47,16 +41,13 @@ class _BoxGeometry implements _Disposable {
   late final List<double> scale;
   late final Rect plot;
 
-  /// Room per box, across.
   late final double band;
   List<TextPainter> names = const [];
 
   DshUiChart get chart => text.chart;
 
-  /// Centre of box [i], across the value axis.
   double at(int i) => horizontal ? plot.top + band * i + band / 2 : frame!.x(i);
 
-  /// Values along the axis.
   _Scale along(List<double> scale) => horizontal
       ? _Scale(scale[0], scale[1], plot.left, plot.right)
       : _Scale(scale[0], scale[1], plot.bottom, plot.top);
@@ -77,7 +68,6 @@ class _BoxGeometry implements _Disposable {
   }
 }
 
-/// What does not change with the size: the axis.
 class _BoxText implements _Disposable {
   _BoxText(this.chart, _Styles styles) : frame = _FrameText(_boxTicks(chart), chart.categories, styles);
 
@@ -143,7 +133,6 @@ extension on _DshUiChartViewState {
     String v(double x) => dshUiWithUnit(x, chart.unit);
     String between(double a, double b) => '${formatDshUiNumber(a)}–${v(b)}';
     final l10n = context.l10n;
-    // Five rows at most: a readout that fits over a short chart.
     return [
       _TipRow(value: v(b.median), name: l10n.viewChartMedian),
       _TipRow(value: between(b.q1, b.q3), name: l10n.viewChartQuartiles),
@@ -180,14 +169,12 @@ class _BoxPainter extends CustomPainter {
       ..strokeWidth = 1.25
       ..strokeCap = StrokeCap.round;
     final fill = Paint();
-    // (along, across) in the plot's orientation.
     Offset p(double along, double across) => h ? Offset(along, across) : Offset(across, along);
     final boxes = chart.boxplot!.boxes;
     for (var i = 0; i < boxes.length; i++) {
       final b = boxes[i];
       final dim = styles.fadeUnselected && active != null && active != i;
       final c = color.withValues(alpha: dim ? 0.3 : 1);
-      // Grows out of its median.
       double v(double x) => axis(b.median * (1 - grow) + x * grow);
       final mid = geo.at(i);
       line.color = c.withValues(alpha: c.a * 0.8);
@@ -215,7 +202,6 @@ class _BoxPainter extends CustomPainter {
     }
   }
 
-  /// A lying plot's names, upright grid lines, and numbers along the bottom.
   void _lyingAxes(Canvas canvas, _Scale x) {
     final plot = geo.plot;
     final text = geo.text.frame;

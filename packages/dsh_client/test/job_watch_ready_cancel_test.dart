@@ -95,8 +95,6 @@ class _Microtasks {
   }
 }
 
-// The observer stays outside the measured SDK Zone. An event-queue turn lets
-// the preceding microtasks drain without counting the observer's continuations.
 Future<void> _eventTurn() {
   final done = Completer<void>();
   Timer.run(done.complete);
@@ -117,7 +115,6 @@ Future<int> _readyCost(int canceledCount) async {
   final errors = <Object>[];
   var canceledEvents = 0;
   try {
-    // Keep the shared connection alive independently of the output-page owners.
     final anchor = meter.zone.run(() => client.mux.ready());
     await _eventTurn();
     expect(carrier.links, hasLength(1));
@@ -135,7 +132,6 @@ Future<int> _readyCost(int canceledCount) async {
     expect(link.readyFrames, 0);
     expect(carrier.opens.map((open) => open.$2), [r'$events']);
 
-    // Count only ready release and stable drain, after cancellation has settled.
     meter.begin();
     link.ready();
     await _eventTurn();
@@ -151,7 +147,6 @@ Future<int> _readyCost(int canceledCount) async {
     expect(errors, isEmpty);
     expect(carrier.cancels, isEmpty);
 
-    // A later output page still follows the same job through the shared mux.
     final values = <JobFrame>[];
     sentinel = meter.zone.run(() => client.followJob('session-1', 'job-1').listen(values.add, onError: errors.add));
     await _eventTurn();

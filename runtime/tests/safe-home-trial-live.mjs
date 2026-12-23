@@ -4,7 +4,6 @@ import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
-// Actual CLI and verbatim helper only. No model, server fixture, or executable substitute.
 const prefix = resolve(process.env.DSH_PREFIX ?? '');
 assert.ok(process.env.DSH_PREFIX, 'set DSH_PREFIX to the fully patched matching runtime');
 const candidateFile = new URL('../../app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/SafeMode.kt', import.meta.url);
@@ -60,7 +59,6 @@ try {
   assert.match(newTrial.stdout, /FAIL:/);
   assert.match(newTrial.stdout + newTrial.stderr, /malformed-original|unterminated|flow collection|YAML/i);
   assert.equal(readFileSync(bad, 'utf8'), badBytes);
-  // Controlled fixture repair only; no product data is touched.
   rmSync(bad);
   const healthyBlame = run('candidate', 'blame', 'candidate-healthy-original-blame');
   assert.equal(healthyBlame.status, 0, healthyBlame.stderr);

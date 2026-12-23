@@ -1,4 +1,3 @@
-// Runs the production ETS control chain; SDK/Ability are explicit Linux doubles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -40,7 +39,6 @@ function fixture(hooks = {}) {
   };
   const module = {exports:{}};
   vm.runInNewContext(compiled,{module,exports:module.exports,require:name=>{
-    // Calendars never reach the reminder module; its import only has to resolve.
     if(name==='./PhoneReminders') return {PhoneReminders:{},PhoneReminderDenied:class extends Error{},PhoneReminderRefused:class extends Error{}};
     assert(name in api, name);return api[name];
   }});
@@ -74,7 +72,6 @@ test('451 explicit offset is interpreted as an instant then phone-local calendar
  assert.equal(f.payloads[0].startTime,local.getTime());assert.equal(f.payloads[0].endTime,Date.parse('2026-10-26T00:00:00+08:00')-1);
 });
 test('451 default all-day end uses the next civil day through both DST transitions',async()=>{
- // Runner supplies America/New_York; Date itself is real, never replaced by a mock.
  assert.equal(process.env.TZ,'America/New_York');
  for(const [begin,y,m,d,hours] of [['2026-03-08',2026,2,8,23],['2026-11-01',2026,10,1,25]]){
   const f=fixture();const r=await f.run('intent',{kind:'calendar',title:'DST',begin});assert.equal(r.effect,'opened_ui');

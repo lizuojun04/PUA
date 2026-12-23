@@ -1,5 +1,3 @@
-// Session cost is the latest public CostReport, not a sum of cumulative reports.
-// These use the real hub/channel with scripted public AgentSessions, no agent CLI.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';

@@ -1,7 +1,3 @@
-// 设置 › 能力 › 图像与视频 (media-generation §5.8, M6 first version): indexed
-// with its synonyms, a hub row, the plugin's own form when the host has it,
-// 「在此主机上安装」 when it doesn't.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -72,8 +68,6 @@ void main() {
       const MediaSettingsPage(),
       overrides: [...engineOverrides(client), mediaPluginProvider.overrideWithValue(MediaPluginState.ready)],
     );
-    // The plugin's namespace is there but its schema carries no catalogue:
-    // the curated page still renders and says why nothing can be added.
     expect(find.text('图像与视频'), findsWidgets);
     expect(find.text('在此主机上安装'), findsNothing);
     expect(find.text(_zh.mediaSettingsCatalogMissing), findsOneWidget);
@@ -97,12 +91,8 @@ void main() {
       const MediaSettingsPage(),
       overrides: [...engineOverrides(client), mediaPluginProvider.overrideWithValue(MediaPluginState.ready)],
     );
-    // The host renamed the namespace; the catalogue finds it and the page
-    // shows the service that catalogue carries (0.2.1, no video models).
     expect(find.text('办公室'), findsOneWidget);
     expect(find.text('图像与视频'), findsWidgets);
-    // The M0 schema has one general default pair, not the 0.3 image/video
-    // pairs: the page offers the shape that host has.
     expect(find.text(_zh.mediaSettingsDefaultModel), findsOneWidget);
     expect(find.text(_zh.mediaSettingsDefaultFooterLegacy), findsOneWidget);
   });

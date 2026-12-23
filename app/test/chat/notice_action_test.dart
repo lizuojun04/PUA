@@ -263,10 +263,6 @@ void main() {
       expect(harness.controllers['s1']!.models.single.model, 'deepseek-flash');
     });
 
-    // The sheet is for the conversation it was opened over. What is open can
-    // change under it while the Host lists models again: the conversation
-    // deleted on the host (currentSession goes to null, 新对话), another
-    // conversation chosen. A model picked then goes to neither.
     for (final (name, next) in [('deleted on the host', null), ('switched to another', 's2')]) {
       testWidgets('换模型, the conversation $name while the catalog is read: the pick goes nowhere', (tester) async {
         final harness = await refused(tester, 'MODEL_UNSUPPORTED', unsupported);
@@ -274,7 +270,6 @@ void main() {
         harness.catalogHold = Completer<void>();
         await tester.tap(find.widgetWithText(TextButton, '换模型'));
         await pumpFrames(tester, 4);
-        // Still reading: the last catalog shows, read-only, its heading says so.
         expect(find.textContaining('选择模型 · '), findsOneWidget);
 
         c.read(currentSessionProvider.notifier).select(next);
@@ -386,7 +381,6 @@ void main() {
   });
 }
 
-/// No newer release: a check answers 已是最新 without the network.
 class _UpToDate extends AppUpdateController {
   var checks = 0;
 
@@ -403,7 +397,6 @@ class _UpToDate extends AppUpdateController {
   }
 }
 
-/// A DSH Remote host is the active one.
 class _RelayHost extends ActiveHostController {
   @override
   HostRef build() => const HostRef.relay('r1', name: 'Mac');

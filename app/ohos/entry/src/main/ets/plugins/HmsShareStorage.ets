@@ -1,4 +1,3 @@
-// Share file staging uses public OH file APIs only (tested on Linux with real files and native opener).
 import fs from '@ohos.file.fs';
 import common from '@ohos.app.ability.common';
 import { BusinessError } from '@ohos.base';
@@ -37,7 +36,6 @@ export class HmsShareStorage {
     await this.directory(root);
     const batch = new ShareBatch(await fs.mkdtemp(root + '/slot-XXXXXX'));
     HmsShareStorage.protectedSlots.add(batch.directory);
-    // 当前批与尚未交付的接收批不回收。旧完成批保留 4 个；不根据事件顺序推断接收方读完。
     await this.prune(root);
     return batch;
   }
@@ -63,19 +61,19 @@ export class HmsShareStorage {
         }
         if ((await fs.listFile(value.path)).length === 0) await fs.rmdir(value.path);
       }
-    } catch (_error) { /* 不因旧缓存清理失败丢弃本次分享。 */ }
+    } catch (_error) {  }
   }
 
   async discard(batch: ShareBatch): Promise<void> {
     try {
       for (const path of batch.paths) {
-        try { await fs.unlink(path); } catch (_error) { /* 缓存也可能被 OS 清除。 */ }
+        try { await fs.unlink(path); } catch (_error) {  }
       }
       const stat = await fs.lstat(batch.directory);
       if (stat.isDirectory() && !stat.isSymbolicLink() && (await fs.listFile(batch.directory)).length === 0) {
         await fs.rmdir(batch.directory);
       }
-    } catch (_error) { /* 留给下一次有界清理。 */ }
+    } catch (_error) {  }
     finally { this.release(batch); }
   }
 
@@ -131,7 +129,7 @@ export class HmsShareStorage {
         return before.size;
       } finally { await fs.close(output); }
     } finally {
-      if (!complete) { try { await fs.unlink(target); } catch (_error) { /* 保留到批清理。 */ } }
+      if (!complete) { try { await fs.unlink(target); } catch (_error) {  } }
     }
   }
 

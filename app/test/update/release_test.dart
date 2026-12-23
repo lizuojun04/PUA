@@ -34,7 +34,6 @@ void main() {
       expect(x64.name, 'PUA-1.2.0-x64.apk');
       expect(x64.sha256, isNull, reason: 'no digest: resolved from SHA256SUMS at download time');
       expect(release.apkFor(null), isNull);
-      // update.json and SHA256SUMS are not APKs.
       expect(release.apks, hasLength(2));
     });
 
@@ -52,7 +51,6 @@ void main() {
       expect(() => parseGithubRelease({...json, 'tag_name': 'nightly'}), throwsFormatException);
       expect(() => parseGithubRelease([]), throwsFormatException);
       expect(() => parseGithubRelease(null), throwsFormatException);
-      // GitHub's 404 body.
       expect(() => parseGithubRelease({'message': 'Not Found', 'status': '404'}), throwsFormatException);
     });
   });

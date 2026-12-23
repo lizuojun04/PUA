@@ -34,7 +34,6 @@ REPO_TOP_DIRS = (
     ".agents/",
 )
 
-# Intentionally untracked build/local outputs or forbidden-dir rule mentions.
 UNTRACKED_OR_RULE_PATHS = frozenset({
     "app/build",
     "app/android/build",
@@ -63,16 +62,12 @@ CORE_ENTRY_FILES = (
     "app/ohos/README.md",
 )
 
-# Single-patch maintenance contracts are retired; only these consolidated or
-# historically linked files remain allowed under docs/maintenance/.
 ALLOWED_MAINTENANCE_FILES = frozenset({
     "dsh022-saved-preset-migration.md",
     "provider-quirks.md",
     "runtime-invariants.md",
 })
 
-# Files whose exact bytes are SHA-256 hashed by gate scripts and cannot be edited
-# without breaking those gates.
 HASH_LOCKED_DOCS = frozenset({
     "docs/design/harmonyos/speech-pcm.md",
     "runtime/ohos/linux/native/README.md",
@@ -217,13 +212,11 @@ def _check_entry_file(repo_root: Path, md_file: Path) -> list[Violation]:
     text = _read_text(md_file)
 
     for lineno, line in _iter_non_fenced_lines(text):
-        # 1a. Markdown links outside inline code spans.
         no_code = INLINE_CODE_RE.sub("", line)
         for m in MD_LINK_RE.finditer(no_code):
             raw_target = m.group(1).strip()
             if not raw_target or raw_target.startswith("#"):
                 continue
-            # Strip optional title: [text](path "title")
             if raw_target.startswith("<") and ">" in raw_target:
                 target = raw_target[1:raw_target.index(">")].strip()
             else:
@@ -248,7 +241,6 @@ def _check_entry_file(repo_root: Path, md_file: Path) -> list[Violation]:
                     f"broken markdown link `{target}`",
                 ))
 
-        # 1b. Repo-root backticked paths (both standalone and inside inline commands).
         for m in INLINE_CODE_RE.finditer(line):
             span = m.group(1).strip()
             if not span:
@@ -395,7 +387,6 @@ def _extract_python_comments(text: str) -> list[tuple[int, str]]:
     except (tokenize.TokenError, IndentationError):
         comments.extend(_extract_hash_comments(text))
 
-    # Also check module-level docstring (common location for design doc refs).
     try:
         tree = ast.parse(text)
     except SyntaxError:
@@ -464,7 +455,6 @@ def _extract_comments(path: Path, text: str) -> list[tuple[int, str]]:
 def _resolve_doc_ref(repo_root: Path, source_file: Path, doc_rel: str) -> bool:
     if (repo_root / doc_rel).is_file():
         return True
-    # Allow subpackage-relative docs/ (e.g. packages/dsh_tavern/docs/SPRESET-HOST.md).
     cur = source_file.parent
     root_resolved = repo_root.resolve()
     while True:

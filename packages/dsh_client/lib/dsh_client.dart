@@ -1,16 +1,3 @@
-/// Client for the DeepSeek Harness `dsh web` API (verified on 0.2.0-rc.2 and 0.2.1-rc.2).
-///
-/// Layers, lowest first:
-/// * [DshCarrier] — pluggable transport: [DshHttpCarrier] over
-///   [DshConnection] (launch-token login, session cookie, HTTP, WebSocket)
-///   by default; `package:dsh_remote` adds the encrypted remote tunnel.
-/// * [DshRpc] — unary Typert Remote calls (`POST /api/<namespace>/<method>`
-///   on HTTP).
-/// * [DshMux] — logical streams + `$events` generations (`/api/remote.mux`
-///   on HTTP).
-/// * [DshClient] — sessions, prompts, history, live `watch()`, approvals,
-///   models, provider key, custom providers (`llm-pi-ai` routes).
-/// * [ChatTranscript] — optional reducer from events to chat items.
 library;
 
 export 'src/account_notifications_api.dart';
@@ -54,12 +41,10 @@ export 'src/media_meta.dart';
 export 'src/goals_api.dart';
 export 'src/hive/feed.dart' show newHiveId;
 export 'src/hive/node.dart' show HiveNode;
-export 'src/hive/room.dart';
 export 'src/messages_api.dart';
 export 'src/mcp_servers_api.dart';
 export 'src/models.dart';
 export 'src/mux.dart';
-export 'src/peer_message.dart';
 export 'src/phone_callback.dart';
 export 'src/phone_session.dart';
 export 'src/plugin_config_api.dart';

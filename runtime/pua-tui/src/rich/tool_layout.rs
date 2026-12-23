@@ -1,7 +1,5 @@
 use super::{Line, Lines, Row, Stylize, UnicodeSegmentation, UnicodeWidthStr, clean, wrap};
 
-// Layout needs heights for the whole history, but only the viewport needs spans.
-// A double-width grapheme can leave the last column of a wrapped line empty.
 struct LineSize {
     columns: usize,
     cells: Vec<u8>,
@@ -34,7 +32,6 @@ impl LineSize {
         rows
     }
 }
-// Each row is replaced on a Host edit. Only the wrap positions change on resize.
 pub(super) struct ToolLayout {
     command: String,
     highlighted: Option<Lines>,
@@ -48,7 +45,6 @@ pub(super) struct ToolLayout {
 impl ToolLayout {
     pub fn new(text: &str, shell: bool, body: Option<&str>) -> Self {
         let command = clean(text);
-        // Shell highlighting consumes the final newline in split_inclusive.
         let measured = if shell && command.split_once("  ").is_some_and(|(_, s)| !s.is_empty()) {
             command.strip_suffix('\n').unwrap_or(&command)
         } else {

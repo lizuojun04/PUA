@@ -1,4 +1,3 @@
-// One fixed notes task. No model-generated tool calls, command execution, or generic DAG.
 import {join} from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {errorCode} from './auxiliary.js';
@@ -42,7 +41,6 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
   if (required.some(name => typeof fs?.[name] !== 'function'))
     throw new NotesTaskError('notes_filesystem_unavailable');
 
-  // read = store.stored for checks that discard the record (once per streamed model chunk).
   function guard(taskId, taskRev, signal, owner, read = store.read) {
     signal?.throwIfAborted();
     if (closed) throw new NotesTaskError('task_owner_stopping');
@@ -60,7 +58,6 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
     const claim = await store.claimStep(id, rev, key, {reserveMs,
       retryKnownSafe: step(store.stored(id), key, rev)?.state === 'waiting'});
     const start = performance.now(), clock = new AbortController();
-    // The reserve is capped at the deadline, so both can fire together; the deadline is the real reason.
     const timeout = setTimeout(() => clock.abort(new NotesTaskError(
       claim.deadlineAtMs !== null && Date.now() >= claim.deadlineAtMs ? 'deadline_expired' : 'execution_budget_exhausted',
       'failed')), claim.reserveMs);
@@ -81,22 +78,15 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
     } catch (caught) {
       const error = signal.aborted && signal.reason instanceof NotesTaskError ? signal.reason : caught;
       const latest = store.read(id), original = step(latest, key, rev), notes = latest.notes[String(rev)];
-      // Once a publication job may have begun, its retained object is the recovery evidence.
-      // Never turn an abort/flush/commit exception into a no-write claim.
       if (key === 'writePage' && notes?.publicationAttempted === true) throw error;
       if (original.finishedAtMs === null) {
         let state = error.notesState ?? (key === 'model' ? 'unknown' : ['selectInputs', 'readInputs'].includes(key) ? 'waiting' : 'failed');
-        // A direct guard can observe a wall-clock deadline before its timer fires.
-        // The error reason, not only the abort bit, identifies that interruption.
         if (key === 'model' && (signal.aborted || state === 'waiting' ||
           ['deadline_expired', 'execution_budget_exhausted'].includes(error.notesReason))) {
           const observations = original.result?.observations ?? [];
           const outbound = observations.some(event => ['dispatch', 'handoff', 'http', 'usage', 'runtime-usage', 'stop', 'complete'].includes(event.type));
           if (outbound) {
             const finish = observations.findLast(event => event.type === 'model-finish');
-            // A control interruption does not prove the original request was unsent or failed.
-            // A drained, observed complete request can settle this cancelled agreement's step;
-            // otherwise its original result stays unknown, with every observation retained.
             state = latest.cancelRequested && finish?.usage?.complete === true ? 'cancelled' : 'unknown';
           }
         }
@@ -138,16 +128,13 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
         : step(record, 'writePage', original.taskRev)?.attemptId !== original.attemptId)) continue;
       if (original.stepKey === 'writePage' && notes?.publishIntent && notes.candidate &&
         !record.artifacts.some(value => value.taskRev === original.taskRev && value.stepKey === 'writePage')) {
-        // Reconciliation has no model, link, rename, overwrite or candidate-as-artifact path.
         let observed = {state: 'unavailable'};
         try { observed = await fs.dshGoInspectNotesPublication(notes.publishIntent); }
-        catch { /* An unavailable original identity is not evidence of a missing historical effect. */ }
+        catch {  }
         if (observed.state === 'verified' && notes.publicationAttempted === true) {
           await store.recordArtifact(claim,
             {...artifactData(notes.publishIntent, observed, notes, notes.candidate), elapsedMs: null});
         } else if (original.finishedAtMs === null) {
-          // No marker means publish's durable-before-job boundary was never crossed. Preserve
-          // this time hold, then reserve NEW remaining time for a first use of the SAME stage.
           const provenUnsent = notes.publicationAttempted !== true && observed.state === 'absent';
           await store.finishStep(claim, {state: provenUnsent ? 'waiting' : 'unknown',
             reason: provenUnsent ? 'publication_not_started' : 'publication_unconfirmed',
@@ -157,7 +144,6 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
       } else if (original.finishedAtMs === null) {
         const saved = original.stepKey === 'selectInputs' ? notes?.selection
           : original.stepKey === 'readInputs' ? notes?.inputs : original.stepKey === 'model' ? notes?.candidate : null;
-        // Saved results allow read-only settlement; a lost model result is never regenerated.
         await store.finishStep(claim, {state: saved ? 'done' : 'unknown',
           reason: saved ? null : original.stepKey === 'model' ? 'model_unconfirmed' : 'prior_step_unresolved',
           result: saved ? {recoveredSavedResult: true} : null, elapsedMs: null});
@@ -175,7 +161,6 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
     const modes = owner.standingPolicy?.mode === 'read-only'
       ? ['workspace-write', 'danger-full-access'] : ['danger-full-access'];
     let requestedMode;
-    // These are only checks for the narrowest ask. No mutation receives this hypothetical policy.
     for (const mode of modes) {
       try { await fs.checkedTarget(target, {...owner.standingPolicy, mode}); requestedMode = mode; break; }
       catch (error) { if (error?.code !== 'FS_SANDBOX_DENIED') throw error; }
@@ -252,7 +237,6 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
         });
       record = guard(id, revision, controller.signal, owner);
       if (step(record, 'readInputs')?.state !== 'done') return;
-      // Approval waits have no active execution-time reservation. The real approval hook owns its turn.
       const policy = await outputPolicy(record, owner, controller.signal);
       record = guard(id, revision, controller.signal, owner);
       if (!step(record, 'model') || step(record, 'model').state === 'waiting') await generateCandidate(id, revision, controller, owner);
@@ -266,11 +250,7 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
           if (notes.publishIntent && (notes.publicationAttempted === true ||
               (await fs.dshGoInspectNotesPublication(reference, signal)).state !== 'absent'))
             throw new NotesTaskError('publication_unconfirmed', 'unknown');
-          // Retain the actual stage even when foreground withdrawal interrupts the
-          // subsequent reads. This observation does not authorize publication.
           await store.savePublishIntent(claim, reference);
-          // Recheck the fixed whole versions after staging, immediately before the durable
-          // publication boundary. This is not an atomic snapshot against unrelated writers.
           for (const entry of notes.inputs.entries) {
             const actual = await fs.dshGoReadNote(notes.inputs.directory, entry, NOTES_LIMITS.fileBytes, signal);
             if (actual.sha256 !== entry.sha256) throw new NotesTaskError('input_changed');
@@ -281,7 +261,6 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
             const verified = await fs.dshGoPublishNotesFile(saved, signal, policy);
             return {...artifactData(saved, verified, notes, candidate), elapsedMs: elapsed()};
           });
-          // Receipt success comes first. Cleanup failure cannot erase or recreate the artifact.
           try {await fs.dshGoReleaseNotesStage(reference, signal, policy);} catch {}
           return {artifactId: snapshot.artifacts.find(value => value.taskRev === revision)?.artifactId ?? null};
         });
@@ -307,7 +286,7 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
       const controller = new AbortController();
       const revision = store.read(id).taskRev, held = foregrounds.get(id);
       active = {id, revision, controller, foreground: held?.revision === revision ? held : null};
-      try {await run(id, controller, active.foreground);} catch { /* Durable unresolved facts remain for explicit recovery. */ }
+      try {await run(id, controller, active.foreground);} catch {  }
       finally {
         controller.abort();
         active.foreground?.finish();
@@ -357,4 +336,3 @@ export function createNotesToTodosRunner({ctx, store, execution}) {
     await drain;
   }};
 }
-

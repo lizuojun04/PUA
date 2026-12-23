@@ -1,5 +1,3 @@
-// Internal PromptManager view, captured before MessageInjections. This stores
-// admitted messages and collection topology, not an alternative prompt run.
 import 'preset.dart';
 import 'prompt_types.dart';
 
@@ -32,8 +30,6 @@ final class PromptManagerMessage extends PromptManagerItem {
 
   PromptManagerMessage._(this.segment, this.identifier, this.collectionIdentifier, this._preserveCurrentWire);
 
-  /// ST's logical identifier. A displaced continuation can have no identifier;
-  /// a physical database node ID must not silently replace that missing value.
   final String? identifier;
   final String? collectionIdentifier;
   final PromptSegment segment;
@@ -53,9 +49,6 @@ final class PromptManagerMessage extends PromptManagerItem {
 
   PromptSegment serialize(PromptTokenCounter counter, {required bool direct, String? collectionId}) {
     final raw = segment.message;
-    // Current wire rows have already passed their provider/MI conversion.
-    // Reusing admission topology must not rebuild them through ST's older
-    // Message field whitelist (for example, dropping reasoning_content).
     final message = _preserveCurrentWire
         ? _copy(raw) as Map<String, Object?>
         : <String, Object?>{
@@ -88,8 +81,6 @@ final class PromptManagerSnapshot {
   PromptManagerSnapshot(Iterable<PromptManagerItem> items) : this._(items, null);
   PromptManagerSnapshot._(Iterable<PromptManagerItem> items, this._flattenedOrigins) : items = List.unmodifiable(items);
   final List<PromptManagerItem> items;
-  // Keep every original member when system squash retains only the first ID.
-  // Later MessageInjections can turn a merged-away system into several rows.
   final Map<String, ({String? identifier, String? collection, bool direct})>? _flattenedOrigins;
 
   PromptManagerSnapshot mapSegments(PromptSegment Function(PromptSegment) transform) => PromptManagerSnapshot._([
@@ -122,8 +113,6 @@ final class PromptManagerSnapshot {
         item.segment.id: (identifier: item.identifier, collection: item.collectionIdentifier, direct: true),
   };
 
-  /// Reuse admission topology, not the older message contents. Current rows
-  /// drive order and multiplicity, including one-to-many injections and media.
   PromptManagerSnapshot withCurrentMessages(List<PromptSegment> current) {
     final origins = _flattenedOrigins ?? _origins();
     final output = <PromptManagerItem>[];
@@ -164,9 +153,6 @@ final class PromptManagerSnapshot {
     return PromptManagerSnapshot._(output, _flattenedOrigins);
   }
 
-  /// The fixed ST method mutates its root by flattening, then keeps the first
-  /// identifier when joining adjacent eligible systems. No macro/budget replay
-  /// or second token-counter invocation is needed for this stored view.
   PromptManagerSnapshot squashSystems() {
     const protected = {'newMainChat', 'newChat', 'groupNudge'};
     bool eligible(PromptManagerMessage item) =>
@@ -193,8 +179,6 @@ final class PromptManagerSnapshot {
               'content': '${presetString(before.message['content'])}\n${presetString(raw['content'])}',
             },
             sources: [...before.sources, ...item.segment.sources],
-            // Stored admission cost only. Serialization counts the resulting
-            // actual message when it is read by the later SPreset hook.
             tokens: before.tokens + item.segment.tokens,
           ),
           identifier: previous.identifier,

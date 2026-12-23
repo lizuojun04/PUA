@@ -1,8 +1,3 @@
-// Subprocess fixture for the public completed-video error contract.
-// Real: config snapshot, provider adapter, media engine, downloader, filesystem,
-// budget persistence, storage, installMedia/startVideo/get_media_result.
-// Modeled: provider wire receipts and ctx services/job registry.
-// Normal test execution imports the installed peer packages; research loaders are external.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
@@ -44,8 +39,6 @@ if (scenario === 'index-storage-failure') {
 let xfszSignals = 0;
 process.on('SIGXFSZ', () => {xfszSignals++;});
 const original = Buffer.from((await readFile(new URL('./video.base64', import.meta.url), 'utf8')).trim(), 'base64');
-// A valid bounded top-level free box enlarges the existing project fixture.
-// inspectVideo is real; no ffprobe or pixel decoding is claimed.
 const padding = Buffer.alloc(65536);
 padding.writeUInt32BE(padding.length, 0);
 padding.write('free', 4, 'ascii');

@@ -1,5 +1,3 @@
-// Actual JSONL first publication and live-session flush; one controlled directory-sync rejection.
-// DSH_PREFIX=/path/to/prepared-prefix node --test runtime/tests/jsonl-first-publish-sync.test.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -16,7 +14,6 @@ const { Context } = await load('cordis');
 const { SessionStore, validateSessionLog } = await load('dsh-session-store');
 const { PersistedSessionDataService } = await load('dsh-session-data-persisted');
 const { buildSessionHeader, KNOWN_SESSION_EVENT_TYPES } = await load('dsh-session');
-// Message constructors only: no adapter, model, AgentLoop, or Host is mounted.
 const { createSystemMessage, createUserMessage, createAssistantMessage } = await load('dsh-llm');
 const { assertReleasedV4Relationships } = await load('dsh-session-format-v3-to-v4');
 const Jsonl = await load('dsh-session-persistence-jsonl');
@@ -49,8 +46,6 @@ async function fixture(t) {
     try {
       try { await close(); }
       catch (error) {
-        // The baseline's failed retry makes close repeat the same refused first write.
-        // Only this already-observed rejection is contained; successful runs swallow none.
         if (expectedCloseRefusal && isKnownRetryRefusal(error, expectedCloseRefusal.id)) {
           t.diagnostic(`known failed-retry cleanup: ${error.message}`);
         } else errors.push(error);

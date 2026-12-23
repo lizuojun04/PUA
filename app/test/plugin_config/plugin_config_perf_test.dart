@@ -1,12 +1,3 @@
-// A long plugin form draws only what changed: an edit draws its own row
-// again (not the page, not the other rows), the keyboard sliding in draws
-// neither, a group opened builds only its rows, a form read while the page
-// slides in waits until it is in; the layout and the documentation are
-// worked out once per schema, and a row knows when its field changed
-// (SchemaFieldWatch). Measured on the 80-field plugin of perf_fixture.dart;
-// `flutter test --dart-define=PERF_REPORT=true test/plugin_config/plugin_config_perf_test.dart`
-// prints the numbers as well.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'plugin_config_memory.dart';
@@ -140,7 +131,6 @@ void main() {
       final form = container.read(pluginConfigProvider).value![bigNs]!;
       final layout = cachedPluginConfigLayout(form);
       expect(cachedPluginConfigLayout(form), same(layout));
-      // A live write's answer: the same schema with other values.
       final written = PluginConfigForm(form.view.copyWith(value: {'enabled': false}, user: {'enabled': false}));
       expect(cachedPluginConfigLayout(written), same(layout));
       final search = cachedPluginConfigLayout(form, query: 'max');
@@ -206,7 +196,6 @@ void main() {
   if (_report) {
     final report = <String>[];
     tearDownAll(() {
-      // The numbers, asked for with PERF_REPORT.
       // ignore: avoid_print
       report.forEach(print);
     });

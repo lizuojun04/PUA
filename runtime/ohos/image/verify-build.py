@@ -9,10 +9,6 @@ import subprocess
 import sys
 
 
-# Exact image headers per SDK version: 26.0.0.38 from the owner-provided small
-# source packages (copied in runtime/tests/ohos/image-ndk-sdk26), 26.0.0.105 from
-# the release runner's full SDK, which differs from them in whitespace and line
-# wrapping only. These pins do not certify every file in a full SDK.
 _PIXELMAP = '079e7ac4247d473a0a415b1c06bf14d4b9c0a09664c99ea28633bff20ff3318e'
 _COLOR_SPACE = '89c5b8bcc8d3d843a6ab0f422edb278382a0168fd7a8de4321231d79a120fea2'
 SDK_HEADERS = {
@@ -83,7 +79,7 @@ def paired_toolchain(a, sdk):
     that file) while the clang it names still has the recorded bytes. Any
     other wrapper is not attested by those records.
     """
-    driver = a.node_cxx_driver.absolute()  # Preserve clang++ argv[0], not the symlink's basename.
+    driver = a.node_cxx_driver.absolute()
     if not re.fullmatch(r'clang\+\+(?:-[0-9.]+)?', driver.name):
         raise ValueError('Use the paired clang++ invocation path, not a compiler wrapper or SDK fallback')
     driver_id = identity(driver)
@@ -139,9 +135,6 @@ def paired_toolchain(a, sdk):
         if any(artifact_records[relative].get(k) != item[k] for k in ('bytes', 'sha256')):
             raise ValueError(f'Static runtime artifact differs from both build records: {relative}')
         artifacts.append(item)
-    # The historical records pin the runtime binaries and LLVM source archive,
-    # not every installed C++ header. Record the actual configuration headers;
-    # do not invent historical header digests or claim complete ABI proof.
     runtime_headers = [identity(runtime / 'include/c++/v1' / name)
                        for name in ('__config', '__config_site', 'version')]
     version = subprocess.check_output([str(driver), '-dumpversion'], text=True).strip()
@@ -186,7 +179,7 @@ def main():
     a = p.parse_args()
     sdk = a.sdk_native.resolve(strict=True)
     sysroot = sdk / 'sysroot'
-    readelf = a.readelf.absolute()  # llvm-readelf may link to llvm-readobj, which prints another format.
+    readelf = a.readelf.absolute()
     readelf.resolve(strict=True).relative_to((sdk / 'llvm/bin').resolve(strict=True))
     inputs = [identity(sdk / 'build/cmake/ohos.toolchain.cmake'), identity(readelf)]
     sdk_version = json.loads((sdk / 'oh-uni-package.json').read_text()).get('version')
@@ -211,7 +204,6 @@ def main():
     inputs.extend(paired_inputs)
     if a.baseline_inputs is not None:
         baseline = json.loads(a.baseline_inputs.read_text())
-        # SDK image-library inputs are added below before the final comparison.
     node_dynamic = elf(readelf, a.libnode, 'libnode.so')
     if re.search(r'\((?:RUNPATH|RPATH)\)', node_dynamic):
         raise ValueError('The actual libnode must not have a runtime search path')

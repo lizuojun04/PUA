@@ -1,16 +1,3 @@
-// One (version, file, digest) from the offer on screen to the APK handed to
-// the installer. Started from CR-e0b8ece U1's counterexample, which showed a
-// late check filling in a conflicting digest for the same version and file
-// while an install waited on its checks, and the old file still going to the
-// installer. These assert what has to hold instead: the same version and file
-// name under two different digests is a conflict; the attempt fails, its APK is
-// thrown away and the next try downloads against the digest now on screen.
-//
-// Covered orders: null → same, null → conflicting, known → null, two known
-// digests, and a check answering during the SHA256SUMS lookup, during the
-// download, with the APK ready, while the install waits on its checks and
-// after the APK went to the system installer.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -37,7 +24,6 @@ final _bytesB = utf8.encode('PK synthetic release payload bravo');
 final _hashA = sha256.convert(_bytesA).toString();
 final _hashB = sha256.convert(_bytesB).toString();
 
-/// 1.2.0+2 for arm64, with [digest] or (null) none, as the manifest says it.
 Map<String, Object?> _release(String? digest) => {
   'schema': 1,
   'version': '1.2.0+2',
@@ -49,7 +35,6 @@ Map<String, Object?> _release(String? digest) => {
 
 UpdateHttpResponse _answer(String? digest) => textResponse(jsonEncode(_release(digest)));
 
-/// Records the SHA-256 of what each `install` call was handed.
 class _ReadingInstaller extends FakeInstaller {
   final received = <String>[];
 
@@ -60,7 +45,6 @@ class _ReadingInstaller extends FakeInstaller {
   }
 }
 
-/// A check that started and is waiting for its answer.
 typedef _HeldCheck = ({Completer<UpdateHttpResponse> answer, Future<UpdateCheckPhase> done});
 
 class _Rig {
@@ -83,7 +67,6 @@ class _Rig {
     return (assets['arm64'] as Map)['sha256'] as String?;
   }
 
-  /// Starts a check whose answer waits for [_HeldCheck.answer].
   Future<_HeldCheck> holdCheck() async {
     final answer = Completer<UpdateHttpResponse>();
     final entered = Completer<void>();
@@ -96,7 +79,6 @@ class _Rig {
     return (answer: answer, done: done);
   }
 
-  /// The APK verified and ready to install.
   Future<void> download() async {
     await controller.startDownload();
     expect(state.task, UpdateTaskPhase.ready);
@@ -105,14 +87,10 @@ class _Rig {
 }
 
 void main() {
-  /// [offered] is the digest the first check names (null: none, so the
-  /// download takes it from SHA256SUMS, which says hA). The server's APK is A.
   Future<_Rig> rig({String? offered}) async {
     final dir = Directory.systemTemp.createTempSync('dsh_update_digest');
     final http = FakeHttp();
     final installer = _ReadingInstaller();
-    // A remembered offer: no first-launch cleanup of the update folder runs
-    // under the download.
     SharedPreferences.setMockInitialValues({'update_latest': jsonEncode(_release(offered))});
     http.routes[_manifest] = (_, _) => _answer(offered);
     http.routes[_asset] = fileRoute(_bytesA);
@@ -138,8 +116,6 @@ void main() {
     return r;
   }
 
-  /// After a conflict: nothing installed, the APK gone, the attempt failed,
-  /// and the offer on screen and in the cache is the one that answered last.
   Future<void> expectThrownAway(_Rig r, {required String shown}) async {
     expect(r.installer.received, isEmpty, reason: 'no APK reaches the installer under a conflicting digest');
     expect(r.state.task, UpdateTaskPhase.failed);
@@ -148,13 +124,10 @@ void main() {
     expect(r.part.existsSync(), isFalse);
     expect(r.state.asset!.sha256, shown);
     expect(await r.cachedDigest(), shown);
-    // The ready APK is gone: 「安装」 has nothing to hand over.
     await r.controller.install();
     expect(r.installer.calls, isNot(contains('install')));
   }
 
-  /// 「重试」 downloads afresh against the digest on screen (B now) and
-  /// installs exactly those bytes.
   Future<void> expectRetryInstallsB(_Rig r) async {
     r.http.routes[_asset] = fileRoute(_bytesB);
     final downloads = r.http.urls.where((u) => u == _asset).length;
@@ -184,7 +157,6 @@ void main() {
       final installing = r.controller.install();
       await r.installer.called('inspect').timeout(const Duration(seconds: 5));
       expect(r.state.task, UpdateTaskPhase.installing);
-      // Same version, same file name, another digest. No file is touched.
       check.answer.complete(_answer(_hashB));
       await check.done;
       inspect.complete(r.installer.inspection);
@@ -323,7 +295,6 @@ void main() {
       final dialog = r.installer.pending = Completer<InstallResult>();
       final installing = r.controller.install();
       await r.installer.called('install');
-      // Handed over while the offer on screen still named A.
       expect(r.installer.received, [_hashA]);
 
       check.answer.complete(_answer(_hashB));

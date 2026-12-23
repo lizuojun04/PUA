@@ -1,7 +1,3 @@
-// Hosts model: persistence (configs in prefs, secrets in the secret store),
-// the active host, relay account flow, and activeConnectionProvider
-// resolving to the right connection.
-
 import 'dart:convert';
 
 import 'package:dsh_app/remote/link_status.dart';
@@ -138,7 +134,6 @@ void main() {
       expect(raw, isNot(contains('hunter2')));
       expect(secrets.values[SshSecrets.passwordKey(sampleSsh.id)], 'hunter2');
 
-      // A fresh container (app restart) reads the same host back.
       final again = container();
       await loaded(again);
       expect(again.read(hostsProvider).ssh.single, sampleSsh);
@@ -261,7 +256,6 @@ void main() {
       expect(seen.first.isLoading, isTrue);
       expect(c.read(hostLinkStatusProvider(HostRef.ssh(sampleSsh.id))).value?.isConnected, isTrue);
 
-      // Switching back to 本机 closes the SSH link (once nothing watches it).
       statuses.close();
       final closed = server.last.done;
       c.read(activeHostProvider.notifier).select(HostRef.local);
@@ -352,7 +346,6 @@ void main() {
       final sub = c.listen(activeConnectionProvider, (_, _) {});
       addTearDown(sub.close);
       await until(c, activeConnectionProvider, (s) => !s.isLoading, what: '未知主机回到本机');
-      // Same as 本机 (whose fake engine isn't running).
       expect(c.read(activeConnectionProvider), const AsyncData<HostConnection?>(null));
     });
 

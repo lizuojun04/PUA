@@ -1,10 +1,3 @@
-// `plot`: y = f(x) curves, points and marks, drawn natively. When a live
-// card's inputs move, the curves glide to their new shape (the axes too,
-// continuously: ticks slide instead of jumping); a finger on the plot reads
-// every curve at that x. Full screen, [DshUiPlotZoom]
-// (dsh_ui_fullscreen_plot.dart) draws a window of the same plot with the same
-// painter, the formulas sampled again for whatever the fingers show.
-
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -28,11 +21,8 @@ class DshUiPlotView extends StatefulWidget {
 
   final DshUiPlot node;
 
-  /// Curves draw themselves in once, right after the reply finished.
   final bool animate;
 
-  /// The plot with its tick labels (not the legend or the axis names); null
-  /// is a card's [DshUiMetrics.chartHeight].
   final double? height;
 
   @override
@@ -52,15 +42,11 @@ class _DshUiPlotViewState extends State<DshUiPlotView> with TickerProviderStateM
     });
   late final CurvedAnimation _morphed = CurvedAnimation(parent: _morph, curve: AppMotion.glide);
 
-  /// The shape the curves glide from; null at rest.
   _Frame? _from;
   late _Frame _to = _Frame.of(widget.node);
 
-  /// Where the finger reads the curves (in x units); null when not touching.
   double? _scrub;
 
-  /// Cached geometry so the draw-in animation and scrub touches reuse laid-out
-  /// [TextPainter]s instead of reallocating every frame.
   _Geometry? _geo;
   Object? _geoKey;
   final _garbage = <_Geometry>[];
@@ -108,8 +94,6 @@ class _DshUiPlotViewState extends State<DshUiPlotView> with TickerProviderStateM
   @override
   void didUpdateWidget(DshUiPlotView old) {
     super.didUpdateWidget(old);
-    // A live card parsed again with nothing changed draws the same: no
-    // glide, and a finger's readout stays.
     if (identical(old.node, widget.node) || _sameDrawing(old.node, widget.node)) return;
     final previous = _to;
     _to = _Frame.of(widget.node);
@@ -117,7 +101,6 @@ class _DshUiPlotViewState extends State<DshUiPlotView> with TickerProviderStateM
       _from = null;
       return;
     }
-    // Interruptible: glide on from wherever the last glide had got to.
     final from = _from;
     _from = from == null ? previous : _Frame.lerp(from, previous, _morphed.value);
     _morph.forward(from: 0);
@@ -171,7 +154,6 @@ class _DshUiPlotViewState extends State<DshUiPlotView> with TickerProviderStateM
                     behavior: HitTestBehavior.opaque,
                     onTapDown: (d) => read(d.localPosition),
                     onTapUp: (_) => leave(),
-                    // A scroll that wins over the touch takes the readout away too.
                     onTapCancel: leave,
                     onHorizontalDragStart: (d) => read(d.localPosition),
                     onHorizontalDragUpdate: (d) => read(d.localPosition),
@@ -201,7 +183,6 @@ class _DshUiPlotViewState extends State<DshUiPlotView> with TickerProviderStateM
   }
 }
 
-/// [a] and [b] draw the same: ranges, every curve's samples, points, marks.
 bool _sameDrawing(DshUiPlot a, DshUiPlot b) {
   if (a.xMin != b.xMin || a.xMax != b.xMax || a.yMin != b.yMin || a.yMax != b.yMax) return false;
   if (a.curves.length != b.curves.length || a.marks.length != b.marks.length) return false;
@@ -222,15 +203,12 @@ String _semantics(DshUiPlot node) {
   );
 }
 
-/// The plot with what goes round it: the key (two curves or more), the axis
-/// names and the caption. [plot] has a height of its own.
 class _Framed extends StatelessWidget {
   const _Framed({required this.node, required this.plot, this.footer});
 
   final DshUiPlot node;
   final Widget plot;
 
-  /// Under the caption (full screen: how to zoom).
   final Widget? footer;
 
   @override
@@ -238,7 +216,6 @@ class _Framed extends StatelessWidget {
     final theme = Theme.of(context);
     final dsh = DshColors.of(context);
     final palette = DshUiPalette.of(context);
-    // One curve needs no key: its name is in what the plot reads out.
     final legend = node.curves.length > 1;
     final label = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontSize: 12);
     final axisLabel = theme.textTheme.labelSmall?.copyWith(color: dsh.textTertiary, fontSize: 11);
@@ -289,8 +266,6 @@ class _Framed extends StatelessWidget {
   }
 }
 
-/// The values under the finger ([_readoutBox]) over the line, kept inside
-/// [width].
 Widget _readout(BuildContext context, _Geometry geo, double x, List<double?> ys, double width) {
   final left = (geo.xOf(x) - 56).clamp(0.0, math.max(0.0, width - 112)).toDouble();
   return Positioned(
@@ -300,8 +275,6 @@ Widget _readout(BuildContext context, _Geometry geo, double x, List<double?> ys,
   );
 }
 
-/// x, then each curve's y there ([ys], null where a curve has none); to
-/// [digits] decimals (x, y) at most, or as a card writes numbers.
 Widget _readoutBox(BuildContext context, double x, List<double?> ys, {(int, int)? digits}) {
   String number(double v, int? at) => at == null ? formatDshUiNumber(v) : _tickLabel(v, at);
   final theme = Theme.of(context);
@@ -346,10 +319,6 @@ Widget _readoutBox(BuildContext context, double x, List<double?> ys, {(int, int)
   );
 }
 
-/// What is drawn, in data units: a [DshUiPlot] or a point of a glide between
-/// two, or (full screen) a window onto one. Each curve's samples are evenly
-/// spaced from [sampleFrom] to [sampleTo]; in a card that is the x range,
-/// full screen it reaches past the window on both sides.
 final class _Frame {
   _Frame(
     this.xMin,
@@ -384,7 +353,6 @@ final class _Frame {
   final List<(double, double)> points;
   final List<(double, double, String?)> marks;
 
-  /// Same counts glide value by value; anything new simply is there.
   static _Frame lerp(_Frame a, _Frame b, double t) {
     double l(double x, double y) => lerpDouble(x, y, t)!;
     return _Frame(
@@ -421,12 +389,8 @@ final class _Frame {
     );
   }
 
-  /// Where sample [s] of [count] falls (as [dshUiPlotX] does for a card).
   double sampleX(int s, int count) => sampleFrom + (sampleTo - sampleFrom) * (s / (count - 1));
 
-  /// Curve [i] at [x], read between its samples; null in a gap. Across a
-  /// break the painter leaves (an asymptote) it takes the nearer sample
-  /// instead of a value from the jump.
   double? yAt(int i, double x) {
     final ys = curves[i];
     final last = ys.length - 1;
@@ -525,8 +489,6 @@ class _Styles {
   int get hashCode => Object.hash(tick, grid, axis, guide, surface, ink, accent, dark, markLabel, scaler);
 }
 
-/// Bounded LRU [TextPainter] cache keyed by (label, style, scaler) so fullscreen
-/// pan/pinch/flick frames reuse laid-out paragraphs and dispose evicted ones cleanly.
 class _PlotTextCache {
   static const _maxEntries = 96;
   final _entries = <(String, TextStyle, TextScaler), TextPainter>{};
@@ -583,8 +545,6 @@ class _PlotTextCache {
 
 class _Geometry {
   _Geometry(this.frame, Size size, _Styles styles) : inside = false, _ownsLabels = true {
-    // Ticks inside the range only, so a gliding range slides its lines
-    // along instead of snapping to rounder ends.
     yTicks = [
       for (final t in dshUiNiceTicks(frame.yMin, frame.yMax))
         if (t >= frame.yMin && t <= frame.yMax) t,
@@ -601,10 +561,6 @@ class _Geometry {
     plot = Rect.fromLTRB(labelWidth + 8, labelHeight / 2, size.width - 4, size.height - labelHeight - 8);
   }
 
-  /// Full screen: the y labels sit inside the plot, on their lines, so the
-  /// plot never shifts sideways as they change under the fingers; ticks come
-  /// about every 64 (y) and 56 (x) points, written to the decimals their
-  /// step needs.
   _Geometry.full(this.frame, Size size, _Styles styles, {_PlotTextCache? textCache})
     : inside = true,
       _ownsLabels = textCache == null {
@@ -627,8 +583,6 @@ class _Geometry {
   final bool inside;
   final bool _ownsLabels;
 
-  /// Decimals of the tick labels (full screen); under 0 for steps of
-  /// tens or more ([_tickLabel]).
   int xDigits = 0;
   int yDigits = 0;
   late final List<double> yTicks;
@@ -656,9 +610,6 @@ class _Geometry {
   }
 }
 
-/// Round ticks (1, 2, 2.5 or 5 × 10ⁿ apart, about [segments] gaps) inside
-/// [lo]..[hi], and the decimals that step needs (under 0: a step of tens,
-/// hundreds…). At most 64.
 (List<double>, int) _ticksWithin(double lo, double hi, int segments) {
   final raw = (hi - lo) / segments;
   if (!raw.isFinite || raw <= 0) return (const <double>[], 0);
@@ -672,8 +623,6 @@ class _Geometry {
     }
   }
   final step = scale * magnitude;
-  // A step down among the last digits of a double rounds to nothing (10ⁿ
-  // underflows): no ticks rather than NaN ones.
   if (!step.isFinite || step <= 0) return (const <double>[], 0);
   final first = (lo / step - 1e-9).ceilToDouble();
   if (!first.isFinite) return (const <double>[], 0);
@@ -686,9 +635,6 @@ class _Geometry {
   return (ticks, extra - exponent);
 }
 
-/// [t] to [digits] decimals, less any trailing zeros (0.5, 1, 1.5). Past
-/// what that writes apart (a step under 10⁻¹², a number past 10¹⁵): as
-/// m.mm…e±n, to as many digits as the step needs.
 String _tickLabel(double t, int digits) {
   if (!t.isFinite) return '—';
   if (digits > 12 || t.abs() >= 1e15) {
@@ -719,11 +665,9 @@ class _PlotPainter extends CustomPainter {
   final _Geometry Function(Size size)? _resolveGeo;
   final _Styles styles;
 
-  /// How much of each curve is drawn in (0..1), left to right; null means 1.0.
   final Animation<double>? _drawn;
   final double? scrub;
 
-  /// Each curve's y at [scrub].
   final List<double?>? scrubYs;
 
   @override
@@ -747,15 +691,12 @@ class _PlotPainter extends CustomPainter {
       final x = geo.xOf(geo.xTicks[i]);
       canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), grid);
       final label = geo.xLabels[i];
-      // A label wider than the whole plot (huge text scale) is left out.
       if (label.width > size.width) continue;
       final left = (x - label.width / 2).clamp(0.0, size.width - label.width);
-      // Labels that would touch the one before are left out.
       if (left < lastRight + 6) continue;
       label.paint(canvas, Offset(left, plot.bottom + 6));
       lastRight = left + label.width;
     }
-    // The axes themselves, where they cross the view, a little firmer.
     final axis = Paint()
       ..color = styles.axis
       ..strokeWidth = 1;
@@ -769,7 +710,6 @@ class _PlotPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(plot.inflate(2));
     final span = frame.yMax - frame.yMin;
-    // A lone curve is shaded down to its baseline (y = 0, or the bottom).
     final shade = frame.curves.length == 1;
     final base = geo.yOf(frame.yMin <= 0 && frame.yMax >= 0 ? 0 : frame.yMin);
     for (var c = 0; c < frame.curves.length; c++) {
@@ -787,14 +727,11 @@ class _PlotPainter extends CustomPainter {
           previous = null;
           continue;
         }
-        // A jump far off the chart (an asymptote): break the line rather
-        // than draw a wall from top to bottom.
         if (previous != null && (sample - previous).abs() > span * dshUiPlotBreak) open = false;
         previous = sample;
         var y = sample;
         var x = frame.sampleX(s, count);
         if (s > last && s > 0 && ys[s - 1] != null) {
-          // The tip of a curve still drawing in: part of the way to this sample.
           final f = last - (s - 1);
           x = frame.sampleX(s - 1, count) + (x - frame.sampleX(s - 1, count)) * f;
           y = ys[s - 1]! + (y - ys[s - 1]!) * f;
@@ -871,14 +808,12 @@ class _PlotPainter extends CustomPainter {
       final (x, y, label) = frame.marks[m];
       if (x < frame.xMin || x > frame.xMax || y < frame.yMin || y > frame.yMax) continue;
       final c = Offset(geo.xOf(x), geo.yOf(y));
-      // A soft halo, a ring of the card's own colour, the dot.
       canvas.drawCircle(c, 10 * reveal, Paint()..color = styles.accent.withValues(alpha: styles.dark ? 0.22 : 0.14));
       canvas.drawCircle(c, 6 * reveal, Paint()..color = styles.surface);
       canvas.drawCircle(c, 4 * reveal, Paint()..color = styles.accent);
       if (label == null || reveal < 0.5) continue;
       final text = geo.markLabels[m];
       if (text == null) continue;
-      // Above the mark (below when there is no room), kept inside the plot.
       const padX = 7.0;
       const padY = 3.0;
       final width = text.width + padX * 2;
@@ -893,8 +828,6 @@ class _PlotPainter extends CustomPainter {
     }
 
     if (geo.inside) {
-      // On top of the curves, each on a wash of the surface so a curve
-      // passing under it does not cut through the digits.
       final wash = Paint()..color = styles.surface.withValues(alpha: 0.78);
       for (var i = 0; i < geo.yTicks.length; i++) {
         final label = geo.yLabels[i];

@@ -1,5 +1,3 @@
-// Linux/glibc observation harness only: real Node symbols come from the pinned
-// official executable. This shim and its environment controls never enter HAP.
 #include <dlfcn.h>
 #include <signal.h>
 #include <unistd.h>
@@ -58,7 +56,7 @@ int Observe(int argc, char** argv, char**) {
   std::fputs("P1_HOST_ALIVE_AFTER\n", stderr);
   return 0;
 }
-}  // namespace
+}
 
 extern "C" __attribute__((visibility("default")))
 int __libc_start_main(Main, int argc, char** argv, void (*init)(),

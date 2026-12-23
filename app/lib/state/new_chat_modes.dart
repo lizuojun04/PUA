@@ -1,8 +1,3 @@
-// The agent preset and permission picked on the new-chat screen before a
-// session exists. Like the pending model (models_state.dart), they belong to
-// one host/connection lifetime and are applied to the session right after it
-// is created, before its first prompt.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -13,18 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'hosts_state.dart' show HostRef;
 import 'models_state.dart' show modelSelectionScopeProvider;
 
-/// Presets a new chat never offers: the companion room's own preset is set up
-/// by the room, and the diagnostics one is internal and carries no tools.
 const hiddenNewChatPresets = {'pua-companion-full', 'pua-diagnostics'};
 
-/// Presets a new chat can start with, in the Host's order.
 List<AgentPresetInfo> newChatPresets(List<AgentPresetInfo>? all) => [
   for (final preset in all ?? const <AgentPresetInfo>[])
     if (!hiddenNewChatPresets.contains(preset.id)) preset,
 ];
 
-/// The Host's default preset among [presets] (the first when none is marked,
-/// or when the marked one is hidden from new chats).
 AgentPresetInfo? defaultPreset(List<AgentPresetInfo> presets) {
   for (final preset in presets) {
     if (preset.isDefault) return preset;
@@ -32,22 +22,16 @@ AgentPresetInfo? defaultPreset(List<AgentPresetInfo> presets) {
   return presets.isEmpty ? null : presets.first;
 }
 
-/// The preset a new session starts in instead of one the Host no longer has
-/// (its plugin did not load, #3685): the offered default if it loads, else
-/// the first offered preset that does.
 AgentPresetInfo? presetInsteadOfMissing(List<AgentPresetInfo> all) => defaultPreset([
   for (final preset in newChatPresets(all))
     if (preset.broken == null) preset,
 ]);
 
-/// What the new-chat screen asked for. Null fields keep the Host's default.
 class NewChatModes {
   const NewChatModes({this.preset, this.permission});
 
-  /// Agent preset id (`agentPresets/select`).
   final String? preset;
 
-  /// Permission preset value (`/permission`).
   final String? permission;
 
   bool get isEmpty => preset == null && permission == null;
@@ -65,16 +49,12 @@ class NewChatModes {
 class PendingNewChatModes extends Notifier<NewChatModes> {
   @override
   NewChatModes build() {
-    // A choice made for one host must not reach a host selected later, nor a
-    // new connection generation of the same host.
     ref.watch(modelSelectionScopeProvider);
     return const NewChatModes();
   }
 
-  /// Picks [preset]; null (or the Host default) keeps the default.
   void selectPreset(String? preset) => state = state.withPreset(preset);
 
-  /// Picks [permission]; null (or the effective default) keeps the default.
   void selectPermission(String? permission) => state = state.withPermission(permission);
 
   void clear() => state = const NewChatModes();
@@ -82,8 +62,6 @@ class PendingNewChatModes extends Notifier<NewChatModes> {
 
 final pendingNewChatModesProvider = NotifierProvider<PendingNewChatModes, NewChatModes>(PendingNewChatModes.new);
 
-/// What a session made on the new-chat screen still owes before its first
-/// prompt: the picks the Host has not confirmed yet. Null fields are settled.
 class OwedSetup {
   const OwedSetup({this.preset, this.permission, this.model});
 
@@ -114,19 +92,13 @@ class OwedSetup {
 bool _sameModel(ModelSelection? a, ModelSelection b) =>
     a != null && a.provider == b.provider && a.model == b.model && a.reasoningEffort == b.reasoningEffort;
 
-/// Owed setups by host and session. They outlive the chat screen and a
-/// restart (the session and its draft do too), and each pick leaves only when
-/// the Host confirms it: a kept draft is never sent under a preset, permission
-/// or model the person did not choose.
 class OwedSetups extends Notifier<Map<String, OwedSetup>> {
   static const preferenceKey = 'new_chat_owed_setup_v1';
 
-  /// Failures are rare; keep only the latest few.
   static const limit = 20;
 
   late Future<void> _restored;
 
-  /// Written before the saved setups were in: this run's value wins.
   final _touched = <String>{};
 
   static String key(HostRef host, String sessionId) => jsonEncode([host.kind.name, host.id, sessionId]);
@@ -148,7 +120,6 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
         }
       }
     } catch (_) {
-      // No preferences backend (tests) or an unreadable value: nothing owed.
     }
     if (!ref.mounted) return;
     restored.removeWhere((key, _) => _touched.contains(key));
@@ -157,7 +128,6 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
 
   OwedSetup? of(HostRef host, String sessionId) => state[key(host, sessionId)];
 
-  /// Records what [sessionId] owes; an empty [setup] settles it.
   void put(HostRef host, String sessionId, OwedSetup setup) {
     final k = key(host, sessionId);
     _touched.add(k);
@@ -168,7 +138,6 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
     unawaited(_write());
   }
 
-  /// The Host confirmed these picks: each leaves if it is still what is owed.
   void settled(HostRef host, String sessionId, {String? preset, String? permission, ModelSelection? model}) {
     final owed = of(host, sessionId);
     if (owed == null) return;
@@ -183,7 +152,6 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
     );
   }
 
-  /// The person picked another model for [sessionId]: the owed one is moot.
   void dropModel(HostRef host, String sessionId) {
     final owed = of(host, sessionId);
     if (owed?.model == null) return;
@@ -191,7 +159,6 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
   }
 
   Future<void> _write() async {
-    // Writing before the saved setups are in would drop them.
     await _restored;
     if (!ref.mounted) return;
     try {

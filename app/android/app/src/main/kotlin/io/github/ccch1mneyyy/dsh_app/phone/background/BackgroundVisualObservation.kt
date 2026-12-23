@@ -4,13 +4,11 @@ import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.ImageObservation
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.VisualFrame
 
-/** One local, privacy-qualified frame. Never serialized or used to authorize an input action. */
 internal class BackgroundVisualObservation private constructor(
     private val scope: Scope,
     private val image: ImageObservation,
 ) {
     data class Window(val id: Int, val left: Int, val top: Int, val right: Int, val bottom: Int)
-    // display is the actual VirtualDisplay instance, not a reusable numeric display id.
     data class Scope(val display: Any, val owner: String, val pkg: String, val window: Window)
 
     fun changeFrom(previous: BackgroundVisualObservation?, now: Long): String {
@@ -33,7 +31,6 @@ internal class BackgroundVisualObservation private constructor(
     }
 }
 
-/** Only fixed peer values become agent text; an unknown/missing field preserves the old reply. */
 internal fun backgroundVisualNote(value: Any?): String = when (value) {
     // l10n:keep agent action protocol
     "changed" -> "；与最近观察相比，画面有明显变化（不表示操作成功）"
@@ -44,7 +41,6 @@ internal fun backgroundVisualNote(value: Any?): String = when (value) {
     else -> ""
 }
 
-/** Bound additional privacy work; an oversized field is unknown, never a truncated safe prefix. */
 internal fun backgroundVisualSensitive(text: CharSequence?, description: CharSequence?, hint: CharSequence?, viewId: String?): Boolean {
     if (listOf(text, description, hint, viewId).any { (it?.length ?: 0) > 4096 }) return true
     return SensitiveWords.confirmHit(text?.toString(), viewId) != null ||

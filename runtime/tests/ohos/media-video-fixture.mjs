@@ -1,5 +1,3 @@
-// Actual product ETS + EntryAbility + production Linux openUserFile helper.
-// Media decoding, audio focus and Flutter texture services are explicit boundaries.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -94,7 +92,6 @@ export async function videoFixture(t, options = {}) {
     }
     seek(position, mode) {
       assert(['prepared', 'playing', 'paused', 'completed'].includes(this.state)); calls.push(['player.seek', position, mode]);
-      // Submission alone does not prove a frame/position was reached.
     }
     seekDone(position) { this.currentTime = position; this.emit('seekDone', position); }
     interrupt(hintType, forceType = 0) { this.emit('audioInterrupt', { eventType: 1, forceType, hintType }); }
@@ -131,8 +128,6 @@ export async function videoFixture(t, options = {}) {
   const audio = { StreamUsage: { STREAM_USAGE_MOVIE: 10 }, InterruptMode: { SHARE_MODE: 0, INDEPENDENT_MODE: 1 },
     InterruptHint: { INTERRUPT_HINT_NONE: 0, INTERRUPT_HINT_RESUME: 1, INTERRUPT_HINT_PAUSE: 2, INTERRUPT_HINT_STOP: 3,
       INTERRUPT_HINT_DUCK: 4, INTERRUPT_HINT_UNDUCK: 5 } };
-  // Entire pinned FlutterRenderer executes below. Its N-API boundary is explicit;
-  // no self-declared registry can make deprecated create/release appear to work.
   const napi = {
     registerTexture(id) { textures.add(id); calls.push(['texture.register', id]); return id + 1000; },
     getTextureNativeWindowId() { return 456789; }, getTextureNativeWindowPtr() { return 456789n; },

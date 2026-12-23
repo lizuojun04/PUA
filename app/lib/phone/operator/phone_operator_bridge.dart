@@ -13,7 +13,6 @@ import 'phone_operator_prelaunch.dart';
 import 'phone_operator_progress.dart';
 import 'phone_operator_request_log.dart';
 
-/// A single subscription to the cached Flutter engine, with independent cancellation for each MCP call.
 class PhoneOperatorBridge {
   PhoneOperatorBridge({required this.loadModel, required this.requestLog, this.progress, this.clientFactory});
 
@@ -28,7 +27,6 @@ class PhoneOperatorBridge {
   void attach() {
     _attached = true;
     channel.setMethodCallHandler(_receive);
-    // Old Android engines may have no operator channel.
     channel.invokeMethod<bool>('operatorReady').ignore();
   }
 
@@ -57,7 +55,6 @@ class PhoneOperatorBridge {
         hint = args['hint'],
         background = args.containsKey('background') ? args['background'] : false,
         milliseconds = args['deadlineRemainingMs'];
-    // Captured with the native owner. Old hosts can still run, but their receipts cannot be joined to a trace.
     final traceProcessId = args['traceProcessId'] is String ? args['traceProcessId'] as String : null;
     if (session is! String ||
         taskId is! int ||
@@ -76,7 +73,6 @@ class PhoneOperatorBridge {
     final startupNotice = notice == null ? '' : '\n$notice';
     var enteredLoop = false;
     Map<String, Object> stoppedHandoff() {
-      // The initial observation may require a full read, but it never dispatches a UI action.
       // l10n:keep-begin agent handoff
       return {
         'text': '目标：$goal\n步骤及结果：尚无已确认动作。\n停在：本次快档调用已中止。$startupNotice\n最后确认的读屏资料：\n$observation',
@@ -97,7 +93,6 @@ class PhoneOperatorBridge {
       update?.call(null);
       task.cancel();
       stopped.complete();
-      // A Dart deadline or configuration change can arrive during a native confirmation.
       if (notifyNative) channel.invokeMethod<bool>('operatorAbort', {'invocation': id}).ignore();
     }
 
@@ -120,7 +115,6 @@ class PhoneOperatorBridge {
     try {
       if (budget <= Duration.zero) cancel(true);
       if (task.isCancelled) return stoppedHandoff();
-      // A key/configuration lookup can finish after this engine has been replaced.
       final model = await Future.any([loadModel(session), stopped.future.then<PhoneOperatorModel?>((_) => null)]);
       if (task.isCancelled) return stoppedHandoff();
       if (model == null) {
@@ -163,7 +157,6 @@ class PhoneOperatorBridge {
         };
       }
       PhoneOperatorPrelaunch? launch;
-      // A hint may qualify the first action; leave its interpretation to the model.
       if (legacy.supportsRun && args['supportsPrelaunch'] == true && ((hint as String?)?.trim().isEmpty ?? true)) {
         final apps = await legacy.call('apps', {});
         final notice = apps.directNotice;
@@ -188,7 +181,6 @@ class PhoneOperatorBridge {
         cancel(true);
         return stoppedHandoff();
       }
-      // Keep the image tied to its exact observation across model requests.
       ({PhoneOperatorScreen screen, Uint8List? jpeg})? visual;
       enteredLoop = true;
       const stepBudget = 32;
@@ -209,7 +201,6 @@ class PhoneOperatorBridge {
         goal: goal,
         hint: hint as String?,
         initialScreen: start.screen,
-        // Product step ceiling per fast invocation, independent of the native wall-clock deadline.
         maxSteps: stepBudget,
         timeBudget: remaining,
         cancellation: task,
@@ -264,7 +255,6 @@ class PhoneOperatorBridge {
         if (resume && !result.completed && !task.isCancelled) 'continuationSteps': result.confirmedActions,
       };
     } on Object {
-      // If the loop failed to produce a valid handoff, native retains its confirmed steps and last screen.
       if (enteredLoop) throw StateError('phone operator did not return a result');
       if (task.isCancelled) return stoppedHandoff();
       return {

@@ -8,33 +8,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../update/update_config.dart' show updateRepo;
 import '../update/update_http.dart';
 
-/// The 社区 hub's content: picked plugins, prompt ideas, group links and
-/// news, curated by the maintainers in `community.json` at the root of the
-/// project repository. Nothing here is written by users and nothing is uploaded.
-///
-/// Offline-safe: the copy bundled in `assets/community/community.json` is
-/// there from the first launch, the last good download is cached, and a
-/// newer `revision` from the network replaces both. Sources are tried in
-/// order with the one that worked last time first, like the update feed.
-///
 /// Build-time override: `--dart-define=DSH_COMMUNITY_FEED=https://…/community.json`
-/// tries a self-hosted copy first.
 
 const communityAsset = 'assets/community/community.json';
 const communitySchema = 1;
 
-/// How often the hub asks the network (opening the page more often is free).
 const communityRefreshInterval = Duration(hours: 6);
 
-/// The largest feed accepted.
 const communityMaxBytes = 256 * 1024;
 
 const _feedDefine = String.fromEnvironment('DSH_COMMUNITY_FEED');
 
-/// Where `community.json` is fetched from, in order: a self-hosted copy (when
-/// built with one), GitHub raw, then jsDelivr's two CDNs (they serve the
-/// same file from the repository, cached up to a few hours, and are usually
-/// reachable where GitHub is not).
 List<CommunitySource> defaultCommunitySources() => [
   if (_feedDefine.isNotEmpty) ?_selfHosted(_feedDefine),
   CommunitySource('github', Uri.parse('https://raw.githubusercontent.com/$updateRepo/main/community.json')),
@@ -56,22 +40,15 @@ class CommunitySource {
   String toString() => '$id <$url>';
 }
 
-// ── Model ────────────────────────────────────────────────────────────────────
 
-/// A recommended plugin; installed through the plugin market
-/// (looked up by [name] in the market index).
 class CommunityPlugin {
   const CommunityPlugin({required this.name, this.note});
 
-  /// npm package name, as in the market index.
   final String name;
 
-  /// One line on why (replaces the plugin's own description in the row).
   final String? note;
 }
 
-/// A prompt idea: opens a new conversation with [prompt] in the composer,
-/// not sent.
 class CommunityPrompt {
   const CommunityPrompt({required this.title, required this.prompt, this.summary, this.icon});
 
@@ -79,33 +56,25 @@ class CommunityPrompt {
   final String? summary;
   final String prompt;
 
-  /// A name from the hub's small icon set (`code`, `chart`, …).
   final String? icon;
 }
 
-/// Where people talk: a QQ / WeChat / Telegram group, a forum.
 class CommunityGroup {
   const CommunityGroup({required this.kind, required this.title, this.subtitle, this.url, this.qr, this.copy});
 
-  /// `qq`, `wechat`, `telegram`, `discord`, `forum`, `github`, or anything
-  /// else (a link).
   final String kind;
   final String title;
   final String? subtitle;
 
-  /// Opened in the browser / the app that handles it (https only).
   final String? url;
 
-  /// What the QR code encodes (defaults to [url]).
   final String? qr;
 
-  /// Copied by 「复制」: a group number, an account id.
   final String? copy;
 
   String? get qrData => qr ?? url;
 }
 
-/// One line of news.
 class CommunityUpdate {
   const CommunityUpdate({required this.date, required this.title, this.summary, this.url});
 
@@ -115,7 +84,6 @@ class CommunityUpdate {
   final String? url;
 }
 
-/// A parsed `community.json`.
 class CommunityFeed {
   const CommunityFeed({
     required this.revision,
@@ -127,11 +95,9 @@ class CommunityFeed {
     this.updates = const [],
   });
 
-  /// Grows with every edit; an older copy (a stale CDN) never replaces a newer one.
   final int revision;
   final DateTime? updatedAt;
 
-  /// The overview card's second line.
   final String? tagline;
   final List<CommunityPlugin> plugins;
   final List<CommunityPrompt> prompts;
@@ -142,8 +108,6 @@ class CommunityFeed {
 
   bool get isEmpty => plugins.isEmpty && prompts.isEmpty && groups.isEmpty && updates.isEmpty;
 
-  /// Reads [text]. A wrong schema or shape throws [FormatException]; single
-  /// entries that are malformed (or link anywhere but https) are dropped.
   static CommunityFeed parse(String text) {
     final Object? json = jsonDecode(text);
     if (json is! Map<String, Object?>) throw const FormatException('not an object');
@@ -182,7 +146,6 @@ class CommunityFeed {
         final url = _https(m['url']);
         final qr = _text(m['qr'], 500);
         final copy = _text(m['copy'], 64);
-        // A QR code that looks like a link must be an https one too.
         final qrOk = qr == null || !qr.contains('://') || _https(qr) != null;
         if (title == null || !qrOk || (url == null && qr == null && copy == null)) return null;
         return CommunityGroup(
@@ -207,8 +170,6 @@ class CommunityFeed {
 
   static String? _text(Object? value, int max, {bool multiline = false}) {
     if (value is! String || value.trim().isEmpty) return null;
-    // A prompt keeps its trailing blank lines: 「报错如下：\n\n」 leaves the
-    // cursor where the paste goes.
     final text = multiline
         ? value.trimLeft().replaceAll(RegExp(r'[ \t]+$', multiLine: true), '')
         : value.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -225,7 +186,6 @@ class CommunityFeed {
   static DateTime? _date(Object? value) => value is String ? DateTime.tryParse(value) : null;
 }
 
-// ── State ────────────────────────────────────────────────────────────────────
 
 enum CommunityOrigin { bundled, cached, network }
 
@@ -235,7 +195,6 @@ class CommunityState {
   final CommunityFeed feed;
   final CommunityOrigin origin;
 
-  /// Last time a source answered (with this revision or an older one).
   final DateTime? fetchedAt;
   final bool refreshing;
 
@@ -248,7 +207,6 @@ class CommunityState {
       );
 }
 
-// Seams (tests override these).
 final communityHttpProvider = Provider<UpdateHttp>((ref) => IoUpdateHttp());
 final communitySourcesProvider = Provider<List<CommunitySource>>((ref) => defaultCommunitySources());
 final communityBundleProvider = Provider<Future<String> Function()>(
@@ -289,8 +247,6 @@ class CommunityController extends AsyncNotifier<CommunityState> {
     return best;
   }
 
-  /// Asks the sources (preferred one first) for a newer feed. Quiet on
-  /// failure: the hub keeps what it shows.
   Future<void> refresh() async {
     final current = state.value ?? await future;
     if (current.refreshing) return;

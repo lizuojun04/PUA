@@ -1,11 +1,3 @@
-// A live card's countdown leaves its 时间到 with the system (`scheduleTimer` /
-// `cancelTimer` on `dsh/notify`) so it comes with the app away; the card on
-// screen takes it back just before the end, so there is one alert, not two.
-// "On screen" means in sight, not just built. Notifications that are off are
-// asked for once, and an alarm refused meanwhile is set once they are on.
-// Also: a `countdown` counts calendar days across a clock change, and fits a
-// narrow column.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -32,10 +24,8 @@ void main() {
   late List<Object?> haptics;
   var status = <String, Object?>{'enabled': true};
 
-  /// `scheduleTimer` is refused, as iOS and HarmonyOS do with notifications off.
   var refuse = false;
 
-  /// Holds `status` / `requestPermission` until the test lets them answer.
   Completer<void>? statusGate;
   Completer<bool>? permission;
 
@@ -84,8 +74,6 @@ void main() {
     timerAlarms = TimerAlarms();
   });
 
-  // The answer to `askOnce` takes a few platform round trips; a running timer
-  // never settles.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 4; i++) {
       await tester.pump();
@@ -280,8 +268,6 @@ void main() {
       usePhoneView(tester);
       final scroll = ScrollController();
       addTearDown(scroll.dispose);
-      // Everything in a SingleChildScrollView stays built, as chat rows do
-      // well past the list's edges.
       await tester.pumpWidget(
         testApp(
           Scaffold(
@@ -302,7 +288,6 @@ void main() {
           ),
         ),
       );
-      // A tick reads the last frame's layout: a scroll shows in the next one.
       Future<void> jump(double to) async {
         scroll.jumpTo(to);
         await tester.pump(const Duration(milliseconds: 16));
@@ -323,7 +308,6 @@ void main() {
       expect(sent('scheduleTimer'), hasLength(2), reason: 'scrolled off again: handed back');
 
       now = now.add(const Duration(seconds: 2));
-      // Offscreen countdown uses a single one-shot completion timer (1 s remaining at scroll-off).
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('时间到', skipOffstage: false), findsOneWidget);
@@ -398,7 +382,6 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('开始'));
     await tester.pump();
-    // The card goes while the status is still being read.
     await tester.pumpWidget(const SizedBox());
     statusGate!.complete();
     await settle(tester);
@@ -420,8 +403,6 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('开始'));
     await tester.pump();
-    // The first card goes while its status is still being read; another
-    // timer starts meanwhile.
     await tester.pumpWidget(card({'type': 'timer', 'seconds': 91}));
     await tester.pump();
     await tester.tap(find.text('开始'));
@@ -433,7 +414,6 @@ void main() {
 
   testWidgets('a timer on screen is never the one forgotten, however many come after it', (tester) async {
     final view = (parseDshUiUncached(jsonEncode({'type': 'timer', 'seconds': 60})) as DshUiParsed).view;
-    // A card with one timer, then a part that opens with 64 more.
     Widget cards(int count) => testApp(
       Scaffold(
         body: SingleChildScrollView(
@@ -478,11 +458,9 @@ void main() {
   });
 
   test('a countdown counts calendar days where the phone is, across a clock change', () {
-    // New York in 2027: forward at 07:00 UTC on 14 March, back at 06:00 UTC on 7 November.
     Duration york(DateTime t) => t.isBefore(DateTime.utc(2027, 3, 14, 7)) || !t.isBefore(DateTime.utc(2027, 11, 7, 6))
         ? const Duration(hours: -5)
         : const Duration(hours: -4);
-    // Noon to noon two days on, over the short day: 47 hours, still two days.
     expect(dshUiCalendarSpan(DateTime.utc(2027, 3, 13, 17), DateTime.utc(2027, 3, 15, 16), offset: york), (
       days: 2,
       rest: Duration.zero,
@@ -491,18 +469,14 @@ void main() {
       days: 2,
       rest: const Duration(hours: 1, minutes: 30, seconds: 15),
     ));
-    // 11:00 two days on is a day and 23 hours, though only 46 hours away.
     expect(dshUiCalendarSpan(DateTime.utc(2027, 3, 13, 17), DateTime.utc(2027, 3, 15, 15), offset: york), (
       days: 1,
       rest: const Duration(hours: 23),
     ));
-    // Over the long day: 49 hours, two days.
     expect(dshUiCalendarSpan(DateTime.utc(2027, 11, 6, 16), DateTime.utc(2027, 11, 8, 17), offset: york), (
       days: 2,
       rest: Duration.zero,
     ));
-    // Inside the hour New York goes through twice: counted from [from] itself,
-    // not from that hour's first pass.
     expect(dshUiCalendarSpan(DateTime.utc(2027, 11, 7, 6, 30), DateTime.utc(2027, 11, 7, 6, 45), offset: york), (
       days: 0,
       rest: const Duration(minutes: 15),
@@ -544,7 +518,6 @@ void main() {
         ),
       );
 
-      // 128 px inside its padding, as in a two-column card.
       await at(160);
       expect(tester.takeException(), isNull);
       final box = tester.getRect(find.byType(DshUiTimerView)).deflate(16);
@@ -585,13 +558,11 @@ void main() {
       scroll.jumpTo(scroll.position.maxScrollExtent);
       await tester.pump();
       await tester.tap(find.text('开始'));
-      // Let button press / label switch finish; the running timer itself uses no Ticker.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       expect(SchedulerBinding.instance.transientCallbackCount, 0);
 
-      // Scroll offscreen: stopwatch pauses UI ticking completely.
       scroll.jumpTo(0);
       await tester.pump();
       await tester.pump();
@@ -599,7 +570,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('00:00.0', skipOffstage: false), findsOneWidget);
 
-      // Scroll back into sight: syncs immediately to elapsed time.
       scroll.jumpTo(scroll.position.maxScrollExtent);
       await tester.pump();
       await tester.pump();
@@ -634,12 +604,10 @@ void main() {
       await tester.pump();
       expect(sent('scheduleTimer'), hasLength(1));
 
-      // Enter the final _takeOver window while on screen: card withdraws the OS alarm.
       now = now.add(const Duration(seconds: 4));
       await tester.pump(const Duration(milliseconds: 60));
       expect(sent('cancelTimer'), hasLength(1));
 
-      // Push another route over the timer: OS alarm must be re-armed immediately.
       unawaited(
         Navigator.of(rootContext).push<void>(
           MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('covered'))),
@@ -649,13 +617,11 @@ void main() {
       expect(find.text('covered'), findsOneWidget);
       expect(sent('scheduleTimer'), hasLength(2), reason: 'route push hands alarm back to OS');
 
-      // Timer expires while covered: settles quietly with no in-app haptic buzz.
       now = now.add(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(milliseconds: 400));
       expect(haptics.where((h) => h == 'success'), isEmpty);
 
-      // Pop back: card already shows 时间到.
       Navigator.of(rootContext).pop();
       await tester.pumpAndSettle();
       expect(find.text('时间到'), findsOneWidget);

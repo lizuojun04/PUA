@@ -74,7 +74,6 @@ void main() {
         if (outcome == 'success') {
           expect(find.text('没能打开浏览器'), findsNothing);
         } else {
-          // A notice behind the modal balance sheet does not reach the user.
           expect(find.text('没能打开浏览器').hitTestable(), findsOneWidget);
           await tester.tap(find.text('关闭'));
           await tester.pumpAndSettle();

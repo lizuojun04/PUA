@@ -7,10 +7,6 @@ enum TavernAuthoringSimulationStatus { running, completed, cancelled, conflict, 
 
 enum TavernAuthoringSimulationRequestStatus { running, completed, cancelled, failed }
 
-/// One to four real normal sends in an exclusive temporary tavern. The sample
-/// character must be a character source in this draft. Empty history cannot
-/// carry a nonempty state. No live chat, script host or network discovery is
-/// inherited. Repeating requestId is a new invocation and can spend again.
 final class TavernAuthoringSimulationRequest {
   const TavernAuthoringSimulationRequest({
     required this.requestId,
@@ -58,10 +54,6 @@ final class TavernAuthoringSimulationRequest {
   );
 }
 
-/// Actual subscription evidence. Index and turnIndex start at one. Body is
-/// the assembler input to generate, not encoded HTTP bytes. Attempts record
-/// client.send invocations, not server acceptance. An empty attempt list
-/// cannot establish that a custom transport sent nothing.
 final class TavernAuthoringSimulationRequestSnapshot {
   const TavernAuthoringSimulationRequestSnapshot({
     required this.index,
@@ -90,8 +82,6 @@ final class TavernAuthoringSimulationRequestSnapshot {
   String get attemptEvidence => attempts.isEmpty ? 'unavailable' : 'observed';
 }
 
-/// Main-turn and helper facts remain separate. A completed main turn stays
-/// completed if its later helper fails or the simulation is then cancelled.
 final class TavernAuthoringSimulationTurn {
   const TavernAuthoringSimulationTurn({
     required this.index,
@@ -114,12 +104,6 @@ final class TavernAuthoringSimulationTurn {
   final List<Map<String, Object?>> helpers, hookIssues;
 }
 
-/// Captured-file fresh-open semantics preserve saved regex diagnostics; they
-/// do not reproduce a different live loaded-regex cache or recheck imports.
-/// Every model request, including helpers and retries, is accounted for;
-/// four main turns do not mean four HTTP attempts. Cleanup describes actual
-/// close/removal. A retained directory records incomplete cleanup, including
-/// an unconfirmed close for which removal was never attempted.
 final class TavernAuthoringSimulationResult {
   const TavernAuthoringSimulationResult({
     required this.requestId,
@@ -146,7 +130,5 @@ final class TavernAuthoringSimulationResult {
 }
 
 abstract interface class TavernAuthoringSimulationTask implements TavernAuthoringTask<TavernAuthoringSimulationResult> {
-  /// Detached observations, also available if result throws an unexpected
-  /// storage error. No read of this view executes or repeats model work.
   TavernAuthoringSimulationResult get view;
 }

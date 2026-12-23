@@ -6,7 +6,6 @@ import 'package:test/test.dart';
 
 void main() {
   test('ST-style JSONL preserves unknown header, metadata, swipe and message values', () {
-    // Self-authored data; framing is checked by the fixed ST trySaveChat probe.
     final header = <String, Object?>{
       'chat_metadata': {
         'integrity': 'fixture-integrity',

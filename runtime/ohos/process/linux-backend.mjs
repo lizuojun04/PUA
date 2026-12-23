@@ -8,12 +8,9 @@ import { OutputCollector } from '@deepseek-ai/dsh-subprocess-local/output';
 import { distinctRoots, isInside } from './paths.mjs';
 import { isLogicalWorkspacePath } from './files/process-authority.mjs';
 
-// Agent shell names that run in the App's Linux guest; `linux` runs any guest program.
 export const linuxCommands = Object.freeze(['gh', 'python3', 'python', 'pip', 'pip3', 'linux']);
 const outputLimit = 64 * 1024 * 1024;
-// These describe the host process, not the guest job.
 const hostOnly = /^(?:PATH|HOME|PWD|OLDPWD|SHELL|SHLVL|TMPDIR|_|LD_\w+|NODE_\w+)$/;
-// Alpine ships pip only as ensurepip's wheel; run it from there until pip is installed.
 const pip = [
   'import glob, runpy, sys',
   'try:\n import pip',
@@ -31,13 +28,6 @@ function guestArgv([command, ...args]) {
   return [command, ...args];
 }
 
-/**
- * The CommandRouter's Linux slot. The VM exports this router's own roots over
- * virtio-9p and each job mounts, at the same absolute paths, only the session
- * workspace and the private temporary root: writable for workspace-write,
- * read-only for read-only, as the guest kernel enforces. User-granted logical
- * roots are not exported.
- */
 export class LinuxCommandBackend {
   capabilities = Object.freeze({ confinement: Object.freeze(['read-only', 'workspace-write']), stdin: 'stream', pty: false });
   commands = linuxCommands;
@@ -46,9 +36,7 @@ export class LinuxCommandBackend {
   #control;
   #waitMs;
   #disposal;
-  // One final-output drain per live handle; removed by that handle's settle.
   #outputDrains = new Set();
-  // Jobs whose guest exit was never confirmed; dispose reports them.
   #failures = new Set();
 
   constructor({ control, workspaceRoots, temporaryRoot, onSpillFailure = () => {} }, { waitMs } = {}) {
@@ -56,7 +44,6 @@ export class LinuxCommandBackend {
     this.#waitMs = waitMs;
     this.temporaryRoot = temporaryRoot;
     this.onSpillFailure = onSpillFailure;
-    // TinyEMU has four 9P devices; a root beyond them is reported as not exported.
     control.exportWorkspaces(distinctRoots([temporaryRoot, ...workspaceRoots.filter(root => !isLogicalWorkspacePath(root))]).slice(0, 4));
   }
 
@@ -68,7 +55,6 @@ export class LinuxCommandBackend {
 
   async resolveExecutable(command, _env, signal) {
     signal?.throwIfAborted();
-    // Whether the guest has it is known only by running it; whether Linux is on is known now.
     if (!this.#control.status().enabled) throw new SubprocessExecutableNotFoundError(`${command} 在 App 内 Linux 环境中运行；Linux 环境未开启`);
     return command;
   }
@@ -111,9 +97,6 @@ export class LinuxCommandBackend {
     }
     let job, stopSignal, settled = false;
     const drainOutput = () => {
-      // Final disposal abandons this adapter's output. Detach caller-owned
-      // sinks without closing them, then consume both our pipes and the raw
-      // guest streams (which may already have been unpiped by a closed sink).
       for (const stream of Object.values(output)) { stream.unpipe(); stream.resume(); }
       if (job) for (const label of ['stdout', 'stderr']) { job[label].unpipe(); job[label].resume(); }
     };
@@ -137,7 +120,6 @@ export class LinuxCommandBackend {
         stopSignal = signal === 'SIGKILL' ? 'SIGKILL' : 'SIGTERM';
         if (job) job.terminate(stopSignal); else admission.abort();
       },
-      // An unconfirmed guest exit rejects here; it is never reported as exited.
       waitForExit: async signal => {
         if (settled) { await done.promise; return true; }
         if (signal?.aborted) return false;
@@ -163,7 +145,6 @@ export class LinuxCommandBackend {
         if (stopSignal) settle({ exitCode: null, signal: stopSignal });
         else if (error.code === 'ABORT_ERR' || error.name === 'AbortError') settle({ exitCode: null, signal: 'SIGTERM' });
         else {
-          // Linux is off, still installing, busy or cannot see this directory.
           const message = Buffer.from(`${error.code ?? 'ERR_OHOS_LINUX_COMMAND'}: ${error.message}\n`);
           if (collected.stderr) collected.stderr.push(message); else (output.stderr ?? process.stderr).write(message);
           settle({ exitCode: error.exitCode ?? 126, signal: null });
@@ -180,7 +161,6 @@ export class LinuxCommandBackend {
         drain.catch(() => {});
         return drain;
       });
-      // dispose may have run while spawnRouted was still returning this job.
       if (this.closed) drainOutput();
       try {
         const outcome = await job.done;
@@ -191,7 +171,6 @@ export class LinuxCommandBackend {
     return handle;
   }
 
-  /** One just-bash statement: buffered output, like the virtual node command. */
   async forward({ argv, cwd, env, stdin, policy, signal }) {
     const output = { stdout: [], stderr: [] };
     let bytes = 0, overflow = false, job, outcome;
@@ -212,7 +191,6 @@ export class LinuxCommandBackend {
       outcome = { exitCode: 1 };
     }
     if (overflow) output.stderr.push(Buffer.from('ERR_OHOS_LINUX_OUTPUT_LIMIT: Linux 命令输出超过 64 MiB\n'));
-    // A signalled command reports 128+N to the shell, as a POSIX shell would.
     const exitCode = overflow ? 1 : outcome.exitCode ?? 128 + (constants.signals[outcome.signal] ?? constants.signals.SIGKILL);
     return { stdout: Buffer.concat(output.stdout), stderr: Buffer.concat(output.stderr), exitCode };
   }
@@ -221,7 +199,6 @@ export class LinuxCommandBackend {
     if (this.#disposal) return this.#disposal;
     this.closed = true;
     const jobs = [...this.live];
-    // Publish before unpipe can synchronously reenter from a caller's sink.
     this.#disposal = Promise.allSettled(jobs.map(job => job.done)).then(() => {
       const errors = [...this.#failures];
       if (errors.length === 1) throw errors[0];

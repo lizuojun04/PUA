@@ -171,7 +171,6 @@ class PhoneSkillScriptStoreTest {
         assertEquals(old.script, store().get(document.name).script)
         assertEquals("suspended", s.setEnabled(document.name, false).status.state)
         assertEquals("independently edited", guest("script.json").readText())
-        // Restoring the managed projection permits an explicit update again; no pending write wedges the skill.
         guest("script.json").writeText(Json.write(old.script))
         assertEquals("Changed", s.save(document.name, display = "Changed").document.display)
     }
@@ -259,7 +258,6 @@ class PhoneSkillScriptStoreTest {
             val oldRecord = record(doc.name).readText()
             val next = s.accept(s.putDraft(doc.copy(display = "Updated"), from, old.targetSnapshot(), script = script(2)).id)
             val nextRecord = Json.parseStrict(record(doc.name).readText(), maxDepth = 19) as Map<*, *>
-            // A killed writer leaves a durable proposal and any prefix of its two projected files.
             record(doc.name).writeText(if (cut == 3) Json.write(nextRecord) else oldRecord)
             File(privateDir, "records/${doc.name}.pending").writeText(Json.write(nextRecord + mapOf(
                 "previous" to old.fingerprint, "previousScript" to skillFingerprint(Json.write(old.script)))))

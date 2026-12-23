@@ -9,8 +9,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real facade, files, prompt assembly, pure state rules and SQLite. The model
-// only supplies controlled deltas; no production hook or API account is used.
 void main() {
   for (final reason in ['stop', 'tool_calls']) {
     test('tool-only $reason saves an empty reply and state without another model request', () async {
@@ -44,8 +42,6 @@ void main() {
       _expectOffered(active.call.body!);
       expect(h.model.generated, 1);
 
-      // Only an explicit second user turn can cause a second model request.
-      // It carries ordinary history plus current state, never tool messages.
       final next = await _reply(h, const [ModelText('next body')]);
       _done(next);
       final messages = _rows(next.call.body!['messages']);
@@ -66,8 +62,6 @@ void main() {
     test('$shape tool-only cancellation rolls back empty nodes and keeps an unanchored audit', () async {
       final h = await _open();
       final before = await h.engine.path(h.chatId);
-      // A fresh greeting stores state in node_states and may have no dshgo
-      // carrier. Cancellation must preserve its complete extra JSON verbatim.
       final beforeExtra = _extra(h, before.last.nodeId);
       final active = await _start(h);
       try {
@@ -567,8 +561,6 @@ Future<_Active> _start(_Harness h, {String? continueNode}) async {
   final events = T24Events(
     continueNode == null ? h.engine.send(h.chatId, 'question') : h.engine.continueReply(h.chatId, continueNode),
   );
-  // If preparation fails before generate, report that terminal immediately
-  // rather than waiting forever for a model onListen that will never happen.
   await Future.any<void>([
     call.listening.future,
     events.done.future.then<void>((_) {

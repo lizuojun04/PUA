@@ -2,8 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 
 import java.io.File
 
-// killStrays does not use these startup-only dependencies. Keep their signatures
-// available while compiling the unchanged complete production DshProcess file.
 class RuntimeManifest(
     val abi: String = "x86_64",
     val launchArgv: List<String> = emptyList(),

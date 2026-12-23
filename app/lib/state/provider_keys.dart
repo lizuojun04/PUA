@@ -4,20 +4,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../secrets/secure_storage.dart';
 import 'provider_backend.dart';
 
-/// The API keys of custom providers created on the **local** engine, kept in
-/// the Android Keystore-backed secure storage under `provider_key_<id>`.
-///
-/// The engine's own credential store (`$DSH_HOME/.credentials.yaml`) is what
-/// serves requests; this copy only exists so a key that went missing there
-/// (a reset runtime, a restored profile) can be put back on the next connect
-/// ([healProviderKeys]), the way the DeepSeek key is re-pushed. Keys typed
-/// while a remote host is active go to that host only and are never kept here:
-/// its credential store is as durable as ours, and a copy here could end up
-/// pushed to the wrong engine.
 abstract class ProviderKeyVault {
   static const prefix = 'provider_key_';
 
-  /// Every stored key by provider id.
   Future<Map<String, String>> readAll();
 
   Future<void> write(String id, String key);
@@ -31,12 +20,8 @@ class SecureProviderKeyVault implements ProviderKeyVault {
   final FlutterSecureStorage? _injected;
   AppSecureStorage get _storage => AppSecureStorage(_injected);
 
-  /// True when backed by the app's default [AppSecureStorage] (no test
-  /// injection), so callers reading other keys from the same store can reuse
-  /// one `readAll()` call.
   bool get sharesAppSecureStorage => _injected == null;
 
-  /// Extracts non-empty custom provider keys from a raw secure-storage map.
   static Map<String, String> extractProviderKeys(Map<String, String> all) => {
     for (final entry in all.entries)
       if (entry.key.startsWith(ProviderKeyVault.prefix) && entry.value.isNotEmpty)
@@ -55,12 +40,6 @@ class SecureProviderKeyVault implements ProviderKeyVault {
 
 final providerKeyVaultProvider = Provider<ProviderKeyVault>((ref) => const SecureProviderKeyVault());
 
-/// Puts saved custom-provider keys back into a freshly connected **local**
-/// engine, but only where they are missing: a key that is present (maybe
-/// replaced in the web Models page since) is left alone, and keys of providers
-/// the engine no longer declares are not pushed anywhere.
-///
-/// Returns the credential references that were written.
 Future<List<String>> healProviderKeys(ProviderBackend backend, ProviderKeyVault vault) async {
   final keys = await vault.readAll();
   if (keys.isEmpty) return const [];

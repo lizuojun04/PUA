@@ -1,7 +1,5 @@
 part of 'companion_memory_store.dart';
 
-// A write after this receipt and before the attempted retry can replace a card
-// or a topic control. A write after the failure cannot undo a completed retry.
 const _unreplacedAgentCall = '''
   NOT EXISTS (
     SELECT 1 FROM memory_agent_calls later
@@ -15,9 +13,6 @@ const _unreplacedAgentCall = '''
 
 typedef _ExtractionWritePosition = ({String shownCards, String omittedTargets, int controlRevision, String? topicMode});
 
-// The query already fixes phone conversation, character and immediate order.
-// Capture the host session name in source IDs; a later extraction route proves none of
-// it. Use the same 30-minute recent-event window, measured between the sources.
 String? _screenSourceHost(String id, String prefix) {
   final end = id.lastIndexOf(':');
   return id.startsWith(prefix) && end >= prefix.length && end < id.length - 1
@@ -35,8 +30,6 @@ bool _sameScreenReplyContext(MemoryRow user, MemoryRow screen) {
 }
 
 extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
-  /// Read-only timestamps (`created_at_ms`) of sent/active organize claims newer than [sinceMs],
-  /// so cooldown unlock tracking matches [nextAgentMaintenance] even across app restarts.
   List<int> activeOrganizeClaimCreatedAtMs(int sinceMs) => [
     for (final row in _db.select(
       "SELECT created_at_ms FROM memory_agent_maintenance_claims WHERE kind='organize' AND state!='not_sent' AND created_at_ms>?",
@@ -53,17 +46,12 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     ''', [id, jsonEncode(ids.toList())]);
     if (hosts.length != 1) return hosts.isEmpty;
     if (hosts.single['has_screen'] == 1) return true;
-    // v20 captured exact screen sources in phone preferences. Only this
-    // screen's own record can distinguish two hosts with the same room name.
     final session = _screenSourceHost(id, 'screen:');
     if (session == null || session.isEmpty) return true;
     final old = _legacyScreenHost?.call(archive['id'] as String, screen['character_id'] as String?, session, id);
     return old == null || old == hosts.single['host_key'];
   }
 
-  /// A recent adjacent user reply is an observable response signal, not a
-  /// semantic claim that every older screen line was answered. Use the same
-  /// captured host identity and 30-minute window as maintenance pairing.
   bool screenMessageAnswered(String id) {
     final screen = _db.select('''
       SELECT * FROM memory_messages WHERE id=? AND role='assistant' AND scope='real'
@@ -80,8 +68,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         _screenSourcesShareHost(row, [id, next.single['id'] as String]);
   }
 
-  /// A parent is an actual queue/day opportunity, not a fabricated user row.
-  /// Its child contexts keep private roles separate and share one write budget.
   MemoryRow? nextAgentMaintenance({
     required String kind,
     int? offsetMinutes,
@@ -95,8 +81,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     final pendingEarlier = _pendingEarlierPhoneScreens?.call() ?? const <String>{};
     final probe = _originalRecoveryFailure != null
         ? _TranscriptProbe.pending : _probeTranscriptOriginal(pendingEarlierScreenIds: pendingEarlier);
-    // Maintenance also settles confirmed usage while a screen still belongs
-    // to its display callback. Probe the journal without waiting for a writer.
     _pollingRecoveryJournal = true;
     try {
       if (_maintenanceRecoveryLocked) _retryMaintenanceUsage();
@@ -162,8 +146,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         if (kind == 'extract') _dropBatch(claim['id'] as String);
       });
     }
-    // A body whose definitions alone do not fit is not a long user message.
-    // Keep that pending input untouched and do not allocate a maintenance claim.
     if (kind == 'extract') {
       for (final row in _db.select('''
         SELECT DISTINCT m.character_id FROM memory_events e JOIN memory_messages m
@@ -180,8 +162,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         }
       }
     }
-    // Keep the original queue/readiness/whole-source selection. Only its size
-    // callback changes to the complete body that the actual scoped lane sends.
     final batch = kind == 'extract'
         ? _nextBatch(
             forceTail: forceTail,
@@ -217,13 +197,10 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
           }
         }
         if (screenMemoryEnabled) {
-          // Start with the last selected user so one episode is priced whole,
-          // not accepted as a shorter prefix before a later reply exceeds it.
           final users = batch.sources
               .where((source) => source['role'] == 'user' && source['character_id'] != null)
               .toList()
             ..sort((a, b) => (b['first_seq'] as int).compareTo(a['first_seq'] as int));
-          // Reuse adjacent rows, including misses, only while building this claim.
           final adjacentRows = <(String, bool), MemoryRow?>{};
           final examined = <String>{};
           for (final user in users) {
@@ -243,8 +220,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
             }
           }
         }
-        // The prior reply is optional context, never an invented question.
-        // Its whole body and actual display ticket must fit the same request.
         for (final user in batch.sources) {
           if (user['role'] != 'user' || user['character_id'] == null) continue;
           final prior = _db.select(
@@ -278,7 +253,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
           }
         }
       } else {
-        // A changed timezone cannot buy a second daily model opportunity.
         final expired = _expiredFutureOrganizeReceipts(at);
         if (_db.select(
           "SELECT id FROM memory_agent_maintenance_claims WHERE kind='organize' AND state!='not_sent' AND created_at_ms>?",
@@ -286,7 +260,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         ).any((row) => expired.isEmpty || !expired.contains('claim:${row['id']}'))) {
           return null;
         }
-        // Route discovery may cross an offset change. Use the offset of the claim instant.
         final local = offsetMinutes == null
             ? DateTime.fromMillisecondsSinceEpoch(at)
             : DateTime.fromMillisecondsSinceEpoch(at + offsetMinutes * 60000, isUtc: true);
@@ -307,8 +280,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
             memoryBatchInputTokens) {
           return null;
         }
-        // Compare local calendar coordinates with each original source's
-        // stored offset; today's offset may have changed at a DST boundary.
         final end = today.millisecondsSinceEpoch;
         for (final row in _db.select(
           '''
@@ -329,10 +300,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
               ..addAll(candidate);
           }
         }
-        // No source of yesterday, every card checked, and no private role a
-        // parent left unserved still has a current captured source that no
-        // parent serving that role examined: no scope can have work. Skip the
-        // whole history and domain read that an idle tick would repeat.
         if (sources.isEmpty &&
             _db
                 .select("SELECT 1 FROM memory_cards WHERE status!='withdrawn' AND maintenance_row_rev!=row_rev LIMIT 1")
@@ -360,8 +327,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
                 .isEmpty) {
           return null;
         }
-        // These are the original captured IDs/revisions, not another queue or
-        // a replay of a closed turn. A served scope consumes only its sources.
         final history = _db.select(
           "SELECT * FROM memory_agent_maintenance_claims WHERE kind='organize' AND archive_id=? "
           "AND state!='not_sent' ORDER BY created_at_ms,id",
@@ -377,9 +342,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
             }
           }
         }
-        // A three-card parent may finish before reaching another role. Keep
-        // that role's still-current captured input, without giving its old day
-        // to the shared diary scope or resending an already served revision.
         for (final prior in history) {
           final completed = _agentIds(prior['completed_scopes'] as String);
           for (final scope in (jsonDecode(prior['scope_characters'] as String) as List).cast<String?>()) {
@@ -538,8 +500,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     bool available(MemoryRow source) =>
         source['extraction_reason'] != 'history_cutoff' && source['extraction_reason'] != 'screen_memory_disabled';
 
-    // Every reachable episode starts at the latest screen line before this
-    // user. Check its immediate reply before walking an ordinary conversation.
     final screen = _db.select('''
       SELECT m.id,m.first_seq,m.said_at_utc,e.reason AS extraction_reason FROM memory_messages m
       JOIN memory_events e ON e.seq=m.event_seq
@@ -562,7 +522,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       final prior = adjacent(cursor);
       if (prior == null || !available(prior) || !recent(prior, cursor)) return const [];
       if (isCompanionScreenMemorySource(prior)) {
-        // The first response is still immediately after the spoken screen line.
         if (replies.isNotEmpty || cursor['role'] != 'user' || !_sameScreenReplyContext(cursor, prior)) {
           return const [];
         }
@@ -621,9 +580,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     bool checked = false,
   }) {
     final scopedSources = _agentSourcesForScope(sources, characterId, kind, localDay: localDay);
-    // [checked]: the claim's own selection, already taken from this scope's
-    // domain in its order and filtered the same way, in this transaction.
-    // Reading the domain again per tried card made one selection O(cards²).
     List<MemoryRow> current() {
       final revisions = {for (final card in cards) card['id']: card['row_rev']};
       return [
@@ -636,13 +592,10 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       ];
     }
 
-    // No cards to match: the domain read could only come back empty.
     final selected = checked || cards.isEmpty ? cards : current();
     final context = _agentContext(characterId, localDay, zoneId, scopedSources, selected, const []);
     if (_agentContextTokens(context, estimateTokens, estimateContextTokens) > memoryBatchInputTokens) return context;
     final tickets = <MemoryRow>[];
-    // Presentation metadata is optional, selected newest first and then sent
-    // chronologically. Save only its real IDs so begin sees this exact selection.
     for (final ticket in _agentPresentationCandidates(scopedSources, characterId).reversed) {
       final candidate = [...tickets, ticket]
         ..sort((a, b) => (a['presented_at_ms'] as int).compareTo(b['presented_at_ms'] as int));
@@ -676,10 +629,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         for (final card in cards)
           {
             ...card,
-            // Independent facts keep their full local proofs. A model input
-            // may only see complete AND groups beyond the current cutoff;
-            // other legal OR groups, including our_story assistant proofs,
-            // remain intact. This projection never changes stored evidence.
             'evidence': [
               for (final group in _supportGroups(card).values)
                 if (group.every((proof) => (proof['first_seq'] as int) > cutoff)) ...group,
@@ -728,8 +677,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         return _agentMaintenanceView(_agentTurn(id));
       });
 
-  /// Reading a saved receipt is permitted after close; issuing a new tool or
-  /// physical request requires this exact live source/claim watermark.
   bool isAgentTurnCurrent(String turnId) {
     try {
       _agentCheckCurrent(_agentTurn(turnId));
@@ -741,8 +688,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     }
   }
 
-  /// A returned maintenance response still owns its accounting after its sources change.
-  /// Its durable request-to-turn link stays available after cold-open claim recovery.
   void deferAgentMaintenanceUsage({
     required String archiveId,
     required String turnId,
@@ -815,8 +760,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
             !_screenScopeRequiresMarker(turn) || _ownsPendingScreenScope(turn['id'] as String);
         if (released) {
           _recordUnsentUsage(row, usage);
-          // A first reader may already have retired the claim while the
-          // journal was busy. Other sent children still own their daily slot.
           if (mayReopen) {
             _db.execute('''UPDATE memory_agent_maintenance_claims SET state='not_sent' WHERE id=? AND state='interrupted'
             AND changed_cards='[]' AND NOT EXISTS(SELECT 1 FROM memory_requests WHERE batch_id=?
@@ -843,8 +786,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         if (turn != null && unexamined && mayReopen) {
           final role = turn['character_id'] as String?;
           if (turn['closed'] != 0 && !_agentMaintenanceEffectPossible(turn)) {
-            // A cold reader may already have retired this scope before the
-            // side journal became readable. Preserve the charged daily claim.
             final claim = _agentClaim(turn['claim_id'] as String);
             final completed = _agentIds(claim['completed_scopes'] as String);
             if (completed.remove(role ?? '')) {
@@ -900,8 +841,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     return id;
   });
 
-  /// A failed local write may be retried only when replaying its pending
-  /// sources cannot repeat an earlier committed change, even after reopening.
   bool extractionAlreadyChangedMemory(String turnId) => _db.select('''
     SELECT 1 FROM memory_agent_turns current JOIN memory_agent_calls call ON call.turn_id=current.id
     WHERE current.id=? AND current.origin_kind='extract' AND call.state='applied'
@@ -917,8 +856,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     LIMIT 1
   ''', [turnId, turnId]).isNotEmpty || _previousExtractionInvitations(turnId).isNotEmpty;
 
-  // Earlier v23 receipts still identify the actual invitation. Consult them
-  // on a full-store retry, even if that opportunity has since been closed.
   Set<String> _previousExtractionInvitations(String turnId) => {
     for (final row in _db.select('''
     SELECT m.id FROM memory_agent_turns active
@@ -947,8 +884,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     }
   }
 
-  // A v22 receipt names changed cards but does not preserve their old proof.
-  // Recover only revisions still present, including the referenced parents.
   void _backfillExtractionWrites() {
     for (final turn in _db.select('''
       SELECT t.*,p.event_sequences FROM memory_agent_turns t
@@ -971,8 +906,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     }
   }
 
-  // A grouped edit can use several source messages and referenced cards.
-  // Resolve all of them before deciding which original can be released.
   ({Set<String> sources, Set<String> references})? _fullWriteProofs(String tool, MemoryRow input, Set<String> scope) {
     if (tool == 'quiet') return (sources: <String>{}, references: <String>{});
     if (tool == 'ask_later') {
@@ -999,8 +932,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     return (sources: proofs, references: references);
   }
 
-  // Completed screen lines and presentation messages enter the claim through
-  // a pending user reply. Only the queued originals can cause a future retry.
   Set<String> _fullWriteOwners(Row claim, Set<String> proofs, Map<String, int> events, List<MemoryRow> sources) {
     final originals = {for (final source in sources) if (events.containsKey(source['id'])) source['id'] as String};
     if (proofs.isEmpty) return originals;
@@ -1008,7 +939,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     final context = proofs.difference(owners);
     if (context.isEmpty) return owners;
     final row = _db.select('SELECT owners FROM memory_agent_extraction_context WHERE claim_id=?', [claim['id']]);
-    // Older claims have no acceptance record. Keep their scoped queue available.
     if (row.isEmpty) return originals;
     final accepted = jsonDecode(row.single['owners'] as String) as Map;
     for (final id in context) {
@@ -1024,8 +954,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     final topic = tool == 'quiet' && id is String ? _db.select('''
       SELECT mode FROM memory_topics WHERE id=COALESCE(?, (SELECT topic_id FROM memory_cards WHERE id=?))
     ''', [input['topic'] == null ? null : id, id]).firstOrNull : null;
-    // Read an omitted target only as internal settlement evidence. This does
-    // not grant it, reveal it to the model, or let it serve as a reference.
     final shown = turn['shown_cards'] as String;
     final missing = <String>{};
     if (tool == 'revise' || input['card'] != null) {
@@ -1044,8 +972,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         topicMode: topic?['mode'] as String?);
   }
 
-  // A previous claim must have seen the same revisions of *all* named proofs,
-  // including optional context, while owning the same queued originals.
   bool _priorExtractionCall(Row turn, String tool, String digest, Map<String, int> revisions,
       ({Set<String> sources, Set<String> references}) proofs, Map<String, int> events, Set<String> owners,
       {required bool sameTurn, required bool editsCard, required _ExtractionWritePosition at,
@@ -1082,10 +1008,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     if (receipts.isEmpty) return false;
     final receipt = receipts.single;
     if (!editsCard || (receipt['after_control_revision'] as int) >= at.controlRevision) return true;
-    // A closed turn retains the grants produced by its own writes. Later Agent
-    // writes were checked above. A different grant on a reopened attempt can
-    // therefore include an owner's intervening edit. Topic mode can change
-    // without revising a card, so compare the mode at the attempted write.
     final previous = _agentRevisions(receipt['shown_cards'] as String);
     final omitted = _agentRevisions(at.omittedTargets);
     final replaced = tool == 'quiet'
@@ -1104,7 +1026,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     final failed = <String>{};
     for (final call in failures) {
       final digest = sha256.convert(utf8.encode(_canonicalJson(call.input))).toString();
-      // A single input can fail against different grants during the same turn.
       final attempts = _fullExtractionWrites[turn['id']]?[(call.tool, digest)] ?? {_extractionWritePosition(turn, call.tool, call.input)};
       final proofs = _fullWriteProofs(call.tool, call.input, scope);
       if (proofs == null) {
@@ -1144,8 +1065,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
           AND c.state!='pending' AND COALESCE(c.code,'') NOT IN ('storage_full','storage_full_retry'))
     """, [turnId, callId]).isNotEmpty;
 
-  /// A rolled-back tool has no normal receipt. Keep its original identity and
-  /// input digest, without copying source or diary text into another queue.
   void _recordFullOrganizeWrite(String turnId, String callId, String tool, MemoryRow input) {
     if (_repairingOrganizeTurn != turnId) _unrecordedOrganizeWrites.clear();
     _repairingOrganizeTurn = turnId;
@@ -1162,8 +1081,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       if (error.resultCode != SqlError.SQLITE_FULL) rethrow;
       final digest = sha256.convert(utf8.encode(_canonicalJson(input))).toString();
       _unrecordedOrganizeWrites.add((tool, digest));
-      // The caller still sees any failure other than FULL from the phase
-      // update. The live turn can settle the original write after contention.
       try {
         _db.execute("UPDATE memory_organize_write_outcomes SET phase='full' WHERE turn_id=?", [turnId]);
       } on SqliteException catch (markError) {
@@ -1188,14 +1105,9 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     "UNION ALL SELECT 1 FROM memory_organize_write_outcomes WHERE turn_id=?1 AND phase='full' LIMIT 1", [turnId],
   ).isNotEmpty;
 
-  // A new opportunity can revisit this original date and budget. An ordinary
-  // completed or uncertain run never becomes a new planner after reopening.
   MemoryRow? _resumeInterruptedOrganize(
     MemoryRow current, int at, int Function(String) estimate, int Function(MemoryRow)? estimateContext,
   ) {
-    // A prior diary can spend today's allowance while finishing its original day.
-    // Use the reservation's observed blocker. Older writers only left dated receipts.
-    // Selecting the old capture again still passes the normal reservation check.
     final rows = _db.select('''
       SELECT p.id AS claim_id,t.id AS turn_id,c.reason FROM (
         SELECT turn_id,'full' AS reason FROM memory_agent_calls WHERE code='storage_full'
@@ -1241,8 +1153,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       final role = turn['character_id'] as String?;
       final full = row['reason'] == 'full';
       if (!full && _agentMaintenanceEffectPossible(turn)) continue;
-      // Only the scope the worker would start next. A scope pruned from the
-      // claim (screen memory turned off) or already finished stays closed.
       final completed = _agentIds(claim['completed_scopes'] as String);
       final unfinished = [
         for (final scope in (jsonDecode(claim['scope_characters'] as String) as List).cast<String?>())
@@ -1258,10 +1168,7 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       final day = claim['local_day'] as String;
       final zone = claim['zone_id'] as String;
       final sources = _agentMaintenanceSources(claim, role);
-      // Retry a rejected shared diary on its captured date when that scope
-      // still has sources, including ordinary conversation.
       if (row['reason'] == 'quota') {
-        // A private child may retain material that the shared context cannot use.
         final privateWork = unfinished.whereType<String>();
         if (sources.isEmpty && !privateWork.any((child) => _agentMaintenanceSources(claim, child).isNotEmpty)) {
           continue;
@@ -1292,8 +1199,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       _db.execute("UPDATE memory_agent_maintenance_claims SET state='claimed', control_revision=?, memory_revision=?, "
           'scope_card_revisions=?,scope_presentations=? WHERE id=?', [current['control_revision'],
             current['memory_revision'], _canonicalJson(scopes), _canonicalJson(savedTickets), claim['id']]);
-      // Only a resumed diary can spend the next diary's daily opportunity.
-      // A first request dated in the future keeps its ordinary clock cooldown.
       _db.execute('INSERT OR IGNORE INTO memory_organize_resumed_claims VALUES(?)', [claim['id']]);
       final turnId = row['turn_id'] as String;
       _db.execute("UPDATE memory_agent_turns SET closed=0,control_revision=?,memory_revision=?,shown_cards='{}' WHERE id=?",
@@ -1369,12 +1274,8 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       _advanceCursor();
     }
     if (turn['origin_kind'] == 'organize' && _repairingOrganizeTurn == turnId) {
-      // A completed fresh assessment can choose different words or no write.
-      // Another actual FULL, or interruption, keeps the old opportunity open.
       final reviewed = successful && !hasFullOrganizeWrite(turnId);
       if (!reviewed) {
-        // Space can return after both post-rollback receipts failed. This
-        // owner still knows which write was not recovered at settlement.
         _db.execute("UPDATE memory_organize_write_outcomes SET phase='full' WHERE turn_id=? "
             "AND (phase='redo' OR (phase='idle' AND ?))", [turnId, _unrecordedOrganizeWrites.isNotEmpty]);
       }
@@ -1422,12 +1323,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     return successful && !waitingForSpace && !deferred;
   }
 
-  // A confirmed unsent Host preflight keeps its uncertainty timestamp for audit.
-  // Its released reservation cannot establish that this scope was examined.
-  // A returned HTTP 429 or an initial busy frame also leaves it unexamined.
-  // The sent request still counts toward its original daily budget and cooldown.
-  // The same preflight payload may accompany either an unknown or a proven
-  // negative dispatch verdict. Keep tentative ownership until that verdict arrives.
   static const _pendingHostPreflight = r'''r.sent_at_ms IS NULL AND CASE WHEN json_valid(r.raw_usage)
     THEN json_extract(r.raw_usage,'$.terminal') IS 'preflight_error' ELSE 0 END''';
 
@@ -1457,9 +1352,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
   void _removeAgentScreenSources(Row claim, String? activeRole) {
     final completed = _agentIds(claim['completed_scopes'] as String);
     final retained = completed.toSet();
-    // A scope closed with a pending physical receipt can later turn out to
-    // have received only a 429. Opting out retires its captured screen sources
-    // even when the receipt journal cannot yet be read.
     for (final turn in _db.select('''SELECT t.* FROM memory_agent_turns t WHERE t.claim_id=?
       AND t.origin_kind='organize' AND EXISTS(
         SELECT 1 FROM memory_agent_maintenance_requests a JOIN memory_requests r ON r.id=a.request_id
@@ -1478,8 +1370,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       ''',
         [claim['source_revisions']],
       ))
-        // A completed role's identity is also its proof against older unserved
-        // parents. Shared completion does not complete another private role.
         if (!retained.contains(row['character_id'] as String? ?? '')) row['id'],
     };
     final sources = _agentRevisions(claim['source_revisions'] as String)
@@ -1509,8 +1399,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
                     .isNotEmpty))
           role,
     ];
-    // Keep the same parent, completed roles, write budget and physical receipts.
-    // Only unserved screen-only scopes disappear; card-only organize still runs.
     _db.execute('UPDATE memory_agent_maintenance_claims SET scope_characters=? WHERE id=?', [
       jsonEncode(scopes),
       claim['id'],
@@ -1524,7 +1412,7 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     if (rows.isEmpty) return;
     final checked = rows.single['checked'] as int;
     final previous = rows.single['previous_rev'] as int? ?? checked;
-    if (previous == revision) return; // This revision already had an independent review.
+    if (previous == revision) return;
     if (checked != revision) {
       _db.execute('UPDATE memory_cards SET maintenance_row_rev=row_rev WHERE id=? AND row_rev=?', [id, revision]);
     }
@@ -1537,7 +1425,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     final marks = _db.select('SELECT * FROM memory_agent_pending_card_reviews WHERE turn_id=?', [turnId]);
     if (marks.isEmpty) return;
     if (!unexamined) {
-      // A single confirmed examination of this revision is enough.
       _db.execute('''DELETE FROM memory_agent_pending_card_reviews WHERE card_id IN
         (SELECT card_id FROM memory_agent_pending_card_reviews WHERE turn_id=?)''', [turnId]);
       return;
@@ -1552,8 +1439,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
     }
   }
 
-  // Earlier readers only wrote a pending marker for a screen line with this
-  // exact role. A missing marker has no meaning for their other shared lines.
   bool _screenScopeRequiresMarker(Row turn) => _db.select('''
     SELECT 1 FROM memory_agent_maintenance_claims p JOIN json_each(p.source_revisions) captured
       JOIN memory_messages m ON m.id=captured.key
@@ -1565,8 +1450,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
       _db.select('SELECT 1 FROM memory_agent_pending_screen_scopes WHERE turn_id=?', [turnId]).isNotEmpty;
 
   void _rememberPendingScreenScope(Row turn) {
-    // Older v24 readers rewrite these columns on opt-out, even if a completed
-    // role makes the resulting JSON identical. A later receipt cannot reinstate it.
     _db.execute('''CREATE TABLE IF NOT EXISTS memory_agent_pending_screen_scopes(
       turn_id TEXT PRIMARY KEY REFERENCES memory_agent_turns(id) ON DELETE CASCADE,
       claim_id TEXT NOT NULL REFERENCES memory_agent_maintenance_claims(id) ON DELETE CASCADE);
@@ -1578,7 +1461,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
   }
 
   void _markAgentOrganizeExamined(Row turn, {bool successful = false}) {
-    // Only this actually served scope, never the parent's unserved roles.
     final cards = _agentRevisions(turn['shown_cards'] as String);
     final provisional = !successful && !_agentMaintenanceEffectPossible(turn, includeMissingUsage: false);
     if (provisional && _screenScopeRequiresMarker(turn)) _rememberPendingScreenScope(turn);
@@ -1685,8 +1567,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
   List<MemoryRow> _agentMaintenanceSources(Row claim, String? characterId) {
     final captured = _agentRevisions(claim['source_revisions'] as String);
     final cutoff = archive['history_after_seq'] as int;
-    // Only the live extraction may finish retained pending originals. Old
-    // claims and optional/organize history still obey the model cutoff.
     final pendingExtract = claim['kind'] == 'extract' && _agentParentCurrent(claim);
     final sources = <MemoryRow>[];
     for (final entry in captured.entries) {
@@ -1800,7 +1680,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
         }
       } else {
         if (turn['origin_kind'] == 'organize') {
-          // The keeper's own output is not a fresh input on tomorrow's tick.
           _db.execute('UPDATE memory_cards SET maintenance_row_rev=row_rev WHERE id=?', [id]);
         }
         revisions[id] = cards.single['row_rev'] as int;
@@ -1826,8 +1705,6 @@ extension CompanionMemoryMaintenanceStore on CompanionMemoryStore {
   }
 
   void _migrateAgentMemory16() {
-    // Back up values without FKs, then drop the child before its parent. This
-    // does not rely on SQLite rename rewriting a live call/task reference.
     _db.execute('CREATE TEMP TABLE agent_turns_before16 AS SELECT * FROM memory_agent_turns');
     _db.execute('CREATE TEMP TABLE agent_calls_before16 AS SELECT * FROM memory_agent_calls');
     _db.execute('DROP TABLE memory_agent_calls');

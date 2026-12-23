@@ -1,16 +1,3 @@
-// 凭据说明: what leaves the phone when the person acts as their GitHub account
-// (投稿, 我的投稿, 举报), shown before anything is sent
-// (docs/design/workshop.md).
-//
-// The workshop checks who is asking by receiving the GitHub token (no scopes:
-// public profile only) and asking GitHub whose it is. The two
-// addresses on screen are the ones in the offer the state layer made; the
-// very same offer object goes back with 「同意并继续」, so a consent can never
-// land on an address the person did not see.
-//
-// One view, two places: the publish page shows it as a step of its own, the
-// other pages raise it as a sheet ([showWorkshopDisclosureSheet]).
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -22,8 +9,6 @@ import '../theme/theme.dart';
 import 'workshop_text.dart';
 import 'workshop_widgets.dart';
 
-/// The disclosure as a sheet. Completes with the offer the person agreed to
-/// (the object that was on screen), or null when they did not.
 Future<WorkshopDisclosure?> showWorkshopDisclosureSheet(BuildContext context, WorkshopDisclosure offer) {
   return showAppSheet<WorkshopDisclosure>(
     context,
@@ -51,13 +36,10 @@ class WorkshopDisclosureView extends StatelessWidget {
     this.stale = false,
   });
 
-  /// The offer on screen. [onAccept] gets this object back, not a copy.
   final WorkshopDisclosure offer;
   final ValueChanged<WorkshopDisclosure> onAccept;
   final VoidCallback onDecline;
 
-  /// The last 「同意」 was for an offer that had been replaced: say so, and
-  /// show the current one.
   final bool stale;
 
   @override
@@ -139,8 +121,6 @@ class WorkshopDisclosureView extends StatelessWidget {
   }
 }
 
-/// One side of the hand-over: what it does, and its address in full under
-/// it (an address is never cut to fit a row's end).
 class _Party extends StatelessWidget {
   const _Party({required this.label, required this.host});
 

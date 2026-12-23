@@ -8,7 +8,6 @@ import io.flutter.embedding.engine.loader.ApplicationInfoLoader
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
-/** Run on an unlocked test emulator with the app's overlay permission enabled. */
 @Suppress("DEPRECATION")
 class CompanionReadingExpiryTest : InstrumentationTestCase() {
     private fun <T> onMain(block: () -> T): T {
@@ -27,12 +26,9 @@ class CompanionReadingExpiryTest : InstrumentationTestCase() {
 
     fun testEvaluationQueuedBeforeExpiryKeepsTheLineUntilItsReadCallback() {
         val handler = Handler(Looper.getMainLooper())
-        // A one-character screen line has the minimum eight-second reading time.
         val readingMs = 8_000L
         var submittedAt = 0L
         val beforeExpiry = FutureTask {
-            // This callback was queued first. Cross the nominal deadline while it is running,
-            // then ask the same question as an overlay poll, before the read callback can run.
             val remaining = submittedAt + readingMs + 1 - SystemClock.uptimeMillis()
             if (remaining > 0) SystemClock.sleep(remaining)
             PetOverlay.evaluate()

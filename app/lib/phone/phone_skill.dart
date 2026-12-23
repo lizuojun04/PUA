@@ -1,4 +1,3 @@
-// Values exchanged by skills.* and the two skill events on dsh/phone/events.
 typedef SkillWireMap = Map<Object?, Object?>;
 
 T _field<T>(SkillWireMap map, String key) {
@@ -68,7 +67,6 @@ class PhoneSkillSections {
   };
 }
 
-/// The normalized content native would save, without persisting or running it.
 class PhoneSkillImportPreview {
   PhoneSkillImportPreview.fromMap(SkillWireMap map)
     : name = _field(map, 'name'),
@@ -98,7 +96,6 @@ class PhoneSkillScriptApp {
   final String? signature;
 }
 
-/// Saved plan data for detail views. Parsing it does not execute or bind its parameters.
 class PhoneSkillScript {
   PhoneSkillScript.fromMap(SkillWireMap map)
     : version = _field(map, 'version'),
@@ -113,7 +110,6 @@ class PhoneSkillScript {
   final List<SkillWireMap> steps;
   final List<PhoneSkillScriptApp> apps;
 
-  /// Carry the actions leading up to the last use. Other parameters may be renamed in another view.
   Map<String, Object?> renameTarget(PhoneSkillScriptParameter parameter) {
     bool uses(Object? value) => switch (value) {
       Map() => value['parameter'] == parameter.name || value.values.any(uses),
@@ -179,7 +175,6 @@ class PhoneSkill {
   final bool hasScript, needsRelearn;
   final List<PhoneSkillScriptParameter> scriptParameters;
 
-  /// Present in the detail returned by skills.get and successful edits.
   final PhoneSkillScript? script;
   final String? body;
   final PhoneSkillSections? sections;
@@ -278,7 +273,6 @@ final class PhoneSkillOutcomeEvent extends PhoneSkillEvent {
   final PhoneSkillOrigin from;
 }
 
-/// Domain failures are returned as {error, detail} by native. Transport failures use unavailable.
 class PhoneSkillException implements Exception {
   const PhoneSkillException(this.code, this.detail, {this.acceptedFingerprint});
   final String code, detail;

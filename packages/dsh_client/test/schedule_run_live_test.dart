@@ -1,4 +1,3 @@
-/// Explicit disposable official rc.1 Host with a local synthetic LLM only.
 @Tags(['live'])
 library;
 

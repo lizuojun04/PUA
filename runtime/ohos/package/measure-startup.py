@@ -39,7 +39,6 @@ def main():
         variants[name] = {'prefix': str(prefix), 'runtimeRoot': str(runtime),
             'layout': 'unpruned fixed npm prefix with explicitly separate same-source runtime' if
                 name == 'before' and args.before_runtime_root else 'materialized runtime tree'}
-    # The after side must be the actual assembled payload, not another npm prefix.
     after_manifest = args.after.resolve(strict=True).parent / 'manifest.json'
     if not after_manifest.is_file():
         raise ValueError('The after variant requires its real assembled manifest')
@@ -47,7 +46,6 @@ def main():
     (args.out / 'variants.json').write_text(json.dumps(variants, indent=2) + '\n')
     rows = []
     for index in range(args.samples):
-        # Alternate which variant runs first, while retaining cold→warm order.
         for name in (['before', 'after'] if index % 2 == 0 else ['after', 'before']):
             prefix = getattr(args, name).resolve(strict=True)
             cache = args.out / f'{name}-{index + 1}-cache'

@@ -30,7 +30,6 @@ class _NoSettings extends EngineSettingsController {
   Future<EngineSettings?> build() async => null;
 }
 
-/// Draws its occupants as text.
 class _TextAdapter implements NativeSlotAdapter {
   const _TextAdapter(this.packages);
   final Set<String> packages;
@@ -160,7 +159,6 @@ void main() {
       inventory: inventory,
     );
     expect(find.text('web dsh-cost-meter'), findsOneWidget);
-    // Nothing wired at all: the seat stays empty.
     await _pump(tester, section, inventory: inventory);
     expect(find.textContaining('dsh-cost-meter'), findsNothing);
   });

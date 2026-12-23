@@ -1,6 +1,3 @@
-// The `@` picker above the composer, in the same glass popover as the slash
-// palette (`../slash_palette.dart`).
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -12,21 +9,6 @@ import '../slash_palette.dart';
 import 'mention_chip.dart';
 import 'mention_controller.dart';
 
-/// 输入框上方的引用面板:和指令面板同一个玻璃浮层、同样的行解剖。
-///
-/// ```
-/// ╭──────────────────────────────────────╮
-/// │      文件                             │
-/// │ ▤    main.dart                     ↵ │   ← 打了字时,发送会选中第一行
-/// │      lib                             │
-/// │ ▢    ui/                           › │   ← 文件夹:点行选中,点 › 进入
-/// │      子代理 / 对话                    │
-/// │ ▭    修复登录问题                      │
-/// │      3小时                            │
-/// ╰──────────────────────────────────────╯
-/// ```
-///
-/// 分组标题与行文字左对齐;行首图标的中心和 ＋ 键的中心对齐。
 class MentionPicker extends StatelessWidget {
   const MentionPicker({super.key, required this.controller});
 
@@ -34,7 +16,6 @@ class MentionPicker extends StatelessWidget {
 
   static const _maxHeight = 300.0;
 
-  /// Row text starts here (inset 6 + padding 6 + icon slot 32 + gap 10).
   static const textInset = SlashPalette.rowInset + 6 + 32 + 10;
 
   @override
@@ -221,7 +202,6 @@ class _MentionTile extends StatelessWidget {
                   ],
                 ),
               ),
-              // Sending now picks this row.
               AnimatedOpacity(
                 opacity: highlighted ? 1 : 0,
                 duration: AppMotion.of(context, AppMotion.quick),

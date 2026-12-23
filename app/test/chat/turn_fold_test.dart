@@ -1,8 +1,3 @@
-// The whole-turn fold: which turns fold, what goes inside, where the answer,
-// footnote and change card end up; plus the thinking preview rules. Over the
-// timed fixture (support/run_info_fixture.dart), the captured cancel, and
-// small synthetic transcripts for the edge cases.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,7 +41,6 @@ void main() {
       expect(process.toolCalls, tools);
       expect(process.trace, same(s.turns.single));
       expect(turnProcessLabel(process), startsWith('已完成 · $tools 次工具调用'));
-      // Nothing is lost: every tool call is somewhere inside.
       final inside = [
         for (final r in process.rows)
           ...switch (r) {
@@ -129,12 +123,9 @@ void main() {
       expect(process.toolCalls, 2);
       expect(process.messages, 1);
       expect(turnProcessLabel(process), '已完成 · 2 次工具调用 · 1 条消息');
-      // The interim reply carries no actions inside the fold.
       expect(process.rows.whereType<AssistantRow>().every((r) => !r.showActions), isTrue);
     });
 
-    // Steered turns and several turns between two user messages fold piece
-    // by piece: see rows_fold_test.dart.
 
     test('a failed turn stays open', () {
       final rows = deriveRows(

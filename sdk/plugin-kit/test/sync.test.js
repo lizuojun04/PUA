@@ -1,4 +1,3 @@
-// Generated and copied files must match their sources.
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'

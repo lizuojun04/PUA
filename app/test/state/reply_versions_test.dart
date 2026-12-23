@@ -203,7 +203,7 @@ void main() {
     await pumpEventQueue();
     expect(drawerSelectableIds(blocks(first)), ['ordinary', 'a']);
     await versions.bindChildPrompt(local, 'b', 14);
-    await versions.bindChildPrompt(local, 'b', 15); // A later human turn cannot overwrite the binding.
+    await versions.bindChildPrompt(local, 'b', 15);
     expect(drawerSelectableIds(blocks(first)), ['b', 'ordinary']);
     expect(rows(first), ['b', 'ordinary', 'a']);
     final search = buildSessionSearchView(

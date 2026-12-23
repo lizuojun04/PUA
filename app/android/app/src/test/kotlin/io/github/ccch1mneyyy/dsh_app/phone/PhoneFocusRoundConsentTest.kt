@@ -4,7 +4,6 @@ import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core, reply commitment and gate; only the platform editor and user answers are faked. */
 class PhoneFocusRoundConsentTest {
     private class Fixture : AutoCloseable {
         val tasks = PhoneTasks()

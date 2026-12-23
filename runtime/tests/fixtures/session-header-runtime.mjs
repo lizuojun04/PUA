@@ -1,4 +1,3 @@
-// Actual SessionData and SessionStore in memory; no alternate surface or history fold.
 import assert from 'node:assert/strict';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';

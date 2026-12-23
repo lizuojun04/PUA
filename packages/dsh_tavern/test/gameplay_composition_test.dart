@@ -147,7 +147,6 @@ void main() {
     final shadowed = (parentTrace['shadowed']! as List<Object?>).map(_map).toList();
     expect(shadowed, contains(equals({'kind': 'card', 'characterId': character})));
     expect(shadowed.any((row) => row['bindingId'] == 'low'), isTrue);
-    // The same card also underlies the lower child, but is one source.
     expect(shadowed, hasLength(2));
     final leafTrace = result.fieldSources.singleWhere(
       (row) => row['path'] == '/state/schema/properties/branch/properties/leaf',

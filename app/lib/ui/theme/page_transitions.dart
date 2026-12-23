@@ -1,7 +1,3 @@
-// The push itself follows the shape of
-// Flutter's CupertinoPageTransition; the back gesture reuses the framework's
-// public PredictiveBackRoute hooks on TransitionRoute.
-
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -14,37 +10,11 @@ import 'shapes.dart';
 import 'sheet_recede.dart';
 import 'surfaces.dart';
 
-/// Secondary pages push in from the right, iOS style: the new page slides over
-/// with a soft shadow on its leading edge while the page underneath drifts a
-/// quarter to the left and dims a little.
-///
-/// The back gesture follows the finger, two ways:
-///
-/// - Android's system back gesture (Android 14+, when the app opts into
-///   predictive back with `android:enableOnBackInvokedCallback="true"`) drives
-///   the same transition through the framework's predictive-back hooks;
-/// - a 20dp strip at the leading edge takes an in-app swipe (three-button
-///   navigation, tablets, desktop).
-///
-/// Release past the middle, or fling right, and the page leaves; otherwise it
-/// settles back. The in-app swipe hands its speed to a spring for either.
-///
-/// The fluid tier ([AppMotion.fluid]) adds two things:
-///
-/// - the page underneath is drawn from a snapshot while it moves, so its glass
-///   doesn't re-sample the backdrop every frame (the transition gets cheaper);
-/// - a page pushed from a card ([CardOrigin]) grows out of that card, and shrinks
-///   back into it on the way out.
 class AppPageTransitionsBuilder extends PageTransitionsBuilder {
   const AppPageTransitionsBuilder() : _duration = AppMotion.push;
 
-  /// The same transition taking no time, for [AppMotion.reduced]. A builder has
-  /// no context to ask, and the route reads this duration from the theme at
-  /// every push and pop, so the theme picks this one (lib/app.dart).
   const AppPageTransitionsBuilder.instant() : _duration = Duration.zero;
 
-  /// A little more time on the fluid tier: a page growing out of a card has further
-  /// to go than one sliding in, and the route reads one duration for both.
   const AppPageTransitionsBuilder.fluid() : _duration = AppMotion.pushFluid;
 
   final Duration _duration;
@@ -83,40 +53,29 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
   }
 }
 
-/// Where the page about to be pushed comes from: a card just tapped.
-///
-/// The card calls [remember] right before its `onTap`. If that tap pushes a page
-/// with this theme's transition in the same frame, the page takes the card as its
-/// origin; a tap that opens a sheet, or pushes after waiting for something, leaves
-/// it unused and gets the normal push. Only in the fluid tier.
 class CardOrigin {
   CardOrigin._(this.rect, this.radius, this.source);
 
-  /// In the navigator's coordinates.
   final Rect rect;
   final double radius;
 
-  /// The page holding the card. It stays put while the card grows over it.
   final Route<dynamic>? source;
 
   static CardOrigin? _pending;
   static final _claims = Expando<_Claim>('CardOrigin.claims');
   static final _covers = Expando<int>('CardOrigin.covers');
 
-  /// [card]'s render box is the card's outline.
   static void remember(BuildContext card, {double radius = AppShape.lg}) {
     if (!AppMotion.fluid(card)) return;
     final box = card.findRenderObject();
     final frame = Navigator.maybeOf(card)?.context.findRenderObject();
     if (box is! RenderBox || !box.hasSize || frame is! RenderBox) return;
     _pending = CardOrigin._(box.localToGlobal(Offset.zero, ancestor: frame) & box.size, radius, ModalRoute.of(card));
-    // Gone after the next frame, whether or not anything took it.
     SchedulerBinding.instance
       ..addPostFrameCallback((_) => _pending = null)
       ..ensureVisualUpdate();
   }
 
-  /// The origin of [route], fixed the first time the route is built.
   static CardOrigin? _claim(PageRoute<dynamic> route) {
     final known = _claims[route];
     if (known != null) return known.origin;
@@ -137,15 +96,11 @@ class CardOrigin {
   static bool _covered(Route<dynamic>? route) => route != null && (_covers[route] ?? 0) > 0;
 }
 
-/// Expando can't hold null: "looked, no origin" needs a value of its own.
 class _Claim {
   const _Claim(this.origin);
   final CardOrigin? origin;
 }
 
-/// A page growing out of its card: laid out at full size, drawn scaled to the
-/// card's width and cut to the card's height, until both reach the whole window.
-/// Linear (finger-driven) while a back gesture is in progress.
 class _CardMorph extends StatefulWidget {
   const _CardMorph({required this.animation, required this.linear, required this.origin, required this.child});
 
@@ -159,8 +114,6 @@ class _CardMorph extends StatefulWidget {
 }
 
 class _CardMorphState extends State<_CardMorph> {
-  /// The page has faded in by this far along: the card is still small, so the
-  /// page seems to be the card from early on.
   static const _fadeBy = 0.3;
 
   late CurvedAnimation _curved;
@@ -173,8 +126,6 @@ class _CardMorphState extends State<_CardMorph> {
 
   CurvedAnimation _curve() => CurvedAnimation(
     parent: widget.animation,
-    // Not the push's glide: most of that happens in the first 100ms, too quick to
-    // see where the page came from.
     curve: widget.linear ? Curves.linear : AppMotion.std,
     reverseCurve: widget.linear ? Curves.linear : AppMotion.std.flipped,
   );
@@ -236,7 +187,6 @@ class _CardMorphState extends State<_CardMorph> {
   }
 }
 
-/// The top [height] of the page, rounded.
 class _PageCut extends CustomClipper<RRect> {
   const _PageCut({required this.height, required this.radius});
 
@@ -250,8 +200,6 @@ class _PageCut extends CustomClipper<RRect> {
   bool shouldReclip(_PageCut old) => old.height != height || old.radius != radius;
 }
 
-/// The incoming page: slides in from the right with a shadow on its leading
-/// edge. Linear (finger-driven) while a back gesture is in progress.
 class _PushIn extends StatefulWidget {
   const _PushIn({required this.animation, required this.linear, required this.child});
 
@@ -336,9 +284,6 @@ class _PushInState extends State<_PushIn> {
   }
 }
 
-/// The page underneath while another is pushed over it: drifts a quarter to the
-/// left and dims slightly. Under a page growing out of one of its cards it stays
-/// where it is, and that page does the dimming.
 class _Recede extends StatefulWidget {
   const _Recede({required this.animation, required this.linear, required this.child, this.route});
 
@@ -354,8 +299,6 @@ class _Recede extends StatefulWidget {
 class _RecedeState extends State<_Recede> {
   late CurvedAnimation _curved;
 
-  /// Only while the page moves: it would otherwise hold a full-screen image for
-  /// as long as it is covered.
   final _snapshot = SnapshotController();
   bool _fluid = false;
 
@@ -374,7 +317,6 @@ class _RecedeState extends State<_Recede> {
   }
 
   void _syncSnapshot(AnimationStatus status) {
-    // CanvasKit renders on the UI thread: no gain there (see SnapshotWidget).
     _snapshot.allowSnapshotting = !kIsWeb && _fluid && status.isAnimating && (widget.route?.allowSnapshotting ?? true);
   }
 
@@ -434,8 +376,6 @@ class _RecedeState extends State<_Recede> {
   }
 }
 
-/// Drives the route's transition from a back gesture: Android's predictive back
-/// events, or a swipe from the leading edge.
 class _BackGesture extends StatefulWidget {
   const _BackGesture({required this.route, required this.child});
 
@@ -448,15 +388,13 @@ class _BackGesture extends StatefulWidget {
 
 class _BackGestureState extends State<_BackGesture> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const _edge = 20.0;
-  static const _minFlingVelocity = 1.0; // screen widths per second
+  static const _minFlingVelocity = 1.0;
 
   late final AnimationController _settle = AnimationController(vsync: this);
   HorizontalDragGestureRecognizer? _drag;
 
-  /// Route progress while the in-app swipe owns the route (1 = fully shown).
   double? _progress;
 
-  /// The start we must balance until commit/cancel hands it back to the route.
   NavigatorState? _gestureNavigator;
 
   PageRoute<dynamic> get _route => widget.route;
@@ -471,7 +409,6 @@ class _BackGestureState extends State<_BackGesture> with WidgetsBindingObserver,
       if (_route.isCurrent) {
         _route.handleUpdateBackGestureProgress(progress: _settle.value);
       }
-      // Off screen: the rest of the spring has nothing to show, so don't wait.
       if (_settle.value == 0 && _settle.isAnimating) _settle.stop();
     });
   }
@@ -485,8 +422,6 @@ class _BackGestureState extends State<_BackGesture> with WidgetsBindingObserver,
     _drag?.dispose();
     _settle.dispose();
     if (navigator != null) {
-      // The route can leave before the swipe or its spring finishes. Updating
-      // the surviving routes' IgnorePointer must wait until unmounting ends.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (navigator.mounted) navigator.didStopUserGesture();
       });
@@ -494,7 +429,6 @@ class _BackGestureState extends State<_BackGesture> with WidgetsBindingObserver,
     super.dispose();
   }
 
-  // ── Android predictive back ────────────────────────────────────────────────
 
   @override
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
@@ -525,7 +459,6 @@ class _BackGestureState extends State<_BackGesture> with WidgetsBindingObserver,
     _route.handleCommitBackGesture();
   }
 
-  // ── In-app edge swipe ──────────────────────────────────────────────────────
 
   void _onPointerDown(PointerDownEvent event) {
     if (!_canGesture || _settle.isAnimating) return;
@@ -569,7 +502,6 @@ class _BackGestureState extends State<_BackGesture> with WidgetsBindingObserver,
     if (progress != null) _finish(from: progress, leave: false);
   }
 
-  /// [velocity]: route values a second.
   void _finish({required double from, required bool leave, double velocity = 0}) {
     final target = leave ? 0.0 : 1.0;
     _settle.value = from;

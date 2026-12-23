@@ -1,5 +1,3 @@
-// Real released-v3 codec, JSONL migration publisher, filesystem and native writer locks.
-// Filesystem link/cleanup failures are controlled; no synthetic migration implementation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -37,7 +35,6 @@ async function fixture(t, compression, applyRuntime = apply) {
     for (const handle of handles) await cleanup('close writer', () => handle.close());
     await cleanup('dispose context', () => ctx.fiber.dispose());
     await cleanup('remove fixture', () => fs.rm(root, { recursive: true, force: true }));
-    // Node can retain the body failure over an after-hook error; report both explicitly.
     t.diagnostic(`fixtureFailures=${JSON.stringify(fixtureFailures)}`);
     assert.deepEqual(fixtureFailures, [], 'fixture cleanup must succeed');
   });
@@ -54,7 +51,6 @@ async function fixture(t, compression, applyRuntime = apply) {
   const headerBytes = Buffer.from(`${JSON.stringify(releasedV3SessionFormatCodec.encodeHeader(header, 0))}\n`);
   const eventBytes = Buffer.from((await session.readEvents())
     .map(event => JSON.stringify(releasedV3SessionFormatCodec.encodeEvent(event))).join('\n') + '\n');
-  // The real Zstandard reader requires an independent, complete header frame.
   const original = compression === 'zstd'
     ? Buffer.concat([zstdCompressSync(headerBytes), zstdCompressSync(eventBytes)])
     : Buffer.concat([headerBytes, eventBytes]);
@@ -114,8 +110,6 @@ for (const compression of ['none', 'zstd']) {
   test(`${compression}: historical write open survives an app-domain hard-link refusal`, { skip: process.platform === 'win32' }, async t => {
     const originalLink = fs.link;
     let denied = 0;
-    // The bundled migration runtime captures link when the module is initialized.
-    // Isolate that captured dependency; restore global fs before using the backend.
     fs.link = async () => {
       denied++;
       throw Object.assign(new Error('controlled migration link EACCES'), { code: 'EACCES' });

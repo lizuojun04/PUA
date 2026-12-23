@@ -1,4 +1,3 @@
-// Native DSH has a separate lifetime and its own owner credential.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';

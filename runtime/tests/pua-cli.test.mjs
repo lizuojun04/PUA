@@ -42,58 +42,6 @@ async function host(t) {
 }
 
 const linux = {skip:process.platform !== 'linux', timeout:60000};
-test('PUA user installation keeps jobs through host restarts and stops a process group',linux,async t => {
-  const {run,home,rpc} = await host(t);
-  async function waitForExit(id) {
-    for(let i=0; i<100; i++) {
-      const {value} = await rpc({op:'job',action:'list'});
-      if(value.find(job=>job.id===id).state!=='running') return;
-      await delay(50);
-    }
-    assert.fail('worker did not finish');
-  }
-  await assert.rejects(run('host','add','../wrong'), /SSH alias/);
-  await assert.rejects(run('host','link','--background'), /SSH alias/);
-  const {id} = JSON.parse(await run('job','run','--','/bin/sh','-c',
-    'echo begin; for n in $(seq 1 200); do if [ -f go ]; then echo end; exit; fi; sleep 0.1; done; exit 1'));
-  await run('stop');
-  await run('start');
-  assert.equal(JSON.parse(await run('job','list'))[0].state,'running');
-  await writeFile(join(home,'go'),'');
-  await waitForExit(id);
-  assert.equal(await run('job','logs',id),'begin\nend');
-  const next = JSON.parse(await run('job','run','--','sleep','20'));
-  await run('job','stop',next.id);
-  await waitForExit(next.id);
-  const [second,first] = JSON.parse(await run('job','list'));
-  assert.equal(first.state,'completed');
-  assert.equal(second.state,'cancelled');
-  await assert.rejects(run('job','logs','../bad'), /invalid job id/);
-});
-
-test('PUA uses the scheduler job id for queue, cancellation and accounting',linux,async t=>{
-  const {home,run,env} = await host(t);
-  await run('stop');
-  const scripts = {
-    sbatch: 'test "$1" = --parsable && test "$6" = -- && test "$7" = "./batch file.sh" || exit 2; echo "412;test"',
-    squeue: 'test "$3" = 412 || exit 2; if [ ! -f "$HOME/cancelled" ]; then echo PENDING; fi',
-    scancel: 'test "$1" = 412 || exit 2; touch "$HOME/cancelled"',
-    sacct: 'test "$3" = 412 || exit 2; echo "CANCELLED|0:15"',
-  };
-  for (const [cmd,body] of Object.entries(scripts)) {
-    await writeFile(join(home,cmd),'#!/bin/sh\n'+body+'\n',{mode:0o700});
-  }
-  env.PATH = home+':'+env.PATH;
-  await run('start');
-  const job = JSON.parse(await run('job','run','--slurm','--','./batch file.sh'));
-  assert.equal(job.slurm,'412');
-  assert.equal(JSON.parse(await run('job','list'))[0].schedulerState,'PENDING');
-  await run('job','stop',job.id);
-  const [finished] = JSON.parse(await run('job','list'));
-  assert.equal(finished.state,'cancelled');
-  assert.equal(finished.exit,'0:15');
-});
-
 async function echoAgent(home, rpc) {
   const file = join(home, 'agent.cjs');
   await writeFile(file, `
@@ -156,11 +104,11 @@ test('client updates leave the Host running and Host updates wait for the last c
 
 test('PUA TUI submits a chat and reattaches through the same Hub as the owner API',linux,async t=>{
   const {home, run, bin, env, rpc} = await host(t);
-  await rpc({op:'room-list'});
+  await rpc({op:'hive-status'});
   const agent = await echoAgent(home, rpc);
   const id = agent.id;
   assert.ok(id);
-  assert.ok((await rpc({op:'room-list'})).agents.some(agent=>agent.id===id));
+  assert.ok((await rpc({op:'hive-status'})).devices[0].agents.some(agent=>agent.id===id));
   assert.match(await run('agent','list'),/Echo/);
   const chat = spawn(bin,['chat','--agent',id],{env,cwd:home});
   let out = '';
@@ -175,9 +123,7 @@ test('PUA TUI submits a chat and reattaches through the same Hub as the owner AP
   const {live} = await rpc({op:'list'});
   const attached = await rpc({op:'attach',key:live[0].key});
   assert.ok(attached.events.some(e=>e.type==='assistant.message'));
-  const room = await run('task','create','--lead',id,'verify');
-  assert.ok((await run('task','show',room)).includes('verify'));
-  await run('task','stop',room);
+  await assert.rejects(run("task","list")); await assert.rejects(run("job","list"));
 });
 
 test('SSH progress animates only the current line and stops on failure', async t => {
@@ -276,6 +222,28 @@ test('host add and connect reuse a running SSH host without uploading it again',
   assert.match(stopped.stderr, /✓ Start PUA Host/);
   assert.doesNotMatch(stopped.stderr, /Upload/);
   assert.equal(await readFile(join(server, 'transfers'), 'utf8'), transfers);
+});
+
+test('SSH replaces a stale running Host with the same client protocol before using Hive', linux, async t => {
+  const { home, server, env, run } = await sshLab(t);
+  const source = join(home, 'old');
+  await cp(join(cli, '../..'), source, { recursive: true });
+  const serverFile = join(source, 'lib/server.js');
+  await writeFile(serverFile, (await readFile(serverFile, 'utf8')).replace('build, hostBuild, program:', 'build, program:'));
+  await exec(process.execPath, [join(source, 'bin/pua.js'), 'start'], { env: { ...env, HOME: server } });
+  const data = join(server, '.pua/agents');
+  const before = await findHost(data);
+  assert.equal(before.hostBuild, undefined);
+  const result = await run('host', 'add', 'lab');
+  assert.match(result.stderr, /Wait for PUA Host upgrade/);
+  const after = await findHost(data);
+  assert.equal(before.client, after.client);
+  assert.notEqual(before.pid, after.pid);
+  assert.equal(after.hostBuild, (await findHost(join(home, '.pua/agents'))).hostBuild);
+  const link = await connect('lab', await findHost(join(home, '.pua/agents')));
+  try {
+    assert.ok((await link.call({ op: 'hive-status' })).devices[0].id);
+  } finally { link.close(); }
 });
 
 test('foreground Hive distinguishes failed SSH, bad greetings and a lost established link', linux, async t => {

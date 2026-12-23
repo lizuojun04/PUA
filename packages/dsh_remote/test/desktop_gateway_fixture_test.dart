@@ -1,6 +1,3 @@
-// The shared vectors the JavaScript host is built and checked against
-// (runtime/tests/fixtures/gateway/v1.json).
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';

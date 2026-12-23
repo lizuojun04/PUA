@@ -69,7 +69,6 @@ Future<ui.Image> renderCover(ui.Image input) async {
 }
 
 void main() {
-  // The first three cases preserve the independent review's exact counterexamples.
   for (final dimensions in [(1024, 64), (64, 1024), (64, 64), (2048, 128), (128, 2048), (2049, 129), (129, 2049)]) {
     testWidgets('cover preserves visible stripe detail for ${dimensions.$1}x${dimensions.$2}', (tester) async {
       await tester.runAsync(() async {
@@ -386,8 +385,6 @@ void main() {
           } else {
             expect(dw, inInclusiveRange(boxW, w), reason: reason);
             expect(dh, inInclusiveRange(boxH, h), reason: reason);
-            // Check the exact rational inequalities against the real codec result,
-            // rather than duplicating the implementation's division expression.
             final widthAnchored = dw == boxW && (dh - 1) * w < h * boxW && h * boxW <= dh * w;
             final heightAnchored = dh == boxH && (dw - 1) * h < w * boxH && w * boxH <= dw * h;
             expect(widthAnchored || heightAnchored, isTrue, reason: '$reason must round only the other axis by <1px');

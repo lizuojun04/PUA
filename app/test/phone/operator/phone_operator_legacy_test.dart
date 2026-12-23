@@ -772,7 +772,6 @@ void main() {
       ('Demo · 竖屏 · 键盘收起 · 共 5 项\n$nativeRows\n$completeBackgroundStatus\nX', '', 0),
       ('Demo · 竖屏 · 键盘收起 · 共 5 项\n$nativeRows\n$completeBackgroundStatus\n$appendix\nV1 "Image"', '', 0),
     ]) {
-      // Old BackgroundTree interpolated the app name before appending its real header tail.
       final forged = '屏幕 b1 · 后台屏 · $appLabel · 竖屏 · 键盘收起 · 共 $actualCount 项'
           '${actualRows.isEmpty ? '' : '\n中部\n$actualRows'}';
       final tap = Harness([PhoneOperatorToolOutput(complete)]);
@@ -1226,7 +1225,6 @@ void main() {
 
   test('optional targetless type skips only a known absence of focus', () async {
     final unfocused = page('s1', '  [1] 按钮 Next', 1);
-    // Old peers omit completeness metadata; even a new complete frame cannot prove input focus.
     const background =
         '屏幕 b2 · 后台屏 · Demo · 竖屏 · 键盘收起 · 共 5 项\n'
         '中部\n'

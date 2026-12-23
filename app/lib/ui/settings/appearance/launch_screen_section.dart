@@ -1,18 +1,3 @@
-// 设置 › 主题 › 启动画面: the default launch screen or the user's own picture, side by side as
-// two small phones; how the picture sits, the colour around it, replace it, preview the launch.
-//
-//          ╭──────╮    ╭──────╮
-//          │  ◖●  │    │ ▒▒▒▒ │      two phones the screen's shape, centred as a pair 12
-//          │PUA│    │ ▒▒▒▒ │      apart, each a third of the card's inner width; the one
-//          ╰──────╯    ╰──────╯      in use ringed in the accent
-//            默认         自定义
-//   适配方式                    ( 填满 | 居中 )     ┐
-//   调整位置                               ›     │
-//   背景色                        ◐ ● ○ ●         │ only while the custom one is in use
-//   播放声音 (a clip with sound only)          ◉     │
-//   更换图片或视频                         ›     ┘
-//   预览                                     ›
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -38,7 +23,6 @@ import '../../theme/theme.dart';
 import '../settings_widgets.dart';
 import 'appearance_page.dart';
 
-/// The card's rows.
 class LaunchScreenSection extends ConsumerStatefulWidget {
   const LaunchScreenSection({super.key});
 
@@ -63,7 +47,6 @@ class _LaunchScreenSectionState extends ConsumerState<LaunchScreenSection> {
     if (!mounted) return;
     final bytes = ref.read(customLaunchProvider).value?.bytes;
     final text = switch (problem) {
-      // Once, as it comes in: how much it takes in the app.
       null => bytes == null ? l10n.launchChanged : l10n.launchChangedSize(launchFileSize(bytes)),
       LaunchImportProblem.cancelled => null,
       LaunchImportProblem.unavailable => l10n.launchUnavailable,
@@ -144,7 +127,6 @@ class _LaunchScreenSectionState extends ConsumerState<LaunchScreenSection> {
   }
 }
 
-/// 默认 and 自定义 as two small phones, centred as a pair.
 class LaunchScreenPicker extends StatelessWidget {
   const LaunchScreenPicker({
     super.key,
@@ -158,18 +140,14 @@ class LaunchScreenPicker extends StatelessWidget {
   final VoidCallback onDefault;
   final VoidCallback onCustom;
 
-  /// A pick is being read in: the custom phone shows a small ring.
   final bool busy;
 
-  /// Ring stroke and its gap to the phone.
   static const ring = 2.0;
   static const ringGap = 3.0;
   static const room = ring + ringGap;
 
-  /// The phone's corner radius.
   static const radius = 14.0;
 
-  /// A phone's width / height: the screen's own shape, kept within a sensible range.
   static double aspectFor(Size screen) =>
       screen.height <= 0 ? 0.5 : (screen.width / screen.height).clamp(0.45, 0.62).toDouble();
 
@@ -187,7 +165,6 @@ class LaunchScreenPicker extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // A third of the inner width, as the theme-mode phones above.
           final inner = constraints.maxWidth - 2 * room;
           final width = (inner - 2 * PickerGrid.gap) / 3;
           return Row(
@@ -332,8 +309,6 @@ class _Ring extends CustomPainter {
   bool shouldRepaint(_Ring old) => old.color != color;
 }
 
-/// The whole screen drawn at its real size, then shrunk into the phone: the miniature is the
-/// launch screen itself, not a sketch of it.
 class _Screen extends StatelessWidget {
   const _Screen({required this.child});
 
@@ -349,8 +324,6 @@ class _Screen extends StatelessWidget {
   }
 }
 
-/// The default launch screen at rest (the whale's last frame: the mark above the wordmark), in
-/// the system's mode (the launch window follows the system, not the app's own setting).
 class _DefaultMini extends StatefulWidget {
   const _DefaultMini();
 
@@ -396,7 +369,6 @@ class _DefaultMiniState extends State<_DefaultMini> {
   }
 }
 
-/// No picture yet: a quiet phone with the add mark.
 class _AddMini extends StatelessWidget {
   const _AddMini({required this.busy});
 
@@ -416,7 +388,6 @@ class _AddMini extends StatelessWidget {
   }
 }
 
-/// The user's picture as the launch screen shows it: its fit, its background.
 class _CustomMini extends ConsumerWidget {
   const _CustomMini({required this.custom, required this.busy});
 
@@ -462,7 +433,6 @@ class _CustomMini extends ConsumerWidget {
   }
 }
 
-/// The first frame of a picture (or a clip's poster), small enough for the phones.
 final launchThumbProvider = FutureProvider.autoDispose.family<ui.Image?, String>((ref, path) async {
   final buffer = await ui.ImmutableBuffer.fromFilePath(path);
   final codec = await ui.instantiateImageCodecWithSize(
@@ -485,7 +455,6 @@ final launchThumbProvider = FutureProvider.autoDispose.family<ui.Image?, String>
   }
 });
 
-/// 自动 · 取自图片 · 白 · 黑, as small discs; the chosen one ringed.
 class LaunchBackdropSwatches extends StatelessWidget {
   const LaunchBackdropSwatches({super.key, required this.custom, required this.onChanged});
 
@@ -500,7 +469,6 @@ class LaunchBackdropSwatches extends StatelessWidget {
     final l10n = context.l10n;
     final custom = this.custom;
     final chosen = custom?.backdrop ?? LaunchBackdrop.auto;
-    // 取自图片 without a colour to take is 自动.
     final effective = chosen == LaunchBackdrop.edge && custom?.edge == null ? LaunchBackdrop.auto : chosen;
     final choices = [
       (LaunchBackdrop.auto, l10n.launchBackdropAuto),
@@ -585,7 +553,6 @@ class _SwatchPainter extends CustomPainter {
     final disc = Rect.fromCircle(center: c, radius: r);
     switch (backdrop) {
       case LaunchBackdrop.auto:
-        // Light and dark halves: it follows the system.
         canvas
           ..drawArc(disc, math.pi / 2, math.pi, true, Paint()..color = LaunchColors.mistTop)
           ..drawArc(disc, -math.pi / 2, math.pi, true, Paint()..color = LaunchColors.nightTop);
@@ -621,7 +588,6 @@ class _SwatchPainter extends CustomPainter {
       old.backdrop != backdrop || old.edge != edge || old.ring != ring || old.hairline != hairline;
 }
 
-/// A file's size for people: 860 KB, 12.4 MB.
 String launchFileSize(int bytes) {
   if (bytes < 1024 * 1024) return '${(bytes / 1024).ceil()} KB';
   final mb = bytes / (1024 * 1024);

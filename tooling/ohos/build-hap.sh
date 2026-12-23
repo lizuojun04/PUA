@@ -1,23 +1,8 @@
 #!/usr/bin/env bash
-# Builds the HarmonyOS HAP from app/ohos with oh-flutter.
-#
 #   FLUTTER_OHOS=/path/to/flutter-ohos/bin/flutter \
 #   DSH_OHOS_NATIVE_LIBS=/path/to/hap-libs/arm64-v8a DSH_NODE_HEADERS=/path/to/node-v24.22.1/src \
 #   DSH_OHOS_RUNTIME=/path/to/dsh-runtime-rawfile.zip \
-#     tooling/ohos/build-hap.sh [--debug]
-#
-# The OHOS plugin overrides apply only for this run: pubspec_overrides.yaml and
-# the lock file it changes are put back on exit, so the Android graph stays as it
-# was. The host needs oh-flutter's AOT tools, published for macOS arm64 only so far
-# (see app/ohos/README.md), plus hvigor and ohpm from HarmonyOS Command Line Tools.
-#
-# The Node-side native libraries come from runtime/ohos/native/build-hap-libs.py and are placed only for this run.
-# The runtime is one Stored dsh-runtime/runtime.zip, which the app streams from rawfile; it is never expanded here.
-# tooling/ohos/patch_framework.py changes a few framework branches in the SDK itself, and leaves them: only ohos takes them.
-# A release build uses the embedding from tooling/ohos/prepare-pasteboard.py: it stands in for the SDK's HAR for
-# this run, since flutter_tools and flutter-hvigor-plugin both read that one path, and goes back on exit.
-# hvigor builds libdsh_host.so itself, against the placed libnode, through entry/src/main/cpp/CMakeLists.txt.
-set +x  # Signing environment values must never be traced.
+set +x
 set -euo pipefail
 
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../app" && pwd)"
@@ -43,7 +28,6 @@ fi
 DISTRIBUTION_HELPER="$APP/../tooling/ohos/hap-distribution.py"
 SIGN_KEYS=(DSH_OHOS_SIGN_KEYSTORE DSH_OHOS_SIGN_CERTIFICATE DSH_OHOS_SIGN_PROFILE DSH_OHOS_SIGN_KEY_ALIAS
            DSH_OHOS_SIGN_KEY_PASSWORD DSH_OHOS_SIGN_STORE_PASSWORD DSH_OHOS_SIGN_TOOL)
-# Keep credentials in this shell; only the signing helper inherits them.
 export -n "${SIGN_KEYS[@]}"
 signing_python() ( export "${SIGN_KEYS[@]}"; python3 -I -B "$DISTRIBUTION_HELPER" "$@"; )
 if [[ "$SIGN" == 1 ]]; then
@@ -55,13 +39,11 @@ RUNTIME="${DSH_OHOS_RUNTIME:?Set DSH_OHOS_RUNTIME to the zip from runtime/ohos/p
 RUNTIME="$(cd "$(dirname "$RUNTIME")" && pwd)/$(basename "$RUNTIME")"
 [[ -f "$RUNTIME" ]] || { printf 'Missing runtime zip: %s\n' "$RUNTIME" >&2; exit 1; }
 PREBUILT=(libnode.so libdsh_flock.so libdsh_require_builtin.so)
-# Optional Python is one complete signed pair; never copy arbitrary extra libraries.
 if [[ -f "$NATIVE_LIBS/libdsh_python.so" || -f "$NATIVE_LIBS/libpython3.14.so" ]]; then
   PREBUILT+=(libdsh_python.so libpython3.14.so)
 fi
 if [[ -f "$NATIVE_LIBS/libdsh_linux.so" ]]; then PREBUILT+=(libdsh_linux.so); fi
 if [[ -f "$NATIVE_LIBS/libdsh_workspace_grants.so" ]]; then PREBUILT+=(libdsh_workspace_grants.so); fi
-# Image is an explicit optional product library; SDK dependencies remain system libraries.
 if [[ -f "$NATIVE_LIBS/libdsh_image_codec.so" ]]; then PREBUILT+=(libdsh_image_codec.so); fi
 for lib in "${PREBUILT[@]}"; do
   [[ -f "$NATIVE_LIBS/$lib" ]] || { printf 'Missing native library: %s\n' "$NATIVE_LIBS/$lib" >&2; exit 1; }
@@ -93,7 +75,6 @@ restore() {
 }
 trap restore EXIT
 python3 -I -B "$DISTRIBUTION_HELPER" permissions --distribution "$DISTRIBUTION" --input "$MODULE_KEPT" --output "$MODULE"
-# Signing happens outside hvigor, so neither its project model nor cache gets credentials.
 if ! python3 -I - ohos/build-profile.json5 <<'PY_UNSIGNED'
 import pathlib, re, sys
 text = pathlib.Path(sys.argv[1]).read_text()
@@ -142,7 +123,6 @@ if [[ "$MODE" == --release ]]; then
   ENGINE_KEPT="$ENGINE_HAR.dsh-upstream"
   mv "$ENGINE_HAR" "$ENGINE_KEPT"
   cp "$PREPARED/out/flutter_embedding_release.har" "$ENGINE_HAR"
-  # ohpm keeps a file dependency by path and version, so an older install would hide the swap.
   rm -rf ohos/oh_modules ohos/entry/oh_modules ohos/oh-package-lock.json5
 else
   printf 'build-hap: %s has no pinned fixes, paste and haptics stay upstream\n' "$MODE" >&2
@@ -157,15 +137,11 @@ python3 -I -B "$APP/../tooling/ohos/prepare-forks.py" \
 "$FLUTTER" pub get
 python3 -I -B "$APP/../tooling/ohos/prepare-forks.py" \
   --verify-package-config "$APP/.dart_tool/package_config.json" --output "$APP/ohos/.vendor/forks"
-# No icon tree shaking: oh-flutter's const_finder fails on its own Dart ("Invalid SDK hash").
-# ENABLE_FLEX_OVERFLOW: oh-flutter's release-only strategy shrinks the whole app's
-# device pixel ratio when a Column overflows. Android clips the overflow and carries on.
 "$FLUTTER" build hap "$MODE" --target-platform ohos-arm64 --no-tree-shake-icons --dart-define=ENABLE_FLEX_OVERFLOW=false
 python3 -I -B "$APP/../tooling/ohos/prepare-forks.py" \
   --verify-package-config "$APP/.dart_tool/package_config.json" --output "$APP/ohos/.vendor/forks" --after-build
 python3 -I -B "$APP/../tooling/ohos/prepare-forks.py" --verify-installed "$APP/ohos"
 if [[ "$MODE" == --release ]]; then
-  # What ohpm installed is what hvigor compiled.
   python3 -I - "$APP/../tooling/ohos/embedding-fixes/pasteboard-settlement.json" > "$PREPARED/fix-outputs.tsv" <<'PY_EMBEDDING_FIXES'
 import json, sys
 for fix in json.load(open(sys.argv[1]))['fixes']:

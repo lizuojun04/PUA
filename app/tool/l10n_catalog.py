@@ -205,7 +205,6 @@ def make_plan(current, previous, locale, state=None):
             translation_queue.append({'key': key, 'reason': 'missing', **now[key]})
         elif freshness[key] == 'stale':
             request = {'key': key, 'reason': 'source-changed', **now[key]}
-            # These are local workflow declarations, not authenticated approvals.
             if entry['locked'] or entry['review'] == 'human-reviewed':
                 review_queue.append(request)
             else:
@@ -222,7 +221,6 @@ def make_plan(current, previous, locale, state=None):
 
 
 def write_new_json(path, value):
-    # Encode before exclusive creation so encoding errors cannot leave a file.
     encoded = (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + '\n').encode('utf-8')
     target = Path(path)
     created = False

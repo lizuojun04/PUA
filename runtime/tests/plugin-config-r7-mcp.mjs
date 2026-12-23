@@ -1,7 +1,5 @@
-// Synthetic stdio MCP peer: initialization and empty discovery only, no tools.
 import {createInterface} from 'node:readline';
 import {appendFileSync,readFileSync} from 'node:fs';
-// /proc may belong to the outer PID namespace; record its own canonical identity.
 const stat=readFileSync('/proc/self/stat','utf8');
 const fields=stat.slice(stat.lastIndexOf(') ')+2).split(' ');
 const procPid=Number(stat.slice(0,stat.indexOf(' ')));

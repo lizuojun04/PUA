@@ -1,4 +1,3 @@
-// Actual ETS handlers + real Linux FS/native opener. HMS panels and grants are fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fsp from 'node:fs/promises';
@@ -106,7 +105,7 @@ test('detached engine receives unavailable while real panel continues to block t
   assert.equal((await f.call(next.outgoing, 'share', { text: 'no stale ability' }).done).error, 'no_ability');
   f.plugin.onAttachedToAbility(next.ability);
   assert.equal((await f.call(next.outgoing, 'share', { text: 'new' }).done).error, 'busy');
-  f.plugin.onDetachedFromEngine(f.engine); // late old detach must not retire next engine
+  f.plugin.onDetachedFromEngine(f.engine);
   const oldCalls = []; stale.onMethodCall({ method: 'share' }, { success: value => oldCalls.push(value) });
   assert.deepEqual(oldCalls, [UNAVAILABLE]);
   f.panels[0].emit('shareCompleted', success('late')); f.panels[0].emit('dismiss');
@@ -407,7 +406,7 @@ test('delivered staging survives result events and old completed batches are bou
     const panel = f.panels[i], copy = decodeURIComponent(panel.data.records[0].uri.slice('file://io.dsh.app'.length));
     copies.push(copy); panel.emit('shareCompleted', success('SystemShare_SaveAsFile')); panel.emit('dismiss'); await call.done;
     assert.equal(await fsp.readFile(copy, 'utf8'), 'immutable');
-    await fsp.utimes(join(copy, '..'), i + 1, i + 1); // deterministic old-slot order, no sleep
+    await fsp.utimes(join(copy, '..'), i + 1, i + 1);
   }
   assert.equal((await fsp.readdir(f.app.filesDir + '/dsh-share-out')).length, 5);
   await assert.rejects(fsp.stat(copies[0]), { code: 'ENOENT' });
@@ -576,8 +575,6 @@ test('consumed acknowledges completion despite original best-effort unlink failu
   assert.equal((await consume(f, event).done).value, false);
   f.change({ beforeUnlink: undefined });
   await fsp.utimes(join(event.files[0].path, '..'), 1, 1);
-  // Four further consumed residues plus a new allocation exercise the original
-  // storage prune. No new cleanup API or production deletion rule is introduced.
   for (let i = 0; i < 5; i++) {
     const other = await incomingFile(f, 'residue-' + i);
     f.change({ beforeUnlink: async path => { if (path === other.files[0].path) throw new Error('controlled residue'); } });

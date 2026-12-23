@@ -6,16 +6,10 @@ import 'android_features.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
 
-/// How 语音输入 listens. [deepseek]: DeepSeek's recognizer (the signed-in account or
-/// the API key); [cloud]: an OpenAI-compatible service set up in 设置 › 语音; auto
-/// uses DeepSeek's when someone can pay for it, else as before.
 enum VoiceMode { auto, deepseek, system, engine, cloud }
 
-/// [mode] as it works on HarmonyOS's own engine, which has no voice model: one
-/// chosen for a remote host's recognizer is automatic here.
 VoiceMode voiceModeOnHarmonyLocal(VoiceMode mode) => mode == VoiceMode.engine ? VoiceMode.auto : mode;
 
-/// HarmonyOS, talking to its own engine, which has no voice model.
 final harmonyLocalVoiceProvider = Provider<bool>(
   (ref) => ref.watch(operatingSystemProvider) == 'ohos' && ref.watch(activeHostProvider).isLocal,
 );
@@ -27,11 +21,9 @@ class VoiceSettingsController extends Notifier<VoiceMode> {
   DshClient? _remote;
   ProviderSubscription<AsyncValue<HostConnection?>>? _hostChanges;
 
-  // A phone/SSH preference is not permission to send audio to a Remote Host.
   bool allowsRemote(DshClient client) =>
       ref.mounted && identical(client, _remote) && identical(client, ref.read(activeConnectionProvider).value?.client);
 
-  // Explicitly selecting this Host can replace an inherited engine preference.
   @override
   bool updateShouldNotify(VoiceMode previous, VoiceMode next) => previous != next || next == VoiceMode.engine;
 
@@ -49,7 +41,6 @@ class VoiceSettingsController extends Notifier<VoiceMode> {
       _saved = VoiceMode.values.firstWhere((mode) => mode.name == stored, orElse: () => VoiceMode.auto);
       state = _saved;
     } catch (_) {
-      // Unreadable preferences: stay on auto for this run.
     }
   }
 
@@ -63,8 +54,6 @@ class VoiceSettingsController extends Notifier<VoiceMode> {
     if (!ref.mounted) return;
     if (remote != null && mode == VoiceMode.engine) {
       if (!identical(ref.read(activeConnectionProvider).value?.client, remote)) return;
-      // Even a weak listener registers a connection for ref.exists. Tavern
-      // must not start the local runtime just by checking microphone settings.
       _hostChanges ??= ref.listen(activeConnectionProvider, (_, next) {
         if (!identical(next.value?.client, _remote)) {
           _clearRemote();

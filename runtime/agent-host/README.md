@@ -1,6 +1,6 @@
 # PUA 主机服务与命令行
 
-手机、电脑、服务器各自拥有 Agent、工作区和授权。每个任务都有自己的主代理，同一台主机在另一个任务里可以承担协作角色。普通 SSH 连接只接入选中的主机，跨主机合作需要单独启用蜂巢或显式建立连接。
+手机、电脑和服务器各自管理 Agent、工作区和授权。Hive 汇总已连接主机上的 Agent 状态。
 
 ## 无 root 安装
 
@@ -32,7 +32,7 @@ pua attach --agent codex --session SESSION_ID
 
 ## 多端使用
 
-同一用户、同一数据目录只运行一个 PUA Host。直接运行 `pua` 或 `pua --host qh01`，也可以在手机和电脑上连接同一台服务器。分别打开同一个会话就能看到正在进行的回复、工具活动和审批。各窗口可独立切换会话、编辑草稿、查看历史。关闭窗口不会中断任务。停止主机服务会结束它管理的 Agent 进程。独立后台任务和 Slurm 作业有各自的生命周期。
+同一用户、同一数据目录只运行一个 PUA Host。直接运行 `pua` 或 `pua --host qh01`，也可以在手机和电脑上连接同一台服务器。分别打开同一个会话就能看到正在进行的回复、工具活动和审批。各窗口可独立切换会话、编辑草稿、查看历史。关闭窗口不会中断任务。停止主机服务会结束它管理的 Agent 进程。
 
 Linux 桌面端选择 OpenSSH 并使用相同别名时，多个窗口和 TUI 共用主机服务管理的 SSH 连接。已配对电脑通过已有的配对链路访问。手机及使用密码或私钥的客户端自行建立 SSH 隧道，任务仍在目标主机运行。联机查看同一会话无需 tmux。
 
@@ -60,12 +60,12 @@ pua restore lab
 | 阅读 | PgUp、PgDn、Ctrl+N/P 或滚轮浏览，Esc 恢复跟随，Ctrl+T 展开工具输出。`/files` 预览文本、Markdown、代码和图片，`/diff` 查看 Git 差异。PDF、视频需要本地图形查看器 |
 | 交接 | `/fork` 分支，`/handoff` 选择交接内容和接收 Agent，检查生成的草稿后按 Enter 发送。`/export` 导出到当前主机的新文件 |
 | 管理 | `/agents`、`/login`、`/channel`、`/model`、`/permissions`、`/mcp`、`/skills` 和 `/instructions`。模型、权限与登录方式由各 Agent 提供 |
-| 任务 | `!命令` 在所选工作区执行短命令，`/jobs` 运行后台 Shell 或 Slurm 任务，`/logs` 查看日志，`/hive` 为任务选主代理与协作者 |
+| 命令与状态 | `!命令` 在所选工作区执行短命令，F2 → Hive 或 `/hive` 查看各主机的 Agent 状态 |
 | 偏好 | `/profile` 保存或切换主机、Agent、目录和模型组合。`/settings` 设置启动方式、主题、快捷键、鼠标和 tmux 标题。更换渠道影响该主机上该 Agent 的后续会话 |
 
 两侧栏默认收起。按 F2 或输入 `/sessions` 开关左侧会话栏，按 F3 或输入 `/details` 开关右侧详情栏。宽屏可同时展开，窄窗优先显示当前操作的侧栏。Tab 按左栏、主对话、右栏的顺序切换焦点，跳过已收起的栏目。Shift+Tab 反向切换，切换时保留草稿。侧栏使用 `j/k` 上下移动，`g/G` 跳到首尾，`h` 或 Esc 返回。按 `/` 搜索会话或筛选子菜单。输入框中可正常输入这些字符。
 
-F2 左栏依次显示主机、Menu、已安装的 Agent、工作目录、新对话和当前 Agent 的历史。Enter 选择 Agent，按 `l` 或点击登录方式打开该 Agent 的登录、模型渠道和启动参数。Menu 可进入主机、会话、任务和设置等操作，无须输入斜杠命令。F3 直接显示 Info，包含用时、步数、文件变更、上下文用量和 Agent 配置。用 `j/k` 切换 Info 和 Trajectory，按 Enter 查看完整内容。`/resume` 仍可跨 Agent 查看按 Agent、路径、标题分列的会话。各窗口复用主机内存中的会话索引，后台刷新期间仍可操作。
+F2 左栏依次显示主机、Hive、Menu、已安装的 Agent、工作目录、新对话和当前 Agent 的历史。Enter 选择 Agent，按 `l` 或点击登录方式打开该 Agent 的登录、模型渠道和启动参数。Menu 可进入主机、会话、任务和设置等操作，无须输入斜杠命令。F3 直接显示 Info，包含用时、步数、文件变更、上下文用量和 Agent 配置。用 `j/k` 切换 Info 和 Trajectory，按 Enter 查看完整内容。`/resume` 仍可跨 Agent 查看按 Agent、路径、标题分列的会话。各窗口复用主机内存中的会话索引，后台刷新期间仍可操作。
 
 在 F2 的会话列表按 Enter 进入会话，按 `l` 或右方向键打开操作菜单，可重命名、置顶、分支、交给另一 Agent、归档或删除。交接后先检查草稿，再发送。Archived 中可取消归档。删除需要确认，Host 拒绝时会保留原会话。Ctrl+O 可将选中的会话放进新 tmux 窗口或分屏。
 
@@ -94,34 +94,11 @@ node runtime/agent-host/bin/pua.js
 
 F2 → Menu → Agents & connections → Hosts → Paired devices → Show pairing QR code 可让手机扫码配对。扫码会授权设备访问这台主机。按 Esc 退出可撤销未使用的邀请。
 
-F2 → Menu → Agents & connections → MCP 可管理连接器和 MCP 服务。会话中的 Session MCP servers 可查看、启停或重连 Agent 支持的服务。F2 → Menu → Jobs & collaboration → Hive 可选主代理、协作者和工作目录，查看消息、分派任务并答复问题。
+F2 → Menu → Agents & connections → MCP 可管理连接器和 MCP 服务。会话中的 Session MCP servers 可查看、启停或重连 Agent 支持的服务。
 
-## 跨主机协作
+## 跨主机状态
 
-在蜂巢中启用跨设备协作，选择参与者和任务主代理。电脑和手机可从主机切换菜单打开「蜂群后台连接」，终端可从 F2 → Menu → Jobs & collaboration → Background Hive links 打开。列表显示当前所选主机的 SSH 别名，只应连接可信主机。无界面时可在两台可信机器之间通过 SSH 建立同样的协作通道。CLI 只用已验证的 OpenSSH 配置。前台连接在退出时关闭，使用 `--background` 让主机服务持有连接。重复连接同一别名会复用已有连接。用 `pua host unlink qh01` 断开，网络断开或主机服务退出后需重新建立。
-
-```sh
-pua host link qh01 --background
-pua task list
-pua task create --lead codex --with acp:agy@HOST_ID '检查实验结果并给出建议'
-pua task show ROOM_ID
-pua task say ROOM_ID '补充对比第二组样本'
-pua task stop ROOM_ID
-```
-
-将示例 ID 替换成 `task list` 中列出的完整标识。主代理可以带 `@HOST_ID`。建议从工作区所在的服务器创建任务，指定 `--cwd`，其他机器在各自的目录中工作。协作通道只传输蜂巢协议允许的内容。文件系统、模型凭据和个人会话不自动同步。跨机交接期间需要保持连接，SSH 中断后可重新建立。
-
-## 长任务
-
-```sh
-pua --host qh01 job run --name train --cwd /path/to/project -- python train.py
-pua --host qh01 job list
-pua --host qh01 job logs JOB_ID
-pua --host qh01 job stop JOB_ID
-pua --host qh01 job run --slurm -- ./batch.sh
-```
-
-任务按参数执行，管道等 shell 语法请显式使用 `sh -c`。日志预览为末尾 64 KiB，完整文件在服务器 `~/.pua/agents/jobs/JOB_ID.log`。后台进程独立于终端和 AgentHub。系统重启或集群退出时清理进程会终止普通后台任务。使用 Slurm 时须提供 sbatch 脚本，作业生命周期由集群管理。用户级 systemd 可用时可通过 `pua server autostart on` 配置主机服务自启。
+使用 `pua host link qh01` 连接可信主机。用 `pua host link qh01 --background` 让 Host 保持连接，`pua host unlink qh01` 断开。打开 Hive 查看各台设备上哪些 Agent 空闲、工作中或等待输入。
 
 ## 服务
 

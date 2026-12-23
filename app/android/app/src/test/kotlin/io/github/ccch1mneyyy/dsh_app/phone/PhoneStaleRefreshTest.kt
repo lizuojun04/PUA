@@ -4,7 +4,6 @@ import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core/worker/safety flow; fake driver, not an Android stub. */
 class PhoneStaleRefreshTest {
     private class Fixture : AutoCloseable {
         val tasks = PhoneTasks()

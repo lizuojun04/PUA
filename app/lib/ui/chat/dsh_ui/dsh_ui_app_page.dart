@@ -1,7 +1,3 @@
-// A mini app full screen: the card's own WebView (state and all), every
-// gesture its own, any orientation. Closing hands the WebView back to the
-// card once this page is gone.
-
 import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -26,10 +22,8 @@ final _fullGestures = <Factory<OneSequenceGestureRecognizer>>{
   Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
 };
 
-/// The reply the app is in, as its card saw it when full screen opened.
 typedef DshAppReply = ({String sessionId, String messageId, DshUiState state, DshUiSend? send});
 
-/// [DshAppReply] of the scope around [context], if any.
 DshAppReply? dshAppReplyOf(BuildContext context) {
   final scope = DshUiScope.maybeOf(context);
   if (scope == null) return null;
@@ -39,11 +33,8 @@ DshAppReply? dshAppReplyOf(BuildContext context) {
 class DshAppPage extends StatefulWidget {
   const DshAppPage({super.key, required this.session, this.reply});
 
-  /// Already in full screen ([DshAppSession.beginFullscreen]); this page
-  /// ends it.
   final DshAppSession session;
 
-  /// Where 「让 AI 修复」 goes, and whether it can yet.
   final DshAppReply? reply;
 
   static Route<void> route(DshAppSession session, {DshAppReply? reply}) => MaterialPageRoute<void>(
@@ -60,11 +51,6 @@ class _DshAppPageState extends State<DshAppPage> {
   Widget? _web;
   WebViewController? _webFor;
 
-  /// The reply can be answered (it finished, nothing came after). The chat
-  /// under this page doesn't rebuild while covered (its consumers pause), so
-  /// for a DSH chat the page follows the reply itself: opened while it was
-  /// still being written, the fix turns on once it is done. Elsewhere (a DS
-  /// Bot, a preview) it stays as it was when the page opened.
   late bool _canAnswer = widget.reply?.state.canAnswer ?? false;
   ProviderSubscription<ChatState>? _chat;
 
@@ -76,8 +62,6 @@ class _DshAppPageState extends State<DshAppPage> {
     _session
       ..addListener(_changed)
       ..host = (() => mounted ? context : null);
-    // Taken over while the App is away (a frame already on its way): it
-    // wakes when the App comes back ([_lifecycle]'s onShow).
     if (switch (WidgetsBinding.instance.lifecycleState) {
       AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => false,
       _ => true,
@@ -135,8 +119,6 @@ class _DshAppPageState extends State<DshAppPage> {
     _chat?.close();
     _lifecycle.dispose();
     final session = _session..removeListener(_changed);
-    // This page's WebViewWidget goes in this frame: the card may show the
-    // WebView again from the next.
     WidgetsBinding.instance.addPostFrameCallback((_) => session.endFullscreen());
     WidgetsBinding.instance.ensureVisualUpdate();
     super.dispose();
@@ -171,8 +153,6 @@ class _DshAppPageState extends State<DshAppPage> {
       value: dshSystemOverlay(theme.brightness),
       child: Scaffold(
         backgroundColor: theme.colorScheme.surface,
-        // The page colour runs under the system bars and a side cutout; the
-        // header and the app stay clear of them.
         body: Padding(
           padding: EdgeInsets.fromLTRB(padding.left, padding.top, padding.right, padding.bottom),
           child: Column(

@@ -1,8 +1,3 @@
-// ST message/swipe/branch semantics: public/script.js ensureSwipes,
-// syncMesToSwipe, syncSwipeToMes, saveChat; public/scripts/bookmarks.js
-// createBranch/createNewBookmark, SillyTavern 1.19.0 (AGPL-3.0), commit
-// 7e8663cd9c184a550b37238218bdd32c6efc68e9. Message variables[] are mapped
-// from docs/design/roleplay.md; no JS-Slash-Runner source is used.
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
@@ -24,15 +19,12 @@ final class ChatJsonlImportResult {
   final List<String> notices;
 }
 
-/// An owned, validated batch which has not yet written anything to SQLite.
 final class ChatJsonlImportPlan {
   const ChatJsonlImportPlan._(this._groups, this._notices);
   final List<({_ImportTree tree, List<StoredChatImportNode> nodes})> _groups;
   final List<String> _notices;
 }
 
-// Keep isolate closures here: their only captured state is sendable data,
-// never a codec clock callback, engine, store, file queue or open connection.
 Future<List<StChatDocument>> _decodeChatFilesInWorker(List<TavernChatFile> files) =>
     Isolate.run(() => [for (final file in files) StChatDocument.decode(file.fileName, file.bytes)]);
 
@@ -87,7 +79,6 @@ ChatJsonlImportPlan _prepareChatImport(Iterable<StChatDocument> documents, DateT
   ], notices);
 }
 
-/// A physical metadata carrier, not a node-selection or generation identity.
 enum ChatJsonlMetadataCarrier { root, sources, files }
 
 final class ChatJsonlMetadataSource {
@@ -97,12 +88,9 @@ final class ChatJsonlMetadataSource {
   final String? sourceFile;
   final int? fileIndex;
 
-  /// Includes the actual files-array slot; no delimiter can alias a raw key.
   String get identity => jsonEncode([carrier.name, sourceFile, fileIndex]);
 }
 
-/// Imports only the supplied same-character batch. Filenames are labels, not
-/// paths to read. Every document is validated before the single DB transaction.
 final class ChatJsonlCodec {
   ChatJsonlCodec({DateTime Function()? clock, String Function()? createIntegrity})
     : _clock = clock ?? DateTime.now,
@@ -155,7 +143,6 @@ final class ChatJsonlCodec {
               'fileName': file.document.fileName,
               'header': _sourceHeader(file.document.header, keepSourceFileName: true),
               'path': [for (final node in file.path) ids[node.id]],
-              // Shared variants do not own a source row's unused array tail.
               'unusedTails': {
                 for (var index = 0; index < file.path.length; index++)
                   ids[file.path[index].id]!: _unusedMessageTails(file.document.messages[index]),
@@ -174,18 +161,12 @@ final class ChatJsonlCodec {
     return ChatJsonlImportResult(chatIds: chatIds, chatsByFile: chatsByFile, notices: plan._notices);
   });
 
-  /// Null [nodeId] means the current leaf. Source metadata is copied; a file's
-  /// final variables or world-info state are never presented as the state of
-  /// an earlier node. A known null hash removes an old source-header cache.
   Map<String, Object?> metadataForNode(ChatStore store, String chatId, {String? nodeId}) {
     final chat = store.chat(chatId);
     final id = nodeId ?? chat.currentLeafId;
     return metadataForCapturedNode(store, chat, id == null ? null : store.node(chatId, id));
   }
 
-  /// Projects a fully read [chat] and a fully read [node] from that same chat.
-  /// The caller has already resolved the store boundary; null means an empty
-  /// captured path. Does not mutate either snapshot or reread its full row.
   Map<String, Object?> metadataForCapturedNode(ChatStore store, StoredChat chat, StoredNode? node) {
     if (node == null) {
       return {..._clone(chat.metadata), 'variables': _clone(chat.variables)};
@@ -194,9 +175,6 @@ final class ChatJsonlCodec {
     return metadataForState(chat, state);
   }
 
-  /// Projects a previously captured node state without looking the node up
-  /// again. Single-node deletion uses this before reparenting even children
-  /// hidden by a pending subtree deletion. Does not mutate [chat] or [state].
   Map<String, Object?> metadataForState(StoredChat chat, Map<String, Object?> state) {
     final source = state[_sourceKey];
     final header = _sourceFor(chat.metadata, source);
@@ -209,13 +187,9 @@ final class ChatJsonlCodec {
     return metadata;
   }
 
-  /// The actual source used by [metadataForState], captured with the selected
-  /// state. A stale/unmapped label falls back to root just as that reader does.
   String? metadataSourceForState(StoredChat chat, Map<String, Object?> state) =>
       metadataSourceTargetForState(chat, state).sourceFile;
 
-  /// Resolves once with the same null/current and effective-state rules as
-  /// [metadataForNode]. An empty path or an unmapped label resolves to root.
   ChatJsonlMetadataSource metadataSourceForNode(ChatStore store, String chatId, {String? nodeId}) {
     final chat = store.chat(chatId);
     final id = nodeId ?? chat.currentLeafId;
@@ -227,20 +201,12 @@ final class ChatJsonlCodec {
   ChatJsonlMetadataSource metadataSourceTargetForState(StoredChat chat, Map<String, Object?> state) =>
       _metadataSource(chat.metadata, state[_sourceKey]);
 
-  /// Reads only this captured carrier, without consulting a leaf or applying
-  /// state projections. A missing/rekeyed files slot or missing source returns
-  /// null; it never silently switches to a fallback carrier. Malformed/null
-  /// chat_metadata keeps the ordinary reader's empty-map projection.
   Map<String, Object?>? readMetadataSource(Map<String, Object?> root, ChatJsonlMetadataSource source) {
     if (source.carrier == ChatJsonlMetadataCarrier.root) return _clone(root);
     final header = _metadataSourceHeader(root, source);
     return header == null ? null : _map(header['chat_metadata']);
   }
 
-  /// Pure single-source edit for the bridge's short SQL carrier. The caller
-  /// checks current selection/source identity inside its real transaction.
-  /// Only a proven same-key/context catalogue mirror follows the delta;
-  /// unrelated headers, quarantine data and unknown keys are untouched.
   Map<String, Object?> updateMetadataSource(
     Map<String, Object?> root, {
     required String? sourceFile,
@@ -263,10 +229,6 @@ final class ChatJsonlCodec {
     final after = _clone(update(_clone(before)));
     header['chat_metadata'] = after;
     if (source.carrier == ChatJsonlMetadataCarrier.sources) {
-      // The normal importer also keeps the file's terminal header. Only its
-      // same-key, same-context mirror follows this edit; a historical context
-      // with the same label remains independent. Apply the context delta once,
-      // preserving the catalogue's variables, navigation and unknown fields.
       final own = _view(_view(result['dshgo'])[_namespace]);
       final files = own['files'];
       final beforeContext = _contextMetadata(before);
@@ -286,9 +248,6 @@ final class ChatJsonlCodec {
     return result;
   }
 
-  /// Single-page ST object at the actual commit watermark. It shares the
-  /// existing export projection/family logic without serializing a whole
-  /// JSONL document, inventing a header integrity, or changing stored values.
   Map<String, Object?> projectMessage(ChatStore store, String chatId, String nodeId) {
     final tree = _ExportTree(store, chatId, null, _createIntegrity);
     final node = tree.byId[nodeId];
@@ -581,7 +540,6 @@ final class _ExportTree {
 
   Map<String, Object?> _messageFields(StoredNode node) {
     final message = node.message;
-    // Both public projections detach the assembled row at their boundary.
     return {
       for (final entry in node.original.entries)
         if (!_messageContainers.contains(entry.key)) entry.key: entry.value,
@@ -701,8 +659,6 @@ final class _ExportTree {
       'swipes': [for (final sibling in family) _rawSwipe(sibling)],
       'swipe_info': <Object?>[for (final sibling in family) _swipeInfo(sibling)],
     };
-    // An explicit empty source tail overrides another file's original. Older
-    // catalogues and generated paths without a source row keep the fallback.
     final savedTails = unusedTails[node.message.nodeId];
     final tails = savedTails is Map<String, Object?> ? savedTails : _unusedMessageTails(node.original);
     final infoTail = tails['swipe_info'];
@@ -753,8 +709,6 @@ String _portableFileName(String value, Set<String> used) {
   }
   stem = String.fromCharCodes(stem.runes.take(100));
   String withSuffix(String suffix) {
-    // Keep the complete name within 255 UTF-8 bytes, including
-    // its extension and collision suffix. Never split a Unicode code point.
     var remaining = 255 - utf8.encode('$suffix.jsonl').length;
     final prefix = StringBuffer();
     for (final rune in stem.runes) {
@@ -921,7 +875,6 @@ final class _Variant {
         _error(file.document, number, 'Portable $key must be boolean.');
       }
     }
-    // Each swipe owns its top-level fields. StChatDocument freezes nested JSON.
     original = Map.of(raw);
     if (!isSelected && own['message'] is Map<String, Object?>) {
       original.removeWhere((key, _) => !_messageContainers.contains(key));
@@ -954,7 +907,6 @@ final class _Variant {
     name = _text(original['name']);
     final user = original['is_user'] == true;
     final roleName = own['version'] == 1 ? own['role'] : null;
-    // A portable character/system role takes precedence over the ST type hint.
     role = user
         ? TavernRole.user
         : roleName == 'narrator' || (extra['type'] == 'narrator' && roleName != 'character' && roleName != 'system')
@@ -967,8 +919,6 @@ final class _Variant {
     if (role == TavernRole.system && own['hidden'] is bool) {
       hidden = own['hidden'] as bool;
     }
-    // is_system is ST's exclusion flag. Its mapped owner is hidden, so the
-    // original JSON must not keep a sticky flag that defeats a later unhide.
     original.remove('is_system');
     final reason = extra['reasoning'];
     if (reason != null && reason is! String) {
@@ -999,8 +949,6 @@ final class _Variant {
       final parent = sourceMetadata['main_chat'] ?? file.metadata['main_chat'];
       return parent is String ? parent : _stem(_originalLabel(file.document.header, file.document.fileName));
     });
-    // The adopted historical header can differ from the file's final header.
-    // A present null marker deliberately does not fall back to either header.
     state.putIfAbsent('stChatIdHash', () => sourceMetadata['chat_id_hash']);
     final effectiveContext = _contextMetadata(sourceMetadata);
     _projectHash(effectiveContext, state);
@@ -1127,7 +1075,6 @@ final class _ImportTree {
     for (var index = 0; index < file.lines.length; index++) {
       final line = file.lines[index];
       final candidates = siblings.putIfAbsent(parent, () => []);
-      // Only earlier source rows can supply reusable swipe occurrences.
       final priorCount = candidates.length;
       final used = <String>{};
       final family = <_ImportNode>[];
@@ -1210,14 +1157,10 @@ final class _ImportTree {
       if (_canonical(oldPath) == _canonical(selectedTokens)) {
         continue;
       }
-      // ST may select another swipe or truncate an exported branch. Its actual
-      // path then wins over this file's old portable selection hints.
       for (var index = 0; index < file.path.length; index++) {
         choices[file.path[index].id] = index + 1 < file.path.length ? file.path[index + 1].id : null;
       }
     }
-    // Actual primary JSONL swipes/path win over stale extension selections
-    // when an exported file was subsequently edited by ST.
     selectedRoot = root.path.isEmpty ? null : root.path.first.id;
     for (var index = 0; index < root.path.length; index++) {
       choices[root.path[index].id] = index + 1 < root.path.length ? root.path[index + 1].id : null;
@@ -1246,8 +1189,6 @@ bool _compatible(_ImportNode node, _Variant variant) {
   final beforeHash = beforeContext['chat_id_hash'];
   final afterHash = afterContext['chat_id_hash'];
   if (beforeHash is num && afterHash is num && beforeHash == afterHash) {
-    // Integral doubles and integers denote the same ST numeric cache. Only
-    // nonzero caches make both macro engines independent of the raw identity.
     beforeContext.remove('chat_id_hash');
     afterContext.remove('chat_id_hash');
     beforeState.remove('stChatIdHash');
@@ -1396,7 +1337,6 @@ String _fileKey(String fileName, {int lineNumber = 1}) {
   if (stem.isEmpty || stem == '.' || stem == '..' || stem.contains('\u0000')) {
     throw StChatFormatException(fileName, lineNumber, 'Expected a nonempty filename.');
   }
-  // Case-insensitive labels avoid ambiguous batches from Windows exports.
   return stem.toLowerCase();
 }
 
@@ -1466,8 +1406,6 @@ Map<String, Object?> _contextMetadata(Map<String, Object?> metadata) {
   return result;
 }
 
-// Older v1 signatures included file-terminal world-info state. Compare both
-// sides through today's projection without ignoring actual configuration.
 bool _sameRuntimeContext(Object? signature, Map<String, Object?> metadata) {
   if (signature is! String) return false;
   try {
@@ -1540,9 +1478,6 @@ Map<String, Object?> _sourceHeader(Map<String, Object?> header, {bool keepSource
   return result;
 }
 
-// Per-node provenance carries configuration only. End-of-file variables,
-// navigation, integrity and the latest-inspection pointer remain in the source
-// file catalogue, never in an inactive swipe's effective state.
 Map<String, Object?> _runtimeSourceHeader(Map<String, Object?> header) {
   final result = _sourceHeader(header);
   final metadata = _map(result['chat_metadata'])

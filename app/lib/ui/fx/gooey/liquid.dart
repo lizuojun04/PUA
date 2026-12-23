@@ -13,23 +13,6 @@ import 'liquid_engine.dart';
 import 'liquid_style.dart';
 import 'liquid_transition.dart';
 
-/// 液态组:组里的 [LiquidItem] 碰到一起会像液体一样融合、分开,文字和图标照常清晰。
-///
-/// The liquid is one silhouette painted behind [child]: every [LiquidItem]
-/// below contributes a rounded rect (or a moving body with a tail, or a bowed
-/// body), the lot is blurred by [blur] and its alpha thresholded at slope
-/// [contrast] — the SVG goo filter — and [shadows] are drawn from the merged
-/// shape. Content stays crisp because it paints on top, untouched; so does the
-/// liquid's own edge, cut about one device pixel wide.
-///
-/// Size the group to hold the full travel of its items: the liquid is cut at
-/// the group's box plus about `3 × blur + filterPadding`. Items find their
-/// group by context; keep a [RepaintBoundary] from sitting between the group
-/// and an item that moves, or the liquid will not see it move.
-///
-/// Cost: a blur layer and a threshold layer, plus that pair again per shadow
-/// layer (twice per inset layer), over the group's padded box — every frame
-/// something in the group repaints. Keep groups small.
 class Liquid extends StatefulWidget {
   const Liquid({
     super.key,
@@ -41,43 +24,23 @@ class Liquid extends StatefulWidget {
     required this.child,
   });
 
-  /// Goo blur σ in px: how far apart pieces start bridging. Neighbours bridge
-  /// once it is about as large as the gap between them.
   final double blur;
 
-  /// Least alpha slope: how sharp the liquid edge is. The group steepens it as
-  /// far as the screen needs for an edge about one device pixel wide (see
-  /// [slopeFor]); the shape itself does not change with it, the threshold
-  /// crossing stays put.
   final double contrast;
 
-  /// Liquid colour; null follows the theme ([LiquidPalette.surface]).
   final Color? fill;
 
-  /// Drawn on the merged silhouette, first layer on top (CSS order).
   final List<LiquidShadow> shadows;
 
-  /// Extra room in px for pieces travelling outside the group's box.
   final double filterPadding;
 
   final Widget child;
 
-  /// The alpha intercept that keeps the threshold near the classic 18 / −7
-  /// crossing whatever the slope.
   static double interceptFor(double contrast) => ((0.5 - contrast * (5 / 12)) * 100).round() / 100;
 
-  /// The threshold slope that cuts the edge one device pixel wide, and never
-  /// below [contrast].
-  ///
-  /// The threshold crosses ½ where the blurred alpha is 5/12; across a straight
-  /// edge that alpha climbs φ(Φ⁻¹(5/12)) ≈ 0.39 per σ, so the cut edge spans
-  /// `blur / (0.39 · slope)` logical px. At the author's 18 that is one device
-  /// pixel on a 2× screen but 1.5 on a 3× one, which reads as a soft edge.
   static double slopeFor(double contrast, double blur, double devicePixelRatio) =>
       math.max(contrast, blur * devicePixelRatio / 0.39);
 
-  /// Records whether the most recent [_RenderLiquid._paintLiquid] call used the
-  /// zero-`saveLayer` static fast path (debug/test builds only).
   @visibleForTesting
   static bool debugLastPaintUsedStaticFastPath = false;
 
@@ -89,7 +52,6 @@ class _LiquidState extends State<Liquid> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_tick);
   late final LiquidEngine _engine = LiquidEngine(onActive: _wake);
 
-  // Called from the group's paint when a body starts moving.
   void _wake() {
     if (!_ticker.isActive) _ticker.start();
   }
@@ -145,21 +107,6 @@ class _LiquidScope extends InheritedWidget {
   bool updateShouldNotify(_LiquidScope oldWidget) => oldWidget.engine != engine;
 }
 
-/// A piece of a [Liquid] group (`Liquid.Item`). Its liquid is a rounded rect
-/// of the item's own painted size, corner [radius] (a large radius makes a pill,
-/// as CSS `999px` does).
-///
-/// - [LiquidEffect.morph]: the item animates [x] / [y] / [scale] itself with
-///   [transition] after [delay], liquid and content together; nearby pieces
-///   merge. Under "remove animations" it snaps.
-/// - [LiquidEffect.move] / [LiquidEffect.bend]: move the item yourself
-///   (`AnimatedPositioned`, `Transform`, a drag) — wrap the item, not its
-///   child — and the liquid follows its painted rect with [move] / [bend]
-///   physics; [x] / [y] / [scale] are ignored. Under "remove animations" the
-///   liquid stays glued to the item.
-///
-/// Give the content no opaque background where the liquid should show: the
-/// liquid is the surface. Opaque content covering its own liquid is fine.
 class LiquidItem extends StatefulWidget {
   const LiquidItem({
     super.key,
@@ -177,16 +124,12 @@ class LiquidItem extends StatefulWidget {
 
   final LiquidEffect effect;
 
-  /// Morph offset and scale (about the centre).
   final double x;
   final double y;
   final double scale;
 
-  /// Timing for [x] / [y] / [scale] changes; a retarget starts from where the
-  /// item is now and plays the full duration.
   final LiquidTransition transition;
 
-  /// Hold before a transition starts (stagger).
   final Duration delay;
 
   final MoveTuning move;
@@ -201,7 +144,6 @@ class LiquidItem extends StatefulWidget {
 class _LiquidItemState extends State<LiquidItem> with SingleTickerProviderStateMixin {
   Ticker? _ticker;
 
-  // Rendered offset and scale, and where the running transition started.
   late double _x = widget.x;
   late double _y = widget.y;
   late double _s = widget.scale;
@@ -265,8 +207,6 @@ class _LiquidItemState extends State<LiquidItem> with SingleTickerProviderStateM
       child: widget.child,
     );
     if (widget.effect != LiquidEffect.morph) return marker;
-    // T(x, y) · S(s), about the centre: CSS `translate() scale()` with the
-    // origin at the centre.
     return Transform(
       transform: Matrix4(_s, 0, 0, 0, 0, _s, 0, 0, 0, 0, 1, 0, _x, _y, 0, 1),
       alignment: Alignment.center,
@@ -301,7 +241,6 @@ class _LiquidMarker extends SingleChildRenderObjectWidget {
   }
 }
 
-/// Registers the item's box with its group while attached.
 class _RenderLiquidMarker extends RenderProxyBox {
   _RenderLiquidMarker({
     required this._engine,
@@ -393,9 +332,6 @@ class _LiquidLayer extends SingleChildRenderObjectWidget {
   }
 }
 
-/// Paints the merged silhouette (filter.tsx `GooFilterPrimitives`) under its
-/// child: outer shadow passes in reverse list order, the shape, then inset
-/// passes on top.
 class _RenderLiquid extends RenderProxyBox {
   _RenderLiquid({
     required this._engine,
@@ -454,15 +390,10 @@ class _RenderLiquid extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  // Shapes stay opaque so the goo threshold never sees a translucent edge; the
-  // fill's colour and alpha are painted over the thresholded silhouette
-  // instead. A layer's opacity lands in the colour-matrix input before the
-  // filter runs (Impeller), so a 20% fill used to be thresholded to nothing.
   final _shape = Paint();
   final _layer = Paint();
   final _isolate = Paint();
 
-  /// The goo blur, in a layer of its own under every pass (see [_shapes]).
   final _blurLayer = Paint();
   Color _fill = const Color(0xFFFFFFFF);
   set fill(Color value) {
@@ -485,16 +416,13 @@ class _RenderLiquid extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  /// Unpremultiplied alpha remap; Flutter takes the offset in 0..255.
   static ColorFilter _alpha(double slope, double intercept) => ColorFilter.matrix(<double>[
-    1, 0, 0, 0, 0, //
-    0, 1, 0, 0, 0, //
-    0, 0, 1, 0, 0, //
+    1, 0, 0, 0, 0,
+    0, 1, 0, 0, 0,
+    0, 0, 1, 0, 0,
     0, 0, 0, slope, intercept * 255,
   ]);
 
-  /// Binarises the goo before spread / inset passes: its soft fringe would
-  /// otherwise dilate into a second hairline.
   static final _binarize = _alpha(60, -29.5);
 
   static ui.ImageFilter _blurOf(double sigma) =>
@@ -505,13 +433,9 @@ class _RenderLiquid extends RenderProxyBox {
 
   List<_Pass> _build() {
     _blurLayer.imageFilter = _blurOf(_blur);
-    // Every filter below runs on shapes already blurred by [_blurLayer]: the
-    // threshold is the first step, not the blur.
     final slope = Liquid.slopeFor(_contrast, _blur, _devicePixelRatio);
     final ui.ImageFilter goo = _alpha(slope, Liquid.interceptFor(slope));
     final bin = _then(goo, _binarize);
-    // The threshold runs on the opaque shape; the fill (colour and alpha) is
-    // applied on top of the thresholded silhouette.
     _layer.imageFilter = _then(goo, ColorFilter.mode(_fill, BlendMode.srcIn));
     ui.ImageFilter morph(ui.ImageFilter src, double spread, {required bool grow}) => _then(
       src,
@@ -523,7 +447,6 @@ class _RenderLiquid extends RenderProxyBox {
     final inset = <_Pass>[];
     for (final s in _shadows) {
       if (s.inset) {
-        // The band: the silhouette minus its shrunk / offset / blurred self.
         var cut = bin;
         if (s.spread != 0) cut = morph(cut, s.spread.abs(), grow: s.spread < 0);
         if (s.blur > 0) cut = _then(cut, _blurOf(s.blur / 2));
@@ -540,7 +463,6 @@ class _RenderLiquid extends RenderProxyBox {
         var src = s.spread != 0 ? morph(bin, s.spread.abs(), grow: s.spread > 0) : goo;
         src = _then(src, ColorFilter.mode(s.color, BlendMode.srcIn));
         if (s.blur > 0) src = _then(src, _blurOf(s.blur / 2));
-        // Outer shadows reach past the silhouette's own box: their layers do too.
         final reach = math.max(s.offset.dx.abs(), s.offset.dy.abs()) + s.blur * 1.5 + math.max(0, s.spread);
         outer.add(_Pass(Paint()..imageFilter = src, s.offset, reach: reach));
       }
@@ -582,7 +504,6 @@ class _RenderLiquid extends RenderProxyBox {
     if (body != null) {
       if (body.hasTail || body.stretch != 0 || body.bending) return null;
       if (body.w <= 0 || body.h <= 0) return null;
-      // Stay on the goo filter when sharp corners would be noticeably rounded by blur.
       if (_blur > 0 && body.paintR < _blur) return null;
       return RRect.fromRectAndRadius(
         Rect.fromCenter(center: Offset(body.cx, body.cy), width: body.w, height: body.h),
@@ -679,7 +600,6 @@ class _RenderLiquid extends RenderProxyBox {
       return true;
     }());
     final passes = _passes ??= _build();
-    // The filter region: the group's box plus the goo's reach and some slack.
     final region = (Offset.zero & size).inflate((_blur * 3 + _filterPadding).ceilToDouble());
     canvas
       ..save()
@@ -699,14 +619,6 @@ class _RenderLiquid extends RenderProxyBox {
     canvas.restore();
   }
 
-  /// The silhouette through [layer]'s filter, blurred first in a layer of its
-  /// own.
-  ///
-  /// Not one composed filter: Impeller blurs a σ past about 4 device px at half
-  /// size or less and hands that small texture straight to the next filter, so
-  /// the threshold ran at half resolution and cut the edge in 2 px steps. Here
-  /// the blur lands in the full-size layer first and the threshold cuts the
-  /// edge at device resolution.
   void _shapes(Canvas canvas, Rect bounds, Paint layer, Offset shift) {
     canvas
       ..saveLayer(bounds, layer)
@@ -719,8 +631,6 @@ class _RenderLiquid extends RenderProxyBox {
   }
 }
 
-/// One filtered draw of the silhouette, shifted by [offset]; inset passes punch
-/// the [cut] copy out of it.
 class _Pass {
   _Pass(this.paint, this.offset, {this.cut, this.reach = 0});
 
@@ -728,6 +638,5 @@ class _Pass {
   final Offset offset;
   final Paint? cut;
 
-  /// How far past the filter region this pass paints.
   final double reach;
 }

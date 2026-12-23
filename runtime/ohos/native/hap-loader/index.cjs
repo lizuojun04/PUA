@@ -18,7 +18,6 @@ function load(product) {
     throw failure('ERR_OHOS_NATIVE_PRODUCT', 'This native product is not packaged for OpenHarmony');
   }
   if (loaded.has(product)) return loaded.get(product);
-  // Set only by the trusted Ark/native host, never by the Dart env map.
   const directory = process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR;
   if (typeof directory !== 'string' || !path.isAbsolute(directory) || directory.includes('\0')) {
     throw failure('ERR_OHOS_NATIVE_LIBRARY_DIRECTORY', 'The application native-library directory is unavailable');
@@ -32,8 +31,6 @@ function load(product) {
   } catch {
     throw failure('ERR_OHOS_NATIVE_LIBRARY_PATH', 'A required library is missing or outside the application library directory');
   }
-  // .so is the HAP library filename; require(.so) would parse it as JavaScript.
-  // This is an explicit call for a fixed product library, not a built-in override.
   const module = { exports: {} };
   process.dlopen(module, filename);
   const result = Object.freeze({ binding: module.exports, path: filename });

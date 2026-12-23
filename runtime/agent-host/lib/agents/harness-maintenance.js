@@ -1,26 +1,22 @@
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
-export function resting(live, peers) {
-  return live.session.status === 'idle' && !live.activeTurn && !live.cancellation && !live.claiming &&
+export function resting(live) {
+  return live.session.status === 'idle' && !live.activeTurn && !live.cancellation &&
     !live.queue.length && !live.nativePending && !live.pendingPermissions.size && !live.autoApprovedIds.size &&
-    !peers?.expects(live.key) && ![...live.submissions.values()].some(s => s.receipt.state === 'received');
+    ![...live.submissions.values()].some(s => s.receipt.state === 'received');
 }
 
-export function requireResting(lives, peers) {
+export function requireResting(lives) {
   for (const live of lives) {
-    if (!resting(live, peers))
+    if (!resting(live))
       throw new AgentError('agent-busy', 'Finish working turns, pending approvals and queued messages first.');
   }
 }
 
-// Keep the host feed and every attachment alive across a process replacement.
-// Replaying history into the feed would duplicate messages on every client.
 async function resume(live, current, receive, restore) {
   const { sessionId } = live.session.ref;
   const cwd = live.session.cwd;
-  // Codex creates its rollout only on the first turn. Never replace a saved
-  // thread or a chat with any submitted input with a blank conversation.
   let next;
   try {
     next = await live.reopen({ kind: 'resume', sessionId, cwd });

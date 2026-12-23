@@ -1,5 +1,3 @@
-// Runs in the page, before the Host's injected scripts and browser bundles.
-// Checking the Host's Node global would miss an older Android WebView.
 function installPromiseWithResolvers() {
   if (typeof Promise.withResolvers === "function") return;
   Object.defineProperty(Promise, "withResolvers", {
@@ -37,7 +35,6 @@ function installAbortSignalThrowIfAborted() {
     value: {
       throwIfAborted() {
         if (aborted.call(this)) {
-          // Older signals predate abort reasons; keep the rest of page boot usable.
           throw reason ? reason.call(this) : new DOMException("signal aborted", "AbortError");
         }
       },
@@ -58,8 +55,6 @@ function installAbortSignalTimeout() {
           throw new TypeError("AbortSignal.timeout requires an unsigned safe integer");
         }
         const controller = new AbortController();
-        // Page timers clamp to signed 32-bit delays; never turn a long deadline
-        // into an immediate abort. Even zero must wait for a timer task.
         const schedule = remaining => {
           const chunk = Math.min(remaining, 2147483647);
           setTimeout(() => {
@@ -74,9 +69,6 @@ function installAbortSignalTimeout() {
   });
 }
 
-// One native abort listener per live source, shared by all combinations.
-// Subscribers and their output controllers are still strongly retained until
-// a source aborts. Successful operations alone do not release those objects.
 function installAbortSignalAny() {
   if (typeof AbortSignal.any === "function") return;
   const hubs = new WeakMap();
@@ -115,8 +107,6 @@ function installAbortSignalAny() {
             const callback = () => {
               const reason = source.reason;
               const pending = [];
-              // Settle every group before an output observer can abort
-              // another source and steal an already selected reason.
               for (const subscriber of [...subscribers]) {
                 const abort = subscriber(reason);
                 if (abort !== undefined) pending.push(abort);

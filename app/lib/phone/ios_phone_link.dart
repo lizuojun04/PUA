@@ -1,24 +1,13 @@
-// Dart side of `dsh/phone_link` + `dsh/phone_link/events` (iOS): the setup-only channel for the
-// phone's own developer connection (CoreDevice). The native side is
-// app/ios/Runner/IOSPhoneLink.swift; its contract is tooling/ios/phone-control/UI-CONTRACT.md.
-// Everything that asks the user (how to keep the pairing record, turning the connection on,
-// downloading the disk image, restoring the clipboard) is a native dialog: nothing here answers
-// for the user.
-
 import 'package:flutter/services.dart';
 
-/// Where the pairing record is kept.
 enum PhoneLinkStorage {
-  /// The Keychain on this phone only (「记住在这台手机上」).
   device,
 
-  /// In memory until the app quits (「只用这一次」).
   session,
   none,
   unknown,
 }
 
-/// The connection's phase, as the native owner reports it.
 enum PhoneLinkPhase { idle, starting, ready, stopping, failed, faulted }
 
 final class PhoneLinkStatus {
@@ -49,58 +38,42 @@ final class PhoneLinkStatus {
     this.pasteMayHaveHappened = false,
   });
 
-  /// The developer connection switch. A saved record doesn't turn it on.
   final bool enabled;
 
-  /// The XCTest enhancement, a separate switch.
   final bool xctestEnabled;
 
-  /// This build has the native side and the phone runs iOS 17 or later. Not a connection.
   final bool buildAvailable;
 
-  /// A record is there to use. Not that pairing has been verified.
   final bool pairingPresent;
   final PhoneLinkStorage storage;
 
-  /// `OK` or a stable `ERR_PHONE_...` code for the record.
   final String pairingCode;
 
-  /// An old plain-text record from an earlier build waits to be moved.
   final bool legacyPairing;
   final PhoneLinkPhase phase;
 
-  /// The machine stage while connecting (`pairing`, `tunnel`, `services`, ...).
   final String? stage;
 
-  /// Only the checks that actually came back: `vpnReachable`, `pairingVerified`, `lockdownReady`,
-  /// `ddiMounted`.
   final Map<String, bool> checks;
   final String connectionCode;
 
-  /// When the last check ran, and what it found. A settings check stops its connection when done,
-  /// so this is what stays on the page.
   final DateTime? lastCheck;
   final PhoneLinkPhase? lastCheckPhase;
   final Map<String, bool> lastCheckChecks;
   final Map<String, bool> lastCheckCapabilities;
   final String? lastCheckCode;
 
-  /// A downloaded disk image passed its hash check in this run. Not that it is mounted.
   final bool ddiVerified;
 
-  /// The expected disk image files are cached locally and ready to personalize/mount over LocalDevVPN.
   final bool ddiCached;
   final bool ddiDownloading;
 
-  /// A setup step is under way: further taps wait, cancel stays.
   final bool operationPending;
   final int downloaded;
   final int downloadTotal;
 
-  /// Text was typed through the clipboard and the original waits to be put back.
   final bool clipboardPending;
 
-  /// That paste may have reached the other app.
   final bool pasteMayHaveHappened;
 
   bool get downloading => downloadTotal > 0;
@@ -150,20 +123,16 @@ final class PhoneLinkStatus {
   }
 }
 
-/// What a setup step came back with.
 final class PhoneLinkResult {
   const PhoneLinkResult(this.ok, this.code, this.status);
   final bool ok;
 
-  /// `OK` or `ERR_PHONE_...`. `ERR_PHONE_CANCELLED` is the user saying no (or leaving the app
-  /// while a dialog was up), not a failure to show.
   final String code;
   final PhoneLinkStatus? status;
 
   bool get cancelled => code == 'ERR_PHONE_CANCELLED';
 }
 
-/// The channel (a fake one in tests).
 abstract interface class PhoneLinkApi {
   Stream<PhoneLinkStatus> get events;
   Future<PhoneLinkStatus> status();

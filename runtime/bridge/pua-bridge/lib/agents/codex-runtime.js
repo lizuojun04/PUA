@@ -4,8 +4,6 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { daemonCommand } from './codex-maintenance.js';
 
-// The daemon owns SQLite, while sandbox policy belongs to each thread. Other
-// launch flags must still reach the CLI verbatim, so use a private server.
 export function daemonOptions(args = []) {
   const options = {};
   for (let i = 0; i < args.length; i++) {
@@ -33,8 +31,6 @@ export function daemonEnv(env, args) {
   return sqlite ? { ...env, CODEX_SQLITE_HOME: sqlite } : env;
 }
 
-// config/read does not report CODEX_SQLITE_HOME. Check the running daemon's
-// database directory without reading its credentials or its environment.
 async function matchesSqlite(home, config, requested) {
   if (!requested) return true;
   const wanted = await realpath(requested);

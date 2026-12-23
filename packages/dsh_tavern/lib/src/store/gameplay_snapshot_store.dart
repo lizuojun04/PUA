@@ -2,8 +2,6 @@ part of 'chat_store.dart';
 
 typedef StoredGameplayPack = ({TavernPackVersion? version, Map<String, Uint8List> files});
 
-/// Only the current facts compared by an admitted gameplay resource reader.
-/// Chat JSON, node state, presets and resource files are outside that guard.
 typedef StoredGameplayBindingFacts = ({
   String domainId,
   String? hostCharacterId,
@@ -13,8 +11,6 @@ typedef StoredGameplayBindingFacts = ({
   Map<(String, String), TavernPackVersion?> versions,
 });
 
-/// The fixed database facts used by a read-only gameplay preview.
-/// No open transaction or database callback crosses this boundary.
 final class StoredGameplaySnapshot {
   const StoredGameplaySnapshot({
     required this.domainId,
@@ -70,8 +66,6 @@ extension GameplaySnapshotStore on ChatStore {
     if (currentNode != null) {
       final own = currentNode.extra['dshgo'];
       final override = own is Map<String, Object?> ? own['tavernState'] : null;
-      // A portable override is the existing reader's first choice. Do not
-      // read a separate physical delta chain which that reader never uses.
       state = override is Map<String, Object?> ? override : nodeState(chatId!, currentNode.message.nodeId);
     } else if (readContext && chatId != null && readInitialState) {
       state = groupInitialState(chatId);
@@ -178,9 +172,6 @@ extension GameplaySnapshotStore on ChatStore {
     );
   });
 
-  /// A same-connection stamp for one live display job's binding checks.
-  /// Schema/connection replacement happens outside the engine lifetime.
-  /// Never cache a borrowed or managed transaction's uncommitted view.
   (int, int)? readGameplayBindingStamp() {
     _ensureOpen();
     final failure = _transactionFailure;
@@ -192,8 +183,6 @@ extension GameplaySnapshotStore on ChatStore {
     return (row['local_changes']! as int, row['data_version']! as int);
   }
 
-  /// Reads the same binding/version inputs as [readGameplaySnapshot] without
-  /// decoding an imported chat's history-sized metadata on every regex check.
   StoredGameplayBindingFacts readGameplayBindingFacts({
     String? chatId,
     String? characterId,
@@ -254,8 +243,6 @@ extension GameplaySnapshotStore on ChatStore {
     if (failure != null) {
       Error.throwWithStackTrace(failure.error, failure.stackTrace);
     }
-    // onCommitted runs after COMMIT while the managed depth is still nonzero.
-    // Actual SQLite state determines whether this reader owns a transaction.
     final owns = _db.autocommit;
     final managedDepth = _transactionDepth;
     var started = false;

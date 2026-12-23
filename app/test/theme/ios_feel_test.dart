@@ -1,5 +1,3 @@
-// What makes the shared UI feel at home on iOS, and stay as it was elsewhere.
-
 import 'package:dsh_app/ui/common/app_sheet.dart';
 import 'package:dsh_app/ui/common/overscroll_forwarder.dart';
 import 'package:dsh_app/ui/theme/app_theme.dart';
@@ -18,7 +16,6 @@ const _statusBar = 59.0;
 Widget _app({required bool fluid}) => MaterialApp(
   theme: buildLightTheme(),
   builder: (context, child) => AppMotionScope(fluid: fluid, child: child!),
-  // Every page says what the status bar should be.
   home: AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.dark,
     child: Scaffold(
@@ -119,7 +116,6 @@ void main() {
     await tester.pumpAndSettle();
     final back = tester.getRect(find.byKey(_page));
     expect(back.width, closeTo(_screen * SheetRecede.scale, 0.5));
-    // Its top edge lands under the status bar, whose text stays on the dark.
     expect(back.top, closeTo(_statusBar, 0.5));
 
     await tester.tapAt(const Offset(_screen / 2, 40));

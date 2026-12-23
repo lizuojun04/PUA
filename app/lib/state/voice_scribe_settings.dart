@@ -1,6 +1,3 @@
-// Adapter for the published dsh-voice-scribe REST contract, not settings/mutate.
-// Only language and polishPrompt are writable. Keys and provider arrays never
-// enter an outgoing patch.
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -86,8 +83,6 @@ class VoiceScribeHttpTransport implements VoiceScribeTransport {
   final String entryId;
   final bool Function() isCurrent;
 
-  // Client memory bound for a small settings response, not a claimed upstream
-  // protocol limit. The upstream polish prompt limit is 8000 characters.
   static const maxResponseBytes = 256 * 1024;
 
   DshConnection _connection() {
@@ -143,8 +138,6 @@ class VoiceScribeHttpTransport implements VoiceScribeTransport {
   }
 }
 
-/// A page-owned snapshot and write session. Each plugin/connection generation
-/// invalidates old editors, including A→B→A and a plugin restart on one client.
 class VoiceScribeSettingsController extends ChangeNotifier {
   VoiceScribeSettingsController(this.transport, this.isCurrent);
   final VoiceScribeTransport transport;
@@ -198,7 +191,7 @@ class VoiceScribeSettingsController extends ChangeNotifier {
     if (field == VoiceScribeField.polishPrompt && normalized.length > 8000) return false;
     if (data!.value(field) == normalized) return true;
     saving = true;
-    _read++; // A refresh started before this write cannot overwrite its ack.
+    _read++;
     loading = false;
     error = null;
     notifyListeners();

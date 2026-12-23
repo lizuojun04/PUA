@@ -1,6 +1,3 @@
-// A scripted DS Bot for the Bot pages' tests: the channel's answers by
-// endpoint, a feed the test drives, and a sample team.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/bots_state.dart';
@@ -53,7 +50,6 @@ class FakeDsBotTransport implements DsBotTransport {
   StreamController<DsBotSseEvent>? _feed;
   int feedOpens = 0;
 
-  /// Feed connections say hello unless this is false.
   bool helloOnFeed = true;
 
   Map<String, Object?> helloAnswer() => {
@@ -110,7 +106,6 @@ class FakeDsBotTransport implements DsBotTransport {
   Future<void> close() async => _feed?.close();
 }
 
-/// Records what would reach the system tray.
 class RecordingNotifyChannel extends NotifyChannel {
   final List<NotifyPost> shown = [];
   final List<String> cancelledGroups = [];
@@ -125,7 +120,6 @@ class RecordingNotifyChannel extends NotifyChannel {
   Future<void> cancel(String group, String key) async {}
 }
 
-/// DS Bot on 本机 through [transport].
 List<Override> dsBotOverrides(FakeDsBotTransport transport, {NotifyChannel? notify, HostConnection? connection}) => [
   activeConnectionProvider.overrideWithValue(AsyncData(connection ?? fakeConnection)),
   dsBotApiFactoryProvider.overrideWithValue((_) => DsBotApi(transport)),
@@ -136,10 +130,7 @@ List<Override> dsBotOverrides(FakeDsBotTransport transport, {NotifyChannel? noti
 const tinyPhoto =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAB20lEQVR4nA3LoRGGIBiA4X8FVzDZdQADkeqdA3hkmoUBvgEoNLLHANxRDW8gOACu4Ar+Pv35/Qa6gX5gHFADy4AZ2AdkIAwcA2WgDtwDz8A78PtNdBP9xDihJpYJM7FPyESYOCbKRJ24J56Jd/rCTDfTz4wzamaZMTP7jMyEmWOmzNSZe+aZeecvaDpNrxk1SrNojGbXiCZoDk3RVM2teTSv/sJKt9KvjCtqZVkxK/uKrISVY6Ws1JV75Vl51y9sdBv9xrihNpYNs7FvyEbYODbKRt24N56Nd/uCpbP0ltGiLIvFWHaLWILlsBRLtdyWx/LaLzg6R+8YHcqxOIxjd4gjOA5HcVTH7Xgcr/uC0Am9MApKWAQj7IIIQTiEIlThFh7hlS94Ok/vGT3Ks3iMZ/eIJ3gOT/FUz+15PK//QqSL9JExoiJLxET2iERC5IiUSI3ckSfyxi8kukSfGBMqsSRMYk9IIiSOREnUxJ14Em/6QqbL9JkxozJLxmT2jGRC5siUTM3cmSfz5i+cdCf9yXiiTpYTc7KfyEk4OU7KST25T56T9/zCRXfRX4wX6mK5MBf7hVyEi+OiXNSL++K5eK8vNLpG3xgbqrE0TGNvSCM0jkZp1MbdeBpv4w9hucmQU0mAqQAAAABJRU5ErkJggg==';
 
-/// Chief (Main, working), Writer, Coder with a photo, and one group.
 Map<String, Object?> sampleTeam({bool working = true, Map<String, Object?> questions = const {}}) {
-  // Before any of today's messages whatever the clock says, so the list order
-  // (newest activity first) does not depend on when the test runs.
   final now = todayAt(0, 0).millisecondsSinceEpoch;
   return {
     'revision': 7,
@@ -198,7 +189,6 @@ Map<String, Object?> sampleTeam({bool working = true, Map<String, Object?> quest
     'modelsKey': 'k1',
     'memory': true,
     'readOnly': null,
-    // Kept so the live-only answer to a later read says the same.
     'working': working,
     ...liveOf({'working': working}),
   };
@@ -280,27 +270,23 @@ Map<String, Object?> sampleUsage() => {
   ],
 };
 
-/// A container with DS Bot over [transport]; read [dsBotProvider] to start it.
 ProviderContainer dsBotContainer(FakeDsBotTransport transport, {NotifyChannel? notify}) {
   final container = ProviderContainer(overrides: dsBotOverrides(transport, notify: notify));
   return container;
 }
 
-/// Lets the fake's futures and the feed's events run.
 Future<void> settle([int rounds = 6]) async {
   for (var i = 0; i < rounds; i++) {
     await Future<void>.delayed(Duration.zero);
   }
 }
 
-/// Pins both the displayed time and sample dates, away from their "just now" windows.
 void useBotGoldenClock() {
   final previous = botClock;
   botClock = () => DateTime(2026, 10, 24, 18);
   addTearDown(() => botClock = previous);
 }
 
-/// A time on the same calendar day as the Bot timestamp formatter.
 DateTime todayAt(int hour, int minute) {
   final now = botClock();
   return DateTime(now.year, now.month, now.day, hour, minute);

@@ -23,7 +23,6 @@ class ManagedSkillInstallerTest {
     private fun noTemps(root: File) = assertFalse(root.walkTopDown().any { it.name.endsWith(".pua-tmp") })
     private inline fun withRoot(test: (File) -> Unit) { val root = root(); try { test(root) } finally { root.deleteRecursively() } }
 
-    /** Completed tawc NEW: both names point to the same sibling-store regular object. */
     private fun tawcBackup(root: File, file: File, token: String): File {
         val obj = File(root.parentFile, "tawcroot/link/$token").apply { parentFile!!.mkdirs() }
         Files.move(file.toPath(), obj.toPath())
@@ -45,8 +44,6 @@ class ManagedSkillInstallerTest {
     }
 
     @Test fun actualBundlesFitBudgetAndMatchEveryByte() = withRoot { root ->
-        // Gradle runs unit tests in app/android/app; the Flutter app (and its
-        // assets/) is two levels up. phase2.app still overrides it.
         val app = listOfNotNull(System.getProperty("phase2.app"), "../..", ".")
             .map(::File)
             .first { File(it, "assets/skills").isDirectory }
@@ -99,7 +96,7 @@ class ManagedSkillInstallerTest {
         file.writeText(userText)
         File(dir(root), "nested/data.txt").writeText("mine")
         val obj = tawcBackup(root, file, "123")
-        assertFalse(file.exists()) // Android cannot follow tawc's opaque token.
+        assertFalse(file.exists())
 
         assertEquals("userOwned", ManagedSkillInstaller.install(root, request(root)) { true }.result)
         assertEquals("tawcroot:link:123", Files.readSymbolicLink(file.toPath()).toString())
@@ -339,17 +336,17 @@ class ManagedSkillInstallerTest {
         gate.ready(1, "one")
         val one = gate.capture(owner, "one", 1)!!
         gate.ready(1, "one")
-        assertTrue(gate.current(one)) // repeated status/ready is deduplicated
+        assertTrue(gate.current(one))
         gate.ready(2, "two")
         val two = gate.capture(owner, "two", 2)!!
         assertFalse(gate.current(one)); assertNull(gate.capture(owner, "one", 1))
         gate.ready(3, "one")
         assertFalse(gate.current(one)); assertFalse(gate.current(two))
-        assertNull(gate.capture(owner, "one", 1)) // same token reused; old incoming call still cannot enter
+        assertNull(gate.capture(owner, "one", 1))
         assertNotSame(one, gate.capture(owner, "one", 3))
         assertEquals(3L, gate.generationFor("one"))
         gate.ready(1, "one")
-        assertEquals(3L, gate.generationFor("one")) // a delayed attach observation cannot rewind a ready run
+        assertEquals(3L, gate.generationFor("one"))
     }
 
     @Test fun stopRequestBlocksLateSameRunReadyBeforeServiceStopArrives() {
@@ -358,7 +355,7 @@ class ManagedSkillInstallerTest {
         gate.stop(1); gate.ready(1, "one")
         assertFalse(gate.current(one)); assertNull(gate.capture(owner, "one", 1))
         gate.ready(2, "two"); val two = gate.capture(owner, "two", 2)!!
-        gate.retire() // installing/reset/error or a new start
+        gate.retire()
         assertFalse(gate.current(two)); assertNull(gate.capture(owner, "two", 2))
         gate.ready(3, "three"); assertNotNull(gate.capture(owner, "three", 3))
     }
@@ -373,10 +370,10 @@ class ManagedSkillInstallerTest {
         val nextGeneration = gate.generationFor("same-token")!!
         assertNotEquals(oldGeneration, nextGeneration)
         assertFalse(gate.current(oldScope))
-        assertNull(gate.capture(next, "same-token", oldGeneration)) // old wire delivered to new handler
-        assertNull(gate.capture(old, "same-token", nextGeneration)) // old handler cannot use new status
+        assertNull(gate.capture(next, "same-token", oldGeneration))
+        assertNull(gate.capture(old, "same-token", nextGeneration))
         assertNotNull(gate.capture(next, "same-token", nextGeneration))
-        gate.detach(old) // old detach callback cannot revoke the successor
+        gate.detach(old)
         assertNotNull(gate.capture(next, "same-token", nextGeneration))
     }
 

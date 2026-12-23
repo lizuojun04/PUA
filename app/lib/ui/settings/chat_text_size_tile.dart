@@ -27,7 +27,6 @@ class ChatTextSizeTile extends ConsumerWidget {
         child: Text(_sizeText(scale), maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       onTap: () async {
-        // The keyboard can evict this row from the lazy list.
         final settings = ref.read(settingsProvider.notifier);
         final next = await showFieldSheet<double>(context, (_) => _ChatTextSizeSheet(scale));
         if (next != null) await settings.setChatTextScale(next);
@@ -76,7 +75,6 @@ class _ChatTextSizeSheetState extends State<_ChatTextSizeSheet> {
     final l10n = context.l10n;
     final draft = _draftScale;
     final range = l10n.chatNumberRange('${ChatTextSize.min}', '${ChatTextSize.max}');
-    // Match chat: system scaling can be nonlinear, so apply it to the base size first.
     final systemSize = MediaQuery.textScalerOf(context).scale(ChatTextSize.base);
     return FieldSheetFrame(
       title: l10n.hubSettingsChatTextSize,

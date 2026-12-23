@@ -1,6 +1,3 @@
-// Real locked Host/public fileUploads API; no Agent or Connection stand-ins. Boots a Host, so the
-// prefix must be built for this machine (runtime/.work/x86_64/dsh-prefix on an x86_64 host):
-// DSH_TEST_PREFIX=/absolute/prefix node --test runtime/tests/file-upload-resolver.test.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -15,7 +12,6 @@ const prefix = process.env.DSH_TEST_PREFIX ?? process.env.DSH_PREFIX;
 assert.ok(prefix, 'set DSH_TEST_PREFIX to the locked, patched DSH npm prefix');
 const require = createRequire(join(resolve(prefix), 'package.json'));
 const cliPackage = require.resolve('@deepseek-ai/dsh/package.json');
-// Bind the observer to the exact installed 0.3 owner; behavior, not an obsolete CLI version, is the contract.
 const uploadEntry = require.resolve('@deepseek-ai/dsh-client-file-upload');
 const cli = join(dirname(cliPackage), 'lib/bin.js');
 const observer = fileURLToPath(new URL('./file-upload-resolver-observer.mjs', import.meta.url));
@@ -47,7 +43,6 @@ test('public resolver disposal frees registration and an old disposer cannot cle
   const observed = new Promise(resolveResult => child.on('message', message => {
     if (message?.kind === 'resolver-result') resolveResult(message);
   }));
-  // Failure protection only: no normal path waits for a timer.
   const protection = setTimeout(() => { forced = true; child.kill('SIGKILL'); }, 60_000);
   try {
     const result = await Promise.race([observed, closed.then(exit => {

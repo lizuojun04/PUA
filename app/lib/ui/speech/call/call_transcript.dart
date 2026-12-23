@@ -1,7 +1,3 @@
-// The call's captions in full: every exchange so far, what the person said on
-// the right as in the chat, her words on the left, the newest at the bottom and
-// growing while the call goes on.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -30,8 +26,6 @@ class _CallTranscriptState extends State<CallTranscript> {
   final _spoken = Expando<String>();
   late List<CallTurn> _turns;
 
-  /// The reader is at the bottom, following the words: only their own
-  /// scrolling changes it, not the words growing under an animation.
   bool _following = true;
 
   bool _onScroll(UserScrollNotification n) {
@@ -51,13 +45,10 @@ class _CallTranscriptState extends State<CallTranscript> {
 
   void _changed() {
     if (!mounted) return;
-    // The audio levels notify too. The list changes only with its last turn:
-    // turns are appended, or the last one replaced (each one never changes).
     final turns = widget.call.turns;
     if (!identical(turns.lastOrNull, _turns.lastOrNull)) setState(() => _turns = turns);
     if (!_following) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // The reader may have scrolled away since.
       if (!mounted || !_following || !_scroll.hasClients) return;
       final end = _scroll.position.maxScrollExtent;
       final duration = AppMotion.of(context, AppMotion.standard);

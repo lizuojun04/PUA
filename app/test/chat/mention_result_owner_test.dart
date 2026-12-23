@@ -9,7 +9,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Keep the real Dart socket implementation under Flutter's test binding.
 class _RealHttp extends HttpOverrides {}
 
 final _summaries = [
@@ -29,7 +28,6 @@ class _Host {
     server.listen((request) {
       final work = _respond(request);
       handlers.add(work);
-      // A test assertion must not leave a server-side rejection unowned.
       unawaited(work.catchError((Object error) => errors.add(error)));
     });
   }
@@ -144,8 +142,6 @@ class _Rig {
   }
 
   void open(String id) {
-    // ChatScreen._switchDraft dismisses and restores the new conversation's
-    // draft; here it is empty. The person then opens its own @ picker.
     picker.dismiss();
     session = id;
     input.value = const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0));
@@ -168,9 +164,6 @@ class _Rig {
 
   Future<void> lateLookupSettled(int reads) async {
     if (localReads < reads) await (waiters[reads] ??= Completer<void>()).future;
-    // The observed lookup reached its final await (localSessions). All work
-    // after it is synchronous or a Future continuation. One event barrier
-    // drains those microtasks; this is not a fixed wall-clock sleep.
     await Future<void>(() {});
   }
 
@@ -200,7 +193,7 @@ void main() {
         rig.open('b');
         await rig.ready('b');
         expect(rig.host.fileCalls, ['a', 'b']);
-        expect(rig.localReads, 2); // constructor and the adopted B lookup
+        expect(rig.localReads, 2);
 
         rig.host.aReply.complete(success);
         await rig.lateLookupSettled(3);

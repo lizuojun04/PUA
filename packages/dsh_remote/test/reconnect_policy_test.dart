@@ -1,5 +1,3 @@
-// Ordinary outages keep backing off and retrying; a protocol mismatch stops
-// at once and waits for a manual retry (RemoteTunnelCarrier.reconnect).
 import 'package:dsh_remote/dsh_remote.dart';
 import 'package:test/test.dart';
 

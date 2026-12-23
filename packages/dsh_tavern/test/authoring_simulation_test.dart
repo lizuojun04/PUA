@@ -12,9 +12,6 @@ final _at = DateTime.utc(2026, 11, 14, 8);
 const _deadline = Duration(seconds: 10);
 const _regexTarget = TavernAuthoringTarget(kind: TavernAuthoringTargetKind.regexLibrary, id: 'global');
 
-// Real resource files, SQLite, fresh-open loaders, native send/director and
-// production HTTP encoding/decoding. Only HTTP peers and actual waits below
-// are controlled; no fake model events, temporary engine or proof is used.
 void main() {
   test('two actual turns preserve resource identities and fresh-file diagnostics without changing live data', () async {
     final h = await generationFixture();
@@ -422,8 +419,6 @@ void main() {
           if (!releaseCancel.isCompleted) {
             releaseCancel.complete();
           }
-          // dispose knows whether this real source was listened to; awaiting
-          // close on an unused single-subscription controller would self-wait.
           await plan.dispose();
           final closeDrain = closing ?? h.close();
           await Future.wait<void>([?bodyClose, cancelDrain, ?backup, closeDrain]);

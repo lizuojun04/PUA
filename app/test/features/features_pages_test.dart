@@ -1,8 +1,3 @@
-// 全部功能 and the native mirrors of official pages (自动化任务, 后台任务,
-// 技能, 权限, Agent 预设): navigation, the RPCs behind their actions, and
-// goldens (light + dark). Regenerate the goldens with
-// `flutter test --update-goldens test/features/features_pages_test.dart`.
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/android_features.dart';
@@ -161,7 +156,6 @@ const _permissions = PermissionState(
   defaultRevision: 2,
 );
 
-/// Fixed data for every feature provider (goldens and navigation).
 List<Override> _fixed({String? current = 's1', bool autoApprove = false}) => [
   activeConnectionProvider.overrideWithValue(AsyncData(fakeConnection)),
   localRuntimeProvider.overrideWith(() => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus))),
@@ -191,7 +185,6 @@ List<Override> _fixed({String? current = 's1', bool autoApprove = false}) => [
   permissionStateProvider.overrideWith((ref, id) async => _permissions),
 ];
 
-/// Scrolls [finder] into the middle of the page (clear of the floating bar).
 Future<void> _reveal(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
@@ -249,11 +242,9 @@ void main() {
         const AllFeaturesPage(),
         overrides: [..._fixed(), dshWebOpenerProvider.overrideWithValue((context, ref, target) => opened.add(target))],
       );
-      // The overview card names the conversation the tiles act on.
       expect(find.text('当前打开的对话'), findsOneWidget);
       expect(find.text('修复登录按钮重复提交'), findsOneWidget);
 
-      // Native terminal keeps its conversation; no redundant web fallback.
       await _reveal(tester, find.text('终端'));
       final terminal = find.ancestor(of: find.text('终端'), matching: find.byType(FeatureTileFor));
       final terminalPage = tester.widget<FeatureTileFor>(terminal).item.native!('s1');
@@ -261,7 +252,6 @@ void main() {
       expect((terminalPage as TerminalPage).sessionId, 's1');
       expect(find.descendant(of: terminal, matching: find.byTooltip('在网页版打开')), findsNothing);
 
-      // The row opens the native automation page, without a web fallback.
       await _reveal(tester, find.text('自动化任务'));
       await tester.tap(find.text('自动化任务'));
       await tester.pumpAndSettle();
@@ -273,14 +263,12 @@ void main() {
       expect(tester.widget<FeatureTileFor>(row).item.native!('s1'), isA<SchedulesPage>());
       expect(opened, isEmpty);
 
-      // Settings shortcuts open the same pages as 设置.
       await _reveal(tester, find.text('远程主机'));
       final remote = find.ancestor(of: find.text('远程主机'), matching: find.byType(FeatureTileFor));
       expect(tester.widget<FeatureTileFor>(remote).item.native!(null), isA<RemoteScreen>());
       expect(find.text('Agent 循环'), findsNothing, reason: 'settings live in 设置');
       expect(opened, isEmpty);
 
-      // Web-only: 网页版 itself.
       await _reveal(tester, find.text('网页版'));
       await tester.tap(find.text('网页版'));
       await pumpFrames(tester);
@@ -302,7 +290,6 @@ void main() {
       expect(all.left, 16);
       expect(width - all.right, 16);
 
-      // Search over the settings hub: back lands on the hub.
       await tester.tap(find.text('全部设置'));
       await pumpFrames(tester, 6);
       expect(find.byType(SettingsSearchPage), findsOneWidget);
@@ -360,7 +347,6 @@ void main() {
       await pumpFrames(tester);
       expect(find.byType(JobsPage), findsNothing);
       expect(opened, isEmpty);
-      // Not bound to a conversation: still opens (the web home here).
       await _reveal(tester, find.text('网页版'));
       await tester.tap(find.text('网页版'));
       await pumpFrames(tester);
@@ -520,7 +506,6 @@ void main() {
       await _pump(tester, const PermissionPage(sessionId: 's1'), overrides: live());
 
       expect(find.text('当前对话'), findsOneWidget);
-      // First group: current conversation.
       await tester.tap(find.text('工作区内修改').first);
       await tester.pumpAndSettle();
       expect(carrier.argsOf('commands/execute').single, {
@@ -529,7 +514,6 @@ void main() {
         'submittedAttachments': <Object?>[],
       });
 
-      // Full access asks first.
       await tester.tap(find.text('完全权限').last);
       await tester.pumpAndSettle();
       expect(find.text('开启完全权限？'), findsOneWidget);

@@ -7,8 +7,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'pressable.dart';
 
-/// iOS-style search: a filled capsule, no outline. The glass and the clear
-/// key each take a 44 slot, so the field keeps its size with or without text.
 class SearchCapsule extends StatelessWidget {
   const SearchCapsule({
     super.key,
@@ -29,17 +27,14 @@ class SearchCapsule extends StatelessWidget {
 
   static const slot = 44.0;
 
-  /// What the text field leaves between the glass's slot and the text.
   static const textGap = 4.0;
 
-  /// The capsule's height at the current text size.
   static double heightOf(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium!;
     final line = MediaQuery.textScalerOf(context).scale(style.fontSize!) * (style.height ?? 1.4);
     return math.max(slot, line + 22);
   }
 
-  /// The capsule's fill.
   static Color fillOf(BuildContext context) {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.dark
@@ -53,7 +48,6 @@ class SearchCapsule extends StatelessWidget {
     final theme = Theme.of(context);
     final dsh = DshColors.of(context);
     final style = theme.textTheme.bodyMedium!;
-    // Taller only when a large system text size needs it.
     final height = heightOf(context);
     const capsule = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(999)),
@@ -117,8 +111,6 @@ class SearchCapsule extends StatelessWidget {
   }
 }
 
-/// A [SearchCapsule] that opens search elsewhere (the settings hub): the same
-/// capsule, glass and hint in the same places, with no field of its own.
 class SearchCapsuleButton extends StatelessWidget {
   const SearchCapsuleButton({super.key, required this.hint, required this.onTap});
 
@@ -145,7 +137,6 @@ class SearchCapsuleButton extends StatelessWidget {
                 height: height,
                 child: Icon(AppIcons.search, size: 20, color: dsh.textTertiary),
               ),
-              // The field's own gap between its glass and the text.
               const SizedBox(width: SearchCapsule.textGap),
               Expanded(
                 child: Text(

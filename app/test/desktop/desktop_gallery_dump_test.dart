@@ -1,12 +1,3 @@
-// A screenshot tool, not a test: the desktop window at four sizes, its parts, the first run
-// and a few frames of each movement, light and dark, Chinese and English, as PNGs to be
-// judged by eye.
-//
-//   DSH_TEST_FONT_DIR=<fonts> DSH_DESKTOP_GALLERY_OUT=<folder> \
-//     flutter test --no-pub test/desktop/desktop_gallery_dump_test.dart
-//
-// DSH_DESKTOP_GALLERY_ONLY=<substring> renders only the shots whose name has it.
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -14,8 +5,6 @@ import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_shortcuts.dart';
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/ui/hive/hive_map.dart';
-import 'package:dsh_app/ui/hive/room_page.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -66,7 +55,6 @@ void main() {
     });
     tearDown(thawClocks);
 
-    /// [frames]: more pictures [act] takes along the way, by name.
     void shot(
       String name,
       Size size, {
@@ -113,7 +101,6 @@ void main() {
       await _run(tester, 300);
     }
 
-    // The frame, the conversation in front.
     shot('01-chat-1280', _laptop);
     shot('01-chat-880', _small);
     shot('01-chat-1680', _large);
@@ -145,7 +132,6 @@ void main() {
       overrides: () => desktopOverrides(computer: const ThisComputer()),
     );
 
-    // 蜂巢 wide.
     for (final (name, size) in [('1280', _laptop), ('1680', _large), ('2560', _huge)]) {
       shot('10-hive-$name', size, act: (tester, frame) => section(tester, '蜂巢'));
     }
@@ -164,20 +150,7 @@ void main() {
         await _run(tester, 400);
       },
     );
-    for (final (name, size) in [('1280', _laptop), ('1680', _large)]) {
-      shot(
-        '12-room-$name',
-        size,
-        act: (tester, frame) async {
-          await section(tester, '蜂巢');
-          final navigator = Navigator.of(tester.element(find.byType(HiveMap)));
-          navigator.push(RoomPage.route('r1'));
-          await _run(tester, 700);
-        },
-      );
-    }
 
-    // 设备.
     for (final (name, size) in [('1280', _laptop), ('880', _small), ('1680', _large)]) {
       shot('20-devices-$name', size, act: (tester, frame) => section(tester, '设备'));
     }
@@ -232,10 +205,8 @@ void main() {
       act: (tester, frame) => section(tester, '设备'),
     );
 
-    // Agent.
     shot('30-agents-1280', _laptop, act: (tester, frame) => section(tester, 'Agent'));
 
-    // The first run.
     List<Override> first() => desktopOverrides(firstRunDone: false);
     shot(
       '40-first-scan',
@@ -273,7 +244,6 @@ void main() {
     );
     shot('43-first-small', _small, overrides: first, act: (t, f) => _run(t, 1500));
 
-    // Keys.
     shot(
       '50-shortcuts',
       _laptop,
@@ -297,7 +267,6 @@ void main() {
         await _run(tester, 600);
       },
     );
-    // The hive sample's other hours, to see the panes with more and less in them.
     shot(
       '13-hive-across',
       _large,

@@ -5,12 +5,10 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeDriverResult
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWait
 
-/** Only ids actually returned to this task lifetime may be used by its model. No image is retained. */
 class PhoneTaskObservations(private val tasks: PhoneTasks) {
     private data class Seen(val driver: PhoneDriver, val id: String?, val owner: PhoneTasks.Owner,
                             val previousId: String? = null, val context: Any = Any(), val returnedId: String? = null)
     private data class ObservationScope(val driver: PhoneDriver, val owner: PhoneTasks.Owner, val wait: RuntimeWait)
-    // Core may obtain another wrapper for the same driver inside an existing invocation.
     private val observationScope = ThreadLocal<ObservationScope?>()
     private class Reference(val driver: PhoneDriver, val owner: PhoneTasks.Owner,
                             val native: NativeReference, val allowed: () -> Boolean) : NativeReference {
@@ -32,7 +30,6 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
             }
         }
         private val reference = ThreadLocal<Reference?>()
-        // Guarded by seen. Only this wrapper's own last observation may need late physical cleanup.
         private var observedVisualId: String? = null
         private fun current() {
             if (!tasks.isCurrent(owner) || Thread.currentThread().isInterrupted) throw InterruptedException()
@@ -86,7 +83,6 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
         }
         private fun remember(snapshot: ScreenSnapshot): ScreenSnapshot {
             if (Thread.currentThread().isInterrupted) throw InterruptedException()
-            // Same order as reads: Tasks -> observation ledger, with owner check and write together.
             var accepted = false
             tasks.runIfCurrent(owner) {
                 synchronized(seen) {
@@ -122,7 +118,6 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
         override fun runtimeFrame(screenId: String): RuntimeFrame? {
             current()
             if (!owns(screenId, recent = true, privateFrame = true)) return null
-            // Driver state is read outside Tasks/ledger locks, as with target resolution.
             val frame = driver.runtimeFrame(screenId)
             current()
             return frame?.takeIf { it.snapshot.id == screenId && owns(screenId, recent = true, privateFrame = true) }
@@ -130,8 +125,6 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
         override fun commitReturnedObservation(screenId: String): Boolean {
             if (!tasks.isCurrent(owner) || Thread.currentThread().isInterrupted) return false
             val original = observationContext(screenId, privateTarget = true) ?: return false
-            // As with target resolution, a physical driver lock must not be entered under Tasks/ledger locks.
-            // Delivery still consumes a public slot when native storage is unavailable; grant issuance remains separate.
             driver.commitReturnedObservation(screenId)
             var committed = false
             tasks.runIfCurrent(owner) {
@@ -158,7 +151,6 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
                         value.owner.taskId == owner.taskId && value.owner.lifecycle == owner.lifecycle &&
                         value.context === previousContext) {
                         seen[driver.screen] = Seen(driver, screenId, owner)
-                        // A newly readable capture does not inherit any confirmation from the revoked context.
                         tasks.syncVisualScope(owner, driver.screen, null)
                         tasks.syncVisualScope(owner, driver.screen, driver.visualScope(screenId))
                         replaced = true
@@ -188,7 +180,6 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
             return if (native.screenId == screenId && live()) Reference(driver, owner, native, ::live) else null
         }
         override fun forgetObservations() {
-            // A retired wrapper cannot revoke a replacement driver's or owner's observation.
             tasks.runIfCurrent(owner) {
                 synchronized(seen) {
                     val value = seen[driver.screen]
@@ -263,7 +254,6 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
                     val value = seen[driver.screen]
                     if (value != null && value.driver === driver && value.id == screenId &&
                         value.owner.taskId == owner.taskId && value.owner.lifecycle == owner.lifecycle) {
-                        // Memory only; Tasks -> ledger -> driver state.
                         if (accept) driver.acceptVisualObservation(screenId) else driver.rejectVisualObservation(screenId)
                         tasks.syncVisualScope(owner, driver.screen, driver.visualScope(screenId))
                         if (!accept) observedVisualId = null
@@ -323,7 +313,6 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
         override fun prepareFocusInput(screenId: String): Either<String, FocusInput> {
             current()
             if (!owns(screenId)) return Either.Left("这个屏幕编号不属于本任务的当前观察，请重新 screen。") // l10n:keep agent focus result
-            // Capturing nodes or an input connection must never run under Tasks or ledger locks.
             val prepared = driver.prepareFocusInput(screenId)
             if (prepared is Either.Left) { current(); syncCurrentScope(); return prepared }
             val original = (prepared as Either.Right).value
@@ -365,7 +354,7 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
                         return try {
                             val value = original.perform { taskAllowed() && allowed() }
                             current()
-                            value // Private route evidence is not a model-returned observation/ledger grant.
+                            value
                         }
                         finally { syncCurrentScope() }
                     }

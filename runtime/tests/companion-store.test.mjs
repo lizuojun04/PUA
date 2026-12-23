@@ -1,5 +1,3 @@
-// Companion state and persistence boundaries. Uses only synthetic data and built-ins.
-//   node --test runtime/tests/companion-store.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as fs from 'node:fs/promises';

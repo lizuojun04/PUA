@@ -9,7 +9,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/** Real Core -> recorder -> compiler -> store -> resolver, with S27's unchanged goal checks. */
 @RunWith(Parameterized::class)
 class PhoneSkillObservedReplayTest(private val scenarioId: String) {
     companion object {
@@ -53,7 +52,6 @@ class PhoneSkillObservedReplayTest(private val scenarioId: String) {
                     assertEquals(output.text, PlanOutcome.DONE, native.outcome)
                     assertEquals(compiled.script.steps.size, native.steps.size)
                     assertTrue(native.steps.all { it.completed })
-                    // No follow-up screen read or write retry can repair this assertion.
                     ScriptedPhoneModel().receive(output, request.steps.last())
                     val measured = fixture.finish(1, output.text.length.toLong())
                     assertEquals(scenario.transitions.size, measured.dispatches)

@@ -1,6 +1,3 @@
-// The skill's schema.json, the app's UiSchema, the icon map, the feature
-// catalog and the bundled skill files must not drift apart.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -85,7 +82,6 @@ void main() {
   test('every open target is a feature-catalog id, a settings page link, new-chat or settings', () {
     final catalog = File('$appDir/lib/ui/features/feature_catalog.dart').readAsStringSync();
     final ids = RegExp(r"\bid: '([a-z0-9-]+)'").allMatches(catalog).map((m) => m.group(1)).toSet();
-    // Settings that left 全部功能 open through the settings index (native_taps).
     final index = File('$appDir/lib/ui/settings/index/spots.dart').readAsStringSync();
     for (final group in RegExp(r'links: const \[(.*?)\]', dotAll: true).allMatches(index)) {
       ids.addAll(RegExp(r"'([a-z0-9-]+)'").allMatches(group.group(1)!).map((m) => m.group(1)));

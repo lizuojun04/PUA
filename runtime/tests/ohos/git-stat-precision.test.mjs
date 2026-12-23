@@ -32,8 +32,6 @@ function observedIndex(bytes) {
 }
 
 test('git status detects a same-size edit within one Date millisecond without rewriting the index', async t => {
-  // Controlled file mtimes establish one reachable precision boundary. They do
-  // not measure how often a real editor or device naturally reaches it.
   const requestedTimes = [1700000000.000125, 1700000000.000375];
   const original = Buffer.from('original-A\n'), changed = Buffer.from('modified-B\n');
   assert.equal(original.length, changed.length);

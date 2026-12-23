@@ -9,9 +9,6 @@ import Security
 import UIKit
 import Vision
 
-/// The system tools: reminders, contacts, a photo the user picks, one location fix, text in an
-/// image. Each asks the user first, on the real sheet, showing exactly what it will read or write,
-/// and only in front of the user. Node checks the arguments and the shape of what comes back.
 @MainActor
 final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocationManagerDelegate {
   struct Picked {
@@ -51,13 +48,11 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     FileManager.default.temporaryDirectory.appendingPathComponent("dsh-picked-images", isDirectory: true)
   }
 
-  /// The tool call is over, so a picker still open for it has nothing to answer.
   func stopAsking() {
     pickerShown?.dismiss(animated: true)
     pickerShown = nil
     picking?.resume(returning: [])
     picking = nil
-    // Detach first so queued delegate callbacks cannot revive this call.
     locationManager?.delegate = nil
     locationManager = nil
     let pendingLocation = locating
@@ -68,7 +63,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     pendingAuthorization?.resume()
   }
 
-  /// Images the user picked are good for this run and no longer.
   func retire() {
     stopAsking()
     picked = [:]
@@ -106,7 +100,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     }
   }
 
-  /// The user says yes, the tool call is still waiting, and nothing has happened yet.
   private func asked(
     _ request: IOSPhoneRequest, _ title: String, _ detail: String, _ authorize: () async -> Bool, _ current: () -> Bool
   ) async throws {
@@ -116,7 +109,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     guard current(), await authorize(), current() else { throw Failure("这个工具调用已经结束，没有执行。") }
   }
 
-  /// A system permission prompt can sit there longer than the tool call waits.
   private func stillWanted(_ current: () -> Bool) throws {
     guard current() else { throw Failure("这个工具调用已经结束，没有执行。") }
     guard UIApplication.shared.applicationState == .active, UIApplication.shared.isProtectedDataAvailable else {
@@ -124,8 +116,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     }
   }
 
-  /// The app stays inactive for a moment after a system prompt is answered, and what comes next
-  /// only runs in front of the user. Someone who really left is still caught by those checks.
   private func backInFront() async {
     var tries = 0
     while UIApplication.shared.applicationState != .active, tries < 40 {
@@ -163,7 +153,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     return Data(base64Encoded: text).map { String(decoding: $0, as: UTF8.self) }
   }
 
-  /// Cut to fit in bytes, on a character boundary.
   nonisolated private static func clip(_ text: String, _ bytes: Int) -> String {
     guard text.utf8.count > bytes else { return text }
     var result = ""
@@ -174,14 +163,12 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     return result
   }
 
-  /// A name fit to hand back: never blank, never over the limit.
   nonisolated private static func label(_ text: String?, _ fallback: String, _ bytes: Int) -> String {
     let cleaned = (text ?? "").replacingOccurrences(of: "\0", with: "")
     let clipped = clip(cleaned, bytes)
     return clipped.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? fallback : clipped
   }
 
-  // MARK: Reminders
 
   private func reminderAccess() async throws {
     let granted: Bool
@@ -194,7 +181,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     guard granted else { throw Failure("用户没有给提醒事项权限。可以到系统设置里打开。") }
   }
 
-  /// A reminder made elsewhere can carry its date without saying which calendar that's in.
   nonisolated private static func due(_ reminder: EKReminder) -> Date? {
     guard let parts = reminder.dueDateComponents else { return nil }
     return parts.date ?? Calendar(identifier: .gregorian).date(from: parts)
@@ -246,7 +232,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     let notes = args["notes"] as? String
     let due = (args["due"] as? String).flatMap { Self.date($0) }
     if args["due"] != nil, due == nil { throw Failure("时间格式不对。") }
-    // Asked first, so the sheet can say which list it's going in.
     try await reminderAccess()
     let target: EKCalendar?
     if let id = args["list_id"] as? String {
@@ -265,7 +250,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     reminder.notes = notes
     reminder.calendar = list
     if let due {
-      // EventKit takes these in the Gregorian calendar whatever the phone is set to.
       var calendar = Calendar(identifier: .gregorian)
       calendar.timeZone = .current
       reminder.dueDateComponents = calendar.dateComponents(
@@ -286,7 +270,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     guard Self.version(shown) == version else { throw Failure("这条提醒已经改过了。先重新列一遍。") }
     try await asked(
       request, "允许 AI 改这条提醒？", "把「\(shown.title ?? "")」标为\(completed ? "已完成" : "未完成")。", authorize, current)
-    // It can have changed while the user read the sheet.
     guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder, Self.version(reminder) == version else {
       throw Failure("这条提醒刚刚改过了，没有动它。先重新列一遍。")
     }
@@ -295,7 +278,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     return ["committed": true, "item": Self.row(reminder)]
   }
 
-  // MARK: Contacts
 
   private func contactAccess() async throws -> String {
     let granted = (try? await contactStore.requestAccess(for: .contacts)) ?? false
@@ -322,7 +304,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     if fields.contains("email") { keys.append(CNContactEmailAddressesKey as CNKeyDescriptor) }
     let wanted = keys
     let store = contactStore
-    // Apple says this one mustn't run on the main thread.
     let found: [CNContact] = try await withCheckedThrowingContinuation { continuation in
       DispatchQueue.global(qos: .userInitiated).async {
         do {
@@ -373,10 +354,7 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     return ["committed": true, "id": Self.opaque(contact.identifier)]
   }
 
-  // MARK: Photos
 
-  /// The picker runs outside the app's process and hands over only what the user picks, so it's
-  /// its own consent, and the library is never read.
   private func photosSelect(
     _ args: [String: Any], _ request: IOSPhoneRequest, _ authorize: () async -> Bool, _ current: () -> Bool
   ) async throws -> [String: Any] {
@@ -388,7 +366,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     configuration.selectionLimit = min(max(args["limit"] as? Int ?? 1, 1), 5)
     let picker = PHPickerViewController(configuration: configuration)
     picker.delegate = self
-    // Swiping it away wouldn't tell us, and the tool call would wait on it until it timed out.
     picker.isModalInPresentation = true
     let results: [PHPickerResult] = await withCheckedContinuation { continuation in
       picking = continuation
@@ -405,7 +382,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
         items.append(try await keep(result, session: request.owner.sessionId, current: current))
       }
     } catch {
-      // No handles from this call were delivered. Keep earlier successful calls intact.
       for item in items {
         guard let handle = item["handle"] as? String, let image = picked.removeValue(forKey: handle) else { continue }
         try? FileManager.default.removeItem(at: image.file)
@@ -441,7 +417,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw Failure("没有存下这张图片。") }
     let handle = Self.base64url(Data(bytes))
     let target = scratch.appendingPathComponent(handle)
-    // The provider's file is gone once this callback returns.
     let copied: Bool = await withCheckedContinuation { continuation in
       result.itemProvider.loadFileRepresentation(forTypeIdentifier: "public.image") { url, _ in
         guard let url else { return continuation.resume(returning: false) }
@@ -467,7 +442,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     return ["handle": handle, "width": width, "height": height, "bytes": size, "expires_at": Self.instant(expires)]
   }
 
-  // MARK: Location
 
   private func locationCurrent(
     _ request: IOSPhoneRequest, _ authorize: () async -> Bool, _ current: () -> Bool
@@ -543,9 +517,7 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     }
   }
 
-  // MARK: Text in an image
 
-  /// On an image the user already picked for this conversation, so there's nothing new to ask.
   private func visionText(
     _ args: [String: Any], _ request: IOSPhoneRequest, _ authorize: () async -> Bool, _ current: () -> Bool
   ) async throws -> [String: Any] {
@@ -554,7 +526,6 @@ final class IOSSystemTools: NSObject, PHPickerViewControllerDelegate, CLLocation
     else { throw Failure("这张图片已经过期，或者不是这个对话选的。让用户重新选。") }
     guard current(), await authorize(), current() else { throw Failure("这个工具调用已经结束，没有执行。") }
     let asked = args["languages"] as? [String] ?? []
-    // Left to itself it only reads English.
     let languages = asked.isEmpty ? ["zh-Hans", "zh-Hant", "en-US"] : asked
     let limit = args["max_bytes"] as? Int ?? 8192
     let file = image.file

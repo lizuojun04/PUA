@@ -14,7 +14,6 @@ class SafeTawcPreflightTest {
 
     @After fun cleanUp() { base.deleteRecursively() }
 
-    /** A completed tawc NEW leaves both original and backup as opaque names. */
     private fun linked(path: String, text: String, token: String): File {
         val obj = File(base, "tawcroot/link/$token").apply { parentFile!!.mkdirs(); writeText(text) }
         File(obj.parentFile, "$token.cnt").writeText("0000000002\n")
@@ -39,7 +38,7 @@ class SafeTawcPreflightTest {
         assertEquals("tawcroot:link:123", Files.readSymbolicLink(file.toPath()).toString())
         assertEquals(original, obj.readText())
         assertTrue(SafeMode.moveAside(root, emptyList(), "test").moved.isEmpty())
-        assertTrue(Files.isSymbolicLink(file.toPath())) // Discovery alone is not permission to move.
+        assertTrue(Files.isSymbolicLink(file.toPath()))
 
         val moved = SafeMode.moveAside(root, hazards.map { it.path }, "test")
         assertNull(moved.failure)
@@ -50,7 +49,6 @@ class SafeTawcPreflightTest {
         assertEquals("tawcroot:link:123", Files.readSymbolicLink(backup.toPath()).toString())
         assertEquals(original, obj.readText())
 
-        // The same production conversion used before PRoot startup preserves the renamed bytes.
         assertEquals(TawcrootLinks.Result.Done(2, true),
             TawcrootLinks(root, flush = {}, freeBytes = { Long.MAX_VALUE }).run())
         assertEquals(original, off.readText())

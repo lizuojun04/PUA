@@ -11,7 +11,7 @@ async function fit(bin, original, limits, budget) {
     encoding: 'buffer',
     maxBuffer: budget,
   });
-  task.child.stdin.on('error', () => {}); // exec reports a failed child below.
+  task.child.stdin.on('error', () => {});
   task.child.stdin.end(original.base64, 'base64');
   const { stdout } = await task.catch(() => {
     throw Error(`Cannot fit ${original.name} into the agent's image budget. Remove an image or use a smaller file.`);
@@ -23,8 +23,6 @@ async function fit(bin, original, limits, budget) {
 
 export async function prepareImages(images, limits, bin) {
   if (limits === null) throw Error('This session does not accept images');
-  // Reserve small originals first, then share the remaining bytes among
-  // larger pictures. Keep the original draft intact for retries and edits.
   const result = new Array(images.length);
   const order = images.map((_, i) => i).sort((a, b) => images[a].size - images[b].size);
   let remaining = limits?.maxMessageImageBytes;

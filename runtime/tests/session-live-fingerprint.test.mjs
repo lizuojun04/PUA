@@ -157,8 +157,6 @@ test('real image offload remains searchable through persistence and public resto
   await ctx.plugin(SessionStore);
   await ctx.plugin(PersistedSessionDataService).await();
   await ctx.plugin(SessionProjectionRegistry).await();
-  // Own memory data before mounting persistence so the later explicit writer
-  // cannot receive the same seed twice through live event routing.
   const data = await ctx.sessionData.create('offload', { cwd: '/own-workspace' });
   await ctx.plugin(LocalAttachmentStore, { dshHome: root });
   await ctx.plugin(Jsonl, { root: join(root, 'sessions'), compression: 'none' });
@@ -184,7 +182,6 @@ test('real image offload remains searchable through persistence and public resto
   const warm = await ctx.sessionQuery.searchEvents({ sessionId: session.id, query: 'imageword' });
   assert.deepEqual(warm.items, before.items);
   assert.deepEqual(await ctx.sessionQuery.searchEvents({ sessionId: session.id, query: 'imageword' }), warm);
-  // A rejected public append must not change the accepted image decision.
   assert.throws(() => session.append('image/offload', { targets: [{ seq: user.seq, imageIndexes: [0] }] }), /already offloaded/);
   assert.deepEqual(await ctx.sessionQuery.searchEvents({ sessionId: session.id, query: 'imageword' }), warm);
   const handle = await ctx.sessionPersistence.create(session.header);

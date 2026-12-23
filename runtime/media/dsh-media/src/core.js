@@ -21,7 +21,6 @@ export function inspectImage(bytes) {
     || measured.width < 1 || measured.height < 1
     || measured.width > 16384 || measured.height > 16384
     || measured.width * measured.height > 64 * 1024 * 1024) fail('response');
-  // This inspects container headers, not a full pixel decode or C2PA validation.
   return { mime: type[0], extension: type[1], width: measured.width, height: measured.height };
 }
 

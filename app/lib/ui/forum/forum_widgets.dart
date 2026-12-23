@@ -1,6 +1,3 @@
-// The small pieces the forum pages share — avatars, the category dot, relative
-// times and the topic row.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -13,9 +10,7 @@ import '../common/display_image.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-// ── Time ─────────────────────────────────────────────────────────────────────
 
-/// `刚刚`, `5 分钟前`, `3 小时前`, `昨天`, `6 天前`, `10月3日`, `2025年3月1日`.
 String forumAgo(DateTime? at, {DateTime? now}) {
   if (at == null) return '';
   final current = now ?? DateTime.now();
@@ -29,7 +24,6 @@ String forumAgo(DateTime? at, {DateTime? now}) {
   return appL10n.remoteForumYearDate(at.year, at.month.toString(), at.day);
 }
 
-/// `1.2万` for big counts, plain digits below ten thousand.
 String forumCount(int n) {
   if (n < 10000) return '$n';
   final catalogLang = appL10n.localeName.split('_').first;
@@ -41,23 +35,17 @@ String forumCount(int n) {
   return appL10n.remoteForumTenThousands(value);
 }
 
-// ── Avatars ──────────────────────────────────────────────────────────────────
 
-/// A round avatar: the user's picture over their initial on an identity
-/// colour (what shows while it loads, offline, or in tests).
 class ForumAvatar extends ConsumerWidget {
   const ForumAvatar({super.key, required this.username, this.template, this.url, this.size = 32, this.ring});
 
   final String username;
 
-  /// Discourse avatar template (`…/{size}/…`).
   final String? template;
 
-  /// A ready URL (quotes carry one), used when there is no [template].
   final Uri? url;
   final double size;
 
-  /// A ring in this colour around the avatar (overlapping stacks).
   final Color? ring;
 
   @override
@@ -120,14 +108,12 @@ class ForumAvatar extends ConsumerWidget {
   }
 }
 
-/// Up to three overlapping avatars (the topic row's right edge).
 class ForumAvatarStack extends StatelessWidget {
   const ForumAvatarStack({super.key, required this.users, this.size = 22});
 
   final List<ForumUser> users;
   final double size;
 
-  /// How much each avatar tucks under the next.
   static const overlap = 7.0;
 
   @override
@@ -151,9 +137,7 @@ class ForumAvatarStack extends StatelessWidget {
   }
 }
 
-// ── Categories ───────────────────────────────────────────────────────────────
 
-/// The category's colour as a small dot, then its name.
 class ForumCategoryLabel extends StatelessWidget {
   const ForumCategoryLabel({super.key, required this.category, this.style});
 
@@ -189,14 +173,7 @@ class ForumCategoryDot extends StatelessWidget {
   );
 }
 
-// ── Topic row ────────────────────────────────────────────────────────────────
 
-/// One topic in a list:
-///
-/// ```
-/// │ 标题，最多两行                                   ◍◍◍ │
-/// │ ● 插件 · 12 回复 · 3 小时前                           │
-/// ```
 class ForumTopicRow extends StatelessWidget {
   const ForumTopicRow({super.key, required this.topic, this.category, this.onTap, this.showCategory = true});
 
@@ -305,8 +282,6 @@ class ForumTopicRow extends StatelessWidget {
   }
 }
 
-/// The quiet stand-in while a list loads: grey bars where rows will be (no
-/// shimmer: nothing loops).
 class ForumListSkeleton extends StatelessWidget {
   const ForumListSkeleton({super.key, this.rows = 6});
 
@@ -352,8 +327,6 @@ class ForumListSkeleton extends StatelessWidget {
   }
 }
 
-/// The end of a paged list: a small ring while loading, a retry line after a
-/// failure, nothing otherwise.
 class ForumListFooter extends StatelessWidget {
   const ForumListFooter({super.key, required this.loading, this.error, this.onRetry, this.end = false});
 
@@ -361,7 +334,6 @@ class ForumListFooter extends StatelessWidget {
   final String? error;
   final VoidCallback? onRetry;
 
-  /// Everything is loaded: a faint end mark.
   final bool end;
 
   @override

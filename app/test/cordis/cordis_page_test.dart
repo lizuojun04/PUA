@@ -1,8 +1,3 @@
-// 「Cordis」: the native mirror of the official Cordis panel. Grouping and
-// states, the plugin sheet and its Remote calls, the DSH Web hand-off, and
-// goldens (light + dark). Regenerate the goldens with
-// `flutter test --update-goldens test/cordis`.
-
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/cordis_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -33,7 +28,6 @@ Future<void> _openSheet(WidgetTester tester, String name) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// A Host serving the sample inventory through the real providers.
 class _Host {
   _Host() : carrier = FakePluginCarrier() {
     client = DshClient.withCarrier(carrier);
@@ -94,7 +88,6 @@ void main() {
       expect(host.carrier.argsOf('dynamicCordisRunner/inventory').length, before + 1);
       expect((await container.read(cordisInventoryProvider.future))!.single.pluginId, 'clock-a1b2');
 
-      // Other announcements leave it alone.
       host.carrier.emit('plugin-manager/changed', {'reason': 'install'});
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(host.carrier.argsOf('dynamicCordisRunner/inventory').length, before + 1);
@@ -122,7 +115,6 @@ void main() {
       for (final label in ['运行中', '待确认', '运行失败', '未运行']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      // Waiting for an answer comes first in its group.
       expect(tester.getTopLeft(find.text('构建通知')).dy, lessThan(tester.getTopLeft(find.text('桌面时钟')).dy));
     });
 
@@ -198,7 +190,6 @@ void main() {
       expect(host.carrier.argsOf('dynamicCordisRunner/stopFromPanel'), [
         {'agentId': 's1', 'pluginId': 'clock-a1b2'},
       ]);
-      // The sheet follows the inventory read after it.
       expect(find.descendant(of: find.byType(CordisPluginSheet), matching: find.text('未运行')), findsOneWidget);
     });
 

@@ -7,7 +7,6 @@ import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
-/** A foreground, one-attempt native confirmation; never inherits phone-task waivers. */
 internal class SelfUpdateConfirmation(
     private val main: Handler,
     private val activity: () -> Activity?,
@@ -15,7 +14,6 @@ internal class SelfUpdateConfirmation(
     private class Request(val host: Activity, val answer: CompletableFuture<Boolean>) {
         var dialog: AlertDialog? = null
     }
-    // Only the main thread owns the visible request.
     private var visible: Request? = null
 
     fun ask(title: Int, message: String, positive: Int, allowed: () -> Boolean = { true }): Boolean {

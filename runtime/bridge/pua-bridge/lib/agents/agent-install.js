@@ -1,8 +1,3 @@
-// Installs a backend's command on the host: the Claude SDK into the bridge's
-// data directory, Codex and Pi with `npm install --global` (on a phone that is
-// /usr/local, kept across engine upgrades), agy from its release manifest the
-// way its official install.sh does, in Node because a phone has no curl. No
-// login, session or input here.
 import { updateStandalone } from './codex-standalone.js';
 import { managedPrefix } from './managed-prefix.js';
 import { createHash } from 'node:crypto';
@@ -22,7 +17,6 @@ const PI_VERSION = '1.10.0';
 const PI_ACP_VERSION = '0.0.36';
 const MB = 1 << 20;
 
-/** install.sh's Linux platform names. Its musl probes, with the musl loader standing in for `ldd /bin/ls`. */
 function agyPlatform() {
   const arch = { x64: 'amd64', arm64: 'arm64' }[process.arch];
   if (process.platform !== 'linux' || !arch) return undefined;
@@ -31,14 +25,12 @@ function agyPlatform() {
   return `linux_${arch}${musl ? '_musl' : ''}`;
 }
 
-/** Where agy comes from and goes; tests point it at a local server and directory. */
 export const agyRelease = {
   manifests: 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests',
   platform: agyPlatform(),
   dir: managedPrefix ? join(managedPrefix, 'bin') : '/usr/local/bin',
 };
 
-/** What installing `id` puts on this host, when the bridge can install it. */
 export function installationOf(id, module) {
   if (id === 'claude') return { kind: 'claude-sdk', version: module.CLAUDE_SDK_VERSION };
   if (id === 'acp:dsh' && managedPrefix) return { kind: 'npm-global', version: '0.3.0-rc.4',
@@ -53,7 +45,6 @@ export function installationOf(id, module) {
     return { kind: 'npm-global', version: PI_VERSION,
       packages: [{ name: '@earendil-works/pi-coding-agent', version: PI_VERSION }, { name: 'pi-acp', version: PI_ACP_VERSION }] };
   }
-  // The release manifest names the version, so there is none to pin.
   if (id === 'acp:agy' && agyRelease.platform) return { kind: 'agy-release', version: 'latest' };
   return undefined;
 }
@@ -64,7 +55,6 @@ async function download(url, signal) {
   return response;
 }
 
-/** Fetch the manifest, check the payload's SHA-512, take `antigravity` out of a .tar.gz, rename it into place. */
 async function installAgy({ signal, onProgress, destination = agyRelease.dir, expected }) {
   const tail = [];
   const line = (text, bytes) => {
@@ -125,7 +115,6 @@ async function installAgy({ signal, onProgress, destination = agyRelease.dir, ex
   }
 }
 
-// Hub tracks its detection separately; it may outlive the install deadline.
 async function verifyUntilStopped(verify, signal) {
   if (signal.aborted) return { installed: false };
   let stop;
@@ -135,15 +124,12 @@ async function verifyUntilStopped(verify, signal) {
   finally { signal.removeEventListener('abort', stop); }
 }
 
-/** `verify()` detects the backend again; an install only counts once detection finds it. */
 export async function installAgent(id, module, dataRoot, { signal: shutdown, installTimeoutMs = 10 * 60_000, onProgress, verify, update }) {
-  // Registry checks, retries, downloads and verification share one deadline per job.
   const deadline = AbortSignal.timeout(installTimeoutMs);
   const signal = shutdown ? AbortSignal.any([shutdown, deadline]) : deadline;
   const spec = update?.spec ?? installationOf(id, module);
   if (id === 'claude') {
     const result = await installClaudeSdk(dataRoot, spec.version, { signal, onProgress });
-    // The SDK reports every abort as cancellation in the final diagnostic.
     if (signal.reason?.name === 'TimeoutError' && !result.ok && Array.isArray(result.tail) && result.tail.length > 0) {
       result.tail[result.tail.length - 1] = 'SDK installation timed out.';
     }

@@ -7,8 +7,6 @@ import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-// Exercise the pinned registry, filesystem watcher and registered Remote source.
-// DSH_TEST_PREFIX=/prepared/prefix node --test runtime/tests/skill-catalog-remote-change.test.mjs
 const prefix = process.env.DSH_TEST_PREFIX ?? process.env.DSH_PREFIX;
 
 test('a new local skill invalidates the catalog across the registered Remote event source', {
@@ -38,8 +36,6 @@ test('a new local skill invalidates the catalog across the registered Remote eve
   assert.deepEqual((await ctx.skills.list()).map(s => s.name), ['existing']);
 
   let source;
-  // Only the Gateway registration seat is captured; the event selection,
-  // listeners, queue and cancellation all run in the published remotes module.
   ctx.provide('typertGateway', {
     registerRemoteEvents(value) {
       source = value;
@@ -57,7 +53,6 @@ test('a new local skill invalidates the catalog across the registered Remote eve
     localChanges++;
     resolve();
   }));
-  // A real file addition, after the first catalog read has opened its watcher.
   await writeFile(join(root, 'added.md'), skill('added'));
   await changed;
   await setImmediate();

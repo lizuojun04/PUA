@@ -109,14 +109,10 @@ final class _AuthoringSimulationRequestRecord {
   Future<void> _cancelSource() async {
     try {
       await ready.future;
-      // Retain and await the delegate's real cancellation Future. Native
-      // helper code may ignore ours, but the simulation owner does not.
       if (!sourceDone) {
         try {
           await subscription?.cancel();
         } on TavernModelException catch (error) {
-          // An async* generator can report its cancelled exit through this
-          // original Future after its finally blocks have completed.
           if (error.kind != TavernFailure.cancelled || context?.isCancelled != true) {
             rethrow;
           }
@@ -255,8 +251,6 @@ final class _AuthoringSimulationClient extends TavernModelClient {
   }
 
   Future<void> drain() async {
-    // A helper queue can start another actual subscription while an earlier
-    // one is finishing. Always wait the originals, then check the set again.
     var count = -1;
     (Object, StackTrace)? failure;
     while (count != owner.requests.length) {

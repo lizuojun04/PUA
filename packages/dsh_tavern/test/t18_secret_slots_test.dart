@@ -670,8 +670,6 @@ void main() {
     final changed = _release(definition, _value(factExists: true, fact: 'current value'))!;
     expect(changed.valueHash, isNot(release.valueHash));
     expect(changed.text, '公开 current value / current value; {{user}} {{setvar::x::y}}');
-    // This pure function does not claim a persisted bind record. A different
-    // recipient/value is returned as such; the host must authenticate both.
     expect(_release(definition, value, characterId: 'character-B')!.characterId, 'character-B');
     expect(_release(_definition(slots: []), value), isNull);
     expect(_release(_definition(state: _state(fact: {'type': 'string'})), value), isNull);

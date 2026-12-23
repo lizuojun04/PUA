@@ -1,13 +1,9 @@
-// What a mini app may ask of the person: its alert / confirm / prompt as the
-// App's own dialogs, and a link, opened in the browser only once they agree.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../links/chat_links.dart';
 import '../../common/app_dialog.dart';
 
-/// alert(): one button.
 Future<void> dshAppAlert(BuildContext context, String title, String message) => showAppDialog<void>(
   context: context,
   builder: (dialog) => AlertDialog(
@@ -17,7 +13,6 @@ Future<void> dshAppAlert(BuildContext context, String title, String message) => 
   ),
 );
 
-/// confirm(): true only on OK.
 Future<bool> dshAppConfirm(BuildContext context, String title, String message) async =>
     await showAppDialog<bool>(
       context: context,
@@ -32,7 +27,6 @@ Future<bool> dshAppConfirm(BuildContext context, String title, String message) a
     ) ==
     true;
 
-/// prompt(): the text, or null when cancelled.
 Future<String?> dshAppPrompt(BuildContext context, String title, String message, String? initial) =>
     showAppDialog<String>(context: context, builder: (_) => _PromptDialog(title, message, initial ?? ''));
 
@@ -77,7 +71,6 @@ class _PromptDialogState extends State<_PromptDialog> {
   }
 }
 
-/// 「在浏览器打开 example.com？」, then the browser. False when they declined.
 Future<bool> dshAppOpenLink(BuildContext context, Uri url) async {
   final ok = await showAppDialog<bool>(
     context: context,

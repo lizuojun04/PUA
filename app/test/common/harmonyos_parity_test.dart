@@ -1,6 +1,3 @@
-// What makes the HarmonyOS build feel like the Android one, where it can be
-// tested without oh-flutter: the theme's platform, keyboard motion and cutouts.
-
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:dsh_app/ui/common/keyboard_motion.dart';

@@ -80,11 +80,9 @@ function checkThemeLocalized(value: unknown, maxRunes: number): void {
 }
 const themeMagic = (bytes: Uint8Array, magic: string, offset = 0): boolean =>
   bytes.length >= offset + magic.length && [...magic].every((c, i) => bytes[offset + i] === c.charCodeAt(0));
-// The canvas a WebP or GIF header declares; null when it is too short or not one of the three WebP layouts.
 function themeImageCanvas(b: Uint8Array): [number, number] | null {
   const le16 = (at: number) => b[at]! | (b[at + 1]! << 8), le24 = (at: number) => le16(at) | (b[at + 2]! << 16);
   if (themeMagic(b, 'GIF8')) {
-    // The decoder grows the logical screen to hold a first frame that reaches past it.
     if (b.length < 13) return null;
     let at = 13 + ((b[10]! & 0x80) === 0 ? 0 : 3 << ((b[10]! & 7) + 1));
     while (at + 9 < b.length) {
@@ -102,10 +100,6 @@ function themeImageCanvas(b: Uint8Array): [number, number] | null {
   if (themeMagic(b, 'VP8L', 12)) { const bits = (le16(21) | (le16(23) << 16)) >>> 0; return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1]; }
   return null;
 }
-// The header must match the extension. WebP and GIF are not decoded here; the
-// App's engine does that, and a file it cannot decode just leaves the slot empty.
-// Their declared canvas is held to the PNG limits, so a small file cannot ask
-// the App for hundreds of MB.
 function validateThemeImage(name: string, bytes: Uint8Array): void {
   const lower = name.toLowerCase();
   if (lower.endsWith('.png')) { validatePng(bytes); return; }
@@ -295,8 +289,6 @@ export function validateTheme(bytes: Uint8Array, meta: SubmissionMeta): PackSumm
     total += data.length;
     need(validFontMagic(data), 'theme_font_invalid');
   }
-  // An explicit admin preview can live outside the archive; one inside it that
-  // is also a theme image was counted above.
   const previewBytes = meta.previewSource === 'theme-preview' && (prefix !== '' || !images.has('preview.png'))
     ? (zip.files.get('preview.png')?.size ?? 0) : 0;
   return { validator: VALIDATOR_VERSION, files: zip.files.size, expandedBytes: raw.length + total + previewBytes };
@@ -346,7 +338,6 @@ export function validatePet(bytes: Uint8Array, meta: SubmissionMeta): PackSummar
   return { validator: VALIDATOR_VERSION, files: zip.files.size, expandedBytes: raw.length + total, sheets: sheets.size };
 }
 
-// Large motions run past 1 MiB; the app re-encodes every JSON it uploads.
 export const COMPANION_JSON_CAP = 8 * 1024 * 1024;
 const extensions = new Set(['json', 'moc3', 'png', 'jpg', 'jpeg', 'webp', 'wav', 'mp3', 'txt', 'md']);
 const extension = (path: string) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
@@ -357,8 +348,6 @@ function companionReference(zip: WorkshopArchive, home: string, value: unknown, 
 }
 function validateCompanionJson(data: Uint8Array, name: string, zip: WorkshopArchive, meta: SubmissionMeta): void {
   const value = strictJson(data, COMPANION_JSON_CAP, 60);
-  // The local installer regenerates index.json; reject it on upload so
-  // stale local indexes cannot be published as trusted model metadata.
   need(name !== 'character/index.json' && record(value), 'companion_json');
   if (name === 'character/character.json') {
     need(value.schema === 1 && typeof value.name === 'string' && value.name.trim().length > 0 &&
@@ -391,9 +380,6 @@ export function validateCompanion(bytes: Uint8Array, meta: SubmissionMeta, maxMo
     need(name.startsWith('character/') && extensions.has(extension(name)), 'companion_forbidden_file');
     const data = zip.read(name, MEMBER_CAP); expandedBytes += data.length;
     if (extension(name) === 'json') {
-      // The archive directory is complete before this loop. Resolve every
-      // reference now, regardless of member order, and let this JSON's object
-      // graph leave scope before reading another member or decoding a PNG.
       validateCompanionJson(data, name, zip, meta);
       if (name === 'character/character.json') characterChecked = true;
       if (/\.model3\.json$/i.test(name)) models++;

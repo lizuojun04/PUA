@@ -1,9 +1,3 @@
-// The new-chat empty state — at most one primary pill (「重新连接」), quiet
-// chips of one size (the workspace chip and the new chat's options), the
-// suggestions as quiet cards and one tip line. Geometry is measured, not
-// eyeballed; goldens in light and dark. Regenerate with
-// `flutter test --update-goldens test/chat/empty_actions_test.dart`.
-
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/workspaces_state.dart';
@@ -26,8 +20,6 @@ const _workspace = Workspace(workspaceId: 'w1', path: '/root/workspace/dsh-app',
 
 const _workspaceLabel = '在「dsh-app」中';
 
-/// The new-chat screen: connected in a workspace, or with a failed engine
-/// connection.
 Future<void> _pumpChat(
   WidgetTester tester, {
   bool failed = false,
@@ -50,7 +42,6 @@ Future<void> _pumpChat(
   await pumpFrames(tester, 8);
 }
 
-/// Just the empty state, centred in a phone-wide page.
 Future<void> _pumpState(WidgetTester tester, ChatEmptyState state) async {
   usePhoneView(tester);
   await tester.pumpWidget(testApp(Scaffold(body: Center(child: state))));
@@ -59,12 +50,10 @@ Future<void> _pumpState(WidgetTester tester, ChatEmptyState state) async {
 
 double _screenWidth(WidgetTester tester) => tester.view.physicalSize.width / tester.view.devicePixelRatio;
 
-/// The pill around [label] (its ink fills it exactly).
 Finder _pill(String label) => find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first;
 
 Rect _rect(WidgetTester tester, String label) => tester.getRect(_pill(label));
 
-/// The suggestion card around [label].
 Rect _card(WidgetTester tester, String label) =>
     tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(SuggestionCard)));
 
@@ -89,12 +78,10 @@ void main() {
       for (final c in cells) {
         expect(c.width, moreOrLessEquals(cells[0].width, epsilon: 0.5));
       }
-      // 2×2, the outer edges on the composer's (12 from the screen).
       expect(cells[0].left, moreOrLessEquals(composer.left, epsilon: 0.5));
       expect(cells[2].left, moreOrLessEquals(composer.left, epsilon: 0.5));
       expect(cells[1].right, moreOrLessEquals(composer.right, epsilon: 0.5));
       expect(cells[3].right, moreOrLessEquals(composer.right, epsilon: 0.5));
-      // Each row as tall as its taller card.
       expect(cells[0].top, cells[1].top);
       expect(cells[0].height, moreOrLessEquals(cells[1].height, epsilon: 0.5));
       expect(cells[2].top, cells[3].top);
@@ -102,7 +89,6 @@ void main() {
       expect(cells[1].left - cells[0].right, moreOrLessEquals(SuggestionCardMetrics.gap));
       expect(cells[2].top - cells[0].bottom, moreOrLessEquals(SuggestionCardMetrics.gap));
 
-      // The badge on the card's inset, the text beside it; nothing cut.
       for (final s in defaultSuggestions) {
         final card = _card(tester, s.label);
         final title = tester.getRect(find.text(s.label));
@@ -146,12 +132,10 @@ void main() {
       expect(cells[0].left, moreOrLessEquals(composer.left, epsilon: 0.5));
       expect(cells[1].right, moreOrLessEquals(composer.right, epsilon: 0.5));
       expect(cells[0].top, cells[1].top);
-      // A detail would wrap here, so every card keeps just its title.
       for (final s in defaultSuggestions) {
         expect(_cut(tester, s.label), isFalse, reason: s.label);
         expect(find.text(s.detail!), findsNothing, reason: s.detail);
       }
-      // The workspace chip grows with the text, like the chips always did.
       expect(_rect(tester, _workspaceLabel).height, greaterThan(EmptyActions.height));
     });
 
@@ -316,7 +300,6 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await pumpFrames(tester, 6);
       expect(find.text('乙'), findsOneWidget);
-      // A tap shows the next one now and waits a full dwell again.
       await tester.pump(tipDwell - const Duration(seconds: 2));
       await tester.tap(find.byType(TipLine));
       await pumpFrames(tester, 6);
@@ -366,19 +349,16 @@ void main() {
       await tester.pump();
       expect(find.text('甲'), findsOneWidget);
 
-      // Backgrounding pauses the 7 s dwell timer.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump(tipDwell * 2);
       expect(find.text('甲'), findsOneWidget);
 
-      // Resuming restarts it cleanly.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       await tester.pump(tipDwell);
       await pumpFrames(tester, 6);
       expect(find.text('乙'), findsOneWidget);
 
-      // Pushing an opaque route covers the page and pauses the timer.
       navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('cover'))));
       await tester.pumpAndSettle();
       await tester.pump(tipDwell * 2);
@@ -386,7 +366,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('乙'), findsOneWidget);
 
-      // Once visible again, the timer resumes and advances to the next tip.
       await tester.pump(tipDwell);
       await pumpFrames(tester, 6);
       expect(find.text('丙'), findsOneWidget);

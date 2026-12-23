@@ -79,7 +79,6 @@ void main() {
     }
     expect(() => controller.scheduleArchive([]), throwsA(isA<DshClosedException>()));
     expect(plan.cancel(), isTrue);
-    // A duplicate ineligible row must not hide a later eligible row with the same ID.
     final duplicate = controller.scheduleArchive(['s5']);
     track(duplicate);
     expect(duplicate.ids, ['s5']);

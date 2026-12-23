@@ -1,6 +1,3 @@
-// The app's notes to the model (a call's instructions, a persona sent inline)
-// go out with the message and are never shown as what the person said.
-
 import 'package:dsh_app/state/app_notes.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';

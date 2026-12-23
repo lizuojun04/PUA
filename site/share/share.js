@@ -1,11 +1,3 @@
-// pua share landing page (docs/design/sharing.md). Reads the share
-// code from the URL fragment — which browsers never send to the server —
-// decodes it here, shows what it holds and hands it to the app as a
-// pua:// link. Nothing is uploaded; only a Gist link fetches its Gist.
-// Without a link the page opens conversation files (viewer.js).
-//
-// Code format (app/lib/share_code/share_codec.dart):
-//   <base64url(deflate-raw(json))>.<base64url(sha256(json)[0..6])>
 'use strict';
 
 (function () {
@@ -244,7 +236,6 @@
     return bytesToB64url(digest.slice(0, 6));
   }
 
-  /** The body of `<data>.<sum>`, checked. */
   async function decode(code) {
     var parts = code.split('.');
     if (parts.length !== 2 || !parts[0]) throw new Error('format');
@@ -348,7 +339,7 @@
   }
 
   function showProfile(body) {
-    $('tile').innerHTML = PROFILE_ICON; // a constant, never data
+    $('tile').innerHTML = PROFILE_ICON;
     var title = str(body.name, 40) || tr('profile');
     text($('title'), title);
     var plugins = Array.isArray(body.plugins) ? body.plugins : [];
@@ -404,7 +395,6 @@
     $('note').hidden = false;
   }
 
-  /** The conversation viewer takes the page (viewer.js). */
   function viewerPage() {
     document.querySelector('main').hidden = true;
     document.body.className = 'dv-page';
@@ -425,7 +415,7 @@
       return;
     }
     if (code && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8}$/.test(code)) {
-      appLink = null; // set once the kind is known
+      appLink = null;
     } else if (gist && sum && /^[0-9a-f]{20,40}$/.test(gist) && /^[A-Za-z0-9_-]{8}$/.test(sum)) {
       appLink = APP_SCHEME + '://share/profile?gist=' + gist + '&c=' + sum;
     } else {
@@ -438,12 +428,10 @@
 
     var canReadCode = typeof DecompressionStream !== 'undefined' && window.crypto && crypto.subtle;
     if (canReadCode) {
-      // Older browsers expose the API but only support gzip and deflate.
       try { new DecompressionStream('deflate-raw'); }
       catch (_) { canReadCode = false; }
     }
     if (!canReadCode) {
-      // Can't read it here; the app can.
       text($('title'), tr('shareTitle'));
       text($('sub'), tr('viewInApp'));
       if (code) { openBtn.href = APP_SCHEME + '://share/plugin?p=' + code; openBtn.hidden = false; }

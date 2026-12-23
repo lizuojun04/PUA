@@ -22,7 +22,6 @@ async function quoteHighBytes(options) {
   const text = String(value).trim().toLowerCase();
   if (['true', 'yes', 'on'].includes(text)) return true;
   if (['false', 'no', 'off', ''].includes(text)) return false;
-  // Git accepts signed/base-prefixed integers, with its ordinary unit suffixes.
   const match = /^([+-]?)(0x[0-9a-f]+|0[0-7]*|[1-9][0-9]*)([kmg]?)$/.exec(text);
   if (match) {
     const digits = match[2], base = /^0[0-7]+$/.test(digits) ? '0o' + digits.slice(1) : digits;
@@ -68,8 +67,6 @@ async function addFiles(args, ctx, options, settings = {}) {
     const header = Buffer.alloc(12); header.write('DIRC'); header.writeUInt32BE(2, 4);
     bytes = Buffer.concat([header, createHash('sha1').update(header).digest()]);
   }
-  // reserve -> exclusive create -> durable identify -> seed write is entirely
-  // parent-owned, including a result that arrives after this Worker is killed.
   const resource = await owner.createIndex({ target, content: Buffer.from(bytes), mode: 0o600 });
   let active = true, failure;
   try {
@@ -80,8 +77,6 @@ async function addFiles(args, ctx, options, settings = {}) {
     if (!result.skipIndexWrite) {
       try { await owner.commitIndex(resource.id); active = false; }
       catch (error) {
-        // A committed final is never rolled back. The owner's mandatory finish
-        // barrier retains any failed cleanup after a successful native rename.
         if (error.committed) active = false;
         throw error;
       }
@@ -144,7 +139,6 @@ async function addFilesToIndex(args, ctx, options, { onlyTracked = false } = {})
     if (path !== '.' && (path.split('/').includes('.git') || excludes.some(base => pathMatches(path, base)))) return;
     if (!wanted(path) && !selected.some(base => pathMatches(base, path))) return;
     const full = join(options.dir, path);
-    // Exclude this exact live resource, never a filename prefix or foreign file.
     if (options.ownedIndex?.path === full) return;
     let info;
     try { info = await ctx.fs.lstat(full); }
@@ -152,8 +146,6 @@ async function addFilesToIndex(args, ctx, options, { onlyTracked = false } = {})
     if (info.isDirectory) {
       if (path !== '.') {
         const trackedBelow = [...tracked.keys()].some(key => key.startsWith(path + '/'));
-        // Selection rules apply before recognizing a nested repository. An
-        // untracked gitlink is still an untracked path, including under -u.
         if (onlyTracked && !tracked.has(path) && !trackedBelow) return;
         if (!force && !tracked.has(path) && !trackedBelow && await git.isIgnored({ ...options, filepath: path + '/' })) {
           if (selected.includes(path)) throw Object.assign(new Error('Explicitly selected path is ignored; use git add --force to include it'), { exitCode: 1 });
@@ -162,8 +154,6 @@ async function addFilesToIndex(args, ctx, options, { onlyTracked = false } = {})
         let nested = false;
         try { nested = (await ctx.fs.stat(join(full, '.git'))).isDirectory; }
         catch (error) { if (!missing(error)) throw error; }
-        // A repository created around files already tracked by the outer
-        // repository must not replace those tracked descendants with a gitlink.
         if ((nested && !trackedBelow) || tracked.get(path)?.mode === 0o160000) {
           present.add(path);
           if (nested && wanted(path)) {
@@ -234,7 +224,7 @@ async function gitDiff(args, ctx, options, treesOnly = false) {
     else if (arg === '-z') nul = true;
     else if (arg === '--name-only') nameOnly = true;
     else if (arg === '-M' || arg === '--find-renames') renames = true;
-    else if (['-r', '--no-color', '--no-ext-diff', '--no-textconv'].includes(arg)) { /* Supported fixed behavior. */ }
+    else if (['-r', '--no-color', '--no-ext-diff', '--no-textconv'].includes(arg)) {  }
     else if (arg.startsWith('-')) unsupported(`git diff 参数 ${arg} 未实现`);
     else refs.push(arg);
   }
@@ -289,7 +279,6 @@ function fetchTransport(ctx) {
   } };
 }
 
-/** just-bash custom command / worker dispatch. No native process or unrestricted fs. */
 export async function executeGit(input, context) {
   const args = [...input], ctx = { ...context, fs: normalizeGitFilesystem(context.fs), cwd: resolve(context.cwd) };
   try {
@@ -304,7 +293,7 @@ export async function executeGit(input, context) {
       let branch = 'main', destination = '.';
       for (let i = 0; i < args.length; ++i) {
         if (args[i] === '-b' || args[i] === '--initial-branch') branch = args[++i] ?? fault('Missing initial branch');
-        else if (args[i] === '-q' || args[i] === '--quiet') { /* Output remains small. */ }
+        else if (args[i] === '-q' || args[i] === '--quiet') {  }
         else if (args[i].startsWith('-')) unsupported(`git init 参数 ${args[i]} 未实现`);
         else if (destination === '.') destination = args[i]; else unsupported('git init 只接受一个目录');
       }
@@ -341,8 +330,6 @@ export async function executeGit(input, context) {
         abort(ctx);
         await owner.commitClone(staging.id);
       } catch (error) {
-        // A terminated Worker cannot run this branch. The main job owner also
-        // releases uncommitted clones, after joining Worker and pending writes.
         if (!ctx.signal?.aborted) await owner.releaseClone(staging.id);
         abort(ctx);
         throw Object.assign(new Error('Git clone transport or repository operation failed'), { code: error.code });
@@ -383,7 +370,6 @@ export async function executeGit(input, context) {
       const input = String(ctx.stdin ?? '').split(delimiter).filter(Boolean), ignored = [];
       const tracked = new Set((await readIndex(options)).map(entry => entry.path));
       for (const path of input) {
-        // check-ignore --stdin supplies pathnames, not pathspec expressions.
         const rel = filePath(ctx, options, path, true);
         if (!tracked.has(rel) && await git.isIgnored({ ...options, filepath: rel })) ignored.push(path);
       }
@@ -396,7 +382,6 @@ export async function executeGit(input, context) {
       const entries = await treeEntries(git, options, refs[0], recursive); let text = '';
       const nul = flags.includes('-z'), highBytes = nul ? true : await quoteHighBytes(options);
       let rows = entries.values();
-      // Git compares directory names with a trailing slash.
       if (!recursive) rows = [...rows].sort((a, b) => sort(
         a.path + (a.type === 'tree' ? '/' : ''),
         b.path + (b.type === 'tree' ? '/' : '')));
@@ -516,7 +501,6 @@ export async function executeGit(input, context) {
       const [ref, start] = refs;
       if (paths.length) {
         if (create || refs.length > 1) unsupported('git checkout 文件模式不支持 -b 或多个 ref');
-        // Explicit path checkout is a request to replace those working files.
         await git.checkout({ ...options, ref, filepaths: paths.map(path => filePath(ctx, options, path)), noUpdateHead: true, force: true });
         return output();
       }

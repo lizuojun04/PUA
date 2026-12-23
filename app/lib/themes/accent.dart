@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'dart:math' as math;
 
@@ -11,31 +10,6 @@ import 'theme_pack.dart';
 import 'oklch.dart';
 import 'palette.dart';
 
-/// 一套配色:强调色的浅深两套色阶,加上中性色(页面、玻璃、文字)往哪个
-/// 色调上染。枚举不了的(自定义、跟随壁纸)由 [AppAccent.derive] 现推。
-///
-/// ## 推导规则(OKLCH,所有色相同一把尺子)
-///
-/// DeepSeek 品牌蓝 `#4D6BFE` 是 OKLCH(0.59, 0.22, 270):饱和度几乎顶格,
-/// 大面积看久了刺眼。默认 [mist] 保留它的色相(267°),彩度压到 0.125,
-/// 明度 0.53,白字 5.39。其余每套只换色相和彩度,明度沿用:
-///
-/// | 角色 | 明度 L | 彩度(× 强调彩度) |
-/// |---|---|---|
-/// | seed / pressed | 0.53 / 0.47 | 1 / 0.95 |
-/// | container / onContainer | 0.93 / 0.33 | 0.26 / 0.70 |
-/// | bubble / glow | 0.918 / 0.819 | 0.29 / 0.68 |
-/// | seedDark / pressedDark | 0.764 / 0.704 | 0.76 |
-/// | onSeedDark | 0.231 | 0.39 |
-/// | containerDark / onContainerDark | 0.361 / 0.909 | 0.51 / 0.24 |
-/// | bubbleDark / glowDark | 0.314 / 0.52 | 0.29 / 0.72 |
-///
-/// - 浅色主色上用白字(≥ 4.5),深色主色上用同色相的深墨字(≥ 7)。
-/// - 中性色:雾蓝那条中性色阶原样转到 [tintHue],彩度乘 [tintChroma]
-///   (见 `NeutralTones`)。明度不动,所以各级文字的对比度不随配色变。
-/// - [haze]:页面左下角那团光,配主色的邻近色,给玻璃一点可透的颜色。
-///
-/// 每套预设都在 `test/theme/palette_contrast_test.dart` 里逐条验对比度。
 @immutable
 class AppAccent {
   const AppAccent({
@@ -60,10 +34,8 @@ class AppAccent {
     required this.hazeDark,
   });
 
-  /// 持久化键:预设名,或 [customId] / [wallpaperId]。
   final String id;
 
-  /// 设置页展示名。
   final String? _label;
 
   String get label =>
@@ -78,24 +50,17 @@ class AppAccent {
         _ => appL10n.phoneAccentCustom,
       };
 
-  /// 浅色主色(色板上显示的颜色)。白字 ≥ 4.5。
   final Color seed;
 
-  /// 浅色按下态。
   final Color pressed;
 
-  /// 浅色:强调容器 / 其上前景(≥ 7)。
   final Color container;
   final Color onContainer;
 
-  /// 浅色用户气泡:比页面深一档(OKLCH L 0.918),像轻轻按进纸里的一块。
-  /// 气泡里只用主文字 / 次级文字(≥ 5.8),三级文字和主色在这里不过 AA。
   final Color bubble;
 
-  /// 浅色背景光晕(使用时再乘透明度)。
   final Color glow;
 
-  /// 深色主色:提亮版,配 [onSeedDark] 深墨字。
   final Color seedDark;
   final Color pressedDark;
   final Color onSeedDark;
@@ -104,25 +69,18 @@ class AppAccent {
   final Color bubbleDark;
   final Color glowDark;
 
-  /// 中性色转到的色相(度)。雾蓝的中性色在 [NeutralTones.baseHue]。
   final double tintHue;
 
-  /// 中性色的彩度倍数(雾蓝 = 1;石墨接近 0)。
   final double tintChroma;
 
-  /// 左下角光晕(浅 / 深;使用时再乘透明度)。
   final Color haze;
   final Color hazeDark;
 
-  /// 浅色主色上的文字。所有配色都是白字。
   Color get onSeed => const Color(0xFFFFFFFF);
 
-  /// 按亮度取主色。
   Color seedFor(Brightness brightness) => brightness == Brightness.dark ? seedDark : seed;
 
-  // ══ 预设 ══════════════════════════════════════════════════════════════
 
-  /// 默认:雾蓝。DeepSeek 色相,低彩度。
   static const mist = AppAccent(
     id: 'mist',
     seed: Color(0xFF4B67B4),
@@ -144,8 +102,6 @@ class AppAccent {
     hazeDark: Color(0xFF514765),
   );
 
-  /// 黛青:墨蓝偏青(238°),比雾蓝沉一档(L 0.47),彩度收到 0.085。
-  /// 中性色带一点湖青,光晕配长春花蓝。
   static const daiqing = AppAccent(
     id: 'daiqing',
     seed: Color(0xFF236185),
@@ -167,7 +123,6 @@ class AppAccent {
     hazeDark: Color(0xFF444C66),
   );
 
-  /// 暮紫:灰调薰衣草(300°,彩度 0.075)。光晕配一点灰玫瑰。
   static const dusk = AppAccent(
     id: 'dusk',
     seed: Color(0xFF726291),
@@ -189,8 +144,6 @@ class AppAccent {
     hazeDark: Color(0xFF5F4353),
   );
 
-  /// 松石:低饱和青绿(186°,彩度 0.068)。中性色只带三成青,免得发绿发灰;
-  /// 光晕配天青。
   static const turquoise = AppAccent(
     id: 'turquoise',
     seed: Color(0xFF34766F),
@@ -212,8 +165,6 @@ class AppAccent {
     hazeDark: Color(0xFF34525E),
   );
 
-  /// 琥珀:克制的金棕(70°,彩度 0.082,L 0.54)。页面转成米白纸、深色转成
-  /// 暖炭,彩度只留七成半;光晕配杏粉。
   static const amber = AppAccent(
     id: 'amber',
     seed: Color(0xFF8D6636),
@@ -235,8 +186,6 @@ class AppAccent {
     hazeDark: Color(0xFF64443D),
   );
 
-  /// 石墨:中性灰。主色在浅色里近黑(L 0.30)、深色里近白(L 0.93),
-  /// 中性色只留一丝冷调。像系统设置那样的黑白。
   static const graphite = AppAccent(
     id: 'graphite',
     seed: Color(0xFF2C2E32),
@@ -258,13 +207,11 @@ class AppAccent {
     hazeDark: Color(0xFF4A4D52),
   );
 
-  /// 设置页里的顺序。
   static const presets = [mist, daiqing, dusk, turquoise, amber, graphite];
 
   static const customId = 'custom';
   static const wallpaperId = 'wallpaper';
 
-  /// 按 [id] 取预设;未知 / 缺失回退雾蓝(向前兼容旧值)。
   static AppAccent preset(String? id) {
     for (final p in presets) {
       if (p.id == id) return p;
@@ -272,10 +219,8 @@ class AppAccent {
     return mist;
   }
 
-  /// 由 [ThemePack] 构造配色:支持细粒度主色、气泡色、光晕与中性色相覆盖。
   factory AppAccent.fromThemePack(ThemePack pack, {String? label}) {
     final displayLabel = label ?? pack.displayName(AppLocale.current.languageCode);
-    // Keyed on the seeds, not the id: a pack that extends or forks Paper & Ink keeps its hand-tuned tones.
     if (pack.palette.seed == ThemePack.paper.palette.seed && pack.palette.seedDark == ThemePack.paper.palette.seedDark) {
       return AppAccent(
         id: pack.id,
@@ -331,22 +276,13 @@ class AppAccent {
     );
   }
 
-  // ══ 现推:自定义、跟随壁纸 ═══════════════════════════════════════════
 
-  /// 强调彩度上限:再高就不"静"了(雾蓝 0.125)。
   static const maxChroma = 0.13;
 
-  /// 色相条、推荐色的明度(与雾蓝相同)。
   static const lightSeedL = 0.53;
 
-  /// 深色主色比浅色主色亮多少(雾蓝 0.53 → 0.764)。
   static const darkLift = 0.234;
 
-  /// 由任意一个颜色推出整套配色:取它的色相、彩度(封顶 [maxChroma])和
-  /// 明度(限在 0.30–0.60,深色再提 [darkLift]),按上面那张表推出各个
-  /// 角色;浅色、深色主色各过一次 [guard],离原色最近地调到达标。
-  ///
-  /// 中性色转到同一色相,彩度按强调彩度折算(近灰的颜色得到近灰的页面)。
   factory AppAccent.derive(Color pick, {String id = customId, String? label}) {
     final key = (pick.toARGB32(), id, label);
     final hit = _derived[key];
@@ -405,25 +341,15 @@ class AppAccent {
     );
   }
 
-  /// 强调色在底面上的最低对比度(WCAG 1.4.11 非文字)。
   static const minOnSurface = 3.0;
 
-  /// 强调色上文字的最低对比度(WCAG 1.4.3 正文)。
   static const minText = 4.5;
 
-  /// 对比度守卫:色相、彩度不动,只沿明度移动 [start],直到
-  ///
-  /// - 强调色对 [surface] ≥ [minOnSurface](3:1),且
-  /// - [onAccent] 对强调色 ≥ [minText](4.5:1)。
-  ///
-  /// 浅色往暗处走(白字在上),深色往亮处走(深墨字在上);已经达标就原样
-  /// 返回。二分 24 步,停在离起点最近的达标明度上。
   static Color guard(Oklch start, {required Brightness brightness, required Color surface, required Color onAccent}) {
     bool ok(Color c) => contrastRatio(c, surface) >= minOnSurface && contrastRatio(onAccent, c) >= minText;
     final first = start.toColor();
     if (ok(first)) return first;
     final dark = brightness == Brightness.dark;
-    // 浅色:在 [0, start.l] 里找最大的达标明度;深色:在 [start.l, 1] 里找最小的。
     var pass = dark ? 1.0 : 0.0;
     var fail = start.l;
     for (var i = 0; i < 24; i++) {
@@ -437,10 +363,8 @@ class AppAccent {
     return start.copyWith(l: pass).toColor();
   }
 
-  /// [pick] 在 [brightness] 下守卫后的主色:设置页的色块和色相条直接画它。
   static Color guardedSeed(Color pick, Brightness brightness) => AppAccent.derive(pick).seedFor(brightness);
 
-  /// 色相条 / 推荐色用的颜色:[hue] 度、雾蓝的彩度和明度。
   static Color hueColor(double hue, {double chroma = 0.11}) => Oklch(lightSeedL, chroma, hue).toColor();
 
   @override

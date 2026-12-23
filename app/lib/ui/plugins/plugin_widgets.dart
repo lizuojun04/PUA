@@ -13,14 +13,9 @@ import '../common/brief_notice.dart';
 import '../common/display_image.dart';
 import '../common/fluid_bits.dart';
 
-/// Plugin icon, app-store style: a rounded square (continuous corners, about
-/// a quarter of the side) holding a lazily loaded https image or an inline
-/// PNG/JPEG/WebP data URL; anything else (SVG, failures, while loading) shows
-/// the first letter on an identity-tinted square.
 class PluginAvatar extends StatelessWidget {
   const PluginAvatar({super.key, required this.name, this.title, this.icon, this.size = 40});
 
-  /// Package name: picks the tint, so a plugin keeps its colour.
   final String name;
   final String? title;
   final String? icon;
@@ -108,11 +103,9 @@ class PluginAvatar extends StatelessWidget {
   }
 }
 
-/// A plugin's name in a list row: semibold, like an app's name in a store.
 TextStyle? pluginRowTitle(BuildContext context) =>
     Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 15, height: 1.4);
 
-/// Small tinted label ("官方", "编辑推荐", "网页版").
 class PluginBadge extends StatelessWidget {
   const PluginBadge(this.text, {super.key, this.tone = PluginBadgeTone.neutral});
 
@@ -145,9 +138,6 @@ class PluginBadge extends StatelessWidget {
 
 enum PluginBadgeTone { neutral, official, featured, warning, danger }
 
-/// The app-store capsule at the end of a market row: 获取 / 更新 / 已安装,
-/// or a small ring with 安装中 while an install runs. Every state opens the
-/// detail sheet ([onPressed]); installing always goes through it.
 class PluginInstallButton extends StatelessWidget {
   const PluginInstallButton({super.key, required this.status, this.job, this.onPressed});
 
@@ -207,8 +197,6 @@ class PluginInstallButton extends StatelessWidget {
   }
 }
 
-/// Live progress of one install: phase, an indeterminate bar, cancel and
-/// the pnpm output behind 「查看安装日志」.
 class PluginInstallProgress extends StatelessWidget {
   const PluginInstallProgress({super.key, required this.job, this.onCancel});
 
@@ -243,7 +231,6 @@ class PluginInstallProgress extends StatelessWidget {
   }
 }
 
-/// Collapsible monospace output with a copy button.
 class PluginLogBox extends StatefulWidget {
   const PluginLogBox({super.key, required this.text, this.title});
 
@@ -340,8 +327,6 @@ class _PluginLogBoxState extends State<PluginLogBox> {
   }
 }
 
-/// A failed operation: title, plain explanation, optional actions and the
-/// diagnostic behind 「查看详情」.
 class PluginFailureBox extends StatelessWidget {
   const PluginFailureBox({super.key, required this.failure, this.actions = const []});
 
@@ -378,7 +363,6 @@ class PluginFailureBox extends StatelessWidget {
   }
 }
 
-/// Amber "this runs code with full access" note shown before installing.
 class PluginTrustNote extends StatelessWidget {
   const PluginTrustNote({super.key, this.local = true, this.thirdParty = false});
 
@@ -419,7 +403,6 @@ class PluginTrustNote extends StatelessWidget {
   }
 }
 
-/// Monospace command with a copy button (relay hosts).
 class PluginCommandBox extends StatefulWidget {
   const PluginCommandBox({super.key, required this.command});
 
@@ -484,7 +467,6 @@ class _PluginCommandBoxState extends State<PluginCommandBox> {
   }
 }
 
-/// Chinese line for a listed bundle's `error`.
 String bundleErrorText(PluginBundle bundle) {
   final error = bundle.error;
   if (error == null) {

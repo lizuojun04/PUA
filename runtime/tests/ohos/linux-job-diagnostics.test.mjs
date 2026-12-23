@@ -26,8 +26,6 @@ test('unchanged successful Gitee stderr remains success even though clone wrote 
   assert.equal(deriveLinuxJobDiagnostic(failed(success, { outcome: { exitCode: 0, signal: null, cancelled: false } })), null);
 });
 
-// The following are deliberately synthetic diagnostic strings. They cover
-// classification boundaries; they do not claim these network faults occurred.
 for (const [name, text, category] of [
   ['Git host lookup failure', 'fatal: unable to access: Could not resolve host: fixture.invalid', 'dns'],
   ['Git proxy lookup failure', 'Could not resolve proxy: proxy.invalid', 'dns'],

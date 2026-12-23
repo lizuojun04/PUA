@@ -20,7 +20,7 @@ class StatusOwnershipTest {
         assertTrue(shown.beginEditing())
         val editor = shown.editingControls!!
         assertTrue(shown.publish(selection.guard(ta)) { selection.controls(stop) })
-        assertNotSame(editor, shown.controls) // Each publish allocates controls; identity is not ownership.
+        assertNotSame(editor, shown.controls)
         assertSame(editor, shown.editingControls)
         assertTrue(editor.interject("for original A"))
         assertEquals(listOf("for original A"), a.drainInterjections())
@@ -65,7 +65,7 @@ class StatusOwnershipTest {
         tasks.stop("stop A")
         val cleanupA = tasks.snapshot()
         tasks.clearStop()
-        tasks.begin() // B can be a pure apps read: it need not publish a status.
+        tasks.begin()
         var oldCleanupApplied = false
         tasks.runIfInactive(cleanupA) { oldCleanupApplied = true }
         assertFalse(oldCleanupApplied)
@@ -84,7 +84,7 @@ class StatusOwnershipTest {
         assertTrue(shown.publish { update -> tasks.runIfCurrent(b, update) })
         assertFalse(shown.takeStale())
         assertFalse(shown.publish { update -> tasks.runIfCurrent(a, update) })
-        assertFalse(shown.takeStale()) // A's rejected late status did not replace B's ownership.
+        assertFalse(shown.takeStale())
     }
 
     @Test fun removingOnlyAStatusCanPreserveCurrentPromptHoldsAcrossPillRecreation() {
@@ -92,7 +92,7 @@ class StatusOwnershipTest {
         fold.start(0)
         fold.hold(FoldClock.Hold.CONFIRM, 1)
         fold.reset()
-        fold.hold(FoldClock.Hold.CONFIRM, 2) // Current card survives removal of the old pill.
+        fold.hold(FoldClock.Hold.CONFIRM, 2)
         fold.start(3)
         assertTrue(fold.isHeld(FoldClock.Hold.CONFIRM))
         assertNull(fold.nextAt)

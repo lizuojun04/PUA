@@ -1,4 +1,3 @@
-// Two distinct Node processes execute the actual ETS store against the same files.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {join} from 'node:path';

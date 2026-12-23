@@ -15,8 +15,6 @@ here = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('companion_storage_runtime', here / 'prepare-companion-task-storage-runtime.py')
 storage_runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(storage_runtime)
-# Preserve the dependency identity helper used by the existing cross-platform
-# path-order regression test; actual preparation uses the same implementation.
 tree_sha = storage_runtime.tree_sha
 
 

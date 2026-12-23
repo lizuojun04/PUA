@@ -1,11 +1,3 @@
-// Non-invasive per-ACP-backend channel injection:
-// - Dynamic `spec.env` Proxy so `createAcpBackend` reads the active channel
-//   at spawn time without mutating user OAuth files, and can unset conflicting
-//   parent environment variables via `undefined` values.
-// - Isolated channel homes under `<dataRoot>/channel-homes/<slug>/` (0700)
-//   for CLI config files (`acp:gemini`, `acp:opencode`).
-// - Non-enumerable `env` getter for `acp:custom-*` so `Object.keys(spec)` stays
-//   strictly `['args', 'command', 'key', 'label']`.
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +7,6 @@ import { writeJson } from './api-keys.js';
 const GOOGLE_GEMINI_DEFAULT = 'https://generativelanguage.googleapis.com/v1beta';
 const OPENAI_DEFAULT = 'https://api.openai.com/v1';
 const ANTHROPIC_DEFAULT = 'https://api.anthropic.com';
-// pi's protocol per address, in the order a custom endpoint prefers them.
 export const PI_APIS = { openai: 'openai-completions', anthropic: 'anthropic-messages', responses: 'openai-responses', gemini: 'google-generative-ai' };
 const OPENCODE_PROTOCOLS = ['openai', 'anthropic', 'gemini', 'responses'];
 
@@ -32,17 +23,10 @@ const BUILTIN_SLUGS = {
   'acp:dsh': 'dsh',
 };
 
-/** Deterministic short slug (<16 chars), matching gateway.js's `backendSlugFor`. */
 export function channelHomeSlug(backendId) {
   return BUILTIN_SLUGS[backendId] ?? `c-${createHash('sha256').update(String(backendId)).digest('hex').slice(0, 8)}`;
 }
 
-/**
- * Wraps a dynamic resolver in a Proxy compatible with `{ ...process.env, ...spec.env }`.
- * A key whose resolved value is `undefined` stays enumerable so object spread
- * writes `undefined` over any inherited parent value, which `child_process.spawn`
- * omits from the child environment.
- */
 export function createDynamicEnv(resolver, baseEnv = undefined) {
   const snapshot = () => {
     const resolved = resolver() ?? {};
@@ -66,7 +50,6 @@ export function createDynamicEnv(resolver, baseEnv = undefined) {
   });
 }
 
-/** Attaches a non-enumerable `env` property onto a custom ACP spec. */
 export function attachCustomAcpEnv(spec, resolver) {
   const wrapped = { ...spec };
   const proxy = createDynamicEnv(resolver);
@@ -78,7 +61,6 @@ export function attachCustomAcpEnv(spec, resolver) {
   return wrapped;
 }
 
-/** Wraps a built-in ACP preset spec with dynamic `env` (and optional dynamic `args`). */
 export function attachPresetAcpChannel(spec, { resolveEnv, resolveArgs } = {}) {
   const wrapped = { ...spec };
   if (resolveEnv) {
@@ -102,7 +84,7 @@ export function channelHomeDir(dataRoot, backendId) {
 export function cleanChannelHome(dataRoot, backendId) {
   try {
     rmSync(channelHomeDir(dataRoot, backendId), { recursive: true, force: true });
-  } catch { /* best-effort cleanup */ }
+  } catch {  }
 }
 
 function primaryModelOf(channel) {
@@ -146,7 +128,6 @@ function ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint) {
   const models = Object.fromEntries(modelList.map(id => [id, { name: id }]));
   const options = {
     baseURL: target.baseURL,
-    // Keep the credential in child env rather than plaintext on disk.
     apiKey: '{env:PUA_OPENCODE_API_KEY}',
     ...(!isGateway && channel.headers && Object.keys(channel.headers).length > 0 ? { headers: channel.headers } : {}),
   };
@@ -168,9 +149,7 @@ function ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint) {
   return file;
 }
 
-/** Prepares/refreshes any isolated on-disk config needed by an ACP backend channel binding. */
 export function syncAcpChannelFiles(dataRoot, backendId, channel, { gatewayEndpoint } = {}) {
-  // ZCode keeps sessions under the same home. Remove only our credential file.
   if (backendId === 'acp:zcode') {
     rmSync(join(channelHomeDir(dataRoot, backendId), '.zcode', 'v2', 'provider_config.json'), { force: true });
     return;
@@ -179,14 +158,11 @@ export function syncAcpChannelFiles(dataRoot, backendId, channel, { gatewayEndpo
     if (backendId === 'acp:gemini' || backendId === 'acp:opencode' || backendId === 'acp:dsh') cleanChannelHome(dataRoot, backendId);
     return;
   }
-  // Never rewrite isolated configs into direct mode while a gateway channel awaits gateway startup.
   if (channel.transport === 'gateway' && !gatewayEndpoint) return;
   if (backendId === 'acp:gemini') ensureGeminiHome(dataRoot);
   else if (backendId === 'acp:opencode') ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint);
 }
 
-// Keep the user's ACP profile and session directory intact. Only the child
-// environment carries the credential, including the loopback token in gateway mode.
 export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint, dir) {
   if (channel?.transport === 'gateway' && !gatewayEndpoint) return [...baseArgs];
   const args = [...baseArgs];
@@ -207,7 +183,6 @@ export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint, dir
 }
 
 export function dshChannelProfile(channel, gatewayEndpoint) {
-  // Claude's context suffix is not part of the API model id.
   const idOf = name => name.replace(/\[1m\]$/i, '');
   const model = idOf(primaryModelOf(channel));
   const protocol = gatewayEndpoint ? 'openai' : Object.keys(PI_APIS).find(p => channel.endpoints[p] !== undefined);
@@ -228,7 +203,6 @@ export function dshChannelProfile(channel, gatewayEndpoint) {
   return { provider, model };
 }
 
-/** Resolves dynamic spawn `args` for `acp:qwen` without touching user `~/.qwen/settings.json`. */
 export function resolveQwenArgs(baseArgs, channel) {
   if (!channel) return [...baseArgs];
   const args = [...baseArgs];
@@ -238,12 +212,6 @@ export function resolveQwenArgs(baseArgs, channel) {
   return args;
 }
 
-/**
- * Resolves the child environment overrides for a bound ACP backend.
- * Returns `{}` when no channel is active so the CLI uses its own OAuth/env.
- * Never falls back to direct mode (or injects a real upstream key) when a
- * gateway-mode channel has no running gateway endpoint yet.
- */
 export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewayEndpoint }) {
   if (!channel) return {};
   const isGateway = Boolean(gatewayEndpoint);
@@ -268,7 +236,6 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
     const home = ensureGeminiHome(dataRoot);
     const baseUrl = isGateway ? gatewayEndpoint.rootUrl : (channel.endpoints?.gemini || undefined);
     return {
-      // Unset conflicting Google auth env vars before applying channel settings.
       GOOGLE_API_KEY: undefined,
       GOOGLE_GENAI_USE_VERTEXAI: undefined,
       GOOGLE_GEMINI_BASE_URL: baseUrl,
@@ -282,8 +249,6 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
   if (backendId === 'acp:opencode') {
     const configFile = ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint);
     if (!configFile) return {};
-    // OpenCode keeps auth and conversations in XDG data. A channel home is
-    // disposable, so keep custom sessions outside it when switching to native.
     const home = join(dataRoot, 'backends', 'acp-opencode', 'custom');
     return {
       ...extra,

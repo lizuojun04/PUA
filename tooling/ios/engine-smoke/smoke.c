@@ -1,10 +1,3 @@
-// Runs the engine on the iOS Simulator with no app around it, through the same dlopen
-// and C surface the app uses. drive.mjs is the other half.
-//
-//   smoke <frameworks dir> <runtime root> <guest root> <cache dir>
-//
-// Prints each host event as a JSON line. A file named `restart` in the guest root makes
-// it stop the engine and start it again in this process; `quit` ends the run.
 #include <dlfcn.h>
 #include <errno.h>
 #include <stdio.h>
@@ -28,7 +21,6 @@ static FreeFn host_free;
 static char dsh_home[4096];
 static char workspace[4096];
 static char linux_directory[4096];
-// The engine takes over fds 1 and 2 while it runs, so this has its own copy of stdout.
 static FILE* out;
 
 static void die(const char* message, const char* detail) {
@@ -68,7 +60,6 @@ static ArmFn phone_arm;
 static ClearFn phone_clear;
 
 static void begin(char** argv) {
-  // What IOSPhoneBridge does before each run: the backend takes this token from memory.
   const char* run = getenv("DSH_IOS_SMOKE_PHONE_RUN");
   if (run != NULL) {
     phone_clear(run);
@@ -88,7 +79,6 @@ static void begin(char** argv) {
 int main(int argc, char** argv) {
   out = fdopen(dup(STDOUT_FILENO), "w");
   if (argc != 5) die("usage", "smoke <frameworks> <runtime root> <guest root> <cache>");
-  // The simulator smoke must consume the same addon layout as the app bundle.
   for (size_t i = 0; i < 2; ++i) {
     const char* addons[] = {"DshFlock.framework/DshFlock", "DshRequireBuiltin.framework/DshRequireBuiltin"};
     char addon[4096];
@@ -138,7 +128,6 @@ int main(int argc, char** argv) {
       drain();
       begin(argv);
     }
-    // Often enough that the host's bounded queue keeps the first lines of a burst.
     usleep(10000);
   }
 }

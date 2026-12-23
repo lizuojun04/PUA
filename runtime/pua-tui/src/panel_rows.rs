@@ -1,5 +1,3 @@
-// Separators don't own a selection or a mouse target. Keep the mapping in
-// screen coordinates so compact tmux panes use the same rows for both.
 #[derive(Default)]
 pub struct Layout {
     pub items: Vec<(usize, u16, u16)>,

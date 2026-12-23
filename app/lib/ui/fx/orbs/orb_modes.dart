@@ -1,9 +1,5 @@
 // Portions derived from Libraries.dev Thinking orbs (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// The nine geometry builders, translated line for line from thinking-orbs
-// `src/engine/{lattice,orbits,web,braid,ribbon,morph}.ts`. Each is pure maths
-// over (size, t, opts) and writes one finished frame; theme and ink are the
-// painter's business. Constants, easing and timings are the author's.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -13,8 +9,6 @@ import 'orb_presets.dart';
 
 typedef ModeFrame = void Function(OrbFrame out, double size, double t, ModeOpts o);
 
-/// Mode key to geometry builder (`MODE_FRAMES`). Ring shares ribbon's
-/// geometry; its `faceOn` profile flag switches it.
 const Map<OrbMode, ModeFrame> modeFrames = {
   OrbMode.orbits: frameOrbits,
   OrbMode.globe: frameGlobe,
@@ -29,15 +23,11 @@ const Map<OrbMode, ModeFrame> modeFrames = {
 
 const _tau = 2 * math.pi;
 
-// --- the shared solver heartbeat (rubik) -----------------------------------
-// Rapid eased moves scramble, then replay in reverse (palindrome) so
-// everything clicks back to solved, rests, repeats.
 
 typedef _Move = ({int axis, double lo, double hi, double ang});
 
 final _movesByCount = <int, List<_Move>>{};
 
-/// The scramble is a pure function of the move count, so it is built once.
 List<_Move> _makeMoves(int count) => _movesByCount.putIfAbsent(
   count,
   () => List.generate(count, (i) {
@@ -49,8 +39,6 @@ List<_Move> _makeMoves(int count) => _movesByCount.putIfAbsent(
   }),
 );
 
-/// Writes each move's turn amount to `amount[0..count)` and returns the move
-/// being turned right now (-1 while resting).
 int _solveCycle(double time, int count, double slotDur, double rest, Float64List amount) {
   final cyc = 2 * count * slotDur + rest;
   final tc = time % cyc;
@@ -60,15 +48,13 @@ int _solveCycle(double time, int count, double slotDur, double rest, Float64List
     final slot = (tc / slotDur).floor();
     final p = (tc - slot * slotDur) / slotDur;
     final cl = math.min(1.0, p / 0.7);
-    final ep = 1 - math.pow(1 - cl, 3); // machine ease-out
+    final ep = 1 - math.pow(1 - cl, 3);
     if (slot < count) {
       amount.fillRange(0, slot, 1);
       amount[slot] = ep.toDouble();
       active = slot;
     } else {
       final u = 2 * count - 1 - slot;
-      // tc / slotDur can round up to exactly 2 * count; JavaScript then writes
-      // amount[-1], which nothing reads, so the frame is simply solved.
       if (u >= 0) {
         amount.fillRange(0, u, 1);
         amount[u] = 1 - ep.toDouble();
@@ -79,7 +65,6 @@ int _solveCycle(double time, int count, double slotDur, double rest, Float64List
   return active;
 }
 
-// --- Globe: lat/long field, a scan meridian sweeps: searching ---------------
 
 void frameGlobe(OrbFrame out, double size, double t, ModeOpts o) {
   out.begin();
@@ -89,7 +74,6 @@ void frameGlobe(OrbFrame out, double size, double t, ModeOpts o) {
   final radius = (size / 2) * 0.82;
   final tilt = 0.4 + 0.06 * math.sin(t * 0.35);
   final pt = out.proj..set(t * spin, tilt, cx, cy, radius);
-  // scan sweeps relative to the spin; scanMul scales that relative rate
   final scan = t * (spin + (1.7 - spin) * (o['scanMul'] ?? 1));
   final rs = radiusScale(size, o['rsPow'] ?? 0.6);
   final dimBase = o['dimBase'] ?? 1;
@@ -111,7 +95,6 @@ void frameGlobe(OrbFrame out, double size, double t, ModeOpts o) {
       pt(cosLat * math.cos(lon), sinLat, cosLat * math.sin(lon));
       final z = pt.pz;
       final depth = (z + 1) / 2;
-      // the scan: a moving meridian read as a size ripple, not a shine
       final d = angleDelta(lon + t * spin, scan);
       final boost = math.exp(-(d * d) / 0.18) * math.max(0.0, z);
       out.dot(
@@ -120,7 +103,6 @@ void frameGlobe(OrbFrame out, double size, double t, ModeOpts o) {
         z,
         (rBase + rDepth * depth + rBoost * boost) * rs,
         inkFar - inkSpan * depth,
-        // dimBase < 1 fades un-scanned dots so the meridian reads clearly
         dimBase + (1 - dimBase) * math.min(1.0, boost),
       );
     }
@@ -128,7 +110,6 @@ void frameGlobe(OrbFrame out, double size, double t, ModeOpts o) {
   out.finalize(o['rMin'] ?? 0.3);
 }
 
-// --- Rubik: bands twist in quarter turns, scramble then solve: solving ------
 
 void frameRubik(OrbFrame out, double size, double t, ModeOpts o) {
   out.begin();
@@ -159,7 +140,6 @@ void frameRubik(OrbFrame out, double size, double t, ModeOpts o) {
       var x = cosLat * math.cos(lon);
       var y = sinLat;
       var z = cosLat * math.sin(lon);
-      // applyMoves
       var inActive = false;
       for (var i = 0; i < moves.length; i++) {
         if (amount[i] <= 0) continue;
@@ -187,7 +167,6 @@ void frameRubik(OrbFrame out, double size, double t, ModeOpts o) {
       pt(x, y, z);
       final zr = pt.pz;
       final depth = (zr + 1) / 2;
-      // the band being turned inks a touch darker: the "hand"
       out.dot(
         pt.px,
         pt.py,
@@ -200,14 +179,11 @@ void frameRubik(OrbFrame out, double size, double t, ModeOpts o) {
   out.finalize(o['rMin'] ?? 0.3);
 }
 
-// --- Wave: a waveform rolls through the rings: listening --------------------
 
 void frameWave(OrbFrame out, double size, double t, ModeOpts o) {
   out.begin();
   final cx = size / 2;
   final cy = size / 2;
-  // 0.76 base x 1.15: the undulation pulls the sphere inward, so wave read
-  // ~15% smaller than the other lattice modes; scaled up to match them
   final radius = (size / 2) * 0.874;
   final pt = out.proj..set(t * 0.18, 0.38, cx, cy, 1);
   final rs = radiusScale(size, o['rsPow'] ?? 0.6);
@@ -220,7 +196,6 @@ void frameWave(OrbFrame out, double size, double t, ModeOpts o) {
     final lat = -math.pi / 2 + (ri / rings) * math.pi;
     final cosLat = math.cos(lat);
     final sinLat = math.sin(lat);
-    // two waves, different tempi: organic, never quite repeating
     final w = 0.62 * math.sin(t * 2.1 - ri * 0.52) + 0.38 * math.sin(t * 1.27 + ri * 0.83);
     final rr = radius * (0.88 + 0.105 * w);
     final lonCount = math.max(1, (cosLat.abs() * lonDensity).round());
@@ -236,9 +211,6 @@ void frameWave(OrbFrame out, double size, double t, ModeOpts o) {
   out.finalize(o['rMin'] ?? 0.3);
 }
 
-// --- Orbits: particles on tilted orbits: working ----------------------------
-// No nucleus (the tuned preset runs coreless): just ghost paths and the
-// particles doing the work.
 
 void frameOrbits(OrbFrame out, double size, double t, ModeOpts o) {
   out.begin();
@@ -256,7 +228,6 @@ void frameOrbits(OrbFrame out, double size, double t, ModeOpts o) {
   final partR = o['partR'] ?? 1.2;
   final partRDepth = o['partRDepth'] ?? 1.6;
 
-  // orbits: each a tilted circle, a ghost path + running particles
   for (var orb = 0; orb < orbitN; orb++) {
     final h1 = hashD(orb.toDouble(), 1.7);
     final h2 = hashD(orb.toDouble(), 5.2);
@@ -264,7 +235,6 @@ void frameOrbits(OrbFrame out, double size, double t, ModeOpts o) {
     final ro = radius * (0.45 + 0.52 * h1);
     final th = h1 * _tau;
     final phi = math.acos(2 * h2 - 1);
-    // orbit plane basis (u, v perpendicular to the normal n)
     final nx = math.sin(phi) * math.cos(th);
     final ny = math.cos(phi);
     final nz = math.sin(phi) * math.sin(th);
@@ -279,7 +249,6 @@ void frameOrbits(OrbFrame out, double size, double t, ModeOpts o) {
     final vz = nx * uy - ny * ux;
     final speed = (0.25 + 0.55 * h3) * (h3 > 0.5 ? 1 : -1);
 
-    // ghost path
     for (var k = 0; k < ghostN; k++) {
       final a = (k / ghostN) * _tau;
       final ca = math.cos(a);
@@ -288,7 +257,6 @@ void frameOrbits(OrbFrame out, double size, double t, ModeOpts o) {
       final depth = (pt.pz / ro + 1) / 2;
       out.dot(pt.px, pt.py, pt.pz, ghostR * rs, 0.72, ghostA * (0.4 + 0.6 * depth));
     }
-    // the particles doing the work
     for (var m = 0; m < particles; m++) {
       final a = t * speed + (m / particles) * _tau + h2 * 6;
       final ca = math.cos(a);
@@ -301,17 +269,12 @@ void frameOrbits(OrbFrame out, double size, double t, ModeOpts o) {
   out.finalize(o['rMin'] ?? 0.3);
 }
 
-// --- Web: a constellation wires itself: connecting --------------------------
-// Nodes drift on the sphere under slow value noise; any pair closer than `thr`
-// grows an edge, and bright packets run along randomly re-picked node pairs.
 
 void frameWeb(OrbFrame out, double size, double t, ModeOpts o) {
   out.begin();
   final cx = size / 2;
   final cy = size / 2;
   final radius = (size / 2) * 0.8 * (o['spread'] ?? 1);
-  // the projector carries the radius as its scale, so node vectors stay
-  // unit-length and distances below are in unit-sphere space
   final pt = out.proj..set(t * 0.12, 0.32, cx, cy, radius);
   final rs = radiusScale(size, o['rsPow'] ?? 0.6);
 
@@ -321,8 +284,6 @@ void frameWeb(OrbFrame out, double size, double t, ModeOpts o) {
   final nodeRDepth = o['nodeRDepth'] ?? 1.8;
   final lineW = math.max(0.6, (o['lineW'] ?? 0.8) * rs);
 
-  // nodes (unit x, y, z) then their projection (px, py, pz), 6 per node:
-  // fib lattice + slow noise wander, renormalised to the surface
   final nodes = out.scratchOf(nodeN * 6);
   final d = out.v3;
   for (var i = 0; i < nodeN; i++) {
@@ -341,7 +302,6 @@ void frameWeb(OrbFrame out, double size, double t, ModeOpts o) {
     nodes[o6 + 5] = pt.pz;
   }
 
-  // edges between close neighbours, alpha by proximity + depth
   for (var i = 0; i < nodeN; i++) {
     final a6 = i * 6;
     for (var j = i + 1; j < nodeN; j++) {
@@ -372,7 +332,6 @@ void frameWeb(OrbFrame out, double size, double t, ModeOpts o) {
     out.dot(nodes[o6 + 3], nodes[o6 + 4], z, (nodeR + nodeRDepth * depth) * pulse * rs, 0.55 - 0.45 * depth);
   }
 
-  // signals: bright packets running between paired nodes
   final signals = o['signals'] ?? 5;
   for (var s = 0; s < signals; s++) {
     final seg = (t * 0.55 + s * 7.31).floorToDouble();
@@ -392,7 +351,6 @@ void frameWeb(OrbFrame out, double size, double t, ModeOpts o) {
   out.finalize(o['rMin'] ?? 0.3);
 }
 
-/// The faint ghost sphere behind braid and ribbon.
 void _ghostSphere(OrbFrame out, Projector pt, int ghostN, double radius, double rs) {
   final d = out.v3;
   for (var i = 0; i < ghostN; i++) {
@@ -403,9 +361,6 @@ void _ghostSphere(OrbFrame out, Projector pt, int ghostN, double radius, double 
   }
 }
 
-// --- Braid: three strands plait around the sphere: weaving ------------------
-// Each strand runs pole to pole on a helix, and a radial breathing term makes
-// them trade places, reading as the over/under of a plait.
 
 void frameBraid(OrbFrame out, double size, double t, ModeOpts o) {
   out.begin();
@@ -424,12 +379,10 @@ void frameBraid(OrbFrame out, double size, double t, ModeOpts o) {
   for (var s = 0; s < 3; s++) {
     final phase = (s / 3) * _tau;
     for (var i = 0; i < strandN; i++) {
-      // u walks pole to pole; the frac() drift slides the whole strand along
       final u = (frac(i / strandN + t * 0.045) * 2 - 1) * 0.96;
       final surf = math.sqrt(math.max(0.0, 1 - u * u));
       final endFade = math.min(1.0, (1 - u.abs()) / 0.1);
       final a = u * math.pi * turns + phase;
-      // radial breathing: strands trade places, the over/under of a plait
       final weave = 1 + 0.075 * math.sin(u * math.pi * turns * 2 + phase * 2 + t * 0.8);
       final rr = surf * radius * weave;
       pt(math.cos(a) * rr, u * radius * weave, math.sin(a) * rr);
@@ -440,21 +393,12 @@ void frameBraid(OrbFrame out, double size, double t, ModeOpts o) {
   out.finalize(o['rMin'] ?? 0.3);
 }
 
-// --- Ribbon: an undulating sash of parallel strands rides a great circle ----
-// "composing". The tuned preset freezes the 3D tumble (spin 0), leaving the
-// traveling undulation on a fixed band.
-//
-// The same builder also drives "breathing" (ring) via the `faceOn` flag: a
-// face-on circle whose radius, not its out-of-plane offset, undulates, so it
-// reads as a ring slowly morphing rather than a sash in orbit.
 
 void frameRibbon(OrbFrame out, double size, double t, ModeOpts o) {
   out.begin();
   final cx = size / 2;
   final cy = size / 2;
   final radius = (size / 2) * 0.78;
-  // spin scales the 3D tumble; spin=0 freezes the band's orientation,
-  // leaving only the traveling undulation
   final spin = o['spin'] ?? 1;
   const camTilt = 0.3;
   final pt = out.proj..set(t * 0.1 * spin, camTilt, cx, cy, 1);
@@ -463,10 +407,6 @@ void frameRibbon(OrbFrame out, double size, double t, ModeOpts o) {
 
   _ghostSphere(out, pt, (o['ghostN'] ?? 150).toInt(), radius, rs);
 
-  // The band plane, precessing (frozen when spin=0). The projection squashes
-  // the band's great circle vertically by cos(ta + camTilt); face-on sets
-  // ta = -camTilt so that term is 1 and the band reads as a true circle
-  // rather than ribbon's tilted ellipse.
   final ya = t * 0.24 * spin;
   final ta = faceOn ? -camTilt : 0.55 + 0.3 * math.sin(t * 0.18) * spin;
   final ux = math.cos(ya);
@@ -475,15 +415,10 @@ void frameRibbon(OrbFrame out, double size, double t, ModeOpts o) {
   final vx = -uz * math.sin(ta);
   final vy = math.cos(ta);
   final vz = ux * math.sin(ta);
-  // plane normal n = u x v
   final nx = uy * vz - uz * vy;
   final ny = uz * vx - ux * vz;
   final nz = ux * vy - uy * vx;
 
-  // Radial lobes swell past R, so pull the base radius in by (most of) the
-  // wobble amplitude. The silhouette then stays inside the frame however far
-  // the deformation is pushed, while lobes keep getting deeper relative to the
-  // mean radius.
   final wobMul = o['wobMul'] ?? 1;
   final wobAmp = 0.23 * wobMul;
   final baseR = faceOn ? radius / (1 + 0.85 * wobAmp) : radius;
@@ -498,14 +433,7 @@ void frameRibbon(OrbFrame out, double size, double t, ModeOpts o) {
     final edge = (w - (lanes - 1) / 2).abs() / math.max(1, (lanes - 1) / 2);
     for (var k = 0; k < segs; k++) {
       final a = (k / segs) * _tau;
-      // the undulation: two traveling waves along the band; wobMul scales
-      // the deformation, 0 is a clean band
       final wob = (0.16 * math.sin(a * 3 - t * 1.7 + w * 0.22) + 0.07 * math.sin(a * 5 + t * 1.1)) * wobMul;
-      // A normal-direction wobble is cancelled by the re-normalisation below:
-      // the point lands back on the sphere, so the silhouette is pinned at R
-      // and the deformation can only ever pull dots inward. Face-on instead
-      // modulates the in-plane RADIUS, so lobes genuinely swell outward and
-      // pinch inward. Ribbon keeps the original out-of-plane sash wobble.
       final radial = faceOn ? 1 + wob : 1.0;
       final off = faceOn ? laneOff : laneOff + wob;
       final ca = math.cos(a);
@@ -530,17 +458,7 @@ void frameRibbon(OrbFrame out, double size, double t, ModeOpts o) {
   out.finalize(o['rMin'] ?? 0.3);
 }
 
-// --- Morph: a dotted outline cycling circle, triangle, square: shaping ------
-// Each shape is a continuous closed path parameterised by arc length
-// (top-centre start, clockwise). Every frame the engine blends the two
-// neighbouring paths, then lays the dots EVENLY along the blended outline, so
-// spacing stays uniform at every instant of the morph.
-//
-// The author tuned this state in inkform through a blur + threshold "goo"
-// filter but ships plain circles (filters are not portable); the dot geometry
-// is identical either way, so the radius is not "corrected" for it here either.
 
-/// A closed polyline walked by arc length (`polyPath`).
 final class _PolyPath {
   _PolyPath(this.verts) {
     for (var i = 0; i < verts.length; i++) {
@@ -558,7 +476,6 @@ final class _PolyPath {
   final List<double> lengths = [];
   double total = 0;
 
-  /// Point at arc fraction [f], written to `out[0..1]`.
   void at(double f, Float64List out) {
     final v = verts.length;
     var target = f * total;
@@ -582,13 +499,11 @@ void _circle(double f, Float64List out) {
 }
 
 final _triangle = _PolyPath(const [(0.0, -0.26), (0.24, 0.16), (-0.24, 0.16)]);
-// 5-vertex walk so the path STARTS at top-centre like the other shapes
 final _square = _PolyPath(const [(0.0, -0.2), (0.2, -0.2), (0.2, 0.2), (-0.2, 0.2), (-0.2, -0.2)]);
 final List<void Function(double, Float64List)> _cycle = [_circle, _triangle.at, _square.at];
 
 double _smoothE(double x) => x * x * (3 - 2 * x);
 
-// low floor keeps sparse outlines possible while never degenerating
 int _morphN(double d) => math.max(6, (34 * d).round());
 
 const _hold = 1.4;
@@ -603,8 +518,6 @@ void frameMorph(OrbFrame out, double size, double t, ModeOpts o) {
   out.begin();
   final k = _cycle.length;
   final tc = t % (_seg * k);
-  // `shape` 0 / 1 / 2 holds one outline instead of cycling; anything else
-  // keeps the tuned circle, triangle, square loop
   final shape = o['shape'];
   final held = shape != null && shape >= 0 && shape < k ? shape.floor() : -1;
   final ki = held >= 0 ? held : (tc / _seg).floor();
@@ -612,10 +525,8 @@ void frameMorph(OrbFrame out, double size, double t, ModeOpts o) {
   final m = held >= 0 ? 0.0 : (local > _hold ? _smoothE((local - _hold) / _morph) : 0.0);
   final sprd = o['spread'] ?? 1;
 
-  // blend the two shape PATHS at m, then measure the blended outline
   final pathA = _cycle[ki];
   final pathB = held >= 0 ? pathA : _cycle[(ki + 1) % k];
-  // pts (x, y) then segment lengths, in one scratch buffer
   final buf = out.scratchOf(_samples * 3);
   for (var i = 0; i < _samples; i++) {
     final f = i / _samples;
@@ -635,8 +546,6 @@ void frameMorph(OrbFrame out, double size, double t, ModeOpts o) {
     total += l;
   }
 
-  // dot radius depends ONLY on rDot (the size knob); the count sets the gaps.
-  // Formed shapes breathe a little (uniform pulse).
   final n = _morphN(o['iconD'] ?? 1);
   final re = (o['rDot'] ?? 0.021) * 1.35 * sprd;
   final pulse = 1 + 0.02 * math.sin(local * 3.1);

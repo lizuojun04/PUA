@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 
 import 'beam_data.dart';
 
-/// Everything about one beam except time: what the painters draw from.
 @immutable
 class BeamConfig {
   const BeamConfig({
@@ -29,37 +28,26 @@ class BeamConfig {
   final BorderBeamSize size;
   final BeamPalette palette;
 
-  /// The `mono` preset: halves the layer opacities and softens the line bloom.
   final bool mono;
   final bool dark;
 
-  /// No hue motion. For the rotate and line types this also drops the
-  /// brightness/saturate filter on the stroke and inner layers (web parity).
   final bool staticColors;
 
-  /// Seconds per rotation / travel / breathing base period.
   final double duration;
   final double radius;
   final double brightness;
   final double saturation;
 
-  /// ± degrees of the hue drift (already capped at 13 for `line`).
   final double hueRange;
 
-  /// Base hue rotation in degrees (`--beam-hue-base`).
   final double hueShift;
 
-  /// Multiplies every blur radius.
   final double glowSize;
 
-  /// 0..1, the beam layers' opacity only.
   final double strength;
 
   BeamThemePreset get preset => BeamThemePreset.of(size, dark: dark);
 
-  /// A representative moment for the still frame shown under reduced motion:
-  /// the rotate beam sweeping the top-right, the line beam mid-travel, the
-  /// pulse at rest.
   double get stillTime => size.isPulse ? 0 : duration * 0.5;
 
   @override
@@ -97,22 +85,17 @@ class BeamConfig {
   );
 }
 
-/// Default duration per family (BorderBeam.tsx `finalDuration`).
 double beamDefaultDuration(BorderBeamSize size) => switch (size) {
   BorderBeamSize.line => 3.1,
   BorderBeamSize.pulseInner || BorderBeamSize.pulseOutside => 2.3,
   _ => 1.96,
 };
 
-/// Fade-in 0.6 s, fade-out 0.5 s, CSS `ease`.
 const beamFadeIn = 0.6;
 const beamFadeOut = 0.5;
 
-/// `scaleBlur`: a tuned blur radius times `glowSize`, never below 0.5 px.
 double beamBlur(double px, double glowSize) => math.max(0.5, (px * glowSize * 100).round() / 100);
 
-/// Samples a CSS keyframe table `(percent, value)` at cycle progress [p]
-/// (0..1), with [curve] as the per-segment timing function.
 double beamKeyframes(List<(double, double)> table, double p, Curve curve) {
   final pct = p * 100;
   if (pct <= table.first.$1) return table.first.$2;
@@ -132,14 +115,11 @@ double _cycle(double t, double period) {
   return c < 0 ? c + 1 : c;
 }
 
-/// Beam angle as a fraction of a turn (`beam-spin`, linear).
 double beamAngle(double t, double duration) => _cycle(t, duration);
 
-/// The ±[range] hue drift (`beam-hue-shift`: -r → +r → -r, ease-in-out).
 double beamHueDrift(double t, double range, double period) =>
     beamKeyframes([(0, -range), (50, range), (100, -range)], _cycle(t, period), Curves.easeInOut);
 
-/// Line keyframe values at one moment.
 @immutable
 class LineFrame {
   const LineFrame({
@@ -151,20 +131,16 @@ class LineFrame {
     required this.edge,
   });
 
-  /// Beam centre as a fraction of the width.
   final double x;
 
-  /// Width / height scale of the travelling blobs.
   final double w;
   final double h;
   final double spike;
   final double spike2;
 
-  /// Opacity envelope that hides the jump back to the start.
   final double edge;
 
   factory LineFrame.at(double t, double duration) {
-    // The web writes the derived durations with toFixed(1).
     double period(double k) => (duration * k * 10).round() / 10;
     final travel = _cycle(t, duration);
     return LineFrame(
@@ -178,7 +154,6 @@ class LineFrame {
   }
 }
 
-/// Breathing parameters (styles.ts `pulseParams`).
 @immutable
 class PulseParams {
   const PulseParams._(this.sp, this.dr, this.op, this.gh, this.bs, this.ss, this.ghs, this.huePeriod);
@@ -209,20 +184,14 @@ class PulseParams {
     );
   }
 
-  /// Size swing, drift px, quadrant opacity swing, global height swing.
   final double sp, dr, op, gh;
 
-  /// Period bases in seconds.
   final double bs, ss, ghs;
 
-  /// Seconds per full hue revolution.
   final double huePeriod;
 
-  /// Alpha of the frozen bloom: the time-average of the [1 - op, 1] breathing.
   double get frozenBloomAlpha => 1 - op * 0.5;
 
-  /// The 17 oscillators `(a, b, period, delay)` of `pulseOscillatorDefs`, in
-  /// [PulseFrame] slot order.
   List<(double, double, double, double)> get oscillators => [
     (1 - sp, 1 + sp * 1.1, ss * 0.9, 0),
     (1 + sp * 0.9, 1 - sp * 0.85, ss * 1.26, 0),
@@ -244,9 +213,6 @@ class PulseParams {
   ];
 }
 
-/// Sampled pulse oscillators: per region r (1..3) slots `4(r-1) + {0: width,
-/// 1: height, 2: dx, 3: dy}`, slot 12 the global height, 13 + quad the
-/// quadrant opacity (tl, tr, bl, br).
 class PulseFrame {
   PulseFrame(this.params) : _osc = params.oscillators;
 
@@ -254,7 +220,6 @@ class PulseFrame {
   final List<(double, double, double, double)> _osc;
   final Float64List values = Float64List(17);
 
-  /// `pulseDriver.ts`: cosine ping-pong between a and b, delayed.
   static double oscillate(double a, double b, double period, double delay, double t) =>
       a + (b - a) * (1 - math.cos(2 * math.pi * (t - delay) / period)) / 2;
 
@@ -265,31 +230,26 @@ class PulseFrame {
     }
   }
 
-  /// Continuous full-circle hue rotation in degrees.
   double hue(double t) => _cycle(t, params.huePeriod) * 360;
 }
 
-/// pulse-outside glow geometry is authored for a 350×140 element and scaled
-/// per axis to the real one, clamped to [0.35, 4], rounded to 3 decimals.
 (double, double) beamGlowScale(double width, double height) {
   double s(double v) => (v.clamp(0.35, 4.0) * 1000).round() / 1000;
   return (s(width / 350), s(height / 140));
 }
 
-/// The CSS filter chain `hue-rotate(h) brightness(b) saturate(s)` as one
-/// [ColorFilter.matrix] (W3C feColorMatrix maths, not an HSL rotation).
 List<double> beamFilterMatrix(double hueDegrees, double brightness, double saturation) {
   final rad = hueDegrees * math.pi / 180;
   final c = math.cos(rad);
   final s = math.sin(rad);
   final hue = [
-    0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, //
+    0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928,
     0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283,
     0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072,
   ];
   final v = saturation;
   final sat = [
-    0.213 + 0.787 * v, 0.715 - 0.715 * v, 0.072 - 0.072 * v, //
+    0.213 + 0.787 * v, 0.715 - 0.715 * v, 0.072 - 0.072 * v,
     0.213 - 0.213 * v, 0.715 + 0.285 * v, 0.072 - 0.072 * v,
     0.213 - 0.213 * v, 0.715 - 0.715 * v, 0.072 + 0.928 * v,
   ];
@@ -307,8 +267,6 @@ List<double> beamFilterMatrix(double hueDegrees, double brightness, double satur
   return m;
 }
 
-/// The fade between off and on: [from] → [to] from [start] over [duration]
-/// seconds on the beam clock, CSS `ease`.
 @immutable
 class BeamFade {
   const BeamFade(this.from, this.to, this.start, this.duration);

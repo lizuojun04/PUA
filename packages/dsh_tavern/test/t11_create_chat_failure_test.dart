@@ -6,9 +6,6 @@ import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Regression for the T11 greeting regex integration and createChat failures.
-// The failure is the actual fixed-ST named-groups callback case, not a mock
-// exception injected into the macro engine.
 void main() {
   for (final legacy in [false, true]) {
     group(legacy ? 'legacy macros' : 'modern macros', () {
@@ -60,7 +57,6 @@ void main() {
         _expectOriginalRegexFailure(failure.error);
         expect(engine.globalVariables['g'], 1);
         await noChats();
-        // This must pass before close; a later unrelated save is insufficient.
         expect(await diskG(), 1);
 
         await reopen();
@@ -100,9 +96,6 @@ void main() {
         expect(description, contains(r'$4 resolves to the named-groups object'));
         expect(description, contains('Saving global variables also failed'));
         expect(description, contains('settings.json.writing'));
-        // The carrier type is private, but its error/stack getters are public.
-        // Check the actual filesystem error, including platform subclasses
-        // such as Windows PathAccessException, without matching its class name.
         final dynamic carrier = failure.error;
         _expectOriginalRegexFailure(carrier.createError as Object);
         final saveError = carrier.saveError as Object;
@@ -115,7 +108,6 @@ void main() {
         expect(await diskG(), 0);
         await noChats();
 
-        // close waits for queues but does not retry a failed settings write.
         await engine.close();
         expect(await diskG(), 0);
         await blocker.delete();

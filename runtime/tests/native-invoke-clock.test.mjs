@@ -1,4 +1,3 @@
-// Real bridge HTTP admission; fake Loader identity and public clock mocks only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
@@ -12,7 +11,7 @@ import { createNativeRoutes } from '../bridge/pua-bridge/lib/native/routes.js';
 import { effectiveLimits } from '../bridge/pua-bridge/lib/native/limits.js';
 
 const realSetTimeout = setTimeout, realClearTimeout = clearTimeout;
-const WATCHDOG_MS = 5000; // Does not replace the production handler's real 3000 ms deadline.
+const WATCHDOG_MS = 5000;
 const A = 'invoke-clock-a', B = 'invoke-clock-b';
 const copy = () => ({ copy: 'ok' });
 const copied = { status: 200, body: { v: 1, effects: [{ type: 'copy', text: 'ok' }], issues: [] }, retryAfter: null };
@@ -38,8 +37,6 @@ function deadline(promise, label) {
   }));
 }
 function candidateResponse(r, label) {
-  // Only a complete lawful copy or a real rate rejection reaches a semantic oracle.
-  // In particular, the unchanged handler deadline's 504 is a fixture blocker.
   if (r.status === 200) guard(projection(r), copied, `${label}: copy response`);
   else {
     guard(r.status, 429, `${label}: unexpected HTTP status`);
@@ -106,7 +103,7 @@ async function fixture(t) {
       } } });
     }
     server = createServer((req, res) => {
-      req.on('error', () => {}); res.on('error', () => {}); // Client completion/error guards own transport failures.
+      req.on('error', () => {}); res.on('error', () => {});
       if (closing) { req.resume(); res.destroy(); return; }
       const url = new URL(req.url, 'http://local');
       const work = routes.handle(req, res, url.pathname, url); serverWork.push(work);

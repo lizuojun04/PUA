@@ -41,7 +41,6 @@ void main() {
   });
 
   test('a picture pasted as its bytes is not put back, what was typed before it is (#1684)', () async {
-    // As Android reads them: what UTF-8 cannot decode is U+FFFD.
     final jpeg = '\ufffd\ufffd\ufffd\ufffd\u0000\u0010JFIF\u0000MM\u0000*' * 1000;
     final png = '\ufffdPNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR' * 1000;
     SharedPreferences.setMockInitialValues({

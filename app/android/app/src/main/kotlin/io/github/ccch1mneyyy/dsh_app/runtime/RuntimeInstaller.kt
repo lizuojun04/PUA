@@ -12,22 +12,6 @@ import java.security.DigestInputStream
 import java.security.MessageDigest
 import org.json.JSONObject
 
-/**
- * Unpacks the bundled rootfs into app-private storage.
- *
- * Layout under filesDir/runtime:
- *   rootfs/            the active Linux root (proot -r)
- *   rootfs.version     runtimeVersion of the active rootfs
- *   staging/           in-progress extraction, swapped in atomically when done
- *   home.carry/        the user's /root while an upgrade swaps rootfs (see [activateRootfs])
- *   keep.trash/        fresh copies a restore of kept files replaced (see [restoreKept])
- * and next to it, for a reset (see [retireRuntime]):
- *   runtime.reset/     the runtime being deleted
- *   runtime-keep/      what the reset keeps, mirrored under rootfs paths, until the next install
- *
- * First install creates the system; upgrades replace only app-owned engine paths.
- * The user's Linux system, package databases and home are never rebuilt implicitly.
- */
 class RuntimeInstaller(
     private val context: Context,
     private val manifest: RuntimeManifest,
@@ -48,23 +32,13 @@ class RuntimeInstaller(
 
     fun isCurrent(): Boolean = installedVersion() == manifest.runtimeVersion
 
-    /** A current runtime skips install(), but an interrupted final cleanup can still need this. */
     fun cleanupCommittedUpgrade() = engineUpgrade.cleanupCommitted()
 
-    /**
-     * Extracts the bundled rootfs; [onProgress] gets (compressedBytesRead, totalCompressedBytes).
-     * Fails with [KeepFailed] when what a reset kept cannot go back; [dropKept] then gives up
-     * whatever cannot and installs anyway.
-     */
     fun install(dropKept: Boolean = false, onProgress: (Long, Long) -> Unit) {
-        // A reset killed halfway finishes first, so what it keeps is in runtime-keep for the restore.
         settleReset(baseDir, retiredDir, keepDir, dropKept, sync)
         baseDir.mkdirs()
-        // The transaction owns its payload outside staging. Finish it before any
-        // cleanup, including when a different APK resumes this install.
         val recoveredVersion = engineUpgrade.recover()
         staging.deleteRecursivelySafely()
-        // Recovery already installed this payload. A same-version repair without a journal still extracts.
         if (recoveredVersion == manifest.runtimeVersion) return
         if (resumeRootfsInstall(baseDir, manifest.runtimeVersion, manifest.abi, manifest.raw,
                 keepDir, dropKept, sync)) return
@@ -90,7 +64,6 @@ class RuntimeInstaller(
             val expected = archive.sha256
             if (expected != null) {
                 timed("verify") {
-                    // Parallel readers revisit compressed bytes; hash each selected asset once, in order.
                     val digest = MessageDigest.getInstance("SHA-256")
                     DigestInputStream(context.assets.open(assetPath, AssetManager.ACCESS_STREAMING), digest).use { input ->
                         val buffer = ByteArray(1 shl 16)
@@ -149,15 +122,12 @@ class RuntimeInstaller(
         }
     }
 
-    /** Deletes the runtime; [keep] (paths under the rootfs) waits in runtime-keep for the next install. */
     fun reset(keep: List<String>) {
-        // tawcroot's store goes with the runtime: kept files it linked must become real files first.
         if (keep.isNotEmpty() && TawcrootLinks.pending(rootfs)) {
             val result = TawcrootLinks(rootfs, ::syncFilesystems, within = keep).run()
             if (result is TawcrootLinks.Result.NotEnoughSpace) {
                 throw IllegalStateException("keep: needs ${result.need shr 20} MB free to keep files from the tawcroot launch, ${result.free shr 20} MB free")
             }
-            // The store goes with the runtime: a kept name we could not convert would be lost.
             val done = result as TawcrootLinks.Result.Done
             check(!done.unseen) {
                 "keep: some files from the tawcroot launch could not be read (${done.unreadableDirs} unreadable, ${done.missingObjects} missing object(s)); nothing was reset"
@@ -169,7 +139,7 @@ class RuntimeInstaller(
     private fun assetLength(path: String): Long = try {
         context.assets.openFd(path).use { it.length }
     } catch (_: Exception) {
-        -1L // compressed asset; fall back to the manifest
+        -1L
     }
 }
 
@@ -178,12 +148,6 @@ internal fun requiredRuntimeInstallSpace(archives: List<RuntimeArchive>): Long {
     return (bytes.takeIf { it > 0 } ?: 600L * 1024 * 1024) * 115 / 100
 }
 
-/**
- * Called after reset and engine-transaction recovery, before reserving another archive's space.
- * Only complete extracted trees are published as rootfs. If first activation stopped before
- * creating its marker, finish that tree without extracting a second copy. Existing markers
- * still take the normal route, including same-version repairs after a launch error.
- */
 internal fun resumeRootfsInstall(
     base: File, version: String, abi: String, raw: JSONObject,
     keep: File? = null, dropKept: Boolean = false, sync: () -> Unit,
@@ -191,8 +155,6 @@ internal fun resumeRootfsInstall(
     val rootfs = File(base, "rootfs")
     if (File(base, "rootfs.version").present() || !rootfs.isDirectory) return false
     try {
-        // Reuse the installed-system checks, including the old/carry rejection. Here the
-        // payload was already published, so its identity must match this APK exactly.
         checkEngineCompatibility(base, raw, version, abi, payloadTree = rootfs)
     } catch (_: RuntimeUpgradeBlocked) {
         return false
@@ -201,7 +163,6 @@ internal fun resumeRootfsInstall(
     return true
 }
 
-/** The production activation route, also exercised without an Android Context in JVM tests. */
 internal fun activateRuntimeUpdate(
     base: File,
     version: String,
@@ -215,7 +176,6 @@ internal fun activateRuntimeUpdate(
     val rootfs = File(base, "rootfs")
     if (Files.exists(rootfs.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
         val spec = checkEngineCompatibility(base, raw, version, abi)
-        // Finish an interrupted first install before the engine journal can mark it ready.
         if (keep != null && !File(base, "rootfs.version").present()) restoreKept(keep, rootfs, dropKept)
         onLog("[dsh-app] upgrading engine; preserving installed Linux system and user tools")
         EngineUpgrade(base, sync).activate(version, spec)
@@ -224,8 +184,6 @@ internal fun activateRuntimeUpdate(
         if (File(base, "home.carry").exists() || File(base, "rootfs.old").exists()) {
             throw RuntimeUpgradeBlocked("legacy_interrupted")
         }
-        // Only first install (or an explicit user-confirmed reset) may activate
-        // an entire rootfs. Never use this as an incompatible-upgrade fallback.
         if (raw.optInt("schema", 1) == 2) {
             checkLayeredFirstInstall(File(base, "staging"), raw, version, abi)
         }
@@ -233,15 +191,14 @@ internal fun activateRuntimeUpdate(
     }
 }
 
-/** Recursive delete that removes symlinks without following them and copes with read-only dirs. */
 internal fun File.deleteRecursivelySafely() {
     if (isSymlink()) {
         delete()
         return
     }
     if (isDirectory) {
-        if (!canWrite()) runCatching { android.system.Os.chmod(path, 0x1C0) } // 0700
-        if (!canWrite()) setWritable(true) // no android.system off the device (JVM tests)
+        if (!canWrite()) runCatching { android.system.Os.chmod(path, 0x1C0) }
+        if (!canWrite()) setWritable(true)
         listFiles()?.forEach { it.deleteRecursivelySafely() }
     }
     delete()
@@ -250,18 +207,11 @@ internal fun File.deleteRecursivelySafely() {
 private fun File.isSymlink(): Boolean = try {
     android.system.OsConstants.S_ISLNK(android.system.Os.lstat(path).st_mode)
 } catch (_: Exception) {
-    // No android.system off the device (JVM tests).
     runCatching { Files.isSymbolicLink(toPath()) }.getOrDefault(false)
 }
 
-/** Exists, counting a symlink whose target is gone. */
 private fun File.present(): Boolean = exists() || isSymlink()
 
-/**
- * Swaps `staging` in as `rootfs` and moves the user's /root over. The home waits in `home.carry`,
- * never in `staging` (which every install wipes first), so an upgrade killed at any step loses
- * nothing: the next install picks up from what is on disk.
- */
 internal fun activateRootfs(
     base: File,
     version: String,
@@ -276,10 +226,7 @@ internal fun activateRootfs(
     val carry = File(base, "home.carry")
     val home = File(rootfs, "root")
     val versionFile = File(base, "rootfs.version")
-    // A retry may install the same version. Retire its ready marker before replacing any tree.
     if (Files.deleteIfExists(versionFile.toPath())) syncDirectory(base)
-    // /opt is replaced below. Remember old direct use with the carried home so
-    // saved physical cwd paths remain readable after upgrading in PRoot mode.
     DirectLaunch.preservePhysicalAlias(rootfs, if (carry.exists()) carry else home, retired)
     if (!carry.exists() && home.isDirectory && !home.renameTo(carry)) {
         throw IllegalStateException("could not keep the user's home")
@@ -302,10 +249,7 @@ private fun finishRootfsInstall(
     val rootfs = File(base, "rootfs")
     listOf("root", "root/workspace", "tmp", "dev", "proc", "sys").forEach { File(rootfs, it).mkdirs() }
     File(rootfs, "tmp").setWritable(true, false)
-    // Before the version: until everything kept is back, the runtime reads as not installed.
     if (keep != null) restoreKept(keep, rootfs, dropKept)
-    // Sync restored data before publishing a complete ready marker. An interrupted
-    // temporary write leaves the formal marker absent, so first-install resume can retry.
     sync()
     publishRuntimeVersion(base, version, syncDirectory)
 }
@@ -314,53 +258,33 @@ internal fun syncDirectory(directory: File) {
     FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
 }
 
-/** What 「重置运行环境」 can keep of the user's /root (paths under the rootfs). */
 enum class ResetKeep(val wire: String, val paths: List<String>) {
-    /** `$DSH_HOME/pua` (ui.json) and both user skill roots: small, written by the user, harmless. */
     UI_AND_SKILLS("uiAndSkills", listOf("root/.dsh/pua", "root/.dsh/skills", "root/.agents/skills")),
 
-    /** Installed plugins with their settings, the global settings layer and the home `.env`. */
     PLUGINS_AND_SETTINGS("pluginsAndSettings", listOf("root/.dsh/profiles", "root/.dsh/cordis.patch.yml", "root/.dsh/.env"));
 
     companion object {
-        /** Every path a reset can keep; none lies inside another. */
         val ALL: List<String> = entries.flatMap { it.paths }
 
         fun fromWire(names: Collection<String>): Set<ResetKeep> = entries.filterTo(LinkedHashSet()) { it.wire in names }
     }
 }
 
-/** Native skill edits follow the kept projection until restore moves it back into rootfs. */
 internal fun phoneSkillRoot(base: File, sync: () -> Unit = ::syncFilesystems): File {
     val keep = File(base.parentFile, "runtime-keep")
     settleReset(base, File(base.parentFile, "runtime.reset"), keep, sync = sync)
     val rootfs = File(base, "rootfs")
-    // A ready system or an engine transaction still owns its existing home. Legacy swaps
-    // and linked roots keep their original mapping; this does not recover those protocols.
     if (File(base, "rootfs.version").present() || File(base, "engine.upgrade").present() ||
         File(base, "home.carry").present() || File(base, "rootfs.old").present() || rootfs.isSymlink()) return rootfs
     return if (File(keep, "root/.dsh/skills").present()) keep else rootfs
 }
 
-/** The reset's choice of paths, written into the runtime before it is retired. */
 private const val KEEP_LIST = "reset.keep"
 
-/**
- * What a reset kept could not be moved; nothing is lost, and the install can be retried or told
- * to drop what cannot move. The message starts with `keep:` (the app's failure page looks for it).
- */
 class KeepFailed(rel: String) : IllegalStateException("keep: could not move $rel")
 
-/**
- * Deletes [base] but keeps [paths] of its rootfs in [keep]. The runtime is first renamed to [retired]
- * in one step, so from then on it reads as not installed, and the list of paths goes with it: a reset
- * killed at any point is finished by the next one or by the next install ([settleReset]). Nothing is
- * deleted before what is kept has moved.
- */
 internal fun retireRuntime(base: File, retired: File, keep: File, paths: List<String>, sync: () -> Unit = ::syncFilesystems) {
     settleReset(base, retired, keep, sync = sync)
-    // A second reset can change an earlier keep before the next installation.
-    // Publish that choice before deleting either kept files or private skills.
     if (!base.exists()) check(base.mkdirs()) { "could not prepare the runtime reset" }
     val list = File(base, KEEP_LIST)
     list.writeText(paths.joinToString("\n"))
@@ -371,47 +295,32 @@ internal fun retireRuntime(base: File, retired: File, keep: File, paths: List<St
     settleReset(base, retired, keep, sync = sync)
 }
 
-/**
- * Finishes a retired runtime: moves its listed paths into [keep], then deletes it. A path that
- * [keep] already holds is an earlier reset's, not restored yet (the runtime never got installed),
- * so that copy is the user's and the retired one is a fresh one. If a move fails, the retired
- * runtime stays as it is and the next attempt picks up from there; with [dropFailed] it is deleted
- * with whatever could not move.
- */
 internal fun settleReset(base: File, retired: File, keep: File, dropFailed: Boolean = false, sync: () -> Unit = ::syncFilesystems) {
     if (!retired.present()) return
     val list = File(retired, KEEP_LIST)
     val listed = readKeepList(list)
-    // activateRootfs keeps the authoritative home here until its move back succeeds.
-    // A reset during that interrupted upgrade must not keep the fresh rootfs skeleton.
     val carry = File(retired, "home.carry")
     val home = if (carry.exists()) carry else File(retired, "rootfs/root")
     for (rel in listed.orEmpty()) {
         val from = File(home, rel.removePrefix("root/"))
         val to = File(keep, rel)
         if (!from.present() || to.present()) continue
-        // PRoot names still address the original rootfs even after retirement or
-        // home.carry. Materialize this item before deleting its shared .l2s store.
         try {
             L2sMigration(File(base, "rootfs"), sync, within = from, relocatedStore = File(home, ".l2s")).run()
         } catch (_: Exception) {
             if (!dropFailed) throw KeepFailed(rel)
-            // Still move this item: a failed conversion must not discard its ordinary files.
         }
         to.parentFile?.mkdirs()
         if (!from.renameTo(to) && !dropFailed) throw KeepFailed(rel)
     }
-    // An unreadable list keeps whatever is already kept.
     if (listed != null) {
         pruneKept(keep, listed)
         prunePhoneSkills(base, listed)
     }
-    // The list goes first: a delete cut short leaves nothing that a later settle would keep.
     list.delete()
     retired.deleteRecursivelySafely()
 }
 
-/** The private authority lives beside runtime; consume the same reset journal before deleting it. */
 private fun prunePhoneSkills(base: File, paths: List<String>) {
     if (ResetKeep.UI_AND_SKILLS.paths.all { it in paths }) return
     val records = File(base.parentFile, "phone-skills")
@@ -419,25 +328,17 @@ private fun prunePhoneSkills(base: File, paths: List<String>) {
     check(!records.present()) { "Could not remove private phone skills." }
 }
 
-/** The kept paths, or null when the list is missing; anything that could leave the rootfs is dropped. */
 private fun readKeepList(file: File): List<String>? {
     if (!file.isFile) return null
     return file.readLines().map { it.trim() }.filter { it in ResetKeep.ALL }
 }
 
-/** Drops what [keep] holds outside [paths]: the latest reset's choice wins. */
 private fun pruneKept(keep: File, paths: List<String>) {
     if (!keep.present()) return
     for (rel in ResetKeep.ALL) if (rel !in paths) File(keep, rel).deleteRecursivelySafely()
     keep.deleteEmptyDirs()
 }
 
-/**
- * Moves what a reset kept back into the new [rootfs], over the fresh copies (which wait in
- * `keep.trash` until all is back). A failed move puts that path's fresh copy back and throws
- * [KeepFailed]; what is not back yet stays in [keep] for the next install. With [dropFailed] the
- * paths that cannot move are given up instead and [keep] is cleared.
- */
 internal fun restoreKept(keep: File, rootfs: File, dropFailed: Boolean = false) {
     val dropped = File(keep.parentFile, "${keep.name}.dropped")
     dropped.deleteRecursivelySafely()
@@ -468,11 +369,9 @@ internal fun restoreKept(keep: File, rootfs: File, dropFailed: Boolean = false) 
         keep.deleteEmptyDirs()
         return
     }
-    // Out of the restore's way in one step, then deleted; a delete cut short is retried next time.
     if (keep.renameTo(dropped)) dropped.deleteRecursivelySafely() else keep.deleteRecursivelySafely()
 }
 
-/** Removes the empty directories of this tree, itself included; files (and symlinks) stay. */
 private fun File.deleteEmptyDirs() {
     if (isSymlink() || !isDirectory) return
     listFiles()?.forEach { it.deleteEmptyDirs() }

@@ -1,8 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Local changes: a glass bottom sheet fed by `session/modelCatalog`, with a
-// channel filter, model cards and a capsule effort selector.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -32,9 +29,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'composer.dart';
 
-/// 模型名的短写:去掉重复的厂商路径(`deepseek/deepseek-…`)和 "DeepSeek-" 前缀,连字符换空格,
-/// 首字母大写。`DeepSeek-V4-Pro` → `V4 Pro`;`deepseek/deepseek-v4.1-flash` → `V4.1 Flash`。
-/// 别的厂商路径留着:`a/shared` 和 `b/shared` 还分得开。
 String shortModelName(String raw) {
   final slash = raw.indexOf('/');
   final vendor = slash > 0 ? raw.substring(0, slash).toLowerCase() : null;
@@ -50,13 +44,11 @@ String shortModelName(String raw) {
   return words.isEmpty ? raw : words;
 }
 
-/// 胶囊上的模型短名;没有选择时是「选择模型」。
 String modelShortName(ModelSelection? selection, ModelCatalog? catalog) {
   if (selection == null) return appL10n.viewModelSelect;
   return shortModelName(findModel(catalog, selection)?.name ?? selection.model);
 }
 
-/// 思考深度的中文名。协议词(off/low/high/max)不直接给人看。
 String effortLabel(String id, [String? fallback]) => switch (id) {
   'off' || 'none' => appL10n.viewModelThinkingOff,
   'minimal' => appL10n.viewModelThinkingMinimal,
@@ -68,8 +60,6 @@ String effortLabel(String id, [String? fallback]) => switch (id) {
   _ => fallback ?? id,
 };
 
-/// The model in a phone's open composer: a plain pill beside the +, the same weight as
-/// it, saying what this message goes out with and a tap from changing it.
 class ComposerModelPill extends ConsumerWidget {
   const ComposerModelPill({super.key, required this.selection, required this.onSelected});
 
@@ -100,8 +90,6 @@ class ComposerModelPill extends ConsumerWidget {
   }
 }
 
-/// The model's words at the composer's foot on a phone, as wide as they are;
-/// DSH's model and an external agent's look the same here.
 class ComposerFootPill extends StatelessWidget {
   const ComposerFootPill({super.key, required this.label, required this.semanticsLabel, required this.onTap});
 
@@ -129,7 +117,6 @@ class ComposerFootPill extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 36),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: ShapeDecoration(color: colors.onSurface.withValues(alpha: 0.06), shape: const StadiumBorder()),
-            // As wide as its words: the row's free space stays between it and the keys.
             child: Center(
               widthFactor: 1,
               heightFactor: 1,
@@ -156,26 +143,17 @@ class ComposerFootPill extends StatelessWidget {
   }
 }
 
-/// 顶栏右侧的模型胶囊:"✦ V4 Pro · 高 ⌄"。换模型时宽度平滑过渡、文字淡变。
-///
-/// 位置不够时依次让出:先收起「· 高」(读屏照读),再截短模型名,最后只留
-/// ✦ 和 ⌄。给多宽由顶栏量了再定([ChatHeader]),胶囊自己不猜屏宽:它的
-/// 最小固有宽度是「完整模型名、不带深度」,最大固有宽度是「名字加深度」。
 class ModelChip extends ConsumerWidget {
   const ModelChip({super.key, required this.selection, required this.onSelected, this.grouped = false});
 
-  /// 当前生效的选择;null 时显示目录默认值。
   final ModelSelection? selection;
   final ValueChanged<ModelSelection> onSelected;
   final bool grouped;
 
-  // The chevron's glyph carries ~4 of its own air on the right: 12 + 0 on
-  // the left reads the same as 8 + 4 on the right.
   static const _padStart = 12.0;
   static const _padEnd = 8.0;
   static const _chevron = 16.0;
 
-  /// The narrowest the chip gets: the chevron, no words.
   static const compactWidth = _padStart + _chevron + _padEnd;
 
   @override
@@ -232,8 +210,6 @@ class ModelChip extends ConsumerWidget {
             child: _ChipLabel(
               key: ValueKey('$label\u0000$effort'),
               gap: 5,
-              // About two letters and an ellipsis; a long name
-              // stops at ten characters' width.
               minTextWidth: em * 2.5,
               maxTextWidth: em * 10,
               children: [
@@ -258,7 +234,6 @@ class ModelChip extends ConsumerWidget {
           );
     return GlassSurface(
       tier: GlassTier.chrome,
-      // Built by the screen, not by the header, so it asks for the header's glass itself.
       style: DshThemeStyle.of(context).headerGlass(theme.colorScheme),
       stadium: true,
       grouped: grouped,
@@ -294,14 +269,6 @@ class ModelChip extends ConsumerWidget {
   }
 }
 
-/// The chip's words: the first of [children] that fits whole (the name with
-/// its depth, then the name alone). The last one shortens with an ellipsis
-/// when nothing fits, and the words go altogether, with the [gap] in front of
-/// them, once less than [minTextWidth] would show. Never wider than
-/// [maxTextWidth].
-///
-/// Its min intrinsic width is the last child whole, its max intrinsic width
-/// the first: what the header weighs the title against.
 class _ChipLabel extends MultiChildRenderObjectWidget {
   const _ChipLabel({
     super.key,
@@ -330,7 +297,6 @@ class _ChipLabel extends MultiChildRenderObjectWidget {
   }
 }
 
-/// Only the shown words are on stage (finders, like [IndexedStack]'s).
 class _ChipLabelElement extends MultiChildRenderObjectElement {
   _ChipLabelElement(super.widget);
 
@@ -351,7 +317,6 @@ class _RenderChipLabel extends RenderBox
         RenderBoxContainerDefaultsMixin<RenderBox, _ChipLabelParentData> {
   _RenderChipLabel(this._gap, this._minTextWidth, this._maxTextWidth);
 
-  /// Rounding between the header's arithmetic and the text's own width.
   static const _slack = 0.5;
 
   double _gap;
@@ -375,7 +340,6 @@ class _RenderChipLabel extends RenderBox
     markNeedsLayout();
   }
 
-  /// The child on screen after the last layout; null when the words are gone.
   RenderBox? shown;
 
   @override
@@ -387,7 +351,6 @@ class _RenderChipLabel extends RenderBox
 
   double _whole(RenderBox child) => math.min(child.getMaxIntrinsicWidth(double.infinity), _maxTextWidth);
 
-  /// Which child [maxWidth] shows, and how wide its text may run.
   (RenderBox, double)? _pick(double maxWidth) {
     final room = math.min(maxWidth - _gap, _maxTextWidth);
     if (room < _minTextWidth) return null;
@@ -463,8 +426,6 @@ class _RenderChipLabel extends RenderBox
   }
 }
 
-/// 模型弹层:点模型卡立即生效(深度沿用或取默认);选思考深度立即生效,
-/// 滑块落位后弹层自己收起。
 Future<void> showModelSheet(
   BuildContext context, {
   required ModelSelection? current,
@@ -478,22 +439,6 @@ Future<void> showModelSheet(
   );
 }
 
-/// ```
-///                    ───
-///   选择模型                               (×)
-///
-///   ((  DeepSeek  )   OpenRouter            )    渠道多于一个时
-///
-///   ╭─────────────────╮  ╭─────────────────╮
-///   │ V4 Pro       (✓)│  │ V41 Flash    ( )│
-///   │ 更强的推理与编码  │  │ 更快、更省        │
-///   ╰─────────────────╯  ╰─────────────────╯
-///
-///   思考深度
-///   (( 不思考 )  低      ( 高 )     最高   )
-/// ```
-///
-/// 渠道条只是筛选,不改当前选择;打开时停在当前模型所在的渠道。
 class _ModelSheet extends ConsumerStatefulWidget {
   const _ModelSheet({required this.current, required this.onSelected, required this.confirmSelection});
 
@@ -511,10 +456,8 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
 
   bool get _active => identical(_scope, ref.read(modelSelectionScopeProvider));
 
-  /// The channel being browsed; null follows the selected model's.
   String? _channel;
 
-  /// Closes the sheet once the effort thumb has landed.
   Timer? _close;
 
   @override
@@ -596,7 +539,6 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
       ];
       if (groups.isEmpty) {
         body = _EmptyCatalog(
-          // A failing provider counts: something is set up, just not working.
           configured: ref.watch(settingsProvider.select((s) => s.hasModelAccess)) || catalog.failures.isNotEmpty,
           failure: catalog.failures.isEmpty ? null : catalog.failures.first.message,
         );
@@ -646,7 +588,6 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
                   child: Text(l10n.commonSave),
                 ),
               ),
-            // 「管理模型 ›」: 设置 › 模型, over the sheet (back returns here).
             if (picking) ...[const SizedBox(height: 12), const ManageModelsLink()],
           ],
         ),
@@ -702,8 +643,6 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
             ),
           ),
         ),
-        // Fades out first, then the height folds away (and the reverse on the
-        // way in), so nothing below jumps.
         SmoothSize(
           duration: AppMotion.of(context, AppMotion.collapse),
           curve: AppMotion.collapseCurve,
@@ -748,7 +687,6 @@ class _ModelSheetState extends ConsumerState<_ModelSheet> {
   }
 }
 
-/// 选择模型底部的「管理模型 ›」:居中的文字键,去 设置 › 模型。
 class ManageModelsLink extends StatelessWidget {
   const ManageModelsLink({super.key});
 
@@ -771,8 +709,6 @@ class ManageModelsLink extends StatelessWidget {
   }
 }
 
-/// 渠道筛选:放得下就是一条整宽的 [SegmentedPill];渠道多、放不下时换成
-/// 横向可滑的一排胶囊(两端与内容对齐,滑动时可以出到弹层边缘)。
 class _ChannelBar extends StatelessWidget {
   const _ChannelBar({required this.groups, required this.shown, required this.onChanged});
 
@@ -824,8 +760,6 @@ class _ChannelBar extends StatelessWidget {
   }
 }
 
-/// 一颗渠道胶囊:选中的和 [SegmentedPill] 的滑块同一种料(浅色白、深色亮灰,
-/// 带一点投影),没选中的是底槽色。
 class _ChannelChip extends StatelessWidget {
   const _ChannelChip({required this.label, required this.selected, required this.style, required this.onTap});
 
@@ -879,17 +813,13 @@ class _ChannelChip extends StatelessWidget {
 
 Key _cardKey(ModelInfo model) => ValueKey('${model.provider}\u0000${model.id}');
 
-/// One card of a [ModelCardGrid]: [name] as shown, [description] its one line.
 typedef ModelCardEntry<T> = ({T value, Key key, String name, String? description});
 
-/// 两列等宽的模型卡,同一行等高、间距 12;单数时最后一张占满整行。An external
-/// agent's model sheet lays out its models with it too.
 class ModelCardGrid<T> extends StatelessWidget {
   const ModelCardGrid({super.key, required this.entries, required this.selected, required this.onPick});
 
   final List<ModelCardEntry<T>> entries;
 
-  /// The [ModelCardEntry.key] of the selected card.
   final Key? selected;
   final ValueChanged<T>? onPick;
 
@@ -906,9 +836,6 @@ class ModelCardGrid<T> extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Two columns while every name fits its card in two lines; a longer
-        // one (a channel's own model name, a price tag after it) gets the
-        // whole row, the group in one column.
         if (!_namesFit(context, (constraints.maxWidth - gap) / 2)) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -923,7 +850,6 @@ class ModelCardGrid<T> extends StatelessWidget {
     );
   }
 
-  /// Every name in two lines on a card [cardWidth] wide.
   bool _namesFit(BuildContext context, double cardWidth) {
     final room = cardWidth - 2 * (_ModelCard.padding + _ModelCard.border) - 8 - _CheckMark.size;
     final painter = TextPainter(
@@ -933,7 +859,6 @@ class ModelCardGrid<T> extends StatelessWidget {
     );
     try {
       var style = _ModelCard.nameStyle(Theme.of(context));
-      // As [Text] draws it under the system's bold text.
       if (MediaQuery.boldTextOf(context)) style = style?.merge(const TextStyle(fontWeight: FontWeight.bold));
       for (final entry in entries) {
         painter.text = TextSpan(text: entry.name, style: style);
@@ -972,8 +897,6 @@ class ModelCardGrid<T> extends StatelessWidget {
   }
 }
 
-/// 一张模型卡:短名(最多两行)+ 一行描述,右上角选择圈。选中时卡面染一层
-/// 很淡的主色、描一圈主色细边、圈里是实心对勾 —— 这一屏唯一的实心主色。
 class _ModelCard extends StatelessWidget {
   const _ModelCard({
     super.key,
@@ -1039,9 +962,6 @@ class _ModelCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    // 14 / two lines: the row leaves the name ~109 dp on a
-                    // 390 dp phone, so "GPT 5.6 Terra" at titleMedium's 16 was
-                    // cut after the first words.
                     Expanded(
                       child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: nameStyle(theme)),
                     ),
@@ -1067,7 +987,6 @@ class _ModelCard extends StatelessWidget {
   }
 }
 
-/// 20 的选择圈:没选中是一道细环,选中是实心主色 + 白对勾(缩放淡入)。
 class _CheckMark extends StatelessWidget {
   const _CheckMark({required this.selected});
 
@@ -1111,10 +1030,8 @@ class _CheckMark extends StatelessWidget {
   }
 }
 
-/// Room around an empty / failed catalog inside the sheet.
 const _emptyPadding = EdgeInsets.fromLTRB(32, 16, 32, 8);
 
-/// 目录还在路上:一颗安静的小环,高度和一排模型卡差不多,来了不跳。
 class _Loading extends StatelessWidget {
   const _Loading();
 
@@ -1134,13 +1051,9 @@ class _Loading extends StatelessWidget {
   );
 }
 
-/// 目录是空的:DSH 0.2.1 在没有可用凭据时不列任何模型。什么都没配就引导去填
-/// DeepSeek 的 Key,或者添加别的渠道;配了还是空,多半是 Key 还没同步到引擎或者
-/// 无效,去「模型渠道」看。
 class _EmptyCatalog extends StatelessWidget {
   const _EmptyCatalog({required this.configured, this.failure});
 
-  /// A DeepSeek key or a custom provider exists.
   final bool configured;
   final String? failure;
 
@@ -1173,7 +1086,6 @@ class _EmptyCatalog extends StatelessWidget {
       icon: AppIcons.noApiKey,
       title: l10n.viewModelNone,
       message: failure != null && failure.isNotEmpty ? failure : l10n.viewModelKeyHint,
-      // An empty picker has no selection to resume after provider management.
       action: FilledButton(
         onPressed: () =>
             Navigator.of(context)

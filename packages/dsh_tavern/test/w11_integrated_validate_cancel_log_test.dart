@@ -9,9 +9,6 @@ import 'package:test/test.dart';
 import 'p2_script_generation_test_support.dart';
 import 'spreset_engine_test.dart' show SPresetHost;
 
-// Reflection only reads the existing log/capture ledgers after real public
-// generation, cancellation and physical close. It does not select a private
-// execution path or modify product state.
 Object? _field(mirrors.InstanceMirror value, String name, mirrors.LibraryMirror library) =>
     value.getField(mirrors.MirrorSystem.getSymbol(name, library)).reflectee;
 
@@ -103,8 +100,6 @@ void main() {
         final beforeCaptures = (_field(sp, '_transportLogs', library)! as Map).length;
         expect(beforeRegistered, [1]);
         expect(host.requests, hasLength(1));
-        // Settlement samples the completed global setting; cancellation itself
-        // may trigger settlement before the blocked host physically returns.
         await h.engine.setSettings({'spresetLogUploadEnabled': false});
         if (helper) {
           expect(h.bridge.stopGenerationById(generation!.id), isTrue);

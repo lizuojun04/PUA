@@ -97,8 +97,6 @@ void main() {
 
   Matcher error(String code) => throwsA(isA<DshRemoteException>().having((error) => error.code, 'code', code));
 
-  // These exact public-table fixtures test only Dart readback and CAS. They do
-  // not call the Android adapter or prove a map/chooser was physically opened.
   void receipt(
     String id, {
     int revision = 1,
@@ -146,8 +144,6 @@ void main() {
   test('scope invalidation commits before another connection can pass the final stored gate', () {
     say('original');
     final task = create('original');
-    // Native owns scope creation. This row is its exact SQL shape, not a
-    // claim that the Android adapter ran in this Dart test.
     database.execute("INSERT INTO companion_map_scopes VALUES('scope-original','light:map-room',0)");
     final native = sqlite3.open('${directory.path}/memory.sqlite');
     try {
@@ -387,8 +383,6 @@ void main() {
     expect(stopped['state'], 'cancelled');
     expect(stopped['cancel_requested'], 1);
     expect(cancel(id, 'cancel')['task_rev'], 2);
-    // Exact old-revision update shape; this does not exercise native's physical
-    // SQLite/startActivity transaction, which has its own platform test gate.
     receipt(id, event: 'returned', outcome: 'succeeded', result: 'handoff_dispatched');
     nativeState(id, 'done');
     restart();
@@ -524,8 +518,6 @@ void main() {
     restart();
     expect(database.select('PRAGMA user_version').single['user_version'], 25);
     expect(store.task(prior['task_id']! as String), prior);
-    // Tables that existed before the upgrade keep their schema, except the
-    // ones later versions deliberately alter. New tables are not compared.
     const altered = {'memory_followups', 'memory_cards', 'memory_messages', 'memory_events', 'memory_topics', 'memory_requests', 'memory_card_cleanup_sources'};
     final before = {for (final row in schema) row['name']};
     expect(
@@ -561,7 +553,6 @@ void main() {
     final oldDb = sqlite3.open(path);
     final oldStore = CompanionMemoryStore(oldDb, nowMilliseconds: () => now);
     restoreOldMemorySchema(oldDb, 13);
-    // The second CREATE fails: the first table must roll back too.
     oldDb.execute('CREATE TABLE companion_map_scopes(fixture TEXT)');
     oldStore.close();
     expect(() => CompanionMemoryStore(sqlite3.open(path), nowMilliseconds: () => now), throwsA(isA<SqliteException>()));

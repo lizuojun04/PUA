@@ -2,7 +2,6 @@
 
 import 'dart:ui' show Color;
 
-/// The eighteen body shapes (the author's `type`).
 enum BotAvatarType {
   clover,
   flower,
@@ -27,52 +26,30 @@ enum BotAvatarType {
   BotAvatarPreset get preset => botAvatarPresets[this]!;
 }
 
-/// What the bot is doing. Each state is a resting pose plus its own motion.
-///
-/// The author's three states; [idle] is the author's `default` (a reserved word
-/// in Dart), whose own label is "idle".
-///
-/// 状态映射（接 agent 的真实状态，不要用计时器模拟）：
-/// - running / streaming / pending / busy → [working]
-/// - idle / ready / online → [idle]
-/// - offline / away / disabled / scheduled → [sleeping]（作者 Pro 版的离线态；
-///   或者 [idle] 加 `paused`，一个不动的机器人）
 enum BotAvatarState {
-  /// Looks from corner to corner, blinks, a jump with a full turn now and then.
   idle,
 
-  /// Hops, every third hop a spin, the odd laugh.
   working,
 
-  /// Head down, lids shut, slow breaths and the odd nod.
   sleeping,
 }
 
-/// How the body is lit.
 enum BotAvatarShading {
-  /// A plush faux fur under a studio light (the author's default).
   fabric,
 
-  /// A glossy plastic shaded per texel: hot spot, sheen, Fresnel rim, window.
   plastic,
 
-  /// A lit rim with a clean edge round the front, vector style.
   crisp,
 
-  /// A soft shadow and highlight over the whole form, no edge.
   smooth,
 
-  /// The depth alone, no lighting.
   flat,
 }
 
-/// The eyes alone, or the eyes and a small mouth that changes with the state.
 enum BotAvatarFace { eyes, mouth }
 
-/// How the landing squash of a jump plays out.
 enum BotAvatarSquashEase { sharp, pulse, soft, bouncy }
 
-/// A type's own look.
 class BotAvatarPreset {
   const BotAvatarPreset({
     required this.label,
@@ -85,27 +62,20 @@ class BotAvatarPreset {
     this.saturation,
   });
 
-  /// Display name, for labels and the default semantics label.
   final String label;
 
-  /// The type's own body colour.
   final Color color;
   final BotAvatarFace face;
 
-  /// Where the face sits, in the 100×100 body box.
   final double faceX;
   final double faceY;
 
-  /// Shapes with a small middle wear a smaller face.
   final double faceScale;
 
-  /// The type's own brightness and saturation, where the widget leaves them
-  /// out (otherwise 1 and 1.5).
   final double? brightness;
   final double? saturation;
 }
 
-/// The eighteen presets, as the author ships them.
 const Map<BotAvatarType, BotAvatarPreset> botAvatarPresets = {
   BotAvatarType.clover: BotAvatarPreset(
     label: 'Clover',
@@ -181,15 +151,12 @@ const Map<BotAvatarType, BotAvatarPreset> botAvatarPresets = {
   ),
 };
 
-/// The author's per-state labels.
 const Map<BotAvatarState, String> botAvatarStateLabels = {
   BotAvatarState.idle: 'idle',
   BotAvatarState.working: 'working',
   BotAvatarState.sleeping: 'sleeping',
 };
 
-/// Body outlines in a 100×100 box centred on (50, 50) (the author's
-/// generated `SHAPE_PATHS`).
 const Map<BotAvatarType, String> botAvatarShapes = {
   BotAvatarType.clover: 'M26.53 22.38A25 25 0 0 1 73.47 22.38A7 7 0 0 0 77.62 26.53A25 25 0 0 1 77.62 73.47A7 7 0 0 0 73.47 77.62A25 25 0 0 1 26.53 77.62A7 7 0 0 0 22.38 73.47A25 25 0 0 1 22.38 26.53A7 7 0 0 0 26.53 22.38Z',
   BotAvatarType.flower: 'M31.2 19.82A20.5 20.5 0 0 1 68.8 19.82A5 5 0 0 0 72.9 22.8A20.5 20.5 0 0 1 84.51 58.55A5 5 0 0 0 82.95 63.37A20.5 20.5 0 0 1 52.54 85.47A5 5 0 0 0 47.46 85.47A20.5 20.5 0 0 1 17.05 63.37A5 5 0 0 0 15.49 58.55A20.5 20.5 0 0 1 27.1 22.8A5 5 0 0 0 31.2 19.82Z',
@@ -213,7 +180,6 @@ const Map<BotAvatarType, String> botAvatarShapes = {
   BotAvatarType.puddle: 'M85.34 50C85.65 51.54 85.9 53.13 86.01 54.74C86.11 56.35 86.11 58 85.95 59.63C85.8 61.26 85.51 62.93 85.07 64.52C84.62 66.12 84.03 67.72 83.3 69.23C82.58 70.74 81.7 72.21 80.72 73.57C79.74 74.94 78.62 76.23 77.43 77.43C76.24 78.62 74.93 79.72 73.58 80.73C72.23 81.74 70.79 82.65 69.33 83.48C67.86 84.31 66.34 85.04 64.79 85.71C63.24 86.37 61.65 86.95 60.04 87.46C58.42 87.96 56.77 88.4 55.1 88.75C53.43 89.09 51.72 89.37 50 89.54C48.28 89.71 46.52 89.81 44.76 89.76C43.01 89.72 41.22 89.58 39.47 89.29C37.72 89 35.95 88.58 34.26 88C32.57 87.42 30.89 86.69 29.33 85.8C27.77 84.92 26.26 83.87 24.91 82.7C23.56 81.53 22.3 80.19 21.23 78.77C20.16 77.35 19.22 75.79 18.47 74.2C17.71 72.61 17.13 70.91 16.7 69.23C16.26 67.55 16.02 65.81 15.88 64.13C15.75 62.45 15.78 60.76 15.88 59.14C15.97 57.52 16.21 55.94 16.45 54.42C16.7 52.89 17.03 51.43 17.34 50C17.65 48.57 18 47.2 18.32 45.83C18.63 44.46 18.94 43.13 19.24 41.76C19.53 40.39 19.79 39.03 20.08 37.61C20.36 36.18 20.62 34.74 20.95 33.23C21.28 31.72 21.61 30.16 22.07 28.57C22.52 26.98 23.02 25.32 23.69 23.69C24.35 22.06 25.11 20.38 26.05 18.79C26.99 17.21 28.08 15.62 29.33 14.2C30.58 12.78 32 11.41 33.54 10.26C35.08 9.12 36.8 8.11 38.57 7.35C40.34 6.6 42.27 6.04 44.17 5.73C46.08 5.43 48.08 5.37 50 5.54C51.92 5.71 53.87 6.15 55.69 6.75C57.52 7.36 59.3 8.22 60.94 9.19C62.57 10.15 64.11 11.33 65.51 12.56C66.91 13.78 68.17 15.15 69.33 16.52C70.48 17.89 71.5 19.34 72.44 20.76C73.38 22.18 74.19 23.62 74.97 25.03C75.75 26.43 76.44 27.83 77.12 29.19C77.8 30.56 78.42 31.89 79.05 33.23C79.67 34.57 80.28 35.87 80.87 37.21C81.46 38.55 82.05 39.88 82.6 41.27C83.14 42.65 83.68 44.05 84.14 45.51C84.6 46.96 85.03 48.46 85.34 50Z',
 };
 
-/// Thin parts (antennae), drawn with a fraction of the body's depth.
 const Map<BotAvatarType, String> botAvatarParts = {
   BotAvatarType.droid: 'M47.5 14H52.5V32H47.5ZM43 11A7 7 0 1 1 57 11A7 7 0 1 1 43 11Z',
   BotAvatarType.mech: 'M19.5 32L24.5 32L17 13L12 13ZM75.5 32L80.5 32L88 13L83 13ZM10 11.5A4.5 4.5 0 1 1 19 11.5A4.5 4.5 0 1 1 10 11.5ZM81 11.5A4.5 4.5 0 1 1 90 11.5A4.5 4.5 0 1 1 81 11.5Z',

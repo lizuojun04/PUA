@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
-/** Finite diagnostic projection. No tree/string/node is retained outside the projected result. */
 internal object NavigationMaterials {
     const val MAX_BYTES = 16 * 1024
     private val labels = mapOf("nav_notebook" to "files", "nav_todo" to "todo",
@@ -12,7 +11,6 @@ internal object NavigationMaterials {
 
     fun bounds(box: Box): List<Int> = listOf(box.left, box.top, box.right, box.bottom)
 
-    /** Only whitelisted nodes reach action lookup. Repeated ids remain separate evidence. */
     fun project(root: UiNode, publicLabels: Map<String, String>,
                 actionIds: (UiNode) -> List<Int>?): List<Map<String, Any?>>? {
         val output = ArrayList<Map<String, Any?>>()

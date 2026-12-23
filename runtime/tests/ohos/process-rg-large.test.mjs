@@ -49,7 +49,6 @@ async function direct(args, { paddedView = false, maxOutputSize = outputLimit } 
       return value.apply(target, args);
     };
   } });
-  // resolvePath is synchronous in IFileSystem; preserve that public contract.
   const counted = new Proxy(fs, { get(target, key) { return key === 'resolvePath' ? filesystem.fs.resolvePath : target[key]; } });
   const result = await executeRg(args, { fs: counted, cwd: work, limits: { maxArrayElements: 1000000, maxOutputSize, maxGlobOperations: 1000000 }, origCommand: () => { throw new Error('unexpected origCommand'); } });
   return { ...result, reads: reads.map(path => path.slice(work.length + 1)) };
@@ -380,7 +379,6 @@ test('JSON input roots keep all invalid inputs failed without searching the curr
 
 test('JSON input roots do not soften an unknown stat failure', async () => {
   const file = 'input-unknown-valid.txt'; await writeFile(join(work, file), 'needle ordinary\n');
-  // Only this unexpected failure is injected; all other operations use the real restricted FS.
   const fs = new Proxy(filesystem.fs, { get(target, key) {
     if (key !== 'stat') return target[key];
     return async path => {
@@ -522,7 +520,6 @@ test('character-class sets are explicit errors while class literals retain their
     assert.equal(result.stdout, '');
     assert.match(result.stderr, /regex parse error:.*unsupported character class set syntax/);
   }
-  // Operators are recognized between class items, not in escapes or range endpoints.
   for (const [pattern, text, expected] of [
     ['[a&b]', 'a&b', ['a', '&', 'b']],
     [String.raw`[a\&\&b]`, 'a&b', ['a', '&', 'b']],
@@ -575,7 +572,6 @@ test('directional word boundaries are explicit errors without changing literal o
     assert.equal(result.exitCode,2,pattern); assert.equal(result.stdout,'');
     assert.match(result.stderr,/regex parse error:.*unsupported directional word boundary/);
   }
-  // Rust assertions are not valid class items; raw/hex angle brackets remain literal.
   for (const pattern of [String.raw`[\b]`,String.raw`[\<]`,String.raw`[\>]`]) {
     const result=await direct(['--json','--regexp='+pattern,'--',path]);
     assert.equal(result.exitCode,2); assert.equal(result.stdout,''); assert.match(result.stderr,/regex parse error/);

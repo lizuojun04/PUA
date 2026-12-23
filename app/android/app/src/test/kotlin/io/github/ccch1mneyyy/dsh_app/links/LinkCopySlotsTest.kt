@@ -24,7 +24,6 @@ class LinkCopySlotsTest {
                     val target = File(slot, "first.bin")
                     target.outputStream().use { out ->
                         out.write("first-".toByteArray())
-                        // Set AFTER target creation: never rely on directory ordering or sleeps.
                         assertTrue(slot.setLastModified(1_000L))
                         entered.countDown()
                         assertTrue(resume.await(5, TimeUnit.SECONDS))
@@ -34,7 +33,6 @@ class LinkCopySlotsTest {
                 }
             }
             assertTrue(entered.await(5, TimeUnit.SECONDS))
-            // A separate worker must complete all B copies while A is still gated in its I/O.
             workers.submit {
                 for (i in 1..7) shortCopy(root, i)
             }.get(5, TimeUnit.SECONDS)

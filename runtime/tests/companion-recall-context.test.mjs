@@ -50,8 +50,6 @@ test('the existing full context still mounts without an available recall service
   assert.equal(contexts[0].name, 'app:web-surface');
 });
 
-// These tests exercise the production full-context listener with controlled
-// public waterfall/recall boundaries; the prefix suite loads actual SystemPrompt.
 function assemblyMount(recall, nativeVersion) {
   const state = { recall, listener: undefined };
   applyFullContext({

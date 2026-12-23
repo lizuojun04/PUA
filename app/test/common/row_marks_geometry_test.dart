@@ -1,8 +1,3 @@
-// The trailing column of a card is measured, not eyeballed: whatever ends a
-// row — a chevron, a picked row's ✓, a status dot, an expand arrow, a status
-// chip in front of a chevron — ends on the same edge, 16dp in from the card.
-// Glyphs are measured by their ink (Material path extents), not their boxes.
-
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'package:dsh_app/ui/agents/agent_widgets.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
@@ -18,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _tol = 0.6;
 
-/// Ink extents of the 20dp Material glyphs, as fractions of the box.
 const _chevronInkRight = OverviewChevron.inkRight;
 const _checkInkRight = 20.58 / 24 * 20;
 const _arrowInkLeft = 6.42 / 24 * 20;
@@ -44,7 +38,6 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 Rect _card(WidgetTester tester, Finder inside) =>
     tester.getRect(find.ancestor(of: inside, matching: find.byType(GlassSurface)).first);
 
-/// How far in from [card]'s right edge the ink of [icon] (the [at]th) ends.
 double _inkInset(WidgetTester tester, Rect card, IconData icon, double inkRight, {int at = 0}) =>
     card.right - (tester.getRect(find.byIcon(icon).at(at)).left + inkRight);
 
@@ -74,7 +67,6 @@ void main() {
     final chevron = _inkInset(tester, card, AppIcons.disclosure, _chevronInkRight);
     expect(check, moreOrLessEquals(ListPageRow.horizontal, epsilon: _tol));
     expect(chevron, moreOrLessEquals(ListPageRow.horizontal, epsilon: _tol));
-    // The unpicked row keeps its count in the same column.
     expect(tester.getRect(find.text('1')).right, moreOrLessEquals(tester.getRect(find.text('4')).right, epsilon: 0.01));
   });
 
@@ -96,7 +88,6 @@ void main() {
     expect(card.right - dot.right, moreOrLessEquals(16, epsilon: _tol));
     expect(arrowRight, moreOrLessEquals(card.right - dot.right, epsilon: _tol));
     expect(arrowCentre, moreOrLessEquals(dot.center.dx, epsilon: 1));
-    // The count sits a row gap before the arrow's ink.
     expect(arrowBox.left + _arrowInkLeft - tester.getRect(find.text('1 个')).right, moreOrLessEquals(12, epsilon: _tol));
   });
 

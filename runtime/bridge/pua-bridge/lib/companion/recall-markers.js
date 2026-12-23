@@ -51,8 +51,6 @@ export function createRecallMarkers({ directory, io = promises, syncIO = fs } = 
     let path;
     try {
       path = pathFor(sessionId);
-      // A symlink, directory, malformed document or read failure is never
-      // absence. The fixed engine fallback also denies any existing marker.
       const entry = canCache ? syncIO.lstatSync(path, { bigint: true }) : syncIO.lstatSync(path);
       observed = true;
       if (!entry.isFile()) { validated.delete(path); throw unavailable(); }
@@ -128,8 +126,6 @@ export function createRecallMarkers({ directory, io = promises, syncIO = fs } = 
       await handle.writeFile(data, 'utf8');
       await handle.sync();
       await handle.close(); handle = undefined;
-      // Markers are immutable: atomic link publication cannot overwrite a
-      // marker that appeared concurrently. Temp and destination share a dir.
       await io.link(temporary, path);
       await syncDirectory();
     } catch { throw unavailable(); }
@@ -150,8 +146,6 @@ export function createRecallMarkers({ directory, io = promises, syncIO = fs } = 
       })();
       probe = attempt;
       const available = await attempt;
-      // Share an in-flight probe and retain successful capability evidence,
-      // but a temporary storage failure cannot disable recall for this epoch.
       if (!available && probe === attempt) probe = undefined;
       return available;
     },

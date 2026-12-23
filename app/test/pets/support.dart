@@ -1,8 +1,3 @@
-// Shared setup for the pet tests: the shipped packs read straight from disk,
-// sheets decoded ahead (decoding needs real async), and a chat-bottom
-// harness: a page with a list stand-in, the run strip, the composer and the
-// pet stage over them, as on the chat page.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -28,17 +23,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 export '../chat/support/harness.dart' show testApp, usePhoneView, testTheme;
 
-/// A shipped pack, from `assets/pets/<id>/pack.json`.
 PetPack diskPack(String id) =>
     PetPack.parse(jsonDecode(File('assets/pets/$id/pack.json').readAsStringSync()) as Map<String, Object?>);
 
 final deepy = diskPack('deepy-whale');
 final girl = diskPack('whale-girl');
 
-/// Decodes [anims] of [pack] (default: every animation it may play in a test).
 Future<void> warmSheets(WidgetTester tester, PetPack pack, [Iterable<PetAnimation>? anims]) async {
   final all = anims ?? pack.animations.values;
-  // Off for every other test (flutter_test_config.dart); the pet's own draw.
   PetSheets.enabled = true;
   PetSheets.instance.pin(pack, pack.animFor(PetStateName.idle));
   await tester.runAsync(() async {
@@ -49,7 +41,6 @@ Future<void> warmSheets(WidgetTester tester, PetPack pack, [Iterable<PetAnimatio
   });
 }
 
-/// A fixed clock the test moves by hand.
 class TestClock {
   TestClock([DateTime? start]) : now = start ?? DateTime(2026, 10, 25, 15);
 
@@ -60,8 +51,6 @@ class TestClock {
   void advance(Duration d) => now = now.add(d);
 }
 
-/// Riverpod overrides that keep the pet off the network: [pack] already
-/// loaded, fixed [signals], prefs with [size] / [position], the given clock.
 List<Override> petOverrides({
   required PetPack pack,
   required TestClock clock,
@@ -76,7 +65,6 @@ List<Override> petOverrides({
     () => FixedPetPrefs(PetPrefs(packId: pack.id, size: size, position: position, quiet: quiet, loaded: true)),
   ),
   testSignalsProvider.overrideWith(() => TestSignals(signals ?? PetSignals(lastInteraction: clock.now))),
-  // As the app's own signals do: the last touch on the page counts.
   petSignalsProvider.overrideWith((ref) {
     final s = ref.watch(testSignalsProvider);
     final touched = ref.watch(petInteractionProvider);
@@ -92,7 +80,6 @@ List<Override> petOverrides({
   }),
 ];
 
-/// The pet's signals, set by hand.
 class TestSignals extends Notifier<PetSignals> {
   TestSignals(this.initial);
 
@@ -108,7 +95,6 @@ final testSignalsProvider = NotifierProvider<TestSignals, PetSignals>(
   () => TestSignals(PetSignals(lastInteraction: DateTime(2026))),
 );
 
-/// Prefs that start as given and keep changes in memory.
 class FixedPetPrefs extends PetPrefsController {
   FixedPetPrefs(this.initial);
 
@@ -142,7 +128,6 @@ class FixedPetPrefs extends PetPrefsController {
   Future<void> unhide() async => state = state.copyWith(clearHidden: true);
 }
 
-/// A running-strip activity for the harness.
 final stripActivity = RunActivity(
   kind: ActivityKind.tool,
   title: '跑',
@@ -152,7 +137,6 @@ final stripActivity = RunActivity(
   turnStart: DateTime(2026, 10, 25, 14, 59, 13),
 );
 
-/// Which bars the harness shows (tests flip them through the container).
 class HarnessConfig {
   const HarnessConfig({
     this.strip = false,
@@ -162,7 +146,6 @@ class HarnessConfig {
     this.aside = false,
   });
 
-  /// A phone on its side typing: the bars fold toward the composer.
   final bool aside;
   final bool strip;
   final bool dock;
@@ -183,9 +166,6 @@ class HarnessConfigController extends Notifier<HarnessConfig> {
 
 final harnessConfigProvider = NotifierProvider<HarnessConfigController, HarnessConfig>(HarnessConfigController.new);
 
-/// The bottom of the chat page as a test sees it: a list stand-in behind
-/// (taking every tap that falls through), then the column above the
-/// composer, inside a [PetStage].
 class ChatBottomHarness extends ConsumerWidget {
   const ChatBottomHarness({super.key, this.onListTap, this.onComposerTap, this.composerController});
 
@@ -251,8 +231,6 @@ class ChatBottomHarness extends ConsumerWidget {
                                 padding: const EdgeInsets.only(bottom: 6),
                                 child: PetPerch(
                                   kind: PerchKind.strip,
-                                  // As ActivityStripSlot does: the whale
-                                  // steps aside while the pet stands here.
                                   child: Builder(
                                     builder: (context) => ValueListenableBuilder<PerchKind?>(
                                       valueListenable: PetPerchScope.maybeOf(context)!.occupied,
@@ -296,7 +274,6 @@ class ChatBottomHarness extends ConsumerWidget {
   }
 }
 
-/// A few lines of conversation so goldens show the pet over real content.
 class _ListStandIn extends StatelessWidget {
   const _ListStandIn();
 
@@ -317,13 +294,10 @@ class _ListStandIn extends StatelessWidget {
   }
 }
 
-/// The pet layer's state (foot, perch, hop).
 PetLayerState petLayer(WidgetTester tester) => tester.state<PetLayerState>(find.byType(PetLayer));
 
-/// The pet's canvas on screen.
 Rect petCanvas(WidgetTester tester) => tester.getRect(find.byKey(const ValueKey('pet-body')));
 
-/// Logical px per art px at [size] on the test view.
 double petScaleOn(WidgetTester tester, PetPack pack, [PetSize size = PetSize.medium]) {
   final dpr = tester.view.devicePixelRatio;
   int k(PetSize s) => (s.bodyHeight * dpr / pack.contentBox.height).round().clamp(1, 1 << 20);
@@ -338,5 +312,4 @@ double petScaleOn(WidgetTester tester, PetPack pack, [PetSize size = PetSize.med
       dpr;
 }
 
-/// A local conversation target.
 PetTarget target(String id) => PetTarget(HostRef.local, id);

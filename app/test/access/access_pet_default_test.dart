@@ -1,8 +1,3 @@
-// First run's 「桌宠与悬浮窗」 means "show me the pet": on a phone whose default
-// is no pet (a light device) and with no pet chosen yet, finishing the step
-// picks the default one, so 「App 外显示」 has something to show (0.9.8 smoke
-// 03j / 03k). A choice already made, 「不显示」 included, stays.
-
 import 'package:dsh_app/performance/performance_state.dart';
 import 'package:dsh_app/pets/overlay_channel.dart';
 import 'package:dsh_app/pets/pet_prefs.dart';

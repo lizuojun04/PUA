@@ -1,6 +1,3 @@
-// The header's 「N 个子代理」 sheet (DSH Web opens the
-// same catalog as a dropdown under its session header).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,9 +10,7 @@ import '../common/feature_tile.dart';
 import '../common/sheet_title_bar.dart';
 import 'agent_widgets.dart';
 
-/// The lineage under [sessionId] as a sheet; a row opens that conversation.
 Future<void> showLineageSheet(BuildContext context, {required String sessionId}) {
-  // Fresh activity for the rows (the list hints refresh on status events).
   ProviderScope.containerOf(context, listen: false).read(sessionsProvider.notifier).refresh().ignore();
   return showAppSheet<void>(context, isScrollControlled: true, builder: (_) => LineageSheet(sessionId: sessionId));
 }

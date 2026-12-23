@@ -102,13 +102,11 @@ void main() {
     expect(session.tempDir, isNotNull);
     expect(session.tempDir!.existsSync(), isTrue);
     expect(session.tempFontId, startsWith('preview-'));
-    // Must never touch <appSupport>/themes/ or create a Workshop receipt.
     expect(appThemesDir.existsSync(), isFalse);
     expect(await themes.list(), isEmpty);
     expect(await themes.workshopReceipts(), isEmpty);
     expect(File('${session.tempDir!.path}/.workshop-source.json').existsSync(), isFalse);
 
-    // Dispose removes temporary folder cleanly and is idempotent.
     await session.dispose();
     expect(session.disposed, isTrue);
     expect(session.tempDir!.existsSync(), isFalse);
@@ -150,7 +148,6 @@ void main() {
     expect(session.tempFontId, isNull);
 
     await session.dispose();
-    // Installed theme stays intact after preview disposal.
     final stillInstalled = await themes.list();
     expect(stillInstalled.map((t) => t.publicId), ['local-paper']);
   });
@@ -163,7 +160,6 @@ void main() {
       workshopError('workshop_unsupported_kind'),
     );
 
-    // Mismatched inner theme id vs catalog metadata id.
     final mismatchZip = workshopZip(root, {
       'theme.json': utf8.encode(jsonEncode(_themeJson(id: 'other-id', name: 'Mismatch'))),
     });
@@ -184,7 +180,6 @@ void main() {
     );
     expect(previewTempRoot.existsSync() ? previewTempRoot.listSync() : const [], isEmpty);
 
-    // Corrupted download bytes fail SHA check (fresh download slot so cached ZIP isn't reused).
     final badBytes = List<int>.filled(mismatchBytes.length, 0x41);
     final shaHttp = FakeWorkshopHttp((method, url, headers, body) {
       if (url.path == '/market/workshop.json') {
@@ -204,7 +199,6 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    // Wait for appearance settings to load.
     await container.read(appearanceProvider.notifier).selectPreset('mist');
     final initialAccent = container.read(accentProvider);
     await Future<void>.delayed(Duration.zero);
@@ -228,11 +222,9 @@ void main() {
     final previewAccent1 = container.read(accentProvider);
     expect(previewAccent1.seed.toARGB32(), isNot(initialAccent.seed.toARGB32()));
     await Future<void>.delayed(Duration.zero);
-    // Hard requirement: temporary preview must never overwrite persisted notify_color or theme_pack.
     expect(prefs.getInt(AppearanceController.notifyColorKey), initialNotifyColor);
     expect(prefs.getString('appearance.theme_pack'), isNull);
 
-    // Starting a second preview disposes the first session automatically.
     container.read(themePreviewOverrideProvider.notifier).startThemePreview(
       pack: previewPack2,
       fonts: const {'other.ttf': 'dsh-theme-preview-2'},
@@ -243,7 +235,6 @@ void main() {
     expect(container.read(activeThemeFontsProvider), {'other.ttf': 'dsh-theme-preview-2'});
     expect(prefs.getInt(AppearanceController.notifyColorKey), initialNotifyColor);
 
-    // Clearing preview restores the original preset immediately and disposes session 2.
     container.read(themePreviewOverrideProvider.notifier).clearThemePreview();
     expect(disposed2, 1);
     expect(container.read(themePreviewOverrideProvider), isNull);

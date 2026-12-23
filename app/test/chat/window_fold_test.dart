@@ -1,11 +1,3 @@
-// Opening a conversation whose last turn is long: the follow snapshot is a
-// window the Host cuts from the end. With the Host's default cap (50
-// messages) the cut lands inside that turn, its `turn/start` is not loaded,
-// there is no TurnTrace for it and it can neither fold nor carry a footnote.
-// The chat asks for the official web window (at least 50 messages and
-// two turns, capped at 500), so the cut lands on a turn start. The fake Host
-// below pages exactly as DSH does (dsh-api-session-controller `paginate`).
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -16,7 +8,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The session log: a short turn, then one with 60 tool steps (62 messages).
 final _log = () {
   final log = <Map<String, Object?>>[];
   var time = DateTime(2026, 10, 25, 9).millisecondsSinceEpoch;
@@ -92,9 +83,6 @@ final _log = () {
 
 final int _longTurnStart = _log.lastWhere((e) => e['type'] == 'turn/start')['seq']! as int;
 
-/// The Host's window: walking back from the end, cut at a turn start once
-/// [window] is met, or at the message that reaches [maxMessages] (its
-/// default 50) first.
 SessionSnapshotEvent _hostSnapshot(String sessionId, {required int? maxMessages, required TurnWindow? window}) {
   final cap = maxMessages ?? 50;
   var count = 0;
@@ -132,7 +120,6 @@ class _Mux extends DshMux {
   Stream<DshConnectionState> get states => connection.stream;
 }
 
-/// Answers `watch` with the Host's window for the options it was given.
 class _Client extends DshClient {
   _Client() : super(DshConnection(Uri.parse('http://127.0.0.1:9')));
   late final _mux = _Mux(carrier);

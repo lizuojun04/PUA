@@ -1,13 +1,3 @@
-// 「放下这条记录」: the way out when the phone's record of an unfinished
-// submission cannot be used (it is damaged, its package is gone, or clearing
-// it keeps failing), so the page is not left offering 重试 forever.
-//
-// Letting go removes the record on this phone and nothing else. The workshop
-// is not asked to cancel anything, and the dialog says so before the person
-// agrees: a submission that did arrive stays there, and one sent again may
-// then exist twice. The state layer reads the record first and hands out an
-// offer; the page asks about that offer and returns the very same object.
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -19,9 +9,6 @@ import 'workshop_publish_text.dart';
 import 'workshop_text.dart';
 import 'workshop_widgets.dart';
 
-/// The quiet text action, with what went wrong the last time it was tried
-/// said above it. Drawn only while the state layer allows asking; [beside]
-/// (the step's other text actions) is drawn either way, before it.
 class WorkshopPublishLetGo extends StatefulWidget {
   const WorkshopPublishLetGo({
     super.key,
@@ -35,7 +22,6 @@ class WorkshopPublishLetGo extends StatefulWidget {
   final VoidCallback onLetGo;
   final List<Widget> beside;
 
-  /// Under a centred statement instead of in a left-aligned column.
   final bool centered;
 
   @override
@@ -43,10 +29,6 @@ class WorkshopPublishLetGo extends StatefulWidget {
 }
 
 class _WorkshopPublishLetGoState extends State<WorkshopPublishLetGo> {
-  /// Whether the action was on offer the last time nothing was running.
-  /// While the record is being read or removed the state layer says "not
-  /// now"; the action then stays where it was, switched off, so the page
-  /// does not jump.
   bool _offered = false;
 
   @override
@@ -89,10 +71,6 @@ class _WorkshopPublishLetGoState extends State<WorkshopPublishLetGo> {
   }
 }
 
-/// Asks before the phone's record is let go, saying what [offer] covers and
-/// what the workshop will and will not know. True only for 「放下记录」.
-/// [resultKnown]: the workshop's answer is already on screen, so nothing has
-/// to be sent again.
 Future<bool> showWorkshopLetGoDialog(
   BuildContext context,
   WorkshopPendingAbandonOffer offer, {
@@ -103,7 +81,6 @@ Future<bool> showWorkshopLetGoDialog(
   final worker = workshopHostText(offer.worker);
   final scope = switch (offer.range) {
     WorkshopPendingAbandonRange.currentAccount => l10n.workshopPublishLetGoAccount(worker),
-    // The whole container is unreadable: every account's record goes.
     WorkshopPendingAbandonRange.allLocalAccounts => l10n.workshopPublishLetGoAll(worker),
   };
   final facts = resultKnown ? l10n.workshopPublishLetGoFactsKnown : l10n.workshopPublishLetGoFacts;

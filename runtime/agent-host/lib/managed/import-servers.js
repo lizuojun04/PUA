@@ -55,7 +55,6 @@ function convert(item) {
   if (settings && supported(settings)) return settings;
 }
 
-// Keep comments and unrelated sections. Refuse inline tables and ambiguous edits.
 function withoutTomlServer(parse, raw, name) {
   let remove = false;
   const next = raw.split(/(?<=\n)/).filter(line => {
@@ -84,8 +83,6 @@ async function replace(dir, path, raw, text) {
   } finally { await rm(temp, { force: true }); }
 }
 
-// Preview IDs bind the complete original bytes and location. No credentials,
-// command arguments or client-supplied paths cross the preview boundary.
 export async function importServers({ dir, anchor, access, workspaces = new Set([process.cwd()]) }, pick) {
   const { servers } = await access.list();
   const managed = await access.managed();
@@ -116,7 +113,7 @@ export async function importServers({ dir, anchor, access, workspaces = new Set(
         let text;
         if (settings && /^[a-zA-Z0-9_-]{1,32}$/.test(name) && !/^(?:official_|(?:peers|phone|web_search|ask_dsh|dsh_go_mcp)$)/.test(name)) {
           if (agent === 'codex') {
-            try { text = withoutTomlServer(parse, raw, name); } catch { /* Unsupported TOML layout. */ }
+            try { text = withoutTomlServer(parse, raw, name); } catch {  }
           } else {
             delete table[name];
             text = JSON.stringify(data, null, 2) + '\n';

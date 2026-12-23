@@ -56,8 +56,6 @@ def target_identity(sdk):
 
 
 def producer_identity():
-    # Provenance and CI cache partitioning only. Reusing verified bytes does not
-    # require the tools that originally produced them to remain installed.
     return {tool: output([tool, '--version']).splitlines()[0]
             for tool in ('clang', 'ld.lld', 'meson', 'ninja') if shutil.which(tool)}
 
@@ -146,8 +144,6 @@ def extract_source(tar, destination):
     prefix = 'ish-arm64-' + LOCK['commit']
     members = tar.getmembers()
     paths = {}
-    # Validate the whole namespace before creating anything. Never delegate link
-    # handling to tarfile: the fixed upstream archive has no links or devices.
     for member in members:
         name = member.name.rstrip('/')
         parts = pathlib.PurePosixPath(name).parts
@@ -167,8 +163,6 @@ def extract_source(tar, destination):
     for name, member in paths.items():
         target = root.joinpath(*pathlib.PurePosixPath(name).parts)
         target.parent.mkdir(parents=True, exist_ok=True)
-        # Only our regular files/directories can exist inside this initially
-        # empty staging root; reject pre-existing symlinks if it was altered.
         for parent in (target, *target.parents):
             if parent == root:
                 break
@@ -181,7 +175,6 @@ def extract_source(tar, destination):
                 shutil.copyfileobj(source, dest)
             target.chmod(member.mode & 0o777)
             os.utime(target, (member.mtime, member.mtime))
-    # Set directory permissions/timestamps after children have been written.
     for name, member in reversed(list(paths.items())):
         if member.isdir():
             target = root.joinpath(*pathlib.PurePosixPath(name).parts)
@@ -209,7 +202,6 @@ def main():
     if apple:
         sysroot = output(['xcrun', '--sdk', sdk, '--show-sdk-path'])
     archive = download()
-    # Re-extract verified source on misses; never trust a previously patched tree.
     with tempfile.TemporaryDirectory(prefix='ish-build-', dir=out) as tmp:
         work = pathlib.Path(tmp)
         with tarfile.open(archive) as tar:
@@ -274,7 +266,7 @@ def main():
         else:
             products = {}
             for name in ('libish.a', 'libish_emu.a', 'libfakefs.a'):
-                (out / name).unlink(missing_ok=True)  # Meson thin archives reference temporary objects.
+                (out / name).unlink(missing_ok=True)
             for name in ('DshGuest.so',):
                 shutil.copy2(build / name, out / name)
                 products[name] = digest(out / name)

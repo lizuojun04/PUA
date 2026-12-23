@@ -1,7 +1,3 @@
-// Chat artifacts: a turn's deliverables as the official Web client reads them
-// (`@deepseek-ai/dsh-client-ui-deliverables`: `present` declarations at the
-// end of a finished turn), and fallback rules for turns without them.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -17,7 +13,6 @@ import 'chat_state.dart';
 import 'connection_state.dart';
 import 'settings_state.dart';
 
-/// What sort of file an artifact is (icon, label, preview, MIME type).
 enum ArtifactKind {
   image,
   pdf,
@@ -63,7 +58,6 @@ final _kinds = <String, ArtifactKind>{
   for (final e in ['txt', 'log']) e: ArtifactKind.text,
 };
 
-/// Calendar / contact files count as made-for-the-user too.
 const _otherArtifacts = {'ics', 'vcf'};
 
 const _mimes = <String, String>{
@@ -138,7 +132,6 @@ String _extension(String path) {
   return dot <= 0 ? '' : name.substring(dot + 1).toLowerCase();
 }
 
-/// Last path segment (`/` or `\` separated).
 String baseName(String path) {
   final cut = path.lastIndexOf(RegExp(r'[/\\]'));
   return cut < 0 ? path : path.substring(cut + 1);
@@ -146,17 +139,10 @@ String baseName(String path) {
 
 ArtifactKind artifactKindOf(String path) => _kinds[_extension(path)] ?? ArtifactKind.other;
 
-/// MIME type from the extension; `application/octet-stream` when unknown.
 String mimeTypeOf(String path) => _mimes[_extension(path)] ?? 'application/octet-stream';
 
-/// Office formats the Host can convert to PDF for a preview
-/// (`@deepseek-ai/dsh-office-to-pdf`).
 bool isOfficePath(String path) => const {'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'}.contains(_extension(path));
 
-/// Whether a file the agent merely wrote or linked counts as made for the
-/// user: documents, images, sheets, slides, archives, media, web pages.
-/// Code, configuration, Markdown and plain text do not (the change card
-/// already shows code; a README is not a deliverable).
 bool isArtifactPath(String path) {
   final ext = _extension(path);
   if (_otherArtifacts.contains(ext)) return true;
@@ -166,28 +152,20 @@ bool isArtifactPath(String path) {
   };
 }
 
-/// Where the phone's shared storage shows up in the local engine.
 const phoneStorageGuestPath = '/sdcard';
 
-/// The folder the local engine's instructions send output files to.
 const phoneOutputDir = '$phoneStorageGuestPath/Download/PUA';
 
-/// How an artifact was found.
 enum ArtifactOrigin {
-  /// Declared with the `present` tool (the official deliverables).
   delivered,
 
-  /// Created this turn by `write` / `str_replace_editor create`.
   written,
 
-  /// Linked from the turn's final reply, and named by its tool calls.
   linked,
 
-  /// Appeared in `/sdcard/Download/PUA` (or the old `DSH`) while the turn ran (local engine).
   phoneOutput,
 }
 
-/// One file the agent made for the user.
 class Artifact {
   const Artifact({
     required this.path,
@@ -199,14 +177,10 @@ class Artifact {
     this.snapshotImage = false,
   });
 
-  /// Absolute path in the Host's filesystem (as declared when it could not
-  /// be resolved, e.g. a relative path without a known working directory).
   final String path;
   final ArtifactOrigin origin;
   final int turn;
 
-  /// Chat previews keep the first successful read of this turn; workspace
-  /// previews continue following the live file.
   final bool snapshotImage;
 
   Artifact withImageSnapshot() => kind != ArtifactKind.image || snapshotImage
@@ -221,13 +195,10 @@ class Artifact {
           snapshotImage: true,
         );
 
-  /// The model's description (deliverables only).
   final String? description;
 
-  /// The event that named it (declaration, tool result), when there is one.
   final int? seq;
 
-  /// Size, when known up front (phone outputs).
   final int? bytes;
 
   String get name => baseName(path);
@@ -235,10 +206,8 @@ class Artifact {
   String get mimeType => mimeTypeOf(path);
   bool get delivered => origin == ArtifactOrigin.delivered;
 
-  /// Already in the phone's public Downloads (nothing to save).
   bool get inPhoneDownloads => path.startsWith('$phoneStorageGuestPath/Download/');
 
-  /// `PDF`, `表格 · XLSX`: the kind, plus the extension when it adds something.
   String get typeLabel {
     final ext = _extension(path).toUpperCase();
     final label = kind.label;
@@ -248,44 +217,34 @@ class Artifact {
   }
 }
 
-/// The artifacts of one finished turn, shown after its content.
 class TurnArtifacts {
   const TurnArtifacts({required this.turn, required this.endSeq, required this.files});
 
   final int turn;
 
-  /// The turn's `turn/end` (places the card, keys the row).
   final int endSeq;
 
-  /// Deliverables when the turn declared any (then nothing else), else the
-  /// files the fallback rules found.
   final List<Artifact> files;
 
   bool get delivered => files.isNotEmpty && files.first.delivered;
 }
 
-/// A file in the phone's output folder (`listOutputs`).
 class PhoneOutput {
   const PhoneOutput({required this.path, required this.modified, this.bytes});
 
-  /// Guest path (`/sdcard/Download/PUA/…`).
   final String path;
   final DateTime modified;
   final int? bytes;
 }
 
-/// Markdown link destinations: `](<path with spaces>)` or `](path "title")`.
 final _linkTarget = RegExp(r'\]\(\s*(?:<([^>\n]+)>|([^)\s]+))');
 final _scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:');
 final _drive = RegExp(r'^[A-Za-z]:[\\/]');
 
-/// A local Markdown destination, shared by artifact cards and inline links.
-/// Decode the URI path once; query strings and fragments are not filenames.
 String? resolveWorkspaceLink(String url, {String? baseDir}) {
   var target = url.trim();
   final bracketed = target.startsWith('<') && target.endsWith('>');
   if (bracketed) target = target.substring(1, target.length - 1).trim();
-  // `C:/A/b.png` would parse as a URI with the scheme `c` (#1430).
   if (_drive.hasMatch(target)) return _drivePath(target, decode: !bracketed, cwd: baseDir);
   if (target.isEmpty || target.startsWith('#') || target.startsWith('?') || target.startsWith('//')) return null;
   final uri = Uri.tryParse(target);
@@ -306,8 +265,6 @@ String? resolveWorkspaceLink(String url, {String? baseDir}) {
   } on FormatException {
     return null;
   }
-  // resolveSessionPath also accepts file:// input. Do not feed it a decoded
-  // scheme and accidentally decode a literal percent escape a second time.
   if (path.isEmpty || _scheme.hasMatch(path)) return null;
   if (!path.startsWith('/') && baseDir != null && baseDir.isNotEmpty && !baseDir.startsWith('/')) {
     return '$baseDir/$path';
@@ -315,30 +272,21 @@ String? resolveWorkspaceLink(String url, {String? baseDir}) {
   return resolveSessionPath(path, cwd: baseDir);
 }
 
-/// A Windows drive path as a Markdown destination (`C:/A/b.png`): no query or fragment (a
-/// Windows name can't hold `?`), and percent escapes decoded unless it was written in `<>`.
 String? _drivePath(String target, {required bool decode, String? cwd}) {
   final cut = target.indexOf(RegExp('[?#]'));
   if (cut >= 0) target = target.substring(0, cut);
   if (decode) {
     try {
       target = Uri.decodeFull(target);
-    } on ArgumentError {
-      // Keep it as written.
-    } on FormatException {
+    } on ArgumentError catch (_) {} on FormatException {
       return null;
     }
   }
   return resolveSessionPath(target, cwd: cwd);
 }
 
-/// Code in a reply: fenced blocks (fences start a line; closed by one at least as long, or
-/// running to the end), and inline spans.
 final _code = RegExp(r'^ {0,3}(`{3,}|~{3,})[\s\S]*?(?:^ {0,3}\1|(?![\s\S]))|`[^`\n]*`', multiLine: true);
 
-/// Local file paths a reply links to (`[a](<out/a.pdf>)`, `![b](chart.png)`),
-/// in order, resolved against [cwd]; web links and anchors dropped, and links shown as
-/// examples in code ignored (#1432).
 List<String> linkedPaths(String text, {String? cwd}) {
   if (!text.contains('](')) return [];
   final out = <String>{};
@@ -358,20 +306,10 @@ class _TurnScan {
   final written = <(String, int)>[];
   String? reply;
 
-  /// Whether a call's arguments or a successful result names [name]
-  /// (checked only for the few files a reply links to).
   bool names(String name) =>
       calls.values.any((c) => c.arguments.contains(name)) || results.any((r) => r.message.text.contains(name));
 }
 
-/// Per finished turn: its deliverables, or else
-/// - files it created with `write` / `str_replace_editor create`,
-/// - files its final reply links to that its tool calls or results name
-///   (the official prompt asks the model to link files it mentions),
-/// - files that appeared in [phoneOutputDir] while it ran ([phoneOutputs]),
-/// kept only when [isArtifactPath] (phone outputs: always). Turns still
-/// running, or whose `turn/start` is not loaded, get nothing. Sorted by
-/// `turn/end`.
 List<TurnArtifacts> deriveArtifacts({
   required Iterable<SessionLogEvent> events,
   required List<TurnTrace> turns,
@@ -463,15 +401,11 @@ List<TurnArtifacts> deriveArtifacts({
   return List.unmodifiable(out);
 }
 
-/// Reuses finished turns without rejoining their replies or scanning their links.
-/// Raw event identities also invalidate late declarations and replaced history;
-/// a reused [TurnTrace] alone does not cover those changes.
 class SessionArtifactsCache {
   var _turns = <TurnTrace, ({List<SessionLogEvent> events, TurnArtifacts? artifacts})>{};
   String? _cwd;
   List<PhoneOutput>? _outputs;
 
-  // Incremental index over a [SessionLogView] across strictly appended events.
   SessionLogView? _logView;
   int _logEpoch = -1;
   int? _lastSeq;
@@ -560,8 +494,6 @@ class SessionArtifactsCache {
           (touchedTurns ??= <int>{}).add(turn);
         }
       }
-      // Fast path: same log epoch, same config, same finished traces, and none
-      // of those finished turns received any new artifact-relevant event.
       if (!configChanged) {
         var same = true;
         var fi = 0;
@@ -645,18 +577,13 @@ class SessionArtifactsCache {
       }
     }
     _turns = next;
-    // Labels are dynamic getters, so cached files still follow appL10n.
     final out = <TurnArtifacts>[for (final trace in finished.values) ?next[trace]!.artifacts]
       ..sort((a, b) => a.endSeq.compareTo(b.endSeq));
     return List.unmodifiable(out);
   }
 }
 
-/// The file a successful `write` / `str_replace_editor create` created
-/// (null for edits, overwrites and other tools). The result's absolute
-/// `meta.path` wins over the argument, as in the official client.
 String? _createdPath(ToolCallEvent call, Object? meta, String? cwd) {
-  // Runs for every tool call on each event: decide before decoding arguments.
   Map<String, Object?>? args;
   switch (call.name) {
     case 'write':
@@ -677,20 +604,14 @@ String? _createdPath(ToolCallEvent call, Object? meta, String? cwd) {
   return resolveSessionPath(argument, cwd: cwd);
 }
 
-// -----------------------------------------------------------------------------
-// Providers
 
-/// The native side of artifacts (`files/FilesPlugin.kt`).
 class FilesChannel {
   const FilesChannel([this.channel = const MethodChannel('dsh/files')]);
 
   final MethodChannel channel;
 
-  /// Android path of a local-engine file; null when it is not there.
   Future<String?> resolveGuest(String path) => channel.invokeMethod<String>('resolveGuest', {'path': path});
 
-  /// Files under [phoneOutputDir] and the old `Download/DSH` (empty without phone
-  /// storage access).
   Future<List<PhoneOutput>> listOutputs({int depth = 3}) async {
     final raw = await channel.invokeListMethod<Object?>('listOutputs', {'depth': depth}) ?? const [];
     return [
@@ -704,20 +625,13 @@ class FilesChannel {
     ];
   }
 
-  /// Opens an Android file with the app that handles [mime] ([chooser]: let
-  /// the person pick one).
   Future<void> open(String hostPath, {required String name, required String mime, bool chooser = false}) =>
       channel.invokeMethod<void>('open', {'path': hostPath, 'name': name, 'mime': mime, 'chooser': chooser});
 
-  /// Copies an Android file into the public Downloads (`Download/PUA`);
-  /// returns where it landed (`Download/PUA/report.pdf`). On HarmonyOS the
-  /// system's save window asks where: see [savedInChosenPlace] and
-  /// [saveWindowDismissed].
   Future<String> saveToDownloads(String hostPath, {required String name, required String mime}) async =>
       await channel.invokeMethod<String>('saveToDownloads', {'path': hostPath, 'name': name, 'mime': mime}) ??
       'Download/PUA/$name';
 
-  /// Page sizes (PDF points) of a PDF on this phone.
   Future<List<({int width, int height})>> pdfInfo(String hostPath) async {
     final raw = await channel.invokeListMethod<Object?>('pdfInfo', {'path': hostPath}) ?? const [];
     return [
@@ -726,31 +640,19 @@ class FilesChannel {
     ];
   }
 
-  /// One PDF page as PNG, [width] pixels wide.
   Future<Uint8List> pdfPage(String hostPath, int page, int width) async =>
       await channel.invokeMethod<Uint8List>('pdfPage', {'path': hostPath, 'page': page, 'width': width}) ??
       Uint8List(0);
 
-  /// Lets go of the open PDF.
   Future<void> pdfClose() => channel.invokeMethod<void>('pdfClose');
 }
 
 final filesChannelProvider = Provider<FilesChannel>((ref) => const FilesChannel());
 
-/// Whether [where], from [FilesChannel.saveToDownloads], is the URI the system's
-/// save window answered with (HarmonyOS): the person chose the place, and a
-/// `file://…` means nothing to read, so a note only says it's saved.
 bool savedInChosenPlace(String where) => where.contains('://');
 
-/// Whether [error], from [FilesChannel.saveToDownloads], is the person backing
-/// out of the system's save window (HarmonyOS): nothing saved and nothing wrong,
-/// so nothing to say. Android has no such window and never answers this.
 bool saveWindowDismissed(Object error) => error is PlatformException && error.code == 'cancelled';
 
-/// The local engine's output folder ([phoneOutputDir]); empty unless the
-/// engine is on this phone with "访问手机文件" on (on HarmonyOS the folder is in
-/// the app's own files and needs no such access). Scanned when first needed and
-/// again whenever a turn ends ([refresh]).
 class PhoneOutputsController extends Notifier<List<PhoneOutput>> {
   bool _enabled = false;
 
@@ -771,7 +673,6 @@ class PhoneOutputsController extends Notifier<List<PhoneOutput>> {
       if (_same(files, state)) return;
       state = List.unmodifiable(files);
     } catch (_) {
-      // No channel (tests) or no access: nothing to add.
     }
   }
 
@@ -792,7 +693,6 @@ final _sessionArtifactsCacheProvider = Provider.autoDispose.family<SessionArtifa
   (ref, sessionId) => SessionArtifactsCache(),
 );
 
-/// Every finished turn's artifacts in one session ([deriveArtifacts]).
 final sessionArtifactsProvider = Provider.autoDispose.family<List<TurnArtifacts>, String>((ref, sessionId) {
   if (sessionId.startsWith(agentWorkspacePrefix)) {
     final workspace = ref.watch(agentWorkspaceProvider(sessionId));
@@ -813,8 +713,6 @@ final sessionArtifactsProvider = Provider.autoDispose.family<List<TurnArtifacts>
       .derive(events: chat.events, turns: turns, cwd: chat.header?.cwd, phoneOutputs: outputs);
 });
 
-/// Agent backends publish Markdown links instead of DSH deliverable events.
-/// Walk the ordered transcript once, and leave access checks to the Host.
 List<TurnArtifacts> _linkedArtifacts(SessionTimeline timeline, String root) {
   final groups = <TurnArtifacts>[];
   final replies = timeline.items.whereType<AssistantChatItem>().iterator;

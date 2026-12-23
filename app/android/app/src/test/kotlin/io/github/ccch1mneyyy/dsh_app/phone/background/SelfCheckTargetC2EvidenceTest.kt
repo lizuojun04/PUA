@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.selfcheck.TargetContract
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The same raw-node accumulator used by Core's complete pre/post walks. No Android node stubs. */
 class SelfCheckTargetC2EvidenceTest {
     private val run = "123e4567-e89b-42d3-a456-426614174001"
     private fun id(name: String) = TargetContract.viewId(Proto.APP_PACKAGE, name)

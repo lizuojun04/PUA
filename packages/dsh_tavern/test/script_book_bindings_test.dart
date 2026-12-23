@@ -27,8 +27,6 @@ void main() {
     const missingId = '00000000000000000000000000000000';
     final missing = TavernScriptBookRef.standalone(bookId: missingId);
 
-    // Start with an actual native JSONL export, retaining its real metadata
-    // source and message format when importing the world-info mapping.
     final seed = await h.engine.createChat(card.id);
     final exported = (await h.engine.exportChat(seed)).single;
     final lines = const LineSplitter().convert(utf8.decode(exported.bytes));
@@ -153,8 +151,6 @@ void main() {
     }
     expect(first, isNot(contains('BIND_MASKED')));
 
-    // A real embedded book wins over the stored standalone primary. Updating
-    // the additional list does not remove that dormant standalone selection.
     final embeddedRef = TavernScriptBookRef.embedded(characterId: card.id);
     await bridge.replaceBook(context.id, embeddedRef, _embeddedBook());
     final embedded = await bridge.readBookBindings(context.id, characterTarget);
@@ -337,8 +333,6 @@ void main() {
           return _AfterBindingWriteFile(real, () async {
             expect(observed, isFalse);
             observed = true;
-            // Deletes use the book queue without waiting for this settings
-            // file queue. The removed book is not the requested manual ID.
             await h.engine.deleteLorebook(related ? automatic.bookId : unrelated.bookId);
           });
         },

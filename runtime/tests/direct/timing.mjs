@@ -1,4 +1,3 @@
-// Test-only §1 startup probe; the same physical --import path works in both modes.
 import http from 'node:http';
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';

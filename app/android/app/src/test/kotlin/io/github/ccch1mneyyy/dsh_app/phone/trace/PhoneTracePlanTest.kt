@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core and interpreter outputs cross the trace and serialized storage boundaries. */
 class PhoneTracePlanTest {
     private class Fixture(val counters: Boolean = true, val interruptAction: Boolean = false) : AutoCloseable {
         val time = AtomicLong(100)

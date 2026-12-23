@@ -1,5 +1,3 @@
-// Real locked Host/RPC for missing and invalid presets; controlled controller
-// dependencies separately protect the existing catch-priority boundaries.
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
 import { createServer } from 'node:http';

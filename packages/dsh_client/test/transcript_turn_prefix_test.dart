@@ -4,8 +4,6 @@ import '../tool/benchmark_turn_prefix.dart' as fixture;
 import 'transcript_incremental_test.dart' show norm;
 import 'support/transcript_full_build_oracle.dart' as original;
 
-// The oracle is the unchanged full-log public fold, not an alternate prefix
-// algorithm. Compare every public trace/span value, not only object identity.
 void check(ChatTranscript transcript) {
   expect(norm(transcript.turns), norm(traceTurns(transcript.events)));
 }
@@ -76,7 +74,6 @@ void main() {
       }),
     );
     check(transcript);
-    // Several appended events may arrive between getter calls.
     transcript.apply(fixture.event(120, 'turn/start', {'turn': 5}));
     for (final event in fixture.steps(121, 5)) {
       transcript.apply(event);
@@ -118,8 +115,6 @@ void main() {
     check(transcript);
     transcript.prependHistory(HistoryPage(history.take(12).toList(), false));
     check(transcript);
-    // Same-seq and older delivery must take the full rebuild path. Use
-    // unchanged DTO values to preserve the existing finished reuse contract.
     transcript.apply(history[13]);
     check(transcript);
     transcript.apply(history[1]);

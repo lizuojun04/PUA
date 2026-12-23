@@ -16,8 +16,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
   private archive: OhosRuntimeArchive;
   private installBase: string | null = null;
   private installDirectories: Set<string> | null = null;
-  // Directories already checked as real directories during this install. Each of ~12k
-  // files used to lstat every ancestor several times, which cost the phone minutes.
   private checkedDirectories: Set<string> | null = null;
 
   constructor(resources: resourceManager.ResourceManager, filesDir: string) {
@@ -42,9 +40,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
       throw new RuntimeChannelError('ohos_path_outside', '运行时安装目录或归属路径无效。');
     }
     await this.checkParents(base + '/tree');
-    // Include the validated journal's OLD paths as well as the current manifest.
-    // A previous interrupted batch may be reused by SHA or may already have
-    // removed an obsolete directory; its surviving ancestors still need sync.
     const directories = new Set<string>([base, base + '/tree', base + '/staging']);
     for (const path of ownedPaths) {
       let parent = base + '/tree';
@@ -77,9 +72,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
     const depths = Array.from(levels.keys()).sort((a: number, b: number) => a - b);
     const live: string[][] = [];
     const absent = new Set<string>();
-    // Inspect top-down so a legitimate old directory replaced by a file does
-    // not turn descendant lstat into ENOTDIR. Only actual ENOENT is ignored.
-    // One depth at a time, its directories together: ~2.5k one by one took the phone seconds.
     for (const depth of depths) {
       const present: string[] = [];
       await this.inLanes(levels.get(depth) as string[], async (directory: string): Promise<void> => {
@@ -106,9 +98,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
       });
       live.push(present);
     }
-    // File data was already fsynced before each rename. Publish directory
-    // entries children-first (a whole depth before its parents), before
-    // installed.json or journal removal.
     for (const level of live.reverse()) {
       await this.inLanes(level, async (directory: string): Promise<void> => {
         await this.checkParents(directory + '/.entry');
@@ -146,9 +135,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
   }
 
   private static closeOwned(file: fs.File): Promise<void> {
-    // A rejected close must not erase the only owner of a real descriptor.
-    // A later storage instance retries the retired file before opening a new
-    // writable file; repeated failure stays explicit and keeps ownership.
     OhosRuntimeStorage.retiredFiles.push(file);
     return OhosRuntimeStorage.closeRetiredFiles();
   }
@@ -208,7 +194,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
         try {
           await fs.mkdir(current);
         } catch (error) {
-          // Another diagnostics/start call may have created the same directory.
           if ((error as BusinessError).code !== 13900015) throw error as Error;
         }
         stat = await fs.lstat(current);
@@ -217,8 +202,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
         throw new RuntimeChannelError('ohos_path_link', '运行时目录含符号链接或非目录项。');
       }
       if (durable) {
-        // A previous startup may have created this entry but failed to sync it.
-        // The startup barrier is immediate, even if another caller uses batched sync.
         await this.syncDirectory(current.substring(0, current.lastIndexOf('/')));
       } else if (missing) {
         await this.syncParent(current);
@@ -235,7 +218,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
   }
 
   writeTextAtomic(path: string, content: string): Promise<void> {
-    // Metadata uses one fixed temporary path; serialize across storage instances.
     const write = OhosRuntimeStorage.textWrites.then(() => this.replaceText(path, content));
     OhosRuntimeStorage.textWrites = write.catch(() => {});
     return write;
@@ -265,7 +247,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
   }
 
   async matches(path: string, file: RuntimeFile): Promise<boolean> {
-    // Parents may not exist yet on the first install; they are created before writes.
     const stat = await this.statIfPresent(path);
     if (stat === null) return false;
     await this.checkParents(path);
@@ -318,7 +299,6 @@ export class OhosRuntimeStorage implements RuntimeStorage {
       }
     }
     await fs.rename(from, to);
-    // A completed file write alone does not persist its directory entry.
     await this.syncParent(to);
   }
 

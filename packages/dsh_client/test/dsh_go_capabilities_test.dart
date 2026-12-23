@@ -1,7 +1,3 @@
-// v1.2 capabilities on the client side (docs/design/native-plugins-protocol.md
-// §11): features only when offered, the micro channel, cap.event, the media
-// route and its bounded read.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,7 +9,6 @@ class _Socket implements DshGoSocket {
   final input = StreamController<Object?>();
   final sent = <Map<String, Object?>>[];
 
-  /// What `welcome` agrees to; null: echo the hello's features.
   List<String>? agree;
 
   @override
@@ -45,7 +40,6 @@ class _Socket implements DshGoSocket {
 
 Future<void> _tick([int ms = 5]) => Future<void>.delayed(Duration(milliseconds: ms));
 
-/// A Host with the media route: login, then scripted answers.
 class _MediaHost {
   _MediaHost._(this._server) {
     _server.listen((request) async {
@@ -315,7 +309,6 @@ void main() {
     final serving = server.listen((socket) {
       final done = Completer<void>();
       closed.add(done);
-      // Writes after the client hung up fail here, not as uncaught errors.
       unawaited(socket.done.then<void>((_) {}, onError: (Object _) {}));
       final request = StringBuffer();
       Timer? producer;
@@ -339,7 +332,6 @@ void main() {
               _ => 'HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nTransfer-Encoding: chunked\r\n\r\n',
             }),
           );
-          // A slow, endless body: only the client can end this connection.
           producer = Timer.periodic(const Duration(milliseconds: 50), (_) {
             try {
               socket.add(ascii.encode(kind == '/length' ? 'x' * 64 : '40\r\n${'x' * 64}\r\n'));

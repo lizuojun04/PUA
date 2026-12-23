@@ -1,5 +1,3 @@
-// State machine of the DeepSeek account sign-in, against an in-memory Host.
-
 import 'dart:async';
 import 'dart:ui' show Brightness;
 
@@ -182,7 +180,7 @@ void main() {
       final foreign = signedOutView(attempt: attempt(SignInPhase.waitingBrowser, id: 'other'));
       final api = FakeAccountApi(initial: foreign);
       final browser = FakeBrowser();
-      api.onStart = () async => foreign; // the Host joins instead of starting another
+      api.onStart = () async => foreign;
       final c = _container(api: api, browser: browser);
       await _flush();
       expect(_state(c).phase, AccountPhase.signingIn, reason: 'shown, but not ours to open');

@@ -1,8 +1,3 @@
-// Shared bits of the media tests: the synthetic fixtures (swap for Pro's live
-// ones when they come), pictures drawn here so goldens show real images, a
-// workspace reader serving them, the gallery channel, and a host's catalogue
-// with the media plugin on.
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -18,8 +13,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
-/// The fixture's transcript: `synthetic_header_image`, `synthetic_plain_image`,
-/// `synthetic_video_running`, `synthetic_failed`.
 ChatTranscript fixtureTranscript(String name) {
   final transcript = ChatTranscript();
   for (final line in File('test/media/fixtures/$name.jsonl').readAsLinesSync()) {
@@ -29,10 +22,8 @@ ChatTranscript fixtureTranscript(String name) {
   return transcript;
 }
 
-/// The one generation call of a fixture.
 ToolChatItem fixtureTool(String name) => fixtureTranscript(name).items.whereType<ToolChatItem>().single;
 
-/// A meta as the plugin writes it, for cards drawn without a transcript.
 MediaMeta mediaMeta({
   int n = 1,
   int width = 2048,
@@ -75,7 +66,6 @@ MediaMeta mediaMeta({
   'cost': ?(cost == null ? null : {'estimate': cost, 'currency': 'CNY'}),
 })!;
 
-/// Palettes for the drawn pictures: sky, ground, sun.
 const _palettes = [
   (Color(0xFFF4B183), Color(0xFF7A4E3A), Color(0xFFFFE7B0)),
   (Color(0xFF9CC6E8), Color(0xFF3F6E5A), Color(0xFFFFF4C9)),
@@ -83,7 +73,6 @@ const _palettes = [
   (Color(0xFF8FD3C8), Color(0xFF2F5D62), Color(0xFFFFF1C1)),
 ];
 
-/// A landscape-ish picture of [width] × [height] (PNG), palette [index].
 Future<Uint8List> drawPicture(int width, int height, {int index = 0}) async {
   final (sky, ground, sun) = _palettes[index % _palettes.length];
   final size = Size(width.toDouble(), height.toDouble());
@@ -107,7 +96,6 @@ Future<Uint8List> drawPicture(int width, int height, {int index = 0}) async {
   return bytes!.buffer.asUint8List();
 }
 
-/// Serves drawn pictures by file name; anything else is missing.
 class FakeMediaReader implements WorkspaceImageReader {
   FakeMediaReader(this.images);
 
@@ -123,8 +111,6 @@ class FakeMediaReader implements WorkspaceImageReader {
   }
 }
 
-/// Pictures for every item of [metas] (posters for videos), drawn at a
-/// small size of their aspect.
 Future<Map<String, Uint8List>> picturesFor(List<MediaMeta> metas) async {
   final out = <String, Uint8List>{};
   var i = 0;
@@ -139,7 +125,6 @@ Future<Map<String, Uint8List>> picturesFor(List<MediaMeta> metas) async {
   return out;
 }
 
-/// Decodes every picture drawn under [root] so a golden shows them.
 Future<void> settlePictures(WidgetTester tester, Finder root) async {
   final images = find.descendant(of: root, matching: find.byType(Image));
   for (final element in images.evaluate().toList()) {
@@ -151,7 +136,6 @@ Future<void> settlePictures(WidgetTester tester, Finder root) async {
   }
 }
 
-/// `dsh/media` (the gallery): records saves.
 List<MethodCall> mockGallery() {
   final calls = <MethodCall>[];
   const channel = MethodChannel('dsh/media');
@@ -172,9 +156,6 @@ class _NoRiskNotices implements RiskNoticeStore {
   Future<void> silence(String id) async {}
 }
 
-/// The catalogue as a host publishes it (on the services field's metadata,
-/// media-generation §4.3), with prices: the first-wave models, their ids the
-/// synthetic transcripts' own.
 Map<String, Object?> testCatalogMeta() => {
   'v': 1,
   'contract': 'pua/media/catalog',
@@ -213,7 +194,6 @@ Map<String, Object?> testCatalogMeta() => {
   ],
 };
 
-/// A configured service of the plugin's settings value.
 Map<String, Object?> testMediaService(String id, String label, String models, {bool enabled = true}) => {
   'id': id,
   'label': label,
@@ -223,14 +203,11 @@ Map<String, Object?> testMediaService(String id, String label, String models, {b
   'keyRef': '${id.toUpperCase()}_API_KEY',
 };
 
-/// 火山方舟 (Seedream, Seedance) and 阿里云百炼 (千问).
 List<Map<String, Object?>> testMediaServices() => [
   testMediaService('ark', '火山方舟', 'doubao-seedream-5-0-pro,doubao-seedance-2-0'),
   testMediaService('bailian', '阿里云百炼', 'qwen-image-3.0-pro'),
 ];
 
-/// The plugin's namespace of settings/describe: [catalog] on the services
-/// field, [services] as its value.
 SettingsNamespaceView testMediaNamespace({
   String ns = 'dsh-media',
   Object? catalog = const _Default(),
@@ -245,7 +222,6 @@ SettingsNamespaceView testMediaNamespace({
         'type': 'transform',
         'meta': {
           'default': <Object?>[],
-          // null: no catalogue at all.
           'extra': {'pua/media/catalog': ?(catalog is _Default ? testCatalogMeta() : catalog)},
         },
         'inner': {
@@ -264,7 +240,6 @@ class _Default {
   const _Default();
 }
 
-/// Every service's key is there.
 const testMediaKeys = {
   'ARK_API_KEY': CredentialStatus(configured: true, writable: true),
   'BAILIAN_API_KEY': CredentialStatus(configured: true, writable: true),
@@ -272,12 +247,10 @@ const testMediaKeys = {
   'GOOGLE_API_KEY': CredentialStatus(configured: true, writable: true),
 };
 
-/// What the host offers with [testMediaNamespace]'s arguments.
 MediaCatalog testMediaCatalogWith({Object? catalog = const _Default(), List<Object?>? services}) => mediaCatalogFrom({
   'dsh-media': testMediaNamespace(catalog: catalog, services: services),
 }, credentials: testMediaKeys);
 
-/// The usual host: both services, every key.
 final testMediaCatalog = testMediaCatalogWith();
 
 List<Override> mediaOverrides({

@@ -4,7 +4,6 @@ import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { inspect } from 'node:util';
 
-// Worker error events may carry any deserialized thrown value, including null.
 export function formatNodeScriptError(error) {
   if (error != null && typeof error.stack === 'string') return error.stack;
   return typeof error === 'string' ? error : inspect(error);
@@ -27,9 +26,6 @@ export function nodeScriptAvailable() {
   return false;
 }
 
-// A fixed data-module entry runs the inherited --import before user code.
-// CommonJS Worker({eval:true}) skips that ESM preload path on fixed Node 24.
-// Source travels as workerData, never as an expanded URL in the host thread.
 const inlineBootstrap = new URL('data:text/javascript;dsh-ohos-inline,' + encodeURIComponent(`
 import { createRequire, Module } from 'node:module';
 import { Script, constants } from 'node:vm';
@@ -67,7 +63,6 @@ function inlineEntry(source, mode, cwd) {
   return { source, mode, filename, base: resolve(cwd, filename) };
 }
 
-/** Native script entries preserve CJS/ESM main semantics; inline code uses the same guarded Worker. */
 export function createNodeScriptWorker({ args, cwd, roots, workspaceRoots, readOnly = false, env, stdin = '', streamStdin = false }) {
   if (!nodeScriptAvailable()) throw failure('ERR_OHOS_NODE_PRELOAD_REQUIRED', 'Node scripts require the inherited OHOS product preload');
   if (!Array.isArray(args) || args.some(value => typeof value !== 'string' || value.includes('\0'))) throw new TypeError('Node script arguments must be NUL-free strings');
@@ -107,6 +102,5 @@ export function createNodeScriptWorker({ args, cwd, roots, workspaceRoots, readO
       workspaceRoots: canonicalWorkspaces, readOnly, stdin: input, streamStdin, inline } },
     argv, env, stdin: streamStdin, stdout: true, stderr: true,
     resourceLimits: { maxOldGenerationSizeMb: 256 },
-    // Preserve inherited --jitless and the sole product --import.
   });
 }

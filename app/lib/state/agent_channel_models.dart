@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
 
-/// Each adapter uses its own identifier for the same upstream model. Keep
-/// unqualified names for display and translate only at the adapter boundary.
 List<AgentOption> channelModelOptions(String backend, ModelChannel channel) {
   final options = <String, AgentOption>{};
   for (final raw in [?channel.modelSlots['default'], ...channel.models]) {

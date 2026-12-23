@@ -14,7 +14,6 @@ class WorkshopWithdrawalState {
   final String? submissionId;
   final WorkshopSubmission? submission;
   final WorkshopException? error;
-  /// A later query observed withdrawn; it does not identify which request won.
   final bool reconciled;
 }
 
@@ -66,8 +65,6 @@ final workshopSubmissionsProvider = NotifierProvider<WorkshopSubmissionsControll
   WorkshopSubmissionsController.new,
 );
 
-/// Author queries are explicit. One operation at a time avoids a late page
-/// replacing a just-observed withdrawal; pages still are not a server snapshot.
 class WorkshopSubmissionsController extends Notifier<WorkshopSubmissionsState> {
   @override
   WorkshopSubmissionsState build() => WorkshopSubmissionsState(
@@ -78,7 +75,6 @@ class WorkshopSubmissionsController extends Notifier<WorkshopSubmissionsState> {
     if (!ref.mounted) {
       return false;
     }
-    // Reading state flushes a lazy account/deployment rebuild before comparing.
     final current = state;
     return ref.mounted && identical(current.session, session);
   }
@@ -98,8 +94,6 @@ class WorkshopSubmissionsController extends Notifier<WorkshopSubmissionsState> {
     }
   }
 
-  /// All action booleans mean admitted, not successful. Inspect state after
-  /// awaiting; false means busy, disposed, or no next page, with no new request.
   Future<bool> refresh() {
     if (!ref.mounted) {
       return Future.value(false);
@@ -230,8 +224,6 @@ class WorkshopSubmissionsController extends Notifier<WorkshopSubmissionsState> {
   }
 
   void _observed(WorkshopSubmission item) {
-    // A detail query does not insert an out-of-page row. An observed status
-    // change removes an existing row that no longer matches the chosen filter.
     state = state.copyWith(items: [for (final old in state.items)
       if (old.id != item.id) old
       else if (state.status == null || state.status == item.status) item],
@@ -273,8 +265,6 @@ class WorkshopSubmissionsController extends Notifier<WorkshopSubmissionsState> {
         phase: WorkshopWithdrawalPhase.succeeded, submissionId: id, submission: item));
     } on Object catch (error) {
       if (_current(session)) {
-        // Client failures carry their own uncertainty. A returned result can
-        // still fail the id/status/account checks above after a successful POST.
         final failure = workshopTransportError(error, mutation: receivedResponse);
         state = state.copyWith(withdrawal: WorkshopWithdrawalState(
           phase: failure.resultUnknown ? WorkshopWithdrawalPhase.unknown : WorkshopWithdrawalPhase.failed,

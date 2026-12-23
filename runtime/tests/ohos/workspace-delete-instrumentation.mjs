@@ -1,5 +1,3 @@
-// Test-only platform setup and transparent public provider observations.
-// No private probe, Node fs, method return, grant, path or intent is replaced.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +25,7 @@ export function observeProviderReadDelete(LocalFileSystem) {
           };
         }
         calls.push(record);
-        return Reflect.apply(original, this, args); // Exact original return, including Promise identity.
+        return Reflect.apply(original, this, args);
       };
       Object.defineProperty(LocalFileSystem.prototype, method, { ...descriptor, value: wrapper });
       restorers.push(() => {

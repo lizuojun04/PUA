@@ -1,4 +1,3 @@
-// Desktop host-core harness. Fake runner only: not an OHOS or DSH engine result.
 #include "host_core.h"
 #include <unistd.h>
 #include <atomic>
@@ -42,7 +41,6 @@ int Run(int argc, char** argv) {
   Write(1, "\x1b[32mdsh web: http://127.0.0.1:3080/?tok");
   Write(1, "en=fixture_LAUNCH\x1b[0m\n");
   Write(2, "DEEPSEEK_API_KEY=fixture_SECRET\n");
-  // The app's WebView and Flutter engine share stderr; their lines are not the engine's.
   Write(2, "[../../arkweb/chromium_ext/gpu/shared_image_util.cc:73] web_NOISE\n");
   Write(2, "[WARNING:flutter/shell/platform/ohos/platform_view_ohos.cpp(1417)] flutter_NOISE\n");
   Write(2, "[runtime] [ERROR] node kept\n");
@@ -59,7 +57,7 @@ int Run(int argc, char** argv) {
   active = false;
   return scenario.compare(0, 4, "stop") == 0 ? 0 : 7;
 }
-}  // namespace
+}
 
 int main(int argc, char** argv) {
   assert(argc == 3);

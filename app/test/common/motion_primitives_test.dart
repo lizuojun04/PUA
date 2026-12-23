@@ -131,8 +131,6 @@ void main() {
           final image = await boundary.toImage();
           try {
             final bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
-            // Sample just inside black stripe #6 (x = width/2 + 2) right next to white stripe #5:
-            // inner edge (y=6, strongest blur) and outer clear edge (y=56, should stay near-sharp).
             final x = (image.width ~/ 2) + 2;
             final innerIdx = (6 * image.width + x) * 4;
             final outerIdx = (56 * image.width + x) * 4;
@@ -224,7 +222,6 @@ void main() {
       expect(find.byType(ProgressiveBlur), findsNWidgets(2));
       expect(find.byType(BackdropFilter), findsNWidgets(ProgressiveBlur.maxFallbackLayers * 2));
 
-      // Default progressiveBlur: false keeps zero BackdropFilter.
       await tester.pumpWidget(
         _harness(
           progressiveBlur: true,
@@ -356,7 +353,6 @@ void main() {
     ) async {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      // Mid-tone grey wallpaper background where a 1px dark seam stands out clearly.
       canvas.drawRect(const Rect.fromLTWH(0, 0, 120, 300), Paint()..color = const Color(0xFF90949C));
       final picture = recorder.endRecording();
       final image = await tester.runAsync(() => picture.toImage(120, 300));
@@ -397,7 +393,6 @@ void main() {
       });
       final w = (120 * 2.625).round();
       final h = (300 * 2.625).round();
-      // Sample center column across the entire height, especially around rect.top = 300 - 84.37 = 215.63dp (~566px).
       final x = w ~/ 2;
       int maxDelta = 0;
       for (var y = 1; y < h - 1; y++) {
@@ -449,22 +444,17 @@ void main() {
         ),
       );
 
-      // Before lead: idle, zero ShaderMask.
       expect(find.byType(ShaderMask), findsNothing);
 
-      // First starts at 200ms.
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byType(ShaderMask), findsOneWidget);
 
-      // Second takes over at 300ms: still only 1 ShaderMask on screen.
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(ShaderMask), findsOneWidget);
 
-      // After second sweep finishes (300 + 400 = 700ms): idle again, zero ShaderMask.
       await tester.pump(const Duration(milliseconds: 450));
       expect(find.byType(ShaderMask), findsNothing);
 
-      // Dispose cleanly cancels timers.
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });
@@ -476,14 +466,12 @@ void main() {
       final sampleRunes = sample.runes.toList();
       final midRunes = mid.runes.toList();
       expect(midRunes.length, sampleRunes.length);
-      // Spaces and punctuation remain identical.
       for (var i = 0; i < sampleRunes.length; i++) {
         final ch = String.fromCharCode(sampleRunes[i]);
         if (ch == ' ' || ch == '-' || ch == '·' || ch == '！') {
           expect(String.fromCharCode(midRunes[i]), ch);
         }
       }
-      // Resolved prefix stays exact, and progress 1.0 returns target verbatim.
       expect(mid.startsWith('修复 '), isTrue);
       expect(scrambleTextFrame(sample, 1.0, random: math.Random(7)), sample);
     });
@@ -500,12 +488,10 @@ void main() {
       );
       expect(find.text('新对话'), findsOneWidget);
 
-      // Switch to new title -> scramble runs with locked final box size.
       await tester.pumpWidget(
         _harness(textScramble: true, child: const TextScramble('修复登录按钮重复提交', key: ValueKey('scramble'))),
       );
       final midSize = tester.getSize(find.byKey(const ValueKey('scramble')));
-      // Mid-scramble uses dual-layer Stack with hidden final Text.
       expect(
         find.descendant(of: find.byKey(const ValueKey('scramble')), matching: find.byType(Opacity)),
         findsOneWidget,
@@ -515,7 +501,6 @@ void main() {
       final duringSize = tester.getSize(find.byKey(const ValueKey('scramble')));
       expect(duringSize, midSize);
 
-      // Settles past duration (220ms) to final plain Text with exact same size.
       await tester.pump(const Duration(milliseconds: 220));
       final finalSize = tester.getSize(find.byKey(const ValueKey('scramble')));
       expect(finalSize, midSize);
@@ -565,37 +550,31 @@ void main() {
         ),
       );
 
-      // Collapsed: panel is absent, no GlassSurface.
       await tester.pumpWidget(buildScene(expanded: false, dynamicMotion: true));
       expect(find.text('anchor-bar'), findsOneWidget);
       expect(find.text('quick-actions'), findsNothing);
       expect(find.byType(GlassSurface), findsNothing);
 
-      // Expand with spring motion.
       await tester.pumpWidget(buildScene(expanded: true, dynamicMotion: true));
       await tester.pump(const Duration(milliseconds: 60));
       expect(find.text('quick-actions'), findsOneWidget);
       await tester.pumpAndSettle();
       expect(find.byType(GlassSurface), findsOneWidget);
 
-      // Outside tap triggers onDismiss.
       await tester.tap(find.byKey(const ValueKey('outside-target')));
       await tester.pump();
       expect(dismissed, 1);
 
-      // Escape key triggers onDismiss.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
       await tester.pump();
       expect(dismissed, 2);
 
-      // Collapse removes panel cleanly after exit animation.
       await tester.pumpWidget(buildScene(expanded: false, dynamicMotion: true));
       await tester.pumpAndSettle();
       expect(find.text('quick-actions'), findsNothing);
       expect(find.byType(GlassSurface), findsNothing);
 
-      // Degraded mode (dynamicToolbar: false) snaps open and closed immediately.
       await tester.pumpWidget(buildScene(expanded: true, dynamicMotion: false));
       expect(find.text('quick-actions'), findsOneWidget);
       await tester.pumpWidget(buildScene(expanded: false, dynamicMotion: false));

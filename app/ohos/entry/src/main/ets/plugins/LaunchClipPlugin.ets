@@ -1,5 +1,3 @@
-// dsh/launch_clip: private launch files, public MediaKit, and Flutter textures.
-// No NativeHost/engine dependency; Android and the default dsh/launch channel are unchanged.
 import fs from '@ohos.file.fs';
 import media from '@ohos.multimedia.media';
 import image from '@ohos.multimedia.image';
@@ -15,9 +13,6 @@ class ClipError extends Error {
   constructor(code: string, message: string) { super(message); this.code = code; }
 }
 
-// One operation owns its descriptors until every media service using them has released.
-// A failed release leaves this object in the plugin's bounded set, for an explicit close
-// or a later operation to retry; it must not free a surface still owned by AVPlayer.
 class ClipResources {
   active: boolean = true;
   work: Promise<void> | null = null;
@@ -51,7 +46,6 @@ class ClipResources {
   }
   private async releaseAfterWork(): Promise<void> {
     if (this.work !== null) { try { await this.work; } catch (_) {} }
-    // Do not put descriptor/surface release in a finally: media release can fail.
     if (this.player !== null) { await this.player.release(); this.player = null; }
     if (this.extractor !== null) { await this.extractor.release(); this.extractor = null; }
     if (this.generator !== null) { await this.generator.release(); this.generator = null; }
@@ -68,7 +62,6 @@ class ClipResources {
       this.temporary = '';
     }
     if (this.directory !== '') {
-      // rmdir is recursive on OH: only remove this owned, empty temporary directory.
       const stat = await fs.lstat(this.directory);
       if (!stat.isDirectory() || stat.isSymbolicLink() || (await fs.listFile(this.directory)).length !== 0) {
         throw new ClipError('close', 'Launch poster temporary directory changed.');
@@ -92,7 +85,6 @@ export default class LaunchClipPlugin implements FlutterPlugin, MethodCallHandle
     this.channel.setMethodCallHandler(this);
   }
   onAttachedToAbility(binding: AbilityPluginBinding): void {
-    // Match the shipped path_provider getApplicationSupportDirectory exactly.
     this.context = binding.getAbility().context;
   }
   onDetachedFromAbility(): void { if (this.channel === null) this.context = null; }
@@ -101,7 +93,6 @@ export default class LaunchClipPlugin implements FlutterPlugin, MethodCallHandle
     this.context = null; this.textures = null;
     this.resources.forEach((resource: ClipResources): void => {
       this.dispose(resource).catch((): void => {
-        // Ownership remains retained; never close a descriptor/surface behind MediaKit.
         console.error('Launch clip media release failed during engine detach.');
       });
     });
@@ -191,12 +182,9 @@ export default class LaunchClipPlugin implements FlutterPlugin, MethodCallHandle
       const metadata = await resource.extractor.fetchMetadata(); resource.check();
       const duration = Number(metadata.duration), width = Number(metadata.videoWidth), height = Number(metadata.videoHeight);
       const orientation = Number(metadata.videoOrientation ?? '0');
-      // Positive video dimensions plus a successfully decoded frame establish a video.
-      // hasVideo's string values are not specified by the public SDK; do not assume Android's 'yes'.
       if (!Number.isSafeInteger(duration) || duration <= 0 ||
         !Number.isSafeInteger(width) || width <= 0 || !Number.isSafeInteger(height) || height <= 0 ||
         ![0, 90, 180, 270].includes(orientation)) throw new ClipError('media', 'Unreadable launch video.');
-      // The descriptor is reused only after the first media owner has released it.
       await resource.extractor.release(); resource.extractor = null; resource.check();
       resource.generator = await media.createAVImageGenerator(); resource.check();
       resource.generator.fdSrc = { fd: resource.fd, offset: 0, length: size };
@@ -204,8 +192,6 @@ export default class LaunchClipPlugin implements FlutterPlugin, MethodCallHandle
       resource.pixels = await resource.generator.fetchFrameByTime(0, media.AVImageQueryOptions.AV_IMAGE_QUERY_CLOSEST_SYNC,
         { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });
       resource.check();
-      // Preserve the public generator's pixels; never guess rotation from dimensions
-      // (square/180-degree clips make that ambiguous). Device orientation remains a device check.
       const frame = (await resource.pixels.getImageInfo()).size; resource.check();
       if (frame.width <= 0 || frame.height <= 0 || Math.max(frame.width, frame.height) > 1440) {
         throw new ClipError('media', 'Launch poster exceeds the bounded frame size.');
@@ -213,8 +199,6 @@ export default class LaunchClipPlugin implements FlutterPlugin, MethodCallHandle
       resource.packer = image.createImagePacker();
       const png = await resource.packer.packToData(resource.pixels, { format: 'image/png', quality: 100 }); resource.check();
       if (png.byteLength === 0 || png.byteLength > 8 * 1024 * 1024) throw new ClipError('media', 'Launch poster is too large.');
-      // Write inside an exclusively created private directory, then publish by rename.
-      // Never open the caller's destination for writing (including a symlink destination).
       resource.directory = await fs.mkdtemp(root + '/launch/poster-XXXXXX'); resource.check();
       resource.temporary = resource.directory + '/frame.png';
       resource.output = (await fs.open(resource.temporary, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.NOFOLLOW)).fd;
@@ -227,7 +211,6 @@ export default class LaunchClipPlugin implements FlutterPlugin, MethodCallHandle
       }
       await fs.fsync(resource.output); await fs.close(resource.output); resource.output = -1; resource.check();
       await this.validate(poster, root); await this.absent(poster); resource.check();
-      // Both paths are app-owned. A raced destination is replaced, never followed.
       await fs.rename(resource.temporary, poster); resource.temporary = ''; resource.check();
       const rotated = orientation === 90 || orientation === 270;
       answer = new Map<string, Any>();
@@ -270,7 +253,6 @@ export default class LaunchClipPlugin implements FlutterPlugin, MethodCallHandle
         resource.cancel = (): void => finish(new ClipError('cancelled', 'Launch clip closed.') as Error);
         player.on('error', (_error: BusinessError): void => { finish(new ClipError('media', 'Launch player failed.') as Error); notify('done'); });
         player.on('startRenderFrame', (): void => {
-          // MediaKit has handed the frame to the display module, not proof of presentation.
           notify('showing');
         });
         player.on('stateChange', (state: media.AVPlayerState): void => {

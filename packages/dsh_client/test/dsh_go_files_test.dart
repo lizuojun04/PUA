@@ -10,7 +10,6 @@ class _Socket implements DshGoSocket {
   final input = StreamController<Object?>();
   final sent = <Map<String, Object?>>[];
 
-  /// What `welcome` agrees to; null: echo the hello's features.
   List<String>? agree;
 
   @override
@@ -40,7 +39,6 @@ class _Socket implements DshGoSocket {
   }
 }
 
-/// A Host with the media route: login, then scripted answers.
 class _FileHost {
   _FileHost._(this._server) {
     _server.listen((request) async {

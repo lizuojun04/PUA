@@ -23,8 +23,6 @@ const _params = SshConnectParams(
 
 final _config = sampleSsh.copyWith(auth: SshAuthMethod.privateKey);
 
-// Exercise the dependency's actual pre-authentication failure propagation;
-// no SSH server, credentials, external address or wall-clock delay is used.
 class _MemorySocket extends SSHSocket {
   _MemorySocket() {
     outgoing.stream.listen((_) {});
@@ -54,7 +52,6 @@ class _MemorySocket extends SSHSocket {
   void destroy() => unawaited(close());
 }
 
-// Client identity is relevant here; no DSH HTTP traffic is part of this test.
 class _OfflineCarrier extends DshCarrier {
   @override
   String get kind => 'ssh-auth-test';
@@ -221,7 +218,6 @@ void main() {
     expect(attempts, 3, reason: 'one initial attempt and two bounded retries');
     await tester.pump(const Duration(days: 1));
     expect(attempts, 3, reason: 'exhaustion does not start a new loop');
-    // A burst while the new attempt is connecting still has only one owner.
     for (var i = 0; i < 20; i++) {
       link.kick();
     }

@@ -1,4 +1,3 @@
-// Registration lifetime regression through real bridge HTTP/WebSocket routes; fake Loader only.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -80,7 +79,6 @@ for(const change of ['replace','dispose-register','cancel','normal'])test(`defer
  if(change==='replace'||change==='dispose-register')f.service.panel('panel',panel('NEW'));
  const feed=await f.feed();
  if(change==='cancel')w.send({t:'cancel',pending:initial.pending.id});
- // Replacement is proactively cancelled by changed; explicit cancel uses the same existing wire result.
  if(change!=='normal'){const m=await w.next(m=>m.t==='void'&&m.pending===initial.pending.id);assert.equal(m.reason,'cancelled');assert.ok(signal.aborted)}
  held.resolve({patch:{generation:'RESULT'}});
  if(change==='normal'){const m=await w.next(m=>m.t==='done'&&m.pending===initial.pending.id);assert.equal(m.effects[0].type,'patch');assert.equal(value(feed),'RESULT')}
@@ -102,7 +100,6 @@ test('old deferred rejection cancels without recording a new plugin failure',asy
  assert.equal((await w.next(m=>m.pending===r.pending.id&&m.t==='void')).reason,'cancelled');assert.equal(f.warnings.length,0);assert.equal(value(fresh),'NEW');assert.equal(f.core.health.get('generation-test')?.consecutive??0,0);
 });
 
-// GET views share the registration lifetime of the existing POST actions.
 for(const change of ['replace','dispose-register','dispose-only','fiber-replace','disable'])test(`late view is rejected after ${change}`,async t=>{
  const f=await fixture(t),begun=hold(),held=hold();let newDataCalls=0;
  const off=f.service.panel('panel',{view:()=>{begun.resolve();return held.promise},data(s,emit){emit({generation:'OLD'})}});

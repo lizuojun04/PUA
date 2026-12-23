@@ -59,7 +59,6 @@ impl Edit {
                 break;
             }
             let unit = &self.text[to.min(self.pos)..to.max(self.pos)];
-            // Image placeholders are single cursor stops even beside punctuation.
             if self.images.iter().any(|m| m.start == to.min(self.pos)) {
                 if word.is_none() {
                     self.pos = to;

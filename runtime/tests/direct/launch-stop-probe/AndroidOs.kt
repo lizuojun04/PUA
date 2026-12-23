@@ -4,7 +4,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
-/** The policy thread is paused before enqueue, never by reversing a main-loop queue. */
 object MainQueue {
     val owner: Thread = Thread.currentThread()
     val beforePost = CountDownLatch(1)

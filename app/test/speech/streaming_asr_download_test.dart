@@ -5,7 +5,6 @@ import 'package:crypto/crypto.dart';
 import 'package:dsh_app/voice/streaming_asr_download.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Four small files served like Hugging Face's `resolve` URLs.
 class _Host {
   _Host(this.server);
 

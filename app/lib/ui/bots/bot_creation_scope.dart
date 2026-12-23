@@ -1,4 +1,3 @@
-// Creation drafts belong to the connection on which the form became usable.
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

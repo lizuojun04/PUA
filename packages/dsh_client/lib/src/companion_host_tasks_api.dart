@@ -1,5 +1,3 @@
-/// Durable, explicit tasks on the originally selected Host. These
-/// methods never run a Session prompt or retry a mutation automatically.
 library;
 
 import 'dart:convert';
@@ -128,8 +126,6 @@ extension CompanionHostTasksApi on DshClient {
     );
   }
 
-  /// path is from the actual Host directory picker. Only the Host can resolve
-  /// and bind its directory identity; an entered path is not a folderRef.
   Future<Map<String, Object?>> bindCompanionNotesDirectory(
     CompanionTasksCapability host,
     String path, {
@@ -160,8 +156,6 @@ extension CompanionHostTasksApi on DshClient {
     return map;
   }
 
-  /// Bind one explicitly selected name inside an actual bound directory.
-  /// The reply is metadata for that original object, never a whole-file read.
   Future<Map<String, Object?>> bindCompanionDraftInput(
     CompanionTasksCapability host, {
     required String folderRef,
@@ -204,8 +198,6 @@ extension CompanionHostTasksApi on DshClient {
     return map;
   }
 
-  /// Bind exactly one original receipt. This never downloads its contents or
-  /// broadens the older draft-input route's text-only, 64 KiB contract.
   Future<Map<String, Object?>> bindCompanionReceiptInput(
     CompanionTasksCapability host, {
     required String folderRef,
@@ -263,8 +255,6 @@ extension CompanionHostTasksApi on DshClient {
     return map;
   }
 
-  /// request is the already persisted, immutable package returned by
-  /// prepareHostTaskOperation. Its possible handoff must be committed first.
   Future<Map<String, Object?>> writeCompanionHostTask({
     required String taskId,
     required String operation,
@@ -289,9 +279,6 @@ extension CompanionHostTasksApi on DshClient {
     return map;
   }
 
-  /// A same-store 404 is a missing observation, not proof that an old request
-  /// was never sent. The coordinator alone decides whether the same ID can be
-  /// replayed. A changed store is an error, never a new empty task list.
   Future<Map<String, Object?>?> readCompanionHostTask({
     required String hostStoreId,
     required String taskId,
@@ -315,9 +302,6 @@ extension CompanionHostTasksApi on DshClient {
     return map;
   }
 
-  /// One explicitly requested foreground opportunity for an existing F task.
-  /// Persist prepareHostTaskForeground before calling. Every line is a complete
-  /// original snapshot, not a grant or a fabricated execution receipt.
   Future<void> runCompanionNotesForeground(
     CompanionTasksCapability host, {
     required String taskId,
@@ -421,8 +405,6 @@ extension CompanionHostTasksApi on DshClient {
             start = index + 1;
           }
         } on Object catch (error, stack) {
-          // await-for cancels its subscription before an exception leaves
-          // the loop. Record uncertainty before that cancellation can wait.
           abnormal(error, stack);
           rethrow;
         }
@@ -432,8 +414,6 @@ extension CompanionHostTasksApi on DshClient {
         _invalid();
       }
     } on Object catch (error, stack) {
-      // Notify the owner before cancellation can await reader retirement.
-      // A later GET must not be overwritten by a delayed outer catch.
       abnormal(error, stack);
       rethrow;
     } finally {
@@ -469,8 +449,6 @@ extension CompanionHostTasksApi on DshClient {
     return map;
   }
 
-  /// Fetch only an already imported workbook artifact on its original task.
-  /// The existing connection owns authentication, proxy/TLS and the byte cap.
   Future<Uint8List> readCompanionHostArtifactBytes({
     required String hostStoreId,
     required String taskId,
@@ -511,8 +489,6 @@ extension CompanionHostTasksApi on DshClient {
     return response.body;
   }
 
-  /// Read only an original source registered in this task's saved report.
-  /// This is not a path API, a task wake, or a replacement-version fallback.
   Future<Map<String, Object?>> readCompanionHostSource({
     required String hostStoreId,
     required String taskId,

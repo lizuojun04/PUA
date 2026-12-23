@@ -1,7 +1,3 @@
-// The conversation's terminal (the official web client's right-sidebar
-// terminal, dsh-client-ui-sidebar-terminal) as a full-screen phone page:
-// capsule tabs over one dark terminal card, the key row above the keyboard.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show RuntimeSupport, TerminalShell;
@@ -29,32 +25,19 @@ import '../workspace/text_prompt.dart';
 import 'terminal_keys.dart';
 import 'terminal_screen.dart';
 
-/// The conversation's terminal (a full-screen detail page): the bar with
-/// 「终端」 over the current directory, a row of capsule tabs, then one dark
-/// terminal card whose bottom slot is the key row above the keyboard.
-///
-/// Leaving the page only disconnects: the terminal keeps running in the engine
-/// and reattaches on return. Only closing a tab ends its process.
 class TerminalPage extends ConsumerStatefulWidget {
   const TerminalPage({super.key, required this.sessionId, this.input, this.cwd});
 
   final String sessionId;
 
-  /// Typed once into a terminal of its own as the page opens (a `cd`, a
-  /// command to run): never into one that may be in the middle of something.
   final String? input;
 
-  /// The folder its terminal starts in, where the terminals are the Host's
-  /// own ([hostTerminalOwner]): one already running there is shown instead of
-  /// starting another, unless there is [input] to type.
   final String? cwd;
 
   static Route<void> route(String sessionId, {String? input, String? cwd}) => MaterialPageRoute<void>(
     builder: (_) => TerminalPage(sessionId: sessionId, input: input, cwd: cwd),
   );
 
-  /// Side and bottom inset of the card; the top bar's buttons sit on the same
-  /// 12 line.
   static const gutter = 12.0;
   static const barHeight = 56.0;
   static const tabsHeight = 48.0;
@@ -80,9 +63,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
     final cwd = widget.cwd;
     if (input != null || cwd != null) {
       ref.read(_provider.notifier).startIn = cwd;
-      // Its own terminal: the one the page made because there was none, one
-      // already running in the folder asked for (with nothing to type), or a
-      // new one beside those already running.
       String? own;
       var settled = false;
       ref.listenManual(_provider, fireImmediately: true, (_, next) {
@@ -94,8 +74,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
           if (running.isNotEmpty) {
             final there = input == null ? running.where((t) => t.info?.cwd == cwd).firstOrNull : null;
             own = '';
-            // Not from inside the notification: the tab is selected as soon
-            // as it is asked for.
             scheduleMicrotask(() {
               if (!mounted) return;
               final workspace = ref.read(_provider.notifier);
@@ -131,7 +109,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
     super.dispose();
   }
 
-  // ── Actions ──
 
   Future<void> _showActions(TerminalTab tab) async {
     final workspace = ref.read(_provider.notifier);
@@ -212,7 +189,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
     ref.read(_provider.notifier).closeTab(tab.id);
   }
 
-  // ── Build ──
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +199,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
     final selected = state.selected;
     final padding = MediaQuery.paddingOf(context);
     final cwd = selected?.info?.cwd ?? state.environment?.cwd ?? '';
-    // HarmonyOS's own engine has no PTY and says so; asked before the first attach fails.
     final ohos = ref.watch(operatingSystemProvider) == 'ohos';
     final capabilities = ohos ? ref.watch(runtimeCapabilitiesProvider) : null;
     final noPty = capabilities?.value?.shell.pty == RuntimeSupport.unsupported;
@@ -282,7 +257,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
       child: AppBackdrop(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          // A phone on its side: clear of the cutout on both sides.
           body: SideSafeArea(
             child: Padding(
               padding: EdgeInsets.only(top: padding.top),
@@ -321,7 +295,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
     );
   }
 
-  /// Last path segment of the shell's starting directory.
   static String _directoryName(String path) {
     final trimmed = path.endsWith('/') && path.length > 1 ? path.substring(0, path.length - 1) : path;
     if (trimmed.isEmpty) return '';
@@ -330,8 +303,6 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
   }
 }
 
-/// Back · 「终端」 over the directory · more. The two round keys mirror each
-/// other so the title stays centred.
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.subtitle, required this.onMore});
 
@@ -372,7 +343,6 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              // Same width either way keeps the title centred.
               if (onMore == null)
                 const SizedBox(width: 44)
               else
@@ -390,9 +360,6 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// The terminals as capsules (ink when selected, like the filter capsules),
-/// then a round 「+」 of the same height. Long press a capsule for its
-/// actions.
 class _TabsRow extends StatelessWidget {
   const _TabsRow({
     required this.tabs,
@@ -480,7 +447,6 @@ class _TabsRow extends StatelessWidget {
 
 enum _TerminalInputAction { keyboard, paste }
 
-/// 输入 · 重命名 · 新建终端(选 Shell) · 关闭终端.
 class _TabActions extends StatelessWidget {
   const _TabActions({
     required this.title,
@@ -558,7 +524,6 @@ class _TabActions extends StatelessWidget {
   }
 }
 
-/// Installed shells; the first is the environment's default.
 class _ShellPicker extends StatefulWidget {
   const _ShellPicker({required this.loadShells, required this.onPick});
 

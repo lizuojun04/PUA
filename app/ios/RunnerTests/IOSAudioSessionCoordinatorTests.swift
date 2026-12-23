@@ -37,8 +37,6 @@ private final class AudioCoordinatorRecordingBackend: IOSAudioSessionBackend {
   }
 }
 
-/// One-owner transfer for teardown tests. No AV object, microphone, player or
-/// production event callback runs on this background queue.
 private final class AudioTestTransfer<Value>: @unchecked Sendable {
   private let lock = NSLock()
   private var value: Value?
@@ -54,9 +52,6 @@ private final class AudioTestTransfer<Value>: @unchecked Sendable {
 
 private enum AudioTestBackgroundFailure: Error { case timedOut }
 
-/// async guarantees queued work; sync may execute on the submitting thread.
-/// Main deliberately does not drain while the background owner is destroyed,
-/// leaving the production main cleanup pending for the following preemption.
 private func audioTestOnBackgroundWhileMainWaits(_ work: @escaping @Sendable () -> Void,
                                                file: StaticString = #filePath,
                                                line: UInt = #line) throws {
@@ -73,8 +68,6 @@ private func audioTestOnBackgroundWhileMainWaits(_ work: @escaping @Sendable () 
   }
 }
 
-/// Implements Flutter's binary transport only; production channel dispatch and
-/// codec still run. Replacing/clearing handlers models engine teardown.
 private final class AudioTestMessenger: NSObject, FlutterBinaryMessenger {
   private var next: Int64 = 0
   private var handlers: [String: (Int64, FlutterBinaryMessageHandler)] = [:]
@@ -109,10 +102,6 @@ private final class AudioTestCaption: IOSNativeMediaCaption {
   func hide() { XCTAssertTrue(Thread.isMainThread); hides += 1 }
 }
 
-/// Production coordinator/lease/recovery state, recording setters only.
-/// No AVAudioSession, player, speech, microphone or UIKit object is activated.
-/// A valid token here is local admission evidence, not OS active/audible proof.
-/// Apple SDK compilation and all execution are UNRUN in the author environment.
 @MainActor
 final class IOSAudioSessionCoordinatorTests: XCTestCase {
   private func lease(_ role: IOSAudioSessionRole, _ coordinator: IOSAudioSessionCoordinator) -> IOSAudioSessionLease {
@@ -142,7 +131,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     XCTAssertTrue(backend.configurations.isEmpty)
     XCTAssertTrue(backend.activations.isEmpty)
     try voice.acquire()
-    XCTAssertEqual(backend.activations, [true]) // Equal tuple was not borrowed as active.
+    XCTAssertEqual(backend.activations, [true])
     XCTAssertTrue(voice.isValid)
     voice.release()
   }
@@ -175,8 +164,6 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
 
   func testExclusivePreemptionStopsClientsBeforeConfigurationAndPreservesBaselineAcrossTheChain() throws {
     let backend = AudioCoordinatorRecordingBackend()
-    // Includes nontrivial options. The recording backend does not validate
-    // platform mode/route support; it verifies exact restoration arguments.
     backend.configuration = IOSAudioSessionConfiguration(category: .playback, mode: .default,
       options: [.duckOthers, .mixWithOthers])
     let baseline = backend.configuration
@@ -279,7 +266,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
       try voice.acquire()
       var reasons: [IOSAudioSessionRevocation] = []
       voice.onRevoked = { reasons.append($0) }
-      backend.configuration = replacement // An uncoordinated setter, not an OS test.
+      backend.configuration = replacement
       XCTAssertFalse(voice.isValid)
       coordinator.poll(); coordinator.poll(); voice.release()
       XCTAssertEqual(reasons, [.replaced])
@@ -301,8 +288,8 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     }
     XCTAssertTrue(backend.configurations.isEmpty)
     XCTAssertTrue(backend.activations.isEmpty)
-    coordinator.retry(userInitiated: true) // Synthetic native user choice; no UI assertion.
-    XCTAssertTrue(backend.activations.isEmpty) // Clearing the gate does not play anything.
+    coordinator.retry(userInitiated: true)
+    XCTAssertTrue(backend.activations.isEmpty)
     let token = try coordinator.acquire(.companion) { _, _ in }
     XCTAssertEqual(backend.activations, [true])
     coordinator.release(token)
@@ -346,8 +333,6 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     var old: IOSAudioSessionCoordinator.Token?
     old = try coordinator.acquire(.companion) { token, _ in
       coordinator.release(token)
-      // A do/catch rather than XCTAssertThrowsError: a `try` in its autoclosure would make this
-      // revocation handler a throwing closure, which acquire doesn't take.
       do {
         _ = try coordinator.acquire(.pictureInPicture) { _, _ in }
         XCTFail("acquired while another member was being preempted")
@@ -443,7 +428,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     XCTAssertEqual(backend.configuration, .recording)
     XCTAssertFalse(mic.isHeld)
     let voice = lease(.companion, coordinator)
-    try voice.acquire() // Proven residual ownership, not arbitrary recording takeover.
+    try voice.acquire()
     XCTAssertTrue(voice.isValid)
     voice.release()
     XCTAssertEqual(backend.configuration, baseline)
@@ -504,7 +489,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     pet.onRevoked = { _ in revoked.append("pet") }
     voice.onRevoked = { reason in
       XCTAssertEqual(reason, .routeLost)
-      XCTAssertTrue(pet.isValid && silent.isValid) // Also valid during the transition callback.
+      XCTAssertTrue(pet.isValid && silent.isValid)
       revoked.append("voice")
     }
     silent.onRevoked = { _ in revoked.append("silent") }
@@ -535,7 +520,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
       output.setOutputStop { stops += 1 }
       output.onRevoked = { reason in
         XCTAssertEqual(reason, .routeLost)
-        XCTAssertEqual(stops, 1) // Physical stop precedes the logical event.
+        XCTAssertEqual(stops, 1)
         notifications += 1
       }
       try output.acquire()
@@ -576,7 +561,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     XCTAssertThrowsError(try voice.acquire())
     XCTAssertTrue(silent.isValid)
     XCTAssertFalse(voice.isHeld)
-    XCTAssertEqual(backend.activations, [true]) // No deactivation over the survivor.
+    XCTAssertEqual(backend.activations, [true])
     backend.onActivate = nil
     silent.release()
     XCTAssertEqual(backend.activations, [true, false])
@@ -672,7 +657,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
       coordinator.retry(userInitiated: false)
       XCTAssertThrowsError(try coordinator.acquire(role) { _, _ in })
       XCTAssertTrue(backend.activations.isEmpty)
-      coordinator.retry(userInitiated: true) // Models a validated foreground start entry.
+      coordinator.retry(userInitiated: true)
       let current = try coordinator.acquire(role) { _, _ in }
       XCTAssertTrue(coordinator.isValid(current))
       XCTAssertEqual(backend.activations, [true])
@@ -727,7 +712,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     let voice = lease(.companion, coordinator)
     try voice.acquire()
     XCTAssertTrue(voice.isValid)
-    XCTAssertEqual(backend.activations, [true, false, true]) // Residual was not assumed active.
+    XCTAssertEqual(backend.activations, [true, false, true])
     voice.release()
     XCTAssertEqual(backend.configuration, baseline)
     XCTAssertEqual(backend.activations, [true, false, true, false])
@@ -835,7 +820,7 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     let drained = expectation(description: "queued cleanup passed")
     DispatchQueue.main.async { drained.fulfill() }
     await fulfillment(of: [drained], timeout: 2)
-    XCTAssertTrue(mic.isValid) // Old deferred release cannot release this token.
+    XCTAssertTrue(mic.isValid)
     XCTAssertEqual(backend.activations, [true, true])
     mic.release()
     XCTAssertEqual(backend.activations, [true, true, false])

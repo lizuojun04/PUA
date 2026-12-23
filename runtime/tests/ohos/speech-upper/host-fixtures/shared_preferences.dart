@@ -1,4 +1,3 @@
-// Explicit unused persistence boundary. Preview tests never read preferences.
 class SharedPreferences {
   static Future<SharedPreferences> getInstance() async => throw UnimplementedError('preferences boundary');
   String? getString(String key) => throw UnimplementedError();

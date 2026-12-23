@@ -9,8 +9,6 @@ class ShownStop {
   constructor(key: NativeMediaKey) { this.key = key; }
 }
 
-// What a plugin needs before it may listen: a stop the person can see. One at a time,
-// and a late hide for an older key leaves a newer control alone.
 export class NativeVoiceStopControl implements NativeVoiceIndicator {
   private readonly context: common.UIAbilityContext;
   private shown: ShownStop | null = null;

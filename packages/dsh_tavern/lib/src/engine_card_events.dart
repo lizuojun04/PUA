@@ -11,8 +11,6 @@ state_core.CardEventDefinition _cardEventDefinition(Map<String, Object?> data) {
   );
 }
 
-/// This records the fixed card vocabulary seen by this helper. It does not
-/// enable automatic execution: the main turn must still pass its current gate.
 Map<String, Object?>? _cardEventCapability(
   Map<String, Object?> data,
   Map<String, Object?> settings, {
@@ -163,8 +161,6 @@ void _prepareCardEventProposal(
   final id = '${stored.id}:event:$index';
   final raw = proposal?.result;
   final decoded = proposal == null ? null : _directorEvent(proposal);
-  // The original durable proposal is authority. Never synthesize it from
-  // the output alone or substitute a newer run found during asynchronous IO.
   if (proposal == null ||
       proposal.kind != 'director.event' ||
       decoded == null ||
@@ -210,7 +206,6 @@ List<PromptInjection> _cardEventTurnInjections(_Turn turn) {
     return [];
   }
   final snapshot = _inspectGameplayEvents(definition, turn.state, turn.gameplay);
-  // Validate the entire ledger, not just plausible-looking prompt rows.
   if (!snapshot.valid) {
     return [];
   }
@@ -346,9 +341,6 @@ class _CardEventSettlement {
   final Map<String, Object?>? ownAudit;
 }
 
-/// New ledger changes and literal effects require final shared-state validity.
-/// Confirmation of an already-sent prompt is independent of a newly revoked
-/// dispatch gate, but still requires a normal terminal and a valid old ledger.
 _CardEventSettlement? _finishCardEventTurn(
   _Turn turn,
   Map<String, Object?> before,
@@ -445,8 +437,6 @@ _CardEventSettlement? _finishCardEventTurn(
       'packPendingConsumed': [for (final ref in packConsumed) _gameplayEventPromptRefJson(ref)],
     },
     'issues': issues,
-    // The portable node owns the historical ledger. Audit only this batch,
-    // rather than duplicating its growing runtime in every run and inspection.
     if (candidate != null)
       'settlement': {
         'valid': candidate.valid,

@@ -1,7 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Remote RPC correlation over the secure channel.
 library;
 
 import 'dart:async';
@@ -11,13 +9,8 @@ import '../protocol/messages.dart';
 import '../util/bytes.dart';
 import 'secure_channel.dart';
 
-/// Maximum in-flight RPCs per connection (protocol limit).
 const int maxPendingRpc = 128;
 
-/// A Remote RPC failed. Host refusals carry the Host's `rpc.error` code
-/// (`METHOD_NOT_ALLOWED`, `RPC_TIMEOUT`, `RESPONSE_TOO_LARGE`,
-/// `RATE_LIMITED`, `TERMINAL_DISABLED`, ...); local failures use
-/// `RPC_TIMEOUT` ([isLocal]) or `TRANSPORT_CLOSED` / `CLIENT_CLOSED`.
 class RemoteRpcException implements Exception {
   const RemoteRpcException(this.code, this.message, {this.details, this.retryable = false, this.isLocal = false});
 
@@ -26,7 +19,6 @@ class RemoteRpcException implements Exception {
   final Object? details;
   final bool retryable;
 
-  /// Raised on this side (deadline, channel loss), not by the Host.
   final bool isLocal;
 
   bool get isTransportClosed => code == 'TRANSPORT_CLOSED' || code == 'CLIENT_CLOSED';
@@ -35,7 +27,6 @@ class RemoteRpcException implements Exception {
   String toString() => 'RemoteRpcException($code${isLocal ? ', local' : ''}): $message';
 }
 
-/// `event` message payload: `{event, data, seq?, sessionId?}`.
 class RemoteEvent {
   const RemoteEvent(this.event, this.data, {this.seq});
 
@@ -51,8 +42,6 @@ class _Pending {
   final Timer timer;
 }
 
-/// Request/response correlation by message id, events fan-out, deadlines.
-/// Every request gets exactly one outcome; late responses are dropped.
 class RemoteRpcClient {
   RemoteRpcClient(this._channel, {this.defaultTimeout = const Duration(seconds: 35)}) {
     _channel.listen(onMessage: _onMessage, onClosed: _onClosed);
@@ -66,21 +55,16 @@ class RemoteRpcClient {
   int _eventDispatchDepth = 0;
   final Stopwatch _sinceInbound = Stopwatch()..start();
 
-  /// Events in arrival order (synchronous broadcast: subscribe before the
-  /// RPC that triggers them).
   Stream<RemoteEvent> get events => _events.stream;
 
-  /// Completes once when the channel is gone.
   Future<SecureChannelClosed> get done => _done.future;
 
   bool get isClosed => _done.isCompleted;
 
   SecureChannel get channel => _channel;
 
-  /// Time since the Host last sent anything (a reply, event or stream frame).
   Duration get sinceInbound => _sinceInbound.elapsed;
 
-  /// Run once after describe and before exposing this authenticated session.
   Future<void> negotiateSecureMessages(List<String> capabilities) async {
     if (!capabilities.contains('remote.secure.16m.v1') || _channel.maxMessageBytes == largeSecureMessageBytes) return;
     const params = {'maxMessageBytes': largeSecureMessageBytes};
@@ -122,14 +106,9 @@ class RemoteRpcClient {
     try {
       encoded = request.encode();
     } on Object {
-      // No Future was returned to the caller: retire only this reservation.
       _take(request.id);
       rethrow;
     }
-    // Do not await the write: a deadline or close must settle the RPC even
-    // when the send never completes.
-    // An earlier send can keep this request queued beyond its deadline.
-    // Retire it before encoding its first Noise fragment, never between them.
     _channel.send(encoded, canSend: () => _pending.containsKey(request.id)).catchError((Object error) {
       _reject(
         request.id,
@@ -147,7 +126,6 @@ class RemoteRpcClient {
     try {
       message = RemoteMessage.decode(bytes);
     } on Object catch (error) {
-      // Fail closed on malformed plaintext.
       final reason = SecureChannelClosed('SECURE_CHANNEL_FAILED', 'Invalid Remote message: $error');
       unawaited(_channel.close(reason: reason));
       _onClosed(reason);
@@ -168,7 +146,6 @@ class RemoteRpcClient {
             );
             return;
           }
-          // The next fragment can arrive synchronously, before await resumes.
           _channel.enableLargeMessages();
         }
         pending.completer.complete(result);
@@ -194,7 +171,6 @@ class RemoteRpcClient {
           if (_eventDispatchDepth == 0 && _done.isCompleted) unawaited(_events.close());
         }
       default:
-        // rpc.request from the Host is not part of the client contract.
         break;
     }
   }
@@ -226,8 +202,6 @@ class RemoteRpcClient {
         ),
       );
     }
-    // Synchronous listeners may close the RPC while an event is firing.
-    // The outermost dispatch closes the stream as soon as add returns.
     if (_eventDispatchDepth == 0) unawaited(_events.close());
   }
 

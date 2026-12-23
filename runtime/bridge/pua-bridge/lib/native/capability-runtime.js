@@ -1,7 +1,3 @@
-// v1.2 capability runtime (docs/design/native-plugins-protocol.md §11): leases for audio / voice /
-// overlay effects, the media route, capability events and the micro channel. Nothing here runs
-// unless an app negotiated a feature and a plugin declared it. The bridge never touches a
-// microphone, never proxies a URL and never executes what a capability callback returns.
 import { randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { AUDIO_TYPES, CAP_EVENTS, CAP_LIMITS as L, KEY, TERMINAL_EVENTS, microModel } from './capabilities.js';
@@ -16,7 +12,6 @@ export class CapabilityRuntime {
     this.feeds = new Map();
     this.mediaBusy = new Set();
     this.off = core.onChanged(() => this.sweep());
-    // Registration and plugin status hooks: sweep once, after the hook has finished.
     core.capabilityChanged = () => {
       if (this.sweepQueued || this.leases.size + this.feeds.size === 0) return;
       this.sweepQueued = true;
@@ -66,10 +61,8 @@ export class CapabilityRuntime {
       const reject = () => { issues.push({ path: '/runtime/effects', code: 'bad-effect', severity: 'warn', message: 'capability requires a live negotiated instance and resource budget' }); return false; };
       if (!conn?.helloed || conn.ws.closed || !this.alive({ pkg: rec.pkg, uid: rec.uid, stamp: rec.stamp })) return reject();
       let e = [...this.leases.values()].find(x => x.conn === conn && x.pkg === rec.pkg && x.instance === effect.instance);
-      // A registration hook may have retired this lease before its queued sweep.
       if (e && !this.currentLease(e)) { this.revoke(e); e = undefined; }
       const start = isStart(effect);
-      // Plan rotation once from the pre-batch state, independent of role order.
       if (!prepared.has(effect.instance)) {
         prepared.add(effect.instance);
         const restart = e && effects.some(next => next.instance === effect.instance && isStart(next)
@@ -77,7 +70,6 @@ export class CapabilityRuntime {
         if (e && (restart || !deepEqual(e.scope, scope.scope))) { this.revoke(e); e = undefined; }
       }
       const roleKey = `${effect.instance}/${effect.type}`;
-      // One generation cannot represent two starts of the same role in a batch.
       if (start && started.has(roleKey)) return reject();
       const media = effect.type === 'audio' && start ? effect.src.slice(6) : undefined;
       const reg = media && this.core.registration(rec.pkg, 'media', media);
@@ -109,8 +101,6 @@ export class CapabilityRuntime {
     if (!role || !e.roles.has(role)) return;
     if (msg.reason !== undefined && (typeof msg.reason !== 'string' || [...msg.reason].length > 120)) return;
     const terminal = TERMINAL_EVENTS.has(msg.event);
-    // Speech edges: at most 10 a second (burst 4). Terminal events are bounded by the roles a
-    // lease holds (three at most), so they are never dropped for pacing: a lost one would leak it.
     if (!terminal) {
       const now = performance.now();
       e.tokens = Math.min(L.eventBurst, (e.tokens ?? L.eventBurst) + ((now - (e.tokenAt ?? now)) / 1000) * L.eventsPerSecond);
@@ -123,8 +113,6 @@ export class CapabilityRuntime {
     if (role === 'audio' || msg.event === 'voice.speechStart') e.download?.abort();
     if (msg.event === 'voice.speechStart') { e.audioStopping = true; e.roles.delete('audio'); }
     const handler = this.core.registration(e.pkg, 'capability', 'events')?.def;
-    // Callback results never execute effects. The signal belongs to the lease, not
-    // the callback: final terminal dispatch revokes it before an async continuation.
     if (handler) call(handler, { ...e.scope }, { instance: e.instance, event: msg.event, seq: msg.seq,
       ...(msg.reason === undefined ? {} : { reason: msg.reason }), signal: e.controller.signal }).catch(() => {});
     if (e.roles.size === 0) this.revoke(e);
@@ -157,12 +145,10 @@ export class CapabilityRuntime {
     });
     const transfer = async () => {
       const result = await call(reg.def, { ...e.scope }, { key, locale: e.locale, signal: controller.signal });
-      // Registration changes precede the deferred sweep; their old bytes must not be published.
       if (controller.signal.aborted || !this.alive(e) || !this.leases.has(e.lease)
         || this.core.registration(pkg, 'media', id)?.token !== reg.token) fail(410, 'cancelled', 'media cancelled');
       if (!result || !(result.body instanceof Uint8Array) || !AUDIO_TYPES.has(result.contentType)) fail(502, 'invalid-media', 'expected bounded audio bytes and supported MIME');
       if (result.body.byteLength === 0 || result.body.byteLength > L.mediaBytes) fail(413, 'too-large', 'audio must be 1..16 MiB');
-      // Keep the slot and cancellation live until Node has finished the response.
       await new Promise((resolve, reject) => {
         const cleanup = () => { res.off('finish', finish); res.off('close', closed); res.off('error', error); };
         const finish = () => { cleanup(); resolve(); };
@@ -176,7 +162,6 @@ export class CapabilityRuntime {
       });
     };
     try {
-      // A single deadline covers both production and a backpressured response.
       await withTimeout(Promise.race([transfer(), aborted]), L.mediaMs);
     } catch (error) {
       if (error?.timeout) fail(504, 'timeout', 'media timed out');
@@ -236,7 +221,6 @@ class MicroFeed {
       if (typeof cancel === 'function') { if (this.closed) { try { Promise.resolve(cancel()).catch(() => {}); } catch {} } else this.cancel = cancel; }
     }, () => this.stop('error'));
   }
-  // Registration hooks defer their sweep; a producer may settle in an earlier microtask.
   checkCurrent() {
     if (this.closed) return false;
     if (this.runtime.alive(this)

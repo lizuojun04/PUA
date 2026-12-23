@@ -4,9 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import java.security.MessageDigest
 
-/** One reviewed public navigation relation, not a general App/label matcher or execution grant.
- * Source: Markor v2026.10.0 (04e8b92a), Material NavigationBarItemView 1.13.0.
- * The observed signer binds this installation; it is not a claim of an official signing key. */
 internal object MarkorNavigation {
     const val PACKAGE = "net.gsantner.markor"
     private val tabs = listOf("nav_notebook", "nav_todo", "nav_quicknote", "nav_more")
@@ -26,7 +23,6 @@ internal object MarkorNavigation {
         if (uid < 0 || info.versionCode != 164 || info.versionName != "2026.10.0" || signatures.isNullOrEmpty() || signatures.size > 8) null
         else {
             val resources = pm.getResourcesForApplication(PACKAGE)
-            // Require actual resources in this installation, not names supplied by the route.
             for (name in tabs + listOf("bottom_navigation_bar", "main__view_pager_container")) {
                 val id = resources.getIdentifier(name, "id", PACKAGE)
                 if (id == 0 || resources.getResourceName(id) != "$PACKAGE:id/$name") return null
@@ -47,11 +43,9 @@ internal object MarkorNavigation {
         } catch (_: Exception) { null }
     }
 
-    /** Current explicit UI selection only. Recording identity is never substituted here. */
     fun selectedApp(context: Context, packageName: String, uid: Int): App? =
         if (packageName != PACKAGE) null else installed(context)?.first?.takeIf { it.uid == uid }
 
-    /** Reads original nodes, including the selected tab which Material makes non-clickable. */
     fun inspect(windows: List<UiWindow>, labels: Map<String, String>): Observation? {
         val window = windows.singleOrNull()?.takeIf { it.kind == WindowKind.APP && it.packageName == PACKAGE } ?: return null
         val root = window.root ?: return null
@@ -83,8 +77,6 @@ internal object MarkorNavigation {
         if (!readable(cap)) return null
         val (app, labels) = installed(context) ?: return null
         val observation = inspect(cap.windows, labels) ?: return null
-        // Recording a navigation action needs a real unselected target; replay's already-selected
-        // case must verify its postcondition without manufacturing another click.
         if (observation.selected == "nav_more" || !observation.moreCanClick ||
             observation.moreRef != actualRef || actualRef < 0) return null
         return Before(app, observation)

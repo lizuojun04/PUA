@@ -1,7 +1,3 @@
-// 「重新回答」 is offered on the conversation's last reply only, for a
-// prompt that can be sent again as it was (text and images; files cannot be
-// read back), and re-sends the images in order with their own types.
-
 import 'dart:typed_data';
 
 import 'package:dsh_app/state/chat_state.dart';
@@ -23,7 +19,7 @@ ToolChatItem _tool(int seq) =>
     ToolChatItem(callId: 'c$seq', name: 'bash', arguments: '{}', status: ToolStatus.succeeded, seq: seq);
 
 final _png = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, //
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0,
 ]);
 final _jpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0, 0]);
 
@@ -37,7 +33,6 @@ void main() {
     test('the last reply resends the prompt of its turn', () {
       final state = ChatState(loading: false, items: [first, answer, second, _tool(4), last]);
       expect(regenerablePrompt(state, last), same(second));
-      // An earlier reply is not the conversation's last word.
       expect(regenerablePrompt(state, answer), isNull);
     });
 
@@ -100,7 +95,6 @@ void main() {
       '对比这两张',
       images: const [
         ImageAttachment(attachmentId: 'i1', mediaType: 'image/png', name: '截图.png'),
-        // Stored as PNG by its record, JPEG by its bytes: the bytes win.
         ImageAttachment(attachmentId: 'i2', mediaType: 'image/png'),
       ],
     );

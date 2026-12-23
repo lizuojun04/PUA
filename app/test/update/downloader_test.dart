@@ -121,7 +121,7 @@ void main() {
       'https://one/a.apk': (url, headers) {
         Stream<List<int>> body() async* {
           yield _apk.sublist(0, 16);
-          await gate.future; // stalls until cancelled
+          await gate.future;
         }
 
         return UpdateHttpResponse(status: 200, contentLength: _apk.length, body: body());
@@ -143,7 +143,6 @@ void main() {
   });
 
   test('an asynchronous write failure stops the response and reports storage', () async {
-    // A deterministic ENOSPC without filling the test machine's disk.
     final part = Link('${dir.path}/a.apk.part');
     await part.create('/dev/full');
     var bodyCancelled = false;

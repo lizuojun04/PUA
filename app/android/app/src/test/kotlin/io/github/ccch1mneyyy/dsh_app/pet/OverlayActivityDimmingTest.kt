@@ -6,7 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Refs #426. Exercises the production policy with supplied time; no sleeping or Android stubs. */
 class OverlayActivityDimmingTest {
     private val t0 = 1_000_000L
     private val dim = OverlayMachine.DIM_AFTER_MS

@@ -1,5 +1,3 @@
-// Default connector, real loopback upgrades and real WebSocket close frames.
-// The original connect deadline is fired explicitly; no wall-clock delay.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -31,9 +29,6 @@ class _Deadline implements Timer {
   int get tick => ticks;
 }
 
-// Observe close invocation without replacing its effects or inferring them
-// from readyState, which dart:io updates asynchronously. Every operation is
-// delegated to the WebSocket actually created by the default connector.
 class _ObservedSocket extends Stream<dynamic> implements WebSocket {
   _ObservedSocket(this.socket);
   final WebSocket socket;
@@ -103,8 +98,6 @@ class _ConnectObservation {
           try {
             return callback(observed as T);
           } finally {
-            // The source Future's value handler has now run. Do not inspect
-            // the socket before the product gets its chance to retire it.
             if (!consumed.isCompleted) consumed.complete(observed);
           }
         });
@@ -114,8 +107,6 @@ class _ConnectObservation {
 
   void expireConnector({required bool attach}) {
     expired = true;
-    // The data-ready deadline is installed after its connector deadline. This
-    // regression still expires the connector and observes its late source value.
     deadlines[deadlines.length - (attach ? 2 : 1)].fire();
   }
 }
@@ -227,7 +218,6 @@ void main() {
         expect(peer.closeCode, WebSocketStatus.normalClosure);
         expect(received, isEmpty, reason: 'no hello or relay ticket is sent on the abandoned socket');
       } finally {
-        // Even the red baseline owns its observed leak here, after assertion.
         await observation.lateSocket?.socket.close();
         await server.close();
       }

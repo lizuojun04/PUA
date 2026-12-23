@@ -26,8 +26,6 @@ function setup() {
   });
   return { dl, docs, env, feed, ...makeCtx() };
 }
-// This suite treats ZIP/preview bytes as opaque resources, as the Worker does.
-// Real Python-generated ZIP/PNG/GIF conformance is covered by cross-runtime tests.
 function version(c: ReturnType<typeof setup>, kind: CatalogKind, ver: string, minute: number, changed?: 'artifact' | 'png' | 'gif', label = 'changed') {
   const row = structuredClone(fixture[kind][kind][0]);
   row.version = ver;
@@ -75,7 +73,7 @@ it.each(['pets', 'adapters'] as const)('retains %s historical bindings through m
   expect(state(c.dl, kind).releases).toEqual([releaseBinding(original), releaseBinding(second)]);
   const response = await restarted.petMarket(request(`/market/${kind}.json`), env, c.ctx);
   expect(await response.json()).toEqual(c.docs[kind]);
-  expect(c.dl.objects.has(`market/${kind}.json`)).toBe(false); // No unsafe second index write.
+  expect(c.dl.objects.has(`market/${kind}.json`)).toBe(false);
 });
 
 it.each([
@@ -92,7 +90,7 @@ it.each([
   c.feed.mockClear();
   await expect(restarted.publishPetCatalog(env, kind)).rejects.toThrow('version-rewritten');
   expect(rawState(c.dl, kind)).toEqual(before);
-  expect(c.feed).toHaveBeenCalledTimes(1); // Rejected before staging rewritten resources.
+  expect(c.feed).toHaveBeenCalledTimes(1);
   expect(publicCatalog(c.dl, kind)[kind][0].version).toBe('2.0.0');
 });
 
@@ -121,8 +119,6 @@ it('requires the full restored state for a trusted legacy migration and still re
   const c = setup();
   version(c, 'adapters', '1.0.0', 1); await publishPetCatalog(c.env, 'adapters');
   version(c, 'adapters', '2.0.0', 2); await publishPetCatalog(c.env, 'adapters');
-  // Operator-provided restoration of the complete, previously committed
-  // history; this test does not infer earlier releases from the current row.
   const restored = rawState(c.dl, 'adapters')!.slice(), dl = new PetBucket();
   await dl.put('market/adapters.json', state(c.dl, 'adapters').catalogText);
   await dl.put(publicationKey('adapters'), restored, { onlyIf: new Headers({ 'If-None-Match': '*' }) });
@@ -137,7 +133,7 @@ it('staging failure creates neither current catalogue nor a supposedly published
   const omitted = c.docs.files[first.preview.png.url]; delete c.docs.files[first.preview.png.url];
   await expect(publishPetCatalog(c.env, 'pets')).rejects.toThrow('upstream-http');
   expect(rawState(c.dl, 'pets')).toBeUndefined();
-  expect(c.dl.objects.has(first.url.slice(1))).toBe(true); // Verified staging only.
+  expect(c.dl.objects.has(first.url.slice(1))).toBe(true);
   c.docs.files[first.preview.png.url] = omitted;
   const winner = version(c, 'pets', '1.0.0', 2, 'artifact', 'first actual publication');
   await publishPetCatalog(c.env, 'pets');
@@ -200,8 +196,6 @@ it.each([false, true])('CAS competition preserves only the winning version bindi
     return put(key, value, options);
   });
   const pending = publishPetCatalog(c.env, 'adapters');
-  // Observe the eventual rejection immediately so the probe itself cannot emit
-  // an unhandled rejection while the winning publisher runs.
   const losing = expect(pending).rejects.toThrow('publication-conflict');
   await ready.promise;
   const winner = version(c, 'adapters', '1.0.0', 2, 'artifact', 'winner B');
@@ -211,7 +205,7 @@ it.each([false, true])('CAS competition preserves only the winning version bindi
   expect(publicCatalog(c.dl, 'adapters').adapters[0]).toEqual(winner);
   expect(committed.releases.at(-1)).toEqual(releaseBinding(winner));
   expect(committed.releases.some((r: any) => r.artifact.sha256 === first.sha256)).toBe(false);
-  expect(c.dl.objects.has(first.url.slice(1))).toBe(true); // Losing staged object is not a publication.
+  expect(c.dl.objects.has(first.url.slice(1))).toBe(true);
   version(c, 'adapters', '1.0.0', 3, 'artifact', 'loser A');
   const { env } = makeEnv({ DL: c.dl as unknown as R2Bucket, MARKET_SOURCE_URL: c.env.MARKET_SOURCE_URL });
   await expect(publishPetCatalog(env, 'adapters')).rejects.toThrow('version-rewritten');
@@ -223,8 +217,6 @@ it('an earlier unknown PUT cannot overwrite a winner that commits after a negati
   let delayed: (() => ReturnType<typeof put>) | undefined;
   const intercepted = vi.spyOn(c.dl, 'put').mockImplementation(async (key, value, options) => {
     if (key === publicationKey('adapters') && !delayed) {
-      // Caller has lost the result, but the storage operation can still commit.
-      // Keep its original condition; evaluate it only at actual commit time.
       delayed = () => put(key, value, options);
       throw new Error('unknown outcome; operation still in flight');
     }
@@ -234,11 +226,11 @@ it('an earlier unknown PUT cannot overwrite a winner that commits after a negati
   expect(await c.dl.get(publicationKey('adapters'))).toBeNull();
   const winner = version(c, 'adapters', '1.0.0', 2, 'artifact', 'winner B');
   await publishPetCatalog(c.env, 'adapters');
-  expect(await delayed!()).toBeNull(); // The late A still uses If-None-Match: *.
+  expect(await delayed!()).toBeNull();
   intercepted.mockRestore();
   expect(state(c.dl, 'adapters').releases).toEqual([releaseBinding(winner)]);
   expect(publicCatalog(c.dl, 'adapters').adapters[0]).toEqual(winner);
-  expect(c.dl.objects.has(first.url.slice(1))).toBe(true); // Unlisted staging is allowed.
+  expect(c.dl.objects.has(first.url.slice(1))).toBe(true);
   const { env } = makeEnv({ DL: c.dl as unknown as R2Bucket, MARKET_SOURCE_URL: c.env.MARKET_SOURCE_URL });
   version(c, 'adapters', '1.0.0', 3, 'artifact', 'unknown A');
   await expect(publishPetCatalog(env, 'adapters')).rejects.toThrow('version-rewritten');
@@ -272,7 +264,7 @@ it('bounded history is never evicted to make room for a new version', async () =
   await expect(publishPetCatalog(c.env, 'adapters')).rejects.toThrow('release-history-full');
   expect(sha(rawState(c.dl, 'adapters')!)).toBe(sha(before));
   version(c, 'adapters', '1.0.0', 3);
-  await publishPetCatalog(c.env, 'adapters'); // Existing binding still usable at the limit.
+  await publishPetCatalog(c.env, 'adapters');
   expect(state(c.dl, 'adapters').releases).toHaveLength(RELEASE_LIMIT);
 });
 

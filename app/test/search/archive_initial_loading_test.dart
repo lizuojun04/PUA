@@ -46,8 +46,6 @@ class _Carrier extends DrawerHost {
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) {
     if (endpoint == 'workspace/unarchiveSession') unarchiveAttempts.add(args);
-    // DrawerHost.close is intentionally a no-op in the existing fixture.
-    // Reject after close here so a stale call cannot fake a successful write.
     if (closed) return Future.error(const DshClosedException('test carrier closed'));
     return super.call(endpoint, args, timeout: timeout);
   }
@@ -64,15 +62,10 @@ class _Client extends DshClient {
 
   Future<void>? _closing;
 
-  // Keep ownership of the whole mux + carrier close, including when the
-  // controller and test cleanup both request it.
   @override
   Future<void> close() => _closing ??= super.close();
 }
 
-// The same public route and archivedOnly argument used by drawer_actions.
-// This small host observes the popped id and applies the existing selection;
-// it does not mount HomeShell's unrelated pet/overlay integrations.
 class _ArchiveLauncher extends ConsumerWidget {
   const _ArchiveLauncher({required this.onPicked});
   final ValueChanged<String> onPicked;
@@ -120,8 +113,6 @@ void main() {
       };
       final picks = <String>[];
       usePhoneSurface(tester);
-      // Reuse only the themed MaterialApp. goldenApp's own ProviderScope
-      // substitutes FakeConnection and must not be mounted in this test.
       final themed = goldenApp(
         brightness: Brightness.light,
         home: _ArchiveLauncher(onPicked: picks.add),
@@ -186,7 +177,6 @@ void main() {
           expect(next.mux.generation, isNotNull);
           expect(nextHost.unarchiveAttempts, isEmpty);
         }
-        // The user opens the sheet only after the initial connection transition.
         await tester.tap(find.byType(SearchResultTile));
         await _frames(tester);
         expect(find.text('恢复并打开'), findsOneWidget);
@@ -197,7 +187,6 @@ void main() {
         }
         await tester.tap(find.text('恢复并打开'));
         await _frames(tester);
-        // Actual fake-service processing is separate from reaching the old API.
         expect(oldHost.argsOf('workspace/unarchiveSession'), isEmpty);
         expect(oldHost.archived, ['a1']);
         expect(oldHost.unarchiveAttempts, isEmpty);
@@ -216,8 +205,6 @@ void main() {
         }
         expect(tester.takeException(), isNull);
       } finally {
-        // Run inside testWidgets, while pump can still drain this test's
-        // FakeAsync queue. Do not wait for a predicted controller signal.
         await tester.pumpWidget(const SizedBox.shrink());
         if (!opening.isCompleted) opening.complete(next);
         var closed = false;

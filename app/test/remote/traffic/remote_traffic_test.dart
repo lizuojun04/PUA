@@ -1,15 +1,3 @@
-// What PUA sends and pulls over DSH Remote, flow by flow: the real home
-// shell and chat screen on a relay Host, with a metered fake tunnel under
-// the client (fake_host.dart) and fake time. Each test prints its traffic
-// (`TRAFFIC <flow>`) and pins what must not come back:
-//
-// * `session/list` has no paging and carries every conversation with its
-//   projections, so `$events` edges the list already explains are applied
-//   in place (sessions_state.dart): a turn reads it once, at its end; a
-//   subagent's edges and a re-announced conversation not at all;
-// * every streamed token is a Relay frame of its own, so a running
-//   conversation out of sight for a while follows without them
-//   (chat_state.dart) and takes them up again on return.
 import 'dart:async';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -39,7 +27,6 @@ class _App {
 
   TrafficMeter get meter => host.meter;
 
-  /// Lets [duration] of fake time pass in [step]s.
   Future<void> wait(Duration duration, {Duration step = const Duration(milliseconds: 500)}) async {
     var left = duration;
     while (left > Duration.zero) {
@@ -67,8 +54,6 @@ class _App {
   }
 }
 
-/// The app opened on the relay Host, its session list in the drawer and the
-/// long conversation `S0` on screen (restored as the last one).
 Future<_App> _open(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({
     'active_host': const HostRef.relay('mac', name: '家里的 Mac').encode(),
@@ -143,11 +128,9 @@ void main() {
       await app.wait(const Duration(seconds: 2));
     }
     for (var i = 1; i < 4; i++) {
-      // DSH re-announces a conversation whenever its agent comes or goes.
       app.host.emit('api-session/added', [app.host.sessions['S$i']!.summary()]);
       await app.wait(const Duration(seconds: 2));
     }
-    // A listed conversation starting a turn: the row says running at once.
     app.host.sessions['S2']!.running = true;
     app.host.emit('api-session/status', ['S2', true]);
     await app.wait(const Duration(seconds: 2));
@@ -167,7 +150,6 @@ void main() {
     app.host.emit('api-session/status', ['S1', false]);
     await app.wait(const Duration(seconds: 1));
     expect(app.host.calls.where((c) => c == 'session/list'), isNotEmpty);
-    // Answered before S2 started; it arrives after.
     app.host.sessions['S2']!.running = true;
     app.host.emit('api-session/status', ['S2', true]);
     await app.wait(const Duration(seconds: 1));
@@ -219,7 +201,6 @@ void main() {
     await app.host.runTurn('S0', () => app.wait(const Duration(seconds: 1)), steps: 4);
     expect(app.meter.count('item session/follow:assistant-stream'), greaterThan(0));
 
-    // Ending the call while still backgrounded restores the 30 s quiet policy.
     app.meter.reset();
     container.read(callChatProvider.notifier).set(null);
     await app.wait(const Duration(minutes: 1), step: const Duration(seconds: 5));
@@ -266,7 +247,7 @@ void main() {
     expect(app.meter.messages, 0);
     app.meter.reset();
     app.host.online = true;
-    app.kicks.add(null); // the person comes back to the app
+    app.kicks.add(null);
     await app.wait(const Duration(seconds: 15));
     app.report('host back online');
     expect(app.meter.count(r'open $events'), 1);

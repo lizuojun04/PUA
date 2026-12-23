@@ -34,8 +34,6 @@ void main() {
         await temp.delete(recursive: true);
       });
 
-      // No widget binding: the repository and transport keep real sockets.
-      // Only this client trusts the rehearsal CA; hostname checks stay enabled.
       final transport = IoWorkshopHttp(origin, client: HttpClient(context: context)
         ..findProxy = (_) => 'DIRECT');
       addTearDown(transport.close);
@@ -52,7 +50,6 @@ void main() {
         ),
         downloadDirectory: Directory('${temp.path}/downloads'),
         appVersion: '1.0.0',
-        // A desktop rehearsal has no Android free-space platform channel.
         freeBytes: () async => null,
       );
 
@@ -80,8 +77,6 @@ void main() {
       expect(previewUri.fragment, isEmpty);
       expect(previewUri.path,
         '/market/workshop/pet/$itemId/${current.metadata.version}/${current.metadata.sha256}/preview/${preview.sha256}.png');
-      // This synchronous address method does not request image bytes. The
-      // Node phase checks the actual public PNG over the same local HTTPS.
       expect(await repository.installed(), isEmpty);
 
       step = 'install: GET ${current.metadata.archivePath} and catalog revalidation';

@@ -1,8 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Local changes: rewritten as floating chrome-glass pieces sharing one
-// BackdropGroup, on a measuring row that decides which piece gives way.
 
 import 'dart:math' as math;
 
@@ -17,7 +14,6 @@ import '../../state/agents_state.dart' show headerAgentsProvider;
 import '../../state/header_schedule_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../agents/header_agents.dart';
-import '../hive/hive_key.dart';
 import '../common/fluid_bits.dart';
 import '../common/progressive_blur.dart';
 import '../common/smooth_size.dart';
@@ -30,30 +26,14 @@ import '../theme/theme.dart';
 import 'header_schedule.dart';
 import 'model_sheet.dart' show ModelChip;
 
-/// 顶栏状态行的内容:状态点 + 一句人话。颜色从不单独表达状态。
-/// 计时只在活动条里,这一行不走秒。
 class HeaderStatus {
   const HeaderStatus(this.tone, this.label, {this.spoken});
   final StatusTone tone;
   final String label;
 
-  /// What a screen reader announces instead of [label] (the approval itself,
-  /// how the turn ended).
   final String? spoken;
 }
 
-/// 聊天顶栏:**没有整条色带**,只有几枚浮动玻璃件;
-/// 内容滚到下面时才浮现一层页面色渐隐,与二级页面同一套做法。
-/// 手机主页最右是右侧面板圆键,与 ≡ 镜像。对话有进行中的自动化任务时,
-/// 标题胶囊的尾端是一颗与它同心的时钟键([HeaderScheduleCap])。
-///
-/// ```
-/// (≡) ( 修复登录重复提交 )   ( ✦ V4 Pro · 高 ⌄ ) (◫)
-///     ( ● 生成中          )
-///
-/// (≡) ( 每天的构建检查 (◷) )   ( ✦ V4 Pro ⌄ ) (◫)
-///     ( ● 本机             )
-/// ```
 class ChatHeader extends ConsumerStatefulWidget {
   const ChatHeader({
     super.key,
@@ -74,41 +54,25 @@ class ChatHeader extends ConsumerStatefulWidget {
   final String title;
   final HeaderStatus status;
 
-  /// Session activity or sync state, separate from the remote link status.
   final HeaderStatus? sessionStatus;
 
-  /// What follows the status under the title when no session status is shown. Shortens first.
   final String? detail;
 
-  /// 右侧件(模型胶囊 [ModelChip])。需要传 `grouped: true` 与顶栏共享一次
-  /// 背景采样。顶栏按它的固有宽度(带不带「· 高」)和标题胶囊分地方。
-  /// Null: the title has the room.
   final Widget? trailing;
   final VoidCallback? onOpenDrawer;
 
-  /// Set when the chat was opened over another page: 「‹」 back to it.
   final HeaderBack? back;
   final VoidCallback? onTitleTap;
   final VoidCallback? onNewChat;
 
-  /// 「语音通话」 with this conversation, before the corner key.
   final VoidCallback? onCall;
 
-  /// Whether content has scrolled under the bar, 0..1. Drives the top fade:
-  /// at rest the page is one clean surface, the fade only appears once there is
-  /// something to fade (same as every secondary page, see `AppPage`). Null
-  /// when nothing scrolls (new chat): no fade.
   final ValueListenable<double>? scrolledUnder;
 
-  /// Over a DSH conversation: its schedules and its parent agent show. An
-  /// external agent's chat (Claude Code, Codex…) has neither.
   final bool dshSession;
 
-  /// 顶栏的高度(不含状态栏),与二级页面的返回键栏一致。列表顶部留白按它算。
   static const barHeight = 56.0;
 
-  /// The title pill: 44 like the keys beside it, taller when large text
-  /// needs it for the title and the status line.
   static double pillHeightOf(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     return math.max(44.0, scaler.scale(15) * 1.3 + scaler.scale(11) * 1.25 + 8);
@@ -123,8 +87,6 @@ class ChatHeader extends ConsumerStatefulWidget {
 }
 
 class _ChatHeaderState extends ConsumerState<ChatHeader> {
-  // Keep TextPainter's paragraph/layout cache across unrelated header rebuilds.
-  // Its setters invalidate layout when the label, metrics or direction change.
   final _statusPainter = TextPainter(maxLines: 1);
 
   @override
@@ -158,18 +120,12 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
     final titleStyle = baseTitleStyle == null ? null : themeStyle.headerTitleTextStyle(baseTitleStyle);
     final statusStyle = theme.textTheme.labelSmall?.copyWith(fontSize: 11, height: 1.25);
     final titleFloor = _titleFloor(context, statusStyle);
-    // The schedule clock widens the pill by this much over its plain right
-    // padding, while the bar can afford it (see [_HeaderRow]).
     final scheduled = widget.dshSession && ref.watch(headerSchedulesProvider.select((s) => s.shown));
     final clockExtra = scheduled ? HeaderScheduleCap.extraFor(pillHeight) : 0.0;
-    // Wide windows: next to the rail (it has its own ≡) the key goes, and ≡
-    // says what it does there (fold or unfold the list).
     final chrome = AdaptiveChrome.maybeOf(context);
     final openPanel = chrome?.onOpenQuickPanel;
     final cornerAction = chrome == null ? widget.onNewChat : openPanel;
     final cornerLabel = openPanel == null ? l10n.commonNewChat : l10n.chatViewChatDetails;
-    // The stack is only as tall as the bar; the fade runs 14dp past it, so it
-    // must not clip (a clipped fade is a hard line right under the pills).
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -183,24 +139,17 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                   valueListenable: widget.scrolledUnder!,
                   builder: (context, t, child) {
                     if (t <= 0) return const SizedBox.shrink();
-                    // On desktop the chat list starts cleanly below [barHeight], so keep
-                    // the top veil solid across the header and feather softly below it.
                     final feather = isDesktop ? 18.0 : math.min(top + barHeight + 24, 56.0);
                     final fadeHeight = top + barHeight + (isDesktop ? feather : 24.0);
                     final blurOverlap = math.min(math.max(0.0, fadeHeight - feather), 6.0);
                     final blurHeight = math.min(fadeHeight, feather + blurOverlap);
                     final blurTop = fadeHeight - blurHeight;
-                    // Once TopFade reaches full opacity, clip out the solid-occluded overlap
-                    // (keeping 1dp safety margin against subpixel rounding).
                     final occluded = t >= 0.999 ? math.max(0.0, blurOverlap - 1.0) : 0.0;
                     return SizedBox(
                       height: fadeHeight,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          // Align ProgressiveBlur 1:1 with TopFade's visible feather zone
-                          // (+6dp tucked behind the solid status-bar veil) and keep it
-                          // outside Opacity so BackdropFilter samples the chat pass directly.
                           Positioned(
                             top: blurTop,
                             left: 0,
@@ -236,7 +185,6 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                 titleFloor: titleFloor,
                 clockExtra: clockExtra,
                 children: [
-                  // A subagent conversation shows 「‹ 上级对话」 here.
                   HeaderLeadSlot(
                     back: widget.back,
                     menu: !(chrome?.showsMenuKey ?? true)
@@ -266,17 +214,11 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                       stadium: true,
                       grouped: true,
                       onTap: widget.onTitleTap,
-                      // At least the 44 of the round key and the model
-                      // chip beside it; 16 on the left, and on the right 16
-                      // or the schedule clock, concentric with the end.
                       child: ConstrainedBox(
                         key: const ValueKey('chat-title-pill'),
                         constraints: BoxConstraints(minHeight: pillHeight),
                         child: Padding(
                           padding: const EdgeInsets.only(left: _pillPadding),
-                          // A new title or status, or the clock coming and
-                          // going, glides the pill to its new width instead
-                          // of snapping.
                           child: SmoothSize(
                             duration: AppMotion.of(context, AppMotion.standard),
                             curve: AppMotion.std,
@@ -332,8 +274,6 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                                   ],
                                 ),
                               ),
-                              // Not a DSH session: no clock, only the pill's
-                              // own right padding, as the cap draws with none.
                               end: widget.dshSession
                                   ? HeaderScheduleCap(pillHeight: pillHeight)
                                   : const SizedBox(width: HeaderScheduleCap.padding),
@@ -343,21 +283,15 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                       ),
                     ),
                   ),
-                  // The agents capsule, then the model chip (a subagent
-                  // conversation has no model chip). Flexible: the chip
-                  // takes the width this row gives it.
                   HeaderTrailingSlot(
                     trailing: switch (widget.trailing) {
                       final trailing? => Flexible(child: _ChipSlot(child: trailing)),
                       null => null,
                     },
                   ),
-                  // Wide windows use DetailPanelKey for their docked panel.
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // 蜂巢, always here once there is one: the way back to everybody from any conversation.
-                      HeaderHiveKey(style: headerButtonStyle, gap: HeaderTrailingSlot.gap),
                       SmoothSize(
                         duration: AppMotion.of(context, AppMotion.quick),
                         child: widget.onCall == null
@@ -422,15 +356,10 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
     );
   }
 
-  /// The pill's text inset, both sides ([HeaderScheduleCap.padding] on the
-  /// right, where the clock goes).
   static const _pillPadding = HeaderScheduleCap.padding;
   static const _dot = 6.0;
   static const _dotGap = 5.0;
 
-  /// The least the title pill keeps against the model chip: the title's first
-  /// four characters (or all of a shorter one) and the whole status line, the
-  /// host's name included, up to eight characters' width.
   double _titleFloor(BuildContext context, TextStyle? statusStyle) {
     final scaler = MediaQuery.textScalerOf(context);
     _statusPainter
@@ -444,8 +373,6 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
   }
 }
 
-/// Marks the model chip inside the trailing pieces, so the bar can weigh its
-/// widths apart from the agents capsule beside it.
 class _ChipSlot extends SingleChildRenderObjectWidget {
   const _ChipSlot({required super.child});
 
@@ -455,29 +382,12 @@ class _ChipSlot extends SingleChildRenderObjectWidget {
 
 class _RenderChipSlot extends RenderProxyBox {}
 
-/// The bar's pieces on one line: the left key (≡ or the breadcrumb), the
-/// title pill, the trailing pieces (agents capsule, model chip) and the
-/// 新对话 key. The title pill and the model chip share what the keys leave:
-///
-/// 1. both whole when they fit;
-/// 2. else the chip drops its depth (「· 高」) first;
-/// 3. then the title shortens, down to [titleFloor] (with the schedule clock
-///    beside it, when the conversation has one);
-/// 4. then the chip shortens the model's name, down to ✦ ⌄;
-/// 5. then the schedule clock goes, [clockExtra] back to the title;
-/// 6. only then does the title go under its floor.
-///
-/// The pill's content ([_PillContent]) reads step 5 off the width it gets.
-///
-/// The title pill sits 8 after the left key; the trailing pieces end at the
-/// 新对话 key (they carry their own 8s); everything centred on one line.
 class _HeaderRow extends MultiChildRenderObjectWidget {
   const _HeaderRow({required this.titleFloor, required this.clockExtra, required super.children})
     : assert(children.length == 4);
 
   final double titleFloor;
 
-  /// How much the schedule clock widens the title pill; 0 without one.
   final double clockExtra;
 
   @override
@@ -522,8 +432,6 @@ class _RenderHeaderRow extends RenderBox
     }
   }
 
-  /// The model chip among the trailing pieces; null when there is none (a
-  /// subagent conversation).
   static RenderBox? _chipIn(RenderObject trailing) {
     RenderBox? found;
     void visit(RenderObject node) {
@@ -569,8 +477,6 @@ class _RenderHeaderRow extends RenderBox
     final loose = BoxConstraints(maxWidth: width, maxHeight: height);
     lead.layout(loose, parentUsesSize: true);
     fresh.layout(loose, parentUsesSize: true);
-    // What the title pill and the trailing pieces share.
-    // No gap after an empty left piece (≡ handed to the rail).
     final leadEnd = lead.size.width == 0 ? 0.0 : lead.size.width + _gap;
     final room = math.max(0.0, width - leadEnd - fresh.size.width);
     final titleWhole = title.getMaxIntrinsicWidth(height);
@@ -580,11 +486,8 @@ class _RenderHeaderRow extends RenderBox
       final others = trailing.getMaxIntrinsicWidth(height) - chipWhole;
       final named = others + chip.getMinIntrinsicWidth(height);
       final compact = others + ModelChip.compactWidth;
-      // The pill's intrinsic width counts the clock; its floor doesn't.
       final plainWhole = titleWhole - _clockExtra;
       final plainFloor = math.min(_titleFloor, plainWhole);
-      // Step 5: the clock stays while the title keeps its floor beside it
-      // with the chip down to ✦ ⌄.
       final clock = _clockExtra > 0 && plainFloor + _clockExtra <= room - compact;
       final whole = clock ? titleWhole : plainWhole;
       final floor = clock ? plainFloor + _clockExtra : plainFloor;
@@ -613,18 +516,9 @@ class _RenderHeaderRow extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// The title pill's content: the title and status lines, then the pill's
-/// right end ([end]: its plain padding, or the schedule clock).
-///
-/// The clock shows while the lines keep their floor ([textFloor], or all of
-/// a shorter title) beside it in the width the bar gives; otherwise the end
-/// is the plain padding and the clock is neither painted, hit nor read out.
-/// The bar ([_HeaderRow]) allocates by the same rule, so the clock goes
-/// before the title would shorten under its floor.
 class _PillContent extends MultiChildRenderObjectWidget {
   _PillContent({required this.textFloor, required Widget text, required Widget end}) : super(children: [text, end]);
 
-  /// The least width the title and status lines keep beside the clock.
   final double textFloor;
 
   @override
@@ -644,7 +538,6 @@ class _RenderPillContent extends RenderBox
         RenderBoxContainerDefaultsMixin<RenderBox, _PillContentParentData> {
   _RenderPillContent(this._textFloor);
 
-  /// Rounding between the bar's arithmetic and the measured widths.
   static const _slack = 0.5;
 
   double _textFloor;
@@ -654,7 +547,6 @@ class _RenderPillContent extends RenderBox
     markNeedsLayout();
   }
 
-  /// Whether the end is the clock and on screen.
   bool _showsEnd = true;
 
   @override
@@ -738,9 +630,6 @@ class _RenderPillContent extends RenderBox
   }
 }
 
-/// 状态文字;读屏的实时区域,变了就播报 [HeaderStatus.spoken] 或文字本身。
-/// The line under the title: the status first, whatever it needs, and the detail in what
-/// is left. A flex would hold back a share for each, cutting one with room beside it.
 class _StatusLine extends MultiChildRenderObjectWidget {
   _StatusLine({required Widget status, required Widget detail}) : super(children: [status, detail]);
 
@@ -807,14 +696,12 @@ class _RenderStatusLine extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// 顶栏标题文字：开启 `AppMotion.textScramble` 时零抖动解码过渡，关闭时保持原 [HeaderTitleText]。
 class _ChatHeaderTitle extends ConsumerWidget {
   const _ChatHeaderTitle(this.title, {this.style, this.parent = true});
 
   final String title;
   final TextStyle? style;
 
-  /// A subagent's chat shows its parent's name ([ChatHeader.dshSession]).
   final bool parent;
 
   @override

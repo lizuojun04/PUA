@@ -37,7 +37,6 @@ void main() {
         }
       }
     }
-    // an emotion and a side to lean to (the edge lens is skipped in tests)
     await tester.pumpWidget(
       _host(
         VoiceRing(
@@ -60,7 +59,6 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
     expect(tester.takeException(), isNull);
 
-    // a voice still shows: the loop runs with the clocks held
     await tester.pumpWidget(_host(VoiceRing(level: () => 0.5), reduced: true));
     expect(tester.hasRunningAnimations, isTrue);
     await _frames(tester, 5);

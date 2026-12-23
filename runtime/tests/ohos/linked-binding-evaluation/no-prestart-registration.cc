@@ -1,5 +1,3 @@
-// Experiment link substitute only: keep the exact reviewed runner's argument
-// checks and node::Start call, while deliberately disabling its old registration.
 #include "publication_binding.h"
 #include <cstdio>
 void RegisterPublicationBinding() {

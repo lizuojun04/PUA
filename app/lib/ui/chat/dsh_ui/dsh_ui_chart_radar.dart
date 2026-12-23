@@ -1,14 +1,7 @@
-// A radar: one spoke per category, rings for the scale, a soft polygon per
-// series. The rings carry no numbers (they sat on the shapes): a touch on a
-// spoke reads every series there.
-
 part of 'dsh_ui_chart.dart';
 
-/// Room for a radar and the names around it, when the card picks the size.
 const _radarHeight = 248.0;
 
-/// The rings: the model's `min` / `max` in four steps, or nice ticks over
-/// the data (from 0).
 List<double> _radarTicks(DshUiChart chart) {
   final values = [
     for (final s in chart.series)
@@ -16,7 +9,6 @@ List<double> _radarTicks(DshUiChart chart) {
   ];
   final lo = chart.min ?? (values.isEmpty ? 0.0 : math.min(0.0, values.reduce(math.min)));
   var hi = chart.max ?? (values.isEmpty ? 1.0 : math.max(lo, values.reduce(math.max)));
-  // A set min at or above every value: the rings still run up from it.
   if (chart.max == null && hi <= lo) hi = _finiteAbove(lo);
   if ((chart.min != null || chart.max != null) && hi > lo) {
     return [for (var i = 0; i <= 4; i++) _mix(lo, hi, i / 4)];
@@ -83,7 +75,6 @@ class _RadarGeometry implements _Disposable {
       for (var i = 0; i < n; i++)
         Offset(math.cos(-math.pi / 2 + 2 * math.pi * i / n), math.sin(-math.pi / 2 + 2 * math.pi * i / n)),
     ];
-    // A name sits off its spoke's end, on the side the spoke points to.
     labelAt = [
       for (var i = 0; i < n; i++)
         () {
@@ -100,7 +91,6 @@ class _RadarGeometry implements _Disposable {
   final DshUiChart chart;
   late final List<double> ticks;
 
-  /// [lo, hi] of the rings.
   late final List<double> scale;
   late final List<TextPainter> labels;
   late final Offset center;
@@ -110,7 +100,6 @@ class _RadarGeometry implements _Disposable {
 
   Offset end(int i) => center + directions[i] * radius;
 
-  /// The spoke nearest a touch on the radar.
   int? axisAt(Offset p) {
     final d = p - center;
     if (d.distance > radius + 32 || directions.isEmpty) return null;
@@ -145,8 +134,6 @@ class _RadarPainter extends CustomPainter {
       ..color = styles.grid
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.75;
-    // The rings carry no numbers: they stay put while a range glides, the
-    // outer one on the spokes' ends.
     final first = geo.ticks.first;
     final range = geo.ticks.last - first;
     for (var k = 1; k < geo.ticks.length; k++) {
@@ -178,7 +165,6 @@ class _RadarPainter extends CustomPainter {
       ..strokeWidth = 1.75
       ..strokeJoin = StrokeJoin.round;
     final dot = Paint();
-    // One series fills more; several stay light so each shows through.
     final alpha = chart.series.length == 1 ? 0.18 : 0.1;
     for (var s = 0; s < chart.series.length; s++) {
       final values = chart.series[s].values;

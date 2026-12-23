@@ -4,9 +4,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';
 
-// Synthetic protocol frames on a controlled carrier. The real SDK owns ready,
-// loss, pending requests, watch delivery and transcript reduction. Fake time
-// advances the default three-second request grace, not a shortened deadline.
 class _Carrier extends DshCarrier {
   final links = <_Link>[];
 
@@ -98,8 +95,6 @@ class _Link implements DshMuxLink {
   void endUplink(String streamId) {}
 }
 
-// Broadcast cancellation can use a Future cached in the outer zone. Drain
-// both zones, as the existing watch generation regressions do.
 Future<void> _pump(FakeAsync clock) async {
   for (var turn = 0; turn < 32; turn++) {
     clock.elapse(Duration.zero);
@@ -150,15 +145,11 @@ void main() {
         await _pump(clock);
         expect(client.mux.generation, isNull);
         expect(client.mux.pendingRequests, isEmpty);
-        // The request was redelivered; only its physical link was lost.
-        // Its Host waterfall has not sent cancel or accepted a response.
         clock.elapse(const Duration(seconds: 3));
         await _pump(clock);
         expect(cancellations, isEmpty, reason: 'the old ready no longer proves which requests are pending');
         expect(transcript.pendingApprovals.keys, ['approval-a']);
 
-        // A later stable generation still gets its own grace. This time the
-        // Host no longer redelivers the request, so it must be retracted.
         clock.run((_) => client.mux.reconnect());
         await _pump(clock);
         clock.run((_) => carrier.links.last.ready());

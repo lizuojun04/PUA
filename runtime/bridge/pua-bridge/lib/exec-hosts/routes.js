@@ -15,7 +15,6 @@ export function createExecHostRoutes(ctx, { enabled, send }) {
       const loading = import('./provider.js').then(({ createAppExecHostProviders }) => {
         if (!stopped) manager = createAppExecHostProviders(hostCtx, broker);
       });
-      // A failed sync is retried by the next roster.
       const sync = hosts => {
         void loading.then(() => stopped ? undefined : manager?.syncHosts(hosts)).catch(() => {
           if (!stopped) for (const host of hosts) broker.status(host.id, 'error', { code: 'EXEC_HOST_APP_UNAVAILABLE' });
@@ -40,8 +39,6 @@ export function createExecHostRoutes(ctx, { enabled, send }) {
       return true;
     },
     upgrade(req, socket, head, peer) {
-      // WebServer can retain this callback while authentication awaits a service.
-      // Off, the channel is not there; on, only this device's App may hold it.
       if (disposed || !enabled || !loopback(req) || peer?.signal?.aborted) {
         const status = disposed ? '503 Service Unavailable' : enabled ? '403 Forbidden' : '404 Not Found';
         socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);

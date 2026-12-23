@@ -1,5 +1,3 @@
-// dart tooling/companion/check-adapt-contract.dart
-// Runs the real pure App contract with no Flutter, network or test doubles.
 import 'dart:convert';
 
 import '../../app/lib/companion/companion_adapt_contract.dart';

@@ -6,7 +6,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// A client whose session stream and approval answers are scripted.
 class ScriptedClient extends DshClient {
   ScriptedClient() : super(DshConnection(Uri.parse('http://127.0.0.1:9')));
 
@@ -43,7 +42,6 @@ class ScriptedClient extends DshClient {
 ApprovalRequest request(String id) =>
     ApprovalRequest(eventId: id, sessionId: 's', toolName: 'bash', callId: 'call-$id');
 
-/// Lets the stream deliver and the 32 ms publish timer fire.
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 60));
 
 void main() {
@@ -90,13 +88,11 @@ void main() {
 
     client.events.add(ApprovalRequestedEvent(request('b')));
     await settle();
-    // Redelivered after a reconnect: not answered twice.
     client.events.add(ApprovalRequestedEvent(request('b')));
     await settle();
     expect(client.answered, [('a', ApprovalDecision.allowOnce), ('b', ApprovalDecision.allowOnce)]);
     expect(state().autoAnswered, {'a', 'b'});
 
-    // The Host withdraws answered requests: they are forgotten.
     client.events.add(const HostRequestCancelledEvent('a'));
     client.events.add(const HostRequestCancelledEvent('b'));
     await settle();

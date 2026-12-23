@@ -1,6 +1,3 @@
-// `transport.relay.attach` (upstream aae3125, 7dd2e2c): with a Relay
-// assignment the ciphertext moves to the node's data socket; an older Server
-// or Host keeps the Control-socket path.
 import 'dart:async';
 import 'dart:convert';
 
@@ -69,7 +66,6 @@ void main() {
         'peerDeviceId': host.deviceId,
         'ticket': link.assignments[me]!['relayTicket'],
       },
-      // The Host attaches after the client's transport.selected (plugin 0.6.0).
       {
         'connectionId': link.id,
         'deviceId': host.deviceId,
@@ -110,13 +106,11 @@ void main() {
     final me = await clientId();
     final first = server.links.values.single.id;
 
-    // The Host leaves the node: the node sends relay.detach to the client.
     await host.detachClients();
     await _eventually(() => host.handshakes.length == 2);
     expect(await client.listSessions(), isEmpty);
     final second = server.links.values.single.id;
 
-    // The node drops the client's data socket.
     await server.relayAttachments['$second:$me']!.ws.close();
     await _eventually(() => host.handshakes.length == 3);
     expect(await client.listSessions(), isEmpty);

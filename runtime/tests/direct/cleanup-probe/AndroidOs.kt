@@ -7,7 +7,6 @@ import java.nio.file.Path
 class Stat(val st_uid: Int)
 class ErrnoException(val functionName: String, val errno: Int) : Exception(functionName)
 
-/** JVM adapter: only the review's own child may be denied or signalled. */
 object Os {
     @Volatile var beforeStat: ((Int?) -> Unit)? = null
     val denyStatPids = mutableSetOf<Int>()

@@ -1,5 +1,3 @@
-// Actual SpeechOut / SpeechAudio methods; the named MethodChannel boundary
-// implements the integer queue-size protocol of frozen 1216, not a byte count.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -128,7 +126,6 @@ Future<Map<String, Object?>> ownerHandoff() async {
 
 Future<Map<String, Object?>> largeOddChunks() async {
   final audio = ProtocolAudio();
-  // Two arbitrary transport chunk boundaries, both odd; combined PCM is even.
   const count = 2 * 1024 * 1024 + 8;
   final data = Uint8List.fromList(List<int>.generate(count, (i) => i % 251));
   final speech = FixtureSpeech(() => Stream.fromIterable([
@@ -140,7 +137,6 @@ Future<Map<String, Object?>> largeOddChunks() async {
   try {
     out.add('所有字节都必须按原次序送达而且分片不丢奇数尾字节。');
     await until(() => audio.writes.fold<int>(0, (n, x) => n + x.length) == count);
-    // finish() after the last response already ended still sends native EOF.
     await settle(); out.finish();
     await until(() => audio.ends == 1 && out.ended);
     var index = 0, correct = true, largest = 0;

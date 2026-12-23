@@ -11,13 +11,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Every phone action runs here, one at a time, in a single serial queue. Each call has its own
- * time budget that excludes the time spent waiting for the person ([Scope.userWait]: confirmations,
- * pause, handoff), plus an overall cap below DSH's 660 s MCP timeout. A call that overruns is
- * interrupted; if its thread doesn't come back, the worker thread is abandoned and replaced so the
- * queue never wedges behind a stuck driver.
- */
 class SerialWorker internal constructor(
     private val name: String,
     private val clock: () -> Long,
@@ -29,7 +22,6 @@ class SerialWorker internal constructor(
         internal val waited = AtomicLong()
         @Volatile internal var waitingSince = 0L
 
-        /** Runs [block] (which waits for the person) without charging it to the call's own budget. */
         fun <T> userWait(block: () -> T): T {
             val start = clock()
             waitingSince = start
@@ -50,9 +42,7 @@ class SerialWorker internal constructor(
     sealed interface Outcome<out T> {
         class Done<T>(val value: T) : Outcome<T>
         class Failed(val error: Throwable) : Outcome<Nothing>
-        /** Ran past its budget, or left a retired queue ([queued]: never got to start). */
         class TimedOut(val queued: Boolean) : Outcome<Nothing>
-        /** Interrupted by [interruptCurrent] (stop). */
         object Interrupted : Outcome<Nothing>
     }
 
@@ -72,11 +62,6 @@ class SerialWorker internal constructor(
         return Executors.newSingleThreadExecutor { r -> Thread(r, "$name-$gen").apply { isDaemon = true } }
     }
 
-    /**
-     * Runs [job] on the worker; blocks the caller until it finishes or overruns.
-     * [callerDeadlineReached] reads an existing admission fact when caller interruption is
-     * observed. It must be nonblocking: later expiry cannot rewrite the captured outcome.
-     */
     fun <T> run(budgetMs: Long, maxTotalMs: Long, owner: Any? = null,
                 callerDeadlineReached: () -> Boolean = { false }, job: (Scope) -> T): Outcome<T> {
         fun callerInterruption(queued: Boolean = false): Outcome<Nothing> =
@@ -84,13 +69,13 @@ class SerialWorker internal constructor(
         val admittedEpoch = synchronized(retirementLock) { retirementEpoch }
         val scope = Scope(clock)
         val submitted = clock()
-        var admission = AdmissionState.QUEUED // Protected by retirementLock, including the body claim.
-        var startedAt = 0L // Zero is a valid clock value; admission is the execution state.
+        var admission = AdmissionState.QUEUED
+        var startedAt = 0L
         val finished = CountDownLatch(1)
         val exec = executor
         val future: Future<T> = try {
             exec.submit(Callable {
-                val startTime = clock() // May block in a test/clock provider; never inside the admission lock.
+                val startTime = clock()
                 val self = Thread.currentThread()
                 var registered = false
                 try {
@@ -109,7 +94,7 @@ class SerialWorker internal constructor(
                 } finally {
                     val drained = synchronized(retirementLock) {
                         if (current.compareAndSet(self, null)) currentOwner = null
-                        Thread.interrupted() // don't leak an interrupt into the next job
+                        Thread.interrupted()
                         finished.countDown()
                         if (registered && owner != null) {
                             val remaining = checkNotNull(ownerBodies[owner]) - 1
@@ -117,7 +102,6 @@ class SerialWorker internal constructor(
                             else { ownerBodies[owner] = remaining; emptyList() }
                         } else emptyList()
                     }
-                    // Lifecycle observers may release device resources; never call them under the worker lock.
                     drained.forEach { runCatching(it) }
                 }
             })
@@ -127,8 +111,6 @@ class SerialWorker internal constructor(
         while (true) {
             try {
                 val value = future.get(POLL_MS, TimeUnit.MILLISECONDS)
-                // Device code may consume interruption. Retirement and delivery share this
-                // commit point; a drained old body must not publish a successful old value.
                 return synchronized(retirementLock) {
                     if (admittedEpoch != retirementEpoch) Outcome.Interrupted else Outcome.Done(value)
                 }
@@ -158,8 +140,6 @@ class SerialWorker internal constructor(
                 val cause = e.cause ?: e
                 return if (cause is InterruptedException) Outcome.Interrupted else Outcome.Failed(cause)
             } catch (_: CancellationException) {
-                // A retired executor removes queued Futures without running their Callables.
-                // This is an unexecuted call, not a user stop of a running operation.
                 return if (synchronized(retirementLock) { admission != AdmissionState.RUNNING }) Outcome.TimedOut(queued = true) else Outcome.Interrupted
             } catch (e: InterruptedException) {
                 val interrupted = callerInterruption()
@@ -170,18 +150,15 @@ class SerialWorker internal constructor(
         }
     }
 
-    /** Retires already-admitted calls for this engine; later calls can use the same worker. */
     fun retire() = synchronized(retirementLock) {
         retirementEpoch++
         interruptCurrent()
     }
 
-    /** Interrupts the job that is running now, if any (the stop button). Gates treat it as STOP. */
     fun interruptCurrent(owner: Any? = null) = synchronized(retirementLock) {
         if (owner == null || currentOwner === owner) current.get()?.interrupt()
     }
 
-    /** A cancelled Future may be done while its body still owns device work. */
     fun afterDrained(owner: Any, action: () -> Unit) {
         val ready = synchronized(retirementLock) {
             if ((ownerBodies[owner] ?: 0) == 0) true
@@ -195,14 +172,11 @@ class SerialWorker internal constructor(
     }
 
     private fun shutdown(exec: ExecutorService) {
-        // run() submits Futures. Complete only those shutdownNow actually removed;
-        // a running job still follows the existing interruption and budget rules.
         for (task in exec.shutdownNow()) {
             (task as Future<*>).cancel(false)
         }
     }
 
-    /** Cancellation completes the Future before its body exits; wait for this job's own finally. */
     private fun abandonIfStuck(exec: ExecutorService, finished: CountDownLatch,
                                callerInterruption: () -> Outcome<Nothing>): Outcome<Nothing>? {
         if (finished.count == 0L) return null
@@ -210,14 +184,11 @@ class SerialWorker internal constructor(
             if (awaitFinished(finished)) return null
             null
         } catch (_: InterruptedException) {
-            // Capture the caller's cause before restoring its flag or waiting for retirement.
             val outcome = callerInterruption()
             Thread.currentThread().interrupt()
             outcome
         }
         synchronized(retirementLock) {
-            // The job can finish as its grace period expires. Its successor may reuse the same
-            // thread, so only this completion signal can authorize retiring the executor.
             if (finished.count != 0L && executor === exec) {
                 current.set(null)
                 currentOwner = null

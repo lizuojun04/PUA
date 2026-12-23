@@ -8,14 +8,12 @@ assert.equal(test.arm(first, token), 0);
 assert.equal(test.arm(second, token), 1, 'cannot overwrite active generation');
 assert.throws(() => binding.consume(second));
 assert.throws(() => binding.consume(first + 'extra'), /Invalid/);
-test.clear(second); // wrong generation cannot revoke current
+test.clear(second);
 assert.equal(binding.consume(first), token);
 assert.throws(() => binding.consume(first));
 test.clear(first);
 assert.equal(test.arm(second, token), 0); test.clear(second);
 assert.throws(() => binding.consume(second));
-// Exercise real Environment cleanup: old Worker consumes, Swift-like owner
-// retires it and arms a new generation; old Worker cleanup must preserve new slot.
 const old = randomUUID(), fresh = randomUUID();
 assert.equal(test.arm(old, token), 0);
 const worker = new Worker(`const {parentPort,workerData}=require('node:worker_threads');

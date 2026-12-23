@@ -138,8 +138,6 @@ for (const shell of [false, true]) {
     await writeFile(nested, `import {appendFileSync} from 'node:fs';import {parentPort} from 'node:worker_threads';appendFileSync(${JSON.stringify(output)},'first');parentPort.postMessage('ready');setInterval(()=>appendFileSync(${JSON.stringify(output)},'tick'),5);`);
     const entry = await f.script("import {Worker} from 'node:worker_threads';const child=new Worker(new URL('./descendant.mjs',import.meta.url));child.once('message',()=>{process.stdout.write('child-ready');});");
     const handle = f.spawn(shell ? ['bash', '-c', `node '${entry}'`] : ['node', entry]);
-    // A bash command intentionally buffers its stdout. Observe its real file
-    // handshake instead of changing that contract just to make cancellation easy.
     for (let count = 0; count < 500; count++) {
       if (await stat(output).then(value => value.size > 0, () => false)) break;
       await delay(10);
@@ -156,7 +154,6 @@ test('direct Node output keeps actual backpressure and the existing collector sp
   const f = await fixture(t), size = 2 * 1024 * 1024;
   const entry = await f.script(`const bytes=Buffer.alloc(${size},0x51);process.stdout.write(bytes,()=>process.stdout.write('尾'));`);
   const handle = f.spawn(['node', entry]);
-  // Leave its public stream unread through one real producer write.
   await delay(100);
   const result = await f.complete(handle);
   assert.equal(result.exitCode, 0); assert.deepEqual(result.stdout, Buffer.concat([Buffer.alloc(size, 0x51), Buffer.from('尾')]));
@@ -189,8 +186,6 @@ test('prepared read-only policy reaches Node file and FileHandle operations and 
   assert.equal(result.stdout.toString(), 'read-only\n'); assert.equal(await readFile(join(f.work, 'input'), 'utf8'), 'UNCHANGED');
 });
 
-// Worker exit events retain the integer supplied by the script. At the
-// subprocess seam, Node is an external POSIX command with an 8-bit status.
 for (const method of ['exit', 'exitCode']) for (const route of ['direct', 'nested']) {
   for (const [code, expected] of [[0, 0], [7, 7], [255, 255], [256, 0], [-1, 255]]) {
     test(`Node exit status ${method}/${route}/${code} matches an external command`, { timeout: 15000 }, async t => {
@@ -247,7 +242,6 @@ for (const shell of [false, true]) test(`inline Node real ${shell ? 'bash' : 'di
   const bad = await run(['-e','throw new Error("inline failure")']);assert.equal(bad.exitCode,1);assert.match(bad.stderr.toString(),/inline failure/);
   const active = f.spawn(args(['-e','require("node:fs").writeFileSync("inline-started","ready");console.log("ready");while(true){}']));
   const started = new Promise(resolve=>active.stdout.once('data',resolve));
-  // Bash buffers the statement: observe an actual workspace write before cancellation.
   if(shell) {
     const deadline=Date.now()+6000;
     while(await stat(join(f.work,'inline-started')).then(()=>false,()=>true)) {
@@ -263,7 +257,6 @@ test('a real shell pipeline feeds Node program source exactly once', async t => 
   assert.equal(result.exitCode,0,result.stderr.toString());assert.equal(result.stdout.toString(),'42\n');
 });
 
-// Real Worker errors must remain command outcomes, never owner-listener errors.
 for (const route of ['direct', 'bash']) {
   test(`${route} Worker thrown values preserve diagnostics and release the queued lane`, { timeout: 15000 }, async t => {
     const f = await fixture(t);

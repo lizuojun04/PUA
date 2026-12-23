@@ -10,13 +10,11 @@ import android.test.InstrumentationTestCase
 import io.github.ccch1mneyyy.dsh_app.MainActivity
 import java.net.URLDecoder
 
-/** Real Android Intent/PM metadata, controlled Activity.startActivity boundary. No map app is launched. */
 @Suppress("DEPRECATION")
 class CompanionMapPlatformTest : InstrumentationTestCase() {
     private val context get() = instrumentation.targetContext
     private val address = "上海 A&B +?#/东门"
     private fun selected(uidOffset: Int = 0): CompanionMapArgument {
-        // A real exported activity is used only as a controlled target, not claimed to be a geo handler.
         val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0)
         return CompanionMapArgument(address, "selected", CompanionMapTarget(info.packageName, info.name,
             info.applicationInfo.uid + uidOffset, info.loadLabel(context.packageManager).toString()))

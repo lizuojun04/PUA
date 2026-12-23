@@ -1,7 +1,3 @@
-// HarmonyOS resets in two processes: this one writes a journal, the next one does
-// the deleting as the app opens. So a request has three answers, and "failed" is
-// only one of them. Android's reset is done when it returns and needs none of this.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,7 +14,6 @@ import '../common/app_dialog.dart';
 import '../common/brief_notice.dart';
 import '../phone/phone_widgets.dart';
 
-/// What the last process knew about the reset it asked for.
 const _receiptKey = 'engine_reset_receipt';
 const _receiptUnknown = 'unknown';
 const _receiptCommitted = 'committed';
@@ -38,19 +33,14 @@ Future<void> _reopen(ProviderContainer container, ScaffoldMessengerState? messen
   try {
     await container.read(runtimeBridgeProvider).reopenApp();
   } catch (_) {
-    // The system says no while the app isn't on top, or within 3 s of the last time.
     messenger?.showSnackBar(SnackBar(content: Text(failed)));
   }
 }
 
-/// The reset entry's request: reinstalls as the app reopens. Host config,
-/// preferences and keys were never in its scope.
 Future<void> resetOnHarmony(BuildContext context, WidgetRef ref, ResetKeep keep) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
-  // Before the request: its answer may be the last thing this process hears.
   await _keepReceipt(_receiptUnknown);
-  // Its conversations are going: don't reopen one of them.
   if (ref.read(activeHostProvider).isLocal) ref.read(currentSessionProvider.notifier).select(null);
   try {
     await ref.read(localRuntimeProvider.notifier).resetAndReinstall(keep);
@@ -69,12 +59,10 @@ Future<void> resetOnHarmony(BuildContext context, WidgetRef ref, ResetKeep keep)
   }
 }
 
-/// Says which of the three answers [failure] is, and offers what's next.
 Future<void> showResetOutcome(BuildContext context, RuntimeResetFailure failure) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final code = failure.cause is PlatformException ? (failure.cause as PlatformException).code : null;
-  // Refused before anything stopped: there is nothing to reopen for.
   if (code == 'reset_busy') {
     messenger?.showSnackBar(SnackBar(content: Text(l10n.harmonyResetInstalling)));
     return;
@@ -103,7 +91,6 @@ Future<void> showResetOutcome(BuildContext context, RuntimeResetFailure failure)
   if (again == true) await _reopen(container, messenger, l10n.engineReopenFailed);
 }
 
-/// The engine page while a committed reset waits for the app to reopen.
 class ResetPendingNote extends ConsumerWidget {
   const ResetPendingNote({super.key});
 
@@ -128,9 +115,6 @@ class ResetPendingNote extends ConsumerWidget {
   }
 }
 
-/// Back after a reset was asked for: says how it came out, once. An unknown
-/// commit can't tell a finished reset from one that never was, so it says that.
-/// Put it once inside the home route (the home shell does, on HarmonyOS).
 class ResetReceiptHost extends ConsumerStatefulWidget {
   const ResetReceiptHost({super.key});
 
@@ -151,7 +135,6 @@ class _ResetReceiptHostState extends ConsumerState<ResetReceiptHost> {
       receipt = (await SharedPreferences.getInstance()).getString(_receiptKey);
     } catch (_) {}
     if (receipt == null || !mounted) return;
-    // Still pending: the engine page says so, and this waits for the open that finishes it.
     if (ref.read(localRuntimeProvider).status.resetPending) return;
     await _keepReceipt(null);
     if (!mounted) return;

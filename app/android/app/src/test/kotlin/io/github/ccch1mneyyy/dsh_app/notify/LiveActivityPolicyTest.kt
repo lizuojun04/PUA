@@ -18,27 +18,22 @@ class LiveActivityPolicyTest {
 
     @Test fun nullTransitionHoldsOnlyForActiveRunningAndCancelsOtherwise() {
         val running = content(LiveContent.Kind.RUNNING)
-        // Normal turn-end gap while waiting for Dart's 1.5s doneHold -> HOLD to prevent flicker.
         assertEquals(
             LiveNullAction.HOLD,
             decideNullTransition(permitted = true, explicitClear = false, currentShown = running, holdExpired = false),
         )
-        // Hold window expired -> CANCEL_NOW.
         assertEquals(
             LiveNullAction.CANCEL_NOW,
             decideNullTransition(permitted = true, explicitClear = false, currentShown = running, holdExpired = true),
         )
-        // Disabled / permission revoked -> CANCEL_NOW immediately.
         assertEquals(
             LiveNullAction.CANCEL_NOW,
             decideNullTransition(permitted = false, explicitClear = false, currentShown = running, holdExpired = false),
         )
-        // Explicit clear() -> CANCEL_NOW immediately.
         assertEquals(
             LiveNullAction.CANCEL_NOW,
             decideNullTransition(permitted = true, explicitClear = true, currentShown = running, holdExpired = false),
         )
-        // Non-running states and null never hold.
         for (kind in listOf(LiveContent.Kind.DONE, LiveContent.Kind.FAILED, LiveContent.Kind.WAITING, LiveContent.Kind.PHONE)) {
             assertEquals(
                 LiveNullAction.CANCEL_NOW,
@@ -59,7 +54,6 @@ class LiveActivityPolicyTest {
     }
 
     @Test fun liveStatusExposesFocusNeedsEnableChannelBlockedAndBackend() {
-        // HyperOS with Focus protocol present, but user has not enabled Focus yet (Android 15).
         val hyperOsOff = computeLiveStatus(
             canPromote = false,
             promotionPageAvailable = false,
@@ -76,7 +70,6 @@ class LiveActivityPolicyTest {
         assertTrue(hyperOsOff.settings)
         assertEquals("none", hyperOsOff.backend)
 
-        // Android 16 promoted ongoing, but dsh-live channel silenced/minimized.
         val channelMuted = computeLiveStatus(
             canPromote = true,
             promotionPageAvailable = true,
@@ -95,7 +88,6 @@ class LiveActivityPolicyTest {
         assertEquals("android16", channelMuted.backend)
         assertEquals(false, channelMuted.toMap()["promotable"])
 
-        // HyperOS 3.1+ with both Android 16 promotion and Xiaomi Focus enabled.
         val dual = computeLiveStatus(
             canPromote = true,
             promotionPageAvailable = true,
@@ -114,7 +106,6 @@ class LiveActivityPolicyTest {
         assertEquals(true, dual.toMap()["focusAllowed"])
         assertEquals(true, dual.toMap()["promotable"])
 
-        // HyperOS Focus only (API 35).
         val focusOnly = computeLiveStatus(
             canPromote = false,
             promotionPageAvailable = false,
@@ -130,7 +121,6 @@ class LiveActivityPolicyTest {
         assertEquals("xiaomi_focus", focusOnly.backend)
         assertNull(focusOnly.toMap()["promotable"])
 
-        // Unsupported older Android.
         val old = computeLiveStatus(
             canPromote = false,
             promotionPageAvailable = false,
@@ -149,18 +139,12 @@ class LiveActivityPolicyTest {
     }
 
     @Test fun islandSupportAllowsPixelSamsungAndGlobalVivoWhenPromotable() {
-        // Pixel (vendor == null) with Android 16 promotion active.
         assertEquals(true to true, computeIslandSupport(null, canPromote = true, focusAllowed = false, enabled = true, posts = true))
-        // Samsung One UI 8+ with Android 16 promotion active.
         assertEquals(true to true, computeIslandSupport(VendorSettings.SAMSUNG, canPromote = true, focusAllowed = false, enabled = true, posts = true))
-        // Global vivo OriginOS 6 QPR1+ with Android 16 promotion active.
         assertEquals(true to true, computeIslandSupport(VendorSettings.VIVO, canPromote = true, focusAllowed = false, enabled = true, posts = true))
-        // CN vivo OriginOS 6 QPR0 (no promotion, no Focus).
         assertEquals(false to false, computeIslandSupport(VendorSettings.VIVO, canPromote = false, focusAllowed = false, enabled = true, posts = true))
-        // ColorOS / MagicOS still report vendor support before promotion is toggled on.
         assertEquals(true to false, computeIslandSupport(VendorSettings.OPPO, canPromote = false, focusAllowed = false, enabled = true, posts = true))
         assertEquals(true to false, computeIslandSupport(VendorSettings.HONOR, canPromote = false, focusAllowed = false, enabled = true, posts = true))
-        // Blocked channel prevents showing even when promotion is granted.
         assertEquals(true to false, computeIslandSupport(null, canPromote = true, focusAllowed = false, enabled = true, posts = false))
     }
 
@@ -180,11 +164,9 @@ class LiveActivityPolicyTest {
         assertEquals("evt-7", payload["eventId"])
         assertEquals("evt-7", payload["requestId"])
         assertEquals("allowed-once", payload["decision"])
-        // Never emit HarmonyOS-only envelope fields on Android.
         assertFalse(payload.containsKey("actionId"))
         assertFalse(payload.containsKey("requestToken"))
 
-        // ChatNotifier preserves a distinct notification key when key != eventId.
         val distinctKey = buildApprovalActionPayload(
             host = "{\"kind\":\"local\",\"id\":\"local\"}",
             group = "local:local|s1",
@@ -204,7 +186,6 @@ class LiveActivityPolicyTest {
     }
 
     @Test fun badgeSubTextAndExpandedBodySurfaceConcurrentCountSafely() {
-        // Unlocked with badgeCount > 0 shows +N in header subText and expanded BigTextStyle.
         assertEquals("+2", liveBadgeSubText(badgeCount = 2, locked = false))
         assertEquals(
             "Run: git push · +2",
@@ -214,13 +195,11 @@ class LiveActivityPolicyTest {
             "+3",
             formatLiveExpandedBody("", badgeCount = 3, locked = false, processingApproval = false),
         )
-        // Avoid duplicating +N when already present in bodyText.
         assertEquals(
             "Pending · +2",
             formatLiveExpandedBody("Pending · +2", badgeCount = 2, locked = false, processingApproval = false),
         )
 
-        // Zero count, locked screen, or in-flight approval processing keep text clean/redacted.
         assertNull(liveBadgeSubText(badgeCount = 0, locked = false))
         assertNull(liveBadgeSubText(badgeCount = 2, locked = true))
         assertEquals(

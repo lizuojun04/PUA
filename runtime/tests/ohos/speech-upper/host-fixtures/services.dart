@@ -1,4 +1,3 @@
-// Explicit host-only Flutter MethodChannel boundary; not a Flutter SDK.
 import 'dart:async';
 export 'dart:typed_data';
 

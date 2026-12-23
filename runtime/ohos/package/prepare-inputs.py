@@ -33,11 +33,11 @@ def prefix_files(prefix):
         if stat.S_ISLNK(info.st_mode):
             if '/.bin/' not in '/' + relative and relative != 'node_modules/@deepseek-ai':
                 raise ValueError(f'Unexpected installed symlink: {relative}')
-            continue  # development-only links are never payload inputs
+            continue
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError(f'Prepared input is non-regular or shared by hardlink: {relative}')
         if path.name == '.package-lock.json':
-            continue  # npm installation cache is not part of a runtime
+            continue
         data = path.read_bytes()
         rows.append({'path': relative, 'size': len(data), 'sha256': digest(data)})
     return sorted(rows, key=lambda row: row['path'])

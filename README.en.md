@@ -2,9 +2,9 @@
 
 [简体中文](README.md) · English
 
-PUA connects phones, computers and servers as peers. Each host manages its own agents, sessions and workspace. Choose a lead agent for each task.
+PUA connects phones, computers and servers as peers. Each host manages its own agents, sessions and workspace. Open Hive to see agent activity across connected hosts.
 
-Add an SSH host in the host switcher. The app connects directly to a running PUA Host or installs and starts it as needed. Linux desktops can use OpenSSH aliases. The [host service and CLI](runtime/agent-host/README.md) install in your home directory and support reconnecting, tmux and background jobs. No root access is required.
+Add an SSH host in the host switcher. The app connects directly to a running PUA Host or installs and starts it as needed. Linux desktops can use OpenSSH aliases. The [host service and CLI](runtime/agent-host/README.md) install in your home directory and support reconnection and tmux. No root access is required.
 
 **Choose the agent for new conversations and decide which tools each agent can use.** For example, you can ask Codex to edit a project and hand a summary to Claude Agent for review. Both can share a workspace and search tools while only one has permission to use your Feishu account through the app.
 
@@ -24,7 +24,6 @@ Long-press a conversation in the left drawer to rename, pin, fork, migrate, arch
 
 - **Fork** creates an independent conversation with the same agent. Tap the branch icon below a sent message or completed reply to include the dialogue text through that message. AgentHub supplies this context on the first submission. The original conversation stays intact and both sessions share workspace files.
 - **Migrate** lets you preview a summary or transcript and continue with another agent. The original conversation remains available.
-- **Ask another agent** in a reply’s overflow menu lets you select one or more reviewers and optionally specify a focus. AgentHub sends the dialogue text through the selected reply to each reviewer in turn and returns attributed opinions to the original conversation. The source needs delegation access. Each reviewer uses its own account and tool grants.
 
 ## Local Android architecture
 
@@ -41,7 +40,7 @@ flowchart TD
     MCP --> Servers["Local packages and remote MCP servers"]
 ```
 
-**AgentHub owns every local chat.** The [registry](runtime/bridge/pua-bridge/lib/agents/harness-registry.js) assembles native adapters and ACP commands and defines engine-specific detection, login and installation policies. The [session library](runtime/bridge/pua-bridge/lib/agents/session-library.js) stores titles, pins, archives, forks and reviews per host, agent and session. The [DSH adapter](runtime/bridge/pua-bridge/lib/mobile/dsh-backend.js) starts DSH and translates its SDK events. It provides optional provider and plugin settings. Other agents and official connectors run independently.
+**AgentHub owns every local chat.** The [registry](runtime/bridge/pua-bridge/lib/agents/harness-registry.js) assembles native adapters and ACP commands and defines engine-specific detection, login and installation policies. The [session library](runtime/bridge/pua-bridge/lib/agents/session-library.js) stores titles, pins, archives and forks per host, agent and session. The [DSH adapter](runtime/bridge/pua-bridge/lib/mobile/dsh-backend.js) starts DSH and translates its SDK events. It provides optional provider and plugin settings. Other agents and official connectors run independently.
 
 Tap **Workspace** in a conversation sidebar to browse files. AgentHub resolves the directory by backend and session ID for every engine, including DSH. Engines can share a directory while keeping separate conversation histories.
 
@@ -53,7 +52,7 @@ Tap **Workspace** in a conversation sidebar to browse files. AgentHub resolves t
 | --- | --- |
 | [Flutter app](app/lib) and [Dart client](packages/dsh_client) | Manage conversations, model providers and the default agent. A handoff can bring a summary or transcript into a new session with another agent. |
 | [Mobile host](runtime/bridge/pua-bridge/lib/mobile/host.js) | Runs AgentHub and the MCP service inside Android’s PRoot environment. |
-| [AgentHub](runtime/bridge/pua-bridge/lib/agents/hub.js) | Manages sessions through native adapters and the Agent Client Protocol (ACP). Delegation between agents and phone control have separate permissions. |
+| [AgentHub](runtime/bridge/pua-bridge/lib/agents/hub.js) | Manages sessions through native adapters and the Agent Client Protocol (ACP). Phone control requires explicit permission. |
 | [MCP management](runtime/bridge/pua-bridge/lib/mobile/mcp-manager.js) | Handles installation requests from the UI and chat, reuses installed files by package and version, and checks access by agent and account. |
 | [Remote host](runtime/agent-host) | Optionally runs AgentHub on a computer. The phone connects through the [SSH client](app/lib/remote/ssh/agent_host_link.dart). |
 

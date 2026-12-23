@@ -1,4 +1,3 @@
-// Actual Session.append and public foldSurface; preparation/oracles excluded from timing.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';

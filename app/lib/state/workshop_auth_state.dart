@@ -11,7 +11,6 @@ import 'workshop_account_state.dart';
 import 'workshop_dependencies.dart';
 import 'workshop_preferences.dart';
 
-/// Display both sources and return this exact object when confirming.
 class WorkshopDisclosure {
   const WorkshopDisclosure._(this.worker, this.account);
   final Uri worker, account;
@@ -24,7 +23,6 @@ class WorkshopAccessState {
     this.disclosureSaved = false, this.savingDisclosure = false,
     this.error, this.preferenceError});
 
-  /// In-memory account/deployment generation. It contains no credential.
   final Object session;
   final bool loading, accountRestoring, signedIn;
   final Uri? worker, account;
@@ -37,7 +35,6 @@ class WorkshopAccessState {
   bool get canAuthenticate => !loading && signedIn && error == null &&
       capabilities != null && disclosureAccepted;
   bool get uploadsEnabled => capabilities?.features.uploads ?? false;
-  /// The deployment registered a GitHub OAuth App, so signing in can work.
   bool get signInAvailable => capabilities?.account.clientId != null;
   bool canSubmit(String kind) => canAuthenticate && accountId != null && uploadsEnabled &&
       capabilities!.kinds.contains(kind) &&
@@ -58,15 +55,12 @@ class WorkshopAccessState {
   );
 }
 
-/// One operation's captured context; never put this object in page state.
 class WorkshopAuthorization {
   const WorkshopAuthorization({required this.session, required this.client,
     required this.credential, required this.requestScope, this.accountId});
   final Object session;
   final WorkshopClient client;
   final WorkshopCredential credential;
-  /// Stable public account identity. Signing in again with the same GitHub
-  /// account must not create a new idempotency scope.
   final String? requestScope;
   final int? accountId;
 }
@@ -91,8 +85,6 @@ class WorkshopAccessController extends Notifier<WorkshopAccessState> {
 
   @override
   WorkshopAccessState build() {
-    // Only a signed-in account's credential counts; waiting for a code is
-    // still signed out and must not start a new session.
     final auth = ref.watch(workshopAccountProvider.select((value) => (
       value.phase == WorkshopAccountPhase.signedIn ? value.credential : null,
       value.phase == WorkshopAccountPhase.restoring, value.id)));
@@ -157,8 +149,6 @@ class WorkshopAccessController extends Notifier<WorkshopAccessState> {
     }
   }
 
-  /// Sign-in/sign-out stay in workshopAccountProvider. Capture this once and
-  /// ignore its results after the account/deployment session is replaced.
   Future<WorkshopAuthorization> authorize() async {
     final session = state.session;
     final context = _context!;
@@ -187,8 +177,6 @@ class WorkshopAccessController extends Notifier<WorkshopAccessState> {
       if (!_current(context, load)) return;
       final capabilities = await client.capabilities();
       if (!_current(context, load)) return;
-      // This App signs in with GitHub only; a Worker expecting another
-      // account system could not use its tokens.
       final account = githubWebOrigin;
       if (capabilities.account.origin != account) workshopInvalid('workshop_account_origin');
       var saved = false;
@@ -218,9 +206,6 @@ final workshopAccessProvider = NotifierProvider<WorkshopAccessController, Worksh
   WorkshopAccessController.new,
 );
 
-/// Where an author operation records its failure, while its session is still
-/// current: a token the Worker refused is forgotten so the page asks for a new
-/// sign-in instead of offering to retry with it.
 void workshopForgetRefusedAccount(Ref ref, WorkshopException failure) {
   if (failure.code == 'workshop_account_auth_invalid') {
     unawaited(ref.read(workshopAccountProvider.notifier).markInvalid());

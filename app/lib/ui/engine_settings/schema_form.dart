@@ -1,11 +1,3 @@
-// The schema-driven form engine of the native engine settings: one tile per
-// field that reads the field's schemastery node, its layers and its save
-// state from [engineSettingsProvider] and picks the control — switch,
-// capsule or picker for constants, number sheet with units, text sheet,
-// write-only secret, list / key-value / object-list editors, or a read-only
-// value. Curated pages lay tiles out with Chinese copy; [schemaSections]
-// lays out any plugin's namespace by itself.
-
 import 'dart:async';
 
 import '../../feel/feel.dart';
@@ -41,33 +33,24 @@ export '../../state/engine_settings/schema_sections.dart'
     show SchemaFieldSpec, SchemaFormSection, hasFormFields, schemaSections;
 export 'schema_fields.dart' show FieldCopy, FieldUnit;
 
-/// The tag a user-set field carries.
 FieldBadge get modifiedBadge => FieldBadge(appL10n.engineFieldModified);
 
-/// The tag an edited field carries until it is saved.
 FieldBadge get stagedBadge => FieldBadge(appL10n.pluginConfigUnsaved);
 
-/// Where a schema form reads its values and sends its edits: the engine's
-/// settings unless a [SchemaFormScope] above says otherwise.
 abstract class SchemaFormSource {
   const SchemaFormSource();
 
   EngineSettings? watch(WidgetRef ref);
 
-  /// What [selector] picks from the settings, drawing again only when that
-  /// changes (by `==`): a row of a long form leaves the others alone.
   T select<T>(WidgetRef ref, T Function(EngineSettings? settings) selector) => selector(watch(ref));
 
   SettingsEditor editor(WidgetRef ref, EngineSettings snapshot);
 
-  /// What a secret that holds a value reads.
   String secretSetLabel(L10n l10n) => l10n.engineFieldConfigured;
 
-  /// What a secret without one reads.
   String secretUnsetLabel(L10n l10n) => l10n.engineFieldNotConfigured;
 }
 
-/// The engine's settings (`settings/describe`, `settings/mutate`).
 class EngineSettingsSource extends SchemaFormSource {
   const EngineSettingsSource();
 
@@ -83,7 +66,6 @@ class EngineSettingsSource extends SchemaFormSource {
       ref.read(engineSettingsProvider.notifier).edit(snapshot);
 }
 
-/// Points the schema fields below at [source].
 class SchemaFormScope extends InheritedWidget {
   const SchemaFormScope({super.key, required this.source, required super.child});
 
@@ -96,12 +78,8 @@ class SchemaFormScope extends InheritedWidget {
   bool updateShouldNotify(SchemaFormScope oldWidget) => oldWidget.source != source;
 }
 
-/// What a locked field says instead of its hint.
 String get lockedHint => appL10n.engineFieldLocked;
 
-/// The rows of one field, driven by its schema; nothing when the namespace
-/// or the field is not served. They draw again when what they show of the
-/// settings changes ([SchemaFieldWatch]), not on every edit of the form.
 class SchemaFieldTile extends ConsumerWidget {
   const SchemaFieldTile(this.spec, {super.key});
 
@@ -116,13 +94,6 @@ class SchemaFieldTile extends ConsumerWidget {
   }
 }
 
-/// What one field's rows ([SchemaFieldView], [SecretFieldTile]) read from the
-/// settings, so they draw again when it changes and not when another field
-/// does: the field's value and layers, its error and edit state, and what
-/// the namespace says as a whole (its schema, whether it can be written or
-/// is locked); for a secret, what its row says of it (the credential it is
-/// read from, set, writable, bound). A row that comes to read more of the
-/// settings adds it here.
 @immutable
 class SchemaFieldWatch {
   factory SchemaFieldWatch(EngineSettings? settings, SchemaFieldSpec spec) {
@@ -159,13 +130,10 @@ class SchemaFieldWatch {
 
   const SchemaFieldWatch._(this.settings, this._same, this._values);
 
-  /// The settings the rows draw from (not compared).
   final EngineSettings? settings;
 
-  /// Compared with `==`.
   final List<Object?> _same;
 
-  /// Compared by content.
   final List<Object?> _values;
 
   @override
@@ -176,8 +144,6 @@ class SchemaFieldWatch {
   int get hashCode => Object.hashAll(_same);
 }
 
-/// [SchemaFieldTile] with its inputs resolved (also used by pages that read
-/// the settings themselves).
 class SchemaFieldView extends ConsumerWidget {
   const SchemaFieldView({super.key, required this.spec, required this.node, required this.settings});
 
@@ -213,7 +179,6 @@ class SchemaFieldView extends ConsumerWidget {
     final modified = layer == FieldLayer.user;
     final value = settings.valueOf(field);
     final inherited = settings.inheritedOf(field, fallback: copy.fallback);
-    // Bounds and patterns of what the control edits (an optional value's member).
     final edited = valueNodeOf(node);
     final meta = edited.meta;
 
@@ -233,7 +198,6 @@ class SchemaFieldView extends ConsumerWidget {
 
       case FieldKind.toggle:
         final on = (value ?? inherited) == true;
-        // The row and its switch alike: the toggle felt either way.
         final change = feelToggle(enabled ? (v) => unawaited(set(v)) : null);
         return MergeSemantics(
           child: EngineFieldRow(
@@ -487,9 +451,6 @@ class SchemaFieldView extends ConsumerWidget {
   }
 }
 
-/// The capsule a choice field shows (two or three choices, one of them
-/// current), or null when it gets a picker row: an unset optional choice
-/// reads 「未设置」 there instead of a capsule with nothing selected.
 ({List<(Object?, String)> options, Object? selected})? segmentOf(
   SchemaFieldSpec spec,
   SchemaNode node,
@@ -504,10 +465,6 @@ class SchemaFieldView extends ConsumerWidget {
   return matched == null ? null : (options: options, selected: matched.$1);
 }
 
-/// A write-only secret: 「已配置 / 未配置」, the sheet to replace or remove it.
-/// The local engine's DeepSeek key belongs to the app (it is pushed on every
-/// start), so a field reading `DEEPSEEK_API_KEY` there opens the app's own
-/// API Key page instead.
 class SecretFieldTile extends ConsumerWidget {
   const SecretFieldTile({super.key, required this.spec, required this.title, this.hint, required this.settings});
 
@@ -570,14 +527,8 @@ class SecretFieldTile extends ConsumerWidget {
   }
 }
 
-// ── Sections ─────────────────────────────────────────────────────────────────
 
-/// A titled group of fields (or of ready-made rows).
 @immutable
-/// One unsupported item still leaves the rest of the native form available:
-/// its title over 「在网页版编辑此项」 (wrapping, never cut), the
-/// open-external glyph where a chevron would be, the row opening the item on
-/// the web.
 class SchemaUnsupportedField extends ConsumerWidget {
   const SchemaUnsupportedField({super.key, required this.title, required this.ns});
   final String title;
@@ -592,8 +543,6 @@ class SchemaUnsupportedField extends ConsumerWidget {
   );
 }
 
-/// [sections] as settings groups. With [settings], fields the engine does not
-/// serve (or would not show) are left out, and so are groups left empty.
 List<Widget> schemaFormGroups(List<SchemaFormSection> sections, {EngineSettings? settings}) {
   bool shown(SchemaFieldSpec f) {
     if (settings == null) return true;
@@ -604,7 +553,6 @@ List<Widget> schemaFormGroups(List<SchemaFormSection> sections, {EngineSettings?
     return kind != FieldKind.hidden && kind != FieldKind.group;
   }
 
-  /// The capsule rows of a card, as what decides whether they fit inline.
   List<(String, String?, List<String>)> capsules(SchemaFormSection section) {
     if (settings == null || section.children != null) return const [];
     return [
@@ -637,8 +585,6 @@ List<Widget> schemaFormGroups(List<SchemaFormSection> sections, {EngineSettings?
   );
 }
 
-/// Stacks every capsule of a card when one of them does not fit beside its
-/// title (rows sit 16 inside the card, the card 16 inside the page).
 class _UniformCapsules extends StatelessWidget {
   const _UniformCapsules({required this.rows, required this.child});
 
@@ -660,11 +606,7 @@ class _UniformCapsules extends StatelessWidget {
   }
 }
 
-// ── Page frame ───────────────────────────────────────────────────────────────
 
-/// The frame every engine settings page shares: not connected, loading,
-/// failed and "this host has none of it" states, the host in the subtitle
-/// when it is a remote one, and a note when the settings are read-only.
 class EngineFormScaffold extends ConsumerWidget {
   const EngineFormScaffold({
     super.key,
@@ -680,7 +622,6 @@ class EngineFormScaffold extends ConsumerWidget {
   final String title;
   final String? subtitle;
 
-  /// The page shows when any of these is served.
   final List<String> namespaces;
   final List<Widget> Function(BuildContext context, EngineSettings settings) builder;
   final String? missingTitle;

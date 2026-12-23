@@ -1,5 +1,3 @@
-// AgentChannel reading sessions as feeds, against a Host made of the same node.
-// dart test test/agent_feeds_test.dart
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -106,7 +104,7 @@ void main() {
         pushed = <Object?>[];
     channel.pushes.listen((push) => pushed.addAll(texts((push as AgentEventsPush).events)));
     final attachment = await channel.attach(key);
-    host.say('three'); // before anybody could have taken the attachment in
+    host.say('three');
     expect(texts(attachment.events), ['one', 'two']);
     await settle();
     host.say('four');

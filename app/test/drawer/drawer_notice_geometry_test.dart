@@ -1,9 +1,3 @@
-// Where a notice stands while the drawer is pulled over: inside it, the
-// content's own 10 in from either side, and composerToastGap above the
-// identity bar (or the multi-select action bar over it), at any text size and
-// with a cutout on the left. With the drawer closed it keeps the theme's
-// placement, and it follows the drawer when it opens or closes under it.
-
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/drawer_view_state.dart';
 import 'package:dsh_app/state/workspaces_state.dart';
@@ -60,7 +54,6 @@ Future<ProviderContainer> _pump(WidgetTester tester, {bool open = true}) async {
   return container;
 }
 
-/// The notice's card (the SnackBar's own box includes its margin).
 Rect _notice(WidgetTester tester) =>
     tester.getRect(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first);
 
@@ -74,7 +67,6 @@ Future<void> _archiveFromMenu(WidgetTester tester) async {
   expect(find.text('已归档「给设置页加深色模式」'), findsOneWidget);
 }
 
-/// A notice with 撤销, as the drawer's own flows show one.
 ScaffoldMessengerState _showNotice(WidgetTester tester) {
   final messenger = ScaffoldMessenger.of(tester.element(find.byType(HomeShell)));
   messenger.showSnackBar(
@@ -88,8 +80,6 @@ ScaffoldMessengerState _showNotice(WidgetTester tester) {
   return messenger;
 }
 
-/// Inside the drawer with equal margins, its content's; [bar]'s top
-/// [composerToastGap] below it; nothing of [bar] under it.
 void _expectInDrawer(WidgetTester tester, Rect bar, {double inset = 0}) {
   final notice = _notice(tester);
   final drawer = _drawer(tester);
@@ -98,7 +88,6 @@ void _expectInDrawer(WidgetTester tester, Rect bar, {double inset = 0}) {
   expect(left, moreOrLessEquals(_edge, epsilon: 0.5), reason: 'left margin $left');
   expect(right, moreOrLessEquals(left, epsilon: 0.5), reason: 'margins $left / $right');
   expect(notice.right, lessThanOrEqualTo(drawer.right));
-  // The identity bar's own content (its host pill and keys) sits the same 10 in.
   expect(bar.left + _edge, moreOrLessEquals(notice.left, epsilon: 0.5));
   expect(bar.right - _edge, moreOrLessEquals(notice.right, epsilon: 0.5));
   expect(bar.top - notice.bottom, moreOrLessEquals(composerToastGap, epsilon: 0.5));
@@ -149,7 +138,6 @@ void main() {
     addTearDown(tester.view.reset);
     await _pump(tester);
     expect(_drawer(tester).width, 320 + 32);
-    // Few rows show on a phone on its side: any notice, not one row's.
     final messenger = _showNotice(tester);
     await _settle(tester);
     _expectInDrawer(tester, tester.getRect(find.byType(IdentityBar)), inset: 32);
@@ -176,7 +164,6 @@ void main() {
     _openDrawer!();
     await _settle(tester);
     _expectInDrawer(tester, tester.getRect(find.byType(IdentityBar)));
-    // A tap on the scrim pushes the drawer back.
     await tester.tapAt(Offset(view.width - 20, view.height / 2));
     await _settle(tester);
     expect(closed(), before);

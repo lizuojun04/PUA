@@ -1,4 +1,3 @@
-// Actual pinned DSH consumers, using the environment captured inside HostCore.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -22,7 +21,6 @@ assert.equal(actual.dsh, desired.dsh);
 assert.equal(actual.agents, desired.agents);
 assert.equal(paths.expandHomePath('~/中文'), join(desired.home, '中文'));
 const control = { signal: new AbortController().signal, invalidate() {} };
-// Only the optional Cordis fs service is absent. The real provider reads Node fs.
 const provider = new FileSystemSkillProvider({ get() { return undefined; } }, control, { watch: false });
 const roots = await provider.roots(desired.workspace);
 const skills = await provider.list({ cwd: desired.workspace });

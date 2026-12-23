@@ -1,7 +1,3 @@
-// dsh_client's workspace API (workspace_api.dart): wire arguments, parsing,
-// and the change feed that opens on each link generation without starting a
-// connection itself.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -95,7 +91,6 @@ class _Link implements DshMuxLink {
   Future<void> close(int code, String reason) async {}
 }
 
-// Hold the first real stat snapshot, not the read of the file's current data.
 class _HeldStatWorkspace extends MemoryWorkspace {
   _HeldStatWorkspace({required super.files, required super.modified});
 
@@ -220,7 +215,6 @@ void main() {
     final frames = <DshWorkspaceWatchFrame>[];
     final sub = client.watchWorkspace('s1', '').listen(frames.add);
     await _settle();
-    // Nobody connected: the feed doesn't either.
     expect(carrier.links, isEmpty);
 
     await client.mux.start();
@@ -238,7 +232,6 @@ void main() {
     await _settle();
     expect(frames, [isA<DshWorkspaceWatchReady>(), isA<DshWorkspaceWatchChange>()]);
 
-    // The link drops and comes back: the watch opens again, ready first.
     link.lose();
     await Future<void>.delayed(const Duration(milliseconds: 80));
     expect(carrier.links.length, 2);
@@ -350,7 +343,6 @@ void main() {
       expect(modifiedFromVersion('opaque'), isNull);
       expect(modifiedFromVersion('1:2:3:4'), isNull);
       expect(modifiedFromVersion('1:2:3:x:5'), isNull);
-      // Nonsense times are dropped.
       expect(modifiedFromVersion('1:2:3:5:5'), isNull);
     });
 

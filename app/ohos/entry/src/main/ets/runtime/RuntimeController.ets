@@ -1,4 +1,3 @@
-// Node-stop Linux tests do not replace real OH NAPI lifecycle verification.
 import hilog from '@ohos.hilog';
 import common from '@ohos.app.ability.common';
 import util from '@ohos.util';
@@ -27,14 +26,10 @@ import { agentReminderAccess, backgroundComputePermission, backgroundComputeStat
 
 type RuntimeSink = (event: Map<string, Object | null>) => void;
 const LIFECYCLE_NOTICE = '前后台状态尚未同步，本机任务可能仍在暂停或运行；正在重试。';
-// Short of Android's two minutes: the system ending a suspended app is ordinary here,
-// and a phone app is often only on screen for a moment. Long enough to outlast a start
-// that crashes.
 const HEALTHY_MS = 30000;
 
 const PROGRESS_BYTES = 512 * 1024;
 
-// Optional in-memory counts of existing calls, not CPU time or completed work.
 class IdleDiagnosticsWindow {
   readonly id: string;
   readonly startedAtMs: number;
@@ -279,7 +274,6 @@ export class RuntimeController {
 
   setBackgroundProtection(enabled: boolean): Promise<Map<string, Object | null>> {
     const revision = ++this.backgroundRevision;
-    // Revocation closes native admission before any asynchronous storage work.
     if (!enabled) this.applyTaskEnabled(false);
     this.backgroundWrite = this.backgroundWrite.then(async (): Promise<void> => {
       await this.loadBackgroundProtection();
@@ -300,7 +294,6 @@ export class RuntimeController {
     return this.backgroundWrite.then((): Promise<Map<string, Object | null>> => this.backgroundProtection());
   }
 
-  // This read and the toggle deliberately do not initialize, collect or emit.
   getIdleDiagnostics(): Map<string, Object | null> {
     return new Map<string, Object | null>([
       ['schema', 1], ['enabled', this.idleDiagnosticsEnabled], ['observedAtMs', Date.now()],
@@ -359,8 +352,6 @@ export class RuntimeController {
           hilog.info(0x3F00, 'DshRuntime', 'install %{public}s at %{public}d ms', progress.step, Date.now() - began);
           step = progress.step;
         }
-        // Dart draws one bar over unpacked bytes, as Android reports it: the per-file
-        // check before it restarted the bar, and an event per file cost the phone minutes.
         if (progress.step !== 'extract') return;
         if (reported >= 0 && progress.done < progress.total && progress.done - reported < PROGRESS_BYTES) return;
         reported = progress.done;
@@ -389,8 +380,6 @@ export class RuntimeController {
       this.comparedManifest = null; this.comparedInstalled = null; this.comparedCurrent = false;
       return false;
     }
-    // These private parsed records are read-only after acquisition. A successful
-    // installed() re-read returns a new object, even when its version is unchanged.
     if (manifest === this.comparedManifest && installed === this.comparedInstalled) return this.comparedCurrent;
     if (this.idleDiagnosticsEnabled && this.idleDiagnosticsWindow !== null) this.idleDiagnosticsWindow.manifestPairChecks++;
     let matches = false;
@@ -450,8 +439,6 @@ export class RuntimeController {
     ]);
   }
 
-  // Eligibility only: whether the system accepts a task when asked is a later answer.
-  // Asked once the engine has started; a remote-only app has no turn to keep going.
   private longTaskEligible(): boolean {
     if (this.longTaskAllowed === null) {
       this.longTaskAllowed = backgroundComputePermission(this.context.applicationInfo.accessTokenId) === 'granted';
@@ -485,7 +472,7 @@ export class RuntimeController {
   private emit(event: Map<string, Object | null>): void {
     this.sinks.forEach((sink: RuntimeSink): void => {
       try { sink(event); }
-      catch (_) { /* Observer delivery must not alter runtime operation admission or completion. */ }
+      catch (_) {  }
     });
   }
 
@@ -498,8 +485,6 @@ export class RuntimeController {
     if (RuntimeController.foreground || this.requestedStop || this.pending !== null || !this.lifecycle.synchronized() ||
         this.retiredOwners.some((owner: TransientTaskOwner): boolean => owner.cleanupPending())) return false;
     if (this.taskOwner !== null) return this.taskOwner.canPausePolling();
-    // An Ability can be destroyed while the process remains alive. There is no
-    // owner to grant CPU then; require a fresh idle ACK of that retired state.
     const acknowledged: HostLifecycleSnapshot | null = this.ownerlessIdle;
     if (acknowledged === null) return false;
     try {
@@ -523,7 +508,6 @@ export class RuntimeController {
     if (due === null) return;
     this.qualificationTimer = setTimeout((): void => {
       this.qualificationTimer = null;
-      // collect re-reads native state before either existing qualification.
       this.collect();
     }, Math.max(1, due - Date.now()));
   }
@@ -538,8 +522,6 @@ export class RuntimeController {
     }
     if (this.qualificationTimer !== null) clearTimeout(this.qualificationTimer);
     this.qualificationTimer = null;
-    // Busy background work keeps its one-second owner heartbeat. Foreground,
-    // startup and stop retain 100 ms; parked logs wait for the next collection.
     const interval: number = state.phase === 'running' && !RuntimeController.foreground && !this.requestedStop ? 1000 : 100;
     if (this.timer !== null && active && interval === this.pollIntervalMs) return;
     if (this.timer !== null) clearInterval(this.timer);
@@ -614,7 +596,6 @@ export class RuntimeController {
     if (this.runningSince === null) this.runningSince = now;
     if (now - this.runningSince < HEALTHY_MS) return;
     this.markedHealthy = true;
-    // Unconfirmed, the run just stays counted as unclean: the safe side.
     this.recovery.markHealthy(this.attempt).then((): void => this.emitStatus()).catch((): void => {});
   }
 
@@ -622,8 +603,6 @@ export class RuntimeController {
     if (state.phase !== 'running' || this.requestedStop || this.attempt === null || this.runMode !== 'normal' ||
       this.pinnedProfile || this.bootProfile === null || this.runningSince === null || Date.now() - this.runningSince < 120000) return;
     this.pinnedProfile = true;
-    // The running interval qualified this captured launch image. A later stop
-    // does not substitute a newer disk configuration into this write.
     this.lkgPin = this.lastGood.pinBooted(this.bootProfile, Date.now()).catch((): void => {
       this.logNote('上次正常配置尚未确认保存；本次运行仍可继续。');
     });
@@ -631,8 +610,6 @@ export class RuntimeController {
 
   reminderAccess(): string { return agentReminderAccess(this.context.applicationInfo.accessTokenId); }
 
-  // For the log. Notices reach the person as they are, and these name the engine's
-  // internals; what they need to know the app says itself, in their language.
   private logNote(text: string): void {
     const entry = this.logs.append(text, 'system');
     this.persistedLogs.append([entry]);
@@ -655,7 +632,6 @@ export class RuntimeController {
     }
     this.pending = 'restore'; this.startPolling();
     try {
-      // Read-only preview never initiates initialization or intent replay.
       await initialized;
       const state = nativeHostState();
       if (!(this.runMode === 'safe' && state.phase === 'running' && !this.requestedStop)) this.assertLkgStopped();
@@ -764,7 +740,6 @@ export class RuntimeController {
       const dshHome = this.paths.dshHome;
       const workspace = this.paths.workspace;
       const cache = this.context.cacheDir + '/dsh-runtime';
-      // The attachment store stops its own directory sync at HOME once Node starts.
       await this.storage.ensureDirectory(dshHome, true);
       await this.storage.ensureDirectory(this.paths.agentsHome);
       await this.storage.ensureDirectory(this.paths.outputs);
@@ -827,7 +802,6 @@ export class RuntimeController {
         await this.storage.writeTextAtomic(target, migrated.text);
         for (const key of migrated.removed) removed.push(key);
       } catch (_) {
-        // Leave startup to DSH rather than aborting if a patch file is unreadable or symlinked.
       }
     }
     if (removed.length > 0) {
@@ -839,8 +813,6 @@ export class RuntimeController {
     hilog.info(0x3F00, 'DshRuntime', 'start %{public}s at %{public}d ms', step, Date.now() - this.startBegan);
   }
 
-  // 下次启动改用独立的救援工作区索引；只在引擎停下时改，写入落盘后才算数。
-  // 标记放在运行时目录里，重置时随运行时一起清掉，和 Android 一样。
   async setWorkspaceRecovery(enabled: boolean): Promise<void> {
     if (this.pending !== null || ['starting', 'running', 'stopping'].includes(nativeHostState().phase)) {
       throw new RuntimeChannelError('runtime_not_stopped', '引擎尚未停止，未切换工作区索引。');
@@ -860,17 +832,13 @@ export class RuntimeController {
   }
 
   async reset(keep: string[], reinstall: boolean): Promise<void> {
-    // A restore cut short that can't finish must not lock out the one way past it:
-    // the committed reset drops it on reopening. Only a write in progress waits.
     if (this.pending === 'restore' || this.lkgRecovering) throw new RuntimeChannelError('ohos_lkg_pending', '配置恢复尚未完成，未提交重置。');
     if (this.pending === 'install') throw new RuntimeChannelError('reset_busy', '安装进行中，未提交重置。');
-    // Stop admission synchronously, including a loader currently awaiting I/O.
     this.resetRequested = true;
     await this.stop();
     await this.recovery.requestReset(keep, util.generateRandomUUID(), reinstall);
     try { this.emitStatus(); }
     finally {
-      // Observer delivery cannot change the acknowledged durable transaction.
       throw new RuntimeChannelError('ohos_reset_committed', '重置请求已持久保存，需重新打开应用后继续。');
     }
   }
@@ -888,8 +856,6 @@ export class RuntimeController {
   private async finishStop(): Promise<void> {
     const state = nativeHostState();
     if (['starting', 'running'].includes(state.phase)) {
-      // Linux can only be enabled through the authenticated, ready Node endpoint.
-      // Keep JS and its native join callbacks alive until that service retires.
       if (state.baseUrl !== null && state.token !== null) {
         try { await this.linux.shutdown(state.baseUrl, state.token); }
         catch (error) {

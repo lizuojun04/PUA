@@ -1,11 +1,3 @@
-// Which engine chats run on, one tap from where conversations are picked:
-// a row of capsules over the drawer's list (DSH, then the agents this Host
-// can run), and the same choice as a sheet from a new chat's options.
-//
-// ```
-//   ( 🐋 DSH ) ( ✳ Claude Agent ) ( ◎ Codex ) ( A Antigravity )  ⚙
-// ```
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -31,15 +23,11 @@ import 'agents_page.dart';
 import 'channels/agent_route_chip.dart';
 import 'channels/channel_bits.dart' show agentHasChannels;
 
-/// The engines of the active Host over the session list, from what the phone
-/// last saw there (asking the Host would start its agents to look at them).
-/// Absent when it has seen none: installing one is the Agents page's business.
 class AgentEngineBar extends ConsumerWidget {
   const AgentEngineBar({super.key, this.padding = const EdgeInsets.fromLTRB(10, 0, 4, 6), required this.onLeave});
 
   final EdgeInsets padding;
 
-  /// The drawer closes for a page pushed over it.
   final VoidCallback onLeave;
 
   @override
@@ -56,7 +44,6 @@ class AgentEngineBar extends ConsumerWidget {
       hasNativeDsh: hasNativeDsh,
     );
     if (options.isEmpty) return const SizedBox.shrink();
-    // What each is doing, asked only while the drawer is on screen.
     final live = TickerMode.valuesOf(context).enabled
         ? ref.watch(agentLiveProvider).value ?? const <AgentLiveSession>[]
         : const <AgentLiveSession>[];
@@ -71,7 +58,6 @@ class AgentEngineBar extends ConsumerWidget {
       onLeave();
     }
 
-    // The chosen agent's chat is on screen and has its detection already.
     final chosen = choice == null
         ? null
         : ref.watch(agentBackendsProvider.select((s) => s.value?.backends.where((b) => b.id == choice).firstOrNull));
@@ -96,7 +82,6 @@ class AgentEngineBar extends ConsumerWidget {
                           label: option.label,
                           selected: choice == option.backendId,
                           tone: option.backendId == null ? null : toneOf(option.backendId!),
-                          // Signing in first; that page chooses it once it can run.
                           onTap: () => option.signInMissing && option.backendId != null
                               ? push(AgentSignInPage.route(option.backendId!, choose: true))
                               : unawaited(ref.read(agentBackendChoiceProvider.notifier).select(option.backendId)),
@@ -125,12 +110,9 @@ class AgentEngineBar extends ConsumerWidget {
   }
 }
 
-/// The drawer's quiet filter capsule (CapsuleChoiceChip) with an agent's mark.
 class _EngineCapsule extends StatelessWidget {
   const _EngineCapsule({required this.id, required this.label, required this.selected, required this.onTap, this.tone});
 
-  /// A session of it is working ([StatusTone.busy]) or waits for an answer
-  /// ([StatusTone.warn]): a dot after its name.
   final StatusTone? tone;
 
   final String id;
@@ -185,8 +167,6 @@ class _EngineCapsule extends StatelessWidget {
   }
 }
 
-/// The same choice from a new chat: the host sheet's 「Agent 引擎」 group on
-/// its own.
 Future<void> showAgentEngineSheet(BuildContext context) => showAppSheet<void>(
   context,
   isScrollControlled: true,

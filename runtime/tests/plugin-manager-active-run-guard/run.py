@@ -180,7 +180,6 @@ def main_case(mode):
     while (current:=same_process(row)) is not None:
      if current['state']=='Z':reap_known(row['pid'])
      elif time.monotonic()>=deadline:
-      # Only this fixture's PID with its original /proc start identity.
       os.kill(row['pid'],signal.SIGKILL)
      if time.monotonic()>=deadline+5:raise RuntimeError('owned PM did not exit during cleanup')
      time.sleep(.02)

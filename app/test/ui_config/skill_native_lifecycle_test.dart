@@ -380,7 +380,6 @@ void main() {
       );
     }
     expect(RuntimeStatus.fromMap({'phase': 'running', 'managedSkillGeneration': 9}).managedSkillGeneration, 9);
-    // Other runtime/RPC readiness semantics do not depend on this private grant.
     expect(
       const RuntimeStatus(phase: RuntimePhase.running, baseUrl: 'http://fixture', token: 'fixture').isRunning,
       isTrue,

@@ -1,8 +1,3 @@
-// The home screen's frame on tablets and foldables:
-// the conversation list as a rail or a sidebar on the left, the chat in the
-// middle, 对话详情 as a column on the right (DSH Web's AppFrame, `push`
-// presentation: the chat gives way, the panel's left edge moves with it).
-
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -14,11 +9,6 @@ import '../../theme/backdrop_frame.dart';
 import '../../theme/theme.dart';
 import 'adaptive_layout.dart';
 
-/// The resolved [AdaptiveLayout] for everything under the home frame.
-///
-/// The chat header reads it to drop its ≡ key next to the rail, to name what
-/// ≡ does, and to show the corner key that brings a folded panel back; 对话详情
-/// reads it to choose page, sheet or panel.
 class AdaptiveChrome extends InheritedWidget {
   const AdaptiveChrome({super.key, required this.layout, this.onOpenQuickPanel, required super.child});
 
@@ -27,14 +17,11 @@ class AdaptiveChrome extends InheritedWidget {
 
   static AdaptiveChrome? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AdaptiveChrome>();
 
-  /// The layout without listening (for a tap handler).
   static AdaptiveLayout? layoutOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<AdaptiveChrome>()?.layout;
 
-  /// The chat header draws its ≡ key (the rail carries its own).
   bool get showsMenuKey => layout.left != LeftPane.rail;
 
-  /// What the ≡ key says it does.
   String get menuTooltip => menuTooltipFor(layout);
 
   static String menuTooltipFor(AdaptiveLayout layout) => switch (layout.menuAction) {
@@ -43,7 +30,6 @@ class AdaptiveChrome extends InheritedWidget {
     MenuAction.overlay => appL10n.shellChatList,
   };
 
-  /// The chat header shows the key that unfolds 对话详情 again.
   bool get showsPanelKey => layout.panelAvailable && !layout.panelShown;
 
   @override
@@ -51,28 +37,6 @@ class AdaptiveChrome extends InheritedWidget {
       oldWidget.layout != layout || oldWidget.onOpenQuickPanel != onOpenQuickPanel;
 }
 
-/// Lays out the home screen by [layout]:
-///
-/// ```
-/// compact / medium   ┌──────────── body ────────────┐
-///
-/// expanded           ┌ rail ┬──── body ────┬ panel ┐   (panel shown)
-///                    ┌── sidebar ──┬──── body ────┐    (room for the list)
-/// ```
-///
-/// - Columns move on one curve when the person folds or unfolds one (the
-///   chat's edges travel with the sidebar's and the panel's); a new window
-///   size or class snaps instead.
-/// - Each column sees itself as the window ([MediaQuery] size and insets):
-///   the system insets belong to the rail, the sidebar and the panel at
-///   their edge; the chat is set in from them instead (the larger side inset
-///   on both sides on a phone, see [sideInsetFor]) and sees none, and
-///   [BackdropFrame] tells its veils where the column sits in the one page
-///   backdrop painted behind all of them.
-/// - The body keeps its element across every change (rotation, unfolding),
-///   so the chat keeps its scroll position and draft.
-/// - The panel is a flat column on the page (not a card), set off from the
-///   chat by a hairline. The sidebar keeps the drawer's own glass.
 class AdaptiveScaffold extends StatefulWidget {
   const AdaptiveScaffold({
     super.key,
@@ -88,20 +52,14 @@ class AdaptiveScaffold extends StatefulWidget {
   final AdaptiveLayout layout;
   final VoidCallback? onOpenQuickPanel;
 
-  /// The chat.
   final Widget body;
 
-  /// The persistent conversation list ([LeftPane.sidebar]).
   final Widget? sidebar;
 
-  /// The folded list ([LeftPane.rail]).
   final Widget? rail;
 
-  /// 对话详情 in panel form, for the open conversation (null without one).
-  /// The last one is kept while it slides away.
   final Widget? panel;
 
-  /// False snaps every change (stored choices arriving at launch).
   final bool animate;
 
   @override
@@ -109,15 +67,12 @@ class AdaptiveScaffold extends StatefulWidget {
 }
 
 class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProviderStateMixin {
-  /// 0 = rail, 1 = sidebar.
   late final AnimationController _side = AnimationController(vsync: this);
 
-  /// 0 = panel away, 1 = panel shown.
   late final AnimationController _panel = AnimationController(vsync: this);
 
   AdaptiveLayout? _last;
 
-  /// While the panel slides away it keeps its width and content.
   double _panelWidth = 0;
   Widget? _panelChild;
 
@@ -125,7 +80,6 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProvider
   void initState() {
     super.initState();
     _panel.addStatusListener((status) {
-      // Gone for good: let the content go (its tab is in the shared state).
       if (status == AnimationStatus.dismissed && !widget.layout.panelShown) {
         setState(() => _panelChild = widget.panel);
       }
@@ -153,8 +107,6 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProvider
         last.windowClass != layout.windowClass ||
         !layout.isExpanded;
     if (snap) {
-      // Children are built after this, in the same frame: they see the new
-      // values directly.
       _side.value = side;
       _panel.value = panel;
       if (!layout.panelShown) _panelChild = widget.panel;
@@ -197,16 +149,11 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProvider
     final side = _side.value;
     final shown = _panel.value;
 
-    // No rail: the desktop window's sidebar stands outside, the chat starts at the edge.
     final railExtent = widget.rail == null ? 0.0 : AdaptiveMetrics.railWidth + inset.left;
     final sidebarExtent = AdaptiveMetrics.sidebarWidth + inset.left;
     final leftExtent = expanded ? lerpDouble(railExtent, sidebarExtent, side)! : 0.0;
     final panelFull = _panelWidth + inset.right;
     final panelExtent = expanded && _panelChild != null ? panelFull * shown : 0.0;
-    // The chat keeps clear of the system insets at its edges: on a phone
-    // (on its side) the larger one on both sides (`side_insets.dart`), on a
-    // wide window the rail or sidebar takes the left one and the panel, or
-    // the chat itself, the right one.
     final mirrored = expanded ? 0.0 : sideInsetFor(inset);
     final chatLeft = expanded ? leftExtent : mirrored;
     final chatRight = expanded ? math.max(panelExtent, inset.right) : mirrored;
@@ -215,7 +162,6 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProvider
     return Stack(
       fit: StackFit.expand,
       children: [
-        // The chat. Always the first child, always the same subtree.
         Positioned(
           left: chatLeft,
           top: 0,
@@ -231,7 +177,6 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProvider
             child: widget.body,
           ),
         ),
-        // 对话详情: full width while it slides, its left edge with the chat's.
         Positioned(
           left: window.width - panelExtent,
           top: 0,
@@ -247,7 +192,6 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProvider
                   child: _panelChild!,
                 ),
         ),
-        // The rail fades as the sidebar slides over it.
         Positioned(
           left: 0,
           top: 0,
@@ -293,8 +237,6 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> with TickerProvider
   }
 }
 
-/// One column: its own [MediaQuery] (size, and the system insets only on the
-/// window edges it touches) and its place in the backdrop.
 class _Column extends StatelessWidget {
   const _Column({
     required this.media,
@@ -321,8 +263,6 @@ class _Column extends StatelessWidget {
   );
 }
 
-/// The panel: a hairline on its left edge, its content clear of the right
-/// inset (the navigation bar of a landscape tablet), which shows the page.
 class _PanelColumn extends StatelessWidget {
   const _PanelColumn({
     required this.media,
@@ -374,8 +314,6 @@ class _PanelColumn extends StatelessWidget {
   }
 }
 
-/// [media] for a column [width] wide that touches the window's left / right
-/// edge or not: insets on a side it doesn't touch belong to its neighbour.
 MediaQueryData columnMedia(
   MediaQueryData media, {
   required double width,

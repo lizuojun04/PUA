@@ -33,15 +33,8 @@ import io.github.ccch1mneyyy.dsh_app.runtime.DshService
 import io.github.ccch1mneyyy.dsh_app.runtime.VendorSettings
 import io.github.ccch1mneyyy.dsh_app.theme.ThemeAccent
 
-/** Decision for a null (idle) update while an island notification may be active. */
 internal enum class LiveNullAction { CANCEL_NOW, HOLD }
 
-/**
- * Pure decision for null updates: when an active [LiveContent.Kind.RUNNING] session leaves the run
- * list while Dart's 1.5s `doneHold` is pending, hold briefly so the island updates seamlessly into
- * `done`/`failed` instead of vanishing and reappearing. Disabled, explicit clear, non-running
- * states, or hold expiry cancel immediately.
- */
 internal fun decideNullTransition(
     permitted: Boolean,
     explicitClear: Boolean,
@@ -52,7 +45,6 @@ internal fun decideNullTransition(
     return if (currentShown?.kind == LiveContent.Kind.RUNNING) LiveNullAction.HOLD else LiveNullAction.CANCEL_NOW
 }
 
-/** Pure throttle wait calculation between consecutive live notification posts. */
 internal fun throttleDelayMs(
     lastPostedAtMs: Long,
     nowMs: Long,
@@ -60,7 +52,6 @@ internal fun throttleDelayMs(
     immediate: Boolean = false,
 ): Long = if (immediate) 0L else (lastPostedAtMs + minGapMs - nowMs).coerceAtLeast(0L)
 
-/** Pure capability/permission snapshot returned by `liveStatus`. */
 internal data class LiveStatusSnapshot(
     val supported: Boolean,
     val allowed: Boolean,
@@ -127,10 +118,6 @@ internal fun computeLiveStatus(
     )
 }
 
-/**
- * Pure island-support calculation for phone control's 「用系统灵动岛显示」 switch.
- * Never hardcode-excludes Pixel, Samsung One UI 8+, or Global vivo OriginOS 6 when [canPromote] is true.
- */
 internal fun computeIslandSupport(
     vendor: String?,
     canPromote: Boolean,
@@ -143,7 +130,6 @@ internal fun computeIslandSupport(
     return hasIsland to shows
 }
 
-/** Builds the unified Wire Contract B + legacy approval action event payload. */
 internal fun buildApprovalActionPayload(
     host: String,
     group: String,
@@ -162,11 +148,9 @@ internal fun buildApprovalActionPayload(
     "decision" to decision,
 )
 
-/** Header subText badge (`"+N"`) for concurrent runs/pending items when unlocked. */
 internal fun liveBadgeSubText(badgeCount: Int, locked: Boolean): String? =
     if (!locked && badgeCount > 0) "+$badgeCount" else null
 
-/** Formats expanded [Notification.BigTextStyle] body with `"+N"` badge when unlocked and non-duplicate. */
 internal fun formatLiveExpandedBody(
     bodyText: String,
     badgeCount: Int,
@@ -180,33 +164,14 @@ internal fun formatLiveExpandedBody(
     return "$bodyText · $badge"
 }
 
-/**
- * The live activity: one ongoing notification (channel [CHANNEL], id [ID]) while DSH works, waits
- * on the person or drives the phone, asking Android 16 to promote it to a Live Update: the status
- * bar chip, the top of the shade, the lock screen. HyperOS 3.1+, ColorOS 16, MagicOS 10, Pixel,
- * One UI 8+, and QPR1+ Global OriginOS draw promoted notifications in their islands/chips;
- * HyperOS's focus template rides along where SystemUI takes it ([XiaomiFocus]).
- *
- * Posted only where it is more than one more ongoing notification: promotion allowed for this app
- * (`canPostPromotedNotifications`, Android 16 QPR1+), or HyperOS taking the focus template.
- *
- * Promotion checks the notification and the `POST_PROMOTED_NOTIFICATIONS` permission, not the
- * target SDK, so targetSdk 28 is no obstacle; [EXTRA_REQUEST_PROMOTED_ONGOING] and
- * [ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS] are kept as string literals so SDK 36.0/36.1
- * differences never break compilation. Updates run on one background thread, at most one post per
- * [MIN_GAP_MS] (NotificationManager drops bursts); a running turn briefly holds for [RESULT_HOLD_MS]
- * on idle transitions so `done`/`failed` updates in place without flicker.
- */
 object LiveActivity {
     private const val TAG = "DshLive"
 
     const val CHANNEL = "dsh-live"
     const val ID = 3083
 
-    /** `Notification.EXTRA_REQUEST_PROMOTED_ONGOING` (string literal for SDK 36.0/36.1 compatibility). */
     const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
 
-    /** `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS` (string literal). */
     const val ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS = "android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS"
 
     const val ACTION_LIVE_STOP = "io.github.ccch1mneyyy.dsh_app.LIVE_STOP"
@@ -223,7 +188,6 @@ object LiveActivity {
     private const val PORTRAIT_DP = 64
     private const val ISLAND_TTL_MS = 60_000L
 
-    /** Vendors whose SystemUI draws promoted notifications in a hardware island even before promotion is toggled on. */
     internal val ISLAND_VENDORS = setOf(VendorSettings.XIAOMI, VendorSettings.OPPO, VendorSettings.HONOR)
 
     private data class RenderKey(
@@ -241,10 +205,8 @@ object LiveActivity {
     @Volatile private var forceNext = false
     @Volatile private var lastPromotable: Boolean? = null
 
-    // Live thread only.
     private var shown: LiveContent? = null
     private var shownKey: RenderKey? = null
-    /** Unknown at start: a post of an earlier process may still be up. */
     private var posted = true
     private var postedAt = 0L
     private var holdScheduled = false
@@ -253,7 +215,6 @@ object LiveActivity {
     private var portraitKey: String? = null
     private var portrait: Bitmap? = null
 
-    // Shared across main (BroadcastReceiver) and live thread.
     private val approvalLock = Any()
     private var pendingApprovalId: String? = null
     private var approvalTimeout: Runnable? = null
@@ -261,15 +222,12 @@ object LiveActivity {
     private val unlockLock = Any()
     private var unlockReceiver: BroadcastReceiver? = null
 
-    /** The app DSH works in and its icon as the island shows it (the floating bar found it; [setPhoneIcon]). */
     @Volatile private var phoneIcon: Pair<String, Bitmap>? = null
 
-    /** Whether the phone's own island shows the live activity; null until checked ([islandShows]). */
     @Volatile private var island: Boolean? = null
     @Volatile private var islandAt = 0L
     @Volatile private var islandChecking = false
 
-    /** Told (on the live thread) when [islandShows] changes. */
     @Volatile var islandListener: (() -> Unit)? = null
 
     private val applyNow = Runnable { apply() }
@@ -282,11 +240,6 @@ object LiveActivity {
         apply()
     }
 
-    /**
-     * Dart's part: whether the live activity is on ([enabled], kept for phone control while no
-     * engine runs), the pet pack the pictures come from, what the agent is doing (null: nothing),
-     * and [forceRefresh] (invalidates caches and reposts immediately even if content matches).
-     */
     fun update(
         context: Context,
         enabled: Boolean,
@@ -307,7 +260,6 @@ object LiveActivity {
         refresh(ctx, immediate = forceRefresh)
     }
 
-    /** Explicitly clears any active live notification immediately without waiting for [RESULT_HOLD_MS]. */
     fun clear(context: Context) {
         attach(context)
         this.agent = null
@@ -316,23 +268,17 @@ object LiveActivity {
         handler.post { apply(explicitClear = true) }
     }
 
-    /**
-     * A brought pet's files changed (imported again, removed): its cached portrait is stale though
-     * its id isn't. Drawn again from the files, and a post showing it is redone. Any thread.
-     */
     fun forgetPack(context: Context, pack: String) {
         val ctx = attach(context)
         handler.post {
             if (portraitKey?.startsWith("$pack/") != true) return@post
             portraitKey = null
             portrait = null
-            // The post carries the old picture; the same content would not be posted again.
             shownKey = null
             refresh(ctx)
         }
     }
 
-    /** Something it shows changed: post the latest within [MIN_GAP_MS] of the last post (or now if [immediate]). Any thread. */
     fun refresh(context: Context, immediate: Boolean = false) {
         attach(context)
         handler.removeCallbacks(applyNow)
@@ -340,11 +286,6 @@ object LiveActivity {
         handler.postDelayed(applyNow, wait)
     }
 
-    /**
-     * What the person's phone offers, including channel health, Focus readiness, backend, and last
-     * `hasPromotableCharacteristics()` diagnostic. Pass [fresh] = true when returning from settings
-     * to bypass the 60s HyperOS binder cache. Call off the main thread.
-     */
     fun status(context: Context, fresh: Boolean = false): Map<String, Any?> {
         val ctx = attach(context)
         if (fresh) {
@@ -370,10 +311,6 @@ object LiveActivity {
         ).toMap()
     }
 
-    /**
-     * The phone's own island / promoted chip shows the live activity now. Read from a cache any
-     * thread may use; checked again on the live thread when stale, [islandListener] hearing a change.
-     */
     fun islandShows(context: Context): Boolean {
         val ctx = attach(context)
         if ((island == null || SystemClock.elapsedRealtime() - islandAt > ISLAND_TTL_MS) && !islandChecking) {
@@ -383,10 +320,6 @@ object LiveActivity {
         return island == true
     }
 
-    /**
-     * For the phone-control settings page: `vendor` (this phone has an island or promoted chip the
-     * live activity can use) and `shows` (it does now). Call off the main thread.
-     */
     fun islandSupport(context: Context): Map<String, Any?> {
         val ctx = attach(context)
         val canPost = canPromote(ctx)
@@ -423,10 +356,6 @@ object LiveActivity {
         }
     }
 
-    /**
-     * The icon of the app DSH works in ([label]), as the floating bar draws it: a rounded square,
-     * for the island. Any thread; drawn once per app.
-     */
     fun setPhoneIcon(context: Context, label: String, icon: Drawable) {
         if (phoneIcon?.first == label) return
         val ctx = attach(context)
@@ -440,11 +369,9 @@ object LiveActivity {
         refresh(ctx)
     }
 
-    /** The system page with this app's 「实时活动」 switch (Android 16 QPR1+); check it resolves. */
     fun settingsIntent(context: Context): Intent =
         Intent(ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
-    /** Direct channel settings intent when `dsh-live` itself is silenced/minimized while notifications are on. */
     fun blockedChannelSettingsIntent(context: Context): Intent? {
         val ctx = attach(context)
         val manager = nm(ctx)
@@ -456,7 +383,6 @@ object LiveActivity {
             .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
     }
 
-    /** Handles a Stop button tap from the running live activity (BroadcastReceiver on main thread). */
     fun receiveStop(context: Context, intent: Intent) {
         attach(context)
         val host = intent.getStringExtra("host")?.takeIf { it.isNotEmpty() } ?: return
@@ -464,7 +390,6 @@ object LiveActivity {
         NotifyPlugin.emitLiveStop(host, sessionId)
     }
 
-    /** Handles an Approve / Decline button tap from the waiting live activity (BroadcastReceiver on main thread). */
     fun receiveApproval(context: Context, intent: Intent) {
         val ctx = attach(context)
         val host = intent.getStringExtra("host")?.takeIf { it.isNotEmpty() } ?: return
@@ -475,7 +400,6 @@ object LiveActivity {
         val group = intent.getStringExtra("group")?.takeIf { it.isNotEmpty() }
             ?: LiveContent.groupFor(host, sessionId)
         if (isLocked(ctx)) {
-            // Pre-API 31 actions cannot enforce unlock: repost without buttons until unlock.
             forceNext = true
             refresh(ctx, immediate = true)
             return
@@ -510,7 +434,6 @@ object LiveActivity {
         handler.postDelayed(timeout, APPROVAL_TIMEOUT_MS)
     }
 
-    /** Clears in-flight approval state when Dart finishes answering [requestId]. Any thread. */
     fun clearApprovalIfMatches(context: Context, requestId: String) {
         var cleared = false
         synchronized(approvalLock) {
@@ -524,7 +447,6 @@ object LiveActivity {
         if (cleared) refresh(context, immediate = true)
     }
 
-    /** Refreshes `dsh-live` channel name/description if it already exists (no-op on unsupported devices). */
     fun refreshChannelIfExists(context: Context, localeOverride: String? = null) {
         val ctx = attach(context)
         val manager = nm(ctx)
@@ -533,7 +455,6 @@ object LiveActivity {
         }
     }
 
-    /** Creates `dsh-live` or updates its localized label/description when changed or [forceUpdate] is true. */
     fun ensureChannel(
         ctx: Context,
         nm: NotificationManager = nm(ctx),
@@ -550,9 +471,6 @@ object LiveActivity {
         ) {
             return
         }
-        // Default importance keeps its status bar icon where nothing promotes it (HyperOS's focus
-        // path); it never makes a sound: an update is not news. Re-calling createNotificationChannel
-        // refreshes name/description while preserving user-controlled importance and mute settings.
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, expectedName, NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = expectedDesc
@@ -577,7 +495,6 @@ object LiveActivity {
         (ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
     }.getOrDefault(false)
 
-    /** Notifications are allowed and the live channel is above 最低 (a minimum-importance channel is never promoted to the island). */
     private fun posts(ctx: Context): Boolean = runCatching {
         val nm = nm(ctx)
         nm.areNotificationsEnabled() &&
@@ -668,7 +585,6 @@ object LiveActivity {
             phoneSince = System.currentTimeMillis()
         }
         val title = AppStrings.get(ctx, R.string.phone_running)
-        // 「微信 · 点「发送」」: the line without its 「DSH 正在操作 · 」, after the app.
         val line = task.line?.let {
             StatusLines(AppStrings.get(ctx, R.string.phone_waived_status), AppStrings.get(ctx, R.string.phone_acting)).parse(it).text
         }
@@ -698,7 +614,6 @@ object LiveActivity {
     ) {
         val nm = nm(ctx)
         ensureChannel(ctx, nm, localeOverride = c.locale)
-        // Phone control shows the app DSH works in; otherwise the pet doing what the activity says.
         val picture = c.iconApp?.let { app -> phoneIcon?.takeIf { it.first == app }?.second }
             ?: c.packId?.let { portraitOf(ctx, it, c.mood) }
         val bodyText = if (processingApproval) {
@@ -751,7 +666,6 @@ object LiveActivity {
 
         when {
             c.kind == LiveContent.Kind.PHONE && c.phoneTaskId != null -> {
-                // 暂停 / 继续 first, as on the floating bar; 停止 after it.
                 val pause = PendingIntent.getService(
                     ctx, ID + 1, DshService.phonePauseIntent(ctx, c.phoneTaskId, !c.phonePaused),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -797,7 +711,6 @@ object LiveActivity {
         nm.notify(ID, notification)
     }
 
-    /** The lock screen's version when it hides sensitive content: no title, no line. */
     private fun publicVersion(ctx: Context, c: LiveContent, color: Int): Notification {
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_dsh)
@@ -810,7 +723,6 @@ object LiveActivity {
     }
 
     private fun openIntent(ctx: Context, c: LiveContent): PendingIntent {
-        // Phone control: 回到 PUA, pausing a task on the person's own screen first.
         if (c.kind == LiveContent.Kind.PHONE && c.phoneTaskId != null) {
             return PendingIntent.getService(ctx, ID + 2, DshService.phoneBackIntent(ctx, c.phoneTaskId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
@@ -891,7 +803,6 @@ object LiveActivity {
         runCatching { ctx.applicationContext.unregisterReceiver(receiver) }
     }
 
-    /** The pet doing what the activity says, in the shade and in HyperOS's island. */
     private fun portraitOf(ctx: Context, pack: String, mood: String): Bitmap? {
         val key = "$pack/$mood"
         if (key == portraitKey) return portrait

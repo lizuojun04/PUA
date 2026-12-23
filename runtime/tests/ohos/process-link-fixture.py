@@ -63,8 +63,6 @@ def main():
                     if workspace not in destination.parent.resolve(strict=True).parents and destination.parent != workspace:
                         raise ValueError("destination escaped owned fixture workspace")
                     if operation == "symlink":
-                        # Target bytes are input, including dangling paths or a
-                        # dependency prefix. Never follow or modify that target.
                         os.symlink(value["source"], destination)
                         record["target"] = os.readlink(destination)
                     else:

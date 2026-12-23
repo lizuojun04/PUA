@@ -45,7 +45,7 @@ class _KeyHandoff:
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *_args):
-                pass  # Neither request headers nor the one-use token are logged.
+                pass
 
             def do_POST(self):
                 claim_hash = hashlib.sha256(
@@ -57,8 +57,6 @@ class _KeyHandoff:
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
-                # HTTPServer handles requests serially. Consume before writing:
-                # even a failed response must never make the key claimable twice.
                 owner.consumed = True
                 body = json.dumps({"runId": owner.run_id, "key": owner._key}).encode("utf-8")
                 owner._key = ""
@@ -89,7 +87,7 @@ class _KeyHandoff:
                 super().close_request(request)
 
             def handle_error(self, *_args):
-                pass  # A failed local handoff is reported without request data.
+                pass
 
         self.server = Server(("127.0.0.1", 0), Handler)
         self.server.timeout = 0.2
@@ -104,7 +102,6 @@ class _KeyHandoff:
             finally:
                 self._key = ""
                 self.done.set()
-                # Keep the host port reserved until its adb reverse is removed.
         self.thread = threading.Thread(target=serve, daemon=True)
         self.thread.start()
 
@@ -183,8 +180,6 @@ def main() -> int:
                               check=check, env=env, timeout=timeout, cwd=cwd, **stdin)
 
     def shell(parts: list[str]) -> list[str]:
-        # adb joins remote arguments without quoting; quote for Android's shell,
-        # not for the host shell. -T keeps stdout/stderr and the remote exit code.
         return adb + ["shell", "-T", shlex.join(parts)]
 
     def safe(value: object) -> str:
@@ -199,7 +194,6 @@ def main() -> int:
         if "shell_v2" not in features.stdout.decode("utf-8", errors="replace").replace(",", " ").split():
             print("ENV_UNAVAILABLE: adb shell_v2 is required for reliable artifact exit status", file=sys.stderr)
             return 2
-        # install -R checks the whole device, not only the selected profile.
         installed = command(shell(["pm", "list", "packages", "--user", "all", PACKAGE]))
     except (TimeoutError, subprocess.TimeoutExpired):
         print("INCOMPLETE: setup exceeded the remaining run deadline", file=sys.stderr)
@@ -281,19 +275,13 @@ def main() -> int:
                     elif not current:
                         reverse_state = "already_absent"
                     elif current[0][2] != reverse_port:
-                        # This run created port -> port. Another local endpoint
-                        # now owns the remote port; do not remove its mapping.
                         reverse_state = "replaced_left_untouched"
                     else:
-                        # adb has no conditional remove. This check cannot close
-                        # the read/remove race or identify an identical rebind.
                         removed = cleanup_command(
                             "remove-key-reverse", adb + ["reverse", "--remove", reverse_port])
                         if removed is not None and removed.returncode == 0:
                             reverse_state = "removed"
         elif reverse_state == "pending":
-            # A timeout/error does not establish ownership. A competing client
-            # may have won --no-rebind; keep the port for explicit recovery.
             reverse_state = "unresolved"
             cleanup_errors.append("key_reverse_creation_unresolved: " + reverse_port)
         if key_handoff is not None:
@@ -308,9 +296,6 @@ def main() -> int:
     log_path = output / "launcher.log"
     try:
         remaining()
-        # Build once, then record an explicit no-replace installation result.
-        # Flutter's prebuilt run may install again; it is entered only after we
-        # own the initial installation, never merely because pm later sees it.
         build = command([
             flutter, "build", "apk", "--debug", "--flavor", args.flavor,
             "-t", "tool/companion_agent_a3.dart",
@@ -324,8 +309,6 @@ def main() -> int:
         if not apk.is_file():
             raise RuntimeError("Expected side-build APK was not produced")
         installation_state = "unconfirmed"
-        # Modern pm replaces by default; omitting -r is not enough. -R is the
-        # explicit no-replace option. An unsupported option must fail closed.
         install = command(adb + ["install", "-R", "-t", "--user", android_user, str(apk)], check=False)
         install_confirmed = (install.returncode == 0
                              and "Success" in install.stdout.decode("utf-8", errors="replace").splitlines())
@@ -393,8 +376,6 @@ def main() -> int:
                         raise RuntimeError("Cannot establish existing reverse mappings")
                     if any(row[1] == port for row in rows):
                         raise RuntimeError("Key reverse port already exists; left untouched")
-                    # Register before dispatch: a timed-out adb client may have
-                    # installed a listener, but does not prove that we own it.
                     reverse_port = port
                     reverse_state = "pending"
                     command(adb + ["reverse", "--no-rebind", port, port], limit=5)
@@ -406,8 +387,6 @@ def main() -> int:
                     script = ("umask 077; cat > " + shlex.quote(temporary)
                               + " && chmod 600 " + shlex.quote(temporary)
                               + " && mv " + shlex.quote(temporary) + " " + shlex.quote(str(candidate)))
-                    # The file contains only a public commitment to the target's
-                    # secret. Sending that commitment cannot claim the key.
                     command(run_as(["sh", "-c", script]), data=payload, limit=5)
                     configuration_delivered = True
                 for marker in ("A3_STARTED:", "A3_FINISHED:"):
@@ -430,8 +409,6 @@ def main() -> int:
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, subprocess.SubprocessError) as error:
         failure = safe(error)
 
-    # A cancelled/failed target has not received Dart's Stop merely because this
-    # output loop ended. Stop it before any potentially blocking artifact read.
     if key_handoff is not None:
         key_handoff.stopping.set()
     if owned_install and process is not None and finished is None:
@@ -441,8 +418,6 @@ def main() -> int:
         target_stopped = stopped is not None and stopped.returncode == 0
     finish_handoff()
 
-    # Collection shares the original deadline, including after a target error.
-    # A failed remote cat never becomes a local artifact, even if stdout is nonempty.
     try:
         result = finished or started
         if result is not None:
@@ -482,8 +457,6 @@ def main() -> int:
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, subprocess.SubprocessError) as error:
         failure = failure or safe(error)
     finally:
-        # Keep the only device copies when collection failed. Still stop the app
-        # and remove any unread credential bootstrap; never erase results to hide a failure.
         recovery_required = (installation_state == "unconfirmed"
                              or (owned_install and config_path is not None
                                  and (bool(missing_results) or not summary_validated)))
@@ -509,8 +482,6 @@ def main() -> int:
                     continue
             if process.poll() is None:
                 cleanup_errors.append("flutter_process_did_not_stop")
-        # Absence at preflight is not ownership. Only a confirmed no-replace
-        # install by this run authorizes touching this user's side-build data.
         if owned_install:
             installed = cleanup_command("check-package", shell([
                 "pm", "list", "packages", "--user", android_user, PACKAGE,

@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -20,20 +19,6 @@ import 'message_selection.dart';
 import 'quote_chip.dart';
 import 'theme_role_tag.dart';
 
-/// 用户消息:**右对齐的软气泡**,比页面深一档,像"按进去"的。
-///
-/// 禁配:气泡底上只用主文字 / 次级文字;三级文字(4.32)与主色(4.22)
-/// 不过 AA。
-///
-/// 长按气泡里的字就地选字([MessageSelection])，可直接「编辑后重发」([onEdit])；
-/// 选区上的「更多」打开完整菜单。
-///
-/// 以引用块开头的消息(引用追问),引文画在气泡顶部([BubbleQuote]),
-/// 下面是正文;复制、选择文字、编辑拿到的仍是发出去的原文。
-///
-/// 可识别的凭据(API Key、令牌、私钥、地址里的密码)只在屏幕上遮挡
-/// ([SecretText]);复制、选择文字、编辑拿到的都是原文。已发送的消息每段
-/// 带眼睛可以显示,乐观气泡只遮挡。
 class UserBubble extends StatelessWidget {
   const UserBubble({
     super.key,
@@ -52,35 +37,24 @@ class UserBubble extends StatelessWidget {
 
   final String text;
 
-  /// Durable transcript item; null for optimistic pending bubbles or standalone previews.
   final UserChatItem? item;
 
-  /// Images and file cards, shown right-aligned above the bubble (附件不塞进
-  /// 气泡里)。
   final Widget? attachments;
 
-  /// 非空 = 乐观气泡(还没被 DSH 回显),显示在气泡下方("发送中" / "排队中")。
   final String? pendingLabel;
   final IconData pendingIcon;
 
-  /// Small text actions after the pending label ("改为插话", "撤回").
   final List<(String, VoidCallback)> pendingActions;
 
-  /// "编辑后重发" in the selection toolbar and the full menu. Optimistic
-  /// bubbles leave it out; they have "撤回" instead.
   final VoidCallback? onEdit;
 
-  /// "引用" in the long-press menu (and in 选择文字); null leaves it out.
   final VoidCallback? onBranch;
   final ValueChanged<String>? onQuote;
 
-  /// A tap on the bubble (its text or its padding); the list opens [stamp].
   final VoidCallback? onTap;
 
-  /// The line under the bubble that a tap opens (when it was sent).
   final Widget? stamp;
 
-  /// What the bubble shows: a generation request without its header.
   String get _shown => GenerateHeader.parse(text)?.description ?? text;
 
   Future<void> _menu(BuildContext context) async {
@@ -88,8 +62,6 @@ class UserBubble extends StatelessWidget {
     final onQuote = this.onQuote;
     final action = await showMessageMenu(
       context,
-      // 菜单顶部的预览也是显示,同样遮挡;预览会把 `**` 当粗体删掉,
-      // 所以这里用 •。
       text: maskSecrets(_shown, mark: '•'),
       extra: item == null ? const [] : nativeUserMessageMenuGroups(context, item!, text: _shown),
       actions: [
@@ -109,9 +81,8 @@ class UserBubble extends StatelessWidget {
       case MessageAction.edit:
         onEdit?.call();
       case MessageAction.quote:
-        // The message's own words: an earlier quote it opened with stays out.
         onQuote?.call(splitQuote(_shown).body);
-      case MessageAction.share || MessageAction.readAloud || MessageAction.secondLook || MessageAction.regenerate:
+      case MessageAction.share || MessageAction.readAloud || MessageAction.regenerate:
         break;
       case MessageAction.branch:
         onBranch?.call();
@@ -131,22 +102,16 @@ class UserBubble extends StatelessWidget {
       _ => surfaces.onUserBubble,
     };
     final style = AppType.chatBody(context, color: textColor);
-    // A generation request (generation mode's parameter header on the first
-    // line): the description is the bubble, the parameters a small line under
-    // the bubble; the header itself is for the host's plugin.
     final generate = GenerateHeader.parse(text);
     final shown = generate?.description ?? text;
     final (:quote, :body) = splitQuote(shown);
     final interactive = pendingLabel == null;
-    // Long-press selects in place. `@` references draw as chips; text with a
-    // credential stays a plain SecretText.
     Widget content = ReferenceText(quote == null ? shown : body, style: style, interactive: interactive);
     if (quote != null) {
       content = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The quote is display too: credentials in it stay masked.
           BubbleQuote(
             maskSecrets(quote, mark: '•'),
             color: bubbleVariant == ThemeUserBubbleStyle.gradient ? textColor : null,
@@ -156,8 +121,6 @@ class UserBubble extends StatelessWidget {
       );
     }
 
-    // Its own semantics node, carrying the text; a screen reader's long-press
-    // opens the menu.
     final Decoration bubbleDecoration = themeStyle.pack == null
         ? ShapeDecoration(color: surfaces.userBubble, shape: AppShape.bubble)
         : switch (bubbleVariant) {
@@ -192,7 +155,6 @@ class UserBubble extends StatelessWidget {
       container: true,
       header: true,
       onLongPress: () => _menu(context),
-      // The padding's taps; the text's come through MessageSelection.
       child: GestureDetector(
         onTap: onTap,
         child: DecoratedBox(
@@ -231,8 +193,6 @@ class UserBubble extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth * (themeStyle.pack == null ? 0.82 : themeStyle.shapes.bubbleMaxWidth);
-        // Explicit nodes: the bubble's long-press node must not pull the
-        // attachments' labels into one merged node.
         return Semantics(
           explicitChildNodes: true,
           child: Column(
@@ -283,9 +243,6 @@ class UserBubble extends StatelessWidget {
   }
 }
 
-/// [_PendingMeta] 的位置:回显时(同一行,标签变成 null)这一行和输入条上
-/// 的胶囊同一节奏收起,气泡平稳落位,不会"啪"地矮一截。收起途中还画着
-/// 最后一次的状态。
 class _PendingSlot extends StatefulWidget {
   const _PendingSlot({required this.label, required this.icon, required this.actions});
 
@@ -308,7 +265,6 @@ class _PendingSlotState extends State<_PendingSlot> {
   @override
   void didUpdateWidget(_PendingSlot oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Echoed: keep the last line (without its buttons) while it folds away.
     _last =
         _meta() ??
         switch (_last) {
@@ -326,10 +282,6 @@ class _PendingSlotState extends State<_PendingSlot> {
   );
 }
 
-/// 乐观气泡下方的状态与文字操作;放不下时按可用宽度换行。
-///
-/// 右端与气泡的直边对齐(缩进 8):只有状态时状态文字留 8;有操作时最后
-/// 一个操作自带左右 8 的点按区,文字同样停在 8 处。
 class _PendingMeta extends StatelessWidget {
   const _PendingMeta({required this.label, required this.icon, required this.actions});
 
@@ -375,18 +327,13 @@ class _PendingMeta extends StatelessWidget {
   }
 }
 
-/// 「图像 · 3:4 · 2 张」 under a generation request: the pending line's look
-/// (12 icon, small tertiary text), its right end 8 in from the bubble's
-/// straight edge.
 class GenerateParamsLine extends StatelessWidget {
   const GenerateParamsLine({super.key, required this.header});
 
   final GenerateHeader header;
 
-  /// Bubble → line.
   static const gap = 4.0;
 
-  /// The bubble's right edge → the line's end.
   static const inset = 8.0;
 
   @override

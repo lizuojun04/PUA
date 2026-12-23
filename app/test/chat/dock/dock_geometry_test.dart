@@ -1,9 +1,3 @@
-// The dock is measured, not eyeballed: each bar is as tall as the activity
-// strip, its two glyphs sit on the end caps' centres (mirrored), its text
-// starts where the strip's does, all bars share the strip's and composer's
-// side edges, and the gaps in the stack are equal. The open checklist lines
-// up with its header.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/widgets/live_clock.dart';
 import 'package:dsh_app/ui/chat/composer.dart';
@@ -50,8 +44,6 @@ void main() {
           final leading = tester.getCenter(find.byIcon(lead));
           final trailing = tester.getCenter(find.descendant(of: find.byType(bar), matching: find.byType(Icon)).last);
           final cap = pill.height / 2;
-          // Each glyph on its cap's centre: as far from the side as from the
-          // top and bottom.
           expect(leading.dx - pill.left, moreOrLessEquals(cap, epsilon: _eps), reason: '$bar');
           expect(pill.right - trailing.dx, moreOrLessEquals(cap, epsilon: _eps), reason: '$bar');
           expect(leading.dy, moreOrLessEquals(pill.center.dy, epsilon: _eps), reason: '$bar');
@@ -97,13 +89,11 @@ void main() {
           final text = tester.getRect(find.text(row.todo.content));
           expect(glyph.dx, moreOrLessEquals(header.dx, epsilon: _eps));
           expect(text.left, moreOrLessEquals(headerText, epsilon: _eps));
-          // The glyph centres on the first line of its text.
           final line =
               (tester.widget<Text>(find.text(row.todo.content)).style!.fontSize! * scale) *
               tester.widget<Text>(find.text(row.todo.content)).style!.height!;
           expect(glyph.dy, moreOrLessEquals(text.top + line / 2, epsilon: 0.5));
         }
-        // The card keeps its side edges and grows upward only.
         final open = _glass(tester, TodoBar);
         final goal = _glass(tester, GoalBar);
         expect(goal.top - open.bottom, moreOrLessEquals(DockMetrics.gap, epsilon: _eps));

@@ -1,9 +1,3 @@
-// Goldens of the native workspaces (light + dark): the drawer showing one
-// workspace with a pinned conversation, the switcher sheet, the folder
-// picker's sheet and browser page, the management page (full and empty) and
-// a workspace's sheet. Regenerate with
-//   flutter test --update-goldens test/workspace/workspace_golden_test.dart
-
 import 'package:dsh_app/state/workspaces_state.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
 import 'package:dsh_app/ui/workspace/directory_picker.dart';
@@ -22,7 +16,6 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// Opens a sheet or page from a button inside [home].
 class _Launcher extends StatelessWidget {
   const _Launcher(this.open);
 
@@ -44,7 +37,6 @@ Future<void> _open(WidgetTester tester) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  // The drawer on dsh-app: the switcher, a pinned conversation, then days.
   goldenBoth(
     'drawer_workspace',
     () => HomeShell(chatBuilder: (_) => const SizedBox.expand(), initiallyOpen: true),

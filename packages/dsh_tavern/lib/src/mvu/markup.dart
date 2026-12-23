@@ -1,7 +1,3 @@
-// Ported from MagicalAstrogy/MagVarUpdate:
-// src/function/update/structured_update.ts and extractCommands in
-// src/function/update_variables.ts, commit
-// d03b7dc8a6ebf9bd611c7e2dc91f3b35462deebc.
 // Copyright (c) 2025 MagicalAstrogy & StageDog. MIT; see THIRD_PARTY_NOTICES.md.
 
 part of 'mvu.dart';
@@ -371,8 +367,6 @@ List<MvuCommand> _mvuExtractCommands(String input, List<MvuIssue> issues, {requi
   }
   final allowed = <_MvuBlock>[];
   if (blocksOnly) {
-    // The stack pairs nested tags, then sorts by opening offset. Keep the
-    // outermost closed ranges and mask only the gaps between them.
     var keptEnd = 0;
     for (final block in updates) {
       if (!block.closed || block.contentStart < keptEnd) continue;
@@ -423,8 +417,6 @@ List<MvuCommand> _mvuExtractCommands(String input, List<MvuIssue> issues, {requi
     }
     end++;
     if (blocksOnly) {
-      // The unmasked command starts inside a retained range; its closing
-      // parenthesis and semicolon, read from the original text, must too.
       while (allowed[rangeIndex].contentEnd <= start) {
         rangeIndex++;
       }

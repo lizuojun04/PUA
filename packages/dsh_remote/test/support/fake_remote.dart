@@ -1,9 +1,3 @@
-// In-process imitation of a ds-harness-remote Server (REST + Control
-// gateway, modelled on upstream apps/server, plus an optional Relay node for
-// `transport.relay.attach` and WebRTC signaling like the hosted Server) and a
-// Host plugin (Noise responder + harness.remote.* bridge + WebRTC answerer,
-// modelled on upstream packages/plugin/src/server-connection.ts and
-// harness-remote-bridge.ts).
 // Upstream: https://github.com/liguobao/ds-harness-remote (MIT).
 import 'dart:async';
 import 'dart:convert';
@@ -19,8 +13,6 @@ import 'package:dsh_remote/src/util/bytes.dart';
 
 import 'fake_rtc.dart';
 
-// Keep the real socket behavior, but retain its registered receive callback to
-// deliver one old-generation frame after a replacement socket is established.
 class FakeControlSocket extends Stream<dynamic> implements WebSocket {
   FakeControlSocket(this.socket);
   final WebSocket socket;
@@ -99,18 +91,13 @@ class FakeLink {
   String stage = 'pending';
   final Map<String, int> counters = {};
 
-  // connect.request mints per-device tickets. A matching lease request rotates
-  // leases; only that confirmed ticket authorizes hello recovery. Link removal
-  // or lease.close retires them; a fresh connection starts with empty maps.
   final Map<String, String> recoveryTickets = {};
   final Map<String, String> relayRecoveryTickets = {};
   final Map<String, String> leases = {};
 
-  /// Relay assignment per device id (`transport.relay.attach`).
   final Map<String, Map<String, Object?>> assignments = {};
 }
 
-/// One device side attached to the fake Relay node.
 class FakeRelayAttachment {
   FakeRelayAttachment(this.ws, this.connectionId, this.deviceId, this.peerDeviceId);
   final WebSocket ws;
@@ -135,7 +122,6 @@ class FakeRemoteServer {
   final HttpServer _server;
   Uri get url => Uri.parse('http://127.0.0.1:${_server.port}');
 
-  /// Separate socket listener, sharing the account, links and Host directory.
   Future<HttpServer> listenGateway() async {
     final listener = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     listener.listen(_handle);
@@ -150,7 +136,6 @@ class FakeRemoteServer {
   final Map<String, FakeLink> links = {};
   final List<String> requests = [];
 
-  /// One-shot response gates for real HTTP cancellation tests.
   Future<void> Function()? beforeQrPollResponse;
   Future<void> Function()? beforeAccountLookupResponse;
   Future<void> Function()? beforeRegistrationResponse;
@@ -167,7 +152,6 @@ class FakeRemoteServer {
   int refreshCount = 0;
   int controlConnects = 0;
 
-  /// When set, hello is answered with this error code and the socket closed.
   String? rejectHelloWith;
 
   Future<void> close() async {
@@ -194,7 +178,6 @@ class FakeRemoteServer {
     };
   }
 
-  /// Expires access tokens (of [deviceId] only, when given).
   void expireAccessTokens({String? deviceId}) {
     for (final token in _tokens.values) {
       if (token.kind == 'access' && (deviceId == null || token.deviceId == deviceId)) {
@@ -213,14 +196,12 @@ class FakeRemoteServer {
     return device == null || device.revoked ? null : device;
   }
 
-  /// Simulates the user approving a QR sign-in in the browser.
   void approveQr(String qrId) {
     final token = _secret();
     _webTokens.add(token);
     _qr[qrId]!['token'] = token;
   }
 
-  /// Account web token as a password login would mint (for fixture Hosts).
   String mintWebToken() {
     final token = _secret();
     _webTokens.add(token);
@@ -413,7 +394,6 @@ class FakeRemoteServer {
     return error(404, 'METHOD_NOT_FOUND');
   }
 
-  // --- Control gateway (relay only) ----------------------------------------
 
   bool separatePresence = false;
   String? presenceError;
@@ -421,58 +401,41 @@ class FakeRemoteServer {
 
   final List<String> protocolErrors = [];
 
-  /// Raw Control frames received from client devices.
   final List<String> clientControlFrames = [];
 
-  /// Opt-in current resume/lease support; all older fixtures keep their behavior.
   bool controlResume = false;
   bool acknowledgeLeases = true;
 
-  /// One-shot recovery rejection: retires the old link before a fresh hello.
   bool rejectNextRecovery = false;
 
-  /// One-shot gate, cleared before awaiting; data sockets stay usable meanwhile.
   Future<void> Function()? beforeRecoveryHelloAck;
 
-  /// One-shot lease-ack gate, cleared before awaiting; link removal retires it.
   Future<void> Function()? beforeLeaseAck;
   final List<Map<String, Object?>> clientHellos = [];
   final List<Map<String, Object?>> leaseRequests = [];
 
-  /// `relay` frames forwarded on Control sockets.
   int controlRelayFrames = 0;
 
-  // --- WebRTC (hosted Server) --------------------------------------------------
 
-  /// Negotiates the direct transports in [webrtcTransports] with peers that
-  /// offer them, sends `webrtcEnabled: true` and forwards signaling.
   bool webrtc = false;
   Set<String> webrtcTransports = {'transport.lan', 'transport.p2p', 'transport.turn'};
   int? webrtcFallbackTimeoutMs;
 
-  /// `GET /api/v1/turn/credentials` answer, and the connection ids asked.
   List<Map<String, Object?>> iceServers = [];
   final List<String> turnRequests = [];
 
-  /// Optional per-request response/gate, allowing concurrent credential fetches.
   Future<List<Map<String, Object?>>> Function(String connectionId)? iceServersForRequest;
 
-  // --- Relay node (`transport.relay.attach`) ---------------------------------
 
-  /// Negotiates `transport.relay.attach` and assigns this node when both
-  /// sides offer it (upstream hosted Server); off = self-hosted apps/server.
   bool relayAttach = false;
   int relayEpoch = 7;
 
-  /// Pings every attached socket right after `relay.ready`.
   bool relayPing = true;
   final Map<String, Map<String, Object?>> _tickets = {};
   final Map<String, FakeRelayAttachment> relayAttachments = {};
 
-  /// Every `relay.attach` payload the node accepted, in order.
   final List<Map<String, Object?>> relayAttaches = [];
 
-  /// `<deviceId> <nonce>` of every pong the node received.
   final List<String> relayPongs = [];
   int relayFrames = 0;
 
@@ -547,9 +510,7 @@ class FakeRemoteServer {
     if (peer.ws.closeCode != null) return;
     try {
       peer.ws.add(encodeControlFrame(ControlFrame(type, payload)));
-    } on StateError {
-      // socket already closing
-    }
+    } on StateError catch (_) {}
   }
 
   void _dropLink(FakeLink link, String code) {
@@ -573,10 +534,7 @@ class FakeRemoteServer {
     if (peer != null) unawaited(peer.ws.close(code == 'CONNECTION_REPLACED' ? 4003 : 4001, code));
   }
 
-  /// Drops only the Control socket; onDone retains a confirmed leased link.
   Future<void> dropControl(String id, {int code = 4001, String reason = 'server shutdown'}) async {
-    // dart:io rejects sending 1013. FakeControlSocket decodes this private
-    // test code back to 1013 before the real Control close handler sees it.
     await peers[id]!.ws.close(code == 1013 ? 4013 : code, reason);
   }
 
@@ -618,7 +576,6 @@ class FakeRemoteServer {
                 }
                 return;
               }
-              // Replacing a socket after valid recovery must not replace its link.
               final previous = peers.remove(device.id);
               unawaited(previous?.ws.close(4003, 'CONNECTION_REPLACED'));
             } else {
@@ -657,7 +614,6 @@ class FakeRemoteServer {
           protocolErrors.add(error.code);
           final connectionId = asString(asMap(asMap(tryDecodeJson(raw as String))?['payload'])?['connectionId']);
           if (peer != null && connectionId != null) {
-            // Connection-scoped failure: tell the peer, keep its socket.
             _send(peer!, 'error', {'code': error.code, 'message': error.code, 'connectionId': connectionId});
           } else if (peer != null) {
             _send(peer!, 'error', {'code': error.code, 'message': error.message});
@@ -785,7 +741,6 @@ class FakeRemoteServer {
           return;
         }
       case 'transport.selected':
-        // The Host confirms its own WebRTC selection too (plugin 0.6.0).
         if (p['transport'] != 'relay' ? !webrtc : peer.id != link.client) {
           throw const ProtocolError('INVALID_MESSAGE');
         }
@@ -819,7 +774,6 @@ class FakeRemoteServer {
   }
 }
 
-/// Handle on one logical stream the fake Host opened.
 class FakeHostStream {
   FakeHostStream(this._connection, this.streamId, this.endpoint, this.payload);
 
@@ -836,7 +790,6 @@ class FakeHostStream {
     _connection.event('harness.remote.frame', {'streamId': streamId, 'hasValue': true, 'value': value});
   }
 
-  /// Exact #161 Host wire shape, using the production chunk size.
   void pushTransferred(
     Object? value, {
     Map<String, Object?> Function(Map<String, Object?>)? changeDescriptor,
@@ -880,15 +833,11 @@ class FakeHostConnection {
   final String clientId;
   final NoiseIkSession noise;
 
-  /// Relay assignment from `connect.incoming`; the Host then holds the
-  /// handshake until `transport.selected`, and attaches (plugin 0.6.0).
   final Map<String, Object?>? assignment;
   WebSocket? dataSocket;
   bool selected = false;
   Map<String, Object?>? pendingHandshake;
 
-  /// WebRTC answer to the client's offer; ciphertext uses it once the client
-  /// selected `lan` / `p2p` / `turn`.
   FakeHostPeer? rtc;
   String? selectedTransport;
   bool get viaRtc => rtc != null && selectedTransport != null && selectedTransport != 'relay';
@@ -926,7 +875,6 @@ class FakeHostConnection {
   void event(String name, Object? data) => send(RemoteMessage('event', {'event': name, 'data': data}));
 }
 
-/// Fake Host plugin: registers, keeps a Control socket, answers clients.
 class FakeRemoteHost {
   FakeRemoteHost._(this.server, this.deviceId, this.keys);
 
@@ -974,69 +922,50 @@ class FakeRemoteHost {
   WebSocket? _ws;
   final Map<String, FakeHostConnection> connections = {};
 
-  /// Offers `transport.relay.attach` in hello (plugin 0.6.0); false = an
-  /// older Host.
   bool relayAttach = true;
 
-  /// Offers `transport.lan/p2p/turn` and answers offers over [rtcNetwork]
-  /// (a plugin with a WebRTC backend).
   bool webrtc = false;
   FakeRtcNetwork? rtcNetwork;
 
-  /// Candidates the Host received, by connection id, and offers in order.
   final Map<String, int> rtcCandidates = {};
   String rtcAnswerSdp = 'v=0 fake-answer';
   final List<Map<String, Object?>> extraRtcCandidates = [];
   final List<String> rtcOffers = [];
 
-  /// `harness.transport.describe` capabilities.
   List<String> capabilities = ['transport.relay', 'harness.remote.v3', 'harness.remote.transfer.v1'];
 
-  /// Unary handlers by endpoint; default: `gateway/not-found`.
   final Map<String, Map<String, Object?> Function(Map<String, Object?> args)> handlers = {};
   final Set<String> deniedEndpoints = {};
 
-  /// Optional unary reply gate, after execution but before the encrypted reply.
   Future<void> Function(String endpoint)? beforeUnaryResponse;
 
-  /// Called for each non-`$events` stream a client opens.
   void Function(FakeHostStream stream)? onOpen;
 
-  /// Waterfalls replayed to every new `$events` stream.
   final List<Map<String, Object?>> pendingWaterfalls = [];
 
-  /// Every unary call: endpoint and args.
   final List<(String, Map<String, Object?>)> calls = [];
 
-  /// Every tunnel RPC method in order.
   final List<String> rpcMethods = [];
   final unaryRequests = <Map<String, Object?>>[];
   final List<Map<String, Object?>> openedStreamParams = [];
   Future<Map<String, Object?>> Function(Map<String, Object?>)? transferRead;
 
-  /// Holds an open reply after the Host has registered its incoming transfer.
   Future<void> Function(String transferId)? beforeTransferOpenResponse;
 
-  /// Independent top-level workspace upload RPCs (plugin 0.6.2).
   Future<Object?> Function(String method, Map<String, Object?> params)? workspaceUpload;
   Object? Function(String method, Map<String, Object?> params)? binaryRpc;
 
-  /// Optional connection-scoped history configuration and its exact requests.
   Future<Object?> Function(Map<String, Object?> params)? configureHistory;
   final List<(String, Map<String, Object?>)> historyConfigurations = [];
 
-  /// Responses above this many bytes answer RESPONSE_TOO_LARGE on the
-  /// direct path (forces the transfer path).
   int? directResponseLimit;
 
-  /// Simulates a Host whose plugin predates `harness.transport.describe`.
   bool describeUnsupported = false;
   bool stallDescribe = false;
 
   final Map<String, FakeHostStream> eventStreams = {};
   int _clientIds = 0;
 
-  /// Connection ids whose Noise handshake this Host completed, in order.
   final List<String> handshakes = [];
 
   Future<void> goOnline() async {
@@ -1075,7 +1004,6 @@ class FakeRemoteHost {
     await Future<void>.delayed(const Duration(milliseconds: 50));
   }
 
-  /// Drops every client connection (the Server reports CONNECTION_FAILED).
   void dropClients() {
     for (final link in [...server.links.values]) {
       if (link.host == deviceId) server._dropLink(link, 'CONNECTION_FAILED');
@@ -1124,8 +1052,6 @@ class FakeRemoteHost {
       case 'secure.handshake':
         final connection = connections[p['connectionId']];
         if (connection == null) return;
-        // Like the plugin: with a data plane still to choose, wait for the
-        // client's transport.selected.
         if ((connection.assignment != null || connection.rtc != null) && !connection.selected) {
           connection.pendingHandshake = p;
           return;
@@ -1173,8 +1099,6 @@ class FakeRemoteHost {
         if (!connection.viaRtc) {
           connection.rtc?.close();
           connection.rtc = null;
-          // The plugin serializes Control frames, so a handshake that arrives
-          // while it attaches still waits for the data socket.
           if (connection.assignment != null) await _attach(connection);
         }
         connection.selected = true;
@@ -1202,7 +1126,6 @@ class FakeRemoteHost {
     await _onMessage(connection, RemoteMessage.decode(plain));
   }
 
-  /// Closes every client's DataChannel from the Host side.
   void closeRtc() {
     for (final connection in connections.values) {
       connection.rtc?.close();
@@ -1232,7 +1155,6 @@ class FakeRemoteHost {
     await _onMessage(connection, RemoteMessage.decode(plain));
   }
 
-  /// Attaches [connection] to its assigned Relay node, like plugin 0.6.0.
   Future<void> _attach(FakeHostConnection connection) async {
     final assignment = connection.assignment!;
     final ws = connection.dataSocket = await WebSocket.connect(assignment['relayEndpoint']! as String);
@@ -1269,8 +1191,6 @@ class FakeRemoteHost {
     await ready.future;
   }
 
-  /// Closes the Host side of every attached Relay data socket (the node
-  /// then sends `relay.detach` to the clients).
   Future<void> detachClients() async {
     for (final connection in [...connections.values]) {
       connections.remove(connection.connectionId);
@@ -1433,7 +1353,6 @@ class FakeRemoteHost {
     return handler(args);
   }
 
-  /// Pushes a `$events` item to every connected client.
   void emitHostEvent(Map<String, Object?> value) {
     for (final stream in eventStreams.values) {
       stream.push(value);
@@ -1443,7 +1362,6 @@ class FakeRemoteHost {
   Future<void> close() async => goOffline();
 }
 
-/// Minimal session/follow snapshot as DSH 0.2 sends it.
 Map<String, Object?> followSnapshot(
   String sessionId, {
   int cursor = -1,

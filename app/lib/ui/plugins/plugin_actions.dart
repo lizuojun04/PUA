@@ -17,13 +17,7 @@ import 'plugin_widgets.dart';
 import '../common/brief_notice.dart';
 import '../common/undo_notice_window.dart';
 
-/// Install/remove flows shared by the list, the cards and the sheets. They
-/// capture the [ProviderContainer], messenger and root navigator up front so
-/// the outcome is still reported after the sheet that started them closed.
 
-/// Queues [request] on the active host and reports the outcome: a toast for
-/// 「已安装」, a restart offer for `restart-required` or an update, the reason
-/// otherwise.
 Future<PluginInstallJob> runPluginInstall(BuildContext context, PluginInstallRequest request) async {
   final l10n = context.l10n;
   final container = ProviderScope.containerOf(context, listen: false);
@@ -32,7 +26,6 @@ Future<PluginInstallJob> runPluginInstall(BuildContext context, PluginInstallReq
   final host = container.read(pluginHostProvider);
   final job = await container.read(pluginInstallsProvider.notifier).install(request);
   final name = request.title ?? request.name;
-  // The bar you watched filled: installed. Felt once for the job, however many waited on it.
   if (job.phase == PluginInstallPhase.succeeded) Feel.finished(once: job.requestId);
   switch (job.phase) {
     case PluginInstallPhase.succeeded when job.needsRestart:
@@ -62,8 +55,6 @@ Future<PluginInstallJob> runPluginInstall(BuildContext context, PluginInstallReq
   return job;
 }
 
-/// Installs [entry]'s pinned version on the active host. A medium or high
-/// risk asks first, listing what the checks found. Null when declined.
 Future<PluginInstallJob?> installMarketEntry(BuildContext context, MarketEntry entry) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final host = container.read(pluginHostProvider);
@@ -73,8 +64,6 @@ Future<PluginInstallJob?> installMarketEntry(BuildContext context, MarketEntry e
   return runPluginInstall(context, marketInstallRequest(entry));
 }
 
-/// Replaces the installed copy with [entry]'s pinned version: the risk first
-/// (when there is one to confirm), then what an update costs.
 Future<void> updateMarketEntry(BuildContext context, MarketEntry entry, {String? from}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final host = container.read(pluginHostProvider);
@@ -93,9 +82,6 @@ Future<void> updateMarketEntry(BuildContext context, MarketEntry entry, {String?
   }
 }
 
-/// 「安装前确认」 for a medium or high risk entry: each flag in plain words
-/// and the note that they are features, not a verdict. True straight away
-/// for everything else.
 Future<bool> confirmMarketRisk(BuildContext context, MarketEntry entry) async {
   final listing = entry.listing;
   if (listing == null || !listing.needsConfirm) return true;
@@ -184,7 +170,6 @@ Future<bool> confirmMarketRisk(BuildContext context, MarketEntry entry) async {
   return true;
 }
 
-/// Restart dialog for the on-device engine after `restart-required`.
 Future<void> offerEngineRestart(BuildContext context, ProviderContainer container, String name) async {
   final l10n = context.l10n;
   final restart = await showAppDialog<bool>(
@@ -201,9 +186,7 @@ Future<void> offerEngineRestart(BuildContext context, ProviderContainer containe
   if (restart != true) return;
   try {
     if (await EngineControl.restart(container)) return;
-  } on Object {
-    // Native start/stop errors need the same visible failure as a stop timeout.
-  }
+  } on Object catch (_) {}
   if (!context.mounted) return;
   await showAppDialog<void>(
     context: context,
@@ -214,17 +197,12 @@ Future<void> offerEngineRestart(BuildContext context, ProviderContainer containe
   );
 }
 
-/// A confirmation that a host change retired: nothing was sent. These open
-/// from a plugin sheet, which still describes the previous host; it closes
-/// first so the notice isn't left under it.
 void _hostChangedNotice(BuildContext context, ScaffoldMessengerState? messenger, String text) {
   final route = ModalRoute.of(context);
   if (route is ModalBottomSheetRoute && route.isCurrent) Navigator.of(context).pop();
   messenger?.showBriefNotice(text);
 }
 
-/// Explicit consent for the build scripts pnpm blocked, then a retry that
-/// passes them as `approvedBuilds`.
 Future<void> approveBuildsAndRetry(BuildContext context, PluginInstallJob job) async {
   final l10n = context.l10n;
   final builds = job.failure?.pendingBuilds ?? const <String>[];
@@ -236,8 +214,6 @@ Future<void> approveBuildsAndRetry(BuildContext context, PluginInstallJob job) a
   final generation = host?.client.mux.generation;
   final readyGeneration = host?.client.mux.lastReadyGenerationNumber;
   var current = host != null;
-  // Consent belongs to the named host even if selection leaves and returns
-  // before a frame. Stop observing as soon as the dialog settles.
   final selection = container.listen(activeHostProvider, (_, next) {
     if (next != selected) current = false;
   });
@@ -288,7 +264,6 @@ Future<void> approveBuildsAndRetry(BuildContext context, PluginInstallJob job) a
     _hostChangedNotice(context, messenger, l10n.pluginsOperationHostChanged);
     return;
   }
-  // A second archive can have the same package name but a different staged file.
   if (job.request.localArchive &&
       (container.read(pluginInstallsProvider)[job.request.name]?.requestId != job.requestId ||
           container.read(pluginListViewProvider).readOnly)) {
@@ -297,8 +272,6 @@ Future<void> approveBuildsAndRetry(BuildContext context, PluginInstallJob job) a
   unawaited(runPluginInstall(context, job.request.withApprovedBuilds(builds)));
 }
 
-/// Confirms an update (remove, then install): a failed install leaves the
-/// plugin uninstalled.
 Future<bool> confirmPluginUpdate(
   BuildContext context, {
   required String name,
@@ -352,8 +325,6 @@ Future<bool> confirmPluginUpdate(
         selection.close();
         connection.close();
       });
-  // Keep the original package/version intent; never turn an old confirmation
-  // into removal of a newer installation or a retry on another host.
   if (ok != true || !context.mounted) return false;
   if (!current ||
       !identical(container.read(pluginHostProvider), host) ||
@@ -365,10 +336,6 @@ Future<bool> confirmPluginUpdate(
   return original != null && original.version == from && sameBundle();
 }
 
-/// Confirms, hides [bundle] and shows 「已卸载…」 with 撤销; the Host removes it
-/// when the undo window ends (undo sends nothing). Afterwards only what makes
-/// that notice untrue, or incomplete, is reported: a restart still needed, a
-/// failure, or a plan dropped without 撤销. True once the Host removed it.
 Future<bool> removePluginBundle(BuildContext context, PluginBundle bundle, {Route<dynamic>? ownerRoute}) async {
   final l10n = context.l10n;
   final container = ProviderScope.containerOf(context, listen: false);
@@ -394,9 +361,6 @@ Future<bool> removePluginBundle(BuildContext context, PluginBundle bundle, {Rout
       ],
     ),
   );
-  // The confirmation names the connection that opened it. A retained sheet
-  // must not acquire the newer controller destination after switching hosts
-  // or reconnecting, including a return to the same client object.
   if (ok != true || !context.mounted || host == null) return false;
   if (!identical(container.read(pluginHostProvider), host) ||
       !identical(host.client.mux.generation, generation) ||
@@ -432,8 +396,6 @@ Future<bool> removePluginBundle(BuildContext context, PluginBundle bundle, {Rout
     return false;
   }
 
-  // Scheduling publishes inventory. A synchronous listener may have navigated
-  // or changed owner; never pop that newer route or replace its undo plan.
   if (!context.mounted ||
       !messenger.mounted ||
       (route != null && !route.isCurrent) ||
@@ -452,7 +414,6 @@ Future<bool> removePluginBundle(BuildContext context, PluginBundle bundle, {Rout
   );
   if (lease == null) return false;
   if (!identical(lease.intent, intent)) return false;
-  // Ending the previous window may synchronously navigate or change Host.
   if (!context.mounted ||
       !messenger.mounted ||
       !lease.isCurrent ||
@@ -464,7 +425,6 @@ Future<bool> removePluginBundle(BuildContext context, PluginBundle bundle, {Rout
     pending.cancel();
     return false;
   }
-  // The undo action must live above the outer sheet, including market nesting.
   if (route is ModalBottomSheetRoute) Navigator.of(context).pop();
   final outcomeRoute = ownerRoute ?? (route is ModalBottomSheetRoute ? null : route);
   var current = true;
@@ -493,9 +453,6 @@ Future<bool> removePluginBundle(BuildContext context, PluginBundle bundle, {Rout
     messenger.removeCurrentSnackBar();
     messenger.showSnackBar(resultNotice);
   });
-  // A failure, or a plan dropped without 撤销 before sending, brings the row
-  // back after the notice said 已卸载: say so on this Host's page, even across
-  // a reconnect.
   bool samePage() =>
       messenger.mounted &&
       (outcomeRoute == null || outcomeRoute.isCurrent) &&
@@ -509,8 +466,6 @@ Future<bool> removePluginBundle(BuildContext context, PluginBundle bundle, {Rout
   try {
     final result = await pending.done;
     if (result == null) {
-      // Dropped before sending: by 撤销, or by a reconnect or the plugin
-      // changing on the Host.
       if (!pending.undone && !pending.sent) await publishFailure(l10n.pluginsUninstallFailed);
       return false;
     }
@@ -546,7 +501,6 @@ Future<bool> removePluginBundle(BuildContext context, PluginBundle bundle, {Rout
   return false;
 }
 
-/// Switches a bundle; reports failures and restart needs.
 Future<void> togglePluginBundle(BuildContext context, PluginBundle bundle, bool enabled) async {
   final l10n = context.l10n;
   final container = ProviderScope.containerOf(context, listen: false);
@@ -593,11 +547,9 @@ Future<void> togglePluginBundle(BuildContext context, PluginBundle bundle, bool 
   }
 }
 
-/// 「没能卸载：原因」; an unknown failure has no reason worth showing.
 String _failed(String action, PluginFailure failure) =>
     failure.kind == PluginFailureKind.unknown ? action : appL10n.pluginsActionFailure(action, failure.message);
 
-/// For hosts that cannot install from here (relay): the command to run there.
 Future<void> showPluginCommandSheet(
   BuildContext context, {
   required String title,

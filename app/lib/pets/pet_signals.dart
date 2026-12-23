@@ -1,10 +1,3 @@
-// The glue between the app's state and the pet's mood reducer (pet_mood.dart):
-// what runs on every connected host, what waits on the person, the conversation
-// on screen, turn-end and request alerts, the last touch — reduced into
-// [PetState]s for the chat page's pet layer and the out-of-app overlay. Nothing
-// here calls a model or the network beyond the host events the app already
-// holds.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -33,23 +26,16 @@ import 'pet_prefs.dart';
 import 'pet_sheets.dart';
 import 'pet_state.dart';
 
-/// The pet's clock (tests drive it by hand).
 final petClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Where packs load from (tests swap in a file bundle).
 final petAssetBundleProvider = Provider<AssetBundle>((ref) => rootBundle);
 
-/// One pack, loaded once per id: a brought one from its folder, a built-in
-/// one from the assets.
 final petPackProvider = FutureProvider.family<PetPack, String>(
   (ref, id) =>
       isUserPet(id) ? ref.watch(petLibraryProvider).load(id) : PetPack.load(id, ref.watch(petAssetBundleProvider)),
 );
 
-/// The brought pets, oldest first, for the picker.
 class UserPetsController extends AsyncNotifier<List<PetPack>> {
-  /// Listings asked for, and the newest that has come back: one that comes
-  /// back late (the first, slow, after an import's) never overwrites a newer.
   int _asked = 0;
   int _landed = 0;
   List<PetPack> _latest = const [];
@@ -63,8 +49,6 @@ class UserPetsController extends AsyncNotifier<List<PetPack>> {
   Future<List<PetPack>> _list() async {
     final ticket = ++_asked;
     final found = await ref.read(petLibraryProvider).list();
-    // A pet that failed to read while it was away (an interrupted replacement,
-    // put right by this listing) is read again.
     for (final pack in found) {
       final read = petPackProvider(pack.id);
       if (ref.exists(read) && ref.read(read).hasError) ref.invalidate(read);
@@ -74,7 +58,6 @@ class UserPetsController extends AsyncNotifier<List<PetPack>> {
     return _latest = found;
   }
 
-  /// Lists again; when that fails, [fallback] says what changed.
   Future<void> _relist(List<PetPack> Function(List<PetPack> was) fallback) async {
     List<PetPack> next;
     try {
@@ -85,16 +68,12 @@ class UserPetsController extends AsyncNotifier<List<PetPack>> {
     if (ref.mounted) state = AsyncData(next);
   }
 
-  /// A brought pet's files changed: nothing of the old ones may linger, here
-  /// or in the overlay.
   void _changed(String id) {
     PetSheets.instance.forget(id);
     ref.invalidate(petPackProvider(id));
     unawaited(ref.read(petOverlayChannelProvider).reloadPack(id));
   }
 
-  /// Checks and unpacks [zip] (pet_library.dart). Returns the pet and whether
-  /// it replaced one of the same id; throws [PetImportException].
   Future<({PetPack pack, bool replaced})> import(File zip) async {
     final carrying = ref.read(petCarryingProvider.notifier);
     carrying.set(true);
@@ -109,10 +88,6 @@ class UserPetsController extends AsyncNotifier<List<PetPack>> {
     }
   }
 
-  /// Removes a brought pet; when it was the chosen one, the default comes
-  /// back. When it can't be removed it stays whole (pet_library.dart), is
-  /// chosen again if it was, and the error is rethrown for the picker to say.
-  /// Neither switch is the person's pick: a hidden pet stays hidden.
   Future<void> remove(String id) async {
     if (!isUserPet(id)) return;
     final prefs = ref.read(petPrefsProvider.notifier);
@@ -126,8 +101,6 @@ class UserPetsController extends AsyncNotifier<List<PetPack>> {
       rethrow;
     }
     _changed(id);
-    // Picked again while it was being deleted: it is gone, the default it is
-    // (else no pet would draw, now or after a restart).
     if (ref.mounted && ref.read(petPrefsProvider).packId == id) await prefs.replacePack(defaultPetId);
     await _relist((was) => [...was.where((p) => p.id != id)]);
   }
@@ -135,8 +108,6 @@ class UserPetsController extends AsyncNotifier<List<PetPack>> {
 
 final userPetsProvider = AsyncNotifierProvider<UserPetsController, List<PetPack>>(UserPetsController.new);
 
-/// The chosen pack; null for none (or while it loads, or when it is broken,
-/// or put away by 精简模式).
 final currentPetPackProvider = Provider<PetPack?>((ref) {
   if (!ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.pets)))) return null;
   final (loaded, id) = ref.watch(petPrefsProvider.select((p) => (p.loaded, p.packId)));
@@ -144,20 +115,14 @@ final currentPetPackProvider = Provider<PetPack?>((ref) {
   return ref.watch(petPackProvider(id)).value;
 });
 
-// ── Alerts → events ──────────────────────────────────────────────────────────
 
-/// Where `ChatAlertsController` hands every alert, for the pet.
 class PetEventBus {
   final _events = StreamController<PetEvent>.broadcast(sync: true);
   Stream<PetEvent> get events => _events.stream;
 
-  /// One alert. [bubble]: it may raise a bubble (it went to the pet or to the
-  /// system, not to the conversation on screen, not switched off). [asked]:
-  /// the turn answered 问一句, its bubble shows the reply.
   void alert(ChatAlert alert, DateTime now, {bool bubble = false, bool asked = false}) {
     final kind = switch (alert.kind) {
       AlertKind.done => PetEventKind.done,
-      // An engine restart is not the turn's failure: no error.
       AlertKind.failed
           when alert.key == turnKey &&
               (alert.turnEndKind == 'interrupted' ||
@@ -169,7 +134,6 @@ class PetEventBus {
       AlertKind.approval => PetEventKind.approval,
       AlertKind.question => PetEventKind.question,
     };
-    // A request shows what it asks; answered on the bubble only when all of it shows.
     final ask = switch (alert) {
       ChatAlert(kind: AlertKind.approval || AlertKind.question, :final eventId?) => PetAsk(
         eventId: eventId,
@@ -208,22 +172,18 @@ final petEventBusProvider = Provider<PetEventBus>((ref) {
   return bus;
 });
 
-/// Hands [alert] to the pet (called by `ChatAlertsController._onAlert`).
 void petHearAlert(Ref ref, ChatAlert alert, {bool bubble = false}) {
   final asked =
       alert.key == turnKey && ref.read(petAskedProvider.notifier).take(PetTarget(alert.host, alert.sessionId));
   ref.read(petEventBusProvider).alert(alert, ref.read(petClockProvider)(), bubble: bubble, asked: asked);
 }
 
-/// Conversations 问一句 sent to whose turn hasn't ended yet: that turn's end
-/// bubble shows the reply's first lines (pet_overlay_actions.dart).
 class PetAskedController extends Notifier<Set<PetTarget>> {
   @override
   Set<PetTarget> build() => const {};
 
   void add(PetTarget target) => state = {...state, target};
 
-  /// Whether [target] was asked; it no longer is.
   bool take(PetTarget target) {
     if (!state.contains(target)) return false;
     state = {...state}..remove(target);
@@ -233,14 +193,9 @@ class PetAskedController extends Notifier<Set<PetTarget>> {
 
 final petAskedProvider = NotifierProvider<PetAskedController, Set<PetTarget>>(PetAskedController.new);
 
-// ── On screen ────────────────────────────────────────────────────────────────
 
-/// The chat page's pet is drawn and visible (set by its layer).
 final petLayerShownProvider = NotifierProvider<FlagController, bool>(() => FlagController(false));
 
-/// The pet speaks for the app in front: its layer shows on the chat page,
-/// the chat is the current route, and quiet mode is off. Alerts for other
-/// conversations then go to its bubble instead of the glass banner.
 final petOnScreenProvider = Provider<bool>(
   (ref) =>
       ref.watch(petLayerShownProvider) &&
@@ -249,8 +204,6 @@ final petOnScreenProvider = Provider<bool>(
       !ref.watch(petPrefsProvider.select((p) => p.quiet)),
 );
 
-/// How far the pet reaches above its perch (logical px), for the chat list's
-/// bottom padding: the last line scrolls clear of it. 0 without a pet.
 final petHeadroomProvider = NotifierProvider<PetHeadroomController, double>(PetHeadroomController.new);
 
 class PetHeadroomController extends Notifier<double> {
@@ -262,31 +215,24 @@ class PetHeadroomController extends Notifier<double> {
   }
 }
 
-// ── The last touch ───────────────────────────────────────────────────────────
 
 class PetInteractionController extends Notifier<DateTime> {
   @override
   DateTime build() => ref.read(petClockProvider)();
 
-  /// Something on the chat page (or the pet) was touched.
   void touch() {
     final now = ref.read(petClockProvider)();
-    // Pointer storms: one update a second is plenty for a 60 s timer.
     if (now.difference(state) >= const Duration(seconds: 1)) state = now;
   }
 }
 
 final petInteractionProvider = NotifierProvider<PetInteractionController, DateTime>(PetInteractionController.new);
 
-// ── What runs where ──────────────────────────────────────────────────────────
 
-// Lineage and titles need none of the raw row or its inbox projections.
 typedef _Lineage = ({String? title, bool isSubagent, String? parentSessionId});
 
 _Lineage _lineage(SessionSummary s) => (title: s.title, isSubagent: s.isSubagent, parentSessionId: s.parentSessionId);
 
-/// Running conversations and subagents of one host, from its `$events`
-/// (status edges) and `session/list` (lineage).
 class _HostRuns {
   _HostRuns(this.host, this.client, this.clock, this.onChange) {
     _sub = client.hostEvents.listen(_onEvent, onError: (_) {});
@@ -340,7 +286,6 @@ class _HostRuns {
           unawaited(_list());
         }
       case SessionStatusEvent(:final sessionId, :final running):
-        // Even an idempotent false edge is newer than an in-flight list.
         if (_listing) _statusDuringList.add(sessionId);
         if (running == _running.containsKey(sessionId)) return;
         if (running) {
@@ -377,9 +322,6 @@ class _HostRuns {
     try {
       final list = await client.listSessions();
       if (_disposed || readyEpoch != _readyEpoch) return;
-      // Merge the snapshot only for fields untouched by newer stream edges.
-      // Tombstones stay in the sets until this request finishes, so a removal
-      // or an already-false status cannot be resurrected by its old response.
       final changedInfo = {
         for (final id in _infoDuringList)
           if (_info.containsKey(id)) id: _info[id]!,
@@ -405,7 +347,6 @@ class _HostRuns {
         ..addAll(changedStatus);
       onChange();
     } catch (_) {
-      // Unreachable for now: what we knew stays.
     } finally {
       _listing = false;
       _statusDuringList.clear();
@@ -423,8 +364,6 @@ class _HostRuns {
   }
 }
 
-/// Every running conversation and subagent on the on-device engine and the
-/// active remote host.
 class PetRunsController extends Notifier<List<PetRun>> {
   final Map<HostRef, _HostRuns> _hosts = {};
   bool _built = false;
@@ -473,9 +412,7 @@ class PetRunsController extends Notifier<List<PetRun>> {
 
 final petRunsProvider = NotifierProvider<PetRunsController, List<PetRun>>(PetRunsController.new);
 
-// ── The conversation on screen ───────────────────────────────────────────────
 
-/// [ActivityKind] → what the pet makes of it.
 PetActivity petActivityOf(ActivityKind? kind) => switch (kind) {
   null => PetActivity.none,
   ActivityKind.tool || ActivityKind.writing => PetActivity.working,
@@ -487,7 +424,6 @@ PetActivity petActivityOf(ActivityKind? kind) => switch (kind) {
   ActivityKind.compaction => PetActivity.thinking,
 };
 
-/// Whether a conversation is compacting its context (its run pulse says).
 class PetCompactingController extends Notifier<bool> {
   PetCompactingController(this.sessionId);
 
@@ -511,10 +447,6 @@ final petCompactingProvider = NotifierProvider.autoDispose.family<PetCompactingC
   PetCompactingController.new,
 );
 
-/// The conversation the native chat page shows, and what it is doing. The
-/// chat page's pet stage reports it ([PetFocusController.report]); null when
-/// no chat page is up (网页模式, before the first frame). Read from the page,
-/// not from `chatProvider`, so nothing here opens a conversation's stream.
 class PetFocusController extends Notifier<PetFocus?> {
   @override
   PetFocus? build() => null;
@@ -527,14 +459,11 @@ class PetFocusController extends Notifier<PetFocus?> {
 
 final petFocusProvider = NotifierProvider<PetFocusController, PetFocus?>(PetFocusController.new);
 
-/// Tools whose exact call preview supports inline Allow/Deny actions (`approvalPreview`).
 const _inlineApprovableTools = {'bash', 'pwsh', 'write', 'edit', 'str_replace_editor', 'web_fetch'};
 
 bool _isPlanReview(UserQuestionRequest request) =>
     request.questions.any((q) => q.intent?['kind'] == 'plan-review');
 
-/// Pending approvals and questions on one host, with real host `eventId`s and
-/// subagent-to-root lineage resolution.
 class _HostPending {
   _HostPending(this.host, this.client, this.settle, this.onChange) {
     _sub = client.hostEvents.listen(_onEvent, onError: (_) {});
@@ -657,7 +586,6 @@ class _HostPending {
       }
       if (!_disposed) _refresh();
     } catch (_) {
-      // Unreachable for now: raw session id remains usable until lineage arrives.
     } finally {
       _listing = false;
     }
@@ -673,8 +601,6 @@ class _HostPending {
   }
 }
 
-/// Pending approvals and questions across BOTH the on-device engine and the
-/// active remote host, preserving real host `eventId`s.
 class PetHostPendingController extends Notifier<List<PetPending>> {
   final Map<HostRef, _HostPending> _hosts = {};
   bool _built = false;
@@ -726,8 +652,6 @@ final petHostPendingProvider = NotifierProvider<PetHostPendingController, List<P
   PetHostPendingController.new,
 );
 
-/// What the conversation [s] is doing, for the pet; [activity] is
-/// [runActivityOf] of [s].
 PetFocus petFocusOf(HostRef host, String sessionId, ChatState s, RunActivity? activity, {bool compacting = false}) {
   final approval = s.openApproval;
   final question = approval == null ? s.questions.firstOrNull : null;
@@ -744,9 +668,6 @@ PetFocus petFocusOf(HostRef host, String sessionId, ChatState s, RunActivity? ac
   );
 }
 
-/// What waits on the person across BOTH local and active remote hosts (with real
-/// host `eventId`s), falling back to [pendingInteractionsProvider] when only it
-/// is populated (e.g. unit/golden tests).
 final petPendingProvider = Provider<List<PetPending>>((ref) {
   final host = ref.watch(activeHostProvider);
   final hostPending = ref.watch(petHostPendingProvider);
@@ -755,10 +676,6 @@ final petPendingProvider = Provider<List<PetPending>>((ref) {
   final own = focus?.waitingKey;
   final out = <PetPending>[];
   final covered = <(HostRef, String)>{};
-  // Branch before looping: Dart 3.13 AOT LICM hoists `focus.host.kind` out of
-  // `for (...) if (focus != null && item.host == focus.host)` into the loop
-  // pre-header, causing a null dereference at 0x7 (SIGSEGV / 0xC0000005) on
-  // iOS and Windows Release startup when `focus == null`.
   if (focus != null && own != null) {
     final matched = hostPending
         .where((p) => p.host == focus.host && p.sessionId == focus.sessionId && p.key == own)
@@ -801,11 +718,8 @@ final petPendingProvider = Provider<List<PetPending>>((ref) {
   return out;
 });
 
-/// A pet pack is being unpacked: the pet carries it in (docs/design/pets.md §4.2).
 final petCarryingProvider = NotifierProvider<FlagController, bool>(() => FlagController(false));
 
-/// All level signals, excluding DS Bot's private sessions (DS Bot owns its own
-/// inbox and notifications).
 final petSignalsProvider = Provider<PetSignals>((ref) {
   final rawFocus = ref.watch(petFocusProvider);
   final skipDsBot = ref.watch(dsBotSessionFilterProvider);
@@ -834,7 +748,6 @@ final petTimingsProvider = Provider<PetTimings>((ref) {
   return ref.watch(appForegroundProvider) ? timings : timings.away();
 });
 
-/// The app's 声音与触感 choices, for the floating pet's result bubble.
 final petFeelProvider = Provider<FeelPrefs>((ref) {
   void changed() => ref.invalidateSelf();
   Feel.prefs.addListener(changed);
@@ -842,9 +755,7 @@ final petFeelProvider = Provider<FeelPrefs>((ref) {
   return Feel.prefs.value;
 });
 
-// ── The mood ─────────────────────────────────────────────────────────────────
 
-/// Runs [reducePetMood] for one [PetScope] on every signal, event and timer.
 class PetMoodController extends Notifier<PetMood> {
   PetMoodController(this.scope);
 
@@ -909,10 +820,8 @@ class PetMoodController extends Notifier<PetMood> {
     _timer = Timer(wait + const Duration(milliseconds: 1), _reduce);
   }
 
-  /// Re-reads the signals now (tests move the clock by hand).
   void refresh() => _reduce();
 
-  /// The bubble was tapped or swiped away: it goes now.
   void dismissBubble(String id) {
     if (state.bubble?.id == id) state = state.copyWith(clearBubble: true);
   }
@@ -920,7 +829,6 @@ class PetMoodController extends Notifier<PetMood> {
 
 final petMoodProvider = NotifierProvider.family<PetMoodController, PetMood, PetScope>(PetMoodController.new);
 
-/// What the pet shows in [scope]; bubbles and the target are global.
 final petScopedStateProvider = Provider.family<PetState, PetScope>((ref, scope) {
   final global = ref.watch(petMoodProvider(PetScope.global));
   final mood = scope == PetScope.global ? global : ref.watch(petMoodProvider(scope));
@@ -947,10 +855,6 @@ final petScopedStateProvider = Provider.family<PetState, PetScope>((ref, scope) 
   );
 });
 
-/// The global state: the overlay's.
 final petStateProvider = Provider<PetState>((ref) => ref.watch(petScopedStateProvider(PetScope.global)));
 
-/// The pet is drawn on the chat page: the empty state's still whale tail
-/// steps aside — one mascot a screen. Hidden, 不显示 or 网页模式: the whale
-/// is back.
 final petTakesWhaleProvider = Provider<bool>((ref) => ref.watch(petLayerShownProvider));

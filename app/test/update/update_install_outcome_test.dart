@@ -61,7 +61,6 @@ void main() {
   void unconfirmed() {
     final state = container.read(appUpdateProvider);
     expect(state.task, UpdateTaskPhase.ready);
-    // Name keeps this same regression runnable against the original enum.
     expect(state.problem?.name, 'installUnconfirmed');
     expect(state.problem, isNot(UpdateProblem.installCancelled));
     expect(File('${directory.path}/$_name').existsSync(), isTrue);

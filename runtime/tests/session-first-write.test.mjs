@@ -1,5 +1,3 @@
-// Real Agent, Schedule, SessionData, JSONL and native writer leases.
-// DSH_PREFIX=<isolated S03+S21 prefix> node --test runtime/tests/session-first-write.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture, gate, load, signal } from './fixtures/session-first-write-runtime.mjs';
@@ -23,8 +21,6 @@ test('notification first write and immediate manual delivery settle under the mu
   const persistence = f.ctx.sessionPersistence, seam = persistence.dshGoDeletion;
   const originalMaterialize = persistence.materialize, originalMutation = seam.withMutation;
   let stage = 'create', paused = false;
-  // Delay the already asynchronous notice until management has returned. Its
-  // first persistence then starts independently of that completed operation.
   f.schedule.notifications = notificationStart.promise;
   t.mock.method(seam, 'withMutation', function (operation) {
     const invokedAs = stage;
@@ -49,9 +45,6 @@ test('notification first write and immediate manual delivery settle under the mu
     stage = 'run';
     const running = f.schedule.run({ id: task.id }, signal());
     const outcome = running.then(value => ({ value }), error => ({ error }));
-    // Old order: delivery owns M before the notice's materialize. New order:
-    // the notice owns M first. Requiring activation in both would deadlock the
-    // test's own gates even when production has the correct earlier fence.
     await Promise.race([activation.promise, noticeOwnsFence.promise]);
     releaseWrite.release(); releaseActivation.release();
     const result = await outcome;
@@ -168,9 +161,6 @@ test('deletion can drain an admitted first writer without reopening input or par
     return original.call(this, header, ...args);
   });
   f.agent.inject(message('FIRST_WRITE_BEFORE_DELETE'));
-  // The service-wide durability contract explicitly accepts a concurrently
-  // closed writer: close owns its final drain. Session-specific flush can
-  // correctly report SessionHandleClosedError once disposal has begun.
   const flushing = persistence.flush();
   const flushed = flushing.then(() => ({}), error => ({ error }));
   let removed;

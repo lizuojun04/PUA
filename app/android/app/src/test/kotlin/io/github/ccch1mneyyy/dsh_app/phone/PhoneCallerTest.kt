@@ -31,7 +31,6 @@ class PhoneCallerTest {
         }
         assertEquals(listOf("run", "run", "run", "task", "run", "run"), calls)
 
-        // A preference update between subscribing and snapshotting the first list is visible.
         val list = server.dispatch("""{"jsonrpc":"2.0","id":"l","method":"tools/list"}""") { stored = configured }
         val reply = Json.parse((list as McpServer.Dispatch.Reply).line) as Map<*, *>
         val listed = (reply["result"] as Map<*, *>)["tools"] as List<*>
@@ -215,7 +214,6 @@ class PhoneCallerTest {
             val call = server.dispatch(request(2, caller("A") + ("runLifecycle" to version))) as McpServer.Dispatch.Call
             assertEquals(version, call.caller!!.runLifecycle)
         }
-        // Preserve wire token types: Json.write normalizes the Double 1.0 to the valid integer 1.
         for (invalid in listOf("null", "false", "true", "\"1\"", "1.0", "2", "-1")) {
             val wire = """
                 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{

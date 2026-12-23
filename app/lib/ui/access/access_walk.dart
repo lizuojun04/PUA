@@ -1,7 +1,3 @@
-// One item at a time: why in a line, one key to where it is turned on, a
-// check when the person comes back with it on. First run walks everything
-// the picked features need; 设置 › 系统权限 walks one item.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,23 +15,6 @@ import '../theme/theme.dart';
 import 'access_text.dart';
 import 'access_widgets.dart';
 
-/// ```
-///   ▣                               2 / 5
-///   打开无障碍
-///   手机操控靠它看屏幕、点按
-///                                         ← 还没开启 / 在那一页打开了吗？
-///   ╭ 先允许受限制的设置 ────────────────╮   only while it stands in the way
-///   │ ① 在无障碍里点一下「DSH 手机操控」…  │
-///   │ ② 在应用信息里点右上角 ⋮ …          │
-///   │ ③ 回到无障碍，打开「DSH 手机操控」    │
-///   ╰──────────────────────────────────╯
-///   (              去开启              )
-///   (     看图示     )(      跳过      )
-/// ```
-///
-/// Coming back to the app reads everything again: an item that is on now
-/// shows its check and moves along. A maker's switch can't be read, so after
-/// the trip the person says 「设好了」 (shown as 「已去设置」, never as on).
 class AccessWalk extends ConsumerStatefulWidget {
   const AccessWalk({
     super.key,
@@ -48,27 +27,19 @@ class AccessWalk extends ConsumerStatefulWidget {
     this.revisit = false,
   });
 
-  /// In walk order; ones already settled are passed over.
   final List<AccessItem> items;
 
-  /// Skipped earlier (first run, before the app went away).
   final Set<AccessItem> skipped;
   final ValueChanged<AccessItem>? onSkip;
 
-  /// Every item is settled or skipped.
   final VoidCallback onDone;
 
-  /// Top-left key (back, when opened from settings).
   final Widget? leading;
 
-  /// The phone's maker, for the names of its switches.
   final String? vendor;
 
-  /// A maker's switch already visited is shown again (opened from its row)
-  /// rather than passed over.
   final bool revisit;
 
-  /// How long the check shows before the next item.
   static const doneHold = Duration(milliseconds: 700);
 
   @override
@@ -81,21 +52,16 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
 
   AccessItem? _current;
 
-  /// Sent out to a dialog or settings page, not back yet.
   bool _away = false;
 
-  /// Tried once, and how many times.
   final _tries = <AccessItem, int>{};
 
-  /// Came on, or said to be set, during this walk.
   final _finishedItems = <AccessItem>{};
 
-  /// The item that just came on, showing its check.
   AccessItem? _done;
   Timer? _doneTimer;
   bool _finished = false;
 
-  /// 「受限制的设置」 was seen standing in the way during this walk.
   bool _wasRestricted = false;
   bool _appInfoVisited = false;
 
@@ -120,7 +86,6 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
   AccessState? _stateOf(AccessItem item, AccessReadings r) =>
       accessStateOf(item, r, ref.read(accessVisitedProvider));
 
-  /// The next item that needs the person, or done.
   void _advance() {
     final r = ref.read(accessReadingsProvider).value;
     if (r == null) return;
@@ -156,7 +121,6 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
     setState(() {});
   }
 
-  /// [item] is on: its check, then the next.
   void _celebrate(AccessItem item) {
     if (_done == item) return;
     _finishedItems.add(item);
@@ -173,7 +137,6 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
 
   Future<void> _go(AccessItem item, {bool appInfo = false}) async {
     if (item == AccessItem.accessibility && !ref.read(phoneProvider).disclosureAccepted) {
-      // Opened from settings without 手机操控 ever turned on: its disclosure first.
       if (!await showPhoneDisclosure(context) || !mounted) return;
       await ref.read(phoneProvider.notifier).acceptDisclosure();
     }
@@ -190,7 +153,6 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
       _toast(context.l10n.accessOpenFailed);
       return;
     }
-    // A system dialog answers when the call returns.
     if (item.dialogOn(ref.read(operatingSystemProvider))) await _onResume();
   }
 
@@ -215,7 +177,6 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
     final colors = DshColors.of(context);
     final readings = ref.watch(accessReadingsProvider).value;
     ref.watch(accessVisitedProvider);
-    // Readings that turn the item on (from the trip, or by any other way).
     ref.listen(accessReadingsProvider, (_, next) {
       final r = next.value;
       final item = _current;
@@ -224,7 +185,6 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
     });
     final item = _current;
     if (readings == null || item == null) {
-      // The first readings came after the first frame: start now.
       if (readings != null && !_finished) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _current == null) _advance();
@@ -235,7 +195,6 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
     final state = _stateOf(item, readings);
     final done = _done == item || state == AccessState.on;
     final tries = _tries[item] ?? 0;
-    // Once seen in the way, the last of its steps stays shown until the switch is on.
     if (item == AccessItem.accessibility &&
         (readings.restricted == RestrictedSettingsState.guarded ||
             readings.restricted == RestrictedSettingsState.acknowledged)) {
@@ -254,7 +213,6 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
           )
         : null;
 
-    // The line under the reason: what came of the last trip.
     final String? status;
     Color? statusColor;
     if (done) {
@@ -313,12 +271,10 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
           ),
         ],
         const SizedBox(height: 16),
-        // The slot stays when there is nothing to say: no jump when there is.
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: textScaler.scale(14) * 1.5),
           child: AnimatedSwitcher(
             duration: AppMotion.of(context, AppMotion.standard),
-            // In line with the text above it, not centred.
             layoutBuilder: (current, previous) =>
                 Stack(alignment: AlignmentDirectional.topStart, children: [...previous, ?current]),
             child: status == null
@@ -342,12 +298,9 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
   }
 }
 
-/// 「先允许受限制的设置」: three short steps, the one to do now in full
-/// colour, those done with a check, the rest quiet.
 class _RestrictedSteps extends StatelessWidget {
   const _RestrictedSteps({required this.step, this.manufacturer});
 
-  /// 1-based.
   final int step;
   final String? manufacturer;
 
@@ -357,7 +310,6 @@ class _RestrictedSteps extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = DshColors.of(context);
-    // Xiaomi keeps the option under 「高级设置」, not behind ⋮.
     final advanced = RomFamily.of(manufacturer) == RomFamily.xiaomi;
     final steps = [
       l10n.accessRestrictedTap,
@@ -423,7 +375,6 @@ class _StepMark extends StatelessWidget {
     final now = state == _Mark.now;
     final fill = now ? scheme.primaryContainer : scheme.onSurface.withValues(alpha: 0.06);
     final ink = now ? scheme.onPrimaryContainer : DshColors.of(context).textTertiary;
-    // Optically on the first line of its text.
     return Padding(
       padding: EdgeInsets.only(top: (MediaQuery.textScalerOf(context).scale(14) * 1.5 - size).clamp(0, 8) / 2),
       child: DecoratedBox(

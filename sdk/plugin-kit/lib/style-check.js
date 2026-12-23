@@ -1,5 +1,3 @@
-// View-v2 style checks. Constants come from the author schema; the Dart twin
-// lives in dsh_ui_plugin_styles_model.dart. No CSS, evaluation or network I/O.
 import { readFileSync } from 'node:fs'
 
 const schema = JSON.parse(readFileSync(new URL('../schema/view.schema.json', import.meta.url), 'utf8'))
@@ -12,14 +10,12 @@ const elevated = spec.backgrounds.elevated.map(numberColor)
 const ink = spec.ink.map(numberColor)
 const muted = spec.muted.map(numberColor)
 const defaultAccent = numberColor(spec.defaultAccent)
-// `accent: "app"`: the person's palette; offline checks assume the app's default (雾蓝).
 const appAccent = numberColor(spec.appAccent)
 const reserved = new Set(spec.reservedStyleKeys)
 const known = new Set(['size', 'weight', 'italic', 'underline', 'strike', 'align', 'maxLines', 'color',
   'card', 'padding', 'gap', 'columns', 'dividers', 'background'])
 export const RESERVED_ROLES = new Set(spec.reservedRoles)
 
-/** WCAG 2.2 sRGB relative luminance; do not round before comparison. */
 export function contrast(foreground, background) {
   const luminance = color => {
     const channel = shift => {
@@ -38,7 +34,6 @@ function mix(from, to, amount) {
   return (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
-/** Same bounded 16-step, quantised search as the app. */
 export function readableColor(requested, background, minimum = 4.5) {
   if (contrast(requested, background) >= minimum) return requested
   let best = requested

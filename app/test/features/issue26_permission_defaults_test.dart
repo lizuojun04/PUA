@@ -29,7 +29,6 @@ void main() {
   var stored = 'workspace-write';
 
   setUp(() {
-    // 自动审查's first-time notice reads whether it was silenced.
     SharedPreferences.setMockInitialValues({});
     carrier = FakePluginCarrier();
     client = DshClient.withCarrier(carrier);
@@ -82,7 +81,6 @@ void main() {
     expect(find.text('自动审查'), findsOneWidget);
     await tester.tap(find.text('自动审查'));
     await tester.pumpAndSettle();
-    // First time: said once, 不再提示 ticked.
     expect(find.text('开启自动审查？'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '开启自动审查'));
     await tester.pumpAndSettle();

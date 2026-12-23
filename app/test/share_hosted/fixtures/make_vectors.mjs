@@ -1,9 +1,3 @@
-// Writes webcrypto_vectors.json: hosted-link blobs made by WebCrypto (node's
-// crypto.subtle, the same API the web viewer decrypts with), for
-// hosted_crypto_test.dart to match byte for byte.
-//
-//   node app/test/share_hosted/fixtures/make_vectors.mjs
-
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +7,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const b64 = (b) => Buffer.from(b).toString('base64');
 const b64url = (b) => b64(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-// Fixed inputs, so the file is stable; the key and IV are test-only.
 const seed = (n, mul) => Uint8Array.from({ length: n }, (_, i) => (i * mul + 7) & 0xff);
 const fixture = join(here, '../../replay/fixtures/timeline.json');
 let conversation;

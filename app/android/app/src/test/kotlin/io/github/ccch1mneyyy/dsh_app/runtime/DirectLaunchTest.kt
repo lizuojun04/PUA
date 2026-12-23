@@ -78,10 +78,8 @@ class DirectLaunchTest {
 
     @Test fun directIsOffUntilChosenAndNeedsARuntimeThatSupportsIt() {
         fun pref(saved: Boolean?, available: Boolean = true) = DirectLaunch.Preference(saved, available, null, "r1")
-        // Never chosen, fresh installs and upgraders alike: off.
         assertFalse(pref(null).enabled)
         assertFalse(pref(null).requested)
-        // Turned on: on, where the runtime supports it.
         assertTrue(pref(true).enabled)
         assertFalse(pref(true, available = false).enabled)
         assertFalse(pref(false).enabled)
@@ -92,10 +90,8 @@ class DirectLaunchTest {
         assertTrue(failed.requested)
         assertTrue(failed.failed)
         assertFalse(failed.enabled)
-        // A new runtime gets one fresh try; so does an explicit "off" staying off.
         assertTrue(failed.copy(runtime = "r2").enabled)
         assertFalse(failed.copy(saved = false).enabled)
-        // An unreadable manifest is not a match.
         assertFalse(failed.copy(runtime = null).failed)
     }
 
@@ -103,7 +99,6 @@ class DirectLaunchTest {
         val root = kotlin.io.path.createTempDirectory("direct-failed").toFile()
         try {
             assertEquals(DirectLaunch.Selection(false, DirectLaunch.FAILED), DirectLaunch.select(root, requested = true, safe = false, failed = true))
-            // Safe mode is compatible anyway (DshProcess reports safeRecovery); off is plain off.
             assertEquals(DirectLaunch.Selection(false), DirectLaunch.select(root, requested = true, safe = true, failed = true))
             assertEquals(DirectLaunch.Selection(false), DirectLaunch.select(root, requested = false, safe = false, failed = true))
             assertTrue(DirectLaunch.select(root, requested = true, safe = false, failed = false).direct)
@@ -197,11 +192,11 @@ class DirectLaunchTest {
     @Test fun ownershipIncludesOrphansAndDescendantsButExcludesOtherRoots() {
         fun row(pid: Int, parent: Int = 1, argv: List<String> = listOf("sleep", "30"), marker: String? = null, cwd: String? = null) = RuntimeProcessRecord(pid, parent, "100", argv, marker, cwd)
         val rows = listOf(
-            row(1, cwd = "/owned/root"), // App PID must always be excluded
+            row(1, cwd = "/owned/root"),
             row(10, argv = listOf("/native/libproot.so", "--rootfs=/owned/root")),
             row(11, 10), row(12, 11),
-            row(20, marker = "/owned/root"), // detached Node/guest
-            row(21, cwd = "/owned/root/root/project"), // env-cleared orphan
+            row(20, marker = "/owned/root"),
+            row(21, cwd = "/owned/root/root/project"),
             row(30, argv = listOf("/opt/node/bin/node", "dsh web")),
             row(31, marker = "/owned/root-other", cwd = "/owned/root-other/root"),
         )
@@ -224,7 +219,6 @@ class DirectLaunchTest {
             known = mapOf(11 to "100", 21 to "199")).map { it.pid })
     }
 
-    /** PerformancePolicy composes the heap/thread budget into the guest env; direct Node must get the same values. */
     @Test fun composedPerformanceBudgetReachesDirectNode() {
         val root = kotlin.io.path.createTempDirectory("direct-plan").toFile()
         try {

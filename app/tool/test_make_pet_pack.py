@@ -35,9 +35,8 @@ IDS = ['deepy-whale', 'whale-girl']
 STATES = ['idle', 'thinking', 'working', 'juggling', 'error', 'attention', 'notification',
           'sweeping', 'carrying', 'sleeping', 'waking', 'roam']
 REACTIONS = ['tapLeft', 'tapRight', 'tickle', 'drag']
-# Animations that legitimately leave the baseline: lifted by the user, or in water.
 OFF_GROUND = {'deepy-whale': {'react-drag'}, 'whale-girl': {'swim'}}
-MAX_DIP = 2               # logical px a tilt / squash / bob may go below the baseline
+MAX_DIP = 2
 MAX_SHEET = 4096
 
 
@@ -308,7 +307,6 @@ class PackFormat(unittest.TestCase):
                     sheet = rgba(os.path.join(d, a['sheet']))
                     clear = sheet[..., 3] == 0
                     self.assertFalse(sheet[clear][:, :3].any(), 'transparent pixels must be 0,0,0,0')
-                    # grid padding after the last cell stays empty
                     cells = max(f['i'] for f in a['frames']) + 1
                     for i in range(cells, math.ceil(cells / a['cols']) * a['cols']):
                         r, c = divmod(i, a['cols'])
@@ -320,9 +318,6 @@ class PackFormat(unittest.TestCase):
                         semi = (al > 0) & (al < 255)
                         rgb = f[..., :3].astype(int)
                         self.assertFalse((semi & (rgb.max(-1) <= 20)).any(), f'frame {k}: dark fringe')
-                        # A matte fringe is the anti-aliased rim of opaque art (touching both
-                        # opaque and clear pixels) blended toward white. Authored pure-white
-                        # glows and pale particles away from the body are fine.
                         rim = semi & neighbours(al == 255) & neighbours(al == 0)
                         pale = (rgb.min(-1) >= 235) & ~(rgb == 255).all(-1)
                         self.assertFalse((rim & pale).any(), f'frame {k}: light fringe')
@@ -346,7 +341,6 @@ class PackFormat(unittest.TestCase):
                 self.assertEqual(set(listed) - set(p['animations']), set())
                 self.assertNotIn(p['states']['idle'][0], listed)
                 self.assertEqual(h['sleepingAnims'], p['states']['sleeping'])
-                # default is the idle body: the cells that are body a quarter of the time or more
                 occ = body_occupancy(p, d, p['states']['idle'][0])
                 ys, xs = np.nonzero(occ >= 0.25)
                 self.assertEqual(h['default'], {'x': int(xs.min()), 'y': int(ys.min()),
@@ -358,7 +352,6 @@ class PackFormat(unittest.TestCase):
                     b = hit_box_of(p, name)
                     caught = occ[b['y']:b['y'] + b['h'], b['x']:b['x'] + b['w']].sum() / occ.sum()
                     self.assertGreaterEqual(caught, 0.9, 'the box misses the body')
-                    # a box no bigger than this animation's own visible extent, give or take a pixel
                     a = p['animations'][name]['box']
                     if name not in h['wideAnims']:
                         grown = {'x': a['x'] - 1, 'y': a['y'] - 1, 'w': a['w'] + 2, 'h': a['h'] + 2}
@@ -455,7 +448,7 @@ class AgainstSource(unittest.TestCase):
                          [{'min': t['minSessions'], 'anim': stem(t['file'])} for t in theme['jugglingTiers']])
         self.assertEqual(p['timings']['minDisplay'], theme['timings']['minDisplay'])
         held = dict(theme['timings']['autoReturn'])
-        held.pop('notification')            # holds until dealt with (pets.md section 12 #7)
+        held.pop('notification')
         self.assertEqual(p['timings']['autoReturn'], held)
         self.assertEqual(p['timings']['wakeMs'], theme['timings']['wakeDuration'])
         r = theme['reactions']
@@ -463,13 +456,12 @@ class AgainstSource(unittest.TestCase):
                                           'tapRight': stem(r['clickRight']['file']),
                                           'tickle': stem(r['double']['files'][0]),
                                           'drag': stem(r['drag']['file'])})
-        self.assertTrue(theme['roamFlipAssets'])   # Clawd: the art faces left, mirrored to walk right
+        self.assertTrue(theme['roamFlipAssets'])
         self.assertEqual(p['roam']['faces'], 'left')
         self.assertEqual(p['hitBoxes']['sleepingAnims'],
                          [stem(f) for f in theme['sleepingHitboxFiles']])
         layout = theme['layout']
         self.assertEqual(p['canvas'], {'w': theme['viewBox']['width'], 'h': theme['viewBox']['height']})
-        # Clawd's baselineY is the shadow's centre line, half a pixel under the feet.
         self.assertEqual(layout['baselineY'] - p['anchor']['baseline'], 0.5)
         self.assertLessEqual(abs(layout['centerX'] - p['anchor']['x']), 1)
 
@@ -491,7 +483,6 @@ class AgainstSource(unittest.TestCase):
                 self.assertEqual(len(got), len(ref))
                 for k, (x, y) in enumerate(zip(got, ref)):
                     self.assertTrue(np.array_equal(x, y), f'frame {k} differs from the sheet')
-                # GIF: consecutive identical frames are merged into one, durations summed.
                 merged, md = [], []
                 for f, ms in zip(got, a['durs']):
                     if merged and np.array_equal(merged[-1], f):

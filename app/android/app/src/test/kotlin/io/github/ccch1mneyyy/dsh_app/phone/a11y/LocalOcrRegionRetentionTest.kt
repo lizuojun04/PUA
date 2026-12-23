@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.VisualBounds
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Behavioral comparison also compiles against the previous all-or-nothing OCR formatter. */
 class LocalOcrRegionRetentionTest {
     private fun format(secret: String) = LocalOcrVisual.format(LocalOcrResult.Recognized(listOf(
         LocalOcrResult.Line("返回", 0, 0, 20, 10),

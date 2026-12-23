@@ -1,4 +1,3 @@
-// Persisted history and live events must use the same turn and message IDs.
 const textOf = content => (content ?? []).filter(part => part.type === 'text').map(part => part.text).join('');
 export const modelId = selection => selection?.model && selection.provider
   ? selection.provider + '/' + selection.model : selection?.model;

@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isUtf8 } from 'node:buffer';
 
-// These identities are the agent/init inputs of the six assets (agent from 940).
-// A driver must also bind its actual asset manifest, native library and source.
 const AGENT_SHA256 = 'e8069c237ef2960c2b5558d610210355375109a7f3bc866c1303d3bf1cffb9a0';
 const INIT_SHA256 = '2debca599bdab558987fc6e65a284cbba0b7dc4c654cb47e99f45d2ac9d3e95f';
 const DATA_BYTES = 1024 * 1024;
@@ -22,9 +20,6 @@ const COMMON = Object.freeze({
   init: Object.freeze({ path: '/sbin/dsh-init', bytes: 687, sha256: INIT_SHA256, mode: '0o755' }),
 });
 
-// Executed only inside the real guest through the production backend. There is
-// deliberately no sync, fsync, syncfs or shell command in this measurement job.
-// Closing ordinary file handles leaves writeback to production guest shutdown.
 const PYTHON = String.raw`
 import hashlib,json,os,stat,sys
 phase=sys.argv[1]
@@ -132,8 +127,6 @@ function checkFile(actual, expected, uid, gid) {
     'Witness bytes or SHA mismatch: ' + expected.path);
 }
 
-// Validate only guest observations. The caller must separately require the real
-// backend outcome, this epoch's closed, native retirement, and clean commit.
 export function validateWitnessResult({ phase, stdout } = {}) {
   const expected = expectedFor(phase), record = decode(stdout);
   check(record.v === 1 && record.phase === phase && record.uid === expected.uid && record.gid === expected.gid,

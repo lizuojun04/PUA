@@ -37,39 +37,23 @@ import java.util.TimeZone
 class MainActivity : FlutterActivity() {
     private var appChannel: MethodChannel? = null
 
-    /** The selection toolbar's text actions, asked of the engine once (see [CachedTextActions]). */
     private var textActions: CachedTextActions? = null
 
-    /**
-     * One engine per process, outliving this activity: swiping the app away from recents keeps
-     * Dart running, and with it the event subscriptions behind turn-finished / needs-you
-     * notifications. Plugins are registered once, with the engine.
-     */
     override fun provideFlutterEngine(context: Context): FlutterEngine = DshFlutterEngine.getOrCreate(context)
 
     override fun shouldDestroyEngineWithHost(): Boolean = false
 
-    /**
-     * This activity's own <meta-data> (normal theme, Flutter deep linking off), whichever launcher
-     * alias opened it: Flutter reads it for getComponentName(), which is the alias — that has
-     * none of it, and is disabled once the user picks another 桌面图标 (icons/).
-     */
     override fun getMetaData(): Bundle? =
         packageManager.getActivityInfo(ComponentName(this, MainActivity::class.java), PackageManager.GET_META_DATA).metaData
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 「打开 App 时自动启动」: DSH boots while Flutter starts, not after its first frame.
         LaunchStart.onActivityCreate(this)
-        // 启动画面: the first activity of a cold start hands the system's launch window to Dart's.
         val launchVariant = LaunchScreen.onActivityCreate(this, coldDart = FlutterEngineCache.getInstance().get(ENGINE_ID) == null)
-        // Recreated, or reopened from recents: the launch intent is an old notification tap or
-        // link that was handled back then. Don't let the plugins route it again.
         if (savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
             intent.action = Intent.ACTION_MAIN
             intent.replaceExtras(Bundle())
         }
         super.onCreate(savedInstanceState)
-        // Fully transparent system bars, no OEM scrim behind the gesture handle.
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -77,21 +61,15 @@ class MainActivity : FlutterActivity() {
             window.isStatusBarContrastEnforced = false
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.setDecorFitsSystemWindows(false)
-        // The app's sounds follow the media volume (feel/FeelPlugin.kt): Android 8 points idle volume
-        // keys at the ringer, 9 and later already at media.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) volumeControlStream = AudioManager.STREAM_MUSIC
         current = WeakReference(this)
-        // After LaunchScreen read what this launch's splash showed: the next ones show the icon
-        // (and launch screen) chosen now (Android 13+), off the UI thread.
         LaunchThemeSync.syncAsync(this, preReadVariant = launchVariant)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         cachedMaxMode = null
-        // Light / dark: a custom launch screen's plain splash colour (the page's) may change with it.
         LaunchThemeSync.syncAsync(this)
-        // The language: other apps' text actions are named in it.
         textActions?.forget()
     }
 
@@ -117,22 +95,10 @@ class MainActivity : FlutterActivity() {
         }
         PhoneControl.peek()?.onAppVisibilityChanged(resumed = true)
         inForeground = true
-        // Another app may have been changed meanwhile.
         textActions?.forget()
         applyRefreshRate()
     }
 
-    /**
-     * The window's preferred display mode, from the in-app refresh-rate setting.
-     *
-     * `preferredDisplayModeId = 0` means "no preference": the system picks, and its own
-     * refresh-rate setting and power saving still decide. Apps that never ask stay at 60 or
-     * 90 Hz on some 120 Hz phones (OriginOS, HyperOS, ColorOS); once an app does ask, those
-     * systems show their per-app switch as an in-app setting – hence the setting in 设置 › 性能.
-     *
-     * auto: fastest mode while Flutter is producing frames, released after the last one.
-     * max: pinned. system: never declared.
-     */
     private fun applyRefreshRate() {
         val want = if (inForeground && (refreshMode == "max" || (refreshMode != "system" && framesActive))) {
             maxDisplayMode()
@@ -150,7 +116,6 @@ class MainActivity : FlutterActivity() {
         }
         if (view !== cached) {
             votedView = WeakReference(view)
-            // Coming back from the background, onResume runs before the surface is made again.
             view.holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) = applyRefreshRate()
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
@@ -185,7 +150,6 @@ class MainActivity : FlutterActivity() {
     private var cachedWidth: Int = 0
     private var cachedHeight: Int = 0
 
-    /** Flutter's SurfaceView, which [applyRefreshRate] also votes on. */
     private var votedView: WeakReference<SurfaceView>? = null
 
     private fun flutterSurfaceView(view: View?): SurfaceView? {
@@ -205,7 +169,6 @@ class MainActivity : FlutterActivity() {
         PhoneControl.peek()?.onAppVisibilityChanged(resumed = false)
     }
 
-    /** Per activity: the handler acts on this activity, so it goes with it (see [cleanUpFlutterEngine]). */
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         textActions = CachedTextActions.install(flutterEngine)
@@ -221,9 +184,6 @@ class MainActivity : FlutterActivity() {
                         result.error("scanner_initialization_failed", "The barcode scanner could not be initialized", null)
                     }
                 }
-                // A browser sign-in finished (a Custom Tab on top of this task): clearing down
-                // to this activity closes the tab and shows the app again.
-                // 设置 → 性能 → 刷新率: auto | max | system, and whether Flutter is drawing.
                 "setRefreshRateMode" -> {
                     when (call.argument<String>("mode")) {
                         "auto", "max", "system" -> refreshMode = call.argument<String>("mode")!!
@@ -257,31 +217,23 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
-    // Back on the home screen sends the app to the background instead of finishing the activity
-    // (Android 12's default for launcher roots): coming back finds it as it was.
     override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
 
-    /** Flutter produced motion frames recently (owned solely by RefreshRateService in auto mode). */
     private var framesActive = false
 
     companion object {
         private const val ENGINE_ID = "dsh-main"
 
-        /** 设置 › 性能 › 刷新率; the Flutter side owns the stored choice. */
         private var refreshMode = "auto"
 
-        /** Number of started [MainActivity] instances (between onStart and onStop). */
         @Volatile var startedCount = 0
             private set
 
-        /** The activity is started (visible even while a dialog pauses it). */
         val isStarted: Boolean get() = startedCount > 0
 
-        /** The app is on screen (resumed). */
         @Volatile var inForeground = false
             private set
 
-        /** The activity now, for what needs one later (the splash theme of the next launches). */
         @Volatile var current: WeakReference<MainActivity>? = null
             private set
     }

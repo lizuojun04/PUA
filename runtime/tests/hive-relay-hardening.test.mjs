@@ -42,25 +42,21 @@ test('a relay withholds upstream acks and retains addressed entries until the sl
   const epoch = a.feed('to/B').epoch;
   const { feed } = relay.copies.get('A/to/B');
 
-  // Fast reader finishes both entries; slow reader has not acknowledged yet.
   down.receive(['ack', 1, epoch, 2]);
   await settle();
   assert.equal(a.feed('to/B').floor, 0);
   assert.equal(feed.entries.size, 2);
 
-  // Slow reader advances to 1: upstream and relay trim 1 and keep 2.
   down.receive(['ack', 2, epoch, 1]);
   await settle();
   assert.equal(a.feed('to/B').floor, 1);
   assert.deepEqual([...feed.entries.keys()], [2]);
 
-  // Slow reader closes: remaining reader already finished 2, so upstream and relay trim 2.
   down.receive(['close', 2]);
   await settle();
   assert.equal(a.feed('to/B').floor, 2);
   assert.equal(feed.entries.size, 0);
 
-  // A late reader opening the same relayed feed sees nothing already acknowledged.
   const late = [];
   const other = relay.link('C', frame => late.push(copy(frame)));
   other.receive(['open', 3, 'A/to/B']);
@@ -81,18 +77,15 @@ test('stale acks and closes during an epoch reset cannot trim or acknowledge new
   assert.deepEqual(sent.at(-1), ['ack', sub.ch, 'e1', 3]);
   assert.equal(feed.floor, 3);
 
-  // Second reader joins at the old watermark; then upstream resets to a new epoch.
   down.receive(['open', 2, name, { epoch: 'e1', after: 3, done: 3 }]);
   upstream.receive(['data', sub.ch, [[1, 'new-1']], { head: 1, epoch: 'e2', floor: 0 }]);
 
-  // Before the scheduled pump runs, both a stale ack and closing reader 2 must be ignored.
   down.receive(['ack', 1, 'e1', 3]);
   down.receive(['close', 2]);
   await tick();
   assert.deepEqual(sent.filter(([op, , ep]) => op === 'ack' && ep === 'e2'), []);
   assert.deepEqual(feed.after(0), [[1, 'new-1']]);
 
-  // Only an ack for the new epoch advances upstream and trims the copy.
   down.receive(['ack', 1, 'e1', 1]);
   assert.deepEqual(sent.filter(([op, , ep]) => op === 'ack' && ep === 'e2'), []);
   down.receive(['ack', 1, 'e2', 1]);
@@ -112,12 +105,10 @@ test('epoch reset with non-zero floor aligns reader done to floor and still wait
   upstream.receive(['data', sub.ch, [[6, 'sixth']], { head: 6, epoch: 'e2', floor: 5 }]);
   await tick();
 
-  // Fast reader acks 6 while slow reader is still at floor 5: entry 6 stays untrimmed.
   down1.receive(['ack', 1, 'e2', 6]);
   assert.deepEqual(sent.filter(([op, , ep, pos]) => op === 'ack' && ep === 'e2' && pos >= 6), []);
   assert.deepEqual([...feed.entries.keys()], [6]);
 
-  // Slow reader acks 6: upstream receives ack 6 and relay trims it.
   down2.receive(['ack', 1, 'e2', 6]);
   assert.deepEqual(sent.at(-1), ['ack', sub.ch, 'e2', 6]);
   assert.equal(feed.entries.size, 0);

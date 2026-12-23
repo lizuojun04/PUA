@@ -12,7 +12,6 @@ import '../../state/hosts_state.dart';
 import '../common/app_dialog.dart';
 import '../settings/settings_widgets.dart';
 
-/// Local, native-only recovery: available even when DSH's workspace RPC is down.
 class WorkspaceRecoverySettings extends ConsumerStatefulWidget {
   const WorkspaceRecoverySettings({super.key});
 
@@ -135,8 +134,6 @@ class _WorkspaceRecoverySettingsState extends ConsumerState<WorkspaceRecoverySet
     });
     try {
       if (!await _confirm(container, initial)) return;
-      // The confirmed local operation keeps its container lifetime if the page
-      // is popped. No remote connection or workspace preference is touched.
       await EngineControl.setWorkspaceRecovery(container, enabled: !initial.workspaceRecovery);
     } catch (error) {
       if (mounted && route?.isCurrent != false) setState(() => _failure = error);

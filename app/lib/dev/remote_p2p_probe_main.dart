@@ -1,13 +1,3 @@
-// Development entry point (DSH Remote's direct path end to end): signs in to a
-// Server with email + password, connects the first online Host with 直连优先
-// on (flutter_webrtc), and pushes traffic both ways through the tunnel. It
-// prints `[p2p-probe] …` lines to logcat and ends with the path the tunnel
-// took. Never sends prompts. Not part of any release.
-//
-//   tooling/build-apk.sh --debug -f x64 -t lib/dev/remote_p2p_probe_main.dart
-//
-// Config in `files/remote_p2p_probe.json`
-// (`adb shell run-as … sh -c 'cat > files/remote_p2p_probe.json'`):
 //   {"server": "http://10.0.2.2:8080", "email": "…", "password": "…"}
 import 'dart:convert';
 import 'dart:io';
@@ -64,11 +54,7 @@ Future<void> _probe() async {
     final state = client.remoteCarrier!.state!;
     _log('connected via ${state.transport} in ${DateTime.now().difference(started).inMilliseconds} ms');
     _log('sessions: ${(await client.listSessions()).length}');
-    // Phone → Host above 8 KiB (RTCH chunks, DSHF fragments above 48 KiB).
     final query = 'p2p-probe-${'x' * (120 * 1024)}';
-    // The host intentionally rejects searches above 500 UTF-16 units. Receiving
-    // that typed validation error proves the entire chunked JSON arrived; the
-    // tunnel must remain usable for the following response and round trips.
     try {
       await client.searchSessions(query);
       throw StateError('oversized query unexpectedly accepted');
@@ -76,7 +62,6 @@ Future<void> _probe() async {
       if (error.code != 'gateway/bad-request' || !error.message.contains('500')) rethrow;
       _log('120 KiB request reassembled; expected host validation returned');
     }
-    // Host → phone: the settings schema is tens of KiB.
     final schema = jsonEncode(await client.rpc.call('settings/describe'));
     _log('settings/describe ${schema.length} bytes');
     for (var i = 0; i < 20; i++) {

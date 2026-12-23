@@ -1,8 +1,5 @@
 part of 'workshop_page_samples.dart';
 
-// An offer here describes a snapshot whose container has already been disposed.
-// It is NOT authorization for another live controller. Interactive previews
-// must drive their own notifier and obtain that notifier's current offer.
 
 class _RecoverySampleSnapshot implements WorkshopPendingRecoverySnapshot {
   const _RecoverySampleSnapshot(this.scope, this.range);
@@ -11,9 +8,6 @@ class _RecoverySampleSnapshot implements WorkshopPendingRecoverySnapshot {
   final WorkshopPendingAbandonRange range;
 }
 
-/// Scripts only the existing recovery-store seam, over the existing in-memory
-/// preferences fake. It does not duplicate SharedPreferences or its CAS logic.
-/// Public offers and every returned page state come from the real notifier.
 class _RecoverySamplePreferences extends PublishPreferences
     implements WorkshopPendingRecoveryStore {
   _RecoverySamplePreferences({this.range = WorkshopPendingAbandonRange.currentAccount})
@@ -83,8 +77,6 @@ Future<WorkshopPublishSample> publishRecoveryCurrentAccountOffer() async {
 Future<WorkshopPublishSample> publishRecoveryAllAccountsOffer() async {
   final preferences = _RecoverySamplePreferences(
     range: WorkshopPendingAbandonRange.allLocalAccounts);
-  // The real store offers this range when the container cannot be parsed.
-  // No malformed text or private path is needed to render that public state.
   preferences.reading = (_) async => throw const WorkshopException('workshop_preferences');
   final harness = PublishHarness(preferences: preferences);
   try {
@@ -165,8 +157,6 @@ Future<WorkshopPublishSample> publishRecoveryWriteFailed() async {
 
 Future<WorkshopPublishSample> publishRecoveryOfferStale() async {
   final preferences = _RecoverySamplePreferences();
-  // The existing store reports this when its captured version is no longer
-  // current. The page sample does not reimplement that storage comparison.
   preferences.beforeRecoveryClear = () async => throw const WorkshopException('workshop_confirmation_stale');
   final harness = PublishHarness(preferences: preferences);
   try {
@@ -179,8 +169,6 @@ Future<WorkshopPublishSample> publishRecoveryOfferStale() async {
   }
 }
 
-/// Unlike the existing ordinary idle samples, a recovered form can retain its
-/// text while having no selected source. The page must offer source selection.
 Future<WorkshopPublishSample> publishRecoveryColdComplete() async {
   final preferences = _RecoverySamplePreferences();
   final first = PublishHarness(preferences: preferences);

@@ -1,6 +1,3 @@
-// This observer is a test-only import after the product wrapper. It verifies
-// pre-entry state using the actual DSH bin for package resolution, then exits;
-// it does not claim to have run a complete DSH application round.
 import assert from 'node:assert/strict';
 import { isMainThread, Worker } from 'node:worker_threads';
 import { createServer } from 'node:http';
@@ -9,8 +6,6 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 if (isMainThread) {
   const config = JSON.parse(process.env.OHOS_STARTUP_CASE);
-  // This is the first application/plugin-phase lookup. Mutate env before the
-  // lookup so a late capture cannot accidentally pass the ordering check.
   process.env.DSH_GO_OHOS_LINUX_DIRECTORY = '/later-plugin-directory';
   process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR = '/later-plugin-native';
   const { linuxHostPaths } = await import('../../ohos/linux/host-paths.mjs');

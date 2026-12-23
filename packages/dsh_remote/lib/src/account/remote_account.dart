@@ -1,7 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Account sign-in, device identity, Host directory/pinning and connect.
 library;
 
 import 'dart:async';
@@ -28,8 +26,6 @@ import 'secret_store.dart';
 
 part 'gateway_cache.dart';
 
-// Accounts using the same storage object and server keys share commit order.
-// An Expando does not keep an otherwise unreachable SecretStore alive.
 class _AccountStorageState {
   Future<void> credentialWrites = Future<void>.value();
   Future<void> gatewayWrites = Future<void>.value();
@@ -39,19 +35,14 @@ class _AccountStorageState {
 
 final _accountStorageStates = Expando<Map<String, _AccountStorageState>>();
 
-/// The signed-in account on one Server.
 class RemoteUser {
   const RemoteUser({required this.account, required this.deviceId, required this.serverUrl, this.provider});
 
-  /// Account name (email or OAuth account id) as the Server reports it.
   final String account;
 
-  /// This app's client device id on the Server.
   final String deviceId;
   final Uri serverUrl;
 
-  /// The provider this device signed in with (github, zhihu, google, password);
-  /// null for credentials stored before providers were recorded.
   final String? provider;
 
   @override
@@ -59,21 +50,15 @@ class RemoteUser {
 }
 
 enum RemoteHostTrust {
-  /// Pinned identity key matches the Server descriptor.
   pinned,
 
-  /// Never connected: the key will be pinned on first connect.
   unpinned,
 
-  /// The Server now reports a different key than the pinned one: connecting
-  /// fails closed until the user re-trusts it ([RemoteAccount.forgetHost]).
   keyChanged,
 
-  /// The descriptor could not be fetched.
   unknown,
 }
 
-/// A Host this account may connect to.
 class RemoteHost {
   const RemoteHost({
     required this.id,
@@ -89,47 +74,32 @@ class RemoteHost {
     this.membershipId,
   });
 
-  /// Host device id.
   final String id;
 
-  /// Untrusted display name (escape / truncate in UI).
   final String name;
 
-  /// `linux`, `darwin`, `win32`, ...
   final String platform;
   final bool online;
 
-  /// DSH (Harness) version running on the Host, when reported.
   final String? harnessVersion;
 
-  /// ds-harness-remote plugin version on the Host.
   final String? pluginVersion;
   final DateTime? lastSeenAt;
 
-  /// Noise static key from the Server descriptor.
   final String? identityKey;
 
-  /// Key pinned on this device, if any.
   final String? pinnedIdentityKey;
   final RemoteHostTrust trust;
   final String? membershipId;
 
-  /// `ABCD EF01 2345` of [identityKey] (compare with the Host's display).
   String? get fingerprint => identityKey == null ? null : formatFingerprint(identityFingerprint(identityKey!));
 
   @override
   String toString() => 'RemoteHost($name, $id, ${online ? 'online' : 'offline'}, ${trust.name})';
 }
 
-/// Decides whether to trust a Host seen for the first time (show
-/// [RemoteHost.fingerprint] and ask the user). Return `false` to refuse.
 typedef HostTrustPrompt = Future<bool> Function(RemoteHost host);
 
-/// An in-progress QR / browser sign-in.
-///
-/// Open [loginUrl] in a Custom Tab or the browser (or render it as a QR
-/// code for another phone); [result] completes once the account authorized
-/// this device, polling the Server every 2 s until [expiresAt].
 class RemoteLogin {
   RemoteLogin._(this.loginUrl, this.providerId, this.expiresAt, this._result, this._cancel);
 
@@ -139,41 +109,24 @@ class RemoteLogin {
   final Future<RemoteUser> _result;
   final void Function() _cancel;
 
-  /// Completes with the signed-in user, or fails with
-  /// [RemoteConnectException] (`LOGIN_EXPIRED`, `LOGIN_CANCELLED`, ...).
   Future<RemoteUser> get result => _result;
 
-  /// Cancels before the local credential write starts; [result] then fails
-  /// with `LOGIN_CANCELLED`. Once that atomic write has started, cancellation
-  /// cannot undo it and [result] reports the actual commit outcome.
-  /// Registration already processed by the Server is not revoked.
   void cancel() => _cancel();
 }
 
-/// The computer a finished pairing bound this phone to, and the account the
-/// phone is now signed in to.
 class RemotePairedHost {
   const RemotePairedHost({required this.user, required this.host});
 
   final RemoteUser user;
 
-  /// The Host from the scanned code (its key is pinned already).
   final PairingDevice host;
 }
 
-/// A claimed pairing session: show [verificationCode] until the person typed
-/// it into the computer's Remote plugin; [result] completes once this phone's
-/// credentials are stored and the Host key is pinned.
-///
-/// The phone never confirms for the computer. The code has one attempt: a
-/// wrong one on the computer ends the session ([result] fails with
-/// `PAIRING_CODE_REJECTED`) and the whole scan starts over.
 class RemotePairing {
   RemotePairing._(this.offer, this.mobile, this._claim, this._sendCancel);
 
   final PairingOffer offer;
 
-  /// This phone's device as the session knows it.
   final PairingDevice mobile;
   final PairingClaim _claim;
   final Future<void> Function() _sendCancel;
@@ -184,25 +137,17 @@ class RemotePairing {
   bool _paused = false;
   Completer<void>? _resumed;
 
-  /// Exactly 8 digits, leading zeros kept. Show it on the pairing screen only:
-  /// never log, notify, copy or share it.
   String get verificationCode => _claim.verificationCode;
 
-  /// When the computer can no longer submit the code.
   DateTime get codeExpiresAt => _claim.expiresAt;
 
   PairingState get state => _state;
   Stream<PairingState> get states => _states.stream;
 
-  /// Fails with [PairingException]: `PAIRING_CODE_REJECTED`,
-  /// `PAIRING_CANCELLED`, `PAIRING_EXPIRED`, `PAIRING_ACCOUNT_CONFLICT`,
-  /// `PAIRING_IDENTITY_MISMATCH`, another Server code, ...
   Future<RemotePairedHost> get result => _result.future;
 
   bool get isClosed => _result.isCompleted;
 
-  /// Stops polling while the app is in the background (a poll in flight
-  /// still lands). Resuming polls again at once.
   set paused(bool value) {
     if (_paused == value) return;
     _paused = value;
@@ -215,8 +160,6 @@ class RemotePairing {
 
   bool get paused => _paused;
 
-  /// Gives up before the credentials are being stored, and tells the Server
-  /// (best effort). A completed binding is undone by revoking it, not here.
   Future<void> cancel() async {
     if (_committing || isClosed) return;
     _fail(const PairingException('PAIRING_CANCELLED', 'Pairing was cancelled on this phone.'));
@@ -324,7 +267,6 @@ class _Credentials {
   final String refreshToken;
   final DateTime refreshTokenExpiresAt;
 
-  /// Provider the device signed in with, when recorded.
   final String? provider;
 
   JsonMap toJson() => {
@@ -346,28 +288,6 @@ class _Pin {
   final DateTime pinnedAt;
 }
 
-/// One account on one ds-harness-remote Server.
-///
-/// ```dart
-/// final account = RemoteAccount(secrets: MySecureStore());
-/// if (await account.currentUser() == null) {
-///   final login = await account.startLogin();          // or loginWithPassword
-///   await launchUrl(login.loginUrl, mode: LaunchMode.externalApplication);
-///   await login.result;
-/// }
-/// final hosts = await account.listHosts();
-/// final client = await account.connectHost(hosts.first, onState: print);
-/// final sessions = await client.listSessions();        // same DshClient API
-/// ```
-///
-/// Everything secret (identity private key, access/refresh tokens, Host
-/// pins) goes through [secrets], partitioned by Server origin. The account
-/// web token from sign-in is used once to register this device and never
-/// stored.
-///
-/// One Server connection per device: connecting to another Host closes the
-/// previous remote client (the Server allows one Host connection per
-/// client device).
 class RemoteAccount {
   RemoteAccount({
     required SecretStore secrets,
@@ -398,43 +318,24 @@ class RemoteAccount {
   final Uri serverUrl;
   final String deviceName;
 
-  /// Device platform reported to the Server (`[a-z0-9][a-z0-9._-]*`).
   final String platform;
   final String clientVersion;
   final Duration loginPollInterval;
 
-  /// How often a claimed pairing asks for the computer's answer (2–3 s).
   final Duration pairingPollInterval;
 
-  /// Optional Control-frame tracer (tokens and ciphertext redacted).
   final ControlTracer? controlTracer;
 
-  /// WebRTC stack for the direct path (LAN / P2P / TURN); `null` keeps every
-  /// connection on the Relay. Read at each (re)connect, so a change applies
-  /// from the next connection on.
   RemotePeerConnector? peerConnector;
 
-  /// Optional native network hint. Actual selection still requires a working
-  /// ICE pair. Exceptions or a stalled hint retain automatic defaults.
   Future<List<RemoteTransportMode>> Function()? preferredTransports;
 
-  /// Payload-free fallback code ([RemoteNetworkFallbackReason.name]), never
-  /// raw native exception text, SDP or candidate addresses.
   void Function(String reason)? onDirectFallback;
 
-  /// Requests bounded history summaries from supporting Hosts. Captured by
-  /// [connectHost] for that client's lifetime, including automatic reconnects.
-  /// Changing it only affects the next [connectHost], not live streams or
-  /// cached history. The first successful session fixes the effective mode:
-  /// an unsupported Host stays full even if it gains support on reconnect.
   bool compactHistory;
 
-  /// Local DataChannel negotiation deadline when the Server does not provide
-  /// `webrtcFallbackTimeoutMs`; a supplied Server deadline takes precedence.
   final Duration directTimeout;
 
-  /// Budget for each connection's fresh STUN/TURN credential request,
-  /// separate from the DataChannel negotiation deadline.
   final Duration iceServersTimeout;
   late final RemoteServerApi api;
   final SecretStore _secrets;
@@ -444,7 +345,6 @@ class RemoteAccount {
   _Identity? _identity;
   Future<_Identity>? _creatingIdentity;
   _Credentials? _credentials;
-  // Shared only within this storage object and normalized server scope.
   late final _AccountStorageState _storageState;
   bool _restored = false;
   Future<void>? _restoring;
@@ -463,11 +363,7 @@ class RemoteAccount {
   String get _credentialsKey => 'dsh_remote.v1.$_scope.credentials';
   String get _pinsKey => 'dsh_remote.v1.$_scope.pins';
 
-  // ---------------------------------------------------------------------------
-  // Account state
 
-  /// The signed-in user, restoring stored credentials on first call; `null`
-  /// when signed out or the refresh token expired.
   Future<RemoteUser?> currentUser() async {
     await _restore();
     final credentials = _credentials;
@@ -493,7 +389,7 @@ class RemoteAccount {
     try {
       if (identity != null) _identity = _Identity.fromJson(identity);
     } on Object {
-      _identity = null; // corrupt record: a new identity is created at sign-in
+      _identity = null;
     }
     final credentials = asMap(tryDecodeJson(await _secrets.read(_credentialsKey) ?? ''));
     try {
@@ -507,16 +403,11 @@ class RemoteAccount {
     _restored = true;
   }
 
-  /// QR-capable sign-in providers of this Server (empty on a self-hosted
-  /// Server: use [loginWithPassword]).
   Future<List<OAuthProvider>> loginProviders() => _guard(() async {
     final providers = await api.oauthProviders();
     return providers.where((p) => p.supportsQrLogin).toList();
   });
 
-  /// Starts a QR / browser sign-in with [providerId] (default: the first
-  /// QR-capable provider). Works without any app URL scheme: the account
-  /// authorizes in the browser, this device polls for the result.
   Future<RemoteLogin> startLogin({String? providerId}) => _guard(() async {
     final providers = await loginProviders();
     final provider = providerId == null
@@ -597,8 +488,6 @@ class RemoteAccount {
     });
   });
 
-  /// Email/password sign-in (the self-hosted Server's only method; the
-  /// hosted one supports it for invited accounts).
   Future<RemoteUser> loginWithPassword(String email, String password) => _guard(() async {
     final login = await api.loginWithPassword(email, password);
     return _registerWithAccountToken(login.token, login.account, provider: 'password');
@@ -620,8 +509,6 @@ class RemoteAccount {
       tokens = await api.registerDevice(_descriptor(identity), accountToken);
     } on RemoteApiException catch (error) {
       checkCancelled?.call();
-      // A revoked or conflicting identity is replaced; sign-in is the
-      // explicit re-authorization boundary.
       if (error.code != 'DEVICE_REVOKED' && error.code != 'PEER_IDENTITY_MISMATCH') rethrow;
       identity = await _ensureIdentity(rotate: true);
       checkCancelled?.call();
@@ -646,8 +533,6 @@ class RemoteAccount {
   );
 
   Future<_Identity> _ensureIdentity({bool rotate = false}) async {
-    // A cancelled sign-in may still be writing the identity. Its retry must
-    // wait for that local mutation, or a late credential delete can erase it.
     final pending = _creatingIdentity;
     if (pending != null) return pending;
     final existing = _identity;
@@ -676,8 +561,6 @@ class RemoteAccount {
   }
 
   Future<void> _saveCredentials(_Credentials credentials, {void Function()? beforeWrite, bool signIn = false}) {
-    // SecretStore writes are atomic, but not cancellable. Serialize commits
-    // so a slow older write cannot finish after a newer login's write.
     final write = _storageState.credentialWrites.then((_) async {
       beforeWrite?.call();
       await _secrets.write(_credentialsKey, jsonEncode(credentials.toJson()));
@@ -688,11 +571,6 @@ class RemoteAccount {
     return write;
   }
 
-  /// Signs out: closes the active connection, revokes this device on the
-  /// Server (best effort, when [revokeDevice]) and deletes its tokens. A
-  /// revoked device identity is discarded too; Host pins are kept.
-  /// A newer committed sign-in retires further cleanup from this logout;
-  /// a revoke or storage delete already issued cannot be undone here.
   Future<void> logout({bool revokeDevice = true}) async {
     ++_connectEpoch;
     final epoch = _storageState.signInEpoch;
@@ -707,9 +585,7 @@ class RemoteAccount {
         final token = await accessToken();
         if (!isCurrent()) return;
         await api.revokeSelf(token);
-      } on Object {
-        // Offline or already revoked: still sign out locally.
-      }
+      } on Object catch (_) {}
     }
     await _dropCredentials(isCurrent: isCurrent);
     if (revokeDevice && isCurrent()) {
@@ -718,13 +594,8 @@ class RemoteAccount {
     }
   }
 
-  /// Forces a token rotation (normally automatic, 60 s before expiry).
   Future<void> refresh() => _guard(() => accessToken(forceRefresh: true));
 
-  /// A valid device access token, refreshing it when it expires within a
-  /// minute. Concurrent callers share one refresh (refresh tokens rotate and
-  /// a reused one revokes the whole family). Throws
-  /// [RemoteConnectException] `ACCOUNT_AUTH_REQUIRED` when signed out.
   Future<String> accessToken({bool forceRefresh = false}) async {
     await _restore();
     final credentials = _credentials;
@@ -782,8 +653,6 @@ class RemoteAccount {
   }
 
   Future<void> _dropCredentials({_Credentials? owner, bool Function()? isCurrent}) {
-    // Deletes share the commit queue; retired refreshes and logouts recheck
-    // their owner at the point where the mutation would actually begin.
     final write = _storageState.credentialWrites.then((_) async {
       if (isCurrent != null && !isCurrent()) return;
       if (owner != null && !identical(_credentials, owner)) return;
@@ -794,11 +663,7 @@ class RemoteAccount {
     return write;
   }
 
-  // ---------------------------------------------------------------------------
-  // Device pairing: scan the computer's code (upstream docs/device-pairing-v1.md)
 
-  /// Whether this Server pairs devices by scanning. A failed discovery
-  /// throws ([PairingException]); it never reads as "unsupported".
   Future<bool> supportsPairing() async {
     try {
       return (await api.serverCapabilities()).devicePairing == devicePairingProtocol;
@@ -807,10 +672,6 @@ class RemoteAccount {
     }
   }
 
-  /// What a scanned code points at (read-only on the Server: it does not
-  /// use up the claim). The code must belong to this account's Server;
-  /// another fails with `PAIRING_SERVER_MISMATCH` (its [PairingException.origin]
-  /// says which), so the caller can switch Servers with the person's OK.
   Future<PairingOffer> resolvePairing(PairingScan scan) async {
     if (scan.origin != serverUrl) {
       throw PairingException(
@@ -843,13 +704,6 @@ class RemoteAccount {
     }
   }
 
-  /// Claims [offer] with this phone's own device identity, once the person
-  /// confirmed the computer on the phone. Returns the code to show; the
-  /// phone then polls until the computer submitted it. No access exists
-  /// before [RemotePairing.result] completes.
-  ///
-  /// [deepseekUserId] is optional unverified metadata (a DeepSeek account
-  /// id from a non-sensitive profile read); never credentials.
   Future<RemotePairing> claimPairing(PairingOffer offer, {String? deepseekUserId}) async {
     if (offer.origin != serverUrl) {
       throw PairingException('PAIRING_SERVER_MISMATCH', 'The session belongs to another Server.', origin: offer.origin);
@@ -875,8 +729,6 @@ class RemoteAccount {
       path: path,
       rawJson: raw,
     );
-    // One serialization; a lost response is recovered by resending exactly
-    // these bytes, never by claiming again with other content.
     final raw = pairingClaimBody(scanSecret: offer.scanSecret, device: mobile, deepseekUserId: deepseekUserId);
     final path = offer.path('claim');
     final claimProof = proof(path, raw);
@@ -892,7 +744,6 @@ class RemoteAccount {
 
   Future<void> _followPairing(RemotePairing pairing, _Identity identity, String statusProof) async {
     final path = pairing.offer.path('mobile/status');
-    // Results stay retrievable until `recoverUntil` (creation + 480 s).
     var deadline = pairing.offer.expiresAt.add(const Duration(seconds: 300));
     var delay = pairingPollInterval;
     try {
@@ -911,14 +762,12 @@ class RemoteAccount {
             throw const PairingException('PAIRING_EXPIRED', 'The pairing session expired.');
           }
           if (!_pairingRetryable(error)) throw _pairingException(error);
-          // Back off on 429 and outages; never start a new session.
           delay = delay * 2 > const Duration(seconds: 15) ? const Duration(seconds: 15) : delay * 2;
           continue;
         }
         if (pairing.isClosed) return;
         final status = PairingStatus.parse(body, offer: pairing.offer, mobile: pairing.mobile);
         if (status.recoverUntil case final recover?) deadline = recover;
-        // Completed is announced once the credentials are stored.
         if (status.state != PairingState.completed) pairing._emit(status.state);
         switch (status.state) {
           case PairingState.created || PairingState.claimed || PairingState.approved:
@@ -930,12 +779,9 @@ class RemoteAccount {
             } on PairingException {
               rethrow;
             } on Object {
-              // Storage failed before the credentials were stored: the same
-              // ones can be fetched again until `recoverUntil`.
               pairing._committing = false;
               continue;
             }
-            // Stored: from here on nothing is committed twice.
             await _pinPairedHost(pairing.offer.host);
             pairing._complete(RemotePairedHost(user: user, host: pairing.offer.host));
             return;
@@ -957,23 +803,14 @@ class RemoteAccount {
     }
   }
 
-  /// Stores this phone's credentials, unless they would replace another
-  /// account's. A storage failure throws (the caller fetches them again);
-  /// only an undecodable stored record counts as none.
   Future<RemoteUser> _commitPairing(RemotePairing pairing, _Identity identity, PairingCredentials credentials) async {
     await _restore();
     const identityChanged = PairingException('PAIRING_IDENTITY_MISMATCH', 'This phone signed out or changed identity.');
     late String? provider;
-    // Decide at the serialized commit point, from what is stored now: another
-    // sign-in (here, or in another RemoteAccount on the same store) may have
-    // committed since this pairing started.
     final write = _storageState.credentialWrites.then((_) async {
-      // Still cancellable while queued behind other writes.
       if (pairing.isClosed) throw const PairingException('PAIRING_CANCELLED', 'Pairing was cancelled on this phone.');
       final storedIdentity = asMap(tryDecodeJson(await _secrets.read(_identityKey) ?? ''));
       if (!identical(_identity, identity) || storedIdentity?['deviceId'] != identity.deviceId) throw identityChanged;
-      // A failed read is not "no credentials": it must not let this write
-      // replace another account's sign-in.
       final raw = await _secrets.read(_credentialsKey);
       _Credentials? stored;
       try {
@@ -1014,10 +851,6 @@ class RemoteAccount {
     );
   }
 
-  /// Pins the Host key from the code the person confirmed, retrying the
-  /// read and the save. Never re-commits credentials: when the pin cannot be
-  /// stored the pairing fails with `PAIRING_PIN_SAVE_FAILED` and the stored
-  /// sign-in stays (pairing again pins it).
   Future<void> _pinPairedHost(PairingDevice host) async {
     for (var attempt = 1; ; attempt++) {
       try {
@@ -1037,8 +870,6 @@ class RemoteAccount {
     }
   }
 
-  /// Retries outages and rate limits with the same request until [until];
-  /// any other refusal is final.
   Future<Object?> _pairingRequest(Future<Object?> Function() send, {required DateTime until}) async {
     var delay = const Duration(seconds: 1);
     while (true) {
@@ -1057,11 +888,7 @@ class RemoteAccount {
 
   static PairingException _pairingException(RemoteApiException error) => PairingException(error.code, error.message);
 
-  // ---------------------------------------------------------------------------
-  // Hosts and pins
 
-  /// Hosts on this account with presence, versions and pin status. Fetches
-  /// every Host's descriptor (identity key) in parallel.
   Future<List<RemoteHost>> listHosts() => _guard(() async {
     final listings = await _withToken(api.listHosts);
     final pins = await _loadPins();
@@ -1094,8 +921,6 @@ class RemoteAccount {
     );
   });
 
-  /// Forgets a Host's pinned key, so the next connect trusts (or prompts
-  /// for) the key the Server reports. Use after a legitimate Host reinstall.
   Future<void> forgetHost(String hostId) async {
     final pins = await _loadPins();
     if (pins.remove(hostId) != null) await _savePins(pins);
@@ -1144,21 +969,13 @@ class RemoteAccount {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Connect
 
-  /// Current state of the active remote connection.
   RemoteConnectionState? get connectionState => _active?.carrier.state;
 
-  /// States of whichever Host connection is active (connecting / connected
-  /// / reconnecting / failed / closed).
   Stream<RemoteConnectionState> get connectionStates => _connectionStates.stream;
 
-  /// The client of the active connection, if any.
   DshClient? get activeClient => _active?.client;
 
-  // A newer selection or account teardown must also wait for the old
-  // connection when the first switch has already removed it from _active.
   Future<void>? _retireConnection(_ActiveConnection? connection) {
     if (connection != null) {
       _retiringConnection ??= connection.close().whenComplete(() => _retiringConnection = null);
@@ -1166,18 +983,6 @@ class RemoteAccount {
     return _retiringConnection;
   }
 
-  /// Connects to [host] with end-to-end Noise encryption, directly
-  /// ([peerConnector]) or through the Server Relay, and returns a ready
-  /// [DshClient] (first `$events` generation received). The client
-  /// reconnects by itself after drops; [onState] and [connectionStates]
-  /// report progress and failures.
-  ///
-  /// Trust: the Host's identity key is pinned on first connect (after
-  /// [confirmNewHost] approves, when given) and must never change afterwards
-  /// (`PEER_IDENTITY_MISMATCH`, fail closed).
-  ///
-  /// Throws [RemoteConnectException] when not ready within [timeout], or at
-  /// once for terminal failures and `HOST_OFFLINE`.
   Future<DshClient> connectHost(
     RemoteHost host, {
     void Function(RemoteConnectionState state)? onState,
@@ -1272,8 +1077,6 @@ class RemoteAccount {
       return await _openHostSessionOnce(host, previous, confirm, historyMode, cancelled, ownerStates, identity, route);
     } on Object catch (error) {
       final exception = _asConnectException(error);
-      // A dead cached gateway may never send a migration hint. Let the mux
-      // rediscover on its normal next attempt, not a separate retry loop.
       if (exception.failure.retryable && !cancelled()) route.invalidate();
       throw exception;
     }
@@ -1292,7 +1095,6 @@ class RemoteAccount {
     final staleToken = previous?.code == 'TOKEN_EXPIRED' || previous?.code == 'AUTH_INVALID';
     var token = await accessToken(forceRefresh: staleToken);
 
-    // 1. Authorized descriptor + pin check (fails closed before any socket).
     AuthorizedPeer peer;
     try {
       peer = await api.device(token, host.id);
@@ -1310,11 +1112,8 @@ class RemoteAccount {
       throw const RemoteConnectException(RemoteFailure('HOST_OFFLINE', 'The Host is offline.', retryable: true));
     }
     final hostKey = await _checkPin(host, peer, confirm);
-    // Exclude a first-use trust prompt's human response time.
     final setup = Stopwatch()..start();
 
-    // 2. Data plane: direct when enabled and negotiated, else the Relay
-    // (refresh once when the token is refused).
     route.gateway = await route.load() ??
         await _withToken((current) {
           token = current;
@@ -1334,7 +1133,6 @@ class RemoteAccount {
       throw const RemoteTransportException('CLIENT_CLOSED', 'The connection owner closed.', retryable: false);
     }
 
-    // 3. Noise IK (client = initiator) against the pinned key.
     final channel = await SecureChannel.establish(
       transport: transport,
       clientDeviceId: identity.deviceId,
@@ -1348,8 +1146,6 @@ class RemoteAccount {
       throw const RemoteTransportException('CLIENT_CLOSED', 'The connection owner closed.', retryable: false);
     }
     final rpc = RemoteRpcClient(channel);
-    // A failed live carrier needs a fresh Noise session on a different path.
-    // Cooldowns are short, account-local hints; no candidate or token is kept.
     unawaited(
       rpc.done.then((reason) {
         if (!reason.retryable || isCancelled() || !route.isCurrent || route.migrated) return;
@@ -1366,15 +1162,11 @@ class RemoteAccount {
       }),
     );
 
-    // Until the carrier installs this session, its close must retire Noise/lease
-    // even while a capability RPC is pending. The finally releases this handoff.
     final ownerSub = ownerStates.listen((state) {
       if (state.phase == RemoteConnectionPhase.closed) unawaited(rpc.close());
     }, onDone: () => unawaited(rpc.close()));
-    // 4. Capability probe: the first RPC must be harness.transport.describe.
     var probingCapabilities = true;
     try {
-      // Recovery may keep this Noise session only after the RPC receiver exists.
       if (transport is LeaseAwareTransport) transport.markSecureReady();
       final description = asMap(
         await rpc.call('harness.transport.describe', const <String, Object?>{}, timeout: const Duration(seconds: 10)),
@@ -1461,8 +1253,6 @@ class RemoteAccount {
       );
       return RemoteHostSession(
         rpc: rpc,
-        // api.device was fetched and pin-checked for this exact opening.
-        // Do not fall back to host.harnessVersion (a stale listing).
         harnessVersion: peer.harnessVersion,
         capabilities: List.unmodifiable(capabilities),
         workspaceTypes: description!['workspaceTypes'],
@@ -1497,10 +1287,6 @@ class RemoteAccount {
     }
   }
 
-  /// Tries LAN/P2P, then TURN on a fresh tunnel (the Host accepts one offer per
-  /// tunnel). An unopened RTC failure can select Relay on that same tunnel.
-  /// Noise starts only after selection. Recent failures skip the bad path
-  /// for 45 seconds; a changed native network hint clears that cooldown.
   Future<_TransportSelection> _connectTransport(String token, _GatewayRoute route, bool Function() isCancelled) async {
     final hostId = route.hostId;
     final connector = peerConnector;
@@ -1514,9 +1300,7 @@ class RemoteAccount {
     try {
       final hint = preferredTransports;
       if (hint != null) preferred = (await hint().timeout(const Duration(milliseconds: 500))).toSet().toList();
-    } on Object {
-      // Native connectivity can be unavailable during startup.
-    }
+    } on Object catch (_) {}
     preferred = [...preferred.where((p) => p != RemoteTransportMode.relay), RemoteTransportMode.relay];
     final hintKey = preferred.map((p) => p.name).join(',');
     final oldHint = _networkHints[hostId];
@@ -1531,8 +1315,6 @@ class RemoteAccount {
     RemoteNetworkFallbackReason? reason = skipDirect ? RemoteNetworkFallbackReason.directRecentlyFailed : null;
     var wantDirect = !skipDirect && preferred.any((p) => p == RemoteTransportMode.lan || p == RemoteTransportMode.p2p);
     var wantTurn = !skipTurn && preferred.contains(RemoteTransportMode.turn);
-    // TURN refetches credentials for its new connectionId; a failed direct
-    // lookup must not suppress that separately authorized attempt.
     Future<List<RemoteIceServer>> fetchIce(String id) => api.turnCredentials(token, id, gateway: route.gateway);
 
     if (!wantDirect && !wantTurn) {
@@ -1600,7 +1382,6 @@ class RemoteAccount {
             reason = error.timedOut ? RemoteNetworkFallbackReason.turnTimeout : RemoteNetworkFallbackReason.turnFailed;
           }
           _turnCooldown[hostId] = DateTime.now().add(const Duration(seconds: 45));
-          // Missing credentials should not duplicate the direct-stage reason.
           if (!error.turnUnavailable || !directFailed) {
             _notifyFallback(reason);
           }
@@ -1610,7 +1391,6 @@ class RemoteAccount {
         throw const RemoteTransportException('CLIENT_CLOSED', 'The connection owner closed.', retryable: false);
       }
       if (dataChannelOpened && control.canUseRelay) {
-        // The Host already selected RTC and drops this tunnel when its peer closes.
         await control.close();
         control = await _connectRelay(token, route, isCancelled: isCancelled);
       } else {
@@ -1626,9 +1406,7 @@ class RemoteAccount {
   void _notifyFallback(RemoteNetworkFallbackReason reason) {
     try {
       onDirectFallback?.call(reason.name);
-    } on Object {
-      // Diagnostic consumers cannot prevent transport fallback.
-    }
+    } on Object catch (_) {}
   }
 
   Future<RelayTransport> _connectRelay(
@@ -1699,17 +1477,14 @@ class RemoteAccount {
     return peer.identityKey;
   }
 
-  /// Closes the active connection and the HTTP client.
   Future<void> close() async {
     _closed = true;
     await _retireConnection(_active);
     _active = null;
-    // A paused state observer must not retain the account's HTTP client.
     unawaited(_connectionStates.close());
     api.close();
   }
 
-  // ---------------------------------------------------------------------------
 
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
@@ -1750,7 +1525,6 @@ RemoteConnectException _asConnectException(Object error) => switch (error) {
   _ => RemoteConnectException(RemoteFailure('CONNECTION_FAILED', '$error', retryable: true)),
 };
 
-// A client's transcript cache must not mix compact and full baselines.
 class _HistoryMode {
   _HistoryMode(this.requested);
 

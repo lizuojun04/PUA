@@ -19,9 +19,6 @@ class ExecHostBridgeStatus {
   final String? message;
 }
 
-/// Phone-owned SSH sessions for the local engine. Only saved-host metadata and
-/// command bytes cross this socket; credentials are loaded immediately before
-/// authentication and stay with the App's existing SSH transport.
 class ExecHostBridge {
   ExecHostBridge({
     required this.connect,
@@ -59,7 +56,6 @@ class ExecHostBridge {
 
   bool get _wanted => !_closed && _foreground && _hosts != null && _hosts!.isNotEmpty;
 
-  /// null means the saved list could not be read, rather than an empty list.
   void updateHosts(List<SshHostConfig>? hosts) {
     final nextHosts = hosts == null ? null : {for (final host in hosts) host.id: host};
     if (!_sameHosts(_hosts, nextHosts)) {
@@ -233,7 +229,6 @@ class ExecHostBridge {
           throw const FormatException();
       }
     } catch (_) {
-      // A desynchronised sequence cannot be resumed or replayed safely.
       unawaited(_disconnect(generation: generation));
     }
   }
@@ -264,7 +259,6 @@ class ExecHostBridge {
       ]);
       if (job.stopped) return;
       if (transport is! SshExecTransport) throw _connectFailed;
-      // SshExecTransport is not a subtype of SshTransport, so the check above does not promote.
       final channel = job.channel = await (transport as SshExecTransport).execute(command, timeout: openTimeout);
       if (job.stopped) return;
       _send({'type': 'opened', 'id': job.id}, generation: job.generation);

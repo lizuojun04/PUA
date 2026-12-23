@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.performance
 
-/** Device facts, not benchmark results. Missing measurements stay null. */
 data class DeviceProfile(
     val lowRam: Boolean? = null,
     val totalMemoryBytes: Long? = null,
@@ -32,17 +31,14 @@ data class DeviceProfile(
 
 enum class DeviceTier(val wire: String) { LOW("low"), MEDIUM("medium"), HIGH("high") }
 
-/** Default budgets only. Explicit preferences are never written or replaced here. */
 object PerformanceRules {
     const val VERSION = 1
     const val MIB = 1024L * 1024
-    // Keep the existing onboarding cutoff in LocalFootprint.lowMemoryMb.
     const val LOW_MEMORY_BYTES = 5L * 1024 * MIB
     const val MAX_CPUS = 128
 
     fun cacheKey(sdkInt: Int, fingerprint: String): String = "$VERSION|$sdkInt|$fingerprint"
 
-    /** Revalidate facts, never trust a cached tier or reasons from an older policy. */
     fun cachedProfile(raw: Map<String, Any?>, sdkInt: Int): DeviceProfile? {
         if ((raw["policyVersion"] as? Number)?.toInt() != VERSION ||
             (raw["sdkInt"] as? Number)?.toInt() != sdkInt) return null
@@ -85,23 +81,19 @@ object PerformanceRules {
     fun autoStart(tier: DeviceTier, mode: String?, explicit: Boolean?, thermal: Boolean = false): Boolean =
         explicit ?: !lightweight(tier, mode, thermal)
 
-    /** 7b can consume this recommendation without coupling its lifecycle to this feature. */
     fun keepEngineInBackground(tier: DeviceTier): Boolean = when (tier) {
         DeviceTier.LOW, DeviceTier.MEDIUM, DeviceTier.HIGH -> false
     }
 
-    /** Old-space budget, not RSS: reserve most physical RAM for Android, Flutter and tools. */
     fun oldSpaceMiB(memoryBytes: Long?): Int {
         if (memoryBytes == null || memoryBytes <= 0) return 512
         val quarter = memoryBytes / MIB / 4
         return (quarter / 128 * 128).coerceIn(512, 2048).toInt()
     }
 
-    /** Keep libuv's default ceiling of four; a light profile allows at most two workers. */
     fun threadPool(availableProcessors: Int?, light: Boolean): Int =
         (availableProcessors?.takeIf { it > 0 } ?: 4).coerceIn(1, if (light) 2 else 4)
 
-    /** Extract only env assignments before the guest command, without parsing shell text. */
     fun manifestEnvironment(argv: List<String>, hostEnv: Map<String, String>): Map<String, String> {
         val out = LinkedHashMap(hostEnv)
         val start = argv.indexOf("/usr/bin/env")
@@ -116,7 +108,6 @@ object PerformanceRules {
         return out
     }
 
-    /** Same result for proot and direct launch; caller-provided entries win, including empty ones. */
     fun engineEnvironment(
         p: DeviceProfile,
         light: Boolean,

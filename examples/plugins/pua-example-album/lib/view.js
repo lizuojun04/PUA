@@ -1,9 +1,3 @@
-// The album panel: a ring of the space used and this week's stickers as a
-// trend, then the stickers as a gallery — or, once cleared, the app's own
-// empty look with one button to put them back. `accent: "app"` follows the
-// person's palette. Only bounded JSON; the pictures are the package's own
-// files (`asset:`), never web addresses.
-
 const zh = {
   space: '已用空间', week: '本周新贴纸', empty: '还没有贴纸', emptyLine: '放回示例贴纸，或从别处导入',
   restore: '放回', clear: '清空', pick: '已放进输入框',
@@ -17,13 +11,10 @@ const en = {
 
 export const words = (locale) => (String(locale ?? '').startsWith('en') ? en : zh)
 
-/** The samples in `assets/stickers/`. */
 export const STICKERS = Object.freeze(['sea', 'sunset', 'moss', 'dusk'])
 
-/** Room for this many. */
 export const SPACE = 12
 
-/** Stickers added each day this week (null: the plugin was off). */
 export const WEEK = Object.freeze([1, 2, 1, null, 3, 4, 2])
 
 export function albumView(state, caps) {

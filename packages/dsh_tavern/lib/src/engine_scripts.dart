@@ -28,13 +28,9 @@ class _ScriptChatCapture {
   final _ScriptContextState context;
   final String chatId;
   final String revision;
-  // Read-only script projections. A write plan must fetch full fresh rows;
-  // these omit engine-owned inspection and duplicate imported bodies.
   final List<StoredNode> path;
 }
 
-// One complete, private read of a committed chat carrier. Resource builders
-// borrow these values; public DTOs and write/CAS readers retain their own data.
 class _ScriptChatRead {
   const _ScriptChatRead(this.version, this.chat, this.group, this.metadata, this.source, this.sourceMetadata);
   final Object version;
@@ -211,8 +207,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
     return _scriptError(TavernScriptErrorCode.storage, 'bridge', 'Bridge storage failed (${error.runtimeType}).');
   }
 
-  // Host failures keep their existing classification unless they already carry
-  // script facts or a managed resource receipt/pending identity.
   TavernScriptException? _scriptReportedFailure(Object error) => error is TavernScriptException
       ? error
       : error is TavernAuthoringException &&
@@ -329,7 +323,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
   }
 
   _ScriptChatCapture _captureChatAt(_ScriptContextState context, String chatId) {
-    // Preserve the fresh existence check even when this context's view matches.
     final leafId = engine._store.chatCurrentLeafId(chatId);
     final version = engine._store.displayVersion(chatId);
     final cached = context.chatCapture;
@@ -354,8 +347,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
     StoredChat chat, {
     String? nodeId,
   }) {
-    // Capture the chosen node once, before any await. A native regeneration
-    // may name a node outside the currently selected branch.
     final id = nodeId ?? chat.currentLeafId;
     final state = id == null ? const <String, Object?>{} : engine._store.scriptNodeState(chat.id, id);
     return (
@@ -502,8 +493,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
   @override
   Future<TavernScriptSnapshot> snapshot(String contextId) => _bridgeOperation(() async {
     final context = _context(contextId);
-    // A host can request this while applying a mismatched cache delta. Reading
-    // a new snapshot must not await the very cache Ack it is meant to repair.
     final current = await _buildView(context);
     _context(contextId);
     return current!.snapshot;
@@ -516,8 +505,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
       if (_closedContexts.contains(contextId)) return;
       throw _scriptError(TavernScriptErrorCode.noContext, 'closeContext', 'Unknown context.', contextId: contextId);
     }
-    // Still registered and open while the old owner's known watch facts
-    // and lease revocations are synchronously published.
     _slashContextClosed(context);
     for (final record in _slashExecutions.values.toList()) {
       if (identical(record.owner.context, context)) record.owner.cancel();
@@ -891,10 +878,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
         if (context.value.script != null) const TavernVariableTarget(scope: TavernVariableScope.script),
       ];
       for (final target in targets) {
-        // A previous scope read can await a file queue while this captured
-        // path is deleted or replaced. Rebuild every scope before resolving
-        // its now-stale internal message ref; current target errors still
-        // propagate normally.
         if (capture != null && capture.revision != _pathRevision(capture.chatId)) {
           continue rebuildView;
         }
@@ -1032,11 +1015,7 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
               capture.path.indexed.any((item) => item.$2.message.nodeId != latest.path[item.$1].message.nodeId))) {
         continue;
       }
-      // Body checkpoints do not advance tree_revision. Capture that separate
-      // read token and recheck it after the projection yields between batches.
       final displayVersion = latest == null ? null : engine._store.displayVersion(latest.chatId);
-      // Full message and swipe projections depend only on this committed
-      // chat view. Variables, card files and other resources are checked separately.
       final messageView = context.resourceView;
       final messages = latest == null
           ? <TavernScriptMessage>[]
@@ -1048,8 +1027,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
           latest != null && !identical(displayVersion, engine._store.displayVersion(latest.chatId))) {
         continue;
       }
-      // Resource reads and projection batches can yield to other commits.
-      // Check every captured token before taking the public sequence watermark.
       if (observedVersions.entries.any((entry) => _currentVariableVersion(entry.key) != entry.value)) {
         continue;
       }
@@ -1177,9 +1154,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
         context.refreshAgain = false;
         final before = context.view;
         final beforeResourceKey = context.publishedResourceKey;
-        // A turn may stop waiting for this view when a resource mutation is
-        // waiting for that turn to finish. The admitted carrier reads still
-        // belong to the engine drain; host acknowledgements below do not.
         final built = await engine._trackOperation(_buildView(context));
         if (context.closed) {
           return;
@@ -1188,7 +1162,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
           return;
         }
         final after = built.snapshot;
-        // Public snapshot reads do not move this published-delta baseline.
         context.view = after;
         context.publishedResourceKey = built.resourceKey;
         if (before == null) {
@@ -1203,8 +1176,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
           if (!_sameScriptMessage(old, next)) changed.add(next);
           shared++;
         }
-        // Each physical node occurs once in the selected path. Only overlapping
-        // tails need a lookup; the remaining entries retain the old removal order.
         final unmatched = shared < before.messages.length && shared < after.messages.length
             ? {for (final message in before.messages.skip(shared)) message.ref.nodeId: message}
             : null;
@@ -1290,7 +1261,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
         );
       }
       completed.completeError(failure, stack);
-      // This completion is also awaited by reentrant refresh callers.
       completed.future.ignore();
       Error.throwWithStackTrace(failure, stack);
     } finally {
@@ -1371,8 +1341,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
   Future<T> _ownDelivery<T>(Future<T> Function() action) {
     final completed = Completer<void>();
     _deliveries.add(completed.future);
-    // Ownership precedes the App call, including a host which synchronously
-    // begins close() from inside dispatch/refresh before returning its Future.
     final result = Future<T>.sync(action);
     void release() {
       _deliveries.remove(completed.future);
@@ -1449,8 +1417,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
           Future<TavernScriptDispatchAck>.sync(() => host!.dispatch(request, token)),
           token.whenCancelled.then<TavernScriptDispatchAck?>((_) => null),
         ]);
-        // Reported prior effects survive a failed/cancelled acknowledgement;
-        // they do not turn an invalid identity or ended owner into success.
         if (ack != null) {
           rememberIssues(ack.issues);
           onObservedIssues?.call(request, ack.issues, ack.issues.any((issue) => issue.committed));
@@ -1503,8 +1469,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
     return issues;
   }
 
-  /// Dispatches one pre-adoption MVU phase through the existing host owner.
-  /// Each active context sees the fully validated candidate from its predecessor.
   Future<void> _dispatchMvuPhase(
     String chatId,
     mvu_core.MvuPhase phase, {
@@ -1627,8 +1591,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
             'MVU command feedback requires type, full_match, reason and JSON args beginning with a string path.',
           );
         }
-        // Feedback order is execution order. No source identity or offset is
-        // inferred after a listener replaces or reorders command records.
         commands.add(
           mvu_core.MvuCommand(
             type: row['type']! as String,
@@ -1639,7 +1601,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
         );
       }
     }
-    // No candidate field changes until the complete feedback is valid.
     phase.data = data;
     if (commands != null) {
       phase.commands = commands;
@@ -1679,9 +1640,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
       unawaited(cancellation.whenCancelled.then((_) => token.cancel()));
     }
     Future<List<TavernScriptIssue>> deliver() {
-      // Register cancellation ownership immediately, but assign seq at actual
-      // publication. Main lifecycle can bypass a pending derived notification
-      // without a later publication moving the context sequence backwards.
       final request = _dispatch(
         context,
         kind: TavernScriptDispatchKind.lifecycle,
@@ -1695,9 +1653,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
       return _deliver(context, request, committed: committed, pendingToken: token);
     }
 
-    // A new generation must not queue behind an ENDED handler that is itself
-    // awaiting that generation. Only detached mutation notifications share
-    // the ordinary per-context notification tail.
     if (!serialized) {
       return deliver();
     }
@@ -1715,8 +1670,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
     bool mainLifecycle = false,
     ModelCancellation? cancellation,
   }) {
-    // The storage setter must not await a lifecycle queued behind its caller.
-    // Failures are observed by _deliver; cancellation/detach releases its wait.
     unawaited(
       _lifecycle(
         context,
@@ -1864,14 +1817,10 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
         _nativeDirty.remove(chatId);
         for (final context in contexts.values.where((item) => !item.closed && item.value.chatId == chatId).toList()) {
           try {
-            // Streaming checkpoints change only the draft body, not the durable
-            // tree revision. They already have native token events; do not copy
-            // the entire stored path into every iframe for each checkpoint.
             if (context.view?.pathRevision != _pathRevision(chatId)) {
               await _refreshContext(context);
             }
           } catch (_) {
-            /* _deliver publishes structured issues. */
           }
         }
       }),
@@ -1896,7 +1845,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
           try {
             await _refreshContext(context);
           } catch (_) {
-            /* Cache errors are observable separately. */
           }
         }
       }),
@@ -1904,8 +1852,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
   }
 
   void cancelChat(String chatId) {
-    // Ownership survives removal of _turns, including queued actor ENDED
-    // notifications while the outer group still owns the chat.
     for (final context in contexts.values) {
       if (context.value.chatId != chatId) {
         continue;
@@ -1923,8 +1869,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
       try {
         await cancellation.wait(_refreshContext(context));
       } catch (_) {
-        // Ordinary cache failures remain visible in script events. An outer
-        // group cancellation must release the group-owned logical barrier.
         cancellation.check();
       }
       cancellation.check();
@@ -1944,7 +1888,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
       try {
         await _refreshContext(context);
       } catch (_) {
-        /* Cache issues remain observable. */
       }
       if (!context.closed) {
         _scheduleLifecycle(
@@ -1980,9 +1923,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
       return;
     }
     sent.published = true;
-    // User SQL has committed, but no handler runs while the request is still
-    // being assembled. A failed preparation still publishes this commit fact
-    // once, with its captured floor even if the old rollback removed the node.
     unawaited(
       nativeMutation(
         sent.ref.chatId,
@@ -2009,9 +1949,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
         turn.cancellation.check();
       }
       if (refreshStarted != null) turn.profile?.recordElapsed('script_before_refresh', refreshStarted);
-      // SP's source makeFirst listener completes its conditions/registration
-      // before these ordinary public START handlers. Keep their direct writes
-      // enabled, and reuse this generation at the later preparation phase.
       await engine._beginNativeSPreset(turn);
       for (final name in const ['GENERATION_STARTED', 'GENERATION_AFTER_COMMANDS']) {
         for (final context in active) {
@@ -2111,9 +2048,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
       if (scriptRefreshStarted != null) {
         turn.profile?.recordElapsed('script_after_refresh_hooks', scriptRefreshStarted);
       }
-      // Direct handler writes are flushed by the Ack. The native short queue
-      // also drains before the next actor reads state. Derived lifecycle is not
-      // part of this barrier and may still be queued in the App.
       if (!turn.cancellation.isCancelled) {
         await drainWrites(turn.chat.id, turn.cancellation);
       }
@@ -2158,8 +2092,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
           : turn.inspection.status.name,
       'generationType': turn.generationType,
       'cancelled': cancelled,
-      // This flag means successful model settlement, not that a failed turn
-      // could not retain a partial or an earlier user/secret-state commit.
       'committed': turn.modelCommitted,
       'finishReason': success?.finishReason ?? turn.finishReason,
       'modelFailure': failure?.kind.name,
@@ -2218,9 +2150,6 @@ class _ScriptCoordinator implements TavernScriptBridge, TavernHelperGenerationCo
     }
     _host = null;
     _helperControl.close();
-    // Cancellation resolves our races even when a host ignores its token.
-    // Keep the observation stream open until those outcomes are published;
-    // a paused observer must still never hold engine.close().
     unawaited(() async {
       await Future.wait<void>([
         ...generationResults,

@@ -191,7 +191,6 @@ void main() {
     final authorRow = find.byKey(const ValueKey('about-author-name'));
     await scrollIntoView(tester, authorRow);
 
-    // First 3 knocks stay stealthy; 4th knock shows countdown hint, then times out cleanly.
     for (var i = 0; i < 4; i++) {
       await tester.tap(authorRow);
       await tester.pump(const Duration(milliseconds: 80));
@@ -202,7 +201,6 @@ void main() {
     expect(find.text('再敲 6 下'), findsNothing);
     expect(find.byKey(const ValueKey('easter-egg-ticket-dialog')), findsNothing);
 
-    // Ten rapid knocks open the Deep-Sea Boarding Pass dialog.
     for (var i = 0; i < easterEggRequiredKnocks; i++) {
       await tester.tap(authorRow);
       await tester.pump(const Duration(milliseconds: 60));
@@ -212,7 +210,6 @@ void main() {
     expect(find.text('你敲开了烟囱底下的暗门'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Transition from boarding pass to frosted-glass keepsake cabinet.
     await tester.tap(find.byKey(const ValueKey('easter-egg-open-cabinet')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('easter-egg-cabinet-sheet')), findsOneWidget);
@@ -220,12 +217,10 @@ void main() {
     expect(find.text('远海造访者'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Close sheet; author row now wears the keepsake pill and opens cabinet in 1 tap.
     Navigator.of(tester.element(find.byKey(const ValueKey('easter-egg-cabinet-sheet')))).pop();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('author-keepsake-pill')), findsOneWidget);
 
-    // Visiting chimneys.ai lights up the Horizon Voyager keepsake badge.
     await tap(tester, 'about-author-website');
     expect(opened.last.toString(), 'https://chimneys.ai');
     await tester.ensureVisible(authorRow);

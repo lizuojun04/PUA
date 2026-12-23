@@ -1,9 +1,5 @@
-// ST 1.19 parser semantics: regex/engine.js, utils.js and world-info.js,
-// commit 7e8663cd9c184a550b37238218bdd32c6efc68e9 (AGPL-3.0).
 import 'regex_types.dart';
 
-/// This recognition scans fixed host syntax only; it never constructs the
-/// supplied user pattern. Plain native keywords do not consume a regex slot.
 bool isNativeRegexLiteral(String text) => _nativeDelimiter(text) != null;
 
 final class RegexProgram {
@@ -14,8 +10,6 @@ final class RegexProgram {
   final bool sticky;
 }
 
-/// Shared grammar for the synchronous legacy script path and the worker.
-/// Call this only inside the protected worker for display and WI operations.
 RegexProgram compileRegexProgram(String input, RegexDialect dialect, {bool caseSensitive = true}) {
   var pattern = input;
   var flags = '';
@@ -34,8 +28,6 @@ RegexProgram compileRegexProgram(String input, RegexDialect dialect, {bool caseS
     pattern = parsed[2]!;
     flags = parsed[3]!;
     if (flags.isNotEmpty && !_scriptFlags.hasMatch(flags)) {
-      // ST historically reinterprets the entire string, including slashes and
-      // an unrecognized flag suffix, as a flagless pattern.
       pattern = input;
       flags = '';
       fallback = true;
@@ -120,10 +112,6 @@ final _unsupportedScriptFlags = RegExp('[xXUAJ]');
   return (text.substring(1, end).replaceFirst(r'\/', '/'), text.substring(end + 1));
 }
 
-// Equivalent to the fixed native /^\/([\w\W]+?)\/([gimsuy]*)$/
-// recognizer and its duplicate-flag/unescaped-slash guards. The allowed suffix
-// has no slash, so only the last slash can be its delimiter. Recognition is
-// linear and constructs no user RegExp, even before the caller's rule budget.
 int? _nativeDelimiter(String text) {
   if (!text.startsWith('/')) {
     return null;

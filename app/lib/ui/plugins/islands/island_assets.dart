@@ -4,14 +4,9 @@ import 'package:flutter/services.dart';
 
 import 'island_recipes.dart';
 
-/// The scripts and styles an island injects, read once per app run:
-/// `assets/web/dsh_web_open.js` (the 网页版's open bridge, read only),
-/// `assets/islands/island.js`, `island.css` with the App's code font, and
-/// `recipes.json`.
 class IslandAssets {
   IslandAssets({AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
 
-  /// The app-wide set.
   static final shared = IslandAssets();
 
   final AssetBundle _bundle;
@@ -27,8 +22,6 @@ class IslandAssets {
 
   Future<String> get runtime => _runtime ??= _text('islands/island.js');
 
-  /// island.css plus JetBrains Mono: DSH's code font stack finds nothing on
-  /// Android before `Courier` (same as the 网页版's phone layout).
   Future<String> get css => _css ??= () async {
     final font = await _bundle.load('assets/fonts/JetBrainsMono-Regular.ttf');
     final data = base64Encode(font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes));

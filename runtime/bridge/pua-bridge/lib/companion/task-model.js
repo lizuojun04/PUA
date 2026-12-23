@@ -1,4 +1,3 @@
-// Shared bounded model stream for the two fixed companion tasks. No tools or chat turn.
 import {usageReceipt, errorCode} from './auxiliary.js';
 import {NotesTaskError} from './notes-content.js';
 
@@ -94,7 +93,6 @@ export async function runTaskModel({store, claim, owner, signal, guard: current,
       : receipt.dispatched === false ? 'preflight_error' : 'unconfirmed';
   }
   finally {
-    // Await every observation and the original iterator's close before releasing the owner.
     await writes;
     const usage = usageReceipt(receipt);
     await store.observeStep(claim, {type: 'model-finish', dispatched: receipt.dispatched,

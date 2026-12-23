@@ -73,8 +73,6 @@ export function createRecallCoordinator({ store, adapter, markers = createRecall
   function retireNow(binding, reason) {
     if (!binding || binding.status !== 'ready') return;
     const oldTarget = target(binding);
-    // Keep C800 query sidecars disabled after revoke, expiry or target change.
-    // Only memory is retired; the profile/event provider stays mounted.
     promptContext?.retireMemory(oldTarget.agent);
     binding.status = 'retired';
     binding.reason = safeReason(reason, 'unavailable');
@@ -85,8 +83,6 @@ export function createRecallCoordinator({ store, adapter, markers = createRecall
     binding.prepared = undefined;
     binding.agent = binding.scope = binding.session = undefined;
     if (activeBinding === binding) activeBinding = undefined;
-    // Neither cancellation nor driver drain is awaited by the admission/write
-    // queue. A stop that itself awaits an old driver cannot create a gate cycle.
     const stop = engine?.stop;
     if (stop) void Promise.resolve().then(() => stop.call(engine, {
       ...oldTarget, bindingId: binding.bindingId, reason: binding.reason,
@@ -148,7 +144,7 @@ export function createRecallCoordinator({ store, adapter, markers = createRecall
       throw recallError(503, 'store-unavailable', 'Companion recall store is unavailable');
     }
     if (binding) {
-      current(binding); // Includes changes/disposal while the read was pending.
+      current(binding);
       if (context.storeId !== binding.storeId || context.memoryRevision !== binding.memoryRevision) {
         retireNow(binding, context.storeId !== binding.storeId ? 'store-changed' : 'memory-changed');
         throw retired();
@@ -159,7 +155,7 @@ export function createRecallCoordinator({ store, adapter, markers = createRecall
   async function refresh(binding) {
     if (!binding || binding.status !== 'ready') return;
     try { current(binding); await readStore(binding); }
-    catch { /* The failing owner already permanently retired this binding. */ }
+    catch {  }
   }
   function lookupOperation(input, kind) {
     const fingerprint = JSON.stringify({ kind, ...input });
@@ -257,23 +253,16 @@ export function createRecallCoordinator({ store, adapter, markers = createRecall
           }
           const session = actual.agent.session;
           if (markers.readSync(input.sessionId) !== null) throw recallError(409, 'session-not-clean', 'Use a new clean session for automatic recall');
-          // This is inside the binding queue, after target/clean/store checks
-          // and before either persistent marker or ready can become visible.
-          // It fences pending query awaits as well as already claimed memory.
           promptContext?.disableMemory(actual.agent);
           clean(actual, session);
           await markers.write(input.sessionId, input.storeId);
           version(await readStore(), input);
           clean(actual, session);
-          // No await between this final identity/clean proof, log marker and bind.
           const marked = engine.markBound({ ...actual, sessionId: input.sessionId, storeId: input.storeId });
           if (marked && typeof marked.then === 'function') {
             void Promise.resolve(marked).catch(() => {});
             throw unavailable();
           }
-          // Session append listeners can synchronously dispose/switch an Agent.
-          // The marker makes the log non-clean, so repeat only live/certification
-          // and marker checks before the no-await RAM commit.
           live(actual, session);
           if (markers.readSync(input.sessionId)?.storeId !== input.storeId) throw tagFailure();
           const bindingId = ids();
@@ -348,8 +337,6 @@ export function createRecallCoordinator({ store, adapter, markers = createRecall
       });
     },
     sectionForAssembly(context) {
-      // The pinned loop's WeakMap proves which exact assembly was prepared.
-      // Matching public fields alone must never expose memory to diagnostics.
       const section = engine?.assemblySection?.(context);
       if (section === undefined) return undefined;
       const { agent, scope, signal } = context;
@@ -392,8 +379,6 @@ export function createRecallCoordinator({ store, adapter, markers = createRecall
       current(binding);
     },
     guardSession,
-    // A new Agent or bridge must not reopen the query lane of a session that
-    // has an automatic-recall marker. This is a memory policy, not admission.
     allowsQueryContext(agent) {
       if (closed || !agent || agent.session?.id !== agent.id) return false;
       try {

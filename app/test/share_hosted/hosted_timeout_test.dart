@@ -107,8 +107,6 @@ void main() {
   });
 }
 
-// Controls the HTTP headers/body boundary and observes the transport's abort
-// contract. WidgetTester's clock advances the unchanged 90-second timeout.
 class _Client extends http.BaseClient {
   final requests = <_Pending>[];
   bool closed = false;

@@ -1,8 +1,3 @@
-// A WebView's renderer dying (a crash, or Android killing it in the
-// background) must not take the app with it: every page of the app guards
-// its WebView (WebViewGuard → the islands' platform side), says so in one
-// quiet line and builds a new WebView on 重新打开.
-
 // ignore_for_file: depend_on_referenced_packages
 
 import 'package:dsh_app/ui/chat/render/mermaid_preview.dart';
@@ -55,7 +50,6 @@ void main() {
     expect(_islands.attached.single.id, page.webViewIdentifier);
     expect(_islands.attached.single.dark, isTrue);
     expect(_islands.attached.single.textZoom, 100);
-    // The guard wraps the client the navigation delegate sets: after it.
     expect(page.calls.indexOf('setNavigationDelegate'), lessThan(page.calls.indexOf('loadRequest')));
     expect(page.loads, [_url]);
   });
@@ -79,10 +73,8 @@ void main() {
     await tester.pump();
     expect(find.text('网页已关闭'), findsOneWidget);
     expect(find.text('重新打开'), findsOneWidget);
-    // The dead WebView is out of the tree, then destroyed.
     expect(find.byKey(fakeWebViewKey), findsNothing);
     expect(_islands.destroyed, [first.webViewIdentifier]);
-    // The way back is still there.
     expect(find.byWidgetPredicate((w) => w is GlassIconButton && w.tooltip == '返回'), findsOneWidget);
 
     await tester.tap(find.text('重新打开'));
@@ -93,7 +85,6 @@ void main() {
     expect(_islands.attached.map((a) => a.id), [first.webViewIdentifier, second.webViewIdentifier]);
     expect(find.text('网页已关闭'), findsNothing);
     expect(find.byKey(fakeWebViewKey), findsOneWidget);
-    // Nothing more is asked of the dead one.
     expect(first.loads, hasLength(1));
   });
 
@@ -104,7 +95,6 @@ void main() {
     _islands.gone();
     await tester.pump();
     await tester.pump();
-    // Asked while the page is closed: it waits for the reopened page.
     await link.open(const DshWebTarget(sessionId: 's2'));
     await tester.tap(find.text('重新打开'));
     await _settle(tester);
@@ -136,7 +126,6 @@ void main() {
     expect(find.text('页面没有打开'), findsNothing);
     expect(find.byKey(fakeWebViewKey), findsOneWidget);
 
-    // Failures of this page still reach its error UI and retry action.
     second.fail();
     await tester.pump();
     expect(find.text('页面没有打开'), findsOneWidget);
@@ -272,7 +261,6 @@ void main() {
     await _settle(tester);
     expect(_islands.attached.single.dark, isFalse);
     mode.value = ThemeMode.dark;
-    // Past the theme's cross-fade (the page keeps loading: no settling).
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -318,7 +306,6 @@ void main() {
     page.finish();
     await tester.pump();
 
-    // App background hides and pauses; canonical Flutter lifecycle sequence.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -332,7 +319,6 @@ void main() {
     await tester.pump();
     expect(_islands.resumed, [id]);
 
-    // Pushing a full route covers the WebView and pauses it; popping resumes it.
     navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('cover'))));
     await tester.pumpAndSettle();
     expect(_islands.paused, [id, id]);
@@ -344,19 +330,16 @@ void main() {
   testWidgets('WebViewPage disables live BackdropFilter on seat/side chrome and guards phone CSS re-injection', (
     tester,
   ) async {
-    // Seat chrome: dshWeb with phoneLayout == false on phone width.
     usePhoneView(tester);
     await tester.pumpWidget(testApp(WebViewPage(url: _url, title: '网页版', dshWeb: true, phoneLayout: false)));
     await _settle(tester);
     expect(find.byType(BackdropFilter), findsNothing);
 
-    // Side chrome: dshWeb with phoneLayout == true on desktop width (>= 1024).
     tester.view.physicalSize = const Size(1200 * 2, 800 * 2);
     await tester.pumpWidget(testApp(WebViewPage(url: _url, title: '网页版', dshWeb: true, phoneLayout: true)));
     await _settle(tester);
     expect(find.byType(BackdropFilter), findsNothing);
 
-    // Phone layout script skips reassigning ~365 KB font CSS if #dsh-app-phone already exists.
     final page = _web.controllers.last;
     page.finish();
     await _settle(tester);

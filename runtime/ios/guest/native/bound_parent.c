@@ -13,7 +13,6 @@ int dsh_bound_parent(int root_fd, const char *path, size_t length,
     errno = EINVAL;
     return -1;
   }
-  // Validate every component before obtaining any new descriptor.
   size_t start = 0;
   for (size_t i = 0; i <= length; i++) {
     if (i != length && path[i] != '/')

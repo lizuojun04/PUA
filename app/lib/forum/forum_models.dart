@@ -1,12 +1,5 @@
-// The parts of Discourse's JSON the forum pages use. Field names follow
-// Discourse's serializers (TopicListItemSerializer, PostSerializer,
-// NotificationSerializer, CurrentUserSerializer…); every reader is lenient — a
-// missing or odd field becomes a default, never a crash — because plugins and
-// versions add, drop and reshape fields.
-
 import 'emoji.dart';
 
-// ── JSON helpers ─────────────────────────────────────────────────────────────
 
 Map<String, Object?> _map(Object? v) => v is Map ? v.cast<String, Object?>() : const {};
 List<Object?> _list(Object? v) => v is List ? v : const [];
@@ -27,14 +20,11 @@ String? _strOrNull(Object? v) => v is String && v.isNotEmpty ? v : null;
 bool _bool(Object? v) => v == true;
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
 
-/// Tags are `{id, name, slug}` objects on current Discourse and plain
-/// strings on older ones.
 List<String> _tags(Object? v) => [
   for (final t in _list(v))
     if (t is String && t.isNotEmpty) t else if (t is Map && t['name'] is String) t['name'] as String,
 ];
 
-/// Decodes the few HTML entities Discourse leaves in titles and blurbs.
 String decodeEntities(String text) {
   if (!text.contains('&')) return text;
   return text.replaceAllMapped(RegExp(r'&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);'), (m) {
@@ -66,12 +56,9 @@ String decodeEntities(String text) {
   });
 }
 
-/// A title or blurb as shown: entities decoded, `:emoji:` as the character.
 String forumPlainText(String text) => replaceEmojiShortcodes(decodeEntities(text));
 
-// ── Users ────────────────────────────────────────────────────────────────────
 
-/// Anyone shown with an avatar: a poster, a participant, the signed-in user.
 class ForumUser {
   const ForumUser({required this.id, required this.username, this.name, this.avatarTemplate});
 
@@ -89,15 +76,11 @@ class ForumUser {
   final String username;
   final String? name;
 
-  /// `/user_avatar/<host>/<name>/{size}/<id>.png` (or an absolute letter
-  /// avatar URL); `{size}` is filled in by the client.
   final String? avatarTemplate;
 
-  /// The name to show: the full name when set, else the username.
   String get displayName => (name?.trim().isNotEmpty ?? false) ? name!.trim() : username;
 }
 
-/// `/session/current.json`: who the key belongs to.
 class ForumCurrentUser extends ForumUser {
   const ForumCurrentUser({
     required super.id,
@@ -139,7 +122,6 @@ class ForumCurrentUser extends ForumUser {
   final int unreadNotifications;
   final int unreadHighPriority;
 
-  /// The badge number: everything unread, private messages included.
   final int allUnread;
   final int trustLevel;
   final bool canCreateTopic;
@@ -161,7 +143,6 @@ class ForumCurrentUser extends ForumUser {
   );
 }
 
-/// `/u/<username>/summary.json` plus the card fields of `/u/<username>.json`.
 class ForumUserSummary {
   const ForumUserSummary({
     this.topicCount = 0,
@@ -192,7 +173,6 @@ class ForumUserSummary {
   final int solvedCount;
 }
 
-// ── Categories ───────────────────────────────────────────────────────────────
 
 class ForumCategory {
   const ForumCategory({
@@ -230,7 +210,6 @@ class ForumCategory {
   final String name;
   final String slug;
 
-  /// Hex without `#`, as Discourse stores it.
   final String color;
   final String textColor;
   final int? parentId;
@@ -238,12 +217,9 @@ class ForumCategory {
   final int topicCount;
   final int position;
 
-  /// For the signed-in user: 1 create topics, 2 reply only, 3 read only.
-  /// Null when signed out (or not sent).
   final int? permission;
   final bool readRestricted;
 
-  /// `0xFFRRGGBB` for [color] (grey when malformed).
   int get colorValue {
     var hex = color.replaceFirst('#', '');
     if (hex.length == 3) hex = hex.split('').map((c) => '$c$c').join();
@@ -251,12 +227,9 @@ class ForumCategory {
     return n == null || hex.length != 6 ? 0xFF8A8F98 : 0xFF000000 | n;
   }
 
-  /// Whether a new topic can go here (unknown permission counts as yes; the
-  /// server has the last word).
   bool get canCreateTopic => permission == null || permission == 1;
 }
 
-/// `/site.json`: the categories and the notification type names.
 class ForumSite {
   const ForumSite({
     this.categories = const [],
@@ -283,12 +256,9 @@ class ForumSite {
 
   final List<ForumCategory> categories;
 
-  /// Notification type id → name (`replied`, `liked`…).
   final Map<int, String> notificationTypes;
   final bool canTagTopics;
 
-  /// 「未分类」: kept by Discourse even when posting there is off; not shown
-  /// as a capsule or offered in the composer.
   final int? uncategorizedId;
 
   ForumCategory? category(int? id) {
@@ -299,27 +269,20 @@ class ForumSite {
     return null;
   }
 
-  /// Top-level categories, in the forum's order (the capsule row), without
-  /// 「未分类」.
   List<ForumCategory> get topLevel => [
     for (final c in categories)
       if (c.parentId == null && c.id != uncategorizedId && c.slug.isNotEmpty) c,
   ];
 }
 
-// ── Topic lists ──────────────────────────────────────────────────────────────
 
-/// One poster of a topic in a list (`posters[]`), resolved against the
-/// list's `users[]`.
 class ForumPoster {
   const ForumPoster({required this.user, this.description = '', this.latest = false});
 
   final ForumUser user;
 
-  /// `Original Poster, Most Recent Poster` and the like.
   final String description;
 
-  /// The most recent poster (Discourse's `extras: latest`).
   final bool latest;
 
   bool get original => description.contains('Original Poster');
@@ -400,8 +363,6 @@ class ForumTopic {
   final String slug;
   final int postsCount;
 
-  /// Posts after the first one (Discourse's own `reply_count` counts direct
-  /// replies only; lists show `posts_count - 1`, see [replies]).
   final int replyCount;
   final int highestPostNumber;
   final int views;
@@ -417,22 +378,17 @@ class ForumTopic {
   final List<String> tags;
   final List<ForumPoster> posters;
 
-  /// Signed in: never opened.
   final bool unseen;
 
-  /// Signed in: new posts since the last visit.
   final int unreadPosts;
   final int? lastReadPostNumber;
   final String? imageUrl;
   final String? lastPosterUsername;
 
-  /// What a list shows as 「N 回复」.
   int get replies => postsCount > 0 ? postsCount - 1 : 0;
 
-  /// The time a list shows: the last post, else the bump, else creation.
   DateTime? get activityAt => lastPostedAt ?? bumpedAt ?? createdAt;
 
-  /// The original poster first, then the latest, then the rest; at most [max].
   List<ForumUser> avatars([int max = 3]) {
     final ordered = [...posters]
       ..sort((a, b) {
@@ -447,7 +403,6 @@ class ForumTopic {
   }
 }
 
-/// One page of `/latest.json`, `/top.json`, `/c/…/l/latest.json`.
 class ForumTopicListPage {
   const ForumTopicListPage({required this.topics, this.moreTopicsUrl, this.canCreateTopic = false});
 
@@ -467,14 +422,12 @@ class ForumTopicListPage {
 
   final List<ForumTopic> topics;
 
-  /// Present while there are more pages.
   final String? moreTopicsUrl;
   final bool canCreateTopic;
 
   bool get hasMore => moreTopicsUrl != null && topics.isNotEmpty;
 }
 
-// ── Topics and posts ─────────────────────────────────────────────────────────
 
 class ForumPost {
   const ForumPost({
@@ -518,7 +471,6 @@ class ForumPost {
       canLike = _bool(am['can_act']);
       canUnlike = _bool(am['can_undo']);
     }
-    // discourse-reactions: the main reaction is the like.
     if (m['current_user_used_main_reaction'] == true) liked = true;
     if (likes == 0 && m['like_count'] is int) likes = m['like_count'] as int;
     return ForumPost(
@@ -559,7 +511,6 @@ class ForumPost {
   final int topicId;
   final ForumUser user;
 
-  /// Server-rendered HTML (render/cooked.dart reads it).
   final String cooked;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -575,20 +526,15 @@ class ForumPost {
   final bool hidden;
   final bool deleted;
 
-  /// 1 regular, 2 moderator action, 3 small action (「置顶了话题」), 4 whisper.
   final int postType;
   final String? userTitle;
   final bool staff;
   final bool acceptedAnswer;
 
-  /// For small actions: what happened (`pinned.enabled`, `closed.enabled`…).
   final String? actionCode;
 
-  /// Whom this post answers (when it is a reply to a post other than the
-  /// one right above or the first).
   final String? replyToUsername;
 
-  /// A small action row (pinned, closed, moved…), not a real post.
   bool get isSmallAction => postType == 3;
 
   ForumPost copyWith({int? likeCount, bool? liked, bool? bookmarked, int? bookmarkId, bool clearBookmark = false}) =>
@@ -620,11 +566,8 @@ class ForumPost {
       );
 }
 
-/// Discourse's post action type id for a like.
 const _likeActionType = 2;
 
-/// `/t/<id>.json`: the topic, its first chunk of posts and the ids of all
-/// the others (fetched in chunks through `/t/<id>/posts.json`).
 class ForumTopicDetail {
   const ForumTopicDetail({
     required this.id,
@@ -702,21 +645,17 @@ class ForumTopicDetail {
   final bool pinned;
   final List<String> tags;
 
-  /// Every post id in order.
   final List<int> stream;
 
-  /// The posts loaded so far, in [stream] order.
   final List<ForumPost> posts;
   final bool canCreatePost;
   final List<ForumUser> participants;
 
-  /// Post id → bookmark id, for the signed-in user.
   final Map<int, int> bookmarks;
   final int chunkSize;
 
   int get replies => postsCount > 0 ? postsCount - 1 : 0;
 
-  /// Ids in [stream] not loaded yet, in order.
   List<int> get missing => _missing.toList();
 
   Iterable<int> get _missing {
@@ -749,12 +688,10 @@ class ForumTopicDetail {
   );
 }
 
-/// `/t/<id>/posts.json?post_ids[]=…`.
 List<ForumPost> forumPostsFromJson(Object? json) => [
   for (final p in _list(_map(_map(json)['post_stream'])['posts'])) ForumPost.fromJson(p),
 ];
 
-// ── Search ───────────────────────────────────────────────────────────────────
 
 class ForumSearchHit {
   const ForumSearchHit({required this.topic, this.postNumber = 1, this.blurb = '', this.user, this.createdAt});
@@ -762,7 +699,6 @@ class ForumSearchHit {
   final ForumTopic topic;
   final int postNumber;
 
-  /// The matching text around the term (plain text).
   final String blurb;
   final ForumUser? user;
   final DateTime? createdAt;
@@ -803,7 +739,6 @@ class ForumSearchResult {
   final bool more;
 }
 
-// ── Notifications ────────────────────────────────────────────────────────────
 
 class ForumNotification {
   const ForumNotification({
@@ -841,8 +776,6 @@ class ForumNotification {
 
   final int id;
 
-  /// Discourse notification type id (see [ForumSite.notificationTypes];
-  /// the core ids are stable: 1 mentioned, 2 replied, 3 quoted, 5 liked…).
   final int type;
   final bool read;
   final bool highPriority;
@@ -854,15 +787,11 @@ class ForumNotification {
   final Map<String, Object?> data;
   final String? actorAvatarTemplate;
 
-  /// Who did it (`display_username`, else `original_username`, else
-  /// `username`).
   String? get actor =>
       _strOrNull(data['display_username']) ?? _strOrNull(data['original_username']) ?? _strOrNull(data['username']);
 
-  /// For badge notifications.
   String? get badgeName => _strOrNull(data['badge_name']);
 
-  /// For consolidated likes: how many.
   int get count => _int(data['count'], 1);
 
   ForumNotification asRead() => ForumNotification(
@@ -898,9 +827,7 @@ class ForumNotificationPage {
   final bool hasMore;
 }
 
-// ── Writing ──────────────────────────────────────────────────────────────────
 
-/// `/uploads.json`: what goes into the post (`upload://` short URL).
 class ForumUpload {
   const ForumUpload({required this.shortUrl, required this.url, this.filename = 'image', this.width, this.height});
 
@@ -921,7 +848,6 @@ class ForumUpload {
   final int? width;
   final int? height;
 
-  /// The Markdown Discourse's own composer writes for an image.
   String get markdown {
     final alt = filename.replaceAll(RegExp(r'\.[A-Za-z0-9]+$'), '').replaceAll(RegExp(r'[\[\]|]'), '');
     final size = width != null && height != null ? '|${width}x$height' : '';

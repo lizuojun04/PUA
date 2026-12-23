@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// Rejected preparations retain this same session's budget and receipts on
-/// the turn. Only an accepted preparation can reach local frame adoption.
 final class _AuthoringSecretPreparation {
   const _AuthoringSecretPreparation({
     required this.proposal,
@@ -22,8 +20,6 @@ final class _AuthoringSecretPreparation {
   final Map<String, Object?> saved, rawExtra;
 }
 
-/// Not an agent run or a serializable audit. Its authority comes from this
-/// task's private scope and publication, never from a receipt-shaped string.
 final class _PreviewSecretProof {
   const _PreviewSecretProof(
     this.scope,
@@ -56,9 +52,6 @@ final class _PreviewSecretFrame {
 
 typedef _AuthoringSecretDefinitionRead = ({state_core.SecretDefinition? definition, Object? error, StackTrace? stack});
 
-/// Real rows were read from the origin chat before the seal. Local proof is
-/// visible only through the single published frame. Neither path has a live
-/// fallback, and the native verifier never takes this private reader.
 final class _AuthoringSecretProofs {
   _AuthoringSecretProofs({
     required this.captureId,
@@ -90,8 +83,6 @@ final class _AuthoringSecretProofs {
     if (!matches(binding)) {
       return null;
     }
-    // Local frames authorize only their actual published bindings. They are
-    // never substituted for a persisted proposal or an immutable config row.
     final receipt = _captured[binding['bindReceiptId']];
     final proposalId = receipt?.result['proposalRunId'];
     if (proposalId is! String || proposalId != binding['proposalRunId']) {
@@ -115,9 +106,6 @@ final class _AuthoringSecretProofs {
     if (_frame != null || !preparation.prepared.accepted) {
       throw StateError('A preview adopts its accepted secret batch only once.');
     }
-    // No await or callback occurs between the frozen-fact checks, prepare,
-    // and publication. Build everything first; failure ends this preview,
-    // without another prepare or a replacement StateSession.
     final count = preparation.plan.facts.length;
     var serial = 0;
     late String receiptId;
@@ -144,9 +132,6 @@ final class _AuthoringSecretProofs {
       throw StateError('The captured secret anchor is not on the local path.');
     }
     final anchor = history[index];
-    // A pending stored node may project away its old inspection. Preserve
-    // that projection for history; the exact raw before-image and restored
-    // continuation target use preparation.rawExtra through the candidate.
     final historyExtra = _stateNodeExtra(anchor.extra, candidate.persistent, {
       'secretBinding': _map(candidate.extra['dshgo'])['secretBinding'],
     });
@@ -188,8 +173,6 @@ final class _AuthoringSecretProofs {
       },
       'offered': [for (final release in turn.secretOffered.values) _copy(release)],
       'included': turn.secretIncluded.toList(),
-      // No authoring preview makes a client call. This is deliberately a
-      // bool, not the native trace's list of attempted release source IDs.
       'attempted': false,
     };
   }

@@ -1,6 +1,3 @@
-// The shared make-up of the bars docked above the composer (todo, goal),
-// sized to stack with the activity strip.
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,52 +6,29 @@ import '../../common/expand_reveal.dart';
 import '../../pets/pet_perch.dart';
 import '../../theme/theme.dart';
 
-/// 停靠在输入条上方的一组条:和思考胶囊同高、同字号、同左右边,一根接一根
-/// 往上叠,间距都是 [gap]。
-///
-/// ```
-/// ( ☑  3/7 · 正在：跑测试                ▰▰▱  ˄ )   待办
-/// ( ⚑  目标  把登录迁到新接口…                ⋯ )   目标
-/// ( 🐋 跑  flutter test test/auth          0:19 )   思考胶囊
-/// [ ＋  给 DSH 发消息…                      🎤 ]    输入条
-/// ```
-///
-/// 胶囊两端的图形都放在 [glyph] 见方的格子里,格子离胶囊边 [edge]:
-/// 图形中心正好落在端盖圆心上(离边 [height] / 2),左右镜像。正文从
-/// [textStart] 起,和思考胶囊的正文左边对齐。
 abstract final class DockMetrics {
-  /// 一根条的高度(= 思考胶囊)。
   static const height = 36.0;
 
-  /// 端盖半径;展开的待办卡片也用它。
   static const radius = height / 2;
 
-  /// 两端图形的格子。
   static const glyph = 20.0;
 
-  /// 图形格子到胶囊边。
   static const edge = (height - glyph) / 2;
 
-  /// 正文左边(= 思考胶囊:9 + 鲸尾 25 + 6)。
   static const textStart = 40.0;
 
-  /// 图形到正文。
   static const glyphGap = textStart - edge - glyph;
 
-  /// 正文与右端件之间。
   static const trailingGap = 10.0;
 
-  /// 上下相邻两根条之间(= 思考胶囊到输入条)。
   static const gap = 6.0;
 
   static const shape = BorderRadius.all(Radius.circular(radius));
 }
 
-/// 条两端的图形格子([DockMetrics.glyph] 见方,内容居中)。
 class DockGlyph extends StatelessWidget {
   const DockGlyph({super.key, required this.child});
 
-  /// 一个 [iconSize] 的图标。
   DockGlyph.icon(IconData icon, {Key? key, required Color color})
     : this(
         key: key,
@@ -72,18 +46,14 @@ class DockGlyph extends StatelessWidget {
   );
 }
 
-/// 一根条的一行:左图形 · 正文 · 右端件 · 右图形,高 [DockMetrics.height]
-/// (随系统字号可以长高)。
 class DockRow extends StatelessWidget {
   const DockRow({super.key, required this.leading, required this.content, this.accessory, this.trailing});
 
   final Widget leading;
   final Widget content;
 
-  /// 右图形左边的小件(进度细条、状态字)。
   final Widget? accessory;
 
-  /// 右端的图形(展开箭头、更多)。
   final Widget? trailing;
 
   @override
@@ -102,7 +72,6 @@ class DockRow extends StatelessWidget {
               const SizedBox(width: DockMetrics.trailingGap),
               trailing!,
             ] else
-              // Text ends where a trailing glyph's slot would start.
               const SizedBox(width: DockMetrics.edge),
           ],
         ),
@@ -111,7 +80,6 @@ class DockRow extends StatelessWidget {
   }
 }
 
-/// 条里的字:标题(12 / 600)+ 第二段(12 / 次要色),和思考胶囊一样的两档。
 abstract final class DockText {
   static TextStyle title(BuildContext context, {Color? color}) {
     final theme = Theme.of(context);
@@ -124,7 +92,6 @@ abstract final class DockText {
   }
 }
 
-/// 一根细进度条:3 高的胶囊槽,完成时变成功色;数值变化时平滑走过去。
 class DockProgressLine extends StatelessWidget {
   const DockProgressLine({super.key, required this.fraction, this.width = 28});
 
@@ -162,13 +129,10 @@ class DockProgressLine extends StatelessWidget {
   }
 }
 
-/// The deck clips to a different height as cards rise or change places.
 class DockCardParentData extends ContainerBoxParentData<RenderBox> {
   _RenderPeekPaint? _face;
   double? _peekHeight;
 
-  // Screen-space contours are transformed back into the rear card so the
-  // same cutout can be used for its tint, edge, shadow and shared backdrop.
   Path? _cover;
   Path? get cover => _cover;
   set cover(Path? value) {
@@ -190,7 +154,6 @@ class DockCardParentData extends ContainerBoxParentData<RenderBox> {
   set peekHeight(double? value) {
     if (_peekHeight == value) return;
     _peekHeight = value;
-    // ExpandReveal's fade caches the card even at full opacity.
     _face?.markNeedsPaint();
   }
 
@@ -200,8 +163,6 @@ class DockCardParentData extends ContainerBoxParentData<RenderBox> {
     if (face == null || height == null || height <= 0) return null;
     final filter = face.material.finish.filter;
     if (filter == null) return null;
-    // ExpandReveal fades out before its height reaches zero. The shared
-    // filter lives above that fade, so follow the same paint decision here.
     RenderObject child = face;
     while (child.parentData != this) {
       final parent = child.parent;
@@ -212,7 +173,6 @@ class DockCardParentData extends ContainerBoxParentData<RenderBox> {
   }
 }
 
-/// Keep this below the pet's leader so the pet still follows the clipped card.
 class DockCardFace extends StatelessWidget {
   const DockCardFace({super.key, this.stadium = false, required this.child});
 
@@ -270,7 +230,6 @@ class _RenderPeekPaint extends RenderProxyBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    // Look through the perch and reveal wrappers; a standalone bar has no deck.
     for (var node = parent; node != null; node = node.parent) {
       final data = node.parentData;
       if (data is! DockCardParentData) continue;
@@ -295,8 +254,6 @@ class _RenderPeekPaint extends RenderProxyBox {
 
   Size get _shellSize => _slot?.cover == null ? size : Size(size.width, DockMetrics.height);
 
-  // The tint and the backdrop use the very same cropped contour. Only rebuild
-  // it when its geometry changes, not on each clock tick or wallpaper repaint.
   Path outline(double height) {
     if (_outline != null && _paintSize == size && _height == height) return _outline!;
     _paintSize = size;
@@ -335,13 +292,9 @@ class _RenderPeekPaint extends RenderProxyBox {
   }
 }
 
-/// 停靠条的位置:有内容时长出来(内容先让出空间再淡入,从下面那根条的背后
-/// 升起),没有时收回去;收回的过程里仍画着最后的内容。节奏和思考胶囊同步
-/// ([AppMotion.standard] / [AppMotion.std])。
 class DockSlot extends ConsumerStatefulWidget {
   const DockSlot({super.key, this.child});
 
-  /// Null: nothing to show.
   final Widget? child;
 
   @override
@@ -359,13 +312,11 @@ class _DockSlotState extends ConsumerState<DockSlot> {
     if (last == null) return const SizedBox(width: double.infinity);
     return ExpandReveal(
       open: child != null,
-      // The deck paints what peeks out itself (DockCardFace); a clip here would cut it off.
       clipWhenOpen: false,
       duration: AppMotion.standard,
       curve: AppMotion.std,
       child: Padding(
         padding: const EdgeInsets.only(bottom: DockMetrics.gap),
-        // The chat page's pet may stand on the bar (not while it folds away).
         child: PetPerch(
           kind: PerchKind.dock,
           active: child != null,

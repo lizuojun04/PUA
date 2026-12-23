@@ -147,8 +147,6 @@ void main() {
   });
 
   testWidgets('leaving the screen sends waiting work at once, and only once', (tester) async {
-    // The notice said 已卸载 and its 撤销 leaves with the screen; the process
-    // may be killed from recents before the window would have ended.
     final controller = await ready(tester);
     final first = controller.scheduleRemoval(bundle('first'));
     for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {

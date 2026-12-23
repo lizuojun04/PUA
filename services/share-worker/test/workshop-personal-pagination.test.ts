@@ -25,8 +25,6 @@ function row(value: number, millis: number, status: 'draft' | 'pending' = 'draft
 }
 async function setup(initial: Submission[]) {
   const bucket = new PetBucket(), { env } = makeEnv({ BUCKET: bucket as unknown as R2Bucket });
-  // Small legal rows pass the production state validator and CAS envelope.
-  // Their chosen IDs deliberately decouple ID order from creation-time order.
   const change = async (update: (state: State) => void) => {
     const previous = await loadState(env), state = editState(previous); update(state);
     await commitState(env, previous, state, COMMITTED);

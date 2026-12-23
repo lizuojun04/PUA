@@ -1,5 +1,3 @@
-// scripts/stats.sh and scripts/github-downloads.sh against fakes: a local
-// stand-in for the Analytics Engine SQL API with made-up rows, and the fake gh.
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -12,8 +10,6 @@ const fakes = join(worker, 'test/publish-fakes');
 const dir = mkdtempSync(join(tmpdir(), 'dshgo-stats-'));
 const TOKEN = 'fake-analytics-token-' + Math.random().toString(36).slice(2);
 writeFileSync(join(dir, 'token'), TOKEN + '\n', { mode: 0o600 });
-// Made up: the public wrangler.jsonc only has a placeholder, and the machine's own
-// ~/keys/dshgo-cloudflare-account-id must not leak into the test.
 const ACCOUNT = '0123456789abcdef0123456789abcdef';
 
 function sh(script: string, args: string[], env: Record<string, string> = {}): Promise<{ code: number; out: string }> {
@@ -26,13 +22,12 @@ function sh(script: string, args: string[], env: Record<string, string> = {}): P
 }
 const squash = (s: string) => s.replace(/[ \t]+/g, ' ');
 
-// ── Made-up rows, shaped like the SQL API's answers (UInt64 as strings) ──
 const dl = (day: string, route: string, country: string, device: string, n: number) => ({ day, route, version: '0.9.8', country, device, n: String(n) });
 const ROWS: Record<string, unknown[]> = {
   dshgo_downloads: [
     dl('2026-11-05', 'cn', 'CN', 'a', 2), dl('2026-11-05', 'cn', 'CN', 'b', 1), dl('2026-11-05', 'global', 'US', 'c', 1), dl('2026-11-05', 'github', 'HK', 'd', 1),
     dl('2026-11-06', 'cn', 'CN', 'e', 1), dl('2026-11-06', 'global', 'CN', 'e', 1),
-    dl('2026-10-01', 'cn', 'CN', 'old', 5), // before the window
+    dl('2026-10-01', 'cn', 'CN', 'old', 5),
   ],
   dshgo_checks: [
     { day: '2026-11-05', device: 'x', app: '', abi: '', n: '2' },
@@ -46,15 +41,14 @@ const use = (day: string, device: string, turns: number, over: Record<string, un
   day, device, app: '0.9.9', abi: 'arm64-v8a', maker: 'vivo', lang: 'zh', engine: 'proot', build: 10301000, sdk: 34, turns, voice: 1, phone: 0, share: 0, gen: 0, plugins: 2, ...over,
 });
 ROWS.dshgo_usage = [
-  use('2026-10-10', 'u5', 1), // seen before: not new on 10-28
-  use('2026-10-28', 'u1', 5), use('2026-10-28', 'u1', 8), // a repeat: once, the larger counts
+  use('2026-10-10', 'u5', 1),
+  use('2026-10-28', 'u1', 5), use('2026-10-28', 'u1', 8),
   use('2026-10-28', 'u2', 1, { maker: 'xiaomi', engine: 'direct' }),
   use('2026-10-28', 'u3', 0, { abi: 'x86_64', lang: 'en' }),
   use('2026-10-28', 'u4', 2, { maker: 'huawei' }),
   use('2026-10-28', 'u5', 3),
-  use('2026-10-28', 'u6', 4), use('2026-10-28', 'u6', 6, { app: '0.9.10', build: 11020000 }), // updated that day
+  use('2026-10-28', 'u6', 4), use('2026-10-28', 'u6', 6, { app: '0.9.10', build: 11020000 }),
   use('2026-11-04', 'u1', 7), use('2026-11-04', 'u2', 2, { maker: 'xiaomi', engine: 'direct' }),
-  // v3: the tavern, the room, calls and tokens; a repeat keeps the larger counts.
   use('2026-11-05', 'u1', 1, { v: 3, tavern: 4, room: 1, calls: 0, tok_in: 12000, tok_out: 800 }),
   use('2026-11-05', 'u1', 1, { v: 3, tavern: 5, room: 1, calls: 0, tok_in: 15000, tok_out: 900 }),
   use('2026-11-05', 'u2', 0, { maker: 'xiaomi', engine: 'direct', v: 3, tavern: 0, room: 2, calls: 1, tok_in: 0, tok_out: 0 }),
@@ -112,19 +106,15 @@ describe('stats.sh', () => {
     expect(out).not.toContain(TOKEN);
     const text = squash(out);
     expect(text).toContain('PUA 统计 · 2026-10-24 – 2026-11-06（UTC+8）');
-    // Downloads: clicks, people (distinct codes), per route, before the window left out.
     expect(text).toContain('2026-11-05 5 4 3 1 1 0.9.8×5');
     expect(text).toContain('2026-11-06 2 1 1 1 0 0.9.8×2');
     expect(text).toContain('合计 7 4 2 1');
     expect(text).toContain('国家/地区：CN 71% · US 14% · HK 14%');
-    // Update checks: distinct devices, checks, versions by device.
     expect(text).toContain('2026-11-05 3 4 未上报 67% · 0.9.9+10301000 33%');
     expect(text).toContain('2026-11-06 1 1 未上报 100%');
-    // App: a device once a day, the larger counts; u5 isn't new on 10-28.
     expect(text).toContain('2026-10-28 6 20 6 0 0 0 12');
     expect(text).toContain('2026-11-04 2 9 2 0 0 0 4');
     expect(text).toContain('2026-10-28 5 2 40%');
-    // v3: installs that used each, and how often; tokens in, out, per install with any.
     expect(text).toContain('2026-11-05 2 1 5 2 3 1 1');
     expect(text).toContain('2026-11-05 1 15,000 900 15,000 900');
     expect(text).toContain('分布（窗口内 6 个安装，各取最近一次上报）');
@@ -146,7 +136,6 @@ describe('stats.sh', () => {
     expect(none.out).toContain('CF_TOKEN_FILE');
   });
 
-  // Synthetic responses exercise the classifier; these are not captured API errors.
   it.each([
     { status: 200, body: '{"data":[]}' },
     { status: 400, body: 'unknown table {table}' },

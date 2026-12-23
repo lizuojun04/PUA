@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { callHost, findHost } from '../agent-host/lib/instance.js';
+import { hive } from '../agent-host/lib/tui/hive.js';
 import { App } from '../agent-host/lib/tui/app.js';
 import { decodeImages } from '../agent-host/lib/agents/image-input.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
@@ -16,6 +17,29 @@ import { launchArgs } from '../agent-host/lib/tui/config.js';
 import { ownerActions } from '../agent-host/lib/service/owner-actions.js';
 import { command, commands } from '../agent-host/lib/tui/commands.js';
 import { trajectory, navigation } from '../agent-host/lib/tui/navigation.js';
+
+test('Hive keeps switched hosts, prefers direct status and identifies failures per device', async () => {
+  const device = id => ({ id, name: id, agents: [{ id: 'dsh', label: 'DSH' }], sessions: [] });
+  const local = { alias: '', info: { hostname: 'Home' }, call: async () => ({ devices: [device('local')] }) };
+  const remote = { alias: 'lab', call: async () => ({ devices: [device('server'), device('local'), device('phone')] }) };
+  const stale = { alias: 'other', call: async () => { throw Object.assign(Error('unknown op hive-status'), { code: 'unknown-op' }); } };
+  const links = new Map([local, remote, stale].map(link => [link.alias, link]));
+  let rows, data;
+  const ui = { async choose(title, options, detail, extras) { rows = options; data = extras.hive; } };
+  const app = { link: remote, links, ui, settings: {} };
+  await hive(app);
+  assert.deepEqual(rows.map(row => row.label), ['lab', 'Home', 'other', 'phone']);
+  assert.equal(data.devices[0].local, false);
+  assert.equal(data.devices[1].local, true);
+  assert.equal(rows[0].detail, '0 active · 1 agent');
+  assert.equal(rows[2].detail, 'Unavailable');
+  assert.match(rows[2].error, /Update PUA Host/);
+  assert.equal(data.activity.length, 3);
+  app.link = stale;
+  await hive(app);
+  assert.equal(rows[0].detail, 'Unavailable');
+  assert.deepEqual(data.activity.map(row => row.name), ['Home', 'lab']);
+});
 
 test('F2 switches agent and scopes history while leaving the global session picker intact', async () => {
   const frames = [];
@@ -403,7 +427,6 @@ test(
       HOME: home,
       LANG: 'C.UTF-8',
       TERM: 'xterm-256color',
-      // The fixture owns its agent. User CLIs may start plugin installers in the test HOME.
       PATH: [dirname(process.execPath), '/usr/bin', '/bin'].join(':'),
       PUA_ENTRY: cli,
       PUA_NO_HOST_ENV_PROBE: '1',
@@ -484,10 +507,10 @@ test(
     await expect('%0', 'Launch arguments saved');
     assert.deepEqual(await rpc({ op: 'backend-launch-args', backend: agent.id }), { args: '--arg "hello world"' });
     await send('%0', 'G', 'j', 'j', 'l');
-    await expect('%0', '+ New room');
+    await expect('%0', 'Devices');
     await expect('%0', 'Activity');
     await expect('%0', 'Honeycomb');
-    for (const name of ['Device clusters', 'Room hub', 'Agent matrix', 'Honeycomb']) {
+    for (const name of ['Device clusters', 'Device hub', 'Agent matrix', 'Honeycomb']) {
       await send('%0', 'v');
       await expect('%0', name);
     }
@@ -497,7 +520,7 @@ test(
     await expect('%0', 'Agents & connections');
     await send('%0', 'l');
     await expect('%0', 'Manage agents');
-    await send('%0', 'j', 'j', 'j', 'j', 'Enter');
+    await send('%0', 'j', 'j', 'Enter');
     await expect('%0', 'Servers and agent access');
     await send('%0', 'h');
     await expect('%0', '› Connectors and MCP');
@@ -521,7 +544,7 @@ test(
     await send('%0', 'h');
     await expect('%0', '› Model channels');
     await send('%0', 'h');
-    await expect('%0', 'Jobs & collaboration');
+    await expect('%0', 'Settings & windows');
     await send('%0', 'h');
     await expect('%0', 'F2 Agents');
     await send('%0', 'F2', 'F3');
@@ -597,7 +620,6 @@ test(
     await expect('%0', '󰍡 first-chat');
     await send('%0', 'h', 'F2', 'C-r');
     await expect('%0', 'Resume session');
-    // A live session is actionable even while another backend is still loading.
     await expect('%0', 'Example Project');
     await send('%0', 'C-o');
     await expect('%0', 'New tmux window');
@@ -669,8 +691,6 @@ test(
     await send('%1', 'F2');
     await expect('%1', 'F2 Agents');
     await tm('resize-window', '-t', '%1', '-x', '196', '-y', '50');
-    // tmux resizes the grid before the renderer receives SIGWINCH. The old
-    // footer can still be visible, so wait for the new composer width.
     await expect('%1', '─'.repeat(196 - 49 - 4));
     await expect('%1', 'Test Echo · Example Project');
     await send('%1', 'F3');
@@ -702,8 +722,6 @@ test(
     for (let i = 0; i < 50 && (await tm('list-panes', '-a', '-F', '#{pane_id}')).split('\n').includes('%1'); i++)
       await delay(50);
     assert.ok(!(await tm('list-panes', '-a', '-F', '#{pane_id}')).split('\n').includes('%1'));
-    // rename-window turns automatic-rename off. Restore both the name and
-    // whether the original shell inherited that setting from the server.
     const window = async () =>
       (await tm('display-message', '-p', '-t', shell, '#{window_name}|#{automatic-rename}')).trim();
     const checkTitle = async (pattern) => {
@@ -759,7 +777,7 @@ test('startup diagnostics stay accessible in Info and Doctor without hiding runt
   app.caps = {};
   app.call = async () => ({});
   app.ui.view = (_, content) => content;
-  const drift = { type: 'notice', level: 'warning', key: 'codex-drift', text: 'codex 1 未经本版 dsh-tui 验证' };
+  const drift = { type: 'notice', level: 'warning', key: 'codex-drift', text: 'codex 1 未经本版 PUA 验证（已验证：2），继续运行' };
   const ignored = {
     type: 'notice',
     level: 'warning',
@@ -781,7 +799,7 @@ test('startup diagnostics stay accessible in Info and Doctor without hiding runt
     app.log.rows.map((r) => r.text),
     ['Keep dsh-tui in user content', 'Workspace permissions changed', 'Reconnecting', 'Connection failed'],
   );
-  assert.deepEqual((await command(app, 'doctor')).diagnostics, ['codex 1 未经本版 PUA 验证', ignored.text]);
+  assert.deepEqual((await command(app, 'doctor')).diagnostics, ['codex 1 is not validated with PUA (tested versions: 2). Continuing.', ignored.text]);
   const info = await command(app, 'status');
   assert.match(info, /Diagnostics/);
   assert.match(info, /unrecognized configuration settings/);
@@ -854,36 +872,6 @@ test('F2 controls the current session MCP server, goal and worker by unique iden
   ]);
 });
 
-test('F2 Hive assigns a task and answers a member on another host without using the chat key', async () => {
-  const calls = [];
-  const app = terminalMenu(
-    ['Jobs & collaboration', 'hive', 'Room', 'board', 'Build', 'assign', 'Worker', 'board', 'Build', 'answer', 'stop'],
-    async (request) => {
-      if (request.op === 'room-list') {
-        assert.equal(request.detail, true);
-        return {
-          rooms: [
-            {
-              id: 'room',
-              title: 'Room',
-              members: ['codex@remote'],
-              seats: [{ id: 's2', name: 'Worker', node: 'remote', agent: 'codex' }],
-              tasks: [{ id: 't3', title: 'Build', state: 'need', ask: 'Which folder?' }],
-            },
-          ],
-        };
-      }
-      calls.push(request);
-    },
-  );
-  app.ui.prompt = async () => 'project';
-  await command(app, await navigation(app.ui, commands));
-  assert.deepEqual(calls, [
-    { op: 'room-assign', room: 'room', task: 't3', to: 's2' },
-    { op: 'room-answer', room: 'room', task: 't3', text: 'project' },
-    { op: 'room-stop', room: 'room' },
-  ]);
-});
 
 test('F2 switches MCP pages without closing the overlay and goes back one level without saving', async () => {
   const frames = [];
@@ -923,7 +911,7 @@ test('F2 switches MCP pages without closing the overlay and goes back one level 
   for (const [title, selected] of [
     ['Servers and agent access', 0],
     ['Connectors and MCP', 0],
-    ['Agents & connections', 4],
+    ['Agents & connections', 2],
     ['PUA', 0],
   ]) {
     await app.input({ id: current().id, cancel: true });
@@ -940,58 +928,6 @@ test('F2 switches MCP pages without closing the overlay and goes back one level 
     calls.map((m) => m.op),
     ['mcp-access', 'mcp-access'],
   );
-});
-
-test('F2 keeps an independent selection for each level from Jobs to a Hive task member', async () => {
-  const frames = [];
-  const app = new App((frame) => frames.push(frame));
-  app.link = { alias: 'test' };
-  app.header = () => {};
-  app.call = async (op) => {
-    assert.equal(op, 'room-list');
-    return {
-      rooms: [
-        {
-          id: 'lab',
-          title: 'Lab',
-          members: ['a'],
-          seats: [{ id: 'worker', agent: 'codex' }],
-          tasks: [
-            { id: 't1', title: 'Review', state: 'ready' },
-            { id: 't2', title: 'Build', state: 'ready' },
-          ],
-        },
-      ],
-    };
-  };
-  const run = app.input({ action: 'quick', name: 'menu' });
-  const path = [];
-  const current = () => frames.at(-1).menu;
-  for (const label of [
-    'Jobs & collaboration',
-    'Multi-agent collaboration',
-    'Lab',
-    'Task board',
-    'Build',
-    'Assign to member',
-  ]) {
-    const { id, title, rows } = current();
-    const index = rows.findIndex((row) => row.label === label);
-    assert.ok(index > 0, title + ' missing ' + label);
-    path.push({ title, index });
-    await app.input({ id, index });
-    await delay(0);
-  }
-  assert.equal(current().title, 'Assign task');
-  for (const { title, index } of path.reverse()) {
-    await app.input({ id: current().id, cancel: true });
-    await delay(0);
-    assert.equal(current()?.title, title);
-    assert.equal(current().selected, index);
-  }
-  assert.ok(frames.every((f) => f.menu));
-  await app.input({ id: current().id, cancel: true });
-  await run;
 });
 
 test('resume marks the selected session before lookup and clears it after attach or failure', async () => {

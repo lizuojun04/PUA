@@ -1,9 +1,3 @@
-// The mood reducer (docs/design/pets.md §4): every row of the signal → state
-// table, priority merging, the turn-end debounce, tiers (up at once, down
-// after 5 s), minDisplay / autoReturn, notification holding until handled,
-// stopped turns, sleep and waking, the two scopes, bubbles and the most
-// relevant conversation.
-
 import 'package:dsh_app/notify/chat_alerts.dart';
 import 'package:dsh_app/pets/pet_mood.dart';
 import 'package:dsh_app/pets/pet_signals.dart';
@@ -35,7 +29,6 @@ PetEvent event(
   String key = turnKey,
 }) => PetEvent(kind: kind, host: host, sessionId: id, key: key, at: at, title: title, bubble: bubble);
 
-/// Drives the reducer like the controller does, with a hand-moved clock.
 class Drive {
   Drive({this.scope = PetScope.global, this.timings = const PetTimings()}) : now = t0, mood = PetMood.initial(t0);
 
@@ -45,7 +38,6 @@ class Drive {
   PetMood mood;
   PetSignals signals = PetSignals(lastInteraction: t0);
 
-  /// Sets the signals (keeping the last touch fresh unless given) and reduces.
   PetMood set({
     PetFocus? focus,
     List<PetRun> runs = const [],
@@ -71,7 +63,6 @@ class Drive {
   PetMood step({List<PetEvent> events = const []}) =>
       mood = reducePetMood(mood, signals, now, events: events, timings: timings, scope: scope);
 
-  /// Moves the clock, firing the reducer at every wake-up it asked for.
   PetMood wait(Duration d) {
     final end = now.add(d);
     while (true) {
@@ -198,7 +189,6 @@ void main() {
       final f = focus('a', PetActivity.waiting);
       expect(d.set(focus: f, runs: [run('a')], pending: [waiting('a')]).shown, PetStateName.notification);
       expect(d.wait(const Duration(minutes: 3)).shown, PetStateName.notification);
-      // Answered: back to work after its minDisplay.
       d.set(focus: focus('a', PetActivity.working), runs: [run('a')]);
       expect(d.state, PetStateName.working);
     });
@@ -318,11 +308,9 @@ void main() {
     test('a higher state takes over at once; a lower waits for minDisplay', () {
       final d = Drive();
       d.set(focus: focus('a', PetActivity.working), runs: [run('a')]);
-      // thinking is lower: working stays its 1 s minDisplay.
       d.now = d.now.add(const Duration(milliseconds: 300));
       expect(d.set(focus: focus('a', PetActivity.thinking), runs: [run('a')]).shown, PetStateName.working);
       expect(d.wait(const Duration(milliseconds: 800)).shown, PetStateName.thinking);
-      // working is higher: at once.
       expect(d.set(focus: focus('a', PetActivity.working), runs: [run('a')]).shown, PetStateName.working);
     });
 
@@ -393,7 +381,6 @@ void main() {
       d.set();
       expect(d.wait(const Duration(minutes: 4, seconds: 59)).shown, PetStateName.idle);
       expect(d.wait(const Duration(seconds: 2)).shown, PetStateName.sleeping);
-      // A pack that already sleeps later keeps its own time.
       const slow = PetTimings(sleepAfter: Duration(minutes: 10));
       expect(identical(slow.away(), slow), isTrue);
     });
@@ -503,7 +490,6 @@ void main() {
       );
       expect(d.mood.bubble!.kind, PetBubbleKind.question);
       expect(d.mood.queued!.kind, PetBubbleKind.failed);
-      // Answered before its 8 s: the bubble goes, the queued one shows.
       d.now = d.now.add(const Duration(seconds: 2));
       d.set();
       expect(d.mood.bubble!.kind, PetBubbleKind.failed);

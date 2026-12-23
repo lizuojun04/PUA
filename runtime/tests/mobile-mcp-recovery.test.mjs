@@ -1,5 +1,3 @@
-// Exercise the actual Streamable HTTP client and the session relay, without
-// requiring a social account, a browser or a running DSH instance.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -80,7 +78,7 @@ test('installed HTTP tools: separate edit rights, current ACL, session snapshot 
     const codex = await access.lend('codex', signal());
     assert.equal((await call(codex, 'mcp_tools')).tools[0].name, 'probe');
     assert.equal((await call(codex, 'mcp_uninstall')).code, 'mcp-denied');
-    const relay = new PeerServer({}, dir);
+    const relay = new PeerServer(dir);
     try {
       const loan = await relay.lend(access, actor);
       const client = await connectMcp(anchor, { ...loan.servers.find(s => s.name === 'dsh_go_mcp'), transport: 'stdio' });
@@ -142,9 +140,8 @@ test('only explicit, local owner profiles launch, and changed binaries need fres
 test('AGY session/new receives an existing direct server and the discovery fallback', { skip: !anchor }, async t => {
   const { createAcpBackend } = await import('../bridge/pua-bridge/lib/vendor/agent-backends/agent-backends.mjs');
   const { dir, access, address, launch, row } = await setup(t);
-  const relay = new PeerServer({}, dir);
+  const relay = new PeerServer(dir);
   const loan = await relay.lend(access, actor);
-  // Keep the real ACP adapter and stdio relay. Stand in only for the proprietary CLI.
   const cli = `
     require('node:readline').createInterface({input:process.stdin}).on('line', line => {
       const {method,id,params} = JSON.parse(line);

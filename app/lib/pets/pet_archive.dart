@@ -7,8 +7,6 @@ class _PetArchiveEntry {
   final String name;
 }
 
-/// A ZIP directory inspected without extracting paths or decompressing entries.
-/// Headers are visited individually, before duplicate names can be collapsed.
 class PetArchive {
   PetArchive._(this._bytes, this._entries, this._centralStart, this._offsets);
   final Uint8List _bytes;
@@ -18,7 +16,6 @@ class PetArchive {
 
   Set<String> get fileNames => Set.unmodifiable(_entries.keys);
 
-  /// An exact root name, or that name in one enclosing top folder.
   List<String> manifestPaths(String basename) =>
       _entries.keys.where((n) => n == basename || (n.endsWith('/$basename') && n.split('/').length == 2)).toList();
 
@@ -33,8 +30,6 @@ class PetArchive {
       final data = ByteData.sublistView(bytes);
       var count = 0, expanded = 0, cursor = -1;
       for (final header in directory.headers(InputMemoryStream(bytes), files: false, verify: true)) {
-        // The iterator allocates at most one header before this gate; never a
-        // list sized by a possibly forged declared member count.
         _require(
           ++count <= petArchiveEntryCap && directory.totalCentralDirectoryEntries <= petArchiveEntryCap,
           'archive-entries',
@@ -56,8 +51,6 @@ class PetArchive {
           'archive-directory',
         );
         final rawName = Uint8List.sublistView(bytes, cursor + 46, cursor + 46 + nameLength);
-        // Python zipfile (market CI) uses UTF-8 flag / CP437 and does not apply
-        // the optional Unicode Path extra field. Match that exact choice.
         final name = header.generalPurposeBitFlag & 0x800 != 0
             ? '${_hasUtf8Bom(rawName) ? '\uFEFF' : ''}${utf8.decode(rawName)}'
             : _cp437(rawName);
@@ -97,9 +90,6 @@ class PetArchive {
       _require(count <= petArchiveEntryCap, 'archive-entries');
       offsets.sort();
       final archive = PetArchive._(bytes, entries, directory.centralDirectoryOffset, offsets);
-      // Even a dropped extra (or a directory) may claim another member's local
-      // header as its payload. Validate every declared interval before returning;
-      // actual decompression and CRC checks remain bounded, on-demand reads.
       for (final entry in members) {
         archive._memberStart(entry);
       }
@@ -144,8 +134,6 @@ class PetArchive {
     return start;
   }
 
-  /// Reads only this member, with a hard output budget applied before each
-  /// inflate write. Declared lengths, actual EOF, trailing data and CRC agree.
   Uint8List readFile(String path, {required int maxBytes}) {
     final entry = _entries[path];
     _require(entry != null, 'archive-member-missing', path);
@@ -171,8 +159,6 @@ class PetArchive {
   }
 }
 
-// CP437 bytes 128..255. ASCII/control bytes map to their Unicode code points,
-// as Python's codec does; these are not the DOS graphical control glyphs.
 String _cp437(Uint8List bytes) {
   const high =
       'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
@@ -200,8 +186,6 @@ Uint8List _inflateAtMost(Uint8List bytes, int cap, String kind, String path, {bo
   }
 }
 
-// It must extend OutputMemoryStream: archive's Inflate otherwise substitutes
-// an unbounded internal memory buffer before draining into the supplied sink.
 class _PetBoundedOutput extends OutputMemoryStream {
   _PetBoundedOutput(this.cap, this.code, this.path, {required int initialSize})
     : _capacity = initialSize,
@@ -216,8 +200,6 @@ class _PetBoundedOutput extends OutputMemoryStream {
       var next = _capacity == 0 ? 128 : _capacity * 2;
       if (next < wanted) next = wanted;
       if (next > cap) next = cap;
-      // Reserve explicitly so OutputMemoryStream's private geometric growth
-      // never allocates past our cap. Empty metadata allocates no payload.
       super.reserve(next);
       _capacity = next;
     }

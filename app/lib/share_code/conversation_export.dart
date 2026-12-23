@@ -1,7 +1,3 @@
-// A loaded conversation → [ConversationShare]. Times come from the turn traces
-// (first and last token of each reply, dispatch and result of each tool) and
-// the durable log; every text goes through `conversation_redact.dart`.
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -16,13 +12,10 @@ import 'conversation_redact.dart';
 import 'conversation_share.dart';
 import 'image_shrink.dart';
 
-/// Tool output kept per call (start and end, the middle cut).
 const exportToolOutputChars = 2400;
 
-/// Longest string kept in a tool's arguments.
 const exportToolArgChars = 2000;
 
-/// What a conversation export reads: the chat as loaded.
 class ConversationSource {
   const ConversationSource({
     required this.title,
@@ -38,47 +31,35 @@ class ConversationSource {
   final List<TurnTrace> turns;
   final List<CommandNotice> commands;
 
-  /// The durable log (todo and goal changes, times of notices).
   final Iterable<SessionLogEvent> events;
 
-  /// The model the conversation uses now (when no reply names one).
   final String? model;
 }
 
-/// One round: a prompt and what followed it, up to the next prompt.
 class ExportRound {
   const ExportRound({required this.index, required this.startSeq, required this.prompt});
 
-  /// 1-based.
   final int index;
 
-  /// Where the round starts in the log (its turn's start, when that comes
-  /// first).
   final int startSeq;
 
-  /// The prompt, one line.
   final String prompt;
 }
 
-/// Reads pictures a message carried; null when one can't be read.
 typedef ExportImageLoader = Future<Uint8List?> Function(ImageAttachment image);
 
-/// Builds shares of one loaded conversation with different options. The
-/// pictures are read and shrunk once ([loadImages]).
 class ConversationExport {
   ConversationExport(this.source) : rounds = _rounds(source);
 
   final ConversationSource source;
   final List<ExportRound> rounds;
 
-  /// Attachment id → shrunk picture.
   final Map<String, ConversationAsset> _assets = {};
 
   bool get isEmpty => rounds.isEmpty;
 
   Iterable<ConversationAsset> get assets => _assets.values;
 
-  /// Reads and shrinks every picture the messages carried (those it can).
   Future<void> loadImages(ExportImageLoader load) async {
     for (final item in source.items.whereType<UserChatItem>()) {
       for (final image in item.images) {
@@ -101,16 +82,6 @@ class ConversationExport {
     }
   }
 
-  /// The share for rounds [from]..[to] (1-based, inclusive; null: all), or
-  /// for the messages [only] names (`ChatItem.key`s of prompts and replies).
-  ///
-  /// With [only], the work around the picked replies comes along: the tool
-  /// calls, todos and goals of the turns a picked reply belongs to, and the
-  /// notices of any turn a picked message belongs to. Commands stay out.
-  ///
-  /// [tools] false leaves out every tool call, todo and goal; [images] false
-  /// leaves out the pictures attached to prompts. [toolOutput] false keeps
-  /// the calls without their output.
   ConversationShare build({
     int? from,
     int? to,
@@ -130,7 +101,6 @@ class ConversationExport {
     final lo = whole || rounds.isEmpty ? -1 << 52 : (first == 1 ? -1 << 52 : rounds[first - 1].startSeq);
     final hi = whole || rounds.isEmpty || last >= rounds.length ? 1 << 52 : rounds[last].startSeq;
     bool inRoundRange(int seq) => seq >= lo && seq < hi;
-    // A message is in when picked; the rest by the turns of the picks.
     bool inRange(int seq) => picked == null ? inRoundRange(seq) : picked.turns.any((t) => t.contains(seq));
     bool workInRange(int seq) => picked == null ? inRoundRange(seq) : picked.replyTurns.any((t) => t.contains(seq));
     bool messageIn(ChatItem item, int seq) => picked == null ? inRoundRange(seq) : only!.contains(item.key);
@@ -145,7 +115,6 @@ class ConversationExport {
       }
     }
 
-    // (seq, absolute time, duration, entry builder).
     final timed = <({int seq, DateTime at, Duration? d, ConversationEntry Function(int t, int? d) make})>[];
     String? lastModel;
 
@@ -246,7 +215,6 @@ class ConversationExport {
             ToolStatus.denied => ToolOutcome.denied,
             ToolStatus.cancelled => ToolOutcome.cancelled,
             ToolStatus.succeeded => ToolOutcome.ok,
-            // Still running when exported.
             _ => ToolOutcome.cancelled,
           };
           final reason = item.failure?.reason;
@@ -343,7 +311,6 @@ class ConversationExport {
     );
   }
 
-  /// The rounds and turns [only] reaches.
   _Picked _picked(Set<String> only) {
     final seqs = <int>[];
     final replySeqs = <int>[];
@@ -384,7 +351,6 @@ class ConversationExport {
     );
   }
 
-  /// The share as a file, and its size in bytes.
   ({String text, int bytes}) file(ConversationShare share) {
     final text = encodeConversationFile(share, _assets.values);
     return (text: text, bytes: utf8.encode(text).length);
@@ -400,9 +366,6 @@ class ConversationExport {
     final out = <ExportRound>[];
     int? previous;
     for (final (i, user) in users.indexed) {
-      // The turn this prompt opened starts just before it (DSH logs
-      // `turn/start`, then the prompt); turns between two prompts that no
-      // prompt opened (a goal going on by itself) stay with the round before.
       var start = user.seq;
       for (final s in turnStarts) {
         if (s < user.seq && (previous == null || s > previous)) start = s;
@@ -419,7 +382,6 @@ class ConversationExport {
   }
 }
 
-/// One turn's stretch of the log.
 class _Turn {
   const _Turn(this.trace);
 
@@ -434,17 +396,13 @@ class _Turn {
   int get hashCode => identityHashCode(trace);
 }
 
-/// What a picked set of messages reaches.
 class _Picked {
   const _Picked({required this.turns, required this.replyTurns, required this.from, required this.to});
 
-  /// Turns holding a picked message.
   final Set<_Turn> turns;
 
-  /// Turns holding a picked reply: their work comes along.
   final Set<_Turn> replyTurns;
 
-  /// The rounds the picks span (1-based).
   final int from;
   final int to;
 }

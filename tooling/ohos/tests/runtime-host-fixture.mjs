@@ -39,7 +39,6 @@ export class EventChannel {
   setStreamHandler(handler) { this.handler = handler; }
 }
 
-// Actual Ark dynamic import exposes Native exports under default.
 const hostLifecycle={version:1,engineGeneration:1,ownerGeneration:0,revision:1,grantGeneration:0,nowMs:10000,deadlineMs:0,drainAtMs:0,phase:0,available:0,foreground:0,clockFailed:0};
 export function lifecycleSnapshot(){return {...hostLifecycle};}
 export function lifecycleUpdate(operation,owner,grant,value){
@@ -59,9 +58,6 @@ export function markNativeLoad() { nativeModuleLoads++; }
 
 export const nativeModuleControl = { beforeLoad: null };
 
-// The runtime-channel regression retains the actual lifecycle model. Its
-// platform HTTP/permission boundary records calls without contacting a server;
-// lifecycle-host-http.test.mjs separately exercises the real authenticated route.
 export const lifecycleControl = { sends: [], queries: 0, cancels: 0, failure: null };
 export class OhosLifecycleTransport {
   async send(baseUrl, token, observation) {
@@ -71,8 +67,6 @@ export class OhosLifecycleTransport {
   }
   cancel() { lifecycleControl.cancels++; }
 }
-// Unrelated channel regressions do not start Linux. Dedicated Linux transport
-// and controller-barrier tests exercise the new shutdown protocol separately.
 export class LinuxControl {
   async shutdown() {}
   getStatus() { throw Error('Linux status outside runtime-channel fixture'); }
@@ -109,8 +103,6 @@ export class FlutterAbility {
   configureFlutterEngine() {}
 }
 
-// Runtime channel's unrelated methods must never invoke phone SDK work. The
-// complete production phone chain has its own phone-bridge/effects test files.
 export const phoneCrypto = {createRandom(){throw Error('phone crypto outside runtime-channel fixture');}};
 export class PhoneEffectDenied extends Error {}
 export class PhoneEffects { execute(){throw Error('phone effect outside runtime-channel fixture');} }

@@ -23,16 +23,7 @@ class _EpochActivation {
   bool requested = false;
 }
 
-/// Opt-in interaction activation without replacing a conversation's data stream.
 extension SessionActivationApi on DshClient {
-  /// Ask a Host supporting background activation to activate the Session observed by [epoch].
-  ///
-  /// The primary follow stays open. Only a short auxiliary follow asks for
-  /// activation; its snapshot is consumed here and never forwarded to callers.
-  /// True means the Host accepted the opening, not that background promotion
-  /// has finished. Missing or invalid release versions stay passive. One successful
-  /// request is remembered per primary epoch; concurrent requests share the same opening.
-  /// A failed opening may be retried by a later explicit interaction.
   Future<bool> activateSessionForInteraction(
     String sessionId, {
     required SessionFollowEpoch epoch,
@@ -62,12 +53,10 @@ extension SessionActivationApi on DshClient {
         final supported = await (evidence.release ??= _readActivationRelease(generation!));
         if (!current() || !allowed() || !current()) return false;
         onActivationChecked?.call(supported);
-        // User callbacks can revoke the route or reconnect synchronously.
         if (!supported || !current() || !allowed() || !current()) return false;
         final key = jsonEncode(address);
         var opening = evidence.requests[key];
         if (opening == null) {
-          // No await between the last intent/generation check and mux.open.
           opening = _openActivation(address, generation!);
           evidence.requests[key] = opening;
           unawaited(
@@ -81,7 +70,6 @@ extension SessionActivationApi on DshClient {
         if (requested) epochState.requested = true;
         return requested;
       } on Object {
-        // Activation discovery must not fail the already-open history stream.
         return false;
       }
     }
@@ -94,8 +82,6 @@ extension SessionActivationApi on DshClient {
       final String? version;
       final transport = carrier;
       if (transport is DshHttpCarrier) {
-        // Own HTTP client with a deadline across connect, headers and body;
-        // getBounded closes its socket on expiry, not just a Future wrapper.
         final response = await transport.connection.getBounded(
           '/',
           maxBytes: 4 * 1024 * 1024,
@@ -111,7 +97,6 @@ extension SessionActivationApi on DshClient {
           version != null &&
           compareSemver(version, '0.2.2-alpha.2') >= 0;
     } on Object {
-      // Negative and unknown results are cached only for this generation.
       return false;
     }
   }
@@ -132,9 +117,7 @@ extension SessionActivationApi on DshClient {
     } finally {
       try {
         await stream?.cancel();
-      } on Object {
-        // A carrier closing concurrently must not leak a cleanup error.
-      }
+      } on Object catch (_) {}
     }
   }
 }

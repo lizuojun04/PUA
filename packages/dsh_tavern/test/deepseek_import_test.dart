@@ -41,8 +41,6 @@ void main() {
     expect(list.first.updatedAt, DateTime.utc(2026, 11, 15));
 
     final session = readDeepSeekSessions(zip, ['long']).single;
-    // The reply that failed before a word is gone; what came after it hangs
-    // from the line above. The withdrawn reply stays, out of the model's sight.
     expect([for (final m in session.currentPath) m.text], ['你以后叫小满', '好，我是小满', '在吗', '在的', '晚安', '还在吗']);
     expect(session.messages.singleWhere((m) => m.id == 2).reasoning, '想一想');
     expect(
@@ -164,7 +162,6 @@ void main() {
     expect((await engine.watchCharacters().first).single.name, '小满');
     expect([for (final m in await engine.path(taken.chatId)) m.text], ['你以后叫小满', '好，我是小满', '在吗', '在的', '晚安', '还在吗']);
 
-    // Taking it in again makes nothing new, nor do two imports asked for at once.
     final again = (await engine.importDeepSeekSessions(zip, ['long'])).single;
     expect(again.chatId, taken.chatId);
     final both = await Future.wait([
@@ -172,7 +169,6 @@ void main() {
       engine.importDeepSeekSessions(zip, ['short']),
     ]);
     expect(both.first.single.chatId, both.last.single.chatId);
-    // 「闲聊」was left on its first line though a reply follows it: it opens there.
     expect([for (final m in await engine.path(both.first.single.chatId)) m.text], ['今天几号']);
     expect((await engine.inspectDeepSeekExport(zip)).first.imported?.chatId, taken.chatId);
     expect(await engine.watchCharacters().first, hasLength(2));

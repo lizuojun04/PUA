@@ -1,8 +1,3 @@
-// 宠物设置's 「App 外显示」 group (docs/design/pets.md §2.7, §6.4, §8): the
-// switch, 有事时显示 / 一直显示, 闲着时变淡, 「未授权」 with a way back to the permission,
-// the restricted-settings guide on Android 13+, and 今天不再显示. Mounted by
-// `PetSettingsPage`.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -16,7 +11,6 @@ import '../common/risk_notice.dart';
 import '../phone/restricted_settings_guide.dart';
 import '../settings/settings_widgets.dart';
 
-/// 「App 外显示」. Nothing without the native side (tests, desktop).
 class PetOverlaySettingsSection extends ConsumerStatefulWidget {
   const PetOverlaySettingsSection({super.key});
 
@@ -30,7 +24,6 @@ class _PetOverlaySettingsSectionState extends ConsumerState<PetOverlaySettingsSe
   @override
   void initState() {
     super.initState();
-    // Back from system settings: check for real (the switch there may lie).
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(ref.read(petOverlayProvider.notifier).refresh()));
   }
 
@@ -40,7 +33,6 @@ class _PetOverlaySettingsSectionState extends ConsumerState<PetOverlaySettingsSe
     super.dispose();
   }
 
-  /// On; a permission still to grant is said first, then system settings.
   Future<void> _turnOn(PetOverlayStatus s) async {
     if (!s.permission.usable && !await confirmRisk(context, RiskNotices.petOverlay)) return;
     if (!mounted) return;
@@ -55,8 +47,6 @@ class _PetOverlaySettingsSectionState extends ConsumerState<PetOverlaySettingsSe
     final overlay = ref.read(petOverlayProvider.notifier);
     final on = s.working;
     final refused = s.refused || (s.enabled && !s.permission.usable);
-    // Sideloaded on Android 13+: the system switch may be greyed out until
-    // 「允许受限制的设置」. Offered once a trip there came back empty.
     final restricted = s.refused && s.sdk >= 33 && s.permission != PetOverlayPermission.blocked;
     return SettingsSection(
       children: [
@@ -75,7 +65,6 @@ class _PetOverlaySettingsSectionState extends ConsumerState<PetOverlaySettingsSe
             onChanged: (v) => unawaited(overlay.setAlwaysShow(v)),
           ),
         ),
-        // The iOS picture-in-picture pet has no dimming of its own.
         if (!s.ios)
           ExpandReveal(
             open: on,

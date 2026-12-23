@@ -128,7 +128,7 @@ void main() {
       }
     };
     host.handlers['session/attachment'] = (args) {
-      if (identical(args, lateArguments)) return ok(); // Old Host full-ref response.
+      if (identical(args, lateArguments)) return ok();
       return (args['request'] as Map).containsKey('attachment') ? failure('gateway/input-invalid') : ok();
     };
     final client = await connect();
@@ -137,7 +137,7 @@ void main() {
     final next = client.mux.generations.first;
     await host.sockets.last.ws.close();
     await next.timeout(const Duration(seconds: 5));
-    await client.attachment('session-a', image); // Replacement Host is legacy.
+    await client.attachment('session-a', image);
     release.complete();
     await late;
     await client.attachment('session-a', image);

@@ -1,7 +1,3 @@
-// The skill's zero-dependency checker against the same fixtures as the app's
-// validator (parser_test.dart): same pointers, same words. Needs `node` on
-// PATH; skipped without it.
-
 import 'dart:convert';
 import 'dart:io';
 

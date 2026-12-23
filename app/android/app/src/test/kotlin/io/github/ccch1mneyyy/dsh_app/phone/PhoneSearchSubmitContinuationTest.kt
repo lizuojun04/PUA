@@ -9,7 +9,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core/Gate/Tasks: consent belongs between native phases and to the same original input. */
 class PhoneSearchSubmitContinuationTest {
     private val tasks = PhoneTasks()
     private var policies = PhonePolicies()
@@ -149,7 +148,7 @@ class PhoneSearchSubmitContinuationTest {
         onConfirm = {
             entered.countDown()
             while (release.count != 0L) {
-                try { release.await() } catch (_: InterruptedException) { /* The card has not returned. */ }
+                try { release.await() } catch (_: InterruptedException) {   }
             }
         }
         try {

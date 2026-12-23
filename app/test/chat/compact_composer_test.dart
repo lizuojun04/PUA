@@ -306,7 +306,6 @@ void main() {
       editable.bringIntoView(input.selection.extent);
       await pumpFrames(tester);
       final caret = editable.renderEditable.getLocalRectForCaret(input.selection.extent);
-      // The test font's caret extends fractionally past the glyph box.
       expect(caret.top, greaterThanOrEqualTo(-1));
       expect(caret.bottom, lessThanOrEqualTo(editable.renderEditable.size.height + 1));
       expect(tester.takeException(), isNull);
@@ -337,7 +336,6 @@ void main() {
 
   for (final scale in [1.0, 1.15]) {
     testWidgets('an upright phone with a tall keyboard keeps six-line growth at text $scale', (tester) async {
-      // Chinese keyboards with a candidate bar often take 400 dp or more.
       final input = await _open(tester, size: const Size(393, 852), keyboard: 420, scale: scale);
       await tester.enterText(find.byType(TextField), _draft);
       await pumpFrames(tester);

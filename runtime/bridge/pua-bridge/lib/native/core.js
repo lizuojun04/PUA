@@ -1,6 +1,3 @@
-// Native plugin core (docs/design/native-plugins-protocol.md): which enabled plugins declare
-// `dshGo`, what they registered through the `dshGo` service, their health (violations ->
-// degraded), and the data feeds shared by GET views and stream subscriptions.
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -20,7 +17,6 @@ const CHANGED_DEBOUNCE_MS = 300;
 const SELF = "pua-bridge";
 const REG_NAMES = { panels: "panel", strips: "strip", notes: "turnNote", handlers: "on", media: "media", micro: "micro", capability: "onCapability" };
 
-/** Loader entry owning a fiber (walks up through `ctx.inject` sub-fibers). */
 export function entryOf(fiber) {
   for (let f = fiber, depth = 0; f && depth < 64; depth++) {
     if (f.entry) return f.entry;
@@ -52,29 +48,27 @@ function nearestPackage(moduleUrl, expected) {
 }
 
 export class NativeCore {
-  /** @param ctx the bridge's context; @param limits effective limits; @param logger optional */
   constructor(ctx, limits, version) {
     this.ctx = ctx;
     this.limits = limits;
     this.version = version;
-    this.locations = new Map();      // `${baseUrl}\0${name}` -> {pkg, pkgJsonPath, dir} | null
-    this.manifests = new Map();      // pkgJsonPath -> {stamp, parsed}
-    this.scanState = undefined;      // {at, fingerprint, plugins: Map pkg -> record}
+    this.locations = new Map();
+    this.manifests = new Map();
+    this.scanState = undefined;
     this.dirty = true;
-    this.regs = new Map();           // pkg -> {panels, strips, handlers: Map id -> {def, token}}
+    this.regs = new Map();
     this.regsVersion = 0;
-    this.health = new Map();         // pkg -> {uid, consecutive, total, degraded, issues: Map}
+    this.health = new Map();
     this.healthVersion = 0;
-    this.feeds = new Map();          // key -> Feed
+    this.feeds = new Map();
     this.changedListeners = new Set();
     this.lastBroadcast = undefined;
     this.changedTimer = undefined;
     this.contribMemo = new Map();
-    this.buckets = new Map();        // pkg -> {tokens, at, inflight}
+    this.buckets = new Map();
     this.service = this.#createService();
   }
 
-  // ---------------------------------------------------------------- discovery
 
   #loader() {
     try {
@@ -84,7 +78,6 @@ export class NativeCore {
     }
   }
 
-  /** Package owning a loader entry, using the Host package registry when available. Cached. */
   locate(entry) {
     const name = entry?.options?.name;
     if (typeof name !== "string" || name.startsWith("cordis:") || name.startsWith("@deepseek-ai/")) return undefined;
@@ -156,7 +149,6 @@ export class NativeCore {
     return value;
   }
 
-  /** Enabled plugins that declare dshGo: Map pkg -> {pkg, dir, uid, parsed, stamp}. */
   scan() {
     const now = Date.now();
     if (!this.dirty && this.scanState && now - this.scanState.at < SCAN_MAX_AGE_MS) return this.scanState;
@@ -203,7 +195,6 @@ export class NativeCore {
     return this.scan().plugins.get(pkg);
   }
 
-  // ---------------------------------------------------------------- state
 
   #liveOf(pkg) {
     const regs = this.regs.get(pkg);
@@ -220,7 +211,6 @@ export class NativeCore {
     };
   }
 
-  /** ok | degraded | unsupported | needs-app | invalid; caps undefined skips app checks. */
   stateOf(rec, caps) {
     const p = rec.parsed;
     if (!p.valid) return "invalid";
@@ -230,7 +220,6 @@ export class NativeCore {
     return "ok";
   }
 
-  /** The contributions response body (memoized per state and caps). */
   contributions(caps) {
     const s = this.scan();
     const key = `${s.fingerprint}:${this.regsVersion}:${this.healthVersion}:${s.graphRev}\0${caps.key}`;
@@ -276,7 +265,6 @@ export class NativeCore {
     this.changedTimer.unref?.();
   }
 
-  // ---------------------------------------------------------------- health
 
   #health(pkg) {
     let h = this.health.get(pkg);
@@ -328,7 +316,6 @@ export class NativeCore {
     if (h !== undefined) h.consecutive = 0;
   }
 
-  /** Token bucket + concurrency per plugin; returns a release function or undefined (429). */
   admitInvoke(pkg) {
     const now = performance.now();
     let b = this.buckets.get(pkg);
@@ -356,7 +343,6 @@ export class NativeCore {
     return Math.max(1, Math.ceil((1 - b.tokens) / LIMITS.invokePerSecond));
   }
 
-  // ---------------------------------------------------------------- registrations
 
   registration(pkg, kind, id) {
     return this.regs.get(pkg)?.[kind]?.get(id);
@@ -460,9 +446,7 @@ export class NativeCore {
     return service;
   }
 
-  // ---------------------------------------------------------------- feeds
 
-  /** Gets or creates the feed of a panel / strip for one scope and locale; undefined when over the cap. */
   feed(pkg, id, kind, scope, locale = "") {
     const loc = typeof locale === "string" ? locale.toLowerCase().replaceAll("_", "-") : "";
     const key = `${pkg}\0${id}\0${scope.key}\0${loc}`;
@@ -482,12 +466,10 @@ export class NativeCore {
     return feed;
   }
 
-  /** Merges a `patch` effect into a running feed (other subscribers see it through the stream). */
   patchFeed(pkg, id, scope, data) {
     for (const feed of this.feeds.values()) {
       if (feed.pkg !== pkg || feed.id !== id || feed.dataFn === undefined || feed.data === undefined) continue;
       if (feed.scopeKey !== scope.key) continue;
-      // Merge over the newest value, including an emit still waiting for its 4 Hz slot.
       const current = feed.pending !== undefined ? feed.pending.value : feed.data;
       feed.push(mergeApply(current ?? {}, data));
     }
@@ -500,7 +482,6 @@ export class NativeCore {
   }
 }
 
-/** Strip data -> {text, icon?, tone?} | null, or undefined when malformed. */
 function sanitizeStrip(d) {
   if (d === null || d === undefined) return null;
   if (!isPlainObject(d)) return undefined;
@@ -513,7 +494,6 @@ function sanitizeStrip(d) {
   return out;
 }
 
-/** One `{pkg, id, scope}` data source: plugin data function, rev sequence, subscribers. */
 export class Feed {
   constructor(core, key, rec, id, kind, scope, dataFn, locale = "") {
     this.core = core;
@@ -524,13 +504,12 @@ export class Feed {
     this.id = id;
     this.kind = kind;
     this.scope = scope;
-    // Canonical scope is private; plugin callbacks receive a copy.
     this.scopeKey = JSON.stringify(scope);
     this.dataFn = dataFn;
     this.locale = locale;
     this.epoch = randomBytes(3).toString("hex");
     this.seq = 0;
-    this.data = undefined;   // undefined: nothing yet; null or object otherwise
+    this.data = undefined;
     this.rev = null;
     this.subs = new Set();
     this.pins = 0;
@@ -569,7 +548,6 @@ export class Feed {
     });
   }
 
-  // A manifest update need not restart its Loader entry or registered callbacks.
   checkCurrent() {
     if (this.stopped) return false;
     const rec = this.core.plugin(this.pkg);
@@ -598,7 +576,6 @@ export class Feed {
     this.push(value);
   }
 
-  /** Queue a new full value; flushed at most `dataHz` times a second. */
   push(value) {
     if (this.stopped) return;
     this.pending = { value };
@@ -622,7 +599,6 @@ export class Feed {
     this.rev = `${this.epoch}.${this.seq}`;
     this.data = next;
     for (const w of this.waiters.splice(0)) w();
-    // Later subscribers receive the current full data, not these unsent patches.
     if (this.subs.size === 0) return;
     let msg;
     if (prev !== undefined && prev !== null && next !== null && base !== null) {
@@ -634,7 +610,6 @@ export class Feed {
     for (const sub of this.subs) sub.send({ ...msg, sub: sub.id });
   }
 
-  /** Resolves when the first value is there, or after `ms`. */
   waitFirst(ms) {
     if (this.data !== undefined || this.stopped) return Promise.resolve();
     return new Promise((resolve) => {
@@ -662,13 +637,12 @@ export class Feed {
     this.#maybeLinger();
   }
 
-  /** Attaches a subscriber ({id, send}) and sends what it is missing. */
   attach(sub, rev) {
     this.subs.add(sub);
     this.lastUsed = Date.now();
     clearTimeout(this.linger);
     this.linger = undefined;
-    if (this.data === undefined) return;   // first emit will send `data` to everyone
+    if (this.data === undefined) return;
     if (rev !== undefined && rev === this.rev) sub.send({ t: "sync", sub: sub.id, rev: this.rev });
     else sub.send({ t: "data", sub: sub.id, rev: this.rev, data: this.data });
   }
@@ -688,7 +662,6 @@ export class Feed {
     this.linger.unref?.();
   }
 
-  /** Cancels the plugin side; with a reason, ends every subscription. */
   stop(reason) {
     if (this.stopped) return;
     this.stopped = true;
@@ -698,7 +671,6 @@ export class Feed {
     if (this.core.feeds.get(this.key) === this) this.core.feeds.delete(this.key);
     if (this.cancel) {
       try {
-        // Start cleanup now, but own its rejection without delaying retirement.
         Promise.resolve(this.cancel()).catch((error) => this.core.ctx.logger?.warn?.(error));
       } catch (error) {
         this.core.ctx.logger?.warn?.(error);

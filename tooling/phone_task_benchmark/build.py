@@ -55,8 +55,6 @@ def main():
             target.write_bytes(data)
             files.append(str(target))
             manifest.append(record(path, data))
-        # This leaf object has no Android dependency. Keep its actual source;
-        # the platform transport types elsewhere in its file are not exercised.
         reasons_path = PHONE + "background/PrivilegedProtocol.kt"
         text = source(reasons_path).decode()
         block = text[text.index("object Reasons {"):]
@@ -66,8 +64,6 @@ def main():
         reasons_file.write_text(reasons)
         files.append(str(reasons_file))
         manifest.append(record(reasons_path + "#Reasons", reasons.encode()))
-        # These 25 scenarios do not invoke the Android skill service. Only its
-        # client token type is needed by the real task/session interfaces.
         unused = dest / "UnusedPhoneSkillDrafts.kt"
         unused.write_text("package io.github.ccch1mneyyy.dsh_app.phone.skills\n"
                           "internal class PhoneSkillDrafts { class Client internal constructor(internal val issuer: Any) { internal var active = true } }\n")

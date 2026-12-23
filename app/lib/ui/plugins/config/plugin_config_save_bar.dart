@@ -1,15 +1,3 @@
-// The bar under a plugin's configuration while edits wait for 保存: one
-// status line, centred, over two equal buttons that mirror each other.
-//
-// ```
-//            2 项更改 · 保存后重新载入插件
-// |16| [      放弃      ] |12| [      保存      ] |16|
-// ```
-//
-// Saving and reloading keep the line (with a quiet ring) and grey the
-// buttons; 已生效 stays a moment on its own; a failure says so in red and
-// offers 重试 beside 放弃 — or 恢复原设置 when the Host could not undo it.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -29,7 +17,6 @@ class PluginConfigSaveBar extends StatelessWidget {
     required this.onRestore,
   });
 
-  /// Held edits.
   final int changes;
   final PluginConfigJob? job;
   final VoidCallback onSave;
@@ -37,19 +24,14 @@ class PluginConfigSaveBar extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onRestore;
 
-  /// The buttons' height.
   static const buttonHeight = 48.0;
 
-  /// Between the two buttons.
   static const gap = 12.0;
 
-  /// The status line above them.
   static const statusGap = 10.0;
 
-  /// Room a page leaves at its end so nothing hides under the bar.
   static const reserve = FormBottomBar.height + 36;
 
-  /// Whether a bar shows for [changes] held edits and [job].
   static bool shows(int changes, PluginConfigJob? job) => changes > 0 || job != null;
 
   @override
@@ -125,7 +107,6 @@ class PluginConfigSaveBar extends StatelessWidget {
       ),
     );
 
-    // Left: 放弃 or 恢复原设置; right: 保存 or 重试 (the one primary key).
     final unsettled = failure != null && !failure.settled;
     final left = unsettled ? l10n.pluginConfigRestore : l10n.pluginConfigDiscard;
     final right = failure != null ? l10n.commonRetry : l10n.commonSave;

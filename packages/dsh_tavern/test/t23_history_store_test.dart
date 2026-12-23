@@ -5,8 +5,6 @@ import 'package:dsh_tavern/src/store/chat_store.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// These use real SQLite and explicit trees. They do not measure UI latency or
-// infer query counts from timings; corrupted links are read-only fixtures.
 void main() {
   late Database database;
   late ChatStore store;
@@ -202,7 +200,6 @@ void main() {
     append(first, 'local');
     append(second, 'foreign');
     expect(() => history(first, 'foreign'), throwsStateError);
-    // The SQL foreign key is global; the recursive query must enforce chat_id.
     database.execute('UPDATE nodes SET parent_id = ? WHERE id = ?', ['foreign', 'local']);
     expect(() => history(first, 'local'), throwsStateError);
     expect(() => page(first), throwsStateError);
@@ -217,7 +214,6 @@ void main() {
     database.execute('PRAGMA foreign_keys = ON');
     expect(() => history(id, 'orphan'), throwsStateError);
     expect(() => page(id), throwsStateError);
-    // A finite page need not inspect ancestry beyond the requested boundary.
     expect(page(id, limit: 1), ['orphan']);
   });
 
@@ -362,7 +358,6 @@ void main() {
     milliseconds = 3000;
     final other = chat('other', character: 'b');
     append(other, 'body');
-    // Stats must not deserialize node documents or require a current body.
     database.execute("UPDATE nodes SET extra = 'invalid JSON' WHERE id = 'body'");
     var stats = store.characterChatStats();
     expect(stats.keys.toSet(), {'a', 'b'});

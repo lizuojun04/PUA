@@ -109,8 +109,6 @@ void main() {
     expect(_assetContents(jsonCard), ['BASE-ASSET']);
     _checkAssets(jsonCard, jsonPreview, bindings, charx: false);
 
-    // Format belongs to the complete export intent even though the effective
-    // gameplay configuration and all source versions are unchanged.
     await expectLater(
       h.engine.exportCharacterWithPacks(request(TavernCardFormat.charx), expectedPreviewId: jsonPreview.previewId),
       throwsA(_error('export_preview_conflict')),
@@ -610,7 +608,6 @@ List<String> _assetContents(TavernCard card) => [
     if (asset['uri'] case final String uri) utf8.decode(card.assetBytes(uri)!, allowMalformed: true),
 ];
 
-// Snapshot ordinary logical tables, not the FTS virtual table or its shadows.
 Json _rows(ScriptFixture h) => h.inspect(
   (db) => {
     for (final table in db.select(

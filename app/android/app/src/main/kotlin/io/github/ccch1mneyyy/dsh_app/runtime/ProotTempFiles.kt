@@ -11,13 +11,11 @@ import java.nio.file.SecureDirectoryStream
 import java.nio.file.attribute.BasicFileAttributeView
 import java.nio.file.attribute.BasicFileAttributes
 
-/** PRoot 5.1.107.105 names its private glue directory with the tracer's getpid(). */
 internal object ProotTempFiles {
     private val NAME = Regex("proot-([1-9][0-9]*)-[A-Za-z0-9]{6}")
 
     data class Result(val removed: Int, val incomplete: Boolean)
 
-    /** A failed /proc observation must throw or return false, never mean that a process exited. */
     fun prune(directory: File, isProcessGone: (Int) -> Boolean): Result {
         var removed = 0
         var incomplete = false
@@ -27,7 +25,6 @@ internal object ProotTempFiles {
             val expectedParent = Files.readAttributes(parent, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
             if (!expectedParent.isDirectory) return Result(0, true)
             Files.newDirectoryStream(parent).use { opened ->
-                // Relative, no-follow operations pin the cache even if a path is replaced during cleanup.
                 val cache = opened as? SecureDirectoryStream<Path> ?: return Result(0, true)
                 if (!sameDirectory(expectedParent, cache.attributes())) return Result(0, true)
                 cache.newDirectoryStream(path.fileName, NOFOLLOW_LINKS).use { temp ->
@@ -51,7 +48,6 @@ internal object ProotTempFiles {
                                 removed++
                             }
                         } catch (_: NoSuchFileException) {
-                            // PRoot or another cleanup already removed this entry.
                         } catch (_: IOException) {
                             incomplete = true
                         } catch (_: SecurityException) {
@@ -61,7 +57,6 @@ internal object ProotTempFiles {
                 }
             }
         } catch (_: NoSuchFileException) {
-            // No temporary store to reclaim.
         } catch (_: IOException) {
             incomplete = true
         } catch (_: SecurityException) {
@@ -93,7 +88,6 @@ internal object ProotTempFiles {
                 if (!sameDirectory(expected, directory.attributes(name))) throw IOException("temporary directory changed")
                 directory.deleteDirectory(name)
             } else {
-                // This also unlinks dangling symlinks; their targets are never opened or chmodded.
                 directory.deleteFile(name)
             }
         }

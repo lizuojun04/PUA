@@ -14,7 +14,6 @@ class BackgroundPartialConditionsTest {
     private val selector = PlanSelector.Literal(text = "Loading")
     private data class Sample(val frame: RuntimeFrame, val bytes: ByteArray)
 
-    /** Already-copied child-slot outcomes, fed through the same tracker/codec/runtime adapter. */
     private fun sample(text: String?, regionRead: Boolean = true, count: Int? = null,
                        window: Int = 27, metadata: Boolean = true, scoped: Boolean = false,
                        moved: Boolean = false): Sample {
@@ -57,7 +56,7 @@ class BackgroundPartialConditionsTest {
     @Test fun realNativeWindowAndOwnValuesSurviveTheOptionalWire() {
         val before = sample("Loading")
         val after = sample("Ready")
-        assertEquals(0, after.frame.formatted.elements.first().windowId) // Existing local grouping is unchanged.
+        assertEquals(0, after.frame.formatted.elements.first().windowId)
         assertEquals(setOf(27), after.frame.formatted.nativeRead!!.nodes.map { it.key.window }.toSet())
         assertEquals(ConditionCheck.Met, RuntimeConditions.check(PlanCondition.Changed, after.frame, before.frame))
         assertEquals(ConditionCheck.Pending, RuntimeConditions.check(PlanCondition.Changed,
@@ -124,7 +123,7 @@ class BackgroundPartialConditionsTest {
     @Test fun malformedParentsOrOutputMappingsCannotBecomeCoverageEvidence() {
         val value = Json.parse(sample("Ready").bytes.toString(Charsets.UTF_8)) as List<*>
         val rows = (value[2] as List<*>).map { (it as List<*>).toMutableList() }.toMutableList()
-        rows[0][0] = 0L // A cycle is not a traversal parent.
+        rows[0][0] = 0L
         assertNull(BackgroundReadObservation.decode(Json.write(listOf(value[0], value[1], rows, value[3])).toByteArray(), 2))
         assertNull(BackgroundReadObservation.decode(Json.write(listOf(value[0], value[1], value[2], listOf(2, 2))).toByteArray(), 2))
     }

@@ -105,11 +105,15 @@
   "desktopJoinHint": "粘贴那台电脑的配对链接",
   "desktopJoinAction": "加入",
   "desktopJoinFailed": "没有加入，链接可能已失效",
-  "desktopHiveRooms": "群",
-  "desktopHiveActivity": "动态",
   "desktopNeedsPart": "还差一个运行组件",
   "desktopWelcome": "欢迎使用 {appName}",
-  "@desktopWelcome": {"placeholders": {"appName": {"type": "String"}}},
+  "@desktopWelcome": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
   "desktopWelcomeText": "先看看这台电脑上有什么，再连上手机",
   "desktopStepComputer": "这台电脑",
   "desktopStepPhone": "手机",

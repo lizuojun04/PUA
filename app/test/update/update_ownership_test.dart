@@ -1,12 +1,3 @@
-// Who owns the update task when answers arrive late. Started from the audit's
-// counterexamples (022 APP-UPDATE-AUDIT, U1 and U2), which asserted that the
-// defects happen; these assert the behaviour that has to hold instead.
-//
-// U1: the APK handed to the installer is the one on screen: same version, and
-//     bytes that still hash to what was verified for it.
-// U2: an abandoned install attempt (the grace period freed the UI) can't touch
-//     the state any more, whether it ends with an answer or an exception.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -29,7 +20,6 @@ String _apkName(String version) => 'PUA-$version-arm64.apk';
 String _apkUrl(String version) =>
     'https://github.com/lizuojun04/PUA/releases/download/v$version/${_apkName(version)}';
 
-/// Different bytes per version, so the hashes differ too.
 List<int> _apk(String version) => utf8.encode('PK pretend this is DSH $version for arm64');
 
 Map<String, Object?> _release(String version) => {
@@ -49,13 +39,11 @@ Map<String, Object?> _release(String version) => {
 Route _manifestOf(String version) =>
     (_, _) => textResponse(jsonEncode(_release(version)));
 
-/// Answers once [gate] completes; [entered] completes when the request arrives.
 Route _gated(Completer<UpdateHttpResponse> gate, Completer<void> entered) => (_, _) {
   entered.complete();
   return gate.future;
 };
 
-/// Sends [bytes] once [gate] completes.
 Route _slowFile(List<int> bytes, Completer<void> gate, Completer<void> entered) => (_, _) {
   entered.complete();
   Stream<List<int>> body() async* {
@@ -66,7 +54,6 @@ Route _slowFile(List<int> bytes, Completer<void> gate, Completer<void> entered) 
   return UpdateHttpResponse(status: 200, contentLength: bytes.length, body: body());
 };
 
-/// A download in flight, and a check that started before it, still unanswered.
 typedef _LateCheck = ({
   AppUpdateController controller,
   Completer<UpdateHttpResponse> check,
@@ -115,8 +102,6 @@ void main() {
     return raw == null ? null : (jsonDecode(raw) as Map)['version'] as String?;
   }
 
-  /// 1.2.0 on offer, its download held at the first byte, and a second check
-  /// that started before the download and is waiting for its answer.
   Future<_LateCheck> lateCheckDuringDownload(ProviderContainer c) async {
     http.routes[_manifest] = _manifestOf('1.2.0');
     final controller = await ready(c);
@@ -150,7 +135,6 @@ void main() {
       expect(state.task, UpdateTaskPhase.downloading, reason: 'the running download is still busy');
       expect(await cachedOffer(), '1.2.0', reason: 'the remembered offer matches the download');
 
-      // A second tap can't start a parallel download of the newer one.
       await run.controller.startDownload();
       expect(http.urls.where((u) => u.endsWith('.apk')), [_apkUrl('1.2.0')]);
 
@@ -164,7 +148,6 @@ void main() {
       expect(installer.installed, [path('1.2.0')]);
       expect(c.read(appUpdateProvider).task, UpdateTaskPhase.idle);
 
-      // Afterwards a check takes the newer release as usual.
       http.routes[_manifest] = _manifestOf('1.3.0');
       await run.controller.check();
       expect(c.read(appUpdateProvider).latest!.version.name, '1.3.0');

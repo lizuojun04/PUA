@@ -1,6 +1,5 @@
 part of '../artifact_preview.dart';
 
-/// Pages are rasterized only as they approach the viewport.
 class _PdfPages extends ConsumerStatefulWidget {
   const _PdfPages({super.key, required this.path});
 
@@ -44,7 +43,6 @@ class _PdfPagesState extends ConsumerState<_PdfPages> {
         final pages = snapshot.data;
         if (pages == null) return const _Spinner();
         Widget pageList(double width, {ScrollController? controller}) {
-          // Bucket raster sizes so dragging the split doesn't launch a process per frame.
           final physical = (width * MediaQuery.devicePixelRatioOf(context)).round();
           final pixels = !isDesktop
               ? physical
@@ -86,8 +84,6 @@ class _PdfPagesState extends ConsumerState<_PdfPages> {
   }
 }
 
-// InteractiveViewer consumes wheel signals for scaling even with a scrollable
-// child. Desktop documents use independent scroll axes and explicit zoom.
 class _DesktopPdfViewport extends StatefulWidget {
   const _DesktopPdfViewport({required this.pages});
   final Widget Function(double, ScrollController) pages;
@@ -111,7 +107,6 @@ class _DesktopPdfViewportState extends State<_DesktopPdfViewport> {
   void _zoom(int percent) {
     if (percent == _percent) return;
     final ratio = percent / _percent;
-    // Keep the point under the centre of the viewport in sight.
     double anchor(ScrollController scroll) {
       final half = scroll.position.viewportDimension / 2;
       return (scroll.offset + half) * ratio - half;
@@ -220,7 +215,6 @@ class _PdfPageState extends State<_PdfPage> {
   MemoryImage? _image;
 
   void _evict() {
-    // Each rasterization produces new bytes and a different cache key.
     if (_image case final image?) PaintingBinding.instance.imageCache.evict(image, includeLive: false);
   }
 

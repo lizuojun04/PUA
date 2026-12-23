@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
 
-/// Android gestures on a code well: a sideways drag scrolls the long line,
-/// a long press still selects.
 void main() {
   setUpAll(loadTestFonts);
 
@@ -35,7 +33,6 @@ void main() {
         .position;
   }
 
-  /// A point on the first line of code, inside the visible well.
   Offset onCode(WidgetTester tester) =>
       tester.getTopLeft(find.textContaining('final long', findRichText: true)) + const Offset(60, 8);
 

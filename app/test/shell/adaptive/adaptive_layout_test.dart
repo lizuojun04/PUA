@@ -1,9 +1,3 @@
-// The column plan of the home screen (AdaptiveLayout.resolve): window
-// classes, when the list is a rail or a sidebar, how wide the detail panel
-// is, and where 对话详情 opens. Pure numbers.
-//
-//   flutter test test/shell/adaptive/adaptive_layout_test.dart
-
 import 'package:dsh_app/ui/shell/adaptive/adaptive_layout.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +43,6 @@ void main() {
       expect(_resolve(390).detail, DetailPresentation.page);
       expect(_resolve(720).detail, DetailPresentation.sheet);
       expect(_resolve(1280).detail, DetailPresentation.panel);
-      // Wide but nothing open: no panel to show.
       expect(_resolve(1280, session: false).detail, DetailPresentation.sheet);
     });
   });
@@ -87,10 +80,8 @@ void main() {
       expect(layout.panelWidth, 384);
       expect(layout.left, LeftPane.rail);
       expect(layout.leftExtent, AdaptiveMetrics.railWidth);
-      // The chat keeps more than its reading width (720 + 2 × 12).
       expect(layout.chatRect.width, 1280 - 68 - 384);
       expect(layout.chatRect.width, greaterThan(744));
-      // The rail unfolds into the overlay drawer: no room for the sidebar.
       expect(layout.sidebarFits, isFalse);
       expect(layout.menuAction, MenuAction.overlay);
     });
@@ -138,12 +129,10 @@ void main() {
     });
 
     test('gives way to keep the chat 400 wide, then does not show', () {
-      // A 48dp navigation bar on the right of a landscape window.
       const nav = EdgeInsets.only(right: 48);
       final narrow = _resolve(840, padding: nav);
       expect(narrow.panelWidth, 840 - 48 - 68 - 400);
       expect(narrow.chatRect.width, 400);
-      // Too little left for the panel's minimum: the sheet instead.
       final cramped = _resolve(840, padding: const EdgeInsets.only(right: 96));
       expect(cramped.panelAvailable, isFalse);
       expect(cramped.detail, DetailPresentation.sheet);
@@ -167,10 +156,8 @@ void main() {
 
   group('sidebar', () {
     test('unfolds only while the chat keeps 600', () {
-      // No conversation: 320 + 600 = 920 is the threshold.
       expect(_resolve(919, session: false).left, LeftPane.rail);
       expect(_resolve(920, session: false).left, LeftPane.sidebar);
-      // With the panel, 1440 fits all three (320 + 600 + 420 = 1340).
       final wide = _resolve(1440);
       expect(wide.left, LeftPane.sidebar);
       expect(wide.panelShown, isTrue);

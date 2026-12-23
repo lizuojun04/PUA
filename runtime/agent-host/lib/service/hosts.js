@@ -2,8 +2,6 @@ import { Duplex, PassThrough } from 'node:stream';
 import { linkHive } from '../gateway/gateway.js';
 import { addHost, checkAlias, diagnostic, hostList, removeHost, remote, withControl } from './ssh.js';
 
-// A Hive route belongs to this Host. Closing its initiating terminal does not
-// revoke it. An explicit unlink, a dropped transport or shutdown does.
 export function hosts(pool, node) {
   const links = new Map();
   async function attach(alias, owner, step) {

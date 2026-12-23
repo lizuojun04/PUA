@@ -1,6 +1,3 @@
-// The context's ring on the composer's ＋ key (no room of its own, the two
-// end keys still match), and 接着说 in the send menu.
-
 import 'package:dsh_app/state/chat_state.dart' show SendMode;
 import 'package:dsh_app/ui/chat/composer.dart';
 import 'package:dsh_app/ui/chat/widgets/attachments.dart';

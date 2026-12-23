@@ -53,8 +53,6 @@ if (process.argv[2] === '--permission-child') {
     const publish = createAtomicPublisher({ ledger, fs: { ...fs, link: deniedLink }, onFallback() { fallbackCount++; },
       renameNoReplace(stage, final) {
         nativeCalls++;
-        // The protocol normally chooses a same-directory temporary. These three
-        // boundary probes deliberately change only the native call's operands.
         if (code === 'EXDEV') return renameNoReplace(stage, join(external, 'final'));
         if (code === 'ENOENT') return renameNoReplace(stage + '.missing', final);
         if (code === 'ENOTDIR') return renameNoReplace(stage, join(dir, 'notdir/final'));

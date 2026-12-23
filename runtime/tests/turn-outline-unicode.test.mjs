@@ -1,4 +1,3 @@
-// Real 0.3 Agent/SessionData projections; legacy v2 state is read from actual JSON storage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -80,9 +79,6 @@ test('actual v2 checkpoint is ignored on native cold open and source files stay 
   const raw = await readFile(fixtureFile, 'utf8'), old = JSON.parse(raw);
   assert.equal(old.checkpoint.turnOutline.ver, 2);
   assert.equal(old.checkpoint.turnOutline.val.turns[0].prompt.isWellFormed(), false);
-  // The captured rc.1 user envelope predates mandatory identified messages.
-  // Keep the captured row, event seq/time and text; admit that one envelope with
-  // the real 0.3 message constructor. This does not assert legacy log migration.
   const admittedEvents = structuredClone(old.events);
   const prompt = admittedEvents.find(event => event.type === 'user/message');
   prompt.data = llm.createUserMessage({ ...prompt.data, id: 'captured-outline-prompt' });

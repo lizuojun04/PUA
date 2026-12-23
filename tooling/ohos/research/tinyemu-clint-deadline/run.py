@@ -75,7 +75,6 @@ def main():
     for byte in b'CLINT-IDLE-READY\n':
         code += [(byte << 20) | (3 << 7) | 0x13, (3 << 20) | (1 << 15) | (2 << 12) | 0x23,
                  (2 << 20) | (1 << 15) | (2 << 12) | (4 << 7) | 0x23]
-    # Real guest instructions: write UINT64_MAX mtimecmp, enable MTIE, WFI/back-jump.
     code += [0x02004237, 0xfff00293, 0x00523023, 0x08000313, 0x30432073, 0x10500073, 0xffdff06f]
     (out / 'bios.bin').write_bytes(b''.join(struct.pack('<I', x) for x in code))
     (out / 'disk.raw').write_bytes(bytes(32768))

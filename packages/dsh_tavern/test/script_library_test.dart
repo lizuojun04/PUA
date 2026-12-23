@@ -12,8 +12,6 @@ const _current = TavernScriptPresetRef.current();
 void main() {
   test('global imports use live owner carriers, preserve trees and survive reopen', () async {
     final h = await ScriptFixture.open();
-    // Bare-object shape follows the published NE-Memory import instructions;
-    // omitted optional export fields are deliberate. Content stays inert.
     final single = (await h.engine.importGlobalScripts(jsonEncode(_script('same', 'Global')))).single;
     final imported = (await h.engine.importGlobalScripts(
       jsonEncode({

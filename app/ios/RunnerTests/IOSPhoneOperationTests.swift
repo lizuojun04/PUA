@@ -2,9 +2,6 @@ import Foundation
 import XCTest
 @testable import Runner
 
-/// Decode the actual IOSPhoneRequest envelope before constructing the immutable
-/// production plan. All text is synthetic; this suite performs no phone action
-/// and never reads a pasteboard, pairing record or other personal data.
 @MainActor
 final class IOSPhoneOperationTests: XCTestCase {
   private func request(method: String? = "screen", raw: String? = "{}", kind: String = "runner-call") throws -> Runner.IOSPhoneRequest {
@@ -193,8 +190,6 @@ final class IOSPhoneOperationTests: XCTestCase {
     let mixed = String(repeating: "a", count: 4094) + "é"
     XCTAssertEqual(mixed.utf8.count, 4096)
     XCTAssertTrue(try type(mixed).usesClipboard)
-    // An otherwise long ASCII string takes the separately bounded Unicode path
-    // only when the FULL approved value actually contains a non-ASCII scalar.
     XCTAssertTrue(try type(String(repeating: "a", count: 1024) + "中").usesClipboard)
   }
 
@@ -401,7 +396,6 @@ final class IOSPhoneOperationTests: XCTestCase {
     for point in points {
       let scalar = try XCTUnwrap(UnicodeScalar(point))
       XCTAssertThrowsError(try type("safe" + String(scalar) + "suffix"))
-      // The same invisible character cannot hide a separator inside a code.
       XCTAssertThrowsError(try type("123" + String(scalar) + "456"))
     }
     XCTAssertThrowsError(try type("👩\u{200d}💻"))
@@ -409,8 +403,6 @@ final class IOSPhoneOperationTests: XCTestCase {
   }
 
   func testFormatControlsBeyondTheReportedExamplesAreAlsoRefused() throws {
-    // Representative Cf values include the newer Egyptian format controls.
-    // The fixed table is needed even when a system Unicode database is older.
     let points = [0x0600, 0x0605, 0x06dd, 0x070f, 0x0890, 0x0891, 0x08e2,
                   0x180e, 0x206a, 0x206f, 0x110bd, 0x110cd, 0x13430, 0x13439,
                   0x1343f, 0x1bca0, 0x1bca3, 0x1d173, 0x1d17a]
@@ -556,8 +548,6 @@ final class IOSPhoneOperationTests: XCTestCase {
     XCTAssertTrue(description.contains("\n" + complete))
     XCTAssertEqual(complete.utf8.count, 12_290)
     XCTAssertTrue(description.contains("…\""))
-    // The root bound checks the actual fixed runner/consent suffixes separately.
-    // This assertion leaves at least 1024 bytes for those unchanged suffixes.
     XCTAssertLessThanOrEqual(description.utf8.count + 1024, 16_384)
     let stored = try XCTUnwrap(value.text)
     XCTAssertEqual(Array(stored.utf8), Array(raw.utf8))

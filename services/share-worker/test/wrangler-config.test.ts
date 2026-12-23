@@ -26,7 +26,6 @@ function fixture() {
   const config = join(directory, 'wrangler.jsonc');
   const source = '// Windows line endings\r\n' + JSON.stringify(original, null, 2).replace(/\n/g, '\r\n');
   writeFileSync(config, source);
-  // The direct Node entry must work without a shell, jq, python, or mktemp on PATH.
   const env = { ...process.env, PATH: '', CF_ACCOUNT_ID: '', CF_KV_QUOTA_ID: '', ANALYTICS: '',
     CF_ACCOUNT_ID_FILE: join(directory, 'missing-account'), CF_KV_QUOTA_ID_FILE: join(directory, 'missing-quota') };
   return { directory, config, source, env };

@@ -1,5 +1,3 @@
-// The shared catalog pins tool names/schemas. Its Android setup and background
-// display descriptions must not be advertised as iOS capabilities.
 const descriptions = Object.freeze({
   apps: 'iOS：查询可启动应用的名称和包名；需要本机开发者连接和仍有效的任务授权。名称不确定时先查包名；失败则请用户核对，不用虚拟 Shell 扫描 iOS 容器或修改配对。',
   open: 'iOS：打开应用或 HTTP/HTTPS 链接（app 或 url 二选一）。应用默认走 CoreDevice；是否能读屏和输入取决于实际服务。应用打开结果不保证目标前台已核实。没有 Android 后台屏，不要使用 background:true；应用操控在任务开始时由用户原生授权一次，后续同任务无需逐次确认。URL 打开仍走单独的系统操作确认。',

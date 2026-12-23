@@ -1,15 +1,9 @@
-// Images a client attaches to its input: checked against the session's limits
-// at the wire boundary, then staged as private files the backend reads through
-// ImageRefs. Staged files stay until the session closes (a queued input may
-// read them late), unless the backend refused that input outright.
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentError } from './errors.js';
 
-// The channel's existing 4 MiB JSON frame must also carry text and the
-// base64 expansion. This is a transport limit, not a provider limit.
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 export const MEDIA_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
@@ -26,9 +20,6 @@ export function imageLimits(limits) {
 const invalid = message => new AgentError('bad-image', message);
 const tooLarge = () => new AgentError('image-too-large', 'image bytes exceed the advertised limit');
 
-// Header inspection supplies real dimensions without loading an image codec.
-// It does not claim to decode or repair the image; the backend consumes the
-// original bytes. The accepted formats are the formats in current backends.
 export function dimensions(bytes) {
   const at = (offset, text) => bytes.subarray(offset, offset + text.length).equals(Buffer.from(text, 'latin1'));
   if (bytes.length >= 33 && at(0, '\x89PNG\r\n\x1a\n') && bytes.readUInt32BE(8) === 13 && at(12, 'IHDR')) {
@@ -67,7 +58,6 @@ export function dimensions(bytes) {
   throw invalid('image format or dimensions could not be read');
 }
 
-/** Admit App input at the wire boundary, before any file or backend call. */
 export function decodeImages(raw, backendLimits) {
   if (!Array.isArray(raw)) throw invalid('input.images must be an array');
   if (raw.length === 0) return [];
@@ -80,8 +70,6 @@ export function decodeImages(raw, backendLimits) {
       || (image.name !== undefined && (typeof image.name !== 'string' || image.name.length > 256))) {
       throw invalid('each image needs mediaType, base64 and an optional name');
     }
-    // Bound the encoded input before allocating its decoded Buffer. Buffer's
-    // own base64 decoder is permissive, so require the canonical wire form.
     if (image.base64.length > Math.ceil(limits.maxImageBytes / 3) * 4) throw tooLarge();
     const bytes = Buffer.from(image.base64, 'base64');
     if (bytes.length === 0 || bytes.toString('base64') !== image.base64) throw invalid('image.base64 must be canonical base64');
@@ -106,7 +94,6 @@ export class StagedImages {
   #closed = false;
   #disposal;
 
-  /** Write decoded images and return their refs; release() removes them again. */
   async stage(images) {
     if (this.#closed) throw closed();
     const job = this.#write(images);
@@ -130,7 +117,6 @@ export class StagedImages {
         refs.push({ id, width: image.width, height: image.height, mediaType: image.mediaType,
           ...(image.name === undefined ? {} : { name: image.name }), read: signal => readFile(path, { signal }) });
       }
-      // A close that began while writing waits for this job and must find nothing left.
       if (this.#closed) throw closed();
       return { refs, release };
     } catch (error) {
@@ -139,7 +125,6 @@ export class StagedImages {
     }
   }
 
-  /** Remove every staged file, including those of writes still in flight. A failed removal can be retried. */
   dispose() {
     this.#closed = true;
     this.#disposal ??= (async () => {

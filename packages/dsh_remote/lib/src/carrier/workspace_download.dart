@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 part of 'tunnel_carrier.dart';
 
 const _completeReadLimit = 32 * 1024 * 1024;
@@ -28,7 +27,6 @@ Future<JsonMap> _openBinaryRead(RemoteHostSession session, JsonMap args, Duratio
   );
 }
 
-/// A range-less Gateway call returns the original metadata plus its raw bytes.
 Future<Object?> _readWorkspaceBinary(RemoteHostSession session, Map<String, Object?> args, Duration timeout) async {
   final opened = await _openBinaryRead(session, args, timeout);
   if (opened['kind'] == 'inline') return opened['response'];
@@ -58,8 +56,6 @@ mixin _WorkspaceDownload on DshCarrier implements WorkspaceDownloadCarrier {
     if (live == null || live.isClosed) throw const DshTransportException('The file connection ended.');
     final download = live.capabilities.contains('workspace.download.binary.v1');
     final size = stat.bytes;
-    // A preview-only Host cannot open an unbounded original file. Keep the
-    // existing byte windows for those files and for pre-binary Hosts.
     final preview =
         live.capabilities.contains('workspace.read.binary.v1') &&
         size != null &&
@@ -106,8 +102,6 @@ const _invalidBinary = DshProtocolException('Invalid binary workspace transfer.'
 const _fileChanged = DshRemoteException('workspace-file/changed', 'The file changed while reading.');
 const _fileTooLarge = DshRemoteException('workspace-file/too-large', 'The file exceeds the download limit.');
 
-/// Only one chunk in flight. Keep the same RPC even for cleanup after a
-/// failed write or reconnect; transfer IDs are scoped to one Noise channel.
 Future<int> _receiveBinary(
   RemoteHostSession session,
   Map<String, Object?> opened,
@@ -167,8 +161,6 @@ Future<int> _receiveBinary(
     final close = download ? 'workspace.download.close' : 'harness.remote.transfer.close';
     try {
       await rpc.call(close, {'transferId': id}, timeout: const Duration(seconds: 5));
-    } on RemoteRpcException {
-      // Final download chunks already retire the handle; cleanup is best effort.
-    }
+    } on RemoteRpcException catch (_) {}
   }
 }

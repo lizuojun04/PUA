@@ -1,9 +1,3 @@
-// Keyboard insets that move.
-//
-// Android reports the keyboard's height on every frame of its animation, so
-// the composer rides up with it. HarmonyOS reports only the final height, which
-// would make everything above the keyboard jump. This eases between reports.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -22,9 +16,6 @@ class _EasedKeyboardInsetState extends State<EasedKeyboardInset> with SingleTick
   double? _to;
   double _from = 0;
 
-  /// After a change of mind, how fast it leaves [_from], in inset per run of [_motion]:
-  /// the speed it already had, within three times the distance so that it can't pass a
-  /// nearer target or go far the old way. Null is an uninterrupted run.
   double? _leaving;
 
   double get _bottom => _at(_motion.value);

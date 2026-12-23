@@ -1,7 +1,4 @@
 #!/usr/bin/env python3
-# python3 crash-notes.py MINUTES: the crash reports macOS wrote in the last MINUTES minutes (the
-# simulator's processes are ordinary Mac processes), as annotations: what killed it, and the
-# crashed thread's frames. A job log needs a GitHub sign-in to read; annotations don't.
 import json
 import pathlib
 import sys

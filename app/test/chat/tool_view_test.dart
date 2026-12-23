@@ -36,7 +36,6 @@ void main() {
   test('arguments are parsed once they can be a whole object, and only then', () {
     ToolView view(String arguments) =>
         ToolView.of(ToolChatItem(callId: 'c', name: 'bash', arguments: arguments, status: ToolStatus.streaming));
-    // Every prefix of a streamed object: parsed exactly when jsonDecode would give a map.
     const whole = '{"command": "ls", "options": {"all": true, "depth": 2}, "tags": ["a"]} \n';
     for (var end = 0; end <= whole.length; end++) {
       final prefix = whole.substring(0, end);
@@ -63,7 +62,6 @@ void main() {
   });
 
   test('a grep or glob that could not read part of the tree is incomplete', () {
-    // DSH 0.3 keeps the matches and appends ripgrep's diagnostics and this note.
     const partial =
         'src/a.dart:3:hit\n\nrg: ./private: Permission denied (os error 13)\n\n'
         '(Incomplete result: ripgrep reported an error for part of this search, so some results are missing.)';
@@ -71,7 +69,6 @@ void main() {
     expect(ToolView.of(tool('f', 'glob', {'pattern': '**/*.dart'}, result: partial)).searchIncomplete, isTrue);
     expect(ToolView.of(tool('g', 'grep', {'pattern': 'hit'}, result: 'src/a.dart:3:hit')).searchIncomplete, isFalse);
     expect(ToolView.of(tool('h', 'bash', {'command': 'cat x'}, result: partial)).searchIncomplete, isFalse);
-    // Shown without the note for the model; ripgrep's own line stays.
     expect(
       ToolView.of(tool('i', 'grep', {'pattern': 'hit'}, result: partial)).shownResultText,
       'src/a.dart:3:hit\n\nrg: ./private: Permission denied (os error 13)',

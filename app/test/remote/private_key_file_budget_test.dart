@@ -96,7 +96,6 @@ Future<void> expectTooLarge(Future<String?> result) async {
   } catch (error) {
     failure = error;
   }
-  // Do not put selected private-key contents into an assertion failure.
   expect(failure, isA<FormatException>().having((e) => e.message, 'message', appL10n.statePrivateKeyTooLarge));
 }
 

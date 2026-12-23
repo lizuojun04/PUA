@@ -1,10 +1,3 @@
-// An install from before anonymous usage statistics never saw the welcome
-// page's switch. The first time it reaches the home (not during first run,
-// on this phone or a remote host), a toast tells it, once: 了解 opens
-// 设置 › 隐私与分享 at the switch, 关闭 turns the full statistics off. Counting
-// is on by default: showing it only records that the person was told
-// (lib/usage/usage_stats.dart).
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -21,24 +14,13 @@ import '../settings/index/settings_pages.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// How long the toast stays unless a key is used.
 const usageNoticeDuration = Duration(seconds: 8);
 
-/// The toast's keys' side padding: the last key's label ends 16 from the
-/// toast's right edge, as the text starts 16 from its left.
 const _keyPad = 8.0;
 
-/// Wide viewports show a compact frosted floating card instead of an edge-to-edge SnackBar.
 const _wideNoticeBreakpoint = 600.0;
 const _wideNoticeMaxWidth = 480.0;
 
-/// ```
-///   ╭──────────────────────────────────╮
-///   │ 新增匿名使用统计，帮助改进 PUA。 │
-///   │ 不含对话和个人信息                 │
-///   │                     了解    关闭  │
-///   ╰──────────────────────────────────╯
-/// ```
 SnackBar usageNoticeBar(
   BuildContext context, {
   required VoidCallback onLearn,
@@ -54,7 +36,6 @@ SnackBar usageNoticeBar(
   final style = TextButton.styleFrom(
     foregroundColor: scheme.inversePrimary,
     padding: const EdgeInsets.symmetric(horizontal: _keyPad),
-    // No minimum width: a wider box would centre a short label and break the 16.
     minimumSize: const Size(0, 40),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
@@ -195,13 +176,11 @@ SnackBar _wideUsageNoticeBar(
   );
 }
 
-/// Wraps the home; draws nothing of its own.
 class UsageUpgradeNotice extends ConsumerStatefulWidget {
   const UsageUpgradeNotice({super.key, required this.child, this.delay = const Duration(milliseconds: 1500)});
 
   final Widget child;
 
-  /// After the home is up (the launch screen gone).
   final Duration delay;
 
   @override
@@ -215,7 +194,6 @@ class _UsageUpgradeNoticeState extends ConsumerState<UsageUpgradeNotice> {
   @override
   void initState() {
     super.initState();
-    // Builds that count nothing have nothing to tell, nor has one that sends nothing.
     if (!UsageBuild.active || ref.read(operatingSystemProvider) == 'ohos') return;
     ref.listenManual(usageStatsProvider, (_, s) => _schedule(s), fireImmediately: true);
     if (isDesktop) {
@@ -251,7 +229,6 @@ class _UsageUpgradeNoticeState extends ConsumerState<UsageUpgradeNotice> {
     if (!mounted || _shown || _inDesktopFirstRun || !_owed(ref.read(usageStatsProvider))) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
-    // A page or sheet over the home, or the app away: when it is back.
     if (messenger == null ||
         ModalRoute.of(context)?.isCurrent == false ||
         (lifecycle != null && lifecycle != AppLifecycleState.resumed)) {

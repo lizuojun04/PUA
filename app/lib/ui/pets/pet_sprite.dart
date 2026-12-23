@@ -1,9 +1,3 @@
-// Plays one pet animation: each frame for its own `ms`, cells cut from the
-// sheet's grid and put back at their `box` on the canvas; pixel art is sampled
-// nearest-neighbour at a whole number of device pixels per art pixel, so every
-// art pixel is equally wide and edges stay hard. The cell-cutting follows the
-// whale tail (whale_tail.dart).
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -16,9 +10,6 @@ import '../../pets/pet_sheets.dart';
 import '../../pets/pet_state.dart';
 import '../theme/motion.dart';
 
-/// Device pixels per art pixel for [size]: whole numbers, one apart at
-/// least, so the three presets always differ. 自定义 rounds [customHeight]
-/// on its own.
 int petDevicePixels(PetPack pack, PetSize size, double devicePixelRatio, {double customHeight = 30}) {
   int at(double dp) => math.max(1, (dp * devicePixelRatio / pack.contentBox.height).round());
   if (size == PetSize.custom) return at(customHeight);
@@ -33,25 +24,12 @@ int petDevicePixels(PetPack pack, PetSize size, double devicePixelRatio, {double
   };
 }
 
-/// Logical pixels per art pixel: whole device pixels for pixel art, the
-/// target body height otherwise.
 double petScale(PetPack pack, PetSize size, double devicePixelRatio, {double customHeight = 30}) => pack.pixelArt
     ? petDevicePixels(pack, size, devicePixelRatio, customHeight: customHeight) / devicePixelRatio
     : (size == PetSize.custom ? customHeight : size.bodyHeight) / pack.contentBox.height;
 
-/// How long smooth (non-pixel) art crossfades from one animation into the
-/// next. Pixel art cuts: a blend would smear its hard edges.
 const petBlend = Duration(milliseconds: 180);
 
-/// One animation of [pack], as big as the canvas × [scale].
-///
-/// Loops when the animation loops; otherwise plays once, holds the last
-/// frame and calls [onEnd]. With animations turned off in the system it
-/// shows the first frame (and still calls [onEnd] after one pass's time).
-/// Until a new animation's sheet is decoded the previous one keeps showing.
-/// Smooth art then crossfades into the new one over [petBlend].
-/// Playback freezes while the app has no visible view, including in the
-/// background where Dart timers can outlive Flutter's frame scheduling.
 class PetSprite extends StatefulWidget {
   const PetSprite({
     super.key,
@@ -70,29 +48,19 @@ class PetSprite extends StatefulWidget {
   final PetPack pack;
   final PetAnimation anim;
 
-  /// Logical pixels per art pixel ([petScale]).
   final double scale;
 
-  /// Mirrored about the anchor's x.
   final bool flip;
   final VoidCallback? onEnd;
 
-  /// A sheet is on screen (the first time after each new animation).
   final VoidCallback? onShown;
 
-  /// Where the sheets come from; the [DefaultAssetBundle] when null.
   final AssetBundle? bundle;
 
-  /// First frame only, no timers.
   final bool still;
 
-  /// Freeze the current frame and its remaining delay while fully hidden.
-  /// Unlike [still], this does not reset the frame or restart the animation.
   final bool paused;
 
-  /// Optional minimum display interval in milliseconds for looping animations.
-  /// When larger than a frame's native `ms`, multiple frames are strided together
-  /// so the real-time cycle duration stays identical while reducing frame wakeups.
   final int minFrameMs;
 
   @override
@@ -104,15 +72,12 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver, Singl
   ui.Image? _image;
   PetPack? _imagePack;
 
-  /// The picture being faded out ([_blend] 0 → 1), frozen on its last frame.
   ui.Image? _fromImage;
   PetAnimation? _fromAnim;
   int _fromFrame = 0;
   double _blend = 1;
   Ticker? _fade;
 
-  /// The animation [_image] belongs to (the previous one while the new
-  /// sheet decodes).
   PetAnimation? _shown;
   int _frame = 0;
   int? _pendingNextFrame;
@@ -127,15 +92,12 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver, Singl
   bool _ended = false;
   int _generation = 0;
 
-  /// Index into the animation's frames now showing.
   @visibleForTesting
   int get frame => _frame;
 
-  /// The animation on screen (null until its sheet is decoded).
   @visibleForTesting
   PetAnimation? get shown => _shown;
 
-  /// Still fading out the previous animation.
   @visibleForTesting
   bool get blending => _fromImage != null;
 
@@ -146,8 +108,6 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver, Singl
     WidgetsBinding.instance.addObserver(this);
   }
 
-  // Inactive views can still be visible (split screen, a system dialog).
-  // Null is the period before the platform sends its first lifecycle event.
   static bool _visibleIn(AppLifecycleState? state) => switch (state) {
     null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
     _ => false,
@@ -257,7 +217,6 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver, Singl
     _repaint.value++;
   }
 
-  /// Ends a fade at once on the new picture (playback paused, or motion turned off).
   void _settleFade() {
     if (_fromImage == null) return;
     _stopFade();
@@ -284,7 +243,6 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver, Singl
         _frame = 0;
         _repaint.value++;
       }
-      // One-off plays still end after one pass, unless explicitly paused.
       if (!anim.loop && !widget.still) {
         _arm(Duration(milliseconds: anim.durationMs), _end);
       }
@@ -363,7 +321,6 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver, Singl
       return;
     }
     _frame = next % anim.frames.length;
-    // Repeated cells still advance on their original clock, without repainting.
     if (anim.frames[_frame].i != previousCell) _repaint.value++;
     _schedule();
   }
@@ -416,8 +373,6 @@ class _SpritePainter extends CustomPainter {
     final from = state._fromImage;
     final fromAnim = state._fromAnim;
     if (from != null && fromAnim != null && state._blend < 1) {
-      // Old × (1 − t) plus new × t in one layer: a true crossfade of
-      // premultiplied colour, so the body never turns see-through midway.
       final t = state._blend;
       canvas.saveLayer(Offset.zero & size, Paint());
       _draw(canvas, from, fromAnim, state._fromFrame, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - t));

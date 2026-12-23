@@ -1,6 +1,3 @@
-// DeepSeek balance surfaces: the balance from `/user/balance` and a
-// low-balance reminder with a top-up link.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,24 +14,19 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'usage_sheet.dart' show UsageFigure;
 
-/// `¥110.00`
 String formatMoney(DeepSeekBalance b, [double? amount]) => '${b.symbol}${(amount ?? b.total).toStringAsFixed(2)}';
 
-/// `¥5`、`¥0.5`
 String formatThreshold(double value, [String symbol = '¥']) {
   final text = value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
   return '$symbol$text';
 }
 
-/// 打开 DeepSeek 开放平台的充值页(外部浏览器)。
 Future<void> openTopUp(BuildContext context) async {
   try {
     if (await launchUrl(Uri.parse(deepSeekTopUpUrl), mode: LaunchMode.externalApplication)) return;
   } catch (_) {
-    // A thrown launch and a false result share the visible feedback below.
   }
   if (!context.mounted) return;
-  // The balance card can be inside a modal sheet, above the page's SnackBars.
   await showAppDialog<void>(
     context: context,
     builder: (dialog) => AlertDialog(
@@ -44,10 +36,6 @@ Future<void> openTopUp(BuildContext context) async {
   );
 }
 
-/// 设置 → 模型与密钥里、API Key 下面的一行余额。
-///
-/// 只在有话可说时出现:查到余额 → "余额 ¥110.00";Key 无效 → 一句警告;
-/// 没联网 / 还没查到 → 什么也不画(安静失败)。点它打开余额弹层(提醒线、充值)。
 class BalanceSettingsLine extends ConsumerStatefulWidget {
   const BalanceSettingsLine({super.key});
 
@@ -59,7 +47,6 @@ class _BalanceSettingsLineState extends ConsumerState<BalanceSettingsLine> {
   @override
   void initState() {
     super.initState();
-    // Opening settings counts as "open": refresh (throttled to once a minute).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(balanceProvider.notifier).refresh();
     });
@@ -103,7 +90,6 @@ class _BalanceSettingsLineState extends ConsumerState<BalanceSettingsLine> {
     return InkWell(
       onTap: () => showBalanceSheet(context),
       child: Padding(
-        // Lines up with the key row's title (icon 32 + gaps).
         padding: const EdgeInsets.fromLTRB(60, 0, 12, 10),
         child: Row(
           children: [
@@ -118,7 +104,6 @@ class _BalanceSettingsLineState extends ConsumerState<BalanceSettingsLine> {
   }
 }
 
-/// 余额弹层(设置页进入):余额卡片 + 提醒线。
 Future<void> showBalanceSheet(BuildContext context) {
   return showAppSheet<void>(
     context,
@@ -140,23 +125,11 @@ Future<void> showBalanceSheet(BuildContext context) {
   );
 }
 
-/// 余额卡片:金额、构成、去充值、低余额提醒线。用量弹层和余额弹层共用。
-///
-/// ```
-///     DeepSeek 余额
-///   ╭──────────────────────────────────╮
-///   │ ¥110.00                 去充值 ↗ │
-///   │ 充值 ¥100.00 · 赠送 ¥10.00         │
-///   │ 低余额提醒               低于 ¥5 ⇕ │
-///   ╰──────────────────────────────────╯
-/// ```
 class BalanceCard extends ConsumerStatefulWidget {
   const BalanceCard({super.key, this.title, this.margin = const EdgeInsets.symmetric(horizontal: AppSpace.gutter)});
 
-  /// 卡片上方的小标题(用量弹层里是"DeepSeek 余额")。
   final String? title;
 
-  /// 卡片离两边的距离;小标题再往里 8。
   final EdgeInsets margin;
 
   @override
@@ -323,7 +296,6 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
   }
 }
 
-/// "去充值 ↗":外部浏览器打开 DeepSeek 开放平台的充值页。
 class _TopUpButton extends StatelessWidget {
   const _TopUpButton();
 
@@ -336,12 +308,6 @@ class _TopUpButton extends StatelessWidget {
   );
 }
 
-/// 输入条上方的低余额提示:一颗安静的玻璃胶囊(和输入条上方的活动胶囊同一族),钱包图标
-/// 与金额用警示色;右端「去充值」和关闭(本次运行不再出现)。
-///
-/// ```
-/// ( ▣ 余额仅剩 ¥3.20 · 低于 ¥5            去充值  × )
-/// ```
 class LowBalanceBanner extends ConsumerWidget {
   const LowBalanceBanner({super.key});
 
@@ -406,7 +372,6 @@ class LowBalanceBanner extends ConsumerWidget {
                   onPressed: () {
                     final balance = ref.read(balanceProvider.notifier);
                     balance.dismissBanner();
-                    // For good: the same as 「不提醒」 in the balance sheet.
                     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                       SnackBar(
                         content: Text(l10n.viewBalanceBannerHidden),

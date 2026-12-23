@@ -319,7 +319,6 @@ void main() {
     final delivered = Completer<MuxEventReceipt>();
     final sub = target.take(1).listen(delivered.complete)..pause();
     addTearDown(sub.cancel);
-    // An unpaused listener confirms arrival on the old socket before reconnect.
     final received = target.first;
     host.event({
       'type': 'emit',

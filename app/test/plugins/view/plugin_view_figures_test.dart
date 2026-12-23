@@ -1,9 +1,3 @@
-// View v2's four new components (docs/design/plugin-seams.md): emptyState,
-// gallery, progress shape "ring", metric trend. Parsing, the geometry (measured,
-// not eyeballed), taps, and goldens: light and dark at 390, and 320 at 2× text.
-// Regenerate with
-// `flutter test --update-goldens test/plugins/view/plugin_view_figures_test.dart`.
-
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -19,8 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-/// A gallery asset whose first frame can arrive after the export starts.
-/// The test owns the stream in place of the global image cache.
 class _GalleryAsset extends ImageProvider<_GalleryAsset> {
   _GalleryAsset(this.frames);
   final ImageStreamCompleter frames;
@@ -46,12 +38,9 @@ const _moss =
 const _dusk =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAEJElEQVR42u3aWVcUVxDA8fp2xjXuigoazSLuRqMmmsQlxhiXuMY1LzL7PsPAsCgICERNBE3cECXuS9gGlde26nbPOXnwXs/0MN2XSZ3z/wS/hz59qwo6fxvpPJulzmQ7zgx3nKbaTw1RJ7HBSydEvw5gbccH2o71U0f7W4/+23pEdPhVC3YIe9nyy8uL2MEX1IEXzQeeN+8X7XvWhP2MPW3a+/QC9tMTag/2+PyPot2PsMYfsIeNu0Q7/2nAdmB9Ddv76rHvH1DfYffrvhVt66W29ma23st8Y9aT+bqnFttyl9qM3anZJPrqNrXxdnrjrfQGs5vpL29WY+v/ptZhf6XWitbcwIB1FDqp1SYQ60h0UquvA+sodJIIxDoKneQqBGIduU5yVTewjkInubIbWEehkwNiHYlOYkUXsI5CxwRiHalOorILWEehk6i8Bqyj0BFArCPXSSwXQKwj04kv/xNYR6ET/wKBWEeukwNiHYlO/PM/gHUUOgQ0LnRGM8ZbrDZXjfEGS4uqqSLpxD+7CjrrjNYZ1Id03qSM11iSGludmAVUKjqvE9QY6ggg/XRG6w3bOiNYnBoTndinV6AkdUZiVOE6AqhEdbJRqkCd2DICKlmdbIQqRCe27DKUwFdZoZMNG4XoRJdehtLWwYbDhm0dAVTqOsMhyp5OdOnvoMO/crF1hoOGPZ3oJwg0Hl4SBepYQPnrEND/QWcoQNnQiS7pBNff6M7oDPkNGzoRC8jVCYYzOhZQnjqRxQjk9nzHGR0Cyl8nsrgDXJ9+OaMz5DNs6Aggt2eDzugMIlD+OpEKAnJ5cuqMzqDXsKETqWgH1+fKzuhYQHnqhMvbwfWpuzM6gx7Dho4Acnsn4YyOBZSnTrj8Eri+sXFGh4Dy1wkvQiAN9lna6phA7m/7iq0zUGXY0wkvbAMddqHF1sHs6YQsIA02xXrqhBYgkDZ7dA11QgtaQZ8rg2LoDJwzCtEhIK1uMHTTCZURkF4XKlrphMpaQMP7HX10QvNNIC2vm9z6Kv9XJ0hAGt9+ua4TnH8RxsVlXPFeEmqd4DwEGod3g/ZmgzZ0TCDWkeoE5zYD6yh0CIh1FDoBAmIduU5gThOwjkJHALGOXCcwm4BYR6oTmH0BWEehkwNiHYlOYBYCsY5cxz/rPLCOQsc/E4FYR65DQKyj0PHPbATWUej4Z1hArPN+HROIdaQ6/ukNwDoKHR8CsY5CRwCxjlzH93E9sI5CRwCxjlzHN42AWEeq45tWB6yj0MkBsY5ExzsVgVhHruOdmgHWUegIINaR63inZIB1FDreKbXAOgod72QLiHXer2MCsY5UxzO5BlhHoeOZVAOso9ARQKwj1/FMSgPrKHQ8ExGIdeQ6JhDrSHU8H1UD6yh0qiwg1pHoCCDWketUTUgB6yh0sHdnTdXw1psyNAAAAABJRU5ErkJggg==';
 
-/// 2 × 2: many of these still fit a tool card's 8 KiB.
 const _dot =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGOI6tkCRAwQCgArfgZpaDia1QAAAABJRU5ErkJggg==';
 
-/// A small album panel: a ring of the quota, a figure with its week, the
-/// pictures, and an empty state.
 Map<String, Object?> _album({bool empty = false}) => {
   'v': 2,
   'type': 'stack',
@@ -124,7 +113,6 @@ Future<void> _pump(
   await pumpFrames(tester);
 }
 
-/// Decodes the pictures on screen, so a golden shows them.
 Future<void> _settle(WidgetTester tester) async {
   for (final element in find.byType(Image).evaluate().toList()) {
     final image = element.widget as Image;
@@ -221,14 +209,11 @@ void main() {
         for (final r in rects) {
           expect(r.width, moreOrLessEquals(rects.first.width, epsilon: 0.5));
         }
-        // Flush with both content edges: equal room left and right of the set.
         expect(rects[0].left, moreOrLessEquals(block.left, epsilon: 0.5));
         expect(rects[columns - 1].right, moreOrLessEquals(block.right, epsilon: 0.5));
         for (var c = 1; c < columns; c++) {
           expect(rects[c].left - rects[c - 1].right, moreOrLessEquals(DshUiGalleryMetrics.gap, epsilon: 0.5));
         }
-        // The row's height is its tallest cell's: the caption room is kept in
-        // every cell of a row with any caption (海 and 日落 have one, 苔 not).
         expect(rects[columns].top - rects[0].bottom, moreOrLessEquals(DshUiGalleryMetrics.gap, epsilon: 0.5));
         for (var start = 0; start + columns <= rects.length; start += columns) {
           for (var c = 1; c < columns; c++) {
@@ -299,7 +284,6 @@ void main() {
       expect(tester.takeException(), isNull);
       final ring = tester.getRect(find.byKey(const ValueKey('dsh-ui-ring')));
       expect(tester.getRect(find.text('今日')).top, greaterThan(ring.bottom));
-      // The figure shrinks to the ring's hole rather than over its stroke.
       final figure = tester.getRect(find.text('72%'));
       final hole = ring.deflate(DshUiFigureMetrics.ringStroke);
       expect(figure.left, greaterThanOrEqualTo(hole.left));
@@ -433,7 +417,6 @@ void main() {
       await pumpFrames(tester);
       expect(find.byType(GallerySaveButton), findsNothing, reason: 'no bytes at hand: no 保存, no 分享');
 
-      // A plugin's own (asset) picture is saved as the PNG of what it draws.
       final png = (await tester.runAsync(() => dshUiImageBytes(MemoryImage(first.bytes))))!;
       expect(png.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
     });

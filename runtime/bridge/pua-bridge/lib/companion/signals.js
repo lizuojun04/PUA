@@ -20,8 +20,6 @@ async function loadEngine(ctx) {
   return { ToolsService: tools.ToolsService };
 }
 
-/** One bridge generation. No result listener, Session follow or history read is
- * installed until an authenticated caller explicitly opens the SSE route. */
 export function createCompanionSignals(ctx) {
   const generation = randomUUID();
   const streams = new Set();

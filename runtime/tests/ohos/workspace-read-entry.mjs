@@ -1,5 +1,3 @@
-// Three ordinary owned-file reads through the actual default tool pipeline.
-// SDK chooser/Preferences and the in-memory Agent carrier are explicit fixtures.
 import { isMainThread } from 'node:worker_threads';
 import { createSession, installMemorySessions } from './session-fixture.mjs';
 
@@ -202,8 +200,6 @@ if (isMainThread) {
       assert.equal(row.nativeGrant, 'ready');
       assert.equal(row.candidatePath, null);
       assert.equal(f.fds.size, 0);
-      // Only fixture preparation uses this owned backing path. The actual read
-      // tool receives exactly file_path:'marker' and a logical Session cwd.
       logicalMarker = join(f.uriPaths.get(uri), 'marker');
       await fs.writeFile(logicalMarker, 'GRANT\n', { flag: 'wx', mode: 0o600 });
       report.logicalMarkerBefore = await ownedMarker(logicalMarker);
@@ -241,7 +237,6 @@ if (isMainThread) {
       assert.deepEqual(report.hostWorkspacesAfter, report.hostWorkspacesBefore);
       report.hostWorkspacesUnchanged = true;
     } catch (error) { report.cleanupErrors.push({ stage: 'final-owned-marker-readback', ...errorInfo(error) }); }
-    // Ordinary teardown only: no subsequent read, reselect or failure scenario.
     try {
       f?.background();
       if (row) {

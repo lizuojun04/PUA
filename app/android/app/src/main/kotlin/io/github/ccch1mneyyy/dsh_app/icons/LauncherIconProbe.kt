@@ -19,12 +19,6 @@ import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/**
- * Emulator probe, registered only in debuggable builds and requiring the shell's DUMP permission.
- * `ICON_PROBE --es cmd set --es id night --es seq first` calls the same handler as the icon picker.
- * Other commands: state, hold/release (force Home to beat the worker), picker, finish.
- * Logs `DshIconProbe` JSON with component states, task roots and the Activity/engine identities.
- */
 internal class LauncherIconProbe private constructor(
     private val context: Context,
     private val plugin: LauncherIconPlugin,
@@ -37,8 +31,6 @@ internal class LauncherIconProbe private constructor(
             val seq = intent.getStringExtra("seq") ?: cmd
             when (cmd) {
                 "set", "state" -> {
-                    // Return the broadcast immediately so the shell can press Home while the
-                    // real set is queued behind the gate. Completion is the later status=ok.
                     log(seq, "queued")
                     plugin.onMethodCall(
                         MethodCall(cmd, mapOf("id" to intent.getStringExtra("id"))),

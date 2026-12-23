@@ -3,8 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// Only unavailable platform/timer boundaries are adapted. Production method
-// bodies run unchanged; this is not an ArkTS or an OHOS device execution.
 export const timers = new Map();
 let nextTimer = 1;
 export function testSetTimeout(callback, delay) {

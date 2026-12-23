@@ -1,5 +1,3 @@
-// First acceptance survives claim/removal/reopen; inherited input never owns a child's RPC id.
-// The API controller is published 0.3 code; input retention is the separately validated S02n Loop.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, events, inserted, userRequests } from './fixtures/input-receipts-runtime.mjs';
@@ -72,7 +70,6 @@ test('cold JSONL resume recovers the first-insertion receipt and the unadmitted 
   await first.agent.whenIdle();
   const originalId = first.agent.inbox.nextTurn[0].id;
   const coldId = f.id + '-crash';
-  // Preserve actual execution events before graceful disposal intentionally clears a live queue.
   await first.seedCrash(coldId, first.agent);
   await first.close();
   const second = await f.open({ create: false });

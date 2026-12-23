@@ -1,8 +1,6 @@
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/services.dart';
 
-/// Local data adapter. Owner UI enables the setting, observes DshPhoneSession,
-/// and calls its explicit continue/stop actions; this file creates no widgets.
 final class OhosPhoneNative implements DshPhoneNative {
   const OhosPhoneNative();
   static const _channel = MethodChannel('dsh/runtime');

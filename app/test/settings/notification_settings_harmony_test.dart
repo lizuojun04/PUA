@@ -1,8 +1,3 @@
-// 通知 on HarmonyOS: what the page says must be true there. A running turn gets
-// a plain progress notification rather than a live card, an alert needs the app
-// running, and the way to the switch is that system's. Its half-sheet may bring
-// no resume, so the status is read again when it closes.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/notify/notify_channel.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -25,14 +20,12 @@ class _Unsupported extends FakeNotifyChannel {
   Future<LiveSystemStatus> liveStatus({bool fresh = false}) async => const LiveSystemStatus();
 }
 
-/// What NotifyPlugin.ets reports: no live card, a plain notification instead.
 class _Ordinary extends FakeNotifyChannel {
   @override
   Future<LiveSystemStatus> liveStatus({bool fresh = false}) async =>
       const LiveSystemStatus(settings: true, ordinaryFallback: true, ordinaryAllowed: true, backend: 'ordinary');
 }
 
-/// The notification slot is off in the system; the panel turns it back on.
 class _SlotOff extends FakeNotifyChannel {
   _SlotOff() : super(system: const NotifySystemStatus(done: false, attention: false));
 
@@ -49,13 +42,11 @@ class _SlotOff extends FakeNotifyChannel {
   }
 }
 
-/// The native side is there and the read threw.
 class _ReadFailed extends FakeNotifyChannel {
   @override
   Future<LiveSystemStatus> liveStatus({bool fresh = false}) async => const LiveSystemStatus(readFailed: true);
 }
 
-/// What Android's page does with a live activity the system holds back.
 class _AndroidBlocked extends FakeNotifyChannel {
   @override
   Future<LiveSystemStatus> liveStatus({bool fresh = false}) async =>
@@ -78,7 +69,6 @@ class _FixedLive extends FakeNotifyChannel {
   }
 }
 
-/// Notifications off; the system's panel either turns them on or won't open.
 class _Blocked extends _Unsupported {
   _Blocked({required this.opens}) : super(system: const NotifySystemStatus(enabled: false));
 

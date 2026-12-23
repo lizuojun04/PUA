@@ -9,8 +9,6 @@ import { join } from 'node:path';
 import { prepareImageStore } from '../src/storage.js';
 import { createStreamStager } from '../src/stream-staging.js';
 
-// Actual downloader and storage transaction; only loopback and workspace policy
-// are controlled. No provider, media decoder, guest, or third-party package runs.
 const DATA = Buffer.alloc(512, 65);
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'media-download-handoff-'));
@@ -82,7 +80,6 @@ test('cancellation during the actual policy await cleans a rejected claim', asyn
     return policy;
   });
   const pending = f.download();
-  // A missing handoff must fail promptly, rather than leave the test gate pending.
   assert.equal(await Promise.race([entered.promise, pending.then(() => false)]), true);
   const rejected = assert.rejects(pending, { code: 'cancelled' });
   f.controller.abort();

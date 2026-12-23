@@ -30,7 +30,6 @@ void main() {
         );
         await tester.tap(find.text('open menu'));
         await tester.pumpAndSettle();
-        // HTML renders in the app; a Word document needs the Host to convert it.
         expect(find.text('预览'), extension == 'html' || converts ? findsOneWidget : findsNothing);
         expect(find.text('用其他应用打开'), findsOneWidget);
         expect(tester.takeException(), isNull);

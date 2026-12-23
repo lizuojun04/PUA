@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 
 import 'phone_trace_self_check.dart';
 
-/// Local start/cancel only; results are read separately through PhoneTraceChannel.
 class PhoneTraceSelfCheckCommands {
   const PhoneTraceSelfCheckCommands();
   static const _channel = MethodChannel('dsh/phone');

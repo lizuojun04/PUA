@@ -1,28 +1,3 @@
-// Runs assets/web/dsh_web_back.js against a page model (node, no DOM
-// library) and prints what each press of back did, as JSON. Used by
-// test/web/web_back_bridge_test.dart. The selectors are the bridge's own:
-// the model answers exactly those (checked against DSH 0.2.1-rc.4's client
-// in a browser).
-//
-//   node back_bridge_harness.mjs <bridge.js> <scenario JSON>
-//
-// Scenario:
-//   layers     [{role: 'dialog'|'menu', mask, close, closes: 'escape'|'mask'|'close'|'touch'|'never'}]
-//              open dialogs and menus, bottom first; what closes each
-//   popups     [{closes: 'touch'|'never'}]  open popovers
-//   editing    focus is in a text field
-//   layout     'drawer' | 'desktop' | ''      (html[data-dsh-app-layout])
-//   drawer     the app's drawer is open (window.__dshApp)
-//   noPhoneLayout  no window.__dshApp at all
-//   officialDrawer  DSH Web's own sidebar is a drawer over the page (official
-//                   layout, phone widths), open
-//   rightFull  the right panel covers the conversation
-//   page       'conversation' | 'page'      what the main area shows
-//   crumb      the page has a crumb back
-//   lineage    the conversation's crumbs (ancestors as buttons)
-//   stored     the stored conversation id
-//   rows       [{id, archived}]               conversation rows in the sidebar
-//   presses    [ms, …]  when each press of back comes (virtual clock)
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -60,7 +35,6 @@ const body = new El('body', { tag: 'BODY' });
 const html = new El('html', { 'data-dsh-app-layout': s.layout ?? 'drawer' });
 const document = { body, documentElement: html, activeElement: body };
 
-// Dialogs and menus, bottom first, each with what closes it.
 const layers = (s.layers || []).map((l, i) => {
   const el = new El(`${l.role}${i}`, l.role === 'menu' ? { role: 'menu' } : { role: 'dialog', 'aria-modal': 'true' });
   if (l.mask) {
@@ -94,7 +68,6 @@ const editor = new El('editor', { tag: 'DIV', editable: true });
 if (s.editing) document.activeElement = editor;
 
 let drawerOpen = !!s.drawer;
-// dsh_web_phone.js's handle on the drawer (absent with the phone layout off).
 const app = s.noPhoneLayout
   ? undefined
   : {
@@ -104,8 +77,6 @@ const app = s.noPhoneLayout
     };
 
 const frame = new El('frame', s.rightFull ? { 'data-rightbar-fullscreen': 'true' } : {});
-// DSH Web as shipped at phone widths: its sidebar slides over the page as a
-// drawer, folded through the toggle in the sidebar's logo row.
 if (s.officialDrawer) frame.attrs['data-sidebar-drawer'] = '';
 const sidebarToggle = new El('sidebarToggle', { tag: 'BUTTON', class: 'x_iconButton' });
 sidebarToggle.onClick = () => { frame.attrs['data-sidebar-collapsed'] = ''; };

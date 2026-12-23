@@ -201,7 +201,6 @@ void main() {
     container.listen(remoteBackgroundProvider, (_, _) {});
     await container.read(activeHostProvider.notifier).ready;
 
-    // Connecting with zero running turns arms setRemoteActive only, never setRemoteWorkActive.
     link.setPhase(HostLinkPhase.connected, client: first);
     await Future<void>.delayed(Duration.zero);
     await container.pump();
@@ -210,13 +209,11 @@ void main() {
     await container.pump();
     expect(calls, ['setRemoteActive:true']);
 
-    // Live turn start/end transitions setRemoteWorkActive cleanly.
     await host.proof(first, session: 's1', running: true);
     expect(calls, ['setRemoteActive:true', 'setRemoteWorkActive:true']);
     await host.proof(first, session: 's1');
     expect(calls, ['setRemoteActive:true', 'setRemoteWorkActive:true', 'setRemoteWorkActive:false']);
 
-    // Replacement client carries a running turn from initial snapshot, then releases on disconnect.
     link.replaceClient(second);
     await Future<void>.delayed(Duration.zero);
     await container.pump();
@@ -225,7 +222,6 @@ void main() {
     await container.pump();
     expect(calls.last, 'setRemoteWorkActive:true');
 
-    // Late finished turn on first client is ignored; failing the link releases work before active.
     await host.proof(first, session: 'stale', running: true);
     link.setPhase(HostLinkPhase.failed);
     await Future<void>.delayed(Duration.zero);
@@ -263,13 +259,11 @@ void main() {
     container.listen(remoteBackgroundProvider, (_, _) {});
     await container.read(activeHostProvider.notifier).ready;
 
-    // 1. Connected to Remote Host A: snapshot1 starts and remains in flight.
     link.setPhase(HostLinkPhase.connected, client: client);
     await Future<void>.delayed(Duration.zero);
     await container.pump();
     expect(client.snapshots, hasLength(1));
 
-    // 2. Switch Remote -> Local -> Remote while the same client/generation stays alive.
     final activeHost = container.read(activeHostProvider.notifier);
     activeHost.select(HostRef.local);
     await container.pump();
@@ -278,13 +272,11 @@ void main() {
     await container.pump();
     expect(client.snapshots, hasLength(2));
 
-    // 3. Session s1 finishes and snapshot2 completes idle.
     await host.proof(client, session: 's1', running: false);
     client.snapshots[1].complete(const []);
     await container.pump();
     expect(calls.where((c) => c.startsWith('setRemoteWorkActive')), isEmpty);
 
-    // 4. Late snapshot1 resolves claiming s1 was running: must NOT pin WakeLock.
     client.snapshots[0].complete(_running('s1'));
     await container.pump();
     expect(calls.where((c) => c.startsWith('setRemoteWorkActive')), isEmpty);

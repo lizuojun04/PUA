@@ -2,7 +2,6 @@ import 'api.dart' show TavernRole;
 import 'authoring.dart';
 import 'prompt/prompt_types.dart' show PromptAssembly;
 
-/// Cancellation completes after the admitted task's actual work has drained.
 abstract interface class TavernAuthoringTask<T> {
   String get requestId;
   Future<T> get result;
@@ -36,15 +35,11 @@ sealed class TavernAuthoringPromptContext {
   };
 }
 
-/// Uses the selected real branch as captured input, without sending a turn.
 final class TavernAuthoringChatContext extends TavernAuthoringPromptContext {
   const TavernAuthoringChatContext({required this.chatId, this.nodeId, this.generationType = 'normal', this.actorId});
   final String chatId;
   final String? nodeId, actorId;
 
-  /// normal, regenerate, continue, or impersonate. Groups require an actor.
-  /// Regenerate/continue require their character-message target in [nodeId].
-  /// Normal/impersonate use the captured current leaf and reject a nodeId.
   final String generationType;
 
   @override
@@ -57,7 +52,6 @@ final class TavernAuthoringChatContext extends TavernAuthoringPromptContext {
   };
 }
 
-/// A normal send over local sample messages; it creates no real chat or audit.
 final class TavernAuthoringSampleContext extends TavernAuthoringPromptContext {
   const TavernAuthoringSampleContext({
     required this.characterResourceId,
@@ -100,7 +94,6 @@ final class TavernAuthoringSampleMessage {
   final String? speaker, reasoning;
   final bool hidden;
 
-  /// An omitted timestamp uses the preview request's fixed time.
   final DateTime? at;
 
   Map<String, Object?> toJson() => {
@@ -166,7 +159,6 @@ final class TavernAuthoringPromptRequest {
 
 enum TavernAuthoringPreviewStatus { complete, unsupported, cancelled, conflict, failed }
 
-/// A captured preparation result. Unsupported/failed results have no assembly.
 final class TavernAuthoringPromptPreview {
   const TavernAuthoringPromptPreview({
     required this.requestId,
@@ -189,12 +181,8 @@ final class TavernAuthoringPromptPreview {
   final TavernAuthoringPreviewStatus status;
   final PromptAssembly? assembly;
 
-  /// Actual transform observations from this preparation; no regex is rerun.
   final List<Map<String, Object?>> regexTrace;
 
-  /// Preview-scoped adoption and release observations, including after a
-  /// later budget failure or cancellation. This contains no reusable proof
-  /// or committed audit; attempted is always false because no HTTP is sent.
   final Map<String, Object?> secretTrace;
   final List<TavernAuthoringIssue> issues;
 

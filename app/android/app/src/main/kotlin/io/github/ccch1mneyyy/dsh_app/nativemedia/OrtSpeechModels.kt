@@ -17,7 +17,6 @@ private fun session(bytes: ByteArray): OrtSession = OrtSession.SessionOptions().
     OrtEnvironment.getEnvironment().createSession(bytes, options)
 }
 
-/** Silero v6.2: 512 new samples plus its 64-sample context at 16 kHz. */
 class OrtSilero(bytes: ByteArray) : NeuralGate.VadModel {
     private val env = OrtEnvironment.getEnvironment()
     private val model = session(bytes)
@@ -65,7 +64,6 @@ class OrtSilero(bytes: ByteArray) : NeuralGate.VadModel {
     }
 }
 
-/** The v3.2 CPU export's `logits` output is already a probability. */
 class OrtSmartTurn(bytes: ByteArray) : NeuralGate.TurnModel {
     private val env = OrtEnvironment.getEnvironment()
     private val model = session(bytes)

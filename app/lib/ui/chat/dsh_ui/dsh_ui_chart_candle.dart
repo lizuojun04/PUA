@@ -1,22 +1,15 @@
-// A candlestick (K-line) chart: per period a body from open to close and a
-// wick from low to high, rises red and falls green (or the other way round,
-// as the card says), volume as faint bars along the bottom.
-
 part of 'dsh_ui_chart.dart';
 
 List<double> _candleTicks(DshUiChart chart) => dshUiValueAxis([
   for (final c in chart.candles!.candles) ...[c.low, c.high],
 ], zero: false);
 
-/// [price lo, price hi, largest volume].
 List<double> _candleScale(DshUiChart chart) {
   final ticks = _candleTicks(chart);
   final volume = chart.candles!.candles.fold<double>(0, (m, c) => math.max(m, c.volume ?? 0));
   return [ticks.first, ticks.last, volume];
 }
 
-/// Times as short axis names (`12/1`, `09:30`, with the seconds where two
-/// neighbours would read the same); anything else as written.
 @visibleForTesting
 List<String> dshUiShortTimes(List<String> labels) {
   final parsed = [for (final l in labels) dshUiParseDate(l)?.$1];
@@ -63,7 +56,6 @@ class _CandleGeometry implements _Disposable {
   late final double priceBottom;
   late final double volumeTop;
 
-  /// Rise, fall, unchanged.
   late final (Color, Color, Color) colors;
 
   DshUiChart get chart => text.chart;
@@ -76,7 +68,6 @@ class _CandleGeometry implements _Disposable {
   void dispose() => frame.dispose();
 }
 
-/// A [_FrameText] that remembers its chart.
 class _CandleText extends _FrameText {
   _CandleText(this.chart, _Styles styles) : super(_candleTicks(chart), dshUiShortTimes(chart.categories), styles);
 
@@ -195,8 +186,6 @@ class _CandlePainter extends CustomPainter {
           fill..color = color.withValues(alpha: color.a * (styles.dark ? 0.42 : 0.34)),
         );
       }
-      // Grows out of the middle of its body (halves and weights: prices as
-      // large as a double holds stay finite).
       final mid = c.open / 2 + c.close / 2;
       double y(double v) => price(mid * (1 - grow) + v * grow);
       canvas.drawLine(Offset(x, y(c.high)), Offset(x, y(c.low)), wick..color = color);

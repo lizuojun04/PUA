@@ -1,5 +1,3 @@
-// Actual 0.3 ConfigEditor.canWrite and app-boot composition, private temporary files.
-// Calls the pure method directly; this is not the separate HTTP Host measurement.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';

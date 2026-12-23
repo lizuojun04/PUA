@@ -1,55 +1,33 @@
-// Share links (docs/design/sharing.md).
-//
-//   pua://share/<kind>?p=<code>                app link, code inline
-//   pua://share/profile?gist=<id>&c=<sum>      a profile too large to inline
-//   <shareLandingUrl>#p=<code>                    the same on the landing page
-//   <shareLandingUrl>#gist=<id>&c=<sum>
-//
-// The landing page keeps everything in the fragment, so nothing reaches its
-// server. `<code>` is `<data>.<sum>` (share_codec.dart).
-
 import '../links/link_router.dart' show appLinkScheme;
 import '../share_hosted/hosted_config.dart' show shareHostOrigin;
 import 'share_models.dart';
 
-/// The static landing page (site/share/), served by the share host next to
-/// hosted conversation links (docs/design/sharing.md). App Links would
-/// also need the manifest and an assetlinks.json on that domain.
 const shareLandingUrl = '$shareHostOrigin/share/';
 
 final shareLandingRoute = '${Uri.parse(shareHostOrigin).host}/share';
 
-/// Host of the app links.
 const shareLinkHost = 'share';
 
-/// Longest web link carried inline (comfortable in a QR code); a larger
-/// profile goes to a Gist or a `.dshgo` file.
 const maxInlineLinkChars = 1800;
 
-/// GitHub Gist ids are hex.
 final _gistId = RegExp(r'^[0-9a-f]{20,40}$');
 final _sum = RegExp(r'^[A-Za-z0-9_-]{8}$');
 
-/// A parsed share link: the code itself, or where to fetch it.
 class ShareLink {
   const ShareLink.inline(ShareKind this.kind, String this.code) : gistId = null, gistSum = null;
 
   const ShareLink.gist(String this.gistId, String this.gistSum) : kind = ShareKind.profile, code = null;
 
-  /// A landing link: the kind is only known once the code is decoded.
   const ShareLink._landing(String this.code) : kind = null, gistId = null, gistSum = null;
 
-  /// Null for a landing link (the kind is inside the code).
   final ShareKind? kind;
   final String? code;
   final String? gistId;
 
-  /// Checksum of the code the Gist holds.
   final String? gistSum;
 
   bool get isGist => gistId != null;
 
-  /// `pua://share/…`.
   Uri get appLink => isGist
       ? Uri(
           scheme: appLinkScheme,
@@ -64,10 +42,8 @@ class ShareLink {
           queryParameters: {'p': code},
         );
 
-  /// The landing page link (for chats, QR codes, browsers).
   String get webLink => isGist ? '$shareLandingUrl#gist=$gistId&c=$gistSum' : '$shareLandingUrl#p=$code';
 
-  /// Reads an app link or a landing link; null for anything else.
   static ShareLink? parse(Uri uri) {
     try {
       if (uri.scheme == appLinkScheme) {
@@ -78,7 +54,6 @@ class ShareLink {
         return _fromParams(Uri.splitQueryString(uri.fragment), null);
       }
     } on FormatException {
-      // A structurally valid URI can still contain non-UTF8 component bytes.
       return null;
     }
     return null;
@@ -95,7 +70,6 @@ class ShareLink {
     return null;
   }
 
-  /// The first share link in [text] (a pasted message, a shared text).
   static ShareLink? find(String text) {
     final landing = RegExp.escape(shareLandingRoute);
     final pattern = RegExp(
@@ -110,7 +84,6 @@ class ShareLink {
   }
 }
 
-/// Accept the landing page with or without its trailing slash or index.html.
 bool isLandingUri(Uri uri) {
   final path = uri.path.replaceFirst(RegExp(r'/(index\.html)?$'), '');
   return '${uri.host}$path' == shareLandingRoute;

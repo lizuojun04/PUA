@@ -16,7 +16,7 @@ test('分行读取大文件时仅复制返回窗口', { skip: !prefix && '缺少
   fsTools.apply({
     tools: { register(tool) { if (tool.name === 'read') read = tool; } },
     systemPrompt: { section() {}, getSectionOrder() { return 0; } },
-    inject() {}, // File reads use the local provider, without an exec-host service.
+    inject() {},
     fs: {
       resolve: () => target,
       stat: () => ({ type: 'file', size: file.length }),

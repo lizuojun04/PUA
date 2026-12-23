@@ -1,6 +1,3 @@
-// Adapted from SillyTavern public/scripts/openai.js, PromptManager.js and
-// public/script.js (AGPL-3.0).
-// Source commit: 7e8663cd9c184a550b37238218bdd32c6efc68e9 (1.19.0).
 import 'dart:convert';
 
 import '../js_string.dart';
@@ -54,10 +51,8 @@ final class PromptInput {
   });
   final ChatPreset preset;
 
-  /// V3 `data`, with any per-chat field overrides already applied.
   final Map<String, Object?> card;
 
-  /// Chronological order. Hidden and ST is_system messages are excluded here.
   final List<PromptHistoryMessage> history;
   final String model;
   final String userName;
@@ -65,11 +60,8 @@ final class PromptInput {
   final String generationType;
   final bool deepseek;
 
-  /// Actual connection dialect, not an imported endpoint selection.
   final String chatCompletionSource;
 
-  /// SPreset hooks read the page's current provider even when one Helper
-  /// request uses a different custom transport. Omitted by native callers.
   final SPresetProvider? spresetProvider;
   final String persona;
   final bool personaInPrompt;
@@ -77,15 +69,10 @@ final class PromptInput {
   final List<PromptFragment> worldBefore;
   final List<PromptFragment> worldAfter;
 
-  /// V3 sections, in final insertion order: before_desc, after_desc,
-  /// personality, scenario. The latter two append to the corresponding slot.
   final Map<String, List<PromptFragment>> worldSections;
 
-  /// V3 UI types: system_prompt and post_history_instructions.
   final Set<String> disabledUiPrompts;
 
-  /// Explicit depth-zero assistant pieces, appended after all tail controls.
-  /// DeepSeek combines them into its final assistant prefix message.
   final List<PromptFragment> assistantPrefill;
   final List<PromptInjection> injections;
   final String examplesBefore;
@@ -94,8 +81,6 @@ final class PromptInput {
   final bool pinExamples;
   final bool stripExamples;
 
-  /// Explicit turn setting takes priority over the preset. A missing preset
-  /// setting enables cache-friendly trimming; false keeps ST's original path.
   final bool? cacheFriendlyTrimming;
   final PromptHistoryWindow? historyWindow;
   final String quietPrompt;
@@ -104,18 +89,12 @@ final class PromptInput {
   final List<Map<String, Object?>> tools;
   final Object? toolChoice;
 
-  /// Normal substitution with fresh lazy raw-card fields on every invocation.
-  /// Overrides contain only temporary values such as original/lastChatMessage.
   final PromptExpansion? expansion;
 
-  /// ST baseChatReplace: names/variables enabled, character-field lookup off.
-  /// Full macro integrations should supply both callbacks. Without either,
-  /// assembly uses a limited names/fields fallback and retains unknown macros.
   final PromptExpansion? cardExpansion;
   final PreparedCharacterFields? preparedFields;
   final SPresetDiagnostic? onSPresetDiagnostic;
 
-  /// Reuse for one native runtime; isolated previews may omit it.
   final SPresetMacroNestRuntime? macroNestRuntime;
 }
 
@@ -123,21 +102,16 @@ final class PromptAssembler {
   const PromptAssembler({this.counter = const EstimatedTokenCounter(), this.onPromptManager});
   final PromptTokenCounter counter;
 
-  /// Runtime-only setter boundary; detached previews omit this observer.
   final void Function(PromptManagerSnapshot)? onPromptManager;
   PromptAssembly assemble(PromptInput input) => _AssemblyRun(input, counter, onPromptManager: onPromptManager).run();
 }
 
-/// The engine has already proved the unread prefix cannot fit. Retain its
-/// ordinary exclusions without loading its bodies or expanding its macros.
 PromptAssembly assemblePromptWindow(
   PromptAssembler assembler,
   PromptInput input, {
   required List<PromptHistoryMessage> prefix,
 }) => _AssemblyRun(input, assembler.counter, historyPrefix: prefix, onPromptManager: assembler.onPromptManager).run();
 
-/// Rebuild provider conversion after an asynchronous prompt hook. Admission,
-/// macro effects and stop expansion have already happened and are not replayed.
 PromptAssembly reprocessPromptAssembly(
   PromptAssembly original,
   List<PromptSegment> before,
@@ -156,8 +130,6 @@ PromptAssembly reprocessPromptAssembly(
   return run.finish(before, stops: stops is List<Object?> ? stops.cast<String>() : const [], original: original);
 }
 
-/// Cost of an unchanged, meaningful history message, using the assembler's
-/// exact name/CR/tool-field normalization. Only pure counters may preflight.
 int plainHistoryTokenCost(
   PromptTokenCounter counter,
   PromptHistoryMessage item, {
@@ -171,10 +143,6 @@ int plainHistoryTokenCost(
   return _meaningfulMessage(message) ? counter.countMessage(message) : 0;
 }
 
-/// Internal quiet adapter: call the already-prepared stop supplier once at
-/// the assembler's real stop stage, without filtering or expanding it again.
-/// Its bias admission uses the first prepared value and JS whitespace; the
-/// ordinary assemble/default raw paths retain their original behavior.
 PromptAssembly assembleScriptPrompt(
   PromptAssembler assembler,
   PromptInput input, {
@@ -318,8 +286,6 @@ final class _AssemblyRun {
     cacheFriendlyTrimming = input.cacheFriendlyTrimming ?? (settings['cacheFriendlyTrimming'] != false);
     final window = cacheFriendlyTrimming ? input.historyWindow : null;
     if (window != null) {
-      // Bodies are deliberately unnecessary here: unread prefix nodes still
-      // carry their physical identities and original depth positions.
       var found = false;
       for (final item in historyPrefix.followedBy(input.history)) {
         if (item.id == window.firstNodeId && !item.hidden && !item.isSystem) {
@@ -406,8 +372,6 @@ final class _AssemblyRun {
   _Prompt? get(String id) => prompts.where((prompt) => prompt.id == id).firstOrNull;
 
   String expand(String text, [Map<String, String> overrides = const {}]) {
-    // A full macro engine creates fresh lazy card getters for every call. Only
-    // temporary values (e.g. original) may override that environment.
     if (input.expansion != null) return input.expansion!(text, overrides);
     return fallbackExpand(text, overrides);
   }
@@ -478,8 +442,6 @@ final class _AssemblyRun {
           final group = _TrimGroup(fragment.source);
           if (historyWindow?.excludedOptionalSources.contains((kind: fragment.source.kind, id: fragment.source.id)) ==
               true) {
-            // Keep the ordinary exclusion reason: WI persistence must not
-            // count a source that the retained window continues to exclude.
             drop(group);
           }
           return group;
@@ -621,8 +583,6 @@ final class _AssemblyRun {
         excluded.add(
           PromptExclusion(id, 'v3-disable-ui-prompt', [source, if (field(fieldKey).isNotEmpty) cardSource(fieldKey)]),
         );
-        // An empty main still anchors before/after-main extensions, including
-        // when the preset places main at an absolute chat depth.
         if (id == 'main') {
           prompts.add(_Prompt(id, '', [source], role: definition['role'], data: {...definition}));
         }
@@ -760,8 +720,6 @@ final class _AssemblyRun {
       prompt.extension = unknown;
     }
 
-    // ST prepares known extensions even when their relative position is false
-    // (e.g. an in-chat author's note). That early macro pass is observable.
     for (final entry in knownExtensions.entries) {
       final injection = input.injections.where((item) => item.fragment.source.id == entry.key).firstOrNull;
       if (injection != null && injectionHasContent(injection)) {
@@ -847,9 +805,6 @@ final class _AssemblyRun {
     final depthExtensions = input.injections
         .where((injection) => injection.placement == PromptPlacement.inChat && injectionHasContent(injection))
         .toList();
-    // Resolve the final collection after identifier normalization/replacement.
-    // ST intentionally has separate known and extension loops: an unknown key
-    // which replaces a known id can therefore be injected by both loops.
     final relativeInjections = <_Prompt>[
       for (final id in ['summary', 'authorsNote', 'vectorsMemory', 'vectorsDataBank', 'smartContext'])
         if (get(id)?.placement != null) get(id)!,
@@ -937,19 +892,13 @@ final class _AssemblyRun {
     for (final prefill in worldPrefill) {
       commitReserved(prefill);
     }
-    // CCV3 prefill follows all native controls. An explicitly enabled preset
-    // prefix may follow it; its reasoning channel keeps a separate boundary.
     tail.addAll(worldPrefill);
     if (worldPrefill.isNotEmpty) managerTails['dshWorldPrefill'] = worldPrefill;
     if (configuredPrefill != null) {
       tail.add(configuredPrefill);
       managerTails['dshConfiguredPrefill'] = [configuredPrefill];
     }
-    // The decorator says "reaches" maximum context, including an exact fit.
-    // This has no effect without optional fragments and never re-expands text.
     makeRoom(1);
-    // Unpinned examples have already made their ordinary admission choices.
-    // Releasing extra history space any earlier would let them refill it.
     return finishHistoryWindow();
   }
 
@@ -984,8 +933,6 @@ final class _AssemblyRun {
     try {
       nextHistoryWindow = admit();
     } finally {
-      // A failed admission publishes only objects already added to root.
-      // This runs before MI and does not retry expansions or token admission.
       onPromptManager?.call(managerSnapshot());
     }
     var flattened = <PromptSegment>[
@@ -1007,8 +954,6 @@ final class _AssemblyRun {
       },
     );
     if (settings['squash_system_messages'] == true) flattened = squash(flattened);
-    // The SPreset hook may replace its nonempty placeholder with an empty
-    // content channel carrying reasoning/signatures/tools. ST retains it.
     final before = flattened;
     final stops = preparedStops == null
         ? input.stops.where((stop) => stop.isNotEmpty).map((stop) => expand(stop)).toList()
@@ -1094,8 +1039,6 @@ final class _AssemblyRun {
           ]),
         );
       } else {
-        // Keep the original depth positions. The proven overflowing real
-        // suffix stops addHistory before these unread bodies are evaluated.
         result.add(
           _historyPrompt(item, namesBehavior: names, userName: input.userName, group: input.groupNames.isNotEmpty),
         );
@@ -1181,12 +1124,7 @@ final class _AssemblyRun {
             );
             continue;
           }
-          // A role or trim boundary needs an independent message. Keep the
-          // complete entry together so later refunds cannot erase base AN text
-          // or another mandatory entry in the same native depth group.
           final parts = <_Prompt>[];
-          // Other sources can activate between turns. Only this source's own
-          // occurrence distinguishes its pieces; empty declarations still count.
           final sourceOccurrences = <String, int>{};
           final windowIds = <Object, String>{};
           void rememberWindowId(Object piece, List<PromptSource> sources) {
@@ -1239,9 +1177,6 @@ final class _AssemblyRun {
               ),
             );
           }
-          // The outer algorithm reverses the full history. Reverse this one
-          // group now to retain its final entry order, while leaving the ST
-          // assistant/user/system and low/high-order group sequence intact.
           injected.addAll(parts.reversed);
         }
       }
@@ -1315,7 +1250,6 @@ final class _AssemblyRun {
       if (index >= 0) {
         final continued = message(history.removeAt(index), expandText: true);
         continuation.add(continued);
-        // ST displaces the original chat object before assigning loop IDs.
         logicalIdentifiers[continued] = null;
       }
       continuation.add(
@@ -1350,8 +1284,6 @@ final class _AssemblyRun {
           continue;
         }
         if (unreadHistory.contains(prompt.id)) {
-          // Preflight supplies identities, not zero-token history. If an
-          // existing window lets us reach them, they still cannot be admitted.
           historyOverflow = true;
           excluded.add(PromptExclusion(prompt.id, 'history-budget', prompt.sources));
           continue;
@@ -1370,16 +1302,10 @@ final class _AssemblyRun {
           continue;
         }
         for (final dropped in pool.skip(i)) {
-          // An injected depth piece can be the first miss while its older
-          // tail still contains eligible history. That is also a history
-          // overflow; already excluded old-window nodes alone are not.
           if (cacheFriendlyTrimming && !dropped.injected && !olderHistory.contains(dropped.id)) {
             historyOverflow = true;
           }
           final tailGroup = dropped.trimGroup;
-          // These older entries have not been visited/charged. Still report
-          // optional exclusions so WI persistence cannot count an unsent
-          // admission. Reading prepared metadata must not expand their macros.
           if (tailGroup != null) {
             drop(tailGroup);
             continue;
@@ -1395,7 +1321,6 @@ final class _AssemblyRun {
       }
     }
     commitReserved(newChat);
-    // Keep newest-first expansion and budgeting, then order references once.
     final output = <PromptSegment>[newChat, ...reverseOutput.reversed];
     collections['chatHistory'] = output;
     historyStoredNewestFirst = false;
@@ -1414,8 +1339,6 @@ final class _AssemblyRun {
   void prepareExamples() {
     List<_ExampleBlock> parse(String text, PromptSource source, {String? role, _TrimGroup? trimGroup}) {
       if (role != null) {
-        // CCV3 gives the complete entry a role. Keep its body even when it has
-        // no ST dialogue-speaker prefix, which the native example parser drops.
         return [
           _ExampleBlock(
             [
@@ -1455,8 +1378,6 @@ final class _AssemblyRun {
     ];
     for (final example in examples) {
       if (example.fragment.content.isEmpty) continue;
-      // S4646 applies baseChatReplace again, after the WI activation expansion.
-      // Keep mixed order for side effects; each before item unshifts its blocks.
       final blocks = parse(
         example.fragment.expandMacros ? baseExpand(example.fragment.content) : example.fragment.content,
         example.fragment.source,
@@ -1497,8 +1418,6 @@ final class _AssemblyRun {
         if (group != null) drop(group);
         continue;
       }
-      // Native blocks share their immutable prefix. An optional entry needs
-      // its own charged instance so dropping it cannot remove another block.
       final blockPrefix = group == null
           ? prefix
           : PromptSegment(id: prefix.id, message: prefix.message, sources: prefix.sources, tokens: prefix.tokens);
@@ -1534,7 +1453,6 @@ final class _AssemblyRun {
       }
       if (cacheFriendlyTrimming) admittedExamples[key] = group;
       for (final segment in candidates) {
-        // ST canAffordAll counts empty named examples; insert then skips them.
         if (!meaningful(segment)) continue;
         spend(segment);
         output.add(segment);
@@ -1573,16 +1491,11 @@ final class _AssemblyRun {
         count++;
         if (segment.message['role'] == 'user') latestUser = segment.id;
       }
-      // Everything else has already been charged: fixed prompts, examples,
-      // tools, controls, continuation and retained depth injections. Only the
-      // remaining pure-history allowance receives the 75% target.
       final target = (remaining + tokens) * 3 ~/ 4;
       final trimmed = <PromptSegment>{};
       for (final segment in history) {
         if (tokens <= target || count <= 1) break;
         if (!actualHistory(segment)) continue;
-        // Advancing a single prefix cannot leave a protected tool exchange
-        // behind and then remove later history. The target is best effort.
         if (!trimmableHistory(segment) || segment.id == latestUser) break;
         final refund = segment.tokens * (charges.remove(segment) ?? 0);
         remaining += refund;
@@ -1595,8 +1508,6 @@ final class _AssemblyRun {
     }
     String? firstNodeId = historyWindow?.firstNodeId;
     if (historyOverflow) {
-      // Read physical sources before squash or DeepSeek can combine them with
-      // controls/injections. Continue-prefill carries its original source id.
       firstNodeId = (history ?? const <PromptSegment>[])
           .followedBy(tail)
           .where((segment) => !removed(segment))
@@ -1667,8 +1578,6 @@ final class _AssemblyRun {
   );
 }
 
-/// The existing provider parameter projection, exposed independently of prompt
-/// assembly so an explicit raw sequence need not manufacture preset prompts.
 Map<String, Object?> genericChatRequestBody({
   required List<PromptSegment> messages,
   required Map<String, Object?> settings,
@@ -1739,8 +1648,6 @@ Map<String, Object?> explicitPromptRequestBody({
         stops: preparedStops,
       );
 
-// JS trim's exact WhiteSpace/LineTerminator set. In particular U+0085 NEL is
-// meaningful text; Dart String.trim would incorrectly discard that prefix.
 bool _hasPrefillText(String value) =>
     RegExp(r'[^\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]').hasMatch(value);
 
@@ -1749,8 +1656,6 @@ String sanitizeName(String name) {
   return normalized.length > 64 ? normalized.substring(0, 64) : normalized;
 }
 
-/// ST parseMesExamples + parseExampleIntoIndividual, including same-speaker
-/// continuation lines and the example_user/example_assistant system names.
 List<List<Map<String, Object?>>> parseDialogueExamples(
   String text, {
   required String userName,

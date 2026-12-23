@@ -91,7 +91,6 @@ class PhoneSkillPackageMentionTest {
     }
 
     @Test fun aLegacyTitleOnlyEditPreservesPackageDigitsAndItsScript() {
-        // Exact output of the 5f2321a14 Validation/Compiler/Store writer, including guest mirrors.
         val fixture = javaClass.getResourceAsStream("/phone/skills/legacy-package-mention.json")!!
             .bufferedReader(Charsets.UTF_8).use { Json.parseStrict(it.readText()) as Map<*, *> }
         assertEquals("5f2321a14c646af1afd2690cb43763aae913e3c1", fixture["source"])
@@ -117,7 +116,6 @@ class PhoneSkillPackageMentionTest {
 
     @Test fun aNormalizedPackageMentionRemainsEditableAfterReload() {
         install(app = "phone.notes12")
-        // NFKC turns this currency symbol into letters; the original-value mask must still run.
         save("The fee is \u20a85")
         assertEquals("The fee is <parameter>", store().get(document.name).document.sections["steps"])
 

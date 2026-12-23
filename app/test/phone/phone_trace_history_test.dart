@@ -40,7 +40,6 @@ PhoneTrace _trace({bool callsTruncated = false}) => PhoneTrace.fromMap({
   ],
 });
 
-// Any attempt to consult the engine fails this export.
 class _UnexpectedHistory extends Fake implements DshClient {}
 
 class _NativeRead extends PhoneTraceChannel {
@@ -51,8 +50,6 @@ class _NativeRead extends PhoneTraceChannel {
   Future<PhoneTrace?> read(String traceId) => record;
 }
 
-// Keep the real dart:io client even when a bundled widget test installed its
-// HTTP override. No transport exceptions are synthesized by these tests.
 class _RealHttp extends HttpOverrides {}
 
 Future<void> _withHttp(Future<void> Function() run) => HttpOverrides.runWithHttpOverrides(run, _RealHttp());
@@ -84,7 +81,6 @@ class _CloseAfterPage extends DshClient {
       maxMessages: maxMessages,
       turnWindow: turnWindow,
     );
-    // Retire the actual client between a successful page and the next read.
     await close();
     return page;
   }
@@ -122,7 +118,6 @@ void main() {
         peer.listen((data) {
           final frame = jsonDecode(data as String) as Map;
           if (frame['type'] == 'open' && !opened.isCompleted) opened.complete();
-          // The endpoint accepts the stream without sending its ready event.
         });
       });
       final client = DshClient(DshConnection(Uri.parse('http://127.0.0.1:${server.port}')));
@@ -141,7 +136,6 @@ void main() {
         onError: (Object error, StackTrace stack) async {
           expect(error, isA<DshClosedException>());
           await client.close();
-          // The first close is still awaiting its real WebSocket teardown.
           expect(client.mux.state, DshConnectionState.connecting);
           native.complete(_trace());
           _expectNative(await export);

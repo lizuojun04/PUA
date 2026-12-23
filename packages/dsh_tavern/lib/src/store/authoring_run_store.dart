@@ -1,8 +1,6 @@
 part of 'chat_store.dart';
 
 extension AuthoringRunStore on ChatStore {
-  /// Called once by the new engine owner. Old requests are evidence only;
-  /// neither HTTP nor an unconfirmed tool call is resumed on reopening.
   void interruptAuthoringRuns() => transaction(() {
     final at = _clock().millisecondsSinceEpoch;
     _db.execute(
@@ -201,8 +199,6 @@ extension AuthoringRunStore on ChatStore {
     return rows.isEmpty ? null : TavernAuthoringToolReceipt.fromJson(ChatStore._map(rows.single['data_json']));
   }
 
-  /// This outer transaction alone announces adoption. updateAuthoringDraftData
-  /// joins it through a savepoint; returning from that helper is not COMMIT.
   TavernAuthoringToolReceipt commitAuthoringToolData(
     String runId, {
     required int requestIndex,
@@ -303,8 +299,6 @@ extension AuthoringRunStore on ChatStore {
     }, onCommitted: () => onCommitted(adopted!));
   }
 
-  /// One best-effort diagnostic update after a known terminal COMMIT. It does
-  /// not reopen the run or change any draft, request or adoption result.
   void noteAuthoringRunIssueData(String runId, TavernAuthoringIssue issue) => transaction(() {
     final row = _authoringRunRowData(runId);
     final data = _authoringRunPayload(row);

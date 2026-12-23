@@ -1,4 +1,3 @@
-/* Scoped embedding experiment, NOT the production dsh-python-1 host. */
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <node_api.h>
@@ -79,7 +78,6 @@ static napi_value run(napi_env env, napi_callback_info info) {
   }
   PyObject *text = PyUnicode_FromStringAndSize(source, size); free(source);
   PyDict_SetItemString(globals, "_source", text); Py_DECREF(text);
-  /* Callback mode streams on this Node Worker; direct test mode captures text. */
   const char *bootstrap =
     "import sys, io, json, traceback\n"
     "_oldout, _olderr, _oldin = sys.stdout, sys.stderr, sys.stdin\n"
@@ -111,7 +109,6 @@ static napi_value run(napi_env env, napi_callback_info info) {
     "finally:\n"
     " sys.stdout, sys.stderr, sys.stdin = _oldout, _olderr, _oldin\n"
     "_result = json.dumps({'stdout': _out.getvalue(), 'stderr': _err.getvalue(), 'exitCode': _code & 255})\n";
-  // Load helpers before installing the deadline trace.
   PyObject *setup = PyRun_String("import sys, io, json, traceback", Py_file_input, globals, globals);
   Py_XDECREF(setup);
   PyObject *result = PyRun_String(bootstrap, Py_file_input, globals, globals);

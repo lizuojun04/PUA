@@ -1,11 +1,8 @@
-// just-bash runs in a Worker; a Linux command inside a script asks the parent
-// to run it as one guest job and gets its buffered output back.
 const runType = 'dsh-ohos-linux-run';
 const cancelType = 'dsh-ohos-linux-cancel';
 const resultType = 'dsh-ohos-linux-result';
 const bytes = value => Buffer.from(value.buffer, value.byteOffset, value.byteLength);
 
-/** Worker side: one just-bash command per forwarded name. */
 export function createLinuxForwardClient(port) {
   const pending = new Map();
   let sequence = 0, unavailable = false;
@@ -42,15 +39,9 @@ export function createLinuxForwardClient(port) {
       ctx.signal?.removeEventListener('abort', abort);
     }
   };
-  // Its own 127 already says why; the shell's generic hint would contradict it.
   return Object.freeze({ command, close, get unavailable() { return unavailable; } });
 }
 
-/**
- * Parent side, bound to one shell Worker and its outer job's authority: a
- * forwarded command gets the same workspace root and mode, never more. It
- * wraps the Worker's other resource server so both share one lifecycle.
- */
 export function createLinuxForwardServer({ linux, workspaceRoot, mode, send, next }) {
   const jobs = new Map();
   let stopped = false;
@@ -62,7 +53,6 @@ export function createLinuxForwardServer({ linux, workspaceRoot, mode, send, nex
       if (stopped) controller.abort();
       const work = linux.forward({ argv, cwd, env, stdin: bytes(stdin), policy: { mode, workspaceRoot }, signal: controller.signal })
         .then(result => send({ type: resultType, id, ...result }))
-        // A Worker that is already gone cannot receive its result.
         .catch(() => {})
         .finally(() => jobs.delete(id));
       jobs.set(id, { abort: () => controller.abort(), work });

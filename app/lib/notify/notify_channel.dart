@@ -1,8 +1,3 @@
-// Dart side of the `dsh/notify` method channel and the taps / actions event
-// channels (native: android/.../notify/NotifyPlugin.kt). Every call tolerates
-// the native side being absent (widget tests, desktop): it does nothing, and
-// [NotifyChannel.status] says so without flagging anything as blocked.
-
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -13,7 +8,6 @@ import 'package:flutter/services.dart';
 import '../state/hosts_state.dart';
 import 'live_activity.dart';
 
-/// Whether the system lets DSH's chat notifications through.
 class NotifySystemStatus {
   const NotifySystemStatus({
     this.native = true,
@@ -23,7 +17,6 @@ class NotifySystemStatus {
     this.attention = true,
   });
 
-  /// No native side (widget tests, desktop): nothing to post or listen to.
   const NotifySystemStatus.unavailable() : this(native: false);
 
   factory NotifySystemStatus.fromMap(Map<Object?, Object?> m) => NotifySystemStatus(
@@ -33,19 +26,14 @@ class NotifySystemStatus {
     attention: m['attention'] != false,
   );
 
-  /// The native module answered.
   final bool native;
 
-  /// The app-level switch (`areNotificationsEnabled`, Android 13+ permission).
   final bool enabled;
 
-  /// 「一轮结束」 channel not blocked.
   final bool done;
 
-  /// 「出错提醒」 channel not blocked (defaults to true on older Android/iOS/OHOS).
   final bool failed;
 
-  /// 「等你确认」 channel not blocked.
   final bool attention;
 
   bool get allOpen => enabled && done && failed && attention;
@@ -63,7 +51,6 @@ class NotifySystemStatus {
   int get hashCode => Object.hash(native, enabled, done, failed, attention);
 }
 
-/// One system notification, as [NotifyChannel.show] posts it.
 class NotifyPost {
   const NotifyPost({
     required this.group,
@@ -82,16 +69,13 @@ class NotifyPost {
     this.reAlert,
   });
 
-  /// One per conversation: `<host>|<sessionId>` (see [notifyGroup]).
   final String group;
 
-  /// `turn`, or the approval / question event id.
   final String key;
   final bool attention;
   final String title;
   final String text;
 
-  /// What the lock screen shows instead (no title, no content).
   final String publicText;
   final String sessionId;
   final HostRef host;
@@ -100,11 +84,8 @@ class NotifyPost {
   final bool canApprove;
   final String? fullText;
 
-  /// OH notification actions are bound to this displayed request scope.
   final int? requestToken;
 
-  /// True for fresh alerts (or omitted: native defaults to true); false ONLY
-  /// for silent reconnect re-announcements that refresh an existing card.
   final bool? reAlert;
 
   Map<String, Object?> toMap({bool ohos = false}) => {
@@ -125,11 +106,9 @@ class NotifyPost {
   };
 }
 
-/// A tapped notification: open [sessionId] on [host].
 class NotifyTap {
   const NotifyTap({required this.host, required this.sessionId, this.kind, this.eventId});
 
-  /// Null for anything that isn't a well-formed tap of ours.
   static NotifyTap? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final session = raw['sessionId'];
@@ -162,10 +141,8 @@ class NotifyTap {
   int get hashCode => Object.hash(host, sessionId, kind, eventId);
 }
 
-/// How answering a [NotifyAction] went; the notification shows it.
 enum NotifyActionResult { handled, gone, failed }
 
-/// An approval button tapped on the notification [group] / [key].
 class NotifyAction {
   const NotifyAction({
     required this.host,
@@ -178,7 +155,6 @@ class NotifyAction {
     this.actionId,
   });
 
-  /// Null for anything that isn't a well-formed action of ours.
   static NotifyAction? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final group = raw['group'];
@@ -199,7 +175,6 @@ class NotifyAction {
     final actionId = raw['actionId'];
     final token = raw['requestToken'];
     final session = raw['sessionId'];
-    // An incomplete OH envelope must not fall through to Android's unscoped action.
     if (actionId != null || token != null) {
       if (group is! String ||
           key is! String ||
@@ -251,8 +226,6 @@ class NotifyAction {
   final String? actionId;
 }
 
-/// What the live activity is told: whether it is on, the pet whose pictures
-/// it shows, and what the agent does ([LiveActivity]; null: nothing).
 @immutable
 class LivePush {
   const LivePush({
@@ -336,7 +309,6 @@ class LivePush {
   );
 }
 
-/// What the phone offers the live activity.
 class LiveSystemStatus {
   const LiveSystemStatus({
     this.native = true,
@@ -385,51 +357,34 @@ class LiveSystemStatus {
 
   final bool native;
 
-  /// Android 16 promotion exists here (QPR1+), or HyperOS takes the focus template.
   final bool supported;
 
-  /// And it is allowed for PUA: the live activity will be posted.
   final bool allowed;
 
-  /// The system page with the per-app switch opens.
   final bool settings;
 
-  /// HyperOS shows PUA's focus notifications.
   final bool xiaomiFocus;
 
-  /// The native implementation offers ordinary status notifications, not a
-  /// system live activity. This is a capability, not proof of display.
   final bool ordinaryFallback;
 
-  /// Ordinary notifications are currently allowed for this app.
   final bool ordinaryAllowed;
 
-  /// Reported native backend ('android16', 'xiaomi_focus', 'android16+xiaomi_focus',
-  /// 'activitykit', 'ordinary', or 'none').
   final String backend;
 
-  /// The native side is there but this read failed: nothing above is known.
   final bool readFailed;
 
-  /// Android notifications are off or the `dsh-live` channel importance is <= MIN.
   final bool channelBlocked;
 
-  /// Android 16 `canPostPromotedNotifications()` returned true.
   final bool canPromote;
 
-  /// HyperOS `canShowFocus` returned true.
   final bool focusAllowed;
 
-  /// HyperOS supports Focus (`protocol >= 1`) but neither Focus nor Android 16 promotion is enabled yet.
   final bool focusNeedsEnable;
 
-  /// Last built Android 16 notification's `hasPromotableCharacteristics()`, if available.
   final bool? promotable;
 
-  /// Normalized ROM vendor key (`xiaomi`, `oppo`, `honor`, `vivo`, `samsung`, etc.), if reported.
   final String? vendor;
 
-  /// Android SDK_INT when reported by native.
   final int? sdk;
 
   @override
@@ -473,7 +428,6 @@ class LiveSystemStatus {
   );
 }
 
-/// Notification group of one conversation on one host.
 String notifyGroup(HostRef host, String sessionId) => '${host.kind.name}:${host.id}|$sessionId';
 
 class NotifyChannel {
@@ -492,8 +446,6 @@ class NotifyChannel {
     } on MissingPluginException {
       return const NotifySystemStatus.unavailable();
     } on PlatformException {
-      // Android's answer is only ever a stale one; a failure on HarmonyOS or iOS
-      // means it doesn't know, which mustn't read as every switch on.
       return Platform.operatingSystem == 'ohos' || Platform.isIOS
           ? const NotifySystemStatus.unavailable()
           : const NotifySystemStatus();
@@ -502,8 +454,6 @@ class NotifyChannel {
 
   Future<void> show(NotifyPost post) => _call('show', post.toMap(ohos: Platform.operatingSystem == 'ohos'));
 
-  /// An operational return path: report whether the native post was accepted.
-  /// This cannot prove that an OEM actually displayed the notification.
   Future<bool> tryShow(NotifyPost post, {bool Function()? stillCurrent}) async {
     try {
       if (stillCurrent?.call() == false) return false;
@@ -532,9 +482,6 @@ class NotifyChannel {
 
   Future<void> cancelAll() => _call('cancelAll');
 
-  /// The system's permission dialog on HarmonyOS and iOS; true when notifications
-  /// are on afterwards.
-  /// It comes up once: after a refusal only [openSettings] can turn them on.
   Future<bool> requestPermission() async {
     try {
       return await _methods.invokeMethod<bool>('requestPermission') ?? false;
@@ -545,8 +492,6 @@ class NotifyChannel {
     }
   }
 
-  /// Opens the system notification settings; [channel] (`done` / `attention`)
-  /// goes straight to that channel when the app-level switch is on.
   Future<bool> openSettings({String? channel}) async {
     try {
       return await _methods.invokeMethod<bool>('openSettings', {'channel': ?channel}) ?? false;
@@ -557,20 +502,14 @@ class NotifyChannel {
     }
   }
 
-  /// Tells the live activity what to show (see [LivePush]).
   Future<void> live(LivePush push) => _call('live', push.toMap());
 
-  /// Re-offers [push] after returning from system settings, bypassing native caches/dedup.
   Future<void> refreshLive(LivePush push) => _call('live', {...push.toMap(), 'forceRefresh': true});
 
-  /// Refreshes native notification channel names (including `dsh-live`) after a locale change.
   Future<void> refreshChannels({String? locale}) => _call('updateChannels', {'locale': ?locale});
 
-  /// [live] on iOS, with what only iOS draws itself (live_activity_state.dart):
-  /// the pet's still, the theme's colours, the words on the card.
   Future<void> liveWith(LivePush push, Map<String, Object?> extras) => _call('live', {...push.toMap(), ...extras});
 
-  /// 停止 on the Android or iOS live activity: [stop] the conversation, answering whether it did.
   void onLiveStop(Future<bool> Function(String? host, String? sessionId) stop) {
     _methods.setMethodCallHandler((call) async {
       if (call.method != 'liveStop') return null;
@@ -598,7 +537,6 @@ class NotifyChannel {
     }
   }
 
-  /// Opens PUA's 「实时活动」 switch where the system has one, else its notification settings.
   Future<bool> openLiveSettings() async {
     try {
       return await _methods.invokeMethod<bool>('openLiveSettings') ?? false;
@@ -609,9 +547,6 @@ class NotifyChannel {
     }
   }
 
-  /// Taps on our notifications, including the one that launched the app.
-  /// Listen only once [status] reported the native side: activating the
-  /// stream without one reports an error to Flutter.
   Stream<NotifyTap> get taps => _taps
       .receiveBroadcastStream()
       .map(NotifyTap.fromMap)
@@ -619,8 +554,6 @@ class NotifyChannel {
       .cast<NotifyTap>()
       .handleError((Object _) {}, test: (e) => e is MissingPluginException || e is PlatformException);
 
-  /// Approval buttons tapped on our notifications. Same rule as [taps]: listen
-  /// only once [status] reported the native side.
   Stream<NotifyAction> get actions => _actions
       .receiveBroadcastStream()
       .map(NotifyAction.fromMap)
@@ -628,7 +561,6 @@ class NotifyChannel {
       .cast<NotifyAction>()
       .handleError((Object _) {}, test: (e) => e is MissingPluginException || e is PlatformException);
 
-  /// Shows how [action] went on its notification.
   Future<void> completeAction(NotifyAction action, NotifyActionResult result) => _call('actionResult', {
     'group': action.group,
     'key': action.key,
@@ -639,10 +571,6 @@ class NotifyChannel {
   Future<void> _call(String method, [Map<String, Object?>? args]) async {
     try {
       await _methods.invokeMethod<void>(method, args);
-    } on MissingPluginException {
-      // No native side (tests, desktop): nothing to post.
-    } on PlatformException {
-      // A bad post is not worth failing the event loop over.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 }

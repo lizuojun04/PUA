@@ -18,7 +18,6 @@ async function upstream(status: number) {
     if (status === 200) {
       response.end(JSON.stringify({ stargazers_count: 42 }));
     } else {
-      // A fresh Fetch response whose error body has not finished arriving.
       response.write('{"message":"synthetic error');
     }
   });

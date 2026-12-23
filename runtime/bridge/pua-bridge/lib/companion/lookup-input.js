@@ -1,5 +1,3 @@
-// Same batching heuristic as app/lib/companion/companion_context.dart.
-// This estimate is neither exact tokenization nor provider-reported usage.
 export function estimateLookupInputTokens(text) {
   let tenths = 0;
   for (const character of text) {

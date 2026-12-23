@@ -1,5 +1,3 @@
-// Public AVPlayer only. The opener is injected and must use the lazy NativeHost facade.
-// No native DSO is imported or loaded by capabilities/activation.
 import media from '@ohos.multimedia.media';
 import audio from '@ohos.multimedia.audio';
 import fs from '@ohos.file.fs';
@@ -32,7 +30,6 @@ export class OhosClipPlayer {
   async start(root: string, relative: string): Promise<void> {
     if (this.begun) throw new NativeMediaError('busy', '此播放器已经启动过。');
     this.begun = true; this.live = true;
-    // Store the in-flight work before invoking even a synchronous opener hook.
     this.opening = Promise.resolve().then((): Promise<void> => this.acquire(root, relative));
     try { await this.opening; }
     catch (error) {
@@ -50,8 +47,6 @@ export class OhosClipPlayer {
     this.assertLive();
     const previous = playbackLease;
     if (previous !== null && !previous.live) {
-      // A retired Flutter engine cannot retry disposal. Wait for its original
-      // attempt to settle before retrying through the retained physical lease.
       if (previous.closing !== null) { try { await previous.closing; } catch (_) {} }
       this.assertLive();
       if (playbackLease === previous) {
@@ -60,7 +55,6 @@ export class OhosClipPlayer {
       }
       this.assertLive();
     }
-    // Two replacements can both await the old close; only one may acquire.
     if (playbackLease !== null) throw new NativeMediaError('busy', '上一段音频的原生资源尚未释放。');
     playbackLease = this;
     await this.setup(root, relative);
@@ -94,7 +88,6 @@ export class OhosClipPlayer {
         audio.InterruptHint.INTERRUPT_HINT_MUTE].includes(event.hintType)) this.finish('audio.stopped', 'interrupted');
     });
     this.assertLive();
-    // Bound playback to the checked FD range. Never hand a path/URL back to the player.
     player.fdSrc = { fd: this.fd, offset: 0, length: info.size };
   }
 
@@ -130,7 +123,6 @@ export class OhosClipPlayer {
   }
 
   stop(): Promise<void> {
-    // Invalidate every queued state transition before awaiting any allocation or API.
     this.live = false;
     if (this.closing !== null) return this.closing;
     const work = this.release();
@@ -147,7 +139,6 @@ export class OhosClipPlayer {
     if (this.player !== null) {
       const player = this.player;
       await player.release();
-      // Late callbacks remain harmless even if unsubscribe itself fails.
       try { player.off('stateChange'); } catch (_) {}
       try { player.off('error'); } catch (_) {}
       try { player.off('audioInterrupt'); } catch (_) {}

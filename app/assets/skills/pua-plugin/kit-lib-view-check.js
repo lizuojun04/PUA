@@ -1,9 +1,3 @@
-// Twin of the app's plugin-view parser (app/lib/ui/chat/dsh_ui/: dsh_ui_model.dart,
-// dsh_ui_plugin_model.dart, dsh_ui_bind.dart — parseDshUiPluginUncached): the same
-// lenient rules, the same paths (`view.children[2].items[0].action`) and the same
-// words (lib/messages.json is copied from the app's ARB files). When the app's
-// parser changes, change this file the same way; test/parity/ holds the shared
-// cases. Zero dependencies.
 import { readFileSync } from 'node:fs'
 import { initStyles, readStyle, RESERVED_ROLES } from './style-check.js'
 import { CONTROL_TYPES, FIGURE_LIMITS, inputBindings, parseControl } from './controls-check.js'
@@ -12,10 +6,8 @@ import { resolveFormulas } from './formula.js'
 const MESSAGES = JSON.parse(readFileSync(new URL('./messages.json', import.meta.url), 'utf8'))
 const VIEW_SCHEMA = JSON.parse(readFileSync(new URL('../schema/view.schema.json', import.meta.url), 'utf8'))
 
-/** Icon names the app knows (the ui.json whitelist). */
 const ICONS = new Set(VIEW_SCHEMA.$defs.icon.anyOf[0].enum)
 
-// ── limits (DshUiLimits, DshUiProfile) ────────────────────────────────────
 
 const L = {
   nodes: 40, depth: 6, children: 16, series: 6, points: 60, compareItems: 4, compareRows: 8,
@@ -26,7 +18,6 @@ const P = {
   actionArgsBytes: 1024, imageDataBytes: 65536, imageSide: 4096, imagePixels: 4000000,
 }
 
-/** The three plugin budgets (docs/design/native-plugins-views.md §5). */
 export const BUDGETS = Object.freeze({
   toolCard: Object.freeze({ name: 'toolCard', bytes: 8192, nodes: 40, depth: 6, children: 16, text: L.text }),
   panel: Object.freeze({ name: 'panel', bytes: 32768, nodes: 120, depth: 8, children: 32, text: L.text }),
@@ -36,16 +27,7 @@ export const BUDGETS = Object.freeze({
 const MODEL_TYPES = ['stack', 'row', 'text', 'metric', 'chart', 'compare', 'steps', 'callout', 'options', 'confirm']
 const PLUGIN_TYPES = [...MODEL_TYPES, 'list', 'keyValue', 'progress', 'table', 'actions', 'image']
 
-// ── messages ──────────────────────────────────────────────────────────────
 
-/**
- * Internal formatter for the shipped ARB subset: named arguments and plural
- * branches with exact-number selectors plus `other`. The current catalogues
- * contain no offsets, category selectors, # substitution or ICU quoting.
- * It is deliberately not a general MessageFormat implementation. Catalogue
- * tests reject unsupported future syntax instead of silently printing it.
- * Inserted values are appended once and are never reparsed as template text.
- */
 export function formatCatalogMessage(pattern, values) {
   if (/'[{}#]|''|#/.test(pattern)) throw new TypeError('Unsupported catalogue quoting or # substitution')
   let at = 0
@@ -113,9 +95,7 @@ function messages(lang) {
   }
 }
 
-// ── bindings (dsh_ui_bind.dart) ───────────────────────────────────────────
 
-/** A binding that found nothing. */
 const MISSING = Object.freeze({ missing: true })
 const MISSING_TEXT = '—'
 const isMissing = (v) => v === MISSING
@@ -190,7 +170,6 @@ function resolveBindings(value, data, maxDepth = 64) {
   return walk(value, 0)
 }
 
-// ── size and nesting (measureDshUiJson) ───────────────────────────────────
 
 function stringBytes(s, room) {
   if (s.length > room) return s.length + 2
@@ -207,7 +186,6 @@ function stringBytes(s, room) {
   return n
 }
 
-/** Dart's `'$n'` for a JSON number: ints plainly, doubles with a fraction or exponent. */
 function dartNum(n) {
   if (!Number.isFinite(n)) return 'null'
   if (Number.isInteger(n) && Math.abs(n) < 1e21) return String(n)
@@ -247,7 +225,6 @@ export function measureJson(value, maxBytes, maxDepth = 64) {
   return { bytes, overBytes: !ok && !tooDeep, tooDeep, ok: ok }
 }
 
-// ── value formatting (formatDshUiValue) ───────────────────────────────────
 
 function group(digits) {
   const negative = digits.startsWith('-')
@@ -273,7 +250,6 @@ export function formatValue(value) {
   return Math.abs(value) >= 10000 ? group(fixed) : fixed
 }
 
-// ── the parser ────────────────────────────────────────────────────────────
 
 class Ctx {
   constructor(profile, m) {
@@ -301,7 +277,6 @@ class Ctx {
   }
 }
 
-/** A value quoted in a problem: short JSON, never throws (dsh_ui_model.dart `_show`). */
 function show(value) {
   if (isMissing(value)) return MISSING_TEXT
   if (isMap(value)) return '{…}'
@@ -425,7 +400,6 @@ function parseMetric(raw, path, ctx) {
   return node(path, 'metric')
 }
 
-// v2 `metric.trend`: 2–30 finite numbers or nulls, at least two numbers.
 function metricTrend(raw, path, ctx) {
   if (raw === null || raw === undefined || isMissing(raw)) return
   const bad = () => ctx.note(path, ctx.m('plugViewBadTrend', FIGURE_LIMITS.trendPoints))
@@ -468,7 +442,6 @@ function chartValue(value, onBad) {
   return null
 }
 
-/** Dart double.tryParse: a decimal literal (optionally signed, exponent), Infinity, NaN. */
 function dartDouble(s) {
   if (/^[+-]?(\d+\.?\d*([eE][+-]?\d+)?|\.\d+([eE][+-]?\d+)?)$/.test(s)) return Number(s)
   if (/^[+-]?Infinity$/.test(s)) return s.startsWith('-') ? -Infinity : Infinity
@@ -829,7 +802,6 @@ function parseProgress(raw, path, ctx) {
   const max = number(raw.max, `${path}.max`, ctx) ?? 100
   if (max <= 0) ctx.note(`${path}.max`, m('plugViewBadMax'))
   pluginTone(raw.tone, `${path}.tone`, ctx, false)
-  // v2 `shape`: bar (the default) or ring.
   const shape = raw.shape
   if (ctx.version >= 2 && shape !== null && shape !== undefined && !isMissing(shape) && shape !== 'bar' && shape !== 'ring') {
     ctx.note(`${path}.shape`, ctx.m('plugViewStyleInvalid', 'bar / ring'))
@@ -916,7 +888,6 @@ function parseActions(raw, path, ctx) {
 }
 
 const DATA_IMAGE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i
-/** `asset:icons/a.png`: a file in the plugin's `dshGo.assets` directory. */
 const ASSET_REF = /^asset:([A-Za-z0-9_~-][A-Za-z0-9._~-]*(\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*)$/
 const ASSET_EXT = /\.(png|jpe?g|webp|gif)$/i
 
@@ -927,7 +898,6 @@ function parseImage(raw, path, ctx) {
   if (typeof src === 'string' && DATA_IMAGE.test(src)) {
     dataSource(src, at, ctx)
   } else if (typeof src === 'string' && src.length <= 512 && ASSET_REF.test(src) && ASSET_EXT.test(src)) {
-    // the plugin's own image
   } else if (!isMissing(src)) {
     ctx.note(at, m('plugViewBadImageSource'))
   }
@@ -959,7 +929,6 @@ function dataSource(src, path, ctx) {
   if (w <= 0 || h <= 0 || w > P.imageSide || h > P.imageSide || w * h > P.imagePixels) ctx.note(path, m('plugViewImagePixels'))
 }
 
-/** PNG / GIF / JPEG / WebP width and height from the header (dshUiImageSize). */
 export function imageSize(b) {
   const u16be = (i) => (b[i] << 8) | b[i + 1]
   const u16le = (i) => b[i] | (b[i + 1] << 8)
@@ -1008,14 +977,7 @@ export function imageSize(b) {
   return null
 }
 
-// ── entry ─────────────────────────────────────────────────────────────────
 
-/**
- * Check one plugin view like the app parses it.
- * @param {unknown} view decoded JSON (or JSON text)
- * @param {{ budget?: 'toolCard' | 'panel' | 'strip', data?: unknown, lang?: 'zh' | 'en' }} [options]
- * @returns {{ ok: boolean, fatal: boolean, budget: string, issues: { path: string, message: string, kind: 'broken' | 'note' | 'fatal' }[], title: string | null, bytes: number, components: number, placeholders: number, empty: number, truncated: number }}
- */
 export function checkView(view, options = {}) {
   const budget = BUDGETS[options.budget ?? 'panel']
   if (budget === undefined) throw new TypeError(`unknown budget ${options.budget}`)
@@ -1054,7 +1016,6 @@ export function checkView(view, options = {}) {
     bytes: size.bytes,
     ...ctx.counts,
   })
-  // Like the app: a dead root reports only the one problem that killed it.
   if (root.kind === 'placeholder') {
     ctx.issues = [{ ...root.issue, kind: 'fatal' }]
     return result(false, true)
@@ -1070,7 +1031,6 @@ export function checkView(view, options = {}) {
   return out
 }
 
-/** Every binding path in a view (for "a tool card has no data model"). */
 export function bindingsIn(view) {
   const out = []
   const walk = (v, path) => {
@@ -1083,7 +1043,6 @@ export function bindingsIn(view) {
   return out
 }
 
-/** Label a problem the way the app lists it: 「path：message」. */
 export function labeled(issue, lang) {
   return messages(lang)('viewLabeledValue', issue.path, issue.message)
 }

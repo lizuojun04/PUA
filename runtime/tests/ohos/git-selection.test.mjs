@@ -8,8 +8,6 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fixture, executeGit, fixedEnv } from './git-owned-fixture.mjs';
 
-// Native Git is executed only by the unrestricted oracle-recording pass. The
-// strict pass replays the exact observations bound to this test source hash.
 const record = process.env.DSH_GIT_ORACLE === 'record';
 const oraclePath = new URL('./git-selection-native-oracle.json', import.meta.url);
 const sourceSHA = createHash('sha256').update(await fs.readFile(fileURLToPath(import.meta.url))).digest('hex');
@@ -82,7 +80,6 @@ for (const flag of ['-u', '--all']) {
     const directory = join(f.dir, 'nested'); await fs.mkdir(directory);
     await fs.writeFile(join(directory, 'tracked.txt'), 'outer tracked nested file\n');
     await f.run(['add', '--all']); await f.run(['commit', '-m', 'outer descendant']);
-    // The new inner repository must not absorb the already-tracked outer path.
     await nested(f);
     await fs.writeFile(join(f.dir, '.gitignore'), 'nested/\n');
     await stageCompare(f, `tracked-descendant-${flag}`, ['add', flag]);

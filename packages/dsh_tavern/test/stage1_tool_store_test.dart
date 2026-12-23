@@ -480,7 +480,6 @@ void main() {
         'value': {'actual': 'result'},
       });
       expect(h.store.toolWireResult(receipt.executionId), wire);
-      // A second, conflicting completion cannot rewrite a known outcome.
       final duplicate = h.store.finishSPresetToolReceipt(
         receipt.executionId,
         value: 'contradiction',

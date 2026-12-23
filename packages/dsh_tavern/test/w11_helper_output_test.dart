@@ -88,7 +88,6 @@ void main() {
         intermediate ? '  ABC' : '  ABC  ',
       );
       if (intermediate) {
-        // Await an actual event, without advancing the injected clock.
         await generationSignal(generation, firstProgress.future);
         expect(trace.map((row) => row['reads']), everyElement(1));
         await _frame(h, plan, generation, base, 50, ' D  ', '  ABC D  ', reasoning: 's');
@@ -335,8 +334,6 @@ Future<void> _frame(
     ],
   });
   await generationSignal(generation, adopted);
-  // Drain this frame's remaining microtasks before moving the controlled
-  // clock. This is a zero-duration event turn, not wall-clock timing evidence.
   await Future<void>.delayed(Duration.zero);
 }
 
@@ -362,8 +359,6 @@ ScriptJson _outputRegex(String replacement) => {
   'trimStrings': <Object?>[],
 };
 
-/// Delays the returned Future only after the real file rename. Every byte is
-/// written by dart:io; this is an I/O completion barrier, not a persistence fake.
 final class _RenameGate extends IOOverrides {
   bool armed = false;
   final entered = Completer<void>();

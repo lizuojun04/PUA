@@ -129,8 +129,6 @@ void main() {
             choices.complete(chosen);
             await native.request('permission.entered');
           }
-          // The actual page enables mute while choices or native permission is pending.
-          // Both waits are released below; there is no permanent mock RPC.
           call.setMuted(true);
           await firstMute.future.timeout(const Duration(seconds: 10));
           if (duringPermission) {

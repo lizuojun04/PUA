@@ -1,16 +1,3 @@
-// Route-guard regression test against a running `dsh web` that loads the route-probe plugin.
-//
-//   node runtime/tests/route-guard.mjs <base-url> <launch-token> [--guard native|patched|bridge|none] [--expect-unguarded]
-//
-// Checks every registered exact/prefix/upgrade route: no credentials -> rejected by the guard
-// (DSH 0.3's own Connection admission by default; the older patched and bridge guards also mark
-// the rejection with x-pua-guard: reject), browser cookie -> reaches its handler, cross-site Origin /
-// Sec-Fetch-Site and a rebound Host -> rejected even with the cookie. Then the flows the official
-// client, our WebView and the app's Dart client use (index, static assets, plugin bundles,
-// /api/remote.mux) and, when present, the pua-bridge API. --guard bridge expects the bridge's
-// fallback guard (unpatched webserver) instead of the patch, --guard none a bridge with
-// guardRoutes: false on an unpatched webserver (routeGuard must read false); --expect-unguarded inverts the
-// no-credential check to demonstrate the hole on an unpatched build. Node built-ins only.
 import http from "node:http";
 import { randomBytes } from "node:crypto";
 
@@ -23,8 +10,6 @@ const expectUnguarded = flags.includes("--expect-unguarded");
 const expectGuard = flags.includes("--guard") ? flags[flags.indexOf("--guard") + 1] : "native";
 const base = new URL(baseArg);
 const authority = base.host;
-// Routes that authenticate without the browser cookie (launch token / OAuth state), and the ones
-// DSH 0.3 registers as anonymous: device pairing and the Client plugin bundles.
 const OPEN = new Set([
   "exact /connect", "exact /oauth/callback",
   "exact /pairing/request", "exact /pairing/status", "exact /pairing/cancel", "exact /pairing/client.js",
@@ -43,7 +28,7 @@ function request(method, path, { headers = {}, body } = {}) {
       host: base.hostname, port: base.port, method, path,
       headers: { host: authority, ...headers, ...(body ? { "content-length": Buffer.byteLength(body) } : {}) },
     }, (res) => {
-      if (String(res.headers["content-type"]).startsWith("text/event-stream")) {   // a live stream never ends
+      if (String(res.headers["content-type"]).startsWith("text/event-stream")) {
         resolve({ status: res.statusCode, headers: res.headers, body: "" });
         res.destroy();
         return;
@@ -59,7 +44,6 @@ function request(method, path, { headers = {}, body } = {}) {
   });
 }
 
-/** Raw upgrade request; resolves with the status code and whether the guard answered. */
 function upgrade(path, headers = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request({
@@ -82,7 +66,6 @@ function upgrade(path, headers = {}) {
 }
 
 const guarded = (r) => r.headers["x-pua-guard"] === "reject";
-// Native admission answers with the status alone; the older guards also mark the response.
 const rejected = (r, status) => r.status === status && (expectGuard === "native" || guarded(r));
 const upgradeRejected = (r, status) => r.status === status && (expectGuard === "native" || r.guard);
 const probePath = (kind, path) => (kind === "prefix" ? `${path}/pua-probe` : path);

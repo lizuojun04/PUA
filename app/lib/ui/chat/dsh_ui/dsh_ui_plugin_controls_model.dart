@@ -1,4 +1,3 @@
-// View v2 inputs and structured content. This is data, never executable code.
 part of 'dsh_ui_model.dart';
 
 const dshUiPluginInputTypes = [
@@ -44,17 +43,13 @@ abstract final class DshUiControlLimits {
   static const codeLength = 8000;
   static const valueBytes = 4096;
 
-  /// `gallery`: pictures in a panel / in a tool card.
   static const gallery = 24;
   static const galleryCard = 8;
 
-  /// `metric.trend`: points.
   static const trendPoints = 30;
   static const patterns = ['email', 'integer', 'decimal', 'alphanumeric', 'slug'];
 }
 
-/// Writable paths are deliberately narrower than read bindings. No array
-/// allocation, empty segments, prototype names or access to another model.
 List<String>? dshUiInputPath(Object? raw) {
   if (raw is! String || raw.length > 256 || !raw.startsWith('data.')) {
     return null;
@@ -68,8 +63,6 @@ List<String>? dshUiInputPath(Object? raw) {
   return List.unmodifiable(parts);
 }
 
-/// Adds a value read for each writable binding before the ordinary resolver.
-/// Only template nodes are walked; bound data is never interpreted as a view.
 Object? dshUiInputBindings(Object? value, {int depth = 0}) {
   if (depth > DshUiProfile.jsonNesting) return dshUiMissing;
   if (value is List) {
@@ -91,8 +84,6 @@ final class DshUiInputChoice {
   final String value;
 }
 
-/// One input. The local controller owns drafts; [value] is the current model
-/// value after bindings, with a safe fallback if the host has not sent it yet.
 final class DshUiInput extends DshUiNode {
   const DshUiInput({
     required super.path,
@@ -124,10 +115,8 @@ final class DshUiInput extends DshUiNode {
   final String kind;
   final String label;
 
-  /// Inside a `form`: a live card locks it once the form can no longer be sent.
   final bool inForm;
 
-  /// Written around a number's value (`¥` 5,000 / 20 `%`); live cards only.
   final String? prefix;
   final String? unit;
   final String? bind;
@@ -244,7 +233,6 @@ DateTime? dshUiInputDate(Object? value) {
   return h < 24 && m < 60 ? (h, m) : null;
 }
 
-/// Named, bounded patterns only: plugins cannot provide a regular expression.
 bool dshUiInputMatches(String pattern, String text) {
   if (text.length > DshUiControlLimits.textLength * 2) return false;
   return switch (pattern) {
@@ -303,44 +291,33 @@ final class DshUiControlContainer extends DshUiNode {
   }
 }
 
-/// `emptyState` (v2): an icon, a title, one line, at most one button.
 final class DshUiEmptyState extends DshUiNode {
   const DshUiEmptyState({required super.path, required this.title, this.icon, this.message, this.actions});
 
   final String title;
 
-  /// A plugin icon name; null draws the generic glyph.
   final String? icon;
   final String? message;
 
-  /// The one button, as a one-item `actions` (it hides like one when the
-  /// view can't be tapped).
   final DshUiActions? actions;
 }
 
-/// One picture of a `gallery`.
 final class DshUiGalleryItem {
   const DshUiGalleryItem({required this.image, this.caption, this.action});
 
-  /// Source and alt text, checked like an `image`.
   final DshUiImage image;
   final String? caption;
 
-  /// A tap goes to the plugin; without one it opens the viewer.
   final DshUiAction? action;
 }
 
-/// `gallery` (v2): equal cells in 2–4 columns; a tap opens the app's viewer
-/// for the whole set (or invokes the cell's action).
 final class DshUiGallery extends DshUiNode {
   const DshUiGallery({required super.path, required this.items, this.columns, this.aspect = 1, super.truncation});
 
   final List<DshUiGalleryItem> items;
 
-  /// Asked for (2–4); null lets the width decide.
   final int? columns;
 
-  /// Width / height of every cell (0.5–2).
   final double aspect;
 }
 
@@ -673,7 +650,6 @@ DshUiNode _pluginInput(String kind, Map<String, Object?> raw, String path, _Ctx 
     range: range,
     options: List.unmodifiable(choices),
     pattern: rawPattern as String?,
-    // A live card has nobody to tell: its edits stay on the phone.
     onChange: ctx.p.chat ? null : _pluginAction(raw['onChange'], '$path.onChange', ctx),
     minDate: minDate,
     maxDate: maxDate,
@@ -724,7 +700,6 @@ DshUiNode _pluginControlContainer(String kind, Map<String, Object?> raw, String 
         ctx.note('$path.items[$i].label', appL10n.viewUiExpectedString);
         continue;
       }
-      // A section header is a visible component and counts against the budget.
       ctx.nodes++;
       sections.add(
         DshUiControlSection(
@@ -737,7 +712,6 @@ DshUiNode _pluginControlContainer(String kind, Map<String, Object?> raw, String 
     sections.add(DshUiControlSection('', children(raw['children'], '$path.children', depth + 1)));
   }
   ctx.inForm = wasInForm;
-  // A live card's form always answers in the chat; its `submit` is optional.
   final submit = kind != 'form'
       ? null
       : ctx.p.chat
@@ -765,8 +739,6 @@ DshUiNode _pluginControlContainer(String kind, Map<String, Object?> raw, String 
 
 final _unitWord = RegExp(r'^[A-Za-z\u4e00-\u9fff]');
 
-/// A number input's value as the card writes it: `¥5,000`, `20%`, `14 m`.
-/// A word unit gets a space; a sign (`%`, `°`) sits against the number.
 String dshUiInputShown(DshUiInput input, String number) {
   final unit = input.unit;
   final suffix = unit == null || unit.isEmpty ? '' : (_unitWord.hasMatch(unit) ? ' $unit' : unit);

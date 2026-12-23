@@ -128,8 +128,6 @@ void main() {
     expect(container.read(drawerViewProvider).folders, isEmpty);
     expect(folder.completed, isFalse);
 
-    // The old request can return during the bar's exit animation, without
-    // another fast user gesture or a second deletion operation.
     host.archiveReply.complete(const RpcError(DshRemoteException('fixture/archive-denied', 'denied')));
     await tester.pumpAndSettle();
     expect(archive.completed, isTrue);
@@ -152,8 +150,6 @@ void main() {
     final folder = await _deleteFolder(tester, context);
     expect(write.requested, isTrue);
     await tester.pumpAndSettle();
-    // Preference persistence can finish while the next real menu is open.
-    // Its completion puts up the folder notice just before the archive tap.
     await tester.longPress(find.widgetWithText(SessionTile, 'Archive A'));
     await tester.pumpAndSettle();
     write.reply.complete();
@@ -179,8 +175,6 @@ void main() {
     final folder = await _deleteFolder(tester, context);
     await tester.pump();
     final bar = tester.widget<SnackBar>(find.byType(SnackBar));
-    // Start the window clock when the entrance actually completes, rather
-    // than at its last interpolated frame (value 1 can still be forward).
     for (var frame = 0; frame < 30 && bar.animation!.status != AnimationStatus.completed; frame++) {
       await tester.pump(const Duration(milliseconds: 10));
     }

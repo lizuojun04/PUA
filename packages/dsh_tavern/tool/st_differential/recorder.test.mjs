@@ -12,8 +12,6 @@ test('origin-form double slash from native ST DeepSeek reaches the active fixtur
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-st-native-route-'));
   const recorder = await createRecorder({ outputDirectory: directory, fixtures: [{ id: 'native' }], port: 0, log: () => {} });
   const raw = '{ "messages": [{"role":"user","content":"海🐳"}], "stream": true }';
-  // HTTP options.path is the actual request-target. Do not resolve this string
-  // with URL(relative, base), which would reproduce the old test blind spot.
   const sendRawTarget = () => new Promise((resolve, reject) => {
     const request = http.request({ hostname: '127.0.0.1', port: Number(new URL(recorder.url).port),
       method: 'POST', path: '//chat/completions',

@@ -1,5 +1,3 @@
-//! Bounded CoreDevice ABI. A successful HID result means transport dispatch,
-//! never proof that the foreground application has processed an input.
 use std::ffi::{CString, c_char};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -32,8 +30,6 @@ const HID: &str = "com.apple.coredevice.hid.universalhidservice";
 const INDIGO: &str = "com.apple.coredevice.hid.indigo";
 const DISPLAY: &str = "com.apple.coredevice.displayservice";
 const DVT: &str = "com.apple.instruments.dtservicehub";
-// These establish the developer image's base services. Screenshot/input
-// support is probed separately: older images expose DVT rather than SCREEN.
 const CORE_REQUIRED: &[&str] = &[APPS, ORIENTATION];
 
 const STARTING: u8 = 0;
@@ -161,9 +157,6 @@ fn application_catalog(apps: impl IntoIterator<Item = (String, String)>) -> Resu
     let mut output = Vec::new();
     for (index, (name, id)) in apps.into_iter().enumerate() {
         if index >= 4096 { return Err(LIMIT); }
-        // Device inventories can contain non-launchable entries. One invalid
-        // identifier must not hide every valid app, and must not be offered as
-        // a launch target. Retain Swift's independent per-entry validation.
         if !bundle_id(&id) || name.is_empty() || name.len() > 512 || name.chars().any(char::is_control) { continue; }
         output.push(json!({"name": name, "id": id}));
     }
@@ -199,8 +192,6 @@ impl Input {
         }
     }
     fn timeout(&self) -> Duration {
-        // Explicit prepareInput negotiates the owned audio/video gate. ASCII
-        // also has a longer, still bounded deadline for its validated sequence.
         Duration::from_secs(if matches!(self, Self::PrepareInput) || self.frame_id().is_some() { 90 } else { 30 })
     }
 }
@@ -214,7 +205,6 @@ pub(crate) struct Control {
 }
 impl Control {
     pub(crate) fn stop_accepting(&self) {
-        // The caller holds OWNER, so this transition is atomic with acceptance.
         if self.phase.load(Ordering::Acquire) < STOPPING {
             self.phase.store(STOPPING, Ordering::Release);
         }
@@ -244,8 +234,6 @@ impl Responder {
 }
 impl Drop for Responder {
     fn drop(&mut self) {
-        // Also covers a panic while a request future or the receiver is dropped.
-        // Unknown teardown is never reported as a safe completion.
         if self.armed {
             stop_accepting(self.handle, &self.control);
             self.failure(INTERNAL_FAILURE, false, false);
@@ -277,10 +265,6 @@ impl Drop for PendingRequest {
             std::mem::replace(&mut *state, RequestState::Closed)
         };
         self.gate.changed.notify_all();
-        // Before admission this contains no Responder, including when try_send
-        // drops its argument on the calling thread. After admission only the
-        // receiver owns this placeholder; its worker drops the unique responder
-        // outside both locks, before it can emit the owner terminal event.
         drop(previous);
     }
 }
@@ -304,7 +288,7 @@ fn ddi_ready_event(freshly_mounted: bool) -> (i32, Value) {
 }
 fn emit_event(callback: EventCallback, handle: u64, run_id: &str, kind: i32, metadata: Value) {
     let payload = metadata.to_string();
-    if payload.len() > MAX_JSON { return; } // Every event field is bounded/static.
+    if payload.len() > MAX_JSON { return; }
     if let (Ok(run), Ok(payload)) = (CString::new(run_id), CString::new(payload)) {
         callback(handle, run.as_ptr(), kind, payload.as_ptr());
     }
@@ -315,15 +299,12 @@ fn emit_result(callback: ResultCallback, handle: u64, id: u64, status: i32, meta
         let acted = metadata.get("mayHaveActed").and_then(Value::as_bool).unwrap_or(true);
         (if acted { 3 } else { 1 }, failure_metadata(LIMIT, acted, false).to_string(), &[][..])
     } else { (status, payload, bytes) };
-    // JSON escapes control characters and therefore contains no interior NUL.
     if let Ok(payload) = CString::new(payload) {
         callback(handle, id, status, payload.as_ptr(),
             if bytes.is_empty() { std::ptr::null() } else { bytes.as_ptr() }, bytes.len());
     }
 }
 
-/// New length-delimited ABI. Pointers must describe readable/writable memory for
-/// their supplied lengths; this cannot be verified by a C ABI implementation.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn dsh_phone_core_start(
     config_json: *const u8, config_len: usize, callback: Option<EventCallback>, handle_out: *mut u64,
@@ -341,8 +322,6 @@ pub unsafe extern "C" fn dsh_phone_core_start(
     if admitted { 0 } else { result.unwrap_or(INTERNAL) }
 }
 
-/// Config contains no pairing fields. Both caller buffers expire at return;
-/// only the validated typed pairing record reaches the unchanged worker path.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn dsh_phone_core_start_bytes(
     config_json: *const u8, config_len: usize, pairing_plist: *const u8, pairing_len: usize,
@@ -368,8 +347,6 @@ pub unsafe extern "C" fn dsh_phone_core_start_bytes(
 unsafe fn start_core(config: Config, callback: EventCallback, handle_out: *mut u64, admitted: &mut bool) -> i32 {
     let Ok(mut slot) = owner().lock() else { return INTERNAL; };
     if slot.is_some() { return BUSY; }
-    // This guard outlives the critical catch, including panic-payload disposal.
-    // The spawned worker waits for its matching published owner before any I/O.
     let result = ffi::catch(|| {
         let Some(handle) = next_handle() else { return INTERNAL; };
         let (stop, stopped) = watch::channel(false);
@@ -387,7 +364,6 @@ unsafe fn start_core(config: Config, callback: EventCallback, handle_out: *mut u
                     Ok(runtime) => runtime,
                     Err(_) => return Completion::failed(INTERNAL_FAILURE, true),
                 };
-                // All local transport tasks drop before the terminal event.
                 runtime.block_on(run(config, callback, handle, control.clone(), stopped, cancelled_request, receiver))
             }).unwrap_or_else(|_| Completion::failed(STOP_UNCONFIRMED, false));
             if outcome.run_id.is_empty() { outcome.run_id = run_id; }
@@ -446,20 +422,10 @@ fn admit_request(handle: u64, request_id: u64, input: Input, callback: ResultCal
 }
 
 fn commit_request(gate: &RequestGate, control: &Control, mut request: Request, queued: bool, admitted: &mut bool) {
-    // OWNER is held by the caller, and this gate guard stays outside the
-    // critical catch. The receiver cannot act before publication is resolved.
     let mut state = gate.state.lock().unwrap_or_else(|error| error.into_inner());
-    // A Tokio sender can acquire its permit before receiver close/drain, then
-    // push after that drain. A Pending placeholder alone does not prove that
-    // a receiver can still own it. Do not publish an armed Request into such
-    // an orphaned channel: it would also retain Request -> Control -> Sender.
-    // If close instead races after this check, our already-enqueued placeholder
-    // is owned by the receiver/drain, which waits on this gate before dropping
-    // the unique responder. That accepted completion stays on the worker.
     if queued && matches!(*state, RequestState::Pending) && !control.requests.is_closed() {
         let _ = ffi::catch(|| {
             #[cfg(test)] ffi::testing::at("request_pre_commit");
-            // Only infallible scalar stores and moves in this commit group.
             let request_id = request.response.id;
             request.response.armed = true;
             control.last.store(request_id, Ordering::Release);
@@ -581,9 +547,6 @@ async fn run(mut config: Config, callback: EventCallback, handle: u64, control: 
             return completion;
         }
     };
-    // Report ddiMounted both when this run mounted the image and when it reused
-    // an image already mounted on the device (e.g. persistent iOS 26.4+/27 Cryptex
-    // or another tool's mount).
     let (kind, event) = ddi_ready_event(freshly_mounted);
     emit_event(callback, handle, &config.run_id, kind, event);
     let mut session = Session::new(tunnel);
@@ -652,9 +615,6 @@ impl Payload {
         Self { metadata: json!({"outcome":"dispatched","mayHaveActed":true,"cleanupConfirmed":true}), bytes: Vec::new() }
     }
 }
-// Rust 1.99.1's Apple Instant uses CLOCK_UPTIME_RAW, which excludes system
-// sleep. Approval age instead uses an explicitly sleep-inclusive clock. These
-// functions do not change Tokio/Instant scheduling or request timeout behavior.
 #[cfg(any(target_vendor = "apple", test))]
 fn mach_ticks_to_ns(ticks: u64, numer: u32, denom: u32) -> Option<u64> {
     if numer == 0 || denom == 0 { return None; }
@@ -670,13 +630,11 @@ fn timespec_to_ns(seconds: i64, nanoseconds: i64) -> Option<u64> {
 
 #[cfg(target_vendor = "apple")]
 unsafe extern "C" {
-    // <mach/mach_time.h>: uint64_t, available since iOS 10.0/macOS 10.12.
-    // Pinned libc declares timebase_info but not mach_continuous_time.
     fn mach_continuous_time() -> u64;
 }
 
 #[cfg(target_vendor = "apple")]
-#[allow(deprecated)] // Existing pinned libc's Mach timebase ABI; no new crate.
+#[allow(deprecated)]
 fn continuous_now_ns() -> Option<u64> {
     let mut info = libc::mach_timebase_info { numer: 0, denom: 0 };
     if unsafe { libc::mach_timebase_info(&mut info) } != 0 { return None; }
@@ -726,7 +684,6 @@ impl Session {
     async fn confirm_frame(&mut self, frame: &Frame, id: &str) -> Result<(), Failure> {
         if !frame.matches(id, continuous_now_ns()) { return Err(FRAME); }
         let orientation = self.orientation().await?;
-        // A slow read-only RPC must not extend the approval's lifetime.
         if !frame.matches(id, continuous_now_ns()) { return Err(FRAME); }
         if orientation != frame.orientation { return Err(ORIENTATION_CHANGED); }
         Ok(())
@@ -760,9 +717,6 @@ impl Session {
     async fn execute(&mut self, input: &Input, acted: &AtomicBool) -> Result<Payload, Failure> {
         match input {
             Input::PrepareInput => {
-                // Swift invokes this only after a real native confirmation of
-                // screen/control sharing. It is never an MCP/raw HID tool and
-                // never part of a settings check or a DDI mount probe.
                 self.frame = None;
                 self.media.prepare(&mut self.tunnel, acted).await?;
                 let changed = acted.load(Ordering::Acquire);
@@ -785,16 +739,10 @@ impl Session {
             }
             _ => {}
         }
-        // Consume a frame before any input preparation. Even a rejected/expired
-        // action requires a new screenshot and a fresh approval upstairs.
         let frame = self.frame.take().ok_or(FRAME)?;
         self.confirm_frame(&frame, input.frame_id().ok_or(FRAME)?).await?;
         require_touch_orientation(input, frame.orientation)?;
-        // Input never starts media implicitly. Its approved screenshot must
-        // have been captured after the explicit preparation operation.
         self.media.check_active(&mut self.tunnel).await?;
-        // Read-only checks cannot extend a frame's lifetime; check again
-        // immediately before creating any input resource or sending a report.
         self.confirm_frame(&frame, input.frame_id().unwrap()).await?;
         match input {
             Input::Tap { x, y, duration_ms, .. } => {
@@ -843,7 +791,6 @@ impl Session {
                 self.remove_keyboard().await?;
             }
             Input::Ascii { text, replace, .. } => {
-                // parse() validated the complete string before this first send.
                 self.create_keyboard(acted, &frame, input.frame_id().unwrap()).await?;
                 self.confirm_frame(&frame, input.frame_id().unwrap()).await?;
                 if *replace { self.keystroke(0x04, false, true, acted).await?; }
@@ -900,10 +847,7 @@ impl Session {
     async fn create_keyboard(&mut self, acted: &AtomicBool, frame: &Frame, id: &str) -> Result<(), Failure> {
         let mut client = UniversalHidServiceClient::connect_rsd(&mut self.tunnel.adapter, &mut self.tunnel.handshake).await.map_err(|_| SERVICE)?;
         self.confirm_frame(frame, id).await?;
-        // If cancellation loses the allocated identity, never guess which
-        // keyboard to remove. Poison the owner rather than remove another one.
         self.keyboard_unknown = true;
-        // Registering a virtual keyboard is itself a device-side mutation.
         acted.store(true, Ordering::Release);
         let service = client.create_main_keyboard().await.map_err(|_| SERVICE)?;
         self.keyboard = Some(KeyboardLease { client, service });
@@ -945,8 +889,6 @@ impl Session {
     }
     async fn cleanup(&mut self) -> bool {
         self.frame = None;
-        // Each owned resource gets a bounded cleanup attempt, even if a previous
-        // one failed. A lost create response has no safe guessed identifier.
         let touch = tokio::time::timeout(Duration::from_secs(5), self.release_touch()).await.is_ok_and(|r| r.is_ok());
         let home = tokio::time::timeout(Duration::from_secs(5), self.release_home()).await.is_ok_and(|r| r.is_ok());
         let keyboard = tokio::time::timeout(Duration::from_secs(5), self.remove_keyboard()).await.is_ok_and(|r| r.is_ok());
@@ -955,8 +897,6 @@ impl Session {
     }
 }
 fn require_touch_orientation(input: &Input, orientation: u8) -> Result<(), Failure> {
-    // The fixed source establishes the report range, not a proven PNG-to-HID
-    // rotation mapping. Do not invent a transform for other orientations.
     if matches!(input, Input::Tap { .. } | Input::Swipe { .. }) && orientation != 1 {
         Err(TOUCH_ORIENTATION)
     } else { Ok(()) }
@@ -992,8 +932,6 @@ fn png_dimensions(bytes: &[u8]) -> Result<(u32, u32), Failure> {
     let width = u32::from_be_bytes(bytes[16..20].try_into().map_err(|_| PROTOCOL)?);
     let height = u32::from_be_bytes(bytes[20..24].try_into().map_err(|_| PROTOCOL)?);
     if width == 0 || height == 0 || width > 8192 || height > 8192 || (width as u64 * height as u64) > 33_554_432 { return Err(LIMIT); }
-    // Native exposes the PNG's actual IHDR dimensions; Swift independently
-    // decodes the complete PNG and compares those dimensions before displaying.
     Ok((width, height))
 }
 fn png_crc32(bytes: &[u8]) -> u32 {
@@ -1255,7 +1193,6 @@ mod tests {
         FFI_CALLBACKS.lock().unwrap().clear();
     }
     fn finish_fixture(handle: u64, control: &Control) {
-        // Synthetic owner only: there has never been a Session or transport.
         finish(handle, ffi_terminal, control, Completion {
             run_id: RUN_ID.into(), error: None, stopped: true, cleanup: true,
         });
@@ -1449,11 +1386,8 @@ mod tests {
         });
         let weak_gate = Arc::downgrade(&gate);
         let slot = owner().lock().unwrap();
-        // Use the locked Tokio API's real legal order. try_send uses the same
-        // acquire-then-push operations, but cannot be paused between them from
-        // a public caller. This is not a fabricated "send failed" return.
         let permit = control.requests.try_reserve().unwrap();
-        drop(received); // Close and drain before the acquired permit publishes.
+        drop(received);
         assert!(control.requests.is_closed());
         permit.send(PendingRequest { gate: gate.clone() });
         assert!(matches!(*gate.state.lock().unwrap(), RequestState::Pending));
@@ -1493,8 +1427,6 @@ mod tests {
             command.recv_timeout(Duration::from_secs(5)).unwrap();
             received.close();
             closed.send(()).unwrap();
-            // The already-pushed placeholder is owned by this drain. Its Drop
-            // waits for the caller's outer gate guard instead of losing Ready.
             drop(received);
             finish_fixture(707, &worker_control);
             finished.send(()).unwrap();
@@ -1572,8 +1504,6 @@ mod tests {
         assert!(!frame.matches(RUN_ID, Some(now)));
         assert!(!frame.matches(FRAME_ID, Some(now - 1)));
         assert!(!frame.matches(FRAME_ID, None));
-        // Inject a continuous timeline with two awake seconds and sixty asleep
-        // seconds. This tests elapsed-time logic, not a real device suspension.
         assert!(!frame.matches(FRAME_ID, Some(now + 2_000_000_000 + 60_000_000_000)));
         assert_eq!(normalized(0.0), 0); assert_eq!(normalized(1.0), 65535); assert_eq!(normalized(0.5), 32768);
         let tap = Input::parse(json!({"op":"tap","x":0.5,"y":0.5,"nativeFrameId":FRAME_ID}).to_string().as_bytes()).unwrap();

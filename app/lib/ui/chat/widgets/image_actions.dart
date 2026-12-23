@@ -1,6 +1,3 @@
-// Pictures in a conversation. Long-press one for 「保存到相册」 / 「分享」; the
-// full-screen viewer has the same save key.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,11 +15,8 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'message_menu.dart';
 
-/// Reads the bytes of the picture to save or share (as stored where it can:
-/// a re-encode only when nothing else is at hand).
 typedef ImageBytes = Future<Uint8List> Function();
 
-/// The toast for a picture that did not reach the gallery.
 String gallerySaveErrorText(String code) => switch (code) {
   'permission' => wordsForIos ? appL10n.iosPhotosDenied : appL10n.chatImageStorageDenied,
   'unsupported' => appL10n.chatImageCannotSave,
@@ -30,9 +24,6 @@ String gallerySaveErrorText(String code) => switch (code) {
   _ => appL10n.chatImageSaveFailed,
 };
 
-/// 「保存到相册」: reads the picture with [load], puts it in the gallery's
-/// DSH album as [name] and says so (「已保存到相册」). Refused storage offers
-/// 「去设置」. True once saved.
 Future<bool> saveImageToGallery(BuildContext context, ImageBytes load, {String? name}) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -65,8 +56,6 @@ Future<bool> saveImageToGallery(BuildContext context, ImageBytes load, {String? 
   return false;
 }
 
-/// 「分享」 a picture: the Android share sheet with it as a file named
-/// [name].
 Future<void> shareImageFile(BuildContext context, ImageBytes load, {String? name}) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -84,8 +73,6 @@ Future<void> shareImageFile(BuildContext context, ImageBytes load, {String? name
   }
 }
 
-/// Long-press on a picture in a message: its menu, then the chosen action.
-/// [image] is the thumbnail to show; [load] gives the bytes to keep.
 Future<void> showImageActions(
   BuildContext context, {
   required ImageProvider image,
@@ -102,16 +89,12 @@ Future<void> showImageActions(
   }
 }
 
-/// The image viewer's 「保存到相册」 key: a glass round key, the same size as
-/// the viewer's close key opposite it, that shows a tick for a moment once
-/// the picture is saved.
 class GallerySaveButton extends StatefulWidget {
   const GallerySaveButton({super.key, required this.load, this.name, this.grouped = true});
 
   final ImageBytes load;
   final String? name;
 
-  /// As [GlassIconButton.grouped]: match the key it sits opposite.
   final bool grouped;
 
   @override

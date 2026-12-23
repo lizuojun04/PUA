@@ -1,6 +1,5 @@
 part of 'state_engine.dart';
 
-/// Inert proposal text. data is never parsed as JSON, an expression or an op.
 class CardEventProposal {
   const CardEventProposal({
     required this.eventId,
@@ -23,8 +22,6 @@ class CardEventProposal {
   };
 }
 
-/// Detached admission. The host authenticates persisted capability, source
-/// and branch; pure settlement rechecks its fingerprint, handler ids and ledger.
 class CardEventInvocation {
   CardEventInvocation({
     required this.definition,
@@ -103,7 +100,6 @@ class CardEventInvocation {
           stateActionAllowed == other.stateActionAllowed);
 }
 
-/// Reading does not evaluate conditions, consume proposals or create runtime.
 class CardEventSnapshot {
   CardEventSnapshot._({
     required this.defined,
@@ -152,9 +148,6 @@ class CardEventSnapshot {
   };
 }
 
-/// Candidate only. effects is the event subset already present in the combined
-/// StateResult.effects. The host assigns effectId and queues {id, text}; pure
-/// settlement preserves existing pendingPrompts and never inserts a prompt.
 class CardEventResult {
   CardEventResult._({
     required this.valid,
@@ -176,7 +169,6 @@ class CardEventResult {
   final bool runtimeExists;
   final bool packRuntimeExists;
 
-  /// True only when this candidate creates a previously absent ledger.
   final bool initialized;
   final bool changed;
   final Object? _runtime;
@@ -210,8 +202,6 @@ class StateEventFinishResult {
   Map<String, Object?> toJson() => {'state': state.toJson(), 'events': events.toJson()};
 }
 
-/// Compiles extensions.dshgo.director.eventRules without evaluating anything.
-/// [version] is the enclosing dshgo.v, separate from the registry's own v.
 class CardEventDefinition {
   CardEventDefinition.parse(Object? rawRegistry, {Object? version = 1})
     : _raw = _eventCopy(rawRegistry),
@@ -454,7 +444,6 @@ class _EventHandler {
   bool get hasState => actions.any((action) => action['type'] == 'state');
 }
 
-// Uses the same literal action wire format as ordinary card-state rules.
 bool _eventActionValid(_Json action) {
   if (!_finiteJson(action)) {
     return false;
@@ -488,9 +477,6 @@ Object? _eventCopy(Object? value) {
   return value;
 }
 
-// Audit markers are deliberately not an identity representation: a legal
-// object {nonJsonNumber: 'NaN'} must differ from an actual rejected NaN.
-// Every node is tagged, so no literal JSON annotation can impersonate a tag.
 Object? _eventIdentity(Object? value) {
   if (value == null) {
     return ['null'];
@@ -519,8 +505,6 @@ Object? _eventIdentity(Object? value) {
   return ['non-json-object', value.runtimeType.toString()];
 }
 
-// Sealing compares the detached original values, not a digest or a lossy audit
-// copy. Unsupported host objects are equal only by identity; no custom == runs.
 bool _eventEqual(Object? left, Object? right) {
   if (identical(left, right)) {
     return true;
@@ -633,9 +617,6 @@ List<_Json> _eventRuntimeIssues(bool exists, Object? runtime) {
   return [];
 }
 
-/// Runs effect-only handlers against detached, read-only [conditionState].
-/// Without a state schema the host passes null. No state session, schema,
-/// derivation or ordinary rule pass is created; mixed state handlers stay pending.
 CardEventResult settleCardEventsEffectsOnly(CardEventInvocation invocation, {Object? conditionState}) =>
     _CardEventSettlement(invocation, conditionState: conditionState).run();
 

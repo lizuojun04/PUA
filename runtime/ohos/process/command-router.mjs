@@ -8,8 +8,6 @@ const virtualCommands = new Set(['bash', 'sh', 'rg', 'git', 'node']);
 const accepts = (backend, policy) => Array.isArray(backend?.capabilities?.confinement)
   && backend.capabilities.confinement.includes(policy.mode) && typeof backend.prepare === 'function';
 
-// Only the application owner installs backends. Neither argv nor env can enable one.
-// A Linux factory receives this router's own roots: they are what its guest may mount.
 export class CommandRouter {
   closed = false;
   #disposePromise;
@@ -77,15 +75,11 @@ export class CommandRouter {
       const results = await Promise.allSettled([...new Set([this.pluginNode, this.nativePython, this.linux].filter(Boolean))].map(x => x.dispose()));
       const errors = results.filter(x => x.status === 'rejected').map(x => x.reason);
       if (errors.length) throw new AggregateError(errors, '命令后端资源未全部关闭');
-      // The virtual owner may remove its private temporary root only after
-      // every other provider sharing that root has really finished.
       await this.virtual.dispose();
     })();
   }
 }
 
-// Each Cordis effect owns its registration. Context-bound facades dispatch
-// directly to their router; this compatibility entry requires one live owner.
 const bindings = new Map();
 export function bindPluginCommands(runtime) {
   const ticket = {};

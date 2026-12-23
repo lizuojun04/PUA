@@ -94,9 +94,6 @@ void main() {
         diagnose: e.diagnose,
       );
       if (row['returned'] == 'array') {
-        // runPostScript accepts ['A']; the native PromptSegment boundary is
-        // typed to message objects. Do not claim this downstream difference
-        // is the source's script diagnostic/backup behavior.
         await expectLater(operation, throwsA(isA<TypeError>()));
       } else {
         expect((await operation).map((segment) => segment.message).toList(), row['result']);

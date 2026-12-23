@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
 
-/// One editor save owns only schedule questions from its destination session.
-/// Closing this scope rejects pending requests; it can never authorize them.
 class ScheduleAuthorization {
   ScheduleAuthorization(this.client, {this._sessionId, this.onChanged});
 
@@ -20,8 +18,6 @@ class ScheduleAuthorization {
   List<UserQuestionRequest> get requests => List.unmodifiable(_requests.values);
 
   Future<void> start({Duration timeout = const Duration(seconds: 15)}) async {
-    // Subscribe before ready/replay and before issuing any saving RPC. The
-    // broadcast stream does not replay, but the mux records pending requests.
     _events = client.hostEvents.listen(_event);
     _states = client.mux.states.listen((state) {
       if (state != DshConnectionState.connected && _requests.isNotEmpty) {
@@ -120,8 +116,6 @@ class ScheduleAuthorization {
     unawaited(_events?.cancel());
     unawaited(_states?.cancel());
     onChanged = null;
-    // Revoke local authority first; cancel only on the original client. A
-    // failed/disconnected cancellation is still bounded by the Host timeout.
     for (final request in pending) {
       unawaited(client.rejectQuestion(request).catchError((Object _) {}));
     }

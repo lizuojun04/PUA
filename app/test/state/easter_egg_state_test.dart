@@ -1,4 +1,3 @@
-
 import 'package:dsh_app/state/easter_egg_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +23,6 @@ void main() {
     expect(state.unlockedBadgeWireIds, ['chimney_knocker']);
 
 
-    // Persists cleanly across a fresh container (with deterministic daytime clock).
     await Future<void>.delayed(Duration.zero);
     final nextContainer = ProviderContainer(
       overrides: [easterEggClockProvider.overrideWithValue(() => daytime)],
@@ -43,11 +41,9 @@ void main() {
     final notifier = container.read(easterEggProvider.notifier);
     await notifier.ready;
 
-    // Tapping chimneys.ai before finding the secret door remembers the visit without unlocking early.
     expect(notifier.markHorizonVisited(now: DateTime(2026, 12, 7, 1, 15)), isFalse);
     expect(container.read(easterEggProvider).isUnlocked, isFalse);
 
-    // Unlocking during 00:00–04:59 lights chimney_knocker + night_watch + horizon_voyager together.
     final lateNight = DateTime(2026, 12, 7, 2, 10);
     final res = notifier.unlockFromKnocks(now: lateNight);
     expect(
@@ -78,7 +74,6 @@ void main() {
     final notifier = container.read(easterEggProvider.notifier);
     await notifier.ready;
 
-    // Creator has never knocked 10 times and has not verified Star yet.
     notifier.recordWorkshopCreator();
     final state1 = container.read(easterEggProvider);
     expect(state1.hasBadge(EasterEggBadgeId.workshopCreator), isTrue);

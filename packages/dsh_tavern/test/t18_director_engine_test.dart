@@ -301,8 +301,6 @@ void main() {
   }
 }
 
-// Lifecycle cases are registered separately from protocol cases so none of the
-// cancellation fixtures needs a real model, a timer sleep or a production hook.
 void _lifecycleTests() {
   test('duplicate manual requests share one accepted job and one published result', () async {
     final h = await _Harness.open();
@@ -499,9 +497,6 @@ void _lifecycleTests() {
       );
       active.call.add(const ModelFinished('tool_calls'));
       try {
-        // A finish delta alone is insufficient: onDone has not arrived. Close
-        // wins this race and the intentionally uncompleted cancel Future is not
-        // needed for engine closure or for its own run Future to settle.
         final closing = h.engine.close();
         if (racingDone) {
           await active.call.close();
@@ -514,8 +509,6 @@ void _lifecycleTests() {
         final before = _runs(h, 'director.failure');
         expect(_runs(h, 'director.success'), isEmpty);
         expect(_runs(h, 'director.event'), isEmpty);
-        // The fake still delivers these callbacks after cancel; no closed SQL
-        // handle or successful result may be reached from this stale receiver.
         if (!racingDone) {
           active.call.add(const ModelUsage(TavernUsage(promptTokens: 999)));
           await active.call.close();
@@ -1159,8 +1152,6 @@ class _Call {
   }
 }
 
-// The inner subscription stays alive after cancel(), and its cancellation
-// Future waits for a test-owned gate. Late callbacks deliberately still fire.
 class _StubbornStream extends Stream<ModelDelta> {
   _StubbornStream(this.call);
   final _Call call;

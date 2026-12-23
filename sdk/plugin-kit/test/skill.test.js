@@ -1,5 +1,3 @@
-// The bundled skill (app/assets/skills/pua-plugin): in sync with the kit, and working once
-// laid out the way the app installs it ($DSH_HOME/skills/pua-plugin/…).
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

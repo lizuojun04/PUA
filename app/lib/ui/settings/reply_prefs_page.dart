@@ -1,6 +1,3 @@
-// 个人偏好: the person's own AGENTS.md in the guest's shared agents root,
-// the same file a share-code import replaces.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,7 +11,6 @@ import '../shell/page_frame.dart';
 import '../theme/theme.dart';
 import '../common/brief_notice.dart';
 
-/// The saved text, for the settings row; null without the on-device runtime.
 final replyPrefsProvider = FutureProvider.autoDispose<String?>((ref) async {
   final fs = await ref.watch(guestFsProvider.future);
   return fs == null ? null : await fs.readImportedAgentsMd();
@@ -59,7 +55,6 @@ class _ReplyPrefsPageState extends ConsumerState<ReplyPrefsPage> {
       _error = null;
     });
     try {
-      // Nothing left: no file, rather than an empty one.
       if (_text.text.trim().isEmpty) {
         await fs.deleteImportedAgentsMd();
       } else {

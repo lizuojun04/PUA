@@ -1,11 +1,3 @@
-// Native mirror of the official in-app folder browser
-// (`dsh-client-ui-directory-picker-browse`): a sheet with where to start
-// (the home folder, the engine's default folder, the phone's storage, recent
-// places), then a full page that walks the host's folders one level at a
-// time through `directoryPicker/list` — breadcrumb capsules on top, folders
-// only, 「新建文件夹」 through `directoryPicker/createDirectory`. Remote hosts
-// browse their own disks through the same calls.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -33,8 +25,6 @@ import '../theme/theme.dart';
 import 'text_prompt.dart';
 import 'workspace_format.dart';
 
-/// Picks a folder on the active host; null when dismissed. [confirmLabel]
-/// is the verb on the browser's button (「添加」 → 「添加「dsh-app」」).
 Future<String?> showDirectoryPicker(
   BuildContext context, {
   String? title,
@@ -54,20 +44,16 @@ Future<String?> showDirectoryPicker(
   );
 }
 
-/// One place to start browsing from.
 class DirectoryShortcut {
   const DirectoryShortcut(this.icon, this.title, this.path, {this.subtitle});
 
   final IconData icon;
   final String title;
 
-  /// Null: the host's home folder (its path is known only after listing).
   final String? path;
   final String? subtitle;
 }
 
-/// Where to start: the home folder and the engine's default folder; on the
-/// phone also its shared storage (when the engine can see it).
 List<DirectoryShortcut> directoryShortcuts({required bool local, required bool phoneStorage, String? workingDir}) {
   if (local) {
     return [
@@ -77,7 +63,6 @@ List<DirectoryShortcut> directoryShortcuts({required bool local, required bool p
         localWorkspaceDir,
         subtitle: displayPath(localWorkspaceDir, local: true),
       ),
-      // HarmonyOS: the sandbox lets the engine at its default folder and no further.
       if (!LocalPaths.noGuest) DirectoryShortcut(AppIcons.home, appL10n.remoteDirectoryHome, localHome, subtitle: '~'),
       if (phoneStorage) ...[
         DirectoryShortcut(AppIcons.phoneStorage, appL10n.remoteDirectoryPhoneStorage, phoneStorageRoot),
@@ -103,8 +88,6 @@ List<DirectoryShortcut> directoryShortcuts({required bool local, required bool p
   ];
 }
 
-/// The picker's first step (a sheet): places to start, recent places,
-/// 「输入路径」.
 class DirectoryLocationsSheet extends ConsumerWidget {
   const DirectoryLocationsSheet({super.key, required this.title, required this.confirmLabel, this.onRouteChanged});
 
@@ -142,7 +125,6 @@ class DirectoryLocationsSheet extends ConsumerWidget {
     Future<void> typePath() async {
       final path = await askFolderPath(context, onRouteChanged: onRouteChanged);
       if (path == null || !context.mounted) return;
-      // Without the browser the typed folder is the answer; the host checks it.
       if (canBrowse) {
         await browse(path);
       } else {
@@ -208,8 +190,6 @@ class DirectoryLocationsSheet extends ConsumerWidget {
   }
 }
 
-/// Only this chosen browser reports its route, including an unrelated page
-/// subsequently pushed above it. Other callers keep the same navigation.
 class _DirectoryPickerRoute<T> extends MaterialPageRoute<T> {
   _DirectoryPickerRoute({required super.builder, this.onRouteChanged});
   final void Function(ModalRoute<Object?> route, Route<dynamic>? nextRoute)? onRouteChanged;
@@ -221,11 +201,9 @@ class _DirectoryPickerRoute<T> extends MaterialPageRoute<T> {
   }
 }
 
-/// A Windows host's absolute path (C:/Users/me, C:\Users\me) and its drive root.
 final _drivePath = RegExp(r'^[A-Za-z]:[\\/]');
 final _driveRoot = RegExp(r'^[A-Za-z]:[\\/]$');
 
-/// Asks for an absolute folder path, as the host writes it.
 Future<String?> askFolderPath(
   BuildContext context, {
   void Function(ModalRoute<Object?> route, Route<dynamic>? nextRoute)? onRouteChanged,
@@ -245,7 +223,6 @@ Future<String?> askFolderPath(
   return path.length > 1 && path.endsWith('/') ? path.substring(0, path.length - 1) : path;
 }
 
-/// Asks for a new folder's name.
 Future<String?> askFolderName(
   BuildContext context, {
   required String parentName,
@@ -261,11 +238,8 @@ Future<String?> askFolderName(
   validate: folderNameProblem,
 );
 
-/// A breadcrumb for display.
 typedef Crumb = ({String label, String path});
 
-/// Breadcrumbs as people read them: inside the phone's storage from
-/// 「手机存储」, inside the home folder from 「主目录」, else from the root.
 List<Crumb> displayCrumbs(DirectoryLevel level, {required bool local}) {
   final crumbs = level.crumbs;
   final storage = local ? crumbs.indexWhere((c) => c.path == phoneStorageRoot) : -1;
@@ -279,18 +253,14 @@ List<Crumb> displayCrumbs(DirectoryLevel level, {required bool local}) {
   ];
 }
 
-/// The browser's title for [level]: its last crumb as displayed.
 String levelTitle(DirectoryLevel level, {required bool local}) {
   final crumbs = displayCrumbs(level, local: local);
   return crumbs.isEmpty ? level.path : crumbs.last.label;
 }
 
-/// The full-page browser: one level of the host's folders at a time.
-/// Pops with the chosen folder's path.
 class DirectoryBrowserPage extends ConsumerStatefulWidget {
   const DirectoryBrowserPage({super.key, this.start, this.confirmLabel, this.onRouteChanged});
 
-  /// Folder to open first; null opens the host's home folder.
   final String? start;
   final String? confirmLabel;
   final void Function(ModalRoute<Object?> route, Route<dynamic>? nextRoute)? onRouteChanged;
@@ -306,7 +276,6 @@ class _DirectoryBrowserPageState extends ConsumerState<DirectoryBrowserPage> {
   bool _busy = false;
   bool _showHidden = false;
 
-  /// Folders walked through, for 「返回」 one level at a time.
   final List<String> _history = [];
 
   DshClient? get _client => ref.read(activeConnectionProvider).value?.client;
@@ -319,7 +288,6 @@ class _DirectoryBrowserPageState extends ConsumerState<DirectoryBrowserPage> {
 
   void _toast(String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
 
-  /// Lists [path]; keeps the current level on screen until it arrives.
   Future<void> _open(String? path, {bool record = true}) async {
     final client = _client;
     if (client == null) return setState(() => _error = const DshTransportException('not connected'));
@@ -420,7 +388,6 @@ class _DirectoryBrowserPageState extends ConsumerState<DirectoryBrowserPage> {
     }
 
     final page = AppPage(
-      // A new level starts at the top, its rows rising in again.
       key: ValueKey(level?.path),
       title: title,
       actions: [

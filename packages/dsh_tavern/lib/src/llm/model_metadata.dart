@@ -3,8 +3,6 @@ part of 'model_client.dart';
 const _usageFields = ['prompt_tokens', 'completion_tokens', 'cache_hit_tokens'];
 const _assistantProfile = 'deepseek_chat_completions_non_thinking_v1';
 
-/// Lossless usage evidence beside the legacy normalized counters. Missing,
-/// invalid, unknown and explicitly reported zero are intentionally distinct.
 class ModelUsageReport {
   factory ModelUsageReport.fromJson(Map<String, Object?> json) {
     final value = _metadataObject(json);
@@ -144,8 +142,6 @@ ModelUsageReport _providerUsageReport(
   });
 }
 
-/// Typed parser facts. Legacy custom fragments omit this object and therefore
-/// cannot establish that their original response envelope was fully supported.
 class ModelToolFragmentStructure {
   const ModelToolFragmentStructure({
     this.structuralKnowledge = 'known',
@@ -179,8 +175,6 @@ class ModelToolFragmentStructure {
   };
 }
 
-/// The call fields actually observed in one response. Index is correlation
-/// metadata and is never added to the assistant message sent back on the wire.
 class ModelAssistantToolCall {
   factory ModelAssistantToolCall.fromJson(Map<String, Object?> json) {
     final value = _metadataObject(json);
@@ -202,9 +196,6 @@ class ModelAssistantToolCall {
   Map<String, Object?> toJson() => _metadataObject(_data);
 }
 
-/// Response-only assistant data for the supported non-thinking profile. The
-/// factory derives call fields from the same message and refuses inconsistent
-/// serialized claims; it never fills missing role, identity or arguments.
 class ModelAssistantSnapshot {
   factory ModelAssistantSnapshot.fromCustomMessage(Map<String, Object?> message, {List<int>? callIndexes}) {
     _metadataFinite(message, Set<Object>.identity());

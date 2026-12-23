@@ -1,4 +1,3 @@
-// Manual benchmark, not a timing assertion: DSH_PREFIX=/absolute/prefix node this-file.mjs
 import assert from 'node:assert/strict';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';

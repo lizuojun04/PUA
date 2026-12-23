@@ -18,8 +18,6 @@ function valid(kind, name, version) {
     && typeof version === 'string' && release.test(version);
 }
 
-// Keep the editable, portable launch command in the catalog. Only the broker
-// resolves the executable in its own package store.
 export function packageOf(settings) {
   const { command, args = [] } = settings ?? {};
   if (command === 'npm' && npmArgs.every((v, i) => args[i] === v)) {
@@ -92,8 +90,6 @@ export async function launchSettings(dir, settings) {
   const pkg = packageOf(settings);
   if (pkg?.kind === 'pypi') {
     const args = ['-I', fileURLToPath(new URL('./pypi_mcp.py', import.meta.url)), ...settings.args.slice(2)];
-    // Existing installs also use this runner. The package defaults to HTTP,
-    // which never answers the initialization request on stdin.
     if (pkg.name === 'xiaohongshu-mcp-server' && !pkg.args.some(arg => /^--transport(?:=|$)/.test(arg))) {
       args.push('--transport', 'stdio');
     }

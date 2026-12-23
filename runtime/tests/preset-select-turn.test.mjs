@@ -1,6 +1,3 @@
-// Real Registry, ReactLoop, SessionController and its command/Agent controllers.
-// Plain-text admission uses the real attachment/file-binding methods; only the
-// unused upload HTTP route is inert. No model request or whole-Web claim.
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -62,8 +59,6 @@ async function fixture(t, broken = false) {
       recorded: presets.presetForSession(session),
     });
   });
-  // Reject at the public pre-step boundary after the real driver opened the
-  // turn. The oracle is the preset at turn/start, before any model operation.
   let preSteps = 0;
   const errors = [];
   ctx.on('agent/pre-step', () => { preSteps++; return { kind: 'reject' }; });

@@ -3,47 +3,27 @@ import AppIntents
 import Foundation
 import Security
 
-// The pet's live activity on the lock screen and in the Dynamic Island. Compiled into
-// both Runner (Runner/IOSLiveActivity.swift tells ActivityKit what to show) and the
-// widget extension (LiveActivityWidget.swift draws it).
 
-/// Everything that changes is in the content state, nothing in the attributes: one
-/// activity follows the pet from one conversation to the next while the app is in the
-/// background, where iOS won't let it start another.
 @available(iOS 16.2, *)
 struct DSHLiveAttributes: ActivityAttributes {
   struct ContentState: Codable, Hashable {
-    /// running, waiting, done or failed: `LiveKind` in lib/notify/live_activity.dart.
     var kind: String
-    /// The pet state its picture is from.
     var mood: String
-    /// The conversation's title, masked. Dynamic Island shows it directly; the lock screen
-    /// marks it `.privacySensitive()` so iOS redacts it while locked per user settings.
     var title: String
-    /// What is going on, in words fit for the lock screen.
     var text: String
-    /// A word or two: 待确认, 完成.
     var chip: String
-    /// When the run started, for the clock; with [until], how long it took.
     var since: Date?
     var until: Date?
-    /// The conversation a tap opens.
     var host: String
     var session: String
     var event: String?
-    /// Pending approval request ID when `kind == "waiting"` and inline approval is allowed.
     var requestId: String?
-    /// Extra concurrent active runs or pending items (0 when single).
     var badgeCount: Int
-    /// The pet's still in [LiveArtStore]; nil without a pet.
     var art: String?
     var pixelArt: Bool
-    /// The theme's accent, ARGB, on light and on dark surroundings.
     var tint: UInt32
     var tintDark: UInt32
-    /// 停止 can work: the conversation is on the host the app is on.
     var canStop: Bool
-    /// Words the extension can't look up itself, in the app's language.
     var stopLabel: String
     var staleLabel: String
     var approveLabel: String
@@ -126,24 +106,18 @@ struct DSHLiveAttributes: ActivityAttributes {
       declineLabel = try c.decodeIfPresent(String.self, forKey: .declineLabel) ?? "Deny"
     }
 
-    /// Actively running (has a ticking timer and stale refresh schedule).
     var isRunning: Bool { kind == "running" }
 
-    /// Waiting for user approval or answer (urgent; must never degrade to stale/paused).
     var isWaiting: Bool { kind == "waiting" }
 
-    /// Non-terminal activity (running or waiting).
     var isOngoing: Bool { isRunning || isWaiting }
 
-    /// Backwards-compatible alias for ongoing state.
     var running: Bool { isOngoing }
 
-    /// Whether inline Allow / Deny actions can be rendered on the card.
     var canApproveInline: Bool {
       isWaiting && (requestId.map { !$0.isEmpty } ?? false)
     }
 
-    /// Opens the conversation, like a tap on its notification (NotifyTaps).
     var url: URL? {
       var parts = URLComponents()
       parts.scheme = "pua"
@@ -156,10 +130,6 @@ struct DSHLiveAttributes: ActivityAttributes {
   }
 }
 
-/// The pet's current still. The extension can read neither the app's assets nor its
-/// files, so the app draws the picture and leaves it in the companion widget's Keychain
-/// group: unlike an App Group it needs nothing more in a provisioning profile, and it
-/// stays readable on the lock screen after the first unlock.
 enum LiveArtStore {
   static let maxBytes = 262_144
   private static let service = "dsh.live.art.v1"
@@ -177,7 +147,6 @@ enum LiveArtStore {
       kSecAttrAccessGroup as String: group]
   }
 
-  /// The still saved under [key]; nil when another one has taken its place.
   static func load(_ key: String) -> Data? {
     guard var request = query() else { return nil }
     request[kSecReturnData as String] = true
@@ -205,9 +174,6 @@ enum LiveArtStore {
   }
 }
 
-/// 停止 on the live activity. iOS runs it in the app's process, which hands it to Dart:
-/// the floating pet's stop, with the same checks (the pet's conversation, on the host
-/// the app is on).
 @available(iOS 17.0, *)
 struct DSHLiveStopIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "Stop"
@@ -220,7 +186,6 @@ struct DSHLiveStopIntent: LiveActivityIntent {
   @Parameter(title: "Conversation")
   var session: String
 
-  /// Set by the app; nil in the widget extension, where this never runs.
   static var handler: ((String, String) async -> Void)?
 
   init() {}
@@ -236,8 +201,6 @@ struct DSHLiveStopIntent: LiveActivityIntent {
   }
 }
 
-/// Inline Allow / Deny on a waiting approval live activity (iOS 17+).
-/// Runs in the app's process via [handler], never inside the widget extension.
 @available(iOS 17.0, *)
 struct DSHLiveApprovalIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "Respond to Approval"
@@ -256,7 +219,6 @@ struct DSHLiveApprovalIntent: LiveActivityIntent {
   @Parameter(title: "Decision")
   var decision: String
 
-  /// Set by the app; nil in the widget extension, where this never runs.
   static var handler: ((String, String, String, String) async -> Void)?
 
   init() {}

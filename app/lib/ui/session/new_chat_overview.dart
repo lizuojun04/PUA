@@ -29,7 +29,6 @@ void openNewChatDetails(BuildContext context) {
   );
 }
 
-/// Use the composer's pending choices until the first message creates a session.
 class NewChatOverview extends StatelessWidget {
   const NewChatOverview({super.key});
 

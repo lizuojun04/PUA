@@ -39,8 +39,6 @@ class _Sessions extends SessionsController {
     String? agentPreset,
     void Function(String?, String)? onPresetFallback,
   }) async {
-    // Isolate creation exactly as the old fixture did. Do not enforce owner
-    // after the gate: that would hide a missing outer startCreator check.
     expect(isCurrent(), isTrue, reason: 'the real caller must enter with a live intent');
     connections.add(conn);
     autoApprovals.add(autoApprove);
@@ -192,8 +190,6 @@ void main() {
         if (change == 'double tap') await tester.tap(find.text('开始创建'));
         await pumpFrames(tester, 2);
         if (change.startsWith('initial ')) {
-          // Release any wrongly submitted create so a baseline failure does
-          // not leave the fake request unresolved at test teardown.
           sessions.created.complete('created-a');
           await pumpFrames(tester, 8);
           expect(sessions.creates, 0, reason: 'initial selection and live connection must agree before creation');
@@ -214,7 +210,6 @@ void main() {
 
         switch (change) {
           case 'host':
-            // Selection can change before the replacement connection resolves.
             (container.read(activeHostProvider.notifier) as _Host).selectForTest('b');
           case 'connection':
             container.read(_connectionProvider.notifier).replaceForTest(replacement);

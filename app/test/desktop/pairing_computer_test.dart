@@ -1,6 +1,3 @@
-// Pairing a computer by its `pua://pair` code: the flow, the page that needs no account, and
-// the link that opens it.
-
 import 'dart:io';
 
 import 'package:dsh_app/links/computer_links.dart';
@@ -28,7 +25,6 @@ String _link({List<String> addresses = const ['10.0.0.9:47116']}) => GatewayPair
   addresses: addresses,
 ).toUri().toString();
 
-/// Phones that cannot get through to anything.
 final _unreachable = gatewayDialerFactoryProvider.overrideWithValue(
   (identity, device) => GatewayDialer(
     identity: identity,

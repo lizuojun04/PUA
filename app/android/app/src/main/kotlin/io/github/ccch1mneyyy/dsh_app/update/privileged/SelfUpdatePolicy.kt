@@ -26,7 +26,6 @@ internal data class SelfUpdateReceipt(
         "submitted" to submitted, "outcomeUnknown" to outcomeUnknown)
 }
 
-/** This is an installer capability, not a shell command API. */
 internal object SelfUpdatePolicy {
     const val PACKAGE = BuildConfig.APPLICATION_ID
     const val REVISION = "dsh-self-update-1"
@@ -86,7 +85,6 @@ internal object SelfUpdatePolicy {
         return hex(digest.digest())
     }
 
-    /** Copies exactly N bytes, checking for both truncation and extra bytes. */
     fun copyVerified(input: InputStream, output: OutputStream, size: Long, expectedHash: String): String {
         if (size !in 1..MAX_APK_BYTES) throw SelfUpdateException("sizeMismatch")
         val expected = digest(expectedHash)
@@ -112,7 +110,6 @@ internal object SelfUpdatePolicy {
         val text = output.trim()
         if (text == "Success" && (exitCode == null || exitCode == 0))
             return SelfUpdateReceipt("success", submitted = true)
-        // Only a complete, explicit system rejection is a known failure.
         if (text.startsWith("Failure [") && text.endsWith("]")) {
             val code = when {
                 "INSTALL_FAILED_INSUFFICIENT_STORAGE" in text -> "storage"

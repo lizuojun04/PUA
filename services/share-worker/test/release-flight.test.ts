@@ -22,7 +22,6 @@ for (const expired of [false, true]) {
     const f = fixture();
     if (expired) {await f.request(); now += 30001; f.seed(manifest('1.0.2')); f.get.mockClear();}
     const gate = Promise.withResolvers<void>();
-    // Restore before binding the real implementation to avoid recursive spy calls.
     f.get.mockRestore();
     const read = f.bucket.get.bind(f.bucket);
     const get = vi.spyOn(f.bucket, 'get').mockImplementation(async (...args) => {await gate.promise; return read(...args);});

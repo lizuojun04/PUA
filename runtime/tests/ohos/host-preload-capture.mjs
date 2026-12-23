@@ -1,4 +1,3 @@
-// Explicit test-only predecessor. Product startup never imports this observer.
 import { isMainThread } from 'node:worker_threads';
 import { createRequire } from 'node:module';
 const config = JSON.parse(process.env.OHOS_STARTUP_CASE);

@@ -1,7 +1,3 @@
-// One running mini app: its WebView and what it has said. Outlives the view
-// that shows it while it moves into the full-screen page and back (the same
-// WebView, so a game keeps its state); disposed when the last holder lets go.
-
 import 'dart:async';
 import 'dart:math';
 
@@ -21,54 +17,31 @@ import 'dsh_ui_app_prompts.dart';
 import 'dsh_ui_scope.dart' show DshUiSend;
 
 enum DshAppPhase {
-  /// Loading under the skeleton (laid out, see-through).
   loading,
 
-  /// Drawn.
   ready,
 
-  /// The renderer died (every WebView of the app shares it): reopen.
   gone,
 }
 
 abstract final class DshAppTiming {
-  /// Reveal anyway this long after load (a CDN that never answers).
   static const revealAtMost = Duration(seconds: 8);
 
-  /// Reveal this long after the page finished loading, where no console
-  /// signal comes (a platform without the callback).
   static const revealAfterLoad = Duration(milliseconds: 800);
 
-  /// A dialog asked for this soon after the last one closed (or was
-  /// dropped, the card hidden) mutes the page's dialogs until it reloads
-  /// (`while (true) alert()`).
   static const dialogGap = Duration(milliseconds: 500);
 
-  /// A muted dialog answers after this: the page's loop waits instead of
-  /// spinning over the platform channel.
   static const mutedAnswer = Duration(seconds: 1);
 
-  /// A link is offered only this soon after the person touched the app
-  /// (a page can navigate on a timer).
   static const linkTouch = Duration(milliseconds: 1500);
 
-  /// Two documents from elsewhere this close together: the app is stopped
-  /// instead of loaded again.
   static const leaveGap = Duration(seconds: 3);
 
-  /// The App's theme cross-fades: only its last frame reaches the page.
   static const lookSettle = Duration(milliseconds: 160);
 }
 
-/// How the WebView is drawn before it is ready. Fully see-through would mean
-/// not drawn at all, and on iOS a platform view that isn't drawn has no size
-/// to lay the page out for.
 double get dshAppHiddenOpacity => defaultTargetPlatform == TargetPlatform.iOS ? 0.01 : 0;
 
-/// Whether this platform has a WebView (Android, iOS, HarmonyOS through the
-/// fork); desktop builds and tests have none. Tests set
-/// [debugDshAppWebView] (with a fake `WebViewPlatform` when true): the
-/// platform instance can't be unset, and bundled test files share it.
 bool get dshAppWebViewSupported => debugDshAppWebView ?? WebViewPlatform.instance != null;
 
 @visibleForTesting
@@ -87,8 +60,6 @@ class DshAppSession extends ChangeNotifier {
   final String source;
   final String title;
 
-  /// A plain ```html block rather than a ```dsh-app: asking for a fix asks
-  /// for the whole HTML again.
   final bool html;
   final Uri origin;
   final DshAppTicket ticket;
@@ -101,33 +72,22 @@ class DshAppSession extends ChangeNotifier {
   DshAppPhase get phase => _phase;
   DshAppPhase _phase = DshAppPhase.loading;
 
-  /// The page's content height (CSS px = logical px), once reported.
   double? get contentHeight => _contentHeight;
   double? _contentHeight;
 
-  /// The platform passes console lines, so height and errors are reported.
-  /// Not on a WebView without the callback: the app gets the card's full
-  /// height and scrolls inside, and its errors go unseen.
   bool get measures => _measures;
   bool _measures = false;
 
-  /// Errors of this load, oldest first, at most [DshAppLimits.maxErrors].
   List<String> get errors => List.unmodifiable(_errors);
   final _errors = <String>[];
 
-  /// In the full-screen page (the inline card shows a placeholder).
   bool get fullscreen => _fullscreen;
   bool _fullscreen = false;
 
-  /// Where dialogs and link questions are asked: the view showing the app.
-  /// Null: the page's alerts go unanswered (confirm is false).
   BuildContext? Function()? host;
 
-  /// Shown on screen (file choosers only open then).
   bool shown = false;
 
-  /// 「让 AI 修复」 is on its way / was sent (shared by the card and the
-  /// full-screen page).
   bool get fixing => _fixing;
   bool _fixing = false;
   bool get fixed => _fixed;
@@ -146,15 +106,12 @@ class DshAppSession extends ChangeNotifier {
   DateTime? _touchedAt;
   DateTime? _leftAt;
 
-  /// Paused: off screen, under another page or the App in the background.
-  /// The page hears it ([dshAppQuietScript]); a new document starts so.
   bool _hidden = false;
   int _holders = 1;
   bool _disposed = false;
 
   static final _random = Random.secure();
 
-  /// Creates the WebView and loads the app. [controller] exists on return.
   void start() => unawaited(_open());
 
   Future<void> _open() async {
@@ -189,12 +146,9 @@ class DshAppSession extends ChangeNotifier {
       if (controller.platform case final AndroidWebViewController android) ...[
         _quiet(() => android.setAllowFileAccess(false)),
         _quiet(() => android.setGeolocationEnabled(false)),
-        // Content access stays on: the file chooser hands the page content://
-        // URIs, and the content policy already keeps content: out of loads.
       ],
     ]);
     if (!_current(controller)) return;
-    // After the navigation delegate: the guard wraps the client it set.
     final look = _look;
     await _quiet(() => guard.attach(controller, dark: look.dark, textZoom: look.textZoom));
     if (!_current(controller)) return;
@@ -208,7 +162,6 @@ class DshAppSession extends ChangeNotifier {
     try {
       await call();
     } catch (_) {
-      // Not on this platform (the HarmonyOS fork, a test's fake): it does without.
     }
   }
 
@@ -226,9 +179,6 @@ class DshAppSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A main-frame document that isn't the app's (Android starts a POST
-  /// navigation without asking): the app comes back, under its policy. Twice
-  /// in a row, it stops on a blank page instead.
   void _onPageStarted(WebViewController controller, String url) {
     if (!_current(controller) || !dshAppLeftOrigin(origin, url)) return;
     final now = DateTime.now();
@@ -236,7 +186,6 @@ class DshAppSession extends ChangeNotifier {
     _leftAt = now;
     if (left != null && now.difference(left) < DshAppTiming.leaveGap) {
       unawaited(_quiet(() => controller.loadHtmlString('<!doctype html>', baseUrl: origin.toString())));
-      // Nothing to wait for: the card shows the blank page and the error.
       _reveal();
       return;
     }
@@ -245,7 +194,6 @@ class DshAppSession extends ChangeNotifier {
   }
 
   void _onLoaded(WebViewController controller) {
-    // A change while the document was replaced may have reached the old one.
     if (_current(controller)) unawaited(_quiet(() => controller.runJavaScript(dshAppQuietScript(_hidden))));
     if (!_current(controller) || _phase != DshAppPhase.loading) return;
     _loadedTimer?.cancel();
@@ -299,7 +247,6 @@ class DshAppSession extends ChangeNotifier {
     }
   }
 
-  /// The person touched the app (a link may follow).
   void touched() {
     _touchedAt = DateTime.now();
     ticket.touch();
@@ -313,7 +260,6 @@ class DshAppSession extends ChangeNotifier {
     if (context == null) return;
     _linkOpen = true;
     try {
-      // One "no" and the page asks no more until it reloads.
       if (!await dshAppOpenLink(context, url)) _linksMuted = true;
     } finally {
       _linkOpen = false;
@@ -331,8 +277,6 @@ class DshAppSession extends ChangeNotifier {
     if (closed != null && DateTime.now().difference(closed) < DshAppTiming.dialogGap) _dialogsMuted = true;
     final context = _dialogsMuted ? null : _host();
     if (context == null) {
-      // Not shown (or muted): dropped, and counted as closed just now, so a
-      // loop of them mutes itself and then waits.
       _dialogClosed = DateTime.now();
       if (_dialogsMuted) await Future<void>.delayed(DshAppTiming.mutedAnswer);
       return fallback;
@@ -353,7 +297,6 @@ class DshAppSession extends ChangeNotifier {
   Future<String> _prompt(JavaScriptTextInputDialogRequest request) =>
       _dialog('', (context) async => await dshAppPrompt(context, title, request.message, request.defaultText) ?? '');
 
-  /// Sends 「让 AI 修复」 with this load's errors, once.
   Future<void> askFix(DshUiSend send) async {
     if (_fixing || _fixed || _errors.isEmpty) return;
     _fixing = true;
@@ -371,7 +314,6 @@ class DshAppSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The App's look changed: restyled in place, not reloaded.
   void setLook(DshAppLook look) {
     if (look == _look || _disposed) return;
     _look = look;
@@ -391,8 +333,6 @@ class DshAppSession extends ChangeNotifier {
     await _quiet(() => controller.runJavaScript(dshAppRestyleScript(look)));
   }
 
-  /// Loads the app again from its source (a fresh document, the same
-  /// WebView); a dead renderer gets a new WebView.
   void reload() {
     if (_disposed) return;
     if (_phase == DshAppPhase.gone) {
@@ -405,14 +345,11 @@ class DshAppSession extends ChangeNotifier {
     _load();
   }
 
-  /// Off screen: the page goes quiet first (its timers, frames and media),
-  /// then the WebView pauses (frames, on Android).
   void pause() {
     _tellHidden(true);
     unawaited(_guard?.pause());
   }
 
-  /// Shown: the WebView resumes, then the page.
   void resume() {
     unawaited(_guard?.resume());
     _tellHidden(false);
@@ -437,12 +374,9 @@ class DshAppSession extends ChangeNotifier {
     _files = null;
     guard?.dispose();
     notifyListeners();
-    // Once the views have dropped their WebViewWidget.
     SchedulerBinding.instance.addPostFrameCallback((_) => unawaited(guard?.destroy()));
   }
 
-  /// The full-screen page takes the WebView; [end] gives it back after the
-  /// page is gone (its WebViewWidget disposed).
   void beginFullscreen() {
     _fullscreen = true;
     ticket.pinned = true;
@@ -457,8 +391,6 @@ class DshAppSession extends ChangeNotifier {
     release();
   }
 
-  /// One holder (the card, the full-screen page) lets go; the last one
-  /// disposes it.
   void release() {
     if (--_holders <= 0) dispose();
   }
@@ -473,7 +405,6 @@ class DshAppSession extends ChangeNotifier {
     _files?.dispose();
     final guard = _guard;
     guard?.dispose();
-    // After the frame that drops the WebViewWidget.
     if (guard != null) WebViewGuard.release(_controller);
     ticket.release();
     super.dispose();

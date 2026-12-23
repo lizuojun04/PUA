@@ -1,10 +1,3 @@
-// 信息: the conversation's basics first, all in view and the settable ones a tap from
-// changing: the title, its figures (time, steps, changed files, output speed) and
-// context use, then where and how it runs (workspace and its branch's pull request,
-// model, thinking depth, permissions, plan mode, preset, host, version). Below them, a card for each thing
-// it has going (progress, background jobs, subagents), only once there is one; a
-// card's title opens the matching tab of 对话详情, which keeps the long lists.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -50,7 +43,6 @@ import 'exec_host_sheet.dart';
 import 'pull_request_panel.dart';
 import 'session_detail_page.dart';
 
-/// How many rows a card lists before 「还有 N 个」.
 const panelCardRows = 3;
 
 class ConversationOverview extends ConsumerWidget {
@@ -77,7 +69,6 @@ class ConversationOverview extends ConsumerWidget {
   }
 }
 
-/// How the side panel slides itself away, for what it opens in the window.
 class ConversationPanelClose extends InheritedWidget {
   const ConversationPanelClose({super.key, required this.onClose, required super.child});
 
@@ -90,9 +81,6 @@ class ConversationPanelClose extends InheritedWidget {
   bool updateShouldNotify(ConversationPanelClose old) => false;
 }
 
-/// Opens [tab] (null: the one last shown) of 对话详情 from the side panel. On a wide
-/// window the details show beside the chat or as a sheet, under or over the panel:
-/// it slides away. Over a page it stays, for back to land on.
 void openConversationTab(BuildContext context, String sessionId, SessionTab? tab) {
   if (SessionDetailPage.open(context, sessionId, tab: tab) != DetailPresentation.page) {
     ConversationPanelClose.of(context);
@@ -101,14 +89,11 @@ void openConversationTab(BuildContext context, String sessionId, SessionTab? tab
 
 void _openTab(BuildContext context, String sessionId, SessionTab tab) => openConversationTab(context, sessionId, tab);
 
-/// A card on the panel's 16 edge, rows touching, [title] (if any) small above it,
-/// leading to the full tab.
 class PanelCard extends StatelessWidget {
   const PanelCard({super.key, required this.children, this.title, this.summary, this.onMore});
 
   final String? title;
 
-  /// A word or a figure at the title row's end.
   final Widget? summary;
   final VoidCallback? onMore;
   final List<Widget> children;
@@ -186,7 +171,6 @@ class PanelCard extends StatelessWidget {
   }
 }
 
-/// 「还有 N 个」 at a card's foot, to the full tab.
 class PanelMore extends StatelessWidget {
   const PanelMore({super.key, required this.label, required this.onTap});
 
@@ -217,15 +201,12 @@ class PanelMore extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// The title and how far the conversation has come.
 
 class _Title extends ConsumerWidget {
   const _Title({required this.sessionId, required this.listed});
 
   final String sessionId;
 
-  /// The list's title, known before the conversation has loaded.
   final String? listed;
 
   @override
@@ -264,9 +245,6 @@ class _Title extends ConsumerWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// The figures: time, steps, changed files and output speed, then how full the
-// context window is and the tokens spent. Each leads to its tab.
 
 class _Figures extends ConsumerWidget {
   const _Figures({required this.sessionId});
@@ -362,8 +340,6 @@ class _Figures extends ConsumerWidget {
   }
 }
 
-/// The figures card's 上下文 row: how full the window is, its bar, and under it the
-/// tokens spent (or that it is nearly full, or still waiting for a figure).
 class PanelContextRow extends StatelessWidget {
   const PanelContextRow({
     super.key,
@@ -379,10 +355,8 @@ class PanelContextRow extends StatelessWidget {
   final int? used;
   final int? window;
 
-  /// Tokens have been counted: a missing [fraction] is on its way.
   final bool hasTokens;
 
-  /// The line under the bar while the window has room.
   final List<String> facts;
   final VoidCallback onTap;
 
@@ -446,15 +420,12 @@ class PanelContextRow extends StatelessWidget {
   }
 }
 
-/// Four figures in a row while the widest label fits a quarter of the card, two by
-/// two when it doesn't (a narrow panel, large text, longer words).
 class PanelFigures extends StatelessWidget {
   const PanelFigures({super.key, required this.labels, required this.labelStyle, required this.children});
 
   final List<String> labels;
   final TextStyle labelStyle;
 
-  /// Four [Expanded] figures.
   final List<Widget> children;
 
   @override
@@ -473,7 +444,6 @@ class PanelFigures extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Each figure keeps 4 on either side.
         if (constraints.maxWidth / 4 - 8 >= widest) {
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
         }
@@ -488,12 +458,7 @@ class PanelFigures extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Where and how it runs: workspace, model, thinking depth, permissions, plan mode,
-// preset, host and its version; what is scheduled for it, what plugins can do to it.
 
-/// Narrow for the text size (the card is the panel less its 16 edges): a settings
-/// row's value goes under its label, where both keep their words instead of squeezing.
 bool panelValueUnder(BuildContext context, BoxConstraints constraints) =>
     constraints.maxWidth - 32 < MediaQuery.textScalerOf(context).scale(250);
 
@@ -504,7 +469,6 @@ class _Basics extends ConsumerWidget {
   final String? cwd;
 
   void _pickModel(BuildContext context, WidgetRef ref, ModelSelection? current) {
-    // Picked for this conversation on this connection, or for neither.
     final scope = ref.read(modelSelectionScopeProvider);
     final client = ref.read(activeConnectionProvider).value?.client;
     showModelSheet(
@@ -514,7 +478,6 @@ class _Basics extends ConsumerWidget {
         if (!identical(ref.read(modelSelectionScopeProvider), scope) ||
             !identical(ref.read(activeConnectionProvider).value?.client, client) ||
             ref.read(currentSessionProvider) != sessionId ||
-            // The list can learn what kind of subagent this is while the sheet is open.
             ref.read(subagentParentProvider(sessionId))?.address.mode == SubagentMode.oneShot) {
           return;
         }
@@ -525,7 +488,6 @@ class _Basics extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A one-shot subagent takes no messages, nor another model or permissions.
     final readOnly = ref.watch(
       subagentParentProvider(sessionId).select((p) => p?.address.mode == SubagentMode.oneShot),
     );
@@ -603,7 +565,6 @@ class _Basics extends ConsumerWidget {
             value: workspace,
             onTap: () => _openTab(context, sessionId, SessionTab.files),
           ),
-        // Its branch's pull request on GitHub, once there is one (or a way to see it).
         if (workspace != null) PullRequestRow(sessionId: sessionId, under: under),
         setting(
           key: const ValueKey('overview-model'),
@@ -659,7 +620,6 @@ class _Basics extends ConsumerWidget {
                 : l10n.viewScheduleNext(scheduleStamp(next, ref.read(scheduleClockProvider)())),
             onTap: () => unawaited(showHeaderSchedules(context, sessionId: sessionId, tasks: schedules)),
           ),
-        // What plugins can do to this conversation, each signed with whose it is.
         for (final action in ref.watch(nativeSessionActionsProvider))
           setting(
             key: ValueKey('overview-action|${action.package}|${action.id}'),
@@ -673,8 +633,6 @@ class _Basics extends ConsumerWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 进度: the goal, plan mode, and what is left on the to-do list.
 
 class _Progress extends ConsumerWidget {
   const _Progress({required this.sessionId});
@@ -710,8 +668,6 @@ class _Progress extends ConsumerWidget {
   }
 }
 
-/// The 进度 card's to-do list: 「待办 ▬▬▬ 2/5」, then the first open items and
-/// 「还有 N 项待办」 ([onMore]). [todos] is not empty.
 List<Widget> panelTodoRows(BuildContext context, List<TodoItem> todos, {required VoidCallback onMore}) {
   final l10n = context.l10n;
   final theme = Theme.of(context);
@@ -749,8 +705,6 @@ List<Widget> panelTodoRows(BuildContext context, List<TodoItem> todos, {required
   ];
 }
 
-// -----------------------------------------------------------------------------
-// 后台任务: dev servers, watchers — what keeps running after the turn ends.
 
 class _Jobs extends ConsumerWidget {
   const _Jobs({required this.sessionId});
@@ -782,8 +736,6 @@ class _Jobs extends ConsumerWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 子代理: who this conversation sent out, and how each is doing.
 
 class _Subagents extends ConsumerWidget {
   const _Subagents({required this.sessionId});

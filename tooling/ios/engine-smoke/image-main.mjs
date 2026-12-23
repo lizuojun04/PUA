@@ -1,6 +1,3 @@
-// The real attachment store from the runtime archive, on Apple's real decoder and encoder. Each
-// image goes in the way a screenshot or an attached photo would, and comes back out the way a
-// model request would read it.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,7 +28,6 @@ const chunk = (type, body) => {
   check.writeUInt32BE(crc32(Buffer.concat([name, body])));
   return Buffer.concat([size, name, body, check]);
 };
-// A real PNG: stripes, so a resize or a turn shows up in the pixels' size if nothing else.
 const png = (width, height, channels) => {
   const head = Buffer.alloc(13);
   head.writeUInt32BE(width, 0);
@@ -66,7 +62,6 @@ const exifSegment = orientation => {
   return Buffer.concat([head, body]);
 };
 
-// In the app the attachments live under DSH_HOME, on the same volume as the publisher's ledger.
 const root = join(process.env.DSH_HOME, 'attachments', 'v1');
 let failures = 0;
 
@@ -115,7 +110,6 @@ const clear = png(320, 240, 4);
 const big = png(4000, 3000, 3);
 const bigClear = png(3000, 2000, 4);
 
-// A real JPEG from Apple's encoder, then the same with an orientation added, as a camera would.
 const encoded = await native.encode(opaque, 0, 0, false, false, 0.8);
 assert.deepEqual([encoded.width, encoded.height], [320, 240]);
 note({ name: 'encoder', raw: inspect(encoded.data).exif === true ? 'writes exif' : 'no exif', icc: inspect(encoded.data).icc === true, bytes: encoded.data.length });
@@ -147,5 +141,4 @@ await refused('not an image', Buffer.from('this is not an image at all'), 'image
 writeFileSync(join(root, 'done'), '');
 note({ name: 'done', failures });
 process.exitCode = failures === 0 ? 0 : 1;
-// Only fires if something the publisher opened is keeping the loop alive.
 setTimeout(() => process.exit(), 5000).unref();

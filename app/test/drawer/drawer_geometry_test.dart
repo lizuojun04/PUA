@@ -1,10 +1,3 @@
-// Measured alignment of the drawer's folders, filters and multi-select:
-// the 10 / 20 grid, equal row heights, folder members on the folder name's
-// line, 完成 exactly where 新对话 was, the action bar as tall as the identity
-// bar. Numbers, not eyeballing.
-//
-//   flutter test test/drawer/drawer_geometry_test.dart
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/drawer_view_state.dart';
 import 'package:dsh_app/state/session_attention_state.dart';
@@ -83,14 +76,12 @@ void main() {
       final loose = find.widgetWithText(SessionTile, '修复登录按钮重复提交');
       final looseTitle = _rect(tester, find.descendant(of: loose, matching: find.text('修复登录按钮重复提交')));
 
-      // Equal heights, same 10 edges as a conversation row.
       expect(headerRect.height, _near(SessionTile.height));
       expect(_rect(tester, member).height, _near(SessionTile.height));
       expect(headerRect.left - drawer.left, _near(10));
       expect(drawer.right - headerRect.right, _near(10));
       expect(_rect(tester, member).left - drawer.left, _near(10));
       expect(drawer.right - _rect(tester, member).right, _near(10));
-      // Mark on the 20 line, centred in the row; members on the name's line.
       expect(mark.left - drawer.left, _near(20));
       expect(mark.center.dy, _near(headerRect.center.dy));
       expect(name.left - drawer.left, _near(20 + SessionTile.folderIndent));
@@ -157,7 +148,6 @@ void main() {
       expect(row.height, _near(WorkspaceSwitcher.height));
       expect(key.center.dy, _near(row.center.dy));
       expect(drawer.right - key.right, _near(10));
-      // The first capsule's edge sits under the switcher's highlight edge.
       final first = _rect(tester, find.widgetWithText(CapsuleChoiceChip, DrawerFilter.all.label));
       expect(first.left - drawer.left, _near(10));
     });
@@ -229,7 +219,6 @@ void main() {
       await _pump(tester);
       final drawer = _rect(tester, find.byType(SessionsDrawer));
       final bar = find.byType(IdentityBar);
-      // The two glass circles, left to right; their icons say which is which.
       Rect key(IconData icon) =>
           _rect(tester, find.ancestor(of: find.byIcon(icon), matching: find.byType(GlassSurface)).first);
       final features = key(AppIcons.allFeatures);
@@ -252,8 +241,6 @@ void main() {
   });
 
   group('empty', () {
-    // No folders either: since #230 a folder keeps the list (its long press
-    // starts a chat in it) even with no conversations.
     testWidgets('no conversations: no filters, the empty view centred in the drawer', (tester) async {
       await _pump(tester, sessions: const [], view: const DrawerView(loaded: true));
       final drawer = _rect(tester, find.byType(SessionsDrawer));

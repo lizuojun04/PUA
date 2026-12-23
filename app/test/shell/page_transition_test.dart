@@ -1,10 +1,3 @@
-// The app-wide push transition: the new page slides in from the right while
-// the one underneath drifts left; the back gesture (in-app edge swipe or
-// Android's predictive back) moves the page with the finger and either pops it
-// or settles it back.
-//
-//   flutter test test/shell/page_transition_test.dart
-
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,7 +57,6 @@ void main() {
       await gesture.moveBy(Offset(width * 0.7 / 24, 0));
       await tester.pump(const Duration(milliseconds: 16));
     }
-    // Mid-gesture the page follows the finger.
     expect(tester.getTopLeft(find.byType(Scaffold).last).dx, greaterThan(width * 0.5));
     await tester.pump(const Duration(milliseconds: 400));
     await gesture.up();
@@ -89,7 +81,6 @@ void main() {
 
   double pageLeft(WidgetTester tester) => tester.getTopLeft(find.byType(Scaffold).last).dx;
 
-  /// Swipes from the edge [distance] across at [speed] px/s, and lets go.
   Future<void> swipe(WidgetTester tester, double distance, double speed) async {
     var time = Duration.zero;
     final step = Duration(microseconds: (distance / 24 / speed * 1e6).round());
@@ -177,7 +168,6 @@ void main() {
     await tester.pump();
     await _backGesture(tester, 'updateBackGestureProgress', {'x': 200.0, 'y': 300.0, 'progress': 0.5, 'swipeEdge': 0});
     await tester.pump();
-    // Linear while the finger is down: half way along, half way across.
     expect(tester.getTopLeft(find.byType(Scaffold).last).dx, closeTo(width / 2, 1));
     await _backGesture(tester, 'commitBackGesture');
     await tester.pumpAndSettle();

@@ -17,8 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../share_hosted/hosted_client_test.dart' show FakeHost;
 import '../share_hosted/hosted_links_state_test.dart' show link;
 
-// The injected FlutterSecureStorage boundary still goes through the real
-// SecureHostedLinkStore and AppSecureStorage Android/injection path.
 class FaultStorage implements FlutterSecureStorage {
   FaultStorage(List<HostedLink> links) : raw = jsonEncode([for (final l in links) l.toJson()]);
   String? raw;

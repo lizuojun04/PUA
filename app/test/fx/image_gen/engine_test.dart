@@ -10,7 +10,6 @@ import 'package:dsh_app/ui/fx/image_gen/reveal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// A frame of [mode] on a 320×320 card whose raw field is [sample] (64² RGBA).
 FxFrame _frame(FxPresetMode mode, {Uint8List? sample, double time = 50}) => FxFrame(
   mode: mode,
   look: FxLook.preset(mode),
@@ -20,7 +19,6 @@ FxFrame _frame(FxPresetMode mode, {Uint8List? sample, double time = 50}) => FxFr
   sample: (_) => sample,
 );
 
-/// A raw field painted in one colour.
 Uint8List _flat(Color c) {
   final out = Uint8List(fxMaskSize * fxMaskSize * 4);
   for (var i = 0; i < out.length; i += 4) {
@@ -64,7 +62,6 @@ void main() {
       expect(wide.width, closeTo(200 - 2 * 200 * 0.006, 1e-9));
       expect(wide.center.dx, closeTo(200, 1e-9));
       final tall = fxCoverRect(200, 400, const Size(200, 100));
-      // Cropped to 2:1, then the same inset off every edge.
       expect(tall.width, closeTo(200 - 2 * 100 * 0.006, 1e-9));
       expect(tall.height, closeTo(100 - 2 * 100 * 0.006, 1e-9));
       expect(tall.center.dy, closeTo(200, 1e-9));
@@ -121,7 +118,6 @@ void main() {
     });
 
     test('regenerate tint maps image colours onto slots by luminance rank', () {
-      // 24² pixels: a ramp of greys, plus transparent corners that are skipped.
       final rgba = Uint8List(fxTintGrid * fxTintGrid * 4);
       for (var i = 0; i < fxTintGrid * fxTintGrid; i++) {
         final v = i * 255 ~/ (fxTintGrid * fxTintGrid - 1);
@@ -129,8 +125,6 @@ void main() {
       }
       final mode = ImageGenerationPreset.pixelsMechanic.mode(Brightness.dark);
       final tint = sampleTint(rgba, mode.colors)!;
-      // The darkest slot (#060606, index 5) takes the 5th percentile, the
-      // brightest (#949494, index 0) the 95th.
       final order = [5, 4, 1, 6, 2, 3, 0];
       for (var k = 1; k < order.length; k++) {
         expect(fxLuma(tint.colors[order[k]]), greaterThanOrEqualTo(fxLuma(tint.colors[order[k - 1]])));
@@ -142,7 +136,6 @@ void main() {
 
   group('field (CPU port of the shader)', () {
     test('snoise and the effects match the numpy port of the GLSL', () {
-      // Reference values from the numpy port used for the preview frames.
       expect(FxField.snoise(0, 0), closeTo(0, 1e-12));
       expect(FxField.snoise(0.5, 0.25), closeTo(-0.21835526512829567, 1e-12));
       expect(FxField.snoise(3.7, -1.2), closeTo(0.6899446445892339, 1e-12));
@@ -200,7 +193,6 @@ void main() {
       var now = 0.0;
       var completed = 0;
       final reveal = FxReveal(now: () => now, random: math.Random(1));
-      // The field everywhere equals the mask's target slot: the mask opens fully.
       final sample = _flat(FxLook.preset(mode).colors[mode.reveal.mask.slot]);
       final img = await _image(tester);
       reveal.startReveal(img, () => completed++);
@@ -209,7 +201,6 @@ void main() {
       reveal.frame(_frame(mode, sample: sample), now);
       final first = reveal.overlay! as FxOverlayPixels;
       expect((first.gx, first.gy), (22, 22));
-      // Threshold starts at 1: proximity 1 is exactly on it, so nothing shows yet.
       expect(_sum(first.mask), 0);
       expect(first.drop.every((a) => a == 255), isTrue);
       expect(reveal.shaderOpacity, 1);
@@ -218,7 +209,6 @@ void main() {
       reveal.frame(_frame(mode, sample: sample), now);
       final mid = reveal.overlay! as FxOverlayPixels;
       expect(mid.mask.every((a) => a == 255), isTrue);
-      // Some cells have dissolved to the smooth image, some are still chunky.
       expect(mid.drop.any((a) => a == 0), isTrue);
       expect(mid.drop.any((a) => a == 255), isTrue);
       expect(reveal.shaderOpacity, closeTo(1 - easeOutCubic(1 / 3), 1e-9));
@@ -293,7 +283,6 @@ void main() {
       reveal.frame(_frame(mode), now);
       expect(completed, 1);
 
-      // No-op unless an image is revealed or held.
       final idle = FxReveal(now: () => now, random: math.Random(1))..startBoil();
       expect(idle.phase, RevealPhase.idle);
 
@@ -302,7 +291,6 @@ void main() {
       final sample = FxField(mode, FxLook.preset(mode)).rawSample(fxMaskSize, const Size(320, 320), 50, 22, 22);
       reveal.frame(_frame(mode, sample: sample), now);
       var o = reveal.overlay! as FxOverlayBoil;
-      // Frame 0: the photo under, no chunky cells yet, the mosaic hidden.
       expect((o.from, o.to, o.base), (a, null, a));
       expect(o.baseAlpha, 1);
       expect(_sum(o.drop), lessThan(o.drop.length * 255 ~/ 4));
@@ -314,7 +302,6 @@ void main() {
       expect(o.baseAlpha, lessThan(1));
       expect(reveal.shaderOpacity, greaterThan(0));
 
-      // The churn settles near half the cells dropped (BOIL_LEVEL).
       now = 3000 + 2500;
       reveal.frame(_frame(mode, sample: sample, time: 52.5), now);
       o = reveal.overlay! as FxOverlayBoil;
@@ -352,7 +339,6 @@ void main() {
       reveal.startReveal(c, () {});
       expect(reveal.phase, RevealPhase.boil);
       expect(reveal.image, a);
-      // Still drawable until the next frame replaces the overlay.
       expect(b.image.debugDisposed, isFalse);
       now = 100;
       reveal.frame(_frame(mode), now);
@@ -407,7 +393,6 @@ void main() {
     });
     final px = img.tintPixels!;
     expect(px.length, fxTintGrid * fxTintGrid * 4);
-    // Left half red, right half blue.
     expect(px[0], greaterThan(200));
     expect(px[(fxTintGrid - 1) * 4 + 2], greaterThan(200));
     img.dispose();

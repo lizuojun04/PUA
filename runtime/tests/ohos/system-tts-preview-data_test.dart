@@ -80,8 +80,6 @@ class _Rig {
       row['nativeResult'] = result;
       if (call.method == hold && !_held) {
         _held = true;
-        // The actual ETS has already computed true. Only delivery to Flutter
-        // is held, never native initialization or acceptance after retirement.
         expect(result, {'value': true});
         computed.complete();
         await delivery.future;

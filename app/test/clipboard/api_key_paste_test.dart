@@ -1,6 +1,3 @@
-// The key page's 粘贴 is the first thing a person does on a phone, and on a plain HarmonyOS
-// package Flutter's clipboard comes back empty, through a fake `dsh/paste` here.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/android_features.dart';

@@ -11,8 +11,6 @@ import 'package:dsh_app/pets/pet_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 
-// Original test artwork: cell identifiers represented by colored rectangles.
-// No built-in or third-party pet artwork is copied into the repository.
 image.Image atlas(int version) {
   final result = image.Image(width: 1536, height: version == 1 ? 1872 : 2288, numChannels: 4);
   const counts = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8];
@@ -173,7 +171,6 @@ void main() {
       CodexPetConverter.convertArchive(petZip(meta), profile: PetValidationProfile.market).validated.pack.license,
       meta['license'],
     );
-    // Match the shared metadata predicate while keeping the author's bytes.
     for (final (text, isMissing) in [('\u001c', true), ('\ufeff', false)]) {
       final result = CodexPetConverter.convertArchive(petZip({...meta, 'license': text}));
       expect((result.validated.json['license'], result.warnings.contains('missing-license')), (text, isMissing));

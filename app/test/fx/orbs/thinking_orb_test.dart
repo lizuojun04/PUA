@@ -73,7 +73,6 @@ void main() {
     final c = await _pixels(tester);
     await tester.pump(const Duration(milliseconds: 400));
     expect(await _pixels(tester), equals(c));
-    // the still frame is the same instant a frozen orb at 0.6 shows
     await tester.pumpWidget(_host(const OrbFrozenTime(t: 0.6, child: ThinkingOrb(state: OrbState.searching))));
     await tester.pump();
     expect(await _pixels(tester), equals(c));
@@ -120,7 +119,6 @@ void main() {
     final primary = HSLColor.fromColor(scheme.primary);
     for (final dark in [true, false]) {
       final ink = HSLColor.fromColor(const OrbInk.theme().resolve(scheme, dark: dark));
-      // 8-bit channels at this lightness move the hue a degree or two
       expect(ink.hue, closeTo(primary.hue, 4));
       expect(ink.saturation, lessThanOrEqualTo(0.43));
       expect(ink.lightness, dark ? greaterThan(0.85) : lessThan(0.2));

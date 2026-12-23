@@ -29,8 +29,6 @@ class ReportTest(unittest.TestCase):
         self.db.execute(f"INSERT INTO dshgo_usage_v4 VALUES ({','.join('?' for _ in data)})", data)
 
     def query(self, sql):
-        # Strip the Analytics API's ingestion-time window and output directive;
-        # use the same grouping, field filters and arithmetic on synthetic rows.
         sql = re.sub(r"timestamp >= NOW\(\) - INTERVAL '\d+' DAY AND ", "", sql).removesuffix(" FORMAT JSON")
         return dict(self.db.execute(sql).fetchone())
 
@@ -42,8 +40,6 @@ class ReportTest(unittest.TestCase):
             self.point(day, "a", "chat_log_values", [150, 9, 150, 9, 110, 40, 0, 1])
         self.point(day, "b", "base", [1, 1, 3], model="unknown")
         self.point(day, "b", "chat_log_values", [999, 999], sample=2)
-        # Switched off: the base row alone still counts as a day in use, and
-        # never supplies tokens or device coverage.
         self.point(day, "c", "base", [1, 1, 1], model="")
         row = report.summarize_daily(D0, self.query(report.daily_query(D0, D0, 30)), TODAY)
         self.assertEqual((row["dau"], row["daily_only_install_days"]), (3, 1))
@@ -51,7 +47,6 @@ class ReportTest(unittest.TestCase):
         self.assertEqual((row["output_coverage"], row["model_coverage"]), (0.666667, 0.333333))
         self.assertEqual((row["tokens_out_total"], row["max_sample_interval"]), (9, 2))
 
-        # The same chat-only packages do not expect these sources.
         for source in ("tavern", "companion", "engine"):
             with self.subTest(source=source):
                 unavailable = report.summarize_daily(
@@ -88,8 +83,6 @@ class ReportTest(unittest.TestCase):
                 self.assertEqual(row["tokens_out_total"], 0)
 
     def test_engine_keeps_ambiguous_legacy_masks_incomplete(self):
-        # Old crash/anr flags shared the engine bits; one old flag cannot
-        # imply engine, while both cannot distinguish missing from unavailable.
         self.point(str(D0), "old-crash", "base", [1, 0, 63 | (1 << 27)])
         self.point(str(D0), "old-both", "base", [1, 0, 63 | (1 << 27) | (1 << 28)])
         self.point(str(D0), "new-both", "base", [1, 0, 63 | (1 << 29) | (1 << 30)])

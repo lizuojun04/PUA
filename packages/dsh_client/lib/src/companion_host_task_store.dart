@@ -4,8 +4,6 @@ const _hostTaskInvalid = DshRemoteException('companion/task-invalid-request', 'I
   'status': 400,
 });
 
-/// Explicit file tasks. Remote effects remain in the original Host's
-/// complete snapshot; these commands never run a generic tool or chat loop.
 extension CompanionHostTaskStore on CompanionMemoryStore {
   MemoryRow createNotesTaskFromMessage({
     required String messageId,
@@ -51,8 +49,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
     directoryHostStoreId: directoryHostStoreId,
   );
 
-  /// Both inputs are actual binding replies from the same original Host store.
-  /// Their metadata is retained for later explicit selection, never as a path grant.
   MemoryRow createCompareDraftTaskFromMessage({
     required String messageId,
     required int expectedSourceRev,
@@ -74,8 +70,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
     directoryLabels: {'inputs': inputs},
   );
 
-  /// Four original binding replies and one actual output-directory binding.
-  /// These are saved before handoff; no file is opened or model called here.
   MemoryRow createReceiptsTaskFromMessage({
     required String messageId,
     required int expectedSourceRev,
@@ -537,8 +531,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
     };
   }
 
-  /// Unfinished find tasks for this actual Host, including an earlier light
-  /// room and a pending remote cancellation. This query grants no dispatch.
   List<MemoryRow> pendingFindDraftTasks({required String hostKey}) => [
     for (final row in _db.select(
       '''
@@ -581,8 +573,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
       hostTask(row['task_id']! as String)!,
   ];
 
-  /// Read retained, originally selected file bindings across all revisions.
-  /// Choosing one again still requires a new explicit source and current Host checks.
   List<MemoryRow> hostTaskInputs({required String hostKey}) {
     final rows = _db.select(
       '''
@@ -618,8 +608,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
     return result;
   }
 
-  /// Previously selected source directories on this original Host. These
-  /// saved labels are choices for a new explicit task, not an access grant.
   List<MemoryRow> hostTaskDirectories({required String hostKey}) {
     final rows = _db.select(
       '''
@@ -671,9 +659,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
       },
   ];
 
-  /// Commit the original-store binding and possible handoff before HTTP. A
-  /// previous handoff must first be queried on that same store. The caller may
-  /// replay the same immutable package after that actual read, never a new ID.
   MemoryRow? prepareHostTaskOperation({
     required String taskId,
     required int taskRev,
@@ -731,7 +716,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
         (snapshot['taskRev']! as int) >= taskRev &&
         (operation != 'create' || snapshot['originalCreatePresent'] == true) &&
         !originalForWake) {
-      // The current complete snapshot already accounts for this operation.
       return null;
     }
     final at = _checkedNow();
@@ -786,10 +770,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
     };
   });
 
-  /// A foreground opportunity is not another immutable create/amend command.
-  /// Preserve the original snapshot while recording possible execution before
-  /// the owned HTTP exchange. A real same-sequence reply can settle this local
-  /// uncertainty, without inventing a Host watermark or receipt.
   MemoryRow prepareHostTaskForeground({
     required String taskId,
     required int taskRev,
@@ -833,9 +813,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
     };
   });
 
-  /// A lost or withdrawn foreground exchange cannot certify the current
-  /// projection. Preserve every Host fact, and do not let an older exchange
-  /// overwrite a newer receipt, revision or terminal result.
   bool markHostTaskForegroundUncertain({
     required String taskId,
     required int taskRev,
@@ -867,8 +844,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
     return true;
   });
 
-  /// Save every old-revision effect and the head projection before advancing
-  /// the Host watermark. HTTP errors or wake notifications never call this.
   MemoryRow importHostTaskSnapshot({required String taskId, required String hostKey, required MemoryRow snapshot}) {
     _validateHostSnapshot(snapshot);
     final encoded = _canonicalJson(snapshot);
@@ -901,9 +876,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
         if (current['wait_reason'] != 'host_receipt_unknown' || snapshot['taskRev'] != current['task_rev']) {
           return current;
         }
-        // An explicit wake reuses the original create and may return the
-        // exact same Host sequence. Its real reply settles this local
-        // handoff projection without inventing a new Host receipt.
       }
       final previous = current['snapshot'] as Map?;
       if (previous != null) {
@@ -911,8 +883,6 @@ extension CompanionHostTaskStore on CompanionMemoryStore {
             (previous['originalCreatePresent'] == true && snapshot['originalCreatePresent'] != true)) {
           throw _conflict;
         }
-        // A complete later snapshot cannot silently lose an already observed
-        // file or old step. A file's current availability is a separate GET.
         for (final old in previous['revisions']! as List) {
           final revision = old as Map;
           final matching = (snapshot['revisions']! as List).cast<Map<String, Object?>>().where(
@@ -1401,9 +1371,6 @@ void _validateHostSnapshot(MemoryRow snapshot) {
           if (complete != (value['state'] == 'done')) {
             throw _hostTaskInvalid;
           }
-          // Only an owner-stopped, unpublished attempt can precede a recovered
-          // report. Published or ordinary stopped reports never permit a second
-          // publication; each old completion remains immutable during import.
           compareReports[stepRevision] = (
             complete: complete,
             retryable:
@@ -1958,8 +1925,6 @@ void _validateCompareSide(Object? value, int sourceBytes) {
   _validateCompareRange(value);
   final side = value! as MemoryRow;
   final excerpts = side['excerpts'];
-  // UTF-8 bytes are only an upper bound for UTF-16/line positions. The Host,
-  // which has the complete source, remains responsible for literal excerpts.
   if ((side['to']! as int) > sourceBytes ||
       (side['lineEnd']! as int) > sourceBytes + 1 ||
       excerpts is! List<Object?> ||
@@ -1982,8 +1947,6 @@ void _validateCompareSide(Object? value, int sourceBytes) {
   }
 }
 
-// The Host's complete snapshot is authoritative for remote effects. Its
-// watermark is independent of the phone-wide task receipt AUTOINCREMENT.
 const _hostTaskSchema = '''
 CREATE TABLE companion_host_tasks (
   task_id TEXT PRIMARY KEY REFERENCES companion_tasks(task_id) ON DELETE CASCADE,

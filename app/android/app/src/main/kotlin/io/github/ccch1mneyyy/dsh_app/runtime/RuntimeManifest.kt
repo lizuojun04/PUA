@@ -10,18 +10,12 @@ data class RuntimeArchive(
     val uncompressedBytes: Long,
 )
 
-/**
- * Describes the Linux runtime bundled in this APK flavor
- * (assets/runtime/manifest.json, written by runtime/build-runtime.sh).
- */
 data class RuntimeManifest(
     val runtimeVersion: String,
     val abi: String,
-    /** Legacy rootfs, or base followed by engine. Upgrades only need the final archive. */
     val archives: List<RuntimeArchive>,
     val dshVersion: String,
     val nodeVersion: String,
-    /** proot argv template; placeholders are expanded by [LaunchSpec]. */
     val launchArgv: List<String>,
     val launchEnv: Map<String, String>,
     val raw: JSONObject,

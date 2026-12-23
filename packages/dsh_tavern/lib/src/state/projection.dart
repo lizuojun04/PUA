@@ -198,8 +198,6 @@ _Json? _wireValue(_Schema node, {bool guard = false}) {
       if (item == null) continue;
       branch['items'] = item;
     }
-    // Ranges/lengths/step are enforced by the local validator. Guard values
-    // deliberately receive no new-value enum or numeric/length constraints.
     if (!guard && node.enumeration != null && type != 'object' && type != 'array') {
       final values = node.enumeration!
           .where(

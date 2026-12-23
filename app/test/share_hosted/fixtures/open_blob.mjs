@@ -1,9 +1,3 @@
-// Opens a hosted-link blob the app sealed, the way a browser does: WebCrypto
-// AES-GCM, then DecompressionStream('gzip'). With site/share/viewer.js present,
-// also through its own decryptHosted. Prints the file text as JSON.
-//
-//   node open_blob.mjs <blob-file> <base64url-key>
-
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -1,7 +1,3 @@
-// The media grid's geometry (media-generation §5.1), measured: column widths
-// 288 (320dp phone), 358 (390dp) and the 688 reading column; n = 1–4; square,
-// portrait and wide batches; the height cap H = min(480, 0.6 × window).
-
 import 'package:dsh_app/ui/chat/media/media_grid.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +25,6 @@ void _expectGaps(MediaGridLayout layout) {
         right = right == null || gap < right ? gap : right;
       }
     }
-    // The nearest neighbour below and to the right is exactly 4 away.
     if (below != null) expect(below, moreOrLessEquals(MediaGridMetrics.gap, epsilon: _eps));
     if (right != null) expect(right, moreOrLessEquals(MediaGridMetrics.gap, epsilon: _eps));
   }
@@ -83,11 +78,9 @@ void main() {
           expect(l.size.height, lessThanOrEqualTo(480 + _eps));
           expect(l.cells.map((c) => c.left).reduce((a, b) => a < b ? a : b), moreOrLessEquals(0, epsilon: _eps));
           _expectGaps(l);
-          // Every cell keeps the batch's aspect.
           for (final c in l.cells) {
             expect(c.width / c.height, moreOrLessEquals(aspect, epsilon: 0.001));
           }
-          // A group that fits at full width takes all of it.
           if (l.size.height < 480 - _eps) expect(l.size.width, moreOrLessEquals(width, epsilon: _eps));
         });
       }

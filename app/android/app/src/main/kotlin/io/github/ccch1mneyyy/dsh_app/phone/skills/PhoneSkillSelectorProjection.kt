@@ -4,7 +4,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.ScreenElement
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.*
 import java.text.Normalizer
 
-/** Only conflicts seen in an existing dispatch capture; absence is not proof of uniqueness. */
 internal object PhoneSkillSelectorProjection {
     fun mayBeClipped(selector: PlanSelector.Literal): Boolean {
         var current: PlanSelector.Literal? = selector
@@ -20,7 +19,6 @@ internal object PhoneSkillSelectorProjection {
     fun observe(selector: PlanSelector.Literal, target: ScreenElement, frame: RuntimeFrame?): List<Int> {
         if (frame == null || !frame.complete || frame.formatted.hidden != 0 || target.coordinate != null) return emptyList()
         val found = PhoneSelector.resolve(selector, frame.formatted) as? SelectorResolution.Found ?: return emptyList()
-        // Background attachments omit dismissal permission metadata, which is not target identity.
         if (found.element.observationKey != target.observationKey || found.element.coordinate != null) return emptyList()
         return buildList {
             var current: PlanSelector.Literal? = selector

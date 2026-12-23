@@ -1,7 +1,3 @@
-// Native session tasks finish from the exact host run-end receipt. Legacy engines retain
-// the original single-candidate association. Both paths retain return preference,
-// foreground/bot routing and the existing native return/notification fallback.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -26,7 +22,6 @@ void _trace(String message) {
   }
 }
 
-/// 设置 → 手机操控 → 「完成后返回 pua」, on by default.
 class PhoneReturnPrefController extends Notifier<bool> {
   static const key = 'phone_return_after_done';
 
@@ -43,11 +38,9 @@ class PhoneReturnPrefController extends Notifier<bool> {
       final stored = (await SharedPreferences.getInstance()).getBool(key);
       if (stored != null && ref.mounted) state = stored;
     } catch (_) {
-      // No preferences backend: the default.
     }
   }
 
-  /// Applies after the stored value is in, so a late load can't undo it.
   Future<void> set(bool value) async {
     await _loaded;
     if (!ref.mounted) return;
@@ -55,14 +48,12 @@ class PhoneReturnPrefController extends Notifier<bool> {
     try {
       await (await SharedPreferences.getInstance()).setBool(key, value);
     } catch (_) {
-      // Kept for this run only.
     }
   }
 }
 
 final phoneReturnPrefProvider = NotifierProvider<PhoneReturnPrefController, bool>(PhoneReturnPrefController.new);
 
-/// Which local turn end is the phone task's. Plain Dart (unit-tested).
 class PhoneTurnLink {
   int? _taskId;
   bool _armed = false;
@@ -71,14 +62,10 @@ class PhoneTurnLink {
 
   int? get taskId => _taskId;
 
-  /// A phone task ran (or was stopped) and its turn hasn't ended yet.
   bool get armed => _armed;
 
-  /// The conversations it may belong to; null while unknown. Only one is usable.
   Set<String>? get candidates => _candidates;
 
-  /// A status push. True when a new task began: report the conversations
-  /// running now with [began].
   bool onStatus(PhoneTaskStatus task) {
     if (task.active) {
       if (task.id == null) return false;
@@ -91,8 +78,6 @@ class PhoneTurnLink {
       }
       return fresh;
     }
-    // Over without a stop (minutes idle, engine gone): the overlay went with
-    // it and the person has moved on; that turn ending later changes nothing.
     if (!task.stopped && task.id == _taskId) {
       _armed = false;
       _candidates = null;
@@ -100,13 +85,11 @@ class PhoneTurnLink {
     return false;
   }
 
-  /// All local conversations running when the task began, including subagents.
   void began(Iterable<String> running) {
     if (!_armed) return;
     _candidates = running.toSet();
   }
 
-  /// Claims an end only for the single captured candidate of this native task.
   bool onTurnEnd(String sessionId) {
     if (!_armed || _taskId == null) return false;
     final c = _candidates;
@@ -117,7 +100,6 @@ class PhoneTurnLink {
     return true;
   }
 
-  /// Busy is not evidence that some other conversation owns the task.
   void refused(String sessionId, int taskId) {
     final last = _lastClaim;
     if (last == null || last.sessionId != sessionId || last.taskId != taskId || _taskId != taskId || _armed) return;
@@ -125,7 +107,6 @@ class PhoneTurnLink {
     _candidates = last.candidates;
   }
 
-  /// The connection or a newer run invalidated the task's ownership evidence.
   void invalidate() {
     _armed = false;
     _candidates = null;
@@ -157,9 +138,6 @@ class _DeferredPhoneEnd {
   Timer? timer;
 }
 
-/// Watches the phone task and ends it with its turn ([onTurnEnd], called by
-/// ChatAlertsController for every local turn end). Kept alive with
-/// [phoneStopWatcherProvider] by the home shell, so it has seen the task begin.
 class PhoneTurnEndController extends Notifier<void> {
   final link = PhoneTurnLink();
   bool _sessionTasks = false;
@@ -216,14 +194,12 @@ class PhoneTurnEndController extends Notifier<void> {
     unawaited(() async {
       try {
         final status = await channel.status();
-        // No native side (tests, an older build): nothing to watch.
         if (disposed || !status.ready) return;
         _onStatus(status);
         sub = channel.statusChanges.listen((status) {
           if (!disposed) _onStatus(status);
         }, onError: (_) {});
       } catch (_) {
-        // No platform channels at all (plain unit tests).
       }
     }());
   }
@@ -263,9 +239,6 @@ class PhoneTurnEndController extends Notifier<void> {
       _ownerClient = null;
       _ownerGeneration = null;
       _trace('task=${link.taskId} event=begin');
-      // iOS binds the task to the authenticated engine request at admission.
-      // A session-list snapshot is for legacy Android tasks with no owner; it
-      // can be ambiguous or still pending while the exact iOS owner is known.
       final client = ref.read(localConnectionProvider).value?.client;
       final owner = legacy.ownerSessionId;
       if (owner != null && owner.isNotEmpty && client != null) {
@@ -293,7 +266,6 @@ class PhoneTurnEndController extends Notifier<void> {
       taskId: id, sessionId: session, host: HostRef.local.encode(), reopen: reopen,
       runId: task.endedRunId, generation: task.endedGeneration, appOnly: bot,
     );
-    // No conversation to reveal, and a chat notification would open none.
     if (companion) return;
     if (!ref.mounted || !identical(_lifetime, lifetime) || !result.current ||
         _nativeLatest[session] != id ||
@@ -342,8 +314,6 @@ class PhoneTurnEndController extends Notifier<void> {
       _reading = null;
       if (invalidate) link.invalidate();
     }
-    // New runs, tasks and connections revoke the end itself. Replaying it as
-    // an ordinary notification would revive the UI after ownership was lost.
     _settleDeferred(read, resume: false);
   }
 
@@ -359,7 +329,6 @@ class PhoneTurnEndController extends Notifier<void> {
     });
     read.events = client.hostEvents.listen((event) {
       if (event is SessionStatusEvent && event.running && _deferred.containsKey(event.sessionId)) {
-        // A later run must never be finished using the earlier end and snapshot.
         if (read.valid) _retireRead(read);
       }
     });
@@ -376,8 +345,6 @@ class PhoneTurnEndController extends Notifier<void> {
     } catch (_) {
       _trace('task=$taskId event=snapshot-unavailable');
     } finally {
-      // Success, ambiguity and a failed/timed-out read may resume normal
-      // notification handling only while the original task scope is current.
       final resume = _currentRead(read);
       read.retire();
       if (identical(_reading, read)) _reading = null;
@@ -385,9 +352,6 @@ class PhoneTurnEndController extends Notifier<void> {
     }
   }
 
-  /// Holds a turn alert only while this task's initial owner read is in flight.
-  /// The caller retries once with this hook disabled; timeout/ambiguity must not
-  /// requeue forever or turn the currently viewed conversation into proof.
   bool deferTurnEnd(ChatAlert alert, void Function() ready) {
     final read = _reading;
     if (!alert.host.isLocal ||
@@ -413,9 +377,6 @@ class PhoneTurnEndController extends Notifier<void> {
     return true;
   }
 
-  /// [alert] is a turn end on some host. Null unless it is the phone task's;
-  /// then the overlay is closing (and the app maybe coming back to that
-  /// conversation) and the future says how it went.
   Future<PhoneFinish>? onTurnEnd(ChatAlert alert) {
     if (_sessionTasks) return null;
     if (!alert.host.isLocal || alert.key != turnKey || alert.turnEndKind == null) return null;
@@ -436,7 +397,6 @@ class PhoneTurnEndController extends Notifier<void> {
     }
     final taskId = link.taskId!;
     final reopen = ref.read(phoneReturnPrefProvider) && !ref.read(appForegroundProvider);
-    // DS Bot's conversations live in their room, not the chat: just the app.
     final bot = ref.read(dsBotSessionFilterProvider)(alert.host, alert.sessionId);
     final channel = ref.read(phoneChannelProvider);
     return () async {
@@ -462,8 +422,6 @@ class PhoneTurnEndController extends Notifier<void> {
         ref.read(chatRevealProvider.notifier).reveal(alert.sessionId);
       }
       if (result.closed && reopen && !result.opened && !result.notified && !bot && !scope.read(appForegroundProvider)) {
-        // Return is an explicit phone-control preference. This operational
-        // fallback also works with ordinary chat turn notifications off.
         final notified = await scope
             .read(notifyChannelProvider)
             .tryShow(

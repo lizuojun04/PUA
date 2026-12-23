@@ -4,9 +4,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 import io.github.ccch1mneyyy.dsh_app.phone.TargetInfo
 import io.github.ccch1mneyyy.dsh_app.phone.VisualBounds
 
-/** Same-image action facts, including native elements outside the printed text prefix. */
 internal data class BackgroundCoordinateTarget(val index: Int, val bounds: VisualBounds, val word: String) {
-    // A gate-only action summary. Physical dispatch still uses the image receipt and its point.
     fun target(screenId: String, packageName: String) =
         TargetInfo(screenId, index, "", word, packageName, null, false, false, false)
 
@@ -22,7 +20,6 @@ internal data class BackgroundCoordinateTarget(val index: Int, val bounds: Visua
                 maxOf(bounds.top, viewport.top), minOf(bounds.right, viewport.right), minOf(bounds.bottom, viewport.bottom)), word)
         }
 
-        /** The peer sends only the matched fixed word, never the original field contents. */
         fun parse(indices: Any?, bounds: Any?, words: Any?, width: Int, height: Int): List<BackgroundCoordinateTarget> {
             if (indices !is IntArray || bounds !is IntArray || words !is Array<*> ||
                 indices.size > 600 || bounds.size != indices.size * 4 || words.size != indices.size) return emptyList()

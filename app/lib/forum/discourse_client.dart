@@ -1,14 +1,3 @@
-// The Discourse HTTP API the forum pages use. Signed in, every request carries
-// the User API Key (forum_auth.dart) as `User-Api-Key` + `User-Api-Client-Id`,
-// the headers the official DiscourseHub app sends; signed out, the same reads
-// work for public categories.
-//
-// Endpoints (Discourse's routes.rb): /site.json, /latest.json, /top.json,
-// /c/<slug>/<id>/l/latest.json, /t/<id>.json, /t/<id>/posts.json,
-// /search.json, /notifications.json, /notifications/mark-read,
-// /session/current.json, /u/<name>/summary.json, /posts.json,
-// /post_actions, /bookmarks, /uploads.json, /user-api-key/revoke.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show SocketException, HandshakeException;
@@ -18,23 +7,16 @@ import 'package:http/http.dart' as http;
 import '../l10n/l10n.dart';
 import 'forum_models.dart';
 
-/// What went wrong, in the words a person can act on.
 enum ForumErrorKind {
-  /// No connection, DNS, TLS, timeout.
   network,
 
-  /// The key was revoked or expired (or never valid).
   unauthorized,
 
-  /// Not allowed for this account (trust level, closed topic).
   forbidden,
   notFound,
 
-  /// Too many requests: wait a little.
   rateLimited,
 
-  /// The server refused the content (title too short, duplicate…); the
-  /// message is Discourse's own, in the forum's language.
   rejected,
   server,
 }
@@ -44,10 +26,8 @@ class ForumException implements Exception {
 
   final ForumErrorKind kind;
 
-  /// Discourse's first error message, when it sent one.
   final String? detail;
 
-  /// One short line for the screen.
   String get message => switch (kind) {
     ForumErrorKind.network => appL10n.stateForumUnreachable,
     ForumErrorKind.unauthorized => appL10n.stateSignInExpired,
@@ -62,7 +42,6 @@ class ForumException implements Exception {
   String toString() => 'ForumException(${kind.name}${detail == null ? '' : ': $detail'})';
 }
 
-/// Which list of topics.
 class ForumFeed {
   const ForumFeed.latest() : kind = ForumFeedKind.latest, categoryId = null, categorySlug = null;
   const ForumFeed.top() : kind = ForumFeedKind.top, categoryId = null, categorySlug = null;
@@ -87,8 +66,6 @@ class ForumFeed {
 
 enum ForumFeedKind { latest, top, category }
 
-/// A new post: published, or waiting in the review queue (new accounts on a
-/// forum that approves first posts).
 class ForumPostResult {
   const ForumPostResult({this.post, this.topicId, this.queued = false});
 
@@ -97,7 +74,6 @@ class ForumPostResult {
   final bool queued;
 }
 
-/// Who the requests are made as.
 class ForumCredentials {
   const ForumCredentials({required this.key, required this.clientId});
 
@@ -105,7 +81,6 @@ class ForumCredentials {
   final String clientId;
 }
 
-/// The forum API the pages talk to; the tests use a fake.
 abstract interface class ForumApi {
   Uri get baseUrl;
   bool get signedIn;
@@ -124,16 +99,13 @@ abstract interface class ForumApi {
   Future<void> like(int postId);
   Future<void> unlike(int postId);
 
-  /// Returns the bookmark's id (needed to remove it).
   Future<int> bookmark(int postId);
   Future<void> removeBookmark(int bookmarkId);
   Future<ForumUpload> upload(List<int> bytes, String filename);
 
-  /// Revokes the key this client signs with.
   Future<void> revokeKey();
 }
 
-/// [ForumApi] over HTTP.
 class DiscourseClient implements ForumApi {
   DiscourseClient({
     required this.baseUrl,
@@ -158,7 +130,6 @@ class DiscourseClient implements ForumApi {
     if (credentials case final c?) ...{'User-Api-Key': c.key, 'User-Api-Client-Id': c.clientId},
   };
 
-  /// [path] under the forum (which may itself live under a path).
   Uri endpoint(String path, [Map<String, Object>? query]) {
     final base = baseUrl.path.endsWith('/') ? baseUrl.path.substring(0, baseUrl.path.length - 1) : baseUrl.path;
     return baseUrl.replace(
@@ -208,9 +179,6 @@ class DiscourseClient implements ForumApi {
     final detail = firstError(body);
     throw ForumException(switch (status) {
       401 => ForumErrorKind.unauthorized,
-      // Also what every request gets with a revoked key: the state layer
-      // tells the two apart (forum_state.dart, `/site.json` never refuses a
-      // valid user).
       403 => ForumErrorKind.forbidden,
       404 || 410 => ForumErrorKind.notFound,
       429 => ForumErrorKind.rateLimited,
@@ -219,7 +187,6 @@ class DiscourseClient implements ForumApi {
     }, detail);
   }
 
-  /// The first human message in a Discourse error body.
   static String? firstError(Object? body) {
     if (body is! Map) return null;
     final errors = body['errors'];
@@ -370,9 +337,7 @@ class DiscourseClient implements ForumApi {
   }
 }
 
-// ── Addresses ────────────────────────────────────────────────────────────────
 
-/// [path] (relative, protocol-relative or absolute) against [base].
 Uri forumResolve(Uri base, String path) {
   final text = path.trim();
   if (text.startsWith('//')) return Uri.parse('${base.scheme}:$text');
@@ -385,14 +350,11 @@ Uri forumResolve(Uri base, String path) {
   return base.resolveUri(uri);
 }
 
-/// An avatar template with its `{size}` filled in (logical [size] × 2 for
-/// sharp avatars), resolved against [base].
 Uri? forumAvatarUrl(Uri base, String? template, {int size = 48}) {
   if (template == null || template.isEmpty) return null;
   return forumResolve(base, template.replaceAll('{size}', '${size * 2}'));
 }
 
-/// The web address of a topic (or one post in it).
 Uri forumTopicUrl(Uri base, {required int topicId, String slug = '', int? postNumber}) => forumResolve(
   base,
   '/t/${slug.isEmpty ? 'topic' : slug}/$topicId${postNumber != null && postNumber > 1 ? '/$postNumber' : ''}',

@@ -1,9 +1,3 @@
-// Local loopback HTTP gateway for model channels:
-// - Authenticates every request with a per-instance random hex loopback token (timingSafeEqual).
-// - Routes /gw/<slug>/* across Anthropic Messages, OpenAI Responses, OpenAI Chat, and Gemini.
-// - Fast-path zero-copy passthrough when inbound and upstream share the same protocol.
-// - Bidirectional Canonical IR translation + SSE streaming when protocols differ.
-// - Magpie-style First-Byte Commit Gate & bounded failover with per-candidate cooldowns.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import {
@@ -63,7 +57,6 @@ const NON_RETRYABLE_400_RE = /context_length_exceeded|maximum context length|pro
 const RETRYABLE_400_RE = /insufficient_quota|quota exceeded|exceeded your current quota|insufficient[ _-]?balance|balance is not enough|out of credits|credit balance|billing|rate[ _-]?limit|concurrency limit|too many concurrent|model_not_found|model .* (?:deprecated|decommissioned|not available|does not exist)|余额不足|额度耗尽|额度不足|并发超限|模型已下线/i;
 const RETRYABLE_SSE_ERROR_RE = /rate[ _-]?limit|quota|overloaded|insufficient[ _-]?balance|temporarily unavailable|server_error|internal error|503|529|429/i;
 
-/** Deterministic short lowercase slug (< 16 chars, safe for Codex validateCodexBaseUrl). */
 export function backendSlugFor(backendId) {
   const key = String(backendId ?? '');
   if (Object.hasOwn(KNOWN_SLUGS, key)) return KNOWN_SLUGS[key];
@@ -445,7 +438,6 @@ async function readBodyBuffer(req, maxBytes) {
   return Buffer.concat(chunks);
 }
 
-/** Creates an idempotent local loopback multi-protocol channel gateway. */
 export function createChannelGateway({
   resolveRoute,
   log,
@@ -461,12 +453,12 @@ export function createChannelGateway({
 
   const responseStore = createLruCache(500);
   const thoughtSignatureStore = createLruCache(1000);
-  const cooldowns = new Map(); // `${backendKey}::${candidateId}` -> { until, failures, lastFailureAt }
-  const routeStats = new Map(); // backendId -> stats object
+  const cooldowns = new Map();
+  const routeStats = new Map();
   const slugToBackend = new Map();
-  const lastChannelByBackend = new Map(); // backendKey -> last committed primary channelId
-  const switchedBackends = new Set(); // backendKeys notified of a route change since their last request
-  const remappedModelsByBackend = new Map(); // backendKey -> { channelId, models: Set<string> }
+  const lastChannelByBackend = new Map();
+  const switchedBackends = new Set();
+  const remappedModelsByBackend = new Map();
 
   const routeChangeState = (backendKey, cand, route, idx, requestedModel) => {
     const isFailover = idx > 0 || cand.channel !== route.channel;
@@ -568,7 +560,6 @@ export function createChannelGateway({
       return ready.slice(0, Math.min(rawCandidates.length, MAX_FAILOVER_ATTEMPTS));
     }
     if (cooling.length > 0) {
-      // Every candidate is cooling: probe the single candidate that failed longest ago to avoid deadlock.
       cooling.sort((a, b) => a.lastFailureAt - b.lastFailureAt);
       return [{ cand: cooling[0].cand, key: cooling[0].key }];
     }
@@ -658,7 +649,6 @@ export function createChannelGateway({
       }
     }
 
-    // Fallback to configured channel models when upstream does not expose /models.
     const configured = Array.isArray(route.channel?.models) ? route.channel.models : [];
     sendJson(res, 200, formatModelList(parsed.protocol, configured, route.channel?.name));
   }
@@ -789,8 +779,6 @@ export function createChannelGateway({
       let omitStreamOptions = false;
       let legacyMaxTokens = false;
 
-      // Inner loop allows a single same-candidate compatibility downgrade (e.g. dropping stream_options)
-      // before counting as a candidate failure.
       for (let compatRetry = 0; compatRetry < 2; compatRetry += 1) {
         if (downstreamSignal.aborted || committed) return;
 
@@ -850,7 +838,6 @@ export function createChannelGateway({
           clearTtfb();
           if (downstreamSignal.aborted) return;
 
-          // Same-candidate compatibility downgrade for older OpenAI-compatible proxies.
           if (translated && upstreamProtocol === 'openai' && upRes.status === 400 && compatRetry === 0) {
             if (!omitStreamOptions && isStream && /stream_options|include_usage/i.test(errText)) {
               omitStreamOptions = true;
@@ -882,7 +869,6 @@ export function createChannelGateway({
           return;
         }
 
-        // HTTP 2xx: enforce First-Byte Commit Gate.
         const onResponsesCompleted = ir?._responsesHistory
           ? ({ responseId, outputItems }) => {
               responseStore.set(responseId, {
@@ -935,7 +921,6 @@ export function createChannelGateway({
           return sendJson(res, 200, translatedResp);
         }
 
-        // Streaming SSE path with strict First-Byte Commit Gate.
         if (!upRes.body) {
           clearTtfb();
           stat.lastError = 'upstream returned empty stream body';
@@ -1009,7 +994,6 @@ export function createChannelGateway({
               const { frames, error, receivedUpstreamEvent: hasEvent } = translator.push(chunkStr);
               if (hasEvent) receivedUpstreamEvent = true;
               if (!committed && error && RETRYABLE_SSE_ERROR_RE.test(error.message || '') && i + 1 < candidates.length) {
-                // Retryable in-band error before any byte was flushed downstream.
                 await failoverOnSseError(error, true);
                 shouldFailover = true;
                 break;
@@ -1039,7 +1023,6 @@ export function createChannelGateway({
               }
             }
             if (!shouldFailover) {
-              // Flush buffered SSE text; translator.finish() never synthesizes completion frames without a real upstream event.
               const { frames: endFrames, error: endError, receivedUpstreamEvent: hasEndEvent } = translator.finish();
               if (hasEndEvent) receivedUpstreamEvent = true;
               if (!committed && endError && RETRYABLE_SSE_ERROR_RE.test(endError.message || '') && i + 1 < candidates.length) {
@@ -1055,7 +1038,6 @@ export function createChannelGateway({
 
           clearTtfb();
           if (!committed) {
-            // Upstream sent HTTP 200 and closed with 0 bytes -> safe pre-commit failover.
             stat.lastError = 'upstream closed stream before first byte';
             lastStatus = 502;
             lastErrorBody = JSON.stringify(formatProtocolError(inboundProtocol, 502, 'empty_stream', stat.lastError));
@@ -1083,7 +1065,6 @@ export function createChannelGateway({
             break;
           }
 
-          // First byte already committed: NEVER retry/failover; emit native SSE error & close cleanly.
           if (translated && !res.writableEnded) {
             const errFrames = translator.encodeError(msg, 'stream_interrupted');
             if (errFrames.length > 0) res.write(errFrames.join(''));
@@ -1118,7 +1099,6 @@ export function createChannelGateway({
         return sendJson(res, 404, { error: { type: 'not_found', message: 'not found' } });
       }
 
-      // Authenticate before parsing subpath segments so malformed unauthenticated requests always 401.
       const presented = extractInboundToken(req, url);
       if (!tokensEqual(presented, loopbackToken)) {
         return sendJson(res, 401, { error: { type: 'authentication_error', message: 'invalid gateway token' } });
@@ -1258,9 +1238,6 @@ export function createChannelGateway({
   };
 }
 
-// ---------------------------------------------------------------------------
-// Channel connectivity & protocol probe
-// ---------------------------------------------------------------------------
 
 function hintForFailure(status, protocol, authHeader, errName) {
   if (errName === 'TimeoutError' || errName === 'AbortError') {
@@ -1314,7 +1291,6 @@ function summarizeErrorText(rawText, status) {
   return trimmed.slice(0, 300);
 }
 
-/** Probes a channel via /models and/or lightweight 1-token chat inference without leaking apiKey. */
 export async function probeChannel({
   protocol = 'openai',
   baseUrl = '',
@@ -1398,7 +1374,6 @@ export async function probeChannel({
   };
 
   const runChatProbe = async () => {
-    // Claude's context suffix is a client hint, not part of the upstream model ID.
     const targetModel = typeof model === 'string' ? model.trim().replace(/\[1m\]$/i, '') : '';
     if (!targetModel) {
       return {

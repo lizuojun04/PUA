@@ -153,7 +153,6 @@ void main() {
         if (failPostAck) expect(outcome.error, isA<DshTransportException>());
         expect(bridge.calls.where((call) => call.startsWith('answer:')), ['answer:att-1:first-code#state']);
 
-        // One normal UI frame after the reply: well before the unchanged one-second polling interval.
         await tester.pump(const Duration(milliseconds: 240));
         expect(bridge.polls, 2, reason: 'no timer poll was used to create the observation window');
         if (!failPostAck) {

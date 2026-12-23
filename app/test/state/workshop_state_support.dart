@@ -117,8 +117,6 @@ class StateInstallCall {
   final void Function()? onVerifying;
 }
 
-/// Only installation scheduling is scripted. Catalog/installed projections are
-/// the real repository methods, over fake packages and a fake client.
 class StateRepository extends WorkshopRepository {
   StateRepository(StateClient client, StatePackages packages, {super.appVersion = '2.0.0'})
     : super(client: client, packages: packages, downloadDirectory: Directory('state-test-download-${_sourceId++}'),
@@ -181,7 +179,6 @@ ProviderContainer stateContainer({required StatePackages packages, required List
     ...extraOverrides,
   ]);
 
-/// Install observers before releasing a gate, including during failed asserts.
 Future<void> stateSettled<T>(Future<T> pending) => pending.then<void>((_) {},
   onError: (Object error, StackTrace stack) {});
 

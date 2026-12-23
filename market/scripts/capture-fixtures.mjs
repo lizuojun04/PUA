@@ -1,4 +1,3 @@
-// Maintainer-only refresh: read public npm bytes, never run downloaded code.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { metadata, request, boundedBody, verifyIntegrity, REGISTRY } from './core.mjs';
 for (const [name, version] of [

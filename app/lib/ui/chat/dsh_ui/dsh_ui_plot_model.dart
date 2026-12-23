@@ -1,21 +1,9 @@
-// `plot` (y = f(x) curves, points and marks) and `quiz` (a question that
-// checks itself) of a live model card. A plot's curves are sampled here, from
-// the card's current data, so drawing is only geometry.
-
 part of 'dsh_ui_model.dart';
 
-/// Samples per curve: smooth on a phone-wide plot, cheap to draw again on
-/// every slider step.
 const dshUiPlotSamples = 161;
 
-/// Where sample [s] of [dshUiPlotSamples] falls between [min] and [max]. The
-/// fraction comes first, so a wide finite span does not overflow; the painter
-/// uses the same to read the curve back.
 double dshUiPlotX(double min, double max, int s) => min + (max - min) * (s / (dshUiPlotSamples - 1));
 
-/// Two samples farther apart than this many times the visible y span are
-/// not joined (an asymptote): the painter breaks the line, the readout
-/// does not read across it.
 const dshUiPlotBreak = 4.0;
 
 abstract final class DshUiPlotLimits {
@@ -29,12 +17,8 @@ final class DshUiPlotCurve {
 
   final String? name;
 
-  /// y at each of [dshUiPlotSamples] evenly spaced x; null where the formula
-  /// has no finite value (a gap in the line).
   final List<double?> ys;
 
-  /// What [ys] were sampled from, and the x range the curve is drawn over:
-  /// kept so a zoomed view can sample it again ([DshUiPlot.yOf]).
   final DshUiFormula formula;
   final double from;
   final double to;
@@ -48,9 +32,6 @@ final class DshUiPlotMark {
   final String? label;
 }
 
-/// `plot`: function curves over [xMin]..[xMax], plus scattered [points] and
-/// labelled [marks]. [yMin]..[yMax] is the model's range or one fitted to
-/// what is drawn.
 final class DshUiPlot extends DshUiNode {
   const DshUiPlot({
     required super.path,
@@ -79,14 +60,10 @@ final class DshUiPlot extends DshUiNode {
   final String? yLabel;
   final String? caption;
 
-  /// The card's data the curves were sampled with. A snapshot: the next edit
-  /// makes a new plot.
   final Object? data;
 
   double xAt(int sample) => dshUiPlotX(xMin, xMax, sample);
 
-  /// Curve [i] at exactly [x] (not read between samples); null outside its
-  /// range or where it has no finite value.
   double? yOf(int i, double x) {
     final curve = curves[i];
     if (x < curve.from || x > curve.to) return null;
@@ -107,8 +84,6 @@ DshUiNode _plot(Map<String, Object?> raw, String path, _Ctx ctx) {
   final xRange = _range(raw['x']) ?? _range(raw['domain']);
   if (raw['x'] != null && xRange == null) ctx.note('$path.x', appL10n.viewUiPlotRange);
   final (xMin, xMax) = xRange ?? (-10.0, 10.0);
-  // Lenient: one formula or a list; each a string or {fn|y|expr, name}.
-  // `y` is either the formula itself (`"y": "x^2"`) or, as a pair, the range.
   final rawY = raw['y'];
   final one = raw['fn'] ?? raw['fns'] ?? raw['functions'] ?? (rawY is String ? rawY : null);
   final rawFns = one is List ? one : (one == null ? const <Object?>[] : [one]);
@@ -126,9 +101,6 @@ DshUiNode _plot(Map<String, Object?> raw, String path, _Ctx ctx) {
       ctx.note('$path.fn[$i]', appL10n.plugInputFormula);
       continue;
     }
-    // A curve may have its own domain (a throw lands at its range): nothing
-    // is drawn outside it, zoomed out or not. One without runs on past the
-    // plot's x range when zoomed out.
     final own = item is Map ? _range(item['x'] ?? item['domain']) : null;
     final (lo, hi) = own ?? (xMin, xMax);
     final ys = [
@@ -202,9 +174,6 @@ DshUiNode _plot(Map<String, Object?> raw, String path, _Ctx ctx) {
   );
 }
 
-/// A y range around [values] with a little air. A curve that shoots off
-/// (tan near π/2) does not flatten the rest: past 1 % at either end it is
-/// left out of the fit, and drawn clipped.
 (double, double) _fitY(List<double> values) {
   if (values.isEmpty) return (-1, 1);
   final sorted = [...values]..sort();
@@ -217,22 +186,15 @@ DshUiNode _plot(Map<String, Object?> raw, String path, _Ctx ctx) {
     final inner = innerHi - innerLo;
     if (inner > 0 && hi - lo > inner * 4) (lo, hi) = (innerLo, innerHi);
   }
-  // A flat curve gets room in proportion to its height (1e20 ± 1 is 1e20);
-  // flat but for rounding (sin² + cos²) is flat. An end that would overflow
-  // stays where it is.
   final flat = hi - lo <= math.max(lo.abs(), hi.abs()) * 1e-9;
   final room = flat ? math.max(lo.abs() * 0.1, 1.0) : hi * 0.08 - lo * 0.08;
   final bottom = lo - room;
   final top = hi + room;
-  // Each end, and the span between them, must stay a finite number.
   if (bottom.isFinite && top.isFinite && (top - bottom).isFinite) return (bottom, top);
   return (bottom.isFinite && (hi - bottom).isFinite ? bottom : lo, top.isFinite && (top - lo).isFinite ? top : hi);
 }
 
-// ───────────────────────── quiz ─────────────────────────
 
-/// `quiz`: one question that checks itself on the phone. [answers] are the
-/// indexes of the right options; more than one makes it a pick-all.
 final class DshUiQuiz extends DshUiNode {
   const DshUiQuiz({
     required super.path,
@@ -256,11 +218,8 @@ DshUiNode _quiz(Map<String, Object?> raw, String path, _Ctx ctx) {
     return ctx.broken('$path.question', appL10n.viewUiExpectedString, type: 'quiz');
   }
   final rawOptions = raw['options'];
-  // Kept options by their full text, and where each came from in the source:
-  // an empty option dropped from the list does not shift a numeric answer.
   final kept = <String>[];
   final fromSource = <int, int>{};
-  // Options past the limit: an answer among them cannot be graded.
   final dropped = <Object>{};
   if (rawOptions is List) {
     for (final (i, o) in rawOptions.indexed) {

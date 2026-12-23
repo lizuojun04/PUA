@@ -1,5 +1,3 @@
-// Real drawer UI with in-memory hosts and a fake deletion backend only.
-// Never connects to or deletes a user's sessions.
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';
@@ -55,7 +53,6 @@ class _DeletionBackend implements SessionDeletionBackend {
     if (code == 'protocol-error') throw const DshProtocolException('controlled fake protocol error');
     if (code != null) throw DshRemoteException(code, 'controlled fake rejection');
     final host = hosts[client]!;
-    // Only a test fixture list is modified, not a file or real backend.
     host.sessions.removeWhere((row) => row['sessionId'] == sessionId);
   }
 }
@@ -185,7 +182,6 @@ void main() {
     await _settle(tester);
     expect(find.text('已永久删除 1 个对话'), findsOneWidget);
 
-    // The drawer's scrim closes it while the receipt is still on screen.
     final size = tester.view.physicalSize / tester.view.devicePixelRatio;
     await tester.tapAt(Offset(size.width - 20, size.height / 2));
     await _settle(tester);
@@ -304,8 +300,6 @@ void main() {
           sessions: const [],
           ids: ids,
         );
-    // Not asked yet (no live connection / no ready mux generation) is a
-    // "temporarily unavailable", never "this host does not support it".
     expect(reason(SessionDeletionSupport.unknown), '永久删除暂不可用，请重连或更新主机（未自动归档）。');
     expect(reason(SessionDeletionSupport.unsupported), '这台主机不支持永久删除，可以先用归档。');
     expect(reason(SessionDeletionSupport.supported, ids: const []), isNull);
@@ -449,9 +443,6 @@ void main() {
     fixture.connection.client.mux.reconnect();
     await _settle(tester);
     expect(fixture.connection.client.mux.lastReadyGenerationNumber, greaterThan(ready));
-    // Deleting is one HTTP request, not an event-stream operation: the same
-    // client reconnected to the same host is still the same authority, so the
-    // confirmation is not thrown away (nor shown as "the host changed").
     expect(find.text('主机或连接变了，原确认已失效，请取消后重新操作。'), findsNothing);
     await _settle(tester);
     expect(tester.widget<FilledButton>(_confirm).onPressed, isNotNull);

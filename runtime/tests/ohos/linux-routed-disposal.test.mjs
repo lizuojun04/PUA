@@ -15,10 +15,6 @@ import { GuestPeer, until } from './linux-control-fixture.mjs';
 const labels = ['stdout', 'stderr'];
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
-// Actual Control, command adapter, runtime backend, streams and controller.
-// Guest and native ownership are explicit fixtures on real TCP sockets; this
-// is not a VM execution or a native stop/join test. The peer never exceeds a
-// 64 KiB unacknowledged window and never sends complete before dual EOF/ACK.
 async function fixture(t, { target = 512 * 1024, natural = false, holdComplete = false } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'linux-routed-disposal-')));
   const server = net.createServer();
@@ -93,8 +89,6 @@ async function fixture(t, { target = 512 * 1024, natural = false, holdComplete =
   });
   adapter = new LinuxCommandBackend({ control, workspaceRoots: [root], temporaryRoot: root });
   t.after(async () => {
-    // Teardown only: a failed assertion must not leave a deliberate unread
-    // fixture alive. No observation after this block is a product pass.
     for (const handle of handles) for (const stream of labels) handle[stream]?.resume();
     const timer = setTimeout(() => socket.destroy(), 2000);
     try { await adapter.dispose().catch(() => {}); await control.shutdown(); }
@@ -157,7 +151,6 @@ test('final disposal detaches a blocked external sink without destroying or endi
   await f.adapter.dispose(); await job.done;
   assert.equal(sink.destroyed, false); assert.equal(sink.writableEnded, false);
   assert.equal(writes.length, 1); assert.equal(f.facts.complete, 1); f.healthy();
-  // The caller, not the Linux adapter, owns completion of this local sink.
   writes[0](); sink.destroy();
 });
 
@@ -174,7 +167,6 @@ test('final disposal handles a closed pipe and an explicitly failed downstream s
 
 test('same-stack disposal also drains a raw job returned after disposal began', { timeout: 5000 }, async t => {
   const f = await fixture(t), job = f.spawn();
-  // spawnRouted has created its raw handle, but the adapter is still at await.
   const disposed = f.adapter.dispose(); assert.equal(f.adapter.dispose(), disposed);
   await disposed;
   assert.deepEqual(await job.done, { exitCode: null, signal: 'SIGTERM' });
@@ -212,7 +204,6 @@ test('final disposal drains a raw-complete job whose outer finished barrier is s
   await until(() => f.facts.complete === 1 && f.runtime().live.size === 0);
   assert.equal(f.adapter.live.size, 1);
   const disposed = f.adapter.dispose();
-  // This observer timeout is a failure-cleanup guard, not a production SLA.
   const completed = await Promise.race([disposed.then(() => true), delay(500).then(() => false)]);
   if (!completed) { for (const stream of labels) job[stream].resume(); await disposed; }
   assert.equal(completed, true, 'raw completion alone must not leave adapter disposal waiting on an abandoned sink');

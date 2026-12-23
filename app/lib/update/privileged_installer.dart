@@ -21,7 +21,6 @@ int? _positiveInt(Object? value) => value is int && value > 0 ? value : null;
 
 enum SelfUpdatePendingState { none, pending, unknown, installed, superseded, failed }
 
-/// Native evidence, not a local timeout or an acknowledgement of dispatch.
 class SelfUpdatePending {
   const SelfUpdatePending({
     this.state = SelfUpdatePendingState.none,
@@ -135,8 +134,6 @@ abstract interface class PrivilegedInstaller {
   Future<SelfUpdatePending> acknowledgeUnknown();
 }
 
-/// Separate from Phone control and Android Shell. Status/reconcile never set up
-/// a transport; permission and installation each require an explicit action.
 class ChannelPrivilegedInstaller implements PrivilegedInstaller {
   const ChannelPrivilegedInstaller();
 
@@ -188,7 +185,6 @@ class ChannelPrivilegedInstaller implements PrivilegedInstaller {
         status: PrivilegedInstallOutcome.unavailable, errorCode: 'nativeUnavailable', outcomeUnknown: false,
       );
     } on PlatformException catch (error) {
-      // The native call may have dispatched before the connection was lost.
       return PrivilegedInstallResult(errorCode: _code(error.code) ?? 'invalidResponse');
     }
   }

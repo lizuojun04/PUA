@@ -1,20 +1,3 @@
-/// Pluggable transport under [DshRpc] and [DshMux].
-///
-/// A [DshCarrier] moves two kinds of traffic to one Host:
-/// * unary Typert Remote calls (`endpoint` + named wire `args`, answered with
-///   `{ok, value | error}`), and
-/// * physical links ([DshMuxLink]) that multiplex logical streams with the
-///   `open / item / end / error / cancel` frame vocabulary of
-///   `/api/remote.mux`, including the Gateway-internal `$events` stream.
-///
-/// [DshMux] owns everything above a single link: the `$events` ready
-/// handshake, connection generations, reconnect backoff, reopening streams
-/// (resync) and pending approval bookkeeping. A carrier only has to deliver
-/// frames for one link and report when that link is gone.
-///
-/// [DshHttpCarrier] is the default (`POST /api/<endpoint>` +
-/// `/api/remote.mux` over a [DshConnection]); `package:dsh_remote` adds an
-/// end-to-end encrypted tunnel carrier.
 library;
 
 import 'dart:async';
@@ -32,87 +15,44 @@ import 'mux.dart';
 import 'rpc.dart';
 import 'rpc_envelope.dart';
 
-/// Transport for one Host. Implementations must be safe to call
-/// concurrently; [DshMux] calls [openLink] again after every link loss.
 abstract class DshCarrier {
-  /// Short label for diagnostics (`http`, `remote-relay`, ...).
   String get kind;
 
-  /// Release identity freshly associated with the current authenticated link,
-  /// if this transport has one. Unknown/disconnected transports return null.
   String? get hostVersion => null;
 
-  /// Optional wire tracer (`bin/probe.dart --record`).
   DshTracer? get tracer;
 
-  /// Whether logical streams accept uplink items and half-close
-  /// ([MuxStream.send], [MuxStream.endUplink]).
   bool get supportsUplink => true;
 
-  /// Whether the carrier can reach [endpoint] at all. The local Host serves
-  /// every registered endpoint; a remote tunnel only serves a fixed
-  /// allow-list. Calls to a refused endpoint resolve to an [RpcError] with
-  /// code `METHOD_NOT_ALLOWED` instead of throwing.
   bool allowsEndpoint(String endpoint) => true;
 
-  /// Optional features the far end announced on this link (ds-harness-remote's
-  /// encrypted capability probe, e.g. `harness.terminal.v1`). Null when the
-  /// carrier has no such probe: [allowsEndpoint] alone decides.
   Set<String>? get peerCapabilities => null;
 
-  /// One unary call. Host failures come back as [RpcError]; carrier
-  /// failures throw ([DshHttpException], [DshTransportException],
-  /// [DshProtocolException], [DshCarrierRefusedException]).
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout});
 
-  /// Opens a fresh physical link for [DshMux].
-  ///
-  /// Throw [DshHttpException] 401/403 or [DshCarrierRefusedException] when a
-  /// retry cannot succeed without user action (the mux then stops in
-  /// [DshConnectionState.unauthorized]); throw any other [DshException] for
-  /// transient failures (the mux backs off and retries).
   Future<DshMuxLink> openLink(MuxOptions options);
 
-  /// Releases sockets and clients. Idempotent.
   Future<void> close();
 }
 
-/// Downlink callback: `{type: item, streamId, value}`, `{type: end, streamId}`
-/// or `{type: error, streamId, error: {code, message, details}}`.
 typedef DshMuxFrameHandler = void Function(Map<String, Object?> frame);
 
-/// Link-loss callback. [cause], when set, becomes [DshMux.lastError]
-/// (for example a [DshProtocolException] behind the loss).
 typedef DshMuxLossHandler = void Function(DshCarrierLostException failure, Object? cause);
 
-/// One physical link carrying logical streams (a WebSocket, or one
-/// authenticated tunnel connection).
 abstract class DshMuxLink {
-  /// Starts delivery. [onLost] fires at most once, when the link dies on its
-  /// own; it does not fire for a [close] the mux requested (it may, and the
-  /// mux ignores it).
   void start({required DshMuxFrameHandler onFrame, required DshMuxLossHandler onLost});
 
-  /// Opens logical stream [streamId]. [payload] is `{args: {...}}`. A refusal
-  /// is reported as an `error` frame for [streamId], never thrown.
   void open(String streamId, String endpoint, Map<String, Object?> payload);
 
-  /// Uplink item; only called when [DshCarrier.supportsUplink].
   void sendItem(String streamId, Object? value);
 
-  /// Uplink half-close; only called when [DshCarrier.supportsUplink].
   void endUplink(String streamId);
 
-  /// Asks the Host to stop [streamId]; late frames for it are ignored.
   void cancel(String streamId);
 
-  /// Closes the link. Codes follow WebSocket conventions (1000 normal,
-  /// 4000+ client-defined) and are informational for non-WebSocket links.
   Future<void> close(int code, String reason);
 }
 
-/// The default carrier: unary `POST /api/<endpoint>` and the
-/// `/api/remote.mux` WebSocket of a local (or tunnelled) `dsh web`.
 class DshHttpCarrier extends DshCarrier {
   DshHttpCarrier(this.connection);
 
@@ -124,20 +64,6 @@ class DshHttpCarrier extends DshCarrier {
   @override
   DshTracer? get tracer => connection.tracer;
 
-  /// Unary call:
-  /// ```text
-  /// POST /api/session/list            content-type: application/json
-  /// {"type":"client-request","rpcId":"<uuid>","method":"session/list",
-  ///  "payload":{"args":{"_request":{}}}}
-  ///
-  /// 200 {"type":"server-response","rpcId":"<uuid>",
-  ///      "result":{"ok":true,"value":{...}}}            // value absent for void
-  /// 200 {"type":"server-response","rpcId":"<uuid>",
-  ///      "result":{"ok":false,"error":{"code","message","details"}}}
-  /// ```
-  /// Business and gateway failures are HTTP 200 with `ok: false`; only
-  /// carrier refusals use HTTP status codes (401 cookie, 403 fence, 404
-  /// unclaimed, 415 content type).
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
     final rpcId = uuidV4();
@@ -161,7 +87,6 @@ class DshHttpCarrier extends DshCarrier {
     }
     final Map<String, Object?>? decoded;
     if (response.contentType == 'multipart/form-data') {
-      // A result with byte attachments (see binary_response.dart).
       final boundary = response.contentTypeParameters.entries
           .where((e) => e.key.toLowerCase() == 'boundary')
           .map((e) => e.value)
@@ -199,9 +124,6 @@ class DshHttpCarrier extends DshCarrier {
 
 bool _isDirectLoopback(DshConnection connection) => connection.hostHeader == null && isLoopbackHost(connection.baseUri);
 
-/// `/api/remote.mux`: one JSON text frame per WebSocket message. `dart:io`
-/// answers server pings; [pingInterval], when non-null, adds client pings for
-/// dead-link detection on non-loopback or forwarded links.
 class _WebSocketMuxLink implements DshMuxLink {
   _WebSocketMuxLink(this._socket, this._tracer, Duration? pingInterval) {
     _socket.pingInterval = pingInterval;
@@ -287,7 +209,6 @@ class _WebSocketMuxLink implements DshMuxLink {
 
 FutureOr<Object?> _decodeMuxFrame(Object? data) {
   if (data is! String) throw const DshProtocolException('binary WebSocket message');
-  // asyncMap preserves the order of small frames around the worker.
   return _decodeJsonText(data);
 }
 
@@ -302,15 +223,11 @@ Object? _parseJsonBody(List<int> bytes) {
   }
 }
 
-/// Large JSON HTTP bodies decode directly from UTF-8 bytes inside a worker
-/// isolate, avoiding an intermediate multi-megabyte String on the UI isolate.
 FutureOr<Object?> _decodeJsonBody(Uint8List bytes) {
   if (bytes.length < _largeJson) return _parseJsonBody(bytes);
   return Isolate.run(() => _parseJsonBody(bytes), debugName: 'dsh-large-json');
 }
 
-/// Large JSON (follow snapshots, HTTP results with images) must not block
-/// input while decoding; small texts stay synchronous.
 FutureOr<Object?> _decodeJsonText(String text) {
   if (text.length < _largeJson) return tryDecodeJson(text);
   return Isolate.run(() => tryDecodeJson(text), debugName: 'dsh-large-json');

@@ -145,7 +145,6 @@ void main() {
       for (var i = 14; i < 22; i++) 'screen:light:$i',
       'user-current',
     ]);
-    // Existing readers retain their ordinary total LIMIT and prefix semantics.
     final unchanged = store.modelMessages(sessionId: session, characterId: character, limit: 24);
     expect(unchanged, hasLength(24));
     expect(ids(unchanged), isNot(contains('user-before')));
@@ -279,7 +278,6 @@ void main() {
 
     add('screen::newer', after + 1000, character);
     add('screen::boundary', after, character);
-    // The generic prefix reader also serves matching user rows.
     add('screen::user', after, character, role: 'user');
     int pages() =>
         database.status(StatusParameter.cacheHit).current + database.status(StatusParameter.cacheMiss).current;

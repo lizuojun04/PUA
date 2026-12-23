@@ -1,28 +1,3 @@
-// 设置 › 主题 › 壁纸: the default backdrop or the user's own picture, side by side as two small
-// phones (the launch screen's card, same grid); where the picture sits, how soft and how calm,
-// replace it, preview it.
-//
-//          ╭──────╮    ╭──────╮
-//          │ ◖══◗ │    │▒◖══◗▒│      two phones the screen's shape, centred as a pair 12
-//          │  ▭▭  │    │▒ ▭▭ ▒│      apart, each a third of the card's inner width, a sketch
-//          ╰──────╯    ╰──────╯      of the chat on each; the one in use ringed in the accent
-//            默认         自定义
-//   调整位置                                 ›     ┐
-//   模糊                                   30%     │
-//   ━━━━━━━━━●──────────────────────────────       │ only while the custom one is in use
-//   提亮 (light) / 压暗 (dark)              20%     │
-//   ━━━━━━●─────────────────────────────────       │
-//   自动保证文字清晰                          ◉     │
-//   播放动图 / 播放视频 (an animation or a clip) ◉   │
-//   视频声音 (a clip with sound)              0%     │
-//   ━●──────────────────────────────────────       │
-//   更换图片 / 更换图片或视频                  ›     ┘
-//   预览                                     ›
-//
-// The custom phone shows the real bake (small), redone as a slider moves; the backdrop behind
-// the app is baked again once the slider is let go. An animated picture's phone stays on its
-// first frame.
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -51,7 +26,6 @@ import '../settings_widgets.dart';
 import 'appearance_page.dart' show PickerGrid;
 import 'launch_screen_section.dart' show LaunchScreenPicker;
 
-/// The card's rows.
 class WallpaperSection extends ConsumerStatefulWidget {
   const WallpaperSection({super.key});
 
@@ -62,13 +36,10 @@ class WallpaperSection extends ConsumerStatefulWidget {
 class _WallpaperSectionState extends ConsumerState<WallpaperSection> {
   bool _busy = false;
 
-  /// The wallpaper as a slider being dragged has it; null when nothing is being dragged.
   CustomWallpaper? _draft;
 
-  /// The volume slider while it is held (the sound isn't in the bake: nothing is redrawn for it).
   double? _volume;
 
-  /// The custom phone's picture: the real bake, small. [_thumbFor] is what it was baked from.
   ui.Image? _thumb;
   (CustomWallpaper, WallpaperFrame)? _thumbFor;
   bool _broken = false;
@@ -81,11 +52,8 @@ class _WallpaperSectionState extends ConsumerState<WallpaperSection> {
     super.dispose();
   }
 
-  /// Pixels per dp for the phones: about what they show at.
   double _density(BuildContext context) => math.min(1.0, 0.3 * MediaQuery.devicePixelRatioOf(context));
 
-  /// Bakes the custom phone's picture for [wallpaper] unless it already shows it; while a bake
-  /// runs, only the latest ask waits.
   void _want(CustomWallpaper wallpaper, WallpaperFrame frame) {
     final key = (wallpaper, frame);
     if (_thumbFor == key && (_thumb != null || _broken)) return;
@@ -96,7 +64,6 @@ class _WallpaperSectionState extends ConsumerState<WallpaperSection> {
     unawaited(_bake(key));
   }
 
-  /// [frame] with the performance profile in it, as the backdrop's own bake has it.
   WallpaperFrame _onDevice(WallpaperFrame frame) =>
       frame.copyWith(lightweight: ref.read(performanceDefaultsProvider).lightweight);
 
@@ -126,7 +93,6 @@ class _WallpaperSectionState extends ConsumerState<WallpaperSection> {
     if (_busy) return;
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    // Read now: the page may be gone when the picker returns.
     final videos = ref.read(wallpaperImportProvider).videos;
     setState(() => _busy = true);
     LaunchImportProblem? problem;
@@ -139,7 +105,6 @@ class _WallpaperSectionState extends ConsumerState<WallpaperSection> {
       null => l10n.wallpaperChanged,
       LaunchImportProblem.cancelled => null,
       LaunchImportProblem.unavailable => l10n.wallpaperUnavailable,
-      // A picture over 15 MB; a clip over 30 (only where clips are taken).
       LaunchImportProblem.tooLarge => l10n.wallpaperTooLarge,
       LaunchImportProblem.overLimit => l10n.wallpaperOverLimit,
       LaunchImportProblem.unsupported => videos ? l10n.wallpaperUnsupportedMedia : l10n.wallpaperUnsupported,
@@ -178,7 +143,6 @@ class _WallpaperSectionState extends ConsumerState<WallpaperSection> {
       final sigma = WallpaperBake.sigmaOf(wallpaper, onDevice);
       final tone = wallpaper.toneFor(look.brightness).clamp(0.0, 1.0) * WallpaperBake.maxTone;
       if (wallpaper.video) {
-        // Stay quiet in the settings card unless auditioning via the volume slider.
         final clip = ref.watch(wallpaperVideoProvider(wallpaper.path))..volume = _volume ?? 0;
         miniVideo = BackdropVideo(
           clip: clip,
@@ -249,7 +213,6 @@ class _WallpaperSectionState extends ConsumerState<WallpaperSection> {
               SettingsSwitchTile(
                 key: const ValueKey('wallpaper-guard'),
                 title: l10n.wallpaperGuard,
-                // A playing picture gets no veil, only its text colours; unguarded, not those either.
                 subtitle: stored != null && stored.guard && onDevice.plays(stored)
                     ? l10n.wallpaperGuardMotionHint
                     : l10n.wallpaperGuardHint,
@@ -293,11 +256,8 @@ class _WallpaperSectionState extends ConsumerState<WallpaperSection> {
   }
 }
 
-/// The blur / tone rows: [SettingsSliderTile] with its defaults (5% steps, read as a percent).
 typedef WallpaperSliderRow = SettingsSliderTile;
 
-/// 默认 and 自定义 as two small phones, centred as a pair: the launch screen card's geometry
-/// ([LaunchScreenPicker]'s ring, radius and shape).
 class WallpaperPicker extends StatelessWidget {
   const WallpaperPicker({
     super.key,
@@ -313,17 +273,13 @@ class WallpaperPicker extends StatelessWidget {
 
   final CustomWallpaper? custom;
 
-  /// The custom one baked small; null while it bakes.
   final ui.Image? thumb;
 
-  /// Live moving overlay for an animated picture or video wallpaper when playing.
   final BackdropLive? live;
   final BackdropVideo? video;
 
-  /// The picture couldn't be read.
   final bool broken;
 
-  /// A pick is being read in: the custom phone shows a small ring.
   final bool busy;
   final VoidCallback onDefault;
   final VoidCallback onCustom;
@@ -343,7 +299,6 @@ class WallpaperPicker extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // A third of the inner width, as the theme-mode phones above.
           final inner = constraints.maxWidth - 2 * room;
           final width = (inner - 2 * PickerGrid.gap) / 3;
           return Row(
@@ -377,8 +332,6 @@ class WallpaperPicker extends StatelessWidget {
   }
 }
 
-/// One phone of the pair: its screen clipped to the phone's corners, a hairline edge, a ring in
-/// the accent when chosen, the name under it.
 class WallpaperPhone extends StatelessWidget {
   const WallpaperPhone({
     super.key,
@@ -491,7 +444,6 @@ class _Ring extends CustomPainter {
   bool shouldRepaint(_Ring old) => old.color != color;
 }
 
-/// The whole screen drawn at its real size, then shrunk into the phone.
 class _Screen extends StatelessWidget {
   const _Screen({required this.child});
 
@@ -507,8 +459,6 @@ class _Screen extends StatelessWidget {
   }
 }
 
-/// No picture yet: a quiet phone with the add mark. A picture: its small bake under the sketch,
-/// the guarded colours on it (when it is guarded), as the chat will show it.
 class _CustomMini extends StatelessWidget {
   const _CustomMini({
     required this.custom,
@@ -556,7 +506,6 @@ class _CustomMini extends StatelessWidget {
         ),
       );
     } else if (thumb == null && video == null) {
-      // Baking: the picture's own edge colour meanwhile.
       body = ColoredBox(color: custom.edge == null ? scheme.surfaceContainerHigh : Color(custom.edge!));
     } else {
       final theme = Theme.of(context);
@@ -594,8 +543,6 @@ class _CustomMini extends StatelessWidget {
   }
 }
 
-/// A sketch of the chat at the screen's real size: the header (menu key, title capsule, model
-/// key), the person's bubble, three lines of reply, and the composer with its send key.
 class _ChatSketch extends StatelessWidget {
   const _ChatSketch();
 
@@ -646,7 +593,6 @@ class _SketchPainter extends CustomPainter {
     void line(double x, double y, double width, double height, Color color) =>
         canvas.drawRRect(pill(Rect.fromLTWH(x, y, width, height)), Paint()..color = color);
 
-    // Header: ≡, the title capsule, the model key.
     final top = padding.top + 6;
     chrome(pill(Rect.fromLTWH(12, top, 44, 44)));
     chrome(pill(Rect.fromLTWH(64, top, w * 0.46, 44)));
@@ -654,7 +600,6 @@ class _SketchPainter extends CustomPainter {
     line(80, top + 26, w * 0.14, 7, faint);
     chrome(pill(Rect.fromLTWH(w - 12 - 44, top, 44, 44)));
 
-    // The person's bubble, then the reply.
     final bubbleTop = top + 44 + 60;
     final bubble = RRect.fromRectAndRadius(
       Rect.fromLTWH(w - 16 - w * 0.6, bubbleTop, w * 0.6, 64),
@@ -669,7 +614,6 @@ class _SketchPainter extends CustomPainter {
     }
     line(16, reply + 4 * 26 + 8, w * 0.18, 8, faint);
 
-    // Composer and its send key: the one accent on the screen.
     final composer = pill(Rect.fromLTWH(12, h - padding.bottom - 12 - 52, w - 24, 52));
     chrome(composer);
     line(composer.left + 22, composer.center.dy - 5, w * 0.36, 10, faint);

@@ -33,12 +33,9 @@ extension AppRuleText on AppRule {
     AppRule.normal => AppIcons.allowed,
   };
 
-  /// Higher is looser.
   int get looseness => index;
 }
 
-/// Every package the page lists: both lists, the shipped defaults, and what the
-/// person changed this session.
 List<String> listedPackages(PhoneState state) {
   final p = state.policies;
   if (p == null) return const [];
@@ -51,8 +48,6 @@ List<String> listedPackages(PhoneState state) {
   }.toList();
 }
 
-/// 应用名单: banks and payment apps are off limits by default, WeChat asks at
-/// every step. Loosening a rule first shows the risk.
 class PhoneAppRulesPage extends ConsumerWidget {
   const PhoneAppRulesPage({super.key});
 
@@ -188,7 +183,6 @@ class _AppRow extends ConsumerWidget {
   }
 }
 
-/// The risk note shown before a rule gets looser. True to go ahead.
 Future<bool> confirmLoosening(BuildContext context, {required String label, required AppRule from}) =>
     confirmRisk(context, RiskNotices.appRule(label, fromDeny: from == AppRule.deny));
 
@@ -234,8 +228,6 @@ class _AddAppDialogState extends State<_AddAppDialog> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 16),
-          // Natural width: the dialog sizes itself by intrinsics, which a
-          // full-width (LayoutBuilder) pill can't report.
           Center(
             child: SegmentedPill<AppRule>(
               expand: false,

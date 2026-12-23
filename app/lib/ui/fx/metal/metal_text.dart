@@ -10,10 +10,6 @@ import 'metal_glow.dart';
 import 'metal_material.dart';
 import 'metal_shader.dart';
 
-/// 字形里的液态金属（metal-fx v2 的 `<MetalText>`）：文字先按 [color] 画出来，金属按
-/// `strength × metalOpacity` 盖在字形上，字形顶边有一道细亮线。用在页面的主标题上，一页一处。
-///
-/// 和 [Text] 一样排版（可换行、对齐、跟随系统字号），语义就是文字本身。
 class MetalText extends StatefulWidget {
   const MetalText(
     this.text, {
@@ -36,39 +32,28 @@ class MetalText extends StatefulWidget {
 
   final String text;
 
-  /// 合并在 [DefaultTextStyle] 上；颜色用 [color]。
   final TextStyle? style;
 
-  /// 金属底下的字色。默认深色 #E2E2E2（原作），浅色是带一点主题色相的石墨色。
   final Color? color;
   final TextAlign? textAlign;
   final int? maxLines;
 
-  /// 原作配色；null 时用跟主题的石墨银。
   final MetalPreset? preset;
   final MetalMaterial? material;
   final Brightness? brightness;
 
-  /// 0..1，乘在金属和高光上。
   final double strength;
 
-  /// 金属盖在字色上的量（0..1），再乘 [strength]。默认深色 0.62（原作）；浅色 0.34——
-  /// 材质大部分是亮银，盖多了白底上的字会发灰看不清，浅色只让它在深色字上流过一层光泽。
   final double? metalOpacity;
 
-  /// 字形里金属的缩放。
   final double shaderScale;
 
-  /// 字形顶边的细亮线。
   final bool innerShadow;
 
-  /// 字形上的游走高光。原作默认关（设计稿里没有）。
   final bool glow;
   final double glowGain;
   final bool paused;
 
-  /// The default base colour: the author's #E2E2E2 on dark, graphite with a
-  /// trace of the theme's hue on light.
   static Color defaultColor(Color primary, Brightness brightness) => brightness == Brightness.dark
       ? const Color(0xFFE2E2E2)
       : HSLColor.fromAHSL(1, HSLColor.fromColor(primary).hue, 0.08, 0.2).toColor();
@@ -100,11 +85,9 @@ class _MetalTextState extends MetalState<MetalText> {
   double? _steppedAt;
   Object? _steppedKey;
 
-  // White glyphs laid out exactly like the RichText underneath: the mask.
   final _glyphs = TextPainter();
   Object? _glyphKey;
 
-  // Glyph points on a ~2 px grid: where the halo may sit (point mode).
   List<Offset>? _points;
   Object? _pointsKey;
 
@@ -130,8 +113,6 @@ class _MetalTextState extends MetalState<MetalText> {
     return _glyphs;
   }
 
-  /// Rasterises the glyphs once per layout and keeps the covered points of a
-  /// 2-px grid (the SwiftUI port's `rasterizeGlyphs`).
   Future<void> _rasterize(Object key, Size size, TextPainter glyphs) async {
     if (size.width < 1 || size.height < 1) {
       _points = const [];
@@ -225,7 +206,6 @@ class _MetalTextState extends MetalState<MetalText> {
   }
 }
 
-/// The metal composited over the base text inside the glyphs, and the halo.
 class _MetalGlyphPainter extends CustomPainter {
   _MetalGlyphPainter(this.state, this.style) : super(repaint: state.repaint);
 
@@ -272,7 +252,6 @@ class _MetalGlyphPainter extends CustomPainter {
       dpr: st.dpr,
       dark: st.dark,
       mask: (c) {
-        // The glyphs plus a soft skirt, so the halo's blur reads on small type.
         c.saveLayer(
           bounds.inflate(12),
           Paint()
@@ -290,7 +269,6 @@ class _MetalGlyphPainter extends CustomPainter {
   bool shouldRepaint(_MetalGlyphPainter oldDelegate) => oldDelegate.style != style;
 }
 
-/// The inner-shadow hairline on the glyphs, above the metal. Static.
 class _GlyphRimPainter extends CustomPainter {
   _GlyphRimPainter(this.state, this.style);
 

@@ -1,7 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Secure-channel plaintext: Remote messages and DSHF fragments.
 library;
 
 import 'dart:convert';
@@ -10,11 +8,8 @@ import 'dart:typed_data';
 import '../util/bytes.dart';
 import 'control.dart';
 
-/// Remote messages above this size are split into DSHF fragments before
-/// Noise encryption.
 const int secureFragmentChunkBytes = 48 * 1024;
 
-/// Limit before this Noise session has negotiated larger messages.
 const int maxSecureMessageBytes = 4 * 1024 * 1024;
 const int largeSecureMessageBytes = 16 * 1024 * 1024;
 const int _maxAssemblyBytes = 32 * 1024 * 1024;
@@ -22,14 +17,12 @@ const int _maxAssemblyBytes = 32 * 1024 * 1024;
 const int _fragmentHeaderBytes = 17;
 const int _fragmentVersion = 1;
 const int _maxInFlightMessages = 8;
-const List<int> _fragmentMagic = [0x44, 0x53, 0x48, 0x46]; // DSHF
-const List<int> _binaryMagic = [0x44, 0x53, 0x48, 0x52, 0x44, 1, 0, 0]; // DSHRD v1
+const List<int> _fragmentMagic = [0x44, 0x53, 0x48, 0x46];
+const List<int> _binaryMagic = [0x44, 0x53, 0x48, 0x52, 0x44, 1, 0, 0];
 const int _binaryPrefixBytes = 12;
 
 const List<String> remoteMessageTypes = ['rpc.request', 'rpc.response', 'rpc.error', 'event'];
 
-/// `{v: 1, id, type, timestamp, payload}`, only ever inside the Noise
-/// channel.
 class RemoteMessage {
   RemoteMessage(this.type, this.payload, {String? id, int? timestamp})
     : id = id ?? uuidV7(),
@@ -75,8 +68,6 @@ class RemoteMessage {
     return frame;
   }
 
-  /// Binary workspace responses carry the usual JSON envelope minus data,
-  /// then the raw chunk. Keep a view rather than copying each MiB again.
   static RemoteMessage decode(List<int> bytes) {
     if (bytes.isEmpty || bytes.first != _binaryMagic.first) return _decodeJson(bytes);
     final frame = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
@@ -121,7 +112,6 @@ class RemoteMessage {
   }
 }
 
-/// `rpc.error` payload.
 class RpcErrorPayload {
   const RpcErrorPayload(this.requestId, this.code, this.message, {this.retryable, this.details});
 
@@ -159,15 +149,6 @@ class _Assembly {
   int received = 0;
 }
 
-/// Splits plaintext before Noise encryption and reassembles it after
-/// decryption. Noise caps one transport message at 65535 bytes, so messages
-/// above 48 KiB travel as DSHF fragments:
-///
-/// `DSHF` | version u8 (1) | messageId u32 | index u16 | total u16 |
-/// totalBytes u32 | ≤ 48 KiB chunk, all big-endian. Fragments of one message
-/// arrive contiguous and in order within one authenticated channel; any
-/// duplicate, gap, length mismatch or over-limit size throws (close the
-/// channel).
 class SecureMessageCodec {
   int _nextMessageId = 1;
   int _limit = maxSecureMessageBytes;
@@ -203,8 +184,6 @@ class SecureMessageCodec {
     return frames;
   }
 
-  /// Returns the complete message, or `null` while a fragmented message is
-  /// still incomplete.
   Uint8List? decode(Uint8List frame) {
     if (!_isFragment(frame)) {
       if (frame.length > _limit) {
@@ -235,7 +214,6 @@ class SecureMessageCodec {
 
     var assembly = _assemblies[messageId];
     if (assembly == null) {
-      // Reserve declared lengths, not just the fragments received so far.
       final reserved = _assemblies.values.fold(totalBytes, (sum, a) => sum + a.totalBytes);
       if (index != 0 || _assemblies.length >= _maxInFlightMessages || reserved > _maxAssemblyBytes) {
         throw const ProtocolError('Secure fragment sequence is invalid.');

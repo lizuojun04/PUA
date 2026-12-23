@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
-// Local changes: registers into PhoneRegistry; stops the task on screen off, interrupt and
-// unbind through ControlListener; debug-only probe.
 
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
@@ -24,12 +22,6 @@ import android.view.accessibility.AccessibilityEvent
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneRegistry
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
 
-/**
- * DSH's accessibility service (same process as the app). While connected it is the MAIN
- * [io.github.ccch1mneyyy.dsh_app.phone.PhoneDriver] and the overlay
- * [io.github.ccch1mneyyy.dsh_app.phone.UserGate]. The tree is read when the bridge calls
- * the driver; input callbacks observe the focused window without reading its text.
- */
 class PhoneA11yService : AccessibilityService() {
     internal val clock = EventClock()
     internal val eventTexts = EventTexts()
@@ -57,12 +49,9 @@ class PhoneA11yService : AccessibilityService() {
     private var overlayContext: Context? = null
     private var destroyed = false
 
-    /** A dedicated manager whose default token comes from the live accessibility connection. */
     internal fun overlayWindowContext(): Context = overlayContext ?: run {
         val context = if (Build.VERSION.SDK_INT >= 30) {
             val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-            // AccessibilityService's display/window wrappers obtain getOverlayWindowToken(displayId).
-            // An application-derived window context cannot supply that accessibility token.
             createDisplayContext(display).createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null)
         } else this
         context.also { overlayContext = it }
@@ -70,7 +59,6 @@ class PhoneA11yService : AccessibilityService() {
 
     internal fun invalidateOverlayWindowContext() { overlayContext = null }
 
-    /** User-initiated display captures must omit the service's own controls too. */
     internal fun hideControlOverlayForPetScreenshot(hide: Boolean) { overlay?.hideForCapture(hide) }
 
     private val screenOff = object : BroadcastReceiver() {
@@ -83,8 +71,6 @@ class PhoneA11yService : AccessibilityService() {
     override fun onServiceConnected() {
         if (destroyed) return
         super.onServiceConnected()
-        // Re-init can reuse this service object. Retire the old driver/handler before publishing
-        // the new one; coordinate starts are on this same main queue and check exact publication.
         instance?.takeIf { it !== this }?.teardown("无障碍连接已更换") // l10n:keep agent stop reason
         if (driver != null) teardown("无障碍连接已更换") // l10n:keep agent stop reason
         if (focusInputRetired) {
@@ -112,20 +98,12 @@ class PhoneA11yService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event != null) eventTexts.record(event)
         clock.tick(event?.packageName, event?.eventType)
-        // A keyboard coming or going moves the control clear of it.
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) overlay?.onWindowsChanged()
-        // Readable images need source/local revalidation; unreadable images retire on a window event.
-        // Only an identified control window is exempt; switching to DSH itself is still a transition.
         if (event != null && invalidatesVisual(event.eventType) {
             overlay?.ownsWindow(event.windowId) == true
         }) driver?.windowChanged()
     }
 
-    /**
-     * The system requests feedback interruption, not cancellation of the phone task.
-     * We own no ongoing speech or vibration feedback; keep task ownership and actions intact.
-     * Screen off, explicit stop and service teardown retain their separate stop paths.
-     */
     override fun onInterrupt() {
         Log.i(TAG, "accessibility feedback interrupted; phone task unchanged")
     }
@@ -148,7 +126,6 @@ class PhoneA11yService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** Commit the ambient fence before cancelling prompts, whose STOP reply is not a user choice. */
     internal fun stopAll(reason: String, source: PhoneTasks.StopSource =
         PhoneTasks.StopSource.ENVIRONMENT) {
         try {
@@ -192,7 +169,6 @@ class PhoneA11yService : AccessibilityService() {
             (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
                 eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) && !ownOverlay()
 
-        /** The connected service, if any. */
         @Volatile var instance: PhoneA11yService? = null
             private set
 
@@ -200,7 +176,6 @@ class PhoneA11yService : AccessibilityService() {
 
         fun component(context: Context) = ComponentName(context.packageName, PhoneA11yService::class.java.name)
 
-        /** Whether the person switched the service on in system settings (it may not be bound yet). */
         fun isEnabled(context: Context): Boolean {
             val list = try {
                 Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)

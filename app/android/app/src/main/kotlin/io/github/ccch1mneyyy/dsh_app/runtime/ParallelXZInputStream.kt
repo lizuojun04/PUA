@@ -14,7 +14,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
-/** Single tar consumer; two decoded blocks total, including its current block. */
 internal class ParallelXZInputStream private constructor(
     private val decoders: Array<SeekableXZInputStream>,
     private val sizes: IntArray,
@@ -50,7 +49,6 @@ internal class ParallelXZInputStream private constructor(
                 if (read < 0) throw IOException("truncated xz block")
                 at += read
             }
-            // XZ verifies the block check when the declared final byte is read.
             bytes
         })
     }
@@ -76,7 +74,6 @@ internal class ParallelXZInputStream private constructor(
             offset += count
             if (offset == block.size) {
                 current = null
-                // Only the next submit can take this block, after its last byte was copied out.
                 if (nextBlock < sizes.size && sizes[nextBlock] == block.size) recycled = block
                 onProgress(progress[consumed++])
             }
@@ -93,7 +90,6 @@ internal class ParallelXZInputStream private constructor(
         closed = true
         recycled = null
         workers.forEach { it.shutdownNow() }
-        // A decoder isn't safe to close under a read; a block read stops within 64 KiB.
         workers.forEach { it.awaitTermination(1, TimeUnit.MINUTES) }
         try { decoders[0].close() } finally { decoders[1].close() }
     }
@@ -117,8 +113,6 @@ internal class ParallelXZInputStream private constructor(
                 val progress = LongArray(count) { block ->
                     if (block + 1 < count) first.getBlockCompPos(block + 1) else factory().use { it.length() }
                 }
-                // Block filter/dictionary memory is only known when a read initializes
-                // that block. Check every header before tar can write anything.
                 repeat(count) { block -> first.seekToBlock(block); first.read() }
                 second = decoder(factory, cache)
                 return ParallelXZInputStream(arrayOf(first, second), sizes, progress, onProgress)

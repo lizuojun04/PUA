@@ -1,5 +1,3 @@
-// Actual public JSONL create/flush/append; controlled errors after real temp-file I/O.
-// DSH_PREFIX=/private/patched/prefix node --test runtime/tests/materialize-temp.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -46,7 +44,6 @@ function inject(t, f, { stage = 'sync', closeFailure = false, cleanupFailure = f
     const matches = target.startsWith(`${f.path}.`) && target.endsWith('.tmp') && flags === 'wx' && !state.faulted;
     if (matches) state.attemptedPath = target;
     if (matches && stage === 'open') {
-      // A real competing file makes the following exclusive open fail.
       await fs.writeFile(target, state.unowned, { flag: 'wx' });
       state.faulted = true;
     }
@@ -180,7 +177,6 @@ for (const collision of ['EEXIST', 'EACCES']) test(collision + ': publication ca
   const originalLink = fs.link, originalRename = fs.rename;
   let renames = 0;
   fs.link = async (...args) => {
-    // Place a real competing entry after the backend's initial absence check.
     await fs.writeFile(path, foreign, { flag: 'wx' });
     if (collision === 'EACCES') throw Object.assign(Error('controlled link denial'), { code: collision });
     return originalLink(...args);

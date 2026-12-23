@@ -1,6 +1,3 @@
-// node scripts/wrangler-config.mjs [--config wrangler.jsonc] [--host HOST]
-// Prints a temporary config path. Pass it to Wrangler's --config and remove
-// it afterwards. The default keeps all routes; --host follows provision.sh.
 import { randomUUID } from 'node:crypto';
 import { closeSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -12,8 +9,6 @@ const { values } = parseArgs({ options: { config: { type: 'string' }, host: { ty
 const source = resolve(values.config ?? 'wrangler.jsonc');
 const config = parseJsonc(readFileSync(source, 'utf8'));
 
-// Match cloudflare.sh: a nonempty environment value wins; a readable file
-// (even an empty one) wins over the checked-in configuration.
 function cfId(value, file, fallback) {
   if (value) return value;
   try { return readFileSync(file, 'utf8').replace(/[ \t\r\n\v\f]/g, ''); }
@@ -34,8 +29,6 @@ if (values.host && config.routes?.[0]?.pattern !== values.host) {
 }
 if (process.env.ANALYTICS === '0') delete config.analytics_engine_datasets;
 
-// Keep relative main/build/assets paths relative to the original directory.
-// Exclusive creation and close-before-remove also work on Windows.
 const output = join(dirname(source), `.wrangler-${randomUUID()}.json`);
 const fd = openSync(output, 'wx', 0o600);
 try {

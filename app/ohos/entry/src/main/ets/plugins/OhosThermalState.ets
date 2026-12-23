@@ -2,8 +2,6 @@ import thermal from '@ohos.thermal';
 import systemDateTime from '@ohos.systemDateTime';
 import { Any } from '@ohos/flutter_ohos';
 
-// Product hysteresis, not a measured cooling time. OH WARM means background
-// services should stop/defer; all warmer levels, including ESCAPE, stay light.
 export class OhosThermalPolicy {
   status: number | null = null;
   lightweight: boolean = false;
@@ -38,8 +36,6 @@ function uptime(): number | null {
 
 type ThermalObserver = () => void;
 
-// Fixed OH 6.1 NAPI owns one callback per JS thread. A plugin instance must not
-// overwrite another engine's callback or unregister it on a late detach.
 class OhosThermalMonitor {
   private observers: Set<ThermalObserver> = new Set<ThermalObserver>();
   private policy: OhosThermalPolicy = new OhosThermalPolicy();
@@ -93,8 +89,6 @@ class OhosThermalMonitor {
     if (now === null) return;
     this.timer = setTimeout((): void => {
       this.timer = null;
-      // Re-read a current level before declaring recovery, including when a
-      // platform callback was unavailable. Failed/unknown reads never cool.
       this.refresh();
     }, Math.max(1, since + this.policy.recoveryMs - now));
   }

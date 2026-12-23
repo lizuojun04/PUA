@@ -1,8 +1,3 @@
-// The confirm sheet a share code opens — what it is, where it comes from,
-// whether it checks out, what would change on the chosen engine (per-item
-// switches for a profile), then the install with progress. A profile import
-// pins a restore point on the device first, so 安全模式's 「恢复上次正常的配置」 undoes it.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -30,7 +25,6 @@ import 'profile_share_sheet.dart' show profileSummary;
 import 'share_code_widgets.dart';
 import 'share_content_sheet.dart';
 
-/// How the code arrived (the profile's 来源 row).
 enum ShareOrigin {
   link,
   file,
@@ -369,7 +363,6 @@ class _ShareImportSheetState extends ConsumerState<ShareImportSheet> {
       subtitle: subtitle,
       subtitleColor: subtitleColor,
       subtitleMaxLines: c.sensitive ? 4 : 2,
-      // Instructions and skills can be read before they are ticked.
       trailing: c.skill != null || c.text != null
           ? Row(
               mainAxisSize: MainAxisSize.min,

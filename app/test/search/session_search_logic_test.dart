@@ -1,7 +1,3 @@
-// Matching, ordering and debounce logic of the session search.
-//
-//   flutter test test/search
-
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';
@@ -25,7 +21,6 @@ void main() {
       final folded = foldForSearch(text);
       expect(folded, 'api key 登录ü');
       expect(folded.length, text.length);
-      // Surrogate pairs survive untouched.
       expect(foldForSearch('a😀B'), 'a😀b');
     });
 
@@ -177,7 +172,6 @@ void main() {
       final view = buildSessionSearchView(pinyin, sessions: sessions);
       expect(view.query, '登录');
       expect(ids(view.results.active), ['s1', 's2']);
-      // Nothing committed yet: the idle page, not "no match".
       const fresh = SessionSearchState(text: 'xiu', committed: '', composing: true);
       expect(buildSessionSearchView(fresh, sessions: sessions).query, isEmpty);
     });
@@ -256,7 +250,7 @@ void main() {
       await tester.pump(SessionSearchController.debounce);
       expect(backend.calls, ['登录']);
       expect(c.read(sessionSearchProvider).hits, loginHits);
-      await tester.pump(Duration.zero); // Riverpod's own refresh tick.
+      await tester.pump(Duration.zero);
     });
 
     for (final refused in [false, true]) {
@@ -291,7 +285,7 @@ void main() {
         expect(c.read(sessionSearchProvider).content, ContentSearchStatus.ready);
         expect(c.read(sessionSearchProvider).hits, isEmpty);
         expect(current.knownUnsupported, isFalse);
-        await tester.pump(Duration.zero); // Riverpod's own refresh tick.
+        await tester.pump(Duration.zero);
       });
     }
 
@@ -311,7 +305,7 @@ void main() {
       backend.gate!.complete();
       await tester.pump();
       expect(c.read(sessionSearchProvider).hits, loginHits);
-      await tester.pump(Duration.zero); // Riverpod's own refresh tick.
+      await tester.pump(Duration.zero);
     });
 
     testWidgets('a connection change preserves unfinished IME text without searching it', (tester) async {
@@ -337,7 +331,7 @@ void main() {
       type(c, '登录');
       await tester.pump(SessionSearchController.debounce);
       expect(backend.calls, ['登录']);
-      await tester.pump(Duration.zero); // Riverpod's own refresh tick.
+      await tester.pump(Duration.zero);
     });
 
     testWidgets('a backend change restarts the ordinary debounce without sending early', (tester) async {
@@ -412,7 +406,6 @@ void main() {
         activeConnectionProvider.overrideWithValue(AsyncData(HostConnection(client: currentClient, isLocal: true))),
         sessionsOverride,
       ]);
-      // Do not pump/read the backend between the connection update and input.
       type(c, 'new');
       await tester.pump(const Duration(milliseconds: 249));
       expect(oldCarrier.argsOf('session/search'), isEmpty);
@@ -443,7 +436,6 @@ void main() {
       expect(ids(view.results.active), ['s1', 's2', 's4']);
       expect(ids(view.results.archived), ['a1']);
       expect(view.hasMore, isTrue);
-      // A trailing space or a cursor move is the same search: no new request.
       type(c, '登录 ');
       await tester.pump(const Duration(milliseconds: 300));
       expect(backend.calls, ['登录']);
@@ -456,12 +448,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(backend.calls, isEmpty);
       expect(c.read(sessionSearchViewProvider).query, isEmpty);
-      // Committed: 登录 replaces the pinyin.
       type(c, '登录');
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pump();
       expect(backend.calls, ['登录']);
-      // Composing after committed text: the committed part keeps its results.
       type(c, '登录an', composing: const TextRange(start: 2, end: 4));
       await tester.pump(const Duration(milliseconds: 400));
       expect(backend.calls, ['登录']);
@@ -475,9 +465,9 @@ void main() {
       );
       final c = containerWith(backend);
       type(c, '登录');
-      await tester.pump(const Duration(milliseconds: 260)); // request for 登录 in flight
+      await tester.pump(const Duration(milliseconds: 260));
       type(c, '深色');
-      await tester.pump(const Duration(milliseconds: 600)); // 登录 answered at 750 ms; 深色 still in flight
+      await tester.pump(const Duration(milliseconds: 600));
       expect(backend.calls, ['登录', '深色']);
       expect(c.read(sessionSearchProvider).contentQuery, '深色');
       expect(c.read(sessionSearchProvider).content, ContentSearchStatus.pending);
@@ -510,7 +500,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pump();
       expect(c.read(sessionSearchProvider).content, ContentSearchStatus.failed);
-      // Titles still match.
       expect(ids(c.read(sessionSearchViewProvider).results.active), ['s1', 's2']);
       backend.error = null;
       c.read(sessionSearchProvider.notifier).retry();
@@ -518,7 +507,7 @@ void main() {
       await tester.pump();
       expect(backend.calls, ['登录', '登录']);
       expect(c.read(sessionSearchProvider).content, ContentSearchStatus.ready);
-      await tester.pump(Duration.zero); // Riverpod's own refresh tick
+      await tester.pump(Duration.zero);
     });
 
     for (final timely in [true, false]) {
@@ -668,7 +657,6 @@ void main() {
     expect(searchDateLabel(DateTime(2025, 12, 30), searchNow), '2025/12/30');
   });
 
-  // TZ=America/New_York flutter test test/search/session_search_logic_test.dart
   test('date labels keep yesterday and earlier days distinct across daylight-saving changes', () {
     for (final (now, yesterday, earlier, label) in [
       (DateTime(2026, 3, 9, 12), DateTime(2026, 3, 8, 9, 5), DateTime(2026, 3, 7, 9, 5), '3月7日'),
@@ -857,11 +845,8 @@ void main() {
       final s2 = searchSession('s2', '日常杂谈 B', DateTime(2026, 10, 22));
       final s3 = searchSession('s3', '日常杂谈 C', DateTime(2026, 10, 24));
       final corpus = <String, SessionSearchCorpusEntry>{
-        // s1: single user message has both terms (tier 0)
         's1': const SessionSearchCorpusEntry(userMessages: ['我想用 Shizuku 调用安卓 Shell 自动化命令']),
-        // s2: terms split across two user messages in the same session (tier 1)
         's2': const SessionSearchCorpusEntry(userMessages: ['能不能接上 Shizuku', '再跑一条 Shell 命令']),
-        // s3: only the assistant preview has the terms (tier 2)
         's3': const SessionSearchCorpusEntry(
           userMessages: ['帮我看看怎么改'],
           assistantPreviews: ['可以通过 Shizuku 执行 Shell 脚本。'],
@@ -894,7 +879,6 @@ void main() {
       expect(first.items.single.sessionId, 's4');
       expect(hostSearch.knownUnsupported, isFalse);
 
-      // Subsequent searches skip the disabled RPC and use the fallback directly.
       final second = await hostSearch.search('启动卡死');
       expect(rpcCalls, 1);
       expect(second.items.single.snippet, contains('启动卡死'));

@@ -1,16 +1,4 @@
 // SPDX-License-Identifier: MIT
-//
-// Smoke test of the auth bridge against a real `dsh web`, with a throwaway HOME
-// and DSH_HOME. Mounts app/assets/engine/auth/ through an overlay shaped like
-// the one AppAuthGuest.kt writes, then checks over HTTP:
-//   - appAuth/list on a fresh home (nothing signed in, no route);
-//   - begin → poll reaches `open` with the real authorize URL and pi-ai's
-//     callback server listening (ChatGPT 1455, Claude 53692), then cancel;
-//   - a seeded fake grant (no real account) → list repairs the route and the
-//     provider's models appear → signOut removes route and grant.
-// No login is completed and nothing is sent to OpenAI or Anthropic.
-//
-//   node app/tool/engine_auth/smoke-real-dsh.mjs [--dsh <install dir>] [--work <empty dir>] [--port <n>]
 
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -39,16 +27,14 @@ const fail = (what) => {
 }
 const check = (ok, what) => (ok ? pass(what) : fail(what))
 
-// ── a throwaway home and the guest directory ──────────────────────────────
 const home = join(WORK, 'home')
 const dshHome = join(WORK, 'dsh')
-const guest = join(WORK, 'guest') // stands in for /opt/dsh-app/auth
+const guest = join(WORK, 'guest')
 for (const dir of [home, dshHome, guest, join(WORK, 'tmp')]) mkdirSync(dir, { recursive: true, mode: 0o700 })
 for (const name of ['index.mjs', 'bridge.mjs']) copyFileSync(join(BRIDGE, name), join(guest, name))
 const overlay = join(guest, 'auth.patch.yml')
 writeFileSync(overlay, `- insert:\n    - id: dsh-app-auth\n      name: ${join(guest, 'index.mjs')}\n`)
 
-// ── start dsh web ─────────────────────────────────────────────────────────
 const log = []
 const child = spawn(process.execPath, [join(DSH, 'lib/bin.js'), 'web', '--patch', overlay, '--host', '127.0.0.1', '--port', String(PORT), '--no-open'], {
   cwd: WORK,
@@ -145,7 +131,7 @@ try {
     `${existing.trimEnd()}\n${records}  llm-pi-ai/openai-codex:\n    kind: grant\n    payload:\n      type: oauth\n      access: ${fakeAccess}\n      refresh: fake\n      expires: ${Date.now() + 86400e3}\n      accountId: fake\n`,
   )
   chmodSync(credentialsFile, 0o600)
-  await sleep(800) // credentials-local reloads on change
+  await sleep(800)
   const signedIn = await value('appAuth/list')
   check(signedIn.providers[0].signedIn === true && signedIn.providers[0].account === 'smoke@example.invalid', `list: ${JSON.stringify(signedIn.providers[0])}`)
   check(JSON.stringify((await piAi()).user?.providers?.['openai-codex']) === '{"displayName":"ChatGPT"}', 'route llm-pi-ai.providers.openai-codex = {displayName: ChatGPT}')

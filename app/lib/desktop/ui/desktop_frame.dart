@@ -1,19 +1,3 @@
-// The desktop window: the title bar across the top, the sidebar on the left, and beside it
-// the part in front (对话, 蜂巢, 设备, Agent), each with its own stack of pages, so a page
-// opened from one pushes in beside the sidebar and comes back to where it was. The
-// conversation keeps 对话详情 on its right, as on a tablet.
-//
-// ```
-//   [▣]           ( ⌕ 搜索对话   Ctrl K )                       —  ▢  ✕
-//   ▢ 对话        │                                     │ 对话详情
-//   ⬡ 蜂巢        │            the chat                 │
-//   ▭ 设备        │      (fills the chat column)       │
-//   ◎ Agent       │                                     │
-//   最近  ⋯ ✎     │                                     │
-//   …             │                                     │
-//   ● 书房电脑  ⚙ │      ( composer )                   │
-// ```
-
 import 'dart:async';
 
 import '../../state/primary_agent.dart';
@@ -30,7 +14,6 @@ import '../../state/agent_backend_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../../ui/chat/chat_chrome.dart' show ChatViewport;
 import '../../ui/features/all_features_page.dart';
-import '../../ui/hive/hive_front.dart';
 import '../../ui/hive/hive_page.dart';
 import '../../ui/remote/agent_sign_in_page.dart';
 import '../../ui/remote/agents_page.dart';
@@ -54,10 +37,8 @@ import 'right_click.dart';
 class DesktopFrame extends ConsumerStatefulWidget {
   const DesktopFrame({super.key, required this.chat, required this.panel});
 
-  /// The conversation (DSH's or an agent's).
   final Widget chat;
 
-  /// 对话详情 beside it, when there is a conversation.
   final Widget? panel;
 
   @override
@@ -71,7 +52,6 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
   );
   final _navigators = {for (final section in DesktopSection.values) section: GlobalKey<NavigatorState>()};
 
-  /// Built once first shown, then kept: each part stays as it was left.
   final _shown = <DesktopSection>{};
   late final AppLifecycleListener _lifecycle;
   bool _searching = false;
@@ -88,9 +68,6 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
     );
   }
 
-  // Memoize derived desktop themes: desktopScrollbars() allocates fresh
-  // WidgetStateProperty closures on each call, which would otherwise invalidate
-  // every Theme.of(context) descendant whenever the frame rebuilds.
   ThemeData? _cachedBaseTheme;
   late ThemeData _desktopTheme;
 
@@ -114,14 +91,12 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
       unawaited(ref.read(agentBackendsScanProvider.notifier).maybeRefresh());
     }
     if (ref.read(desktopSectionProvider) == section) {
-      // Again: back to its first page.
       _front?.popUntil((route) => route.isFirst);
       return;
     }
     ref.read(desktopSectionProvider.notifier).show(section);
   }
 
-  /// The conversation in front, without the pages over it.
   void _showChat() {
     ref.read(desktopSectionProvider.notifier).show(DesktopSection.chat);
     _navigators[DesktopSection.chat]!.currentState?.popUntil((route) => route.isFirst);
@@ -157,7 +132,6 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
     }
   }
 
-  /// Settings, and every other page, open beside the sidebar over the part in front.
   void push(Widget page) => unawaited(_front?.push(MaterialPageRoute<void>(builder: (_) => page)));
 
   void _openFeatures() {
@@ -279,7 +253,6 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
   bool _wasLoaded = false;
   double? _foldTarget;
 
-  /// Folding moves; the stored choice arriving at launch snaps.
   void _syncFold(DesktopLayout layout) {
     final target = layout.folded ? 1.0 : 0.0;
     if (target == _foldTarget && layout.loaded == _wasLoaded) return;
@@ -320,7 +293,6 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
         _Edge(folded: layout.folded),
         Expanded(
           child: RepaintBoundary(
-            // Pages measure the room beside the sidebar, not the whole window.
             child: LayoutBuilder(
               builder: (context, box) => Stack(
                 fit: StackFit.expand,
@@ -348,8 +320,6 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
   }
 }
 
-/// What the pages at the bottom of each stack show; they read it from here, so the
-/// conversation they hold follows the shell.
 class _FrameContent extends InheritedWidget {
   const _FrameContent({
     required this.chat,
@@ -378,18 +348,15 @@ class _Root extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (section) {
     DesktopSection.chat => const _ChatColumns(),
-    DesktopSection.hive => const HiveInFront(child: HivePage()),
+    DesktopSection.hive => const HivePage(),
     DesktopSection.devices => const DevicesPage(),
     DesktopSection.agents => AgentsPage(onSelected: _FrameContent.of(context).onChatShown),
   };
 }
 
-/// The conversation and 对话详情 beside it: the tablet's columns without the rail, which
-/// the sidebar has taken over.
 class _ChatColumns extends ConsumerStatefulWidget {
   const _ChatColumns();
 
-  /// The conversation keeps at least this much beside the panel.
   static const chatMin = 480.0;
 
   @override
@@ -418,9 +385,6 @@ class _ChatColumnsState extends ConsumerState<_ChatColumns> {
         );
         final available = content.panel != null && panel >= AdaptiveMetrics.panelMin;
         final panelShown = available && prefs.panelOpen;
-        // Keep AdaptiveLayout stable while the detail panel is closed and its
-        // availability does not change so sidebar folding / window resizing does
-        // not notify AdaptiveChrome dependents (ChatHeader, DetailPanelKey) every tick.
         if (_layoutWindow == null || panelShown || available != _panelAvailable) {
           if (_layoutWindow == null || (panelShown && _wasPanelShown) || available != _panelAvailable) {
             _layoutWindow = area;
@@ -484,8 +448,6 @@ class _ChatColumnsState extends ConsumerState<_ChatColumns> {
   }
 }
 
-/// Keep each section's navigator mounted across switches. Freeze hidden sections'
-/// MediaQuery and tickers so resizing does no work in the background.
 class _Layer extends StatefulWidget {
   const _Layer({super.key, required this.front, required this.size, required this.child});
 
@@ -522,7 +484,6 @@ class _LayerState extends State<_Layer> {
   }
 }
 
-/// The sidebar's edge: a hairline, and a handle to drag it wider or narrower (unfolded).
 class _Edge extends ConsumerStatefulWidget {
   const _Edge({required this.folded});
 
@@ -565,7 +526,6 @@ class _EdgeState extends ConsumerState<_Edge> {
                   onHorizontalDragStart: (_) => setState(() => _dragging = true),
                   onHorizontalDragUpdate: (d) {
                     final next = ref.read(desktopLayoutProvider).sidebarWidth + d.delta.dx;
-                    // Pulled well past its narrowest: it folds.
                     if (next < DesktopLayout.minWidth - 64) {
                       setState(() => _dragging = false);
                       unawaited(prefs.setFolded(true));
@@ -588,7 +548,6 @@ class _EdgeState extends ConsumerState<_Edge> {
   }
 }
 
-/// Thin bars that keep out of the way: 6 wide, 8 under the pointer, the page's quiet ink.
 ScrollbarThemeData desktopScrollbars(ThemeData theme) {
   final ink = theme.colorScheme.onSurface;
   return ScrollbarThemeData(

@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="delete-live-") as tmp:
    assert state["attempt"]["before"]["materialized"] is False
    assert state["attempt"]["capturedWriter"]["materialized"] is True
    assert state["current"]["deleted"] and not state["current"]["writer"]
-   assert delete("fresh")[0]==200  # committed tombstone retry is idempotent
+   assert delete("fresh")[0]==200
    create("durable")
    assert observe("flush","durable")[0]==200
    assert observe("snapshot","durable")[1]["current"]["materialized"] is True
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="delete-live-") as tmp:
      status,body=rpc("session/prompt",{"request":{"requestId":"blocked-"+id,"sessionId":id,"mode":"queue","content":[{"type":"text","text":"must not reach a model"}]}})
      assert status==200 and body["result"]["ok"] is False,body
      assert "SessionPersistenceNotFoundError" in body["result"]["error"]["details"]["reason"],body
-     assert observe("flush",id)[0]==200  # already-owned drain remains legitimate under the fence
+     assert observe("flush",id)[0]==200
      observe("release",id)
      assert future.result()[0]==(500 if fail else 200)
      state=observe("snapshot",id)[1]["current"]

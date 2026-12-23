@@ -141,7 +141,6 @@ void main() {
 
         if (outcome == 'pending-host') expect(find.byType(BottomSheet), findsNothing);
       } else if (outcome == 'success') {
-        // The undo notice already said 已卸载; a plain success adds nothing.
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.byType(SnackBar), findsNothing);
       } else {

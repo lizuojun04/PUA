@@ -6,8 +6,6 @@ import { chmod, mkdir, rm, symlink, readFile, readlink, rename, writeFile } from
 import { dirname, join } from 'node:path';
 import { managerCommand, runManager } from '../agents/package-install.js';
 
-// Pinned to the account SDK shipped with the app. Only vendor CLI dependencies
-// need a separate npm tree. Never run downloaded package lifecycle scripts.
 const version = '0.3.0-rc.2';
 const packages = new Map([
   ['dingtalk', 'QGK3PobJtGjCXyi8QKZ0jj1Z3UfNMS5yTBKcK8VtYsXb73uaaOiqGUaJJt4fTgQ3DU/RUiv3fISU8bJHTPMRlg=='],
@@ -44,7 +42,6 @@ export async function installConnector(anchor, root, id) {
     await new Promise((resolve, reject) => {
       x({ cwd: dir, strip: 1, strict: true }).on('error', reject).on('close', resolve).end(data);
     });
-    // Resolve peer dependencies against the same Cordis instance as the service.
     await symlink(join(dirname(anchor), 'node_modules'), join(root, 'node_modules'), 'dir')
       .catch(error => { if (error.code !== 'EEXIST') throw error; });
   } catch (error) {
@@ -53,8 +50,6 @@ export async function installConnector(anchor, root, id) {
   }
 }
 
-// Existing web-profile installations stay on disk (including vendor CLIs).
-// Transfer activation, not the user's overrides or legacy package ownership.
 export async function adoptConnectors(home, root, records, persist) {
   const profile = join(home, 'profiles/web'), file = join(profile, 'package.json');
   let manifest;
@@ -86,8 +81,6 @@ export async function adoptConnectors(home, root, records, persist) {
   await rename(tmp, file);
 }
 
-// The official lark-cli installer shells out to curl, absent in the Android
-// rootfs. Use the same release archives and the SHA-256 pins from 1.0.100.
 async function prepareLark(anchor, dir) {
   const base = join(dir, 'node_modules/@larksuite/cli/bin');
   const file = join(base, 'lark-cli');
@@ -129,8 +122,6 @@ export async function connectorOptions(anchor, root, id) {
     await prepareLark(anchor, dir);
     return { binDir: join(dir, 'node_modules/@larksuite/cli/bin') };
   }
-  // MCP carries its own tool descriptions. Use the connector's packaged
-  // documentation instead of fetching a second DSH-specific skill repository.
   if (id === 'dingtalk') return {
     skillsDir: join(dir, 'docs'),
     releaseUrls: ['https://gitee.com/dingtalk-real-ai/dingtalk-workspace-cli/releases/download',

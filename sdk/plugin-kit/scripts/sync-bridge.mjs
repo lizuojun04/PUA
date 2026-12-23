@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Copies the bridge's pure manifest / effect modules into lib/bridge/ so
-// `check` and the test host report exactly what the bridge reports. The
-// files are copied byte for byte; test/sync.test.js fails when they
-// drift from runtime/bridge/pua-bridge/lib/native/.
-//
-//   node scripts/sync-bridge.mjs           copy
-//   node scripts/sync-bridge.mjs --check   exit 1 when out of date
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

@@ -10,7 +10,6 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Exercise the real Callable boundary with a controllable clock, not a copied state machine. */
 class SerialWorkerAdmissionTest {
     @Test fun aQueuedCallerStopObservedAfterTheBudgetKeepsStopped() =
         queuedCallerInterruption(deadlineAtInterrupt = false)
@@ -39,7 +38,6 @@ class SerialWorkerAdmissionTest {
             }
             if (Thread.currentThread() === callerThread.get() && callerClocks.getAndIncrement() == 1) {
                 atCallerPoll.countDown()
-                // Monitor acquisition preserves an interrupt received after timed get threw.
                 synchronized(callerPollGate) { }
             }
             time.get()
@@ -106,7 +104,6 @@ class SerialWorkerAdmissionTest {
             assertTrue(timeout is SerialWorker.Outcome.TimedOut && timeout.queued)
             assertEquals(0, bodyCalls.get())
             clockReply.countDown()
-            // This real next call must pass the old Callable in the same executor queue.
             val next = worker.run(10_000, 10_000) { 23 }
             assertTrue(next is SerialWorker.Outcome.Done && next.value == 23)
             assertEquals("the cancelled pre-claim body must never run later", 0, bodyCalls.get())
@@ -114,7 +111,7 @@ class SerialWorkerAdmissionTest {
     }
 
     @Test fun claimedBodyAtZeroClockIsNeverReportedAsQueuedAndRetainsPhysicalDrain() {
-        val time = AtomicLong(0) // Zero is a valid starting timestamp, not a QUEUED sentinel.
+        val time = AtomicLong(0)
         val entered = CountDownLatch(1)
         val bodyReply = CountDownLatch(1)
         val drained = CountDownLatch(1)
@@ -125,7 +122,6 @@ class SerialWorkerAdmissionTest {
             val result = caller.submit<SerialWorker.Outcome<Int>> {
                 worker.run(10_000, 100, owner) {
                     entered.countDown()
-                    // Simulates a platform body which still owns physical work after cancellation.
                     while (true) {
                         try { if (bodyReply.await(5, TimeUnit.SECONDS)) break else error("test reply missing") }
                         catch (_: InterruptedException) { }
@@ -190,8 +186,6 @@ class SerialWorkerAdmissionTest {
                 }
             }
             assertTrue(entered.await(5, TimeUnit.SECONDS))
-            // Existing production drain callback: job() has returned, current is cleared,
-            // but Callable/Future delivery still waits for this observer. No new worker hook.
             worker.afterDrained(owner) {
                 atObserver.countDown()
                 try { check(finishObserver.await(5, TimeUnit.SECONDS)) }
@@ -199,7 +193,7 @@ class SerialWorkerAdmissionTest {
             }
             finishBody.countDown()
             assertTrue(atObserver.await(5, TimeUnit.SECONDS))
-            worker.retire() // No running thread remains in current to carry an interrupt.
+            worker.retire()
             finishObserver.countDown()
             assertSame(SerialWorker.Outcome.Interrupted, result.get(5, TimeUnit.SECONDS))
             assertNull("drain observer must complete without a hidden failure", observerFailure.get())

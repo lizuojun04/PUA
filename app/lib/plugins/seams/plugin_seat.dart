@@ -1,7 +1,3 @@
-// The seat a native page places where plugins may show up (plugin-seams.md
-// §4.1). Without a third-party occupant it renders nothing and the page is
-// unchanged.
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,17 +18,13 @@ class PluginSeat extends ConsumerWidget {
 
   final String slot;
 
-  /// For session / session-maybe slots.
   final String? sessionId;
   final SeatPlacement placement;
 
-  /// Only this package's occupants (a plugin's own page).
   final String? package;
 
-  /// Only this cell.
   final String? cell;
 
-  /// Lays out the items; a stretched column by default.
   final Widget Function(BuildContext context, List<Widget> children)? layout;
 
   SeatRequest get request =>
@@ -48,7 +40,6 @@ class PluginSeat extends ConsumerWidget {
     Widget webLink(BuildContext context, SeatItem item) =>
         renderers.webLink?.call(context, plan.seat, item) ?? const SizedBox.shrink();
 
-    // Items sharing an island spec are one island, placed where the first sits.
     final islands = <IslandSpec, List<SeatItem>>{};
     for (final item in items) {
       if (item.island case final spec?) (islands[spec] ??= []).add(item);

@@ -63,8 +63,6 @@ Map<String, Object?> _listing([List<Map<String, Object?>> drafts = const []]) =>
   'archived': <String>[],
 };
 
-// Native wire replies only. The real PhoneChannel, skill controller and event
-// decoding run; this does not implement the native Store or claim a disk save.
 class _Native extends FakePhoneNative {
   Map<String, Object?> listing = _listing();
   final _replies = Queue<Future<Map<String, Object?>>>();
@@ -140,8 +138,6 @@ class _ChatBanner extends ConsumerWidget {
 }
 
 Future<void> _flush(WidgetTester tester) async {
-  // Let real channel futures and provider rebuilds settle without advancing a
-  // retry timer. Each default retry interval is advanced separately below.
   for (var i = 0; i < 4; i++) {
     await tester.pump();
   }
@@ -180,9 +176,6 @@ Future<_Harness> _pump(
   }
   final bridge = runtime ?? _Runtime();
   final visible = ValueNotifier(false);
-  // Keep the real runtime, host/session and skills controllers. The surrounding
-  // host picker/navigation is outside this regression; only its public select
-  // calls and the real Banner are exercised in the same root container.
   await tester.pumpWidget(
     goldenApp(
       brightness: Brightness.light,
@@ -236,7 +229,6 @@ void main() {
       expect(native.reads, 1);
       expect(native.listening, isFalse);
       var expected = 1;
-      // Riverpod 3.4.3 defaultRetry: initial request plus ten real retries.
       for (final ms in [200, 400, 800, 1600, 3200, 6400, 6400, 6400, 6400, 6400]) {
         await tester.pump(Duration(milliseconds: ms));
         await _flush(tester);
@@ -258,14 +250,12 @@ void main() {
       expect(h.container.read(phoneSkillsProvider).hasError, isTrue);
       expect(native.reads, 11);
 
-      // The installation page can cover the chat. Leave no active skill
-      // consumer while the version changes, then resume in a new local chat.
       h.visible.value = false;
       await _flush(tester);
       await h.container.read(localRuntimeProvider.notifier).install();
       await _flush(tester);
       expect(h.runtime.installs, 1);
-      expect(native.reads, 11); // Installing alone has not changed the version.
+      expect(native.reads, 11);
       h.runtime.report(const RuntimeStatus(phase: RuntimePhase.installed, installedVersion: 'v1'));
       await _flush(tester);
       h.container.read(activeHostProvider.notifier).select(HostRef.local);
@@ -274,7 +264,7 @@ void main() {
       h.visible.value = true;
       await _flush(tester);
       expect(containerOf(tester), same(h.container));
-      expect(native.reads, 12); // Recovery still encounters one normal IO failure.
+      expect(native.reads, 12);
 
       native.listing = _listing();
       await tester.pump(const Duration(milliseconds: 200));
@@ -338,7 +328,7 @@ void main() {
       await _flush(tester);
       await background();
       await foreground();
-      expect(native.reads, 1); // The scheduled first retry still owns this read.
+      expect(native.reads, 1);
       for (final ms in [200, 400, 800, 1600, 3200, 6400, 6400, 6400, 6400, 6400]) {
         await tester.pump(Duration(milliseconds: ms));
         await _flush(tester);
@@ -603,9 +593,6 @@ void main() {
       await _flush(tester);
       expect(native.reads, 2);
 
-      // Native installation and list reads share a worker. Its version event
-      // can reach Dart before the older queued list response; keep list replies
-      // FIFO, with the replacement build pending when the old response arrives.
       old.complete(_listing([_draft('old', '旧草稿', session: _remoteSession)]));
       await _flush(tester);
       expect(h.container.read(phoneSkillsProvider).isLoading, isTrue);
@@ -618,7 +605,7 @@ void main() {
 
       native.pushSkill({'type': 'skillDraft', 'draft': draft});
       await _flush(tester);
-      expect(native.reads, 3); // One event, one live controller subscription.
+      expect(native.reads, 3);
       expect(tester.takeException(), isNull);
     } finally {
       await h.close(tester);
@@ -647,7 +634,7 @@ void main() {
       h.runtime.report(const RuntimeStatus(phase: RuntimePhase.installed, installedVersion: 'v2'));
       await _flush(tester);
       expect(native.reads, reads + 2);
-      old.complete(_listing([oldDraft])); // The older native reply still arrives first.
+      old.complete(_listing([oldDraft]));
       await _flush(tester);
       final waiting = h.container.read(phoneSkillsProvider);
       expect(waiting.isLoading, isTrue);

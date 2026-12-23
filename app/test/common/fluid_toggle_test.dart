@@ -99,17 +99,14 @@ void main() {
       );
       final finder = find.byType(BounceToggleIcon);
 
-      // Initial mount with active: true does not bounce.
       expect(SchedulerBinding.instance.transientCallbackCount, 0);
       expect(_scaleOf(tester, finder), closeTo(1.0, 1e-6));
 
-      // Turning off does not bounce.
       setOuterState(() => active = false);
       await tester.pump();
       expect(SchedulerBinding.instance.transientCallbackCount, 0);
       expect(_scaleOf(tester, finder), closeTo(1.0, 1e-6));
 
-      // Turning on triggers the spring pop peaking around 1.14 and settling within 280ms.
       setOuterState(() => active = true);
       await tester.pump();
       expect(SchedulerBinding.instance.transientCallbackCount, greaterThan(0));
@@ -154,13 +151,11 @@ void main() {
       final finder = find.byType(BounceToggleIcon);
       final initialToken = probeKey.currentState!.token;
 
-      // Standard tier: false -> true ticks nothing.
       setOuterState(() => active = true);
       await tester.pump();
       expect(SchedulerBinding.instance.transientCallbackCount, 0);
       expect(_scaleOf(tester, finder), closeTo(1.0, 1e-6));
 
-      // Flipping to fluid + reduced motion keeps child state and ticks nothing.
       setOuterState(() {
         active = false;
         fluid = true;
@@ -190,12 +185,10 @@ void main() {
         expect(arrowBefore.duration, AppMotion.collapse);
         expect(arrowBefore.curve, AppMotion.collapseCurve);
 
-        // Expand log box.
         await tester.tap(find.byType(TextButton));
         await tester.pumpAndSettle();
         expect(tester.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns, 0.5);
 
-        // Tap copy.
         await tester.tap(find.byIcon(AppIcons.copy));
         await tester.pump();
         if (fluid) {
@@ -205,7 +198,6 @@ void main() {
           expect(find.byIcon(AppIcons.done), findsOneWidget);
         }
 
-        // Unmount while the 1600ms reset timer is still pending to verify dispose cancels it.
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });

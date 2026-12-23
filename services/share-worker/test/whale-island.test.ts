@@ -1,5 +1,3 @@
-// Whale Island DNA derivation, GitHub star verification, and global SQLite DO
-// registry (src/whale-island-dna.ts, src/whale-island.ts).
 import { createPrivateKey, createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -64,7 +62,6 @@ class FakeWhaleIslandNamespace {
     return entry;
   }
 
-  /** Simulates a cold Durable Object restart keeping the same SQLite database. */
   restart(name = REGISTRY_OBJECT_NAME): WhaleIslandRegistry {
     const existing = this.getInstance(name);
     const fresh = new WhaleIslandRegistry({ storage: existing.storage } as unknown as DurableObjectState);
@@ -203,7 +200,6 @@ describe('whale-island-dna schema and deterministic derivation', () => {
     expect(first.dnaHash).toMatch(/^[0-9a-f]{64}$/);
     expect(first.dnaHash).toBe(await computeWhaleIslandDnaHash(first.dna));
 
-    // Changing attempt, githubId, or salt changes the derived DNA.
     const nextAttempt = await deriveWhaleIslandDna(42, SAMPLE_SALT, 1);
     const otherUser = await deriveWhaleIslandDna(43, SAMPLE_SALT, 0);
     const otherSalt = await deriveWhaleIslandDna(42, 'ff'.repeat(32), 0);
@@ -459,13 +455,13 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get('Retry-After')).toBe('60');
     expect(await blocked.json()).toEqual({ error: 'rate_limited' });
-    expect(fetcher).toHaveBeenCalledTimes(2); // only /user and /user/starred for the first claim
+    expect(fetcher).toHaveBeenCalledTimes(2);
     expect(uploadBurst.keys.join(' ')).not.toContain('2001:db8');
     const otherClient = await claim('2001:db8:1:3::2');
     expect(otherClient.status).toBe(200);
     expect(await otherClient.json()).toEqual(island);
 
-    uploadBurst.counts.clear(); // Next limiter period.
+    uploadBurst.counts.clear();
     expect(await (await claim('2001:db8:1:2::1')).json()).toEqual(island);
     expect(registryNs.getInstance().storage.sql.exec('SELECT * FROM islands').toArray()).toHaveLength(1);
   });
@@ -475,13 +471,11 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     let now = T0;
     registryNs.now = () => now;
 
-    // Initial stats: 0 claimed.
     const stats0 = await whaleIslandStats(new Request(`${ORIGIN}/api/island/stats`), env);
     expect(stats0.status).toBe(200);
     expect(stats0.headers.get('Cache-Control')).toBe('public, max-age=30');
     expect(await stats0.json()).toEqual({ schemaVersion: 1, totalClaimed: 0 });
 
-    // User 1 claims -> serialNo 1.
     const res1 = await claimWhaleIsland(
       claimRequest('Bearer gho_user_1'),
       env,
@@ -500,7 +494,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(body1.totalClaimed).toBe(1);
     expect(body1.dnaHash).toBe(await computeWhaleIslandDnaHash(body1.dna));
 
-    // User 2 and User 3 claim -> serialNo 2 and 3.
     now = T0 + 60_000;
     const body2 = (await (
       await claimWhaleIsland(
@@ -525,7 +518,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(body3.totalClaimed).toBe(3);
     expect(new Set([body1.dnaHash, body2.dnaHash, body3.dnaHash]).size).toBe(3);
 
-    // User 1 re-claims later after renaming handle: strictly idempotent serialNo/dna/dnaHash/claimedAt, refreshed handle.
     now = T0 + 86_400_000;
     const res1Again = await claimWhaleIsland(
       claimRequest('Bearer gho_user_1'),
@@ -540,7 +532,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
       totalClaimed: 3,
     });
 
-    // Verify renamed login persisted in SQLite and meta salt is 64-hex (32 random bytes).
     const storage = registryNs.getInstance().storage;
     const storedRow = storage.sql
       .exec<{ github_login: string }>('SELECT github_login FROM islands WHERE github_id = ?', 101)
@@ -549,7 +540,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     const saltRow = storage.sql.exec<{ value: string }>('SELECT value FROM meta WHERE key = ?', 'dna_salt').one();
     expect(saltRow.value).toMatch(/^[0-9a-f]{64}$/);
 
-    // Public stats contains no PII and reflects 3 claimed islands.
     const stats3 = await whaleIslandStats(new Request(`${ORIGIN}/api/island/stats`), env);
     const statsJson = await stats3.json();
     expect(statsJson).toEqual({ schemaVersion: 1, totalClaimed: 3 });
@@ -558,7 +548,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
   });
 
   it('binds v2 proofs to each requested fish while retaining the permanent island', async () => {
-    // Public test fixture. Import its known key without creating a deployment key.
     const fixture = JSON.parse(readFileSync(new URL('./fixtures/fish-card/identity.json', import.meta.url), 'utf8'));
     const privateKey = createPrivateKey({ format: 'jwk', key: {
       kty: 'OKP', crv: 'Ed25519', x: fixture.signingKey, d: fixture.ed25519Seed,
@@ -607,7 +596,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(await claim(OTHER_FISH_ID)).toEqual(next);
     expect(await claim()).toEqual(first);
     expect(await Promise.all([claim(), claim(OTHER_FISH_ID)])).toEqual([first, next]);
-    // Earlier builds post no body: they keep their island and get no proof.
     const legacy = await worker.fetch(new Request(`${ORIGIN}/api/island/claim`, {
       method: 'POST', headers: { Authorization: 'Bearer gho_owner' },
     }), env, makeCtx().ctx);
@@ -654,7 +642,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
       expect(await failed.json()).toEqual({ error: 'registry_unavailable' });
       expect(registryFetch).toHaveBeenCalledTimes(1);
       if (stage === 'import' || stage === 'sign') {
-        // Registry success precedes attestation; retry must reuse that permanent row.
         expect((await registryFetch.mock.results[0]!.value).status).toBe(200);
         const rows = storage.sql.exec('SELECT * FROM islands').toArray();
         expect(rows).toHaveLength(1);
@@ -687,7 +674,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     ).json()) as WhaleIslandClaimResponse;
     expect(first.serialNo).toBe(1);
 
-    // Force attempts 0 and 1 for user 2 to collide with user 1's DNA, then succeed on attempt 2.
     const attemptsSeen: number[] = [];
     const freshForUser2 = await deriveWhaleIslandDna(2, SAMPLE_SALT, 9);
     expect(freshForUser2.dnaHash).not.toBe(first.dnaHash);
@@ -739,7 +725,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(attempts[0]).toBe(0);
     expect(attempts[attempts.length - 1]).toBe(MAX_DNA_ATTEMPTS - 1);
 
-    // Restore normal derivation: next valid claim still gets serialNo 2.
     registry.deriveDna = deriveWhaleIslandDna;
     const third = (await (
       await claimWhaleIsland(
@@ -834,7 +819,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
       .storage.sql.exec<{ value: string }>('SELECT value FROM meta WHERE key = ?', 'dna_salt')
       .one().value;
 
-    // Cold restart DO instance over the same SQLite database.
     registryNs.restart();
 
     const saltAfter = registryNs
@@ -928,7 +912,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(statsRes.status).toBe(200);
     expect(await statsRes.json()).toEqual({ schemaVersion: 1, totalClaimed: 1 });
 
-    // Missing DO binding fails cleanly with 503.
     const noBindingEnv = makeEnv().env;
     const missingClaim = await worker.fetch(claimRequest('Bearer gho_e2e_token'), noBindingEnv, makeCtx().ctx);
     expect(missingClaim.status).toBe(503);
@@ -937,7 +920,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(missingStats.status).toBe(503);
     expect(await missingStats.json()).toEqual({ error: 'registry_unavailable' });
 
-    // Verify wrangler.jsonc preserves v1/v2 migrations and registers v3 WhaleIslandRegistry.
     const rawJsonc = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')
       .replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g, (m) => (m.startsWith('"') ? m : ''))
       .replace(/,(\s*[}\]])/g, '$1');

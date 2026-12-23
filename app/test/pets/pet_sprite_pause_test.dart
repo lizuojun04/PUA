@@ -1,5 +1,3 @@
-// Frozen playback tests. Fake time exercises Timer cancellation, not the
-// Stopwatch-derived exact remaining milliseconds (which need a real clock).
 import 'package:dsh_app/pets/pet_pack.dart';
 import 'package:dsh_app/pets/pet_sheets.dart';
 import 'package:dsh_app/pets/pet_state.dart';
@@ -9,8 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-// Long nominal frames keep real Stopwatch elapsed time immaterial to the
-// assertions. No assertion below treats pump's fake time as Stopwatch time.
 const frameTime = Duration(minutes: 1);
 
 PetAnimation animation(String name, {bool loop = true}) {
@@ -89,7 +85,6 @@ void main() {
       expect(state.frame, 1);
 
       hideApp(tester, background);
-      // One frame period avoids accidentally checking a whole loop cycle.
       await tester.pump(frameTime);
       expect(state.frame, 1);
       await tester.pump(const Duration(hours: 4));
@@ -122,8 +117,6 @@ void main() {
     final anim = animation('initial-hidden');
     await warmSheets(tester, deepy, [anim]);
     hideApp(tester, AppLifecycleState.hidden);
-    // A hidden binding normally defers builds, so force the initial mount to
-    // exercise the sprite's initial lifecycle snapshot without a resume event.
     tester.binding.scheduleForcedFrame();
     await showSprite(tester, anim);
     await tester.pump(frameTime);
@@ -194,7 +187,6 @@ void main() {
 
     await showSprite(tester, anim, paused: true);
     expect(sprite(tester), same(state));
-    // Deliberately not a whole number of animation cycles.
     await tester.pump(const Duration(hours: 4, minutes: 1));
     expect(sprite(tester).frame, 1);
     await tester.pump(const Duration(minutes: 2));

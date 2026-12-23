@@ -36,17 +36,14 @@ inline std::string Directory(const std::string& path) {
 inline bool Regular(const struct stat& info) {
   return S_ISREG(info.st_mode) && info.st_size >= 0 && info.st_size <= 64 * 1024;
 }
-}  // namespace relocation_detail
+}
 
-// Called with the iOS host mutex held, after the previous engine thread has
-// joined. The shared core replaces its profile by rename; this link therefore
-// retains the previous inode until JS commits the relocation marker.
 inline void PreserveRelocationOrigin(const HostOptions& options) {
   using namespace relocation_detail;
   const std::string hook = options.runtime_root + "/runtime/ios/storage/relocate.mjs";
   struct stat hook_info {};
   if (lstat(hook.c_str(), &hook_info) != 0) {
-    if (errno == ENOENT) return;  // Runtime predating relocation: unchanged.
+    if (errno == ENOENT) return;
     Check(false, "Cannot inspect the iOS relocation module");
   }
   Check(S_ISREG(hook_info.st_mode), "The iOS relocation module must be a regular file");
@@ -60,7 +57,6 @@ inline void PreserveRelocationOrigin(const HostOptions& options) {
   Check(home == guest + "/root/.dsh" && options.workspace_roots.size() == 1 &&
             Directory(options.workspace_roots.front()) == guest + "/root/workspace",
         "Relocation requires the fixed iOS guest layout");
-  // Do not write an origin on an invalid start with absent support directories.
   Directory(options.cache_dir);
   Directory(options.native_library_dir);
   Descriptor directory(open(home.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
@@ -71,20 +67,18 @@ inline void PreserveRelocationOrigin(const HostOptions& options) {
   if (fstatat(directory.get(), origin, &saved, AT_SYMLINK_NOFOLLOW) == 0) {
     Check(Regular(saved), "Existing relocation origin is not a bounded regular file");
     Check(fsync(directory.get()) == 0, "Cannot persist the existing relocation origin directory");
-    return;  // Never replace the first pre-migration profile on a retry.
+    return;
   }
   Check(errno == ENOENT, "Cannot inspect the relocation origin");
   Descriptor source(openat(directory.get(), profile, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK));
   if (source.get() < 0) {
-    if (errno == ENOENT) return;  // First installation has no previous profile.
+    if (errno == ENOENT) return;
     Check(false, "Cannot open the previous runtime profile");
   }
   struct stat previous {};
   Check(fstat(source.get(), &previous) == 0 && Regular(previous),
         "Previous runtime profile is not a bounded regular file");
   if (linkat(directory.get(), profile, directory.get(), origin, 0) != 0) {
-    // No overwrite/copy fallback: unsupported hard links must not silently
-    // permit the shared core to destroy the only trustworthy old-root record.
     Check(false, "Cannot preserve the previous runtime profile without replacement");
   }
   struct stat published {};
@@ -96,4 +90,4 @@ inline void PreserveRelocationOrigin(const HostOptions& options) {
   }
   Check(fsync(directory.get()) == 0, "Cannot persist the relocation origin directory");
 }
-}  // namespace dsh::ios
+}

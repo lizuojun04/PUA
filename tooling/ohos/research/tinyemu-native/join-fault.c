@@ -15,7 +15,7 @@ napi_status __wrap_napi_create_reference(napi_env env,napi_value value,uint32_t 
 }
 int __real_pthread_join(pthread_t,void**);
 int __wrap_pthread_join(pthread_t thread,void **result) {
-    if (atomic_fetch_add(&joins,1)) _Exit(91); /* Never join twice. Test-only. */
+    if (atomic_fetch_add(&joins,1)) _Exit(91);
     if (FAULT_MODE == 2) return ESRCH;
     return __real_pthread_join(thread,result);
 }

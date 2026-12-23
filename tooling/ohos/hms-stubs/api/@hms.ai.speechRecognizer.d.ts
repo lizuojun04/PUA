@@ -1,6 +1,3 @@
-// 非官方，只检查调用方逻辑。来源：用户 C1 合同与公开 Core Speech API；最终以真实 HMS SDK 编译为准。
-// NONOFFICIAL stub: user C1 plus public Core Speech API checked 2026-11-15.
-// This is NOT an HMS SDK declaration. Message/result type names are local scaffolding.
 declare namespace speechRecognizer {
   interface CreateEngineParams { language: string; online: number; extraParams?: Record<string, Object>; }
   interface AudioInfo { audioType: string; sampleRate: number; sampleBit: number; soundChannel: number; }

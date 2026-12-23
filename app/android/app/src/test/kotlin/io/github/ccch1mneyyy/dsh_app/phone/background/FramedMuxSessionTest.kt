@@ -16,7 +16,6 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Tests production framing/reader/pending state. This binary test codec is not an Android Bundle stub. */
 class FramedMuxSessionTest {
     private fun encode(id: Long, text: String): ByteArray = ByteArrayOutputStream().also { out ->
         DataOutputStream(out).apply { writeLong(id); writeUTF(text) }

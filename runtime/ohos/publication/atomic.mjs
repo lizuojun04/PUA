@@ -13,13 +13,6 @@ const requirePath = (path, label) => {
   return resolve(path);
 };
 
-/**
- * Remove only one explicitly owned temporary entry. A receipt is a trusted
- * caller record, not proof obtainable by scanning a filename prefix.
- * The identity check and unlink share one JS turn. This assumes the application
- * owns this private directory; it is not an atomic compare-inode-and-unlink
- * operation against arbitrary concurrent native/foreign writers.
- */
 export function cleanupOwnedTemporary(receipt) {
   requirePath(receipt.path, 'temporary path');
   let info;
@@ -50,9 +43,6 @@ async function copyStream(input, output, signal) {
   await output.sync();
 }
 
-// This is deliberately the existing risky fallback: a partial final file may
-// remain after failure/SIGKILL. The guarded product also uses it when an earlier
-// EINVAL or unfinished trial has durably disabled the native commit.
 async function legacyExclusiveCopy(source, target, fs, signal) {
   const input = await fs.open(source, 'r');
   try {
@@ -62,17 +52,6 @@ async function legacyExclusiveCopy(source, target, fs, signal) {
   } finally { await input.close(); }
 }
 
-/**
- * Build a publisher for one main Node engine. The native function must invoke
- * renameat2(..., RENAME_NOREPLACE), synchronously returning undefined or throwing
- * a system error. No plain rename/copy is a native fallback.
- *
- * The ledger is mandatory: reserve must durably finish before open('wx'), and
- * identify must durably finish before the first write. A crash after creation
- * but before identification leaves an explicitly unresolved reservation. Never
- * infer ownership from a filename or delete a reserved-but-unidentified file.
- * selectTemporaryPath only selects a path; this core owns exclusive creation.
- */
 export function createAtomicPublisher({
   renameNoReplace,
   ledger,
@@ -120,8 +99,6 @@ export function createAtomicPublisher({
           break;
         } catch (error) {
           if (error?.code !== 'EEXIST') throw error;
-          // wx did not create this entry. Preserve it and remove only our
-          // reservation, before selecting another candidate.
           await ledger.release(token);
           token = undefined;
           path = undefined;
@@ -140,8 +117,6 @@ export function createAtomicPublisher({
       signal?.throwIfAborted();
       const beforeCommit = () => {
         signal?.throwIfAborted();
-        // The fuse invokes this check immediately before the synchronous native
-        // call, after its persistent trial marker; no await separates the two.
         const current = lstatSync(path, { bigint: true });
         if (!current.isFile() || !sameIdentity(current, receipt)) {
           throw Object.assign(new Error('Publication temporary changed before atomic commit'),
@@ -156,8 +131,6 @@ export function createAtomicPublisher({
           fallback = { reason: outcome.reason };
         } else throw new TypeError('Invalid publication atomic fuse result');
       } else {
-        // Kept for isolated factory tests; production install always supplies
-        // the durable fuse. This path retains the previously reviewed contract.
         beforeCommit();
         try {
           const result = renameNoReplace(path, target);
@@ -169,7 +142,6 @@ export function createAtomicPublisher({
         }
       }
       if (fallback) {
-        // Durable control records cannot safely use a partial final file.
         if (requireAtomic) throw Object.assign(new Error('Atomic no-replace publication is required'),
           { code: 'ERR_OHOS_PUBLICATION_ATOMIC_REQUIRED', reason: fallback.reason });
         await onFallback({ ...fallback,
@@ -184,8 +156,6 @@ export function createAtomicPublisher({
       if (token !== undefined) {
         try {
           if (receipt) {
-            // Keep the opened inode alive until the identity check/unlink has
-            // completed; closing first would permit inode-number reuse.
             cleanupOwnedTemporary(receipt);
             cleared = true;
           } else {

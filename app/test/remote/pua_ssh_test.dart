@@ -36,7 +36,6 @@ void main() {
       expect(first.port, next.port);
       expect(next.home, home.path);
       expect(File('${home.path}/.pua/bin/pua').existsSync(), isTrue);
-      // LocalComputer points DSH_HOME at no-dsh. PUA itself lives under .pua.
       expect(Directory('${home.path}/no-dsh').existsSync(), isFalse);
       expect(Directory('${home.path}/.dsh').existsSync(), isFalse);
     },

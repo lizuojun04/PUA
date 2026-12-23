@@ -38,7 +38,6 @@ extension _HelperOutput on _HelperRequestRuntime {
     final now = owner.engine._clock().millisecondsSinceEpoch;
     if (now - lastProgressAt < progressInterval) return;
     await _progress(finalChunk: false);
-    // Fixed ST Stopwatch reads the clock after the action has completed.
     lastProgressAt = owner.engine._clock().millisecondsSinceEpoch;
   }
 
@@ -65,8 +64,6 @@ extension _HelperOutput on _HelperRequestRuntime {
     if (finalChunk) {
       final cleaned = await _cleanOutput(outputRaw, incomplete: false, phase: 'final');
       record.cancellation.check();
-      // Upstream changes only the progress object's text. Its accumulated
-      // result remains raw and wrapStreamingResult returns that raw value.
       endedText = cleaned;
     }
   }
@@ -78,8 +75,6 @@ extension _HelperOutput on _HelperRequestRuntime {
     try {
       return await owner._cleanHelperOutput(record, text, incomplete: incomplete, phase: phase);
     } finally {
-      // Cancellation may wait on the actual effect unit. Always settle the
-      // marker, including errors; its caller owns the original error channel.
       settled.complete();
       if (identical(outputPending, pending)) outputPending = null;
     }
@@ -129,8 +124,6 @@ extension _HelperOutputEffects on _ScriptCoordinator {
         characterName: () => unit.characterName,
         groupNames: () => capture.groupView?.names ?? const [],
         isGroup: capture.groupView != null,
-        // Fixed Helper passes five positional arguments. ST 1.19's legacy
-        // adapter assigns the three omitted trailing arguments to undefined.
         includeUserPromptBias: false,
         displayIncompleteSentences: incomplete,
         trimNames: false,

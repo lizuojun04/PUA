@@ -49,7 +49,6 @@ class SlashAssignment {
   const SlashAssignment({this.name, required this.value, required this.span, this.quoted = false});
   final String? name;
 
-  /// String, SlashProgram, or ScriptCoercion.undefined for a missing initializer.
   final Object? value;
   final TavernScriptSourceSpan span;
   final bool quoted;

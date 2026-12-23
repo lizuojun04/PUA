@@ -12,7 +12,6 @@ const linux = { skip: process.platform !== 'linux', timeout: 20000 };
 const ownerPrefix = '.dsh-helper-lock-';
 const core = '@deepseek-ai/dsh-base';
 
-// Only schedule the real symlink call; do not reproduce the publisher or fake time.
 const preload = String.raw`
 const fs = require('fs');
 const symlinkSync = fs.symlinkSync;
@@ -79,7 +78,6 @@ function launch(f, pause) {
 }
 
 function absent(file) {
-  // lstat checks the name itself, including dangling symlinks.
   assert.throws(() => fs.lstatSync(file), { code: 'ENOENT' });
 }
 
@@ -112,7 +110,6 @@ async function interruptedPublication(t, point) {
   assert.equal(Number(ownerStat.mode & 0o777n), 0o600);
   const pidText = run.child.pid + '\n';
   assert.equal(fs.readFileSync(owner, 'utf8'), pidText);
-  // The child is stopped inside symlinkSync. Its complete owner must already be closed.
   for (const fd of fs.readdirSync('/proc/' + run.child.pid + '/fd')) {
     let stat;
     try { stat = fs.statSync('/proc/' + run.child.pid + '/fd/' + fd, { bigint: true }); }

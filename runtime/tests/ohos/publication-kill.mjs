@@ -6,9 +6,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 
-// Both children use the product preload. The parent never creates a publication
-// temporary, provides a receipt, calls recovery, or removes a temporary before
-// assertions. The old 30 preload runs this same driver as a failure control.
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const self = fileURLToPath(import.meta.url);
 const symbol = Symbol.for('dsh.go.ohos.publication');
@@ -25,7 +22,6 @@ if (process.argv[2] === 'child') {
   assert.equal(service?.protocolVersion, 1);
   emit({ startup: true, ownerId: service.ownerId ?? null, recoverySummary: service.recoverySummary ?? null });
   const childFs = { link: fs.link, async open(path, ...args) {
-    // Path observation for the gate, never a cleanup rule.
     const temporary = args[0] === 'wx' && path !== config.source && path !== config.target;
     if (temporary && config.phase === 'reserved-before-open') await gate(config.phase, path);
     const handle = await fs.open(path, ...args);
@@ -152,8 +148,6 @@ if (process.argv[2] === 'child') {
           assert.equal(row.afterRetry.source.sha256, sha(bytes)); assert.equal(row.afterRetry.final.sha256, sha(bytes));
           if (phase === 'after-commit') { assert.equal(outcome?.published, false); assert.equal(outcome.code, 'EEXIST'); }
           else assert.equal(outcome?.published, true);
-          // Check the actual leftover before metadata: the old control fails
-          // because restart left its half-written temporary behind.
           if (phase !== 'created-before-identify') {
             assert.deepEqual(row.afterRetry.temporary, { exists: false }, 'restart must automatically remove the registered temporary');
           }
@@ -183,7 +177,6 @@ if (process.argv[2] === 'child') {
     if (rows.some(row => !row.passed)) process.exitCode = 1;
   } finally {
     for (const path of temporaryModules) await fs.rm(path, { force: true });
-    // All automatic-recovery assertions precede fixture teardown.
     await fs.rm(directory, { recursive: true, force: true });
   }
 }

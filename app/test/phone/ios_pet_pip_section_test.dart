@@ -1,5 +1,3 @@
-// Optional iOS pet window: enabling or recovering it asks the native side.
-
 import 'package:dsh_app/pets/overlay_channel.dart';
 import 'package:dsh_app/ui/phone/ios_pet_pip_section.dart';
 import 'package:flutter/material.dart';

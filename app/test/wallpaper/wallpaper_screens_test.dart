@@ -1,9 +1,3 @@
-// Where the wallpaper shows: the chat (首页 is its empty state) and the drawer over it, light and
-// dark, on the bright picture and the dark one; settings pages keep the gradient. A picture that
-// can't be read, or whose file is gone, leaves the default backdrop and nothing breaks. Goldens:
-//
-//   flutter test --update-goldens test/wallpaper/wallpaper_screens_test.dart
-
 import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -28,7 +22,6 @@ import '../shell/golden_harness.dart' as shell;
 import 'wallpaper_contrast_test.dart' show bakeLands;
 import 'support.dart';
 
-/// The picture the backdrop under [under] paints; null: the gradient.
 BackdropPicture? pictureUnder(WidgetTester tester, Finder under) {
   final backdrops = find.ancestor(of: under, matching: find.byType(AppBackdrop));
   return tester.widget<AppBackdrop>(backdrops.first).picture;

@@ -1,11 +1,3 @@
-// The plugin seats on the app's pages (docs/design/plugin-seams.md §3) over a
-// fake inventory — the plugin detail's config row, a plugin's own page (island
-// or the way to DSH Web), the 对话详情 插件 tab, 全部功能's plugin panels, the
-// settings hub rows and the Cordis interactive region. Goldens (light + dark)
-// and behaviour. Without third-party occupants the pages' own goldens
-// (test/plugins, test/session, …) are unaffected.
-// Regenerate with `flutter test --update-goldens test/plugins/seats`.
-
 import 'package:dsh_app/plugins/seams/seams.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/plugins_state.dart';
@@ -36,7 +28,6 @@ import '../../shell/golden_harness.dart';
 import '../support/fake_plugin_host.dart';
 import 'support.dart';
 
-/// Pumps [home] on the phone surface with the seats and [extra] overrides.
 Future<void> _pump(
   WidgetTester tester,
   Widget home, {
@@ -56,24 +47,20 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// Scrolls [finder] to the middle of the page.
 Future<void> _reveal(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
   await _settle(tester);
 }
 
-/// The installed list on a fake local host.
 List<Override> _pluginHost() {
   final carrier = FakePluginCarrier();
   final client = DshClient.withCarrier(carrier);
   carrier.handlers['pluginManager/listBundles'] = (_) => const <Object?>[];
   addTearDown(client.close);
-  // seatOverrides selects the host.
   return pluginOverrides(fakeHost(client), selectHost: false);
 }
 
-/// 插件 › 已安装 › 岛屿探针.
 Future<void> _openProbeSheet(WidgetTester tester) async {
   await tester.tap(find.text('岛屿探针').first);
   await _settle(tester);
@@ -84,7 +71,6 @@ final _hub = [
   settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
 ];
 
-/// 对话详情 over the timed sample session (test/chat/support).
 Future<void> _pumpDetail(
   WidgetTester tester, {
   required List<Override> seats,
@@ -104,7 +90,6 @@ Future<void> _pumpDetail(
   await chat.pumpFrames(tester, 6);
 }
 
-/// The inventory behind a seat, switchable mid-test.
 class _Inventory extends Notifier<SeatInventory?> {
   _Inventory(this.initial);
   final SeatInventory? initial;
@@ -124,7 +109,6 @@ void main() {
   });
   setUp(() {
     openedWeb.clear();
-    // 对话详情's running time, fixed.
     runClock = () => runInfoTestDispatched.add(const Duration(milliseconds: 12300));
   });
   tearDown(() => runClock = DateTime.now);
@@ -244,8 +228,6 @@ void main() {
       await _openProbeSheet(tester);
       final row = find.ancestor(of: find.text('设置'), matching: find.byType(InkWell)).first;
       expect(find.descendant(of: row, matching: find.text('网页版')), findsOneWidget);
-      // On a host without the occupancy table the rest of its web part is one
-      // more row under 「网页版界面」 (plugin-ui-v3 §3.5).
       expect(find.byKey(const ValueKey('web-place-unknown')), findsOneWidget);
       await tester.tap(row);
       expect(openedWeb.single.pluginItem, ['岛屿探针', 'Island probe', probe]);
@@ -400,13 +382,11 @@ void main() {
       container.read(_inventoryProvider.notifier).set(seatInventory(occupancy: fullOccupancy));
       await chat.pumpFrames(tester, 4);
       expect(find.text('插件'), findsOneWidget);
-      // Still on 改动.
       expect(find.byType(ChangesTab), findsOneWidget);
       await tester.tap(find.text('插件'));
       await chat.pumpFrames(tester, 6);
       expect(find.byType(FakeIsland), findsOneWidget);
       expect(find.text('探针页签'), findsOneWidget);
-      // Gone again: back to the first tab, nothing breaks.
       container.read(_inventoryProvider.notifier).set(null);
       await chat.pumpFrames(tester, 4);
       expect(find.text('插件'), findsNothing);
@@ -423,7 +403,6 @@ void main() {
         ),
       );
       await chat.pumpFrames(tester, 2);
-      // Named once, by the entry itself.
       expect(find.text('探针页签'), findsOneWidget);
       expect(find.text('在网页版打开'), findsOneWidget);
       await tester.tap(find.text('在网页版打开'));
@@ -522,7 +501,7 @@ void main() {
         seats: seatOverrides(inventory: seatInventory()),
       );
       await _reveal(tester, find.text('插件'));
-      expect(find.text('插件'), findsOneWidget); // the 插件 row itself
+      expect(find.text('插件'), findsOneWidget);
       expect(find.text('岛屿探针'), findsNothing);
     });
   });
@@ -542,8 +521,6 @@ void main() {
         seats: seatOverrides(
           inventory: seatInventory(
             occupancy: {
-              // The real loader owner and guarded key; the dynamic module is
-              // absent from the installed bundles, as it is on the host.
               Slots.cordisView: [occupant(Slots.cordisView, 'dyn/weather-1', 'weather-1.pkg-1')],
             },
           ),
@@ -551,8 +528,6 @@ void main() {
       );
       await tester.tap(find.text('天气卡片'));
       await _settle(tester);
-      // Keep the production planner and sheet selection. FakeIsland observes
-      // the selected target; it does not verify WebView loading or plugin code.
       expect(find.byType(FakeIsland), findsOneWidget);
       final spec = tester.widget<FakeIsland>(find.byType(FakeIsland)).spec;
       expect(spec.form, IslandForm.page);

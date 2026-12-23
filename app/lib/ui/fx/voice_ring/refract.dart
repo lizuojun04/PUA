@@ -1,11 +1,5 @@
 // Portions derived from Libraries.dev Voice ring (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// The edge lens (refract.ts): a post-process over the ring already painted,
-// as a fragment shader (shaders/fx/voice_ring_refract.frag). The frame is
-// recorded, rasterised with toImageSync and drawn back through the shader;
-// outside the lens zone the shader passes the pixels through. Where the
-// program cannot load (flutter test cannot run shaders) the ring is left as
-// painted, as the original does without WebGL.
 
 import 'dart:ui' as ui;
 
@@ -17,13 +11,11 @@ class EdgeLens {
   static ui.FragmentProgram? _program;
   static bool _loading = false;
 
-  /// Starts loading the program once; [program] stays null until it is in.
   static void load() {
     if (_loading) return;
     _loading = true;
     ui.FragmentProgram.fromAsset('shaders/fx/voice_ring_refract.frag').then(
       (p) => _program = p,
-      // flutter test cannot load programs: the lens is skipped there
       onError: (Object _) {},
     );
   }
@@ -33,9 +25,6 @@ class EdgeLens {
   ui.FragmentShader? _shader;
   final Paint _paint = Paint();
 
-  /// Draws [box] (the ring's canvas, logical px) refracted through [lens]
-  /// where [contact] meets the edge. [paintMarks] paints the ring into a
-  /// canvas in the same coordinates as [canvas].
   void paint(
     Canvas canvas,
     Rect box,

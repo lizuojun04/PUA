@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.files.saf
 
-/** Checks complete target URIs, including temporary and exact document grants. */
 class SafDocumentAccess(
     private val direct: (SafDocumentId, Int) -> Boolean,
     private val tree: (SafDocumentId, SafDocumentId, Int) -> Boolean,

@@ -99,7 +99,6 @@ def prepare_inputs():
         'runtime/ohos/process/files/workspace-edit.mjs': 'runtime/ohos/process/files/workspace-edit.mjs',
         'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/pua-deletion.mjs': 'runtime/session-deletion/core.mjs',
     }
-    # Input safety guard only: never run the old unconnected logical write as a baseline.
     for name in provider_names:
         if ident(payload / name)['sha256'] != final_pins[name]['sha256']:
             raise PreparationBlocked('Provider must match the current source final OH pin: ' + name)
@@ -146,7 +145,6 @@ def prepare_inputs():
     if candidate is not None:
         bindings = {str(Path(item['path']).resolve()): item for item in candidate.get('files', [])}
         if len(bindings) != len(candidate.get('files', [])): raise PreparationBlocked('Duplicate candidate input identities')
-        # Product receipt membership only: does not supply authority or substitute for source review.
         product_paths = [source / name for name in SOURCE + ['runtime/patches/' + pin['patch'] for pin in final_pins.values()]] + [payload / name for name in payload_files] + [native / name for name in NATIVE] + [publication]
         for path in product_paths:
             expected = bindings.get(str(path.resolve()))

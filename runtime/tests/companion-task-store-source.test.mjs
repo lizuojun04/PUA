@@ -1,8 +1,3 @@
-// SOURCE_CONTROLLED: actual Domain, JSON backend, PID lock and temp-file IO.
-// The legacy harness omits only unused Cordis configuration schemas. The 0.3
-// runtime fixture forwards whole verified modules, including their schemas.
-// statfs is overridden only to exercise the local branch on an unsupported CI
-// filesystem; companion-task-storage-runtime tests the actual statfs boundary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp, rm, readFile, writeFile, symlink, stat} from 'node:fs/promises';
@@ -59,7 +54,6 @@ const artifact = {relativePath:'今日待办.md',mediaType:'text/markdown',size:
   identity:'1:3',verifiedAtMs:2,sourceCount:1};
 
 test('an empty task store builds the record validator only on the first task write', async t => {
-  // Count the factory in the pinned Zod lazy schema through the routed store.
   const definition = recordSchema.def;
   const factory = definition.getter;
   let builds = 0;
@@ -131,7 +125,6 @@ test('stored selection and whole input are private and cannot change on recovery
   assert.equal(JSON.stringify(store.snapshot('t-1')).includes('独有正文'),false);
   const record=store.read('t-1'),input=record.notes['1'].inputs.entries[0];
   assert.equal(input.text,'独有正文');
-  // The public projection must not walk private notes (they may hold a whole workbook).
   let bodyReads=0;
   Object.defineProperty(input,'text',{enumerable:true,get(){bodyReads++;return '独有正文';}});
   store.project(record);

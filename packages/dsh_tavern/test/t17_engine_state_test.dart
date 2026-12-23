@@ -75,8 +75,6 @@ Future<Map<String, Object?>> _saved(TavernEngine engine, String chat) async {
   final files = await engine.exportChat(chat);
   final source = StChatDocument.decode(files.first.fileName, files.first.bytes);
   final saved = _map(_map(_map(source.messages.last['extra'])['dshgo'])['tavernState']);
-  // The decoded document is deeply read-only; mutation fixtures need their own
-  // complete JSON tree, including nested message variables and runtime values.
   return _map(jsonDecode(jsonEncode(saved)));
 }
 

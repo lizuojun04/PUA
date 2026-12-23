@@ -1,6 +1,3 @@
-// A reply's `pua://open/<page>` link opens that page through the router;
-// an unknown page gets the one-line toast and nothing else.
-
 import 'package:dsh_app/links/app_links.dart';
 import 'package:dsh_app/links/page_links.dart';
 import 'package:dsh_app/ui/chat/render/markdown_body.dart';
@@ -51,7 +48,6 @@ void main() {
     await tester.pump();
   }
 
-  // The reply's own link callback, as a tap on the link calls it.
   void tapLink(WidgetTester tester, String url) =>
       tester.widget<GptMarkdown>(find.byType(GptMarkdown)).onLinkTap!(url, '');
 

@@ -1,6 +1,3 @@
-// Test-only native plugin (runtime/tests/native-bridge.mjs). Panel "usage" has a view function and
-// a data feed the test drives through /native-fixture/emit; strip "cost" mirrors it; panel "plain"
-// is a view without data. /native-fixture/* also toggles loader entries (cache invalidation test).
 export const name = "pua-fixture-usage";
 
 const state = { feeds: new Map(), dataStarts: 0, dataCancels: 0, viewCalls: 0, lastCaps: null };
@@ -70,7 +67,6 @@ export function apply(ctx) {
             return json(res, 200, { disabled: entry.disabled, hasFiber: entry.fiber !== undefined });
           }
           if (op === "attribution") {
-            // Calling the service without a plugin context must throw, not mis-attribute.
             const raw = ctx.get("dshGo");
             let error = null;
             try { const { panel } = raw; panel("usage", { view: {} }); } catch (e) { error = String(e.message ?? e); }

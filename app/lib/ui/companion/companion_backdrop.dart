@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import '../theme/surfaces.dart';
-/// High-legibility glass for floating dialogue cards, composer, and invitation
-/// cards over the live stage or custom wallpaper.
 GlassStyle companionCardGlass(BuildContext context) {
   final theme = Theme.of(context);
   final surfaces = DshSurfaces.of(context);

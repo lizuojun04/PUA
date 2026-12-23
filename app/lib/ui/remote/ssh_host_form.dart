@@ -29,15 +29,11 @@ import '../common/discard_guard.dart';
 import '../common/smooth_size.dart';
 import '../common/brief_notice.dart';
 
-/// Add or edit an SSH host, with a "测试连接" that runs the real connect flow
-/// and shows each step.
 class SshHostFormPage extends ConsumerStatefulWidget {
   const SshHostFormPage({super.key, this.existing, this.initialStatus});
 
-  /// Null to add a new host.
   final SshHostConfig? existing;
 
-  /// Pre-filled test progress (goldens).
   @visibleForTesting
   final HostLinkStatus? initialStatus;
 
@@ -62,20 +58,15 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   late String? _keyType = widget.existing?.hostKeyType;
   late String? _keyFingerprint = widget.existing?.hostKeyFingerprint;
 
-  /// `host:port` the pinned key belongs to; a key never follows the host to
-  /// another address.
   late String? _keyFor = widget.existing == null ? null : '${widget.existing!.host}:${widget.existing!.port}';
   bool _obscure = true;
   bool _saving = false;
   bool _secretsLoaded = false;
 
-  /// A problem that isn't about one field (saving failed).
   String? _formError;
 
-  /// What is missing or wrong, shown under the field it is about.
   Map<_F, String> _errors = const {};
 
-  /// To bring the first field with a problem into view.
   final _fieldKeys = {for (final f in _F.values) f: GlobalKey()};
 
   SshHostLink? _test;
@@ -84,7 +75,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
 
   bool get _editing => widget.existing != null;
 
-  /// The form as opened (with the saved secrets once they are read).
   late String _clean;
   late final Listenable _edits = Listenable.merge([
     _name,
@@ -119,7 +109,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     _clean = _signature();
     _secretsLoaded = widget.existing?.needsStoredSecrets != true;
     if (!_secretsLoaded) unawaited(_loadSecrets());
-    // The pinned key only shows while the address it belongs to is entered.
     _host.addListener(_onAddress);
     _port.addListener(_onAddress);
   }
@@ -159,13 +148,9 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     if (!mounted) return;
     setState(() {
       _secretsLoaded = true;
-      // Text edits (including paste and an explicit clear) win over a late
-      // storage read. Selection-only changes still allow the initial load.
       if (!edited.contains(_password)) _password.text = secrets.password ?? '';
       if (!edited.contains(_privateKey)) _privateKey.text = secrets.privateKey ?? '';
       if (!edited.contains(_passphrase)) _passphrase.text = secrets.passphrase ?? '';
-      // Hydrate only the original secret values in the clean baseline. Other
-      // fields may have been edited while secure storage was being read.
       _clean = jsonEncode({
         ...clean,
         'password': secrets.password ?? '',
@@ -185,7 +170,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     super.dispose();
   }
 
-  /// The config as typed; null (with [_errors] set) when incomplete.
   SshHostConfig? _draft() {
     final host = _host.text.trim();
     final system = _auth == SshAuthMethod.openSsh;
@@ -247,7 +231,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     });
   }
 
-  /// Typing in a field clears its error.
   void _edited(_F field) {
     if (_errors.containsKey(field)) setState(() => _errors = {..._errors}..remove(field));
   }
@@ -287,13 +270,11 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     try {
       await link.open();
     } catch (_) {
-      // Shown in the progress card.
     } finally {
       await _testSub?.cancel();
       _testSub = null;
       if (identical(_test, link)) {
         _test = null;
-        // The terminal status may have painted before async cleanup finished.
         if (mounted) setState(() {});
       }
       await link.close();
@@ -318,7 +299,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     } catch (e) {
       if (mounted) {
         setState(() => _formError = context.l10n.commonSaveFailed);
-        // Cleared or not, nothing was saved: the form stays filled in.
         await offerCredentialRecovery(context, ref, e);
       }
     } finally {
@@ -334,8 +314,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
         content: Text(context.l10n.remoteHostKeyResetBody),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(context.l10n.commonCancel)),
-          // Weakens the one check against an impostor: the danger colour, as
-          // 「重新信任」 has.
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: DshColors.of(dialog).danger,
@@ -393,8 +371,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     if (text != null && text.trim().isNotEmpty) setState(() => _privateKey.text = text.trim());
   }
 
-  /// A key file from the phone (Download, a file manager, a cloud drive), for
-  /// people who'd rather not move a private key through the clipboard.
   Future<void> _importKey() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -429,8 +405,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     final page = AppPage.list(
       title: _editing ? l10n.remoteEditHost : l10n.remoteAddSshHost,
       subtitle: _editing ? null : Text(l10n.remoteSshHostIntro),
-      // One column, not a lazy list: every field stays built so the first one
-      // with a problem can be scrolled into view.
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -749,11 +723,8 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   }
 }
 
-/// The fields of a form page.
 enum _F { host, user, port, password, key }
 
-/// A compact text action in a field label row; its label ends flush with the
-/// field's edge.
 class _SmallTextButton extends StatelessWidget {
   const _SmallTextButton({required this.label, required this.onPressed});
 
@@ -776,14 +747,11 @@ class _SmallTextButton extends StatelessWidget {
   }
 }
 
-/// The form page's bottom bar: the actions stay put above the page (and above
-/// the keyboard), over a soft fade of the page background.
 class _FormBar extends StatelessWidget {
   const _FormBar({required this.children});
 
   final List<Widget> children;
 
-  /// Room to leave at the end of the page so nothing hides under the bar.
   static const height = 88.0;
 
   @override
@@ -791,8 +759,6 @@ class _FormBar extends StatelessWidget {
     final bottom = MediaQuery.viewInsetsOf(context).bottom > 0 ? 0.0 : MediaQuery.viewPaddingOf(context).bottom;
     final base = DshSurfaces.of(context).backdropBottom;
     final gutter = AppSpace.chatGutter(AppSpace.gutter);
-    // The page fades out above the keys; under them the bar is solid, so
-    // nothing scrolls through a tonal or disabled fill.
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -819,8 +785,6 @@ class _FormBar extends StatelessWidget {
   }
 }
 
-/// [AnimatedSize] unless animations are off (a zero-duration AnimatedSize
-/// re-dirties itself during layout).
 class _Reveal extends StatelessWidget {
   const _Reveal({required this.child});
 

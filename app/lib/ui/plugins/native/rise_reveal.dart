@@ -1,9 +1,3 @@
-// How the rows above the composer come and go — like the activity strip, they
-// rise from behind the composer and sink back. The slot's height follows the
-// animation (the list's bottom padding with it); the row itself is always drawn
-// whole, never clipped or faded: the part still below the slot is under the
-// composer's glass, which is painted after it.
-
 import 'package:flutter/widgets.dart';
 
 import '../../theme/motion.dart';

@@ -10,7 +10,6 @@ import '../../l10n/l10n.dart';
 import '../../runtime/local_footprint.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/agent_backend_state.dart';
-import '../remote/model_channels_page.dart';
 import '../../state/android_features.dart';
 import '../../state/ask_ai.dart' show askAiAvailableProvider;
 import '../../state/connection_state.dart';
@@ -70,7 +69,6 @@ import 'settings_widgets.dart';
 import 'system_access_page.dart';
 import 'voice_settings_page.dart';
 
-/// One hue per group on the hub: rows of a group share it.
 abstract final class SettingsHues {
   static const ai = 0;
   static const abilities = 4;
@@ -80,11 +78,6 @@ abstract final class SettingsHues {
   static const help = 7;
 }
 
-/// Settings hub: search, the active remote host, then
-/// six groups by what people come to do — AI, 能力, 外观, 通用, 主机, 帮助与
-/// 关于. Every row that opens a page says
-/// where it stands; nothing here loosens a safeguard or deletes anything:
-/// those live on their own pages.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -108,12 +101,10 @@ class SettingsScreen extends ConsumerWidget {
     Widget? text(String? value, {Color? color}) =>
         value == null ? null : Text(value, style: color == null ? null : TextStyle(color: color));
 
-    // AI.
     final permission = _permissionValue(ref);
     final prefs = canEditReplyPrefs(ref)
         ? (replyPrefsSummary(ref) == null ? l10n.commonNotSet : l10n.hubValueSet)
         : null;
-    // 能力.
     final phone = android || ios ? ref.watch(phoneProvider) : null;
     final phoneValue = phone == null || !phone.loaded || !phone.status.ready
         ? null
@@ -123,19 +114,15 @@ class SettingsScreen extends ConsumerWidget {
         ? l10n.pluginsTurnedOn
         : l10n.hubValueOneStep;
     final plugins = ref.watch(installedPluginsProvider.select((s) => s.value?.length));
-    // Read only once the host's settings are at hand: the hub asks for nothing.
     final search = ref.exists(engineSettingsProvider) ? ref.watch(engineSettingsProvider).value : null;
     final newApi = search == null
         ? null
         : search.valueOf(const FieldRef(WebSearchSettingsPage.webNs, ['searchProvider'])) == 'deepseek-search-api';
-    // 通用. HarmonyOS has no battery exemption to report.
     final exempt = android ? ref.watch(batteryExemptProvider).value : null;
-    // 主机.
     final ssh = ref.watch(hostsProvider.select((s) => s.ssh.length));
     final hostName = host.isLocal
         ? (desktop ? l10n.desktopThisComputer : l10n.commonThisPhone)
         : ref.watch(hostNameProvider(host)) ?? l10n.commonRemoteHost;
-    // 帮助与关于.
     final update = ref.watch(appUpdateProvider);
     final newVersion = update.hasUpdate && !update.isSkipped;
 
@@ -160,24 +147,18 @@ class SettingsScreen extends ConsumerWidget {
         SettingsSection(
           title: l10n.hubGroupAi,
           children: [
-            SettingsTile(
-              icon: AppIcons.providers,
-              tint: SettingsHues.ai,
-              spot: SettingsIndex.entry(SettingsPageId.models),
-              onTap: () => _push(context, const ModelChannelsPage()),
-            ),
-            // Which agent chats run on, and everything about the others.
-            SettingsTile(
-              icon: AppIcons.engine,
-              tint: SettingsHues.ai,
-              spot: Spots.agents,
-              value: text(switch (ref.watch(activeAgentBackendProvider)) {
-                null => ref.watch(activeConnectionProvider).value?.hasDsh == true ? l10n.agentBackendDsh : null,
-                final id =>
-                  ref.watch(agentBackendsProvider).value?.backends.where((b) => b.id == id).firstOrNull?.label,
-              }),
-              onTap: () => _push(context, const AgentsPage()),
-            ),
+            if (!desktop)
+              SettingsTile(
+                icon: AppIcons.engine,
+                tint: SettingsHues.ai,
+                spot: Spots.agents,
+                value: text(switch (ref.watch(activeAgentBackendProvider)) {
+                  null => ref.watch(activeConnectionProvider).value?.hasDsh == true ? l10n.agentBackendDsh : null,
+                  final id =>
+                    ref.watch(agentBackendsProvider).value?.backends.where((b) => b.id == id).firstOrNull?.label,
+                }),
+                onTap: () => _push(context, const AgentsPage()),
+              ),
             SettingsTile(
               icon: AppIcons.permissions,
               tint: SettingsHues.ai,
@@ -242,7 +223,6 @@ class SettingsScreen extends ConsumerWidget {
                     ),
               onTap: () => _push(context, const PluginsScreen()),
             ),
-            // The plugins' own settings sections, when the host has any.
             ...pluginSettingsTiles(ref, tint: SettingsHues.abilities),
           ],
         ),
@@ -414,8 +394,6 @@ class SettingsScreen extends ConsumerWidget {
             child: page,
           )
         : page;
-    // Reads which plugins sit where when the engine hasn't said yet; outside
-    // the list, so it is built at once and never part of its layout.
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -425,13 +403,10 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  /// 权限's value: the default for new conversations, and whether it is one
-  /// that stops asking (shown in the warning colour).
   (String, bool)? _permissionValue(WidgetRef ref) {
     final local = ref.watch(activeHostProvider).isLocal;
     final auto = ref.watch(settingsProvider.select((s) => s.autoApproveCommands));
     final safe = ref.watch(localRuntimeProvider.select((s) => s.status.inSafeMode));
-    // On the phone, 完全权限 for new conversations is the app's own switch.
     if (local && auto && !safe) return (permissionName('danger-full-access'), true);
     if (ref.watch(activeConnectionProvider).value == null) return null;
     final state = ref.watch(permissionStateProvider(null)).value;
@@ -442,7 +417,6 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// When the phone runtime is absent, keep the active remote computer reachable.
 class SettingsOverview extends ConsumerWidget {
   const SettingsOverview({super.key});
 
@@ -467,9 +441,6 @@ class SettingsOverview extends ConsumerWidget {
   }
 }
 
-/// Desktop settings search capsule: frosted [GlassTier.card] surface with 0.5px
-/// hairline, pointer cursor, and subtle hover fill cohesive with [DevicesPage]
-/// and [DesktopFirstRun].
 class _DesktopSettingsSearch extends StatelessWidget {
   const _DesktopSettingsSearch({super.key, required this.hint, required this.onTap});
 

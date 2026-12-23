@@ -1,10 +1,5 @@
 import Flutter
 
-// dsh/usage, after android/.../usage/UsagePlugin.kt: facts shared by every phone of a kind,
-// never the model or an identifier. The share host's report (usageProblem in
-// lib/usage/usage_ledger.dart, services/share-worker/src/usage.ts) only takes Android's ABI
-// names, so a report with these is dropped on the phone and nothing is sent from iOS. They
-// are the real values on purpose: no Android figures just to get through the check.
 
 final class UsageChannel {
   private let channel: FlutterMethodChannel

@@ -82,7 +82,6 @@ void main() {
       held.execute('ROLLBACK');
       held.close();
     }
-    // Released before dispatch on another path while the proof waited.
     store.finishRequest(id, terminal: 'provider_error');
     store.close();
     store = open();
@@ -141,7 +140,6 @@ void main() {
       bool defer(Map<String, Object?> usage, {bool notSent = false}) =>
           store.deferScreenUsage(archiveId: archive, requestId: id, provider: 'p', model: 'm', usage: usage, notSent: notSent);
 
-      // Recreate both checksummed rows written by the older INSERT OR IGNORE implementation.
       expect(defer(first), isTrue);
       final journal = sqlite3.open('$path.screen-usage.sqlite');
       addTearDown(journal.close);

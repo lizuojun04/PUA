@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Compiles the engine's native pieces against the prepared NodeMobile.
-#
-#   tooling/ios/build-engine-native.sh iphoneos|iphonesimulator OUTPUT_DIR [extra compiler flags]
-#
-# Writes DshNodeHost.framework, DshFlock.framework and DshRequireBuiltin.framework
-# to OUTPUT_DIR, unsigned. The iOS-specialized loader opens each framework executable.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -67,8 +61,6 @@ PLIST
 "$CLANG" "${COMMON[@]}" -std=c11 -DNAPI_VERSION=8 "$ENGINE/addons/flock/flock.c" \
   "${LINK[@]}" -install_name @rpath/DshFlock.framework/DshFlock -o "$OUT/DshFlock.framework/DshFlock"
 
-# The same units and defines as upstream's binding.gyp for its napi backend
-# (runtime/ohos/native/loader/build-loader.py), against the same pinned commit.
 LOADER="$ENGINE/addons/require-builtin"
 SOURCES=()
 while IFS= read -r line; do SOURCES+=("$LOADER/$line"); done < <(

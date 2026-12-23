@@ -1,5 +1,3 @@
-// Deliberately finite OOXML: five known parts, one visible sheet, 20 literal string cells.
-// This is not an importer for arbitrary user workbooks.
 import {zipSync, unzipSync, strToU8} from '../vendor/receipt-sheet/fflate.mjs';
 import {RECEIPT_LIMITS, ReceiptTaskError} from './receipt-content.js';
 
@@ -46,11 +44,9 @@ export function createReceiptWorkbook(rows) {
   return bytes;
 }
 function decodeText(value) {
-  // These are precisely the five entity forms emitted by quote(). No DTD/entity resolver.
   if (/[<>]/u.test(value) || /&(?!(?:amp|lt|gt|#13|#10);)/u.test(value)) fail();
   const xml = value.replace(/&(amp|lt|gt|#13|#10);/gu,
     (_, key) => ({amp: '&', lt: '<', gt: '>', '#13': '\r', '#10': '\n'})[key]);
-  // Decode ST_Xstring once. _x005F_x0041_ denotes literal _x0041_, not A.
   return validText(xml.replace(/_x([0-9a-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))));
 }
 export function verifyReceiptWorkbook(bytes, expectedRows) {

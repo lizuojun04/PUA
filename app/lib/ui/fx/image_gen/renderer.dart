@@ -9,15 +9,12 @@ import 'field.dart';
 import 'presets.dart';
 import 'reveal.dart';
 
-/// The two fragment programs, loaded once. Until they have loaded, or where
-/// they can't, the renderer draws the same field on the CPU, cell by cell.
 class FxPrograms {
   FxPrograms._(this.field, this.mosaic);
 
   final ui.FragmentProgram field;
   final ui.FragmentProgram mosaic;
 
-  /// Null while loading or after a failed load; tests clear it to exercise the CPU path.
   static FxPrograms? ready;
   static Future<void>? _loading;
 
@@ -27,15 +24,10 @@ class FxPrograms {
         await ui.FragmentProgram.fromAsset('shaders/fx/img_fx_field.frag'),
         await ui.FragmentProgram.fromAsset('shaders/fx/img_fx_mosaic.frag'),
       );
-    } on Exception {
-      // No runtime effects here: the CPU path draws instead.
-    }
+    } on Exception catch (_) {}
   }();
 }
 
-/// One card's renderer.ts `Instance`: the two-pass mosaic (a gridX×gridY
-/// cell field, then a per-pixel composite) and the raw-field read-back the
-/// reveal mask and the churn use.
 class FxRenderer {
   ui.FragmentShader? _fieldShader;
   ui.FragmentShader? _mosaicShader;
@@ -46,7 +38,6 @@ class FxRenderer {
   bool _disposed = false;
   final _col = Float64List(3);
 
-  // Cell quads for the per-cell alpha passes, per grid and size.
   Float32List _quads = Float32List(0);
   Int32List _quadColors = Int32List(0);
   Object? _quadKey;
@@ -112,8 +103,6 @@ class FxRenderer {
     return image;
   }
 
-  /// Paint the mosaic over [size] at [opacity]. [frame] identifies the engine
-  /// frame, so the cell field is rendered once per frame.
   void paintMosaic(
     Canvas canvas,
     Size size,
@@ -164,7 +153,6 @@ class FxRenderer {
     canvas.drawRect(Offset.zero & size, Paint()..shader = s);
   }
 
-  /// The raw field for the reveal (see [FxFrame.sample]).
   Uint8List? sample(bool fresh, FxField f, FxPresetMode mode, FxLook look, Size size, double time, double pixelScale) {
     final (gx, gy) = fxGrid(effectiveCellSize(mode.pixel.cellSize, pixelScale), size);
     if (!_gpu) {
@@ -180,8 +168,6 @@ class FxRenderer {
             (data) {
               if (!_disposed && data != null) _latestSample = data.buffer.asUint8List();
             },
-            // A failed read-back (the GPU went away) keeps the last sample; the
-            // next frame asks again.
             onError: (Object _) {},
           )
           .whenComplete(() {
@@ -197,8 +183,6 @@ class FxRenderer {
     return t * t * (3 - 2 * t);
   }
 
-  /// The composite pass evaluated once per cell: the cell's colour and alpha,
-  /// its gap ring at the fill opacity.
   void _paintCpu(
     Canvas canvas,
     Size size,
@@ -259,7 +243,6 @@ class FxRenderer {
     canvas.restore();
   }
 
-  /// Paint the reveal overlay (the reveal canvas) at [opacity].
   void paintOverlay(Canvas canvas, Size size, FxOverlay? overlay, double opacity) {
     if (overlay == null || opacity <= 0) return;
     final rect = Offset.zero & size;
@@ -299,7 +282,6 @@ class FxRenderer {
     );
   }
 
-  /// The downsampled image upscaled nearest-neighbour: chunky cells.
   static void _drawCells(Canvas canvas, RevealImage image, Size size, int gx, int gy, double alpha) {
     canvas.drawImageRect(
       image.cells(gx, gy, size),
@@ -311,7 +293,6 @@ class FxRenderer {
     );
   }
 
-  /// `destination-in` with a [gx]×[gy] alpha grid upscaled nearest-neighbour.
   void _cellAlpha(Canvas canvas, Size size, int gx, int gy, Uint8List alpha) {
     final key = (gx, gy, size);
     if (_quadKey != key) {

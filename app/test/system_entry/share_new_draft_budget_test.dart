@@ -1,7 +1,3 @@
-// A share's byte budget, through the real chat screen and draft store. On iOS it is the
-// new-chat draft's, where the share lands; elsewhere the selected conversation's.
-// The native side is faked: arrivals held until Dart says `ready`, then pushed as calls.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,7 +22,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/support/composer_fakes.dart';
 import '../chat/support/harness.dart';
 
-/// A native plugin: holds pushes until `ready`, answers `setRecent`.
 class _Native {
   _Native(this.tester, String channel, this.method) : channel = MethodChannel(channel) {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(this.channel, (call) async {
@@ -72,7 +67,6 @@ class _Native {
   );
 }
 
-/// The home shell's stack, without the rest of the shell.
 class _Shell extends StatelessWidget {
   const _Shell();
 
@@ -101,7 +95,6 @@ Future<ProviderContainer> _pump(WidgetTester tester, ChatHarness harness, {Strin
   return ProviderScope.containerOf(tester.element(find.byType(ChatScreen)));
 }
 
-/// Real file reads finish only outside the fake clock: alternate both.
 Future<void> _settle(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 100 && !done(); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));

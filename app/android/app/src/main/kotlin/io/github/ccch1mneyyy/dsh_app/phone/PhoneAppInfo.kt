@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import java.io.ByteArrayOutputStream
 
-/** Installed apps' names and icons for the phone pages (the skills page shows the apps a skill works in). */
 internal object PhoneAppInfo {
     private const val ICON_PX = 96
     private const val MAX_PACKAGES = 64

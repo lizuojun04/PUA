@@ -7,12 +7,12 @@ class CaptureVisibilityTest {
     @Test fun overlappingAgentAndPetHoldsCannotRestoreEachOtherEarly() {
         val visibility = CaptureVisibility()
         assertFalse(visibility.hidden)
-        assertTrue(visibility.update(true)) // agent hides
-        assertFalse(visibility.update(true)) // pet also hides
+        assertTrue(visibility.update(true))
+        assertFalse(visibility.update(true))
         assertTrue(visibility.hidden)
-        assertFalse(visibility.update(false)) // agent finishes, pet remains
+        assertFalse(visibility.update(false))
         assertTrue(visibility.hidden)
-        assertTrue(visibility.update(false)) // pet finishes
+        assertTrue(visibility.update(false))
         assertFalse(visibility.hidden)
     }
 

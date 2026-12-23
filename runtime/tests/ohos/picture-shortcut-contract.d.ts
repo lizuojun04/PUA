@@ -1,5 +1,3 @@
-// Explicit host-only boundaries transcribed from the linked primary API pages.
-// These are not real HMS/ArkTS SDK declarations or proof of device support.
 type ESObject = any;
 declare function canIUse(capability: string): boolean;
 declare module '@ohos.base' { export interface BusinessError extends Error { code: number; } }

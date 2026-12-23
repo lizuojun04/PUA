@@ -37,7 +37,6 @@ class SafePolicyTest {
     }
 
     @Test fun secondStrikeEntersSafeOnlyWhenAutomaticModeIsOn() {
-        // Same threshold as Dart safe_mode_logic_test's shouldAutoStart(strikes: 2).
         val first = SafePolicy.onFailure(SafeState.OFF, 0, failure(), true)
         assertEquals(1, first.strikes)
         assertEquals(SafeState.OFF, first.state)

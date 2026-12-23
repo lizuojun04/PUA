@@ -8,7 +8,6 @@ import 'package:flutter/painting.dart';
 
 import 'metal_geometry.dart';
 
-/// The wandering halo's numbers (the web's `GLOW_DEFAULTS`).
 abstract final class MetalGlowConfig {
   static const haloOpMul = 2.0;
   static const extraIntensity = 3.51;
@@ -31,16 +30,12 @@ abstract final class MetalGlowConfig {
   static const extraLayers = [(4.0 / 3, 2.0 / 3, 0.85), (2.0 / 3, 1.35 / 3, 1.0)];
   static const extraFadeR = 13.0 / 3;
 
-  // The cursor light's catch-light (`cursor/light.ts`), driven here by [MetalSweep].
   static const lightReach = 56.0;
   static const lightFadeMs = 200.0;
   static const catchFollow = 0.25;
   static const catchGain = 1.0;
 }
 
-/// 手机上没有光标，原作“光标当光源、环上的高光转过来对着它”这一路换成一束自己扫过的光：
-/// 每隔 [every]，用 [duration] 从元素上方 [lift] 处由左向右扫过，环上的高光跟着它走，
-/// 扫过后回到原作的亮点游走。只对环（按钮、圆钮、徽标）起作用，文字的高光是按字形取点，没有连续的边可走。
 @immutable
 class MetalSweep {
   const MetalSweep({
@@ -52,7 +47,6 @@ class MetalSweep {
   final Duration every;
   final Duration duration;
 
-  /// How far above the top edge the light passes, px.
   final double lift;
 
   @override
@@ -63,11 +57,8 @@ class MetalSweep {
   int get hashCode => Object.hash(every, duration, lift);
 }
 
-/// A light source near the ring: the outline point facing it and a 0..1 weight.
 typedef MetalLight = ({Offset point, double weight});
 
-/// Where the sweeping light is, as the web's cursor-light tracker would see a
-/// pointer there: the nearest outline point and the smoothed proximity weight.
 class MetalSweepTracker {
   double _u = 0;
   double? _lastMs;
@@ -104,7 +95,6 @@ class MetalSweepTracker {
   }
 }
 
-/// One frame of the halo.
 @immutable
 class MetalGlowFrame {
   const MetalGlowFrame({
@@ -124,20 +114,13 @@ class MetalGlowFrame {
   final double haloOpacity;
   final double extraOpacity;
 
-  /// Appear / disappear fade, 0..1.
   final double envelope;
   final Color haloTint;
   final Color extraTint;
 }
 
-/// The material's linear RGB at a box-local point, this frame.
 typedef MetalSampler = (double, double, double) Function(Offset p);
 
-/// The halo's state machine (`glow/glow.ts` `updateGlow`): it sits on the
-/// brightest of 16 perimeter points (or of the glyph points), holds there at
-/// least [MetalGlowConfig.minDwellMs], relocates by fading out in place and in
-/// at the new spot, wanders slowly along the edge, and takes its tint from the
-/// material under it. With a [MetalLight] it faces the light instead.
 class MetalGlowState {
   MetalGlowState({math.Random? random}) : _random = random ?? math.Random(7);
 
@@ -175,8 +158,6 @@ class MetalGlowState {
   _Tween? _tintTween;
   double _tintHoldUntil = 0;
 
-  /// Rebuilds the perimeter table when the box or the mask changes: 16 points
-  /// along the outline, or [points] inside the glyphs (point mode).
   void configure(Size size, double radius, MetalShapeKind kind, {List<Offset>? points}) {
     if (size == _size && radius == _radius && kind == _kind && identical(points, _points) && _perim.isNotEmpty) return;
     _size = size;
@@ -209,15 +190,12 @@ class MetalGlowState {
     if (_currentIdx >= _perim.length) _currentIdx = 0;
   }
 
-  /// Perimeter length of the configured shape over the 140×40 reference pill:
-  /// what the halo's size and wander scale with.
   double get ratio => _pointMode
       ? MetalGeometry.rrPerim(_size.width, _size.height, _radius) / MetalGeometry.rrPerim(140, 40, 20)
       : MetalGeometry.shapePerim(_size.width, _size.height, _radius, _kind) / MetalGeometry.rrPerim(140, 40, 20);
 
   bool get pointMode => _pointMode;
 
-  /// Advances to [nowMs] and returns this frame's halo.
   MetalGlowFrame? tick(
     double nowMs,
     MetalSampler sampler, {
@@ -232,7 +210,6 @@ class MetalGlowState {
     _envClock += math.min(dtMs, _envMaxStepMs);
     double rate(double perTick) => 1 - math.pow(1 - perTick, dtMs / _rateTickMs).toDouble();
 
-    // The luminance hunt runs at the web's shader rate; the envelope every frame.
     if (_lastHuntMs == null || nowMs - _lastHuntMs! >= _huntIntervalMs) {
       _lastHuntMs = nowMs;
       for (var i = 0; i < _perim.length; i++) {
@@ -251,8 +228,6 @@ class MetalGlowState {
     final targetOp = _opacityFor(curLum);
     final rivalDominates = !dwellActive && maxLum - curLum > _relocateDelta;
 
-    // The light as a light source: while it is near, the hotspot faces it and
-    // its brightness follows proximity. Ring mode only.
     final lightOn = light != null && !_pointMode && light.weight > 0.02;
     final perimLen = MetalGeometry.shapePerim(_size.width, _size.height, _radius, _kind);
     if (lightOn) _lightTargetArc = MetalGeometry.arcAtPoint(light.point, _size.width, _size.height, _radius, _kind);
@@ -271,11 +246,9 @@ class MetalGlowState {
 
     final reloc = _relocTween;
     if (reloc != null && reloc.done && reloc.to == 0) {
-      // Faded out at the old spot: switch, then fade in at the new one.
       var next = _relocNextIdx;
       if (next == _lightEnter && !lightOn) next = _lightExit;
       if (next == _lightExit) {
-        // Back to the luminance hunt — re-appears below as a first appearance.
         _lightMode = false;
         _appearedAt = null;
         _relocTween = null;
@@ -293,7 +266,6 @@ class MetalGlowState {
     final current = _relocTween;
     if (current == null || current.done) {
       if (_appearedAt == null) {
-        // First appearance: face the light if it's there, else the brightest point.
         if (lightOn) {
           _lightMode = true;
           _lightArc = _lightTargetArc;
@@ -360,8 +332,6 @@ class MetalGlowState {
     return _frame(blob, extra, tangent, _lerp3(_tintFrom, _tintTarget, ft), _glowOpacity, envelope, strength, dark);
   }
 
-  /// A settled frame without running the clock — reduced motion, or a paused
-  /// instance that never ticked: the halo on the brightest point, fully in.
   MetalGlowFrame? still(MetalSampler sampler, {required double strength, required bool dark, MetalDeform? deform}) {
     if (_perim.isEmpty) return null;
     var maxLum = -1.0, maxIdx = 0;
@@ -383,7 +353,6 @@ class MetalGlowState {
 
   (Offset, Offset, double) _place(double arc, double wander) {
     if (_pointMode) {
-      // Hotspot on a glyph point, running horizontally; wander slides it along x.
       final p = _perim[_currentIdx].point + Offset(wander, 0);
       return (p, p, 0.0);
     }
@@ -446,7 +415,6 @@ double _smoothstep(double a, double b, double x) {
   return t * t * (3 - 2 * t);
 }
 
-/// `tween.ts`: linear by default, smoothstep for the appear / disappear envelope.
 class _Tween {
   _Tween(this.from, this.to, this.duration, {this.smooth = false}) : value = from;
 
@@ -473,10 +441,7 @@ class _Tween {
   }
 }
 
-// ── Drawing ───────────────────────────────────────────────────────────────
 
-/// A baked halo sprite: white strokes, alpha only, drawn along +x with the
-/// stroke centre at ([ax], [ay]) in logical px.
 class _Sprite {
   const _Sprite(this.image, this.width, this.height, this.ax, this.ay);
 
@@ -484,15 +449,9 @@ class _Sprite {
   final double width, height, ax, ay;
 }
 
-/// Draws [MetalGlowFrame]s: the halo and catch-light sprites at the hotspot,
-/// tinted, clipped to the ring band (full) and its surround (half) or to a
-/// glyph mask, under the theme's blend.
 class MetalGlowPainter {
   static final _cache = <String, _Sprite>{};
 
-  /// The web's `compose`: round-capped strokes, gaussian-blurred, stacked
-  /// white over white, with the catch-light's radial end fade. Baked once per
-  /// size and pixel ratio.
   static _Sprite _bake(bool halo, double halfLen, double dpr) {
     final key = '${halo ? 'h' : 'e'}|${halfLen.toStringAsFixed(2)}|$dpr';
     return _cache[key] ??= () {
@@ -517,7 +476,6 @@ class MetalGlowPainter {
         );
       }
       if (!halo) {
-        // SVG luminance mask: white to 0.30, #404040 (0.25) at 0.65, black at 1.
         const r = MetalGlowConfig.extraFadeR;
         canvas.drawRect(
           Rect.fromLTWH(0, 0, cw, ch),
@@ -538,10 +496,8 @@ class MetalGlowPainter {
     }();
   }
 
-  /// How far the halo can reach past the box, px.
   static double overflow(double ratio) => 46 + MetalGlowConfig.haloHalfLen * ratio;
 
-  /// Draws [frame] for a ring: full strength on [band], half on [surround].
   static void paintRing(
     Canvas canvas,
     MetalGlowFrame frame, {
@@ -567,7 +523,6 @@ class MetalGlowPainter {
     });
   }
 
-  /// Draws [frame] masked by whatever [mask] paints (glyphs and their skirt).
   static void paintMasked(
     Canvas canvas,
     MetalGlowFrame frame, {
@@ -603,7 +558,6 @@ class MetalGlowPainter {
     if (dark) {
       paint.color = Color.from(alpha: 0.7 * frame.envelope, red: 0, green: 0, blue: 0);
     } else {
-      // The web's light theme: saturate + brightness filter, multiplied in.
       paint
         ..color = Color.from(alpha: 0.2746 * frame.envelope, red: 0, green: 0, blue: 0)
         ..blendMode = BlendMode.multiply
@@ -639,11 +593,10 @@ class MetalGlowPainter {
     draw(extra, frame.extraPosition, frame.extraOpacity, frame.extraTint);
   }
 
-  /// CSS `saturate(s) brightness(b)` as a colour matrix.
   static List<double> _saturateBrightness(double s, double b) => [
-    (0.213 + 0.787 * s) * b, (0.715 - 0.715 * s) * b, (0.072 - 0.072 * s) * b, 0, 0, //
-    (0.213 - 0.213 * s) * b, (0.715 + 0.285 * s) * b, (0.072 - 0.072 * s) * b, 0, 0, //
-    (0.213 - 0.213 * s) * b, (0.715 - 0.715 * s) * b, (0.072 + 0.928 * s) * b, 0, 0, //
+    (0.213 + 0.787 * s) * b, (0.715 - 0.715 * s) * b, (0.072 - 0.072 * s) * b, 0, 0,
+    (0.213 - 0.213 * s) * b, (0.715 + 0.285 * s) * b, (0.072 - 0.072 * s) * b, 0, 0,
+    (0.213 - 0.213 * s) * b, (0.715 - 0.715 * s) * b, (0.072 + 0.928 * s) * b, 0, 0,
     0, 0, 0, 1, 0,
   ];
 }

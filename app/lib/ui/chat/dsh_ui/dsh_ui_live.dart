@@ -1,8 +1,3 @@
-// The phone side of a live card (`"v": 2`): the person's edits, the card
-// drawn again from them, quiz answers, and a form sent as `[dsh-ui reply]`.
-// Edits never reach the model; they are kept in memory per message, so a
-// card scrolled away and back (or rebuilt) still shows them.
-
 import 'package:flutter/widgets.dart';
 
 import '../../../l10n/l10n.dart';
@@ -14,7 +9,6 @@ import 'dsh_ui_plugin_controls.dart';
 import 'dsh_ui_plugin_controls_state.dart';
 import 'dsh_ui_reply.dart';
 
-/// What a live card remembers: its drafts and its quiz picks.
 final class _Remembered {
   Map<String, Object?> drafts = const {};
   Map<String, DshUiQuizPick> quiz = const {};
@@ -37,11 +31,9 @@ _Remembered _keep(String key) {
   return kept;
 }
 
-/// Forgets every live card's edits (tests).
 @visibleForTesting
 void resetDshUiLiveMemory() => _remembered.clear();
 
-/// One quiz's state: what is picked, and whether it was checked.
 @immutable
 final class DshUiQuizPick {
   const DshUiQuizPick(this.picked, {this.checked = false});
@@ -52,7 +44,6 @@ final class DshUiQuizPick {
   final bool checked;
 }
 
-/// The quiz answers of the live card around it.
 class DshUiQuizState extends ChangeNotifier {
   DshUiQuizState([Map<String, DshUiQuizPick> picks = const {}]) : _picks = {...picks};
 
@@ -75,8 +66,6 @@ class _QuizScope extends InheritedNotifier<DshUiQuizState> {
   const _QuizScope({required DshUiQuizState state, required super.child}) : super(notifier: state);
 }
 
-/// Hosts a live card: re-draws [view] from its template whenever an input
-/// changes and hands the current view to [builder].
 class DshUiLiveHost extends StatefulWidget {
   const DshUiLiveHost({
     super.key,
@@ -89,15 +78,11 @@ class DshUiLiveHost extends StatefulWidget {
     this.submitNote,
   });
 
-  /// The card as first parsed; [DshUiView.live] must be set.
   final DshUiView view;
   final Widget Function(BuildContext context, DshUiView current) builder;
 
-  /// Where the card's edits are kept (session, message, source); null keeps
-  /// them only while this widget lives.
   final String? memoryKey;
 
-  /// Sends a form; false when it did not go (the form stays editable).
   final Future<bool> Function(DshUiReply reply)? onSubmit;
   final bool submits;
   final bool formsOpen;
@@ -116,7 +101,6 @@ class _DshUiLiveHostState extends State<DshUiLiveHost> {
     ..addListener(_edited);
   late final DshUiQuizState _quiz = DshUiQuizState(_recall(widget.memoryKey)?.quiz ?? const {})..addListener(_answered);
 
-  /// The view for the current drafts; null after an edit until the next build.
   DshUiView? _current;
 
   void _edited() {
@@ -130,20 +114,15 @@ class _DshUiLiveHostState extends State<DshUiLiveHost> {
   }
 
   Future<bool> _act(PluginAction action) async {
-    // Only a form leaves the phone; every other change is already drawn.
     if (action.source != PluginActionSource.submit) return true;
     final send = widget.onSubmit;
     if (send == null) return false;
-    // The submit itself notified (the form is busy): draw the latest edits now.
     final view = _current ??= _draw();
-    // The form's fields are held still from its checks until now
-    // (holdFormsWhileSending): the drafts are what passed them.
     return send(dshUiFormReply(view, action.path, _drafts));
   }
 
   DshUiView _draw() => switch (parseDshUiLive(_live, _drafts.data)) {
     DshUiParsed(:final view) => view,
-    // The template parsed once already; a later failure keeps the first.
     DshUiInvalid() => widget.view,
   };
 
@@ -160,8 +139,6 @@ class _DshUiLiveHostState extends State<DshUiLiveHost> {
 
   @override
   Widget build(BuildContext context) {
-    // Read on every build, set without notifying: they follow the message's
-    // state, which rebuilds this anyway.
     _drafts
       ..submits = widget.submits
       ..formsOpen = widget.formsOpen
@@ -177,8 +154,6 @@ class _DshUiLiveHostState extends State<DshUiLiveHost> {
   }
 }
 
-/// The `[dsh-ui reply]` for the form at [formPath] in [view]: each field's
-/// label and the value as the card shows it. No binding names, no hidden values.
 DshUiReply dshUiFormReply(DshUiView view, String formPath, PluginDraftController drafts) {
   final form = view.nodes.whereType<DshUiControlContainer>().firstWhere((n) => n.path == formPath);
   return DshUiReply.form([
@@ -187,8 +162,6 @@ DshUiReply dshUiFormReply(DshUiView view, String formPath, PluginDraftController
   ], title: view.title);
 }
 
-/// [value] of [input] in words: option labels, yes / no, numbers with their
-/// prefix and unit.
 String dshUiShownValue(DshUiInput input, Object? value) {
   String label(Object? v) => input.options.where((o) => o.value == v).firstOrNull?.label ?? '$v';
   return switch (value) {
@@ -196,7 +169,6 @@ String dshUiShownValue(DshUiInput input, Object? value) {
     final String s when s.trim().isEmpty => dshUiMissingText,
     final bool b => b ? appL10n.viewUiYes : appL10n.viewUiNo,
     final num n when input.kind == 'rating' => '${n.round()}/${input.max.round()}',
-    // A slider or stepper says what it shows; a typed number keeps its digits.
     final num n when input.kind == 'slider' || input.kind == 'stepper' => dshUiLiveNumber(input, n.toDouble()),
     final num n => dshUiInputShown(input, formatDshUiValue(n.toDouble())),
     final List<Object?> list when input.range && list.length == 2 => dshUiInputShown(

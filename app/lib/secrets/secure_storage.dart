@@ -3,20 +3,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// True for the failures trying again can't fix: the saved credentials don't
-/// decrypt, the system key they need is gone, or no credentials are left and the
-/// key that remains doesn't work. Only the OH channel reports them. Everything
-/// else (`secrets_unavailable`, `secrets_io`) may pass.
 bool credentialsUnreadable(Object? error) =>
     error is PlatformException &&
     const {'secrets_unreadable', 'secrets_key_missing', 'secrets_key_unusable'}.contains(error.code);
 
-/// Secret-storage operations and explicit OH credential recovery.
-///
-/// OH uses the app's HUKS channel. Other platforms and explicit test injections
-/// keep the original flutter_secure_storage implementation and options, except
-/// that on iOS an item stays on this device instead of following a backup to the
-/// next one.
 class AppSecureStorage {
   const AppSecureStorage([this._injected]) : _platform = null;
 
@@ -49,8 +39,6 @@ class AppSecureStorage {
     await _channel.invokeMethod<void>('delete', {'key': key});
   }
 
-  /// Call only after the user confirms clearing all locally saved credentials.
-  /// Native recovery keeps host configuration and shares the read/write queue.
   Future<void> recover({required bool confirmed}) async {
     if (!_ohos) throw UnsupportedError('Credential recovery is only available on OHOS');
     if (!confirmed) throw ArgumentError.value(confirmed, 'confirmed', 'Explicit confirmation required');

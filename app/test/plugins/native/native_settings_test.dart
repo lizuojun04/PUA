@@ -1,7 +1,3 @@
-// 设置 › 插件 › 某插件: a switch per place the plugin shows up, and one quiet
-// 「原生界面」 line that opens the problems with their paths. Plugins without
-// a native part get nothing.
-
 import 'package:dsh_app/plugins/native/native_platform.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/plugins/native/native_model.dart';

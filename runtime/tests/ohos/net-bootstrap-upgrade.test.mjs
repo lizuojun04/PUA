@@ -1,4 +1,3 @@
-// A new locked engine must bootstrap through the real Undici API without a release-number gate.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';

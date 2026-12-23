@@ -312,8 +312,6 @@ void main() {
   });
 
   test('CHARX rejects a raw backslash path without rejecting normal nested resources', () {
-    // ZipEncoder normalizes backslashes. This self-authored ZIP instead keeps
-    // the actual 0x5c byte in both its local and central-directory filename.
     final bytes = _fixture('card-backslash-path.charx');
     final archive = ZipDecoder().decodeBytes(bytes, verify: true);
     expect(archive.files.map((file) => file.name), ['card.json', r'assets\file']);
@@ -444,7 +442,6 @@ Uint8List _fixture(String name) => File('test/fixtures/$name').readAsBytesSync()
 Uint8List _bytes(Map<String, Object?> json) => Uint8List.fromList(utf8.encode(jsonEncode(json)));
 Map<String, Object?> _json(List<int> bytes) => jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
 
-// Assemble and inspect fixture chunks independently of the card codec.
 List<(String, Uint8List)> _chunks(Uint8List bytes) {
   final chunks = <(String, Uint8List)>[];
   final data = ByteData.sublistView(bytes);

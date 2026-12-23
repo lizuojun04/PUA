@@ -1,4 +1,3 @@
-// Real installed DeepSeek adapter, fetch, SSE parser and loopback HTTP.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';

@@ -1,5 +1,3 @@
-// Shared pieces of the launch screen tests: a native side that records what it is asked, the
-// shipped launcher icon drawn the way the system splash draws it, and a pump.
 
 import 'dart:async';
 import 'dart:io';
@@ -26,7 +24,6 @@ class FakeLaunchChannel extends LaunchChannel {
   final marks = <String>[];
   void Function(Rect? icon, {bool removed})? onSystemSplash;
 
-  /// Holds `reveal` until completed (the native fade).
   Completer<void>? fading;
 
   @override
@@ -55,9 +52,6 @@ class FakeLaunchChannel extends LaunchChannel {
   void stopListening() => calls.add('stopListening');
 }
 
-/// The 桌面图标 a launcher entry shows (mist, night, frost, ink), straight from res: its
-/// background layer's gradient under its xxxhdpi foreground, cut to a circle, [px] square, as
-/// the splash draws it on a Pixel. Call inside `tester.runAsync`.
 Future<ui.Image> shippedIcon(int px, {String variant = 'mist'}) async {
   final suffix = variant == 'mist' ? '' : '_$variant';
   final xml = File('android/app/src/main/res/drawable/ic_launcher${suffix}_background.xml').readAsStringSync();
@@ -72,7 +66,6 @@ Future<ui.Image> shippedIcon(int px, {String variant = 'mist'}) async {
   final canvas = Canvas(recorder);
   final side = px.toDouble();
   canvas.clipPath(Path()..addOval(Rect.fromLTWH(0, 0, side, side)));
-  // The visible 72 of the 108 grid fills the square.
   canvas
     ..save()
     ..scale(side / 72)
@@ -93,7 +86,6 @@ Future<ui.Image> shippedIcon(int px, {String variant = 'mist'}) async {
   return image;
 }
 
-/// A plain square in [color], for tests that only measure.
 Future<ui.Image> flatImage(int width, int height, Color color) async {
   final recorder = ui.PictureRecorder();
   Canvas(recorder).drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()), Paint()..color = color);
@@ -123,7 +115,6 @@ LaunchSnapshot snapshotFor({
   motionAfterReady: motionAfterReady,
 );
 
-/// The phone the goldens are drawn on: 390 × 844 at 2× (the shell goldens' surface).
 void usePhone(WidgetTester tester) {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(780, 1688);
@@ -132,7 +123,6 @@ void usePhone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// The overlay over a stand-in home, as the app root stacks it.
 Widget launchApp(
   LaunchController controller, {
   Brightness brightness = Brightness.light,
@@ -159,7 +149,6 @@ Widget launchApp(
   home: home,
 );
 
-/// Rect of [finder] rounded to 1/1000 of a logical pixel, to compare geometry.
 Rect rectOf(WidgetTester tester, Finder finder) {
   final r = tester.getRect(finder);
   double round(double v) => (v * 1000).roundToDouble() / 1000;
@@ -168,13 +157,10 @@ Rect rectOf(WidgetTester tester, Finder finder) {
 
 double opacityOf(WidgetTester tester, Finder finder) => tester.widget<Opacity>(finder).opacity;
 
-/// Angle helper for the sweep geometry.
 double degrees(double radians) => radians * 180 / math.pi;
 
-/// The default motion's canvas, while the whale plays.
 final whaleCanvas = find.byKey(LaunchOverlay.whaleKey);
 
 WhalePainter whaleOf(WidgetTester tester) => tester.widget<CustomPaint>(whaleCanvas).painter! as WhalePainter;
 
-/// How far into the whale's timeline the launch screen is, ms.
 double whaleMs(WidgetTester tester) => whaleOf(tester).progress.value * WhaleMotion.total.inMilliseconds;

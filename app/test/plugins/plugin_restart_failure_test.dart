@@ -17,8 +17,6 @@ import 'support/fake_plugin_host.dart';
 
 enum RestartOutcome { success, stopError, startError, stopping, delayedStopError }
 
-/// Only native runtime IO is controlled. LocalRuntimeController and
-/// EngineControl still process the status events and restart sequence.
 class RestartBridge extends RuntimeBridge {
   RestartBridge(this.outcome);
 

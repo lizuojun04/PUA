@@ -1,16 +1,5 @@
-// 对话终端的状态层。一个对话一组终端页签;每个页签是 Host 上的一个 PTY,
-// 外加本地的 xterm 屏幕模型。
-//
-// 行为与官方 TerminalView 一致:
-// * 打开时先列出 Host 保留的终端并逐个恢复;一个都没有就新建一个;
-// * 新建前先定好 id(重复 create 幂等,关闭过的 id 不能再用);
-// * 先 retain 再 attach;每次 attach 都从完整屏幕快照开始,换一块新屏幕;
-// * 断线只丢输入权,进程还在:连接恢复(新的 mux 代)或回到前台时重新 attach;
-// * 进程退出不自动重开,页签停在「已结束」,由用户在原位置新建。
-// 页面离开只断开连接,不结束进程;关闭页签才结束进程。
-
 import 'dart:async';
-import 'dart:async' as dart_async show AsyncError; // Riverpod exports its own AsyncError.
+import 'dart:async' as dart_async show AsyncError;
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
@@ -21,26 +10,18 @@ import 'package:xterm/xterm.dart' show Terminal;
 import '../l10n/l10n.dart';
 import 'connection_state.dart';
 
-// ── Backend seam ─────────────────────────────────────────────────────────────
 
-/// What the terminal page needs from one conversation on one Host. Tests
-/// swap in a fake through [terminalBackendProvider].
 abstract class TerminalBackend {
-  /// False on connections that cannot carry terminal input (the relay).
   bool get supported;
 
-  /// A Remote Host that announced no terminal: its owner turned it off.
   bool get offOnHost;
 
-  /// Fires each time the link to the Host comes back.
   Stream<void> get reconnected;
 
   Future<TerminalEnvironment> environment();
   Future<List<TerminalShell>> shells();
   Future<List<TerminalInfo>> list();
 
-  /// [cwd]: where a terminal of the Host's own starts; a conversation's
-  /// terminals start in its folder whatever is asked.
   Future<TerminalInfo> create(String id, {required int cols, required int rows, String? shellPath, String? cwd});
   Future<void> rename(String id, String title);
   Future<void> close(String id);
@@ -56,8 +37,6 @@ class ClientTerminalBackend implements TerminalBackend {
 
   bool get _host => sessionId == hostTerminalOwner;
 
-  /// The Host's own terminals are only offered where it has them
-  /// ([hostTerminalsProvider]).
   @override
   bool get supported => _host || client.supportsTerminals;
 
@@ -94,45 +73,33 @@ class ClientTerminalBackend implements TerminalBackend {
       client.attachTerminal(sessionId, id, environment: environment);
 }
 
-/// Whether the active Host has terminals of its own ([hostTerminalOwner]):
-/// ones that belong to no conversation and start in any folder.
 final hostTerminalsProvider = FutureProvider.autoDispose<bool>((ref) async {
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
   return client != null && await client.hostTerminalsAvailable();
 });
 
-/// Null while there is no connection to the active host.
 final terminalBackendProvider = Provider.autoDispose.family<TerminalBackend?, String>((ref, sessionId) {
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
   return client == null ? null : ClientTerminalBackend(client, sessionId);
 });
 
-// ── State ────────────────────────────────────────────────────────────────────
 
 enum TerminalPhase {
-  /// `terminal/create` in flight.
   starting,
 
-  /// Waiting for the hold and the first screen.
   connecting,
 
-  /// Attached: output flows; input too when [TerminalTab.writable].
   live,
 
-  /// The link dropped; the process is still there.
   disconnected,
 
-  /// The shell exited (or the terminal was closed elsewhere).
   ended,
 
-  /// The Host no longer has this terminal (engine restarted).
   missing,
 
-  /// Could not start (limit reached, shell failed).
   failed,
 }
 
-/// One terminal page tab.
 @immutable
 class TerminalTab {
   const TerminalTab({
@@ -147,20 +114,15 @@ class TerminalTab {
 
   final String id;
 
-  /// The screen model. A fresh one replaces it with every attachment's
-  /// snapshot; output lands in it directly (no state change per chunk).
   final Terminal terminal;
   final String title;
   final TerminalPhase phase;
 
-  /// This phone holds input (only meaningful while [TerminalPhase.live]).
   final bool writable;
   final TerminalInfo? info;
 
-  /// Short copy for [TerminalPhase.failed].
   final String? message;
 
-  /// Another page or device took input over.
   bool get readOnly => phase == TerminalPhase.live && !writable;
   int? get exitCode => info?.exitCode;
 
@@ -195,16 +157,12 @@ class TerminalWorkspaceState {
     this.environment,
   });
 
-  /// Listing the conversation's terminals.
   final bool loading;
 
-  /// False when this connection cannot run terminals (relay).
   final bool supported;
 
-  /// No connection to the active host.
   final bool offline;
 
-  /// The list could not be read; [TerminalWorkspace.reload] retries.
   final String? error;
   final List<TerminalTab> tabs;
   final String? selectedId;
@@ -235,16 +193,12 @@ class TerminalWorkspaceState {
   );
 }
 
-/// Copy for errors the page shows.
 abstract final class TerminalCopy {
   static String get offline => appL10n.commonEngineUnreachable;
   static String get limit => appL10n.stateTerminalLimit;
   static String get startFailed => appL10n.stateTerminalStartFailed;
   static String get disabledOnHost => appL10n.stateTerminalDisabledOnHost;
 
-  /// A Remote Host whose owner switched the terminal off in its local Remote
-  /// settings (ds-harness-remote `TERMINAL_DISABLED`); only they can turn it on.
-  /// Also inside the [ParallelWaitError] of the first load's `(a, b).wait`.
   static bool isDisabledOnHost(Object error) => switch (error) {
     DshRemoteException(code: 'TERMINAL_DISABLED') => true,
     ParallelWaitError(:final errors) => switch (errors) {
@@ -258,7 +212,6 @@ abstract final class TerminalCopy {
   };
 }
 
-// ── Controller ───────────────────────────────────────────────────────────────
 
 class _Link {
   _Link(this.id);
@@ -271,14 +224,10 @@ class _Link {
   StreamSubscription<void>? retain;
   bool retained = false;
 
-  /// The tab was shown: it attaches (and so takes input control). Tabs never
-  /// looked at are only held.
   bool wanted = false;
 
-  /// The attach waiting for the hold to be acknowledged.
   void Function()? onRetained;
 
-  /// Bumped by every (re)connect; late events of an older one are dropped.
   int generation = 0;
 
   void detach() {
@@ -313,18 +262,13 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
   (int, int)? _viewSize;
   Completer<void>? _sized;
 
-  /// How long a new terminal waits for the screen to be measured, so the
-  /// shell starts at the phone's size instead of 80 × 24.
   @visibleForTesting
   static Duration viewSizeWait = const Duration(milliseconds: 400);
 
-  /// The PTY follows the screen size once it settles (the keyboard sliding
-  /// in resizes the screen every frame; the shell should redraw once).
   @visibleForTesting
   static Duration resizeSettle = const Duration(milliseconds: 150);
   final Map<String, Timer> _resizes = {};
 
-  /// Bumped on every build and dispose: async work of an older one stops.
   int _epoch = 0;
 
   @override
@@ -336,7 +280,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     if (backend == null) return const TerminalWorkspaceState(loading: false, offline: true);
     if (!backend.supported) return const TerminalWorkspaceState(loading: false, supported: false);
     _reconnects = backend.reconnected.listen((_) => reconnectAll());
-    // Retrying still tries: the Host applies its switch without reconnecting.
     if (backend.offOnHost) return TerminalWorkspaceState(loading: false, error: TerminalCopy.disabledOnHost);
     scheduleMicrotask(() => _load(epoch));
     return const TerminalWorkspaceState();
@@ -362,10 +305,7 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
 
   bool _stale(int epoch) => epoch != _epoch || !ref.mounted;
 
-  // ── Loading ──
 
-  /// Where new terminals of the Host's own start unless told otherwise: the
-  /// folder the page was opened for. Set before the first listing answers.
   String? startIn;
 
   Future<void> _load(int epoch) async {
@@ -408,16 +348,13 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     }
   }
 
-  /// Retries a failed listing.
   Future<void> reload() async {
     if (_backend == null || state.loading) return;
     state = state.copyWith(loading: true, clearError: true);
     await _load(_epoch);
   }
 
-  // ── Tabs ──
 
-  /// Shows [id]; a tab shown for the first time attaches now.
   void select(String id) {
     if (state.selectedId == id || _tab(id) == null) return;
     state = state.copyWith(selectedId: id);
@@ -435,10 +372,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     if (startable && (link == null || !link.wanted)) _connect(id);
   }
 
-  /// Opens a new terminal ([shellPath] from [shells]; null uses the last
-  /// choice when it is still installed, else the default). With [replacing],
-  /// it takes that tab's place and the old terminal is closed. [cwd]: where
-  /// one of the Host's own starts ([startIn] when null).
   Future<void> newTerminal({String? shellPath, String? replacing, String? cwd}) async {
     final backend = _backend;
     if (backend == null) return;
@@ -460,7 +393,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     await _create(id);
   }
 
-  /// Retries a tab whose start failed (same id: create is idempotent).
   Future<void> retry(String id) async {
     final tab = _tab(id);
     if (tab == null) return;
@@ -471,7 +403,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     }
   }
 
-  /// Ends the terminal on the Host and drops the tab.
   void closeTab(String id) {
     final index = state.tabs.indexWhere((t) => t.id == id);
     if (index < 0) return;
@@ -491,7 +422,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     if (selected != null) _show(selected);
   }
 
-  /// Renames on the Host; false (and the old title back) when it failed.
   Future<bool> rename(String id, String title) async {
     final backend = _backend;
     final tab = _tab(id);
@@ -516,7 +446,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     }
   }
 
-  /// Installed shells for the picker (cached for this page).
   Future<List<TerminalShell>> shells() async {
     final cached = _shells;
     if (cached != null) return cached;
@@ -528,19 +457,14 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     return _shells = shells;
   }
 
-  // ── Connection ──
 
-  /// Re-attaches [id]: after a drop, or to take input back.
   void reconnect(String id) {
     final tab = _tab(id);
     if (tab == null || tab.phase == TerminalPhase.starting || tab.phase == TerminalPhase.failed) return;
     _connect(id);
   }
 
-  /// Re-attaches every dropped tab (the link came back, the app resumed).
   void reconnectAll() {
-    // Nothing listed yet (the Host had the terminal off, or the link was
-    // down): the link coming back is the moment to list again.
     if (state.tabs.isEmpty && state.error != null) {
       unawaited(reload());
       return;
@@ -555,11 +479,8 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     }
   }
 
-  /// Input from the screen (keys, paste, emulator replies).
   void send(String id, String data) => _links[id]?.attachment?.write(data);
 
-  /// The visible screen measured [cols] × [rows]; the PTY follows when this
-  /// phone holds input.
   void resize(String id, int cols, int rows) {
     _viewSize = (cols, rows);
     final sized = _sized;
@@ -575,7 +496,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     });
   }
 
-  // ── Internals ──
 
   TerminalTab? _tab(String id) {
     for (final tab in state.tabs) {
@@ -593,8 +513,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
 
   Terminal _placeholder(String id) => _emulator(id, null, null);
 
-  /// A screen wired to [id]'s attachment; [info] and [screen] restore a
-  /// snapshot at the Host's size.
   Terminal _emulator(String id, TerminalInfo? info, String? screen) {
     final scrollback = state.environment?.scrollback ?? TerminalEnvironment.defaults.scrollback;
     final terminal = Terminal(maxLines: (scrollback < 200 ? 200 : scrollback) + 200);
@@ -642,7 +560,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     }
   }
 
-  /// Waits (briefly) for the first measurement of the screen.
   Future<void> _measured() async {
     if (_viewSize != null || viewSizeWait == Duration.zero) return;
     final sized = _sized ??= Completer<void>();
@@ -653,9 +570,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     timer.cancel();
   }
 
-  /// Holds [link]'s terminal (no output, no input control) so the Host
-  /// never reclaims it while the page is open; a pending attach follows the
-  /// acknowledgement.
   void _hold(_Link link) {
     final backend = _backend;
     if (backend == null || link.retain != null) return;
@@ -689,7 +603,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
         );
   }
 
-  /// Attaches [id] (after its hold): a fresh screen and input control.
   void _connect(String id) {
     final backend = _backend;
     final link = _links.putIfAbsent(id, () => _Link(id));
@@ -756,7 +669,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     if (token != link.generation) return;
     link.detach();
     final missing = error is DshRemoteException && error.code == 'terminal/unavailable';
-    // Still reconnectable once the Host owner turns the terminal back on.
     final off = TerminalCopy.isDisabledOnHost(error) ? TerminalCopy.disabledOnHost : null;
     _update(link.id, (t) {
       if (missing) return t.copyWith(phase: TerminalPhase.missing, writable: false);
@@ -765,7 +677,6 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     });
   }
 
-  /// The Host ended the attachment: the terminal was closed.
   void _onDone(_Link link, int token) {
     if (token != link.generation) return;
     link.detach();
@@ -794,18 +705,14 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_shellKey, path);
-    } on Object {
-      // Not remembering is fine.
-    }
+    } on Object catch (_) {}
   }
 }
 
 final terminalWorkspaceProvider = NotifierProvider.autoDispose
     .family<TerminalWorkspace, TerminalWorkspaceState, String>(TerminalWorkspace.new);
 
-// ── Font size ────────────────────────────────────────────────────────────────
 
-/// Terminal font size (pinch on the screen); remembered across pages.
 class TerminalFontSize extends Notifier<double> {
   static const min = 8.0;
   static const max = 24.0;
@@ -826,12 +733,9 @@ class TerminalFontSize extends Notifier<double> {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getDouble(_key);
       if (saved != null && ref.mounted) state = saved.clamp(min, max);
-    } on Object {
-      // Default size.
-    }
+    } on Object catch (_) {}
   }
 
-  /// Sets [size] (clamped, half-point steps); saved shortly after.
   void set(double size) {
     final next = (size.clamp(min, max) * 2).roundToDouble() / 2;
     if (next == state) return;
@@ -841,9 +745,7 @@ class TerminalFontSize extends Notifier<double> {
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setDouble(_key, next);
-      } on Object {
-        // Kept for this run only.
-      }
+      } on Object catch (_) {}
     });
   }
 }

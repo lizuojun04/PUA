@@ -1,4 +1,3 @@
-// Actual product ETS after TypeScript erasure; OS and Flutter are explicit test doubles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -42,7 +41,6 @@ function fixture({ side = 2, width = side, height = side, bytes, media, decode, 
       return source;
     },
   };
-  // A view into a larger buffer, as a resource read may hand back.
   const backing = new Uint8Array(32); backing.set(encoded, 8);
   const resourceManager = {
     getMediaByName: media ?? (async name => { asked.push(name); return backing.subarray(8, 12); }),

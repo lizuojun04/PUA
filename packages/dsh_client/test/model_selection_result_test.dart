@@ -54,7 +54,6 @@ void main() {
       expect(result.selected.model, 'accepted');
       expect(result.defaultSave!.status, entry.status);
       expect(result.defaultSave!.code, entry.code);
-      // Existing callers still receive the accepted model, not a save failure.
       expect((await client.setModel('s', provider: 'p', model: 'm')).model, 'accepted');
     });
   }

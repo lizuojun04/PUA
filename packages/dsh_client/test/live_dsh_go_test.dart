@@ -1,15 +1,4 @@
-/// The pua client against a real `dsh web` with the pua bridge and the
-/// usage and quick example plugins (examples/plugins): contributions with
-/// ETag, a panel view, the stream (hello → welcome conn, a status line's
-/// data), taps (a deferred one, a static one the bridge refuses).
-///
-/// Skipped unless `DSH_GO_LIVE_URL` holds the launch URL (with `?token=`).
-/// Boot the host as examples/plugins/e2e/host-e2e.sh does (throwaway
-/// DSH_HOME, `dsh plugin --profile web add <example>`, `dsh web --patch`
-/// with the bridge), then:
-/// ```sh
 /// DSH_GO_LIVE_URL='http://127.0.0.1:38251/?token=...' dart test test/live_dsh_go_test.dart
-/// ```
 @Tags(['live'])
 library;
 

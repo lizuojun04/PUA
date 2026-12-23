@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Requires an installed/bootable iOS Simulator. This is not a device energy or
-# continuous-background benchmark. The app remains installed for manual PiP UI.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 device=${1:-booted}

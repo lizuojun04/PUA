@@ -60,7 +60,6 @@ async function run(mode: 'healthy' | 'failed' | 'bad-json-and-redirect') {
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    // Two origins are exercised even when the first round has a failing check.
     const child = spawn(process.execPath, [cli, origin, origin], { stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk; });

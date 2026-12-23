@@ -1,8 +1,3 @@
-// The phone counterpart of DSH Web's right-side session panels (trajectory,
-// changes, files, progress, context, subagents) as one full-screen page with a
-// glass segmented control — and, on bigger windows, the same tabs as a sheet
-// (medium) or a column beside the chat (wide).
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -61,21 +56,14 @@ import 'session_tab.dart';
 
 export 'session_tab.dart';
 
-/// Where 对话详情 is drawn.
 enum SessionDetailMode {
-  /// A page of its own (phones).
   page,
 
-  /// The column beside the chat (wide windows): no back key, the bar on the
-  /// chat header's line, a key that folds the column away.
   panel,
 
-  /// The two-height bottom sheet (medium windows).
   sheet,
 }
 
-/// Details use tools and prompts, not each changing assistant-text snapshot.
-/// Compare the selected immutable items so same-length replacements still notify.
 class _DetailItems<T extends ChatItem> {
   _DetailItems(Iterable<T> source) : items = List.unmodifiable(source);
 
@@ -89,36 +77,21 @@ class _DetailItems<T extends ChatItem> {
   int get hashCode => Object.hashAll(items);
 }
 
-/// The conversation's tool calls; a new answer token alone doesn't notify.
 List<ToolChatItem> watchToolItems(WidgetRef ref, String sessionId) =>
     ref.watch(chatProvider(sessionId).select((s) => _DetailItems(s.items.whereType<ToolChatItem>()))).items;
 
-/// Whether [items] show this conversation having sent out a subagent.
 bool dispatchedSubagents(Iterable<ChatItem> items) =>
     items.whereType<ToolChatItem>().any((t) => toolKindOf(t) == ToolKind.agent);
 
-/// The whole conversation's details (a detail page): the head carries the
-/// title and a few figures, with a row of capsule tabs under it, swiped
-/// between. The head fades out on scroll and the title moves into the bar.
-///
-/// On a phone it is a page, not a right-side drawer: a right-swipe drawer would
-/// fight the conversation drawer's gesture on the left. Wider windows change
-/// the form ([SessionDetailMode]), not the tabs or their content; all three
-/// forms share one current tab ([sessionDetailTabProvider]). Always open it
-/// through [open]. 子代理 shows once the conversation has dispatched subagents,
-/// or when opened from a subagent entry; 后台 once it has background jobs, or
-/// when opened on it.
 class SessionDetailPage extends ConsumerStatefulWidget {
   const SessionDetailPage({super.key, required this.sessionId, this.initialTab, this.mode = SessionDetailMode.page});
 
-  /// 对话详情 beside the chat.
   const SessionDetailPage.panel({super.key, required this.sessionId})
     : initialTab = null,
       mode = SessionDetailMode.panel;
 
   final String sessionId;
 
-  /// Null: 轨迹 on a page; the shared tab in the sheet and the panel.
   final SessionTab? initialTab;
   final SessionDetailMode mode;
 
@@ -127,9 +100,6 @@ class SessionDetailPage extends ConsumerStatefulWidget {
         builder: (_) => SessionDetailPage(sessionId: sessionId, initialTab: initialTab),
       );
 
-  /// Opens 对话详情 in the window's form: the panel beside the chat (shown,
-  /// or folded when [toggle] and it already shows), the wide sheet, or a
-  /// page. [tab] picks the tab. Returns the form it took.
   static DetailPresentation open(BuildContext context, String sessionId, {SessionTab? tab, bool toggle = false}) =>
       openAdaptiveDetail(
         context,
@@ -148,20 +118,16 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
   static const _pageBarHeight = 56.0;
   static const _tabsHeight = 52.0;
 
-  /// The tabs but 后台 and 插件, decided when the page opens.
   late final List<SessionTab> _baseTabs;
 
-  /// 后台 has shown: it stays for the page's life, even once the jobs are gone.
   bool _jobs = false;
   late List<SessionTab> _tabs;
   late TabController _controller;
-  // The tab last felt, so a swipe and a tap each tick once as the tab changes.
   int _feltTab = 0;
   final _scroll = ScrollController();
   final _offset = ValueNotifier(0.0);
   final _heroKey = GlobalKey();
 
-  /// Last measured hero height (after layout; never read during build).
   double _heroHeight = 120;
 
   SessionDetailMode get _mode => widget.mode;
@@ -181,7 +147,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
             (tab != SessionTab.subagents || delegated || initial == SessionTab.subagents))
           tab,
     ];
-    // Asked for, or the chat has jobs; a tab remembered from another chat is neither.
     _jobs =
         widget.initialTab == SessionTab.jobs || (ref.read(jobsProvider(widget.sessionId)).value?.isNotEmpty ?? false);
     final plugins = !ref.read(sessionPluginPlanProvider(widget.sessionId)).isEmpty;
@@ -195,8 +160,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
     _scroll.addListener(() => _offset.value = _scroll.hasClients ? _scroll.offset : 0);
   }
 
-  // One tab for every form: a sheet that folds into the panel, or a panel
-  // opened again, comes back on the same one.
   void _onTab() {
     if (!mounted) return;
     if (_controller.index != _feltTab) {
@@ -212,10 +175,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
     if (plugins) SessionTab.plugins,
   ];
 
-  /// 后台 comes with the conversation's first background job, 插件 comes and
-  /// goes with the host's plugin tabs for it; the tab on screen stays where it is.
-  /// Beside the chat and in the sheet, the shared tab wins once it is there: 后台
-  /// remembered while the job list was still loading opens when the jobs arrive.
   void _syncTabs({required bool jobs, required bool plugins}) {
     _jobs = _jobs || jobs;
     final next = _tabsWith(plugins: plugins);
@@ -251,7 +210,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
 
   void _openTerminal() => Navigator.of(context).push(TerminalPage.route(widget.sessionId));
 
-  /// The page's bar: ‹ back, the title once the hero is gone, the terminal.
   Widget _pageBar(BuildContext context, String title) => SizedBox(
     height: _pageBarHeight,
     child: BackdropGroup(
@@ -269,7 +227,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
               child: ValueListenableBuilder<double>(
                 valueListenable: _offset,
                 builder: (context, offset, child) {
-                  // In as the hero is half gone, fully 20dp later.
                   final t = ((offset - _heroHeight * 0.4) / 20).clamp(0.0, 1.0);
                   return Opacity(
                     opacity: t,
@@ -286,7 +243,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
               ),
             ),
             const SizedBox(width: 8),
-            // Mirrors the back button: the title stays centred.
             GlassIconButton(icon: AppIcons.terminal, tooltip: context.l10n.hubTerminal, onPressed: _openTerminal),
           ],
         ),
@@ -294,7 +250,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
     ),
   );
 
-  /// The panel's bar, with the terminal.
   Widget _panelBar(BuildContext context, double height) => DetailPanelBar(
     height: height,
     actions: [GlassIconButton(icon: AppIcons.terminal, tooltip: context.l10n.hubTerminal, onPressed: _openTerminal)],
@@ -307,7 +262,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
       if (mounted) _measureHero();
     });
     if (_mode != SessionDetailMode.page) {
-      // Another entry (the progress strip, 全部功能) picked a tab.
       ref.listen(sessionDetailTabProvider, (_, tab) {
         final i = _tabs.indexOf(tab);
         if (i >= 0 && i != _controller.index) _controller.animateTo(i);
@@ -317,8 +271,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
       jobs: ref.watch(jobsProvider(widget.sessionId).select((jobs) => jobs.value?.isNotEmpty ?? false)),
       plugins: !ref.watch(sessionPluginPlanProvider(widget.sessionId)).isEmpty,
     );
-    // A turn picked to read in the chat: a page or a sheet over the chat steps
-    // back for it (the list lands while the page leaves); beside it, it stays.
     ref.listen(chatRevealProvider, (_, reveal) {
       if (reveal != null &&
           reveal.toTurn &&
@@ -335,20 +287,14 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
     final title = ref.watch(chatProvider(id).select((s) => s.title?.trim() ?? ''));
     final shownTitle = title.isEmpty ? l10n.commonUntitledChat : title;
     final sheet = _mode == SessionDetailMode.sheet;
-    // What content scrolls under: the page, or the sheet's own surface.
     final band = sheet ? surfaces.sheet.fallbackFill : surfaces.backdropTop;
-    // The sheet's gutter is 20 (its title's); the page's and panel's 16.
     final gutter = sheet ? kSheetGutter : 16.0;
-    // The page on a wide window (a phone on its side): hero, tabs and
-    // content keep the reading column, centred; the bar's keys stay at the
-    // edges, like every page's.
     final column = _mode == SessionDetailMode.page
         ? AppPage.sideFor(MediaQuery.sizeOf(context).width - 2 * sideInsetFor(padding))
         : 0.0;
 
     final barHeight = switch (_mode) {
       SessionDetailMode.page => _pageBarHeight,
-      // On the chat header's line, whatever the text size.
       SessionDetailMode.panel => ChatHeader.barHeightOf(context),
       SessionDetailMode.sheet => 0.0,
     };
@@ -396,8 +342,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
                 padding: EdgeInsets.symmetric(horizontal: column),
                 child: SessionHero(
                   sessionId: id,
-                  // The panel and the sheet are named in their bar; the hero
-                  // keeps the figures.
                   title: _mode == SessionDetailMode.page ? shownTitle : null,
                   gutter: sheet ? kSheetGutter : 24,
                 ),
@@ -412,8 +356,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
             child: ValueListenableBuilder<double>(
               valueListenable: _offset,
               builder: (context, offset, child) {
-                // Continues the bar's band, then feathers out so
-                // the strip has no hard bottom edge.
                 final a = 0.96 * (offset / 24).clamp(0.0, 1.0);
                 return DecoratedBox(
                   decoration: BoxDecoration(
@@ -441,7 +383,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
       ],
       body: _FadeTop(
         child: Padding(
-          // The tabs were drawn on the page's 16; the sheet's edge is 20.
           padding: EdgeInsets.symmetric(horizontal: gutter - 16 + column),
           child: TabBarView(
             controller: _controller,
@@ -458,13 +399,11 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
           child: AppBackdrop(
             child: Scaffold(
               backgroundColor: Colors.transparent,
-              // A phone on its side: clear of the cutout on both sides.
               body: SideSafeArea(child: scroll),
             ),
           ),
         );
       case SessionDetailMode.panel:
-        // A column of the home screen: the shell paints the page behind it.
         return scroll;
       case SessionDetailMode.sheet:
         final drag = DetailSheetScope.maybeOf(context)?.dragArea;
@@ -482,15 +421,11 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
   }
 }
 
-/// 对话详情's bar beside the chat, on the chat header's line: the panel's name
-/// where the hero's text starts, [actions], and the key that folds the panel —
-/// on the window's corner, where the header's key brings it back.
 class DetailPanelBar extends StatelessWidget {
   const DetailPanelBar({super.key, required this.height, this.actions = const []});
 
   final double height;
 
-  /// Keys before the fold key.
   final List<Widget> actions;
 
   @override
@@ -524,7 +459,6 @@ class DetailPanelBar extends StatelessWidget {
   );
 }
 
-/// A fixed-height pinned header.
 class _PinnedBox extends SliverPersistentHeaderDelegate {
   _PinnedBox({required this.extent, required this.child});
 
@@ -544,8 +478,6 @@ class _PinnedBox extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_PinnedBox old) => old.extent != extent || old.child != child;
 }
 
-/// The page colour behind the bar once the hero slides under it: solid
-/// enough to read the bar over, and continuous with the tabs strip below.
 class _SolidTop extends StatelessWidget {
   const _SolidTop({required this.height, required this.color});
 
@@ -561,9 +493,6 @@ class _SolidTop extends StatelessWidget {
   );
 }
 
-/// Content fades out over its top 12dp instead of being cut by the tabs.
-/// Kept permanently mounted around [TabBarView] so child glass cards keep
-/// consistent backdrop isolation at scroll offset 0 and during scrolling.
 class _FadeTop extends StatelessWidget {
   const _FadeTop({required this.child});
 
@@ -582,16 +511,12 @@ class _FadeTop extends StatelessWidget {
   );
 }
 
-/// The page head: the conversation's title (two lines at most), how many
-/// rounds and whether one runs, then 用时 / 步骤 / 改动文件. Without a [title]
-/// (the panel and the sheet, named in their bar) the rounds line leads.
 class SessionHero extends ConsumerWidget {
   const SessionHero({super.key, required this.sessionId, required this.title, this.gutter = 24});
 
   final String sessionId;
   final String? title;
 
-  /// Where the text starts.
   final double gutter;
 
   @override
@@ -605,7 +530,6 @@ class SessionHero extends ConsumerWidget {
     final finished = turns.fold(Duration.zero, (sum, t) => sum + (t.duration ?? Duration.zero));
     final steps = turns.fold(0, (sum, t) => sum + t.steps);
     final files = sessionChangesOf(tools).length;
-    // Dispatches count once each: a subagent that also received follow-ups is still one.
     final subagents = tools.where((tool) => tool.name == 'subagent' || tool.name == 'subagent_fork').length;
     final subtitle = turns.isEmpty
         ? l10n.hubSessionNoTurns
@@ -668,8 +592,6 @@ class SessionHero extends ConsumerWidget {
   }
 }
 
-/// Capsule tabs with the [SegmentedPill] look (track, thumb, labels), but the
-/// thumb follows the [TabController]'s swipe progress, moving with the pages.
 class GlassSegments extends StatelessWidget {
   const GlassSegments({super.key, required this.controller, required this.labels});
 
@@ -736,7 +658,6 @@ class GlassSegments extends StatelessWidget {
                                 inMutuallyExclusiveGroup: true,
                                 label: label,
                                 excludeSemantics: true,
-                                // A screen reader's tap, as the finger's below.
                                 onTap: () => _select(i),
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.opaque,
@@ -779,11 +700,7 @@ class GlassSegments extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Shared
 
-/// A tab's empty state: a graphic and a sentence (plus a line of detail),
-/// centred a little above the middle.
 class _Empty extends StatelessWidget {
   const _Empty(this.title, {this.icon = AppIcons.empty, this.tile, this.message});
 
@@ -791,7 +708,6 @@ class _Empty extends StatelessWidget {
   final String? message;
   final IconData icon;
 
-  /// The feature's own graphic instead of [icon].
   final FeatureKind? tile;
 
   @override
@@ -812,8 +728,6 @@ class _Empty extends StatelessWidget {
   );
 }
 
-/// The footnote at the end of a tab (where the data comes from, what is
-/// missing), on the cards' content edge.
 class _Note extends StatelessWidget {
   const _Note(this.text);
 
@@ -832,11 +746,7 @@ class _Note extends StatelessWidget {
 EdgeInsets _listPadding(BuildContext context) =>
     EdgeInsets.fromLTRB(0, 4, 0, MediaQuery.paddingOf(context).bottom + 24);
 
-// -----------------------------------------------------------------------------
-// 轨迹 (trajectory)
 
-/// One card per round, newest first; opened, it shows the same rows as the
-/// 本轮轨迹 sheet.
 class TrajectoryTab extends ConsumerWidget {
   const TrajectoryTab({super.key, required this.sessionId});
 
@@ -862,8 +772,6 @@ class TrajectoryTab extends ConsumerWidget {
       for (final item in items)
         if (item is UserChatItem) item,
     ];
-    // AgentTranscript places the opening prompt immediately before the
-    // turn so messages inside it can be distinguished as steering.
     final openingPrompts = sessionId.startsWith(agentWorkspacePrefix) ? {for (final p in prompts) p.seq + 1: p} : null;
     UserChatItem? promptOf(TurnTrace trace) {
       if (openingPrompts != null) return openingPrompts[trace.startSeq];
@@ -873,7 +781,6 @@ class TrajectoryTab extends ConsumerWidget {
       return null;
     }
 
-    // Read in the chat, its prompt at the top; what covers the chat steps back.
     void open(UserChatItem prompt) =>
         ref.read(chatRevealProvider.notifier).reveal(sessionId, promptSeq: prompt.seq, toTurn: true);
 
@@ -895,9 +802,6 @@ class TrajectoryTab extends ConsumerWidget {
                   onOpen: openingPrompts != null || prompt == null ? null : () => open(prompt),
                   tools: tools,
                   skew: skew,
-                  // A list of turns to pick from: finished ones start folded,
-                  // so the older ones are a short scroll away. One still
-                  // running starts open, its steps arriving live.
                   initiallyExpanded: trace.running,
                 ),
               },
@@ -920,9 +824,6 @@ class TrajectoryTab extends ConsumerWidget {
   }
 }
 
-/// One turn: its number and when it started, what was asked, what it took. A
-/// tap reads it in the chat ([onOpen]); the chevron's strip at the right opens
-/// its steps here. Without a prompt to land on, the whole card opens the steps.
 class _TurnCard extends StatefulWidget {
   const _TurnCard({
     required this.sessionId,
@@ -1002,8 +903,6 @@ class _TurnCardState extends State<_TurnCard> {
         children: [
           Row(
             children: [
-              // On a narrow screen the time gives way first; the duration and
-              // the chevron keep their place at the end.
               Expanded(
                 child: Row(
                   children: [
@@ -1080,8 +979,6 @@ class _TurnCardState extends State<_TurnCard> {
                 child: InkWell(onTap: toggle, child: summary),
               )
             else
-              // The chevron draws where it always has; its strip lies over the
-              // card's right edge and takes the taps there.
               Stack(
                 children: [
                   Semantics(
@@ -1127,11 +1024,7 @@ class _TurnCardState extends State<_TurnCard> {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 改动 (changes)
 
-/// Every file the conversation changed: one merged diff per file, tagged with
-/// the round that last changed it.
 class ChangesTab extends ConsumerStatefulWidget {
   const ChangesTab({super.key, required this.sessionId});
 
@@ -1168,7 +1061,6 @@ class _ChangesTabState extends ConsumerState<ChangesTab> {
   }
 }
 
-/// The round that last changed each of [files] (by its shown path), from [turns].
 Map<String, int> changesLastTurn(List<FileChange> files, List<TurnTrace> turns) {
   final turnOf = <String, int>{
     for (final trace in turns)
@@ -1178,9 +1070,6 @@ Map<String, int> changesLastTurn(List<FileChange> files, List<TurnTrace> turns) 
   return {for (final file in files) file.shownPath: ?turnOf[file.lastCallId]};
 }
 
-/// [files] (not empty) as 改动 lists them: how many and how much, then a row per
-/// file opening its merged diff, tagged with the round that last changed it
-/// ([lastTurn]), and where the figures come from.
 class ChangesList extends StatelessWidget {
   const ChangesList({super.key, required this.files, required this.lastTurn, required this.padding});
 
@@ -1240,18 +1129,13 @@ class ChangesList extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 进度 (progress)
 
-/// How far [goal] is: its glyph, colour and word, and the rounds it has run.
 IconData goalIcon(SessionGoal goal) => goalPhaseIcon(goal.phase);
 
 Color goalColor(BuildContext context, SessionGoal goal) => goalPhaseColor(context, goal.phase);
 
 String goalState(SessionGoal goal) => goalPhaseState(goal.phase, blockedReason: goal.blockedReason);
 
-/// A goal's glyph, colour and word by its phase (`active` / `paused` / `blocked` /
-/// `complete`), for any agent's goal.
 IconData goalPhaseIcon(String phase) => switch (phase) {
   'complete' => AppIcons.success,
   'blocked' => AppIcons.error,
@@ -1282,7 +1166,6 @@ String goalRounds(SessionGoal goal) => switch (goal.maxRounds) {
   null => appL10n.hubSessionTurn(goal.roundsStarted),
 };
 
-/// The goal, plan mode and the todo list.
 class ProgressTab extends ConsumerWidget {
   const ProgressTab({super.key, required this.sessionId});
 
@@ -1332,8 +1215,6 @@ class ProgressTab extends ConsumerWidget {
   }
 }
 
-/// 目标: what it is after, then how far it is ([phase], see [goalPhaseState]) and
-/// [meta] beside it (the rounds it has run, the budget spent).
 class GoalCard extends StatelessWidget {
   const GoalCard({super.key, required this.objective, required this.phase, this.blockedReason, this.meta});
 
@@ -1359,7 +1240,6 @@ class GoalCard extends StatelessWidget {
   );
 }
 
-/// 待办 with how many are done, then every item ([todos] is not empty).
 class TodoListSection extends StatelessWidget {
   const TodoListSection({super.key, required this.todos});
 
@@ -1391,7 +1271,6 @@ class TodoListSection extends StatelessWidget {
   }
 }
 
-/// Full-width text block inside a card, on the rows' 16 inset.
 class _TextBlock extends StatelessWidget {
   const _TextBlock({required this.child});
 
@@ -1457,11 +1336,7 @@ class _TodoRow extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 上下文 (context)
 
-/// The context window and this conversation's tokens (the usage sheet's
-/// data), plus the usage of each round.
 class ContextTab extends ConsumerWidget {
   const ContextTab({super.key, required this.sessionId});
 
@@ -1482,7 +1357,6 @@ class ContextTab extends ConsumerWidget {
     ].take(12).toList();
     final peak = recent.fold(0, (m, t) => t.usage.total > m ? t.usage.total : m);
     final speed = speedFigure(tracesTokensPerSecond(turns));
-    // A turn's own line of detail: how long it took, how fast it decoded.
     String? metaOf(TurnTrace trace) {
       final parts = [if (trace.duration case final duration?) formatSpan(duration), ?turnSpeedLabel(trace)];
       return parts.isEmpty ? null : parts.join(' · ');
@@ -1495,7 +1369,6 @@ class ContextTab extends ConsumerWidget {
         if (recent.isNotEmpty)
           ListPageCard(
             title: l10n.hubSessionTurnUsage,
-            // Same rhythm as the usage groups above (SheetGroup: 6 + 6).
             margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
             children: [
               for (final trace in recent)
@@ -1563,11 +1436,7 @@ class ContextTab extends ConsumerWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 后台 (background jobs)
 
-/// The conversation's background jobs (dev servers, watchers): running ones,
-/// then the ended; a row opens the job's output, where it can be stopped.
 class JobsTab extends ConsumerWidget {
   const JobsTab({super.key, required this.sessionId});
 
@@ -1592,13 +1461,7 @@ class JobsTab extends ConsumerWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 子代理 (subagents)
 
-/// This conversation's subagents: the lineage first (who dispatched whom and
-/// what each is doing; a row opens its own conversation, where it can be
-/// continued), then the dispatch log (what was asked, how long it took, how it
-/// went).
 class SubagentsTab extends ConsumerWidget {
   const SubagentsTab({super.key, required this.sessionId});
 

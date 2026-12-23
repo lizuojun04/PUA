@@ -7,7 +7,6 @@ import 'connection_state.dart';
 import 'session_control_stream.dart';
 import 'timeline_state.dart';
 
-/// The session's goal (`goal` projection of DSH goals), when one is set.
 class SessionGoal {
   const SessionGoal({
     required this.objective,
@@ -17,7 +16,6 @@ class SessionGoal {
     this.maxRounds,
   });
 
-  /// Reads the projection value; null for `null` or an unknown shape.
   static SessionGoal? fromJson(Object? json) {
     if (json is! Map) return null;
     final goal = json['goal'];
@@ -38,14 +36,12 @@ class SessionGoal {
 
   final String objective;
 
-  /// `active`, `paused`, `blocked`, `complete`.
   final String phase;
   final String? blockedReason;
   final int roundsStarted;
   final int? maxRounds;
 }
 
-/// Session-level panels and continuation eligibility from DSH projections.
 class SessionPanels {
   const SessionPanels({
     this.goal,
@@ -75,25 +71,19 @@ class SessionPanels {
   final bool planActive;
   final bool planPending;
 
-  /// Null when the projection has no todo list (the chat log may still).
   final List<TodoItem>? todos;
 
-  /// Failed turn/end that the Host currently permits an empty prompt to retry.
   final int? conversationContinuation;
 
-  /// DSH 0.3's Timeline view; null when the plugin is off or the host is older.
   final TimelineView? timeline;
 }
 
-/// Live [SessionPanels]: seeded from `session/projections`, then kept current
-/// by `session/control` frames for its keys.
 class SessionPanelsController extends Notifier<SessionPanels> {
   SessionPanelsController(this.sessionId);
 
   final String sessionId;
   Map<String, Object?> _values = const {};
 
-  /// Seq each key was last set at: an older seed or frame never overwrites it.
   final Map<String, int> _keySeq = {};
 
   int _seedTicket = 0;
@@ -114,8 +104,6 @@ class SessionPanelsController extends Notifier<SessionPanels> {
       if (!owner.mounted) return;
       _values = {..._values}..remove('conversationContinuation');
       final resetScope = hub.resetScope;
-      // Reconciliation can run inside build. Retire the private action value
-      // now, then publish current values only if this cut still owns the reset.
       scheduleMicrotask(() {
         if (owner.mounted && identical(resetScope, hub.resetScope)) {
           state = SessionPanels.fromProjections(_values);
@@ -128,7 +116,6 @@ class SessionPanelsController extends Notifier<SessionPanels> {
   }
 
   Future<void> _seed(SessionControlHub hub) async {
-    // Notifier.ref changes when dependencies rebuild; this read belongs to this build.
     final r = ref;
     final client = hub.client;
     final ticket = ++_seedTicket;
@@ -146,7 +133,6 @@ class SessionPanelsController extends Notifier<SessionPanels> {
       _merge(projections, acceptContinuation: identical(resetScope, hub.resetScope) &&
         client.mux.state == DshConnectionState.connected);
     } catch (_) {
-      // Quiet: the control stream fills it in.
     }
   }
 
@@ -160,8 +146,6 @@ class SessionPanelsController extends Notifier<SessionPanels> {
         if (mine != null) {
           _replace(mine, acceptContinuation: hub.client.mux.state == DshConnectionState.connected);
         } else {
-          // A baseline lists resident sessions. Keep a cold session's cache
-          // while querying its current projections under the new cut.
           _keySeq.clear();
           _clearContinuation();
           unawaited(_seed(hub));
@@ -196,7 +180,6 @@ class SessionPanelsController extends Notifier<SessionPanels> {
     state = SessionPanels.fromProjections(_values);
   }
 
-  /// A seed: only keys no newer frame has set yet.
   void _merge(SessionProjections projections, {required bool acceptContinuation}) {
     final values = {..._values};
     for (final key in _keys) {

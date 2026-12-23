@@ -109,8 +109,6 @@ void main() {
         'status': {'state': 'connected'},
       },
     ]);
-    // Deliver the end of this finite snapshot in the widget test zone, not
-    // a mux-closed error from the outer tearDown after the app is disposed.
     relay.streams.finish('mcpManager/watch');
     await pumpFrames(tester);
     expect(find.text('writer'), findsOneWidget);

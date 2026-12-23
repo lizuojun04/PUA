@@ -1,6 +1,3 @@
-// Host-private M1 foundation. Not wired to any tool or setting in M0.
-// All callers are trusted host code. This module coordinates budget/intent;
-// it does not grant permission to send a request or publish a workspace file.
 import { constants } from 'node:fs';
 import { mkdir, lstat, realpath, open, rename, unlink } from 'node:fs/promises';
 import { isAbsolute, join, dirname } from 'node:path';
@@ -44,7 +41,6 @@ function requestIdentity(request, estimateMicros) {
   return createHash('sha256').update(JSON.stringify({ request, estimateMicros })).digest('hex');
 }
 
-/** Decimal CNY to integer micro-CNY, rounding any fractional micro upward. */
 export function cnyMicros(decimal) {
   if (typeof decimal !== 'string' || !/^(0|[1-9]\d*)(\.\d+)?$/.test(decimal)
     || decimal.length > 64) fail('invalid_amount');
@@ -70,7 +66,6 @@ function normalizeRequest(input) {
   try { endpoint = new URL(request.baseUrl); } catch { fail('invalid_record'); }
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password
     || endpoint.search || endpoint.hash) fail('invalid_record');
-  // Normalized descriptor order gives repeat calls the same identity.
   return request;
 }
 
@@ -121,11 +116,6 @@ function usedFor(state, day) {
   return used;
 }
 
-/**
- * Same-host/PID-namespace coordination using rc4's public writer lock.
- * trustedDirectory must be a canonical private path selected by host code.
- * clock/checkpoint are in-process test seams, never config/tool arguments.
- */
 export function createBudgetLedger(trustedDirectory, { clock = Date.now, checkpoint = async () => {} } = {}) {
   if (typeof trustedDirectory !== 'string' || !isAbsolute(trustedDirectory)) fail('invalid_directory');
   const filename = join(trustedDirectory, 'ledger-v1.json');
@@ -194,9 +184,6 @@ export function createBudgetLedger(trustedDirectory, { clock = Date.now, checkpo
   async function prepare() {
     await mkdir(trustedDirectory, { recursive: true, mode: 0o700 });
     await guardDirectory();
-    // Repair ancestors even when a previous creator died after mkdir. The
-    // Direct runtime synced its installed rootfs before startup; otherwise
-    // only the filesystem root is an established durability boundary.
     const directRoot = globalThis[Symbol.for('dsh.go.direct')]?.root;
     for (let path = trustedDirectory; ; path = dirname(path)) {
       await syncDirectory(path);
@@ -234,7 +221,7 @@ export function createBudgetLedger(trustedDirectory, { clock = Date.now, checkpo
           validateState(state);
           await durableReplace(filename, state, outcome.label);
         }
-        return outcome.result(state); // state was parsed for this transaction alone
+        return outcome.result(state);
       }, { signal });
     } catch (error) {
       if (error instanceof BudgetError) throw error;
@@ -295,10 +282,6 @@ export function createBudgetLedger(trustedDirectory, { clock = Date.now, checkpo
       return transaction(state => {
         const record = find(state, rid, identity);
         if (record.state !== 'reserved') return result(false, 'intent', { started: false, record });
-        // Sample the Shanghai admission day inside the writer transaction,
-        // after any lock wait. An old unsent hold is never today's admission.
-        // Keep it reserved: only the caller may explicitly release/requote it.
-        // This is a local gate timestamp, not the future provider billing day.
         if (record.day !== dayAt(clock())) fail('reservation_day_mismatch');
         record.state = 'submission_unknown';
         return result(true, 'intent', { started: true, record });

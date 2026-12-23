@@ -60,7 +60,6 @@ extension _ScriptRawResources on _ScriptCoordinator {
         return scriptResources.characterDataViews[data] = {
           'characterId': characterId,
           'version': _resourceVersion('characterData:$characterId', data),
-          // Private runtime authority is read-only; the public DTO captures it.
           'data': data,
         };
       });

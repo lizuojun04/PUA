@@ -5,8 +5,6 @@ import 'package:dsh_tavern/src/store/chat_store.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Real SQLite queries and a fixed historical schema. No elapsed-time claim or
-// production query hook substitutes for the result and migration contracts.
 void main() {
   test('a new database retains the exact chat and kind index and reopens without replaying it', () async {
     final directory = await _temporaryDirectory();
@@ -161,8 +159,6 @@ void main() {
     final store = _own(database);
     _chats(store);
     _run(store, 'old-invalid-date', 'director.failure');
-    // Unlike malformed JSON, an invalid SQL date cannot construct even the
-    // unavailable DTO. It exposes premature decoding without a test hook.
     database.execute("UPDATE agent_runs SET at = 'not-an-integer' WHERE id = 'old-invalid-date'");
     _run(store, 'newer-1', 'director.success');
     _run(store, 'newer-2', 'director.success');
@@ -273,8 +269,6 @@ void main() {
       repair.close();
     }
     await ChatStore.validateBackup(staging, sourceSchemaVersion: 5);
-    // Renaming after the validator returns also exercises closed native handles
-    // on platforms which prohibit moving an open SQLite file.
     final renamed = await staging.rename('${directory.path}/validated.sqlite3');
     final check = sqlite3.open(renamed.path, mode: OpenMode.readOnly);
     try {
@@ -396,8 +390,6 @@ Map<String, Object?> _data(Database database, {bool includeVendor = false}) => {
     ],
 };
 
-// Compare every historical column byte-for-byte. Check each deliberate schema
-// addition before omitting it from the historical projection; retain vendor data.
 Map<String, Object?> _legacyRow(String table, Row row) {
   final result = Map<String, Object?>.from(row);
   if (table == 'nodes' && result.containsKey('speaker_character_id')) {

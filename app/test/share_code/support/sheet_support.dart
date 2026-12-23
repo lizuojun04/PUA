@@ -1,5 +1,3 @@
-// Shared fixtures for the share-code sheet tests and goldens.
-
 import 'dart:io';
 
 import 'package:dsh_app/share_code/guest_fs.dart';
@@ -35,7 +33,6 @@ const notesPlugin = SharedPlugin(
   summary: '把对话整理成读书笔记，按章节归档',
 );
 
-/// The market's entry for [notesPlugin]: its picture card.
 final notesEntry = MarketEntry(
   MarketPlugin(
     name: '@acme/dsh-notes',
@@ -50,7 +47,6 @@ final notesEntry = MarketEntry(
 FakeShareNet sampleNet() => FakeShareNet()
   ..npm['@acme/dsh-notes@1.4.2'] = const NpmFacts(integrity: notesIntegrity, publisher: 'acme', unpackedSize: 48210);
 
-/// The engine a profile is exported from.
 FakeEngine exportEngine() {
   final e = FakeEngine()
     ..addSettings('agent-default-model', base: {'provider': 'deepseek'}, user: {'model': 'deepseek-v4-pro'})
@@ -92,7 +88,6 @@ GuestFs sampleGuest({bool existingOutline = false}) {
   return fs;
 }
 
-/// Records instead of sharing.
 class RecordingShareOut extends ShareOut {
   RecordingShareOut(Directory cache)
     : super(files: const FilesChannel(), cacheRoot: () async => cache, clock: () => DateTime(2026, 10, 24, 9, 30));
@@ -144,13 +139,11 @@ List<Override> shareOverrides({
   shareNetProvider.overrideWithValue(net),
   if (out != null) shareOutProvider.overrideWithValue(out),
   importTargetsProvider.overrideWithValue(targets),
-  // The fake targets aren't the app's active host: straight to their client.
   pluginRunnerFactoryProvider.overrideWithValue((_, t) => DirectPluginRunner(t.client, isLocal: t.isLocal)),
   guestFsProvider.overrideWith((ref) async => fs),
   if (export != null) profileExportProvider.overrideWith((ref) async => export),
 ];
 
-/// A page behind the sheet: the app backdrop and a button that opens it.
 class SheetHost extends StatelessWidget {
   const SheetHost({super.key, required this.open});
 

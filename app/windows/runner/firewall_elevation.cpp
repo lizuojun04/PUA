@@ -56,7 +56,6 @@ std::wstring GetSystemNetshPath() {
   return dir;
 }
 
-// Runs netsh directly via CreateProcessW without any shell intermediary.
 bool RunNetshCommand(const std::wstring& netsh_exe,
                      const std::wstring& command_line,
                      DWORD* exit_code) {
@@ -85,7 +84,7 @@ bool RunNetshCommand(const std::wstring& netsh_exe,
   return finished;
 }
 
-}  // namespace
+}
 
 PathValidation ValidateNodeProgramPath(const std::wstring& raw_path) {
   PathValidation out;
@@ -110,8 +109,6 @@ PathValidation ValidateNodeProgramPath(const std::wstring& raw_path) {
   cleaned.reserve(raw_path.size());
   for (size_t i = 0; i < raw_path.size(); ++i) {
     wchar_t ch = raw_path[i];
-    // Reject control characters, quotes, shell redirection/wildcard chars, and
-    // extra colons (NTFS alternate data streams).
     if (ch < 0x20 || ch == 0x7F || ch == L'"' || ch == L'<' || ch == L'>' ||
         ch == L'|' || ch == L'*' || ch == L'?' || (ch == L':' && i != 1)) {
       out.error_code = "invalid_program";
@@ -198,9 +195,6 @@ std::wstring BuildHelperParameters(const std::wstring& normalized_program) {
 std::vector<std::wstring> BuildNetshCommandLines(
     const std::wstring& netsh_exe,
     const std::wstring& normalized_program) {
-  // |normalized_program| is already validated to contain no quotes and end in
-  // `node.exe` (never a trailing backslash), so `program="<path>"` parses as a
-  // single CommandLineToArgvW token regardless of spaces, parens, or Unicode.
   const std::wstring netsh = QuoteWin32Arg(netsh_exe);
   const std::wstring program_kv = L"program=\"" + normalized_program + L"\"";
   const std::wstring name_kv = std::wstring(L"name=\"") + kRuleName + L"\"";
@@ -258,8 +252,6 @@ std::optional<int> MaybeRunHelper() {
     if (!RunNetshCommand(netsh, commands[i], &exit_code)) {
       return kHelperExitSpawnFailed;
     }
-    // Delete steps return non-zero when no old/block rule matches; only the
-    // final add step must exit 0.
     if (i + 1 == commands.size() && exit_code != 0) {
       return kHelperExitNetshFailed;
     }
@@ -356,4 +348,4 @@ ElevationResult LaunchElevatedUpdate(HWND parent_hwnd,
   return result;
 }
 
-}  // namespace firewall
+}

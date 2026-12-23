@@ -1,17 +1,3 @@
-// Conversation titles in the list (sessionsProvider), as an SSH host serves
-// them. DSH 0.2.1-rc.4's `session/list` gives a conversation the Host process
-// isn't holding the title from its projection cache, read once when the
-// process starts: one another DSH process wrote since (the desktop app, the
-// TUI, a headless run — on an SSH host the app's `dsh web` lives on between
-// connections) comes with no projections at all, and showed 「未命名」 until
-// opened (lizuojun04/PUA#57, item 1). Checked against two rc.4 processes
-// on one DSH_HOME: the long-lived one lists the other's conversation with no
-// projections, and answers `session/projections` with its title.
-//
-// And a race: a refresh asked for while the first list of a (re)connection
-// was being read was dropped, so a conversation started meanwhile kept the
-// list from before it — no title — until some later event.
-
 import 'dart:async';
 
 import 'package:dsh_app/state/bots_state.dart';
@@ -44,8 +30,6 @@ class _WorkspacePrefs extends WorkspacePrefsController {
   WorkspacePrefs build() => const WorkspacePrefs(loaded: true);
 }
 
-/// A `session/list` row. [title] null with [cold]: what a long-lived process
-/// lists for a conversation another process wrote (no projections at all).
 Map<String, Object?> _row(String id, {String? title, bool cold = false, int updatedAt = 1793000000000}) => {
   'sessionId': id,
   'updatedAt': updatedAt,
@@ -60,7 +44,6 @@ Map<String, Object?> _row(String id, {String? title, bool cold = false, int upda
     },
 };
 
-/// `session/projections` for a conversation the process isn't holding.
 Map<String, Object?> _folded({String? title, bool blank = false}) => {
   'kind': 'sequenced',
   'asOfSeq': 12,
@@ -102,7 +85,6 @@ class _SshHost {
   final folded = <String, Object?>{};
   final reads = <String>[];
 
-  /// What the next reads fail with, in turn (a Host or proxy erring just then).
   final failReads = <Object>[];
 
   bool holdLists = false;
@@ -112,13 +94,11 @@ class _SshHost {
 
   int get listCalls => carrier.argsOf('session/list').length;
 
-  /// Nothing that opens a conversation was asked for.
   Iterable<String> get opened => carrier.calls
       .map((c) => c.$1)
       .where((e) => e == 'session/follow' || e == 'session/create' || e == 'session/prompt');
 }
 
-/// "Now" for the title reads' retries.
 var _clock = DateTime(2026, 10, 30, 9);
 
 ProviderContainer _container(_SshHost host) => ProviderContainer(
@@ -135,7 +115,6 @@ ProviderContainer _container(_SshHost host) => ProviderContainer(
   ],
 );
 
-/// Lets the reads started by a list land, and their re-emit run.
 Future<void> _settle() async {
   for (var i = 0; i < 5; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -172,10 +151,8 @@ void main() {
     await c.read(sessionsProvider.future);
     await _settle();
     expect(_titles(c), {'own': 'Release notes', 'desktop': 'Plan the garden party'});
-    // The conversation the Host serves first-hand isn't read again.
     expect(host.reads, ['desktop']);
     expect(host.opened, isEmpty);
-    // The lineage (agents_state) reads the same rows.
     expect(c.read(sessionsProvider.notifier).allSessions.map((s) => s.title), contains('Plan the garden party'));
   });
 
@@ -188,7 +165,6 @@ void main() {
     await c.read(sessionsProvider.notifier).refresh();
     await _settle();
     expect(host.reads, ['desktop']);
-    // Written to since: the older title shows until the new one lands.
     host.rows = [_row('desktop', cold: true, updatedAt: 1793000050000)];
     host.folded['desktop'] = _folded(title: 'Garden party, Saturday 3 pm');
     host.holdReads = true;
@@ -227,7 +203,6 @@ void main() {
     start();
     await c.read(sessionsProvider.future);
     await _settle();
-    // The reads already under way when the first refusal came, no more.
     final first = host.carrier.argsOf('session/projections').length;
     expect(first, lessThanOrEqualTo(SessionsController.titleReadsAtOnce));
     host.rows = [_row('s0', cold: true, updatedAt: 1793000090000), _row('c', cold: true)];
@@ -254,9 +229,7 @@ void main() {
 
   group('a read that failed just then is asked again by the next list', () {
     for (final (name, failure) in [
-      // The Host couldn't read the log just then (session-controller wraps it).
       ('gateway/internal', const DshRemoteException('gateway/internal', 'EIO reading the conversation log')),
-      // A tunnel or reverse proxy in front of `dsh web`.
       ('HTTP 502', const DshHttpException(502, 'HTTP 502 from /api/rpc')),
     ]) {
       test(name, () async {
@@ -267,7 +240,6 @@ void main() {
         await c.read(sessionsProvider.future);
         await _settle();
         expect(_titles(c), {'desktop': null});
-        // Back up; the conversation is as it was (same updatedAt).
         await c.read(sessionsProvider.notifier).refresh();
         await _settle();
         expect(host.reads, ['desktop', 'desktop']);
@@ -289,10 +261,8 @@ void main() {
       await _settle();
     }
 
-    // Failed once: the next list asks again.
     await list();
     expect(host.reads, hasLength(2));
-    // Failed again: not before titleRetryAfter, then not before twice that.
     await list();
     expect(host.reads, hasLength(2));
     _clock = _clock.add(SessionsController.titleRetryAfter);
@@ -301,7 +271,6 @@ void main() {
     _clock = _clock.add(SessionsController.titleRetryAfter);
     await list();
     expect(host.reads, hasLength(3));
-    // Written to since: asked at once.
     host.rows = [_row('desktop', cold: true, updatedAt: 1793000050000)];
     await list();
     expect(host.reads, hasLength(4));
@@ -342,7 +311,6 @@ void main() {
     }
     expect(host.reads, hasLength(SessionsController.titleReadsPerList));
     expect(host.reads.first, 's0');
-    // The rest come with the next list.
     host.holdReads = false;
     for (var i = SessionsController.titleReadsPerList; i < many; i++) {
       host.folded['s$i'] = _folded(title: 'Title s$i');
@@ -354,8 +322,6 @@ void main() {
   });
 
   test('lists landing while titles are read share the two readers: two reads at a time in all', () async {
-    // More cold rows than two lists read: every list that lands while the
-    // first reads are still out has rows of its own to read.
     const many = 2 * SessionsController.titleReadsPerList + 5;
     host.rows = [for (var i = 0; i < many; i++) _row('s$i', cold: true, updatedAt: 1793000000000 - i * 1000)];
     host.holdReads = true;
@@ -364,14 +330,11 @@ void main() {
     await _settle();
     expect(host.reads, ['s0', 's1']);
     int out() => host.heldReads.where((h) => !h.$2.isCompleted).length;
-    // A refresh and then another (an added conversation, a status change)
-    // land with both reads still out: they queue, they don't read alongside.
     await c.read(sessionsProvider.notifier).refresh();
     await _settle();
     await c.read(sessionsProvider.notifier).refresh();
     await _settle();
     expect(host.reads, ['s0', 's1']);
-    // One lands: the next one starts, never more than two out.
     for (var done = 0; done < host.heldReads.length; done++) {
       expect(out(), lessThanOrEqualTo(SessionsController.titleReadsAtOnce));
       final (id, held) = host.heldReads[done];
@@ -379,7 +342,6 @@ void main() {
       await _settle();
     }
     expect(out(), 0);
-    // Each row once, newest first.
     expect(host.reads.toSet(), hasLength(host.reads.length));
     expect(host.reads.take(3), ['s0', 's1', 's2']);
     expect(_titles(c)['s2'], 'Title s2');
@@ -392,7 +354,6 @@ void main() {
     await c.read(sessionsProvider.future);
     await _settle();
     expect(host.reads, ['s0', 's1']);
-    // Another host is chosen: this connection no longer serves the list.
     c.read(activeHostProvider.notifier).select(HostRef.ssh('laptop'));
     await c.read(sessionsProvider.future);
     for (final (id, held) in host.heldReads) {
@@ -400,7 +361,6 @@ void main() {
     }
     await _settle();
     expect(host.reads, ['s0', 's1']);
-    // Back on it: a fresh list queues them all again.
     host.holdReads = false;
     for (var i = 0; i < 6; i++) {
       host.folded['s$i'] = _folded(title: 'Title s$i');
@@ -413,9 +373,6 @@ void main() {
   });
 
   test('a refresh asked for while the first list is read reads once more after it', () async {
-    // Reconnected: the first list goes out. Meanwhile a conversation starts
-    // (its added and status events ask for a refresh), after the Host had
-    // already answered the first list without it.
     host.holdLists = true;
     host.rows = [_row('old', title: 'Release notes')];
     start();
@@ -429,7 +386,6 @@ void main() {
     });
     await first;
     await _settle();
-    // One more read for both refreshes, which now sees the new conversation.
     expect(host.lists, hasLength(2));
     host.lists.last.complete({
       'items': [
@@ -443,7 +399,6 @@ void main() {
   });
 
   group('host events while the first list is read', () {
-    /// Waits out the list's 400 ms debounce of host events.
     Future<void> debounce() => Future<void>.delayed(const Duration(milliseconds: 500));
 
     Future<Future<List<SessionSummary>>> connect() async {
@@ -451,7 +406,6 @@ void main() {
       host.rows = [_row('old', title: 'Release notes')];
       start();
       final first = c.read(sessionsProvider.future);
-      // The event stream opens (and says ready) with the first list out.
       for (var i = 0; i < 20 && host.carrier.link == null; i++) {
         await _settle();
       }

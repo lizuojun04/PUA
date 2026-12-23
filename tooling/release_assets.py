@@ -50,7 +50,6 @@ BADGING_RE = re.compile(r"^package: .*?\bversionCode='(\d*)' versionName='([^']*
 PACKAGE_RE = re.compile(r"^package: .*?\bname='([^']*)'", re.MULTILINE)
 CACHE = pathlib.Path.home() / ".cache" / "dshgo-release" / "apk"
 RUN_CACHE = pathlib.Path.home() / ".cache" / "dshgo-release" / "run-apk"
-# A patch this big saves too little to be worth a second download path.
 PATCH_LIMIT = 0.6
 
 
@@ -83,7 +82,6 @@ def find_aapt2() -> str | None:
     if props.is_file():
         match = re.search(r"^sdk\.dir=(.+)$", props.read_text(encoding="utf-8"), re.MULTILINE)
         if match:
-            # local.properties uses Java escapes; environment paths do not.
             sdks.append(re.sub(
                 r"(?:\\u[0-9a-fA-F]{4})+|\\([\\: =#!])",
                 lambda escaped: escaped[1] if escaped[1] is not None else
@@ -325,7 +323,6 @@ def main() -> None:
     if not match:
         sys.exit(f"not a release version: {full}")
     name = match.group(1)
-    # pubspec's +N is a placeholder; only an explicit --version's +N is an expectation.
     expected = int(match.group(2)) if args.version and match.group(2) else None
 
     sources = {}

@@ -1,23 +1,4 @@
 /// Pure-Dart client for ds-harness-remote (https://github.com/liguobao/ds-harness-remote,
-/// MIT): reach a remote Host's DSH Harness API through the Server Relay, or
-/// directly over WebRTC, with end-to-end Noise IK encryption, using the same
-/// `DshClient` API as the local engine.
-///
-/// Entry point: [RemoteAccount] (sign-in, Host list, [RemoteAccount.connectHost]).
-///
-/// Layers, lowest first:
-/// * [RemoteServerApi] — REST (`/api/v1/*`): providers, QR / password
-///   login, device registration, token refresh, Host directory.
-/// * [RelayTransport] — Control WebSocket: hello, connect, relay frames,
-///   ping/pong, WebRTC signaling.
-/// * [WebRtcTransport] — LAN / P2P / TURN: Noise ciphertext over a
-///   DataChannel of a platform [RemotePeerConnection] (flutter_webrtc in the
-///   app), falling back to the Relay.
-/// * [NoiseIkSession] + [SecureChannel] — `Noise_IK_25519_ChaChaPoly_SHA256`,
-///   DSHF fragmentation, replay protection.
-/// * [RemoteRpcClient] — Remote message RPC correlation and events.
-/// * [RemoteTunnelCarrier] — `DshCarrier` mapping `DshRpc` / `DshMux` onto
-///   `harness.remote.call` / `harness.remote.stream.*`.
 library;
 
 export 'package:dsh_client/dsh_client.dart';

@@ -1,10 +1,6 @@
 import 'package:dsh_tavern/src/macros/macro_engine.dart';
 import 'package:test/test.dart';
 
-// Regression for ECMAScript numeric conversion of stored Unicode strings.
-// Expected values come from the actual fixed ST variables.js functions in the
-// companion V8 source probe. The context values deliberately bypass literal
-// macro-argument trimming so these cases isolate JS-number conversion.
 void main() {
   const modern = MacroEngine();
   const legacy = LegacyMacroEngine();

@@ -123,9 +123,6 @@ class InputTests(unittest.TestCase):
 
 class DependencyPruningTests(unittest.TestCase):
     def test_runtime_outputs_and_vendor_licenses_survive_development_pruning(self):
-        # Explicit real-file fixtures exercise the production Composer, not a
-        # second implementation of its glob rules. License contents are fixture
-        # markers; actual vendor texts are separately bound by composed manifests.
         config = json.loads((ROOT / 'runtime/ohos/package/composition.json').read_text())
         with tempfile.TemporaryDirectory(prefix='ohos-pruning-gate-') as directory:
             root = Path(directory)
@@ -192,8 +189,6 @@ class DependencyPruningTests(unittest.TestCase):
                 for name, data in keep.items():
                     relative = '/'.join(part for part in (destination, 'node_modules', name) if part)
                     expected[relative] = data
-            # First assert all retained bytes, including the four vendor texts.
-            # A broad src/* regression fails here before omission assertions.
             for name, data in expected.items():
                 self.assertEqual((output / name).read_bytes(), data, name)
                 self.assertEqual(composer.payload[name]['sha256'], hashlib.sha256(data).hexdigest())

@@ -15,8 +15,6 @@ enum TavernAuthoringRuntimeOperation {
   listInjections,
 }
 
-/// A copied handler inventory, including an explicit empty inventory. Its
-/// version covers both handlers and the lexical environment copied by App.
 final class TavernAuthoringLifecycleSource {
   TavernAuthoringLifecycleSource({
     required this.contextId,
@@ -34,9 +32,6 @@ final class TavernAuthoringFilterSource {
   final String sourceVersion;
 }
 
-/// Capabilities of this newly opened prompt domain, not the live script host.
-/// An absent operation must fail before execution. The source versions also
-/// cover captured mutable environments; callback IDs alone are insufficient.
 final class TavernAuthoringScriptBinding {
   TavernAuthoringScriptBinding({
     required this.hostEpoch,
@@ -52,8 +47,6 @@ final class TavernAuthoringScriptBinding {
   final Set<TavernAuthoringRuntimeOperation> runtimeOperations;
 }
 
-/// App receives a detached view. Mutating this JSON does not perform a local
-/// operation: handlers use their invocation's runtime for observable writes.
 final class TavernAuthoringPromptHostCapture {
   TavernAuthoringPromptHostCapture({
     required this.request,
@@ -72,10 +65,6 @@ final class TavernAuthoringPromptHostCapture {
   final TavernAuthoringCaptureReader reader;
 }
 
-/// These methods operate only on this preview's detached carriers. The
-/// runtime is bound to one context and invocation; after its callback ends,
-/// new calls fail while already accepted calls are drained by the owner.
-/// Only global/chat/message variables in the captured chat are supported.
 abstract interface class TavernAuthoringPromptRuntime {
   Future<TavernVariableSnapshot> getVariables(TavernVariableTarget target);
   Future<TavernVariableSnapshot> replaceVariables(
@@ -156,10 +145,6 @@ final class TavernAuthoringFilterResult {
   final List<TavernAuthoringIssue> issues;
 }
 
-/// An actual independent App execution domain is required. The App must map
-/// its supported SDK to the invocation's local runtime and capture reader;
-/// it must not forward calls to the live bridge, network or parent closures.
-/// Opening copies sources but never executes preparation or filter handlers.
 abstract interface class TavernAuthoringPromptHost {
   Future<TavernAuthoringPromptSession> openPromptPreview(
     TavernAuthoringPromptHostCapture capture,
@@ -170,13 +155,9 @@ abstract interface class TavernAuthoringPromptHost {
 abstract interface class TavernAuthoringPromptSession {
   TavernAuthoringScriptBinding get binding;
 
-  /// Synchronous source invalidation until the capture seals. Changes inside
-  /// the copied domain do not invalidate its original source evidence.
   TavernScriptCancellation get sourceInvalidated;
   Future<TavernAuthoringPreparationResult> prepare(TavernAuthoringPreparationRequest request);
   Future<TavernAuthoringFilterResult> filter(TavernAuthoringFilterRequest request);
 
-  /// Idempotent. Success proves all domain callbacks have ended. A failed
-  /// open must clean up its unreturned domain; close failure is not drain.
   Future<void> close();
 }

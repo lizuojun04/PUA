@@ -1,9 +1,3 @@
-// Goldens for first run set up while the runtime unpacks: 要精简一点吗 (and
-// what to put away), 外观 and 连接 DeepSeek with the unpack capsule, the sign-in waiting for the runtime, the
-// waiting page, a failed unpack's capsule, and the status sheet.
-//
-//   flutter test --update-goldens test/onboarding/parallel_setup_golden_test.dart
-
 import 'package:dsh_app/performance/performance_state.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
@@ -32,8 +26,6 @@ Widget _appearance() => _beside(AppearanceStepPage(onDone: () {}));
 
 Widget _connect() => _beside(ConnectPage(onDone: () {}), step: 3);
 
-/// Overrides built inside each test (fakes made at load time would live
-/// outside the test's zone).
 List<Override> Function() _with(LocalRuntimeState runtime, {List<Override> Function()? extra}) =>
     () => [
       localRuntimeProvider.overrideWith(() => UnpackingRuntime(runtime)),
@@ -53,7 +45,6 @@ Future<void> _openSheet(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// 精简, 继续, then 桌宠 and 社区 ticked.
 Future<void> _pickSlim(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('slim-option-slim')));
   await tester.pump(const Duration(milliseconds: 300));
@@ -63,7 +54,6 @@ Future<void> _pickSlim(WidgetTester tester) async {
   for (final feature in ['pets', 'community']) {
     await tester.tap(find.byKey(ValueKey('slim-feature-$feature')));
   }
-  // The button turns on: let its colours finish.
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
 }
@@ -74,7 +64,6 @@ Future<void> _signIn(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-/// One golden, light only: `goldens/<name>_light.png`, or the English one.
 void _light(
   String name,
   Widget Function() home,

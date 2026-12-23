@@ -346,8 +346,6 @@ void main() {
   test('reply creation failure rolls back prepared input before starting the model', () async {
     final (_, chatId) = await chat();
     final before = (await engine.path(chatId)).map((message) => message.nodeId).toList();
-    // T23 keeps ready inspection in memory. Inject at the actual reply
-    // creation boundary so the preparation rollback contract stays tested.
     await installTrigger('''CREATE TRIGGER reject_ready_reply BEFORE INSERT ON nodes
       WHEN NEW.role = 'character' AND NEW.text = ''
       BEGIN SELECT RAISE(ABORT, 'fixture_ready_reply'); END''');
@@ -529,7 +527,6 @@ TavernMessage _done(List<TavernEvent> events) {
   return events.whereType<TavernTurnDone>().single.message;
 }
 
-// This suite substitutes model deltas, not HTTP; T4/T8 exercise the transport.
 class _Model extends TavernModelClient {
   final plans = Queue<Stream<ModelDelta> Function()>();
   final bodies = <Map<String, Object?>>[];

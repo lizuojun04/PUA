@@ -15,8 +15,6 @@ import { mcpManager } from '../bridge/pua-bridge/lib/mobile/mcp-manager.js';
 const prefix = process.env.DSH_PREFIX;
 const bridge = fileURLToPath(new URL('../bridge/pua-bridge/lib/index.js', import.meta.url));
 
-// Drive the packaged DSH agent, persistence, MCP clients and IPC. Only the
-// model is a fixture. Never use a personal profile or a provider connection.
 const offline = `
 import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';

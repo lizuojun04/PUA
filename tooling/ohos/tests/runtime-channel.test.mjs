@@ -13,8 +13,6 @@ import { native, MethodCall, nativeModuleLoads, nativeModuleControl, lifecycleCo
 import { prepareManagedSkillModules } from './managed-skill-loader.mjs';
 import { managedSkillIo } from './managed-skill-fixture.mjs';
 
-// Node executes these exact ETS logic bodies after extension/import adaptation.
-// This is not an ArkTS compile or an OH filesystem/ResourceManager test.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const source = path.join(root, 'app/ohos/entry/src/main/ets/runtime');
 const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-ohos-channel-'));
@@ -25,9 +23,6 @@ await fs.copyFile(path.join(source, 'RuntimePaths.ets'), path.join(temp, 'Runtim
 await fs.copyFile(path.join(source, 'RuntimeLifecycle.ets'), path.join(temp, 'RuntimeLifecycle.mts'));
 await prepareManagedSkillModules({ source, directory: temp });
 const fixtureUrl = new URL('./runtime-storage-fixture.mjs', import.meta.url).href;
-// All three archive modules share the same actual RuntimeCore identity used by
-// the Controller and installer. Only unavailable platform imports and type-only
-// bindings are adapted; the product method bodies are executed unchanged.
 let zipText = await fs.readFile(path.join(source, 'RuntimeZip.ets'), 'utf8');
 zipText = zipText.replace("import util from '@ohos.util';", `import { util } from '${fixtureUrl}';`)
   .replace('RuntimeChannelError, RuntimeFile, RuntimeManifest, validateManifest',
@@ -60,8 +55,6 @@ const core = await import(pathToFileURL(corePath));
 const { OhosRuntimeStorage } = await import(pathToFileURL(adapterPath));
 
 let controllerText = await fs.readFile(path.join(source, 'RuntimeController.ets'), 'utf8');
-// Persistence is a separate product patch. Test the actual dependency graph of
-// either declared composition; do not add a runtime/product feature switch.
 const usesPersistedRuntimeLog = controllerText.includes("from './PersistedRuntimeLog'");
 let PersistedRuntimeLog;
 if (usesPersistedRuntimeLog) {
@@ -84,14 +77,10 @@ markNativeLoad();
 export default host;
 `);
 
-// Native loading stays in the production helper; only the unavailable .so boundary
-// is redirected to the explicit host fixture. Its default export matches Ark import.
 let nativeHostText = await fs.readFile(path.join(source, 'NativeHost.ets'), 'utf8');
 nativeHostText = nativeHostText.replace("from 'libdsh_host.so'", `from '${hostFixtureUrl}'`)
   .replace("import('libdsh_host.so')", `import('${pathToFileURL(nativeBoundary).href}')`)
   .replace("from './RuntimeCore'", "from './RuntimeCore.mts'");
-// Each test's synthetic Context is a separate app process; reset only the
-// module singleton state in this test transform, never production admission.
 nativeHostText += '\nexport function resetNativeFixture() { loaded = null; loading = null; touched = false; recovery = null; }\n';
 await fs.writeFile(path.join(temp, 'NativeHost.mts'), nativeHostText);
 const nativeHostModule = await import(pathToFileURL(path.join(temp, 'NativeHost.mts')));
@@ -112,7 +101,6 @@ for (const name of ['RuntimeRecovery', 'OhosRecoveryStorage']) {
   await fs.writeFile(path.join(temp, name+'.mts'), text);
 }
 
-// The last good config runs on its real modules; a Controller without them keeps its own.
 if (controllerText.includes("from './RuntimeLastKnownGood'")) {
   const lkgIoUrl=pathToFileURL(path.join(temp,'lkg-io.mjs')).href;
   await fs.writeFile(path.join(temp,'lkg-io.mjs'), `import {recoveryIo} from '${recoveryFixtureUrl}';
@@ -165,7 +153,6 @@ controllerText = controllerText.replace("import common from '@ohos.app.ability.c
 let transientText = (await fs.readFile(path.join(source, 'TransientTaskOwner.ets'), 'utf8'))
   .replace("import backgroundTaskManager from '@ohos.resourceschedule.backgroundTaskManager';", `import {backgroundTaskManager} from '${hostFixtureUrl}';`)
   .replace("import common from '@ohos.app.ability.common';\n", '')
-  // Long background has its own tests; this channel runs as a listing build would, without the permission.
   .replace("import { ContinuousTaskOwner } from './ContinuousTaskOwner';",
     'class ContinuousTaskOwner { eligible() { return false; } request() { return false; } stop() {} active() { return false; } running() { return false; } cleanupPending() { return false; } error() { return null; } }')
   .replace("import { NativeHostModule } from './NativeHost';", '')
@@ -288,8 +275,6 @@ test('重复安装不读HAP文件；升级只复制实际变更文件并删除�
 });
 
 test('复制校验失败保留安装中断标记，不能把半树报告成已安装', async () => {
-  // Corrupt the manifest inside the ZIP as well as the installer input. The
-  // ZIP/CRC is valid, so the original content SHA gate must detect the failure.
   const c = await makeCase('corrupt', files, 'v1', manifest => { manifest.files[0].sha256 = '0'.repeat(64); });
   await assert.rejects(c.installer.install(c.manifest, () => {}), { code: 'ohos_checksum_failed' });
   assert.equal(await c.installer.installed(), null);
@@ -307,7 +292,6 @@ test('升级把旧多层目录换为文件时，只清理登记过的空祖先�
 });
 
 test('安装中断后换新HAP，不残留未提交版本已写的新文件或已登记临时文件', async () => {
-  // The owned new file remains first in the canonical sorted archive manifest.
   const c = await makeCase('interrupted-upgrade', { '000-uncommitted/new.txt': 'old', ...files }, 'failed-v1');
   await assert.rejects(c.installer.install(c.manifest, e => {
     if (e.step === 'extract' && e.done > 0) throw new Error('injected interruption after first commit');
@@ -363,8 +347,6 @@ test('真实SIGKILL发生在首文件提交后：重开拒绝混合树，续装�
   assert.equal(committed, true, stderr);
   assert.equal(signal, 'SIGKILL');
   assert.equal(await c.installer.installed(), null);
-  // Files are written in several lanes, so the committed one need not be the first listed,
-  // and a rename in another lane may land just before the stop.
   const committedFiles = [];
   for (const file of c.manifest.files) {
     const text = await fs.readFile(c.installer.root + '/' + file.path, 'utf8').catch(() => null);
@@ -440,7 +422,6 @@ test('实际符号链接父目录拒绝写入；未知目录内容不因OH递归
   assert.deepEqual(await fs.readdir(outside), []);
   await fs.unlink(c.installer.root + '/node_modules');
   const d = c.installer.root + '/runtime/ohos/preload.mjs';
-  // Another lane may already have committed the real file before the link stopped the install.
   await fs.rm(d, { force: true });
   await fs.mkdir(d, { recursive: true }); await fs.writeFile(d + '/foreign.txt', 'user');
   await assert.rejects(c.installer.install(c.manifest, () => {}), { code: 'ohos_install_path_conflict' });
@@ -478,7 +459,6 @@ test('start参数拒绝暗中改变宿主配置，模式仅允许normal或safe�
 test('原生库目录从公开Context的根和相对分量拼接，只接受根下的绝对路径，不接受空、NUL或越界分量', () => {
   assert.equal(core.resolveNativeLibraryDir('/private/安装包/', 'libs/arm64/'), '/private/安装包/libs/arm64');
   assert.equal(core.resolveNativeLibraryDir('/app/code', 'libs/arm64'), '/app/code/libs/arm64');
-  // What HarmonyOS 7.0.0.111 on a phone reports.
   assert.equal(core.resolveNativeLibraryDir('/data/storage/el1/bundle', '/data/storage/el1/bundle/libs/arm64'),
     '/data/storage/el1/bundle/libs/arm64');
   for (const absolute of ['/app/code/', '/app/code/../x', '/app/codex/libs', '/app/code//libs']) {
@@ -1015,7 +995,6 @@ test('930 Linux MethodChannel preserves request identity and uses only NativeHos
     assert.deepEqual(Object.entries(JSON.parse(JSON.stringify(calls[2][3])).env), [...args.env]);
     assert.equal((await c.invoke('runLinuxPrivateGuest', {...args, env: new Map([['TEST_VALUE', 4]])})).code, 'ohos_linux_arguments');
     assert.equal(calls.length, 3);
-    // 重新安装 Linux: no arguments reach Node; the endpoint is NativeHost's.
     assert.equal(await c.invoke('discardLinuxRetained', {baseUrl: 'http://untrusted.invalid', token: 'untrusted'}), '{"fixture":"discarded"}');
     assert.deepEqual(calls[3], ['discard', 'http://127.0.0.1:3080', 'fixture-managed-token']);
     c.controller.requestedStop = true;
@@ -1099,7 +1078,6 @@ test('P2 v6: 未轮询的宿主终态也阻止迟到技能提交和成功回报'
     work = c.invoke('installManagedSkill', await c.request(c, 'exit-before-publish'));
     await entered.promise;
     native.state.phase = 'exited'; native.state.token = null; native.state.exitCode = 0;
-    // No collect() or stop(): the service must consult the current host state.
     release.resolve();
     const reply = await work;
     assert.equal(reply.get('current'), false); assert.equal(reply.get('reason'), 'stale');
@@ -1128,7 +1106,7 @@ test('真实Entry回调在无本机引擎时只更新内存，迟到的旧Abilit
 
 test('真实Controller收集已就绪host后才同步当前前后台，stop后不再发晚到控制', async () => {
   const c = await controllerCase('lifecycle-ready-order');
-  await nativeHostModule.loadNativeHost(); // Explicit native presence; independent of earlier tests.
+  await nativeHostModule.loadNativeHost();
   const previous = RuntimeController.shared; RuntimeController.shared = c.controller;
   const ability = new EntryAbility(); const before = lifecycleControl.sends.length;
   try {
@@ -1148,7 +1126,7 @@ test('真实Controller收集已就绪host后才同步当前前后台，stop后�
 
 test('生命周期同步失败通过现有Dart可读error和notice事件暴露，同类重试不反复弹提示且恢复会清除', async () => {
   const c = await controllerCase('lifecycle-visible-error');
-  await nativeHostModule.loadNativeHost(); // Explicit native presence; independent of earlier tests.
+  await nativeHostModule.loadNativeHost();
   const previous = RuntimeController.shared; RuntimeController.shared = c.controller;
   const ability = new EntryAbility(), events = [];
   const sink = event => events.push(event);
@@ -1180,7 +1158,7 @@ test('生命周期同步失败通过现有Dart可读error和notice事件暴露�
 
 test('真实Entry销毁只退休native owner，旧Ability销毁不撤新owner且不申请短时任务', async () => {
   const c = await controllerCase('transient-owner-destroy');
-  await nativeHostModule.loadNativeHost(); // Explicit native presence; independent of earlier tests.
+  await nativeHostModule.loadNativeHost();
   const previous = RuntimeController.shared; RuntimeController.shared = c.controller;
   const old = new EntryAbility(), current = new EntryAbility();
   try {
@@ -1197,8 +1175,6 @@ test('真实Entry销毁只退休native owner，旧Ability销毁不撤新owner且
   } finally { await c.controller.stop(); RuntimeController.shared = previous; }
 });
 
-// A synthetic process restart resets only the fixture's native singletons;
-// durable product recovery records and the real installed filesystem remain.
 async function reopenCase(c) {
   await c.controller.recovery.pending;
   if(c.controller.timer!==null){clearInterval(c.controller.timer);c.controller.timer=null;}
@@ -1475,7 +1451,6 @@ test('failed initial subscription settles without recursive rejection and later 
  assert.equal(c.controller.snapshot().get('phase'),'installed');
 });
 
-// Observe the actual FS boundary; never replace the install algorithm.
 async function observeInstallFs(work, failSync) {
   const original = { open: fileIo.open, close: fileIo.close, fsync: fileIo.fsync };
   const descriptors = new Map();
@@ -1617,10 +1592,6 @@ test('install metadata outside the payload retains immediate atomic durability',
   });
 });
 
-// A power cut keeps a file's bytes only once that file was fsynced, and a directory's
-// entries only once that directory was. Replay every point of a real install against
-// that rule and require the same two things of each: what the installer calls installed
-// is whole, and the next install finishes the job.
 async function powerCutPoints(root, work) {
   const original = {};
   for (const name of ['open', 'close', 'fsync', 'write', 'rename', 'unlink', 'mkdir', 'rmdir']) original[name] = fileIo[name];
@@ -1648,8 +1619,6 @@ async function powerCutPoints(root, work) {
     const live = await walk(root);
     points.push({ durableDirs: new Map(durable.dirs), durableData: new Map(durable.data), liveDirs: live.dirs, liveData: live.data });
   };
-  // The installer writes in several lanes: one operation (and its snapshot) at a time keeps
-  // every point a state the disk could really be in.
   let queue = Promise.resolve();
   const serial = run => { const next = queue.then(run); queue = next.catch(() => {}); return next; };
   fileIo.open = (name, flags) => serial(async () => {
@@ -1725,7 +1694,6 @@ async function replayPowerCuts(label, c, points, resources, manifest, payload, v
       const at = `${label} point ${index} (${mode})`;
       let found = null;
       try {
-        // Before the new journal is durable the previous install is still the good one.
         const current = await installer.installed();
         if (current !== null && older !== undefined && current.runtimeVersion === older.version) {
           await whole(installer, older.payload, older.version);
@@ -1956,9 +1924,6 @@ test('no restore starts once a reset has been committed', async () => {
   await assert.rejects(c.controller.restoreLastKnownGood(), { code: 'ohos_restart_required' });
 });
 
-// 813: observe one real, already-parsed record without replacing the comparison
-// algorithm or a global built-in. Node can read this private field after type
-// erasure; the probe only delegates the original data value and is restored.
 const manifestCurrentObservations813 = [];
 function manifestReadProbe813(controller) {
   const manifest = controller.manifest;
@@ -2104,8 +2069,6 @@ test('813 current cache: failed real install clears the old match and the same C
 });
 
 
-// 942: ordinary optional diagnostics through the real RuntimePlugin. The clock
-// fixture advances only the existing interval scheduler, not Date or product code.
 const idleDiagnosticsObservations942 = [];
 after(async () => {
   if (process.env.OHOS_IDLE_DIAGNOSTICS_WIRE) {
@@ -2431,12 +2394,10 @@ test('migrateLegacyProfilePatch strips DSH 0.2.x z.never config keys losslessly'
   assert.match(first.text, /- id: agent-loop\n  name: "@deepseek-ai\/dsh-agent-loop"\n  config:\n    maxParallelToolCalls: 20\n/);
   assert.match(first.text, /- id: tools\n- id: api-session-controller\n  config: \{ keep: 1 \}\n/);
   assert.match(first.text, /- insert:\n    - id: agent-loop\n      config:\n        agents: \[\]\n/);
-  // Idempotent on second run.
   const second = core.migrateLegacyProfilePatch(first.text);
   assert.equal(second.changed, false);
   assert.equal(second.text, first.text);
 
-  // Indentless YAML sequence aligned with its key (`agents:\n- id: ...`) is also removed completely.
   const indentless = [
     '- id: agent-loop',
     "  name: '@deepseek-ai/dsh-agent-loop'",
@@ -2458,7 +2419,6 @@ test('migrateLegacyProfilePatch strips DSH 0.2.x z.never config keys losslessly'
     '',
   ].join('\n'));
 
-  // JSON format is also handled.
   const jsonInput = JSON.stringify([
     { id: 'agent-loop', config: { agents: [], maxParallelToolCalls: 12 } },
     { id: 'tools', config: { mode: 'native' } },

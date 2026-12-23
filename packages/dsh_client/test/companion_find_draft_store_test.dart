@@ -5,8 +5,6 @@ import 'package:dsh_client/companion.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Synthetic cases exercise phone transactions; the separate unchanged H02
-// HTTP fixture checks real Host shape. Dart tests do not repeat its file IO.
 void main() {
   late Directory directory;
   late Database database;
@@ -454,7 +452,7 @@ void main() {
           agreement: agreement(extensions: ['txt']),
         );
       } else {
-        prepare(id, 1); // A possible original handoff must be stopped remotely.
+        prepare(id, 1);
         store.cancelFindDraftTask(
           taskId: id,
           expectedTaskRev: 1,
@@ -507,7 +505,6 @@ void main() {
     };
     wrong['agreement'] = notesAgreement;
     ((wrong['revisions']! as List<Object?>).single as MemoryRow)['agreement'] = notesAgreement;
-    // Valid notes fields still cannot become the known find task.
     expect(() => accept(id, wrong), conflict);
     expect(store.hostTask(id)!['applied_host_receipt_seq'], 0);
     expect(store.hostTask(id)!['snapshot'], isNull);

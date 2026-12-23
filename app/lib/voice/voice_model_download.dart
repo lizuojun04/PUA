@@ -1,16 +1,9 @@
-// Downloads the voice model's files into the engine's model cache: resumable
-// (`<file>.pua.part` + an HTTP range), checked against the pinned size and
-// SHA-256 before the file takes its final name, and stopped by a stall rather
-// than by a total deadline (a 240 MB file on a slow line is fine; a dead one
-// is not). Runs in its own isolate: hashing 240 MB must not touch the UI.
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 
-/// Why a download stopped.
 enum VoiceDownloadError { network, timeout, certificate, http, integrity, storage, cancelled, unknown }
 
 class VoiceDownloadException implements Exception {
@@ -18,10 +11,8 @@ class VoiceDownloadException implements Exception {
 
   final VoiceDownloadError kind;
 
-  /// HTTP status, for [VoiceDownloadError.http].
   final int? status;
 
-  /// The file it stopped at.
   final String? file;
 
   @override
@@ -29,7 +20,6 @@ class VoiceDownloadException implements Exception {
       'VoiceDownloadException(${kind.name}${status == null ? '' : ' $status'}${file == null ? '' : ' $file'})';
 }
 
-/// One file: where it goes, what it must be, where to get it (tried in order).
 class VoiceDownloadJob {
   const VoiceDownloadJob({required this.urls, required this.path, required this.bytes, required this.sha256});
 
@@ -58,10 +48,6 @@ class _DigestSink implements Sink<Digest> {
   void close() {}
 }
 
-/// Downloads [jobs] in order. [onProgress] gets the bytes in place across all
-/// jobs (complete files plus partial ones), at most every [progressEvery].
-/// Throws [VoiceDownloadException]; partial files stay for the next run
-/// unless their content proved wrong.
 Future<void> downloadVoiceFiles(
   List<VoiceDownloadJob> jobs, {
   required void Function(int done) onProgress,
@@ -100,7 +86,6 @@ Future<void> downloadVoiceFiles(
           failure = null;
           break;
         } on VoiceDownloadException catch (e) {
-          // A cancel can surface as a broken connection (the client is closed under it).
           if (stop()) throw VoiceDownloadException(VoiceDownloadError.cancelled, file: e.file);
           if (e.kind == VoiceDownloadError.cancelled || e.kind == VoiceDownloadError.storage) rethrow;
           failure = e;
@@ -149,21 +134,17 @@ Future<void> _fetch(
       if (offset > 0) request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
       final response = await request.close().timeout(stall);
       if (response.statusCode == HttpStatus.ok) {
-        // No range support (or a fresh start): from the first byte.
         offset = 0;
         hasher = sha256.startChunkedConversion(digestOut);
         sink = part.openWrite();
       } else if (response.statusCode == HttpStatus.partialContent && _rangeStart(response) == offset) {
         sink = part.openWrite(mode: FileMode.append);
       } else {
-        // Not read: an error body can be held open without a byte forever
-        // (no stall applies to it). Cancelling closes the connection.
         await response.listen(null).cancel().catchError((_) {});
         throw VoiceDownloadException(VoiceDownloadError.http, status: response.statusCode, file: name);
       }
       var received = offset;
       report(received, force: true);
-      // Await the file consumer so an asynchronous write failure reaches this catch.
       await sink.addStream(
         response.timeout(stall).map((chunk) {
           if (stop()) throw VoiceDownloadException(VoiceDownloadError.cancelled, file: name);
@@ -177,7 +158,6 @@ Future<void> _fetch(
       await sink.close();
       sink = null;
     }
-    // A cancel that came with the last chunk still wins; the whole .part is reused next time.
     if (stop()) throw VoiceDownloadException(VoiceDownloadError.cancelled, file: name);
     hasher.close();
     if (part.lengthSync() != job.bytes || digestOut.value.toString() != job.sha256) {
@@ -194,7 +174,6 @@ Future<void> _fetch(
   } on TlsException {
     throw VoiceDownloadException(VoiceDownloadError.certificate, file: name);
   } on FileSystemException catch (e) {
-    // ENOSPC (28) and EDQUOT (122): out of room.
     final code = e.osError?.errorCode;
     throw VoiceDownloadException(
       code == 28 || code == 122 ? VoiceDownloadError.storage : VoiceDownloadError.unknown,
@@ -217,19 +196,15 @@ int? _rangeStart(HttpClientResponse response) {
   return match == null ? null : int.tryParse(match.group(1)!);
 }
 
-/// [downloadVoiceFiles] in a background isolate.
 class VoiceDownloadTask {
   VoiceDownloadTask._(this._control, this.progress, this.done);
 
   SendPort? _control;
 
-  /// Bytes in place so far (same as [downloadVoiceFiles]'s `onProgress`).
   final Stream<int> progress;
 
-  /// Completes when every file is in place; errors with [VoiceDownloadException].
   final Future<void> done;
 
-  /// Stops at the next chunk; [done] then errors with `cancelled`.
   void cancel() => _control?.send('cancel');
 
   static Future<VoiceDownloadTask> start(List<VoiceDownloadJob> jobs) async {
@@ -277,7 +252,6 @@ class VoiceDownloadTask {
     control.listen((m) {
       if (m != 'cancel') return;
       cancelled = true;
-      // Ends a stalled read now instead of at the stall timeout.
       client?.close(force: true);
     });
     out.send(control.sendPort);

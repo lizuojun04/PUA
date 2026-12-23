@@ -1,21 +1,8 @@
-// The 「图像与视频」 settings page's edits of the media plugin's namespace
-// (media-generation §5.8): `value.services[]` in the plugin's own shape, the
-// default model per kind, and the credential reference a new service starts
-// with. Pure except for the small map conversions, so the page's rules are
-// unit-tested without a host.
-//
-// A service's key is any environment-style credential name the host has
-// (`DSH_MEDIA_ARK_API_KEY` here). The page creates one per provider group and
-// reuses it for that provider's other services, so pictures and video of the
-// same provider never ask for the key twice. The plugin's older fixed slots
-// still work and appear as ordinary references.
-
 import 'package:flutter/foundation.dart';
 
 import '../media/generate_header.dart' show GenerateKind;
 import 'media_catalog.dart';
 
-/// One row of the plugin's `value.services`.
 @immutable
 class MediaServiceConfig {
   const MediaServiceConfig({
@@ -30,9 +17,6 @@ class MediaServiceConfig {
     required this.keyRef,
   });
 
-  /// A row as settings/describe gives it; null when it could not be the
-  /// plugin's own service shape (the host validates before serving it, so
-  /// this is only for damaged or foreign rows).
   static MediaServiceConfig? tryFrom(Object? json) {
     if (json is! Map) return null;
     String? string(String key) => json[key] is String ? json[key] as String : null;
@@ -75,7 +59,6 @@ class MediaServiceConfig {
   final String baseUrl;
   final String profile;
 
-  /// '', 'url' or 'b64_json' (openai-compatible services only).
   final String responseFormat;
   final List<String> models;
   final String keyRef;
@@ -116,8 +99,6 @@ class MediaServiceConfig {
     return copyWith(models: List.unmodifiable(next));
   }
 
-  /// The plugin's row: `models` is the comma-separated string its schema
-  /// declares, every other field a plain value.
   Map<String, Object?> toJson() => {
     'id': id,
     'label': label,
@@ -131,31 +112,25 @@ class MediaServiceConfig {
   };
 }
 
-/// The valid service rows of a `value.services` value, in order.
 List<MediaServiceConfig> mediaServicesOf(Object? value) => [
   if (value is List)
     for (final row in value) ?MediaServiceConfig.tryFrom(row),
 ];
 
-/// [services] with [service] replacing the row of its id, or appended.
 List<MediaServiceConfig> withMediaService(List<MediaServiceConfig> services, MediaServiceConfig service) {
   final index = services.indexWhere((row) => row.id == service.id);
   if (index < 0) return List.unmodifiable([...services, service]);
   return List.unmodifiable([...services]..[index] = service);
 }
 
-/// [services] without [id].
 List<MediaServiceConfig> withoutMediaService(List<MediaServiceConfig> services, String id) => List.unmodifiable([
   for (final row in services)
     if (row.id != id) row,
 ]);
 
-/// The row [id], if present.
 MediaServiceConfig? mediaServiceById(Iterable<MediaServiceConfig> services, String id) =>
     services.where((row) => row.id == id).firstOrNull;
 
-/// The provider template [service] came from: same profile and kind, else
-/// same profile (a catalogue may serve two kinds on one protocol).
 MediaPreset? mediaPresetForService(Iterable<MediaPreset> presets, MediaServiceConfig service) {
   for (final preset in presets) {
     if (preset.profile == service.profile && preset.models.any(service.models.contains)) return preset;
@@ -166,32 +141,20 @@ MediaPreset? mediaPresetForService(Iterable<MediaPreset> presets, MediaServiceCo
   return null;
 }
 
-/// A display label for a service: the preset's localized name for the
-/// provider group, else its own label/provider.
 String mediaServiceTitle(MediaServiceConfig service, Iterable<MediaPreset> presets, {required bool english}) {
   final preset = mediaPresetForService(presets, service);
   if (preset != null && preset.label.isNotEmpty) {
-    // The stored label is the plugin's Chinese name; a renamed service keeps
-    // its own name.
     if (service.label.isEmpty || service.label == preset.label) return preset.title(english);
   }
   return service.title;
 }
 
-/// A service the page creates from [preset]: its models are the preset's
-/// that the live catalogue still knows on that protocol and kind, else every
-/// such model the catalogue has. Null when the catalogue has none: the page
-/// leaves the preset out rather than writing a service the plugin refuses.
 MediaServiceConfig? mediaServiceFromPreset({
   required MediaPreset preset,
   required MediaCatalog catalog,
   required Iterable<MediaServiceConfig> existing,
   bool reuseKey = true,
 }) {
-  // Only the preset's own models: `openai-compatible` is shared by several
-  // providers, so filling in "every model on this protocol" could point a
-  // Gemini preset at an OpenAI model on the wrong API root. A preset whose
-  // models the catalogue dropped is not offered.
   final models = preset.catalogModels(catalog);
   if (models.isEmpty) return null;
   final donor = reuseKey ? mediaKeyDonor(existing, preset) : null;
@@ -209,8 +172,6 @@ MediaServiceConfig? mediaServiceFromPreset({
   );
 }
 
-/// The service whose key a new service of [preset]'s provider can share
-/// (pictures and video of one provider usually bill one account).
 MediaServiceConfig? mediaKeyDonor(Iterable<MediaServiceConfig> services, MediaPreset preset) {
   for (final service in services) {
     if (service.provider == preset.provider &&
@@ -222,7 +183,6 @@ MediaServiceConfig? mediaKeyDonor(Iterable<MediaServiceConfig> services, MediaPr
   return null;
 }
 
-/// Local shape feedback only. The host still decides allowed targets/protocols.
 enum MediaUrlIssue { invalid, endpoint, rootRequired }
 
 MediaUrlIssue? mediaBaseUrlIssue(String value, String profile) {
@@ -261,7 +221,6 @@ MediaUrlIssue? mediaBaseUrlIssue(String value, String profile) {
   return null;
 }
 
-/// Origin comparison includes the port; malformed old roots require confirmation.
 bool mediaTargetOriginChanged(String before, String after) {
   final a = Uri.tryParse(before.trim());
   final b = Uri.tryParse(after.trim());
@@ -274,8 +233,6 @@ bool mediaTargetOriginChanged(String before, String after) {
       a.origin != b.origin;
 }
 
-/// Create-request preview, not a provider probe. Native paths come from the host;
-/// older catalogues without them must not invent an endpoint.
 String? mediaRequestPreview(String baseUrl, String profile, Object? catalog) {
   if (mediaBaseUrlIssue(baseUrl, profile) != null) return null;
   final profiles = catalog is Map ? catalog['profiles'] : null;
@@ -296,7 +253,6 @@ String? mediaRequestPreview(String baseUrl, String profile, Object? catalog) {
 final _serviceId = RegExp(r'^[a-z][a-z0-9_]{0,31}$');
 final _credentialRef = RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,127}$');
 
-/// A service id for [preset] not in [used]: `ark_image`, then `ark_image_2`.
 String nextMediaServiceId(MediaPreset preset, Iterable<String> used) {
   final taken = used.toSet();
   final base = preset.id.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
@@ -311,8 +267,6 @@ String nextMediaServiceId(MediaPreset preset, Iterable<String> used) {
   return id;
 }
 
-/// A credential name for [preset]'s provider group not in [used]:
-/// `DSH_MEDIA_ARK_API_KEY`, then `DSH_MEDIA_ARK_2_API_KEY`.
 String nextMediaCredentialRef(MediaPreset preset, Iterable<String> used) {
   final taken = used.toSet();
   final group = preset.keyGroup.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]+'), '_');
@@ -326,8 +280,6 @@ String nextMediaCredentialRef(MediaPreset preset, Iterable<String> used) {
   return ref;
 }
 
-/// `value.defaults` with one kind's pair replaced (or the legacy general pair
-/// when [kind] is null). Other namespaces' fields and the other kinds stay.
 Map<String, Object?> mediaDefaultsWith(Object? current, {GenerateKind? kind, String? serviceId, String? modelId}) {
   final map = <String, Object?>{
     if (current is Map)

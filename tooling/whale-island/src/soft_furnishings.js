@@ -11,9 +11,6 @@ import {
   makeTex,
 } from './materials.js';
 
-// ============================================================================
-// 1. 4 Distinct Floor Rug Shapes (striped_woven / round_braided / cloud_plush / persian_vintage)
-// ============================================================================
 export function buildThemedRug(parent, whaleZone, rugStyle, accentKey) {
   const rugGroup = new THREE.Group();
   rugGroup.position.set(...whaleZone.rugPos);
@@ -34,13 +31,11 @@ export function buildThemedRug(parent, whaleZone, rugStyle, accentKey) {
   }
 
   if (rugStyle === 'cloud_plush') {
-    // Organic scalloped 6-lobe cloud silhouette rug!
     const sh = new THREE.Shape();
     const lobes = [
       [0.0, 0.58, 0.56], [0.68, 0.38, 0.50], [0.92, -0.14, 0.48],
       [0.42, -0.58, 0.52], [-0.42, -0.56, 0.52], [-0.90, -0.08, 0.48], [-0.62, 0.42, 0.48],
     ];
-    // Smooth closed organic spline tracing the outer cloud lobes
     const pts = [];
     for (let i = 0; i < 48; i++) {
       const a = (i / 48) * Math.PI * 2;
@@ -65,7 +60,6 @@ export function buildThemedRug(parent, whaleZone, rugStyle, accentKey) {
     return rugGroup;
   }
 
-  // striped_woven & persian_vintage: rectangular heirloom rug + cream fringes
   const rugMesh = new THREE.Mesh(new RoundedBoxGeometry(rw, 0.024, rd, 2, 0.01), rugMat);
   rugMesh.receiveShadow = true;
   rugGroup.add(rugMesh);
@@ -82,9 +76,6 @@ export function buildThemedRug(parent, whaleZone, rugStyle, accentKey) {
   return rugGroup;
 }
 
-// ============================================================================
-// 2. 4 Distinct Whale Beds & 4 Distinct Night Lamps
-// ============================================================================
 export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, themeKey, accentKey, bedStyle, lampStyle) {
   const accent = ACCENT_PALETTE_PRESETS[accentKey] || ACCENT_PALETTE_PRESETS.terracotta_oat;
   const theme = THEME_PRESETS[themeKey] || THEME_PRESETS.cream_studio;
@@ -100,7 +91,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
   });
 
   if (bedStyle === 'cloud_cushion') {
-    // Fluffy multi-puff marshmallow cloud plush bolster bed!
     const cloudMat = new THREE.MeshPhysicalMaterial({
       color: '#f9f5ee', roughness: 0.94, sheen: 0.95, sheenRoughness: 0.72, sheenColor: new THREE.Color('#fff9f0'),
     });
@@ -116,7 +106,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
       nestGroup.add(puff);
     }
   } else if (bedStyle === 'rattan_basket') {
-    // Hand-woven warm rattan wicker pet basket with plaid flannel mini blanket!
     const rattanMat = createKnitMaterial('#b88954', '#f2d4a8', [14, 3]);
     const rimWood = createWoodMaterial(themeKey, { dark: false, roughness: 0.52 });
     const basketPts = [
@@ -132,14 +121,12 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
     cushion.position.y = 0.10; cushion.receiveShadow = true;
     nestGroup.add(basket, braidRim, cushion);
   } else if (bedStyle === 'shell_pillow') {
-    // Scalloped giant velvet seashell bolster cushion with pearl trim!
     const shellMat = new THREE.MeshPhysicalMaterial({
       color: accent.blanket, roughness: 0.88, sheen: 0.90, sheenRoughness: 0.72, sheenColor: new THREE.Color(accent.blanketSheen),
     });
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.72, 0.15, 28), innerMat);
     base.position.y = 0.075; base.receiveShadow = true; base.castShadow = true;
     nestGroup.add(base);
-    // Curved fluted shell backrest behind the whale
     for (let i = -3; i <= 3; i++) {
       const ang = i * 0.28 + Math.PI;
       const rib = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.34, 8, 12), shellMat);
@@ -157,7 +144,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
       nestGroup.add(pearl);
     }
   } else {
-    // Classic chunky 3-strand braided knit nest
     const mat = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.70, 0.12, 32), innerMat);
     mat.position.y = 0.06; mat.receiveShadow = true; mat.castShadow = true;
     nestGroup.add(mat);
@@ -179,7 +165,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
     }
   }
 
-  // Folded accent knit blanket + KayKit throw pillows beside the bed
   const blanketMat = createKnitMaterial(accent.blanket, accent.blanketSheen, [5, 3]);
   const b1 = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.055, 0.22, 3, 0.022), blanketMat);
   b1.position.set(0.05, 0.03, 0.66); b1.rotation.y = 0.28; b1.castShadow = true;
@@ -200,7 +185,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
     nestGroup.add(p2);
   }
 
-  // ── 4 Distinct Whale Bedside Night Lamps ────────────────────────────────────
   const moonGroup = new THREE.Group();
   moonGroup.position.set(...whaleZone.moonPos);
   moonGroup.rotation.y = whaleZone.moonRotY;
@@ -225,7 +209,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
   });
 
   if (lampStyle === 'mushroom_lamp') {
-    // Murano glass striped cream-and-coral designer mushroom lamp!
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.105, 0.26, 20), moonGlowMat);
     stem.position.y = 0.17; stem.castShadow = true;
     const capMat = new THREE.MeshPhysicalMaterial({
@@ -242,7 +225,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
     underGlow.rotation.x = Math.PI / 2; underGlow.position.y = 0.28;
     moonGroup.add(stem, cap, underGlow);
   } else if (lampStyle === 'star_projector') {
-    // Glowing miniature celestial star-globe projector on a brass cradle!
     const cradle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.012, 8, 28, Math.PI * 1.15), brassMat);
     cradle.position.y = 0.22; cradle.rotation.z = Math.PI * 0.92;
     const globe = new THREE.Mesh(new THREE.SphereGeometry(0.145, 22, 16), moonGlowMat);
@@ -251,7 +233,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
     eqRing.position.y = 0.22; eqRing.rotation.x = Math.PI / 2 + 0.35;
     moonGroup.add(cradle, globe, eqRing);
   } else if (lampStyle === 'camp_lantern') {
-    // Vintage brass camping oil lantern with glowing filament bulb & carry bail!
     const lowerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.06, 18), brassMat);
     lowerCap.position.y = 0.075;
     const glassCyl = new THREE.Mesh(
@@ -273,7 +254,6 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
     }
     moonGroup.add(lowerCap, glassCyl, filament, topHood, bail);
   } else {
-    // Classic frosted silicone crescent moon tap-lamp
     const outerR = 0.22, innerR = 0.175, offX = 0.095;
     const ix = (outerR * outerR - innerR * innerR + offX * offX) / (2 * offX);
     const iy = Math.sqrt(Math.max(0.0001, outerR * outerR - ix * ix));
@@ -300,16 +280,12 @@ export function buildWhaleBedAndNightLamp(parent, whaleZone, kayKitPillows, them
   return { nestGroup, moonGroup, moonGlowMat };
 }
 
-// ============================================================================
-// 3. 4 Distinct Floor Lamp Silhouettes (linen_cone / arc_fishing / pleated_vintage / akari_lantern)
-// ============================================================================
 export function buildThemedFloorLamp(parent, floorLampSlot, kayKitLampStanding, themeKey, accentKey, floorLampStyle) {
   const accent = ACCENT_PALETTE_PRESETS[accentKey] || ACCENT_PALETTE_PRESETS.terracotta_oat;
   const theme = THEME_PRESETS[themeKey] || THEME_PRESETS.cream_studio;
   const brassMat = new THREE.MeshStandardMaterial({ color: theme.metal.frameColor, roughness: 0.24, metalness: 0.90 });
   const darkWood = createWoodMaterial(themeKey, { dark: true, roughness: 0.38 });
 
-  // Vertical warm honey translucency gradient texture
   const shadeCan = makeCanvas(64, 128);
   const shadeCtx = shadeCan.getContext('2d');
   const shadeGrad = shadeCtx.createLinearGradient(0, 0, 0, 128);
@@ -357,7 +333,6 @@ export function buildThemedFloorLamp(parent, floorLampSlot, kayKitLampStanding, 
   let auraPos = [0, 1.72, 0];
 
   if (floorLampStyle === 'arc_fishing') {
-    // Mid-century modern sweeping brass arc floor lamp with glowing opal glass globe!
     const marbleBase = new THREE.Mesh(
       new THREE.CylinderGeometry(0.18, 0.20, 0.09, 20),
       new THREE.MeshStandardMaterial({ color: '#e6e0d5', roughness: 0.35 }),
@@ -381,14 +356,12 @@ export function buildThemedFloorLamp(parent, floorLampSlot, kayKitLampStanding, 
     lampGroup.add(marbleBase, arm, socket, globe);
     auraPos = [dirX * 0.68, 1.62, dirZ * 0.54];
   } else if (floorLampStyle === 'pleated_vintage') {
-    // Sculpted scalloped pleated vintage fabric shade on a turned walnut column!
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.06, 22), darkWood);
     base.position.y = 0.03; base.castShadow = true;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.038, 1.56, 12), darkWood);
     pole.position.y = 0.82; pole.castShadow = true;
     const brassCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.09, 14), brassMat);
     brassCollar.position.y = 1.44;
-    // 18-flute scalloped pleated drum/cone shade
     const pleatedGeo = new THREE.CylinderGeometry(0.22, 0.44, 0.48, 36, 1, true);
     const pPos = pleatedGeo.attributes.position;
     for (let i = 0; i < pPos.count; i++) {
@@ -408,7 +381,6 @@ export function buildThemedFloorLamp(parent, floorLampSlot, kayKitLampStanding, 
     lampGroup.add(base, pole, brassCollar, shade, finial, bulb);
     auraPos = [0, 1.68, 0];
   } else if (floorLampStyle === 'akari_lantern') {
-    // Japanese Noguchi-inspired sculptural ribbed Washi paper tower lamp!
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.010, 0.24, 8), darkWood);
@@ -433,7 +405,6 @@ export function buildThemedFloorLamp(parent, floorLampSlot, kayKitLampStanding, 
     }
     auraPos = [0, 1.12, 0];
   } else {
-    // Classic backlit linen tapered shade on KayKit stand with brushed brass trim rings!
     kayKitLampStanding.scale.setScalar(floorLampSlot.scale);
     lampGroup.add(kayKitLampStanding);
     const flBulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), floorLampBulbMat);

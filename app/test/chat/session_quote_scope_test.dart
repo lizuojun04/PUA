@@ -1,5 +1,3 @@
-// R4 quote ownership: actual page, controller, draft store, client and
-// loopback HTTP/WS. Create completion and host replies are controlled.
 import 'dart:async';
 import 'dart:io';
 

@@ -10,13 +10,9 @@ const fastMux = MuxOptions(readyTimeout: Duration(seconds: 2), retryCaps: [Durat
 
 Map<String, Object?> ok(Object? value) => {'ok': true, 'value': value};
 
-/// `settings/describe` of a throwaway DSH 0.2.1-rc.2 (`dsh web`, fresh HOME,
-/// the thinking-translation and plugin-market bundles switched on).
 Map<String, Object?> describeFixture() =>
     jsonDecode(File('test/fixtures/settings_describe.json').readAsStringSync()) as Map<String, Object?>;
 
-/// `pluginInventory/list` of the same Host, trimmed to a few entries and two
-/// presets.
 Map<String, Object?> inventoryFixture() =>
     jsonDecode(File('test/fixtures/plugin_inventory.json').readAsStringSync()) as Map<String, Object?>;
 
@@ -134,7 +130,6 @@ void main() {
       });
       expect(node.fields!['language']!.meta.volatile, isTrue);
       expect(node.fields!['threads']!.meta.volatile, isFalse);
-      // settings/describe strips it: what it serves is live already.
       final described = SettingsDescription.fromJson(describeFixture());
       expect(described.namespaces['subagent']!.schema.fields!['maxDepth']!.meta.volatile, isFalse);
     });

@@ -78,7 +78,6 @@ void main() {
       await _frames(tester);
       expect(relay.passwordLogins, [('a@example.com', 'password-a')]);
 
-      // Re-focus the real password TextField while its first submit is busy.
       await _fill(tester, 'b.example.com', 'b@example.com', 'password-b');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await _frames(tester);
@@ -87,7 +86,6 @@ void main() {
       );
       final serverFromSameSheet = c.read(relayServerProvider);
 
-      // Closing a busy sheet is allowed; a different State may submit normally.
       Navigator.of(tester.element(find.byType(SelfHostedLoginSheet))).pop();
       await _frames(tester);
       await tester.tap(find.text('自建服务器 · 邮箱登录'));

@@ -1,9 +1,3 @@
-// The official plugin market (docs/design/plugin-seams.md): the sidecar read
-// leniently, the official entry winning over dshfind's, the three sections,
-// risk tags and the confirm before a risky install, the integrity check, the
-// minimum app version, 有更新 and withdrawn versions, and 提交插件. Fixtures
-// in fixtures/official-index.json and fixtures/pua.json follow §3.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -69,7 +63,6 @@ void main() {
       expect(media.integrity, startsWith('sha512-'));
       expect(media.checkedAt, DateTime.utc(2026, 10, 30, 11, 58));
       expect(media.blockedVersions, isEmpty);
-      // Only https screenshots.
       expect(sidecar.plugins['@someone/dsh-weather']!.screenshots.map((u) => u.toString()), [
         'https://example.com/weather-1.png',
         'https://example.com/weather-2.png',
@@ -108,7 +101,6 @@ void main() {
         r'$.plugins.bad-flags',
         r'$.plugins.bad-min-app',
       ]);
-      // Optional members that don't qualify are dropped, the entry kept.
       final loose = sidecar.plugins['loose']!;
       expect(loose.screenshots, hasLength(maxMarketScreenshots));
       expect(loose.integrity, isNull);
@@ -126,7 +118,6 @@ void main() {
       expect(of('low', ['install-scripts']), MarketRisk.high);
       expect(of('low', ['network', 'shell']), MarketRisk.medium);
       expect(of('high', ['network']), MarketRisk.high);
-      // A flag this app doesn't know keeps the declared level.
       expect(of('medium', ['crypto-miner']), MarketRisk.medium);
     });
 
@@ -146,9 +137,7 @@ void main() {
       ];
       expect(names(MarketSection.official), ['@pua/media', '@pua/translate']);
       expect(names(MarketSection.adapted), ['@someone/dsh-weather', '@acme/dsh-native-helper']);
-      // Not adapted: only under 全部.
       expect(official.byName['dsh-approval-gate']!.section, isNull);
-      // The search box reaches the sidecar's titles too.
       expect(names(MarketSection.adapted, '天气'), ['@someone/dsh-weather']);
       expect(names(MarketSection.official, '天气'), isEmpty);
       expect(official.byName['@pua/media']!.title('en'), 'Images & video');
@@ -182,7 +171,6 @@ void main() {
       expect(gate.listing, isNotNull);
       expect(gate.plugin.versions.map((v) => v.version), ['0.4.0'], reason: 'the pinned version only');
       expect(merged.byName['novel-writer']!.listing, isNull);
-      // dshfind's categories still drive the chips.
       expect(merged.categories.map((c) => c.id), containsAll(['agent', 'tools']));
     });
 
@@ -191,7 +179,6 @@ void main() {
       final index = jsonEncode(officialIndexJson());
       final sidecar = jsonEncode(officialSidecarJson());
       Never http(int status) => throw MarketFetchException('HTTP $status', statusCode: status);
-      // Both bases answer alike; [sidecarOf] stands in for pua.json.
       MarketFileFetcher serve({Object? indexOf, Object? sidecarOf}) => (url, {etag}) async {
         final body = url.path.endsWith('index.json') ? indexOf : sidecarOf;
         if (body is Never Function()) body();
@@ -213,7 +200,6 @@ void main() {
         fetchOfficialMarket(get: serve(indexOf: () => throw const MarketFetchException('offline'), sidecarOf: sidecar)),
         throwsA(isA<MarketFetchException>()),
       );
-      // The sidecar unreachable: an error, not 暂无.
       await expectLater(
         fetchOfficialMarket(get: serve(indexOf: index, sidecarOf: () => throw const MarketFetchException('offline'))),
         throwsA(isA<MarketFetchException>()),
@@ -311,7 +297,6 @@ void main() {
 
     Finder inDialog(String text) => find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
 
-    // The page's own vertical scroll (the category chips scroll sideways).
     final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
     final sheetList = find.descendant(of: find.byType(MarketPluginSheet), matching: find.byType(Scrollable)).first;
 
@@ -327,7 +312,6 @@ void main() {
       expect(inCard('天气', '适配 PUA'), findsOneWidget);
       expect(inCard('天气', '中风险'), findsOneWidget);
       expect(inCard('原生助手', '高风险'), findsOneWidget);
-      // The tags' colours: amber for medium, red for high.
       final colors = DshColors.of(tester.element(card('天气')));
       Color fill(String text) {
         final box = tester.widget<DecoratedBox>(
@@ -338,10 +322,8 @@ void main() {
 
       expect(fill('中风险'), colors.warningContainer);
       expect(fill('高风险'), colors.dangerContainer);
-      // Non-adapted official-listed packages also appear under PUA 市场 「全部」.
       await tester.scrollUntilVisible(find.widgetWithText(MarketCard, '危险命令审批'), 200, scrollable: page);
       expect(inCard('危险命令审批', '更新'), findsOneWidget);
-      // Scope chips narrow to 官方 / 适配 PUA.
       await tester.drag(page, const Offset(0, 600));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, '官方'));
@@ -395,7 +377,6 @@ void main() {
       carrier.handlers['pluginManager/installBundle'] = (_) => installResult(target: '@someone/dsh-weather');
       await pumpScreen(tester);
       await openSheet(tester, '天气');
-      // The detail: every flag in plain words, and the note.
       expect(find.text('自动检查'), findsOneWidget);
       expect(find.text('代码里会调用系统命令（child_process）'), findsOneWidget);
       expect(find.textContaining('自动检查发现的特征，不代表插件有恶意'), findsOneWidget);

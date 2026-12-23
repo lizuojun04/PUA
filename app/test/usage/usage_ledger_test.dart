@@ -1,13 +1,9 @@
-// The usage ledger on its own: which days are due, how far back, how many
-// tries, and a request body with exactly the contract's fields.
-
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:dsh_app/usage/usage_ledger.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Fixed UTC fixtures keep the host retention boundary independent of the test machine's zone.
 DateTime _at(int day, [int hour = 12]) => DateTime.utc(2026, 10, day, hour);
 
 void main() {
@@ -38,7 +34,6 @@ void main() {
     for (var d = 10; d <= 27; d++) {
       ledger.touch(_at(d));
     }
-    // Keep this seven-day case on the same date as the UTC+8 share host.
     final due = ledger.due(DateTime.utc(2026, 10, 28));
     expect(due, [for (var d = 21; d <= 27; d++) '2026-10-$d']);
     expect(ledger.days.keys.toSet(), due.toSet());
@@ -149,7 +144,6 @@ void main() {
   });
 
   test('a phone behind UTC+8 never sends a day the share host thinks too old', () {
-    // 20:00 UTC on the 28th is the 29th in UTC+8: the host takes the 22nd on.
     final now = DateTime.utc(2026, 10, 28, 20);
     final ledger = UsageLedger();
     for (var d = 20; d <= 27; d++) {
@@ -159,7 +153,6 @@ void main() {
   });
 
   group('the share host\'s rules (docs/design/sharing.md)', () {
-    // 09:00 on the 30th in UTC+8, whatever zone the test runs in.
     final now = DateTime.utc(2026, 10, 30, 1);
     Map<String, Object?> good() => usagePayload(
       iid: newUsageIid(),
@@ -217,7 +210,6 @@ void main() {
           expect(usageProblem(with_(key, v), now), key, reason: '$key = $v');
         }
       }
-      // From 7 days back (UTC+8) to tomorrow.
       expect(usageProblem(with_('day', '2026-10-23'), now), isNull);
       expect(usageProblem(with_('day', '2026-10-31'), now), isNull);
       for (final MapEntry(:key, value: limit) in usageCountLimits.entries) {
@@ -255,7 +247,6 @@ void main() {
       expect(v3['v'], 3);
       expect(v3.keys.toSet(), usagePayloadKeysV2);
       expect(usageProblem(v3, now), isNull);
-      // Each at most its ceiling.
       expect(v3['counts'], {
         'turns': 2,
         'voice': 0,
@@ -275,7 +266,6 @@ void main() {
       expect((v2['counts']! as Map).keys.toSet(), usageCountKeys);
       expect([v2['model'], v2['rom']], ['v2405a', 'originos 5.0']);
       expect(usageProblem(v2, now), isNull);
-      // Asked for v1, or no facts from the native side: v1 exactly.
       for (final v1 in [
         body(version: 1),
         body(
@@ -290,7 +280,6 @@ void main() {
       expect(usageProblem({...v3, 'model': '华为'}, now), 'model');
       expect(usageProblem({...v3, 'rom': ''}, now), 'rom');
       expect(usageProblem({...body(version: 1), 'v': 2}, now), 'model');
-      // v3's counts only in v3, and all of them there.
       expect(usageProblem({...v2, 'v': 3}, now), 'counts.tavern');
       expect(usageProblem({...v3, 'v': 2}, now), 'counts.tavern');
       Map<String, Object?> v3Counts(String key, Object? value) => {
@@ -312,10 +301,8 @@ void main() {
         ..tokens(800, 0, _at(28, 23));
       final day = ledger.days['2026-10-28']!;
       expect([day.tokensIn, day.tokensOut], [2000, 310]);
-      // Kept across a restart.
       final back = UsageLedger.decode(ledger.encode()).days['2026-10-28']!;
       expect([back.tokensIn, back.tokensOut], [2000, 310]);
-      // Nothing reported: no day is made for it.
       expect((UsageLedger()..tokens(0, 0, _at(28))).days, isEmpty);
     });
 

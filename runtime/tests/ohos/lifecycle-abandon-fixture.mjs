@@ -7,7 +7,6 @@ import { load } from './lifecycle-engine-fixture.mjs';
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-/** Official V3 legacy-restart history: migration inserts an ending before turn 2. */
 export async function seedAbandonment(root) {
   const [{ Context }, jsonl, { releasedV3SessionFormatCodec: codec }, { createSessionFormatCatalogWithChildren }] =
     await Promise.all(['cordis', 'dsh-session-persistence-jsonl', 'dsh-session-format-v2-to-v3', 'dsh-session-format-catalog'].map(load));
@@ -65,7 +64,6 @@ export async function seedAbandonment(root) {
   } finally { await journal?.close(); await ctx.fiber.dispose(); }
 }
 
-/** Create a different, still codec-valid current artifact for refusal tests. */
 export async function replaceCurrent(proof, events) {
   const { sessionFormatCatalog: catalog } = await load('dsh-session-format-catalog');
   const header = catalog.encodeCurrentHeader(proof.header, 0), rows = events.map(event => catalog.encodeCurrentEvent(event));

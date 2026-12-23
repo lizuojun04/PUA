@@ -51,7 +51,6 @@ void main() {
     final deadline = Stopwatch()..start();
     while (!ready()) {
       if (deadline.elapsed >= const Duration(seconds: 4)) fail('Route RPC/UI completion did not arrive');
-      // Yield to actual socket events; success is the RPC/UI condition, never an iteration count.
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
     }
@@ -80,8 +79,6 @@ void main() {
   Future<void> disposeHarness(WidgetTester tester, SyncHarness h) async {
     try {
       await tester.pumpWidget(const SizedBox());
-      // Join the real skills RPC before force-closing FakeDsh. Its pin keeps
-      // the same provider alive after the widget listener leaves.
       if (releaseCatalogs[h] != null) await drainCatalogs(tester, h);
     } finally {
       try {
@@ -103,7 +100,6 @@ void main() {
     SessionFollowEpoch? observedEpoch;
     final overrides = [
       petScopedStateProvider.overrideWith((ref, scope) => const PetState()),
-      // These are plain-text phone-route tests, not media generation tests.
       mediaPluginProvider.overrideWithValue(MediaPluginState.absent),
       for (final override in ui.overrides)
         if (override.origin != activeConnectionProvider && override.origin != chatProvider &&
@@ -127,9 +123,6 @@ void main() {
       await pumpFrames(tester);
       final epoch = observedEpoch;
       if (epoch == null) fail('The real follow did not publish its epoch');
-      // Chat interaction starts a generation-shared GET / capability probe. Its
-      // independent HTTP deadline is cancelled only by that request's finally,
-      // not by closing the mux. Join the same production future before teardown.
       expect(epoch.isCurrent, isTrue);
       expect(identical(h.client.mux.generation, epoch.generation), isTrue);
       expect(h.host.indexHtml, isEmpty);
@@ -142,9 +135,7 @@ void main() {
       final completed = activation.then((_) { activationDone = true; });
       await settleIo(tester, () => activationDone);
       await completed;
-      // No supported Host release was established. A failed HTTP read also
-      // joins the release future; neither case opens an auxiliary follow.
-      expect(supported, isFalse); // null means stale/early refusal, not a joined probe.
+      expect(supported, isFalse);
       expect(await activation, isFalse);
       expect(h.follows.length, follows);
       await drainCatalogs(tester, h);
@@ -217,8 +208,6 @@ void main() {
     });
     final h = await open(tester);
     try {
-      // A separate container owns no Chat listener, so request replacement is
-      // tested before any consumer takes responsibility for the first insert.
       final pending = ProviderContainer();
       try {
         pending.read(composerInsertProvider.notifier).request(ComposerInsert.phoneRoute(selection(h)));

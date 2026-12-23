@@ -1,7 +1,4 @@
-// Native MVU protocol profile derived from MagVarUpdate d03b7dc8.
 // Copyright (c) 2025 MagicalAstrogy & StageDog. MIT; see THIRD_PARTY_NOTICES.md.
-// This internal library computes owned candidates. Storage and script transport
-// are supplied by the engine; expansion and phase callbacks may have effects.
 library;
 
 import 'dart:async';

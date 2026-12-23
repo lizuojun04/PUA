@@ -1,13 +1,3 @@
-// Byte and message counter at the DshCarrier boundary of a DSH Remote
-// client. Sizes are the JSON a `RemoteTunnelCarrier` hands to the secure
-// channel (before Noise + Relay framing, which add roughly a third plus a
-// fixed envelope per frame), counted the way the tunnel maps them:
-//
-//   unary call   harness.remote.call {endpoint, payload:{args}}  -> {ok, value}   2 messages
-//   stream open  harness.remote.stream.open {streamId, endpoint, payload}        2 messages
-//   stream item  harness.remote.frame {streamId, hasValue, value}                1 message
-//   stream end   harness.remote.stream.closed {streamId, reason}                 1 message
-//   cancel       harness.remote.stream.close {streamId}                          2 messages
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -37,13 +27,11 @@ class TrafficMeter {
   int get bytes => rows.values.fold(0, (sum, r) => sum + r.bytes);
   int count(String name) => rows[name]?.count ?? 0;
 
-  /// Rows whose name starts with [prefix] (`call session/list`, `open `, ...).
   int countWhere(bool Function(String name) test) =>
       rows.entries.where((e) => test(e.key)).fold(0, (sum, e) => sum + e.value.count);
 
   void reset() => rows.clear();
 
-  /// One line per row, biggest first.
   String table({int top = 12}) {
     final sorted = rows.entries.toList()..sort((a, b) => b.value.bytes.compareTo(a.value.bytes));
     final out = StringBuffer('  messages $messages, bytes ${_kb(bytes)}\n');
@@ -68,7 +56,6 @@ class TrafficMeter {
   }
 }
 
-/// [DshCarrier] decorator recording every call and stream frame in [meter].
 class MeteredCarrier extends DshCarrier {
   MeteredCarrier(this.inner, this.meter);
 
@@ -100,7 +87,6 @@ class MeteredCarrier extends DshCarrier {
     try {
       result = await inner.call(endpoint, args, timeout: timeout);
     } on Object {
-      // Failed before it reached the Host (no tunnel): nothing was relayed.
       meter.record('call $endpoint', messages: 0);
       rethrow;
     }
@@ -138,7 +124,6 @@ class _MeteredLink implements DshMuxLink {
         switch (frame['type']) {
           case 'item':
             final value = frame['value'];
-            // Follow items by kind: snapshot, durable event or streamed token.
             final kind = endpoint == 'session/follow' && value is Map ? ':${value['type']}' : '';
             _meter.record(
               'item $endpoint$kind',

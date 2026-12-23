@@ -1,5 +1,3 @@
-// Real default N-API reader, with the existing always-foreground host carrier.
-// Custom reader and durable-journal boundaries below are explicit fixtures.
 import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { BoundaryCoordinator } from '../../ohos/lifecycle/coordinator.mjs';

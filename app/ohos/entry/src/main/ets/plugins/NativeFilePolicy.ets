@@ -1,4 +1,3 @@
-// Public OH SDK. Target compiler and device results belong to the integration report.
 import uri from '@ohos.uri';
 import { Any } from '@ohos/flutter_ohos';
 
@@ -35,7 +34,6 @@ export class NativeFileBudget {
   }
 
   chunkSize(handle: string): number {
-    // A one-byte probe also detects growth or a dishonest provider at the exact limit.
     return Math.min(64 * 1024, this.maxBytes - (this.counts.get(handle) ?? 0) + 1,
       this.maxTotalBytes - this.total + 1);
   }
@@ -92,8 +90,6 @@ export function nativeFileUris(values: string[], maxFiles: number): string[] {
           parsed.path.length < 2 || parsed.query.length > 0 || parsed.fragment.length > 0) {
         throw new Error('invalid URI');
       }
-      // Check the original path too: a URI parser may normalize encoded dot
-      // segments before exposing parsed.path.
       const segments = value.substring(value.indexOf('/', 7)).split('/');
       for (const part of segments) {
         const decoded = decodeURIComponent(part);

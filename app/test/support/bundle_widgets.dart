@@ -1,6 +1,3 @@
-// `bundle.dart` for files that use the widget binding. The binding outlives
-// the file here, so what one file left on it is put back before the next.
-
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -24,10 +21,6 @@ void _freshBinding() {
   imageCache.clearLiveImages();
 }
 
-/// The binding answers every HTTP request with 400 from the moment it exists.
-/// A file on its own got that only after its first widget test; its plain
-/// tests before then reached their local servers. Here the binding is already
-/// there, so the 400s are kept to widget tests.
 class _WidgetTestHttp extends HttpOverrides {
   _WidgetTestHttp(this.refusing);
 

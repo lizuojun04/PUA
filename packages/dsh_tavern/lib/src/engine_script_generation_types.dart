@@ -5,7 +5,6 @@ class _ScriptGenerationNeeds {
   final bool history, card, worldInfo;
 }
 
-/// Root intents, not a before/after JSON diff or an expression to evaluate again.
 class _ScriptRuntimeIntentMap extends MapBase<String, Object?> {
   _ScriptRuntimeIntentMap(Map<String, Object?> initial) : _values = _runtimeCopy(initial);
   final Map<String, Object?> _values;

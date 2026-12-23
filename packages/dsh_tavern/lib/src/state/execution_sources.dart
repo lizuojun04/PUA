@@ -1,6 +1,5 @@
 part of 'state_engine.dart';
 
-/// A branch-consumption domain, independent of content version and raw ids.
 enum StateExecutionSourceKind { legacy, pack }
 
 final class StateExecutionSource {
@@ -42,7 +41,6 @@ final class StateExecutionSource {
   int get hashCode => Object.hash(kind, installedPackId, bindingId, onceEpoch);
 }
 
-/// The complete original rule list is retained for ids, occurrence and slots.
 final class StateRuleSource {
   StateRuleSource({
     required this.source,
@@ -107,7 +105,6 @@ final class CardEventHandlerRef {
   int get hashCode => Object.hash(source, localId);
 }
 
-/// A detached view of the selected branch. Only a requested source is checked.
 final class StatePackWorldInfoSnapshot {
   StatePackWorldInfoSnapshot({required bool exists, Object? raw}) : _runtime = _PackRuntime(exists: exists, raw: raw);
   final _PackRuntime _runtime;
@@ -122,7 +119,6 @@ final class StatePackWorldInfoSnapshot {
   }
 }
 
-/// Actual changes to the WI child of each source, never an entire pack carrier.
 final class StatePackWorldInfoDelta {
   StatePackWorldInfoDelta(Map<StateExecutionSource, Map<String, Object?>> replacements)
     : _replacements = Map.unmodifiable({
@@ -132,8 +128,6 @@ final class StatePackWorldInfoDelta {
   bool get isEmpty => _replacements.isEmpty;
 }
 
-/// Called at the actual adoption boundary after the caller's source/CAS check.
-/// Same-epoch rule/event ledgers and all other bindings remain in the candidate.
 ({bool exists, Object? raw, List<Map<String, Object?>> issues}) mergeStatePackWorldInfo({
   required bool exists,
   Object? raw,
@@ -142,8 +136,6 @@ final class StatePackWorldInfoDelta {
 
 enum _PackDomain { rules, events, worldInfo }
 
-/// A single detached candidate shared by the state and event settlement.
-/// Validation is deferred until a pack domain is actually read or consumed.
 class _PackRuntime {
   _PackRuntime({required bool exists, Object? raw})
     : exists = exists,
@@ -204,7 +196,6 @@ class _PackRuntime {
       );
     }
     if (row['onceEpoch'] != source.onceEpoch) {
-      // An explicit newer epoch starts fresh only when an action is accepted.
       return (row: null, issues: []);
     }
     final key = domain.name;

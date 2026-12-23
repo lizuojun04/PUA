@@ -1,10 +1,3 @@
-// A plugin's configuration as a native page (docs/design/plugin-config.md):
-// every field its Config declares, drawn by the schema form engine. Live
-// fields take effect as they change; the others wait for 保存, which reloads
-// the plugin with progress, and a failed reload can be retried, put back or
-// dropped. Long forms fold their groups and their plumbing (「高级」) and get
-// a search; a plugin that ships its own web page keeps a way there.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show PluginBundle;
@@ -40,7 +33,6 @@ import 'plugin_config_entries.dart' show pluginConfigNamedByBundle, pluginConfig
 import 'plugin_config_layout.dart';
 import 'plugin_config_save_bar.dart';
 
-/// A plugin form's fields read and write [PluginConfigController].
 class PluginConfigSource extends SchemaFormSource {
   const PluginConfigSource(this.ns);
 
@@ -70,27 +62,19 @@ class PluginConfigSource extends SchemaFormSource {
   int get hashCode => ns.hashCode;
 }
 
-/// A search shows once a form has this many fields.
 const pluginConfigSearchFrom = 8;
 
-/// Titled groups fold once a form has this many fields.
 const pluginConfigFoldFrom = 12;
 
-/// The bundle that brings entry [ns], if listed.
 PluginBundle? pluginConfigBundleOf(List<PluginBundle>? bundles, String ns) =>
     bundles?.where((b) => b.rows.any((r) => r.rowId == ns)).firstOrNull;
 
-/// Where [ns]'s own page is in DSH Web: its bundle's card on the Plugins
-/// page (titles in every language, then the package name).
 DshWebTarget pluginConfigWebTarget(String ns, {required String title, List<PluginBundle>? bundles}) {
   final bundle = pluginConfigBundleOf(bundles, ns);
   if (bundle == null) return DshWebTarget(pluginItem: [title, ns]);
   return DshWebTarget(pluginItem: [...?bundle.meta?.title?.all, bundle.name]);
 }
 
-/// Which choice rows of [layout] draw as capsules now (an unset optional
-/// choice is a picker row instead), as the cards' shared capsule layout
-/// reads them.
 String _capsules(PluginConfigLayout layout, EngineSettings settings) {
   final choices = _choicesOf[layout] ??= [
     for (final section in layout.sections)
@@ -104,18 +88,11 @@ String _capsules(PluginConfigLayout layout, EngineSettings settings) {
   ].join();
 }
 
-/// The choice fields of a layout (it is one schema's).
 final _choicesOf = Expando<List<SchemaFieldSpec>>('pluginConfigChoices');
 
-/// Held edits that leaving drops: the back gesture asks first.
 bool _dirtyOf(PluginConfigState? state, String ns) =>
     (state?.hasDraft(ns) ?? false) && !(state?.isApplying(ns) ?? false);
 
-/// What the page draws besides its rows and the save bar, compared to decide
-/// whether it draws again: the form and its entry, the plugin list's answer,
-/// whether the form can be written, which choices are capsules. A value, a
-/// held edit or a live write in flight is redrawn by its own row
-/// ([SchemaFieldTile]) and the save bar.
 @immutable
 class _PageFrame {
   _PageFrame(this.async, String ns, {required String query}) : _key = _keyOf(async, ns, query);
@@ -137,7 +114,6 @@ class _PageFrame {
       state.writable,
       state.local,
       state.hostLabel,
-      // 「在网页版设置」 is shut while a save or a live write is on its way.
       state.isApplying(ns),
       state.pending[ns]?.isNotEmpty ?? false,
       if (form != null && settings != null) ...[
@@ -158,7 +134,6 @@ class _PageFrame {
 class PluginConfigPage extends ConsumerStatefulWidget {
   const PluginConfigPage({super.key, required this.ns, this.title});
 
-  /// The plugin entry's profile id (its settings namespace).
   final String ns;
   final String? title;
 
@@ -173,12 +148,9 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
   late final PluginConfigController _controller;
   String _query = '';
 
-  /// The form's cards and what they were built from: kept while that stays
-  /// the same, so the page drawing again leaves the rows alone.
   List<Object?>? _groupsKey;
   List<Widget> _groups = const [];
 
-  /// The page opened before its form was there; the form has been drawn.
   bool _formLate = false;
   bool _formShown = false;
 
@@ -188,8 +160,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
   void initState() {
     super.initState();
     _controller = ref.read(pluginConfigProvider.notifier);
-    // A Host that serves forms one entry at a time: read this one now, and
-    // again once the entry list arrives.
     ref.listenManual(pluginConfigProvider, (_, next) {
       final state = next.value;
       if (state != null && state.lazy && state[ns] == null && !state.loadErrors.containsKey(ns)) {
@@ -205,7 +175,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
 
   @override
   void dispose() {
-    // Left with 放弃: the held edits go too (a save in flight carries on).
     final controller = _controller;
     final ns = this.ns;
     scheduleMicrotask(() => controller.discardIfIdle(ns));
@@ -216,7 +185,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
 
   String _title(List<PluginBundle>? bundles, PluginConfigState? state) {
     if (widget.title case final title?) return title;
-    // When the Host reports bundle ownership, use the shared bundle-based title.
     if (pluginConfigNamedByBundle(state, ns)) return pluginConfigTitle(ns, bundles, state: state, l10n: context.l10n);
     final locale = AppLocale.current.languageCode;
     if (pluginConfigBundleOf(bundles, ns) case final bundle?) {
@@ -227,8 +195,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
     return namespaceTitles[ns] ?? humanizeKey(ns);
   }
 
-  /// Why there is no form: the Host's reason for an entry it lists, else the
-  /// plugin is not running.
   Widget _unavailable(BuildContext context, PluginConfigEntry? entry) {
     final l10n = context.l10n;
     return switch ((entry?.state, entry?.reason)) {
@@ -242,8 +208,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
     };
   }
 
-  /// The plugin ships a settings page of its own in DSH Web (it said so, or
-  /// the web client reported it in a config slot).
   bool _hasWebPage(PluginConfigForm form, List<PluginBundle>? bundles) {
     if (form.prefersOwnPage) return true;
     final owner = pluginConfigBundleOf(bundles, ns);
@@ -257,16 +221,9 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
     ].any((o) => o.package == owner.name && (o.slot != Slots.rowConfig || o.cell.endsWith('#$ns')));
   }
 
-  /// A save is reloading the plugin, or a live write is on its way.
   bool _busy(PluginConfigState? state) =>
       state != null && (state.isApplying(ns) || (state.pending[ns]?.isNotEmpty ?? false));
 
-  /// Off to DSH Web, which edits the same configuration through its own
-  /// page. Not while [_busy]: it would land on a plugin in the middle of its
-  /// reload. Held edits go first, when the person says so: kept, a later 保存
-  /// would write them over what was set there. A row of the form that names
-  /// only this entry ([target], 「在网页版编辑此项」) lands on the plugin's own
-  /// card too.
   Future<void> _openWeb(String title, List<PluginBundle>? bundles, [DshWebTarget? target]) async {
     final state = ref.read(pluginConfigProvider).value;
     if (_busy(state)) {
@@ -285,7 +242,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
     );
   }
 
-  /// 「放弃修改？」, as when leaving the page with held edits.
   Future<bool> _confirmDiscard() async {
     final l10n = context.l10n;
     final colors = DshColors.of(context);
@@ -327,8 +283,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
     if (ok == true) await _controller.resetAll(ns);
   }
 
-  /// The form's cards: built again only when [layout], the folding, the
-  /// schema, the lock or the capsule rows change.
   List<Widget> _groupsOf(PluginConfigLayout layout, EngineSettings settings, {required bool fold}) {
     final key = [ns, layout, fold, settings[ns]?.schema, settings.isLocked(ns), _capsules(layout, settings)];
     if (_groupsKey case final previous? when listEquals(previous, key)) return _groups;
@@ -400,9 +354,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
             const FeatureLoading()
           else if (state == null)
             const FeatureOffline()
-          // DSH's core, the App's own rows, anything not a chosen bundle's:
-          // never drawn or written here; nor anything while the plugin list
-          // is not the Host's confirmed answer (PluginConfigScope).
           else if (!state.isPlugin(ns))
             switch (state.scope.status) {
               PluginScopeStatus.pending => const FeatureLoading(),
@@ -432,8 +383,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
       );
     }
 
-    // A form read after the page opened (a Host that serves forms one at a
-    // time) is drawn once the page has slid in, not in the middle of it.
     if (!_formShown) {
       if (_formLate) {
         return AppPage.list(
@@ -449,7 +398,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
     final layout = cachedPluginConfigLayout(form, copy: copy, query: _query);
     final searching = _query.trim().isNotEmpty;
     final web = _hasWebPage(form, bundles);
-    // What the Host keeps as the person's own (held edits are 放弃's).
     final userSet = form.view.user?.isNotEmpty ?? false;
 
     Widget webCard() => SettingsSection(
@@ -465,8 +413,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
       ],
     );
 
-    // A long form folds its titled groups (the untitled top stays open),
-    // unless its schema folds groups of its own.
     final titled = layout.sections.where((s) => s.title != null).length;
     final foldGroups = !searching && !layout.authored && layout.fieldCount >= pluginConfigFoldFrom && titled >= 2;
     final groups = _groupsOf(layout, settings, fold: foldGroups);
@@ -478,7 +424,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
       children: [
         if (!state.writable)
           Padding(padding: const EdgeInsets.only(bottom: 16), child: FeatureNote(l10n.engineSettingsReadOnly))
-        // Host declared this entry read-only in its list (e.g. fixed by overlay).
         else if (state.entries[ns] case final entry? when entry.readOnly)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -538,7 +483,6 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
         isDirty: () => _dirty.value,
         child: Stack(
           children: [
-            // The form's own ways to DSH Web (「在网页版编辑此项」) go the page's way.
             DshWebOpenScope(onOpen: (target) => unawaited(_openWeb(title, bundles, target)), child: page),
             _SaveBarSlot(ns: ns, controller: _controller),
           ],
@@ -548,12 +492,9 @@ class _PluginConfigPageState extends ConsumerState<PluginConfigPage> {
   }
 }
 
-/// The held edits and the save of [ns] the bar shows.
 ({int changes, PluginConfigJob? job}) _barOf(AsyncValue<PluginConfigState?> async, String ns) =>
     (changes: async.value?.draftOf(ns).length ?? 0, job: async.value?.jobOf(ns));
 
-/// Room at the end of the page while the save bar shows, so nothing hides
-/// under it.
 class _SaveBarRoom extends ConsumerWidget {
   const _SaveBarRoom({required this.ns});
 
@@ -571,9 +512,6 @@ class _SaveBarRoom extends ConsumerWidget {
   }
 }
 
-/// The save bar at the page's foot, above the keyboard. It watches the held
-/// edits and the save itself: an edit redraws the bar, not the page, and
-/// neither does the keyboard sliding in.
 class _SaveBarSlot extends ConsumerWidget {
   const _SaveBarSlot({required this.ns, required this.controller});
 
@@ -615,9 +553,6 @@ class _SaveBarSlot extends ConsumerWidget {
   }
 }
 
-/// What a page shows while it is still sliding in (its route's entrance):
-/// the loading line, then [onEntered] once the page is in place — after this
-/// frame when it already is.
 class _AfterEntrance extends StatefulWidget {
   const _AfterEntrance({required this.onEntered});
 

@@ -138,16 +138,14 @@ void main() {
       List<String> names() => container.read(installedPluginsProvider).value!.map((b) => b.name).toList();
       List<Object?> removed() => carrier.argsOf('pluginManager/removeBundle').map((a) => a['name']).toList();
       if (invalid) {
-        // The second request is refused; the first keeps its window and 撤销.
         expect(names(), ['second']);
         expect(removed(), isEmpty);
       } else {
-        // The first lost its notice, so it went to the Host at once.
         expect(removed(), ['first']);
         expect(names(), isEmpty);
         final text = (tester.widget<SnackBar>(find.byType(SnackBar)).content as Text).data!;
         expect(text, '已卸载「second」');
-        oldUndo(); // The first was sent: its old 撤销 does nothing.
+        oldUndo();
         await tester.pump();
         expect(removed(), ['first']);
         expect(names(), isEmpty);
@@ -296,7 +294,7 @@ void main() {
         final text = (tester.widget<SnackBar>(find.byType(SnackBar)).content as Text).data!;
         expect(text, '已卸载「third」');
         expect(snackBarOnTop(tester, text), isTrue);
-        oldUndo(); // second was sent when third took the window.
+        oldUndo();
         await tester.pump();
         expect(find.widgetWithText(SnackBarAction, '撤销'), findsOneWidget);
         await tester.tap(find.widgetWithText(SnackBarAction, '撤销'));
@@ -318,9 +316,6 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         if (next == 'host') {
-          // Same Host, new connection: second was dropped before sending and
-          // its row is back, so the page says it was not uninstalled. A's
-          // result is not shown on the new connection.
           expect(find.text('没能卸载'), findsOneWidget);
           expect(find.widgetWithText(SnackBarAction, '撤销'), findsNothing);
         } else {

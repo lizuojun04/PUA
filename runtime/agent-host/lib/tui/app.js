@@ -69,8 +69,6 @@ export class App {
     return link;
   }
   call(op, data = {}, onProgress) {
-    // The channel editor uses 'key' for an API secret. Only session-scoped
-    // methods accept the active session key.
     const scoped =
       [
         'submit',
@@ -88,7 +86,7 @@ export class App {
         'inventory',
         'commands',
         'put-file',
-        'init', 'account', 'review', 'goal', 'mcp-reconnect', 'mcp-toggle',
+        'init', 'account', 'goal', 'mcp-reconnect', 'mcp-toggle',
         'subagent-history', 'subagent-stop', 'task-output', 'task-stop',
         'instruction-file',
         'instruction-file-save',
@@ -241,8 +239,6 @@ export class App {
     await refreshCatalog(this, this.link, this.agents);
   }
   async snapshot(link) {
-    // A warm host can already know Codex while a newly added ACP entry has
-    // never been probed. Only scan the missing entries.
     const result = await link.call({ op: 'list', only: [] });
     const only = result.backends.filter((b) => b.unknown).map((b) => b.id);
     return only.length ? link.call({ op: 'list', only, wsl: false }) : result;
@@ -267,7 +263,6 @@ export class App {
       }
       delete target.key;
     }
-    // Serialize reattachment with navigation, but keep the UI usable during discovery.
     await this.run(async () => {
       try {
         await this.open(target);
@@ -476,10 +471,8 @@ export class App {
           this.ui.send({ rows: [] });
           this.showRecent();
         }
-        // Replace local echoes and paint the canonical rows in the same frame.
         const before = this.log.firstPrompt;
         const edits = this.log.apply(frame);
-        // Replayed settings can predate the attached process's live configuration.
         if (initial && this.caps?.effort) this.log.metrics.effort = this.caps.effort.current;
         if (!before && this.log.firstPrompt) this.showRecent();
         this.header(edits);
@@ -535,8 +528,6 @@ export class App {
     const pending = this.images.get(draft);
     const selected = imageIds ? imageIds.map(id => pending?.find(img => img.id === id)) : pending;
     if (selected?.some(img => !img)) throw Error('Attachment missing. Paste the image again.');
-    // The adapter can start long after the Host accepts an input. Keep an
-    // ephemeral echo until the matching user.message owns its transcript row.
     const clientMessageId = randomUUID();
     const { outbox } = this.log;
     outbox.set(clientMessageId, {
@@ -634,8 +625,6 @@ export class App {
       return;
     }
     if (this.working) {
-      // A streamed reply can reach the pane before the submission receipt.
-      // Finish updating the old draft before following the latest selection.
       if (event.action === 'recent' && !this.ui.active) {
         this.nextSession = event;
         return;

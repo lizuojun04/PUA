@@ -1,8 +1,3 @@
-// Desktop chrome craftsmanship: unclipped 256px DrawerFilterBar in zh/en,
-// stuck DSH skeleton recovery on live startup / stale workspaces / hasDsh transitions,
-// DesktopTitleBar Windows 11 close hover/press + search pill + double-click maximize,
-// and DesktopSidebar dividers + refined DesktopAgentSwitcher in open (256px) and folded (68px) states.
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -228,7 +223,6 @@ void main() {
           previous = chipRect;
         }
 
-        // Clicking the last chip (unread / 未读) selects it cleanly.
         final container = ProviderScope.containerOf(tester.element(find.byType(DesktopSidebar)));
         await tester.tap(find.byKey(const ValueKey('drawer-filter-unread')));
         await _settle(tester, 8);
@@ -285,10 +279,8 @@ void main() {
         );
         await _settle(tester, 6);
 
-        // While session/list is in flight, the skeleton placeholder is visible.
         expect(find.bySemanticsLabel('正在加载对话'), findsOneWidget);
 
-        // Host confirms 0 conversations (and workspace/follow still has no baseline).
         listCompleter.complete(const []);
         await _settle(tester, 15);
 
@@ -376,12 +368,10 @@ void main() {
         );
         await _settle(tester, 15);
 
-        // Agents-only host must never query DSH session/list and must not show skeleton.
         expect(agentsCarrier.listCalls, 0);
         expect(find.bySemanticsLabel('正在加载对话'), findsNothing);
         expect(find.text('还没有能继续的会话'), findsOneWidget);
 
-        // Upgrading to a live DSH client on the same HostRef settles cleanly to empty state.
         final container = ProviderScope.containerOf(tester.element(find.byType(DrawerSessionList)));
         container.read(connProvider.notifier).set(AsyncData(dshConn));
         await _settle(tester, 20);
@@ -418,7 +408,6 @@ void main() {
       );
       await _settle(tester, 10);
 
-      // Search pill: 0.5px hairline border, hover border, click cursor.
       final searchHover = tester.widget<DesktopHover>(find.byKey(const ValueKey('desktop-title-search')));
       expect(searchHover.border?.width, 0.5);
       expect(searchHover.hoverBorder, isNotNull);
@@ -427,7 +416,6 @@ void main() {
       await tester.pump();
       expect(searchTapped, 1);
 
-      // Close button hover -> #E81123 fill + pure white glyph.
       final closeFinder = find.byKey(const ValueKey('desktop-window-close'));
       final closeCenter = tester.getCenter(closeFinder);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -451,7 +439,6 @@ void main() {
       final hoverPixel = await tester.runAsync(() => _centerPixelOf(hoveredPaint.painter!, const Size(46, 40)));
       expect(hoverPixel, Colors.white);
 
-      // Close button pressed -> #C42B1C fill + pure white glyph.
       await mouse.down(closeCenter);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 160));
@@ -466,7 +453,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 160));
       expect(window.calls, contains('close'));
 
-      // Minimize hover -> neutral translucent fill (never red).
       final minFinder = find.byKey(const ValueKey('desktop-window-minimize'));
       await mouse.moveTo(tester.getCenter(minFinder));
       await tester.pump();
@@ -475,7 +461,6 @@ void main() {
       expect(minColor.a, greaterThan(0));
       expect(minColor, isNot(const Color(0xFFE81123)));
 
-      // Double-clicking the empty draggable title-bar area toggles maximize/restore.
       final dragArea = find.byKey(const ValueKey('desktop-title-drag-area'));
       final emptyPoint = Offset(160, tester.getCenter(dragArea).dy);
       await tester.tapAt(emptyPoint);
@@ -514,7 +499,6 @@ void main() {
         );
         await _settle(tester);
 
-        // Open 256px: all three 0.5px dividers present.
         for (final key in const [
           ValueKey('desktop-sidebar-nav-divider'),
           ValueKey('desktop-sidebar-switcher-divider'),
@@ -525,7 +509,6 @@ void main() {
           expect(tester.getSize(divider).height, closeTo(0.5, 0.01));
         }
 
-        // Agent selection uses the same quiet fill as the navigation rows.
         final claudeHover = tester.widget<DesktopHover>(
           find.descendant(
             of: find.byKey(const ValueKey('desktop-agent-row-claude')),
@@ -540,7 +523,6 @@ void main() {
         expect(current.border?.width, 0.5);
         expect(claudeHover.cursor, SystemMouseCursors.click);
 
-        // Fold to 68px and verify zero overflow + cleanly constrained dividers.
         final container = ProviderScope.containerOf(tester.element(find.byType(DesktopSidebar)));
         await container.read(desktopLayoutProvider.notifier).setFolded(true);
         await _settle(tester, 35);
@@ -552,7 +534,6 @@ void main() {
           expect(rect.right, lessThanOrEqualTo(foldedRect.right));
         }
 
-        // Unfold back to 256px cleanly.
         await container.read(desktopLayoutProvider.notifier).setFolded(false);
         await _settle(tester, 35);
         expect(tester.getRect(find.byType(DesktopSidebar)).width, closeTo(256.0, 0.5));
@@ -590,7 +571,6 @@ void main() {
       expect(openFeatures.bottom, lessThanOrEqualTo(openSidebar.bottom));
       expect(openFeatures.center.dy, closeTo(openSettings.center.dy, 0.5));
 
-      // Fold to 68px: features stacks cleanly above settings on the icon axis with zero overflow.
       final container = ProviderScope.containerOf(tester.element(sidebarFinder));
       await container.read(desktopLayoutProvider.notifier).setFolded(true);
       await _settle(tester, 35);
@@ -606,7 +586,6 @@ void main() {
       expect(foldedFeatures.center.dx, closeTo(foldedSettings.center.dx, 0.5));
       expect(foldedFeatures.center.dx, closeTo(foldedSidebar.left + DesktopSidebar.iconCentre, 0.5));
 
-      // Unfold back to 256px without any layout exceptions during transition.
       await container.read(desktopLayoutProvider.notifier).setFolded(false);
       await _settle(tester, 35);
       expect(tester.getRect(sidebarFinder).width, closeTo(256.0, 0.5));

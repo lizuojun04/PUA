@@ -1,7 +1,3 @@
-// Actual unmodified 0.3 SystemPrompt/Cordis/scope services. The recall proof
-// callback is a controlled boundary here; coordinator ownership is tested in
-// companion-recall.test.mjs and full model admission in the engine suites.
-// Run only against a separately verified prefix; no model or network is used.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -72,8 +68,6 @@ integration('actual 0.3 complete prompts override waterfall recall and require t
   const assembled = await f.ctx.systemPrompt.assemble(f.context);
   assert.deepEqual(assembled.sections.map(value => value.name), ['test:complete']);
   assert.equal(f.render(assembled), 'COMPLETE_ONLY');
-  // This suite establishes the upstream override. It does not claim that a
-  // model request was admitted; the retained loop verifyAssembly must reject.
 });
 
 integration('actual 0.3 full-context disposal and recall replacement stop presentation from its old owner', async (t) => {

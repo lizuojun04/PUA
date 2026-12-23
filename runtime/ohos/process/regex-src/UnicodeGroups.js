@@ -1,10 +1,7 @@
-// OHOS rg adapter for the Unicode 16 tables in re2js 1.3.3.
-// Word follows Rust regex: Alphabetic + Mark + Nd + Pc + Join_Control.
 import { UnicodeTables } from './UnicodeTables'
 import { Unicode } from './Unicode'
 
 const wordTables = ['L', 'Nl', 'M', 'Nd', 'Pc'].map(name => UnicodeTables.CATEGORIES.get(name))
-// The Alphabetic supplement outside L/Nl/M consists of enclosed Latin letters.
 const wordExtra = [[0x200c, 0x200d], [0x24b6, 0x24e9], [0x1f130, 0x1f149], [0x1f150, 0x1f169], [0x1f170, 0x1f189]]
 const space = [9, 13, 32, 32, 0x85, 0x85, 0xa0, 0xa0, 0x1680, 0x1680, 0x2000, 0x200a, 0x2028, 0x2029, 0x202f, 0x202f, 0x205f, 0x205f, 0x3000, 0x3000]
 

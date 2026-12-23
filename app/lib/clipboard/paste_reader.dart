@@ -13,12 +13,9 @@ class PasteResult {
   final PasteStatus status;
   final String? text;
 
-  /// The native window already put up a toast saying what happened.
   final bool shown;
 }
 
-/// What to say about a read that brought no text: nothing when it was backed
-/// out of, or when the native toast has said it already.
 String? pasteFailureText(PasteResult result) {
   if (result.shown) return null;
   return switch (result.status) {
@@ -30,15 +27,11 @@ String? pasteFailureText(PasteResult result) {
   };
 }
 
-/// Keep this operation with the target field; cancel it when that target is
-/// disposed/replaced. A late native reply cannot deliver text to a cancelled read.
 class PasteRead {
   PasteRead._(this.result, this.cancel);
   final Future<PasteResult> result;
   final void Function() cancel;
 
-  /// [result], with the native window closed behind it. On a text result too:
-  /// that only tidies up, it never reads again.
   Future<PasteResult> finish() async {
     try {
       return await result;
@@ -54,8 +47,6 @@ final pasteReaderProvider = Provider<PasteReader>((ref) {
   return reader;
 });
 
-/// OH opens a genuine native PasteButton. Calling begin() does not authorize a
-/// clipboard read. Other platforms retain Flutter's existing clipboard API.
 class PasteReader {
   PasteReader({required this.ohos});
   final bool ohos;

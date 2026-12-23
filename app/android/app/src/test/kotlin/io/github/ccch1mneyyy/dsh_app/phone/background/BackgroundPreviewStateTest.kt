@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Production preview ownership and rate policy; does not simulate Android Images or Binder. */
 class BackgroundPreviewStateTest {
     private fun raw(value: Byte) = BackgroundPreviewState.RawFrame(1, 1, byteArrayOf(value, 0, 0, -1))
 
@@ -69,7 +68,7 @@ class BackgroundPreviewStateTest {
         val displayed = state.snapshot()
         for (time in listOf(200L, 400L, 600L)) {
             state.readerChanged()
-            assertSame(displayed, state.snapshot()) // No intermediate waiting flash.
+            assertSame(displayed, state.snapshot())
             state.captured(raw(9))
             val next = state.begin(time)!!
             assertFalse(state.changed(next, intArrayOf(1, 2, 3), 3, 1))
@@ -118,7 +117,6 @@ class BackgroundPreviewStateTest {
             state.publish(first, frame(1), 0); state.finish(first)
             state.captured(raw(9))
             val encoding = state.begin(200)!!
-            // Real capture can throw at ImageReader allocation before readerChanged is reached.
             state.observationUnavailable(reason)
             val cleared = state.snapshot()
             assertEquals(if (reason == null) "waiting" else "unavailable", cleared.state)
@@ -126,11 +124,11 @@ class BackgroundPreviewStateTest {
             assertFalse(state.current(encoding))
             state.publish(encoding, frame(2), 200)
             assertSame(cleared, state.snapshot())
-            assertNull(state.begin(400)) // Invalidating a ticket does not finish its physical work.
+            assertNull(state.begin(400))
             state.finish(encoding)
             val recovery = state.begin(400)!!
             assertNull(recovery.candidate)
-            state.finish(encoding) // An old completion must not release the new worker's slot.
+            state.finish(encoding)
             assertTrue(state.current(recovery))
             assertNull(state.begin(600))
             state.publish(recovery, frame(3), 400); state.finish(recovery)
@@ -217,7 +215,7 @@ class BackgroundPreviewStateTest {
     @Test fun slowEncodeCannotCauseCloselySpacedPublishedFrames() {
         val state = BackgroundPreviewState(); state.configure(true)
         val first = state.begin(0)!!
-        assertNull(state.begin(200)) // One physical encoder, regardless of elapsed time.
+        assertNull(state.begin(200))
         state.publish(first, frame(1), 195); state.finish(first)
         assertNull(state.begin(200))
         assertNull(state.begin(394))

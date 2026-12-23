@@ -1,5 +1,3 @@
-// Real Dart product module bodies. Flutter/channel/provider boundaries are
-// explicit in prepare-host.py; local HTTP below is real dart:io, with no API.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

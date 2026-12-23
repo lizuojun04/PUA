@@ -8,7 +8,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// This non-widget regression exercises the real loopback HTTP transport.
 class _LoopbackBinding extends AutomatedTestWidgetsFlutterBinding {
   @override
   bool get overrideHttpClient => false;
@@ -16,7 +15,6 @@ class _LoopbackBinding extends AutomatedTestWidgetsFlutterBinding {
 
 void main() {
   _LoopbackBinding();
-  // The last: a legal Windows name too long for an Android file name (262 UTF-8 bytes).
   for (final name in ['.version', '.version ', 'report.txt', '${'文' * 86}.txt']) {
     test('remote cache preserves $name body, version refresh and outgoing name', () async {
       final cache = await Directory.systemTemp.createTemp('artifact-cache-name-');

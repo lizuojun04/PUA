@@ -23,8 +23,6 @@ with tarfile.open(a.source_archive) as t:t.extractall(out,filter='data')
 src=out/'tinyemu-2019-12-21'
 skipped=[]
 for patch in sorted((HERE/'patches').glob('*.patch')):
- # Fatal/SIGPIPE counterfactual: RAM retirement and event waiting depend on
- # the fatal guard, and startup-close debt is based on that event-wait layer.
  if a.host_baseline and patch.name.startswith(('0012','0013','0017','0023','0024')):
   skipped.append(patch.name);continue
  run(['patch','-d',src,'-p1','-i',patch],patch.stem)
@@ -40,8 +38,6 @@ for name in ['embed-fatal','embed-ram','fs_export','binding']:
  run([a.cc,*flags,*napi,'-std=c11','-Wall','-Wextra',*(['-Wno-unused-parameter'] if name=='fs_export' else []),'-Werror','-c',HERE/(name+'.c'),'-o',obj],'compile-'+name)
 baseline_bridge=None
 if a.host_baseline:
- # This explicitly test-only bridge keeps the current NAPI binding loadable
- # against the old controlled ABI. It does not test event-driven waiting.
  baseline_bridge=HERE.parents[3]/'tooling/ohos/research/tinyemu-native/baseline-entry.c'
  obj=out/'baseline-entry.o';objects.append(obj)
  run([a.cc,*flags,'-std=c11','-Wall','-Wextra','-Werror','-c',baseline_bridge,'-o',obj],'compile-baseline-entry')

@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Generates wire types from schema/*.schema.json and public SDK declarations
-// from scripts/types/index.d.ts.in and lib/caps.js. Run after those inputs change:
-//
-//   node scripts/gen-types.mjs           write schema, index, testing and check declarations
-//   node scripts/gen-types.mjs --check   exit 1 if any output is out of date
-//
-// Handles the JSON Schema subset these files use: $ref (local and
-// cross-file), const, enum, anyOf / oneOf, type (incl. arrays), properties /
-// required / additionalProperties, items, and the `allOf: [{if: {properties:
-// {type: {const}}}, then}]` pattern that view.schema.json uses to switch on a
-// component's `type` (emitted as a discriminated union).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,7 +7,6 @@ import { DEFAULT_FALLBACKS } from '../lib/caps.js'
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
 
-/** File -> type-name prefix and the name of its root type. */
 const FILES = {
   'view.schema.json': { prefix: 'View', rootName: 'View' },
   'manifest.schema.json': { prefix: 'Manifest', rootName: 'Manifest' },
@@ -53,7 +41,6 @@ const comment = (text, indent) => {
   return `${indent}/**\n${lines.map((l) => `${indent} * ${l.replaceAll('*/', '*\\/')}`).join('\n')}\n${indent} */\n`
 }
 
-/** The `type` discriminator values a node schema switches on, if it uses allOf/if/then. */
 function discriminated(schema) {
   if (!Array.isArray(schema.allOf) || schema.properties?.type?.enum === undefined) return undefined
   const thens = new Map()
@@ -139,7 +126,6 @@ function emitDef(file, name, schema, out) {
     return
   }
   const body = ts(schema, file)
-  // An interface only for a single object literal (not a union of them).
   const single = body.startsWith('{\n') && body.endsWith('\n}') && !/^\} \|/m.test(body)
   if (single) out.push(`${comment(schema.description, '')}export interface ${name} ${body}\n`)
   else out.push(`${comment(schema.description, '')}export type ${name} = ${body}\n`)
@@ -167,8 +153,6 @@ function generate() {
   return out.join('\n')
 }
 
-// The public service/builder declarations have a source template too. This keeps
-// these declarations generated while schema remains the source of wire shapes.
 const controlBuilders = schemas['view.schema.json']['x-pua']?.controlBuilders ?? []
 const builderDeclarations = controlBuilders.map(name => {
   if (typeof name !== 'string' || !IDENT.test(name)) throw new Error('invalid control builder name')

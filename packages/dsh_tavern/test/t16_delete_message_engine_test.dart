@@ -31,8 +31,6 @@ void main() {
       }),
     );
     final chat = await h.engine.createChat(character.id);
-    // Card fields are prepared again each turn; remove the initialization
-    // macros after they have established the greeting's own snapshot.
     await h.engine.updateCharacterFields(character.id, {'first_mes': 'G'});
     await h.engine.setSettings({
       'globalRegexScripts': [
@@ -346,8 +344,6 @@ void main() {
         expect(jsonDecode(saved['full_json'] as String), physical);
       });
       expect(await h.engine.undoDeleteFrom(chat, token), isTrue);
-      // Permanent reparenting invalidates the old token's saved parent and
-      // selection. Undo restores visibility, not the removed message edge.
       expect((await h.engine.path(chat)).single.nodeId, greeting.nodeId);
       await h.engine.selectSibling(chat, child.nodeId, 0);
       expect((await h.engine.path(chat)).map((node) => node.nodeId), [greeting.nodeId, child.nodeId]);

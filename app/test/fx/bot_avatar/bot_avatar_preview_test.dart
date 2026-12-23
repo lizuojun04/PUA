@@ -1,7 +1,5 @@
 // Portions derived from Libraries.dev Bot avatars (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// Renders preview frames when asked:
-//   flutter test test/fx/bot_avatar/bot_avatar_preview_test.dart --dart-define=FX_PREVIEW_OUT=<dir>
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -31,7 +29,6 @@ Future<void> _png(ui.Image img, String name) async {
   File('$out/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
 }
 
-/* one frame of a look and pose on a backdrop, straight through the painter */
 Future<ui.Image> _frame(BotAvatarLook look, BotAvatarPose pose, BotAvatarRenderState rs, double box, Color bg) {
   const dpr = 2.0;
   final full = box * botAvatarOverscan;
@@ -46,8 +43,6 @@ void main() {
   testWidgets('bot avatar preview frames', skip: out.isEmpty, (tester) async {
     Directory(out).createSync(recursive: true);
     const light = Color(0xFFF6F5F2), dark = Color(0xFF15161B);
-    /* the widget itself first (the piles of the type sheet below would crowd the
-       pile cache): theme palette from ids, still frames, light and dark */
     for (final (bgName, brightness) in [('light', Brightness.light), ('dark', Brightness.dark)]) {
       final key = GlobalKey();
       await tester.pumpWidget(
@@ -85,7 +80,6 @@ void main() {
         ),
       );
       await tester.runAsync(() async {
-        // quiet for a few pumps in a row: a landed form starts its pile's bake on the next build
         var quiet = 0;
         for (var i = 0; i < 600 && quiet < 6; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -101,7 +95,6 @@ void main() {
     }
 
     await tester.runAsync(() async {
-      /* every type, both materials, author palette, still pose */
       for (final shading in [BotAvatarShading.fabric, BotAvatarShading.plastic]) {
         for (final t in BotAvatarType.values) {
           final p = t.preset;
@@ -120,7 +113,6 @@ void main() {
           rs.dispose();
         }
       }
-      /* motion: a working clover and an idle star over time, light and dark */
       for (final (name, type, state, shading) in [
         ('working_fabric', BotAvatarType.clover, BotAvatarState.working, BotAvatarShading.fabric),
         ('working_plastic', BotAvatarType.cat, BotAvatarState.working, BotAvatarShading.plastic),

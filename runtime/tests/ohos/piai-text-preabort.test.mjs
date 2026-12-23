@@ -1,5 +1,3 @@
-// Real Cordis/LlmRuntime prepared dispatch. Only an owned module copy gains
-// three lexical counters; native globals and the shared package stay unchanged.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
@@ -72,8 +70,6 @@ function aborted(chunks) {
   for (const chunk of chunks) assembler.push(chunk);
   assert.equal(assembler.finish.kind, 'aborted');
   assert.deepEqual(assembler.blocks(), []);
-  // Missing usage is already legal for adapterFailureChunk; when present it
-  // remains the zero-token SDK record. Raw chunk/message differences are logged.
   if (assembler.usage !== undefined) assert.equal(assembler.usage.totalTokens, 0);
 }
 

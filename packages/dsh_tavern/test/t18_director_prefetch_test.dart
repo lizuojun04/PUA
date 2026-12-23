@@ -9,9 +9,6 @@ import 'support/t24_engine_harness.dart';
 typedef Json = Map<String, Object?>;
 typedef _Directed = ({TavernDirectorRun run, List<Json> catalog});
 
-// Real facade, files, SQLite, WI loader, worker and prompt assembly. The model
-// only supplies controlled deltas. Positive references come from the actual
-// helper request; deliberately forged references are marked in their tests.
 void main() {
   test('the sent catalog contains bound books and the real embedded identity but excludes an unbound book', () async {
     final h = await _open();
@@ -29,7 +26,6 @@ void main() {
       pick: (catalog) => [
         _reference(catalog, 'BOUND'),
         _reference(catalog, 'EMBEDDED'),
-        // This local file exists, but its identity was not authorized by the catalog.
         {'kind': 'worldInfo', 'bookId': 'unbound', 'uid': '1'},
       ],
     );
@@ -562,8 +558,6 @@ void main() {
       expect(row['finalSourceObserved'], isFalse);
       expect(row['finalReason'], 'source_not_observed_in_final_messages');
     }
-    // The outlet text really appears through the host macro, but this field
-    // reports provenance, not an inference made by searching matching text.
     expect(h.engine.inspect(h.chatId)!.worldInfo.outlets['slot']!.single.uid, 'outlet');
   });
 }

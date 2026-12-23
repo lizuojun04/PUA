@@ -6,7 +6,7 @@ import { SqliteDoStorage } from './sqlite-do-storage';
 
 const URL = 'https://go.chimneys.ai/api/ocean/v1/pulse';
 const DAY = 86_400_000;
-const MIDNIGHT = Date.parse('2026-12-08T16:00:00Z'); // UTC+8
+const MIDNIGHT = Date.parse('2026-12-08T16:00:00Z');
 const START = MIDNIGHT - 3_600_000;
 
 function setup() {

@@ -3,16 +3,10 @@ import 'package:flutter/foundation.dart';
 
 import '../../theme/theme.dart';
 
-/// What an island takes from the App's look (§8): light / dark, the accent,
-/// text colours, lines and surfaces as DSH Web's alias tokens, and the text
-/// size. Pushed with `__dshGoIsland.setTheme` whenever it changes; the page
-/// never reloads for it.
 @immutable
 class IslandTheme {
   const IslandTheme({required this.dark, required this.tokens, this.textScale = 1});
 
-  /// The App's theme as DSH Web tokens. [textScale] is the App's (system)
-  /// text scale; the WebView applies it as its text zoom.
   factory IslandTheme.fromTheme(ThemeData theme, {double textScale = 1}) {
     final scheme = theme.colorScheme;
     final colors = theme.extension<DshColors>();
@@ -25,7 +19,6 @@ class IslandTheme {
       dark: dark,
       textScale: textScale,
       tokens: {
-        // The page is see-through: the App's own background shows behind.
         '--dsw-alias-bg-base': 'transparent',
         '--dsw-alias-bg-layer-1': cssColor(scheme.surfaceContainerLow),
         '--dsw-alias-bg-layer-2': cssColor(scheme.surfaceContainer),
@@ -61,10 +54,8 @@ class IslandTheme {
   final Map<String, String> tokens;
   final double textScale;
 
-  /// The WebView's text zoom, percent (50–300, as Android takes it).
   int get textZoom => (textScale * 100).round().clamp(50, 300);
 
-  /// `__dshGoIsland.setTheme`'s argument.
   Map<String, Object?> toJson() => {'dark': dark, 'tokens': tokens};
 
   @override
@@ -76,7 +67,6 @@ class IslandTheme {
       Object.hash(dark, textScale, Object.hashAllUnordered(tokens.entries.map((e) => Object.hash(e.key, e.value))));
 }
 
-/// `#rrggbb` or `#rrggbbaa`.
 String cssColor(Color c) {
   String h(double v) => (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
   final rgb = '#${h(c.r)}${h(c.g)}${h(c.b)}';

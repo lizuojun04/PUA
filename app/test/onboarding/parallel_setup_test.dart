@@ -1,8 +1,3 @@
-// First run on this phone sets up while the runtime unpacks: 本机 starts the unpack once and
-// moves on; 精简模式, 外观 and 连接 DeepSeek follow with the unpack in a capsule; done
-// early waits on its own page; a sign-in waits for the runtime; failures,
-// resuming after the app went away, and the remote way.
-
 import 'package:dsh_app/performance/performance_state.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -98,7 +93,6 @@ void main() {
       expect(setupRuntimeOf(installingStatus), SetupRuntime.unpacking);
       expect(setupRuntimeOf(stoppedStatus), SetupRuntime.ready);
       expect(setupRuntimeOf(failedStatus), SetupRuntime.failed);
-      // The engine's own error with a current runtime is not setup's.
       expect(
         setupRuntimeOf(
           const RuntimeStatus(phase: RuntimePhase.error, bundledVersion: bundled, installedVersion: bundled),
@@ -156,10 +150,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('slim-continue')));
       await frames(tester);
       expect(find.text('哪些用不上？'), findsOneWidget);
-      // Nothing ticked yet: nothing to put away.
       expect(tester.widget<FilledButton>(find.byKey(const ValueKey('access-primary'))).onPressed, isNull);
 
-      // 返回 comes back to the choice, 精简 still chosen.
       await tester.tap(find.widgetWithText(TextButton, '返回'));
       await frames(tester);
       expect(find.text('要精简一点吗？'), findsOneWidget);
@@ -201,7 +193,6 @@ void main() {
       expect(find.byType(ConnectPage), findsOneWidget);
       expect(_capsuleText('运行环境 40%'), findsOneWidget);
       expect(rig.prefs.setupStep, SetupStep.connect);
-      // No engine to start while it unpacks.
       expect(rig.engineStarts, isEmpty);
       expect(rig.runtime.calls, ['install']);
     });
@@ -244,7 +235,6 @@ void main() {
       expect(find.byType(RuntimeSetupPage), findsOneWidget);
       expect(find.text('完成后自动进入'), findsOneWidget);
       expect(rig.prefs.setupStep, SetupStep.finishing);
-      // The waiting page is no step: no bar, and the halo is the progress.
       expect(find.byKey(_capsule), findsNothing);
       expect(rig.runtime.calls, ['install']);
 
@@ -277,11 +267,9 @@ void main() {
         find.ancestor(of: find.byKey(_capsule), matching: find.byType(AnimatedOpacity)).first,
       );
       expect(fade.opacity, 0);
-      // Nothing under the person's thumb moved.
       expect(tester.getRect(find.byKey(const ValueKey('setup-capsule-slot'))), slot);
       expect(tester.getRect(find.widgetWithText(FilledButton, '继续')), button);
 
-      // On to 连接 DeepSeek: it starts the account engine; 稍后设置 goes home.
       await pastAppearance(tester);
       expect(rig.engineStarts, [1]);
       await tester.tap(find.widgetWithText(TextButton, '稍后设置'));
@@ -289,7 +277,6 @@ void main() {
       expect(find.text('home'), findsOneWidget);
       expect(rig.prefs.keySkipped, isTrue);
       expect(rig.prefs.setupStep, isNull);
-      // Started once for the whole of first run.
       expect(rig.runtime.calls, ['install', 'start']);
     });
 
@@ -313,7 +300,6 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '用 DeepSeek 账号登录'));
       await frames(tester);
       expect(find.text('就绪后自动打开 DeepSeek 登录'), findsOneWidget);
-      // The page is the progress: no capsule under it.
       expect(find.byKey(_capsule), findsNothing);
       expect(rig.account.signIns, isEmpty);
 
@@ -340,7 +326,6 @@ void main() {
       }
       rig.runtime.finish();
       await frames(tester, 3);
-      // No browser behind the person's back; the engine still gets going.
       expect(rig.account.signIns, isEmpty);
       expect(rig.runtime.calls, contains('start'));
 
@@ -371,7 +356,6 @@ void main() {
       await frames(tester);
       expect(find.text('就绪后自动打开 DeepSeek 登录'), findsNothing);
 
-      // Cancelled: the unpack finishing later starts no sign-in.
       rig.runtime.finish();
       await frames(tester, 3);
       expect(rig.account.signIns, isEmpty);
@@ -401,7 +385,6 @@ void main() {
       rig.runtime.fail();
       await frames(tester, 3);
       expect(_capsuleText('安装未完成'), findsOneWidget);
-      // Still on 外观: nothing interrupted.
       expect(find.byType(AppearanceStepPage), findsOneWidget);
 
       await tester.tap(find.byKey(_capsule));
@@ -411,13 +394,11 @@ void main() {
       expect(find.descendant(of: sheet, matching: find.text('安装未完成')), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, '改用远程主机'), findsOneWidget);
       expect(find.widgetWithText(TextButton, '查看日志'), findsOneWidget);
-      // Only a drag handle closes it: no ×.
       expect(find.byTooltip('关闭'), findsNothing);
 
       await tester.tap(find.widgetWithText(FilledButton, '重试'));
       await tester.pump();
       expect(rig.runtime.calls, ['install', 'install']);
-      // A second tap while that one is on its way is the same request.
       await tester.tap(find.widgetWithText(FilledButton, '重试'));
       await tester.pump();
       expect(rig.runtime.calls, ['install', 'install']);
@@ -530,7 +511,6 @@ void main() {
       await tester.tap(host);
       await frames(tester);
       expect(find.byType(SlimStepPage), findsOneWidget);
-      // Two questions on this way, and no unpack to show.
       expect(find.bySemanticsLabel('第 2 步，共 2 步'), findsOneWidget);
       expect(find.byKey(_capsule), findsNothing);
       await keepEverything(tester);
@@ -551,7 +531,6 @@ void main() {
       );
       expect(find.text('正在更新运行环境'), findsOneWidget);
       expect(find.byKey(_capsule), findsNothing);
-      // Nothing is asked after it: no step bar promising a second step.
       expect(find.byType(OnboardingStepBar), findsNothing);
       expect(rig.runtime.calls, ['install']);
       rig.runtime.finish();
@@ -574,7 +553,6 @@ void main() {
         tester,
         overrides: [performanceChannelProvider.overrideWithValue(FakePerformanceChannel(Future.value(snapshot(tier))))],
       );
-      // A low-end phone suggests the remote host: pick this phone.
       await tester.tap(find.byKey(const ValueKey('runtime-option-local')));
       await tester.pump(const Duration(milliseconds: 300));
       await chooseThisPhone(tester);

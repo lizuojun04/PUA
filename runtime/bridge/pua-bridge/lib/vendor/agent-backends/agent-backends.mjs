@@ -26801,7 +26801,7 @@ ${plan}`);
         sideQueries.close();
         const busy = input.busy();
         disposing = true;
-        if (busy) await input.interrupt(false).catch(() => false);
+        if (busy && !deps.sharedDaemon) await input.interrupt(false).catch(() => false);
         input.close();
         offGlobal();
         for (const unroute of childRoutes.values()) unroute();
@@ -26991,6 +26991,7 @@ async function prepareCodexRuntime(target, host, options = {}) {
       channels,
       channelModels,
       codexHome: resolve4(settings.cwd, str3(hub.info?.codexHome) || codexHomeDir(settings.env)),
+      sharedDaemon: hub === shared?.hub,
       sharedSandbox: shared?.sandbox,
       catalogSource: catalogSource(settings.env, hub.info?.codexHome),
       ...startNotices === void 0 ? {} : { startNotices },

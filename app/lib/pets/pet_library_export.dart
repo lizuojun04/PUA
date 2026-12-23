@@ -7,8 +7,6 @@ Map<String, Object?> _petFields(Object? input, Iterable<String> keys) {
   };
 }
 
-/// Copy only format fields, at each object boundary. In particular an extra
-/// `key` next to an animation/rectangle cannot hitch a ride in its container.
 Map<String, Object?> _petExportJson(Map<String, Object?> raw) {
   final out = _petFields(raw, ['schema', 'id', 'name', 'author', 'license', 'source', 'pixelArt', 'scale']);
   for (final entry in {
@@ -25,13 +23,9 @@ Map<String, Object?> _petExportJson(Map<String, Object?> raw) {
       'frames': [for (final frame in (entry.value as Map)['frames'] as List) _petFields(frame, ['i', 'ms'])],
     },
   };
-  // These maps contain only parser-checked scalar names/numbers or lists.
   final pack = PetPack.parse(raw);
   out['states'] = pack.states;
   if (pack.reactions.isNotEmpty) {
-    // Numbered names (tickle, tickle2, …) rather than a list: older apps read
-    // only the plain first name and ignore the numbered ones, so the exported
-    // pack stays usable on them.
     out['reactions'] = {
       for (final entry in pack.reactions.entries)
         for (final (index, name) in entry.value.indexed)
@@ -132,6 +126,6 @@ Future<void> _exportPet((String, String, Map<String, String>) args) async {
   } on FileSystemException catch (error) {
     throw PetImportException(PetImportProblem.storage, null, error.osError?.errorCode);
   } finally {
-    try { if (await temporary.exists()) await temporary.delete(); } on FileSystemException { /* A later cache cleanup can remove it. */ }
+    try { if (await temporary.exists()) await temporary.delete(); } on FileSystemException catch (_) {}
   }
 }

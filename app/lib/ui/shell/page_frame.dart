@@ -12,12 +12,9 @@ import '../settings/index/spot_anchor.dart' show seekSpot;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Supplies a custom backdrop to descendant [AppPage] widgets in place of the
-/// default [AppBackdrop].
 class AppPageBackdrop extends InheritedWidget {
   const AppPageBackdrop({super.key, required this.token, required this.builder, required super.child});
 
-  /// Equality key used to rebuild descendant pages when backdrop inputs change.
   final Object? token;
   final Widget Function(BuildContext context, Widget child) builder;
 
@@ -28,21 +25,6 @@ class AppPageBackdrop extends InheritedWidget {
   bool updateShouldNotify(AppPageBackdrop oldWidget) => oldWidget.token != token;
 }
 
-/// Frame for every secondary page (settings, engine, remote, diagnostics…).
-///
-/// No app bar slab. A floating glass back button sits top-left, the
-/// page title is a large headline at the top of the content (or a [hero] header
-/// on detail pages). Scrolling is continuous, system style: the headline fades as
-/// it slides under the bar while a compact title rises into the bar. A soft fade
-/// at the top keeps scrolled text from running naked under the status bar.
-///
-/// Pushed with a plain `MaterialPageRoute`, the page gets the app-wide push
-/// transition and back gesture from the theme (`AppPageTransitionsBuilder`).
-///
-/// On desktop, every page fills the active column with the same gutters as chat.
-/// On tablets and open foldables wider than [contentWidth], the
-/// headline and the content keep that width, centred; the bar's keys stay on
-/// the window's edges.
 class AppPage extends StatefulWidget {
   const AppPage({
     super.key,
@@ -59,43 +41,28 @@ class AppPage extends StatefulWidget {
 
   final String title;
 
-  /// Optional line under the large title (bodyMedium, secondary colour).
   final Widget? subtitle;
 
-  /// Detail-page header (usually a `PageHero`) shown instead of the large title
-  /// and [subtitle]. It fades out as the page scrolls, and [title] moves into
-  /// the bar; fully faded, its tickers are muted.
   final Widget? hero;
 
-  /// Page content. Use [AppPage.list] for a plain column of boxes.
   final List<Widget> slivers;
 
-  /// Trailing glass buttons in the bar.
   final List<Widget> actions;
 
   final bool showLargeTitle;
   final bool padBottom;
 
-  /// Once content scrolls under the bar, the page's own backdrop is opaque
-  /// behind it ([BackdropVeil.top], feathered below) so nothing reads through
-  /// the bar title. False uses the shared [TopFade] instead.
   final bool solidBar;
 
-  /// Takes the back button's seat (a page that is the app's home, with
-  /// nothing to go back to: 网页模式's native handle).
   final Widget? leading;
 
-  /// The widest the page's column gets: the chat's reading width.
   static const contentWidth = AppSpace.readingWidth;
 
-  /// Space on each side of the centred column in a window [width] wide; at
-  /// least [inset], the side inset of a phone on its side ([sideInsetOf]).
   static double sideFor(double width, {double inset = 0}) {
     final side = isDesktop ? AppSpace.chatGutter(AppSpace.gutter) - AppSpace.gutter : (width - contentWidth) / 2;
     return math.max(inset, side).floorToDouble();
   }
 
-  /// Convenience: [children] become one padded sliver list.
   static Widget list({
     Key? key,
     required String title,
@@ -120,22 +87,16 @@ class _AppPageState extends State<AppPage> {
   static const _maxHeaderHeight = 400.0;
   final _controller = ScrollController();
 
-  /// Scroll offset; the header fade, the bar title and the top fade all follow
-  /// it continuously (no threshold flips).
   final _offset = ValueNotifier(0.0);
 
-  /// The large title or hero, measured so the hand-off to the bar title lands
-  /// when the headline is actually under the bar.
   final _headerKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    // Beyond the tallest header, all three fades have reached their endpoints.
     _controller.addListener(() {
       _offset.value = _controller.hasClients ? math.min(_controller.offset, _maxHeaderHeight) : 0.0;
     });
-    // Opened for one row (a search result, a row link): bring it into view.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(seekSpot(context, _controller));
     });
@@ -150,7 +111,6 @@ class _AppPageState extends State<AppPage> {
 
   bool get _hasHeader => widget.hero != null || widget.showLargeTitle;
 
-  /// Last measured header height (after layout; never read during build).
   double _headerHeight = 56;
 
   void _measureHeader() {
@@ -158,10 +118,8 @@ class _AppPageState extends State<AppPage> {
     if (box is RenderBox && box.hasSize) _headerHeight = box.size.height.clamp(40.0, _maxHeaderHeight);
   }
 
-  /// Header opacity: gone once ~60% of it has slid under the bar.
   double _headerOpacity(double offset) => (1 - offset / (_headerHeight * 0.6)).clamp(0.0, 1.0);
 
-  /// Bar title: starts as the header is half gone, fully in 20dp later.
   double _barTitle(double offset) {
     if (!_hasHeader) return 1;
     return ((offset - _headerHeight * 0.4) / 20).clamp(0.0, 1.0);
@@ -177,9 +135,6 @@ class _AppPageState extends State<AppPage> {
     final padding = MediaQuery.paddingOf(context);
     const barHeight = 56.0;
     final top = padding.top + barHeight;
-    // Wide windows: one centred column (zero on phones). A phone on its side
-    // keeps the column and the bar's keys clear of the cutout or navigation
-    // bar, on both sides alike.
     final inset = sideInsetFor(padding);
     final side = EdgeInsets.symmetric(horizontal: AppPage.sideFor(MediaQuery.sizeOf(context).width, inset: inset));
     Widget? header;
@@ -219,9 +174,6 @@ class _AppPageState extends State<AppPage> {
                   sliver: SliverToBoxAdapter(
                     child: ValueListenableBuilder<double>(
                       valueListenable: _offset,
-                      // Pulled past the top (only the fluid tier's lists go there), the
-                      // headline swells a little with the pull. Faded out, its
-                      // animations (the engine's status ring) hold still.
                       builder: (context, offset, child) => Opacity(
                         opacity: _headerOpacity(offset),
                         alwaysIncludeSemantics: true,
@@ -246,12 +198,9 @@ class _AppPageState extends State<AppPage> {
             left: 0,
             right: 0,
             top: 0,
-            // The veil paints the page's own backdrop, so it spans the page.
             bottom: widget.solidBar && customBackdrop == null ? 0 : null,
             child: ValueListenableBuilder<double>(
               valueListenable: _offset,
-              // Only once content is under the bar: at rest it would just
-              // tint the glow.
               builder: (context, offset, child) => Opacity(opacity: (offset / 24).clamp(0.0, 1.0), child: child),
               child: customBackdrop != null
                   ? IgnorePointer(
@@ -288,7 +237,6 @@ class _AppPageState extends State<AppPage> {
                     widthFactor: 1,
                     child:
                         widget.leading ??
-                        // The first page of a part of the desktop window has nowhere to go back to.
                         (isDesktop && ModalRoute.of(context)?.canPop == false
                             ? const SizedBox(width: 44)
                             : GlassIconButton(
@@ -335,7 +283,6 @@ class _AppPageState extends State<AppPage> {
   }
 }
 
-/// 44dp round chrome-glass button (top bars), 22dp glyph, with press feedback.
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({
     super.key,
@@ -355,17 +302,13 @@ class GlassIconButton extends StatelessWidget {
   final String? tooltip;
   final bool grouped;
 
-  /// On glass already (the drawer), [GlassTier.pill]: a blur over a blur shows bands.
   final GlassTier tier;
   final double size;
 
-  /// The glyph in it; smaller buttons in a page's own chrome shrink it.
   final double iconSize;
 
-  /// Optional custom glyph (e.g. animated check mark) keeping [GlassIconButton] mounted.
   final Widget? glyph;
 
-  /// Small widget pinned to the top-right corner (e.g. a status dot).
   final Widget? badge;
 
   @override
@@ -400,7 +343,6 @@ class GlassIconButton extends StatelessWidget {
   }
 }
 
-/// A short eyebrow above a group of cards when [SheetGroup.title] doesn't fit.
 class PageSectionLabel extends StatelessWidget {
   const PageSectionLabel(this.text, {super.key});
 

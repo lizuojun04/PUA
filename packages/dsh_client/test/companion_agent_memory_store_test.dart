@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 import 'support/old_memory_schema.dart';
 
-/// A stored message on the fields a test captured from it: the store may also
-/// carry its own extraction bookkeeping on the row.
 Map<String, Object?> _captured(CompanionMemoryStore store, Map<String, Object?> like) {
   final row = store.messages().singleWhere((source) => source['id'] == like['id']);
   return {for (final key in like.keys) key: row[key]};
@@ -169,7 +167,6 @@ void main() {
         expect(result.applied, accepted);
         if (!accepted) expect(result.code, 'invalid_time');
         if (oldReceipt) {
-          // Earlier v23 builds stored the opportunity and call receipt but missed the invitation event.
           database.execute('UPDATE memory_events SET applied_extraction_turn=NULL WHERE message_id=?', [invitation['id']]);
         }
 
@@ -1087,7 +1084,6 @@ void main() {
 
   group('clause exclusions saved before Unicode line breaks became boundaries', () {
     setUp(() {
-      // The released matcher produced all the rows in this export by deleting a real card.
       final fixture = File('test/fixtures/companion_legacy_clause_exclusions.sql');
       database.execute(fixture.readAsStringSync());
       reopen();
@@ -1150,8 +1146,6 @@ void main() {
       final target = seed('I like tea.');
       say('mixed', text);
       store.deleteCard(id: target['id']! as String, expectedRowRev: target['row_rev']! as int);
-      // The outside clause records this exact exclusion under either matcher.
-      // A real v19 event stores only the fact and its cutoff, without positions.
       if (upgrade) restoreOldMemorySchema(database, 19);
       reopen();
     }
@@ -1223,8 +1217,6 @@ void main() {
         ).single['excluded_facts'];
         final changed = store.editMessage(id: 'mixed', expectedSourceRev: 1,
             text: editAgain ? 'I like tea。 X' : '0123456789ABCDE. I like tea。 I swim.');
-        // Older v20 writers kept the entire fact map while an outside clause
-        // matched, including any unknown fields from an earlier revision.
         database.execute('UPDATE memory_events SET excluded_facts=? WHERE seq=?', [inherited, changed['event_seq']]);
         reopen();
         if (editAgain) {
@@ -1733,7 +1725,6 @@ void main() {
     test('punctuation-equivalent decimal facts stay excluded from maintenance sources across reopen ($cardText)', () {
       const firstFact = '我开始学长笛';
       const secondFact = '周末我会去爬山';
-      // The mixed clause omits the card's terminal punctuation. Keep the decimal intact.
       final mixedText = '$firstFact，$forgottenBody，$secondFact。';
       final original = say('decimal-original', cardText);
       final creating = begin(original);
@@ -2565,8 +2556,6 @@ void main() {
         'text': repeated['text'], 'source': repeated['id'],
       });
       expect(restatement.applied, isTrue);
-      // Cards become visible before this maintenance opportunity finishes.
-      // The owner's deletion must not complete every still-pending source.
       store.deleteCard(id: root.targetId!, expectedRowRev: actualCard(root.targetId!)['row_rev']! as int);
       expect(store.cards(), isEmpty);
       expect(store.isAgentTurnCurrent(creating), isFalse);
@@ -2722,8 +2711,6 @@ void main() {
         expect(store.messages().singleWhere((row) => row['id'] == y['id'])['extraction_state'], 'pending');
         final refreshed = store.beginAgentMaintenance(kind: 'extract', claimId: claim['id']! as String);
         expect((refreshed['sources'] as List<MemoryRow>).map((row) => row['id']), [y['id']]);
-        // The two removed IDs and this new card fit the existing three-card
-        // allowance. No failed or artificially closed claim drives this check.
         final remembered = call(turn, 'remember-independent', 'remember', {'text': y['text'], 'source': y['id']});
         expect(remembered.applied, isTrue, reason: remembered.code);
         store.finishAgentMaintenance(turnId: turn, complete: true);
@@ -2768,8 +2755,6 @@ void main() {
           {'card': first.targetId, 'forget': true},
           {'card': second.targetId, 'forget': true},
         ];
-        // A changes-only group is a supported input. Equal bodies are mutual
-        // literal effects; they must not remove every possible root.
         final forgotten = call(turn, 'forget-group', 'forget', {
           'changes': reverse ? changes.reversed.toList() : changes,
         });
@@ -2832,8 +2817,6 @@ void main() {
       expect(proof.single['message_id'], y['id']);
       expect(proof.single['quote'], y['text']);
       expect(store.messages().singleWhere((row) => row['id'] == x['id'])['extraction_reason'], 'history_cutoff');
-      // Membership in changes, including a removed reference, does not make
-      // the surviving independent clause's own original a forgotten source.
       for (final original in [y, waiting]) {
         expect(store.messages().singleWhere((row) => row['id'] == original['id'])['extraction_state'], 'pending');
       }
@@ -2893,8 +2876,6 @@ void main() {
         {'card': referencing.targetId, 'text': '我喜欢红茶', 'references': <String>[]},
         {'card': derived.targetId, 'forget': true},
       ];
-      // X -> C is a reference, C -> D is a literal effect. C survives after
-      // its reference is removed, but remains a node in the old group graph.
       final forgotten = call(turn, 'forget-mixed-effects', 'forget', {
         'changes': reverse ? changes.reversed.toList() : changes,
       });
@@ -2909,8 +2890,6 @@ void main() {
       }
       final refreshed = store.beginAgentMaintenance(kind: 'extract', claimId: claim['id']! as String);
       expect((refreshed['sources'] as List<MemoryRow>).map((row) => row['id']), [c['id'], y['id']]);
-      // Reuse the surviving ID to retain both independent facts without
-      // exceeding the three distinct changed IDs of this maintenance turn.
       final remembered = call(turn, 'remember-independent', 'remember', {
         'card': referencing.targetId, 'text': '我喜欢红茶，也收集邮票', 'sources': [c['id'], y['id']],
       });
@@ -3030,8 +3009,6 @@ void main() {
       store.deleteCard(id: saved.targetId!, expectedRowRev: current['row_rev']! as int);
       expect(store.cards(), isEmpty);
       expect(store.messages().singleWhere((row) => row['id'] == replacement['id'])['extraction_reason'], 'history_cutoff');
-      // Even an identical body can replace all links to its earlier proof.
-      // That still-pending original cannot recreate the fact after deletion.
       expect(store.messages().singleWhere((row) => row['id'] == original['id']), allOf(
         containsPair('text', original['text']),
         containsPair('extraction_state', 'skipped'),
@@ -3222,8 +3199,6 @@ void main() {
             'sources': <String>[], 'references': [middle.targetId],
           },
         ];
-        // Both input orders write the new parent first. The child's old
-        // inherited origin must still be classified using the pre-write chain.
         final revised = call(revising, 'revise-chain', 'revise', {
           'changes': reverse ? changes.reversed.toList() : changes,
         });
@@ -3350,8 +3325,6 @@ void main() {
       expect((refreshed['sources'] as List<MemoryRow>).map((row) => row['id']), remaining.map((row) => row['id']));
       expect((refreshed['sources'] as List<MemoryRow>).first['text'],
           allOf(contains('喜欢红茶'), isNot(contains('我住杭州'))));
-      // One new card proves both surviving clauses without exceeding the
-      // three distinct changed IDs of this claim: root, composite, replacement.
       final remembered = call(turn, 'remember-independent', 'remember', {
         'text': '我喜欢红茶，也开始学长笛。',
         'sources': [for (final source in remaining) source['id']],
@@ -3596,8 +3569,6 @@ void main() {
       final evidence = (current['evidence'] as List).cast<MemoryRow>();
       expect(evidence.map((row) => row['message_id']), contains(alternate['id']));
       if (!equivalent) {
-        // New content must withdraw its old proof; the equivalent-edit case
-        // only fixes the later deletion behavior, not an internal proof shape.
         expect(evidence.single['message_id'], alternate['id']);
       }
       expect(store.messages().singleWhere((row) => row['id'] == original['id'])['extraction_state'], 'pending');
@@ -3768,8 +3739,6 @@ void main() {
         final reason = cutoff ? 'history_cutoff' : newFact ? null : 'screen_memory_disabled';
         expect(store.messages().single['extraction_reason'], reason);
         if (newFact) {
-          // Finish the live revision so extraction must add it as optional
-          // reply context, rather than merely include it as pending input.
           final pending = store.nextAgentMaintenance(
             kind: 'extract', offsetMinutes: 0, estimateTokens: (text) => text.length, forceTail: true,
           );
@@ -3899,8 +3868,6 @@ void main() {
     final originsBefore = [for (final row in database.select(originsSql)) {...row}];
     expect(originsBefore.singleWhere((row) => row['card_id'] == first.targetId && row['message_id'] == original['id'])
         ['proof_withdrawn'], 1);
-    // Reconstruct only the actual v17 structure from API-produced relations.
-    // No event, proof, source revision or cleanup identity is synthesized.
     store.close();
     final oldDatabase = sqlite3.open('${directory.path}/memory.sqlite');
     try {
@@ -3992,8 +3959,6 @@ void main() {
     ));
     expect(store.archive['history_after_seq']! as int, lessThan(original['first_seq']! as int));
     expect(store.messages().singleWhere((row) => row['id'] == waiting['id'])['extraction_state'], 'pending');
-    // The real previous-day opportunity captures A without serving a role.
-    // No fabricated organize receipt or direct event update is involved.
     final organizing = store.nextAgentMaintenance(
       kind: 'organize', offsetMinutes: 0, estimateTokens: (text) => text.length, forceTail: true,
     );
@@ -4075,8 +4040,6 @@ void main() {
       [card['id']],
     );
 
-    // Changing an existing automatic card must inherit the new topic, even
-    // when its previous topic is equally quiet and later explicitly restored.
     store.closeAgentTurn(turn);
     final coffeeMaking = begin(say('rewrite-coffee-source', '我喝咖啡不加糖。'));
     final coffeeCard = call(coffeeMaking, 'rewrite-coffee', 'remember', {
@@ -4185,8 +4148,6 @@ void main() {
     expect(actualCard(sharedCard.targetId!)['topic_id'], isNot(privateTopic));
     expect(actualCard(sharedCard.targetId!)['topic_mode'], 'normal');
 
-    // Two independently controlled shared topics are real public-tool effects.
-    // Neither a role mismatch nor ambiguous anchors can invent a new success.
     final setup = begin(say('independent', '修琴周六完成，陶杯周日烧好。'));
     final music = call(setup, 'music', 'remember', {
       'text': '修琴周六完成。',
@@ -4217,9 +4178,6 @@ void main() {
     expect(store.archive, beforeArchive);
     expect(store.agentToolCall(turnId: attempt, callId: 'ambiguous-write')!.state, 'ignored');
 
-    // Three actual sources create independent topics before any star control.
-    // Keep the original live-topic ambiguity above: restoring empty controls
-    // must not guess that two independently controlled facts are one topic.
     final otherControls = store.topicControls();
     const starText = '我们喜欢一起看星星。';
     final stars = <String>[];
@@ -4315,8 +4273,6 @@ void main() {
       'anchors': ['星星'],
       'character_id': a,
     });
-    // This receipt really grants the still-quiet second control before cold
-    // reopen. Reading its old identity must not reopen the closed execution.
     reopen();
     final closedRead = call(restoring, 'read-next-star-control', 'recall', {'query': '星星'});
     expect(closedRead.replayed, isTrue);
@@ -4358,9 +4314,6 @@ void main() {
       [afterRestore.targetId],
     );
 
-    // A live private topic now yields its real control receipt. Topic-only
-    // writes still accept normal, not less; keep this private never control
-    // for the shared manual-card isolation checks below.
     store.closeAgentTurn(continued);
     final liveSource = sayAs('live-topic-only', '以后可以聊复诊了。', a);
     final liveTurn = begin(liveSource);
@@ -4389,8 +4342,6 @@ void main() {
     expect(store.topicControls(), otherControls);
     expect(store.requests(), isEmpty, reason: 'these are public SDK transactions, not HTTP request receipts');
 
-    // The real editor creates a new shared manual card with no keywords. A
-    // new fact is not permission to reopen an existing expression control.
     store.closeAgentTurn(liveTurn);
     const coffeeText = '我最近的咖啡甜度是无糖';
     final coffeeSource = begin(say('manual-coffee-source', coffeeText));
@@ -4423,8 +4374,6 @@ void main() {
     expect(ordinary.ids, isNot(contains(manualCoffee['id'])));
     expect(ordinary.block, isNot(contains(coffeeText)));
 
-    // The existing clinic control belongs to a, while its shared card remains
-    // normal. A manual shared card must not inherit a private role's control.
     final privateBefore = actualCard(saved.targetId!);
     final sharedBefore = actualCard(sharedCard.targetId!);
     final manualShared = seed('我们周六一起复诊。', keywords: ['复诊']);
@@ -4452,8 +4401,6 @@ void main() {
     expect(store.archive, manualArchiveBefore);
     expect(store.topicControls(), controlsBeforeManual);
 
-    // Create both normal topics before quieting either. Public merge then
-    // normal of its result leaves one actual empty less control, not a fake ID.
     const windText = '我最近买的风铃是蓝色。';
     final windTurn = begin(say('manual-empty-source', windText));
     final windFirst = call(windTurn, 'wind-first', 'remember', {
@@ -4500,8 +4447,6 @@ void main() {
     expect(store.topicControls(), windControls);
     expect(actualCard(windFirst), windTargetBefore);
 
-    // The existing Page editor can change this unrelated, keyword-free card.
-    // Zero matches keep its topic; ambiguous matches cannot commit a prefix.
     final editingId = unrelatedManual['id']! as String;
     store.saveManual(
       CompanionMemory(id: editingId, text: '我最近想做一架纸飞机。'),
@@ -4584,8 +4529,6 @@ void main() {
       final outcome = mode == 'less' ? 'shown' : 'unknown';
       store.settleInitiative(spend, outcome: outcome);
       expect(store.followups().single['state'], mode == 'less' ? 'asked' : 'maybe_shown');
-      // This SDK fixture records a sent request through the public ledger API;
-      // it does not claim an HTTP provider was contacted.
       final request = store.reserveRequest(
         category: 'chat',
         provider: 'deepseek',
@@ -4691,8 +4634,6 @@ void main() {
       expect(database.select('SELECT * FROM memory_initiative_spends'), spent);
       expect(store.requests(), paid);
 
-      // Create both same-fact cards before either new control exists. Their
-      // distinct keywords are each present in their own original source.
       const sameFact = '你喜欢在天台看星星。';
       final targetTurn = begin(say('merge-quiet-target-source', '我喜欢在天台看星星。'));
       final targetMemory = call(targetTurn, 'merge-quiet-target', 'remember', {
@@ -4756,8 +4697,6 @@ void main() {
         ]),
         controls,
       );
-      // Only the original from-topic anchor occurs here. An empty controlled
-      // topic still applies its own mode, without inheriting the other anchor.
       final fromOnly = begin(say('merge-from-only-source', '我还想看星星。'));
       final fromOnlyMemory = call(fromOnly, 'merge-from-only', 'remember', {
         'text': '你还想看星星。',
@@ -4784,7 +4723,6 @@ void main() {
     expect(store.cards().single['id'], receipt.targetId);
     expect(store.cards().single['collection'], 'about_you');
     expect(call(turn, 'strict-empty', 'remember', {'card': '', 'text': ' '}).code, 'content_empty');
-    // A retry of the same call that leaves the blank fields out is the same call.
     expect(call(turn, 'strict', 'remember', {'text': fact}).targetId, receipt.targetId);
     expect(store.cards(), hasLength(1));
   });
@@ -4828,8 +4766,6 @@ void main() {
     expect(stored, isNot(contains('记忆 0')));
     expect(stored, isNot(contains('第四张')));
 
-    // Four independent source turns legally inherit one persistent control.
-    // No individual turn writes more than its existing three-card allowance.
     store.closeAgentTurn(turn);
     final rideOneTurn = begin(say('ride-one', '我骑车常走河边路。'));
     final rideOne = call(rideOneTurn, 'remember-ride-one', 'remember', {
@@ -4861,7 +4797,6 @@ void main() {
     expect(rideIds.map((id) => actualCard(id)['topic_id']), everyElement(rideTopic));
     expect(rideIds.map((id) => actualCard(id)['topic_mode']), everyElement('never'));
 
-    // The old card path is unchanged, even when every actual card is granted.
     final cardProbe = begin(say('ride-card-probe', '以后可以聊骑车了，保留这四件不同的事。'), rideIds.map(actualCard));
     final beforeCardProbe = store.cards(includeInactive: true);
     final rejectedCard = call(cardProbe, 'normal-four-cards', 'quiet', {'card': rideOne, 'mode': 'normal'});
@@ -4896,8 +4831,6 @@ void main() {
     expect(restored.applied, isTrue);
     expect(restored.targetId, rideTopic);
     expect(restored.changedCardIds, isEmpty);
-    // cards() joins the topic mode. All card fields and nested proof values
-    // remain unchanged; the mode observed through that join must change.
     expect(store.cards(includeInactive: true), [
       for (final row in beforeTopicNormal) {...row, if (row['topic_id'] == rideTopic) 'topic_mode': 'normal'},
     ]);
@@ -4928,8 +4861,6 @@ void main() {
   for (final reversed in [false, true]) {
     for (final authorizedByLaterCard in [false, true]) {
       test('raw cleanup waits for source closure, reversed=$reversed, authorized=$authorizedByLaterCard', () {
-        // Both histories use real tool writes. Only the legal UUID order differs;
-        // no proof, cleanup flag or card ID is inserted or rewritten through SQL.
         descendingIds = reversed;
         const rootText = '我住杭州。';
         const firstText = '我住杭州。常去河边散步。';
@@ -5006,8 +4937,6 @@ void main() {
           store.closeAgentTurn(deleting);
           return;
         }
-        // Both orderings reach this ordinary endpoint; an early cleanup refusal
-        // is the business failure, not a timeout or a future unique to the fix.
         expect(failure, isNull, reason: 'the later card independently authorizes Y before the plan is complete');
         final result = removed!;
         expect(result.applied, isTrue);
@@ -5071,7 +5000,6 @@ void main() {
     expect(store.cards(), cards);
     expect(store.archive, before);
     expect(store.messages().singleWhere((row) => row['id'] == original['id'])['text'], original['text']);
-    // A separate real manual deletion makes a later user turn fit the budget.
     final extra = cards.singleWhere((card) => card['text'] == '我住杭州\n也养猫。');
     store.deleteCard(id: extra['id']! as String, expectedRowRev: extra['row_rev']! as int);
     final next = begin(say('next-request', '现在忘掉居住信息。'), store.cards());
@@ -5092,8 +5020,6 @@ void main() {
     expect(store.messages().where((row) => row['id'] == 'original').single['text'], original['text']);
     expect(database.select('SELECT * FROM memory_deleted_messages'), isEmpty);
 
-    // One selected raw root does not authorize another member of a derived
-    // AND group merely because that composite is also explicitly removed.
     store.closeAgentTurn(next);
     final rawX = say('and-raw-x', '我住厦门。');
     final rawY = say('and-raw-y', '我收集邮票。');
@@ -5145,7 +5071,6 @@ void main() {
     });
     expect(removed.applied, isTrue);
     expect(removed.changedCardIds, unorderedEquals([rootX, composite]));
-    // A maintenance turn still forgets the cards, but cannot request an erase.
     expect(removed.rawEraseState, 'maintenance');
     expect(removed.pendingRawEraseId, isNull);
     expect(store.pendingRawErase(characterId: null), isNull);
@@ -5157,8 +5082,6 @@ void main() {
     expect(store.isAgentTurnCurrent(deleting), isTrue);
     store.finishAgentMaintenance(turnId: deleting, complete: true);
 
-    // Losing Y_X's only proof is not permission to treat its body as another
-    // raw root. A same-body Y_Z can exist independently before any merge.
     final rawZ = say('duplicate-raw-z', '我喜欢铜管乐。');
     final zTurn = begin(rawZ);
     final fromZ = call(zTurn, 'duplicate-z', 'remember', {'text': '我喜欢铜管乐。'}).targetId!;
@@ -5234,8 +5157,6 @@ void main() {
     expect(store.archive, afterConfirmed);
     store.closeAgentTurn(duplicateTurn);
 
-    // A legacy extraction can add a literal dependency without bumping control.
-    // Its real new source shares no proof ID with the frozen original.
     final laterRaw = say('later-raw', '我收藏青石灯。');
     final laterCreating = begin(laterRaw);
     final laterCard = call(laterCreating, 'later-card', 'remember', {'text': '我收藏青石灯。'}).targetId!;
@@ -5278,7 +5199,6 @@ void main() {
     expect(_captured(store, laterRaw), laterRaw);
     expect(store.pendingRawErase(characterId: null), isNull);
 
-    // Expiry must never bless a new raw plan over a stale literal closure.
     final retrySource = say('late-declined-source', '我在种长寿花。');
     final author = begin(retrySource);
     final root = call(author, 'root', 'remember', {'text': '我在种长寿花。'}).targetId!;
@@ -5364,7 +5284,6 @@ void main() {
       expect(call(turnId, 'retry-denied-proposal', 'forget',
           {'rawEraseRetry': 'opaque', 'deleteChat': true}).code, 'not_a_chat_turn');
       expect(store.pendingRawErase(characterId: null), isNull);
-      // The correction retired the old original, so it never reaches this turn.
       expect(
         call(turnId, 'old-again', 'revise', {'card': interview, 'source': old['id'], 'text': '面试安排在周四。'}).code,
         'source_not_in_turn',
@@ -5599,8 +5518,6 @@ void main() {
     final deadline = store.pendingRawErase(characterId: null)!.expiresAtUtcMs;
     expect(call(premature, 'awaiting-retry', 'related', {'rawEraseRetry': true}).applied, isFalse);
     expect(store.pendingRawErase(characterId: null)!.expiresAtUtcMs, deadline);
-    // A delayed model continuation cannot reuse this already-submitted source.
-    // The caller can even provide a future speech time; the Store admission time governs.
     final futureDated = store.submitMessage(id: 'early-expiry-source', sessionId: 'light:agent',
         text: '我想再申请。', saidAtUtc: now + 86400000, offsetMinutes: 0);
 
@@ -5626,7 +5543,6 @@ void main() {
     final newTurn = begin(newSource);
     final stableControl = store.archive['control_revision'];
     final stableCutoff = store.archive['history_after_seq'];
-    // An unrelated pin updates memory, but does not change this raw deletion closure.
     final otherId = other['id']! as String;
     store.setPinned(id: otherId, expectedRowRev: actualCard(otherId)['row_rev']! as int, pinned: true);
     expect(store.archive['control_revision'], stableControl);
@@ -5656,8 +5572,6 @@ void main() {
       {...input, 'deleteChat': false}, {'rawEraseRetry': located.targetId}]) {
       expect(call(another, 'bad-write-${jsonEncode(invalid)}', 'forget', invalid).applied, isFalse);
     }
-    // The new receipt is staged, then SQLite rejects the real COMMIT.
-    // The original terminal holder must survive and the call must be retryable.
     database.execute('CREATE TEMP TABLE retry_parent (id INTEGER PRIMARY KEY)');
     database.execute('CREATE TEMP TABLE retry_child (p INTEGER REFERENCES retry_parent(id) DEFERRABLE INITIALLY DEFERRED)');
     database.execute("""CREATE TEMP TRIGGER fail_retry_commit AFTER UPDATE OF state ON main.memory_agent_calls
@@ -5688,8 +5602,6 @@ void main() {
     store.closeAgentTurn(newTurn);
     store.closeAgentTurn(another);
 
-    // The first observation of expiry can be the related call. A source first
-    // admitted at the absolute deadline already belongs to the next opportunity.
     final lazyRaw = say('lazy-expiry-raw', '我看到了木雕。');
     final made = begin(lazyRaw);
     final lazyCard = call(made, 'remember', 'remember', {'text': '我看到了木雕。'}).targetId!;
@@ -5838,7 +5750,6 @@ void main() {
     expect(call(beforeDecision, 'late-after-click', 'related', {'rawEraseRetry': true}).code,
         'raw_retry_needs_new_request');
     store.closeAgentTurn(beforeDecision);
-    // This second click must not move the first decline's sequence boundary.
     expect(store.declineRawErase(declinedId, characterId: null).state, 'declined');
     final retried = call(second, 'get-anchor', 'related', {'rawEraseRetry': true});
     expect(retried.applied, isTrue);
@@ -5860,7 +5771,6 @@ void main() {
     expect(_captured(store, keptRaw), keptRaw);
     store.closeAgentTurn(afterLeave);
     store.closeAgentTurn(second);
-    // Clear a still-locatable declined anchor, then replay the same applied read.
     final leavingSource = say('retry-live-leave-source', '我收藏灰色水晶。');
     final leavingAuthor = begin(leavingSource);
     final leavingCard = call(leavingAuthor, 'memory', 'remember', {'text': '我收藏灰色水晶。'}).targetId!;
@@ -6050,9 +5960,6 @@ void main() {
     expect(store.messages().singleWhere((row) => row['id'] == original['id'])['text'], original['text']);
     expect(store.archive['control_revision'], (archive['control_revision']! as int) + 1);
 
-    // Keep this original default-forget group as the independent control.
-    // Public remember/merge/saveManual calls create the raw-linked survivors;
-    // neither their proof groups nor their manual flag is inserted by SQL.
     store.closeAgentTurn(turn);
     final independentCards = store.cards();
     final independentSource = store.messages().singleWhere((row) => row['id'] == original['id']);
@@ -6169,8 +6076,6 @@ void main() {
     );
     store.closeAgentTurn(deleting);
 
-    // A retained OR parent loses its newer basis. A child with an independent
-    // direct proof must see that planned basis, not the parent's old row.
     now += 60000;
     final rawS = say('raw-ref-s', '铜管乐是我的爱好。');
     now += 60000;
@@ -6240,8 +6145,6 @@ void main() {
     expect(store.archive, beforeRefArchive);
     expect(store.requests(), paid);
 
-    // A prepared destination topic must survive deletion of its last card in
-    // this same public group. The retained rewrite uses the new real source.
     store.closeAgentTurn(refDeleting);
     final destinationRaw = say('destination-source', '我喝咖啡不加糖。');
     final destinationMaking = begin(destinationRaw);
@@ -6293,8 +6196,6 @@ void main() {
     );
     expect(store.requests(), paid);
 
-    // Surviving direct proof and a current parent both support the refreshed
-    // basis. A retained child checks the preview before the same values persist.
     store.closeAgentTurn(moving);
     now += 60000;
     final refreshR10 = say('refresh-r10', '我喜欢陶笛，也参加周末合奏。');
@@ -6414,8 +6315,6 @@ void main() {
       containsAll([refreshCard, refreshChild, refreshParent]),
     );
     expect(store.messages().any((source) => source['id'] == refreshR20['id']), isFalse);
-    // The surviving originals keep every field the test captured; the store may
-    // also carry its own extraction bookkeeping on them.
     Map<String, Object?> captured(Map<String, Object?> like) {
       final row = store.messages().singleWhere((source) => source['id'] == like['id']);
       return {for (final key in like.keys) key: row[key]};
@@ -6427,9 +6326,6 @@ void main() {
     store.closeAgentTurn(refreshDeleting);
 
     {
-      // A manually backed fact survives the first operation and is a real
-      // one-card residual. Three unrelated forgotten cards would exceed the
-      // retry turn's limit even though publishing the proposal wrote zero cards.
       final otherCards = [seed('报名陶艺课。'), seed('喜欢观云。'), seed('常去书展。')];
       final source = say('retry-manual-source', '我住柏树路，也喜欢印章。');
       final setup = begin(source);
@@ -6513,7 +6409,7 @@ void main() {
         CompanionMemory(id: parent, text: text, keywords: ['长笛'], pinned: pinned),
         expectedRowRev: actualCard(parent)['row_rev'] as int, currentValueChange: false, realityKnown: true,
       );
-      save(false); // Changing the keywords invalidates the original reference.
+      save(false);
       final child = reference('第二次练习', parent);
       final grandchild = reference('合奏', child);
       final visible = unorderedEquals([parent, child, grandchild]);
@@ -6651,7 +6547,6 @@ void main() {
     final fromMaintenance = recall(maintenanceId, 'extract-lookup').recallSelection!;
     expect(fromMaintenance.ids, isEmpty);
     expect(fromMaintenance.block, isNot(contains('Parcel')));
-    // Even a previously shown ID cannot turn the management tool into a source of notice text.
     store.grantAgentCards(turnId: maintenanceId, cardRevisions: {id: 1});
     final related = call(maintenanceId, 'extract-related', 'related', {'card': id});
     expect(related.relatedCards, isEmpty);
@@ -6753,8 +6648,6 @@ void main() {
     expect(actualCard(dependent)['topic_mode'], 'less');
     store.closeAgentTurn(merging);
 
-    // T and F describe the same fact. U and V share only their respective
-    // topic keyword; they have different bodies, originals and no references.
     const sameFact = '你周四安排修琴，修的是小提琴。';
     final targetTurn = begin(say('topic-target-source', '我周四安排修琴，修的是小提琴。'));
     final topicTarget = call(targetTurn, 'topic-target', 'remember', {
@@ -6848,8 +6741,6 @@ void main() {
       ]),
       topics,
     );
-    // Read the stored state before nextFollowup can refresh it. The merge
-    // itself must retire this actual pending invitation without a new debit.
     final closedTarget = store.followups().singleWhere((row) => row['id'] == scheduledTarget.targetId);
     expect(closedTarget['state'], 'closed');
     expect(closedTarget['reason'], 'quiet');
@@ -6869,8 +6760,6 @@ void main() {
     expect(store.nextFollowup(nowMs: now), isNull);
     expect(store.requests(), isEmpty);
 
-    // These real originals identify the same unsweetened latte as coffee.
-    // Internal controls may both match an explicit new synonymous body.
     store.closeAgentTurn(mergingTopics);
     final bodyExternalMaking = begin(say('body-external-source', '我喝咖啡不加糖。'));
     final bodyExternal = call(bodyExternalMaking, 'body-external', 'remember', {
@@ -6941,8 +6830,6 @@ void main() {
     expect(store.topicControls(), bodyControls);
     store.closeAgentTurn(bodyJoining);
 
-    // A later explicit body matches only the external coffee control. Its
-    // less mode wins over the old never participant because it is this topic.
     final bodyAnotherMaking = begin(say('body-another-source', '这种饮品就是刚才的拿铁咖啡，我一直不加糖。'));
     final bodyAnother = call(bodyAnotherMaking, 'body-another', 'remember', {
       'text': '这种饮品一直不加糖。',
@@ -7008,7 +6895,6 @@ void main() {
       expect(row['id'], cardId);
       final keywords = row['keywords'] as List<String>;
       expect(keywords, unorderedEquals(fixture.keywords));
-      // The page changes only the body and carries its typed keywords back.
       final revision = store.saveManual(
         CompanionMemory(
           id: cardId,
@@ -7051,8 +6937,6 @@ void main() {
     store.closeAgentTurn(turn);
     final row = store.memoryPageCards(characterId: role).single;
     expect(row['topic_mode'], 'never');
-    // This is the editor's public-row contract and its actual save API. A
-    // List<dynamic> containing strings still fails this List<String> cast.
     final keywords = row['keywords'] as List<String>;
     expect(keywords, unorderedEquals(['朋友', '小周', '周老师']));
     final revision = store.saveManual(
@@ -7341,8 +7225,6 @@ void main() {
       reason: 'the served role revision is not recaptured from an older unfinished parent',
     );
 
-    // The Page also exposes an existing private impression. Its real stored
-    // role, not shared or another role's stronger control, chooses the topic.
     final editingImpression = store.cards().singleWhere(
       (row) => row['collection'] == 'impression' && row['character_id'] == firstRole,
     );
@@ -7414,8 +7296,6 @@ void main() {
     expect(store.topicControls(), editorControls);
     expect(store.requests(), editorRequests);
 
-    // Keep the three existing coffee controls above. A different real topic
-    // makes the fixed-layer invitation and ambiguity checks independent.
     final magnoliaMaking = begin(sayAs('fixed-magnolia-source', '我们看过玉兰，也谈过散步。', firstRole));
     final magnolia = call(magnoliaMaking, 'fixed-magnolia', 'remember', {
       'collection': 'our_story',
@@ -7516,8 +7396,6 @@ void main() {
     expect(store.archive, archiveBeforeFixedReads);
     expect(store.requests(), requestsBeforeFixedReads);
 
-    // A shared ordinary card is outside the fixed subset but inside the
-    // same real selection domain, so it can make the invitation ambiguous.
     final ambiguousMaking = begin(say('fixed-shared-magnolia-source', '我在窗边养了一盆玉兰。'));
     final ambiguous = call(ambiguousMaking, 'fixed-shared-magnolia', 'remember', {
       'text': '我在窗边养了一盆玉兰。',
@@ -7561,8 +7439,6 @@ void main() {
       contains(editingImpressionId),
     );
 
-    // The other role can update a shared parent without rewriting this
-    // private impression. An invitation cannot revive its stale reference.
     final bookChanging = begin(sayAs('fixed-book-changed-source', '我现在主要读电子书。', secondRole), [
       actualCard(book.targetId!),
     ]);
@@ -7588,8 +7464,6 @@ void main() {
       isNot(contains(editingImpressionId)),
     );
 
-    // These are the Scope's explicit half-open date bounds, not a claim
-    // that the Owner's current October 4 window includes October 1.
     final dated = actualCard(diary.targetId!);
     store.saveManual(
       CompanionMemory(id: diary.targetId!, text: dated['text']! as String, keywords: const ['红茶']),
@@ -7682,7 +7556,6 @@ void main() {
       reopen();
       if (correction == 'years' || correction == 'minutes') {
         expect(claim(), isNull, reason: 'a backward jump does not create an immediate extra opportunity');
-        // Queue tomorrow's eligible source while this opportunity is cooling down.
         say('corrected-today', '今天一起观察了月亮。');
         now = corrected + day - 1;
         reopen();
@@ -7791,7 +7664,6 @@ void main() {
     expect(later, isNotNull, reason: 'the original uncertain charge has served its daily cooldown');
     store.finishRequest(later!, terminal: 'not_sent');
 
-    // Returning to the original clock restores its ordinary rolling window.
     now = DateTime.utc(2030, 4, 1, 12).millisecondsSinceEpoch;
     expect(reserve(), isNull);
     now += day - 1;
@@ -7992,7 +7864,6 @@ void main() {
         expect(call(retryId, 'first-diary', 'diary', {'source': first, 'text': '蓝塔亮了。'}).applied, isTrue);
         store.finishAgentMaintenance(turnId: retryId, complete: true);
         if (outcome == 'legacy retry' || outcome == 'legacy full repair') {
-          // The previous v24 writer had neither table when it finished this diary.
           database.execute('DROP TABLE memory_organize_resumed_claims');
           database.execute('DROP TABLE memory_organize_quota_wait');
           reopen();
@@ -8214,7 +8085,6 @@ void main() {
             reopen();
             if (delivery.contains('older writer') && database.select(
                 "SELECT 1 FROM sqlite_master WHERE name='memory_agent_pending_screen_scopes'").isNotEmpty) {
-              // Older readers closed a shared turn with named speakers without writing this marker.
               database.execute('DELETE FROM memory_agent_pending_screen_scopes WHERE turn_id=?', [turnId]);
             }
             if (disabled) {
@@ -8461,8 +8331,6 @@ void main() {
             journal.execute('BEGIN EXCLUSIVE');
             try {
               if (recovery.endsWith('old reader retired')) {
-                // An existing v24 file may have retired the role without any
-                // evidence that a later reader may reopen its screen capture.
                 database.execute('UPDATE memory_agent_maintenance_claims SET completed_scopes=?,state=? WHERE id=?',
                     [jsonEncode(['', role]), 'interrupted', claimId]);
                 database.execute('UPDATE memory_agent_turns SET closed=1 WHERE id=?', [turnId]);
@@ -8470,8 +8338,6 @@ void main() {
               reopen();
               expect(store.requests().singleWhere((row) => row['id'] == request)['raw_usage'], preflight ? usage : isNull);
               if (legacy) {
-                // v24's opt-out rewrites both captured columns, even when its
-                // completed role leaves their final JSON bytes unchanged.
                 database.execute('UPDATE memory_agent_maintenance_claims SET source_revisions=source_revisions,'
                     'event_sequences=event_sequences WHERE id=?', [claimId]);
               } else if (disabled) {
@@ -8564,7 +8430,6 @@ void main() {
           expect(actualCard(card)['maintenance_row_rev'], saved['row_rev'],
               reason: 'an unconfirmed sent request still counts under the existing daily policy');
           if (laterReview) {
-            // This is the existing v24 reader's actual confirmation statement.
             final other = sqlite3.open('${directory.path}/memory.sqlite');
             try {
               other.execute('UPDATE memory_cards SET maintenance_row_rev=row_rev WHERE id=? AND row_rev=?',
@@ -8766,8 +8631,6 @@ void main() {
         expect(captured['said_at_utc'], original['said_at_utc']);
         expect(captured['offset_minutes'], original['offset_minutes']);
       }
-      // Use the early source alone: autumn's 00:30 would be rejected as the
-      // previous day if the diary validator still used today's new offset.
       final written = call(turn['id']! as String, 'write-local-day', 'diary', {
         'text': '当天一早的记录。',
         'source': early['id'],
@@ -9063,7 +8926,6 @@ void main() {
       characterId: role, presentationId: 'frame', kind: 'assistant',
       assistantSourceId: question['id']! as String, presentedAtMs: now,
     );
-    // The rollback copy keeps the nullable column and lets v23 write its named columns.
     database.userVersion = 23;
     now -= const Duration(hours: 1).inMilliseconds;
     final answer = sayAs('answer', '客队。', role);
@@ -9800,7 +9662,6 @@ void main() {
     }
 
     test('a v22 archive with earlier creations reuses the last fact with bounded receipt reads', () {
-      // Use small pages so this file exercises more than a single cache page.
       database.execute('PRAGMA page_size=512');
       database.execute('VACUUM');
       final facts = List.generate(160, (i) => '我读过书架上的第 ${i + 1} 本书。');
@@ -9826,7 +9687,6 @@ void main() {
           }
           store.finishAgentMaintenance(turnId: turn, complete: false);
         }
-        // These receipts already exist when a released v22 database first opens.
         for (final index in database.select(indexes)) {
           final name = (index['name'] as String).replaceAll('"', '""');
           database.execute('DROP INDEX "$name"');

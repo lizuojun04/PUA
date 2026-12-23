@@ -2,8 +2,6 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
-/// iOS-only Linux installation contract. Calling it never changes another host's
-/// runtime or chooses a download URL. The UI supplies its own localized wording.
 final class IosGuestStatus {
   const IosGuestStatus({
     required this.phase,
@@ -65,8 +63,6 @@ final class IosGuestBridge {
   Future<IosGuestStatus> install() => _statusMethod('install');
   Future<IosGuestStatus> uninstall() => _statusMethod('uninstall');
 
-  /// Clears the prior crash record. Restart the local engine to apply this;
-  /// a running engine keeps its immutable startup routing snapshot.
   Future<IosGuestStatus> resume() => _statusMethod('resume');
   Future<bool> cancel() async {
     _requireIos();
@@ -74,8 +70,6 @@ final class IosGuestBridge {
     return value?['cancelled'] == true;
   }
 
-  /// Logical file bytes; excludes directory allocation overhead. Includes
-  /// retained archive, staging and deletion remnants; never follows symlinks.
   Future<Map<String, int>> usage() async {
     _requireIos();
     final value = await _methods.invokeMapMethod<Object?, Object?>('usage');

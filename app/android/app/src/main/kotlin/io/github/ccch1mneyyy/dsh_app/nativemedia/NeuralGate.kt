@@ -4,7 +4,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
-/** Silero opens a turn; smart-turn checks its tail without blocking microphone reads. */
 class NeuralGate(
     private val vad: VadModel,
     private val turn: TurnModel,
@@ -12,7 +11,6 @@ class NeuralGate(
     private val worker: ExecutorService = Executors.newSingleThreadExecutor { task ->
         Thread(task, "dsh-turn-model").apply { isDaemon = true }
     },
-    /** The turn model failed on a pause (said once per gate): that pause ends the energy gate's way. */
     private val onTurnFailed: (Exception) -> Unit = {},
     override var pause: TurnPause = TurnPause.NORMAL,
 ) : TurnGate {
@@ -23,7 +21,6 @@ class NeuralGate(
     }
 
     interface TurnModel : AutoCloseable {
-        /** Exactly eight seconds at 16 kHz, left padded with zero, normalized PCM16. */
         fun probability(audio: FloatArray): Float
         override fun close()
     }
@@ -44,10 +41,8 @@ class NeuralGate(
     private var utteranceSamples = 0
     private var playingSince = -1L
 
-    /** This pause's check failed: it ends after the energy gate's hangover instead. */
     private var turnFailed = false
 
-    /** The turn model's last word on this pause: done. Believed once the pause is [TurnPause.doneMs] long. */
     private var done = false
     private var reported = false
 
@@ -102,12 +97,9 @@ class NeuralGate(
                     onTurnFailed(failure)
                 }
             } else {
-                // A later check may take it back (a short pause looks finished more often than a long one).
                 done = prediction.probability >= END_THRESHOLD
             }
         }
-        // A short pause mid-sentence often looks finished: the model is believed
-        // only once the pause is as long as the person asked for.
         if (done && quietSamples >= samples(pause.doneMs)) return end()
         if (turnFailed && quietSamples >= samples(pause.hangoverMs)) return end()
         if (!pending && quietSamples - requestedQuietSamples >= CHECK_SAMPLES) {
@@ -175,7 +167,6 @@ class NeuralGate(
 
     override fun close() {
         vad.close()
-        // After any inference still using the session.
         worker.execute { turn.close() }
         worker.shutdown()
     }

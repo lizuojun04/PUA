@@ -1,4 +1,3 @@
-// Detection belongs to the hub until the vendor Promise settles, even after a timeout.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,7 +116,6 @@ for (const [name, Hub] of [['host', HostHub], ['bridge', BridgeHub]]) {
     secondRelease.resolve({ installed: true, version: '2.0.0' });
     const freshRows = await refreshed;
     assert.equal(freshRows.find(row => row.id === 'codex').version, '2.0.0');
-    // Stale first probe finishes later and must not clobber the newer cached detection.
     firstRelease.resolve({ installed: false });
     await first;
     const cachedRows = await hub.list({ cwd: '/work', locale: 'zh', only: ['codex'] });

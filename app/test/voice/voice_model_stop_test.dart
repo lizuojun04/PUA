@@ -1,10 +1,3 @@
-// Delete after a cancel whose download has not said it stopped writing
-// (CR-62ed230 S1), 重新下载's staging copy included: a stop wait that runs
-// out is not a stop. Nothing is
-// deleted and nothing reports success; once the download has stopped, the
-// delete goes through. The production controller and VoiceModelFiles run
-// unchanged; only the VoiceModelPlatform / RPC seams are controlled.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -20,10 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/support/composer_fakes.dart';
 import 'voice_model_assets_test.dart' show rc2Lock;
 
-/// A download that writes a .part at once, then goes on writing (the final
-/// file) only when [release] completes, and reports only after that. With
-/// [spawning], its handle reaches the app only when that completes (the
-/// isolate already runs while it is being started).
 class _HeldWriter implements VoiceModelPlatform {
   _HeldWriter(this.root, {this.spawning});
   final Directory root;
@@ -70,10 +59,6 @@ class _HeldWriter implements VoiceModelPlatform {
   }
 }
 
-/// Two downloads, one after the other (CR-7881a22 S1): the first writes a
-/// .part at once, hands its handle over only when [firstHandle] completes
-/// and goes on writing (its final file) until [firstRelease]; the second
-/// puts every file in place and is done at once.
 class _TwoWriters implements VoiceModelPlatform {
   _TwoWriters(this.root);
   final Directory root;
@@ -166,7 +151,6 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  /// [ready]: whether the engine says the model is ready (else unprepared).
   ProviderContainer container(VoiceModelPlatform platform, {bool Function()? ready}) {
     final client = DshClient.withCarrier(
       FakeRpcCarrier({
@@ -216,8 +200,6 @@ void main() {
     late ProviderContainer c;
     late VoiceModelController controller;
     late Future<void> downloading;
-    // File setup and the real writer run outside the test clock. Only the
-    // controller's stop deadline below is advanced; the writer stays held.
     await tester.runAsync(() async {
       platform = _HeldWriter(root);
       c = container(platform);
@@ -247,8 +229,6 @@ void main() {
     expect(enabled, isTrue, reason: 'nothing changed on the engine either');
     expect(controller.downloadStopping, isTrue);
 
-    // Advancing the stop timer did not complete the writer. Release it for
-    // real, then require the actual file deletion to succeed.
     await tester.runAsync(() async {
       platform.release.complete();
       await platform.worker;
@@ -259,8 +239,6 @@ void main() {
       expect(models.existsSync(), isFalse);
       expect(enabled, isFalse);
     });
-    // cancel also queued the notification coalescer's ordinary window.
-    // Drain that test-zone timer before the widget binding checks cleanup.
     await tester.pump(VoiceModelController.noticeEvery);
   }, timeout: const Timeout(Duration(seconds: 30)));
 
@@ -273,13 +251,11 @@ void main() {
     final controller = c.read(voiceModelProvider.notifier);
     final downloading = controller.download();
     await platform.started.future;
-    // Nothing to cancel yet: the handle has not come back.
     expect(await controller.delete(), isFalse);
     expect(controller.downloadStopping, isTrue);
     expect(models.existsSync(), isTrue);
     expect(enabled, isTrue);
 
-    // The handle arrives: the cancelled run stops it; once it reports, delete goes through.
     spawning.complete();
     await platform.cancelled.future;
     platform.release.complete();
@@ -305,23 +281,15 @@ void main() {
       expect(File(platform.job.partPath).existsSync(), isTrue);
       expect(enabled, isTrue);
     }
-    // The card offers its buttons again (download, or delete later), not a stuck progress bar.
     for (var i = 0; i < 100 && c.read(voiceModelProvider).busy; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     expect(c.read(voiceModelProvider).status, VoiceModelStatus.absent);
-    // Let it end, so nothing writes after the test.
     platform.release.complete();
     await platform.worker;
     await downloading;
   });
 
-  // CR-7881a22 S1: a cancelled run can end while its download is still
-  // stopping (the handle came back after the cancel: the run stops it and
-  // returns), and the retry starts another. The newer download finishing
-  // says nothing about the older one: no delete goes through until every
-  // download that may still write has said it stopped. Both orders: the
-  // handle back after the delete's wait ran out, and during it.
   for (final handleDuringWait in [false, true]) {
     final when = handleDuringWait ? 'during the delete\'s wait' : 'after the delete\'s wait ran out';
     test('the older download\'s handle back $when, then a retry that finishes: no delete until the older one '
@@ -339,7 +307,6 @@ void main() {
       final first = controller.download();
       await platform.firstStarted.future;
 
-      // No handle yet: nothing to cancel, the delete keeps everything.
       final deleting = controller.delete();
       if (handleDuringWait) platform.firstHandle.complete();
       expect(await deleting, isFalse);
@@ -347,26 +314,22 @@ void main() {
       expect(enabled, isTrue);
       if (!handleDuringWait) platform.firstHandle.complete();
 
-      // The stale run gets its handle, stops it and returns; it is still writing.
       await platform.firstCancelled.future;
       await first;
       expect(platform.firstStopped.isCompleted, isFalse);
       expect(controller.downloadStopping, isTrue);
 
-      // 下载 again: the newer download finishes and the model is ready.
       await controller.download();
       expect(platform.downloads, 2);
       expect(platform.secondDone, isTrue);
       expect(c.read(voiceModelProvider).status, VoiceModelStatus.ready);
       expect(controller.downloadStopping, isTrue, reason: 'the older download has not said it stopped');
 
-      // 删除: the older one may still write after it, so nothing goes.
       expect(await controller.delete(), isFalse, reason: 'a newer finished download does not stand for an older one');
       expect(models.existsSync(), isTrue, reason: 'nothing deleted while the older download may still write');
       expect(enabled, isTrue, reason: 'nothing changed on the engine either');
       expect(controller.downloadStopping, isTrue);
 
-      // The older one stops (its last write lands): now the delete goes through.
       platform.firstRelease.complete();
       await platform.firstWorker;
       await Future<void>.delayed(Duration.zero);
@@ -377,15 +340,9 @@ void main() {
     });
   }
 
-  // 重新下载 (SMOKE-098-5) with CR-62ed230 / CR-7881a22: its copy comes into
-  // staging, and staging counts as "may still be written" too. Cancelled
-  // while its download does not stop: the model in place stays as it was,
-  // the copy stays where it is, and delete changes nothing until the
-  // download has said it stopped.
   test('重新下载 cancelled, its download slow to stop: delete is refused and the model stays; once it stopped, '
       'delete takes the model and the copy', () async {
     VoiceModelController.downloadStopWait = const Duration(milliseconds: 200);
-    // The model in place, ready on the engine.
     final assets = files.assets()!;
     for (final a in assets) {
       files.host(a.guestPath)
@@ -407,14 +364,12 @@ void main() {
     }
     expect(c.read(voiceModelProvider).status, VoiceModelStatus.ready);
 
-    // 重新下载: its first file is coming into staging.
     final redownloading = controller.redownload();
     await platform.started.future;
     await Future<void>.delayed(Duration.zero);
     expect(platform.job.path, startsWith(staging.path));
     expect(File(platform.job.partPath).existsSync(), isTrue);
 
-    // 取消: the download is told to stop and does not, within the wait.
     await controller.cancel();
     await platform.cancelled.future;
     expect(platform.stopped.isCompleted, isFalse);
@@ -422,14 +377,12 @@ void main() {
     expect(File(platform.job.partPath).existsSync(), isTrue, reason: 'staging may still be written: left alone');
     expect(c.read(voiceModelProvider).status, VoiceModelStatus.ready, reason: 'the model in place is still in use');
 
-    // 删除: refused, nothing changes.
     expect(await controller.delete(), isFalse);
     expect(kept(), isTrue, reason: 'the model in place stays');
     expect(enabled, isTrue, reason: 'nothing changed on the engine');
     expect(File(platform.job.partPath).existsSync(), isTrue);
     expect(controller.downloadStopping, isTrue);
 
-    // The download stops; its last write lands in staging, never in the model.
     platform.release.complete();
     await platform.worker;
     await redownloading;
@@ -437,7 +390,6 @@ void main() {
     expect(File(platform.job.path).existsSync(), isTrue);
     expect(kept(), isTrue);
 
-    // 删除 again: now it goes through, the copy with it.
     expect(await controller.delete(), isTrue);
     expect(models.existsSync(), isFalse);
     expect(staging.existsSync(), isFalse);

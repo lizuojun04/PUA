@@ -1,4 +1,3 @@
-// Controlled package-manager seam: no pnpm, registry, external package or network access.
 import {spawn} from 'node:child_process';
 import {readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, symlinkSync, renameSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
@@ -82,7 +81,6 @@ profile.wave10PendingOwnInstall = true;
 atomic(join(process.cwd(), 'package.json'), JSON.stringify(profile, null, 2) + '\n');
 atomic(join(process.cwd(), 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n# own installation before result\n");
 if (mode.startsWith('compat-')) {
-  // The initial local source passed preflight; only the PM then produces this incompatible manifest.
   manifest.engines = {dsh: '>=999.0.0'};
   atomic(join(target, 'package.json'), JSON.stringify(manifest) + '\n');
   record('installed-compatibility.json', {phase: 'after-primary-spawn', engines: manifest.engines});

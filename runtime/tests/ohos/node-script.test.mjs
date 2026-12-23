@@ -112,8 +112,6 @@ test('two cwd values, process.chdir, path.resolve and Chinese paths stay within 
   assert.equal(successful(ar).environment, '隔离值');
   assert.equal(process.cwd, plainCwd);
   const control = new Worker("const fs=require('node:fs');require('node:worker_threads').parentPort.postMessage({cwd:process.cwd(),name:fs.readFileSync.name});", { eval: true });
-  // Node may drain a queued message from its exit handler. Register both
-  // promises before yielding; subscribing after message can miss actual exit.
   const exited = new Promise(resolve => control.once('exit', resolve));
   const data = await new Promise((resolve, reject) => { control.once('message', resolve); control.once('error', reject); });
   assert.equal(await exited, 0);

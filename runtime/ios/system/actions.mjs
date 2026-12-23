@@ -1,4 +1,3 @@
-// Independent iOS native-system tool contract. No native permission is granted here.
 export const names = Object.freeze(['reminders_list', 'reminders_create', 'reminders_complete', 'contacts_search', 'contacts_create', 'photos_select', 'location_current', 'vision_ocr']);
 export function invalid(message = 'Invalid system-tool value') { return Object.assign(new Error(message), { code: 'ERR_IOS_SYSTEM_INPUT' }); }
 export function record(value, allowed, required = []) {
@@ -16,7 +15,6 @@ export function choice(value, values) { if (!values.includes(value)) throw inval
 export function opaque(value) { if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(value)) throw invalid(); return value; }
 export function version(value) { if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) throw invalid(); return value; }
 export function timestamp(value) {
-  // Exact UTC instants only: no locale parsing, date-only or silent invalid-date normalization.
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString() !== value) throw invalid();
   return value;
 }

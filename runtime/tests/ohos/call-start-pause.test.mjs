@@ -13,7 +13,6 @@ async function feed(r, level, frames) {
 }
 function completeWav(r, quietFrames) {
   const rows = utterances(r); assert.equal(rows.length, 1);
-  // The first six voiced frames include five preroll frames. No wall-clock claim.
   assert.equal(rows[0].ms, (30 + quietFrames) * 20);
   assert.equal(rows[0].wav.length, 44 + (30 + quietFrames) * 640);
 }

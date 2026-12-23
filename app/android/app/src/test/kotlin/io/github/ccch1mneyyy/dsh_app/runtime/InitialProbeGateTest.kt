@@ -28,7 +28,6 @@ class InitialProbeGateTest {
         assertTrue(readerStarted.await(2, TimeUnit.SECONDS))
         assertFalse(readerFinished.await(30, TimeUnit.MILLISECONDS))
 
-        // Worker publishes real installed phase before completing the gate.
         phase = RuntimeController.Phase.INSTALLED
         gate.complete()
 
@@ -48,11 +47,9 @@ class InitialProbeGateTest {
         gate.complete()
         assertEquals(2, calls.get())
 
-        // Idempotent second complete() must not re-fire waiters.
         gate.complete()
         assertEquals(2, calls.get())
 
-        // Post-completion registration runs immediately.
         gate.whenReady { calls.incrementAndGet() }
         assertEquals(3, calls.get())
     }
@@ -84,7 +81,6 @@ class InitialProbeGateTest {
         val caller = Thread {
             synchronized(monitor) {
                 mainEnteredMonitor.countDown()
-                // Simulate a synchronized state transition emitting a non-blocking statusSnapshot().
                 phase.set(RuntimeController.Phase.INSTALLING)
                 synchronized(statusPublishLock) {
                     assertEquals(RuntimeController.Phase.INSTALLING, phase.get())

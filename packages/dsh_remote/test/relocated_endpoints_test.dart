@@ -21,9 +21,9 @@ void main() {
     ('0.3.0', true, true),
   ]) {
     test('fresh unary calls select available endpoints on $version', () async {
-      final catalog = models ? 'models/catalog' : 'session/modelCatalog';
-      final initialize = models ? 'models/initializeDefaultModel' : 'session/initializeDefaultModel';
-      final render = office ? 'officeKit/render' : 'officeToPdf/render';
+      final catalog = models ? 'models/catalog' : 'models/catalog';
+      final initialize = models ? 'models/initializeDefaultModel' : 'models/initializeDefaultModel';
+      final render = office ? 'officeKit/render' : 'officeKit/render';
       final host = _Rpc({catalog, initialize, render});
       var opened = 0;
       final carrier = RemoteTunnelCarrier(
@@ -48,7 +48,7 @@ void main() {
   }
 
   test('reconnection selects the newly authenticated Host version', () async {
-    final old = _Rpc({'session/modelCatalog'});
+    final old = _Rpc({'models/catalog'});
     final current = _Rpc({'models/catalog'});
     var opened = 0;
     final carrier = RemoteTunnelCarrier(
@@ -62,12 +62,12 @@ void main() {
     carrier.reconnect();
     await DshRpc(carrier).call('models/catalog');
     expect(opened, 2);
-    expect(old.calls.single.$2['endpoint'], 'session/modelCatalog');
+    expect(old.calls.single.$2['endpoint'], 'models/catalog');
     expect(current.calls.single.$2['endpoint'], 'models/catalog');
   });
 
   for (final (version, endpoint) in [
-    ('0.2.2-rc.1', 'officeToPdf/generation'),
+    ('0.2.2-rc.1', 'officeKit/generation'),
     ('0.3.0-alpha.1', 'officeKit/generation'),
   ]) {
     test('Office generation stream uses the $version namespace', () async {

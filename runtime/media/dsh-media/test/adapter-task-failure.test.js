@@ -24,7 +24,6 @@ function fixture(...responses) {
 const get = { method: 'GET', path: '/api/v3/contents/generations/tasks/' + id };
 
 test('Ark query accepts the matching failed task receipt with private error data', async () => {
-  // Official task-query response: failed tasks carry error.code/error.message.
   const f = fixture(response(failed));
   assert.deepEqual(await f.client.query(request, id, 'synthetic-credential'), { taskId: id, state: 'failed' });
   assert.deepEqual(f.calls, [get]);

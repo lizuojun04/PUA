@@ -220,8 +220,6 @@ test('native memory ownership is not cleared by an unconfirmed native retirement
   assert.equal(closed.retirement.native.joined, false); assert.equal(closed.nativeMemoryRelease, 'process-exit');
 });
 
-// 重新安装 Linux. A retained instance of this fixture's own asset generation,
-// installed and cleanly closed by an independent owner on the same root.
 async function retained(t, f, mutate) {
   const seed = await ownerFixture(t), owner = seed.createOwner({ directory: f.data }), { active } = await owner.install();
   assert.equal((await owner.dispose()).cleanCheckpoint, true);
@@ -237,7 +235,6 @@ test('discardRetained after a refused resume deletes the data, clears the error 
   const failed = f.control.status();
   assert.equal(failed.lastErrorCode, 'ERR_OHOS_LINUX_ASSET_GENERATION'); assert.equal(failed.enabled, true);
   assert.equal(failed.restartRequired, true); assert.equal(failed.nativeMemoryRelease, null); assert.equal(f.counts().created, 0);
-  // The switch is still on, but the install has settled as failed with no VM.
   const done = await f.command('discardRetained');
   assert.equal(done.state, 'disabled'); assert.equal(done.enabled, false); assert.equal(done.lastErrorCode, null);
   assert.equal(done.restartRequired, false); assert.equal(done.ownerRetained, false); assert.equal(done.retirement, null);
@@ -259,7 +256,6 @@ test('discardRetained is refused while on, installing, running or holding a VM, 
   await assert.rejects(f.command('discardRetained'), { code: 'ERR_OHOS_LINUX_BUSY' });
   await f.peer.complete(start.job); await until(() => f.control.status().job.state === 'settled');
   f.command('setEnabled', { enabled: false }); await until(() => f.control.status().state === 'stopped');
-  // Ordinary off ended this process's one VM lifetime. Retained data is not deleted.
   await assert.rejects(f.command('discardRetained'), { code: 'ERR_OHOS_LINUX_CLOSED' });
   assert.equal(f.discards(), 0); assert.equal(f.control.status().lastErrorCode, null);
   assert.equal((await readdir(f.data)).length, 2);
@@ -292,7 +288,6 @@ test('while a discard runs the switch cannot turn on; shutdown waits for it; a f
   await tick(); assert.equal(stopped, false);
   barrier.resolve(); assert.equal((await pending).lastErrorCode, null); await stopping;
   assert.equal(f.control.status().shutdownComplete, true);
-  // An actual filesystem failure, not a refusal: its code becomes lastErrorCode.
   const g = await fixture(t); await writeFile(g.data, 'not a directory');
   await assert.rejects(g.command('discardRetained'), { code: 'ENOTDIR' });
   const failed = g.control.status(); assert.equal(failed.lastErrorCode, 'ENOTDIR'); assert.equal(failed.enabled, false);

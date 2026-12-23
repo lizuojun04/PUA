@@ -10,7 +10,6 @@ const prefix = path.resolve(process.env.DSH_PREFIX);
 const require = createRequire(path.join(prefix, 'package.json'));
 const pi = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-llm-pi-ai')));
 const { PiAiAdapter } = pi;
-// These two paths are the public import-only exports; require.resolve cannot resolve their import condition.
 const { createProvider } = await import(pathToFileURL(path.join(prefix, 'node_modules/@earendil-works/pi-ai/dist/models.js')));
 const { AssistantMessageEventStream } = await import(pathToFileURL(path.join(prefix, 'node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js')));
 const declaration = (name, description = name) => ({ name, description, parameters: { type: 'object', properties: {} } });
@@ -35,8 +34,6 @@ function fixture() {
     return captured.at(-1);
   } };
 }
-// Delegate the actual built-ins; only the caller's original declarations count.
-// piTool creates detached declaration objects, so provider normalization does not count.
 async function counted(tools, operation) {
   const find = Array.prototype.find, set = Map.prototype.set;
   const originalTools = new Set(tools);
@@ -163,7 +160,6 @@ test('model discovery closes a rejected HTTP body before the next probe', { time
     if (req.url === '/models') {
       refused = res;
       res.writeHead(404, { 'content-type': 'text/html' });
-      // A gateway can send the rejection headers before its body stalls.
       res.write('partial error body');
     } else {
       res.end(JSON.stringify({ data: [{ id: 'available-model' }] }));
@@ -180,7 +176,6 @@ test('model discovery closes a rejected HTTP body before the next probe', { time
   const baseURL = `http://127.0.0.1:${server.address().port}`;
   await assert.rejects(ctx.llm.remoteDiscoverModels('llm-pi-ai', { baseURL }, caller.signal),
     error => error.code === 'llm/model-discovery-rejected' && error.message === `${baseURL}/models answered 404`);
-  // The App retries a bare endpoint's 404 at /v1; failure did not abort its owner.
   assert.deepEqual(await ctx.llm.remoteDiscoverModels('llm-pi-ai', { baseURL: `${baseURL}/v1` }, caller.signal),
     [{ id: 'available-model', name: 'available-model' }]);
   assert.equal(caller.signal.aborted, false);

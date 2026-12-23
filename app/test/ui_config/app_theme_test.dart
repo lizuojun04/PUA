@@ -1,5 +1,3 @@
-// Exercise the real app entry point: accepting theme.mode in the parser is
-// insufficient unless MaterialApp also consumes the merged active-host mode.
 import 'package:dsh_app/app.dart';
 import 'package:dsh_app/state/appearance_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -85,8 +83,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(brightness(tester), Brightness.light);
 
-    // A changed file value applies again; changing to an unconfigured host
-    // must restore that host's ordinary app setting.
     local.text('{"version":1,"theme":{"mode":"light"}}');
     await tester.pumpAndSettle();
     local.text('{"version":1,"theme":{"mode":"dark"}}');

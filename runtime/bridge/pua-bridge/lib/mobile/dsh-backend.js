@@ -1,5 +1,3 @@
-// One DSH runtime can serve several independent Hub sessions. Only this
-// adapter knows its IPC protocol and the optional web settings surface.
 import { randomUUID } from 'node:crypto';
 import { dshChannelProfile } from '../agents/acp-env.js';
 
@@ -51,7 +49,6 @@ export class DshBackend {
     else await this.#release();
   }
 
-  // Inventory scans of other agents must never start a dormant runtime.
   catalog = {
     delete: async sessionId => {
       this.#opening++;

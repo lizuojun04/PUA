@@ -31,7 +31,6 @@ provider = await import(pathToFileURL(sibling));
 
 const oraclePath = new URL('./git-native-oracle.json', import.meta.url);
 const record = process.env.DSH_GIT_ORACLE === 'record';
-// The explicit Node-only linked test fixture must not be loaded into native git.
 const nativeEnv = { ...process.env }; delete nativeEnv.LD_PRELOAD;
 const oracle = record ? { gitVersion: execFileSync('git', ['--version'], { encoding: 'utf8', env: nativeEnv }).trim(), results: {} }
   : JSON.parse(await readFile(oraclePath, 'utf8'));
@@ -249,8 +248,6 @@ test('cancellation during add cannot publish a partly staged user index', async 
   await seed(f); const original = await readFile(join(f.dir, '.git/index'));
   await writeFile(join(f.dir, 'tracked.txt'), 'changed\n');
   const controller = new AbortController(); let writes = 0;
-  // Cooperative cancellation after one actual parent fd rewrite. The separate
-  // Worker.terminate integration retains the hard-cancellation assertion.
   const ownedGit = { ...f.ctx.ownedGit, async writeIndex(...args) {
     const result = await f.ctx.ownedGit.writeIndex(...args);
     if (++writes === 1) controller.abort(new Error('cancelled fixture'));
@@ -307,7 +304,7 @@ test('HTTP clone uses the reviewed O5 transport and produces the native Git comm
   const calls = [];
   const server = createServer(async (request, response) => {
     calls.push(request.method + ' ' + new URL(request.url, 'http://fixture').pathname);
-    for await (const _chunk of request) { /* consume negotiation bytes */ }
+    for await (const _chunk of request) {  }
     if (request.url === '/repo/info/refs?service=git-upload-pack') {
       response.writeHead(200, { 'content-type': 'application/x-git-upload-pack-advertisement' });
       response.end(Buffer.concat([pkt('# service=git-upload-pack\n'), Buffer.from('0000'),

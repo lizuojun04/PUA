@@ -1,6 +1,3 @@
-// Development entrypoint: exercises the native runtime end to end without the UI.
-//   flutter build apk --debug --flavor x64 --target-platform android-x64 -t lib/dev/runtime_probe_main.dart
-// Progress is printed to logcat (tag "flutter") and shown on screen.
 import 'dart:async';
 import 'dart:io';
 
@@ -78,7 +75,6 @@ class _ProbeState extends State<_Probe> {
       final models = await client.listModels();
       _log('models: ${models.groups.map((g) => '${g.id}(${g.models.length})').join(', ')}');
 
-      // Optional real turn: a key pushed with `run-as … files/probe-key` (deleted after reading).
       final keyFile = File('/data/user/0/io.github.ccch1mneyyy.dsh_app/files/probe-key');
       if (keyFile.existsSync()) {
         final key = keyFile.readAsStringSync().trim();
@@ -86,7 +82,6 @@ class _ProbeState extends State<_Probe> {
         await client.setProviderKey(key);
         _log('provider key set');
         await _turn(client, created.sessionId);
-        // Restart DSH and check the session survived on disk (link2symlink path).
         await client.close();
         await _bridge.stop();
         while ((await _bridge.status()).phase != RuntimePhase.installed) {

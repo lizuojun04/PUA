@@ -6,7 +6,6 @@ import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core, filter/cache, worker and owner ledger; snapshots and physical admission are ports. */
 class PhoneOriginalImageSourcesTest {
     private class Fixture(val screen: PhoneScreen = PhoneScreen.MAIN) : AutoCloseable {
         val tasks = PhoneTasks()
@@ -94,7 +93,6 @@ class PhoneOriginalImageSourcesTest {
     @Test fun originalImageSourcesAreCopiedBeforeConfirmationWaits() = Fixture().use { f ->
         assertNotNull(f.read().image)
         f.confirm = {
-            // Deliberate mutable-source unit control: the action must retain the already-public set.
             f.imageSources.remove(IMAGE_ONLY)
             f.policy = f.policy.copy(denyPackages = listOf(IMAGE_ONLY))
             Decision.ALLOW_ONCE
@@ -130,8 +128,6 @@ class PhoneOriginalImageSourcesTest {
                 f.assertOneClaim(f.tap(), sent = true)
             }
         }
-        // The port has no Main visual-receipt guard. These are compatibility controls, not proof
-        // that actual Main can send without its accepted image or lose a usable image's cache.
     }
 
     @Test fun anUnrelatedRevocationDoesNotDiscardTheConfirmedAction() = Fixture().use { f ->

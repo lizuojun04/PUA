@@ -45,7 +45,7 @@ class SelfCheckTargetC2RequestTest {
     @Test fun failedContinuityCannotReplayWithFreshNonceOrSkipItsConsumedSlot() {
         val sequence = SelfCheckTargetSequence(owner, run, true)
         for (i in 0..5) { assertNull(sequence.enter(request(i))); sequence.complete(steps[i]) }
-        assertNull(sequence.enter(request(6))) // Actual image/check may now fail or the reply may be lost.
+        assertNull(sequence.enter(request(6)))
         assertEquals("alreadyAttempted", sequence.enter(request(7)))
         assertEquals("alreadyAttempted", sequence.enter(request(6)))
         assertEquals(2, sequence.framePhase)

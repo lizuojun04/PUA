@@ -1,5 +1,3 @@
-// PCM activity only: no recording file, transcript or upload. SDK readData may
-// reuse its buffer; compute a bounded frame statistic before returning.
 import audio from '@ohos.multimedia.audio';
 import { NativeMediaError } from './NativeMediaPolicy';
 
@@ -11,14 +9,13 @@ class ActivityGate {
   private playing: boolean = false;
   private settle: number = 0;
   setPlaying(value: boolean): void {
-    if (value && !this.playing) this.settle = 20; // 400 ms of actual 20 ms PCM frames.
+    if (value && !this.playing) this.settle = 20;
     this.playing = value; if (!value) { this.loud = 0; this.settle = 0; }
   }
   frame(level: number): boolean {
     if (Number.isNaN(this.floor)) this.floor = Math.min(level, -60);
     if (level < this.floor) this.floor += (level - this.floor) * 0.5;
     else if (!this.speaking && !this.playing) this.floor += (level - this.floor) * 0.01;
-    // No AEC claim: VOICE_MESSAGE playback does not meet the SDK's 3A pairing.
     const start = Math.max(this.floor + (this.playing ? 30 : 15), this.playing ? -40 : -50);
     if (!this.speaking) {
       if (this.playing && this.settle > 0) { this.settle--; this.loud = 0; return false; }
@@ -93,8 +90,6 @@ export class OhosSpeechActivity {
   }
   private receive(buffer: ArrayBuffer): void {
     if (this.stopped || this.interrupted || !this.current()) return;
-    // Bound callback CPU; a malformed/unbounded callback is an explicit failure,
-    // never a silent partial frame that could produce a false activity edge.
     if (buffer.byteLength % 2 !== 0 || buffer.byteLength > 65536) { this.interrupted = true; this.defer(); return; }
     const samples = new DataView(buffer);
     for (let offset = 0; offset < buffer.byteLength; offset += 2) {
@@ -137,7 +132,6 @@ export class OhosSpeechActivity {
         this.subscribed = false;
       }
       if (this.started) { try { await capturer.stop(); } catch (_) {} }
-      // No releaseToken on rejection; later explicit stop/cancel may retry.
       await capturer.release();
     }
     this.capturer = undefined; this.released = true; this.count = 0; this.power = 0; this.edges = [];

@@ -1,4 +1,3 @@
-// Public MediaKit, real FD ownership. SDK/codec/audio/texture output remain device checks.
 import fs from '@ohos.file.fs';
 import media from '@ohos.multimedia.media';
 import audio from '@ohos.multimedia.audio';
@@ -13,8 +12,6 @@ export class MediaVideoError extends Error {
   constructor(code: string, message: string = 'video unavailable') { super(message); this.code = code; }
 }
 
-// This object stays reachable until all media owners, the FD and the surface
-// retire successfully. A timeout answers the caller; it cannot release a live FD.
 export class OhosMediaVideo {
   textureId: number = -1;
   prepared: boolean = false;
@@ -94,7 +91,6 @@ export class OhosMediaVideo {
       });
       player.on('audioInterrupt', (event: audio.InterruptEvent): void => {
         if (!this.active || !this.current()) return;
-        // Android pauses even for CAN_DUCK and never resumes on focus gain.
         if ([audio.InterruptHint.INTERRUPT_HINT_PAUSE, audio.InterruptHint.INTERRUPT_HINT_STOP,
           audio.InterruptHint.INTERRUPT_HINT_DUCK].includes(event.hintType)) {
           this.pause().catch((): void => this.fault());
@@ -157,7 +153,6 @@ export class OhosMediaVideo {
       if (player === null || !this.prepared) throw new MediaVideoError('closed');
       if (['prepared', 'paused', 'completed'].includes(player.state)) await player.play();
       else if (player.state !== 'playing') throw new MediaVideoError('playback');
-      // A delayed play completion must not outlive a pause/background/focus loss.
       if (!this.active || !this.current() || !this.wanted || !this.foreground()) {
         if (player.state === 'playing') await player.pause();
       }
@@ -179,8 +174,6 @@ export class OhosMediaVideo {
       this.check();
       const player: media.AVPlayer | null = this.player;
       if (player === null || !this.prepared) throw new MediaVideoError('closed');
-      // OH has no Android SEEK_CLOSEST_SYNC. API 12 SEEK_CLOSEST requests the
-      // closest frame. This reply is submission, not proof of an exact position.
       player.seek(Math.max(0, Math.min(Math.trunc(position), player.duration)), media.SeekMode.SEEK_CLOSEST);
     });
   }

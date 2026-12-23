@@ -206,10 +206,6 @@ def main():
         wrapper = wrappers / name
         wrapper.write_text('#!/bin/sh\nexec ' + shlex.join(command) + ' "$@"\n')
         wrapper.chmod(0o755)
-    # What only libnode's link takes; make also links openssl-cli, so none of it can sit in LDFLAGS. The map keeps
-    # libc++ private to libnode (libdsh_host.so uses the SDK's libc++_shared.so) and every bundled library's names
-    # out of the app process's symbol space. The embedded host's objects join here, so Node's sources and gyp files
-    # stay as they are.
     libnode_link = ['-Wl,-z,nodelete', f'-Wl,--version-script={HERE / "libnode-exports.map"}',
                     *(str(runner / name) for name in RUNNER_SOURCES.values()), '-ldeviceinfo_ndk.z']
     compiler = shlex.quote(str(wrappers / 'clang++'))
@@ -238,7 +234,6 @@ esac
                  '--with-icu-locales=root,en', '--v8-options=--jitless',
                  '--without-node-snapshot', '--without-node-code-cache',
                  '--without-node-options', '--without-inspector']
-    # Only the library: the default target also links cctest, embedtest and other unshipped executables.
     plan ={'configure': configure,
             'make': ['make', '-C', 'out', f'-j{args.jobs}', 'BUILDTYPE=Release', 'libnode'], 'environment': recipe,
             'nodeSourceSha256': SOURCE_SHA256, 'patches': pins,
@@ -276,7 +271,6 @@ esac
         library = source / 'out/Release/lib.target/libnode.so'
     elf, audit = audit_library(library, sdk, source / 'src')
     unstripped = {'bytes': library.stat().st_size, 'sha256': digest(library)}
-    # The patched bundle, not Node's own, is what the library has to run.
     embedded = embedded_copies(library, source / 'deps/undici/undici.js')
     if embedded['copies'] != 1:
         raise RuntimeError(f'libnode must hold the prepared Undici bundle exactly once: {embedded}')

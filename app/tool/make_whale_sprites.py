@@ -42,14 +42,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 SRC = HERE / 'whale_src'
 OUT = HERE.parent / 'assets' / 'whale'
 
-# Output frame: wider than tall because 3.gif's flat pose spans ~1.3x the
-# tail's height; a square frame would shrink every tail by about a fifth.
 FRAME_W, FRAME_H = 120, 96
-MARGIN = 3  # output px kept clear on every side
+MARGIN = 3
 COLUMNS = 6
 SOURCES = [(1, '1.webp'), (2, '2.gif'), (3, '3.gif'), (4, '4.gif')]
 
-# Below this the pixel is paper (GIF dither, WebP ringing), not ink.
 ALPHA_FLOOR = 0.02
 
 
@@ -72,7 +69,7 @@ def load_frames(path):
 
 def key_out_white(frames):
     """Alpha (n, h, w) of the ink over white, see the module docstring."""
-    dist = 1 - frames  # distance from white, per channel
+    dist = 1 - frames
     darkness = dist.mean(-1)
     ink_pixels = dist[darkness > 0.3]
     top = ink_pixels[ink_pixels.mean(-1) >= np.quantile(ink_pixels.mean(-1), 0.8)]
@@ -168,21 +165,18 @@ def main():
         alpha, ink = key_out_white(frames)
         base = stem_base(alpha)
         x0, y0, x1, y1 = union_box(alpha)
-        # Union box relative to the stem base.
         rel = (x0 - base[0], y0 - base[1], x1 - base[0], y1 - base[1])
         loaded.append((level, name, alpha, delays, base, rel, frames[0]))
         print(f'{name}: {len(alpha)} frames, ink #{"".join(f"{round(c * 255):02X}" for c in ink)}, '
               f'stem base ({base[0]:.1f}, {base[1]:.1f}), box {tuple(round(v) for v in rel)}',
               file=sys.stderr)
 
-    # One placement for every animation: the union of all boxes, centred.
     left = min(r[0] for *_, r, _ in loaded)
     top = min(r[1] for *_, r, _ in loaded)
     right = max(r[2] for *_, r, _ in loaded)
     bottom = max(r[3] for *_, r, _ in loaded)
     scale = min((FRAME_W - 2 * MARGIN) / (right - left + 1),
                 (FRAME_H - 2 * MARGIN) / (bottom - top + 1))
-    # Source-space canvas that maps onto one output frame.
     canvas_w, canvas_h = FRAME_W / scale, FRAME_H / scale
     anchor_x = canvas_w / 2 - (left + right) / 2
     anchor_y = canvas_h / 2 - (top + bottom) / 2
@@ -219,7 +213,7 @@ def main():
         frames = []
         for a in alpha:
             small = np.clip(downscale(place(a), FRAME_W, FRAME_H), 0, 1)
-            small[small < 1 / 255] = 0  # Lanczos ringing outside the ink
+            small[small < 1 / 255] = 0
             frames.append(small)
         previews.append(frames)
 

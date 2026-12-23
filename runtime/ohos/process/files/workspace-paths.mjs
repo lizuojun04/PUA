@@ -8,8 +8,6 @@ import { borrowProcessGrantAuthority, processWorkspaceGrant, isLogicalWorkspaceP
 const rootPattern = /^\/workspaces\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const fail = code => Object.assign(new Error(code), { code });
 
-// DSH-only path operations. Node's filesystem functions remain untouched.
-// Capture native methods in the sole preload, before plugins are admitted.
 if (isMainThread && process.platform === 'openharmony') {
   let binding, unavailable;
   try {
@@ -79,8 +77,6 @@ if (isMainThread && process.platform === 'openharmony') {
     return target.canonical;
   }
 
-  // File-provider operations keep logical coordinates. Targets own no native
-  // resource: each primitive closes and confirms its own read-only lease.
   async function resolveFile(value, cwd, signal) {
     signal?.throwIfAborted();
     const target = location(posix.resolve(cwd, value));
@@ -126,7 +122,6 @@ if (isMainThread && process.platform === 'openharmony') {
     } finally { closeFileLease(fs, scope.lease); }
   }
 
-  // Exact metadata is an opaque observation, not a content hash or a lock.
   async function lstatFile(value, signal) {
     return withFileLease(value, signal, async (fs, { relative, grant }) => {
       let info;
@@ -194,8 +189,6 @@ if (isMainThread && process.platform === 'openharmony') {
     });
   }
 
-  // The generator acquires nothing until first next(). EOF, an error and
-  // iterator return all run the same real close/retire barrier.
   async function* readChunks(value, signal) {
     const scope = fileLease(value, signal);
     let fs;

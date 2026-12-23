@@ -21,7 +21,6 @@ class LastKnownGoodTawcProfileTest {
 
     @After fun cleanUp() { base.deleteRecursively() }
 
-    /** Disk layout after tawc successfully handles the first hard-link backup. */
     private fun opaque(file: File, token: String): File {
         val obj = File(base, "tawcroot/link/$token").apply {
             parentFile!!.mkdirs()
@@ -40,7 +39,6 @@ class LastKnownGoodTawcProfileTest {
         opaque(patch, "1")
         assertFalse(patch.isFile)
 
-        // RuntimeController captures before DshProcess.start performs this conversion.
         val atLaunch = LastKnownGood.read(root)!!
         assertEquals(goodPatch, atLaunch.patch)
         assertEquals(TawcrootLinks.Result.Done(2, true),

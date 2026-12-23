@@ -10,8 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../packages/dsh_client/test/support/fake_dsh.dart';
 import 'support/session_sync_host.dart';
 
-// Real HTTP/WS transport and production controller. Each peer has a distinct
-// client and a same-named S session, so an old action must retain its owner.
 class _Peer {
   _Peer(this.label, this.host, this.client, this.hold);
   final String label;
@@ -48,7 +46,6 @@ class _Peer {
           };
     host.handlers['session/projections'] = (_) => {'ok': true, 'value': null};
     host.onOpen = (socket, id, endpoint, _) {
-      // The chat's panels follow session/control too; this host sends none.
       if (endpoint == 'session/control') return;
       if (endpoint != 'session/follow') throw StateError(endpoint);
       final snapshot = syncSnapshot(1);
@@ -149,7 +146,6 @@ class _Pair {
         'production follow snapshot for ${peer.label}',
       );
     } catch (_) {
-      // A failed fixture must be diagnosed before treating it as a product red.
       // ignore: avoid_print
       print(
         'FORK FIXTURE ${peer.label}: ready=${state.controlReady} loading=${state.loading} error=${state.error} '

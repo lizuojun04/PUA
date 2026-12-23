@@ -30,14 +30,11 @@ static void received_image(GtkClipboard*, GdkPixbuf* image, gpointer pending) {
 }
 
 static void targets(GtkClipboard* clipboard, GdkAtom* types, gint count, gpointer pending) {
-  // X11 owners such as xclip may return text even when asked for image/png.
-  // Check TARGETS first, so Flutter can handle an ordinary paste untouched.
   if (count <= 0 || !gtk_targets_include_image(types, count, FALSE)) {
     g_autoptr(FlMethodCall) call = FL_METHOD_CALL(pending);
     fl_method_call_respond_success(call, nullptr, nullptr);
     return;
   }
-  // Screenshots are usually already PNG. Avoid recompressing the desktop.
   const GdkAtom png = gdk_atom_intern_static_string("image/png");
   if (std::find(types, types + count, png) != types + count) {
     gtk_clipboard_request_contents(clipboard, png, received_png, pending);

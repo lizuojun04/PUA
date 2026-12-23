@@ -1,6 +1,3 @@
-// The slash palette: the same catalog as DSH Web's "/" menu, Chinese faces
-// for the first-party commands, prefix-first filtering.
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -10,8 +7,6 @@ import '../common/smooth_size.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// The part kept when completing at [caret]. A known token is replaced as a
-/// whole, while an unknown token leaves the draft to the right untouched.
 ({int leading, String suffix}) slashCompletionContext(List<SlashCommand> commands, String text, int caret) {
   final leading = text.length - text.trimLeft().length;
   final full = parseSlashInput(text);
@@ -21,24 +16,18 @@ import '../theme/theme.dart';
   return (leading: leading, suffix: text.substring(end));
 }
 
-/// The row's click hint and ChatScreen use the same decision.
 bool slashPickInsertsText(SlashCommand command, {required bool hasSuffix}) =>
     hasSuffix ||
     command.kind == SlashCommandKind.skill ||
     (command.kind == SlashCommandKind.host && command.takesInput);
 
-/// 指令面板显示什么。
 sealed class PaletteContent {
   const PaletteContent();
 
-  /// 输入框里的内容需要面板吗(以 `/` 开头,且还在打指令名,或者首行的
-  /// 已知指令有提示文案、参数还未填写)。
   static PaletteContent? of(List<SlashCommand> commands, String text, {int? caret}) {
     final draft = text;
     if (caret != null) {
       if (caret < 0 || caret > text.length) return null;
-      // Text after the cursor may be an existing draft. It must not become
-      // part of the command-name filter while inserting a leading slash.
       text = text.substring(0, caret);
     }
     final input = parseSlashInput(text);
@@ -51,9 +40,6 @@ sealed class PaletteContent {
         hasSuffix: completion.suffix.isNotEmpty,
       );
     }
-    // A hint describes an empty argument on this line. Moving back before an
-    // existing argument must not reopen it; name completion above still uses
-    // only the prefix so inserting a slash keeps the draft to its right.
     if (input.rest!.trim().isNotEmpty ||
         (caret != null && draft.substring(caret).trim().isNotEmpty) ||
         text.contains('\n') ||
@@ -66,55 +52,31 @@ sealed class PaletteContent {
   }
 }
 
-/// 还在打指令名:候选列表(可能为空)。第一行是"发送"会选中的那一条。
 final class PaletteMatches extends PaletteContent {
   const PaletteMatches(this.commands, {this.typed = false, this.hasSuffix = false});
   final List<SlashCommand> commands;
 
-  /// Picking must preserve the text after the completed command name.
   final bool hasSuffix;
 
-  /// Part of a name is typed: sending picks the first row, so it is marked.
-  /// A bare `/` marks nothing (sending it does nothing).
   final bool typed;
 }
 
-/// 指令名已完整、正在输参数:只提示参数格式。
 final class PaletteHint extends PaletteContent {
   const PaletteHint(this.command);
   final SlashCommand command;
 }
 
-/// 输入框上方的玻璃指令面板:和输入条同宽、同样 28 的圆角,浮在它上方 6。
-///
-/// ```
-/// ╭──────────────────────────────────────╮
-/// │ ⊞  压缩  /compact                  ↵ │   ← 打了半个名字时,发送会选中第一行
-/// │    压缩以上对话内容,腾出上下文         │
-/// │ ⛉  权限  /permission <预设名>          │
-/// │    切换权限预设(沙箱模式与审批策略)     │
-/// ╰──────────────────────────────────────╯
-/// ```
-///
-/// 行首图标的中心与输入条里 ＋ 键的中心对齐;图标是 20 号线性图标、次要色,
-/// 不带底色。
-///
-/// Commands with a [SlashCommand.group] are listed under their headings while
-/// nothing is typed; a filtered list is one ranked list.
 class SlashPalette extends StatelessWidget {
   const SlashPalette({super.key, required this.content, required this.onPick, this.iconOf = slashIcon});
 
   final PaletteContent content;
   final ValueChanged<SlashCommand> onPick;
 
-  /// A row's icon (an external agent's chat has its own).
   final IconData Function(SlashCommand command) iconOf;
 
   static const _rowHeight = 56.0;
   static const _maxRows = 5.5;
 
-  /// The composer's radius; rows inside sit [rowInset] in, so their own
-  /// highlight is concentric with it.
   static const radius = AppShape.xl;
   static const rowInset = 6.0;
 
@@ -144,7 +106,6 @@ class SlashPalette extends StatelessWidget {
         constraints: const BoxConstraints(maxHeight: _rowHeight * _maxRows),
         child: Builder(
           builder: (context) {
-            // A heading before each group's first row (String), then the rows.
             final rows = <Object>[
               for (final (i, command) in commands.indexed) ...[
                 if (!typed && command.group != null && (i == 0 || commands[i - 1].group != command.group))
@@ -183,8 +144,6 @@ class SlashPalette extends StatelessWidget {
       child: GlassSurface(
         tier: GlassTier.sheet,
         borderRadius: const BorderRadius.all(Radius.circular(radius)),
-        // Popover over live content: near-opaque so rows never read through,
-        // even where the device has blur turned off.
         child: Material(
           color: DshSurfaces.of(context).backdropTop.withValues(alpha: 0.94),
           clipBehavior: Clip.antiAlias,
@@ -201,7 +160,6 @@ class SlashPalette extends StatelessWidget {
   }
 }
 
-/// A group's name over its rows, on the rows' icon edge.
 class _GroupHeading extends StatelessWidget {
   const _GroupHeading(this.text);
 
@@ -209,7 +167,6 @@ class _GroupHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    // rowInset 6 + the row's 2 + the icon's own 6 inside its 32 slot.
     padding: const EdgeInsets.fromLTRB(14, 10, 18, 4),
     child: Semantics(
       header: true,
@@ -233,7 +190,6 @@ class _CommandTile extends StatelessWidget {
   final bool highlighted;
   final bool hasSuffix;
 
-  /// 参数提示态:不可点,描述换成"输入参数后发送"。
   final bool showHintOnly;
   final VoidCallback? onTap;
 
@@ -282,7 +238,6 @@ class _CommandTile extends StatelessWidget {
                 shape: _shape,
               ),
               constraints: const BoxConstraints(minHeight: 52),
-              // 6 + 6 + half of 32 = 28: the icon's centre over the ＋ key's.
               padding: const EdgeInsets.fromLTRB(2, 8, 12, 8),
               child: Row(
                 children: [
@@ -329,7 +284,6 @@ class _CommandTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  // Sending now picks this row.
                   AnimatedOpacity(
                     opacity: highlighted ? 1 : 0,
                     duration: AppMotion.of(context, AppMotion.quick),
@@ -348,7 +302,6 @@ class _CommandTile extends StatelessWidget {
   }
 }
 
-/// 指令图标:内置指令各一个,其他(插件)统一用拼图。
 IconData slashIcon(SlashCommand command) =>
     command.kind == SlashCommandKind.skill ? AppIcons.skill : slashIconFor(command.name);
 

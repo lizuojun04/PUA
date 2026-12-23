@@ -10,8 +10,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Real facade, SQLite, character/persona files, assembly and tool accumulator.
-// Only provider deltas, clock and random are controlled. SQLite is read only.
 typedef _Json = Map<String, Object?>;
 typedef _Main = ({_Call call, T24Events events});
 typedef _Manual = ({_Call call, Future<TavernDirectorRun> result});
@@ -26,8 +24,6 @@ const _prefetch = 'KNOWLEDGE-PREFETCH-54d2';
 
 void main() {
   test('secret helper is explicitly off by default and manual directing never adds it', () async {
-    // The card also says secretsEnabled:true; only the host setting authorizes
-    // the additional billable helper.
     final h = await _Harness.open();
     await h.engine.setSettings({
       'director': {'enabled': true},
@@ -131,7 +127,6 @@ void main() {
     expect(rejected.result['failure'], 'director_queue_full');
     expect(rejected.result['sourceNodeId'], last.nodeId);
     expect(rejected.result['success'], isFalse);
-    // Cancel the 31 automatic owners, preserving the already-running manual.
     await h.engine.setSettings({
       'director': {'enabled': false},
     });
@@ -192,7 +187,6 @@ void main() {
     expect(ordinary.cancellation.isCancelled, isFalse);
     expect((await h.engine.readDirector(h.chatId)).pendingJobs, 1);
     _expectProtected(_input(ordinary));
-    // These deltas are emitted after the real subscription was cancelled.
     secret.fragment(_secret, _proposal());
     await secret.finish('tool_calls');
     await ordinary.tool(_direct, _output('manual-after-disable'));
@@ -239,9 +233,6 @@ void main() {
     await h.engine.updateCharacterFields(h.characterId, {'description': 'CARD-EDITED-DURING-MAIN'});
     expect(active.call.cancellation.isCancelled, isFalse);
     expect((await h.engine.characterFields(h.characterId))!['description'], 'CARD-EDITED-DURING-MAIN');
-    // Register the forbidden request observers before completing the main.
-    // An idle snapshot taken now would be vacuous: the due jobs do not exist
-    // until this main commits. Only start the idle read after its completion.
     final view = await Future.any<TavernDirectorSnapshot>([
       for (final kind in [_direct, _secret])
         h.model.next(kind).then<TavernDirectorSnapshot>((_) {
@@ -407,8 +398,6 @@ void main() {
       final known = await _finishManual(inherited, knowledge);
       final source = known.sourceNodeId!;
       final before = _sourceRow(h, source);
-      // Positive control: the old source remains eligible through a descendant;
-      // the same real beat, catalog reference and fixed event rule all execute.
       final allowed = await h.start(h.engine.send(h.chatId, 'authorized descendant'));
       final allowedWire = jsonEncode(allowed.call.body);
       expect(allowedWire, contains(_beat));
@@ -417,8 +406,6 @@ void main() {
       await h.complete(allowed, 'authorized response');
       expect(_map((await h.engine.readState(h.chatId)).values)['count'], 1);
       expect((await h.engine.readDirector(h.chatId)).stale, isFalse);
-      // Return to the unchanged source before making the revoked descendant.
-      // Its event is still unconsumed: deduplication cannot explain a no-op.
       await h.engine.selectNode(h.chatId, source);
       expect(_map((await h.engine.readState(h.chatId)).values)['count'], 0);
       expect((await h.engine.readDirector(h.chatId)).eventRules!['consumed'], isEmpty);
@@ -634,8 +621,6 @@ Future<void> _bind(_Harness h) async {
   await secret.tool(_secret, _proposal());
   await idle;
   expect(await h.runs('director.secret_bind'), isEmpty);
-  // The next real main admission creates B. A non-normal main terminal avoids
-  // scheduling another helper without disabling binding or the release gate.
   await h.reply('descendant after binding', reason: 'length');
   expect((await h.runs('director.secret_bind')).single.result['committed'], isTrue);
   expect(_map(_map((await h.engine.readState(h.chatId)).values)['entity'])['secret'], _fact);
@@ -674,8 +659,6 @@ Future<String> _importSaved(_Harness h, String characterId, _Json saved) async {
 _Json _sourceRow(_Harness h, String nodeId) {
   final db = sqlite3.open('${h.root.path}/tavern.sqlite3');
   try {
-    // selected_child_id legitimately changes when a descendant is appended.
-    // Body/visibility/parent and both saved-state carriers authenticate source.
     return {
       'node': Map<String, Object?>.from(
         db.select('SELECT parent_id, role, speaker, text, reasoning, hidden, extra, original FROM nodes WHERE id = ?', [

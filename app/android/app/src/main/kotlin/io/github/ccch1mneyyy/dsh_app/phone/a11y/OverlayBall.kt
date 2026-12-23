@@ -33,73 +33,41 @@ import io.github.ccch1mneyyy.dsh_app.pet.WindowPos
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * The folded control: a 48 dp ball (its own TYPE_ACCESSIBILITY_OVERLAY window, 10 dp of room round
- * it for the shadow), the capsule's surface and mark as a circle. It shows the task's state only
- * and opens the capsule on a tap. Held still for a second it stops the task ([HoldToStop]: a ring
- * fills round it first, letting go cancels); screen readers get the same stop as an action. Under
- * an island at the top it first rests at the top centre, where the island was ([atTop]); else on
- * the right, level with the capsule. Dragged, it follows the finger and settles on the nearer side
- * — or back at the top centre, let go near it — where it stays (kept across tasks, like the pet's
- * dock: pet/EdgeSnap.kt). A confirm card lifts a ball resting on a side above it. Left alone it
- * fades, all of it alike, to the 闲置时不透明度, and one on a side slides half out of sight over it
- * ([tucked]); a touch brings it back. The whole window (the ball and the room round it) takes the
- * touch, so the half that shows is easy to hit, and it is kept out of the system's edge-back
- * gesture.
- *
- * The window is added once per control and shown or hidden (GONE windows take no touches); the
- * overlay folds and unfolds the capsule around it ([ControlOverlay]).
- */
 internal class OverlayBall(
     private val context: Context,
     private val wm: WindowManager,
     private val area: () -> SafeArea,
     private val palette: OverlayPalette,
     private val onTap: () -> Unit,
-    /** Held for a second, or the screen reader's stop action. */
     private val onStop: () -> Unit,
-    /** A finger came down on the ball or left it (tap, hold or drag): it is not idle, and counts again from the release. */
     private val onTouched: () -> Unit = {},
-    /** The capsule's centre y: where a ball the person never moved rests, level with it. */
     private val capsuleCentre: () -> Int,
-    /** A confirm card's top while one shows: a resting ball stays above it. */
     private val bottomLimit: () -> Int?,
-    /** The capsule is an island at the top (its card opens down): a ball never moved rests at the top centre. */
     private val islandAtTop: () -> Boolean = { false },
-    /** The centre y of a ball at the top centre: where an island at the top has its centre. */
     private val topCentreY: () -> Int = capsuleCentre,
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Dropped at the top centre last (kept across tasks). */
     private var savedTop = prefs.getString(K_SIDE, null) == TOP
 
-    /** Where the person dropped the ball on a side last (kept across tasks); null until they do. */
     private var saved: Dock? = if (!savedTop && prefs.contains(K_Y)) Dock(
         if (prefs.getString(K_SIDE, null) == "left") Side.LEFT else Side.RIGHT,
         prefs.getFloat(K_Y, 0f),
     ) else null
 
-    /** The ball rests at the top centre: dropped there, or never moved and under an island at the top. */
     val atTop: Boolean get() = savedTop || (saved == null && islandAtTop())
 
-    /** Where the ball rests on a side: where it was dropped, else on the right, level with the capsule. */
     val dock: Dock get() = saved ?: BallGeometry.dockLevel(area(), size, margin, capsuleCentre())
 
-    /** The end of the capsule a fold goes to and an unfold comes from: the ball's side, or its middle (null) at the top centre. */
     val foldSide: Side? get() = if (atTop) null else dock.side
 
-    /** Idle: half of it slid out over its side ([dockPos] says so). The owner sets it and glides the ball there. */
     var tucked = false
 
-    /** Room round the ball for its shadow, on every side (the window is square and centred on it). */
     val pad = context.dp(PAD_DP)
     val diameter = context.dp(BALL_DP)
 
-    /** Window side. */
     val size = diameter + 2 * pad
 
-    /** The ball's gap to the screen side, as a window margin: 12 dp, like the capsule. */
     private val margin = BallGeometry.margin(context.dp(EDGE_DP), pad)
 
     private val ball = BallView(context)
@@ -116,7 +84,6 @@ internal class OverlayBall(
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-            // Tucked, half the window is past the screen's side.
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
     ).apply {
@@ -135,24 +102,20 @@ internal class OverlayBall(
     private var tracker: VelocityTracker? = null
     private val hold = HoldToStop()
 
-    /** A finger is on the ball: the owner leaves its position alone (no tucking under a drag). */
     var touching = false
         private set
 
     init {
         ball.setOnClickListener { onTap() }
         ball.setOnTouchListener { _, e -> onTouch(e) }
-        // The room round the ball takes touches anyway (it is the window's): it counts as the ball.
         root.setOnTouchListener { _, e -> onTouch(e) }
         if (Build.VERSION.SDK_INT >= 29) {
-            // At the screen's side a drag inward would otherwise be the system's back gesture.
             root.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.systemGestureExclusionRects = listOf(Rect(0, 0, r - l, b - t)) }
         }
     }
 
     val attached: Boolean get() = root.isAttachedToWindow
 
-    /** Adds the window, hidden, at [at]; false when the system refused it. */
     fun attach(title: CharSequence, untouchable: Boolean, at: WindowPos): Boolean {
         if (attached) return true
         params.title = title
@@ -180,7 +143,6 @@ internal class OverlayBall(
         try { wm.removeView(root) } catch (_: Exception) {}
     }
 
-    /** What the mark says, the screen reader's line, and whether a lifted limit badges it. */
     fun setLook(look: MarkLook, description: CharSequence, badge: Boolean, stopLabel: CharSequence?, icon: android.graphics.drawable.Drawable? = null) {
         ball.icon = icon
         ball.look = look
@@ -189,13 +151,8 @@ internal class OverlayBall(
         ball.stopLabel = stopLabel
     }
 
-    /** The whole ball's opacity: the 闲置时不透明度 when idle, full otherwise. */
     fun setIdle(alpha: Float, animated: Boolean, durationMs: Long) = OverlayMotion.fadeIdle(root, alpha, animated, durationMs)
 
-    /**
-     * Where the ball rests now: at the top centre ([atTop]; never tucked), or [dock] on the current
-     * screen, above a confirm card if one shows, half out of sight when [tucked].
-     */
     fun dockPos(): WindowPos {
         val a = area()
         if (atTop) return BallGeometry.topCentre(a, size, topCentreY())
@@ -204,7 +161,6 @@ internal class OverlayBall(
         return if (tucked) BallGeometry.tucked(pos, d.side, a, pad, diameter) else pos
     }
 
-    /** A capsule dragged off [side] folds into the ball there, level with it (centre [centreY]): that is its dock from now on. */
     fun dropAt(side: Side, centreY: Int) = keep(BallGeometry.dockLevel(area(), size, margin, centreY, side))
 
     val pos: WindowPos get() = WindowPos(params.x, params.y)
@@ -216,7 +172,6 @@ internal class OverlayBall(
         update()
     }
 
-    /** Slides the window to [to] (at once when [animated] is false), then runs [then]. */
     fun glideTo(to: WindowPos, animated: Boolean, durationMs: Long = GLIDE_MS, then: (() -> Unit)? = null) {
         cancelGlide()
         val fromX = params.x
@@ -256,7 +211,6 @@ internal class OverlayBall(
         glide = null
     }
 
-    /** Fades the mark inside the ball (the surface stays): out on the way back into the capsule, in after a fold. */
     fun fadeMark(to: Float, animated: Boolean, durationMs: Long = MARK_MS) {
         markFade?.cancel()
         markFade = null
@@ -276,13 +230,11 @@ internal class OverlayBall(
         try { if (root.isAttachedToWindow) wm.updateViewLayout(root, params) } catch (e: Exception) { Log.w(TAG, "ball update failed", e) }
     }
 
-    // ---- touch ----------------------------------------------------------------------------------
 
     private fun onTouch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 cancelGlide()
-                // A tucked ball glides back out from here; a drag takes over from wherever it has got to.
                 touching = true
                 onTouched()
                 downX = e.rawX
@@ -302,8 +254,6 @@ internal class OverlayBall(
                 if (!dragging && hold.state != HoldToStop.State.FIRED && (abs(dx) > slop || abs(dy) > slop)) {
                     dragging = true
                     cancelGlide()
-                    // The ball follows the finger from where it was touched. Only a ball that glided
-                    // since then (untucking) is taken over where it has got to, so it doesn't jump back.
                     if (params.x != startX || params.y != startY) {
                         startX = params.x - dx.roundToInt()
                         startY = params.y - dy.roundToInt()
@@ -324,8 +274,6 @@ internal class OverlayBall(
                 press(false)
                 val release = hold.up(SystemClock.uptimeMillis())
                 endHold()
-                // The drop is kept before the owner hears the touch ended: it may untuck the ball
-                // at once (no animations), and that must go to the new dock, not the old one.
                 if (release == HoldToStop.Release.DRAG) settle(velocityX())
                 touching = false
                 onTouched()
@@ -349,11 +297,6 @@ internal class OverlayBall(
         return true
     }
 
-    /**
-     * The ring round the ball while it is held; the stop when it closes. Frame callbacks on the
-     * wall clock ([HoldToStop]), not an animator: with 移除动画 an animator would end at once and the
-     * hold would never stop anything.
-     */
     private val holdTick = object : Runnable {
         override fun run() {
             val now = SystemClock.uptimeMillis()
@@ -384,7 +327,6 @@ internal class OverlayBall(
         if (hold.state != HoldToStop.State.FIRED) ball.hold = 0f
     }
 
-    /** Raw coordinates: the window moves under the finger, so view coordinates stand still. */
     private fun track(t: VelocityTracker, e: MotionEvent) {
         val copy = MotionEvent.obtain(e)
         copy.setLocation(e.rawX, e.rawY)
@@ -433,16 +375,11 @@ internal class OverlayBall(
         ball.animate().scaleX(scale).scaleY(scale).setDuration(if (down) 90 else 200).setInterpolator(OverlayMotion.glide).start()
     }
 
-    /**
-     * The ball itself: the capsule's surface as a circle and its mark ([MarkPainter]); a small
-     * brick-rose dot on its shoulder while a limit is lifted; the hold-to-stop ring.
-     */
     private inner class BallView(context: Context) : View(context) {
         private val painter = MarkPainter(context)
         private val surface = SurfacePainter(context)
         private val iconPainter = IconPainter()
 
-        /** The app DSH works in, the state as a badge on it (the capsule's mark column, as a ball). */
         var icon: android.graphics.drawable.Drawable? = null
             set(value) { if (field !== value) { field = value; invalidate() } }
         private val circle = RectF()
@@ -463,13 +400,11 @@ internal class OverlayBall(
         var badge = false
             set(value) { if (field != value) { field = value; invalidate() } }
 
-        /** 0–1: the hold-to-stop ring. */
         var hold = 0f
             set(value) { if (field != value) { field = value; invalidate() } }
 
         var stopLabel: CharSequence? = null
 
-        /** The mark's opacity (0–1) on top of its own; the surface is not affected. */
         var markAlpha = 1f
             set(value) {
                 val v = value.coerceIn(0f, 1f)
@@ -539,7 +474,6 @@ internal class OverlayBall(
                 iconPainter.draw(canvas, app, cx, cy, s, markAlpha)
                 painter.drawBadge(canvas, cx + s / 2 - context.dpf(2f), cy + s / 2 - context.dpf(2f), look, palette, phase, markAlpha)
                 if (look == MarkLook.RUNNING && markAlpha > 0f) {
-                    // A thin breathing ring round the icon: still at work.
                     ringPaint.color = palette.accent
                     ringPaint.alpha = (255 * markAlpha * (0.25f + 0.5f * phase)).roundToInt()
                     ringPaint.strokeWidth = context.dpf(1.5f)
@@ -548,7 +482,6 @@ internal class OverlayBall(
                 }
             } else painter.draw(canvas, cx, cy, look, palette, phase, markAlpha)
             if (hold > 0f) {
-                // Over the mark's ring, from twelve o'clock, in the stop colour.
                 ringPaint.color = palette.danger
                 ringPaint.alpha = 255
                 ringPaint.strokeWidth = context.dpf(2.5f)
@@ -556,7 +489,6 @@ internal class OverlayBall(
                 canvas.drawArc(cx - r, cy - r, cx + r, cy + r, -90f, 360f * hold, false, ringPaint)
             }
             if (badge && markAlpha > 0f) {
-                // On the ball's shoulder (45°), ringed in the surface so it reads as on top of it.
                 val off = width / 2f * 0.7071f
                 val bx = cx + off
                 val by = cy - off

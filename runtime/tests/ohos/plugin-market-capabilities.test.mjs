@@ -13,7 +13,6 @@ test('capability GET reports live OH package management without invoking it or w
   assert(backend, 'the real backend factory must be installed by the fixture');
   assert(f.ctx.get('pluginManager'), 'real boot owns the manager service');
   const before = await f.snapshot(true);
-  // Preserve the actual backend as target; any backend method read is a GET-side-effect tripwire.
   globalThis[key] = new Proxy(backend, { get() { throw new Error('capability GET must not call the backend'); } });
   try {
     const capabilities = runtimeCapabilities(f.ctx, 'owned-capabilities');

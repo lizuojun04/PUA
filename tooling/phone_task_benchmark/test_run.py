@@ -82,8 +82,6 @@ class ScenarioReportTest(unittest.IsolatedAsyncioTestCase):
             guards.append(timeout)
             task = asyncio.create_task(awaitable)
             try:
-                # Arm the real outer timeout only after a received MCP reply.
-                # This guard protects the test; no host duration is measured.
                 await original_wait_for(entered.wait(), 2)
                 self.assertEqual(len(completed), 1)
                 if mode == "timeout":

@@ -20,8 +20,6 @@ const _origin = 'http://127.0.0.1:3080';
 const _asset = '/api/dsh-emoji/assets/yuzusoft-lemonade/1.0.0/happy.png';
 const _url = '$_origin$_asset';
 
-// Real DshRpc and origin classification; only wire replies and image bytes
-// are supplied. The source is a genuine 320×320 PNG, not a one-pixel stand-in.
 class _Wire extends DshHttpCarrier {
   _Wire() : super(DshConnection(Uri.parse(_origin)));
   final reads = <String>[];

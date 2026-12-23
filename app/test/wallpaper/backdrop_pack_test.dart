@@ -1,9 +1,3 @@
-// A theme pack's own backdrop (where its glows sit, its texture, its picture) is painted by the
-// page's one painter: a band of the page a BackdropVeil repaints over the content carries the
-// same texture and picture on the same pixels. A texture is there on the first frame; a blurred
-// still is softened once; the picture stays up while another size of it decodes and under a
-// covered page, which lets its decoder go.
-
 import 'dart:io';
 
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -30,7 +24,6 @@ ThemeData _theme(ThemeSurfaceSpec surfaces, {String? folder, int revision = 0}) 
   ),
 );
 
-/// Content all over the page, and the bottom 100 dp of the backdrop repainted over it.
 Widget _veiled() => Stack(
   fit: StackFit.expand,
   children: [
@@ -40,14 +33,12 @@ Widget _veiled() => Stack(
 );
 
 void main() {
-  /// A 200 × 300 dp page at 2×.
   void phone(WidgetTester tester) {
     tester.view.devicePixelRatio = 2;
     tester.view.physicalSize = const Size(400, 600);
     addTearDown(tester.view.reset);
   }
 
-  /// The page as it is drawn now.
   Future<Pixels> drawn(WidgetTester tester) async {
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_page));
     return (await tester.runAsync(() async {
@@ -58,14 +49,11 @@ void main() {
     }))!;
   }
 
-  /// Real time for a decode or a bake, then a frame.
   Future<void> wait(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  /// The page under [theme] on its first frame, or (a picture is decoded off the frame, in real
-  /// time: however long a busy machine takes) once [landed] says it is in.
   Future<Pixels> shot(
     WidgetTester tester,
     ThemeData theme, {
@@ -75,7 +63,6 @@ void main() {
   }) async {
     phone(tester);
     final app = MaterialApp(
-      // A new app each time: the same one would fade from the last theme.
       key: UniqueKey(),
       theme: theme,
       debugShowCheckedModeBanner: false,
@@ -93,8 +80,6 @@ void main() {
     return pixels;
   }
 
-  /// How many pixels differ, in rows [from] up to [to]. Not by one level: the band's layer
-  /// rounds a pixel of the plain gradient that way now and then.
   int differing(Pixels a, Pixels b, {int from = 0, int to = 600}) {
     var n = 0;
     for (var i = from * 400 * 4; i < to * 400 * 4; i += 4) {
@@ -118,14 +103,12 @@ void main() {
     }
     expect(tester.takeException(), isNull);
 
-    // 24 dp apart from the page's corner: at 2×, a dot on (24, 24) and every 48 px on.
     const dots = ThemeSurfaceSpec(pattern: ThemeBackdropPattern.dots, patternOpacity: 1);
     final page = await shot(tester, _theme(dots));
     expect(page.at(24, 24), _ink);
     expect(page.at(48, 48), plain.at(48, 48));
     final veiled = await shot(tester, _theme(dots), over: _veiled());
     expect(veiled.at(24, 24), _content, reason: 'above the band, the content');
-    // The band is the bottom 200 px: the same dots on the same pixels, the page between them.
     expect(veiled.at(24, 552), _ink);
     expect(veiled.at(48, 576), page.at(48, 576));
     expect(differing(veiled, page, from: 402), 0, reason: 'the band is the page, pixel for pixel');
@@ -137,7 +120,6 @@ void main() {
         layout: await shot(tester, _theme(ThemeSurfaceSpec(glowLayout: layout))),
     };
     final corners = shots[ThemeGlowLayout.corners]!;
-    // The secondary glow leaves the bottom left for the top; the primary one the top right.
     expect(shots[ThemeGlowLayout.top]!.at(0, 599), isNot(corners.at(0, 599)));
     expect(shots[ThemeGlowLayout.top]!.at(399, 0), corners.at(399, 0));
     expect(shots[ThemeGlowLayout.bottom]!.at(399, 0), isNot(corners.at(399, 0)));
@@ -168,17 +150,13 @@ void main() {
       final veiled = await shot(tester, theme, over: _veiled(), landed: (p) => differing(p, page, from: 402) == 0);
       expect(differing(veiled, page, from: 402), 0, reason: 'repeat $repeat, blur $blur: the band is the page');
       expect(veiled.at(200, 100), _content);
-      // Not as the page and each band are painted: once, for all of them.
       expect(AppBackdrop.softened - softened, blur > 0 ? 1 : 0, reason: 'repeat $repeat');
       if (repeat && blur == 0) {
-        // The fixture (yellow down to teal, 200 px tall) from the page's corner, a pixel a dp:
-        // its seam is 200 dp down, 400 px here, and there is none at 200 px.
         double jump(int y) => (page.at(100, y - 4).r - page.at(100, y + 4).r).abs();
         expect(jump(400), greaterThan(0.3));
         expect(jump(200), lessThan(0.1));
       }
     }
-    // Outside a ProviderScope (a bare preview) the picture is left out; nothing is thrown.
     const surfaces = ThemeSurfaceSpec(backdropImage: 'bg.png', backdropOpacity: 1);
     final bare = await shot(tester, _theme(surfaces, folder: dir.path), scoped: false);
     expect(differing(bare, plain), 0);
@@ -205,7 +183,6 @@ void main() {
     });
     Future<void> show({int revision = 0, bool covered = false}) => tester.pumpWidget(
       ProviderScope(
-        // Not the scope the plain page above was drawn in.
         key: const ValueKey('counted'),
         overrides: [decoders],
         child: MaterialApp(
@@ -239,7 +216,6 @@ void main() {
     }
     expect(pictured(page), isTrue);
 
-    // The file changed: decoded anew, and on this very frame nothing of the new one is in yet.
     await show(revision: 1);
     expect(opened, 2);
     expect(pictured(await drawn(tester)), isTrue, reason: 'the frame that was up stays until the next is in');

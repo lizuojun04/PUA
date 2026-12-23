@@ -1,7 +1,3 @@
-// Layer 3 of the run information: one step of a turn in full, a tool call's
-// arguments and output, or a model request's timing and token use (the
-// official trajectory inspector's content, laid out for a phone).
-
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -29,10 +25,8 @@ import 'usage_sheet.dart' show formatTokens;
 import 'widgets/live_clock.dart';
 import '../common/brief_notice.dart';
 
-/// 显示的输出上限;复制拿到的永远是全文。
 const _maxShownChars = 60000;
 
-/// 一步的全貌。模型请求按步号找,工具调用(和它的审批)按 callId 找。
 class StepDetailPage extends ConsumerWidget {
   const StepDetailPage({
     super.key,
@@ -116,8 +110,6 @@ class _Missing extends StatelessWidget {
   );
 }
 
-// -----------------------------------------------------------------------------
-// 工具调用
 
 class _ToolStep extends StatelessWidget {
   const _ToolStep({required this.trace, required this.span, required this.skew, this.work, this.wait, this.item});
@@ -262,7 +254,6 @@ class _ToolStep extends StatelessWidget {
     }
     final result = view.shownResultText.trimRight();
     if (result.isNotEmpty) {
-      // A phone tool's reported outcome that isn't a fault (HarmonyOS) isn't an error.
       final fault = view.phoneResult?.isFault ?? true;
       final title = tool.status == ToolStatus.failed && fault
           ? l10n.activityStepError
@@ -311,8 +302,6 @@ class _ToolStep extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 模型请求
 
 class _ModelStep extends StatelessWidget {
   const _ModelStep({
@@ -517,17 +506,13 @@ class _CallRow extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 共用件
 
-/// `15:20:31`(本地时间)。
 String clockTime(DateTime t) {
   final local = t.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
 }
 
-/// 审批答复的人话。
 String approvalLabel(ApprovalOutcome outcome) => switch (outcome) {
   ApprovalOutcome.allowedOnce => appL10n.activityApprovalAllowed,
   ApprovalOutcome.rejected => appL10n.commonDeclined,
@@ -536,7 +521,6 @@ String approvalLabel(ApprovalOutcome outcome) => switch (outcome) {
   ApprovalOutcome.unknown => appL10n.activityApprovalAnswered,
 };
 
-/// JSON 原文缩进排好;不是 JSON 时原样。
 String prettyJson(String raw) {
   try {
     return const JsonEncoder.withIndent('  ').convert(jsonDecode(raw));
@@ -551,7 +535,6 @@ TextStyle? _value(BuildContext context, [Color? color]) => AppType.tabular(
 
 Widget _plain(BuildContext context, String text) => Text(text, style: _value(context));
 
-/// 度量值(时长、token 数、速度):数字等宽,单位小一号、次级色。
 Widget _measure(BuildContext context, String text) => Text.rich(
   TextSpan(children: measureSpans(text, _value(context)!, unitColor: Theme.of(context).colorScheme.onSurfaceVariant)),
 );
@@ -561,12 +544,10 @@ Widget _mono(BuildContext context, String text) => SelectableText(
   style: AppType.mono(
     size: 13,
     color: Theme.of(context).colorScheme.onSurface,
-    // 与左边标签(bodyMedium 14 / 1.55)同一个行高,首行文字对齐。
     height: 14 * 1.55 / 13,
   ),
 );
 
-/// 被 [_wellText] 截断的一段,在段头给一个进全文页的入口;没截断就没有。
 (String, VoidCallback)? _viewAll(BuildContext context, String title, String text, {bool ansi = false, Color? color}) {
   if (text.length <= _maxShownChars) return null;
   return (
@@ -590,7 +571,6 @@ Widget _wellText(BuildContext context, String text, {bool ansi = false, Color? c
   );
 }
 
-/// 进行中的段落走秒,结束的写死。
 class _Elapsed extends StatelessWidget {
   const _Elapsed({required this.span, required this.skew, this.suffix = '', this.warn = false});
 
@@ -624,7 +604,6 @@ class _Elapsed extends StatelessWidget {
   }
 }
 
-/// 一组"名称 — 值"的事实,一块玻璃卡。
 class FactsCard extends StatelessWidget {
   const FactsCard({super.key, required this.facts, this.title});
 
@@ -645,8 +624,6 @@ class FactsCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // A leading space marks a part of the row above: indented,
-                // quieter.
                 if (label.startsWith(' ')) const SizedBox(width: 16),
                 SizedBox(
                   width: label.startsWith(' ') ? 64 : 80,
@@ -666,7 +643,6 @@ class FactsCard extends StatelessWidget {
   }
 }
 
-/// 带标题、复制键的一块代码井(参数、输出、diff)。[prose] 时铺成普通卡片。
 class CodeSection extends StatelessWidget {
   const CodeSection({
     super.key,
@@ -721,7 +697,6 @@ class CodeSection extends StatelessWidget {
       child: prose
           ? GlassSurface(tier: GlassTier.card, borderRadius: AppShape.radiusLg, child: body)
           : DecoratedBox(
-              // 与上面的事实卡同一圆角(20):整页的块是一家。
               decoration: ShapeDecoration(
                 color: dsh.codeWellBg,
                 shape: RoundedSuperellipseBorder(

@@ -52,7 +52,6 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
     }
     for (const row of connectors?.rows() ?? []) all.set(row.name, row);
     all.delete('dsh_go_mcp');
-    all.set('peers', entry('peers', {}, 'builtin'));
     if (phone) all.set('phone', entry('phone', phone, 'builtin'));
     if (web.key) all.set('web_search', entry('web_search', { web: true }, 'builtin'));
     return all;
@@ -68,10 +67,8 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       close: () => lifetime.abort(),
     };
   });
-  // A sleeping or busy harness cannot block tool calls from another one.
+  access.managed = true;
   access.refreshSources = catalogs => serialize(() => refreshSources(catalogs));
-  access.restrictPeers = true;
-  access.peerAgents = async () => (await access.list()).servers.find(row => row.name === 'peers').agents;
   access.prepare = row => {
     if (!own.some(item => item.service === row.service)) throw new Error('mcp-conflict');
     return services.ensure(row);
@@ -82,7 +79,6 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
     for (const row of own) {
       if (!row.service) continue;
       if (granted.some(r => r.name === row.name && r.revision === row.revision && r.agents.length)) {
-        // Startup must not block unrelated sessions or the Host's ready signal.
         void services.ensure(row).catch(error => {
           if (error.name !== 'AbortError') console.error('[agents] local MCP startup:', mcpFailure(error));
         });
@@ -101,8 +97,6 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
     if (!row) throw new Error('mcp-conflict');
     return { settings: row.settings };
   });
-  // Only the owner endpoint may bind a command. Keep this outside settings:
-  // mcp_install, CLI imports and network MCP metadata cannot supply it.
   access.service = async ({ name, revision, launch }) => {
     const current = () => {
       const row = own.find(r => r.name === name && r.revision === revision);
@@ -164,7 +158,6 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
         try { await preparePackage(dir, pkg, signal); }
         catch (error) { await removePackage(dir, pkg, own); throw error; }
       }
-      // Package downloads must not hold the lock used for immediate revocation.
       return access.mutate(policy => serialize(async () => {
         const previous = await check(policy);
         signal.throwIfAborted();
@@ -173,7 +166,6 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
           initialAgent: actor ?? migrate?.agent, managedByAgent: Boolean(actor),
           ...(!actor && previous?.service && previous.settings.url === settings.url && { service: previous.service }) };
         if (row) next.push(row);
-        // Store the new entry first. A failed native rewrite must not lose the original.
         await store(file, next);
         try { if (migrate) await migrate.remove(); }
         catch (error) { await store(file, own); throw error; }

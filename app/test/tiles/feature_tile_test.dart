@@ -1,17 +1,3 @@
-// The feature tiles (lib/ui/common/feature_tile.dart).
-//
-// - The generated shapes: every feature in both vector styles, inside the grid's
-//   safe area, centred, duotone in two tones only.
-// - The palette: every tone from the theme, readable on the card for every accent
-//   and identity hue, in light and dark.
-// - The glass tint: none for the default accent; for the others the default
-//   accent's colour lands on the target's hue.
-// - The style setting: duotone by default, persisted, unknown values fall back.
-// - Golden sheets: the three styles at the app's sizes; every accent; every
-//   identity hue.
-//
-//   flutter test test/tiles/feature_tile_test.dart
-
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/state/tile_style_state.dart';
@@ -26,15 +12,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
 
-/// The presets, and two custom colours (any hue can be picked).
 final _accents = [
   ...AppAccent.presets,
   AppAccent.derive(const Color(0xFFD9467A), label: '自定义'),
   AppAccent.derive(const Color(0xFF3E9E5B), label: '自定义'),
 ];
 
-/// Ink bounds of a tile in the 96 grid, strokes included, cuts ignored: measured
-/// on the outlines (`Path.getBounds` counts curve control points).
 Rect _bounds(TileArt art) {
   Rect? box;
   for (final layer in art.layers) {
@@ -58,11 +41,8 @@ void main() {
         for (final kind in FeatureKind.values) {
           final box = _bounds(of(kind));
           final where = '$name/${kind.name}: $box';
-          // 4 units clear of the edge (1.5dp at 36dp) on every side.
           expect(box.left >= 4 && box.top >= 4 && box.right <= 92 && box.bottom <= 92, isTrue, reason: where);
-          // The longer side spans 76–88 units: one keyline for the set.
           expect(box.longestSide, inInclusiveRange(76, 88), reason: where);
-          // Centred within 2.5 units (the automation arrow hangs out on purpose).
           expect((box.center.dx - 48).abs(), lessThanOrEqualTo(2.6), reason: where);
           expect((box.center.dy - 48).abs(), lessThanOrEqualTo(2), reason: where);
         }
@@ -124,9 +104,7 @@ void main() {
         expect(wash, greaterThanOrEqualTo(TilePalette.washContrast), reason: '$where wash $wash');
         expect(mid, greaterThanOrEqualTo(TilePalette.midContrast), reason: '$where mid $mid');
         expect(ink, greaterThanOrEqualTo(3), reason: '$where ink $ink');
-        // The hierarchy holds: ink > mid > wash against the card.
         expect(ink > mid && mid > wash, isTrue, reason: '$where $ink $mid $wash');
-        // Details on ink stand out from it.
         expect(TilePalette.contrast(p.on, p.ink), greaterThanOrEqualTo(3), reason: '$where on');
       }
 
@@ -237,7 +215,6 @@ void main() {
       await tester.pump();
       expect(find.byType(Image), findsNWidgets(2));
       expect(tester.getSize(find.byType(FeatureTile).first), const Size.square(48));
-      // Default accent: no colour filter over the glass.
       expect(find.byType(ColorFiltered), findsNothing);
     });
   });
@@ -308,7 +285,6 @@ Widget _row(List<Widget> children, {double gap = 12}) => Row(
   ],
 );
 
-/// Each style: the nine at 64 (empty states), at 48 (compact) and at 36 (cards).
 class _StyleSheet extends StatelessWidget {
   const _StyleSheet();
 
@@ -344,7 +320,6 @@ class _StyleSheet extends StatelessWidget {
   );
 }
 
-/// One row per accent, each in its own theme: three features in each style.
 class _AccentSheet extends StatelessWidget {
   const _AccentSheet(this.brightness);
 
@@ -379,7 +354,6 @@ class _AccentSheet extends StatelessWidget {
   );
 }
 
-/// One row per identity hue: three features in each style.
 class _IdentitySheet extends StatelessWidget {
   const _IdentitySheet();
 

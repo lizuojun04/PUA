@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Native plugin protocol integration test against a real DSH (docs/design/native-plugins-protocol.md):
-# boots `dsh web` from <dsh-prefix> with a throwaway HOME/DSH_HOME, runtime/bridge/pua-bridge and
-# the test plugins in runtime/tests/fixtures (loaded by path), runs runtime/tests/native-bridge.mjs;
-# boots with the v1.2 fixture (fixtures/native-voice) for runtime/tests/native-capabilities-live.mjs;
-# then boots again without the fixtures and checks that nothing changes when no plugin declares
-# dshGo. Never touches ~/.dsh.
-#
-#   runtime/tests/run-native-tests.sh <dsh-prefix> [--port N]
-#
-# <dsh-prefix> is an `npm --prefix` tree such as runtime/.work/x86_64/dsh-prefix.
 set -euo pipefail
 HERE="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUNTIME="$(dirname "$HERE")"
@@ -23,7 +13,6 @@ done
 NODE_VERSION="${NODE_VERSION:-$(sed -nE 's/^NODE_VERSION="\$\{NODE_VERSION:-(.+)\}"$/\1/p' "$RUNTIME/build-runtime.sh")}"
 NODE="$RUNTIME/.cache/host-node/node-v$NODE_VERSION-linux-x64/bin/node"
 [[ -x "$NODE" ]] || NODE="$(command -v node)"
-# Several CI runners can share one machine: take a free port unless one was given.
 [[ -n "$PORT" ]] || PORT="$("$NODE" -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/dsh-native-test.XXXXXX")"
 DSH_PID=""
@@ -33,7 +22,6 @@ stop_dsh() {
 cleanup() { stop_dsh; rm -rf "$TMP"; }
 trap cleanup EXIT
 
-# The bridge with shortened timers (heartbeat 1 s, idle 4 s, feed linger 1.5 s); protocol limits unchanged.
 cat > "$TMP/bridge.patch.yml" <<YML
 - insert:
     - id: pua-bridge
@@ -59,13 +47,13 @@ cat > "$TMP/voice.patch.yml" <<YML
       name: $HERE/fixtures/native-voice/index.js
 YML
 
-boot() {  # boot <label> <patch files...>; sets TOKEN
+boot() {
   local label="$1"; shift
   local -a patches=()
   for p in "$@"; do patches+=(--patch "$p"); done
   rm -rf "$TMP/home"; mkdir -p "$TMP/home/.dsh"
   LOG="$TMP/dsh-web-$label.log"
-  : > "$LOG"  # exists before the first poll; the background redirect may not have created it yet
+  : > "$LOG"
   env -i PATH="$(dirname "$NODE"):/usr/bin:/bin" HOME="$TMP/home" DSH_HOME="$TMP/home/.dsh" LANG=C.UTF-8 \
     DEEPSEEK_API_KEY=sk-dsh-app-native-test-not-a-real-key UV_USE_IO_URING=0 \
     "$NODE" "$PREFIX/node_modules/@deepseek-ai/dsh/lib/bin.js" web "${patches[@]}" \

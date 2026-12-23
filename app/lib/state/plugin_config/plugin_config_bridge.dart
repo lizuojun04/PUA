@@ -1,16 +1,3 @@
-// Bridge-backed plugin configuration (`/pua/v1/plugin-config`):
-// lists entries, reads full forms, applies `{revision, ops}`, and routes bound
-// secrets through `credentials/*` (bare secrets are never written here).
-//
-// Fallback: Hosts without these routes (404) or unreachable over relay fall
-// back to [fallback] (volatile `settings/describe` fields); re-probed on restart.
-//
-// Scope invariant: only entries admitted by [PluginConfigScope] are read or
-// written. Both the confirmed bundle list and Host ownership metadata must
-// permit the entry (refused locally before sending requests so older bridges
-// cannot be mutated outside plugin scope). Credentials are touched only when
-// declared by an in-scope entry's form.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -30,39 +17,29 @@ class BridgePluginConfigApi implements PluginConfigApi {
 
   final DshClient client;
 
-  /// The plugins as the plugin manager lists them now (asked at each call).
   final PluginConfigScope Function() scope;
 
-  /// What a Host without the routes serves.
   final PluginConfigApi fallback;
   final Duration readTimeout;
 
-  /// How long a write may take to reconcile; past it the outcome is unknown.
   final Duration writeTimeout;
 
-  /// Whether the Host has the routes: null until asked.
   bool? _supported;
 
-  /// Each entry as last listed by the Host (package plus optional owner/bundle/kind).
   final Map<String, PluginConfigEntry> _listed = {};
 
-  /// The credentials each entry's form declared, as last read here.
   final Map<String, Set<String>> _credentialRefs = {};
 
-  /// [ns] is a plugin's entry: else nothing is asked or sent for it.
   void _ensureInScope(String ns) {
     final current = scope();
     if (!current.admits(ns, _listed[ns])) throw current.refusal();
   }
 
-  /// The credentials plugin entries in scope declare.
   Set<String> _credentialsInScope(PluginConfigScope current) => {
     for (final MapEntry(:key, :value) in _credentialRefs.entries)
       if (current.admits(key, _listed[key])) ...value,
   };
 
-  /// [ref] is a credential a plugin entry in scope declares: else it is not
-  /// written.
   void _ensureCredentialInScope(String ref) {
     final current = scope();
     if (!_credentialsInScope(current).contains(ref)) throw current.refusal();
@@ -70,7 +47,6 @@ class BridgePluginConfigApi implements PluginConfigApi {
 
   bool? get supported => _supported;
 
-  /// Ask the Host again (it restarted, the bridge may have changed).
   void forget() => _supported = null;
 
   bool get _bridge => _supported == true;
@@ -135,9 +111,7 @@ class BridgePluginConfigApi implements PluginConfigApi {
       yield* fallback.apply(ns, ops, revision: revision);
       return;
     }
-    // No progress protocol: submitted, then applied or failed (§4.3).
     yield const PluginConfigProgress(PluginConfigStep.saving);
-    // The plugin list may have changed while the step was shown.
     _ensureInScope(ns);
     final PluginConfigEntryDetail detail;
     try {

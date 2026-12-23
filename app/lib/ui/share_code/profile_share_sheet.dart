@@ -1,6 +1,3 @@
-// 「分享配置」 — pick what of the active engine's setup to include (a checklist with
-// sizes), then the link / QR code / file.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -23,7 +20,6 @@ import '../theme/theme.dart';
 import 'share_code_panel.dart';
 import 'share_code_widgets.dart';
 
-/// 「分享配置」 (settings): the active engine's setup as a share code.
 Future<void> showShareProfileSheet(BuildContext context) => showAppSheet<void>(
   context,
   dismissal: SheetDismissal.drag,
@@ -31,7 +27,6 @@ Future<void> showShareProfileSheet(BuildContext context) => showAppSheet<void>(
   builder: (_) => SheetNavigator(root: (_) => const ProfileShareSheet()),
 );
 
-/// The second step on its own, for a share built elsewhere.
 Future<void> showProfileSharePreview(BuildContext context, ProfileShare share) => showAppSheet<void>(
   context,
   dismissal: SheetDismissal.drag,
@@ -39,9 +34,6 @@ Future<void> showProfileSharePreview(BuildContext context, ProfileShare share) =
   builder: (_) => SheetNavigator(root: (_) => ProfileSharePreview(share: share)),
 );
 
-/// 「分享我的桌搭」: share installed Workshop creations (pet / companion / theme)
-/// optionally combined with installed plugins, reusing the standard profile
-/// share code (QR / link / `.dshgo` file / Gist).
 Future<void> showWorkshopSetupShareSheet(
   BuildContext context, {
   List<SharedWorkshopItem> preselected = const [],
@@ -55,7 +47,6 @@ Future<void> showWorkshopSetupShareSheet(
   ),
 );
 
-/// `3 个插件 · 2 件工坊作品 · 5 项设置 · 2 个技能 · AGENTS.md`.
 String profileSummary(ProfileShare p) => [
   if (p.plugins.isNotEmpty) appL10n.pluginsPluginCount(p.plugins.length),
   if (p.workshop.isNotEmpty) appL10n.pluginsWorkshopCount(p.workshop.length),
@@ -91,7 +82,6 @@ class _ProfileShareSheetState extends ConsumerState<ProfileShareSheet> {
     try {
       share = await withProfileNpmFacts(ref.read(shareNetProvider), share).timeout(const Duration(seconds: 5));
     } catch (_) {
-      // Shared without integrity.
     }
     if (!mounted) return;
     setState(() => _building = false);
@@ -227,7 +217,6 @@ class _Quiet extends StatelessWidget {
   }
 }
 
-/// Step two: what is in it, then the ways out.
 class ProfileSharePreview extends StatelessWidget {
   const ProfileSharePreview({super.key, required this.share});
 
@@ -379,7 +368,6 @@ class _WorkshopSetupShareSheetState extends ConsumerState<_WorkshopSetupShareShe
     try {
       share = await withProfileNpmFacts(ref.read(shareNetProvider), share).timeout(const Duration(seconds: 5));
     } catch (_) {
-      // Shared without integrity.
     }
     if (!mounted) return;
     setState(() => _building = false);

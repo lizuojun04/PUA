@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-/// Only the first read fails; all cache bytes and successful IO are real.
 class _FirstReadFails implements File {
   _FirstReadFails(this.delegate);
   final File delegate;
@@ -124,8 +123,6 @@ void main() {
       expect(headers['if-none-match'], '"one"');
       return UpdateHttpResponse(status: 304, body: const Stream.empty());
     };
-    // An unseen path simulates a cold process with only persisted bytes,
-    // without reusing this process's shared in-memory cache coordinator.
     final restored = client.cacheFile.copySync('${temp.path}/restart.json');
     final restarted = WorkshopClient(origin: workshopTestOrigin, cacheFile: restored, http: http);
     expect((await restarted.catalog(requireFresh: true)).cacheIssue, isNull);
@@ -190,7 +187,6 @@ void main() {
     final disk = client.cacheFile.copySync('${temp.path}/keep-newer.json');
     final oldBytes = disk.readAsBytesSync();
     final once = _FirstReadFails(disk);
-    // A real directory at the staging-file path makes the disk save fail.
     Directory('${disk.path}.part').createSync();
     final gone = {'kind': 'pet', 'id': 'cat', 'version': '1.0.0', 'reason': 'withdrawn', 'at': workshopTestDate};
     http.route = (_, _, _, _) => workshopJsonResponse(
@@ -551,19 +547,16 @@ void main() {
     });
     final upgraded = WorkshopClient(origin: workshopTestOrigin, cacheFile: legacyFile, http: mockHttp);
 
-    // Offline browsing still works from the legacy cache.
     final cached = await upgraded.cachedCatalog();
     expect(cached, isNotNull);
     expect(cached!.catalog.entries.single.metadata.id, 'cat');
 
-    // First network fetch omits old ETag so it receives category/publishedAt/updatedAt.
     final fresh = await upgraded.catalog(requireFresh: true);
     expect(sentIfNoneMatch, isNull);
     expect(fresh.catalog.entries.single.metadata.category, 'animal');
     expect(fresh.catalog.entries.single.publishedAt, DateTime.utc(2026, 12, 1));
     expect(fresh.catalog.entries.single.updatedAt, DateTime.utc(2026, 12, 5));
 
-    // Written disk cache carries metaSchema: 1 and reuses new ETag on next cold start.
     final saved = jsonDecode(legacyFile.readAsStringSync()) as Map<String, Object?>;
     expect(saved['metaSchema'], 1);
     final cold = WorkshopClient(

@@ -105,11 +105,15 @@
   "desktopJoinHint": "Paste that computer's pairing link",
   "desktopJoinAction": "Join",
   "desktopJoinFailed": "Couldn't join; the link may have expired",
-  "desktopHiveRooms": "Rooms",
-  "desktopHiveActivity": "Activity",
   "desktopNeedsPart": "Needs one component",
   "desktopWelcome": "Welcome to {appName}",
-  "@desktopWelcome": {"placeholders": {"appName": {"type": "String"}}},
+  "@desktopWelcome": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
   "desktopWelcomeText": "First what this computer has, then your phone",
   "desktopStepComputer": "This computer",
   "desktopStepPhone": "Phone",

@@ -11,12 +11,6 @@ import '../common/brief_notice.dart';
 
 export '../../diagnostics/ansi.dart';
 
-/// Live log well: monospace 12/1.5 in the code-well material, pinned to the newest
-/// line. Built as a reversed list, so it stays at the bottom without jump logic
-/// while the user hasn't scrolled up.
-///
-/// [terminal] draws it as a bare dark terminal (dark palette in both themes,
-/// no well of its own) for [TerminalCard].
 class LogView extends StatelessWidget {
   const LogView({super.key, required this.lines, this.emptyText, this.terminal = false});
 
@@ -70,15 +64,6 @@ class LogView extends StatelessWidget {
   }
 }
 
-/// A dark terminal card (dark in light mode too): a title row with a quiet
-/// count and copy / share, then the live [LogView].
-///
-/// ```
-/// ╭──────────────────────────────────────╮
-/// │ 日志  14 行                  ⧉   ⇪ │
-/// │ [gateway] listening on 127.0.0.1…   │
-/// ╰──────────────────────────────────────╯
-/// ```
 class TerminalCard extends StatelessWidget {
   const TerminalCard({
     super.key,
@@ -94,19 +79,14 @@ class TerminalCard extends StatelessWidget {
   final String title;
   final List<String> lines;
 
-  /// A command shown under the title row (`\$ npm run dev`).
   final String? command;
 
-  /// Replaces 「N 行」 next to the title.
   final String? countLabel;
   final String? shareSubject;
 
-  /// Fixed height; null fills the parent.
   final double? height;
   final String? emptyText;
 
-  /// The dark semantic colours of the current palette: the card is dark in
-  /// both themes, its neutrals follow the palette.
   static DshColors colorsOf(BuildContext context) =>
       DshColors.forAccent(Brightness.dark, DshSurfaces.of(context).accent);
 
@@ -173,7 +153,6 @@ class TerminalCard extends StatelessWidget {
                 child: SelectableText('\$ $command', maxLines: 3, style: AppType.monoSmall(color: colors.codeWellFg)),
               ),
             Expanded(
-              // Lines scrolled up melt into the title row instead of being cut.
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
                 shaderCallback: (rect) => const LinearGradient(
@@ -193,7 +172,6 @@ class TerminalCard extends StatelessWidget {
   }
 }
 
-/// Copy / share helpers shared by the engine screen and the setup screen.
 abstract final class LogActions {
   static String joined(List<String> lines) => lines.map(stripAnsi).join('\n');
 

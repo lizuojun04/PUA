@@ -39,7 +39,6 @@ Future<T> _withDeadline<T>(List<_Deadline> timers, Future<T> Function() action) 
   ),
 );
 
-/// Observes cancellation without replacing HTTP, stream scheduling or bytes.
 class _ObservedSubscription implements StreamSubscription<List<int>> {
   _ObservedSubscription(this.inner);
   final StreamSubscription<List<int>> inner;

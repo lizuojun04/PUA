@@ -4,8 +4,6 @@ import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Exact proposal lookup is used after asynchronous turn preparation. Its
-// authority must not depend on the current first page of newer publications.
 void main() {
   test('an admitted proposal remains exactly readable beyond the newest page', () async {
     final h = await _open();
@@ -33,7 +31,6 @@ void main() {
     expect(h.store.agentRunById(chat, 'missing'), isNull);
     expect(h.store.agentRunById(chat, 'foreign'), isNull);
     expect(h.store.agentRunById(other, 'foreign')?.chatId, other);
-    // The caller must still verify kind; exact lookup never relabels the row.
     expect(h.store.agentRunById(chat, 'different-kind')?.kind, 'director.success');
     expect(() => h.store.agentRunById('missing-chat', 'foreign'), throwsStateError);
     expect(h.rows(), before);

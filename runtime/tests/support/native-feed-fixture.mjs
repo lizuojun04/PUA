@@ -6,7 +6,6 @@ import { NativeCore } from '../../bridge/pua-bridge/lib/native/core.js';
 import { LIMITS } from '../../bridge/pua-bridge/lib/native/limits.js';
 import { normalizeScope } from '../../bridge/pua-bridge/lib/native/util.js';
 
-// Real NativeCore discovery and service registration; only Cordis loader/effect boundaries are fixtures.
 export function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-feed-cost-'));
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'feed-cost', version: '1.0.0',

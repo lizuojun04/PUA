@@ -1,10 +1,3 @@
-// 模型设置 (a form page): one model of a custom provider — its name, how much it
-// holds (context length, max output), what it takes (text, or text and images)
-// and whether it thinks, at which efforts. These are the `llm-pi-ai` model
-// entry's own fields; an empty one falls back to the route's default. One
-// pinned button: 「完成」 hands the model back to the edit form, 「保存」 (from the
-// detail page) writes it.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -25,34 +18,21 @@ import '../shell/page_frame.dart';
 import '../theme/theme.dart';
 import 'provider_widgets.dart';
 
-/// Quick picks under 「上下文长度」: the sizes models are sold in.
 const contextPresets = [32768, 65536, 131072, 200000, 262144, 1000000];
 
-/// Quick picks under 「最大输出」.
 const maxOutputPresets = [8192, 16384, 32768, 65536, 131072];
 
-/// The levels a model offers when thinking is first switched on: the common
-/// OpenAI-style trio (what the web Models page starts with too, beside off).
 const initialThinkingLevels = {'low', 'medium', 'high'};
 
-/// The levels this page lists, a multiple choice. `off` is not one of them:
-/// a model that thinks here also offers 不思考 in the chat's picker (the
-/// adapter lists only what the entry declares, so the page declares it).
-/// `minimal` (one older OpenAI model's) is not listed; an entry that
-/// declares it keeps it.
 const offeredThinkingLevels = ['low', 'medium', 'high', 'xhigh', 'max'];
 
-/// Pops with the edited [ProviderModelSpec]; null when left without saving.
 class ProviderModelPage extends StatefulWidget {
   const ProviderModelPage({super.key, required this.model, this.defaults = const ModelDefaults(), this.onSave});
 
   final ProviderModelSpec model;
 
-  /// What the route assumes for an empty field (the placeholders).
   final ModelDefaults defaults;
 
-  /// Writes the result before the page closes (the detail page). Null: the
-  /// caller (the edit form) takes it with the pop and saves it later.
   final Future<void> Function(ProviderModelSpec model)? onSave;
 
   @override
@@ -66,8 +46,6 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
 
   late final _name = TextEditingController(text: _model.name ?? '');
 
-  /// The counts as they will be written: exact until the text is edited (the
-  /// field shows 131072 as 「128K」), then whatever the text says.
   late int? _context = _model.contextWindow;
   late int? _maxOutput = _model.maxTokens;
   late final _contextText = TextEditingController(text: _format(_context));
@@ -76,19 +54,13 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
   late final bool _initialImages = _model.acceptsImages(routeDefault: widget.defaults.input);
   late bool _images = _initialImages;
 
-  /// What the entry declared when the page opened, `off` included.
   late final Set<String> _initialLevels = _model.thinks ? _model.thinkingLevels.toSet() : const {};
   late bool _thinking = _model.thinks;
 
-  /// The levels beyond `off` the model offers. Kept while thinking is off, so
-  /// switching it back on restores them.
   late Set<String> _levels = {..._initialLevels}..remove('off');
 
-  /// Whether the picker also offers 不思考: yes for a model set up here; one
-  /// declared elsewhere without `off` (a model that always thinks) keeps that.
   late final bool _offersOff = !_model.thinks || _initialLevels.contains('off');
 
-  /// The `reasoningEfforts` keys to write; empty while thinking is off.
   Set<String> get _declared => _thinking ? {if (_offersOff) 'off', ..._levels} : const {};
 
   Map<_F, String> _errors = const {};
@@ -107,9 +79,6 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
     super.dispose();
   }
 
-  /// The entry as it will be written. Fields left as they were keep their
-  /// stored spelling (an input list the route defaults, effort values other
-  /// than the level names).
   ProviderModelSpec _result() {
     final name = _name.text.trim();
     var spec = ProviderModelSpec(
@@ -145,8 +114,6 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
     _clear(_F.maxOutput);
   }
 
-  /// A quick pick fills the field; picking the one already chosen empties it
-  /// (back to the default).
   void _pickContext(int value) {
     final again = _context != null && formatTokens(_context!) == formatTokens(value);
     setState(() => _context = again ? null : value);
@@ -361,8 +328,6 @@ class _ProviderModelPageState extends State<ProviderModelPage> {
   }
 }
 
-/// A token count: the field (empty shows the route's default), its error, and
-/// a row of quick picks; the pick matching the value reads as chosen.
 class _CapacityField extends StatelessWidget {
   const _CapacityField({
     required this.label,
@@ -420,9 +385,6 @@ class _CapacityField extends StatelessWidget {
   }
 }
 
-/// 「可选档位」 under the thinking switch: the levels the chat's picker will
-/// offer for this model, ticked (a multiple choice, unlike the quick picks
-/// above it). Names as in the picker.
 class _LevelList extends StatelessWidget {
   const _LevelList({required this.selected, required this.error, required this.onToggle});
 
@@ -466,8 +428,6 @@ class _LevelList extends StatelessWidget {
   }
 }
 
-/// One level of [_LevelList]: a tick on the labels' edge, then the name; the
-/// whole row toggles it.
 class LevelRow extends StatelessWidget {
   const LevelRow({super.key, required this.label, required this.checked, required this.onTap});
 
@@ -509,15 +469,12 @@ class LevelRow extends StatelessWidget {
   );
 }
 
-/// A switch in a label row: its track (4 inside the switch's box) ends flush
-/// with the field's edge, like a settings row's.
 class FieldSwitch extends StatelessWidget {
   const FieldSwitch({super.key, required this.value, required this.onChanged});
 
   final bool value;
   final ValueChanged<bool>? onChanged;
 
-  /// Space between the switch's box and its track, on each side.
   static const trackInset = SettingsMetrics.inset - SettingsMetrics.trailingPad;
 
   @override
@@ -530,9 +487,6 @@ class FieldSwitch extends StatelessWidget {
   );
 }
 
-/// Equal-width [ChoiceCapsule]s, [columns] to a row, 8 apart both ways. The
-/// grid spans its parent, so its edges line up with the field above it; a
-/// short last row keeps the columns.
 class CapsuleGrid extends StatelessWidget {
   const CapsuleGrid({super.key, required this.columns, required this.children});
 
@@ -560,9 +514,6 @@ class CapsuleGrid extends StatelessWidget {
   );
 }
 
-/// One choice of a [CapsuleGrid]: the quiet filter capsule
-/// (the colours of `CapsuleChoiceChip`: a faint fill, ink when chosen), filling
-/// its cell, the label centred and never wrapped.
 class ChoiceCapsule extends StatelessWidget {
   const ChoiceCapsule({super.key, required this.label, required this.selected, required this.onTap});
 

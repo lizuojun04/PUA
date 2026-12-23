@@ -66,8 +66,6 @@ void main() {
     final firstBackup = backups().single;
     expect(firstBackup.readAsStringSync(), 'before the first import');
 
-    // Different real clock values in the same calendar second, no racing
-    // futures: the second import starts only after the first has finished.
     final second = await applyText('after the second import', DateTime.utc(2026, 11, 3, 12, 0, 0, 800));
     expect(second.statuses['agents-md']?.state, ImportStepState.done);
     expect(fs.file(GuestFs.importedAgentsMd).readAsStringSync(), 'after the second import');

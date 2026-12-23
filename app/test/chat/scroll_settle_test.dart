@@ -1,8 +1,3 @@
-// The list settles without a jolt: frame by frame, the last row stays 8 above
-// the composer column (no seam while the activity strip rises or sinks), and
-// the reply / the sent bubble only ever move one way while a turn ends or a
-// message is echoed (no "pushed up, then falls back").
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/composer_quote.dart';
 import 'package:dsh_app/ui/chat/chat_list.dart';
@@ -33,19 +28,15 @@ double _lastRowBottom(WidgetTester tester) {
   return bottom;
 }
 
-/// Top of the composer column (strip, banners and composer).
 double _columnTop(WidgetTester tester) =>
     tester.getRect(find.ancestor(of: find.byType(Composer), matching: find.byType(SafeArea)).first).top;
 
-/// The seam between the last row and the column; 0 when it sits 8 above.
 double _seam(WidgetTester tester) => _columnTop(tester) - 8 - _lastRowBottom(tester);
 
 double _top(WidgetTester tester, Type type) => tester.getRect(find.byType(type).last).top;
 
 Future<FakeChatController> _open(WidgetTester tester, ChatState state) async {
   usePhoneView(tester);
-  // Keep these bottom-seam checks in the scrollable regime. Short content
-  // now aligns at the top; chat_top_boundary_test covers that contract.
   tester.view.physicalSize = const Size(780, 1200);
   final harness = ChatHarness(session: 's1', states: {'s1': state});
   await tester.pumpWidget(testApp(const ChatScreen(), overrides: harness.overrides));
@@ -53,8 +44,6 @@ Future<FakeChatController> _open(WidgetTester tester, ChatState state) async {
   return harness.controllers['s1']!;
 }
 
-/// Pumps [frames] frames, checking the seam and that [watch]'s top never
-/// moves back the other way.
 Future<void> _settle(WidgetTester tester, Type watch, {int frames = 30}) async {
   final tops = <double>[];
   for (var i = 0; i < frames; i++) {
@@ -82,7 +71,6 @@ void main() {
     final before = _top(tester, AssistantMessage);
     chat.emit(runInfoState(finished: true));
     await _settle(tester, AssistantMessage);
-    // The reply's actions and the change card took room: it moved up.
     expect(_top(tester, AssistantMessage), lessThan(before));
   });
 
@@ -129,8 +117,6 @@ void main() {
         .read(composerQuoteProvider.notifier);
     double glass() => tester.getSize(find.byType(Composer)).height;
 
-    // Either way the glass changes height over many frames, never in one
-    // step; no seam opens above it and the reply moves one way.
     Future<void> change(void Function() edit) async {
       final heights = [glass()];
       edit();

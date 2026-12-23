@@ -1,16 +1,3 @@
-/// Reading a file the Session's filesystem can see (deliverables, generated
-/// images), wherever the Host runs.
-///
-/// * `workspaceFiles/stat` (JSON) names the file and its size on every
-///   carrier.
-/// * Bytes: negotiated workspace chunks or `workspaceFiles/readBytes` byte
-///   windows (multipart over HTTP, base64 over older remote tunnels).
-///   Should a Host's HTTP answer not decode,
-///   the HTTP carrier falls back to the authenticated
-///   `GET /api/file?path=<absolute>` route (whole file, capped by the Host's
-///   image byte limit, 20 MiB by default).
-/// * `officeKit/render` (older Hosts: `officeToPdf/render`): Office preview
-///   (the Host converts DOC/DOCX/XLS/XLSX/PPT/PPTX with LibreOffice).
 library;
 
 import 'dart:async';
@@ -19,12 +6,10 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'carrier.dart';
-import 'endpoint_compat.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
 
-/// One regular file as the Host sees it (`workspaceFiles/stat`).
 class DshFileStat {
   const DshFileStat({required this.absolutePath, required this.version, this.bytes});
 
@@ -37,21 +22,15 @@ class DshFileStat {
     );
   }
 
-  /// Symlinks resolved, in the Host's execution world.
   final String absolutePath;
 
-  /// Opaque freshness token.
   final String version;
 
-  /// Size, when the backend reports it.
   final int? bytes;
 }
 
-/// Byte window size for paged reads (the Host caps one window at 2 MiB).
 const int fileWindowBytes = 1024 * 1024;
 
-/// Optional, connection-bound binary download. Null means no supported path
-/// was selected; once a download starts, errors must not fall back to windows.
 abstract interface class WorkspaceDownloadCarrier implements DshCarrier {
   Future<int?> downloadWorkspaceFile(
     String sessionId,
@@ -64,21 +43,16 @@ abstract interface class WorkspaceDownloadCarrier implements DshCarrier {
 }
 
 extension DshFilesApi on DshClient {
-  /// `workspaceFiles/stat`: [path] absolute or relative to the Session's
-  /// working directory; files outside the workspace are allowed.
   Future<DshFileStat> statFile(String sessionId, String path) async {
     final value = await rpc.call('workspaceFiles/stat', {'workspaceFileScopeId': sessionId, 'path': path});
     return DshFileStat.fromJson(value);
   }
 
-  /// Whether [url] is served by this client's own engine, over HTTP.
   bool isEngineUrl(String url) {
     final carrier = this.carrier;
     return carrier is DshHttpCarrier && carrier.connection.ownUri(url) != null;
   }
 
-  /// The bytes at [url], which [isEngineUrl] accepted, read with the session's
-  /// credentials: no redirects, at most [maxBytes].
   Future<Uint8List> readEngineUrl(String url, {required int maxBytes}) async {
     final carrier = this.carrier;
     if (carrier is! DshHttpCarrier) throw ArgumentError.value(url, 'url', 'not this engine');
@@ -87,20 +61,8 @@ extension DshFilesApi on DshClient {
     throw DshHttpException(response.statusCode, 'GET ${Uri.parse(url).path}: HTTP ${response.statusCode}');
   }
 
-  /// Whether this client can read raw file bytes at all.
   bool get canReadFileBytes => carrier is DshHttpCarrier || supportsEndpoint('workspaceFiles/readBytes');
 
-  /// Streams a file's bytes to [onChunk], in order; returns the byte count.
-  /// Each chunk is consumed before reporting progress or requesting the next
-  /// window. An asynchronous [onChunk] is awaited; its failure stops the read.
-  ///
-  /// [maxBytes] refuses larger files up front (`workspace-file/too-large`)
-  /// when the size is known. [onProgress] gets (received, total?).
-  /// Failures are [DshRemoteException]s with `workspace-file/*` codes
-  /// (`not-found`, `not-allowed`, `too-large`, `unsupported`), or the
-  /// carrier's transport errors. A changed non-empty window version fails locally
-  /// with `workspace-file/changed` before delivering that window. Missing versions
-  /// remain compatible; this check does not provide an atomic file snapshot.
   Future<int> readFile(
     String sessionId,
     String path, {
@@ -131,7 +93,6 @@ extension DshFilesApi on DshClient {
         maxBytes: maxBytes,
       );
       if (count != null) {
-        // The download handle pins its own identity, not our earlier stat.
         final after = await statFile(sessionId, path);
         if (after.absolutePath != stat.absolutePath ||
             after.version != stat.version ||
@@ -158,8 +119,6 @@ extension DshFilesApi on DshClient {
         stat.version.isEmpty ? null : stat.version,
       );
     } on DshProtocolException {
-      // An HTTP answer this client cannot decode: the plain file route, if
-      // nothing has been handed out yet.
       final carrier = this.carrier;
       if (carrier is! DshHttpCarrier || delivered > 0) rethrow;
       final bytes = await _readWhole(carrier, stat.absolutePath.isEmpty ? path : stat.absolutePath, path, maxBytes);
@@ -169,7 +128,6 @@ extension DshFilesApi on DshClient {
     }
   }
 
-  /// `GET /api/file?path=<absolute>` (HTTP carrier only).
   Future<Uint8List> _readWhole(DshHttpCarrier carrier, String absolute, String path, int? maxBytes) async {
     final response = maxBytes == null
         ? await carrier.connection.get('/api/file', query: {'path': absolute}, timeout: const Duration(minutes: 5))
@@ -234,12 +192,9 @@ extension DshFilesApi on DshClient {
     }
   }
 
-  /// `officeKit/render` (older Hosts: `officeToPdf/render`): Office to PDF
-  /// for a foreground preview, including unavailable font names.
   Future<({Uint8List pdf, List<String> missingFonts})> renderOfficePdf(String sessionId, String path) async {
     const current = 'officeKit/render';
-    const legacy = 'officeToPdf/render';
-    if (!supportsEndpoint(current) && !supportsEndpoint(legacy)) {
+    if (!supportsEndpoint(current)) {
       throw DshRemoteException('workspace-file/unsupported', 'this connection cannot convert Office files', {
         'path': path,
       });
@@ -250,17 +205,7 @@ extension DshFilesApi on DshClient {
       'priority': 'foreground',
     }, const Duration(minutes: 3));
 
-    Object? result;
-    if (!supportsEndpoint(current)) {
-      result = await render(legacy);
-    } else {
-      try {
-        result = await render(current);
-      } catch (error) {
-        if (!isRemoteEndpointAbsent(error, current) || !supportsEndpoint(legacy)) rethrow;
-        result = await render(legacy);
-      }
-    }
+    final result = await render(current);
     final value = asMapOrEmpty(result);
     final raw = value['data'];
     return (
@@ -269,7 +214,6 @@ extension DshFilesApi on DshClient {
     );
   }
 
-  /// The whole file in memory (small files: thumbnails, previews).
   Future<Uint8List> readFileBytes(String sessionId, String path, {int? maxBytes}) async {
     final builder = BytesBuilder(copy: false);
     await readFile(sessionId, path, onChunk: builder.add, maxBytes: maxBytes);
@@ -277,8 +221,6 @@ extension DshFilesApi on DshClient {
   }
 }
 
-/// Binary `data`: bytes over HTTP (multipart), base64 over the remote
-/// tunnel, a JSON byte array from a test double.
 Uint8List _bytesOf(Object? data) {
   if (data is Uint8List) return data;
   if (data is String) return base64Decode(data);

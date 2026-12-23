@@ -46,8 +46,6 @@ void main() {
       }
       expect(call.method, 'release');
       if (releaseError != null) throw releaseError!;
-      // This boundary double owns only its private files. Real ArkTS copying,
-      // partial I/O and lifecycle cleanup are covered by the native channel gate.
       for (final child in await root.list().toList()) {
         await child.delete();
       }

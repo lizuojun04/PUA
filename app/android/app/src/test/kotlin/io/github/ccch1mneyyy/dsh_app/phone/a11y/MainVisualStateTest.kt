@@ -23,8 +23,8 @@ class MainVisualStateTest {
         state.observed(1, "example.app")
         state.publish("s1")
         val captureStarted = state.transitions()
-        state.windowChanged() // denied.app supplies the frame
-        state.windowChanged() // example.app is visible again before the metadata read
+        state.windowChanged()
+        state.windowChanged()
         val captureCompleted = state.transitions()
         var metadataReads = 0
         assertFalse(state.candidate("s1", captureStarted, packages = setOf("example.app"),
@@ -78,7 +78,6 @@ class MainVisualStateTest {
         val state = MainVisualState(Any())
         val scope = state.observed(1, "example.app"); state.publish("s1"); state.candidate("s1", state.transitions()); state.accept("s1")
         assertTrue(state.imageAccepted("s1"))
-        // Toast/IME events alone are not evidence that the target neighbourhood changed.
         state.windowChanged(); state.windowChanged()
         assertTrue(state.imageAccepted("s1")); assertTrue(state.consume("s1"))
         state.accept("s1"); assertFalse(state.imageAccepted("s1"))
@@ -89,11 +88,9 @@ class MainVisualStateTest {
     @Test fun filteredCandidateAndTextOnlySnapshotsNeverAuthorizeAnyCoordinate() {
         val state = MainVisualState(Any())
         state.observed(1, "example.app"); state.publish("s1"); state.candidate("s1", state.transitions())
-        // Real Core drops the image and therefore does not call acceptVisualObservation.
         assertFalse(state.consume("s1"))
-        state.publish("s2"); state.accept("s2") // no actual candidate
+        state.publish("s2"); state.accept("s2")
         assertFalse(state.consume("s2"))
-        // UNKNOWN may still receive one-shot human approval, but must first have a delivered image.
         state.observed(null, null); state.publish("s3"); state.candidate("s3", state.transitions())
         assertFalse(state.consume("s3")); state.accept("s3"); assertTrue(state.consume("s3"))
     }

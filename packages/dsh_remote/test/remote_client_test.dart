@@ -96,7 +96,6 @@ void main() {
       final stored = secrets.values.values.join();
       expect(stored, isNot(contains(FakeRemoteServer.password)));
 
-      // A fresh account object restores the session from the store.
       final restored = newAccount();
       addTearDown(restored.close);
       expect((await restored.currentUser())!.deviceId, user.deviceId);
@@ -143,7 +142,6 @@ void main() {
       expect(server.devices[user.deviceId]!.revoked, isTrue);
       expect(await account.currentUser(), isNull);
       expect(secrets.values, isEmpty);
-      // Signing in again registers a new identity.
       final again = await account.loginWithPassword(FakeRemoteServer.account, FakeRemoteServer.password);
       expect(again.deviceId, isNot(user.deviceId));
     });
@@ -299,7 +297,7 @@ void main() {
       final states = <RemoteConnectionState>[];
       final client = await account.connectHost(target, onState: states.add, muxOptions: fastMux);
       expect(host.rpcMethods.first, 'harness.transport.describe');
-      expect(host.rpcMethods[1], 'harness.remote.stream.open'); // $events
+      expect(host.rpcMethods[1], 'harness.remote.stream.open');
       expect(client.mux.generation!.clientId, 'remote-client-1');
       expect(client.isRemote, isTrue);
       expect(client.remoteCarrier!.capabilities, contains('harness.remote.v3'));
@@ -583,7 +581,6 @@ void main() {
       expect(receivedImage, base64Encode(image));
       expect(host.rpcMethods, contains('harness.remote.transfer.commit'));
 
-      // A response the Host refuses to send directly is fetched in chunks.
       host.directResponseLimit = 1024;
       final big = 'x' * (3 * 1024 * 1024);
       host.handlers['session/search'] = (_) => {
@@ -616,8 +613,6 @@ void main() {
         };
       };
       final client = await account.connectHost(target, muxOptions: fastMux);
-      // The Host has executed the command before its direct-response size check.
-      // The original error must remain visible, with no second submission.
       Object? outcome;
       try {
         outcome = await client.executeCommand('session-1', '/report');
@@ -718,7 +713,6 @@ void main() {
       final client = await account.connectHost(target, muxOptions: fastMux);
       await client.close();
 
-      // A compromised Server swaps the descriptor key.
       final rogue = X25519KeyPair.generate();
       server.devices[host.deviceId]!.descriptor['identityKey'] = rogue.publicKeyBase64Url;
       expect((await account.listHosts()).single.trust, RemoteHostTrust.keyChanged);
@@ -728,7 +722,6 @@ void main() {
       );
       expect(server.controlConnects, 2, reason: 'refused before opening a Control socket');
 
-      // The user re-trusts after a legitimate Host reinstall.
       server.devices[host.deviceId]!.descriptor['identityKey'] = host.keys.publicKeyBase64Url;
       await account.forgetHost(host.deviceId);
       final again = await account.connectHost(target, muxOptions: fastMux);
@@ -785,7 +778,6 @@ void main() {
         for (var i = 0; i < maxPendingRpc; i++)
           client.listSessions().then<Object>((rows) => rows.single.sessionId, onError: (Object error) => error),
       ]);
-      // Let the reads reserve their slots before the loopback Host can reply.
       await Future<void>.microtask(() {});
       final healthy = await carrier.probe();
 
@@ -852,7 +844,6 @@ void main() {
         throwsA(isA<RemoteConnectException>().having((e) => e.code, 'code', 'HOST_OFFLINE')),
       );
       await host.goOnline();
-      // The client still believes its token is valid.
       server.expireAccessTokens(deviceId: (await account.currentUser())!.deviceId);
       final client = await account.connectHost(target, muxOptions: fastMux);
       expect(server.refreshCount, greaterThanOrEqualTo(1));
@@ -917,7 +908,6 @@ void main() {
       client.remoteStates!.listen((s) {
         if (s.phase == RemoteConnectionPhase.failed && !failed.isCompleted) failed.complete(s);
       });
-      // Same identity in a second process (e.g. a restored backup).
       final twin = newAccount(MemorySecretStore({...secrets.values}));
       addTearDown(twin.close);
       final other = await twin.connectHost((await twin.listHosts()).single, muxOptions: fastMux);

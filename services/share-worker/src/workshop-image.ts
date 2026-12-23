@@ -1,9 +1,5 @@
-// Preview policy only: this does not change which companion packages upload.
-// PNG uses the existing complete decoder. JPEG/WebP are bounded structural
-// checks; the browser still has to decode them and may reject their bitstream.
 // JPEG: ITU-T T.81 Annex B, https://www.w3.org/Graphics/JPEG/itu-t81.pdf
 // WebP: https://developers.google.com/speed/webp/docs/riff_container
-// VP8: RFC6386 section 9.1; VP8L: Google's lossless bitstream specification.
 import { PET_LIMITS } from './generated/workshop-data';
 import { requireWorkshop as need, WorkshopError } from './workshop-common';
 import { validatePng } from './workshop-png';
@@ -20,8 +16,6 @@ function dimensions(width: number, height: number): void {
 export function previewImage(bytes: Uint8Array, path: string): PreviewInfo {
   need(bytes.length > 0 && bytes.length <= PET_LIMITS.sheetBytes, 'preview_size');
   if (/\.png$/i.test(path)) {
-    // validatePng checks CRC, metadata, the complete compressed stream and all
-    // pixels; it also rejects acTL/fcTL/fdAT rather than showing an APNG frame.
     const { width, height } = validatePng(bytes);
     return { mediaType: 'image/png', width, height, validation: 'full-png' };
   }
@@ -36,8 +30,6 @@ function jpeg(bytes: Uint8Array): { width: number; height: number } {
   let at = 2, frame: { width: number; height: number } | undefined, frameMarker = 0, scan = false, sawScan = false;
   const components = new Set<number>();
   while (at < bytes.length) {
-    // Entropy bytes are not decoded. Scan through byte stuffing/restart
-    // markers to the next marker, then check every segment's declared span.
     if (scan && bytes[at] !== 0xff) { at++; continue; }
     need(bytes[at++] === 0xff, 'preview_format');
     while (at < bytes.length && bytes[at] === 0xff) at++;
@@ -48,8 +40,6 @@ function jpeg(bytes: Uint8Array): { width: number; height: number } {
       need(frame && sawScan && at === bytes.length, 'preview_format'); return frame;
     }
     need(marker !== 0xd8 && marker !== 0 && !(marker >= 0xd0 && marker <= 0xd7), 'preview_format');
-    // The preview supports ordinary 8-bit Huffman sequential/progressive JPEG,
-    // not hierarchical/lossless/arithmetic modes or deferred-height DNL.
     need([0xc0, 0xc1, 0xc2, 0xc4, 0xda, 0xdb, 0xdd, 0xfe].includes(marker) ||
       marker >= 0xe0 && marker <= 0xef, 'preview_unsupported');
     need(at + 2 <= bytes.length, 'preview_format');
@@ -109,8 +99,6 @@ function webp(bytes: Uint8Array): { width: number; height: number } {
           bytes[start + 3] === 0x9d && bytes[start + 4] === 0x01 && bytes[start + 5] === 0x2a, 'preview_format');
         const partition = uint24(start) >>> 5;
         need(partition > 0 && partition <= length - 10, 'preview_format');
-        // WebP uses the key-frame dimensions directly; scaled VP8 video is
-        // outside this still-image preview policy.
         need(!(view.getUint16(start + 6, true) & 0xc000) && !(view.getUint16(start + 8, true) & 0xc000), 'preview_unsupported');
         image = { width: view.getUint16(start + 6, true), height: view.getUint16(start + 8, true) };
       } else {

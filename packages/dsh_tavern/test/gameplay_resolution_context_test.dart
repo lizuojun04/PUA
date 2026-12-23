@@ -39,8 +39,6 @@ void main() {
     expect(group.members.last.muted, isTrue);
     expect(await h.engine.path(chat), isEmpty);
 
-    // createGroupChat has already adopted the host's initial state. Only the
-    // subsequent resolve is expected to be read-only.
     final before = _rows(h);
     final paths = [
       'settings.json',
@@ -143,7 +141,6 @@ void main() {
       await h.engine.selectNode(chat, nodeId);
       final saved = variables[index];
       expect(_messageVariables(h, nodeId), saved);
-      // Selection itself restores metadata; the observation baseline follows it.
       final before = _rows(h);
       final result = await h.engine.resolveGameplayConfig(
         TavernGameplayContext(characterId: character, chatId: chat),

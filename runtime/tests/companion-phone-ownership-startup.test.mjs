@@ -21,9 +21,6 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
   let server, mounted, projections, resumedFixture;
   try {
     ctx.provide('profileContext', { dir: home, installAnchor: join(engine.base, 'dsh-session/package.json') });
-    // Explicit ports: owner authentication, HTTP route registration, preset
-    // lookup and the Agent facade. Cordis, bridge apply, Session, projection,
-    // HTTP handlers and the JSONL writer are the installed implementations.
     ctx.provide('connection', {
       requestRejection: () => undefined,
       admit: () => ({ peer: { principal: { kind: 'owner' } } }),
@@ -96,13 +93,11 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
         historyAfterSeq: phone.historyAfterSeq, block },
     });
 
-    // The optional projection has not mounted: phone memory still uses RAM.
     assert.equal((await fetch(`${root}/capabilities`)).status, 200);
     assert.equal((await info()).phoneMemory, true);
     assert.deepEqual(await bind(), { status: 200, body: binding });
     assert.equal((await prepare('before-projection')).status, 200);
     assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 0);
-    // Older Hosts without an install anchor also retain the same RAM path.
     const profile = ctx.get('profileContext'), installAnchor = profile.installAnchor;
     delete profile.installAnchor;
     const unsupportedReady = ownershipReady();
@@ -132,8 +127,6 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     assert.equal((await prepare('late-binding-ready', late, lateBinding)).status, 200);
     assert.equal(late.session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 1);
 
-    // Removing the dependency removes its adapter, without disabling the
-    // bridge. Restart it while absent, then restore the same recorded Session.
     await projections.dispose();
     projections = undefined;
     assert.equal(ctx.get('dshGoCompanionPhoneOwnership'), undefined);
@@ -152,8 +145,6 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     projections = ctx.plugin((await engine.load('dsh-session-projection')).SessionProjectionRegistry);
     await projections;
     assert.equal((await restoredReady).supported, true);
-    // A query captured before the projection appeared must discover the
-    // same Session's ownership before it can accept recalled query text.
     assert.throws(() => context.prepare(agent, {
       v: 1, instanceId: beforeRestore.instanceId, sessionId: agent.id,
       requestId: 'query-before-phone-restoration', events: [], query: 'old host query',
@@ -166,8 +157,6 @@ test('bridge phone ownership follows the actual projection service lifecycle', {
     assert.deepEqual(await bind(), { status: 200, body: binding });
     assert.equal(session.snapshotEvents().filter(event => event.type === 'plugin:pua/companion-phone-ownership').length, 1);
 
-    // The binding created after late mount is durable across a new engine
-    // Context, using the actual JSONL open/resume path rather than a seed.
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
     server = undefined;

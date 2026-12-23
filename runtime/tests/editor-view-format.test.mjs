@@ -24,7 +24,6 @@ test('clipping UTF16 boundaries header-only and long first lines match exact ora
 test('exact cap and cap one short distinguish clipping marker',async()=>{
  await use(16000,async base=>{
   const text='abc\nxyz';const full=expectedView(base.path,text,16000);
-  // Temporary paths have equal length, so the same output cap hits the same boundary.
   for(const cap of [full.length,full.length-1,full.indexOf('     1'),full.indexOf('     2')])await use(cap,async f=>{
    assert.equal(f.path.length,base.path.length);await f.reset(text);const expected=expectedView(f.path,text,cap);check(await f.view(),expected);
    assert.equal(expected.endsWith(notice),cap<full.length);

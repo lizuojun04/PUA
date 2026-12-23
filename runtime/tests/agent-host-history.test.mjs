@@ -1,4 +1,3 @@
-// Subscribe before history; replay the seed before live events above its sequence watermark.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

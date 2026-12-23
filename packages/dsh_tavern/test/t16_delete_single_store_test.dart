@@ -6,7 +6,6 @@ import 'package:dsh_tavern/src/store/chat_store.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Real SQLite, deterministic clock/data, no model or macro replay.
 void main() {
   const chat = 'chat';
   late ChatStore store;
@@ -341,7 +340,6 @@ void main() {
       expected[leaf] = state;
     }
     expect(store.node(chat, leaf).depth, 39);
-    // The old depth % 20 rule leaves 20 intervening deltas here.
     expect(deltaSteps(leaf), lessThanOrEqualTo(19));
     final beforeFork = path();
     final forkParent = store.allNodes(chat).singleWhere((node) => node.depth == 38).message.nodeId;

@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'phone_operator_plan.dart';
 
-/// Only the current response shares a plan budget. Already dispatched records are never replayed.
 Stream<PhoneOperatorCommand> parsePhoneOperatorStream(
   Stream<String> chunks, {
   bool? background,
@@ -30,8 +29,6 @@ Stream<PhoneOperatorCommand> parsePhoneOperatorStream(
   }
 }
 
-// Bound the stream before LineSplitter can buffer an unterminated line. Yield the valid prefix
-// first, so a subsequent bad line in the same transport chunk cannot suppress a complete step.
 Stream<String> _bounded(Stream<String> chunks) async* {
   var remaining = PhoneOperatorPlanReader.maxTextChars * 6;
   await for (final chunk in chunks) {
@@ -44,8 +41,6 @@ Stream<String> _bounded(Stream<String> chunks) async* {
   }
 }
 
-// Dart's JSON decoder collapses duplicate keys. Inspect object scopes before parsing, without
-// recursing, and count depth as if this step were inside the native {"steps":[...]} envelope.
 Object? _decode(String line) {
   final scopes = <Set<String>?>[];
   for (var i = 0; i < line.length; i++) {

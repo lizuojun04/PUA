@@ -76,7 +76,6 @@ final class _GameplayDeclaration {
   };
 }
 
-/// Provenance follows replaced subtrees, without changing any source's raw IDs.
 final class _GameplayFieldSources {
   final _values = <String, Map<String, Object?>>{};
 
@@ -100,8 +99,6 @@ final class _GameplayFieldSources {
         shadowed.addAll((previous['shadowed']! as List<Object?>).cast<Map<String, Object?>>());
       }
     }
-    // One declaration may be shadowed through both a parent and a child.
-    // Its source map is shared; retain each source once, in encounter order.
     _values[path] = {
       'path': path,
       'winner': source.source,
@@ -324,7 +321,6 @@ TavernGameplayResolution _composeGameplay(
   bindingIdentity: bindingIdentity,
 );
 
-/// Both preview and an admitted execution use the same owned card declarations.
 TavernGameplayResolution _composeGameplayData(
   List<_GameplayPackInput> snapshot,
   Map<String, Map<String, Object?>?> cards,
@@ -569,8 +565,6 @@ TavernGameplayResolution _composeGameplayData(
       state['schema'] = schema;
     }
     if (ruleSources.any((source) => source.state.containsKey('rules'))) {
-      // Display union only. Compilation below retains each original list and
-      // never parses this flattened view as one legacy declaration.
       state['rules'] = ruleSources.length == 1
           ? _authoringCopy(ruleSources.single.state['rules'])
           : [
@@ -788,9 +782,6 @@ TavernGameplayResolution _composeGameplayData(
   );
 }
 
-/// A definition configuration is host-scoped even when another group member
-/// speaks. Public resource views retain their actual actor/regex/WI roles;
-/// persisted explanation sources retain only roles used to authorize definitions.
 List<Map<String, Object?>> _gameplayDefinitionSources(List<Map<String, Object?>> sources) {
   final cards = sources.where((row) => row['kind'] == 'card').toList()
     ..sort((left, right) => (left['characterId']! as String).compareTo(right['characterId']! as String));
@@ -806,9 +797,6 @@ List<Map<String, Object?>> _gameplayDefinitionSources(List<Map<String, Object?>>
   ];
 }
 
-/// The definition identity omits preview-only file witnesses, current-value
-/// diagnostics and the speaking actor's resource roles. Source membership,
-/// availability and stable mappings still distinguish equal flattened values.
 Map<String, Object?> _gameplayConfigurationIdentity(
   Map<String, Map<String, Object?>?> cards,
   _GameplayCompositionContext context,
@@ -997,8 +985,6 @@ List<Map<String, Object?>> _gameplayResourcePlan(
         } else {
           for (final (index, item) in (raw! as List<Object?>).indexed) {
             if (item is Map<String, Object?>) {
-              // The saved intake keeps one diagnostic for every original
-              // list position, including non-object positions.
               addRule(item, '/$index', index, [diagnostics[index]]);
             }
           }
@@ -1065,8 +1051,6 @@ List<Map<String, Object?>> _gameplayResourcePlan(
   return result;
 }
 
-/// App declarations are displayed under their real source/local ID pair.
-/// These data rows do not execute components, skills, or quick replies.
 void _gameplayAppItems(
   List<_GameplayDeclaration> sources,
   Map<String, Object?> effective,
@@ -1112,8 +1096,6 @@ void _gameplayAppItems(
     final present = sources.any((source) => source.eligible && _authoringLookup(source.raw, tokens).exists);
     definitions.add({..._gameplayDefinition(path, present: present, executable: null), 'items': items});
   }
-  // Ordinary App fields use explicit whole-field priority. The two named
-  // collections above retain all sources and are not keyed by raw ID alone.
   for (final domain in const ['components', 'dice']) {
     final result = <String, Object?>{};
     var found = false;
@@ -1170,8 +1152,6 @@ void _gameplayReferences(
       final supportedEvent = tokens != null && _gameplayReferencePosition(source.raw, 'event', tokens);
       void retainUnresolvedEvent() {
         if (supportedEvent) {
-          // An explicit but malformed/ambiguous reference at a real event
-          // position cannot fall back to that source's unqualified raw name.
           references.add({
             'source': source.source,
             'sourcePath': path,
@@ -1229,8 +1209,6 @@ void _gameplayReferences(
               custom is List<Object?> &&
               custom.where((item) => item is Map<String, Object?> && item['id'] == localId).length == 1;
         } else if (kind == 'asset') {
-          // CCv3 card assets have no catalog localId mapping. Neither a name,
-          // URI nor an unknown extra field invents that identity here.
           final manifest = target.pack?.version?.manifest;
           resolved =
               manifest != null &&

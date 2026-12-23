@@ -1,14 +1,10 @@
 part of 'engine.dart';
 
-/// Hot, identity-owned Slash execution. This record never owns an App Future;
-/// actual storage ownership is acquired by the effect ports when they start I/O.
 class _SlashExecutionRecord implements TavernSlashExecution {
   _SlashExecutionRecord(this.owner, this.sourceText, this.initialPipe, Map<String, String> arguments)
     : arguments = Map.unmodifiable(arguments),
       _safePipe = initialPipe {
     owner.record = this;
-    // Preserve the caller's original Future while observing a rejection even
-    // when the caller does not subscribe or await result immediately.
     unawaited(_result.future.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
   }
 
@@ -73,7 +69,6 @@ class _SlashExecutionRecord implements TavernSlashExecution {
   TavernSlashExecutionEvent _snapshot() {
     final ended = terminal;
     if (ended != null) {
-      // Read the frozen terminal projection, not mutable owner collections.
       return TavernSlashExecutionEvent(
         id: id,
         context: ended.context,
@@ -97,8 +92,6 @@ class _SlashExecutionRecord implements TavernSlashExecution {
 
   @override
   Stream<TavernSlashExecutionEvent> get events => Stream<TavernSlashExecutionEvent>.multi((observer) {
-    // Snapshot capture and observer registration are one synchronous section.
-    // Each observer gets exactly one private snapshot and then later seq values.
     final snapshot = _snapshot();
     if (terminal != null) {
       observer.add(snapshot);
@@ -140,8 +133,6 @@ class _SlashExecutionRecord implements TavernSlashExecution {
     _safePipe = publicPipe;
     status = TavernSlashStatus.running;
     _waitKind = null;
-    // A successful command consumes its partial child attribution. A later
-    // unrelated failure must not inherit that earlier generation result.
     partialGeneration = null;
     seq++;
     _publish(_event(TavernSlashExecutionEventKind.command, invocation: invocation, pipe: publicPipe));
@@ -161,8 +152,6 @@ class _SlashExecutionRecord implements TavernSlashExecution {
         details: {'executionId': id, 'quiet': quiet, 'reason': reason},
       ),
     ]);
-    // The language observes its abort signal at the selected fixed boundaries.
-    // Do not complete result in the middle of a defaults/parameter phase.
   }
 
   void complete(SlashRunOutcome outcome) {
@@ -202,8 +191,6 @@ class _SlashExecutionRecord implements TavernSlashExecution {
     status = error.code == TavernScriptErrorCode.cancelled ? TavernSlashStatus.cancelled : TavernSlashStatus.failed;
     _waitKind = null;
     seq++;
-    // A failed live event never retries projection of a rejected composite pipe.
-    // A later snapshot retains the last successfully projected _safePipe.
     terminal = _event(
       TavernSlashExecutionEventKind.failed,
       error: error,
@@ -239,8 +226,6 @@ class _SlashResolvedSourceUse {
   final TavernScriptSourceSpan callSite;
 }
 
-/// Adapts the pure language to the actual coordinator. No handler, callback,
-/// macro fragment or model generation is replayed to obtain a receipt.
 class _EngineSlashRuntime implements SlashRuntimePort {
   _EngineSlashRuntime(this.owner);
   final _SlashExecutionOwner owner;
@@ -502,8 +487,6 @@ extension _SlashExecutionOperations on _ScriptCoordinator {
 
   Future<void> _runSlash(_SlashExecutionRecord record) async {
     try {
-      // Publish the real handle before parsing starts; parse failures still
-      // belong to this registered record and its already observed result Future.
       await Future<void>.delayed(Duration.zero);
       record.owner.checkAlive();
       final source = SlashSource(record.sourceText, id: 'slash:${record.id}');
@@ -531,8 +514,6 @@ extension _SlashExecutionOperations on _ScriptCoordinator {
     final owner = invocation.owner;
     owner.checkAlive();
     try {
-      // The pure helper must preserve the caller's break owner. The run
-      // command establishes its separate owner on its own language path.
       final result = await owner.record.executor.invokeClosure(
         invocation.language,
         closure,

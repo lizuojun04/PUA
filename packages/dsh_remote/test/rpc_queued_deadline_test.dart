@@ -56,8 +56,6 @@ class _SendGate {
   }
 }
 
-/// Delegates to the repository's ordered peer. Only one native-style send
-/// Future is held, then released; no handler is emitted after close.
 class _GatedPeer implements RemotePeerConnection {
   _GatedPeer(this.inner);
   final RemotePeerConnection inner;
@@ -194,8 +192,6 @@ void main() {
     gate.release();
     await first.timeout(_watchdog);
     await prompt('barrier').timeout(_watchdog);
-    // The ordered same-session barrier is behind the abandoned send, so this
-    // observes its actual drain rather than checking before it can run.
     expect(client.remoteCarrier!.session, same(session));
     expect(tags(), ['first', 'barrier']);
     expect(host.handshakes, hasLength(1));

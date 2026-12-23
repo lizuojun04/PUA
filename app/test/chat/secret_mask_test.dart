@@ -1,7 +1,3 @@
-// Credential masking in sent user text: the matcher against the official
-// table (each format with near misses), overlaps, linear time on hostile
-// input, and the bubble (masked display, the eye, copy keeps the original).
-
 import 'package:dsh_app/ui/chat/secret_mask.dart';
 import 'package:dsh_app/ui/chat/widgets/user_bubble.dart';
 import 'package:flutter/material.dart';
@@ -10,16 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
 
-/// [n] characters cycling through [alphabet].
 String fill(int n, [String alphabet = 'a1B2c3D4e5F6g7H8']) =>
     List.generate(n, (i) => alphabet[i % alphabet.length]).join();
 
-/// Each credential found: its original spelling and its display form.
 List<(String, String)> found(String text) => [
   for (final s in findSecrets(text)) (text.substring(s.start, s.end), s.masked),
 ];
 
-/// A prefixed key as displayed: eight characters, then one `*` each.
 String keep8(String token) => token.substring(0, 8) + '*' * (token.length - 8);
 
 const _sk = 'sk-4c1f0e7b9a2d4e6f8a1b3c5d7e9fa3f9';
@@ -182,7 +175,6 @@ void main() {
 
     test('a key block whose first dash ends sk- is still seen', () {
       const block = '-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----';
-      // `sk-----BEGIN`: the scan resumes inside `sk-`, at its dash.
       final spans = findSecrets('sk$block');
       expect(spans, hasLength(1));
       expect(spans.single.start, 2);
@@ -206,10 +198,6 @@ void main() {
   });
 
   group('linear time', () {
-    // Each input is about a million code units built to defeat a naive
-    // matcher: runs re-measured from every candidate, a password run walked
-    // again after every key, a key block searched for an END that never
-    // comes. A backtracking or quadratic matcher takes minutes here.
     const size = 1 << 20;
     String repeat(String unit) => unit * (size ~/ unit.length);
     final hostile = <String, String>{
@@ -228,7 +216,6 @@ void main() {
         final watch = Stopwatch()..start();
         findSecrets(text);
         watch.stop();
-        // Typically tens of milliseconds; the bound leaves room for a slow CI.
         expect(watch.elapsedMilliseconds, lessThan(2000), reason: name);
       });
     }
@@ -259,7 +246,6 @@ void main() {
       await tester.pump();
       expect(find.bySemanticsLabel(_sk), findsOneWidget);
       expect(find.bySemanticsLabel('隐藏密钥'), findsOneWidget);
-      // Monospace, same length: showing it moves nothing around it.
       expect(tester.getSize(find.byType(SecretText)), masked);
 
       await tester.tap(find.bySemanticsLabel('隐藏密钥'));
@@ -276,7 +262,6 @@ void main() {
         return null;
       });
       await pump(tester, UserBubble(text: text));
-      // On the plain words before the key: the key itself is a masked run.
       await tester.longPressAt(tester.getTopLeft(find.byType(SecretText)) + const Offset(8, 10));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextSelectionToolbarTextButton, '更多'));
@@ -299,12 +284,10 @@ void main() {
       await tester.pump();
       expect(find.bySemanticsLabel(_sk), findsOneWidget);
 
-      // Same place, another key: masked again.
       final other = 'sk-${fill(32, '0123456789abcdef')}';
       await pump(tester, UserBubble(text: '用这个 Key 跑一下:$other 谢谢'));
       expect(find.bySemanticsLabel(keep8(other)), findsOneWidget);
 
-      // Remounted: masked again.
       await pump(tester, const SizedBox());
       await pump(tester, UserBubble(text: text));
       expect(find.bySemanticsLabel(display), findsOneWidget);
@@ -335,8 +318,6 @@ void main() {
 
       final base = await sizeAt(1);
       final large = await sizeAt(1.3);
-      // WidgetSpan already scales its child; scaling the mono text again
-      // would make this 1.69.
       expect(large.width / base.width, closeTo(1.3, 0.02));
       expect(large.height / base.height, closeTo(1.3, 0.02));
     });

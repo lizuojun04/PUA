@@ -15,7 +15,6 @@
 
 namespace {
 
-// Releases a Core Foundation or Core Graphics object at the end of a scope.
 template <typename T>
 class Held {
  public:
@@ -39,7 +38,6 @@ struct Job {
   const UInt8* bytes = nullptr;
   size_t length = 0;
   bool encode = false;
-  // What to encode. A width or height of 0 wasn't asked for.
   int64_t width = 0;
   int64_t height = 0;
   bool orient = false;
@@ -64,8 +62,6 @@ int64_t Integer(CFDictionaryRef properties, CFStringRef key) {
 }
 
 void Decode(CGImageSourceRef source, Job* job) {
-  // A small copy made from the image itself still has ImageIO go through the image, without holding a
-  // 48-megapixel photo's 180 MB in the same process as the engine.
   int longEdge = 1024;
   Held<CFNumberRef> edge(CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &longEdge));
   Held<CFMutableDictionaryRef> options(NewDictionary());
@@ -98,7 +94,6 @@ void Encode(CGImageSourceRef source, Job* job) {
   if (job->height > 0) scale = std::min(scale, static_cast<double>(job->height) / high);
   int64_t longEdge = std::max<int64_t>(1, std::llround(std::max(wide, high) * scale));
 
-  // Scaling while decoding keeps a large photo's full pixels out of memory.
   Held<CFNumberRef> edge(CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, &longEdge));
   Held<CFMutableDictionaryRef> options(NewDictionary());
   CFDictionarySetValue(options.get(), kCGImageSourceCreateThumbnailFromImageAlways, kCFBooleanTrue);
@@ -112,7 +107,6 @@ void Encode(CGImageSourceRef source, Job* job) {
     return;
   }
 
-  // Drawing into an sRGB bitmap is what converts the colours.
   const size_t width = CGImageGetWidth(sized.get());
   const size_t height = CGImageGetHeight(sized.get());
   Held<CGColorSpaceRef> srgb(CGColorSpaceCreateWithName(kCGColorSpaceSRGB));
@@ -212,7 +206,6 @@ void Complete(napi_env env, napi_status status, void* raw) {
   napi_resolve_deferred(env, job->deferred, value);
 }
 
-// Holds on to the buffer until the work is done, off the JS thread.
 napi_value Begin(napi_env env, napi_value buffer, std::unique_ptr<Job> job) {
   void* bytes = nullptr;
   bool isBuffer = false;
@@ -246,7 +239,6 @@ napi_value DecodeCall(napi_env env, napi_callback_info info) {
   return Begin(env, argument, std::make_unique<Job>());
 }
 
-// encode(image, width, height, orient, png, quality)
 napi_value EncodeCall(napi_env env, napi_callback_info info) {
   size_t count = 6;
   napi_value arguments[6] = {};
@@ -279,6 +271,6 @@ napi_value Initialize(napi_env env, napi_value exports) {
 napi_module module = {NAPI_MODULE_VERSION, node::ModuleFlags::kLinked,
   "runtime/ios/host/image_binding.cc", Initialize, "dsh_ios_image", nullptr, {nullptr, nullptr, nullptr, nullptr}};
 
-}  // namespace
+}
 
 void RegisterImageBinding() { napi_module_register(&module); }

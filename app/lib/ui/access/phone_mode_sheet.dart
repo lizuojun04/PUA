@@ -1,23 +1,3 @@
-// First run, right after 手机操控's disclosure: ask at the key steps, or run
-// on its own the whole way. Nothing is chosen to begin with; 全程自动 says
-// what still stays with the person before it can be confirmed.
-//
-// ```
-//   选择确认方式                          (×)
-//   随时可在设置里更改
-//   ╭──────────────────────────────────╮
-//   │ ✋ 关键步骤先问我               ○ │
-//   │    进新 App、发送、删除、付款前先问 │
-//   │ ⚡ 全程自动                     ● │
-//   │    不再询问，全程免打扰           │
-//   ╰──────────────────────────────────╯
-//   ╭ ⓘ 这些仍由你来操作 ──────────────╮   (全程自动 only)
-//   │ 系统设置和权限页面、密码和验证码、… │
-//   │ 如需让 AI 操作系统设置、密码等，…   │
-//   ╰──────────────────────────────────╯
-//   (            开启全程自动            )
-// ```
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -28,10 +8,8 @@ import '../common/list_page_row.dart';
 import '../phone/phone_widgets.dart';
 import '../theme/app_icons.dart';
 
-/// The two first-run ways, as the policies' modes.
 const phoneModeChoices = [PhoneConfirmMode.ask, PhoneConfirmMode.always];
 
-/// The chosen mode; null when the sheet was closed without one.
 Future<PhoneConfirmMode?> showPhoneModeSheet(BuildContext context) => showAppSheet<PhoneConfirmMode>(
   context,
   isScrollControlled: true,

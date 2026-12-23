@@ -1,4 +1,3 @@
-// Real bundled addons, through the production-generated wrapper and FD guard.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import cp from 'node:child_process';
@@ -28,8 +27,6 @@ function guest(file, args) {
   return result.stdout;
 }
 try {
-  // Different addons in one process catch reuse of a dlopen pathname such as
-  // /proc/self/fd/21 after closing the previous addon descriptor.
   for (const [relative, symbol] of addonPaths) {
     const file = `${root}/opt/dsh/node_modules/${relative}`;
     const exports = require(file);
@@ -72,8 +69,6 @@ parentPort.postMessage({ pid: process.pid, threadId, rows });\n`);
   const descriptorsAfterWorkers = fs.readdirSync('/proc/self/fd').length;
   assert(descriptorsAfterWorkers <= descriptorsAfterWarmWorker + 2, 'native loader must not retain descriptors after worker teardown');
   report.workerDescriptors = { afterWarmWorker: descriptorsAfterWarmWorker, afterAllWorkers: descriptorsAfterWorkers };
-  // Delete the Node module cache to exercise another real dlopen in the main
-  // thread after workers have closed their descriptors and unloaded addons.
   for (const [file, symbol] of [...workerAddons].reverse()) {
     delete require.cache[require.resolve(file)];
     assert.equal(typeof require(file)[symbol], 'function');
@@ -105,15 +100,13 @@ parentPort.postMessage({ pid: process.pid, threadId, rows });\n`);
       report.argumentBoundaries.push({ location, kind, rejected: true, coercions });
     }
   }
-  // Only the filename argument chooses a library. Preserve a documented
-  // numeric flag and never substitute a module object's own filename field.
   const explicit = { exports: {}, get filename() { throw new Error('module.filename must not select a native library'); } };
   process.dlopen(explicit, sourceAddon, osConstants.dlopen.RTLD_NOW);
   assert.equal(typeof explicit.exports.tryLock, 'function');
   report.explicitNumericFlagLoaded = true;
   assert.throws(() => process.dlopen({ exports: {} }, source), { code: 'DSH_DIRECT_MODULE_IDENTITY' },
     'even an identical user-profile copy is not a bundled native addon grant');
-  require.resolve(source); // only prime Node's resolver, never execute this copy
+  require.resolve(source);
   guest('/bin/ln', [source, alias]);
   assert(fs.realpathSync(source).startsWith(`${root}/root/.l2s/`));
   assert.throws(() => require(source), { code: 'DSH_DIRECT_MODULE_IDENTITY' });

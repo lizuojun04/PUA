@@ -1,10 +1,8 @@
-//! Only in-memory transport, literal bytes and virtual time. No RSD/device/server.
 pub use idevice::IdeviceError;
 use idevice::xpc::{RemoteXpcClient, XPCMessage, XPCObject};
 use tokio::io::{AsyncWriteExt, DuplexStream};
 use std::time::Duration;
 
-// Exercise the exact helper source prepared by the product's pinned patch.
 #[path = "../.upstream/idevice/src/xpc/bounds.rs"]
 mod bounds;
 
@@ -19,7 +17,7 @@ fn message(text: &str) -> Vec<u8> {
 }
 async fn frame(peer: &mut DuplexStream, channel: u32, payload: &[u8]) {
     let mut wire = (payload.len() as u32).to_be_bytes()[1..].to_vec();
-    wire.extend_from_slice(&[0, 0]); // DATA, no flags
+    wire.extend_from_slice(&[0, 0]);
     wire.extend_from_slice(&channel.to_be_bytes());
     wire.extend_from_slice(payload);
     peer.write_all(&wire).await.unwrap();
@@ -47,7 +45,6 @@ async fn every_receive_route_rejects_a_split_oversize_header_without_more_data()
         let bytes = header(u64::MAX);
         frame(&mut peer, channel, &bytes[..15]).await;
         frame(&mut peer, channel, &bytes[15..16]).await;
-        // The rest of the wrapper/body never arrives; no EOF is supplied.
         let result = tokio::time::timeout(Duration::from_secs(1), async {
             match route {
                 0 => client.recv_root().await,

@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _frame = ValueKey('frame');
 
-/// Whether the top and bottom pixel rows are faded, mid-width.
 Future<(bool, bool)> _faded(WidgetTester tester) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_frame));
   return (await tester.runAsync(() async {

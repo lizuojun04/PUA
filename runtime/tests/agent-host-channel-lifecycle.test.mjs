@@ -1,4 +1,3 @@
-// Attachment replacement and channel closure must not lose or retain listeners.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -59,7 +58,6 @@ function fixture(t, { Hub = AgentHub, channel = serve } = {}) {
   return { hub, socket, sessions };
 }
 
-// Observe the public attachment release, without relying on garbage collection.
 function attachments(hub, socket, afterAttach) {
   const attach = hub.attach.bind(hub), records = [];
   hub.attach = (key, listener) => {
@@ -210,7 +208,7 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
     const records = attachments(hub, socket);
     const key = await hub.start({ backendId: 'codex', target: { kind: 'create', cwd: '/w' } });
     await socket.request({ id: 1, op: 'attach', key });
-    await hub.close(key); // Another observer closes the session; this channel stays open.
+    await hub.close(key);
     assert.deepEqual(records[0].releasedAfter.map(m => m.op), ['closed']);
     await hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId: 's1', cwd: '/w' } });
     const second = await socket.request({ id: 2, op: 'attach', key });

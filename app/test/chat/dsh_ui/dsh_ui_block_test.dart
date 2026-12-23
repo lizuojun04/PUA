@@ -50,7 +50,6 @@ final spending = jsonEncode({
   'unit': '元',
 });
 
-/// Records what the view sends; [result] decides whether it got out.
 class Outbox {
   final sent = <String>[];
   final resent = <String>[];
@@ -116,8 +115,6 @@ void main() {
     source.value += '数量","value":10';
     await tester.pump();
     expect(tester.widget<DshUiSkeleton>(skeleton), same(first));
-    // The metric is finished: it shows in the real card, the chart being
-    // written as a placeholder below it.
     source.value += '},{"type":"chart"';
     await tester.pump();
     expect(find.byType(DshUiCard), findsOneWidget);
@@ -163,14 +160,12 @@ void main() {
     await tester.tap(find.text('方案 B'));
     await tester.pump();
     expect(outbox.sent, ['[dsh-ui reply] 选一个方案\n选择：方案 B']);
-    // Sending: a ring in the tapped row, and no second send.
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.tap(find.text('方案 A'));
     await tester.pump();
     expect(outbox.sent, hasLength(1));
     outbox.gate!.complete(true);
     await pumpFrames(tester, 4);
-    // Shown as answered until the transcript catches up.
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byIcon(AppIcons.radioOn), findsOneWidget);
     await tester.tap(find.text('方案 A'));
@@ -237,7 +232,6 @@ void main() {
     await tester.tap(find.text('方案 A'));
     expect(outbox.sent, isEmpty);
 
-    // A reply to another card does not mark this one.
     final other = DshUiState(DshUiInteraction.answered, reply: parseDshUiReply('[dsh-ui reply] 别的卡\n选择：方案 B'));
     await tester.pumpWidget(host(choose, outbox: outbox, state: other));
     await pumpFrames(tester, 12);
@@ -305,11 +299,9 @@ void main() {
     await tester.tapAt(Offset(box.right - 20, box.center.dy));
     await tester.pump();
     expect(find.text('9月'), findsNWidgets(1));
-    // Tap the middle bar: 8月.
     await tester.tapAt(box.center + const Offset(16, 0));
     await tester.pump();
     expect(find.textContaining('5,920', findRichText: true), findsOneWidget);
-    // Tapping it again hides the tooltip.
     await tester.tapAt(box.center + const Offset(16, 0));
     await tester.pump();
     expect(find.textContaining('5,920', findRichText: true), findsNothing);
@@ -406,7 +398,6 @@ void main() {
     expect(card.right - row.right, 16);
     expect(row.height, greaterThanOrEqualTo(48));
     final icon = tester.getRect(find.byIcon(AppIcons.radioOff).first);
-    // The radio sits as far from the row's top as from its bottom.
     expect(icon.top - row.top, moreOrLessEquals(row.bottom - icon.bottom));
     expect(icon.left - row.left, 16);
   });

@@ -30,25 +30,16 @@ export 'package:dsh_client/dsh_client.dart'
 export 'format_units.dart' show formatTokens;
 export 'provider_backend.dart';
 
-// ── Model ────────────────────────────────────────────────────────────────────
 
-/// A route the subscription sign-in bridge declared (`openai-codex`,
-/// `anthropic`), authenticated by the stored grant, no key reference. Shown
-/// with the subscriptions, not as a custom provider. A same-named route with
-/// a key reference is an ordinary key-based provider.
 bool isSubscriptionRoute(ProviderProfile profile) =>
     Subscription.fromWire(profile.route) != null && (profile.apiKeyEnv == null || profile.apiKeyEnv!.isEmpty);
 
-/// 协议在界面上的名字。
 String protocolLabel(ProviderApi api) => switch (api) {
   ProviderApi.openaiCompletions => appL10n.stateProviderOpenAi,
   ProviderApi.anthropicMessages => appL10n.stateProviderAnthropic,
   ProviderApi.openaiResponses => 'Responses',
 };
 
-/// A custom provider (自定义渠道) as the app shows it: one `llm-pi-ai` route
-/// of the **active** engine. The engine's settings are the source of truth;
-/// this is a read-back, rebuilt on every change.
 class CustomProvider {
   const CustomProvider({
     required this.id,
@@ -76,40 +67,27 @@ class CustomProvider {
     defaults: ModelDefaults.of(profile),
   );
 
-  /// Route id: `custom-<slug>` for the ones this app creates; any id for a
-  /// route declared elsewhere (the web Models page, a settings file).
   final String id;
   final String displayName;
   final ProviderApi? api;
   final String baseUrl;
   final List<ProviderModelSpec> models;
 
-  /// Extra request headers read back from the engine.
   final Map<String, String> headers;
 
-  /// Credential reference the key lives under; null for a keyless route.
   final String? apiKeyEnv;
 
-  /// Endpoint, protocol and models are all declared in the profile, so the
-  /// form can edit it. A catalog route narrowed in the web page is not.
   final bool editable;
 
-  /// In the user layer only (a home patch would bring it back).
   final bool removable;
 
-  /// What the engine assumes for a model that leaves a field empty.
   final ModelDefaults defaults;
 
-  /// Where a newly typed key goes.
   String get keyRef => apiKeyEnv ?? deriveProviderKeyRef(id);
 
-  /// `gw.example.com` from the Base URL.
   String get host => Uri.tryParse(baseUrl)?.host ?? baseUrl;
 }
 
-/// What a route assumes for a model entry that leaves a field empty: the
-/// route's `defaultContextWindow` / `defaultMaxTokens` / `defaultInput`, else
-/// the adapter's own (1M, 128K, text only).
 class ModelDefaults {
   const ModelDefaults({
     this.contextWindow = piAiDefaultContextWindow,
@@ -129,21 +107,15 @@ class ModelDefaults {
 }
 
 enum ProviderHealth {
-  /// Registered, key stored.
   ready,
 
-  /// The profile names a key the engine does not have.
   missingKey,
 
-  /// The engine reports a configuration problem.
   misconfigured,
 
-  /// Not registered (another adapter owns the route, or it is still loading).
   inactive,
 }
 
-/// The custom providers of the active engine, with what the engine knows
-/// about each: stored key, registration, diagnostics.
 class ProvidersSnapshot {
   const ProvidersSnapshot({
     required this.supported,
@@ -157,23 +129,17 @@ class ProvidersSnapshot {
     this._hostLabel,
   });
 
-  /// The engine mounts the pi-ai adapter.
   final bool supported;
 
-  /// The engine's settings accept writes.
   final bool writable;
 
-  /// Revision of the pi-ai section, sent back on edits.
   final int revision;
   final List<CustomProvider> providers;
 
-  /// `credentials/describe` by reference.
   final Map<String, CredentialStatus> credentials;
 
-  /// Registered routes; null when unknown.
   final Set<String>? registered;
 
-  /// Configuration diagnostics by route.
   final Map<String, String> diagnostics;
   final bool local;
   final String? _hostLabel;
@@ -200,7 +166,6 @@ class ProvidersSnapshot {
   bool keyStored(CustomProvider p) => p.apiKeyEnv != null && credentials[p.apiKeyEnv]?.configured == true;
 }
 
-/// What the add / edit form submits.
 class ProviderDraft {
   const ProviderDraft({
     required this.name,
@@ -211,18 +176,14 @@ class ProviderDraft {
     this.headers,
   });
 
-  /// Empty: the Base URL's host is used.
   final String name;
   final ProviderApi api;
 
-  /// Already normalized ([normalizeBaseUrl]).
   final String baseUrl;
 
-  /// Empty when editing: keep the stored key.
   final String apiKey;
   final List<ProviderModelSpec> models;
 
-  /// Null keeps the stored map; an empty map explicitly clears it.
   final Map<String, String>? headers;
 
   String get effectiveName {
@@ -232,13 +193,9 @@ class ProviderDraft {
   }
 }
 
-// ── Validation ───────────────────────────────────────────────────────────────
 
-/// The engine supplies request attribution; the form does not edit it.
 bool isReservedProviderHeader(String name) => name.toLowerCase() == 'user-agent';
 
-/// HTTP field names and values accepted by the engine's Fetch client.
-/// Empty rows are ignored; empty values are valid. Names are case-insensitive.
 String? providerHeadersError(Iterable<MapEntry<String, String>> rows) {
   final names = <String>{};
   for (final row in rows) {
@@ -256,10 +213,6 @@ String? providerHeadersError(Iterable<MapEntry<String, String>> rows) {
   return null;
 }
 
-/// After [baseUrlError] succeeds, trims and removes one matching protocol endpoint.
-/// Trailing slashes are dropped first.
-/// Otherwise Anthropic drops a trailing `/v1`, as its SDK appends `/v1/messages`.
-/// Other base paths are kept; OpenAI-style endpoints are not given a `/v1`.
 String normalizeBaseUrl(String raw, ProviderApi api) {
   final url = raw.trim().replaceFirst(RegExp(r'/+$'), '');
   final uri = Uri.parse(url);
@@ -269,7 +222,6 @@ String normalizeBaseUrl(String raw, ProviderApi api) {
     ProviderApi.anthropicMessages => r'/(?:v1/)?messages$',
   };
   final endpoint = RegExp(pattern, caseSensitive: false).firstMatch(uri.path)?.group(0);
-  // Match the path, never the authority; retain the original escaped prefix.
   if (endpoint != null && url.toLowerCase().endsWith(endpoint.toLowerCase())) {
     return url.substring(0, url.length - endpoint.length);
   }
@@ -279,7 +231,6 @@ String normalizeBaseUrl(String raw, ProviderApi api) {
   return url;
 }
 
-/// Field error for a Base URL, or null.
 String? baseUrlError(String raw) {
   final url = raw.trim();
   if (url.isEmpty) return appL10n.stateProviderUrlRequired;
@@ -294,11 +245,8 @@ String? baseUrlError(String raw) {
   return null;
 }
 
-/// Whitespace a paste may have picked up; keys never contain any.
 String normalizeProviderKey(String raw) => raw.replaceAll(RegExp(r'\s'), '');
 
-/// Field error for an already normalized key, or null. Mirrors the official
-/// page's checks: printable ASCII only, not a `NAME=value` line, not quoted.
 String? providerKeyError(String key, {required bool required}) {
   if (key.isEmpty) return required ? appL10n.stateProviderKeyRequired : null;
   if (RegExp(r'^[A-Z][A-Z0-9_]*=[^=]').hasMatch(key)) return appL10n.stateProviderKeyOnly;
@@ -310,7 +258,6 @@ String? providerKeyError(String key, {required bool required}) {
   return null;
 }
 
-/// Field error for a model id typed by hand, or null.
 String? modelIdError(String raw, Iterable<String> taken) {
   final id = raw.trim();
   if (id.isEmpty) return appL10n.stateProviderModelRequired;
@@ -319,8 +266,6 @@ String? modelIdError(String raw, Iterable<String> taken) {
   return null;
 }
 
-/// Lower-case ASCII letters and digits of [text], runs joined by `-`, at most
-/// [max] characters: `My GW (测试) 2` → `my-gw-2`; all-Chinese text → ``.
 String providerSlug(String text, {int max = 24}) {
   final words = RegExp(r'[a-z0-9]+').allMatches(text.toLowerCase()).map((m) => m.group(0)!);
   var slug = words.join('-');
@@ -328,10 +273,6 @@ String providerSlug(String text, {int max = 24}) {
   return slug;
 }
 
-/// A fresh route id `custom-<slug>`: from the name, else the Base URL's host
-/// (without `api.` / `www.` and the top-level domain), else four random
-/// characters; `-2`, `-3` … when taken. Always matches
-/// [providerRoutePattern].
 String newProviderId({required String name, required String baseUrl, required Set<String> taken, Random? random}) {
   var slug = providerSlug(name);
   if (slug.isEmpty) {
@@ -354,9 +295,6 @@ String newProviderId({required String name, required String baseUrl, required Se
   return id;
 }
 
-/// A token count as typed: `131072`, `128K`, `1.5M`, `200k` (K is 1000, M a
-/// million, as model capacities are quoted; separators and spaces ignored).
-/// Null when empty, not a count, or not a whole positive number.
 int? parseTokenCount(String raw) {
   final text = raw.replaceAll(RegExp(r'[\s,_]'), '');
   final match = RegExp(r'^(\d+(?:\.\d+)?)([kKmM])?$').firstMatch(text);
@@ -372,30 +310,23 @@ int? parseTokenCount(String raw) {
   return rounded;
 }
 
-/// Field error for a token count, or null (empty is fine: the default).
 String? tokenCountError(String raw) {
   if (raw.trim().isEmpty) return null;
   return parseTokenCount(raw) == null ? appL10n.stateProviderTokenCountInvalid : null;
 }
 
-// ── Errors ───────────────────────────────────────────────────────────────────
 
-/// A failure already worded for the user.
 class ProviderFailure implements Exception {
   const ProviderFailure(this.message, {this.savedId});
 
   final String message;
 
-  /// The profile was written. The form can retry the unfinished credential
-  /// write without creating another route.
   final String? savedId;
 
   @override
   String toString() => message;
 }
 
-/// One short Chinese sentence for an error from the engine or the endpoint
-/// behind it (`llm/discoverModels` names the URL and the HTTP status).
 String describeProviderError(Object error) {
   if (error is ProviderFailure) return error.message;
   if (error is DshRemoteException) {
@@ -438,18 +369,13 @@ String describeProviderError(Object error) {
   return appL10n.commonFailedTryAgain;
 }
 
-// ── Providers ────────────────────────────────────────────────────────────────
 
-/// The active engine as a [ProviderBackend]; null while not connected.
 final providerBackendProvider = Provider<ProviderBackend?>((ref) {
   final conn = ref.watch(readListLiveConnectionProvider);
   if (conn == null) return null;
   return ClientProviderBackend(conn.client, isLocal: conn.isLocal, hostLabel: conn.label);
 });
 
-/// The active engine's custom providers, re-read whenever the engine says
-/// the pi-ai section, a credential or the route set changed. Null while not
-/// connected.
 final customProvidersProvider = FutureProvider.autoDispose<ProvidersSnapshot?>((ref) async {
   final backend = ref.watch(providerBackendProvider);
   if (backend == null) return null;
@@ -474,7 +400,6 @@ final customProvidersProvider = FutureProvider.autoDispose<ProvidersSnapshot?>((
     for (final p in settings.profiles)
       if (p.apiKeyEnv case final ref? when ref.isNotEmpty) ref,
   }.toList();
-  // Best effort: the list still shows without them.
   final (credentials, registered, diagnostics) = await (
     refs.isEmpty
         ? Future.value(const <String, CredentialStatus>{})
@@ -500,8 +425,6 @@ final customProvidersProvider = FutureProvider.autoDispose<ProvidersSnapshot?>((
   );
 });
 
-/// Display DTOs have no headers, URLs, key references or write revision.
-/// The current raw snapshot remains the only edit/add authority.
 final providerListViewProvider = Provider.autoDispose<ReadListView<CachedProviders>>((ref) {
   final source = ref.watch(customProvidersProvider);
   final identity = ref.watch(readListIdentityProvider);
@@ -518,7 +441,6 @@ final providerListViewProvider = Provider.autoDispose<ReadListView<CachedProvide
       : client == null
       ? ReadListStatus.offline
       : ReadListStatus.updating;
-  // Live rows have no cache admission limits; the page uses the raw snapshot.
   if (current) {
     return ReadListView(authoritative: true, readOnly: !ready, status: ready ? ReadListStatus.current : status);
   }
@@ -529,9 +451,6 @@ final providerListViewProvider = Provider.autoDispose<ReadListView<CachedProvide
   );
 });
 
-/// Writes go to the active engine (wherever the chat is pointed). Keys typed
-/// while the local engine is active are also kept on the phone for
-/// self-heal; keys for a remote host stay on that host only.
 class ProviderActions {
   ProviderActions(this._ref, {this._bindingStore = const PhoneOperatorCredentialStore()});
 
@@ -544,9 +463,6 @@ class ProviderActions {
 
   ProvidersSnapshot? get _snapshot => _ref.read(customProvidersProvider).value;
 
-  /// Asks the endpoint for its models. An OpenAI-style Base URL without a
-  /// path that answers 404 is tried once more with `/v1` appended; the URL
-  /// that worked comes back with the models.
   Future<({List<DiscoveredModel> models, String baseUrl})> discover({
     required ProviderApi api,
     required String baseUrl,
@@ -578,10 +494,6 @@ class ProviderActions {
     }
   }
 
-  /// Creates (no [existing]) or updates a provider on the active engine and
-  /// stores its key. The profile is written first, then the key, as the
-  /// official page does; if only the key fails, the [ProviderFailure] carries
-  /// the new id.
   Future<String> save(ProviderDraft draft, {CustomProvider? existing}) async {
     final backend = _backend;
     final before = _snapshot;
@@ -590,7 +502,6 @@ class ProviderActions {
     final String id;
     final String keyRef;
     if (existing == null) {
-      // Read back first: the id must not land on a route someone just added.
       final current = await backend.read();
       id = newProviderId(
         name: draft.name,
@@ -617,7 +528,6 @@ class ProviderActions {
         displayName: name,
         api: draft.api,
         baseUrl: draft.baseUrl,
-        // A keyless route gets its reference once a key is typed.
         apiKeyEnv: existing.apiKeyEnv == null && draft.apiKey.isNotEmpty ? keyRef : null,
         models: draft.models,
         headers: draft.headers,
@@ -649,22 +559,17 @@ class ProviderActions {
             if (bindsOperator) {
               throw ProviderFailure('${appL10n.commonThisPhone} · ${appL10n.shellSaveTryAgain}', savedId: id);
             }
-            // On other platforms this local copy is only a best-effort self-heal.
           }
         }
       }
     } finally {
       _ref
         ..invalidate(customProvidersProvider)
-        // Model edits keep the route set as it was, so the engine announces no
-        // adapter change; the picker re-reads its thinking levels now.
         ..invalidate(modelCatalogProvider);
     }
     return id;
   }
 
-  /// Replaces one model of [provider] (matched by id) with [model]: only the
-  /// `models` list is written, so nothing else of the profile changes.
   Future<void> saveModel(CustomProvider provider, ProviderModelSpec model) async {
     final backend = _backend;
     final current = _snapshot?.byId(provider.id) ?? provider;
@@ -680,8 +585,6 @@ class ProviderActions {
       ..invalidate(modelCatalogProvider);
   }
 
-  /// Removes the route and, when no other route shares it, the key it named
-  /// (the official page does the same for keys it manages).
   Future<void> delete(CustomProvider provider) async {
     final backend = _backend;
     final snapshot = _snapshot;
@@ -693,7 +596,6 @@ class ProviderActions {
       try {
         await backend.clearKey(ref);
       } catch (_) {
-        // The route is gone; a leftover credential is harmless.
       }
     }
     if (backend.isLocal) {
@@ -709,8 +611,6 @@ class ProviderActions {
       ..invalidate(modelCatalogProvider);
   }
 
-  /// A cheap health check: the endpoint's model listing with the stored key
-  /// (`GET /models`, no tokens spent). Returns how many models it lists.
   Future<int> test(CustomProvider provider) async {
     final models = await _backend.discover(provider: provider.id, baseUrl: provider.baseUrl, api: provider.api);
     return models.length;

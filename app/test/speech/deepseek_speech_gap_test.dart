@@ -1,6 +1,3 @@
-// Nobody can pay for DeepSeek speech: signed in, the account cannot here (an
-// older DSH, or DSH Remote), and that is what is said, not "sign in".
-
 import 'dart:typed_data';
 
 import 'package:dsh_app/l10n/l10n.dart';

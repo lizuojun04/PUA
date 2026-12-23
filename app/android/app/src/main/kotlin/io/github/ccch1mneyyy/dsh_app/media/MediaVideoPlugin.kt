@@ -31,17 +31,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
-/**
- * Local materialized videos and sounds (app/lib/media/video.dart): MethodChannel `dsh/media_video`,
- * Media3's ExoPlayer onto a Flutter texture. Intentionally separate from launch playback.
- *
- * - `open {path, audio}` → `{texture, width, height, durationMs, rotation}` once prepared; `audio`
- *   accepts a file without a picture (width and height 0), otherwise that is `unsupported`.
- * - `play`, `pause`, `seek {positionMs}`, `speed {speed}`, `state` → `{positionMs, durationMs,
- *   playing}`, `close`: all by `texture`. One plays at a time; it takes audio focus and pauses
- *   when it loses it, when headphones come out, and when the app leaves the foreground.
- * - `poster {path}` → a small JPEG of the first frame, or null.
- */
 class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
     private lateinit var methods: MethodChannel
     private lateinit var textures: TextureRegistry
@@ -127,7 +116,6 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
         var player: ExoPlayer? = null
         try {
             val surface = textures.createSurfaceProducer().also { producer = it }
-            // Focus is taken on play and given back on pause; a call or another app's sound pauses it.
             val p = ExoPlayer.Builder(app)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -164,7 +152,6 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
                     val pending = clip.pending
                     clip.pending = null
                     val (width, height) = displaySize(format)
-                    // An image-backed texture is turned by the engine; a SurfaceTexture is drawn as decoded.
                     val rotation = if (format == null || surface.handlesCropAndRotation()) 0 else MediaVideos.rotation(format.rotationDegrees)
                     val opened = mapOf("texture" to id, "width" to width, "height" to height, "durationMs" to durationOf(p), "rotation" to rotation)
                     pending?.success(if (audio) opened + tags(p.mediaMetadata) else opened)
@@ -186,14 +173,12 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
         }
     }
 
-    /** What a sound file says about itself: title, artist, cover (unless huge). */
     private fun tags(meta: MediaMetadata): Map<String, Any> = buildMap {
         meta.title?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { put("title", it) }
         (meta.artist ?: meta.albumArtist)?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { put("artist", it) }
         meta.artworkData?.takeIf { it.isNotEmpty() && it.size <= 8 * 1024 * 1024 }?.let { put("artwork", it) }
     }
 
-    /** As shown: turned a quarter when the file says so, stretched by its pixel shape. */
     private fun displaySize(format: Format?): Pair<Int, Int> {
         if (format == null || format.width <= 0 || format.height <= 0) return 0 to 0
         return MediaVideos.displaySize(format.width, format.height, format.rotationDegrees, format.pixelWidthHeightRatio)
@@ -214,7 +199,6 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
 
     private fun poster(path: String?, result: MethodChannel.Result) {
         if (!MediaVideos.localFile(path)) { result.error("invalid", "a local video file is required", null); return }
-        // A broken platform decoder must not accumulate workers when cards scroll.
         if (!probing.compareAndSet(false, true)) { result.success(null); return }
         var answered = false
         val timeout = Runnable { if (!answered) { answered = true; result.error("timeout", "poster extraction timed out", null) } }
@@ -227,8 +211,6 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
                     val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
                     val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                     if (w <= 0 || h <= 0) return@runCatching null
-                    // API 26 cannot request a scaled frame: avoid a large full-resolution
-                    // bitmap just for a scrolling card. Playback is still available.
                     if (Build.VERSION.SDK_INT < 27 && w.toLong() * h > 4_000_000L) return@runCatching null
                     val (pw, ph) = MediaVideos.posterSize(w, h)
                     val frame = if (Build.VERSION.SDK_INT >= 27) retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, pw, ph) else retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)

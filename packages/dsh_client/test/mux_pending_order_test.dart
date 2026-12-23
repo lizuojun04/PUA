@@ -36,7 +36,7 @@ void main() {
       };
       for (final i in removed) {
         await streams[i].cancel();
-        await streams[i].cancel(); // idempotent removal cannot remove a neighbour.
+        await streams[i].cancel();
       }
       final tail = client.mux.open('session/follow', {
         'request': {'address': client.sessionAddressOf('tail')},

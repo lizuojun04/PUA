@@ -1,7 +1,3 @@
-// View-v2 selection controls: segmented track, chips, tabs and rating stars.
-// Selection is a tonal accent fill plus an accent outline (and a check or an
-// indicator bar), so it never depends on colour alone. Focus, hover and press
-// thicken an outline; nothing paints a translucent wash over checked text.
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
@@ -14,7 +10,6 @@ import 'dsh_ui_plugin_controls.dart' show DshUiControlChoices;
 import 'dsh_ui_plugin_row.dart';
 import 'dsh_ui_plugin_tones.dart';
 
-/// One option shown by a selection control.
 class DshUiChoice {
   const DshUiChoice({required this.key, required this.label, required this.selected, this.semanticLabel});
   final Key key;
@@ -23,7 +18,6 @@ class DshUiChoice {
   final String? semanticLabel;
 }
 
-/// Tracks focus / hover / press for an outline-only state treatment.
 class DshUiPressable extends StatefulWidget {
   const DshUiPressable({super.key, required this.onTap, required this.builder});
   final VoidCallback? onTap;
@@ -43,7 +37,6 @@ class _DshUiPressableState extends State<DshUiPressable> {
     onFocusChange: (v) => setState(() => _focused = v),
     onHover: (v) => setState(() => _hovered = v),
     onHighlightChanged: (v) => setState(() => _pressed = v),
-    // A choice: felt as a selection moving, unless the handler feels its own way.
     onTap: feelTap(widget.onTap, Haptic.tick),
     child: widget.builder(context, widget.onTap != null && (_focused || _hovered || _pressed)),
   );
@@ -53,10 +46,6 @@ TextStyle? _optionStyle(BuildContext context, {required bool selected, required 
   context,
 ).textTheme.labelLarge?.copyWith(fontSize: 15, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: color);
 
-/// Single choice as a segmented control: options sit in one recessed track,
-/// the chosen one is a raised tonal segment. Columns shrink before a label
-/// would get narrower than its readable width; every row is equal height and
-/// every segment's target, including its share of the track, is ≥ 48 dp.
 class DshUiSegmented extends StatelessWidget {
   const DshUiSegmented({super.key, required this.choices, required this.onSelect});
   final List<DshUiChoice> choices;
@@ -97,8 +86,6 @@ class DshUiSegmented extends StatelessWidget {
                         context,
                         tones,
                         i,
-                        // A hairline between two unchosen neighbours, as in a
-                        // native segmented control: never beside the chosen one.
                         leading: i > row * count && !choices[i].selected && !choices[i - 1].selected,
                         above:
                             row > 0 &&
@@ -141,7 +128,6 @@ class DshUiSegmented extends StatelessWidget {
       child: DshUiPressable(
         onTap: onSelect == null ? null : () => onSelect(i),
         builder: (context, active) => Stack(
-          // The row's minimum height reaches the visible segment.
           fit: StackFit.passthrough,
           clipBehavior: Clip.none,
           children: [
@@ -158,7 +144,6 @@ class DshUiSegmented extends StatelessWidget {
                   ),
                 ),
                 child: ConstrainedBox(
-                  // The segment plus its share of the track is a 48 dp target.
                   constraints: BoxConstraints(minHeight: 48 - margin.vertical, minWidth: 48 - margin.horizontal),
                   child: Padding(
                     key: ValueKey('plugin-choice-padding:$i'),
@@ -180,7 +165,6 @@ class DshUiSegmented extends StatelessWidget {
                 ),
               ),
             ),
-            // Centred in the gap the two neighbours share.
             if (leading)
               PositionedDirectional(
                 key: ValueKey('plugin-segment-separator:$i'),
@@ -206,9 +190,6 @@ class DshUiSegmented extends StatelessWidget {
   }
 }
 
-/// Chips wrap at their own width. A chosen chip adds a check mark, a tonal
-/// fill and an accent outline. Each chip's target extends 4 dp above and
-/// below the visible chip to reach 48 dp.
 class DshUiChips extends StatelessWidget {
   const DshUiChips({super.key, required this.choices, required this.onToggle, this.multi = false});
   final List<DshUiChoice> choices;
@@ -289,8 +270,6 @@ class DshUiChips extends StatelessWidget {
   }
 }
 
-/// Underlined tabs: equal columns over a hairline, the chosen tab in accent
-/// with a 3 dp bar. Exposed to assistive technology as a tab bar.
 class DshUiTabBar extends StatelessWidget {
   const DshUiTabBar({super.key, required this.labels, required this.selected, required this.onSelect});
   final List<String> labels;
@@ -401,10 +380,6 @@ class DshUiTabBar extends StatelessWidget {
   }
 }
 
-/// A row of stars that never wraps. Each star is its own labelled button with
-/// a 48 dp target; when the row is narrower than 48 dp per star the gaps go
-/// first, then the targets share the width equally. The first glyph starts at
-/// the field edge, like the left edge of every other control.
 class DshUiRatingStars extends StatelessWidget {
   const DshUiRatingStars({
     super.key,
@@ -465,8 +440,6 @@ class DshUiRatingStars extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            // Focus / hover / press: a bar under the glyph,
-                            // inside the target rather than over the edge.
                             if (active)
                               Positioned(
                                 key: const ValueKey('plugin-rating-focus'),

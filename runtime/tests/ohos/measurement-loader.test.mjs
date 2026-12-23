@@ -56,8 +56,6 @@ test('observer cannot turn O0 denied addon loading into successful telemetry', (
   const fromPrefix = createRequire(join(prefix, 'package.json'));
   const info = fromPrefix('node-addon-require-builtin').getBindingInfo();
   const addon = realpathSync(join(prefix, 'node_modules', info.optionalPackageName, info.optionalBinaryRelativePath));
-  // Exercise the real .node load directly so the upstream package's aggregate
-  // "no usable binding" error cannot replace the original O0 error code.
   const code = `require(${JSON.stringify(addon)});`;
   const result = execute(['--jitless', '--import', preload, '--import', observer, '-e', code], {
     DSH_OHOS_MEASURE_LOADER: '1', NARB_DISABLE_NATIVE_CACHE: '1', DSH_GO_OHOS_SIM_ADDONS: '[]',

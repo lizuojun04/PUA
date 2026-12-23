@@ -1,22 +1,6 @@
 #!/usr/bin/env node
-// Batch taxonomy backfill for historical Creative Workshop items via
-// POST /api/workshop/v1/admin/submissions/patch-meta.
-//
-// Safe by default (--dry-run). Never embeds or prints admin credentials.
-//
-// Usage:
-//   # 1. Offline validation of the backfill manifest
-//   node scripts/workshop-backfill-taxonomy.mjs --dry-run --offline
-//
-//   # 2. Online dry-run against public /market/workshop.json (read-only)
 //   node scripts/workshop-backfill-taxonomy.mjs --dry-run --origin https://go.chimneys.ai
-//
-//   # 3. Online dry-run with admin submissionId resolution (no writes)
-//   WORKSHOP_ADMIN_KEY="$(cat ~/.config/keys/dshgo-share-admin.txt)" \
 //     node scripts/workshop-backfill-taxonomy.mjs --dry-run --origin https://go.chimneys.ai
-//
-//   # 4. Apply atomic batch patch-meta commits (<=200 items per request)
-//   WORKSHOP_ADMIN_KEY="$(cat ~/.config/keys/dshgo-share-admin.txt)" \
 //     node scripts/workshop-backfill-taxonomy.mjs --apply --origin https://go.chimneys.ai
 
 import { readFileSync } from 'node:fs';
@@ -161,7 +145,6 @@ async function main() {
   const unresolved = [];
   for (const item of matchedLive) {
     const liveEntry = liveByKey.get(`${item.kind}/${item.id}`);
-    // Pick the newest approved submission matching the live entry's exact release + sha256.
     const candidates = approved
       .filter(s => s.metadata.kind === liveEntry.kind && s.metadata.id === liveEntry.id && s.metadata.version === liveEntry.version && s.metadata.sha256 === liveEntry.sha256)
       .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));

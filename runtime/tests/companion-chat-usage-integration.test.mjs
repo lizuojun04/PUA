@@ -1,5 +1,3 @@
-// Owner-run gate: real patched Session/Inbox/AgentLoop/AsyncLocal/LlmRuntime
-// and direct adapter. Only the model HTTP peer returns synthetic SSE.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFixture, textResponse, sseResponse } from './fixtures/companion-recall-engine.mjs';

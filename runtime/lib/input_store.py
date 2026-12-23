@@ -198,7 +198,6 @@ def store_stream(source, obj, store):
                 output.write(chunk)
                 digest.update(chunk)
             if digest.hexdigest() != obj["digest"]:
-                # Bounded HTTP reads can reach EOF without raising IncompleteRead.
                 if isinstance(source, http.client.HTTPResponse) and source.length:
                     raise TransportError("input read failed: incomplete HTTP body")
                 raise InputError("checksum mismatch: " + obj["key"])
@@ -248,7 +247,6 @@ def collect_one(obj, store, mirror_base=None):
                 return store_stream(response, obj, store), "collected"
             except TransportError as error:
                 failures.append(str(error))
-        # A checksum, disk-write or atomic-replace error must NOT try another source.
     raise TransportError("unavailable " + obj["key"] + ": " + ", ".join(failures))
 
 
@@ -341,8 +339,6 @@ def warm_npm(lock, repo, store, mirror_base, npm, npm_cache, userconfig, globalc
     environment = os.environ.copy()
     environment["PATH"] = str(npm.parent) + os.pathsep + environment.get("PATH", "")
     for start in range(0, len(objects), 64):
-        # npm infers a directory from extensionless names. Same-filesystem .tgz
-        # hard links give its public cache API file specs without copying originals.
         with tempfile.TemporaryDirectory(prefix=".npm-", dir=store) as temporary:
             paths = []
             for obj in objects[start:start + 64]:

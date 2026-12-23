@@ -1,5 +1,3 @@
-// DSH_PREFIX: isolated original-lock modules with repository runtime pins applied.
-// Use actual Cordis plugin disposal; only backend storage-unit I/O is controlled.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve,join} from 'node:path';

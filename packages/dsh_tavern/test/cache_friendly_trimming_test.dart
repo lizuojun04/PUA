@@ -146,8 +146,6 @@ void main() {
       expect(result.beforePostProcessing.take(prefix.length).map((segment) => segment.message), prefix);
       expect(_texts(result), isNot(contains('D')));
     }
-    // Excluding an already excluded injection or old-window history does not
-    // move the boundary early at an exact fit.
     expect(result.remainingBudget, 0);
     result = _assemble(history: _history(16), injections: injections, window: result.historyWindow);
     expect(result.historyWindow!.firstNodeId, 'h10');

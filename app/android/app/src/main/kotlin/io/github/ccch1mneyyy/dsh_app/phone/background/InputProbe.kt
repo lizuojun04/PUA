@@ -4,7 +4,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
-/** One disposable display, one gesture. Only a matching DOWN/UP receipt proves delivery. */
 internal class InputProbe(
     private val displayId: Int,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
@@ -13,7 +12,6 @@ internal class InputProbe(
     private val startedAt = clock()
     private var stage = InputProbeDiagnostics.Stage.PRECONDITION
 
-    // show/setContentView may synchronously deliver a later callback; never move observation back.
     @Synchronized fun entered(next: InputProbeDiagnostics.Stage) {
         if (next.ordinal > stage.ordinal) stage = next
     }
@@ -38,7 +36,6 @@ internal class InputProbe(
         ready.countDown()
     }
 
-    /** Receiver setup failed before injection; even SecurityException is a window failure here. */
     @Synchronized fun fail(error: Throwable) {
         failure = failure("inputWindowNotReady", error)
         ready.countDown()
@@ -62,7 +59,7 @@ internal class InputProbe(
         val time = now()
         synchronized(this) { downTime = time }
         entered(InputProbeDiagnostics.Stage.INPUT_SEND)
-        send(point, time) // Async injection, never replayed; its boolean is not a receipt.
+        send(point, time)
         entered(InputProbeDiagnostics.Stage.RECEIPT_WAIT)
         if (!received.await(receiptTimeoutMs, TimeUnit.MILLISECONDS))
             throw failure("inputUnconfirmed", java.util.concurrent.TimeoutException())
@@ -74,9 +71,9 @@ internal class InputProbe(
         if (failure != null || id != displayId || downTime != time || !x.isFinite() || !y.isFinite() ||
             abs(x - point.x) > 2 || abs(y - point.y) > 2) return
         when (action) {
-            0 -> down = true // ACTION_DOWN
-            1 -> if (down) { down = false; received.countDown() } // ACTION_UP
-            3 -> down = false // ACTION_CANCEL
+            0 -> down = true
+            1 -> if (down) { down = false; received.countDown() }
+            3 -> down = false
         }
     }
 }

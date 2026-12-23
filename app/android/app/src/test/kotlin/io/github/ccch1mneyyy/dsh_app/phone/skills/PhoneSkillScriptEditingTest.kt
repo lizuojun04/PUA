@@ -168,8 +168,8 @@ class PhoneSkillScriptEditingTest {
             mapOf("parameter" to key, "newName" to "searchValue", "expectedTarget" to
                 mapOf("label" to label, "screen" to "main", "apps" to emptyList<String>(), "steps" to listOf(step(field)))))
         fails("changed") { renameFrom("Keyword", "keyword") }
-        fails("changed") { renameFrom("Category", "keyword") } // Same label, different input.
-        fails("changed") { renameFrom("Keyword", "category") } // Same input, different observed label.
+        fails("changed") { renameFrom("Category", "keyword") }
+        fails("changed") { renameFrom("Keyword", "category") }
         assertEquals(restored, store().get(name))
         renameFrom("Category", "category")
         val after = store().get(name)
@@ -208,7 +208,6 @@ class PhoneSkillScriptEditingTest {
         val shown = script()
         val first = install(s, shown.toMap())
         val originalSteps = shown.steps
-        // No references to query in the last step: its literal "query" is ordinary text.
         val target = mapOf("label" to "Search query", "screen" to "background", "apps" to listOf("example.app"),
             "steps" to originalSteps.dropLast(1))
         val tweaked = originalSteps.first() + mapOf("timeout_ms" to 1000, "optional" to false)
@@ -347,7 +346,6 @@ class PhoneSkillScriptEditingTest {
             assertEquals(original, store().get(name))
         }
         val bound = script().bind(mapOf("query" to "item", "scope" to "folder"))
-        // The compiler's character rule permits digits first, Unicode letters and underscores.
         for (newName in listOf("1query", "_", "查询", "한글", "𠮷", "𐐀", "𐒥")) {
             call("skills.renameScriptParameter", s, mapOf("parameter" to "query", "newName" to newName))
             val reopened = PhoneSkillScript.parse(checkNotNull(store().get(name).script))

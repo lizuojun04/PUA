@@ -1,4 +1,3 @@
-// Apple SDK compilation and device execution have not been verified.
 import Foundation
 #if canImport(Darwin)
 import Darwin
@@ -6,8 +5,6 @@ import Darwin
 import Glibc
 #endif
 
-/// Resolves only the signed, bundled kernel. The handle deliberately lives for
-/// the process lifetime: kernel threads and callbacks can outlive a Flutter view.
 final class NativeGuestKernelAccess: GuestKernelAccess {
   static let shared = NativeGuestKernelAccess()
   private typealias Status = @convention(c) () -> Int32
@@ -27,8 +24,6 @@ final class NativeGuestKernelAccess: GuestKernelAccess {
 
   private init() {}
 
-  // Registering the Flutter channel does not map iSH into memory. Resolve on
-  // the first explicit capability/install request or installed-engine start.
   private func symbols() -> Symbols {
     loadLock.lock()
     defer { loadLock.unlock() }
@@ -54,7 +49,6 @@ final class NativeGuestKernelAccess: GuestKernelAccess {
   var available: Bool {
     let value = symbols()
     guard let status = value.status, value.begin != nil, value.end != nil else { return false }
-    // COLD, READY and RUNNING expose the capability; QUARANTINED cannot run.
     return (0...2).contains(status())
   }
 
@@ -72,8 +66,6 @@ final class NativeGuestKernelAccess: GuestKernelAccess {
     guard let resume = symbols().crashResume else {
       throw GuestFailure("unavailable", "The Linux crash gate is unavailable in this build.")
     }
-    // Swift never deletes the record itself. The native lock excludes active
-    // and settling tasks, quarantine, and installation changes from this reset.
     let result = directory.path.withCString { resume($0) }
     guard result == 0 else { throw crashFailure(result, "Cannot clear the Linux crash record.") }
   }
@@ -90,7 +82,6 @@ final class NativeGuestKernelAccess: GuestKernelAccess {
     guard let status = value.status, let begin = value.begin, let end = value.end else {
       throw GuestFailure("unavailable", "The Linux backend is unavailable in this build.")
     }
-    // The native gate, not this status observation, admits the mutation atomically.
     guard begin() == 0 else {
       if status() != 0 {
         throw GuestFailure("restart_required", "Restart the app before changing the Linux installation; its kernel has already started.")
@@ -101,8 +92,6 @@ final class NativeGuestKernelAccess: GuestKernelAccess {
   }
 }
 
-/// Value-only routing state for one engine generation. Clearing the persistent
-/// record cannot change an already published snapshot.
 struct GuestStartupState {
   let installed: Bool
   let suspended: Bool
@@ -110,9 +99,6 @@ struct GuestStartupState {
   let failure: GuestFailure?
   var state: String { suspended ? "suspended" : available ? "ready" : "unavailable" }
   var routingSnapshot: [String: Any] {
-    // Keep the legacy top-level flag as admission, not physical installation.
-    // Metadata and the Flutter status expose the actual image state. A failed
-    // crash probe must not make preload open a guest bridge or stop the engine.
     ["installed": available, "suspended": suspended,
      "suspendedReason": suspended ? "crashed" as Any : NSNull(),
      "metadata": ["v": 1, "source": "ios-native-owner", "state": state,
@@ -127,8 +113,6 @@ struct GuestStartupState {
     var failure: GuestFailure?
     do { installed = try installer.installed() }
     catch { failure = guestFailure(error) }
-    // Absence is only a no-record optimization, never a capability probe. There
-    // is no reason to load the optional framework for a never-installed guest.
     if installed || FileManager.default.fileExists(atPath: installer.base.path) {
       do {
         suspended = try kernel.isSuspended(in: installer.base)
@@ -150,8 +134,6 @@ private final class NativeGuestRootfsLease: GuestRootfsLease {
     lock.lock()
     let action = end
     end = nil
-    // Keep release linearized: a second caller cannot return before the native
-    // gate has been released by the first caller.
     action?()
     lock.unlock()
   }

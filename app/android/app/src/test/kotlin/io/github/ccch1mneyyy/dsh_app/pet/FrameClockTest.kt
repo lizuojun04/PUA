@@ -41,11 +41,9 @@ class FrameClockTest {
     }
 
     @Test fun repeatedCellsDontWakeTheView() {
-        // 20 fps strip that holds cell 0 for four frames: the next real change is 200 ms away.
         val a = anim(50, 50, 50, 50, 50, cells = intArrayOf(0, 0, 0, 0, 1))
         assertEquals(200L, FrameClock.nextChange(a, 0))
         assertEquals(150L, FrameClock.nextChange(a, 50))
-        // From the last cell, the loop back to cell 0.
         assertEquals(50L, FrameClock.nextChange(a, 200))
     }
 
@@ -75,14 +73,11 @@ class FrameClockTest {
         val still = p.frame(0)!!
         assertEquals(0, still.index)
         val wait = still.nextInMs!!
-        // Nothing to draw for 8–15 s: the only wake-up is the next action.
         assertTrue(wait in 8_000L..15_000L)
         assertEquals(0, p.frame(wait - 1)!!.index)
-        // The action plays at full speed for its time…
         val playing = p.frame(wait)!!
         assertEquals(100L, playing.nextInMs)
         assertEquals(1, p.frame(wait + 150)!!.index)
-        // …then back to the still frame and another 8–15 s wait.
         val after = p.frame(wait + 1_000)!!
         assertEquals(0, after.index)
         assertTrue(after.nextInMs!! in 8_000L..15_000L)

@@ -7,7 +7,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneSelfCheckReport.State
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The production report consumes these exact fields from the real Bundle reply. No Android stubs. */
 class PhoneSelfCheckReportTest {
     private fun row(report: PhoneSelfCheckReport, stage: Stage) =
         report.toMaps().single { it["stage"] == stage.wire }

@@ -1,7 +1,3 @@
-// The app root keeps the skill auto-install alive: once the on-device engine
-// runs, both bundled skills (pua-ui, pua-plugin) land in its skills
-// folder, without any page having to ask for them.
-
 import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -70,7 +66,6 @@ void main() {
     return runtime;
   }
 
-  /// Lets the install under way finish through the explicit file bridge fake.
   Future<void> settleInstall(WidgetTester tester) async {
     final container = ProviderScope.containerOf(tester.element(find.byType(RootGate)));
     await tester.runAsync(() async => container.read(uiSkillAutoInstallProvider.notifier).running);

@@ -1,7 +1,5 @@
 part of '../spreset.dart';
 
-/// Stream-decoded HTTP text capped in UTF-16 code units, as TextDecoder plus
-/// String.slice in SPreset. A byte cap would truncate CJK responses too early.
 class SPresetResponseLogCapture {
   final _text = StringBuffer();
   bool _truncated = false;
@@ -53,9 +51,7 @@ Object? _spresetRedactKnownValue(Object? value, Iterable<String> secrets) {
     if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed.startsWith('"')) {
       try {
         return jsonEncode(_spresetRedactKnownValue(jsonDecode(value), secrets));
-      } on FormatException {
-        // Plain diagnostic text is still filtered by the literal pass above.
-      }
+      } on FormatException catch (_) {}
     }
     return value;
   }
@@ -68,19 +64,13 @@ Object? _spresetRedactKnownValue(Object? value, Iterable<String> secrets) {
   return value;
 }
 
-/// Raw transport text is retained only after a complete JSON/SSE parse. A
-/// truncated or malformed body cannot be safely redacted by field name.
-/// Known secrets are also removed from values decoded from JSON escapes.
 Object? redactSPresetResponseBody(String text, {bool truncated = false, Iterable<String> secrets = const []}) {
   Map<String, Object?> omitted(String reason) => {'omitted': true, 'reason': reason};
   if (truncated) return omitted('truncated response body');
   if (text.isEmpty) return '';
   try {
     return _spresetRedactKnownValue(redactSPresetLogValue(jsonDecode(text)), secrets);
-  } on FormatException {
-    // SSE data may itself span several lines; parse complete events rather
-    // than independently attempting JSON.parse on each data line.
-  }
+  } on FormatException catch (_) {}
   final events = <String>[];
   final data = <String>[];
   bool finishEvent() {
@@ -111,13 +101,9 @@ Object? redactSPresetResponseBody(String text, {bool truncated = false, Iterable
     }
   }
   if (!finishEvent() || events.isEmpty) return omitted('unparseable response body');
-  // Comments and event/id metadata are not response JSON and are omitted.
   return '${events.join('\n\n')}\n\n';
 }
 
-/// Generation-local diagnostics are bounded while collecting them, before a
-/// response/report is persisted. Limits follow the fixed SPreset trace limits;
-/// this implementation retains the most recent complete evaluation records.
 class SPresetScriptLogBuffer {
   static const maxEntries = 500, maxChars = 512 * 1024, maxEntryChars = 65536;
   final _records = <Map<String, Object?>>[];
@@ -162,8 +148,6 @@ class _SPresetLogValueBudget {
     if (value is String) {
       if (value.length <= 8192) return value;
       truncated++;
-      // A prefix could cut through an authToken value or a known credential.
-      // Do not retain fragments that can no longer be structurally redacted.
       return '[OMITTED string: ${value.length} chars]';
     }
     if (value is List<Object?>) {
@@ -178,8 +162,6 @@ class _SPresetLogValueBudget {
   }
 }
 
-/// Upstream-shaped bounded reports. Collection and upload require the App's
-/// separate opt-in; a preset's LogUpload.enabled cannot enable collection.
 class SPresetLogBuffer {
   final _records = <Map<String, Object?>>[];
   List<Map<String, Object?>> get records => _records.map(_spObjectCopy).toList();
@@ -267,10 +249,7 @@ Object? redactSPresetLogValue(Object? value, [String key = '']) {
   if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed.startsWith('"')) {
     try {
       return jsonEncode(redactSPresetLogValue(jsonDecode(value)));
-    } on FormatException {
-      // Embedded diagnostic text is handled below; raw transport bodies use
-      // redactSPresetResponseBody and are omitted unless fully parseable.
-    }
+    } on FormatException catch (_) {}
   }
   var text = value.replaceAllMapped(
     RegExp(r'([?&](?:key|api[_-]?key|token|access_token|secret|password)=)[^&#\s]*', caseSensitive: false),

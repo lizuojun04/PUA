@@ -1,5 +1,3 @@
-// Exact service-source helpers; process/record operations are explicit unit seams.
-// This file does not claim to run a Host or terminate a real process.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

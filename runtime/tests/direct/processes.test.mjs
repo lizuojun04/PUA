@@ -1,4 +1,3 @@
-// Run through the production-generated direct/bin/node wrapper, inside rootfs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import cp from 'node:child_process';

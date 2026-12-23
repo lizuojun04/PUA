@@ -23,22 +23,6 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
-/**
- * The phone bridge: a unix-domain socket in the abstract namespace that the guest relay
- * connects to. proot passes abstract addresses through untranslated (filesystem socket paths are
- * rewritten into the rootfs and may exceed sun_path), so a Node process inside proot reaches it.
- *
- * Every connection must come from this app's uid (SO_PEERCRED) and start with a hello line
- * carrying this launch's token; then it is MCP over newline-delimited JSON-RPC, served by
- * [McpServer]. A per-launch random socket name keeps other apps from squatting it.
- *
- * Fallback: loopback TCP + token, opened only when asked (see [PhoneControl]); the
- * peer uid is checked through /proc/net/tcp when readable. Any app can reach loopback, so this
- * is weaker and used only on devices where the abstract socket turns out unreachable.
- *
- * Same-uid code (anything in the rootfs) gets past both checks by design: the real gate is the
- * person's tap on the confirmation.
- */
 class PhoneBridge(
     private val server: McpServer,
     private val log: (String) -> Unit,
@@ -59,7 +43,6 @@ class PhoneBridge(
 
     private val authed = AtomicInteger()
 
-    /** Select one reply under the original deadline, then deliver on the call executor. */
     internal fun executeTool(work: PhoneCallWork, deliver: (String) -> Unit) {
         work.schedule(deadlines) { reply -> calls.execute { runCatching { deliver(reply) } } }
         calls.execute { runCatching { work.run()?.let(deliver) } }
@@ -73,10 +56,8 @@ class PhoneBridge(
         private set
 
     val listening: Boolean get() = running
-    /** Connections that passed uid + token since [start] (DSH's probe plus the serving relay). */
     val authenticatedConnections: Int get() = authed.get()
 
-    /** Binds a fresh abstract socket (and TCP when [withTcp]); returns what the relay needs. */
     @Synchronized
     fun start(withTcp: Boolean): PhoneGuest.Endpoint {
         stop()
@@ -108,7 +89,6 @@ class PhoneBridge(
         return ep
     }
 
-    /** Adds the loopback TCP listener to a running bridge (abstract socket unreachable from the guest). */
     @Synchronized
     fun addTcp(): PhoneGuest.Endpoint? {
         val ep = endpoint ?: return null
@@ -129,7 +109,6 @@ class PhoneBridge(
         running = false
         endpoint = null
         local?.let { s ->
-            // close() alone doesn't wake accept() on every Android version: shut the fd down first.
             runCatching { Os.shutdown(s.fileDescriptor, OsConstants.SHUT_RDWR) }
             runCatching { s.close() }
         }
@@ -194,7 +173,6 @@ class PhoneBridge(
 
     private fun serve(sock: Closeable, raw: InputStream, output: OutputStream, token: String, timeout: (Int) -> Unit) {
         val input = java.io.BufferedInputStream(raw)
-        // Admission and stop's socket sweep share one launch boundary.
         val admitted = synchronized(this) {
             if (!current(token) || !slots.tryAcquire()) false
             else { open += sock; true }
@@ -238,18 +216,13 @@ class PhoneBridge(
                             val finish = synchronized(this@PhoneBridge) {
                                 if (current(token)) admitEnd(d) else null
                             } ?: break
-                            // Cleanup is scheduled before ACK: a failed write must not strand an
-                            // accepted end intent. ACK means admission is fenced, not work drained.
                             calls.execute { finish.finish() }
                             send(finish.reply)
                         }
                         is McpServer.Dispatch.Call -> {
-                            // Admission and stop share the launch lock; queued work carries its epoch.
                             val invoke = synchronized(this@PhoneBridge) {
                                 if (current(token)) admit(d) else null
                             } ?: break
-                            // The timer commits a reply only. Socket writes stay on the existing
-                            // pool; the original call body retains its resource/drain ownership.
                             executeTool(invoke, ::send)
                         }
                     }
@@ -281,7 +254,6 @@ class PhoneBridge(
             return b.joinToString("") { "%02x".format(it) }
         }
 
-        /** `{"dshPhone":1,"token":"…"}` with this launch's token (constant-time compare). */
         fun helloOk(line: String, token: String): Boolean {
             val m = try {
                 Json.parse(line) as? Map<*, *>
@@ -292,7 +264,6 @@ class PhoneBridge(
             return MessageDigest.isEqual(got.toByteArray(Charsets.UTF_8), token.toByteArray(Charsets.UTF_8))
         }
 
-        /** One `\n`-terminated UTF-8 line, at most [max] bytes; null at end of stream. */
         fun readLine(input: InputStream, max: Int): String? {
             val buf = ByteArrayOutputStream()
             while (true) {
@@ -304,7 +275,6 @@ class PhoneBridge(
             }
         }
 
-        /** The uid owning the client end of a loopback connection, from /proc/net/tcp{,6}; null if unknown. */
         fun loopbackPeerUid(clientPort: Int, serverPort: Int): Int? {
             for (path in listOf("/proc/net/tcp", "/proc/net/tcp6")) {
                 val lines = try {
@@ -317,7 +287,6 @@ class PhoneBridge(
             return null
         }
 
-        /** Parses `/proc/net/tcp` rows: the row whose local port is [clientPort] and remote port [serverPort]. */
         fun uidFromProcNet(lines: List<String>, clientPort: Int, serverPort: Int): Int? {
             for (line in lines.drop(1)) {
                 val f = line.trim().split(Regex("\\s+"))

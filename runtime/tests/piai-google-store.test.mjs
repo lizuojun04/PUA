@@ -13,9 +13,6 @@ function api() {
   return modulePromise;
 }
 
-// Exercise the public pi-ai stream and the real OpenAI SDK request builder.
-// The documented fetch seam records the outgoing body and returns a fixed error;
-// no network, model response, provider-side validation, or payload rewriting.
 async function body(baseUrl, compat) {
   const { stream } = await api();
   const captures = [];

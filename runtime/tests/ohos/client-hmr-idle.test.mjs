@@ -1,5 +1,3 @@
-// Actual pinned HMR, ClientModuleRegistry and Gateway with real files and Remote streams.
-// Only the interval clock is controlled; no product branch or FS implementation is replaced.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, until } from './client-hmr-fixture.mjs';

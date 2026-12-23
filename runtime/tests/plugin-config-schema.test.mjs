@@ -1,5 +1,3 @@
-// Real rc4 Schemastery graphs, actual bridge GET; no network or credentials.
-// TZ=Asia/Shanghai DSH_PREFIX=/path/to/rc4 node runtime/tests/plugin-config-schema.test.mjs
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {resolve,join} from 'node:path';
@@ -43,8 +41,6 @@ for(const kind of ['union','intersect'])for(const shape of ['object','array'])fo
 test('shared ref metadata collects secret context without discarding ordinary sibling defaults',async()=>{
  const shared=ordinary();const schema=z.object({sensitive:z.union([shared,hidden()]),ordinary:shared});
  const body=await read(schema,{sensitive:{secret:marker,visible:'ok'},ordinary:{secret:marker,visible:'ok'}});
- // Ordinary alias intentionally declares a const equal to the synthetic marker; its
- // runtime value is not a secret declaration. Only metadata is shared across contexts.
  assert(!JSON.stringify(body.schema).includes(marker));
  assert(Object.values(body.schema.refs).some(n=>n.meta?.default==='VISIBLE_DEFAULT'));
  assert.deepEqual(body.value.sensitive,{visible:'ok'});
@@ -121,7 +117,6 @@ test('literal-star object property is not a dictionary wildcard',async()=>{
  assertClean(body);assert.deepEqual(body.value.rows,{other:'ok'});
 });
 
-// R4: traversal must retain secret context per path, not merely per shared uid.
 test('secret transform(any) accepts real M0 shape and hides payload samples',async()=>{
  const any=z.any().description(marker).default(marker).extra('const',marker).extra('example',marker).extra('examples',[marker]).extra('extra',{sample:marker});
  const secret=z.transform(any,x=>x,true).role('secret').default(marker).extra('const',marker).extra('example',marker).extra('examples',[marker]).extra('extra',{sample:marker}).description('Secret slot');

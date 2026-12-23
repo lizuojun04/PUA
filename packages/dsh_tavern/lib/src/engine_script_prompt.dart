@@ -1,9 +1,6 @@
 part of 'engine.dart';
 
 extension _ScriptPromptPreparation on _ScriptCoordinator {
-  /// Capture dependencies before a host filter may change a write target.
-  /// The flags are conservative for macro-capable resources; literal parts
-  /// never introduce a dependency, including literal text containing macros.
   _ScriptGenerationNeeds generationNeeds(
     TavernScriptGenerateRequest request,
     List<_ScriptInjectionCandidate> candidates,
@@ -30,7 +27,6 @@ extension _ScriptPromptPreparation on _ScriptCoordinator {
           card = true;
         }
         if (overrides['authorNote'] != '') {
-          // The current author's note may need a macro environment or scan.
           history = true;
           card = true;
         }
@@ -160,9 +156,6 @@ extension _ScriptPromptPreparation on _ScriptCoordinator {
   }
 }
 
-/// Read once before host filters. A read failure belongs only to a request
-/// which ultimately consumes this source; a false filter can exclude its WI
-/// dependency without converting an unused book's failure into a new failure.
 class _ScriptWorldBooksSnapshot {
   _ScriptWorldBooksSnapshot.loaded(this.books, {this.resources = const _GameplayResources()})
     : error = null,
@@ -450,8 +443,6 @@ class _ScriptPromptRun {
       ordinaryFields =
           quiet?.prepareFields(this) ??
           prepareCharacterFields(card, persona: environment.persona, expand: environment.baseExpand);
-      // Retain the ordinary eager phase in a private prompt copy. It never
-      // edits the actual greeting or changes the independent WI clock input.
       if (helper == null &&
           promptHistory.isNotEmpty &&
           !overrides.containsKey('chatHistory') &&
@@ -504,9 +495,6 @@ class _ScriptPromptRun {
     cancellation.check();
     if (!raw && capture.helper != null) await capture.helper!.prepareNormalSingleImage();
     final body = raw ? await _rawBody() : await _ordinaryBody();
-    // Legacy macro passes catch handler exceptions to preserve ST behavior.
-    // Remember actual unavailable reads so that catch cannot turn a missing
-    // source into an accepted request with a silently unresolved macro.
     if (unavailableLocal.accessed) _noContext('local-variable macro');
     if (unavailableHistory.accessed) _noContext('history macro');
     checkCharacterDependency();
@@ -582,8 +570,6 @@ class _ScriptPromptRun {
       return const [];
     }
     final source = _injection(note, '2_floating_prompt', kind: 'authorNote');
-    // One prepared value is shared by scan and prompt. Explicit empty note
-    // does not evaluate the previous stored note.
     final text = source.fragment.content.isEmpty ? '' : environment.expand(source.fragment.content, const {});
     return [
       _ConfiguredInjection(
@@ -637,16 +623,12 @@ class _ScriptPromptRun {
           _field(field.value.$2);
         }
       }
-      // These fields decide V3 section availability as well as printed text.
       if (requested.contains(TavernScriptPromptPlaceholder.charPersonality)) _field('personality');
       if (requested.contains(TavernScriptPromptPlaceholder.scenario)) _field('scenario');
     }
     final prepared =
         ordinaryFields ?? PreparedCharacterFields(_preparedFields, _preparedFields['persona'] ?? '', const []);
     final real = eligibleRealHistory;
-    // Helper scans the same prepared/limited/overridden history that feeds
-    // its prompt, even when raw output omits the chat_history slot. Its
-    // independent physical chat clocks must not shrink with this scan list.
     final scan = _helperOptions(capture.request) == null
         ? [for (final node in real) WorldInfoMessage(node.message.text, speaker: node.message.speaker)]
         : [
@@ -654,9 +636,6 @@ class _ScriptPromptRun {
               if (message.role != 'system')
                 WorldInfoMessage(
                   message.content,
-                  // A stored message keeps its own speaker (a group's other
-                  // member); an override row without one is the user's or
-                  // the character's by its role.
                   speaker: message.name.isNotEmpty
                       ? message.name
                       : message.role == 'user'
@@ -895,8 +874,6 @@ class _ScriptPromptRun {
       if (evaluated == null) {
         additions.addAll(configured.map((item) => item.injection));
       } else {
-        // Author-note decorations share its explicit chatHistory source. WI
-        // depth outlets are independently disabled by withDepthEntries=false.
         additions.addAll(
           _finishInjections(configured, evaluated)
               .where((injection) => depthRequested || injection.fragment.source.kind != 'worldInfo')
@@ -948,8 +925,6 @@ class _ScriptPromptRun {
     if (promptPreset != null) {
       final budget = environment.maxContext - environment.maxResponse;
       int cost() => converted.fold(0, (total, item) => total + owner.engine._counter.countMessage(item.message));
-      // Optional V3 fragments may be removed without replaying preparation.
-      // The original explicit literal/history sequence is never cropped.
       for (final piece in explicit) {
         if (cost() < budget) break;
         if (!piece.optional || piece.worldIdentity == null || !dropped.add(piece.worldIdentity!)) continue;
@@ -999,7 +974,6 @@ class _ScriptPromptRun {
           groupNames: capture.groupView?.names ?? const [],
           counter: owner.engine._counter,
         );
-        // Count the actual converted result, without replaying preparation.
         if (promptPreset != null) {
           _checkExplicitRawBudget(
             converted.map((item) => item.message),
@@ -1008,10 +982,6 @@ class _ScriptPromptRun {
           );
         }
       } else if (promptPreset != null) {
-        // Primitive/mixed arrays have no message-token representation yet.
-        // Preserve FinalRequestProcessing's repair window. A repaired Map-only
-        // array is counted before observation/logging/HTTP, never by reusing
-        // the old pre-script `converted` messages as its cost.
         final budget = environment.maxContext - environment.maxResponse;
         final counter = owner.engine._counter;
         validateFinalBody = (body) {
@@ -1174,8 +1144,6 @@ class _ScriptPromptRun {
       final bucket = at[index];
       if (bucket != null) {
         bucket.sort((a, b) {
-          // Different depths clipped at the head retain the reversed-history
-          // algorithm's deeper-first order, then order/role/key/source ties.
           final byDepth = b.injection.depth.compareTo(a.injection.depth);
           if (byDepth != 0) return byDepth;
           final byOrder = a.injection.order.compareTo(b.injection.order);

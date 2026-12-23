@@ -1,5 +1,3 @@
-// Exactly two ordinary 11-byte file windows; direct actual service components.
-// SDK chooser/Preferences are explicit fixtures, not phone or RPC execution.
 import { isMainThread } from 'node:worker_threads';
 import { createSession, installMemorySessions } from './session-fixture.mjs';
 if (isMainThread) {
@@ -13,7 +11,6 @@ if (isMainThread) {
   const config = JSON.parse(await fs.readFile(process.env.OHOS_939_BYTES_CONFIG, 'utf8'));
   const names = ['physical-workspace-byte-window', 'selected-logical-workspace-byte-window'];
   const filename = 'byte-marker.txt';
-  // Independent literal oracle: no slicing the target's result or decoder fallback.
   const wholeHex = '4142e4b8ade6968743440a';
   const windowHex = 'e4b8ade69687';
   const windowBytes = Object.freeze([0xe4, 0xb8, 0xad, 0xe6, 0x96, 0x87]);
@@ -104,7 +101,7 @@ if (isMainThread) {
     async function run(entry, { directory, backing, logical = false }) {
       let ctx, session, targetMark, caseStage = 'setup';
       const started = performance.now();
-      const expectedPath = join(directory, filename); // Known before either API call.
+      const expectedPath = join(directory, filename);
       Object.assign(entry, { status: 'SETUP_ERROR', started: new Date().toISOString(),
         invocation: 'direct-real-api-service', cleanupErrors: [], behaviorErrors: [],
         knownAbsolutePath: expectedPath, privateByteWindowObserved: false });
@@ -181,7 +178,6 @@ if (isMainThread) {
         entry.targetCallStarted = true;
         let actual, rejection;
         try {
-          // Use the exact scope returned by the production registered resolver.
           actual = await ctx.workspaceFiles.readBytes(scope, filename, { range: { offset: 2, length: 6 } }, signal);
           entry.targetReturned = true;
         } catch (error) {
@@ -192,7 +188,6 @@ if (isMainThread) {
         entry.targetAwaitSettled = true;
         entry.targetAwaitSettledAt = new Date().toISOString();
         if (logical) {
-          // This is after the actual await settles, before result checks/dispose.
           entry.nativeAfterTargetAwaitTiming = 'after actual readBytes await fulfilled or rejected; before result assertions and Context.dispose';
           try {
             entry.nativeAfterTargetAwait = nativeStatus();
@@ -219,7 +214,6 @@ if (isMainThread) {
           entry.behaviorErrors.push({ kind: 'actual-service-rejection', ...entry.targetError });
         } else {
           caseStage = 'assert-result';
-          // Preserve the whole actual return object's JSON representation first.
           entry.rawResultJSON = JSON.parse(JSON.stringify(actual));
           entry.dataIsUint8Array = actual?.data instanceof Uint8Array;
           entry.dataIsBuffer = Buffer.isBuffer(actual?.data);
@@ -310,8 +304,6 @@ if (isMainThread) {
       assert.equal(row.candidatePath, null);
       assert.equal(f.fds.size, 0);
       logicalBacking = f.uriPaths.get(uri);
-      // Only fixture construction/readback use this backing. Product calls use
-      // the Session's logical root and unchanged relative byte-marker.txt.
       await prepareOwned(logicalBacking);
       report.logicalBefore = await ownedFile(logicalBacking);
       logicalDirectory = '/workspaces/' + id;
@@ -344,7 +336,6 @@ if (isMainThread) {
       }
       report.ownedFilesUnchanged = true;
     } catch (error) { report.cleanupErrors.push({ stage: 'final-owned-file-readback', ...errorInfo(error) }); }
-    // Ordinary teardown only: no later read, reselect or separate revocation case.
     try {
       f?.background();
       if (row) {

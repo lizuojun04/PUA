@@ -74,7 +74,6 @@ class ProviderDiscoveryGenerator(unittest.TestCase):
         self.output.mkdir()
         prior = self.output / 'pins.json'
         prior.write_bytes(b'previous reviewed manifest\n')
-        # An incomplete candidate must not publish earlier package diffs.
         last = list(generator.FILES)[-1]
         (self.build / 'candidate' / last).unlink()
         with self.assertRaises(FileNotFoundError):

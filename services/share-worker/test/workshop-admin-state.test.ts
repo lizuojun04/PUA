@@ -22,8 +22,6 @@ function budget(state: State) {
 it('adds report capacity to withdrawal reserves instead of replacing or taking their maximum', async () => {
   const f = context(), previous = await loadState(f.env), state = editState(previous); published(state);
   const base = encoder.encode(JSON.stringify(state)).length, each = encoder.encode(JSON.stringify(report(1))).length + 1;
-  // A few hundred small rows (<200KiB JSON), not a maximum-size state or
-  // decompression fixture. Pick the boundary by integer arithmetic.
   const count = Math.floor((STATE_CAP - base + 1) / (each + 20480)); expect(count).toBeLessThan(500);
   for (let n = 1; n <= count; n++) state.reports.push(report(n));
   const bytes = encoder.encode(JSON.stringify(state)).length;

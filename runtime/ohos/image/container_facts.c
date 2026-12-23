@@ -1,10 +1,3 @@
-/*
- * Original implementation of bounded container rules; no third-party code.
- * Rules: W3C PNG 3 (chunks/IHDR/tRNS/eXIf), Compuserve GIF89a,
- * Google WebP RIFF/lossless headers, RFC6386 section 9.1,
- * ITU T.81 Annex B (W3C-hosted 1992 PDF). Exif reads only classic TIFF IFD0.
- * Precise adopted versions, restrictions and public links: SOURCES.md in this directory.
- */
 #include "container_facts.h"
 #include <string.h>
 
@@ -74,8 +67,6 @@ static uint16_t t16(const uint8_t *p, int little) {
 static uint32_t t32(const uint8_t *p, int little) {
     return little ? le32(p) : be32(p);
 }
-/* A complete IFD0 table proves its own Orientation presence/absence only.
- * No pointer chasing to sub-IFDs, thumbnails, maker notes or pixel storage. */
 static void exif(Scan *s, const uint8_t *p, size_t n) {
     size_t at, count, i;
     uint16_t previous = 0;
@@ -96,7 +87,7 @@ static void exif(Scan *s, const uint8_t *p, size_t n) {
         uint16_t id = t16(e, little);
         if (have_previous && id <= previous) goto unknown;
         previous = id; have_previous = 1;
-        if (id == 0x02bc) { /* TIFF XMP packet may carry another orientation. */
+        if (id == 0x02bc) {
             s->orientation_unknown = 1; s->f.warnings |= DSH_IMAGE_W_EXIF;
         }
         if (id == 0x0112) {
@@ -108,7 +99,7 @@ static void exif(Scan *s, const uint8_t *p, size_t n) {
             value = (uint8_t)v; found = 1;
         }
     }
-    if (s->orientation_seen) goto unknown; /* Multiple Exif profiles: no precedence guess. */
+    if (s->orientation_seen) goto unknown;
     s->orientation_seen = 1; s->orientation = value;
     return;
 unknown:
@@ -189,20 +180,20 @@ static DshImageScanStatus png(Scan *s, const uint8_t *p, size_t n) {
             srgb = 1; s->meta = 1;
         } else if (tag(t, "iCCP")) {
             if (iccp || srgb || idat || palette || len < 3) return BAD;
-            iccp = 1; s->meta = 1; /* Profile contents are not inflated. */
+            iccp = 1; s->meta = 1;
         } else if (tag(t, "acTL") || tag(t, "fcTL") || tag(t, "fdAT")) {
             if ((tag(t, "acTL") && (len != 8 || !be32(v))) ||
                 (tag(t, "fcTL") && len != 26) || (tag(t, "fdAT") && len < 4)) return BAD;
             animation = 1;
-            s->f.warnings |= DSH_IMAGE_W_FRAME_SCOPE; /* No APNG page/composition claims. */
+            s->f.warnings |= DSH_IMAGE_W_FRAME_SCOPE;
         } else if (tag(t, "cHRM") || tag(t, "gAMA") || tag(t, "cICP") ||
                    tag(t, "mDCV") || tag(t, "cLLI") || tag(t, "sBIT") ||
                    tag(t, "bKGD") || tag(t, "hIST") || tag(t, "pHYs") ||
                    tag(t, "sPLT") || tag(t, "tIME")) {
-            s->meta = 1; /* Do not derive color or defaults from uninterpreted fields. */
+            s->meta = 1;
             if (tag(t, "cICP")) color_override = 1;
         } else if (tag(t, "tEXt") || tag(t, "zTXt") || tag(t, "iTXt")) {
-            s->meta = 1; s->orientation_unknown = 1; /* May carry an unparsed XMP profile. */
+            s->meta = 1; s->orientation_unknown = 1;
         } else {
             if ((t[0] & 32) == 0) return UNSUP;
             extension(s);
@@ -212,8 +203,6 @@ static DshImageScanStatus png(Scan *s, const uint8_t *p, size_t n) {
     return SHORT;
 }
 
-/* JPEG: non-hierarchical Huffman SOF0/1/2 only. No coefficient decoding.
- * Entropy traversal continues through every scan and segment to exact EOI. */
 typedef struct {
     unsigned sof, components, scans, qmask, q8mask, dcmask, acmask, restart;
     uint8_t ids[4], qt[4];
@@ -281,7 +270,6 @@ static DshImageScanStatus jpeg(Scan *s, const uint8_t *p, size_t n) {
         if (at == n) return SHORT;
         marker = p[at++];
         if (entropy && marker == 0) {
-            /* A data FF is exactly FF00, not marker fill followed by 00. */
             if (at - marker_at != 2) return BAD;
             scan_data = 1; continue;
         }
@@ -294,8 +282,6 @@ static DshImageScanStatus jpeg(Scan *s, const uint8_t *p, size_t n) {
         if (marker == 0xd9) {
             if (!j.sof || !j.scans || at != n) return BAD;
             if (!(s->f.warnings & DSH_IMAGE_W_EXTENSION)) frames(s, 1);
-            /* JFIF defines one Y or three YCbCr components; generic JPEG
-             * component counts alone do not identify a source alpha channel. */
             if (j.jfif && !(s->f.warnings & DSH_IMAGE_W_EXTENSION) &&
                 (j.components == 1 || j.components == 3)) alpha(s, 0);
             finish(s);
@@ -306,7 +292,6 @@ static DshImageScanStatus jpeg(Scan *s, const uint8_t *p, size_t n) {
         }
         if (marker == 0 || marker == 0xd8 || (marker >= 0xd0 && marker <= 0xd7))
             return BAD;
-        /* No arithmetic, hierarchical, lossless, DNL, TEM or reserved syntax. */
         if (!(marker == 0xc0 || marker == 0xc1 || marker == 0xc2 ||
               marker == 0xc4 || marker == 0xdb || marker == 0xdd ||
               marker == 0xda || marker == 0xfe || (marker >= 0xe0 && marker <= 0xef)))
@@ -376,13 +361,10 @@ static DshImageScanStatus jpeg(Scan *s, const uint8_t *p, size_t n) {
             j.jfif = 1;
             if (thumb) s->meta = 1;
         } else if (marker == 0xe1 && len >= 6 && memcmp(v, "Exif\0\0", 6) == 0) {
-            /* OpenHarmony inserts Exif immediately after SOI, before an existing
-             * JFIF APP0. Accept that order for input; Exif still marks the image
-             * as metadata-bearing, so it cannot enter the clean output subset. */
             if (marker_at == 2) jfif_at = at;
             exif(s, v, len);
         } else if (marker == 0xe2 && len >= 12 && memcmp(v, "ICC_PROFILE\0", 12) == 0) {
-            s->meta = 1; /* No ICC interpretation or decompression. */
+            s->meta = 1;
             if (len < 14 || !v[12] || !v[13] || v[12] > v[13]) extension(s);
         } else if (marker == 0xfe) {
             s->meta = 1;
@@ -393,7 +375,6 @@ static DshImageScanStatus jpeg(Scan *s, const uint8_t *p, size_t n) {
     return SHORT;
 }
 
-/* RIFF chunk padding is part of the enclosing length, not the payload. */
 static DshImageScanStatus riff_chunk(const uint8_t *p, size_t n, size_t *at,
                                     const uint8_t **t, const uint8_t **v, size_t *len) {
     size_t start = *at, padded;
@@ -445,7 +426,6 @@ static DshImageScanStatus webp_bits(Scan *s, WebpImage *im, const uint8_t *t,
         if (h >> 29) return UNSUP;
         im->lossless = 1; im->width = (h & 0x3fff) + 1;
         im->height = ((h >> 14) & 0x3fff) + 1;
-        /* Bit 28 is expressly a decoder hint, not an alpha proof. */
         im->alpha_known = 0; s->f.warnings |= DSH_IMAGE_W_ALPHA_HINT;
     }
     return OK;
@@ -500,8 +480,6 @@ static DshImageScanStatus webp(Scan *s, const uint8_t *p, size_t n) {
         } else if (tag(t, "ANIM")) {
             if (!extended || !(flags & 2) || anim || im.alph || im.seen || len != 6) return BAD;
             anim = 1;
-            /* The background can have alpha independently of VP8X alpha.
-             * A composed animation is not inferred from individual frames. */
             s->f.warnings |= DSH_IMAGE_W_FRAME_SCOPE;
         } else if (tag(t, "ANMF")) {
             uint32_t x, y, w, h; WebpImage frame;
@@ -528,7 +506,6 @@ static DshImageScanStatus webp(Scan *s, const uint8_t *p, size_t n) {
     if (anim) {
         if (!frame_count) return BAD;
         frames(s, frame_count);
-        /* Whole animation transparency also involves background and disposal. */
     } else {
         if (!im.seen || (extended && (im.width != canvas_w || im.height != canvas_h))) return BAD;
         frame_count = 1; frames(s, 1);
@@ -537,8 +514,6 @@ static DshImageScanStatus webp(Scan *s, const uint8_t *p, size_t n) {
         any_alph_chunk = im.alph; any_lossless = im.lossless;
         if (all_alpha_known) alpha(s, (unsigned)any_alpha);
     }
-    /* Check declarations when the chunk structure supplies the fact.
-     * VP8L's hint cannot prove the opposite value; its alpha stays unknown. */
     if (extended && ((any_alph_chunk && !(flags & 0x10)) ||
         (!any_lossless && (((flags & 0x10) != 0) != (any_alpha != 0))))) return BAD;
     dimensions(s, canvas_w, canvas_h); bits(s, 8);
@@ -602,7 +577,6 @@ static DshImageScanStatus gif(Scan *s, const uint8_t *p, size_t n) {
                 if (!fits(n, at, 3u * table)) return SHORT;
                 at += 3u * table;
             }
-            /* This standalone buffer does not inherit a previous stream palette. */
             if (!table || (pending && transparent && transparent_index >= table)) return UNSUP;
             if (at == n) return SHORT;
             if (p[at] < 2 || p[at] > 8) return BAD;
@@ -639,11 +613,8 @@ static DshImageScanStatus gif(Scan *s, const uint8_t *p, size_t n) {
                 if (r != OK) return r;
                 s->meta = 1;
                 if (label == 0xff) {
-                    /* Application bytes are opaque, including loop/XMP variants. */
                     extension(s);
                 } else {
-                    /* Plain text is a graphic rendering block, consuming GCE.
-                     * This scanner counts images, not text/composited pages. */
                     scope_unknown = 1; pending = 0; transparent = 0;
                     s->f.warnings |= DSH_IMAGE_W_FRAME_SCOPE;
                 }

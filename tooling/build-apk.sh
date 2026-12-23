@@ -1,36 +1,4 @@
 #!/usr/bin/env bash
-# Builds PUA APKs. Every APK that goes onto a phone or emulator comes from
-# here, dev and release alike: each build gets a fresh versionCode (the build
-# minute, see tooling/build_number.py), so it installs over the previous one and
-# the system refreshes what it cached for the old build (icons included).
-#
-#   tooling/build-apk.sh                       release, arm64 (phone)
-#   tooling/build-apk.sh -f x64                release, x64 (emulator)
-#   tooling/build-apk.sh -f all                both flavors with one build number (local testing only)
-#   tooling/build-apk.sh --debug -f x64 -t lib/dev/runtime_probe_main.dart
-#   tooling/build-apk.sh --dry-run -f all      print the commands, build nothing
-#   tooling/build-apk.sh -- --dart-define=K=V  extra flags for `flutter build apk`
-#
-#   -f, --flavor arm64|x64|all       default arm64
-#   --release | --debug | --profile  default --release
-#   -t, --target FILE                Dart entry point, relative to app/
-#   -n, --build-number N             use 2..2100000000 instead of the build minute (never lower than installed)
-#   --build-name X.Y.Z               version name instead of app/pubspec.yaml's
-#   --keep-daemon                    leave the Gradle daemon running afterwards
-#   --no-companion                   accepted for older build commands
-#   --beta                           embed the beta channel token (internal builds only)
-#   --side                           test build that installs next to the released app
-#                                    (package ...dsh_app.test, named PUA 测试, own data)
-#   --run                            preview track that installs next to PUA and updates
-#                                    only from its own feed (package ...dsh_app.run, named DSH Run)
-#   --dry-run                        print what would run
-#
-# The version name comes from app/pubspec.yaml; its `+N` is only a placeholder.
-# Public release builds ask GitHub only. `--beta` embeds the beta channel token
-# (lib/update/update_config.dart) for internal builds; the token file is
-# ~/keys/dshgo-beta-channel.token (mode 600), DSH_BETA_TOKEN_FILE points
-# elsewhere. Never printed, never part of a public release.
-# This script takes no machine locks; callers add their own.
 set -euo pipefail
 
 ROOT=$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -72,7 +40,6 @@ case "$flavor" in
 esac
 for arg in "${extra[@]}"; do
   case "$arg" in
-    # The selected mode also controls the runtime preflight below.
     --build-number* | --build-name* | --flavor* | --target-platform* | \
     --release | --debug | --profile | --release=* | --debug=* | --profile=* | \
     --no-release | --no-debug | --no-profile)
@@ -81,38 +48,30 @@ for arg in "${extra[@]}"; do
   esac
 done
 
-# Version name: pubspec's `version:` without the `+N` placeholder.
 if [[ -z $name ]]; then
   name=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' "$APP/pubspec.yaml")
 fi
 [[ $name =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "not a version name: '$name'"
 
-# Build number: the build minute unless given.
 if [[ -z $code ]]; then
   code=$(python3 "$ROOT/tooling/build_number.py")
 else
   [[ $code =~ ^[0-9]+$ ]] || die "build number is a positive integer: $code"
   python3 "$ROOT/tooling/build_number.py" --check "$code" || exit 1
   code=$((10#$code))
-  # Gradle treats 1 as pubspec's placeholder and replaces it with the build minute.
   ((code != 1)) || die "build number 1 is reserved for the pubspec placeholder; omit --build-number for automatic numbering"
 fi
 when=$(python3 "$ROOT/tooling/build_number.py" --decode "$code" 2>/dev/null || echo "custom")
 
 platform_of() { case "$1" in arm64) echo android-arm64 ;; x64) echo android-x64 ;; esac; }
 
-# Beta channel token: handed to flutter in a JSON file (600, shredded on exit),
-# so it never shows up in the commands printed here.
 beta_file=${DSH_BETA_TOKEN_FILE-$HOME/keys/dshgo-beta-channel.token}
 beta_json="$APP/build/.beta-channel.json"
 beta=0
-# Public builds never carry the channel token: a stale beta feed would outrank
-# the GitHub release in the update checker (that is how 1.0.4 stayed "latest").
 if ((want_beta)) && [[ ! -s $beta_file ]]; then
   die "--beta needs a token file ($beta_file)"
 fi
 if ((want_beta)) && [[ $mode == release && -n $beta_file && -s $beta_file ]]; then
-  # Same rule as beta-keys.sh: Git Bash (MSYS) makes the mode up, so it is only checked elsewhere.
   case "$(uname -s)" in
     MINGW*|MSYS*) ;;
     *) bits=$(stat -c %a "$beta_file")
@@ -136,8 +95,6 @@ for f in "${flavors[@]}"; do
   commands+=("$(printf '%q ' "${cmd[@]}")")
 done
 
-# Side/run builds: own package (app/android/app/build.gradle.kts).
-# --side stays on the released update feed (local testing); --run is pinned to its own feed.
 if ((run)); then
   [[ $mode == release ]] || die "--run is for release builds"
   export DSH_RUN_BUILD=1
@@ -156,18 +113,14 @@ if ((dry)); then
   exit 0
 fi
 
-# Check every selected flavor before starting any build or writing build config.
-# Debug/profile may intentionally exercise UI without a bundled runtime.
 if [[ $mode == release ]]; then
   python3 -I "$ROOT/tooling/check_runtime_bundle.py" "${flavors[@]}"
 fi
 
-# Toolchain: use what's on PATH; the gitignored tooling/env.sh is the fallback.
 if ! command -v flutter >/dev/null 2>&1; then
   [[ -f $ROOT/tooling/env.sh ]] && source "$ROOT/tooling/env.sh"
   command -v flutter >/dev/null 2>&1 || die "flutter is not on PATH"
 fi
-# A HarmonyOS build's plugin overrides must never reach an APK.
 [[ ! -e "$ROOT/app/pubspec_overrides.yaml" ]] || die "app/pubspec_overrides.yaml is left over from a HarmonyOS build; remove it"
 
 stop_daemon() {
@@ -182,15 +135,12 @@ if ((beta)); then
     "$beta_file" >"$beta_json")
 fi
 
-# libtawcroot.so for the tawcroot launch method (the default where available), from the pinned tawc commit.
-# Release builds must carry it; other builds go on without it (the option shows unavailable).
 if ! python3 -I "$ROOT/runtime/tawcroot/build.py"; then
   [[ $mode == release ]] && die "tawcroot: libtawcroot.so did not build"
-  rm -rf "$ROOT/runtime/out-tawcroot" # never package an older build's library
+  rm -rf "$ROOT/runtime/out-tawcroot"
   echo "build-apk: building without libtawcroot.so; the tawcroot launch option will be unavailable" >&2
 fi
 
-# aapt2 to read back what was built (optional).
 aapt2=$(command -v aapt2 || true)
 if [[ -z $aapt2 ]]; then
   sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
@@ -206,7 +156,6 @@ for i in "${!flavors[@]}"; do
   (cd "$APP" && eval "${commands[$i]}")
   apk="$OUT/app-$f-$mode.apk"
   [[ -f $apk ]] || die "$f: no APK at $apk"
-  # R8 renaming what ONNX Runtime's JNI looks up by name aborts the app when a call starts.
   if [[ $mode == release ]]; then
     python3 -I "$ROOT/tooling/check_apk_jni.py" "$apk" || die "$f: see proguard-rules.pro"
   fi

@@ -1,13 +1,3 @@
-# frozen_string_literal: true
-#
-# pua 论坛初始化：站点设置、登录方式、分类、标签、界面文字。
-# 在容器里用 rails runner 执行（scripts/apply.sh 会帮你调用）：
-#
-#   rails runner /shared/dshgo/apply_settings.rb /shared/dshgo
-#
-# 可重复执行：值没变的设置不会重写；已存在的分类按 slug 识别，只同步权限、
-# 颜色和「已解决」开关。任何一项失败只打印警告，不影响其余项。
-
 require "yaml"
 
 dir = ARGV[0].presence || "/shared/dshgo"
@@ -74,18 +64,15 @@ if secrets.empty?
   warn_line "没有找到 secrets.yml：第三方登录和 S3 备份不会启用"
 end
 
-# ── 1. 敏感值（凭据要先于 enable 开关写入，否则校验器会拒绝开启）────────
 say "\n[1/5] 凭据"
 secrets.each do |name, value|
   next if value.blank?
   apply_setting(name, value)
 end
 
-# ── 2. 常规设置 ────────────────────────────────────────────────────────
 say "\n[2/5] 站点设置"
 settings.each { |name, value| apply_setting(name, value) }
 
-# ── 3. 登录方式开关：凭据齐全才开启 ──────────────────────────────────
 say "\n[3/5] 登录方式"
 providers = {
   "GitHub" => [:enable_github_logins, %i[github_client_id github_client_secret]],
@@ -105,12 +92,9 @@ providers.each do |label, (flag, keys)|
   end
 end
 
-# ── 4. 分类与标签 ──────────────────────────────────────────────────────
 say "\n[4/5] 分类与标签"
 system_user = Discourse.system_user
 
-# rails runner 的 I18n.locale 是 en：不切换的话，新分类的「关于」帖标题会是
-# 「About the 公告 category」。按站点默认语言建分类。
 site_locale = SiteSetting.default_locale.presence || "zh_CN"
 previous_locale = I18n.locale
 I18n.locale = site_locale
@@ -197,8 +181,6 @@ end
 
 I18n.locale = previous_locale
 
-# 分类缓存的键带语言（site_categories_<locale>_…），匿名 /site.json 另有约
-# 30 分钟的 Redis 缓存：不清的话网页端和 App 半小时内还看到旧分类。
 begin
   I18n.with_locale(site_locale) { Site.clear_cache }
   Site.clear_anon_cache!
@@ -207,7 +189,6 @@ rescue StandardError => e
   warn_line "清分类缓存：#{e.message}"
 end
 
-# ── 5. 界面文字覆盖 ────────────────────────────────────────────────────
 say "\n[5/5] 界面文字"
 (community["translation_overrides"] || {}).each do |locale, pairs|
   pairs.each do |key, value|

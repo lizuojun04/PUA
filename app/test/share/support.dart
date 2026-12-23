@@ -1,5 +1,3 @@
-// Sample content and a bare harness for the share-card tests.
-
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -49,7 +47,6 @@ Future<void> submit() async {
 
 两次点击间隔 $\Delta t < 0.3$ 秒时只算一次。''';
 
-/// What the sample turn did.
 const sampleProcess = [
   ShareProcessItem('查看文件', 4, tool: 'read'),
   ShareProcessItem('修改文件', 2, tool: 'edit'),
@@ -64,7 +61,6 @@ ShareContent sampleReplyContent() => ShareContent(
   process: sampleProcess,
 );
 
-/// A reply longer than the old one-card truncation budget.
 String longAnswer() =>
     [for (var i = 1; i <= 24; i++) '$i. 第 $i 步：检查 `step_$i.dart` 里的状态机，确认每个分支在出错时都会把按钮恢复成可点状态，并补一条对应的单元测试。']
         .join('\n\n');
@@ -84,8 +80,6 @@ const samplePlugin = SharePlugin(
   facts: [('128', '星标'), ('1.4.2', '版本'), ('2026.10.12', '更新')],
 );
 
-/// [samplePlugin]'s share-code landing link, as a plugin card carries it
-/// (`pluginCardContent`): the whole plugin inline, 400-odd bytes.
 String samplePluginLink() => pluginShareWebLink(
   const SharedPlugin(
     name: '@dshfind/dsh-plugin-novel-writer',
@@ -98,9 +92,6 @@ String samplePluginLink() => pluginShareWebLink(
   ),
 )!;
 
-/// A widget test whose shadows are drawn soft, as on a phone (tests draw
-/// them hard by default). Painters cache their shadow paints, so the switch
-/// is thrown before anything is drawn and put back before the test ends.
 void softShadowTest(String name, Future<void> Function(WidgetTester tester) body, {bool? skip}) {
   testWidgets(name, (tester) async {
     debugDisableShadows = false;
@@ -112,9 +103,7 @@ void softShadowTest(String name, Future<void> Function(WidgetTester tester) body
   }, skip: skip);
 }
 
-// ── Pumping a card ──────────────────────────────────────────────────────────
 
-/// The [RepaintBoundary] around a card pumped by [pumpShareCard].
 const shareCardKey = ValueKey('card');
 
 Future<void> pumpShareCard(
@@ -130,7 +119,6 @@ Future<void> pumpShareCard(
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(ShareCard.width * 2, 4800 * 2);
   addTearDown(tester.view.reset);
-  // A fresh scope for every card (a test may draw several).
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpWidget(
     ProviderScope(
@@ -158,7 +146,6 @@ Future<void> pumpShareCard(
   if (settle) await settleShareImages(tester);
 }
 
-/// Lets the card's pictures decode (real async work), pumping in between.
 Future<void> settleShareImages(WidgetTester tester) async {
   final context = tester.element(find.byType(ShareCard));
   for (var i = 0; i < 60 && shareImagesPending(context) > 0; i++) {
@@ -169,7 +156,6 @@ Future<void> settleShareImages(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// Photos for the picture cards, made once per test.
 Future<List<Uint8List>> photos(WidgetTester tester) async => (await tester.runAsync(
   () => Future.wait([
     samplePhoto(1200, 900, seed: 0),
@@ -181,7 +167,6 @@ Future<List<Uint8List>> photos(WidgetTester tester) async => (await tester.runAs
   ]),
 ))!;
 
-/// Attachments `p0`… of conversation `s1`, served from [bytes].
 Override attachmentsFrom(List<Uint8List> bytes) => sessionImageProvider.overrideWith((ref, key) async {
   final (sessionId, attachment) = key;
   final id = attachment.attachmentId;
@@ -189,10 +174,7 @@ Override attachmentsFrom(List<Uint8List> bytes) => sessionImageProvider.override
   return bytes[int.parse(id.substring(1))];
 });
 
-// ── Pictures ────────────────────────────────────────────────────────────────
 
-/// A small landscape "photo" drawn in code: a sky, a sun, two hills. [seed]
-/// picks the palette. Call inside `tester.runAsync`.
 Future<Uint8List> samplePhoto(int width, int height, {int seed = 0}) async {
   const palettes = [
     (Color(0xFF9CC3F5), Color(0xFFF6D6B8), Color(0xFF5E8C6A), Color(0xFF3F6B55), Color(0xFFFFF1C9)),
@@ -230,18 +212,14 @@ Future<Uint8List> samplePhoto(int width, int height, {int seed = 0}) async {
   return data!.buffer.asUint8List();
 }
 
-/// [bytes] as a Markdown picture.
 String dataImage(Uint8List bytes) => '![](data:image/png;base64,${base64Encode(bytes)})';
 
-// ── A finished conversation ─────────────────────────────────────────────────
 
 final _t0 = DateTime(2026, 10, 24, 15, 30);
 
 TraceSpan _tool(String name, int step, int seq) =>
     TraceSpan(kind: TraceKind.tool, step: step, seq: seq, start: _t0, end: _t0, toolName: name);
 
-/// Two exchanges; the first turn took 53 s over 8 model steps, reading four
-/// files, editing two and running one command.
 ChatState shareChatState() {
   final items = <ChatItem>[
     UserChatItem(seq: 1, time: _t0, text: sampleQuestion, images: const [], files: const []),

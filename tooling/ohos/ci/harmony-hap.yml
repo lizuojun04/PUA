@@ -1,4 +1,3 @@
-# Install as .github/workflows/harmony-hap.yml in the private build repository.
 name: Build unsigned PUA HarmonyOS HAP
 
 on:

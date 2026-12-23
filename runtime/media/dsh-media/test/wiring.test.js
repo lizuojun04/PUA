@@ -129,7 +129,6 @@ async function fixture(t, { raw = {}, configured = [], generate, describe, engin
       processPathFromHostPath: path => resolve(path),
     },
   };
-  // Any command registration is outside M0.
   Object.defineProperty(ctx, 'commands', { get() { throw new Error('unexpected command access'); } });
   const installed = installMedia(ctx, config, engineOptions === undefined
     ? { generate: generate ?? (async request => mockResult(request)) }
@@ -308,7 +307,6 @@ test('retiring a configured service aborts and drains a running call', async t =
   });
   await f.installed.ready;
   const operation = f.registered.get('generate_image').execute({ prompt: 'cat' }, f.exec());
-  // Attach the rejection observer before causing cancellation.
   const rejected = assert.rejects(operation, error => error.code === 'cancelled');
   try {
     await started.promise;
@@ -327,8 +325,6 @@ test('retiring a configured service aborts and drains a running call', async t =
 
 for (const submitted of [false, true]) {
   test(`settings refresh ${submitted ? 'after POST preserves submission_unknown' : 'before submission remains cancelled'}`, { timeout: 10000 }, async t => {
-    // Real installMedia, admission, engine, HTTP and disk; ctx and the incoming
-    // volatile notification are fixtures. The server never invents a receipt.
     const received = deferred(), approval = deferred(), approved = deferred(), closed = deferred();
     const wires = [];
     const server = createServer(async (request, _response) => {
@@ -550,7 +546,6 @@ test('mixed-service schema does not grant Gemini unverified count or optional pa
   });
   await f.installed.ready;
   const tool = f.registered.get('generate_image');
-  // OpenAI still contributes these optional arguments to the union schema.
   assert.ok(tool.parameters.properties.aspect.enum.includes('1:1'));
   for (const extra of [
     { n: 2 }, { aspect: '1:1' }, { size: '1024x1024' }, { quality: 'high' },

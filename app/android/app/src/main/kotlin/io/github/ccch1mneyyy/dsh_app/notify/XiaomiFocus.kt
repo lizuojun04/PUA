@@ -14,16 +14,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.Json
 import io.github.ccch1mneyyy.dsh_app.runtime.VendorSettings
 import java.util.Locale
 
-/**
- * HyperOS 焦点通知 / 超级岛: the live activity's notification with a `miui.focus.param` template,
- * its picture (`miui.focus.pics`), and optional actions (`miui.focus.actions`)
- * (dev.mi.com/xiaomihyperos/documentation/detail?pId=2131, limits pId=2146).
- *
- * Only for an app SystemUI lets through (`canShowFocus`): domestic HyperOS grants that after
- * Xiaomi's review of a store-listed app, global builds behind a per-app switch. Without it the
- * extras would be dead weight, so they stay off. HyperOS 3.1+ also puts plain Live Updates in the
- * island ([LiveActivity]), which needs none of this.
- */
 object XiaomiFocus {
     const val EXTRA_PARAM = "miui.focus.param"
     const val EXTRA_PICS = "miui.focus.pics"
@@ -31,21 +21,17 @@ object XiaomiFocus {
     const val PIC_ICON = "miui.focus.pic_icon"
     const val ACTION_PREFIX = "miui.focus.action_"
 
-    /** Stable business ID across running -> waiting -> done so HyperOS updates the same capsule in place. */
     const val BUSINESS_ID = "dsh_live"
 
     private const val PROTOCOL_SETTING = "notification_focus_protocol"
     private const val PROVIDER = "content://miui.statusbar.notification.public"
     private const val CHECK_TTL_MS = 60_000L
 
-    /** The template's cap, in UTF-8 bytes. */
     const val PARAM_MAX_BYTES = 3072
 
-    /** The island's text areas hold at most ~6 short characters without clipping. */
     const val ISLAND_CHARS = 6
     private const val MAX_ACTIONS = 2
 
-    /** Reference to one action placed into `miui.focus.actions`. Pure so JVM tests cover it. */
     data class ActionRef(val key: String, val title: String)
 
     @Volatile private var checked: Pair<Long, Boolean>? = null
@@ -85,11 +71,6 @@ object XiaomiFocus {
         LiveContent.Kind.FAILED -> "Fail"
     }
 
-    /**
-     * Word-safe short chip (<= [ISLAND_CHARS]) for HyperOS `bigIslandArea` / `aodTitle`.
-     * Uses `focusChip` first, then `chip`, avoiding mid-word English truncation ("Working" -> "Work", never "Workin").
-     * When [locked] is true, never falls back to conversation [LiveContent.title].
-     */
     fun shortWord(c: LiveContent, locked: Boolean = false): String {
         val candidate = c.focusChip?.trim()?.takeIf { it.isNotEmpty() }
             ?: c.chip?.trim()?.takeIf { it.isNotEmpty() }
@@ -115,12 +96,6 @@ object XiaomiFocus {
         return trimmed.take(ISLAND_CHARS)
     }
 
-    /**
-     * The template for [c]: the pet (or the app icon) and the short chip in the island, the title
-     * and line in the card. When [locked] is true, conversation title/text/actions are redacted to
-     * [LiveContent.publicText] and [AppStrings.APP_NAME] so HyperOS lock screens never leak private content.
-     * Long titles and lines are cut to stay within [PARAM_MAX_BYTES].
-     */
     fun param(
         c: LiveContent,
         locked: Boolean = false,
@@ -199,12 +174,10 @@ object XiaomiFocus {
         return mapOf("param_v2" to v2)
     }
 
-    /** Clears the 60s `canShowFocus` cache so the next check queries SystemUI immediately. */
     fun invalidate() {
         checked = null
     }
 
-    /** Adds the focus template to [builder] when SystemUI takes it from this app. Call off the main thread. */
     fun apply(
         context: Context,
         builder: Notification.Builder,
@@ -233,10 +206,6 @@ object XiaomiFocus {
         )
     }
 
-    /**
-     * SystemUI shows this app's focus notifications. A binder call into SystemUI, cached for a
-     * minute unless [fresh] is true: call off the main thread.
-     */
     fun allowed(context: Context, fresh: Boolean = false): Boolean {
         val now = SystemClock.elapsedRealtime()
         if (!fresh) {
@@ -247,7 +216,6 @@ object XiaomiFocus {
         return ok
     }
 
-    /** 1: HyperOS 1, 2: HyperOS 2, 3: HyperOS 3 (超级岛); 0 elsewhere. */
     fun protocol(context: Context): Int {
         if (VendorSettings.vendorOf(Build.MANUFACTURER, Build.BRAND) != VendorSettings.XIAOMI) return 0
         return runCatching { Settings.System.getInt(context.contentResolver, PROTOCOL_SETTING, 0) }.getOrDefault(0)

@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.update
 
-/** A self-update request has no command, target package, install flags or source identity. */
 internal data class SelfUpdateArguments(
     val path: String,
     val sha256: String,

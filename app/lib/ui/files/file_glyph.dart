@@ -1,8 +1,3 @@
-// The 32dp file-type glyph of the 文件 page's rows, in the artifact cards' visual
-// language (a faint squircle tile, the kind's colour): folders, a document-kind
-// icon, a photo's own thumbnail on this phone, or the extension as a monogram
-// for code and text.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +6,6 @@ import '../chat/widgets/artifact_card.dart' show ArtifactThumb, artifactColor, a
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// The extension as a short monogram (`PY`, `JSON`); null without one.
 String? fileMonogram(String name) {
   final lower = name.toLowerCase();
   if (lower == 'dockerfile') return 'DK';
@@ -22,7 +16,6 @@ String? fileMonogram(String name) {
   return ext.length > 4 ? ext.substring(0, 4) : ext;
 }
 
-/// One row's glyph: a folder, a file kind, or a thumbnail.
 class FileGlyph extends ConsumerWidget {
   const FileGlyph({
     super.key,
@@ -36,8 +29,6 @@ class FileGlyph extends ConsumerWidget {
   final String name;
   final bool directory;
 
-  /// With [thumbnailPath] (an absolute path on a local engine): images show
-  /// their own picture.
   final String? sessionId;
   final String? thumbnailPath;
   final double size;
@@ -92,14 +83,11 @@ class FileGlyph extends ConsumerWidget {
     );
   }
 
-  /// Kinds with their own icon (documents, media, archives); code, text and
-  /// Markdown read better as their extension.
   static bool _kinded(ArtifactKind kind) => switch (kind) {
     ArtifactKind.markdown || ArtifactKind.text || ArtifactKind.other => false,
     _ => true,
   };
 
-  /// A quiet amber, like the official tree's folders.
   static Color folderColor(BuildContext context) {
     final dsh = DshColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;

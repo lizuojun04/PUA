@@ -58,9 +58,6 @@ void main() {
   });
 
   test('F foreground actual Host wire imports every HTTP frame and survives SQLite reopen', () async {
-    // These bytes came from the actual Host foreground HTTP route, Domain and
-    // fixed F runner. Its model/agent were controlled; this consumer does not
-    // repeat Host execution or claim a real model decision.
     final wire =
         jsonDecode(File('test/fixtures/companion_notes_foreground_host_wire.json').readAsStringSync())
             as Map<String, Object?>;
@@ -212,9 +209,7 @@ void main() {
       await release.future;
       try {
         await request.response.close();
-      } on Object {
-        // The client explicitly closed this held response.
-      }
+      } on Object catch (_) {}
     };
     final abort = DshHttpAbort();
     final work = client.runCompanionNotesForeground(
@@ -280,9 +275,7 @@ void main() {
         request.response.write(text);
         try {
           await request.response.close();
-        } on Object {
-          // The bounded decoder may cancel before the oversized response ends.
-        }
+        } on Object catch (_) {}
       };
       await expectLater(
         client.runCompanionNotesForeground(

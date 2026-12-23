@@ -3,16 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// 让一行的**点按高亮**比它的内容宽出 [horizontal],内容本身仍贴着所在列的
-/// 左右边缘。
-///
-/// 聊天里的工具行、思考行、操作图标都要和正文左缘对齐;可它们的水波纹需要
-/// 一点内边距才不显得局促。整行平移(`Transform.translate`)会让右端跟着缩进去,
-/// 所以反过来:子组件按「列宽 + 2×[horizontal]」布局,
-/// 画在 `-horizontal` 处,自己只报告列宽 —— 内容的左右两端都和正文对齐,
-/// 高亮向两侧各溢出 [horizontal],溢出部分照样能点。
-///
-/// 子组件里通常是 `InkWell` + `Padding(horizontal: horizontal)`。
 class Bleed extends SingleChildRenderObjectWidget {
   const Bleed({super.key, this.horizontal = 6, super.child});
 

@@ -29,8 +29,6 @@ String? _characterWorldName(Map<String, Object?> settings, String characterId, M
   return name is String && name.isNotEmpty ? name : null;
 }
 
-// Preserve the owned list, including duplicates. Each execution consumer
-// already applies its own source-aware deduplication.
 List<String> _characterLinkedBookIds(
   Map<String, Object?> settings,
   String characterId, {
@@ -96,8 +94,6 @@ extension _ScriptBookBindings on _ScriptCoordinator {
   ) async {
     if (!scriptResources.directory.loaded &&
         cards.entries.any((entry) => _characterWorldName(settings, entry.key, entry.value) != null)) {
-      // Card capture precedes the book queue. Never acquire the library or
-      // preset queue while loading this directory.
       await engine._bookOperation(_ensureStandaloneDirectory);
     }
     return {for (final entry in cards.entries) entry.key: _characterPrimaryBook(settings, entry.key, entry.value)};
@@ -275,8 +271,6 @@ extension _ScriptBookBindings on _ScriptCoordinator {
         if (name is String && mapped is String) {
           primaryName = name;
           primaryBookId = mapped;
-          // An explicit chat list replaces the metadata projection. Report
-          // the effective primary, while retaining the raw source for CAS.
           if (!own.containsKey('chat') || ownIds.contains(mapped)) {
             primary = TavernScriptBookRef.standalone(bookId: mapped);
           }
@@ -344,9 +338,6 @@ extension _ScriptBookBindings on _ScriptCoordinator {
     return _bookBindingView(target, character: character, chatRead: chatRead);
   }
 
-  // Cache builders call this after their last awaited resource read. The
-  // version includes the selected metadata carrier identity as well as raw
-  // source contents; equal JSON from another physical source is not a match.
   bool _bookBindingViewCurrent(_ScriptBookBindingView view, {_ScriptChatRead? chatRead}) {
     final snapshot = view.snapshot;
     final target = TavernScriptBookBindingsTarget(scope: snapshot.scope, targetId: snapshot.targetId);
@@ -479,9 +470,6 @@ extension _ScriptBookBindings on _ScriptCoordinator {
       if (chatCapture != null) {
         _checkChatCapture(chatCapture, requireSamePath: true);
       }
-      // This runs again after the temporary settings file is written. The
-      // version includes only this character's exact name candidates, so an
-      // unrelated directory change cannot invalidate the edit.
       _resourceExpected(
         expectedVersion,
         _bookBindingView(target, character: character).snapshot.version,

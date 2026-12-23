@@ -11,11 +11,7 @@ Future<HttpServer> serve(Future<void> Function(HttpRequest) handle) async {
   server.listen((request) async {
     try {
       await handle(request);
-    } on HttpException {
-      // The client deliberately retires uploads in cancellation cases.
-    } on SocketException {
-      // Socket closure is the cancellation observed by this real server.
-    }
+    } on HttpException catch (_) {} on SocketException catch (_) {}
   });
   addTearDown(() => server.close(force: true));
   return server;
@@ -150,7 +146,6 @@ void main() {
 
   test('an HTTP 400 response is kept and the known-length source is cancelled', () async {
     final server = await serve((request) async {
-      // Refuse from headers without first draining the upload.
       request.response.statusCode = 400;
       request.response.write('workspaceId is required');
       await request.response.close();

@@ -1,10 +1,3 @@
-# Walks the real desktop app from the inside (app/integration_test/desktop_real.dart) in a throwaway
-# profile: tooling/desktop/run-real.ps1 [-Out <folder>] [-Exe <path to a built app>] [-Build]
-# Nothing is sent through the operating system: no clicks, no keys, no UI Automation. The profile
-# (USERPROFILE, APPDATA, LOCALAPPDATA) is new, the PATH is yours, so installed agents are found and
-# signed in nowhere. Gateways listen on 127.0.0.1 only, so the firewall is never asked.
-# With -Exe the entry is a release folder (build-desktop.ps1 -Entry integration_test/desktop_real.dart, unzipped);
-# -WithoutNodeOnPath takes node off the PATH so that only the one in the folder can start the host.
 param(
   [string]$Out = (Join-Path $PSScriptRoot '../../dist/real'),
   [string]$Exe,
@@ -46,7 +39,6 @@ $exitCode = 0
 $runStart = Get-Date
 try {
   if ($WithoutNodeOnPath) {
-    # Proves the Node that ships with the app is the one that starts the host.
     $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_.Trim('"') 'node.exe')) }) -join ';'
   }
   $profileDir = (& $nodeExe -e "console.log(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'dsh-real-')))").Trim()
@@ -69,7 +61,6 @@ try {
   $process = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path $Exe) -PassThru `
     -RedirectStandardError (Join-Path $Out 'app-stderr.txt') `
     -RedirectStandardOutput (Join-Path $Out 'app-stdout.txt')
-  # Reading Handle before WaitForExit ensures .ExitCode is populated in Windows PowerShell 5.1.
   $null = $process.Handle
   if (-not $process.WaitForExit(600000)) {
     try { $process.Kill() } catch {}
@@ -84,7 +75,6 @@ try {
 } finally {
   try {
     if ($tempHome) {
-      # What the host and the DSH it started said, for the report; then stop processes from this temp run.
       $agents = Join-Path $tempHome '.pua/agents'
       foreach ($log in 'logs/agent-host.log', 'dsh/web.log') {
         try {
@@ -130,7 +120,6 @@ try {
               (($_.CommandLine -replace '/', '\').IndexOf($needle, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
             })
           }
-          # Stop supervisor(s) (run.mjs) before workers so a supervisor cannot respawn a worker mid-cleanup.
           $supervisors = @(& $findOwnedNodes | Where-Object { $_.CommandLine -match 'run\.mjs' })
           foreach ($proc in $supervisors) {
             Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
@@ -148,7 +137,6 @@ try {
     }
   } finally {
     if ($profileDir) {
-      # Junctions inside would make Remove-Item walk out of the folder; Node's rmSync does not.
       try {
         & $nodeExe -e "require('fs').rmSync(process.argv[1], { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })" $profileDir
       } catch {}

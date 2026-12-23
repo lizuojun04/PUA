@@ -1,7 +1,3 @@
-// The on-device runtime is optional: first run asks 本机 or 远程主机, a phone
-// without the runtime opens home, every 本机 entry offers to install, the
-// runtime can be uninstalled, and the auto start setting holds.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -59,7 +55,6 @@ void main() {
 
     test('a phone that runs on a remote host goes straight home', () {
       expect(initialOnboardingStep(status: missingStatus, hasApiKey: false, prefs: declined), isNull);
-      // No key needed either: the remote host has its own.
       expect(
         initialOnboardingStep(status: missingStatus, hasApiKey: false, prefs: declined.copyWith(keySkipped: false)),
         isNull,
@@ -401,7 +396,6 @@ void main() {
       expect(find.text('home'), findsOneWidget);
       expect(find.byType(RuntimeSetupPage), findsNothing);
 
-      // Reinstalled from settings, then reset: setup takes over and installs.
       await container.read(onboardingPrefsProvider.notifier).setLocalDeclined(false);
       runtime.emit(stoppedStatus);
       await _frames(tester, 3);
@@ -503,7 +497,6 @@ void main() {
   });
 
   group('entries without the runtime', () {
-    // A host picked in one test must not carry into the next.
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
     testWidgets('engine page: install, no log, no reset', (tester) async {
@@ -524,7 +517,6 @@ void main() {
       expect(find.text('引擎日志'), findsNothing);
       expect(find.text('重置运行环境'), findsNothing);
       expect(find.text('卸载运行环境'), findsNothing);
-      // The auto start switch stays where it was.
       expect(find.text('打开 App 时自动启动'), findsOneWidget);
       await tester.tap(find.text('安装运行环境'));
       await _frames(tester, 8);
@@ -558,7 +550,6 @@ void main() {
       await _frames(tester, 6);
       expect(runtime.calls, ['reset:']);
       expect(container.read(onboardingPrefsProvider).localDeclined, isTrue);
-      // Its conversations are gone: nothing reopens one.
       expect(container.read(currentSessionProvider), isNull);
       expect(find.byType(EngineScreen), findsOneWidget);
       await tester.scrollUntilVisible(find.text('安装运行环境'), -500, scrollable: find.byType(Scrollable).first);
@@ -607,7 +598,6 @@ void main() {
       expect(find.byType(HostSheet), findsNothing);
       expect(find.byType(LocalInstallPage), findsOneWidget);
       final container = ProviderScope.containerOf(tester.element(find.byType(LocalInstallPage)));
-      // Not switched until it is installed.
       expect(container.read(activeHostProvider), HostRef.ssh(sampleSsh.id));
     });
 
@@ -732,7 +722,6 @@ void main() {
       );
       addTearDown(container.dispose);
       container.listen(accountProvider, (_, _) {});
-      // The app's root keeps the runtime's state alive from launch.
       container.listen(localRuntimeProvider, (_, _) {});
       final result = await container.read(accountProvider.notifier).signIn().timeout(const Duration(seconds: 2));
       expect(result, SignInResult.failed);

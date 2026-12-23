@@ -1,5 +1,3 @@
-// Synthetic backend for the real marker helper + N-API errno-to-code adapter.
-// Simulates resume winning before N-API dispatch after a real marker fsync error.
 #define _GNU_SOURCE
 #include "../../../runtime/ios/guest/native/guest_backend.h"
 #include <assert.h>
@@ -28,10 +26,9 @@ int dsh_guest_initialize(const struct dsh_guest_options *options) {
   assert(error == EOWNERDEAD);
   int suspended = 0;
   assert(!dsh_crash_check(directory, NULL, &suspended) && suspended);
-  // The user resumes here, before coordinate() can build and dispatch exit.
   assert(!dsh_crash_resume(directory, &guard));
   assert(!dsh_crash_check(directory, NULL, &suspended) && !suspended);
-  (void)dsh_crash_settle; // No entry happened; this fixture has nothing to settle.
+  (void)dsh_crash_settle;
   return error;
 }
 int dsh_guest_start_with_clock(const struct dsh_guest_request *request,

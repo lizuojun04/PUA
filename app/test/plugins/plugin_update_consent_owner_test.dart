@@ -95,7 +95,7 @@ void main() {
         }
       }
       if (mode == 'ready') {
-        await ac.mux.ready(); // Real DshMux ready frame from the controlled link.
+        await ac.mux.ready();
         await tester.pumpAndSettle();
       }
       if (mode == 'disconnected') {
@@ -120,7 +120,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('更新「Approval Gate」？'), findsNothing);
-      // A dispatched update on the phone ends in the restart offer; nothing else opens one.
       expect(find.text('需要重启引擎'), ['same', 'refresh'].contains(mode) ? findsOneWidget : findsNothing);
       expect(
         find.text('主机已切换，未执行'),

@@ -4,8 +4,6 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 import { MediaError, checkAbort, abortError, fail } from './errors.js';
 
-// Deliberately conservative: production accepts HTTPS to public address ranges.
-// A test-only transport instance may admit literal loopback HTTP mock servers.
 const denied4 = new BlockList();
 const denied6 = new BlockList();
 for (const [address, prefix] of [
@@ -16,7 +14,6 @@ for (const [address, prefix] of [
   ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
 ]) {
   denied4.addSubnet(address, prefix, 'ipv4');
-  // RFC 6052: the well-known prefix retains its embedded IPv4 exclusions.
   denied6.addSubnet(`64:ff9b::${address}`, 96 + prefix, 'ipv6');
 }
 const global6 = new BlockList();
@@ -29,7 +26,6 @@ for (const [address, prefix] of [
 export function isPublicAddress(address) {
   const family = isIP(address);
   if (family === 4) return !denied4.check(address, 'ipv4');
-  // This also rejects mapped IPv4, link local, ULA, and unspecified addresses.
   return family === 6 && global6.check(address, 'ipv6')
     && !denied6.check(address, 'ipv6');
 }
@@ -61,7 +57,6 @@ async function withAbort(promise, signal) {
   return new Promise((resolve, reject) => {
     const onAbort = () => reject(abortError(signal));
     signal.addEventListener('abort', onAbort, { once: true });
-    // Attach both handlers even if abort wins, so later DNS rejection is consumed.
     promise.then(resolve, reject).finally(() => {
       signal.removeEventListener('abort', onAbort);
     }).catch(() => {});
@@ -121,7 +116,6 @@ function createHttpPreparer({ allowLoopback = false, lookup = dnsLookup } = {}) 
           autoSelectFamily: true,
           maxHeaderSize: 16384,
           signal,
-          // The TLS hostname remains the original host. DNS is not repeated.
           lookup: (_name, options, callback) => {
             if (typeof options === 'function') {
               callback = options;

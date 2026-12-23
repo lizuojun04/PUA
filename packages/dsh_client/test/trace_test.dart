@@ -5,7 +5,6 @@ import 'support/fixtures.dart';
 
 List<DshEvent> follow(String fixture) => loadJsonl(fixture).map((v) => parseFollowFrame('s', v)).toList();
 
-/// Durable events of a fixture in seq order (snapshots included, resyncs merged).
 List<SessionLogEvent> durable(String fixture) {
   final bySeq = <int, SessionLogEvent>{};
   for (final event in follow(fixture)) {
@@ -49,7 +48,6 @@ void main() {
       expect(trace.spans.map((s) => s.kind), [TraceKind.model, TraceKind.approval, TraceKind.tool, TraceKind.model]);
       final [first, approval, tool, reply] = trace.spans;
 
-      // Step 1 starts at step/start (61 ms after turn/start), ends at its message.
       expect(at(first.start), 61);
       expect(ms(first.duration), 1538);
       expect(first.toolCalls, 1);
@@ -60,7 +58,6 @@ void main() {
       expect(first.ttft! < first.duration!, isTrue);
       expect(first.decoding, isNotNull);
 
-      // The wait for the answer is its own span; the command runs after it.
       expect(approval.waiting, isTrue);
       expect(approval.toolName, 'bash');
       expect(approval.outcome, ApprovalOutcome.allowedOnce);
@@ -91,25 +88,21 @@ void main() {
     test('while it runs, the open span is what the turn waits on', () {
       List<TurnTrace> upTo(int seq) => traceTurns(events.where((e) => e.seq <= seq));
 
-      // step/start of step 1, no message yet: the model is being asked.
       var trace = upTo(12).single;
       expect(trace.running, isTrue);
       expect(trace.current!.kind, TraceKind.model);
       expect(trace.current!.open, isTrue);
       expect(at(trace.current!.start), 61);
 
-      // Approval asked, not answered.
       trace = upTo(20).single;
       expect(trace.current!.kind, TraceKind.approval);
       expect(trace.current!.toolName, 'bash');
       expect(trace.spans.where((s) => s.kind == TraceKind.tool), isEmpty, reason: 'the command has not started');
 
-      // Answered: the command runs from the answer on.
       trace = upTo(21).single;
       expect(trace.current!.kind, TraceKind.tool);
       expect(trace.current!.start, trace.spans.firstWhere((s) => s.kind == TraceKind.approval).end);
 
-      // Between the result and the next step/start: still asking the model.
       trace = upTo(23).single;
       expect(trace.current!.kind, TraceKind.model);
     });

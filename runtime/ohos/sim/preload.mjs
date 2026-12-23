@@ -1,4 +1,3 @@
-// Test-only constraints. This is instrumentation, not an OS security boundary.
 import cp from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -16,7 +15,6 @@ const write = fs.writeSync;
 function diagnosticStack(error) {
   return error.stack.split('\n').map((line, index) => {
     if (index === 0) return line;
-    // V8 embeds data-URL source and eval origins in frame names.
     const frame = /\(?((?:file:\/\/\/|node:|\/)[^()\r\n]*?):(\d+):(\d+)\)?$/u.exec(line);
     if (!frame || line.includes('data:') || line.includes('eval at')) return '    at <dynamic source>';
     const source = frame[1].startsWith('file:') ? new URL(frame[1]).pathname : frame[1];
@@ -26,7 +24,6 @@ function diagnosticStack(error) {
 function failure(category, operation, code) {
   const error = Object.assign(new Error(`OHOS simulation denied ${operation}`), { code });
   error.stack = diagnosticStack(error);
-  // Never record command arguments, request URLs, environment or headers.
   write(2, `[ohos-sim] ${JSON.stringify({ category, operation, stack: error.stack })}\n`);
   return error;
 }
@@ -39,7 +36,7 @@ cp.ChildProcess.prototype.spawn = function () {
 const dlopen = process.dlopen;
 process.dlopen = function (module, filename, flags) {
   let path;
-  try { path = fs.realpathSync(filename); } catch { /* Deny absent and non-whitelisted addons alike. */ }
+  try { path = fs.realpathSync(filename); } catch {  }
   if (!addons.has(path)) throw failure('dlopen', 'process.dlopen', 'ERR_OHOS_SIM_DLOPEN');
   return Reflect.apply(dlopen, this, arguments);
 };

@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-// Validates recorded bridge traffic (scripts/wire-capture.mjs) against schema/*.schema.json.
-//
-//   node scripts/validate-wire.mjs <capture.jsonl> [more.jsonl …] [--json]
-//
-// What is checked against what:
-//   GET  contributions 200        contributions.schema.json (root)
-//   GET  views/<pkg>/<id> 200     contributions.schema.json#/$defs/viewResponse (view → view.schema.json)
-//   POST invoke, accepted (200)   request: invoke.schema.json (root); response: #/$defs/response
-//   POST files/*/upload (200)    response: invoke.schema.json#/$defs/fileUploadResponse
-//   POST files/*/complete (200)  request/response: #/$defs/fileCompletion / fileCompletionResponse
-//   any route, JSON error body    contributions.schema.json#/$defs/error
-//   WS down (bridge → app)        stream.schema.json#/$defs/down
-//   WS up (app → bridge)          stream.schema.json#/$defs/up — tests send malformed frames on
-//                                 purpose, so up-frame mismatches are listed for review, not failed
-// Exit code 1 when a bridge-produced message does not match.
 import { readFileSync } from 'node:fs'
 import { SchemaSet } from '../lib/json-schema.js'
 

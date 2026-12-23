@@ -1,9 +1,3 @@
-// Goldens of 搜索设置: before typing (common words, recent searches), with
-// results (a synonym hit names its synonym), and with nothing found (问 AI),
-// light and dark; results again at 320 dp and at 2× text.
-//
-//   flutter test --update-goldens test/settings/search/settings_search_golden_test.dart
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
@@ -23,7 +17,6 @@ List<Override> _overrides() => [
   settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
 ];
 
-/// Types [query], then puts the keyboard away as the search key would.
 Future<void> Function(WidgetTester) _search(String query) => (tester) async {
   await tester.enterText(find.byType(TextField), query);
   await tester.pump();

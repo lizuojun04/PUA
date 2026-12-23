@@ -1,8 +1,3 @@
-// The drawer's own organisation: how the list is cut into blocks, the
-// per-host folder store, pending requests, unread and creation times.
-//
-//   flutter test test/drawer/drawer_state_test.dart
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -16,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-final _now = DateTime(2026, 10, 24, 15); // a Saturday
+final _now = DateTime(2026, 10, 24, 15);
 
 SessionSummary _s(String id, DateTime at, {bool running = false, String? parent}) => SessionSummary(
   sessionId: id,
@@ -117,7 +112,6 @@ void main() {
       expect(_ids(pinned), ['e']);
       final folders = blocks.whereType<FolderBlock>().toList();
       expect(folders.map((f) => f.folder.id), ['f1', 'f2']);
-      // Pinned members first, then by the sort key.
       expect(_ids(folders[0]), ['d', 'b']);
       expect(folders[1].items, isEmpty);
     });
@@ -139,7 +133,6 @@ void main() {
         loaded: true,
         folders: [
           DrawerFolder(id: 'f1', name: 'First', sessionIds: ['a', 'b', 'c']),
-          // As folderOf specifies, the last assignment owns a duplicate.
           DrawerFolder(id: 'f2', name: 'Second', sessionIds: ['d', 'c']),
           DrawerFolder(id: 'f3', name: 'Empty', sessionIds: ['missing']),
         ],
@@ -175,7 +168,6 @@ void main() {
         created: {'a': _now.subtract(const Duration(days: 30)), 'e': _now.subtract(const Duration(minutes: 2))},
       );
       final order = [for (final b in blocks) ..._ids(b)];
-      // e (made 2 min ago) before b (no time yet: its activity, 5 min ago).
       expect(order, ['e', 'b', 'c', 'd', 'a']);
       expect((blocks.first as DayBlock).day, SessionDay.today);
       expect((blocks.last as DayBlock).day, SessionDay.earlier);
@@ -228,7 +220,6 @@ void main() {
 
       final removed = await view.deleteFolder(work);
       expect(c.read(drawerViewProvider).folders.map((f) => f.id), [read]);
-      // Filed elsewhere meanwhile: stays there.
       await view.moveSessions(['a'], read);
       await view.restoreFolder(removed!.$1, removed.$2);
       state = c.read(drawerViewProvider);
@@ -242,7 +233,6 @@ void main() {
       expect(stored.folders.map((f) => f.name), ['工作', '阅读']);
       expect(stored.byId(read)!.emoji, '📚');
 
-      // Another host starts empty; coming back finds the folders again.
       c.read(activeHostProvider.notifier).select(const HostRef.ssh('pc'));
       await c.read(drawerViewProvider.notifier).ready();
       expect(c.read(drawerViewProvider).folders, isEmpty);
@@ -319,7 +309,6 @@ void main() {
       pending.add(question);
       events.add(question);
       await Future<void>.delayed(const Duration(milliseconds: 40));
-      // Approval outranks the plan review.
       expect(c.read(pendingInteractionsProvider), {'root': PendingKind.approval});
 
       pending.remove(approval);
@@ -373,12 +362,10 @@ void main() {
       expect(c.read(drawerSeenProvider).baseline, isNotNull);
       expect(c.read(unreadSessionIdsProvider), isEmpty);
 
-      // b answers while nobody looks.
       sessions.set([_s('a', t0), _s('b', t0.add(const Duration(minutes: 9)))]);
       await _settle();
       expect(c.read(unreadSessionIdsProvider), {'b'});
 
-      // Open b: not unread; leave it for a: still seen.
       c.read(currentSessionProvider.notifier).select('b');
       await _settle();
       expect(c.read(unreadSessionIdsProvider), isEmpty);
@@ -386,7 +373,6 @@ void main() {
       await _settle();
       expect(c.read(unreadSessionIdsProvider), isEmpty);
 
-      // A running turn is not unread; once it ends it is.
       sessions.set([_s('a', t0), _s('b', t0.add(const Duration(minutes: 12)), running: true)]);
       await _settle();
       expect(c.read(unreadSessionIdsProvider), isEmpty);
@@ -500,7 +486,6 @@ void main() {
       expect(asked.length, 4);
       expect(peak, lessThanOrEqualTo(SessionCreatedController.parallel));
       expect(c.read(sessionCreatedProvider).keys.toSet(), {'a', 'b', 'c'});
-      // A failure isn't retried in this run.
       created.ensure(['bad']);
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(asked.where((id) => id == 'bad'), hasLength(1));

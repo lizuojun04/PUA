@@ -1,12 +1,8 @@
-// Only fixed categories, allowlisted codes and bounded numbers cross this boundary.
-// Never forward Error.message/stack, protocol payloads, command text or credentials.
 import { StringDecoder } from 'node:string_decoder';
 
 export const diagnosticLimits = Object.freeze({
   stderrLineBytes: 4096, stderrLines: 64, stderrBytes: 32 * 1024,
   hostTailLines: 64, hostTailBytes: 16 * 1024, logBytes: 256 * 1024,
-  // A host drain can contain 512 escaped 16 KiB log lines. This is a transport
-  // decoding bound, not a permission to retain or report those raw lines.
   hostJsonLineBytes: 64 * 1024 * 1024, rounds: 16,
 });
 const scenarios = new Set(['deny','identity','osrelease','apkpath','pipeline','full',
@@ -50,8 +46,6 @@ export function diagnosticError(kind) {
   return error;
 }
 
-// Bound bytes before decoding; an oversized line is discarded in its entirety.
-// A partial line is private until newline/EOF. Snapshots expose only its size.
 export class BoundedLineDecoder {
   #decoder = new StringDecoder('utf8');
   #text = ''; #bytes = 0; #oversized = false; #ended = false;
@@ -213,7 +207,6 @@ export function createGuestDiagnostics({ writeLog = () => {} } = {}) {
       },
       close(code, reason) {
         const bytes = Buffer.isBuffer(reason) ? reason : typeof reason === 'string' ? Buffer.from(reason) : null;
-        // No arbitrary reason text is retained, even when it resembles a token/code.
         const category = bytes?.length === 0 ? 'empty' : bytes && bytes.length <= 80
           ? closeReasons.get(bytes.toString('utf8')) ?? 'withheld' : 'withheld';
         const record = emit('mux-close', { code: integer(code, 0, 65535), reason: category,
@@ -306,8 +299,6 @@ export function createGuestDiagnostics({ writeLog = () => {} } = {}) {
   });
 }
 
-// This same binding is exercised with an EventEmitter in the offline tests.
-// It owns neither a connection nor cleanup; callers mark intentional termination.
 export function observeMux(socket, round, { onFrame, onFailure }) {
   const reject = error => { if (error) onFailure(error); };
   socket.on('error', error => reject(round.transportError(error)));

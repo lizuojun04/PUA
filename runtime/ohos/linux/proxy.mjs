@@ -1,8 +1,6 @@
 import { createRequire } from 'node:module';
 import { isIP } from 'node:net';
 
-// Use the existing active-policy/parent-environment contract, not a second
-// process-wide proxy owner. This policy belongs only to LinuxControl jobs.
 const requireProcess = createRequire(new URL('../process/runtime.mjs', import.meta.url));
 const { scrubbedParentEnv } = requireProcess('@deepseek-ai/dsh-subprocess');
 const names = ['http_proxy', 'HTTP_PROXY', 'https_proxy', 'HTTPS_PROXY',
@@ -21,7 +19,6 @@ function parentProxy() {
 function noProxy(...values) {
   const entries = values.flatMap(value => typeof value === 'string' ? value.split(/[,\s]+/) : [])
     .map(value => value.trim()).filter(Boolean);
-  // Python's client, among others, treats the whole value '*' specially.
   if (entries.includes('*')) return '*';
   return [...new Set([...entries, ...bypass])].join(',');
 }
@@ -33,8 +30,6 @@ function guestAddress(url) {
       ((host === 'localhost' || ipv4Loopback) && url.protocol === 'https:')) {
     throw failure('ERR_OHOS_LINUX_PROXY_ADDRESS');
   }
-  // TinyEMU's actual IPv4 slirp host alias connects to host 127.0.0.1 with
-  // the same port. It cannot preserve an arbitrary 127.x binding or TLS name.
   if (host === 'localhost' || host === '127.0.0.1') url.hostname = '10.0.2.2';
   return url.href;
 }
@@ -50,8 +45,6 @@ function inheritedAddress(value) {
   if (!nonempty(value)) return value;
   let url;
   try { url = new URL(value); } catch { return value; }
-  // Existing inherited schemes/errors belong to their existing tool contract.
-  // Only an HTTP(S) App endpoint has the explicit host-to-guest address rule.
   if (!['http:', 'https:'].includes(url.protocol)) return value;
   return guestAddress(url);
 }
@@ -72,14 +65,11 @@ function normalize(value) {
   return Object.freeze({ mode: 'manual', httpProxy, httpsProxy, noProxy: noProxy(value.noProxy) });
 }
 
-/** A routed command inherits the App's own proxy variables through its shell.
- * Those copies are not deliberate settings: drop them so this policy decides. */
 export function withoutInheritedProxy(env) {
   const parent = scrubbedParentEnv();
   return Object.fromEntries(Object.entries(env).filter(([key, value]) => !names.includes(key) || value !== parent[key]));
 }
 
-/** In-memory configuration only. No persistence, dispatcher mutation or I/O. */
 export class LinuxProxyPolicy {
   #configuration = Object.freeze({ mode: 'inherit' });
   #revision = 0;
@@ -103,8 +93,6 @@ export class LinuxProxyPolicy {
       throw failure('ERR_OHOS_LINUX_PROXY_ENV_CONFLICT');
     }
     const environment = { ...explicit };
-    // Publish all aliases, including undefined removals, so backend inheritance
-    // cannot reintroduce an old fallback after this per-request snapshot.
     const proxy = Object.fromEntries(names.map(key => [key, undefined]));
     if (value.mode === 'manual') {
       proxy.http_proxy = proxy.HTTP_PROXY = value.httpProxy;
@@ -116,8 +104,6 @@ export class LinuxProxyPolicy {
       for (const key of names.slice(0, 6)) {
         if (!Object.hasOwn(explicit, key)) proxy[key] = inheritedAddress(proxy[key]);
       }
-      // Deliberate caller values retain their existing precedence and address
-      // realm. They are not silently reinterpreted as an App loopback endpoint.
       for (const key of names) if (Object.hasOwn(explicit, key)) proxy[key] = explicit[key];
       proxy.no_proxy = proxy.NO_PROXY = noProxy(inherited.no_proxy, inherited.NO_PROXY, explicit.no_proxy, explicit.NO_PROXY);
     }

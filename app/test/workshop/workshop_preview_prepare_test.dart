@@ -27,8 +27,6 @@ Map<String, Object?> _pet(int width, {bool alternate = false}) => {
   ...workshopPet(),
   'canvas': {'w': 513, 'h': 16}, 'contentBox': {'x': 0, 'y': 0, 'w': 513, 'h': 16},
   'animations': {
-    // Insert the larger alternative first to distinguish map order from the
-    // states.idle primary selection. The first main frame is cell 1, not 0.
     if (alternate) 'bonus': {'sheet': 'bonus.png', 'frameW': 513, 'frameH': 1, 'cols': 1,
       'box': {'x': 0, 'y': 0, 'w': 513, 'h': 1}, 'frames': [{'i': 0, 'ms': 200}]},
     'main': {'sheet': 'idle.png', 'frameW': width, 'frameH': 1, 'cols': 2,

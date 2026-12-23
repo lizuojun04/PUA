@@ -1,6 +1,3 @@
-// The drawer's status filters (全部 / 运行中 / 待确认 /
-// 未读) as quiet capsules, and the list's options key.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,16 +13,11 @@ import '../../common/read_list_status.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-/// One row of filter capsules, the first one's edge on the drawer's 10 line.
-/// Scrolls sideways when a large text size needs it. Hidden while the list is
-/// empty and nothing is filtered.
 class DrawerFilterBar extends ConsumerWidget {
   const DrawerFilterBar({super.key});
 
-  /// Gap between capsules on mobile.
   static const gap = 8.0;
 
-  /// Compact gap on desktop so all four filters fit cleanly inside a 256px sidebar.
   static const desktopGap = 4.0;
 
   @override
@@ -50,8 +42,6 @@ class DrawerFilterBar extends ConsumerWidget {
     };
     final theme = Theme.of(context);
     final spacing = desktop ? desktopGap : gap;
-    // On the drawer's glass the chips' opaque canvas would hide their faint
-    // fill (the capsule clears it only in dark mode).
     return Theme(
       data: theme.copyWith(canvasColor: Colors.transparent),
       child: HorizontalEdgeFade(
@@ -90,7 +80,6 @@ class DrawerFilterBar extends ConsumerWidget {
   }
 }
 
-/// Compact frosted filter capsule sized so all four filters fit inside the 256px desktop sidebar.
 class _DesktopFilterChip extends StatelessWidget {
   const _DesktopFilterChip({super.key, required this.label, required this.selected, required this.onSelected});
 
@@ -146,14 +135,11 @@ class _DesktopFilterChip extends StatelessWidget {
   }
 }
 
-/// 「对话列表」 options: a round key at the end of the workspace row, its
-/// visible circle ending on the 10 line.
 class DrawerViewButton extends StatelessWidget {
   const DrawerViewButton({super.key, required this.onTap});
 
   final VoidCallback onTap;
 
-  /// Visible circle and tap target (the workspace row's height).
   static const size = 36.0;
 
   @override

@@ -1,5 +1,3 @@
-// Runs the plugin against the plugin-kit test host (the bridge's own manifest
-// and effect code), so these are the answers the app would get.
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -51,7 +49,6 @@ test('译成英文: clipboard into a translation request, never sent', async () 
   assert.deepEqual(long.issues, [])
 })
 
-/** A fake DSH llm service streaming `reply` (or failing), as prepareCall/stream do. */
 function fakeModel(reply, { fail = false, delayMs = 0 } = {}) {
   const calls = []
   const llm = {
@@ -101,7 +98,6 @@ test('a failed or cancelled translation settles void and inserts nothing', async
 })
 
 test('the bridge drops context the manifest did not ask for', async () => {
-  // draft is not in wants: the handler never sees it.
   const { effects } = await host().invoke('translate', { context: { draft: 'secret draft' } })
   assert.deepEqual(effects, [{ type: 'toast', text: '剪贴板里没有文字' }])
 })

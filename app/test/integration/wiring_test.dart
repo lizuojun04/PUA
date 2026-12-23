@@ -1,14 +1,3 @@
-// How the feature pages hook into the shell. The drawer folds DS Bot's
-// conversations into one row and offers one 「分享」; the session detail bar
-// has the terminal key (mirroring back);
-// a subagent tool row opens that child; a one-shot child gets the read-only
-// bar instead of the composer; a lapsed ChatGPT / Claude sign-in reads as such
-// with 「重新登录」; delivered files have one 「分享」 (the share panel); the
-// empty chat names its workspace. Goldens in light and
-// dark:
-//
-//   flutter test --update-goldens test/integration
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui/share/share_panel.dart';
 import 'package:dsh_app/state/artifacts.dart';
@@ -45,7 +34,6 @@ import '../chat/support/sample_chat.dart';
 import '../shell/golden_harness.dart'
     show FakeCurrentSession, FakeRuntime, FakeSessions, goldenBoth, runningStatus, sampleSessions;
 
-// ── DS Bot fakes ──────────────────────────────────────────────────────────────
 
 class _ReadyBot extends DsBotController {
   @override
@@ -61,7 +49,6 @@ class _Inbox extends DsBotInboxController {
   DsBotInbox build() => initial;
 }
 
-/// The drawer over a stand-in chat, with s3 and s5 belonging to DS Bot.
 List<Override> _drawerOverrides({int unread = 3, Set<String>? owned, bool installed = true}) => [
   localRuntimeProvider.overrideWith(() => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus))),
   sessionsProvider.overrideWith(() => FakeSessions(sampleSessions())),
@@ -80,7 +67,6 @@ class _Chat extends StatelessWidget {
 
 Widget _drawer() => HomeShell(chatBuilder: (_) => const _Chat(), initiallyOpen: true);
 
-// ── Session detail fakes ──────────────────────────────────────────────────────
 
 class _Panels extends SessionPanelsController {
   _Panels(super.sessionId);
@@ -89,7 +75,6 @@ class _Panels extends SessionPanelsController {
   SessionPanels build() => SessionPanels.empty;
 }
 
-// ── Chat fixtures ─────────────────────────────────────────────────────────────
 
 ChatState _parentChat() => ChatState(
   loading: false,
@@ -165,7 +150,6 @@ void main() {
         ),
         Subscription.chatgpt,
       );
-      // Other providers' OAuth and ordinary failures are not a sign-in.
       expect(lapsedSubscription(_lapsed('github-copilot').failure), isNull);
       expect(lapsedSubscription(_lapsed('openai-siwc').failure), isNull);
       expect(lapsedSubscription(const LlmFailure(message: 'HTTP 429 Too Many Requests', code: 'RATE_LIMIT')), isNull);
@@ -175,7 +159,6 @@ void main() {
     test('subagent tool calls name the child they talk to', () {
       expect(subagentIdOf(tool('c1', 'subagent', {'description': 'x'}, result: 'started subagent child-7')), 'child-7');
       expect(subagentIdOf(tool('c2', 'send_message', {'agent_id': 'child-8', 'message': 'hi'})), 'child-8');
-      // Still streaming / no answer yet, and other tools.
       expect(subagentIdOf(tool('c3', 'subagent', {'description': 'x'}, status: ToolStatus.running)), isNull);
       expect(subagentIdOf(tool('c4', 'bash', {'command': 'ls'})), isNull);
     });
@@ -188,13 +171,11 @@ void main() {
       await pumpFrames(tester, 6);
       final drawer = find.byType(SessionsDrawer);
       expect(find.descendant(of: drawer, matching: find.text('DS Bot')), findsOneWidget);
-      // s3, s5 are the Bots'; the rest stay listed.
       expect(find.text('解释 proot 的 link2symlink'), findsNothing);
       expect(find.text('写一个解析 tar.xz 的 Kotlin 工具'), findsNothing);
       expect(find.text('给设置页加深色模式'), findsOneWidget);
       expect(find.descendant(of: find.byType(DsBotDrawerRow), matching: find.text('3')), findsOneWidget);
 
-      // On the drawer's grid: glyph on the 20 text line, a 44 row.
       final drawerLeft = tester.getRect(drawer).left;
       final row = tester.getRect(find.byType(DsBotDrawerRow));
       expect(row.height, 44);
@@ -271,7 +252,6 @@ void main() {
       expect(find.descendant(of: tabs, matching: find.text('子代理')), findsOneWidget);
       expect(track.right - thumb.right, moreOrLessEquals(SegmentedPill.inset));
       expect(thumb.top - track.top, moreOrLessEquals(SegmentedPill.inset));
-      // The label sits in the middle of its thumb, with room on both sides.
       final label = tester.getRect(find.descendant(of: tabs, matching: find.text('子代理')));
       expect(label.left - thumb.left, moreOrLessEquals(thumb.right - label.right, epsilon: 0.5));
       expect(label.left - thumb.left, greaterThanOrEqualTo(6));
@@ -296,7 +276,6 @@ void main() {
       final bar = tester.getRect(find.byType(ReadOnlyBar));
       expect(bar.height, ReadOnlyBar.height);
 
-      // The composer of a continuable conversation sits in the same place.
       await tester.pumpWidget(const SizedBox());
       await _pumpChat(tester, parentId);
       final composer = tester.getRect(find.byType(Composer));
@@ -316,7 +295,6 @@ void main() {
       );
       expect(find.text('在「dsh-app」中'), findsOneWidget);
       final chip = find.ancestor(of: find.text('在「dsh-app」中'), matching: find.byType(InkWell));
-      // Centred under the greeting.
       final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
       expect(tester.getCenter(chip.first).dx, moreOrLessEquals(width / 2, epsilon: 0.5));
     });
@@ -333,7 +311,6 @@ void main() {
       await tester.pump();
       expect(find.text('ChatGPT 登录已失效'), findsOneWidget);
       expect(find.text('重新登录'), findsOneWidget);
-      // The key sits in the row's 24 lead line, vertically centred on it.
       final key = tester.getRect(find.widgetWithText(TextButton, '重新登录'));
       final glyph = tester.getRect(find.byIcon(AppIcons.noApiKey));
       expect(key.center.dy, moreOrLessEquals(glyph.center.dy, epsilon: 0.5));
@@ -381,7 +358,6 @@ void main() {
       final mode = brightness.name;
 
       testWidgets('all features, every group ($mode)', (tester) async {
-        // Tall enough for every group at once.
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(390, 3000);
         addTearDown(tester.view.reset);
@@ -402,8 +378,6 @@ void main() {
       });
 
       testWidgets('new chat in a workspace ($mode)', (tester) async {
-        // The greeting follows the clock: the afternoon, as in the chat
-        // goldens.
         chatClock = () => DateTime(2026, 10, 23, 15, 20);
         addTearDown(() => chatClock = DateTime.now);
         usePhoneView(tester);

@@ -1,5 +1,3 @@
-// Real 0.3 AgentModel, SessionData, LLM registry, Cordis and HTTP lifetime.
-// Owner admission/controller and model metadata timing are controlled; no model request.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';

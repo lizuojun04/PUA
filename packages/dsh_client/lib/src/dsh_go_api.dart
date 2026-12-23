@@ -1,30 +1,3 @@
-/// pua native plugins: the app's end of the bridge's `dshGo` service
-/// (docs/design/native-plugins-protocol.md, protocol v1).
-///
-/// * `GET  /pua/v1/contributions`: every enabled plugin's native
-///   contributions ([DshGoContributions]), asked with the app's capabilities
-///   ([DshGoCaps]); `ETag` / `If-None-Match` make a re-read cheap.
-/// * `GET  /pua/v1/capabilities`: protocol major and implemented route
-///   families ([DshGoBridgeCapabilities]), independent of resource availability.
-/// * `GET  /pua/v1/views/<pkg>/<id>`: one panel's view, initial data and
-///   data revision ([DshGoView]).
-/// * `WS   /pua/v1/stream`: one socket per Host, subscriptions by
-///   `{pkg, id, scope}` ([DshGoStream]). The stream keeps each subscription's
-///   data model (JSON Merge Patch on `base` → `rev`), so a subscriber only
-///   ever sees whole snapshots. It closes 60 s after the app goes to the
-///   background and comes back with every subscription's `rev` (catch-up).
-/// * `POST /pua/v1/invoke`: a tap → the plugin's effects
-///   ([DshGoInvokeResult]). Effects are data here; the app keeps its own
-///   whitelist and runs them only within 3 s of the tap.
-///
-/// v1.2 adds optional capabilities (§11): `features` in the caps and in
-/// `hello`, declared media / micro / overlays per plugin, a small `micro`
-/// channel on the stream and `cap.event` upward. Nothing of it is sent unless
-/// the app lists features.
-///
-/// Within a supported protocol major, unknown fields are ignored and malformed
-/// contribution entries dropped. The routes are HTTP pages, so over the relay
-/// tunnel none of this exists ([DshGoApi.canReachDshGo]).
 library;
 
 import 'dart:async';
@@ -38,7 +11,6 @@ import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
 
-/// Protocol major version the app speaks.
 const dshGoProtocol = 1;
 
 const dshGoCapabilitiesPath = '/pua/v1/capabilities';
@@ -52,16 +24,13 @@ String _pickedFilePath(String request, String operation) {
   return '/pua/v1/files/$request/$operation';
 }
 
-/// Surface names: the keys of `contributes`, and (for invoke) `panel`.
 abstract final class DshGoSurfaces {
   static const composerActions = 'composer.actions';
   static const messageActions = 'message.actions';
   static const composerStrip = 'composer.strip';
 
-  /// The `contributes` key and the `surfaces` capability.
   static const panels = 'panels';
 
-  /// The invoke `surface` of a tap inside a panel.
   static const panel = 'panel';
 
   static const v1 = [composerActions, messageActions, composerStrip, panels];
@@ -70,30 +39,19 @@ abstract final class DshGoSurfaces {
   static const sessionActions = 'session.actions';
   static const turnNote = 'turn.note';
 
-  /// What an app that draws the newer places says in [DshGoCaps.surfaces]. A bridge moves a panel
-  /// that asked only for [DshGoPanel.pluginPage] somewhere else for an app that doesn't list it.
   static const all = [...v1, composerTools, sessionActions, turnNote, DshGoPanel.pluginPage];
 }
 
-// -----------------------------------------------------------------------------
-// Capabilities and scope
-// -----------------------------------------------------------------------------
 
-/// Implemented route families, not permission to act on a resource. Session
-/// deletion, recall and signals still require their own fresh capability checks.
 class DshGoBridgeCapabilities {
   const DshGoBridgeCapabilities({required this.v, required this.bridge, required this.capabilities});
 
   final int v;
 
-  /// Implementation version for diagnostics; [v] determines protocol support.
   final String bridge;
   final Set<String> capabilities;
 }
 
-/// What the app can draw (§3.1 能力参数): sent as query parameters with every
-/// read so a plugin can leave out what this app would only draw as a
-/// placeholder.
 class DshGoCaps {
   const DshGoCaps({
     this.versions = const [dshGoProtocol],
@@ -106,16 +64,12 @@ class DshGoCaps {
 
   final List<int> versions;
 
-  /// App version `x.y.z`, compared with a plugin's `minApp`.
   final String? app;
 
-  /// BCP 47 (`zh-CN`, `en`): the bridge picks plugin texts with it.
   final String? locale;
   final List<String> surfaces;
   final List<String> components;
 
-  /// v1.2 capabilities this app supports right now ([dshGoFeatures]); empty
-  /// sends nothing, which is the v1.1 request.
   final List<String> features;
 
   Map<String, String> get query => {
@@ -142,7 +96,6 @@ class DshGoCaps {
       Object.hash(app, locale, versions.join(','), surfaces.join(','), components.join(','), features.join(','));
 }
 
-/// Where a tap or a subscription belongs (§3.1): ids only.
 class DshGoScope {
   const DshGoScope({this.sessionId, this.turnId, this.messageId, this.callId});
 
@@ -153,7 +106,6 @@ class DshGoScope {
   final String? messageId;
   final String? callId;
 
-  /// Normalised: empty values dropped, keys in name order.
   Map<String, String> toJson() => {
     if (callId case final v? when v.isNotEmpty) 'callId': v,
     if (messageId case final v? when v.isNotEmpty) 'messageId': v,
@@ -176,12 +128,7 @@ class DshGoScope {
   String toString() => 'DshGoScope(${jsonEncode(toJson())})';
 }
 
-// -----------------------------------------------------------------------------
-// Contributions
-// -----------------------------------------------------------------------------
 
-/// A problem the bridge found (§3.3): `path` is a JSON Pointer from the
-/// plugin's `package.json` root (`/runtime/<id>` for runtime problems).
 class DshGoIssue {
   const DshGoIssue({required this.path, required this.code, this.severity = 'warn', this.message = '', this.count});
 
@@ -200,16 +147,12 @@ class DshGoIssue {
 
   final String path;
 
-  /// `too-long`, `no-handler`, `violation` … (§3.3).
   final String code;
 
-  /// `error` (dropped) or `warn` (kept).
   final String severity;
 
-  /// For developers, in English; the app shows its own text for [code].
   final String message;
 
-  /// Violations so far (`violation`).
   final int? count;
 
   bool get isError => severity == 'error';
@@ -229,7 +172,6 @@ List<JsonMap> _effects(Object? value) => [
   if (asMap(value) case final one?) one else for (final item in asListOrEmpty(value)) ?asMap(item),
 ];
 
-/// A button a plugin adds (`composer.actions`, `message.actions`).
 class DshGoAction {
   const DshGoAction({
     required this.id,
@@ -259,17 +201,13 @@ class DshGoAction {
   final String label;
   final String? icon;
 
-  /// Static effects: the app runs these itself and never invokes.
   final List<JsonMap> effects;
 
-  /// v1.2: capabilities the app must support for this button to show.
   final List<String> requires;
 
-  /// Has a static effect or a handler on the Host.
   final bool ready;
 }
 
-/// A status line above the composer (`composer.strip`).
 class DshGoStrip {
   const DshGoStrip({
     required this.id,
@@ -300,21 +238,16 @@ class DshGoStrip {
   final String id;
   final String? icon;
 
-  /// Shown until the plugin pushes data.
   final String? text;
 
-  /// The plugin's panel a tap opens.
   final String? panel;
   final bool ready;
 
-  /// A tap does something (opens [panel], or invokes).
   final bool tappable;
 
-  /// The plugin pushes data: subscribe.
   final bool live;
 }
 
-/// A native panel (`panels`).
 class DshGoPanel {
   const DshGoPanel({
     required this.id,
@@ -352,10 +285,8 @@ class DshGoPanel {
   static const features = 'features';
   static const chatPanel = 'chat.panel';
 
-  /// The plugin's own detail page, under its settings.
   static const pluginPage = 'plugin';
 
-  /// How it opens: a pushed page, or a sheet over what the person was doing.
   static const page = 'page';
   static const sheet = 'sheet';
 
@@ -367,14 +298,11 @@ class DshGoPanel {
   final List<String> placement;
   final bool ready;
 
-  /// The plugin pushes data: subscribe after the view.
   final bool live;
 
-  /// v1.2: the plugin's micro channel shown as one caption line under the view.
   final String? micro;
 }
 
-/// One plugin's native part as the bridge read it.
 class DshGoPlugin {
   const DshGoPlugin({
     required this.pkg,
@@ -436,23 +364,17 @@ class DshGoPlugin {
   final String pkg;
   final String? version;
 
-  /// Display name in the app's locale; the package name when null.
   final String? title;
   final String? icon;
 
-  /// `draft`, `clipboard`, `message` (§1.4).
   final Set<String> wants;
 
-  /// `ok`, `degraded`, `unsupported`, `needs-app`, `invalid`.
   final String state;
 
-  /// The ＋ panel's tools, the conversation's actions, and the ready per-turn notes' ids.
   final List<DshGoAction> composerTools;
   final List<DshGoAction> sessionActions;
   final List<String> turnNotes;
 
-  /// [state] is `ok`: the native part shows. Otherwise the contributions are
-  /// empty and the app falls back to the web.
   final bool native;
   final List<DshGoAction> composerActions;
   final List<DshGoAction> messageActions;
@@ -460,15 +382,12 @@ class DshGoPlugin {
   final List<DshGoPanel> panels;
   final List<DshGoIssue> issues;
 
-  /// v1.2 declarations (empty for v1.1 plugins): the capabilities, and the
-  /// ids of its media, micro channels and overlays.
   final Set<String> capabilities;
   final List<String> media;
   final List<String> micro;
   final List<DshGoOverlay> overlays;
 }
 
-/// The Host's native contributions.
 class DshGoContributions {
   const DshGoContributions({
     this.v = dshGoProtocol,
@@ -495,23 +414,16 @@ class DshGoContributions {
 
   final int v;
 
-  /// The bridge implementation version, for diagnostics rather than protocol comparison.
   final String? bridge;
 
-  /// Content hash: the `ETag`. Unchanged for the same answer.
   final String? rev;
   final String? bootRev;
 
-  /// The limits table (§7), machine-readable.
   final JsonMap limits;
   final List<DshGoPlugin> plugins;
 }
 
-// -----------------------------------------------------------------------------
-// Views and taps
-// -----------------------------------------------------------------------------
 
-/// A panel's view tree, initial data and data revision (§4.2).
 class DshGoView {
   const DshGoView({
     required this.pkg,
@@ -546,18 +458,14 @@ class DshGoView {
   final Object? view;
   final Object? data;
 
-  /// Version of [data]; null while there is none.
   final String? rev;
 
-  /// More data follows on the stream: subscribe with [rev].
   final bool live;
   final List<DshGoIssue> issues;
 
-  /// The view's size (the bridge's count, else the body's).
   final int bytes;
 }
 
-/// One tap sent to a plugin (§4.4).
 class DshGoInvocation {
   const DshGoInvocation({
     required this.pkg,
@@ -576,34 +484,24 @@ class DshGoInvocation {
 
   final String pkg;
 
-  /// The contribution's id (the panel's id for a tap inside a panel).
   final String id;
 
-  /// `composer.actions`, `message.actions`, `composer.strip`, `panel`.
   final String surface;
 
-  /// A panel control's action name.
   final String? action;
 
-  /// A panel control's value (a choice, `{confirmed}`, the button's args).
   final Object? value;
   final DshGoScope scope;
 
-  /// `context.draft` (`wants: draft`, composer taps only).
   final String? draft;
 
-  /// `context.clipboard` (`wants: clipboard`, composer taps only).
   final String? clipboard;
 
-  /// `context.message` (`wants: message`, message-menu taps only).
   final String? message;
   final String? locale;
 
-  /// The stream connection (`welcome.conn`) a deferred result comes back on
-  /// (v1.1).
   final String? stream;
 
-  /// v1.3: direct tap/submit only, never throttled changes or callbacks.
   final bool? userGesture;
 
   Map<String, Object?> toJson() {
@@ -624,7 +522,6 @@ class DshGoInvocation {
   }
 }
 
-/// A deferred result (v1.1, §4.7): the plugin will answer on the stream.
 class DshGoPending {
   const DshGoPending({required this.id, this.label, this.timeout = const Duration(seconds: 30)});
 
@@ -642,13 +539,10 @@ class DshGoPending {
 
   final String id;
 
-  /// What the plugin is doing (≤ 16 characters), for the control.
   final String? label;
   final Duration timeout;
 }
 
-/// What a tap asks the app to do: effect objects, to be filtered by the
-/// app's whitelist — or, from a v1.1 bridge, a [pending] result to wait for.
 class DshGoInvokeResult {
   const DshGoInvokeResult({
     this.effects = const [],
@@ -669,27 +563,17 @@ class DshGoInvokeResult {
 
   final List<JsonMap> effects;
 
-  /// The plugin answers later, on the stream (v1.1).
   final DshGoPending? pending;
 
-  /// Effects the bridge dropped.
   final List<DshGoIssue> issues;
 
-  /// Round trip of the call.
   final Duration elapsed;
 }
 
-// -----------------------------------------------------------------------------
-// Calls
-// -----------------------------------------------------------------------------
 
 extension DshGoApi on DshClient {
-  /// The bridge's routes are reachable over this carrier (HTTP, SSH tunnel).
   bool get canReachDshGo => carrier is DshHttpCarrier;
 
-  /// Null means the Host has no negotiation endpoint (legacy/unknown), not
-  /// that every bridge route is absent. An empty capabilities set is an
-  /// explicit declaration. No result is cached across bridge reloads.
   Future<DshGoBridgeCapabilities?> readDshGoBridgeCapabilities({Duration timeout = const Duration(seconds: 8)}) async {
     final response = await _dshGoConnection(dshGoCapabilitiesPath).get(dshGoCapabilitiesPath, timeout: timeout);
     if (response.statusCode == 404) {
@@ -711,11 +595,6 @@ extension DshGoApi on DshClient {
     );
   }
 
-  /// `GET /pua/v1/contributions`. Null for an explicitly missing route or
-  /// a legacy 404 with no advertised native-ui capability. Resource errors
-  /// propagate. Only an ambiguous 404 triggers negotiation; a successful read
-  /// does not add a round trip. With [previous] from an earlier successful read, asks
-  /// `If-None-Match` and returns [previous] itself when nothing changed (304).
   Future<DshGoContributions?> readDshGoContributions({
     DshGoCaps caps = const DshGoCaps(),
     DshGoContributions? previous,
@@ -747,7 +626,6 @@ extension DshGoApi on DshClient {
     return contributions;
   }
 
-  /// `GET /pua/v1/views/<pkg>/<id>`: a panel's view and initial data.
   Future<DshGoView> readDshGoView(
     String pkg,
     String id, {
@@ -765,8 +643,6 @@ extension DshGoApi on DshClient {
     return DshGoView.fromJson(json, pkg: pkg, id: id, bytes: response.body.length);
   }
 
-  /// `POST /pua/v1/invoke`. Throws [DshRemoteException] with the bridge's
-  /// code (`pua/timeout`, `pua/no-handler` …) when it refuses.
   Future<DshGoInvokeResult> invokeDshGo(
     DshGoInvocation invocation, {
     Duration timeout = const Duration(seconds: 8),
@@ -782,8 +658,6 @@ extension DshGoApi on DshClient {
     return DshGoInvokeResult.fromJson(json, elapsed: watch.elapsed);
   }
 
-  /// v1.3 selected-file snapshot. Reuses this Host's authenticated HTTP
-  /// carrier (including an SSH tunnel), with no redirects and a bounded reply.
   Future<void> uploadDshGoPickedFile(
     String request,
     Uint8List bytes, {
@@ -806,8 +680,6 @@ extension DshGoApi on DshClient {
     if (body?['v'] != 1 || asMap(body?['file']) == null) throw DshProtocolException('$path: invalid file receipt');
   }
 
-  /// Completes once; handles belong to the bridge and are never accepted
-  /// from the client as callback arguments. The reply only carries data/toast effects.
   Future<DshGoInvokeResult> completeDshGoFileSelection(
     String request, {
     required String stream,
@@ -832,11 +704,6 @@ extension DshGoApi on DshClient {
     return DshGoInvokeResult.fromJson(json, elapsed: watch.elapsed);
   }
 
-  /// The stream of this Host (not connected until something subscribes).
-  /// [locale] goes in `hello`: the same one the view reads use, so a
-  /// subscription joins the data source a view read started.
-  /// [features] (v1.2) go in `hello` too; the bridge answers with the ones
-  /// it shares ([DshGoStream.negotiatedFeatures]).
   DshGoStream openDshGoStream({String? locale, List<String> features = const []}) {
     final connection = _dshGoConnection(dshGoStreamPath);
     return DshGoStream(
@@ -846,11 +713,6 @@ extension DshGoApi on DshClient {
     );
   }
 
-  /// v1.2 `GET /pua/v1/media/<pkg>/<id>?lease=…&key=…`: a finite audio
-  /// clip the plugin made on the Host, read whole with a byte cap, no
-  /// redirects and one deadline ([DshConnection.getBounded]). Throws
-  /// [DshRemoteException] (`pua/<code>`) for an error answer and
-  /// [DshProtocolException] for anything but a supported audio type.
   Future<DshGoMedia> readDshGoMedia(
     String pkg,
     String id, {
@@ -884,8 +746,6 @@ extension DshGoApi on DshClient {
   }
 }
 
-/// `/pua/v1/views/<pkg>/<id>`: a scoped package takes two segments
-/// (`/views/@acme/usage-meter/usage`).
 String dshGoViewPath(String pkg, String id) {
   String segment(String s) => Uri.encodeComponent(s).replaceAll('%40', '@');
   return '$dshGoViewsPath/${pkg.split('/').map(segment).join('/')}/${segment(id)}';
@@ -918,33 +778,24 @@ DshRemoteException _dshGoHttpError(String path, DshHttpResponse response) {
   );
 }
 
-// -----------------------------------------------------------------------------
-// Stream
-// -----------------------------------------------------------------------------
 
-/// What one subscription sees.
 sealed class DshGoEvent {
   const DshGoEvent();
 }
 
-/// The whole data model now ([data] may be null: nothing yet), at [rev].
 final class DshGoData extends DshGoEvent {
   const DshGoData(this.data, this.rev, {this.bytes = 0});
 
   final Object? data;
   final String? rev;
 
-  /// Size of the frame that brought it.
   final int bytes;
 }
 
-/// The plugin's view changed: read it again (the subscription stays).
 final class DshGoStale extends DshGoEvent {
   const DshGoStale();
 }
 
-/// The bridge ended the subscription: `not-found` (plugin turned off),
-/// `degraded`, `not-native`, `limit`, `error`.
 final class DshGoEnded extends DshGoEvent {
   const DshGoEnded(this.reason, {this.code});
 
@@ -952,12 +803,10 @@ final class DshGoEnded extends DshGoEvent {
   final String? code;
 }
 
-/// How a deferred result ended (v1.1).
 sealed class DshGoOutcome {
   const DshGoOutcome();
 }
 
-/// The plugin's effects (only `insert`, `copy`, `toast`, `patch`).
 final class DshGoDone extends DshGoOutcome {
   const DshGoDone(this.effects, {this.issues = const []});
 
@@ -965,24 +814,18 @@ final class DshGoDone extends DshGoOutcome {
   final List<DshGoIssue> issues;
 }
 
-/// No result will come: `timeout`, `error`, `cancelled`, or (the app's own)
-/// `disconnected`.
 final class DshGoVoid extends DshGoOutcome {
   const DshGoVoid(this.reason);
 
   final String reason;
 }
 
-/// The socket under a [DshGoStream] (a `dart:io` WebSocket in the app; a
-/// fake in tests).
 abstract interface class DshGoSocket {
   factory DshGoSocket.io(WebSocket socket) = _IoSocket;
 
-  /// Text frames (other frames are ignored).
   Stream<Object?> get messages;
   void send(String text);
 
-  /// Closes with [code] (1000: going away on purpose).
   Future<void> close([int? code]);
 }
 
@@ -1001,23 +844,13 @@ class _IoSocket implements DshGoSocket {
   Future<void> close([int? code]) => _socket.close(code).catchError((Object _) => null);
 }
 
-// -----------------------------------------------------------------------------
-// v1.2 capabilities (§11): optional, only with features
-// -----------------------------------------------------------------------------
 
-/// The v1.2 capabilities: `audio` (a finite clip the plugin makes on the
-/// Host), `voice` (speech activity, detected in the app), `micro` (a small
-/// caption channel), `overlay` (one floating caption line).
-/// v1.3 adds `files` (a user-selected read-only content snapshot).
 const dshGoFeatures = {'audio', 'voice', 'micro', 'overlay', 'files'};
 
-/// Media types a clip may have.
 const dshGoAudioTypes = {'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/aac'};
 
-/// The largest clip (16 MiB).
 const dshGoMediaMaxBytes = 16 * 1024 * 1024;
 
-/// Upward capability events (`cap.event`).
 const dshGoCapabilityEvents = {
   'audio.ended',
   'audio.stopped',
@@ -1031,16 +864,13 @@ const dshGoCapabilityEvents = {
 
 final _dshGoId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$');
 
-/// A contribution or instance id (§1.1 Id).
 bool dshGoValidId(String value) => _dshGoId.hasMatch(value);
 
-/// `{id}` of a media or micro declaration, or null.
 String? dshGoResourceId(Object? value) {
   final id = asString(asMap(value)?['id']);
   return id != null && dshGoValidId(id) ? id : null;
 }
 
-/// A declared caption overlay: its micro [channel] and/or static [text].
 class DshGoOverlay {
   const DshGoOverlay(this.id, {this.channel, this.text});
 
@@ -1067,7 +897,6 @@ class DshGoOverlay {
   int get hashCode => Object.hash(id, channel, text);
 }
 
-/// A clip read from the media route.
 class DshGoMedia {
   const DshGoMedia(this.bytes, this.contentType);
 
@@ -1075,8 +904,6 @@ class DshGoMedia {
   final String contentType;
 }
 
-/// A micro value checked: the complete small model `{text?, progress?}`
-/// (text ≤ 240 code points, progress 0..1 or null, ≤ 1 KiB), or null.
 JsonMap? dshGoMicroData(Object? value) {
   final map = asMap(value);
   if (map == null || map.isEmpty || map.keys.any((k) => k != 'text' && k != 'progress')) return null;
@@ -1090,9 +917,6 @@ JsonMap? dshGoMicroData(Object? value) {
 
 final _microRev = RegExp(r'^([0-9a-f]{16})\.([1-9][0-9]{0,15})$');
 
-/// One micro subscription: newest value only, at most 10 a second, never a
-/// queue. Its revisions are `<epoch>.<seq>`; a lower seq or another epoch on
-/// the same subscription is stale.
 class _MicroSubscription {
   _MicroSubscription(this.sid, this.pkg, this.id, this.scope, this.controller);
 
@@ -1102,7 +926,6 @@ class _MicroSubscription {
   final DshGoScope scope;
   final StreamController<DshGoEvent> controller;
 
-  /// The socket epoch the `micro.sub` went out on (-1: not sent).
   int sentEpoch = -1;
   String? _epoch;
   int _seq = 0;
@@ -1152,10 +975,8 @@ class _MicroSubscription {
   }
 }
 
-/// What the connection under a [DshGoStream] is doing.
 enum DshGoLink { idle, connecting, open, backoff, background, closed }
 
-/// The Host's news: contributions changed (a plugin turned on or off).
 class DshGoChanged {
   const DshGoChanged();
 }
@@ -1169,7 +990,6 @@ class _Subscription {
   final DshGoScope scope;
   final StreamController<DshGoEvent> controller;
 
-  /// The data model as last delivered, and its version.
   Object? data;
   String? rev;
 
@@ -1183,19 +1003,6 @@ class _Subscription {
   };
 }
 
-/// One WebSocket to the Host's `/pua/v1/stream` (§4.3), subscriptions
-/// multiplexed by `sub`.
-///
-/// - Connects (`hello`) on the first subscription; closes when the last one
-///   is cancelled.
-/// - [background]: the socket closes (1000) after [backgroundGrace] (60 s)
-///   unless [foreground] comes first. [foreground] reconnects and subscribes
-///   again with each subscription's `rev`: the bridge answers `sync` or a
-///   whole `data`, which is the catch-up.
-/// - A dropped or silent socket (no frame for [silence], 60 s) reconnects
-///   with backoff 1, 2, 4, 8, 16, 30 … s while anything is subscribed.
-/// - A `patch` on a base the app doesn't hold re-sends `sub` with the app's
-///   `rev`, which brings the whole data.
 class DshGoStream {
   DshGoStream(
     this._connect, {
@@ -1208,13 +1015,10 @@ class DshGoStream {
 
   final Future<DshGoSocket> Function() _connect;
 
-  /// Sent in `hello` (BCP 47); the plugin's data speaks it.
   final String? locale;
 
-  /// v1.2 features offered in `hello` (empty: a v1.1 `hello`).
   final List<String> features;
 
-  /// What `welcome` agreed to of [features]; empty without a socket.
   Set<String> negotiatedFeatures = const {};
   final Duration backgroundGrace;
   final Duration silence;
@@ -1240,34 +1044,23 @@ class DshGoStream {
   bool _welcomed = false;
   DshGoLink _link = DshGoLink.idle;
 
-  /// The bridge's version from `welcome`.
   String? bridge;
 
-  /// This connection's id from `welcome` (bridge ≥ 0.3.0): what an invoke
-  /// names to get a deferred result back. Null before `welcome`, after a
-  /// drop, and on older bridges.
   String? conn;
 
-  /// Taps waiting on the socket (deferred results, or a connection for an
-  /// invoke): the socket stays while there are any.
   int _holds = 0;
   final _welcome = <Completer<String?>>[];
   final _pendings = <String, Completer<DshGoOutcome>>{};
 
-  /// Results that came before their invoke's answer (kept 5 s, §4.7 乱序).
   final _early = <String, (DshGoOutcome, DateTime)>{};
 
   DshGoLink get link => _link;
   Stream<DshGoLink> get links => _links.stream;
 
-  /// Contributions changed on the Host (`changed`).
   Stream<DshGoChanged> get changes => _changes.stream;
 
   int get subscriptionCount => _subs.length;
 
-  /// Data of one panel or strip (`{pkg, id, scope}`). [rev] and [data] are
-  /// what the app already holds (from a view read): the bridge answers
-  /// `sync` when they are current. Cancelling unsubscribes.
   Stream<DshGoEvent> subscribe({
     required String pkg,
     required String id,
@@ -1297,10 +1090,6 @@ class DshGoStream {
     return controller.stream;
   }
 
-  /// v1.2: one micro channel (`{pkg, id, scope}`), a stream of [DshGoData]
-  /// with the small model, ending with [DshGoEnded]. Independent of
-  /// [subscribe]: it never touches a panel's data. Holds the socket while
-  /// listened to; at most 8 per connection and 2 per plugin.
   Stream<DshGoEvent> subscribeMicro({required String pkg, required String id, DshGoScope scope = DshGoScope.none}) {
     if (_closed || !features.contains('micro') || !dshGoValidId(id)) {
       return Stream.value(const DshGoEnded('unsupported'));
@@ -1371,9 +1160,6 @@ class DshGoStream {
     sub.accept(DshGoData(data, rev, bytes: bytes));
   }
 
-  /// v1.2: tells the plugin what happened to a capability lease (`cap.event`).
-  /// False when there is no socket or the event is not one this connection
-  /// negotiated; nothing is queued for a later socket.
   bool capabilityEvent(String lease, int seq, String event, {String? reason}) {
     if (_link != DshGoLink.open ||
         conn == null ||
@@ -1389,9 +1175,6 @@ class DshGoStream {
     return true;
   }
 
-  /// Holds the socket open and returns its connection id once `welcome`
-  /// says it (null: no connection within [timeout], or an older bridge).
-  /// Every call needs a [release].
   Future<String?> hold({Duration timeout = const Duration(seconds: 2)}) {
     if (_closed) return Future.value();
     _holds++;
@@ -1408,16 +1191,12 @@ class DshGoStream {
     );
   }
 
-  /// Lets go of a [hold].
   void release() {
     if (_holds == 0) return;
     _holds--;
     if (_holds == 0 && _subs.isEmpty && !_closed) _disconnect(DshGoLink.idle);
   }
 
-  /// Waits for deferred result [id] (from an invoke's `pending`): `done`,
-  /// `void`, `disconnected` when the socket drops (the bridge voids it too,
-  /// and never re-sends), or `timeout` after [timeout].
   Future<DshGoOutcome> outcome(String id, {required Duration timeout}) {
     final early = _early.remove(id);
     if (early != null) return Future.value(early.$1);
@@ -1431,7 +1210,6 @@ class DshGoStream {
     );
   }
 
-  /// Asks the bridge to drop deferred result [id] (`void cancelled` follows).
   void cancel(String id) {
     if (_link == DshGoLink.open) _send({'t': 'cancel', 'pending': id});
   }
@@ -1447,7 +1225,6 @@ class DshGoStream {
     _early[id] = (outcome, now);
   }
 
-  /// The socket went: every result it was to bring is void.
   void _voidAll() {
     conn = null;
     _welcomed = false;
@@ -1463,7 +1240,6 @@ class DshGoStream {
     }
   }
 
-  /// The app went to the background: drop the socket after [backgroundGrace].
   void background() {
     if (_closed || _inBackground) return;
     _inBackground = true;
@@ -1474,10 +1250,6 @@ class DshGoStream {
   DateTime? _backgroundAt;
   DateTime? _systemSelectionUntil;
 
-  /// The system chooser covers the app. Keep only this connection alive for
-  /// its bounded selection, without resetting ordinary background lifetimes.
-  /// The caller must release it in finally; the five-minute ceiling also works
-  /// if the chooser or caller never returns.
   void Function() holdSystemSelection({Duration timeout = const Duration(minutes: 5)}) {
     final bounded = timeout > const Duration(minutes: 5) ? const Duration(minutes: 5) : timeout;
     final deadline = DateTime.now().add(bounded);
@@ -1503,7 +1275,6 @@ class DshGoStream {
     });
   }
 
-  /// Back in the foreground: reconnect (and so catch up) if the socket went.
   void foreground() {
     if (_closed) return;
     _inBackground = false;
@@ -1593,15 +1364,12 @@ class DshGoStream {
   void _armSilence(int epoch) {
     _silenceTimer?.cancel();
     _probeTimer?.cancel();
-    // dart:io consumes control ping/pong internally. Ask for a text reply
-    // without moving the existing deadline or prolonging an unused socket.
     _probeTimer = Timer(silence ~/ 2, () {
       if (epoch != _epoch || _link != DshGoLink.open || !_welcomed || _subs.isEmpty && _holds == 0) return;
       _send({'t': 'ping'});
     });
     _silenceTimer = Timer(silence, () {
       if (epoch != _epoch || _link != DshGoLink.open) return;
-      // No text (including a probe reply) arrived within the original window.
       _disconnect(DshGoLink.idle);
       _scheduleRetry();
     });
@@ -1660,7 +1428,6 @@ class DshGoStream {
     try {
       _socket?.send(jsonEncode(message));
     } catch (_) {
-      // The drop arrives as onDone.
     }
   }
 
@@ -1715,7 +1482,6 @@ class DshGoStream {
       case 'data' || 'patch' || 'sync' || 'stale' || 'end':
         break;
       default:
-        // pong, error and anything newer.
         return;
     }
     final sub = _subs[asString(map['sub'])];
@@ -1729,7 +1495,6 @@ class DshGoStream {
       case 'patch':
         final base = asString(map['base']);
         if (base == null || base != sub.rev) {
-          // Not the version this patch builds on: ask for the whole data.
           _send(sub.message);
           return;
         }
@@ -1745,14 +1510,11 @@ class DshGoStream {
         unawaited(sub.controller.close());
         if (_subs.isEmpty && _holds == 0) _disconnect(DshGoLink.idle);
       default:
-        // sync: already current, nothing to deliver.
         break;
     }
   }
 }
 
-/// RFC 7386 JSON Merge Patch: objects merge key by key, `null` deletes a
-/// key, anything else (arrays included) replaces.
 Object? mergePatch(Object? target, Object? patch) {
   final p = asMap(patch);
   if (p == null) return patch;

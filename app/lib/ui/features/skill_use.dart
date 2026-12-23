@@ -1,8 +1,3 @@
-// 技能 › 「在对话里用」 and 「新对话里用」. As in the official client, a skill is
-// applied by its literal `/name` in the message (see state/composer_insert.dart),
-// so both buttons put `/name ` into a composer and go back to the chat; nothing
-// is sent.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -17,24 +12,17 @@ import '../../state/workspaces_state.dart';
 import '../engine_settings/field_sheets.dart' show SheetActions;
 import 'phone_skill_use.dart';
 
-/// Which composer gets the skill.
 enum SkillUse {
-  /// The conversation the skill list belongs to.
   here,
 
-  /// A new conversation.
   fresh,
 }
 
-/// The skill sheet's footer: 「新对话里用」 (outlined) beside 「在对话里用」
-/// (the one primary), at equal width and height. A subagent's conversation
-/// takes no `/name` of its own, so there only 「新对话里用」 is offered.
 class SkillUseActions extends ConsumerWidget {
   const SkillUseActions({super.key, required this.skill, required this.sessionId});
 
   final SkillInfo skill;
 
-  /// The conversation whose skill list this is.
   final String sessionId;
 
   static String get hereLabel => appL10n.featuresSkillUseHere;
@@ -85,10 +73,6 @@ class SkillUseActions extends ConsumerWidget {
   }
 }
 
-/// Puts `/name ` into a composer and returns to the chat (the sheet and the
-/// pages above the chat close). [SkillUse.fresh] opens the new-chat screen —
-/// in the conversation's workspace when the skill belongs to that workspace,
-/// so the new conversation can load it too.
 void useSkill(BuildContext context, {required SkillInfo skill, required String sessionId, required SkillUse use}) {
   final container = ProviderScope.containerOf(context, listen: false);
   Feel.tick();
@@ -103,21 +87,12 @@ void useSkill(BuildContext context, {required SkillInfo skill, required String s
       unawaited(container.read(workspacePrefsProvider.notifier).select(target));
     }
   }
-  // Back to the chat first, then the request: the composer takes focus on
-  // the route that is now on top, not under the closing pages.
   Navigator.of(context).popUntil((route) => route.isFirst);
   container
       .read(composerInsertProvider.notifier)
       .request(ComposerInsert.skill(skill.name, sessionId: use == SkillUse.here ? sessionId : null));
 }
 
-/// The workspace 「新对话里用」 must switch to, or null to start where a new
-/// conversation starts now.
-///
-/// A skill from a workspace's own folder (`.dsh/skills` under it) only exists
-/// in conversations of that workspace: when [sessionId] belongs to one, the
-/// skill's `SKILL.md` lies inside it and [selected] is another (or 全部), the
-/// answer is that workspace. Skills from `~/.dsh` or a plugin work anywhere.
 String? skillWorkspaceSwitch({
   required SkillInfo skill,
   required String sessionId,

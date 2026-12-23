@@ -19,7 +19,6 @@ export async function prepareRemoteAudioAgent(context: common.UIAbilityContext):
   }
 }
 
-// One attempt per background transition. Late results still belong to this attempt.
 export class RemoteAudioTask {
   private readonly context: common.UIAbilityContext;
   private live: boolean = true;
@@ -46,7 +45,6 @@ export class RemoteAudioTask {
       const result = await backgroundTaskManager.startBackgroundRunning(this.context, request);
       const id = result.continuousTaskId;
       if (id === undefined || id < 0) {
-        // Never stop all tasks in the ability; the local engine may own one.
         hilog.warn(0x3F00, TAG, 'Continuous audio task returned no ownership ID');
         this.stop();
         return;
@@ -60,7 +58,6 @@ export class RemoteAudioTask {
     } catch (error) {
       if (this.live) {
         const failure = error as BusinessError;
-        // The system has thrown this without a code (#3344), so keep the message.
         hilog.warn(0x3F00, TAG, 'Continuous audio task failed: code=%{public}s %{public}s',
           String(failure.code), failure.message ?? String(error));
       }
@@ -89,7 +86,6 @@ export class RemoteAudioTask {
     }
     try {
       if (!this.live) return;
-      // Don't take audio focus from real playback. Every submitted PCM sample is still zero.
       renderer.setSilentModeAndMixWithOthers(true);
       renderer.on('stateChange', (state: audio.AudioState): void => {
         if (state === audio.AudioState.STATE_STOPPED || state === audio.AudioState.STATE_PAUSED ||
@@ -108,7 +104,6 @@ export class RemoteAudioTask {
         this.stop();
       }
     } finally {
-      // Release here if foreground/disconnect/cancel beat createAudioRenderer or start.
       if (this.renderer !== renderer) await this.releaseRenderer(renderer);
     }
   }

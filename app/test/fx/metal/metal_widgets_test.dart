@@ -103,7 +103,6 @@ void main() {
 
   testWidgets('MetalBadge keeps the Figma size and grows for longer labels', (tester) async {
     await tester.pumpWidget(_host(const MetalBadge()));
-    // Within half a pixel: label widths differ a little between font builds.
     final first = tester.getSize(find.byType(MetalBadge));
     expect(first.width, moreOrLessEquals(45, epsilon: 0.5));
     expect(first.height, 25);

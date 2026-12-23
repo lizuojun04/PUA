@@ -6,8 +6,6 @@ import '../../ui/launch/whale_painter.dart';
 import '../../ui/shell/brand_mark.dart';
 import '../../ui/theme/theme.dart';
 
-/// Plays only while the initial page is unknown. Readiness never waits for a
-/// full animation or for a response from the local agent host.
 class DesktopStartup extends StatefulWidget {
   const DesktopStartup({super.key});
 

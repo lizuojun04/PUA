@@ -7,10 +7,6 @@ import 'support/t24_engine_harness.dart' show T24Model, t24Card;
 
 void main() {
   test('both time macro engines preserve unavailable derived day and week values', () {
-    // Saved actual: two DDD observations from 119, then sixteen derived rows.
-    // The latter original probe exited 1: its numerical w| / W| predictions
-    // were wrong. Preserve its actual literal lexemes and original failure.
-    // Modern source measured handler scalars; legacy measured full replacement.
     const rows = <(String, int, String, String, String)>[
       ('lower_DDD_excluded_derived_boundary', -8639999954703211, 'DDD', 'LEFTNaNRIGHT', 'LEFTNaNRIGHT'),
       ('ordinary_day_ordinal_control', 1709230028123, 'DDDD|DDDo', 'LEFT060|60thRIGHT', 'LEFT060|60日RIGHT'),
@@ -135,8 +131,6 @@ void main() {
     now = DateTime.utc(-271821, 4, 20, 12, 34, 56, 789);
     stdout.writeln('DATETIMEFORMAT_DERIVED_READY');
     final boundary = await facade.sendOnly(chatId, input);
-    // First target assertion. The accepted 117-119+121 parent still derives
-    // an unavailable January 1 and returns the complete raw input; not run here.
     const targetBody = 'LEFT-NaN|NaNthRIGHT';
     expect(boundary.text, targetBody);
     const targetEpoch = -8639999954703211;

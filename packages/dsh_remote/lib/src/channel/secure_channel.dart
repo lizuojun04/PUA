@@ -1,7 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Client-side Noise IK channel over a [SecureHandshakeTransport].
 library;
 
 import 'dart:async';
@@ -13,13 +11,9 @@ import '../protocol/messages.dart';
 import '../transport/transport.dart';
 import '../transport/webrtc_transport.dart';
 
-/// Why a secure channel ended.
 class SecureChannelClosed {
   const SecureChannelClosed(this.code, this.message, {this.retryable = true});
 
-  /// `SECURE_CHANNEL_FAILED` (decrypt, replay, reorder, framing),
-  /// `PEER_IDENTITY_MISMATCH`, or the transport's code
-  /// ([RemoteTransportClosed.code]).
   final String code;
   final String message;
   final bool retryable;
@@ -38,15 +32,6 @@ class SecureChannelException implements Exception {
   String toString() => 'SecureChannelException($code): $message';
 }
 
-/// Authenticated, ordered, replay-protected message pipe to one Host.
-///
-/// * Handshake: client = initiator, both payloads empty, 10 s deadline; the
-///   Host's static key must equal the pinned [hostIdentityKey].
-/// * Sending: Remote message bytes (4 MiB, negotiated 16 MiB) → DSHF fragments (> 48 KiB)
-///   → one Noise message each, sent strictly in nonce order.
-/// * Receiving: the Relay `counter` must equal the next Noise receive nonce;
-///   any duplicate, gap, reorder, forgery or framing error closes the
-///   channel (fail closed). There is no rekey (upstream roadmap).
 class SecureChannel {
   SecureChannel._(this._transport, this._noise);
 
@@ -100,7 +85,6 @@ class SecureChannel {
 
   RemoteTransportMode get mode => _transport.mode;
 
-  /// A selected P2P label alone is not proof of a direct ICE path.
   RemoteTransportMode? get verifiedMode {
     final transport = _transport;
     return transport is WebRtcTransport ? transport.actualMode : transport.mode;
@@ -119,7 +103,6 @@ class SecureChannel {
     _outgoing.enableLargeMessages();
   }
 
-  /// Checks Control liveness without replacing this channel or its RPCs.
   void checkControlHealth() {
     final transport = _transport;
     if (!_closed && transport is LeaseAwareTransport) transport.checkControlHealth();
@@ -127,7 +110,6 @@ class SecureChannel {
 
   Future<void> _handshake(Duration timeout) async {
     final done = _handshakeDone = Completer<void>();
-    // listen may synchronously replay closure before the awaited send starts.
     done.future.ignore();
     _transport.listen(onData: _onData, onHandshake: _onHandshakeMessage, onClosed: _onTransportClosed);
     if (done.isCompleted) return done.future;
@@ -202,8 +184,6 @@ class SecureChannel {
     _fail(SecureChannelClosed(reason.code, reason.message, retryable: reason.retryable));
   }
 
-  /// Registers the receiver. Messages decrypted earlier are delivered now.
-  /// [onClosed] fires once (also immediately if already closed).
   void listen({
     required void Function(Uint8List message) onMessage,
     required void Function(SecureChannelClosed reason) onClosed,
@@ -217,9 +197,6 @@ class SecureChannel {
     if (reason != null) onClosed(reason);
   }
 
-  /// Sends one Remote message. Calls are serialized; a failure closes the
-  /// channel. [canSend] may retire a queued message before its first fragment
-  /// is encoded/encrypted. It is not checked again once sending has started.
   Future<void> send(Uint8List message, {bool Function()? canSend}) {
     final run = _sendTail.then<void>((_) {
       if (canSend?.call() == false) return null;
@@ -241,14 +218,12 @@ class SecureChannel {
         timer?.reset();
         final counter = _noise.sendingCounter;
         await _transport.send(_noise.encrypt(fragment), counter: counter);
-        // Relay: target 1 MiB/s for negotiated large messages, including send time.
         if (timer != null && fragment != frames.last) {
           final delay = (fragment.length * 1000 / (1024 * 1024)).ceil() - timer.elapsedMilliseconds;
           if (delay > 0) await Future<void>.delayed(Duration(milliseconds: delay));
         }
       }
     } on ProtocolError catch (error) {
-      // Oversized message: the channel is still intact, refuse just this one.
       if (error.code == 'FRAME_TOO_LARGE') {
         throw SecureChannelException('FRAME_TOO_LARGE', error.message, retryable: false);
       }
@@ -270,8 +245,6 @@ class SecureChannel {
     _onClosed?.call(reason);
   }
 
-  /// Closes the channel before notifying receivers, retaining an optional
-  /// local protocol failure instead of reporting it as a client shutdown.
   Future<void> close({SecureChannelClosed? reason}) async {
     if (_closed) return;
     _fail(

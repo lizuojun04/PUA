@@ -69,8 +69,6 @@ for (const entry of ['direct', 'bash entry', 'statement sink']) {
     assert.deepEqual(result.stderr.subarray(0, prefix.length), prefix);
     const diagnostic = result.stderr.subarray(prefix.length);
     assert.deepEqual(diagnostic, Buffer.from(diagnostic.toString('ascii'), 'ascii'));
-    // The pinned constructor uses the supplied stderr instead of a diagnostic.
-    // Preserve that existing behavior while checking its exact accepted bytes.
     assert.equal(diagnostic.length, 0);
   });
 }

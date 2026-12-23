@@ -16,7 +16,6 @@ source = (root / "app/ios/Runner/EngineChannel.swift").read_text()
 production = source.split("  // MARK: App lifecycle", 1)[1].split("  // MARK: Phone actions", 1)[0]
 production += "  private func lifecycleChanged()" + source.split(
     "  private func lifecycleChanged()", 1)[1].split("  // MARK: Install", 1)[0]
-# Keep the actual nested escaping closures, not a handwritten copy of their bodies.
 production += "  private func attachProtection() {\n    backgroundProtection.onChange =" + source.split(
     "    backgroundProtection.onChange =", 1)[1].split("    let protectionStatus =", 1)[0] + "  }\n"
 

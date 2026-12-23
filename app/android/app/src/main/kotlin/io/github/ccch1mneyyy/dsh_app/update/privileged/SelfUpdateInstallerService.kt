@@ -72,7 +72,6 @@ interface ISelfUpdateInstaller : IInterface {
     }
 }
 
-/** A one-use Shizuku Binder, not a generic command service; all daemon lifetimes are bounded. */
 @androidx.annotation.Keep
 class SelfUpdateInstallerService(private val context: Context) : ISelfUpdateInstaller.Stub() {
     private val appUid = context.applicationInfo.uid
@@ -172,7 +171,6 @@ class SelfUpdateInstallerService(private val context: Context) : ISelfUpdateInst
                 completed.set(true)
                 timer.interrupt()
                 runCatching { apk.close() }
-                // A live system session can outlive this helper; never infer cancellation from exit.
                 Thread({ try { Thread.sleep(1500) } catch (_: InterruptedException) { }; exitProcess(0) },
                     "dsh-update-service-exit").apply { isDaemon = true; start() }
             }
@@ -187,7 +185,6 @@ class SelfUpdateInstallerService(private val context: Context) : ISelfUpdateInst
         Os.chmod(directory.path, 448)
         val file = File(directory, "base.apk")
         try {
-            // FileOutputStream(fd) leaves this caller-owned descriptor open on Android.
             val fd = Os.open(file.path, OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_EXCL or OsConstants.O_CLOEXEC, 384)
             try {
                 ParcelFileDescriptor.AutoCloseInputStream(apk).use { input ->
@@ -234,7 +231,6 @@ class SelfUpdateInstallerService(private val context: Context) : ISelfUpdateInst
             val caller = Binder.getCallingUid()
             if (caller != appUid && caller != Process.myUid()) throw SecurityException("identityChanged")
             data.enforceInterface(ISelfUpdateInstaller.DESCRIPTOR)
-            // Detaching the app is not a request to revoke a system commit already in flight.
             if (synchronized(guard) { requestId == null }) exitProcess(0)
             return true
         }

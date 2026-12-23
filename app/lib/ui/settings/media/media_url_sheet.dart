@@ -15,7 +15,6 @@ String? mediaUrlIssueText(L10n l10n, MediaUrlIssue? issue) => switch (issue) {
 Future<bool> confirmMediaTarget(BuildContext context, String before, String after) async {
   if (!mediaTargetOriginChanged(before, after)) return true;
   final l10n = context.l10n;
-  // Origins only: never echo URL credentials, query strings or fragments.
   String target(String value) {
     final uri = Uri.tryParse(value.trim());
     return uri != null && uri.hasAuthority && (uri.scheme == 'https' || uri.scheme == 'http')
@@ -37,7 +36,6 @@ Future<bool> confirmMediaTarget(BuildContext context, String before, String afte
       true;
 }
 
-/// Only edits a root. The captured editor in onSave preserves host affinity.
 class MediaUrlSheet extends StatefulWidget {
   const MediaUrlSheet({super.key, required this.service, required this.catalog, required this.onSave, this.defaultUrl});
   final MediaServiceConfig service;

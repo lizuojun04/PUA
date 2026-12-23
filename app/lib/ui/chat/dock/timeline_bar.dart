@@ -1,9 +1,3 @@
-// The Timeline bar above the composer, after DSH 0.3's experimental
-// `dsh-timeline` progress bar: the plan the agent keeps for a long task, what
-// it is on now, how far it has got, and a tap for the whole tree and reports.
-// Also the pieces the sheet shares: the rolling percentage, the four-part bar
-// and the four-part ring.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -19,7 +13,6 @@ import '../../theme/theme.dart';
 import 'dock_pill.dart';
 import 'timeline_sheet.dart';
 
-/// The Timeline bar's slot: 0 high while the session has no task tree.
 class TimelineDockSlot extends ConsumerWidget {
   const TimelineDockSlot({super.key, required this.sessionId});
 
@@ -43,9 +36,6 @@ class TimelineDockSlot extends ConsumerWidget {
   }
 }
 
-/// 「◔ 时间线 错误码映射 34% ⋯」: a small ring of the four parts, the task
-/// being worked on (else the plan's title) and the weighted completion. A
-/// finished plan turns its ring into a check.
 class TimelineBar extends StatelessWidget {
   const TimelineBar({super.key, required this.tree, this.onTap});
 
@@ -97,7 +87,6 @@ class TimelineBar extends StatelessWidget {
                   switchOutCurve: AppMotion.exit,
                   layoutBuilder: (current, previous) =>
                       Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                  // The next task rises into place.
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
                     child: SlideTransition(
@@ -130,22 +119,18 @@ class TimelineBar extends StatelessWidget {
   }
 }
 
-/// A whole percent: under 1% of real work still reads 1, and only a finished
-/// plan reads 100 (the plugin caps unfinished work below it).
 int timelinePercent(double progress) {
   if (progress >= 1) return 100;
   if (progress <= 0) return 0;
   return (progress * 100).floor().clamp(1, 99);
 }
 
-/// 「42%」 whose digits roll to each new value; the sign is set smaller.
 class TimelinePercent extends StatelessWidget {
   const TimelinePercent({super.key, required this.progress, this.style, this.signScale = 1});
 
   final double progress;
   final TextStyle? style;
 
-  /// The `%` against the digits (0.55 for a large figure).
   final double signScale;
 
   @override
@@ -167,7 +152,6 @@ class TimelinePercent extends StatelessWidget {
   }
 }
 
-/// The colour each of the four parts is drawn in; the legends use the same.
 Color timelinePartColor(BuildContext context, String part, {bool finished = false}) {
   final colors = Theme.of(context).colorScheme;
   final dsh = DshColors.of(context);
@@ -186,15 +170,11 @@ List<Color> _palette(BuildContext context, Map<String, double> parts) {
   return [for (final part in timelineSegments) timelinePartColor(context, part, finished: finished)];
 }
 
-/// The four-part bar (done, in progress, not started, blocked) with hairline
-/// gaps. Each change glides; with fluid motion on, the part in progress
-/// breathes softly.
 class TimelineSegments extends StatefulWidget {
   const TimelineSegments({super.key, required this.parts, this.width, this.height = 4, this.breathe = false});
 
   final Map<String, double> parts;
 
-  /// Null fills the width given.
   final double? width;
   final double height;
   final bool breathe;
@@ -250,8 +230,6 @@ class _TimelineSegmentsState extends State<TimelineSegments> with SingleTickerPr
   }
 }
 
-/// The same four parts as a ring from twelve o'clock, with a small gap
-/// between parts. [reveal] sweeps it in from nothing when it first shows.
 class TimelineRing extends StatelessWidget {
   const TimelineRing({
     super.key,
@@ -267,7 +245,6 @@ class TimelineRing extends StatelessWidget {
   final double stroke;
   final bool reveal;
 
-  /// Drawn in the middle (the percentage, on the sheet).
   final Widget? child;
 
   @override
@@ -335,7 +312,6 @@ class _SegmentsPainter extends CustomPainter {
       x += width;
       if (right <= left) continue;
       var color = palette[i];
-      // The part in progress breathes between a lighter and a fuller tint.
       if (i == 1) color = color.withValues(alpha: color.a * (0.75 + 0.45 * breath.value));
       canvas.drawRRect(RRect.fromLTRBR(left, 0, right, size.height, radius), Paint()..color = color);
     }
@@ -359,7 +335,6 @@ class _RingPainter extends CustomPainter {
   final Color track;
   final double stroke;
 
-  /// How much of the circle is drawn so far, 0–1.
   final double sweep;
 
   @override
@@ -378,7 +353,6 @@ class _RingPainter extends CustomPainter {
         if (values[i] / total > 1e-3) i,
     ];
     const full = 2 * math.pi;
-    // Round caps reach past an arc's ends by half the stroke: leave room for both, and a hair more.
     final gap = shown.length > 1 ? stroke / radius + 0.10 : 0.0;
     final limit = -math.pi / 2 + full * sweep;
     var start = -math.pi / 2;

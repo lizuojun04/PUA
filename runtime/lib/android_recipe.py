@@ -24,24 +24,17 @@ def recipe_inputs(runtime, version):
     pins = json.loads((runtime / "patches/pins.json").read_text())
     names, _ = rtbuild.select_dsh_patches(pins, str(runtime / "patches"), "android")
 
-    # What Android takes from pins.json and series: its active-version pins and its
-    # application order. OHOS entries and lines, other versions and JSON layout don't count.
     pins_digest = canonical({"version": version, "patches": {
         name: pins["patches"][name][version] for name in names}})
     series_digest = canonical(names)
     out = [digest(runtime / "build-runtime.sh") + "\n", digest(runtime / "lib/rtbuild.py") + "\n"]
 
-    # Recreate GNU find/sort/sha256sum over `patches bridge boot direct session-deletion`,
-    # with only Android diffs. Documentation and OHOS inputs do not affect an Android
-    # image. Keep sha256sum's own filename escaping.
     paths = {"patches/" + name for name in names}
     paths.update(("patches/pins.json", "patches/series"))
     for directory in ("bridge", "boot", "direct", "session-deletion"):
         root = runtime / directory
         if not root.is_dir():
             raise FileNotFoundError(root)
-        # Installed bridge dependencies are determined by its committed npm lock,
-        # not by whether this checkout has already run npm ci.
         paths.update(path.relative_to(runtime).as_posix() for path in root.rglob("*")
                      if path.is_file() and not path.is_symlink()
                      and (directory != 'bridge' or 'node_modules' not in path.relative_to(root).parts))

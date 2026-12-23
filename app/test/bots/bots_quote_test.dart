@@ -101,7 +101,6 @@ void main() {
     final pending = Completer<Object?>();
     final fake = FakeDsBotTransport(team: sampleTeam(working: false))..handlers['send'] = (_) => pending.future;
     await _open(tester, fake, room: true);
-    // Exactly 1,200 visible characters; escaping @ must not cut off the tail.
     final padding = '文' * 1192;
     final passage = '@所有人 $padding 原话';
     _draft(tester, _room).select(passage);

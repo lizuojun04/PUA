@@ -39,11 +39,10 @@ class PhoneTaskBenchmarkPeerTest {
             assertEquals(206L, fixture.clock.now)
             val firstCaptureNodes = fixture.driver.captureNodes
 
-            // The next main-model advance is 200 ms; the event belongs to its following capture.
             fixture.clock.schedule(201, accessibility = false) {
                 entered.countDown()
                 while (true) {
-                    try { release.await(); break } catch (_: InterruptedException) { /* Still draining. */ }
+                    try { release.await(); break } catch (_: InterruptedException) {   }
                 }
             }
             taskCall = mcp(device, scenario.id, 2, "task",
@@ -58,7 +57,6 @@ class PhoneTaskBenchmarkPeerTest {
             assertEquals(1L, graceFinishedCount.get())
             assertEquals(1L, drained.count)
 
-            // run.py records this remaining collect and proceeds to finish for this scenario.
             val next = await(request(device, "next")) as Map<*, *>
             assertEquals("collect", next["tool"])
             val nextArguments = next["arguments"] as Map<*, *>

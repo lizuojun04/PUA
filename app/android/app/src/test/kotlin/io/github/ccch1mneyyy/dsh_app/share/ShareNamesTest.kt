@@ -117,7 +117,6 @@ class ShareNamesTest {
     }
 
     @Test fun everyExifOrientationStandsUpright() {
-        // EXIF values 1–8; anything else is treated as normal.
         val expected = mapOf(
             1 to ShareImages.Upright(0, false), 2 to ShareImages.Upright(0, true),
             3 to ShareImages.Upright(180, false), 4 to ShareImages.Upright(180, true),

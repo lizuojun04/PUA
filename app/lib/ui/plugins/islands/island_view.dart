@@ -20,37 +20,18 @@ import 'island_messages.dart';
 import 'island_skeleton.dart';
 import 'island_theme.dart';
 
-/// How an island's WebView is drawn before it is ready. Fully see-through would
-/// mean not drawn at all, and on iOS a platform view that isn't drawn leaves the
-/// window and has no size: DSH Web would have nothing to lay itself out for.
 double get _hiddenOpacity => defaultTargetPlatform == TargetPlatform.iOS ? 0.01 : 0;
 
-/// Probe islands: the size DSH Web lays itself out for, off screen.
 abstract final class IslandProbeMetrics {
   static const width = 360.0;
   static const height = 640.0;
 }
 
-/// Panel islands: the panel's height range (logical px).
 abstract final class IslandPanelMetrics {
   static const minHeight = 72.0;
   static const maxHeight = 360.0;
 }
 
-/// A web island in a native seat (§6): DSH Web with only [spec]'s slot
-/// showing, in one of three forms —
-///
-/// - [IslandForm.page]: fills the box it gets; the page scrolls itself.
-/// - [IslandForm.panel]: as tall as its content (size messages), from
-///   [IslandPanelMetrics.minHeight] up to [panelMaxHeight]; past that it
-///   scrolls inside. Every gesture on it belongs to the page.
-/// - [IslandForm.overlay]: fills the box, see-through; it only takes the
-///   touches inside the regions the page reports, the rest fall through to
-///   whatever is underneath.
-///
-/// Hidden behind a skeleton until the slot is on screen; [fallback] (the
-/// seat's "open in DSH Web" row) when it can't be: no recipe, no room, no
-/// `ready` in time, the slot missing or empty.
 class IslandView extends ConsumerStatefulWidget {
   const IslandView({
     super.key,
@@ -66,21 +47,14 @@ class IslandView extends ConsumerStatefulWidget {
   final IslandSpec spec;
   final WidgetBuilder fallback;
 
-  /// The occupant's labels (zh / en): how island.js finds a third-party
-  /// settings section, panel or tab, which have no ids on screen.
   final List<String> labels;
 
   final double panelMaxHeight;
 
-  /// Room the page keeps clear (under a floating header, above the
-  /// gesture bar).
   final EdgeInsets insets;
 
-  /// The plugin asked to open a conversation: open it natively when it
-  /// exists (and say whether it did).
   final Future<bool> Function(String sessionId)? onOpenSession;
 
-  /// The slot is on screen (probes: the bridge reported its occupancy).
   final ValueChanged<IslandHandle>? onReady;
 
   @override
@@ -93,14 +67,10 @@ class _IslandViewState extends ConsumerState<IslandView> {
   StreamSubscription<IslandMessage>? _requests;
   bool _acquiring = false;
 
-  /// acquire() had nothing for us: show the fallback.
   bool _none = false;
 
-  /// No room right now (islands ranked as high are on screen): the
-  /// fallback, until the pool changes.
   bool _noRoom = false;
 
-  /// The renderer died under this view: 「插件界面已关闭」 until reopened.
   bool _closed = false;
   Uri? _url;
   int _generation = 0;
@@ -113,7 +83,6 @@ class _IslandViewState extends ConsumerState<IslandView> {
   IslandTheme _theme(BuildContext context) =>
       IslandTheme.fromTheme(Theme.of(context), textScale: MediaQuery.textScalerOf(context).scale(16) / 16);
 
-  /// On screen: the top route, ticking (not an inactive tab).
   bool _visible(BuildContext context) =>
       TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
 
@@ -193,8 +162,6 @@ class _IslandViewState extends ConsumerState<IslandView> {
     }
   }
 
-  /// The pool changed. Often while another view is being torn down (its
-  /// island detaching), so the rebuild waits for the next frame.
   void _onHost() {
     if (!mounted) return;
     var changed = false;
@@ -226,11 +193,8 @@ class _IslandViewState extends ConsumerState<IslandView> {
       if (failure == IslandFailure.renderer) {
         _closed = true;
       } else if (failure != IslandFailure.evicted) {
-        // Its own failure: the seat falls back (and the planner, which sees
-        // the failure in the budget, plans a web link next time).
         _none = true;
       }
-      // Evicted: comes back cold once on screen again.
     }
     setState(() {});
   }
@@ -269,7 +233,6 @@ class _IslandViewState extends ConsumerState<IslandView> {
     final url = ref.watch(islandHostUrlProvider(widget.spec.host));
     if (url == null) return widget.fallback(context);
     if (_url != null && url != _url) {
-      // A restarted engine (new token) or a reconnected tunnel.
       _release();
       _none = false;
     }
@@ -279,8 +242,6 @@ class _IslandViewState extends ConsumerState<IslandView> {
     if (_none || _noRoom) return widget.fallback(context);
     final handle = _handle;
     if (handle == null) {
-      // Only an island on screen asks for room: one under another page
-      // would just push out the one in front of it.
       if (!_acquiring && _visible(context)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _handle == null && !_none && !_closed) unawaited(_acquire(url));
@@ -313,8 +274,6 @@ class _IslandViewState extends ConsumerState<IslandView> {
           child: IslandHitRegion(rects: handle.hitRects, child: web),
         ),
       ),
-      // Laid out at a phone's size (DSH Web boots as it would on screen),
-      // clipped to nothing and see-through.
       IslandForm.probe => SizedBox.square(
         dimension: 1,
         child: ClipRect(
@@ -340,8 +299,6 @@ class _IslandViewState extends ConsumerState<IslandView> {
     IslandForm.overlay || IslandForm.probe => const SizedBox.shrink(),
   };
 
-  /// The WebView laid out at its real size from the start (DSH Web lays
-  /// itself out for it while hidden), the skeleton over it until ready.
   Widget _stack(Widget web, bool ready, {int skeletonRows = 6}) => Stack(
     fit: StackFit.expand,
     children: [
@@ -364,8 +321,6 @@ class _IslandViewState extends ConsumerState<IslandView> {
   );
 }
 
-/// 「插件界面已关闭」: the WebView renderer died and took every island
-/// with it. One tap brings them back.
 class _Closed extends StatelessWidget {
   const _Closed({required this.onReopen});
 
@@ -392,7 +347,6 @@ class _Closed extends StatelessWidget {
   }
 }
 
-/// 「在浏览器打开 example.com？」
 Future<bool> _confirmLink(BuildContext context, Uri url) async {
   final l10n = context.l10n;
   final ok = await showAppDialog<bool>(
@@ -408,10 +362,6 @@ Future<bool> _confirmLink(BuildContext context, Uri url) async {
   return ok == true;
 }
 
-/// Takes pointer events only inside [rects] (the overlay island's reported
-/// regions); everywhere else the hit test fails and the event goes to the
-/// widgets underneath. Flutter hit-tests in Dart before a platform view sees
-/// anything, so the WebView never learns about the other touches.
 class IslandHitRegion extends SingleChildRenderObjectWidget {
   const IslandHitRegion({super.key, required this.rects, super.child});
 

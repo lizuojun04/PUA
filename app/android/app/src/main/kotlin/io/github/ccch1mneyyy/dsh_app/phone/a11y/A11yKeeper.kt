@@ -10,21 +10,9 @@ import android.provider.Settings
 import android.util.Log
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 
-/**
- * 自动恢复无障碍. With phone control switched on in PUA and WRITE_SECURE_SETTINGS granted
- * (`pm grant` from a computer or a root shell, or the one tap through the privileged channel), it
- * puts [PhoneA11yService] back into ENABLED_ACCESSIBILITY_SERVICES when something took it out (a
- * force stop does, on stock Android too), and takes it out and back in when it stays listed but
- * unbound (the system's 「无法运行」 state) so the system binds it afresh. It writes that list and
- * ACCESSIBILITY_ENABLED, no other setting, and backs off so it can't loop.
- *
- * Checked when [PhoneControl] comes up (the app's start), after an update ([Receiver]), when a
- * task starts or needs the main screen, and on [PhoneControl]'s 2-second tick.
- */
 object A11yKeeper {
     private const val TAG = "DshA11yKeeper"
 
-    /** Between taking the service out and putting it back: the system must see both. */
     private const val REBIND_GAP_MS = 1_000L
 
     private var plan: KeeperPlan? = null
@@ -32,11 +20,6 @@ object A11yKeeper {
     fun granted(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
-    /**
-     * One look, and the fix it calls for. True while bringing the service up is the keeper's job
-     * (on, granted, not connected), so a caller that needs it may wait a moment. Any thread; a
-     * rebind holds it about a second.
-     */
     @Synchronized
     fun check(context: Context): Boolean {
         val app = context.applicationContext
@@ -53,7 +36,6 @@ object A11yKeeper {
                 }
                 KeeperPlan.Step.REBIND -> {
                     if (!writeIfAllowed(app, plan, enable = false)) return false
-                    // Do not hold the master-switch lock while the system observes the removal.
                     SystemClock.sleep(REBIND_GAP_MS)
                     if (!writeIfAllowed(app, plan, enable = true)) return false
                 }
@@ -66,9 +48,6 @@ object A11yKeeper {
         return granted
     }
 
-    /** Recheck permission and merge the current list in the same short section as a master change.
-     * Off can wait for an in-flight Settings call, but never for the rebind gap or keeper backoff.
-     */
     private fun writeIfAllowed(app: Context, plan: KeeperPlan, enable: Boolean): Boolean =
         synchronized(PhoneControl.keeperSwitchLock) {
             if (!PhoneControl.switchedOn(app) || !granted(app)) return@synchronized false
@@ -85,7 +64,6 @@ object A11yKeeper {
         if (enable) check(Settings.Secure.putInt(app.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1))
     }
 
-    /** MY_PACKAGE_REPLACED: the updated app starts here, and may start without its service. */
     class Receiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
@@ -101,11 +79,6 @@ object A11yKeeper {
     }
 }
 
-/**
- * The keeper's decisions, apart from Android so they are unit-tested. ENABLED_ACCESSIBILITY_SERVICES
- * is `pkg/cls` or `pkg/.Short` entries joined by ':'; edits touch only ours and keep every other
- * entry as it was.
- */
 class KeeperPlan(private val pkg: String, private val cls: String) {
     enum class Step { NONE, ADD, REBIND }
 
@@ -115,10 +88,6 @@ class KeeperPlan(private val pkg: String, private val cls: String) {
     private var writes = 0
     private var nextAt = 0L
 
-    /**
-     * What to do at [now]: [on] — phone control is switched on in PUA; [granted] —
-     * WRITE_SECURE_SETTINGS is held; [list] — the setting as read; [connected] — our service is bound.
-     */
     fun next(on: Boolean, granted: Boolean, list: String?, connected: Boolean, now: Long): Step {
         if (!on) {
             unboundSince = NEVER
@@ -130,7 +99,6 @@ class KeeperPlan(private val pkg: String, private val cls: String) {
         if (connected) {
             unboundSince = NEVER
             if (heldSince == NEVER) heldSince = now
-            // Held a while: whatever took it away before was not a fight, start the backoff over.
             if (now - heldSince >= STABLE_MS) {
                 writes = 0
                 nextAt = 0L
@@ -146,7 +114,6 @@ class KeeperPlan(private val pkg: String, private val cls: String) {
             Step.ADD
         } else {
             if (unboundSince == NEVER) unboundSince = now
-            // Listed and not bound yet: the system is still binding, or gave up on it.
             if (now - unboundSince < UNBOUND_MS) return Step.NONE
             Step.REBIND
         }
@@ -159,14 +126,12 @@ class KeeperPlan(private val pkg: String, private val cls: String) {
 
     fun listed(list: String?): Boolean = list.orEmpty().split(':').any(::ours)
 
-    /** [list] with ours at the end (unchanged when it is there already). */
     fun withMe(list: String?): String = when {
         listed(list) -> list.orEmpty()
         list.isNullOrEmpty() -> me
         else -> "$list:$me"
     }
 
-    /** [list] without ours. */
     fun withoutMe(list: String?): String = list.orEmpty().split(':').filterNot(::ours).joinToString(":")
 
     private fun ours(entry: String): Boolean {
@@ -180,16 +145,13 @@ class KeeperPlan(private val pkg: String, private val cls: String) {
     companion object {
         private const val NEVER = Long.MIN_VALUE
 
-        /** Listed but unbound this long: the system won't bind it by itself. */
         const val UNBOUND_MS = 10_000L
 
-        /** Bound this long: the next loss starts the backoff over. */
         const val STABLE_MS = 60_000L
 
         private const val FIRST_WAIT_MS = 5_000L
         private const val MAX_WAIT_MS = 10 * 60_000L
 
-        /** After the [n]th write in a row: 5 s, 10 s, 20 s … at most 10 minutes. */
         fun backoff(n: Int): Long = minOf(FIRST_WAIT_MS shl (n - 1).coerceIn(0, 7), MAX_WAIT_MS)
     }
 }

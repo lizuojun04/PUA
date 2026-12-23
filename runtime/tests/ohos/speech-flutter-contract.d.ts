@@ -1,4 +1,3 @@
-// Explicit host type surface, not a replacement for the pinned OH Flutter SDK.
 declare module '@ohos.app.ability.UIAbility' {
   import common from '@ohos.app.ability.common';
   export default class UIAbility { context: common.UIAbilityContext; }

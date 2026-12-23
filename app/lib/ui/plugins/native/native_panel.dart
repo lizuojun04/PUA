@@ -1,7 +1,3 @@
-// A plugin's native panel (`panel`): its view and live data from the host's
-// stream, drawn by the plugin view renderer, always under the plugin's name
-// (署名外框). Taps on its controls go back to the plugin and their data effects land here.
-
 import 'package:dsh_client/dsh_client.dart' show DshGoScope;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,8 +17,6 @@ import '../view/plugin_view.dart';
 import 'native_micro_caption.dart';
 import 'native_taps.dart';
 
-/// One panel, signed: the plugin's name over its view in a glass card
-/// (loading, unreachable or broken in the same card).
 class NativePanelView extends ConsumerWidget {
   const NativePanelView({super.key, required this.panel, this.sessionId});
 
@@ -113,7 +107,6 @@ class NativePanelView extends ConsumerWidget {
     return PluginFrame(
       pluginName: title,
       icon: icon,
-      // v1.2: the plugin's caption line, on its own small channel.
       child: micro == null
           ? body
           : Column(
@@ -128,16 +121,12 @@ class NativePanelView extends ConsumerWidget {
   }
 }
 
-/// A panel as a page of its own: its title in the bar, the signed panel
-/// under it.
-/// Opens [panel] the way it asked: a sheet over what the person was doing, or a page.
 Future<void> openNativePanel(BuildContext context, NativePanel panel, {String? sessionId}) {
   if (!panel.sheet) return Navigator.of(context).push(NativePanelPage.route(panel: panel, sessionId: sessionId));
   return showAppSheet<void>(
     context,
     isScrollControlled: true,
     builder: (sheet) => Padding(
-      // A v2 panel can have fields: the sheet rises with the keyboard.
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
       child: SafeArea(
         top: false,

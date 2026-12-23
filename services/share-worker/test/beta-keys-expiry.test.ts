@@ -12,7 +12,6 @@ const log = join(dir, 'grants');
 mkdirSync(bin);
 writeFileSync(join(dir, 'token'), 'local-test-token', { mode: 0o600 });
 writeFileSync(join(dir, 'secret'), 'local-test-secret-with-thirty-two-bytes', { mode: 0o600 });
-// Only this local CLI stand-in can receive a write; never invoke Wrangler.
 writeFileSync(join(bin, 'npx'), `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);

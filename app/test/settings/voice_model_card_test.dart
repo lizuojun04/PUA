@@ -1,8 +1,3 @@
-// The voice settings page with its model card: goldens of each state, the
-// card's symmetry measured, and the confirmations (mobile data, delete).
-//
-//   flutter test --update-goldens test/settings/voice_model_card_test.dart
-
 import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -18,13 +13,11 @@ import '../chat/support/harness.dart';
 import '../shell/golden_harness.dart';
 import '../support/english_preview.dart';
 
-/// A model state that stays put; actions are recorded.
 class FixedVoiceModel extends VoiceModelController {
   FixedVoiceModel(this.fixed, {this.isMetered = false, this.deletes = true, this.stopping = false});
   final VoiceModelState fixed;
   final bool isMetered;
 
-  /// What [delete] answers, and why it would not delete.
   final bool deletes;
   final bool stopping;
   final actions = <String>[];
@@ -52,7 +45,6 @@ class FixedVoiceModel extends VoiceModelController {
   Future<void> redownload() async => actions.add('redownload');
 }
 
-/// The streaming recognizer's card, not downloaded (the real one would look for files).
 class _NoStreamingModel extends StreamingAsrModelController {
   @override
   StreamingAsrModelState build() => const StreamingAsrModelState(status: StreamingAsrModelStatus.absent);
@@ -73,7 +65,6 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(() => AppLocale.use(AppLocale.zhCN));
 
-  // The card sits below 朗读 and the recognition choices: in view before the picture.
   Future<void> toCard(WidgetTester tester) async {
     final card = find.byKey(const ValueKey('voice-model-card'));
     await tester.scrollUntilVisible(card, 200, scrollable: find.byType(Scrollable).first);
@@ -132,7 +123,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     final card = find.byKey(const ValueKey('voice-model-card'));
-    // Below 朗读 and the recognition choices: not built until scrolled to.
     await tester.scrollUntilVisible(card, 200, scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
@@ -152,7 +142,6 @@ void main() {
           final title = tester.getRect(find.text(voiceModelName));
           final actions = tester.getRect(find.byKey(const ValueKey('voice-model-actions')));
           const inset = VoiceModelCard.padding;
-          // Same distance from the card edge on both sides, for the text row and the buttons.
           expect(title.left - card.left, moreOrLessEquals(inset.left));
           expect(card.right - status.right, moreOrLessEquals(inset.right, epsilon: 0.5));
           expect(actions.left - card.left, moreOrLessEquals(inset.left));
@@ -178,7 +167,6 @@ void main() {
           if (rects.length == 2 && !stacked) {
             expect(rects[1].left - rects[0].right, moreOrLessEquals(VoiceModelCard.buttonGap));
           }
-          // No label is cut short.
           for (final e
               in find
                   .descendant(of: find.byKey(const ValueKey('voice-model-actions')), matching: find.byType(Text))
@@ -260,7 +248,6 @@ void main() {
         testApp(const VoiceSettingsPage(), overrides: [voiceModelProvider.overrideWith(() => model)]),
       );
       await tester.pumpAndSettle();
-      // Below 朗读 and the recognition choices: built once scrolled to.
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('voice-model-delete')),
         200,

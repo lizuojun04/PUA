@@ -16,7 +16,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
 
-/// A Friday.
 final _today = DateTime(2026, 12, 11, 10);
 
 class _Stars extends GithubStars {
@@ -34,7 +33,6 @@ class _NoBackfill extends TalkBackfill {
   Future<void> run() async {}
 }
 
-/// A phone, tall enough for the whole sheet.
 void _phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 1200);
   tester.view.devicePixelRatio = 1;
@@ -50,12 +48,10 @@ Widget _sheet() => testApp(
   ],
 );
 
-/// The count above the squares: the year's, or the picked day's.
 int _shown(WidgetTester tester) => tester
     .widget<SlidingNumber>(find.descendant(of: find.byType(TalkHeatmap), matching: find.byType(SlidingNumber)))
     .value;
 
-/// The saved record: turns by day (and nothing read back yet).
 String _days(Map<String, int> days) => jsonEncode({'days': days, 'filled': <String>[]});
 
 Map<String, Object?> _prompt(int seq, DateTime time, {String kind = 'user'}) => {
@@ -100,7 +96,7 @@ void main() {
     test('counts only the person\'s own prompts, by day, before counting began', () {
       final turns = <int, int>{};
       final page = [
-        _prompt(9, DateTime(2026, 12, 2)), // Counted as it was sent.
+        _prompt(9, DateTime(2026, 12, 2)),
         _prompt(8, DateTime(2026, 11, 20, 23)),
         _prompt(7, DateTime(2026, 11, 20, 9), kind: 'runtime-context'),
         _prompt(6, DateTime(2026, 11, 20, 8)),
@@ -176,10 +172,8 @@ void main() {
       expect(c.read(talkDaysProvider).days, {20261210: 3, 20261001: 4});
       expect(talk.filled('tavern'), isTrue);
       expect(talk.filled('host:local:local'), isFalse);
-      // A source is read back once.
       talk.fill('tavern', {20261001: 4}, done: true);
       expect(c.read(talkDaysProvider).days[20261001], 4);
-      // The turns and their source's being done, saved together.
       final prefs = await SharedPreferences.getInstance();
       expect(jsonDecode(prefs.getString('talk.days')!), {
         'days': {'20261210': 3, '20261001': 4},
@@ -198,7 +192,6 @@ void main() {
       await tester.pumpWidget(_sheet());
       await tester.runAsync(pumpEventQueue);
       await tester.pumpAndSettle();
-      // Older than the year: not in it.
       expect(_shown(tester), 18);
       expect(find.text('最多的一天聊了 12 轮'), findsOneWidget);
 
@@ -208,12 +201,12 @@ void main() {
       final pitch = (grid.width - 8 + 3) / 53;
       Offset square(int col, int row) => grid.topLeft + Offset(4 + col * pitch + pitch / 2 - 1.5, 4 + row * pitch + pitch / 2 - 1.5);
 
-      await tester.tapAt(square(52, 3)); // Thursday, yesterday.
+      await tester.tapAt(square(52, 3));
       await tester.pumpAndSettle();
       expect(_shown(tester), 12);
       expect(find.textContaining('12月10日'), findsOneWidget);
 
-      await tester.tapAt(square(52, 3)); // Again: back to the year.
+      await tester.tapAt(square(52, 3));
       await tester.pumpAndSettle();
       expect(_shown(tester), 18);
       expect(find.text('过去一年的对话'), findsOneWidget);
@@ -266,11 +259,9 @@ void main() {
       final maskFinder = find.descendant(of: find.byType(TalkHeatmap), matching: find.byType(EdgeFadeMask));
       expect(maskFinder, findsOneWidget);
       final mask = tester.renderObject<RenderHorizontalEdgeFade>(maskFinder);
-      // Opens at today (right edge): left edge fades past weeks, right edge is flush (0).
       expect(mask.start, greaterThan(0));
       expect(mask.end, 0);
 
-      // Drag right to scroll into older weeks (revealing right edge fade too).
       await tester.drag(find.descendant(of: find.byType(TalkHeatmap), matching: find.byType(SingleChildScrollView)), const Offset(120, 0));
       await tester.pumpAndSettle();
       expect(mask.end, greaterThan(0));

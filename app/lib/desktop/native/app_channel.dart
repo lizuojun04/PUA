@@ -1,6 +1,3 @@
-// `dsh/app` (the phone's activity) on the desktop: bringing the window forward, and the refresh
-// rate hints, which a monitor has no use for.
-
 import '../channels.dart';
 import '../window.dart';
 

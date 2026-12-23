@@ -1,5 +1,3 @@
-/* Linux test-only interposition. These are injected syscall outcomes, not
- * measurements of a device filesystem. Never link this file into the host. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>

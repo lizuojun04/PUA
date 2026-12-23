@@ -7,8 +7,6 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:net';
 
-// Uses the locked, fully patched runtime and its public export, with a real
-// configurable package-manager child. No network registry or model requests.
 test('public operations streams split UTF-8 independently and flushes incomplete EOF', { timeout: 10000 }, async t => {
   assert.ok(process.env.DSH_PREFIX, 'set DSH_PREFIX to the fully patched runtime');
   const prefix = resolve(process.env.DSH_PREFIX);
@@ -18,8 +16,6 @@ test('public operations streams split UTF-8 independently and flushes incomplete
   t.after(() => rm(dir, { recursive: true, force: true }));
   const manifest = JSON.stringify({ name: 'utf8-profile', version: '1.0.0', dependencies: {}, dsh: { profile: { bundles: [] } } });
   await writeFile(join(dir, 'package.json'), manifest);
-  // Each emitted chunk waits for onOutput acknowledgement, so OS coalescing
-  // cannot hide a split sequence; stdout and stderr alternate on purpose.
   const chunks = [[1, [240, 159]], [2, [228]], [1, [152, 128]], [2, [184, 173]], [1, [228, 184]]];
   let socket;
   const server = createServer(client => { socket = client; client.write('n'); });

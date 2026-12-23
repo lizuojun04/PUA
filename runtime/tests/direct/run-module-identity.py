@@ -38,8 +38,6 @@ def main():
             parsed = json.loads(result.stdout)
             rows.append({'label': label, 'argv': command, 'environment': environment,
                          'exitCode': result.returncode, 'pass': parsed['pass']})
-        # Host TMPDIR can itself be below the disposable root. The negative
-        # fixture must be physically outside the permitted execution world.
         with tempfile.TemporaryDirectory(prefix='dsh-review-outside-main-', dir='/tmp') as outside:
             assert not Path(outside).resolve().is_relative_to(root)
             for extension in ['mjs', 'cjs']:

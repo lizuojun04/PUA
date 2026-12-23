@@ -22,7 +22,6 @@ import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.Executors
 
-/** System selection only. No storage permission, write mode, persistent URI grant or cache copy. */
 class NativeFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler,
     PluginRegistry.ActivityResultListener {
     private data class FileEntry(val handle: String, val uri: Uri, val name: String, val size: Long?, val mime: String) {
@@ -38,7 +37,6 @@ class NativeFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
     private lateinit var methods: MethodChannel
     private var binding: ActivityPluginBinding? = null
     private val main = Handler(Looper.getMainLooper())
-    // At most one read/query job and one close job; no unbounded work queue.
     private val worker = Executors.newFixedThreadPool(2)
     private var ioBusy = false
     private var closing = false
@@ -63,7 +61,6 @@ class NativeFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
     override fun onDetachedFromActivityForConfigChanges() {
         binding?.removeActivityResultListener(this)
         binding = null
-        // Existing result may still reach the reattached engine. Revoke its owner now.
         cancelSelection()
     }
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) = onAttachedToActivity(binding)
@@ -85,7 +82,6 @@ class NativeFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
         }
     }
 
-    /** [visual]: photos and videos (a custom launch screen); [images]: photos only. */
     private fun documentIntent(images: Boolean, multiple: Boolean, visual: Boolean = false) =
         Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -112,7 +108,6 @@ class NativeFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
         val images = call.argument<Boolean>("images") == true
         val visual = call.argument<Boolean>("visual") == true
         val intent = if ((images || visual) && Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).apply {
-            // No type: the photo picker offers photos and videos.
             if (!visual) type = "image/*"
             val count = minOf(budget.maxFiles, MediaStore.getPickImagesMaxLimit())
             if (count > 1) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, count)
@@ -142,7 +137,6 @@ class NativeFilesPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
         if (resultCode != Activity.RESULT_OK || data == null) {
             cancelSelection(); result.success(null); return true
         }
-        // Reject the count before collecting URIs or opening any content provider.
         val count = data.clipData?.itemCount ?: if (data.data != null) 1 else 0
         if (count !in 1..s.budget.maxFiles) {
             cancelSelection(); result.error("too-large", "too many selected files", null); return true

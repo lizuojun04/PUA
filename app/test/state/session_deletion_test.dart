@@ -136,7 +136,6 @@ void main() {
     expect(result.deleted, ['s1']);
     expect(result.failures, {'s2': 'writer-held'});
     expect(result.retired, isFalse);
-    // The delete path is intent -> request: no extra capability roundtrip.
     expect(backend.supportCalls, 0);
     expect(container.read(sessionsProvider).value!.map((s) => s.sessionId), ['s2']);
     expect(container.read(currentSessionProvider), isNull);
@@ -159,9 +158,6 @@ void main() {
 
   test('a Host without the route keeps every row and reports unavailable per row', () async {
     final (container, _, backend) = await start();
-    // A Host that has no deletion route answers the POST with 404, which the
-    // client surfaces as a stable `unavailable` refusal. There is no separate
-    // pre-flight capability call in the delete path.
     backend.failures['s1'] = const DshRemoteException('unavailable', 'controlled fake refusal');
     final result = await container.read(sessionDeletionProvider.notifier).delete(['s1'], owner: owner(container));
     expect(result.failures, {'s1': 'unavailable'});
@@ -223,7 +219,7 @@ void main() {
 
   test('late old inventory cannot resurrect a confirmed deletion', () async {
     final (container, _, backend) = await start();
-    backend.afterDelete = null; // Fake stale session/list continues serving the old row.
+    backend.afterDelete = null;
     final result = await container.read(sessionDeletionProvider.notifier).delete(['s1'], owner: owner(container));
     expect(result.deleted, ['s1']);
     await container.read(sessionsProvider.notifier).refresh();
@@ -291,15 +287,10 @@ void main() {
     });
     addTearDown(sub.close);
 
-    // The connection exists but its mux has no ready generation: nothing is
-    // asked yet, and the answer must stay "unknown" (the UI says "temporarily
-    // unavailable"), never "this host does not support it".
     await pumpEventQueue();
     expect(container.read(sessionDeletionAvailableProvider).value, SessionDeletionSupport.unknown);
     expect(backend.supportCalls, 0);
 
-    // Once the mux is ready the probe runs by itself: the connection object
-    // did not change, so only the generation listener can trigger it.
     await connection.client.mux.start();
     await pumpEventQueue(times: 5);
     expect(await answered.future.timeout(const Duration(seconds: 5)), SessionDeletionSupport.supported);

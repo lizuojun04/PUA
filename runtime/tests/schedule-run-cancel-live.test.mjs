@@ -1,6 +1,3 @@
-// Real locked Host/public Schedule API; no Agent or Session stand-ins. Boots a Host, so the
-// prefix must be built for this machine (runtime/.work/x86_64/dsh-prefix on an x86_64 host):
-// DSH_TEST_PREFIX=/absolute/prefix node --test runtime/tests/schedule-run-cancel-live.test.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -15,7 +12,6 @@ const prefix = process.env.DSH_TEST_PREFIX ?? process.env.DSH_PREFIX;
 assert.ok(prefix, 'set DSH_TEST_PREFIX to the locked, patched DSH npm prefix');
 const require = createRequire(join(resolve(prefix), 'package.json'));
 const cliPackage = require.resolve('@deepseek-ai/dsh/package.json');
-// Exercise the installed 0.3 service and SessionData; an obsolete CLI tag is not a behavior assertion.
 const scheduleEntry = require.resolve('@deepseek-ai/dsh-schedule');
 const cli = join(dirname(cliPackage), 'lib/bin.js');
 const observer = fileURLToPath(new URL('./fixtures/schedule-run-cancel-observer.mjs', import.meta.url));
@@ -48,7 +44,6 @@ test('real Host schedule run cancellation during target resolution', { timeout: 
   const observed = new Promise(resolveResult => child.on('message', message => {
     if (message?.kind === 'schedule-run-cancel-result') resolveResult(message);
   }));
-  // Failure protection only: no normal path waits for a timer.
   const protection = setTimeout(() => { forced = true; child.kill('SIGKILL'); }, 60_000);
   try {
     const result = await Promise.race([observed, closed.then(exit => {

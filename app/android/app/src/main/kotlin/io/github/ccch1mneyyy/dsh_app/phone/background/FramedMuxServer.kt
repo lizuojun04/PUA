@@ -7,7 +7,6 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** The stream entry's real bounded body/reply dispatcher; no owner or resource state is duplicated. */
 internal class FramedMuxServer<Q, R>(
     private val input: InputStream, private val output: OutputStream,
     private val decode: (ByteArray) -> Request<Q>, private val handle: (Q) -> R,
@@ -50,6 +49,6 @@ internal class FramedMuxServer<Q, R>(
         if (!failed.compareAndSet(false, true)) return
         gate.retire()
         workers.shutdown()
-        abort() // A worker failure must terminate the real stream even while its reader is blocked.
+        abort()
     }
 }

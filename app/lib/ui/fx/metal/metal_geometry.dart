@@ -3,21 +3,14 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-/// Outline kind: a rounded rect (pill) or a true circle.
 enum MetalShapeKind { pill, circle }
 
-/// A point displacement — the liquid bend.
 typedef MetalDeform = Offset Function(Offset p);
 
-/// Rounded-rect and perimeter maths shared by the ring, the glow and the bend
-/// (`renderer/outline.ts`, `glow/geometry.ts`, `cursor/light.ts`).
 abstract final class MetalGeometry {
   static const _arcN = 14;
   static const _edgeStep = 1.5;
 
-  /// The rounded rect sampled clockwise from the end of the top-left corner:
-  /// edges every ~1.5 px, 14 points per corner arc (more on big corners), each
-  /// displaced by [deform].
   static Path deformedRoundRect(Rect rect, double radius, MetalDeform deform) {
     final x = rect.left, y = rect.top, w = rect.width, h = rect.height;
     final r = math.max(0.0, math.min(radius, math.min(w, h) / 2));
@@ -60,15 +53,12 @@ abstract final class MetalGeometry {
     return path..close();
   }
 
-  /// The rounded rect [rect] with corner [radius], displaced by [deform] when given.
   static Path roundRect(Rect rect, double radius, MetalDeform? deform) {
     if (deform != null) return deformedRoundRect(rect, radius, deform);
     final r = math.max(0.0, math.min(radius, rect.shortestSide / 2));
     return Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(r)));
   }
 
-  /// The outline of [size] with corner [radius], minus the same outline inset
-  /// by [inset] — the band the ring, its rim and the glow live in.
   static Path band(Size size, double radius, double inset, MetalDeform? deform) {
     final box = Offset.zero & size;
     return Path()
@@ -77,7 +67,6 @@ abstract final class MetalGeometry {
       ..addPath(roundRect(box.deflate(inset), math.max(0.0, radius - inset), deform), Offset.zero);
   }
 
-  // ── Perimeter (glow hotspot placement) ───────────────────────────────────
 
   static double rrPerim(double w, double h, double r) {
     final rr = math.max(0.0, math.min(r, math.min(w, h) / 2));
@@ -89,8 +78,6 @@ abstract final class MetalGeometry {
     return rrPerim(w, h, r);
   }
 
-  /// The point at arc length [s] along the outline (clockwise from the end of
-  /// the top-left corner), [inset] in from it and pushed out by [outward].
   static Offset sampleAtArc(double s, double w, double h, double r, double inset, double outward, MetalShapeKind kind) {
     final rr = math.max(0.0, math.min(r, math.min(w, h) / 2));
     if (kind == MetalShapeKind.circle) {
@@ -141,8 +128,6 @@ abstract final class MetalGeometry {
     return math.atan2(b.dy - a.dy, b.dx - a.dx);
   }
 
-  /// Inverse of [sampleAtArc] at inset 0: the arc position on the outline
-  /// nearest a box-local point.
   static double arcAtPoint(Offset p, double w, double h, double r, MetalShapeKind kind) {
     final x = p.dx, y = p.dy;
     final rr = math.max(0.0, math.min(r, math.min(w, h) / 2));
@@ -175,8 +160,6 @@ abstract final class MetalGeometry {
     return s7 + (math.atan2(y - rr, x - rr) + math.pi) / q * arcLen;
   }
 
-  /// The outline point nearest a box-local point, and its signed distance
-  /// (negative inside).
   static (Offset, double) nearestOutlinePoint(Offset p, double w, double h, double r, MetalShapeKind kind) {
     final rr = kind == MetalShapeKind.circle ? math.min(w, h) / 2 : math.max(0.0, math.min(r, math.min(w, h) / 2));
     final cx = w / 2, cy = h / 2;
@@ -193,7 +176,6 @@ abstract final class MetalGeometry {
     return (Offset(p.dx, h), -m);
   }
 
-  /// Where a ray from the centre of [size] in direction [dir] leaves the rounded rect.
   static Offset boundaryPoint(Size size, double radius, Offset dir) {
     final hw = size.width / 2, hh = size.height / 2;
     final r = math.max(0.0, math.min(radius, math.min(hw, hh)));
@@ -205,7 +187,6 @@ abstract final class MetalGeometry {
     var t = math.min(tx, ty);
     final px = nx * t, py = ny * t;
     if (px.abs() > hw - r && py.abs() > hh - r && r > 0) {
-      // Corner: intersect the ray with that corner's circle.
       final cx = (px < 0 ? -1 : 1) * (hw - r), cy = (py < 0 ? -1 : 1) * (hh - r);
       final b = -2 * (nx * cx + ny * cy);
       final c = cx * cx + cy * cy - r * r;

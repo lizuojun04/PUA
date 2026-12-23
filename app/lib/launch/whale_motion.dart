@@ -1,26 +1,3 @@
-// 默认启动画面：小鲸鱼跳进图标（第五版）。这里是时间线和运动，画在 lib/ui/launch/whale_painter.dart。
-//
-// 舞台是一部 390 × 844 的竖屏手机，系统的启动图标 160 × 160 在正中（195, 422）。整个舞台按系统
-// 图标的大小等比缩放、以它为中心摆到屏幕上，所以这里的数都是舞台上的逻辑像素；图形用启动图标的
-// 108 网格（BrandGlyph），落定时一格 = 160 / 108。
-//
-//   0–220      系统画的圆图标：圆底淡出、退开，露出没有底板的鲸尾图形（系统没画图标时它直接淡入）
-//   0–520      它蹲一下、拉长弹起，扑通落进下面铺开的水里（430）
-//   540–990    水下的鲸影先往下潜、再抬头冲向左边，沿路冒一串气泡
-//   1000       座头鲸从左边跃出：一圈水沫，身上、鳍上、尾巴上的水一路往下甩
-//   1380       到最高点喷两股水雾，甩出一颗水珠
-//   1440–1560  过了最高点胸鳍顺着肚子收起、背鳍抹平；1540–1860 花纹褪掉
-//   1460–1980  往下落时慢慢蜷成图形的姿势；1560–2050 轮廓一点点变成图形的轮廓，2050 落定
-//   1935–2170  一圈柔光沿着轮廓亮一下（和弦响起），落定后轻轻一弹
-//   1420–2250  水珠高高飞过来、拖着一点微光，落进怀里成了小球：鲸身一沉、小鳍甩一下接住，溅起几点水
-//   2100–2460  水体收拢；2400–2950 水面那道线随图形一起上移、缩到 0.8，成了字标的水线
-//   2800…      「PUA」一个字母一个字母从水线里冒出来，水线上泛开一圈小涟漪
-//   3300–4020  两道光扫过图形，字标也跟着亮一下；3350–3700 水线淡去
-//   4300       结束
-//
-// 声音和触感（lib/feel/）跟着这条时间线：落水、破水、落定、小球。系统要求减少动画时没有这段，
-// 只有静止的图标（launch_overlay.dart）。
-
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Path;
@@ -30,22 +7,17 @@ import 'package:flutter/animation.dart';
 abstract final class WhaleMotion {
   static const total = Duration(milliseconds: 4300);
 
-  // The stage.
   static const cx = 195.0;
   static const cy = 422.0;
 
-  /// The system's launch icon square on the stage.
   static const icon = 160.0;
 
-  /// The mark's grid unit at rest (before the lockup's 0.8).
   static const k = icon / 108;
 
-  /// The visible 72 of the launcher's 108 grid fill the system's icon square.
   static const iconGrid = 72.0;
 
   static const waterY = cy + 66;
 
-  // The timeline, ms.
   static const plate = (0.0, 220.0);
   static const gather = (0.0, 145.0);
   static const hop = (145.0, 520.0);
@@ -55,28 +27,21 @@ abstract final class WhaleMotion {
   static const breach = 1000.0;
   static const spout = 1380.0;
 
-  /// The water still on its back catches the light, until just after the blow.
   static const wet = (breach + 120, spout + 160);
 
-  /// Past the top: the flipper folds along the belly, the dorsal nub smooths into the back, the
-  /// fluke's pale underside goes, and the markings dissolve.
   static const tuck = (1440.0, 1560.0);
   static const dorsalHide = (1450.0, 1555.0);
   static const flukeUnder = (1470.0, 1560.0);
   static const detailFade = (1540.0, 1860.0);
 
-  /// On the way down it curls into the mark's pose while its outline becomes the mark's; the
-  /// outline's centre closes on the mark's only at the end, when the glide has all but arrived.
   static const curl = (1460.0, 1980.0);
   static const morph = (1560.0, 2050.0);
   static const morphCentre = (1780.0, 2050.0);
   static const land = 2050.0;
 
-  /// The warm chord: a breath of light along the outline; the mark's soft settle from [rest].
   static const become = (1935.0, 2170.0);
   static const rest = 1950.0;
 
-  /// The bead's flight, landing in the mark's cradle; a clear drop until just after.
   static const bead = (1420.0, 2250.0);
   static const beadClear = (1660.0, 2470.0);
 
@@ -88,31 +53,23 @@ abstract final class WhaleMotion {
   static const lineOut = (3350.0, 3700.0);
   static const sweep = (3300.0, 4020.0);
 
-  /// The wordmark's sheen, following the light across the mark.
   static const sheen = (3520.0, 4080.0);
 
-  /// The wordmark: AppType.wordmark at this size, on the stage.
   static const wordmarkSize = 26.0;
 
-  /// How far the lockup (mark and wordmark) rises as it settles, and how small it ends.
   static const rise = (24 + wordmarkSize * 1.2) / 2;
   static const lockScale = 0.8;
 
-  /// Where the stage's grid point ([gx], [gy]) is with the mark at grid unit [unit].
   static Offset grid(double gx, double gy, [double unit = k]) => Offset(cx + (gx - 54) * unit, cy + (gy - 54) * unit);
 
-  /// The mark's centre of weight, its bubble, and the joint its small fin turns on (grid).
   static final markAt = grid(53.57, 57.73);
   static final ballAt = grid(72.14, 50.37);
   static const finJoint = Offset(40.4, 44.0);
 
-  /// The low belly the landed mark dips and springs on.
   static final bellyPivot = grid(53.6, 76.0);
 
-  /// The wordmark's baseline in the lockup's own frame (before it rises and scales).
   static const baseline = cy + (80 - 54) * k + 30 + 24;
 
-  // The leap: a cubic from the breach to the mark, the nose curving into the cradle.
   static const leapX = cx - 0.82 * icon;
   static const leapStart = Offset(leapX, waterY + 46);
   static final _leap = [
@@ -122,7 +79,6 @@ abstract final class WhaleMotion {
     Offset(markAt.dx + 2, markAt.dy - 4),
   ];
 
-  // The curled whale in the mark's pose: a C, belly outward; tail up, head low right.
   static const curlBend = -0.025;
   static const curlAngle = 0.50;
   static const curlScale = 0.57;
@@ -134,10 +90,8 @@ abstract final class WhaleMotion {
   static const underCurve = Cubic(0.24, 0.08, 0.32, 1);
   static const sweepCurve = Cubic(0.42, 0, 0.56, 1);
 
-  /// The whale at [t] ms: where, which way, how big, how curled.
   static WhalePose pose(double t) {
     final u = clamp01((t - breach + 60) / (land - breach + 60));
-    // Quick off the water, cresting at the blow, then a glide that slows to nothing at the mark.
     final e = 1 - math.pow(1 - u, 1.55).toDouble();
     final at = _cubic(_leap, e);
     final dir = _cubicDir(_leap, e);
@@ -153,22 +107,18 @@ abstract final class WhaleMotion {
       curl: c,
       tuck: tk,
       flap: 0.3 * math.sin(t * 0.022) * (1 - 0.5 * u) * (1 - c) - 0.44 * c,
-      // The flipper sweeps as it swims, then folds back flush along the belly.
       row: lerp(-0.10 + 0.24 * math.sin(t * 0.012 + 1), 0.38, tk),
     );
   }
 
-  /// The blowhole at the top of the leap, where the blow comes from.
   static final spoutAt = pose(spout).blowhole();
 
-  /// The bead flung from the spout: a high arc clearing the curling tail, landing on [ballAt].
   static Offset beadAt(double t) {
     final from = _beadFrom;
     final tau = (t - bead.$1) / 1000;
     return Offset(from.x + from.vx * tau, from.y + from.vy * tau + 0.5 * _beadG * tau * tau);
   }
 
-  /// The bead's velocity at [t] (px/s).
   static Offset beadVelocity(double t) {
     final from = _beadFrom;
     return Offset(from.vx, from.vy + _beadG * (t - bead.$1) / 1000);
@@ -187,21 +137,17 @@ abstract final class WhaleMotion {
     );
   }();
 
-  // ── The mark landing, and the bead landing in it ──
 
-  /// The mark's soft breath of a settle: its width (its height the other way) at [t].
   static double landScale(double t) {
     final tau = (t - rest) / 1000;
     return tau > 0 ? spring(tau, -0.026, 0.16, 0.30) : 1;
   }
 
-  /// The bead's weight in the mark's cradle: the body dips and springs back (0 at rest).
   static double impact(double t) {
     final tau = (t - bead.$2) / 1000;
     return tau > 0 ? math.exp(-tau / 0.165) * math.sin(2 * math.pi * tau / 0.27) : 0;
   }
 
-  /// The mark leaning with that weight, and its small fin flicking as it catches the bead.
   static double catchTilt(double t) {
     final tau = (t - bead.$2) / 1000;
     return tau > 0 ? 0.075 * math.exp(-tau / 0.175) * math.sin(2 * math.pi * tau / 0.29) : 0;
@@ -212,15 +158,12 @@ abstract final class WhaleMotion {
     return tau > 0 ? -0.44 * math.exp(-tau / 0.19) * math.sin(2 * math.pi * tau / 0.28) : 0;
   }
 
-  /// The light along the outline as it becomes the mark, 0 → 1 → 0.
   static double seal(double t) {
     final p = span(t, become);
     return p > 0 && p < 1 ? math.pow(math.sin(math.pi * p), 1.3).toDouble() : 0;
   }
 
-  // ── The water ──
 
-  /// The water at [t]: how far it has spread and closed, how much it moves.
   static WaterState waterAt(double t) {
     final grow = easeOutCubic(span(t, water));
     final narrow = smoother(span(t, waterNarrow));
@@ -229,13 +172,10 @@ abstract final class WhaleMotion {
       narrow: narrow,
       half: lerp(1.32 * icon * grow, 54, narrow),
       amp: 1.9 * (1 - narrow),
-      // The body of water is gone just before its surface line lifts.
       fill: 1 - smooth(span(t, waterFade)),
     );
   }
 
-  /// The surface's height at [x], [t]: two slow waves, and a lift where something broke through.
-  /// The lifts are the water's own: a line raised off it ([y0] elsewhere) has none.
   static double surfaceY(double x, double t, double amp, [double y0 = waterY]) {
     var y = y0 + amp * math.sin(x * 0.045 - t * 0.0042) + amp * 0.48 * math.sin(x * 0.11 + t * 0.003);
     if ((y0 - waterY).abs() < 0.5) {
@@ -248,11 +188,8 @@ abstract final class WhaleMotion {
 
   static const _lifts = [(cx, plop, -6.5), (leapX + 6, breach + 25, 9.5)];
 
-  /// How far the lockup has risen and closed in, 0 → 1.
   static double settled(double t) => settleCurve.transform(span(t, settle));
 
-  /// The surface line on the stage: on the water until the lockup lifts, then rising with it to
-  /// sit under the wordmark, and as wide as the lockup's line by then; how strongly it shows.
   static ({double y, double half, double alpha}) waterline(double t, WaterState w) {
     final s = settled(t);
     final scale = 1 - (1 - lockScale) * s;
@@ -264,8 +201,6 @@ abstract final class WhaleMotion {
     );
   }
 
-  /// The whale's shadow under the water at [t]: down, then up and left toward the breach,
-  /// smaller in the deep.
   static ({Offset at, double angle, double scale}) shadowAt(double t) {
     final u = underCurve.transform(span(t, under));
     final dir = _cubicDir(underPath, u);
@@ -283,13 +218,10 @@ abstract final class WhaleMotion {
     Offset(leapX - 4, waterY + 26),
   ];
 
-  // ── Particles, from fixed seeds: the same splash every launch ──
 
   static final plopDrops = _fan(3, 12, 1.55, 145, 295);
   static final breachDrops = [for (final d in _fan(7, 16, 1.35, 240, 450, -math.pi / 2 + 0.12)) d.shift(55)];
 
-  /// Water shed off its body, flipper and flukes as it breaks out: each leaves the whale where it
-  /// was a moment after the breach, carried a little along the leap.
   static final shedDrops = () {
     final r = _Rng(19);
     return [
@@ -315,7 +247,6 @@ abstract final class WhaleMotion {
     ];
   }();
 
-  /// Bubbles rising from points along the shadow's path.
   static final underBubbles = () {
     final r = _Rng(43);
     return [
@@ -335,7 +266,6 @@ abstract final class WhaleMotion {
     ];
   }();
 
-  /// The blow: two plumes, one either side, and a puff up the middle.
   static final mist = () {
     final r = _Rng(31);
     return [
@@ -361,7 +291,6 @@ abstract final class WhaleMotion {
     ];
   }();
 
-  /// A few motes thrown off the bead's rim as it lands in the cradle.
   static const catchSparks = [
     Spark(angle: -2.25, from: 13, reach: 14, radius: 1.75, delay: 0),
     Spark(angle: -1.35, from: 13, reach: 16, radius: 1.55, delay: 14),
@@ -369,18 +298,11 @@ abstract final class WhaleMotion {
     Spark(angle: 0.32, from: 13, reach: 12, radius: 1.35, delay: 20),
   ];
 
-  // ── The morph: the whale's outline and the mark's, sampled to the same points ──
-  //
-  // Six stretches between the same landmarks on both, clockwise on screen: the tail's notch, the
-  // upper fluke's tip, the waist behind the head, the snout, the waist under the tail, the left
-  // fluke's tip. Each stretch has as many points on the whale as on the mark.
 
   static const _stretches = [20, 22, 40, 44, 20, 18];
 
-  /// Where the left fluke's stretches begin on the outline: they become the mark's small fin.
   static final finFrom = _stretches.take(4).fold(0, (a, b) => a + b);
 
-  /// The mark's outline on the stage.
   static final glyphLoop = [
     for (final (i, d) in const [
       'M41.533 42.237C44.542 35.225 52.318 30.559 59.471 28.765C60.371 28.538 62.707 28.015 63.555 28.015'
@@ -401,8 +323,6 @@ abstract final class WhaleMotion {
   ];
   static final glyphCentre = centre(glyphLoop);
 
-  /// The whale's outline in its own coordinates: true for a point on the fluke (hinged), false
-  /// for one on the body (bent along the spine).
   static final whaleLoop = [
     for (final (i, (fluke, d)) in const [
       (true, 'M-14 1 C-18 -2 -21 -5 -24 -9 C-29 -16 -31 -24 -31 -31'),
@@ -415,7 +335,6 @@ abstract final class WhaleMotion {
       for (final p in PathCommands.parse(d).sample(_stretches[i])) (fluke, p),
   ];
 
-  /// The pale crescent inside: the whale's belly and the mark's, both from the snout's end.
   static final glyphBelly = [
     for (final d in const [
       'M79.534 66.422C79.534 68.215 78.222 70.141 77.075 71.438C71.344 77.92 61.895 80.004 53.58 80.004'
@@ -466,7 +385,6 @@ abstract final class WhaleMotion {
   }
 }
 
-/// The whale at one moment.
 class WhalePose {
   const WhalePose({
     required this.u,
@@ -481,55 +399,44 @@ class WhalePose {
     required this.row,
   });
 
-  /// 0 → 1 along the leap.
   final double u;
   final Offset at;
 
-  /// Which way (and how fast, along the leap's curve) it is going.
   final Offset dir;
   final double angle;
   final double scale;
   final Spine spine;
 
-  /// 0 → 1 as it curls into the mark's pose.
   final double curl;
 
-  /// 0 → 1 as the flipper folds away.
   final double tuck;
 
-  /// The fluke's and the flipper's beat (radians).
   final double flap;
   final double row;
 
-  /// A point of the whale's frame (after the spine's bend) on the stage.
   Offset frame(double x, double y) {
     final lx = (x - WhaleBody.pivot) * scale, ly = y * scale;
     final c = math.cos(angle), s = math.sin(angle);
     return Offset(at.dx + lx * c - ly * s, at.dy + lx * s + ly * c);
   }
 
-  /// A point of the whale's own body ([WhaleBody] coordinates) on the stage.
   Offset point(double x, double y) {
     final p = spine.map(x, y);
     return frame(p.dx, p.dy);
   }
 
-  /// A point of the fluke (from its hinge, as [WhaleBody.fluke] is drawn) on the stage.
   Offset fluke(double x, double y) {
     final h = spine.map(WhaleBody.flukeAt.dx, WhaleBody.flukeAt.dy);
     final a = spine.angle(WhaleBody.flukeAt.dx) + flap, c = math.cos(a), s = math.sin(a);
     return frame(h.dx + x * c - y * s, h.dy + x * s + y * c);
   }
 
-  /// Where the blowhole is on the stage, and which way is "up" from the back there.
   ({Offset at, double up}) blowhole() => (
     at: point(WhaleBody.blowhole.dx, WhaleBody.blowhole.dy),
     up: angle + spine.angle(WhaleBody.blowhole.dx) - math.pi / 2,
   );
 }
 
-/// The whale's backbone: its curvature along the body (a curl, and a swim wave travelling
-/// tailward), integrated outward from [WhaleBody.pivot]. Its outline is drawn along it.
 class Spine {
   Spine(double curl, double wave, double phase) {
     double kappa(double s) => curl + wave * math.sin(phase - s * 0.045) * clamp01((WhaleBody.pivot + 40 - s) / 110);
@@ -563,17 +470,14 @@ class Spine {
     return (_x[i] + (_x[i + 1] - _x[i]) * u, _y[i] + (_y[i + 1] - _y[i]) * u, _a[i] + (_a[i + 1] - _a[i]) * u);
   }
 
-  /// The body point ([x] along, [y] across) bent along the spine.
   Offset map(double x, double y) {
     final (px, py, a) = _at(x);
     return Offset(px - y * math.sin(a), py + y * math.cos(a));
   }
 
-  /// The spine's direction at [x].
   double angle(double x) => _at(x).$3;
 }
 
-/// A humpback in its own coordinates: nose at +x, about 190 long, the spine's pivot at x 70.
 abstract final class WhaleBody {
   static const pivot = 70.0;
   static final body = PathCommands.parse(
@@ -606,7 +510,6 @@ abstract final class WhaleBody {
   static const blowhole = Offset(114, -33);
   static const eye = Offset(117, -2);
 
-  /// The flipper, hinged at [flipperAt]; the fluke, at [flukeAt]. Rigid: not bent by the spine.
   static const flipperAt = Offset(100, 19);
   static final flipper = PathCommands.parse(
     'M6 -3 C-2 9 -14 20 -32 28 C-38 31 -45 31 -44 27 C-43 24 -39 22 -35 19 C-22 9 -12 1 -4 -6 Z',
@@ -626,7 +529,6 @@ abstract final class WhaleBody {
   ).path();
 }
 
-/// An outline as absolute M / L / C / Z commands, to be laid along a spine.
 class PathCommands {
   const PathCommands._(this._ops, this._points);
 
@@ -653,7 +555,6 @@ class PathCommands {
   final List<String> _ops;
   final List<double> _points;
 
-  /// The outline with every point passed through [map].
   Path path([Offset Function(double x, double y)? map]) {
     final f = map ?? (double x, double y) => Offset(x, y);
     final p = Path();
@@ -681,8 +582,6 @@ class PathCommands {
     return p;
   }
 
-  /// [count] points evenly spaced along the (open) outline by length, from its start; its end
-  /// is left for the next stretch to begin with.
   List<Offset> sample(int count) {
     final raw = <Offset>[];
     var x = 0.0, y = 0.0, j = 0;
@@ -728,7 +627,6 @@ class PathCommands {
   }
 }
 
-/// The water at one moment.
 class WaterState {
   const WaterState({
     required this.grow,
@@ -738,23 +636,17 @@ class WaterState {
     required this.fill,
   });
 
-  /// 0 → 1 as it spreads out under the icon.
   final double grow;
 
-  /// 0 → 1 as it closes into the wordmark's line.
   final double narrow;
 
-  /// Half its width.
   final double half;
 
-  /// The waves' height.
   final double amp;
 
-  /// 1 → 0 as the body of water under the surface goes.
   final double fill;
 }
 
-/// A drop thrown up from the surface (px/s).
 class Drop {
   const Drop({required this.vx, required this.vy, required this.radius, required this.delay});
 
@@ -766,7 +658,6 @@ class Drop {
   Drop shift(double dvx) => Drop(vx: vx + dvx, vy: vy, radius: radius, delay: delay);
 }
 
-/// A drop shed off the whale at [at] ms, from [from] (px/s, seconds).
 class ShedDrop {
   const ShedDrop({
     required this.at,
@@ -785,7 +676,6 @@ class ShedDrop {
   final double life;
 }
 
-/// A bubble rising from the shadow's path, swaying as it goes.
 class Bubble {
   const Bubble({
     required this.from,
@@ -806,7 +696,6 @@ class Bubble {
   final double phase;
 }
 
-/// A puff of the blow's mist.
 class Puff {
   const Puff({
     required this.angle,
@@ -825,7 +714,6 @@ class Puff {
   final double delay;
 }
 
-/// A fine droplet thrown higher than the mist.
 class Spray {
   const Spray({required this.angle, required this.speed, required this.radius, required this.delay});
 
@@ -835,7 +723,6 @@ class Spray {
   final double delay;
 }
 
-/// A mote thrown off the bead's rim: out along [angle] from [from] to [from] + [reach] (stage px).
 class Spark {
   const Spark({
     required this.angle,
@@ -852,7 +739,6 @@ class Spark {
   final double delay;
 }
 
-/// Park–Miller: a tiny generator with a fixed sequence per seed.
 class _Rng {
   _Rng(this._seed);
 
@@ -866,7 +752,6 @@ class _Rng {
 
 double clamp01(double x) => x < 0 ? 0 : (x > 1 ? 1 : x);
 
-/// Where [t] is through the span [s], 0 → 1.
 double span(double t, (double, double) s) => clamp01((t - s.$1) / (s.$2 - s.$1));
 
 double smooth(double x) => x * x * (3 - 2 * x);
@@ -877,7 +762,6 @@ double easeInQuad(double x) => x * x;
 double easeOutBack(double x, [double s = 1.7]) =>
     1 + (s + 1) * math.pow(x - 1, 3).toDouble() + s * math.pow(x - 1, 2).toDouble();
 
-/// A damped spring around 1, [tau] seconds after it was struck.
 double spring(double tau, double amount, double decay, double period) =>
     1 - amount * math.exp(-tau / decay) * math.cos(2 * math.pi * tau / period);
 

@@ -16,11 +16,8 @@ import '../theme/theme.dart';
 import 'onboarding_scaffold.dart';
 import '../common/brief_notice.dart';
 
-/// Removes whitespace a copy/paste may have picked up; keys never contain spaces.
 String normalizeApiKey(String raw) => raw.replaceAll(RegExp(r'\s'), '');
 
-/// Light, non-blocking checks: DeepSeek keys start with `sk-`, but other
-/// OpenAI-compatible keys are allowed through with a warning.
 String? apiKeyWarning(String key) {
   if (key.isEmpty) return null;
   if (!key.startsWith('sk-')) return appL10n.shellApiKeyPrefixWarning;
@@ -28,7 +25,6 @@ String? apiKeyWarning(String key) {
   return null;
 }
 
-/// Short masked form for display: `sk-…a3f9`.
 String maskApiKey(String key) {
   final k = key.trim();
   if (k.isEmpty) return '';
@@ -37,17 +33,13 @@ String maskApiKey(String key) {
   return '$head…${k.substring(k.length - 4)}';
 }
 
-/// DeepSeek API key entry, used by onboarding and by settings ("更换 API Key").
 class ApiKeyPage extends ConsumerStatefulWidget {
   const ApiKeyPage({super.key, this.onDone, this.onboarding = true, this.onBack});
 
-  /// Onboarding: called after save or skip. Settings: null, the page pops itself.
   final VoidCallback? onDone;
 
-  /// Onboarding only: shows a back button that returns to the sign-in choice.
   final VoidCallback? onBack;
 
-  /// Shows "稍后设置" and no back button.
   final bool onboarding;
 
   @override
@@ -101,7 +93,6 @@ class _ApiKeyPageState extends ConsumerState<ApiKeyPage> with FieldPaste<ApiKeyP
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      // Not saved again by itself after clearing: the field still has the key.
       if (await offerCredentialRecovery(context, ref, e) || !mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.shellSaveTryAgain)));
       return;
@@ -129,7 +120,6 @@ class _ApiKeyPageState extends ConsumerState<ApiKeyPage> with FieldPaste<ApiKeyP
     final ready = normalizeApiKey(_controller.text).isNotEmpty && !_saving;
 
     if (!widget.onboarding) {
-      // Settings: the form-page frame, the back key where every page has it.
       return Stack(
         children: [
           AppPage.list(
@@ -187,7 +177,6 @@ class _ApiKeyPageState extends ConsumerState<ApiKeyPage> with FieldPaste<ApiKeyP
     );
   }
 
-  /// The key field, its hint line and the 「获取 API Key」 card, shared by both frames.
   List<Widget> _fields(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);

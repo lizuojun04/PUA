@@ -144,7 +144,6 @@ print('{"ok": true}')
         source = SCRIPT.read_text()
         start = source.index('  ubuntu_extra_debs "$ubuntu_arch" "$base"')
         end = source.index('  local python;', start)
-        # Exercise the shipped caller too: redirect, read the list, reject empty.
         return ('exercise() {\n'
                 '  local ubuntu_arch="$TEST_ARCH" base=/unused-base work="$FETCH_TEST_ROOT/work"\n'
                 '  mkdir -p "$work"\n' + source[start:end]
@@ -586,9 +585,6 @@ os.execv(os.environ["LOCK_TEST_MV"], ["mv", *sys.argv[1:]])
     def test_interrupted_host_node_cache_is_reextracted_on_retry(self):
         host, bodies = self.host_node_fixture()
         entry = 'bin="$(host_npm)"\nprintf "%s" "$bin"'
-        # The real tar writes node first, then hits the child shell's file-size
-        # limit during npm. Prime a cache left by an interrupted previous build;
-        # the recovery test does not require the new implementation to leave it.
         interrupted = self.run_shell('ulimit -f 1\ntar -xJf "$CACHE/node/vfixture/node-vfixture-linux-x64.tar.xz" '
                                      '-C "$CACHE/host-node"', {"NODE_VERSION": "fixture"})
         self.assertNotEqual(interrupted.returncode, 0)
@@ -607,7 +603,6 @@ os.execv(os.environ["LOCK_TEST_MV"], ["mv", *sys.argv[1:]])
         entry = 'bin="$(host_npm)"\nprintf "%s" "$bin"'
         result = self.run_shell(entry, {"NODE_VERSION": "fixture"})
         self.assertEqual(result.returncode, 0, result.stderr)
-        # A cache hit must not extract again: this limit would interrupt npm.
         result = self.run_shell('ulimit -f 1\n' + entry, {"NODE_VERSION": "fixture"})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((host / "node-vfixture-linux-x64/bin/npm").read_bytes(), bodies["npm"])

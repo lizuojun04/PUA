@@ -1,7 +1,3 @@
-// Component sheet: every chat row type, with tool details expanded, so the
-// renderers (ANSI output, diff, read window, question card, notices) can be
-// reviewed without driving the whole screen.
-
 import 'dart:typed_data';
 
 import 'package:dsh_app/state/attachments.dart';

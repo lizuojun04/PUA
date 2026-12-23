@@ -4,8 +4,6 @@ import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-// A declared OH HTTP boundary adapter over real Linux sockets. It executes the
-// production interceptor and request options, but cannot prove device behavior.
 export const httpState = { created: 0, destroyed: 0, active: new Set(), requests: [],
   addAllowed: true, applyAllowed: true, beforeReply: null };
 export const http = {

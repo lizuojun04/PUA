@@ -1,5 +1,3 @@
-// Actual automaticDiagnosticsProvider, sender and DshClient HTTP. Dependency
-// controllers, local server and SDK channel replies are explicit boundaries.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -179,7 +177,6 @@ void main() {
       scenario.name,
       () => HttpOverrides.runWithHttpOverrides(() async {
         binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-        // This actual Flutter test is required to live outside app/test.
         // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues({});
         final wirePath = Platform.environment['OHOS_CANCEL_OWNER_WIRE'];
@@ -297,16 +294,12 @@ void main() {
             activeHostProvider.overrideWith(_Host.new),
             appForegroundProvider.overrideWith(() => FlagController(true)),
             localConnectionProvider.overrideWith(() => _Local(oldConnection)),
-            // The production active-host local branch reads this same provider.
-            // ConnectionDiagnostics observation is outside this cancellation test.
             activeConnectionProvider.overrideWith(
               (ref) => ref.watch(localConnectionProvider),
             ),
           ],
         );
         final prefs = await SharedPreferences.getInstance();
-        // Keep the actual provider live for the same lifetime as RootGate.watch.
-        // ChangeNotifier listeners alone do not keep a Riverpod subscription active.
         final subscription = scenario.provider
             ? container.listen(automaticDiagnosticsProvider, (_, __) {})
             : null;
@@ -396,8 +389,6 @@ void main() {
               await container.pump();
             } else {
               expect(automatic.eligible, isTrue);
-              // This is the actual global producer's revision notification, not
-              // a direct check() call or a manually incremented ValueNotifier.
               appErrorLog.record(
                 AppErrorSource.platform,
                 StateError('finite owner-state probe'),
@@ -576,7 +567,6 @@ void main() {
     'OH provider ignores old cancellation after same-null-epoch storage recovery',
     () => HttpOverrides.runWithHttpOverrides(() async {
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      // This actual Flutter test is required to live outside app/test.
       // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       final storage = _FailureStore();
@@ -684,8 +674,6 @@ void main() {
         expect(container.read(activeHostProvider).isLocal, isTrue);
         expect(container.read(settingsProvider).automaticDiagnostics, isFalse);
         snapshotIndex = 1;
-        // Actual public data entry used by DiagnosticsPage._recover: local host,
-        // not busy, current page. No UI pump or manual configure/check is claimed.
         await automatic.recoverStorage(
           isCurrent: () => container.read(activeHostProvider).isLocal,
         );
@@ -759,7 +747,6 @@ void main() {
           ),
           isEmpty,
         );
-        // This actual Flutter test is required to live outside app/test.
         // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues({});
       }

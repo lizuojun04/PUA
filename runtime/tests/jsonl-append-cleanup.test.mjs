@@ -1,5 +1,3 @@
-// Actual JSONL live routing; controlled sync and close rejections after real append I/O.
-// DSH_PREFIX=/path/to/patched-prefix node --test runtime/tests/jsonl-append-cleanup.test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
@@ -184,7 +182,6 @@ for (const failOnce of [false, true]) {
       } finally { await read.close(); }
       assert.equal(fault.state.syncRejected, failOnce ? 1 : 0);
       assert.equal(fault.state.closeRejected, failOnce ? 1 : 0);
-      // The retry first re-truncates to the boundary the failed writer kept (jsonl-rollback-retry).
       assert.equal(fault.state.rollbackOpens, failOnce ? 2 : 0);
     } finally { fault.restore(); }
   });

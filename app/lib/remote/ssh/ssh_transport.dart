@@ -14,7 +14,6 @@ import 'remote_shell.dart';
 import 'ssh_host_config.dart';
 import 'windows_shell.dart';
 
-/// A byte pipe to `host:port` on the remote side of the SSH connection.
 abstract class TunnelChannel {
   Stream<Uint8List> get stream;
   Future<void> write(List<int> bytes);
@@ -22,7 +21,6 @@ abstract class TunnelChannel {
   void destroy();
 }
 
-/// A reachable SSH server refused the destination TCP connection.
 class TunnelRefused implements Exception {
   const TunnelRefused([this.cause]);
   final Object? cause;
@@ -31,15 +29,12 @@ class TunnelRefused implements Exception {
   String toString() => 'TunnelRefused: $cause';
 }
 
-/// Host key presented by the server: algorithm and OpenSSH-style
-/// `SHA256:<base64>` fingerprint (same text `ssh-keygen -lf` prints).
 class PresentedHostKey {
   const PresentedHostKey(this.type, this.fingerprint);
 
   final String type;
   final String fingerprint;
 
-  /// `ED25519` / `RSA` / `ECDSA` for display.
   String get shortType {
     final t = type.toLowerCase();
     if (t.contains('ed25519')) return 'ED25519';
@@ -49,10 +44,8 @@ class PresentedHostKey {
   }
 }
 
-/// Decides whether to trust the server's key. Return false to abort.
 typedef HostKeyCheck = FutureOr<bool> Function(PresentedHostKey key);
 
-/// Everything needed to open one SSH connection.
 class SshConnectParams {
   const SshConnectParams({
     required this.host,
@@ -85,15 +78,11 @@ class SshConnectParams {
   final Future<void>? cancelled;
 }
 
-/// One authenticated SSH connection.
 abstract class SshTransport implements RemoteShell {
-  /// Opens a direct-tcpip channel to [host]:[port] as seen from the server.
   Future<TunnelChannel> openTunnel(String host, int port);
 
-  /// Round-trips a keepalive; throws or times out when the link is dead.
   Future<void> ping({Duration timeout = const Duration(seconds: 10)});
 
-  /// Completes when the connection closes for any reason.
   Future<void> get done;
 
   bool get isClosed;
@@ -103,7 +92,6 @@ abstract class SshTransport implements RemoteShell {
 
 typedef SshTransportFactory = Future<SshTransport> Function(SshConnectParams params, HostKeyCheck verifyHostKey);
 
-/// Raw, non-PTY exec support, separate from the login-shell bootstrap API.
 abstract interface class SshExecTransport {
   Future<SshExecChannel> execute(String command, {Duration timeout = const Duration(seconds: 30)});
 }
@@ -115,16 +103,12 @@ abstract interface class SshExecChannel {
   int? get exitCode;
   String? get exitSignal;
 
-  /// Completes once the chunk has entered the backpressured SSH input pipe.
-  /// Await each write before submitting another chunk.
   Future<void> write(Uint8List data);
   Future<void> endStdin();
   Future<void> close();
 }
 
-/// dartssh2-backed transport.
 class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlatformShell, SshExecTransport {
-  /// Takes ownership of an authenticated client, including closing it.
   DartSshTransport.fromClient(this._client);
 
   final SSHClient _client;
@@ -184,7 +168,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
       compression: params.compression,
       identities: identities,
       onPasswordRequest: params.auth == SshAuthMethod.password ? () => params.secrets.password : null,
-      // Keyboard-interactive servers ask for the same password.
       onUserInfoRequest: params.auth == SshAuthMethod.password
           ? (request) => [for (final _ in request.prompts) params.secrets.password ?? '']
           : null,
@@ -197,8 +180,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
           return false;
         }
       },
-      // The link runs its own keepalive with a timeout (dartssh2's never
-      // notices a dead socket on its own).
       keepAliveInterval: null,
       handshakeTimeout: const Duration(seconds: 20),
       authTimeout: const Duration(seconds: 30),
@@ -223,7 +204,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
     return DartSshTransport.fromClient(client);
   }
 
-  /// Parses a PEM private key, mapping failures to a person-readable error.
   static Future<List<SSHKeyPair>> decodePrivateKey(String pem, String? passphrase) async {
     final text = pem.trim();
     if (text.isEmpty) {
@@ -231,8 +211,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
     }
     try {
       final pass = (passphrase == null || passphrase.isEmpty) ? null : passphrase;
-      // PEM parsing and the encrypted-key KDF are synchronous CPU work.
-      // Keep localization on the caller isolate; send only key material.
       final pairs = await Isolate.run(() {
         if (pass == null && SSHKeyPair.isEncryptedPem(text)) return null;
         return SSHKeyPair.fromPem(text, pass);
@@ -288,9 +266,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
     if (e is SSHAuthAbortError) {
       final reason = e.reason;
       if (reason is SSHHostkeyError) return describeSshError(reason, params);
-      // dartssh2 uses a null reason for EOF and authentication deadlines, and a
-      // peer can report the loss itself (RFC 4253 reason 10).
-      // The link owns cancellation; explicit peer refusals stay terminal below.
       if (reason == null ||
           reason is SSHSocketError ||
           (reason is SSHDisconnectError && reason.reasonCode == _disconnectConnectionLost)) {
@@ -342,14 +317,11 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
     final marker = 'DSHAPP_DONE_$nonce';
     final out = _BootstrapOutput(marker, 'stdout');
     final err = _BootstrapOutput(marker, 'stderr');
-    // Each stream's frame follows all of that stream's script output,
-    // including the log tail after an exited/timeout result.
     final trap =
         r'_dsh_status=$?; trap - 0; '
         'printf ${shQuote('\n$marker stdout %s\n')} "\$_dsh_status"; '
         'printf ${shQuote('\n$marker stderr %s\n')} "\$_dsh_status" >&2; '
         r'exit "$_dsh_status"';
-    // Keep any login-profile EXIT handler outside this script's trap.
     final wrapped = '(\ntrap ${shQuote(trap)} 0\n$script\n)';
     final windows = windowsHost;
     final command = windows ? windowsGitBashCommand : loginShell(wrapped,login:login);
@@ -367,7 +339,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
       timer.cancel();
       unawaited(stdoutSubscription?.cancel());
       unawaited(stderrSubscription?.cancel());
-      // close() alone may wait for a peer that never closes its output.
       session?.channel.destroy();
     }
 
@@ -415,8 +386,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
       completed.complete(result);
     }
 
-    // One deadline includes opening the session. execute has no public
-    // handle to cancel until it returns; reclaim a late session below.
     timer = Timer(timeout, () => fail(TimeoutException('bootstrap', timeout), StackTrace.current));
     unawaited(
       _client.execute(command).then<void>((opened) {
@@ -500,7 +469,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
     return RemoteExecResult(session.exitCode, output[0], output[1]);
   }
 
-  /// [windowsGitBashCommand] reads its script from stdin up to EOF.
   static void _sendScript(SSHSession session, String script) {
     session.stdin.add(windowsGitBashInput(script));
     unawaited(session.stdin.close());
@@ -520,8 +488,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
       return await opening.timeout(timeout);
     } on TimeoutException {
       abandoned = true;
-      // execute exposes no channel until the exec reply. Closing this SSH
-      // connection also releases an open request whose peer never replies.
       close();
       await done;
       rethrow;
@@ -534,7 +500,6 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
       final channel = await _client.forwardLocal(host, port, localHost: '127.0.0.1');
       return _ForwardChannel(channel);
     } on SSHChannelOpenError catch (e) {
-      // 2 = SSH_OPEN_CONNECT_FAILED: nothing listens on that port anymore.
       if (e.code == 2) throw TunnelRefused(e);
       rethrow;
     }
@@ -583,8 +548,6 @@ class _DartExecChannel implements SshExecChannel {
   @override
   Future<void> write(Uint8List data) async {
     if (_closed || _ended || _inputEnded) throw const SshExecClosed();
-    // addStream propagates pipe backpressure; awaiting writes bounds queued
-    // chunks. Completion can precede transmission of every byte in this chunk.
     await _session.stdin.addStream(Stream<Uint8List>.value(data));
     if (_closed || _ended) throw const SshExecClosed();
     await _session.flush();
@@ -592,7 +555,6 @@ class _DartExecChannel implements SshExecChannel {
 
   @override
   Future<void> endStdin() async {
-    // A command that has ended took its input with it.
     if (_inputEnded || _ended) return;
     if (_closed) throw const SshExecClosed();
     _inputEnded = true;
@@ -607,7 +569,6 @@ class _DartExecChannel implements SshExecChannel {
       try {
         _session.kill(SSHSignal.TERM);
       } catch (_) {
-        // A peer may already have closed or may not support signals.
       }
       _session.channel.destroy();
     }
@@ -633,8 +594,6 @@ class _ForwardChannel implements TunnelChannel {
   void destroy() => _channel.destroy();
 }
 
-// The frame recognizer keeps only a bounded suffix between chunks; collecting
-// diagnostics must not rescan the whole output after every SSH packet.
 class _BootstrapOutput implements Sink<String> {
   _BootstrapOutput(String marker, String stream)
     : _frame = RegExp('\n${RegExp.escape(marker)} $stream ([0-9]{1,3})\r?\n'),
@@ -657,8 +616,6 @@ class _BootstrapOutput implements Sink<String> {
   void add(String chunk) {
     final previousLength = _output.length;
     _output.write(chunk);
-    // A merged stderr can still follow the stdout frame. Keep those bytes
-    // until both expected frames arrive or the ordinary EOF path completes.
     if (status != null) return;
     final scan = _suffix + chunk;
     final match = _frame.firstMatch(scan);
@@ -686,7 +643,6 @@ class _BootstrapOutput implements Sink<String> {
   }
 }
 
-/// SSH_DISCONNECT_CONNECTION_LOST.
 const _disconnectConnectionLost = 10;
 
 String _bootstrapDiagnostic(String text) {

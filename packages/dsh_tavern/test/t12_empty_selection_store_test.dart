@@ -130,7 +130,6 @@ void main() {
     final retained = add('retained');
     add('retained-leaf', parent: retained);
     store.clearSelection(chat);
-    // The second chat has no nodes; the first keeps visible unselected roots.
     final before = _snapshot(database);
     final reads = clockReads;
     now = 9000;

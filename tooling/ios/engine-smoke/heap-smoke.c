@@ -1,4 +1,3 @@
-// Standalone Simulator near-heap-limit probe. Uses the prepared product framework.
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -19,8 +18,6 @@ static int probe(int argc, char** argv) {
     fprintf(stderr, "usage: heap-smoke <host library> <unified preload> <main script>\n");
     return 64;
   }
-  // The product runner requires the real adjacent worker-preload.cjs resource.
-  // The JS driver supplies this same native-directory contract as the app host.
   const char* native = getenv("DSH_GO_OHOS_NATIVE_LIBRARY_DIR");
   if (native == NULL || native[0] != '/') {
     fprintf(stderr, "HEAP_SMOKE_NATIVE_DIRECTORY_REQUIRED\n");
@@ -58,8 +55,6 @@ static int probe(int argc, char** argv) {
 }
 
 #ifdef DSH_HEAP_SMOKE_LINUX_PRELOAD
-// Reference only: official Linux Node exports the embedding API before its main.
-// This builds the same probe, not a replacement Node or NodeMobile binary.
 typedef int (*MainFn)(int, char**, char**);
 typedef int (*LibcStartFn)(MainFn, int, char**, void (*)(void), void (*)(void), void (*)(void), void*);
 static int linux_main(int argc, char** argv, char** env) {
@@ -79,8 +74,6 @@ int __libc_start_main(MainFn ignored, int argc, char** argv, void (*init)(void),
 int main(int argc, char** argv) {
   int result = probe(argc, argv);
   fflush(NULL);
-  // Node's process-global platform intentionally outlives both Environments.
-  // Report their real return codes before ending this standalone observer.
   _exit(result);
 }
 #endif

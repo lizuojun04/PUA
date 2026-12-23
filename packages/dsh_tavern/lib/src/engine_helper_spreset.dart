@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// Helper owns a private StreamingProcessor and emits only js_generation_*
-/// events. It does not enter SPreset's global ST stream/MESSAGE_RECEIVED hooks.
 extension _HelperSPresetResponse on _SPresetGeneration {
   Stream<({ModelDelta delta, String? text})> helperResponse(
     Stream<ModelDelta> source,
@@ -33,8 +31,6 @@ extension _HelperSPresetResponse on _SPresetGeneration {
     try {
       var valid = false;
       try {
-        // The fetch interceptor validates the configured output function even
-        // though it never invokes that function as a body processor here.
         await evaluate(
           'OutputPreprocessing/validate',
           _spString(output['script']),
@@ -72,8 +68,6 @@ extension _HelperSPresetResponse on _SPresetGeneration {
               throw const SPresetException('OutputPreprocessing', 'Raw nonstream response metadata is unavailable.');
             }
             final choices = _spRows(response['choices']);
-            // Format every choice on the detached response. A later formatter
-            // failure restores the complete original response, not a prefix.
             for (final choice in choices) {
               final message = _spMap(choice['message']);
               final toolCalls = message['tool_calls'];

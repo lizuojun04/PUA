@@ -1,6 +1,3 @@
-// Native 0.3 admission owns access. Only its plugin-config 503 refusal carries
-// the stable business error consumed by the client and App; handlers, other
-// paths, 401/403 and upgrades retain their own responses.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';

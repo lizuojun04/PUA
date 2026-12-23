@@ -4,7 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.ExecutionException
 
-/** Real production probe/codec/gate classes. Source only in 710: JVM/Android not run. */
 class InputProbeDiagnosticsTest {
     private val point = InputProbe.Target(11, 180, 400)
     private val privateText = "token=secret /private/screen-content"
@@ -32,7 +31,6 @@ class InputProbeDiagnosticsTest {
         var time = 0L
         val probe = InputProbe(11) { time }
         probe.entered(InputProbeDiagnostics.Stage.FRAME_COMMIT_WAIT)
-        // A synchronous show callback may already have advanced beyond the returning show call.
         probe.entered(InputProbeDiagnostics.Stage.VIEW_LAYOUT_WAIT)
         time = 3000L
         val failure = assertThrows(InputProbe.Failure::class.java) {

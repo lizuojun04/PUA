@@ -1,8 +1,3 @@
-// 隐私与分享: what leaves this phone — the links you shared, a configuration
-// to share, anonymous usage statistics, and (when the host has it) the chat
-// log upload to DeepSeek. On HarmonyOS, while the saved credentials can't be
-// read, also the way to clear them.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';

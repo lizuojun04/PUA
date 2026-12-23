@@ -1,4 +1,3 @@
-// Regression based on the independent W1 review reproducer.
 import 'dart:async';
 
 import 'package:dsh_app/state/bots_state.dart';

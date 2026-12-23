@@ -1,4 +1,3 @@
-// Real 0.3 native Agent/tool registry/Loop/SessionData; model output alone is deterministic.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, load } from './fixtures/projection-native-runtime.mjs';
@@ -148,8 +147,6 @@ test('native tool result pruning preserves durable log, shadow price and cold re
     const owner = await live.create(f.id, { provider: 'pruner-fixture', model: 'deterministic' });
     const agent = owner.agent, session = agent.session;
     let pruning;
-    // Compaction-basic invokes the pruner at an active turn's pre-step boundary.
-    // Keep that native lifecycle boundary; do not append a replacement after turn/end.
     ctx.on('agent/pre-step', ({ agent }, next) => {
       const before = agent.session.snapshotEvents();
       const results = before.filter(event => event.type === 'tool/result');

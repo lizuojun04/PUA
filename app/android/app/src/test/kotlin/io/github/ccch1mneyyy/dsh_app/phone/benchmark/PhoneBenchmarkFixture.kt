@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.benchmark
 import io.github.ccch1mneyyy.dsh_app.phone.*
 import java.time.ZoneId
 
-/** The same synthetic device, gate, clock and completion checks for each model transport. */
 internal class PhoneBenchmarkFixture(
     private val scenario: BenchmarkScenario,
     waitPolicy: BenchmarkWaitPolicy,
@@ -18,7 +17,6 @@ internal class PhoneBenchmarkFixture(
     private val handoffRequests = mutableListOf<Pair<String, Long>>()
     private val gate = object : UserGate {
         override fun confirm(request: ConfirmRequest): Decision {
-            // Each run owns a different task; compare the person's actual prompt and options.
             confirmationRequests += request.copy(owner = null)
             val index = confirmations++
             val delay = scenario.confirmationDelays.getOrElse(index) { 0L }
@@ -59,7 +57,6 @@ internal class PhoneBenchmarkFixture(
     val worker = SerialWorker("phone-benchmark", { clock.now }, { it.await(); true })
     val env = object : PhoneEnv {
         override fun enabled() = true
-        // Keep the fixed single-action scripts as the historical control without automatic dismissal.
         override fun policies() = PhonePolicies(autoDismissEnabled = false)
         override fun isLocked() = false
         override fun nowMs() = clock.now

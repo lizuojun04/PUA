@@ -1,11 +1,3 @@
-// A closed ```dsh-app fence in the reply: the card that runs the app inline.
-//
-// The WebView is made only near the screen, and only while the budget has
-// room (DshAppBudget: two at once); others show 「点按运行」. Off screen it is
-// paused; far off screen, or closed for another app, it goes (its height is
-// remembered, so the list doesn't jump when it comes back). Full screen takes
-// the same WebView (DshAppPage) and gives it back.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -28,9 +20,6 @@ import 'dsh_ui_app_session.dart';
 import 'dsh_ui_scope.dart';
 import 'dsh_ui_style.dart';
 
-/// Inline, the chat keeps vertical drags (it scrolls over the card); the app
-/// gets taps and sideways drags, and vertical ones too once its page scrolls
-/// inside the card.
 final _inlineGestures = <Factory<OneSequenceGestureRecognizer>>{
   Factory<OneSequenceGestureRecognizer>(HorizontalDragGestureRecognizer.new),
 };
@@ -45,10 +34,8 @@ class DshAppLive extends StatefulWidget {
   final String source;
   final String title;
 
-  /// A plain ```html block (see [DshAppSession.html]).
   final bool html;
 
-  /// Shows the source in place of the card; null: the source opens in a sheet.
   final VoidCallback? onSource;
 
   @override
@@ -56,35 +43,24 @@ class DshAppLive extends StatefulWidget {
 }
 
 class _DshAppLiveState extends State<DshAppLive> {
-  /// Heights apps were last shown at (per source, this run): a card that
-  /// comes back starts at it.
   static final _heights = <int, double>{};
 
   DshAppSession? _session;
 
-  /// Wants to run, no room (or closed for another): 「点按运行」.
   bool _waiting = false;
 
-  /// Within half a screen of the viewport / overlapping it.
   bool _near = false;
   bool _onScreen = false;
 
-  /// Started (or tried to) since it came near.
   bool _tried = false;
 
-  /// In a chat message ([DshUiScope]): starts by itself near the screen.
-  /// Elsewhere (a character card's notes, a preview) it runs only on a tap:
-  /// nobody chose to run that page.
   bool _auto = false;
 
-  /// What the running app was last told: on screen, or paused.
   bool? _visible;
 
-  /// The route is drawn (not under an opaque page) and the app in front.
   bool _routeVisible = true;
   bool _foreground = true;
 
-  /// The WebView is being dropped here so the full-screen page can take it.
   bool _opening = false;
   bool _errorsOpen = false;
 
@@ -94,9 +70,6 @@ class _DshAppLiveState extends State<DshAppLive> {
   bool _ghostGone = false;
   ScrollPosition? _position;
 
-  /// The list is being dragged or flung: cards it passes don't start (a
-  /// WebView made and dropped for each would stutter the fling); the ones
-  /// near the screen once it settles do.
   ValueListenable<bool>? _scrolling;
   bool _checkQueued = false;
   late final AppLifecycleListener _lifecycle;
@@ -117,7 +90,6 @@ class _DshAppLiveState extends State<DshAppLive> {
     _routeVisible = TickerMode.valuesOf(context).enabled;
     _auto = DshUiScope.maybeOf(context) != null;
     _look = DshAppLook.of(context, background: context.dshUiCardSurface, well: context.dshUiWell);
-    // Full screen has its own look; the card's comes back with the WebView.
     if (_session case final session? when !session.fullscreen && !_opening) session.setLook(_look);
     final position = Scrollable.maybeOf(context)?.position;
     if (position != _position) {
@@ -142,17 +114,12 @@ class _DshAppLiveState extends State<DshAppLive> {
 
   bool get _flinging => _scrolling?.value ?? false;
 
-  /// The list came to rest: start here if it is near, or take a place freed
-  /// while it moved.
   void _onScrolling() {
     if (_flinging) return;
     _scheduleCheck();
     _onBudget();
   }
 
-  /// The App went to the background or came back. No frame comes while it
-  /// is away, so the app hears it now, from where the card last was; the
-  /// check after the next frame only corrects that.
   void _setForeground(bool value) {
     if (_foreground == value) return;
     _foreground = value;
@@ -160,8 +127,6 @@ class _DshAppLiveState extends State<DshAppLive> {
     _scheduleCheck();
   }
 
-  /// After layout: where the card is now. From build, the frame being built
-  /// is the one to wait for.
   void _scheduleCheck({bool frame = true}) {
     if (_checkQueued) return;
     _checkQueued = true;
@@ -172,8 +137,6 @@ class _DshAppLiveState extends State<DshAppLive> {
     if (frame) WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  /// How far the card is from the viewport (logical px; negative: on it),
-  /// and the viewport's extent. On screen when there is no viewport.
   (double, double) _distance() {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return (double.infinity, 0);
@@ -194,9 +157,6 @@ class _DshAppLiveState extends State<DshAppLive> {
     _near = distance < extent * 0.5;
     final session = _session;
     if (session == null) {
-      // One try each time it comes near; after that only a free place
-      // ([_onBudget]) or a tap starts it, so two apps never take turns
-      // closing each other.
       if (!_near) {
         _tried = false;
       } else if (!_tried && _auto && _routeVisible && _foreground && DshAppBudget.instance.ready && !_flinging) {
@@ -213,15 +173,10 @@ class _DshAppLiveState extends State<DshAppLive> {
     _applyVisible();
   }
 
-  /// Tells the running app whether it can be seen (on screen, its page on
-  /// top, the App in front); only a change reaches it.
   void _applyVisible() {
     final session = _session;
     if (session == null || session.fullscreen) return;
     final visible = _onScreen && _routeVisible && _foreground;
-    // Opening full screen (the page takes it after the next frame): still
-    // this card's to pause if the App goes away first, as no frame comes
-    // then; the page wakes it as it takes over.
     if (_opening && _foreground) return;
     if (visible == _visible) return;
     _visible = visible;
@@ -230,8 +185,6 @@ class _DshAppLiveState extends State<DshAppLive> {
     visible ? session.resume() : session.pause();
   }
 
-  /// Another app stopped: one waiting on screen takes its place. Or the
-  /// phone's size came in: one near the screen starts now.
   void _onBudget() {
     if (!mounted || !_auto || _session != null || !_near || !_routeVisible || !_foreground || _flinging) return;
     if (_waiting) {
@@ -241,7 +194,6 @@ class _DshAppLiveState extends State<DshAppLive> {
     }
   }
 
-  /// Starts the app if the budget lets it; [user]: the person tapped run.
   void _run({required bool user, bool evict = true}) {
     final ticket = DshAppBudget.instance.request(onEvict: _onEvicted, user: user, evict: evict);
     if (ticket == null) {
@@ -294,10 +246,6 @@ class _DshAppLiveState extends State<DshAppLive> {
   int _errorCount = 0;
   (bool, bool)? _fix;
 
-  /// The page is taller than the card: it scrolls inside and takes vertical
-  /// drags. Tracked apart from the shown height, which stops at the cap
-  /// while the page goes on growing. Unknown (no console on this platform):
-  /// it may scroll.
   bool _scrolls = true;
 
   void _onSession() {
@@ -312,11 +260,9 @@ class _DshAppLiveState extends State<DshAppLive> {
         fix != _fix ||
         scrolls != _scrolls;
     _scrolls = scrolls;
-    // Sent: the panel has done its job.
     if (session.fixed && _fix?.$2 == false) _errorsOpen = false;
     _fix = fix;
     if (session.fullscreen != _fullscreen && !session.fullscreen) {
-      // Back from full screen: the card shows it again, in the card's look.
       session
         ..host = _host
         ..setLook(_look);
@@ -334,8 +280,6 @@ class _DshAppLiveState extends State<DshAppLive> {
     }
   }
 
-  /// The page's height, at most every 120 ms (a page that animates its
-  /// height would otherwise resize the WebView every frame).
   void _measured(double? content) {
     if (content == null) return;
     final height = content.clamp(DshAppLimits.minHeight, DshAppLimits.maxHeight).toDouble();
@@ -362,7 +306,6 @@ class _DshAppLiveState extends State<DshAppLive> {
   void _openFullscreen() {
     final session = _session;
     if (session == null || _opening || session.fullscreen) return;
-    // Drop the WebView here first: one WebView, one platform view at a time.
     setState(() => _opening = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _opening = false;
@@ -377,7 +320,6 @@ class _DshAppLiveState extends State<DshAppLive> {
     });
   }
 
-  /// How 「让 AI 修复」 is sent: only while the reply can be answered.
   DshUiSend? _fixSend() {
     final scope = DshUiScope.maybeOf(context);
     return scope != null && scope.state.canAnswer ? scope.onAskResend : null;
@@ -405,8 +347,6 @@ class _DshAppLiveState extends State<DshAppLive> {
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          // Laid out at the tallest the card allows while hidden: the page
-          // measures itself there, then the card takes its height.
           Positioned(
             left: 0,
             right: 0,
@@ -446,13 +386,11 @@ class _DshAppLiveState extends State<DshAppLive> {
 
   @override
   Widget build(BuildContext context) {
-    // The card may have moved without a scroll (the reply above grew).
     _scheduleCheck(frame: false);
     final l10n = context.l10n;
     final session = _session;
     final Widget body;
     if (session == null) {
-      // Not near the screen yet: a still skeleton (nothing ticks off screen).
       body = _waiting || !_auto
           ? DshAppStill(
               height: _height,

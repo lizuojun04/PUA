@@ -1,8 +1,5 @@
 // Portions derived from Libraries.dev Border beam (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// Renders preview frames of every beam type, palette and theme. Runs only when
-// asked:
-//   flutter test test/fx/beam/border_beam_preview_test.dart --dart-define=FX_PREVIEW_OUT=<dir>
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -15,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const out = String.fromEnvironment('FX_PREVIEW_OUT');
 
-/// The iOS port's parity scene: a 348×122 card, radius 20, 60px around it.
 const _card = Size(348, 122);
 const _button = Size(132, 40);
 const _pad = 60.0;
@@ -91,14 +87,11 @@ void main() {
           ),
         ),
       );
-      await tester.pump(); // first tick: the beam clock reads 0
+      await tester.pump();
     }
 
     Duration seconds(double s) => Duration(microseconds: (s * 1e6).round());
 
-    // Every palette (theme-following first) on dark and light, at a moment
-    // where the fade-in is done: the iOS port's freeze points (rotate 25% of a
-    // turn, line mid-travel, pulse 0.8 s).
     const still = {
       BorderBeamSize.md: 1.96 + 0.49,
       BorderBeamSize.sm: 1.96 + 0.49,
@@ -124,9 +117,6 @@ void main() {
       await shot('matrix_${size.name}');
     }
 
-    // Motion: theme palette and Colorful, dark and light, from switching on
-    // through a few cycles, then switching off. The last three are where the
-    // app uses it: a chat composer while a reply streams, and a CTA button.
     final scenes = <(String, BorderBeamSize, Size?, double?)>[
       for (final size in BorderBeamSize.values) (size.name, size, null, null),
       ('composer_md', BorderBeamSize.md, const Size(360, 56), 24),

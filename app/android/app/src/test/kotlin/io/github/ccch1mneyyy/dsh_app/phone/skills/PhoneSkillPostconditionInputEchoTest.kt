@@ -8,7 +8,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Pure formatter/observed-fact/compiler boundary; no Core, driver, approval or Store execution. */
 class PhoneSkillPostconditionInputEchoTest {
     private val pkg = "example.observed"
     private val value = "x".repeat(400)
@@ -46,11 +45,10 @@ class PhoneSkillPostconditionInputEchoTest {
         val name = "Query: $value"
         val fresh = captured(name)
         val target = fresh.formatted.elements.single { it.viewId == "$pkg:id/query" }
-        // MAIN reserves inputs independently of their surrounding list in the formatted screen.
         val selector = PlanSelector.Literal(viewId = target.viewId)
         assertTrue(PhoneSelector.resolve(selector, fresh.formatted) is SelectorResolution.Found)
         val fact = PhoneSkillClippedSources.observeInputLabel(selector, target, fresh, target.label).single()
-        assertFalse(fact.limited) // A full description or the unrelated long scope would add work.
+        assertFalse(fact.limited)
         println("inputNameOnly work=${fact.work} retained=${fact.retainedBytes}")
         val different = captured(name + " another result")
         assertEquals(target.label, different.formatted.elements.single { it.viewId == target.viewId }.label)
@@ -111,7 +109,6 @@ class PhoneSkillPostconditionInputEchoTest {
             mapOf("do" to "type", "text" to value, "on" to field.toJson(), "expect" to mapOf("app" to pkg)),
             mapOf("do" to "tap", "on" to target.toJson(), "expect" to mapOf("app" to pkg)),
         )))
-        // Typed native receipts are the same compiler boundary used by existing Unicode fixtures.
         val result = PhonePlanResult(PlanOutcome.DONE, steps = listOf(
             PlanStepResult(1, "type", field, textParameter = "text_1", packageAfter = pkg,
                 satisfiedExpect = expected, inputLabel = "Query"),
@@ -301,7 +298,6 @@ class PhoneSkillPostconditionInputEchoTest {
             val required = PlanCondition.AllOf(candidates.filterIsInstance<PlanCondition.Exists>())
             assertEquals(ConditionCheck.Met, RuntimeConditions.check(required, after, before))
             val observed = scenario()
-            // All these fields are required, so neither a later alternative nor App may bypass their budgets.
             val limited = observed.copy(plan = observed.plan.copy(steps = observed.plan.steps.dropLast(1) +
                 observed.plan.steps.last().copy(expect = required)), result = observed.result.copy(steps = observed.result.steps.dropLast(1) +
                 observed.result.steps.last().copy(satisfiedExpect = required, observedPostconditions = candidates,
@@ -384,7 +380,6 @@ class PhoneSkillPostconditionInputEchoTest {
         val observed = scenario()
         val concrete = observed.result.steps.last().observedPostconditions.first() as PlanCondition.Exists
         val app = mapOf("app" to pkg)
-        // Any(E) has 254 nodes; conjoining the actual F adds an all root and F, reaching 256.
         val explicit = mapOf("any" to listOf(mapOf("exists" to concrete.selector.toJson())) +
             List(8) { mapOf("all" to List(30) { app }) } + List(4) { app })
         val first = PhoneSkillScriptCompiler.appendPrepared(emptyList(), prepareObservedRequirement(observed, explicit))
@@ -406,7 +401,6 @@ class PhoneSkillPostconditionInputEchoTest {
         val concrete = observed.result.steps.last().observedPostconditions.first() as PlanCondition.Exists
         val locator = mapOf("view_id" to "$pkg:id/" + "a".repeat(190), "role" to "text")
         val large = mapOf("all" to List(4) { mapOf("all" to List(25) { mapOf("exists" to locator) }) })
-        // The actual clipped Exists makes the required disjunction true on the captured after frame.
         val explicit = mapOf("any" to listOf(large, mapOf("exists" to concrete.selector.toJson())))
         val prepared = prepareObservedRequirement(observed, explicit)
         assertNull(prepared.record.rejection)

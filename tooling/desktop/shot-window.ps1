@@ -1,5 +1,3 @@
-# Saves a PNG of one window, by its handle (PrintWindow), never the whole screen.
-# Usage: shot-window.ps1 -ProcessId <pid> -Out <file.png>
 param([Parameter(Mandatory)][int]$ProcessId, [Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = 'Stop'
 if ($ProcessId -le 0) { throw "invalid pid $ProcessId" }
@@ -43,7 +41,6 @@ public class DshWindowShot {
 }
 '@
 }
-# Without this a scaled display reports the window smaller than it is and the shot is cropped.
 [DshWindowShot]::SetProcessDPIAware() | Out-Null
 $h = [DshWindowShot]::Find([uint32]$ProcessId)
 if ($h -eq [IntPtr]::Zero) { throw "no visible runner window for pid $ProcessId" }

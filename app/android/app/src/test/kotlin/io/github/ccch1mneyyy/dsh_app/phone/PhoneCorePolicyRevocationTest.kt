@@ -13,7 +13,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core, SafetyGate, worker, Tasks and observation ledger; only device boundaries are fakes. */
 class PhoneCorePolicyRevocationTest {
     private val tasks = PhoneTasks()
     private val ledger = PhoneTaskObservations(tasks)
@@ -210,9 +209,9 @@ class PhoneCorePolicyRevocationTest {
         observe()
         main.performWithGate = { allowed ->
             assertTrue(allowed())
-            main.writes++ // Device already accepted the first part before the policy changed.
+            main.writes++
             policies = policies.copy(denyPackages = listOf("example.app"))
-            if (allowed()) main.writes++ // The later submit must be refused.
+            if (allowed()) main.writes++
             ActionResult(false, "first part accepted")
         }
         val result = tap()
@@ -323,7 +322,7 @@ class PhoneCorePolicyRevocationTest {
             holder.get(3, TimeUnit.SECONDS)
             assertEquals(if (denyTarget) 0 else 1, background.opens)
             assertEquals(PhoneAppIdentity("example.app", 10123), original)
-            assertSame(peer, io.peer()) // A refusal cannot prove or release the original resource.
+            assertSame(peer, io.peer())
             assertTrue(tasks.isActive)
             assertEquals("next", calls.execute { "next" })
         } finally { release.countDown(); calls.retire(); pool.shutdownNow() }

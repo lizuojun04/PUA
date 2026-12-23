@@ -1,9 +1,3 @@
-// The pua-guide skill (docs/guide, built by tool/guide_sync.py): it ships in
-// the app's assets, the engine-start auto-install puts it in
-// `$DSH_HOME/skills/pua-guide/` next to the other two, keeps it current
-// while SKILL.md carries the managed line, and leaves it alone once the person
-// removes that line.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -63,7 +57,6 @@ void main() {
     expect(pages('zh'), isNotEmpty);
     expect(pages('en'), pages('zh'));
 
-    // Relative links land on a file of the bundle, wherever it is installed.
     final link = RegExp(r'\]\(([^)\s]+)\)');
     for (final MapEntry(key: path, value: text) in guide.files.entries) {
       for (final match in link.allMatches(text)) {
@@ -88,7 +81,6 @@ void main() {
     expect(await installUiSkill(root, guide), UiSkillInstallResult.updated);
     expect(page.readAsStringSync(), guide.files['zh/04-phone-control.md']);
 
-    // The person deletes the managed line: the folder is theirs from now on.
     final skill = File('${installed().path}/SKILL.md');
     skill.writeAsStringSync(
       skill.readAsStringSync().replaceFirst(RegExp(r'^# pua:managed.*\n', multiLine: true), ''),
@@ -147,7 +139,6 @@ void main() {
       expect(harmony.files['en/09-appearance.md'], isNot(contains('Use wallpaper colors')));
       expect(harmony.skillMd, contains('pua://open/system-actions'));
       expect(harmony.skillMd, isNot(contains('pua://open/phone')));
-      // A page HarmonyOS says nothing different about is the one page both read.
       expect(harmony.files['zh/02-models.md'], guide.files['zh/02-models.md']);
 
       expect(guide.files['zh/04-phone-control.md'], startsWith('# 手机操控'));
@@ -180,7 +171,6 @@ void main() {
     for (final lang in ['zh', 'en']) {
       test('no $lang page names a row only Android has as if it were on screen', () {
         final l10n = lookupL10n(Locale(lang));
-        // 系统操作 has a row called this too.
         final shared = {l10n.systemActionsConfirmTitle};
         final absent = {
           for (final spot in SettingsIndex.spots)

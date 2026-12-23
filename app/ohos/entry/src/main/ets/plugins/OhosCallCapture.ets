@@ -1,4 +1,3 @@
-// Communication-source capture. AEC and device behavior are not device-verified.
 import audio from '@ohos.multimedia.audio';
 import systemDateTime from '@ohos.systemDateTime';
 import { CallEnergyGate, CallEdge } from './CallEnergyGate';
@@ -26,7 +25,7 @@ interface CallTapFrame {
 
 export class OhosCallCapture {
   bargeIn: boolean = true;
-  private gate: CallEnergyGate = new CallEnergyGate(false); // AEC requested, not proven active.
+  private gate: CallEnergyGate = new CallEnergyGate(false);
   private capturer?: audio.AudioCapturer;
   private opening?: Promise<void>;
   private closing?: Promise<void>;
@@ -119,7 +118,6 @@ export class OhosCallCapture {
   private receive(buffer: ArrayBuffer): void {
     if (this.stopped || this.fault || !this.current()) return;
     if (buffer.byteLength % 2 !== 0 || buffer.byteLength > 65536) { this.fail(); return; }
-    // Check SDK overflow before any tap delivery queued by these frames.
     this.defer();
     if (this.mutedValue) {
       this.mutedBytes += buffer.byteLength;
@@ -141,8 +139,6 @@ export class OhosCallCapture {
     const epoch: number = this.epoch;
     const level: number = CallEnergyGate.levelOf(this.frame);
     if (this.frameTap) {
-      // The SDK may invoke readData before its start Promise settles. Keep the
-      // initial syllable, but admit it only after start and overflow validation.
       if (this.tapFrames.length >= 128) { this.fail(); return; }
       this.tapFrames.push({ epoch: epoch, tap: this.frameTap, bytes: this.frame.slice() });
     }
@@ -205,14 +201,13 @@ export class OhosCallCapture {
     return this.closing;
   }
   private async close(): Promise<void> {
-    try { await this.opening; } catch (_) { /* release partially created / started capture */ }
+    try { await this.opening; } catch (_) {  }
     if (this.released) return;
     const capturer: audio.AudioCapturer | undefined = this.capturer;
     if (capturer) {
       if (this.subscribed) { try { capturer.off('readData', this.read); } catch (_) {} this.subscribed = false; }
       if (this.interruptSubscribed) { try { capturer.off('audioInterrupt'); } catch (_) {} this.interruptSubscribed = false; }
       if (this.started) { try { await capturer.stop(); } catch (_) {} }
-      // Only a successful native release may relinquish VoiceMicLease.
       await capturer.release();
     }
     this.capturer = undefined; this.released = true; this.releaseToken();

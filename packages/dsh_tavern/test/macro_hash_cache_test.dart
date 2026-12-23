@@ -1,11 +1,6 @@
 import 'package:dsh_tavern/src/macros/macro_engine.dart';
 import 'package:test/test.dart';
 
-// Fixed ST 7e8663cd9c184a550b37238218bdd32c6efc68e9.
-// Actual-source V8 probes cover both hash resolvers, legacy evaluator/card
-// order, new pick handler and the exact pinned seedrandom dependency.
-// Parser/lazy-path cases below exercise the Dart integration of those rules.
-// Notifications observe hash lookups, including hits, not just metadata writes.
 void main() {
   const modern = MacroEngine();
   const legacy = LegacyMacroEngine();

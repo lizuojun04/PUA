@@ -1,10 +1,3 @@
-// The pua bridge's plugin-config routes (PLUGIN-CONFIG-CONTRACT R1 §4)
-// against a fake Host over real HTTP: the list (and its absence), one entry
-// with the live marker, secret facts and an opaque revision, a write, and
-// every refusal: 400 invalid-operation, 404 entry-unavailable, 409 conflict /
-// overridden / apply-failed, 422 invalid-config with a field path, 503
-// host-unavailable, 500 recovery-failed, a code-less status, a malformed body.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -68,7 +61,6 @@ class _Bridge {
   final HttpServer _server;
   Uri get baseUri => Uri.parse('http://127.0.0.1:${_server.port}');
 
-  /// The list; null answers 404 without a code (no such routes).
   Object? list = {
     'v': 1,
     'entries': [
@@ -79,10 +71,8 @@ class _Bridge {
   };
   Map<String, Object?> entry = _entry();
 
-  /// The list answers this instead: (status, body).
   (int, Object?)? listRefusal;
 
-  /// Next answer instead of [entry]: (status, body).
   (int, Object?)? refuse;
   Duration delay = Duration.zero;
   final requests = <(String, String, Object?)>[];
@@ -182,7 +172,6 @@ void main() {
     bridge.list = {
       'v': 1,
       'entries': [
-        // As an r14 Host lists them (app/test/plugin_config/fixtures/bridge_catalog_r14.json).
         {
           'entryId': 'speech-to-text-sensevoice',
           'package': '@deepseek-ai/dsh-experimental-speech-to-text-sensevoice',
@@ -356,7 +345,6 @@ void main() {
   });
 }
 
-/// A carrier with RPC only (the relay's shape).
 class _RpcOnly extends DshCarrier {
   @override
   String get kind => 'relay';

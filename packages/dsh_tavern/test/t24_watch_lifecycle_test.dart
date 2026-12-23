@@ -6,13 +6,10 @@ import 'dart:typed_data';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// Real temporary files, CharacterLibrary and SQLite. Only the start of a
-// selected real characters-directory list is gated; other IO is delegated.
-// No production hook, elapsed-time sleep, delete retry or external service.
 void main() {
   test('canceling a watcher does not let close return before its accepted file snapshot', () async {
     await _withFixture((h) async {
-      final gate = h.io.holdNext(skip: 1); // _tidy lists first, then the actual summary scan.
+      final gate = h.io.holdNext(skip: 1);
       final watch = h.watch();
       await gate.entered.future.timeout(_deadline);
       await watch.subscription.cancel();
@@ -42,8 +39,6 @@ void main() {
         await _eventTurn();
         expect(closed, isFalse);
         gate.release();
-        // Deliberately do not cancel/resume the UI subscription until after
-        // close. Its notification stream must not own the filesystem drain.
         await closing.timeout(_deadline);
         expect(h.io.activeLists, 0);
         expect(watch.values, isEmpty);
@@ -104,8 +99,6 @@ void main() {
       final reading = h.io.holdNext(skip: 1);
       final watch = h.watch();
       await reading.entered.future.timeout(_deadline);
-      // The imported detail is cached, so creating this chat does not need
-      // the blocked library list. Its change makes the current pump dirty.
       await h.engine.createChat(h.characterId);
       await _eventTurn();
       bool? recoveryFinishedBeforeCapture;
@@ -141,8 +134,6 @@ void main() {
       final lists = h.io.listCalls;
       final watch = h.watch();
       await _eventTurn();
-      // _tidy.create is the first synchronous IO call in a new list action.
-      // Observing it avoids any assumption about native IO completion speed.
       expect(h.io.createCalls, creates);
       expect(h.io.listCalls, lists);
       expect(watch.first.isCompleted, isFalse);
@@ -188,8 +179,6 @@ void main() {
 
 const _deadline = Duration(seconds: 10);
 
-// Flush already scheduled microtasks and one event turn; never wait an
-// arbitrary elapsed duration to make a native file operation "probably done".
 Future<void> _eventTurn() => Future<void>(() {});
 
 Future<void> _withFixture(Future<void> Function(_Fixture fixture) body) async {
@@ -222,15 +211,12 @@ Future<void> _withFixture(Future<void> Function(_Fixture fixture) body) async {
         }
       },
       createDirectory: (path) {
-        // Construct the delegate outside this override to avoid recursion. URI
-        // comparison only normalizes separators in these generated plain paths.
         final real = parentZone.run(() => Directory(path));
         final identity = parentZone.run(() => real.absolute.uri);
         return identity == target ? _GatedDirectory(real, control) : real;
       },
     );
   } finally {
-    // Also covers an import/body setup failure before its inner finally.
     control.releaseAll();
     await fixture?.dispose();
     if (await workspace.exists()) {
@@ -272,8 +258,6 @@ class _Fixture {
     for (final watch in watches) {
       await watch.subscription.cancel();
     }
-    // Retain the original operations even if an assertion's timeout fired.
-    // Never close a database while a native backup has merely been abandoned.
     await Future.wait(pending);
     await engine.close();
     for (final gate in io.gates) {

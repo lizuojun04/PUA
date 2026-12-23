@@ -1,8 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Ask GTK only on an explicit paste. Flutter keeps ownership of text paste,
-/// including selection replacement, input formatters and undo.
 class PasteImageAction extends Action<PasteTextIntent> {
   PasteImageAction(this.context, this.insert);
 
@@ -19,9 +17,7 @@ class PasteImageAction extends Action<PasteTextIntent> {
       bytes = await _clipboard.invokeMethod<Uint8List>('readPng');
     } on PlatformException {
       bytes = Uint8List(0);
-    } on MissingPluginException {
-      // A desktop embedder without the GTK channel still accepts text.
-    }
+    } on MissingPluginException catch (_) {}
     if (!context.mounted || focus != FocusManager.instance.primaryFocus) return;
     if (bytes == null) {
       pasteText?.invoke(intent);

@@ -21,8 +21,6 @@ final _quotedFf = <int>[
 ];
 final _invalidJson = <int>[...utf8.encode('data: '), 0xff, 10, 10, ..._normal];
 
-// Raw bytes reach the production decoder and real loopback HTTP transport.
-// Encoding the character U+00FF would not produce the malformed byte 0xFF.
 void main() {
   test('parser replacement preserves SSE framing across malformed and valid UTF-8 chunks', () async {
     final normalEvents = [_content, _finish, '[DONE]'];
@@ -73,8 +71,6 @@ void main() {
       final completed = events.whereType<TavernTurnDone>().toList();
       final failed = events.whereType<TavernTurnFailed>().toList();
 
-      // First defect-specific oracle. Old strict decoding reports the actual
-      // invalid_response_format terminal before receiving the valid content.
       expect(
         <String, Object?>{
           'completed': completed.length == 1,
@@ -199,7 +195,6 @@ Iterable<List<int>> _chunks(List<int> bytes, String mode) sync* {
       }
     }
     if (found < 0) throw StateError('Expected the valid multibyte fixture text.');
-    // Split inside both the three-byte CJK character and the four-byte emoji.
     final cuts = [0, found + 1, found + 2, found + 4, found + 5, found + 6, bytes.length];
     for (var index = 1; index < cuts.length; index++) {
       yield bytes.sublist(cuts[index - 1], cuts[index]);
@@ -268,25 +263,17 @@ class _Endpoint {
       paths.add(request.uri.path);
       requests.add(jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, Object?>);
       request.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
-      // Send the exact original bytes, including FF, with their real length.
-      // There is no String conversion, socket reset or deliberately short body.
       request.response.contentLength = bytes.length;
       request.response.persistentConnection = false;
       request.response.add(bytes);
       try {
         await request.response.close();
-      } on SocketException {
-        // DONE or the JSON error can close the client before this completes.
-        // Exact client outcome and body checks remain mandatory.
-      } on HttpException {
-        // Only this final close may race the client's response termination.
-      }
+      } on SocketException catch (_) {} on HttpException catch (_) {}
     } catch (error) {
       errors.add(error);
       try {
         await request.response.close();
       } catch (_) {
-        /* Preserve the original handler error. */
       }
     }
   }

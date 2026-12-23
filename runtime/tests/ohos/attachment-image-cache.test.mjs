@@ -1,5 +1,3 @@
-// Actual LocalAttachmentStore/readRequestImageFile with a declared codec registration seam.
-// The known-sRGB capability below is a fixture, not a claim about native scanner output.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

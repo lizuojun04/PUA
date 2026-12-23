@@ -1,5 +1,3 @@
-// Run with a repository package_config that resolves package:dsh_client.
-// This is a JIT component observation, not a mobile frame-time benchmark.
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,7 +44,6 @@ void main(List<String> args) {
           'elapsed_us': clock.elapsedMicroseconds,
           'fragments': fragments.length,
           'current_rss': ProcessInfo.currentRss,
-          // Process lifetime high-water mark, including earlier observations.
           'process_max_rss': ProcessInfo.maxRss,
         }),
       );

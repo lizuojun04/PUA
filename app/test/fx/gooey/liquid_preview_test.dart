@@ -1,10 +1,5 @@
 // Portions derived from Libraries.dev Gooey (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// Preview frames of the author's three demos (sites/gooey PlusMenu, Tabs,
-// DragCard) rebuilt on the port, in four columns: the author's colours light
-// and dark, then the app theme's light and dark. Runs only with
-// `--dart-define=FX_PREVIEW_OUT=<dir>`; writes `<dir>/<demo>/f###.png` plus a
-// still for the filter comparison (`<dir>/compare_flutter.png`).
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -40,7 +35,6 @@ const _variants = [
 LiquidPalette _palette(BuildContext context, _Variant v) =>
     v.lab ? LiquidPalette.lab(v.brightness) : LiquidPalette.of(context);
 
-/// The author's plus menu: three satellites bloom out of a 40 px ＋.
 class _PlusMenuDemo extends StatefulWidget {
   const _PlusMenuDemo({required this.open, required this.variant});
 
@@ -160,8 +154,6 @@ class _PlusMenuDemoState extends State<_PlusMenuDemo> with SingleTickerProviderS
   }
 }
 
-/// The author's liquid tabs: the indicator slides on a 250 ms curve, the
-/// liquid trails it.
 class _TabsDemo extends StatelessWidget {
   const _TabsDemo({required this.active, required this.variant, this.move = const MoveTuning()});
 
@@ -238,7 +230,6 @@ class _TabsDemo extends StatelessWidget {
   }
 }
 
-/// The author's drag card: a 261×46 pill whose liquid bows while dragged.
 class _DragCardDemo extends StatelessWidget {
   const _DragCardDemo({required this.offset, required this.lift, required this.variant});
 
@@ -384,7 +375,6 @@ double _ease(double t) => Curves.easeOutCubic.transform(t.clamp(0.0, 1.0));
 
 void main() {
   testWidgets('gooey preview: plus menu (morph)', skip: _out.isEmpty, (tester) async {
-    // Closed 4 frames, open at 4, close at 54 (with the dip).
     await _record(tester, 'plus_menu', 190, 110, (v, f) => _PlusMenuDemo(open: f >= 4 && f < 54, variant: v));
   });
 
@@ -445,8 +435,6 @@ void main() {
   });
 
   testWidgets('gooey preview: filter comparison still', skip: _out.isEmpty, (tester) async {
-    // Satellites 40 % of the way out, no shadows, #202020 on white: the numpy
-    // run of the SVG chain (feGaussianBlur σ6 → alpha ×18 − 7) draws the same.
     tester.view
       ..physicalSize = const Size(200, 140)
       ..devicePixelRatio = 1;

@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.shell
 
-/** Deliberately independent of the virtual-display protocol. */
 object ShellProtocol {
     const val REVISION = "dsh.android-shell.v1"
     const val TAG = "dsh.android-shell"

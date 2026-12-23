@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -20,14 +19,6 @@ import '../../theme/theme.dart';
 import '../secret_mask.dart';
 import 'message_menu.dart';
 
-/// A message's text, selectable where it is: a long-press selects the word
-/// under the finger, the handles drag the range. The toolbar over the
-/// selection offers copy, quote ([onQuote]), share, read aloud, more ([onMore],
-/// the message menu), and select all. Editable prompts put [onEdit] first.
-///
-/// It copies and shares what is drawn (a masked credential stays
-/// masked; the eye shows it, the menu's 「复制」 takes the original); 朗读
-/// leaves credentials out ([speakableSelection]).
 class MessageSelection extends StatefulWidget {
   const MessageSelection({
     super.key,
@@ -41,8 +32,6 @@ class MessageSelection extends StatefulWidget {
     this.extraActions,
   });
 
-  /// The whole message: 朗读 finds its credentials here, where a selected
-  /// piece of one would no longer look like one.
   final String text;
 
   final Widget child;
@@ -50,20 +39,10 @@ class MessageSelection extends StatefulWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onMore;
 
-  /// A tap on the text that selects nothing. The region keeps the tap (its own
-  /// recognizer counts taps, so a double tap still selects a word): this only
-  /// watches for a pointer that went down and up in place and the region then
-  /// settling. Links and buttons in the text win their taps and the region
-  /// never settles. A tap that clears a selection is only that.
   final VoidCallback? onTap;
 
-  /// Still being written. Selecting works as on a finished message, but the
-  /// text is handed to the selection only once a finger comes down on it or
-  /// the writing stops ([_HeldSelectables]), not with every delta.
   final bool live;
 
-  /// Extra toolbar items for a non-empty selection, evaluated lazily when the
-  /// selection toolbar opens.
   final List<ContextMenuButtonItem> Function(String selected, VoidCallback clearSelection)? extraActions;
 
   @override
@@ -73,16 +52,12 @@ class MessageSelection extends StatefulWidget {
 class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepAliveClientMixin {
   late final _edgeSelection = _MessageEdgeSelection();
 
-  /// What is selected right now (plain text).
   String _selected = '';
 
-  /// The region's selection status, watched for [MessageSelection.onTap].
   ValueListenable<SelectableRegionSelectionStatus>? _status;
   PointerDownEvent? _down;
   bool _hadSelection = false;
 
-  /// A pointer just came up where it went down: the region's own tap, if it
-  /// takes it, settles within the same event.
   bool _tapUp = false;
 
   void _watch(ValueListenable<SelectableRegionSelectionStatus>? status) {
@@ -114,7 +89,6 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
     final had = _selected.isNotEmpty;
     _selected = content?.plainText ?? '';
     final has = _selected.isNotEmpty;
-    // 选词的那一下给个轻触觉:手柄弹出来的动画对不上手指,震动对得上。
     if (!had && has) Feel.tick();
     if (had != has) {
       updateKeepAlive();
@@ -166,7 +140,6 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
             onQuote(selected);
           },
         ),
-      // Keep the full menu visible when edit takes a slot on a narrow screen.
       if (onEdit != null) ?more,
       ?item(ContextMenuButtonType.share),
       if (some && !isDesktop)
@@ -174,7 +147,6 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
           label: MessageAction.readAloud.label,
           onPressed: () {
             region.hideToolbar();
-            // Its own id: another passage starts over, the same one stops.
             readAloudReply(this.context, 'selection:$selected', speakableSelection(selected, widget.text));
           },
         ),
@@ -191,20 +163,13 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
     final scrollable = Scrollable.maybeOf(context, axis: Axis.vertical);
     final content = _HeldSelectables(
       live: widget.live,
-      // Always there, so a reply that turns tappable when it finishes keeps
-      // its text's subtree.
       child: Builder(
         builder: (inner) {
           _watch(SelectableRegionSelectionStatusScope.maybeOf(inner));
           final onTap = widget.onTap;
           return Semantics(
-            // A screen reader's activation sends no pointer: the same tap.
             onTap: onTap == null ? null : () => _selected.isEmpty ? onTap() : null,
             child: GestureDetector(
-              // On desktop, right-clicking unselected text opens the full message menu directly
-              // without letting SelectionArea simultaneously highlight a random word and open its
-              // own toolbar. Once text is selected, secondary taps fall through to SelectionArea's
-              // context menu (Copy, Quote, Edit, More).
               behavior: HitTestBehavior.translucent,
               onSecondaryTapDown: isDesktop && widget.onMore != null && _selected.isEmpty ? (_) {} : null,
               onSecondaryTapUp: isDesktop && widget.onMore != null && _selected.isEmpty
@@ -240,13 +205,10 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
               },
             ),
     );
-    // Prevent RightClickAsLongPress from double-firing the message menu on top of SelectionArea.
     return isDesktop ? TakesRightClick(child: area) : area;
   }
 }
 
-/// Inline messages have the inverse of Flutter's usual selection/scroll
-/// nesting: the list owns the scroll position, each message its own selection.
 class _MessageEdgeSelection extends StaticSelectionContainerDelegate {
   late ScrollableState scrollable;
   late ValueListenable<SelectableRegionSelectionStatus> status;
@@ -264,7 +226,6 @@ class _MessageEdgeSelection extends StaticSelectionContainerDelegate {
     final over = y < band ? y - band : math.max(0.0, y - (height - band));
     if (over == 0) return result;
 
-    // Stop at the selected message's edge, not at the end of the conversation.
     final bounds = MatrixUtils.transformRect(getTransformTo(viewport), Offset.zero & containerSize);
     final room = over < 0 ? -bounds.top : bounds.bottom - height;
     final step = math.min(room, over.abs().clamp(4.0, 24.0));
@@ -276,9 +237,6 @@ class _MessageEdgeSelection extends StaticSelectionContainerDelegate {
         .toDouble();
     if (target == position.pixels) return result;
 
-    // The region retries a pending edge on the next frame while a handle is
-    // moving. Its first update sets the status after dispatch, so request a
-    // frame but don't scroll yet: a simple tap never enters the retry loop.
     if (status.value == SelectableRegionSelectionStatus.finalized) {
       SchedulerBinding.instance.ensureVisualUpdate();
     } else if (!_stepping) {
@@ -293,20 +251,6 @@ class _MessageEdgeSelection extends StaticSelectionContainerDelegate {
   }
 }
 
-/// Holds back the text that registers for selection below it while [live].
-///
-/// Each delta of a reply being written changes its last paragraph's text, and
-/// a paragraph whose text changes registers its pieces again: the region then
-/// sorts them in among the whole reply's after the frame, walking each one's
-/// transform up to the root. Nobody is selecting most of the time, so that is
-/// held back here instead.
-///
-/// A pointer down on the message, the region taking focus (the keyboard), or
-/// the end of [live], hands everything held to the region and lets later
-/// registrations straight through. The
-/// region takes them in at the end of the next frame, well before a
-/// long-press fires or a double tap's second tap comes down, so selecting
-/// works as on a finished message.
 class _HeldSelectables extends StatefulWidget {
   const _HeldSelectables({required this.live, required this.child});
 
@@ -318,15 +262,12 @@ class _HeldSelectables extends StatefulWidget {
 }
 
 class _HeldSelectablesState extends State<_HeldSelectables> {
-  /// Open from the start on a finished message.
   late final _gate = _SelectableGate(!widget.live);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _gate.region = SelectionContainer.maybeOf(context);
-    // The region's own focus, reached by the keyboard (Tab) with no pointer:
-    // its select-all and copy shortcuts work on what it holds.
     if (Focus.maybeOf(context)?.hasFocus ?? false) _gate.open();
   }
 
@@ -338,15 +279,12 @@ class _HeldSelectablesState extends State<_HeldSelectables> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    // The region's own gesture detector is translucent over the same box.
     behavior: HitTestBehavior.translucent,
     onPointerDown: (_) => _gate.open(),
     child: SelectionRegistrarScope(registrar: _gate, child: widget.child),
   );
 }
 
-/// What registers below [_HeldSelectables]: kept, and passed on to [region]
-/// once open.
 class _SelectableGate implements SelectionRegistrar {
   _SelectableGate(this._open);
 
@@ -374,7 +312,6 @@ class _SelectableGate implements SelectionRegistrar {
     for (final selectable in _held) {
       region.add(selectable);
     }
-    // The region sorts them in after a frame: make sure there is one.
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
@@ -391,11 +328,6 @@ class _SelectableGate implements SelectionRegistrar {
   }
 }
 
-/// [selected] without any part of a credential in [message]: a whole one, one
-/// cut at either end of the selection, or a selection inside one (nothing is
-/// left). Neither a voice service nor the speaker gets it, as with a whole
-/// reply. Text only, without positions: a cut counts from [_least] characters,
-/// so an ordinary word that merely shares a letter with a key stays.
 @visibleForTesting
 String speakableSelection(String selected, String message) {
   final cut = List.filled(selected.length, false);

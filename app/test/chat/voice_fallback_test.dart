@@ -15,7 +15,6 @@ Future<void> settleVoice(WidgetTester tester) async {
 void main() {
   for (final code in [5, 11]) {
     testWidgets('system failure $code starts one engine recording despite old end', (tester) async {
-      // Not ready at the start (a ready model is used directly), ready by the fallback.
       var phase = 'unprepared';
       final carrier = FakeRpcCarrier({'speech/catalog': (_) => readySpeechCatalog(phase: phase)});
       final client = DshClient.withCarrier(carrier);

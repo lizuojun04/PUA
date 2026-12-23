@@ -67,7 +67,7 @@ void main() {
     final service = RefreshRateService.instance;
     service.start();
     await service.setMode(RefreshRateMode.max);
-    await service.setMode(RefreshRateMode.max); // same value: no second call
+    await service.setMode(RefreshRateMode.max);
     await Future<void>.delayed(Duration.zero);
 
     final modes = calls
@@ -77,7 +77,6 @@ void main() {
     expect(modes, ['auto', 'max']);
   });
 
-  /// Every call on the channel, as `method` then its only argument.
   List<String> record() {
     final calls = <String>[];
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -89,7 +88,6 @@ void main() {
     return calls;
   }
 
-  /// [count] frames [gap] apart, starting [gap] after [from]. Returns the last frame's time.
   Duration frames(int count, Duration gap, {Duration from = Duration.zero}) {
     var at = from;
     for (var i = 0; i < count; i++) {
@@ -99,8 +97,6 @@ void main() {
     return at;
   }
 
-  /// [frames], each arriving [gap] later as on a device: the release is timed from
-  /// the last frame's own time stamp.
   Future<Duration> play(WidgetTester tester, int count, Duration gap, {Duration from = Duration.zero}) async {
     var at = from;
     for (var i = 0; i < count; i++) {
@@ -117,7 +113,7 @@ void main() {
   group('on Android', () {
     setUp(() => RefreshRateService.operatingSystem = 'android');
 
-    const petIdle = Duration(milliseconds: 50); // 20 fps idle/sleeping pet
+    const petIdle = Duration(milliseconds: 50);
 
     testWidgets('a blinking cursor and a 20 fps idle pet never pin 120 Hz', (tester) async {
       final calls = record();
@@ -146,13 +142,11 @@ void main() {
       at = frames(1, cadence, from: at);
       await tester.pump();
       expect(calls, ['setRefreshRateMode auto', 'setFrameActive true']);
-      // Ongoing 500 ms blinks and 20 fps pet ticks must not hold 120 Hz up.
       for (var i = 0; i < 16; i++) {
         await tester.pump(petIdle);
         at = frames(1, petIdle, from: at);
       }
       expect(calls, ['setRefreshRateMode auto', 'setFrameActive true', 'setFrameActive false']);
-      // A 30 Hz panel (~34 ms) still counts as motion.
       at = frames(RefreshRateService.motionFrames + 1, const Duration(milliseconds: 34), from: at + blink);
       await tester.pump();
       expect(calls.last, 'setFrameActive true');
@@ -163,7 +157,6 @@ void main() {
     testWidgets('24 Hz and 30 Hz LTPO non-touch animations boost within 2 motion gaps', (tester) async {
       final calls = record();
       RefreshRateService.instance.start();
-      // 24 Hz (~42 ms) non-touch animation activates after motionFrames (= 2) gaps.
       var at = frames(1, blink);
       at = frames(1, const Duration(milliseconds: 42), from: at);
       await tester.pump();
@@ -174,7 +167,6 @@ void main() {
       await tester.pump(RefreshRateService.idleAfter);
       expect(calls.last, 'setFrameActive false');
 
-      // 30 Hz (~34 ms) non-touch animation also boosts within 2 motion gaps.
       calls.clear();
       at = frames(1, blink, from: at);
       at = frames(2, const Duration(milliseconds: 34), from: at);
@@ -206,7 +198,6 @@ void main() {
       expect(calls, ['setRefreshRateMode auto', 'setFrameActive true']);
       await tester.pump(RefreshRateService.idleAfter);
       expect(calls.last, 'setFrameActive false');
-      // 8 s of frames: about one timer per 700 ms, where it was one per frame.
       expect(timers, lessThan(20));
     });
 
@@ -236,7 +227,6 @@ void main() {
       await tester.pump();
       expect(calls, ['setRefreshRateMode auto']);
 
-      // Passive frame mark (e.g. animated wallpaper at 30 fps) never activates 120 Hz alone.
       handle.setActive(false);
       for (var i = 0; i < 12; i++) {
         at += const Duration(milliseconds: 33);
@@ -246,7 +236,6 @@ void main() {
       await tester.pump();
       expect(calls, ['setRefreshRateMode auto']);
 
-      // Real scroll/pointer motion or an additional active ticker still boosts 120 Hz cleanly.
       handle.setActive(true);
       for (var i = 0; i < RefreshRateService.motionFrames + 1; i++) {
         at += cadence;
@@ -380,7 +369,6 @@ void main() {
     testWidgets('motion renews about once a second, so the native side can stop without it', (tester) async {
       final calls = record();
       RefreshRateService.instance.start();
-      // 2.5 s of frames from the first active: renewed at 1 s and at 2 s.
       final at = await play(tester, RefreshRateService.motionFrames, cadence, from: blink);
       await play(tester, 2500 ~/ cadence.inMilliseconds, cadence, from: at);
       await tester.pump();
@@ -419,7 +407,6 @@ void main() {
   });
 
   group('frame cache', () {
-    /// A channel that only records; the OS is the provider's, as the app reads it.
     (ProviderContainer, List<bool>) app(String os) {
       final sent = <bool>[];
       final container = ProviderContainer(

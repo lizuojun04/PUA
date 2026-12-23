@@ -6,7 +6,6 @@ enum class DnsConfigError(val wire: String) { NONE("none"), IO("io"), SECURITY("
 enum class DnsNetworkRead(val wire: String) { PROVIDED("provided"), READ("read"), EMPTY("empty"), FAILED("failed") }
 enum class DnsConfigSource(val wire: String) { START("start"), NETWORK("network") }
 
-/** An attempted configuration. A failed write says nothing about the file still in use. */
 data class DnsConfigReport(
     val outcome: DnsConfigOutcome,
     val requestedServers: List<String>,
@@ -20,7 +19,6 @@ data class DnsConfigReport(
     }
 }
 
-/** Used on RuntimeController's worker; keeps only the last bounded, content-free report. */
 class DnsConfigLog {
     private var last: String? = null
 
@@ -34,16 +32,12 @@ class DnsConfigLog {
                 report.errno?.let { append(" errno=$it") }
             }
         }
-        // Repeated callbacks with the same no-op/failure do not fill the log. A real write,
-        // a changed report, recovery, and every startup remain visible.
         val repeated = detail == last
         last = detail
         if (source == DnsConfigSource.NETWORK && repeated && report.outcome != DnsConfigOutcome.WRITTEN) return null
         return "[dsh-app] resolv.conf: atMs=$wallClockMs elapsedMs=$elapsedMs source=${source.wire} $detail"
     }
 
-    // Production values come from InetAddress.hostAddress, never hostnames or exception text.
-    // Keep this boundary bounded even if another caller supplies an unexpected value.
     private fun address(value: String): String =
         if (value.length in 1..45 && value.any { it == '.' || it == ':' } &&
             value.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' || it == '.' || it == ':' }

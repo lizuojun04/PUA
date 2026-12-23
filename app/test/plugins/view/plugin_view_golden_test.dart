@@ -1,8 +1,3 @@
-// Gallery of native plugin views: the six new blocks, a bound panel, the
-// interactive pieces, the broken and read-only states, and tool cards in the
-// chat stream; light and dark, plus an English set. Look at every image after
-// regenerating (`--update-goldens`).
-
 import 'package:dsh_app/ui/chat/widgets/tool_row.dart';
 import 'package:dsh_app/ui/plugins/view/plugin_view.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
@@ -17,7 +12,6 @@ import 'fixtures.dart';
 
 Future<bool> _ok(PluginAction _) async => true;
 
-/// Images decode off the fake clock: give them real time, then draw.
 Future<void> settleImages(WidgetTester tester) async {
   await tester.pump();
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
@@ -59,7 +53,6 @@ class _RefreshKey extends StatelessWidget {
 ToolChatItem pluginTool(String id, Object? view, {String city = '东京', String result = '{"ok":true}'}) =>
     tool(id, 'weather', {'city': city, 'days': 3}, result: result, meta: {'pua/view': view, 'other': 1});
 
-/// Tool rows the way the chat lays them out (StreamRow insets).
 Widget toolRows(List<ToolChatItem> items) => Column(
   crossAxisAlignment: CrossAxisAlignment.stretch,
   children: [for (final item in items) ToolRow(key: ValueKey(item.callId), item: item, onRespond: _noRespond)],
@@ -90,7 +83,6 @@ final _sheets = <String, (double, List<Widget> Function())>{
     () => [
       framed('部分有误', partlyBroken, data: const {}),
       framed('用量', usagePanel, data: const {}, icon: 'chart'),
-      // Read-only (no invoke channel): no buttons, options ticked only.
       framed('报表', choiceView, data: {'range': '7d'}, interactive: false),
       framed('坏掉的插件', {'type': 'gauge'}),
       PluginFrame(
@@ -142,7 +134,6 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      // Cards open by themselves; the broken one opens by hand.
       for (final id in ['c2']) {
         await tester.tap(find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(Row)).first);
         await pumpFrames(tester, 20);
@@ -151,8 +142,6 @@ void main() {
     });
   }
 
-  // English (i18n): the app's own words in English; plugin content is the
-  // plugin's.
   final enWeather = {
     'type': 'stack',
     'title': 'Tokyo · next 3 days',

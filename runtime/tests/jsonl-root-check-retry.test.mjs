@@ -1,4 +1,3 @@
-// Real released backend and temporary files; only the filesystem error boundary is controlled.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';

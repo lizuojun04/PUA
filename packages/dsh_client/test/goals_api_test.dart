@@ -15,7 +15,6 @@ Map<String, Object?> failure(String code, String message) => {
   'error': {'code': code, 'message': message, 'details': <String, Object?>{}},
 };
 
-/// A `GoalView` as `goals/get` and the mutations return it (DSH goals 0.2.1).
 Map<String, Object?> view({
   String id = 'goal-1',
   int revision = 3,
@@ -256,7 +255,6 @@ void main() {
         },
       });
       final goal = foldGoalProjection(projections, [
-        // Already in the snapshot: must not move the goal back.
         event(4, 'goal/change', snapshotChange('create', snapshot('goal-1', 1, 'active'))),
       ])!;
       expect(goal.goal.ref, const GoalRef('goal-1', 2));
@@ -273,7 +271,6 @@ void main() {
           'content': const <Object?>[],
           'source': {'kind': 'goal', 'goalId': 'goal-1', 'revision': 2, 'round': 2},
         }),
-        // A round of another goal does not count.
         event(12, 'user/message', {
           'source': {'kind': 'goal', 'goalId': 'goal-9', 'revision': 1, 'round': 7},
         }),
@@ -419,8 +416,6 @@ void main() {
 
     test('starts from the snapshot value; earlier writes are already in it', () {
       const projections = SessionProjections(8, {'todos': null});
-      // The turn that cleared the list is before the cut: the write before it
-      // must not come back.
       expect(
         foldTodos(projections, [
           event(5, 'todo/write', {'todos': first}),

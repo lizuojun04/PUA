@@ -1,10 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DSH Remote contributors
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Client Control transport: the Server Control WebSocket, plus the
-// assigned Relay node data WebSocket when the Server offers one. With
-// `offerDirect` it also negotiates WebRTC and carries its signaling
-// ([WebRtcTransport] then takes over the data plane).
 library;
 
 import 'dart:async';
@@ -18,14 +13,10 @@ import '../util/bytes.dart';
 import 'control_lease.dart';
 import 'transport.dart';
 
-/// Opens the Control WebSocket (`wss://<server>/ws/v1/connect`); injectable
-/// for tests.
 typedef ControlSocketConnector = Future<WebSocket> Function(Uri url, Duration timeout);
 
 Future<WebSocket> _defaultConnector(Uri url, Duration timeout) {
   var expired = false;
-  // timeout does not cancel the opening Future. Keep ownership of a socket
-  // that arrives after the caller has already received the timeout.
   final opening = WebSocket.connect(url.toString()).then((socket) {
     if (expired) unawaited(socket.close(WebSocketStatus.normalClosure).catchError((Object _) {}));
     return socket;
@@ -39,39 +30,8 @@ Future<WebSocket> _defaultConnector(Uri url, Duration timeout) {
   );
 }
 
-/// Diagnostic hook: every Control frame in or out, and Relay data frames as
-/// `data-in` / `data-out` (tokens, tickets and ciphertext redacted).
 typedef ControlTracer = void Function(String direction, JsonMap frame);
 
-/// Relay transport: `hello` → `hello.ack` → `connect.request` →
-/// `connect.accepted`, then Noise handshake and ciphertext in `relay`
-/// frames. Answers Server `ping` with `pong`; treats a silent socket
-/// (no frame for 3 heartbeats) as dead.
-///
-/// `transport.relay.attach`: when `connect.accepted` carries a Relay
-/// assignment (`relayEndpoint`, `relayTicket`, `relayNodeId`, `relayEpoch`),
-/// the client opens that data WebSocket, sends `relay.attach` with the
-/// ticket (the ticket never goes on the Control socket), waits for
-/// `relay.ready`, then announces `transport.selected` (`relay`). The Noise
-/// handshake stays on the Control socket; `relay` frames and the node's
-/// heartbeats move to the data socket. `relay.detach` or a dropped data
-/// socket ends the connection: Noise state is never carried over, the
-/// caller opens a new one. Without an independent assignment, ciphertext
-/// stays on Control and the connection is not eligible for detached recovery.
-///
-/// Direct paths (`offerDirect`): the client also offers `transport.lan`,
-/// `transport.p2p` and `transport.turn`. When the Server negotiates any of
-/// them (and does not send `webrtcEnabled: false`), `connect.request` lists
-/// them before `relay` and [connect] returns at `connect.accepted` with the
-/// data plane still open: [directTransports] is non-empty, nothing is
-/// attached and no `transport.selected` was sent. The caller then
-/// negotiates WebRTC over [sendSignal] / [onSignal] ([WebRtcTransport]), or
-/// calls [selectRelay] on this tunnel if negotiation fails. A confirmed lease
-/// retains the channel only while its independent data plane remains alive.
-///
-/// One Control WebSocket per device: the Server closes an older socket of
-/// the same device (`CONNECTION_REPLACED`, close code 4003), and a new
-/// `connect.request` replaces the device's previous Host connection.
 class RelayTransport implements LeaseAwareTransport {
   RelayTransport._(
     this._socket,
@@ -90,17 +50,6 @@ class RelayTransport implements LeaseAwareTransport {
     this._isCancelled,
   );
 
-  /// Connects and waits for `connect.accepted`.
-  ///
-  /// Throws [RemoteTransportException]: `CONNECTION_FAILED` (socket, timeout),
-  /// `AUTH_INVALID` / `TOKEN_EXPIRED` (access token refused — refresh and
-  /// retry once), `HOST_OFFLINE`, `MEMBERSHIP_REQUIRED`,
-  /// `CAPABILITY_NOT_SUPPORTED`, `CONNECTION_REJECTED` (Host refused),
-  /// `INVALID_MESSAGE` (protocol violation).
-  ///
-  /// [isCancelled] retires an owner's pending socket before it can send hello.
-  /// A socket that arrives after cancellation is closed without authentication;
-  /// this does not retract a hello that was already sent.
   static Future<RelayTransport> connect({
     required Uri url,
     required String deviceId,
@@ -215,28 +164,19 @@ class RelayTransport implements LeaseAwareTransport {
   int? _webrtcFallbackMs;
   List<String> _negotiated = const [];
 
-  // hello.ack sets readiness for one socket; loss clears it. Generation checks
-  // retire late opens/frames on loss or close; only recovery hello + lease ack
-  // reauthorize the original tunnel. A failed recovery closes this lifetime.
   bool _controlReady = false;
   int _controlGeneration = 0;
   bool _authRecoveryAttempted = false;
-  // One timer: either jitter before dialing or the deadline until hello.ack.
   Timer? _recoveryTimer;
 
-  // connect.accepted owns assignments/tickets until terminal cleanup. The lease
-  // rotates its selected ticket on ack; no unconfirmed ticket is sent in hello.
   JsonMap? _relayAssignment;
   String? _recoveryTicket;
   String? _relayRecoveryTicket;
   ControlLease? _lease;
   bool Function()? _webRtcAlive;
 
-  /// Relay node data socket, once assigned.
   WebSocket? _data;
   int? _relayEpoch;
-  // Only matching relay.ready sets data readiness. Data loss invalidates the
-  // whole tunnel; the carrier obtains a fresh assignment and Noise session.
   bool _dataReady = false;
   Completer<void>? _dataOpening;
   Completer<void>? _ready;
@@ -252,18 +192,12 @@ class RelayTransport implements LeaseAwareTransport {
   final List<void Function()> _backlog = [];
   RemoteTransportClosed? _pendingClose;
 
-  /// Negotiated `hello.ack` heartbeat.
   Duration get heartbeatInterval => Duration(milliseconds: _heartbeatMs);
 
-  /// Direct paths both sides negotiated, in the configured preference order;
-  /// empty when this connection uses the Relay.
   List<String> get directTransports => _direct;
 
-  /// `hello.ack.webrtcFallbackTimeoutMs`, when the Server sets one.
   Duration? get webrtcFallbackTimeout => _webrtcFallbackMs == null ? null : Duration(milliseconds: _webrtcFallbackMs!);
 
-  /// Receives this connection's `signal.answer`, `signal.ice` and
-  /// `transport.selected` frames (WebRTC negotiation).
   void Function(ControlFrame frame)? onSignal;
 
   @override
@@ -316,8 +250,6 @@ class RelayTransport implements LeaseAwareTransport {
   void _onControlClosed(WebSocket socket) {
     final code = socket.closeCode;
     final reason = socket.closeReason?.trim() ?? '';
-    // Current recovery authorization failure: retire the old tunnel/ticket,
-    // then let the existing carrier establish a new Noise session.
     if (_lease != null &&
         !_controlReady &&
         (code == 4012 || (code == 4002 && reason == 'recovery authorization rejected'))) {
@@ -330,14 +262,9 @@ class RelayTransport implements LeaseAwareTransport {
       _recoverAuthentication();
       return;
     }
-    // dart:io reports an empty Close frame as a synthetic 1005, and a socket
-    // that failed under the WebSocket (Wi-Fi ↔ cellular, a reset) as its own
-    // 1002 with a null reason; a received Close frame always has a reason,
-    // maybe empty. Neither is the Server's verdict: an abnormal closure.
     final serverCode = socket.closeReason == null || code == WebSocketStatus.noStatusReceived ? null : code;
     final semantics = classifyControlClose(serverCode, socket.closeReason);
     if (semantics.rediscoverGateway) {
-      // A lease can only recover on its own gateway. Retire Noise even if RTC is healthy.
       _onRediscoverGateway?.call();
       _fail(RemoteTransportClosed('CONNECTION_FAILED', 'Gateway rediscovery requested.', closeCode: code));
       return;
@@ -357,7 +284,6 @@ class RelayTransport implements LeaseAwareTransport {
         : code == 4002
         ? 'AUTH_INVALID'
         : 'CONNECTION_FAILED';
-    // Never include arbitrary close text in diagnostics.
     final detail = semantics.serverShutdown
         ? 'server shutdown'
         : semantics.heartbeatTimeout
@@ -387,11 +313,6 @@ class RelayTransport implements LeaseAwareTransport {
       if (raw is! String) throw const ProtocolError('Relay control frames must be text JSON.');
       frame = decodeControlFrame(raw, _limits);
     } on ProtocolError catch (error) {
-      // A frame this client cannot parse (unknown type, bad field, newer
-      // protocol version, oversize) fails the same way on every attempt:
-      // stop rather than reconnect forever. Retrying is left to the person.
-      // PROTOCOL_MISMATCH tells it apart from a REST reply that was not JSON
-      // (a captive portal or proxy), which shares INVALID_MESSAGE.
       final code = error.code == 'INVALID_MESSAGE' ? 'PROTOCOL_MISMATCH' : error.code;
       _fail(RemoteTransportClosed(code, error.message, retryable: false));
       return;
@@ -401,14 +322,12 @@ class RelayTransport implements LeaseAwareTransport {
     try {
       _handle(frame);
     } on ProtocolError catch (error) {
-      // Assignment races may be retried; protocol/capability/auth failures may not.
       _fail(RemoteTransportClosed(error.code, error.message, retryable: !_incompatibleCodes.contains(error.code)));
     } on RemoteTransportException catch (error) {
       _controlLost(RemoteTransportClosed(error.code, error.message, retryable: error.retryable));
     }
   }
 
-  /// Terminal refusals and incompatible protocol versions never recover a lease.
   static const Set<String> _incompatibleCodes = {
     ...terminalConnectCodes,
     'PROTOCOL_MISMATCH',
@@ -458,7 +377,6 @@ class RelayTransport implements LeaseAwareTransport {
         _controlReady = true;
         _watchdog = Timer.periodic(heartbeatInterval, (_) => checkControlHealth());
         if (lease != null) {
-          // The hello deadline is independent of the lease ack window.
           _recoveryTimer?.cancel();
           _recoveryTimer = null;
           lease.tick(force: true);
@@ -490,8 +408,6 @@ class RelayTransport implements LeaseAwareTransport {
           RemoteTransportClosed(
             code,
             asString(p['message']) ?? 'The Host rejected the connection.',
-            // The Server rejects with HOST_OFFLINE while a Host sleeps: keep
-            // backing off so it reconnects once the Host is back.
             retryable: _retryableCodes.contains(code),
           ),
         );
@@ -512,7 +428,6 @@ class RelayTransport implements LeaseAwareTransport {
           ),
         );
       case 'relay':
-        // Ciphertext belongs to the data socket once the node assigned one.
         if (_data != null) return;
         _receiveRelay(p);
       case 'secure.handshake':
@@ -522,7 +437,6 @@ class RelayTransport implements LeaseAwareTransport {
       case 'ping':
         _sendControl('pong', {'nonce': p['nonce']});
       default:
-        // pong, offers and Host-only frames are not for a client.
         break;
     }
   }
@@ -547,13 +461,9 @@ class RelayTransport implements LeaseAwareTransport {
     _deliver(() => _onHandshake!(step, data));
   }
 
-  // ---------------------------------------------------------------------------
-  // Relay node data socket
 
   bool get canUseRelay => _negotiated.contains('transport.relay');
 
-  /// Select Relay on this already-authorized tunnel after a provisional RTC
-  /// attempt fails. No Noise state exists yet; no new Control tunnel is needed.
   Future<void> selectRelay() async {
     _requireConnection();
     if (!canUseRelay) {
@@ -700,7 +610,6 @@ class RelayTransport implements LeaseAwareTransport {
 
   @override
   void checkControlHealth() {
-    // The deadline also applies while Control is detached or the app was suspended.
     if (_lease?.isValid == false || !_controlReady) return;
     final timeoutMs = math.max(15000, _heartbeatMs * 3);
     if (DateTime.now().difference(_lastReceived).inMilliseconds >= timeoutMs) {
@@ -708,9 +617,6 @@ class RelayTransport implements LeaseAwareTransport {
     }
   }
 
-  /// Called by WebRtcTransport only after DataChannel open + selected. Closing
-  /// that transport makes the callback false; final cleanup removes it. A
-  /// provisional failed attempt never registers a recoverable data plane.
   void confirmWebRtcDataPlane(bool Function() isAlive) => _webRtcAlive = isAlive;
 
   bool get _dataPlaneAlive => _webRtcAlive?.call() ?? (_dataReady && _data?.readyState == WebSocket.open);
@@ -768,8 +674,6 @@ class RelayTransport implements LeaseAwareTransport {
     _lease!.controlLost();
     _recoveryTimer?.cancel();
     unawaited(socket?.close().catchError((Object _) {}));
-    // Current AdaptiveTransport uses full jitter [0,15s] for every attempt,
-    // including server shutdown; the confirmed lease is the total retry bound.
     _recoveryTimer = Timer(Duration(milliseconds: (math.Random().nextDouble() * 15000).floor()), () {
       _recoveryTimer = null;
       unawaited(_reopenControl(forceRefresh: forceRefresh));
@@ -867,8 +771,6 @@ class RelayTransport implements LeaseAwareTransport {
     });
   }
 
-  /// Sends a WebRTC signaling frame ([type] `signal.offer`, `signal.ice` or
-  /// `transport.selected`) for this connection to the Host.
   void sendSignal(String type, JsonMap payload) {
     _sendControl(type, {'connectionId': _requireConnection(), 'targetDeviceId': _hostDeviceId, ...payload});
   }
@@ -927,7 +829,6 @@ class RelayTransport implements LeaseAwareTransport {
         if (payload.containsKey('data')) 'data': '<redacted>',
         if (payload.containsKey('ticket')) 'ticket': '<redacted>',
         if (payload.containsKey('ciphertext')) 'ciphertext': '<redacted>',
-        // SDP and candidates carry the device's network addresses.
         if (payload.containsKey('sdp')) 'sdp': '<redacted>',
         if (payload.containsKey('candidate')) 'candidate': '<redacted>',
       },
@@ -938,9 +839,7 @@ class RelayTransport implements LeaseAwareTransport {
     if (_lease != null && _controlReady && _socket?.readyState == WebSocket.open) {
       try {
         _sendControl('connection.lease.close', {'connectionId': _connectionId});
-      } on Object {
-        // A failed close write must not keep local authorization alive.
-      }
+      } on Object catch (_) {}
     }
   }
 

@@ -30,8 +30,6 @@ export async function compareRecordingSets(fixtures, expectedDirectory, actualDi
     failed: fixtures.length - passed, cases };
 }
 
-// Verification runs stay on the owner's machine. Bound the text reply without
-// weakening the full-byte verdict or modifying either recording.
 export function compactComparisonReport(report) {
   let valueLimit = 80;
   const shortened = value => {

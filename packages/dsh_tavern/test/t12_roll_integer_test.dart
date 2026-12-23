@@ -15,8 +15,6 @@ void main() {
       },
     );
     const engine = MacroEngine();
-    // Fixed ST 7e8663cd delegates to droll 0.2.1. Its dice sum starts at
-    // zero, then receives the modifier once. Each row uses at most two dice.
     for (final row in const [
       ('1d1+9007199254740992', '9007199254740992', 1),
       ('2d1+9007199254740992', '9007199254740994', 2),
@@ -83,8 +81,6 @@ void main() {
     stdout.writeln('ROLL_INTEGER_READY');
 
     final boundary = await facade.sendOnly(chatId, '{{roll::1d1+9007199254740992}}');
-    // First target assertion: the whole public returned body, not a helper.
-    // Old native S2 instead returns the literal 9007199254740993.
     expect(boundary.text, '9007199254740992');
     expect(boundary.role, TavernRole.user);
     expect(boundary.parentId, ordinary.nodeId);

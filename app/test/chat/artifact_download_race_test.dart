@@ -186,7 +186,6 @@ void main() {
       await rig.carrier.entered[0].future;
       final preview = rig.files.materialize('s1', _artifact, onProgress: progress.add);
       await rig.carrier.entered[1].future;
-      // The real thumbnail entry and preview download overlap, without decoding an image.
       if (thumbnailFirst) {
         rig.carrier.succeed(0);
         await thumbnail;
@@ -293,7 +292,6 @@ void main() {
   });
   for (final openFailure in [false, true]) {
     test('async ${openFailure ? 'open' : 'write'} failure stays in materialize and leaves its peer alive', () async {
-      // The peer already owns a staging directory, and shares the real DshClient.
       final peer = _observed(rig.files.materialize('peer', _artifact));
       await rig.carrier.entered[0].future;
       final outer = Zone.current;
@@ -333,8 +331,6 @@ void main() {
         rig.carrier.succeed(1, bytes: [1, 2], eof: false);
       }
       await firstFailure.future;
-      // Old code can be awaiting a second RPC after losing the sink error to the zone.
-      // Settle every outstanding/future window deterministically before asserting.
       rig.carrier.drainSession = 's1';
       for (var i = 1; i < rig.carrier.requests.length; i++) {
         if (rig.carrier.requestSessions[i] == 's1' && !rig.carrier.requests[i].isCompleted) {
@@ -347,7 +343,6 @@ void main() {
           .list(recursive: true)
           .where((f) => f is Directory && f.path.split('/').last.startsWith('.part-'))
           .toList();
-      // The peer must issue a fresh window after the failure has fully settled.
       final peerWindow = Completer<int>();
       rig.carrier.onRead = (index, session) {
         if (session == 'peer' && !peerWindow.isCompleted) peerWindow.complete(index);

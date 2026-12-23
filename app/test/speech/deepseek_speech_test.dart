@@ -220,7 +220,7 @@ void main() {
     expect(ascii.decode(wav.sublist(0, 4)), 'RIFF');
     expect(data.getUint32(24, Endian.little), 24000);
     expect(data.getUint16(22, Endian.little), 1);
-    expect(data.getUint32(40, Endian.little), 4); // An odd last byte is dropped.
+    expect(data.getUint32(40, Endian.little), 4);
     expect(wav.length, 48);
   });
 

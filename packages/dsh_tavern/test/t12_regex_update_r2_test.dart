@@ -111,7 +111,6 @@ void main() {
     final enabled = await tavern.updateRegexScript(first.id, {'disabled': false});
     stdout.writeln('REGEX_UPDATE_R2_READY');
     final changed = await tavern.sendOnly(h.chatId, 'X');
-    // Keeping X->Q before Q->R yields R. Delete/reimport would leave Q.
     expect(changed.text, 'R');
 
     final currentRaw = <String, Object?>{...disabledRaw, 'disabled': false};

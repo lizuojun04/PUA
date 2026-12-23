@@ -10,8 +10,6 @@ import '../../theme/theme.dart';
 import '../secret_mask.dart';
 import 'stream_row.dart';
 
-/// A Host-identified tool-jobs inbox message, separate from human prompts.
-/// Body text is display-only: no Markdown, links, reply chips or task routing.
 class BackgroundTaskNotice extends StatefulWidget {
   const BackgroundTaskNotice({super.key, required this.prompt});
 
@@ -38,8 +36,6 @@ class _BackgroundTaskNoticeState extends State<BackgroundTaskNotice> {
         before.text != after.text) {
       _expanded = false;
       _maskedText = null;
-      // Reset the reveal too: a replacement must not show its new body
-      // during the previous message's collapse animation.
       _detailsVersion++;
     }
   }
@@ -91,7 +87,6 @@ class _BackgroundTaskNoticeState extends State<BackgroundTaskNotice> {
           key: ValueKey(_detailsVersion),
           open: _expanded,
           child: Builder(
-            // Do not scan or lay out the technical body until it is opened.
             builder: (context) => StreamThread(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),

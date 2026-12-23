@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The actual production classifier receives structured PM adapter facts; this is not a PM emulator. */
 class SystemHandlersTest {
     private val browser = SystemHandler("browser.app", "browser.app.Link", 10123)
 
@@ -18,7 +17,6 @@ class SystemHandlersTest {
     }
 
     @Test fun everyExplicitDisabledStateOverridesManifest() {
-        // PackageManager: DISABLED, DISABLED_USER, DISABLED_UNTIL_USED.
         for (state in listOf(2, 3, 4)) {
             for (manifestEnabled in listOf(false, true)) {
                 assertFalse("state=$state manifest=$manifestEnabled",
@@ -69,7 +67,7 @@ class SystemHandlersTest {
     @Test fun noResolverOrNoCandidatesIsNotUserChoice() {
         assertNull(SystemHandlers.resolve(listOf(browser), null, null, true))
         assertNull(SystemHandlers.resolve(emptyList(), browser, null, true))
-        assertFalse(SystemHandlers.valid(emptyList(), null)) // Explicit chooser still needs candidates.
+        assertFalse(SystemHandlers.valid(emptyList(), null))
     }
 
     @Test fun invalidIdentityAndConflictingUidNeverTurnIntoChooser() {

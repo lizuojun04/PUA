@@ -39,11 +39,6 @@ function under(root, candidate) {
   return rel === '' || (rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel));
 }
 
-/**
- * This is a read-only authorization/mapping adapter, not a binary filesystem API.
- * The core owns all writes and must call this again before billable I/O/publication.
- * Only identity host mappings with a successful provider round trip are accepted.
- */
 export function createWorkspaceAuthorizer(ctx, exec, signal) {
   const agent = exec.agent;
   const session = agent?.session;
@@ -88,7 +83,6 @@ export function createWorkspaceAuthorizer(ctx, exec, signal) {
     }
     const canonical = await realpath(processPath);
     live();
-    // The provider's execution path must already be the same host path.
     if (resolve(processPath) !== canonical) throw new MediaError('unsupported_backend');
     const info = await stat(canonical);
     live();
@@ -157,9 +151,6 @@ export function selectedRequest(args, snapshot, readyServices, toolName = 'gener
   const legacyService = readyServices.find(s => s.id === legacyServiceId);
   let serviceId = args.serviceId;
   if (serviceId === undefined) {
-    // New per-kind defaults win only when they point at a service that can
-    // serve this tool; otherwise fall back to the legacy pair (whose missing
-    // target still fails closed) and finally to the first candidate.
     if (kindServiceId && candidates.some(s => s.id === kindServiceId)) serviceId = kindServiceId;
     else {
       if (legacyServiceId && !legacyService) throw new MediaError('not_configured');
@@ -169,8 +160,6 @@ export function selectedRequest(args, snapshot, readyServices, toolName = 'gener
   const service = candidates.find(item => item.id === serviceId);
   if (!service) throw new MediaError('not_configured');
   const allowedModels = service.modelIds.filter(id => supports(catalogModel(id), toolName));
-  // Explicit argument, then the kind pair, then the legacy pair, then the
-  // service's first supported model. Empty new fields preserve old behavior.
   const modelId = args.modelId
     ?? (kindModelId && allowedModels.includes(kindModelId) ? kindModelId
       : (legacyModelId && allowedModels.includes(legacyModelId) ? legacyModelId : allowedModels[0]));
@@ -203,16 +192,10 @@ export function selectedRequest(args, snapshot, readyServices, toolName = 'gener
   };
 }
 
-/**
- * The dependency argument is an in-process unit-test seam, not a config or tool field.
- * Real startup always calls this with the imported core.
- */
 export function installMedia(ctx, config, { generate, admit = admitGeneration, engineOptions = {} } = {}) {
   const production = generate === undefined;
   generate ??= (request, context) => generateMedia(request, { ...context, ...engineOptions });
   const results = new Map();
-  // Jobs emits removed only after owner teardown has awaited producer settlement.
-  // Retain cards while their jobs are queryable, not the Session after removal.
   const stopResults = ctx.jobs.events.subscribe({ owners: 'all' }, event => {
     if (event.type === 'removed') results.delete(event.job.id);
   });
@@ -278,7 +261,6 @@ export function installMedia(ctx, config, { generate, admit = admitGeneration, e
             if (!session || typeof session.id !== 'string') throw new MediaError('permission');
             const background = toolName === 'generate_video';
             const controller = new AbortController();
-            // A completed tool call's signal must not kill the background producer.
             const workSignal = background ? AbortSignal.any([controller.signal, lifetime.signal, lease.signal]) : signal;
             const context = {
               signal: workSignal, limits: { ...snapshot.limits }, hostStateDir, sessionId: session.id,
@@ -386,7 +368,6 @@ export function installMedia(ctx, config, { generate, admit = admitGeneration, e
           const selected = selectedRequest({ prompt: saved.request.prompt, serviceId: service.id, modelId: saved.request.model.id,
             ...Object.fromEntries(['n', 'refs', 'aspect', 'size', 'quality', 'seconds', 'resolution'].filter(k => saved.request[k] !== undefined).map(k => [k, saved.request[k]])),
           }, snapshot, services, 'generate_video');
-          // A catalog upgrade may change the provider payload; do not silently resume with a new identity.
           if (JSON.stringify(selected.request) !== JSON.stringify(saved.request)) throw new MediaError('permission');
           checkAbort(exec.signal); checkAbort(signal);
           if (saved.completed) return validateResult(saved.completed);
@@ -445,7 +426,6 @@ export function installMedia(ctx, config, { generate, admit = admitGeneration, e
 
   function scheduleRefresh() {
     pending = refresh();
-    // Event dispatch never receives an unhandled rejection or secret-bearing error.
     void pending.catch(() => { retire(); });
     return pending;
   }
@@ -470,7 +450,7 @@ export function installMedia(ctx, config, { generate, admit = admitGeneration, e
   ctx.on('credentials/reference-updated', ref => {
     let relevant = true;
     try { relevant = runtimeSnapshot(config).services.some(service => service.keyRef === String(ref)); }
-    catch { /* Fail closed if the current configuration cannot be read. */ }
+    catch {  }
     if (relevant) void scheduleRefresh();
   });
   const ready = scheduleRefresh();
@@ -478,7 +458,6 @@ export function installMedia(ctx, config, { generate, admit = admitGeneration, e
 }
 
 export async function apply(ctx, config) {
-  // The single-Host startup contract excludes live producers; refreshes do not.
   try {
     await createBudgetLedger(join(resolveDshHome(config.dshHome), 'media', 'dsh-media', 'budget')).releaseReserved();
   } catch (error) { throw budgetFailure(error); }

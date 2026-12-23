@@ -94,7 +94,6 @@ fn main() -> Result<()> {
     if env::args().nth(1).as_deref() == Some("--fit-image") {
         return image_input::run();
     }
-    // The launcher reserves descriptor 3 for a private, bidirectional socket.
     let mut socket = unsafe { UnixStream::from_raw_fd(3) };
     let tty = stdin();
     let mut pending = Vec::new();
@@ -139,7 +138,6 @@ fn main() -> Result<()> {
             graphics.sync(terminal.backend_mut(), &[])?;
             break;
         }
-        // Dispatch an answer before redrawing the page it is about to replace.
         for msg in state.out.drain(..) {
             writeln!(socket, "{msg}")?;
         }
@@ -155,7 +153,6 @@ fn main() -> Result<()> {
             if mouse != (state.head["mouse"] != false) {
                 mouse = !mouse;
                 if mouse {
-                    // Report clicks and wheels only. All-motion mode floods an SSH PTY.
                     execute!(stdout(), crossterm::style::Print("\x1b[?1000h\x1b[?1006h"))?;
                 } else {
                     execute!(stdout(), DisableMouseCapture)?;
@@ -171,8 +168,6 @@ fn main() -> Result<()> {
             dirty = false;
         }
 
-        // Both the PTY and host can wake the renderer. Check crossterm's
-        // internal queue first, including resize signals and buffered paste.
         let mut fds = [
             PollFd::new(&tty, PollFlags::IN),
             PollFd::new(&socket, PollFlags::IN),

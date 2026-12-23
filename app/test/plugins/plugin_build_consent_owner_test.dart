@@ -89,7 +89,7 @@ void main() {
         }
       }
       if (mode == 'ready') {
-        await ac.mux.ready(); // Real DshMux ready frame from the controlled link.
+        await ac.mux.ready();
         await tester.pumpAndSettle();
       }
       if (mode == 'disconnected') {

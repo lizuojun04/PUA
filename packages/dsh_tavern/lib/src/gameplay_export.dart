@@ -4,7 +4,6 @@ import 'gameplay.dart';
 
 enum TavernGameplayExportKind { character, pack }
 
-/// One explicitly selected resource of an active binding in a real context.
 final class TavernGameplayPackResourceRef {
   const TavernGameplayPackResourceRef({required this.bindingId, required this.localId});
   final String bindingId;
@@ -12,8 +11,6 @@ final class TavernGameplayPackResourceRef {
   Map<String, Object?> toJson() => {'bindingId': bindingId, 'localId': localId};
 }
 
-/// An explicit stable mapping in the newly exported resource, never inferred
-/// from the position of an entry in a previous version.
 final class TavernGameplayExportEntry {
   const TavernGameplayExportEntry({required this.localId, required this.pointer});
   final String localId;
@@ -21,9 +18,6 @@ final class TavernGameplayExportEntry {
   Map<String, Object?> toJson() => {'localId': localId, 'pointer': pointer};
 }
 
-/// A declared file of a pack produced from the existing draft materializer.
-/// JSON pointers address the complete selected candidate. A media URI names
-/// an actual captured local asset (or ccdefault:); it is never fetched.
 final class TavernGameplayDraftResource {
   const TavernGameplayDraftResource.json({
     required this.physicalResourceId,
@@ -66,9 +60,6 @@ final class TavernGameplayDraftResource {
   };
 }
 
-/// A complete export intent. Resource selection is explicit: ambient linked
-/// legacy books, managed regex and presets are not silently embedded in a card.
-/// The original card JSON and its own embedded resources remain its base.
 final class TavernGameplayExportRequest {
   const TavernGameplayExportRequest.character({
     required TavernGameplayContext this.context,
@@ -108,8 +99,6 @@ final class TavernGameplayExportRequest {
 
   final TavernGameplayExportKind kind;
 
-  /// The content date and new-pack ZIP encoder use this exact instant.
-  /// The existing CHARX codec retains its container timestamp behavior.
   final DateTime at;
   final TavernGameplayContext? context;
   final TavernCardFormat? format;
@@ -118,18 +107,15 @@ final class TavernGameplayExportRequest {
   final String? draftId;
   final int? draftRevision;
 
-  /// The character candidate whose complete dshgo declaration seeds the pack.
   final String? physicalResourceId;
   final List<String> changeIds;
   final String? packId;
   final String? packVersion;
 
-  /// State-value paths. Nodes are taken from the materialized schema.
   final List<String> schemaRoots;
   final List<TavernGameplayDraftResource> draftResources;
   final List<Map<String, Object?>> references;
 
-  /// Additional new manifest fields. Reserved protocol keys cannot be replaced.
   final Map<String, Object?> manifestFields;
 
   Map<String, Object?> toJson() => {
@@ -155,10 +141,6 @@ final class TavernGameplayExportRequest {
   };
 }
 
-/// The prospective input to the existing card/pack codec, with the source
-/// declarations and every exported identity/resource mapping. An issue with
-/// blocking == true prevents the corresponding export call from returning bytes.
-/// Existing CardCodec portrait/container normalization still applies.
 final class TavernGameplayExportPreview {
   const TavernGameplayExportPreview({
     required this.previewId,

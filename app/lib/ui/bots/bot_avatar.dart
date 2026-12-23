@@ -1,7 +1,3 @@
-// A Bot's face in the app: its photo, else its initial on a tint of its DS
-// Bot color (the web client draws characters this app does not have), and a
-// group's members stacked.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,16 +10,11 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'bot_format.dart';
 
-/// The Bot's color for the current theme.
 Color botInk(BuildContext context, String color) =>
     Color(dsBotInkArgb(color, dark: Theme.of(context).brightness == Brightness.dark));
 
-/// Name text in the Bot's color: black reads as a heading, so it goes gray.
 Color botNameInk(BuildContext context, String color) => botInk(context, color == 'black' ? 'gray' : color);
 
-/// Round avatar: the Bot's photo, else a little bot of its own (see [mascot]).
-/// [working] adds a breathing dot at the lower right of a photo or letter; the
-/// little bot hops instead.
 class BotAvatar extends ConsumerWidget {
   const BotAvatar({super.key, required this.bot, this.size = 40, this.working = false, this.mascot = true});
 
@@ -31,23 +22,18 @@ class BotAvatar extends ConsumerWidget {
   final double size;
   final bool working;
 
-  /// Without a photo, a Libraries.dev bot rather than the initial. Stacked
-  /// group faces keep the initial: two bots overlapping hide each other.
   final bool mascot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ref0 = bot.imageRef;
     final photo = ref0 == null ? null : ref.watch(dsBotPhotoProvider((botId: bot.id, ref: ref0))).value;
-    // No photo: a Libraries.dev bot in the Bot's own colour, the same one for
-    // this Bot every time; it hops while the Bot works, so no dot is needed.
     final Widget fallback = mascot
         ? fx.BotAvatar(
             id: bot.id,
             size: size,
             color: botInk(context, bot.ink),
             state: working ? fx.BotAvatarState.working : fx.BotAvatarState.idle,
-            // Glossy plastic: drawn on the first frame; plush fur bakes in the background.
             shading: fx.BotAvatarShading.plastic,
             excludeFromSemantics: true,
           )
@@ -97,7 +83,6 @@ class BotAvatar extends ConsumerWidget {
   }
 }
 
-/// The initial on a soft tint of the Bot's color, centered optically.
 class BotMonogram extends StatelessWidget {
   const BotMonogram({super.key, required this.name, required this.color, this.size = 40});
 
@@ -139,7 +124,6 @@ class BotMonogram extends StatelessWidget {
   }
 }
 
-/// A group: its first two members, the second over the first's lower right.
 class RoomAvatar extends StatelessWidget {
   const RoomAvatar({super.key, required this.room, required this.team, this.size = 40});
 
@@ -193,8 +177,6 @@ class RoomAvatar extends StatelessWidget {
   }
 }
 
-/// The rear face minus the front one grown by [gap]: a clear seam between the
-/// two, with no backdrop-coloured ring painted over the rear initial.
 class _RearClipper extends CustomClipper<Path> {
   const _RearClipper({required this.offset, required this.gap});
 

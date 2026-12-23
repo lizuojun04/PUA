@@ -1,6 +1,3 @@
-// The Theme Studio's groups. Each shows the handful of choices most themes need and folds the rest of its part
-// of the pack behind 「更多选项」, so every field can be reached without the sheet opening as a wall of knobs.
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -141,7 +138,6 @@ class StudioColorGroup extends _Group {
     (0xFF4E525B, '石墨', 'Graphite', 262),
   ];
 
-  /// What [token] looks like in the draft now, set or not.
   Color _now(String token, {bool dark = false}) =>
       studioTokenColor(token, studioThemeOf(c.pack, dark: dark), c.pack) ?? Color(c.pack.palette.seed);
 
@@ -183,7 +179,6 @@ class StudioColorGroup extends _Group {
               child: StudioHexField(
                 key: const ValueKey('theme-studio-seed-hex'),
                 value: palette.seed,
-                // The accent cannot be empty: clearing the field leaves it as it was.
                 onChanged: (argb) {
                   if (argb != null) c.setSeed(argb);
                 },
@@ -398,7 +393,6 @@ class StudioSurfaceGroup extends _Group {
     required this.resolved,
   });
 
-  /// The draft as a theme: where an untouched tuning value is read from.
   final ThemeData resolved;
 
   @override
@@ -596,7 +590,6 @@ class StudioSurfaceGroup extends _Group {
           (v) => s.copyWith(hairlineWidth: () => v),
           step: 0.1,
         ),
-        // The last two scale what the material has: untouched is all of it.
         tune(
           _t('边缘高光', 'Edge highlight'),
           s.rimOpacity,
@@ -618,7 +611,6 @@ class StudioSurfaceGroup extends _Group {
   }
 }
 
-/// One font role: a built-in face, a font file already in the pack, or a new file.
 class _FontChoice extends StatelessWidget {
   const _FontChoice({required this.c, required this.role, required this.label});
 
@@ -630,7 +622,6 @@ class _FontChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final code = role == ThemeFontRole.code;
     final current = c.fontOf(role);
-    // 'mono', 'monospace' and 'JetBrainsMono' are all accepted everywhere; each role offers the ones it tells apart.
     final shown = code
         ? (current == 'mono' ? 'monospace' : current)
         : (current == 'monospace' || current == 'JetBrainsMono' ? 'mono' : current);
@@ -788,7 +779,6 @@ class StudioShapeGroup extends _Group {
     required this.resolved,
   });
 
-  /// The draft as a theme: where a radius that follows the overall roundness is read from.
   final ThemeData resolved;
 
   @override
@@ -827,7 +817,6 @@ class StudioShapeGroup extends _Group {
           label: _t('疏密', 'Density'),
           items: [(16.0, _t('紧凑', 'Compact')), (24.0, _t('标准', 'Standard')), (30.0, _t('宽松', 'Airy'))],
           value: s.turnGap,
-          // One choice sets all three gaps; each has its own slider under 「更多选项」.
           onChanged: (v) => c.shapes(
             (s) => s.copyWith(
               turnGap: v,
@@ -1173,7 +1162,6 @@ class StudioEmptyStateGroup extends _Group {
             (ThemeHeroStyle.hidden, _t('不显示', 'Hidden')),
           ],
           value: e.heroStyle,
-          // Without an image yet, the choice only takes once one is picked.
           onChanged: (v) => v == ThemeHeroStyle.customImage && e.heroImage == null
               ? unawaited(c.pickImage(ThemeImageSlot.hero))
               : c.emptyState((e) => e.copyWith(heroStyle: v)),
@@ -1204,7 +1192,6 @@ class StudioEmptyStateGroup extends _Group {
             (ThemeSuggestionsDisplay.collapsible, _t('折叠', 'Collapsed')),
           ],
           value: e.suggestionsDisplay,
-          // The collapsed list is a quieter page: no connection subtitle, paper cards.
           onChanged: (v) => c.update(
             c.pack.copyWith(
               emptyState: c.pack.emptyState.copyWith(

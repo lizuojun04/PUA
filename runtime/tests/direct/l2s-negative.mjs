@@ -1,4 +1,3 @@
-// Captures the pinned PRoot/native identity difference without mutating data.
 import fs from 'node:fs/promises';
 import { Context } from '/opt/dsh/node_modules/@deepseek-ai/cordis/lib/index.js';
 import { LocalFileSystem } from '/opt/dsh/node_modules/@deepseek-ai/dsh-fs-local/lib/index.js';

@@ -1,7 +1,5 @@
-// DSH_PREFIX=/absolute/prepared-prefix node --test runtime/tests/subprocess-spill-short.test.mjs
 import test from 'node:test';import assert from 'node:assert/strict';import {execFile} from 'node:child_process';import {promisify} from 'node:util';import {fileURLToPath} from 'node:url';
 const execute=promisify(execFile),fixture=fileURLToPath(new URL('./fixtures/subprocess-spill-short-child.mjs',import.meta.url));
-// A small environment: the engine writes it into a launch file, which has to fit under the limit.
 const python='import resource,os,sys; limit=int(sys.argv[1]); resource.setrlimit(resource.RLIMIT_FSIZE,(limit,limit)); os.execv(sys.argv[2],sys.argv[2:])';
 for(const mode of ['single','prior'])for(const limit of [1024,32768])test(`actual subprocess spill ${mode}; RLIMIT_FSIZE ${limit}`,{skip:process.platform!=='linux'},async t=>{
  const {stdout,stderr}=await execute('python3',['-c',python,String(limit),process.execPath,fixture,mode],{env:{PATH:process.env.PATH,DSH_PREFIX:process.env.DSH_PREFIX},timeout:10000,maxBuffer:1024*1024});const result=JSON.parse(stdout);t.diagnostic(JSON.stringify(result));

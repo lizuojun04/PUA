@@ -2,27 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
 
-/// Header of a detail page (skeleton B): a graphic, the title (two lines at
-/// most), one line of status, and two or three figures underneath.
-///
-/// ```dart
-/// AppPage(
-///   title: '引擎',                       // shown in the bar once the hero is gone
-///   hero: PageHero(
-///     leading: EngineRing(...),
-///     title: '本机引擎',
-///     subtitle: const Text('运行中 · DSH 0.2.1'),
-///     stats: const [('2 小时', '已运行'), ('34', '对话'), ('1.2 GB', '占用')],
-///   ),
-///   slivers: [...],
-/// )
-/// ```
-///
-/// Inside [AppPage.hero] it fades out as the page scrolls and the page title
-/// moves into the bar; on its own it is a plain header.
-///
-/// [stats] values are `(value, label)`. A value like `12 分钟` is split into the
-/// number (tabular figures) and a smaller, quieter unit.
 class PageHero extends StatelessWidget {
   const PageHero({
     super.key,
@@ -35,17 +14,13 @@ class PageHero extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(24, 4, 24, 20),
   });
 
-  /// The graphic on the left, 56dp works best (status ring, avatar, icon tile).
   final Widget? leading;
   final String title;
 
-  /// One line under the title: status, version, a short fact.
   final Widget? subtitle;
 
-  /// Two or three `(value, label)` figures under the title row.
   final List<(String value, String label)> stats;
 
-  /// Optional widget at the end of the title row (a status chip, a button).
   final Widget? trailing;
   final int titleMaxLines;
   final EdgeInsetsGeometry padding;
@@ -112,17 +87,12 @@ class PageHero extends StatelessWidget {
   }
 }
 
-/// One figure of a [PageHero]: the value (number in tabular figures, unit
-/// smaller and quieter) over a short label.
 class HeroStat extends StatelessWidget {
   const HeroStat({super.key, required this.value, required this.label});
 
   final String value;
   final String label;
 
-  /// `12 分钟`, `1.2 GB`, `85%` → number + unit. The unit must start with a
-  /// non-digit, so a bare `34` or `3080` stays whole; nor with `-` / `+`, so a
-  /// version like `0.2.1-rc.2` stays whole too.
   static final _numberThenUnit = RegExp(r'^([0-9][0-9.,:]*)(\s*)([^0-9\s.,:+\-].*)$');
 
   @override
@@ -138,7 +108,6 @@ class HeroStat extends StatelessWidget {
             TextSpan(
               children: [
                 TextSpan(text: match.group(1), style: numberStyle),
-                // Keep the author's spacing: `2 小时` has a space, `85%` none.
                 TextSpan(text: '${match.group(2)}${match.group(3)}', style: unitStyle),
               ],
             ),

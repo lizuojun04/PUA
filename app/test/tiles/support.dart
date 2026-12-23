@@ -1,6 +1,3 @@
-// Shared setup for the feature-tile tests: a themed app on the real page
-// backdrop, and a helper that finishes decoding the glass bitmaps.
-
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -29,15 +26,12 @@ Widget tileApp(Widget child, {Brightness brightness = Brightness.light, List<Ove
   );
 }
 
-/// Sets a [width] × [height] logical view at dpr 2.
 void useView(WidgetTester tester, double width, double height) {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = Size(width * 2, height * 2);
   addTearDown(tester.view.reset);
 }
 
-/// Decodes every [Image] on screen for real (the test clock doesn't run codecs),
-/// then pumps a frame.
 Future<void> decodeImages(WidgetTester tester) async {
   await tester.runAsync(() async {
     for (final element in find.byType(Image).evaluate()) {

@@ -69,7 +69,6 @@ function checkManifest(expected, actual) {
   }
 }
 
-// This tree is owned by this operation and contains only ordinary files/directories.
 async function syncTree(path, budget, directoriesOnly = false) {
   const info = await lstat(path);
   if (info.isSymbolicLink()) throw registryError('Unexpected link in plugin generation');
@@ -85,7 +84,6 @@ async function syncTree(path, budget, directoriesOnly = false) {
   try { await file.sync(); } finally { await file.close(); }
 }
 
-/** Manager owns the profile lock and transaction lifetime, including post-install validation. */
 export async function runProfileOperation(context, args, options) {
   const tx = transactionFor(context.dir);
   const logRoot = join(context.dir, '.plugin-manager', 'logs');
@@ -168,7 +166,6 @@ export async function runProfileOperation(context, args, options) {
     }
     return { exitCode: 0, output: output.toString('utf8'), truncated, logPath };
   } catch (error) {
-    // Restore before returning a retryable network failure to the manager.
     tx.rollbackAttempt();
     timedOut = error.name === 'TimeoutError';
     const controlled = /^ERR_(?:OHOS_PLUGIN_|PNPM_)/.test(error.code ?? '');

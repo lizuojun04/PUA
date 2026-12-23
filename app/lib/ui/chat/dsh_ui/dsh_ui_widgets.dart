@@ -1,6 +1,3 @@
-// The Flutter components of a dsh-ui view. The catalog names live in
-// `dsh_ui_model.dart`.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -26,8 +23,6 @@ import 'dsh_ui_reply.dart';
 import 'dsh_ui_scope.dart';
 import 'dsh_ui_style.dart';
 
-/// 一张视图：卡片外框（圆角 20）+ 标题 + 组件。回答组件的状态从
-/// [DshUiScope] 读；没有 scope 时只读展示。
 class DshUiCard extends StatefulWidget {
   const DshUiCard({
     super.key,
@@ -41,21 +36,14 @@ class DshUiCard extends StatefulWidget {
 
   final DshUiView view;
 
-  /// Below the card's content, inside it: the component still being written
-  /// while the card streams (a ghost of it).
   final Widget? trailing;
 
-  /// The card is streaming: a component that arrives now fades and rises in.
   final bool appear;
 
-  /// The streamed part of a live card: its inputs already look like a live
-  /// card's (and wait, disabled, until it is finished).
   final bool liveLook;
 
-  /// A live card keeps the person's edits under this key (see [DshUiLiveHost]).
   final String? memoryKey;
 
-  /// 刚生成完（流式结束）时为 true：图表轻轻生长。翻历史时为 false。
   final bool animate;
 
   @override
@@ -63,15 +51,10 @@ class DshUiCard extends StatefulWidget {
 }
 
 class _DshUiCardState extends State<DshUiCard> {
-  /// The card's content keeps its place in the tree when the shell around it
-  /// changes (a streamed live card coming alive once finished): nothing
-  /// already on screen is built a second time.
   final _content = GlobalKey();
 
-  /// 正在发出的回复（点下到 `onReply` 返回之间）。
   DshUiReply? _sending;
 
-  /// 已发出、记录里还没出现的回复：先按「已答」画。
   DshUiReply? _sent;
 
   Future<bool> _send(DshUiReply reply) async {
@@ -156,7 +139,6 @@ class _DshUiCardState extends State<DshUiCard> {
                 view: view,
                 memoryKey: widget.memoryKey,
                 onSubmit: _send,
-                // A form goes like an answer: only while the message waits for one.
                 submits: answering.enabled || sendingForm,
                 formsOpen: switch (mode) {
                   _Mode.answered || _Mode.expired => false,
@@ -182,7 +164,6 @@ class _DshUiCardState extends State<DshUiCard> {
 
 enum _Mode { readOnly, live, running, sending, answered, expired }
 
-/// 回答组件此刻的处境。
 class _Answering {
   const _Answering(this.mode, {this.answer, this.sending, this.onSend});
 
@@ -193,7 +174,6 @@ class _Answering {
 
   bool get enabled => mode == _Mode.live && onSend != null;
 
-  /// 控件下方的一行说明。
   String? get caption => switch (mode) {
     _Mode.running => appL10n.viewUiReplyAfterEnd,
     _Mode.expired => appL10n.viewUiExpired,
@@ -231,12 +211,8 @@ class _CardContext extends InheritedWidget {
       old.answering.onSend != answering.onSend;
 }
 
-/// Where state of [context]'s card that outlives the card widget is kept (a
-/// timer's clock, a checklist's ticks): one per message and card source.
-/// Null outside a chat message, or while the card is still being written.
 String? dshUiCardMemoryKey(BuildContext context) => _CardContext.of(context)?.memoryKey;
 
-/// 一个节点（含它的截断说明）。
 class DshUiNodeView extends StatelessWidget {
   const DshUiNodeView({super.key, required this.node, this.depth = 0});
 
@@ -249,9 +225,6 @@ class DshUiNodeView extends StatelessWidget {
     final animate = _CardContext.of(context)?.animate ?? plugin?.animate ?? false;
     final node = this.node;
     if (DshUiPluginScope.hides(context, node)) return const SizedBox.shrink();
-    // Charts, plots and tables have a long-press sheet; a model card's big
-    // ones also a full-screen key above them. Plugin views keep the layout
-    // their author drew.
     Widget expandable(Widget child) => DshUiPieceActions(node: node, child: child);
     final Widget base = switch (node) {
       DshUiLayout(row: false) => _StackView(node: node, depth: depth),
@@ -301,7 +274,6 @@ class DshUiNodeView extends StatelessWidget {
   }
 }
 
-/// 一行小字说明（截断、失效）。
 class DshUiNote extends StatelessWidget {
   const DshUiNote(this.text, {super.key});
 
@@ -316,7 +288,6 @@ class DshUiNote extends StatelessWidget {
   }
 }
 
-// ───────────────────────── 布局 ─────────────────────────
 
 class _StackView extends StatelessWidget {
   const _StackView({required this.node, required this.depth});
@@ -331,8 +302,6 @@ class _StackView extends StatelessWidget {
       for (final child in node.children)
         if (!DshUiPluginScope.hides(context, child)) child,
     ];
-    // A card's top-level parts may arrive one by one while it streams: each
-    // keeps its place in the tree from then on, so nothing redraws twice.
     final appear = depth == 0 && (_CardContext.of(context)?.appear ?? false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,9 +318,6 @@ class _StackView extends StatelessWidget {
   }
 }
 
-/// A part that arrived while its card streams: fades and rises in once. One
-/// that was already there when the card was built (the history, a finished
-/// card) simply is there.
 class _Appear extends StatefulWidget {
   const _Appear({required this.enabled, required this.child});
 
@@ -396,8 +362,6 @@ class _AppearState extends State<_Appear> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final controller = _in;
     if (controller == null) return widget.child;
-    // The same two wrappers for its whole life (at rest: opacity 1, no
-    // offset), so the part below is never rebuilt from scratch.
     final curve = _curve ?? controller;
     return FadeTransition(
       opacity: curve,
@@ -410,8 +374,6 @@ class _AppearState extends State<_Appear> with SingleTickerProviderStateMixin {
   }
 }
 
-/// 横排：按最宽的子组件算一行放几个，放不下就换行；最后一行留空位，列始终
-/// 对齐（对称）。
 class _RowView extends StatelessWidget {
   const _RowView({required this.node, required this.depth});
 
@@ -420,7 +382,6 @@ class _RowView extends StatelessWidget {
 
   static double _minWidth(DshUiNode node) => switch (node) {
     DshUiMetric() => 96,
-    // Two gauges side by side on a phone, like two metrics.
     DshUiChart(kind: DshUiChartKind.gauge) => 150,
     DshUiChart() || DshUiTable() => 260,
     DshUiTimer(mode: DshUiTimerMode.until) => 160,
@@ -478,9 +439,7 @@ class _RowView extends StatelessWidget {
   }
 }
 
-// ───────────────────────── 展示 ─────────────────────────
 
-/// 文字里的 dsh-ui 围栏不再当视图画（防递归），按 JSON 代码显示。
 class _TextView extends StatelessWidget {
   const _TextView({required this.node});
 
@@ -591,8 +550,6 @@ class _ChartBlock extends StatelessWidget {
   }
 }
 
-/// 对比卡：两项并排、四项 2×2，三项或放不下时竖排。并排时同一行的名称在
-/// 各列对齐。
 class _CompareView extends StatelessWidget {
   const _CompareView({required this.node});
 
@@ -696,7 +653,6 @@ class _CompareHeader extends StatelessWidget {
   }
 }
 
-/// 小标签（圆角 8）：强调色的容器底，不是实心主色。
 class DshUiBadge extends StatelessWidget {
   const DshUiBadge(this.text, {super.key});
 
@@ -729,7 +685,6 @@ TextSpan _valueSpan(BuildContext context, String value, {double size = 15}) {
   );
 }
 
-/// 竖排的一项：标题，下面每行「名称 …… 值」。
 class _CompareStacked extends StatelessWidget {
   const _CompareStacked({required this.item});
 
@@ -765,7 +720,6 @@ class _CompareStacked extends StatelessWidget {
   }
 }
 
-/// 并排的一行项：用 [Table] 让同一行的名称和值跨列对齐，底下按列铺井。
 class _CompareGrid extends StatelessWidget {
   const _CompareGrid({required this.items});
 
@@ -1032,7 +986,6 @@ class _PlaceholderView extends StatelessWidget {
   }
 }
 
-// ───────────────────────── 回答组件 ─────────────────────────
 
 class _OptionsView extends StatefulWidget {
   const _OptionsView({required this.node});
@@ -1047,7 +1000,6 @@ class _OptionsViewState extends State<_OptionsView> implements DshUiPictureSeed 
   final _picked = <String>{};
   final _free = TextEditingController();
 
-  // A saved picture of the card shows what is ticked and typed but not sent.
   @override
   String get pictureKey => widget.node.path;
 
@@ -1096,7 +1048,6 @@ class _OptionsViewState extends State<_OptionsView> implements DshUiPictureSeed 
         if (_picked.contains(o.label)) o.label,
     ];
     String typed() => _free.text.trim();
-    // 点了选项或填了字才能发；单选 + 自己填也走这个按钮。
     final canSend = enabled && (_picked.isNotEmpty || typed().isNotEmpty);
     final showSend = (node.multi || free) &&
         answering.mode != _Mode.answered &&
@@ -1126,7 +1077,6 @@ class _OptionsViewState extends State<_OptionsView> implements DshUiPictureSeed 
             enabled: enabled,
             onTap: () {
               final label = node.options[i].label;
-              // 单选且不能自己填：点了就是答案。
               if (!node.multi && !free) {
                 send([label]);
                 return;
@@ -1136,7 +1086,6 @@ class _OptionsViewState extends State<_OptionsView> implements DshUiPictureSeed 
                   _picked.contains(label) ? _picked.remove(label) : _picked.add(label);
                   return;
                 }
-                // 单选 + 自己填：点一下选中，再点一下取消。
                 if (_picked.contains(label)) {
                   _picked.clear();
                 } else {
@@ -1158,7 +1107,6 @@ class _OptionsViewState extends State<_OptionsView> implements DshUiPictureSeed 
             onSubmitted: canSend ? () => send(chosen(), freetext: typed()) : null,
           ),
         ],
-        // 已答：自己填的那句跟在选项下面，和用户气泡上的标签对得上。
         if (answering.mode == _Mode.answered && answeredFree != null && answeredFree.isNotEmpty) ...[
           const SizedBox(height: 8),
           DshUiNote(l10n.viewUiReplyOther(answeredFree)),
@@ -1179,7 +1127,6 @@ class _OptionsViewState extends State<_OptionsView> implements DshUiPictureSeed 
   }
 }
 
-/// options 的「其他（自己填）」：和选项同一套圆角、留白和底色。
 class _FreeTextField extends StatelessWidget {
   const _FreeTextField({
     required this.controller,
@@ -1223,7 +1170,6 @@ class _FreeTextField extends StatelessWidget {
     } else {
       decoration = InputDecoration(hintText: hint);
     }
-    // 用 App 自己的输入框样式（圆角描边、聚焦换主色），和别的输入框一致。
     return TextField(
       key: const ValueKey('dsh-ui-freetext'),
       controller: controller,
@@ -1257,16 +1203,12 @@ class DshUiOptionRow extends StatelessWidget {
   final DshUiOption option;
   final bool multi;
 
-  /// 打勾（多选里点过的、正在发出的、已答的）。
   final bool selected;
 
-  /// 已答且被选中：强调色容器底。
   final bool answered;
 
-  /// 视图已答：没被选的项淡下去。
   final bool settled;
 
-  /// 正在发出这一项（单选）。
   final bool busy;
   final bool enabled;
   final VoidCallback onTap;
@@ -1371,7 +1313,6 @@ class DshUiOptionRow extends StatelessWidget {
   }
 }
 
-/// 多选的「发送」：视图里唯一的实心主色。
 class _SendButton extends StatelessWidget {
   const _SendButton({required this.busy, required this.onPressed});
 
@@ -1472,13 +1413,10 @@ class DshUiConfirmButton extends StatelessWidget {
 
   final String label;
 
-  /// 确认键：实心主色（可点时）。
   final bool primary;
 
-  /// 已答且选的是这个。
   final bool chosen;
 
-  /// 已答或已失效：不再是按钮的样子。
   final bool settled;
   final bool busy;
   final bool enabled;

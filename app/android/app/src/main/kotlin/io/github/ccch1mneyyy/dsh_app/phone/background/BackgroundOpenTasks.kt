@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** Select an existing task using only observations of the owned display. */
 internal sealed interface BackgroundOpenTasks {
     data class Row(val id: Int, val display: Int, val basePackage: String?, val topPackage: String?, val uid: Int?,
                    val focused: Boolean, val visible: Boolean, val token: Any?)
@@ -20,7 +19,6 @@ internal sealed interface BackgroundOpenTasks {
                 if (user != targetUser) continue
                 if (row.basePackage == null || row.topPackage == null) return Unconfirmed
                 if (row.basePackage != pkg && row.topPackage != pkg) continue
-                // As for a shown app, a uid that cannot be read is not compared.
                 if (row.basePackage != pkg || row.topPackage != pkg || row.uid != null && row.uid != uid)
                     return IdentityChanged
                 if (row.token == null) return Unconfirmed

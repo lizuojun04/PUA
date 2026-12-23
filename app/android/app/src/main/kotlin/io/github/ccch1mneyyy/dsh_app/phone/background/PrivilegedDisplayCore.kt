@@ -1,11 +1,6 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
-// Local changes: blocking, one owner per task (the bridge serialises calls on one worker
-// thread); a UiAutomation control-tree read rendered to the screen text format, so text-only
-// models can use 不打扰模式 too; IME policy HIDE; JPEG capture with bounded first-frame readiness; display
-// sized to the phone's aspect (short side 720). No commands, paths or display ids are accepted
-// from callers.
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
 import android.annotation.SuppressLint
@@ -73,22 +68,14 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-/**
- * Runs as shell uid (inside the Shizuku UserService, or the adb-launched app_process).
- * Owns at most one trusted virtual display at a time (one per task) and all the
- * privileged primitives against it. Thread-safe via a single lock; every op has its own
- * deadline. Never throws across the call boundary: faults become a stable [Proto.ERROR] code.
- */
 class PrivilegedDisplayCore internal constructor(
     private val context: Context,
     private val trees: PrivilegedTreeAccess,
     private val hosted: HostedScope? = null,
 ) {
 
-    // Guarded by lock, one recent frame only; never a permission to drive coordinates.
     private var visualObservation: BackgroundVisualObservation? = null
     private var coordinateObservation: BackgroundCoordinateObservation? = null
-    // One original node only. Any other observation/action or owner cleanup invalidates it.
     private var pendingSearchSubmit: PendingTextSubmit? = null
 
     private val privileged: Context by lazy {
@@ -104,7 +91,6 @@ class PrivilegedDisplayCore internal constructor(
 
     private val lock = ReentrantLock()
     private val preview = BackgroundPreviewState()
-    // Only created after an explicit preview request; never creates a display or a channel.
     private val previewWorker = BackgroundPreviewWorker()
     @Volatile private var owner: String? = hosted?.owner
     @Volatile private var display: VirtualDisplay? = null
@@ -139,9 +125,6 @@ class PrivilegedDisplayCore internal constructor(
         val result = try {
             rootTasksMethod.invoke(taskManager, displayId) as? List<*> ?: throw Fault("releaseQueryFailed")
         } catch (error: InvocationTargetException) {
-            // A virtual display ATMS has already forgotten is an empty task scope, not a failed
-            // query. The default display must stay readable, and permission/transport failures
-            // keep their stable releaseQueryFailed code.
             if (allowRemoved && displayId != Display.DEFAULT_DISPLAY && error.cause is IllegalArgumentException) return emptyList()
             throw Fault("releaseQueryFailed")
         } catch (_: IllegalArgumentException) {
@@ -154,17 +137,13 @@ class PrivilegedDisplayCore internal constructor(
 
     internal fun rootTasksEmpty(displayId: Int): Boolean = rootTaskInfos(displayId).isEmpty()
 
-    /** A probe display carries only this app's own task; it must not block the owner's release. */
     private fun releaseTasksGone(displayId: Int): Boolean =
         probeDisplay || selfCheckOwner || rootTaskInfos(displayId).isEmpty()
 
-    /** [shown] is the package now on top, for `foregroundChanged` only. */
     private class Fault(val code: String, val shown: String? = null) : Exception()
 
-    /** Copied facts from a native read that sent no input. */
     private class TargetReply(val code: String, val detail: String?, val frame: Bundle) : Exception()
 
-    /** The single entry point for both transports. Always returns a response Bundle. */
     fun handle(request: Bundle): Bundle {
         val response = Bundle()
         val op = request.getString(Proto.OP)
@@ -177,7 +156,6 @@ class PrivilegedDisplayCore internal constructor(
                     Proto.OP_TAP, Proto.OP_SCROLL, Proto.OP_KEY, Proto.OP_TEXT, Proto.OP_COORDINATE)))
                 throw Fault("invalidArguments")
             val deadline = (deadlineValue as? Long)?.let { ActionDeadline(it, SystemClock::elapsedRealtime) }
-            // Transport metadata is validated here; the coordinate grammar remains unchanged.
             val actionRequest = if (deadline != null) Bundle(request).apply { remove(Proto.ACTION_DEADLINE_ELAPSED_MS) } else request
             if (!BackgroundAfterVisual.validRequest(op, request.containsKey(Proto.AFTER_LOCAL_VISUAL),
                     request.get(Proto.AFTER_LOCAL_VISUAL))) throw Fault("invalidArguments")
@@ -202,11 +180,8 @@ class PrivilegedDisplayCore internal constructor(
                 response.putInt(Proto.REPLAY_NAVIGATION, 1)
                 response.putInt(Proto.RUNTIME_WAIT, 1)
                 response.putInt(Proto.OBSERVE_TARGET_VERSION, 1)
-                // Protocol facts of this APK, not device checks: a device that cannot do something
-                // reports it from the real operation, with its own error code.
                 response.putInt(Proto.RELEASE_RECEIPT, 1)
                 response.putInt(Proto.SELF_CHECK_PROBE_VERSION, 1)
-                // The fixed self-check target only: it reads these task fields on the main display.
                 if (Build.VERSION.SDK_INT >= 34 && runCatching {
                     rootTaskInfoType.getField("topActivity")
                     rootTaskInfoType.getField("displayId")
@@ -219,10 +194,8 @@ class PrivilegedDisplayCore internal constructor(
                 return response
             }
             if (op == Proto.OP_COLLECT_SYSTEM_IME) {
-                // Independent of display ownership, gates, UiAutomation and injection.
                 val evidence = io.github.ccch1mneyyy.dsh_app.diagnostics.SystemImeEvidence
                 val now = System.currentTimeMillis()
-                // An old queued IPC must not begin a new read after its prompt expired.
                 val capture = if (evidence.requestFresh(request.getLong(Proto.IME_REQUESTED_AT), now))
                     io.github.ccch1mneyyy.dsh_app.diagnostics.SystemImeLogcat.collect(request.getInt(Proto.IME_PID))
                 else io.github.ccch1mneyyy.dsh_app.diagnostics.SystemImeLogcat.Capture("timeout", now)
@@ -368,9 +341,7 @@ class PrivilegedDisplayCore internal constructor(
         if (!PACKAGE.matches(pkg)) throw Fault("invalidArguments")
         val opening = op == Proto.OP_CREATE || op == Proto.OP_LAUNCH
         if (!opening) requireDisplay() else owner = ownerId
-        // The app the App addressed: what it opened, or what its last read showed on top.
         val expected = TargetIdentity.requested(pkg, request.get(Proto.TARGET_UID))
-        // Resolve the exact intent before VD/reader allocation.
         val launch = if (opening) resolveLaunch(pkg, expected) else null
 
         if (op != Proto.OP_COORDINATE) coordinateObservation = null
@@ -379,10 +350,10 @@ class PrivilegedDisplayCore internal constructor(
             else -> false
         }
         val previousVisual = if (localVisual && (op == Proto.OP_TAP || op == Proto.OP_SCROLL)) visualObservation else null
-        visualObservation = null // Consume before any dispatch, including failed or non-opt-in operations.
+        visualObservation = null
         if (op == Proto.OP_REPLAY_NAVIGATION) {
             navigation(request, response, expected ?: throw Fault("invalidArguments"))
-            return // navigation completes its own final actual-target gate before publishing proof.
+            return
         }
         val captureBefore = BackgroundDispatchObservation.requested(op,
             request.get(Proto.CAPTURE_DISPATCH_OBSERVATION), request.containsKey(Proto.ELEMENT), request.getBoolean(Proto.SUBMIT))
@@ -401,7 +372,6 @@ class PrivilegedDisplayCore internal constructor(
         } else null
         when (op) {
             Proto.OP_CREATE, Proto.OP_LAUNCH -> {
-                // A task keeps the screen it opened first; its driver always asks for the same viewport.
                 if (display == null) createDisplay(request, BackgroundDisplayPurpose.TASK, actionDeadline)
                 response.putInt(Proto.DISPLAY_ID, displayId())
                 launchPackage(pkg, checkNotNull(launch), actionDeadline)
@@ -409,7 +379,6 @@ class PrivilegedDisplayCore internal constructor(
                 observe(openedPackage(request, pkg), request.getBoolean(Proto.WANT_IMAGE), response,
                     detail = request.getBoolean(Proto.DETAIL), localVisual = localVisual)
             }
-            // A read never refuses over which app is on top: it reports what is there.
             Proto.OP_OBSERVE -> observe(openedPackage(request, pkg), request.getBoolean(Proto.WANT_IMAGE), response,
                 requireTree = true, detail = request.getBoolean(Proto.DETAIL), localVisual = localVisual,
                 coordinates = request.containsKey(Proto.BACKGROUND_COORDINATES),
@@ -440,7 +409,6 @@ class PrivilegedDisplayCore internal constructor(
             Proto.OP_TEXT -> {
                 beforeIdentity = requireShown(pkg, expected?.uid, reportIdentity = captureBefore)
                 typeText(pkg, request, response, keepBefore, actionDeadline)
-                // A pending receipt has no postread: another observation would invalidate it.
                 if (response.containsKey(Proto.PENDING_SEARCH_SUBMIT) ||
                     request.containsKey(Proto.PENDING_SEARCH_SUBMIT) && !request.getBoolean(Proto.SUBMIT)) return
                 waitAfterAction(request)
@@ -448,7 +416,6 @@ class PrivilegedDisplayCore internal constructor(
             }
             else -> throw Fault("invalidArguments")
         }
-        // Every reply names the app now on top (none when the screen is empty). A read already did.
         if (!response.containsKey(Proto.TARGET_IDENTITY_VERSION)) putShown(response, openedPackage(request, pkg), shownApp())
         if (op == Proto.OP_LAUNCH && expected != null) {
             val shown = TargetIdentity.shown(response.get(Proto.PKG), response.get(Proto.TARGET_UID))
@@ -492,7 +459,6 @@ class PrivilegedDisplayCore internal constructor(
                 throw Fault("identityChanged")
             if (display != null || reader != null || pendingReader != null || readerAllocationUncertain || selfCheckWindow != null)
                 throw Fault("releaseUnconfirmed")
-            // Register the owner and purpose before ANY allocation. Failed create still needs RELEASE.
             owner = parsed.owner
             strictOwner = true
             targetSnapshot = null
@@ -511,7 +477,6 @@ class PrivilegedDisplayCore internal constructor(
         when (parsed.step) {
             SelfCheckTargetRequest.Step.CREATE -> {
                 targetMain?.sample(SelfCheckMainSamples.Slot.BEFORE_CREATE)?.let { writeMainSample(it, response) }
-                // Fixed ordinary-display flags, not B's Presentation path. Never launches here.
                 createDisplay(Bundle().apply {
                     putInt(Proto.SHORT_SIDE, 720); putInt(Proto.ASPECT_W, 9); putInt(Proto.ASPECT_H, 20)
                 }, BackgroundDisplayPurpose.TARGET_SELF_CHECK)
@@ -532,7 +497,6 @@ class PrivilegedDisplayCore internal constructor(
                     putString(Proto.EXPECT_LABEL, previous.element.label)
                     putString(Proto.EXPECT_VIEW_ID, previous.element.viewId)
                 }
-                // resolveElement's actual fresh location read checks the SAME run and window.
                 val button = resolveElement(Proto.APP_PACKAGE, expected, previous)
                 requireTargetComponent()
                 response.putBoolean(Proto.ACTION_ATTEMPTED, true)
@@ -598,12 +562,10 @@ class PrivilegedDisplayCore internal constructor(
         val pkg = (rootTaskInfoType.getField("topActivity").get(row) as? ComponentName)?.packageName
         if (task < 0 || user < 0 || pkg == null || !PACKAGE.matches(pkg) ||
             !handoffRootIsLeaf(row, task, user)) return null
-        // WindowContainerToken equality uses the actual Binder identity, including across queries.
         val token = rootTaskInfoType.getField("token").get(row) ?: return null
         return OwnedTaskHandoff.Root(task, user, pkg, token)
     }
 
-    /** Moving a group root would take its other applications or profiles to the main display too. */
     private fun handoffRootIsLeaf(row: Any, task: Int, user: Int): Boolean {
         val ids = rootTaskInfoType.getField("childTaskIds").get(row) as? IntArray
         val users = rootTaskInfoType.getField("childTaskUserIds").get(row) as? IntArray
@@ -654,7 +616,6 @@ class PrivilegedDisplayCore internal constructor(
                               val patternBounds: SelfCheckTargetEvidence.Bounds,
                               val node: AccessibilityNodeInfo?)
 
-    /** This actual read owns every retained node; callers recycle it before closing the connection. */
     private fun readC2Tree(automation: UiAutomation, run: String, text: String, phase: Int, targetId: Int = 0): C2Read {
         requireTargetComponent()
         val evidence = SelfCheckTargetEvidence(run, 1, true, text, phase)
@@ -696,7 +657,7 @@ class PrivilegedDisplayCore internal constructor(
                 val accepted = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, expected)
                 })
-                response.putBoolean(Proto.ACCEPTED, accepted) // Preserve this fact even if later read/close fails.
+                response.putBoolean(Proto.ACCEPTED, accepted)
                 if (!accepted) throw Fault("inputRejected")
                 val deadline = SystemClock.uptimeMillis() + 1500
                 while (true) {
@@ -712,7 +673,6 @@ class PrivilegedDisplayCore internal constructor(
                     post.patternBounds != first.patternBounds || display !== original) throw Fault("targetChanged")
             } finally { node.recycle() }
         }
-        // Publish post facts only after the complete node transaction AND actual unregister succeeded.
         response.putBoolean(Proto.TARGET_MATCHED, true)
         response.putBoolean(Proto.TREE_COMPLETE, true)
         response.putBoolean(Proto.TEXT_MATCHED, true)
@@ -742,7 +702,6 @@ class PrivilegedDisplayCore internal constructor(
         response.putBoolean(Proto.FRAME_MATCHED, true)
     }
 
-    /** Full ATMS query, not getRunningTasks(50). No server Context UID is called the App user. */
     private fun requireTargetComponent() {
         val actual = display?.display ?: throw Fault("displayMissing")
         if (!actual.isValid || actual.displayId <= Display.DEFAULT_DISPLAY || targetSequence == null)
@@ -788,12 +747,9 @@ class PrivilegedDisplayCore internal constructor(
         return TargetSnapshot(run, checkNotNull(tree.targetWindowId), tree.elements.indexOf(button) + 1, checkNotNull(button))
     }
 
-    /** Repeats only bounded read observations inside this consumed op, never the tap or launch. */
     private fun awaitTargetSnapshot(run: String, counter: Int, response: Bundle, initial: Boolean, windowId: Int? = null): TargetSnapshot {
         val deadline = SystemClock.uptimeMillis() + if (initial) 4000L else 1500L
         while (true) {
-            // Only this latest read may supply its facts. Never carry an earlier matching
-            // window across a later identity/query failure; ACTION_ATTEMPTED stays sticky.
             val counterKey = if (initial) Proto.INITIAL_COUNTER_MATCHED else Proto.COUNTER_MATCHED
             for (key in listOf(Proto.TARGET_MATCHED, Proto.TREE_COMPLETE, counterKey)) {
                 if (initial) response.putBoolean(key, false) else response.remove(key)
@@ -807,7 +763,6 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    /** One fixed local run; its original owner must RELEASE even when setup or input fails. */
     private fun selfCheckProbe(request: Bundle, response: Bundle) {
         val ownerId = SelfCheckProbeRequest.owner(request.keySet()) { request.get(it) }
             ?: throw Fault("invalidArguments")
@@ -817,7 +772,6 @@ class PrivilegedDisplayCore internal constructor(
         if (owner == ownerId && selfCheckOwner && (hosted == null || probeConsumed)) throw Fault("selfCheckAlreadyStarted")
         if (owner != null && !(hosted?.probe == true && owner == ownerId) || lastReleasedOwner == ownerId) throw Fault("identityChanged")
         if (selfCheckWindow != null) throw Fault("releaseUnconfirmed")
-        // The one verify attempt is consumed even if the allocated display or keyguard check fails.
         probeConsumed = true
         if (display != null || reader != null || pendingReader != null || readerAllocationUncertain)
             throw Fault("releaseUnconfirmed")
@@ -838,15 +792,14 @@ class PrivilegedDisplayCore internal constructor(
         if (target.displayId <= Display.DEFAULT_DISPLAY || !target.isValid) throw Fault("displayUnsupported")
         response.putBoolean(Proto.SELF_CHECK_DISPLAY_READY, true)
         val window = BackgroundInputProbe(privileged, target)
-        selfCheckWindow = window // A failing show/verify must not lose the actual cleanup job.
+        selfCheckWindow = window
         try {
             window.verify { point, time ->
-                // An attempted send is not proof of delivery or proof that no input occurred.
                 response.putBoolean(Proto.INJECT_OK, false)
                 sendMotion(MotionEvent.ACTION_DOWN, point.x, point.y, time, waitForFinish = false)
                 sendMotion(MotionEvent.ACTION_UP, point.x, point.y, time, waitForFinish = false)
             }
-            response.putBoolean(Proto.INJECT_OK, true) // Only matching receiver DOWN/UP gets here.
+            response.putBoolean(Proto.INJECT_OK, true)
         } catch (e: Throwable) {
             response.putString(Proto.INJECT_ERROR, failureCode(e))
             InputProbeDiagnostics.decode(window.failureDetail)?.let {
@@ -854,10 +807,8 @@ class PrivilegedDisplayCore internal constructor(
             }
             throw e
         }
-        // No close here: RELEASE owns the same UI job, VD, readers and ATMS confirmation.
     }
 
-    // ---- display lifecycle -------------------------------------------------
 
     private fun displayId(): Int = display?.display?.displayId ?: throw Fault("displayMissing")
     private fun requireDisplay() { if (display == null) throw Fault("displayMissing") }
@@ -879,13 +830,10 @@ class PrivilegedDisplayCore internal constructor(
             else intArrayOf(preset.width, preset.height)
         val w = size[0]; val h = size[1]
         if (reader != null || pendingReader != null || readerAllocationUncertain) throw Fault("releasePending")
-        // A throwing newInstance returns no reader: nothing is left to close.
         actionDeadline?.check()
         val ir = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
         pendingReader = ir
         try {
-            // Every flag must resolve; never silently make a focus-stealing display on an old ROM.
-            // SECURE is deliberately not requested, so protected content stays protected.
             val flags = try {
                 purpose.flags { name ->
                     DisplayManager::class.java.getDeclaredField("VIRTUAL_DISPLAY_FLAG_$name").getInt(null)
@@ -900,11 +848,8 @@ class PrivilegedDisplayCore internal constructor(
             releasingDisplayId = vd.display.displayId
             if (vd.display.displayId <= Display.DEFAULT_DISPLAY) throw Fault("displayUnsupported")
             width = w; height = h
-            // Keep the virtual display's keyboard off the main screen: IME policy HIDE.
             runCatching { setImePolicyHide(vd.display.displayId) }
         } catch (e: Throwable) {
-            // Undo this attempt (nothing was launched on it) so it does not hold back the next
-            // open. Only a handle that would not close stays, for the owner's release to settle.
             if (runCatching { display?.release(); (reader ?: pendingReader)?.close() }.isSuccess) {
                 display = null; reader = null; pendingReader = null
                 releasingDisplayId = null; displayCreationAttempted = false
@@ -921,7 +866,6 @@ class PrivilegedDisplayCore internal constructor(
         if (intent == null && display == null) throw Fault("notLaunchable")
         val activity = intent?.let { runCatching { pm.resolveActivity(it, 0)?.activityInfo }.getOrNull() }
         if (activity != null && activity.packageName != pkg) throw Fault("targetIdentityChanged")
-        // Resolve the installation in the launch context's user, independently of the caller's saved UID.
         val uid = activity?.applicationInfo?.uid ?: runCatching { pm.getApplicationInfo(pkg, 0).uid }.getOrNull()
             ?: throw Fault(if (intent == null) "notLaunchable" else "launchUnconfirmed")
         if (uid < 0) throw Fault("launchUnconfirmed")
@@ -929,7 +873,6 @@ class PrivilegedDisplayCore internal constructor(
         return OpenTarget(intent, uid)
     }
 
-    /** The owned display's top task, from one running-task read; null with no display or no task. */
     private fun foregroundTask(): ActivityManager.RunningTaskInfo? {
         val id = display?.display?.displayId ?: return null
         val field = taskDisplayIdField ?: return null
@@ -943,22 +886,16 @@ class PrivilegedDisplayCore internal constructor(
         (task.javaClass.getField("topActivityInfo").get(task) as android.content.pm.ActivityInfo).applicationInfo.uid
     }.getOrNull()
 
-    /** An app on top of the owned display; [uid] is null when neither source could be read. */
     private class Shown(val packageName: String, val uid: Int?) {
         val identity: PhoneAppIdentity? get() = uid?.let { PhoneAppIdentity(packageName, it) }
     }
 
-    /**
-     * The app on top of the owned display, or null when it shows none. The uid comes from the
-     * task's own activity info, else the package's; an unreadable uid never turns into a refusal.
-     */
     private fun shownApp(): Shown? {
         val task = foregroundTask() ?: return null
         val pkg = task.topActivity?.packageName ?: return null
         return Shown(pkg, taskUid(task) ?: runCatching { privileged.packageManager.getApplicationInfo(pkg, 0).uid }.getOrNull())
     }
 
-    /** (displayId, packages of that task) rows of one running-task read. */
     private fun taskRows(): List<Pair<Int, Set<String>>>? {
         val field = taskDisplayIdField ?: return null
         @Suppress("DEPRECATION")
@@ -968,11 +905,9 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    /** The app the task opened, for the reply's note; the addressed app when the request names none. */
     private fun openedPackage(request: Bundle, pkg: String): String =
         request.getString(Proto.OPENED_PKG)?.takeIf { PACKAGE.matches(it) } ?: pkg
 
-    /** Names the app on top in [response]; when it is not [requested] (the opened app), also says where that one is. */
     private fun putShown(response: Bundle, requested: String, shown: Shown?) {
         response.putInt(Proto.TARGET_IDENTITY_VERSION, 1)
         if (shown != null) {
@@ -985,25 +920,18 @@ class PrivilegedDisplayCore internal constructor(
         response.putString(Proto.SHOWN_NOTE, TargetIdentity.placement(requested, id, rows).wire)
     }
 
-    /**
-     * An action goes only to the app the App last saw on top. Another app (or none) there means
-     * the model has not seen it yet: refused this once, naming what is there; a fresh read continues.
-     * A uid that cannot be read is not compared.
-     */
     private fun requireShown(pkg: String, uid: Int?, reportIdentity: Boolean = false,
                              beforeKeyReply: Bundle? = null): PhoneAppIdentity? {
         val task = foregroundTask()
         val shownPackage = task?.topActivity?.packageName
         val shownUid = if (uid == null || task == null) null else taskUid(task)
         if (task == null || !TargetIdentity.sameApp(shownPackage, shownUid, PhoneAppIdentity(pkg, uid ?: 0))) {
-            // Only the standalone key preflight can prove no key event was injected.
             beforeKeyReply?.putBoolean(Proto.ACTION_ATTEMPTED, false)
             throw Fault("foregroundChanged", shownPackage)
         }
         return if (reportIdentity) TargetIdentity.shown(shownPackage, shownUid) else null
     }
 
-    /** Cross-check the leaf IDs of the owned display against its front-to-back running tasks. */
     private fun existingOpenTask(displayId: Int, pkg: String, uid: Int): BackgroundOpenTasks.Found? {
         try {
             val users = mutableMapOf<Int, Int>()
@@ -1081,8 +1009,6 @@ class PrivilegedDisplayCore internal constructor(
         val intent = target.intent ?: throw Fault("notLaunchable")
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
         val options = ActivityOptions.makeBasic().apply { launchDisplayId = display.display.displayId }
-        // A shell/UserService is not an ActivityManager-attached app process: a PendingIntent
-        // avoids Context.startActivity's caller check (Phase, after Aether).
         var pending: PendingIntent? = null
         try {
             pending = PendingIntent.getActivity(
@@ -1097,14 +1023,10 @@ class PrivilegedDisplayCore internal constructor(
         } catch (_: SecurityException) { throw Fault("launchDenied") }
         catch (_: PendingIntent.CanceledException) { throw Fault("launchCancelled") }
         finally { pending?.let { runCatching { it.cancel() } } }
-        // Wait for the target on the owned display. Any app it brought up there instead is reported
-        // by the read that follows; only a screen still empty, or a target that went to another
-        // display, means the open did not happen here.
         val deadline = SystemClock.uptimeMillis() + 4000
         while (true) {
             val top = foregroundTask()
             if (top?.topActivity?.packageName == pkg) {
-                // As in requireShown, a uid that cannot be read is not compared.
                 val uid = taskUid(top)
                 if (uid != null && uid != target.uid) throw Fault("targetIdentityChanged")
                 return
@@ -1118,14 +1040,12 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    /** Legacy success shape stays unchanged; failed physical cleanup retains its original handles. */
     private fun releaseAll() = lock.withLock {
         if (strictOwner) throw Fault("releaseReceiptRequired")
         releasePhysical()
         clearResourceState()
     }
 
-    /** At most current + pending reader are retained; failures prohibit another allocation. */
     private fun closeReaders() {
         var failed = false
         try { reader?.close(); reader = null } catch (_: Throwable) { failed = true }
@@ -1142,9 +1062,6 @@ class PrivilegedDisplayCore internal constructor(
         stopPreview()
         preview.invalidate()
         selfCheckWindow?.let { window ->
-            // A probe that has not detached within its own timeout must not turn a finished
-            // physical release into releasePending. Drop the handle first; the probe activity's
-            // 8s self-expiry / finishAndRemoveTask still tears its own task down.
             selfCheckWindow = null
             runCatching { window.close() }
         }
@@ -1156,8 +1073,6 @@ class PrivilegedDisplayCore internal constructor(
             val displayId = releasingDisplayId ?: throw Fault("releaseUnconfirmed")
             if (!displayApiReleased) {
                 val original = display ?: throw Fault("releaseUnconfirmed")
-                // The two-argument platform move is always ON_TOP. Ordinary teardown keeps a
-                // nonempty/unreadable task display owned, so releasing cannot steal focus or lose work.
                 if (!probeDisplay && !selfCheckOwner && targetSequence == null) {
                     val empty = runCatching {
                         original.display.isValid && original.display.displayId == displayId &&
@@ -1170,8 +1085,6 @@ class PrivilegedDisplayCore internal constructor(
             }
             closeReaders()
             val deadline = SystemClock.uptimeMillis() + 1_000
-            // The display itself is already released. A ROM whose task query is unreadable cannot
-            // confirm the tasks left; that is not a reason to fail every release on it.
             while (!runCatching { releaseTasksGone(displayId) }.getOrDefault(true)) {
                 val remaining = deadline - SystemClock.uptimeMillis()
                 if (remaining <= 0) throw Fault("releasePending")
@@ -1205,15 +1118,12 @@ class PrivilegedDisplayCore internal constructor(
         return neverCreated
     }
 
-    // ---- observation (tree + optional screenshot) --------------------------
 
-    /** Only a peer that advertises the capability may move this delay to the App waiter. */
     private fun waitAfterAction(request: Bundle) {
         sleepChecked(if (BackgroundRuntime.supported(request.get(Proto.RUNTIME_WAIT))) 0L
             else BackgroundRuntime.firstMs(checkNotNull(request.getString(Proto.OP))))
     }
 
-    /** Exactly the original post-action read; a diagnostic attachment cannot rewrite the action ACK. */
     private fun observeAfterAction(pkg: String, request: Bundle, response: Bundle,
                                    localVisual: Boolean = false,
                                    coordinatePost: BackgroundCoordinateObservation? = null) {
@@ -1255,7 +1165,6 @@ class PrivilegedDisplayCore internal constructor(
     private fun observe(requested: String, wantImage: Boolean, response: Bundle, requireTree: Boolean = false, detail: Boolean = false,
                         localVisual: Boolean = false, coordinates: Boolean = false,
                         coordinatePost: BackgroundCoordinateObservation? = null, targetRequest: Bundle? = null) {
-        // Even an empty/protected observation carries a read-only result, never a write acknowledgement.
         if (targetRequest != null) attachObserveTarget(BackgroundObserveTarget.Result.Missing, response)
         response.putInt(Proto.COORDINATE_SCOPE_VERSION, 1)
         response.putBoolean(Proto.COORDINATE_SCOPE_KNOWN, false)
@@ -1264,7 +1173,6 @@ class PrivilegedDisplayCore internal constructor(
         if (coordinatePost != null) response.putString(Proto.VISUAL_CHANGE, "unavailable")
         val id = displayId()
         response.putInt(Proto.DISPLAY_ID, id)
-        // Whatever app is on top is what gets read; the reply names it, and where [requested] went.
         val shown = shownApp()
         putShown(response, requested, shown)
         if (shown == null) {
@@ -1279,42 +1187,31 @@ class PrivilegedDisplayCore internal constructor(
         val captureFailure = captureResult.exceptionOrNull()
         if (captureFailure is InterruptedException ||
             captureFailure is Fault && captureFailure.code == "cancelled") throw captureFailure
-        // Other capture faults retain the existing tree-only observation path.
         val shot = captureResult.getOrNull()
         val label = runCatching { appLabel(pkg) }.getOrNull()
         label?.let { response.putString(Proto.APP_LABEL, if (detail) BackgroundTree.cap(it) else it) }
         val treeResult = runCatching { readTree(id, pkg, scanOtherWindows = wantImage && shot != null, inspectVisual = (localVisual || coordinates || coordinatePost != null) && shot?.local != null, coordinates = coordinates, captureCoverage = true) }
         val failure = treeResult.exceptionOrNull()
         if (failure is InterruptedException || failure is Fault && failure.code == "cancelled") throw failure
-        // Pixels alone never identify FLAG_SECURE. Keep an explicit secure failure authoritative.
         val secure = failure is Fault && failure.code == "secureWindow"
         response.putBoolean(Proto.SECURE, secure)
         if (secure) {
             preview.protect()
             response.putBoolean(Proto.POOR, false); response.putInt(Proto.COUNT, 0); return
         }
-        // Local preview never enters ScreenSnapshot / MCP. Publish only after the secure verdict.
         if (trees.isIdle()) {
             if (shot != null) shot.raw?.let { preview.captured(it) }
             else preview.observationUnavailable(if (captureResult.isSuccess) null else "captureFailed")
         }
-        // A read must report its failure; observation after an already-dispatched write
-        // must not turn that write into a failed action that a caller might replay.
         val tree = if (requireTree) treeResult.getOrThrow() else treeResult.getOrNull()
         if (captureResult.isSuccess && shot == null && tree?.elements.isNullOrEmpty()) {
             if (requireTree) throw Fault("frameNotReady")
-            // The action already happened. Never make the caller replay it for an absent frame.
             response.putBoolean(Proto.FRAME_NOT_READY, true)
             response.putBoolean(Proto.POOR, true)
             response.putInt(Proto.COUNT, 0)
             return
         }
-        // A fresh native tree remains usable without pixels, including a bounded null capture.
-        // This is not evidence of FLAG_SECURE and grants no image-based action.
         if (shot == null && !tree?.elements.isNullOrEmpty()) response.putBoolean(Proto.IMAGE_UNAVAILABLE, true)
-        // The screenshot contains the whole viewport, including nodes beyond the emitted
-        // text prefix. Never attach it when secrets were found or the scan was incomplete.
-        // The typing unlock changes permission to write, never permission to reveal a secret.
         if (wantImage && shot != null) {
             if (tree != null && tree.complete && !tree.hasSecrets) {
                 response.putByteArray("imageBytes", shot.jpeg)
@@ -1359,13 +1256,11 @@ class PrivilegedDisplayCore internal constructor(
             tree?.let { response.putBoolean(Proto.TREE_COMPLETE, it.complete) }
         }
         if (targetRequest != null) {
-            // Match the full copied native tree, including nodes omitted from the wire prefix.
             val native = elements.mapIndexed { index, node -> targetElement(index + 1, node) }
             attachObserveTarget(BackgroundObserveTarget.resolve(targetRequest::get, shown.packageName, shown.uid, native,
                 tree?.complete == true, response.getInt(Proto.COUNT)), response)
         }
         attachReadObservation(response, tree)
-        // Only expose indices that survived the actual bounded output, never merely <=120.
         if (coordinateObservation != null && coordinates && tree != null) {
             val ids = tree.eligibleNodes.mapNotNull { tree.coordinateElementIds[it] }
                 .filter { it <= minOf(120, response.getInt(Proto.COUNT)) }.sorted()
@@ -1375,7 +1270,6 @@ class PrivilegedDisplayCore internal constructor(
                 val b = elements[id - 1].bounds
                 listOf(b.left, b.top, b.right, b.bottom)
             }.toIntArray())
-            // Action facts cover the whole native tree, independent of the printed element prefix.
             response.putIntArray(Proto.COORDINATE_SENSITIVE_INDICES, tree.sensitiveTargets.map { it.index }.toIntArray())
             response.putIntArray(Proto.COORDINATE_SENSITIVE_BOUNDS, tree.sensitiveTargets.flatMap {
                 listOf(it.bounds.left, it.bounds.top, it.bounds.right, it.bounds.bottom)
@@ -1384,14 +1278,12 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    /** Attach copied traversal facts only; optional metadata cannot turn a successful read into a failure. */
     private fun attachReadObservation(response: Bundle, tree: TreeRead?) {
         val builder = tree?.nativeRead ?: return
         BackgroundDispatchObservation.attach(encode = encode@{
             val count = response.getInt(Proto.COUNT)
             val bytes = BackgroundReadObservation.encodePrefix(builder, tree.elements.map { it.readNode }, count)
                 ?: return@encode null
-            // Keep the existing tree Parcel allowance. Images have a separate original transport budget.
             val bounded = Bundle(response).apply {
                 remove("imageBytes"); remove("imageMime")
                 putByteArray(Proto.NATIVE_READ, bytes)
@@ -1445,7 +1337,6 @@ class PrivilegedDisplayCore internal constructor(
         }, publish = { response.putBundle(Proto.DISPATCH_OBSERVATION, it) })
     }
 
-    /** Only encodes copied tree facts; never starts another accessibility transaction. */
     private fun detailedElements(elements: List<BgNode>, complete: Boolean, dismissalContext: Boolean = false): Bundle {
         val models = elements.mapIndexed { index, e ->
             Element(index + 1, e.role, e.label, Region.MIDDLE, indent = e.indent,
@@ -1460,7 +1351,6 @@ class PrivilegedDisplayCore internal constructor(
         }
         var count = BackgroundTree.detailPrefixCount(models)
         var payload = payloadFor(count)
-        // Measure the real Parcel, not UTF-8 estimates (Parcel strings are UTF-16).
         if (Bundles.marshal(payload).size > BackgroundTree.DETAIL_PARCEL_BYTES) {
             var low = 0
             var high = count
@@ -1536,7 +1426,6 @@ class PrivilegedDisplayCore internal constructor(
 
     private class CaptureResult(val jpeg: ByteArray, val raw: BackgroundPreviewState.RawFrame?, val local: ImageObservation?, val targetMatched: Boolean? = null)
 
-    /** Null means only absent/black frames; other capture failures remain distinguishable. */
     private fun capture(localVisual: Boolean = false, targetFrame: TargetFrameCheck? = null): CaptureResult? {
         val ir = lock.withLock {
             if (pendingReader != null || readerAllocationUncertain) throw Fault("releasePending")
@@ -1592,11 +1481,8 @@ class PrivilegedDisplayCore internal constructor(
                                 tracePhase("dsh.bg.jpeg") {
                                     bitmap.compress(Bitmap.CompressFormat.JPEG, 80, buffer)
                                 }
-                                // Reuse the already-copied RGBA buffer only for an active local preview.
-                                // No JPEG decode round-trip: both preview sources compare identical pixels.
                                 val raw = if (preview.acceptsCandidate())
                                     BackgroundPreviewState.RawFrame(width, height, pixels.array()) else null
-                                // Sampling cannot turn an existing successful capture/action into a failure.
                                 val local = if (localVisual) try {
                                     val frame = VisualFrame.capture(width, height) { y, row ->
                                         bitmap.getPixels(row, 0, width, 0, y, width, 1)
@@ -1608,11 +1494,10 @@ class PrivilegedDisplayCore internal constructor(
                         }
                     } finally { bitmap.recycle() }
                 } finally { image.close() }
-                // Release the first Image before taking one more from this same reader/surface.
                 sleepChecked(BackgroundFrameReadiness.retryWaitMs(deadline - SystemClock.uptimeMillis()))
             }
             return null
-        } finally { /* reader kept for next frame; closed on release */ }
+        } finally {   }
     }
 
     private fun isMostlyBlack(bitmap: Bitmap): Boolean {
@@ -1634,13 +1519,11 @@ class PrivilegedDisplayCore internal constructor(
         return total > 0 && dark * 100 / total >= 98
     }
 
-    // ---- local, read-only preview ------------------------------------------
 
     private fun previewRequest(request: Bundle): Bundle {
         if (!request.containsKey(Proto.PREVIEW_ENABLED)) throw Fault("invalidArguments")
         val enabled = request.getBoolean(Proto.PREVIEW_ENABLED)
         var work: Pair<ExecutorService, BackgroundPreviewState.Ticket>? = null
-        // Disabling is a cleanup operation, never a cancellable shared-stream request.
         if (enabled) {
             if (!lock.tryLock()) return previewReply(request, busy = true)
         } else lock.lock()
@@ -1667,12 +1550,11 @@ class PrivilegedDisplayCore internal constructor(
         } finally { lock.unlock() }
         work?.let { (worker, ticket) ->
             try { worker.execute { renderPreview(ticket) } }
-            catch (_: RejectedExecutionException) { preview.finish(ticket) } // Closed after unlock.
+            catch (_: RejectedExecutionException) { preview.finish(ticket) }
         }
         return reply
     }
 
-    /** The reply is a small immutable cache snapshot; no frame wait, tree read, or JPEG work. */
     private fun previewReply(request: Bundle, busy: Boolean = false): Bundle {
         val value = preview.snapshot()
         return Bundle().apply {
@@ -1692,7 +1574,6 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    /** Caller owns the display lock. Shutdown never waits for an encoder; its ticket is retired. */
     private fun stopPreview() {
         preview.configure(false)
         previewWorker.stop()
@@ -1711,8 +1592,6 @@ class PrivilegedDisplayCore internal constructor(
         var bitmap: Bitmap? = null
         var thumbnail: Bitmap? = null
         try {
-            // Agent dispatch owns this same lock for its complete capture, including the wait.
-            // A preview therefore cannot consume an Image from the reader an Agent is awaiting.
             if (!lock.tryLock()) return
             try {
                 if (!preview.current(ticket) || pendingReader != null || readerAllocationUncertain) return
@@ -1732,10 +1611,9 @@ class PrivilegedDisplayCore internal constructor(
                     bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     bitmap!!.copyPixelsFromBuffer(pixels)
                 } finally { image.close() }
-                // All Image/buffer access ends before releaseAll can close its ImageReader.
             } finally { lock.unlock() }
             if (bitmap == null) {
-                val raw = ticket.candidate ?: return // A static frame keeps the same cached image.
+                val raw = ticket.candidate ?: return
                 bitmap = Bitmap.createBitmap(raw.width, raw.height, Bitmap.Config.ARGB_8888)
                 bitmap!!.copyPixelsFromBuffer(ByteBuffer.wrap(raw.pixels))
             }
@@ -1766,7 +1644,6 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    // ---- UiAutomation control-tree read ------------------------------------
 
     private class TreeRead(val targetId: Int = 0, val inspectVisual: Boolean = false,
                            val targetEvidence: SelfCheckTargetEvidence? = null, coordinates: Boolean = false,
@@ -1782,7 +1659,6 @@ class PrivilegedDisplayCore internal constructor(
         val sensitiveTargets = ArrayList<BackgroundCoordinateTarget>()
         fun coordinateContext(): String? {
             val digest = coordinateDigest ?: return null
-            // Final classification uses the whole real tree, including output-truncated blockers.
             digest.update(ByteBuffer.allocate(4).putInt(eligibleNodes.size).array())
             eligibleNodes.forEach { digest.update(ByteBuffer.allocate(4).putInt(it).array()) }
             return digest.digest().joinToString("") { "%02x".format(it) }
@@ -1875,7 +1751,7 @@ class PrivilegedDisplayCore internal constructor(
                 tree.visualWindow = try {
                     val bounds = Rect().also { window.getBoundsInScreen(it) }
                     BackgroundVisualObservation.Window(window.id, bounds.left, bounds.top, bounds.right, bounds.bottom)
-                } catch (_: Exception) { null } // Extra metadata failure only disables the local summary.
+                } catch (_: Exception) { null }
             }
             if (!scanOtherWindows && roots.size > 1) tree.complete = false
             try {
@@ -1886,13 +1762,9 @@ class PrivilegedDisplayCore internal constructor(
                     windows[selected.index], roots[selected.index], tree.target)
                 if (scanOtherWindows) for (index in selected.scanOrder.drop(1)) {
                     try {
-                        // Same privacy walk and total budget, but never expose secondary
-                        // elements or let them take ownership of a main-window target id.
                         walk(roots[index], tree, 0, 600, emitElements = false)
                     } catch (e: Exception) {
                         if (e is InterruptedException || e is java.util.concurrent.CancellationException || e is Fault) throw e
-                        // A secondary read failure prevents an image, not the already
-                        // successful main-window text. Primary errors remain outside this catch.
                         tree.complete = false
                     }
                 }
@@ -1925,7 +1797,6 @@ class PrivilegedDisplayCore internal constructor(
             if (Thread.currentThread().isInterrupted) throw InterruptedException()
             if (!refreshed) throw Fault("targetUnavailable")
         }
-        // The same walk supplies local-region facts; failure of extra metadata leaves them unknown.
         val readIndex = if (emitElements && tree.nativeRead != null) try {
             if (readWindow == null) { tree.nativeRead = null; -1 }
             else {
@@ -1957,9 +1828,8 @@ class PrivilegedDisplayCore internal constructor(
         val text = if (emitElements || tree.inspectVisual) bestText(node) else ""
         if (tree.inspectVisual && node.isVisibleToUser && !tree.hasSensitive) {
             tree.hasSensitive = try {
-                // Check raw text too: bestText may drop an oversized blank value.
                 backgroundVisualSensitive(node.text, node.contentDescription, node.hintText, node.viewIdResourceName)
-            } catch (_: Exception) { true } // Incomplete additional privacy evidence cannot fail the element action.
+            } catch (_: Exception) { true }
         }
         tree.coordinateDigest?.let { digest ->
             val bounds = Rect().also { node.getBoundsInScreen(it) }
@@ -1988,7 +1858,6 @@ class PrivilegedDisplayCore internal constructor(
                         text, node.contentDescription?.toString(), node.hintText?.toString(), node.viewIdResourceName)
                         ?.let { tree.sensitiveTargets += it }
                 }
-                // Retain the exact node assigned this screen id, not whichever editor has focus.
                 if (tree.targetWitness?.let { it == node } ?: (tree.elements.size == tree.targetId)) {
                     if (tree.target != null) { tree.target?.recycle(); tree.complete = false }
                     tree.target = AccessibilityNodeInfo.obtain(node)
@@ -2078,8 +1947,6 @@ class PrivilegedDisplayCore internal constructor(
     private fun isSecret(node: AccessibilityNodeInfo): Boolean = node.isPassword || secretInput(node) ||
         SensitiveWords.secretHit(
             node.hintText?.toString(), node.contentDescription?.toString(),
-            // Resource ids classify inputs: a sendOtp button requests a code, not a secret value.
-            // Keep hint/description masking for non-editable secret displays.
             if (node.isEditable) node.viewIdResourceName else null,
         ) != null
 
@@ -2112,7 +1979,6 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    // ---- actions -----------------------------------------------------------
 
     private fun resolveElement(pkg: String, request: Bundle, target: TargetSnapshot? = null,
                                onRead: ((TreeRead) -> Unit)? = null): BgNode {
@@ -2157,7 +2023,6 @@ class PrivilegedDisplayCore internal constructor(
             (request.get(Proto.DISPATCH_SELECTOR) as? String)?.let(BackgroundDispatchTarget::selector)
                 ?: throw Fault("invalidArguments") else null
         fun outputFacts(): List<BackgroundRuntime.Fact> {
-            // The selector sees the same bounded native prefix that its dispatch observation carries.
             val count = detailedElements(tree.elements, tree.complete).getInt(Proto.COUNT)
             return elements.take(count).mapIndexed { index, element ->
                 val flags = tree.elements[index].flags
@@ -2193,7 +2058,6 @@ class PrivilegedDisplayCore internal constructor(
         return selected.id
     }
 
-    /** This frame is copied from the failed selection, without an extra read or input. */
     private fun targetFrame(pkg: String, request: Bundle, tree: TreeRead): Bundle {
         val shown = shownApp()
         if (shown?.packageName != pkg) throw Fault("foregroundChanged", shown?.packageName)
@@ -2261,7 +2125,6 @@ class PrivilegedDisplayCore internal constructor(
         if (!action.fits(width, height) || !observed.image.isFresh(SystemClock.uptimeMillis())) throw Fault("staleSnapshot")
         requireShown(pkg, uid)
         val tree = readTree(displayId(), pkg, scanOtherWindows = true, inspectVisual = true, coordinates = true)
-        // The scope is the app the observation was taken from; another app on top fails its match below.
         val scope = coordinateScope(shownApp()?.identity) ?: throw Fault("foregroundChanged", foregroundPackage())
         if (!tree.complete || tree.hasSecrets ||
             !observed.matches(scope, tree.visualWindow, tree.coordinateContext(), geometry, SystemClock.uptimeMillis(),
@@ -2276,7 +2139,6 @@ class PrivilegedDisplayCore internal constructor(
             putBoolean(Proto.SECURE, false)
             putBoolean(Proto.FRAME_NOT_READY, false)
         }
-        // The complete tree transaction has already unregistered. Recheck the real target before dispatch.
         requireShown(pkg, null)
         if (!observed.image.isFresh(SystemClock.uptimeMillis())) throw Fault("staleSnapshot")
         actionDeadline?.check()
@@ -2297,7 +2159,6 @@ class PrivilegedDisplayCore internal constructor(
         observeAfterAction(pkg, request, response, coordinatePost = observed)
     }
 
-    /** Per-request original native nodes, never retained between requests. */
     private class NavigationRead : AutoCloseable {
         data class Node(val parent: Int, val viewId: String?, val desc: String?, val bounds: Rect,
             val enabled: Boolean, val password: Boolean, val editable: Boolean,
@@ -2339,7 +2200,6 @@ class PrivilegedDisplayCore internal constructor(
         if (Thread.currentThread().isInterrupted) throw InterruptedException()
         if (isKeyguardLocked()) throw Fault("locked")
         requireShown(expected.packageName, expected.uid)
-        // A recorded route replays only on the exact install it was recorded on.
         val installed = io.github.ccch1mneyyy.dsh_app.phone.a11y.MarkorNavigation.installed(privileged)
             ?: throw Fault("targetIdentityChanged")
         val actual = installed.first
@@ -2365,7 +2225,6 @@ class PrivilegedDisplayCore internal constructor(
         } catch (error: Throwable) { read.close(); throw error }
     }
 
-    /** One original resource request, at most one NODE call, no tap/coordinate fallback. */
     private fun navigation(request: Bundle, response: Bundle, expected: PhoneAppIdentity) {
         val parsed = BackgroundNavigationProtocol.request(request.keySet(), request::get) ?: throw Fault("invalidArguments")
         val result = Bundle().apply {
@@ -2384,7 +2243,7 @@ class PrivilegedDisplayCore internal constructor(
                 fun publish(read: NavigationRead, post: String) {
                     val observed = checkNotNull(read.observation)
                     if (observed.windowId != first.windowId || read.label != before.label) throw Fault("staleSnapshot")
-                    navigationIdentity(expected, parsed.app) // Final identity gate before copying successful proof.
+                    navigationIdentity(expected, parsed.app)
                     result.putInt("windowId", observed.windowId); result.putString("selected", observed.selected)
                     result.putString("targetLabel", read.label); result.putBoolean("targetClickable", observed.moreCanClick)
                     result.putLong("appVersion", parsed.app.version); result.putLong("appUpdated", parsed.app.updated)
@@ -2399,7 +2258,6 @@ class PrivilegedDisplayCore internal constructor(
                 navigationIdentity(expected, parsed.app)
                 result.putBoolean("attempted", true)
                 val accepted = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                // False may be an in-flight timeout. No fallback/repeat, and no successful post proof.
                 navigationTree(automation, expected, parsed.app).use { after ->
                     if (!accepted) throw Fault("inputRejected")
                     publish(after, if (after.observation?.selected == "nav_more") "satisfied" else "different")
@@ -2507,7 +2365,6 @@ class PrivilegedDisplayCore internal constructor(
         putShown(response, openedPackage(request, pkg), shownApp())
     }
 
-    /** A new tree must resolve the saved native identity, not merely a reusable element number. */
     private fun freshSubmitTree(automation: UiAutomation, pkg: String, witness: AccessibilityNodeInfo): TreeRead {
         val tree = readTree(automation, displayId(), pkg, targetWitness = witness, verifyInputFocus = true)
         val node = tree.target ?: throw Fault("textTargetChanged")
@@ -2529,9 +2386,8 @@ class PrivilegedDisplayCore internal constructor(
         if (action >= 0 && node.actionList.any { it.id == action }) {
             actionDeadline?.beforeAction()
             if (!node.performAction(action)) throw Fault("textSubmitUnconfirmed")
-            return // A rejected/uncertain node action never falls through to a second submission.
+            return
         }
-        // Older systems keep their supported Enter path, guarded at its actual KEY_DOWN boundary.
         globalKey("enter", actionDeadline) {
             val fresh = freshSubmitTree(automation, pkg, node)
             val original = checkNotNull(fresh.target)
@@ -2555,12 +2411,12 @@ class PrivilegedDisplayCore internal constructor(
 
     private fun completeSearchSubmit(pkg: String, request: Bundle, response: Bundle) {
         val pending = pendingSearchSubmit
-        pendingSearchSubmit = null // Consume before validation and before any physical action.
+        pendingSearchSubmit = null
         try {
             if (pending == null || request.get(Proto.PENDING_SEARCH_SUBMIT) != pending.token ||
                 request.get(Proto.SUBMIT) !is Boolean || request.get(Proto.OWNER) != pending.owner ||
                 pkg != pending.pkg || displayId() != pending.displayId) throw Fault("textTargetChanged")
-            if (!request.getBoolean(Proto.SUBMIT)) return // Explicit disposal has no input side effect.
+            if (!request.getBoolean(Proto.SUBMIT)) return
             if (pending.inputApplied) response.putBoolean(Proto.ACCEPTED, true)
             requireShown(pkg, pending.uid)
             pending.deadline?.check()
@@ -2578,7 +2434,6 @@ class PrivilegedDisplayCore internal constructor(
                     val preparedFocus = PreparedInputFocus(pending.requiresPreparedFocus)
                     if (!preparedFocus.permits { node.refresh() && node.isFocused && read.targetFocused })
                         throw Fault("preparedFocusChanged")
-                    // Ordinary consent names the original input; prepared input cannot restore its focus.
                     if (!read.targetFocused || !node.isFocused) {
                         if (pending.requiresPreparedFocus) throw Fault("preparedFocusChanged")
                         requireShown(pkg, pending.uid)
@@ -2700,7 +2555,6 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    // ---- injection shims (hidden APIs via reflection) ----------------------
 
     private fun injectTap(x: Int, y: Int, long: Boolean, actionDeadline: ActionDeadline? = null) {
         val down = SystemClock.uptimeMillis()
@@ -2735,28 +2589,21 @@ class PrivilegedDisplayCore internal constructor(
         inject(event, actionDeadline = actionDeadline)
     }
 
-    // Runs in the shell-uid privileged process (Shizuku UserService or app_process),
-    // which the app hidden-API policy that lint models doesn't apply to.
     @SuppressLint("BlockedPrivateApi")
     private fun inject(event: InputEvent, waitForFinish: Boolean = true, actionDeadline: ActionDeadline? = null) {
         val id = display?.display?.displayId ?: throw Fault("displayMissing")
-        // WAIT_FOR_FINISH can time out after the event was delivered. A false result is
-        // not proof of rejection: never replay the same event with another mode.
         val accepted = try {
             InputEvent::class.java.getDeclaredMethod("setDisplayId", Int::class.javaPrimitiveType)
                 .apply { isAccessible = true }.invoke(event, id)
-            // Android 17 removed InputManager.getInstance(); the Context service works on every version.
             val manager = privileged.getSystemService(InputManager::class.java)
             val inject = InputManager::class.java.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType)
-            // Only the first DOWN receives this gate. An admitted gesture keeps its MOVE/UP.
             actionDeadline?.beforeAction()
             inject.invoke(manager, event, if (waitForFinish) 2 else 0) == true
         } catch (e: InvocationTargetException) {
-            throw e.targetException // the system's own answer, e.g. SecurityException
+            throw e.targetException
         } catch (_: ReflectiveOperationException) {
-            throw Fault("inputApiUnavailable") // the hidden API is missing or blocked here
+            throw Fault("inputApiUnavailable")
         }
-        // Only the gate uses ASYNC: its window receipt, not this boolean, decides delivery.
         if (waitForFinish && !accepted) throw Fault("inputRejected")
     }
 
@@ -2770,8 +2617,6 @@ class PrivilegedDisplayCore internal constructor(
     }
     private val keyguardLockedQuery by lazy { windowManagerType.getMethod("isKeyguardLocked") }
 
-    // On Android 17, KeyguardManager can initialize animator scale from app shared memory,
-    // which app_process has not installed. Read the same system lock state without that setup.
     private fun isKeyguardLocked(): Boolean = try {
         keyguardLockedQuery.invoke(windowManager) as Boolean
     } catch (e: InvocationTargetException) {
@@ -2779,16 +2624,10 @@ class PrivilegedDisplayCore internal constructor(
     }
 
     private fun setImePolicyHide(displayId: Int) {
-        // DISPLAY_IME_POLICY_HIDE == 2
         windowManagerType.getMethod("setDisplayImePolicy", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
             .invoke(windowManager, displayId, 2)
     }
 
-    /**
-     * `pm grant` of WRITE_SECURE_SETTINGS to this app, through the binder `pm` itself uses:
-     * IPackageManager up to Android 10, IPermissionManager from 11 (Android 15 added a device id
-     * before the user). Fixed permission, fixed package.
-     */
     @SuppressLint("PrivateApi")
     private fun grantSecureSettings(userId: Int) {
         val (service, type) = if (Build.VERSION.SDK_INT >= 30) "permissionmgr" to "android.permission.IPermissionManager"
@@ -2800,7 +2639,6 @@ class PrivilegedDisplayCore internal constructor(
         val permission = SecureSettingsGrant.PERMISSION
         val args = when {
             grant.parameterTypes.size == 3 -> arrayOf<Any>(Proto.APP_PACKAGE, permission, userId)
-            // VirtualDeviceManager.PERSISTENT_DEVICE_ID_DEFAULT, or Context.DEVICE_ID_DEFAULT.
             grant.parameterTypes[2] == String::class.java -> arrayOf<Any>(Proto.APP_PACKAGE, permission, "default:0", userId)
             else -> arrayOf<Any>(Proto.APP_PACKAGE, permission, 0, userId)
         }
@@ -2811,7 +2649,6 @@ class PrivilegedDisplayCore internal constructor(
         }
     }
 
-    /** Fixed phase labels only: never pass screen content, app names, or task identifiers. */
     private inline fun <T> tracePhase(name: String, block: () -> T): T {
         Trace.beginSection(name)
         try { return block() } finally { Trace.endSection() }
@@ -2837,7 +2674,6 @@ class PrivilegedDisplayCore internal constructor(
     }
 }
 
-/** Live-tree node captured during a read; carries what the driver needs to build a TargetInfo. */
 class BgNode(
     val role: String,
     val label: String,

@@ -1,5 +1,3 @@
-// Isolated default-client regression: real admission/ledger/store/engine;
-// Network boundaries are controlled; the budget day is fixed within this child.
 import assert from 'node:assert/strict';
 import dns, { lookup as namedLookup } from 'node:dns/promises';
 import http, { request as namedHttpRequest } from 'node:http';
@@ -21,13 +19,12 @@ const httpRequest = () => { httpRequests++; throw new Error('unexpected HTTP req
 const httpsRequest = () => { httpsRequests++; throw new Error('unexpected HTTPS request creation'); };
 const directory = await mkdtemp(join(tmpdir(), 'media-presend-dns-'));
 try {
-  Date.now = () => budgetNow; // Keep both admissions in the same budget day.
+  Date.now = () => budgetNow;
   dns.lookup = lookup; http.request = httpRequest; https.request = httpsRequest;
   syncBuiltinESMExports();
   assert.equal(namedLookup, lookup);
   assert.equal(namedHttpRequest, httpRequest);
   assert.equal(namedHttpsRequest, httpsRequest);
-  // The default HTTP transport captures lookup when its module is first loaded.
   const [{ CATALOG, HARD_LIMITS }, { admitGeneration }, { createBudgetLedger }, { generateMedia }] = await Promise.all([
     import('../../src/config.js'), import('../../src/budget.js'),
     import('../../src/budget-ledger.js'), import('../../src/media-engine.js'),
@@ -61,7 +58,6 @@ try {
     nextErrorCode: nextFailure?.code ?? null, nextState: second?.state ?? null,
     sameDay: !!second && second.day === after?.day, distinctRid: !!second && second.rid !== rid,
   };
-  // Preserve both admissions and the ledger evidence before any outcome assertion.
   process.stdout.write(JSON.stringify(observed, null, 2) + '\n');
   assert.deepEqual(observed, {
     dnsCalls: [{ hostname: 'api.openai.com', all: true, verbatim: true }],

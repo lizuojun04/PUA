@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-/// Records cancels; two sessions, one of them running.
 class _Client extends DshClient {
   _Client({this.extraRunning = false}) : super(DshConnection(Uri.parse('http://127.0.0.1:9')));
 
@@ -52,13 +51,11 @@ void main() {
     await pumpEventQueue();
     expect(client.cancelled, ['busy']);
 
-    // Still stopped on the next event: nothing more to cancel.
     native.push(phoneStatus(taskActive: false, taskStopped: true));
     await pumpEventQueue();
     expect(client.cancelled, ['busy']);
   });
 
-  // #848, #926, #968: the screen going off with no phone task running is reported as a stop too.
   for (final versioned in [false, true]) {
     test('a stop that interrupted no phone task leaves the running turn alone (versioned=$versioned)', () async {
       Map<String, Object?> status({bool active = false, bool stopped = false}) => {
@@ -73,13 +70,12 @@ void main() {
       container.listen(phoneStopWatcherProvider, (_, _) {});
       await pumpEventQueue();
 
-      native.push(status(stopped: true)); // screen off, idle
+      native.push(status(stopped: true));
       await pumpEventQueue();
       expect(client.cancelled, isEmpty);
-      native.push(status()); // the stop hold ran out
+      native.push(status());
       await pumpEventQueue();
 
-      // A phone task that really is stopped still ends its turn.
       native.push(status(active: true));
       await pumpEventQueue();
       native.push(status(stopped: true));
@@ -102,22 +98,18 @@ void main() {
     container.listen(phoneStopWatcherProvider, (_, _) {});
     await pumpEventQueue();
 
-    // The task finished and the screen went off before the idle snapshot got here: the last
-    // one seen was still active, but nothing was interrupted.
     native.push(status(stopped: true));
     await pumpEventQueue();
     expect(client.cancelled, isEmpty);
     native.push(status());
     await pumpEventQueue();
 
-    // A task began and was stopped before any active snapshot got here.
     native.push(status(stopped: true, interrupted: true));
     await pumpEventQueue();
     expect(client.cancelled, ['busy']);
     native.push(status());
     await pumpEventQueue();
 
-    // Present but not a bool: false, with no fallback to the snapshots.
     native.push(status(active: true));
     await pumpEventQueue();
     native.push(status(stopped: true, interrupted: 'true'));
@@ -145,10 +137,10 @@ void main() {
       native.push(status(1, false, true));
       await pumpEventQueue();
       expect(client.cancelled, isEmpty);
-      native.push(status(2, false, true)); // New launch establishes a baseline only.
+      native.push(status(2, false, true));
       await pumpEventQueue();
       expect(client.cancelled, isEmpty);
-      native.push(status(1, false, false)); // An old launch cannot reset stopped.
+      native.push(status(1, false, false));
       await pumpEventQueue();
       native.push(status(2, false, true));
       await pumpEventQueue();
@@ -274,12 +266,12 @@ void main() {
       native.push(status(true, source));
       await pumpEventQueue();
       expect(client.cancelled, isEmpty);
-      native.push(status(true, 'USER')); // An explicit stop during the same ambient hold is a new user edge.
+      native.push(status(true, 'USER'));
       await pumpEventQueue();
       expect(client.cancelled, ['busy', 'other-busy']);
       native.push(status(true, 'USER'));
       await pumpEventQueue();
-      expect(client.cancelled, ['busy', 'other-busy']); // Duplicate sampling is not another stop.
+      expect(client.cancelled, ['busy', 'other-busy']);
       native.push(status(true, 'ENVIRONMENT'));
       native.push(status(true, 'USER'));
       native.push(status(true, 'USER'));

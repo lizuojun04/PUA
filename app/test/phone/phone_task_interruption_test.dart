@@ -46,7 +46,6 @@ void main() {
     expect(status.taskInterruption.lastAt, lastAt);
     expect(status.copyWith(enabled: true).taskInterruption.batchToken, batch);
     expect(status.tasks, isEmpty);
-    // A malformed summary only loses the description, never the record itself.
     final bare = PhoneStatus.fromMap({
       'taskInterruption': {...interruption(), 'last': {'tool': 3}},
     }).taskInterruption;

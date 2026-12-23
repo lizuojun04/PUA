@@ -18,8 +18,6 @@ import '../render/markdown_image.dart' show MarkdownImageScope, maxMarkdownImage
 import '../tool_view.dart';
 import 'image_gallery.dart' show ViewerImage;
 
-/// One authoritative image carried by a succeeded tool call: either a durable
-/// [ImageAttachment] from `resultParts` or a legacy `read_image` path.
 @immutable
 final class ToolImageRef {
   const ToolImageRef.attachment(ImageAttachment this.attachment) : path = null;
@@ -31,12 +29,6 @@ final class ToolImageRef {
   String get dedupeKey => attachment != null ? 'a:${attachment!.attachmentId}' : 'p:$path';
 }
 
-/// Collects authoritative images from succeeded tools in call order, skipping
-/// generated-media calls (`pua/media`, already surfaced as `MediaCard`) and
-/// deduplicating repeated attachment ids or paths.
-///
-/// Inspects `resultParts` directly without parsing tool arguments except for
-/// legacy path-only `read_image` calls.
 List<ToolImageRef> collectToolImageRefs(Iterable<ToolChatItem> tools) {
   final refs = <ToolImageRef>[];
   final seen = <String>{};
@@ -98,13 +90,6 @@ ImageProvider? _watchToolImage(
   return null;
 }
 
-/// Tool results use the same session scope as replies, including subagent chats.
-///
-/// When [inline] is false (inside `ToolDetail`), providers are watched only
-/// while the details subtree is expanded, and images sit in a framed 144dp
-/// tile/grid. When [inline] is true (directly beneath a `read_image` / image
-/// `read` row), a single image renders at its natural aspect ratio (bounded to
-/// 280dp tall) without a letterboxed grey well.
 class ToolImages extends ConsumerWidget {
   const ToolImages({super.key, required this.view, this.inline = false});
 
@@ -213,11 +198,6 @@ class ToolImages extends ConsumerWidget {
   }
 }
 
-/// Compact right-aligned thumbnail strip shown on collapsed `ToolGroup` and
-/// `TurnProcess` headers when the folded steps include authoritative images.
-///
-/// Decodes at most [maxVisible] thumbnails; remaining images load lazily inside
-/// `ImageViewerPage.gallery` only when the person opens and swipes to them.
 class ToolImageStrip extends ConsumerWidget {
   const ToolImageStrip({super.key, required this.images});
 
@@ -274,8 +254,6 @@ class ToolImageStrip extends ConsumerWidget {
         );
         return;
       }
-      // Capture container before navigation: the collapsed row may unmount while
-      // the full-screen viewer is open.
       final container = ProviderScope.containerOf(context, listen: false);
       final gallery = <ViewerImage>[];
       for (var i = 0; i < images.length; i++) {
@@ -571,8 +549,6 @@ class _Thumbnail extends StatelessWidget {
     return Semantics(
       image: true,
       label: name,
-      // A framed tile one step off the well, so letterboxed and missing
-      // images keep the same geometry as loaded ones.
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: hasWallpaper ? dsh.codeWellHeader.withValues(alpha: 0.72) : dsh.codeWellHeader,

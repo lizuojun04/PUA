@@ -4,7 +4,6 @@ import '../../../l10n/l10n.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-/// Shared feedback for the card and full-screen image, including small tiles.
 class MediaImageFeedback extends StatelessWidget {
   const MediaImageFeedback({super.key, this.error, this.onRetry, this.caption, this.dark = false});
 

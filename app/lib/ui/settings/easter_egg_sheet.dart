@@ -1,6 +1,3 @@
-// Deep-sea boarding pass dialog and keepsake badge cabinet unlocked by ten
-// rapid knocks on the author row in About PUA.
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -21,8 +18,6 @@ import '../theme/theme.dart';
 
 enum _TicketChoice { openCabinet, keep }
 
-/// Shows the Deep-Sea Boarding Pass dialog; if the person chooses "Open
-/// keepsake box", smoothly transitions into [showEasterEggCabinetSheet].
 Future<void> showEasterEggTicketDialog(BuildContext context, WidgetRef ref) async {
   final choice = await showAppDialog<_TicketChoice>(
     context: context,
@@ -34,7 +29,6 @@ Future<void> showEasterEggTicketDialog(BuildContext context, WidgetRef ref) asyn
   }
 }
 
-/// Shows the frosted-glass Deep-Sea Keepsake Cabinet bottom sheet.
 Future<void> showEasterEggCabinetSheet(BuildContext context, WidgetRef ref) async {
   final notifier = ref.read(easterEggProvider.notifier);
   final signals = await notifier.readAmbientSignals();
@@ -316,7 +310,6 @@ class _DeepSeaSonarPainter extends CustomPainter {
     final center = Offset(size.width * 0.5, size.height * 0.58);
     final maxR = size.width * 0.48;
 
-    // Soft radial aurora behind the flying-fish glyph.
     final glowRect = Rect.fromCircle(center: center, radius: maxR * 0.78);
     canvas.drawCircle(
       center,
@@ -330,7 +323,6 @@ class _DeepSeaSonarPainter extends CustomPainter {
         ).createShader(glowRect),
     );
 
-    // Three concentric expanding sonar ripples.
     final ringBase = dark ? const Color(0xFF7DD3FC) : const Color(0xFF2563EB);
     for (var i = 0; i < 3; i++) {
       final phase = (progress + i / 3.0) % 1.0;
@@ -346,7 +338,6 @@ class _DeepSeaSonarPainter extends CustomPainter {
       );
     }
 
-    // Quiet compass crosshair ticks on the inner orbit.
     final orbitR = 44.0;
     final tickPaint = Paint()
       ..strokeWidth = 1.2
@@ -359,7 +350,6 @@ class _DeepSeaSonarPainter extends CustomPainter {
       canvas.drawLine(p1, p2, tickPaint);
     }
 
-    // Subtle deep-sea starlight motes.
     const motes = [
       (0.16, 0.36, 1.6),
       (0.27, 0.74, 1.3),

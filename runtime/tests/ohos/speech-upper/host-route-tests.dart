@@ -1,6 +1,3 @@
-// Actual OH DirectDeepSeekSpeech chosen by the real resolver. This explicit
-// destination-only client boundary redirects requests to local TCP; the
-// request body/headers and real http 1.6 IOClient streaming/close execute.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

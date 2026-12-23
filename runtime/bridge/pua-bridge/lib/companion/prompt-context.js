@@ -1,5 +1,3 @@
-// Request state is volatile. Phone ownership can be recovered from the Session;
-// settings and request snapshots still resynchronize after instanceId changes.
 import { createHash, randomUUID } from 'node:crypto';
 import { CompanionError, invalid } from './schema.js';
 import { validRecallSessionId } from './recall-schema.js';
@@ -53,7 +51,6 @@ function phoneMemoryOf(value) {
     if (!valid || !contextId(item.id) || !item.id.isWellFormed() || ids.has(item.id) || !memoryKinds.has(item.kind)) throw invalid();
     ids.add(item.id);
   }
-  // Keep the phone's exact serialization, including source labels and card order.
   return Object.freeze({ archiveId: value.archiveId, controlRevision: value.controlRevision,
     historyAfterSeq: value.historyAfterSeq, block: value.block });
 }
@@ -107,7 +104,6 @@ export function validatePhoneBinding(value, { rebind = false } = {}) {
   };
 }
 
-// The person's persona and names, at whatever length they wrote them.
 function profileOf(value) {
   const keys = ['persona', 'name', 'callMe', 'moves'];
   if (!fields(value, keys)) throw invalid();
@@ -148,7 +144,6 @@ export function validatePromptContext(value) {
 
 const expressionMark = /[\[【]\s*(?:表情|动作|emotion|action)\s*[:：]\s*[^\]】\n]{1,40}?\s*[\]】][ \t]*/gi;
 
-// Dart trims NEXT LINE as well as ECMAScript whitespace. Match each edge run once.
 const screenPadding = /^[\s\u0085]+|(?<![\s\u0085])[\s\u0085]+$/g;
 
 function screenWords(text) {
@@ -166,13 +161,9 @@ export function legacyScreenDirection(message) {
     && message.content[0].type === 'text' && !hasScreenWords(message.content[0].text);
 }
 
-// Match metadata to the assistant lines actually selected for this request.
-// The stored speech and Session events keep their original content.
 function withScreenDetails(session, options) {
   const screen = options.messages.filter(message => message.role === 'assistant' && message.id?.startsWith('screen:'));
   if (!screen.length) return options;
-  // Screen writes carry one text block. A prepared request may already have
-  // a detail block after it; match the original words to the actual receipt.
   const wanted = new Map();
   for (const message of screen) {
     if (!wanted.has(message.id)) wanted.set(message.id, new Set());
@@ -193,7 +184,6 @@ function withScreenDetails(session, options) {
   }
   const legacy = message => legacyScreenDirection(receipts.get(message)?.message ?? message);
   const spoken = new Set(screen.filter(message => !legacy(message)).map(message => message.id));
-  // Do not introduce a corrected message when it was absent from this request.
   const selected = options.messages.filter(message => !spoken.has(message.id) || !legacy(message));
   let changed = selected.length !== options.messages.length;
   const messages = selected.map(message => {
@@ -219,8 +209,6 @@ function withScreenDetails(session, options) {
   return changed ? Object.freeze({ ...options, messages: Object.freeze(messages) }) : options;
 }
 
-// Internal callers pass the actual Agent/Session objects, never just a reused
-// sessionId. A ticket fences a query that was already awaiting storage at bind.
 export function createCompanionPromptContext({ now = Date.now, instanceId = randomUUID(),
   isCurrent = () => true, allowMemory = () => true, usageLimits, phoneOwnership } = {}) {
   const sessions = new Map(), tickets = new WeakMap(), disabledSessions = new WeakSet();
@@ -235,8 +223,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
     const value = now();
     if (!time(value)) throw new CompanionError(503, 'unavailable', 'Companion clock is unavailable');
     if (value < lastWall) {
-      // Remember which known interactions expired before the correction. A
-      // new phone event can then start at the corrected time in any room.
       const expire = observed => { if (lastWall - observed.at > RECENT_MS) observed.expired = true; };
       for (const session of sessions.values()) {
         for (const receipt of session.receipts.values()) receipt.observations.forEach(expire);
@@ -245,7 +231,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
     }
     lastWall = value;
     highWater = Math.max(highWater, value);
-    // A wall correction must not pause a prepared request's lifetime.
     const elapsed = Math.floor(performance.now());
     leaseClock = Math.max(value, leaseClock + elapsed - lastElapsed);
     lastElapsed = elapsed;
@@ -261,8 +246,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
     const value = sessions.get(agent.id);
     return value?.agent === agent && value.session === agent.session ? value : undefined;
   };
-  // Ordinary full-mode requests still need no sidecar slot. Only a recorded
-  // phone owner is opened by a render/request that precedes HTTP resync.
   const lookupPhone = agent => {
     const value = lookup(agent);
     return !value?.phone && !closed && live(agent) && phoneOwnership?.read(agent.session) ? open(agent) : value;
@@ -280,7 +263,7 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
   }
   function refreshMemory(value) {
     let allowed = false;
-    try { allowed = allowMemory(value.agent) === true; } catch { /* fail closed for memory only */ }
+    try { allowed = allowMemory(value.agent) === true; } catch {  }
     if (!value.memoryDisabled && (!allowed || disabledSessions.has(value.session))) invalidate(value, true);
   }
   function open(agent) {
@@ -296,8 +279,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       if (replaced?.phone) {
         retiredPhoneAgents.add(replaced.agent); replaced.phoneAbort.abort(stalePhone());
       }
-      // Reusing the id never copies leases, receipts or profile from an old
-      // actual Agent/Session. A late callback cannot open or replace a state.
       value = { agent, session: agent.session, profile: undefined, revision: 0,
         pending: new Map(), parked: new Map(), receipts: new Map(), seen: new Set(),
         turn: undefined, events: [], memories: [], memoryEpoch: 0, memoryDisabled: false,
@@ -315,8 +296,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       }
       sessions.set(agent.id, value);
     }
-    // Projection services can mount after this bridge. Revisit a previously
-    // opened query slot once the actual Session proof becomes available.
     const restoredPhone = !value.phone && phoneOwnership?.read(agent.session);
     if (restoredPhone) {
       const known = phoneArchives.get(restoredPhone.archiveId);
@@ -339,8 +318,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
     for (const map of [value.pending, value.parked]) {
       for (const [id, lease] of map) if (expired(lease)) map.delete(id);
     }
-    // A discarded Inbox occurrence is a parked lease, not a cancellation.
-    // Parked requests do not occupy the 32 active preparation slots.
     while (value.parked.size > 64) value.parked.delete(value.parked.keys().next().value);
     for (const id of value.receipts.keys()) {
       if (value.receipts.size <= 128) break;
@@ -395,16 +372,10 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       const ownership = { archiveId: phone.archiveId, controlRevision: phone.controlRevision, historyAfterSeq: phone.historyAfterSeq };
       const persisted = phoneOwnership.read(current.session);
       if (ifUnowned) {
-        // Automatic legacy adoption claims only an unowned session (or confirms
-        // an idempotent retry of the exact same ownership), never reversing
-        // another phone's explicit rebind or another generation.
         if (current.phone && !samePhone(current.phone, ownership)) throw stalePhone();
         if (persisted && !samePhone(persisted, ownership)) throw stalePhone();
       }
       if (ifOwned) {
-        // A room carried to its phone's newer control revision stays with the
-        // phone and history cutoff that hold it. Another phone's explicit
-        // rebind, or a moved cutoff, is never reversed or absorbed this way.
         const owner = current.phone ?? persisted;
         if (!owner || owner.archiveId !== phone.archiveId || owner.historyAfterSeq !== phone.historyAfterSeq) {
           throw stalePhone();
@@ -434,8 +405,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       return;
     }
     if (current.phone && current.phone.archiveId !== phone.archiveId) throw stalePhone();
-    // A room that cannot take ownership must not advance the generation and
-    // retire the rooms that hold it.
     if (!current.phone && !cleanPhoneSession(current.session)) throw stalePhone();
     const known = phoneArchives.get(phone.archiveId);
     if (olderPhone(phone, known)) throw stalePhone();
@@ -449,17 +418,12 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
     if (!current.phone) {
       current.phone = ownership;
       current.phoneAbort = new AbortController();
-      // Fences old queries that were awaiting storage before phone ownership.
       invalidate(current);
     }
-    // Persistence is optional. A room bound before the service appeared can
-    // still acquire proof while clean; later speech must never be backdated.
     if (phoneOwnership?.supported === true) {
       try {
         if (!phoneOwnership.read(current.session)) phoneOwnership.bind(current.session, current.phone);
       } catch (error) {
-        // The RAM owner remains accepted. Explicit bind reports a failed or
-        // unsafe proof write; an ordinary preparation still proceeds.
         if (strictPersistence) throw error;
       }
     }
@@ -470,14 +434,9 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
     captureMemory: capture,
     latestHumanAt(agent) {
       available();
-      // The route captured this slot before awaiting its query. A late query
-      // must not reopen a retired slot before prepare validates its ticket.
       const current = lookup(agent);
       if (!current) throw changed();
       const session = current.session, end = session.seq;
-      // A Session only appends. Replacement identities open a fresh slot.
-      // Preserve the last owner by sequence, even when wall time goes back;
-      // prepare still decides how that observation updates its live baseline.
       for (let seq = end - 1; seq >= current.humanHistorySeq; seq--) {
         const event = session.eventAt(seq);
         if (event?.type === 'user/message' && owner(event.data)) {
@@ -487,8 +446,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       current.humanHistorySeq = end;
       return current.humanHistoryAt;
     },
-    // A newly opened room can speak before its first user request. Establish
-    // only phone ownership; no profile, pending lease, receipt or usage entry.
     bindPhone(agent, input) {
       const value = validatePhoneBinding(input);
       at();
@@ -497,8 +454,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       preparePhone(current, value, { strictPersistence: true });
       return { sessionId: agent.id, ...current.phone };
     },
-    // Explicitly adopt an existing companion-full session into the current
-    // phone archive, persisting v2 ownership so it survives restarts.
     rebindPhone(agent, input) {
       const value = validatePhoneBinding(input, { rebind: true });
       at();
@@ -519,16 +474,12 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
             (expected && !samePhone(current.phone, expected))) throw stalePhone();
       }
     },
-    // Called synchronously inside recall's serial bind, before publishing a
-    // marker/ready. Even a later failed bind cannot restore an old query result.
     disableMemory(agent) {
       available();
       if (!live(agent)) throw changed();
       if (lookup(agent)?.phone || phoneOwnership?.read(agent.session)) {
         throw new CompanionError(409, 'memory-mode-conflict', 'Phone memory and automatic recall cannot share a session');
       }
-      // A recall-only session must not consume a profile/sidecar slot, nor
-      // inherit this endpoint's narrower 128-codepoint wire ID limit.
       disabledSessions.add(agent.session);
       const value = lookup(agent);
       if (value) invalidate(value, true);
@@ -548,8 +499,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       const ticket = tickets.get(memoryTicket ?? capture(agent));
       const current = lookup(agent);
       if (!ticket || ticket.value !== current || value.sessionId !== agent.id) throw changed();
-      // Validate the captured slot before open can recover its late-mounted
-      // phone proof. A retired ticket must never open or replace a slot.
       open(agent);
       prune(current);
       const digest = createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -574,8 +523,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
         throw new CompanionError(409, 'device-context-unsupported', 'The engine cannot attach device context to this request');
       }
       if (value.phoneMemory) preparePhone(current, value.phoneMemory);
-      // A discarded request hasn't consumed its interactions. Retain only their ids,
-      // timestamps and first clock observations with the session's bounded receipts.
       const observations = receipt?.observations ?? value.events.map(event => {
         for (const prior of current.receipts.values()) {
           const known = prior.observations.find(item => item.id === event.id && item.at === event.at);
@@ -591,8 +538,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
             `<companion_device_context>${contextJson(value.deviceContext)}</companion_device_context>` };
         current.pending.set(value.requestId, lease);
       }
-      // A retry reuses its original lease/expiry and never reapplies a profile
-      // that has since changed. It can reconstruct an evicted parked lease.
       if (!receipt) {
         if (value.profile && JSON.stringify(value.profile) !== JSON.stringify(current.profile)) {
           if (current.revision === Number.MAX_SAFE_INTEGER) {
@@ -620,7 +565,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
         if (message?.source?.kind === 'user') {
           const current = lookup(agent);
           current?.usageRequests.clear();
-          // A guest input cannot carry forward the owner's external notification.
           if (current?.activeInput?.deviceContext) {
             const active = current.activeInput;
             current.activeInput = active.phoneMemory ? { ...active, deviceContext: undefined } : undefined;
@@ -636,20 +580,14 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
         current.turn = turn; current.events = []; current.memories = [];
         current.usageRequests.clear();
       }
-      // Billing ownership survives the memory-selection TTL once claimed.
-      // A human without a prepared phone sidecar cannot borrow an old owner.
       if (contextId(message.source.rpcId) && usage.claim(current.session, agent.id, message.source.rpcId, turn)) {
         current.usageRequests.add(message.source.rpcId);
       } else current.usageRequests.clear();
-      // Recompute for EVERY owner human claim, including a same-turn steer
-      // with no sidecar. A short or negative gap explicitly clears old idle.
       const gap = current.lastHumanAt === undefined ? undefined : clock - current.lastHumanAt;
       current.idleMinutes = gap !== undefined && gap >= RECENT_MS ? Math.floor(gap / 60000) : undefined;
       current.memories = [];
       current.activeInput = undefined;
       current.currentMemoryEpoch = current.memoryEpoch;
-      // A human claim can originate outside the RPC transport. It still
-      // refreshes temporal/current-query state, but cannot claim a lease.
       if (!contextId(message.source.rpcId)) return;
       const pending = current.pending.get(message.source.rpcId) ?? current.parked.get(message.source.rpcId);
       if (!pending) return;
@@ -659,12 +597,8 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
           current.events.some(prior => prior.event.id === event.id)) continue;
         current.events.push(observation);
       }
-      // A delayed same-turn steer can carry older interactions. Use the
-      // phone's time and id ordering before keeping the most recent eight.
       current.events.sort(({ event: a }, { event: b }) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       while (current.events.length > 8) {
-        // After a wall rollback, future-dated interactions must not crowd out
-        // a fresh steer. Preserve time order among the remaining events.
         const hidden = current.events.findIndex(observation => !recent(observation, clock));
         current.events.splice(Math.max(0, hidden), 1);
       }
@@ -719,8 +653,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
         sessions.delete(agent.id);
       }
     },
-    // Called only for a marked main-loop request by the final LlmRuntime
-    // adapter boundary. No text is added to Session, projections or snapshots.
     forRequest(agent, options) {
       if (retiredPhoneAgents.has(agent)) throw stalePhone();
       const current = lookupPhone(agent);
@@ -734,8 +666,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       if (current.activeInput && expired(current.activeInput)) current.activeInput = undefined;
       const active = current.activeInput;
       let result = { ...options, signal };
-      // A tool step may have other user-role runtime records after this human.
-      // A different owner human (even without a usable RPC id) replaces it.
       const index = options.messages.findLastIndex(message => message.role === 'user' && owner(message));
       const message = options.messages[index];
       if (active && message?.source.rpcId === active.requestId) {
@@ -755,8 +685,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
         humanRequestId: message?.source.rpcId, turn: current.turn });
       return result;
     },
-    // Called only at the marked runtime adapter boundary, with the exact
-    // Agent and request copy already verified above. No wire-supplied owner.
     observeUsageRequest(agent, options, observed) {
       const request = phoneRequests.get(options);
       if (!request || request.current !== lookup(agent) || !usageSupported(agent) ||
@@ -770,8 +698,6 @@ export function createCompanionPromptContext({ now = Date.now, instanceId = rand
       }
     },
     usageSnapshot(query) { return usage.snapshot(query); },
-    // The default direct adapter invokes this synchronously at its physical
-    // fetch boundary, after asynchronous credentials/attachment preparation.
     guardRequest(agent, options) {
       const request = phoneRequests.get(options);
       if (!request) return;

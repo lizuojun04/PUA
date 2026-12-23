@@ -1,4 +1,3 @@
-// A session's model and title follow its latest events, even after the log that set them is clipped.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -35,7 +35,6 @@
   const denied=await new Promise((resolve,reject)=>{worker.once('message',resolve);worker.once('error',reject);});
   assert.notEqual(denied,'BAD');await worker.terminate();
   await coordinator.close();
-  // Actual pinned ToolRuntime + AgentLoop + JSONL, with the real product reader.
   globalThis[Symbol.for('dsh.go.ohos.sim')]=true;
   const {installPublication}=await import(require('node:url').pathToFileURL(path.join(process.env.DSH_BACKGROUND_SOURCE,'runtime/ohos/publication/index.mjs')));
   await installPublication();

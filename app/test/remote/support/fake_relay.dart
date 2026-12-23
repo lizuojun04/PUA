@@ -4,7 +4,6 @@ import 'package:dsh_app/remote/link_status.dart';
 import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_client/dsh_client.dart';
 
-/// Scriptable stand-in for the `dsh_remote` adapter.
 class FakeRelayBackend implements RelayBackend {
   FakeRelayBackend({this.user, List<RelayHost>? hosts, this.available = true}) : hosts = hosts ?? sampleRelayHosts;
 
@@ -13,13 +12,10 @@ class FakeRelayBackend implements RelayBackend {
   @override
   final bool available;
 
-  /// Providers the fake Server offers for browser sign-in.
   List<RelayAuthProvider> providers = List.of(sampleRelayProviders);
 
-  /// `providerId` values [login] was called with (null = default provider).
   final List<String?> loginProviderIds = [];
 
-  /// Completes the pending browser login.
   Completer<RelayUser>? pendingLogin;
   final List<String> connected = [];
   final List<Object> connectErrors = [];
@@ -68,7 +64,6 @@ class FakeRelayBackend implements RelayBackend {
     approved.add(host.id);
   }
 
-  /// Password logins seen (self-hosted server flow).
   final List<(String, String)> passwordLogins = [];
 
   @override
@@ -77,7 +72,6 @@ class FakeRelayBackend implements RelayBackend {
     return user = RelayUser(id: 'u-pw', displayName: email, provider: 'password');
   }
 
-  /// Clients restarted through [reconnect].
   final List<DshClient> reconnected = [];
   int probes = 0;
 
@@ -87,7 +81,6 @@ class FakeRelayBackend implements RelayBackend {
     return true;
   }
 
-  /// What [pathOf] reports for every client.
   RelayPath? path;
 
   @override

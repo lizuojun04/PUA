@@ -1,4 +1,3 @@
-// Real 0.3 Agent scope, native registry and HTTP provider; no model request is made.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createRequire } from 'node:module';

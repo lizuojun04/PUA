@@ -1,5 +1,3 @@
-// Real loopback route -> actual pinned Domain/JSON -> actual anchored FS; synthetic files.
-// Controlled await/fault boundaries are named explicitly. No full engine/device/model run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,writeFile,rename,unlink,chmod,utimes,mkdir} from 'node:fs/promises';
@@ -75,7 +73,6 @@ test('SOURCE_HTTP source opening copies only its selected saved source', async t
  assert.equal(snapshot.state,'done');assert.equal(report.matches.length,2);
  const match=report.matches.find(row=>row.relativePath==='a.md'),record=f.store.stored(f.body.taskId);
  const source=Object.values(record.notes).flatMap(value=>value.sources??[]).find(value=>value.sourceRef===match.sourceRef);
- // Complete the helper's task reads before observing only the real source GET.
  const path=sourcePath(f,match.sourceRef,snapshot.hostExecutionId),recordJson=JSON.stringify(record);
  const originalText=await readFile(join(f.root,'notes','a.md'),'utf8');
  const diskBefore=await readFile(join(f.root,'storage','companion_tasks.json'));
@@ -122,7 +119,6 @@ test('SOURCE_HTTP source opening copies only its selected saved source', async t
   Object.values(roots[0].notes??{}).flatMap(value=>value.sources??[]).find(value=>value.sourceRef===source.sourceRef);
  assert.equal(received.directory,copiedSource.directory);assert.equal(received.directory.target,copiedSource.directory.target);
  assert.equal(received.entry,copiedSource.entry);
- // Mutate only the actual FS argument copies after its real read has completed.
  received.directory.identity='observed-copy';received.directory.target.displayPath='observed-copy';received.entry.name='observed-copy';
  assert.equal(JSON.stringify(f.store.stored(f.body.taskId)),recordJson);
  assert.equal(f.store.stored(f.body.taskId).runnerReceiptSeq,snapshot.runnerReceiptSeq);

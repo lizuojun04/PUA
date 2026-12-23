@@ -1,11 +1,5 @@
-// A heatmap: a grid of cells coloured on an even scale from the card to the
-// theme's primary (through a neutral middle from the second chart colour when
-// the values straddle zero), a scale bar under it, a readout on touch.
-
 part of 'dsh_ui_chart.dart';
 
-/// [lo, hi] of the colour scale: the model's `min` / `max`, else the data's;
-/// data on both sides of zero is centred on it.
 List<double> _heatScale(DshUiChart chart) {
   var lo = double.infinity;
   var hi = double.negativeInfinity;
@@ -81,9 +75,6 @@ extension on _DshUiChartViewState {
   }
 }
 
-/// The scale bar's colours (every fourth of [ramp], its ends included) and
-/// where each sits along it: in step with the cells' colours, the neutral
-/// middle over [zero] (0..1 along the bar) when the bounds sit off-centre.
 @visibleForTesting
 (List<Color>, List<double>) dshUiHeatLegend(List<Color> ramp, double zero) {
   final last = ramp.length - 1;
@@ -117,7 +108,6 @@ class _HeatGeometry implements _Disposable {
     top = columnPainters.any((p) => p != null) ? lineHeight + 4 : 0;
     final legendHeight = lineHeight + 10;
     cellWidth = (width - left) / columns;
-    // Square cells (up to 36) unless the drawing has a set height to fill.
     cellHeight = fill == null ? math.min(cellWidth, 36.0) : math.max(4.0, (fill - top - legendHeight) / rows);
     height = top + rows * cellHeight + legendHeight;
     final side = math.min(cellWidth, cellHeight);
@@ -139,8 +129,6 @@ class _HeatGeometry implements _Disposable {
               _oklabMix(_oklabMix(neutral, styles.primary, 0.1), styles.primary, i / (_steps - 1)),
           ];
 
-    // Labels where they fit: a column's from its cell's left (a calendar's
-    // month over its first week), one after another without touching.
     columnLabels = List.filled(columns, null);
     var after = double.negativeInfinity;
     for (var c = 0; c < columns; c++) {
@@ -168,7 +156,6 @@ class _HeatGeometry implements _Disposable {
       below = y + p.height;
     }
 
-    // Numbers in the cells when they are roomy enough to read.
     final numbered = cellWidth >= 30 && cellHeight >= 18 && rows * columns <= 100;
     cellText = [
       for (var r = 0; r < rows; r++)
@@ -199,7 +186,6 @@ class _HeatGeometry implements _Disposable {
 
   final DshUiChart chart;
 
-  /// [lo, hi] of the colours.
   late final List<double> scale;
   late final int rows;
   late final int columns;
@@ -229,7 +215,6 @@ class _HeatGeometry implements _Disposable {
     final (lo, hi) = (scale[0], scale[1]);
     final double t;
     if (diverging && lo < 0 && hi > 0) {
-      // Zero is the neutral middle; each sign spreads over its own half.
       t = v < 0 ? 0.5 * ((v - lo) / -lo).clamp(0.0, 1.0) : 0.5 + 0.5 * (v / hi).clamp(0.0, 1.0);
     } else {
       final span = hi - lo;
@@ -238,7 +223,6 @@ class _HeatGeometry implements _Disposable {
     return ramp[(t * (ramp.length - 1)).round()];
   }
 
-  /// The cell under [p], counted row by row.
   int? cellAt(Offset p) {
     final c = ((p.dx - left) / cellWidth).floor();
     final r = ((p.dy - top) / cellHeight).floor();
@@ -274,7 +258,6 @@ class _HeatPainter extends CustomPainter {
     final grow = motion.grow.value;
     final corner = Radius.circular(geo.radius);
     final fill = Paint();
-    // The first draw sweeps in from the top-left corner.
     final diagonal = math.max(1, geo.rows + geo.columns - 2);
     for (var r = 0; r < geo.rows; r++) {
       for (var c = 0; c < geo.columns; c++) {
@@ -324,7 +307,6 @@ class _HeatPainter extends CustomPainter {
       old.geo != geo || old.active != active || old.styles != styles || !old.motion.same(motion);
 }
 
-/// Ink or card colour, whichever reads better on [background].
 Color _readableOn(Color background, _Styles styles) {
   final l = background.computeLuminance();
   final ink = (styles.ink.computeLuminance() - l).abs();
@@ -332,7 +314,6 @@ Color _readableOn(Color background, _Styles styles) {
   return ink >= card ? styles.ink : styles.surface;
 }
 
-/// [a] → [b] by [t] in Oklab, where equal steps look equal.
 Color _oklabMix(Color a, Color b, double t) {
   final x = _oklab(a);
   final y = _oklab(b);

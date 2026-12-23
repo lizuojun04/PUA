@@ -46,7 +46,6 @@ function plan(saved: LkgProfile, current: LkgProfile): LkgPlan {
   const target = saved.bundles.filter((name: string): boolean => {
     const previous = saved.dependencies.find((item: LkgVersion): boolean => item.name === name);
     const present = current.dependencies.find((item: LkgVersion): boolean => item.name === name);
-    // A former builtin shadowed by a third-party dependency is not the saved builtin.
     if (previous === undefined) return present === undefined;
     return previous.version !== null && present !== undefined && present.version === previous.version;
   });
@@ -67,8 +66,6 @@ function targetPair(current: LkgPair, bundles: string[], patch: string | null): 
   return { packageText: JSON.stringify(pkg, null, 2) + '\n', patchText: patch };
 }
 
-// Capture/restore/recovery require no Node writer. Safe-running preview is read-only
-// and grants no later write permission. This class never takes over a DSH writer lock.
 export class RuntimeLastKnownGood {
   private storage: LkgStorage;
   private pending: boolean = false;
@@ -84,7 +81,6 @@ export class RuntimeLastKnownGood {
     return JSON.parse(JSON.stringify(boot)) as LkgBoot;
   }
 
-  // Called only after this normal run reached 120 seconds. No configuration read.
   async pinBooted(boot: LkgBoot | null, at: number): Promise<void> {
     if (boot === null) return;
     if (!validBoot(boot) || !Number.isSafeInteger(at) || at < 0) invalid('健康配置记录无效。');
@@ -126,8 +122,6 @@ export class RuntimeLastKnownGood {
     const change = plan(record.boot.profile, current);
     const intent: LkgIntent = { schema: 1, identity: record.boot.identity, before: current.pair,
       target: targetPair(current.pair, change.target, record.boot.profile.pair.patchText) };
-    // Ambiguous durable-write failure must close admission, even before a caller
-    // can establish whether intent rename reached disk.
     this.pending = true;
     await this.storage.writeRecord('lkg-restore-backup.json', JSON.stringify(intent));
     await this.storage.writeRecord('lkg-restore.json', JSON.stringify(intent));
@@ -152,7 +146,6 @@ export class RuntimeLastKnownGood {
       (current.pair.patchText !== intent.before.patchText && current.pair.patchText !== intent.target.patchText)) {
       throw new RuntimeChannelError('ohos_lkg_conflict', '配置在恢复途中被更改，保留备份和当前文件，未覆盖。');
     }
-    // Always re-establish durability after a previous uncertain rename/fsync.
     await this.storage.writePair(intent.target);
     const after = await this.storage.profile();
     if (after === null || after.pair.packageText !== intent.target.packageText || after.pair.patchText !== intent.target.patchText) invalid('配置恢复后字节不一致，未清除意图。');

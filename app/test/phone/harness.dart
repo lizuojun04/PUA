@@ -1,6 +1,3 @@
-// Pumps a phone-control page with the fake native side, a recording runtime
-// and a fixed active host.
-
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -28,7 +25,6 @@ List<Override> phoneOverrides(PhoneTestRuntime runtime, {HostRef host = HostRef.
   hostsProvider.overrideWith(FixedHosts.new),
 ];
 
-/// Tall surface by default so every section is on screen without scrolling.
 Future<PhoneHarness> pumpPhone(
   WidgetTester tester,
   Widget home, {
@@ -62,7 +58,6 @@ Future<PhoneHarness> pumpPhone(
   return PhoneHarness(fake, runtime);
 }
 
-/// Lets channel replies land (they are real async messages) and frames build.
 Future<void> settlePhone(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
     await tester.pump();
@@ -70,7 +65,6 @@ Future<void> settlePhone(WidgetTester tester) async {
   }
 }
 
-/// Leaves the app and comes back (AppLifecycleListener.onResume fires).
 Future<void> leaveAndResume(WidgetTester tester) async {
   for (final s in const [
     AppLifecycleState.inactive,

@@ -9,8 +9,6 @@ final class PetOverlayVideoView: UIView {
   var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
 }
 
-/// Public AVKit sample-buffer PiP only. There is no private controlsStyle,
-/// transparent/offscreen player, silent-audio loop, or location keepalive.
 @MainActor
 final class PetOverlayPictureInPicture: NSObject,
   AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
@@ -41,15 +39,9 @@ final class PetOverlayPictureInPicture: NSObject,
   var possible: Bool { picture?.isPictureInPicturePossible == true }
   var active: Bool { picture?.isPictureInPictureActive == true }
   var suspended: Bool { picture?.isPictureInPictureSuspended == true }
-  // AVAudioSession has no public synchronous "is active now" query. This
-  // records our successful activation and an unchanged owned configuration.
   var audioConfigured: Bool { audio.isValid }
-  // Eligibility for a new attempt, not an observation that the OS session is
-  // active. A demanded preparation still has to succeed in setActive(true).
   var audioMayPrepare: Bool { audioPreparationBlocker == nil }
   var audioPreparationBlocker: String? {
-    // Another member may be retiring synchronously. A preserved exact PiP
-    // lease still owns usable configuration; it need not acquire a new one.
     if audio.isValid { return nil }
     return audioCoordinator.blocker(for: .pictureInPicture).map(Self.audioFailureCode)
   }
@@ -121,18 +113,12 @@ final class PetOverlayPictureInPicture: NSObject,
         let recovered = mayPrepare && (!self.lastAudioMayPrepare || self.lastAudioAvailability != generation)
         self.lastAudioMayPrepare = mayPrepare
         self.lastAudioAvailability = generation
-        // This versions PiP blockers or a real PiP ownership loss, not shared
-        // companion member counts. A brief recording still recovers readiness
-        // after coalescing; ordinary utterance completion cannot retry PiP.
         if recovered { self.onRecoveryPossible?() }
         else { self.onChange?() }
       }
     })
   }
 
-  /// Apple does not guarantee a matching interruption-ended notification.
-  /// Foreground return permits a new interruption recovery attempt; a media
-  /// reset still needs retryFromUser. Category guards/setActive remain decisive.
   func retryAfterForeground() {
     guard UIApplication.shared.applicationState == .active,
       UIApplication.shared.isProtectedDataAvailable else { return }
@@ -140,8 +126,6 @@ final class PetOverlayPictureInPicture: NSObject,
     lastAudioMayPrepare = audioMayPrepare
   }
 
-  /// Only native enable/resume confirmation or the foreground Recover button
-  /// calls this. Returning to the app is not a user request to reactivate audio.
   func retryFromUser() {
     guard UIApplication.shared.applicationState == .active,
       UIApplication.shared.isProtectedDataAvailable else { return }
@@ -156,16 +140,12 @@ final class PetOverlayPictureInPicture: NSObject,
     guard inlineVisible else {
       throw PetOverlayPackFailure("overlay_source_missing")
     }
-    // A recovery event may arrive before the old controller finishes stopping.
-    // Its didStop callback retries preparation after releasing that old lease.
     guard !(expectedStop && (active || starting)) else { return }
     try acquireAudio()
     requested = true
     picture?.canStartPictureInPictureAutomaticallyFromInline = true
   }
 
-  /// Called after an explicit foreground PiP button, never from a model/tool.
-  /// The normal phone path uses automatic PiP from its genuinely visible source.
   func startFromUser() -> Bool {
     guard UIApplication.shared.applicationState == .active, requested, possible else { return false }
     picture?.startPictureInPicture()
@@ -192,8 +172,6 @@ final class PetOverlayPictureInPicture: NSObject,
     onChange?()
   }
 
-  /// Returns false for ordinary display-layer backpressure, keeping the last
-  /// picture. Failure to allocate/describe a frame is a reported hard failure.
   func enqueue(_ image: CGImage) throws -> Bool {
     let layer = sourceView.displayLayer
     if layer.status == .failed { layer.flushAndRemoveImage() }
@@ -202,8 +180,6 @@ final class PetOverlayPictureInPicture: NSObject,
     return true
   }
 
-  /// Shared by playback and the Apple-SDK capture fixture so that the real
-  /// BGRA sample-buffer path, including row orientation, is testable.
   static func sampleBuffer(from image: CGImage) throws -> CMSampleBuffer {
     var optionalBuffer: CVPixelBuffer?
     let attributes: [CFString: Any] = [
@@ -286,8 +262,6 @@ final class PetOverlayPictureInPicture: NSObject,
   func pictureInPictureController(_ controller: AVPictureInPictureController,
     failedToStartPictureInPictureWithError error: Error) {
     starting = false
-    // Error descriptions may contain unrelated media/user content. Export only
-    // this stable code and keep the original exception out of logs/diagnostics.
     fail("overlay_pip_start_failed")
   }
 
@@ -331,7 +305,6 @@ final class PetOverlayPictureInPicture: NSObject,
 
   func pictureInPictureController(_ controller: AVPictureInPictureController,
     skipByInterval skipInterval: CMTime, completion completionHandler: @escaping () -> Void) {
-    // A live task has no seekable timeline; linear playback disables skipping.
     completionHandler()
   }
 }

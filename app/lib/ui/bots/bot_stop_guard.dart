@@ -1,5 +1,3 @@
-// A rendered Stop action belongs to the connection and target it displayed.
-// Changes retire it immediately, including transitions before the next frame.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/bots_state.dart';
@@ -59,7 +57,6 @@ class BotStopGuard {
       try {
         await client.cancel(sessionId);
       } catch (_) {
-        // The turn may already have ended; keep the existing quiet Stop behavior.
       }
     };
   }

@@ -1,14 +1,4 @@
-/// Live plugin management against a running `dsh web`: lists bundles, then
-/// installs and removes one small real plugin from npm.
-///
-/// Skipped unless `DSH_LIVE_URL` holds the launch URL (with `?token=`). It
-/// changes the Host's `web` profile, so point it at a throwaway `DSH_HOME`:
-/// ```sh
-/// env -i PATH=... HOME=/tmp/x/home DSH_HOME=/tmp/x/home/.dsh dsh web --port 0 --no-open
 /// DSH_LIVE_URL='http://127.0.0.1:41629/?token=...' dart test test/live_plugins_test.dart
-/// ```
-/// `DSH_LIVE_PLUGIN` overrides the spec (default `novel-writer@1.0.2`: 37 KB,
-/// no dependencies, no build scripts). Needs pnpm on the Host and npm access.
 @Tags(['live'])
 library;
 

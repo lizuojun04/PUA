@@ -1,5 +1,3 @@
-// Fakes and sample data for the 模型渠道 (custom provider) tests.
-
 import 'dart:async';
 
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -18,7 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../account/support.dart' show FixedAccount, sampleProfile;
 import '../shell/golden_harness.dart' show FakeRuntime, FakeSettings, goldenApp, loadGoldenFonts, runningStatus;
 
-/// In-memory secure storage for provider keys.
 class MemoryProviderKeyVault implements ProviderKeyVault {
   MemoryProviderKeyVault([Map<String, String>? initial]) : data = {...?initial};
 
@@ -34,8 +31,6 @@ class MemoryProviderKeyVault implements ProviderKeyVault {
   Future<void> delete(String id) async => data.remove(id);
 }
 
-/// An engine's pi-ai section and credential store in memory. Every call is
-/// logged in [calls] with its arguments, in order.
 class FakeProviderBackend implements ProviderBackend {
   FakeProviderBackend({
     this.isLocal = true,
@@ -57,15 +52,12 @@ class FakeProviderBackend implements ProviderBackend {
 
   final List<ProviderProfile> profiles;
 
-  /// Credential store: ref → key.
   final Map<String, String> stored;
   bool supported;
   bool writable;
   Map<String, String> diagnosticsByRoute;
   int revision = 3;
 
-  /// Answer of [discover]; [discoverError] wins when set. [discoverFor] picks
-  /// an answer per Base URL.
   List<DiscoveredModel> discoverResult;
   Object? discoverError;
   Object? Function(String? baseUrl)? discoverFor;
@@ -262,11 +254,9 @@ class FakeProviderBackend implements ProviderBackend {
   }
 }
 
-/// `answered <status>` as `llm/discoverModels` words a refused listing.
 DshRemoteException listingRefused(String url, int status) =>
     DshRemoteException('gateway/internal', '$url/models answered $status${status == 401 ? '; check the API key' : ''}');
 
-// ── Sample data ──────────────────────────────────────────────────────────────
 
 const gateway = ProviderProfile(
   route: 'custom-mygw',
@@ -313,7 +303,6 @@ const discovered = [
   DiscoveredModel(id: 'glm-4.6', name: 'glm-4.6', contextWindow: 200000),
 ];
 
-/// Three providers in three states: ready, missing key, misconfigured.
 FakeProviderBackend sampleBackend({bool isLocal = true}) => FakeProviderBackend(
   isLocal: isLocal,
   hostLabel: isLocal ? '本机' : '电脑 · SSH',
@@ -322,8 +311,6 @@ FakeProviderBackend sampleBackend({bool isLocal = true}) => FakeProviderBackend(
   diagnosticsByRoute: const {'custom-lan': 'llm-pi-ai: provider "custom-lan" model "qwen3-32b" names api …'},
 );
 
-/// The sign-in bridge in memory. [steps] are answered by successive polls
-/// (the last one repeats); every call is logged in [calls].
 class FakeSubscriptionBackend implements SubscriptionBackend {
   FakeSubscriptionBackend({this.available = true, List<SubscriptionStatus>? statuses, List<LoginStep>? steps})
     : statuses =
@@ -334,7 +321,6 @@ class FakeSubscriptionBackend implements SubscriptionBackend {
           ],
       steps = steps ?? const [LoginStep(phase: LoginPhase.starting)];
 
-  /// False: `appAuth/list` fails as on an engine without the bridge.
   bool available;
   List<SubscriptionStatus> statuses;
   List<LoginStep> steps;
@@ -384,7 +370,6 @@ class FakeSubscriptionBackend implements SubscriptionBackend {
   }
 }
 
-/// Everything a provider page needs, with [backend] as the active engine.
 List<Override> providerOverrides(
   FakeProviderBackend? backend, {
   FakeSubscriptionBackend? subscriptions,
@@ -415,10 +400,7 @@ List<Override> providerOverrides(
 
 const signedInAccount = AccountState(phase: AccountPhase.signedIn, connected: true, profile: sampleProfile);
 
-// ── Rendering ────────────────────────────────────────────────────────────────
 
-/// Like the shell's `goldenBoth`, on a phone 390 wide and [height] tall so a
-/// whole form page fits without scrolling (status bar 32, gesture bar 24).
 void goldenTall(
   String name,
   Widget Function() home, {
@@ -444,7 +426,6 @@ void goldenTall(
   }
 }
 
-/// A few frames: state changes land, then their transitions run to the end.
 Future<void> settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));

@@ -1,4 +1,3 @@
-// Phone ownership is session state, not a model-visible message or request lease.
 import { createRequire } from 'node:module';
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -29,9 +28,6 @@ const olderInArchive = (phone, known) => known != null && known.archiveId === ph
   phone.controlRevision === known.controlRevision && phone.historyAfterSeq !== known.historyAfterSeq
 );
 
-// Model restoration may follow partial creation and its successful phone bind.
-// Keep the route's existing event scan separate from first-binding cleanliness,
-// and reuse the validated events for its intervening-model-selection check.
 export function modelRestorationEvents(session) {
   if (session.header?.isSeeded !== false || session.header.parentSession !== undefined ||
       session.inheritedEventCount !== 0 || !Number.isSafeInteger(session.seq) || session.seq < 0 ||
@@ -50,7 +46,6 @@ export function modelRestorationEvents(session) {
   return events;
 }
 
-/** Optional persistence: phone memory continues in RAM while this is absent. */
 export function mountCompanionPhoneOwnership(ctx) {
   const current = () => ctx.get('dshGoCompanionPhoneOwnership') ?? unsupported;
   ctx.inject(['sessionProjections'], async phoneCtx => {
@@ -65,7 +60,6 @@ export function mountCompanionPhoneOwnership(ctx) {
   };
 }
 
-/** Load only this Host's session implementation; older engines keep RAM ownership. */
 export async function createCompanionPhoneOwnership(ctx) {
   const anchor = ctx.get('profileContext')?.installAnchor;
   const registry = ctx.get('sessionProjections');

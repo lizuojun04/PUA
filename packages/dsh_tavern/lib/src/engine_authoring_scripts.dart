@@ -1,7 +1,5 @@
 part of 'engine.dart';
 
-/// Local preparation inputs and read-only seal evidence. Registrations in
-/// [uses] are local copies; no live context, host or coordinator is retained.
 final class _AuthoringScriptCapture {
   _AuthoringScriptCapture({
     required this.captureId,
@@ -75,8 +73,6 @@ final class _AuthoringScriptCapture {
     return result;
   }
 
-  /// Runs at the native claim point, after the detached reply has been built.
-  /// All local eligibility checks precede every local once mutation.
   List<TavernJsonObject> claim(_Turn turn) {
     if (turn.reply == null) {
       throw StateError('An isolated reply must exist before injection claim.');
@@ -104,9 +100,6 @@ extension _AuthoringScriptPreparation on _ScriptCoordinator {
     bool isolatedHost = false,
   }) {
     final active = _authoringScriptContexts(chatId);
-    // The native host interface has no handler inventory. Every active chat
-    // context receives both preparation lifecycles, so an attached host here
-    // needs an actual isolated adapter even if it might ignore these events.
     if (!isolatedHost && _host != null && active.isNotEmpty) {
       throw const TavernAuthoringException(
         'unsupported_preview',
@@ -173,9 +166,6 @@ extension _AuthoringScriptPreparation on _ScriptCoordinator {
     return captured;
   }
 
-  /// Called inside the context's final synchronous seal. The context guard
-  /// also checks its committed chat-view identity, including metadata ABA;
-  /// this reader never creates or advances a persistent-injection observer.
   void recheckAuthoringScripts(_AuthoringScriptCapture captured) {
     final chatId = captured.chatId;
     final registrations = chatId == null

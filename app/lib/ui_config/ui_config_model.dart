@@ -1,25 +1,16 @@
-// What a parsed ui.json says, and what went wrong reading it. Nothing here runs
-// anything: an action is data until the person taps the control that carries
-// it.
-
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 
-// ── Actions ─────────────────────────────────────────────────────────────────
 
-/// One of the four things a ui.json control may do, chosen by the person's
-/// tap and never on load.
 @immutable
 sealed class UiAction {
   const UiAction();
 
-  /// The canonical JSON form (also what [UiConfigEntry.hash] is taken of).
   Map<String, Object?> toJson();
 }
 
-/// Puts [text] into the composer; the person still taps send.
 final class UiSendAction extends UiAction {
   const UiSendAction(this.text);
 
@@ -35,7 +26,6 @@ final class UiSendAction extends UiAction {
   int get hashCode => Object.hash(UiSendAction, text);
 }
 
-/// Opens a native page: a feature-catalog id, `new-chat` or `settings`.
 final class UiOpenAction extends UiAction {
   const UiOpenAction(this.page);
 
@@ -51,15 +41,12 @@ final class UiOpenAction extends UiAction {
   int get hashCode => Object.hash(UiOpenAction, page);
 }
 
-/// Runs `/name args` in the current conversation (`commands/execute`).
 final class UiCommandAction extends UiAction {
   const UiCommandAction(this.name, {this.args});
 
-  /// Without the slash.
   final String name;
   final String? args;
 
-  /// The line `commands/execute` takes.
   String get line => args == null ? '/$name' : '/$name $args';
 
   @override
@@ -72,8 +59,6 @@ final class UiCommandAction extends UiAction {
   int get hashCode => Object.hash(UiCommandAction, name, args);
 }
 
-/// Opens an https link in the browser after a confirmation that shows its
-/// full host.
 final class UiLinkAction extends UiAction {
   const UiLinkAction(this.url);
 
@@ -89,11 +74,9 @@ final class UiLinkAction extends UiAction {
   int get hashCode => Object.hash(UiLinkAction, url);
 }
 
-// ── Items ───────────────────────────────────────────────────────────────────
 
 enum UiHeaderBuiltin { newChat, detail, schedule, agents, model }
 
-/// One entry of `header.actions`: a built-in button or a custom one.
 @immutable
 sealed class UiHeaderItem {
   const UiHeaderItem();
@@ -121,7 +104,6 @@ final class UiHeaderCustomItem extends UiHeaderItem {
 
   final String id;
 
-  /// A name from `UiSchema.icons` (see `uiConfigIcon`).
   final String icon;
   final String label;
   final UiAction action;
@@ -141,7 +123,6 @@ final class UiHeaderCustomItem extends UiHeaderItem {
   int get hashCode => Object.hash(UiHeaderCustomItem, id, icon, label, action);
 }
 
-/// A capsule above the composer.
 @immutable
 class UiQuickAction {
   const UiQuickAction({required this.label, required this.action});
@@ -158,7 +139,6 @@ class UiQuickAction {
   int get hashCode => Object.hash(label, action);
 }
 
-/// A card on the empty new-chat screen.
 @immutable
 class UiSuggestion {
   const UiSuggestion({required this.title, this.subtitle, required this.action});
@@ -177,8 +157,6 @@ class UiSuggestion {
   int get hashCode => Object.hash(title, subtitle, action);
 }
 
-/// A hardware-keyboard shortcut; [keys] is canonical (`ctrl+alt+shift+k`,
-/// modifiers in that order, lower case).
 @immutable
 class UiShortcut {
   const UiShortcut({required this.keys, required this.action});
@@ -190,7 +168,6 @@ class UiShortcut {
   bool get alt => keys.split('+').contains('alt');
   bool get shift => keys.split('+').contains('shift');
 
-  /// The key after the modifiers (`k`, `f5`, `/`, `enter`, `up`…).
   String get key => keys.split('+').last;
 
   Map<String, Object?> toJson() => {'keys': keys, 'action': action.toJson()};
@@ -225,10 +202,8 @@ enum UiPetPosition {
   final String wire;
 }
 
-/// `plugins.seats` values; [web] is the seat's 「在网页版打开」 row.
 enum UiSeatMode { native, island, web, hidden }
 
-/// `theme.accentPreset` ([presetId]) or `theme.accent` ([rgb], 0xRRGGBB).
 @immutable
 class UiAccent {
   const UiAccent.preset(String this.presetId) : rgb = null;
@@ -247,8 +222,6 @@ class UiAccent {
   int get hashCode => Object.hash(presetId, rgb);
 }
 
-/// The pet's preferences; each field is optional. Parsed and validated;
-/// nothing reads them yet.
 @immutable
 class UiPetSpec {
   const UiPetSpec({this.id, this.position, this.quiet});
@@ -267,10 +240,7 @@ class UiPetSpec {
   int get hashCode => Object.hash(id, position, quiet);
 }
 
-// ── Settings and their provenance ───────────────────────────────────────────
 
-/// One thing ui.json can set: the unit that is marked 「来自 ui.json」 and
-/// that 「恢复默认」 sets aside. Equality is by [id].
 @immutable
 class UiSettingKey {
   const UiSettingKey._(this.id);
@@ -286,18 +256,14 @@ class UiSettingKey {
   static const density = UiSettingKey._('density');
   static const themeMode = UiSettingKey._('theme.mode');
 
-  /// `theme.accentPreset` or `theme.accent`, whichever the file uses.
   static const accent = UiSettingKey._('theme.accent');
   static const pet = UiSettingKey._('pet');
   static const shortcuts = UiSettingKey._('shortcuts');
 
-  /// One hidden item (`hide` lists several).
   static UiSettingKey hide(UiHideItem item) => UiSettingKey._('hide.${item.name}');
 
-  /// One seat override: [package] in [slot].
   static UiSettingKey seat(String slot, String package) => UiSettingKey._('plugins.seats|$slot|$package');
 
-  /// Rebuilds a key from its [id] (the ignore table stores ids).
   static UiSettingKey fromId(String id) => UiSettingKey._(id);
 
   @override
@@ -310,24 +276,18 @@ class UiSettingKey {
   String toString() => 'UiSettingKey($id)';
 }
 
-/// Where a setting sits in the file and what it says.
 @immutable
 class UiConfigEntry {
   const UiConfigEntry({required this.key, required this.pointer, required this.value});
 
   final UiSettingKey key;
 
-  /// JSON Pointer into ui.json (`/theme/mode`, `/hide/2`).
   final String pointer;
 
-  /// The canonical JSON of the value as applied (after trimming).
   final Object? value;
 
-  /// Short fingerprint of [value]: a 「恢复默认」 lasts while it matches.
   String get hash => sha256.convert(utf8.encode(_canonical(value))).toString().substring(0, 16);
 
-  /// The value for people: a string as is, anything else as compact JSON,
-  /// cut to 200 characters.
   String get display {
     final v = value;
     final text = v is String ? v : jsonEncode(v);
@@ -352,10 +312,7 @@ String _canonical(Object? value) {
   return jsonEncode(value);
 }
 
-// ── The configuration ───────────────────────────────────────────────────────
 
-/// The applied content of one ui.json. A null field is "not set": the app's
-/// own default or setting stays.
 @immutable
 class UiConfig {
   const UiConfig({
@@ -377,16 +334,13 @@ class UiConfig {
 
   static const empty = UiConfig();
 
-  /// In display order; built-ins not listed are hidden. `[]` hides them all.
   final List<UiHeaderItem>? headerActions;
   final List<UiQuickAction>? quickActions;
   final List<UiSuggestion>? suggestions;
 
-  /// Groups in display order; groups not listed are hidden.
   final List<UiDrawerGroup>? drawerGroups;
   final UiDrawerSort? drawerSort;
 
-  /// The drawer's filter when it opens.
   final UiDrawerFilter? drawerFilter;
   final UiDensity? density;
   final List<UiHideItem> hide;
@@ -395,22 +349,16 @@ class UiConfig {
   final UiPetSpec? pet;
   final List<UiShortcut>? shortcuts;
 
-  /// slot → package → mode.
   final Map<String, Map<String, UiSeatMode>> seats;
 
-  /// Every applied setting with its place in the file.
   final Map<UiSettingKey, UiConfigEntry> entries;
 
   bool get isEmpty => entries.isEmpty;
 
-  /// 「已应用 N 项」: one per setting (a list setting counts once, each
-  /// hidden item and each seat override once).
   int get appliedCount => entries.length;
 
   bool hides(UiHideItem item) => hide.contains(item);
 
-  /// The same configuration without [keys] (settings set aside with
-  /// 「恢复默认」).
   UiConfig without(Set<UiSettingKey> keys) {
     if (keys.isEmpty || !keys.any(entries.containsKey)) return this;
     bool keep(UiSettingKey key) => !keys.contains(key);
@@ -457,29 +405,19 @@ class UiConfig {
   int get hashCode => Object.hashAllUnordered(entries.values);
 }
 
-// ── Reading results ─────────────────────────────────────────────────────────
 
-/// How serious an issue is.
 enum UiIssueKind {
-  /// The whole file is not applied (syntax, version, size); the last good
-  /// configuration stays.
   fatal,
 
-  /// This item or field is wrong and left out.
   invalid,
 
-  /// Valid JSON the app does not use: unknown keys, repeats, items over a
-  /// limit.
   ignored,
 
-  /// Applied after a small fix (cut to length, a stray `/` removed).
   adjusted;
 
-  /// Whether the issue means something in the file has no effect.
   bool get dropsSomething => this != adjusted;
 }
 
-/// One problem, at a JSON Pointer (`''` is the whole file).
 @immutable
 class UiConfigIssue {
   const UiConfigIssue(this.pointer, this.message, this.kind);
@@ -490,7 +428,6 @@ class UiConfigIssue {
 
   bool get fatal => kind == UiIssueKind.fatal;
 
-  /// `/composer/quickActions/2/action/url：只支持 https 链接`.
   String get line => pointer.isEmpty ? message : '$pointer：$message';
 
   Map<String, Object?> toJson() => {'pointer': pointer, 'kind': kind.name, 'message': message};
@@ -506,7 +443,6 @@ class UiConfigIssue {
   String toString() => 'UiConfigIssue(${kind.name} $line)';
 }
 
-/// One read of ui.json: what applies and what went wrong.
 @immutable
 class UiConfigLoad {
   const UiConfigLoad({
@@ -517,21 +453,16 @@ class UiConfigLoad {
     this.fromLastGood = false,
   });
 
-  /// What applies: the file's content, or after a fatal issue the last good
-  /// configuration (or nothing).
   final UiConfig config;
   final List<UiConfigIssue> issues;
   final DateTime readAt;
 
-  /// The source's freshness token (local mtime and size, the Host's version).
   final String? sourceVersion;
 
-  /// [config] is the previous good one: this read had a fatal issue.
   final bool fromLastGood;
 
   bool get fatal => issues.any((i) => i.fatal);
 
-  /// 「N 处没生效」.
   int get notAppliedCount => issues.where((i) => i.kind.dropsSomething).length;
 
   int get appliedCount => fatal ? 0 : config.appliedCount;

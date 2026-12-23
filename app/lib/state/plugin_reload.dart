@@ -9,8 +9,6 @@ import 'engine_control.dart';
 import 'hosts_state.dart';
 import 'plugins_state.dart';
 
-/// A local directory dependency, not a registry, Git URL or packaged archive.
-/// The path is only classified; no plugin-supplied path is executed or opened.
 bool isLocalPluginSource(String? source) {
   final spec = source?.trim() ?? '';
   if (spec.isEmpty || spec.contains('\u0000')) return false;
@@ -41,8 +39,6 @@ bool canReloadLocalPlugin(PluginBundle bundle, PluginHost? host, HostRef active,
 
 enum PluginReloadResult { requested, cancelled, unavailable, busy }
 
-/// One restart across every open plugin sheet, including its confirmation.
-/// Uses the existing full-engine restart, not a claim of module-level HMR.
 class LocalPluginReloadController extends Notifier<bool> {
   @override
   bool build() => false;
@@ -75,11 +71,8 @@ class LocalPluginReloadController extends Notifier<bool> {
           !eligible(current())) {
         return PluginReloadResult.unavailable;
       }
-      // An unfinished stop requested no start; the sheet reports it as a failed reload.
       if (!await EngineControl.restart(ref.container)) throw StateError('runtime_not_stopped');
       if (ref.mounted && ref.read(activeHostProvider) == active) {
-        // A fast reconnect can keep the same declarations available. Their
-        // live views still need a fresh read after source code changed.
         ref.invalidate(nativeRawContributionsProvider);
         ref.invalidate(nativeSurfaceProvider);
       }

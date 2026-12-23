@@ -107,7 +107,6 @@ class PhoneSkillKeptRestoreTest {
         val staged = pending(name).exists()
         val drafts = reopened.list().drafts
         val draftsBody = File(privateDir, "drafts.json").readText()
-        // Collect the actual save result before any final projection assertion can fail.
         val save = runCatching { service.ui("skills.save", mapOf("name" to name,
             "display" to "Updated accepted skill"), reopened) }
         val savedBody = guest(name).textOrNull()
@@ -137,8 +136,6 @@ class PhoneSkillKeptRestoreTest {
 
     @Test fun acceptingWhileKeptSkillsAwaitRestorePreservesThePublishedSkill() {
         val (old, draft) = retireWithPendingSkill()
-        // The persisted prefix after restore's first rename, before the kept skills move.
-        // This models ordinary directory operations, not an Android kill or a full install.
         restorePrefix(listOf("root/.dsh/pua"))
         assertTrue(File(keep, "root/.dsh/skills").isDirectory)
         assertFalse(File(rootfs, "root/.dsh/skills").exists())
@@ -203,8 +200,6 @@ class PhoneSkillKeptRestoreTest {
 
     private fun readySystemWithStaleKeep(): PhoneSkillSaved {
         val (old, _) = retireWithPendingSkill()
-        // The existing ready-system contract permits an obsolete kept copy beside its current home.
-        // Both projections below came from the real approved skill, never a handwritten record.
         assertTrue(File(keep, "root").copyRecursively(File(rootfs, "root")))
         engineFiles(rootfs, "old")
         publishRuntimeVersion(base, "old", syncDirectory = {})
@@ -257,7 +252,6 @@ class PhoneSkillKeptRestoreTest {
     private fun retireNextChoiceBeforeSettlement(paths: List<String>) {
         assertFalse(retired.exists())
         assertTrue(base.mkdirs())
-        // The existing writer's ordinary prefix: its latest choice travels with the retired base.
         File(base, "reset.keep").writeText(paths.joinToString("\n"))
         assertTrue(base.renameTo(retired))
     }

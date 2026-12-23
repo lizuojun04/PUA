@@ -1,6 +1,3 @@
-// Desktop agent switching UX, acp:dsh deduplication, AgentsPage 1-click switch,
-// and AgentSessionDrawerList stuck-skeleton recovery.
-
 import 'dart:async';
 
 import 'package:dsh_app/desktop/ui/agent_order.dart';
@@ -251,12 +248,10 @@ void main() {
 
     final switcher = find.byType(DesktopAgentSwitcher);
     expect(switcher, findsOneWidget);
-    // DSH must appear exactly once even though acp:dsh is present alongside native DSH.
     expect(find.descendant(of: switcher, matching: find.text('DSH')), findsOneWidget);
     expect(find.descendant(of: switcher, matching: find.text('Claude Code')), findsOneWidget);
     expect(find.descendant(of: switcher, matching: find.text('Codex')), findsOneWidget);
     expect(find.descendant(of: switcher, matching: find.text('Antigravity')), findsOneWidget);
-    // Running agent shows a live StatusDot inside its row.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('desktop-agent-row-claude')),
@@ -264,12 +259,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    // All rows stay strictly inside the 256px sidebar with zero overflow.
     final sidebarRight = tester.getBottomRight(find.byType(DesktopSidebar)).dx;
     expect(tester.getBottomRight(find.byKey(const ValueKey('desktop-agent-row-acp:agy'))).dx, lessThanOrEqualTo(sidebarRight));
     expect(find.byType(DrawerFilterBar), findsOneWidget);
 
-    // Move to 蜂巢, then click Antigravity: switches backend to acp:agy and jumps to 对话.
     container.read(desktopSectionProvider.notifier).show(DesktopSection.hive);
     await _settle(tester);
     expect(container.read(desktopSectionProvider), DesktopSection.hive);
@@ -278,10 +271,8 @@ void main() {
     await _settle(tester);
     expect(container.read(agentBackendChoiceProvider), 'acp:agy');
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
-    // External agents do not use DSH's filter bar.
     expect(find.byType(DrawerFilterBar), findsNothing);
 
-    // Clicking the already-selected Antigravity row while on 蜂巢 still jumps back to 对话.
     container.read(desktopSectionProvider.notifier).show(DesktopSection.hive);
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('desktop-agent-row-acp:agy')));
@@ -289,7 +280,6 @@ void main() {
     expect(container.read(agentBackendChoiceProvider), 'acp:agy');
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
 
-    // Clicking DSH switches back to native DSH (null) and restores DSH filters.
     container.read(desktopSectionProvider.notifier).show(DesktopSection.devices);
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('desktop-agent-row-dsh')));
@@ -328,7 +318,6 @@ void main() {
         ProviderScope(
           overrides: [
             activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(noDshConn)),
-            // Local computer has DSH installed, but the active connection has hasDsh: false.
             knownAgentsProvider.overrideWith(() => _FixedKnown(_knownWithAcpDsh)),
             agentBackendsProvider.overrideWith(
               (ref) async => const AgentBackendsSnapshot(backends: _allInstalledWithAcpDsh, live: []),
@@ -363,7 +352,6 @@ void main() {
       final page = find.byType(AgentsPage);
       expect(find.descendant(of: switcher, matching: find.text('DSH')), findsOneWidget);
       expect(find.descendant(of: page, matching: find.text('DSH')), findsOneWidget);
-      // Native DSH quick-switch key must NOT appear when the active host has hasDsh: false.
       expect(find.byKey(const ValueKey('agent-use-dsh')), findsNothing);
       expect(find.byKey(const ValueKey('agent-use-acp:dsh')), findsOneWidget);
 
@@ -372,7 +360,6 @@ void main() {
       expect(container.read(agentBackendChoiceProvider), 'acp:dsh');
       expect(switcherShown, 1);
 
-      // Switch to Claude via AgentsPage, then back to DSH via AgentsPage's acp:dsh quick-switch.
       await tester.tap(find.byKey(const ValueKey('agent-use-claude')));
       await _settle(tester);
       expect(container.read(agentBackendChoiceProvider), 'claude');
@@ -398,19 +385,16 @@ void main() {
 
     final page = find.byType(AgentsPage);
     expect(page, findsOneWidget);
-    // One default label and one installed row, even if ACP also advertises DSH.
     final primary = find.byType(PrimaryAgentRow);
     expect(find.descendant(of: primary, matching: find.text('DSH')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('DSH')), findsNWidgets(2));
 
-    // 1-click quick-switch on Antigravity switches backend and jumps straight to chat without opening AgentSettingsPage.
     await tester.tap(find.byKey(const ValueKey('agent-use-acp:agy')));
     await _settle(tester);
     expect(container.read(agentBackendChoiceProvider), 'acp:agy');
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
     expect(find.byType(AgentSettingsPage), findsNothing);
 
-    // Return to AgentsPage: DSH row now offers 1-click switch back to DSH.
     container.read(desktopSectionProvider.notifier).show(DesktopSection.agents);
     await _settle(tester);
     expect(find.descendant(of: primary, matching: find.text('Antigravity')), findsOneWidget);
@@ -420,7 +404,6 @@ void main() {
     expect(container.read(agentBackendChoiceProvider), isNull);
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
 
-    // Tapping a row body still opens AgentSettingsPage.
     container.read(desktopSectionProvider.notifier).show(DesktopSection.agents);
     await _settle(tester);
     await tester.tap(find.descendant(of: page, matching: find.text('Claude Code')));
@@ -488,12 +471,10 @@ void main() {
     expect(carrier.attempts, 1);
     expect(find.byType(AgentSessionSkeleton), findsOneWidget);
 
-    // Unmount while attempt 1 is still in flight (disposes autoDispose agentSessionsProvider).
     showList.value = false;
     await tester.pump();
     await tester.pump();
 
-    // Remount immediately (well within the 10s freshness window): must issue attempt 2 and resolve cleanly.
     showList.value = true;
     await tester.pump();
     await tester.pump();
@@ -528,7 +509,6 @@ void main() {
 
     await ctrl(LogicalKeyboardKey.comma);
     expect(find.byType(SettingsScreen), findsOneWidget);
-    // Pressing Ctrl+, again while Settings is already open must not push a second copy.
     await ctrl(LogicalKeyboardKey.comma);
     expect(find.byType(SettingsScreen), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -548,13 +528,11 @@ void main() {
     }
 
     final container = await _pumpDesktop(tester);
-    // Start on Antigravity while DSH's remembered currentSessionProvider is still 's1'.
     await container.read(agentBackendChoiceProvider.notifier).select('acp:agy');
     await _settle(tester);
     expect(container.read(agentBackendChoiceProvider), 'acp:agy');
     expect(container.read(currentSessionProvider), 's1');
 
-    // Open search via Ctrl+K, switch to 蜂巢, then press Ctrl+K again: brings search back without stacking.
     await ctrl(LogicalKeyboardKey.keyK);
     expect(find.byType(SessionSearchPage), findsOneWidget);
 
@@ -566,7 +544,6 @@ void main() {
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
     expect(find.byType(SessionSearchPage), findsOneWidget);
 
-    // Type query and pick the already-selected DSH session 's1': must switch agentBackendChoiceProvider back to null.
     await tester.enterText(
       find.descendant(of: find.byType(SessionSearchPage), matching: find.byType(TextField)),
       '修复',

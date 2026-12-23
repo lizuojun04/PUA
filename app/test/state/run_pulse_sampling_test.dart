@@ -4,7 +4,6 @@ import 'package:dsh_app/state/run_pulse.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// No widget binding or frame pumping: observe actual periodic timer ownership.
 class _Periodic implements Timer {
   _Periodic(this.callback);
   final void Function(Timer) callback;
@@ -66,7 +65,6 @@ void main() {
       },
       zoneSpecification: ZoneSpecification(
         createPeriodicTimer: (self, parent, zone, duration, callback) {
-          // Preserve the runtime timer and callback; observe only its handle.
           final timer = parent.createPeriodicTimer(zone, duration, callback);
           if (duration == const Duration(milliseconds: 250)) timers.add(timer);
           return timer;

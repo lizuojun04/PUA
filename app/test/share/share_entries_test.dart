@@ -1,9 +1,3 @@
-// Every way into 「分享」 opens the same panel, and every way out is one tap
-// from it: the key under a reply (beside 复制, the same size), a reply inside
-// a replay (shared from the replay, not from the open chat). The long-press
-// menu, the drawer and a delivered file are covered beside their own widgets
-// (message_actions_test, wiring_test, artifact_card_test).
-
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -77,7 +71,6 @@ Future<void> _back(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// From the panel's first page: every way out opens, and back.
 Future<void> _everyWayOut(WidgetTester tester, _Out out) async {
   await _key(tester, 'share-to-link');
   expect(find.byType(ShareLinkPage), findsOneWidget);

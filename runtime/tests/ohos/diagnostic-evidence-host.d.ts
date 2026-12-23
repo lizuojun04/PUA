@@ -1,4 +1,3 @@
-// Finite public API type fixture only. This is not a HarmonyOS SDK declaration.
 declare function canIUse(capability: string): boolean;
 declare module '@ohos.base' { export interface BusinessError extends Error { code: number; } }
 declare module '@ohos.file.fs' {

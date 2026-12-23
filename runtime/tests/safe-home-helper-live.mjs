@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
-// Execute the shipped helper verbatim; no JVM or replacement implementation.
 const source = readFileSync(new URL('../../app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/SafeMode.kt', import.meta.url), 'utf8');
 const script = source.match(/const val PLUGINS_SCRIPT = """([\s\S]*?)"""/)[1];
 function fixture(t) {
@@ -148,8 +147,6 @@ test('helper lock record write failure leaves no lock and permits a later repair
   const f = fixture(t);
   const file = join(f.original, 'profiles/web/package.json');
   const before = readFileSync(file, 'utf8');
-  // A zero kernel file-size limit allows exclusive creation but rejects the PID write.
-  // The error and syscall field come from Node itself, without replacing fs methods.
   const limit = [
     'import os, resource, signal, sys',
     'signal.signal(signal.SIGXFSZ, signal.SIG_IGN)',
@@ -182,8 +179,6 @@ test('helper atomic write failure cleans its temp and preserves the profile', { 
   writeFileSync(file, before);
   const unrelated = join(profile, 'package.json.0.0.tmp');
   writeFileSync(unrelated, 'keep this earlier file');
-  // Set only this child process's kernel write limit before the real helper.
-  // No fs replacement: partial write and EFBIG come from the filesystem.
   const limit = [
     'import os, resource, signal, sys',
     'signal.signal(signal.SIGXFSZ, signal.SIG_IGN)',

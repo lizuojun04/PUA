@@ -1,5 +1,3 @@
-// Actual generated OH deletion route, authenticated Host and JSONL deletion seam v2; local WS protocol peer.
-// This host test uses the existing Linux native flock path. It is not an OH SDK/device test.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -104,7 +102,6 @@ function sendFrames(entry, row, encoded) {
     entry.socket.send(text, error => {
       if (error) result.peerErrors.push({ where: 'send', message: String(error) });
     });
-    // This is send initiation, not evidence of remote consumption.
     event('provider-send-called', { connection: entry.row.connection, role: row.role, type: JSON.parse(text).type });
   }
 }
@@ -207,7 +204,6 @@ try {
           assert(main, 'title busy/uncached prerequisite requires actual main already received');
           assert.notEqual(row.connection, main.connection);
           sendFrames(entry, record, response.value.slice(0, 3));
-          // A bounded slow provider, never an indefinitely unresolved fake.
           titleTailTimer = setTimeout(() => {
             if (socket.readyState !== 1) return;
             titleReturnedNaturally = true; event('fixture-title-delay-expired');
@@ -231,7 +227,6 @@ try {
     const module = await load(name); const fiber = ctx.plugin(module.default ?? module, config);
     await fiber.await(); return fiber;
   };
-  // Persisted SessionData owns each JSONL handle; SessionStore publishes the live sessions.
   for (const name of ['dsh-session-data-persisted', 'dsh-session-store', 'dsh-session-projection',
     'dsh-agent', 'dsh-llm', 'dsh-storage']) await mount(name);
   await mount('dsh-credentials-local', { path: credentialPath, watch: false });
@@ -270,7 +265,6 @@ try {
   unregisterObserver = publicApi.registerSessionResourceCleanup(id => {
     const row = event('public-cleanup-observer', { id }); result.publicCleanupObserver.push(row);
   });
-  // A real public registry observer, not a replacement for Codex's existing callback.
   ctx.on('llm/stream', (options, next) => {
     if (options.purpose === 'session-title') {
       assert.equal(options.sessionId, ids.A); titleStreamOptions = options;
@@ -281,7 +275,7 @@ try {
         row.abortSequence = event('original-title-signal-aborted', { reason: row.reason }).sequence;
       }, { once: true });
     }
-    return next(); // No wrapping, extra await, delay or replacement iterator.
+    return next();
   }, { global: true });
   ctx.on('session/disposed', session => event('session-disposed', { id: session.id }));
   ctx.on('pua/session-deleted', id => event('permanent-deletion-event', { id }));
@@ -321,7 +315,6 @@ try {
     result.calls.push({ role, chunks, text }); event('public-call-finished', { role });
   };
   await call('A', 'A-prime'); await call('B', 'B-prime');
-  // Public diagnostic entry only after real provider use has lazily loaded the implementation.
   codexApi = await import(import.meta.resolve('@earendil-works/pi-ai/api/openai-codex-responses', pathToFileURL(bridgePath).href));
   const { createUserMessage } = await load('dsh-llm');
   agents.A.followup(createUserMessage({ source: { kind: 'user' },
@@ -387,7 +380,6 @@ try {
 } finally {
   event('fixture-cleanup-start'); clearTimeout(titleTailTimer);
   unregisterObserver?.();
-  // Fixture cleanup is strictly later than the deletion observations and is separately labelled.
   for (const id of Object.values(ids)) {
     try { publicApi?.cleanupSessionResources(id); codexApi?.resetOpenAICodexWebSocketDebugStats(id); }
     catch (error) { result.fixtureCleanupErrors.push({ where: 'sdk-control', message: String(error) }); }

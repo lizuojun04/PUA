@@ -1,6 +1,3 @@
-// The approved return modes adapt SillyTavern's SlashCommandReturnHelper
-// (7e8663cd9c184a550b37238218bdd32c6efc68e9, AGPL-3.0). Rendering remains an
-// explicit App responsibility; these sources are never expanded a second time.
 part of 'engine.dart';
 
 enum _SlashReturnMode { none, pipe, object, chatHtml, chatText, popupHtml, popupText, toastHtml, toastText }

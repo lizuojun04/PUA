@@ -1,5 +1,3 @@
-// Per-Environment N-API owner; the process-wide guest kernel lives separately.
-// No JS/Env lifetime waits for a guest thread or for a JavaScript output ACK.
 #include <node_api.h>
 #include "../../host/activity_clock_api.h"
 #include <uv.h>
@@ -44,8 +42,6 @@ struct CapturedClock {
     get = reinterpret_cast<dsh_activity_clock_acquire_v1>(dlsym(image, "dsh_host_activity_clock_acquire_v1"));
     if (!get) return ENOSYS;
 #else
-    // Linux kernel/standalone addon probes have no embedded Host. A test Host
-    // may export this same fixed ABI; there is no JS-configurable pointer/path.
     get = reinterpret_cast<dsh_activity_clock_acquire_v1>(dlsym(RTLD_DEFAULT, "dsh_host_activity_clock_acquire_v1"));
     if (!get) return 0;
     Dl_info info{};
@@ -70,16 +66,13 @@ struct Owner {
   napi_env env = nullptr;
   uv_async_t async{};
   napi_async_cleanup_hook_handle hook = nullptr;
-  std::atomic<unsigned> refs{1}; // uv handle owns this reference until close.
+  std::atomic<unsigned> refs{1};
   std::mutex mutex;
   std::condition_variable changed;
   bool closed = false;
-  // Pin one installation inode until this Owner really retires. A Job retains
-  // its Owner through initialize/start/wait, even after Env cleanup. JS dispose
-  // or an unjoined cancellation must never release/reassign this identity.
   std::unique_ptr<RootIdentity> root_identity;
   std::shared_ptr<Job> active;
-  std::shared_ptr<Job> finishing; // Kept visible to cleanup during an exit callback.
+  std::shared_ptr<Job> finishing;
   std::pair<Owner *, int> methods[6];
 };
 void retain(Owner *o) { o->refs.fetch_add(1, std::memory_order_relaxed); }
@@ -93,14 +86,14 @@ struct Chunk {
 };
 struct Job {
   explicit Job(Owner *o) : owner(o) { retain(o); }
-  ~Job() { release(owner); } // Never invoke N-API here: this may be a native thread.
+  ~Job() { release(owner); }
   Owner *owner;
   CapturedClock clock;
   uint64_t id = 0, native_id = 0;
   std::string root, cwd, workspace, temporary;
   std::vector<std::string> argv, env, protected_paths;
-  napi_ref callback = nullptr, resource = nullptr; // Node loop only.
-  napi_async_context async_context = nullptr; // Node loop only.
+  napi_ref callback = nullptr, resource = nullptr;
+  napi_async_context async_context = nullptr;
   std::shared_ptr<Chunk> pending[2];
   uint64_t confirmed[2] = {0, 0};
   bool start_ready = false, started = false, start_sent = false;
@@ -112,8 +105,6 @@ struct Job {
   dsh_guest_result result{-1, 0, 0};
 };
 std::atomic<uint64_t> next_id{1};
-// At most one unsettled kernel exists. Intentionally retained until process exit;
-// no Env/JS handles survive cleanup, and no later job may enter a quarantined kernel.
 std::mutex quarantine_mutex;
 auto *quarantine = new std::shared_ptr<Job>();
 
@@ -191,7 +182,6 @@ std::shared_ptr<Job> find_job(Owner *o, uint64_t id) {
   std::lock_guard<std::mutex> lock(o->mutex);
   return !o->closed && o->active && o->active->id == id ? o->active : nullptr;
 }
-// Called only with Owner.mutex held. Closing and every send use the same lock.
 void wake(Owner *o) { if (!o->closed) uv_async_send(&o->async); }
 void drop_js(const std::shared_ptr<Job> &job) {
   napi_env env = job->owner->env;
@@ -208,7 +198,7 @@ void abandon(const std::shared_ptr<Job> &job, int error) {
     native_id = job->native_id;
     job->owner->changed.notify_all();
   }
-  if (native_id) dsh_guest_abandon(native_id); // Non-blocking request, never join.
+  if (native_id) dsh_guest_abandon(native_id);
 }
 int output(void *context, int stream, uint64_t end, const void *bytes, size_t size) {
   auto *job = static_cast<Job *>(context);
@@ -220,8 +210,6 @@ int output(void *context, int stream, uint64_t end, const void *bytes, size_t si
     chunk->end = end;
     chunk->bytes.assign(static_cast<const char *>(bytes), static_cast<const char *>(bytes) + size);
     std::unique_lock<std::mutex> lock(o->mutex);
-    // A backend may emit before start() returns its native id. No ACK is legal
-    // until the coordinator publishes that id; teardown can always interrupt.
     o->changed.wait(lock, [&] { return job->start_ready || job->cancel || job->kill || job->abandoned || o->closed; });
     if (job->cancel || job->kill || job->abandoned || o->closed) return ECANCELED;
     if (job->pending[stream - 1] || chunk->start != job->confirmed[stream - 1]) return EPROTO;
@@ -229,8 +217,6 @@ int output(void *context, int stream, uint64_t end, const void *bytes, size_t si
     wake(o);
     o->changed.wait(lock, [&] { return chunk->acked || job->cancel || job->kill || job->abandoned || o->closed; });
     job->pending[stream - 1].reset();
-    // ECANCELED makes the C bridge discard/drain, never falsely ACK bytes.
-    // Signal choice remains in control(): cancel=TERM escalation, kill=KILL.
     return chunk->acked ? 0 : ECANCELED;
   } catch (const std::bad_alloc &) { return ENOMEM; }
 }
@@ -244,8 +230,6 @@ void coordinate(std::shared_ptr<Job> job) {
     bool stopped;
     { std::lock_guard<std::mutex> lock(o->mutex); stopped = job->abandoned || o->closed || job->cancel || job->kill; }
     error = stopped ? ECANCELED : dsh_guest_initialize(&options);
-    // Successful initialize permanently excludes the Swift install-change lease.
-    // Check the approved installation generation after that gate, not before it.
     if (!error && job->root_writable) {
       struct stat identity{};
       if (lstat(job->root.c_str(), &identity) != 0) error = errno;
@@ -273,9 +257,6 @@ void coordinate(std::shared_ptr<Job> job) {
     o->changed.notify_all();
     wake(o);
   }
-  // A failed start borrows no callback context, but may have entered the
-  // backend's permanent quarantine with partially constructed task/mounts.
-  // Do not report those native resources as fully settled.
   dsh_guest_result result{-1, dropped ? 1 : 0,
       error && dsh_guest_status() != DSH_GUEST_QUARANTINED ? 1 : 0};
   if (!error) {
@@ -283,11 +264,9 @@ void coordinate(std::shared_ptr<Job> job) {
     else if (killed) dsh_guest_kill(native_id);
     else if (cancelled) dsh_guest_cancel(native_id);
     if (stdin_closed) dsh_guest_stdin_close(native_id);
-    // This is a cleanup budget after cancel/abandon, NOT a normal task deadline.
     error = dsh_guest_wait(native_id, 2000, &result);
     if (error || !result.resources_settled) {
       abandon(job, error ? error : EIO);
-      // C still may borrow the output context. Keep it, without retaining JS.
       std::lock_guard<std::mutex> lock(quarantine_mutex);
       *quarantine = job;
     }
@@ -320,7 +299,7 @@ bool invoke(const std::shared_ptr<Job> &job, napi_value event) {
     bool pending = false;
     napi_is_exception_pending(env, &pending);
     if (pending) napi_get_and_clear_last_exception(env, &ignored);
-    abandon(job, EIO); // Later exit reports the delivery error; never fake ACK.
+    abandon(job, EIO);
     return false;
   }
   return true;
@@ -367,14 +346,11 @@ void dispatch(uv_async_t *handle) {
     }
   }
   if (finished) {
-    // Before invoking JS: an exit callback may synchronously start the next job.
     uv_unref(reinterpret_cast<uv_handle_t *>(&o->async));
     napi_value value;
     bool valid = event_base(o->env, job, "exit", event);
     valid = valid && napi_create_int32(o->env, result.exit_code, &value) == napi_ok && set(o->env, event, "exitCode", value);
     valid = valid && napi_create_int32(o->env, error, &value) == napi_ok && set(o->env, event, "error", value);
-    // Host errno numbers differ between Darwin and Linux. Expose a stable
-    // code for old snapshots that attempt a task after a record was retained.
     if (error == EOWNERDEAD)
       valid = valid && napi_create_string_utf8(o->env, "ios_guest_suspended", NAPI_AUTO_LENGTH, &value) == napi_ok && set(o->env, event, "errorCode", value);
     valid = valid && napi_get_boolean(o->env, result.abandoned != 0, &value) == napi_ok && set(o->env, event, "abandoned", value);
@@ -404,7 +380,6 @@ void cleanup(napi_async_cleanup_hook_handle, void *context) {
   }
   if (job) { abandon(job, ECANCELED); drop_js(job); }
   if (finishing) drop_js(finishing);
-  // There is no join, output flush, guest wait or ACK barrier on this thread.
   uv_close(reinterpret_cast<uv_handle_t *>(&o->async), closed);
 }
 napi_value start(napi_env env, napi_callback_info info) {
@@ -429,8 +404,6 @@ napi_value start(napi_env env, napi_callback_info info) {
         !strings(env, args[0], "env", job->env, budget) ||
         napi_get_named_property(env, args[0], "readOnly", &read_only) != napi_ok ||
         napi_get_value_bool(env, read_only, &job->read_only) != napi_ok) return fail(env, EINVAL, "invalid guest request");
-    // Trusted channel supplies this only after a separate per-call root grant.
-    // Missing means false, including for a writable workspace.
     bool has_root_writable = false;
     napi_value root_writable, root_writable_key;
     if (napi_create_string_utf8(env, "rootWritable", NAPI_AUTO_LENGTH, &root_writable_key) != napi_ok ||
@@ -492,7 +465,7 @@ napi_value control(napi_env env, napi_callback_info info) {
   auto *o = job->owner;
   int error = 0;
   uint64_t native_id;
-  if (entry->second == 1) { // ACK only a chunk already handed to JavaScript.
+  if (entry->second == 1) {
     int32_t stream;
     uint64_t end;
     bool exact = false;
@@ -501,10 +474,6 @@ napi_value control(napi_env env, napi_callback_info info) {
       return fail(env, EINVAL, "invalid output acknowledgement");
     {
       std::lock_guard<std::mutex> lock(o->mutex);
-      // Cancellation discards pending output; a late ACK is no longer a
-      // delivery confirmation. Do not call native ACK or advance confirmed.
-      // After exit, find_job rejects this old id as ESTALE, including when
-      // another job has already started in the same Environment.
       if (job->cancel || job->kill) return undefined(env);
       auto chunk = job->pending[stream - 1];
       if (!chunk || !chunk->delivered || chunk->acked || chunk->end != end ||
@@ -607,15 +576,11 @@ bool pin_module() {
   static void *resident = nullptr;
   std::call_once(once, [] {
     Dl_info image{};
-    // Node Worker destruction dlcloses its addons. Native cleanup can outlive
-    // that Worker, so retain this already loaded image once for the App process.
-    // The path comes from our own code address, never from a caller or data file.
     if (dladdr(reinterpret_cast<void *>(init), &image) && image.dli_fname)
       resident = dlopen(image.dli_fname, RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD);
   });
   return resident != nullptr;
 }
-// Callback data lives with Owner; never separately freed by a JS finalizer.
 napi_value init(napi_env env, napi_value exports) {
   if (!pin_module()) return fail(env, EIO, "cannot retain guest addon during native cleanup");
   auto *o = new (std::nothrow) Owner;
@@ -643,5 +608,5 @@ napi_value init(napi_env env, napi_value exports) {
   if (napi_define_properties(env, exports, 9, properties) != napi_ok) return fail(env, EIO, "cannot expose guest methods");
   return exports;
 }
-} // namespace
+}
 NAPI_MODULE(NODE_GYP_MODULE_NAME, init)

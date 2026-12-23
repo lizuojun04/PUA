@@ -20,7 +20,6 @@ void main() {
     tester.widget<Text>(find.descendant(of: find.byType(ProgressHalo), matching: find.byType(Text))).data!,
   );
 
-  /// What the ring draws over [frames] frames of 16 ms.
   Future<List<double>> watch(WidgetTester tester, int frames) async {
     final seen = <double>[];
     for (var i = 0; i < frames; i++) {
@@ -40,7 +39,6 @@ void main() {
       expect(seen[i], greaterThanOrEqualTo(seen[i - 1]));
     }
     expect(seen.every((v) => v <= 0.4), isTrue);
-    // On its way for a good part of a second, not in one jump.
     expect(seen.where((v) => v > 0.2 && v < 0.4).length, greaterThan(20));
     expect(seen.last, 0.4);
   });
@@ -49,13 +47,11 @@ void main() {
     await tester.pumpWidget(halo(0.10));
     var value = 0.10;
     final seen = <double>[];
-    // A step of 4 % every 640 ms, as an unpack reports by block.
     for (var step = 0; step < 8; step++) {
       value += 0.04;
       await tester.pumpWidget(halo(value));
       seen.addAll(await watch(tester, 40));
     }
-    // Once it has the pace, hardly a frame stands still.
     final settled = seen.sublist(120);
     var still = 0;
     for (var i = 1; i < settled.length; i++) {
@@ -77,7 +73,6 @@ void main() {
     await tester.pumpWidget(halo(1));
     await watch(tester, 50);
     expect(shown(tester), 1);
-    // Past the ring of light: only the breathing is left.
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
   });

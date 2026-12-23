@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// Real loopback HTTP and public readFile, without mocked private SDK methods.
 class _Files {
   _Files(this.server, this.statVersion, this.versions);
   final HttpServer server;

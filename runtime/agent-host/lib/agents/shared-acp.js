@@ -1,8 +1,6 @@
 import { AgentError } from './errors.js';
 import { openCodeListener } from './native-agent.js';
 
-// ACP initialization is per transport. Permissions, events, cancellation and
-// replay belong exclusively to the session using the corresponding id.
 export function multiplex(launch, Connection, onExit) {
   const clients = new Set();
   const owners = new Map();

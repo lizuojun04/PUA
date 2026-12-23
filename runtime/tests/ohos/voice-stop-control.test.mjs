@@ -1,5 +1,3 @@
-// The stop control's own logic, with its ArkUI overlay replaced. This can't show that a device
-// drew it; it holds the contract NativeMediaPlugin relies on.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

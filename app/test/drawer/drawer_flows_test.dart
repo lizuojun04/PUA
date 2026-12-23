@@ -1,9 +1,3 @@
-// The drawer's folder and multi-select flows against an in-memory host:
-// create a folder, file a conversation in it (and undo), delete a folder
-// (and undo), filter, and bulk archive with undo.
-//
-//   flutter test test/drawer/drawer_flows_test.dart
-
 import 'package:dsh_app/state/drawer_view_state.dart';
 import 'package:dsh_app/state/session_attention_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
@@ -108,7 +102,6 @@ void main() {
     final folderId = container.read(drawerViewProvider).folders.single.id;
     expect(container.read(drawerViewProvider).folderOf, {'s2': folderId});
     expect(find.text('已移到「工作」'), findsOneWidget);
-    // Inside the folder: one indent in.
     final header = tester.getRect(find.widgetWithText(DrawerFolderHeader, '工作'));
     final title = tester.getRect(find.descendant(of: _tile('深色模式'), matching: find.text('深色模式')));
     expect(title.top, greaterThan(header.top));

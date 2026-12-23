@@ -268,7 +268,6 @@ test('a failed watcher stays failed even when the config remains readable', asyn
   const capture = t.mock.method(fs, 'watch', (...args) => (watcher = watch(...args)));
   const adapter = fixture(t, udp.endpoint, true);
   capture.mock.restore();
-  // Node closes the native watcher before emitting its syscall="watch" error.
   watcher.close();
   watcher.emit('error', Object.assign(new Error('isolated watcher failure'), { code: 'ENOSPC', syscall: 'watch' }));
   await assert.rejects(adapter.promiseLookup('dual.test', 4), { code: 'EAI_AGAIN' });
@@ -282,7 +281,7 @@ test('the live directory watcher observes atomic replacement and recovers after 
   async function eventually(check) {
     const deadline = Date.now() + 2000;
     while (Date.now() < deadline) {
-      try { if (await check()) return; } catch { /* wait for the filesystem event */ }
+      try { if (await check()) return; } catch {  }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     assert.fail('live DNS watcher did not observe the replacement');

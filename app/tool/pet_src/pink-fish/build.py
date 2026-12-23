@@ -20,15 +20,12 @@ TOOL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 sys.path.insert(0, TOOL)
 import make_pet_pack as T  # noqa: E402
 
-# Pro's segment code -> (animation name in the pack)
 SEGMENTS = {
     'B1': 'idle', 'B2': 'poke', 'B3': 'happy', 'B4': 'think', 'B5': 'type',
     'B6': 'sleep', 'B7': 'wave', 'B8': 'cry', 'B9': 'tickle', 'B10': 'dangle',
     'B11': 'swim', 'B12': 'annoyed', 'B13': 'sweep', 'B14': 'conduct',
     'B15': 'carry', 'B16': 'stretch', 'B17': 'look', 'B18': 'bubble', 'B1b': 'sway',
 }
-# Intros (C series): start on the master, end on the loop's first frame; played
-# once on entering the state through `bonus` with chance 1.
 INTROS = {
     'C4': ('think-in', 'thinking'), 'C5': ('type-in', 'working'), 'C6': ('sleep-in', 'sleeping'),
     'C7': ('wave-in', 'notification'), 'C8': ('cry-in', 'error'), 'C10': ('dangle-in', None),
@@ -43,7 +40,7 @@ STATES = {
 }
 REACTIONS = {'tapLeft': 'poke', 'tapRight': 'poke', 'tickle': 'tickle', 'annoyed': 'annoyed', 'drag': 'dangle'}
 IDLE_EXTRAS = ['look', 'bubble', 'sway']
-ONE_SHOT = {name for name, _ in INTROS.values()} | {'poke', 'happy', 'tickle', 'annoyed', 'stretch', 'look', 'bubble'}  # play once, then back
+ONE_SHOT = {name for name, _ in INTROS.values()} | {'poke', 'happy', 'tickle', 'annoyed', 'stretch', 'look', 'bubble'}
 
 
 def latest_segments(reply):
@@ -91,9 +88,8 @@ def load_segment(dirs, size, colors):
     d = dirs[0]
     with open(os.path.join(d, 'timing.json'), encoding='utf-8') as fh:
         timing = json.load(fh)
-    if isinstance(timing, list):                  # bare frame list: files are frames/ in order
+    if isinstance(timing, list):
         timing = {'frames': timing}
-    # Bare frame lists index the whole sequence of frame names across deliveries.
     files = sorted({os.path.basename(f) for x in dirs for f in glob.glob(os.path.join(x, 'frames', '*.png'))})
     frames, durs = [], []
     for i, f in enumerate(timing['frames']):
@@ -126,7 +122,6 @@ def main(argv=None):
     states = {s: [n for n in v if n in have] for s, v in STATES.items()}
     states = {s: v for s, v in states.items() if v}
     reactions = {r: n for r, n in REACTIONS.items() if n in have}
-    # One-shots play once; a looping extra plays two whole passes, ending on its first frame.
     pool = [{'anim': n, 'ms': (2 if anims[n]['loop'] else 1) * sum(anims[n]['durs']), 'weight': 1}
             for n in IDLE_EXTRAS if n in have]
     wanted = []

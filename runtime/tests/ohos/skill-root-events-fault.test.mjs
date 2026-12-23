@@ -13,8 +13,6 @@ const { SkillRegistry } = await load('dsh-skill');
 const packageDir = join(prefix, 'node_modules/@deepseek-ai/dsh-skill-filesystem/lib');
 const localBoundary = new URL('./skill-root-events-fs-fixture.mjs', import.meta.url);
 const { boundary } = await import(localBoundary);
-// A private copy changes two fs import specifiers only. The real module body, all
-// other imports and native operations run unchanged; no builtin is patched.
 const moduleDirectory = await fs.mkdtemp(join(tmpdir(), 'dsh-skill-import-fixture-'));
 after(() => fs.rm(moduleDirectory, { recursive: true, force: true }));
 await fs.symlink(join(prefix, 'node_modules'), join(moduleDirectory, 'node_modules'), 'dir');
@@ -41,7 +39,6 @@ async function fixture(t, mode) {
   const directory = await fs.mkdtemp(join(tmpdir(), 'dsh-skill-root-events-fault-'));
   const anchor = join(directory, 'anchor'), root = join(anchor, 'missing', 'skills');
   await fs.mkdir(anchor);
-  // The owned directory itself may be watched after its child ancestor moves.
   boundary.reset(mode, directory);
   boundary.loopTarget = join(anchor, 'missing');
   const ctx = new Context();
@@ -192,8 +189,6 @@ test('closed old-inode events and errors cannot retire the new same-path ancesto
   await eventually(() => old.closed, Boolean, 'old inode closes');
   await delay(100);
   const current = boundary.records[1], changes = f.changes(), before = resources(f.directory);
-  // Explicit local delivery of stale native-handle callbacks; no kernel race
-  // or natural EIO is claimed by this controlled EventEmitter boundary.
   old.watcher.emit('change', 'rename', null);
   old.watcher.emit('error', Object.assign(new Error('late old inode failure'), { code: 'EIO' }));
   await delay(100);
@@ -210,8 +205,6 @@ for (const outcome of ['success', 'EIO']) test(`an old in-flight mode probe cann
   assert.equal((await f.catalog()).complete, true);
   const old = boundary.records[0];
   const gate = boundary.holdNextStat(f.root);
-  // This event starts while the handle is current; only its local stat await is
-  // delayed. A second real filesystem event must be free to replace the inode.
   old.watcher.emit('change', 'rename', null);
   await gate.entered;
   renameSync(f.anchor, join(f.directory, 'moved-anchor'));

@@ -8,10 +8,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart';
 
-// Public facade, real files and SQLite. Only the scheduling of genuine File
-// reads changes. No SQL fixture, production hook or provider call is needed.
-// The optional old-product probe changes waits/releases only, never assertions
-// or file contents. Its timeout is not a successful negative-control result.
 final _oldProductProbe = Platform.environment['DSH_T12_MAIN_IO_OLD_PRODUCT_PROBE'] == '1';
 const _deadline = Duration(seconds: 10);
 
@@ -53,13 +49,9 @@ void main() {
     final h = await _open();
     final before = (await h.engine.path(h.chatId)).map((message) => message.nodeId).toList();
     await h.reopen();
-    // reopen creates a fresh detail cache. No character/helper/watch lookup
-    // follows it; checking the original's existence cannot warm that cache.
     final character = '${h.root.path}/characters/${h.characterId}';
     expect(await File('$character/original.json').exists(), isTrue);
     final log = _eventLog();
-    // Admission first reads policy authority only; gate library.json -> card.json
-    // in metadata-only read while verifying original.json is never touched.
     final metadata = _ReadGate('metadata', log);
     final card = _ReadGate('card', log, skipReads: 1);
     final original = _ReadGate('original', log);
@@ -89,8 +81,6 @@ void main() {
           reason: 'The terminal cancelled event must not wait for the character metadata File future.',
         );
         expect(h.model.generated, 0);
-        // In the old-product probe the exact same close postcondition below is
-        // evaluated after close really returned, while both read gates stay held.
         if (_oldProductProbe) await close.checked.timeout(_deadline);
 
         await _expectReserved(h.root, log);
@@ -121,8 +111,6 @@ void main() {
     await h.engine.bindLorebooks(['first', 'second']);
     final before = (await h.engine.path(h.chatId)).map((message) => message.nodeId).toList();
     await h.reopen();
-    // Only the role card is warmed. No list/read/export of either book occurs
-    // after reopening, so both bindings must use their actual files.
     expect((await h.engine.character(h.characterId))!.id, h.characterId);
     final log = _eventLog();
     final first = _ReadGate('first-book', log);
@@ -148,9 +136,6 @@ void main() {
         expect(close.returned, isFalse, reason: log.join(' -> '));
         expect(second.reads, 0);
         first.release();
-        // The old implementation continues its abandoned _loadBooks loop. Once
-        // that forbidden read is observed, release it so the old queue snapshot
-        // cannot turn this admission failure into a mere close timeout.
         if (_oldProductProbe) {
           await second.entered.future.timeout(_deadline);
           second.release();
@@ -177,7 +162,6 @@ void main() {
     final archive = File('${work.path}/after-stop.zip');
     final character = '${h.root.path}/characters/${h.characterId}';
     final log = _eventLog();
-    // The preceding policy read does not load original.json or warm details.
     final metadata = _ReadGate('metadata', log);
     final card = _ReadGate('card', log, skipReads: 1);
     final original = _ReadGate('original', log);
@@ -202,8 +186,6 @@ void main() {
         await _cancelled(events, log);
         expect(metadata.finished.isCompleted, isFalse);
         expect(h.model.generated, 0);
-        // After the turn's terminal event, backup is accepted and waits for its
-        // previously admitted IO. It is not supposed to fail with backup_busy.
         final backup = _DrainReceipt<TavernBackupInfo>(h.engine.backup(archive.path), 'backup', [metadata, card], log);
         if (_oldProductProbe) await backup.checked.timeout(_deadline);
 
@@ -223,7 +205,6 @@ void main() {
         expect(await archive.exists(), isTrue);
         expect(await archive.length(), greaterThan(0));
         expect(h.model.generated, 0);
-        // Capture/compression finished and its admission barrier is released.
         expect((await h.engine.character(h.characterId))!.id, h.characterId);
       },
     );
@@ -254,8 +235,6 @@ Future<void> _cancelled(T24Events events, List<String> log) async {
   expect(failed.partial, isNull);
 }
 
-// Keep the original failing future available to its later await, while handling
-// its error immediately if a postcondition fails before the test releases IO.
 Future<T> _handled<T>(Future<T> future) {
   unawaited(future.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
   return future;
@@ -289,7 +268,6 @@ Future<void> _expectReserved(Directory root, List<String> log) async {
     log.add('root:reopen-rejected');
     return;
   }
-  // A failing old-product run must not leak the unexpectedly acquired owner.
   await unexpected.close();
   fail('The root was reopened before admitted main IO drained. ${log.join(' -> ')}');
 }
@@ -311,8 +289,6 @@ Future<void> _withGates(
 }) async {
   final parent = Zone.current;
   final gates = {for (final entry in paths.entries) File(entry.key).absolute.uri: entry.value};
-  // Backup canonicalizes its source directory; include existing-file aliases
-  // as well. Resolving a file path does not populate either engine cache.
   for (final entry in paths.entries) {
     final canonical = await File(entry.key).resolveSymbolicLinks();
     gates[File(canonical).absolute.uri] = entry.value;
@@ -333,8 +309,6 @@ Future<void> _withGates(
     for (final gate in gates.values) {
       gate.release();
     }
-    // Old close may already have returned. Explicitly drain the genuine File
-    // chain before the harness can delete its root, including negative runs.
     try {
       await drain();
     } finally {
@@ -352,10 +326,6 @@ Future<void> _drainCharacter(_ReadGate card, _ReadGate original) async {
 
 Future<void> _drainBooks(_ReadGate first, _ReadGate second) async {
   if (first.entered.isCompleted) await first.finished.future;
-  // Cleanup only: after the first real read, the abandoned old loop has only
-  // synchronous parsing/microtasks before constructing the second File. Drain
-  // those microtasks, then own its real pending exists/read if it was admitted.
-  // This event turn is never used as a success/negative-control oracle.
   await Future<void>(() {});
   if (second.constructed) await second.finished.future;
 }

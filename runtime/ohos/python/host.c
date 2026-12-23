@@ -1,4 +1,3 @@
-/* Node-owned CPython lane. All interpreter operations stay on one owner Worker. */
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <node_api.h>
@@ -87,7 +86,6 @@ static napi_value run(napi_env env, napi_callback_info info) {
   }
   PyObject *text = PyUnicode_FromStringAndSize(source, size); free(source);
   PyDict_SetItemString(globals, "_source", text); Py_DECREF(text);
-  /* Callback mode streams on this Node Worker; direct test mode captures text. */
   const char *bootstrap =
     "import sys, io, json, traceback\n"
     "_oldout, _olderr = sys.stdout, sys.stderr\n"
@@ -115,7 +113,6 @@ static napi_value run(napi_env env, napi_callback_info info) {
     "finally:\n"
     " sys.stdout, sys.stderr = _oldout, _olderr\n"
     "_result = json.dumps({'stdout': _out.getvalue(), 'stderr': _err.getvalue(), 'exitCode': _code & 255})\n";
-  // Load helpers before installing the deadline trace.
   PyObject *setup = PyRun_String("import sys, io, json, traceback", Py_file_input, globals, globals);
   Py_XDECREF(setup);
   PyObject *result = PyRun_String(bootstrap, Py_file_input, globals, globals);
@@ -139,7 +136,6 @@ static napi_value initialize(napi_env env, napi_callback_info info) {
   if (pthread_mutex_trylock(&lock)) { napi_throw_error(env, NULL, "Python busy"); return NULL; }
   if (saved) { pthread_mutex_unlock(&lock); napi_throw_error(env, "ERR_OHOS_PYTHON_INITIALIZED", "Python already initialized"); return NULL; }
 #ifdef DSH_PYTHON_SSL_CERT_DIR
-  /* OpenSSL reads the C environment, not the per-job Python environ dict. */
   if (setenv("SSL_CERT_DIR", DSH_PYTHON_SSL_CERT_DIR, 1)) {
     pthread_mutex_unlock(&lock);
     napi_throw_error(env, "ERR_OHOS_PYTHON_CERTIFICATES", "Cannot configure the system CA directory"); return NULL;

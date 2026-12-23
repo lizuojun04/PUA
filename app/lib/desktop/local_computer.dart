@@ -1,7 +1,3 @@
-// This computer's own agent host and gateway for the desktop app (docs/design/desktop.md):
-// installed and started from the files the app carries, with no shell, and followed through its
-// gateway.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,27 +22,21 @@ class LocalHostException implements Exception {
 
   final LocalHostFailure kind;
 
-  /// The Node version found for [LocalHostFailure.oldNode], else what the host printed.
   final String? detail;
 
   @override
   String toString() => 'LocalHostException(${kind.name}): $detail';
 }
 
-/// Where things are on this computer; tests give a temporary home.
 class LocalHostPlace {
   const LocalHostPlace({required this.home, this.bundledNode, this.dataRoot, this.environment = const {}});
 
-  /// Where `.pua` is.
   final Directory home;
 
-  /// The Node that ships with the app (`<exe dir>/data/node/node`), when it is there.
   final String? bundledNode;
 
-  /// Overrides `<home>/.pua/agents`, as `--data` does.
   final Directory? dataRoot;
 
-  /// Added to what the host's processes get; `HOME` and `USERPROFILE` always point at [home].
   final Map<String, String> environment;
 
   Directory get root => Directory('${home.path}/.pua');
@@ -55,8 +45,6 @@ class LocalHostPlace {
   static LocalHostPlace ofThisComputer() {
     final env = Platform.environment;
     final home = Directory((Platform.isLinux ? null : env['USERPROFILE']) ?? env['HOME'] ?? '.');
-    // An AppImage mount disappears on exit. Its launcher installs the host's
-    // Node at a stable path so background sessions and autostart can outlive it.
     if (Platform.isLinux) return LocalHostPlace(home: home, bundledNode: env['PUA_NODE_BIN']);
     final exe = File(Platform.resolvedExecutable).parent.path;
     final node = File('$exe/data/node/${Platform.isWindows ? 'node.exe' : 'node'}');
@@ -64,26 +52,21 @@ class LocalHostPlace {
   }
 }
 
-/// The agent host of this computer.
 class LocalHost {
   LocalHost({required this.place, required this.loadPackage, this.packageId, this.probeAttempts = 3});
 
   final LocalHostPlace place;
   final Future<AgentHostPackage> Function() loadPackage;
 
-  /// When set, lets [ensure] skip loading the bundled asset package once an equal or newer version is already installed.
   final String? packageId;
   final int probeAttempts;
   ({AgentHostPlace host, String program})? _started;
   String? _discoveredProgram;
 
-  /// The Node executable running this computer's host, if known.
   String? get program => _started?.program ?? _discoveredProgram ?? place.bundledNode;
 
   String _entry(AgentHostInstalled installed) => '${place.root.path}/host/versions/${installed.hash}/bin/pua.js';
 
-  /// A running host, installed and started first when there is none, and brought up to the
-  /// version this app carries (it takes over itself once no agent works).
   Future<AgentHostPlace> ensure() async {
     final (initialInstalled, running) = await (_installed(), _running()).wait;
     var installed = initialInstalled;
@@ -127,7 +110,6 @@ class LocalHost {
   Future<AgentHostInstalled?> _installed() async =>
       AgentHostInstalled.parse(await _read(File('${place.root.path}/host/state.json')));
 
-  /// `host.json` outlives a crash: the host counts only when it answers.
   Future<({AgentHostPlace host, String? program})?> _running() async {
     final raw = await _read(File('${place.data.path}/host.json'));
     final found = AgentHostPlace.parse(raw);
@@ -142,9 +124,7 @@ class LocalHost {
       if (json is Map && json['program'] is String && (json['program'] as String).isNotEmpty) {
         return json['program'] as String;
       }
-    } on FormatException {
-      // Ignore malformed host.json; AgentHostPlace.parse already validated the host entry.
-    }
+    } on FormatException catch (_) {}
     return null;
   }
 
@@ -156,7 +136,6 @@ class LocalHost {
           await connection.agentHostPing();
           return found;
         } on DshException catch (error) {
-          // Changing over (not there yet, or closing) is given a moment; anything else is no.
           final between = error is DshTransportException || error is DshHttpException && error.statusCode == 503;
           if (!between || attempt + 1 >= probeAttempts) return null;
           await Future<void>.delayed(const Duration(seconds: 1));
@@ -175,8 +154,6 @@ class LocalHost {
     }
   }
 
-  /// Unpacks [package] beside what is installed and lets it install itself. Nothing is deleted
-  /// here: the host tidies its own folder.
   Future<void> _install(String node, AgentHostPackage package) async {
     final name = 'incoming-${Random.secure().nextInt(1 << 32).toRadixString(16).padLeft(8, '0')}';
     final target = Directory('${place.root.path}/$name');
@@ -209,7 +186,6 @@ class LocalHost {
     return result.stdout as String;
   }
 
-  /// The Node that comes with the app, else `node` 22 or newer on PATH.
   Future<String> _findNode() async {
     await place.root.create(recursive: true);
     final candidates = [?place.bundledNode, 'node'];
@@ -234,13 +210,11 @@ class LocalHost {
   }
 }
 
-/// Calls [onState] for each gateway state [connection] watches (an SSE stream) until it ends.
 Future<void> watchGateway(
   DshConnection connection,
   void Function(GatewayState state) onState, {
   void Function(void Function() cancel)? onCancel,
 }) async {
-  // Disable gzip on SSE so servers/proxies flush each event immediately instead of buffering inside a compressor.
   final client = connection.newHttpClient()..autoUncompress = false;
   onCancel?.call(() => client.close(force: true));
   try {
@@ -275,7 +249,6 @@ final localHostProvider = Provider<LocalHost>(
   ),
 );
 
-/// How long to wait before looking for the host again after its watch ended.
 final localComputerRetryProvider = Provider<Duration>((ref) => const Duration(seconds: 2));
 
 class LocalComputerController extends ThisComputerController {
@@ -298,13 +271,10 @@ class LocalComputerController extends ThisComputerController {
     return const ThisComputer();
   }
 
-  /// The connection to the host that is up now, else null.
   DshConnection? get connection => _connection != null && _place != null ? _connection : null;
 
-  /// Which run of the host this is (it changes whenever the host comes up again, even on its old port), else null.
   String? get hostKey => _place == null ? null : '$_round/$_ups';
 
-  /// Where the host is, once it is up: for the link of this computer.
   Future<AgentHostPlace> place() {
     if (_place != null) return Future.value(_place);
     if (state.phase == ThisComputerPhase.failed) unawaited(retry());
@@ -335,7 +305,6 @@ class LocalComputerController extends ThisComputerController {
         _ups++;
         _placed?.complete(found);
         _placed = null;
-        // The SSE watch sends the current gateway state immediately as its first event.
         final epoch = _ups;
         await watchGateway(
           connection,
@@ -355,16 +324,13 @@ class LocalComputerController extends ThisComputerController {
         if (!announced) throw const HttpException('watch closed before initial state');
       } on Object catch (error) {
         if (!_current(round)) return;
-        // Before the first answer the person is told; after it the host may only be restarting.
         if (!announced) {
-          // Release the chat's pending open so ComputerLink can run its normal backoff.
           _placed?.completeError(const DshTransportException('Local Host startup failed'));
           _placed = null;
           state = ThisComputer(phase: ThisComputerPhase.failed, error: error);
           return;
         }
       }
-      // The host went away or the watch ended: look for it again, which starts it when it is gone.
       if (!_current(round)) return;
       _place = null;
       _connection?.close();
@@ -416,8 +382,6 @@ class LocalComputerController extends ThisComputerController {
 
 final localComputerProvider = NotifierProvider<LocalComputerController, ThisComputer>(LocalComputerController.new);
 
-/// What the desktop app puts over the providers so that this computer is a host of the app, and
-/// the one it starts on.
 List<Override> thisComputerOverrides() => [
   defaultHostProvider.overrideWithValue(HostRef.thisComputer),
   thisComputerProvider.overrideWith(LocalComputerController.new),

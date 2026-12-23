@@ -138,7 +138,7 @@ void main() {
     _access(state);
     expect(state.loading, isTrue);
     expect(state.capabilities, isNull);
-    expect(state.uploadsEnabled, isFalse); // Unknown, not a known disabled response.
+    expect(state.uploadsEnabled, isFalse);
   });
   _sample('accessAccountRestoring', accessAccountRestoring, (state) {
     _access(state);
@@ -222,7 +222,7 @@ void main() {
     expect(pet.titleZh, '月白');
     expect(pet.rightsConfirmed, isFalse);
     expect(companion.id, isEmpty);
-    expect(companion.titleZh, isEmpty); // No private companion nickname/persona copied.
+    expect(companion.titleZh, isEmpty);
     expect(companion.rightsConfirmed, isFalse);
     expect(() => state.values.clear(), throwsUnsupportedError);
   });

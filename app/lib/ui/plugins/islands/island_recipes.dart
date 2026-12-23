@@ -5,24 +5,15 @@ import 'package:flutter/foundation.dart';
 import '../../../plugins/seams/seat_models.dart';
 import 'island_handle.dart' show IslandTiming;
 
-/// How island.js pins the slot to the WebView (`assets/islands/island.css`).
 enum IslandStretch {
-  /// The slot's nearest scrolling ancestor (a settings page, a plugin page):
-  /// what sits around the slot in it is taken out of the layout.
   scroller,
 
-  /// The slot's single entry (a whole panel or tab body).
   child,
 
-  /// The box around the slot: every entry of a list slot, stacked.
   parent,
 
-  /// Left where it is (an overlay's entries position themselves).
   none,
 
-  /// Several slots ([IslandRecipe.slots]) at once: the nearest box holding
-  /// all of them, with everything between them taken out of the layout, so
-  /// their entries stack in page order.
   common;
 
   static IslandStretch? tryParse(Object? v) => switch (v) {
@@ -35,9 +26,6 @@ enum IslandStretch {
   };
 }
 
-/// How to reach a slot in DSH Web and how to show it: one entry of
-/// `assets/islands/recipes.json`. Selectors live in island.js and only use
-/// `data-slot`, roles, accessible names and the client's own data attributes.
 @immutable
 class IslandRecipe {
   const IslandRecipe({
@@ -53,33 +41,20 @@ class IslandRecipe {
 
   final Set<IslandForm> forms;
 
-  /// `settings`, `settings-general`, `settings-plugins`, `sidebar`,
-  /// `plugin`, `plugin-row`, `plugin-detail`, `panel`, `rightbar`,
-  /// `session-view`, `session` or `none`.
   final String open;
   final IslandStretch stretch;
   final double padX;
   final double padY;
 
-  /// The slot only exists inside a conversation.
   final bool session;
 
-  /// How long it may take to show before the seat falls back: `"ready"`
-  /// names one of [IslandTiming]'s limits (`view`, `sheet`); null:
-  /// [IslandTiming.ready].
   final Duration? ready;
 
-  /// The DSH slots an island of an app-side key shows together (the chat
-  /// page's 「插件」 sheet); null: just the key itself.
   final List<String>? slots;
 
-  /// The slots whose official entries the bridge masks.
   List<String> slotsFor(String key) => slots ?? [key];
 }
 
-/// `assets/islands/recipes.json`: the recipe per slot, the official ids the
-/// open bridge (`assets/web/dsh_web_open.js`) knows, and the names of the
-/// official controls island.js clicks on the way.
 @immutable
 class IslandRecipeBook {
   const IslandRecipeBook({
@@ -92,8 +67,6 @@ class IslandRecipeBook {
     this.slots = const {},
   });
 
-  /// Parses the book; entries it can't read are skipped (a newer app's
-  /// recipes on an older one degrade to "no island", never to an error).
   factory IslandRecipeBook.parse(String source) {
     final Object? json;
     try {
@@ -151,7 +124,6 @@ class IslandRecipeBook {
 
   final int version;
 
-  /// The DSH release the recipes were checked against.
   final String? release;
   final Map<String, List<String>> labels;
   final Set<String> officialSettings;
@@ -161,7 +133,6 @@ class IslandRecipeBook {
 
   IslandRecipe? recipeFor(String slot) => slots[slot];
 
-  /// This book with [extra] recipes on top (the PoC's test slots).
   IslandRecipeBook withSlots(Map<String, IslandRecipe> extra) => IslandRecipeBook(
     version: version,
     release: release,
@@ -172,16 +143,9 @@ class IslandRecipeBook {
     slots: {...slots, ...extra},
   );
 
-  /// Whether [spec] can be an island at all: a recipe for its slot and form,
-  /// and a conversation when the slot needs one. Probes need no recipe.
   bool supports(IslandSpec spec, {List<String> labels = const []}) =>
       spec.form == IslandForm.probe || targetFor(spec, labels: labels) != null;
 
-  /// What island.js's navigate() gets for [spec] (`{session?, web?, then?}`),
-  /// or null when there is no way there: no recipe, a form the slot doesn't
-  /// take, no conversation for a conversation slot, nothing to find a
-  /// third-party entry by. [labels] are the occupant's registered labels
-  /// (zh and en), used where the official client has no ids on screen.
   Map<String, Object?>? targetFor(IslandSpec spec, {List<String> labels = const []}) {
     if (spec.form == IslandForm.probe) return const {};
     final recipe = slots[spec.slot];
@@ -233,14 +197,9 @@ class IslandRecipeBook {
         return at(then: {'panel': names});
       case 'rightbar':
         if (officialRightbar.contains(cell)) return at(web: {'rightbar': cell});
-        // pua-bridge opens a tab by its id (the cell); labels are the
-        // fallback on hosts without it.
         if (cell.isEmpty) return null;
         return at(then: {'rightbar': names});
       case 'session-view':
-        // A view has no id on screen: island.js finds its tab (or its row
-        // under 「更多会话视图」) by name, then confirms by the id: the one
-        // the client stores for the conversation once it is picked.
         if (cell.isEmpty || names.isEmpty) return null;
         return at(
           then: {

@@ -1,5 +1,3 @@
-/* Test-only private-state setup. The product translation unit stays exact;
- * clock and select are declared boundaries. This adds no production API. */
 #include "temu.c"
 static int probe_not_stopping(void *p) { (void)p; return 0; }
 void probe_begin_wake(int fd)

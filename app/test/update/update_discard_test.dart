@@ -37,7 +37,6 @@ Future<T> _withDiscardDeadline<T>(List<_Deadline> timers, Future<T> Function() a
   ),
 );
 
-/// A transparent observer around the actual response subscription.
 class _ObservedSubscription implements StreamSubscription<List<int>> {
   _ObservedSubscription(this.inner);
   final StreamSubscription<List<int>> inner;
@@ -171,7 +170,6 @@ void main() {
         await discarding;
         expect(cancelRequested, isTrue);
         expect(cancellation.isCompleted, isFalse, reason: 'a producer cleanup future is not another wait budget');
-        // A finite producer cleanup can itself fail; discard must have owned it.
         final cleanup = cancellation.future.then<void>((_) {}, onError: (Object _) {});
         cancellation.completeError(StateError('controlled cancellation cleanup failure'));
         await cleanup;

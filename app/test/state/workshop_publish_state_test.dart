@@ -15,9 +15,6 @@ import '../workshop/support.dart' show FakeWorkshopHttp, workshopCaps, workshopJ
 import 'workshop_auth_test_support.dart';
 import 'workshop_publish_test_support.dart';
 
-/// Auth and archive preparation use the existing memory harness. The mutation
-/// itself runs the real Client preflight, HTTP boundary and response parser.
-/// The fake transport records the exact request method; no socket/file opens.
 class _PreflightPublishClient extends PublishClient {
   _PreflightPublishClient(super.events) {
     transport = FakeWorkshopHttp((method, url, headers, body) {
@@ -801,8 +798,6 @@ void main() {
       await authSignal(entered, pending);
       h.account.emit(authSignedIn(credential: const WorkshopAccountCredential('TEST_ONLY_KEY_B'), userId: 43));
       await authReady(h.container);
-      // Do not read publisher state before the old completion. _current must
-      // flush the pending session rebuild instead of trusting ref.mounted.
       release.complete();
       await pending;
       expect(h.state.session, isNot(same(oldSession)));
@@ -968,8 +963,6 @@ void main() {
       expect(h.state.working, isFalse);
       expect(h.client.creates, isEmpty);
       expect(h.preferences.ids, isEmpty);
-      // Invalidation/edit cleanup proves the failed submission released its
-      // borrow as well as the visible busy flag.
       h.controller.setInput(h.state.input.copyWith(author: 'After failure'));
       await h.controller.prepare();
       expect(h.drafts.probes.first.cleanups, 1);

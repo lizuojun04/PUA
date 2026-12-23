@@ -1,9 +1,3 @@
-// Goldens of the terminal page (light + dark): a live shell with the key row,
-// several tabs with an ended one selected, the selection bar, a lost
-// terminal, and a connection without terminals.
-//
-//   flutter test --update-goldens test/terminal
-
 import 'package:dsh_app/ui/terminal/terminal_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +12,6 @@ void main() {
 
   late FakeTerminalBackend backend;
 
-  // A fresh conversation: the page starts one shell at the phone's size.
   goldenBoth(
     'terminal_live',
     () => const TerminalPage(sessionId: 's1'),
@@ -29,7 +22,6 @@ void main() {
     before: settleTerminal,
   );
 
-  // Ctrl armed for the next key, Alt locked: pills behind the labels.
   goldenBoth(
     'terminal_modifiers',
     () => const TerminalPage(sessionId: 's1'),

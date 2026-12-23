@@ -1,4 +1,3 @@
-// Helpers for the local rehearsal only. No production request path imports this.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -14,7 +13,6 @@ export const COMPANION_ID = 'workshop-local-companion';
 export const DART_TEST = 'local Worker catalog installs and uninstalls through the real Dart stack';
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const ACCOUNT_ORIGIN = 'https://github.com';
-// Synthetic OAuth App id: shows the configured var reaching capabilities; no GitHub app exists.
 export const REHEARSAL_CLIENT_ID = 'Iv1.local_rehearsal';
 export const REHEARSAL_PREVIEW = { schema: 1, sources: ['pet-idle', 'companion-preview', 'theme-preview'], format: 'png',
   maxWidth: 512, maxHeight: 512, maxPixels: 262144, maxBytes: 2097152 };
@@ -31,7 +29,6 @@ export function previewDescriptor(value, meta) {
     value.width * value.height <= REHEARSAL_PREVIEW.maxPixels &&
     value.path === `/market/workshop/${meta.kind}/${meta.id}/${meta.version}/${meta.sha256}/preview/${value.sha256}.png`,
   'preview_descriptor_mismatch');
-  // Canonical field order makes later equality independent of JSON key order.
   return { path: value.path, sha256: value.sha256, size: value.size, width: value.width, height: value.height };
 }
 
@@ -57,8 +54,6 @@ export function loopbackOrigin(value) {
 
 export function localConfig(worker, original, githubApi, { uploads = true, companion = true, port }) {
   loopbackOrigin(githubApi);
-  // Copy only bindings used by the real entry point. No account, route,
-  // cron, remote resource, analytics destination, or production URL is copied.
   return {
     name: 'workshop-local-rehearsal', main: resolve(worker, 'src/index.ts'),
     compatibility_date: original.compatibility_date, compatibility_flags: original.compatibility_flags,
@@ -67,8 +62,6 @@ export function localConfig(worker, original, githubApi, { uploads = true, compa
     r2_buckets: original.r2_buckets.map(({ binding }) => ({ binding, bucket_name: `local-${binding.toLowerCase()}`, remote: false })),
     kv_namespaces: original.kv_namespaces.map(({ binding }) => ({ binding, id: '0'.repeat(32), remote: false })),
     durable_objects: original.durable_objects, migrations: original.migrations,
-    // The production burst is 5/minute. This protocol rehearsal is not a
-    // rate-limit test; the unchanged per-owner create quota still applies.
     ratelimits: original.ratelimits.map(limit => ({ ...limit, simple: { ...limit.simple, limit: 1000 } })),
     vars: { PET_MARKET_ENABLED: '0', WORKSHOP_GITHUB_API_URL: githubApi, WORKSHOP_GITHUB_CLIENT_ID: REHEARSAL_CLIENT_ID,
       WORKSHOP_UPLOAD_ENABLED: uploads ? '1' : '0', WORKSHOP_COMPANION_ENABLED: companion ? '1' : '0',
@@ -90,9 +83,6 @@ export function localEnvironment(parent, extra = {}) {
     CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false', FLUTTER_SUPPRESS_ANALYTICS: 'true', ...extra };
 }
 
-// Assemble complete lines before redaction: a key split across data events
-// must never be printed as two harmless-looking fragments. Discard oversized
-// lines whole instead of truncating through an unknown part of a secret.
 export function diagnosticLines(secrets, onLine = () => {}) {
   let pending = '', discarding = false;
   const tail = [];
@@ -139,8 +129,6 @@ export function dartResultObserver() {
   };
 }
 
-// Called only after stopping this run's child processes. Windows can retain a
-// just-closed SQLite file briefly; six attempts add at most 3s of backoff.
 export async function removeTemporaryStorage(directory, { remove = rm, wait = delay } = {}) {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -153,9 +141,6 @@ export async function removeTemporaryStorage(directory, { remove = rm, wait = de
   }
 }
 
-/// The Worker sources use parameter properties, which plain type stripping
-/// rejects, so the transform mode is needed. A Node without it is named as
-/// such instead of failing on the first fixture.
 function stripTransform(code) {
   try {
     return stripTypeScriptTypes(code, { mode: 'transform' });
@@ -166,8 +151,6 @@ function stripTransform(code) {
 }
 
 export async function rehearsalFixtures(worker) {
-  // Only resolve/strip the repository's local TS fixture graph. This does not
-  // replace fetch, Worker auth, R2, or an API response.
   const root = resolve(worker) + sep;
   const inRoot = url => url.startsWith('file:') && fileURLToPath(url).startsWith(root);
   const hooks = registerHooks({

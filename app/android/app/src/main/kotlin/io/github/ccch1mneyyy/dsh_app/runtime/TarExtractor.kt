@@ -12,13 +12,6 @@ import java.nio.channels.FileChannel
 import java.util.zip.GZIPInputStream
 import org.tukaani.xz.XZInputStream
 
-/**
- * Streaming tar extractor for the rootfs bundle (.tar.gz / .tar.xz / .tar).
- *
- * Handles ustar, GNU long names ('L'/'K') and pax headers ('x'); restores modes and
- * symlinks; turns hardlinks into copies (no hardlinks across app storage needed).
- * Device nodes and FIFOs are skipped: proot binds the host /dev instead.
- */
 class TarExtractor(
     private val root: File,
     private val cleanTarget: Boolean = false,
@@ -50,10 +43,8 @@ class TarExtractor(
     private val effectiveCleanTarget: Boolean = cleanTarget && (root.list()?.isEmpty() == true)
     private val deferredDirModes = ArrayList<Pair<File, Int>>()
     private val copyBuffer = ByteArray(1 shl 16)
-    // Maps parent path -> verified canonical parent path under rootCanonical; cleared on symlink creation.
     private val verifiedDirs = HashMap<String, String>()
     private val createdDirs = HashSet<String>()
-    // Canonical target keys already populated in an empty target; avoids ~30k ENOENT Os.lstat throws.
     private val seenTargets = HashSet<String>()
 
     private data class Resolved(val file: File, val canonicalKey: String)
@@ -69,15 +60,11 @@ class TarExtractor(
     }
 
     fun extractDecoded(decoded: InputStream) {
-        // ParallelXZInputStream already copies directly from its decoded block array; avoid double buffering.
         val stream = if (decoded is ParallelXZInputStream) decoded else decoded.buffered(1 shl 16)
         stream.use {
             readArchive(it)
-            // Consume the tar's trailing padding so the whole compressed asset is read
-            // (callers may be hashing the raw stream).
             while (it.read(copyBuffer) >= 0) {}
         }
-        // Directory modes last, so read-only directories can still be populated.
         for ((dir, mode) in deferredDirModes.asReversed()) chmod(dir, mode)
     }
 
@@ -121,12 +108,11 @@ class TarExtractor(
             when (type) {
                 '5' -> {
                     ensureDir(target)
-                    deferredDirModes += target to (if (mode == 0) 0x1ED else mode) // 0755
+                    deferredDirModes += target to (if (mode == 0) 0x1ED else mode)
                 }
                 '2' -> {
                     ensureDir(target.parentFile)
                     deleteIfExists(resolved)
-                    // Any new symlink can redirect later lookups; force canonicalPath re-verification.
                     verifiedDirs.clear()
                     createdDirs.clear()
                     Os.symlink(link, target.path)
@@ -145,17 +131,16 @@ class TarExtractor(
                     deleteIfExists(resolved)
                     FileOutputStream(target).use { out -> copyExactly(input, out, size) }
                     skip(input, padded(size) - size)
-                    chmod(target, if (mode == 0) 0x1A4 else mode) // 0644
+                    chmod(target, if (mode == 0) 0x1A4 else mode)
                     size = 0
                     continue
                 }
-                else -> Unit // '3' char dev, '4' block dev, '6' FIFO: skipped
+                else -> Unit
             }
             skip(input, padded(size))
         }
     }
 
-    /** Maps an archive path to a file under [root]; rejects paths escaping it. */
     private fun resolve(name: String): Resolved? {
         val clean = name.trimStart('/').removePrefix("./").trimEnd('/')
         if (clean.isEmpty() || clean == ".") return null
@@ -199,7 +184,6 @@ class TarExtractor(
             Os.lstat(file.path)
             if (file.isDirectory && !isSymlink(file)) file.deleteRecursively() else file.delete()
         } catch (_: Exception) {
-            // does not exist
         }
     }
 
@@ -230,7 +214,7 @@ class TarExtractor(
     }
 
     private fun parseNumber(h: ByteArray, off: Int, len: Int): Long {
-        if (h[off].toInt() and 0x80 != 0) { // GNU base-256
+        if (h[off].toInt() and 0x80 != 0) {
             var v = (h[off].toLong() and 0x7F)
             for (i in off + 1 until off + len) v = (v shl 8) or (h[i].toLong() and 0xFF)
             return v
@@ -247,7 +231,7 @@ class TarExtractor(
             var sp = i
             while (sp < bytes.size && bytes[sp] != ' '.code.toByte()) sp++
             val len = String(bytes, i, sp - i, Charsets.US_ASCII).toIntOrNull() ?: break
-            val record = String(bytes, sp + 1, len - (sp - i) - 2, Charsets.UTF_8) // minus trailing \n
+            val record = String(bytes, sp + 1, len - (sp - i) - 2, Charsets.UTF_8)
             val eq = record.indexOf('=')
             if (eq > 0) out[record.substring(0, eq)] = record.substring(eq + 1)
             i += len
@@ -264,7 +248,6 @@ class TarExtractor(
         return String(buf, 0, end, Charsets.UTF_8)
     }
 
-    /** Writes [size] bytes; file-aligned 4 KiB runs of zeros (the blanked DWARF in node and ORT) become holes. */
     private fun copyExactly(input: InputStream, out: FileOutputStream, size: Long) {
         val buf = copyBuffer
         var channel: FileChannel? = null
@@ -293,7 +276,7 @@ class TarExtractor(
         }
         if (trailingHole) {
             val ch = channel!!
-            if (ch.size() < size) ch.write(ByteBuffer.wrap(ByteArray(1)), size - 1) // trailing hole
+            if (ch.size() < size) ch.write(ByteBuffer.wrap(ByteArray(1)), size - 1)
         }
     }
 

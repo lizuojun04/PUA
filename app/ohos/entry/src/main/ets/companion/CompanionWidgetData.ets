@@ -48,7 +48,6 @@ export function widgetPatch(raw: Object | null | undefined): Map<string, WidgetV
     const text: boolean = TEXT_KEYS.includes(key);
     if (!text && !NUMBER_KEYS.includes(key)) return;
     if (value === null) { result.set(key, null); return; }
-    // Android ignores booleans/objects. The nine production keys have fixed types.
     if (typeof value !== 'string' && typeof value !== 'number') return;
     if (text && typeof value === 'string' && value.length <= 4096) result.set(key, value);
     else if (!text && typeof value === 'number' && Number.isSafeInteger(Math.trunc(value))) {

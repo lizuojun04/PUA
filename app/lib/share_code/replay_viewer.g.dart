@@ -11,14 +11,10 @@ const replayViewerPage = r'''<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CUdQE7FdmrPbWRpImwwgrGvG0DDuuKAV0Ws46iNbzpE='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SlZAZBDPxcXrxWY/edyb5H1c8FEL1YOnpz9UCFRDn3o='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <title>__DSHGO_TITLE__</title>
-<style>/* pua conversation viewer (viewer.js). Shared by the landing page and the
-   self-contained page the app exports (app/tool/make_replay_viewer.py inlines
-   it). Colours follow the app's default theme (雾蓝), light and dark. */
-
-.dv {
+<style>.dv {
   --dv-bg-top: #ebf1fe;
   --dv-bg-bottom: #f6f7fc;
   --dv-ink: #1e232e;
@@ -41,7 +37,6 @@ const replayViewerPage = r'''<!doctype html>
   --dv-warning: #936123;
   --dv-shadow: 0 8px 24px rgba(11, 21, 45, 0.08), 0 1px 3px rgba(11, 21, 45, 0.05);
   --dv-hl-k: #8e3e9e; --dv-hl-s: #2f7a4b; --dv-hl-c: #8a8f9a; --dv-hl-n: #9a5b13; --dv-hl-t: #2f5fb3; --dv-hl-f: #315aa8;
-  /* Tool tones: terminal, read, edit, search, web, agent, plan, neutral. */
   --dv-t0: #e6eaf2; --dv-o0: #343d51;
   --dv-t1: #daecff; --dv-o1: #173f65;
   --dv-t2: #fae6cd; --dv-o2: #543600;
@@ -92,12 +87,10 @@ const replayViewerPage = r'''<!doctype html>
 .dv-page { margin: 0; min-height: 100vh; background: linear-gradient(180deg, var(--dv-bg-top), var(--dv-bg-bottom)) fixed; }
 .dv *, .dv *::before, .dv *::after { box-sizing: border-box; }
 .dv { min-height: 100vh; display: flex; flex-direction: column; background: linear-gradient(180deg, var(--dv-bg-top), var(--dv-bg-bottom)); }
-/* Reset at zero specificity, so the component classes below win. */
 .dv :where(button) { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dv button:focus-visible, .dv a:focus-visible, .dv input:focus-visible { outline: 2px solid var(--dv-primary); outline-offset: 2px; }
 .dv [hidden] { display: none !important; }
 
-/* ── Top bar: title, then the transport capsule ─────────────────────────── */
 .dv-bar {
   position: sticky; top: 0; z-index: 5;
   padding: max(12px, env(safe-area-inset-top)) 12px 10px;
@@ -130,7 +123,6 @@ const replayViewerPage = r'''<!doctype html>
 .dv-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--dv-primary); border: 2px solid var(--dv-solid); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
 .dv-seek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--dv-primary); border: 2px solid var(--dv-solid); }
 
-/* ── The conversation ───────────────────────────────────────────────────── */
 .dv-list { flex: 1; width: 100%; max-width: 752px; margin: 0 auto; padding: 8px 16px 24px; }
 .dv-row { margin-top: 8px; animation: dv-in 0.24s ease-out both; }
 .dv-row.dv-quiet { animation: none; }
@@ -152,7 +144,6 @@ const replayViewerPage = r'''<!doctype html>
 .dv-file span:last-child { color: var(--dv-ink-3); }
 .dv-source { font-size: 12px; color: var(--dv-ink-3); }
 
-/* Replies: full-width Markdown, no frame. */
 .dv-md { overflow-wrap: anywhere; }
 .dv-md > :first-child { margin-top: 0; }
 .dv-md > :last-child { margin-bottom: 0; }
@@ -184,7 +175,6 @@ const replayViewerPage = r'''<!doctype html>
 .dv-cut { margin-top: 8px; font-size: 13px; color: var(--dv-danger); }
 .dv-foot-note { margin-top: 4px; font-size: 12px; color: var(--dv-ink-3); font-variant-numeric: tabular-nums; }
 
-/* Process lines: thinking, tools, the folded turn. */
 .dv-line { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 0; font-size: 14px; color: var(--dv-ink-2); cursor: pointer; user-select: none; }
 .dv-line .dv-label { flex: none; }
 .dv-line .dv-detail { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dv-ink-3); }
@@ -207,7 +197,6 @@ const replayViewerPage = r'''<!doctype html>
 .dv-cmd span { color: var(--dv-ink-3); font-family: inherit; }
 .dv-fold-ok { flex: none; width: 16px; height: 16px; fill: var(--dv-success); }
 
-/* ── Dock: todo list and goal, above the bottom actions ─────────────────── */
 .dv-bottom { position: sticky; bottom: 0; z-index: 4; padding: 12px 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(0deg, var(--dv-bg-bottom) 70%, transparent); }
 .dv-bottom-inner { max-width: 744px; margin: 0 auto; display: grid; gap: 8px; }
 .dv-dock { border-radius: 20px; background: var(--dv-glass); box-shadow: var(--dv-shadow); border: 0.5px solid var(--dv-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); overflow: hidden; }
@@ -224,11 +213,9 @@ const replayViewerPage = r'''<!doctype html>
 .dv-btn.dv-primary { background: var(--dv-primary); color: var(--dv-on-primary); }
 .dv-btn.dv-secondary { color: var(--dv-ink); background: var(--dv-glass); border: 0.5px solid var(--dv-line); box-shadow: var(--dv-shadow); }
 
-/* Picture viewer. */
 .dv-lightbox { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(0, 0, 0, 0.86); padding: 16px; cursor: zoom-out; }
 .dv-lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; }
 
-/* Opener (landing page without a link): pick or drop a file. */
 .dv-open-card { width: calc(100% - 32px); max-width: 440px; margin: 15vh auto 0; padding: 32px 20px 24px; border-radius: 28px; background: var(--dv-solid); box-shadow: var(--dv-shadow); border: 0.5px solid var(--dv-line); text-align: center; }
 .dv-open-card h1 { font-size: 21px; margin: 0 0 6px; font-weight: 600; }
 .dv-open-card p { margin: 0 0 20px; color: var(--dv-ink-3); font-size: 14px; }
@@ -244,25 +231,10 @@ const replayViewerPage = r'''<!doctype html>
 <body class="dv-page">
 <div id="dv-root"></div>
 <script type="application/json" id="dshgo-data">__DSHGO_DATA__</script>
-<script>// pua conversation viewer (docs/design/sharing.md). One source,
-// three ways a conversation arrives ([boot]):
-//
-//   - a `.dshgo` file picked or dropped on the landing page (site/share/);
-//   - the app's 「导出为网页」: this script inlined into one self-contained
-//     page with the file in it (app/tool/make_replay_viewer.py →
-//     app/lib/share_code/replay_viewer.g.dart);
-//   - a hosted link `https://<host>/c/<id>#k=<key>`: the page fetches
-//     `/api/v1/c/<id>` and decrypts it here with the key after `#`, which the
-//     browser never sends (AES-256-GCM, `DSG1` + IV + ciphertext, gzip inside).
-//
-// Reads a conversation share code (deflate-raw + SHA-256 checksum, the same
-// format as app/lib/share_code/share_codec.dart), checks the pictures against
-// their names, then renders and replays it. Nothing is uploaded or stored;
-// data only ever reaches the page as text nodes and data: URLs.
+<script>//   - a hosted link `https://<host>/c/<id>#k=<key>`: the page fetches
 'use strict';
 
 (function (root) {
-  // A non-browser runtime may expose a default navigator; keep tests in Chinese.
   var browserLanguage = typeof document !== 'undefined' && typeof navigator !== 'undefined' ? navigator.language || '' : '';
   var lang = !browserLanguage || /^zh/i.test(browserLanguage) ? 'zh' : 'en';
   if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
@@ -422,7 +394,6 @@ const replayViewerPage = r'''<!doctype html>
   var MAX_TOOL_TEXT = 64000;
   var IMAGE_TYPES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'image/gif': 1 };
 
-  // ── Decoding ───────────────────────────────────────────────────────────
 
   function b64urlToBytes(s) {
     if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new Error('format');
@@ -473,9 +444,6 @@ const replayViewerPage = r'''<!doctype html>
 
   async function sha256(bytes) { return new Uint8Array(await root.crypto.subtle.digest('SHA-256', bytes)); }
 
-  /** The checked JSON object inside `<data>.<sum>`. Without SubtleCrypto
-   *  (an old browser, a page opened from disk somewhere strict) the checksum
-   *  can't be checked; [opts.trust] accepts the body then. */
   async function decodeCode(code, opts) {
     opts = opts || {};
     if (typeof DecompressionStream === 'undefined') throw new Error('browser');
@@ -494,7 +462,6 @@ const replayViewerPage = r'''<!doctype html>
     return json;
   }
 
-  /** A `.dshgo` file's text (or a bare code): {code, kind, name, assets}. */
   function readEnvelope(text) {
     var t = String(text).trim();
     if (t.charAt(0) !== '{') return { code: t, assets: null };
@@ -511,7 +478,6 @@ const replayViewerPage = r'''<!doctype html>
 
   function num(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v) : null; }
 
-  // Keep the UTF-16 budget without cutting a valid surrogate pair.
   function textPrefix(v, end) {
     var last = v.charCodeAt(end - 1);
     var next = v.charCodeAt(end);
@@ -569,7 +535,6 @@ const replayViewerPage = r'''<!doctype html>
     }
   }
 
-  /** Validates a decoded conversation body (as ConversationShare.fromJson). */
   function readConversation(json) {
     if (typeof json.v !== 'number' || json.v < 1) throw new Error('format');
     if (json.v > BODY_VERSION) throw new Error('newer');
@@ -593,8 +558,6 @@ const replayViewerPage = r'''<!doctype html>
     };
   }
 
-  /** Pictures from `assets` that the conversation uses and whose bytes match
-   *  their names, as data: URLs. */
   async function readAssets(raw, conv, opts) {
     var out = {};
     if (!raw) return out;
@@ -617,7 +580,6 @@ const replayViewerPage = r'''<!doctype html>
     return out;
   }
 
-  /** A conversation from a `.dshgo` file's text (or a bare code). */
   async function openFile(text, opts) {
     var env = readEnvelope(text);
     var json = await decodeCode(env.code, opts);
@@ -626,12 +588,9 @@ const replayViewerPage = r'''<!doctype html>
   }
 
 
-  // ── Hosted links ──────────────────────────────────────────────────────
 
-  var MAGIC = [0x44, 0x53, 0x47, 0x31]; // "DSG1"
+  var MAGIC = [0x44, 0x53, 0x47, 0x31];
 
-  /** The `.dshgo` text inside a hosted blob: `DSG1` + 12-byte IV + AES-GCM
-   *  ciphertext (tag included) of the gzipped file. */
   async function decryptHosted(buffer, keyText) {
     var bytes = new Uint8Array(buffer);
     if (bytes.length < 4 + 12 + 16) throw new Error('format');
@@ -656,7 +615,6 @@ const replayViewerPage = r'''<!doctype html>
     return text;
   }
 
-  /** Fetches and opens a hosted conversation. */
   async function openHosted(id, keyText, fetchImpl) {
     var res;
     try {
@@ -676,7 +634,6 @@ const replayViewerPage = r'''<!doctype html>
     return opened;
   }
 
-  // ── Replay pacing (app/lib/ui/replay/replay_timeline.dart) ──────────────
 
   var PACE = {
     gapKnee: 500, gapRate: 0.2, maxGap: 1600, maxGapBeforePrompt: 900,
@@ -726,7 +683,6 @@ const replayViewerPage = r'''<!doctype html>
     return [0, 0];
   }
 
-  /** {beats: [{start, think, end}], turnEnds: {index: time}, duration}. */
   function timeline(entries) {
     var beats = [];
     var lastEndOrig = 0, lastEndV = 0, prevStartOrig = 0, prevStartV = 0;
@@ -764,7 +720,6 @@ const replayViewerPage = r'''<!doctype html>
     return { beats: beats, turnEnds: turnEnds, duration: duration };
   }
 
-  // ── DOM helpers ────────────────────────────────────────────────────────
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -805,13 +760,10 @@ const replayViewerPage = r'''<!doctype html>
     return svg;
   }
 
-  // ── Markdown (a safe subset; streaming-tolerant) ─────────────────────────
 
   var SAFE_URL = /^(https?:|mailto:)/i;
 
   function inline(text, parent) {
-    // Code spans first, then emphasis / links in the rest.
-    // Avoid lookbehind so older browsers can reach the compatibility message.
     var re = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|\*([^*\s][^*\n]*?)\*|(?:^|[\s(])_([^_\s][^_\n]*?)_(?=$|[\s).,!?;:])|\[([^\]\n]+)\]\(([^()\s]+)(?:\s+"[^"]*")?\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|\$([^$\n]+)\$/g;
     var at = 0;
     var m;
@@ -890,7 +842,6 @@ const replayViewerPage = r'''<!doctype html>
   }
 
   function list(lines, parent) {
-    // lines: [{indent, ordered, text, start}]
     var stack = [];
     lines.forEach(function (item) {
       while (stack.length && item.indent < stack[stack.length - 1].indent) stack.pop();
@@ -917,13 +868,12 @@ const replayViewerPage = r'''<!doctype html>
     var width = 0;
     for (var i = 0; i < line.length; i++) {
       if (line.charAt(i) === ' ') width++;
-      else if (line.charAt(i) === '\t') width += 4 - width % 4; // tab stops
+      else if (line.charAt(i) === '\t') width += 4 - width % 4;
       else break;
     }
     return width;
   }
 
-  /** What closes the code fence [line] opens (marker, length and indentation), or null. */
   function fenceCloser(line) {
     var fence = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
     if (!fence || (fence[1].charAt(0) === '`' && line.indexOf('`', fence[0].length) !== -1)) return null;
@@ -932,7 +882,6 @@ const replayViewerPage = r'''<!doctype html>
     return function (candidate) { return closing.test(candidate.trim()) && indentWidth(candidate) <= maxIndent; };
   }
 
-  /** A heading's text without its closing run of #s, which needs a space before it. */
   function headingText(s) {
     var t = s.trim(), k = t.length;
     while (k && t.charAt(k - 1) === '#') k--;
@@ -1024,14 +973,13 @@ const replayViewerPage = r'''<!doctype html>
     flush();
   }
 
-  /** Text cut mid-stream, closed for display: an open code span or bold. */
   function repairStream(text) {
     var lines = text.split('\n');
     var closing = null;
     lines.forEach(function (l) {
       if (closing) { if (closing(l)) closing = null; } else closing = fenceCloser(l);
     });
-    if (closing) return text; // inside a code block: shown as code already
+    if (closing) return text;
     var last = lines[lines.length - 1];
     var ticks = (last.match(/`/g) || []).length;
     if (ticks % 2) last += '`';
@@ -1041,11 +989,8 @@ const replayViewerPage = r'''<!doctype html>
     return lines.join('\n');
   }
 
-  /** The streaming caret at the end of the last text, however deep. */
   function caret(root) {
     var node = root;
-    // Down through blocks only (the text after a bold run belongs to its
-    // paragraph, not to the run).
     while (node.lastElementChild && /^(P|LI|OL|UL|BLOCKQUOTE|H[1-6]|DIV)$/.test(node.lastElementChild.tagName)) {
       node = node.lastElementChild;
     }
@@ -1053,7 +998,6 @@ const replayViewerPage = r'''<!doctype html>
     node.appendChild(el('span', 'dv-caret'));
   }
 
-  // ── Code highlighting (keywords, strings, comments, numbers) ─────────────
 
   var KW = {
     js: 'async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new of return static super switch this throw try typeof var void while with yield interface type enum implements private public protected readonly as',
@@ -1142,7 +1086,6 @@ const replayViewerPage = r'''<!doctype html>
     return wrap;
   }
 
-  // ── Formatting ───────────────────────────────────────────────────────────
 
   var TONES = {
     bash: 0, pwsh: 0, job_output: 0, job_list: 0, job_kill: 0,
@@ -1198,12 +1141,7 @@ const replayViewerPage = r'''<!doctype html>
     return id.replace(/^deepseek-/i, 'DeepSeek-').replace(/-v(\d)/i, '-V$1').replace(/-pro$/i, '-Pro').replace(/-flash$/i, '-Flash');
   }
 
-  // ── The viewer ───────────────────────────────────────────────────────────
 
-  /**
-   * Mounts a conversation into [host]. opts: {assets, appLink, download,
-   * autoplay (default true)}. Returns {play, pause, seek, showAll, destroy}.
-   */
   function mount(host, conv, opts) {
     opts = opts || {};
     var assets = opts.assets || {};
@@ -1211,7 +1149,6 @@ const replayViewerPage = r'''<!doctype html>
     var plan = timeline(entries);
     var duration = plan.duration;
 
-    // Turn index of every entry (-1 before the first turn); a turn's parts.
     var turnOf = [];
     var current = -1;
     entries.forEach(function (e, i) { if (e.type === 'turn') current = i; turnOf.push(current); });
@@ -1286,7 +1223,6 @@ const replayViewerPage = r'''<!doctype html>
       actions.appendChild(dl);
     }
     if (opts.fileText) {
-      // The file itself, for replaying (and going on) in the app.
       var save = el('button', 'dv-btn dv-secondary', tr('saveChat'));
       save.type = 'button';
       save.addEventListener('click', function () {
@@ -1306,7 +1242,6 @@ const replayViewerPage = r'''<!doctype html>
     page.appendChild(bottom);
     host.appendChild(page);
 
-    // ── State ──
     var now = 0;
     var speed = 1;
     var playing = false;
@@ -1314,9 +1249,9 @@ const replayViewerPage = r'''<!doctype html>
     var raf = 0;
     var lastTick = 0;
     var follow = true;
-    var rows = {};       // key → {el, sig}
-    var openKeys = {};   // keys the reader opened
-    var closedKeys = {}; // keys the reader closed (live groups)
+    var rows = {};
+    var openKeys = {};
+    var closedKeys = {};
     var todoOpen = false;
     var animate = false;
 
@@ -1338,7 +1273,6 @@ const replayViewerPage = r'''<!doctype html>
       return end != null && now >= end;
     }
 
-    // ── Rows ──
     function bubbleRow(e) {
       var row = el('div', 'dv-row dv-user');
       if (e.source && e.source !== 'user') row.appendChild(el('div', 'dv-source', e.source === 'goal' ? tr('goalResume') : e.source === 'schedule' ? tr('schedule') : tr('auto')));
@@ -1518,7 +1452,6 @@ const replayViewerPage = r'''<!doctype html>
       return row;
     }
 
-    // What the list shows at `now`: [{key, sig, build}].
     function model() {
       var out = [];
       var n = 0;
@@ -1527,7 +1460,6 @@ const replayViewerPage = r'''<!doctype html>
       while (i < n) {
         var e = entries[i];
         if (e.type === 'turn') {
-          // The turn's parts up to the next turn (or what has appeared).
           var j = i + 1;
           while (j < n && entries[j].type !== 'turn') j++;
           var closed = turnClosed(i) && e.end === 'completed';
@@ -1583,8 +1515,6 @@ const replayViewerPage = r'''<!doctype html>
     }
 
     function foldTurn(out, ti, to) {
-      // As the app's list: a turn folds only when it is one prompt's whole
-      // turn (a message sent while it ran keeps it open).
       var prompts = 0;
       for (var u = ti + 1; u < to; u++) if (entries[u].type === 'user') prompts++;
       var foot = footnote(entries[ti]);
@@ -1595,7 +1525,6 @@ const replayViewerPage = r'''<!doctype html>
       }
       var first = ti + 1;
       if (first < to && entries[first].type === 'user') { out.push(partOf(first)); first++; }
-      // The answer: the last reply with text, when no work follows it.
       var answer = -1;
       for (var i = to - 1; i >= first; i--) {
         var e = entries[i];
@@ -1619,7 +1548,6 @@ const replayViewerPage = r'''<!doctype html>
       if (answerThink) thoughts++;
       var keptParts = kept.map(function (k) { return partOf(k); }).filter(Boolean);
       if (tools === 0 && messages === 0 && procParts.length + (answerThink ? 1 : 0) <= 1) {
-        // A plain answer: its thinking pill is one line already.
         procParts.forEach(function (x) { out.push(x); });
         keptParts.forEach(function (x) { out.push(x); });
         if (answer >= 0) {
@@ -1660,7 +1588,6 @@ const replayViewerPage = r'''<!doctype html>
       return { key: 'r' + i, sig: 'a' + (foot || ''), build: function () { return replyRow(e, e.plain || e.text, false, true, foot); } };
     }
 
-    // ── Dock ──
     function renderDock() {
       var todos = null, goal = null, running = false;
       var n = 0;
@@ -1698,7 +1625,6 @@ const replayViewerPage = r'''<!doctype html>
           if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); }
         });
         dock.appendChild(row);
-        // A redraw during playback keeps keyboard focus on the row.
         if (refocus) row.focus({ preventScroll: true });
         if (todoOpen) {
           var ul = el('ul', 'dv-todos');
@@ -1864,7 +1790,6 @@ const replayViewerPage = r'''<!doctype html>
     return c;
   }
 
-  /** 「查看对话」: pick a `.dshgo` file or drop one anywhere on the page. */
   function opener(host, opts) {
     opts = opts || {};
     var selection = 0;
@@ -1921,15 +1846,11 @@ const replayViewerPage = r'''<!doctype html>
     document.addEventListener('drop', drop);
   }
 
-  /** Starts whichever page this is: the file inside it (the exported page),
-   *  a hosted link, or the file opener. */
   async function boot(host) {
     host = host || document.getElementById('dv-root');
     var data = document.getElementById('dshgo-data');
     var embedded = data ? data.textContent.trim() : '';
     try {
-      // The exported page has the file here; the template's own marker is
-      // split so filling it in can't touch this line.
       if (embedded && embedded !== '__DSHGO_' + 'DATA__') {
         var opened = await openFile(embedded, { trust: true });
         mount(host, opened.conversation, { assets: opened.assets, fileText: embedded });
@@ -1946,7 +1867,6 @@ const replayViewerPage = r'''<!doctype html>
         mount(host, hosted.conversation, {
           assets: hosted.assets,
           fileText: hosted.fileText,
-          // The app opens the same link (the key stays in the fragment).
           appLink: 'pua://' + location.host + location.pathname + location.hash
         });
         return;
@@ -1961,7 +1881,6 @@ const replayViewerPage = r'''<!doctype html>
     }
   }
 
-  /** An error's short text. */
   function errorText(e) {
     var m = String(e && e.message);
     return m === 'newer' ? tr('errorNewer')
@@ -1998,4 +1917,4 @@ DshgoViewer.boot();
 ''';
 
 /// What the page was built from (test/share_code/replay_viewer_sync_test.dart).
-const replayViewerSourceHash = '144fa16fdcca043f8399cc8f4cb417b3fa3775a549ba6f87f7d62c2edf98d9bf';
+const replayViewerSourceHash = '3591f0333a0e1247cdf89b617bc2df6fa07ecb46f33b870cc65ad0c2920d55f2';

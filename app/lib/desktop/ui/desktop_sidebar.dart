@@ -1,22 +1,3 @@
-// The desktop window's left column: where to go, the conversations, and this computer.
-// Folded to 68 it keeps the icons where they were and lets the words go.
-//
-// ```
-//   ▢ 对话                          ▢
-//   ⬡ 蜂巢               1          ⬡
-//   ▭ 设备               2          ▭
-//   ◎ Agent                         ◎
-//
-//   最近                  ⋯  ✎      ✎
-//   [全部] [运行中] [待确认]
-//   今天
-//     修复登录重复提交      ●
-//     给设置页加深色模式
-//   …
-//   ● 书房电脑               ⚙      ●
-//     2 台设备在线                   ⚙
-// ```
-
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
@@ -36,7 +17,6 @@ import '../../ui/chat/agent/agent_mark.dart';
 import '../../ui/common/scroll_edge_fade.dart';
 import '../../ui/common/status_dot.dart';
 import '../../state/hosts_state.dart';
-import '../../ui/remote/host_jobs.dart';
 import '../../ui/remote/host_switcher.dart';
 import '../../ui/remote/remote_screen.dart';
 import '../../ui/remote/host_key_dialog.dart';
@@ -72,39 +52,30 @@ class DesktopSidebar extends ConsumerWidget {
     this.onAgentSignIn,
   });
 
-  /// 0 open, 1 folded; anything between while it moves (used when [foldListenable] is omitted).
   final double fold;
 
-  /// Live fold progress animation (0 open, 1 folded), avoiding per-tick sidebar subtree rebuilds.
   final Animation<double>? foldListenable;
 
-  /// Its width unfolded: what the list is laid out for while it folds.
   final double openWidth;
   final DesktopSection section;
   final ValueChanged<DesktopSection> onSection;
   final VoidCallback onNewChat;
 
-  /// A conversation was picked in the list, or an agent row was clicked.
   final VoidCallback onChatShown;
   final VoidCallback onFeatures;
   final VoidCallback onSettings;
   final VoidCallback onManageWorkspaces;
 
-  /// Opens sign-in beside the sidebar when an agent needs an account before use.
   final ValueChanged<String>? onAgentSignIn;
 
-  /// Every icon in the column stands on this line, folded or not.
   static const iconCentre = DesktopTitleBar.foldKeyCentre;
 
-  /// Rows and highlights keep this far from either side.
   static const edge = 10.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final foldAnim = foldListenable ?? AlwaysStoppedAnimation<double>(fold);
-    // Keep _Chats isolated and mounted across fold/unfold so toggling the sidebar
-    // neither rebuilds nor tears down the session list and filters.
     final chats = RepaintBoundary(
       child: ClipRect(
         child: OverflowBox(
@@ -171,7 +142,6 @@ class DesktopSidebar extends ConsumerWidget {
         ),
       ],
     );
-    // High zoom leaves less height than the navigation, filters and footer combined.
     return LayoutBuilder(
       builder: (context, box) {
         if (box.maxHeight >= 520) return column;
@@ -181,7 +151,6 @@ class DesktopSidebar extends ConsumerWidget {
   }
 }
 
-/// The four places, the highlight gliding to the one in front.
 class _Nav extends ConsumerWidget {
   const _Nav({required this.section, required this.onSection, required this.fold});
 
@@ -195,7 +164,7 @@ class _Nav extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final waiting = ref.watch(hiveProvider.select((h) => h.rooms.where((room) => room.question != null).length));
+    final waiting = ref.watch(hiveProvider.select((h) => h.waiting));
     final online = ref.watch(thisComputerProvider.select((c) => c.gateway?.devices.where((d) => d.online).length)) ?? 0;
     final items = [
       (DesktopSection.chat, AppIcons.conversations, l10n.desktopChats, null),
@@ -337,7 +306,6 @@ class _NavRow extends StatelessWidget {
   }
 }
 
-/// The drawer's list and filters, under the agent engine switcher and the workspace row.
 class _Chats extends ConsumerWidget {
   const _Chats({
     required this.onNewChat,
@@ -385,12 +353,9 @@ class _Chats extends ConsumerWidget {
                       if (ssh != null && context.mounted) await activateHost(context, ref, HostRef.ssh(ssh.id));
                     },
                   ),
-                  if (ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh == false)))
-                    DesktopKey(icon: AppIcons.jobs, tooltip: l10n.puaJobs, onPressed: () => showHostJobs(context, ref)),
                 ],
               ),
             ),
-            // Keep history reachable even with many agents or a short window.
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: box.maxHeight * 0.5),
               child: RepaintBoundary(
@@ -440,7 +405,6 @@ class _Chats extends ConsumerWidget {
   }
 }
 
-/// Compact mouse-friendly agent switcher above the desktop sidebar's conversation list.
 class DesktopAgentSwitcher extends ConsumerWidget {
   const DesktopAgentSwitcher({super.key, required this.onChatShown, this.onSignIn});
 
@@ -450,8 +414,6 @@ class DesktopAgentSwitcher extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // Trigger cached agent detection promptly on desktop startup so the switcher
-    // populates without requiring a visit to AgentsPage first.
     final backends = ref.watch(agentBackendsProvider.select((s) => s.value?.backends));
     final known = ref.watch(knownAgentsProvider);
     final effectiveKnown = known.isNotEmpty ? known : knownAgentsFromBackends(backends ?? const <AgentBackendInfo>[]);
@@ -543,7 +505,6 @@ class DesktopAgentSwitcher extends ConsumerWidget {
   }
 }
 
-/// Whisper-thin 0.5px hairline separating sidebar zones cleanly in Light and Dark themes.
 class _SidebarDivider extends StatelessWidget {
   const _SidebarDivider({super.key});
 
@@ -673,7 +634,6 @@ class _DesktopAgentRow extends StatelessWidget {
   }
 }
 
-/// This computer: whether its host runs and who is connected; opens 设备.
 class _Foot extends ConsumerWidget {
   const _Foot({required this.fold, required this.onDevices, required this.onFeatures, required this.onSettings});
 
@@ -772,7 +732,6 @@ class _Foot extends ConsumerWidget {
                     ),
                   ),
                 ),
-                // Beside the name unfolded, stacked under the dot folded.
                 Positioned(
                   left: open ? null : foldedKeyLeft,
                   right: open ? DesktopKey.defaultSize + 4 : null,

@@ -1,15 +1,5 @@
 // Portions derived from Libraries.dev Bot avatars (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-/* The pile for a form, made once per outline, texture size and light: the
-   author's furJob, ported pass for pass. A plush's fine strands lie in one
-   flow — combed from a parting behind the top of the head and falling —
-   gathered into locks, the locks into tufts; the locks are mounds on the
-   curved body, lit by the same key and fill as the body; over them strands,
-   single hairs and guard hairs; past the silhouette tufts of hairs and a
-   haze. Kept as alpha films (the pile's dark and light parts, the fibres'
-   own light) over a square wider than the body, and the halo (mask, haze,
-   core) over the body's square. The hairs are kept as stroke lists: the
-   isolate has no canvas, so the UI side strokes them over the films. */
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -17,7 +7,6 @@ import 'dart:typed_data';
 import 'bot_avatar_form.dart';
 import 'bot_avatar_material.dart';
 
-/// The pile's style.
 class FurStyle {
   const FurStyle({
     this.length = 1,
@@ -28,22 +17,16 @@ class FurStyle {
     this.gravity = 0.9,
   });
 
-  /// 0.3–2.5, length of the pile
   final double length;
 
-  /// 0.3–2, how many fibres
   final double density;
 
-  /// 0–1, the haze of hairs at the silhouette
   final double fuzz;
 
-  /// 0–1, how much the fibres gather into tufts
   final double clumps;
 
-  /// 0–1, straight to wavy
   final double curl;
 
-  /// 0–1, how much it hangs
   final double gravity;
 
   String get id => [length, density, fuzz, clumps, curl, gravity].map((v) => v.toStringAsFixed(2)).join(',');
@@ -55,15 +38,12 @@ class FurStyle {
   int get hashCode => id.hashCode;
 }
 
-/// The lights the pile's own fibres are baked for.
 class FurLights {
   const FurLights(this.bx, this.by, this.front);
 
-  /// the back light's direction on screen (unit, y down)
   final double bx;
   final double by;
 
-  /// how far round to the front the key sits (radians)
   final double front;
 
   String get id => '${_jsRound(math.atan2(by, bx) / (math.pi / 36))}|${_jsRound(front / (math.pi / 90))}';
@@ -74,25 +54,19 @@ class FurLights {
   }
 }
 
-/// The pile's resolution for a cap drawn `capPx` device pixels across.
 int furTier(double capPx) => capPx <= 200 ? 192 : (capPx <= 360 ? 320 : 512);
 
-/// How far past the body's square the pile's film reaches, and its span.
 const filmM = 20.0;
 const filmSpan = span + 2 * filmM;
 
-/// How high the pile's tops stand over its hollows, per unit of its length.
 const pileH = 0.5;
 
-/// The shade the film's dark part is encoded for.
 const gapRef = 0.36;
 
-/* the locks */
 const _lockCover = 3.2;
 const _lockDense = 1 / 2.56;
 final _lockTaper = 1 / ((2 / 3) * math.sqrt(1 / 3));
 const _lockPart = 0.6;
-/* the light in the pile */
 const _pileAmb = 0.07;
 const _pileFill = 0.14;
 const _pileWrap = 0.3;
@@ -108,28 +82,21 @@ final _pileCos = math.cos(_pileStand), _pileSin = math.sin(_pileStand);
 const _pileCrease = 0.22;
 const _pileLit = 1.1;
 const _tipTop = 1.625;
-/* the fine strands */
 const _strandTaper = 0.5;
 const _strandRise = 0.9;
 const _strandShort = 0.7;
 const _strandCastH = 0.15;
 const _strandCast = 1.3;
-/* the halo */
 const _haloA = 0.8;
 const _haloStreak = 0.3;
 const _haloHair = 0.8;
 const _haloLift = 0.7;
 
-/// How far in from the outline the halo's band reaches, in design units.
 const haloCore = 1.2;
 const _furMid = 128;
 
-/// Which film a stroke goes on.
 enum FurLayer { dark, light, glint, back, mask }
 
-/// Hairs stroked over a film: path commands (0 move x y, 1 line x y, 2 quad
-/// cx cy x y) in the body square's pixels, a width, an alpha, and whether
-/// they cut the film (destination-out) rather than add to it.
 class FurStroke {
   const FurStroke(this.layer, this.cmds, this.width, this.alpha, {this.erase = false});
   final FurLayer layer;
@@ -139,7 +106,6 @@ class FurStroke {
   final bool erase;
 }
 
-/// What the bake hands the UI side: alpha planes and hairs.
 class FurBake {
   FurBake({
     required this.r,
@@ -156,7 +122,6 @@ class FurBake {
     required this.strokes,
   });
 
-  /// the halo's side (the body square) and the films' side (the wider square)
   final int r;
   final int rb;
   final Uint8List dark;
@@ -168,12 +133,10 @@ class FurBake {
   final Uint8List haze;
   final Uint8List core;
 
-  /// the outline with a plain soft edge, no fringe: fabric's inner slices
   final Uint8List soft;
   final List<FurStroke> strokes;
 }
 
-/// What the bake needs from the form (all sendable to an isolate).
 class FurJob {
   const FurJob({
     required this.n,
@@ -199,7 +162,6 @@ class FurJob {
 int _jsRound(double v) => (v + 0.5).floor();
 int _imul(int a, int b) => (a * b) & 0xFFFFFFFF;
 
-/* a stable white noise, so every avatar of a type wears the same pile */
 double _hash2(int x, int y) {
   var h = (x * 374761393 + y * 668265263) & 0xFFFFFFFF;
   h = _imul(h ^ (h >> 13), 1274126177);
@@ -212,7 +174,6 @@ double _hash3(int x, int y, int z) {
   return ((h ^ (h >> 16)) & 0xFFFFFFFF) / 4294967296;
 }
 
-/* a small deterministic generator, so a type's pile is the same every bake */
 double Function() _rng(int seed) {
   var a = seed & 0xFFFFFFFF;
   return () {
@@ -223,7 +184,6 @@ double Function() _rng(int seed) {
   };
 }
 
-/* smooth value noise over the design box */
 double Function(double, double) _valueNoise(double scale, int seed) {
   return (x, y) {
     final fx = x / scale, fy = y / scale;
@@ -236,7 +196,6 @@ double Function(double, double) _valueNoise(double scale, int seed) {
   };
 }
 
-/* the same in three dimensions: a solid texture read on the body's surface */
 double Function(double, double, double) _valueNoise3(double scale, int seed) {
   return (x, y, z) {
     final fx = x / scale, fy = y / scale, fz = z / scale;
@@ -254,13 +213,11 @@ double Function(double, double, double) _valueNoise3(double scale, int seed) {
 
 int _a8(double v) => (255 * v).round().clamp(0, 255);
 
-/// Bakes the pile (the author's furJob, steps run back to back).
 FurBake bakeFur(FurJob job) {
   final n = job.n, r = job.r, style = job.style, lights = job.lights;
   final px = r / span;
   double sdAt(double x, double y) => bilerp(job.sd, n, ((x + pad) / span) * n - 0.5, ((y + pad) / span) * n - 0.5);
   double hAt(double x, double y) => bilerp(job.h, n, ((x + pad) / span) * n - 0.5, ((y + pad) / span) * n - 0.5);
-  /* the pile's grey is made over a wider square than the body's */
   const o = pad + filmM;
   final rb = _jsRound((r * filmSpan) / span);
   final rand = _rng(n * 7919 + 17);
@@ -281,7 +238,6 @@ FurBake bakeFur(FurJob job) {
     -0.55 * uf.$3 + 0.85 * vf.$3 + 0.15 * df.$3,
   ));
 
-  /* the parting: over the top of the head, behind it */
   var crownY = 12.0;
   for (var y = -pad; y < 60; y += 0.5) {
     if (sdAt(50, y) > 0.5) {
@@ -299,8 +255,6 @@ FurBake bakeFur(FurJob job) {
     return (ox / ol, oy / ol);
   }
 
-  /* the flow: away from the parting, and falling; near the edge out over the
-     outline where the edge faces sideways or down; each tuft its own way */
   (double, double) flow(double x, double y) {
     var rx = x - crownX, ry = y - crownY;
     var rl = math.sqrt(rx * rx + ry * ry);
@@ -333,7 +287,6 @@ FurBake bakeFur(FurJob job) {
     return (m > 1e-6 ? -gx / m : 0, m > 1e-6 ? -gy / m : 0, m / math.sqrt(1 + m * m));
   }
 
-  /* 1. the flow on a coarse grid, read bilinearly by everything after */
   const g = 112;
   const gu = filmSpan / g;
   final flowX = Float32List(g * g), flowY = Float32List(g * g), tiltG = Float32List(g * g);
@@ -347,7 +300,6 @@ FurBake bakeFur(FurJob job) {
       final xX = (x + 0.5) * gu - o, yY = (j + 0.5) * gu - o;
       var (fx, fy) = flow(xX, yY);
       final (dx, dy, tiltS) = slopeAt(xX, yY);
-      /* a hanging pile lies down its slope only as far as gravity lets it */
       final w = tiltS * (0.25 + 0.5 * (1 - gravity)) * (1 - gravity * math.max(0.0, -dy));
       fx = fx * (1 - w) + dx * w;
       fy = fy * (1 - w) + (dy + 0.35 * gravity) * w;
@@ -378,8 +330,6 @@ FurBake bakeFur(FurJob job) {
       onG[i] = smoothstep(-3.5, -1.5, d0);
       toneG[i] = tone(xX, yY);
       hG[i] = d0 > 0 ? hAt(xX, yY) : 0;
-      /* the flow as a direction on the surface, seen foreshortened, raised out
-         of it at the pile's angle */
       final s = math.sqrt(nx * nx + ny * ny), gx = s > 1e-4 ? nx / s : 0.0, gy = s > 1e-4 ? ny / s : 0.0;
       final a = fx * gx + fy * gy, k = (1 - math.max(0.0, nz)) * a;
       var qx = _pileCos * (fx - k * gx) + _pileSin * s * gx, qy = _pileCos * (fy - k * gy) + _pileSin * s * gy;
@@ -394,8 +344,6 @@ FurBake bakeFur(FurJob job) {
     }
   }
   {
-    /* the crease: the body's height under a wide average of it, and the
-       underside, by how far the surface faces the floor */
     final tmp = Float32List(g * g), avg = Float32List.fromList(hG);
     for (var pass = 0; pass < 3; pass++) {
       for (var y = 0, i = 0; y < g; y++) {
@@ -439,9 +387,6 @@ FurBake bakeFur(FurJob job) {
     return ul > 1e-4 ? (ux / ul, uy / ul) : (0, 1);
   }
 
-  /* 2. the locks: tapering bundles lying along the flow, each its own mound
-     on the body's curved surface; one height field with the index of the
-     lock seen at each point */
   final rl = rb >> 1, pl = rl / filmSpan;
   final lock = Float32List(rl * rl), lockLit = Float32List(rl * rl);
   double lockAt(Float32List f, double xX, double yY) => bilerp(f, rl, (xX + o) * pl - 0.5, (yY + o) * pl - 0.5);
@@ -541,8 +486,6 @@ FurBake bakeFur(FurJob job) {
       locks[b + 15] = wd;
     }
   }
-  /* each lock into the height field: rising over its first quarter, sinking
-     to half at the tip, rounded across, drawn to a point */
   double lockAlong(double s) => (s < 0.25 ? 4 * s : 1) * (1 - 0.5 * s);
   for (var k = 0; k < nLocks; k++) {
     final b = k * lp;
@@ -570,7 +513,6 @@ FurBake bakeFur(FurJob job) {
       }
     }
   }
-  /* the pile's height averaged over about a lock's width: the hollows */
   final pileB = Float32List(rb * rb);
   final rB = math.max(1, _jsRound(0.3 * lockWd * px));
   final line = Float32List(rb);
@@ -603,7 +545,6 @@ FurBake bakeFur(FurJob job) {
   for (var x = 0; x < rb; x++) {
     box(pileB, pileB, rB, x, rb);
   }
-  /* and the pile itself softened by a pixel */
   for (var y = 0; y < rb; y++) {
     box(pileHt, pileHt, 1, y, 1);
   }
@@ -611,7 +552,6 @@ FurBake bakeFur(FurJob job) {
     box(pileHt, pileHt, 1, x, rb);
   }
 
-  /* 3. the fleece: every pixel's fibres, lit */
   final darkA = Uint8List(rb * rb), lightA = Uint8List(rb * rb);
   final glintA = Uint8List(rb * rb), backA = Uint8List(rb * rb), softA = Uint8List(rb * rb);
   final white = Float32List(rb * rb);
@@ -659,7 +599,6 @@ FurBake bakeFur(FurJob job) {
     tx = tx * cs + nx * sn;
     ty = ty * cs + ny * sn;
     tz = tz * cs + nz * sn;
-    /* Kajiya–Kay, two reflections as Marschner's */
     final tH = tx * h3.$1 + ty * h3.$2 + tz * h3.$3, nH = nx * h3.$1 + ny * h3.$2 + nz * h3.$3;
     final a1 = tH - 0.12 * nH, a2 = tH + 0.2 * nH;
     final b1 = math.max(0.0, 1 - a1 * a1), b2 = b1 * b1, b4 = b2 * b2, b8 = b4 * b4, b16 = b8 * b8;
@@ -740,7 +679,6 @@ FurBake bakeFur(FurJob job) {
     seenL[3] = lockAlong(s) * (1 - q * q);
   }
 
-  /* the fine strands first, into a buffer of their own */
   final strandBuf = Float32List(rb * rb);
   for (var y = 0; y < rb; y++) {
     final yY = (y + 0.5) / px - o;
@@ -786,7 +724,6 @@ FurBake bakeFur(FurJob job) {
       final ux = seenL[0], uy = seenL[1], s = seenL[2], hgt = seenL[3];
       fibreLight(xX, yY, ux, uy, 0.25 + 0.2 * hgt);
       final nx = fib[4], ny = fib[5], nz = fib[6], nKb = fib[7];
-      /* the pile's own surface: the body's, tilted by the slope of the pile */
       final xl0 = x > 0 ? i - 1 : i,
           xr0 = x < rb - 1 ? i + 1 : i,
           yu0 = y > 0 ? i - rb : i,
@@ -820,7 +757,6 @@ FurBake bakeFur(FurJob job) {
         kk = 1 - _pileKk + _pileKk * math.min(1.2, math.sqrt(math.max(0, 1 - fK * fK)) / 0.85);
       }
       final nKp = mx * k3.$1 + my * k3.$2 + mz * k3.$3;
-      /* the key's shadow: a lock standing higher toward the light */
       final h0 = pileHt[i];
       var sh = 1.0;
       if (nKb > -0.25) {
@@ -888,7 +824,6 @@ FurBake bakeFur(FurJob job) {
     }
   }
   {
-    /* the half-resolution height brought to one spread, as the tufts read it */
     final nl = rl * rl;
     var lsum = 0.0, lsum2 = 0.0;
     for (var i = 0; i < nl; i++) {
@@ -901,8 +836,6 @@ FurBake bakeFur(FurJob job) {
     }
   }
 
-  /* 2. single hairs over the fleece, at two scales: guard hairs and fine
-     hairs, bucketed by shade */
   final strokes = <FurStroke>[];
   void stroke(FurLayer layer, List<double> cmds, double width, double alpha, {bool erase = false}) {
     if (cmds.isEmpty || alpha <= 0) return;
@@ -1066,7 +999,6 @@ FurBake bakeFur(FurJob job) {
     }
   }
 
-  /* 3. the fuzz: fibres rooted just inside the edge, standing out past it */
   final fringe = <double>[];
   final fringeBack = List.generate(glints, (_) => <double>[]);
   final cells = <int>[];
@@ -1101,7 +1033,6 @@ FurBake bakeFur(FurJob job) {
     var fl = (0.3 + 1.5 * r1 * r1 * r1) * px * kLen * (0.5 + fuzz) * hang;
     final x0 = (xX + pad) * px, y0 = (yY + pad) * px;
     var bend = (rand() - 0.5) * 1.17 * curl * fl;
-    /* a few flyaways on top: out over the edge, then arching down */
     if (oy < -0.3 && rand() < 0.06 * (0.3 + fuzz)) {
       ux = ox * 0.8 + (rand() - 0.5) * 0.6;
       uy = oy * 0.8;
@@ -1114,7 +1045,6 @@ FurBake bakeFur(FurJob job) {
     fibreLight(xX, yY, ux, uy, 0.3);
     if (fib[1] > 0.08) fringeBack[glintOf(fib[1])].addAll([0, x0, y0, 2, qx, qy, ex, ey]);
   }
-  /* the silhouette's locks: tufts of hairs standing past it */
   final tufts = <double>[], tuftTips = List.generate(3, (_) => <double>[]);
   final tuftBack = List.generate(glints, (_) => <double>[]);
   {
@@ -1165,7 +1095,6 @@ FurBake bakeFur(FurJob job) {
     }
   }
   {
-    /* the tufts: their tips a touch lighter, clear of the gaps' shade */
     final tw = math.max(0.4, 0.11 * px);
     for (var i = 0; i < 3; i++) {
       stroke(FurLayer.dark, tuftTips[i], tw, 0.6, erase: true);
@@ -1174,7 +1103,6 @@ FurBake bakeFur(FurJob job) {
     for (var i = 0; i < glints; i++) {
       stroke(FurLayer.back, tuftBack[i], tw, (i + 0.5) / glints);
     }
-    /* the edge hairs seen side-on against the light */
     final fw = math.max(0.35, 0.08 * px);
     stroke(FurLayer.light, fringe, fw, 0.5 * ((140 - _furMid) / (255 - _furMid)));
     for (var i = 0; i < glints; i++) {
@@ -1183,8 +1111,6 @@ FurBake bakeFur(FurJob job) {
     stroke(FurLayer.dark, fringe, fw, 0.7, erase: true);
   }
 
-  /* 4. the halo: the body's coverage laid over the silhouette, solid inside;
-     past the outline a haze of fine hairs streaked along the flow */
   final maskA = Uint8List(r * r), hazeA = Uint8List(r * r), coreA = Uint8List(r * r);
   final hOut = 0.5 + 1.2 * fuzz, reachOut = hOut + tuftK;
   final haloA = _haloA * (1 - 0.6 * fine), haloStreak = _haloStreak * (1 + 1.2 * fine);
@@ -1250,12 +1176,6 @@ FurBake bakeFur(FurJob job) {
   );
 }
 
-/* a kind of single hair: count per unit² of the film (times the density),
-   base length and how much longer, how much shorter end-on, width, the
-   shades' spread and strength, how much the shaded hairs keep, how far into
-   the light, the shares lit and in shade, how wavy, how many in a clump and
-   how wide, a clump's shadow, how much of the gaps it hides, crowding, and
-   how much finer on a shorter pile */
 class _Kind {
   const _Kind(
     this.count,

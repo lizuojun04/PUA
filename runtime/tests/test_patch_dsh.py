@@ -16,7 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-sys.dont_write_bytecode = True   # runtime/lib/__pycache__ is tracked; do not rewrite it
+sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 RTBUILD = os.path.join(HERE, "..", "lib", "rtbuild.py")
 spec = importlib.util.spec_from_file_location("rtbuild", RTBUILD)
@@ -100,7 +100,6 @@ class PatchDsh(unittest.TestCase):
         self.assertEqual(new2, "line 40\n-- a removed-looking added line\n")
 
     def test_repeated_file_sections_record_one_complete_hash_transition(self):
-        # Package consolidation keeps old sections in order, including a file revisited later.
         first = ORIGINAL.replace("\t\tawait route.handler(req, res);\n",
                                  "\t\tif (await guard(req, res)) return;\n\t\tawait route.handler(req, res);\n")
         first = first.replace("line 40\n", "line 40\n-- a removed-looking added line\n")
@@ -161,7 +160,6 @@ class PatchDsh(unittest.TestCase):
                 self.assertEqual(diff.returncode, 1, diff.stderr.decode())
                 text = diff.stdout.decode().replace("--- a/before\n", "--- a/" + REL + "\n")
                 text = text.replace("+++ b/after\n", "+++ b/" + REL + "\n")
-                # The ordinary git-produced patch must retain the exact upstream bytes.
                 Path(self.patches, "guard.diff").write_bytes(text.encode())
                 Path(self.target).write_bytes(before.encode())
                 self.write_pins({"schema": 2, "patches": {},
@@ -188,11 +186,9 @@ class PatchDsh(unittest.TestCase):
         patched = read(self.target)
         self.assertEqual(pin["after"], sha(patched))
         self.assertIn("guard(req, res)", patched)
-        # idempotent on an already patched tree
         r = self.run_cli("--target", "android", "--dsh-version", "1.0.0")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("already patched", r.stdout)
-        # a fresh original applies to exactly the pinned result, by replacing the file (hard links survive)
         with open(self.target + ".orig", "w", newline="\n") as f:
             f.write(ORIGINAL)
         os.replace(self.target + ".orig", self.target)
@@ -222,7 +218,6 @@ class PatchDsh(unittest.TestCase):
                                dsh_version="2.0.0", record=True, out=None, target_report=None)
 
         def interrupted_dump(value, output, **options):
-            # Fault injection after a real partial write; this does not fill the disk.
             output.write(json.dumps(value, **options)[:100])
             raise OSError(errno.ENOSPC, "injected pin recording write failure")
 
@@ -240,7 +235,6 @@ class PatchDsh(unittest.TestCase):
             target.write_text(ORIGINAL, newline="\n")
             return target
 
-        # Recording requires original input: never retry --record on the patched tree.
         retry_target = fresh_prefix("fresh-record")
         retry = self.run_cli("--target", "android", "--dsh-version", "2.0.0", "--record")
         self.assertEqual(retry.returncode, 0, retry.stdout)
@@ -354,7 +348,6 @@ class PatchDsh(unittest.TestCase):
         self.assertEqual(read(self.target), final)
         self.assertEqual(load(applied), ["guard.diff", "aa-later.diff"])
 
-        # The host smoke consumes this recorded order, not the patch filenames.
         root = Path(self.tmp.name, "host-root")
         (root / "opt").mkdir(parents=True)
         os.rename(self.prefix, root / "opt/dsh")
@@ -373,7 +366,6 @@ class PatchDsh(unittest.TestCase):
                                   capture_output=True, text=True)
         self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
 
-        # The final hash alone cannot reveal an omitted earlier patch.
         manifest.write_text(json.dumps({"dshVersion": "1.0.0", "dshPatches": ["aa-later.diff"]}))
         missing = subprocess.run([sys.executable, "-I", "-c", code, str(root), pins_path, str(manifest), os.path.join(HERE, "..")],
                                  capture_output=True, text=True)
@@ -505,7 +497,7 @@ class PatchDsh(unittest.TestCase):
 
     def test_record_refuses_ambiguous_or_missing_context(self):
         with open(self.target, "w", newline="\n") as f:
-            f.write(ORIGINAL + ORIGINAL)          # every hunk matches twice
+            f.write(ORIGINAL + ORIGINAL)
         r = self.run_cli("--target", "android", "--dsh-version", "2.0.0", "--record")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("matches 2 places", r.stdout)
@@ -628,7 +620,6 @@ class PatchDsh(unittest.TestCase):
         self.assertEqual(after, before)
 
     def test_missing_target_rejects_record_before_creating_outputs(self):
-        # A valid, explicitly registered but not yet pinned set would otherwise be recorded.
         before = self.fixture_state()
         result = self.run_cli("--dsh-version", "1.0.0", "--record",
                               "--out", os.path.join(self.tmp.name, "new-applied.json"),
@@ -822,4 +813,3 @@ class PatchDsh(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-

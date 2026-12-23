@@ -29,7 +29,6 @@ test('invalid alphabets, internal padding and nonzero pad bits are rejected', ()
     '====', '=AAA', 'AA=A', 'AAA=', 'AAA!', 'AA-_',
     'Zh==', 'Zm9=', 'A\u0085AA', 'A\u007fAA',
   ]) {
-    // AAA= is canonical for two zero bytes, and is handled as a positive control.
     if (value === 'AAA=') {
       assert.equal(base64DecodedLength(value, 2), 2);
       continue;

@@ -1,5 +1,3 @@
-// Fixed-source control-flow oracle. Only the required pure functions execute.
-// The formatter and tool-availability predicate are explicit fixture boundaries.
 const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto');

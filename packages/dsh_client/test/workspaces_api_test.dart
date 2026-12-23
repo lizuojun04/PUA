@@ -1,6 +1,3 @@
-// `WorkspacesApi`: the request shapes the Host expects and the replies as a
-// throwaway DSH 0.2.1-rc.2 `dsh web` returned them.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
@@ -15,7 +12,6 @@ Map<String, Object?> fail(String code, [Map<String, Object?> details = const {}]
   'error': {'code': code, 'message': code, 'details': details},
 };
 
-/// `directoryPicker/list {path: /home/u/proj}` (shape copied from a live Host).
 const _listing = {
   'path': '/home/u/proj',
   'home': '/home/u',

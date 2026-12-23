@@ -25,8 +25,6 @@ Future<Object?> _agentRemoteCall(DshClient client, Map<String, Object?> request,
   try {
     value = await client.rpc.call(agentBackendsCallEndpoint, {'request': request}, timeout);
   } on DshRemoteException catch (error) {
-    // A Host plugin whose allowlist predates these endpoints refuses them:
-    // that Host has no agent backends, as before.
     if (error.code == 'METHOD_NOT_ALLOWED' || error.code == 'gateway/invocation-unavailable') {
       throw DshRemoteException('agent-backends/unsupported', error.message);
     }
@@ -58,8 +56,6 @@ class _AgentRemoteWatch {
   final deferred = <AgentChannelPush>[];
 }
 
-/// One logical channel over the existing RPC/mux carrier. Each watch belongs
-/// to this instance; the shared mux and Host process survive its disposal.
 class _AgentRemoteChannel {
   _AgentRemoteChannel(this.client);
   final DshClient client;
@@ -71,13 +67,10 @@ class _AgentRemoteChannel {
   Future<void>? _pendingDown;
   Stream<AgentChannelPush> get pushes => _pushes.stream;
 
-  /// The link's frames come as a watch and go out as `frames` calls, one at a
-  /// time so they keep their order; what gathers meanwhile goes together.
   StreamSubscription<Object?>? _linkWatch;
   void Function()? _abortLink;
   void Function()? _onUnlinked;
 
-  /// False from a Host that predates links.
   Future<bool> link(_AgentFeeds feeds) async {
     if (_closed) throw const DshClosedException('agent channel closed');
     final node = feeds.node.id, stream = client.mux.open(agentBackendsWatchEndpoint, {'request': {'node': node}});
@@ -161,8 +154,6 @@ class _AgentRemoteChannel {
     final key = asString(args['key']) ?? '';
     if (op == 'detach') { await _detach(key); return <String, Object?>{}; }
     if (op == 'attach' && args['feed'] != true) return _attach(key, operation);
-    // Match the channel contract: close removes this observer before the
-    // Host broadcasts its terminal event to the remaining observers.
     if (op == 'close') {
       await _detach(key);
       if (_closed || !operation.current) throw const DshClosedException('agent request is no longer current');
@@ -170,7 +161,6 @@ class _AgentRemoteChannel {
     final result = await _agentRemoteCall(client, {'op': op, ...args}, timeout);
     if (_closed || !operation.current) throw const DshClosedException('agent request is no longer current');
     if (op == 'open' && args['feed'] != true) {
-      // The watch snapshot also holds the events between open and watch.
       return _attach(asString(asMap(result)?['key']) ?? '', operation);
     }
     return result;
@@ -180,8 +170,6 @@ class _AgentRemoteChannel {
     if (key.isEmpty) throw const DshRemoteException('agent-backends/bad-request', 'key is required');
     operation.attachmentKey = key;
     _attaching[key] = operation;
-    // Existing attachment loss must reach listeners before a replacement
-    // snapshot. A new key must also preserve the loss of other attachments.
     final pendingDown = _pendingDown;
     if (pendingDown != null) await pendingDown;
     if (_closed || !operation.current || !identical(_attaching[key], operation)) {
@@ -206,12 +194,9 @@ class _AgentRemoteChannel {
   void _receive(_AgentRemoteWatch watch, Object? item) {
     if (!_current(watch) || watch.terminal) return;
     final frame = asMapOrEmpty(item);
-    // The Host's first frame is the attachment snapshot.
     if (!watch.attached) {
       watch.attached = true;
       watch.first.complete(frame);
-      // Await continuations adopt the snapshot before a same-turn delta.
-      // No event is discarded or interpreted as a replay.
       watch.deliver = Timer(Duration.zero, () {
         if (!_current(watch)) return;
         watch.readyForPush = true;
@@ -239,8 +224,6 @@ class _AgentRemoteChannel {
   void _lost(_AgentRemoteWatch watch, Object error) {
     if (!_current(watch)) return;
     if (!watch.attached) { unawaited(_remove(watch, error)); return; }
-    // AgentChannelDown means all this channel's attachments were lost.
-    // It never closes another AgentChannel or the shared mux.
     final delivered = Completer<void>();
     final pendingDown = delivered.future;
     _pendingDown = pendingDown;

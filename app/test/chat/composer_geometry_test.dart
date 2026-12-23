@@ -1,11 +1,3 @@
-// The composer's round keys sit in its capsule like a pill's end caps: on one
-// line, the gap above, below and beside each key is the same, and the + on
-// the left mirrors the send key on the right. Taller (multi-line) input keeps
-// the keys at the bottom with the same bottom and side gaps. With voice, the
-// mic takes the send key's place on an empty draft, and while dictating the
-// ✕ takes the +'s: all four are the same 36 circle in the same two seats. A new
-// line grows the capsule from its bottom edge, and a pinned list follows it.
-
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/composer.dart';
@@ -41,7 +33,6 @@ Future<TextEditingController> _pump(
       MediaQuery.withClampedTextScaling(
         minScaleFactor: textScale,
         maxScaleFactor: textScale,
-        // As in the chat screen: a bottom column of intrinsic height.
         child: Scaffold(
           body: Column(
             mainAxisAlignment: MainAxisAlignment.end,
@@ -82,7 +73,6 @@ Rect _round(WidgetTester tester, IconData icon) =>
 Rect _cancel(WidgetTester tester) =>
     tester.getRect(find.ancestor(of: find.byIcon(AppIcons.close), matching: find.byType(Container)).first);
 
-/// The two keys sit like end caps: same size, same gap to every edge.
 void _expectEndCaps(WidgetTester tester, Rect left, Rect right) {
   final capsule = _capsule(tester);
   final side = left.left - capsule.left;
@@ -120,8 +110,6 @@ void main() {
   testWidgets('a waiting stop key is quiet and still stops', (tester) async {
     var stops = 0;
     await _pump(tester, running: true, waiting: true, onStop: () => stops++);
-    // The approval card and the header say what waits; the hint is the plain
-    // one, not 「生成中」.
     expect(tester.widget<TextField>(find.byType(TextField)).decoration!.hintText, '给 DSH 发消息…');
     final key = find.ancestor(of: find.byIcon(AppIcons.stopGenerating), matching: find.byType(AnimatedContainer)).first;
     final decoration = tester.widget<AnimatedContainer>(key).decoration! as BoxDecoration;
@@ -186,7 +174,6 @@ void main() {
     expect(two.bottom, one.bottom);
     expect(_plus(tester), key);
 
-    // Fewer lines: the same way back.
     input.text = '第一行';
     await tester.pump();
     await tester.pump();
@@ -276,7 +263,6 @@ void main() {
     expect(bars.height, 36);
     expect(bars.center.dy, moreOrLessEquals(stop.center.dy, epsilon: 0.5));
     expect(VoiceWaveform.maxHeight, lessThan(stop.height));
-    // The bars sit next to the stop key like the context ring does.
     expect(stop.left - bars.right, moreOrLessEquals(2, epsilon: 0.5));
   });
 }

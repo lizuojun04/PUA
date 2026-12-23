@@ -54,7 +54,7 @@ void _installed(WorkshopInstalledListState state) {
   expect(() => state.rows.clear(), throwsUnsupportedError);
   for (final row in state.rows) {
     if (row.local is WorkshopInstalled) {
-      expect(row.canUninstall, isTrue); // Local issues and remote flags do not revoke a receipt.
+      expect(row.canUninstall, isTrue);
     } else {
       expect(row.canUninstall, isFalse);
       expect(row.remote, isNull);
@@ -90,7 +90,7 @@ void main() {
     expect(state.refreshing, isTrue);
     expect(state.localStateKnown, isFalse);
     expect(state.items.single.installed, isNull);
-    expect(state.localError, isNull); // Still waiting, not a failed local read.
+    expect(state.localError, isNull);
   });
   _sample('browseLoaded', browseLoaded, (state) {
     _catalog(state);
@@ -171,7 +171,7 @@ void main() {
     _catalog(state);
     expect(state.localStateKnown, isFalse);
     expect(state.localError, 'workshop_storage');
-    expect(state.items.single.installed, isNotNull); // Old evidence, not a new successful read.
+    expect(state.items.single.installed, isNotNull);
   });
   _sample('browseUnconfigured', browseUnconfigured, (state) {
     _catalog(state);

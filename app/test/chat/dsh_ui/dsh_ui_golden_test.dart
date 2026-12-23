@@ -1,7 +1,3 @@
-// Gallery of dsh-ui views: every component, the skeleton, the fallbacks, and
-// the answer states, in light and dark. Look at each image after
-// regenerating (`--update-goldens`).
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui.dart';
@@ -192,7 +188,6 @@ final quick = j({
   ],
 });
 
-/// options + 「其他（自己填）」：选中一项、填一句话、发送按钮亮起的样子。
 final free = j({
   'type': 'stack',
   'title': '要不要先算一遍',
@@ -360,11 +355,9 @@ void main() {
         await tester.pumpWidget(testApp(Scaffold(body: sheet(build())), brightness: brightness));
         await tester.pump(const Duration(milliseconds: 400));
         if (name == 'answers') {
-          // Multi-select: tick two, so the send button is live.
           final multi = find.byKey(const ValueKey('multi'));
           await tester.tap(find.descendant(of: multi, matching: find.text('Node.js 22')));
           await tester.tap(find.descendant(of: multi, matching: find.text('Rust 工具链')));
-          // options + 自己填：选一项、写一句，发送按钮亮起。
           final free = find.byKey(const ValueKey('free'));
           await tester.tap(find.descendant(of: free, matching: find.text('先算成本')));
           await tester.enterText(
@@ -374,7 +367,6 @@ void main() {
           await pumpFrames(tester, 12);
         }
         if (name == 'states') {
-          // Touch the long line chart: the guide and the tooltip.
           final chart = _painter('_XYPainter', within: find.byKey(const ValueKey('wide')));
           final box = tester.getRect(chart);
           await tester.tapAt(Offset(box.left + box.width * 0.62, box.center.dy));

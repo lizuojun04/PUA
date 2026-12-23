@@ -1,8 +1,3 @@
-// The Timeline sheet: the task tree the agent keeps (DSH 0.3 `dsh-timeline`)
-// under an overview of the plan, and the chronicle (时间脉络): reports, task
-// updates and discussions on one axis. A task or a report opens on a page of
-// its own inside the sheet. It follows the session live; editing the plan
-// stays with the agent.
 
 import 'package:dsh_client/dsh_client.dart'
     show TimelineAnnotation, TimelineControlReceipt, TimelineIntent, TimelinePriority;
@@ -46,11 +41,8 @@ enum _Tab { tasks, chronicle }
 
 const _inset = SheetTitleBar.inset;
 
-/// How far each level of the tree steps in.
 const _indent = 22.0;
 
-/// Where a row's status glyph is centred: from the row's top, and from the
-/// left of its own level (the row's inset of 4, then half the 18 glyph slot).
 const _glyphY = 19.0;
 const _glyphX = 13.0;
 
@@ -60,30 +52,22 @@ String _count(double value) => value == value.roundToDouble() ? '${value.round()
 
 String _pct(double value) => '${(value * 100).round()}%';
 
-/// What the sheet keeps while a task or report page covers it, so coming
-/// back finds the same tab, filter and open rows.
 class _Memory {
   _Tab tab = _Tab.tasks;
   ChronicleFilter filter = ChronicleFilter.all;
 
-  /// Leaves with their details open.
   final open = <String>{};
 
-  /// Groups folded shut; finished groups start that way.
   Set<String>? folded;
 
-  /// Overview parts read in full: `facts`, `notes`.
   final overview = <String>{};
 
-  /// Chronicle cards read in full, and reports showing the ones they sum up.
   final read = <String>{};
   final rollups = <String>{};
 
-  /// The task being worked on was brought into view once already.
   bool scrolled = false;
 }
 
-/// The sheet: its own stack of pages, the tabs at the root.
 class TimelineSheet extends StatefulWidget {
   const TimelineSheet({super.key, required this.sessionId});
 
@@ -189,7 +173,6 @@ class _HomeState extends ConsumerState<_Home> {
             switchInCurve: AppMotion.enter,
             switchOutCurve: AppMotion.exit,
             transitionBuilder: (child, animation) {
-              // Tasks come in from the left, the chronicle from the right.
               final from = child.key == const ValueKey(_Tab.tasks) ? -0.04 : 0.04;
               return FadeTransition(
                 opacity: animation,
@@ -227,25 +210,19 @@ class _HomeState extends ConsumerState<_Home> {
   }
 }
 
-// ── Tasks ────────────────────────────────────────────────────────────────────
 
-/// A row of the flattened tree and what its connectors need to know.
 typedef _Line = ({
   TimelineTask task,
   int depth,
 
-  /// For each level above the parent's, whether that branch carries on below this row.
   List<bool> trail,
 
-  /// The last of its siblings: its elbow ends here.
   bool last,
   bool group,
 
-  /// Under a folded group.
   bool hidden,
 });
 
-/// Each task's part of its parent's weight, 0–1.
 Map<String, double> _shares(TimelineTree tree) {
   final shares = <String, double>{};
   for (final parent in {null, ...tree.tasks.map((t) => t.id)}) {
@@ -336,7 +313,6 @@ class _TaskTreeState extends ConsumerState<_TaskTree> {
     super.initState();
     if (_m.scrolled) return;
     _m.scrolled = true;
-    // Bring the task being worked on into view, if the tree runs past the screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final row = _current.currentContext;
@@ -471,10 +447,6 @@ class _TaskTreeState extends ConsumerState<_TaskTree> {
   }
 }
 
-/// The plan at a glance: a ring of the four parts round the percentage, the
-/// title and description, the bar with a legend of counts, then what is
-/// being worked on and what is stuck. A faint glow sits behind the ring.
-/// The facts and the notes open in full on a tap.
 class _Overview extends StatefulWidget {
   const _Overview({
     required this.tree,
@@ -492,12 +464,10 @@ class _Overview extends StatefulWidget {
   final List<TimelineTask> working;
   final List<String> asks;
 
-  /// Notes left on the whole plan.
   final List<TimelineAnnotation> notes;
   final _Memory memory;
   final ValueChanged<TimelineTask> onTask;
 
-  /// Pause or resume the plan, or leave a note; null where it cannot be changed.
   final VoidCallback? onActions;
 
   @override
@@ -543,7 +513,6 @@ class _OverviewState extends State<_Overview> {
     final notesOpen = widget.memory.overview.contains('notes');
     final duration = AppMotion.of(context, AppMotion.standard);
 
-    // One kind of fact: the first with its label, the rest under it once open.
     List<Widget> facts<T>({
       required List<T> items,
       required Widget glyph,
@@ -609,7 +578,6 @@ class _OverviewState extends State<_Overview> {
         borderRadius: BorderRadius.circular(22),
         child: Stack(
           children: [
-            // The glow behind the ring: one soft wash of the accent, no more.
             Positioned(
               left: -60,
               top: -70,
@@ -768,7 +736,6 @@ class _OverviewState extends State<_Overview> {
                       ),
                     ),
                   ],
-                  // The latest notes on the plan, newest last, as in a conversation.
                   if (notes.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Divider(height: 1, thickness: 0.6, color: colors.outlineVariant.withValues(alpha: 0.5)),
@@ -808,8 +775,6 @@ class _OverviewState extends State<_Overview> {
   }
 }
 
-/// 「● 正在做  错误码映射        2/5」 in the overview: one line, or the whole
-/// text when the facts are open.
 class _Fact extends StatelessWidget {
   const _Fact({
     required this.glyph,
@@ -828,7 +793,6 @@ class _Fact extends StatelessWidget {
   final Color? labelColor;
   final bool full;
 
-  /// Opens what the fact is about.
   final VoidCallback? onTap;
 
   @override
@@ -903,23 +867,17 @@ class _TaskRow extends StatelessWidget {
   final _Line line;
   final TimelineMeasure? measure;
 
-  /// Its part of the parent's weight, 0–1.
   final double share;
 
-  /// The task being worked on right now.
   final bool current;
 
-  /// A group unfolded, or a leaf's details shown.
   final bool open;
 
-  /// Notes left on this task, oldest first.
   final List<TimelineAnnotation> notes;
   final VoidCallback onTap;
 
-  /// Opens the task's own page (a long press, or 「详情」).
   final VoidCallback onOpen;
 
-  /// Takes one of the task's actions; null where the Timeline cannot be changed.
   final void Function([_Choice? choice])? onAct;
 
   @override
@@ -944,7 +902,6 @@ class _TaskRow extends StatelessWidget {
       if (share > 0 && share < 1) l10n.chatTimelineShare('${(share * 100).round()}%'),
       if (task.updatedAt > 0) l10n.chatTimelineUpdated(_ago(task.updatedAt)),
     ].join(' · ');
-    // The caret marks what folds or has more to read; the time, share and buttons alone show on a tap.
     final caret = group || extra.isNotEmpty || notes.isNotEmpty;
     final act = onAct;
     final duration = AppMotion.of(context, AppMotion.standard);
@@ -1077,7 +1034,6 @@ class _TaskRow extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 3),
                           child: Text(l10n.chatTimelineBlockedBy(task.note), style: small.copyWith(color: dsh.warning)),
                         ),
-                      // A group's discussion is read on its own page.
                       if (group && open && notes.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -1142,9 +1098,6 @@ class _TaskRow extends StatelessWidget {
   }
 }
 
-/// The task's state as a glyph that turns over when it changes (a finished
-/// one pops in). Work in progress, a task or a whole group, is a thin ring
-/// that fills; the task being worked on sends out a slow ripple.
 class _StatusGlyph extends StatelessWidget {
   const _StatusGlyph({required this.status, required this.progress, this.current = false});
 
@@ -1191,15 +1144,12 @@ class _StatusGlyph extends StatelessWidget {
   }
 }
 
-/// A primary dot that breathes, or (as [ripple]) a ring that spreads and
-/// fades behind a glyph. Still when animations are off.
 class _Pulse extends StatefulWidget {
   const _Pulse({required this.size, this.ripple = false, this.color});
 
   final double size;
   final bool ripple;
 
-  /// The primary colour by default.
   final Color? color;
 
   @override
@@ -1289,7 +1239,6 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   }
 }
 
-/// A hairline track with a round-capped arc from twelve o'clock.
 class _Ring extends CustomPainter {
   const _Ring({required this.value, required this.color});
 
@@ -1307,7 +1256,6 @@ class _Ring extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     canvas.drawOval(rect, paint..color = color.withValues(alpha: value > 0 ? 0.22 : color.a));
     if (value <= 0) return;
-    // A sliver is still a visible start.
     canvas.drawArc(rect, -turn / 4, value.clamp(0.06, 1.0) * turn, false, paint..color = color);
   }
 
@@ -1340,9 +1288,6 @@ class _PriorityTag extends StatelessWidget {
   }
 }
 
-/// The tree's lines: a rounded elbow into each row from its parent's trunk,
-/// the trunk carrying on past rows that have later siblings, the trunks of
-/// higher levels passing by, and a new trunk dropping from an open group.
 class _Connectors extends CustomPainter {
   const _Connectors({
     required this.depth,
@@ -1366,7 +1311,6 @@ class _Connectors extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
     double x(int level) => level * _indent + _glyphX;
-    // Higher trunks run straight through while their branch has more to come.
     for (var level = 0; level < depth - 1; level++) {
       if (trail[level + 1]) canvas.drawLine(Offset(x(level), 0), Offset(x(level), size.height), paint);
     }
@@ -1395,7 +1339,6 @@ class _Connectors extends CustomPainter {
       old.depth != depth || old.last != last || old.trunk != trunk || old.color != color || old.trail != trail;
 }
 
-// ── Changing the plan ────────────────────────────────────────────────────────
 
 sealed class _Choice {
   const _Choice();
@@ -1423,8 +1366,6 @@ String _said(L10n l10n, TimelineSent sent, String ok) => switch (sent) {
   TimelineSent.unavailable => l10n.chatTimelineUnavailable,
 };
 
-/// Pause or resume, a note, or a priority for the plan ([task] null) or a
-/// task: [choice] when a button named it, else picked from a sheet.
 Future<void> _act(
   BuildContext context,
   WidgetRef ref,
@@ -1467,7 +1408,6 @@ Future<void> _act(
   }
 }
 
-/// A note on a report, for the agent to read and answer.
 Future<void> _noteOnReport(BuildContext context, WidgetRef ref, String sessionId, TimelineReport report) async {
   Feel.tick();
   final l10n = context.l10n;
@@ -1486,8 +1426,6 @@ Future<void> _noteOnReport(BuildContext context, WidgetRef ref, String sessionId
   }
 }
 
-/// What can be done to the plan or a task: pause or pick up again, leave a
-/// note, and for a task its priority (applied on the tap).
 class _ActionsSheet extends StatelessWidget {
   const _ActionsSheet({required this.tree, required this.task, required this.status});
 
@@ -1578,8 +1516,6 @@ class _ActionsSheet extends StatelessWidget {
   }
 }
 
-/// A note to the agent about the plan, a task or a report: a roomy field and
-/// a send button that wakes when there is something to send.
 class _NoteComposer extends StatefulWidget {
   const _NoteComposer({required this.about});
 
@@ -1663,7 +1599,6 @@ class _NoteComposerState extends State<_NoteComposer> {
   }
 }
 
-/// 「⏸ 暂停」: a small tonal capsule under an open task.
 class _ActionChip extends StatelessWidget {
   const _ActionChip({required this.icon, required this.label, required this.onTap});
 
@@ -1697,8 +1632,6 @@ class _ActionChip extends StatelessWidget {
   }
 }
 
-/// 「› 展开其余 3 项」 / 「⌄ 收起」: a quiet text toggle in the primary colour.
-/// [forward] makes it a link to another page instead.
 class _MoreToggle extends StatelessWidget {
   const _MoreToggle({required this.open, required this.label, required this.onTap, this.forward = false});
 
@@ -1747,7 +1680,6 @@ class _MoreToggle extends StatelessWidget {
   }
 }
 
-/// A small tinted word: 「已回复」, 「进行中」.
 class _Badge extends StatelessWidget {
   const _Badge(this.text, {required this.color});
 
@@ -1767,8 +1699,6 @@ class _Badge extends StatelessWidget {
   );
 }
 
-/// One note and what came of it: who and when, the text, a receipt for a
-/// pause or resume, and the agent's reply under a small hook.
 class _Thread extends StatelessWidget {
   const _Thread({required this.note});
 
@@ -1824,8 +1754,6 @@ class _Thread extends StatelessWidget {
   }
 }
 
-/// Where a pause or resume request stands: sent and waiting, maybe lost, or
-/// what the agent did with it.
 class _Receipt extends StatelessWidget {
   const _Receipt({required this.control});
 

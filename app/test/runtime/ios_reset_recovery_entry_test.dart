@@ -15,8 +15,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../onboarding/local_optional_support.dart';
 import '../shell/golden_harness.dart';
 
-// Fields emitted by 0130 EngineChannel.snapshot after installed becomes nil,
-// when native.phase is still error (or setupError is present). No credentials.
 RuntimeStatus snapshot({String phase = 'error', String? installed, String? bundledVersion = bundled}) =>
     RuntimeStatus.fromMap({
       'abi': 'arm64-v8a',
@@ -99,7 +97,7 @@ void main() {
     await frames(tester);
     expect(find.byType(LocalInstallPage), findsOneWidget);
     expect(find.text('重试'), findsOneWidget);
-    expect(runtime.calls, ['reset:']); // Navigation alone never starts Node/install.
+    expect(runtime.calls, ['reset:']);
     await tester.tap(find.text('重试'));
     await frames(tester);
     expect(runtime.calls, ['reset:', 'install']);
@@ -125,7 +123,6 @@ void main() {
   for (final phase in ['starting', 'stopping', 'installing']) {
     testWidgets('iOS $phase without installed version does not expose install', (tester) async {
       final runtime = RecordingLocalRuntime(LocalRuntimeState(loaded: true, status: snapshot(phase: phase)));
-      // RootGate owns installing navigation; exercise actual EngineActions directly for busy controls.
       usePhoneSurface(tester);
       await tester.pumpWidget(
         goldenApp(

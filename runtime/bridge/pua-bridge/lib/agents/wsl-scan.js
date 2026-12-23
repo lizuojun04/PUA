@@ -1,9 +1,3 @@
-// Read-only Windows WSL Agent CLI discovery with three-layer anti-cold-start protection:
-//   Layer 1: HKCU\...\Lxss registry gate (0 distros or disabled -> zero wsl.exe calls)
-//   Layer 2: `wsl.exe -l --running -q` with UTF-16LE/UTF-8 decoding, 3s cache, circuit breaker,
-//            docker-desktop filtering, and asleep snapshot reuse (never wakes stopped distros)
-//   Layer 3: Single batch `wsl.exe -d <distro> --exec sh -lc <script>` per running distro
-//            with sentinel framing, inner `timeout`, and strict Windows mount exclusion.
 import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -34,7 +28,6 @@ export const WSL_CLI_TARGETS = [
   { backendId: 'acp:dsh', command: 'dsh' },
 ];
 
-/** Decodes `wsl.exe` stdout safely across UTF-16LE (with/without BOM) and UTF-8. */
 export function decodeWslOutput(raw) {
   if (typeof raw === 'string') {
     return raw.replace(/^\uFEFF/, '').replace(/\0/g, '');
@@ -47,8 +40,6 @@ export function decodeWslOutput(raw) {
   if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
     return buf.subarray(3).toString('utf8').replace(/\0/g, '');
   }
-  // Heuristic for BOM-less UTF-16LE (common from wsl.exe without WSL_UTF8=1):
-  // significant NUL bytes in odd positions alongside non-NUL even bytes.
   if (buf.length >= 2) {
     const sample = Math.min(buf.length, 256);
     let oddNuls = 0;
@@ -65,7 +56,6 @@ export function decodeWslOutput(raw) {
   return buf.toString('utf8').replace(/^\uFEFF/, '').replace(/\0/g, '');
 }
 
-/** Parses `reg.exe query HKCU\...\Lxss /s /v DistributionName` output. */
 export function parseLxssDistros(stdout) {
   const seen = new Set();
   const distros = [];
@@ -82,7 +72,6 @@ export function parseLxssDistros(stdout) {
   return distros;
 }
 
-/** Parses `wsl.exe -l --running -q` buffer/text into filtered distro names. */
 export function parseRunningDistros(raw) {
   const text = decodeWslOutput(raw);
   const seen = new Set();
@@ -98,7 +87,6 @@ export function parseRunningDistros(raw) {
   return running;
 }
 
-/** Returns true if a POSIX path inside WSL resides on a mounted Windows drive. */
 export function isWindowsMountedPath(filePath, extraMounts = []) {
   if (typeof filePath !== 'string' || !filePath.startsWith('/')) return false;
   if (WINDOWS_MNT.test(filePath)) return true;
@@ -110,7 +98,6 @@ export function isWindowsMountedPath(filePath, extraMounts = []) {
   return false;
 }
 
-/** Classifies Linux CLI installation source from its path inside WSL. */
 export function classifyWslSource(filePath) {
   if (typeof filePath !== 'string') return 'other';
   if (/\/\.nvm\//i.test(filePath)) return 'nvm';
@@ -130,7 +117,6 @@ export function classifyWslSource(filePath) {
   return 'other';
 }
 
-/** Builds the single POSIX `sh -lc` batch probe script run inside a running WSL distro. */
 export function buildWslProbeScript(nonce, targets = WSL_CLI_TARGETS) {
   const begin = `__DSH_WSL_BEGIN_${nonce}__`;
   const end = `__DSH_WSL_END_${nonce}__`;
@@ -138,7 +124,6 @@ export function buildWslProbeScript(nonce, targets = WSL_CLI_TARGETS) {
   return [
     'set +e',
     `printf '\\n%s\\n' '${begin}'`,
-    // Emit Windows 9p/drvfs mounts so both guest and host exclude Windows-hosted binaries.
     `_def_ifs="$IFS"`,
     `_nl='`,
     `'`,
@@ -162,7 +147,6 @@ export function buildWslProbeScript(nonce, targets = WSL_CLI_TARGETS) {
     `  IFS="$_win_ifs"`,
     `  return 1`,
     `}`,
-    // Build colon-separated search directories: $PATH + common Linux tool/version-manager bins.
     `DIRS="$PATH"`,
     `add_dir() { [ -d "$1" ] && DIRS="$DIRS:$1"; }`,
     `add_dir "$HOME/.local/bin"`,
@@ -271,12 +255,10 @@ function parseWslBatchFrame(raw, nonce) {
   return { complete: true, clis };
 }
 
-/** Extracts detected WSL CLIs from sentinel-framed batch stdout with host-side Windows-mount filtering. */
 export function parseWslBatchOutput(raw, nonce) {
   return parseWslBatchFrame(raw, nonce).clis;
 }
 
-/** Builds a backendId -> wslMatches[] lookup map from a WSL scan snapshot. */
 export function indexWslMatches(wslSnapshot) {
   const map = new Map();
   for (const distro of wslSnapshot?.distros ?? []) {
@@ -359,10 +341,10 @@ export class WslScanner {
   #runWsl;
   #now;
   #nonce;
-  #lxssCache; // { at, distros }
-  #runningCache; // { at, names: Set<string> }
-  #distroCache = new Map(); // lowerName -> { at, probedAt, clis }
-  #diskCache; // { distros: { [name]: { probedAt, clis } } }
+  #lxssCache;
+  #runningCache;
+  #distroCache = new Map();
+  #diskCache;
   #circuitUntil = 0;
   #pending;
 
@@ -486,7 +468,6 @@ export class WslScanner {
   async #scanImpl({ enabled, refresh, fast }) {
     if (refresh) this.invalidate();
 
-    // Layer 1: Registry hard gate — zero wsl.exe invocations when 0 distros or disabled.
     const registered = await this.#listRegistered(refresh);
     if (registered.length === 0) {
       return { available: false, enabled, distros: [] };
@@ -496,7 +477,6 @@ export class WslScanner {
     }
 
     const disk = await this.#readDiskCache();
-    // Fast mode returns cached disk/memory snapshots immediately without spawning wsl.exe probes.
     if (fast) {
       const distros = registered.map(name => {
         const mem = this.#distroCache.get(name.toLowerCase());
@@ -512,7 +492,6 @@ export class WslScanner {
       return { available: true, enabled: true, distros };
     }
 
-    // Layer 2: Running distros check (never wakes asleep distros).
     const runningSet = await this.#listRunning(refresh);
     let cacheDirty = false;
     const nextDiskDistros = { ...disk.distros };
@@ -528,7 +507,6 @@ export class WslScanner {
           clis: Array.isArray(saved?.clis) ? saved.clis : [],
         };
       }
-      // Layer 3: Single batch probe per running distro.
       const probed = await this.#probeDistro(name, refresh);
       if (probed) {
         nextDiskDistros[name] = { probedAt: probed.probedAt, clis: probed.clis };

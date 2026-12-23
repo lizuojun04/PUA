@@ -9,19 +9,15 @@ import 'package:flutter/rendering.dart';
 import 'beam_data.dart';
 import 'beam_engine.dart';
 
-/// The beam clock and fade the painters read; one per beam.
 class BeamFrame extends ChangeNotifier {
   double _t = 0;
   double _fade = 0;
   bool _still = false;
 
-  /// Seconds on the beam clock.
   double get t => _t;
 
-  /// 0..1 fade in/out.
   double get fade => _fade;
 
-  /// Draw the config's still frame instead of [t] (reduced motion).
   bool get still => _still;
 
   void set(double t, double fade, {bool still = false}) {
@@ -33,20 +29,12 @@ class BeamFrame extends ChangeNotifier {
   }
 }
 
-/// Paints one beam the way the web library stacks its CSS layers: the inner
-/// glow (`::before`), the stroke ring (`::after`) and the bloom
-/// (`[data-beam-bloom]`), each with the web's filter → clip → mask → opacity
-/// order. Every `radial-gradient(ellipse …, colour, transparent)` is a unit
-/// radial shader stretched by the canvas transform; conic gradients are sweep
-/// shaders turned by the beam angle.
 class BeamPainter extends CustomPainter {
   BeamPainter(this.config, this.frame, {this.behind = false}) : super(repaint: frame);
 
   final BeamConfig config;
   final BeamFrame frame;
 
-  /// Paint pulse-outside's core and bloom, which sit under the child; every
-  /// other layer goes over it.
   final bool behind;
 
   static const _unit = Rect.fromLTRB(-1, -1, 1, 1);
@@ -66,12 +54,9 @@ class BeamPainter extends CustomPainter {
   BeamPalette get _palette => config.palette;
   bool get _dark => config.dark;
 
-  // ── Shaders, built once per config ────────────────────────────────────────
 
   static Shader _radial(List<Color> colors, [List<double>? stops]) => ui.Gradient.radial(Offset.zero, 1, colors, stops);
 
-  /// `radial-gradient(ellipse, colour, transparent)`: transparent interpolates
-  /// premultiplied in CSS, so the colour stays and only alpha falls.
   static Shader _fade(Color c) => _radial([c, c.withValues(alpha: 0)]);
 
   static Shader _sweep(List<(double, double)> stops, Color rgb) => ui.Gradient.sweep(
@@ -87,13 +72,10 @@ class BeamPainter extends CustomPainter {
 
   double get _shadowBlur => config.size == BorderBeamSize.sm ? 5 : 9;
 
-  /// Rotate stroke blobs: (shader, x, y, rx, ry).
   late final List<(Shader, double, double, double, double)> _rotateStroke = config.size == BorderBeamSize.sm
       ? [for (final (i, (x, y, rx, ry)) in beamSmallGeometry.indexed) (_fade(_palette.small[i]), x, y, rx, ry)]
       : [for (final (i, (x, y, rx, ry)) in beamBorderGeometry.indexed) (_fade(_palette.border[i]), x, y, rx, ry)];
 
-  /// Rotate inner blobs: sm has its own table; md derives from the border
-  /// palette at 90% size and a flat alpha (styles.ts `getInnerGradients`).
   late final List<(Shader, double, double, double, double)> _rotateInner = config.size == BorderBeamSize.sm
       ? [for (final (i, (x, y, rx, ry)) in beamSmallGeometry.indexed) (_fade(_palette.smallInner[i]), x, y, rx, ry)]
       : [
@@ -127,13 +109,11 @@ class BeamPainter extends CustomPainter {
   );
   late final PulseFrame _pulse = PulseFrame(_pulseParams);
 
-  /// The nine-blob perimeter ring of pulse-inner.
   late final List<_PulseBlob> _pulseRing = [
     for (final (i, (x, y, rx, ry)) in beamBorderGeometry.indexed)
       _PulseBlob(_fade(_palette.border[i]), beamPulseRingMap[i].$1, beamPulseRingMap[i].$2, rx, ry, x, y),
   ];
 
-  /// pulse-inner's inner glow: smaller ring blobs plus the four corner accents.
   late final List<_PulseBlob> _pulseInnerGlow = () {
     final accent = _dark ? _white.withValues(alpha: 0.18) : _black.withValues(alpha: 0.08);
     final corner = _radial([accent, accent.withValues(alpha: 0)], [0, 0.7]);
@@ -172,7 +152,6 @@ class BeamPainter extends CustomPainter {
   late final _pulseOuterCore = _pulseTable(beamPulseOuterCore);
   late final _pulseOuterBloom = _pulseTable(beamPulseOuterBloom, frozenAlpha: _pulseParams.frozenBloomAlpha);
 
-  // ── Painting ──────────────────────────────────────────────────────────────
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -202,15 +181,12 @@ class BeamPainter extends CustomPainter {
     final small = c.size == BorderBeamSize.sm;
     final base = fade * c.strength * (c.mono ? 0.5 : 1);
     final turn = beamAngle(t, c.duration);
-    // With static colours the web leaves these two layers unfiltered: the
-    // brightness/saturate only live inside the hue-shift keyframes.
     final filter = c.staticColors
         ? null
         : ColorFilter.matrix(
             beamFilterMatrix(c.hueShift + beamHueDrift(t, c.hueRange, 12), c.brightness, c.saturation),
           );
 
-    // Inner glow (::before, z-index 1).
     var op = _opacity(base * p.inner);
     if (op > 0) {
       _begin(canvas, g.box, op, colorFilter: filter);
@@ -224,7 +200,6 @@ class BeamPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // Stroke ring (::after, z-index 2): colours under the conic highlight.
     op = _opacity(base * p.stroke);
     if (op > 0) {
       _begin(canvas, g.box, op, colorFilter: filter);
@@ -238,8 +213,6 @@ class BeamPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // Bloom (z-index 3): the conic ring pattern blurred, then cut to the ring
-    // (CSS applies the filter before the mask).
     op = _opacity(base * p.bloom);
     if (op > 0) {
       _begin(canvas, g.box, op);
@@ -276,7 +249,6 @@ class BeamPainter extends CustomPainter {
             beamFilterMatrix(c.hueShift + beamHueDrift(t, c.hueRange, 12), c.brightness, c.saturation),
           );
 
-    // Inner glow (::before).
     var op = _opacity(base * p.inner);
     if (op > 0) {
       _begin(canvas, g.box, op, colorFilter: filter);
@@ -291,7 +263,6 @@ class BeamPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // Stroke (::after): the travelling colours under a white highlight.
     op = _opacity(base * p.stroke);
     if (op > 0) {
       _begin(canvas, g.box, op, colorFilter: filter);
@@ -307,8 +278,6 @@ class BeamPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // Bloom: fixed spikes along the bottom revealed by a window that follows
-    // the beam, plus a glow dot riding with it.
     op = _opacity(base * p.bloom);
     if (op > 0) {
       _begin(canvas, g.box, op);
@@ -345,7 +314,6 @@ class BeamPainter extends CustomPainter {
     final filter = _pulseFilter(t);
     final base = fade * c.strength * (c.mono ? 0.5 : 1);
 
-    // Inner glow (::before): edge-faded wash with corner accents.
     var op = _opacity(base * p.inner);
     if (op > 0) {
       _begin(canvas, g.box, op, colorFilter: filter);
@@ -355,7 +323,6 @@ class BeamPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // Ring (::after).
     op = _opacity(base * p.stroke);
     if (op > 0) {
       _begin(canvas, g.box, op, colorFilter: filter);
@@ -365,7 +332,6 @@ class BeamPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // Bloom: frozen blobs blurred, then cut to the ring.
     op = _opacity(base * p.bloom);
     if (op > 0) {
       _begin(canvas, g.box, op);
@@ -384,8 +350,6 @@ class BeamPainter extends CustomPainter {
     }
   }
 
-  /// pulse-outside under the child: the core (inset -10px) then the wide
-  /// bloom (inset -30px), both blurred and squashed by `scale(0.95, 0.9)`.
   void _paintPulseGlow(Canvas canvas, double t, double fade) {
     final c = config;
     final g = _geo!;
@@ -433,7 +397,6 @@ class BeamPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// pulse-outside over the child: the crisp 1px coloured ring.
   void _paintPulseStroke(Canvas canvas, double t, double fade) {
     final c = config;
     final g = _geo!;
@@ -448,9 +411,7 @@ class BeamPainter extends CustomPainter {
     canvas.restore();
   }
 
-  // ── Primitives ────────────────────────────────────────────────────────────
 
-  /// CSS clamps `opacity` to [0, 1]; several presets ask for more.
   static double _opacity(double v) => v.clamp(0.0, 1.0);
 
   static ui.ImageFilter _blur(double sigma) =>
@@ -458,8 +419,6 @@ class BeamPainter extends CustomPainter {
 
   static RRect _rrect(Rect r, double radius) => RRect.fromRectAndRadius(r, Radius.circular(radius)).scaleRadii();
 
-  /// One CSS layer: filter and opacity apply to everything drawn until the
-  /// matching restore.
   void _begin(Canvas canvas, Rect bounds, double opacity, {ColorFilter? colorFilter, ui.ImageFilter? imageFilter}) {
     _layer
       ..color = Color.fromRGBO(0, 0, 0, opacity)
@@ -468,8 +427,6 @@ class BeamPainter extends CustomPainter {
     canvas.saveLayer(bounds, _layer);
   }
 
-  /// A unit radial [shader] stretched into an ellipse of radii [rx] × [ry] at
-  /// ([cx], [cy]); [alpha] scales it (the pulse quadrant opacity).
   void _blob(Canvas canvas, Shader shader, double cx, double cy, double rx, double ry, [double alpha = 1]) {
     if (rx <= 0 || ry <= 0 || alpha <= 0) return;
     canvas.save();
@@ -504,12 +461,10 @@ class BeamPainter extends CustomPainter {
     }
   }
 
-  /// `conic-gradient(from <turn>)` centred on the box, filling the layer.
   void _conic(Canvas canvas, Shader shader, double turn, Paint paint) {
     final g = _geo!;
     canvas.save();
     canvas.translate(g.box.center.dx, g.box.center.dy);
-    // CSS starts at 12 o'clock, a sweep shader at 3 o'clock.
     canvas.rotate((turn - 0.25) * 2 * math.pi);
     paint
       ..shader = shader
@@ -518,7 +473,6 @@ class BeamPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Masks with `radial-gradient(ellipse rx ry at cx cy, white, rgba(255,255,255,.5) mid, transparent)`.
   void _ellipseMask(Canvas canvas, double cx, double cy, double rx, double ry, double mid) {
     final k = ry / rx;
     final m = Float64List(16)
@@ -540,8 +494,6 @@ class BeamPainter extends CustomPainter {
     canvas.drawRect(_geo!.box, _mask);
   }
 
-  /// The inner layers' edge fade: solid at every edge, clear [beamEdgeMaskPx]
-  /// in — the union (`mask-composite: add`) of a vertical and a horizontal ramp.
   void _edgeMask(Canvas canvas) {
     final g = _geo!;
     canvas.saveLayer(g.box, _maskLayer);
@@ -554,7 +506,6 @@ class BeamPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// `box-shadow: inset 0 0 <blur> 1px <colour>`.
   void _insetShadow(Canvas canvas, Color color) {
     if (color.a == 0) return;
     final g = _geo!;
@@ -570,12 +521,9 @@ class BeamPainter extends CustomPainter {
       oldDelegate.config != config || oldDelegate.frame != frame || oldDelegate.behind != behind;
 }
 
-/// Size-dependent shapes, rebuilt when the box changes.
 class _Geometry {
   _Geometry(this.size, double radius, {required bool ringAtRadius}) : box = Offset.zero & size {
     outer = BeamPainter._rrect(box, radius);
-    // The rotate and line rings use `border-radius: R - 1` with 1px padding;
-    // the pulse rings sit on the full radius.
     final ringRadius = ringAtRadius ? radius : math.max(0.0, radius - beamBorderWidth);
     ringOuter = BeamPainter._rrect(box, ringRadius);
     final ringInner = BeamPainter._rrect(box.deflate(beamBorderWidth), math.max(0.0, ringRadius - beamBorderWidth));
@@ -599,18 +547,14 @@ class _Geometry {
   late final RRect outer;
   late final RRect ringOuter;
 
-  /// The 1px border ring, and everything but it (to cut a layer to the ring).
   late final Path ring;
   late final Path cut;
   late final RRect shadowHole;
   late final Shader edgeV;
   late final Shader edgeH;
 
-  /// Half the diagonal: a rotated square this big covers the box.
   late final double cover;
 
-  /// `linear-gradient(white, transparent 28px, transparent calc(100% - 28px), white)`
-  /// with CSS's stop fix-up for boxes shorter than 56px.
   static Shader _edge(double extent, {required bool vertical}) {
     const e = beamEdgeMaskPx;
     final len = math.max(extent, e);
@@ -628,10 +572,8 @@ class _PulseBlob {
 
   final Shader shader;
 
-  /// 1..3 picks the size/drift oscillators; 0 stays put (corner accents).
   final int region;
 
-  /// 0..3 (tl, tr, bl, br) picks the opacity oscillator.
   final int quad;
   final double rx;
   final double ry;
@@ -639,7 +581,6 @@ class _PulseBlob {
   final double y;
 }
 
-/// What scales a line bloom radius.
 enum _By {
   w,
   h,
@@ -663,10 +604,8 @@ class _LineBloom {
 
   final Shader shader;
 
-  /// Fixed centre as a fraction of the width, or null to ride with the beam.
   final double? x;
 
-  /// Centre offset from the bottom edge.
   final double dy;
   final double w;
   final _By wBy;
@@ -674,12 +613,7 @@ class _LineBloom {
   final _By hBy;
 }
 
-/// styles.ts `getLineBloomGradients`: five spikes in the palette's bloom
-/// colours plus two at the spike colours, the glow dot and the ambient wash
-/// (dark), or a dark shadow under the beam (light). Mono turns the thin bars
-/// into wide, faint glows.
 List<_LineBloom> _lineBloomTable(BeamPalette palette, {required bool dark, required bool mono}) {
-  // styles.ts `attenuateSpike` / `withAlpha` (alphas written with toFixed(2)).
   Color att(Color c, double f) => c.withValues(alpha: (c.a * f * 100).round() / 100);
   Color alpha(Color c, double a) => c.withValues(alpha: a);
   Shader grad(List<Color> colors, List<double> stops) => BeamPainter._radial(colors, stops);

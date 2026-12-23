@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Executes the unmodified driver module with explicit browser/ST adapters.
-// These are guard lifecycle tests, not real ST recordings or tokenizer evidence.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -46,9 +44,6 @@ function environment(options = {}) {
   let tick = 100, elapsed = 0, nonce = 0, pauseCounter;
   let generating = false;
   const counterStarts = [], generationInputs = [], counts = {}, attempts = {}, logs = [];
-  // Fixed welcome-screen.js sends this pair after its last initialization await;
-  // system-messages.js supplies the welcome prompt's system flags. Bodies are
-  // synthetic here and are never used as a generation fixture.
   const welcomePair = [
     { name: 'Assistant', mes: 'Welcome assistant', is_user: false, is_system: false,
       extra: { type: 'assistant_message', swipeable: false } },
@@ -85,9 +80,6 @@ function environment(options = {}) {
   const manager = { serviceSettings: settings, activeCharacter: { id: 100001 }, tryGenerate: nativePreview };
   const openai = { promptManager: manager, oai_settings: settings, settingsToUpdate: {} };
   const groups = { selected_group: null };
-  // Adapter for the native nonce protocol (RossAscends-mods.js:207–271):
-  // static NodeList, side effect before async token count, nonce checked before
-  // each field and after await. It does not implement a macro or tokenizer.
   async function nativeCounter() {
     nonce = tick;
     counterStarts.push(tick);
@@ -367,7 +359,6 @@ const stateFixture = {
 test('declared local/global states are checked and their before snapshots survive generation', async () => {
   const env = environment({ fixture: stateFixture, onGenerate: api => {
     api.script.chat_metadata.variables.x = 1;
-    // Different object key order is the same state, but scalar types are not.
     api.extensions.extension_settings.variables.global = {
       untouched: { values: [null, 'kept'], enabled: false }, deskFlag: 'active',
     };

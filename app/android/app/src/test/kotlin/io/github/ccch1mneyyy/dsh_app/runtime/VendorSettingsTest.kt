@@ -21,7 +21,6 @@ class VendorSettingsTest {
     }
 
     @Test fun huaweiEraHonorUsesHuaweisManager() {
-        // Honor phones made by Huawei report MANUFACTURER=HUAWEI and run EMUI's manager.
         assertEquals("huawei", vendor("HUAWEI", "HONOR"))
     }
 
@@ -39,7 +38,6 @@ class VendorSettingsTest {
         assertEquals("package_label", xiaomi.labelExtra)
         assertEquals("com.hihonor.systemmanager", VendorSettings.pages("honor").first().pkg)
         assertEquals("com.huawei.systemmanager", VendorSettings.pages("huawei").first().pkg)
-        // OPPO, Samsung and stock Android go straight to the app's details page.
         assertTrue(VendorSettings.pages("oppo").isEmpty())
         assertTrue(VendorSettings.pages("samsung").isEmpty())
         assertTrue(VendorSettings.pages(null).isEmpty())
@@ -50,7 +48,6 @@ class VendorSettingsTest {
         assertEquals("com.vivo.permissionmanager.activity.BgStartUpManagerActivity", autostart.first().cls)
         assertTrue(autostart.any { it.pkg == "com.iqoo.secure" })
         val popup = VendorSettings.pages("vivo", Switch.POPUP)
-        // The app's own permission page, named by package, first by component, then by action.
         assertEquals("com.vivo.permissionmanager.activity.SoftPermissionDetailActivity", popup[0].cls)
         assertEquals("packagename", popup[0].packageExtra)
         assertNull(popup[1].cls)

@@ -62,7 +62,6 @@ class _Peer {
           : {'ok': true};
     };
     host.onOpen = (socket, id, endpoint, _) {
-      // The chat's panels follow session/control too; this host sends none.
       if (endpoint == 'session/control') return;
       if (endpoint != 'session/follow') throw StateError(endpoint);
       peer.follows++;
@@ -181,8 +180,6 @@ Future<Completer<void>> _holdAnswer(
 
 Future<void> _releaseAnswer(Completer<void> release) async {
   release.complete();
-  // The real HTTP result is already captured; drain its async continuations
-  // before the next event. No fabricated network timing or UI deadline.
   await Future<void>.delayed(Duration.zero);
 }
 

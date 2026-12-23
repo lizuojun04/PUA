@@ -29,9 +29,6 @@ class ImageSnapshotTooLarge implements Exception {
   String toString() => 'ImageSnapshotTooLarge';
 }
 
-/// First successful read of a host/session/turn/path, not a live file cache.
-/// By default, a durable support-directory index prevents reloading lost history.
-/// Contents have a self-managed budget and may disappear after this call.
 class ImageSnapshots {
   ImageSnapshots({
     Future<Directory> Function()? root,
@@ -50,29 +47,13 @@ class ImageSnapshots {
   final _pending = <String, Future<File>>{};
   final _ownedTouchDirs = <String>{};
 
-  // Serialize only transactions on the same physical directory. Unrelated roots
-  // must not inherit a pending transaction (or its caller zone). Empty queues
-  // are removed when their last transaction completes.
   static final _tails = <String, Future<void>>{};
-  // A miss registers a token; its finally removes it and empty groups. Session
-  // removal invalidates and drops the group, so late loads cannot restore it.
   static final _loading = <(String, String), Set<_SnapshotLoad>>{};
   static final _digestPattern = RegExp(r'^[a-f0-9]{64}$');
 
-  // Each directory's index as this process last read or wrote it. Every change
-  // goes through a transaction below, so a directory is read from disk once.
-  // Set by [_indexOf]; dropped by [_forget] when a change fails to be written,
-  // so the next transaction reads what the disk has.
   static final _indexes = <String, _SnapshotIndex>{};
-  // Directories whose access order moved (a hit) since their index was written.
-  // Set by [_find]; cleared by [_write] or [_forget]. While a write keeps
-  // failing it stays set: each run of transactions tries once more, and only
-  // the eviction order waits for it.
   static final _touched = <String>{};
-  // Pending debounced access-order flushes per directory.
   static final _touchTimers = <String, Timer>{};
-  // Transactions queued or running per directory: +1 as one joins the line,
-  // −1 as it leaves, so the one that sees 1 is the last.
   static final _queued = <String, int>{};
 
   static Future<T> _exclusive<T>(
@@ -86,10 +67,6 @@ class ImageSnapshots {
       try {
         return await action();
       } finally {
-        // The last one in line writes or schedules what the hits before it
-        // moved: a run of hits writes the index once, and durable mutations
-        // ([_commit], [removeSession]) cancel any pending timer and flush
-        // immediately with fsync.
         if (_queued[directory] == 1 && _touched.contains(directory)) {
           if (touchWriteDelay <= Duration.zero) {
             _touchTimers.remove(directory)?.cancel();
@@ -120,7 +97,6 @@ class ImageSnapshots {
     return result;
   }
 
-  /// Cancels pending debounced access-order timers scheduled by this store.
   void dispose() {
     for (final directory in _ownedTouchDirs) {
       _touchTimers.remove(directory)?.cancel();
@@ -128,7 +104,6 @@ class ImageSnapshots {
     _ownedTouchDirs.clear();
   }
 
-  /// Flushes any debounced access-order updates scheduled by this store.
   Future<void> flushTouches() async {
     final dirs = List.of(_ownedTouchDirs);
     for (final directory in dirs) {
@@ -139,7 +114,6 @@ class ImageSnapshots {
     }
   }
 
-  /// Test seam: hold nothing, as a freshly started process does.
   @visibleForTesting
   static void forgetHeldIndexes() {
     for (final timer in _touchTimers.values) {
@@ -150,20 +124,15 @@ class ImageSnapshots {
     _touched.clear();
   }
 
-  /// [directory]'s index, read from disk only the first time.
   static Future<_SnapshotIndex> _indexOf(String directory) async =>
       _indexes[directory] ??= await _readIndex(Directory(directory));
 
-  /// Drops what is held for [directory]: the next transaction reads the disk.
   static void _forget(String directory) {
     _touchTimers.remove(directory)?.cancel();
     _indexes.remove(directory);
     _touched.remove(directory);
   }
 
-  /// Writes the access order hits moved. A failure does not fail the image
-  /// that was found: it is only the eviction order, still marked for the next
-  /// transaction to write.
   static Future<void> _writeTouches(String directory) async {
     if (!_touched.contains(directory)) return;
     final index = _indexes[directory];
@@ -178,7 +147,6 @@ class ImageSnapshots {
     }
   }
 
-  /// Writes the whole of [index], the access order hits moved included.
   static Future<void> _write(String directory, _SnapshotIndex index, {bool flush = true}) async {
     _touchTimers.remove(directory)?.cancel();
     await _saveIndex(Directory(directory), index, flush: flush);
@@ -239,8 +207,6 @@ class ImageSnapshots {
         held,
         () async {
           if (!token.valid) throw const ImageSnapshotMissing();
-          // Another store may have fixed the same key while this load was out of
-          // the transaction. Its first successful snapshot wins, even a tombstone.
           final index = await _indexOf(held);
           final file = await _find(held, directory, index, scope, key, maxBytes);
           if (file != null) return file;
@@ -252,7 +218,6 @@ class ImageSnapshots {
             _touch(index, content);
             await _commit(held, directory, index, content, bytes.length);
           } catch (_) {
-            // Not written: the next transaction reads what the disk has.
             _forget(held);
             rethrow;
           }
@@ -275,8 +240,6 @@ class ImageSnapshots {
     }
   }
 
-  /// [key]'s file, its access moved to the front (written by the last
-  /// transaction in line, see [_exclusive]); null when it was never read.
   static Future<File?> _find(
     String held,
     Directory directory,
@@ -287,7 +250,6 @@ class ImageSnapshots {
   ) async {
     final references = index.references[scope];
     if (references == null || !references.containsKey(key)) return null;
-    // Null is a durable tombstone, not permission to reload today's source.
     final digest = references[key];
     if (digest == null) throw const ImageSnapshotMissing();
     final file = _contentFile(directory, digest);
@@ -298,8 +260,6 @@ class ImageSnapshots {
     return file;
   }
 
-  /// Moves [content] to the newest access clock; returns false when it is
-  /// already the most recently accessed entry.
   static bool _touch(_SnapshotIndex index, String content) {
     if (index.accessed[content] == index.maxClock && index.maxClock > 0) return false;
     index.accessed[content] = ++index.maxClock;
@@ -428,16 +388,12 @@ class ImageSnapshots {
         }
       }
     }
-    // Persist tombstones before deleting bytes: an interrupted eviction may
-    // leave an orphan, but never a key that can reload today's source file.
     await _write(held, index);
     for (final entry in discarded) {
       sizes.remove(entry.digest);
       try {
         await entry.file.delete();
-      } on PathNotFoundException {
-        // Already removed externally; the tombstone is already persisted.
-      }
+      } on PathNotFoundException catch (_) {}
     }
   }
 
@@ -454,7 +410,6 @@ class ImageSnapshots {
   }
 }
 
-/// A photo-sized hash costs several milliseconds; keep it off the UI isolate.
 FutureOr<String> _contentHash(Uint8List bytes) =>
     bytes.length > 256 * 1024 ? Isolate.run(() => sha256.convert(bytes).toString()) : sha256.convert(bytes).toString();
 

@@ -12,8 +12,6 @@ function api() {
   return modulePromise;
 }
 
-// Real pi-ai + Anthropic SDK request construction, captured before transport.
-// Every request receives a fixed local error: no network or provider validation.
 async function body({ baseUrl = 'https://api.anthropic.com', id = 'claude-opus-5-5',
   compat, reasoning = 'medium' } = {}) {
   const { streamSimple } = await api();
@@ -88,8 +86,6 @@ for (const [name, request, expected] of [
 }
 
 test('does not silently reinterpret an off request as adaptive thinking', options, async () => {
-  // This configuration is still unsupported by Opus 5.5, which always thinks.
-  // The narrow enabled-format fix does not change off semantics or claim it works.
   const { body: outgoing } = await body({ reasoning: null });
   assert.deepEqual(outgoing.thinking, { type: 'disabled' });
   assert(!Object.hasOwn(outgoing, 'output_config'));
@@ -147,8 +143,6 @@ test('settings catalog and Remote codecs retain exact minimum encoding through L
   const provider = 'custom-synthetic';
   const { ModelController } = await import(pathToFileURL(resolve(prefix,
     'node_modules/@deepseek-ai/dsh-api-settings-controller/lib/index.js')));
-  // Execute the published controller, real LlmRuntime and real provider adapter.
-  // Only the unrelated persisted default-model selection is supplied by this fixture.
   const catalog = await ModelController.prototype.catalog.call({ ctx: {
     llm: ctx.llm, agentDefaultModel: { currentSelection: () => ({ provider, model: 'claude-opus-5-5' }) },
   } });

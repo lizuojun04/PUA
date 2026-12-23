@@ -1,5 +1,3 @@
-// Real storage/agent/session paths, plus explicit constructor-seam fault controls.
-// No production methods or global fetch are replaced.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -71,7 +69,6 @@ for (const damage of cases) test(`attachment ${damage}: recorded diagnostic and 
   }
   const { LocalAttachmentStore } = await load('dsh-attachment-local');
   await ctx.plugin(LocalAttachmentStore, { dshHome: home });
-  // A valid reference whose file disappeared, or a controlled damaged stored object.
   const ref = { ...image };
   if (damage === 'corrupt' || damage === 'codec-unavailable') {
     const bytes = damage === 'corrupt' ? Buffer.from('damaged fixture object')
@@ -103,7 +100,6 @@ for (const damage of cases) test(`attachment ${damage}: recorded diagnostic and 
   const known = { missing: 'ATTACHMENT_NOT_FOUND', corrupt: 'ATTACHMENT_CORRUPT', 'codec-unavailable': 'OHOS_IMAGE_CODEC_UNAVAILABLE' };
   assert.equal(failed.data.reason.error.code, known[damage] ?? 'UNKNOWN');
   assert(!failed.data.reason.error.message.includes(home), 'public diagnostic must not expose fixture storage path');
-  // This recovery already worked before the fix; it is a non-regression control.
   agent.model.select({ provider: 'fixture', model: 'text' });
   agent.followup(user('next', false)); await agent.whenIdle();
   const recovered = log.findLast(e => e.type === 'turn/end');
@@ -117,7 +113,6 @@ for (const mode of ['caller-cancel', 'idle-timeout', 'existing-llm-error']) test
   await ctx.plugin(LlmRuntime); t.after(async () => { controller.abort(); await ctx.fiber.dispose(); });
   let providerCalls = 0;
   const entered = Promise.withResolvers();
-  // Owned test implementation of the public storage seam. No live store is patched.
   class PendingAttachmentStore extends AttachmentStore {
     readImageRequest(_ref, _target, signal) {
       entered.resolve();

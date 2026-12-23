@@ -1,7 +1,5 @@
 #ifndef DSH_WORKSPACE_GRANTS_H
 #define DSH_WORKSPACE_GRANTS_H
-// Trusted owner API, not a path permission API. No descriptor escapes a lease.
-// Directory OBJECT leases: a host rename does not revoke the pinned object.
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -50,8 +48,6 @@ inline int Parent(int root,const std::vector<std::string>& parts){
  const int result=cursor.fd;cursor.fd=-1;return result;
 }
 inline void Regular(int fd){struct stat st{};Check(fstat(fd,&st)==0);if(!S_ISREG(st.st_mode))throw GrantError("ERR_WORKSPACE_FILE_TYPE");}
-// New edit resources use checked, one-attempt closes. The legacy Fd and old
-// ABI methods retain their existing behavior. All callers hold State::mutex.
 struct EditFd {
  State& state;
  int fd=-1;
@@ -62,7 +58,7 @@ struct EditFd {
  ~EditFd(){Close();}
  int Close() noexcept {
   if(fd>=0){
-   const int descriptor=fd;fd=-1; // Never retry an ambiguously closed number.
+   const int descriptor=fd;fd=-1;
    if(::close(descriptor)!=0){close_error=errno?errno:EIO;state.close_failed=true;}
   }
   return close_error;
@@ -78,8 +74,6 @@ inline int EditParent(State& state,const std::vector<std::string>& parts){
  }
  return cursor.Release();
 }
-// Move preserves writeFileAtomic's recursive parent creation, anchored to
-// the existing lease. Only directories missing below that root are created.
 inline int MoveParent(State& state,const std::vector<std::string>& parts){
  EditFd cursor(state,fcntl(state.root,F_DUPFD_CLOEXEC,0));
  for(size_t i=0;i+1<parts.size();++i){
@@ -156,7 +150,6 @@ struct EditOutput {
   Check(directory.fd>=0);
   struct stat opened{};Check(fstat(directory.fd,&opened)==0);
   if(!Same(opened,directory_identity))throw std::system_error(ESTALE,std::generic_category(),"Workspace staging changed");
-  // Set actual modes on the opened objects; creation mode alone is insufficient.
   Check(fchmod(directory.fd,0700)==0);
   file.fd=openat(directory.fd,"content",O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
   Check(file.fd>=0);owns_file=true;
@@ -207,15 +200,10 @@ struct EditOutput {
   struct stat target_stat{};Check(fstatat(parent.fd,target.c_str(),&target_stat,AT_SYMLINK_NOFOLLOW)==0);
   if(!S_ISREG(target_stat.st_mode))throw GrantError("ERR_WORKSPACE_FILE_TYPE");
   Check(renameat(directory.fd,"content",parent.fd,target.c_str())==0);
-  // No throwing work or descriptor closes after commit. The bool is only the
-  // best-effort removal of our staging directory, never a retirement claim.
   phase=Phase::published;owns_file=false;
   cleanup.entry_error=RemoveOwnDirectory();
   return cleanup.entry_error==0;
  }
- // Separate Move publication. effect is written immediately after each
- // visible effect: 0 unchanged, 1 exclusive final may be incomplete, 2 complete.
- // No renameat2 call bypasses the existing publication crash-fuse service.
  bool PublishMove(uint32_t& effect){
   if(!move_output||phase!=Phase::ready||file.fd>=0)throw GrantError("ERR_WORKSPACE_EDIT_STATE");
   phase=Phase::failed;
@@ -227,12 +215,9 @@ struct EditOutput {
    effect=2;
   }else{
    const int link_error=errno;
-   // These are exactly the OH Local provider's existing link -> wx cases.
    if(link_error!=EPERM&&link_error!=EXDEV&&link_error!=ENOTSUP&&link_error!=EMLINK&&link_error!=EACCES){errno=link_error;Check(false);}
    file.fd=openat(parent.fd,target.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
    Check(file.fd>=0);effect=1;
-   // Never unlink this final pathname after an error: original Local behavior
-   // leaves a possible incomplete file rather than remove a replacement.
    Check(fchmod(file.fd,0600)==0);
    EditFd input(state,openat(directory.fd,"content",O_RDONLY|O_NOFOLLOW|O_CLOEXEC));
    struct stat input_stat{};Check(fstat(input.fd,&input_stat)==0);
@@ -251,8 +236,6 @@ struct EditOutput {
    effect=2;
   }
   phase=Phase::published;
-  // Both removals are best-effort owned staging entries. Auxiliary descriptor
-  // closure remains separate and checked by AbortEdit/lease retirement.
   Remember(RemoveOwnFile(),cleanup.entry_error);
   Remember(RemoveOwnDirectory(),cleanup.entry_error);
   return cleanup.entry_error==0;
@@ -265,16 +248,12 @@ struct EditOutput {
    Remember(RemoveOwnFile(),cleanup.entry_error);
    Remember(RemoveOwnDirectory(),cleanup.entry_error);
   }
-  // After publication do not retry directory removal or touch the target.
-  // Checked auxiliary closes are separate from Publish's directory bool.
   Remember(directory.Close(),cleanup.close_error);
   Remember(parent.Close(),cleanup.close_error);
   return cleanup;
  }
 };
 
-// Separate whole-write output. Old EditOutput and Move V1 retain their exact
-// publication contracts; no descriptor or host path is exposed to JavaScript.
 struct WholePublication {
  bool known=false;
  uint32_t effect=0,continuation=0;
@@ -322,14 +301,11 @@ struct WholeOutput {
    const mode_t sgid=opened.st_mode&S_ISGID;
    if((parent_defaults.st_mode&S_ISGID)&&(!sgid||opened.st_gid!=parent_defaults.st_gid))
     throw GrantError("ERR_WORKSPACE_DIRECTORY_DEFAULTS");
-   // Keep inherited SGID/default ACL; normalize only private access bits.
    Check(fchmod(stage.directory.fd,0700|sgid)==0);
    struct stat secured{};Check(fstat(stage.directory.fd,&secured)==0);
    if((secured.st_mode&07777)!=(0700|sgid)||secured.st_gid!=opened.st_gid)
     throw GrantError("ERR_WORKSPACE_DIRECTORY_DEFAULTS");
   }else Check(fchmod(stage.directory.fd,0700)==0);
-  // Private whole-write staging is readable through its original open object,
-  // even when the actual creation default or preserved prior mode is zero.
   stage.file.fd=openat(stage.directory.fd,"content",O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,directory_default?0666:0600);
   Check(stage.file.fd>=0);stage.owns_file=true;
   Check(fstat(stage.file.fd,&stage.file_identity)==0);stage.has_file_identity=true;
@@ -348,8 +324,6 @@ struct WholeOutput {
   struct stat sealed{};Check(fstat(stage.file.fd,&sealed)==0);
   if(!S_ISREG(sealed.st_mode)||!EditOutput::Same(sealed,stage.file_identity)||StatUnsigned(sealed.st_size)!=written)
    throw std::system_error(ESTALE,std::generic_category(),"Workspace staging changed");
-  // The private duplicate shares the same open file description. Preserve it
-  // before the checked output close; never reopen a mode-0 staging pathname.
   input.fd=fcntl(stage.file.fd,F_DUPFD_CLOEXEC,0);Check(input.fd>=0);
   struct stat copying{};Check(fstat(input.fd,&copying)==0);
   if(!S_ISREG(copying.st_mode)||!EditOutput::Same(copying,stage.file_identity)||StatUnsigned(copying.st_size)!=written)
@@ -381,8 +355,6 @@ struct WholeOutput {
     if(linkat(stage.directory.fd,"content",stage.parent.fd,stage.target.c_str(),0)==0){effect=2;Complete();return Facts();}
     const int code=errno;
     if(code!=EPERM&&code!=EXDEV&&code!=ENOTSUP&&code!=EMLINK&&code!=EACCES){errno=code;Check(false);}
-    // Return before exclusive create so JS can perform the original signal
-    // check after a supported link failure. This is not a committed result.
     phase=Phase::exclusive;return Facts();
    }
    if(phase==Phase::exclusive){
@@ -397,7 +369,7 @@ struct WholeOutput {
      const size_t length=remaining<sizeof(buffer)?static_cast<size_t>(remaining):sizeof(buffer);
      if(!length)throw GrantError("ERR_WORKSPACE_WHOLE_STATE");
      const auto count=::read(input.fd,buffer,length);
-     if(count<0&&errno==EINTR)return Facts(); // bounded syscall count, no busy retry
+     if(count<0&&errno==EINTR)return Facts();
      Check(count>=0);
      if(count==0||static_cast<uint64_t>(count)>remaining)throw std::system_error(EIO,std::generic_category(),"Workspace staging ended early");
      remaining-=static_cast<uint64_t>(count);pending=static_cast<size_t>(count);offset=0;
@@ -411,8 +383,6 @@ struct WholeOutput {
     return Facts();
    }
    if(phase==Phase::finishing){
-    // Caller does not insert another signal check after all body bytes have
-    // been copied. Checked close/sync failures still retain effect1.
     input.CloseChecked();Check(fsync(final.fd)==0);
     if(!directory_default)Check(fchmod(final.fd,stage.prior_mode)==0);
     final.CloseChecked();effect=2;Complete();return Facts();
@@ -428,7 +398,7 @@ struct WholeOutput {
   const auto staged=stage.Cleanup();
   EditOutput::Remember(staged.close_error,cleanup.close_error);
   EditOutput::Remember(staged.entry_error,cleanup.entry_error);
-  return cleanup; // final is never an owned staging pathname and is never unlinked
+  return cleanup;
  }
 };
 
@@ -476,8 +446,6 @@ class WorkspaceLease {
   grant_detail::Fd file(openat(parent.fd,parts.back().c_str(),O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK));grant_detail::Regular(file.fd);
   std::string result(maximum,'\0');auto count=pread(file.fd,result.data(),maximum,static_cast<off_t>(offset));grant_detail::Check(count>=0);result.resize(count);return result;
  }
- // New exact observations use checked temporary parent descriptors. The old
- // Stat method/layout remain unchanged for existing consumers.
  struct stat StatExact(const std::string& path){
   std::lock_guard<std::mutex> lock(state_->mutex);Access(false);struct stat st{};
   if(path.empty()){grant_detail::Check(fstat(state_->root,&st)==0);return st;}
@@ -490,8 +458,6 @@ class WorkspaceLease {
   auto parts=grant_detail::Parts(path);std::lock_guard<std::mutex> lock(state_->mutex);Access(false);
   if(edit_input_||edit_output_||whole_output_)throw GrantError("ERR_WORKSPACE_EDIT_STATE");
   grant_detail::EditFd parent(*state_,grant_detail::EditParent(*state_,parts));
-  // Allocate the owning slot before openat: allocation failure cannot strand
-  // a raw descriptor evaluated as a make_unique argument.
   auto input=std::make_unique<grant_detail::EditInput>(*state_);
   input->Open(parent.fd,parts.back().c_str());
   parent.CloseChecked();
@@ -506,7 +472,6 @@ class WorkspaceLease {
  }
  void CloseEditInput(){
   std::lock_guard<std::mutex> lock(state_->mutex);
-  // Cleanup remains available after cancellation/retirement of this lease.
   if(!edit_input_)return;
   edit_input_->file.CloseChecked();edit_input_.reset();
  }
@@ -617,7 +582,6 @@ class WorkspaceLease {
   if(bytes.size()>1024*1024||offset>INT64_MAX)throw GrantError("ERR_WORKSPACE_LIMIT");
   auto parts=grant_detail::Parts(path);std::lock_guard<std::mutex> lock(state_->mutex);Access(true);
   grant_detail::Fd parent(grant_detail::Parent(state_->root,parts));
-  // Never truncate before checking the opened object's type.
   grant_detail::Fd file(openat(parent.fd,parts.back().c_str(),O_WRONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK|(create?O_CREAT:0)|(append?O_APPEND:0)|(exclusive?O_EXCL:0),0600));
   grant_detail::Regular(file.fd);if(truncate)grant_detail::Check(ftruncate(file.fd,0)==0);
   auto count=append?write(file.fd,bytes.data(),bytes.size()):pwrite(file.fd,bytes.data(),bytes.size(),static_cast<off_t>(offset));grant_detail::Check(count>=0);return count;
@@ -645,8 +609,6 @@ class WorkspaceGrants {
   if(found==grants_.end()||found->second->generation!=generation)throw GrantError("ERR_WORKSPACE_GENERATION");
   return found->second;}
  public:
- // Ark alone calls this after opening the actual picker/activated URI. The fd
- // is borrowed and duplicated; URI conversion and Dart input never reach here.
  void Publish(const std::string& id,uint64_t generation,int descriptor,bool writable){
   if(id.empty()||id.size()>128||id.find('\0')!=std::string::npos||generation==0)throw GrantError("ERR_WORKSPACE_ID");
   struct stat st{};grant_detail::Check(fstat(descriptor,&st)==0);if(!S_ISDIR(st.st_mode))throw GrantError("ERR_WORKSPACE_DIRECTORY");
@@ -676,7 +638,6 @@ class WorkspaceGrants {
  WorkspaceGrantStatus Status(const std::string& id,uint64_t generation){std::lock_guard<std::mutex> owner(mutex_);auto state=Find(id,generation);
   std::lock_guard<std::mutex> lock(state->mutex);return Snapshot(*state);}
 };
-// One owner instance in libdsh_host; consumers must link this symbol, never instantiate another registry.
 WorkspaceGrants& WorkspaceGrantOwner();
 }
 #endif

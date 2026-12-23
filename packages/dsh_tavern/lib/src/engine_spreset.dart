@@ -2,10 +2,6 @@ part of 'engine.dart';
 
 const _reservedNativeToolNames = {'roll', 'remember', 'update_state'};
 
-// Public generation IDs may be reused while an older bridge Future is still
-// draining. Keep page sessions and RPC identities separate from that ID and
-// from business ID allocation. The shared counter covers multiple engines in
-// this isolate; an independent random prefix also separates other isolates.
 final _spresetSessionPrefix = (() {
   final random = Random.secure();
   return base64Url.encode(List<int>.generate(16, (_) => random.nextInt(256))).replaceAll('=', '');
@@ -58,9 +54,6 @@ class _SPresetGeneration {
   final _logSecrets = <String>{};
   final _loggedResponses = <int>{};
   void observeResponseSecret(String secret) {
-    // A response may already be collecting while its key Future is pending.
-    // Turning the App setting off must not disable its credential redactor.
-    // The key stays only in this generation's memory, never in a log record.
     if (secret.isNotEmpty) _logSecrets.add(secret);
   }
 
@@ -182,9 +175,6 @@ class _SPresetGeneration {
   final _reportedNativeToolConflicts = <(String, String)>{};
   List<Map<String, Object?>> _nativeToolRows = const [];
   bool _nativeEntryPhase = false;
-  // A host interface does not prove that its current page loaded the runtime.
-  // Keep temporarily order/Entry-filtered bindings in the shared sync path,
-  // but data-only or wholly disabled/invalid bindings need no page registry.
   late final bool _hasEnabledToolBindings = config.module('ToolBindings').values.any((value) {
     final binding = _spMap(value);
     return presetTruthy(binding['valid']) && presetTruthy(binding['enabled']);
@@ -224,8 +214,6 @@ class _SPresetGeneration {
   }
 
   void capturePromptManager(PromptManagerSnapshot snapshot) {
-    // Local assembly belongs to this generation. Page publication is only an
-    // observer: an obsolete page cannot repopulate its cleared shared state.
     _promptManagerSnapshot = snapshot;
     if (chatId.isNotEmpty && !cancellation.isCancelled && _currentPage) {
       engine._spresetPromptManagers[chatId] = snapshot;
@@ -286,8 +274,6 @@ class _SPresetGeneration {
               throw SPresetException(stage, 'Mismatched SPreset evaluation response.');
             }
             if (captureRegistryReceivers) {
-              // A late result is not adopted after cancellation/host changes, but
-              // close drains this actual Future and still owns its returned receivers.
               for (final tool in _spRows(_spMap(response.value)['tools'])) {
                 sessions.add('$sessionScope:${_spString(tool['sessionId'])}');
               }
@@ -354,8 +340,6 @@ class _SPresetGeneration {
             'source': selectedProvider.source,
             'type': type,
             'entry': entry,
-            // The fixed source captures context/provider once but clones its
-            // live chat immediately before each awaited condition invocation.
             'chat': readChat(),
           },
         ], identifier: identifier);
@@ -371,13 +355,9 @@ class _SPresetGeneration {
     }
     check();
     _entryDecisions = Map.unmodifiable(evaluated);
-    // An unrelated STOP clears the current map without cancelling this live
-    // evaluator. It may publish on completion, as the source listener does.
     if (chatId.isNotEmpty) engine._spresetEntryGenerations[chatId] = this;
   }
 
-  // An unscoped legacy native request owns only its freshly evaluated map;
-  // Helper never evaluates one. Neither path borrows or publishes a chat map.
   Map<String, Object?> _currentEntryPreset() => _presetWithSPresetEntryDecisions({
     ...preset,
     'prompt_order': _originalPromptOrder,
@@ -425,15 +405,11 @@ class _SPresetGeneration {
   }) async {
     check();
     if (path == _SPresetPromptPath.native && !_nativeEntryPhase) {
-      // Legacy explicit/private API preparation has no public START phase.
-      // Only the actual public native lifecycle calls beginNativeEntries.
       await _evaluateEntryConditions(type, readChat);
     }
     if (!config.present) return preset;
     final forced = config.forcedPostProcessing;
     if (forced != null) preset['custom_prompt_post_processing'] = forced;
-    // START handlers or a nested Helper STOP may have cleared/replaced the
-    // shared map. Never republish the earlier private evaluation here.
     final effective = _currentEntryPreset();
     final applyToPrompt = switch (path) {
       _SPresetPromptPath.native || _SPresetPromptPath.helperPreset => true,
@@ -453,8 +429,6 @@ class _SPresetGeneration {
     cancellation.check();
     if (!_nativeRegistryPhases || !config.present || !canPerformTools) return original;
     check();
-    // Source wire selection follows GENERATE_AFTER_DATA. It reads the current
-    // shared registry, not this generation's earlier budget-time tool list.
     tools = await _resolveRegistry(_currentEntryPreset(), mode: 'read');
     final offered = offerTools(_nativeToolRows);
     final body = _captureScriptObject(original.body);
@@ -531,8 +505,6 @@ class _SPresetGeneration {
     ];
   }
 
-  // The fixed ST postProcessPrompt switch returns its input for every other
-  // value, including unknown/none modes. DeepSeek still has its own conversion.
   bool allowsRawMessageArray(String mode) =>
       !model.deepseek &&
       !const {
@@ -566,8 +538,6 @@ class _SPresetGeneration {
     );
     cancellation.check();
     if (rawMessages != null) {
-      // Admission/token provenance predates GENERATE_AFTER_DATA, as in ST.
-      // body carries the later script result to FinalRequestProcessing.
       return PromptAssembly(
         body: {...original.body, 'messages': rawMessages},
         beforePostProcessing: original.beforePostProcessing,
@@ -596,9 +566,6 @@ class _SPresetGeneration {
       spresetApplyStops(config, base);
     }
     if (_nativeRegistryPhases && config.present && (canPerformTools || _registryModes.contains('refresh'))) {
-      // SETTINGS_READY refresh occurs after tools were selected for this
-      // body. It changes future registration only; neither the body nor its
-      // generation-owned action sessions are rebound from this response.
       await _resolveRegistry(_currentEntryPreset(), mode: 'refresh');
       check();
     }
@@ -660,8 +627,6 @@ class _SPresetGeneration {
   Stream<({ModelDelta delta, String? text})> response(Stream<ModelDelta> source, Map<String, Object?> body) {
     if (!config.present || !presetTruthy(config.module('OutputPreprocessing')['enabled'])) {
       final number = ++_response;
-      // A disabled hook must not turn synchronous producer callbacks into
-      // queued async events: resume snapshots and cancellation observe them.
       return _loggedResponses.contains(number)
           ? _observeResponse(source, number)
           : source.map((delta) => (delta: delta, text: null));
@@ -728,8 +693,6 @@ class _SPresetGeneration {
     } catch (error) {
       diagnose('LogUpload', error);
     } finally {
-      // Another generation can evict this record before its response settles.
-      // Its transport capture still needs releasing when no record remains.
       _discardTransportLog(number);
     }
   }
@@ -748,8 +711,6 @@ class _SPresetGeneration {
       SPresetOutputSession? session;
       if (config.present && presetTruthy(outputSettings['enabled'])) {
         try {
-          // Upstream validates the function before intercepting tools. A syntax
-          // error or absent host must never silently consume a real tool call.
           await evaluate(
             'OutputPreprocessing/validate',
             _spString(outputSettings['script']),
@@ -814,13 +775,8 @@ class _SPresetGeneration {
                   if (frames?.observed == true) {
                     calls = frames!.toolCalls;
                   } else if (streaming && !await _readStreamingToolSupport()) {
-                    // A legacy custom client has no parsed-frame callback. Its
-                    // EOF lookup is a compatibility boundary, not ST's per-frame
-                    // sampling. Unconsumed fragments retain native permissions.
                     calls = const [];
                   } else {
-                    // Clients without parsed-frame observations retain the
-                    // existing fragment contract, with no fabricated signature.
                     final batch = toolAccumulator.finish();
                     if (!batch.finalIdentityComplete ||
                         !batch.originalArgumentsStringComplete ||
@@ -855,9 +811,6 @@ class _SPresetGeneration {
                     } else {
                       nonstreamRaw = cumulative;
                     }
-                    // The formatter sees only supported frame metadata. If
-                    // any primary fragment was excluded, retain the complete
-                    // native batch and its original authorization/replay path.
                     consumed = !toolFailure && frames?.hasBlockedPrimaryToolFragments != true;
                   }
                 }
@@ -870,15 +823,11 @@ class _SPresetGeneration {
           }
           String? finalText;
           if (session != null) {
-            // Nonstream MESSAGE_RECEIVED calls the processor once, with the
-            // entire response and final=true, after fetch-level consumption.
             finalText = streaming
                 ? await session.finish()
                 : await session.updateCumulative(nonstreamRaw, finalChunk: true);
             cancellation.check();
             if (streaming && consume && fragments.isNotEmpty && (toolFailure || session.failed)) {
-              // The stream wrapper restores the last previously emitted text
-              // and original tools; it does not expose failed appended args.
               consumed = false;
               finalText = beforeToolText;
             }
@@ -985,8 +934,6 @@ extension _SPresetEngineOperations on TavernEngine {
   Future<void> _beginNativeSPreset(_Turn turn) async {
     final preset = _nativeSPresetPreset(turn);
     final config = SPresetConfig.fromPreset(preset);
-    // Ordinary presets keep their existing late host/page capture. Moving
-    // that capture would turn a non-SP START host warning into an abort.
     if (!config.present) return;
     final spreset = turn.spreset = _createNativeSPreset(turn, preset: preset, capturedConfig: config);
     await spreset.beginNativeEntries(
@@ -1185,8 +1132,6 @@ Future<bool> _processSPresetToolCall(
     value: payload(result),
     committed: committed,
     error: error,
-    // Terminal cleanup can settle an in-flight intent before this continuation.
-    // Only an unresolved result may then adopt the observed completion facts.
     late: engine._store.readToolReceipt(receipt.executionId)?.status == 'unresolved',
     onCommitted: (next) {
       request.receipts[call.index] = next;

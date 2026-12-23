@@ -28,8 +28,6 @@ test('loopback fixture validates Basic auth and records only a closed safe schem
     assert.ok(!safe.includes(settings.password) && !safe.includes(settings.username));
     assert.ok(!safe.includes('http://') && !safe.includes('proxy-authorization') && !safe.includes('Basic '));
     assert.deepEqual(fixture.events().map(event => event.boundary), ['proxy', 'proxy', 'origin']);
-    // Verify the certificate really has an accepted name and CA. This test is
-    // only TLS to the fixture; the guest Git/gh CONNECT chain is a later test.
     const socket = tls.connect({ host: '127.0.0.1', port: settings.httpsProxyPort,
       servername: 'proxy-target.invalid', ca: settings.caPem, rejectUnauthorized: true });
     await once(socket, 'secureConnect'); assert.equal(socket.authorized, true); socket.destroy();
@@ -42,8 +40,6 @@ test('actual host Git accepts the empty repository over verified HTTP and HTTPS 
   const settings = fixture.settings;
   try {
     for (const secure of [false, true]) {
-      // This host-only fixture certificate includes the loopback IP. The real
-      // guest uses its own 10.0.2.2 SAN; neither path disables verification.
       const endpoint = secure ? `https://127.0.0.1:${settings.httpsProxyPort}` : `http://127.0.0.1:${settings.httpProxyPort}`;
       const url = new URL(endpoint); url.username = settings.username; url.password = settings.password;
       const argv = ['-c', 'http.sslCAInfo=' + join(root, 'private/ca.crt'), '-c', 'http.proxySSLCAInfo=' + join(root, 'private/ca.crt'),
@@ -53,7 +49,7 @@ test('actual host Git accepts the empty repository over verified HTTP and HTTPS 
         const result = await promisify(execFile)('/usr/bin/git', argv, { env: { PATH: '/usr/bin:/bin', HOME: root, TMPDIR: root,
           LANG: 'C.UTF-8', https_proxy: url.href, SSL_CERT_FILE: join(root, 'private/ca.crt') }, timeout: 10000 });
         accepted = result.stdout === '';
-      } catch { /* Never expose argv, stderr or credential-bearing child env. */ }
+      } catch {  }
       assert.equal(accepted, true, secure ? 'host Git verified TLS to proxy and origin' : 'host Git verified HTTP CONNECT and origin TLS');
     }
     assert.ok(fixture.events().some(event => event.transport === 'https' && event.boundary === 'proxy' && event.authorized));

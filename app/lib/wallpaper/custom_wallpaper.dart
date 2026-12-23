@@ -1,12 +1,3 @@
-// 自定义壁纸：用户选的一张图片或一段视频，铺在首页、对话和抽屉后面。文件在 App 私有目录
-// （`<support>/wallpaper/`），设置存在 shared_preferences 的 `wallpaper_custom`（一条 JSON）。
-//
-// 取景（缩放 + 位置）按屏幕比例存成相对值，换屏幕尺寸、横竖屏都还对得上；模糊一份，
-// 提亮（浅色）和压暗（深色）各一份。「自动保证文字清晰」可以关掉，关掉后画面完全按这三个值来。
-// 动图记下是动图，可以选择播放还是只用第一帧。视频（MP4，鸿蒙上没有）导入时存下第一帧
-// （poster）：烘焙、取景都用它，播放时视频循环铺在上面（lib/wallpaper/wallpaper_video.dart）；
-// 有声音的视频按 [CustomWallpaper.volume] 放，默认 0（不出声）。
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -15,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../runtime/container_paths.dart';
 
-/// The user's wallpaper and how it sits.
 class CustomWallpaper {
   const CustomWallpaper({
     required this.path,
@@ -37,13 +27,10 @@ class CustomWallpaper {
     this.volume = 0,
   });
 
-  /// Pictures over this are refused (the system picker's budget for photos, too).
   static const maxBytes = 15 * 1024 * 1024;
 
-  /// Clips over this are refused.
   static const maxVideoBytes = 30 * 1024 * 1024;
 
-  /// The closest it zooms in: a fifth of the picture across the screen.
   static const maxZoom = 5.0;
 
   static const defaultBlur = 0.3;
@@ -52,70 +39,47 @@ class CustomWallpaper {
 
   static const prefsKey = 'wallpaper_custom';
 
-  /// The copy in the app's own storage.
   final String path;
 
-  /// Pixel size of the picture (its first frame).
   final int width;
   final int height;
 
-  /// The colour along the picture's edges (ARGB), read on import; drawn while it loads.
   final int? edge;
 
-  /// 1: the picture just covers the screen; up to [maxZoom].
   final double zoom;
 
-  /// Where the screen sits in the picture, -1 (left / top edge) to 1, like an [Alignment].
   final double alignX;
   final double alignY;
 
-  /// 0–1: how soft the picture is ([WallpaperLook.blurSigma]).
   final double blur;
 
-  /// 0–1: the page's own colour laid over the picture, in light mode ([lighten]) and in dark
-  /// mode ([dim]). With [guard], text keeps its contrast whatever these say ([WallpaperLook]).
   final double lighten;
   final double dim;
 
-  /// The picture is calmed wherever text would lose contrast, and faint text colours move for
-  /// it. Off: [blur], [lighten] and [dim] are all that happens to it; at 0, the picture itself.
   final bool guard;
 
-  /// More than one frame (a GIF, an animated WebP or PNG), as read on import.
   final bool animated;
 
-  /// An [animated] picture plays; off, its first frame.
   final bool play;
 
-  /// In use. Off: the default backdrop, with this one kept to switch back to.
   final bool on;
 
-  /// A clip's first frame, saved on import (a PNG): it stands for the clip in every bake, and
-  /// shows until the clip plays. Null: [path] is a picture.
   final String? poster;
 
-  /// A clip with a sound track, as read on import.
   final bool audio;
 
-  /// 0–1: how loud a clip's sound plays (with the ringer on). 0, the default: silent.
   final double volume;
 
-  /// [path] is a clip (it loops, [play] permitting).
   bool get video => poster != null;
 
-  /// The picture decoded for bakes and the editor: a clip's poster, else the picture itself.
   String get still => poster ?? path;
 
-  /// The files this wallpaper keeps.
   List<String> get files => [path, ?poster];
 
-  /// [lighten] or [dim], for a page in [brightness].
   double toneFor(Brightness brightness) => brightness == Brightness.dark ? dim : lighten;
 
-  /// The part of the picture (its pixels) a [screen]-shaped window shows.
   Rect window(Size screen) => windowIn(Size(width.toDouble(), height.toDouble()), screen);
 
-  /// The same window in a picture [picture] large (a downscaled decode of it).
   Rect windowIn(Size picture, Size screen) {
     if (picture.isEmpty || screen.isEmpty) return Offset.zero & picture;
     final cover = (picture.width / picture.height > screen.width / screen.height)
@@ -164,12 +128,9 @@ class CustomWallpaper {
     volume: volume ?? this.volume,
   );
 
-  /// [tone] as the value for [brightness].
   CustomWallpaper withTone(Brightness brightness, double tone) =>
       brightness == Brightness.dark ? copyWith(dim: tone) : copyWith(lighten: tone);
 
-  /// A new picture in place of this one: how it sits starts over, the look is kept; a clip's
-  /// sound starts silent again (another clip may be far louder).
   CustomWallpaper replacedBy({
     required String path,
     required int width,
@@ -246,7 +207,6 @@ class CustomWallpaper {
     );
   }
 
-  /// The stored wallpaper (in use or not), or null (none, unreadable, or its file is gone).
   static Future<CustomWallpaper?> load([SharedPreferences? prefs]) async {
     try {
       final store = prefs ?? await SharedPreferences.getInstance();
@@ -267,7 +227,6 @@ class CustomWallpaper {
           try {
             await store.setString(prefsKey, saved);
           } catch (_) {
-            // A migrated in-memory value remains usable if preferences cannot be written.
           }
         }
       }

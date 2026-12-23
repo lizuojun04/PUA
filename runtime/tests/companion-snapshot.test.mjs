@@ -1,4 +1,3 @@
-// Real files and the public store calls; the counter observes copies, not elapsed time.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as fs from 'node:fs/promises';
@@ -68,7 +67,6 @@ test('warm state snapshots omit memory copies and expose only detached values', 
   assert.equal(JSON.stringify(await f.store.getSnapshot()), expected);
   assert.deepEqual(await fs.readFile(f.filePath), before);
 
-  // A memory-returning read is a positive control: the same observer must see its copies.
   const prior = { ...copies };
   const list = await f.store.getMemories();
   const listCopies = Object.fromEntries(Object.keys(copies).map((key) => [key, copies[key] - prior[key]]));

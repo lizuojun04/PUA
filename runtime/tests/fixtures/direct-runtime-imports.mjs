@@ -1,6 +1,3 @@
-// Service tests use the shipped provider classes. This import-only mount makes
-// their installed /opt/dsh dependencies available in CI's arbitrary prefix.
-// The actual modules.mjs resolver and Loader composition have separate coverage.
 import { registerHooks } from 'node:module';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';

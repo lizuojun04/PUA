@@ -6,7 +6,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.TargetInfo
 import io.github.ccch1mneyyy.dsh_app.phone.WriteKind
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.*
 
-/** Carries the invocation's literal and existing confirmation facts to the native read. */
 internal object BackgroundDispatchTarget {
     data class Confirmation(val reason: String, val packageName: String?, val targetProjection: String)
     data class Authorization(val target: TargetInfo, val confirmation: Confirmation?)
@@ -55,18 +54,15 @@ internal object BackgroundDispatchTarget {
         }
     }.getOrDefault(emptyList())
 
-    /** Only an explicit native absence before any input can skip an optional numbered step. */
     fun missing(value: (String) -> Any?): Boolean = value(Proto.OK) == false &&
         value(Proto.ERROR) == "targetMatchRefused" && value(Proto.DISPATCH_TARGET_MISSING) == true &&
         value(Proto.ACTION_ATTEMPTED) == false && value(Proto.ACCEPTED) == null
 
-    /** Only the explicit pre-input reply may return to the host's existing confirmation path. */
     fun recheck(value: (String) -> Any?): Boolean = value(Proto.OK) == false &&
         value(Proto.ERROR) == "dispatchTargetRecheck" && value(Proto.DISPATCH_TARGET_RECHECK) == 1 &&
         value(Proto.ACTION_ATTEMPTED) == false && value(Proto.ACCEPTED) == null &&
         (value(Proto.DISPATCH_TARGET_INDEX) as? Int)?.let { it > 0 } == true
 
-    /** A successful response must acknowledge the requested dispatch-target check. */
     fun acknowledged(value: (String) -> Any?, screenId: String): Boolean {
         if (value(Proto.DISPATCH_TARGET_RECHECK) != 0) return false
         val actual = (value(Proto.DISPATCH_TARGET_FACTS) as? String)?.let(::target) ?: return false
@@ -119,7 +115,6 @@ internal object BackgroundDispatchTarget {
         Authorization(observed, confirmation)
     }.getOrNull()
 
-    /** Only a changed existing gate is handed back. Ordinary target motion needs no round trip. */
     fun needsPolicy(kind: WriteKind, current: TargetInfo, previous: Authorization, allowSecret: Boolean,
                     typed: String? = null): Boolean {
         if (kind == WriteKind.SCROLL) return current.packageName != previous.target.packageName

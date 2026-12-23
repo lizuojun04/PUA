@@ -120,7 +120,6 @@ test('public install resolves an allowed tilde dependency at cold start', { time
   assert.equal(parsed.kind, 'registry'); assert.equal(parsed.name, dependency.name);
   assert.equal(localParsed.name, dependency.name);
 
-  // Ordinary Node resolves exactly these bytes outside any managed profile.
   const native = await mkdtemp(join(tmpdir(), 'tilde-native-control-'));
   t.after(() => rm(native, { recursive: true, force: true }));
   const directory = join(native, 'node_modules', dependency.name);

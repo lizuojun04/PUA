@@ -85,7 +85,6 @@ void main() {
     expect(t.items.map((item) => item.key), ['dfirst', 'm1.1']);
     final durable = follow('follow_reply_ok.jsonl').whereType<AssistantMessageEvent>().single;
     t.apply(durable);
-    // A later attempt for the same committed step must not collide with it.
     t.apply(const AssistantStreamStarted('later', 2, turn: 1, step: 1, startedAfterSeq: 16));
     t.apply(AssistantChunkEvent('later', 2, index: 0, time: DateTime(2026), chunk: const TextDeltaChunk(0, 'later')));
     expect(t.items.map((item) => item.key), ['m1.1', 'dlater']);
@@ -98,7 +97,6 @@ void main() {
     events.take(resyncIndex).forEach(transcript.apply);
     expect(transcript.title, 'This is a test of');
 
-    // The resync snapshot is a fresh generation: merge, rebuild the draft.
     final resync = events[resyncIndex] as SessionSnapshotEvent;
     transcript.apply(
       SessionSnapshotEvent(
@@ -118,7 +116,6 @@ void main() {
     expect(draft.streaming, isTrue);
     expect(draft.reasoning, startsWith('The user'));
 
-    // Apply up to the tool call, then the Host approval request.
     final callIndex = events.indexWhere((e) => e is ToolCallEvent);
     events.skip(resyncIndex + 1).take(callIndex - resyncIndex).forEach(transcript.apply);
     final call = events[callIndex] as ToolCallEvent;
@@ -223,16 +220,13 @@ void main() {
       t.apply(splice(12, 'next-turn', 1, 0, [msg('q2', 'b', 'r2')]));
       expect(t.inbox.map((q) => q.id), ['q1', 'q2']);
 
-      // updateQueue steer: removed from next-turn, appended to next-step.
       t.apply(splice(13, 'next-turn', 0, 1, []));
       t.apply(splice(14, 'next-step', 0, 0, [msg('q1', 'a', 'r1')]));
       expect([for (final q in t.inbox) (q.id, q.steering)], [('q1', true), ('q2', false)]);
 
-      // A replay of an already-applied splice changes nothing.
       t.apply(queue);
       expect(t.inbox.map((q) => q.id), ['q1', 'q2']);
 
-      // The turn claims the steering message.
       t.apply(splice(15, 'next-step', 0, 1, []));
       expect(t.inbox.map((q) => q.id), ['q2']);
     });

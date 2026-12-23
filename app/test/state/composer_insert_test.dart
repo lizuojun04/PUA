@@ -1,7 +1,3 @@
-// A word handed to the chat composer (技能 › 「在对话里用」). The Host
-// only loads a skill from a whitespace-bounded `/name`, so the insert keeps
-// that boundary wherever the caret is.
-
 import 'package:dsh_app/state/composer_insert.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

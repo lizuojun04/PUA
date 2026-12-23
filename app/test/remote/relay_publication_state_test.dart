@@ -45,8 +45,6 @@ void main() {
       final client = await backend.created.future;
       addTearDown(client.close);
 
-      // The backend was ready, but its live state advances before the
-      // Future continuation in RelayHostLink can publish the client.
       backend.result.complete(client);
       backend.stateChanged!(event, error);
       expect(await opening, same(client));

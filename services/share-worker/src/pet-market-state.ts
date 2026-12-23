@@ -1,5 +1,3 @@
-// One durable CAS object is the publication point: the public catalogue and
-// every successfully published identity/version binding advance together.
 import type { Env } from './env';
 import {
   type Catalog, type CatalogKind, type PetEntry, type AdapterEntry, INDEX_CAP,
@@ -67,8 +65,6 @@ function parsePublication(bytes: Uint8Array, kind: CatalogKind, etag: string): P
     if (!validBinding(release, kind) || history.has(bindingKey(release))) throw new PetMarketError('invalid-release-history');
     history.set(bindingKey(release), release);
   }
-  // A public row without the same durable binding is never usable, even on a
-  // reader path. There is no reconstruction from the current row alone.
   for (const entry of entries(current.catalog)) {
     const release = history.get(`${entryId(entry)}@${entry.version}`);
     if (!release || identity(release) !== identity(releaseBinding(entry))) throw new PetMarketError('unbound-catalog');
@@ -77,9 +73,6 @@ function parsePublication(bytes: Uint8Array, kind: CatalogKind, etag: string): P
 }
 interface Verified { publication: Publication; size: number }
 interface ReadSlot { verified?: Verified; pending?: Promise<Publication | null> }
-// Two bounded envelopes per live Env, not a TTL authority cache. Every caller
-// checks R2's current ETag. Waiters also do their own conditional read after
-// the single in-flight body validation, so an intervening withdrawal is seen.
 const verified = new WeakMap<Env, Map<CatalogKind, ReadSlot>>();
 async function readCurrentPublication(env: Env, kind: CatalogKind, slot: ReadSlot): Promise<Publication | null> {
   const cached = slot.verified;
@@ -88,17 +81,9 @@ async function readCurrentPublication(env: Env, kind: CatalogKind, slot: ReadSlo
     : await env.DL.get(publicationKey(kind));
   if (!object) {
     slot.verified = undefined;
-    // R1's bare catalogue cannot prove earlier version bindings. Do not turn
-    // its current entries into a fabricated complete history. Operators must
-    // stop old publishers, resolve their in-flight/unknown writes, and restore
-    // a verified full history or start a truly new namespace. A negative read
-    // below cannot rule out an old bare-key PUT that has not committed yet;
-    // this cross-key migration prerequisite is operational, not a CAS claim.
     if (await env.DL.head(`market/${kind}.json`)) throw new PetMarketError('history-migration-required');
     return null;
   }
-  // An unmet R2 GET precondition returns metadata, not a 304/body. Only the
-  // exact already-validated representation can use that result as authority.
   const body = (object as R2ObjectBody).body;
   if (!body) {
     if (!cached || object.httpEtag !== cached.publication.etag || object.size !== cached.size)
@@ -123,8 +108,6 @@ export async function loadPublication(env: Env, kind: CatalogKind): Promise<Publ
   while (slot.pending) await slot.pending;
   const current = slot;
   const pending = readCurrentPublication(env, kind, current).catch(error => {
-    // Missing, unavailable and invalid current state can never authorize from
-    // an old envelope. The separate public stale view remains browse-only.
     current.verified = undefined;
     throw error;
   });
@@ -141,7 +124,6 @@ export function nextPublication(previous: Publication | null, candidate: Catalog
     if (!existing) { releases.push(binding); known.set(key, binding); }
   }
   if (releases.length > RELEASE_LIMIT) throw new PetMarketError('release-history-full');
-  // No pruning on upgrade, withdrawal, fallback or an absent current identity.
   const text = JSON.stringify({ publication: 1, kind, catalogText: candidate.text, releases });
   if (new TextEncoder().encode(text).byteLength > PUBLICATION_CAP) throw new PetMarketError('publication-too-large');
   return text;

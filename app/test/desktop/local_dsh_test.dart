@@ -61,23 +61,18 @@ void main() {
       ],
     );
     addTearDown(() async {
-      // The controller would bring a stopped host up again: it goes first.
       AgentHostPlace? place;
       try {
         place = await (container.read(thisComputerProvider.notifier) as LocalComputerController).place().timeout(
           const Duration(seconds: 90),
         );
-      } on TimeoutException {
-        // It never came up.
-      }
+      } on TimeoutException catch (_) {}
       container.dispose();
       if (place != null) {
         final connection = place.connection(Uri(scheme: 'http', host: '127.0.0.1', port: place.port));
         try {
           await connection.changeAgentHost(action: 'stop');
-        } on Object {
-          // Gone already.
-        }
+        } on Object catch (_) {}
         connection.close();
       }
       for (var i = 0; home.existsSync() && i < 40; i++) {

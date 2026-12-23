@@ -1,4 +1,3 @@
-// Plain coordinator; only the two real service children use OH simulation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

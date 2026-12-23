@@ -86,8 +86,6 @@ void main() {
             ),
             throwsA(_authoringError('unsupported_render_resource')),
           );
-          // This is an isolated copy now; source invalidation is only a seal
-          // condition and must not chase the live source during render.
           expect(request.captureId, captured!.captureId);
           final bytes = _image(mime);
           final result = _result(request, mime: mime, bytes: bytes);
@@ -105,8 +103,6 @@ void main() {
         await capture.reader.read(_bookTarget);
         return session;
       });
-      // The closure above reads this exact session's source token only after
-      // engine sealing, without giving the renderer any live engine handle.
       session.afterEntered = session.invalidated.cancel;
       final result = await h.engine
           .renderAuthoringDraft(
@@ -333,8 +329,6 @@ void main() {
   });
 
   test('close failure preserves its error and the engine gate after original render settles', () async {
-    // The intentional fatal owner has no recovery API. Confine its sticky
-    // root reservation to this test isolate; no callback or timer is left live.
     final directory = await Directory.systemTemp.createTemp('dsh-render-close-failure-');
     final response = ReceivePort();
     final exited = ReceivePort();
@@ -436,7 +430,6 @@ Future<Map<String, Object?>> _failedClose(String path) async {
   };
 }
 
-// Test host output is a real encoded raster, not proof of App sandbox/rendering.
 Uint8List _image(String mime) {
   final pixels = image.Image(width: 2, height: 3);
   return Uint8List.fromList(mime == 'image/jpeg' ? image.encodeJpg(pixels) : image.encodePng(pixels));

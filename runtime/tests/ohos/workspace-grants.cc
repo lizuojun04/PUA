@@ -38,7 +38,6 @@ int main(int argc,char**argv){try{
  std::ifstream out(root+"/outside");std::string text;out>>text;ok(text=="OUTSIDE","outside bytes unchanged");
  rw->Rename("link","renamed-link");ok(std::filesystem::is_symlink(root+"/inside/renamed-link"),"rename moves final link rather than target");
  rw->Remove("renamed-link");ok(std::filesystem::exists(root+"/outside"),"unlink removes link rather than target");
- // Actual legacy descriptor demonstrates why retiring strings is insufficient.
  int legacy=OpenUserFile(root+"/inside","file");auto state=registry.Retire("owner:grant",1);
  char bytes[3];ok(pread(legacy,bytes,3,0)==3,"legacy open fd survives grant retirement (red witness)");close(legacy);
  ok(!state.active&&!state.drained&&state.leases==2,"retire closes admission but reports live leases");
@@ -53,8 +52,6 @@ int main(int argc,char**argv){try{
  std::filesystem::rename(root+"/inside",root+"/moved-root");std::filesystem::create_directory(root+"/inside");std::ofstream(root+"/inside/file")<<"REPLACED";
  ok(next->Read("file",0,10)=="NEW","directory object survives root rename without aliasing replacement");
  next.reset();registry.Retire("owner:grant",2);ok(registry.Status("owner:grant",2).drained,"final root actually closed");
- // True concurrent syscall barrier: the wrapper delays but ultimately invokes
- // the real pread; retire must wait for this accepted I/O before returning R.
  WorkspaceGrantOwner().Publish("abi",1,directory.fd,true);
  void* abi=dsh_workspace_acquire("abi",1,1);ok(abi!=nullptr,"C ABI acquires same singleton owner");
  ok(dsh_workspace_write(abi,"file",0,"ABI",3,0,1)==3,"C ABI writes real file");

@@ -21,10 +21,7 @@ APP_MEDIA = ROOT / 'app/ohos/AppScope/resources/base/media'
 BRAND = ROOT / 'app/assets/brand'
 NS = '{http://schemas.android.com/apk/res/android}'
 SIZE = 1024
-# The shortcut guide's foreground: shown at 450 px on the 1024 px layer.
 SHORTCUT_GLYPH = 450
-# 桌面图标's alternates, the app's own icon being the fourth: which brand master
-# each draws (AppIconArt in app_icon_picker.dart), and the flat colour of the mono one.
 ALTERNATE_ICONS = {
     'night': ('glyph-dark.svg', None),
     'frost': ('glyph-light.svg', None),

@@ -1,4 +1,3 @@
-// Independent disk observation, shared by the lifecycle and process-death actors.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

@@ -145,8 +145,6 @@ void main() {
         flushGate.complete();
       }
       await settled;
-      // One event turn lets the released flush and its guarded continuation
-      // settle; this is not a timing or network throughput measurement.
       await Future<void>(() {});
     }
     expect(request.chunks, hasLength(1));

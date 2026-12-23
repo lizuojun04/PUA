@@ -1,5 +1,3 @@
-// Inventory permissions belong to one live instance and its last published list.
-// The hub reads it through the bundled dsh-TUI inventory() export.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

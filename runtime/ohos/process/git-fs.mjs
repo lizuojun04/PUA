@@ -4,8 +4,6 @@ const inside = (root, path) => path === root || path.startsWith(root + sep);
 const missing = error => error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
 const fault = (code, message) => Object.assign(new Error(message), { code });
 
-// just-bash preserves POSIX codes in its sanitized message; isomorphic-git
-// expects error.code. Normalize that representation without changing policy.
 export function normalizeGitFilesystem(fs) {
   return new Proxy(fs, { get(target, key) {
     const value = target[key];
@@ -36,9 +34,6 @@ function nodeStat(value) {
   };
 }
 
-// Metadata writes are messages to the main-thread owner. Reads, work-tree
-// writes, and explicit final-file deletion retain the restricted IFileSystem.
-// This accessor is lazy: read-only Git commands do not require a ledger.
 export function requireGitOwnership(ctx) {
   const owner = ctx.ownedGit;
   if (!owner || ['createIndex', 'writeIndex', 'writeMetadata', 'commitIndex', 'releaseIndex']
@@ -58,7 +53,6 @@ function metadataBytes(content, encoding) {
   return content;
 }
 
-/** Paths never grant authority; the main owner independently checks job roots. */
 export function createGitFs(ctx, { gitdir, indexFile, objectDirectory, alternates = [], ownedIndex } = {}) {
   const raw = normalizeGitFilesystem(ctx.fs);
   const abort = () => ctx.signal?.throwIfAborted();
@@ -81,8 +75,6 @@ export function createGitFs(ctx, { gitdir, indexFile, objectDirectory, alternate
   };
   const checkMutation = target => {
     requireContext();
-    // The pinned isomorphic-git 1.44.9 never creates index.lock. It is not an
-    // alias for the owned index: native Git lock/rename semantics are absent.
     if (target === mapped(index + '.lock')) {
       throw fault('ENOTSUP', 'isomorphic-git 1.44.9 index.lock mutations are not supported');
     }
@@ -122,8 +114,6 @@ export function createGitFs(ctx, { gitdir, indexFile, objectDirectory, alternate
       }
       return requireGitOwnership(ctx).writeIndex(ownedIndex.id, metadataBytes(content, settings.encoding));
     }
-    // Each ordinary metadata file is committed by its parent-owned resource.
-    // No worker-created temporary, mv, or pathname-prefix cleanup remains here.
     if (inside(gitdir, absolute(path)) || (indexFile && target === indexFile)) {
       return requireGitOwnership(ctx).writeMetadata({ target,
         content: metadataBytes(content, settings.encoding), mode: settings.mode ?? 0o600 });
@@ -201,6 +191,5 @@ export function gitStorage(ctx, repo) {
     objectDirectory: env.GIT_OBJECT_DIRECTORY === undefined ? undefined : path(env.GIT_OBJECT_DIRECTORY),
     alternates: env.GIT_ALTERNATE_OBJECT_DIRECTORIES ? env.GIT_ALTERNATE_OBJECT_DIRECTORIES.split(':').map(path) : [],
   };
-  // These paths do not become roots. Every access still goes through ctx.fs.
   return { ...settings, fs: createGitFs(ctx, settings), cache: {} };
 }

@@ -12,7 +12,6 @@ final _bytes = List<int>.generate(64, (i) => (i * 17) & 255);
 final _prefix = _bytes.sublist(0, 16);
 final _digest = sha256.convert(_bytes).toString();
 
-// Return real clients unchanged; retain them only for deterministic teardown.
 class _Clients extends HttpOverrides {
   final clients = <HttpClient>[];
 
@@ -174,8 +173,6 @@ void main() {
       final flushing = response.flush().catchError((Object _) {});
       try {
         final body = await observed.ready.future;
-        // Either real first data or an actual cancellation advances the test.
-        // A drain therefore fails finitely, without waiting for its 5s timer.
         await body.activity.future;
         expect(
           body.cancelRequested,
@@ -184,13 +181,10 @@ void main() {
         );
         expect(await pending, isA<DownloadCancelled>());
       } finally {
-        // Complete the finite producer even when checking the old draining path.
         try {
           response.add(_bytes.sublist(8));
           await response.close();
-        } on Object {
-          // The cancellation may already have closed the peer.
-        }
+        } on Object catch (_) {}
         await flushing;
         await pending.then<void>((_) {}, onError: (Object _) {});
       }
@@ -206,7 +200,6 @@ void main() {
         final request = requests.current;
         expect(request.headers.value(HttpHeaders.rangeHeader), 'bytes=16-');
 
-        // The server has the request, but has sent no response headers yet.
         cancel.cancel();
         await _reply(request, status);
         final outcome = await pending;
@@ -216,7 +209,6 @@ void main() {
         expect(outcome, isA<DownloadCancelled>());
         expect(File('${directory.path}/a.apk').existsSync(), isFalse);
 
-        // A fresh attempt can still use the same client and resume these bytes.
         final resumed = _download(directory, http, uri);
         expect(await requests.moveNext(), isTrue);
         expect(requests.current.headers.value(HttpHeaders.rangeHeader), 'bytes=16-');

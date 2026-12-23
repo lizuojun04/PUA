@@ -19,14 +19,9 @@ import 'agent_settings_page.dart';
 import 'agent_sign_in_page.dart';
 import 'agents_page.dart';
 
-/// 「Agent 引擎」 in the host sheet: which agent chats run on, DSH or one the
-/// Host has, each with what detection found. Everything else about them
-/// (other agents, sign-in, keys, defaults) is one row away, on [AgentsPage].
-/// Absent when the Host cannot run external agents.
 class AgentBackendSection extends ConsumerWidget {
   const AgentBackendSection({super.key, this.title = true});
 
-  /// The group's own heading; off where the sheet around it already says it.
   final bool title;
 
   @override
@@ -40,8 +35,6 @@ class AgentBackendSection extends ConsumerWidget {
       connectionHasDsh: ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh)),
     );
     final showNativeDsh = !backends.any((b) => b.id == 'dsh') && hasNativeDsh;
-    // Native adapters and agy always show (they explain how to get them);
-    // other ACP agents only once installed, the rest fold under 「更多」.
     final shown = [
       for (final b in backends)
         if ((!showNativeDsh || b.id != acpDshBackendId) &&
@@ -113,7 +106,6 @@ class AgentBackendSection extends ConsumerWidget {
       status: (tone, state),
       selected: choice == backend.id,
       onTap: installing ? null : () => _tap(context, ref, backend),
-      // Its own page without choosing it.
       onSettings: installing ? null : () => _open(context, AgentSettingsPage.route(backend.id)),
     );
   }
@@ -155,7 +147,6 @@ class AgentBackendSection extends ConsumerWidget {
     );
   }
 
-  /// Leaves the sheet for a page.
   void _open(BuildContext context, Route<void> route) {
     final navigator = Navigator.of(context);
     navigator.pop();
@@ -176,9 +167,7 @@ class AgentBackendSection extends ConsumerWidget {
     }
     if (backend.isBroken) return _open(context, AgentSettingsPage.route(backend.id));
     if (!backend.installed && backend.installVersion != null) return installAgentWithNotice(context, ref, backend);
-    // How to get it, on its own page.
     if (!backend.installed) return _open(context, AgentSettingsPage.route(backend.id));
-    // Signing in first; the page chooses it once it can run, or on 「仍然使用」.
     if (backend.signInMissing) return _open(context, AgentSignInPage.route(backend.id, choose: true));
     await _choose(context, ref, backend.id);
   }

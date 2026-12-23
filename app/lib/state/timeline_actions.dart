@@ -1,9 +1,3 @@
-// Changing the Timeline from the phone (DSH 0.3 `/timeline` channel): pause or
-// resume work, set a task's priority, and leave the agent a note. A pause,
-// resume or note is saved first; the agent hears of it through an ordinary
-// prompt in the session (steering a running turn), written the way the
-// plugin's own client writes it (`src/client/actions.ts`).
-
 import 'dart:math';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -14,21 +8,15 @@ import 'chat_state.dart';
 import 'connection_state.dart' show activeConnectionProvider;
 import 'timeline_state.dart';
 
-/// Whether the Timeline can be changed over this connection (a direct HTTP
-/// Host; not a remote tunnel).
 final timelineEditableProvider = Provider<bool>(
   (ref) => ref.watch(activeConnectionProvider.select((c) => c.value?.client.canEditTimeline ?? false)),
 );
 
-/// How a pause, resume or note went.
 enum TimelineSent {
-  /// Saved, and the agent was told.
   sent,
 
-  /// Saved, but the prompt telling the agent may not have gone out.
   savedOnly,
 
-  /// This Host has no Timeline to change.
   unavailable,
 }
 
@@ -51,8 +39,6 @@ class TimelineEditor {
   static TimelineTarget _target(TimelineTree tree, TimelineTask? task) =>
       task == null ? TimelineTarget.tree(tree.id) : TimelineTarget.task(tree.id, task.id);
 
-  /// Asks the agent to pause, or to pick up again, the whole plan or one
-  /// task. The tree only changes when the agent acts on it.
   Future<TimelineSent> control(TimelineTree tree, TimelineTask? task, TimelineIntent intent) async {
     final client = _client;
     if (client == null) return TimelineSent.unavailable;
@@ -72,7 +58,6 @@ class TimelineEditor {
       '${result.annotation.text}\n${l10n.chatTimelineMsgControlReply}',
     ].join('\n\n');
     final told = await _tell(message);
-    // A prompt can be admitted and still fail on the way back: unknown, never a resend.
     await client.setTimelineDelivery(
       sessionId,
       id: result.annotation.id,
@@ -81,8 +66,6 @@ class TimelineEditor {
     return told ? TimelineSent.sent : TimelineSent.savedOnly;
   }
 
-  /// Leaves a note on the plan or a task and tells the agent, unless it has
-  /// already answered.
   Future<TimelineSent> note(TimelineTree tree, TimelineTask? task, String text) async {
     final client = _client;
     if (client == null) return TimelineSent.unavailable;
@@ -99,8 +82,6 @@ class TimelineEditor {
     return await _tell(message) ? TimelineSent.sent : TimelineSent.savedOnly;
   }
 
-  /// Leaves a note on a report and tells the agent, unless it has already
-  /// answered. The plugin's own client words it the same way.
   Future<TimelineSent> noteReport(TimelineReport report, String text) async {
     final client = _client;
     if (client == null) return TimelineSent.unavailable;
@@ -131,7 +112,6 @@ class TimelineEditor {
     return await _tell(message) ? TimelineSent.sent : TimelineSent.savedOnly;
   }
 
-  /// Sets or clears a task's priority. Null when the Host has no Timeline.
   Future<bool?> priority(TimelineTree tree, TimelineTask task, TimelinePriority? priority) async {
     final client = _client;
     if (client == null) return null;
@@ -146,7 +126,6 @@ class TimelineEditor {
     }
   }
 
-  /// What the request is about, with the exact ids the agent's tools take.
   static String _context(TimelineAnnotation note, Object? context, TimelineTree tree, TimelineTask? task) {
     final l10n = appL10n;
     final data = context is Map ? context : const {};

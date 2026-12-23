@@ -1,7 +1,3 @@
-// The pua-ui skill: on-device install into a temp rootfs (managed line,
-// updates, a folder the person took over), the auto-install on engine start,
-// the SSH script run by a real /bin/sh, and the message for other hosts.
-
 import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
@@ -94,7 +90,6 @@ void main() {
     expect(c.read(uiSkillAutoInstallProvider), UiSkillInstallResult.installed);
     expectInstalled(skillDir(root));
 
-    // A reset wipes it; the next start puts it back.
     skillDir(root).deleteSync(recursive: true);
     runtime.setPhase(RuntimePhase.stopping);
     await Future<void>.delayed(const Duration(milliseconds: 20));

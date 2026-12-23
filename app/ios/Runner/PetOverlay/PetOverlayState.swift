@@ -1,7 +1,5 @@
 import Foundation
 
-// Consumes PetState.toMap(). Dart remains the only reducer of chat/approval
-// signals. Native phone-task ownership affects lifetime, never the pet's mood.
 struct PetOverlayTarget: Equatable {
   let host: String
   let sessionID: String
@@ -30,7 +28,6 @@ struct PetOverlayBubble: Equatable {
       let until = value["untilMs"] as? NSNumber,
       until.doubleValue.isFinite else { return nil }
     self.id = String(id.prefix(256))
-    // Only the already masked, localized title. Ignore ask, choices, detail.
     self.text = String(text.prefix(160))
     untilMilliseconds = until.doubleValue
   }
@@ -74,8 +71,6 @@ struct PetOverlayState: Equatable {
     active = values["active"] as? Bool == true
     bubble = PetOverlayBubble(values["bubble"])
     target = PetOverlayTarget(values["target"])
-    // `foreground` comes from UIApplication. A stale push cannot open a
-    // background confirmation or make a hidden source count as visible.
   }
 
   static func safeAssetComponent(_ name: String) -> Bool {
@@ -105,9 +100,6 @@ struct PetOverlayPhoneTask: Equatable {
   }
 }
 
-/// A temporary environment failure must not become a permanent admission
-/// latch, or hide an asset/render failure that still needs attention. Recovery
-/// changes readiness only; task pause, snooze and approval belong to the policy.
 struct PetOverlayFailureState {
   private(set) var code: String?
 
@@ -141,9 +133,6 @@ struct PetOverlayFailureState {
   }
 }
 
-/// Apple QA1749 requires a later user action before setActive after media reset.
-/// Keep that gate independent of the displayed error: another failure or a
-/// foreground/route/stop callback must not accidentally authorize activation.
 struct PetOverlayAudioRecoveryState {
   var interrupted = false
   private(set) var requiresUserAction = false
@@ -164,8 +153,6 @@ struct PetOverlayAudioRecoveryState {
   }
 }
 
-/// Independent of UIKit/AVKit so stale lifecycle callbacks and explicit
-/// consent can be tested against the production policy on a Swift host.
 struct PetOverlayPolicy {
   var enabled = false
   var alwaysShow = false
@@ -176,11 +163,7 @@ struct PetOverlayPolicy {
   private(set) var wantsRestore = false
   private var lastTaskID = -1
 
-  // Task-only unless alwaysShow was separately chosen. Task end has no
-  // five-minute grace and a Dart `active` push cannot extend the lease.
   var hasDemand: Bool { enabled && !snoozed && (task != nil || alwaysShow) }
-  // alwaysShow can use a real embedded source, but must not leave a temporary
-  // native preview over unrelated Flutter screens after the phone task ends.
   var allowsTemporarySource: Bool { hasDemand && task != nil }
 
   mutating func requestRestore() { wantsRestore = true }

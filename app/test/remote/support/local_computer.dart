@@ -6,12 +6,10 @@ import 'dart:typed_data';
 import 'package:dsh_app/remote/ssh/remote_shell.dart';
 import 'package:dsh_app/remote/ssh/ssh_transport.dart';
 
-/// Git Bash on a Windows machine, where `sh` is on no PATH but its own.
 final _shell = Platform.isWindows
     ? ['D:/Tools/Git/bin/bash.exe', 'C:/Program Files/Git/bin/bash.exe'].where((p) => File(p).existsSync()).firstOrNull
     : '/bin/sh';
 
-/// What this machine lacks to play a computer, or null.
 String? missingForAgentHost() {
   if (_shell == null) return 'no shell here';
   try {
@@ -22,20 +20,15 @@ String? missingForAgentHost() {
   }
 }
 
-/// This machine as a computer behind SSH, with a home folder of its own.
 class LocalComputer implements SshTransport, SshExecTransport {
   LocalComputer(this.home, {this.path});
 
   final Directory home;
 
-  /// Replaces PATH (a computer without Node).
   final String? path;
   int scripts = 0;
 
-  /// Its files, once nothing holds them any more.
   Future<void> discard() async {
-    // The console outlives the Host. Removing its private socket first
-    // would strand both tmux and its detached client.
     if (home.existsSync() && !Platform.isWindows) {
       for (final dir in home.listSync(followLinks: false).whereType<Directory>()) {
         if (!dir.path.startsWith('${home.path}/tmux-')) continue;

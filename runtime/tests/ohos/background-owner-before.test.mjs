@@ -54,7 +54,6 @@ async function fixture(t, options = {}) {
   return { directory, journal, coordinator, ctx, connection, auth, origin, seen, login, post };
 }
 
-// First-red112: a real ordinary signed host cookie is not an ArkTS owner capability.
 test('ordinary authenticated host client cannot reopen native host admission', async t => {
   const f = await fixture(t);
   await f.coordinator.observeHost(observation(1, false));

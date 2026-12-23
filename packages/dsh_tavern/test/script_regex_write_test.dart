@@ -80,8 +80,6 @@ void main() {
     expect(await file.readAsString(), afterNative);
     await h.engine.setRegexEnabled(firstId, true);
 
-    // Real future fields in the physical library must survive the new whole
-    // writer. Reopen makes the same file its native runtime input.
     await h.reopen(
       whileClosed: () async {
         final document = scriptMap(jsonDecode(await file.readAsString()));
@@ -152,8 +150,6 @@ void main() {
       expect(row['foreign_record'], old['foreign_record']);
     }
 
-    // The chat null masks A, so execution sees the root's shadow B field.
-    // That real root origin still cannot be written through the A target.
     await h.engine.setSettings(<String, Object?>{'globalRegexScripts': null}, chatId: chatId);
     query = await h.bridge.getTavernRegexes(
       context.id,
@@ -190,8 +186,6 @@ void main() {
     expect(settings['foreign_settings'], <String, Object?>{'keep': true});
     expect(await format(), 'Y');
 
-    // Both preset targets delegate to the real carrier writer. A current
-    // regex edit must not replace its saved source or claim sampling fields.
     final storedRef = TavernScriptPresetRef.stored(presetId);
     final storedTarget = TavernScriptRegexWriteTarget.preset(preset: storedRef);
     final storedBefore = await h.bridge.readTavernRegexesForWrite(context.id, storedTarget);

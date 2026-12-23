@@ -1,6 +1,3 @@
-// What the HAR's own PlatformPlugin asks the motor for. The vibrator is the boundary.
-//
-//   OHOS_TYPESCRIPT_PREFIX=<dir> node haptic-presets.mjs <extracted HAR package>
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -35,7 +32,6 @@ function fixture(supported) {
     if (name === '@ohos.vibrator') return { __esModule: true, default: vibrator };
     if (name.endsWith('/Log')) return { __esModule: true, default: log };
     if (name.endsWith('/PlatformChannel')) return { __esModule: true, default: {}, HapticFeedbackType: haptics };
-    // Nothing else is reached by a haptic. Fail if one is used.
     return new Proxy({}, { get(_target, key) {
       if (key === '__esModule') return true;
       throw Error('unadapted boundary ' + name + ':' + String(key));

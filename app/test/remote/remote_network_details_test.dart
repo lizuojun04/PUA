@@ -82,7 +82,6 @@ void main() {
     addTearDown(link.changes.close);
     bool? listeningWhenSampled;
     link.onStatusSample = () {
-      // A fast handshake completes before the old async* resumes after its first yield.
       listeningWhenSampled = link.changes.hasListener;
       scheduleMicrotask(() => link.emit(const HostLinkStatus(HostLinkPhase.connected)));
     };

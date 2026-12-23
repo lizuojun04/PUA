@@ -2,9 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dsh_client/dsh_client.dart';
 
-// Public DTOs and ChatTranscript only. Measures this CPU slice, not UI frames,
-// network latency, model speed, or Android performance. Fixture creation and
-// initial folding are outside the measured interval.
 SessionLogEvent event(int seq, String type, Map<String, Object?> data) =>
     SessionLogEvent.fromJson({'seq': seq, 'time': 1700000000000 + seq, 'type': type, 'data': data});
 

@@ -1,5 +1,3 @@
-// meta["pua/media"], contract v1 (docs/design/media-generation.md §2.5 ①).
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
@@ -109,7 +107,6 @@ void main() {
     expect(MediaMeta.fromJson({'v': 0, 'kind': 'image', 'items': full['items']}), isNull);
     expect(MediaMeta.fromJson({'v': 1, 'status': 'done', 'items': []}), isNull);
     expect(MediaMeta.fromJson({'v': 1, 'kind': 'image', 'status': 'done', 'items': []}), isNull);
-    // Items without a path are dropped; a negative cost is no cost.
     final meta = MediaMeta.fromJson({
       'v': 1,
       'items': [

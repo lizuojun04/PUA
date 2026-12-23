@@ -1,4 +1,3 @@
-// Actual task store/Domain/JSON/F02 IO. Only the task-agent and model boundary are supplied.
 import assert from 'node:assert/strict';
 import {mkdtemp, mkdir, rm, writeFile, utimes, link} from 'node:fs/promises';
 import {join, resolve} from 'node:path';

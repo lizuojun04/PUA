@@ -5,18 +5,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-/// 生图占位的三个预设（原库的 `preset`）：决定马赛克跑哪种效果。
 enum ImageGenerationPreset {
-  /// Chromium Flow 做成像素马赛克：柔和、云一样的块。原库默认。
   pixelsOrganic,
 
-  /// Nebula 做成像素马赛克：更硬、贴着网格的块。
   pixelsMechanic,
 
-  /// Gradient Sweep：一条斜带从左上扫到右下，格子跟着闪。
   sweepGradient;
 
-  /// The preset's dark or light tuning block.
   FxPresetMode mode(Brightness brightness) => switch ((this, brightness)) {
     (pixelsOrganic, Brightness.dark) => _organicDark,
     (pixelsOrganic, Brightness.light) => _organicLight,
@@ -26,11 +21,9 @@ enum ImageGenerationPreset {
     (sweepGradient, Brightness.light) => _sweepLight,
   };
 
-  /// The regenerate churn always runs on one of these (`PIXEL_CHURN_PRESETS`).
   bool get isPixelChurn => this != sweepGradient;
 }
 
-/// `pixelConfig`: the pixel-mosaic cell settings (dotMode 1).
 @immutable
 class FxMosaicConfig {
   const FxMosaicConfig({
@@ -43,49 +36,37 @@ class FxMosaicConfig {
     required this.fadeStr,
   });
 
-  /// 0..1, `6 + cellSize * 74` cells across a 320 px card.
   final double cellSize;
   final double gap;
   final double dotOpacity;
   final double hlScale;
   final double fillOpacity;
 
-  /// Edge fade band, CSS px.
   final double edgeFade;
   final double fadeStr;
 }
 
-/// `revealConfig.maskShape` as the bundled presets use it: `shaderColorN` (the
-/// image shows where the live field comes close to palette slot N) or
-/// `gradientSweep` (a diagonal band).
 @immutable
 class FxRevealMask {
   const FxRevealMask.shaderColor(this.slot);
   const FxRevealMask.gradientSweep() : slot = -1;
 
-  /// 0-based palette slot; -1 for the sweep.
   final int slot;
 
   bool get isSweep => slot < 0;
 }
 
-/// `revealConfig`. Every bundled preset eases both the mask and the cell
-/// dissolve with `easeOutCubic` and has no reveal blur, so those keys are not
-/// carried.
 @immutable
 class FxRevealConfig {
   const FxRevealConfig({required this.duration, required this.mask, required this.softness, required this.pixDuration});
 
-  /// Mask animation, seconds.
   final double duration;
   final FxRevealMask mask;
   final double softness;
 
-  /// Per-cell chunky-to-smooth dissolve, seconds.
   final double pixDuration;
 }
 
-/// One theme block of a preset (the JSON shape of `presets/*.ts`, pixel mode).
 @immutable
 class FxPresetMode {
   const FxPresetMode({
@@ -113,12 +94,10 @@ class FxPresetMode {
 
   final int effectIndex;
 
-  /// Seven palette slots; the shader reads the first five.
   final List<Color> colors;
   final Color cardBg;
   final FxMosaicConfig pixel;
 
-  /// Drift angle, degrees.
   final double direction;
   final double speed;
   final double intensity;
@@ -156,7 +135,6 @@ const _pixelLight = FxMosaicConfig(
   fadeStr: 1,
 );
 
-// pixels-organic: preset-pixels-style-3.json, Chromium Flow.
 const _organicDark = FxPresetMode(
   effectIndex: 22,
   colors: [
@@ -214,7 +192,6 @@ const _organicLight = FxPresetMode(
   reveal: FxRevealConfig(duration: 3, mask: FxRevealMask.shaderColor(3), softness: 0.5, pixDuration: 2.55),
 );
 
-// pixels-mechanic: preset-pixels-style-4.json, Nebula.
 const _mechanicDark = FxPresetMode(
   effectIndex: 11,
   colors: [
@@ -274,7 +251,6 @@ const _mechanicLight = FxPresetMode(
   reveal: FxRevealConfig(duration: 3, mask: FxRevealMask.shaderColor(2), softness: 0.5, pixDuration: 2.6),
 );
 
-// sweep-gradient: Gradient Sweep defaults.
 const _sweepDark = FxPresetMode(
   effectIndex: 25,
   colors: [
@@ -336,40 +312,28 @@ const _sweepLight = FxPresetMode(
   reveal: FxRevealConfig(duration: 3, mask: FxRevealMask.gradientSweep(), softness: 0.5, pixDuration: 2.6),
 );
 
-/// `EASING_FNS.easeOutCubic`, the only easing the bundled presets use.
 double easeOutCubic(double t) {
   final u = 1 - t.clamp(0.0, 1.0);
   return 1 - u * u * u;
 }
 
-/// The preset `cellSize` for a `pixelScale` (renderer.ts `effectiveCellSize`):
-/// scaling the cell size divides the base cell count.
 double effectiveCellSize(double cellSize, double pixelScale) {
   if (!(pixelScale > 0) || pixelScale == 1) return cellSize;
   final baseCount = (6 + cellSize * 74) / pixelScale;
   return (baseCount - 6) / 74;
 }
 
-/// Cells along x / y on a card of [size] CSS px (`gridCounts` in the shader,
-/// the anisotropic grid of the reveal): cells stay square, a 320 px edge gets
-/// `6 + cellSize * 74` of them.
 (int, int) fxGrid(double cellSize, Size size) {
   final base = 6 + cellSize * 74;
   return (math.max(2, (base * size.width / 320).floor()), math.max(2, (base * size.height / 320).floor()));
 }
 
-/// Rec. 601 luma, as the shader and the palette sampler weigh colours.
 double fxLuma(Color c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
 
-/// The colours the effect runs with: seven palette slots and the card surface
-/// the shader fades cells against.
 @immutable
 class FxLook {
   const FxLook(this.colors, this.cardBg);
 
-  /// The preset's own palette (renderer.ts `effectivePaletteColor`): with a
-  /// [cardBg] override, slots authored as the preset's card colour follow it;
-  /// a non-null [colors] slot replaces the preset colour verbatim.
   factory FxLook.preset(FxPresetMode mode, {Color? cardBg, List<Color?>? colors}) {
     final bg = cardBg ?? mode.cardBg;
     return FxLook([
@@ -378,14 +342,11 @@ class FxLook {
     ], bg);
   }
 
-  /// 跟主题走的配色：保留预设的明暗结构（哪几格暗、哪几格亮、和卡片底色差多少），
-  /// 染上主色的色相和左右邻居，饱和度压低。和预设卡片底色相同的格子直接用 [cardBg]。
   factory FxLook.themed(FxPresetMode mode, Color primary, Color cardBg, {List<Color?>? colors}) {
     final base = HSLColor.fromColor(primary);
     final sat = (base.saturation * 0.45).clamp(0.1, 0.3);
     final lp = fxLuma(mode.cardBg);
     final lt = fxLuma(cardBg);
-    // Neighbouring hues by brightness: darker slots lean one way, lighter the other.
     final order = [for (var i = 0; i < 7; i++) i]
       ..sort((a, b) {
         final c = fxLuma(mode.colors[a]).compareTo(fxLuma(mode.colors[b]));
@@ -397,8 +358,6 @@ class FxLook {
     }
     Color tone(int i) {
       final v = fxLuma(mode.colors[i]);
-      // Keep each slot's distance from the card: towards white above it,
-      // towards black below it.
       final l = v >= lp ? lt + (v - lp) * (1 - lt) / math.max(1e-6, 1 - lp) : lt - (lp - v) * lt / math.max(1e-6, lp);
       final shift = (rank[i] / 6 - 0.5) * 36;
       return HSLColor.fromAHSL(1, (base.hue + shift) % 360, sat, l.clamp(0.0, 1.0)).toColor();
@@ -430,13 +389,8 @@ class FxLook {
   int get hashCode => Object.hash(cardBg, Object.hashAll(colors));
 }
 
-/// Edge of the square the regenerate tint is sampled at (palette.ts `GRID`).
 const fxTintGrid = 24;
 
-/// palette.ts `samplePaletteFromCanvas`: the image's colours mapped onto the
-/// preset's seven slots by luminance rank (5th..95th percentile), and the
-/// image's average colour as the card. [rgba] is the [fxTintGrid]² cover-fit
-/// image. Null when every pixel is transparent.
 FxLook? sampleTint(Uint8List rgba, List<Color> presetColors) {
   final idx = <int>[];
   final lum = <double>[];
@@ -451,7 +405,6 @@ FxLook? sampleTint(Uint8List rgba, List<Color> presetColors) {
     ab += b;
   }
   if (idx.isEmpty) return null;
-  // Array.prototype.sort is stable: ties keep pixel order.
   final px = [for (var k = 0; k < idx.length; k++) k]
     ..sort((a, b) {
       final c = lum[a].compareTo(lum[b]);

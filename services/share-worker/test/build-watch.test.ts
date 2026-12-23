@@ -26,7 +26,6 @@ it('preserves generated Worker source mtimes on an unchanged Wrangler rebuild', 
     build();
     const files = ['pages.ts', 'workshop-data.ts', 'pet-market-profile.ts']
       .map(name => join(copy, worker, 'src/generated', name));
-    // An old fixed mtime makes the assertion independent of filesystem clock resolution.
     for (const path of files) utimesSync(path, 946684800, 946684800);
     const before = files.map(path => statSync(path).mtimeMs);
     build();

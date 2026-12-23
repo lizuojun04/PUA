@@ -85,8 +85,6 @@ class LastKnownGoodReadTest {
         val guestTarget = File(pkg.parentFile.parentFile, "outside")
         assertFalse(guestTarget.exists())
 
-        // Resolve ../outside from package.json's guest parent, not from store/link.
-        // The guest target is missing here even though store/outside exists.
         for (token in listOf("1", "2", "3", "4", "../outside")) {
             val target = TawcrootLinks.PREFIX + token
             Files.createSymbolicLink(pkg.toPath(), Paths.get(target))

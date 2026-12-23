@@ -1,7 +1,3 @@
-// The picture of a custom launch screen, opened while the system's launch picture still shows:
-// a still, an animation played once (GIF, animated WebP) or a short silent clip played once.
-// Decoded no larger than the screen needs.
-
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -10,23 +6,15 @@ import 'package:flutter/widgets.dart';
 import 'custom_launch.dart';
 import 'launch_video.dart';
 
-/// One custom launch picture, ready to show: its first frame is decoded.
 abstract class LaunchMedia extends ChangeNotifier {
-  /// Pixel size of the picture as decoded (its aspect is the file's).
   Size get size;
 
-  /// The picture, filling whatever box it is given (the caller sizes it to [size]'s aspect).
   Widget view();
 
-  /// Plays it once from the start (a still has nothing to play); [onDone] when it has
-  /// come to rest.
   void play({VoidCallback? onDone});
 
-  /// A still's "round": long enough to be seen, short enough not to be waited on.
   static const stillRound = Duration(milliseconds: 1800);
 
-  /// Opens [custom] for a screen of [screen] physical pixels; null when it can't be read
-  /// (missing, damaged, not what it says it is).
   static Future<LaunchMedia?> open(CustomLaunch custom, {required Size screen}) async {
     try {
       return switch (custom.kind) {
@@ -38,8 +26,6 @@ abstract class LaunchMedia extends ChangeNotifier {
     }
   }
 
-  /// The size to decode a [width] × [height] picture at so it fills or fits [screen] without
-  /// waste; never larger than the file.
   static ui.TargetImageSize targetSize(int width, int height, Size screen, LaunchFit fit, {double zoom = 1}) {
     final sx = screen.width / width;
     final sy = screen.height / height;
@@ -53,13 +39,11 @@ abstract class LaunchMedia extends ChangeNotifier {
   }
 }
 
-/// One still image, given (a settings thumbnail, a test).
 class StillLaunchMedia extends LaunchMedia {
   StillLaunchMedia(this.image, {this.owned = true});
 
   final ui.Image image;
 
-  /// Disposed with this.
   final bool owned;
 
   @override
@@ -84,7 +68,6 @@ class StillLaunchMedia extends LaunchMedia {
   }
 }
 
-/// A still or an animation, frame by frame through one codec.
 class _FramesMedia extends LaunchMedia {
   _FramesMedia(this._codec, this._frame);
 
@@ -132,10 +115,8 @@ class _FramesMedia extends LaunchMedia {
   }
 
   void _schedule(VoidCallback? onDone) {
-    // Browsers' rule: a frame shorter than 20 ms is shown for 100.
     var hold = _frame.duration;
     if (hold < const Duration(milliseconds: 20)) hold = const Duration(milliseconds: 100);
-    // One round: the last frame keeps its hold before reporting completion.
     if (_index >= _codec.frameCount - 1) {
       _timer = Timer(hold, () => onDone?.call());
       return;
@@ -143,7 +124,6 @@ class _FramesMedia extends LaunchMedia {
     final next = _codec.getNextFrame()..ignore();
     _prefetch = next;
     _timer = Timer(hold, () async {
-      // Once the hold ends, this callback owns the result even if disposal comes during the await.
       _prefetch = null;
       try {
         final frame = await next;
@@ -158,7 +138,6 @@ class _FramesMedia extends LaunchMedia {
         old.image.dispose();
         _schedule(onDone);
       } catch (_) {
-        // A broken later frame: stay on the last good one.
         if (!_disposed) onDone?.call();
       }
     });
@@ -168,7 +147,6 @@ class _FramesMedia extends LaunchMedia {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
-    // A cancelled hold will never receive its prefetched frame.
     unawaited(_prefetch?.then<void>((frame) => frame.image.dispose(), onError: (Object _) {}));
     _prefetch = null;
     _frame.image.dispose();

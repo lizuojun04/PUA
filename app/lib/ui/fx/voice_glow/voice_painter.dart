@@ -1,20 +1,4 @@
 // Portions derived from Libraries.dev Voice (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
-//
-// The glow's layers, bottom to top as the web stacks them (`styles.ts`,
-// `drawBand` in `voiceDriver.ts`, and the SwiftUI `VoiceGlowLayers`):
-//
-// 1. the inner light (`::before`): the lobes at 46%, a faint inset shadow,
-//    masked to the ceiling ellipse and to 28px fades along the edges;
-// 2. the edge stroke (`::after`): the lobes at full strength and a hot core
-//    in the 1px ring of the outline;
-// 3. the bloom: the lobes blurred, masked to a taller ellipse;
-// 4. the band: an organic bell traced on the ceiling with chromatic fringes;
-// 5. the epicentre (light theme): a white wash under the band line.
-//
-// Every CSS `radial-gradient(ellipse rx ry at x y, c 0%, transparent F%)` is
-// a cached unit-circle gradient drawn under a translate + scale, so a frame
-// allocates no shaders for the lobes. The layer's CSS filter
-// (`hue-rotate brightness saturate`) is a colour matrix on its saveLayer.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -25,13 +9,10 @@ import 'package:flutter/rendering.dart';
 import 'voice_driver.dart';
 import 'voice_style.dart';
 
-/// Paints one [VoiceGlowEngine] frame; holds the shaders, paths and paints
-/// it reuses across frames.
 class VoiceGlowRenderer {
   VoiceGlowConfig? _config;
   Size _size = Size.zero;
 
-  // Per config.
   final _strokeLobes = List.generate(voiceLobes.length, (_) => Paint());
   final _innerLobes = List.generate(voiceLobes.length, (_) => Paint());
   final _bloomLobes = List.generate(voiceLobes.length, (_) => Paint());
@@ -46,7 +27,6 @@ class VoiceGlowRenderer {
   double _coreEnd = 0;
   ColorFilter? _staticFilter;
 
-  // Per size.
   RRect _clip = RRect.zero;
   final _ring = Path();
   final _shadowPath = Path();
@@ -54,7 +34,6 @@ class VoiceGlowRenderer {
   final _fadeV = Paint();
   final _fadeH = Paint();
 
-  // Per frame, reused.
   final _layer = Paint();
   final _blur = Paint();
   final _dstIn = Paint()..blendMode = BlendMode.dstIn;
@@ -74,8 +53,6 @@ class VoiceGlowRenderer {
   static const _white = Color(0xFFFFFFFF);
   static const _clear = Color(0x00FFFFFF);
 
-  /// The ellipse every layer is masked to: white at the centre, 0.5 at
-  /// [mid], [tail] at 85% when given, transparent at the rim.
   static Paint _edgeMask(double mid, double tail) => Paint()
     ..blendMode = BlendMode.dstIn
     ..shader = ui.Gradient.radial(
@@ -89,7 +66,6 @@ class VoiceGlowRenderer {
   static final _strokeMask = _edgeMask(0.45, 0);
   static final _bloomMask = _edgeMask(0.35, 0);
 
-  /// The hot core at the centre of the edge: white on dark, ink on light.
   static final _highlightDark = Paint()
     ..shader = ui.Gradient.radial(
       Offset.zero,
@@ -132,16 +108,12 @@ class VoiceGlowRenderer {
     double blur(double px) => math.max(0.5, (px * g.glowSize * 100).roundToDouble() / 100);
     final bloomSigma = blur(10);
     _bloomBlur = ui.ImageFilter.blur(sigmaX: bloomSigma, sigmaY: bloomSigma, tileMode: TileMode.decal);
-    // The band's blur is canonical in CSS px: 3.5 × bandWidth / 2 for the
-    // ridge, three times that for its halo.
     final ridge = math.max(0.01, 3.5 * g.bandWidth / 2);
     _ridgeBlur = ui.ImageFilter.blur(sigmaX: ridge, sigmaY: ridge, tileMode: TileMode.decal);
     _haloBlur = ui.ImageFilter.blur(sigmaX: ridge * 3, sigmaY: ridge * 3, tileMode: TileMode.decal);
     _coreBlurSigma = blur(8);
     _coreBlur = ui.ImageFilter.blur(sigmaX: _coreBlurSigma, sigmaY: _coreBlurSigma, tileMode: TileMode.decal);
 
-    // The epicentre: past 1 the solid white core widens, the fade starts
-    // later and the ellipse grows, washing out more of the colour beneath.
     final boost = (g.coreLight.clamp(0.0, 3.0) - 1).clamp(0.0, 2.0);
     final b1 = math.min(1.0, boost), b2 = math.max(0.0, boost - 1);
     _coreEnd = (72 + 14 * b1 + 8 * b2) / 100;
@@ -166,22 +138,17 @@ class VoiceGlowRenderer {
     final r = voicePaintedRadius(c.radius, size.width, size.height);
     final inner = RRect.fromRectAndRadius(box.deflate(1), Radius.circular(math.max(0, r - 1)));
     _clip = RRect.fromRectAndRadius(box, Radius.circular(r));
-    // The 1px ring the stroke paints into.
     _ring
       ..reset()
       ..fillType = PathFillType.evenOdd
       ..addRRect(_clip)
       ..addRRect(inner);
-    // `box-shadow: inset 0 0 9px 1px`: everything outside the box shrunk by
-    // the 1px spread, blurred by half the 9px radius.
     _shadowPath
       ..reset()
       ..fillType = PathFillType.evenOdd
       ..addRect(box.inflate(40 * c.scale))
       ..addRRect(inner);
     _shadow.maskFilter = MaskFilter.blur(BlurStyle.normal, 4.5 * c.scale);
-    // The inner light's corner fades: 28px ramps along the top and bottom,
-    // unioned with the same along the sides.
     final cornerFade = (28 * c.scale * 10).roundToDouble() / 10;
     List<double> stops(double extent) {
       final a = math.min(1.0, cornerFade / extent);
@@ -202,8 +169,6 @@ class VoiceGlowRenderer {
     final cw = size.width, ch = size.height;
     final box = Offset.zero & size;
 
-    // Where the beam sits, and — while gathered — how far it and every lobe
-    // lift along the corner arcs they pass through.
     final beamX = cw / 2 + e.cx * e.w;
     final radius = voicePaintedRadius(c.radius, cw, ch);
     final cornerBlend = e.morph * e.cornerFollow;
@@ -219,7 +184,6 @@ class VoiceGlowRenderer {
     canvas.save();
     canvas.clipRRect(_clip);
 
-    // 1 · Inner light.
     var rx = voiceCeilingHalfWidth * g.rangeWidth * e.w * e.maskWidth;
     var ry = voiceCeilingHeight * g.rangeHeight * e.h + e.lift;
     var bounds = _bounds(beamX, my, rx, ry, box);
@@ -247,7 +211,6 @@ class VoiceGlowRenderer {
       canvas.restore();
       canvas.restore();
 
-      // 2 · Edge stroke, same ellipse.
       canvas.save();
       canvas.clipRect(bounds);
       canvas.clipPath(_ring);
@@ -272,7 +235,6 @@ class VoiceGlowRenderer {
       canvas.restore();
     }
 
-    // 3 · Bloom: blurred first, masked after (CSS filters before it masks).
     rx = 200 * g.rangeWidth * e.w * e.maskWidth;
     ry = 130 * g.rangeHeight * e.h + e.lift;
     bounds = _bounds(beamX, my, rx, ry, box);
@@ -302,7 +264,6 @@ class VoiceGlowRenderer {
       canvas.restore();
     }
 
-    // 4 · Band, 5 · epicentre: both ride the band line.
     voiceBandPoints(c, e, cw, ch, _xs, _ys);
     final bandAlpha = math.min(1.0, 0.6 * g.bandStrength * e.bendA);
     if (bandAlpha >= 0.005 && g.bandWidth > 0) _band(canvas, c, e, box, bandAlpha, presence * c.strength, filter);
@@ -321,7 +282,6 @@ class VoiceGlowRenderer {
     return r.width > 0 && r.height > 0 ? r : null;
   }
 
-  /// Draws [unitRect] of a unit-circle shader as the ellipse ([rx], [ry]) at ([cx], [cy]).
   static void _unit(Canvas canvas, double cx, double cy, double rx, double ry, Rect unitRect, Paint paint) {
     canvas.save();
     canvas.translate(cx, cy);
@@ -330,7 +290,6 @@ class VoiceGlowRenderer {
     canvas.restore();
   }
 
-  /// Multiplies the whole of [bounds] by the ellipse mask.
   static void _mask(Canvas canvas, double cx, double cy, double rx, double ry, Rect bounds, Paint mask) {
     _unit(
       canvas,
@@ -348,8 +307,6 @@ class VoiceGlowRenderer {
     );
   }
 
-  /// The seven lobes of one layer, last first (CSS paints the first
-  /// background on top).
   void _lobes(
     Canvas canvas,
     List<Paint> paints,
@@ -371,10 +328,6 @@ class VoiceGlowRenderer {
     }
   }
 
-  /// The band: a thin ridge of stacked strokes (a linear ramp across its
-  /// thickness) with the above fringe riding over it and the below one under,
-  /// a faint middle one between, and a wide soft halo beneath — split further
-  /// and thickened by the voice.
   void _band(
     Canvas canvas,
     VoiceGlowConfig c,
@@ -405,8 +358,6 @@ class VoiceGlowRenderer {
     if (x0 != _bandX0 || x1 != _bandX1) {
       _bandX0 = x0;
       _bandX1 = x1;
-      // Faded into the edge at both ends so the band never stops in a stub:
-      // short when the tail reaches the corners, long when it ends inside.
       final fade = g.bandTail > 0 ? 0.015 : 0.18;
       final b = c.bandColors;
       for (final (i, color) in [b.core, b.above, b.mid, b.below].indexed) {
@@ -424,7 +375,6 @@ class VoiceGlowRenderer {
     if (bounds.width <= 0 || bounds.height <= 0) return;
     final layerAlpha = Color.fromRGBO(0, 0, 0, opacity.clamp(0.0, 1.0));
 
-    // The halo: wide and hazy, three times the ridge's blur.
     canvas.saveLayer(
       bounds,
       _blur
@@ -464,9 +414,6 @@ class VoiceGlowRenderer {
     canvas.restore();
   }
 
-  /// The epicentre: a soft white wash at the source, clipped to below the
-  /// band line and blurred after the cut, so the centre reads lighter than
-  /// the band. It follows the glow's presence but not `strength`.
   void _coreWash(
     Canvas canvas,
     VoiceGlowConfig c,
@@ -513,7 +460,6 @@ class VoiceGlowRenderer {
   }
 }
 
-/// The [CustomPainter] over a [VoiceGlowRenderer]; [repaint] fires once per driven frame.
 class VoiceGlowPainter extends CustomPainter {
   VoiceGlowPainter({required this.renderer, required this.engine, required this.config, super.repaint});
 

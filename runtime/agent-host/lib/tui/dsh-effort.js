@@ -1,6 +1,5 @@
 import { option } from './ui.js';
 
-// Declaring provider support doesn't select a level in a running DSH process.
 export async function applyChannelEffort(app, channelId, levels, requested) {
   const level =
     requested ||

@@ -69,7 +69,6 @@ def run_host(stage,actions):
   handle.close();cleanup.append({'stage':stage,'pid':host.pid if host else None,'returncode':host.returncode if host else None,'identity':identity(host.pid) if host else None});save('cleanup.json',cleanup)
 def first(op,stage):
  global restore_patch
- # Add the known retired name only after normal startup. GET must not perform legacy manifest cleanup.
  data=json.loads(manifest.read_text());data['dsh']['profile']['bundles'].append('@deepseek-ai/dsh-experimental-schedule-bundle');manifest.write_text(json.dumps(data));before=snapshot('before-read-only-probes')
  status,catalog,_=request(op,stage,route);assert status==200;entries={x['entryId']:x for x in catalog['entries']}
  assert entries['normal']['label']=={'en':'Local R6 fixture','zh':'本地 R6 夹具'},entries['normal']['label'];assert entries['fallback-label']['label']=='fallback-label'
@@ -102,7 +101,6 @@ def first(op,stage):
  snapshot('after-writes')
  restore_patch=patch.read_bytes()
  status,disposed,_=request(op,stage,'/r6-observer',{},method='POST');assert status==200 and disposed['connectionAbsent'] and disposed['entryDisabled'] and disposed['privateProfileDisabled'],disposed
- # The upstream guard remains closed and retains its legacy flat 503 envelope.
  for path in [route,route+'/normal']:
   status,body,headers=request(op,stage,path);assert status==503 and body['code']=='host-unavailable' and body['message']!=body['code'] and headers.get('content-type','').startswith('application/json') and headers.get('x-pua-guard')=='reject'
  status,body,headers=request(op,stage,route,method='HEAD');assert status==503 and body=='' and headers.get('content-type','').startswith('application/json')

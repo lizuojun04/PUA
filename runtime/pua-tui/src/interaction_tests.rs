@@ -1197,76 +1197,15 @@ fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
     key(&mut s, 'n');
     press(&mut s, Char('l'));
     assert_eq!(s.out.last().unwrap()["name"], "hive");
-    let data = json!({"devices":[{"name":"Home","agents":[{"label":"Codex","id":"a"}]},{"name":"Lab","agents":[{"label":"Antigravity","id":"b"}]}],"activity":[{"room":"Test","task":"Build","state":"doing"}]});
-    let a = json!({"label":"+ New room","value":null});
-    let b = json!({"label":"Test","value":"room","members":["a"]});
-    s.receive(json!({"menu":{"id":9,"rows":[a,b],"hive":data}}))
-        .unwrap();
-    press(&mut s, Char('j'));
-    for (w, h) in [(20, 6), (55, 14), (86, 28), (132, 36)] {
-        let view = rows(&screen(&mut s, w, h));
-        assert!(view.contains("Hive") && view.contains("Test"));
-        if w > 90 {
-            for text in [
-                "2 devices · 2 agents",
-                "Rooms",
-                "Codex",
-                "Antigravity",
-                "Activity",
-                "Build",
-            ] {
-                assert!(view.contains(text), "{text}");
-            }
-        }
-    }
-    s.receive(
-        json!({"update":9,"hive":data,"sessionRows":[a,{"label":"Other","value":"other"},b]}),
-    )
-    .unwrap();
-    press(&mut s, Enter);
-    assert_eq!(s.out.last().unwrap()["value"], "room");
-}
-
-#[test]
-fn hive_distinguishes_ssh_views_from_agents_available_to_a_room() {
-    let mut s = home();
-    s.receive(
-        json!({"menu":{"id":4,"rows":[{"label":"+ New room","value":null},
-        {"label":"Link lab to Hive","value":":link:lab"}],
-        "hive":{"devices":[{"name":"Home","agents":[{"label":"Codex","id":"a"}]},
-        {"name":"lab","agents":[],"ssh":true}],"activity":[]}}}),
-    )
-    .unwrap();
-    let view = rows(&screen(&mut s, 128, 28));
-    for text in [
-        "2 devices · 1 agent",
-        "Link lab to Hive",
-        "SSH only · Link to Hive",
-    ] {
-        assert!(view.contains(text), "{text}");
-    }
-    press(&mut s, Down);
-    press(&mut s, Enter);
-    assert_eq!(s.out.last().unwrap()["value"], ":link:lab");
-}
-
-#[test]
-fn hive_layout_switches_preserve_room_and_filter_keys() {
-    let mut s = home();
-    let data = json!({"devices":[
-        {"name":"Home","agents":[{"label":"Codex","id":"a","backend":"codex"},{"label":"Antigravity","id":"b","backend":"agy"}]},
-        {"name":"Lab","agents":[{"label":"DSH","id":"c","backend":"dsh"}]}],
-        "activity":[{"room":"Review","task":"Build","state":"doing","by":"Antigravity"}]});
-    s.receive(
-        json!({"menu":{"id":7,"rows":[{"label":"+ New room","value":null},
-        {"label":"Review","value":"r","members":["a","b","c"],"working":["b"],"waiting":["c"]}],
-        "hive":data}}),
-    )
-    .unwrap();
+    s.out.clear();
+    let data = json!({"devices":[{"name":"Home","agents":[{"label":"Codex","backend":"codex","state":"Working"}]},
+        {"name":"Lab","agents":[{"label":"DSH","backend":"dsh","state":"Waiting"}]}],
+        "activity":[{"host":"home","label":"Codex","state":"Working"},{"host":"lab","label":"DSH","state":"Waiting"}]});
+    s.receive(json!({"menu":{"id":7,"rows":[{"label":"Home","value":"home"},{"label":"Lab","value":"lab"}],"hive":data}})).unwrap();
     press(&mut s, Down);
     for (id, name) in [
         ("A", "Device clusters"),
-        ("B", "Room hub"),
+        ("B", "Device hub"),
         ("D", "Agent matrix"),
         ("E", "Honeycomb"),
     ] {
@@ -1278,13 +1217,13 @@ fn hive_layout_switches_preserve_room_and_filter_keys() {
         s.receive(json!({"update":7,"hiveLayout":id})).unwrap();
         for (w, h) in [(20, 6), (34, 12), (88, 18), (110, 26), (150, 38)] {
             let view = rows(&screen(&mut s, w, h));
-            assert!(view.contains("Review"), "{view}");
+            assert!(view.contains("Lab"), "{view}");
             if w >= 110 {
-                for text in [name, "Home", "Lab", "Rooms", "Activity"] {
+                for text in [name, "Home", "Lab", "Devices", "Activity"] {
                     assert!(view.contains(text), "{view}");
                 }
                 if id == "D" {
-                    for text in ["Lead", "Working", "Waiting"] {
+                    for text in ["Ready", "Working", "Waiting"] {
                         assert!(view.contains(text), "{view}");
                     }
                 }
@@ -1293,8 +1232,8 @@ fn hive_layout_switches_preserve_room_and_filter_keys() {
         press(&mut s, Char('i'));
         let expanded = rows(&screen(&mut s, 110, 26));
         for text in [
-            "Build",
-            "Rooms",
+            "DSH",
+            "Devices",
             "Activity",
             "Lab",
             "Home",
@@ -1304,9 +1243,16 @@ fn hive_layout_switches_preserve_room_and_filter_keys() {
         }
     }
     press(&mut s, Char('i'));
+    s.receive(json!({"update":7,"sessionRows":[{"label":"Lab","value":"lab","detail":"Unavailable","error":"Update PUA Host"}],
+        "hive":{"devices":[{"name":"Lab","agents":[],"error":"Update PUA Host"}],"activity":[]}})).unwrap();
+    let failed = rows(&screen(&mut s, 150, 38));
+    assert!(
+        failed.contains("Unavailable") && failed.contains("Update PUA Host"),
+        "{failed}"
+    );
     press(&mut s, Char('/'));
     press(&mut s, Char('v'));
     assert!(s.out.is_empty());
     press(&mut s, Enter);
-    assert_eq!(s.out.last().unwrap()["value"], "r");
+    assert!(s.out.is_empty());
 }

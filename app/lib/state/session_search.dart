@@ -1,11 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DeepSeek
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-//
-// Session search: local title matches merged with the Host's ranked content
-// hits, as DSH Web's sidebar search does (`deriveSearchResults`). Every term
-// must match, in any order, ignoring case and width; archived sessions come
-// last (the app has no archive view).
 
 import 'dart:async';
 import 'dart:convert';
@@ -21,20 +15,14 @@ import 'connection_state.dart';
 import 'hosts_state.dart';
 import 'sessions_state.dart';
 
-/// One Host content hit: the session and a plain-text excerpt around the match.
 typedef ContentHit = ({String sessionId, String snippet});
 
 typedef _ContentPage = ({List<ContentHit> items, bool hasMore});
 const _contentPageLimit = 20;
 
-/// A half-open UTF-16 range `[start, end)` in the original text.
 typedef MatchRange = ({int start, int end});
 
-// ── Matching ─────────────────────────────────────────────────────────────────
 
-/// [text] folded for matching, **same UTF-16 length** so offsets index the
-/// original: letters lower-cased, full-width ASCII (Chinese IMEs in full-width
-/// mode) mapped to half-width, the ideographic space to a plain space.
 String foldForSearch(String text) {
   final units = text.codeUnits;
   final out = List<int>.filled(units.length, 0);
@@ -43,7 +31,6 @@ String foldForSearch(String text) {
     if (c >= 0xD800 && c <= 0xDBFF && i + 1 < units.length) {
       final next = units[i + 1];
       if (next >= 0xDC00 && next <= 0xDFFF) {
-        // Cased letters above the BMP must be folded as a complete pair.
         final lower = text.substring(i, i + 2).toLowerCase();
         out[i] = lower.length == 2 ? lower.codeUnitAt(0) : c;
         out[++i] = lower.length == 2 ? lower.codeUnitAt(1) : next;
@@ -66,7 +53,6 @@ String foldForSearch(String text) {
   return String.fromCharCodes(out);
 }
 
-/// The folded, whitespace-separated terms of [query], without repeats.
 List<String> searchTerms(String query) {
   final terms = <String>[];
   for (final term in foldForSearch(query).split(RegExp(r'\s+'))) {
@@ -75,8 +61,6 @@ List<String> searchTerms(String query) {
   return terms;
 }
 
-/// Where any of [terms] (from [searchTerms]) occurs in [text], sorted and
-/// with overlapping or touching ranges merged.
 List<MatchRange> matchRanges(String text, List<String> terms) {
   if (text.isEmpty || terms.isEmpty) return const [];
   final folded = foldForSearch(text);
@@ -104,17 +88,11 @@ List<MatchRange> matchRanges(String text, List<String> terms) {
   return merged;
 }
 
-/// Re-windows a Host snippet so its first match shows within two phone lines:
-/// the Host centres the match about 80 characters in, so text more than
-/// [lead] code units before it is replaced by "…" (never splitting a
-/// surrogate pair). [ranges] come back shifted to the new text.
 ({String text, List<MatchRange> ranges}) excerptAround(String text, List<MatchRange> ranges, {int lead = 14}) {
   if (ranges.isEmpty || ranges.first.start <= lead + 1) return (text: text, ranges: ranges);
   var cut = ranges.first.start - lead;
   final unit = text.codeUnitAt(cut);
   if (unit >= 0xDC00 && unit <= 0xDFFF) cut--;
-  // Start on the next word boundary when one is close (Latin text), else
-  // mid-run (CJK has no spaces to wait for).
   final space = text.indexOf(' ', cut);
   if (space >= 0 && space - cut <= 8 && space < ranges.first.start - 1) cut = space + 1;
   final shift = cut - 1;
@@ -124,8 +102,6 @@ List<MatchRange> matchRanges(String text, List<String> terms) {
   );
 }
 
-/// Last path segment of a session's working directory (`/root/workspace` →
-/// `workspace`), or null without one.
 String? folderLabel(String? cwd) {
   if (cwd == null) return null;
   final trimmed = cwd.replaceAll(RegExp(r'[/\\]+$'), '');
@@ -134,14 +110,11 @@ String? folderLabel(String? cwd) {
   return trimmed.substring(cut + 1);
 }
 
-/// Same Host phrase, ignoring case and whitespace runs. Unlike local matching,
-/// the Host distinguishes width and repeated words, so keep both in its key.
 bool sameSearchQuery(String a, String b) {
   String key(String query) => query.toLowerCase().split(RegExp(r'\s+')).where((term) => term.isNotEmpty).join(' ');
   return key(a) == key(b);
 }
 
-// ── Results ──────────────────────────────────────────────────────────────────
 
 class SessionSearchResult {
   const SessionSearchResult({required this.session, required this.archived, required this.byTitle, this.snippet});
@@ -149,11 +122,8 @@ class SessionSearchResult {
   final SessionSummary session;
   final bool archived;
 
-  /// Matched locally on its title (or folder); false = only the Host's
-  /// message-content search found it.
   final bool byTitle;
 
-  /// The Host's excerpt around the best content match.
   final String? snippet;
 }
 
@@ -167,18 +137,12 @@ class SessionSearchResults {
 
   static const empty = SessionSearchResults();
 
-  /// Folded query terms, for highlighting.
   final List<String> terms;
 
-  /// Sessions in the list: title matches newest first, then content-only hits
-  /// in the Host's rank order.
   final List<SessionSearchResult> active;
 
-  /// Archived sessions, same order.
   final List<SessionSearchResult> archived;
 
-  /// The host's sessions live in more than one folder, so the folder both
-  /// matches and is worth showing.
   final bool showFolders;
 
   bool get isEmpty => active.isEmpty && archived.isEmpty;
@@ -187,10 +151,6 @@ class SessionSearchResults {
 
 String _foldTitle(String? title, String? cwd) => foldForSearch('${title?.trim() ?? ''}\n${folderLabel(cwd) ?? ''}');
 
-/// Merges local title (and folder) matches of [query] with the Host's content
-/// [hits]. [sessions] are the visible ones and [archived] the archived ones;
-/// [hits] only count when [contentQuery] is the same search as [query], and a
-/// hit for a session in neither list (blank, subagent, gone) is dropped.
 SessionSearchResults deriveSessionSearchResults({
   required String query,
   required List<SessionSummary> sessions,
@@ -245,21 +205,15 @@ SessionSearchResults deriveSessionSearchResults({
   );
 }
 
-// ── Host content search ──────────────────────────────────────────────────────
 
-/// The Host's message-content search for the active connection.
 abstract interface class SessionContentSearch {
   Future<({List<ContentHit> items, bool hasMore})> search(String query);
 
-  /// This host already said it has no content index; don't ask again.
   bool get knownUnsupported;
   void markUnsupported();
 }
 
-// ── User-message & turn-outline corpus ──────────────────────────────────────
 
-/// Searchable human prompts and reply previews extracted for one session,
-/// newest turn first.
 class SessionSearchCorpusEntry {
   const SessionSearchCorpusEntry({this.userMessages = const [], this.assistantPreviews = const []});
 
@@ -290,14 +244,10 @@ List<String> _dedupStrings(Iterable<String> items) {
   return out;
 }
 
-/// Extracts searchable human prompts and reply previews from [projections]
-/// (`turnOutline` and `inbox`), newest turn first.
 SessionSearchCorpusEntry extractProjectionSearchCorpus(SessionProjections projections) {
   return _extractCorpusFromValues(turnOutline: projections.values['turnOutline'], inbox: projections.values['inbox']);
 }
 
-/// Extracts `titleInput`, `turnOutline` and `inbox` from a `session_projcache`
-/// JSON document without decoding unrelated large rows such as `contextTimeline`.
 SessionSearchCorpusEntry extractCheckpointJsonSearchCorpus(String rawJson) {
   final rows = _scanCheckpointRows(rawJson);
   if (rows.isEmpty) return SessionSearchCorpusEntry.empty;
@@ -384,8 +334,6 @@ String _textFromBlocks(Object? content) {
   return parts.join('\n');
 }
 
-/// Scans `record.rows` at depth 3 of a `session_projcache` JSON document and
-/// decodes only `titleInput`, `turnOutline` and `inbox`.
 Map<String, Object?> _scanCheckpointRows(String raw) {
   const wanted = {'titleInput', 'turnOutline', 'inbox'};
   final found = <String, Object?>{};
@@ -401,23 +349,23 @@ Map<String, Object?> _scanCheckpointRows(String raw) {
     if (inStr) {
       if (esc) {
         esc = false;
-      } else if (c == 0x5C /* \ */ ) {
+      } else if (c == 0x5C  ) {
         esc = true;
-      } else if (c == 0x22 /* " */ ) {
+      } else if (c == 0x22  ) {
         inStr = false;
         if (depth == 3 && strStart >= 0) {
           var j = i + 1;
           while (j < len && units[j] <= 0x20) {
             j++;
           }
-          if (j < len && units[j] == 0x3A /* : */ ) {
+          if (j < len && units[j] == 0x3A  ) {
             final key = raw.substring(strStart, i);
             if (wanted.contains(key)) {
               var k = j + 1;
               while (k < len && units[k] <= 0x20) {
                 k++;
               }
-              if (k < len && units[k] == 0x7B /* { */ ) {
+              if (k < len && units[k] == 0x7B  ) {
                 final objStart = k;
                 var objDepth = 1;
                 var objInStr = false;
@@ -437,7 +385,7 @@ Map<String, Object?> _scanCheckpointRows(String raw) {
                     objInStr = true;
                   } else if (cc == 0x7B) {
                     objDepth++;
-                  } else if (cc == 0x7D /* } */ ) {
+                  } else if (cc == 0x7D  ) {
                     objDepth--;
                   }
                 }
@@ -456,20 +404,18 @@ Map<String, Object?> _scanCheckpointRows(String raw) {
       }
       continue;
     }
-    if (c == 0x22 /* " */ ) {
+    if (c == 0x22  ) {
       inStr = true;
       strStart = i + 1;
-    } else if (c == 0x7B /* { */ || c == 0x5B /* [ */ ) {
+    } else if (c == 0x7B  || c == 0x5B  ) {
       depth++;
-    } else if (c == 0x7D /* } */ || c == 0x5D /* ] */ ) {
+    } else if (c == 0x7D  || c == 0x5D  ) {
       depth--;
     }
   }
   return found;
 }
 
-/// Builds a whitespace-normalized snippet of at most [maxChars] UTF-16 units
-/// around the first match of [terms] in [text], never splitting a surrogate pair.
 String buildSearchSnippet(String text, List<String> terms, {int maxChars = 240}) {
   final normalized = text.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (normalized.length <= maxChars) return normalized;
@@ -502,11 +448,6 @@ String buildSearchSnippet(String text, List<String> terms, {int maxChars = 240})
 bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
 bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 
-/// Ranks and slices content hits across [sessions] from [corpus].
-///
-/// Human user messages rank above assistant reply previews; within a tier,
-/// higher term occurrence count, shorter message length and newer session
-/// activity win.
 ({List<ContentHit> items, bool hasMore}) searchSessionCorpus(
   String query,
   Iterable<SessionSummary> sessions,
@@ -675,9 +616,6 @@ bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 
 typedef FallbackContentSearch = Future<({List<ContentHit> items, bool hasMore})?> Function(String query);
 
-/// `session/search` on a [DshClient], backed by the lightweight user-message
-/// and turn-outline search when the Host's SQLite index is off (`openAt: never`)
-/// or when FTS5 `unicode61` misses a CJK substring.
 class HostContentSearch implements SessionContentSearch {
   HostContentSearch(this.client, {this.fallbackSearch});
 
@@ -756,8 +694,6 @@ class _CachedRemoteProjection {
 final _localCheckpointCache = <String, _CachedCheckpointFile>{};
 final _remoteProjectionCache = Expando<Map<String, _CachedRemoteProjection>>('remoteProjectionSearchCache');
 
-/// Builds the user-message corpus for the active host's sessions from local
-/// `session_projcache` files (when on-device) and `SessionProjections`.
 Future<({List<ContentHit> items, bool hasMore})?> _searchHostUserCorpus(Ref ref, DshClient client, String query) async {
   if (!ref.exists(sessionsProvider)) return null;
   final sessionsAsync = ref.read(sessionsProvider);
@@ -796,9 +732,6 @@ Future<({List<ContentHit> items, bool hasMore})?> _searchHostUserCorpus(Ref ref,
             diskEntry = cached.entry;
           } else {
             diskEntry = extractCheckpointJsonSearchCorpus(await file.readAsString());
-            // Full: keep what is cached. Every query walks the files in the
-            // same order, so evicting the oldest entry would push out the
-            // next file to read and past 512 sessions every query re-read all.
             if (cached != null || _localCheckpointCache.length < 512) {
               _localCheckpointCache[key] = _CachedCheckpointFile(stat.modified, stat.size, diskEntry);
             }
@@ -813,11 +746,8 @@ Future<({List<ContentHit> items, bool hasMore})?> _searchHostUserCorpus(Ref ref,
       missingProjections.add(s);
     }
   }
-  // Deleted sessions give their slots back.
   if (guestFs != null) _localCheckpointCache.removeWhere((key, _) => !listedFiles.contains(key));
 
-  // On remote hosts (or for a brand-new session not yet checkpointed to disk),
-  // read projections for the newest sessions without activating an Agent.
   if (missingProjections.isNotEmpty && client.supportsEndpoint('session/projections')) {
     final cache = _remoteProjectionCache[client] ??= <String, _CachedRemoteProjection>{};
     final toFetch = <SessionSummary>[];
@@ -851,8 +781,6 @@ Future<({List<ContentHit> items, bool hasMore})?> _searchHostUserCorpus(Ref ref,
   return searchSessionCorpus(query, all, corpus);
 }
 
-/// Whether [error] means the Host has no content search at all (index off,
-/// query service not mounted, method missing) rather than a passing failure.
 bool isContentSearchUnsupported(Object error) {
   if (error is! DshRemoteException) return false;
   const codes = {'gateway/method-unavailable', 'gateway/service-unavailable', 'gateway/lookup-unavailable'};
@@ -873,17 +801,13 @@ final sessionContentSearchProvider = Provider<SessionContentSearch?>((ref) {
   return HostContentSearch(client, fallbackSearch: (query) => _searchHostUserCorpus(ref, client, query));
 });
 
-// ── Controller ───────────────────────────────────────────────────────────────
 
 enum ContentSearchStatus {
-  /// Nothing asked (empty query, or not connected).
   idle,
 
-  /// Waiting out the debounce or the Host's answer.
   pending,
   ready,
 
-  /// The host has no content index: titles only.
   unsupported,
   failed,
 }
@@ -899,21 +823,16 @@ class SessionSearchState {
     this.hasMore = false,
   });
 
-  /// Field text, including an IME composition in progress.
   final String text;
 
-  /// [text] without the composing region.
   final String committed;
 
-  /// An IME composition (pinyin, a Gboard word) is in progress.
   final bool composing;
 
-  /// The trimmed query [content] and [hits] belong to.
   final String contentQuery;
   final ContentSearchStatus content;
   final List<ContentHit> hits;
 
-  /// The Host cut its hit list (20 sessions).
   final bool hasMore;
 
   SessionSearchState copyWith({
@@ -935,19 +854,11 @@ class SessionSearchState {
   );
 }
 
-/// Drives one search page: local matching is instant (derived in
-/// [sessionSearchViewProvider]); the Host's content search waits for a
-/// 250 ms pause, never runs on an unfinished IME composition, and a newer
-/// query always wins over a late answer.
 class SessionSearchController extends Notifier<SessionSearchState> {
-  /// Same as DSH Web's sidebar search.
   static const debounce = Duration(milliseconds: 250);
 
-  /// The first search on a big history builds the Host's index; past this the
-  /// footer offers a retry instead of spinning forever.
   static const timeout = Duration(seconds: 20);
 
-  /// The Host refuses longer queries (`gateway/bad-request`).
   static const maxContentQueryLength = 500;
 
   Timer? _timer;
@@ -959,7 +870,6 @@ class SessionSearchController extends Notifier<SessionSearchState> {
     ref.listen(sessionContentSearchProvider, (_, _) {
       state = state.copyWith(content: ContentSearchStatus.idle, hits: const [], hasMore: false);
       if (state.composing) {
-        // Retire the old Host's answer without submitting unfinished IME text.
         _timer?.cancel();
         ++_generation;
       } else {
@@ -972,15 +882,12 @@ class SessionSearchController extends Notifier<SessionSearchState> {
   void setInput(TextEditingValue value) {
     final range = value.composing;
     final composing = range.isValid && !range.isCollapsed && range.end <= value.text.length;
-    if (value.text == state.text && composing == state.composing) return; // cursor / selection only
+    if (value.text == state.text && composing == state.composing) return;
     final committed = composing ? range.textBefore(value.text) + range.textAfter(value.text) : value.text;
     state = state.copyWith(text: value.text, committed: committed, composing: composing);
-    // Pinyin (or a half-typed word) is not a query yet; a request already on
-    // its way for the committed text stays valid.
     if (!composing) _schedule(value.text.trim());
   }
 
-  /// Asks the Host again after a failure.
   void retry() {
     if (state.content == ContentSearchStatus.failed) _schedule(state.contentQuery, force: true);
   }
@@ -1017,8 +924,6 @@ class SessionSearchController extends Notifier<SessionSearchState> {
 
   Future<void> _run(SessionContentSearch backend, String query, int generation) async {
     try {
-      // The same deadline covers both searches. A slow optional supplement may
-      // finish later, but the Host's successful page already belongs to this query.
       _ContentPage? hostPage;
       var expired = false;
       bool acceptHostPage(_ContentPage page) {
@@ -1055,9 +960,7 @@ final sessionSearchProvider = NotifierProvider.autoDispose<SessionSearchControll
   SessionSearchController.new,
 );
 
-// ── View ─────────────────────────────────────────────────────────────────────
 
-/// Everything the search page shows for the current input.
 class SessionSearchView {
   const SessionSearchView({
     this.query = '',
@@ -1066,20 +969,14 @@ class SessionSearchView {
     this.hasMore = false,
   });
 
-  /// The query [results] are for (trimmed); empty = nothing typed yet.
   final String query;
   final SessionSearchResults results;
 
-  /// Content search state for [query].
   final ContentSearchStatus content;
 
-  /// The Host had more content hits than it returned.
   final bool hasMore;
 }
 
-/// Results for [state]. While an IME composition is in progress the full text
-/// is tried first (Latin keyboards compose whole words); when that finds
-/// nothing the committed text stands in, so pinyin never flashes "no match".
 SessionSearchView buildSessionSearchView(
   SessionSearchState state, {
   required List<SessionSummary> sessions,
@@ -1093,8 +990,6 @@ SessionSearchView buildSessionSearchView(
       ContentSearchStatus.unsupported => ContentSearchStatus.unsupported,
       _ when query.isEmpty => ContentSearchStatus.idle,
       final status when sameQuery => status,
-      // Typed past the last request: one is about to go out, unless the
-      // newest text is still being composed.
       _ => state.composing ? ContentSearchStatus.idle : ContentSearchStatus.pending,
     };
     return SessionSearchView(
@@ -1117,8 +1012,6 @@ SessionSearchView buildSessionSearchView(
   return viewFor(state.committed);
 }
 
-// A page may search the same titles on every keystroke and again as content
-// hits arrive. Keep only folds for the current inventory and nonempty search.
 final _foldTitleProvider = Provider.autoDispose<String Function(String?, String?)>((ref) {
   ref.watch(sessionsProvider);
   final folded = <(String?, String?), String>{};
@@ -1135,8 +1028,6 @@ final sessionSearchViewProvider = Provider.autoDispose<SessionSearchView>((ref) 
   return buildSessionSearchView(state, sessions: sessions, archived: archived, foldTitle: foldTitle);
 });
 
-/// Restores an archived session on the active host (it comes back in the list
-/// through the workspace stream; the refresh only makes that immediate).
 Future<void> unarchiveSession(WidgetRef ref, String sessionId) async {
   await ref.read(sessionsProvider.notifier).unarchive(sessionId);
 }

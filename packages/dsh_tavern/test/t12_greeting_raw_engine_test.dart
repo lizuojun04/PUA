@@ -18,7 +18,6 @@ void main() {
     final first = (await h.engine.path(defaultChat)).single;
     expect(first.role, TavernRole.character);
     expect(first.parentId, isNull);
-    // First defect oracle: the old product returns 'G' after the same setup.
     expect(first.text, ' G ');
 
     final alternateChat = await h.engine.createChat(h.characterId, greeting: 2);
@@ -65,8 +64,6 @@ void main() {
         {
           'id': 'raw-greeting-prefix',
           'scriptName': 'raw-greeting-prefix',
-          // Match only the prefix. The macro stays outside the replacement,
-          // so regex replacement expansion cannot stand in for whole expansion.
           'findRegex': r'^ RAW (?=\{\{incvar::n\}\}\r $)',
           'replaceString': ' BEFORE ',
           'trimStrings': <String>[],
@@ -84,7 +81,6 @@ void main() {
     expect((await h.engine.characterFields(h.characterId))!['first_mes'], raw);
     final chat = await h.engine.createChat(h.characterId);
     final first = (await h.engine.path(chat)).single;
-    // This is the package's existing order, not a full ST creation execution.
     expect(first.text, ' BEFORE 1 ');
     expect(h.engine.variables(chat), {'n': 1});
     final document = await _export(h, chat);

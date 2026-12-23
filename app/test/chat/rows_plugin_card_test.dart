@@ -1,9 +1,3 @@
-// Plugin tool cards (`meta["pua/view"]`) in the row model: a call with a
-// card never hides in a tool group, and when a finished turn folds, its
-// tool row goes inside while the card itself stays in the stream. Turns
-// without a card (or with a card that cannot be drawn) fold like any other
-// turn: same rows, same keys.
-
 import 'dart:convert';
 
 import 'package:dsh_app/ui/chat/chat_rows.dart';
@@ -46,7 +40,6 @@ ToolChatItem _tool(int seq, String id, {Object? meta}) => ToolChatItem(
 
 ToolChatItem _carded(int seq, String id) => _tool(seq, id, meta: {'pua/view': _card});
 
-/// Type, key and card placement of every row, folds opened up.
 List<String> _shape(List<ChatRow> rows) => [
   for (final row in rows) ...[
     switch (row) {
@@ -160,7 +153,6 @@ void main() {
   });
 
   test('steered: each piece keeps its own key and its own cards', () {
-    // turn/start 0, the prompt 1, a steer at 6, turn/end 12.
     final rows = deriveRows(
       items: [
         user(1, '查东京和大阪'),

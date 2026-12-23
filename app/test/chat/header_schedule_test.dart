@@ -1,7 +1,3 @@
-// The header's schedule clock: shown only while the conversation has active
-// tasks; one task opens its page (rule, next runs, 立即运行, 管理), more open
-// a list; a failed refresh keeps the clock; the key reads out what it opens.
-
 import 'package:dsh_app/ui/common/app_sheet.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/features_state.dart';
@@ -25,10 +21,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../plugins/support/fake_plugin_host.dart';
 import 'support/harness.dart';
 
-/// A Saturday afternoon on this machine's clock.
 final _now = DateTime(2026, 10, 24, 15, 30);
 
-/// This machine's zone: rules in it read the same on the local clock.
 late String _zone;
 
 ScheduleTask _daily({String id = 'sch-1', String title = '日报提醒', DateTime? next}) => ScheduleTask(
@@ -65,7 +59,6 @@ class _Schedules {
   Future<List<ScheduleTask>?> read() async {
     reads++;
     if (fail) throw const DshRemoteException('internal_error', 'boom');
-    // As the real source orders them.
     return soonestFirst(tasks);
   }
 }
@@ -78,7 +71,6 @@ List<Override> _overrides(DshClient client, _Schedules schedules) => [
   sessionSchedulesProvider.overrideWith((ref, id) => schedules.read()),
   scheduleClockProvider.overrideWithValue(() => _now),
   deviceTimeZoneProvider.overrideWith((ref) async => _zone),
-  // What 「管理」's detail page reads.
   schedulesProvider.overrideWith((ref) async => schedules.tasks),
   scheduleHistoryProvider.overrideWith((ref, task) async => const ScheduleHistory()),
 ];
@@ -157,7 +149,6 @@ void main() {
     await _pump(tester, client, _Schedules([_daily()]), onTitleTap: () => titleTaps++);
     final key = tester.getRect(find.byKey(const ValueKey('chat-schedule-key')));
     final pill = tester.getRect(find.byKey(const ValueKey('chat-title-pill')));
-    // Between the status line and the key, and in the inset under it.
     await tester.tapAt(Offset(key.left - 4, key.center.dy));
     await tester.pumpAndSettle();
     expect(find.byType(HeaderScheduleSheet), findsOneWidget);
@@ -213,7 +204,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ScheduleTaskSheetList), findsOneWidget);
     expect(find.text('自动化任务'), findsOneWidget);
-    // The interval task is ten minutes overdue: it leads, in warning.
     final overdue = find.text('每 2 小时 · 已逾期 10 分钟');
     final upcoming = find.text('每天 21:30 · 下次 今天 21:30');
     expect(overdue, findsOneWidget);
@@ -262,7 +252,6 @@ void main() {
     expect(find.text('接下来'), findsNothing);
     expect(find.text('日报提醒'), findsOneWidget, reason: 'last copy kept');
     expect(find.text('管理'), findsOneWidget);
-    // The header lets the clock go once the sheet closes.
     await tester.tap(find.byType(SheetDragHandle));
     await tester.pumpAndSettle();
     expect(_key, findsNothing);
@@ -276,7 +265,6 @@ void main() {
     expect(data.label, '自动化任务：日报提醒，下次今天 21:30');
     expect(data.flagsCollection.isButton, isTrue);
     expect(data.hasAction(SemanticsAction.tap), isTrue);
-    // The pill keeps its own label; the key isn't merged into it.
     expect(find.bySemanticsLabel(RegExp('每天的构建检查')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('每天的构建检查.*自动化任务')), findsNothing);
     semantics.dispose();

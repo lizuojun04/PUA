@@ -5,8 +5,6 @@ import ImageIO
 import CryptoKit
 import Darwin
 
-/// A sleep-inclusive monotonic clock, available since iOS 10. All consumers
-/// must reject nil; never substitute wall time or an always-zero fallback.
 enum IOSPhoneContinuousTime {
   private static let secondsPerTick: Double? = {
     var info = mach_timebase_info_data_t(numer: 0, denom: 0)
@@ -41,10 +39,6 @@ enum IOSPhoneScreenError: String, Error {
   var code: String { rawValue }
 }
 
-/// One in-memory observation of CoreDevice pixels, not an accessibility tree or
-/// proof of which app owns the foreground. The caller supplies a real native run
-/// identity, and must obtain a NEW capture after its real approval before calling
-/// revalidate. No frame, OCR text, credential or digest is written to disk/logs.
 @MainActor
 final class IOSPhoneScreen {
   struct Binding: Equatable, Sendable {
@@ -68,13 +62,10 @@ final class IOSPhoneScreen {
 
   struct InputEvidence: Sendable {
     let sensitive: Bool
-    /// Local-only inspection for the caller's cautious input/readback checks.
     let recognizedText: String
     let keyboardHint: Bool
   }
 
-  /// Vision coordinates: unit rectangle with its origin at the lower left.
-  /// Tests may inject synthetic observations; production uses visionRecognize.
   struct Text: Sendable {
     let text: String
     let bounds: CGRect
@@ -86,7 +77,6 @@ final class IOSPhoneScreen {
   private struct Element: Sendable {
     let id: Int
     let text: String
-    /// Unit rectangle with a TOP-left origin, matching the returned JPEG.
     let bounds: CGRect
   }
 
@@ -128,8 +118,6 @@ final class IOSPhoneScreen {
     let height: Int
   }
 
-  /// Only owned data and geometry leave the analysis queue. The CGImage and
-  /// UIKit drawing objects stay local to its autorelease pool.
   private struct Analysis: Sendable {
     let width: Int
     let height: Int
@@ -145,8 +133,6 @@ final class IOSPhoneScreen {
 
   static let observationLifetime: TimeInterval = 120
   private let recognize: Recognizer
-  /// An optional test observation immediately before the real renderer runs.
-  /// It receives no pixels or text and production does not install it.
   private let annotationWillRender: (@Sendable () -> Void)?
   private let now: () -> TimeInterval
   private var latest: Observation?
@@ -159,8 +145,6 @@ final class IOSPhoneScreen {
        annotationWillRender: (@Sendable () -> Void)? = nil) {
     self.recognize = recognize
     self.annotationWillRender = annotationWillRender
-    // Darwin's continuous clock includes device sleep on the app's iOS 15
-    // minimum target. Swift ContinuousClock would require iOS 16.
     self.now = now ?? { IOSPhoneContinuousTime.now() ?? .nan }
   }
 
@@ -211,8 +195,6 @@ final class IOSPhoneScreen {
     (try? require(screen: screen, binding: binding))?.elements.first(where: { $0.id == id })?.text
   }
 
-  /// Local native approval only. image:false still produces no model image and
-  /// grants no tap_xy observation. At most this one bounded preview is retained.
   func approvalPreview(screen: String, binding: Binding) -> Data? {
     (try? require(screen: screen, binding: binding))?.preview
   }
@@ -230,10 +212,6 @@ final class IOSPhoneScreen {
     return CGPoint(x: x / Double(observation.imageWidth), y: y / Double(observation.imageHeight))
   }
 
-  /// Consumes even a rejected observation. Small changes can match only through
-  /// the bounded pixel/shape/text checks below; they do not prove app or focus
-  /// identity. Keyboard/layout/PiP movement can still require a new observation.
-  /// Never returns the old native frame as input authority.
   func revalidate(screen: String, binding: Binding, fresh: IOSPhoneCoreReply,
                   requiresTextInput: Bool, target: CGPoint? = nil,
                   current: () -> Bool) async throws -> FreshFrame {
@@ -264,13 +242,9 @@ final class IOSPhoneScreen {
     guard value.matchesReference == true else { throw IOSPhoneScreenError.changed }
     try check(ticket: ticket, binding: binding, current: current)
     guard validAge(since: received, maximum: 30) else { throw IOSPhoneScreenError.stale }
-    // Rust independently checks and consumes its own <=30-second native frame.
     return FreshFrame(nativeFrameID: value.nativeFrameID, orientation: value.orientation)
   }
 
-  /// Pure local evidence after an approved focus tap. Absence of a hit is NOT
-  /// proof of a safe field or of focus. The caller still owns approval, matching
-  /// run/session, keyboard refusal, native-frame lifetime and no-replay rules.
   func inspectInput(reply: IOSPhoneCoreReply, binding: Binding,
                     current: () -> Bool) async throws -> InputEvidence {
     invalidate()
@@ -325,8 +299,6 @@ final class IOSPhoneScreen {
             let image = try Self.decode(reply)
             let pixels = try Self.rgba(image, width: image.width, height: image.height)
             let digest = Data(SHA256.hash(data: pixels))
-            // A non-identical frame must repeat OCR, even for a tap/scroll.
-            // All pixel scanning and comparison stay on this analysis queue.
             let exact = reference?.digest == digest
             let needsText = withText || (reference != nil && !exact)
             let texts = needsText ? try recognize(image) : []
@@ -351,8 +323,6 @@ final class IOSPhoneScreen {
                 let rendered = try Self.annotatedJPEG(image, size: size, elements: elements)
                 data = rendered.data; size = rendered.size
               } catch IOSPhoneScreenError.limit where preview == .bestEffort {
-                // A text-only model request may still be approved from its textual target.
-                // Absence of a local preview never relaxes pixel revalidation.
                 data = nil
               }
               annotation = Preview(elements: elements, data: data, width: size.width, height: size.height)
@@ -384,8 +354,6 @@ final class IOSPhoneScreen {
       ((properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1) == 1,
       let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
       image.width == width, image.height == height else { throw IOSPhoneScreenError.invalid }
-    // The native PNG is the screen image. UIInterfaceOrientation is a separate
-    // change guard, not EXIF; do not apply a guessed second rotation to pixels.
     return image
   }
 
@@ -407,9 +375,6 @@ final class IOSPhoneScreen {
     return pixels
   }
 
-  /// Narrow visual heuristic: every changed RGBA pixel counts. A uniform tint,
-  /// equal-luminance recolouring, or arbitrary one-percent target change is not
-  /// exempt. Only a few thin, localized candidates survive the further gates.
   nonisolated private static func tolerates(reference: MatchReference, pixels: Data, texts: [Text]) -> Bool {
     let width = reference.width, height = reference.height
     let count = width * height
@@ -452,7 +417,6 @@ final class IOSPhoneScreen {
       let x = point.x * w, y = point.y * h
       let radius = max(12, min(w, h) / 40)
       targetRegion = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-      // An approved point is only a spatial anchor, not a focused-field ID.
       let halfWidth = max(24, w * 0.12), halfHeight = max(12, h * 0.05)
       focusRegion = CGRect(x: x - halfWidth, y: y - halfHeight,
         width: halfWidth * 2, height: halfHeight * 2)
@@ -479,7 +443,6 @@ final class IOSPhoneScreen {
       }
       let spanX = maxX - minX + 1, spanY = maxY - minY + 1
       let box = CGRect(x: minX, y: minY, width: spanX, height: spanY)
-      // A changed glyph/number/label is never waived as a caret or scrollbar.
       guard !textRegions.contains(where: { $0.intersects(box) }) else { return false }
       let dense = Double(area) / Double(spanX * spanY) >= 0.6
       let thin = spanY >= 4 * spanX
@@ -501,9 +464,6 @@ final class IOSPhoneScreen {
     return true
   }
 
-  /// Repeated OCR must preserve text and geometry; pixel tolerance cannot hide
-  /// a changed label, amount, keyboard row, or relocation. OCR can still miss
-  /// content, so this is an additional refusal rule, not app/focus attestation.
   nonisolated private static func stableText(_ old: [Text], _ new: [Text], width: Int, height: Int) -> Bool {
     func visible(_ values: [Text]) -> [(String, CGRect)] {
       values.compactMap { value in
@@ -547,7 +507,6 @@ final class IOSPhoneScreen {
     let values = [bounds.origin.x, bounds.origin.y, bounds.width, bounds.height, bounds.maxX, bounds.maxY]
     guard values.allSatisfy(\.isFinite), bounds.width > 0, bounds.height > 0,
       bounds.minX >= 0, bounds.minY >= 0, bounds.maxX <= 1, bounds.maxY <= 1 else { return nil }
-    // Vision's documented lower-left origin becomes JPEG/UI's top-left origin.
     return CGRect(x: bounds.minX, y: 1 - bounds.maxY, width: bounds.width, height: bounds.height)
   }
 
@@ -595,8 +554,6 @@ final class IOSPhoneScreen {
       plain($0).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
         locale: Locale(identifier: "en_US_POSIX")).lowercased()
     }
-    // Vision may split a label (including Chinese) over several observations.
-    // Broad joins can over-refuse; they cannot silently approve a sensitive field.
     for text in candidates + [candidates.joined(separator: " "), candidates.joined()] {
       if phrases.contains(where: text.contains) { return true }
       if text.range(of: #"\b(pin|otp|cvv|cvc|2fa|2-factor|two-factor)\b"#, options: .regularExpression) != nil { return true }
@@ -622,8 +579,6 @@ final class IOSPhoneScreen {
         let box = topLeft(text.bounds), box.midY >= 0.5 else { return nil }
       return (plain(text.text).lowercased(), box)
     }
-    // OCR can return a keyboard row as one string or individual keys. Assemble
-    // geometrically nearby observations; words elsewhere on screen do not count.
     var rows: [[(String, CGRect)]] = []
     for item in bottom.sorted(by: { $0.1.midY < $1.1.midY }) {
       if let last = rows.indices.last, let first = rows[last].first,
@@ -680,8 +635,6 @@ final class IOSPhoneScreen {
       guard let pixels = rendered.cgImage else { throw IOSPhoneScreenError.invalid }
       for quality in [0.72, 0.55, 0.40] {
         if let bytes = rendered.jpegData(compressionQuality: CGFloat(quality)), bytes.count <= PhoneScreenLimits.jpegBytes {
-          // Renderer scale is exactly one. Return the final image's dimensions,
-          // not the original PNG or a guessed UIKit points-to-pixels factor.
           return (bytes, (pixels.width, pixels.height))
         }
       }
@@ -701,17 +654,12 @@ final class IOSPhoneScreen {
     return containsMaskDots(rgba: pixels, width: width, height: height)
   }
 
-  /// Conservative visible-dot heuristic, deliberately not a password detector.
-  /// Both dark-on-light and light-on-dark rows of >=3 similarly sized round
-  /// components are refused. Page indicators/ellipsis can be false positives;
-  /// a miss can never establish field identity or authorize input by itself.
   nonisolated static func containsMaskDots(rgba pixels: Data, width: Int, height: Int) -> Bool {
     guard width > 0, height > 0, width <= 1_048_576 / height,
       pixels.count == width * height * 4 else { return true }
     let count = width * height
     let luminance: [UInt8] = pixels.withUnsafeBytes { raw in
       let bytes = raw.bindMemory(to: UInt8.self)
-      // Split into typed steps: the one-line form does not type-check in reasonable time.
       return (0..<count).map { (i: Int) -> UInt8 in
         let base = i * 4
         let red: Int = 77 * Int(bytes[base])
@@ -753,7 +701,6 @@ final class IOSPhoneScreen {
         guard (0.65...1.5).contains(aspect), (0.45...0.93).contains(density) else { continue }
         dots.append(Dot(x: Double(minX + maxX) / 2, y: Double(minY + maxY) / 2,
           diameter: Double(w + h) / 2))
-        // A very dense ambiguous scene is not a basis for automatic input.
         if dots.count > 512 { return true }
       }
       for anchor in dots {

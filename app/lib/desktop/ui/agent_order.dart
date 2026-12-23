@@ -26,7 +26,6 @@ class DesktopAgentOrder extends Notifier<List<String>> {
     if (from == to) return;
     final ids = options.map((o) => o.iconId).toList();
     ids.insert(to, ids.removeAt(from));
-    // A partial scan must not forget the position of a temporarily absent agent.
     var indexInOrder = 0;
     final previous = state;
     state = [

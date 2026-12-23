@@ -1,6 +1,3 @@
-// Real pinned WebServer and ClientModuleRegistry, loopback sockets and file I/O.
-// Loader metadata and a yielding request middleware are fixture inputs;
-// route dispatch, resource creation, cancellation and file cleanup are production code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,7 +17,6 @@ const load = name => import(pathToFileURL(require.resolve('@deepseek-ai/' + name
 const [{ Context }, { WebServer }, { ClientModuleRegistry }] = await Promise.all([
   load('cordis'), load('dsh-host-webserver'), load('dsh-client-modules'),
 ]);
-// Returning the Node async iterator may emit its expected AbortError before close.
 const sourceClosed = stream => stream.closed ? Promise.resolve()
   : new Promise(resolve => stream.once('close', resolve));
 

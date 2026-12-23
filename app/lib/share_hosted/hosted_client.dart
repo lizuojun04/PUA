@@ -1,7 +1,3 @@
-// The share host's API (services/share-worker, docs/design/sharing.md).
-// Everything is encrypted here before it leaves the phone; the host only
-// stores ciphertext.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show SocketException, HandshakeException;
@@ -17,13 +13,11 @@ import 'hosted_link.dart';
 
 enum HostedShareError { network, tooLarge, rateLimited, rejected, unavailable, gone, forbidden, broken }
 
-/// A request the share host didn't do. [message] is ready for the UI.
 class HostedShareException implements Exception {
   const HostedShareException(this.kind, {this.retryAfter});
 
   final HostedShareError kind;
 
-  /// From `Retry-After` on [HostedShareError.rateLimited].
   final Duration? retryAfter;
 
   String get message => switch (kind) {
@@ -50,18 +44,14 @@ class HostedShareClient {
   final String origin;
   final DateTime Function() _clock;
 
-  /// The host's cap on one blob (20 MB).
   static const maxBlobBytes = 20 * 1024 * 1024;
 
-  /// Files this large are sealed on a background isolate.
   static const _isolateFrom = 256 * 1024;
 
   static const _timeout = Duration(seconds: 90);
 
   void close() => _client.close();
 
-  /// Encrypts [file] (a `.dshgo` file's bytes), uploads it and returns the
-  /// link. [title] is only kept on the phone.
   Future<HostedLink> upload(Uint8List file, HostedTtl ttl, {String? title}) async {
     final key = newHostedKey();
     final blob = file.length < _isolateFrom ? sealHosted(file, key) : await Isolate.run(() => sealHosted(file, key));
@@ -99,8 +89,6 @@ class HostedShareClient {
     );
   }
 
-  /// Deletes [link] on the host. A link that is already gone (expired,
-  /// deleted elsewhere) counts as deleted.
   Future<void> delete(HostedLink link) async {
     final res = await _send(
       'DELETE',
@@ -111,8 +99,6 @@ class HostedShareClient {
     throw _failure(res);
   }
 
-  /// The file inside a hosted link on this client's host or one of
-  /// [hostedOrigins] (for opening one in the app).
   Future<Uint8List> download(String url) async {
     final ref = parseHostedUrl(url);
     if (ref == null || (ref.origin != origin && !hostedOrigins.contains(ref.origin))) {
@@ -140,7 +126,6 @@ class HostedShareClient {
           .timeout(
             _timeout,
             onTimeout: () {
-              // Stop this response, while other uses of the shared client continue.
               abort.complete();
               throw const HostedShareException(HostedShareError.network);
             },

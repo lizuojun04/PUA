@@ -1,5 +1,3 @@
-// Regression cases adapted from the G54 R1 independent review. The screen,
-// controller, draft store and loopback HTTP/WS path remain real.
 import 'dart:io';
 
 import 'package:dsh_app/pets/pet_signals.dart';
@@ -55,7 +53,6 @@ Future<SyncHarness> beginFirstSend(WidgetTester tester, {FakeSessions? sessions,
   mockClipboard(tester);
   final ui = ChatHarness(created: 'S');
   final overrides = [
-    // Pet state is unrelated to the composer wait and stays read-only here.
     petScopedStateProvider.overrideWith((ref, scope) => const PetState()),
     for (final override in ui.overrides)
       if (override.origin != activeConnectionProvider &&
@@ -94,8 +91,6 @@ Future<SyncHarness> beginFirstSend(WidgetTester tester, {FakeSessions? sessions,
 Future<void> disposeHarness(WidgetTester tester, SyncHarness h) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(milliseconds: 600));
-  // Drain peripheral read-only HTTP work before shutting down the real host.
-  // Advancing only fake time leaves its real socket replies undelivered.
   for (var i = 0; i < 5; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
     await tester.pump(const Duration(milliseconds: 1));
@@ -155,7 +150,6 @@ void main() {
       await tester.pump();
       final composer = tester.widget<Composer>(find.byType(Composer));
       expect(composer.busy, isFalse, reason: 'T is usable immediately, before advancing the old wait');
-      // Retiring S changes the send key; wait only for its existing animation.
       await pumpFrames(tester);
       await tester.tap(find.byIcon(AppIcons.send), warnIfMissed: false);
       await settleIo(tester, () => writes(h).isNotEmpty);

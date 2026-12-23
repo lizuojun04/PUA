@@ -1,13 +1,5 @@
-/// Exercises a running `dsh web` through the public `dsh_client` API.
-///
-/// It starts nothing itself. Examples:
-/// ```sh
 /// dart run bin/probe.dart --url 'http://127.0.0.1:3080/?token=...' --list-only
-/// dart run bin/probe.dart --launch-log /tmp/dsh-web.log --cwd /tmp/ws \
-///     --prompt 'Reply with OK' --record /tmp/frames.jsonl
 /// dart run bin/probe.dart --base http://127.0.0.1:3080 --token ... \
-///     --session <id> --prompt 'run echo hi' --approve allow --reconnect-test
-/// ```
 library;
 
 import 'dart:async';
@@ -285,7 +277,6 @@ Future<void> _watchAndPrompt(DshClient client, String sessionId, _Args args, voi
     } on TimeoutException {
       log('timed out waiting for turn/end');
     }
-    // Give the Host a moment for the auto title and trailing frames.
     await Future<void>.delayed(const Duration(seconds: 4));
   }
   await sub.cancel();

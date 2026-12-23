@@ -21,7 +21,6 @@ async function fixture(t) {
   const state = { available: true, foreground: true, nowMs: 1000, engineId: 'http-unit-engine', bridgeGeneration: 1,
     ownerHash: createHash('sha256').update(proof).digest('hex') };
   const seen = { claims: 0, complete: 0 };
-  // Native permit is a declared seam fixture here; these tests prove real HTTP/auth/queue semantics only.
   const queue = new PhoneQueue({ snapshot: () => ({ ...state }), claim: () => { seen.claims++; return true; },
     revoke: () => false, complete: () => { seen.complete++; return true; } });
   const subscriptions = [], removals = [];

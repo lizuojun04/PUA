@@ -1,29 +1,8 @@
-/// Subscription sign-in through dsh-app's engine-side auth bridge
-/// (`@dsh-app/auth`, service `appAuth`).
-///
-/// DSH 0.2.1 already carries both sign-in flows: the built-in `llm-pi-ai`
-/// adapter registers one authorization flow per pi-ai provider that has a
-/// login (`llm-pi-ai/openai-codex`, `llm-pi-ai/anthropic`) and stores the
-/// grant in the local credential store. It does not expose "begin a sign-in"
-/// to clients, so the bridge does that and turns the flow's interaction into
-/// a small polled state machine:
-///
-/// ```
-/// beginLogin → attemptId
-/// pollLogin(attemptId) → starting → open | device | prompt → done | failed
-///                                    (answerLogin for prompt)  cancelled
-/// ```
-///
-/// Polling (not a stream) so it works the same over every carrier. Once an
-/// attempt is `done`, its route can serve models in the catalog.
-/// The legacy logins use `llm-pi-ai`; official ChatGPT has its own route.
-/// [DshSubscriptions.signOut] revokes access on the host.
 library;
 
 import 'json.dart';
 import 'session_api.dart';
 
-/// A subscription the bridge can sign in to.
 enum Subscription {
   chatgpt('openai-codex'),
   claude('anthropic'),
@@ -31,7 +10,6 @@ enum Subscription {
 
   const Subscription(this.wire);
 
-  /// The provider id used by both appAuth and the model catalog.
   final String wire;
 
   static Subscription? fromWire(String? wire) {
@@ -42,7 +20,6 @@ enum Subscription {
   }
 }
 
-/// Sign-in state of one subscription.
 class SubscriptionStatus {
   const SubscriptionStatus({
     required this.subscription,
@@ -68,21 +45,15 @@ class SubscriptionStatus {
   final Subscription subscription;
   final bool signedIn;
 
-  /// Who is signed in (an email or plan name), when the grant says.
   final String? account;
 
-  /// Whether the official ChatGPT grant permits subscription inference.
-  /// Omitted for older bridges and legacy subscriptions.
   final bool? planEnabled;
 
-  /// The host has a saved registration for the signed-out official account.
   final bool reconnectAvailable;
 
-  /// Sign-out cleanup failed; the host blocks login until cleanup is retried.
   final bool signOutPending;
 }
 
-/// A provider-reported usage window. Percent is used, not remaining.
 class SubscriptionUsageWindow {
   const SubscriptionUsageWindow({required this.id, required this.usedPercent, this.resetAt, this.windowSeconds});
   final String id;
@@ -145,19 +116,13 @@ class SubscriptionUsage {
   final String? reason;
 }
 
-/// Where a sign-in attempt is.
 enum LoginPhase {
-  /// The bridge is starting the flow.
   starting,
 
-  /// Open [LoginStep.url] in a browser; the engine catches the callback.
   open,
 
-  /// Show [LoginStep.userCode]; the person enters it at [LoginStep.url].
   device,
 
-  /// The flow asks for text (a pasted code or redirect URL):
-  /// [LoginStep.message], answered with [DshSubscriptions.answerLogin].
   prompt,
   done,
   failed,
@@ -173,7 +138,6 @@ enum LoginPhase {
   bool get finished => this == done || this == failed || this == cancelled;
 }
 
-/// One poll of a sign-in attempt.
 class LoginStep {
   const LoginStep({required this.phase, this.url, this.userCode, this.message, this.placeholder, this.error});
 
@@ -195,12 +159,9 @@ class LoginStep {
 }
 
 extension DshSubscriptions on DshClient {
-  /// Read the current host's subscription quota without exposing credentials.
   Future<SubscriptionUsage> subscriptionUsage(Subscription subscription) async =>
       SubscriptionUsage.fromJson(subscription, await rpc.call('appAuth/usage', {'provider': subscription.wire}));
 
-  /// `appAuth/list`: every subscription the bridge knows, signed in or not.
-  /// Throws `remote/unknown-method` (or similar) when the bridge is absent.
   Future<List<SubscriptionStatus>> subscriptions() async {
     final result = asMap(await rpc.call('appAuth/list')) ?? const {};
     return [
@@ -210,8 +171,6 @@ extension DshSubscriptions on DshClient {
     ];
   }
 
-  /// `appAuth/begin`: starts a sign-in; returns the attempt id to poll.
-  /// [newAccount] opts out of reusing the official ChatGPT registration.
   Future<String> beginLogin(Subscription subscription, {bool newAccount = false}) async {
     final result = await rpc.call('appAuth/begin', {'provider': subscription.wire, if (newAccount) 'newAccount': true});
     final id = asString(asMap(result)?['attemptId']);
@@ -219,17 +178,13 @@ extension DshSubscriptions on DshClient {
     return id;
   }
 
-  /// `appAuth/poll`: the attempt's current step.
   Future<LoginStep> pollLogin(String attemptId) async =>
       LoginStep.fromJson(asMap(await rpc.call('appAuth/poll', {'attemptId': attemptId})) ?? const {});
 
-  /// `appAuth/answer`: replies to a [LoginPhase.prompt].
   Future<void> answerLogin(String attemptId, String value) =>
       rpc.call('appAuth/answer', {'attemptId': attemptId, 'value': value});
 
-  /// `appAuth/cancel`: abandons an attempt (no-op once finished).
   Future<void> cancelLogin(String attemptId) => rpc.call('appAuth/cancel', {'attemptId': attemptId});
 
-  /// `appAuth/signOut`: removes the stored authorization on the host.
   Future<void> signOut(Subscription subscription) => rpc.call('appAuth/signOut', {'provider': subscription.wire});
 }

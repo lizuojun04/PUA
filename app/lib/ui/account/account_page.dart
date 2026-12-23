@@ -20,8 +20,6 @@ import '../theme/theme.dart';
 import 'account_widgets.dart';
 import '../common/brief_notice.dart';
 
-/// 账号: the DeepSeek account of the on-device engine (profile, wallets, top-up,
-/// sign-out; the browser sign-in otherwise) and the API Key, the other way in.
 class AccountPage extends ConsumerStatefulWidget {
   const AccountPage({super.key});
 
@@ -32,7 +30,6 @@ class AccountPage extends ConsumerStatefulWidget {
 class _AccountPageState extends ConsumerState<AccountPage> {
   late final AppLifecycleListener _lifecycle;
 
-  /// A Platform page (top-up, usage) was opened: re-read wallets on return.
   bool _awaitingReturn = false;
 
   @override
@@ -147,7 +144,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   }
 }
 
-// ── Signed in ────────────────────────────────────────────────────────────────
 
 class _SignedInView extends ConsumerWidget {
   const _SignedInView({required this.state, required this.onTopUp, required this.onUsage, required this.onSignOut});
@@ -226,7 +222,6 @@ class _SignedInView extends ConsumerWidget {
   }
 }
 
-/// Recharge and bonus balances side by side; [balance] null while unknown.
 class _Wallets extends StatelessWidget {
   const _Wallets({required this.balance});
 
@@ -250,7 +245,6 @@ class _Wallets extends StatelessWidget {
     );
   }
 
-  /// One line per currency; an empty list reads as zero in CNY.
   static List<String> _lines(List<AccountWallet> wallets) {
     final currencies = {for (final w in wallets) w.currency}.toList();
     if (currencies.isEmpty) return const ['¥0.00'];
@@ -307,7 +301,6 @@ class _WalletsUnavailable extends StatelessWidget {
   }
 }
 
-// ── Signing in ───────────────────────────────────────────────────────────────
 
 class _SigningInView extends StatelessWidget {
   const _SigningInView({required this.state});
@@ -330,7 +323,6 @@ class _SigningInView extends StatelessWidget {
   }
 }
 
-// ── Signed out ───────────────────────────────────────────────────────────────
 
 class _SignedOutView extends StatelessWidget {
   const _SignedOutView({required this.state, required this.onSignIn});
@@ -412,8 +404,6 @@ class _SignedOutView extends StatelessWidget {
   }
 }
 
-/// 「API Key」: the key saved in the app (replace / clear) and, when set, its
-/// balance. The other way to use DeepSeek models besides the account.
 class ApiKeySection extends ConsumerWidget {
   const ApiKeySection({super.key});
 
@@ -424,8 +414,6 @@ class ApiKeySection extends ConsumerWidget {
   }
 }
 
-/// The saved DeepSeek API Key, masked; opens "replace / clear", or the key page
-/// when there is none.
 class ApiKeyTile extends ConsumerWidget {
   const ApiKeyTile({super.key, this.tinted = false, this.tint = 0});
 
@@ -451,7 +439,6 @@ class ApiKeyTile extends ConsumerWidget {
   }
 }
 
-/// No key: the key page. A key: a sheet to replace or clear it.
 Future<void> manageApiKey(BuildContext context, WidgetRef ref) async {
   final l10n = context.l10n;
   void push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));

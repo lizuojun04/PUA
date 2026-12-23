@@ -95,8 +95,6 @@ class _Resources {
   }
 }
 
-// Keep route completions in the fake-async test body. They are not real-I/O
-// Futures to await from runAsync or from a later package:test tearDown.
 class _RouteCompletion {
   _RouteCompletion(this.label, this.original, _Failures failures) {
     observed = original.then<void>((_) {
@@ -213,7 +211,6 @@ class _Wire implements DshMuxLink {
   void endUplink(String streamId) {}
 }
 
-// Public HostLink boundary only: the real connection/source/page consumers run.
 class _PublishingLink extends HostLink {
   _PublishingLink(this.currentClient, this.resources) : owned = [currentClient];
   final _Resources resources;
@@ -258,7 +255,6 @@ class _PublishingLink extends HostLink {
   }
 
   Future<void> _close() async {
-    // A already started at replacement; never call its close a second time.
     for (final client in owned) {
       if (client.firstClose == null) unawaited(client.close());
     }
@@ -307,15 +303,11 @@ void _readScope((String, Map<String, Object?>) call) {
   });
 }
 
-// Keep the public HostLink, providers and page intact. Only the carrier and
-// platform clipboard are controllable boundaries in these four controls.
 class _Scenario {
   _Scenario(this.tester) {
     resources = _Resources(failures);
     a = _Client(_Carrier('A'), resources);
     link = _PublishingLink(a, resources);
-    // Synchronous fallback only. An unresolved fake-zone Future must fail a
-    // gate, not keep the package:test teardown waiting without another pump.
     addTearDown(() {
       for (final transition in copyTransitions) {
         expect(transition.settled, isTrue, reason: transition.label);
@@ -386,7 +378,6 @@ class _Scenario {
 
   Future<void> publishB() async {
     final next = b!;
-    // Preserve the accepted v3 dispatch boundary. This advances no fake time.
     final dispatched = await tester.runAsync(() async {
       link.replace(next);
       return true;
@@ -437,7 +428,6 @@ class _Scenario {
     final before = clipboard.requests.length;
     await tester.tap(more);
     await tester.pump(Duration.zero);
-    // These are the real sheet's published animation tokens, all fake time.
     await tester.pump(AppMotion.sheetIn);
     await tester.pump(AppMotion.glassIn);
     final copy = find.text(page!.l10n.chatCopyPath);
@@ -452,8 +442,6 @@ class _Scenario {
     expect(animation.status, AnimationStatus.completed);
     final exitDuration = sheet.reverseTransitionDuration;
     expect(exitDuration, AppMotion.sheetOut);
-    // Capture the original public Future while the route is alive. Read only
-    // our observation after tapping; Navigator may already have disposed it.
     final originalCompletion = sheet.completed;
     expect(copyTransitions.any((item) => identical(item.original, originalCompletion)), isFalse);
     final completion = _RouteCompletion(
@@ -461,8 +449,6 @@ class _Scenario {
     );
     copyTransitions.add(completion);
     await tester.ensureVisible(copy);
-    // ensureVisible changes scroll position; render that new layout before
-    // locating the next pointer target. Do not advance a timer to guess a hit.
     await tester.pump(Duration.zero);
     final hit = copy.hitTestable();
     expect(hit, findsOneWidget, reason: 'COPY FRONT: actual menu label must be hit-testable');
@@ -472,10 +458,6 @@ class _Scenario {
         'requests=${clipboard.requests.length} returned=${clipboard.returned}');
     expect(clipboard.requests, hasLength(before + 1),
         reason: 'COPY FRONT: the real menu action must reach the platform clipboard');
-    // Flutter 3.47.7 _InterpolationSimulation.isDone uses t > duration.
-    // At equality the value can be zero while status remains reverse. Keep
-    // the product token, then cross that strict endpoint by the smallest
-    // representable Duration, without polling or changing Clipboard's gate.
     await tester.pump(exitDuration);
     await _pumps(tester);
     debugPrintSynchronously('[WATCH_COPY_FRONT] at-exit-duration completed=${completion.succeeded} '
@@ -496,10 +478,6 @@ class _Scenario {
     } catch (error, stack) {
       failures.resource('unmount', error, stack);
     }
-    // Navigator disposal completes its original route Futures. Observe and
-    // join in this same fake-zone body after the unmount pump has flushed
-    // their microtasks. A missing settlement is a reported cleanup failure;
-    // never await a still-pending route Future outside the pumping body.
     for (final transition in copyTransitions) {
       try {
         debugPrintSynchronously('[WATCH_ROUTE_CLEANUP] ${transition.label} '
@@ -547,7 +525,6 @@ class _ClipboardGate {
       if (requests.length == 1) await first.future;
       returned++;
     }
-    // Haptic feedback is not the operation under test.
     return null;
   }
 
@@ -571,9 +548,6 @@ Future<void> _run(
   } catch (error, stack) {
     scenario.failures.record(error, stack);
   } finally {
-    // copyPath captures the real messenger before awaiting the clipboard.
-    // Release it before unmount even on a failed assertion. This cleanup
-    // release cannot replace a business gate or erase the primary failure.
     if (clipboard != null) {
       try {
         if (!clipboard.first.isCompleted) {
@@ -624,8 +598,6 @@ void main() {
         scenario.expectSamePage();
         expect(find.textContaining('initial preview content', findRichText: true), findsWidgets);
         expect(find.textContaining('pending refresh from', findRichText: true), findsNothing);
-        // Do not require B's watch here: unmodified DDD lacks it. No B change
-        // or extra ready is sent; the already accepted A event must suffice.
         await tester.pump(const Duration(milliseconds: 1));
         await _pumps(tester);
         expect(current.wire.calls, hasLength(replace ? 1 : 2));
@@ -664,7 +636,6 @@ void main() {
           expect(clipboard.returned, 1);
           scenario.expectActionsEnabled(true);
           scenario.expectSamePage();
-          // A second real menu action proves the enabled callback is usable.
           await scenario.copyThroughMenu(clipboard);
           expect(clipboard.requests, [{'text': _path}, {'text': _path}]);
           expect(clipboard.returned, 2);

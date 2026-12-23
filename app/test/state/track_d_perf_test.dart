@@ -161,7 +161,6 @@ void main() {
       }, fireImmediately: true);
       addTearDown(sub.close);
 
-      // Performance facts are requested immediately in parallel and awaited before settings.loaded flips true.
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(perf.snapshotCalls, 1);
       expect(c.read(settingsProvider).loaded, isFalse);
@@ -223,7 +222,6 @@ void main() {
     expect(host.followOpens, 1, reason: 'sessionsProvider must not open a 2nd workspace/follow mux stream');
     expect(c.read(sessionsProvider).value!.map((s) => s.sessionId), ['s2']);
 
-    // Live archive update via workspace/follow propagates into sessionsProvider.
     host.push({
       'type': 'archived',
       'archivedSessionIds': ['s1', 's2'],
@@ -246,19 +244,15 @@ void main() {
       await cache.delete(recursive: true);
     });
 
-    // Cache miss: 1 stat in thumbnail() + 0 in _materializeCurrent() + 1 inside DshClient.readFile() = 2 (down from 3).
     final first = await files.thumbnail('sess-1', '/ws/pic.png');
     expect(first, isA<FileImage>());
     expect(carrier.statCalls, 2);
 
-    // Cache hit: 1 stat in thumbnail() + 0 in _materializeCurrent() = +1 (down from +2).
     final second = await files.thumbnail('sess-1', '/ws/pic.png');
     expect(second, isA<FileImage>());
     expect(carrier.statCalls, 3);
     expect(second, equals(first), reason: 'same file version must keep the same image cache key');
 
-    // Overwriting the same workspace path with a new host version must produce a distinct
-    // ImageProvider and ResizeImage cache key so ShareCard never exports stale pixels.
     carrier.version = 'v2';
     final updated = await files.thumbnail('sess-1', '/ws/pic.png');
     expect(updated, isA<FileImage>());
@@ -325,7 +319,6 @@ void main() {
     final beforeHitMtime = (await indexFile.stat()).modified;
     final beforeHitText = await indexFile.readAsString();
 
-    // Cache hit on /a.png promotes it in memory but defers the advisory index.json write.
     await Future<void>.delayed(const Duration(milliseconds: 25));
     await snapshots.get(
       host: 'h',
@@ -337,11 +330,9 @@ void main() {
     expect(await indexFile.readAsString(), beforeHitText, reason: 'touch write must be debounced, not immediate');
     expect((await indexFile.stat()).modified, beforeHitMtime);
 
-    // Explicit flush persists the promoted clock immediately.
     await snapshots.flushTouches();
     expect(await indexFile.readAsString(), isNot(beforeHitText));
 
-    // Inserting /c.png (6 bytes) exceeds maxBytes=12; /b.png (LRU) is evicted using cached sizes while /a.png stays.
     await snapshots.get(host: 'h', sessionId: 's', turn: 3, path: '/c.png', load: () async => cBytes);
     expect(
       await snapshots.get(

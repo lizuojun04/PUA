@@ -19,7 +19,6 @@ function resultMap(result: PhoneEffectResult): Map<string, Object | null> {
     ['evidence', result.evidence], ['dispatched', result.dispatched], ['code', result.code], ['message', result.message]]);
 }
 function resultJson(result: PhoneEffectResult): string {
-  // Shared native complete encoding; caller object insertion order is irrelevant.
   const ordered: PhoneEffectResult = { status: result.status, effect: result.effect, evidence: result.evidence,
     dispatched: result.dispatched, code: result.code, message: result.message };
   return JSON.stringify(ordered);
@@ -28,7 +27,6 @@ function failure(dispatched: boolean, code: string, message: string): PhoneEffec
   return { status: dispatched ? 'unknown' : 'failed', effect: 'none', evidence: 'unknown', dispatched, code, message };
 }
 
-// One local Flutter owner. This class never emits the capability on status/log/event channels.
 export class PhoneBridge {
   private readonly context: () => common.UIAbilityContext | null;
   private host: NativeHostModule | null = null;
@@ -46,7 +44,6 @@ export class PhoneBridge {
     ++this.sequence; this.pending = null; this.owner = '';
     const generation = this.generation; this.generation = 0; this.engineId = ''; this.abilityGeneration = 0;
     if (generation > 0) this.host?.phoneRetire(generation);
-    // Do not clear active: a consumed system Promise must finish before it frees its native slot.
   }
 
   retireScope(engineId: string, generation: number): void {
@@ -162,7 +159,6 @@ export class PhoneBridge {
       const consumed = host.phoneOperation('consumed', key);
       result = failure(consumed !== false, 'native_effect_failed', '手机系统操作未返回可靠结果，不会自动重试。');
     } finally {
-      // Native finish below, not this JS flag, releases the single effect slot.
       this.active = null;
     }
     return this.finish(host, key, result);

@@ -1,19 +1,3 @@
-// The composer's ＋ panel: the attachment tiles (相册 · 拍照 · 文件, and 生成 where the host can
-// generate), then what applies to this conversation (本对话: permissions and
-// plan mode) and, while phone control is on, how it confirms.
-//
-// ```
-//                  ───
-//  ╭──────╮  ╭──────╮  ╭──────╮  ╭──────╮
-//  │ 相册 │  │ 拍照 │  │ 文件 │  │ 生成 │     equal, 8 apart, 16 from the sides
-//  ╰──────╯  ╰──────╯  ╰──────╯  ╰──────╯
-//   本对话
-//  ╭────────────────────────────────────╮   card edges = the tiles' edges
-//  │ 权限               工作区内修改  › │
-//  │ 计划模式                     [○  ] │
-//  ╰────────────────────────────────────╯
-// ```
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,62 +34,44 @@ import '../../theme/theme.dart';
 import '../agent/agent_mode_sheet.dart';
 import '../new_chat_options.dart' show effectiveNewChatPermission;
 
-/// Where a picked attachment comes from.
 enum AttachSource { gallery, camera, files }
 
-/// What the ＋ panel was closed with.
 sealed class PlusChoice {
   const PlusChoice();
 }
 
-/// A tile that picks an attachment.
 final class AttachChoice extends PlusChoice {
   const AttachChoice(this.source);
   final AttachSource source;
 }
 
-/// 「生成」: into generation mode.
 final class GenerateChoice extends PlusChoice {
   const GenerateChoice();
 }
 
-/// 「语音通话」: a call with this conversation (speech/call/).
 final class CallChoice extends PlusChoice {
   const CallChoice();
 }
 
-/// 「上下文」: what fills this conversation's context.
 final class ContextChoice extends PlusChoice {
   const ContextChoice();
 }
 
-/// A plugin's tool: the caller runs it, in front of the composer.
 final class NativeToolChoice extends PlusChoice {
   const NativeToolChoice(this.action);
   final NativeAction action;
 }
 
-/// The panel's measured geometry; `test/chat/plus_panel_test.dart` checks it.
 abstract final class PlusPanelMetrics {
-  /// Panel edge → first / last tile, and → the cards below.
   static const side = 16.0;
 
-  /// Between tiles.
   static const gap = 8.0;
 
-  /// The tile's coloured square.
   static const square = 60.0;
 }
 
-/// How much of the conversation's context window is used.
 typedef ContextUse = ({double? fraction, int? used, int? window});
 
-/// The ＋ panel. [files] false (DSH Remote stages no files) leaves 文件 out;
-/// [generate] adds 生成; [call] adds 语音通话; [sessionId] adds 本对话 (a new
-/// chat has no conversation to set yet), and [contextUse] how full its context
-/// is. [dsh] false (an external agent's
-/// chat) leaves out what only DSH's conversations use: the plugins' tools and
-/// how phone control and system actions confirm.
 Future<PlusChoice?> showPlusPanel(
   BuildContext context, {
   bool files = true,
@@ -136,7 +102,6 @@ Future<PlusChoice?> showPlusPanel(
   );
 }
 
-/// 本对话的权限 on its own (the permission pill above the composer).
 Future<void> showPermissionSheet(BuildContext context, String sessionId) {
   return showAppSheet<void>(
     context,
@@ -215,7 +180,6 @@ class _PlusRoot extends ConsumerWidget {
   }
 }
 
-/// Plugins' tools on the attachment tiles' grid, four to a row; nothing without any.
 class _PluginTools extends ConsumerWidget {
   const _PluginTools();
 
@@ -255,8 +219,6 @@ class _PluginTools extends ConsumerWidget {
   }
 }
 
-/// One attachment tile: a 60 coloured square and its name, the whole tile
-/// the tap target.
 class PlusTile extends StatelessWidget {
   const PlusTile({super.key, required this.icon, required this.label, required this.tint, required this.onTap});
 
@@ -300,8 +262,6 @@ class PlusTile extends StatelessWidget {
   }
 }
 
-/// 本对话: how full the context is, and for a DSH session the preset (opens its
-/// page) and plan mode.
 class _ThisChatCard extends ConsumerWidget {
   const _ThisChatCard({required this.sessionId, required this.contextUse, this.permission});
 
@@ -346,8 +306,6 @@ class _ThisChatCard extends ConsumerWidget {
   }
 }
 
-/// 计划模式 as a switch row: [sessionId]'s, switched with `/plan`. The ＋ panel and
-/// the side panel's 信息 both show it.
 class PlanModeRow extends ConsumerStatefulWidget {
   const PlanModeRow({super.key, required this.sessionId, this.icon});
 
@@ -359,8 +317,6 @@ class PlanModeRow extends ConsumerStatefulWidget {
 }
 
 class _PlanModeRowState extends ConsumerState<PlanModeRow> {
-  /// Asked for and not yet in the log (a switch mid-turn lands at the next
-  /// step); null follows the log.
   bool? _plan;
   bool _busy = false;
 
@@ -395,7 +351,6 @@ class _PlanModeRowState extends ConsumerState<PlanModeRow> {
   }
 }
 
-/// 手机操控: how phone actions are confirmed.
 class _PhoneCard extends ConsumerWidget {
   const _PhoneCard();
 
@@ -417,8 +372,6 @@ class _PhoneCard extends ConsumerWidget {
   }
 }
 
-/// 系统操作: confirmed the way the chat's permissions say, so there is no mode to
-/// pick here; the row opens its page.
 class _SystemActionsCard extends StatelessWidget {
   const _SystemActionsCard();
 
@@ -442,7 +395,6 @@ class _SystemActionsCard extends StatelessWidget {
   }
 }
 
-/// 本对话的权限: the four presets, then what new conversations start with.
 class SessionPermissionPage extends ConsumerStatefulWidget {
   const SessionPermissionPage({super.key, required this.sessionId});
 
@@ -453,7 +405,6 @@ class SessionPermissionPage extends ConsumerStatefulWidget {
 }
 
 class _SessionPermissionPageState extends ConsumerState<SessionPermissionPage> {
-  /// Picked here and not yet in the log.
   String? _picked;
   bool _busy = false;
 
@@ -578,7 +529,6 @@ class _SessionPermissionPageState extends ConsumerState<SessionPermissionPage> {
   }
 }
 
-/// 确认方式 inside the panel: the three modes; 始终免确认 asks first.
 class _ConfirmModePage extends ConsumerWidget {
   const _ConfirmModePage();
 

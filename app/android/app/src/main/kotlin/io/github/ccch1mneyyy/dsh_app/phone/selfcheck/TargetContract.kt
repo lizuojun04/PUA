@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.selfcheck
 
-/** Fixed, inert local target shared by the Activity and the privileged tree verifier. */
 internal object TargetContract {
     const val ACTIVITY_CLASS = "io.github.ccch1mneyyy.dsh_app.phone.selfcheck.PhoneSelfCheckTargetActivity"
     const val MARKER_ID = "phone_selfcheck_target_marker"

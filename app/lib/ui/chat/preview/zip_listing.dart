@@ -1,27 +1,18 @@
-// What a ZIP holds, read from its central directory: the end of the file
-// says where the directory is, and the directory names every entry with its
-// sizes. Only those bytes are fetched from the Host — a few KB for most
-// archives, however large they are — never the compressed data.
-
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart' show getCrc32;
 
-/// [length] bytes from [offset] (fewer only at the end of the file).
 typedef ZipReadAt = Future<Uint8List> Function(int offset, int length);
 
 class ZipEntry {
   const ZipEntry({required this.path, required this.size, required this.packed, this.encrypted = false});
 
-  /// Inside the archive, `/` separated; a folder's ends in `/`.
   final String path;
 
-  /// Unpacked bytes.
   final int size;
 
-  /// Bytes in the archive.
   final int packed;
   final bool encrypted;
 
@@ -32,7 +23,6 @@ class ZipEntry {
     return trimmed.substring(trimmed.lastIndexOf('/') + 1);
   }
 
-  /// The folder it is in; '' at the top.
   String get parent {
     final trimmed = folder ? path.substring(0, path.length - 1) : path;
     final cut = trimmed.lastIndexOf('/');
@@ -43,7 +33,6 @@ class ZipEntry {
 class ZipListingException implements Exception {
   const ZipListingException(this.code);
 
-  /// `not-zip`, `too-large` (a directory past the limit).
   final String code;
 
   @override
@@ -55,9 +44,6 @@ const _end64Locator = 0x07064b50;
 const _end64Signature = 0x06064b50;
 const _entrySignature = 0x02014b50;
 
-/// The entries of the [size]-byte ZIP [readAt] reads, in archive order.
-/// [maxDirectoryBytes] bounds what is fetched (about a quarter million entries
-/// at the default).
 Future<List<ZipEntry>> readZipListing(
   ZipReadAt readAt,
   int size, {
@@ -65,14 +51,10 @@ Future<List<ZipEntry>> readZipListing(
   int maxDirectoryBytes = 32 * 1024 * 1024,
 }) async {
   if (size < 22) throw const ZipListingException('not-zip');
-  // The end record is the last 22 bytes, unless a comment (≤ 64 KB) follows.
   final tailLength = min(size, 22 + 0xffff);
   final tailStart = size - tailLength;
   final tail = await _readFully(readAt, tailStart, tailLength, window);
   final tailData = ByteData.sublistView(tail);
-  // The record whose comment runs to the end of the file; a comment can hold
-  // the signature too. Failing that (bytes appended after the archive), the
-  // last record that fits.
   int? end;
   int? fits;
   for (var i = tail.length - 22; i >= 0; i--) {
@@ -90,8 +72,6 @@ Future<List<ZipEntry>> readZipListing(
   var directorySize = tailData.getUint32(end + 12, Endian.little);
   var directoryOffset = tailData.getUint32(end + 16, Endian.little);
   if (count == 0xffff || directorySize == 0xffffffff || directoryOffset == 0xffffffff) {
-    // ZIP64: a locator just before the end record points at the larger one.
-    // (Before what was read when a full-length comment follows.)
     final locator = end >= 20
         ? ByteData.sublistView(tail, end - 20, end)
         : tailStart + end >= 20
@@ -114,12 +94,10 @@ Future<List<ZipEntry>> readZipListing(
   if (directoryOffset < 0 || directoryOffset + directorySize > size) throw const ZipListingException('not-zip');
   final directory = await _readFully(readAt, directoryOffset, directorySize, window);
   final entries = parseZipDirectory(directory);
-  // A directory cut short would list part of the archive as all of it.
   if (entries.length < count) throw const ZipListingException('not-zip');
   return entries;
 }
 
-/// The entries in a central directory's bytes.
 List<ZipEntry> parseZipDirectory(Uint8List directory) {
   final data = ByteData.sublistView(directory);
   final entries = <ZipEntry>[];
@@ -137,7 +115,6 @@ List<ZipEntry> parseZipDirectory(Uint8List directory) {
     if (next > directory.length) break;
     final rawName = Uint8List.sublistView(directory, nameStart, extraStart);
     String? unicodeName;
-    // Extra fields: 0x0001 holds 64-bit sizes; 0x7075 a UTF-8 name.
     var field = extraStart;
     while (field + 4 <= extraStart + extraLength) {
       final id = data.getUint16(field, Endian.little);
@@ -152,8 +129,6 @@ List<ZipEntry> parseZipDirectory(Uint8List directory) {
         }
         if (packed == 0xffffffff && read + 8 <= body + length) packed = _uint64(data, read);
       } else if (id == 0x7075 && length > 5 && data.getUint8(body) == 1) {
-        // Only while it still names this entry: a tool that renamed it in
-        // place leaves the old name's checksum behind.
         if (data.getUint32(body + 1, Endian.little) == getCrc32(rawName)) {
           unicodeName = utf8.decode(Uint8List.sublistView(directory, body + 5, body + length), allowMalformed: true);
         }
@@ -167,8 +142,6 @@ List<ZipEntry> parseZipDirectory(Uint8List directory) {
   return entries;
 }
 
-/// Names are UTF-8 when the flag says so, and in practice almost always
-/// otherwise too; a name that isn't is in the format's own code page, 437.
 String _decodeName(Uint8List raw, {required bool utf8Flag}) {
   if (utf8Flag) return utf8.decode(raw, allowMalformed: true);
   try {
@@ -178,7 +151,6 @@ String _decodeName(Uint8List raw, {required bool utf8Flag}) {
   }
 }
 
-/// Code page 437, 0x80–0xff.
 const _cp437High =
     'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»'
     '░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀'

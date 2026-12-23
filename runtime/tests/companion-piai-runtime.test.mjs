@@ -1,5 +1,3 @@
-// Actual 0.3 Cordis/Loader/LlmRuntime/PiAiAdapter + pi-ai 1.9.1 + loopback HTTP.
-// Configured models, credentials, provider responses and explicit gates are fixtures.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -108,7 +106,7 @@ async function fixture(t, api = 'anthropic-messages', options = {}) {
   t.mock.method(ctx.credentials, 'resolve', async reference => {
     const resolved = await resolveCredential(reference);
     credentialReads.push(reference); options.authEntered?.resolve(); await options.authGate;
-    return resolved; // Hold an actually resolved credential at the service-return boundary.
+    return resolved;
   });
   const profile = { api, baseURL: origin + '/v1', apiKeyEnv: key,
     models: [{ id: model, input: ['text', 'image'], contextWindow: 8192, maxTokens: 1024 }],
@@ -423,8 +421,6 @@ integration('0.3 Anthropic evidence preserves CRLF, UTF-8 writes, repaired JSON 
   let responseWire;
   const f = await fixture(t, 'anthropic-messages', { async respond(_request, res) {
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    // Real HTTP writes split every byte. Network coalescing may combine reads;
-    // this asserts the complete wire behavior, not a fabricated read boundary.
     for (const byte of Buffer.from(responseWire)) {
       if (res.destroyed) return;
       res.write(Buffer.from([byte])); await new Promise(resolve => setImmediate(resolve));
@@ -447,13 +443,10 @@ integration('0.3 the public PiAiAdapter honors model catalog resize bounds with 
   const f = await fixture(t), sdk = join(prefix, 'node_modules/@earendil-works/pi-ai');
   const { PiAiAdapter } = await f.load('dsh-llm-pi-ai');
   const { resolveRetryPolicy } = await f.load('dsh-llm');
-  // The SDK exposes these paths for ESM import, not createRequire resolution.
   const { exports: paths } = JSON.parse(await readFile(join(sdk, 'package.json'), 'utf8'));
   const { createProvider } = await import(pathToFileURL(join(sdk, paths['./models'].import)));
   const { anthropicMessagesApi } = await import(pathToFileURL(join(sdk,
     paths['./api/*'].import.replace('*', 'anthropic-messages.lazy'))));
-  // Catalog metadata enters through the exported adapter constructor. The
-  // settings model schema does not expose arbitrary inputLimits overrides.
   for (const [resize, image, accepted] of [
     [{ maxWidth: 1, maxHeight: 4, maxBytes: 1024 }, jpeg2, false],
     [{ maxWidth: 4, maxHeight: 1, maxBytes: 1024 }, jpeg2, false],
@@ -612,7 +605,6 @@ for (const screenClean of [true, false]) {
     const opaqueChunks = await (screenClean ? ordinary : screen);
     assert.equal(opaqueChunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE');
     assert.equal(opaqueChunks.at(-1).reason.failure[completed], undefined);
-    // Complete the clean request only after the other request consumed its unknown frame.
     parked.get('CLEAN_CONCURRENT').end(opening + frame(stop));
     const cleanChunks = await (screenClean ? screen : ordinary);
     assert.equal(cleanChunks.at(-1).reason.failure.code, 'EMPTY_RESPONSE');

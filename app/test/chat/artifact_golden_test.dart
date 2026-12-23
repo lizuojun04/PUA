@@ -1,7 +1,3 @@
-// Goldens for the artifact cards: a turn's deliverables (collapsed past
-// four, an image with its thumbnail), a turn's generated files, the 「文件」
-// tab section of 对话详情, and the actions sheet.
-
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -55,7 +51,6 @@ final _generated = TurnArtifacts(
   ],
 );
 
-/// A small "trend chart" to stand in for a generated image.
 Future<Uint8List> _chartPng() async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
@@ -71,7 +66,6 @@ Future<Uint8List> _chartPng() async {
   return data!.buffer.asUint8List();
 }
 
-/// `workspaceFiles/read` answered from memory.
 MemoryWorkspace _files() => MemoryWorkspace(files: {'$phoneOutputDir/周会纪要.md': _notes});
 
 const _notes = '''# 周会纪要
@@ -90,7 +84,6 @@ const _notes = '''# 周会纪要
 - [ ] 张三:整理分区域数据
 - [x] 李四:登录重复提交的修复上线''';
 
-/// A rendered PDF page stand-in: a title bar and lines of "text".
 Future<Uint8List> _pagePng(int width) async {
   final height = (width * 842 / 595).round();
   final recorder = ui.PictureRecorder();
@@ -143,7 +136,6 @@ void main() {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      // 对话详情「文件」页签顶上的那一块(自带左右 16)。
                       const SessionArtifactsSection(sessionId: 's1'),
                     ],
                   ),
@@ -272,7 +264,6 @@ void main() {
   }
 }
 
-/// A Host that never answers (a conversion still running).
 class _NeverCarrier extends DshCarrier {
   @override
   String get kind => 'memory';

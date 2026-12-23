@@ -25,9 +25,6 @@ import 'settings_widgets.dart';
   OhosLinuxState.disabled || OhosLinuxState.stopped || OhosLinuxState.unknown => (StatusTone.idle, l10n.linuxStateOff),
 };
 
-/// The engine's refusals to resume the Linux kept from before (an app update
-/// changed its system, an unclean stop, damaged or ambiguous files). Nothing
-/// overwrites that data by itself; 重新安装 Linux is the way out.
 const _retainedRefusals = {
   'ERR_OHOS_LINUX_ASSET_GENERATION',
   'ERR_OHOS_LINUX_RECOVERY_REQUIRED',
@@ -38,7 +35,6 @@ const _retainedRefusals = {
   'ERR_OHOS_LINUX_DIRECTORY_IDENTITY',
 };
 
-/// 「重新安装 Linux？」: what goes, what stays; the confirm key is red.
 Future<bool> confirmLinuxReinstall(BuildContext context) async {
   final l10n = context.l10n;
   final ok = await showAppDialog<bool>(
@@ -63,7 +59,6 @@ Future<bool> confirmLinuxReinstall(BuildContext context) async {
   return ok == true;
 }
 
-/// The row in 设置 · 能力 that opens [LinuxEnvironmentPage] (HarmonyOS only).
 class LinuxEnvironmentTile extends ConsumerWidget {
   const LinuxEnvironmentTile({super.key, this.tint = 0});
   final int tint;
@@ -95,7 +90,6 @@ class _LinuxEnvironmentPageState extends ConsumerState<LinuxEnvironmentPage> {
   @override
   void initState() {
     super.initState();
-    // After the first frame: refreshing marks the provider busy at once.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(ohosLinuxProvider.notifier).refresh());
     });
@@ -109,14 +103,12 @@ class _LinuxEnvironmentPageState extends ConsumerState<LinuxEnvironmentPage> {
     try {
       await ref.read(runtimeBridgeProvider).reopenApp();
     } catch (_) {
-      // The system says no while the app isn't on top, or within 3 s of the last time.
       messenger.showSnackBar(SnackBar(content: Text(failed)));
     }
   }
 
   Future<void> _reinstall() async {
     if (!await confirmLinuxReinstall(context) || !mounted) return;
-    // Everything in Linux is deleted first.
     Feel.thud();
     await _linux.reinstall();
   }
@@ -176,7 +168,6 @@ class _LinuxEnvironmentPageState extends ConsumerState<LinuxEnvironmentPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    // The install you watched finished and Linux came up.
     ref.listen(ohosLinuxProvider.select((v) => v.state), (before, now) {
       if (before == OhosLinuxState.installing && now == OhosLinuxState.enabled) Feel.finished();
     });
@@ -202,7 +193,6 @@ class _LinuxEnvironmentPageState extends ConsumerState<LinuxEnvironmentPage> {
         : code != null
         ? l10n.linuxErrorWithCode(code)
         : null;
-    // A VM started in this app process may hold the data until the app quits.
     final vmHeld = snapshot?.nativeMemoryRelease != null;
     final canReinstall = snapshot != null && !view.busy && !view.moving && !vmHeld &&
         (view.state == OhosLinuxState.disabled || view.state == OhosLinuxState.failed);

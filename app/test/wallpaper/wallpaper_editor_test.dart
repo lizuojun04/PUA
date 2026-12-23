@@ -1,9 +1,3 @@
-// 调整位置: the picture over the whole screen as the screen frames it; dragging moves it and 完成
-// keeps where it is, 复原 centres it again, × leaves the stored framing alone. Its keys are
-// symmetric about the screen. Golden:
-//
-//   flutter test --update-goldens test/wallpaper/wallpaper_editor_test.dart
-
 import 'package:dsh_app/ui/wallpaper/wallpaper_editor_page.dart';
 import 'package:dsh_app/wallpaper/custom_wallpaper.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +27,6 @@ void main() {
 
   testWidgets('drag, 完成: the framing is stored', (tester) async {
     await pump(tester, fixtureWallpaper(brightFixture));
-    // The picture (720 × 1280) covers the 390 × 844 screen with room to the sides.
     await tester.drag(find.byKey(const ValueKey('wallpaper-editor-view')), const Offset(-40, 0));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byKey(const ValueKey('wallpaper-editor-done')));
@@ -85,14 +78,11 @@ void main() {
   });
 }
 
-/// The decode and the prefs are real I/O: until the editor shows its picture or says it can't
-/// (however long a busy machine takes), or has closed.
 Future<void> land(WidgetTester tester) async {
   bool landed() =>
       find.byType(WallpaperEditorPage).evaluate().isEmpty ||
       find.byKey(const ValueKey('wallpaper-editor-view')).evaluate().isNotEmpty ||
       find.text('无法读取这张图片').evaluate().isNotEmpty;
-  // Waiting doesn't move the test clock; the fixed pumps after it do.
   for (var i = 0; i < 8 || (!landed() && i < 400); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pump();

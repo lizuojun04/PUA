@@ -32,22 +32,6 @@ import io.github.ccch1mneyyy.dsh_app.pet.Side
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * The background screen, shown (docs/design/phone-control.md): while a task runs on the
- * background screen and 实时查看后台屏 is on, this small window takes the capsule's place — a live,
- * view-only picture of the background screen in the island's dark frame, what DSH does under it,
- * 暂停 (held a second: 停止) and 回到 PUA. A beam runs round it while DSH works.
- *
- * It rests against the left or right side at a height the person chose (kept across tasks), in
- * one of two sizes: a tap on the picture switches them. The key in the picture's corner minimises
- * it to a ball at the same side and height (the app's icon, the beam round it while DSH works); a
- * tap on the ball brings the window back. Only the person minimises it, never a timer, and each task
- * starts with the picture. While minimised no frames are taken.
- * Dragged, either form follows the finger and settles on the nearer side (or the side it was flung to). Its own TYPE_ACCESSIBILITY_OVERLAY window,
- * never focusable; it keeps the screen on like the capsule (the task stops if the screen goes off).
- *
- * Main thread only. [ControlOverlay] decides when it shows and feeds it frames and the line.
- */
 internal class OverlayScreen(
     private val ctx: Context,
     private val wm: WindowManager,
@@ -63,13 +47,11 @@ internal class OverlayScreen(
     )
 
     interface Actions {
-        /** Any finger came down on the window. */
         fun touched()
         fun pause()
         fun stop()
         fun back()
 
-        /** Minimised or brought back: frames are taken only while the picture shows. */
         fun minimized(min: Boolean)
     }
 
@@ -77,16 +59,12 @@ internal class OverlayScreen(
     private var side = if (prefs.getString(K_SIDE, null) == "left") Side.LEFT else Side.RIGHT
     private var fraction = prefs.getFloat(K_Y, ScreenWindow.CENTRE)
     private var large = prefs.getBoolean(K_LARGE, false)
-    /** Only the person minimises it (最小化), never a timer; each task starts with the picture. */
     private var minimized = false
 
-    /** Shown as the ball: the picture is away and takes no frames. */
     val isMinimized: Boolean get() = minimized
 
-    /** Height ÷ width of the background screen, from its frames. */
     private var aspect = ScreenWindow.DEFAULT_ASPECT
 
-    /** The picture's width now (animates between the two sizes). */
     private var viewW = ctx.dp(if (large) ScreenWindow.LARGE_DP else ScreenWindow.SMALL_DP)
 
     private val pad = ctx.dp(PAD_DP)
@@ -95,7 +73,6 @@ internal class OverlayScreen(
     private val edge = ctx.dp(CapsuleMetrics.EDGE_DP)
     private val ballPx = ctx.dp(OverlayBall.BALL_DP)
 
-    // ---- views -----------------------------------------------------------------------------------
 
     private val image = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.FIT_XY
@@ -110,7 +87,6 @@ internal class OverlayScreen(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** The picture: rounded, view only; a tap switches the size. */
     private val viewport = FrameLayout(ctx).apply {
         setBackgroundColor(c.field)
         clipToOutline = true
@@ -126,7 +102,6 @@ internal class OverlayScreen(
         setOnClickListener { toggleSize() }
     }
 
-    /** 最小化, in the picture's top corner away from the screen's edge: a dark disc over the picture. */
     private val minKey = RoundKey(ctx, MIN_DISC_DP, 13).apply {
         disc = MIN_DISC
         ink = c.ink
@@ -137,7 +112,6 @@ internal class OverlayScreen(
         viewport.addView(it, FrameLayout.LayoutParams(ctx.dp(MIN_KEY_DP), ctx.dp(MIN_KEY_DP), Gravity.TOP or Gravity.END))
     }
 
-    /** The window minimised: a ball with the app's icon, the beam round it while DSH works. */
     private val mini = object : View(ctx) {
         private val painter = SurfacePainter(ctx)
         private val mark = MarkPainter(ctx)
@@ -149,7 +123,6 @@ internal class OverlayScreen(
         var look = MarkLook.RUNNING
             set(v) { if (field != v) { field = v; invalidate() } }
 
-        /** 0–1: the hold-to-stop ring. */
         var hold = 0f
             set(v) { if (field != v) { field = v; invalidate() } }
         private val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -185,7 +158,6 @@ internal class OverlayScreen(
             return super.performAccessibilityAction(action, arguments)
         }
 
-        /** Touches are the window's ([watchDrag]): a tap expands, a hold stops, a drag moves. */
         @android.annotation.SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean = true
 
@@ -271,7 +243,6 @@ internal class OverlayScreen(
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
 
-    /** The island: the frame, its picture and footer, the beam on top. */
     private val surface = object : LinearLayout(ctx) {
         private val painter = SurfacePainter(ctx)
         private val rect = RectF()
@@ -349,9 +320,7 @@ internal class OverlayScreen(
 
     val attached: Boolean get() = root.isAttachedToWindow
 
-    // ---- showing ----------------------------------------------------------------------------------
 
-    /** Adds the window at its place, coming in (fade, 0.92 → 1); false when refused. */
     fun show(title: CharSequence, hidden: Boolean): Boolean {
         if (attached) return true
         params.title = title
@@ -376,7 +345,6 @@ internal class OverlayScreen(
         }
     }
 
-    /** Goes; [animated]: it fades out first. */
     fun remove(animated: Boolean) {
         if (!attached) return
         removing = true
@@ -384,8 +352,6 @@ internal class OverlayScreen(
         sizeAnim?.cancel()
         endHold()
         sub.removeCallbacks(subTick)
-        // A minimise or restore under way must not take the fade over (its end action would never
-        // run and the window would stay): both forms stop, the one showing fades.
         surface.animate().cancel()
         mini.animate().cancel()
         if (!animated || !OverlayMotion.on()) { removeNow(); return }
@@ -404,10 +370,8 @@ internal class OverlayScreen(
         }
     }
 
-    /** Going away: no minimise or restore starts. */
     private var removing = false
 
-    /** What is on screen: the island with its picture, or the ball. */
     private fun face(): View = if (minimized) mini else surface
 
     private fun syncForm() {
@@ -415,10 +379,6 @@ internal class OverlayScreen(
         mini.visibility = if (minimized) View.VISIBLE else View.GONE
     }
 
-    /**
-     * 最小化 / back: the island shrinks toward its side and the ball grows in at the same side and
-     * height (or the other way), the window resized between the two. Only for this task.
-     */
     private fun setMinimized(min: Boolean) {
         if (min == minimized || removing) return
         endHold()
@@ -451,21 +411,17 @@ internal class OverlayScreen(
         }.start()
     }
 
-    /** Not drawn (a screenshot of the main screen, an injected stroke). */
     fun setHidden(hidden: Boolean) {
         root.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
     }
 
-    /** A rotation or a new display size. */
     fun relayout() {
         if (!attached) return
         fit()
         update()
     }
 
-    // ---- content ----------------------------------------------------------------------------------
 
-    /** The line under the picture, its second line and the keys, as the capsule shows them. */
     fun render(s: CapsuleState) {
         val old = state
         state = s
@@ -499,7 +455,6 @@ internal class OverlayScreen(
         minKey.visibility = if (s.stopped) View.GONE else View.VISIBLE
     }
 
-    /** A frame of the background screen, or what to say in its place (waiting, protected…). */
     fun showFrame(bitmap: Bitmap?, text: String?) {
         image.setImageBitmap(bitmap)
         image.visibility = if (bitmap == null) View.GONE else View.VISIBLE
@@ -540,11 +495,9 @@ internal class OverlayScreen(
         })
     }
 
-    // ---- size and place ---------------------------------------------------------------------------
 
     private fun viewH(): Int {
         val a = area()
-        // Never taller than the safe area leaves room for (the footer and a gap each side).
         val max = a.screenH - a.top - a.bottom - footerH - 2 * frame - 2 * pad - 2 * edge
         return ScreenWindow.viewHeight(viewW, aspect, max.coerceAtLeast(ctx.dp(80)))
     }
@@ -558,14 +511,12 @@ internal class OverlayScreen(
         footer.requestLayout()
     }
 
-    /** 最小化 in the picture's top corner toward the screen's middle (away from the edge it rests on). */
     private fun placeMinKey() {
         val lp = minKey.layoutParams as FrameLayout.LayoutParams
         val g = Gravity.TOP or (if (side == Side.RIGHT) Gravity.START else Gravity.END)
         if (lp.gravity != g) { lp.gravity = g; minKey.layoutParams = lp }
     }
 
-    /** Size and place from [side], [fraction] and the picture's size (or the ball's, minimised). */
     private fun fit() {
         resizeViewport()
         val w = if (minimized) ballPx + 2 * pad else surfaceW() + 2 * pad
@@ -580,7 +531,6 @@ internal class OverlayScreen(
 
     private var sizeAnim: ValueAnimator? = null
 
-    /** 大 ↔ 小, from the side it rests on, its centre height kept. */
     private fun toggleSize() {
         large = !large
         prefs.edit().putBoolean(K_LARGE, large).apply()
@@ -604,7 +554,6 @@ internal class OverlayScreen(
         try { if (attached) wm.updateViewLayout(root, params) } catch (e: Exception) { Log.w(TAG, "screen window update failed", e) }
     }
 
-    // ---- dragging -----------------------------------------------------------------------------------
 
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private var downX = 0f
@@ -616,7 +565,6 @@ internal class OverlayScreen(
     private var tracker: VelocityTracker? = null
     private var glide: ValueAnimator? = null
 
-    /** The ball held: the ring fills and the task stops, as on the capsule's ball. */
     private val hold = HoldToStop()
     private var onBall = false
 
@@ -639,7 +587,6 @@ internal class OverlayScreen(
         if (hold.state != HoldToStop.State.FIRED) mini.hold = 0f
     }
 
-    /** Watches every event; true once it is a drag (the root takes the gesture over from the keys and the picture). */
     private fun watchDrag(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -648,7 +595,6 @@ internal class OverlayScreen(
                 startX = params.x
                 startY = params.y
                 dragging = false
-                // 暂停 is a hold too: a finger on it never drags.
                 dragFrom = !on(pause, e) && !on(back, e) && !on(minKey, e)
                 onBall = minimized && on(mini, e)
                 if (onBall) {
@@ -695,7 +641,6 @@ internal class OverlayScreen(
                         endHold()
                         when (release) {
                             HoldToStop.Release.TAP -> if (!dragging) mini.performClick()
-                            // Let go just as the second closed, before the ring's last frame.
                             HoldToStop.Release.STOP -> {
                                 mini.hold = 1f
                                 mini.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -718,7 +663,6 @@ internal class OverlayScreen(
         return dragging
     }
 
-    /** Let go: to the nearer side (or the flung one), at the height it was dropped, both kept. */
     private fun settle(velocityX: Float) {
         val a = area()
         side = ScreenWindow.sideFor(params.x, params.width, a.screenW, velocityX)
@@ -765,14 +709,11 @@ internal class OverlayScreen(
         private const val K_Y = "screenY"
         private const val K_LARGE = "screenLarge"
 
-        /** Room round the island for its shadow, inside the window. */
         const val PAD_DP = 12
 
-        /** 暂停 and 回到 PUA under the picture: 40 dp to touch, a 30 dp disc. */
         const val KEY_DP = 40
         const val KEY_DISC_DP = 30
 
-        /** 最小化 on the picture: 32 dp to touch, a 24 dp disc dark enough to read over any picture. */
         const val MIN_KEY_DP = 32
         const val MIN_DISC_DP = 24
         const val MIN_DISC = 0x8C000000.toInt()

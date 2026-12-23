@@ -43,8 +43,6 @@ test('Linux staged attachments retain hard-link identity after stage removal', a
   await assert.rejects(stat(source), { code: 'ENOENT' });
 });
 
-// Inject the device's denied ancestor open in the real patched upload path.
-// This is deterministic even when the Linux test runner has root DAC privileges.
 for (const mode of ['openharmony', 'unmatched-home', 'linux']) {
   test(`${mode} attachment upload respects only its own durable boundary`, async t => {
     const outside = join(directory, 'system-parent');
@@ -64,8 +62,6 @@ for (const mode of ['openharmony', 'unmatched-home', 'linux']) {
       else delete globalThis[key];
     });
     if (mode !== 'linux') Object.defineProperty(process, 'platform', { value: 'openharmony' });
-    // This seam represents the preload authority; publication-startup.py checks
-    // the actual preload's admission, exact matching and environment snapshot.
     globalThis[key] = {
       protocolVersion: 1,
       attachmentHomeBoundary: path => path === durableHome ? boundary : undefined,
@@ -93,15 +89,12 @@ for (const mode of ['openharmony', 'unmatched-home', 'linux']) {
     syncBuiltinESMExports();
     const content = Buffer.from('first attachment content');
     const save = () => attachment.saveFileStreamVerbatim(attachmentRoot, { data: [content], name: 'sample.txt' });
-    // 0.3 establishes the durable home before the staging writer's error wrapper.
     await assert.rejects(save(), error => error === (mode === 'openharmony' ? insideError : outsideError));
     await assert.rejects(stat(join(home, 'attachments')), { code: 'ENOENT' });
     if (mode !== 'openharmony') {
       assert.equal(opened.at(-1), outside);
       return;
     }
-    // A genuine sandbox I/O error must not mark the directory as durable or
-    // acknowledge a reference; a later successful barrier can retry the save.
     failPrivateSync = false;
     const ref = await save();
     assert.equal(ref.attachmentId, 'sha256:' + hash(content));
@@ -111,8 +104,6 @@ for (const mode of ['openharmony', 'unmatched-home', 'linux']) {
   });
 }
 
-// Off OpenHarmony a refused link takes the common chain's rename under the
-// migration lease (jsonl-migration-link-fallback.diff); it is never a copy.
 for (const platform of ['linux', 'android']) {
   test(`${platform} migration never converts EACCES into a copy`, async () => {
     const failure = Object.assign(new Error('link denied'), { code: 'EACCES' });

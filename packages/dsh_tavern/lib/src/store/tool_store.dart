@@ -182,8 +182,6 @@ final class StoredToolCleanupFacts {
   final bool auditOnly;
   final String? mismatchReason;
 
-  /// Current visible rows at the original ids, including a different winner.
-  /// These observations never establish ownership or this turn's adoption.
   final TavernMessage? visibleUser;
   final TavernMessage? visibleReply;
   final TavernToolContextAnchor currentContextAnchor;
@@ -865,7 +863,6 @@ extension ToolStore on ChatStore {
     });
   }
 
-  /// One statement lists identities without decoding request/inspection data.
   List<TavernToolTurnSummary> recentToolTurns(String chatId, {int limit = 20}) {
     _ensureOpen();
     if (limit < 0) throw ArgumentError.value(limit, 'limit', 'Must be non-negative.');
@@ -1710,8 +1707,6 @@ extension ToolStore on ChatStore {
     }, onCommitted);
   }
 
-  /// Registered SPreset actions share request identity and durable intent.
-  /// Native roll/remember authorization remains separate and unchanged.
   TavernToolReceipt prepareSPresetToolReceipt(
     StoredToolTurnOwner owner, {
     required StoredModelToolCall call,
@@ -2145,7 +2140,6 @@ extension ToolStore on ChatStore {
 
   TavernToolContextAnchor contextAnchor(String chatId) {
     _ensureOpen();
-    // A selected legacy BLOB was decoded and bound as TEXT for the node lookup.
     final rows = _db.select(
       '''SELECT char(1) || c.current_leaf_id AS id, c.tree_revision, n.seq, n.source_epoch, n.content_version
       FROM chats c LEFT JOIN nodes n
@@ -2917,8 +2911,6 @@ CREATE TRIGGER nodes_tool_physical_delete AFTER DELETE ON nodes BEGIN
 END;
 ''';
 
-// Rebuild only the request table; ChatStore disables FK enforcement outside
-// the migration transaction and checks every reference before commit.
 const _spresetToolSchema = r'''
 ALTER TABLE tool_turns ADD COLUMN request_budget INTEGER DEFAULT 4
   CHECK(request_budget IS NULL OR (typeof(request_budget) = 'integer' AND request_budget >= 1));

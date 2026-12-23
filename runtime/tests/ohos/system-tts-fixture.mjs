@@ -1,4 +1,3 @@
-// Actual EntryAbility, companion TTS plugin and playback lane; HMS/Flutter/audio are boundaries.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -97,7 +96,6 @@ export function systemTtsFixture(options = {}) {
       module, exports: module.exports, Map, Set, WeakSet, Promise, Error, ArrayBuffer, Uint8Array, setTimeout, clearTimeout,
       require(name) {
         if (name === '@ohos/flutter_ohos') return { MethodChannel, FlutterAbility };
-        // The call owner is real, but these TTS cases must never start capture.
         if (['@ohos.multimedia.audio', '@ohos.systemDateTime', '@ohos.window', '@ohos.abilityAccessCtrl',
           '@ohos.app.ability.wantAgent', '@ohos.resourceschedule.backgroundTaskManager'].includes(name)) {
           return { default: {} };

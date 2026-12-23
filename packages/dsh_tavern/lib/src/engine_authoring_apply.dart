@@ -50,8 +50,6 @@ extension _AuthoringAdoptions on TavernEngine {
       (value) => _authoringTarget(value['target']! as Map<String, Object?>).physicalResourceId == physicalResourceId,
     );
     final before = AuthoringResourceSnapshot.fromJson(saved);
-    // Equal JSON is a deliberate no-effect request. Keep the saved actual
-    // text, including its BOM and formatting, until the writer has passed CAS.
     final text = _stateJsonEqual(source.base, candidate) ? before.rawText! : jsonEncode(candidate);
     return _adoptAuthoringText(
       source.target,
@@ -119,8 +117,6 @@ extension _AuthoringAdoptions on TavernEngine {
         (target.kind == TavernAuthoringTargetKind.character && current.identityText != historical.identityText)) {
       _authoringAuthorityConflict(physicalResourceId);
     }
-    // Only JSON is restored. The expected before binds the current identity;
-    // the actual writer retains it and verifies the current media is available.
     return _adoptAuthoringText(
       target,
       historical.rawText!,

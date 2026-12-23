@@ -1,5 +1,3 @@
-// Real rc.1 WebServer, Connection, Peer, Cordis and WebSocket. The credential
-// verifier is controlled; no SSH server or remote bootstrap is modeled here.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { once } from 'node:events';
@@ -166,7 +164,7 @@ test('execution host channel refuses missing credentials, guests and disabled lo
 let externalAddress;
 try {
   externalAddress = Object.values(networkInterfaces()).flat().find(item => item && !item.internal && item.family === 'IPv4')?.address;
-} catch { /* Some test sandboxes do not expose network interfaces. */ }
+} catch {  }
 test('an authenticated non-loopback socket cannot become the App transport', {
   ...options, skip: options.skip || (!externalAddress && 'No non-loopback local address'),
 }, async t => {

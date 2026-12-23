@@ -1,6 +1,3 @@
-/* Self-generated 6x4 RGB PNG: filter 0 rows; pixel=(31*x,61*y,17*(x+y)).
- * zlib-compressed IDAT; second container adds TIFF Orientation=6.
- * No borrowed image or third-party implementation. */
 #include "image-ndk-host.h"
 
 const uint8_t image_ndk_rgb_png[] = {
@@ -36,4 +33,3 @@ const uint8_t image_ndk_exif6_png[] = {
   0x60, 0x82,
 };
 const size_t image_ndk_exif6_png_size = sizeof(image_ndk_exif6_png);
-

@@ -10,7 +10,6 @@ import '../../state/phone_skill_use.dart';
 import '../../state/phone_state.dart';
 import '../common/app_dialog.dart';
 
-/// Returns a reviewed choice; the caller must keep its source through actual send.
 Future<PreparedPhoneSkill?> preparePhoneSkillUse(BuildContext context, {
   required String skillId, required String sessionId,
 }) async {

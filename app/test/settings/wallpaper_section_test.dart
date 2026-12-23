@@ -1,10 +1,3 @@
-// 设置 › 主题 › 壁纸: the two phones are measured (a symmetric pair on the page's picker grid,
-// column for column with the launch screen's), the rows and sliders sit 16 from the card on both
-// sides, choosing / switching / sliding work through the stored state, a refused file says why,
-// and the card is drawn light and dark with and without a picture. Goldens:
-//
-//   flutter test --update-goldens test/settings/wallpaper_section_test.dart
-
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -51,7 +44,6 @@ class _Launcher extends LauncherIconChannel {
   Future<AppIconState?> state() async => const AppIconState(current: AppIcon.mist);
 }
 
-/// The launch screen's card over the wallpaper's, as on the appearance page.
 Widget _page() => Scaffold(
   body: SafeArea(
     child: ListView(
@@ -127,7 +119,6 @@ void main() {
       expect(a.width / a.height, moreOrLessEquals(390 / 844, epsilon: 0.002));
       expect(tester.getCenter(find.text('默认').last).dx, moreOrLessEquals(a.center.dx, epsilon: 0.01));
       expect(tester.getCenter(find.text('自定义').last).dx, moreOrLessEquals(b.center.dx, epsilon: 0.01));
-      // Column for column with the launch screen's phones in the card above.
       final la = screenOf(tester, 'launch-default');
       final lb = screenOf(tester, 'launch-custom');
       for (final (x, y) in [(a.left, la.left), (a.right, la.right), (b.left, lb.left), (b.right, lb.right)]) {
@@ -150,7 +141,6 @@ void main() {
         expect(card.right - value.right, moreOrLessEquals(16, epsilon: 0.01), reason: key);
         expect(title.center.dy, moreOrLessEquals(value.center.dy, epsilon: 0.6), reason: key);
       }
-      // The plain rows' titles on the same line as the sliders' titles.
       final frameTitle = tester.getRect(find.text('调整位置'));
       expect(frameTitle.left - card.left, moreOrLessEquals(16, epsilon: 0.01));
     });
@@ -200,7 +190,6 @@ void main() {
       expect(selected(tester, 'wallpaper-default'), isTrue);
       expect(find.text('调整位置'), findsNothing);
       expect((await CustomWallpaper.load())!.on, isFalse);
-      // Back: no picker, the same picture.
       await tester.tap(find.byKey(const ValueKey('wallpaper-custom')));
       await settle(tester);
       expect(import.picks, 0);
@@ -340,7 +329,6 @@ void main() {
       expect(find.descendant(of: customPhone, matching: find.byType(BackdropClipView)), findsOneWidget);
       expect(find.descendant(of: customPhone, matching: find.byType(Texture)), findsOneWidget);
 
-      // Pause playback and check full-screen preview explains why it stays on the first frame.
       await flip(tester, 'wallpaper-play');
       expect(find.descendant(of: customPhone, matching: find.byType(BackdropClipView)), findsNothing);
       await tester.tap(find.byKey(const ValueKey('wallpaper-preview')));
@@ -376,8 +364,6 @@ void main() {
   });
 }
 
-/// Real I/O (prefs, the bake) lands a frame at a time; with a picture stored, until its phone
-/// shows the bake or says it can't be read (however long a busy machine takes).
 Future<void> settle(WidgetTester tester) async {
   bool baked() {
     final custom = find.byKey(const ValueKey('wallpaper-custom'));
@@ -387,7 +373,6 @@ Future<void> settle(WidgetTester tester) async {
         find.descendant(of: custom, matching: find.byIcon(AppIcons.addImage)).evaluate().isNotEmpty;
   }
 
-  // Waiting doesn't move the test clock; the fixed pumps after it do.
   for (var i = 0; i < 10 || (!baked() && i < 400); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
     await tester.pump();

@@ -95,7 +95,6 @@ class ReporterTests(unittest.TestCase):
         self.assertEqual(report.check('good')[0], 'NOT_RUN')
         self.assertEqual(replay.aggregate(['NOT_RUN', 'FAIL']), 'FAIL')
 
-        # Independent Dart processes reuse IDs; only the outer batch owns them.
         guard = 'offline guard'
         plan = {'type': 'replayBatchPlan', 'version': 1, 'suite': 'sdk', 'guards': [guard],
                 'batches': [{'id': 1, 'names': ['bad']}, {'id': 2, 'names': ['good']}]}
@@ -128,8 +127,6 @@ class ReporterTests(unittest.TestCase):
             {'suite': 'sdk', 'test_name': name, 'status': complete.check(name)[0]}
             for name in ('bad', 'good', guard, guard)]}]), {'PASS': 3})
 
-        # Both assigned cases passed, but the first child also ran a case
-        # owned by the second. The mixed archive cannot certify either case.
         mixed_events = [start(1, guard), end(1), start(2, 'bad'), end(2),
                         start(3, 'good'), end(3), {'type': 'done', 'success': True}]
         mixed = {**first, 'report_base64': replay.base64.b64encode(encoded(mixed_events)).decode('ascii')}
@@ -195,8 +192,6 @@ class ReporterTests(unittest.TestCase):
             self.assertFalse(old.exists())
             self.assertEqual(replay.Report(old).check('product')[0], 'NOT_RUN')
 
-        # Exercise the Windows boundary directly without changing os.name for
-        # pathlib or the other eleven original test bodies.
         executable = r'C:\Tools (50%)\中文!\flutter.bat'
         comspec = r'C:\Windows (system)\cmd.exe'
         expression = r'^(?:中文|%literal%|a (b)|!|😀|\^\$)$'
@@ -447,8 +442,6 @@ class ReporterTests(unittest.TestCase):
             self.assertEqual(inputs['report_sha256'], {'engine.xml': sha256(raw).hexdigest()})
             self.assertEqual((imported / 'engine.xml').read_bytes(), raw)
 
-            # A source file changing after parsing must not change the published
-            # evidence. This also exercises collecting directly over its input.
             checked = False
             check = replay.EngineReport.check
 
@@ -486,8 +479,6 @@ class ReporterTests(unittest.TestCase):
                 self.assertIn(issue, diagnostic['fixture_issue'])
                 self.assertEqual(evidence_bytes(), saved)
 
-            # Neither HEAD nor the fixture catalog changes when a tracked
-            # production file, or an untracked production import, changes.
             production = Path(folder) / 'app/lib/companion_memory_rules.dart'
             before = production.read_bytes()
             extra = production.with_name('new_source.dart')
@@ -549,8 +540,6 @@ class ReporterTests(unittest.TestCase):
 
             hidden_index_change('--assume-unchanged', '--no-assume-unchanged')
             hidden_index_change('--skip-worktree', '--no-skip-worktree')
-            # Restoring the tested checkout still permits recollecting the
-            # original failed child; rejection did not consume its completion.
             restored = subprocess.run([*command, '--reports', str(original), '--output', str(original)],
                                       capture_output=True, text=True, check=False)
             self.assertEqual(restored.returncode, 1, restored.stderr)
@@ -595,7 +584,6 @@ class ReporterTests(unittest.TestCase):
             self.assertFalse((output / 'results.jsonl').exists())
             self.assertEqual((output / 'run-inputs.json').read_bytes(), pending_bytes)
             self.assertEqual((output / 'engine.xml').read_bytes(), partial_bytes)
-            # Only a new real child execution can create a new complete record.
             rerun = subprocess.run([*command, '--output', str(output)], capture_output=True, text=True, check=False)
             self.assertEqual(rerun.returncode, 0, rerun.stderr)
             repaired = json.loads((output / 'run-inputs.json').read_text())

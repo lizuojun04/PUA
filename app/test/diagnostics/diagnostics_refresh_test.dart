@@ -146,8 +146,6 @@ DiagnosticsSnapshot _snapshot(String connection) => DiagnosticsSnapshot(
 );
 
 Future<void> _flush(WidgetTester tester) async {
-  // Riverpod schedules dependency refreshes on zero-delay timers. Advance
-  // those as well as the Future microtasks without advancing wall time.
   await tester.pump(Duration.zero);
   await tester.pump(Duration.zero);
 }
@@ -166,8 +164,6 @@ void main() {
       (call) async {
         if (call.method != 'publishDiagnostics') return null;
         final arguments = call.arguments as Map<Object?, Object?>;
-        // Automatic calls run inside pump's async guard. The messenger converts
-        // ordinary expect's guard error into PlatformException, hiding the write.
         final markdown = arguments['markdown'] as String;
         final manual = arguments['manual'];
         expectSync(manual, isA<bool>(), reason: 'the channel flag must be a fixed Boolean, not a filename');

@@ -1,5 +1,3 @@
-// Full published services own adapter preparation and request serialization.
-// The caller supplies a numeric loopback HTTP peer; no source slices or Agent.
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 

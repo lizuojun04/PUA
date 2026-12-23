@@ -48,7 +48,6 @@ void main() {
         throwsA(_code('WORKSPACE_UPLOAD_UNSUPPORTED')),
       );
       expect(f.rpc.calls, isEmpty);
-      // Receipt dispatch is independent of the negotiated workspace protocol.
       expect(f.carrier.allowsEndpoint('fileUploads/upload'), isTrue);
     });
 
@@ -107,7 +106,6 @@ void main() {
         await f.connect();
         final client = DshClient.withCarrier(f.carrier);
         addTearDown(client.close);
-        // Before any receipt, old Hosts with transfer use the workspace route.
         expect(await client.tryStagePromptFile('s1', _LengthOnlyBytes(directRemoteCallBytes), name: 'large.bin'), isNull);
         expect(f.rpc.calls, isEmpty);
         f.rpc.handler = (_, _) => {
@@ -508,7 +506,6 @@ void main() {
     expect(writes, 3);
     expect(host.rpcMethods.where((m) => m == 'harness.remote.transfer.commit'), hasLength(1));
     expect(host.rpcMethods, isNot(contains('workspace.upload.open')));
-    // Keep the relay alive until the asynchronous transfer.close reply arrives.
     await client.remoteCarrier!.session!.rpc.call('harness.transport.describe', const {});
   });
 
@@ -656,7 +653,6 @@ class _UploadRpc implements RemoteRpcClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-// Oversize rejection must inspect only the length, not allocate/read file data.
 class _LengthOnlyBytes extends ListBase<int> {
   _LengthOnlyBytes(this.length);
 

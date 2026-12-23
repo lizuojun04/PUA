@@ -5,9 +5,6 @@ import 'dart:typed_data';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:test/test.dart';
 
-// Offline recovery draft. Not compiled or run. Check the new trace keys
-// against the final engine before materialising this file in the repository.
-// The counter measures UTF-16 content units, not billable model tokens.
 void main() {
   late Directory directory;
   late TavernEngine engine;
@@ -53,8 +50,6 @@ void main() {
     expect(live, isNotNull);
     expect(stored, isNotNull);
     final liveTrace = _map(live!.toJson()['worldInfo']);
-    // This equality checks the old inspection serializer as well as the
-    // immutable, persisted turn DTO. It must include preparedEffects.
     expect(stored!.worldInfo, liveTrace);
     return _map(stored.worldInfo);
   }
@@ -128,8 +123,6 @@ void main() {
       expect(engine.variables(chatId).containsKey('ui'), isFalse);
 
       if (!retained) {
-        // The discarded entry did not acquire sticky admission. Removing H
-        // from the actual greeting makes the next scan miss it completely.
         await engine.edit(chatId, greetingId, 'NO');
         _done(await engine.send(chatId, '').toList());
         final nextTrace = await matchingTrace(chatId);
@@ -153,8 +146,6 @@ void main() {
   }
 
   test('optional and required entries both disable main but only retained content acquires a timer', () async {
-    // Actual prompt capacity is 12. H6 + required RR fits; adding optional
-    // WWWWWW1 does not. WI's separate scan budget is large enough for both.
     final chatId = await fixture(12, [
       _entry(1, '@@ignore_on_max_context\n@@disable_ui_prompt system_prompt\nWWWWWW{{incvar::seen}}', order: 200),
       _entry(2, '@@disable_ui_prompt system_prompt\nRR', order: 100),
@@ -176,7 +167,6 @@ void main() {
     const expectedAdmissions = <String, Object?>{
       '5687523751103075': {'matches': 1, 'lastMessageCount': 1},
     };
-    // The dropped uid 1 has hash 4504743785712552 and must not be admitted.
     expect(await admissions(chatId), expectedAdmissions);
     expect(_map((await timers(chatId))['sticky']).keys, ['$_bookId.2']);
     expect(live.prompt.excluded.where((item) => item.reason == 'v3-ignore-on-max-context'), isNotEmpty);
@@ -191,9 +181,6 @@ void main() {
   });
 
   test('outlet role and optional-trim decorators remain unapplied without changing the host prompt', () async {
-    // HOST=OUTLET is 11 content units and is mandatory. With capacity 13,
-    // the six-unit history is dropped; the outlet is not a standalone
-    // optional/user message and must not acquire a fake trim exclusion.
     final chatId = await fixture(13, [
       _entry(1, '@@role user\n@@ignore_on_max_context\nOUTLET', position: 7, outlet: 'slot'),
     ], main: 'HOST={{outlet::slot}}');

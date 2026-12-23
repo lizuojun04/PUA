@@ -7,7 +7,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeWait
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real task ownership, with memory-only device results and no Android class dependency. */
 class PhoneRecentObservationsTest {
     private class Driver(override val screen: PhoneScreen = PhoneScreen.MAIN) : PhoneDriver {
         var observationId = "s1"
@@ -100,7 +99,7 @@ class PhoneRecentObservationsTest {
             assertNotNull(bound.nativeReference(first) { true })
             for (number in 2..3) {
                 physical.observationId = "${screen.prefix}$number"
-                bound.observe(false, false) // Capturing is not evidence that this screen reached the model.
+                bound.observe(false, false)
             }
             assertNotNull("private reads must not evict the caller's returned screen", bound.nativeReference(first) { true })
             assertNotNull(bound.target(first, 1))
@@ -159,12 +158,11 @@ class PhoneRecentObservationsTest {
             physical.observationId = first; bound.observeReturned(false, false)
             val privateWait = RuntimeWait({ 1000 })
             bound.withRuntimeWait(privateWait) {
-                // Core obtains fresh wrappers while executing the same owned driver invocation.
                 val alias = ledger.bind(physical, owner)
                 physical.observationId = second; physical.runtime = runtimeFrame(second)
                 alias.observe(false, false)
-                assertNotNull(alias.runtimeFrame(second)) // Local condition evidence is still available.
-                assertNull(alias.target(second, 1)) // A wait scope alone grants no private action id.
+                assertNotNull(alias.runtimeFrame(second))
+                assertNull(alias.target(second, 1))
                 assertNull(alias.nativeReference(second) { true })
                 assertNull(alias.returnedObservationContext(second))
                 alias.withRuntimeWait(privateWait.copy(allowPrivateTargets = true)) {
@@ -174,7 +172,6 @@ class PhoneRecentObservationsTest {
                     assertNull(alias.returnedObservationContext(second))
                 }
                 physical.observationId = third; physical.runtime = runtimeFrame(third)
-                // A nested wait also supplies no evidence of model delivery.
                 alias.withRuntimeWait(RuntimeWait({ 1000 })) { alias.observe(false, false) }
             }
             assertNotNull(bound.nativeReference(first) { true })
@@ -182,9 +179,9 @@ class PhoneRecentObservationsTest {
             assertFalse(bound.perform(PhoneAction.TapXY(third, 1, 1)).ok)
             assertTrue(bound.prepareFocusInput(third) is Either.Left)
             assertEquals(0, physical.focusPreparations)
-            assertFalse(bound.commitReturnedObservation(second)) // Never promote an earlier private id.
+            assertFalse(bound.commitReturnedObservation(second))
             assertTrue(bound.commitReturnedObservation(third))
-            assertTrue(bound.commitReturnedObservation(third)) // Same-id publication is idempotent.
+            assertTrue(bound.commitReturnedObservation(third))
             assertNotNull(bound.nativeReference(first) { true }); assertNotNull(bound.nativeReference(third) { true })
             assertNull(bound.target(second, 1)); assertFalse(bound.perform(PhoneAction.Tap(second, 1)).ok)
             physical.observationId = "${screen.prefix}4"
@@ -233,7 +230,7 @@ class PhoneRecentObservationsTest {
             bound.observeReturned(false, false)
             physical.observationId = second
             bound.observeReturned(false, false)
-            bound.observeReturned(false, false) // Re-publishing one id does not evict the previous observation.
+            bound.observeReturned(false, false)
             assertNotNull(bound.target(first, 1))
             assertTrue(bound.resolveTarget(first, 1) is Either.Right)
             assertSame(physical.runtime, bound.runtimeFrame(first))
@@ -387,7 +384,7 @@ class PhoneRecentObservationsTest {
         physical.observationId = "s3"; bound.observeReturned(false, false)
         assertNull(bound.target("s1", 1))
         assertNull(bound.nativeReference("s1") { true })
-        val dispatch = ledger.bind(physical, original) // Core obtains a fresh wrapper around the same raw driver.
+        val dispatch = ledger.bind(physical, original)
         dispatch.withRuntimeWait(RuntimeWait({ 100 }, nativeReference = reference)) {
             assertNotNull(dispatch.target("s1", 1))
             assertTrue(dispatch.perform(PhoneAction.Tap("s1", 1)).ok)
@@ -471,7 +468,7 @@ class PhoneRecentObservationsTest {
         bound.observeReturned(false, false)
         val reference = checkNotNull(bound.nativeReference("s1") { true })
         bound.forgetObservations()
-        bound.observeReturned(false, false) // Even the same public id belongs to a new revocation context.
+        bound.observeReturned(false, false)
         assertNotNull(bound.target("s1", 1))
         assertThrows(InterruptedException::class.java) {
             bound.withRuntimeWait(RuntimeWait({ 100 }, nativeReference = reference)) { fail("revoked reference revived") }

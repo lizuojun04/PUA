@@ -1,9 +1,3 @@
-// Lets the agents of a host in another process ask DSH on this machine. Their stdio MCP
-// server (dsh-ask-mcp.js, one tool: ask_dsh) finds this loopback endpoint through ask.json
-// and forwards each call, which runs one turn of an ordinary DSH session and answers with
-// DSH's reply; anything it needs approved is approved in PUA, under the host's default
-// preset and policy. Calls with the same key keep talking to the same DSH session unless
-// they name one. The bridge's own sessions talk to DSH as a peer instead (peers.js).
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -17,19 +11,12 @@ const MAX_BODY = 256 * 1024;
 
 const failure = (code, message) => Object.assign(new Error(message), { code });
 
-/**
- * Runs one DSH turn and returns its final reply; with no prompt it only waits on `sessionId`.
- * `reason` is the wait's (`idle`, `input-required`), `failed` when the turn ended in an error, or
- * `still-running` when `maxWaitMs` ran out first: DSH keeps going, and a call with `pending` (the
- * unfinished question `onPending` reported) picks up where this one left off.
- */
 export async function askDsh(controller, { prompt, sessionId, cwd }, signal, { maxWaitMs = ASK_TIMEOUT_MS, pending, onPending } = {}) {
   const deadline = performance.now() + maxWaitMs;
   const id = sessionId ?? (await controller.create({ cwd })).sessionId;
   let requestId = prompt ? undefined : pending?.requestId;
   try {
     const state = await controller.state({ sessionId: id }, signal);
-    // A reply is only ours if nothing else is running or waiting in the session.
     if (prompt && (state.running || state.queue?.length || state.pendingInput?.length)) {
       throw failure('dsh-session-busy', 'DSH is still busy in this session; call again with an empty prompt to wait for it.');
     }
@@ -46,7 +33,6 @@ export async function askDsh(controller, { prompt, sessionId, cwd }, signal, { m
       const text = (message?.content ?? []).filter(part => part.type === 'text').map(part => part.text).join('');
       if (reason === 'idle' && requestId) {
         const ended = await turnEnd(controller, id, cursor, cut.cursor, signal);
-        // The queued prompt has not started a turn yet.
         if (ended === undefined) {
           await delay(Math.min(250, Math.max(0, deadline - performance.now())), undefined, { signal });
           continue;
@@ -56,7 +42,6 @@ export async function askDsh(controller, { prompt, sessionId, cwd }, signal, { m
       return { sessionId: id, reason, text };
     }
   } catch (error) {
-    // The asking agent gave up: withdraw its prompt while still queued, else stop its turn.
     if (signal.aborted && requestId) await withdraw(controller, id, requestId).catch(() => {});
     throw error;
   }
@@ -69,19 +54,17 @@ async function withdraw(controller, sessionId, requestId) {
   else await controller.cancel({ sessionId });
 }
 
-/** The reason of the last turn that ended after `cursor`, up to the wait's cut. */
 async function turnEnd(controller, sessionId, cursor, throughSeq, signal) {
   const page = await controller.events({ address: { kind: 'session', sessionId }, throughSeq }, signal);
   return page.records.map(record => record.event).findLast(event => event.type === 'turn/end' && event.seq > cursor)?.data.reason;
 }
 
-/** The loopback endpoint, published for agent hosts elsewhere. */
 export function createDshAsk(getController, { maxWaitMs = ASK_TIMEOUT_MS } = {}) {
   const token = randomBytes(24).toString('hex');
   const server = createServer((req, res) => void handle(req, res));
-  const sessions = new Map(); // MCP key -> the DSH session it talks to
-  const pending = new Map(); // MCP key -> unfinished { sessionId, cursor, requestId }
-  const queues = new Map(); // MCP key -> its calls, one after another
+  const sessions = new Map();
+  const pending = new Map();
+  const queues = new Map();
   let listening, published, closing;
 
   const listen = () => {
@@ -145,7 +128,6 @@ export function createDshAsk(getController, { maxWaitMs = ASK_TIMEOUT_MS } = {})
   }
 
   return {
-    /** Writes `{url,token}` to `$DSH_HOME/pua/ask.json` (0600) for agent hosts in other processes. */
     publish() {
       return published ??= (async () => {
         const file = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'pua', 'ask.json');
@@ -166,7 +148,6 @@ export function createDshAsk(getController, { maxWaitMs = ASK_TIMEOUT_MS } = {})
         await listening?.catch(() => {});
         await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
         const own = await published?.catch(() => {});
-        // Another DSH process may have published its own endpoint since.
         if (own && await readFile(own.file, 'utf8').catch(() => '') === own.body) await unlink(own.file).catch(() => {});
       })();
     },

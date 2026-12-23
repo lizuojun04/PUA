@@ -84,19 +84,13 @@ async def scenario_run(scenario, args):
         await asyncio.wait_for(ready.wait(), 15)
         info = await dart.request("info")
         goal = info["goal"]
-        # The real task API has no screen argument. Establish the background
-        # observation through its public tool, and account for that main request.
         if scenario in ("background-read", "background-collect-one"):
             await mcp("screen", {"background": True, "image": False})
         await mcp("task", {"goal": goal})
-        # Only the original explicit recovery operations may follow a handoff.
-        # A failed or uncertain write is never replayed by this controller.
         for _ in range(4):
             try:
                 next_step = await native.request("next")
             except Exception as error:
-                # Preserve the real task result and both peers' measurements
-                # even when the main model cannot resolve a later fallback.
                 report["controller_error"] = f"{type(error).__name__}: {error}"
                 break
             if next_step is None:
@@ -176,7 +170,6 @@ async def main():
         parser.error("Model delays must be nonnegative")
     if args.native_classpath is not None:
         args.native_classpath = args.native_classpath.resolve()
-    # Validate the metadata before starting either peer.
     native_command(args)
     scenarios = args.scenario
     if args.baseline:

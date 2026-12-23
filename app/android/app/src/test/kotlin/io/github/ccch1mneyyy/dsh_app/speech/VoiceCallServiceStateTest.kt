@@ -16,7 +16,6 @@ class VoiceCallServiceStateTest {
         assertEquals("Weekend chat", state.title)
         assertEquals(1_000L, state.startedAtMs)
 
-        // Second start while pending updates metadata without dispatching a duplicate startForegroundService.
         assertFalse(state.beginStart("Updated", muted = true, nowMs = 2_000L))
         assertEquals("Updated", state.title)
         assertTrue(state.muted)
@@ -42,7 +41,6 @@ class VoiceCallServiceStateTest {
         assertFalse(state.stop())
         assertFalse(state.active)
 
-        // Android still delivers onStartCommand; promotion returns false so the service stops immediately.
         assertFalse(state.onForegroundPromoted())
         assertFalse(state.running)
         assertFalse(state.startPending)

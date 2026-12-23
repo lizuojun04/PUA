@@ -5,8 +5,6 @@ const _gameplayEventRuntimeKey = 'dshgoPackRuntime';
 typedef _GameplayEventPromptRef = ({state_core.StateExecutionSource source, String id});
 typedef _GameplayPendingEventPrompt = ({_GameplayEventPromptRef ref, Map<String, Object?> prompt});
 
-/// The map belongs to the admitted registry. Content version is represented by
-/// the capability/configuration fingerprint; a wire name never grants authority.
 Map<String, state_core.StateEventTarget> _gameplayEventWireTargets(_GameplayRuntime gameplay) {
   final targets = gameplay.events.eventTargets;
   final reserved = <String>{'group.speaker'};
@@ -80,9 +78,6 @@ bool _gameplayEventCapabilityMatches(
     _stateJsonEqual(capability['handlerRefs'], [for (final ref in gameplay.events.handlerRefs) ref.toJson()]) &&
     _stateJsonEqual(capability['eventMap'], _gameplayEventWireJson(targets));
 
-/// Used only with the original generated capability, or after its complete
-/// identity has matched the admitted registry. Unknown legacy proposals retain
-/// their literal name and remain subject to the ordinary handler vocabulary.
 Map<String, Object?>? _gameplayPersistedEventTarget(Map<String, Object?>? capability, String wireName) {
   if (capability == null || capability['version'] != 2) {
     return null;
@@ -155,8 +150,6 @@ state_core.CardEventSnapshot _inspectGameplayEvents(
   activeSources: gameplay?.activeSources ?? const [],
 );
 
-/// The caller has already used the core's full event-domain inspection. This
-/// projection does not validate a second time or create/reset a saved domain.
 List<_GameplayPendingEventPrompt> _gameplayPendingEventPrompts(Object? raw, _GameplayRuntime? gameplay) {
   if (gameplay == null || raw is! Map<String, Object?> || raw['bindings'] is! Map<String, Object?>) {
     return [];
@@ -196,8 +189,6 @@ state_core.StateExecutionSource? _gameplayEventEffectSource(Map<String, Object?>
   );
 }
 
-/// next is already owned by this settlement. The accepted core candidate owns
-/// all domains; this host step changes only the corresponding prompt queues.
 bool _settleGameplayEventPrompts(
   Map<String, Object?> next,
   Set<_GameplayEventPromptRef> consumed,

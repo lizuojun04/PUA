@@ -1,7 +1,3 @@
-// Fixed seats for the page tests: an inventory with third-party occupants,
-// a budget that says which islands may open, and a stand-in for the island
-// (a WebView can't draw in a widget test).
-
 import 'package:dsh_app/plugins/seams/seams.dart';
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -32,7 +28,6 @@ final petBundle = PluginBundle.fromJson(bundleJson(pet, version: '0.4.2', title:
 SlotOccupant occupant(String slot, String package, String cell, {String? label}) =>
     SlotOccupant(slot: slot, package: package, cell: cell, label: label);
 
-/// A host with the bridge (Tier B), the route guard and DSH Web.
 SeatInventory seatInventory({
   Map<String, List<SlotOccupant>> occupancy = const {},
   ClientInventoryTier tier = ClientInventoryTier.bridge,
@@ -48,7 +43,6 @@ SeatInventory seatInventory({
   occupancy: tier == ClientInventoryTier.bridge ? occupancy : null,
 );
 
-/// Every occupant the page tests seat.
 final fullOccupancy = <String, List<SlotOccupant>>{
   Slots.settingsSection: [occupant(Slots.settingsSection, probe, 'k4-probe', label: '岛屿探针')],
   Slots.generalItem: [occupant(Slots.generalItem, pet, 'pet-reminder', label: '桌宠提醒')],
@@ -62,7 +56,6 @@ final fullOccupancy = <String, List<SlotOccupant>>{
   Slots.cordisView: [occupant(Slots.cordisView, 'clock-a1b2', 'clock-a1b2')],
 };
 
-/// Islands for everything but [webOnly]'s packages.
 class PickyBudget implements IslandBudget {
   const PickyBudget({this.webOnly = const {}});
   final Set<String> webOnly;
@@ -92,10 +85,8 @@ class NoEngineSettings extends EngineSettingsController {
   Future<EngineSettings?> build() async => null;
 }
 
-/// Where the seats tried to open DSH Web.
 final openedWeb = <DshWebTarget>[];
 
-/// The real web entries; [island] stands in for the IslandView.
 SeatRenderers testRenderers({SeatIslandBuilderOverride? island}) => SeatRenderers(
   island: island ?? (context, spec, items, fallback) => FakeIsland(spec: spec),
   webLink: (context, seat, item) => SeatWebLink(seat: seat, item: item),
@@ -108,7 +99,6 @@ typedef SeatIslandBuilderOverride = Widget Function(
   WidgetBuilder fallback,
 );
 
-/// The seat overrides every page test shares.
 List<Override> seatOverrides({
   SeatInventory? inventory,
   IslandBudget budget = const PickyBudget(webOnly: {pet}),
@@ -127,8 +117,6 @@ List<Override> seatOverrides({
   seatWebOpenerProvider.overrideWithValue((context, ref, target) => openedWeb.add(target)),
 ];
 
-/// What a plugin's page might look like once its island is up: a heading,
-/// a few setting lines and a button, in the app's colours.
 class FakeIsland extends StatelessWidget {
   const FakeIsland({super.key, required this.spec});
 

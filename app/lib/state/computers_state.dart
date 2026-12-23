@@ -1,7 +1,3 @@
-// The computers this device is paired with (docs/design/desktop.md): who they are and where they
-// were last seen, kept on this device; its own key, kept in the secret store. A computer is
-// known by its public key and nothing else.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -33,14 +29,11 @@ class PairedComputer {
     }
   }
 
-  /// [gatewayKeyHash] of [key]: what the app calls it, and what the network search asks for.
   final String id;
   final String name;
 
-  /// Its X25519 public key, base64url.
   final String key;
 
-  /// `ip:port`, the one that worked last first.
   final List<String> addresses;
 
   PairedComputer copyWith({String? name, List<String>? addresses}) =>
@@ -66,7 +59,6 @@ class ComputersState {
   }
 }
 
-/// This device as a computer knows it: tests give fixed values.
 final gatewayDeviceProvider = Provider<({String name, String platform})>((ref) {
   String name;
   try {
@@ -82,7 +74,6 @@ typedef GatewayDialerFactory = GatewayDialer Function(
   ({String name, String platform}) device,
 );
 
-/// Builds the dialer; tests swap in one that reaches an in-process computer.
 final gatewayDialerFactoryProvider = Provider<GatewayDialerFactory>(
   (ref) =>
       (identity, device) => GatewayDialer(identity: identity, name: device.name, platform: device.platform),
@@ -113,7 +104,6 @@ class ComputersController extends Notifier<ComputersState> {
       final list = raw == null ? null : jsonDecode(raw);
       if (list is List) computers = list.map(PairedComputer.fromJson).whereType<PairedComputer>().toList();
     } catch (_) {
-      // Nothing readable: as if none was paired.
     }
     if (owner.mounted) state = ComputersState(computers: computers, loaded: true);
   }
@@ -139,7 +129,6 @@ class ComputersController extends Notifier<ComputersState> {
     return op;
   }
 
-  /// This device's key; made the first time it is asked for.
   Future<GatewayIdentity> identity() async {
     if (_identity case final known?) return known;
     final secrets = ref.read(secretStoreProvider);
@@ -158,7 +147,6 @@ class ComputersController extends Notifier<ComputersState> {
   Future<GatewayDialer> _dialer() async =>
       ref.read(gatewayDialerFactoryProvider)(await identity(), ref.read(gatewayDeviceProvider));
 
-  /// Pairs with the computer [link] came from and keeps it. Throws [GatewayException].
   Future<PairedComputer> pair(GatewayPairLink link) async {
     await ready;
     final dialer = await _dialer();
@@ -191,7 +179,6 @@ class ComputersController extends Notifier<ComputersState> {
     return computer;
   }
 
-  /// A session with [computer]; the address that worked goes first the next time.
   Future<GatewaySession> dial(PairedComputer computer) async {
     String? used;
     final session = await (await _dialer()).dial(computer.target, onAddress: (address) => used = address);

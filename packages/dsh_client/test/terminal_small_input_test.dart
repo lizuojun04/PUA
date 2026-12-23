@@ -64,8 +64,6 @@ void main() {
       addTearDown(sub.cancel);
       await ready.future;
       final accepted = attachment.write(text);
-      // A later public stream open on the same native WebSocket is an ordered
-      // barrier: all earlier uplink frames were handled before this reply.
       await client.retainTerminal('s1', 't1').first;
       final commands = [
         for (final frame in socket.received)

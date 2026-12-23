@@ -141,7 +141,6 @@ class PhoneSkillUnicodeInputEchoTest {
             ScreenFormat.observationKeys(windows), complete = true)
     }
 
-    // Formatter/compiler boundary only; real learning eligibility is exercised by PhoneSkillCoreTest.
     private fun typedWithInputName(value: String, name: String): Call {
         val frame = inputNameFrame(UiNode(className = "android.widget.EditText", desc = name, editable = true,
             viewId = otherInput.viewId, bounds = Box(0, 20, 300, 80)))

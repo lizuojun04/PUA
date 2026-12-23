@@ -17,9 +17,6 @@ const _key = 'wire-fixture-key';
 const _privateInput = 'PRIVATE_HTTP_INPUT_SENTINEL';
 final _at = DateTime.utc(2026, 11, 10, 12);
 
-// Production TavernModelClient, HTTP request encoding, JSON response decoder,
-// accumulator, coordinator and SQLite publication. MockClient replaces only
-// the HTTP peer; no ModelDelta producer or real network account is involved.
 void main() {
   test('DeepSeek HTTP uses the beta direct-only envelope and publishes one decoded result with usage', () async {
     final h = await _open();
@@ -257,8 +254,6 @@ void main() {
       final input = _input(_map(jsonDecode(request.body)));
       final secret = _map(input['card'])['description'];
       expect(secret, _privateInput);
-      // Put reflected input first: the transport's bounded truncation alone
-      // would retain it, so this checks the director's safe-detail boundary.
       return _jsonResponse({
         'error': {'message': '$secret ${request.body} $_key Bearer private-provider-token'},
       }, 400);
@@ -306,8 +301,6 @@ void main() {
     expect(h.clients, 4);
     expect(_kindCount(h, 'director.failure'), 1);
     expect(_saved(h, failed.id)['result_json'], isNot(contains('PRIVATE_503_RETRY_ECHO')));
-    // These three POSTs are the existing bounded transport retry policy,
-    // not a second director/tool-result round and not three audit attempts.
   });
 }
 

@@ -6,12 +6,6 @@ import 'package:dsh_client/dsh_client.dart' show PluginBundle;
 
 import '../l10n/l10n.dart';
 
-/// A page of the official DSH Web client the app can land on.
-///
-/// DSH Web has no URLs for its pages (no router, no hash, no query): the
-/// injected bridge (`assets/web/dsh_web_open.js`) gets there by restoring the
-/// stored session selection and clicking the official controls. A target is
-/// one destination; [sessionId] goes first when set.
 class DshWebTarget {
   const DshWebTarget({
     this.sessionId,
@@ -27,33 +21,20 @@ class DshWebTarget {
     this.newSession = false,
   });
 
-  /// Opens this session (one extra page load: the bridge stores the
-  /// selection the client restores at boot, then reloads).
   final String? sessionId;
 
-  /// A global panel of the sidebar.
   final DshWebPanel? panel;
 
-  /// A section of the settings dialog.
   final DshWebSettings? settings;
 
-  /// A third-party section and its owner, with registered names for hosts
-  /// without a browser bridge. Bundle titles are not section names.
   final String? settingsSection;
   final String? settingsPackage;
   final List<String> settingsLabels;
 
-  /// Names of a card on the Plugins page: its titles (zh and en), e.g. a
-  /// built-in config page ("Agent 循环") or an experimental bundle ("语音输入"),
-  /// and a bundle's package name (the page marks its card with it).
   final List<String> pluginItem;
 
-  /// A tab of the Plugins page another plugin adds (`plugins.tab` id, e.g.
-  /// `connectors`); goes with [panel] plugins.
   final String? pluginsTab;
 
-  /// [pluginItem] as the page can match it: trimmed, none empty (an empty
-  /// name would match any icon on the page), each once.
   List<String> get _pluginLabels => _labelsOf(pluginItem);
 
   static List<String> _labelsOf(List<String> values) => {
@@ -61,16 +42,12 @@ class DshWebTarget {
       if (label.replaceAll(RegExp(r'\s+'), ' ').trim() case final clean when clean.isNotEmpty) clean,
   }.toList();
 
-  /// A start-page entry of the right sidebar; needs [sessionId].
   final DshWebRightbar? rightbar;
 
-  /// Opens the sessions / workspaces sidebar.
   final bool sidebar;
 
-  /// Starts a new conversation (the sidebar's 新会话); ignores [sessionId].
   final bool newSession;
 
-  /// The plain home page: nothing to open.
   bool get isHome =>
       sessionId == null &&
       panel == null &&
@@ -81,7 +58,6 @@ class DshWebTarget {
       !sidebar &&
       !newSession;
 
-  /// What `window.__dshAppOpen` receives.
   Map<String, Object?> toJson() => {
     'session': ?sessionId,
     'panel': ?panel?.key,
@@ -95,20 +71,14 @@ class DshWebTarget {
     if (newSession) 'newSession': true,
   };
 
-  /// The call the WebView runs once the page and the bridge are loaded.
   String get openScript {
     final target = toJson();
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && newSession) target['confirmNewSession'] = true;
     return 'window.__dshAppOpen && window.__dshAppOpen(${jsonEncode(target)});';
   }
 
-  /// A copy aimed at [sessionId] (keeps the destination).
   DshWebTarget inSession(String? sessionId) => _copy(sessionId: sessionId, pluginItem: pluginItem);
 
-  /// A copy whose [pluginItem] also names the bundle behind each name that is
-  /// one of its rows (an entry id, `speech-to-text-sensevoice`): its titles
-  /// and its package name, which is what the Plugins page shows and marks a
-  /// card with. An entry id alone matches no card there.
   DshWebTarget withPluginNames(Iterable<PluginBundle>? bundles) {
     if (bundles == null || pluginItem.isEmpty) return this;
     final names = [..._pluginLabels];
@@ -147,9 +117,6 @@ class DshWebTarget {
   String toString() => 'DshWebTarget(${jsonEncode(toJson())})';
 }
 
-/// Global panels of the DSH Web sidebar (`ctx.layout.selectPanel` keys),
-/// and [cordis]: the Cordis plugin panel behind the sidebar's bottom badge
-/// (`dsh-client-ui-cordis`; it only renders while the Host has a plugin).
 enum DshWebPanel {
   plugins('plugins'),
   schedules('schedules'),
@@ -159,8 +126,6 @@ enum DshWebPanel {
   final String key;
 }
 
-/// Sections of the DSH Web settings dialog (`settings.section` ids). Plugin
-/// settings live on the Plugins page since 0.3, not in this dialog.
 enum DshWebSettings {
   general('general'),
   models('models'),
@@ -171,7 +136,6 @@ enum DshWebSettings {
   final String key;
 }
 
-/// Start-page entries of the DSH Web right sidebar (tab kinds).
 enum DshWebRightbar {
   files('files'),
   terminal('terminal');
@@ -180,8 +144,6 @@ enum DshWebRightbar {
   final String key;
 }
 
-/// What the bridge reported back (`DshAppOpen` channel): [step] names the
-/// part that didn't land when [ok] is false.
 class DshWebOpenResult {
   const DshWebOpenResult({required this.ok, this.step});
 
@@ -199,7 +161,6 @@ class DshWebOpenResult {
   final bool ok;
   final String? step;
 
-  /// A short localized line for a miss, or null on success.
   String? get problem => ok
       ? null
       : switch (step) {

@@ -1,8 +1,3 @@
-// `schema-config` (plugin-seams.md §4.2): a package's own settings drawn from
-// its `settings/describe` schema with the engine settings form, in place of
-// the web client's `settings.section` / `plugins.bundle.config` /
-// `plugins.row.config` component.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -32,7 +27,6 @@ class SchemaConfigAdapter implements NativeSlotAdapter {
   @override
   Set<String> get slots => const {Slots.settingsSection, Slots.bundleConfig, Slots.rowConfig};
 
-  /// The package has a namespace the form can draw (`autoGenerate != false`).
   @override
   bool canRender(SlotOccupant o, PluginClientInfo info) => namespacesFor(o, info).isNotEmpty;
 
@@ -43,8 +37,6 @@ class SchemaConfigAdapter implements NativeSlotAdapter {
   Widget build(BuildContext context, SeatContext seat, SlotOccupant o) =>
       SchemaConfigSeat(occupant: o, placement: seat.placement);
 
-  /// A row's own namespace for `plugins.row.config` (`<package>#<row id>`),
-  /// every drawable namespace of the package otherwise.
   static List<String> namespacesFor(SlotOccupant o, PluginClientInfo info) {
     if (o.slot != Slots.rowConfig) return info.configNamespaces;
     final row = o.cell.substring(o.cell.lastIndexOf('#') + 1);
@@ -52,8 +44,6 @@ class SchemaConfigAdapter implements NativeSlotAdapter {
   }
 }
 
-/// The settings of one occupant: a row per namespace that opens its page
-/// ([SeatPlacement.row]), or the form itself.
 class SchemaConfigSeat extends ConsumerWidget {
   const SchemaConfigSeat({super.key, required this.occupant, required this.placement});
 

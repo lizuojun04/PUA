@@ -4,10 +4,7 @@ import { dirname, isAbsolute, resolve, sep } from 'node:path';
 import { constants } from 'node:os';
 const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
 
-/** Host-owned configuration only. User argv cannot select an addon, stdlib or root. */
 export function createPythonHost({ addon, home, paths, roots, readOnly = false, caFile, approvedLibraries = [] }) {
-  // Distribution extension modules resolve the public CPython ABI from the
-  // embedding process; a local-only libpython dependency cannot satisfy them.
   const module = { exports: {} }; process.dlopen(module, addon, constants.dlopen.RTLD_NOW | constants.dlopen.RTLD_GLOBAL); const native = module.exports;
   roots = roots.map(root => {
     root = realpathSync(root);
@@ -80,8 +77,6 @@ export function createPythonHost({ addon, home, paths, roots, readOnly = false, 
         if (!active.dispatched) dispatch();
       }
       if (!finished) { worker.ref(); worker.postMessage({ close: true }); }
-      // Closing the port permits natural Worker exit; CPython's main
-      // interpreter remains quarantined and is never finalized or restarted.
       return disposal = exited.promise;
     },
   };

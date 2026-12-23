@@ -4,7 +4,6 @@ import java.io.IOException
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Pure preference publication tests; no Android process or SharedPreferences implementation. */
 class WorkspaceRecoveryModeTest {
     @Test fun savedInitialModeIsKeptUntilACommitSucceeds() {
         assertFalse(WorkspaceRecoveryMode(false).enabled)

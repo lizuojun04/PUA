@@ -1,8 +1,3 @@
-// The strips above an external agent's composer: the todo list, Codex's goal,
-// background tasks, a compaction under way, a usage-limit warning and the run
-// strip, as cards of DSH's deck (dock_stack.dart); above them, the messages
-// waiting for the running turn. Same make-up as DSH's dock (dock_pill.dart).
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -37,42 +32,23 @@ import '../usage_sheet.dart' show formatPercent, formatTokens;
 import '../widgets/live_clock.dart';
 import 'agent_usage_sheet.dart';
 
-/// A task's name: the first line of its description, else its command.
 String _taskName(AgentTask task) {
   final description = goalHeadline(task.description);
   return description.isNotEmpty ? description : task.command ?? task.kind;
 }
 
-/// The strips above an external agent's composer, top to bottom, as DSH's
-/// deck ([DockStack]: folded into the front card's row or spread, swiped):
-///
-/// ```
-/// ( ☑  正在：跑测试                              3/5 )
-/// ( ⚑  目标  把登录迁到新接口…                受阻  ˄ )
-/// ( ●  2 个后台任务运行中 · npm run dev            ⋯ )
-/// ( ●  正在压缩上下文…                              )
-/// ( ⚠  5 小时额度已用 86% · 重置于 今天 18:00       › )
-/// ( 🐋 跑  flutter test                     0:19 )
-/// ```
-///
-/// Each strip grows in and folds away in its own slot ([DockSlot]); with
-/// nothing to show the deck is zero high. Keep it mounted: a strip only
-/// animates in a slot that was already there.
 class AgentDocks extends ConsumerWidget {
   const AgentDocks({super.key, required this.view, required this.strip});
 
   final AgentChatView view;
 
-  /// The run strip: the deck's lowest card.
   final Widget strip;
 
-  /// A usage window this full warns above the composer.
   static const limitWarning = 0.8;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final transcript = view.transcript;
-    // Running ones, and those that ended since the last turn began.
     final since = view.turns.lastOrNull?.start;
     final tasks = [
       for (final task in transcript.tasks)
@@ -114,12 +90,6 @@ class AgentDocks extends ConsumerWidget {
   }
 }
 
-/// The messages waiting for the running turn, above the deck:
-///
-/// ```
-///                          ( 顺便把测试也补上 )
-///                        ↳ 插话 · 下一步生效
-/// ```
 class AgentQueuedSlot extends ConsumerWidget {
   const AgentQueuedSlot({super.key, required this.view});
 
@@ -142,7 +112,6 @@ class AgentQueuedSlot extends ConsumerWidget {
   }
 }
 
-/// A strip's words, cross-faded when they change.
 class _Fade extends StatelessWidget {
   const _Fade({required this.id, required this.child});
 
@@ -157,10 +126,6 @@ class _Fade extends StatelessWidget {
   );
 }
 
-/// 「⚑ 目标 把登录迁到新接口… 受阻 ˄」, Codex's goal in DSH's goal bar look; the
-/// state word, or the token budget as a thin bar while it runs. Blocked, the
-/// line says why. A tap unfolds the whole objective, the reason and the budget.
-/// The goal editor, filled with the one in force; saving sets it.
 Future<void> editAgentGoal(BuildContext context, WidgetRef ref) async {
   final controller = ref.read(agentChatProvider.notifier);
   final current = ref.read(agentChatProvider).transcript.goal;
@@ -173,7 +138,6 @@ class _GoalStrip extends ConsumerStatefulWidget {
 
   final AgentGoal goal;
 
-  /// The agent lets the person set, pause and clear it.
   final bool controls;
 
   @override
@@ -302,7 +266,6 @@ class _GoalStripState extends ConsumerState<_GoalStrip> {
                     ],
                     if (widget.controls)
                       Transform.translate(
-                        // The buttons' own inset lines up with the text above.
                         offset: const Offset(-8, 0),
                         child: Wrap(
                           children: [
@@ -329,9 +292,6 @@ class _GoalStripState extends ConsumerState<_GoalStrip> {
   }
 }
 
-/// 「● 2 个后台任务运行中 · npm run dev ⋯」: the dot breathes while any runs;
-/// once all ended (this turn) it settles to done, or to failed if one did. A
-/// tap lists them.
 class _TasksStrip extends StatelessWidget {
   const _TasksStrip({required this.tasks});
 
@@ -388,7 +348,6 @@ class _TasksStrip extends StatelessWidget {
   }
 }
 
-/// 「● 正在压缩上下文…」 while the backend compacts.
 class _CompactingStrip extends StatelessWidget {
   const _CompactingStrip();
 
@@ -413,8 +372,6 @@ class _CompactingStrip extends StatelessWidget {
   );
 }
 
-/// 「⚠ 5 小时额度已用 86% · 重置于 今天 18:00 ›」 from [AgentDocks.limitWarning]
-/// on; a tap opens the session sheet at its usage.
 class _LimitStrip extends StatelessWidget {
   const _LimitStrip({required this.window});
 
@@ -466,8 +423,6 @@ class _LimitStrip extends StatelessWidget {
   }
 }
 
-/// The queued messages' place: grows in like a [DockSlot] (without the pet's
-/// perch: these are bubbles, not glass), keeps the last list while it folds.
 class _QueuedSlot extends StatefulWidget {
   const _QueuedSlot({this.child});
 
@@ -522,10 +477,6 @@ class _QueuedList extends StatelessWidget {
   );
 }
 
-/// A message waiting for the turn, as the chat's not-yet-echoed bubble: the
-/// user's bubble faded, two lines at most, and under it 「插话 · 下一步生效」
-/// or 「排队中 · 本轮结束后发送」; one the backend let go reads 「未送达」 with
-/// 「重发」.
 class _QueuedRow extends StatelessWidget {
   const _QueuedRow({super.key, required this.item, this.onResend});
 
@@ -600,20 +551,6 @@ class _QueuedRow extends StatelessWidget {
   }
 }
 
-/// ```
-///                    ───
-///   后台任务
-///   ╭──────────────────────────────────────╮
-///   │ ●  开发服务器                    停止 │
-///   │    运行中 · 0:42                      │
-///   │  ┌────────────────────────────────┐  │
-///   │  │ $ npm run dev                   │  │
-///   │  │   ready in 312 ms               │  │
-///   │  └────────────────────────────────┘  │
-///   ╰──────────────────────────────────────╯
-/// ```
-///
-/// Running tasks first, then the ended ones, latest first.
 class AgentTasksBody extends ConsumerWidget {
   const AgentTasksBody({super.key, this.sheet = true});
   final bool sheet;
@@ -646,8 +583,6 @@ class AgentTasksBody extends ConsumerWidget {
   }
 }
 
-/// One task: its state, name and time, a 「停止」 while it runs, and the end
-/// of its output.
 class _TaskCard extends ConsumerStatefulWidget {
   const _TaskCard({super.key, required this.task, required this.canStop});
 
@@ -659,7 +594,6 @@ class _TaskCard extends ConsumerStatefulWidget {
 }
 
 class _TaskCardState extends ConsumerState<_TaskCard> {
-  /// The Host's copy of the output, asked for when none was streamed here.
   Future<String?>? _fetched;
   var _stopping = false;
 
@@ -796,8 +730,6 @@ class _TaskCardState extends ConsumerState<_TaskCard> {
   }
 }
 
-/// The command and the last lines of its output in a code well, held at the
-/// end like a terminal; [note] when there is no output.
 class _OutputWell extends StatelessWidget {
   const _OutputWell({required this.text, required this.note, this.command});
 
@@ -808,7 +740,6 @@ class _OutputWell extends StatelessWidget {
   static const _maxLines = 80;
   static const _maxHeight = 220.0;
 
-  /// The last lines, each as a terminal leaves it (a bare CR redraws the line).
   static String _tail(String text) {
     final lines = text.trimRight().split('\n');
     return [

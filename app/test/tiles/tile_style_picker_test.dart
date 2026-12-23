@@ -1,14 +1,3 @@
-// The tile style picker (lib/ui/settings/appearance/tile_style_picker.dart).
-//
-// - Geometry: three equal columns, equal gaps, equal padding; square previews
-//   whose 2 × 2 tiles sit at equal insets on every side; labels centred under
-//   their previews.
-// - Behaviour: the default (扁平双色) is selected first; a tap selects and stores.
-// - Narrow phone at large text: nothing overflows.
-// - Goldens in a settings card, light and dark.
-//
-//   flutter test test/tiles/tile_style_picker_test.dart
-
 import 'dart:ui' show Tristate;
 
 import 'package:dsh_app/state/tile_style_state.dart';
@@ -50,18 +39,15 @@ void main() {
 
     final picker = tester.getRect(find.byType(TileStylePicker));
     final rects = [for (final s in TileStyle.values) _preview(tester, s)];
-    // Square previews of one width.
     for (final r in rects) {
       expect(r.width, closeTo(r.height, 0.01));
       expect(r.width, closeTo(rects.first.width, 0.01));
     }
-    // Equal gaps; the row padded alike on the left, right and top.
     expect(rects[1].left - rects[0].right, closeTo(TileStylePicker.gap, 0.01));
     expect(rects[2].left - rects[1].right, closeTo(TileStylePicker.gap, 0.01));
     expect(rects.first.left - picker.left, closeTo(16, 0.01));
     expect(picker.right - rects.last.right, closeTo(16, 0.01));
     expect(rects.first.top - picker.top, closeTo(16, 0.01));
-    // All three on one line.
     for (final r in rects) {
       expect(r.top, closeTo(rects.first.top, 0.01));
     }
@@ -83,7 +69,6 @@ void main() {
       expect(bottom, closeTo(left, 0.01), reason: style.name);
       expect(t[1].left - t[0].right, closeTo(t[2].top - t[0].bottom, 0.01));
       expect(left, closeTo(box.width * TileStylePicker.inset, 0.01));
-      // The label is centred under its preview.
       final label = tester.getRect(find.text(style.label));
       expect(label.center.dx, closeTo(box.center.dx, 0.5), reason: style.label);
       expect(label.top - box.bottom, closeTo(8, 0.01));
@@ -107,7 +92,6 @@ void main() {
     expect(tester.getSemantics(find.bySemanticsLabel('极简几何')).flagsCollection.isSelected, Tristate.isTrue);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('tile_style'), 'geometric');
-    // The ring is drawn inside the edge: choosing moves nothing.
     Rect firstTile() => tester.getRect(
       find.descendant(of: find.byKey(const ValueKey('tile-style-duotone')), matching: find.byType(FeatureTile)).first,
     );

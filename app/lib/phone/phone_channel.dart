@@ -1,8 +1,3 @@
-// Dart side of the `dsh/phone` method channel and `dsh/phone/events` event
-// channel (the native side is PhonePlugin.kt). The native module is
-// built separately; every call here tolerates it being absent
-// (MissingPluginException → "未就绪") or failing (PlatformException → a reason).
-
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -16,7 +11,6 @@ import 'phone_skill_replay.dart';
 export 'phone_skill.dart';
 export 'phone_skill_replay.dart';
 
-// ── Wire helpers ─────────────────────────────────────────────────────────────
 
 bool _flag(Object? v) => v == true;
 
@@ -35,12 +29,9 @@ List<String> _strings(Object? v) => v is List
       ]
     : const [];
 
-/// Shown when the native module isn't in this build (or hasn't registered yet).
 String get phoneNotReadyReason => appL10n.statePhoneNotReady;
 
-// ── Status ───────────────────────────────────────────────────────────────────
 
-/// Where 不打扰模式 gets its shell identity from.
 enum PhoneBackgroundMode {
   off,
   shizuku,
@@ -53,7 +44,6 @@ enum PhoneBackgroundMode {
   };
 }
 
-/// Versioned privilege choices. The legacy three-way enum remains stable for existing pages.
 enum PhonePrivilegedMode {
   off,
   shizuku,
@@ -106,7 +96,6 @@ enum PhoneKeepPhase {
   static PhoneKeepPhase parse(Object? wire) => values.asNameMap()[wire] ?? waiting;
 }
 
-/// Persisted keep intent and its transport state; connected does not imply display/input readiness.
 class PhonePrivilegedKeepStatus {
   const PhonePrivilegedKeepStatus({
     this.enabled = false,
@@ -179,10 +168,8 @@ class PhoneA11yStatus {
   factory PhoneA11yStatus.fromMap(Map<Object?, Object?> m) =>
       PhoneA11yStatus(enabled: _flag(m['enabled']), serviceConnected: _flag(m['serviceConnected']));
 
-  /// The user turned DSH on in the system accessibility settings.
   final bool enabled;
 
-  /// The service is bound and answering (false right after a force stop).
   final bool serviceConnected;
 
   bool get ok => enabled && serviceConnected;
@@ -221,7 +208,6 @@ class AdbStatus {
     connected: _flag(m['connected']),
   );
 
-  /// Null when the system won't say (Android 17 hides the ADB settings from apps).
   final bool? wirelessDebugging;
   final bool paired;
   final bool connected;
@@ -230,7 +216,6 @@ class AdbStatus {
 enum PhoneBackgroundViewport {
   portrait, landscape;
 
-  /// Native preference capability, not proof that the privileged peer can create landscape.
   static PhoneBackgroundViewport? fromMap(Map<Object?, Object?> m) {
     if (m['v'] is! int || m['v'] != 1) return null;
     return switch (m['preset']) {
@@ -241,7 +226,6 @@ enum PhoneBackgroundViewport {
   }
 }
 
-/// Native admission capacity, independent of the legacy global parallelLimit field.
 class BackgroundParallelism {
   const BackgroundParallelism._(this.configuredLimit, this.effectiveLimit, this.heldSlots, this.reason);
 
@@ -303,13 +287,10 @@ class PhoneBackgroundStatus {
 
   final PhoneBackgroundMode mode;
 
-  /// The chosen mode can drive a virtual display right now.
   final bool ready;
 
-  /// Why not, one Chinese sentence from the native side.
   final String? reason;
 
-  /// Android 14 or later (the practical floor).
   final bool androidOk;
   final ShizukuStatus shizuku;
   final AdbStatus adb;
@@ -338,11 +319,9 @@ class PhoneBackgroundStatus {
       const [PhonePrivilegedMode.off, PhonePrivilegedMode.shizuku, PhonePrivilegedMode.adb];
 }
 
-/// Only the caller's target is published; no holder/session/UID is retained here.
 class PhoneAppWait {
   const PhoneAppWait._(this.packageName);
 
-  /// Null means that the current interface has no confirmed app identity.
   final String? packageName;
 
   static PhoneAppWait? fromValue(Object? value) {
@@ -415,7 +394,6 @@ class PhoneTaskStatus {
   final String? runId;
   final int? generation;
   final String? waitingForScreen;
-  /// Null only for absent legacy metadata; malformed present values never grant a slot.
   final bool? backgroundSlot;
   final PhoneAppWait? waitingForApp;
   final int waitingForMs;
@@ -430,31 +408,21 @@ class PhoneTaskStatus {
   final bool cleanupFailed;
   final bool settling;
 
-  /// The current (or last) task's number; a new one means a new task even
-  /// when no inactive status came in between. Null from older builds.
   final int? id;
 
   final bool active;
 
-  /// Label of the app being driven, when known.
   final String? app;
   final bool paused;
 
-  /// Native refuses phone actions after a user stop or an ambient interruption.
   final bool stopped;
 
-  /// Whether this stop cut off a phone task that was running, recorded by native at the
-  /// moment it stopped. Null only from an older native that doesn't report it; a present
-  /// value of the wrong type is false, never a reason to guess.
   final bool? interrupted;
 
-  /// USER, SCREEN_OFF or ENVIRONMENT; null only when absent on older native.
   final String? stopSource;
 
-  /// 本任务免确认 was granted: the rest of this task asks nothing.
   final bool waived;
 
-  /// Explicit owner supplied by the authenticated iOS engine bridge.
   final String? ownerSessionId;
 }
 
@@ -472,24 +440,16 @@ PhoneTaskStatus _selectedPhoneTask(Map<Object?, Object?> m) {
   return PhoneTaskStatus.fromMap(_map(m['task']));
 }
 
-/// Where Android 13+'s 「受限制的设置」 stands for this app (native
-/// `RestrictedSettings.kt`).
 enum RestrictedSettingsState {
-  /// The accessibility switch is greyed out, and App info's ⋮ has nothing yet:
-  /// a tap on the switch comes first (it shows the 「受限制的设置」 dialog).
   guarded,
 
-  /// The dialog was seen: App info's ⋮ offers 「允许受限制的设置」.
   acknowledged,
 
-  /// Not restricted (a store install, an older Android, or allowed already).
   clear;
 
   static RestrictedSettingsState? parse(Object? wire) => values.asNameMap()[wire is String ? wire : null];
 }
 
-/// Device facts for the guidance pages. Not in the channel contract yet: read
-/// from an optional `device` entry of `status` and null when absent.
 class PhoneDevice {
   const PhoneDevice({this.manufacturer, this.sdkInt, this.sideloaded, this.restricted});
 
@@ -500,18 +460,13 @@ class PhoneDevice {
     restricted: RestrictedSettingsState.parse(m['restricted']),
   );
 
-  /// `Build.MANUFACTURER`, e.g. `vivo`, `Xiaomi`, `HONOR`.
   final String? manufacturer;
   final int? sdkInt;
 
-  /// Installed from a browser or file manager (restricted settings apply on 13+).
   final bool? sideloaded;
 
-  /// The restriction as the system holds it; null when it can't be told.
   final RestrictedSettingsState? restricted;
 
-  /// Whether Android's "restricted settings" can block the accessibility switch.
-  /// Unknown facts count as "maybe": the guide is a hint, not a gate.
   bool get mayNeedRestrictedSettings => switch (restricted) {
     RestrictedSettingsState.guarded || RestrictedSettingsState.acknowledged => true,
     RestrictedSettingsState.clear => false,
@@ -533,9 +488,6 @@ class A11yKeeperStatus {
   final String command;
 }
 
-/// Snapshot of the native phone-control module (`status` / status events).
-/// Logical interruption only; never an active task or a physical cleanup receipt.
-/// Records of an earlier App process are a hint and never refuse phone calls.
 class PhoneTaskInterruption {
   const PhoneTaskInterruption({
     this.state = 'ready',
@@ -551,7 +503,6 @@ class PhoneTaskInterruption {
   final String? batchToken;
   final String? error;
 
-  /// The newest interrupted task's last action. Records written by 1.9.0 carry only [lastAt].
   final String lastTool;
   final String lastDetail;
   final DateTime? lastAt;
@@ -559,7 +510,7 @@ class PhoneTaskInterruption {
   bool get canAcknowledge => batchToken != null && (state == 'corrupt' || state == 'ready' && count > 0);
 
   static PhoneTaskInterruption parse(Object? raw) {
-    if (raw == null) return const PhoneTaskInterruption(); // Older native modules.
+    if (raw == null) return const PhoneTaskInterruption();
     const invalid = PhoneTaskInterruption(state: 'error', error: 'loadFailed');
     if (raw is! Map || raw['version'] is! int || raw['version'] != 1) return invalid;
     final state = raw['state'];
@@ -582,7 +533,6 @@ class PhoneTaskInterruption {
     }
     final last = switch (raw['last']) {
       {'tool': final String tool, 'detail': final String detail, 'at': final int at}
-          // DateTime throws past ±8.64e15 ms; a bad stamp drops only the summary.
           when state == 'ready' && count > 0 && at > 0 && at <= 8640000000000000 =>
         (tool, detail, DateTime.fromMillisecondsSinceEpoch(at)),
       _ => null,
@@ -599,7 +549,6 @@ class PhoneTaskInterruption {
   }
 }
 
-/// Native launch history; this counter is not an execution token.
 class PhoneCallerCapability {
   const PhoneCallerCapability(this.launch, this.modernSeen);
   final int launch;
@@ -638,7 +587,6 @@ class PhoneStatus {
     this.taskInterruption = const PhoneTaskInterruption(),
   });
 
-  /// The native module isn't there (or failed to answer): "未就绪".
   const PhoneStatus.notReady([this.error])
     : ready = false,
       statusRevision = null,
@@ -687,43 +635,32 @@ class PhoneStatus {
     taskInterruption: PhoneTaskInterruption.parse(m['taskInterruption']),
   );
 
-  /// Whether native status is currently available. On transport failure the
-  /// other fields may retain the last trusted snapshot.
   final bool ready;
 
-  /// Process-lifetime native snapshot order; absent only on older native modules.
   final int? statusRevision;
   final bool statusRevisionPresent;
 
-  /// Why it didn't, when it said.
   final String? error;
 
-  /// The master switch 「手机操控」.
   final bool enabled;
   final bool bridgeListening;
   final PhoneA11yStatus a11y;
   final A11yKeeperStatus a11yKeeper;
   final bool overlay;
 
-  /// The app may post notifications (confirmations, 停止, ADB pairing code).
   final bool notifications;
 
-  /// Dedicated phone-confirmation channel is available at high importance.
-  /// Null on older native modules; it does not replace the global switch.
   final bool? confirmationNotifications;
   final PhoneBackgroundStatus background;
   final PhoneTaskStatus task;
   final int taskProtocol;
   final PhoneCallerCapability? callerCapability;
   final List<PhoneTaskStatus> tasks;
-  /// Failed parked screens remain addressable after their run records retire.
   final Map<int, PhoneTaskStatus> parkedCleanupTasks;
   final int parallelLimit;
   final PhoneDevice device;
   final PhoneTaskInterruption taskInterruption;
 
-  /// Some task may still act, the selected one or any other conversation's: active, a call
-  /// waiting to start, or one still draining. Mirrors the native refusal of 解除限制.
   bool get anyTaskBusy => task.active || tasks.any((t) => t.active || t.pendingCalls > 0 || t.draining);
 
   PhoneStatus copyWith({bool? enabled, bool? ready, Object? error = _keepError}) => PhoneStatus(
@@ -750,14 +687,7 @@ class PhoneStatus {
   );
 }
 
-// ── 悬浮条 ───────────────────────────────────────────────────────────────────
 
-/// 设置 → 手机操控 → 悬浮条 (`overlayPrefs` / `setOverlayPrefs`): how opaque the
-/// ball is when idle, whether the island gets out of the way by itself (off
-/// unless the person turns it on), whether the screen's edge glows while DSH
-/// works and whether the phone's own island shows the task instead of the
-/// floating bar (both on unless turned off), as OverlayPrefs.kt. A showing
-/// overlay follows changes at once.
 class PhoneOverlayPrefs {
   const PhoneOverlayPrefs({
     this.idleOpacity = defaultOpacity,
@@ -773,34 +703,25 @@ class PhoneOverlayPrefs {
     systemIsland: _maybeFlag(m['systemIsland']) ?? defaultSystemIsland,
   );
 
-  /// Off: the island stays as the person left it and folds into the ball only by hand.
   static const defaultAutoCollapse = false;
 
-  /// On: the screen's edge glows while DSH operates the phone.
   static const defaultEdgeGlow = true;
 
-  /// On: where the phone has its own island (HyperOS, ColorOS, MagicOS), the task shows there.
   static const defaultSystemIsland = true;
 
-  /// 70 %: the line reads over light and dark pages alike (see OverlayPrefs.kt).
   static const defaultOpacity = 0.7;
   static const minOpacity = 0.3;
   static const maxOpacity = 1.0;
 
-  /// Within 30–100 %, on whole percents.
   static double clampOpacity(double v) =>
       v.isNaN ? defaultOpacity : (v.clamp(minOpacity, maxOpacity) * 100).round() / 100;
 
-  /// 闲置时不透明度, 0.3–1 (1: never fades).
   final double idleOpacity;
 
-  /// 闲置时自动收起.
   final bool autoCollapse;
 
-  /// 屏幕边缘光效.
   final bool edgeGlow;
 
-  /// 用系统灵动岛显示.
   final bool systemIsland;
 
   int get percent => (idleOpacity * 100).round();
@@ -825,9 +746,7 @@ class PhoneOverlayPrefs {
   int get hashCode => Object.hash(idleOpacity, autoCollapse, edgeGlow, systemIsland);
 }
 
-// ── Results ──────────────────────────────────────────────────────────────────
 
-/// Only explicit one-shot native choices may answer an engine approval.
 enum PhonePromptDecision { allowOnce, reject, open, dismissed, timeout, stopped, unavailable }
 
 class PhonePromptResult {
@@ -855,7 +774,6 @@ class PhonePromptResult {
   final String presented;
 }
 
-/// Reply of `finishTask`.
 class PhoneFinish {
   const PhoneFinish({
     this.closed = false,
@@ -875,22 +793,16 @@ class PhoneFinish {
     current: m['current'] != false,
   );
 
-  /// A task (or a stop's note) was open and is closed now, overlay included.
   final bool closed;
 
-  /// Not closed: a phone call still runs. This is not proof of another owner.
   final bool busy;
 
-  /// The app is on screen now.
   final bool opened;
 
-  /// The app was asked to come forward (it may still have been blocked).
   final bool launched;
 
-  /// A result notification was posted when automatic return did not succeed.
   final bool notified;
 
-  /// The same task still owns this completion; false retires later UI actions.
   final bool current;
 
   PhoneFinish withNotice() =>
@@ -900,7 +812,6 @@ class PhoneFinish {
       PhoneFinish(closed: closed, busy: busy, opened: opened, launched: launched, notified: notified, current: false);
 }
 
-/// `{ok, reason?}` replies.
 class PhoneResult {
   const PhoneResult(this.ok, [this.reason, this.pending = false]);
 
@@ -912,7 +823,6 @@ class PhoneResult {
   final bool pending;
 }
 
-/// Reply of `testScreen`: the main screen read once.
 class ScreenTestResult {
   const ScreenTestResult({required this.ok, this.text, this.reason});
 
@@ -927,22 +837,15 @@ class ScreenTestResult {
   final String? reason;
 }
 
-// ── Policies ─────────────────────────────────────────────────────────────────
 
-/// What DSH may do in one app.
 enum AppRule {
-  /// Neither read nor act (banks, payment by default).
   deny,
 
-  /// Read freely; every write action asks first (WeChat by default).
   confirmEachStep,
 
-  /// The general rules only (sensitive actions still ask).
   normal,
 }
 
-/// Labels for well-known packages, used when the native side sends none:
-/// the apps' own names in the app language.
 Map<String, String> get knownAppLabels => AppLocale.isChinese ? _knownAppLabelsZh : _knownAppLabelsEn;
 
 // l10n:keep-begin the apps' Chinese names (what Chinese systems show)
@@ -992,45 +895,24 @@ const _knownAppLabelsEn = <String, String>{
   'com.MobileTicket': 'China Railway 12306',
 };
 
-/// A hard rule the person may lift (解除限制, `unlocks` in the policies; the
-/// wire key is the name). All are off until turned on behind the
-/// confirmation page; the native side reads anything else as off.
 enum PhoneUnlock {
-  /// System settings, permission pages, installers, security centres, the
-  /// notification shade.
   systemPages,
 
-  /// Password, verification-code and payment-code inputs.
   secretFields,
 
-  /// PUA's own screens.
   ownApp,
 }
 
-/// How much the person is asked before DSH acts (`confirmMode`; the wire
-/// value is the name). The hard rules refuse in every mode, unless lifted
-/// ([PhoneUnlock]).
 enum PhoneConfirmMode {
-  /// 每次都询问: a new app, sending, deleting, paying… ask first.
   ask,
 
-  /// 本任务免确认 (本轮允许): the first question of a round can waive the
-  /// rest of it.
   task,
 
-  /// 始终免确认: nothing is asked.
   always;
 
-  /// Unknown or missing values read as [ask], the strictest.
   static PhoneConfirmMode parse(Object? wire) => values.firstWhere((m) => m.name == wire, orElse: () => ask);
 }
 
-/// `getPolicies` / `setPolicies`. Only the two lists, 始终允许 and
-/// [confirmMode] go back over the wire; [labels] and the defaults are optional
-/// extras the native side may send. [unlocks] never rides along: it changes
-/// only through [PhoneChannel.setUnlock], so a stale copy can't lift or
-/// restore a rule. [localOcrEnabled] and [autoDismissEnabled] also use
-/// separate single-field updates.
 class PhonePolicies {
   const PhonePolicies({
     this.denyPackages = const [],
@@ -1052,7 +934,6 @@ class PhonePolicies {
     return PhonePolicies(
       denyPackages: _strings(m['denyPackages']),
       confirmEveryWritePackages: _strings(m['confirmEveryWritePackages']),
-      // Only an explicit true turns it on; a missing or malformed value is off.
       alwaysAllowEnabled: m['alwaysAllowEnabled'] == true,
       alwaysAllowPackages: _strings(m['alwaysAllowPackages']),
       labels: {
@@ -1064,7 +945,6 @@ class PhonePolicies {
       confirmMode: PhoneConfirmMode.parse(m['confirmMode']),
       localOcrEnabled: _maybeFlag(m['localOcrEnabled']),
       autoDismissEnabled: _maybeFlag(m['autoDismissEnabled']),
-      // Only an explicit true lifts a rule.
       unlocks: {
         for (final u in PhoneUnlock.values)
           if (unlocks[u.name] == true) u,
@@ -1075,26 +955,20 @@ class PhonePolicies {
   final List<String> denyPackages;
   final List<String> confirmEveryWritePackages;
 
-  /// 始终允许: send content to these apps without asking.
   final bool alwaysAllowEnabled;
   final List<String> alwaysAllowPackages;
 
-  /// Package → app label, from the native side.
   final Map<String, String> labels;
 
-  /// The lists as shipped with this APK, when the native side says.
   final List<String> defaultDeny;
   final List<String> defaultConfirm;
 
   final PhoneConfirmMode confirmMode;
 
-  /// The hard rules the person lifted; empty by default.
   final Set<PhoneUnlock> unlocks;
 
-  /// Missing, malformed or unread native settings remain unknown.
   final bool? localOcrEnabled;
 
-  /// Native dismissal policy; null until a Boolean value is read successfully.
   final bool? autoDismissEnabled;
 
   Map<String, Object?> toWire() => {
@@ -1169,7 +1043,6 @@ class PhonePolicies {
     return AppRule.normal;
   }
 
-  /// What the shipped defaults say about [package] (null when unknown).
   AppRule? defaultRuleFor(String package) {
     if (defaultDeny.contains(package)) return AppRule.deny;
     if (defaultConfirm.contains(package)) return AppRule.confirmEachStep;
@@ -1205,7 +1078,6 @@ class PhonePolicies {
     );
   }
 
-  /// 始终允许: the switch and the app list, written together.
   PhonePolicies withAlwaysAllow({required bool enabled, required List<String> packages}) => PhonePolicies(
     denyPackages: denyPackages,
     confirmEveryWritePackages: confirmEveryWritePackages,
@@ -1221,33 +1093,21 @@ class PhonePolicies {
   );
 }
 
-// ── Action log ───────────────────────────────────────────────────────────────
 
-/// How a logged action was decided.
 enum PhoneDecision {
-  /// Ran without asking (not sensitive), or went on after a handoff.
   done,
 
-  /// The person allowed it.
   allowed,
 
-  /// The person said no, or didn't choose within 30 s.
   denied,
 
-  /// The person stopped the task.
   stopped,
 
-  /// A hard rule or the app list refused it (or handed it back).
   blocked,
 
   failed,
   unknown;
 
-  /// Native vocabulary (PhoneCore / SafetyGate): `ok`, `allowed` (no question
-  /// needed), `continue` (handoff resumed), `confirmed`, `confirmed-app`,
-  /// `denied` (said no or 30 s without a choice), `stopped`, `paused`,
-  /// `refused:<rule>`, `unavailable`, `stale`, `timeout` (the tool ran out of
-  /// time), `error`. Older or future words fall back to [unknown].
   static PhoneDecision parse(Object? wire) {
     final v = (wire is String ? wire : '').toLowerCase().replaceAll('-', '_');
     if (v.startsWith('refused')) return blocked;
@@ -1269,7 +1129,6 @@ enum PhoneDecision {
   }
 }
 
-/// One line of the native action log. Never holds screen contents.
 class PhoneLogEntry {
   const PhoneLogEntry({
     required this.time,
@@ -1289,7 +1148,6 @@ class PhoneLogEntry {
     rawDecision: _text(m['decision']),
   );
 
-  /// Epoch milliseconds (seconds tolerated) or an ISO string; null if neither.
   static DateTime? _time(Object? v) {
     if (v is num) {
       final n = v.toInt();
@@ -1301,7 +1159,6 @@ class PhoneLogEntry {
 
   final DateTime? time;
 
-  /// Tool name, e.g. `tap` (an `mcp__phone__` prefix is tolerated).
   final String tool;
   final String? app;
   final String summary;
@@ -1309,9 +1166,7 @@ class PhoneLogEntry {
   final String? rawDecision;
 }
 
-// ── Channel ──────────────────────────────────────────────────────────────────
 
-/// A bounded local-only preview message; it never joins ordinary phone status.
 class PhonePreviewFrame {
   const PhonePreviewFrame({
     required this.taskId,
@@ -1357,7 +1212,6 @@ class PhonePreviewFrame {
   final Uint8List? imageBytes;
 }
 
-/// Typed wrapper over the private phone method, status, and preview channels.
 class PhoneChannel {
   PhoneChannel({MethodChannel? methods, EventChannel? events, EventChannel? preview})
     : canListenBeforeSkillListing = events != null || (!kIsWeb && Platform.isAndroid),
@@ -1365,18 +1219,15 @@ class PhoneChannel {
       _pushes = events == null ? _defaultPushes : _eventStream(events),
       _preview = preview ?? const EventChannel('dsh/phone/preview');
 
-  /// The Android host registers PhonePlugin before Dart starts. An injected event channel supplies its own source.
   final bool canListenBeforeSkillListing;
 
   final MethodChannel _methods;
   final EventChannel _preview;
-  // A named native channel has one listen/cancel pair, including when callers construct separate wrappers.
   static final _defaultPushes = _eventStream(const EventChannel('dsh/phone/events'));
   static Stream<SkillWireMap> _eventStream(EventChannel events) =>
       events.receiveBroadcastStream().where((raw) => raw is SkillWireMap).cast<SkillWireMap>();
   final Stream<SkillWireMap> _pushes;
 
-  /// Status snapshots from all supported platforms are untagged.
   late final Stream<PhoneStatus> statusChanges = _pushes
       .where((map) => map['type'] == null || map['type'] == 'status')
       .map(PhoneStatus.fromMap);
@@ -1398,10 +1249,7 @@ class PhoneChannel {
 
   Future<bool> setEnabled(bool enabled) => _bool('setEnabled', {'enabled': enabled});
 
-  /// Her full-mode sessions on this phone's engine, replacing the last set.
-  /// Native lets exactly these operate the phone with the switch off.
 
-  /// Explicit preference only; native snapshots it when a new background driver is created.
   Future<PhoneResult> setBackgroundViewport(PhoneBackgroundViewport preset) =>
       _result('setBackgroundViewport', {'preset': preset.name});
 
@@ -1410,7 +1258,6 @@ class PhoneChannel {
 
   Future<bool> setBackgroundPreview(bool enabled) => _bool('setBackgroundPreview', {'enabled': enabled});
 
-  /// One App viewer at a time. Cancellation completes after the native ACK.
   Stream<PhonePreviewFrame?> previewFrames(int taskId) {
     final messenger = _preview.binaryMessenger;
     final control = MethodChannel(_preview.name, _preview.codec, messenger);
@@ -1556,7 +1403,6 @@ class PhoneChannel {
 
   Future<PhoneResult> grantSecureSettings() => _result('grantSecureSettings');
 
-  /// This app's system "App info" page (restricted settings, notifications).
   Future<bool> openAppDetails() => _bool('openAppDetails');
 
   Future<ScreenTestResult> testScreen() async {
@@ -1572,10 +1418,8 @@ class PhoneChannel {
 
   Future<PhoneResult> setBackgroundMode(PhoneBackgroundMode mode) => _result('setBackgroundMode', {'mode': mode.name});
 
-  /// The caller gates these actions on the advertised versioned capabilities.
   Future<PhoneResult> setPrivilegedMode(PhonePrivilegedMode mode) => _result('setBackgroundMode', {'mode': mode.name});
 
-  /// An explicit keep choice. Success means saved; status reports actual recovery.
   Future<PhoneResult> setBackgroundKeep(PhonePrivilegedMode mode, bool enabled) =>
       _result('setBackgroundKeep', {'mode': mode.name, 'enabled': enabled});
 
@@ -1586,10 +1430,8 @@ class PhoneChannel {
 
   Future<bool> requestShizukuPermission() => _bool('requestShizukuPermission');
 
-  /// Posts the notification with a code field for 「使用配对码配对设备」.
   Future<PhoneResult> adbStartPairing() => _result('adbStartPairing');
 
-  /// The in-app fallback: the six-digit code (and port) typed here.
   Future<PhoneResult> adbPair(String code, {int? port}) => _result('adbPair', {'code': code, 'port': port});
 
   Future<PhoneResult> adbConnect({int? port}) => _result('adbConnect', port == null ? null : {'port': port});
@@ -1613,8 +1455,6 @@ class PhoneChannel {
   Future<bool> setAutoDismissEnabled(bool enabled) =>
       _bool('setPolicies', {'autoDismissEnabled': enabled});
 
-  /// Lifts or restores one hard rule, and nothing else (`setPolicies` keeps
-  /// what it isn't sent).
   Future<bool> setUnlock(PhoneUnlock unlock, bool on) => _bool('setPolicies', {
     'unlocks': {unlock.name: on},
   });
@@ -1662,8 +1502,6 @@ class PhoneChannel {
 
   Future<bool> pauseTask(int taskId, bool paused) => _bool('pauseTask', {'taskId': taskId, 'paused': paused});
 
-  /// Private, structured engine request. Native owns the UI identity, nonce,
-  /// one-active-card policy and 30-second deadline; text is never an action.
   Future<PhonePromptResult> presentPrompt({
     required String requestId,
     required String sessionId,
@@ -1708,19 +1546,11 @@ class PhoneChannel {
   Future<void> cancelPrompt(String requestId) async {
     try {
       await _methods.invokeMethod<void>('cancelPrompt', {'requestId': requestId}).timeout(const Duration(seconds: 2));
-    } on MissingPluginException {
-      // An older native module has no prompt to cancel.
-    } on PlatformException {
-      // Native also retires prompts with its task and engine lifecycle.
-    } on TimeoutException {
-      // The native 30-second deadline remains the final bound.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {} on TimeoutException catch (_) {}
   }
 
-  /// The 悬浮条 settings; null without the native side.
   Future<PhoneOverlayPrefs?> overlayPrefs() => _overlay('overlayPrefs');
 
-  /// Writes what is given (the rest stays); the stored result, null without the native side.
   Future<PhoneOverlayPrefs?> setOverlayPrefs({
     double? idleOpacity,
     bool? autoCollapse,
@@ -1733,10 +1563,6 @@ class PhoneChannel {
     'systemIsland': ?systemIsland,
   });
 
-  /// Whether this phone has its own island the task can show in (HyperOS 超级岛,
-  /// ColorOS 流体云, MagicOS): `vendor`; and whether it does now (`shows`: the
-  /// live activity is on and the system promotes it). False without the native side.
-  /// Installed apps' names and icons (PNG) by package; apps not installed are left out.
   Future<Map<String, ({String label, Uint8List icon})>> appInfo(List<String> packages) async {
     if (packages.isEmpty) return const {};
     try {
@@ -1763,16 +1589,10 @@ class PhoneChannel {
     }
   }
 
-  /// What DSH last said in [sessionId], the conversation driving the phone, for
-  /// the island's card (null forgets it). Best effort: an older native side ignores it.
   Future<void> setPhoneThought(String sessionId, String? text) async {
     try {
       await _methods.invokeMethod<bool>('setPhoneThought', {'sessionId': sessionId, 'text': text});
-    } on MissingPluginException {
-      // An older native module shows no thoughts.
-    } on PlatformException {
-      // Nothing to show then.
-    }
+    } on MissingPluginException catch (_) {} on PlatformException catch (_) {}
   }
 
   Future<PhoneOverlayPrefs?> _overlay(String method, [Object? args]) async {
@@ -1786,9 +1606,6 @@ class PhoneChannel {
     }
   }
 
-  /// The turn that drove the phone ended: closes the overlay and ends the
-  /// task; with [reopen], brings the app forward on [sessionId] (just the app
-  /// when null) if it is in the background, and says whether it came up.
   Future<PhoneFinish> finishTask({required int taskId, String? sessionId, String? host, bool reopen = false, String? runId, int? generation, bool appOnly = false}) async {
     try {
       final map = await _methods.invokeMapMethod<Object?, Object?>('finishTask', {

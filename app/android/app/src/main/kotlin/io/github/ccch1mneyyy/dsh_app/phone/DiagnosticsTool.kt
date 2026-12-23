@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone
 
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** App-owned report sections only: no filesystem, shell, screen or permission APIs. */
 class DiagnosticsTool(private val refresh: () -> Boolean) {
     private class Report(val generation: Long, val collectedAt: String, val sections: Map<String, String>)
     private class Publication(val report: Report?, val error: String = "diagnostics_unavailable")
@@ -12,7 +11,6 @@ class DiagnosticsTool(private val refresh: () -> Boolean) {
     private var generation = 0L
     private val refreshing = AtomicBoolean(false)
 
-    /** A manual/IME report must never replace the ordinary tool-visible publication. */
     @Synchronized fun published(collectedAt: Any?, sections: Any?, manual: Boolean = false) {
         if (manual) return
         val at = (collectedAt as? String)?.takeIf { it.length in 1..64 && it.none { c -> c < ' ' } }

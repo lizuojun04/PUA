@@ -1,6 +1,3 @@
-// A deterministic projection of retained facts, not a generated summary.
-// Only the neutral event/presentation contract gives a field its meaning;
-// prose, tool names and opaque native data never decide a category here.
 const sourceOf = (event, eventIndex, extra = {}) => ({ eventIndex, type: event.type,
   ...(event.seq === undefined ? {} : { seq: event.seq }), ...extra });
 const toolKey = event => JSON.stringify([event.parentCallId ?? null, event.turn, event.step, event.callId]);
@@ -51,8 +48,6 @@ export function createHandoff(log, source) {
         if (presentation === undefined) break;
         if (presentation.card === 'terminal') {
           const callView = call?.event.presentation;
-          // This records a process outcome, including failed/unknown exits.
-          // Even exitCode 0 is not evidence that any test assertion passed.
           packet.verifications.push({ kind: 'terminal-result',
             title: presentation.title ?? (callView?.card === 'terminal' ? callView.title : null),
             cwd: callView?.card === 'terminal' ? callView.cwd ?? null : null,
@@ -65,7 +60,6 @@ export function createHandoff(log, source) {
           case 'diff':
             presentation.diffs.forEach((diff, itemIndex) => {
               const source = sourceOf(event, eventIndex, { itemIndex });
-              // null before-image means unknown, never an empty old file.
               const value = 'patch' in diff
                 ? { path: diff.path, patch: diff.patch, ...optional(diff, ['change', 'movePath']) }
                 : { path: diff.path, oldText: diff.oldText, newText: diff.newText, ...optional(diff, ['oldStart', 'newStart']) };

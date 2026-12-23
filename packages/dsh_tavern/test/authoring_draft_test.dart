@@ -9,8 +9,6 @@ import 'package:test/test.dart';
 
 import 'support/t24_engine_harness.dart' show T24Model, t24Card;
 
-// Real engine, SQLite, resource files and regex worker. The lifecycle cases
-// delay one genuine File read; no authoring implementation or worker is faked.
 const _deadline = Duration(seconds: 10);
 const _regexTarget = TavernAuthoringTarget(kind: TavernAuthoringTargetKind.regexLibrary, id: 'global');
 

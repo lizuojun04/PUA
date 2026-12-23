@@ -39,7 +39,6 @@ class BuildNumberTest(unittest.TestCase):
     def test_clock_is_utc_plus_8_whatever_the_input_zone(self):
         self.assertEqual(build_number(at("2026-10-25T04:34Z")), 10251234)
         self.assertEqual(build_number(at("2026-10-24T22:34-06:00")), 10251234)
-        # 16:30 UTC on New Year's Eve is already next year at UTC+8.
         self.assertEqual(build_number(at("2026-12-31T16:30Z")), 101010030)
 
     def test_needs_a_timezone(self):
@@ -54,14 +53,12 @@ class BuildNumberTest(unittest.TestCase):
         self.assertLessEqual(build_number(at("2046-12-31T23:59+08:00")), MAX_VERSION_CODE)
 
     def test_later_minute_is_always_larger(self):
-        # Every minute around the boundaries that could break ordering…
         edges = ["2026-10-25T12:00", "2026-12-31T23:00", "2027-02-28T23:00", "2028-02-28T23:00",
                  "2028-12-31T23:00", "2036-06-30T23:00", "2046-12-31T22:58"]
         for edge in edges:
             start = at(edge + "+08:00")
             codes = [build_number(start + datetime.timedelta(minutes=m)) for m in range(62)]
             self.assertEqual(codes, sorted(set(codes)), edge)
-        # …and hourly across the whole range.
         t, end, last = at("2026-01-01T00:00+08:00"), at("2046-12-31T23:00+08:00"), 0
         while t <= end:
             code = build_number(t)

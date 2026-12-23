@@ -1,6 +1,3 @@
-// SshHostLink orchestration with a fake transport and remote: step order,
-// host-key TOFU, reconnect / reuse, restart detection, backoff and kicks.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -16,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_ssh.dart';
 import 'support/wait.dart';
 
-/// Fast backoff so reconnect tests take milliseconds.
 Backoff quick({int? maxAttempts = 5}) =>
     Backoff(initial: const Duration(milliseconds: 10), max: const Duration(milliseconds: 40), maxAttempts: maxAttempts);
 
@@ -286,7 +282,6 @@ void main() {
     server.last.drop();
     await reconnecting;
     expect(l.status.phase, HostLinkPhase.reconnecting);
-    // Without the kick the next attempt would be ~15–30 s away.
     final failedAttempt = nextStatus(
       l,
       (s) => s.phase == HostLinkPhase.reconnecting && s.error?.message == 'down',
@@ -294,7 +289,6 @@ void main() {
     );
     kicks.add(null);
     await failedAttempt;
-    // The kicked attempt hit failNext; kick again for the one that works.
     final connected = nextStatus(l, (s) => s.isConnected, what: '第二次立即重试成功');
     kicks.add(null);
     await connected;

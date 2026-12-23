@@ -1,7 +1,3 @@
-// A read-only spreadsheet view for CSV / TSV / XLSX previews — row numbers down
-// the left, the first row pinned as the header, both axes scrolling, a tapped
-// cell's full text in a bar at the bottom.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,7 +7,6 @@ import '../../l10n/l10n.dart';
 import '../../state/sheet_files.dart';
 import '../theme/theme.dart';
 
-/// `0` → `A`, `27` → `AB`.
 String columnLetters(int index) {
   var n = index + 1;
   final out = StringBuffer();
@@ -29,17 +24,13 @@ String columnLetters(int index) {
 
 final _numeric = RegExp(r'^[-+]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?%?$');
 
-/// Whether a cell reads as a number (right-aligned, tabular figures).
 bool isNumericCell(String text) => text.isNotEmpty && text != '.' && _numeric.hasMatch(text.trim());
 
-/// Row numbers on the left, the first row pinned as the header, scrolling both
-/// ways; a tapped cell shows its full text at the bottom.
 class SheetTable extends StatefulWidget {
   const SheetTable({super.key, required this.grid, this.maxColumns = 200});
 
   final SheetGrid grid;
 
-  /// Columns past this are left out (a note says so).
   final int maxColumns;
 
   static const rowHeight = 36.0;
@@ -100,7 +91,6 @@ class _SheetTableState extends State<SheetTable> {
   TextStyle _cellStyle(BuildContext context) =>
       Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13.5, height: 1.3);
 
-  /// Column widths from the header and the first rows' text.
   void _measure(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     if (_widths != null && _scaler == scaler) return;
@@ -276,7 +266,6 @@ class _SheetTableState extends State<SheetTable> {
   }
 }
 
-/// The tapped cell: its address and full text (selectable).
 class _CellBar extends StatelessWidget {
   const _CellBar({required this.label, required this.text});
 

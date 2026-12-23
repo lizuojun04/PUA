@@ -1,5 +1,3 @@
-// Real SessionStore forks, JSONL codecs, files and native writer leases.
-// All sessions are synthetic; no Host, model calls or user data are involved.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs/promises';
@@ -107,11 +105,8 @@ for (const compression of ['none', 'zstd']) for (const kind of ['catalog', 'team
       try { assert.equal(reader.header.id, id); await reader.read(); }
       finally { await reader.close(); }
     }
-    // A subagent session is still not deletable on its own...
     await assert.rejects(f.storage.dshGoDeletion.delete(f.child.id, hooks()), related);
     assert.equal(f.storage.dshGoDeletion.deleted(f.child.id), false);
-    // ...but the source's own catalog/team history no longer blocks the chat, and
-    // deleting the source takes its persisted subagent session with it.
     await f.storage.dshGoDeletion.delete(f.source.id, hooks());
     for (const id of [f.source.id, f.child.id]) {
       assert.equal(f.storage.dshGoDeletion.deleted(id), true, id);

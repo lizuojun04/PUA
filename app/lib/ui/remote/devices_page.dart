@@ -29,7 +29,6 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// Devices signed in to the active host, and a way to sign one out.
 class DevicesPage extends ConsumerStatefulWidget {
   const DevicesPage({super.key});
 
@@ -41,7 +40,6 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
   Timer? _poll;
   final _signingOut = <String>{};
 
-  /// Signed out here: the row folds away before the next read drops it.
   final _gone = <String>{};
 
   @override
@@ -50,7 +48,6 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
     super.dispose();
   }
 
-  /// Re-reads at the Host's own interval while the page is open.
   void _schedule(DeviceHubList list) {
     _poll?.cancel();
     final ms = list.pollIntervalMs.clamp(5000, 10 * 60 * 1000);
@@ -94,7 +91,6 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
     }
     if (!mounted) return;
     setState(() => _signingOut.remove(device.id));
-    // A failed issuer may have revoked part of it already: re-read, never guess.
     ref.invalidate(deviceHubProvider);
     messenger
       ?..hideCurrentSnackBar()
@@ -170,7 +166,6 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
     );
   }
 
-  /// This device first, then the ones online, then the most recent sign-in.
   static int _compare(DeviceHubList list, DeviceInfo a, DeviceInfo b) {
     int rank(DeviceInfo d) => d.id == list.currentDeviceId
         ? 0
@@ -252,8 +247,6 @@ class _DeviceRow extends StatelessWidget {
   };
 }
 
-/// What the person would call the device: its model, else its browser, else
-/// what kind of device it is.
 String deviceName(L10n l10n, DeviceInfo device) =>
     device.model ??
     _browserName(device) ??
@@ -271,8 +264,6 @@ String? _browserName(DeviceInfo device) {
   return version == null ? browser.name : '${browser.name} $version';
 }
 
-/// The device's glyph, with a small green dot at its corner while it is
-/// connected (or is this one).
 class _DeviceGlyph extends StatelessWidget {
   const _DeviceGlyph({required this.icon, required this.present});
 
@@ -311,7 +302,6 @@ class _DeviceGlyph extends StatelessWidget {
   }
 }
 
-/// A row-shaped placeholder while the first read is in flight.
 class _GhostRow extends StatelessWidget {
   const _GhostRow();
 

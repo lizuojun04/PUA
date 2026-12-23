@@ -1,8 +1,3 @@
-// Writing on the forum — a reply, or a new topic with a category and a title.
-// Markdown, like Discourse's own composer; pictures upload to the forum and go
-// in as `upload://` links; 「分享码」 attaches a pua share link that readers
-// install with one tap.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,7 +14,6 @@ import '../common/capsule_chip.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
-/// What is being written.
 sealed class ForumComposeTarget {
   const ForumComposeTarget();
 
@@ -32,7 +26,6 @@ final class ForumReplyTarget extends ForumComposeTarget {
   final int topicId;
   final String topicTitle;
 
-  /// The post being answered (null: the topic itself).
   final ForumPost? replyTo;
 
   @override
@@ -48,8 +41,6 @@ final class ForumNewTopicTarget extends ForumComposeTarget {
   String get draftKey => 'topic';
 }
 
-/// Unsent text, kept while the app runs (a sheet swiped away by accident
-/// comes back with its words).
 class ForumDraft {
   const ForumDraft({this.title = '', this.body = '', this.categoryId});
 
@@ -67,8 +58,6 @@ class ForumDraftsController extends Notifier<Map<String, ForumDraft>> {
   void save(String key, ForumDraft draft) =>
       state = {...state, key: draft}..removeWhere((_, d) => d.isEmpty && d.categoryId == null);
 
-  /// Drops [key]'s draft once [sent] (the entry stored at send time) is posted,
-  /// unless a different draft took its place.
   void clearSent(String key, ForumDraft? sent) {
     final d = state[key];
     if (d?.title == sent?.title && d?.body == sent?.body && d?.categoryId == sent?.categoryId) {
@@ -79,7 +68,6 @@ class ForumDraftsController extends Notifier<Map<String, ForumDraft>> {
 
 final forumDraftsProvider = NotifierProvider<ForumDraftsController, Map<String, ForumDraft>>(ForumDraftsController.new);
 
-/// A picked image: bytes and a file name. Null when the user backed out.
 typedef ForumPickedImage = ({List<int> bytes, String name});
 
 final forumImagePickerProvider = Provider<Future<ForumPickedImage?> Function()>((ref) {
@@ -96,7 +84,6 @@ final forumImagePickerProvider = Provider<Future<ForumPickedImage?> Function()>(
   };
 });
 
-/// Opens the composer; returns what was posted (null when closed unsent).
 Future<ForumPostResult?> showForumComposer(BuildContext context, ForumComposeTarget target) =>
     showAppSheet<ForumPostResult>(context, heightFactor: 0.92, builder: (_) => ForumComposerSheet(target: target));
 
@@ -154,7 +141,6 @@ class _ForumComposerSheetState extends ConsumerState<ForumComposerSheet> {
     _noticeIsError = error;
   });
 
-  /// Puts [markdown] on its own line at the cursor.
   void _insertBlock(String markdown) {
     final text = _body.text;
     final selection = _body.selection;
@@ -218,7 +204,6 @@ class _ForumComposerSheetState extends ConsumerState<ForumComposerSheet> {
       _notice = null;
     });
     final api = ref.read(forumApiProvider);
-    // Read before awaiting: the sheet may be closed by the time the post lands.
     final drafts = ref.read(forumDraftsProvider.notifier);
     final draftKey = widget.target.draftKey;
     final sent = ref.read(forumDraftsProvider)[draftKey];
@@ -381,8 +366,6 @@ class _ForumComposerSheetState extends ConsumerState<ForumComposerSheet> {
   }
 }
 
-/// The composer's bottom row: 图片 · 分享码 on the left, the send button on
-/// the right; all 40 tall, [kSheetGutter] from both edges.
 class ForumComposerToolbar extends StatelessWidget {
   const ForumComposerToolbar({
     super.key,

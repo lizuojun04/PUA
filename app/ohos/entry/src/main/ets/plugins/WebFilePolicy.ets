@@ -1,4 +1,3 @@
-// URI validation uses the public OH URI parser. UNCOMPILED_SDK / NOT_RUN_DEVICE.
 import uri from '@ohos.uri';
 
 export class WebPickRequest {
@@ -47,8 +46,6 @@ export function webFileSuffixFilters(raw: string[], extensionsForMime: (mime: st
       else if (mime.test(value)) {
         try { extensions = extensionsForMime(value); }
         catch (_) { return []; }
-        // accept is a UI hint. Do not exclude an unknown MIME by silently
-        // narrowing a mixed request to only the extensions we happen to know.
         if (extensions.length === 0 || extensions.some((item: string) => !suffix.test(item.toLowerCase()))) return [];
       } else continue;
       for (const extension of extensions) {
@@ -58,8 +55,6 @@ export function webFileSuffixFilters(raw: string[], extensionsForMime: (mime: st
       }
     }
   }
-  // One combined filter expresses the union; separate entries would initially
-  // display only whichever individual suffix the system selected by default.
   return result.length === 0 ? [] : [result.join(',')];
 }
 

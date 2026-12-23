@@ -114,8 +114,6 @@ export class OhosLastKnownGoodStorage implements LkgStorage {
     const dependencies: LkgVersion[] = [];
     for (const name of Object.keys(deps)) {
       let version: string | null = null;
-      // Unknown or symlinked third-party installation is never treated as a
-      // proven matching version. Do not follow a package link out of this root.
       if (/^(?:@[A-Za-z0-9_.-]+\/)?[A-Za-z0-9_.-]+$/.test(name) && !name.split('/').some((part: string): boolean => part === '.' || part === '..')) {
         try {
           const text = await this.read(this.home + '/node_modules/' + name + '/package.json', 1024 * 1024);
@@ -123,7 +121,7 @@ export class OhosLastKnownGoodStorage implements LkgStorage {
             const installed = JSON.parse(text) as Record<string, Object>;
             if (typeof installed['version'] === 'string' && (installed['version'] as string).length > 0 && (installed['version'] as string).length <= 512) version = installed['version'] as string;
           }
-        } catch (_) { /* unknown dependency version disables it during restore */ }
+        } catch (_) {  }
       }
       dependencies.push({ name, version });
     }
@@ -137,8 +135,6 @@ export class OhosLastKnownGoodStorage implements LkgStorage {
     await this.assertUnlocked();
     if (pair.patchText === null) {
       await this.metadata.removeFile(this.home + '/cordis.patch.yml');
-      // A prior unlink may have reached disk before its parent fsync failed.
-      // Missing is not a durability receipt, so flush this fixed parent again.
       const file = await fs.open(this.home, fs.OpenMode.READ_ONLY | fs.OpenMode.DIR | fs.OpenMode.NOFOLLOW);
       try { await fs.fsync(file.fd); } finally { await this.close(file); }
     } else await this.metadata.writeTextAtomic(this.home + '/cordis.patch.yml', pair.patchText);
@@ -152,16 +148,11 @@ export class OhosLastKnownGoodStorage implements LkgStorage {
     const manifest = this.context.filesDir + '/dsh-runtime/installed.json';
     if (await this.read(manifest, 16 * 1024 * 1024) === null) this.invalid();
     const manifestHash = await fileHash.hash(manifest, 'sha256');
-    // Native HAP bytes are immutable for this process; installation can change
-    // before first Node start, so the payload identity is deliberately uncached.
     return JSON.stringify({ hap, manifestHash });
   }
   private async readIdentity(): Promise<string> {
     const bundle = await bundleManager.getBundleInfoForSelf(bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_HAP_MODULE);
     const modules = bundle.hapModulesInfo.map((module: bundleManager.HapModuleInfo): string => {
-      // A module only has a hash when its installer passed one, so a sideloaded HAP
-      // has none. A config depends on the engine, and the native libraries and the
-      // payload manifest still pin those bytes.
       if (!module.name || typeof module.hashValue !== 'string') this.invalid();
       return module.name + ':' + module.hashValue;
     }).sort();

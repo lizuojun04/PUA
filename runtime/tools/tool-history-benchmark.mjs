@@ -1,4 +1,3 @@
-// Real Session admission and toolHistory; preparation/oracles excluded from measured intervals.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';

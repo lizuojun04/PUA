@@ -1,6 +1,3 @@
-// Actual 0.3 engine modules and SessionData-backed projection registration.
-// No loop is mounted: this checks adapter loading and its unavailable result,
-// not model admission, tool execution, or a complete recall composition.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';

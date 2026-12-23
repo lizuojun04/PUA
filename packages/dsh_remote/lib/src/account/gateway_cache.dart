@@ -1,7 +1,5 @@
 part of 'remote_account.dart';
 
-/// One logical connection owns a route. Cold opens wait for earlier cache
-/// writes; a late close from a retired connection cannot erase a newer route.
 class _GatewayRoute {
   _GatewayRoute(RemoteAccount account, _Credentials credentials, this.hostId)
     : _server = account.serverUrl,
@@ -38,12 +36,12 @@ class _GatewayRoute {
       _stored = cached != null;
       return cached;
     } on Object {
-      return null; // Route hints are optional; discovery remains authoritative.
+      return null;
     }
   }
 
   void remember() {
-    if (_stored || migrated) return; // Cache hits never extend the deadline.
+    if (_stored || migrated) return;
     _stored = true;
     final value = jsonEncode({'origin': gateway.origin, 'savedAt': DateTime.now().millisecondsSinceEpoch});
     _write(() => _store.write(_key, value));

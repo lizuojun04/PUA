@@ -53,7 +53,6 @@ def main():
     report = {'schema': 1, 'status': 'RUNNING', 'scope':
               'Actual Dart/HTTP and 1216 ETS methods; explicit Flutter/provider/AudioRenderer OS boundaries; no Flutter engine, SDK, device or paid API claim'}
     try:
-        # Known source contexts, not a general reflection/compatibility layer.
         contexts = json.loads((fixture / 'source-contexts.json').read_text())
         context = next((name for name, files in contexts.items()
                         if all(sha(source / path) == expected for path, expected in files.items())), None)
@@ -88,8 +87,6 @@ def main():
                 if sha(path) != digest:
                     raise ValueError('dependency source differs: ' + name + '/' + relative)
                 package_files[str(path)] = digest
-        # The test copy always starts from this invocation's candidate, not a
-        # previous good host view or a machine package's dsh_client sources.
         tracked = [source / path for path in contract['native']]
         tracked += [source / 'runtime/tests/ohos/speech-upper.py', source / 'tooling/ohos/run-gates.py']
         tracked += [args.bridge_source.resolve(), source / 'app/pubspec.lock']

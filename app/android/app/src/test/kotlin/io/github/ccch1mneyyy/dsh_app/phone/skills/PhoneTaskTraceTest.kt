@@ -21,7 +21,6 @@ class PhoneTaskTraceTest {
         val trace = PhoneTaskTrace(); val original = owner(); trace.start(original)
         accepted(trace, original)
         assertNull(trace.snapshot(original)!!.steps.single().navigation)
-        // Consumer fixture only: Main/PackageManager production is tested separately on device.
         val witness = PhoneSkillNavigationWitness(10123, 164, 1, "a".repeat(64))
         val ticket = trace.beginAction(original, PhoneAction.Tap("s91", 32), target("More"))
         trace.finish(ticket, true, false, true, witness)
@@ -125,7 +124,7 @@ class PhoneTaskTraceTest {
             val trace = PhoneTaskTrace(); val owner = owner(); trace.start(owner)
             if (hasAction) accepted(trace, owner)
             trace.complete(owner, false)
-            trace.complete(owner, true) // Cannot upgrade a closed record.
+            trace.complete(owner, true)
             assertFalse(trace.snapshot(owner)!!.canDraft)
         }
         val trace = PhoneTaskTrace(); val owner = owner(); trace.start(owner); trace.complete(owner, true)

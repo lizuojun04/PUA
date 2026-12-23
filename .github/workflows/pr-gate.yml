@@ -1,11 +1,3 @@
-# PR 入口门禁——CONTRIBUTING.md「不接受外部 PR」的 CI 落地。
-# 逻辑在 .github/scripts/pr-intake/，本文件只编排。
-#
-# GitHub 从 2026-12 起默认不让公开仓库用 pull_request_target 触发工作流，原来
-# 监听 opened / reopened 的门禁因此每次都启动失败。现在改为定时扫描：每 10 分钟
-# 把所有开着的 PR 交给同一段逻辑，作者没有写权限、也不在白名单里的就留言并关闭。
-# 只检出默认分支的 .github，从不运行 PR 里的代码。
-# 维护者 reopen 视为放行（看时间线上最后一次 reopen 的人）；其他人 reopen，下一轮再关。
 name: PR Gate
 
 on:

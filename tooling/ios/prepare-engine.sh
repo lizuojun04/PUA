@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Prepares what the app needs to run the engine on the phone, in app/ios/Engine/
-# (not in git): the pinned NodeMobile, the runtime archive composed by runtime/ohos,
-# and the sources of the two native addons. Then the Xcode build (or
-# tooling/ios/build-engine-native.sh) can compile the rest.
-#
-#   tooling/ios/prepare-engine.sh            # needs python3 >= 3.11, curl, and network
-#
-# Without this the app still builds and only connects to remote hosts.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -33,7 +25,7 @@ PYTHON="${PYTHON:-python3}"
   exit 1
 }
 sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
-fetch() { # url sha256 file
+fetch() {
   if [[ ! -f "$3" || "$(sha256 "$3")" != "$2" ]]; then
     curl -fsSL --retry 3 -o "$3.partial" "$1"
     [[ "$(sha256 "$3.partial")" == "$2" ]] || {
@@ -45,12 +37,10 @@ fetch() { # url sha256 file
 }
 
 mkdir -p "$WORK"
-# prepare-inputs.py compares paths lexically, so a ".." here would look inside the repository.
 WORK="$(cd "$WORK" && pwd -P)"
 STEP="$(mktemp -d "$WORK/run.XXXXXX")"
 trap 'rm -rf "$STEP"' EXIT
 
-# The host Node only composes the archive; nothing of it reaches the phone.
 if [[ ! -x "$WORK/$NODE_DIST/bin/node" ]]; then
   curl -fsSL --retry 3 -o "$STEP/SHASUMS256.txt" "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt"
   expected="$(awk -v name="$NODE_DIST.tar.gz" '$2 == name { print $1 }' "$STEP/SHASUMS256.txt")"
@@ -64,7 +54,6 @@ fi
 NODE="$WORK/$NODE_DIST/bin/node"
 NPM="$WORK/$NODE_DIST/bin/npm"
 export PATH="$WORK/$NODE_DIST/bin:$PATH"
-# The composition pins its own npm, which isn't the one this Node ships with.
 NPM_VERSION="$("$PYTHON" -c 'import json, sys; print(json.load(open(sys.argv[1]))["installation"]["npmVersion"])' \
   "$ROOT/runtime/ohos/package/composition.json")"
 if [[ "$("$NPM" --version)" != "$NPM_VERSION" ]]; then
@@ -75,7 +64,6 @@ fi
 fetch "$NODE_MOBILE_URL" "$NODE_MOBILE_SHA256" "$WORK/nodemobile.zip"
 fetch "$ADDON_URL" "$ADDON_SHA256" "$WORK/require-builtin.tar.gz"
 
-# Input preparation refuses an existing directory and a path inside the repository.
 "$PYTHON" -I -B "$ROOT/runtime/ohos/package/prepare-inputs.py" --target ohos \
   --node "$NODE" --npm "$NPM" --cache "$WORK/npm" --out "$STEP/inputs" >"$STEP/inputs.json" || {
   cat "$STEP"/inputs/*.stderr >&2 2>/dev/null || true
@@ -87,7 +75,6 @@ mkdir -p "$TOOLS"
 cp "$ROOT/runtime/ohos/node/build-tools/package.json" "$ROOT/runtime/ohos/node/build-tools/package-lock.json" "$TOOLS/"
 (cd "$TOOLS" && "$NPM" ci --no-audit --no-fund --cache "$WORK/npm" >/dev/null)
 
-# build-rg-regex resolves re2js next to itself and writes under its own build/, both gitignored.
 PROCESS="$ROOT/runtime/ohos/process"
 LINKED=""
 if [[ ! -e "$PROCESS/node_modules" ]]; then
@@ -121,7 +108,6 @@ FLOCK="$STEP/inputs/dsh/node_modules/@deepseek-ai/node-addon-system"
 cp "$FLOCK/src/flock.c" "$STAGE/addons/flock/"
 tar xzf "$WORK/require-builtin.tar.gz" --strip-components=3 -C "$STAGE/addons/require-builtin" \
   "dsh-node-addon-require-builtin-$ADDON_COMMIT/packages/native"
-# Build headers only, and an optional peer in the locks, so the install above leaves them out.
 API="$STEP/node-addon-api"
 mkdir -p "$API"
 (cd "$API" && "$NPM" pack --silent --cache "$WORK/npm" node-addon-api@8.9.2 >/dev/null && tar xzf node-addon-api-8.9.2.tgz --strip-components=1)

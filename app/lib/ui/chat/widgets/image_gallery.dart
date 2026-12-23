@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../../feel/feel.dart';
 
-/// A full-resolution picture, optionally read only when its page is built.
 @immutable
 class ViewerImage {
   const ViewerImage({required this.name, required ImageProvider this.image, this.heroTag}) : load = null;
@@ -17,8 +16,6 @@ class ViewerImage {
   final Object? heroTag;
 }
 
-/// A gallery's gesture layer. Each page starts fitted; enlarged pictures pan
-/// instead of turning pages. The caller owns loading, errors and the chrome.
 class ImagePager extends StatefulWidget {
   const ImagePager({
     super.key,
@@ -68,7 +65,6 @@ class _ImagePagerState extends State<ImagePager> {
       widget.onPageChanged?.call(index);
     },
     itemBuilder: (context, index) => ZoomableImage(
-      // A page becoming inactive also forgets its previous transform.
       key: ValueKey((index, index == _index)),
       onTap: widget.onTap,
       tapWhenZoomed: widget.tapWhenZoomed,
@@ -81,8 +77,6 @@ class _ImagePagerState extends State<ImagePager> {
   );
 }
 
-/// Pinch to 8x, double-tap around the touched point to 2.5x and back.
-/// The transform is bounded by the viewport, including while pinching back.
 class ZoomableImage extends StatefulWidget {
   const ZoomableImage({
     super.key,
@@ -147,7 +141,6 @@ class _ZoomableImageState extends State<ZoomableImage> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       _size = constraints.biggest;
-      // Rotation/resizing must not leave the picture outside the new viewport.
       _offset = _bounded(_offset, _scale);
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -183,9 +176,6 @@ class _ZoomableImageState extends State<ZoomableImage> {
   );
 }
 
-/// Unlike a normal scale recognizer, a fitted image does not claim a one-finger
-/// drag before PageView can see it. Two fingers claim both arenas immediately,
-/// so a pinch cannot accidentally start a page turn.
 class _ImageScaleGestureRecognizer extends ScaleGestureRecognizer {
   _ImageScaleGestureRecognizer({super.debugOwner});
 

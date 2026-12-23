@@ -50,7 +50,6 @@ async function observe(ohos) {
 }
 
 async function isolatedCase(ohos) {
-  // The outer gate is native; only this child installs the real spawn-denying preload.
   const flags = ['--unhandled-rejections=strict', '--expose-internals', '--experimental-import-meta-resolve'];
   if (ohos) flags.push('--jitless', '--import', fileURLToPath(new URL('../../ohos/sim/preload.mjs', import.meta.url)));
   const { stdout, stderr } = await promisify(execFile)(process.execPath, [...flags, fileURLToPath(import.meta.url)], {
@@ -59,7 +58,6 @@ async function isolatedCase(ohos) {
     timeout: 5000,
   });
   const observed = JSON.parse(stdout);
-  // Denied attempts are expected here; the canary records actual executions separately.
   const diagnostics = stderr.trim().split('\n').filter(Boolean).map(line => {
     assert(line.startsWith('[ohos-sim] '), line);
     return JSON.parse(line.slice('[ohos-sim] '.length));

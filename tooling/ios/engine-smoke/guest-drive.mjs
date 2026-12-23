@@ -1,11 +1,3 @@
-// Drives thirteen real approval/guest rounds on the iOS Simulator, including
-// denial, per-call root grants, cancellation and persisted approval records.
-// The synthetic model chooses tools; the production approval chain decides them.
-//
-//   node guest-drive.mjs --simulator <udid> --smoke <binary> --frameworks <dir> --runtime <tree> \
-//     --work <new dir> --ws <dir holding the ws package>
-//
-// The Simulator shares this Mac's filesystem and loopback, which is what makes this work.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -52,7 +44,6 @@ async function main() {
 
     const model = await startGuestModel(workspace);
     cleanup = () => model.close();
-    // Trusted test host only: rootfs was published by the production Swift installer.
     const rootfs = realpathSync(values.rootfs);
     const marker = JSON.parse(await readFile(join(rootfs, 'installed.json'), 'utf8'));
     assert.equal(marker.version, '3.24.4');
@@ -104,7 +95,6 @@ async function main() {
         diagnostics.hostRecord(row, row?.kind === 'exit' && restarting);
         if (!row || typeof row !== 'object') continue;
         if (row.kind === 'ready') {
-          // The launch token stays in this private transport state, never the report.
           readies.push(row);
           for (const waiter of readyWaiters.splice(0)) waiter();
         } else if (row.kind === 'exit' && restarting) restarting = false;
@@ -141,8 +131,6 @@ async function main() {
           catch (error) { diagnostics.failure('cleanup-error', error); report.status = 'BLOCKED'; }
         }
       }
-      // exit can precede the final stderr/end/close notifications. An incomplete
-      // line at the bounded drain deadline remains withheld and marked incomplete.
       if (!childClosed) await Promise.race([closeDone, delay(2000)]);
       try { await model.close(); }
       catch (error) { diagnostics.failure('cleanup-error', error); report.status = 'BLOCKED'; }
@@ -306,7 +294,6 @@ async function main() {
           const heartbeat=join(workspace,'heartbeat');await delay(300);
           const before=(await stat(heartbeat)).size;await delay(500);assert.equal((await stat(heartbeat)).size,before,'guest writes continued after cancellation');
         }
-        // Reopen the same real session to inspect persisted approval records.
         diagnostic.setPhase('audit');
         const auditId='audit-'+mode;
         socket.send(JSON.stringify({type:'open',streamId:auditId,endpoint:'session/follow',payload:{args:{request:{address:{kind:'session',sessionId},assistantDeltas:false}}}}));
@@ -327,7 +314,6 @@ async function main() {
       const ready=await waitReady(0,240000);
       let session;
       for(const mode of ['deny','identity','osrelease','apkpath','pipeline','full','rootreadonly','rootdeny','rootallow','rootafter','exit','cancel','after'])session=await round(ready,mode,session);
-      // Every sensitive call requested a fresh approval. allowed-once did not become a standing grant.
       assert.equal(report.approvals,15);report.status='PASS';report.stage='complete';
     } catch (error) { diagnostics.failure('round-error', error); }
     await cleanup(); cleanup = async () => {};
@@ -341,7 +327,6 @@ async function main() {
     return report.status === 'PASS' ? 0 : 1;
   } finally { await cleanup(); }
 }
-// Setup/cleanup failures can include paths or arbitrary assertion text too.
 main().then(code => process.exit(code), error => {
   console.error(JSON.stringify({ status: 'BLOCKED', stage: 'setup-or-cleanup', error: safeError(error) }));
   process.exit(1);

@@ -1,9 +1,3 @@
-// Goldens for first run's 「想让 PUA 帮你做哪些事」 beside the unpack (the
-// pick, a step, a step after a denial, a maker's switch after the trip, the
-// restricted-settings steps, the summary) and 设置 › 系统权限, on a vivo.
-//
-//   flutter test --update-goldens test/access/access_golden_test.dart
-
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/access_state.dart';
@@ -25,11 +19,8 @@ import '../shell/golden_harness.dart';
 import '../support/english_preview.dart';
 import 'support.dart';
 
-/// Step 3 of 4 with the unpack's capsule, as first run shows it.
 Widget _beside(Widget page) => OnboardingProgress(step: 3, steps: 4, runtime: true, onRemote: () {}, child: page);
 
-/// Overrides built inside each test (fakes made at load time would live
-/// outside the test's zone).
 List<Override> Function() _with(AccessReadings readings, {Answer? answer, Set<String> visited = const {}}) => () {
   SharedPreferences.setMockInitialValues({if (visited.isNotEmpty) AccessVisitedController.prefsKey: [...visited]});
   return [
@@ -128,7 +119,6 @@ void main() {
     brightness: Brightness.dark,
   );
 
-  // 继续 failed (the readings could not be taken): the notice with 重试.
   late FlakyAccessDriver flaky;
   goldenBoth(
     'access_summary_finish_failed',

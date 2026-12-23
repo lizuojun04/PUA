@@ -10,7 +10,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Instances expands recurring events. All-day events use UTC calendar dates. */
 internal fun readCalendar(context: Context, from: LocalDate, to: LocalDate, zone: ZoneId): SysResult {
     if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
         return calendarPermissionRequired()
@@ -38,7 +37,6 @@ internal fun readCalendar(context: Context, from: LocalDate, to: LocalDate, zone
                 val start = it.getLong(1)
                 val end = it.getLong(2)
                 val allDay = it.getInt(3) != 0
-                // An event ending exactly at midnight belongs to the preceding day.
                 if (!allDay && end == fromLocal && start < fromLocal) continue
                 if (items.size == 50) {
                     more = true

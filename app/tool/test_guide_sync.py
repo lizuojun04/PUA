@@ -122,7 +122,6 @@ class GuideSyncTest(unittest.TestCase):
         manifest = json.loads((assets / 'manifest.json').read_text())
         self.assertEqual(manifest['harmony']['harmony-zh-01-engine.md'], 'zh/01-engine.md')
         self.assertEqual(manifest['harmony']['harmony-SKILL.md'], 'SKILL.md')
-        # Android's own map doesn't move: the file set and what each file holds.
         self.assertEqual(manifest['files']['zh-01-engine.md'], 'zh/01-engine.md')
         self.assertNotIn('harmony-zh-01-engine.md', manifest['files'])
         self.assertEqual(
@@ -146,7 +145,6 @@ class GuideSyncTest(unittest.TestCase):
 
     def test_harmony_links_read_from_where_the_page_installs(self):
         self.harmony_pages()
-        # 02-settings has no HarmonyOS page, and is still next to this one once installed.
         self.write('docs/guide/harmony/zh/01-engine.md', '# 引擎\n\n[设置](02-settings.md) [目录](../README.md)\n')
         self.assertEqual(self.errors(), [])
         self.write('docs/guide/harmony/zh/01-engine.md', '# 引擎\n\n[宠物](06-pets.md)\n')
@@ -199,7 +197,6 @@ class GuideSyncTest(unittest.TestCase):
         self.assertFails('pua://open/terminal is not a page link')
         self.write('docs/guide/zh/02-settings.md', '# 设置\n\n[打开](pua://open/settings)\n')
         self.assertEqual(self.errors(), [])
-        # A row's link and a 全部功能 page open too.
         self.write('docs/guide/zh/02-settings.md', '# 设置\n\n[深色](pua://open/dark-mode) [自动化](pua://open/schedules)\n')
         self.assertEqual(self.errors(), [])
 

@@ -98,8 +98,6 @@ export class OhosLifecycleTransport {
   cancel() { wire.cancels++; }
 }
 
-// These constructors isolate unrelated installation/storage/managed-skill work.
-// Their methods fail if a test accidentally enters that work; no installation is claimed.
 export class OhosRuntimeStorage { constructor() {} }
 export class OhosRecoveryStorage { constructor() {} }
 export class OhosLastKnownGoodStorage { constructor() {} }
@@ -173,11 +171,9 @@ export async function setup({ taskEnabled = false } = {}) {
     applicationInfo: { accessTokenId: 1, name: 'fixture.dsh' }, abilityInfo: { name: 'EntryAbility' } };
   const ability = { context }; RuntimeController.ability = ability;
   const controller = new RuntimeController(context); RuntimeController.shared = controller;
-  // Ready is a platform boundary input. No install/start/guest is exercised.
   controller.initialized = Promise.resolve();
   Object.assign(native.state, { phase: 'running', consumed: true, baseUrl: 'http://127.0.0.1:3080', token: 'private-fixture-token' });
   controller.runtimeGeneration = 1; controller.bindOwner();
-  // Model the persisted user opt-in without opening the preferences service.
   controller.applyTaskEnabled(taskEnabled);
   controller.collect(); await flush();
   const events = []; controller.sinks.push(event => { const record = plain(event); events.push(record); trace.push({ kind: 'controller-event', event: record }); });

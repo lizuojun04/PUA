@@ -35,9 +35,6 @@ DshTemuRamRetirement dsh_temu_ram_retire_joined(void) {
     if (end <= begin) return result;
     result.eligible_bytes = end - begin;
     result.attempted = 1;
-    /* malloc metadata and any neighbouring allocation lie outside this exact
-     * payload's complete pages. Leave its partial boundary pages untouched.
-     * The VM is permanently stopped: discarded contents are never resumed. */
     if (madvise((void *)begin, (size_t)result.eligible_bytes, MADV_DONTNEED) == 0)
         result.advised_bytes = result.eligible_bytes;
     else

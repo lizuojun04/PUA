@@ -5,8 +5,6 @@ import { mkdir, readFile, readdir, rename, stat, symlink, utimes, writeFile } fr
 import { join } from 'node:path';
 import { notesFixture } from './fixtures/companion-notes-files-source.mjs';
 
-// Intact, SHA-bound LocalFileSystem/SandboxedFileSystem bodies; actual Node file IO.
-// The framework peers are controlled. This is not a runtime engine or device test.
 const check = (name, run) => test('SOURCE_IO receipt bytes ' + name, {
   skip: process.platform !== 'linux' && 'anchored receipt IO requires Linux',
 }, run);
@@ -123,7 +121,6 @@ check('an aborted read returns no receipt or artifact bytes', async t => {
 
 check('a real XLSX remains exact through retained staging, publication, byte reopen and stage release', async t => {
   const f = await notesFixture(t);
-  // Four synthetic rows, generated with locked fflate; this test claims no receipt extraction.
   const bytes = await readFile(new URL('./fixtures/companion-receipt-test.xlsx', import.meta.url));
   assert.equal(digest(bytes), '01ce9b03d8b30466635629e33c98cc3107b7781818bd282cf215c8573a215ed3');
   const { stage, artifact } = await published(f, '差旅小表.xlsx', bytes);

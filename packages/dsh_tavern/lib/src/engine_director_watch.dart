@@ -1,8 +1,5 @@
 part of 'engine.dart';
 
-// A distinct single-subscription controller lets each UI consumer pause
-// without buffering every later snapshot or pausing another consumer. The
-// per-chat hub owns one refresh pump, but retains no trusted snapshot cache.
 class _DirectorWatcher {
   _DirectorWatcher(this.owner, this.chatId) {
     _controller = StreamController<TavernDirectorSnapshot>(
@@ -48,8 +45,6 @@ class _DirectorWatcher {
     if (_ended) return;
     _ended = true;
     _hub = null;
-    // A paused UI may never process done. It cannot own engine shutdown or
-    // the native file operations already tracked by the refresh pump.
     unawaited(_controller.close());
   }
 }
@@ -80,8 +75,6 @@ class _DirectorWatchHub {
 
   void add(_DirectorWatcher client) {
     _clients.add(client);
-    // No cached-value replay: async change notifications may still be in
-    // flight, so every newly attached/resumed observer requests a fresh read.
     refresh();
   }
 
@@ -109,8 +102,6 @@ class _DirectorWatchHub {
     _pumping = true;
     try {
       while (_open && _dirty && _active) {
-        // Wait outside _operations: backup capture drains admitted readers,
-        // so registering a reader that awaits this gate would self-deadlock.
         final captureDone = owner.engine._backupCaptureDone;
         if (captureDone != null) {
           await captureDone.future;
@@ -133,8 +124,6 @@ class _DirectorWatchHub {
             }
           }
         }
-        // Paused clients receive no new events. Work already admitted stays
-        // owned until its real IO settles, even if every client cancels.
       }
     } finally {
       _pumping = false;
@@ -145,8 +134,6 @@ class _DirectorWatchHub {
   Future<void> close() {
     if (_ended) return _cancelled ?? Future<void>.value();
     _ended = true;
-    // A fresh listener may have installed a successor while an old read or
-    // subscription was draining. Old cleanup may only remove its own hub.
     if (identical(owner._watchHubs[chatId], this)) owner._watchHubs.remove(chatId);
     for (final client in _clients.toList()) {
       client.finish();

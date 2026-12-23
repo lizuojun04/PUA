@@ -1,5 +1,3 @@
-// Reuse this import adaptation in the channel suite. Product code has no test
-// switches; only unavailable OH modules and .ets extensions are replaced here.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

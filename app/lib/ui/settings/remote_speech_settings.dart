@@ -9,7 +9,6 @@ import '../../state/connection_state.dart';
 import '../../state/voice_state.dart';
 import 'settings_widgets.dart';
 
-/// Host-owned models have no files to manage on this phone.
 class RemoteSpeechSettings extends ConsumerStatefulWidget {
   const RemoteSpeechSettings({super.key, required this.host});
   final HostConnection? host;
@@ -33,7 +32,6 @@ class _RemoteSpeechSettingsState extends ConsumerState<RemoteSpeechSettings> {
     } finally {
       if (mounted) {
         setState(() => _pending = null);
-        // Only read the result; a lost reply is not a reason to repeat a write.
         ref.invalidate(remoteSpeechCatalogProvider);
       }
     }

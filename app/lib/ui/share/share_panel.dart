@@ -1,12 +1,3 @@
-// 「分享」: one panel for everything a conversation or a delivered file can
-// become — a link, a picture, a file, plain text. What to share (the scope and
-// what it includes) is set once on the first page; each way out is a page of
-// its own (share_panel_pages.dart).
-//
-// The state lives in a [SharePanelModel] above the panel's own page stack, so
-// going into 「链接」 and back keeps the scope, the privacy choices and a link
-// just made.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -41,15 +32,11 @@ import 'share_content.dart';
 import 'share_image_page.dart';
 import 'share_panel_pages.dart';
 
-/// How much of a conversation goes out.
 enum ShareScope {
-  /// The reply the panel was opened from, and the question above it.
   reply,
 
-  /// Messages picked one by one (or a stretch at once).
   picked,
 
-  /// All of it.
   whole;
 
   String get label => switch (this) {
@@ -59,21 +46,14 @@ enum ShareScope {
   };
 }
 
-/// What a shared conversation carries besides its messages. Set once, true
-/// for every way out. Redaction (keys, personal paths) is not a choice: it
-/// always applies.
 @immutable
 class SharePrivacy {
   const SharePrivacy({this.thinking = true, this.tools = true, this.images = true});
 
-  /// The reasoning behind replies (files and links; a card never shows it).
   final bool thinking;
 
-  /// Tool calls with their results, todos and goals; on a card, what the
-  /// agent did.
   final bool tools;
 
-  /// Pictures attached to prompts; on a card, a reply's pictures too.
   final bool images;
 
   SharePrivacy copyWith({bool? thinking, bool? tools, bool? images}) =>
@@ -87,15 +67,11 @@ class SharePrivacy {
   int get hashCode => Object.hash(thinking, tools, images);
 }
 
-/// What the panel shares.
 @immutable
 sealed class ShareSubject {
   const ShareSubject();
 }
 
-/// A conversation: one in the chat ([sessionId]) or a replayed one
-/// ([replay]). [reply] is the reply the panel was opened from (「这条回复」);
-/// without it the panel starts at the whole conversation.
 final class ConversationSubject extends ShareSubject {
   const ConversationSubject({this.sessionId, this.replay, this.reply}) : assert(sessionId != null || replay != null);
 
@@ -104,25 +80,19 @@ final class ConversationSubject extends ShareSubject {
   final AssistantChatItem? reply;
 }
 
-/// A replayed conversation as the replay page holds it.
 @immutable
 class ReplaySource {
   const ReplaySource({required this.share, required this.state, this.assets = const {}, this.container});
 
   final ConversationShare share;
 
-  /// The conversation at the end of its replay, as the chat's items.
   final ChatState state;
 
-  /// The file's pictures by asset id (= the replay's attachment id).
   final Map<String, ConversationAsset> assets;
 
-  /// The replay page's providers (its pictures come from the file).
   final ProviderContainer? container;
 }
 
-/// A delivered file: its card ([card], [refine] once the picture or first
-/// lines are in) and the file itself.
 final class ArtifactSubject extends ShareSubject {
   const ArtifactSubject({required this.sessionId, required this.artifact, required this.card, this.refine});
 
@@ -132,8 +102,6 @@ final class ArtifactSubject extends ShareSubject {
   final Future<ShareContent?>? refine;
 }
 
-/// Opens the share panel for [subject], at [scope] (default: the reply when
-/// there is one, otherwise the whole conversation).
 Future<void> showSharePanel(BuildContext context, ShareSubject subject, {ShareScope? scope}) {
   Feel.tick();
   final replay = switch (subject) {
@@ -151,18 +119,14 @@ Future<void> showSharePanel(BuildContext context, ShareSubject subject, {ShareSc
   );
 }
 
-/// The panel: its model, then its own page stack starting at the first page.
 class SharePanel extends ConsumerStatefulWidget {
   const SharePanel({super.key, required this.subject, this.scope, this.clock, this.loadImage});
 
   final ShareSubject subject;
   final ShareScope? scope;
 
-  /// Export time (tests).
   final DateTime Function()? clock;
 
-  /// Reads a prompt's picture for a file or link (tests); default: from the
-  /// engine, or from the replayed file.
   final ExportImageLoader? loadImage;
 
   @override
@@ -184,8 +148,6 @@ class _SharePanelState extends ConsumerState<SharePanel> {
       loadImage: widget.loadImage,
     );
     if (widget.subject case ConversationSubject(:final sessionId?, replay: null)) {
-      // Held while the panel is up; history read for a whole conversation
-      // arrives through it.
       _chat = ref.listenManual(chatProvider(sessionId), (_, _) => _model.chatChanged());
     }
     _model.start();
@@ -205,7 +167,6 @@ class _SharePanelState extends ConsumerState<SharePanel> {
   );
 }
 
-/// The panel's model for the pages under it.
 class SharePanelScope extends InheritedNotifier<SharePanelModel> {
   const SharePanelScope({super.key, required SharePanelModel model, required super.child}) : super(notifier: model);
 
@@ -213,10 +174,8 @@ class SharePanelScope extends InheritedNotifier<SharePanelModel> {
       context.dependOnInheritedWidgetOfExactType<SharePanelScope>()!.notifier!;
 }
 
-/// A file form of what is shared: its text and size.
 typedef ShareFileText = ({String text, int bytes});
 
-/// What the panel has made of the current scope and privacy.
 class ShareBuild {
   ShareBuild(this.share, this.file, {this.assets = const {}})
     : _bodyBytes = utf8.encode(jsonEncode(share.toJson())).length;
@@ -224,10 +183,8 @@ class ShareBuild {
   final ConversationShare share;
   final int _bodyBytes;
 
-  /// The pictures the file carries, by asset id (for its replay preview).
   final Map<String, ConversationAsset> assets;
 
-  /// The `.dshgo` file (and what a link uploads).
   final ShareFileText file;
 
   ShareFileText? _page;
@@ -239,19 +196,15 @@ class ShareBuild {
     ConversationFormat.markdown => _markdown ??= _sized(conversationMarkdown(share)),
   };
 
-  /// Over what a reader can inflate or a file can carry.
   bool get tooLarge => _bodyBytes > maxConversationBodyBytes || file.bytes > maxConversationFileBytes;
 
-  /// The limit to name in the panel's too-large notice.
   int get sizeLimit => _bodyBytes > maxConversationBodyBytes ? maxConversationBodyBytes : maxConversationFileBytes;
 
   static ShareFileText _sized(String text) => (text: text, bytes: utf8.encode(text).length);
 }
 
-/// Busy states of the panel's actions.
 enum ShareWork { text, link, saving, sharing }
 
-/// Everything the panel's pages show and do.
 class SharePanelModel extends ChangeNotifier {
   SharePanelModel({
     required this.subject,
@@ -272,10 +225,8 @@ class SharePanelModel extends ChangeNotifier {
   final DateTime Function() _clock;
   final ExportImageLoader? _loadImage;
 
-  /// The card's look, shared by the preview and 「图片」.
   final style = ShareCardStyle();
 
-  /// The panel's clock (a link's expiry, a file's time).
   DateTime now() => _clock();
 
   bool _disposed = false;
@@ -293,10 +244,8 @@ class SharePanelModel extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// Starts what the first page needs.
   void start() {
     if (_scope == ShareScope.whole) unawaited(_loadHistory());
-    // A file's picture or first lines arrive after the panel is up.
     artifact?.refine?.then((card) {
       if (card == null || _disposed) return;
       _artifactCard = card;
@@ -306,7 +255,6 @@ class SharePanelModel extends ChangeNotifier {
 
   ShareContent? _artifactCard;
 
-  // ── The subject ──────────────────────────────────────────────────────────
 
   ConversationSubject? get conversation => switch (subject) {
     final ConversationSubject c => c,
@@ -321,28 +269,23 @@ class SharePanelModel extends ChangeNotifier {
   String? get _sessionId => conversation?.sessionId;
   ReplaySource? get _replay => conversation?.replay;
 
-  /// The conversation as it is now.
   ChatState get chat {
     if (_replay case final replay?) return replay.state;
     return _ref.read(chatProvider(_sessionId!));
   }
 
-  /// The reply the panel was opened from, as the chat holds it now.
   AssistantChatItem? get anchor {
     final reply = conversation?.reply;
     if (reply == null) return null;
     return chat.items.whereType<AssistantChatItem>().where((i) => i.key == reply.key).firstOrNull ?? reply;
   }
 
-  /// The conversation is still arriving (opened from the drawer).
   bool get loading => conversation != null && chat.loading && chat.items.isEmpty;
 
   List<ChatItem> get shareable => shareableItems(chat.items);
 
-  /// Nothing to share yet.
   bool get isEmpty => conversation != null && !loading && shareable.isEmpty;
 
-  /// The links this app can make (null: none).
   bool get _harmony => _ref.read(operatingSystemProvider) == 'ohos';
 
   ConversationLinkMaker? get linkMaker => conversation == null ? null : _ref.read(conversationLinkMakerProvider);
@@ -352,7 +295,6 @@ class SharePanelModel extends ChangeNotifier {
     _notify();
   }
 
-  // ── Scope and privacy ────────────────────────────────────────────────────
 
   late ShareScope _scope;
   Set<String>? _picked;
@@ -361,22 +303,18 @@ class SharePanelModel extends ChangeNotifier {
   ShareScope get scope => _scope;
   SharePrivacy get privacy => _privacy;
 
-  /// The scopes this conversation offers: 「这条回复」 only with a reply.
   List<ShareScope> get scopes => [
     if (conversation?.reply != null) ShareScope.reply,
     ShareScope.picked,
     ShareScope.whole,
   ];
 
-  /// What 「选中消息」 starts with: the picks so far, else the reply and its
-  /// question, else the last exchange.
   Set<String> get pickStart {
     if (_picked case final picked?) return picked;
     final reply = anchor ?? shareable.whereType<AssistantChatItem>().lastOrNull;
     return reply == null ? const {} : initialSelection(chat.items, reply);
   }
 
-  /// `ChatItem.key`s of the messages in scope.
   Set<String> get keys => switch (_scope) {
     ShareScope.reply => initialSelection(chat.items, anchor!),
     ShareScope.picked => _picked ?? pickStart,
@@ -391,7 +329,6 @@ class SharePanelModel extends ChangeNotifier {
     if (scope == ShareScope.whole) unawaited(_loadHistory());
   }
 
-  /// 「选中消息」 with [keys].
   void pick(Set<String> keys) {
     if (keys.isEmpty) return;
     _picked = {...keys};
@@ -406,7 +343,6 @@ class SharePanelModel extends ChangeNotifier {
     _changed();
   }
 
-  /// What is shared changed: what was made of the old content goes.
   void _changed() {
     _card = null;
     _built = null;
@@ -416,15 +352,11 @@ class SharePanelModel extends ChangeNotifier {
     _notify();
   }
 
-  /// What scope and privacy give, as one value (a link is made for one).
   Object get _contentKey => (_scope, (keys.toList()..sort()).join('\n'), _privacy);
 
-  // ── The card ─────────────────────────────────────────────────────────────
 
   ShareContent? _card;
 
-  /// The card for what is in scope (null while the conversation is still
-  /// arriving or empty).
   ShareContent? get card {
     if (artifact case final a?) return _artifactCard ?? a.card;
     if (loading || isEmpty) return null;
@@ -440,7 +372,6 @@ class SharePanelModel extends ChangeNotifier {
     return shareContentForItems(state, keys, sessionId: _sessionId, images: _privacy.images, tools: _privacy.tools);
   }
 
-  /// Messages, tool calls and pictures in scope, for the summary line.
   ({int messages, int tools, int images}) get counts {
     final state = chat;
     final keys = this.keys;
@@ -465,11 +396,9 @@ class SharePanelModel extends ChangeNotifier {
     return (messages: picked.length, tools: tools, images: images);
   }
 
-  // ── History (a whole conversation) ───────────────────────────────────────
 
   Future<void>? _history;
 
-  /// Older history is being read.
   bool get historyLoading => _historyLoading;
   bool _historyLoading = false;
 
@@ -494,7 +423,6 @@ class SharePanelModel extends ChangeNotifier {
         if (_ref.read(provider).items.length == before) break;
       }
     } catch (_) {
-      // Whatever arrived is shared.
     } finally {
       _historyLoading = false;
       _card = null;
@@ -502,16 +430,13 @@ class SharePanelModel extends ChangeNotifier {
     }
   }
 
-  // ── Files and links ──────────────────────────────────────────────────────
 
   Future<ConversationExport>? _export;
   ShareBuild? _built;
   Future<ShareBuild>? _building;
 
-  /// What the current scope and privacy make (null until [prepare] is done).
   ShareBuild? get built => _built;
 
-  /// Builds the file forms of what is shared; pages that show a size call it.
   Future<ShareBuild> prepare() => _building ??= _build();
 
   Future<ShareBuild> _build() async {
@@ -528,7 +453,6 @@ class SharePanelModel extends ChangeNotifier {
       app: 'pua ${AppInfo.version.split('+').first}',
     );
     final built = ShareBuild(share, export.file(share), assets: {for (final a in export.assets) a.id: a});
-    // Changed while building: the newer request answers.
     if (key == _contentKey && !_disposed) {
       _built = built;
       _notify();
@@ -551,7 +475,6 @@ class SharePanelModel extends ChangeNotifier {
     return (image) => sessionImageBytes(_ref, sessionId, image);
   }
 
-  /// The conversation with all of its history.
   Future<ConversationSource> _source() async {
     if (_replay case final replay?) {
       final end = replay.state;
@@ -582,7 +505,6 @@ class SharePanelModel extends ChangeNotifier {
     );
   }
 
-  // ── Errors and busy keys ─────────────────────────────────────────────────
 
   ShareWork? _work;
   String? _error;
@@ -591,7 +513,6 @@ class SharePanelModel extends ChangeNotifier {
   ShareWork? get work => _work;
   String? get error => _error;
 
-  /// Download progress of a delivered file (0–1), when known.
   double? get progress => _progress;
 
   void clearError() {
@@ -615,10 +536,7 @@ class SharePanelModel extends ChangeNotifier {
     }
   }
 
-  // ── 文字 ─────────────────────────────────────────────────────────────────
 
-  /// The text 「文字」 hands to the share sheet: a reply's own words, or the
-  /// picked / whole conversation as Markdown.
   Future<String> shareTextContent() async {
     final reply = anchor;
     if (_scope == ShareScope.reply && reply != null) {
@@ -628,7 +546,6 @@ class SharePanelModel extends ChangeNotifier {
     return (await prepare()).of(ConversationFormat.markdown).text;
   }
 
-  /// Something went out (usage statistics). The panel may be gone by then.
   void _shared() {
     if (!_disposed) _ref.read(usageStatsProvider.notifier).count(UsageCount.share);
   }
@@ -643,7 +560,6 @@ class SharePanelModel extends ChangeNotifier {
     }
   });
 
-  // ── 链接 ─────────────────────────────────────────────────────────────────
 
   LinkExpiry _expiry = LinkExpiry.month;
   ConversationLink? _link;
@@ -660,10 +576,8 @@ class SharePanelModel extends ChangeNotifier {
     _notify();
   }
 
-  /// The link made for what is shared now, at the chosen expiry.
   ConversationLink? get link => _linkFor == (_contentKey, _expiry) ? _link : null;
 
-  /// A link just stopped, while it can still be brought back.
   ConversationLink? get stopped => _stopped?.link;
 
   Future<void> makeLink() => _busy(ShareWork.link, () async {
@@ -690,7 +604,6 @@ class SharePanelModel extends ChangeNotifier {
     }
   });
 
-  /// 「停止分享」: the link stops working once the undo window passes.
   Future<void> stopLink() async {
     final maker = linkMaker;
     final link = this.link;
@@ -719,7 +632,6 @@ class SharePanelModel extends ChangeNotifier {
     _notify();
   }
 
-  /// Takes 「停止分享」 back.
   Future<void> restoreLink() async {
     final maker = linkMaker;
     final stopped = _stopped;
@@ -764,7 +676,6 @@ class SharePanelModel extends ChangeNotifier {
     }
   }
 
-  // ── 文件 ─────────────────────────────────────────────────────────────────
 
   ConversationFormat _format = ConversationFormat.file;
   bool _fileSaved = false;
@@ -780,10 +691,8 @@ class SharePanelModel extends ChangeNotifier {
     _notify();
   }
 
-  /// Just saved: 「已保存」 for a moment.
   bool get fileSaved => _fileSaved;
 
-  /// The chosen form can't go out: over the size a file can carry.
   bool get fileTooLarge => _format.carriesFile && (_built?.tooLarge ?? false);
 
   Future<void> saveFile() => _busy(ShareWork.saving, () async {

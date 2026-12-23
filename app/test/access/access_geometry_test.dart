@@ -1,10 +1,3 @@
-// Measured, not eyeballed: a feature row's icon and checkbox sit the same 16
-// in from the card's edges and centred on the row; the step's counter is
-// level with its tile and as far in from the right as the tile is from the
-// left; the buttons under a step are mirror images; the restricted steps'
-// marks line up; and every page of the walk at 320 dp with 1.3× and 2× text,
-// in both languages, has nothing overflowing or cut short.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/state/access_state.dart';
@@ -72,9 +65,6 @@ Future<void> _pump(
   }
 }
 
-/// No line on screen cut short by its line limit. Text drawn at opacity 0 is
-/// not on screen: a page's collapsed bar title waits there, ellipsised by
-/// design, until the page scrolls.
 void _expectNothingCut(WidgetTester tester, String where) {
   bool hidden(RenderObject o) {
     for (RenderObject? p = o; p != null; p = p.parent) {
@@ -118,7 +108,6 @@ void main() {
           expect(icon.center.dy, moreOrLessEquals(rowRect.center.dy, epsilon: 0.01), reason: feature.name);
           expect(check.center.dy, moreOrLessEquals(rowRect.center.dy, epsilon: 0.01), reason: feature.name);
         }
-        // The card is as far from either screen edge.
         expect(card.left, moreOrLessEquals(390 - card.right, epsilon: 0.01));
         expect(tester.takeException(), isNull);
       });
@@ -186,7 +175,6 @@ void main() {
       }
       expect(find.text('还没开启'), findsOneWidget);
       expect(tester.getRect(find.byKey(const ValueKey('access-primary'))), before);
-      // In line with the title and the tile, not centred.
       final tile = tester.getRect(find.byKey(const ValueKey('access-tile')));
       expect(tester.getRect(find.text('还没开启')).left, moreOrLessEquals(tile.left, epsilon: 0.01));
       expect(tester.getRect(find.text('允许在后台运行')).left, moreOrLessEquals(tile.left, epsilon: 0.01));

@@ -192,7 +192,6 @@ class _HelperRequestRuntime {
 
   Future<String> prepareImageInput(String input) async {
     if (normalImageArray) return '$input$_helperArrayImageMarker';
-    // Raw nonempty arrays are converted before base-data/WI preparation.
     if (record.request is TavernScriptRawRequest && imageArray && options.images.isNotEmpty) {
       images = await _resolveImages(options.images);
     }
@@ -201,8 +200,6 @@ class _HelperRequestRuntime {
 
   Future<void> prepareNormalSingleImage() async {
     if (record.request is TavernScriptRawRequest || imageArray || options.images.isEmpty) return;
-    // The source converts after WI, but ST 1.19 does not consume this legacy
-    // normal userMessageTemp.image field. Do not turn it into a sent image.
     await _resolveImages(options.images);
   }
 
@@ -226,8 +223,6 @@ class _HelperRequestRuntime {
   }
 
   Future<bool> _historyImageInlining(_ScriptGenerationCapture capture) async {
-    // This engine's active model protocol is chat-completion. Like the source,
-    // use the main environment before custom_api changes the request transport.
     if (!presetTruthy(capture.contextRegexPresetSettings['media_inlining'])) return false;
     if (provider.source == 'custom') return true;
     if (provider.source == 'openrouter') {
@@ -255,7 +250,6 @@ class _HelperRequestRuntime {
     if (provider.source != 'openai' && provider.source != 'deepseek') return false;
     final supported = _helperVisionModelPatterns.any(provider.model.contains);
     if (provider.source == 'deepseek') return supported;
-    // Keep the fixed source's some(!includes) expression; it is not every().
     return supported &&
         const ['gpt-4-turbo-preview', 'o1-mini', 'o3-mini'].any((value) => !provider.model.contains(value));
   }
@@ -363,8 +357,6 @@ class _HelperRequestRuntime {
   }
 
   Future<List<String>> _resolveImages(List<String> sources) async {
-    // Promise.all in both source array paths starts every conversion while
-    // retaining the original order of the surviving images.
     final resolved = await Future.wait<String?>([
       for (final source in sources) _resolveImage(source),
     ], eagerError: true);
@@ -440,8 +432,6 @@ class _HelperRequestRuntime {
       }
     }
     if (source == 'custom') {
-      // The backend first merges include-body, then restores nonempty actual
-      // stops/tools (including ToolManager offers). Empty inputs do not win.
       final stops = body['stop'];
       final offered = body['tools'];
       final offeredChoice = body['tool_choice'];
@@ -568,8 +558,6 @@ extension _HelperImagePreparation on _ScriptPromptRun {
     name: owner.engine._counter.name,
     exact: owner.engine._counter.exact,
     text: owner.engine._counter.countText,
-    // Normal arrays already contain the literal source marker at admission.
-    // Only raw image slots need conversion to their counted message shape.
     message: (message) => owner.engine._counter.countMessage(_helperImageMessage(message)),
   );
 
@@ -635,8 +623,6 @@ extension _HelperImagePreparation on _ScriptPromptRun {
 
 const _helperArrayImageMarker = '__IMG_ARRAY_MARKER_';
 
-// Fixed ST 1.19 isImageInliningSupported model patterns (source pin:
-// packages/dsh_tavern/docs/HELPER-GENERATION-SOURCES.json). Capability match only.
 const _helperVisionModelPatterns = [
   'chatgpt-4o-latest',
   'gpt-4-turbo',

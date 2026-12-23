@@ -181,7 +181,6 @@ void main() {
     expect(await mediaVideoThumbnail(files, video, 's1', _item), same(poster));
     expect(files.reads, 0);
     expect(video.posters, 1);
-    // Same path on another Host snapshot must not see the first Host's poster.
     expect(await mediaVideoThumbnail(_Files(), video, 's1', _item), isNull);
   });
 

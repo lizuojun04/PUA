@@ -1,5 +1,3 @@
-/// Optional engine capability protocol v1. This describes the connected Host,
-/// not the operating system of the App or whether a native channel exists.
 library;
 
 import 'carrier.dart';
@@ -55,7 +53,6 @@ class RuntimeShellCapabilities {
 
   final RuntimeShellKind kind;
 
-  /// Null means unknown; an empty list means the Host reported no commands.
   final List<String>? commands;
   final RuntimeSupport pty;
 }
@@ -86,7 +83,6 @@ List<RuntimeNativeModule>? _nativeModules(Object? value) {
   for (final row in value) {
     final map = asMap(row);
     final name = _text(map?['name']);
-    // An unnamed row cannot safely be turned into a known empty inventory.
     if (map == null || name == null) return null;
     modules[name] = modules.containsKey(name)
         ? RuntimeNativeModule(name: name)
@@ -161,8 +157,6 @@ class RuntimePublicationCapabilities {
     );
   }
 
-  /// A fuse observation, not a guarantee that the next write will be atomic.
-  /// disabledAfterCrash records an unfinished attempt, not its cause of death.
   final RuntimePublicationAtomic atomic;
   final String? systemVersion;
 }
@@ -186,8 +180,6 @@ class RuntimeCapabilities {
     this.publication = const RuntimePublicationCapabilities(),
   });
 
-  /// Only v1 is understood. Missing, malformed or future versions return null;
-  /// malformed optional fields become unknown without discarding valid fields.
   static RuntimeCapabilities? fromJson(Object? value) {
     final map = asMap(value);
     if (map == null || map['v'] is! int || map['v'] != 1) return null;
@@ -216,8 +208,6 @@ class RuntimeCapabilities {
     );
   }
 
-  /// Identifies this engine instance, scoped to this connection. Do not reuse a
-  /// snapshot after reconnect or across Hosts, even if their platform matches.
   final String? bootId;
   final String? platform;
   final String? arch;
@@ -236,16 +226,8 @@ class RuntimeCapabilities {
 }
 
 extension RuntimeCapabilitiesApi on DshClient {
-  /// The relay carrier has no arbitrary HTTP routes. It must not be confused
-  /// with an old Host that answers 404 or an absent native App channel.
   bool get canReadRuntimeCapabilities => carrier is DshHttpCarrier;
 
-  /// Read after authentication/$events readiness, reconnect, or foreground
-  /// connection revalidation. This method has no cache and changes no existing
-  /// connection/host-availability state. Unknown never means unsupported.
-  ///
-  /// Returns null on 404/405/501 or a future major version. Authentication,
-  /// server, transport and malformed-response failures remain typed errors.
   Future<RuntimeCapabilities?> readRuntimeCapabilities({Duration timeout = const Duration(seconds: 10)}) async {
     final carrier = this.carrier;
     if (carrier is! DshHttpCarrier) {

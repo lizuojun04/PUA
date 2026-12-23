@@ -1,5 +1,3 @@
-// The home page's star count (src/github.ts): GitHub asked from the Worker,
-// kept in the edge cache, the last count served while GitHub fails.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import worker from '../src/index';
@@ -30,7 +28,6 @@ afterEach(() => {
 
 const get = (method = 'GET') => new Request(`${ORIGIN}/api/github/stars`, { method, headers: { 'CF-Connecting-IP': '198.51.100.1' } });
 
-/** One request at [now], with its cache write settled. */
 async function stars(now: number, env = makeEnv().env) {
   const { ctx, settle } = makeCtx();
   const res = await githubStars(get(), env, ctx, now);
@@ -69,7 +66,7 @@ describe('GET /api/github/stars', () => {
     gate.resolve();
     const results = await Promise.all(requests);
     expect(results.every((r) => r.status === 200 && r.body.stars === 1234)).toBe(true);
-    expect(github).toHaveBeenCalledTimes(2); // one initial success, one failed refresh
+    expect(github).toHaveBeenCalledTimes(2);
     await stars(T0 + STARS_FRESH_MS + STARS_RETRY_MS - 1);
     expect(github).toHaveBeenCalledTimes(2);
   });
@@ -122,7 +119,6 @@ describe('GET /api/github/stars', () => {
     expect(headers.get('User-Agent')).toMatch(/^dshgo-share/);
     expect(headers.get('Accept')).toBe('application/vnd.github+json');
     expect(headers.has('Authorization')).toBe(false);
-    // Nothing about the visitor goes to GitHub.
     expect(JSON.stringify([...headers])).not.toContain('198.51.100.1');
   });
 
@@ -155,7 +151,6 @@ describe('GET /api/github/stars', () => {
       expect(status).toBe(200);
       expect(body).toEqual({ stars: 1234 });
       expect(github).toHaveBeenCalledTimes(calls + 1);
-      // Within the minute, GitHub isn't asked again.
       await stars(at + STARS_RETRY_MS - 1);
       expect(github).toHaveBeenCalledTimes(calls + 1);
     }

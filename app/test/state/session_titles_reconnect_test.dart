@@ -1,14 +1,3 @@
-// Title reads (sessionsProvider) across a WebSocket reconnect of the same
-// client (CR-fef154a). On an SSH host the app keeps its DshClient when the
-// tunnel comes back on the same port and token, and only the mux reconnects:
-// readListLiveConnectionProvider goes null while it does, which retires the
-// title queue — but the queue's `session/projections` calls are plain HTTP
-// POSTs the mux loss doesn't end. They still fold a log each on the Host, and
-// what they answer belongs to a queue that's gone.
-//
-// Real DshClient HTTP and WebSocket transport against an owned loopback
-// imitation of the wire (not a DSH Host): plain test(), so no test binding
-// fakes the sockets (flutter_test_config.dart installs none).
 import 'dart:convert';
 import 'dart:io';
 
@@ -47,7 +36,6 @@ Map<String, Object?> _folded(String id) => {
   },
 };
 
-/// One `session/projections` POST the wire holds until it's answered.
 class _Read {
   _Read(this.request, this.envelope, this.id);
   final HttpRequest request;
@@ -63,8 +51,6 @@ class _Socket {
   bool ready = false;
 }
 
-/// The Host's wire: a login, the mux WebSocket, `session/list` with eight
-/// cold rows (no title), and `session/projections` held while [hold].
 class _Wire {
   _Wire(this.server);
 
@@ -79,7 +65,6 @@ class _Wire {
   final sockets = <_Socket>[];
   int lists = 0;
 
-  /// The most title reads the Host held at once.
   int maxOutstanding = 0;
   bool allowReady = true;
   bool hold = true;
@@ -106,7 +91,6 @@ class _Wire {
   Future<void> _handle(HttpRequest request) async {
     final response = request.response;
     if (request.uri.path == '/') {
-      // A synthetic login: the cookie the client carries from here on.
       response.statusCode = 303;
       response.headers.set('location', './');
       response.headers.add('set-cookie', 'dsh-auth-loopback=v1.fixture; Path=/; HttpOnly; SameSite=Strict');
@@ -216,14 +200,12 @@ Future<void> _until(bool Function() condition, String reason) async {
   }
 }
 
-/// Lets loopback round trips land.
 Future<void> _settle() async {
   for (var i = 0; i < 8; i++) {
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
 }
 
-/// Polls [condition] for a while; whether it came true.
 Future<bool> _eventually(bool Function() condition) async {
   final timer = Stopwatch()..start();
   while (!condition()) {
@@ -274,13 +256,9 @@ void main() {
 
   Map<String, String?> titles() => {for (final row in c.read(sessionsProvider).value!) row.sessionId: row.title};
 
-  /// The first list's two reads out and held; then only the WebSocket drops
-  /// (the HTTP reads stay out), and the same client's mux comes back ready
-  /// with the next list read.
   Future<void> reconnectWithReadsOut() async {
     await c.read(sessionsProvider.future);
     await _until(() => wire.reads.length == 2, 'the first two title reads go out');
-    // Lists landing on a steady connection share the two readers.
     await c.read(sessionsProvider.notifier).refresh();
     await c.read(sessionsProvider.notifier).refresh();
     await _settle();
@@ -307,8 +285,6 @@ void main() {
     await reconnectWithReadsOut();
     expect(wire.outstanding, lessThanOrEqualTo(SessionsController.titleReadsAtOnce));
     expect(wire.reads, hasLength(2), reason: 'the reconnected queue waits for the reads still out');
-    // Each read still out that ends hands its slot to the reconnected queue,
-    // which reads every row (what the retired reads answered lands nowhere).
     wire.hold = false;
     for (final read in wire.reads.toList()) {
       await wire.answer(read);
@@ -320,8 +296,6 @@ void main() {
 
   test('a retired read answering 404 late doesn\'t stop the reconnected queue reading titles', () async {
     await reconnectWithReadsOut();
-    // The reads out of the retired queue answer now: one "not supported",
-    // one with its title. Neither lands; the queue reading now goes on.
     await wire.answer(wire.reads[0], status: 404);
     await _settle();
     await wire.answer(wire.reads[1]);

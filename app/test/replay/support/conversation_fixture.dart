@@ -1,6 +1,3 @@
-// A two-turn conversation as the chat holds it (items, traces, log), for the
-// export, the replay and the share sheet tests.
-
 import 'dart:convert';
 
 import 'package:dsh_app/share_code/conversation_export.dart';
@@ -15,11 +12,9 @@ SessionLogEvent event(int seq, int ms, String type, Map<String, Object?> data) =
 
 const secret = 'sk-abcdefghij0123456789klmnopqrstuv';
 
-/// Long tool output: 6000 characters, a recognisable start and end.
 final longOutput = 'FAIL test/login.test.ts\n${'x' * 6000}\nTests: 1 failed, 41 passed';
 
 final fixtureItems = <ChatItem>[
-  // Turn 1 (seq 1 … 9).
   UserChatItem(
     seq: 2,
     time: at(200),
@@ -51,7 +46,6 @@ final fixtureItems = <ChatItem>[
     reasoning: '',
     model: 'deepseek-v4-pro',
   ),
-  // Turn 2 (seq 10 …).
   UserChatItem(seq: 11, time: at(90000), text: '好的，修一下', images: const [], files: const []),
   ToolChatItem(
     callId: 'call-2',

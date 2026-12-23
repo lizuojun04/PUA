@@ -1,4 +1,3 @@
-// Run against an isolated published runtime with DSH_PREFIX; no live API or model provider needed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile, writeFile, rm, readdir, stat } from 'node:fs/promises';
@@ -79,7 +78,6 @@ test('deletion between the corpus read and fallback observation produces no stal
   });
   proceed.release();
   assert.deepEqual(await result, []);
-  // An external old record may reappear; refresh cannot bypass the existing tombstone guards.
   await writeFile(f.cacheFile(f.id), staleCheckpoint);
   await reader.ctx.sessionProjectionCache.refresh(f.id);
   assert.equal(reader.ctx.sessionProjectionCache.checkpointRowsForHeader(owner.agent.session.header), undefined);

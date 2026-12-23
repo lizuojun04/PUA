@@ -1,7 +1,3 @@
-// 设置 › 主题 › 启动画面 › 预览: the launch screen as a cold start shows it, over the whole
-// screen: the system's picture, the motion (or the custom picture played once, however long),
-// a short rest, then it fades away as it would onto the app. A tap ends it early.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,7 +8,6 @@ import '../../launch/launch_state.dart';
 import '../theme/theme.dart';
 import 'launch_overlay.dart';
 
-/// Shows the launch screen once; [custom] null previews the default.
 Future<void> showLaunchPreview(BuildContext context, {CustomLaunch? custom, LaunchChannel? channel}) async {
   final navigator = Navigator.of(context);
   final fadeIn = AppMotion.of(context, AppMotion.quick);
@@ -20,7 +15,6 @@ Future<void> showLaunchPreview(BuildContext context, {CustomLaunch? custom, Laun
   final dpr = MediaQuery.devicePixelRatioOf(context);
   final snapshot =
       await LaunchSnapshot.fromMap(await (channel ?? const LaunchChannel()).snapshot()) ??
-      // No native side: the page and the wordmark, no icon.
       LaunchSnapshot(
         sdk: 35,
         systemSplash: false,
@@ -32,7 +26,6 @@ Future<void> showLaunchPreview(BuildContext context, {CustomLaunch? custom, Laun
   final controller = LaunchController(
     snapshot: LaunchSnapshot(
       sdk: snapshot.sdk,
-      // Played straight away: there's no system splash to take over from.
       systemSplash: false,
       iconPx: snapshot.iconPx,
       icon: snapshot.icon,
@@ -60,10 +53,8 @@ class LaunchPreviewPage extends StatefulWidget {
 
   final LaunchController controller;
 
-  /// The app being "ready": after the whale (4.3 s, whale_motion.dart) and a moment at rest.
   static const rest = Duration(milliseconds: 4800);
 
-  /// A custom picture plays its whole round, then this beat at rest.
   static const afterRound = Duration(milliseconds: 500);
 
   @override
@@ -92,7 +83,6 @@ class _LaunchPreviewPageState extends State<LaunchPreviewPage> {
   }
 
   void _follow() {
-    // A custom picture that can't be read: the default motion plays instead.
     if (_c.mediaFailed && _timer == null) _timer = Timer(LaunchPreviewPage.rest, _c.ready);
     if (_c.phase != LaunchPhase.gone || _popped || !mounted) return;
     _popped = true;
@@ -103,15 +93,11 @@ class _LaunchPreviewPageState extends State<LaunchPreviewPage> {
   void dispose() {
     _timer?.cancel();
     _c.removeListener(_follow);
-    // Closed early (back): no timer left behind, the picture's player is released, and the launch's
-    // sound and haptic stop with it (the overlay under this page has already let go of the
-    // controller, so it doesn't hear it go).
     if (_c.phase != LaunchPhase.gone && _c.launchFelt) Feel.hush(Cue.launch);
     _c.gone();
     super.dispose();
   }
 
-  // A tap ends it, as at a launch (the overlay's own).
   @override
   Widget build(BuildContext context) => LaunchOverlay(controller: _c);
 }

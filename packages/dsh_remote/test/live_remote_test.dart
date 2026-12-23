@@ -1,13 +1,4 @@
-// Live end-to-end test against a real ds-harness-remote Server + Host plugin.
-// Never sends model prompts. Skipped unless configured:
-//
 //   DSH_REMOTE_LIVE_SERVER=http://127.0.0.1:8080 DSH_REMOTE_LIVE_EMAIL=you@example.test \
-//   DSH_REMOTE_PASSWORD=... [DSH_REMOTE_LIVE_HOST=<id|name>] [DSH_REMOTE_LIVE_CWD=/host/dir] \
-//   dart test -t live test/live_remote_test.dart
-//
-// Use a throwaway self-hosted Server and an isolated Host DSH_HOME: the test
-// creates, renames and archives a session, stages a file, switches its model/permission and
-// sets then clears a dummy provider key on that Host.
 @Tags(['live'])
 library;
 
@@ -80,13 +71,10 @@ void main() {
       await _eventually(() => events.whereType<SessionSnapshotEvent>().isNotEmpty);
       final snapshot = events.whereType<SessionSnapshotEvent>().first;
 
-      // A durable event arrives live through the tunnel follow stream.
       final title = await client.renameSession(created.sessionId, 'remote e2e');
       expect(title, 'remote e2e');
       await _eventually(() => events.whereType<SessionLogEvent>().any((e) => e.type == 'session/title'));
 
-      // DSH 0.2.1 lists routable models only once a key is configured; the
-      // dummy key is never used (no prompts) and is cleared again below.
       await client.setProviderKey('sk-dsh-remote-e2e-dummy');
       final key = await client.describeCredentials(['DEEPSEEK_API_KEY']);
       expect(key['DEEPSEEK_API_KEY']!.configured, isTrue);
@@ -99,7 +87,6 @@ void main() {
         final receipt = await client.uploadFile(created.sessionId, [1], name: 'live.bin');
         expect(receipt.receiptId, isNotEmpty);
       } on DshRemoteException catch (error) {
-        // A pre-receipt plugin can still serve the rest of this live test.
         if (!client.isOptionalEndpointAbsent(error, 'fileUploads/upload')) rethrow;
       }
       final permission = await client.setPermissionPreset(created.sessionId, 'read-only');
@@ -107,7 +94,7 @@ void main() {
 
       final history = await client.history(created.sessionId, throughSeq: snapshot.cursor);
       expect(history.events, isNotEmpty);
-      await client.cancel(created.sessionId); // idle: accepted no-op
+      await client.cancel(created.sessionId);
 
       final workspaces = <WorkspaceUpdate>[];
       final wsSub = client.watchWorkspaces().listen(workspaces.add);
@@ -116,8 +103,6 @@ void main() {
       expect(archived, contains(created.sessionId));
       await _eventually(() => hostEvents.isNotEmpty);
 
-      // > 2 MiB request: travels the chunked harness.remote.transfer.* path and
-      // reaches the Host Gateway, whose argument validation then refuses it.
       await expectLater(
         client.searchSessions('z' * (2 * 1024 * 1024 + 1000)),
         throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'gateway/bad-request')),

@@ -1,8 +1,3 @@
-/// App version as the update checker compares it.
-///
-/// Semver (`1.2.0`, `1.3.0-beta.2`) plus the Android build number from
-/// `pubspec.yaml` (`1.2.0+7` → versionName `1.2.0`, versionCode 7). A leading
-/// `v` (git tag) is accepted; a missing patch reads as `.0`.
 class AppVersion implements Comparable<AppVersion> {
   const AppVersion(this.major, this.minor, this.patch, {this.preRelease = const [], this.build});
 
@@ -10,10 +5,8 @@ class AppVersion implements Comparable<AppVersion> {
   final int minor;
   final int patch;
 
-  /// Dot-separated pre-release identifiers: `beta.2` → `['beta', '2']`.
   final List<String> preRelease;
 
-  /// Numeric build number (Android versionCode); null when absent or not a number.
   final int? build;
 
   static final _pattern = RegExp(r'^[vV]?(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$');
@@ -32,18 +25,12 @@ class AppVersion implements Comparable<AppVersion> {
     );
   }
 
-  /// Same version with [build] replaced (the native versionCode).
   AppVersion withBuild(int? build) => AppVersion(major, minor, patch, preRelease: preRelease, build: build);
 
   bool get isPreRelease => preRelease.isNotEmpty;
 
-  /// `1.3.0-beta.2`, without the build number: what release names and asset
-  /// file names use.
   String get name => '$major.$minor.$patch${isPreRelease ? '-${preRelease.join('.')}' : ''}';
 
-  /// Semver precedence (a pre-release sorts before its release). Build numbers
-  /// only break a tie when both sides have one: a tag `v1.2.0` is the same
-  /// release as an installed `1.2.0+7`.
   @override
   int compareTo(AppVersion other) {
     for (final (a, b) in [(major, other.major), (minor, other.minor), (patch, other.patch)]) {
@@ -64,7 +51,7 @@ class AppVersion implements Comparable<AppVersion> {
       final y = int.tryParse(b[i]);
       final c = switch ((x, y)) {
         (final x?, final y?) => x.compareTo(y),
-        (_?, null) => -1, // numeric identifiers sort before alphanumeric ones
+        (_?, null) => -1,
         (null, _?) => 1,
         (null, null) => a[i].compareTo(b[i]),
       };

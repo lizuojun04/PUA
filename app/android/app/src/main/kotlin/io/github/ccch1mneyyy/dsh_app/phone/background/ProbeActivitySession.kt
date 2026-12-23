@@ -4,7 +4,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-/** Retains the original finish endpoint across timeouts, including a late Activity creation. */
 internal class ProbeActivitySession {
     private var started = false
     private var finisher: (() -> Unit)? = null
@@ -23,7 +22,6 @@ internal class ProbeActivitySession {
         started = true
     }
 
-    /** Only a definite rejection of the PendingIntent, never a timeout or transport ambiguity. */
     @Synchronized fun rejected() {
         check(finisher == null)
         destroyed.countDown()
@@ -44,7 +42,6 @@ internal class ProbeActivitySession {
     }
 
     fun close(timeoutMs: Long = 2_000) {
-        // The job only sends a Binder finish request; it does not run or wait on an Android UI.
         cleanup.close(onUiThread = true, post = { false })
         if (!destroyed.await(timeoutMs, TimeUnit.MILLISECONDS)) throw TimeoutException()
     }

@@ -1,7 +1,3 @@
-// Opt-in real Chromium regression, not the Node frame model.
-// Requires an existing Playwright install and an explicit browser executable:
-// node phone_touch_targets.cjs <chromium> <baseline.css> <candidate.css> <baseline.js> <candidate.js> <output-dir>
-// Loads only this local fixture into fresh contexts; no account/profile/network.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +13,6 @@ const sources = {
   baselineJs: fs.readFileSync(baselineJsPath, 'utf8'),
   candidateJs: fs.readFileSync(candidateJsPath, 'utf8'),
 };
-// The negative control moves this same default stylesheet after author styles.
 const firstLayer = 'document.head.insertBefore(defaults, document.head.firstChild);';
 assert.equal(sources.candidateJs.split(firstLayer).length, 2, 'one product insertion point for the ablation');
 sources.lateDefaultJs = sources.candidateJs.replace(firstLayer, 'document.head.appendChild(defaults);');
@@ -67,7 +62,6 @@ async function measure(browser, scenario, version) {
     if (!scenario.noInjection) {
       await page.addStyleTag({ content: sources[version === 'baseline' ? 'baseline' : 'candidate'] });
       const script = sources[version === 'baseline' ? 'baselineJs' : version === 'candidate' ? 'candidateJs' : 'lateDefaultJs'];
-      // WebViewPage injects CSS then this complete product script on load.
       await page.addScriptTag({ content: script });
       await page.addScriptTag({ content: script });
     }
@@ -77,7 +71,6 @@ async function measure(browser, scenario, version) {
     assert.equal(measured.coarse, scenario.coarse, `${scenario.name}: actual coarse media`);
     assert.equal(measured.fine, !scenario.coarse, `${scenario.name}: actual fine media`);
     assert.equal(measured.defaultSheets, !scenario.noInjection && version !== 'baseline' ? 1 : 0, 'one prelude after repeated injection');
-    // Measure real hit testing at the newly reserved edge, not CSS text.
     if (scenario.name === 'coarse' && version === 'candidate') {
       for (const id of ['icon', 'inline-span', 'inline-anchor', 'checkbox']) {
         const target = page.locator(`#${id}`);
@@ -97,8 +90,6 @@ async function measure(browser, scenario, version) {
     }
     await unchanged('after-interaction');
     if (['coarse', 'fine', 'coarse-desktop'].includes(scenario.name)) {
-      // Full-page capture can itself change Chromium touch emulation. Keep the
-      // actual viewport and check media/geometry after each raw viewport PNG.
       if (scenario.name !== 'coarse-desktop') {
         await page.screenshot({ path: path.join(outputPath, `${scenario.name}-${version}.png`) });
         await unchanged('after-top-capture');

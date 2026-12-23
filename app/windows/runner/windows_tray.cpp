@@ -41,7 +41,7 @@ int GetSmallIconMetric(int index, UINT dpi) {
   return ::GetSystemMetrics(index);
 }
 
-}  // namespace
+}
 
 WindowsTray::WindowsTray() {
   taskbar_created_msg_ = ::RegisterWindowMessageW(L"TaskbarCreated");
@@ -153,7 +153,6 @@ bool WindowsTray::SetToolTip(const std::wstring& tooltip) {
 
 bool WindowsTray::SetMenu(const std::vector<WindowsTrayMenuItem>& items) {
   if (menu_open_) {
-    // TrackPopupMenuEx runs a nested modal loop; defer HMENU replacement until it returns.
     pending_items_ = items;
     has_pending_items_ = true;
     return true;
@@ -201,7 +200,6 @@ void WindowsTray::Destroy() {
   has_pending_items_ = false;
   pending_items_.clear();
   if (menu_open_) {
-    // Keep HMENU alive until TrackPopupMenuEx unwinds; EndMenu exits the modal loop cleanly.
     pending_destroy_ = true;
     ::EndMenu();
     return;
@@ -223,7 +221,6 @@ void WindowsTray::ShowContextMenu() {
   menu_open_ = true;
   POINT pt{};
   ::GetCursorPos(&pt);
-  // Required by MSDN KB135788 so clicking outside dismisses the popup menu.
   ::SetForegroundWindow(hwnd_);
   UINT chosen = static_cast<UINT>(::TrackPopupMenuEx(
       menu_, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_BOTTOMALIGN,

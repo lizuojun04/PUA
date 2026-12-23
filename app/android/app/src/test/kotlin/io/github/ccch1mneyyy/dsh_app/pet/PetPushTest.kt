@@ -46,7 +46,6 @@ class PetPushTest {
     @Test fun applicationReduceMotionIsOptionalAndExplicit() {
         assertFalse(PetPush.fromMap(emptyMap<String, Any>(), now).reduceMotion)
         assertTrue(PetPush.fromMap(mapOf("reduceMotion" to true), now).reduceMotion)
-        // Older senders say nothing of fading or the app's sound and touch: as before, on.
         val old = PetPush.fromMap(emptyMap<String, Any>(), now)
         assertTrue(old.fade && old.alertSound && old.alertHaptics)
         val off = PetPush.fromMap(mapOf("fade" to false, "alertSound" to false, "alertHaptics" to false), now)
@@ -98,7 +97,6 @@ class PetPushTest {
         assertTrue(PetPush.fromMap(mapOf("state" to "thinking"), now).active)
         assertTrue(PetPush.fromMap(mapOf("state" to "idle", "bubble" to mapOf("text" to "做完了")), now).active)
         assertFalse(PetPush.fromMap(mapOf("state" to "attention"), now).active)
-        // Dart's own answer wins.
         assertFalse(PetPush.fromMap(mapOf("state" to "working", "active" to false), now).active)
     }
 

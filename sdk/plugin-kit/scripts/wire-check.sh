@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Records real bridge traffic and validates it against schema/*.schema.json:
-#   1. the protocol integration test (runtime/tests/native-bridge.mjs) against `dsh web` with the
-#      runtime/tests/fixtures plugins, then its --empty run without them;
-#   2. the example plugins' end-to-end (examples/plugins/e2e/host-e2e.sh --capture).
-# Every request and frame passes through scripts/wire-capture.mjs. Never touches ~/.dsh.
-#
-#   sdk/plugin-kit/scripts/wire-check.sh [--dsh-prefix DIR] [--keep]
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIT="$(dirname "$HERE")"
@@ -52,7 +45,7 @@ cat > "$TMP/fixtures.patch.yml" <<YML
       name: $TESTS/fixtures/native-static/index.js
 YML
 
-boot() {  # boot <label> <patch files…>: dsh web on $PORT + recording proxy on $PROXY; sets TOKEN
+boot() {
   local label="$1"; shift
   local -a patches=()
   for p in "$@"; do patches+=(--patch "$p"); done

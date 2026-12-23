@@ -1,5 +1,3 @@
-// Real pinned Cordis/Loader, Typert codecs, LlmRuntime, pi-ai plugin and loopback HTTP only.
-// DSH_PREFIX=<private patched prefix> node --test runtime/tests/provider-discovery-headers.test.mjs
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -72,7 +70,6 @@ async function fixture(t, { headers = {}, api = 'openai-completions', requiredHe
   });
   const entry = ctx.loader.resolve(entryId);
   await entry.fiber.await();
-  // Use the same Loader update sequence as upstream settings/tests/live-config.ts.
   const setConfig = async value => {
     entry.fiber.resolveConfig(value);
     await entry.update({ config: value });
@@ -245,4 +242,3 @@ test('malformed draft header fails before network and does not echo its value', 
     error.code === 'llm/model-discovery-rejected' && !error.message.includes('private-value'));
   assert.equal(f.received.length, 0);
 });
-

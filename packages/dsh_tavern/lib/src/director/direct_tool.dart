@@ -1,11 +1,7 @@
-/// Pure protocol for one director result. Transport, catalogue authorization,
-/// persistence and eventual event consumers belong to the owning engine.
 library;
 
 import 'dart:convert';
 
-/// Internal shared cadence parsing. The native caller retains its admission,
-/// counter, tick write and issue-publication timing.
 ({int every, bool invalid}) directorEvery({
   Map<String, Object?> settings = const {},
   Map<String, Object?> card = const {},
@@ -16,8 +12,6 @@ import 'dart:convert';
   return (every: valid ? raw : 1, invalid: present && !valid);
 }
 
-/// The director plans the next turn; it does not impersonate the player or
-/// obtain permission to execute a proposed event by naming it in this tool.
 const directorSystemPrompt = '''你是后台剧情导演，只提供下一回合的结构化规划。
 只调用一次 direct 工具，不输出普通正文，不写任何角色台词，不续写主回复。
 不要替当前用户/persona 描述已经做出的动作、说过的话、选择或决定；beat 只说明局势、环境和其他角色可发展的方向，给用户保留行动空间。
@@ -29,9 +23,6 @@ events 只提出待处理建议，每项 name 标识提案，data 用文本说�
 五个字段 notes、beat、prefetch、suggestions、events 都必须返回；notes、beat、risk、data 可为空字符串，prefetch 和 events 可为空数组，suggestions 始终为三项。
 保持简洁：prefetch 最多64项，events最多32项。notes、beat、建议和事件文本都按原文保存，不要依赖宏或命令被执行。''';
 
-/// Returns a fresh complete function envelope. Generic providers can request
-/// [strict] false to omit the provider-specific strict flag; local validation
-/// remains identical. Count and byte constraints deliberately stay local.
 Map<String, Object?> directToolDefinition({bool strict = true}) => {
   'type': 'function',
   'function': <String, Object?>{
@@ -91,8 +82,6 @@ const _memoryFields = {'kind', 'id'};
 const _suggestionFields = {'text', 'risk'};
 const _eventFields = {'name', 'data'};
 
-/// A validated, detached result. The private JSON encoding is the sole stored
-/// collection representation; callers receive a fresh deep copy on every read.
 class DirectOutput {
   DirectOutput._(this._encoded, this._issuesEncoded, this._notes, this._beat);
 
@@ -128,9 +117,6 @@ class DirectOutput {
       _requireString(event['name'], 1024, nonempty: true);
       _requireString(event['data'], 16 * 1024);
     }
-    // All shapes and individual bounds are checked before encoding. In
-    // particular, cycles, nonfinite numbers and arbitrary toJson objects never
-    // reach the encoder through these string-only closed records.
     final encoded = jsonEncode(raw);
     if (encoded.length > 256 * 1024 || utf8.encode(encoded).length > 256 * 1024) _invalid();
     final sanitized = sanitizeDirectorBeat(beat, personaName);
@@ -194,12 +180,6 @@ const _personaActionPrefixes = <String>[
   '握',
 ];
 
-/// Removes only a deterministic sentence-start pattern, not arbitrary natural
-/// language impersonation. Names are literal (never interpolated into a regex).
-/// A leading exact name must be followed by whitespace, ':'/'：', or one of
-/// the fixed action prefixes above. Other text, whitespace and line separators
-/// retain their original UTF-16 code units. Issues locate removed spans in the
-/// original string; they are not part of the five-field tool output.
 ({String text, List<Map<String, Object?>> issues}) sanitizeDirectorBeat(String beat, String personaName) {
   if (beat.isEmpty || personaName.trim().isEmpty) return (text: beat, issues: <Map<String, Object?>>[]);
   final output = StringBuffer();
@@ -213,8 +193,6 @@ const _personaActionPrefixes = <String>[
         !_beatLineBreak(beat.codeUnitAt(content))) {
       content++;
     }
-    // Match a literal leading-space name at the original start if supplied;
-    // ordinary indentation otherwise remains outside the removed span.
     final nameStart = beat.startsWith(personaName, start) ? start : content;
     final named = beat.startsWith(personaName, nameStart);
     final nameEnd = nameStart + personaName.length;
@@ -229,8 +207,6 @@ const _personaActionPrefixes = <String>[
 
     var end = start;
     while (end < beat.length) {
-      // A punctuation character belonging to the exact name is not a sentence
-      // boundary, e.g. the '.' and '?' in the literal persona name A.[x]+?.
       if (named && end == nameStart) {
         end = nameEnd;
         continue;
@@ -251,8 +227,6 @@ const _personaActionPrefixes = <String>[
     } else {
       output.write(beat.substring(start, end));
     }
-    // CRLF is preserved as one separator; other supported line separators are
-    // preserved literally too, including after a removed sentence.
     if (end < beat.length && _beatLineBreak(beat.codeUnitAt(end))) {
       final next = beat.codeUnitAt(end) == 0x0d && end + 1 < beat.length && beat.codeUnitAt(end + 1) == 0x0a
           ? end + 2

@@ -1,14 +1,3 @@
-// The desktop window (docs/design/desktop.md): no system title bar, a minimum size, where it
-// was last, and a tray icon that keeps the app, and the host behind it, running when the window
-// is closed. The screens draw their own title bar and use this for what it does:
-//
-//   DesktopWindow.instance.dragArea(child: ...)   the bar's empty part moves the window
-//   .minimize() / .toggleMaximize() / .close()    the system buttons; close hides to the tray
-//   .isMaximized                                  the maximise button's icon
-//   .onPairRequested                              the tray's 配对手机 (see [consumePairRequest])
-//
-// Nothing here runs off the desktop: [init] does nothing there.
-
 import 'dart:async';
 import 'dart:io' show File, Platform, exit;
 
@@ -53,7 +42,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   @override
   bool get drawsKeys => true;
 
-  /// Closing the window hides it to the tray (设置). Off, closing quits.
   final closeToTray = ValueNotifier(true);
 
   final _pairRequests = StreamController<void>.broadcast();
@@ -77,23 +65,18 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   @visibleForTesting
   bool? debugUseNativeWindowsTray;
 
-  /// The tray menu's 配对手机: the screens show the pairing page. The window is already in front.
   Stream<void> get onPairRequested => _pairRequests.stream;
 
-  /// True once if a pairing was asked for before anyone listened (the window may have been hidden
-  /// and the screens not built yet).
   bool consumePairRequest() {
     final pending = _pairPending;
     _pairPending = false;
     return pending;
   }
 
-  /// Sets the window up and shows it where it was. Call once, before `runApp`.
   Future<void> init() async {
     if (!isDesktop) return;
     final prefs = _prefs = await SharedPreferences.getInstance();
     closeToTray.value = prefs.getBool(_closeToTrayKey) ?? !Platform.isLinux;
-    // Resolve startup language before creating the tray menu so English systems never start with Chinese labels.
     AppLocale.use(
       AppLocale.resolve(AppLanguageController.initial.locale, WidgetsBinding.instance.platformDispatcher.locales),
     );
@@ -128,7 +111,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
 
   Widget dragArea({required Widget child}) => isDesktop ? DragToMoveArea(child: child) : child;
 
-  /// Edges and corners that resize a window drawn without a frame.
   Widget resizeArea({required Widget child}) => isDesktop ? DragToResizeArea(child: child) : child;
 
   @override
@@ -141,7 +123,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   void toggleMaximize() => unawaited(_toggleMaximize());
 
   Future<void> _toggleMaximize() async {
-    // Query live native state so Aero Snap / Win+Up never leaves isMaximized stale.
     final maximized = await windowManager.isMaximized();
     if (maximized) {
       await windowManager.unmaximize();
@@ -152,11 +133,9 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     }
   }
 
-  /// The close button: to the tray if that is on and there is one, else quit.
   @override
   void close() => unawaited(closeToTray.value && _trayReady ? windowManager.hide() : quit());
 
-  /// Shows the window and brings it to the front, from the tray or a second start.
   Future<void> bringForward() async {
     if (await windowManager.isMinimized()) await windowManager.restore();
     await windowManager.show();
@@ -168,18 +147,13 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     _quitting = true;
     try {
       await _saveNow();
-    } on Object {
-      // Saving bounds must never block exiting.
-    }
+    } on Object catch (_) {}
     await _destroyTray();
     windowManager.removeListener(this);
     try {
       await windowManager.setPreventClose(false);
       await windowManager.destroy();
-    } on Object {
-      // Fall through to process exit if the window channel is already gone.
-    }
-    // Give the Win32 message loop a brief turn to unwind WM_QUIT cleanly; fallback for runners that do not exit.
+    } on Object catch (_) {}
     if (debugQuitGrace > Duration.zero) {
       await Future<void>.delayed(debugQuitGrace);
     }
@@ -193,7 +167,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     if (v.any((e) => e == null)) return null;
     final rect = Rect.fromLTWH(v[0]!, v[1]!, v[2]!, v[3]!);
     if (rect.width < minimumSize.width || rect.height < minimumSize.height) return null;
-    // A window left on a screen that is gone would open out of reach.
     final displays = await screenRetriever.getAllDisplays();
     final visible = displays.any((d) {
       final area = (d.visiblePosition ?? Offset.zero) & (d.visibleSize ?? d.size);
@@ -232,7 +205,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
         }
         _windowsChannel.setMethodCallHandler(null);
       } on Object catch (e, s) {
-        // Explorer can accept a later NIM_ADD even when trayInit failed.
         debugPrint('Tray unavailable: $e\n$s');
       }
       return;
@@ -246,7 +218,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
       _nativeWindowsTray = false;
       _trayReady = true;
     } on Object catch (e, s) {
-      // No tray (the shell lacks one): closing then quits, as it has nowhere to hide to.
       debugPrint('Tray unavailable: $e\n$s');
     }
   }
@@ -263,12 +234,9 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
         trayManager.removeListener(this);
         await trayManager.destroy();
       }
-    } on Object {
-      // Ignore shutdown errors while tearing down the tray.
-    }
+    } on Object catch (_) {}
   }
 
-  /// The tray menu in the current language; call again after it changes.
   Future<void> _setTrayMenu(L10n l10n) => trayManager.setContextMenu(
     Menu(
       items: [
@@ -294,9 +262,7 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
         if (!Platform.isLinux) await trayManager.setToolTip(l10n.desktopWindowTrayTip);
         await _setTrayMenu(l10n);
       }
-    } on Object {
-      // Keep running if the tray shell cannot be updated.
-    }
+    } on Object catch (_) {}
   }
 
   Future<Object?> _onWindowsCall(MethodCall call) async {
@@ -352,7 +318,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     if (prefs == null) return;
     final maximized = await windowManager.isMaximized();
     await prefs.setBool(_maximizedKey, maximized);
-    // The maximised rectangle would come back as the restored size.
     if (maximized || await windowManager.isMinimized()) return;
     final r = await windowManager.getBounds();
     await prefs.setStringList(_boundsKey, [r.left, r.top, r.width, r.height].map((e) => e.toString()).toList());

@@ -8,7 +8,6 @@ import { projectRoot, readConfig, validateConfig, metadataBlock, applyMetadata, 
 
 const original = await readConfig();
 const dist = resolve(projectRoot, 'dist');
-/** The handoff template's placeholders (the live config is filled in). */
 function template() {
   const config = structuredClone(original);
   config.author = { ...config.author, avatar: 'assets/pua.svg', id: 'PUA 作者' };
@@ -45,7 +44,7 @@ test('只填下载直链、品牌头像和空贡献者都合法，不要求二�
 test('二维码单独存在也可用，但检查器不假装验证扫码内容', async () => {
   const config = filled();
   config.download.url = '';
-  config.download.qrImage = 'assets/pua.svg'; // Test file existence only, never a real download QR.
+  config.download.qrImage = 'assets/pua.svg';
   assert.deepEqual((await validateConfig(config, dist)).errors, []);
 });
 test('第二个下载链接可选，填了就要是有效地址', async () => {
@@ -119,7 +118,6 @@ test('交付首页元信息与默认配置一致，Star 气泡是指向仓库的
 async function fixture(t) {
   const root = await mkdtemp(resolve(tmpdir(), 'pua-release-test-'));
   t.after(async () => {
-    // Verify the generated absolute target before recursive test-directory cleanup.
     if (dirname(root) !== resolve(tmpdir()) || !basename(root).startsWith('pua-release-test-')) throw new Error('Unsafe test cleanup path');
     await rm(root, { recursive: true, force: true });
   });

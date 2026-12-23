@@ -71,8 +71,6 @@ export class AttachmentFileEntry {
   }
 }
 
-// Only DocumentViewPicker supplies source URIs. Names are display metadata;
-// private filenames are numeric within an atomically created unique directory.
 export class AttachmentFileBatch {
   private static readonly initialized: Map<string, Promise<void>> = new Map<string, Promise<void>>();
 
@@ -85,8 +83,6 @@ export class AttachmentFileBatch {
     return ready;
   }
 
-  // Run once per process, before any batch is created. Never follow links or
-  // remove other features' caches; live batches on a later attach are untouched.
   private static async recover(cacheDir: string): Promise<void> {
     let failed = false;
     for (const name of await fs.listFile(cacheDir)) {
@@ -167,8 +163,6 @@ export class AttachmentFileBatch {
             let written = 0;
             while (written < count) {
               requireCurrent(current);
-              // SDK offset is the FILE offset. A short write must also advance
-              // the buffer view; passing the original buffer would repeat bytes.
               const part = buffer.slice(written, count);
               const accepted = await fs.write(output.fd, part, { offset: size + written });
               if (!Number.isInteger(accepted) || accepted <= 0 || accepted > part.byteLength)

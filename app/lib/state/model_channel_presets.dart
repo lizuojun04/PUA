@@ -1,15 +1,7 @@
-// Well-known services a channel can start from, and what the form knows of
-// protocols. A preset only fills the form: name, addresses and models stay the
-// person's to change, and a saved channel is matched back to one by its
-// addresses alone.
-
 import 'package:dsh_client/dsh_client.dart';
 
 import 'agent_known_state.dart' show acpDshBackendId;
 
-/// Where a well-known service answers, per protocol, and what its key is to
-/// pi. [models]: what Claude Code is told to ask it for (its own guide's
-/// name, context tag included); the service's other agents know its models.
 typedef ChannelPreset = ({
   String id,
   String name,
@@ -71,7 +63,6 @@ const channelPresets = <ChannelPreset>[
   ),
 ];
 
-/// The protocols a channel can answer on, in the order the form lists them.
 const channelProtocols = ['anthropic', 'openai', 'responses', 'gemini'];
 
 String channelProtocolLabel(String protocol) => switch (protocol) {
@@ -81,28 +72,19 @@ String channelProtocolLabel(String protocol) => switch (protocol) {
   _ => 'OpenAI',
 };
 
-/// Model slots Claude Code asks for by tier, in the form's order (the Host's six).
 const channelModelSlots = ['default', 'opus', 'sonnet', 'haiku', 'fast', 'subagent'];
 
-/// How the key goes upstream; `auto` lets the Host pick per protocol.
 const channelAuthHeaders = ['auto', 'bearer', 'x-api-key', 'x-goog-api-key'];
 
-/// The preset [endpoints] were made from; null for an address of the person's own.
 ChannelPreset? presetOfEndpoints(Map<String, String> endpoints) => channelPresets
     .where((preset) => preset.endpoints.length == endpoints.length)
     .where((preset) => preset.endpoints.entries.every((entry) => endpoints[entry.key] == entry.value))
     .firstOrNull;
 
-/// The preset [channel] was made from, by its addresses; null for a custom one.
 ChannelPreset? presetOf(ModelChannel channel) => presetOfEndpoints(channel.endpoints);
 
-/// An address the channel answers on: a URL, or Gemini's empty one (Google's own).
 bool _answers(String protocol, String url) => url.isNotEmpty || protocol == 'gemini';
 
-/// Whether [target] could run on a channel as the form has it. Through the
-/// Host's gateway any address serves any agent; a direct channel has to speak
-/// the agent's own protocol. The Host has the last word once it is saved
-/// ([ModelChannel.fits]).
 bool channelCouldServe(
   ModelChannelTarget target, {
   required Map<String, String> endpoints,
@@ -112,9 +94,6 @@ bool channelCouldServe(
   String? piProvider,
 }) {
   if (!endpoints.entries.any((entry) => _answers(entry.key, entry.value))) return false;
-  // pi holds the channel as one of its providers: through the gateway by the
-  // models named (its own provider name is not used there), directly also by
-  // that name.
   final named = models.isNotEmpty || (modelSlots['default']?.isNotEmpty ?? false);
   if (target.backend == acpDshBackendId || target.backend == 'dsh') return named;
   if (target.many) {
@@ -125,14 +104,11 @@ bool channelCouldServe(
   return url != null && _answers(target.nativeProtocol, url);
 }
 
-/// Whether [target] reaches [channel] through the gateway translating its own
-/// protocol into one the channel speaks.
 bool channelTranslatesFor(ModelChannelTarget target, ModelChannel channel) =>
     channel.transport == 'gateway' &&
     target.nativeProtocol != 'multi' &&
     !channel.endpoints.containsKey(target.nativeProtocol);
 
-/// The host of the first address a channel has, for its row.
 String? channelHostOf(Map<String, String> endpoints) {
   for (final url in endpoints.values) {
     final host = Uri.tryParse(url)?.host;

@@ -1,5 +1,3 @@
-// Test-only Cordis plugin. The package fixtures have empty YAML, never execute
-// code, and are written only inside the fresh disposable profile used by round.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -97,9 +95,6 @@ export async function apply(ctx, config) {
     check('installed enabled removable bundle refusal', () => refused(remove, 'remove', names[0]));
     check('remove profile/files unchanged', () => assert.deepEqual(snapshot(), before));
 
-    // Fixed Web client update first calls removeBundle, then opens the install
-    // dialog even after a failed ChangeResult. Exercise those actual service
-    // entries in that order; this is not a browser/UI execution claim.
     const updateRemove = await invoke('removeBundle', names[1]);
     check('update removal refusal', () => refused(updateRemove, 'remove', names[1]));
     const updateInspection = await invoke('inspect', names[1] + '@2.0.0', {}, new AbortController().signal);

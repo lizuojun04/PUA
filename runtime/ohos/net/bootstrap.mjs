@@ -12,7 +12,6 @@ function hasDispatcherApi(exports) {
     && typeof Object.getOwnPropertyDescriptor(exports, 'setGlobalDispatcher')?.value === 'function';
 }
 
-// Dedicated DSH startup seam. Independent transport factories do not change globals.
 export function bootstrapDshNetwork(entry) {
   if (process.platform !== 'openharmony' && globalThis[Symbol.for('dsh.go.ohos.sim')] !== true) return;
   let require, binary, undiciPath, undiciRoot;
@@ -38,7 +37,7 @@ export function bootstrapDshNetwork(entry) {
     if (existing.globalDispatcherApi.module !== undiciPath || existing.globalDispatcherApi.entry !== binary) {
       throw failure('ERR_OHOS_NET_DSH_ENTRY', 'OHOS network bootstrap was initialized for another DSH entry');
     }
-    return existing; // A later explicit custom dispatcher must remain untouched.
+    return existing;
   }
   const loaded = Object.entries(require.cache).some(([path, module]) =>
     (path.startsWith(undiciRoot + sep) && path !== join(undiciRoot, 'package.json'))

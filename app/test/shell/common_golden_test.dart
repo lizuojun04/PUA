@@ -1,9 +1,3 @@
-// Golden screenshots of the shared frame pieces other screens build on: the
-// secondary page (large title, and a detail page with a PageHero), a glass
-// sheet with its header, and the empty view.
-//
-//   flutter test --update-goldens test/shell/common_golden_test.dart
-
 import 'package:dsh_app/ui/common/app_sheet.dart';
 import 'package:dsh_app/ui/common/empty_view.dart';
 import 'package:dsh_app/ui/common/page_hero.dart';
@@ -25,8 +19,6 @@ List<Widget> _rows() => [
         (AppIcons.history, '后台任务'),
         (AppIcons.plugin, '插件'),
       ])
-        // Plain rows: ListTile's theme style has no font family, which the
-        // test renderer draws as boxes.
         SizedBox(
           height: 52,
           child: Padding(
@@ -80,7 +72,6 @@ void main() {
     ),
   );
 
-  // The page scrolled: the hero has faded and the title sits in the bar.
   goldenBoth(
     'page_hero_scrolled',
     () => AppPage(

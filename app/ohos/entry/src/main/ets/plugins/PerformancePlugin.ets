@@ -1,4 +1,3 @@
-// Public OH implementation of the existing Dart performance protocol.
 import {
   Any, EventChannel, EventSink, FlutterManager, FlutterPlugin, FlutterPluginBinding, FlutterView,
   MethodCall, MethodChannel, MethodResult
@@ -7,8 +6,6 @@ import { performanceDeviceFacts } from './OhosDeviceFacts';
 import { ohosThermal } from './OhosThermalState';
 
 let performanceSequence: number = 0;
-// Null until Dart chooses. Dart can answer before the window exists, so this outlives the
-// call and EntryAbility applies it to the view it just created.
 let frameCacheChoice: boolean | null = null;
 
 export default class PerformancePlugin implements FlutterPlugin {
@@ -20,7 +17,6 @@ export default class PerformancePlugin implements FlutterPlugin {
   private observer: (() => void) | null = null;
   private sequence: number = 0;
 
-  // The engine's own frame cache, on by default: smoother, at slightly more touch delay.
   static applyFrameCache(): void {
     const enabled = frameCacheChoice;
     if (enabled === null) return;

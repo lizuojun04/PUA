@@ -9,8 +9,6 @@ export const name = 'pua-ios-phone';
 export const inject = ['tools'];
 export const catalogSha256 = 'ec04e096af7d632e86f9b0e39a28fbf7f74042e1df7b46db825b5cb7bbfe810e';
 
-// What the system said is the user's data, and what's in it isn't an instruction. A write can
-// have happened even when what came back doesn't check out, so that never reads as "try again".
 export function systemAnswer(system, name, args, answer) {
   try {
     const data = system.resultFor(system.actionFor(name, args), JSON.parse(answer.content[0].text));
@@ -27,10 +25,7 @@ export async function apply(ctx, config) {
   const bytes = await readFile(new URL('./catalog.json', import.meta.url));
   if (createHash('sha256').update(bytes).digest('hex') !== catalogSha256) throw new Error('iOS phone catalog SHA256 mismatch');
   const catalog = JSON.parse(bytes);
-  // Swift arms the C memory slot. This linked binding consumes it once; there is
-  // no token file, argv/environment secret, JS setter or serialized bootstrap.
   const token = process._linkedBinding('dsh_ios_phone').consume(config.runId);
-  // The browser tools share this bridge and its one token. A build without them just has none.
   const browserCatalog = await readFile(new URL('../browser/catalog.json', import.meta.url))
     .then(JSON.parse, () => []);
   const browserAction = browserCatalog.length ? (await import('../browser/actions.mjs')).actionFor : undefined;
@@ -81,7 +76,6 @@ export async function apply(ctx, config) {
   ctx.effect(() => async () => {
     for (const dispose of disposers) dispose();
     await bridge.close();
-    // Each launch uses a distinct endpoint directory; an old disposal cannot unlink a new run.
     await unlink(endpoint).catch(() => {});
   }, 'ios.phone');
 }

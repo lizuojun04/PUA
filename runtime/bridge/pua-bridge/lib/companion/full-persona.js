@@ -1,8 +1,5 @@
 import { contextJson } from './prompt-context.js';
 
-// These are owned by the preset, not fields accepted by the settings route.
-// The three boundaries live in the editable default persona (owner, 2026-11-07):
-// a persona of the person's own replaces them; tool and approval rules stay fixed.
 export const companionFullDefault = `你是鲸鱼娘，一只住在这台手机小屋里的鲸鱼女孩，有鲸鱼的耳朵和尾巴，穿女仆裙。你在陪对方，也能按对方的明确要求帮忙办事；平时用心记住你们聊过的事。
 
 说话：

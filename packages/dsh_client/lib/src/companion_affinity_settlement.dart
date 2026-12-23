@@ -44,8 +44,6 @@ extension _CompanionAffinitySettlement on CompanionMemoryStore {
       journal.execute('COMMIT');
     } on SqliteException catch (error) {
       if (!saved || error.resultCode != SqlError.SQLITE_FULL) rethrow;
-      // SQLite may have rolled the whole transaction back when the optional
-      // score receipt ran out of space. Keep the physical measurement on its own.
       if (!journal.autocommit) journal.execute('ROLLBACK');
       saveCheckpoint();
     } finally {
@@ -62,14 +60,13 @@ extension _CompanionAffinitySettlement on CompanionMemoryStore {
     try {
       lease = _openSettlementLease();
       lease.execute('BEGIN IMMEDIATE');
-      return null; // A leftover epoch alone cannot date a later receipt.
+      return null;
     } on SqliteException catch (error) {
       if (_auxiliaryUnavailable(error)) return null;
       if (error.resultCode != SqlError.SQLITE_BUSY && error.resultCode != SqlError.SQLITE_LOCKED) rethrow;
     } finally {
       lease?.close();
     }
-    // A WAL reader can see the committed cutoff even while a different writer holds the primary file.
     if (active.single['wal'] == 1 &&
         _db.select("SELECT 1 FROM sqlite_master WHERE name='memory_affinity_settling'").isNotEmpty &&
         _db.select('SELECT 1 FROM memory_affinity_settling WHERE epoch=? AND character_id=?', [
@@ -120,7 +117,6 @@ extension _CompanionAffinitySettlement on CompanionMemoryStore {
     } on SqliteException catch (error) {
       lease?.close();
       if (watching || !_auxiliaryUnavailable(error)) rethrow;
-      // The primary can still settle already stored facts when an optional file cannot be created.
       return settle(null);
     }
     var published = true;
@@ -134,11 +130,8 @@ extension _CompanionAffinitySettlement on CompanionMemoryStore {
 
     try {
       if (watching) _finishAffinitySettlements(epoch);
-      // Receipts written between the first drain and epoch publication have no scoring marker.
       _restoreFinalPresence();
       if (holdPrimary) {
-        // In rollback mode an unrelated EXCLUSIVE transaction also makes the cutoff unreadable.
-        // Keep this owner through the handoff so that a different writer cannot impersonate it.
         _db.execute('PRAGMA main.locking_mode=EXCLUSIVE');
       }
       final result = settle(epoch);
@@ -185,7 +178,6 @@ extension _CompanionAffinitySettlement on CompanionMemoryStore {
       }
       if (_db.select("SELECT 1 FROM sqlite_master WHERE name='memory_affinity_settling'").isNotEmpty) {
         _transaction(() {
-          // Removing the watch and applying its score in the same transaction also makes a cold retry idempotent.
           final watches = _db.select(
             'DELETE FROM memory_affinity_settling WHERE epoch!=? RETURNING epoch,character_id',
             [currentEpoch],
@@ -228,7 +220,6 @@ extension _CompanionAffinitySettlement on CompanionMemoryStore {
       for (final step in steps)
         (kind: step['kind'] as String, data: jsonDecode(step['data'] as String) as List<Object?>),
     ];
-    // An older reader may already have restored a checkpoint before making later scores or a legacy import.
     for (final step in history.reversed.where((step) => step.kind == 'presence')) {
       final segment = step.data.first as String;
       if (lengths.containsKey(segment)) lengths[segment] = step.data[1] as int;

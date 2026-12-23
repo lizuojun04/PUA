@@ -1,6 +1,3 @@
-/* Compile the actual product translation unit so its private slirp_open and
- * network adapters participate. Only the post-poll CPU batch is a test class;
- * it emits a declared Ethernet/IPv4/UDP packet, not guest instructions. */
 #include "temu.c"
 #include "slirp/slirp.h"
 #include <stddef.h>
@@ -38,7 +35,6 @@ static void first_batch(VirtMachine *machine, int count)
     assert(count == MAX_EXEC_CYCLE && ++batches == 1);
     assert(select_calls == 1 && clock_reads == 1);
     assert(curtime == (uint32_t)fixture_ms);
-    /* IPv4 checksum is real; UDP checksum zero is permitted for IPv4. */
     uint8_t packet[14 + 20 + 8 + 4] = {0};
     uint8_t *ip = packet + 14, *udp = ip + 20;
     packet[0] = 0x52; packet[1] = 0x55;

@@ -1,6 +1,3 @@
-// DSH_PREFIX=/absolute/prepared-prefix node --test runtime/tests/skill-root-discovery.test.mjs
-// A finite native stat failure must not become a cached claim that the project
-// has no skills. The real filesystem, registry, provider and default watchers run.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';

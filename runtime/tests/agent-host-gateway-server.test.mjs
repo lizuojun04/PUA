@@ -1,8 +1,3 @@
-// End-to-end tests for the local loopback multi-protocol channel gateway:
-// real HTTP gateway + real local mock upstream servers covering auth,
-// fast-path passthrough, cross-protocol streaming, LRU caches, count_tokens,
-// official defaults, Magpie First-Byte Commit Gate & Failover, and probeChannel.
-//   node --test runtime/tests/agent-host-gateway-server.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
@@ -98,14 +93,12 @@ test('Gateway lifecycle, idempotent ensureStarted, and timing-safe loopback auth
       v1Url: `http://127.0.0.1:${s1.port}/gw/claude/v1`,
     });
 
-    // Missing or wrong token -> 401 without touching upstream
     const unauth1 = await fetch(`${ep.v1Url}/models`);
     assert.equal(unauth1.status, 401);
     const unauth2 = await fetch(`${ep.v1Url}/models`, { headers: { authorization: 'Bearer wrong-token' } });
     assert.equal(unauth2.status, 401);
     assert.equal(upstreamHits, 0);
 
-    // All 4 loopback auth carriers accepted
     for (const reqInit of [
       [`${ep.v1Url}/models`, { headers: { authorization: `Bearer ${ep.token}` } }],
       [`${ep.v1Url}/models`, { headers: { 'x-api-key': ep.token } }],
@@ -232,7 +225,6 @@ test('Cross-protocol E2E: Codex Responses SSE -> OpenAI Chat upstream with 2-tur
     await gw.ensureStarted();
     const ep = gw.endpointFor('codex');
 
-    // Turn 1
     const r1 = await fetch(`${ep.rootUrl}/responses`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${ep.token}` },
@@ -250,7 +242,6 @@ test('Cross-protocol E2E: Codex Responses SSE -> OpenAI Chat upstream with 2-tur
     assert.equal(completed1.output[0].type, 'function_call');
     assert.equal(completed1.output[0].call_id, 'call_sum');
 
-    // Turn 2 using previous_response_id
     const r2 = await fetch(`${ep.rootUrl}/responses`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${ep.token}` },
@@ -265,13 +256,11 @@ test('Cross-protocol E2E: Codex Responses SSE -> OpenAI Chat upstream with 2-tur
     const frames2 = parseSse(await r2.text());
     const completed2 = JSON.parse(frames2[frames2.length - 1].data).response;
     assert.equal(completed2.output[0].content[0].text, 'The sum is 3.');
-    // Upstream turn 2 received full expanded conversation history
     assert.equal(upstreamCalls[1].body.messages[0].role, 'system');
     assert.equal(upstreamCalls[1].body.messages[0].content, 'Compute accurately.');
     assert.equal(upstreamCalls[1].body.messages[3].role, 'tool');
     assert.equal(upstreamCalls[1].body.messages[3].content, '3');
 
-    // Unknown previous_response_id -> explicit 400
     const r3 = await fetch(`${ep.rootUrl}/responses`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${ep.token}` },
@@ -293,7 +282,6 @@ test('Cross-protocol E2E: Claude Code Anthropic SSE -> Gemini upstream with 2-tu
     if (gemCalls.length === 1) {
       res.write(`data: ${JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'ls', args: { dir: '.' } }, thoughtSignature: 'gem_sig_abc' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 5, totalTokenCount: 25 } })}\n\n`);
     } else {
-      // Enforce Gemini's strict thoughtSignature check on turn 2!
       const modelTurn = body.contents.find(c => c.role === 'model');
       if (modelTurn?.parts?.[0]?.thoughtSignature !== 'gem_sig_abc') {
         res.writeHead(400, { 'content-type': 'application/json' });
@@ -324,7 +312,6 @@ test('Cross-protocol E2E: Claude Code Anthropic SSE -> Gemini upstream with 2-tu
     await gw.ensureStarted();
     const ep = gw.endpointFor('claude');
 
-    // /v1/messages/count_tokens against non-Anthropic upstream -> local heuristic 200 without hitting upstream
     const ct = await fetch(`${ep.v1Url}/messages/count_tokens`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': ep.token },
@@ -335,7 +322,6 @@ test('Cross-protocol E2E: Claude Code Anthropic SSE -> Gemini upstream with 2-tu
     assert.ok(ctJson.input_tokens >= 1);
     assert.equal(gemCalls.length, 0);
 
-    // Turn 1
     const r1 = await fetch(`${ep.v1Url}/messages`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': ep.token, 'anthropic-beta': 'betas-must-strip' },
@@ -355,7 +341,6 @@ test('Cross-protocol E2E: Claude Code Anthropic SSE -> Gemini upstream with 2-tu
     assert.equal(gemCalls[0].headers['anthropic-beta'], undefined);
     assert.equal(gemCalls[0].headers['x-goog-api-key'], 'AIza-test-key');
 
-    // Turn 2: Claude sends tool_result back; gateway auto-restores thoughtSignature
     const r2 = await fetch(`${ep.v1Url}/messages`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': ep.token },
@@ -398,7 +383,6 @@ test('Magpie Failover: pre-commit 503/429/quota-400/TTFB-timeout failover, coold
       res.writeHead(400, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: { message: 'context_length_exceeded: prompt is too long' } }));
     } else if (primaryMode === 'stall') {
-      // Never respond -> triggers TTFB timeout
       await new Promise(r => setTimeout(r, 2000));
       if (!res.writableEnded) res.end();
     } else if (primaryMode === 'ok') {
@@ -442,20 +426,17 @@ test('Magpie Failover: pre-commit 503/429/quota-400/TTFB-timeout failover, coold
       body: JSON.stringify({ model: 'qwen-coder', messages: [{ role: 'user', content: 'hi' }], stream: false }),
     });
 
-    // 1) Pre-commit 503 fails over to fallback
     const r1 = await post();
     assert.equal(r1.status, 200);
     assert.equal((await r1.json()).choices[0].message.content, 'from fallback');
     assert.equal(primaryHits, 1);
     assert.equal(fallbackHits, 1);
 
-    // 2) Primary is now cooling -> next request skips primary directly
     const r2 = await post();
     assert.equal(r2.status, 200);
     assert.equal(primaryHits, 1, 'primary should stay skipped while in cooldown');
     assert.equal(fallbackHits, 2);
 
-    // 3) notifyRouteChange clears cooldown -> primary tried again immediately
     primaryMode = 'ok';
     gw.notifyRouteChange('acp:qwen');
     const r3 = await post();
@@ -463,13 +444,11 @@ test('Magpie Failover: pre-commit 503/429/quota-400/TTFB-timeout failover, coold
     assert.equal((await r3.json()).choices[0].message.content, 'from primary');
     assert.equal(primaryHits, 2);
 
-    // 4) Narrow quota 400 triggers failover
     primaryMode = 'quota400';
     const r4 = await post();
     assert.equal(r4.status, 200);
     assert.equal((await r4.json()).choices[0].message.content, 'from fallback');
 
-    // 5) Semantic context_length_exceeded 400 MUST NOT failover
     gw.notifyRouteChange('acp:qwen');
     primaryMode = 'semantic400';
     const fbBefore = fallbackHits;
@@ -477,22 +456,20 @@ test('Magpie Failover: pre-commit 503/429/quota-400/TTFB-timeout failover, coold
     assert.equal(r5.status, 400);
     assert.equal(fallbackHits, fbBefore, 'semantic 400 must never failover');
 
-    // 6) Pre-commit TTFB timeout triggers failover
     gw.notifyRouteChange('acp:qwen');
     primaryMode = 'stall';
     const r6 = await post();
     assert.equal(r6.status, 200);
     assert.equal((await r6.json()).choices[0].message.content, 'from fallback');
 
-    // 7) All candidates cooling -> probes oldest failed candidate instead of deadlocking
     gw.notifyRouteChange('acp:qwen');
     primaryMode = '503';
     fallbackFail = true;
-    const r7 = await post(); // both fail and enter cooldown (primary failed first -> oldest)
+    const r7 = await post();
     assert.equal(r7.status, 502);
     primaryMode = 'ok';
     const pBefore = primaryHits;
-    const r8 = await post(); // probes primary (oldest failure) and recovers!
+    const r8 = await post();
     assert.equal(r8.status, 200);
     assert.equal(primaryHits, pBefore + 1);
     assert.equal((await r8.json()).choices[0].message.content, 'from primary');
@@ -510,7 +487,6 @@ test('Magpie First-Byte Commit Gate: mid-stream drop after first byte NEVER trig
     await readJson(req);
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.write(`data: ${JSON.stringify({ id: 'c1', model: 'm', choices: [{ index: 0, delta: { role: 'assistant', content: 'partial ' }, finish_reason: null }] })}\n\n`);
-    // Flush first byte, then abruptly drop the TCP connection mid-stream
     setTimeout(() => req.socket.destroy(), 30);
   });
 
@@ -546,7 +522,6 @@ test('Magpie First-Byte Commit Gate: mid-stream drop after first byte NEVER trig
     await gw.ensureStarted();
     const claudeEp = gw.endpointFor('claude');
 
-    // 1) Mid-stream drop after first byte committed: emits Anthropic SSE error frame & NEVER calls fallback
     const r1 = await fetch(`${claudeEp.v1Url}/messages`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': claudeEp.token },
@@ -558,7 +533,6 @@ test('Magpie First-Byte Commit Gate: mid-stream drop after first byte NEVER trig
     assert.match(text1, /event: error/);
     assert.equal(fallbackHits, 0, 'MUST NEVER failover after first byte is committed');
 
-    // 2) Downstream client aborts before first byte: NEVER calls fallback
     const codexEp = gw.endpointFor('codex');
     const ac = new AbortController();
     setTimeout(() => ac.abort(), 40);
@@ -784,7 +758,6 @@ test('Anthropic count_tokens passthrough/404-fallback, Chat stream_options 400 d
     const claudeEp = gw.endpointFor('claude');
     const codexEp = gw.endpointFor('codex');
 
-    // 1) Anthropic count_tokens 200 passthrough
     const ct1 = await fetch(`${claudeEp.v1Url}/messages/count_tokens`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': claudeEp.token },
@@ -793,7 +766,6 @@ test('Anthropic count_tokens passthrough/404-fallback, Chat stream_options 400 d
     assert.equal(ct1.status, 200);
     assert.deepEqual(await ct1.json(), { input_tokens: 777 });
 
-    // 2) Anthropic count_tokens 404 -> local heuristic fallback 200
     anthCountTokens404 = true;
     const ct2 = await fetch(`${claudeEp.v1Url}/messages/count_tokens`, {
       method: 'POST',
@@ -803,7 +775,6 @@ test('Anthropic count_tokens passthrough/404-fallback, Chat stream_options 400 d
     assert.equal(ct2.status, 200);
     assert.ok((await ct2.json()).input_tokens >= 1);
 
-    // 3) OpenAI Chat stream_options 400 auto-downgrades on same candidate without incrementing failovers
     const rDown = await fetch(`${codexEp.rootUrl}/responses`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${codexEp.token}` },
@@ -814,7 +785,6 @@ test('Anthropic count_tokens passthrough/404-fallback, Chat stream_options 400 d
     assert.equal(chatAttempts, 2);
     assert.equal(gw.status().routes.find(r => r.backend === 'codex').failovers, 0);
 
-    // 4) GET /v1beta/models falls back to configured channel.models in Gemini format when upstream returns 404
     const mRes = await fetch(`${codexEp.rootUrl}/v1beta/models`, {
       headers: { 'x-goog-api-key': codexEp.token },
     });
@@ -822,7 +792,6 @@ test('Anthropic count_tokens passthrough/404-fallback, Chat stream_options 400 d
     const mJson = await mRes.json();
     assert.equal(mJson.models[0].name, 'models/legacy-model');
 
-    // 5) Oversized body (> 32MB) rejected with 413 immediately via Content-Length
     const status413 = await new Promise((resolve, reject) => {
       const parsed = new URL(`${claudeEp.v1Url}/messages`);
       const req = httpRequest({
@@ -840,7 +809,6 @@ test('Anthropic count_tokens passthrough/404-fallback, Chat stream_options 400 d
     });
     assert.equal(status413, 413);
 
-    // 6) probeChannel: Anthropic auto auth falls back from x-api-key to Bearer on 401
     const anthProbe = await probeChannel({ protocol: 'anthropic', baseUrl: `${mockSrv.url}/anth`, apiKey: 'sk-bearer-anth' });
     assert.equal(anthProbe.ok, true);
     assert.equal(anthProbe.method, 'models');
@@ -848,7 +816,6 @@ test('Anthropic count_tokens passthrough/404-fallback, Chat stream_options 400 d
     assert.equal(anthProbeAuthSeen[0].apiKey, 'sk-bearer-anth');
     assert.equal(anthProbeAuthSeen[1].auth, 'Bearer sk-bearer-anth');
 
-    // 7) probeChannel: Gemini auto falls back to 1-token generateContent on 501
     const gemProbe = await probeChannel({
       protocol: 'gemini',
       baseUrl: `${mockSrv.url}/gem`,
@@ -897,7 +864,6 @@ test('Malformed percent-encoded Gemini path never throws unhandledRejection (401
     await gw.ensureStarted();
     const ep = gw.endpointFor('acp:gemini');
 
-    // 1) Unauthenticated malformed %ZZ path -> 401 (no crash, no hang)
     const rUnauth = await fetch(`${ep.rootUrl}/v1beta/models/%ZZ:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -905,7 +871,6 @@ test('Malformed percent-encoded Gemini path never throws unhandledRejection (401
     });
     assert.equal(rUnauth.status, 401);
 
-    // 2) Authenticated malformed %ZZ path -> 400 cleanly
     const rBad = await fetch(`${ep.rootUrl}/v1beta/models/%ZZ:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': ep.token },
@@ -913,7 +878,6 @@ test('Malformed percent-encoded Gemini path never throws unhandledRejection (401
     });
     assert.equal(rBad.status, 400);
 
-    // 3) Model names containing ":" (Ollama) and "/" (OpenRouter) route cleanly
     for (const modelName of ['qwen3:32b', 'deepseek/deepseek-chat']) {
       const r = await fetch(`${ep.rootUrl}/v1beta/models/${modelName}:generateContent`, {
         method: 'POST',
@@ -1016,17 +980,14 @@ test('Same-protocol hot-switch and failover remap stale models to candidate mode
       body: JSON.stringify({ model, max_tokens: 32, messages: [{ role: 'user', content: 'hi' }], stream: false }),
     });
 
-    // 1) Steady-state primary channel preserves unlisted custom model passthrough.
     const rCustom = await postClaude('custom-unlisted-model');
     assert.equal(rCustom.status, 200);
     assert.equal((await rCustom.json()).content[0].text, 'A:custom-unlisted-model');
 
-    // Normal request on channel A.
     const rA = await postClaude('model-a');
     assert.equal(rA.status, 200);
     assert.deepEqual(seenA, ['custom-unlisted-model', 'model-a']);
 
-    // 2) Same-protocol hot-switch to channel B (disjoint models, no modelSlots.default): old model remaps to model-b-1 across subsequent turns.
     activeClaude = 'b';
     gw.notifyRouteChange('claude');
     const rB1 = await postClaude('model-a');
@@ -1037,13 +998,11 @@ test('Same-protocol hot-switch and failover remap stale models to candidate mode
     assert.equal(rB2.status, 200);
     assert.equal((await rB2.json()).content[0].text, 'B:model-b-1');
 
-    // A brand-new unlisted custom model chosen on channel B still passes through untouched.
     const rBCustom = await postClaude('custom-on-b');
     assert.equal(rBCustom.status, 200);
     assert.equal((await rBCustom.json()).content[0].text, 'B:custom-on-b');
     assert.deepEqual(seenB, ['model-b-1', 'model-b-1', 'custom-on-b']);
 
-    // 3) Same-protocol failover with disjoint models and no default slot remaps old model both on failover and while primary is cooling down.
     const qwenEp = gw.endpointFor('acp:qwen');
     const postQwen = () => fetch(`${qwenEp.v1Url}/chat/completions`, {
       method: 'POST',
@@ -1126,7 +1085,6 @@ test('Cross-protocol empty HTTP 200 stream fails over to healthy fallback instea
       assert.equal(fallbackHits, hitsBefore + 1, `${mode} must fail over to healthy fallback`);
     }
 
-    // When every candidate closes empty before any valid event, return 502 empty_stream (never fake 200).
     emptyMode = 'zero-bytes';
     fallbackEmpty = true;
     gw.notifyRouteChange('claude');
@@ -1193,7 +1151,6 @@ test('Upstream SSE error and non-2xx responses strictly redact candidate.token b
     await gw.ensureStarted();
     const claudeEp = gw.endpointFor('claude');
 
-    // 1) Cross-protocol SSE error (OpenAI -> Anthropic) redacts candidate.token.
     mode = 'translated-sse-error';
     const r1 = await fetch(`${claudeEp.v1Url}/messages`, {
       method: 'POST',
@@ -1208,7 +1165,6 @@ test('Upstream SSE error and non-2xx responses strictly redact candidate.token b
     assert.ok(errFrame1);
     assert.match(JSON.parse(errFrame1.data).error.message, /\[REDACTED\]/);
 
-    // 2) Same-protocol passthrough SSE error (even split across TCP chunks) redacts candidate.token.
     const codexEp = gw.endpointFor('codex');
     mode = 'passthrough-sse-split-secret';
     const r2 = await fetch(`${codexEp.v1Url}/messages`, {
@@ -1221,7 +1177,6 @@ test('Upstream SSE error and non-2xx responses strictly redact candidate.token b
     assert.equal(body2.includes(UPSTREAM_SECRET), false, 'passthrough SSE error must never leak candidate.token');
     assert.match(body2, /\[REDACTED\]/);
 
-    // 3) Non-2xx upstream error body redacts candidate.token.
     mode = 'http-401';
     const r3 = await fetch(`${claudeEp.v1Url}/messages`, {
       method: 'POST',

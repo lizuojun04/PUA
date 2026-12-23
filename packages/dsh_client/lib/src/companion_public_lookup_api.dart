@@ -1,5 +1,3 @@
-/// Explicit public lookup steps on the original full-room Host. No Session
-/// prompt, tool loop, fallback, automatic retry or credential export.
 library;
 
 import 'dart:convert';
@@ -35,8 +33,6 @@ class CompanionLookupCapability {
   final bool answer;
 }
 
-/// Only a verified preflight failure establishes notSent. A stale instance,
-/// duplicate ID, missing receipt or broken stream cannot release its attempt.
 class CompanionLookupFailure implements Exception {
   const CompanionLookupFailure(this.code, {required this.notSent, this.httpStatus});
   final String code;
@@ -96,9 +92,6 @@ extension CompanionPublicLookupApi on DshClient {
     );
   }
 
-  /// The caller commits its claim before this call. onHandoff is the last
-  /// synchronous current-revision/deadline check before the HTTP socket opens.
-  /// Each valid event keeps its actual request/task identity for persistence.
   Future<Map<String, Object?>> callCompanionLookup(
     CompanionLookupCapability host, {
     required String requestId,
@@ -241,8 +234,6 @@ extension CompanionPublicLookupApi on DshClient {
     }
   }
 
-  /// Read the original instance only. Returned metadata explicitly has no
-  /// Fetch body; it cannot be treated as a source or a licence to fetch again.
   Future<Map<String, Object?>?> readCompanionLookupRequest({
     required String instanceId,
     required String requestId,
@@ -400,8 +391,6 @@ Future<Uint8List> _bytes(Stream<Uint8List> body, int limit) async {
   return result.takeBytes();
 }
 
-// A Fetch body may exceed the answer window. Read it whole within this
-// explicit transport bound, then let the owner return partial, never a cut page.
 Stream<String> _lines(Stream<Uint8List> body) async* {
   final pending = BytesBuilder(copy: false);
   var total = 0;

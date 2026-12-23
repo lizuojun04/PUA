@@ -15,7 +15,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/harness.dart';
 import 'support/session_sync_host.dart';
 
-// Instruments completion while retaining the complete production operation.
 class _ObservedController extends ChatController {
   _ObservedController(super.sessionId);
   bool? returned;
@@ -59,7 +58,6 @@ Future<SyncHarness> _start(WidgetTester tester, ReplyHold hold) async {
           chatProvider.overrideWith2(_ObservedController.new),
           skillsProvider.overrideWith((ref, sessionId) async => const []),
           sessionSchedulesProvider.overrideWith((ref, sessionId) async => const []),
-          // The chat's panels stay empty: no read of them is left open when the Host closes.
           sessionPanelsProvider.overrideWith2(_NoPanels.new),
         ],
       );

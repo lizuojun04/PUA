@@ -71,8 +71,6 @@ void main() {
         expect(container.read(dsBotProvider.notifier).api, isNot(same(originalApi)));
         expect(next.endpoints.where((e) => e == 'avatar'), hasLength(1));
         expect(container.read(photo).value, orderedEquals(decodeDataUrl(tinyPhoto)!));
-        // The reference and the image bytes are identical on both hosts. The
-        // issue is a stranded read, not a manufactured content-hash collision.
         if (lateError) {
           pending.completeError(const DshTransportException('old connection closed'));
         } else {
@@ -159,7 +157,6 @@ void main() {
     firstSub.close();
     await settle(4);
 
-    // Auto-disposed failed read retries on next mount and succeeds instead of returning pinned null.
     final secondSub = container.listen(photo, (_, _) {});
     addTearDown(secondSub.close);
     await settle(8);

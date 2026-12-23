@@ -43,56 +43,27 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** What the capsule and its card show; ControlOverlay builds it from the task and the line. */
 internal data class CapsuleState(
-    /** The header's line: what DSH does now, or 已暂停 / 等你确认 / 已停止. */
     val line: String,
     val look: MarkLook,
     val paused: Boolean,
     val stopped: Boolean,
-    /** The line opens the card (not while a confirm waits, nor once stopped): it shows its chevron. */
     val expandable: Boolean,
-    /** Any limit lifted: a lock before the line, a row in the card. */
     val unlocked: Boolean,
-    /** The card's 已解除限制 row (which limits). */
     val unlockedLine: CharSequence?,
-    /** The card's first line under the header: 「免确认」 while approvals are off; null: none. */
     val meta: String?,
-    /** The steps before this one, newest first. */
     val steps: List<String>,
-    /** The second line under it: 「微信 · 第 6 步」 (the time is added and kept ticking here). Null: one line. */
     val sub: String? = null,
-    /** When the task started (uptime ms), for the time on the second line; null: no time. */
     val startedAt: Long? = null,
-    /** The app DSH works in, in the mark's place; null: the mark. */
     val icon: android.graphics.drawable.Drawable? = null,
-    /** What DSH thinks now: its latest words in the chat (the card shows the tail); null: nothing yet. */
     val thought: String? = null,
 )
 
-/**
- * The control's open window (TYPE_ACCESSIBILITY_OVERLAY): one dark island surface that is a capsule
- * — the default: the app DSH works in, what it does now over 「微信 · 第 6 步 · 0:42」, 暂停 (held a
- * second: 停止) and 回到 PUA — or the card that grows out of it, and shrinks to a circle when it
- * folds into the ball. While DSH works a beam runs round its edge. The card is for watching DSH
- * work: what it thinks (its own words from the chat) and the steps it took, on a timeline that
- * runs out from the app's icon, each new step sliding in with its node popping; then 插话 and
- * 收成小球 / 停止. The surface is one view drawing one rounded rect that the morphs animate
- * ([OverlaySurface]); the rows inside never re-flow during a fold, they are cut by the outline and
- * fade. The header row is the same in both forms, so its keys never move. The card opens away from
- * the nearer end of the screen ([down]: under an island at the top, it hangs down). The capsule
- * sits on its [anchor]'s side of the card and grows from it. The header can be dragged (anywhere
- * but 暂停 / 回到 PUA, which stay taps and holds); the owner moves the window.
- *
- * Main thread only. The owner ([ControlOverlay]) adds and removes the window, decides the form and
- * runs the ball; this class draws, lays out and morphs.
- */
 internal class OverlayCapsule(
     private val ctx: Context,
     private val c: OverlayPalette,
     private val strings: Strings,
     private val actions: Actions,
-    /** Applies [params] to the window (after the surface changed size). */
     private val relayout: () -> Unit,
 ) {
     class Strings(
@@ -102,31 +73,24 @@ internal class OverlayCapsule(
         val unlocksDescription: String, val review: String,
         val foldRow: String, val holdHint: String, val separator: String,
         val moveLeft: String, val moveCentre: String, val moveRight: String,
-        /** The screen reader's name for the thought row: 「DSH 的想法」. */
         val thought: String,
     )
 
     interface Actions {
-        /** Any finger came down on the window. */
         fun touched()
 
-        /** The header is being dragged (past the touch slop, not from 暂停 / 停止): it follows the finger by ([dx], [dy]) px. */
         fun dragStart()
         fun dragMove(dx: Float, dy: Float)
 
-        /** Let go, at [velocityX] px/s across (0 when the gesture was taken away). */
         fun dragEnd(velocityX: Float)
 
-        /** The screen reader's 移到左侧 / 居中 / 右侧. */
         fun place(anchor: CapsuleAnchor)
         fun mark()
         fun line()
         fun pause()
 
-        /** 暂停 held a second, the card's 停止, or the screen reader's stop. */
         fun stop()
 
-        /** 回到 PUA. */
         fun back()
         fun unlocks()
         fun steer()
@@ -139,12 +103,10 @@ internal class OverlayCapsule(
     private val headerH = ctx.dp(CapsuleMetrics.HEIGHT_DP)
     private val ball = headerH
 
-    /** Room round the surface for its shadow (transparent, inside the window). */
     val padX = ctx.dp(PAD_X_DP)
     val padTop = ctx.dp(PAD_TOP_DP)
     val padBottom = ctx.dp(PAD_BOTTOM_DP)
 
-    // ---- header -----------------------------------------------------------------------------------
 
     val mark = MarkView(ctx, c).apply {
         contentDescription = strings.fold
@@ -169,7 +131,6 @@ internal class OverlayCapsule(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** 「微信 · 第 6 步 · 0:42」 under the line; the time ticks every second while it shows. */
     private val sub = TextView(ctx).apply {
         textSize = 11.5f
         setTextColor(c.faint)
@@ -182,7 +143,6 @@ internal class OverlayCapsule(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** The line over its second line. */
     private val lines = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
@@ -195,7 +155,6 @@ internal class OverlayCapsule(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** The line with its lock and chevron: one key that opens and closes the card. */
     private val lineKey = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -208,7 +167,6 @@ internal class OverlayCapsule(
         addView(lines, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         addView(chevron, LinearLayout.LayoutParams(ctx.dp(CapsuleMetrics.CHEVRON_DP), ctx.dp(CapsuleMetrics.CHEVRON_DP)).apply { marginStart = ctx.dp(CapsuleMetrics.CHEVRON_GAP_DP) })
         setOnClickListener { actions.line() }
-        // A screen reader can't drag: the line moves the capsule to an anchor or folds it, as actions.
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -233,7 +191,6 @@ internal class OverlayCapsule(
         Triple(CapsuleAnchor.RIGHT, R.id.overlay_action_right, strings.moveRight),
     )
 
-    /** 暂停 / 继续; held a second it stops the task (a ring fills round it first). */
     val pause = RoundKey(ctx, CapsuleMetrics.DISC_DP, 18).apply {
         disc = c.tonal
         ink = c.ink
@@ -244,7 +201,6 @@ internal class OverlayCapsule(
         holdToStop({ if (state?.stopped == true) null else strings.stop }) { actions.stop() }
     }
 
-    /** 回到 PUA: the chat this task belongs to. */
     val back = RoundKey(ctx, CapsuleMetrics.DISC_DP, 18).apply {
         disc = c.tonal
         ink = c.ink
@@ -267,9 +223,7 @@ internal class OverlayCapsule(
         addView(back, LinearLayout.LayoutParams(key, key))
     }
 
-    // ---- card body ----------------------------------------------------------------------------------
 
-    /** Where the card's text starts: level with the line, the mark's column as a gutter. */
     private val column = ctx.dp(CapsuleMetrics.KEY_DP + 4)
     private val gutter = ctx.dpf(CapsuleMetrics.KEY_DP / 2f)
 
@@ -280,10 +234,6 @@ internal class OverlayCapsule(
         ellipsize = TextUtils.TruncateAt.END
     }
 
-    /**
-     * What DSH thinks now — its own words in the chat, the tail that fits [THOUGHT_LINES] lines —
-     * next to the line, a sparkle for its node on the timeline.
-     */
     private val thought = TextView(ctx).apply {
         textSize = 13f
         setTextColor(c.ink)
@@ -294,7 +244,6 @@ internal class OverlayCapsule(
         visibility = View.GONE
     }
 
-    /** The steps before the line's, newest nearest the header. */
     private val stepRows = List(StepHistory.CAPACITY) { StepRow() }
 
     private val unlockText = TextView(ctx).apply {
@@ -317,7 +266,6 @@ internal class OverlayCapsule(
         background = GradientDrawable().apply { cornerRadius = r; setColor(c.dangerSoft) }
         foreground = RippleDrawable(ColorStateList.valueOf(c.ripple), null, GradientDrawable().apply { cornerRadius = r; setColor(Color.WHITE) })
         setPadding(0, ctx.dp(8), ctx.dp(12), ctx.dp(8))
-        // The lock in the mark's column (the row sits 12 dp in, its text level with the card's).
         val inset = ctx.dp(BODY_INSET_DP)
         addView(GlyphView(ctx, Glyph.LOCK, 16f).apply { color = c.danger },
             LinearLayout.LayoutParams(ctx.dp(CapsuleMetrics.KEY_DP) - 2 * inset, ctx.dp(16)).apply { marginEnd = column - (ctx.dp(CapsuleMetrics.KEY_DP) - inset) })
@@ -335,7 +283,6 @@ internal class OverlayCapsule(
         setOnClickListener { actions.unlocks() }
     }
 
-    /** 插话: a field that only takes the keyboard once tapped (the window is not focusable till then). */
     val input: EditText = object : EditText(ctx) {
         override fun onKeyPreIme(keyCode: Int, event: KeyEvent?): Boolean {
             if (keyCode == KeyEvent.KEYCODE_BACK && event?.action == KeyEvent.ACTION_UP) { actions.inputDone(); return true }
@@ -367,7 +314,6 @@ internal class OverlayCapsule(
         setOnClickListener { actions.send() }
     }
 
-    /** Taps on the field before typing starts go to [Actions.steer], not the text. */
     var editing = false
         private set
 
@@ -387,7 +333,6 @@ internal class OverlayCapsule(
         addView(send, LinearLayout.LayoutParams(ctx.dp(40), ctx.dp(40)))
     }
 
-    /** The card's 停止: a plain tap here (the card is a deliberate place), a hold on 暂停 elsewhere. */
     private val stopRow = TextView(ctx).apply {
         text = strings.stopRow
         textSize = 13f
@@ -423,12 +368,6 @@ internal class OverlayCapsule(
         setOnClickListener { actions.mark() }
     }
 
-    /**
-     * The card's second layer, on the header's far side ([arrange]): out from the line, 免确认,
-     * what DSH thinks, its steps (newest first), the lifted limits, 插话 and 收成小球 / 停止 — in
-     * that order down from an island at the top, mirrored up from a capsule lower down, so what
-     * belongs to the line stays next to it. Under the rows, the timeline ([drawTimeline]).
-     */
     private val body = object : LinearLayout(ctx) {
         override fun dispatchDraw(canvas: Canvas) {
             drawTimeline(canvas, this)
@@ -444,7 +383,6 @@ internal class OverlayCapsule(
         setWillNotDraw(false)
     }
 
-    /** One past step, level with the line; its node on the timeline is the body's to draw. */
     private inner class StepRow : TextView(ctx) {
         init {
             textSize = 13f
@@ -458,12 +396,10 @@ internal class OverlayCapsule(
         }
     }
 
-    /** The body's rows in order for the way the card opens ([down]): from the header outward, or mirrored. */
     private fun arrange() {
         body.removeAllViews()
         val m = ctx.dp(BODY_INSET_DP)
         fun row() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        // [near]: the margin on the header's side, [far]: on the other.
         fun spaced(near: Int, far: Int, inset: Int = 0) = row().apply {
             if (down) { topMargin = near; bottomMargin = far } else { bottomMargin = near; topMargin = far }
             leftMargin = inset
@@ -481,7 +417,6 @@ internal class OverlayCapsule(
         body.setPadding(0, if (down) ctx.dp(4) else ctx.dp(8), 0, if (down) ctx.dp(8) else 0)
     }
 
-    // ---- the timeline ---------------------------------------------------------------------------------
 
     private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = ctx.dpf(1f) }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = ctx.dpf(1.25f) }
@@ -489,25 +424,16 @@ internal class OverlayCapsule(
     private val spark = Paint(Paint.ANTI_ALIAS_FLAG)
     private val overshoot = OvershootInterpolator(2.2f)
 
-    /** 0–1 while the newest step's node pops in; 1 at rest. */
     private var pop = 1f
     private var popAnim: ValueAnimator? = null
 
-    /** 0–1 along [FLOW_MS]: the light running back along the timeline to the line; NaN when it doesn't run. */
     private var flow = Float.NaN
     private var flowAnim: ValueAnimator? = null
 
-    // The nodes this frame, out from the header: y, kind, opacity.
     private val nodeY = FloatArray(StepHistory.CAPACITY + 1)
     private val nodeKind = IntArray(StepHistory.CAPACITY + 1)
     private val nodeAlpha = FloatArray(StepHistory.CAPACITY + 1)
 
-    /**
-     * The timeline in the mark's column, out from under the app's icon: the thought's sparkle, then
-     * a dot per step — the newest in the accent, popping in when it arrives, the rest faint — joined
-     * by a hairline broken round each node. While DSH works, a small light runs now and then from
-     * the oldest step back to the line: the work flows toward now.
-     */
     private fun drawTimeline(canvas: Canvas, v: View) {
         val out = if (down) 1f else -1f
         val start = if (down) ctx.dpf(1f) else v.height - ctx.dpf(1f)
@@ -528,7 +454,6 @@ internal class OverlayCapsule(
         if (n == 0) return
         rule.color = c.faint
         rule.alpha = 0x40
-        // The hairline, in pieces between the nodes (they come in order out from the header).
         var from = start
         var far = start
         for (i in 0 until n) {
@@ -538,7 +463,6 @@ internal class OverlayCapsule(
             from = nodeY[i] + out * gap
             if ((nodeY[i] - far) * out > 0f) far = nodeY[i]
         }
-        // The light, under the nodes: from the far end back to the line, a short trail behind it.
         val f = flow
         if (!f.isNaN() && f < FLOW_RUN && (far - start) * out > ctx.dpf(24f)) {
             val t = f / FLOW_RUN
@@ -563,7 +487,6 @@ internal class OverlayCapsule(
                     val r = ctx.dpf(NEWEST_DOT_DP)
                     val p = pop
                     if (p < 1f) {
-                        // A ring going out once as the node lands.
                         ring.color = c.accent
                         ring.alpha = (255 * 0.5f * (1f - p) * a).roundToInt()
                         canvas.drawCircle(gutter, y, r * (1f + 1.8f * p), ring)
@@ -589,7 +512,6 @@ internal class OverlayCapsule(
         },
     )
 
-    /** The light runs while DSH works and the card shows (never with 移除动画). */
     private fun syncFlow() {
         val want = state?.look == MarkLook.RUNNING && layer.visibility == View.VISIBLE && body.isShown &&
             body.isAttachedToWindow && OverlayMotion.on()
@@ -609,11 +531,6 @@ internal class OverlayCapsule(
         }
     }
 
-    /**
-     * A step arrived on an open card: the steps already there move one place out from the header
-     * (each row takes over the text of the one nearer the header, and starts where that one was),
-     * the new one fades in at the head and its node pops.
-     */
     private fun slideSteps() {
         val toward = if (down) -1f else 1f
         val fallback = ctx.dp(STEP_ROW_DP).toFloat()
@@ -642,7 +559,6 @@ internal class OverlayCapsule(
         }
     }
 
-    /** Every step row where it belongs, the newest node at rest (no slide under way). */
     private fun settleSteps() {
         popAnim?.cancel()
         popAnim = null
@@ -654,13 +570,8 @@ internal class OverlayCapsule(
         }
     }
 
-    /** The steps on show now (what the next ones are compared with, for [slideSteps]). */
     private var shownSteps: List<String> = emptyList()
 
-    /**
-     * What DSH thinks: a longer version of the same words (they stream in) changes in place; other
-     * words cross-fade. Only the tail that fits shows, after an ellipsis: the newest words matter.
-     */
     private fun setThought(raw: String?, animated: Boolean) {
         val words = raw?.trim()?.takeIf { it.isNotEmpty() }
         thought.animate().cancel()
@@ -689,14 +600,12 @@ internal class OverlayCapsule(
         }.start()
     }
 
-    /** Two cuts of the same streaming words: one begins as the other does, or both are tails of something long. */
     private fun sameWords(a: String, b: String): Boolean {
         if (a.startsWith(ELLIPSIS) && b.startsWith(ELLIPSIS)) return true
         val k = minOf(a.length, b.length, 12)
         return k > 0 && a.take(k) == b.take(k)
     }
 
-    /** [text] if it fits [THOUGHT_LINES] lines [width] px wide, else 「…」 and as much of its end as fits. */
     private fun fitTail(text: String, width: Int): String {
         if (width <= 0) return text
         fun lines(t: CharSequence) = StaticLayout.Builder.obtain(t, 0, t.length, thought.paint, width)
@@ -712,11 +621,6 @@ internal class OverlayCapsule(
         return ELLIPSIS + text.substring(lo).trimStart()
     }
 
-    /**
-     * The second layer as the surface holds it: the body, scrolling when the room above the header
-     * ([maxCardHeight]) is less than it needs — a short screen with the keyboard up — so 插话 stays
-     * reachable and the header stays put. A focused field scrolls itself into view.
-     */
     private val layer = ScrollView(ctx).apply {
         isVerticalScrollBarEnabled = false
         overScrollMode = View.OVER_SCROLL_NEVER
@@ -728,11 +632,9 @@ internal class OverlayCapsule(
         arrange()
     }
 
-    // ---- window ---------------------------------------------------------------------------------------
 
     val surface = OverlaySurface(ctx, c, header, layer)
 
-    /** The tallest the card may be (header included): from the header's far edge to under the status bar, or (down) to over the keyboard or the navigation bar. */
     var maxCardHeight: Int = Int.MAX_VALUE
         set(value) {
             if (field == value) return
@@ -741,10 +643,6 @@ internal class OverlayCapsule(
             if (shape == Shape.CARD && morph == null) refitCard(OverlayMotion.on())
         }
 
-    /**
-     * The whole capsule's opacity: the 闲置时不透明度 when idle, full otherwise. On [surface], so the
-     * window's own alpha stays free for the unfold's swap.
-     */
     fun setIdle(alpha: Float, animated: Boolean, durationMs: Long) = OverlayMotion.fadeIdle(surface, alpha, animated, durationMs)
 
     val root: FrameLayout = object : FrameLayout(ctx) {
@@ -770,21 +668,17 @@ internal class OverlayCapsule(
         addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
     }
 
-    // ---- dragging ---------------------------------------------------------------------------------
 
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private var downX = 0f
     private var downY = 0f
 
-    /** The finger came down on the header, not on 暂停 / 回到 PUA (always taps or holds), and nobody is typing. */
     private var dragFrom = false
     private var tracker: VelocityTracker? = null
 
-    /** Past the touch slop: the header follows the finger, and the keys under it got a cancel, never a click. */
     var dragging = false
         private set
 
-    /** Watches every event on the window; true once it is a drag (the root takes the gesture over). */
     private fun watchDrag(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -833,7 +727,6 @@ internal class OverlayCapsule(
         return e.rawX >= at[0] && e.rawX < at[0] + v.width && e.rawY >= at[1] && e.rawY < at[1] + v.height
     }
 
-    /** Raw coordinates: the window moves under the finger, so view coordinates stand still. */
     private fun track(t: VelocityTracker, e: MotionEvent) {
         val copy = MotionEvent.obtain(e)
         copy.setLocation(e.rawX, e.rawY)
@@ -843,7 +736,6 @@ internal class OverlayCapsule(
 
     lateinit var params: android.view.WindowManager.LayoutParams
 
-    // ---- state ------------------------------------------------------------------------------------------
 
     var shape = Shape.CAPSULE
         private set
@@ -854,12 +746,10 @@ internal class OverlayCapsule(
     private var screenHdp = 800f
     private val width = CapsuleWidth(slack = ctx.dp(24))
 
-    /** The card's width (and the capsule's widest). */
     private var cardW = 0
 
     val morphing: Boolean get() = morph != null
 
-    /** The side the capsule rests against: it sits on that side of the card and grows from it. */
     var anchor = CapsuleAnchor.CENTRE
         set(value) {
             if (field == value) return
@@ -869,17 +759,12 @@ internal class OverlayCapsule(
 
     private val extentSet: Boolean get() = surface.extentW > 0
 
-    /** The steady capsule's width now (the card's until a line has been measured). */
     val capsuleWidth: Int get() = width.width.takeIf { it > 0 } ?: cardW
 
-    /** The steady capsule's left in the surface as it is now (the card's, or a resize's room): where the owner lines the window up. */
     fun steadyLeft(): Int = CapsulePlacement.leftIn(anchor, surface.extentW, capsuleWidth)
 
-    /** The open card's height with nothing capping it, header included: what it needs above the header's bottom. */
     fun naturalCardHeight(): Int = surface.naturalCardHeight()
 
-    /** A new screen size (first placement, rotation): widths again, at once. */
-    /** [screenW] is the width there is room for ([CapsulePlacement.roomW]), not the whole display's. */
     fun place(screenW: Int, screenH: Int) {
         this.screenW = screenW
         screenHdp = screenH / ctx.resources.displayMetrics.density
@@ -891,7 +776,6 @@ internal class OverlayCapsule(
         settle(shape)
     }
 
-    /** Shows [s]; [animated] cross-fades the line and lets the capsule follow its width. */
     fun render(s: CapsuleState, animated: Boolean, now: Long) {
         val old = state
         state = s
@@ -906,7 +790,6 @@ internal class OverlayCapsule(
         mark.setLook(s.look, anim)
         surface.beam.running = s.look == MarkLook.RUNNING
         lock.visibility = if (s.unlocked && !s.stopped) View.VISIBLE else View.GONE
-        // The open card keeps its chevron (it closes it); a capsule that can't open hides it.
         chevron.visibility = if (s.expandable || shape == Shape.CARD) View.VISIBLE else View.GONE
         lineKey.isClickable = s.expandable || shape == Shape.CARD
         val keys = if (s.stopped) View.GONE else View.VISIBLE
@@ -921,7 +804,6 @@ internal class OverlayCapsule(
         mark.isClickable = !s.stopped
         bindBody(s, anim)
         syncFlow()
-        // The width: a state change (stopped) at once; a new line grows now, shrinks later.
         val wanted = wantedWidth(s)
         val changed = if (old == null || old.stopped != s.stopped || old.unlocked != s.unlocked || old.expandable != s.expandable ||
             (old.sub == null) != (s.sub == null)) width.force(wanted)
@@ -930,22 +812,16 @@ internal class OverlayCapsule(
         if (shape == Shape.CARD && morph == null) refitCard(anim)
     }
 
-    /** When a narrower line may shrink the capsule (the owner re-renders then); null if nothing waits. */
     val shrinkAt: Long? get() = width.shrinkAt
 
     private fun wantedWidth(s: CapsuleState): Int {
         val density = ctx.resources.displayMetrics.density
-        // The wider of the line and its second line, measured with the widest time it will show for a while.
         val subPx = s.sub?.let { sub.paint.measureText(subText(it, Elapsed.WIDEST)) } ?: 0f
         val textPx = maxOf(text.paint.measureText(s.line), subPx)
         val content = CapsuleMetrics.contentDp(textPx / density, s.unlocked && !s.stopped, s.stopped, s.expandable || shape == Shape.CARD) * density
         return CapsuleMetrics.widthPx(content, screenW, density)
     }
 
-    /**
-     * A new line rolls in: the old one slides up and fades (70 ms), the new one comes up from below
-     * into its place (220 ms, glide) — the island's text change.
-     */
     private fun setLine(line: String, animated: Boolean) {
         if (text.text?.toString() == line) return
         text.animate().cancel()
@@ -969,7 +845,6 @@ internal class OverlayCapsule(
     private fun subText(base: String, time: String?): String =
         if (time == null) base else base + strings.separator + time
 
-    /** The second line now; while it shows with a time, again in a second. */
     private val subTick = Runnable { tickSub() }
 
     private fun tickSub() {
@@ -992,7 +867,6 @@ internal class OverlayCapsule(
         meta.text = s.meta.orEmpty()
         meta.visibility = if (s.meta.isNullOrBlank()) View.GONE else View.VISIBLE
         val next = s.steps.take(CapsuleMetrics.steps(screenHdp))
-        // One new step at the head of the ones on show: it slides in, on a card that is open.
         val arrived = animated && shape == Shape.CARD && morph == null && body.isShown && next.isNotEmpty() &&
             next != shownSteps && next.drop(1) == shownSteps.take(next.size - 1)
         stepRows.forEachIndexed { i, row ->
@@ -1017,7 +891,6 @@ internal class OverlayCapsule(
 
     init {
         syncSend()
-        // The field grows a line while typing, the thought a line as it streams: the card follows.
         body.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (shape == Shape.CARD && morph == null && bottom - top != oldBottom - oldTop) {
                 root.post { if (shape == Shape.CARD && morph == null) refitCard(OverlayMotion.on() && root.isShown) }
@@ -1034,7 +907,6 @@ internal class OverlayCapsule(
         })
     }
 
-    // ---- typing ---------------------------------------------------------------------------------------
 
     fun startEditing() {
         editing = true
@@ -1047,16 +919,10 @@ internal class OverlayCapsule(
         input.clearFocus()
     }
 
-    // ---- which way the card opens -----------------------------------------------------------------------
 
-    /**
-     * The card opens downward: the capsule is an island in the upper half of the screen. The owner
-     * hangs the window from the top then (from the bottom otherwise), so the header stays put.
-     */
     var down = false
         private set
 
-    /** Which way the card opens; the owner changes it only on a capsule at rest (no card, no morph). */
     fun setDown(value: Boolean) {
         if (down == value) return
         down = value
@@ -1065,13 +931,10 @@ internal class OverlayCapsule(
         if (extentSet) settle(shape)
     }
 
-    /** The chevron's turn on the capsule and on the card: it points the way the card opens, then back. */
     private val capsuleTurn: Float get() = if (down) CAPSULE_TURN_DOWN else CAPSULE_TURN
     private val cardTurn: Float get() = if (down) CARD_TURN_DOWN else CARD_TURN
 
-    // ---- morphs ---------------------------------------------------------------------------------------
 
-    /** The steady layout of [to]: extent, rect, what shows, the window's size. */
     fun settle(to: Shape) {
         morph = null
         surface.pin(null)
@@ -1101,7 +964,6 @@ internal class OverlayCapsule(
         syncFlow()
     }
 
-    /** Ends a morph where it stands and lays out the form it was in. */
     fun cancelMorph() {
         val m = morph
         morph = null
@@ -1109,14 +971,8 @@ internal class OverlayCapsule(
         settle(shape)
     }
 
-    /**
-     * The capsule grows into the card: out away from the header — down from an island at the top,
-     * up from a capsule lower down — the header's edge staying put, the body fading in behind and
-     * coming 6 dp out from the header.
-     */
     fun expand(animated: Boolean, then: () -> Unit = {}) {
         morph?.let { it.cancel(); morph = null }
-        // From a collapse cut short, carry on from where the body and the chevron are.
         val wasOpen = layer.visibility == View.VISIBLE
         val startAlpha = if (wasOpen) layer.alpha else 0f
         val startTurn = if (wasOpen) chevron.turn else capsuleTurn
@@ -1125,7 +981,6 @@ internal class OverlayCapsule(
         layer.alpha = startAlpha
         layer.visibility = View.VISIBLE
         val h = surface.cardHeight()
-        // The extent keeps the rect's bottom where it is when it grows (OverlaySurface.setExtent).
         surface.setExtent(cardW, h)
         surface.setRect(if (carryOn) RectF(surface.rect) else steadyRectInCard())
         fitWindow()
@@ -1138,7 +993,6 @@ internal class OverlayCapsule(
         }) { settle(Shape.CARD); then() }
     }
 
-    /** The card shrinks back into the capsule, toward the header, the body fading first. */
     fun collapse(animated: Boolean, then: () -> Unit = {}) {
         if (shape != Shape.CARD) { then(); return }
         morph?.let { it.cancel(); morph = null }
@@ -1153,7 +1007,6 @@ internal class OverlayCapsule(
         }) { settle(Shape.CAPSULE); then() }
     }
 
-    /** The capsule follows a new width, growing from its anchor's side, its keys travelling with its end. */
     private fun resize(animated: Boolean) {
         val to = width.width
         val from = surface.rect.width().roundToInt()
@@ -1167,36 +1020,27 @@ internal class OverlayCapsule(
         animate(RectF(left, 0f, left + to, headerH.toFloat()), OverlayMotion.RESIZE_MS, OverlayMotion.glide, animated) { settle(Shape.CAPSULE) }
     }
 
-    /** The open card's height follows its content (a step more, a lifted limit, a second line typed or thought). */
     private fun refitCard(animated: Boolean) {
         val h = surface.cardHeight()
         if (h == surface.rect.height().roundToInt() && surface.extentW == cardW) return
-        // Room for the old height and the new while it eases; the header's edge stays put.
         surface.setExtent(cardW, maxOf(h, surface.rect.height().roundToInt()))
         fitWindow()
         val top = if (down) 0f else surface.extentH.toFloat() - h
         animate(RectF(0f, top, cardW.toFloat(), top + h), OverlayMotion.RESIZE_MS, OverlayMotion.glide, animated) { settle(Shape.CARD) }
     }
 
-    /** The header's circle at its end on [side] (null: its middle) of the surface now, in the surface's own coordinates (left, top). */
     fun endCircle(side: Side?): Pair<Int, Int> {
         val r = surface.rect
         val top = if (down) r.top.roundToInt() else r.bottom.roundToInt() - headerH
         return BallGeometry.circleLeft(r.left.roundToInt(), r.right.roundToInt(), ball, side) to top
     }
 
-    /** The circle a steady capsule would have at its end on [side] (null: its middle) (left, top in the surface). */
     fun capsuleEndCircle(side: Side?): Pair<Int, Int> {
         val capW = capsuleWidth
         val left = steadyLeft()
         return BallGeometry.circleLeft(left, left + capW, ball, side) to (if (down) 0 else surface.extentH - headerH)
     }
 
-    /**
-     * Folding: the surface narrows (and, from the card, shortens to the header) to the circle at
-     * the header's end on [side] — or, for a ball at the top centre (null), in its middle — the rows
-     * pinned where they were, fading in the first 40 %. [then] when it is the ball's size and place.
-     */
     fun foldTo(side: Side?, animated: Boolean, then: () -> Unit) {
         morph?.let { it.cancel(); morph = null }
         val r = RectF(surface.rect)
@@ -1210,11 +1054,6 @@ internal class OverlayCapsule(
         }) { then() }
     }
 
-    /**
-     * The capsule as the circle on [side] (null: its middle), its row hidden: what [unfoldFrom]
-     * starts from. The owner shows the window like this (transparent) while the ball is still on
-     * its way, so the window has drawn before the swap and the morph starts on its first frame.
-     */
     fun prepareUnfold(side: Side?) {
         morph?.let { it.cancel(); morph = null }
         settle(Shape.CAPSULE)
@@ -1225,7 +1064,6 @@ internal class OverlayCapsule(
         header.alpha = 0f
     }
 
-    /** Unfolding: from the circle on [side] ([prepareUnfold]) the capsule grows out, its row fading in over the last half. */
     fun unfoldFrom(side: Side?, animated: Boolean, then: () -> Unit) {
         if (morph != null || shape != Shape.CAPSULE || surface.rect.width().roundToInt() != ball) prepareUnfold(side)
         val capW = width.width.takeIf { it > 0 } ?: cardW
@@ -1235,7 +1073,6 @@ internal class OverlayCapsule(
         }) { settle(Shape.CAPSULE); then() }
     }
 
-    /** The steady capsule at the header's edge of the card's extent, on its anchor's side. */
     private fun steadyRectInCard(): RectF {
         val capW = capsuleWidth
         val left = CapsulePlacement.leftIn(anchor, cardW, capW).toFloat()
@@ -1290,30 +1127,24 @@ internal class OverlayCapsule(
     }
 
     companion object {
-        /** The window's room round the surface for its shadow. */
         const val PAD_X_DP = 12
         const val PAD_TOP_DP = 4
         const val PAD_BOTTOM_DP = 16
 
-        /** Rows inside the card sit this far in; their corners are the card's less that (24 − 12). */
         const val BODY_INSET_DP = 12
         const val INNER_RADIUS_DP = 12f
 
-        /** The line's chevron: ⌃ on the capsule (the card opens upward), ⌄ on the card (it closes down). */
         const val CAPSULE_TURN = 180f
         const val CARD_TURN = 360f
 
-        /** The chevron under an island at the top: ⌄ on the capsule (the card opens down), ⌃ on the card. */
         const val CAPSULE_TURN_DOWN = 0f
         const val CARD_TURN_DOWN = 180f
 
-        /** A step's row; the thought's lines and their spacing. */
         const val STEP_ROW_DP = 26
         const val THOUGHT_LINES = 3
         const val THOUGHT_SPACING = 1.15f
         const val ELLIPSIS = "…"
 
-        /** The timeline's nodes: a step's dot, the newest step's (accent), the thought's sparkle. */
         const val DOT_DP = 2.5f
         const val NEWEST_DOT_DP = 3.5f
         const val SPARK_DP = 13f
@@ -1321,40 +1152,24 @@ internal class OverlayCapsule(
         const val NODE_NEWEST = 1
         const val NODE_STEP = 2
 
-        /** A new step: the rows slide one place, then its node pops (with a ring going out). */
         const val STEP_SLIDE_MS = 260L
         const val POP_MS = 420L
 
-        /** The light on the timeline: one run back to the line in the first [FLOW_RUN] of [FLOW_MS], then rest. */
         const val FLOW_MS = 2_800L
         const val FLOW_RUN = 0.5f
         const val FLOW_TRAIL = 5
     }
 }
 
-/**
- * One rounded rect of solid surface ([rect], radius 24 dp) that the morphs animate, with the
- * header and the card body inside, cut to its outline. The view itself is [extentW] × [extentH]
- * (the window's content, hanging from the window's bottom — or its top, [down]); the rect moves
- * inside it. The header sits on the rect's bottom edge (top edge, [down]) and follows its width,
- * or stays where [pin] put it while a fold cuts it; the body is laid out once at the card's width,
- * on the header's far side.
- */
 internal class OverlaySurface(context: Context, private val c: OverlayPalette, private val header: View, private val body: View) : ViewGroup(context) {
     private val painter = SurfacePainter(context)
     private val radius = context.dpf(CapsuleMetrics.RADIUS_DP.toFloat())
 
-    /** The beam round the edge while DSH works. */
     val beam = IslandBeam(this)
     private val headerH = context.dp(CapsuleMetrics.HEIGHT_DP)
 
-    /** The body ends this far into the header's margin: its nearest line reads as the line's own. */
     private val overlap = context.dp(6)
 
-    /**
-     * The card opens downward: the header on the rect's top edge, the body under it. The window
-     * hangs from its top then, so a taller extent leaves everything where it is.
-     */
     var down = false
         set(value) {
             if (field == value) return
@@ -1372,7 +1187,6 @@ internal class OverlaySurface(context: Context, private val c: OverlayPalette, p
     var extentH = 0
         private set
 
-    /** The body's width: the card's. */
     var cardW = 0
 
     init {
@@ -1389,10 +1203,6 @@ internal class OverlaySurface(context: Context, private val c: OverlayPalette, p
         addView(body)
     }
 
-    /**
-     * The view's size. A window hanging from its bottom edge (not [down]) moves everything in it down
-     * by as much as the extent grows: the rect (and a pinned header) keep their place on screen.
-     */
     fun setExtent(w: Int, h: Int) {
         if (w == extentW && h == extentH) return
         val dy = (h - extentH).toFloat()
@@ -1413,9 +1223,6 @@ internal class OverlaySurface(context: Context, private val c: OverlayPalette, p
         val widthChanged = (r - l).roundToInt() != rect.width().roundToInt()
         rect.set(l, t, r, b)
         if (pinned == null) {
-            // Laying the header out here, between traversals, clears its pending layout request:
-            // measure it first if one is pending (a lock shown, a key hidden), or the next pass
-            // would keep the stale measurement.
             if (widthChanged || header.isLayoutRequested) measureHeader()
             layoutHeader()
         }
@@ -1423,23 +1230,18 @@ internal class OverlaySurface(context: Context, private val c: OverlayPalette, p
         invalidate()
     }
 
-    /** Holds the header at [at] (a fold cuts it there) or lets it follow the rect again (null). */
     fun pin(at: RectF?) {
         pinned = at
         measureHeader()
         layoutHeader()
     }
 
-    /** The tallest the card may be (header included); the body scrolls in what is left. */
     var maxCardH = Int.MAX_VALUE
 
-    /** The card's height for the body as it is now, within [maxCardH]. */
     fun cardHeight(): Int = headerH - overlap + bodyHeight()
 
-    /** The card's height with the body at its natural height, whatever [maxCardH] says. */
     fun naturalCardHeight(): Int = headerH - overlap + naturalBody()
 
-    /** The body's natural height, capped to the room [maxCardH] leaves above the header. */
     private fun bodyHeight(): Int = CapsulePlacement.bodyHeight(naturalBody(), maxCardH, headerH - overlap)
 
     private fun naturalBody(): Int {
@@ -1498,7 +1300,6 @@ internal class OverlaySurface(context: Context, private val c: OverlayPalette, p
         painter.draw(canvas, rect, radius, c)
     }
 
-    /** Over the rows: the beam runs round the edge on top of everything inside. */
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         painter.drawBeam(canvas, rect, radius, c, beam.turn, beam.alpha)

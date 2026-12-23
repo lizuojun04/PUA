@@ -21,7 +21,6 @@ import 'phone_skill_script_page.dart';
 import 'phone_skills_page.dart';
 import 'phone_widgets.dart';
 
-/// The five sections in the order DSH reads them, with their titles.
 List<(String, String Function(PhoneSkillSections))> skillSections(BuildContext context) {
   final l10n = context.l10n;
   return [
@@ -33,8 +32,6 @@ List<(String, String Function(PhoneSkillSections))> skillSections(BuildContext c
   ];
 }
 
-/// One skill (§6.3): what it is, how it has gone, its five sections as DSH
-/// reads them; 改一改, 在对话里用, 恢复上一版, 删除.
 class PhoneSkillDetailPage extends ConsumerStatefulWidget {
   const PhoneSkillDetailPage({super.key, required this.name});
 
@@ -157,7 +154,6 @@ class _PhoneSkillDetailPageState extends ConsumerState<PhoneSkillDetailPage> {
                 Feel.tick();
                 openLocalPhoneSkillChat(context, (container) {
                   final session = container.read(currentSessionProvider.notifier);
-                  // An untouched new chat can still restore its saved session after this click.
                   if (session.selectionRevision == 0 && container.read(currentSessionProvider) == null) {
                     session.select(null);
                   }
@@ -226,7 +222,6 @@ class _SectionText extends StatelessWidget {
   );
 }
 
-/// The last few runs, oldest first: green 办成, red 不灵, grey 不算.
 class _RecentDots extends StatelessWidget {
   const _RecentDots({required this.recent});
 
@@ -276,9 +271,6 @@ class _RecentDots extends StatelessWidget {
   }
 }
 
-/// 改一改 (§6.3): a skill's name, what it does, when to use it and its five
-/// sections, or a draft's five sections before it is accepted. Saving runs
-/// the same checks as a draft; a refusal says what to fix.
 class PhoneSkillEditPage extends ConsumerStatefulWidget {
   const PhoneSkillEditPage.skill({super.key, required PhoneSkill this.skill}) : draft = null, onHandled = null;
 
@@ -342,7 +334,6 @@ class _PhoneSkillEditPageState extends ConsumerState<PhoneSkillEditPage> {
   String _sectionText(TextEditingController field) {
     final text = field.text.trim();
     final normalized = text.replaceAll('\r\n', '\n');
-    // Let native validation see the original malformed field, including CR immediately before CRLF.
     return normalized.contains('\r') ? text : normalized;
   }
 
@@ -408,7 +399,6 @@ class _PhoneSkillEditPageState extends ConsumerState<PhoneSkillEditPage> {
       }
       if (!mounted) return;
       if (accepted != null) _acceptedName = accepted.name;
-      // The keyboard can still edit this form while the write and list refresh are pending.
       _baseline = submitted;
       if (route?.isCurrent == false || !mapEquals(_fields, submitted)) return;
       showBriefNotice(context, accepted == null ? context.l10n.phoneSkillSaved : context.l10n.phoneSkillAccepted(accepted.display));

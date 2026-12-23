@@ -1,16 +1,3 @@
-// Market & Workshop interaction stats: deduplicated installs/downloads,
-// idempotent likes, structured reaction tags, 14-day trending scores, and
-// static R2 snapshot publishing (dl.chimneys.ai/market/stats.json).
-//
-// Write routes (Ed25519 signed, IP-guarded, no raw pubkey or IP stored):
-//   POST /api/market/v1/install      record one deduplicated install
-//   PUT  /api/market/v1/like         idempotent like/unlike toggle
-//   PUT  /api/market/v1/reactions    idempotent 0..2 whitelist reaction tags
-//   GET  /api/market/v1/me           recover this device's likes & reactions
-//
-// Public read fallback (primary reads go directly to dl.chimneys.ai):
-//   GET|HEAD /market/stats.json
-
 import { json, readCapped } from './api';
 import type { Env } from './env';
 import { COMMON, matchesEtag, type Ctx } from './files';
@@ -96,9 +83,6 @@ export function isValidReactionTag(value: unknown): value is MarketReactionTag {
   return typeof value === 'string' && REACTION_SET.has(value);
 }
 
-/** Verifies an Ed25519-signed request using domain prefix `dsh.market.req.v1`.
- *  Headers: X-Market-Key (32B base64url), X-Market-Time (unix seconds, ±300s),
- *  X-Market-Sig (64B base64url). */
 export async function verifyMarketRequest(
   request: Request,
   maxBytes: number,
@@ -142,7 +126,6 @@ function isJsonContentType(request: Request): boolean {
   return request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() === 'application/json';
 }
 
-// ── Durable Object: MarketStats ──────────────────────────────────────────
 
 type CounterRow = { item_key: string; downloads: number; likes: number; updated_at: number };
 type ReactionCountRow = { item_key: string; tag: string; count: number };
@@ -384,7 +367,6 @@ export class MarketStats {
         return { status: 200, body: { target: itemKey, liked: true, downloads: cur.downloads, likes: cur.likes + 1 }, mutated: true };
       }
 
-      // Unlike: never consumes IP guard quota.
       sql.exec('DELETE FROM item_likes WHERE item_key = ? AND voter_hash = ?', itemKey, voterHash);
       const nextLikes = Math.max(0, cur.likes - 1);
       if (cur.exists) {
@@ -596,7 +578,6 @@ export class MarketStats {
   }
 }
 
-// ── Caching & Snapshot Helpers ───────────────────────────────────────────
 
 const STATS_CACHE_TTL_MS = 300_000;
 const statsMemory = new WeakMap<Env, { at: number; snapshot: MarketStatsSnapshot; text: string }>();
@@ -612,8 +593,6 @@ function validStatsSnapshot(v: unknown): v is MarketStatsSnapshot {
   );
 }
 
-/** Reads the cached stats snapshot for `/p/<pkg>` rendering without blocking
- *  or failing the page when unavailable. */
 export async function loadCachedMarketStats(env: Env, nowMs = Date.now()): Promise<MarketStatsSnapshot | null> {
   const cached = statsMemory.get(env);
   if (cached && nowMs - cached.at < STATS_CACHE_TTL_MS) return cached.snapshot;
@@ -643,7 +622,6 @@ async function resolveWorkshopIslands(env: Env): Promise<{ workshopIslands: Reco
       if (s) authorByWork.set(`${s.metadata.kind}/${s.metadata.id}`, s.owner.accountId);
     }
   } catch {
-    // Missing/corrupt workshop state leaves islands empty rather than failing stats export.
   }
 
   const workshopIslands: Record<string, number> = {};
@@ -678,9 +656,6 @@ async function resolveWorkshopIslands(env: Env): Promise<{ workshopIslands: Reco
   return { workshopIslands, workshopRev, islandCount };
 }
 
-/** Cron publisher: exports aggregated MarketStats + workshop creator islands
- *  onto the public R2 bucket `DL` at `market/stats.json` only when dirty or
- *  when the public object does not yet exist. */
 export async function publishMarketStats(env: Env): Promise<void> {
   if (!env.MARKET_STATS || !env.DL) return;
   const { workshopIslands, workshopRev, islandCount } = await resolveWorkshopIslands(env);
@@ -713,7 +688,6 @@ export async function publishMarketStats(env: Env): Promise<void> {
     httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=300' },
   });
   statsMemory.set(env, { at: Date.now(), snapshot: data.snapshot, text });
-  // Only mark published if island lookup succeeded (islandCount >= 0) so transient failures retry.
   if (islandCount >= 0) {
     await stub.fetch('https://market-stats/mark-published', {
       method: 'POST',
@@ -723,8 +697,6 @@ export async function publishMarketStats(env: Env): Promise<void> {
   }
 }
 
-/** Passive legacy fallback for public Workshop ZIP downloads (GET without Range
- *  or `bytes=0-`, and without `X-Market-Client-Telemetry: 1`). Never throws. */
 export async function recordPassiveWorkshopDownload(
   env: Env,
   request: Request,
@@ -750,11 +722,9 @@ export async function recordPassiveWorkshopDownload(
       body: JSON.stringify({ itemKey: target.key, deviceHash, ipHash }),
     });
   } catch {
-    // Passive counting never interferes with ZIP downloads.
   }
 }
 
-// ── Public HTTP Router ───────────────────────────────────────────────────
 
 const STATS_PUBLIC_HEADERS: Record<string, string> = {
   ...COMMON,
@@ -786,7 +756,6 @@ async function serveStatsJson(request: Request, env: Env): Promise<Response> {
       const obj = await env.DL.get(STATS_R2_KEY);
       if (obj) text = await obj.text();
     } catch {
-      // Fall through to live export when R2 read fails.
     }
   }
   if (text === null) {
@@ -889,7 +858,6 @@ export async function marketStats(request: Request, env: Env, _ctx: Ctx): Promis
     return json(res.status, await res.json());
   }
 
-  // PUT /api/market/v1/reactions
   if (
     Object.keys(body).length !== 2 ||
     !Array.isArray(body.tags) ||

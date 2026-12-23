@@ -3,7 +3,6 @@ import 'dart:convert';
 import '../import_report.dart';
 import '../worldinfo/world_info.dart';
 
-/// Static capabilities of the stored document, not a predicted activation.
 final class WorldInfoIntakeResult {
   WorldInfoIntakeResult({required Map<String, int> counts, required Iterable<TavernImportFinding> findings})
     : counts = Map.unmodifiable(counts),
@@ -12,8 +11,6 @@ final class WorldInfoIntakeResult {
   final List<TavernImportFinding> findings;
 }
 
-/// Does not compile patterns, expand macros, choose a runtime fallback, or
-/// change [raw]. Regex compilation receipts are combined by the caller.
 WorldInfoIntakeResult inspectWorldInfoFeatures(Map<String, Object?> raw, {String path = r'$', bool embedded = false}) =>
     _WorldInfoIntake(raw, path, embedded).inspect();
 

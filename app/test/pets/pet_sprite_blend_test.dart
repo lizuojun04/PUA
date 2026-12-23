@@ -1,4 +1,3 @@
-// Smooth packs crossfade from one animation into the next; pixel art cuts.
 import 'package:dsh_app/pets/pet_pack.dart';
 import 'package:dsh_app/pets/pet_sheets.dart';
 import 'package:dsh_app/pets/pet_state.dart';

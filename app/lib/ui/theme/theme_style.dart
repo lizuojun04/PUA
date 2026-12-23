@@ -1,6 +1,3 @@
-// Projects a declarative ThemePack onto Flutter's ThemeData, DshSurfaces,
-// DshColors, Typography and per-component visual styles.
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -52,7 +49,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
   final Color? assistantBubble;
   final Color? onAssistantBubble;
 
-  /// Component tokens for the current brightness; null keeps the component's own colour.
   final Color? link;
   final Color? heading;
   final Color? rule;
@@ -65,7 +61,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
   final Color? inlineCodeBg;
   final Color? inlineCodeFg;
 
-  /// The pack's code highlighting colours; null when it sets none of them.
   final ThemeSyntaxColors? syntax;
 
   static DshThemeStyle of(BuildContext context) =>
@@ -75,16 +70,13 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
   String? get folderPath => pack?.folderPath;
   int get assetRevision => pack?.assetRevision ?? 0;
 
-  /// The pack's own copy in the app's language.
   String? localized(ThemeLocalizedText? text) => text?.resolve(AppLocale.current.languageCode);
 
-  /// A bundled image, or null for a built-in pack (it has no folder).
   File? assetFile(String? name) {
     final folder = folderPath;
     return folder == null || name == null ? null : File('$folder/$name');
   }
 
-  /// Changes with the file's content, so a replaced same-name image reloads.
   Key assetKey(String name) => ValueKey('$folderPath/$name#$assetRevision');
 
   ThemeSurfaceSpec get surfaces => pack?.surfaces ?? const ThemeSurfaceSpec();
@@ -100,17 +92,13 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
 
   BorderRadius scaledBorderRadius(double base) => BorderRadius.all(Radius.circular(scaleRadius(base)));
 
-  /// Per-component radii: the pack's absolute value, else the scaled step.
   double get bubbleRadius => shapes.bubbleRadius ?? scaleRadius(AppShape.lg);
   double get cardRadius => shapes.cardRadius ?? scaleRadius(AppShape.md);
   double get codeRadius => shapes.codeRadius ?? scaleRadius(AppShape.md);
   double get composerRadius => shapes.composerRadius ?? scaleRadius(AppShape.xl);
 
-  /// A cut of half the radius reads as a chamfer; a full-radius cut turns
-  /// small boxes into diamonds.
   static Radius _cut(Radius r) => Radius.circular((r.x * 0.5).clamp(0.0, 10.0));
 
-  /// The pack's corner style for a box with these radii.
   OutlinedBorder shapeFor(BorderRadius radius, [BorderSide side = BorderSide.none]) => switch (shapes.cornerStyle) {
     ThemeCornerStyle.squircle => SquircleBorder(borderRadius: radius, side: side),
     ThemeCornerStyle.round => RoundedRectangleBorder(borderRadius: radius, side: side),
@@ -125,7 +113,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
     ),
   };
 
-  /// Clips [child] to [shapeFor] of [radius].
   Widget clipFor(double radius, Widget child) => switch (shapes.cornerStyle) {
     ThemeCornerStyle.squircle => Squircle.clip(radius: radius, child: child),
     ThemeCornerStyle.round => ClipRRect(borderRadius: BorderRadius.all(Radius.circular(radius)), child: child),
@@ -140,7 +127,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
     borderColor == null ? BorderSide.none : BorderSide(color: borderColor, width: width ?? borderWidth),
   );
 
-  /// The user bubble's four corners.
   BorderRadius get bubbleBorderRadius {
     final r = Radius.circular(bubbleRadius);
     return switch (shapes.bubbleCorners) {
@@ -165,7 +151,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
     borderColor == null || (width ?? 0) <= 0 ? BorderSide.none : BorderSide(color: borderColor, width: width!),
   );
 
-  /// The chat header's keys and capsules; null is the theme's own chrome glass.
   GlassStyle? headerGlass(ColorScheme colors) => switch (components.headerStyle) {
     ThemeHeaderStyle.glass => null,
     ThemeHeaderStyle.ghost => const GlassStyle(
@@ -189,7 +174,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
     ),
   };
 
-  /// The composer's keys (send, attach); null is the default circle.
   OutlinedBorder? get keyShape => switch (components.sendButtonShape) {
     ThemeSendButtonShape.circle => null,
     ThemeSendButtonShape.squircle => const SquircleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
@@ -226,7 +210,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
     );
   }
 
-  /// The heading role's weight and tracking; unset fields keep [base]'s.
   TextStyle _headingTraits(TextStyle base) {
     final spec = typography;
     final weight = spec.headingWeight;
@@ -244,7 +227,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
     return _headingTraits(withFont.copyWith(fontSize: baseSize * spec.headingScale));
   }
 
-  /// The chat header's title in the role the pack picked for it.
   TextStyle headerTitleTextStyle(TextStyle base) => switch (components.headerTitleFont) {
     ThemeHeaderTitleFont.ui => base,
     ThemeHeaderTitleFont.heading => applyFontRole(base, typography.headingFont),
@@ -309,8 +291,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
   @override
   DshThemeStyle lerp(DshThemeStyle? other, double t) {
     if (other is! DshThemeStyle) return this;
-    // An unset colour means "the component's own default", not transparent: with one end unset
-    // it switches with the pack instead of fading through see-through.
     Color? blend(Color? a, Color? b) => a == null || b == null ? (t < 0.5 ? a : b) : Color.lerp(a, b, t);
     return DshThemeStyle(
       pack: t < 0.5 ? pack : other.pack,
@@ -328,7 +308,6 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
       onSendButton: blend(onSendButton, other.onSendButton),
       inlineCodeBg: blend(inlineCodeBg, other.inlineCodeBg),
       inlineCodeFg: blend(inlineCodeFg, other.inlineCodeFg),
-      // Switched, not blended: every in-between value would highlight all the code on screen again.
       syntax: t < 0.5 ? syntax : other.syntax,
     );
   }
@@ -610,8 +589,6 @@ DshSurfaces applyThemePackSurfaces(
   card = tuneTier(card, fillOpacity: s.cardOpacity);
   pill = tuneTier(pill, fillOpacity: s.pillOpacity);
 
-  // Explicit tokens win over the preset and its tuning. The no-blur fill has
-  // to stay opaque, so a translucent token is flattened onto the page.
   GlassStyle tokens(GlassStyle style, int? fill) {
     if (fill == null && o.hairline == null) return style;
     return style.copyWith(

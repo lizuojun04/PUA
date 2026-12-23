@@ -9,7 +9,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.ImageGeometry
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.ImageObservation
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.VisualFrame
 
-/** The private coordinate operation accepts only this fixed grammar, never a display or script. */
 internal data class BackgroundCoordinateRequest(
     val nonce: String, val gesture: String, val x: Int, val y: Int,
     val x2: Int? = null, val y2: Int? = null, val durationMs: Int = 400,
@@ -45,7 +44,6 @@ internal data class BackgroundCoordinateRequest(
     }
 }
 
-/** Independent from postverify's observation: this exact explicit image may authorize one action. */
 internal class BackgroundCoordinateObservation private constructor(
     val nonce: String, val scope: Scope, val window: BackgroundVisualObservation.Window,
     val context: String, val image: ImageObservation,
@@ -85,7 +83,6 @@ internal class BackgroundCoordinateObservation private constructor(
     }
 }
 
-/** App-side candidate becomes actionable only when Core retains its visual observation after final filtering. */
 internal class BackgroundCoordinateImage {
     data class Receipt(val nonce: String, val width: Int, val height: Int) {
         companion object {
@@ -98,11 +95,6 @@ internal class BackgroundCoordinateImage {
     }
     data class Result(val ok: Boolean, val attempted: Boolean, val change: String) {
         companion object {
-            /**
-             * The reply is tied to its gesture by the observation receipt alone. The app it names is
-             * whichever one the read after the gesture found on top: a tap that opened another app
-             * is still a gesture that went through.
-             */
             fun parse(expected: Receipt, value: (String) -> Any?): Result? {
                 if (Receipt.parse(value(Proto.BACKGROUND_COORDINATES), value(Proto.COORDINATE_OBSERVATION),
                         value(Proto.COORDINATE_WIDTH), value(Proto.COORDINATE_HEIGHT)) != expected) return null
@@ -176,7 +168,6 @@ internal class BackgroundCoordinateImage {
     @Synchronized fun reject(screenId: String) { if (screen == screenId) clear() }
     @Synchronized fun take(screenId: String, valid: (Receipt) -> Boolean = { true }): Receipt? {
         val result = receipt.takeIf { accepted && screen == screenId }
-        // Pure argument validation runs against the same receipt that would be consumed.
         if (result != null && !valid(result)) return null
         clear()
         return result

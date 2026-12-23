@@ -1,5 +1,3 @@
-// Combined actual SpeechPlugin and actual OhosPcmStream/queue, with explicit
-// Flutter/AudioRenderer/timer boundaries. No actual Dart or audible device run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -86,7 +84,7 @@ test('real native preflight failures are false plus play:error; explicit design 
   ]) {
     const f = combined(options);
     const reply = await f.call(f.methods, 'open', { id: 'ds1', rate: 24000 });
-    let synthesisEntries = 0; // Design gate only, not the unchanged pinned Dart.
+    let synthesisEntries = 0;
     if (reply.value === true) synthesisEntries++;
     assert.deepEqual(reply, { value: false }); assert.equal(synthesisEntries, 0);
     assert.deepEqual(f.protocolEvents.map(event => event.what), ['error']);

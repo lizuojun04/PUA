@@ -1,6 +1,3 @@
-// The overview card at the top of hub pages (settings, phone control): the one
-// thing on the page that matters most, at a glance.
-
 import 'package:flutter/material.dart';
 
 import '../../feel/feel.dart';
@@ -9,35 +6,6 @@ import '../theme/theme.dart';
 import 'pressable.dart';
 import 'status_chip.dart';
 
-/// 枢纽页的概览卡外壳。
-///
-/// ```
-/// ┌──────────────────────────────────────────────┐
-/// │ ( 52 )  标题                              ›  │  ← onTap(整块)
-/// │         副标题                               │
-/// │ ──────────────────────────────────────────── │  ← 细分隔(仅有 footer 时)
-/// │   ●     引擎 · 运行中 · DSH 0.2.1          ›  │  ← footer,onFooterTap
-/// └──────────────────────────────────────────────┘
-/// ```
-///
-/// 几何(量过,改动时同步 `test/settings/settings_geometry_test.dart`):
-/// - 头像位 [avatarSize] 距卡片左、上、下都是 [inset];
-/// - 尾部(箭头字形 / 开关轨道)右缘距卡片右缘 [inset];
-/// - footer 的前导(色点)以头像位的中线为中心,footer 文字与标题左对齐;
-/// - 按下整卡缩到 0.97(共用的 `Pressable`,关闭动画时不缩)。
-///
-/// 用法:
-/// ```dart
-/// OverviewCard(
-///   leading: OverviewGlyph(AppIcons.phoneControl, tint: 6),
-///   title: const Text('手机操控'),
-///   subtitle: const Text('可以操作手机'),
-///   trailing: Switch.adaptive(value: on, onChanged: ...),   // 不传且有 onTap 时画箭头
-///   onTap: ...,
-///   footer: OverviewFooter(tone: StatusTone.ok, text: '无障碍已开启'),
-///   onFooterTap: ...,
-/// )
-/// ```
 class OverviewCard extends StatefulWidget {
   const OverviewCard({
     super.key,
@@ -52,38 +20,28 @@ class OverviewCard extends StatefulWidget {
     this.semanticLabel,
   });
 
-  /// The avatar slot, laid out in an [avatarSize] square: [OverviewGlyph], an
-  /// account avatar, a brand mark.
   final Widget leading;
 
-  /// First line (titleMedium).
   final Widget title;
 
-  /// Second line (bodyMedium, secondary colour): a balance, one short state.
   final Widget? subtitle;
 
-  /// Replaces the chevron, e.g. a master switch.
   final Widget? trailing;
   final VoidCallback? onTap;
 
-  /// Bottom status strip under a hairline, e.g. [OverviewFooter].
   final Widget? footer;
   final VoidCallback? onFooterTap;
   final EdgeInsetsGeometry margin;
 
-  /// Read for the top part instead of its texts (e.g. "DeepSeek 账号：雾蓝").
   final String? semanticLabel;
 
   static const avatarSize = 52.0;
   static const inset = 16.0;
 
-  /// Avatar → text.
   static const gap = 14.0;
 
-  /// Footer strip height (single line at 1.0 text scale).
   static const footerHeight = 44.0;
 
-  /// Where title and footer text start, from the card's left edge.
   static const textStart = inset + avatarSize + gap;
 
   @override
@@ -91,7 +49,6 @@ class OverviewCard extends StatefulWidget {
 }
 
 class _OverviewCardState extends State<OverviewCard> {
-  /// The card without its margin: where a page opened from it grows from.
   final _cardKey = GlobalKey();
 
   @override
@@ -180,7 +137,6 @@ class _OverviewCardState extends State<OverviewCard> {
             child: SizedBox(
               height: 0.5,
               child: ColoredBox(
-                // A hairline as quiet as the card's own edge, a touch firmer.
                 color: theme.brightness == Brightness.dark
                     ? Colors.white.withValues(alpha: 0.08)
                     : scheme.onSurface.withValues(alpha: 0.08),
@@ -213,7 +169,6 @@ class _OverviewCardState extends State<OverviewCard> {
       padding: widget.margin,
       child: Pressable(
         key: _cardKey,
-        // Feedback only: the two parts below own their taps.
         enabled: onTap != null || onFooterTap != null,
         child: GlassSurface(
           tier: GlassTier.card,
@@ -230,19 +185,12 @@ class _OverviewCardState extends State<OverviewCard> {
   }
 }
 
-/// The footer line of an [OverviewCard]: a status dot centred under the avatar
-/// slot, then one line of text lined up with the title.
-///
-/// ```dart
-/// OverviewFooter(tone: StatusTone.ok, text: '引擎 · 运行中 · DSH 0.2.1')
-/// ```
 class OverviewFooter extends StatelessWidget {
   const OverviewFooter({super.key, required this.tone, required this.text, this.leading});
 
   final StatusTone tone;
   final String text;
 
-  /// Replaces the dot (e.g. a small icon); centred in the avatar column.
   final Widget? leading;
 
   @override
@@ -273,8 +221,6 @@ class OverviewFooter extends StatelessWidget {
   }
 }
 
-/// The round tinted glyph for an [OverviewCard]'s avatar slot (one of the 8
-/// identity pairs, like the settings row icons, at hub size).
 class OverviewGlyph extends StatelessWidget {
   const OverviewGlyph(this.icon, {super.key, this.tint = 0, this.size = OverviewCard.avatarSize});
 
@@ -296,16 +242,11 @@ class OverviewGlyph extends StatelessWidget {
   }
 }
 
-/// Row chevron with its optical correction: the glyph's ink sits 7dp inside its
-/// 20dp box on the right, so it is nudged 3dp outward to end where a switch
-/// track ends (16dp from the card edge with 12dp row padding).
 class OverviewChevron extends StatelessWidget {
   const OverviewChevron({super.key});
 
-  /// How far the drawn chevron is moved right.
   static const nudge = 3.0;
 
-  /// Rightmost ink of the 20dp Material chevron inside its box.
   static const inkRight = 15.58 / 24 * 20;
 
   @override

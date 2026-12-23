@@ -41,8 +41,6 @@ it.each([true, false])('verifies the rendered public page with China configured=
     await Promise.all(tasks);
     writeFileSync(join(dir, 'requests'), '');
     writeFileSync(join(dir, 'checks'), '');
-    // The unmodified post-publish block consumes the actual renderer's output.
-    // curl/check only return the saved responses; no publishing or network runs.
     const command = `set -euo pipefail\n${die}\n` + String.raw`
 declare -A SHA
 SHA["$ARM64"]="$APK_SHA"

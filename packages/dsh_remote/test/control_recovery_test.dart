@@ -11,8 +11,6 @@ import 'support/fake_rtc.dart';
 
 const _fastMux = MuxOptions(readyTimeout: Duration(seconds: 3), retryCaps: [Duration(milliseconds: 30)]);
 
-// Speed up only RelayTransport's recovery-jitter call site. Socket, RPC, mux,
-// lease and the independent 15s recovery-handshake deadlines remain real.
 Future<void> _fastRecovery(Future<void> Function() body, {List<Timer>? helloDeadlines}) => runZoned(
   body,
   zoneSpecification: ZoneSpecification(
@@ -149,8 +147,6 @@ void main() {
         await server.dropControl(me);
         await recoveryHello.future.timeout(const Duration(seconds: 5));
 
-        // The RPC was executed before Control went away. Its encrypted reply and
-        // existing logical streams still cross the original live data socket.
         reply.complete();
         expect((await creating).sessionId, 'session-new');
         expect(await client.listSessions(), isEmpty);

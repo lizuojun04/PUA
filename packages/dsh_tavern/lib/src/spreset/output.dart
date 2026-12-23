@@ -1,7 +1,5 @@
 part of '../spreset.dart';
 
-/// Owns the upstream cumulative/delta/hold protocol. Host closures are reused
-/// within this session, and reset only when a provider revises an earlier prefix.
 class SPresetOutputSession {
   SPresetOutputSession({
     required this.script,
@@ -70,8 +68,6 @@ class SPresetOutputSession {
       } else {
         throw const SPresetException('OutputPreprocessing', 'Script must return text or an output/hold object.');
       }
-      // Mutating the passed state is part of the contract, even without an
-      // explicit result.state. The host returns the post-call arguments.
       if (value is! Map<String, Object?> || !value.containsKey('state')) {
         if (response.arguments.isNotEmpty && _spMap(response.arguments.first).containsKey('state')) {
           state = _spMap(response.arguments.first)['state'];

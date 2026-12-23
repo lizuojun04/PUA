@@ -1,6 +1,3 @@
-// Complete bounded PNG validation and pixel reconstruction; same rendering
-// chunks and limits as app/lib/pets/pet_png.dart. Ancillary data is never used
-// to render. Rows are decoded one at a time, including all Adam7 passes.
 import { crc32, zlib } from './workshop-archive';
 import { PET_LIMITS } from './generated/workshop-data';
 import { previewDimensions, requireWorkshop as need, whole } from './workshop-common';
@@ -9,9 +6,6 @@ const passes = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2
 export interface PngInfo { width: number; height: number; pixels: number; rgbaSum: number }
 export interface PngRegion { x: number; y: number; width: number; height: number }
 export function validatePng(bytes: Uint8Array): PngInfo { return readPng(bytes); }
-// A companion texture: a PNG of at most 8192 per side. The WebView decodes
-// it, so only the signature and IHDR are read; Live2D textures are commonly
-// 4096×4096 and larger than a pet sheet may be.
 export function validateTexture(bytes: Uint8Array): void {
   need(bytes.length >= 33, 'png_size');
   need([137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b), 'png_header');
@@ -20,14 +14,10 @@ export function validateTexture(bytes: Uint8Array): void {
   const width = view.getUint32(16), height = view.getUint32(20);
   need(width > 0 && height > 0 && width <= 8192 && height <= 8192, 'png_decoded_size');
 }
-// Reconstruct every source pixel through the same validator; retain only
-// the bounded output, even when the requested cell is larger than it.
 export function cropPng(bytes: Uint8Array, region: PngRegion, width = region.width, height = region.height): Uint8Array {
   return readPng(bytes, { region, width, height }).rgba!;
 }
 function sampleAxis(start: number, source: number, target: number): Uint16Array {
-  // Map absolute source positions to one-based target positions (zero means
-  // unsampled). Centre sampling also gives an identity map for a plain crop.
   const positions = new Uint16Array(start + source);
   for (let i = 0; i < target; i++) positions[start + Math.floor((i + 0.5) * source / target)] = i + 1;
   return positions;
@@ -84,8 +74,6 @@ function readPng(bytes: Uint8Array, crop?: { region: PngRegion; width: number; h
   }).filter(row => row.width > 0 && row.height > 0);
   const expected = rows.reduce((sum, row) => sum + (row.stride + 1) * row.height, 0);
   const compressed = new Uint8Array(compressedSize); let write = 0;
-  // A second pass avoids retaining one view per IDAT (including empty
-  // chunks). The first pass already proved every boundary, CRC and ordering.
   for (let chunkAt = 8; chunkAt < bytes.length;) {
     const length = view.getUint32(chunkAt);
     if (length && bytes[chunkAt + 4] === 73 && bytes[chunkAt + 5] === 68 && bytes[chunkAt + 6] === 65 && bytes[chunkAt + 7] === 84) {
@@ -105,8 +93,6 @@ function readPng(bytes: Uint8Array, crop?: { region: PngRegion; width: number; h
         const prediction = filter === 0 ? 0 : filter === 1 ? left : filter === 2 ? above : filter === 3 ? (left + above) >> 1 : paeth(left, above, upperLeft);
         row[x] = (raw[cursor++]! + prediction) & 255;
       }
-      // Decode every sample to RGBA. For packed/16-bit rows, compare tRNS at
-      // original precision before reduction. Palette lookup must be in range.
       const sample = (i: number) => depth === 16 ? row[i * 2]! * 256 + row[i * 2 + 1]! : depth === 8 ? row[i]! : row[(i * depth) >> 3]! >> (8 - depth - i * depth % 8) & (1 << depth) - 1;
       const byte = (n: number) => depth === 16 ? n >> 8 : depth === 8 ? n : Math.round(n * 255 / ((1 << depth) - 1));
       const targetY = output?.rows[pass.y + y * pass.dy];

@@ -15,9 +15,6 @@ function input(text, side) {
   return text;
 }
 
-// Retain every character, including CR, LF, CRLF, separators and final whitespace.
-// Paragraphs are runs of nonblank lines. Empty/space/tab-only line bodies separate
-// paragraphs; classification never trims the text being compared or quoted.
 function lines(text) {
   const tokens = [], offsets = [0];
   let from = 0;
@@ -51,8 +48,6 @@ function unique(tokens, from, to) {
   return positions;
 }
 
-// One global unique-line/LIS pass. Unanchored ranges remain conservative groups;
-// there is no recursive quadratic diff and no claim of a minimum edit script.
 function anchors(a, b, aFrom, aTo, bFrom, bTo) {
   const aUnique = unique(a, aFrom, aTo), bUnique = unique(b, bFrom, bTo), pairs = [];
   for (let index = aFrom; index < aTo; index++) {
@@ -81,8 +76,6 @@ function location(data, fromLine, toLine) {
   return {
     lineStart: fromLine + 1, lineEnd: toLine + 1,
     paragraphs,
-    // A separator-only range or empty insertion side. Equal nonnull neighbors
-    // locate an insertion inside the same paragraph, never two invented ones.
     boundary: paragraphs ? null : {
       beforeParagraph: data.before[fromLine] || null,
       afterParagraph: data.after[toLine] || null,
@@ -142,19 +135,6 @@ function change(a, b, aLines, bLines, aFrom, aTo, bFrom, bTo, pairId) {
   };
 }
 
-/**
- * Compare complete old A and new B texts without normalizing or dropping bytes.
- * UTF-16 offsets and one-based line ranges are half-open; paragraph ranges are
- * one-based inclusive. Excerpts are exact contiguous substrings, never joined
- * with an invented ellipsis. They may cover only part of their containing group.
- * Each side has at most two excerpts, each at most 160 Unicode code points.
- *
- * Every unequal region is covered. Unique equal lines are monotone anchors;
- * gaps without such anchors form conservative contiguous groups. totalChanges
- * counts those groups, not semantic facts or minimum insert/delete operations.
- * Time is O(n+m+p log p), space O(n+m+text), with n/m lines and p unique peers.
- * No ranking, model, filesystem access, task state or user-facing advice lives here.
- */
 export function compareDraftTexts(oldText, newText) {
   const a = input(oldText, 'A'), b = input(newText, 'B'), aLines = lines(a), bLines = lines(b);
   const digest = text => createHash('sha256').update(text).digest('hex');

@@ -1,4 +1,3 @@
-// Exercise the assembled payload, not an npm development tree.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import * as fs from 'node:fs';

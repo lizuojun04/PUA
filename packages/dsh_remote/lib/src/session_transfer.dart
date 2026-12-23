@@ -26,8 +26,6 @@ class SessionExport {
   final int chunkBytes;
 }
 
-/// The opaque gzip snapshot and the metadata persisted with its local backup.
-/// [RemoteSessionTransfer.restore] revalidates both before uploading.
 class SessionTransferData {
   const SessionTransferData({required this.gzipBytes, required this.totalBytes, required this.sha256});
 
@@ -41,7 +39,6 @@ class SessionImportResult {
 
   final String sessionId;
 
-  /// False still means the history was restored; do not import it again.
   final bool workspaceAttached;
 }
 
@@ -52,10 +49,6 @@ class SessionTransferCancelledException implements Exception {
   String toString() => 'SessionTransferCancelledException';
 }
 
-/// A commit was invoked, but its outcome cannot be established locally.
-/// Keep the pending record and query [RemoteSessionTransfer.status] using the
-/// same device identity. Even an unknown status must not trigger an automatic
-/// retry: the Host only retains outcomes for five minutes.
 class SessionImportOutcomeUnknownException implements Exception {
   const SessionImportOutcomeUnknownException({required this.batchId, required this.requestId, required this.cause});
 
@@ -67,8 +60,6 @@ class SessionImportOutcomeUnknownException implements Exception {
   String toString() => 'SessionImportOutcomeUnknownException: query import status before any further action.';
 }
 
-/// Session snapshots over one authenticated connection. This class never
-/// reconnects, reopens handles or replays mutations.
 class RemoteSessionTransfer {
   RemoteSessionTransfer(this._session);
 
@@ -113,8 +104,6 @@ class RemoteSessionTransfer {
     }
   }
 
-  /// Reads compressed bytes only; the Host validates the snapshot's inflated
-  /// size and event schema. The caller closes the export in a finally block.
   Future<SessionTransferData> readSession(
     SessionExport export,
     SessionExportEntry entry, {
@@ -215,7 +204,6 @@ class RemoteSessionTransfer {
         offset = end;
       }
       _checkCancelled(isCancelled);
-      // The UI must durably save pending IDs before a commit can leave here.
       await beforeCommit();
       _checkCancelled(isCancelled);
       commitStarted = true;
@@ -229,8 +217,6 @@ class RemoteSessionTransfer {
           }),
         );
       } on Object catch (error) {
-        // An explicit Host error is a known outcome; all other failures leave
-        // the durable pending record authoritative. Never abort after commit.
         if (error is RemoteRpcException && !error.isLocal && !error.isTransportClosed) {
           rethrow;
         }
@@ -243,8 +229,6 @@ class RemoteSessionTransfer {
     }
   }
 
-  /// Null means unknown, including an expired result, not safe to reimport.
-  /// Explicit Host commit errors are propagated unchanged.
   Future<SessionImportResult?> status({required String batchId, required String requestId}) async {
     _requireCapability('import');
     final result = _object(
@@ -275,10 +259,7 @@ class RemoteSessionTransfer {
   Future<void> _discard(String operation, String handle) async {
     try {
       await _session.rpc.call('session.transfer.$operation', {'handle': handle}, timeout: const Duration(seconds: 5));
-    } on Object {
-      // Best effort on the original connection. Preserve the actual failure;
-      // the Host also releases handles when that connection closes or idles.
-    }
+    } on Object catch (_) {}
   }
 }
 

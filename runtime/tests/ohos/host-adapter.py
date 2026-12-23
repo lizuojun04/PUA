@@ -197,8 +197,6 @@ extern "C" int OH_LOG_Print(LogType, LogLevel, unsigned int, const char*, const 
     (out / 'stub.cc').write_text(STUB)
     (out / 'probe.cjs').write_text(SCRIPT)
     core = ROOT / 'app/ohos/entry/src/main/cpp'
-    # On the phone libnode.so is a needed library of libdsh_host, and start() promotes it with
-    # dlopen(RTLD_NOLOAD | RTLD_GLOBAL). An empty library with that soname loads the same way here.
     (out / 'libnode.cc').write_text('extern "C" int dsh_host_adapter_fixture_libnode() { return 0; }\n')
     libnode = [os.environ.get('CXX','clang++'),'-shared','-fPIC','-Wl,-soname,libnode.so',
                str(out/'libnode.cc'),'-o',str(out/'libnode.so')]
@@ -217,7 +215,6 @@ extern "C" int OH_LOG_Print(LogType, LogLevel, unsigned int, const char*, const 
         result = subprocess.run(command,text=True,capture_output=True,timeout=15)
         results.append(result)
         rows.append({'kind':'run','mode':mode,'command':command,'code':result.returncode,'stdout':result.stdout,'stderr':result.stderr})
-        # Preserve a failed first mode before stopping; each mode is a fresh process.
         (out/'progress.json').write_text(json.dumps(rows,indent=2)+'\n')
         result.check_returncode()
     inputs = [core/name for name in ['host_core.cpp','host_core.h','napi_host.cpp','file_access.h',

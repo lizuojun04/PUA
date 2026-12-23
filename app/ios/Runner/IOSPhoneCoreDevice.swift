@@ -63,8 +63,6 @@ private func phoneCoreResultCallback(_ handle: UInt64, _ requestID: UInt64, _ st
   let text = phoneCoreString(payload, limit: 8192) ?? ""
   let validBytes = count >= 0 && count <= 16 * 1024 * 1024 && (count == 0 || bytes != nil)
     && (status == 0 || count == 0)
-  // The ABI's pointers expire at callback return. Copy on this thread before
-  // hopping to MainActor, including screenshots and the bounded apps response.
   let data = validBytes && count > 0 ? Data(bytes: bytes!, count: count) : nil
   Task { @MainActor in
     IOSPhoneCoreDevice.deliverResult(handle: handle, requestID: requestID,
@@ -73,14 +71,11 @@ private func phoneCoreResultCallback(_ handle: UInt64, _ requestID: UInt64, _ st
 }
 #endif
 
-/// Swift owner of the CoreDevice branch of the EXISTING Rust singleton. It does
-/// not create another pairing/tunnel stack or replay uncertain input on XCTest.
 @MainActor
 final class IOSPhoneCoreDevice: NSObject {
   typealias EventSink = @MainActor (UInt64, String, Int32, String) -> Void
   typealias ResultSink = @MainActor (UInt64, UInt64, Int32, String, Data?) -> Void
   struct NativeClient {
-    // Metadata and pairing plist are separate, synchronously borrowed inputs.
     let start: @MainActor (String, Data, Data, @escaping EventSink) -> (Int32, UInt64)
     let request: @MainActor (UInt64, UInt64, Data, @escaping ResultSink) -> Int32
     let cancel: @MainActor (UInt64, UInt64) -> Void
@@ -174,16 +169,12 @@ final class IOSPhoneCoreDevice: NSObject {
   var isReady: Bool { active?.capabilities != nil && active?.stopping == false && active?.faulted == false }
   var isFaulted: Bool { active?.faulted == true }
 
-  /// An observation must bind to this native generation, not just the reusable
-  /// application-level owner string. This ID contains no credential.
   func currentRunID(ownerID: String) -> String? {
     guard let run = active, run.ownerID == ownerID, run.pairingGeneration == pairing.generation,
       run.capabilities != nil, !run.stopping, !run.terminal, !run.faulted else { return nil }
     return run.id
   }
 
-  /// Task-completion return uses only the already owned connection. It never
-  /// prepares a tunnel or accepts an application chosen by a model.
   func returnToApp(ownerID: String, current: () -> Bool) async -> Bool {
     guard current(), let runID = currentRunID(ownerID: ownerID),
       let bundle = Bundle.main.bundleIdentifier else { return false }
@@ -192,8 +183,6 @@ final class IOSPhoneCoreDevice: NSObject {
     })
     guard current(), currentRunID(ownerID: ownerID) == runID, case .success(let reply) = result,
       reply.metadata.outcome == "dispatched" else { return false }
-    // A launch acknowledgement is not proof of foreground activation. The
-    // bridge separately checks UIKit before reporting that the app opened.
     return true
   }
 
@@ -263,16 +252,11 @@ final class IOSPhoneCoreDevice: NSObject {
         now() < deadline else {
         native.cancel(run.handle, pending.id)
         stop(run)
-        // Dispatch may already have happened. The late result and terminal
-        // callback still own cleanup, but this caller never retries/falls back.
         return .failure(.init(code: "ERR_PHONE_ACTION_UNCONFIRMED", mayHaveActed: pending.mutating))
       }
-      // Cancellation, revocation and an inline native callback can all occur
-      // before request() returns. A stored result is not authority to report a
-      // success after this exact owner/call has ceased to be current.
       if let reply = pending.reply { return reply }
       do { try await Task.sleep(nanoseconds: 20_000_000) }
-      catch { /* Next iteration cancels the exact request and retires its owner. */ }
+      catch {  }
     }
   }
 
@@ -291,8 +275,6 @@ final class IOSPhoneCoreDevice: NSObject {
     } else {
       setState(["phase": "stopping", "code": "ERR_PHONE_STOPPING"])
       guard active === run, !run.terminal, !run.faulted else { return }
-      // Start the foreground-only budget before calling native: an adapter can
-      // report cleanup inline or synchronously notify a lifecycle transition.
       let validClock = !(applicationActive && foreground()) || advanceStopClock(run)
       native?.stop(run.handle)
       guard active === run, !run.terminal, !run.faulted else { return }
@@ -308,9 +290,6 @@ final class IOSPhoneCoreDevice: NSObject {
     }
   }
 
-  /// Accumulate only intervals whose start and end are in the same active
-  /// lifecycle segment. The 45 seconds exceeds Rust's 5+5+5+15 cleanup budget;
-  /// scheduling and background suspension are not native cleanup evidence.
   private func advanceStopClock(_ run: Run) -> Bool {
     guard let sample = stopNow(), sample.isFinite, sample >= 0 else { return false }
     if let last = run.stopLastSample, sample < last { return false }
@@ -329,8 +308,6 @@ final class IOSPhoneCoreDevice: NSObject {
   private func expireStopIfNeeded(_ run: Run) -> Bool {
     guard active === run, run.stopping, !run.terminal, !run.faulted else { return false }
     guard applicationActive, foreground() else {
-      // A missing/late pause notification must not make an inactive poll add
-      // an uncertain interval. The normal willResignActive hook settles it.
       run.stopAnchor = nil
       return false
     }
@@ -345,8 +322,6 @@ final class IOSPhoneCoreDevice: NSObject {
     guard applicationActive else { return }
     applicationActive = false
     guard let run = active, run.stopping, !run.terminal, !run.faulted else { return }
-    // UIKit delivers this before leaving the active lifecycle segment. Settle
-    // only an existing anchor, then discard it before the app can be suspended.
     if run.stopAnchor != nil, (!advanceStopClock(run) || run.stopElapsed >= 45) {
       faultStopTimeout(run)
     }
@@ -377,9 +352,6 @@ final class IOSPhoneCoreDevice: NSObject {
     }
     run.pending = nil
     Self.resultCallbacks = Self.resultCallbacks.filter { !$0.key.hasPrefix("\(run.handle):") }
-    // Keep this exact run's event callback. Only a matching native kind 2/3
-    // with cleanupConfirmed=true may remove this local timeout barrier later.
-    // Old requests remain retired; neither ready nor a result revives them.
     setState(["phase": "faulted", "code": "ERR_PHONE_STOP_UNCONFIRMED", "checks": run.checks])
   }
 
@@ -408,9 +380,6 @@ final class IOSPhoneCoreDevice: NSObject {
           guard !record.isEmpty, record.count <= IOSPhonePairingRecord.maximumBytes else {
             throw IOSPhonePairingError.tooLarge
           }
-          // End this local hold at synchronous start. The store may deliberately
-          // share Data backing storage; resetBytes could first create a CoW copy
-          // and cannot promise to erase the retained session/Keychain record.
           return native.start(run.id, encoded, record) { [weak self, weak run] handle, id, kind, text in
             guard let self, let run else { return }
             self.receive(run, handle: handle, runID: id, kind: kind, text: text)
@@ -434,7 +403,7 @@ final class IOSPhoneCoreDevice: NSObject {
   private func receive(_ run: Run, handle: UInt64, runID: String, kind: Int32, text: String) {
     guard active === run, run.id == runID, handle != 0, !run.terminal,
       !run.faulted || run.fault == .stopTimeout else { return }
-    if run.handle == 0 { run.handle = handle } // Native callbacks may precede start's return.
+    if run.handle == 0 { run.handle = handle }
     guard run.handle == handle, text.utf8.count <= 8192,
       let event = try? JSONDecoder().decode(IOSPhoneCoreEvent.self, from: Data(text.utf8)) else {
       if run.faulted { return }
@@ -442,8 +411,6 @@ final class IOSPhoneCoreDevice: NSObject {
     }
     let confirmedTerminal = (kind == 2 || kind == 3) && event.cleanupConfirmed == true
     if run.fault == .stopTimeout, !confirmedTerminal, kind != 4 { return }
-    // A valid terminal ACK wins even at the deadline or before a delayed tick.
-    // Native kind 4 is a different, irreversible fault and is never downgraded.
     if !confirmedTerminal, kind != 4, expireStopIfNeeded(run) { return }
     if (kind == 2 || kind == 3), !confirmedTerminal {
       run.failure = .init(code: "ERR_PHONE_CORE_PROTOCOL"); stop(run); return

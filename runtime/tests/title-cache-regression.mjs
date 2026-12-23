@@ -1,4 +1,3 @@
-// Storage boundaries not covered by the real cold-session list suites.
 import assert from 'node:assert/strict';
 import { writeFile, unlink, mkdtemp, rm, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

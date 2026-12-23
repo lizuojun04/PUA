@@ -1,5 +1,3 @@
-// Native media: voice remains unadvertised until the application injects its
-// real visible-stop indicator. Overlay is independent and still unsupported.
 import UIAbility from '@ohos.app.ability.UIAbility';
 import common from '@ohos.app.ability.common';
 import abilityAccessCtrl from '@ohos.abilityAccessCtrl';
@@ -34,8 +32,6 @@ class MediaOwner {
   indicatorRequested: boolean = false;
   constructor(key: NativeMediaKey, engine: FlutterPluginBinding, ability: AbilityPluginBinding, sink: EventSink) {
     this.key = key; this.engine = engine; this.ability = ability; this.sink = sink;
-    // Fixed path_provider 2.1.6-ohos.2 switches to this same UIAbility context
-    // on attach, and its getTemporaryDirectory returns that context.cacheDir.
     this.context = ability.getAbility().context;
   }
 }
@@ -121,8 +117,6 @@ export default class NativeMediaPlugin implements FlutterPlugin, AbilityAware {
   private closeError(owner: MediaOwner): void {
     owner.active = false;
     if (this.engine !== owner.engine || this.owner !== owner || this.sink !== owner.sink) return;
-    // A stream failure makes Dart request disposal; no terminal event claims the
-    // resource/file is closed when AVPlayer.release or fs.close failed.
     try { this.sink?.error('close', '音频资源尚未确认关闭。', null); } catch (_) {}
   }
   private retire(reason: string): void {
@@ -137,8 +131,6 @@ export default class NativeMediaPlugin implements FlutterPlugin, AbilityAware {
   private async closeOwner(owner: MediaOwner): Promise<void> {
     owner.active = false; owner.audioGeneration++;
     let failed = false;
-    // Start both retirements before awaiting either one: a pending indicator or
-    // capturer allocation must never keep the owner's clip playing in background.
     const voiceClosed = this.stopVoice(owner).catch((): void => { failed = true; });
     const player = owner.player;
     const audioClosed: Promise<void> = player === null ? Promise.resolve() : player.stop().then((): void => {
@@ -196,7 +188,7 @@ export default class NativeMediaPlugin implements FlutterPlugin, AbilityAware {
     owner.voiceMic = token;
     const indicator = this.indicator;
     if (!indicator) throw new NativeMediaError('indicator', '没有可见的停止控件。');
-    owner.indicatorRequested = true; // Attempt ownership, not proof that UI is visible.
+    owner.indicatorRequested = true;
     await indicator.show(owner.key, (): void => { if (this.owner === owner) this.retire('user'); });
     if (!this.voiceCurrent(owner, generation)) throw new NativeMediaError('stale-owner', '语音活动检测已退役。');
     const capture = new OhosSpeechActivity(
@@ -283,7 +275,6 @@ export default class NativeMediaPlugin implements FlutterPlugin, AbilityAware {
     if (call.method === 'stopVoice') { await this.stopVoice(owner); return null; }
     if (call.method === 'stop') {
       owner.voice?.setPlaying(false);
-      // Stop is also a retry path for a previous close failure of this exact owner.
       owner.audioGeneration++;
       if (owner.player !== null) {
         const player = owner.player;
@@ -294,7 +285,6 @@ export default class NativeMediaPlugin implements FlutterPlugin, AbilityAware {
     }
     this.assertCurrent(owner);
     if (call.method === 'requestVoiceGrant') {
-      // No system prompt for a microphone this build can't listen with.
       if (!this.indicator) throw new NativeMediaError('unsupported', '此媒体通道尚未启用语音活动检测。');
       return await this.grantVoice(owner);
     }

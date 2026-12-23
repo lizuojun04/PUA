@@ -1,5 +1,3 @@
-// Coordinator runs outside O0; its real DSH children run under the strict O0
-// preload, actual locked dependencies, and the current publication service.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';

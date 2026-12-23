@@ -19,15 +19,11 @@ void main() {
     final attempt = await h.attempt(fault);
     final bytesAfterFault = await h.file.readAsBytes();
 
-    // Both products perform this same recovery and mutation. Keep a returned
-    // owner, or acquire a fresh one after the failed startup releases its root.
     h.engine = attempt.engine ?? await h.openFresh();
     final added = (await h.engine.importRegexScripts(jsonEncode(_rule('B')))).scripts.single;
     await h.reopen();
     final records = await h.engine.listRegexScripts();
 
-    // First defect-specific oracle: old code accepts an empty owner and
-    // really overwrites A on the later import, yielding true / [B].
     expect(
       <String, Object?>{
         'faultOpenReturned': attempt.engine != null,
@@ -91,15 +87,11 @@ void main() {
       await _rejectAndRecover(h, saved, _ReadFault(h.file, readError: error), error);
     }
 
-    // A socket may produce ENOENT from File::Open. A missing-like error
-    // cannot establish absence when the post-error lookup sees any entity.
     for (final type in [FileSystemEntityType.file, FileSystemEntityType.unixDomainSock]) {
       final error = PathNotFoundException(h.file.path, const OSError('The entry still exists', 2));
       await _rejectAndRecover(h, saved, _ReadFault(h.file, readError: error, typeResult: type), error);
     }
 
-    // Real directory control: no fabricated JSON, stat result, or read error.
-    // Close any incorrectly returned owner before restoring the original file.
     final retained = await h.file.rename('${h.file.path}.retained');
     final obstruction = Directory(h.file.path);
     late final _OpenAttempt attempted;
@@ -268,7 +260,6 @@ class _Fixture {
         error = caught;
       }
     });
-    // Own every returned engine before a later assertion can fail.
     final accepted = opened;
     if (accepted != null) {
       engine = accepted;

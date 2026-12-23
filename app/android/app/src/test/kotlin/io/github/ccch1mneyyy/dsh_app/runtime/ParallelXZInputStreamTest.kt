@@ -129,8 +129,6 @@ class ParallelXZInputStreamTest {
     @Test fun laterLargeDictionaryFallsBackBeforeTarWrites() = Fixture().use { f ->
         val blocks = List(2) { pattern(it, 2048) }; f.archive(blocks)
         val block = SeekableXZInputStream(SeekableFileInputStream(f.file)).use { it.getBlockCompPos(1) }
-        // XZOutputStream with one LZMA2 filter emits flags=0, ID=0x21, property length=1.
-        // Raise only the dictionary declaration to 64MiB and repair the header CRC.
         RandomAccessFile(f.file,"rw").use { raw ->
             raw.seek(block); val size = (raw.read() + 1) * 4; raw.seek(block)
             val header = ByteArray(size); raw.readFully(header)

@@ -14,7 +14,7 @@ async function setup(t) {
   const requests = () => timeout?.mock.calls.map(call => call.arguments[1]) ?? [];
   t.after(async () => {
     try {
-      await Promise.resolve(); // Let the real producer hand its cancel back through call().
+      await Promise.resolve();
       t.diagnostic(JSON.stringify({ case: t.name, steps, sends, timeoutRequests: requests() }));
     } finally {
       try { f?.close(); } finally { t.mock.reset(); }
@@ -28,7 +28,6 @@ async function setup(t) {
   f.feed.attach({ id: 'clock', send: message => sends.push({
     mono: clock.mono, wallOffset: clock.wall - WALL, message,
   }) });
-  // Pass through to Node's public MockTimers. Registration's 300 ms timer predates this spy.
   timeout = t.mock.method(globalThis, 'setTimeout');
   return {
     emit(value) {
@@ -40,7 +39,6 @@ async function setup(t) {
       steps.push({ op: 'advance', delta, mono: clock.mono, wallOffset });
       t.mock.timers.tick(delta);
     },
-    // Preserve all event types; remove only routing and opaque revision fields from the oracle.
     events: () => sends.map(({ message: { sub, rev, base, ...event } }) => event),
     messages: () => sends.map(({ message }) => message),
     requests,
@@ -68,7 +66,7 @@ function patch(f, base, n) {
 
 test('R1 ordinary feed publishes after elapsed time despite wall rollback', async t => {
   const f = await setup(t), base = first(f);
-  f.advance(300, 300); // Complete registration's unrelated changed timer before the correction.
+  f.advance(300, 300);
   f.advance(700, -59000);
   f.emit({ n: 1 });
   assert.deepEqual(f.events(), [DATA0], 'R1 emit remains asynchronous');
@@ -119,7 +117,6 @@ test('C1 ordinary feed keeps zero, asynchronous first, latest value and armed ti
 test('C2 ordinary feed rounds a positive fractional request up without a private scheduler', async t => {
   const f = await setup(t), base = first(f);
   f.advance(99.25, 99); f.emit({ n: 1 });
-  // MockTimers retains fractional delays; inspect the actual public request, not a fake floor.
   assert.deepEqual(f.requests(), [0, 151]);
   assert.deepEqual(f.events(), [DATA0]);
   f.advance(150, 249);

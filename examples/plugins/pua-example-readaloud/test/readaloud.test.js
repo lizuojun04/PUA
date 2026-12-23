@@ -1,5 +1,3 @@
-// Runs the plugin against the plugin-kit test host (the bridge's own manifest and effect code),
-// so these are the answers the app would get.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -63,7 +61,7 @@ test('the caption follows the sound, stops when the person speaks, and idles wit
   t += 230
   await sleep(120)
   assert.equal(shown.at(-1).text, '你好，')
-  readings.end({ sessionId: 's1' }) // voice.speechStart
+  readings.end({ sessionId: 's1' })
   assert.equal(readings.ticking(), false)
   const count = shown.length
   t += 1000

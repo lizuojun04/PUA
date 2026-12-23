@@ -1,9 +1,3 @@
-// Conversation files: the schema round trip,
-// what old and new readers do with it, the envelope and its pictures, the
-// export (range, options, redaction, times) and the JPEG encoder.
-//
-//   flutter test test/share_code/conversation_share_test.dart
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -39,7 +33,7 @@ void main() {
       final back = decodeConversationCode(encodeShareJson(share.toJson())).share;
       expect(jsonEncode(back.toJson()), jsonEncode(share.toJson()));
       expect(back.entries.map((e) => e.type), [
-        'turn', 'user', 'reply', 'tool', 'todos', 'reply', 'command', //
+        'turn', 'user', 'reply', 'tool', 'todos', 'reply', 'command',
         'turn', 'user', 'tool', 'tool', 'goal', 'reply', 'notice',
       ]);
       expect(back.title, '修复登录重复提交');
@@ -51,7 +45,6 @@ void main() {
       final json = _build().toJson();
       expect(json['v'], conversationBodyVersion);
       expect(json['schema'], conversationSchema);
-      // A plugin / profile reader (what older apps run) refuses v2 as newer.
       expect(
         () => decodeShareCode(encodeShareJson(json)),
         throwsA(isA<ShareFormatException>().having((e) => e.reason, 'reason', 'newer format')),
@@ -126,20 +119,17 @@ void main() {
       expect(envelope['dshgo'], 2);
       expect(envelope['kind'], 'conversation');
       expect(envelope['name'], '带图');
-      // Only pictures the conversation uses.
       expect((envelope['assets']! as Map).keys, [asset.id]);
 
       final read = decodeConversationFile(text);
       expect(read.assets[asset.id]!.bytes, png);
       expect(read.share.images.single.id, asset.id);
 
-      // A picture swapped for another is dropped, the rest still opens.
       (envelope['assets']! as Map)[asset.id] = {
         'type': 'image/png',
         'data': base64.encode([9, 9, 9]),
       };
       expect(decodeConversationFile(jsonEncode(envelope)).assets, isEmpty);
-      // Old readers see the header and a v2 code.
       expect(readShareEnvelope(text).kind, ShareKind.conversation);
       expect(() => decodeShareFile(text), throwsA(isA<ShareFormatException>()));
     });
@@ -172,9 +162,7 @@ void main() {
       expect(text, isNot(contains('abcdefghij0123456789')));
       expect(text, isNot(contains('hunter2hunter2')));
       expect(text, contains('~/code/app'));
-      // The on-device home says nothing about anyone: kept.
       expect(text, contains('/root/workspace/src/login.ts'));
-      // Pictures in replies become their alt text; dsh-ui gets a plain twin.
       final reply = _build().entries.whereType<ReplyEntry>().elementAt(1);
       expect(reply.text, contains('〔截图〕'));
       expect(reply.text, isNot(contains('shot.png')));
@@ -196,7 +184,6 @@ void main() {
       expect(share.entries.whereType<ReplyEntry>().every((r) => r.thinking == null), isTrue);
       expect(share.entries.whereType<ToolEntry>().every((t) => t.result == null), isTrue);
       expect(share.toJson()['include'], {'thinking': false, 'tools': false});
-      // Arguments stay: they are the calls themselves.
       expect(share.entries.whereType<ToolEntry>().first.args['command'], isNotNull);
     });
 
@@ -224,18 +211,15 @@ void main() {
             },
           )
           .key;
-      // The first prompt and the turn's second reply (not the first one).
       final first = export.build(only: {key(2), key(6)}, now: _now);
       expect(first.entries.map((e) => e.type), ['turn', 'user', 'tool', 'todos', 'reply']);
       expect(first.entries.whereType<ReplyEntry>().single.text, startsWith('登录测试挂在重复提交上'));
       expect(first.range, (from: 1, to: 1, of: 2));
-      // A prompt alone brings no tool calls: they belong to the replies.
       final prompt = export.build(only: {key(11)}, now: _now);
       expect(prompt.entries.map((e) => e.type), ['turn', 'user', 'notice']);
       expect(prompt.range, (from: 2, to: 2, of: 2));
       final reply = export.build(only: {key(15)}, now: _now);
       expect(reply.entries.map((e) => e.type), ['turn', 'tool', 'tool', 'goal', 'reply', 'notice']);
-      // Across rounds: the range spans them; commands stay out.
       final both = export.build(only: {key(3), key(15)}, now: _now);
       expect(both.range, (from: 1, to: 2, of: 2));
       expect(both.entries.whereType<CommandEntry>(), isEmpty);
@@ -245,7 +229,7 @@ void main() {
       final export = ConversationExport(fixtureSource());
       final quiet = export.build(tools: false, now: _now);
       expect(quiet.entries.map((e) => e.type), [
-        'turn', 'user', 'reply', 'reply', 'command', //
+        'turn', 'user', 'reply', 'reply', 'command',
         'turn', 'user', 'reply', 'notice',
       ]);
       expect(quiet.toJson()['include'], {'thinking': true, 'tools': false});

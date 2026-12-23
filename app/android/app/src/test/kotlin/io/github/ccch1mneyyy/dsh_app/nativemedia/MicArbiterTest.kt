@@ -26,7 +26,7 @@ class MicArbiterTest {
     @Test fun anOldDictationsLateEndDoesNotFreeANewOne() {
         val first = MicArbiter.beginDictation()
         MicArbiter.beginDictation()
-        MicArbiter.endDictation(first) // the old recorder finished closing on its thread
+        MicArbiter.endDictation(first)
         assertTrue(MicArbiter.dictating)
         assertFalse(MicArbiter.acquire { })
     }
@@ -47,7 +47,7 @@ class MicArbiterTest {
         val newer = MicArbiter.beginDictation()
         MicArbiter.endDictation(newer)
         MicArbiter.endDictation(newer)
-        MicArbiter.endDictation(newer + 1) // never issued
+        MicArbiter.endDictation(newer + 1)
         assertTrue(MicArbiter.dictating)
         assertFalse(MicArbiter.acquire { })
         MicArbiter.endDictation(olderClosing)

@@ -1,6 +1,3 @@
-// ST continuation, display regex, injection ordering and world-info integration follow
-// SillyTavern public/script.js, scripts/constants.js and scripts/world-info.js
-// at 7e8663cd9c184a550b37238218bdd32c6efc68e9 (1.19.0, AGPL-3.0).
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -163,13 +160,8 @@ part 'engine_deepseek_import.dart';
 part 'slash/st_name_matching.dart';
 part 'slash/st_message_bias.dart';
 
-/// App convenience factory. [directory] is the actual tavern data directory,
-/// normally `<app support>/tavern`. No extra path component is appended.
 Future<Tavern> openTavern(String directory) => TavernEngine.openDirectory(Directory(directory));
 
-/// Validates and restores a backup into a closed tavern directory. Open a new
-/// engine after success. Invalid archives/versions never replace the target.
-/// Like ordinary opening, the root must have one owner across processes.
 Future<TavernBackupInfo> restoreTavernDirectory(String archivePath, String directory) async {
   final root = Directory(directory);
   final identity = await _directoryIdentity(root);
@@ -193,20 +185,15 @@ Future<TavernBackupInfo> restoreTavernDirectory(String archivePath, String direc
   }
 }
 
-// Same-isolate ownership also prevents a page from reopening a root while a
-// restore is between its two directory renames. It is not an OS file lock.
 final _ownedTavernRoots = <String>{};
 
 bool _reserveTavernRoot(String identity) {
-  // Canonical directory URIs end in '/', so these checks include a directory
-  // boundary. Replacing an ancestor would move a live descendant database.
   if (_ownedTavernRoots.any((owned) => identity.startsWith(owned) || owned.startsWith(identity))) return false;
   return _ownedTavernRoots.add(identity);
 }
 
 Future<String> _directoryIdentity(Directory directory) => backup_io.tavernDirectoryIdentity(directory);
 
-/// A recording of the actual assembly, never a second macro evaluation.
 class TavernInspection {
   const TavernInspection({
     required this.prompt,
@@ -238,8 +225,6 @@ class TavernInspection {
   });
 }
 
-/// Owns the character files, chat database, settings, and active generations.
-/// Only one engine should open a given app-support directory at a time.
 class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLifecycle {
   TavernEngine._(
     this.directory,
@@ -309,8 +294,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     rollRandom: rollRandom,
   );
 
-  /// Opens an explicit tavern root. Unlike [open], this does not append
-  /// `tavern`; the caller chooses the complete data-directory path.
   static Future<TavernEngine> openDirectory(
     Directory directory, {
     TavernModelConfig? config,
@@ -341,8 +324,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     }
   }
 
-  // The caller already owns this canonical root. Simulations retain that
-  // reservation through close and directory removal, without reopening a gap.
   static Future<TavernEngine> _openReservedDirectory(
     Directory directory,
     String identity, {
@@ -442,7 +423,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   final int Function(int max) _rollRandom;
   final RegexWorker _regexWorker;
   final RegexLibrary _regexLibrary;
-  // WI cannot queue behind obsolete 120ms display requests.
   final _keywordWorker = RegexWorker();
   late final _worldInfoEngine = WorldInfoEngine(worker: _keywordWorker);
   late final _chatCodec = ChatJsonlCodec(clock: _clock);
@@ -473,9 +453,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     _clearSPresetEntryDecisions(chatId);
   }
 
-  // The App routes SPreset evaluation to a chat's canvas. END/STOP clears
-  // that canvas's current decisions, not another chat or pending evaluations.
-  // Helper's private js_generation_ended event does not use this method.
   void _clearSPresetEntryDecisions(String chatId) => _spresetEntryGenerations.remove(chatId);
 
   void _clearAllSPresetEntryDecisions() => _spresetEntryGenerations.clear();
@@ -500,8 +477,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   final _authoringRuns = <String, _AuthoringRunRecord>{};
   final _authoringPreviewCancellations = <ModelCancellation>{};
   final _inspections = <String, TavernInspection>{};
-  // A null entry is a tombstone: never fall back to an older disk snapshot
-  // after deleting the context of a more recent in-memory attempt.
   final _latestInspections = <String, TavernTurnInspection?>{};
   final _liveVariables = <String, ({String? leaf, Map<String, Object?> values})>{};
   final _books = <String, Map<String, Object?>>{};
@@ -524,7 +499,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   static const _chatPreviewCapacity = 4 * 1024 * 1024;
   Future<void> _libraryQueue = Future.value();
 
-  /// DeepSeek imports, one after another (engine_deepseek_import.dart).
   Future<void> _deepSeekImports = Future.value();
   Future<void> _personaQueue = Future.value();
   final _presetQueue = TavernPresetWriteQueue();
@@ -769,16 +743,12 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     required String expectedPreviewId,
   }) => _exportGameplayPackFromDraft(request, expectedPreviewId);
 
-  // Acquire this queue before chat barriers for bind/delete. Taking them in
-  // the reverse order could leave a binder waiting behind a deletion that is
-  // itself waiting for the binder's chat barrier.
   Future<T> _personaOperation<T>(Future<T> Function() action) {
     final result = _personaQueue.then((_) => action());
     _personaQueue = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
 
-  // Preset operations take this queue before any chat mutation barrier.
   Future<T> _presetOperation<T>(FutureOr<T> Function() action) => _presetQueue.run(action);
 
   Future<List<StoredCharacterSummary>> _characters() {
@@ -805,8 +775,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   void _cacheCharacterRecord(String id, StoredCharacter stored) =>
       _cacheCharacterDetail(id, Future.value(_detailCopy(stored)));
 
-  /// [record] as the detail cache keeps it: runtime display, prompts and asset
-  /// path checks only need JSON plus asset/PNG presence, never binary payloads.
   static StoredCharacter _detailCopy(StoredCharacter record) {
     final card = record.card;
     return StoredCharacter(
@@ -849,7 +817,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     final previous = _chatPreviews.remove(chatId);
     if (previous != null) _chatPreviewUnits -= previous.raw.length + previous.plain.length;
     if (raw == null) return null;
-    // Compare what SQLite just returned, including edits made by another connection.
     final plain = previous != null && previous.raw == raw ? previous.plain : _plainText(raw);
     final units = raw.length + plain.length;
     if (units <= _chatPreviewCapacity) {
@@ -935,8 +902,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   @override
   Future<TavernCharacter> updateCharacterFields(String characterId, Map<String, Object?> fields) => _operation(() {
     if (_deletingCharacters.contains(characterId)) throw StateError('Character deletion is running.');
-    // Only strings and string lists are accepted by the library. Snapshot the
-    // lists now, before this edit waits behind another library operation.
     final patch = <String, Object?>{
       for (final entry in fields.entries)
         entry.key: entry.value is List<Object?> ? List<Object?>.of(entry.value! as List<Object?>) : entry.value,
@@ -1034,8 +999,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           kinds: const {'regex'},
           deferResourceErrors: true,
         );
-        // All mutable runtime inputs above were captured before the file read.
-        // This query never owns a turn and never publishes its computed state.
         final record = await _record(characterId);
         if (record == null) {
           throw const TavernImportError('角色不存在。');
@@ -1152,8 +1115,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
             assistantMessageCount: eligible.where((node) => node.message.role == TavernRole.character).length,
             greetingIndex: state['greetingIndex'] is int ? state['greetingIndex'] as int : null,
             userIconName: settings['userIconName'] as String?,
-            // Evaluate normal effects on copies, then discard them. No complete
-            // prompt was assembled, so contextAtCapacity deliberately stays null.
             availablePromptSections: _availableWorldSections(preset, 'normal'),
             postProcessContent: (entry, content, depth) => environment.regex.apply(
               content,
@@ -1179,8 +1140,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   Future<TavernCharacter> importCard(Uint8List bytes, {String? fileName}) =>
       _operation(() => _importCard(bytes, fileName: fileName));
 
-  /// [importCard] for an operation already admitted: one that began before a
-  /// backup closed admission still takes its cards in.
   Future<TavernCharacter> _importCard(Uint8List bytes, {String? fileName}) => _libraryOperation(() async {
     var diagnostics = <TavernRegexDiagnostic>[];
     final stored = await _library.importCard(
@@ -1312,7 +1271,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   @override
   Future<void> bindPersona(String chatId, String? personaId) => _operation(
     () => _personaOperation(() async {
-      // Reject a missing profile before disturbing an otherwise valid turn.
       if (personaId != null && _personas.get(personaId) == null) throw StateError('Unknown persona: $personaId');
       if (_store.chat(chatId).personaId == personaId) return;
       await _withMutation(chatId, () => _personas.bindChat(_store, chatId, personaId));
@@ -1333,9 +1291,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
             affected.add(chat.id);
           }
         }
-        // Hold every affected chat gate until both profile and bindings have
-        // been updated. The active turn may still use this profile even when
-        // its chat has inherited a different default since that turn began.
         await _withMutations(affected, () async {
           await _personas.delete(personaId, chats: _store);
         });
@@ -1366,7 +1321,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           ? await _prepareGameplayRuntime(this, gameplayAdmission, hostData: record.card.data, settings: settings)
           : null;
       if (gameplayAdmission.hasActivePacks) {
-        // The pack source read adds an await after the original settings gate.
         if (_deletingCharacters.contains(characterId)) {
           throw StateError('Character deletion is running.');
         }
@@ -1448,8 +1402,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           return id;
         });
       } catch (createError, createStackTrace) {
-        // SQL is rolled back, but preparation follows ST/T8 global-variable
-        // semantics: preserve and save effects that happened before the error.
         try {
           if (_globalVariables.changedSince(beforeGlobals)) {
             await _saveDocument();
@@ -1572,8 +1524,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     final capturedFiles = List<TavernChatFile>.of(files);
     final mapping = Map<String, String>.of(lorebookIds);
     final profile = _TurnProfile.start();
-    // Reserve the original library queue before decode can yield, preserving
-    // call order even when a later small batch prepares faster than this one.
     return _libraryOperation(() async {
       profile?.mark('queue');
       final documents = await ChatJsonlCodec.decodeFiles(capturedFiles);
@@ -1867,8 +1817,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     final fixedName = spresetSanitizedPresetName(spresetFixedPresetName(importedRaw));
     final diagnostics = await inspectRegexScripts(_map(importedRaw['extensions'])['regex_scripts'], _regexWorker);
     return _presetOperation(() async {
-      // Name resolution and publication share the preset mutation queue.
-      // Regex inspection above may await while another import claims the name.
       final conflict =
           fixedName.isNotEmpty &&
           _store.listPresets().any((preset) => _slashNamesEqualIgnoreCaseAndAccents(preset.name, fixedName));
@@ -1996,7 +1944,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         !after.containsKey(key) &&
         (extensions == null || extensions is Map<String, Object?>) &&
         (namespace == null || namespace is Map<String, Object?>)) {
-      // A full working replacement can omit the library-owned carrier and delete its editable siblings.
       next['extensions'] = {
         ..._readMap(extensions),
         'dshgo': {...after, key: before[key]},
@@ -2085,7 +2032,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     return _presetOperation(() {
       final original = _requirePreset(presetId);
       final raw = original.raw;
-      // The execution view includes inherited ST prompts even if the raw document omits them.
       if (captured.isNotEmpty) {
         final prompts = ChatPreset(raw).executionSettings['prompts']! as List<Object?>;
         final known = {for (final prompt in prompts.whereType<Map<String, Object?>>()) prompt['identifier']};
@@ -2181,7 +2127,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   @override
   Future<void> updateDefaultPresetNumbers(Map<String, num> fields) => _operation(() =>
       _presetQueue.updateNumbers(fields, (changes) {
-        // A user or script may have a working preset that differs from the selected library record.
         final current = _effectiveReadSettings()['preset'];
         final base = current is Map<String, Object?> && current.isNotEmpty ? current : ChatPreset.stDefault().raw;
         return _setSettingsCaptured({'preset': changes}, globalPresetBase: base);
@@ -2263,9 +2208,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     _authoringConfigVersion = Object();
   }
 
-  /// Settings are JSON data. Per-chat documents overlay global settings.
-  /// Unknown fields survive updates and reopening. Model credentials are never
-  /// read from this document; use [configure] and its key callback.
   Map<String, Object?> settings({String? chatId}) {
     _ensureOpen();
     return _effectiveSettings(chatId == null ? null : _store.chat(chatId));
@@ -2306,7 +2248,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     if (!patch.containsKey('preset')) return result;
     final value = patch['preset'];
     if (value is Map<String, Object?> && !replacePreset) {
-      // An inherited global/default record is never the chat scope's base.
       final selected = scopePresetId == null ? null : _store.preset(scopePresetId);
       final raw = _merge(presetBase ?? selected?.raw ?? _map(previous['preset']), value);
       if (selected?.envelope != null) _guardPresetCarrier(selected!.raw, raw, inheritMissing: presetBase != null);
@@ -2361,8 +2302,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
             presetBase: globalPresetBase,
             replacePreset: replacePreset,
           );
-          // This legacy mixed API has no transaction spanning a file and SQL.
-          // Keep its established in-memory/file behavior, then commit selection.
           _document['settings'] = settings;
           _adoptPresetWorking(_preparePresetSettingsAdoption(patch));
           _notifyPresetWorking();
@@ -2418,13 +2357,9 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         );
       }
     } catch (error, stack) {
-      // Global legacy settings can already be effective in memory even when
-      // their file or subsequent preset SQL fails. Honor that actual switch,
-      // while preserving the caller's original storage failure.
       try {
         await _directors.settingsChanged(chatId);
       } catch (_) {
-        // A second cleanup failure must not replace the original exception.
       }
       Error.throwWithStackTrace(error, stack);
     }
@@ -2440,7 +2375,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     });
   });
 
-  /// Reads the most recent real request. This has no variable/random effects.
   TavernInspection? inspect(String chatId) {
     _ensureOpen();
     return _inspections[chatId];
@@ -2504,8 +2438,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         profile,
       );
       profile?.mark('read_view');
-      // Advance before replacing pending work, so an already active job also
-      // becomes stale at its next rule/await boundary.
       final previous = queue.pending;
       if (previous != null) {
         previous.profile?.mark('queued');
@@ -2591,8 +2523,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   }
 
   Future<TavernDisplayResult> _display(_DisplayJob job, bool Function() current) async {
-    // Fixed ST messageFormatting first reclassifies hidden/comment messages
-    // as displayable; only is_system with its actual system speaker bypasses.
     if (job.isSystem) return TavernDisplayResult(text: job.text);
     final view = _displayView(job.chatId);
     final chat = view.chat;
@@ -2694,12 +2624,8 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       if (resourceConflict || resourceFailure != null) {
         return true;
       }
-      // Rule-level display catches must not swallow an actual store error.
-      // Keep the original worker Future owned until it has really drained.
       final checkStarted = job.profile?.now;
       try {
-        // Read the stamp before the facts: a concurrent commit may cause an
-        // extra miss, but cannot label an older result with a newer stamp.
         final stamp = _store.readGameplayBindingStamp();
         if (stamp != null && stamp == resourceStamp) return false;
         final factsStarted = job.profile?.now;
@@ -2813,8 +2739,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     _store.updateChat(chatId, metadata: _latestInspectionMetadata(_store.chat(chatId).metadata, value));
   }
 
-  // The caller owns the transaction, so node evidence and the latest pointer
-  // become visible together. Always merge with the current stored JSON.
   void _writeInspection(TavernTurnInspection value) {
     final nodeId = value.nodeId;
     if (nodeId != null) {
@@ -2829,7 +2753,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     try {
       _setInspection(turn, turn.inspection.copyWith(prompt: assembly, status: TavernInspectionStatus.ready));
     } on FormatException {
-      // An internal recording error is not a malformed character card.
       throw StateError('Invalid assembled inspection data.');
     } finally {
       turn.profile?.record('inspection_capture', started!);
@@ -2872,8 +2795,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           try {
             issues = _presetCodec.validate(raw, envelope: envelope).issues;
           } on TavernPresetImportError catch (error) {
-            // Legacy permissive settings can contain values rejected by the
-            // modern importer. Inspection must not normalize their live data.
             issues = error.issues;
           }
           final diagnostics = await inspectRegexScripts(_map(raw['extensions'])['regex_scripts'], _regexWorker);
@@ -3191,7 +3112,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         actualRaw = raw!;
         sourceName = stWorldName ?? _bookSourceNames[id];
         report = importReport ?? _bookImportReports[id];
-        // Final envelope selection happens at the real file queue position.
         document = sourceName == null && report == null && preservedEnvelope == null
             ? actualRaw
             : {
@@ -3234,7 +3154,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         } finally {
           onRenamed?.call();
         }
-        // fail() preserves the return and completes this marker on callback errors.
         owner.adopted(ticket);
         return owner.publish(ticket);
       } catch (error, stack) {
@@ -3318,16 +3237,12 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     if (await file.exists()) {
       remove = true;
     } else {
-      // exists can hide lookup errors. Preserve its link-following and
-      // known non-file behavior, but do not acknowledge uncertain absence.
       final type = await FileSystemEntity.type(file.path, followLinks: true);
       if (type == FileSystemEntityType.file ||
           type == FileSystemEntityType.pipe ||
           type == FileSystemEntityType.unixDomainSock) {
         remove = true;
       } else if (type == FileSystemEntityType.notFound) {
-        // Linux delete can fold a lookup error into ENOENT. A read-only
-        // open preserves that error without reading or creating the book.
         RandomAccessFile? probe;
         try {
           probe = await file.open(mode: FileMode.read);
@@ -3338,7 +3253,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           }
         }
         if (probe != null) {
-          // Neither close nor delete errors authorize the cache cleanup.
           await probe.close();
           remove = true;
         }
@@ -3377,9 +3291,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     }
   }
 
-  /// A global binding applies to all chats; a chat binding overrides that
-  /// source's global list. Character-specific bindings may be set globally via
-  /// settings.characterLorebooks[characterId]. Card-embedded books always join.
   @override
   Future<void> bindLorebooks(
     List<String> ids, {
@@ -3430,9 +3341,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     }, chatId: chatId);
   }
 
-  /// ST character filters use the avatar filename and independent tag-map ids,
-  /// not a card's display name, library id, or descriptive tags. Importers/UI
-  /// can supply that identity explicitly; absent tag-map data remains null.
   Future<void> setCharacterIdentity(String characterId, {required String avatarFilename, List<String>? tagIds}) =>
       setSettings({
         'characterIdentities': {
@@ -3443,8 +3351,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   Map<String, Object?> _effectiveSettings([StoredChat? chat, Map<String, Object?>? metadata]) =>
       _copy(_effectiveReadSettings(chat, metadata));
 
-  // Internal read projection. Only merged containers are new; source payloads
-  // stay owned by their revision, while the public settings() result is copied.
   Map<String, Object?> _effectiveReadSettings([StoredChat? chat, Map<String, Object?>? metadata]) {
     final global = _readMap(_document['settings']);
     var result = Map<String, Object?>.of(global);
@@ -3456,8 +3362,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       );
       result = _mergeReadMaps(result, chat.settings);
     }
-    // A selected preset is one complete preset, not a field-by-field mixture
-    // with whichever global preset happened to be selected previously.
     final selection = _resolvePreset(chat);
     if (selection.preset != null) {
       result['preset'] = selection.preset!.raw;
@@ -3476,10 +3380,7 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         working: _presetWorkingSlots.isEmpty ? null : _currentPresetData(chat?.id, capturedChat: chat).working,
       );
     }
-    // Project only after every global/source/chat merge. A read->set roundtrip
-    // cannot duplicate the collection or replace it with a supplied snapshot.
     result.remove('managedRegexScripts');
-    // Imported/legacy chat settings must not grant or revoke the App opt-in.
     if (global.containsKey('spresetLogUploadEnabled')) {
       result['spresetLogUploadEnabled'] = global['spresetLogUploadEnabled'];
     } else {
@@ -3493,8 +3394,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   Future<Map<String, Object?>?> _readBook(String id) => _bookOperation(() => _readBookNow(id));
 
   Future<({Map<String, Object?> raw, String? stWorldName})?> _readBookSnapshot(String id) => _bookOperation(() async {
-    // Bound standalone books share the directory's admission rules. Keep raw
-    // reads separate so an unreadable entries field can still be repaired.
     if (_scripts.scriptResources.directory.standalone[id]?.readable == false) return null;
     final raw = await _readBookNow(id);
     if (raw == null || _scripts._bookDirectoryEntriesFailure(raw) != null) return null;
@@ -3547,8 +3446,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         await _commitSettingsDocument(document);
         return;
       }
-      // Claim only still-uncommitted native intent at this real queue position.
-      // An earlier flush may already have saved the same prefix.
       if (!_globalVariables.hasThrough(through)) {
         onGlobalsAdopted?.call();
         return;
@@ -3574,9 +3471,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     _globalVariables.commit(runtime, through);
   }
 
-  // Every writer of settings.json encodes while owning the same file queue.
-  // A native settings-only save must not carry globals captured before an
-  // earlier bridge variable write has committed.
   Future<T> _settingsDocument<T>(Future<T> Function(Map<String, Object?> document) action) {
     final result = _fileQueue.then((_) => action(_copy(_document)));
     _fileQueue = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
@@ -3611,9 +3505,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     final ids = chatIds.toSet();
     final previous = [for (final id in ids) _mutations[id] ?? Future<void>.value()];
     final released = Completer<void>();
-    // Register every gate before awaiting any turn, including when one persona
-    // deletion affects several chats. Later overlapping mutations wait behind
-    // this same gate; none can enter while another affected chat is draining.
     for (final id in ids) {
       _mutations[id] = released.future;
       _scripts.cancelChat(id);
@@ -3643,8 +3534,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       } finally {
         for (final id in ids) {
           if (identical(_mutations[id], released.future)) {
-            // remove returns this same gate Future; complete it below. Waiting
-            // for it here would deadlock the mutation's own finally block.
             unawaited(_mutations.remove(id));
           }
         }
@@ -3666,7 +3555,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         swipeId = index ?? target.siblingIndex;
         previous = parent == null ? _store.chat(chatId).selectedRootId : _store.node(chatId, parent).selectedChildId;
         final sibling = _store.selectSiblingForEvent(chatId, nodeId, swipeId);
-        // A swipe may restore a deeper leaf. Validate the selected sibling itself.
         selected = index == null ? nodeId : _store.node(chatId, sibling).message.nodeId;
         _restoreVariables(chatId);
       });
@@ -3849,10 +3737,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     final beforeTimers = previous['timedWorldInfo'];
     final afterTimers = comparable['timedWorldInfo'];
     if (beforeTimers is Map<String, Object?> && afterTimers is Map<String, Object?>) {
-      // Evaluation materializes these two containers even without any effect.
-      // Ignore only newly added empty maps when deciding whether the old leaf
-      // needs a write. Existing nulls, arrays, entries and unknown fields keep
-      // their exact meaning; actual writes still use the complete new state.
       for (final key in const ['sticky', 'cooldown']) {
         final value = afterTimers[key];
         if (!beforeTimers.containsKey(key) && value is Map<String, Object?> && value.isEmpty) {
@@ -3878,9 +3762,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
               capturePortableState: (child, physicalState) {
                 final override = _map(child.extra['dshgo'])['tavernState'];
                 final state = _copy(override is Map<String, Object?> ? override : physicalState);
-                // Resolve the child's own old source before any edge or current
-                // metadata changes. This callback never reads a hidden node via a
-                // visibility-filtered API, and never writes or evaluates macros.
                 return _withStateHash(chat, state);
               },
             );
@@ -3946,9 +3827,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   Future<List<TavernMessage>> searchChat(String chatId, String query, {int limit = 50}) => _operation(() {
     final activeId = _turns[chatId]?.reply?.nodeId;
     if (activeId == null || limit <= 0) return _store.searchChat(chatId, query, limit: limit);
-    // Before the first body checkpoint, a continuation still has its old
-    // committed text/report and no shadow marker. Do not expose that active
-    // reply as finalized. One extra result keeps the requested visible limit.
     return _store
         .searchChat(chatId, query, limit: limit + 1)
         .where((message) => message.nodeId != activeId)
@@ -3979,13 +3857,10 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     return _stateFromNode(chatId, _store.node(chatId, nodeId));
   }
 
-  // Only full store.node snapshots belong here, never display/prompt views.
   Map<String, Object?> _stateFromNode(String chatId, StoredNode node, {StoredChat? chat}) {
     final own = node.extra['dshgo'];
     final override = own is Map<String, Object?> ? own['tavernState'] : null;
     final state = override is Map<String, Object?> ? _copy(override) : _store.nodeState(chatId, node.message.nodeId);
-    // Older snapshots predate the explicit cache marker. Resolve their own
-    // source header before a selection can replace the chat's current cache.
     if (!state.containsKey('stChatIdHash')) {
       _withStateHash(chat ?? _store.chat(chatId), state);
     }
@@ -4126,7 +4001,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       groupNotMuted: groupView?.enabledNames ?? names?.enabledNames,
       messageVariables: state['messageVariables'],
       messageVariablesExists: state.containsKey('messageVariables'),
-      // Narrator preparation never runs the user-input regex pipeline.
       packRegex: narrator
           ? const []
           : _resolveGameplayResources(
@@ -4139,18 +4013,10 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     final beforeGlobals = _globalVariables.revision;
     late final String expanded;
     try {
-      // Adapted from SillyTavern (AGPL-3.0), commit
-      // 7e8663cd9c184a550b37238218bdd32c6efc68e9:
-      // public/script.js::sendMessageAsUser and
-      // public/scripts/slash-commands.js::sendNarratorMessage.
-      // sendMessageAsUser applies USER_INPUT before substitution.
-      // sendNarratorMessage instead substitutes text.trim(), without regex 3.
       expanded = narrator
           ? environment.expand(trimJsWhitespace(text), const {})
           : _preparePromptUser(environment, text);
     } catch (prepareError, prepareStackTrace) {
-      // Local state is detached, but preparation uses ST/T11's real globals.
-      // Preserve both failures when those effects cannot be saved either.
       try {
         if (_globalVariables.changedSince(beforeGlobals)) {
           await _saveDocument();
@@ -4169,9 +4035,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       }
       Error.throwWithStackTrace(prepareError, prepareStackTrace);
     }
-    // Save preparation effects before SQL: a failed write must not append a
-    // manual message. Later SQL failure rolls back local state and the tree,
-    // while already saved global preparation effects remain committed.
     if (_globalVariables.changedSince(beforeGlobals)) {
       await _saveDocument();
     }
@@ -4248,8 +4111,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
             unawaited(controller.close());
             return;
           }
-          // Registration and the complete snapshot are one synchronous
-          // operation: no delta can slip between them or appear twice.
           observed = turn;
           turn.observers.add(controller);
           controller.add(
@@ -4394,8 +4255,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         }
       },
       onCancel: () {
-        // Leaving a page releases its observer, not the generation. A later
-        // resumeTurn reads the current buffers without retaining old deltas.
         turn?.observers.remove(controller);
       },
     );
@@ -4422,10 +4281,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       }
       await Future<void>.delayed(Duration.zero);
       turn.cancellation.check();
-      // Preparation handlers may write locals or message variables. Capture
-      // their committed state after their direct writes have drained. An
-      // explicit regenerate/continue target still owns its source branch,
-      // even while a different branch is selected in the chat.
       if (turn.toolOwner != null) {
         beforeGlobals = _sealOrdinaryToolPreparation(this, turn);
         final policyAt = turn.profile?.now;
@@ -4445,8 +4300,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         turn.originalVariables = _runtimeCopy(_liveVariables[chatId]?.values ?? turn.chat.variables);
         turn.nativePreparationStarted = true;
       }
-      // Cancellation releases the turn, not its actual local file work.
-      // Keep the original read owned until every character file has drained.
       final resourcesAt = turn.profile?.now;
       if (turn.groupView == null) {
         final group = _store.groupChat(chatId);
@@ -4478,9 +4331,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       if (turn.kind == _TurnKind.regenerate) parent = target!.message.parentId;
       if (turn.kind == _TurnKind.continueReply) parent = target!.message.nodeId;
       _setInspection(turn, turn.inspection.copyWith(contextNodeId: parent, clearContextNodeId: parent == null));
-      // A successful impersonation may update the terminal state of an empty
-      // chat without adding a node. Only a turn starting at that empty current
-      // end may resume it; an empty regenerate prefix has no such snapshot.
       var state = turn.groupView != null && parent == null
           ? _stateAt(chatId, null)
           : parent == null && turn.chat.currentLeafId == null && turn.kind != _TurnKind.regenerate
@@ -4605,9 +4455,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
                 .length;
       turn.directorPrepared = _directors.prepare(turn, hostData, parent);
       _prepareCardEventTurn(this, turn, hostData);
-      // An inactive target can rewrite remembered edges outside the old active
-      // path. Preserve only edges activation can change, including a null
-      // selection with still-stored, unselected children below it.
       if (historyWindow != null) {
         final links = historyWindow.path;
         for (var index = 0; index < links.length; index++) {
@@ -4673,9 +4520,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         eligibleMessageCount++;
       }
       final prepared = prepareCharacterFields(data, persona: environment.persona, expand: environment.baseExpand);
-      // ST expands chat[0].mes after eager card fields, before WI and before
-      // filtering hidden/system messages. Keep the same per-turn history for
-      // later macros; commit text changes with the ready reply below.
       final first = historyWindow?.first ?? history.firstOrNull;
       final expandedFirst = _expandPromptFirst(history, first, environment);
       if (expandedFirst != null && turn.kind != _TurnKind.impersonate) {
@@ -4701,7 +4545,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       await Future<void>.delayed(Duration.zero);
       turn.cancellation.check();
       _requireOrdinaryOwnership(this, turn, StoredToolPhase.native);
-      // Own the complete walk, and stop before admitting its next book read.
       final books = await turn.cancellation.wait(
         _trackOperation(
           _loadBooks(
@@ -4731,9 +4574,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           if (directorBooks.any((book) => !(_plainBookViews[book] ?? _plainPromptData(book.raw)))) {
             final complete = await _completePromptHistory(this, turn, parent);
             historyWindow.bodyNodes += complete.length;
-            // The macro context owns this live list. Earlier admitted fields
-            // only used pure names; do not replay them or the independent
-            // promptHistory list when a loaded book needs complete history.
             history
               ..clear()
               ..addAll(complete);
@@ -4935,7 +4775,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         cancellation: turn.cancellation,
       );
       turn.profile?.mark('reply');
-      // Let the event queue run before registering the first model request.
       await Future<void>.delayed(Duration.zero);
       turn.cancellation.check();
       if (turn.toolOwner == null) {
@@ -4969,7 +4808,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       }
       _groups.actorCommitted(turn);
       turn.profile?.mark('settlement');
-      // Storage is already adopted; cancellation here remains post-commit.
       await Future<void>.delayed(Duration.zero);
       await _scripts.afterMessage(turn);
       turn.emit(
@@ -4988,8 +4826,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     } catch (error) {
       turn.profile?.mark('failed');
       if (turn.modelCommitted) {
-        // A hook or late anchor problem cannot re-enter model settlement or
-        // roll back a body that has already been committed.
         turn.hookIssues.add(
           TavernScriptIssue(
             code: 'hookFailure',
@@ -5032,8 +4868,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           detail = 'writeback_failed (${writeError.runtimeType})';
           inspection = inspection.copyWith(failure: failure, detail: detail);
         }
-        // Resolve the asynchronous file result before publishing one SQL
-        // terminal snapshot. A file failure must not prevent an empty rollback.
         try {
           if (_globalVariables.changedSince(beforeGlobals)) {
             await _saveDocument();
@@ -5055,13 +4889,8 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
             _rollbackEmpty(turn, inspection, stateSettlement: stateSettlement, storySettlement: storySettlement);
             if (turn.kind == _TurnKind.continueReply) partial = turn.originalTarget?.message;
           }
-          // Terminal storage has added the state/story/event failure traces.
-          // Keep that published snapshot instead of replacing it below with
-          // the pre-storage inspection captured by this catch block.
           inspection = turn.inspection;
         } catch (storageError) {
-          // Do not return partial=null after a failed rollback: that would invite
-          // the UI to reinsert a user line that might still be in the database.
           failure = TavernFailure.server;
           detail = 'turn_storage_failure (${storageError.runtimeType})';
           partial = turn.lastCommitted;
@@ -5069,7 +4898,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
             try {
               partial = _store.message(chatId, turn.newUserId!);
             } catch (_) {
-              /* Original failure is retained. */
             }
           }
           inspection = inspection.copyWith(
@@ -5094,8 +4922,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           }),
         );
       }
-      // The capture remains in _operations until its real library read ends.
-      // Its I/O must not delay the cancelled turn's terminal stream or done.
       unawaited(turn.toolPolicyCapture?.drainStarted());
       if (!turn.modelDrained.isCompleted) {
         turn.modelDrained.complete();
@@ -5103,8 +4929,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       turn.finished = true;
       if (identical(_turns[chatId], turn)) _turns.remove(chatId);
       if (!turn.done.isCompleted) turn.done.complete();
-      // A paused consumer can delay stream.close forever. It must not hold the
-      // database, a mutation, or engine.close hostage.
       for (final observer in turn.observers) {
         unawaited(observer.close());
       }
@@ -5370,8 +5194,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     } finally {
       requestContext?.closeObservations();
       turn.flushTimer?.cancel();
-      // The transport owns its HTTP client. Cancelling an async* subscription
-      // can itself wait for I/O, so no tree mutation depends on this Future.
       subscription?.cancel().ignore();
       if (streamingWrites) _store.endStreamingWrites();
     }
@@ -5381,8 +5203,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     final environment = turn.environment;
     if (turn.writeBackAttempted || !turn.hasOutput || turn.reply == null || environment == null) return;
     final started = turn.profile?.now;
-    // A finish, stop, failed transport and late onDone may converge here. Mark
-    // before evaluating user scripts, including scripts that later throw.
     turn.writeBackAttempted = true;
     final local = _runtimeCopy(environment.local);
     final global = _globalVariables.checkpoint();
@@ -5424,8 +5244,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         ..clear()
         ..addAll(history);
       environment.chatIdHash = hash;
-      // Buffers are still the complete raw response. The preparation-stage
-      // effects present in the saved snapshots above are intentionally kept.
       rethrow;
     } finally {
       turn.profile?.record('writeback_regex', started!);
@@ -5452,9 +5270,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     }
   }
 
-  // Ordinary completion/cancellation writes the inspection and indexes the
-  // final body once, in the same FULL transaction as usage and runtime state.
-  // A failed transaction can be retried by the terminal failure path.
   void _commitTurn(
     _Turn turn,
     TavernTurnInspection inspection, {
@@ -5508,8 +5323,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
   TavernMessage _buffered(_Turn turn, {bool includeUsage = true}) {
     final reply = turn.reply!;
     if (turn.modelCommitted && includeUsage && turn.kind != _TurnKind.impersonate) {
-      // A logical turn can still await RECEIVED after model SQL has drained.
-      // Resume must show a handler's committed edit, not the old model buffer.
       return _store.message(turn.chat.id, reply.nodeId);
     }
     final reasoning = turn.reasoning!.toString();
@@ -5530,8 +5343,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     );
   }
 
-  /// The batch tail follows script writes. It owns only this new story
-  /// settlement, never the prior actor's body/usage or stale inspection buffer.
   void _commitGroupStory(_Turn turn, _StorySettlement settlement) {
     final nodeId = turn.reply!.nodeId;
     final chat = _store.chat(turn.chat.id);
@@ -5589,9 +5400,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       return;
     }
     if (!turn.nativePreparationStarted) {
-      // No native message, selection, local state or runtime was prepared.
-      // Preserve successful handler writes and merge only this failure record
-      // into the current stored metadata.
       _store.transaction(() => _writeLatestInspection(turn.chat.id, failed));
       _setInspection(turn, failed);
       return;
@@ -5639,16 +5447,12 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       if (turn.firstMessageCommitted && first != null && first.message.nodeId != turn.newUserId) {
         _store.updateMessage(turn.chat.id, first.message.nodeId, text: first.message.text);
       }
-      // Restore deepest choices first, then the old active leaf. Selecting a
-      // child only rewrites its ancestors, never its remembered descendants.
       for (final selection in turn.previousSelections.reversed) {
         _store.selectNode(turn.chat.id, selection.$2 ?? selection.$1, restoreDescendants: selection.$2 != null);
       }
       if (turn.chat.currentLeafId != null) {
         _store.selectNode(turn.chat.id, turn.chat.currentLeafId!, restoreDescendants: false);
       } else {
-        // Deleting a temporary root can select a surviving sibling. An old
-        // empty path is an explicit selection too, even with roots retained.
         _store.clearSelection(turn.chat.id);
       }
       _store.updateChat(turn.chat.id, variables: turn.chat.variables);
@@ -5684,9 +5488,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       pumping = true;
       try {
         while (dirty && !ended && !_closing && !_closed) {
-          // A watcher can rebuild derived character indexes. Reads that
-          // already started belong to the backup's admitted operations;
-          // later reads wait outside that set, avoiding a backup/self wait.
           final captureDone = _backupCaptureDone;
           if (captureDone != null) {
             await captureDone.future;
@@ -5695,8 +5496,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           dirty = false;
           try {
             final value = await _trackOperation(Future<T>.sync(snapshot));
-            // A change during the first asynchronous file load must not be
-            // lost, nor should it publish a knowingly stale initial snapshot.
             if (!ended && !_closing && !_closed && !dirty) controller.add(value);
           } catch (error, stack) {
             if (!ended && !_closing && !_closed) controller.addError(error, stack);
@@ -5741,8 +5540,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         _directors.hasJobs) {
       return Future.error(const TavernModelException(TavernFailure.busy, 'backup_busy'));
     }
-    // Close admission before draining. Capture the prior operations BEFORE
-    // tracking this backup, otherwise it would wait on its own completion.
     _capturingBackup = true;
     _backupInProgress = true;
     _backupCaptureDone = Completer<void>();
@@ -5790,8 +5587,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
     }
     final probe = await TavernEngine.openDirectory(staging);
     try {
-      // Use the existing versioned loaders; never reimport opaque card bytes,
-      // recompile regex scripts, or replace recorded intake reports.
       final characters = await probe._library.list();
       for (final character in characters) {
         await probe._library.readImportReport(character.id);
@@ -5801,8 +5596,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         probe._store.preset(preset.id);
       }
       await probe.listLorebooks();
-      // Opening initialized legacy snapshots too. Rotate only after complete
-      // staged validation, so old-domain drafts cannot adopt into this restore.
       probe._store.rotateAuthoringDomain();
     } finally {
       await probe.close();
@@ -5829,7 +5622,6 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       action.cancellation.cancel();
     }
     await _directors.close();
-    // Unblock guarded work before waiting for operations that may own it.
     await Future.wait([_regexWorker.close(), _keywordWorker.close()]);
     while (_turns.isNotEmpty ||
         _groups.rounds.isNotEmpty ||
@@ -5972,8 +5764,6 @@ class _PreparationSaveFailure implements Exception {
     this.operation = 'createChat',
   });
   final String operation;
-  // Keep the original createChat error/stack fields for callers inspecting
-  // both failures; manual-message preparation uses the same carrier.
   final Object createError;
   final StackTrace createStackTrace;
   final Object saveError;
@@ -5992,9 +5782,6 @@ class _GlobalWrite {
   final Object? value;
 }
 
-/// Native macros share a live Map, while persistence records their already
-/// computed root set/remove intent. File commits adopt only their own prefix;
-/// writes made while an earlier file operation awaited I/O remain visible.
 class _NativeGlobals extends MapBase<String, Object?> {
   _NativeGlobals(Map<String, Object?> value) : _base = _runtimeCopy(value), _values = _runtimeCopy(value);
 
@@ -6002,8 +5789,6 @@ class _NativeGlobals extends MapBase<String, Object?> {
   final Map<String, Object?> _values;
   final List<_GlobalWrite> _pending = [];
   int revision = 0;
-  // Internal runtime identity is deliberately independent of public JSON CAS
-  // and journal serials: adoption can change Inf/null or settle pending intent.
   int observation = 0;
 
   @override
@@ -6011,8 +5796,6 @@ class _NativeGlobals extends MapBase<String, Object?> {
 
   @override
   void operator []=(String key, Object? value) {
-    // Same-value assignments are still intent: an earlier queued replace may
-    // change this key before this native operation reaches its own save.
     _pending.add(_GlobalWrite(++revision, key, true, _runtimeValue(value)));
     observation++;
     _values[key] = _runtimeValue(value);
@@ -6023,7 +5806,6 @@ class _NativeGlobals extends MapBase<String, Object?> {
     if (key is! String) {
       return null;
     }
-    // An absent key must likewise retain its explicit delete intent.
     _pending.add(_GlobalWrite(++revision, key, false, null));
     observation++;
     return _values.remove(key);
@@ -6069,8 +5851,6 @@ class _NativeGlobals extends MapBase<String, Object?> {
 
   ({int revision, Map<String, Object?> values}) checkpoint() => (revision: revision, values: _runtimeCopy(_values));
 
-  // Only the caller's synchronous edit/output-regex segment uses this. It
-  // cannot span an await or undo a successful file commit; serials never reset.
   void rollback(({int revision, Map<String, Object?> values}) checkpoint) {
     if (_pending.any((write) => write.revision > checkpoint.revision) ||
         _scriptRuntimeFingerprint(_values) != _scriptRuntimeFingerprint(checkpoint.values)) {
@@ -6091,7 +5871,6 @@ class _NativeGlobals extends MapBase<String, Object?> {
   }
 }
 
-// Aborting a failed response must not mark its whole turn as stopped.
 final class _ModelRequestCancellation extends ModelCancellation {
   _ModelRequestCancellation(this.parent);
 
@@ -6507,9 +6286,6 @@ class _MacroEnvironment {
   }
 }
 
-/// A turn keeps its stored-node list live as input, greeting and write-back
-/// preparation append or replace nodes. Project each unchanged node once, not
-/// the entire path on every macro call. Rollback is visible by node identity.
 class _MacroHistory extends ListBase<MacroMessage> {
   _MacroHistory(this._nodes);
   final List<StoredNode> _nodes;
@@ -6625,7 +6401,6 @@ List<PromptInjection> _finishInjections(
     }
     final before = world.authorNoteBefore.map((hit) => hit.content).join('\n');
     final after = world.authorNoteAfter.map((hit) => hit.content).join('\n');
-    // ST removes one leading/trailing newline, not arbitrary whitespace.
     final content = '$before\n${injection.fragment.content}\n$after'.replaceAll(RegExp(r'(^\n)|(\n$)'), '');
     result.add(
       PromptInjection(
@@ -6656,8 +6431,6 @@ List<PromptInjection> _finishInjections(
     );
   }
   for (final depth in world.depths) {
-    // Only explicit V3 prefill entries move to the tail. Native entries in
-    // the same depth/role group keep ST's original depth-injection ordering.
     final entries = deepseek ? depth.entries.where((hit) => !_worldPrefill(hit)).toList() : depth.entries;
     if (entries.isEmpty) continue;
     result.add(
@@ -6771,9 +6544,6 @@ PromptSource _worldSource(WorldInfoHit hit) => PromptSource(
 
 bool _systemMessage(StoredNode node) => node.message.role == TavernRole.system || node.original['is_system'] == true;
 
-// ST script.js prepares body regex oldest-first, then reasoning newest-first.
-// The latter visits the latest eligible message even when add_to_prompts=false;
-// a continuation's existing reasoning prefix remains available in that case.
 List<StoredNode> _preparePromptHistory(
   List<StoredNode> history,
   _MacroEnvironment environment, {
@@ -6909,8 +6679,6 @@ Map<String, Object?> _emptyChatState(Map<String, Object?> metadata) {
 }
 
 Map<String, Object?> _runtimeMetadata(Map<String, Object?> metadata, Map<String, Object?> state) {
-  // The source is decoded store JSON. Keep the detached compatible tree
-  // without encoding and parsing the complete source catalog again.
   final result = _jsonCompatible(metadata) as Map<String, Object?>;
   for (final key in const ['timedWorldInfo', 'decoratorState', 'greetingIndex']) {
     if (state.containsKey(key)) {
@@ -7028,9 +6796,6 @@ Map<String, Object?> _decodeObject(String text, String description) {
   return value;
 }
 
-// Variable arithmetic follows JS Number, including non-finite values. JS
-// JSON.stringify writes those as null; keep that boundary in both SQLite and
-// settings rather than letting a legal macro poison every subsequent turn.
 Object? _jsonCompatible(Object? value) {
   if (value is num && !value.isFinite) return null;
   if (value is List<Object?>) return value.map(_jsonCompatible).toList();
@@ -7059,10 +6824,6 @@ Map<String, Object?> _personaSettings(Map<String, Object?> settings, PersonaSele
   return {...settings, 'userName': persona.name, 'persona': persona.description, 'personaInPrompt': persona.inPrompt};
 }
 
-// ST public/script.js getCharacterCardFields and scripts/authors-note.js
-// loadSettings/setFloatingPrompt, fixed 1.19.0 commit cited at the file top.
-// These values are projected from the selected source, not copied into every
-// branch's mutable chat settings. Explicit local settings are merged last.
 Map<String, Object?> _chatMetadataSettings(
   Map<String, Object?> metadata,
   Map<String, Object?> lorebookIds,
@@ -7120,7 +6881,6 @@ Map<String, Object?> _effectiveCard(Map<String, Object?> raw, Map<String, Object
 }
 
 Map<String, Object?> _map(Object? value) => value is Map<String, Object?> ? _copy(value) : <String, Object?>{};
-// Borrow only engine-owned JSON on read paths. Mutations continue to use _map.
 Map<String, Object?> _readMap(Object? value) => value is Map<String, Object?> ? value : const {};
 
 final _regexViews = Expando<List<RegexScript>>('tavern regex projections');
@@ -7174,9 +6934,6 @@ Map<String, Object?> _merge(Map<String, Object?> base, Map<String, Object?> patc
 String _string(Object? value) => value is String ? value : '';
 List<String> _strings(Object? value) => value is List<Object?> ? value.whereType<String>().toList() : <String>[];
 int _integer(Object? value, int fallback) => value is num && value.isFinite ? value.toInt() : fallback;
-// An invalid in-chat depth remains non-injectable. In particular 4.5 must not
-// silently become depth 4. The -1 sentinel is rejected by PromptAssembler but
-// retains the extension's independent scan flag for world-info scanning.
 int _injectionDepth(Object? value) {
   if (value == null) return 4;
   if (value is! num || !value.isFinite || value != value.truncateToDouble() || value < 0 || value > 10000) return -1;

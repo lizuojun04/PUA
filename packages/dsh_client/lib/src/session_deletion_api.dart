@@ -1,5 +1,3 @@
-/// Permanent deletion is an optional, guarded pua Host capability.
-/// Stock/old Hosts and relay-only carriers must never fall back to archive.
 library;
 
 import 'dart:convert';
@@ -14,11 +12,6 @@ const sessionDeletionPath = '/pua/v1/sessions/delete';
 const _maxReplyBytes = 8192;
 
 extension SessionDeletionApi on DshClient {
-  /// A fresh capability read, not inferred from the release or bridge version.
-  ///
-  /// It uses the same authenticated GET transport as the rest of the bridge
-  /// API (inventory, plugin config); a missing route, a login page or another
-  /// plugin's JSON is *not* proof of support.
   Future<bool> supportsSessionDeletion({Duration timeout = const Duration(seconds: 8)}) async {
     final transport = carrier;
     if (transport is! DshHttpCarrier) return false;
@@ -31,10 +24,6 @@ extension SessionDeletionApi on DshClient {
     return response.contentType == 'application/json' && body?['version'] == 1 && body?['supported'] == true;
   }
 
-  /// Deletes exactly one confirmed session; the Host also removes the subagent
-  /// sessions that chat started. Never retries or follows redirects:
-  /// after a lost response the outcome is unknown, not safe to replay blindly.
-  /// The caller must separately hold and recheck its Host/generation authority.
   Future<void> deleteSessionPermanently(String sessionId, {Duration timeout = const Duration(seconds: 30)}) async {
     if (sessionId.isEmpty || sessionId.length > 256 || sessionId.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
       throw ArgumentError.value(sessionId, 'sessionId');

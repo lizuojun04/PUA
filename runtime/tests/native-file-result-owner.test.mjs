@@ -1,5 +1,3 @@
-// Real native HTTP/WS and selected-file callbacks, isolated so Node's default
-// unhandled-rejection handling is observable. The Loader context is a fixture.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -148,7 +146,6 @@ async function probe(mode, dir) {
       releaseOrigin();
     } else if (mode.startsWith('timed-out-')) {
       await started;
-      // Expire the real withTimeout deadline, without a real three-second wait.
       mock.timers.tick(core.limits.handlerTimeoutMs);
     }
     const response = await completion;
@@ -185,7 +182,6 @@ async function probe(mode, dir) {
       }
     }
     rejectWork?.(new Error('picked invalid-late-rejection'));
-    // A real event turn exposes an unowned rejection to Node's default handler.
     await nextTurn();
     assert.equal((await request(path('complete'), {status: 'selected'})).status, 404);
     const healthy = await invoke('healthy');

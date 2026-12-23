@@ -8,8 +8,6 @@ import '../../state/engine_control.dart';
 import '../common/app_dialog.dart';
 import '../theme/theme.dart';
 
-/// Shared dialogs and controller calls for Android SAF directory sharing and
-/// rootfs maintenance mode (settings, banners, and startup failure cards).
 abstract final class FileSharingActions {
   static String describeError(L10n l10n, Object error) => switch (error) {
     MissingPluginException() => l10n.fileSharingUnavailable,
@@ -19,8 +17,6 @@ abstract final class FileSharingActions {
     _ => l10n.fileSharingErrorFailed,
   };
 
-  /// Confirms with the user, stops the engine cleanly, and turns on rootfs
-  /// maintenance mode. Returns true only when enabled.
   static Future<bool> enableRootMaintenance(BuildContext context, {bool showErrorNotice = true}) async {
     final l10n = context.l10n;
     final container = ProviderScope.containerOf(context, listen: false);
@@ -57,7 +53,6 @@ abstract final class FileSharingActions {
     }
   }
 
-  /// Turns off rootfs maintenance mode and optionally starts the engine again.
   static Future<bool> disableRootMaintenance(
     BuildContext context, {
     bool restart = true,
@@ -78,8 +73,6 @@ abstract final class FileSharingActions {
     }
   }
 
-  /// Attempts to launch Android DocumentsUI for [scope]; falls back to an
-  /// explicit manual mount guide when the ROM hides DocumentsUI or no switch is on.
   static Future<void> openExternalFiles(BuildContext context, {required String scope}) async {
     final container = ProviderScope.containerOf(context, listen: false);
     final status = container.read(localRuntimeProvider).status;
@@ -94,7 +87,6 @@ abstract final class FileSharingActions {
     }
   }
 
-  /// Shows clear SAF mounting steps for MT Manager / Material Files.
   static Future<void> showMountGuide(BuildContext context, {bool needsSwitchFirst = false}) {
     final l10n = context.l10n;
     final body = needsSwitchFirst

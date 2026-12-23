@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# 在论坛服务器上执行：打包 theme-dshgo 并安装 / 更新到正在运行的 Discourse。
-#
-#   sudo infra/forum/scripts/install_theme.sh
-#
-# 之后在 后台 → 外观 → 主题 → pua 分享码卡片 → 设置 里填「download_url」。
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -1,7 +1,5 @@
 import { RuntimeChannelError } from './RuntimeCore';
 
-// All paths come from Context.filesDir. The adapter must not follow links,
-// overwrite an existing move target, or report a failed durable write as done.
 export interface RecoveryStorage {
   read(path: string): Promise<string | null>;
   write(path: string, text: string): Promise<void>;
@@ -64,8 +62,6 @@ function resetRecord(text: string): ResetRecord {
   return record;
 }
 
-// One instance per filesDir in the application process. initialize is idempotent;
-// a later process alone interprets the persisted active run as an unclean exit.
 export class RuntimeRecovery {
   readonly directory: string;
   readonly guestRoot: string;
@@ -138,8 +134,6 @@ export class RuntimeRecovery {
       const selected = mode ?? this.readMode(await this.storage.read(this.directory + '/mode.json'));
       if (mode !== null) {
         const record: ModeRecord = { schema: 1, mode: selected };
-        // Do not acknowledge/reopen after an uncertain durable write. Repeating
-        // an explicit request writes again, even if rename had already happened.
         await this.storage.write(this.directory + '/mode.json', JSON.stringify(record));
       }
       this.nextMode = selected;
@@ -176,8 +170,6 @@ export class RuntimeRecovery {
     });
   }
 
-  // The current run got past starting up, so its end, whenever and however it comes,
-  // doesn't say the next start will fail. Only short runs in a row add up.
   markHealthy(id: string): Promise<void> {
     return this.serial(async (): Promise<void> => {
       const boot = bootRecord(await this.storage.read(this.directory + '/boot.json'));
@@ -219,13 +211,9 @@ export class RuntimeRecovery {
       }
       if (await this.storage.kind(this.directory + '/keep-' + id) !== 'missing') fail('重置保留目录已存在，未接管未知数据。');
       const record: ResetRecord = { schema: 1, id, keep: keep.slice(), reinstall, stage: 'saving', kept: [], restored: [], restorePending: null };
-      // A failed acknowledgement can follow a committed rename. Admission must
-      // remain closed in this process even when the request reports an error.
       this.resetPending = true;
       try { await this.saveReset(record); }
       catch (_) {
-        // The storage boundary may fail before or after rename/fsync. Neither
-        // file existence nor an exception proves a durable commit outcome.
         throw new RuntimeChannelError('ohos_reset_commit_unknown', '重置请求的持久提交结果未知，未自动重开应用。');
       }
     });
@@ -293,8 +281,6 @@ export class RuntimeRecovery {
     if (record.stage === 'deleting') {
       assertUnloaded(); await this.storage.removeTree(this.payloadRoot);
       assertUnloaded(); await this.storage.removeTree(this.guestRoot);
-      // The last good config goes with the profile it describes, as Android's does
-      // with its runtime directory. A restore cut short can't finish on what replaces it.
       for (const name of ['lkg-restore.json', 'lkg-restore-backup.json', 'lkg.json']) {
         await this.storage.removeFile(this.directory + '/' + name);
       }
@@ -332,8 +318,6 @@ export class RuntimeRecovery {
       }
       record.stage = 'complete'; await this.saveReset(record);
     }
-    // A persisted completion receipt does not replace checking the retained
-    // bytes after reopening. Never clear pending after those bytes disappeared.
     for (const relative of record.restored) {
       const target = await this.storage.kind(this.guestRoot + '/' + relative);
       if ((target !== 'file' && target !== 'directory') || await this.storage.kind(keepRoot + '/' + relative) !== 'missing') {

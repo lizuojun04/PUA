@@ -40,7 +40,6 @@ import 'usage/usage_stats.dart';
 class DshApp extends ConsumerStatefulWidget {
   const DshApp({super.key, this.home});
 
-  /// Replaces the root gate (widget tests).
   final Widget? home;
 
   @override
@@ -48,8 +47,6 @@ class DshApp extends ConsumerStatefulWidget {
 }
 
 class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
-  /// Themes of the palette last built: rebuilt only when the palette or the
-  /// language changes.
   AppAccent? _accent;
   Locale? _locale;
   bool? _glassBlur;
@@ -60,37 +57,19 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
   ThemeData? _light;
   ThemeData? _dark;
 
-  /// The language last shown; a change after the first frame rebuilds the
-  /// whole tree (text read through `appL10n` has no dependency to notify).
   Locale? _shown;
 
-  /// The stored palette arrives a moment after launch; that first switch
-  /// lands without a cross-fade, later ones fade (切换配色).
   bool _settled = false;
 
-  /// Reduced motion as of the last build. Switching it changes the theme's page transitions,
-  /// and that lands at once rather than half a cross-fade later (减少动画).
   bool? _reducedBefore;
 
-  /// MaterialApp builds Theme for AnimationStyle.noAnimation and AnimatedTheme for anything else,
-  /// so the cross-fade coming on or off replaces everything above the builder. The navigator has a
-  /// global key to survive that; what the builder holds needs one too, or the launch screen and
-  /// the theme reveal start again from nothing, and a launch screen waiting for its motion to end
-  /// never leaves.
   final _layers = GlobalKey(debugLabel: 'app layers');
 
   @override
   void initState() {
     super.initState();
-    // Start loading the stored tile style now, so 全部功能 opens in it rather
-    // than flashing the default first.
     ref.read(tileStyleProvider);
-    // Anonymous usage statistics live as long as the app, in either 界面
-    // (release builds: today is noted, and earlier days go out).
     ref.read(usageStatsProvider);
-    // 刷新率: some systems cap third-party apps at 60 Hz and then show their per-app
-    // switch as an in-app setting; the app answers frames to run at the fastest rate
-    // while it is actually drawing (see RefreshRateService).
     RefreshRateService.instance.start();
     WidgetsBinding.instance.addObserver(this);
   }
@@ -101,32 +80,24 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// 跟随系统: the system language changed while the app was open.
   @override
   void didChangeLocales(List<Locale>? locales) {
     if (ref.read(appLanguageProvider) != AppLanguage.system) return;
     setState(() {});
-    // Android re-registers the notification channels (including `dsh-live`) under the new language.
     final channel = ref.read(notifyChannelProvider);
     unawaited(channel.status());
     unawaited(channel.refreshChannels());
   }
 
-  /// Decoded pet sheets nobody pins and cached avatar stills go, as Flutter's
-  /// own image cache does.
   @override
   void didHaveMemoryPressure() {
     PetSheets.instance.trim();
     BotAvatar.clearStillCache();
   }
 
-  /// The system's remove-animations setting changed while the app was open: page
-  /// transitions are chosen in [build], so they would keep the old answer.
   @override
   void didChangeAccessibilityFeatures() => setState(() {});
 
-  /// System brightness changed while the app was open: in [ThemeMode.system],
-  /// lazily build the opposite brightness theme on demand.
   @override
   void didChangePlatformBrightness() => setState(() {});
 
@@ -158,7 +129,6 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
       _loadedFonts = loadedFonts;
       _light = null;
       _dark = null;
-      // Plugin views that ask for `accent: "app"` follow the palette.
       DshUiAppAccent.set(accent.seed.toARGB32());
     }
     final glyphs = AppLocale.glyphLocaleFor(locale);
@@ -199,8 +169,6 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
       if (!first) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          // Providers refresh before this build switches appL10n: redo the
-          // activity titles and live activity strings in the new language.
           ref.invalidate(runActivityProvider);
           ref.invalidate(liveActivityProvider);
           unawaited(ref.read(notifyChannelProvider).refreshChannels(locale: locale.languageCode));
@@ -229,13 +197,10 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     if (Platform.isAndroid || Platform.operatingSystem == 'ohos') {
       ref.listen(execHostBridgeStatusProvider, (_, _) {});
     }
-    // Each day the app is opened counts for 来过的日子, from the first launch on;
-    // and the turns of 过去一年的对话 count from launch, before anything is sent.
     if (widget.home == null) {
       ref.listen(visitDaysProvider, (_, _) {});
       ref.listen(talkDaysProvider, (_, _) {});
     }
-    // 刷新率设置改动时告诉原生;setMode 对同一个值不做任何事。
     unawaited(RefreshRateService.instance.setMode(ref.watch(performancePrefsProvider.select((p) => p.refreshRate))));
     final themeMode = ref.watch(uiThemeModeProvider.select((s) => s.value));
     final appearance = ref.watch(appearanceProvider);
@@ -289,21 +254,12 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
       theme: _light,
       darkTheme: _dark,
       themeMode: themeMode,
-      // Palette and light / dark changes cross-fade the whole app (AppMotion).
-      // A reveal from the finger brings the new colours in itself.
-      // Never AnimationStyle.noAnimation: MaterialApp then swaps AnimatedTheme for Theme, and
-      // everything under builder (the launch screen mid-motion too) is built anew.
       themeAnimationStyle: _settled && !reduced && !reducedChanged && !ThemeRevealHost.active
           ? AnimationStyle(duration: AppMotion.standard, curve: AppMotion.std)
           : AnimationStyle(duration: Duration.zero),
-      // zh_CN, not bare zh: otherwise CJK falls back to Japanese glyph shapes
-      // on non-Chinese system locales. Non-Chinese CJK / Latin glyph locales
-      // are pinned in the theme's text styles (_themesFor).
       locale: AppLocale.delegateLocale(locale),
       supportedLocales: AppLocale.supported,
       localizationsDelegates: const [L10n.delegate, ...GlobalMaterialLocalizations.delegates],
-      // A phone on its side: the cutout's inset on both sides (side_insets). Over everything,
-      // the launch screen of a cold start (启动画面).
       builder: (context, child) {
         final media = MediaQuery.of(context);
         final content = AppMotionScope(

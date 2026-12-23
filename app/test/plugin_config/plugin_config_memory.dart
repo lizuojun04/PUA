@@ -1,10 +1,3 @@
-// The complete plugin configuration interface (docs/design/plugin-config.md)
-// held in memory: what the page and its tests run against until the Host
-// serves it. It follows the proposal to the letter — complete schemas with
-// `meta.volatile` on live nodes, secrets never read back, live writes without
-// a reload, other writes stored then reloaded, and a failed reload undone —
-// so swapping in the Host's implementation changes no caller.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -12,7 +5,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:dsh_app/state/engine_settings_state.dart' show schemaAt;
 import 'package:dsh_app/state/plugin_config/plugin_config_api.dart';
 
-/// One entry the in-memory Host serves.
 class MemoryPluginEntry {
   MemoryPluginEntry({
     required this.ns,
@@ -32,31 +24,22 @@ class MemoryPluginEntry {
 
   final String ns;
 
-  /// `schema.toJSON()` (inline or `{uid, refs}`), live nodes marked.
   final Object? schema;
   final SchemaNode node;
 
-  /// Beneath the profile, defaults resolved.
   Map<String, Object?> base;
 
-  /// The profile's own values (secrets kept apart in [secrets]).
   Map<String, Object?> user;
   int revision;
   bool autoGenerate;
   bool failed;
   String? error;
 
-  /// A host or command-line overlay sets its whole config: read as not
-  /// writable, writes refused; listed so (`writable: false`, `reason:
-  /// overridden`) only with an [owner], as bridge R7 lists it.
   bool overridden;
 
-  /// Listed as bridge R7 lists it: who carries the entry (`optional`,
-  /// `installed`) and the bundle. Null: listed as before R7.
   String? owner;
   String? bundle;
 
-  /// Secret values by dotted path: written, never read back.
   final Map<String, Object?> secrets = {};
 
   List<List<String>> get secretPaths {
@@ -111,7 +94,6 @@ Map<String, Object?> _merge(Map<String, Object?> under, Map<String, Object?> ove
   return merged;
 }
 
-/// [PluginConfigApi] in memory.
 class MemoryPluginConfigApi implements PluginConfigApi {
   MemoryPluginConfigApi(
     Iterable<MemoryPluginEntry> entries, {
@@ -123,35 +105,25 @@ class MemoryPluginConfigApi implements PluginConfigApi {
   final Map<String, MemoryPluginEntry> entries;
   bool writable;
 
-  /// Serve forms one entry at a time, as the pua bridge does.
   final bool lazy;
 
-  /// Listed, not editable: entryId → (state, reason).
   final Map<String, (String, String)> unavailable = {};
 
-  /// How long each step of a reload takes.
   Duration step;
 
-  /// Holds a reloading apply until completed (progress tests).
   Completer<void>? gate;
 
-  /// The next reload fails; [undoFails] also keeps the new values (the Host
-  /// could not put the old ones back).
   String? failNextReload;
   bool undoFails = false;
 
-  /// The next apply is refused with this message (nothing written).
   String? rejectNext;
 
-  /// Reference → value.
   final Map<String, String> credentials = {};
 
-  /// Calls in order (method, ns), for tests.
   final List<(String, String?)> calls = [];
 
   final _changes = StreamController<void>.broadcast();
 
-  /// Another device changed [path] of [ns].
   void externalSet(String ns, List<String> path, Object? value) {
     final entry = entries[ns]!;
     entry.user = withPath(entry.user, path, value);

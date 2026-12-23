@@ -1,4 +1,3 @@
-// Test-only route. Runs inside each real released `dsh web` process.
 export const name = 'profile-upgrade-observer';
 export const inject = ['credentials', 'workspaceRegistry', 'configEditor', 'webServer', 'connection'];
 

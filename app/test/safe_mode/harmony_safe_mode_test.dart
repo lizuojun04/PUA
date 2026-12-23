@@ -1,7 +1,3 @@
-// 安全模式 and 恢复上次正常配置 on HarmonyOS: the engine runs in the app's process, so its
-// failures only read as `killed` or `launchFailed`, and a change of mode takes a new
-// process. The way in has to be reachable anyway, and the dialogs say what it costs.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';

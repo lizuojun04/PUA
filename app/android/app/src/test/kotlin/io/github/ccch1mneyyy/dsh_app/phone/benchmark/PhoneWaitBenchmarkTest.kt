@@ -26,7 +26,6 @@ class PhoneWaitBenchmarkTest {
 
     @Test fun bothPoliciesCompleteTheSameScriptsWithTheSameActionsAndHumanDecisions() {
         for (scenario in PhoneDeviceBenchmarks.scenarios()) {
-            // run() validates every target, input and model-visible postcondition before returning.
             val before = PhoneDeviceBenchmarks.run(scenario)
             val after = PhoneDeviceBenchmarks.run(scenario, BenchmarkWaitPolicy.RUNTIME)
             assertEquals(scenario.id, before.modelCalls, after.modelCalls)
@@ -64,7 +63,7 @@ class PhoneWaitBenchmarkTest {
         clock.schedule(20, type = "window_changed")
         clock.awaitChange(0, 500) { false }
         assertEquals(321L, clock.nowMs())
-        assertEquals(321L, clock.stamp().atMs) // Absolute clock, not the report's relative event time.
+        assertEquals(321L, clock.stamp().atMs)
         assertEquals(320L, clock.deliveredEvents().single().atMs)
     }
 

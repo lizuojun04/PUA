@@ -1,5 +1,3 @@
-// Local, per-host choices for opt-in plugin overlays. ui.json takes precedence.
-
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,13 +40,9 @@ class SeatPreferencesController extends Notifier<SeatPreferences> {
       }
       if (ref.mounted) state = Map.unmodifiable(restored);
     } catch (_) {
-      // Missing preferences backend or corrupt data: overlays stay opt-in.
-      // A subsequent user write still reports persistence failures to the UI.
     }
   }
 
-  /// Completes only after persistence succeeds. Serial writes preserve choices
-  /// when two plugin details change preferences before either write finishes.
   Future<void> setOverlay(HostRef host, String package, bool enabled) {
     final write = _writes.then((_) async {
       await _loaded;
@@ -63,7 +57,6 @@ class SeatPreferencesController extends Notifier<SeatPreferences> {
       }
       if (ref.mounted) state = next;
     });
-    // The caller receives the failure; it must not poison later user retries.
     _writes = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return write;
   }

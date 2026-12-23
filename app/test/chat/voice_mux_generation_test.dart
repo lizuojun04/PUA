@@ -79,7 +79,6 @@ class _Rig {
   void disconnect() {
     carrier.link.lose(const DshCarrierLostException('controlled link loss'), StackTrace.current);
     expect(client.mux.generation, isNull);
-    // Composer.build calls this after the connection status changes.
     voice.ensureFresh();
   }
 }

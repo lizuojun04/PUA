@@ -1,7 +1,5 @@
 import { tmux } from './config.js';
 
-// rename-window disables automatic-rename for the whole window. Split panes
-// share the first snapshot, but each owns its own last requested title.
 export class WindowTitle {
   pending = Promise.resolve();
   constructor(pane) {
@@ -12,17 +10,15 @@ export class WindowTitle {
     if (name === this.name) return this.pending;
     const previous = this.name;
     this.name = name;
-    // A last status change must finish before we give the window back.
     this.pending = this.pending
       .then(() => (name ? this.rename(name, !previous) : this.restore(previous)))
-      .catch(() => {}); // The pane may already be gone.
+      .catch(() => {});
     return this.pending;
   }
   async rename(name, first) {
     const target = ['-t', this.pane];
     const args = [];
     if (first) {
-      // An empty value means inherit the global option, distinct from explicit on/off.
       const mode = await tmux('show-options', '-wqv', ...target, 'automatic-rename');
       args.push('set-option', '-woqF', ...target, '@pua-original', mode + ':#{window_name}', ';');
     }
@@ -46,7 +42,6 @@ export class WindowTitle {
       return;
     }
     const args = ['set-option', '-wu', ...target, '@pua-original'];
-    // Respect a manual rename made while the TUI was open.
     if (current === previous && saved) {
       const split = saved.indexOf(':');
       const mode = saved.slice(0, split);

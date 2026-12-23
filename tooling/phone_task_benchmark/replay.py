@@ -207,7 +207,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--java")
     args = parser.parse_args()
-    args.build = None  # Replay requires the real skill classes in Gradle's Test runtime.
+    args.build = None
     args.native_classpath = args.native_classpath.resolve()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)

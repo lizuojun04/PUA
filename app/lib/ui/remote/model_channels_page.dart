@@ -1,18 +1,3 @@
-// 「模型渠道」: the channel center. A row of capsules on top picks the view:
-// 「全部渠道」 (every channel the Host keeps, what each agent runs on, the
-// gateway) or one agent (its official sign-in first, then the channels that
-// fit it). Opened for one agent, it starts on that agent.
-//
-// ```
-//   Claude Code 的模型渠道
-//   ( 全部渠道 ) ( Claude Code ) ( Codex ) ( Antigravity ) …
-//     官方登录
-//   ╭ ◎  官方登录（OAuth）                ● 已登录  ✓ ╮
-//     自定义与第三方渠道
-//   ╭ D  DeepSeek  [网关]                       ⋯  ◯ │
-//   ╰ +  添加渠道                                     ╯
-// ```
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +18,6 @@ class ModelChannelsPage extends ConsumerStatefulWidget {
   static Route<void> route([String? backendId]) =>
       MaterialPageRoute<void>(builder: (_) => ModelChannelsPage(backendId: backendId));
 
-  /// The agent to start on; null: all channels.
   final String? backendId;
 
   @override
@@ -87,7 +71,6 @@ class _ModelChannelsPageState extends ConsumerState<ModelChannelsPage> {
   }
 }
 
-/// 「全部渠道」 and each agent on the Host, one capsule each, scrolled sideways.
 class _ViewPicker extends StatelessWidget {
   const _ViewPicker({required this.all, required this.selected, required this.onChanged});
 

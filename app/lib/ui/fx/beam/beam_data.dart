@@ -3,10 +3,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 
-/// 光束类型，名字照搬原库的 `size`。
-///
-/// 旋转族（光沿边框走）：[md]（大，整圈）、[line]（只在底边来回）、[sm]（按钮大小）。
-/// 呼吸族（不走，原地呼吸）：[pulseInner]（在边框里面亮）、[pulseOutside]（光晕往外散）。
 enum BorderBeamSize {
   sm,
   md,
@@ -17,7 +13,6 @@ enum BorderBeamSize {
   bool get isPulse => this == pulseInner || this == pulseOutside;
 }
 
-/// 原库的配色预设。不传配色时光束跟主题色走（[BeamPalette.fromSeed]）。
 enum BorderBeamColorVariant {
   colorful,
   mono,
@@ -40,10 +35,8 @@ enum BorderBeamColorVariant {
   };
 }
 
-/// 光束按深色还是浅色底来调（原库的 `theme`）。不传就跟 `Theme.of(context).brightness`。
 enum BorderBeamTheme { dark, light }
 
-/// Per type × theme opacities and filter defaults (styles.ts `sizeThemePresets`).
 @immutable
 class BeamThemePreset {
   const BeamThemePreset({
@@ -145,18 +138,11 @@ class BeamThemePreset {
   );
 }
 
-/// Corner radius used when none is given (styles.ts `sizePresets`).
 double beamDefaultRadius(BorderBeamSize size) => size == BorderBeamSize.sm ? 32 : 16;
 
-/// Every type draws a 1px border ring (`sizePresets[*].borderWidth`).
 const beamBorderWidth = 1.0;
 
-// ── Gradient geometry, identical across colour variants ─────────────────────
-//
-// `radial-gradient(ellipse RXpx RYpx at X% Y%, colour, transparent)`: X/Y are
-// fractions of the layer box, RX/RY the ellipse radii in logical px.
 
-/// `colorPalettes[*].border` (md stroke + inner, pulse ring).
 const beamBorderGeometry = <(double, double, double, double)>[
   (0.33, -0.074, 70, 40),
   (0.12, -0.05, 60, 35),
@@ -169,7 +155,6 @@ const beamBorderGeometry = <(double, double, double, double)>[
   (1, 0.271, 52, 48),
 ];
 
-/// `smallColorPalettes[*].border` and `.inner` (sm).
 const beamSmallGeometry = <(double, double, double, double)>[
   (0.02, 0.68, 9, 18),
   (0.02, 0.68, 4, 8),
@@ -181,10 +166,7 @@ const beamSmallGeometry = <(double, double, double, double)>[
   (1, 0.27, 11, 12),
 ];
 
-// Line blobs ride the travelling beam: (rx, ry, dx, dy) — radii scale with the
-// travel width/height, the centre sits at (beamX + dx, bottom + dy).
 
-/// `lineColorPalettes[*].dark` (line stroke on dark).
 const beamLineDarkGeometry = <(double, double, double, double)>[
   (36, 36, 0, 2),
   (30, 32, 39, 0),
@@ -197,7 +179,6 @@ const beamLineDarkGeometry = <(double, double, double, double)>[
   (23, 30, -66, -1),
 ];
 
-/// `lineColorPalettes[*].light`.
 const beamLineLightGeometry = <(double, double, double, double)>[
   (45, 36, 0, 2),
   (35, 32, 65, 0),
@@ -210,7 +191,6 @@ const beamLineLightGeometry = <(double, double, double, double)>[
   (30, 30, -110, -1),
 ];
 
-/// `lineInnerGradientData[*]` — the centre sits at `bottom - |dy|`.
 const beamLineInnerGeometry = <(double, double, double, double)>[
   (33, 30, 0, 0),
   (24, 26, 39, -3),
@@ -223,51 +203,44 @@ const beamLineInnerGeometry = <(double, double, double, double)>[
   (18, 26, -66, -1),
 ];
 
-// ── Conic stops (position 0..1, alpha), `from <beam angle>` ─────────────────
 
-/// Stroke highlight on top of the colours: white on dark, black on light.
 const beamWhiteStopsDark = [
-  (0.0, 0.0), (0.54, 0.0), (0.57, 0.1), (0.60, 0.3), (0.63, 0.6), (0.66, 0.75), //
+  (0.0, 0.0), (0.54, 0.0), (0.57, 0.1), (0.60, 0.3), (0.63, 0.6), (0.66, 0.75),
   (0.69, 0.6), (0.72, 0.3), (0.75, 0.1), (0.78, 0.0), (1.0, 0.0),
 ];
 const beamWhiteStopsLight = [
-  (0.0, 0.0), (0.54, 0.0), (0.57, 0.08), (0.60, 0.2), (0.63, 0.4), (0.66, 0.55), //
+  (0.0, 0.0), (0.54, 0.0), (0.57, 0.08), (0.60, 0.2), (0.63, 0.4), (0.66, 0.55),
   (0.69, 0.4), (0.72, 0.2), (0.75, 0.08), (0.78, 0.0), (1.0, 0.0),
 ];
 
-/// Bloom ring.
 const beamBloomStopsDark = [
-  (0.0, 0.0), (0.58, 0.0), (0.62, 0.03), (0.65, 0.08), (0.67, 0.2), (0.69, 0.45), (0.70, 0.85), //
+  (0.0, 0.0), (0.58, 0.0), (0.62, 0.03), (0.65, 0.08), (0.67, 0.2), (0.69, 0.45), (0.70, 0.85),
   (0.705, 0.85), (0.715, 0.45), (0.73, 0.2), (0.75, 0.08), (0.78, 0.03), (0.82, 0.0),
 ];
 const beamBloomStopsLight = [
-  (0.0, 0.0), (0.58, 0.0), (0.62, 0.02), (0.65, 0.08), (0.67, 0.2), (0.69, 0.4), (0.70, 0.6), //
+  (0.0, 0.0), (0.58, 0.0), (0.62, 0.02), (0.65, 0.08), (0.67, 0.2), (0.69, 0.4), (0.70, 0.6),
   (0.705, 0.6), (0.715, 0.4), (0.73, 0.2), (0.75, 0.08), (0.78, 0.02), (0.82, 0.0),
 ];
 
-/// The travelling window that masks md (stroke + inner) and sm (stroke).
 const beamWindowStops = [
-  (0.0, 0.0), (0.30, 0.0), (0.36, 0.1), (0.44, 0.35), (0.52, 1.0), //
+  (0.0, 0.0), (0.30, 0.0), (0.36, 0.1), (0.44, 0.35), (0.52, 1.0),
   (0.80, 1.0), (0.86, 0.35), (0.92, 0.1), (0.95, 0.0), (1.0, 0.0),
 ];
 
-/// sm inner glow uses a wider window.
 const beamSmallWindowStops = [
-  (0.0, 0.0), (0.22, 0.0), (0.28, 0.12), (0.36, 0.4), (0.46, 1.0), //
+  (0.0, 0.0), (0.22, 0.0), (0.28, 0.12), (0.36, 0.4), (0.46, 1.0),
   (0.82, 1.0), (0.88, 0.4), (0.94, 0.12), (0.97, 0.0), (1.0, 0.0),
 ];
 
-/// Inner layers fade from solid at the edges to clear this far in.
 const beamEdgeMaskPx = 28.0;
 
-// ── Line keyframes (percent of the cycle → value) ───────────────────────────
 
 const beamTravelX = [
-  (0.0, 0.06), (10.0, 0.15), (20.0, 0.25), (30.0, 0.35), (40.0, 0.44), (50.0, 0.5), //
+  (0.0, 0.06), (10.0, 0.15), (20.0, 0.25), (30.0, 0.35), (40.0, 0.44), (50.0, 0.5),
   (60.0, 0.56), (70.0, 0.65), (80.0, 0.75), (90.0, 0.85), (100.0, 0.94),
 ];
 const beamTravelW = [
-  (0.0, 0.5), (10.0, 0.8), (20.0, 1.1), (30.0, 1.3), (40.0, 1.45), (50.0, 1.5), //
+  (0.0, 0.5), (10.0, 0.8), (20.0, 1.1), (30.0, 1.3), (40.0, 1.45), (50.0, 1.5),
   (60.0, 1.45), (70.0, 1.3), (80.0, 1.1), (90.0, 0.8), (100.0, 0.5),
 ];
 const beamEdgeFade = [(0.0, 0.0), (12.5, 0.0), (32.5, 1.0), (67.5, 1.0), (87.5, 0.0), (100.0, 0.0)];
@@ -275,24 +248,15 @@ const beamBreathe = [(0.0, 0.8), (25.0, 1.25), (55.0, 0.85), (80.0, 1.3), (100.0
 const beamSpike = [(0.0, 0.8), (25.0, 1.3), (50.0, 0.9), (75.0, 1.4), (100.0, 0.8)];
 const beamSpike2 = [(0.0, 1.2), (25.0, 0.7), (50.0, 1.4), (75.0, 0.8), (100.0, 1.2)];
 
-// ── Pulse tables ─────────────────────────────────────────────────────────────
-//
-// Region 1–3 picks a size/drift oscillator set, quad 0–3 (tl, tr, bl, br) an
-// opacity oscillator; region 0 means static (the corner accents).
 
-/// `PULSE_RING_MAP`: region and quad of each of the nine border-palette blobs.
 const beamPulseRingMap = <(int, int)>[(1, 0), (2, 0), (3, 2), (1, 2), (2, 3), (3, 3), (1, 1), (2, 1), (3, 1)];
 
-/// `PULSE_INNER_SIZES`: pulse-inner glow blob radii (positions from the palette).
 const beamPulseInnerSizes = <(double, double)>[
-  (65, 35), (55, 30), (35, 65), (15, 30), (173, 28), (80, 22), (69, 28), (22, 38), (47, 44), //
+  (65, 35), (55, 30), (35, 65), (15, 30), (173, 28), (80, 22), (69, 28), (22, 38), (47, 44),
 ];
 
-/// Fixed blob tables: (palette index, region, quad, rx, ry, x, y); a null x/y
-/// takes the palette position.
 typedef BeamPulseBlob = (int, int, int, double, double, double?, double?);
 
-/// `PULSE_INNER_BLOOM`.
 const beamPulseInnerBloom = <BeamPulseBlob>[
   (0, 1, 0, 84, 48, null, null),
   (1, 2, 0, 72, 42, null, null),
@@ -303,7 +267,6 @@ const beamPulseInnerBloom = <BeamPulseBlob>[
   (8, 3, 1, 62, 58, null, null),
 ];
 
-/// `PULSE_OUTER_CORE` (pulse-outside stroke and core glow).
 const beamPulseOuterCore = <BeamPulseBlob>[
   (0, 1, 0, 80, 19, 0.27, 0),
   (6, 2, 1, 74, 11, 0.73, -0.01),
@@ -315,7 +278,6 @@ const beamPulseOuterCore = <BeamPulseBlob>[
   (3, 2, 0, 13, 32, -0.01, 0.28),
 ];
 
-/// `PULSE_OUTER_BLOOM`.
 const beamPulseOuterBloom = <BeamPulseBlob>[
   (0, 1, 0, 110, 30, 0.27, 0.03),
   (6, 2, 1, 100, 20, 0.73, 0.01),
@@ -326,8 +288,6 @@ const beamPulseOuterBloom = <BeamPulseBlob>[
   (2, 1, 2, 28, 58, 0, 0.6),
 ];
 
-/// The colours of one palette. Geometry is shared ([beamBorderGeometry] and
-/// friends); a palette only says which colour goes where.
 @immutable
 class BeamPalette {
   const BeamPalette({
@@ -343,8 +303,6 @@ class BeamPalette {
     required this.bloomLight,
   });
 
-  /// The author's recipe for a palette from nine colours — Forest, Candy, Ice
-  /// and Gold are built exactly this way (light rows darkened to 72%).
   factory BeamPalette.fromColors(List<Color> c) {
     assert(c.length == 9);
     Color dim(Color x) =>
@@ -388,10 +346,8 @@ class BeamPalette {
     );
   }
 
-  /// 跟主题色走：主色左右相邻的九个色相，饱和度压低，不刺眼。
   factory BeamPalette.fromSeed(Color seed) {
     final base = HSLColor.fromColor(seed);
-    // A grey theme still gets a whisper of colour; a loud one is calmed down.
     final sat = (base.saturation * 0.85).clamp(0.4, 0.6);
     Color tone(double shift, double s, double l) =>
         HSLColor.fromAHSL(1, (base.hue + shift) % 360, s.clamp(0.0, 1.0), l).toColor();
@@ -408,28 +364,22 @@ class BeamPalette {
     ]);
   }
 
-  /// Nine colours for [beamBorderGeometry].
   final List<Color> border;
 
-  /// Line bloom spike colours (primary, secondary) on dark / light.
   final (Color, Color) spike;
   final (Color, Color) spikeLight;
 
-  /// Eight colours each for [beamSmallGeometry].
   final List<Color> small;
   final List<Color> smallInner;
 
-  /// Nine colours each for the line geometry tables.
   final List<Color> lineDark;
   final List<Color> lineLight;
   final List<Color> lineInner;
 
-  /// Five line bloom spikes (centre colour, mid colour) on dark / light.
   final List<(Color, Color)> bloomDark;
   final List<(Color, Color)> bloomLight;
 }
 
-// ── Presets (styles.ts colour tables) ────────────────────────────────────────
 
 const _colorful = BeamPalette(
   border: [

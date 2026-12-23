@@ -1,7 +1,3 @@
-// The composer's text controller with `@` references as atomic inline chips.
-// The text stays exactly what is sent (the wire form the official client
-// writes); only the drawing and the editing rules change.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,17 +5,6 @@ import 'package:flutter/material.dart';
 import 'mention_chip.dart';
 import 'mention_syntax.dart';
 
-/// 输入框的文字控制器:`@` 引用是一个整体。
-///
-/// - 文字永远是要发出去的原文(`@lib/main.dart`、
-///   `@[标题](dsh-session:…)`);每个引用画成一枚行内小签:第一个字符换成
-///   签(WidgetSpan),其余字符画成零宽;
-/// - 光标进不了签的内部:落进去就吸到边上(向左走一格吸到左边);
-/// - 删除碰到签的任何一部分,整枚一起删;在签中间插字会落到签后面;
-/// - 整段换进来的文字(恢复草稿、粘贴)里的引用自动成签,一个字一个字打出来
-///   的 `@xxx` 仍是普通文字,要从面板里选。
-///
-/// [provisional] 是语音识别还没定下来的那一段,画成次级文字色。
 class MentionTextController extends TextEditingController {
   MentionTextController({super.text}) {
     _tokens = parseDraftMentions(text);
@@ -27,14 +12,10 @@ class MentionTextController extends TextEditingController {
 
   List<MentionToken> _tokens = const [];
 
-  /// Picked tokens waiting for the edit that inserts them.
   List<MentionToken>? _incoming;
 
-  /// The references in [text], in order.
   List<MentionToken> get tokens => _tokens;
 
-  // Two conversations can differ by one letter inside a chip. A whole draft
-  // replacement is not a partial deletion of the previous conversation’s chip.
   void restoreDraft(String text) {
     _tokens = parseDraftMentions(text);
     _provisional = TextRange.empty;
@@ -46,7 +27,6 @@ class MentionTextController extends TextEditingController {
 
   TextRange _provisional = TextRange.empty;
 
-  /// Dictated text that is not final yet; drawn muted.
   TextRange get provisional => _provisional;
   set provisional(TextRange range) {
     if (range == _provisional) return;
@@ -54,8 +34,6 @@ class MentionTextController extends TextEditingController {
     notifyListeners();
   }
 
-  /// Replaces `[start, end)` with the reference [raw] (plus a space unless one
-  /// follows) and puts the caret after it.
   void insertMention(String raw, {required int start, required int end}) {
     final current = value.text;
     final s = start.clamp(0, current.length);
@@ -79,7 +57,6 @@ class MentionTextController extends TextEditingController {
       return;
     }
 
-    // Set from code (`text = …`): take it as it is, chips and all.
     if (!next.selection.isValid) {
       _tokens = parseDraftMentions(next.text);
       _provisional = TextRange.empty;
@@ -91,15 +68,11 @@ class MentionTextController extends TextEditingController {
     var widened = false;
     for (final t in _tokens) {
       if (start == end) {
-        // Typing inside a chip lands after it.
         if (t.start < start && start < t.end) {
           start = end = t.end;
           widened = true;
         }
       } else if (t.start < end && start < t.end && (t.start < start || t.end > end)) {
-        // Deleting into a chip (backspace, a word) takes all of it. An edit
-        // that keeps less of the chip than it removes is a replacement of
-        // the whole text: it stands, and the broken chip becomes text.
         final inside = math.min(end, t.end) - math.max(start, t.start);
         if (inside > t.length - inside) continue;
         start = math.min(start, t.start);
@@ -121,9 +94,6 @@ class MentionTextController extends TextEditingController {
     );
   }
 
-  // A shared suffix can fool _diff into seeing a one-character deletion
-  // inside a chip. Dictation knows the entire replacement in the original
-  // draft; on cancel restore even picked tokens that cannot be parsed.
   void setDictationValue(TextEditingValue next, List<MentionToken> original, {(int, int, String)? replacement}) {
     _tokens = original;
     if (replacement != null) {
@@ -147,9 +117,6 @@ class MentionTextController extends TextEditingController {
     ]..sort((a, b) => a.start.compareTo(b.start));
   }
 
-  /// The edit from [a] to [b] as `[start, end)` of [a] replaced by a string,
-  /// anchored at the caret so repeated characters resolve to where the person
-  /// is typing.
   static (int, int, String) _diff(TextEditingValue a, TextEditingValue b) {
     final x = a.text;
     final y = b.text;
@@ -170,7 +137,6 @@ class MentionTextController extends TextEditingController {
     return (p, x.length - s, y.substring(p, y.length - s));
   }
 
-  /// Keeps carets and selection ends out of chips.
   TextSelection _snap(TextSelection prev, TextSelection selection) {
     if (!selection.isValid || _tokens.isEmpty) return selection;
     int snap(int offset, {required bool forward}) {
@@ -208,8 +174,6 @@ class MentionTextController extends TextEditingController {
     final mutedStyle = MentionChip.provisionalStyle(context, style);
     final children = <InlineSpan>[];
 
-    // Plain text, split where the composing underline or the muted range
-    // starts and ends.
     void plain(int from, int to) {
       if (from >= to) return;
       final cuts = <int>{from, to};

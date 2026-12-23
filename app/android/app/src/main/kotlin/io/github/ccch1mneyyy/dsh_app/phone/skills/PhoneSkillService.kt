@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.skills
 import io.github.ccch1mneyyy.dsh_app.phone.SafetyGate
 import java.io.IOException
 
-/** Native channel projections and the smaller, engine-only proposal/observation protocol. */
 internal class PhoneSkillService(
     private val runs: PhoneSkillRuns,
     private val learn: () -> Boolean,
@@ -102,11 +101,6 @@ internal class PhoneSkillService(
             "finish" -> {
                 if (args["observationComplete"] != true || drained?.incompleteRead == true) return skippedDraft("observationIncomplete")
                 val completed = drained ?: return skippedDraft("noRun")
-                // These actions belong to exact prepared scripts, including uncertain accounting.
-                // Keep their followed identity; clearing it would incorrectly create another draft.
-                // Uncovered app opens alone do not count as natural use or start a new draft,
-                // even when the replay turn meets the learning threshold. Ordinary opens
-                // without a replay keep the normal draft path below.
                 if (completed.replayOnly) {
                     repairTerminal(completed, store, args["draft"] == true)
                     return skippedDraft("replayOnly")
@@ -177,17 +171,13 @@ internal class PhoneSkillService(
 
     private fun repairTerminal(completed: PhoneSkillRuns.Drained, store: PhoneSkillStore, draft: Boolean): Boolean {
         val repair = completed.repair ?: return false
-        // The original worker may confirm the miss after drain. Do not snapshot this bit at drain,
-        // and do not consult task.isCurrent after normal successful task completion.
         if (!draft || !learn() || completed.ambiguous || !repair.use.accountingConfirmed) return true
         val script = PhoneSkillScriptCompiler.compileRepair(completed.trace, repair.original,
             repair.plans, currentApps(repair.apps.toSet())) ?: return false
         try {
             store.repairScript(repair.use.read, script)
         } catch (_: PhoneSkillProblem) {
-            // The approved pair changed while this task ran. Keep the task's original accounting.
         } catch (_: IOException) {
-            // Publication may have committed before its mirror failed. Never retry this write.
         }
         return true
     }
@@ -212,7 +202,6 @@ internal class PhoneSkillService(
                 closedControls.getOrPut(control.packageName) { mutableListOf() } += control.label
             }
         }
-        // A limit in the optional close table does not discard this task's valid page groups.
         store.rememberKnowledge(observed, closedControls)
         if (limited) "limit" else null
     } catch (problem: PhoneSkillProblem) { problem.code

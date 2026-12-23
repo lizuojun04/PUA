@@ -1,14 +1,9 @@
-// Two small figures of view v2 (docs/design/plugin-seams.md): a metric's
-// trend line and a ring progress. Both are drawn by the app in the app's
-// geometry; a plugin only gives numbers.
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../theme/theme.dart';
 
-/// The measured geometry (`plugin_view_figures_test.dart`).
 abstract final class DshUiFigureMetrics {
   static const trendHeight = 24.0;
   static const trendStroke = 1.5;
@@ -18,8 +13,6 @@ abstract final class DshUiFigureMetrics {
   static const ringStroke = 6.0;
 }
 
-/// A trend under a metric's value: as wide as the metric, 24 high, no axes.
-/// Nulls break the line; the last point gets a dot.
 class DshUiTrendLine extends StatelessWidget {
   const DshUiTrendLine({super.key, required this.points, required this.color});
 
@@ -47,7 +40,6 @@ class _TrendPainter extends CustomPainter {
     if (values.length < 2 || points.length < 2) return;
     final lo = values.reduce(math.min);
     final hi = values.reduce(math.max);
-    // Room for half the dot at either end, so the line ends inside the box.
     const inset = DshUiFigureMetrics.trendDot / 2;
     final w = size.width - inset * 2;
     final h = size.height - inset * 2;
@@ -93,8 +85,6 @@ class _TrendPainter extends CustomPainter {
   }
 }
 
-/// A ring progress: 64 across, 6 thick, the figure in the middle (tabular
-/// digits), the label centred under it.
 class DshUiRing extends StatelessWidget {
   const DshUiRing({
     super.key,
@@ -105,7 +95,6 @@ class DshUiRing extends StatelessWidget {
     this.label,
   });
 
-  /// 0–1; null draws only the track.
   final double? fraction;
   final String shown;
   final Color color;
@@ -131,7 +120,6 @@ class DshUiRing extends StatelessWidget {
                 painter: _RingPainter(fraction, color, track),
                 child: Center(
                   child: Padding(
-                    // The figure's box stays inside the ring's hole.
                     padding: const EdgeInsets.all(DshUiFigureMetrics.ringStroke + 4),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,

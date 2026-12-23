@@ -110,19 +110,16 @@ void main() {
       expect(dotFades, findsNothing);
       expect(tester.binding.hasScheduledFrame, isFalse);
 
-      // Switching to busy lazily starts the breathing FadeTransition.
       tone.value = StatusTone.busy;
       await tester.pump();
       expect(dotFades, findsNWidgets(2));
       expect(tester.binding.hasScheduledFrame, isTrue);
       final before = [for (final w in tester.widgetList<FadeTransition>(dotFades)) w.opacity];
 
-      // Leaving busy stops the pulse ticker (no scheduled frames) while preserving animation reuse.
       tone.value = StatusTone.warn;
       await tester.pumpAndSettle();
       expect(tester.binding.hasScheduledFrame, isFalse);
 
-      // Returning to busy reuses the exact same Animation instances.
       tone.value = StatusTone.busy;
       await tester.pump();
       final after = [for (final w in tester.widgetList<FadeTransition>(dotFades)) w.opacity];
@@ -178,8 +175,6 @@ void main() {
       final bandFilter = find.descendant(of: find.byType(BackdropVeil), matching: find.byType(ImageFiltered));
       expect(bandFilter, findsOneWidget);
       final filteredSize = tester.getSize(bandFilter);
-      // bandInArea is [40..114] vertically; inflated by 3*sigma (30) -> [10..144] = 134 dp tall,
-      // well below the full 800 dp screen height.
       expect(filteredSize.height, closeTo(bandHeight + feather + 2 * 3 * sigma, 0.5));
       expect(filteredSize.height, lessThan(area.height / 2));
       expect(tester.takeException(), isNull);

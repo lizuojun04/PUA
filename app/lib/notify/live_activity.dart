@@ -1,20 +1,3 @@
-// The live activity (native: android/.../notify/LiveActivity.kt): one ongoing
-// notification Android 16 promotes to a Live Update — the status bar chip, the
-// top of the shade, the lock screen — and HyperOS, ColorOS and MagicOS draw in
-// their islands.
-//
-// What it says is the pet's mood (pet_mood.dart) put into words, from the same
-// reducer, so the island and the pet never disagree; it shows the pet's own
-// picture for that state. Phone control is added natively and outranks this.
-//
-// | 宠物状态 | 实时活动 |
-// |---|---|
-// | thinking / working / juggling / sweeping | running: the clock in the chip |
-// | notification | waiting: 「待确认」/「待回答」 |
-// | attention | done: 「完成」 for the pet's moment, app in the background only |
-// | error | failed: 「出错」, same |
-// | anything else | running while something runs, else nothing |
-
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -26,7 +9,6 @@ import 'chat_alerts.dart' show alertTitle;
 
 enum LiveKind { running, waiting, done, failed }
 
-/// What the live activity says. Equal values are not pushed again.
 @immutable
 class LiveActivity {
   const LiveActivity({
@@ -49,40 +31,29 @@ class LiveActivity {
 
   final LiveKind kind;
 
-  /// The conversation's title, masked.
   final String title;
   final String text;
 
-  /// A word or two for the chip and the island.
   final String chip;
 
-  /// Ultra-short 2–5 char label for HyperOS Super Island bigIslandArea.
   final String? focusChip;
 
-  /// The lock screen's line when it hides sensitive content.
   final String publicText;
 
-  /// The pet state whose picture goes with it.
   final PetStateName mood;
 
-  /// When the run started: the chip counts up from it.
   final DateTime? since;
 
-  /// The conversation a tap opens.
   final PetTarget? target;
 
-  /// The request it waits on (real host eventId only; never synthetic).
   final String? eventId;
 
-  /// Pending approval request ID when inline Allow/Deny actions are safe to offer.
   final String? requestId;
   final String? approveLabel;
   final String? declineLabel;
 
-  /// True whenever ANY session is still running across connected hosts.
   final bool? hasActiveRuns;
 
-  /// Extra concurrent active runs or pending items beyond the primary one (0 when single).
   final int? badgeCount;
 
   Map<String, Object?> toMap() => {
@@ -145,11 +116,6 @@ class LiveActivity {
   String toString() => 'LiveActivity(${kind.name} "$title" · $text)';
 }
 
-/// What the live activity shows for [pet] (the global pet state); null: nothing.
-///
-/// [titles] holds the titles of conversations seen running (unmasked), so a
-/// finished one keeps its name for its moment. [showDone] / [showFailed]
-/// follow the 「一轮完成」 / 「出错或被停下」 notification switches.
 LiveActivity? liveActivityOf({
   required PetState pet,
   required List<PetRun> runs,
@@ -175,7 +141,6 @@ LiveActivity? liveActivityOf({
     return first;
   }
 
-  // Its own title while it runs, else the one it last had.
   String titleFor(PetTarget t) {
     var title = titles[t];
     for (final r in runs) {
@@ -185,7 +150,6 @@ LiveActivity? liveActivityOf({
         break;
       }
     }
-    // The open chat already follows title changes that an older list misses.
     final focusedTitle = focus?.title;
     if (focus?.target == t && focusedTitle != null && focusedTitle.trim().isNotEmpty) {
       title = focusedTitle;
@@ -193,8 +157,6 @@ LiveActivity? liveActivityOf({
     return alertTitle(title);
   }
 
-  /// Picks an actually running conversation when [pet.target] points at a
-  /// finished/unseen conversation whose done/failed card was suppressed.
   PetTarget? runningTarget() {
     if (!running) return null;
     if (pet.target != null && roots.contains(pet.target)) return pet.target;
@@ -216,7 +178,6 @@ LiveActivity? liveActivityOf({
     LiveKind.running => (roots.length - 1).clamp(0, 99),
   };
 
-  // More conversations than the one it names: 「· 3 个对话在跑」.
   String counted(String line) => roots.length > 1 ? '$line · ${l10n.liveRunsCount(roots.length)}' : line;
 
   LiveActivity make(
@@ -304,8 +265,6 @@ LiveActivity? liveActivityOf({
   }
 }
 
-/// Remembers titles from [runs] and then the current [focus], newest last,
-/// keeping at most [max].
 void learnLiveTitles(Map<PetTarget, String> titles, List<PetRun> runs, {PetFocus? focus, int max = 32}) {
   for (final r in runs) {
     final title = r.title;

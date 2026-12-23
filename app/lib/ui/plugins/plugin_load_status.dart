@@ -11,9 +11,6 @@ import '../onboarding/runtime_setup_page.dart' show showRuntimeLogSheet;
 import '../theme/app_icons.dart';
 import 'plugin_widgets.dart' show PluginLogBox;
 
-/// Extra detail only when the current inventory reports an incomplete load or
-/// metadata issue. A failed inventory request is not evidence of plugin failure;
-/// its retry and connection state remain on the existing inventory page.
 class PluginLoadStatus extends ConsumerWidget {
   const PluginLoadStatus({super.key, required this.bundle});
 

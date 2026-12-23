@@ -12,7 +12,6 @@ const pending = value => /待填写|待公布|即将公布|请填写/.test(text(
 
 export async function readConfig(root = projectRoot) {
   const source = await readFile(resolve(root, 'dist/site-config.js'), 'utf8');
-  // Run the project's configuration with no Node filesystem/network bindings.
   const json = new Script(`${source}\nJSON.stringify(window.DSH_GO_CONFIG)`, { filename: 'site-config.js' })
     .runInNewContext({ window: {} }, { timeout: 1000 });
   if (!json) throw new Error('site-config.js 没有定义 window.DSH_GO_CONFIG。');
@@ -63,7 +62,6 @@ export async function validateConfig(config, distRoot = resolve(projectRoot, 'di
       const base = await realpath(distRoot);
       const actual = await realpath(file);
       if (!actual.startsWith(base + sep) || !(await stat(actual)).isFile()) throw new Error('not a local asset');
-      // Windows can hide case mistakes that would break on a Linux static host.
       let folder = distRoot;
       for (const part of relative.split('/')) {
         if (!(await readdir(folder)).includes(part)) {
@@ -81,16 +79,15 @@ export async function validateConfig(config, distRoot = resolve(projectRoot, 'di
 
   requiredText(author.id, 'author.id');
   if (['PUA 作者', 'PUA 作者'].includes(text(author.id))) error('author.id', '仍为默认占位 ID，请填写软件作者自己的 ID。');
-  await image(author.avatar, 'author.avatar'); // Empty/default brand avatar is allowed.
+  await image(author.avatar, 'author.avatar');
   if (!text(author.message)) warn('author.message', '作者自述为空；如不打算留空，可保留原介绍。');
   requiredText(repository.label, 'repository.label');
   link(repository.url, 'repository.url', true);
   for (const field of ['label', 'platform', 'title', 'description']) requiredText(download[field], `download.${field}`);
   const downloadUrl = link(download.url, 'download.url');
-  link(download.altUrl, 'download.altUrl'); // Optional second link, e.g. GitHub Releases.
+  link(download.altUrl, 'download.altUrl');
   const qr = await image(download.qrImage, 'download.qrImage');
   if (!downloadUrl && !qr) error('download', '至少提供一种下载方式：有效的 url 或 qrImage。');
-  // A valid direct URL alone is complete; an absent QR is not a warning.
 
   requiredText(metadata.title, 'metadata.title');
   requiredText(metadata.description, 'metadata.description');
@@ -115,7 +112,7 @@ export async function validateConfig(config, distRoot = resolve(projectRoot, 'di
       if (!record(profile)) { error(`${key}.${kind}`, '应包含 label 和可选 url。'); continue; }
       requiredText(profile.label, `${key}.${kind}.label`);
       displayed ||= Boolean(text(profile.label));
-      link(profile.url, `${key}.${kind}.url`); // Missing platform URL means a plain text chip.
+      link(profile.url, `${key}.${kind}.url`);
     }
     if (!displayed) error(key, '没有可显示的名字或平台 ID；要留空位请删除此项。');
     if (person.row !== undefined && ![1, 2, 3].includes(person.row)) error(`${key}.row`, '仅接受数字 1、2、3，也可以省略。');

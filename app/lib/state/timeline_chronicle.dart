@@ -1,9 +1,3 @@
-// The Timeline's chronicle (时间脉络): reports, task updates and discussions
-// on one axis, newest first. After DSH-better-sidebar's chronicle model (MIT,
-// see THIRD_PARTY_NOTICES.md): rollups nest the reports they sum up, task
-// edits cluster into bursts and stay out of a report that already lists them,
-// and long idle stretches show as gaps instead of squeezing the work apart.
-
 import 'dart:math' show min;
 
 import 'package:dsh_client/dsh_client.dart' show TimelineAnnotation;
@@ -12,19 +6,14 @@ import 'timeline_state.dart';
 
 const _minute = 60000;
 
-/// Task edits this close together are one burst of work.
 const chronicleBurstGap = 5 * _minute;
 
-/// A pause at least this long shows as a gap on the axis.
 const chronicleHiatus = 30 * _minute;
 
-/// Around a report's turns, edits still count as its work.
 const _slack = 2 * _minute;
 
 enum ChronicleFilter { all, reports, milestones, discussions }
 
-/// A task's change over a stretch of time: its state at the end, and its
-/// completion before (null when it was created in the stretch) and after.
 class ChronicleTaskEvent {
   const ChronicleTaskEvent({
     required this.treeId,
@@ -46,18 +35,15 @@ class ChronicleTaskEvent {
   final int at;
   final String note;
 
-  /// Its completion moved by at least a whole percent.
   bool get moved => from != null && (from! * 100).round() != (to * 100).round();
 }
 
-/// A report and the reports one level down it sums up, newest first.
 class ReportBranch {
   const ReportBranch(this.report, this.children);
 
   final TimelineReport report;
   final List<ReportBranch> children;
 
-  /// The levels below, longest first, once each.
   List<TimelineReport> get descendants => [
     for (final child in children) ...[child.report, ...child.descendants],
   ];
@@ -68,10 +54,8 @@ sealed class ChronicleEntry {
 
   String get id;
 
-  /// Where it sits on the axis: when it ended.
   int get at;
 
-  /// When it began; the gap before it runs from here back to the older entry.
   int get start => at;
 }
 
@@ -80,10 +64,8 @@ final class ChronicleReport extends ChronicleEntry {
 
   final ReportBranch branch;
 
-  /// The tasks that moved in its window.
   final List<ChronicleTaskEvent> tasks;
 
-  /// Discussions on it.
   final int notes;
 
   TimelineReport get report => branch.report;
@@ -106,7 +88,6 @@ final class ChronicleMilestone extends ChronicleEntry {
   @override
   final int at;
 
-  /// One per task, newest first.
   final List<ChronicleTaskEvent> events;
 
   @override
@@ -121,7 +102,6 @@ final class ChronicleDiscussion extends ChronicleEntry {
   @override
   String get id => 'discussion:${note.id}';
 
-  /// The reply when there is one: that is when the exchange last moved.
   @override
   int get at => (note.reply?.createdAt ?? note.createdAt).millisecondsSinceEpoch;
 }
@@ -129,10 +109,8 @@ final class ChronicleDiscussion extends ChronicleEntry {
 class Chronicle {
   const Chronicle({required this.entries, required this.gaps, required this.counts});
 
-  /// Newest first.
   final List<ChronicleEntry> entries;
 
-  /// The idle stretch after each entry (before the next older one), 0 when short.
   final List<int> gaps;
 
   final Map<ChronicleFilter, int> counts;
@@ -140,8 +118,6 @@ class Chronicle {
   bool get isEmpty => counts[ChronicleFilter.all] == 0;
 }
 
-/// Rollups hold the reports they sum up when those are still kept; the rest
-/// stand on their own. Newest first at every level.
 List<ReportBranch> reportBranches(List<TimelineReport> reports) {
   final byId = {for (final r in reports) r.id: r};
   final nested = {
@@ -166,12 +142,9 @@ List<ReportBranch> reportBranches(List<TimelineReport> reports) {
   ]..sort((a, b) => b.report.end.compareTo(a.report.end));
 }
 
-/// The tasks a report's work moved: edits in its latest stretch of turns,
-/// else anywhere in its period. Groups count once through their leaves.
 List<ChronicleTaskEvent> tasksInReport(List<TimelineTree> trees, TimelineReport report) =>
     _covered(trees, report).tasks;
 
-/// [tasksInReport], with the span it found them in.
 ({int from, int to, List<ChronicleTaskEvent> tasks}) _covered(List<TimelineTree> trees, TimelineReport report) {
   List<ChronicleTaskEvent> within(int from, int to) {
     final events = <ChronicleTaskEvent>[];
@@ -192,7 +165,6 @@ List<ChronicleTaskEvent> tasksInReport(List<TimelineTree> trees, TimelineReport 
               from: edits.first.previousProgress,
               to: edits.last.progress,
               at: edits.last.at,
-              // The task's note now speaks only for its latest revision.
               note: edits.last.note.isNotEmpty || !identical(edits.last, task.history.last)
                   ? edits.last.note
                   : task.note,
@@ -215,7 +187,6 @@ List<ChronicleTaskEvent> tasksInReport(List<TimelineTree> trees, TimelineReport 
   return (from: report.start, to: report.end, tasks: within(report.start, report.end));
 }
 
-/// The reports whose period holds an edit of [task], newest and shortest first.
 List<TimelineReport> reportsForTask(TimelineTask task, List<TimelineReport> reports) {
   final stamps = [for (final r in task.history) r.at, if (task.updatedAt > 0) task.updatedAt];
   if (stamps.isEmpty) return const [];
@@ -236,8 +207,6 @@ ChronicleTaskEvent _current(TimelineTree tree, TimelineTask task) => ChronicleTa
   note: task.note,
 );
 
-/// Every leaf edit in the plans, newest first; a leaf with no saved history
-/// stands for its last update once it is under way.
 List<ChronicleTaskEvent> _leafEdits(List<TimelineTree> trees) {
   final events = <ChronicleTaskEvent>[];
   for (final tree in trees) {
@@ -266,8 +235,6 @@ List<ChronicleTaskEvent> _leafEdits(List<TimelineTree> trees) {
   return events..sort((a, b) => b.at.compareTo(a.at));
 }
 
-/// Edits into bursts: a task once per burst, with where it started and where
-/// it ended up.
 List<ChronicleMilestone> _bursts(List<ChronicleTaskEvent> events) {
   final oldest = events.reversed.toList();
   final bursts = <List<ChronicleTaskEvent>>[];
@@ -307,8 +274,6 @@ List<ChronicleMilestone> _bursts(List<ChronicleTaskEvent> events) {
   ];
 }
 
-/// The chronicle under [filter]. Reports written for idle periods are left
-/// out; of a rollup only the outermost report appears, holding the rest.
 Chronicle buildChronicle(TimelineView view, ChronicleFilter filter) {
   final notesPerReport = <String, int>{};
   for (final note in view.annotations) {
@@ -326,7 +291,6 @@ Chronicle buildChronicle(TimelineView view, ChronicleFilter filter) {
   }
   final edits = _leafEdits(view.trees);
   final allBursts = _bursts(edits);
-  // A report already lists the tasks it moved, from the same span.
   final looseBursts = _bursts([
     for (final e in edits)
       if (!spans.any((s) => e.at >= s.$1 && e.at <= s.$2)) e,
@@ -341,8 +305,6 @@ Chronicle buildChronicle(TimelineView view, ChronicleFilter filter) {
       ChronicleFilter.discussions => discussions,
     },
   ]..sort((a, b) => b.at.compareTo(a.at));
-  // Idle from where the next row ends to the earliest start of anything
-  // newer: a discussion inside a report's working stretch is no pause.
   final gaps = <int>[];
   var since = entries.firstOrNull?.start ?? 0;
   for (final (i, e) in entries.indexed) {

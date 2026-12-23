@@ -10,7 +10,6 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-/** A root child on private pipes. Only fixed reason codes leave it, never what su printed. */
 internal class RootProcess private constructor(private val process: Process) : Closeable {
     private val closed = AtomicBoolean(false)
     private val io = Executors.newSingleThreadExecutor { task -> Thread(task, "dsh-root-pipe").apply { isDaemon = true } }
@@ -29,8 +28,6 @@ internal class RootProcess private constructor(private val process: Process) : C
         checkNotNull(mux).exchange { id -> Bundles.marshal(MuxProtocol.request(request, peer, id)) }
 
     init {
-        // su and the manager write here too (authorization prompts included): drain it so the
-        // pipe never fills, keep nothing.
         thread(isDaemon = true, name = "dsh-root-stderr") {
             runCatching { val buffer = ByteArray(4096); while (process.errorStream.read(buffer) >= 0) { } }
         }
@@ -47,7 +44,6 @@ internal class RootProcess private constructor(private val process: Process) : C
         Frames.read(process.inputStream) ?: throw IOException("rootDisconnected")
     }
 
-    // The deadline is the caller's: a pending authorization blocks the read until the person answers.
     private fun <T> bounded(timeoutMs: Long, action: () -> T): T {
         if (closed.get()) throw IOException("rootDisconnected")
         val task = io.submit(Callable { action() })
@@ -69,8 +65,6 @@ internal class RootProcess private constructor(private val process: Process) : C
         }
         current?.close()
         io.shutdownNow()
-        // Closing a pipe another thread reads can block, so not on the caller's thread. Our
-        // server also exits on stdin EOF; killing su revokes nothing at the manager.
         thread(isDaemon = true, name = "dsh-root-close") {
             runCatching { process.destroyForcibly() }
             runCatching { process.outputStream.close() }

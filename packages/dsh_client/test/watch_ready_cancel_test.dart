@@ -95,8 +95,6 @@ class _Microtasks {
   }
 }
 
-// The observer stays outside the measured SDK Zone. An event-queue turn lets
-// the preceding microtasks drain without counting the observer's continuations.
 Future<void> _eventTurn() {
   final done = Completer<void>();
   Timer.run(done.complete);
@@ -120,7 +118,6 @@ Future<int> _readyCost(String endpoint, int canceledCount) async {
   final errors = <Object>[];
   var canceledEvents = 0;
   try {
-    // The same public anchor starts the mux for both 0 and 32 canceled watches.
     final anchor = meter.zone.run(() => client.mux.ready());
     await _eventTurn();
     expect(carrier.links, hasLength(1));
@@ -151,7 +148,6 @@ Future<int> _readyCost(String endpoint, int canceledCount) async {
     expect(errors, isEmpty);
     expect(carrier.cancels, isEmpty);
 
-    // A later live owner must still use the same shared mux successfully.
     final values = <Object?>[];
     sentinel = meter.zone.run(() => _watch(client, endpoint).listen(values.add, onError: errors.add));
     await _eventTurn();

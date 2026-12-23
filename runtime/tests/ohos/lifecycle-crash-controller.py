@@ -120,7 +120,6 @@ def run_case(name, target, *, baseline=False, scenario='single', damage=None, or
 
 results = []
 try:
-    # This control demonstrably loses a completed result in the original engine.
     baseline = run_case('baseline-outcome-gap', 'outcome', baseline=True)
     assert baseline['count'] == ['A']
     assert baseline['recoveries'][0]['status']['state'] == 'result-unknown'

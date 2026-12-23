@@ -6,9 +6,6 @@ import 'package:dsh_tavern/src/store/chat_store.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// This fixture is the unchanged v1 SQL from frozen T19 tree
-// e26ddf9b783a8bbd117a03ded0f1eb821f1e3382. It builds genuine v1 files;
-// no test first creates v2 and then downgrades only its version header.
 void main() {
   late Directory directory;
   late String path;
@@ -106,8 +103,6 @@ void main() {
       expect(_version(database), ChatStore.schemaVersion);
       _expectUpgradedLegacyData(database, before['data']);
       final oldDefinitions = before['definitions']! as List<Map<String, Object?>>;
-      // V8 deliberately rebuilds memories with constrained provenance. Its
-      // original columns and data are checked separately below.
       final retainedOld = oldDefinitions.where((row) => row['type'] != 'table' || row['name'] != 'memories').toList();
       final keys = retainedOld.map((row) => '${row['type']}:${row['name']}').toSet();
       final retainedDefinitions = _definitions(
@@ -152,8 +147,6 @@ void main() {
       database.execute("INSERT INTO unrelated VALUES (X'00017fff')");
       return _conflictSnapshot(database);
     });
-    // V1 does not use either existing name. V2 first creates presets, then
-    // fails at preset_preferences after V1's user_version was advanced to1.
     expect(() => ChatStore.open(path), throwsA(isA<SqliteException>()));
     _inspect(path, (database) {
       expect(_conflictSnapshot(database), before);
@@ -282,9 +275,6 @@ Map<String, Object?> _legacyData(Database database) => {
   'unrelated': _rows(database, 'SELECT * FROM unrelated'),
 };
 void _expectUpgradedLegacyData(Database database, Object? expected) {
-  // Keep every old row, field, and unknown column under exact comparison.
-  // Strip only the explicitly checked later additions from this genuine v1
-  // fixture. Its extra has neither owned inspection nor portable display data.
   const addedNames = {'stream_text', 'stream_reasoning', 'deleted_by', 'reported_usage', 'speaker_character_id'};
   expect(
     _rows(database, 'PRAGMA table_info(nodes)')
@@ -461,8 +451,6 @@ void _legacyDatabase(Database database) {
   database.execute("INSERT INTO agent_runs VALUES ('run', 'chat', 'a', 'future', 1000, NULL, '{\"keep\":true}')");
 }
 
-// Frozen v1 SQL is appended below; it is deliberately independent of the
-// production registry so these are real 1 -> 2 migration fixtures.
 
 const _schemaV1 = '''
 CREATE TABLE chats (

@@ -43,6 +43,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (!expectedFile || !actualFile) throw new Error('Usage: node compare.mjs ST.request.raw.json Dart.request.raw.json');
   const report = compareRequests(await fs.readFile(expectedFile), await fs.readFile(actualFile));
   console.log(JSON.stringify(report, null, 2));
-  // Even JSON-equivalent formatting differences fail strict byte acceptance.
   process.exitCode = report.rawEqual ? 0 : 1;
 }

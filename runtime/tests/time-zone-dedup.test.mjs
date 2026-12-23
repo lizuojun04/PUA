@@ -39,7 +39,6 @@ for (const size of [20, 200]) test(`actual pre-step validates ${size} repeated U
 });
 test('zero and single valid zones retain their constructor costs and ignored sources stay ignored', async t => {
   const f = await fixture(t);
-  // 0.3 reads source.kind/clientTimeZone, not the old RPC-id type gate.
   const ignored = [message('invalid', { kind: 'fixture' }), message('invalid', { kind: 'plugin' }), message(42), message(undefined)];
   for (const messages of [[], ignored]) {
     const observed = await counted(() => f.run(messages));
@@ -49,7 +48,6 @@ test('zero and single valid zones retain their constructor costs and ignored sou
   const observed = await counted(() => f.run([message('UTC')]));
   assert.equal(policy(observed.result), resolved('UTC'));
   assert.deepEqual(observed.counts(), { validation: 1, timestamp: 0 });
-  // 0.3 no longer filters a user source by the obsolete rpcId type gate.
   const withoutLegacyRpcId = await counted(() => f.run([message('UTC', { rpcId: null })]));
   assert.equal(policy(withoutLegacyRpcId.result), resolved('UTC'));
   assert.deepEqual(withoutLegacyRpcId.counts(), { validation: 1, timestamp: 0 });

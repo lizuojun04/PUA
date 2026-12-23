@@ -80,7 +80,6 @@ test('empty FormData keeps its closing boundary across 307', async () => {
   await redirectRound(307, (url) => new api.Request(url, {
     method: 'POST', body: new api.FormData(),
   }), (rows) => {
-    // An empty body starts with the closing delimiter, which has two extra dashes.
     for (const row of rows) row.bodyBoundary = row.bodyBoundary.slice(0, -2);
     assertReplay(rows);
   });
@@ -132,8 +131,6 @@ test('the replay Blob retains a lazy file-backed handle', async (t) => {
     await file.close();
     const body = new FormData();
     body.append('data', await openAsBlob(filename), 'large.bin');
-    // Isolate replay-source construction from the upstream first-send producer.
-    // That producer is unchanged by this patch; this is not a peak-upload-memory test.
     body.get('data').stream = () => new ReadableStream({ start(controller) { controller.close(); } });
     const before = process.memoryUsage();
     const [extracted] = extractBody(body);

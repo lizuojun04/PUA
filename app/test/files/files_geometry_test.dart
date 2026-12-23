@@ -1,8 +1,3 @@
-// The 文件 page's symmetry, measured: path capsules with equal insets and
-// one height, chevrons centred between them, the search field, capsules and
-// list card on the same 16 margins, the search field's two end slots
-// mirrored and its height unchanged by typing, glyphs centred in their slot.
-
 import 'package:dsh_app/ui/common/breadcrumb_row.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
 import 'package:dsh_app/ui/files/file_glyph.dart';
@@ -57,7 +52,6 @@ void main() {
         _near(text.center.dy, box.center.dy, 'label centred');
       }
       expect(heights, {BreadcrumbRow.height});
-      // The chevron sits midway between its capsules, on their centre line.
       final chevron = _rect(tester, find.byIcon(AppIcons.disclosure).first);
       final first = _rect(tester, find.descendant(of: capsules.at(0), matching: find.byType(Container)).first);
       final second = _rect(tester, find.descendant(of: capsules.at(1), matching: find.byType(Container)).first);
@@ -75,15 +69,12 @@ void main() {
       tester,
       find.descendant(of: find.byType(BreadcrumbCapsule).first, matching: find.byType(Container)).first,
     );
-    // The card: the first row spans it edge to edge.
     final row = _rect(tester, find.byType(ListPageRow).first);
     _near(search.left, 16, 'search left');
     _near(width - search.right, 16, 'search right');
     _near(firstCapsule.left, 16, 'capsules left');
     _near(row.left, 16, 'card left');
     _near(width - row.right, 16, 'card right');
-    // 12 between the search field and the capsules, and the capsules and
-    // the card (whose first row starts 4 in).
     _near(firstCapsule.top - search.bottom, BreadcrumbRow.gap, 'gap above');
     _near(row.top - 4 - firstCapsule.bottom, BreadcrumbRow.gap, 'gap below');
   });

@@ -28,9 +28,6 @@ async function fixture(t){
  };
  return{file,request};
 }
-// I/O scheduling fence only. At this boundary the unchanged production route
-// has completed its real stat/path checks. Grow the same real file, then call
-// Node's original readFile. No fake Stat/Buffer, loader flags, sleeps or hook.
 function growAtRead(t,file,size){
  const read=fs.readFile;let calls=0;
  const mocked=t.mock.method(fs,'readFile',async function(path,...args){

@@ -16,7 +16,6 @@ const commands = [], checks = [], results = [];
 const expect = (pass, name) => { if (!pass) throw Object.assign(new Error(name), { code: 'ERR_PROXY_PAIR_ASSERTION' }); checks.push(name); };
 const fixture = await createProxyFixtures({ directory: join(output, 'private-fixture') });
 const originalArgv = ['python3', '-c', `import sys,urllib.request\ntry:\n data=urllib.request.urlopen('http://proxy-target.invalid:${fixture.settings.httpOriginPort}/nonce',timeout=4).read(128)\n if data!=b'DSH_PROXY_RESEARCH_NONCE_V1\\n':sys.exit(78)\n print('PROXY_HTTP_OK')\nexcept Exception:\n print('PROXY_HTTP_FAILURE');sys.exit(77)\n`];
-// Only this pipe payload contains proxy addresses or authentication values.
 const pipeInput = JSON.stringify({ ...fixture.settings, originalArgv, classifyOriginalGh: !!retainedDirectory });
 const digest = value => createHash('sha256').update(value).digest('hex');
 const writeJSON = (name, value) => writeFile(join(output, name), JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
@@ -30,8 +29,6 @@ async function run(phase) {
     join(output, 'guest-proxy.mjs'), nativeDirectory, assets, archive, privateDirectory, target, phase];
   const startNs = process.hrtime.bigint().toString();
   const child = spawn(node, argv, { env: environment, stdio: ['pipe', 'pipe', 'pipe'] });
-  // Native/library startup errors are not blindly persisted: an error may
-  // contain a URL. Count output, retain only the child's closed-schema RESULT.
   let stdoutBytes = 0, stderrBytes = 0, timedOut = false, overBudget = false;
   child.stdout.on('data', bytes => { stdoutBytes += bytes.length; if (stdoutBytes + stderrBytes > 8 * 1024 * 1024) { overBudget = true; child.kill('SIGTERM'); } });
   child.stderr.on('data', bytes => { stderrBytes += bytes.length; if (stdoutBytes + stderrBytes > 8 * 1024 * 1024) { overBudget = true; child.kill('SIGTERM'); } });
@@ -83,8 +80,6 @@ try {
     else if (item.name === 'python-domestic-bypass') expect(proxy.length === 0 && ['gitee.com', 'repo.gitee.com', 'huaweicloud.com', 'repo.huaweicloud.com'].every(host => origin.some(row => row.hostRole === host)), 'real urllib bypasses proxy for all four hostnames with only DNS redirected by explicit fixture');
     else if (item.name === 'direct-removes-inherited-proxy') expect(proxy.length === 0 && origin.some(row => row.hostRole === 'host-alias'), 'direct mode removes inherited proxy fallback in an actual guest client');
     else expect(false, 'unknown research network case');
-    // A real client may first negotiate Basic with an unauthenticated CONNECT
-    // and retry after 407. The fixture never forwards that initial challenge.
     expect(proxy.length === 0 || proxy.some(row => row.authorized), 'a proxied client path includes actual successful authentication');
     network.push({ case: item.name, proxyEvents: proxy.length,
       authenticationChallenges: proxy.filter(row => !row.authorized).length,

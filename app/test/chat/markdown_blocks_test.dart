@@ -1,6 +1,3 @@
-// A long or streamed reply is drawn in blocks (#1469): new text re-renders
-// only the last block, and the blocks lay out exactly as one GptMarkdown.
-
 import 'package:dsh_app/ui/chat/render/markdown_blocks.dart';
 import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/ui/chat/render/markdown_split.dart';
@@ -20,7 +17,6 @@ MarkdownBlockSplit _split([int minLength = 0]) => MarkdownBlockSplit(html: _html
 
 final _paragraphs = [for (var i = 0; i < 12; i++) '第 $i 段：${'正文写长一点，' * 4}结束。'];
 
-/// Every construct the samples have, with prose between them.
 final _reply = [
   headingsReply,
   _paragraphs[0],
@@ -81,8 +77,6 @@ void main() {
         'Middle.\n\n',
         '```dart\nvoid a() {}\n\nvoid b() {}\n```\n\n',
       ]);
-      // A table, a quote, maths and HTML draw to their edges: no cut next to
-      // any of them, so the rest is one block.
       expect(blocks, hasLength(5));
       expect(blocks.last, startsWith('After code.'));
     });

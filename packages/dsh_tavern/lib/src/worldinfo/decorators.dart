@@ -1,9 +1,5 @@
-// Character Card V3 SPEC_V3.md, blob cb9749821955047890ac88aa84ec0b235ae0fb5d,
-// plus the two native ST decorators at commit 7e8663cd9c184a550b37238218bdd32c6efc68e9.
 part of 'world_info.dart';
 
-/// One lexical header line. No macro expansion, fallback choice or runtime
-/// context is evaluated by this descriptor.
 class WorldInfoDecoratorHeaderLine {
   const WorldInfoDecoratorHeaderLine({
     required this.number,
@@ -13,18 +9,14 @@ class WorldInfoDecoratorHeaderLine {
     required this.value,
   });
 
-  /// One-based line number in the original content.
   final int number;
 
-  /// Zero-based UTF-16 offset of the first @ in the original content.
   final int offset;
   final bool isFallback;
   final String? name;
   final String value;
 }
 
-/// Reads the same leading header boundary used by execution and regex intake.
-/// The returned list is immutable; ordinary body lines are not decorators.
 List<WorldInfoDecoratorHeaderLine> worldInfoDecoratorHeader(String content) =>
     List.unmodifiable(_decoratorHeader(content).lines);
 
@@ -33,8 +25,6 @@ final _decoratorTrailingNewlines = RegExp(r'[\r\n]+$');
 final _decoratorHeaderBody = RegExp(r'^([a-z_]+)(?:[ \t]+(.*))?$');
 final _decoratorLeadingNewlines = RegExp(r'^[\r\n]+');
 
-/// Shared lexical boundary for execution and import inspection. This does not
-/// decide runtime fallback eligibility or evaluate any macro.
 ({List<WorldInfoDecoratorHeaderLine> lines, int end}) _decoratorHeader(String text) {
   if (!text.startsWith('@@')) return (lines: const [], end: 0);
   final lines = <WorldInfoDecoratorHeaderLine>[];
@@ -69,7 +59,6 @@ List<String>? _decoratorKeys(String text) {
   return keys.any((value) => value.isEmpty) ? null : keys;
 }
 
-/// Full V3 semantics. ST's limited parser is kept separately for timer hashes.
 class _Decorators {
   _Decorators(this.entry, this.input) {
     final text = entry.content;
@@ -92,8 +81,6 @@ class _Decorators {
         }
       }
     }
-    // V3 requires trimming newlines adjacent to decorator lines, but not the
-    // ordinary content's spaces or trailing newlines.
     content = header.end == 0 ? text : text.substring(header.end).replaceFirst(_decoratorLeadingNewlines, '');
   }
 
@@ -172,7 +159,6 @@ class _Decorators {
     final explicitDepth = values['depth'] as num?;
     final reverse = values['reverse_depth'] as num?;
     final rawDepth = explicitDepth ?? (reverse == null ? null : input.messageCount - reverse);
-    // A clamped or truncated depth of zero does not declare V3 prefill.
     return rawDepth == 0;
   }
 
@@ -236,9 +222,6 @@ class _Decorators {
   }
 }
 
-/// Observed admissions on the selected branch; prior imported history is never
-/// guessed. A content hash change starts a fresh record. Same-count previews or
-/// retries cannot increment a record twice.
 class _DecoratorHistory {
   _DecoratorHistory(this.input, this.pack)
     : state = jsonDecode(jsonEncode(input.decoratorState)) as Map<String, Object?>;

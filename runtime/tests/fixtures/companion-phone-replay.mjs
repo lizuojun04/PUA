@@ -1,5 +1,3 @@
-// Actual production routes and numeric loopback HTTP. Owner admission is the
-// only replaced HTTP boundary; the pinned engine fixture captures provider POSTs.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';

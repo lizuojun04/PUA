@@ -1,6 +1,3 @@
-// The reliable byte stream the gateway runs over (docs/design/desktop.md): a TCP socket on
-// the local network now, a P2P or relay stream later. Everything above it stays the same.
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,7 +6,6 @@ abstract interface class GatewayByteChannel {
   Stream<List<int>> get input;
   void write(List<int> bytes);
 
-  /// Sends what is written, then ends the stream.
   Future<void> close();
   void destroy();
 }
@@ -44,12 +40,10 @@ class SocketGatewayChannel implements GatewayByteChannel {
   void destroy() => _socket.destroy();
 }
 
-/// Cuts a byte stream into the `u16` big-endian length prefixed messages the gateway sends.
 class GatewayFrameReader {
   final _pending = BytesBuilder(copy: false);
   int _have = 0;
 
-  /// Adds [chunk] and returns the messages it completes.
   List<Uint8List> add(List<int> chunk) {
     _pending.add(chunk);
     _have += chunk.length;
@@ -69,7 +63,6 @@ class GatewayFrameReader {
   }
 }
 
-/// [message] with its length in front.
 Uint8List gatewayFrame(List<int> message) {
   final out = Uint8List(message.length + 2);
   out[0] = message.length >> 8;

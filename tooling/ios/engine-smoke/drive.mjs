@@ -1,11 +1,3 @@
-// Drives real tool and lifecycle rounds on the iOS Simulator: the same
-// five tools as runtime/ohos/sim/round.mjs, then Node Worker, git, rg, 2 MiB output,
-// cancellation, stop during a Worker, persisted sessions and another round after restart.
-//
-//   node drive.mjs --simulator <udid> --smoke <binary> --frameworks <dir> --runtime <tree> \
-//     --work <new dir> --ws <dir holding the ws package>
-//
-// The Simulator shares this Mac's filesystem and loopback, which is what makes this work.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -42,8 +34,6 @@ const report = { status: 'BLOCKED', stage: 'startup', approvals: 0, restart: 'no
 const fail = (message) => { throw new Error(message); };
 
 const model = await startScenarios(workspace);
-// The phone tools' backend, wired the way EngineChannel.preparePhone does it. Only the
-// system actions themselves need the app.
 const phoneRun = randomUUID();
 const phoneDirectory = join(realpathSync(work), 'phone');
 mkdirSync(phoneDirectory, { mode: 0o700 });
@@ -89,7 +79,6 @@ const repeats = new Map();
 const noteLine = (line) => {
   line = line.replace(/([?&]token=)[^\s]+/gu, '$1<redacted>');
   appendFileSync(logFile, line + '\n');
-  // A warning repeated thousands of times would push the cause out of the tail.
   const key = line.replace(/\d+/g, '#');
   const seen = (repeats.get(key) ?? 0) + 1;
   repeats.set(key, seen);
@@ -117,7 +106,6 @@ engine.stdout.on('data', (data) => {
         for (const waiter of readyWaiters.splice(0)) waiter();
       } else {
         noteLine(JSON.stringify(row));
-        // The one exit a restart asks for isn't the engine ending by itself.
         if (row.kind === 'exit' && restarting) restarting = false;
         else if (row.kind === 'exit' || row.kind === 'error' || row.kind === 'fatal') {
           engineEnded = row;
@@ -255,7 +243,7 @@ async function round(ready, { mode = 'normal', restore, resume = false } = {}) {
     close();
     return sessionId;
   }
-  await rm(model.file, { force: true }); // Only this new test workspace's own five-tool fixture.
+  await rm(model.file, { force: true });
   writeFileSync(join(workspace, 'scenario-mode.txt'), mode);
   report.stage = mode;
   const approvalsBefore = report.approvals;

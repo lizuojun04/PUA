@@ -1,6 +1,3 @@
-// Fakes and sample data for the forum tests: an in-memory ForumApi, a fixed
-// auth state, and a small Chinese forum to draw goldens from.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -19,7 +16,6 @@ String fixtureText(String name) => File('test/forum/fixtures/$name').readAsStrin
 
 final forumBase = Uri.parse('https://forum.test');
 
-// ── Fake API ─────────────────────────────────────────────────────────────────
 
 class FakeForumApi implements ForumApi {
   FakeForumApi({
@@ -50,14 +46,12 @@ class FakeForumApi implements ForumApi {
   final Map<ForumFeed, List<ForumTopicListPage>> feeds;
   final Map<int, ForumTopicDetail> topicDetails;
 
-  /// Posts served by [posts], by id.
   final Map<int, ForumPost> morePosts;
   ForumNotificationPage notificationPage;
   ForumSearchResult searchResult;
   ForumUserSummary summary;
   ForumCurrentUser? user;
 
-  /// Thrown by every call when set.
   ForumException? failWith;
 
   final calls = <String>[];
@@ -170,7 +164,6 @@ class FakeForumApi implements ForumApi {
   Future<void> revokeKey() async => _check('revoke');
 }
 
-/// Auth fixed at [initial]; sign-in calls are recorded, not performed.
 class FakeForumAuth extends ForumAuthController {
   FakeForumAuth(this.initial);
 
@@ -224,7 +217,6 @@ List<Override> forumOverrides(
   forumAuthProvider.overrideWith(authController ?? () => FakeForumAuth(auth)),
 ];
 
-// ── Sample forum ─────────────────────────────────────────────────────────────
 
 const sampleCategories = [
   ForumCategory(id: 1, name: '公告', slug: 'announcements', color: 'E45735', position: 0, permission: 3),
@@ -303,7 +295,6 @@ List<ForumTopic> sampleTopics() => [
 ForumTopicListPage sampleTopicPage({bool more = false}) =>
     ForumTopicListPage(topics: sampleTopics(), moreTopicsUrl: more ? '/latest?page=1' : null, canCreateTopic: true);
 
-/// A plugin share link, as a post would carry it.
 ShareLink samplePluginLink() => ShareLink.inline(
   ShareKind.plugin,
   encodeShareCode(

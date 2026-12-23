@@ -1,13 +1,3 @@
-// 连接器与 MCP: the Connectors bundle is switched on by the first change, the
-// form sends the whole draft with the revision it was made on (and stops when
-// its server changed elsewhere), a stored secret stays a reference, rows
-// switch and delete by id, the import sends each pick's id and digest, the
-// official connectors install at the Host's own version and switch here, and
-// an account signs in where it belongs (its connector's sheet, its server's
-// page), with the connector's own prompt once it is switched on. Servers in
-// the Host's own settings are written whole through the engine settings,
-// tool loading, timeouts and reconnecting included.
-
 import 'dart:async';
 
 import 'package:dsh_app/l10n/l10n.dart';
@@ -28,17 +18,14 @@ import 'support/fake_plugin_host.dart';
 class _Host extends FakePluginCarrier {
   final streams = _Streams();
 
-  /// Whether the Connectors bundle (and its service) is on.
   bool enabled = true;
   String revision = 'r1';
   List<Object?> rows = [];
   List<Object?> running = [];
 
-  /// Bundles besides the Connectors bundle itself.
   List<Object?> bundles = [];
   List<Object?> accounts = [];
 
-  /// `mcp-manager.servers` as the profile holds it; null for a Host without.
   Map<String, Object?>? hosted;
   int settingsRevision = 1;
 
@@ -66,7 +53,6 @@ class _Streams extends FakeMuxLink {
   String? _servers;
   String? _accounts;
 
-  /// The list as another client left it.
   void pushServers() =>
       _item(_servers!, {'available': true, 'revision': host.revision, 'servers': host.rows});
 
@@ -121,8 +107,6 @@ const _docs = {
   },
 };
 
-/// An account as a connector registers it: disconnected, with 连接 and the
-/// prompt shown once its plugin is switched on.
 Map<String, Object?> _account(String key, {String? package, String title = '飞书账号'}) => {
   'key': key,
   'packageName': ?package,
@@ -162,7 +146,6 @@ void main() {
   setUp(() {
     host = _Host();
     client = DshClient.withCarrier(host);
-    // As rc.2 lists it: carried by the installation, not a profile dependency.
     host.handlers['pluginManager/listBundles'] = (_) => [
       bundleJson(
         connectorsBundle,
@@ -257,7 +240,6 @@ void main() {
         'headers': [],
         'command': 'npx',
         'args': ['-y', '@acme/docs-mcp'],
-        // A secret-looking name starts out a secret; the rest stay plain.
         'env': [
           {'key': 'API_KEY', 'value': 'fixture-key', 'secret': true},
           {'key': 'REGION', 'value': 'cn', 'secret': false},
@@ -299,7 +281,6 @@ void main() {
     await show(tester);
     expect(find.text('已连接 · 2 个工具 · mcp.example.com'), findsOneWidget);
     expect(find.text('已关闭 · 无法识别的配置，只能在主机上改'), findsOneWidget);
-    // A connector's server has no row of its own: status and the menu only.
     expect(find.text('feishu'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(2));
     expect(tester.widget<Switch>(find.byType(Switch).last).onChanged, isNull);
@@ -377,7 +358,6 @@ void main() {
     await show(tester);
     await tester.tap(find.text('从 Codex / Claude Code 导入'));
     await pumpFrames(tester);
-    // Local-scope servers start unpicked; blocked ones say why.
     expect(find.text('导入 1 个'), findsOneWidget);
     expect(find.text('仅项目 app'), findsOneWidget);
     expect(find.text('node server.mjs'), findsOneWidget);
@@ -448,7 +428,6 @@ void main() {
     await show(tester);
     expect(find.byKey(const ValueKey('account-mcp:docs')), findsOneWidget);
     expect(find.byKey(const ValueKey('account-@deepseek-ai/dsh-feishu')), findsNothing);
-    // Its row says how the account stands; no way out to the web version.
     final feishu = find.byKey(const ValueKey('connector-feishu'));
     await tester.scrollUntilVisible(feishu, 200);
     expect(find.descendant(of: feishu, matching: find.text('未连接')), findsOneWidget);
@@ -458,7 +437,6 @@ void main() {
     final account = find.byKey(const ValueKey('account-@deepseek-ai/dsh-feishu'));
     expect(account, findsOneWidget);
     expect(find.descendant(of: account, matching: find.text('与终端里的 CLI 共用')), findsOneWidget);
-    // Already on its page: no 打开.
     expect(find.descendant(of: account, matching: find.text('打开插件页')), findsNothing);
     await tapShown(tester, find.descendant(of: account, matching: find.text('连接账号')));
     expect(host.argsOf('connectorAccounts/start').single, {'key': '@deepseek-ai/dsh-feishu', 'operation': 'connect'});
@@ -489,8 +467,6 @@ void main() {
     await tester.tap(find.text('去连接'));
     await pumpFrames(tester);
     expect(host.argsOf('connectorAccounts/start').single, {'key': 'dingtalk', 'operation': 'connect'});
-    // The sign-in page comes after the prompt is gone, with no account on
-    // screen: it still opens, once.
     host.accounts = [
       {
         ..._account('dingtalk', package: '@deepseek-ai/dsh-dingtalk', title: '钉钉账号'),
@@ -627,7 +603,6 @@ void main() {
     expect(value['expandTemplates'], isTrue);
     expect(value['toolCallTimeoutMs'], 45000);
 
-    // Another client changes it while the page is open: no write over it.
     await tapShown(tester, find.descendant(of: row, matching: find.text('tool')));
     host.hosted = {
       'tool': {...original, 'command': 'other'},
@@ -663,7 +638,6 @@ void main() {
     await show(tester, overrides: [mcpServerRowApiProvider.overrideWithValue(api)]);
     await tapShown(tester, find.text('docs'));
     await tapShown(tester, find.byKey(const ValueKey('mcp-advanced')));
-    // A server that signs in also shows its OAuth timeouts.
     expect(find.text('等待授权（秒）'), findsOneWidget);
     await tester.tap(find.text('用到时再加载'));
     await pumpFrames(tester);
@@ -726,7 +700,6 @@ void main() {
     await advancedThenSave();
     expect(host.argsOf('connectors/saveServer'), hasLength(1));
 
-    // Another client moved the address meanwhile: the form must not put the old one back.
     host.rows = [_docs];
     host.streams.pushServers();
     await pumpFrames(tester);
@@ -773,20 +746,17 @@ void main() {
     });
 
     test('is checked with the kept wait as the Host will see them', () {
-      // The first wait falls back to the 5 s held below, which a 10 s longest wait allows.
       final page = fields({'initialDelayMs': 1000, 'maxDelayMs': 10000}, {'initialDelayMs': 5000});
       page.initialDelay.clear();
       expect(opsOf(page), [
         {'op': 'unset', 'path': ['reconnect', 'initialDelayMs']},
       ]);
-      // A 4 s longest wait would put that 5 s first wait out of order: nothing is written.
       page.maxDelay.text = '4';
       final refused = page.changes(l10n);
       expect(refused.problem, l10n.mcpReconnectOrder);
       expect(refused.ops, isEmpty);
       page.dispose();
 
-      // With nothing below, an emptied first wait is the Host's 0.5 s.
       final bare = fields({'initialDelayMs': 100, 'maxDelayMs': 300}, const {});
       bare.initialDelay.clear();
       expect(bare.changes(l10n).problem, l10n.mcpReconnectOrder);

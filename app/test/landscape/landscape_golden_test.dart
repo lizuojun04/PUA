@@ -1,11 +1,3 @@
-// Goldens of the landscape / tablet layouts: a phone on its
-// side (chat, keyboard up, drawer, 对话详情 page, a page, the share panel and its
-// image page),
-// the chat at 600 and 840, and search and the terminal at 1280. The 1280
-// chat is test/shell/adaptive/adaptive_home_test.dart's. Regenerate with
-//
-//   flutter test --update-goldens test/landscape/landscape_golden_test.dart
-
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/session_search.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -37,7 +29,6 @@ List<Override> _shell() => [
   settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true, apiKey: testKey))),
 ];
 
-/// [name]_light / _dark (or only [only]) of [build] on [win].
 void _golden(
   String name,
   Win win,
@@ -59,7 +50,6 @@ void _golden(
   }
 }
 
-/// A page with one button that runs [open].
 class _Launcher extends StatelessWidget {
   const _Launcher(this.open);
 
@@ -87,7 +77,6 @@ void main() {
   });
   tearDown(thawClocks);
 
-  // ── A phone on its side ────────────────────────────────────────────────
   _golden('phone_chat', phoneLeft, (b) => homeApp(brightness: b));
   _golden(
     'phone_chat_keyboard',
@@ -100,8 +89,6 @@ void main() {
       await pumpFrames(tester, 8);
     },
   );
-  // A six-line draft with the keyboard up: the editor keeps to what fits
-  // above the keyboard and scrolls inside, the chat keeps its strip.
   _golden(
     'phone_chat_keyboard_draft',
     phoneLeft,
@@ -172,11 +159,9 @@ void main() {
     },
   );
 
-  // ── 600 and 840 ────────────────────────────────────────────────────────
   _golden('w600_chat', w600, (b) => homeApp(brightness: b), only: const [Brightness.light]);
   _golden('w840_chat', w840, (b) => homeApp(brightness: b));
 
-  // ── 1280 ───────────────────────────────────────────────────────────────
   _golden(
     'w1280_search',
     w1280,

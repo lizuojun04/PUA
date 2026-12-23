@@ -2,7 +2,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 
 import java.net.InetAddress
 
-/** Keep the address and port from one complete discovery response together. */
 internal data class AdbEndpoint(val address: InetAddress, val port: Int) {
     companion object {
         fun discovered(address: InetAddress?, port: Int): AdbEndpoint? =
@@ -10,7 +9,6 @@ internal data class AdbEndpoint(val address: InetAddress, val port: Int) {
     }
 }
 
-/** A discovery callback may already be running when its mDNS instance is stopped. */
 internal class AdbDiscoverySlot {
     private var owner: Any? = null
     private var endpoint: AdbEndpoint? = null
@@ -25,7 +23,6 @@ internal class AdbDiscoverySlot {
         endpoint = null
     }
 
-    // The owner check and publication share the same lock as begin/retire.
     @Synchronized fun publish(ticket: Any, address: InetAddress?, port: Int): Boolean {
         if (owner !== ticket) return false
         val value = AdbEndpoint.discovered(address, port) ?: return false

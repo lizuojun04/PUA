@@ -1,5 +1,3 @@
-// Independent contender: forward real filesystem calls and report an actual
-// writer-lock EEXIST. The parent advances only this injected ledger clock.
 import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
@@ -8,7 +6,6 @@ const [directory, encoded, initial] = process.argv.slice(2);
 const record = JSON.parse(encoded);
 let clock = Number(initial);
 let reported = false;
-// Both lock implementations delegate real exclusive opens; observe either API.
 for (const method of ['open', 'writeFile']) {
   const original = fs[method];
   fs[method] = async (...args) => {

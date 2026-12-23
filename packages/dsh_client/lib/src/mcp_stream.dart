@@ -3,7 +3,6 @@ import 'dart:async';
 import 'endpoint_compat.dart';
 import 'session_api.dart';
 
-/// A missing optional export is distinct from an empty, supported snapshot.
 Stream<T?> watchMcpRemote<T>(DshClient client, String endpoint, T Function(Object?) read) {
   final controller = StreamController<T?>();
   void fail(Object error, StackTrace stack) {
@@ -27,8 +26,6 @@ Stream<T?> watchMcpRemote<T>(DshClient client, String endpoint, T Function(Objec
           .items
           .map(read)
           .listen(controller.add, onError: fail, onDone: controller.close, cancelOnError: true);
-      // Own the Mux subscription directly; an idle async* await-for cannot
-      // observe cancellation until another snapshot wakes it.
       controller
         ..onPause = subscription.pause
         ..onResume = subscription.resume

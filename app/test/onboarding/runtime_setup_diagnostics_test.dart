@@ -140,8 +140,6 @@ class _NoConnection extends LocalConnectionController {
   }
 }
 
-// Only expose the completion of the real exporter. Both operations delegate
-// to production code, including collectDiagnostics, ZIP creation and cleanup.
 class _ObservedExporter extends DiagnosticsExporter {
   _ObservedExporter({
     required super.collect,
@@ -265,8 +263,6 @@ class _Fixture {
   }
 
   Future<void> export(WidgetTester tester, String action) async {
-    // Real file I/O is awaited in a real-async zone. The observed operation
-    // includes the save's finally cleanup; no wall-clock sleeps are used.
     await tester.runAsync(() async {
       await tester.tap(find.text(action));
       expect(exporterBuilds, 1);
@@ -467,7 +463,6 @@ void main() {
     await fixture.pump(tester);
     expect(_exportEntry, findsNothing);
     expect(find.widgetWithText(FilledButton, '重试'), findsNothing);
-    // Past the ring of light and the check.
     await tester.pump(const Duration(seconds: 2));
     expect(fixture.completed, 1);
     expect(fixture.runtime.mutations, isEmpty);

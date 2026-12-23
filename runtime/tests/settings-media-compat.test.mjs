@@ -1,4 +1,3 @@
-// Read the actual published module metadata; this does not render a browser.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -21,8 +20,6 @@ test('settings root emits its narrow layout with a classic max-width query', {
   });
   assert.match(css, /@media\s*\(max-width:\s*767px\)/);
   assert.doesNotMatch(css, /@media\s*\(width\s*<=\s*767px\)/);
-  // The normal narrow layout still excludes desktop titlebars and keeps the
-  // three rows and horizontally scrollable navigation from the source CSS.
   const narrow = css.slice(css.indexOf('@media (max-width:767px)'));
   assert.match(narrow, /html:not\(\[data-windows-titlebar\]\):not\(\[data-platform=darwin\]\)/);
   assert.match(narrow, /grid-template:[^;}]*minmax\(0,1fr\)\/minmax\(0,1fr\) auto/);

@@ -1,6 +1,3 @@
-// Foreground fallback when Android refuses/silences the overlay microphone.
-// It uses chat's recorder/controller, the phone's offline model, and its own
-// text field so no existing chat draft is replaced or sent.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

@@ -111,7 +111,6 @@ class PhoneCompareTest(unittest.TestCase):
 
     def test_known_counts_are_preserved_without_adding_cached_input(self):
         data = native_export()
-        # A protocol fixture only; the current Dart producer leaves all four unknown.
         data["metrics"].update(model_calls=2, input_tokens=100, output_tokens=10, cached_input_tokens=25)
         row = pc.native(data, "search").rows[("search",)]
         self.assertEqual(row["input_tokens"], 100)

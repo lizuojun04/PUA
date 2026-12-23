@@ -247,7 +247,6 @@ test('malformed native ACK cannot reach the owner callback as valid authority', 
 });
 
 
-// The heartbeat is not a request for the per-call diagnostics view.
 test('host heartbeats and transitions avoid detailed history while full queries retain it', async t => {
   const hash = '0'.repeat(64);
   const f = await fixture(t, { async seedHistory(journal) {

@@ -7,19 +7,14 @@ import 'connection_state.dart';
 import 'hosts_state.dart';
 
 const _receiptTimeout = Duration(seconds: 10);
-/// Where a fork's copied history ends.
 const forkSeedBoundary = 'session/end-seed';
 
-/// A prompt the person sent in this session itself: not injected context, and
-/// not one sent on someone's behalf.
 bool isOwnPrompt(UserMessageEvent event) =>
     event.seq >= 0 &&
     event.message.role == MessageRole.user &&
     event.isHumanPrompt &&
     !event.message.source.raw.containsKey('principal');
 
-/// The first own human prompt after the latest fork boundary, if the loaded
-/// events (in seq order) cover that boundary continuously through the tail.
 int? firstOwnForkPrompt(Iterable<SessionLogEvent> events) => _forkPromptTail(events).first?.seq;
 
 ({bool sawBoundary, int? throughSeq, UserMessageEvent? first}) _forkPromptTail(Iterable<SessionLogEvent> events) {
@@ -31,7 +26,6 @@ int? firstOwnForkPrompt(Iterable<SessionLogEvent> events) => _forkPromptTail(eve
   for (final event in events) {
     if (previous != null && event.seq <= previous) ordered = false;
     if (event.type == forkSeedBoundary) {
-      // Forks copy older boundaries too. Only the latest marker counts.
       sawBoundary = true;
       continuous = event.seq >= 0;
       first = null;
@@ -45,8 +39,6 @@ int? firstOwnForkPrompt(Iterable<SessionLogEvent> events) => _forkPromptTail(eve
   return (sawBoundary: sawBoundary, throughSeq: covered ? previous : null, first: covered ? first : null);
 }
 
-/// Finds the durable prompt of a newly sent fork, after the send is acknowledged.
-/// This is only a receipt for local version binding, not for the turn's reply.
 Future<int?> waitForForkPrompt(
   ProviderContainer container, {
   required String sessionId,
@@ -91,15 +83,10 @@ Future<int?> waitForForkPrompt(
       if (prompt.requestId == requestId) {
         finish(prompt.seq);
       } else if (sawBoundary) {
-        // The first prompt belongs to a different request. A later one is not
-        // this version's source, even if its receipt would otherwise match.
         finish(null);
       }
     }
 
-    // A passive follow avoids keeping a ChatController, token deltas or
-    // approval listeners alive just for this one receipt. The initial snapshot
-    // also covers a prompt that committed before its send ACK returned.
     final follow = client
         .watch(
           sessionId,
@@ -107,7 +94,6 @@ Future<int?> waitForForkPrompt(
             assistantStream: false,
             includeHostEvents: false,
             includeSyncEvents: true,
-            // A turn-only snapshot would start after the fork boundary.
             turnWindow: TurnWindow(1, 3),
           ),
         )
@@ -158,12 +144,10 @@ Future<int?> waitForForkPrompt(
       deadline.cancel();
       return follow.cancel();
     });
-    // Connection changes can be queued while the follow stream is closing.
     if (seq == null || hosts.closed || connections.closed) return null;
     final stillOwns = container.read(activeHostProvider) == host && owns(container.read(activeConnectionProvider));
     return stillOwns && !retired ? seq : null;
   } on StateError {
-    // The provider scope can be disposed between the ACK and this read.
     return null;
   } on DshException {
     return null;

@@ -10,7 +10,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class ShellConnection(val link: ShellLink? = null, val errorCode: String? = null)
 
-/** A timed-out exchange always retires the link; its response can never become a later reply. */
 internal class ShellLink(
     val backend: String,
     private val exchange: (Bundle) -> Bundle,

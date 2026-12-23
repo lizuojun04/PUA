@@ -10,6 +10,7 @@ import { pipeline } from 'node:stream/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { findHost } from '../instance.js';
+import { packageBuilds } from './install.js';
 import { managedPrefix } from '../agents/managed-prefix.js';
 import { cleanAgentDiagnostic } from '../agents/diagnostics.js';
 
@@ -47,18 +48,19 @@ async function transfer(alias, root, paths, script, step, dereference = false) {
     if (line === 'PUA:install') step('Install PUA');
     if (line === 'PUA:start') step('Start PUA Host');
   });
-  // A dropped SSH session can also break tar's pipe. Preserve the SSH diagnostic.
   const results = await Promise.allSettled([success(child), success(tar, 'tar'), pipeline(tar.stdout, child.stdin)]);
   const failure = results.find(result => result.status === 'rejected');
   if (failure) throw failure.reason;
 }
 
-export async function ensureRemote(alias, { client = false, step = () => {} } = {}) {
+export async function ensureRemote(alias, { step = () => {} } = {}) {
   step('Check remote PUA Host');
+  const { hostBuild } = await packageBuilds();
+  const matches = `grep -Fq '"hostBuild":"${hostBuild}"'`;
   const probe = remote(alias, `set -eu; umask 077; mkdir -p "$HOME/.pua"; cd "$HOME/.pua"
 if [ -x bin/pua ] && current=$(bin/pua status --json); then
-  if [ "${client ? 'yes' : 'no'}" = no ] || echo "$current" | grep -q '"client":1'; then echo PUA:running; else echo PUA:upgrade; fi
-elif [ -x bin/pua ] && [ "${client ? 'yes' : 'no'}" = no ] && echo "$current" | grep -q '"running":false'; then echo PUA:stopped
+  if echo "$current" | ${matches}; then echo PUA:running; else echo PUA:upgrade; fi
+elif [ -x bin/pua ] && echo "$current" | ${matches}; then echo PUA:stopped
 elif [ -x runtime/bin/node ]; then echo PUA:ready
 elif [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then echo PUA:x64
 else echo PUA:system; fi`, ['ignore','pipe','pipe']);
@@ -90,9 +92,8 @@ else echo PUA:system; fi`, ['ignore','pipe','pipe']);
      bin/pua server start >/dev/null`, step);
   if (state.includes('PUA:upgrade')) {
     step('Wait for PUA Host upgrade');
-    // Installation schedules an idle handover. Never force-stop an active agent.
     const wait = remote(alias, `for n in 1 2 3 4 5; do
-      "$HOME/.pua/bin/pua" status --json | grep -q '"client":1' && exit 0
+      current=$("$HOME/.pua/bin/pua" status --json) && echo "$current" | ${matches} && exit 0
       sleep 1
     done; exit 1`, 'ignore');
     if ((await once(wait, 'exit'))[0]) throw Error('PUA Host upgrade pending. Reconnect after active sessions finish.');
@@ -115,7 +116,6 @@ export async function hostList() {
         const value = quoted ?? single ?? literal;
         if (directive.toLowerCase() === 'host') names.add(value);
         else {
-          // Even nested Include paths are relative to ~/.ssh.
           const pattern = value.startsWith('~/') ? join(homedir(), value.slice(2)) : value;
           for await (const entry of glob(pattern, {cwd: base})) await read(entry.startsWith('/') ? entry : join(base, entry));
         }
@@ -148,7 +148,6 @@ export async function consoleSession() {
   }
 }
 
-// Upgrade to a Hive peer stream or a multiplexed client relay after authenticating to the target Host.
 export async function peer(path, host) {
   host ??= await findHost();
   if (!host) throw Error('PUA server is offline');

@@ -18,15 +18,6 @@ import android.util.Log
 import java.io.File
 import java.util.concurrent.Executor
 
-/**
- * 「做完了」「出错了」 out of the app, while the floating pet says them: the chat notification is
- * quiet then ([ResultSilence]), so her bubble brings what it would have — the app's own done or
- * error sound and a firm buzz, both of the notification's kind. The ringer on silent or vibrate,
- * Do Not Disturb and the results channel's own settings hold them as they hold that notification;
- * the app's 声音 / 触感 switches too.
- *
- * The sounds are the app's (assets/sounds/), copied out of the APK once: SoundPool reads a file.
- */
 internal class PetAlert(
     private val app: Context,
     private val assetPath: (String) -> String,
@@ -37,10 +28,8 @@ internal class PetAlert(
     private val ids = HashMap<String, Int>()
     private val ready = HashSet<Int>()
 
-    /** A sound asked for before it could play, and when (uptime ms). */
     private var wanted: Pair<String, Long>? = null
 
-    /** Gets the sounds ready, so the first result rings on time. */
     fun prepare() {
         if (pool != null) return
         val created = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(SOUND).build()
@@ -73,7 +62,6 @@ internal class PetAlert(
         }
     }
 
-    /** Gone from the screen: a sound still loading doesn't start after her. */
     fun cancel() {
         wanted = null
     }
@@ -81,9 +69,7 @@ internal class PetAlert(
     fun ring(kind: String, sound: Boolean, haptics: Boolean) {
         val ringer = app.getSystemService(AudioManager::class.java)?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
         val nm = app.getSystemService(NotificationManager::class.java) ?: return
-        // Do Not Disturb in any form (priority, alarms, none): the filters after ALL.
         if (nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return
-        // What the person set for the results' channel (off, or silent) holds for what stands in for it.
         val channel = nm.getNotificationChannel(ChatNotifier.CHANNEL_DONE)
         val groupBlocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             channel?.group?.let(nm::getNotificationChannelGroup)?.isBlocked == true
@@ -107,7 +93,6 @@ internal class PetAlert(
             app.getSystemService(Vibrator::class.java)
         }
         if (vibrator?.hasVibrator() != true) return
-        // Two firm knocks for done, three falling ones for an error: felt in a pocket, unlike a tap.
         val timings = if (failed) longArrayOf(0, 90, 80, 90, 80, 120) else longArrayOf(0, 70, 90, 140)
         val amps = if (failed) intArrayOf(0, 255, 0, 210, 0, 170) else intArrayOf(0, 200, 0, 255)
         val effect = if (vibrator.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, amps, -1)
@@ -123,10 +108,8 @@ internal class PetAlert(
     private companion object {
         val CUES = listOf("done", "error")
 
-        /** How late a sound asked for before it could play may still start, ms. */
         const val LATE_MS = 1_500L
 
-        /** A notification's: the notification volume, and what silences notifications silences it. */
         val SOUND: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)

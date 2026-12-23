@@ -12,11 +12,6 @@ import android.os.Looper
 import android.os.Parcel
 import android.os.Process
 
-/**
- * The Shizuku UserService entry: Shizuku instantiates this class (shell or root uid) and
- * hands the app its Binder. Only this app's uid may call it; the real engine is
- * [PrivilegedDisplayCore], shared byte-for-byte with the adb path.
- */
 @androidx.annotation.Keep
 class PrivilegedDisplayService(context: Context) : IPrivilegedDisplay.Stub() {
     private val core = PrivilegedDisplayHost(context)
@@ -29,15 +24,12 @@ class PrivilegedDisplayService(context: Context) : IPrivilegedDisplay.Stub() {
                 throw SecurityException("identityChanged")
             }
             data.enforceInterface(IPrivilegedDisplay.DESCRIPTOR)
-            // Official UserService lifecycle stop, not an owner RELEASE receipt. The manager
-            // removes its record before sending this one-way transaction and has no kill fallback.
             kotlin.system.exitProcess(0)
         }
         return super.onTransact(code, data, reply, flags)
     }
 
     private companion object {
-        // Shizuku API 13.1.5 UserService reserved destroy transaction (also used by Sui).
         const val SHIZUKU_DESTROY_TRANSACTION = 16777115
     }
 
@@ -50,7 +42,6 @@ class PrivilegedDisplayService(context: Context) : IPrivilegedDisplay.Stub() {
     override fun executeReply(request: Bundle, writeReply: (Bundle) -> Unit) = dispatch(request, writeReply)
 
     private fun dispatch(request: Bundle, writeReply: (Bundle) -> Unit) {
-        // Identity is sampled on the original Binder thread, never a submitted worker.
         if (Binder.getCallingUid() != appUid && Binder.getCallingUid() != Process.myUid() ||
             request.getString("revision") != null && request.getString("revision") != Proto.REVISION) {
             writeReply(Bundle().apply { putBoolean(Proto.OK, false); putString(Proto.ERROR, "identityChanged") })
@@ -69,17 +60,10 @@ class PrivilegedDisplayService(context: Context) : IPrivilegedDisplay.Stub() {
 
 }
 
-/**
- * The self-ADB entry, started as `CLASSPATH=<apk> app_process /system/bin <thisClass>` over an
- * adb shell stream. It speaks the same request/response [Bundle]s as the Shizuku binder, but
- * framed over stdin/stdout ([Frames] + [Bundles]) because an adb-launched process has no Binder
- * the app can look up. One privileged engine, two transports.
- */
 object PrivilegedDisplayMain {
     @JvmStatic
     @SuppressLint("PrivateApi")
     fun main(args: Array<String>) {
-        // ActivityThread.systemMain() constructs Handlers, so prepare before systemContext().
         if (Looper.myLooper() == null) Looper.prepareMainLooper()
         val context = systemContext()
         val core = PrivilegedDisplayHost(context)
@@ -94,7 +78,6 @@ object PrivilegedDisplayMain {
 
     private fun serve(core: PrivilegedDisplayHost) {
         val input = System.`in`
-        // PrintStream swallows write failures; frames must fail on the original stdout FD.
         val output = java.io.FileOutputStream(java.io.FileDescriptor.out)
         try {
             synchronized(output) { output.write(Frames.MAGIC); output.flush() }
@@ -117,12 +100,10 @@ object PrivilegedDisplayMain {
                     if (request.get(Proto.OP) == Proto.OP_PROBE) MuxProtocol.capability(it, core.peerInstance)
                 }
                 synchronized(output) { Frames.write(output, Bundles.marshal(response)) }
-                // A rejected destroy must leave this peer available for its owner's cleanup.
                 if (request.getString(Proto.OP) == Proto.OP_DESTROY &&
                     (response.get(Proto.OK) as? Boolean) == true) break
             }
         } catch (_: Throwable) {
-            // stream closed or malformed: fall through to exit
         } finally {
             runCatching { core.handle(Bundle().apply { putString(Proto.OP, Proto.OP_DESTROY) }) }
             runCatching { Looper.getMainLooper()?.quitSafely() }

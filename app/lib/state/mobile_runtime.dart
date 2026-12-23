@@ -30,8 +30,6 @@ final mobileRuntimeProvider = Provider<MobileRuntime?>((ref) {
   return service;
 });
 
-// A desktop loopback and a paired computer advertise this separately from the
-// optional web settings surface. Never use this phone's tools for another host.
 final applicationRuntimeProvider = Provider<MobileRuntime?>((ref) {
   final connection = ref.watch(activeConnectionProvider).value;
   if (connection?.isLocal == true) return ref.watch(mobileRuntimeProvider);
@@ -51,11 +49,7 @@ class MobileRuntime {
   Future<void> focus(String id) async {
     try {
       await request('focus', {'agent': id});
-    } on IOException {
-      // A replaced local runtime has its own selection at initialization.
-    } on StateError {
-      // Start failures leave the chat's retry action available.
-    }
+    } on IOException catch (_) {} on StateError catch (_) {}
   }
 
   Future<Map<String, dynamic>> request(String action, [Map<String, Object?> args = const {}]) async {
@@ -72,7 +66,6 @@ class MobileRuntime {
   }
 }
 
-/// Optional provider and plugin settings. Agent sessions always use the Hub.
 final localDshProvider = StreamProvider<LocalDsh?>((ref) async* {
   final service = ref.watch(mobileRuntimeProvider);
   if (service == null) {

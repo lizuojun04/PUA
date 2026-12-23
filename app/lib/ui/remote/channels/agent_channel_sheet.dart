@@ -1,18 +1,3 @@
-// The quick route switch, from wherever the chat is: the agent's official
-// sign-in on top with its real state, then the channels it can run on; one
-// tap switches (and says whether it took at once or needs a restart), and
-// 「管理与新增渠道」 opens the channel center on this agent.
-//
-// ```
-//                    ───
-//   Claude Code 走哪条路                     (×)
-//   ╭ ◎  官方登录（OAuth）                ● 已登录  ✓ ╮
-//     自定义与第三方渠道
-//   ╭ D  DeepSeek  [网关]                          ◯ ╮
-//   ╰ K  Kimi  [直连]                              ◯ ╯
-//              管理与新增渠道 ›
-// ```
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,7 +13,6 @@ import '../agent_sign_in_page.dart' show AgentRowSpinner;
 import '../model_channels_page.dart';
 import 'channel_agent_view.dart';
 
-/// Opens the quick switch for [backendId], read fresh from the Host.
 Future<void> showAgentChannelSheet(BuildContext context, WidgetRef ref, String backendId) {
   ref.invalidate(modelChannelsProvider);
   return showAppSheet<void>(

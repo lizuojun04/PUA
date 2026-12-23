@@ -1,12 +1,8 @@
-// Words and numbers the Bot pages share: what a Bot is doing, short times,
-// token counts, the DS Bot error lines.
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:intl/intl.dart';
 
 import '../../l10n/l10n.dart';
 
-/// 「正在运行命令」 for what a Bot's turn does now; null when it is idle.
 String? workPhrase(DsBotWork? work, {String? activity, DsBotTeam? team}) {
   if (work == null) return activity == 'thinking' ? appL10n.botsThinking : null;
   if (work.switching) return appL10n.botsOrganizingNotes;
@@ -15,7 +11,6 @@ String? workPhrase(DsBotWork? work, {String? activity, DsBotTeam? team}) {
   return _toolWorkPhrase(tool);
 }
 
-/// The verb for a tool, as the chat says it: 「运行命令」.
 String toolVerb(String tool) => switch (tool) {
   'bash' || 'pwsh' || 'shell' || 'run_code' => appL10n.botsToolRun,
   'read' || 'read_file' || 'fs_read' || 'view' || 'list' || 'glob' || 'grep' => appL10n.botsToolRead,
@@ -31,16 +26,13 @@ String toolVerb(String tool) => switch (tool) {
   _ => appL10n.botsToolWork,
 };
 
-/// The wall clock Bot timestamps read (tests freeze it).
 DateTime Function() botClock = DateTime.now;
 
-/// 「刚刚」「14:05」「昨天」「10月3日」.
 String shortTime(DateTime? time, {DateTime? now}) {
   if (time == null) return '';
   final at = now ?? botClock();
   final diff = at.difference(time);
   if (diff.inSeconds.abs() < 60) return appL10n.botsJustNow;
-  // Compare calendar dates on a fixed-length day axis, including across DST.
   final today = DateTime.utc(at.year, at.month, at.day);
   final day = DateTime.utc(time.year, time.month, time.day);
   final hm = '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
@@ -50,7 +42,6 @@ String shortTime(DateTime? time, {DateTime? now}) {
   return '${time.year}/${time.month}/${time.day}';
 }
 
-/// `12345` → `1.2 万`, `980` → `980`.
 String compactCount(int value) {
   final catalogLang = appL10n.localeName.split('_').first;
   if (catalogLang != 'zh') {
@@ -61,7 +52,6 @@ String compactCount(int value) {
   return '$value';
 }
 
-/// The model's short name for a `provider/model` ref, as the catalog names it.
 String modelLabel(String? ref, List<DsBotModel> models) {
   if (ref == null || ref.isEmpty) return appL10n.botsModelNotSelected;
   for (final model in models) {
@@ -71,7 +61,6 @@ String modelLabel(String? ref, List<DsBotModel> models) {
   return slash < 0 ? ref : ref.substring(slash + 1);
 }
 
-/// The first character of a name, upper-cased for Latin letters.
 String monogramOf(String name) {
   final trimmed = name.trim();
   if (trimmed.isEmpty) return '?';
@@ -79,7 +68,6 @@ String monogramOf(String name) {
   return first.toUpperCase();
 }
 
-/// A group's last line: 「Writer：……」, the user's own as 「你：……」.
 String roomPreview(DsBotRoom room, DsBotTeam team) {
   final preview = room.preview?.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (preview == null || preview.isEmpty) return '';
@@ -93,7 +81,6 @@ String roomPreview(DsBotRoom room, DsBotTeam team) {
   return appL10n.botsYourPreview(preview);
 }
 
-/// What a group event line says.
 String roomEventText(DsBotItem item) {
   final name = item.name ?? 'Bot';
   return switch (item.event) {
@@ -112,7 +99,6 @@ String roomEventText(DsBotItem item) {
   };
 }
 
-/// What an event in a Bot's own chat says (a message from another Bot).
 String chatEventText(DsBotItem item, {String? roomName}) {
   final name = item.name ?? appL10n.botsOtherBot;
   return switch (item.role) {

@@ -1,4 +1,3 @@
-/// Fixed, content-free evidence only. Never retain the native response map.
 class SystemImeEvidence {
   SystemImeEvidence._(this.code, this.capturedAt, List<SystemImeEvent> events, {this.source = 'privilegedIme'})
     : events = List.unmodifiable(events);
@@ -108,7 +107,6 @@ class SystemImeEvent {
   };
 }
 
-/// Fixed SDK geometry fields in pixels. The timestamp is callback receipt time.
 Map<String, Object?>? _keyboardGeometry(String event, Object? raw) {
   if (raw is! Map) return null;
   final out = <String, Object?>{};

@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// New public-contract tests. These use the real native round, not a private
-// background child or synthetic ModelDelta, and are not recovered old tests.
 void main() {
   test('trigger await false returns after actual admission and a held native hook rejects busy before key', () async {
     final h = await slashFixture(allowModel: true);
@@ -60,8 +58,6 @@ void main() {
     );
     h.expectNoGeneration();
     release.complete();
-    // The Slash result is already final. Only the still-active native stream
-    // may be used to wait for this original turn's HTTP and model completion.
     await native.waitRequest(response);
     await _nativeBoundary(native, response.listening.future);
     response.delta('ADMITTED ANSWER');
@@ -199,7 +195,6 @@ void main() {
     _nativeEffects(terminal.effects, chat, 'group', [TavernSlashEffectState.accepted]);
     final frozen = jsonEncode(terminal.effects.toJson());
 
-    // No second send and no engine.stop: continue the very same encoded SSE.
     response.delta('-TAIL');
     response.finish();
     await native.done.future;

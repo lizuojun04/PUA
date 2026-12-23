@@ -1,9 +1,5 @@
 // Portions derived from Libraries.dev Image (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-// Preview frames, run on demand:
-//   flutter test test/fx/image_gen/image_generation_preview_test.dart \
-//     --dart-define=FX_PREVIEW_OUT=<dir> [--dart-define=FX_PREVIEW_IMAGES=<a.jpg>,<b.jpg>]
-// Writes <variant>_<frame>.png: mosaic, reveal, hold, regenerate churn, handoff.
 
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -38,7 +34,6 @@ class _Decoded extends ImageProvider<_Decoded> {
   int get hashCode => name.hashCode;
 }
 
-/// A stand-in picture when no photos are given: a soft two-tone gradient.
 Future<ui.Image> _gradient(Color a, Color b) {
   final recorder = ui.PictureRecorder();
   Canvas(recorder).drawRect(
@@ -140,13 +135,13 @@ void main() {
       }
 
       await show(null, true);
-      await run(12); // mosaic
+      await run(12);
       await show(a, false);
-      await run(34); // reveal (3 s) and hold
+      await run(34);
       await show(a, true);
-      await run(28); // regenerate churn
+      await run(28);
       await show(b, false);
-      await run(30); // handoff into the next image
+      await run(30);
       await tester.pumpWidget(const SizedBox());
       FxPrograms.ready = programs;
     }

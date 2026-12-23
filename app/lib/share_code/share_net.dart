@@ -1,8 +1,3 @@
-// The network a share code touches, all optional and read-only except an
-// explicit Gist upload: npm version metadata (integrity, publisher, size) and
-// GitHub Gists for profiles too large to inline. A seam so tests answer without
-// a network.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -12,22 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
 
-/// What the registry says about one npm version.
 class NpmFacts {
   const NpmFacts({this.integrity, this.publisher, this.unpackedSize, this.description});
 
-  /// `dist.integrity` (`sha512-…`).
   final String? integrity;
 
-  /// `_npmUser.name`: who published this version.
   final String? publisher;
 
-  /// `dist.unpackedSize` in bytes.
   final int? unpackedSize;
   final String? description;
 }
 
-/// The Gist could not be created or read.
 class GistException implements Exception {
   const GistException(this.message, {this.unauthorized = false});
   final String message;
@@ -38,13 +28,10 @@ class GistException implements Exception {
 }
 
 abstract class ShareNet {
-  /// Null when no registry answered (offline, blocked, unknown version).
   Future<NpmFacts?> npmFacts(String name, String version);
 
-  /// Uploads [content] as a secret Gist with one file; returns its id.
   Future<String> createGist({required String token, required String fileName, required String content});
 
-  /// The text of the Gist's `.dshgo` file.
   Future<String> fetchGist(String id);
 }
 
@@ -53,8 +40,6 @@ class HttpShareNet implements ShareNet {
 
   final HttpClient Function() _client;
 
-  /// The public registry first, then the npmmirror copy (same tarballs, same
-  /// integrity), which answers where the first one is slow.
   static const registries = ['https://registry.npmjs.org', 'https://registry.npmmirror.com'];
 
   @override

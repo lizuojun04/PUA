@@ -1,7 +1,3 @@
-// The goal bar's actions: a sheet with the whole goal and 编辑 / 暂停 / 恢复 /
-// 清除 (DSH GoalBar's icon actions), the multi-line editor, and the 清除
-// confirmation.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,13 +14,9 @@ import 'goal_bar.dart';
 
 enum GoalAction { edit, pause, resume, clear }
 
-/// The goal sheet of [sessionId]; resolves to the action picked, or null.
-/// It follows the goal live and closes by itself when the goal goes away.
 Future<GoalAction?> showGoalSheet(BuildContext context, String sessionId) =>
     showAppSheet<GoalAction>(context, isScrollControlled: true, builder: (_) => GoalSheet(sessionId: sessionId));
 
-/// 弹层:标题「目标」→ 完整的目标文字 → 一行状态(进行中 · 第 3 / 256 轮;
-/// 受阻时下面是原因)→ 一组操作。
 class GoalSheet extends ConsumerWidget {
   const GoalSheet({super.key, required this.sessionId});
 
@@ -136,8 +128,6 @@ class GoalSheet extends ConsumerWidget {
   }
 }
 
-/// 「编辑目标」:多行输入,保留换行;空的或没改时不能保存。Resolves to the
-/// new text (trimmed), or null.
 Future<String?> showGoalEditor(BuildContext context, {required String initial}) => showAppDialog<String>(
   context: context,
   builder: (_) => _GoalEditor(initial: initial),
@@ -193,7 +183,6 @@ class _GoalEditorState extends State<_GoalEditor> {
   }
 }
 
-/// 「清除目标？」,目标文字作正文;确认键是危险色。
 Future<bool> confirmClearGoal(BuildContext context, String objective) async {
   final l10n = context.l10n;
   final ok = await showAppDialog<bool>(
@@ -217,8 +206,6 @@ Future<bool> confirmClearGoal(BuildContext context, String objective) async {
   return ok == true;
 }
 
-/// What tapping the goal bar does: the sheet, then the picked action
-/// (editor / confirmation first), a toast when the Host says no.
 Future<void> runGoalActions(BuildContext context, WidgetRef ref, String sessionId) async {
   final action = await showGoalSheet(context, sessionId);
   if (action == null || !context.mounted) return;

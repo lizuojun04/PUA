@@ -62,9 +62,7 @@ List<SessionSummary> _running(String id) => [
 ];
 
 void main() {
-  // The session lifecycle reads the phone channel; without a native host it reports not ready.
   TestWidgetsFlutterBinding.ensureInitialized();
-  // The binding answers every HttpClient request with 400; the companion host below is real.
   HttpOverrides.global = null;
   test('keeps only current local work, never restoring a finished turn from a late snapshot', () async {
     final host = await CompanionSignalTestHost.start();
@@ -150,8 +148,6 @@ void main() {
     expect(bridge.signals, [true]);
     expect(bridge.localWorkSignals, [true]);
 
-    // Switching to a remote host while a local turn is still running clears turnRunning
-    // for local-only enhancements, yet preserves localWorkRunning until the local turn ends.
     final selected = container.read(activeHostProvider.notifier);
     selected.select(const HostRef.ssh('remote'));
     await container.pump();
@@ -162,7 +158,6 @@ void main() {
     expect(bridge.signals, [true, false]);
     expect(bridge.localWorkSignals, [true, false]);
 
-    // Returning to local after the local turn finished does not re-emit turnRunning(true).
     selected.select(HostRef.local);
     await container.pump();
     expect(bridge.signals, [true, false]);

@@ -132,7 +132,6 @@ class RuntimeDriverWaitTest {
         }
         waits.within(RuntimeWait({ 4_000 })) {
             waits.current()!!.record(900, WaitedFor.STABLE)
-            // No per-step override: each existing phase retains its own default window.
             assertEquals(1_200L, waits.current()!!.limit(1_200))
         }
     }

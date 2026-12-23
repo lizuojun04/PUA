@@ -95,7 +95,6 @@ void main() {
   setUp(() async {
     a = _Client(FakePluginCarrier());
     b = _Client(FakePluginCarrier());
-    // As the App's connection does when it is made: the panels follow the link.
     await Future.wait([a.mux.ready(), b.mux.ready()]);
     container = ProviderContainer(
       overrides: [
@@ -133,8 +132,6 @@ void main() {
     await _tick();
     final notifier = container.read(sessionsProvider.notifier);
     expect(notifier.allSessions, isEmpty);
-    // Nothing is published for B before its list. Riverpod 3 keeps A's rows
-    // as the reload's previous value meanwhile; a set AsyncLoading can't clear it.
     expect(container.read(sessionsProvider).isReloading, isTrue);
     firstB.complete([_row('b1'), _row('b-archived')]);
     await container.read(sessionsProvider.future);

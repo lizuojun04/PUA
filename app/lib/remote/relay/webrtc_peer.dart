@@ -5,10 +5,6 @@ import 'dart:typed_data';
 import 'package:dsh_remote/dsh_remote.dart' as remote;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
-/// [remote.RemotePeerConnector] over flutter_webrtc (libwebrtc): the
-/// DataChannel that carries DSH Remote's direct path (LAN / P2P / TURN).
-/// Data only: no microphone or camera tracks. The native factory still creates
-/// an audio device module, configured below before its first initialization.
 Future<remote.RemotePeerConnection> flutterPeerConnector(
   List<remote.RemoteIceServer> iceServers,
   remote.RemotePeerHandlers handlers,
@@ -26,9 +22,6 @@ Future<void>? _webRtcInitialization;
 
 Future<void> _initializeWebRtc() async {
   try {
-    // The factory keeps the first configuration for the process. Even a data-only
-    // peer can start its playout track; never classify it as a phone call. These
-    // attributes configure the device module, not AudioSwitch or audio focus.
     await WebRTC.initialize(
       options: {
         'androidAudioConfiguration': AndroidAudioConfiguration(
@@ -38,7 +31,6 @@ Future<void> _initializeWebRtc() async {
       },
     );
   } catch (_) {
-    // Share in-flight initialization, but let a later connection retry failures.
     _webRtcInitialization = null;
     rethrow;
   }
@@ -83,12 +75,10 @@ class _FlutterPeer implements remote.RemotePeerConnection {
   Future<String> createOffer(String channelLabel) async {
     _checkOpen();
     final channel = await _pc.createDataChannel(channelLabel, RTCDataChannelInit()..ordered = true);
-    // Native creation can finish after dispose has already drained its channels.
     if (_closed) {
       try {
         await channel.close();
       } catch (_) {
-        // The peer may already be gone on the platform side.
       }
       _checkOpen();
     }
@@ -102,7 +92,6 @@ class _FlutterPeer implements remote.RemotePeerConnection {
       ..onMessage = (message) {
         if (!_closed) _handlers.onMessage(message.isBinary ? message.binary : utf8.encode(message.text));
       };
-    // flutter_webrtc otherwise offers to receive audio and video by default.
     final offer = await _pc.createOffer({
       'mandatory': {'OfferToReceiveAudio': false, 'OfferToReceiveVideo': false},
       'optional': [],
@@ -151,12 +140,10 @@ class _FlutterPeer implements remote.RemotePeerConnection {
     try {
       await _pc.close();
     } catch (_) {
-      // A failed close must not skip disposal of the native event subscriptions.
     }
     try {
       await _pc.dispose();
     } catch (_) {
-      // Already gone on the platform side.
     }
   }
 }

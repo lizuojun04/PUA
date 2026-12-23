@@ -1,6 +1,3 @@
-// The on-device source against a real temp rootfs: inotify, debounce, atomic
-// renames, deletion, the runtime coming and going, ui.status.json.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

@@ -11,7 +11,6 @@ const PACKED_FILE = path.join(__dirname, '.cache', 'kaykit_packed.js');
 const OUT_HTML = path.join(REPO_ROOT, 'app', 'assets', 'whale_island', 'index.html');
 
 function buildHtmlShell(bundledJs) {
-  // Escape </script> defensively so inline JS can never close the script tag prematurely
   const safeJs = bundledJs.replace(/<\/script>/gi, '<\\/script>');
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -180,7 +179,6 @@ async function build() {
   const sizeMb = (sizeBytes / (1024 * 1024)).toFixed(2);
   console.log(`[build] Built pure-offline bundle -> app/assets/whale_island/index.html (${sizeMb} MB, ${sizeBytes} bytes)`);
 
-  // Verify zero external HTTP/CDN URLs in the built HTML
   const extUrls = [...html.matchAll(/https?:\/\/[^\s"'<>]+/g)]
     .map((m) => m[0])
     .filter((u) => !u.includes('creativecommons.org') && !u.includes('w3.org') && !u.includes('khronos'));

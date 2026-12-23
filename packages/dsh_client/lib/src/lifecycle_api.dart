@@ -1,5 +1,3 @@
-/// Optional authenticated lifecycle reconciliation API (protocol v1).
-/// Reads never resume, acknowledge or replay work. No automatic subscriptions.
 library;
 
 import 'dart:convert';
@@ -29,7 +27,6 @@ int _integer(JsonMap map, String key, {int minimum = 0}) => switch (map[key]) {
   _ => _malformed(),
 };
 
-/// Durable identity: callId alone is not unique across sessions.
 class LifecycleCallIdentity {
   LifecycleCallIdentity.fromJson(Object? value) {
     final map = _map(value);
@@ -74,8 +71,6 @@ class LifecycleCall {
   late final String? reconciliationBasis;
   late final bool? reconciliationBlocking;
 
-  /// Matches the server's unresolved-call predicate. A missing reconciliation
-  /// is not evidence of success, nor is a raw/final stored result by itself.
   bool get isUnresolved =>
       !active && (reconciliationBlocking == true || phase != 'committed') && reconciliationBlocking != false;
 }
@@ -92,8 +87,6 @@ enum LifecycleState {
   final String wire;
 }
 
-/// A server snapshot filtered to exactly the requested session.
-/// [blocked] is a global persistence fault; an ack cannot repair it.
 class LifecycleSnapshot {
   LifecycleSnapshot.fromJson(Object? value, {required this.sessionId}) {
     final map = _map(value);
@@ -125,8 +118,6 @@ class LifecycleSnapshot {
   Iterable<LifecycleCall> get unresolvedCalls => calls.where((call) => call.isUnresolved);
 }
 
-/// Saved JSON is inspection evidence, never an instruction to apply/replay it.
-/// Even a final result may refer to external resources that no longer exist.
 class LifecycleStoredResult {
   LifecycleStoredResult.fromJson(Object? value) {
     final map = _map(value);
@@ -175,7 +166,6 @@ JsonMap _response(DshHttpResponse response) {
 }
 
 extension LifecycleApi on DshClient {
-  /// Authenticated inspection only. An unsupported route is not an empty list.
   Future<LifecycleSnapshot> getLifecycleStatus(
     String sessionId, {
     Duration timeout = const Duration(seconds: 10),
@@ -191,8 +181,6 @@ extension LifecycleApi on DshClient {
     return LifecycleSnapshot.fromJson(_response(response), sessionId: sessionId);
   }
 
-  /// Null means the exact authenticated RESULT_ABSENT response, not success.
-  /// Does not acknowledge the unknown, mutate history or reopen a resource.
   Future<LifecycleStoredResult?> getLifecycleResult(
     String sessionId,
     int callSeq, {
@@ -217,14 +205,6 @@ extension LifecycleApi on DshClient {
     return result;
   }
 
-  /// Call only from an explicit user decision to abandon pursuit of ALL old
-  /// unknowns in this session. This is not confirmation of tool success.
-  /// Never call on load, reconnect, notification open or after a result read.
-  ///
-  /// Caller must retain/recheck Host and connection-generation authority. The
-  /// v1 server has no bootId/callSeq compare-and-swap: this acknowledges current
-  /// session unknowns, not a selected historical row. There is no auto retry.
-  /// A lost response leaves the acknowledgement outcome unknown; re-read first.
   Future<LifecycleSnapshot> acknowledgeLifecycleUnknown(
     String sessionId, {
     required bool userConfirmed,

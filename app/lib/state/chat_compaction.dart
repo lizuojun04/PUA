@@ -1,7 +1,5 @@
 part of 'chat_state.dart';
 
-/// A Remote operation is not a native command id. In particular, do not
-/// pair it by name with a concurrent command/run from another device.
 class CompactNotice extends CommandNotice {
   CompactNotice(
     String requestId,
@@ -47,8 +45,6 @@ class _CompactAttempt {
   });
 }
 
-/// Owned by one chat build. Disconnecting only stops observation; only the
-/// explicit action in the command row sends a cancellation to the Host.
 class _RemoteCompaction {
   _RemoteCompaction(this.ref, this.carrier, this.sessionId, this.publish) {
     final sessions = carrier.sessions.listen((_) => run());
@@ -107,8 +103,6 @@ class _RemoteCompaction {
       _failures = 0;
     }
     _start |= start;
-    // An explicit cancellation supersedes a slow status read. Its late
-    // result must not switch the UI back from cancelling to running.
     if (!cancel && _flight != null) return _flight!;
     _timer?.cancel();
     if (cancel) _shown = null;
@@ -136,8 +130,6 @@ class _RemoteCompaction {
     final scope = jsonEncode([peer.localDeviceId, peer.remoteDeviceId, sessionId]);
     final key = 'compact.${sha256.convert(utf8.encode(scope))}';
     try {
-      // Finish a previous state transition (not its RPC) before a cancel or
-      // reconnect can update that record again.
       if (_saving case final write?) {
         await write;
         if (!current()) return false;
@@ -186,8 +178,6 @@ class _RemoteCompaction {
       try {
         await _save(_store.delete(key));
       } catch (_) {
-        // A failed local cleanup cannot change a confirmed Host outcome.
-        // Load the retained key before allowing another submission.
         _key = null;
       }
       if (!current()) return false;
@@ -200,8 +190,6 @@ class _RemoteCompaction {
     try {
       if (attempt.operationId == null) {
         if (cancel) return false;
-        // Timed-out submissions keep the original timestamp. A Host restart
-        // can erase its dedupe ledger, so never extend this window.
         if (!attempt.recoverable) {
           return await finish(CompactNotice(id, appL10n.chatCommandCompactionPrevious, done: true, neutral: true));
         }

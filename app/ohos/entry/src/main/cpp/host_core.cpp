@@ -115,9 +115,6 @@ class Environment {
   std::map<std::string, std::optional<std::string>> previous_;
 };
 
-// The app's WebView (ArkWeb, Chromium's "[../../file.cc:12]") and the Flutter
-// engine ("[WARNING:flutter/file.cpp(12)]") write to the same process-wide stderr
-// while Node runs. On a phone they buried the engine's own lines.
 bool ForeignLine(const std::string& line) {
   if (line.empty() || line[0] != '[') return false;
   const auto close = line.find(']');
@@ -130,13 +127,9 @@ bool ForeignLine(const std::string& line) {
   return false;
 }
 
-// File descriptors 1/2 are process-wide. Capture is deliberately scoped to the
-// single engine lifetime; no raw bytes are forwarded to hilog or Ark.
 void WakeCapture(int fd) {
   if (fd < 0) return;
   const char byte = 1;
-  // Nonblocking writes coalesce when a wake is already pending. The read end
-  // remains open until its reader has joined, and Host unregisters under mutex.
   while (write(fd, &byte, 1) < 0 && errno == EINTR) {}
 }
 
@@ -172,7 +165,6 @@ class Capture {
   ~Capture() { Close(); }
  private:
   void Close() {
-    // Prevent Stop from writing to a descriptor after it can be closed/reused.
     set_stop_wake_(-1);
     std::fflush(stdout);
     std::fflush(stderr);
@@ -187,14 +179,12 @@ class Capture {
       if (pipes_[i][0] >= 0) { close(pipes_[i][0]); pipes_[i][0] = -1; }
       for (int& fd : wakes_[i]) if (fd >= 0) { close(fd); fd = -1; }
     }
-    // Readers hand foreign lines back to these until they have finished.
     for (int i = 0; i != 2; ++i) {
       if (saved_[i] >= 0) { close(saved_[i]); saved_[i] = -1; }
     }
   }
   void Emit(int index, const std::string& stream, const std::string& line, bool overflow) {
     if (!overflow && ForeignLine(line)) {
-      // Back to wherever the app's output went before the capture.
       const auto out = line + "\n";
       if (saved_[index] >= 0 && write(saved_[index], out.data(), out.size()) < 0) {}
       return;
@@ -207,9 +197,6 @@ class Capture {
     bool overflow = false;
     char bytes[4096];
     for (;;) {
-      // Only an unacknowledged cancellation needs a timed retry: the runner
-      // cannot accept stop until it has set its active flag. Normal idle waits
-      // are event-driven, including stderr, and Close has its own wake source.
       const bool retry_stop = index == 0 && !ending_ && check_stop_();
       const auto count = read(pipes_[index][0], bytes, sizeof(bytes));
       if (count > 0) {
@@ -250,7 +237,7 @@ class Capture {
   std::function<bool()> check_stop_;
   std::function<void(int)> set_stop_wake_;
 };
-}  // namespace
+}
 
 Host::~Host() { Stop(); Wait(); }
 
@@ -309,7 +296,6 @@ void Host::Start(HostOptions options, StartNode start_node, StopNode stop_node) 
     std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char c) { return std::toupper(c); });
     if (!value.empty() && (upper.find("KEY") != std::string::npos || upper.find("TOKEN") != std::string::npos ||
         upper.find("SECRET") != std::string::npos || upper.find("PASSWORD") != std::string::npos)) {
-      // A PEM/password can span lines; capture emits one line at a time.
       size_t start = 0;
       while (start < value.size()) {
         const auto end = value.find_first_of("\r\n", start);
@@ -386,8 +372,6 @@ void Host::Run(HostOptions options, StartNode start_node) {
       pointers.push_back(nullptr);
       {
         Capture capture([this](const std::string& stream, std::string line) { Line(stream, std::move(line)); }, [this] {
-          // Covers stop between the cancellation check and dsh_node_start's
-          // active flag. Once accepted, the runner remembers the request.
           std::lock_guard<std::mutex> lock(mutex_);
           if (stop_requested_ && !stop_delivered_) stop_delivered_ = stop_node_() != 0;
           return stop_requested_ && !stop_delivered_;
@@ -396,7 +380,6 @@ void Host::Run(HostOptions options, StartNode start_node) {
           capture_wake_ = fd;
           if (stop_requested_) WakeCapture(capture_wake_);
         });
-        // If stop arrived before the runner became active, do not initialize Node.
         bool canceled;
         { std::lock_guard<std::mutex> lock(mutex_); canceled = stop_requested_; }
         code = canceled ? 0 : start_node(static_cast<int>(argv.size()), pointers.data());
@@ -510,4 +493,4 @@ void Host::Wait() {
   std::lock_guard<std::mutex> lock(join_mutex_);
   if (engine_.joinable()) engine_.join();
 }
-}  // namespace dsh
+}

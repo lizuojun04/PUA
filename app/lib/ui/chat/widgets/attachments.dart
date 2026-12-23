@@ -21,21 +21,17 @@ import 'plus_panel.dart';
 
 export 'plus_panel.dart' show AttachSource;
 
-/// The ＋ panel's tiles alone: without [files] (DSH Remote stages no files)
-/// the two photo ones. The chat page opens the whole panel ([showPlusPanel]).
 Future<AttachSource?> showAttachMenu(BuildContext context, {bool files = true}) async {
   final choice = await showPlusPanel(context, files: files);
   return choice is AttachChoice ? choice.source : null;
 }
 
-/// Tap for attachments. Only the main chat also offers hold-to-expand.
 class AttachButton extends StatefulWidget {
   const AttachButton({super.key, required this.onPressed, this.onExpand, this.contextFraction});
 
   final VoidCallback? onPressed;
   final VoidCallback? onExpand;
 
-  /// How full the context is: a ring along the key's edge; null for none.
   final double? contextFraction;
 
   @override
@@ -114,7 +110,6 @@ class _AttachButtonState extends State<AttachButton> {
                     setState(() => _armed = true);
                   },
                   onLongPressMoveUpdate: (details) {
-                    // Allow a little drift, but sliding away disarms this hold for good.
                     if (details.offsetFromOrigin.distance > 32) _cancel();
                   },
                   onLongPressCancel: _cancel,
@@ -131,15 +126,12 @@ class _AttachButtonState extends State<AttachButton> {
   }
 }
 
-/// Picked-but-unsent attachments, in a strip above the composer's text.
 class ComposerTray extends StatelessWidget {
   const ComposerTray({super.key, required this.items, required this.onRemove, this.labels = const []});
 
   final List<DraftAttachment> items;
   final ValueChanged<DraftAttachment> onRemove;
 
-  /// A small label on the tile at the same position (generation mode's
-  /// 首帧 / 尾帧), 6 in from its bottom-left corner.
   final List<Widget?> labels;
 
   static const height = 56 + _overhang;
@@ -147,8 +139,6 @@ class ComposerTray extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // An agent without vision receives a file path, but the local draft
-    // can still display the original picture.
     final images = items.where((a) => a.isImage || (isDesktop && inlineImageType(a.bytes) != null)).toList();
     final gallery = _draftGallery(images);
     return SizedBox(
@@ -196,7 +186,6 @@ List<ViewerImage> _draftGallery(Iterable<DraftAttachment> images) => [
     ViewerImage(name: image.name, image: MemoryImage(image.bytes), heroTag: 'draft-${image.id}'),
 ];
 
-/// How far the remove badge sticks out past a tray tile's corner.
 const _overhang = 8.0;
 
 class _Removable extends StatelessWidget {
@@ -209,8 +198,6 @@ class _Removable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // The badge overhangs the tile's corner; the inset keeps all of it inside
-    // the stack, so the whole circle is tappable.
     return Stack(
       children: [
         Padding(
@@ -248,9 +235,6 @@ class _Removable extends StatelessWidget {
   }
 }
 
-/// A sent picture kept somewhere (a DSH session, an external agent's
-/// conversation): [watch] follows its bytes while shown, [read] fetches them
-/// for the viewer; [tag] is its hero tag.
 typedef HeldPicture = ({
   String tag,
   String? name,
@@ -260,8 +244,6 @@ typedef HeldPicture = ({
   Future<Uint8List?> Function(ProviderContainer container) read,
 });
 
-/// Attachments of one user message, right-aligned above its bubble: local
-/// bytes while the message is in flight, then the session's stored copies.
 class SentAttachments extends StatelessWidget {
   const SentAttachments.pending(this.drafts, {super.key})
     : sessionId = null,
@@ -273,7 +255,6 @@ class SentAttachments extends StatelessWidget {
     : drafts = const [],
       held = const [];
 
-  /// Pictures kept elsewhere than a DSH session ([HeldPicture]).
   const SentAttachments.held(this.held, {super.key, this.files = const []})
     : drafts = const [],
       sessionId = null,
@@ -292,7 +273,6 @@ class SentAttachments extends StatelessWidget {
     final l10n = context.l10n;
     final draftImages = drafts.where((d) => d.isImage).toList();
     final gallery = _draftGallery(draftImages);
-    // One image shows large at its own aspect; several become a grid of squares.
     final single = draftImages.length + images.length + held.length == 1;
     final sessionPictures = <HeldPicture>[
       for (final image in images)
@@ -323,7 +303,6 @@ class SentAttachments extends StatelessWidget {
   }
 }
 
-/// Largest side of a lone image in a message.
 const _singleMax = 208.0;
 
 class _Thumb extends StatelessWidget {
@@ -341,14 +320,11 @@ class _Thumb extends StatelessWidget {
   final BoxFit? fit;
   final Object heroTag;
 
-  /// Fixed box (cover); null = natural aspect within [_singleMax].
   final Size? size;
 
-  /// Known width / height when [size] is null, so the box doesn't jump on load.
   final double? aspect;
   final VoidCallback? onTap;
 
-  /// 「保存到相册」 / 「分享」 (sent images).
   final VoidCallback? onLongPress;
 
   @override
@@ -395,8 +371,6 @@ class _Thumb extends StatelessWidget {
   }
 }
 
-/// One of a message's sent pictures, fetched when shown (a DSH session's
-/// stored copy, an agent's).
 class _HeldImage extends ConsumerWidget {
   const _HeldImage({required this.pictures, required this.index, required this.single});
 
@@ -413,8 +387,6 @@ class _HeldImage extends ConsumerWidget {
     final box = single ? null : const Size.square(88);
     final tag = attachment.tag;
     void open() {
-      // The bubble may unmount while the viewer is open. Its lazy pages must
-      // read through the captured container, never a disposed WidgetRef.
       final container = ProviderScope.containerOf(context, listen: false);
       final gallery = [
         for (final image in pictures)
@@ -444,7 +416,6 @@ class _HeldImage extends ConsumerWidget {
         child: GestureDetector(
           onTap: open,
           behavior: HitTestBehavior.opaque,
-          // Data without bytes: it is gone (an agent's, past its session).
           child: _ImagePlaceholder(size: box, aspect: aspect, failed: bytes.hasError || bytes is AsyncData),
         ),
       ),
@@ -473,7 +444,6 @@ class _ImagePlaceholder extends StatelessWidget {
   }
 }
 
-/// A file attachment: type badge, name, "PDF · 1.2 MB".
 class FileCard extends StatelessWidget {
   const FileCard({super.key, required this.name, this.bytes, this.height = 56, this.tinted = false});
 
@@ -481,7 +451,6 @@ class FileCard extends StatelessWidget {
   final int? bytes;
   final double height;
 
-  /// On the composer's glass (a faint fill) rather than a bubble-coloured card.
   final bool tinted;
 
   @override
@@ -494,7 +463,6 @@ class FileCard extends StatelessWidget {
     final badge = dsh.identity[tint % dsh.identity.length];
     final onBadge = dsh.onIdentity[tint % dsh.onIdentity.length];
     final meta = [if (ext != null) ext.toUpperCase(), if (bytes != null) formatBytes(bytes!)].join(' · ');
-    // 外圆角 16、内边距 8、类型块圆角 8:内外同心(16 − 8)。
     return Container(
       height: height,
       constraints: const BoxConstraints(minWidth: 140, maxWidth: 220),
@@ -576,14 +544,11 @@ class FileCard extends StatelessWidget {
   };
 }
 
-/// Backwards-compatible entry point for a single full-resolution picture.
 Future<void> openImageViewer(BuildContext context, ImageProvider image, {required Object heroTag, String? name}) =>
     openAttachmentGallery(context, [ViewerImage(name: name ?? '', image: image, heroTag: heroTag)]);
 
-/// Pictures of one draft/message, including stored pictures not loaded yet.
 Future<void> openAttachmentGallery(BuildContext context, List<ViewerImage> images, {int initialPage = 0}) {
   if (images.isEmpty) return Future.value();
-  // Returning from a picture must not restore the composer's hidden keyboard.
   FocusManager.instance.primaryFocus?.unfocus();
   return Navigator.of(context).push(
     PageRouteBuilder<void>(
@@ -625,7 +590,7 @@ class _ImageViewerState extends State<_ImageViewer> {
     try {
       image = await _image(index);
     } catch (_) {
-      return; // A failed page keeps its placeholder, without an unhandled error.
+      return;
     }
     if (!mounted || _page != index) return;
     final name = widget.images[index].name;
@@ -668,7 +633,6 @@ class _ImageViewerState extends State<_ImageViewer> {
     final padding = MediaQuery.paddingOf(context);
     final index = _page;
     final name = widget.images[index].name;
-    // Its own (see-through) Scaffold keeps save notices above the dark veil.
     return Theme(
       data: buildDarkTheme(accent: DshSurfaces.of(context).accent, glassBlur: DshSurfaces.of(context).blurEnabled),
       child: Scaffold(

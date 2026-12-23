@@ -64,7 +64,6 @@ void main() {
           final container = ProviderScope.containerOf(tester.element(find.byType(SessionsDrawer)));
           expect(container.read(workspacePrefsProvider).selected, isNull);
           expect(find.text('Earlier conversation'), findsOneWidget);
-          // Changing a view filter must not rewrite historical membership.
           expect(workspace['sessionIds'], isEmpty);
           expect(host.argsOf('session/create'), isEmpty);
           expect(tester.takeException(), isNull);

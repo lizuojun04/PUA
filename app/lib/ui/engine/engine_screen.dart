@@ -37,14 +37,12 @@ import 'root_maintenance_banner.dart';
 import 'log_view.dart';
 import 'workspace_recovery_settings.dart';
 
-/// `rN-dsh…-HASH` → `rN · HASH8`; anything else is shown as is.
 String shortRuntimeVersion(String? v) {
   if (v == null || v.isEmpty) return '—';
   final m = RegExp(r'^(r\d+)-.*-([0-9a-f]{8,})$').firstMatch(v);
   return m == null ? v : '${m.group(1)} · ${m.group(2)!.substring(0, 8)}';
 }
 
-/// One line under the engine's name: what it is doing right now.
 String engineDetail(RuntimeStatus status) {
   if (status.rootMaintenanceEnabled) return appL10n.fileSharingEngineLocked;
   return switch (status.phase) {
@@ -76,9 +74,6 @@ String engineDetail(RuntimeStatus status) {
   };
 }
 
-/// The local engine: a status ring with the
-/// versions, start / stop / restart, the live log in a dark terminal card, and
-/// the engine's own settings.
 class EngineScreen extends ConsumerWidget {
   const EngineScreen({super.key});
 
@@ -97,7 +92,6 @@ class EngineScreen extends ConsumerWidget {
     final logHeight = (MediaQuery.sizeOf(context).height * 0.42).clamp(260.0, 520.0);
     final failureCard = EngineFailureCard.visibleFor(status);
     final error = status.phase == RuntimePhase.error;
-    // Nothing on this phone yet: no log to show, nothing to reset.
     final missing = status.runtimeMissing;
 
     return AppPage(
@@ -124,8 +118,6 @@ class EngineScreen extends ConsumerWidget {
             style: error ? TextStyle(color: colors.danger) : null,
           ),
         ),
-        // Leading letters keep the figures whole (a bare number would be read
-        // as "number + unit").
         stats: [
           (status.dshVersion == null ? '—' : 'v${status.dshVersion}', 'DSH'),
           (status.nodeVersion == null ? '—' : 'v${status.nodeVersion}', 'Node.js'),
@@ -139,7 +131,6 @@ class EngineScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                 child: EngineActions(phase: status.phase),
               ),
-            // iOS gives each run a new Environment, so only HarmonyOS has this limit.
             if (ref.watch(operatingSystemProvider) == 'ohos' && !missing)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -160,7 +151,6 @@ class EngineScreen extends ConsumerWidget {
                   onChanged: (v) => unawaited(ref.read(settingsProvider.notifier).setAutoStartLocal(v)),
                 ),
                 if (guest) const SafeModeAutoSwitch(icon: null),
-                // iOS has no rescue profile of its own (SafeModeSettingsTiles is Android's and HarmonyOS's).
                 if (guest || ref.watch(operatingSystemProvider) == 'ohos')
                   const SafeModeSettingsTiles(showAutoSwitch: false, icon: false),
                 if (!missing)
@@ -189,7 +179,6 @@ class EngineScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-            // Their home is 设置; the way in from here keeps the name.
             SettingsSection(
               title: l10n.commonMore,
               children: [
@@ -209,7 +198,6 @@ class EngineScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            // iOS runs what the virtual shell can't in Linux, installed here on demand.
             if (Theme.of(context).platform == TargetPlatform.iOS) const LinuxSection(),
             SettingsSection(
               title: l10n.phoneEngineRuntime,
@@ -223,9 +211,7 @@ class EngineScreen extends ConsumerWidget {
                 ...engineCapabilityRows(l10n, ref.watch(runtimeCapabilitiesProvider).value),
               ],
             ),
-            // Host-side SAF directory sharing & rootfs maintenance mode (works even if rootfs won't boot).
             const FileSharingSettings(),
-            // A way around a broken index, next to the other ways out of trouble.
             if (!missing) const WorkspaceRecoverySettings(),
             if (!missing)
               SettingsSection(
@@ -241,14 +227,11 @@ class EngineScreen extends ConsumerWidget {
   }
 }
 
-/// 「启动 · 停止 · 重启」: three equal-width capsules. Starting is the one
-/// primary action when the engine is down; while it runs all three are quiet.
 class EngineActions extends ConsumerWidget {
   const EngineActions({super.key, required this.phase});
 
   final RuntimePhase phase;
 
-  /// Capsule height.
   static const height = 44.0;
   static const gap = 10.0;
 
@@ -278,8 +261,6 @@ class EngineActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final container = ProviderScope.containerOf(context, listen: false);
-    // iOS can retain a native/reset error after the installed runtime is gone.
-    // Keep the error visible, but offer installation instead of another start.
     final iosNeedsInstall =
         phase == RuntimePhase.error &&
         ref.watch(operatingSystemProvider) == 'ios' &&
@@ -329,9 +310,6 @@ class EngineActions extends ConsumerWidget {
   }
 }
 
-/// One engine action: a stadium with an icon and a short label. Quiet (a soft
-/// neutral fill) unless [primary]; dims when disabled; [busy] swaps the icon
-/// for a small ring.
 class _Capsule extends StatelessWidget {
   const _Capsule({required this.icon, required this.label, this.onTap, this.primary = false, this.busy = false});
 
@@ -407,8 +385,6 @@ class _Capsule extends StatelessWidget {
   }
 }
 
-/// 「重置运行环境」: the dialog says what goes and offers to keep the parts
-/// the user wrote (界面配置和技能, on by default) or installed (插件和设置).
 class _ResetRow extends ConsumerWidget {
   const _ResetRow({required this.enabled});
 
@@ -428,7 +404,6 @@ class _ResetRow extends ConsumerWidget {
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       await ref.read(localRuntimeProvider.notifier).resetKeeping(keep);
-      // The root gate shows setup again once the phase reads notInstalled.
       navigator.popUntil((r) => r.isFirst);
     } catch (_) {
       messenger?.showSnackBar(SnackBar(content: Text(l10n.phoneEngineResetFailed)));
@@ -450,7 +425,6 @@ class _ResetRow extends ConsumerWidget {
   }
 }
 
-/// What a reset with [keep] deletes, as one phrase: 「对话、工作区、插件和设置」.
 @visibleForTesting
 String resetDeletes(ResetKeep keep) {
   return switch ((keep.uiAndSkills, keep.pluginsAndSettings)) {
@@ -461,11 +435,9 @@ String resetDeletes(ResetKeep keep) {
   };
 }
 
-/// Pops the chosen [ResetKeep], or null on 取消.
 class _ResetDialog extends StatefulWidget {
   const _ResetDialog({required this.harmony});
 
-  /// Says what a reset leaves alone, and that the app reopens to do it.
   final bool harmony;
 
   @override
@@ -519,8 +491,6 @@ class _ResetDialogState extends State<_ResetDialog> {
   }
 }
 
-/// A whole-row checkbox: the box's edge lines up with the text above it, and
-/// it stays neutral so the danger button is the dialog's one colour.
 class _KeepOption extends StatelessWidget {
   const _KeepOption({required this.label, required this.value, required this.onChanged});
 
@@ -535,7 +505,6 @@ class _KeepOption extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = DshColors.of(context);
-    // Row and box alike.
     final toggle = feelCheck((v) => onChanged(v ?? false))!;
     return MergeSemantics(
       child: InkWell(
@@ -545,7 +514,6 @@ class _KeepOption extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           child: Row(
             children: [
-              // The box paints centred in its own tap area: lay out just the box.
               SizedBox.square(
                 dimension: box,
                 child: OverflowBox(
@@ -575,8 +543,6 @@ class _KeepOption extends StatelessWidget {
   }
 }
 
-/// A lasting note beside the engine's controls: the toast is gone by the time someone comes
-/// looking for old conversations here. It offers nothing to press, since the data is safe as it is.
 class _RelocationNote extends StatelessWidget {
   const _RelocationNote(this.text);
 

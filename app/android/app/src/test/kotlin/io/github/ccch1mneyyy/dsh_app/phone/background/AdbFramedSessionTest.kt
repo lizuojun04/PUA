@@ -16,7 +16,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real production Frames + session; no Android Bundle/transport substitute. */
 class AdbFramedSessionTest {
     @After fun junitThreadIsNotInterrupted() { assertFalse(Thread.currentThread().isInterrupted) }
 
@@ -37,7 +36,6 @@ class AdbFramedSessionTest {
         @Synchronized fun snapshot(): ByteArray = data.toByteArray()
     }
 
-    /** Models the documented IOException(cause=InterruptedException) boundary, not an ADB implementation. */
     private class BlockingTail(prefix: ByteArray) : InputStream() {
         private val prefix = ByteArrayInputStream(prefix)
         val waiting = CountDownLatch(1)
@@ -79,8 +77,6 @@ class AdbFramedSessionTest {
         }
         val session = AdbFramedSession(input, notifying, { true }, { input.close() })
         val a = AtomicReference<ByteArray?>(); val b = AtomicReference<ByteArray?>(); val failure = AtomicReference<Throwable?>()
-        // PipedInputStream remembers its last reader: keep it alive until the next read
-        // takes ownership, otherwise the fixture itself reports "Read end dead".
         val firstReturned = CountDownLatch(1); val firstMayExit = CountDownLatch(1)
         val first = worker {
             try { a.set(session.exchange(bytes("A"))) } catch (e: Throwable) { failure.set(e) }
@@ -92,7 +88,6 @@ class AdbFramedSessionTest {
         val second = worker { secondEntered.countDown(); try { b.set(session.exchange(bytes("B"))) } catch (e: Throwable) { failure.set(e) } }
         await(secondEntered)
         try {
-            // The first exchange holds the monitor while the actual pipe has no response.
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
             while (second.state != Thread.State.BLOCKED && System.nanoTime() < deadline) Thread.yield()
             assertEquals(Thread.State.BLOCKED, second.state)
@@ -112,7 +107,6 @@ class AdbFramedSessionTest {
         assertArrayEquals(bytes("probe reply"), session.exchange(bytes("probe")))
         val mux = session.installMux("peer", { retired.countDown() }, deadlineMs = 100)
         val failure = AtomicReference<Throwable?>()
-        // Binary request bytes stand in for the Bundle codec; no reply is ever written and the pipe stays open.
         val caller = worker { try { mux.exchange { id -> bytes("request $id") } } catch (error: Throwable) { failure.set(error) } }
         try {
             join(caller); assertTrue(failure.get() is IOException)
@@ -163,8 +157,6 @@ class AdbFramedSessionTest {
         val successorFailure = AtomicReference<Throwable?>(); var successor: Thread? = null
         try {
             await(input.waiting); val before = output.snapshot()
-            // A cleanup caller may have observed alive=true before A handles interruption.
-            // Its B exchange must recheck logical liveness after acquiring A's monitor.
             successor = worker {
                 successorEntered.countDown()
                 try { successorResult.set(session.exchange(bytes("B"))) } catch (error: Throwable) { successorFailure.set(error) }

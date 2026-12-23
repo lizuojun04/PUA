@@ -9,11 +9,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Test-only wiring of the production run recorder, compiler, store and skill resolver.
- * The caller supplies a fresh device fixture for each pass and verifies its original goals.
- * Synthetic input values stay in this training fixture; no script or observation is invented.
- */
 internal class PhoneReplaySkills(
     private val fixture: PhoneBenchmarkFixture,
     directory: File,
@@ -58,8 +53,6 @@ internal class PhoneReplaySkills(
 
         override fun recordPlanRun(owner: PhoneTasks.Owner, plan: PhonePlan, result: PhonePlanResult,
             traceStart: Int?, traceEnd: Int?) {
-            // Keep only the synthetic input slots needed to bind the compiler's eventual names.
-            // The production recorder performs its own receipt-only projection and sanitization.
             recordedInputs += RecordedInputs(plan.steps.map { it.action.name },
                 plan.steps.mapIndexedNotNull { index, step ->
                     val input = when (val action = step.action) {
@@ -82,13 +75,10 @@ internal class PhoneReplaySkills(
     val core = PhoneCore(environment, fixture.tasks, ActionLog(clock = { fixture.clock.now }),
         fixture.worker, trace)
 
-    /** Only the caller's unchanged response and device assertions can grant goalVerified. */
     fun compileTraining(goalVerified: Boolean): Compilation {
         val completed = finish(goalVerified)
         if (!goalVerified) return Compilation.Rejected("TRAINING_NOT_VERIFIED", "The original task checks did not pass.")
         if (completed == null) return Compilation.Rejected("NO_TASK_RECORD", "No native task record was produced.")
-        // compilePrepared checks individual records. Production Service additionally requires
-        // this whole-task action coverage before it offers a compiled script.
         if (!completed.planCoverageComplete) return Compilation.Rejected("PLAN_COVERAGE_INCOMPLETE",
             "Recorded run plans do not cover the complete task action range: runs=" + completed.plans.size +
                 "; actions=" + completed.trace.steps.size + "; gap=" + completed.trace.gap +
@@ -127,15 +117,10 @@ internal class PhoneReplaySkills(
             offset += record.actions.size
         }
         check(values.keys == script.parameters.map { it.name }.toSet())
-        script.bind(values) // Validate through the real parameter and plan parser.
+        script.bind(values)
         return values.toMap()
     }
 
-    /**
-     * An accepted synthetic skill is the explicit second-pass benchmark precondition.
-     * Only metadata is fixture-authored: script bytes come unchanged from the real compiler.
-     * This setup is outside the second pass's model/device clock, not an automatic-learning claim.
-     */
     fun install(compiled: Compiled): Map<String, Any?> {
         val document = PhoneSkillDocument("phone-benchmark-replay", "Benchmark replay",
             "Replay the previously verified synthetic task.", "When repeating the same benchmark task.",
@@ -164,7 +149,6 @@ internal class PhoneReplaySkills(
         try { skillWorker.close() } finally { runs.retire() }
     }
 
-    /** A captured, serialized store origin, just as required by the production resolver. */
     private class StoreWorker(private val store: PhoneSkillStore) : PhoneSkillPlanResolver.Worker, AutoCloseable {
         private val executor = Executors.newSingleThreadExecutor { Thread(it, "phone-benchmark-skills") }
         private val failure = AtomicReference<Throwable?>()
@@ -180,15 +164,12 @@ internal class PhoneReplaySkills(
 
         override fun complete(work: (Boolean) -> Unit) {
             executor.execute {
-                // This isolated fixture never replaces its store origin during a run.
                 try { work(true) }
                 catch (problem: Throwable) { failure.compareAndSet(null, problem) }
             }
         }
 
         fun drain() {
-            // A wall-clock guard prevents a broken test worker from hanging the harness.
-            // It is not part of the benchmark's elapsed-time measurement.
             submit {}.get(5, TimeUnit.SECONDS)
             failure.get()?.let { throw it }
         }

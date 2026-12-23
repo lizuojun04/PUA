@@ -4,8 +4,6 @@ import org.gradle.api.tasks.testing.Test
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
-// Opt-in instrumentation for the existing JVM test task. It does not change
-// test selection, classpath, JVM options, or failure handling.
 def configuredGradleVersion = gradle.gradleVersion
 def sourcePaths = ['app/android', 'tooling/phone_task_benchmark', 'app/pubspec.yaml', 'app/pubspec.lock']
 def sourceGuard = null
@@ -29,16 +27,13 @@ def sourceState = { File directory ->
 }
 gradle.settingsEvaluated { settings ->
     def root = settings.settingsDir.parentFile?.parentFile
-    // Flutter's included build also loads this script, but is not repo/app/android.
     if (root == null || new File(root, 'app/android').canonicalFile != settings.settingsDir.canonicalFile) return
     def outputPath = gradle.startParameter.projectProperties['phoneBenchmarkRuntimeFile']
     if (outputPath == null || outputPath.isBlank()) {
         throw new GradleException('Supply -PphoneBenchmarkRuntimeFile=<metadata.json>')
     }
     outputFile = new File(outputPath)
-    // Invalidate an earlier success before any source/identity check can reject this build.
     if (outputFile.exists() && !outputFile.delete()) throw new GradleException('Cannot remove stale phone benchmark runtime metadata')
-    // Each invocation needs a fresh build-start observation; compilation caches remain enabled.
     if (gradle.startParameter.configurationCacheRequested) {
         throw new GradleException('Phone benchmark runtime export requires --no-configuration-cache')
     }
@@ -52,8 +47,6 @@ gradle.settingsEvaluated { settings ->
 gradle.allprojects { project ->
     project.tasks.withType(Test).configureEach { Test test ->
         if (test.path == ':app:testArm64DebugUnitTest' && checkoutRoot != null) {
-            // A cache hit would skip doFirst and would not establish this run's
-            // actual test-runtime metadata. Compilation tasks retain their caches.
             test.outputs.upToDateWhen { false }
             test.doFirst {
                 def current = sourceState(checkoutRoot)

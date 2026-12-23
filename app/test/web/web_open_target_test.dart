@@ -1,8 +1,3 @@
-// Where an open lands in DSH Web: the names a plugin card target carries
-// (web_target.dart), and that the landing waits out a load that failed
-// (web_view_page.dart): the WebView finishes its own error page too, and the
-// one landing an open gets was spent there, so 重试 came back on the home page.
-
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:convert';
@@ -95,7 +90,6 @@ void main() {
       ];
       final target = const DshWebTarget(pluginItem: ['weather-alerts']).withPluginNames(bundles);
       expect(target.pluginItem, ['weather-alerts', '天气', 'Weather', '@acme/dsh-weather']);
-      // The open script carries them.
       final script = target.openScript;
       final json = jsonDecode(
         script.substring(script.indexOf('(', script.indexOf('__dshAppOpen(')) + 1, script.length - 2),
@@ -112,7 +106,6 @@ void main() {
       const unknown = DshWebTarget(pluginItem: ['agent-loop']);
       expect(identical(unknown.withPluginNames(bundles), unknown), isTrue);
       expect(identical(unknown.withPluginNames(null), unknown), isTrue);
-      // The session and the rest of the destination are kept.
       final inSession = const DshWebTarget(sessionId: 's1', pluginItem: ['weather']).withPluginNames(bundles);
       expect(inSession.sessionId, 's1');
     });
@@ -125,7 +118,6 @@ void main() {
     Iterable<String> opens() =>
         platform.controller.scripts.where((s) => s.startsWith('window.__dshAppOpen && window.__dshAppOpen('));
 
-    /// Lets the bridges load from the asset bundle (real time), then frames.
     Future<void> injected(WidgetTester tester, int backBridges) async {
       for (
         var i = 0;
@@ -154,7 +146,6 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
         await tester.pump();
       }
-      // The engine isn't answering yet: Android finishes its error page too.
       platform.controller
         ..start()
         ..fail()
@@ -174,7 +165,6 @@ void main() {
       expect(opens(), hasLength(1));
       expect(opens().single, contains('"pluginItem":["天气","@acme/dsh-weather"]'));
 
-      // A later load (a conversation hop) is the bridge's to finish.
       platform.controller
         ..start()
         ..finish();

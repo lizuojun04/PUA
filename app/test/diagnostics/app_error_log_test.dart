@@ -234,8 +234,6 @@ void main() {
     final log = AppErrorLog();
     final capture = AppErrorCapture(log);
     try {
-      // Keep this synthetic probe process alive after the embedding delivers
-      // the error. The production wrapper preserves this handler's result.
       PlatformDispatcher.instance.onError = (error, stack) {
         if (!delivered.isCompleted) delivered.complete();
         return true;

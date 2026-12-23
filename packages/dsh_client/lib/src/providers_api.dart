@@ -1,21 +1,3 @@
-/// Custom model providers: hand-declared routes of the built-in `llm-pi-ai`
-/// adapter (an OpenAI- or Anthropic-compatible endpoint, a key, a model list).
-///
-/// The adapter is mounted dormant by the base bundle and registers one route
-/// per entry of its settings section's `providers` dict; the section is
-/// runtime-editable (`volatile`), so a write takes effect on the next request
-/// with no restart. This mirrors what the official web Models page does
-/// (`@deepseek-ai/dsh-client-ui-settings-models`, `CustomProviderCard`):
-///
-/// * the profile goes through `settings/mutate` at `providers.<route>`, naming
-///   its key by reference (`apiKeyEnv`), never by value;
-/// * the key itself goes through `credentials/set` under that reference
-///   ([DshClient.setProviderKey] with `ref:`);
-/// * `llm/discoverModels` asks a draft endpoint for its models without
-///   storing anything.
-///
-/// Verified against DSH 0.2.1-rc.2 (`dsh-llm-pi-ai` `Config`, `dsh-llm`
-/// typert remote client, `dsh-api-settings-controller` typings).
 library;
 
 import 'background_session_read.dart';
@@ -24,11 +6,8 @@ import 'features_api.dart';
 import 'json.dart';
 import 'session_api.dart';
 
-/// Settings namespace (Loader entry id) of the pi-ai adapter.
 const String piAiSettingsNs = 'llm-pi-ai';
 
-/// Wire protocols a hand-declared route may name (`supportedProtocols()` of
-/// `dsh-llm-pi-ai`, most-reached first).
 enum ProviderApi {
   openaiCompletions('openai-completions'),
   openaiResponses('openai-responses'),
@@ -46,34 +25,16 @@ enum ProviderApi {
   }
 }
 
-/// A route id usable both as a settings key and as the stem of a credential
-/// reference (the official page's `ROUTE_PATTERN`): lower-case, starts with a
-/// letter, single hyphens.
 final RegExp providerRoutePattern = RegExp(r'^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$');
 
-/// The credential reference the official page derives for [route]
-/// (`deriveKeyRef`): `custom-my-gw` → `CUSTOM_MY_GW_API_KEY`.
 String deriveProviderKeyRef(String route) => '${route.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]+'), '_')}_API_KEY';
 
-/// Context window the adapter assumes for a model nothing sizes
-/// (`DEFAULT_CONTEXT_WINDOW`); a route may change it (`defaultContextWindow`).
 const int piAiDefaultContextWindow = 1000000;
 
-/// Output capability the adapter assumes for a model nothing sizes
-/// (`DEFAULT_MAX_TOKENS`); a route may change it (`defaultMaxTokens`).
 const int piAiDefaultMaxTokens = 128000;
 
-/// Every thinking level a model entry may offer, in escalation order
-/// (`THINKING_LEVELS` of `dsh-llm-pi-ai`). They are also the effort ids the
-/// model catalog (`session/modelCatalog`) lists for such a model.
 const List<String> piAiThinkingLevels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
-/// One entry of a profile's `models` list. Fields this client does not model
-/// (`compat`, …) ride along in [extra] so an edit writes them back untouched;
-/// so does `reasoningEfforts`, read through [reasoningEfforts] and replaced
-/// with [withReasoningEfforts]. A level the adapter does not know is dropped
-/// when the entry is read, so an entry that came from an endpoint offering such
-/// a level cannot keep a value that fails `llm-pi-ai`'s own config validation.
 class ProviderModelSpec {
   const ProviderModelSpec({
     required this.id,
@@ -105,15 +66,6 @@ class ProviderModelSpec {
 
   static const _modelFields = {'id', 'name', 'contextWindow', 'maxTokens', 'input'};
 
-  /// [raw] as a `reasoningEfforts` map `llm-pi-ai` accepts: only the levels in
-  /// [piAiThinkingLevels] survive. A route the Host reads back may carry a level
-  /// this adapter does not know (a gateway answering `none`, say); keeping it
-  /// would fail the plugin's config validation on the next start, so the whole
-  /// adapter would not activate and every custom route would go missing.
-  /// With no remaining thinking level, explicitly disable reasoning: an empty
-  /// or off-only map is invalid, while omitting the field could inherit levels
-  /// from the installed catalog that this imported model does not support.
-  /// Anything but a map is left alone, keeping the round trip lossless.
   static Object? _knownReasoningEfforts(Object? raw) {
     if (raw is! Map) return raw;
     final known = <String, Object?>{
@@ -125,22 +77,15 @@ class ProviderModelSpec {
 
   final String id;
 
-  /// Picker label; the adapter falls back to [id].
   final String? name;
   final int? contextWindow;
   final int? maxTokens;
 
-  /// `text` / `image`; absent means text only.
   final List<String>? input;
   final Map<String, Object?> extra;
 
   String get label => (name == null || name!.trim().isEmpty) ? id : name!;
 
-  /// `reasoningEfforts`: each thinking level the model offers, with the value
-  /// sent for it (the level's own name unless configured otherwise; null only
-  /// for `off`, which sends nothing). Null when the entry offers none, i.e.
-  /// the field is absent, `false` (a non-reasoning model) or unreadable: a
-  /// hand-declared model then does not think.
   Map<String, String?>? get reasoningEfforts {
     final raw = extra['reasoningEfforts'];
     if (raw is! Map) return null;
@@ -152,8 +97,6 @@ class ProviderModelSpec {
     return levels;
   }
 
-  /// The levels [reasoningEfforts] offers, in escalation order; empty when
-  /// the model does not think. A level the adapter does not know is left out.
   List<String> get thinkingLevels {
     final efforts = reasoningEfforts;
     if (efforts == null) return const [];
@@ -163,21 +106,11 @@ class ProviderModelSpec {
     ];
   }
 
-  /// Offers a thinking level beyond `off` (the adapter refuses a dict that
-  /// does not).
   bool get thinks => thinkingLevels.any((level) => level != 'off');
 
-  /// Whether the model takes images, given the route's `defaultInput` for an
-  /// entry that declares no input (absent and empty mean the same).
   bool acceptsImages({List<String> routeDefault = const ['text']}) =>
       (input == null || input!.isEmpty ? routeDefault : input!).contains('image');
 
-  /// This entry with [levels] as its `reasoningEfforts`, in escalation order.
-  /// A level kept from before keeps its configured value; a new one sends
-  /// its own name, `off` nothing. Empty or null declares no levels: the
-  /// field is dropped (a hand-declared model then does not think) unless it
-  /// was an explicit `false`, which stays. Selecting only `off` or unknown
-  /// levels explicitly disables reasoning instead of writing an invalid map.
   ProviderModelSpec withReasoningEfforts(Iterable<String>? levels) {
     final before = reasoningEfforts ?? const <String, String?>{};
     final wanted = {...?levels};
@@ -213,15 +146,6 @@ class ProviderModelSpec {
   };
 }
 
-/// One `providers.<route>.modelOverrides.<modelId>` entry: a field-by-field
-/// override of a model the installed pi-ai catalog ships.
-///
-/// A catalog route (the ChatGPT / Claude subscriptions, or any route pi-ai
-/// describes) lists its shipped models untouched, so the only way to correct
-/// one fact about one of them — a context length the catalog gets wrong, an
-/// output cap — is an override. The model id is the dict key, never a field
-/// here; `compat` and `reasoningEfforts` ride along in [extra] so a write
-/// keeps what this client does not model.
 class ModelOverride {
   const ModelOverride({this.name, this.contextWindow, this.maxTokens, this.input, this.extra = const {}});
 
@@ -243,27 +167,18 @@ class ModelOverride {
 
   static const _fields = {'contextWindow', 'maxTokens', 'name', 'input'};
 
-  /// Picker label; the adapter falls back to the catalog's name.
   final String? name;
 
-  /// How much the model holds, when the override sizes it. Null: the
-  /// installed catalog's figure.
   final int? contextWindow;
   final int? maxTokens;
 
-  /// `text` / `image`; null: the catalog's modalities.
   final List<String>? input;
 
-  /// Fields this client does not model (`compat`, `reasoningEfforts`, …),
-  /// kept verbatim.
   final Map<String, Object?> extra;
 
-  /// Says nothing — the entry can go.
   bool get isEmpty =>
       name == null && contextWindow == null && maxTokens == null && (input?.isEmpty ?? true) && extra.isEmpty;
 
-  /// This entry with its context length set — or cleared, back to the
-  /// catalog's figure, when [value] is null.
   ModelOverride withContextWindow(int? value) => ModelOverride(
     name: name,
     contextWindow: value,
@@ -281,7 +196,6 @@ class ModelOverride {
   };
 }
 
-/// One provider profile, in an adapter dict or its own settings row.
 class ProviderProfile {
   const ProviderProfile({
     required this.route,
@@ -326,23 +240,15 @@ class ProviderProfile {
   final String route;
   final String? displayName;
 
-  /// Raw wire protocol; see [protocol].
   final String? api;
   final String? baseUrl;
 
-  /// Credential reference the key is stored under (a name, not the key).
   final String? apiKeyEnv;
   final List<ProviderModelSpec> models;
   final Map<String, String> headers;
 
-  /// Field-by-field corrections of models the installed catalog ships, by
-  /// model id (catalog routes only: a hand-declared route replaces the
-  /// catalog with [models] and sets its fields there).
   final Map<String, ModelOverride> modelOverrides;
 
-  /// What the route assumes for a model that does not say (read back with
-  /// the schema's defaults filled in; null on a profile built here). Not
-  /// edited by this client.
   final int? defaultContextWindow;
   final int? defaultMaxTokens;
   final List<String>? defaultInput;
@@ -351,13 +257,8 @@ class ProviderProfile {
 
   String get label => (displayName == null || displayName!.trim().isEmpty) ? route : displayName!;
 
-  /// Endpoint, protocol and models are all declared here (the shape a route
-  /// pi-ai ships nothing about must have), so a form can edit it whole.
   bool get handDeclared => protocol != null && (baseUrl?.isNotEmpty ?? false) && models.isNotEmpty;
 
-  /// The whole profile, for a create. Edits go field by field
-  /// ([ProvidersApi.updateProvider]) so fields this client does not model
-  /// survive.
   Map<String, Object?> toJson() => {
     if (displayName != null && displayName!.isNotEmpty) 'displayName': displayName,
     'api': ?api,
@@ -373,7 +274,6 @@ class ProviderProfile {
   };
 }
 
-/// A legacy pi-ai section or one directory-addressed provider profile.
 class ProviderSettings {
   const ProviderSettings({
     required this.profiles,
@@ -396,8 +296,6 @@ class ProviderSettings {
         profiles: [if (value != null) ProviderProfile.fromJson(target.provider, value)],
         revision: section.revision,
         writable: section.writable,
-        // Only legacy dictionary entries use removeProvider; a row belongs to
-        // its Loader entry even when its profile fields have user overrides.
         userRoutes: {if (legacyEntry && lookupPath(section.user, path).$1) target.provider},
         baseRoutes: {if (lookupPath(section.base, path).$1) target.provider},
       );
@@ -417,11 +315,8 @@ class ProviderSettings {
   final int revision;
   final bool writable;
 
-  /// Routes the user layer declares.
   final Set<String> userRoutes;
 
-  /// Routes the composition base declares (a home patch): removing the user
-  /// layer brings those back.
   final Set<String> baseRoutes;
 
   ProviderProfile? byRoute(String route) {
@@ -431,12 +326,9 @@ class ProviderSettings {
     return null;
   }
 
-  /// Deleting [route] actually removes it (the official page's `removable`).
   bool removable(String route) => userRoutes.contains(route) && !baseRoutes.contains(route);
 }
 
-/// One `llm/discoverModels` candidate: metadata the endpoint advertised, for
-/// the user to adopt. Nothing is stored.
 class DiscoveredModel {
   const DiscoveredModel({required this.id, this.name, this.contextWindow, this.maxTokens, this.inputModalities});
 
@@ -460,8 +352,6 @@ class DiscoveredModel {
   final int? maxTokens;
   final List<String>? inputModalities;
 
-  /// As a `models` entry (the official page's `adopt`). A name equal to the
-  /// id adds nothing and is dropped.
   ProviderModelSpec toSpec() => ProviderModelSpec(
     id: id,
     name: name == null || name == id ? null : name,
@@ -471,7 +361,6 @@ class DiscoveredModel {
   );
 }
 
-/// One `llm/listConfigurableProviders` entry.
 class ConfigurableProvider {
   const ConfigurableProvider({
     required this.provider,
@@ -505,26 +394,18 @@ class ConfigurableProvider {
   final List<String> settingsPath;
   final bool _hasSettingsPath;
 
-  /// Both address fields were supplied. An empty path is a whole provider
-  /// row; an absent address on an older Host uses the legacy adapter dict.
   bool get hasSettingsAddress => settingsNs.isNotEmpty && _hasSettingsPath;
 
   String get _settingsNamespace => hasSettingsAddress ? settingsNs : piAiSettingsNs;
   List<String> get _profilePath => hasSettingsAddress ? settingsPath : ['providers', provider];
 
-  /// The adapter knows this route only because configuration declared it.
   final bool? declared;
   final String? defaultBaseUrl;
 
-  /// Configuration diagnostic for repair (the route may still serve some
-  /// models).
   final String? error;
 }
 
 extension ProvidersApi on DshClient {
-  /// The legacy pi-ai section, or one current directory [target]'s profile.
-  /// The returned revision and writability belong to that target's namespace.
-  /// Null means its settings namespace is absent.
   Future<ProviderSettings?> providerSettings({ConfigurableProvider? target}) async {
     if (target != null) {
       final section = (await describeSettings()).namespaces[target._settingsNamespace]?.section;
@@ -536,9 +417,6 @@ extension ProvidersApi on DshClient {
     return section == null ? null : ProviderSettings.fromSection(section);
   }
 
-  /// Writes the whole [profile] at `providers.<route>` (create or replace).
-  /// The Host validates a new or changed profile before persisting it: a
-  /// route pi-ai does not ship needs `api`, `baseURL` and at least one model.
   Future<ProviderSettings> saveProvider(ProviderProfile profile, {int? expectedRevision}) async {
     _checkRoute(profile.route);
     final section = await mutateSettings(piAiSettingsNs, [
@@ -547,11 +425,6 @@ extension ProvidersApi on DshClient {
     return ProviderSettings.fromSection(section);
   }
 
-  /// Sets only the given fields of an existing profile, in one atomic write,
-  /// so omitted fields (`compat`, retry policy, unedited headers) stay as they
-  /// are. [models] replaces the whole list; [headers] replaces the whole map,
-  /// with an empty map explicitly clearing inherited headers. Pass the current
-  /// directory [target] and the revision read from its settings namespace.
   Future<ProviderSettings> updateProvider(
     String route, {
     String? displayName,
@@ -583,11 +456,6 @@ extension ProvidersApi on DshClient {
     return ProviderSettings.fromSection(section, target: target);
   }
 
-  /// Sets one `modelOverrides.<modelId>` entry of an existing route — the
-  /// only way to correct one fact about a model a catalog route serves (its
-  /// context length, say) without restating that route's whole model list.
-  /// The Host validates the route on write and the change takes effect on the
-  /// next request. [target] and [expectedRevision] name the same current namespace.
   Future<ProviderSettings> setModelOverride(
     String route,
     String modelId,
@@ -605,10 +473,6 @@ extension ProvidersApi on DshClient {
     return ProviderSettings.fromSection(section, target: target);
   }
 
-  /// Drops one `modelOverrides.<modelId>` entry, back to the shipped catalog
-  /// figure. Pass [last] when it was the route's only override, so the empty
-  /// `modelOverrides` dict goes with it and the route reads as untouched.
-  /// [target] uses the same settings address as [setModelOverride].
   Future<ProviderSettings> clearModelOverride(
     String route,
     String modelId, {
@@ -627,8 +491,6 @@ extension ProvidersApi on DshClient {
     return ProviderSettings.fromSection(section, target: target);
   }
 
-  /// Removes `providers.<route>`; the route unregisters on the next request.
-  /// The credential it named stays (see [DshClient.clearProviderKey]).
   Future<ProviderSettings> removeProvider(String route, {int? expectedRevision}) async {
     _checkRoute(route);
     final section = await mutateSettings(piAiSettingsNs, [
@@ -637,18 +499,6 @@ extension ProvidersApi on DshClient {
     return ProviderSettings.fromSection(section);
   }
 
-  /// `llm/discoverModels`: the models an endpoint advertises, in its order.
-  ///
-  /// For a draft, pass [baseUrl], [api] and the typed [apiKey] (used for this
-  /// request only). For a configured route, pass [provider] and leave
-  /// [apiKey] out: the Host then uses the stored credential and the profile's
-  /// headers. [headers], when present, replaces those headers for this request
-  /// only; an empty map clears them. Omit it for an unedited existing profile.
-  /// Draft headers use the header-aware Host method, which older Hosts reject;
-  /// no retry silently drops them. OpenAI-style protocols read
-  /// `GET {baseURL}/models`, Anthropic
-  /// `GET /v1/models` (with or without a trailing `/v1`). Fails with a
-  /// [DshRemoteException] whose message names the URL and the HTTP status.
   Future<List<DiscoveredModel>> discoverModels({
     String settingsNs = piAiSettingsNs,
     String? provider,
@@ -675,8 +525,6 @@ extension ProvidersApi on DshClient {
     return [for (final m in asListOrEmpty(value)) ?DiscoveredModel.fromJson(m)];
   }
 
-  /// `llm/listConfigurableProviders`: every declared provider, registered or
-  /// dormant, with configuration diagnostics.
   Future<List<ConfigurableProvider>> listConfigurableProviders() async {
     final read = tryBackgroundListRead(BackgroundListKind.configurableProviders);
     if (read != null) return (await read) as List<ConfigurableProvider>;

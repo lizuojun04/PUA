@@ -1,5 +1,3 @@
-// Executes the actual ETS after TypeScript erasure. Crypto and persistence are
-// real Node HMAC/SHA256 and private Linux files; OS/Flutter remain test doubles.
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +17,6 @@ const compiled = ts.transpileModule(readFileSync(source, 'utf8'), { compilerOpti
 } });
 const plain = value => Object.prototype.toString.call(value) === '[object Map]' ? Object.fromEntries(value) : value;
 const clone = value => JSON.parse(JSON.stringify(value));
-// StandardMessageCodec MAP decodes every nested Dart map as an ETS Map.
 const codecValue = value => Array.isArray(value) ? value.map(codecValue) :
   value !== null && typeof value === 'object' ? new Map(Object.entries(value).map(([k, v]) => [k, codecValue(v)])) : value;
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
@@ -119,7 +116,6 @@ function fixture(t, { directory, hooks = {}, launchWant = {} } = {}) {
       if (name === '@ohos.util') return { default: { generateRandomUUID: randomUUID, TextEncoder: class { encodeInto(text) { return new TextEncoder().encode(text); } } } };
       if (name === '@ohos.hilog') return { default: { warn(...args) { warnings.push(args); } } };
       if (name === '@ohos/flutter_ohos') return { MethodChannel: Channel, EventChannel: Channel };
-      // Countdown reminders are covered by notify-channel.test.mjs.
       if (name === './TimerReminders') return { TimerReminders: {} };
       throw new Error('Unexpected runtime import ' + name);
     },
@@ -164,8 +160,6 @@ test('441 running then waiting uses ordinary progress and done only retires live
     host, sessionId: 'session-441',
   };
   const started = await f.call('live', { enabled: true, activity: running });
-  // The baseline returns ohos_unsupported and publishes nothing. A completed
-  // turn is not injected until after both real progress-state assertions.
   assert.equal(f.published.length, 1,
     `running must publish ordinary progress, not a completed-turn substitute: ${JSON.stringify(started)}`);
   assert.equal(started.error, undefined);
@@ -204,7 +198,6 @@ test('441 running then waiting uses ordinary progress and done only retires live
   });
   assert.equal(f.published[1].actionButtons, undefined, 'a live summary never approves a request');
 
-  // Original ChatAlerts owns this separate ordinary completed-turn post.
   const completion = { ...post, group, host: running.host, sessionId: running.sessionId };
   assert.equal((await f.call('show', completion)).error, undefined);
   const turn = f.published.at(-1);
@@ -229,7 +222,6 @@ const live = (f, activity = running()) => f.call('live', { enabled: true, activi
 const hasLive = f => f.active.has('0:dsh-chat:live');
 const ok = result => assert.equal(result.error, undefined, JSON.stringify(result));
 
-// Status describes OS permission and the selected backend, not an active card.
 test('441 liveStatus reports ordinary capability without claiming Kit or display', async t => {
   const f = fixture(t); f.attach();
   for (const [enabled, slotEnabled, level, allowed] of [

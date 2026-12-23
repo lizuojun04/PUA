@@ -17,7 +17,7 @@ integration('real bash tests publish trusted exit outcomes only after actual res
   const success = await f.execute('node --test success.test.mjs');
   const failure = await f.execute('node --test failed.test.mjs');
   assert.equal(success.result.isError, false);
-  assert.equal(failure.result.isError, false); // tool success does not imply test success
+  assert.equal(failure.result.isError, false);
   assert.equal(f.records.length, 2);
   for (const [index, status] of ['succeeded', 'failed'].entries()) {
     const record = f.records[index];
@@ -123,8 +123,6 @@ integration('foreground jobs expose completed process facts; background acknowle
 });
 
 integration('actual sandbox diagnostics never claim a partially executed command never ran', async (t) => {
-  // Real bash/process and real SandboxBashExecutor classifiers; only the
-  // confinement provider is a controlled pass-through, not an OS sandbox test.
   const f = await fixture(t, { sandbox: true });
   const { result } = await f.execute('printf PRIVATE_SIDE_EFFECT > partial.txt; printf "Permission denied" >&2; exit 1');
   assert.equal(await readFile(join(f.home, 'partial.txt'), 'utf8'), 'PRIVATE_SIDE_EFFECT');
@@ -133,8 +131,6 @@ integration('actual sandbox diagnostics never claim a partially executed command
   assert.equal(result.meta[SIGNAL_META].exitCode, 1);
   assert.equal(f.records[0].metadata.result, 'unknown');
 
-  // The pinned bwrap rule is signature-only. The real classifier may throw
-  // SANDBOX_UNAVAILABLE after the inner command has already produced effects.
   f.ctx.sandbox.confine = async (argv) => ({ argv, enforcement: 'synthetic-pass-through',
     denialSignatures: [], runnerFailureRules: [{ fatalSignatures: ['bwrap: '] }] });
   const failed = await f.execute('printf PRIVATE_RUNNER_EFFECT > runner-partial.txt; printf "bwrap: synthetic failure" >&2; exit 1');

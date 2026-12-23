@@ -1,7 +1,3 @@
-// The dark terminal card of the terminal page — the xterm screen, pinch to
-// resize the font, long-press selection with copy / paste, the composing
-// preview and the bottom slot (key row or status).
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -23,14 +19,11 @@ import 'terminal_keyboard.dart';
 import 'terminal_keys.dart';
 import 'terminal_palette.dart';
 
-/// The card shell: the engine log card's dark surface (dark in both themes),
-/// with the dark theme inside so buttons and empty states read on it.
 class TerminalCardFrame extends StatelessWidget {
   const TerminalCardFrame({super.key, required this.child});
 
   final Widget child;
 
-  /// The dark theme of the current palette (light mode keeps the card dark).
   static final _darkThemes = <AppAccent, ThemeData>{};
 
   static ThemeData _darkThemeFor(AppAccent accent) {
@@ -61,7 +54,6 @@ class TerminalCardFrame extends StatelessWidget {
   }
 }
 
-/// A card with nothing but a status in its bottom slot (loading the list).
 class TerminalCardPlaceholder extends StatelessWidget {
   const TerminalCardPlaceholder({super.key, required this.label});
 
@@ -81,7 +73,6 @@ class TerminalCardPlaceholder extends StatelessWidget {
   }
 }
 
-/// One tab's screen inside the card.
 class TerminalScreen extends ConsumerStatefulWidget {
   const TerminalScreen({
     super.key,
@@ -96,7 +87,6 @@ class TerminalScreen extends ConsumerStatefulWidget {
   final FocusNode focusNode;
   final TerminalModifiers modifiers;
 
-  /// Inner padding of the screen inside the card.
   static const padding = EdgeInsets.fromLTRB(12, 12, 12, 6);
 
   @override
@@ -116,8 +106,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
   final _composing = ValueNotifier<String?>(null);
   Object? _pasteRequest;
 
-  /// Kept while the size stays: a new one makes xterm measure its cell again and
-  /// drop every laid-out character.
   TerminalStyle? _style;
 
   TerminalTab get _tab => widget.tab;
@@ -130,22 +118,17 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
   @override
   void didUpdateWidget(TerminalScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Anchors belong to the old screen buffer.
     final changedAttachment = oldWidget.tab.terminal != _terminal || oldWidget.tab.id != _tab.id;
     if (changedAttachment) {
       _selection.clearSelection();
       _cancelKeyboardTap();
     }
     if (changedAttachment || !_canType) {
-      // A clipboard reply cannot revive if the user switches away and back.
       _pasteRequest = null;
       cancelPaste();
     }
-    // The keyboard also ends composition when this tab loses input.
     if (!_canType || oldWidget.tab.id != widget.tab.id) _composing.value = null;
     if (oldWidget.tab.id != widget.tab.id) {
-      // Each tab gets its own view (and scroll position); the old controller
-      // goes once the old view has let go of it.
       _view = GlobalKey<TerminalViewState>();
       final old = _scroll;
       _scroll = ScrollController();
@@ -162,7 +145,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     super.dispose();
   }
 
-  // ── Input ──
 
   void _toBottom() {
     if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -197,8 +179,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     _toBottom();
   }
 
-  /// Hardware keys: wait while the IME composes; sticky modifiers apply to
-  /// the next printable key.
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     final hardware = HardwareKeyboard.instance;
     final apple = defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
@@ -209,8 +189,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
       final copy = event.logicalKey == LogicalKeyboardKey.keyC && (apple || hardware.isShiftPressed);
       final paste = event.logicalKey == LogicalKeyboardKey.keyV;
       if (copy || paste) {
-        // Pasting is terminal input. Let the IME finish before inserting it,
-        // just as for ordinary hardware keys; copying sends no input.
         if (paste && _imeComposing) return KeyEventResult.skipRemainingHandlers;
         if (event is KeyDownEvent) unawaited(copy ? _copy() : pasteClipboard());
         return KeyEventResult.handled;
@@ -226,7 +204,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     return KeyEventResult.handled;
   }
 
-  // ── Tap, scroll and pinch share the viewport ──
 
   double _span() {
     final points = _pointers.values.take(2).toList();
@@ -240,9 +217,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
 
   void _pointerDown(PointerDownEvent event) {
     _pointers[event.pointer] = event.position;
-    // xterm 4.0.0 does not dispatch TerminalView.onTapUp for primary taps.
-    // Observe short touchscreen taps without competing with xterm's gestures.
-    // Mouse clicks and short, precise selection drags stay with xterm.
     _cancelKeyboardTap();
     final touchscreen = event.kind == PointerDeviceKind.touch || event.kind == PointerDeviceKind.stylus;
     if (touchscreen && _pointers.length == 1 && event.buttons == kPrimaryButton) {
@@ -276,13 +250,10 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     }
   }
 
-  // ── Selection ──
 
   Future<void> _copy() async {
     final range = _selection.selection;
     if (range == null) return;
-    // xterm's word selector can stop at the second cell of a wide glyph
-    // (e.g. 中). getText omits a glyph when its cells are only partly selected.
     final normalized = range.normalized;
     final text = _terminal.buffer.getText(
       normalized is BufferRangeLine && normalized.begin != normalized.end
@@ -310,7 +281,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     if (_canType && _ownsInput(_terminal)) _keyboard.currentState?.show();
   }
 
-  /// The clipboard can return after an attachment or page has changed.
   bool _ownsInput(Terminal terminal) {
     if (!mounted || ModalRoute.isCurrentOf(context) == false) return false;
     final current = ref.read(terminalWorkspaceProvider(widget.sessionId)).selected;
@@ -326,7 +296,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     final request = _pasteRequest = Object();
     try {
       final text = await readClipboard();
-      // A new composition can start while the system owns the clipboard read.
       if (!mounted || _pasteRequest != request || _imeComposing || !_ownsInput(terminal)) return;
       if (text == null || text.isEmpty) {
         if (ref.read(operatingSystemProvider) != 'ohos') showBriefNotice(context, appL10n.statePasteEmpty);
@@ -344,8 +313,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     }
   }
 
-  /// Where the 复制 / 粘贴 bar goes: just above the selection, or just below
-  /// it when the selection starts near the top. Null without a selection.
   Offset? _selectionBarAnchor() {
     final range = _selection.selection?.normalized;
     final render = _view.currentState?.renderTerminal;
@@ -361,12 +328,10 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     final below = end.dy + cell.height + gap;
     final limit = stack.size.height - _SelectionBar.height - gap;
     final top = (above >= gap ? above : below).clamp(gap, limit < gap ? gap : limit);
-    // Over the selection on one line; the middle of the screen across lines.
     final x = range.begin.y == range.end.y ? (begin.dx + end.dx) / 2 : stack.size.width / 2;
     return Offset(x, top);
   }
 
-  // ── Build ──
 
   Widget? _bottom() {
     final tab = _tab;
@@ -449,7 +414,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
       keyboardAppearance: Brightness.dark,
       onKeyEvent: _onKeyEvent,
     );
-    // The card is already inside the safe area; xterm would pad it again.
     screen = MediaQuery.removePadding(
       context: context,
       removeTop: true,
@@ -527,7 +491,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
   }
 }
 
-/// Puts its child's top centre at [anchor], kept 8 inside the sides.
 class _CenteredAt extends SingleChildLayoutDelegate {
   const _CenteredAt(this.anchor);
 
@@ -548,7 +511,6 @@ class _CenteredAt extends SingleChildLayoutDelegate {
   bool shouldRelayout(_CenteredAt oldDelegate) => oldDelegate.anchor != anchor;
 }
 
-/// EmptyView's button on the card (label in the theme's text style).
 class _CardButton extends StatelessWidget {
   const _CardButton({required this.label, required this.onPressed});
 
@@ -574,7 +536,6 @@ class _Divider extends StatelessWidget {
   Widget build(BuildContext context) => Container(height: 0.5, color: TerminalPalette.of(context).hairline);
 }
 
-/// 「复制 | 粘贴」 over the selection.
 class _SelectionBar extends StatelessWidget {
   const _SelectionBar({required this.onCopy, this.onPaste});
 
@@ -625,7 +586,6 @@ class _SelectionBar extends StatelessWidget {
   }
 }
 
-/// What the IME is composing, until a candidate is picked.
 class _ComposingPill extends StatelessWidget {
   const _ComposingPill({required this.text});
 

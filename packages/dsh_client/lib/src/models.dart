@@ -1,24 +1,13 @@
-/// Wire models for DSH 0.2.0-rc.2 / 0.2.1-rc.2 and the sealed [DshEvent] hierarchy.
-///
-/// Every parser is tolerant: unknown fields are ignored, unknown event types
-/// become [UnknownEvent] / [UnknownHostEvent] / [UnknownFrameEvent], and a
-/// malformed member degrades to a default instead of throwing. Each parsed
-/// object keeps its `raw` JSON so a UI can still render something new.
 library;
 
 import 'dart:convert';
 
 import 'json.dart';
 
-// =============================================================================
-// Content parts and messages
-// =============================================================================
 
-/// One content block of a message (`ContentBlock` on the wire).
 sealed class Part {
   const Part();
 
-  /// Parses one block; unknown `type`s become [UnknownPart].
   static Part fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     final type = asString(map['type']) ?? '';
@@ -50,18 +39,15 @@ final class TextPart extends Part {
   final String text;
 }
 
-/// Model reasoning ("thinking"); render collapsed, never as the answer.
 final class ReasoningPart extends Part {
   const ReasoningPart(this.text);
   final String text;
 }
 
-/// Durable image reference; fetch bytes with `session/attachment`.
 final class ImagePart extends Part {
   const ImagePart(this.attachment, {this.offloaded = false});
   final ImageAttachment attachment;
 
-  /// The model saw a text placeholder instead of the pixels.
   final bool offloaded;
 }
 
@@ -70,19 +56,15 @@ final class FilePart extends Part {
   final FileAttachment attachment;
 }
 
-/// A tool invocation inside an assistant message. [arguments] is the raw JSON
-/// string exactly as the model produced it.
 final class ToolCallPart extends Part {
   const ToolCallPart({required this.id, required this.name, required this.arguments});
   final String id;
   final String name;
   final String arguments;
 
-  /// [arguments] decoded, or `null` when it is not a JSON object.
   Map<String, Object?>? get decodedArguments => asMap(tryDecodeJson(arguments));
 }
 
-/// `tool-addition` / `tool-removal` (developer messages) and future blocks.
 final class UnknownPart extends Part {
   const UnknownPart(this.type, this.raw);
   final String type;
@@ -181,10 +163,6 @@ enum MessageRole {
   };
 }
 
-/// Who produced a message. For `user/message` events only
-/// `kind == 'user'` is a human prompt; `runtime-context`, `skill-catalog`,
-/// reminders, goal rounds etc. are synthetic context the model sees and a chat
-/// UI normally hides. `user-question-reply` is a late answer to a question.
 class MessageSource {
   const MessageSource(this.kind, this.raw);
 
@@ -198,7 +176,6 @@ class MessageSource {
 
   bool get isHuman => kind == 'user';
 
-  /// Client `requestId` of the prompt (`session/prompt`), echoed as `rpcId`.
   String? get requestId => asString(raw['rpcId']);
   String? get provider => asString(raw['provider']);
   String? get model => asString(raw['model']);
@@ -233,16 +210,12 @@ class Message {
   final List<Part> parts;
   final MessageSource source;
 
-  /// Tool-role messages: the call this result answers.
   final String? toolCallId;
   final bool isError;
   final Map<String, Object?> raw;
 
-  /// Concatenated visible text (text parts only).
   String get text => parts.whereType<TextPart>().map((p) => p.text).join();
 
-  /// Explicit final-answer text in the known pi-ai v2 replay format.
-  /// Text blocks are joined for display, so any final block keeps the message.
   bool get isFinalAnswer {
     if (role != MessageRole.assistant || source.kind != 'model') return false;
     final replay = asMap(source.raw['replayState']);
@@ -295,7 +268,6 @@ class TokenUsage {
     );
   }
 
-  /// Uncached input only; billed input = input + cacheRead + cacheWrite.
   final int inputTokens;
   final int outputTokens;
   final int? totalTokens;
@@ -304,8 +276,6 @@ class TokenUsage {
   final int? reasoningTokens;
 }
 
-/// Provider or transport failure facts (`LlmFailure`), e.g. code
-/// `MISSING_CREDENTIAL`, `INVALID_CREDENTIAL`, rate limits.
 class LlmFailure {
   const LlmFailure({required this.message, required this.code, this.status, this.raw = const {}});
 
@@ -329,12 +299,7 @@ class LlmFailure {
   String toString() => '$code: $message';
 }
 
-// =============================================================================
-// Model streaming chunks
-// =============================================================================
 
-/// One raw model-stream chunk (`StreamChunk`). Block indexes correlate
-/// deltas of the same block; `block-end` carries the assembled block.
 sealed class StreamChunk {
   const StreamChunk();
 
@@ -372,7 +337,6 @@ final class BlockStartChunk extends StreamChunk {
   const BlockStartChunk(this.blockIndex, this.blockType);
   final int blockIndex;
 
-  /// `text`, `reasoning`, `tool-call`, ...
   final String blockType;
 }
 
@@ -407,7 +371,6 @@ final class UsageChunk extends StreamChunk {
   final TokenUsage usage;
 }
 
-/// `stop`, `tool-calls`, `max-tokens`, `aborted`, `error`.
 final class FinishChunk extends StreamChunk {
   const FinishChunk(this.reason, this.failure);
   final String reason;
@@ -425,9 +388,6 @@ class TimedChunk {
   final StreamChunk chunk;
 }
 
-/// Expands the compact `AssistantStreamRecord[]` stored in
-/// `assistant/message.stream`, `assistant/attempt.stream` and the follow
-/// snapshot's active attempt into the exact chunk sequence.
 List<TimedChunk> expandCompactStream(Object? records) {
   final out = <TimedChunk>[];
   for (final record in asListOrEmpty(records)) {
@@ -467,9 +427,6 @@ List<TimedChunk> expandCompactStream(Object? records) {
   return out;
 }
 
-// =============================================================================
-// Sessions, workspaces, models, credentials
-// =============================================================================
 
 class ModelSelection {
   const ModelSelection({required this.provider, required this.model, this.reasoningEffort});
@@ -497,7 +454,6 @@ class ModelSelection {
   String toString() => '$provider/$model${reasoningEffort == null ? '' : ' ($reasoningEffort)'}';
 }
 
-/// Saving the next-session default is separate from switching this session.
 enum ModelDefaultSaveStatus { saved, skipped, failed, unknown }
 
 class ModelDefaultSave {
@@ -524,7 +480,6 @@ class ModelSelectionResult {
 
   final ModelSelection selected;
 
-  /// Null for older hosts that do not acknowledge default persistence.
   final ModelDefaultSave? defaultSave;
 }
 
@@ -538,13 +493,9 @@ class TodoItem {
 
   final String content;
 
-  /// `pending`, `in_progress`, `completed`.
   final String status;
 }
 
-/// Projection values (`SessionProjectionValues`): Host-folded state keyed by
-/// projection name. Typed getters cover the keys a chat UI needs; [values]
-/// keeps everything else (`contextPressure`, `turnOutline`, `goal`, ...).
 class SessionProjections {
   const SessionProjections(this.asOfSeq, this.values);
 
@@ -562,18 +513,14 @@ class SessionProjections {
   String? get title => asString(values['title']);
   String? get agentPreset => asString(values['agentPreset']);
 
-  /// Eligible failed turn/end sequence, or null on Hosts without the capability.
   int? get conversationContinuation {
     final ending = asInt(values['conversationContinuation']);
     return ending != null && ending >= 0 ? ending : null;
   }
 
-  /// Current permission preset (`read-only`, `workspace-write`,
-  /// `danger-full-access`, `auto`, or `custom`).
   String? get permissionPreset => asString(asMap(values['permissions'])?['currentValue']);
   ModelSelection? get lastUsedModel => ModelSelection.fromJson(asMap(values['modelSelection'])?['lastUsed']);
 
-  /// Selection the next request will use (falls back to [lastUsedModel]).
   ModelSelection? get nextModel => ModelSelection.fromJson(asMap(values['modelSelection'])?['next']) ?? lastUsedModel;
   List<TodoItem>? get todos {
     final list = asList(values['todos']);
@@ -582,14 +529,11 @@ class SessionProjections {
 
   bool? get blank => asBool(asMap(values['sessionListMetadata'])?['blank']);
 
-  /// Messages waiting in the agent inbox (queued prompts), as raw messages.
   List<Message> get queuedMessages => [
     ...asListOrEmpty(asMap(values['inbox'])?['next-turn']).map(Message.fromJson),
     ...asListOrEmpty(asMap(values['inbox'])?['next-step']).map(Message.fromJson),
   ];
 
-  /// The agent inbox by target: `next-turn` (queued for after the running
-  /// turn) and `next-step` (steering into it).
   Map<String, List<Message>> get inbox => {
     for (final target in const ['next-turn', 'next-step'])
       target: asListOrEmpty(asMap(values['inbox'])?[target]).map(Message.fromJson).toList(),
@@ -598,17 +542,12 @@ class SessionProjections {
   Map<String, Object?>? get tokenUsage => asMap(values['tokenUsage']);
   Map<String, Object?>? get imageLimits => asMap(values['imageLimits']);
 
-  /// Merge one `session/control` projection frame (later seq wins).
   SessionProjections withValue(String key, Object? value, int seq) {
     if (seq < asOfSeq) return this;
     return SessionProjections(seq, {...values, key: value});
   }
 }
 
-/// One `session/list` row (also the payload of `api-session/added`).
-///
-/// `session/list` returns archived sessions too: filter them with the
-/// `archivedSessionIds` from [WorkspaceBaseline]/[WorkspaceArchivedUpdate].
 class SessionSummary {
   const SessionSummary({
     required this.sessionId,
@@ -646,18 +585,14 @@ class SessionSummary {
   final DateTime updatedAt;
   final bool running;
 
-  /// No turn yet ("New session").
   final bool blank;
 
-  /// The Host currently holds a live Agent for it.
   final bool agentAvailable;
   final String? cwd;
   final String? parentSessionId;
 
-  /// `subagent` for child sessions; hide those from a top-level list.
   final String? origin;
 
-  /// Partial, possibly stale hints (`kind` cached|sequenced).
   final SessionProjections projections;
   final String? projectionsKind;
   final Map<String, Object?> raw;
@@ -692,7 +627,6 @@ class SessionCreated {
   final String? agentPreset;
 }
 
-/// Immutable storage header from the follow snapshot.
 class SessionHeader {
   const SessionHeader({
     required this.id,
@@ -721,7 +655,6 @@ class SessionHeader {
 
   final String id;
 
-  /// Session format version (4 on 0.2.0-rc.2 and 0.2.1-rc.2).
   final int version;
   final DateTime createdAt;
   final bool isSeeded;
@@ -735,7 +668,6 @@ class HistoryPage {
   const HistoryPage(this.events, this.hasMore);
   final List<SessionLogEvent> events;
 
-  /// Older events exist before the first one in [events].
   final bool hasMore;
 }
 
@@ -746,7 +678,6 @@ class ReasoningEffort {
   final String? description;
 }
 
-/// The adapter's encoding of the lowest offered level on this exact route.
 typedef MinimumReasoning = ({String effort, int maxTokens, bool? adaptive});
 
 MinimumReasoning? _minimumReasoning(Object? value) {
@@ -773,7 +704,6 @@ class ModelInfo {
   final String name;
   final String? description;
 
-  /// Selectable reasoning efforts (`off`, `low`, `high`, `max` for DeepSeek).
   final List<ReasoningEffort> efforts;
   final MinimumReasoning? minimumReasoning;
   final String? defaultEffort;
@@ -786,11 +716,6 @@ class ProviderGroup {
   final List<ModelInfo> models;
 }
 
-/// `models/catalog` (older Hosts: `session/modelCatalog`).
-///
-/// 0.2.1-rc.2 only lists providers that have a usable credential: with no
-/// DeepSeek key both [ModelCatalog] lists are empty (0.2.0-rc.2 still listed
-/// `deepseek-official`). Re-read it after `setProviderKey`.
 class ModelCatalog {
   const ModelCatalog({
     required this.defaultSelection,
@@ -852,10 +777,8 @@ class ModelCatalog {
     );
   }
 
-  /// Used by sessions that never selected a model.
   final ModelSelection? defaultSelection;
 
-  /// Providers with at least one available model right now.
   final List<String> routableProviders;
   final List<ProviderGroup> groups;
   final List<({String provider, String name, String message})> failures;
@@ -863,7 +786,6 @@ class ModelCatalog {
   Iterable<ModelInfo> get models => groups.expand((g) => g.models);
 }
 
-/// `credentials/describe` row: never the value itself.
 class CredentialStatus {
   const CredentialStatus({required this.configured, required this.writable, this.source});
 
@@ -878,11 +800,8 @@ class CredentialStatus {
 
   final bool configured;
 
-  /// `false` when the launch environment supplies the value (e.g.
-  /// `DEEPSEEK_API_KEY=... dsh web`): `credentials/set` is then rejected.
   final bool writable;
 
-  /// `env` or `file` on 0.2.0-rc.2.
   final String? source;
 }
 
@@ -912,13 +831,11 @@ class Workspace {
   final String path;
   final String title;
 
-  /// Sessions attached to this workspace (created with `workspaceId`).
   final List<String> sessionIds;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 }
 
-/// Frames of the `workspace/follow` stream.
 sealed class WorkspaceUpdate {
   const WorkspaceUpdate();
 
@@ -970,7 +887,6 @@ final class WorkspaceOrder extends WorkspaceUpdate {
   final List<String> workspaceIds;
 }
 
-/// The complete archived set (replace, not delta).
 final class WorkspaceArchivedUpdate extends WorkspaceUpdate {
   const WorkspaceArchivedUpdate(this.archivedSessionIds);
   final List<String> archivedSessionIds;
@@ -986,27 +902,18 @@ final class UnknownWorkspaceUpdate extends WorkspaceUpdate {
   final Map<String, Object?> raw;
 }
 
-// =============================================================================
-// Approvals and user questions (Host -> client waterfalls on `$events`)
-// =============================================================================
 
-/// The decision a client returns for an [ApprovalRequest].
 enum ApprovalDecision {
-  /// One-shot grant (`allowed-once`); there is no "always allow" in rc.2.
   allowOnce('allowed-once'),
 
-  /// Explicit rejection (`rejected`): the tool call fails for the model.
   reject('rejected'),
 
-  /// Let other connected clients answer (`{kind: 'next'}`). When every
-  /// client passes, the request falls through to the Host's next answerer.
   pass('next');
 
   const ApprovalDecision(this.wire);
   final String wire;
 }
 
-/// Closed approval outcome vocabulary recorded in `approval/decided`.
 enum ApprovalOutcome {
   allowedOnce,
   rejected,
@@ -1023,12 +930,6 @@ enum ApprovalOutcome {
   };
 }
 
-/// `approval/request` waterfall: a sensitive tool action waits for a human.
-///
-/// Answer with `DshClient.respondApproval`. The same [eventId] is redelivered
-/// to every newly connected `$events` client while it is pending, and a
-/// [HostRequestCancelledEvent] with this [eventId] arrives once any client
-/// answered or the request was withdrawn (turn cancelled, Agent released).
 class ApprovalRequest {
   const ApprovalRequest({
     required this.eventId,
@@ -1059,19 +960,15 @@ class ApprovalRequest {
 
   final String eventId;
 
-  /// The Agent id; equal to the session id for ordinary sessions.
   final String sessionId;
   final String toolName;
 
-  /// The exact `tool/call` being decided, when the asker had one.
   final String? callId;
   final String? reason;
 
-  /// Localized presentation text keyed by locale (`en` always present).
   final Map<String, String> displayReason;
   final Map<String, Object?> raw;
 
-  /// Best text to show: localized display reason, else [reason].
   String describe([String locale = 'en']) =>
       displayReason[locale] ?? displayReason['en'] ?? reason ?? 'Allow $toolName?';
 }
@@ -1114,13 +1011,11 @@ class UserQuestion {
   final String id;
   final String question;
 
-  /// Markdown detail (the plan text for `intent.kind == 'plan-review'`).
   final String? detail;
   final String? header;
   final List<QuestionOption> options;
   final bool multiSelect;
 
-  /// e.g. `{kind: 'plan-review', approve: '<option label>'}`.
   final Map<String, Object?>? intent;
 }
 
@@ -1128,14 +1023,12 @@ class QuestionAnswer {
   const QuestionAnswer(this.id, {this.selected = const [], this.custom});
   final String id;
 
-  /// Selected option labels (empty when [custom] replaces a single choice).
   final List<String> selected;
   final String? custom;
 
   Map<String, Object?> toJson() => {'id': id, 'selected': selected, if (custom != null) 'custom': custom};
 }
 
-/// `user-questions/request` waterfall (the `ask_user_question` tool).
 class UserQuestionRequest {
   const UserQuestionRequest({
     required this.eventId,
@@ -1163,34 +1056,24 @@ class UserQuestionRequest {
   final String sessionId;
   final List<UserQuestion> questions;
 
-  /// Tool call the question card is keyed by.
   final String? waitCallId;
 
-  /// Foreground timed wait: claim it with `userQuestions/attachWait` before
-  /// counting down; unanswered it times out and becomes `continued`.
   final bool timed;
   final Map<String, Object?> raw;
 }
 
-// =============================================================================
-// Events
-// =============================================================================
 
-/// Everything a session watcher or the host event stream can deliver.
 sealed class DshEvent {
   const DshEvent();
 }
 
-/// Connection state of the mux, surfaced inside `watch()` streams.
 enum DshConnectionState {
   idle,
   connecting,
   connected,
 
-  /// The carrier dropped; automatic retry is scheduled.
   reconnecting,
 
-  /// 401/403 on the WebSocket upgrade: log in again before retrying.
   unauthorized,
   closed,
 }
@@ -1201,41 +1084,26 @@ final class ConnectionStateEvent extends DshEvent {
   final Object? error;
 }
 
-/// Local ownership of one follow attempt, independent of the mux generation.
-/// Retirement is immediate, even before queued stream events reach a consumer.
-/// This is client bookkeeping; it is never sent to the Host.
 class SessionFollowEpoch {
   SessionFollowEpoch({this.generation});
 
-  /// The mux generation identity captured when the follow opens; null while
-  /// waiting for a connection. Kept opaque to avoid a model/transport cycle.
   final Object? generation;
   bool _current = true;
   bool get isCurrent => _current;
 
-  /// Revocation is permanent. A retry must allocate a new epoch.
   void retire() => _current = false;
 }
 
-/// The session is waiting for a complete snapshot in [epoch]. A connected mux
-/// alone does not make the previous running state or inbox current.
 final class SessionSyncEvent extends DshEvent {
   const SessionSyncEvent(this.epoch);
   final SessionFollowEpoch epoch;
 }
 
-/// Raw follow frame whose `type` this client does not know.
 final class UnknownFrameEvent extends DshEvent {
   const UnknownFrameEvent(this.raw);
   final Object? raw;
 }
 
-/// First frame of every `session/follow` generation.
-///
-/// [events] is a window of the durable log ending at [cursor]; on a resync
-/// ([isResync]) merge it by `seq` into what you already have (the watcher
-/// has already filled any gap since the last event it delivered). Durable
-/// events after the snapshot always continue at `cursor + 1`.
 final class SessionSnapshotEvent extends DshEvent {
   const SessionSnapshotEvent({
     required this.sessionId,
@@ -1272,22 +1140,17 @@ final class SessionSnapshotEvent extends DshEvent {
   final String sessionId;
   final SessionHeader header;
 
-  /// Seq of the last durable event at the cut (`-1` for an empty log).
   final int cursor;
   final List<SessionLogEvent> events;
 
-  /// Older history exists before `events.first` (page with `history()`).
   final bool hasMore;
   final SessionProjections projections;
 
-  /// Baseline for assistant-stream revisions (each frame is +1).
   final int? assistantRevision;
 
-  /// Model attempt streaming right now, with everything streamed so far.
   final ActiveAttempt? activeAttempt;
   final bool isResync;
 
-  /// Local follow ownership; absent for snapshots decoded outside a watch.
   final SessionFollowEpoch? followEpoch;
 
   SessionSnapshotEvent withEvents(List<SessionLogEvent> events, {SessionFollowEpoch? followEpoch}) =>
@@ -1305,7 +1168,6 @@ final class SessionSnapshotEvent extends DshEvent {
       );
 }
 
-/// In-flight model attempt carried by a follow snapshot.
 class ActiveAttempt {
   const ActiveAttempt({
     required this.attemptId,
@@ -1330,16 +1192,11 @@ class ActiveAttempt {
   final int turn;
   final int step;
 
-  /// Index the next `chunk` frame of this attempt will carry.
   final int nextIndex;
   final List<TimedChunk> chunks;
 }
 
-// -----------------------------------------------------------------------------
-// Durable session log events (`session/follow` `event` frames, `session/page`)
-// -----------------------------------------------------------------------------
 
-/// One durable Session event: contiguous `seq`, epoch-ms `time`, typed `data`.
 sealed class SessionLogEvent extends DshEvent {
   const SessionLogEvent(this.seq, this.time, this.type, this.data);
 
@@ -1347,10 +1204,8 @@ sealed class SessionLogEvent extends DshEvent {
   final DateTime time;
   final String type;
 
-  /// The raw `data` object (kept for forward compatibility and debugging).
   final Map<String, Object?> data;
 
-  /// Parses one `SessionWireEvent`; never throws.
   static SessionLogEvent fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     final seq = asInt(map['seq']) ?? -1;
@@ -1494,7 +1349,6 @@ final class TurnStartedEvent extends SessionLogEvent {
   final int turn;
 }
 
-/// Why a turn ended (`TurnEndReason`).
 class TurnEndReason {
   const TurnEndReason(this.kind, {this.cancelCause, this.error, this.raw = const {}});
 
@@ -1508,14 +1362,10 @@ class TurnEndReason {
     );
   }
 
-  /// `completed`, `aborted`, `blocked`, `error`, `max-tokens`,
-  /// `interrupted` (crash-closed), `forked`.
   final String kind;
 
-  /// For `aborted`: `user`, `parent`, `hook`, `disposed`, `legacy`.
   final String? cancelCause;
 
-  /// For `error`: the structured failure (e.g. `MISSING_CREDENTIAL`).
   final LlmFailure? error;
   final Map<String, Object?> raw;
 
@@ -1545,8 +1395,6 @@ final class StepEndedEvent extends SessionLogEvent {
   final int step;
 }
 
-/// A user-role message on the model surface. Only [isHumanPrompt] ones are
-/// what the person typed; others are injected context.
 final class UserMessageEvent extends SessionLogEvent {
   const UserMessageEvent(int seq, DateTime time, Map<String, Object?> data, {required this.message})
     : super(seq, time, 'user/message', data);
@@ -1554,11 +1402,9 @@ final class UserMessageEvent extends SessionLogEvent {
 
   bool get isHumanPrompt => message.source.isHuman;
 
-  /// The `requestId` passed to `session/prompt`, for optimistic-echo matching.
   String? get requestId => message.source.requestId;
 }
 
-/// The committed assistant message of one step (text, reasoning, tool calls).
 final class AssistantMessageEvent extends SessionLogEvent {
   const AssistantMessageEvent(
     int seq,
@@ -1575,14 +1421,11 @@ final class AssistantMessageEvent extends SessionLogEvent {
   final Message message;
   final TokenUsage? usage;
 
-  /// Cancelled mid-stream: [message] holds the delivered prefix.
   final bool interrupted;
 
-  /// The exact timed stream (`data.stream`), expanded on demand.
   List<TimedChunk> get chunks => expandCompactStream(data['stream']);
 }
 
-/// A model attempt that committed no message (failed, retried, cancelled).
 final class AssistantAttemptEvent extends SessionLogEvent {
   const AssistantAttemptEvent(
     int seq,
@@ -1596,7 +1439,6 @@ final class AssistantAttemptEvent extends SessionLogEvent {
 
   List<TimedChunk> get chunks => expandCompactStream(data['stream']);
 
-  /// The terminal failure, when the attempt's finish chunk carried one.
   LlmFailure? get failure {
     for (final timed in chunks.reversed) {
       final chunk = timed.chunk;
@@ -1606,7 +1448,6 @@ final class AssistantAttemptEvent extends SessionLogEvent {
   }
 }
 
-/// The model requested a tool invocation (logged when it is dispatched).
 final class ToolCallEvent extends SessionLogEvent {
   const ToolCallEvent(
     int seq,
@@ -1623,10 +1464,8 @@ final class ToolCallEvent extends SessionLogEvent {
   final String callId;
   final String name;
 
-  /// Raw JSON argument string as the model produced it.
   final String arguments;
 
-  /// Host scheduling identity, separate from the model's tool arguments.
   String? get phoneRunId {
     final id = data['phoneRunId'];
     return name == 'mcp__phone__task' && id is String && id.trim().isNotEmpty ? id : null;
@@ -1640,7 +1479,6 @@ class ToolFailure {
   final String name;
   final String code;
 
-  /// User-facing reason (outside model content).
   final String? reason;
 }
 
@@ -1659,22 +1497,16 @@ final class ToolResultEvent extends SessionLogEvent {
   final int turn;
   final int step;
 
-  /// Tool-role message: [Message.toolCallId], [Message.isError], content parts.
   final Message message;
   final ToolFailure? failure;
 
-  /// Model-only copies must not replace the human transcript's original result.
-  /// Hosts without surface metadata retain their existing result behavior.
   final bool isSurfaceReplacement;
 
-  /// The referenced call for append-origin results; a surface replacement
-  /// instead references the older result it shadows.
   final int? callSeq;
 
   String get callId => message.toolCallId ?? '';
   bool get isError => message.isError;
 
-  /// Tool-private presentation payload (`data.meta`), e.g. diffs.
   Object? get meta => data['meta'];
 }
 
@@ -1688,7 +1520,6 @@ final class TitleChangedEvent extends SessionLogEvent {
   }) : super(seq, time, 'session/title', data);
   final String title;
 
-  /// `user` (rename), `provider` (LLM-generated), `fallback`.
   final String sourceKind;
 }
 
@@ -1698,7 +1529,6 @@ final class ModelSelectedEvent extends SessionLogEvent {
   final ModelSelection? selection;
 }
 
-/// Audit record: a question went to the approval answerers.
 final class ApprovalAskedEvent extends SessionLogEvent {
   const ApprovalAskedEvent(
     int seq,
@@ -1731,7 +1561,6 @@ final class ApprovalPolicyChangedEvent extends SessionLogEvent {
   const ApprovalPolicyChangedEvent(int seq, DateTime time, Map<String, Object?> data, {required this.policy})
     : super(seq, time, 'approval/policy', data);
 
-  /// `ask` or `never`.
   final String policy;
 }
 
@@ -1745,11 +1574,9 @@ final class SandboxModeChangedEvent extends SessionLogEvent {
   const SandboxModeChangedEvent(int seq, DateTime time, Map<String, Object?> data, {required this.mode})
     : super(seq, time, 'sandbox/mode', data);
 
-  /// `read-only`, `workspace-write`, `danger-full-access`.
   final String mode;
 }
 
-/// Queue (agent inbox) mutation: prompts waiting for the next turn/step.
 final class InboxSplicedEvent extends SessionLogEvent {
   const InboxSplicedEvent(
     int seq,
@@ -1762,7 +1589,6 @@ final class InboxSplicedEvent extends SessionLogEvent {
     this.canceled = false,
   }) : super(seq, time, 'agent/inbox/spliced', data);
 
-  /// `next-turn` (queued) or `next-step` (steering).
   final String target;
   final int start;
   final int removedCount;
@@ -1770,7 +1596,6 @@ final class InboxSplicedEvent extends SessionLogEvent {
   final bool canceled;
 }
 
-/// The Host is retrying a failed model request.
 final class LlmRetryEvent extends SessionLogEvent {
   const LlmRetryEvent(
     int seq,
@@ -1797,23 +1622,14 @@ final class TodoWriteEvent extends SessionLogEvent {
   final List<TodoItem> todos;
 }
 
-/// Any durable event this client does not model (`system/message`,
-/// `request/header`, `compaction/*`, plugin events, future types). Kept, never
-/// thrown, so `seq` continuity is preserved.
 final class UnknownEvent extends SessionLogEvent {
   const UnknownEvent(super.seq, super.time, super.type, super.data, {this.rawData});
 
-  /// Original `data` value (may be a non-object JSON value).
   final Object? rawData;
 
-  /// Whether a supported DSH release declares this type (as opposed to a
-  /// newer/plugin type).
   bool get isKnownType => knownSessionEventTypes.contains(type);
 }
 
-/// Union of `KNOWN_SESSION_EVENT_TYPES` in dsh-session 0.2.0-rc.2 and
-/// 0.2.1-rc.2 (0.2.1 adds `job/registered`, `job/settled` and drops
-/// `workspace/changes`; the session format version is 4 in both).
 const Set<String> knownSessionEventTypes = {
   'agent-preset/selected',
   'agent/inbox/spliced',
@@ -1878,15 +1694,11 @@ const Set<String> knownSessionEventTypes = {
   'workspace/changes',
 };
 
-// -----------------------------------------------------------------------------
-// Live assistant stream (cursorless, `assistantStream: true` follow frames)
-// -----------------------------------------------------------------------------
 
 sealed class AssistantStreamEvent extends DshEvent {
   const AssistantStreamEvent(this.attemptId, this.revision);
   final String attemptId;
 
-  /// Per-follow counter; each frame is exactly previous + 1.
   final int revision;
 
   static DshEvent fromFrame(Object? json) {
@@ -1926,7 +1738,6 @@ sealed class AssistantStreamEvent extends DshEvent {
   }
 }
 
-/// A model attempt began streaming after durable event [startedAfterSeq].
 final class AssistantStreamStarted extends AssistantStreamEvent {
   const AssistantStreamStarted(
     super.attemptId,
@@ -1940,8 +1751,6 @@ final class AssistantStreamStarted extends AssistantStreamEvent {
   final int startedAfterSeq;
 }
 
-/// One streamed chunk: text/reasoning/tool-call deltas, block boundaries,
-/// usage and finish. [index] is dense per attempt (0, 1, 2, ...).
 final class AssistantChunkEvent extends AssistantStreamEvent {
   const AssistantChunkEvent(
     super.attemptId,
@@ -1955,8 +1764,6 @@ final class AssistantChunkEvent extends AssistantStreamEvent {
   final StreamChunk chunk;
 }
 
-/// The attempt settled: [committed] with the durable `assistant/message` or
-/// `assistant/attempt` at [committedSeq], or abandoned (drop the draft).
 final class AssistantStreamEnded extends AssistantStreamEvent {
   const AssistantStreamEnded(
     super.attemptId,
@@ -1972,14 +1779,10 @@ final class AssistantStreamEnded extends AssistantStreamEvent {
   final int? committedSeq;
 }
 
-// -----------------------------------------------------------------------------
-// Host events (`$events` stream)
-// -----------------------------------------------------------------------------
 
 sealed class HostEvent extends DshEvent {
   const HostEvent();
 
-  /// Parses one `$events` item: `ready`, `emit`, `waterfall` or `cancel`.
   static HostEvent fromFrame(Object? json) {
     final frame = asMapOrEmpty(json);
     switch (asString(frame['type'])) {
@@ -2028,18 +1831,14 @@ sealed class HostEvent extends DshEvent {
   }
 }
 
-/// Opening item of each `$events` generation.
 final class HostReadyEvent extends HostEvent {
   const HostReadyEvent(this.clientId, this.home);
 
-  /// Binds `$events/result` replies to this generation.
   final String clientId;
 
-  /// Host account home, only for abbreviating displayed paths.
   final String home;
 }
 
-/// Emitted (possibly twice) when a session is created or adopted.
 final class SessionAddedEvent extends HostEvent {
   const SessionAddedEvent(this.summary);
   final SessionSummary summary;
@@ -2050,7 +1849,6 @@ final class SessionRemovedEvent extends HostEvent {
   final String sessionId;
 }
 
-/// A turn started (`running: true`) or the session went idle.
 final class SessionStatusEvent extends HostEvent {
   const SessionStatusEvent(this.sessionId, this.running);
   final String sessionId;
@@ -2063,7 +1861,6 @@ final class SessionActivityEvent extends HostEvent {
   final DateTime updatedAt;
 }
 
-/// A live failure with no turn position (show as a toast/banner).
 final class SessionErrorEvent extends HostEvent {
   const SessionErrorEvent(this.sessionId, this.message);
   final String sessionId;
@@ -2091,26 +1888,20 @@ final class UserQuestionRequestedEvent extends HostEvent {
   final UserQuestionRequest request;
 }
 
-/// A pending approval/question was answered (by any client) or withdrawn:
-/// dismiss its UI.
 final class HostRequestCancelledEvent extends HostEvent {
   const HostRequestCancelledEvent(this.eventId);
   final String eventId;
 }
 
-/// Any other forwarded Host event (`llm/adapters-updated`, `commands/change`,
-/// `plugin-manager/*`, `schedule/changed`, ...), kept verbatim.
 final class UnknownHostEvent extends HostEvent {
   const UnknownHostEvent(this.event, this.raw, {this.eventId, this.agentId});
   final String event;
   final Map<String, Object?> raw;
 
-  /// Set for unknown waterfalls: answer with `respondHostEvent(..., pass)`.
   final String? eventId;
   final String? agentId;
 }
 
-/// Parses one `session/follow` item into a [DshEvent].
 DshEvent parseFollowFrame(String sessionId, Object? value, {bool isResync = false}) {
   final map = asMap(value);
   switch (asString(map?['type'])) {
@@ -2125,5 +1916,4 @@ DshEvent parseFollowFrame(String sessionId, Object? value, {bool isResync = fals
   }
 }
 
-/// Pretty JSON for debugging output.
 String prettyJson(Object? value) => const JsonEncoder.withIndent('  ').convert(value);

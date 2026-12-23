@@ -13,27 +13,16 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Shared photos, sized like the composer's own picker (lib/state/attachments.dart
- * `DeviceAttachmentPicker`): phone photos are 12–50 MP, the model gains nothing past ~2.5k on
- * the long side, and the upload shrinks tenfold. Re-encoding also turns HEIC into JPEG and
- * applies the EXIF orientation.
- *
- * PNG / JPEG / WebP that already fit are left as they are (screenshots stay lossless); GIFs
- * are never touched (animation).
- */
 internal object ShareImages {
     const val MAX_SIDE = 2560
     private const val QUALITY = 88
     private val keepAsIs = setOf("image/png", "image/jpeg", "image/webp")
 
-    /** Worth decoding: a still image type. */
     fun scalable(mime: String?): Boolean =
         mime != null && mime.startsWith("image/") && mime != "image/gif" && !mime.startsWith("image/svg")
 
     fun mimeOf(file: File): String = if (file.name.endsWith(".png")) "image/png" else "image/jpeg"
 
-    /** Long side ≤ [MAX_SIDE], aspect kept. */
     fun fit(width: Int, height: Int): Pair<Int, Int> {
         val long = max(width, height)
         if (long <= MAX_SIDE) return width to height
@@ -41,11 +30,6 @@ internal object ShareImages {
         return max(1, (width * scale).roundToInt()) to max(1, (height * scale).roundToInt())
     }
 
-    /**
-     * A re-encoded copy of the image at [uri] next to [target] (its extension follows the
-     * format); null when the original should be copied as it is (it already fits, or this phone
-     * can't decode it).
-     */
     fun prepare(resolver: ContentResolver, uri: Uri, target: File): File? {
         val bitmap = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) decodeP(resolver, uri) else decodeLegacy(resolver, uri))
             ?: return null
@@ -58,7 +42,7 @@ internal object ShareImages {
                 val encoded = out.outputStream().use {
                     bitmap.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, QUALITY, it)
                 }
-                if (!encoded) return null // The caller falls back to copying the original.
+                if (!encoded) return null
                 complete = true
                 return out
             } finally {
@@ -69,7 +53,6 @@ internal object ShareImages {
         }
     }
 
-    /** Thrown from the header callback: this one is sent unchanged. */
     private class KeepOriginal : RuntimeException()
 
     @RequiresApi(Build.VERSION_CODES.P)
@@ -88,10 +71,8 @@ internal object ShareImages {
         }
     }
 
-    /** API 26–27: BitmapFactory with sampling, then the EXIF orientation by hand. */
     private fun decodeLegacy(resolver: ContentResolver, uri: Uri): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        // Bounds only: decodeStream returns null here by design.
         val stream = resolver.openInputStream(uri) ?: return null
         stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         val width = bounds.outWidth
@@ -100,8 +81,6 @@ internal object ShareImages {
         val (w, h) = fit(width, height)
         val orientation = orientation(resolver, uri)
         val turn = upright(orientation)
-        // Keep the existing passthrough: a copied original retains its mirror tag,
-        // so only a plain rotation forces a re-encode here.
         if (bounds.outMimeType in keepAsIs && w == width && h == height && (turn.mirror || turn.degrees == 0)) return null
         var sample = 1
         while (max(width, height) / (sample * 2) >= MAX_SIDE) sample *= 2
@@ -118,7 +97,6 @@ internal object ShareImages {
         return transformed
     }
 
-    /** The EXIF orientation of the image at [uri]; normal when it has none or can't be read. */
     internal fun orientation(resolver: ContentResolver, uri: Uri): Int = try {
         resolver.openInputStream(uri)?.use {
             ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
@@ -127,10 +105,8 @@ internal object ShareImages {
         ExifInterface.ORIENTATION_NORMAL
     }
 
-    /** A clockwise turn, then a horizontal mirror: what one EXIF orientation needs to stand upright. */
     internal data class Upright(val degrees: Int, val mirror: Boolean)
 
-    /** A vertical flip is the half turn mirrored; transpose and transverse are quarter turns mirrored. */
     internal fun upright(orientation: Int): Upright = when (orientation) {
         ExifInterface.ORIENTATION_ROTATE_90 -> Upright(90, false)
         ExifInterface.ORIENTATION_ROTATE_180 -> Upright(180, false)
@@ -142,7 +118,6 @@ internal object ShareImages {
         else -> Upright(0, false)
     }
 
-    /** Adds [orientation]'s turn after whatever [matrix] already does. */
     internal fun upright(matrix: Matrix, orientation: Int): Matrix = matrix.apply {
         val turn = upright(orientation)
         if (turn.degrees != 0) postRotate(turn.degrees.toFloat())

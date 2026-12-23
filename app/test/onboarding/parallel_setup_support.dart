@@ -1,7 +1,3 @@
-// Shared fakes for the set-up-while-unpacking tests: a runtime that unpacks on
-// command, an account that records sign-in requests, and the root gate on a
-// phone without the runtime.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -47,9 +43,6 @@ LocalRuntimeState unpackingState(double? fraction) => LocalRuntimeState(
   progress: fraction == null ? null : unpackProgress(fraction),
 );
 
-/// [RecordingLocalRuntime] whose `install()` answers, as the bridge does,
-/// only when the unpack ends ([finish] / [fail]); it reports progress on
-/// command.
 class UnpackingRuntime extends RecordingLocalRuntime {
   UnpackingRuntime(super.initial);
 
@@ -63,7 +56,6 @@ class UnpackingRuntime extends RecordingLocalRuntime {
 
   void unpack(double fraction) => state = unpackingState(fraction);
 
-  /// Done: installed and stopped; the unpack's progress goes, as on Android.
   void finish() {
     state = const LocalRuntimeState(loaded: true, status: stoppedStatus);
     if (_unpack case final c? when !c.isCompleted) c.complete();
@@ -75,7 +67,6 @@ class UnpackingRuntime extends RecordingLocalRuntime {
   }
 }
 
-/// Signed out; records sign-in requests instead of starting one.
 class RecordingAccount extends AccountController {
   final signIns = <Brightness?>[];
 
@@ -95,12 +86,10 @@ class RecordingAccount extends AccountController {
   void noteAppResumed() {}
 }
 
-/// What the system allows for notifications, fixed.
 List<Override> notifications({required bool enabled}) => [
   notifySystemStatusProvider.overrideWith((ref) async => NotifySystemStatus(enabled: enabled)),
 ];
 
-/// Saved hosts for the remote way: the sample SSH host.
 void useSavedHost() {
   SharedPreferences.setMockInitialValues({
     HostsController.prefsKey: jsonEncode([sampleSsh.toJson()]),
@@ -115,7 +104,6 @@ List<Override> remoteOverrides() => [
   hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(HostLinkStatus.idle)),
 ];
 
-/// The root gate as a launch finds it.
 class GateRig {
   GateRig(this.runtime, this.account, this.container, this.engineStarts);
 
@@ -123,7 +111,6 @@ class GateRig {
   final RecordingAccount account;
   final ProviderContainer container;
 
-  /// Times the connect step asked the account's engine starter to go.
   final List<int> engineStarts;
 
   OnboardingPrefs get prefs => container.read(onboardingPrefsProvider);
@@ -167,7 +154,6 @@ Future<GateRig> pumpGate(
   return GateRig(fake, account, ProviderScope.containerOf(tester.element(find.byType(RootGate))), starts);
 }
 
-/// 外观's 继续, then 跳过 on 想让 PUA 帮你做哪些事: on to what comes next.
 Future<void> pastAppearance(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(FilledButton, '继续'));
   await frames(tester);
@@ -175,8 +161,6 @@ Future<void> pastAppearance(WidgetTester tester) async {
   await frames(tester);
 }
 
-/// On the choice: 「本机」 is suggested on a roomy phone; 继续. Then, unless
-/// [atSlim] (or the notice is kept over it), 要精简一点吗 keeps 完整: on to 外观.
 Future<void> chooseThisPhone(WidgetTester tester, {bool keepNotice = false, bool atSlim = false}) async {
   await tester.tap(find.widgetWithText(FilledButton, '继续'));
   await frames(tester);
@@ -185,7 +169,6 @@ Future<void> chooseThisPhone(WidgetTester tester, {bool keepNotice = false, bool
   if (!atSlim) await keepEverything(tester);
 }
 
-/// 要精简一点吗: 继续 with 完整.
 Future<void> keepEverything(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('slim-continue')));
   await frames(tester);

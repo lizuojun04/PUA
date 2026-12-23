@@ -56,8 +56,6 @@ void main() {
     host.onDispatch = (request, cancellation) async {
       if (request.kind == TavernScriptDispatchKind.cache &&
           request.delta?.resourceRefs.containsKey('characterAvatars') == true) {
-        // The write must release both Library queues before waiting for this
-        // real cache acknowledgement to read the adopted avatar.
         acknowledgements.add(await h.bridge.readCharacterAvatar(request.contextId, id));
       }
       return TavernScriptDispatchAck(eventId: request.eventId);
@@ -90,7 +88,7 @@ void main() {
     expect(unchanged.bytes, orderedEquals(adoptedPng));
     expect(await identityFile.readAsBytes(), orderedEquals(adoptedIdentity));
     final brokenPng = Uint8List.fromList(adoptedPng);
-    brokenPng[29] ^= 1; // IHDR CRC, with the actual PNG payload otherwise intact.
+    brokenPng[29] ^= 1;
     await expectLater(
       h.bridge.replaceCharacterAvatar(context.id, id, brokenPng, expectedVersion: replaced.version),
       throwsA(scriptError(TavernScriptErrorCode.invalidArgument)),
@@ -153,8 +151,6 @@ void main() {
     } finally {
       await blocker.delete();
     }
-    // The failed metadata write left a complete, unreferenced image. Retrying
-    // exactly those bytes accepts it and does not overwrite any previous image.
     final retried = await h.bridge.replaceCharacterAvatar(
       context.id,
       id,
@@ -172,9 +168,6 @@ void main() {
       orderedEquals(retried.bytes!),
     );
 
-    // A real Library observer failure after its metadata rename still records
-    // the adopted capture in finally. This is the file/authority failure
-    // boundary, not a substitute for an App acknowledgement test.
     await h.close();
     final store = ChatStore.open('${h.root.path}/tavern.sqlite3');
     character_library.CharacterAvatarCapture? committed;

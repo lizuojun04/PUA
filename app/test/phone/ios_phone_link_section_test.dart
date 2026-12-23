@@ -1,6 +1,3 @@
-// 手机操控 → 本机连接 (iOS): what each state offers, what each tap asks the native side for, and
-// that a failure is said as it came back while saying no stays quiet.
-
 import 'dart:async';
 
 import 'package:dsh_app/phone/ios_phone_link.dart';
@@ -18,7 +15,6 @@ class _Link implements PhoneLinkApi {
   final calls = <String>[];
   final _events = StreamController<PhoneLinkStatus>.broadcast();
 
-  /// What the next step comes back with; OK with [current] by default.
   String nextCode = 'OK';
   PhoneLinkStatus? next;
 

@@ -7,7 +7,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** The caller supplies a worker thread: sysfs and preference reads never belong in a frame. */
 object DevicePerformance {
     @Volatile private var memory: DeviceProfile? = null
 

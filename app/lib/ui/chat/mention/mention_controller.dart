@@ -1,7 +1,3 @@
-// The `@` picker's state, after DSH's `dsh-client-ui-reference` source: files
-// first, then the current conversation's subagents, then other conversations;
-// one domain failing leaves the others listed.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -14,7 +10,6 @@ import '../../../state/mention_state.dart';
 import 'mention_syntax.dart';
 import 'mention_text_controller.dart';
 
-/// One row of the picker.
 class MentionItem {
   const MentionItem({
     required this.key,
@@ -27,21 +22,15 @@ class MentionItem {
     this.subagent = false,
   });
 
-  /// `f:<path>` or `s:<sessionId>`.
   final String key;
   final MentionKind kind;
 
-  /// File name, `folder/`, or the conversation title.
   final String label;
 
-  /// Parent folder, or the conversation's age (and workspace when it is
-  /// another one).
   final String? detail;
 
-  /// What goes into the prompt.
   final String mention;
 
-  /// Files and folders: the path relative to the workspace.
   final String? path;
   final String? sessionId;
   final bool subagent;
@@ -49,18 +38,12 @@ class MentionItem {
   bool get drillable => kind == MentionKind.folder;
 }
 
-/// A titled group of rows.
 class MentionSection {
   const MentionSection(this.title, this.items);
   final String title;
   final List<MentionItem> items;
 }
 
-/// `@` 面板的状态:跟着输入框里光标所在的 `@` 词,查候选、排序、选中。
-///
-/// 只有一个 `@` 时列出各类的前几项(「最近」在最前);继续打字就过滤
-/// (文件由引擎模糊匹配,对话在本地模糊匹配并补上引擎的子串结果)。
-/// 打了字时第一行是"发送"会选中的那一行。
 class MentionPickerController extends ChangeNotifier {
   MentionPickerController({
     required this.input,
@@ -72,8 +55,6 @@ class MentionPickerController extends ChangeNotifier {
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
     input.addListener(_onInput);
-    // Sent bubbles show a conversation reference as `@title`: know the
-    // titles before the first `@`.
     unawaited(
       _local().then((list) {
         final titles = [
@@ -89,7 +70,6 @@ class MentionPickerController extends ChangeNotifier {
   final MentionSource? Function() source;
   final String? Function() sessionId;
 
-  /// The visible (not archived, not subagent) conversations of this host.
   final Future<List<SessionSummary>> Function() localSessions;
   final MentionRecents recents;
   final Duration debounce;
@@ -103,13 +83,10 @@ class MentionPickerController extends ChangeNotifier {
   Timer? _timer;
   int _generation = 0;
 
-  // Per conversation: the session list and the unfiltered candidates, read
-  // once per opening.
   String? _cacheFor;
   Future<List<SessionSummary>>? _allSessions;
   Future<List<SessionReferenceCandidate>>? _baseCandidates;
 
-  /// The workspace of the last listing (recent files belong to it).
   String? _lastCwd;
 
   MentionQuery? get query => _query;
@@ -122,7 +99,6 @@ class MentionPickerController extends ChangeNotifier {
 
   List<MentionItem> get items => [for (final s in _sections) ...s.items];
 
-  /// Index into [items] that sending / Enter picks; -1 for none.
   int get highlighted => _highlight;
 
   MentionItem? get highlightedItem {
@@ -155,19 +131,14 @@ class MentionPickerController extends ChangeNotifier {
         previous.start == next.start &&
         previous.query == next.query &&
         previous.quoted == next.quoted) {
-      // Only the caret's bookkeeping changed.
       return;
     }
-    // Closed with Esc: nothing to look up until the next `@`.
     if (_dismissedAt == next.start) return;
-    // The old rows belong to the previous query, including while typing
-    // is debounced or the next lookup is still pending.
     _sections = const [];
     _highlight = -1;
     _loading = true;
     _timer?.cancel();
     final generation = ++_generation;
-    // The first listing goes out at once; typing is debounced.
     if (previous == null || previous.start != next.start) {
       unawaited(_fetch(next, generation));
     } else {
@@ -202,8 +173,6 @@ class MentionPickerController extends ChangeNotifier {
     final now = _clock();
     if (src == null) return (sections: const <MentionSection>[], cwd: null);
     if (sid == null) {
-      // A new chat has no workspace yet: other conversations only, built
-      // from the local list.
       if (q.pathOnly) return (sections: const <MentionSection>[], cwd: null);
       final rows = <(MentionItem, double, DateTime)>[];
       for (final s in await _local()) {
@@ -277,7 +246,6 @@ class MentionPickerController extends ChangeNotifier {
       final summary = byId[c.sessionId];
       final child = summary?.origin == 'subagent' && summary?.parentSessionId == sid;
       if (!child) {
-        // Other conversations' subagents and archived conversations stay out.
         if (summary?.origin == 'subagent') continue;
         if (visible.isNotEmpty && !visible.contains(c.sessionId)) continue;
       }
@@ -325,7 +293,6 @@ class MentionPickerController extends ChangeNotifier {
     }
   }
 
-  /// Recent picks first, then (typed) best match, then newest.
   List<MentionItem> _rank(List<(MentionItem, double, DateTime)> rows, bool byTime) {
     rows.sort((a, b) {
       final ra = recents.rank(a.$1.key);
@@ -344,7 +311,6 @@ class MentionPickerController extends ChangeNotifier {
     return [for (final r in rows) r.$1];
   }
 
-  /// The Host's file order, with recent picks moved to the front.
   List<MentionItem> _boost(List<MentionItem> items) {
     final recent = items.where((i) => recents.rank(i.key) != null).toList()
       ..sort((a, b) => recents.rank(a.key)!.compareTo(recents.rank(b.key)!));
@@ -366,7 +332,6 @@ class MentionPickerController extends ChangeNotifier {
         if (conversations.isNotEmpty) MentionSection(appL10n.chatChat, conversations.take(20).toList()),
       ];
     }
-    // A bare `@`: what was picked lately, then a few of each.
     final candidates = [...files, ...subagents, ...conversations];
     final recent = <MentionItem>[];
     for (final entry in recents.entries) {
@@ -392,7 +357,6 @@ class MentionPickerController extends ChangeNotifier {
     ];
   }
 
-  /// Puts [item] into the draft as a reference chip.
   void pick(MentionItem item) {
     if (!_canSelect(item)) return;
     final q = _query!;
@@ -410,7 +374,6 @@ class MentionPickerController extends ChangeNotifier {
     input.insertMention(item.mention, start: q.start, end: q.end);
   }
 
-  /// Opens [item] (a folder) in the picker instead of picking it.
   void drill(MentionItem item) {
     if (!item.drillable || !_canSelect(item)) return;
     final q = _query!;
@@ -424,12 +387,9 @@ class MentionPickerController extends ChangeNotifier {
     );
   }
 
-  // A row callback can outlive its rendered batch, even when a new batch
-  // contains an item with the same path or session key.
   bool _canSelect(MentionItem item) =>
       isOpen && _sections.any((section) => section.items.any((current) => identical(current, item)));
 
-  /// Sending while the picker shows a typed query picks the marked row.
   bool pickHighlighted() {
     if (!isOpen || _query!.query.isEmpty) return false;
     final item = highlightedItem;
@@ -438,7 +398,6 @@ class MentionPickerController extends ChangeNotifier {
     return true;
   }
 
-  /// Hides the picker until the caret leaves this `@` word.
   void dismiss() {
     final q = _query;
     if (q == null || _dismissedAt == q.start) return;
@@ -446,8 +405,6 @@ class MentionPickerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Hardware keys while the picker is open: ↑ ↓ move, Enter / Tab pick
-  /// (Tab opens a folder), Esc closes. Never intercepts active IME composition.
   KeyEventResult handleKey(FocusNode node, KeyEvent event) {
     if (!isOpen || event is KeyUpEvent) return KeyEventResult.ignored;
     final composing = input.value.composing;

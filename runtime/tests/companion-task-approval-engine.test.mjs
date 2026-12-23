@@ -1,6 +1,3 @@
-// Actual 0.3 Agent/Session/JSONL/ApprovalService/API Remotes/Gateway.
-// Peer identities and (in the first probe) task binding files are explicit fixture boundaries;
-// no copied pending map, event scheduler, model call or external network.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -120,7 +117,6 @@ integration('actual transport cancellation wins before a later foreground signal
   const f = await fixture(t), client = await f.client();
   const ready = deferred(), abort = new AbortController();
   const reason = Object.assign(new Error('synthetic foreground closed'), { notesReason: 'foreground_withdrawn' });
-  // Public post-commit observer changes foreground lifetime after the decision won.
   f.ctx.on('session/event', (session, event) => {
     if (session === f.agent.session && event.type === 'approval/decided') abort.abort(reason);
   });
@@ -135,7 +131,6 @@ integration('actual transport cancellation wins before a later foreground signal
   await ready.promise; await tick();
   const card = client.frames.find(frame => frame.type === 'waterfall');
   assert(card);
-  // 'cancelled' is a legal transport result; this does not claim a UI cancelled button.
   assert.equal((await f.answer(client, card.eventId, 'cancelled')).ok, true);
   const result = await running;
   assert.equal(result.outcome, 'cancelled');
@@ -189,8 +184,6 @@ integration('actual maintenance rejects a fixed turn and a queued followup wakes
 });
 
 integration('actual bridge execution persists TaskStore identities and resumes the same approval from JSONL', async t => {
-  // The JSON backend intentionally rejects tmpfs. Select a real host filesystem
-  // explicitly in ephemeral CI; never stub its statfs/lock/identity checks.
   const home = await mkdtemp(join(process.env.DSH_TASK_FS_ROOT ?? process.cwd(), 'task-approval-host-'));
   const f = await fixture(t, { home });
   await f.mount('dsh-storage');
@@ -335,8 +328,6 @@ integration('real A and E persistence observer failures fail closed without a ca
   assert.deepEqual(decisions.map(event => event.data.outcome), ['unavailable', 'unavailable']);
 });
 
-// Original-session notes policy and model ownership use real projections.
-// The notes runner and HTTP authentication remain outside this fixture.
 integration('real full-origin public context, model selection and policy overrides own notes task snapshots', async t => {
   const home = await mkdtemp(join(process.env.DSH_TASK_FS_ROOT ?? process.cwd(), 'task-full-origin-'));
   const f = await fixture(t, { home });
@@ -391,8 +382,6 @@ integration('real full-origin public context, model selection and policy overrid
   assert.equal((await grant).mode, 'workspace-write');
   assert.equal(store.read(taskId).notes['1'].approval.outcome, 'allowed-once');
 
-  // Keep the real asynchronous history read; hold its return boundary and
-  // change the actual source projection before an old grant can be published.
   const reading = Promise.withResolvers(), releaseRead = Promise.withResolvers();
   const actualRead = opened.agent.session.readEvents.bind(opened.agent.session);
   const historyGate = t.mock.method(opened.agent.session, 'readEvents', async (...args) => {

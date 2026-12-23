@@ -37,7 +37,6 @@ class SafDocumentId private constructor(val scope: SafScope, val relativePath: S
         }
 
         private fun checkSegment(segment: String) {
-            // Reserve encoded dot segments without decoding other names.
             val dots = segment.replace("%2e", ".", ignoreCase = true)
             require(segment.isNotEmpty() && dots != "." && dots != ".." &&
                 segment.none { it == '/' || it == '\\' || it == '\u0000' || it == ':' }) { "Invalid document path" }

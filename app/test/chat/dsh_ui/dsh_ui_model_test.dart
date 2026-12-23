@@ -1,10 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Fei2411 and the DS Bot contributors
 // SPDX-License-Identifier: Apache-2.0
-// See THIRD_PARTY_NOTICES.md.
-// Modified: cases from `ds-bot/test/views.test.js` translated to Dart;
-// expectations follow the app's lenient rules (unknown properties ignored, a
-// broken child becomes a placeholder, limits truncate, only a broken root
-// fails), its smaller catalog and limits; Chinese messages.
 
 import 'dart:convert';
 
@@ -63,7 +58,6 @@ DshUiIssue invalid(Object? json) {
 
 List<DshUiNode> children(DshUiView view) => (view.root as DshUiLayout).children;
 
-/// `count` component nodes, packed under the 16-child cap.
 Map<String, Object?> nodes(int count) {
   if (count == 1) return text('x');
   final rest = count - 1;
@@ -115,7 +109,6 @@ void main() {
       final second = (unwrapped['children'] as List)[1] as Map;
       expect(second['options'], isA<List<Object?>>());
       expect(ok(wrapped).interactive, isTrue);
-      // Numeric strings land only on the numeric fields, never on labels or text.
       expect(normalizeDshUi({'type': 'progress', 'label': '70', 'percent': '70'}), {
         'type': 'progress',
         'label': '70',
@@ -129,9 +122,7 @@ void main() {
       expect(normalizeDshUi(text('70')), text('70'), reason: 'text stays a string');
       expect(normalizeDshUi(metric('进度', '70%')), metric('进度', '70%'), reason: 'a non-numeric string stays a string');
       expect(normalizeDshUi({'value': 'NaN'}), {'value': 'NaN'});
-      // Input is not mutated.
       expect(wrapped['children'], isA<Map<String, Object?>>());
-      // A provider may nest the wrapper: { item: { item: [...] } } collapses too.
       final nested = ok({
         'type': 'stack',
         'children': {
@@ -161,11 +152,9 @@ void main() {
         '未知组件 "gauge"；可用：stack, row, text, metric, chart, compare, steps, callout, options, confirm',
       );
       expect(view.issues, contains(placeholder.issue));
-      // The other children still draw.
       expect(children(view)[0], isA<DshUiText>());
       expect(children(view)[1], isA<DshUiMetric>());
 
-      // A broken root fails the whole block.
       expect(invalid(null).toString(), 'view：应该是一个组件对象');
       expect(invalid(<Object?>[]).path, 'view.children');
       expect(invalid({'type': 'text'}).toString(), 'view.text：应该是字符串');
@@ -173,15 +162,13 @@ void main() {
       expect(invalid({'type': 'stack', 'children': <Object?>[]}).message, contains('1 到 16'));
       expect(invalid({'type': 'nope'}).path, 'view.type');
 
-      // Lenient where DS Bot is strict: unknown properties and tones.
       expect(ok({'type': 'text', 'text': 'hi', 'style': 'red'}).issues, isEmpty);
       final toned = ok({'type': 'metric', 'label': 'n', 'value': '1', 'tone': 'nope'});
       expect((toned.root as DshUiMetric).tone, isNull);
       expect(toned.issues.single.path, 'view.tone');
 
-      // Too long a text is clipped and marked, not rejected.
       final long = ok({'type': 'text', 'text': 'x' * 2001});
-      expect((long.root as DshUiText).text.length, 2001); // 2000 + '…'
+      expect((long.root as DshUiText).text.length, 2001);
       expect(long.root.truncation, '已截断：文字过长');
       expect(long.issues.single.message, '2001 个字符，超过上限 2000');
     });
@@ -209,7 +196,6 @@ void main() {
       expect((dup.root as DshUiOptions).labels, ['A']);
       expect(dup.issues.single.message, contains('重复的 label "A"'));
 
-      // Six levels draw; the seventh becomes a placeholder.
       Map<String, Object?> deep = text();
       for (var level = 1; level < 6; level++) {
         deep = stack([deep]);
@@ -225,7 +211,6 @@ void main() {
       expect(over.truncated, isTrue);
       expect(over.issues.map((i) => i.message), contains(contains('超过 40 个组件')));
 
-      // Ids are not checked: the reply carries labels, not ids.
       expect(ok(stack([options('same'), confirm('same')])).interactive, isTrue);
 
       final many = ok(stack([for (var i = 0; i < 17; i++) text()]));
@@ -234,7 +219,6 @@ void main() {
     });
 
     test('a "__proto__" key is plain data', () {
-      // No prototype to pollute in Dart: the key is just an unknown property.
       expect(
         parseDshUiUncached('{"__proto__": {"type": "options", "id": "x", "options": [{"label": "A"}]}}'),
         isA<DshUiInvalid>(),
@@ -244,14 +228,12 @@ void main() {
     });
 
     test('the size is measured on the source as sent', () {
-      // A wrapped document cannot shrink under the limit...
       Object? wrappedChildren = [text()];
       while (utf8.encode(jsonEncode({'type': 'stack', 'children': wrappedChildren})).length <= 16384) {
         wrappedChildren = {'item': wrappedChildren};
       }
       final big = invalid({'type': 'stack', 'children': wrappedChildren});
       expect(big.message, matches(RegExp(r'^视图有 \d+ 字节，超过上限 16384 字节$')));
-      // ...while the same card wrapped a little fits and validates.
       final small = ok({
         'type': 'stack',
         'title': 'Pick',
@@ -263,7 +245,6 @@ void main() {
       });
       expect(small.title, 'Pick');
       expect(small.interactive, isTrue);
-      // A view needs no title; a blank one is none.
       expect(ok({...text(), 'title': '  '}).title, isNull);
       expect(ok({...text(), 'title': '  Status  '}).title, 'Status');
       expect(ok(text()).title, isNull);
@@ -303,8 +284,6 @@ void main() {
           confirm('go'),
         ]),
       );
-      // DS Bot keeps the first label in the order sent; a reply we build has
-      // one label for a single choice, so ours keeps the first in option order.
       final single = dshUiAnswerFor(view, const DshUiReply(kind: DshUiReplyKind.choice, value: 'Z、B、A'));
       expect(single!.selected, ['A']);
       expect(single.nodePath, 'view.children[0]');
@@ -357,7 +336,6 @@ void main() {
     });
 
     test('charts pad, clip and clean their data', () {
-      // 1e400 decodes to infinity: not finite, so the point is empty.
       final view = (parseDshUiUncached(
         '{"type":"chart","kind":"pie","categories":["a","b","c"],'
         '"series":[{"values":["3,800","x",1e400]},{"values":[1,2,3]}]}',
@@ -401,7 +379,6 @@ void main() {
       expect(w.truncation, '已截断：只显示前 60 个点，只显示前 6 组数据');
       expect(wide.issues.first.message, contains('按柱状图画'));
 
-      // A flat list of numbers is one series; values on the chart too.
       final flat =
           ok({
                 'type': 'chart',
@@ -420,7 +397,6 @@ void main() {
               as DshUiChart;
       expect(loose.series.single.values, [3, 4]);
 
-      // Nothing finite to draw: the chart is a placeholder.
       expect(
         invalid({
           'type': 'chart',

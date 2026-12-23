@@ -1,6 +1,3 @@
-/// Common schema-1 import validation. Parsing follows [PetPack.parse]; local
-/// imports additionally preserve the current Android-compatible strict gate.
-/// Market normalization must produce a pack accepted by that same gate.
 library;
 
 import 'dart:convert';
@@ -47,8 +44,6 @@ class ValidatedPetPack {
 bool _safeSheetName(String name) =>
     name.isNotEmpty &&
     name.length <= petSheetNameCap &&
-    // The common 120-code-unit limit does not bound UTF-8 path components.
-    // Normalized sheets are written by this App, including market imports.
     utf8.encode(name).length <= 255 &&
     !name.startsWith('.') &&
     !name.contains('/') &&
@@ -64,7 +59,6 @@ class PetPackValidator {
     PetValidationProfile profile = PetValidationProfile.local,
   }) => validatePetArchive(PetArchive.read(bytes), profile: profile);
 
-  /// Reuse an archive already inspected for pack.json / Codex pet.json.
   static ValidatedPetPack validatePetArchive(
     PetArchive archive, {
     PetValidationProfile profile = PetValidationProfile.local,
@@ -120,8 +114,6 @@ class PetPackValidator {
         for (final frame in animation.frames) {
           if (frame.i > last) last = frame.i;
         }
-        // Divide first. Multiplying arbitrary parsed int64 values can wrap on
-        // the Dart VM; this is mathematically the same bound without overflow.
         _require(
           animation.cols <= w ~/ animation.frameWidth && last ~/ animation.cols < h ~/ animation.frameHeight,
           'sheet-frame-bounds',
@@ -180,8 +172,6 @@ Map<String, Object?> _marketManifest(Map<String, Object?> input, PetPack pack) {
   json['scale'] = pack.scale;
   json['pixelArt'] = pack.pixelArt;
   if (pack.reactions.isNotEmpty) {
-    // Numbered names keep the normalized pack readable by older apps, which
-    // read only the plain first name of a reaction.
     json['reactions'] = {
       for (final entry in pack.reactions.entries)
         for (final (index, name) in entry.value.indexed)
@@ -202,8 +192,6 @@ Map<String, Object?> _marketManifest(Map<String, Object?> input, PetPack pack) {
 
   final animations = json['animations'] as Map<String, Object?>;
   for (final a in pack.animations.values) {
-    // Android stores the authored width/height as Float32 fields. Rect.width
-    // can lose these bits through (x + w) - x for large x and small w.
     final target = animations[a.name] as Map<String, Object?>;
     final box = target['box'] as Map<String, Object?>;
     _require(
@@ -253,13 +241,6 @@ Map<String, Object?> _marketManifest(Map<String, Object?> input, PetPack pack) {
   return json;
 }
 
-/// What the overlay's parser (PetPack.kt) turns away although
-/// PetPack.parse takes it, as an import validation detail;
-/// null when both read [json] alike. It reads integers where the app rounds
-/// (`scale`, `canvas`, a cell's size, `cols`, each frame's `i` and `ms`), so
-/// those must be whole; it drops no malformed frame; and each cell must be
-/// exactly its box × scale, in Kotlin's Float arithmetic. A missing `scale`
-/// is fine: the install writes the app's reading of it (1) out.
 String? overlayPackProblem(Map<String, Object?> json) {
   bool whole(Object? v, {int min = 0, int max = 1 << 30}) =>
       v is num && v.isFinite && v == v.roundToDouble() && v >= min && v <= max;
@@ -293,15 +274,12 @@ String? overlayPackProblem(Map<String, Object?> json) {
   return null;
 }
 
-/// `(box × scale).toInt()` as PetPack.kt computes it: the box as a Float,
-/// times the scale in Float, truncated.
 int _kotlinCell(num box, num scale) {
   final f = Float32List(1)..[0] = box.toDouble();
   f[0] = f[0] * scale.toInt();
   return f[0].isFinite ? f[0].truncate() : -1;
 }
 
-/// How deep [value] nests (the overlay's JSON reader stops at 64).
 int _depth(Object? value) => switch (value) {
   final Map<Object?, Object?> m => 1 + m.values.map(_depth).fold(0, math.max),
   final List<Object?> l => 1 + l.map(_depth).fold(0, math.max),

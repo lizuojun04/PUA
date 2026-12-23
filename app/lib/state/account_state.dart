@@ -1,13 +1,3 @@
-/// DeepSeek account sign-in for the on-device engine.
-///
-/// Flow (the Host owns PKCE, state, the code exchange and the stored grant):
-/// ```text
-/// signIn() ─► engine running? ─► account/startSignIn(callbackOrigin = http://127.0.0.1:<port>, web)
-///          ─► account/watch: initializing → waiting-browser(authorizeUrl) ─► open Custom Tab
-///             user approves on platform.deepseek.com ─► 302 to 127.0.0.1:<port>/oauth/callback
-///          ─► exchanging → committing → succeeded + credential-stored ─► profile, default model
-/// ```
-/// Signing in makes the `deepseek-account` model route usable without an API key.
 library;
 
 import 'dart:async';
@@ -29,12 +19,7 @@ import 'read_list_epoch.dart';
 
 export 'account_api.dart';
 
-// ── Dependencies (overridable in tests) ─────────────────────────────────────
 
-/// Account API of the on-device engine; null until it is running and connected.
-///
-/// Only the local engine qualifies: the browser on this phone must reach the
-/// Host's `/oauth/callback`, and a remote Host's loopback is not reachable.
 final accountApiProvider = Provider<AccountApi?>((ref) {
   final conn = ref.watch(localConnectionProvider).value;
   if (conn == null || !conn.isLocal) return null;
@@ -43,21 +28,15 @@ final accountApiProvider = Provider<AccountApi?>((ref) {
   return DshAccountApi(conn.client, callbackOrigin: origin);
 });
 
-/// Opens Platform pages (authorization, top-up) outside the app's WebView.
 abstract interface class AccountBrowser {
-  /// True when something was launched.
   Future<bool> open(Uri url);
 }
 
-/// Chrome Custom Tab first (shares the browser's DeepSeek login cookies and
-/// keeps the user next to the app), the default browser as a fallback. OAuth
-/// stays out of embedded WebViews (RFC 8252).
 class SystemAccountBrowser implements AccountBrowser {
   const SystemAccountBrowser();
 
   @override
   Future<bool> open(Uri url) async {
-    // HarmonyOS's url_launcher answers the in-app mode with a developer's toast.
     final modes = Platform.operatingSystem == 'ohos'
         ? const [LaunchMode.externalApplication]
         : const [LaunchMode.inAppBrowserView, LaunchMode.externalApplication];
@@ -65,7 +44,6 @@ class SystemAccountBrowser implements AccountBrowser {
       try {
         if (await launchUrl(url, mode: mode)) return true;
       } catch (_) {
-        // No Custom Tabs provider: try the next mode.
       }
     }
     return false;
@@ -74,8 +52,6 @@ class SystemAccountBrowser implements AccountBrowser {
 
 final accountBrowserProvider = Provider<AccountBrowser>((ref) => const SystemAccountBrowser());
 
-/// Starts the local engine when it is installed but stopped (onboarding can
-/// reach the sign-in step on a relaunch before anything started it).
 final accountEngineStarterProvider = Provider<Future<void> Function()>((ref) {
   return () async {
     final phase = ref.read(localRuntimeProvider).status.phase;
@@ -85,57 +61,41 @@ final accountEngineStarterProvider = Provider<Future<void> Function()>((ref) {
   };
 });
 
-// ── State ────────────────────────────────────────────────────────────────────
 
 enum AccountPhase {
-  /// Engine not connected yet, or its first account snapshot has not arrived.
   unknown,
   signedOut,
   signingIn,
   signedIn,
 
-  /// The engine has no account service (older DSH).
   unsupported,
 }
 
-/// Where a running sign-in is, in user terms.
 enum SignInStage {
-  /// Waiting for the engine or for the Host to prepare the authorization page.
   preparing,
 
-  /// The authorization page is open (or should be) in the browser.
   waitingBrowser,
 
-  /// The browser came back; the Host is exchanging the code and saving the login.
   finishing,
 }
 
 enum SignInFailureKind {
-  /// No network path to DeepSeek (`no-response`: offline, DNS, timeout).
   offline,
 
-  /// DeepSeek answered with an HTTP error (`network`).
   service,
 
-  /// The authorization did not complete (`protocol`: refused, invalid data, unknown codes).
   rejected,
 
-  /// The attempt deadline passed (`expired`; about 10 minutes).
   timeout,
 
-  /// The engine could not save the login (`storage`).
   storage,
 
-  /// The local engine is not running or did not answer.
   engine,
 
-  /// The engine restarted or disconnected while the attempt was running.
   interrupted,
 
-  /// This engine has no account service.
   unsupported,
 
-  /// No runtime on this phone: the sign-in runs through the local engine.
   noRuntime,
 }
 
@@ -179,15 +139,11 @@ class SignInFailure {
 
 enum SignInResult { success, cancelled, failed }
 
-/// Browser-side hints while waiting; none of them ends the attempt.
 enum BrowserHint {
   none,
 
-  /// Nothing could be launched; offer the link to copy.
   notOpened,
 
-  /// The app came back to the foreground but the Host has no result yet
-  /// (browser closed early, or the user is still on the page).
   returned,
 }
 
@@ -213,17 +169,13 @@ class AccountState {
   final DateTime? expiresAt;
   final BrowserHint browserHint;
 
-  /// Display profile; null until the first read after sign-in.
   final AccountProfile? profile;
   final bool profileFailed;
 
-  /// Usage / top-up pages on the Host's configured Platform origin.
   final AccountLinks? links;
 
-  /// Last sign-in failure, shown until the next attempt or [AccountController.dismissFailure].
   final SignInFailure? failure;
 
-  /// The local engine is connected (sign-in can start right away).
   final bool connected;
 
   bool get signedIn => phase == AccountPhase.signedIn;
@@ -259,13 +211,10 @@ class AccountState {
   );
 }
 
-// ── Controller ───────────────────────────────────────────────────────────────
 
-/// One `signIn()` call: its result, and the Host attempt it follows.
 class _Run {
   final completer = Completer<SignInResult>();
 
-  /// Until `account/startSignIn` answered.
   bool preparing = true;
   bool cancelled = false;
   String? attemptId;
@@ -275,13 +224,10 @@ class _Run {
 }
 
 class AccountController extends Notifier<AccountState> {
-  /// Wait for the engine to come up before giving up on a sign-in tap.
   static const engineWait = Duration(seconds: 90);
 
-  /// Grace after returning to the app before suggesting the browser was closed.
   static const returnGrace = Duration(milliseconds: 1500);
 
-  /// Used when the Host does not report an attempt deadline (it defaults to 10 min).
   static const fallbackAttemptTimeout = Duration(minutes: 11);
 
   AccountApi? _api;
@@ -301,8 +247,6 @@ class AccountController extends Notifier<AccountState> {
   int? _viewGeneration;
   int? _profileIdentityGeneration;
 
-  /// A retained profile is an offline display source, not proof for a new
-  /// transport generation, even when the API and client objects are unchanged.
   bool get readListIdentityKnown {
     if (_viewGeneration == null ||
         state.phase == AccountPhase.signedIn &&
@@ -337,10 +281,7 @@ class AccountController extends Notifier<AccountState> {
     return AccountState(connected: _connected);
   }
 
-  // ── Public API ──
 
-  /// Starts (or rejoins) a browser sign-in and resolves when it ends. The
-  /// authorization page opens with Platform's `theme` matching [brightness].
   Future<SignInResult> signIn({Brightness? brightness}) {
     if (state.signedIn) return Future.value(SignInResult.success);
     if (state.phase == AccountPhase.unsupported) return Future.value(SignInResult.failed);
@@ -364,8 +305,6 @@ class AccountController extends Notifier<AccountState> {
     return run.completer.future;
   }
 
-  /// Cancels the running attempt. A login that already reached its final save
-  /// completes instead (the Host settles committing attempts first).
   Future<void> cancel() async {
     final run = _run;
     if (run == null) return;
@@ -382,15 +321,12 @@ class AccountController extends Notifier<AccountState> {
         final view = await api.cancelSignIn(id);
         if (identical(_run, run)) _onView(view, api, generation);
       } catch (_) {
-        // Engine unreachable: the attempt dies with it; settle locally.
       }
       if (!_scopeCurrent(api, generation)) return;
     }
-    // Still starting (no attempt id yet): settle now; _start cancels the attempt when it appears.
     if (identical(_run, run)) _settle(run, SignInResult.cancelled);
   }
 
-  /// Opens the current authorization page again (after the browser was closed).
   Future<void> reopenBrowser() async {
     final url = state.authorizeUrl;
     final run = _run;
@@ -398,7 +334,6 @@ class AccountController extends Notifier<AccountState> {
     await _openBrowser(run, url);
   }
 
-  /// Call when the app returns to the foreground; notices a browser closed early.
   void noteAppResumed() {
     if (!state.signingIn || state.stage != SignInStage.waitingBrowser || _run?.openedUrl == null) return;
     _returnTimer?.cancel();
@@ -413,7 +348,6 @@ class AccountController extends Notifier<AccountState> {
     if (state.failure != null) _set(state.copyWith(clearFailure: true));
   }
 
-  /// Removes the local login (API keys stay); Platform revocation runs in the background.
   Future<void> signOut() async {
     final api = _api;
     final generation = _apiGeneration;
@@ -422,7 +356,6 @@ class AccountController extends Notifier<AccountState> {
     _onView(await api.signOut(), api, generation);
   }
 
-  /// Whether agents are mid-task on the account route; null when unknown.
   Future<bool?> hasRunningAccountTasks() async {
     try {
       return await _api?.hasRunningAccountTasks();
@@ -431,8 +364,6 @@ class AccountController extends Notifier<AccountState> {
     }
   }
 
-  /// Recharge and bonus wallets; null when signed out. Throws
-  /// [AccountQueryFailed] when Platform did not answer (the login is kept).
   Future<AccountBalance?> balance() async {
     final api = _api;
     if (api == null || !state.signedIn) return null;
@@ -461,7 +392,6 @@ class AccountController extends Notifier<AccountState> {
     }
   }
 
-  // ── Connection ──
 
   void _attach(AccountApi? api) {
     if (identical(api, _api)) return;
@@ -469,9 +399,6 @@ class AccountController extends Notifier<AccountState> {
     if (api == null &&
         previous is DshAccountApi &&
         _viewMuxGeneration?.number != previous.client.mux.lastReadyGenerationNumber) {
-      // Closing the connection may already have erased current generation,
-      // and cancelling states below can discard its queued ready notification.
-      // Preserve offline proof only if no unconfirmed successor was accepted.
       _viewGeneration = null;
       _profileIdentityGeneration = null;
       _viewMuxGeneration = null;
@@ -489,12 +416,9 @@ class AccountController extends Notifier<AccountState> {
       if (!_built) return;
       final run = _run;
       if (run != null && !run.preparing) {
-        // The attempt lived in the engine that just went away.
         _fail(run, const SignInFailure(SignInFailureKind.interrupted));
         return;
       }
-      // Keep the last known login (the grant outlives the process); an attempt
-      // someone else was running died with the engine.
       _set(state.copyWith(connected: false, phase: state.signingIn ? AccountPhase.unknown : null));
       return;
     }
@@ -503,8 +427,6 @@ class AccountController extends Notifier<AccountState> {
     _viewMuxGeneration = null;
     _retryDelay = 2;
     if (api is DshAccountApi) {
-      // Watch and then sample: the same API can survive arbitrarily many mux
-      // reconnects. Each generation gets its own controller subscription.
       _muxSub = api.client.mux.states.listen(
         (next) => _observeMux(api, readyEvent: next == DshConnectionState.connected),
       );
@@ -522,20 +444,14 @@ class AccountController extends Notifier<AccountState> {
 
   Future<void> _awaitMux(DshAccountApi api, int generation) async {
     try {
-      // account/watch already starts the mux in the production API. Start it
-      // here so no watch subscription has an unknown transport provenance.
       await api.client.mux.ready();
       if (ref.mounted && identical(api, _api) && generation == _apiGeneration) _observeMux(api);
-    } on Object {
-      // The mux owns reconnect/backoff. A closed client cannot prove identity.
-    }
+    } on Object catch (_) {}
   }
 
   void _observeMux(DshAccountApi api, {bool readyEvent = false}) {
     if (!ref.mounted || !identical(api, _api)) return;
     final current = api.client.mux.generation;
-    // states is asynchronous: a ready generation may already be lost when its
-    // connected event runs. Its unknown account still retires the old proof.
     final lostReady = readyEvent && current == null;
     if (!lostReady && identical(current, _muxGeneration)) return;
     _sub?.cancel();
@@ -545,8 +461,6 @@ class AccountController extends Notifier<AccountState> {
     _apiGeneration++;
     _profileGeneration++;
     if (current != null || lostReady) {
-      // Preserve display fields, but never borrow their old proof for a new
-      // ready generation. A fresh view plus profile must confirm it first.
       _viewGeneration = null;
       _profileIdentityGeneration = null;
       _viewMuxGeneration = null;
@@ -576,7 +490,6 @@ class AccountController extends Notifier<AccountState> {
     );
   }
 
-  /// The stream failed: take one snapshot, then resubscribe with backoff.
   Future<void> _recover(AccountApi api) async {
     final generation = _apiGeneration;
     try {
@@ -610,11 +523,8 @@ class AccountController extends Notifier<AccountState> {
     return waiter.future.timeout(engineWait);
   }
 
-  // ── Sign-in ──
 
   Future<void> _start(_Run run) async {
-    // Nothing to wait 90 s for: say so at once. (The runtime's state lives
-    // as long as the app; without it there is no report to go by.)
     if (ref.exists(localRuntimeProvider) && ref.read(localRuntimeProvider).status.runtimeMissing) {
       _fail(run, const SignInFailure(SignInFailureKind.noRuntime));
       return;
@@ -622,7 +532,6 @@ class AccountController extends Notifier<AccountState> {
     try {
       await ref.read(accountEngineStarterProvider)();
     } catch (_) {
-      // The wait below reports an engine that never comes up.
     }
     final AccountApi api;
     try {
@@ -656,8 +565,6 @@ class AccountController extends Notifier<AccountState> {
     run.preparing = false;
     final attempt = view.attempt;
     if (!_scopeCurrent(api, generation) || !identical(_run, run)) {
-      // A locally cancelled attempt may be cleaned up only in the generation
-      // that created it; a late reply cannot issue writes on a new transport.
       if (_scopeCurrent(api, generation) && attempt != null && attempt.phase.isActive && !view.signedIn) {
         unawaited(api.cancelSignIn(attempt.id).then<void>((_) {}, onError: (_) {}));
       }
@@ -671,13 +578,11 @@ class AccountController extends Notifier<AccountState> {
     _armDeadline(run, attempt?.expiresAt);
     _onView(view, api, generation);
     if (!identical(_run, run)) return;
-    // The stream may have carried later phases before the id was known.
     try {
       final latest = await api.getState();
       if (!identical(_run, run) || !_scopeCurrent(api, generation)) return;
       _onView(latest, api, generation);
       if (identical(_run, run) && !latest.signedIn && latest.attempt?.id != run.attemptId) {
-        // Dropped by the Host (a concurrent sign-out clears attempts).
         _settle(run, SignInResult.cancelled);
       }
     } catch (_) {}
@@ -689,14 +594,13 @@ class AccountController extends Notifier<AccountState> {
     final run = _run;
     final attempt = view.attempt;
     if (run != null && attempt != null && attempt.phase.isActive && run.attemptId != attempt.id) {
-      // startSignIn joins a running attempt instead of starting another: follow it.
       run
         ..attemptId = attempt.id
         ..phase = null;
     }
     final own = run != null && attempt != null && attempt.id == run.attemptId;
     if (own && !view.signedIn && run.phase != null && attempt.phase.index < run.phase!.index) {
-      return; // older snapshot of our attempt
+      return;
     }
     if (own) run.phase = attempt.phase;
     _viewGeneration = generation;
@@ -710,8 +614,6 @@ class AccountController extends Notifier<AccountState> {
       if (prev.phase != AccountPhase.signedIn && !view.credentialsChanged) {
         _statusChanged();
       }
-      // Each accepted account snapshot can be the first frame after a mux
-      // reconnect. A retained signed-in phase must not suppress revalidation.
       unawaited(refreshProfile());
       if (run != null) {
         final api = _api;
@@ -748,9 +650,8 @@ class AccountController extends Notifier<AccountState> {
       return;
     }
 
-    // Signed out, nothing running.
     if (run != null) {
-      if (!own) return; // a previous attempt's outcome, or ours is not published yet
+      if (!own) return;
       final failed = attempt.phase == SignInPhase.failed || attempt.phase == SignInPhase.expired;
       _set(
         next.copyWith(
@@ -772,7 +673,6 @@ class AccountController extends Notifier<AccountState> {
     var uri = Uri.tryParse(url);
     if (uri == null) return;
     if (_theme case final theme?) {
-      // As DSH's own client does: Platform renders its login page in the app's palette.
       uri = uri.replace(
         queryParameters: {...uri.queryParameters, 'theme': theme == Brightness.dark ? 'dark' : 'light'},
       );
@@ -789,17 +689,12 @@ class AccountController extends Notifier<AccountState> {
 
   Future<void> _afterSignIn(AccountApi api, int generation) async {
     try {
-      // As DSH's own client does: the first account model becomes the default
-      // when no API key is configured (the Host checks that itself).
       await api.initializeDefaultModel();
     } catch (_) {
-      // `session/provider-models-unavailable` and the like: the picker still works.
     }
     if (_scopeCurrent(api, generation)) ref.read(readListCredentialEpochProvider.notifier).advance();
   }
 
-  /// Account presence changes which models are routable: 0.2.1 lists none
-  /// until some credential exists, then the `deepseek-account` models.
   void _statusChanged() => ref.read(readListCredentialEpochProvider.notifier).advance();
 
   void _armDeadline(_Run run, DateTime? expiresAt) {
@@ -810,7 +705,6 @@ class AccountController extends Notifier<AccountState> {
     run.deadline = Timer(wait.isNegative ? Duration.zero : wait, () => unawaited(_onDeadline(run)));
   }
 
-  /// Safety net if the stream missed the Host's own `expired` outcome.
   Future<void> _onDeadline(_Run run) async {
     final api = _api;
     final generation = _apiGeneration;
@@ -861,7 +755,6 @@ class AccountController extends Notifier<AccountState> {
   }
 
   SignInFailure _classify(Object error) => switch (error) {
-    // Host provider errors surface as `account: <SignInErrorCode>`.
     DshRemoteException(:final message) when message.startsWith('account: ') => SignInFailure.fromCode(
       SignInErrorCode.fromWire(message.substring('account: '.length).trim()),
     ),
@@ -901,15 +794,11 @@ class _Cancelled implements Exception {
 
 final accountProvider = NotifierProvider<AccountController, AccountState>(AccountController.new);
 
-/// Wallets of the signed-in account; null while signed out or while the engine
-/// is not connected (unknown, not zero). Refetched on sign-in, on reconnect and
-/// when invalidated (refresh, coming back from the top-up page).
 final accountBalanceProvider = FutureProvider.autoDispose<AccountBalance?>(
   (ref) async {
     final ready = ref.watch(accountProvider.select((s) => s.signedIn && s.connected));
     if (!ready) return null;
     return ref.read(accountProvider.notifier).balance();
   },
-  // A failed Platform query shows "retry" instead of an endless automatic retry.
   retry: (_, _) => null,
 );

@@ -24,7 +24,6 @@
   "mcpFromAgent": "来源",
   "mcpSearchTool": "联网搜索",
   "mcpControlTool": "手机操控",
-  "mcpDelegateTool": "跨 Agent 委托",
   "agentZcodeInstall": "将安装社区维护的 ZCode 客户端 zcode-app-cli 和适配器 zcode-acp-server。它们将在本机运行，可访问你授权的模型和工作区。",
   "officialMcpGrant": "登录后，在「管理」的 MCP 访问权限中选择可使用此账号的 Agent。",
   "officialMcpAccount": "已授权的 Agent 共用当前账号。停用连接器后，所有 Agent 都将失去访问权限。",
@@ -41,7 +40,6 @@
   "localMcpHint": "保存后，选择允许使用此工具的 Agent。",
   "handoffSummary": "会话摘要",
   "handoffTranscript": "完整对话",
-  "agentDelegateHint": "允许发起跨 Agent 委托。接收方按自己的权限执行。",
   "agentSettingsTitle": "Agent 设置",
   "agentSettingsEntryHint": "登录、API Key 和新对话默认值",
   "agentSettingsSignInGroup": "账号与登录",
@@ -183,7 +181,13 @@
   "agentsPrimary": "默认主代理",
   "agentsKeepCurrent": "沿用当前 Agent",
   "agentsPrimaryUsing": "新建对话将使用 {agent}。历史对话仍使用原来的 Agent。",
-  "@agentsPrimaryUsing": {"placeholders": {"agent": {"type": "String"}}},
+  "@agentsPrimaryUsing": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
   "agentsPrimaryHint": "从会话列表新建对话时使用。打开历史对话会保留原来的 Agent。",
   "agentMcpAccess": "MCP 访问权限",
   "agentMcpHint": "会话中安装的 MCP 默认仅限发起者使用。新增授权在新会话生效，撤销立即生效。",
@@ -195,7 +199,9 @@
   "agentsReady": "{count, plural, other{{count} 个可用}}",
   "@agentsReady": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "agentsInUse": "使用中",
@@ -206,7 +212,9 @@
   "agentsInstallHint": "把 {name} 装到这台主机上",
   "@agentsInstallHint": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "agentSignInClaude": "用 Claude 账号登录",
@@ -233,14 +241,18 @@
   "agentLiveEndAllTitle": "{count, plural, other{结束这 {count} 个会话？}}",
   "@agentLiveEndAllTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "agentLiveEndBody": "它还在工作，结束后这一轮不会做完。对话记录会留着，之后发消息可以接着聊。",
   "agentLiveEndFailed": "没能结束：{detail}",
   "@agentLiveEndFailed": {
     "placeholders": {
-      "detail": { "type": "String" }
+      "detail": {
+        "type": "String"
+      }
     }
   },
   "agentLiveNote": "Agent 只在对话用到时启动，空闲一阵后自动结束。结束后记录还在，发消息会接着它继续。",
@@ -250,7 +262,9 @@
   "agentLiveIdleFor": "{minutes, plural, other{空闲 {minutes} 分钟}}",
   "@agentLiveIdleFor": {
     "placeholders": {
-      "minutes": { "type": "int" }
+      "minutes": {
+        "type": "int"
+      }
     }
   },
   "agentLimitsTitle": "运行与回收",
@@ -259,7 +273,9 @@
   "agentLimitsIdleMinutes": "{minutes, plural, other{{minutes} 分钟}}",
   "@agentLimitsIdleMinutes": {
     "placeholders": {
-      "minutes": { "type": "int" }
+      "minutes": {
+        "type": "int"
+      }
     }
   },
   "agentLimitsMax": "最多同时运行",
@@ -267,7 +283,9 @@
   "agentLimitsFailed": "没能改：{detail}",
   "@agentLimitsFailed": {
     "placeholders": {
-      "detail": { "type": "String" }
+      "detail": {
+        "type": "String"
+      }
     }
   }
 }

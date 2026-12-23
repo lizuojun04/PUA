@@ -1,8 +1,5 @@
 // SPDX-FileCopyrightText: 2026 DeepSeek
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
-// Local changes: one forward pass over the whole text; Flutter rendering (an
-// inline mono chip per value, marks painted at the middle of the line).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -13,15 +10,7 @@ import '../theme/theme.dart';
 
 export '../../diagnostics/secret_mask.dart';
 
-// ---------------------------------------------------------------------------
-// 显示
 
-/// 用户文本,可识别的凭据遮挡显示;没有凭据时就是一个 [Text]。
-///
-/// 每段遮挡值用等宽字体画成一个行内块,显示 / 隐藏都不挪动周围文字。
-/// [interactive](已发送的消息)时值后面带一个眼睛,点一下显示 / 隐藏这一段;
-/// 每次挂载都从遮挡开始,同一位置换成另一个值也重新遮挡。乐观回显(发送中、
-/// 排队中)只遮挡,不带控件。
 class SecretText extends StatefulWidget {
   const SecretText(this.text, {super.key, required this.style, this.interactive = false});
 
@@ -36,8 +25,6 @@ class SecretText extends StatefulWidget {
 class _SecretTextState extends State<SecretText> {
   late List<SecretSpan> _secrets = findSecrets(widget.text);
 
-  /// 已显示的值:起点 → 当时的原文。记原文而不是开关,同一位置换了值就
-  /// 从遮挡开始。
   final _revealed = <int, String>{};
 
   @override
@@ -88,8 +75,6 @@ class _SecretTextState extends State<SecretText> {
   }
 }
 
-/// 一段遮挡值:等宽,字号是正文的 0.875,行高与正文同一个像素值;交互时
-/// 最后一个字符后面跟着眼睛。
 class _SecretValue extends StatelessWidget {
   const _SecretValue({
     required this.raw,
@@ -117,7 +102,6 @@ class _SecretValue extends StatelessWidget {
         text: revealed ? raw : masked,
         masked: !revealed,
         style: AppType.mono(size: size, color: style.color, height: line / size),
-        // 图标一个字高;点按区域左右各留 3,上下占满一行。
         eye: onToggle == null ? null : Size(size + 6, line),
         child: onToggle == null ? null : _EyeButton(revealed: revealed, size: size, onTap: onToggle),
       ),
@@ -125,7 +109,6 @@ class _SecretValue extends StatelessWidget {
   }
 }
 
-/// 眼睛:显示 / 隐藏这一段。
 class _EyeButton extends StatelessWidget {
   const _EyeButton({required this.revealed, required this.size, required this.onTap});
 
@@ -162,10 +145,8 @@ class _EyePainter extends CustomPainter {
 
   final Color color;
 
-  /// 显示中:划掉的眼睛,去掉瞳孔,小字号下才分得清。
   final bool crossed;
 
-  // viewBox 0 0 16 16,官方的 EYE_CONTOUR / EYE_PATH / EYE_OFF_PATH。
   static final _contour = Path()
     ..moveTo(1.5, 8)
     ..cubicTo(2.9, 5.25, 5.25, 3.5, 8, 3.5)
@@ -207,11 +188,6 @@ class _EyePainter extends CustomPainter {
   bool shouldRepaint(_EyePainter old) => old.color != color || old.crossed != crossed;
 }
 
-/// 遮挡值的文字,[child](眼睛)排在最后一个字符后面,跟着换行走。
-///
-/// `*` 照常排版(换行、宽度、读屏都和字符一致),但不画字体自带的星号(它
-/// 贴着大写字母顶部),而是在每格画官方的六角标记,垂直居中。不读
-/// [MediaQuery] 的字号缩放:[WidgetSpan] 已经把整块按外层字号缩放过。
 class _MaskedValue extends SingleChildRenderObjectWidget {
   const _MaskedValue({required this.text, required this.masked, required this.style, this.eye, super.child})
     : assert((eye == null) == (child == null));
@@ -220,7 +196,6 @@ class _MaskedValue extends SingleChildRenderObjectWidget {
   final bool masked;
   final TextStyle style;
 
-  /// [child] 占的格子;null = 没有眼睛。
   final Size? eye;
 
   @override
@@ -252,7 +227,6 @@ class _RenderMaskedValue extends RenderBox with RenderObjectWithChildMixin<Rende
   Size? eye;
   final TextPainter _painter;
 
-  /// `*` 连续段的位置,画标记用。
   List<TextRange> _runs = const [];
 
   set textDirection(TextDirection value) {
@@ -288,7 +262,6 @@ class _RenderMaskedValue extends RenderBox with RenderObjectWithChildMixin<Rende
       }
     }
     _runs = runs;
-    // 星号本身透明:保留它的排版,标记另外画。
     final hidden = style.copyWith(color: const Color(0x00000000));
     final children = <InlineSpan>[];
     var at = 0;
@@ -302,7 +275,6 @@ class _RenderMaskedValue extends RenderBox with RenderObjectWithChildMixin<Rende
     if (at < text.length) children.add(TextSpan(text: text.substring(at)));
     final eye = this.eye;
     if (eye != null) {
-      // 占位与一行等高、按文字中线对齐:正好填满这一行,不撑高。
       children.add(const WidgetSpan(alignment: PlaceholderAlignment.middle, child: SizedBox.shrink()));
     }
     _painter.text = TextSpan(style: style, children: children);
@@ -377,15 +349,11 @@ class _RenderMaskedValue extends RenderBox with RenderObjectWithChildMixin<Rende
     return _painter.computeDistanceToActualBaseline(baseline);
   }
 
-  /// 标记中心在基线以上多高(em):小写字母的中部,和官方相同。
   static const _markLift = 0.25;
 
-  /// 所有标记,相对本框左上角;每次排版后重算,绘制时只画这一条路径。
   Path _marks = Path();
   double _markStroke = 0;
 
-  /// 官方 SVG 标记:视图框 12×20,`M6 5.6v8.8 M2.19 7.8l7.62 4.4
-  /// M2.19 12.2l7.62-4.4`,线宽 1.5;一格(一个字符宽)是 12 个单位。
   void _layoutMarks() {
     final marks = Path();
     if (_runs.isNotEmpty) {
@@ -393,7 +361,6 @@ class _RenderMaskedValue extends RenderBox with RenderObjectWithChildMixin<Rende
       final lines = _painter.computeLineMetrics();
       for (final run in _runs) {
         final boxes = _painter.getBoxesForSelection(TextSelection(baseOffset: run.start, extentOffset: run.end));
-        // 等宽字体:每个 `*` 一格,格宽 = 总宽 / 个数。
         var width = 0.0;
         for (final box in boxes) {
           width += box.right - box.left;

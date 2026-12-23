@@ -4,8 +4,6 @@ import 'dart:io';
 import '../update/update_http.dart';
 import 'workshop_models.dart';
 
-/// Public downloads and authenticated API calls share this no-redirect
-/// transport. A test can replace it without opening a network connection.
 abstract class WorkshopHttp implements UpdateHttp {
   Future<UpdateHttpResponse> request(String method, Uri url, {
     Map<String, String> headers = const {},
@@ -18,8 +16,6 @@ abstract class WorkshopHttp implements UpdateHttp {
   void close() {}
 }
 
-/// Optional upload transport; existing WorkshopHttp test doubles need not
-/// implement it. Progress means bytes accepted by the transport, not approval.
 abstract interface class WorkshopUploadHttp {
   Future<UpdateHttpResponse> upload(Uri url, {
     required List<int> body,
@@ -58,8 +54,6 @@ class IoWorkshopHttp extends WorkshopHttp implements WorkshopUploadHttp {
         onProgress?.call(0, body!.length);
       }
       final opened = await _client.openUrl(method, url).then((value) {
-        // Future.timeout does not cancel openUrl. A late connection must not
-        // keep an abandoned request/socket alive after the caller has failed.
         if (abandoned) value.abort();
         return value;
       }).timeout(timeout, onTimeout: () {
@@ -94,8 +88,6 @@ class IoWorkshopHttp extends WorkshopHttp implements WorkshopUploadHttp {
         }
         return await opened.close();
       }
-      // One budget covers the complete body pump and response headers. A
-      // timed-out flush may settle later, but cannot resume writes/progress.
       final response = await send().timeout(timeout, onTimeout: () {
         abandoned = true;
         throw TimeoutException('workshop_timeout');

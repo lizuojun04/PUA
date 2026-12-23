@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:dsh_app/voice/voice_model_assets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// `runtime/assets.json` of @deepseek-ai/dsh-experimental-speech-to-text-sensevoice 0.2.1-rc.2.
 const rc2Lock = '''
 {
   "models": {
@@ -59,7 +58,6 @@ void main() {
   test('a lock this app does not understand is refused', () {
     expect(parseVoiceModelLock('not json'), isNull);
     expect(parseVoiceModelLock('{"models": {}}'), isNull);
-    // A path outside the model directory would be written where the lock says.
     expect(parseVoiceModelLock(rc2Lock.replaceFirst('"tokens.txt"', '"../tokens.txt"')), isNull);
     expect(parseVoiceModelLock(rc2Lock.replaceFirst('"bytes": 315894', '"bytes": "315894"')), isNull);
   });
@@ -69,7 +67,6 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     final files = VoiceModelFiles(root);
     final lock = files.host(VoiceModelPaths.lock)..createSync(recursive: true);
-    // Small stand-ins: the sizes come from the lock.
     lock.writeAsStringSync(
       rc2Lock
           .replaceFirst('"bytes": 239233841', '"bytes": 10')

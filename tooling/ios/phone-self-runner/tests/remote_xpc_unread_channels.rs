@@ -1,6 +1,3 @@
-//! ADD09 unread-control-channel regression fixtures. Only bounded Tokio memory
-//! transports and virtual time; no socket, device, model, or user record.
-//! This is a separate target: it does not run the older resource/deep fixtures.
 use idevice::xpc::{Dictionary, RemoteXpcClient, XPCMessage, XPCObject};
 use std::{future::Future, time::Duration};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
@@ -66,14 +63,12 @@ async fn unread_control_channel_returns_credit_across_windows_and_preserves_its_
             let mut credited = 0;
             for part in body.chunks(16384) {
                 frame(&mut peer, other, part).await;
-                // The peer waits for actual WINDOW_UPDATE before supplying its
-                // next frame; it never sends beyond the initial receive window.
                 assert_eq!(update(&mut peer).await, (0, part.len() as u32));
                 assert_eq!(update(&mut peer).await, (other, part.len() as u32));
                 credited += part.len() as u32;
             }
             frame(&mut peer, requested, &answer).await;
-            within(finished).await.unwrap(); // Keep transport open through reads.
+            within(finished).await.unwrap();
             credited
         });
         assert_eq!(receive(&mut client, requested).await.as_string(), Some("selected route"));
@@ -105,8 +100,6 @@ async fn zero_byte_unread_data_frames_do_not_exhaust_the_http2_frame_queue() {
     let (mut client, mut peer) = client().await;
     let (done, finished) = oneshot::channel();
     let writer = tokio::spawn(async move {
-        // 1,100 * 9 bytes on the wire, zero DATA credit and no large allocation.
-        // The old single-route read retained 1,025 frames and hit its frame cap.
         for _ in 0..1100 { frame(&mut peer, 1, &[]).await; }
         frame(&mut peer, 3, &message(XPCObject::String("reply after empty DATA".into()))).await;
         within(finished).await.unwrap();
@@ -129,8 +122,6 @@ async fn unread_channel_still_rejects_an_oversize_length_at_sixteen_bytes_and_cl
         let result = if requested == 3 { within(client.recv()).await }
             else { within(client.recv_root()).await };
         assert!(result.unwrap_err().to_string().contains("control message exceeds limit"));
-        // The first 15 bytes may already have earned credit. Drain only a tiny
-        // bounded output buffer, then require EOF; no extra input/body is sent.
         let mut output = [0u8; 64];
         let mut total = 0;
         loop {
@@ -154,8 +145,6 @@ async fn any_receive_drains_buffered_keepalives_before_returning_preserved_root_
     frame(&mut peer, 1, &roots).await;
     frame(&mut peer, 3, &message(XPCObject::String("reply only".into()))).await;
     assert_eq!(within(client.recv()).await.unwrap().as_string(), Some("reply only"));
-    // No more network input: empty/bodyless wrappers already buffered before a
-    // body cannot make recv_any wait on HTTP/2 instead of consuming that body.
     assert_eq!(within(client.recv_any()).await.unwrap().as_string(), Some("root first"));
     assert_eq!(within(client.recv_any()).await.unwrap().as_string(), Some("root second"));
 }
@@ -163,7 +152,7 @@ async fn any_receive_drains_buffered_keepalives_before_returning_preserved_root_
 #[tokio::test(start_paused = true)]
 async fn required_stream_eof_is_not_hidden_by_the_other_open_control_channel() {
     for requested in [1, 3] {
-        for (kind, flags) in [(0, 1), (1, 5)] { // DATA END_STREAM; HEADERS END_STREAM|END_HEADERS.
+        for (kind, flags) in [(0, 1), (1, 5)] {
             let (mut client, mut peer) = client().await;
             within(peer.write_all(&wire(kind, flags, requested, &[]))).await.unwrap();
             let result = if requested == 3 { within(client.recv()).await }
@@ -185,8 +174,6 @@ async fn required_stream_final_data_is_readable_before_its_eof() {
         let result = if requested == 3 { within(client.recv()).await }
             else { within(client.recv_root()).await };
         assert!(result.unwrap_err().to_string().contains("requested streams have ended"));
-        // The final consumed bytes replenish the connection, never a closed
-        // stream. This is the existing HTTP/2 accounting behavior, kept intact.
         assert_eq!(update(&mut peer).await, (0, final_body.len() as u32));
         let mut byte = [0u8; 1];
         assert_eq!(within(peer.read(&mut byte)).await.unwrap(), 0);

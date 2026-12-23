@@ -6,7 +6,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// Newly authored public-boundary tests; no historical unavailable test is recovered.
 void main() {
   test('complete syntax and structural flags fail before any earlier command can write', () async {
     final h = await slashFixture();

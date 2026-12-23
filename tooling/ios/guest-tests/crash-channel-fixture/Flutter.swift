@@ -1,5 +1,3 @@
-// A transport-only substitute for standalone macOS contract tests. All channel
-// state transitions still run the production GuestChannel implementation.
 import Foundation
 public typealias FlutterResult = (Any?) -> Void
 public typealias FlutterEventSink = (Any?) -> Void

@@ -1,4 +1,3 @@
-// The phone launch markers pick smaller limits for the hub on that phone.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +8,6 @@ import { AgentHub } from '../agent-host/lib/agents/hub.js';
 const MINUTE = 60_000;
 const create = { backendId: 'codex', target: { kind: 'create', cwd: '/isolated' } };
 
-// Either marker makes a phone (agent-host-phone-defaults covers both); an inherited one must not leak in.
 const MARKERS = ['DSH_GO_RUNTIME_ROOT', 'DSH_GO_OHOS_NATIVE_LIBRARY_DIR'];
 
 function fixture(t, { phone = false, status = 'idle', options = {} } = {}) {

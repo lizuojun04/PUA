@@ -1,5 +1,3 @@
-// Backend debug, warn and stderr lines reach the host log without credentials.
-//   node --test runtime/tests/agent-host-diagnostics.test.mjs
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

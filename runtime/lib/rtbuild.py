@@ -24,20 +24,14 @@ import zlib
 EM_NAMES = {3: "i386", 40: "arm", 62: "x86-64", 183: "aarch64"}
 NPMMIRROR = "https://registry.npmmirror.com/"
 NPMJS = "https://registry.npmjs.org/"
-# `dsh web` overlay (passed with --patch by the launch command): plugin-install registries and
-# the pua-bridge plugin row.
 DSH_WEB_PATCH = "/etc/dsh-app/dsh-web.patch.yml"
-# Where runtime/bridge/pua-bridge lands in the rootfs (loaded by absolute path from the overlay).
 DSH_GO_BRIDGE = "/opt/pua/pua-bridge"
-# runtime/boot/boot-cache.mjs: path cache for `dsh web` while it boots, preloaded by the dsh shim.
 BOOT_CACHE = "/opt/pua/boot-cache.mjs"
 BOOT_CACHE_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "boot-cache.mjs")
 LOCAL_WEB = "/opt/pua/local-web.mjs"
 LOCAL_WEB_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "local-web.mjs")
 DIRECT_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "direct")
 PNPM_BINS = {"pnpm": "pnpm.mjs", "pnpx": "pnpx.mjs", "pn": "pnpm.mjs", "pnx": "pnpx.mjs"}
-# Only these app-owned paths may change during an engine upgrade. Python (including
-# pip packages), dpkg, /usr and the rest of /usr/local remain the user's system.
 ENGINE_PATHS = [
     "opt/dsh", "opt/node", "opt/pua", "etc/dsh-app",
     "etc/profile.d/dsh-app.sh", "usr/local/lib/node_modules/pnpm",
@@ -45,7 +39,6 @@ ENGINE_PATHS = [
 
 
 def upgrade_descriptor(abi, ubuntu_version, base_sha, deb_shas, python_sha):
-    # Deliberately excludes DSH, Node, bridges, patches and build timestamps.
     system = [abi, base_sha, sorted(deb_shas), python_sha]
     identity = hashlib.sha256(json.dumps(system, sort_keys=True).encode()).hexdigest()
     return {"schema": 1, "baseId": identity, "ubuntuVersion": ubuntu_version,
@@ -55,14 +48,9 @@ ABI = {
     "arm64-v8a": {"machine": 183, "npm_cpu": "arm64", "node": "arm64", "ubuntu": "arm64", "termux": "aarch64"},
     "x86_64": {"machine": 62, "npm_cpu": "x64", "node": "x64", "ubuntu": "amd64", "termux": "x86_64"},
 }
-# Engine ELFs that ship with DWARF (x64 ORT has none). The packaged copy is blanked by
-# blank_debug_sections; the original goes to <report dir>/debug/ for symbolication.
 DEBUG_BLANKED = {"opt/node/bin/node", "opt/dsh/node_modules/sherpa-onnx-linux-arm64/libonnxruntime.so"}
 
 
-# ---------------------------------------------------------------------------
-# ELF
-# ---------------------------------------------------------------------------
 class Elf:
     """Minimal ELF reader (32/64-bit little-endian) for audits and string patching."""
 
@@ -172,10 +160,10 @@ class Elf:
             if tag in (1, 14, 15, 29):
                 refs.append(val)
         for sec in self.sections():
-            if sec["type"] == 11 and sec["entsize"]:  # SHT_DYNSYM
+            if sec["type"] == 11 and sec["entsize"]:
                 for i in range(sec["size"] // sec["entsize"]):
                     refs.append(struct.unpack_from("<I", self.data, sec["offset"] + i * sec["entsize"])[0])
-            elif sec["type"] == 0x6ffffffe:  # SHT_GNU_verneed
+            elif sec["type"] == 0x6ffffffe:
                 off, n = sec["offset"], sec["info"]
                 for _ in range(n):
                     _, cnt, vn_file, vn_aux, vn_next = struct.unpack_from("<HHIII", self.data, off)
@@ -186,7 +174,7 @@ class Elf:
                         refs.append(vna_name)
                         aux += vna_next
                     off += vn_next
-            elif sec["type"] == 0x6ffffffd:  # SHT_GNU_verdef
+            elif sec["type"] == 0x6ffffffd:
                 off, n = sec["offset"], sec["info"]
                 for _ in range(n):
                     _, _, _, cnt, _, vd_aux, vd_next = struct.unpack_from("<HHHHIII", self.data, off)
@@ -211,10 +199,9 @@ def elf_summary(data):
     }
     try:
         info.update(e.dyn_strings())
-    except Exception:  # odd/static ELF: keep header facts only
+    except Exception:
         pass
     needed = info.get("needed") or []
-    # musl's libc is plain "libc.so" (glibc: libc.so.6); Android/bionic objects never reach this audit
     info["musl"] = bool("ld-musl" in (info["interp"] or "") or any("musl" in n or n == "libc.so" for n in needed))
     return info
 
@@ -234,7 +221,7 @@ def blank_debug_sections(data):
         if not elf.string_at(names, sec["name"]).startswith(".debug_"):
             continue
         start, end = sec["offset"], sec["offset"] + sec["size"]
-        if sec["flags"] & 2 or any(start < b and a < end for a, b in loads):  # SHF_ALLOC
+        if sec["flags"] & 2 or any(start < b and a < end for a, b in loads):
             raise SystemExit("debug section %d is loaded; refusing to blank it" % i)
         out[start:end] = bytes(end - start)
         struct.pack_into("<Q", out, elf.shoff + i * elf.shentsize + 32, 0)
@@ -297,9 +284,6 @@ def cmd_patch_dynstr(args):
     print("patched %s: '%s' -> '%s' at .dynstr+0x%x" % (args.file, args.old, args.new, idx))
 
 
-# ---------------------------------------------------------------------------
-# DSH source patches (runtime/patches): strict unified diffs, pinned per DSH version
-# ---------------------------------------------------------------------------
 def parse_unified_diff(text, created=None):
     """[(relpath, [(old_lines, new_lines)])] for a plain unified diff (a/ b/ prefixes, no fuzz)."""
     files, by_path, cur = [], {}, None
@@ -328,7 +312,7 @@ def parse_unified_diff(text, created=None):
             if cur is None:
                 raise ValueError("hunk before file header at line %d" % (i + 1))
             head = line.split("@@")[1].split()
-            counts = [int(r.split(",")[1]) if "," in r else 1 for r in head]   # "-a,b +c,d"
+            counts = [int(r.split(",")[1]) if "," in r else 1 for r in head]
             left_old, left_new = counts
             old, new = [], []
             i += 1
@@ -338,7 +322,7 @@ def parse_unified_diff(text, created=None):
                 body = lines[i]
                 i += 1
                 tag, rest = body[:1], body[1:]
-                if body in ("\n", "\r\n"):        # context line whose leading space was stripped
+                if body in ("\n", "\r\n"):
                     tag, rest = " ", body
                 if tag == " ":
                     old.append(rest)
@@ -354,7 +338,6 @@ def parse_unified_diff(text, created=None):
                 else:
                     raise ValueError("bad hunk line %d in %s: %r" % (i, cur[0], body[:40]))
                 if i < len(lines) and lines[i].rstrip("\r\n") == "\\ No newline at end of file":
-                    # The marker describes the preceding source line, including a final context line.
                     if tag in (" ", "-"):
                         old[-1] = old[-1].removesuffix("\n")
                     if tag in (" ", "+"):
@@ -445,9 +428,6 @@ def cmd_patch_dsh(args):
             if rel not in created:
                 raise
             return b""
-    # Several independently reviewed patches may touch the same file. Their
-    # pins must form one ordered chain, and a fully patched tree is a valid
-    # idempotent input. Never accept an arbitrary intermediate/custom hash.
     chain = {}
     later = {}
     if not args.record:
@@ -468,20 +448,13 @@ def cmd_patch_dsh(args):
             for rel, pin in pins["patches"][name][args.dsh_version].items():
                 seen.setdefault(rel, set()).add(pin["after"])
                 later[name][rel] = set(seen[rel])
-        # Inspect all selected inputs before writing any. An OHOS-final hash is
-        # not an Android state merely because the runtime branch would be inert.
         for rel, states in chain.items():
             actual = hashlib.sha256(read_input(rel)).hexdigest()
             if actual not in states:
                 sys.exit("target %s: %s sha256 %s differs from the vetted DSH %s patch chain" %
                          (args.target, rel, actual, args.dsh_version))
-    # A reused prefix may already contain an excluded OHOS-only patch on a file
-    # untouched by the Android set. Refuse that contamination instead of leaving
-    # it silently installed. Common-chain files were checked above.
     excluded_original = {}
     selected_paths = {rel for diff in parsed.values() for rel, _ in diff}
-    # The first excluded pin on a path is its original only in that target's
-    # application order, which need not be lexicographic for OH overlays.
     excluded_names, _ = select_dsh_patches(pins, args.patches, "ohos" if args.target == "android" else "android")
     for name in excluded_names:
         if name in names:
@@ -546,7 +519,6 @@ def cmd_patch_dsh(args):
         print("recorded pins for DSH %s in %s" % (args.dsh_version, pins_path))
     if any(name in applied for name in ("dsh-session-persistence-jsonl.diff",
                                         "companion/dsh-session-persistence-jsonl.diff")):
-        # Install the source-owned module with the package that imports its deletion seam.
         source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
         target = os.path.join(args.prefix, "node_modules", "@deepseek-ai", "dsh-session-persistence-jsonl", "lib", "pua-deletion.mjs")
         tmp = target + ".dsh-app-patch"
@@ -566,9 +538,6 @@ def cmd_patch_dsh(args):
             f.write("\n")
 
 
-# ---------------------------------------------------------------------------
-# Debian dependency resolution (no dpkg/apt needed on the host)
-# ---------------------------------------------------------------------------
 def _ver_order(c):
     if c == "~":
         return -1
@@ -634,7 +603,7 @@ def parse_relations(text):
     for group in (text or "").split(","):
         alts = []
         for alt in group.split("|"):
-            alt = alt.split("[", 1)[0].strip()  # drop [arch] qualifiers
+            alt = alt.split("[", 1)[0].strip()
             if not alt:
                 continue
             name, op, ver = alt, None, None
@@ -695,7 +664,7 @@ def cmd_resolve_debs(args):
         """[(virtual name, provided version or None)] of a stanza."""
         return [(n, v if o == "=" else None) for grp in parse_relations(s.get("Provides", "")) for n, o, v in grp]
 
-    provides = {}  # virtual -> {provider package: provided version}
+    provides = {}
     for pool in (installed, available):
         for s in pool.values():
             for name, ver in provided(s):
@@ -761,9 +730,6 @@ def cmd_resolve_debs(args):
         sum(r["installedSize"] for r in result) / 1024, " ".join(r["package"] for r in result)))
 
 
-# ---------------------------------------------------------------------------
-# .deb
-# ---------------------------------------------------------------------------
 def _decompress(name, body):
     if name.endswith(".xz"):
         return lzma.decompress(body)
@@ -771,7 +737,7 @@ def _decompress(name, body):
         return gzip.decompress(body)
     if name.endswith(".zst"):
         try:
-            from compression import zstd  # Python >= 3.14
+            from compression import zstd
             return zstd.decompress(body)
         except ImportError:
             return subprocess.run(["zstd", "-dc"], input=body, stdout=subprocess.PIPE, check=True).stdout
@@ -821,9 +787,6 @@ def cmd_deb_extract(args):
                 os.symlink(m.linkname, dest)
 
 
-# ---------------------------------------------------------------------------
-# rootfs assembly
-# ---------------------------------------------------------------------------
 class Entry:
     __slots__ = ("kind", "mode", "data", "path", "link", "origin")
 
@@ -885,14 +848,8 @@ def base_drop(path):
     return False
 
 
-# Packages whose runtime entry points all resolve outside these directories;
-# their .ts sources are build-only and safe to prune from packaged runtimes.
 TS_SOURCE_DIRS = ("node_modules/openai/src/", "node_modules/@anthropic-ai/sdk/src/",
                   "node_modules/@js-temporal/polyfill/lib/", "node_modules/minisearch/src/")
-# These desktop CUA helper/overlay packages only apply on macOS/Windows; phone
-# control uses its own MCP bridge. `@deepseek-ai/dsh-cua` stays bundled because
-# `dsh-web-app`'s `cua.patch.yml` mounts its runtime-group on every platform
-# (with zero children while `ui-cua` is disabled on Linux).
 ANDROID_DESKTOP_PACKAGES = {
     "@deepseek-ai/dsh-cua-animations", "@deepseek-ai/dsh-cua-macos",
     "@deepseek-ai/dsh-cua-mcp", "@deepseek-ai/dsh-cua-windows",
@@ -909,7 +866,6 @@ def dsh_drop_reason(rel, abi, prune_dev):
         if package.startswith("@deepseek-ai/libreoffice-kit-") and package != f"@deepseek-ai/libreoffice-kit-linux-{cpu}-glibc":
             return "foreign-platform-package"
         if package.startswith("@deepseek-ai/node-addon-system-"):
-            # JSONL and SQLite persistence both load this ABI's glibc flock addon.
             if package != f"@deepseek-ai/node-addon-system-linux-{cpu}" or path.startswith("bin/musl/"):
                 return "foreign-platform-package"
     if "prebuilds" in parts:
@@ -1003,7 +959,6 @@ def install_ca_bundle(entries, report):
                 hashes[h] = n + 1
                 entries["etc/ssl/certs/%s.%d" % (h, n)] = Entry("symlink", 0o777, link=pem, origin="deb")
     entries["etc/ssl/certs/ca-certificates.crt"] = Entry("file", 0o644, data=bundle, origin="deb")
-    # OpenSSL's built-in default CA file (python-build-standalone reads /etc/ssl/cert.pem)
     entries["etc/ssl/cert.pem"] = Entry("symlink", 0o777, link="certs/ca-certificates.crt", origin="deb")
     report["caCertificates"] = {"certs": len(certs), "hashLinks": sum(hashes.values()),
                                 "bundleBytes": len(bundle)}
@@ -1014,7 +969,6 @@ def bridge_shared_rows():
     source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bridge", "pua-bridge", "cordis.patch.yml")
     with open(source, encoding="utf-8") as patch:
         rows = patch.read().split("    # --- shared rows ---\n", 1)[1]
-    # Local runtimes load the bridge by path; it is not a profile dependency.
     return rows.replace("name: pua-bridge/companion/full-context",
                         "name: %s/lib/companion/full-context.js" % DSH_GO_BRIDGE)
 
@@ -1039,7 +993,6 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
       "options timeout:2 attempts:2\n")
     f("etc/hosts", "127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n")
     f("etc/hostname", "localhost\n")
-    # what tzdata's postinst would do non-interactively; the app passes TZ=<IANA id> for local time
     f("etc/timezone", "Etc/UTC\n")
     s("etc/localtime", "../usr/share/zoneinfo/Etc/UTC")
     f("etc/profile.d/dsh-app.sh",
@@ -1067,14 +1020,10 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
     s("usr/local/bin/npm", "../../../opt/node/bin/npm")
     s("usr/local/bin/npx", "../../../opt/node/bin/npx")
     s("usr/local/bin/corepack", "../../../opt/node/bin/corepack")
-    # `dsh web` (the app's launch) preloads the boot cache: proot makes each path lookup costly
-    # and DSH resolves the read-only /opt tree thousands of times while it boots.
     with open(BOOT_CACHE_SRC, "rb") as src:
         E[BOOT_CACHE.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
     with open(LOCAL_WEB_SRC, "rb") as src:
         E[LOCAL_WEB.lstrip("/")] = Entry("file", 0o644, data=src.read(), origin="overlay")
-    # Immutable direct-engine input; Android's per-install path config and
-    # wrappers live separately under opt/dsh-app/direct.
     for name in sorted(os.listdir(DIRECT_SRC)):
         if name.endswith(".mjs"):
             with open(os.path.join(DIRECT_SRC, name), "rb") as src:
@@ -1089,7 +1038,6 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
       "fi\n"
       "exec /opt/node/bin/node /opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js \"$@\"\n", 0o755)
     if with_pnpm:
-        # what `npm i -g pnpm` creates under npm's global prefix (/usr/local)
         for name, target in PNPM_BINS.items():
             s("usr/local/bin/" + name, "../lib/node_modules/pnpm/bin/" + target)
     if with_pnpm or with_bridge:
@@ -1121,11 +1069,11 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
             patch += bridge_shared_rows()
         f(DSH_WEB_PATCH.lstrip("/"), patch)
     d("root/.dsh", 0o700)
-    d("root/.l2s", 0o700)          # PROOT_L2S_DIR: hard-link backing files (kept with /root on upgrade)
+    d("root/.l2s", 0o700)
     d("root/workspace", 0o755)
     d("var/lib/dsh-app", 0o755)
-    d("var/lib/dsh-app/shm", 0o1777)    # bound to /dev/shm
-    d("var/lib/dsh-app/empty", 0o755)   # bound over /sys/fs/selinux so dpkg/libselinux see no SELinux
+    d("var/lib/dsh-app/shm", 0o1777)
+    d("var/lib/dsh-app/empty", 0o755)
     d("tmp", 0o1777)
     f("etc/dsh-app/runtime.json", json.dumps(runtime_info, indent=2, sort_keys=True) + "\n")
     if with_python:
@@ -1165,8 +1113,6 @@ def write_archive(entries, out, args, *, layered=False):
         environment = None
         if layered:
             command += ["--check=crc64", "--block-size=25165824"]
-            # Cache identity must describe every compression option. Preserve
-            # legacy single-archive behavior, but ignore ambient xz options here.
             environment = {k: v for k, v in os.environ.items() if k not in ("XZ_OPT", "XZ_DEFAULTS")}
         with open(out_tmp, "wb") as compressed:
             comp = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=compressed, env=environment)
@@ -1312,8 +1258,6 @@ def base_cache_identity(entries, args, sources):
                            check="crc64", blockBytes=25165824)
     else:
         compression.update(level=args.gzip_level, mtime=0, filename="")
-    # Version the serialization policy, not this whole script or host tool versions:
-    # engine-only edits and compressor upgrades must retain valid cached bytes.
     identity = {"schema": 1, "abi": args.abi, "sources": sources,
                 "treeSha256": tree.hexdigest(), "epoch": args.epoch,
                 "tar": {"policy": 1, "format": "gnu", "order": "path-components"},
@@ -1380,8 +1324,6 @@ def write_base_archive(entries, out, args, sources):
     else:
         provenance["zlib"] = zlib.ZLIB_RUNTIME_VERSION
     record = {"schema": 1, "key": key, "identity": identity, "archive": stats, "compressor": provenance}
-    # Existing build scripts assume one writer. Publish archive then metadata;
-    # an interrupted pair is a miss next time, never a validated hit.
     copy_archive(out, cached)
     with open(record_path + ".tmp", "w") as target:
         json.dump(record, target, indent=2, sort_keys=True)
@@ -1430,7 +1372,6 @@ def cmd_assemble(args):
     runtime_info["upgrade"] = upgrade
     report["upgrade"] = upgrade
 
-    # 1. Ubuntu Base
     hardlinks = []
     with tarfile.open(args.base, "r:gz") as t:
         for m in t:
@@ -1450,14 +1391,13 @@ def cmd_assemble(args):
                 hardlinks.append((p, norm_member(m.linkname), m.mode))
             else:
                 drop("device-or-fifo", p, 0)
-    for p, target, mode in hardlinks:  # hard links become independent copies
+    for p, target, mode in hardlinks:
         src = entries.get(target)
         if src is None or src.kind != "file":
             raise SystemExit("hard link %s -> %s has no regular-file target" % (p, target))
         entries[p] = Entry("file", mode, data=src.data, origin="ubuntu")
         report["convertedHardlinks"].append("%s -> %s" % (p, target))
 
-    # 1b. extra Architecture: all packages (e.g. tzdata), registered in the dpkg database
     for deb in args.deb or []:
         ctl_tar, data_tar = read_deb(deb)
         with tarfile.open(fileobj=io.BytesIO(ctl_tar), mode="r:") as t:
@@ -1479,7 +1419,7 @@ def cmd_assemble(args):
                     entries[p] = Entry("file", m.mode, data=t.extractfile(m).read(), origin="deb")
                 elif m.issym():
                     entries[p] = Entry("symlink", 0o777, link=m.linkname, origin="deb")
-                elif m.islnk():  # hard link -> independent copy (target precedes it in the tar)
+                elif m.islnk():
                     src = entries.get(norm_member(m.linkname))
                     if src is None or src.kind != "file":
                         raise SystemExit("hard link %s -> %s without target in %s" % (m.name, m.linkname, deb))
@@ -1520,7 +1460,6 @@ def cmd_assemble(args):
     if any(d.get("package") == "ca-certificates" for d in report.get("extraDebs", [])):
         install_ca_bundle(entries, report)
 
-    # 1c. relocatable CPython (python-build-standalone install_only)
     if args.python:
         with tarfile.open(args.python, "r:*") as t:
             for m in t:
@@ -1545,7 +1484,6 @@ def cmd_assemble(args):
                     entries[dest] = Entry("file", m.mode, data=src.data, origin="python")
         entries["opt/python"] = Entry("dir", 0o755, origin="python")
 
-    # 2. Node.js
     keep_node_top = {"bin", "lib", "LICENSE"}
     with tarfile.open(args.node, "r:*") as t:
         for m in t:
@@ -1570,7 +1508,6 @@ def cmd_assemble(args):
     entries["opt"] = Entry("dir", 0o755, origin="node")
     entries["opt/node"] = Entry("dir", 0o755, origin="node")
 
-    # 3. npm trees on disk: DSH (whole --prefix) and pnpm (laid out like `npm i -g pnpm`)
     def add_tree(src, dest_root, origin, drop_reason):
         def walk_error(error):
             raise error
@@ -1585,7 +1522,7 @@ def cmd_assemble(args):
                 entries[dest_dir] = Entry("dir", 0o755, origin=origin)
             for name in list(dirnames):
                 full = os.path.join(dirpath, name)
-                if os.path.islink(full):  # symlinked dirs are recorded as symlinks, not walked
+                if os.path.islink(full):
                     dirnames.remove(name)
                     filenames.append(name)
             for name in sorted(filenames):
@@ -1612,7 +1549,6 @@ def cmd_assemble(args):
                         with open(full, "rb") as fh:
                             meta = json.loads(fh.read())
                         if rel == "node_modules/@deepseek-ai/dsh/package.json":
-                            # The installation inventory must not advertise bundles removed from its payload.
                             meta["dependencies"] = {key: value for key, value in meta["dependencies"].items()
                                                     if key not in ANDROID_DESKTOP_PACKAGES}
                             data = (json.dumps(meta, indent=2, ensure_ascii=False) + "\n").encode()
@@ -1633,12 +1569,10 @@ def cmd_assemble(args):
     if args.bridge:
         add_tree(args.bridge, DSH_GO_BRIDGE.lstrip("/"), "bridge", lambda rel, abi, prune: None)
 
-    # 4. dsh-app overlay (wins over everything above)
     for p, e in overlay_entries(runtime_info, with_python=bool(args.python), with_pnpm=bool(args.pnpm_prefix),
                                 with_bridge=bool(args.bridge)).items():
         entries[p] = e
 
-    # 5. ELF audit + arch/libc pruning; Termux-style fixes for node-pty helpers
     for p in sorted(entries):
         e = entries[p]
         if e.kind != "file":
@@ -1649,12 +1583,11 @@ def cmd_assemble(args):
         data = e.read()
         try:
             info = elf_summary(data)
-        except Exception as exc:  # truncated/odd ELF objects (e.g. test fixtures)
+        except Exception as exc:
             report["warnings"].append("unparsable ELF %s: %s" % (p, exc))
             continue
         if info["e_machine"] != machine:
             if e.origin in ("dsh", "pnpm"):
-                # unusable on this ABI; keep the build going but make it visible
                 drop("foreign-arch-elf", p, len(data))
                 report["warnings"].append("pruned %s ELF from npm tree (package lacks a %s build?): %s"
                                           % (info["machine"], EM_NAMES[machine], p))
@@ -1684,13 +1617,9 @@ def cmd_assemble(args):
             report["warnings"].append("ELF LOAD align %s < 16 KiB (fails on 16 KiB-page kernels): %s"
                                       % (info["minLoadAlign"], p))
 
-    # Direct native loading supports only the exact bundled addon files, after
-    # architecture/libc pruning. This generated inventory is part of the hashed
-    # archive, never a hand-maintained asset or a grant to user profile packages.
     entries["opt/pua/direct/native-addons.json"] = Entry(
         "file", 0o644, data=(json.dumps(direct_native_inventory(entries), sort_keys=True) + "\n").encode(), origin="overlay")
 
-    # 6. Implicit parents, symlink normalisation, mode normalisation
     for p in list(entries):
         parent = posixpath.dirname(p)
         while parent and parent not in entries:
@@ -1734,7 +1663,6 @@ def cmd_assemble(args):
         elif e.kind == "file":
             e.mode = (e.mode & 0o777) | 0o600
 
-    # 7. The same normalized tree feeds either the legacy archive or both layers.
     if layered:
         base, engine = partition_entries(entries)
         compatibility = base_compatibility(base, with_python=bool(args.python))
@@ -1766,9 +1694,6 @@ def cmd_assemble(args):
         print("warnings: %d (see %s)" % (len(report["warnings"]), args.report))
 
 
-# ---------------------------------------------------------------------------
-# manifest
-# ---------------------------------------------------------------------------
 def launch_template():
     """The proot invocation the app runs (placeholders expanded by DshProcess.kt)."""
     guest_env = [
@@ -1776,9 +1701,7 @@ def launch_template():
         "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
         "LANG=C.UTF-8", "TERM=xterm-256color", "TMPDIR=/tmp",
         "DSH_HOME=/root/.dsh",
-        # Linux font discovery appends /fonts; Android's fonts are in the bound /system.
         "XDG_DATA_DIRS=/usr/local/share:/usr/share:/system",
-        # pnpm 11 reads its registry from here (not from any npmrc outside $HOME); see DSH_WEB_PATCH
         "pnpm_config_registry=" + NPMMIRROR,
         "UV_USE_IO_URING=0",
         "NARB_DISABLE_NATIVE_CACHE=1",
@@ -2009,4 +1932,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

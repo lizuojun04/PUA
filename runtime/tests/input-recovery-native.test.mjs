@@ -1,4 +1,3 @@
-// Actual 0.3 services and Agent factory; only the remote model is a deterministic adapter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
@@ -362,7 +361,6 @@ test('a fork clears inherited claims while preserving the inherited pending queu
 test('legacy settledIds in a crash prefix do not resurrect an intentionally consumed input', async (t) => {
   const f = await harness(t, { persisted: true });
   const input = message('legacy-filtered');
-  // The exact rc.1 input-recovery event vocabulary, before a process dies after the filter.
   f.agent.session.append('agent/inbox/spliced', { target: 'next-turn', start: 0, inserted: [input] });
   f.agent.session.append('turn/start', { turn: 1 });
   f.agent.session.append('agent/inbox/spliced', { target: 'next-turn', start: 0, removedCount: 1, inserted: [] });

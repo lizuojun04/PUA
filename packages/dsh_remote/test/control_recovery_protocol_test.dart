@@ -1,5 +1,3 @@
-// Additional boundaries from the current ds-harness-remote Control parser.
-// Existing protocol-v1 fixtures remain unchanged.
 import 'dart:convert';
 
 import 'package:dsh_remote/src/protocol/control.dart';

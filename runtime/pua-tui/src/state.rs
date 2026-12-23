@@ -204,7 +204,6 @@ impl State {
         if v["menu"].is_object() {
             let mut data = v["menu"].take();
             if data["editor"] == true {
-                // Preserve tabs and line endings in files passed through the editor.
                 self.edit = Some((
                     data["id"].as_u64().unwrap(),
                     data["value"].as_str().unwrap_or("").to_owned(),
@@ -344,7 +343,10 @@ impl State {
         } else if m.view.is_some() {
             self.out.push(json!({"id":id}));
         } else if let Some(&index) = m.matches.get(m.select) {
-            if m.data["sessions"] == true || m.data["hive"].is_object() {
+            if m.data["hive"].is_object() {
+                return;
+            }
+            if m.data["sessions"] == true {
                 self.out
                     .push(json!({"id":id,"value":m.data["rows"][index]["value"],"open":open,"filter":m.edit.text}));
                 return;
@@ -471,11 +473,6 @@ impl State {
                 Char('i') if m.data["hive"].is_object() => {
                     m.data["showActivity"] = Value::Bool(m.data["showActivity"] != true);
                     m.scroll = 0;
-                    return;
-                }
-                Char('n') if m.data["hive"].is_object() => {
-                    self.out
-                        .push(json!({"id":m.data["id"],"value":null, "filter":m.edit.text}));
                     return;
                 }
                 Char('g' | 'G') if m.view.is_some() => {

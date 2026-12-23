@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Host-side measurement client. Only standard Node modules; never runs guest tools on the host.
 import { createHash, randomUUID } from 'node:crypto';
 import fs, { constants } from 'node:fs/promises';
 import { Agent, request } from 'node:http';
@@ -91,8 +90,6 @@ async function readProxy(file) {
       if (Object.keys(value).length !== 1) throw fail('ERR_MEASURE_PROXY_FILE');
     } else if (![value.httpProxy, value.httpsProxy].some(item => typeof item === 'string' && item.length > 0) ||
       ['httpProxy', 'httpsProxy', 'noProxy'].some(key => value[key] !== undefined && !bounded(value[key], 4096))) throw fail('ERR_MEASURE_PROXY_FILE');
-    // Only the trusted producer normalizes proxy addresses and chooses guest
-    // loopback mapping. This private object is never included in evidence.
     return value;
   } catch { throw fail('ERR_MEASURE_PROXY_FILE'); }
 }
@@ -202,7 +199,6 @@ export function decodeStatus(value) {
           hint.evidence !== (hint.category === 'unknown' ? 'none' : 'stderr') || typeof hint.message !== 'string' ||
           row.state !== 'settled' || !outcome || outcome.cancelled || outcome.signal !== null || outcome.notStarted ||
           !Number.isInteger(outcome.exitCode) || outcome.exitCode < 1 || outcome.exitCode > 255) throw fail('ERR_MEASURE_DIAGNOSTIC_PROTOCOL');
-      // Reconstruct fixed text, never export arbitrary server messages/fields.
       state.job.diagnostic = { category: hint.category, evidence: hint.evidence, message: DIAGNOSTICS[hint.category] };
     }
   }
@@ -273,10 +269,6 @@ class Evidence {
     return row;
   }
   async status(label, state, ownedJob) {
-    // Proxy/account configuration can reach arbitrary command output. This is
-    // sticky for the entire measurement, before processing this status's job.
-    // Current proxy facts cannot establish the provenance of a historical or
-    // unconfirmed job, even when the current setting has switched to direct.
     this.#withhold ||= state.job !== null && !ownedJob || state.proxy?.httpConfigured === true || state.proxy?.httpsConfigured === true;
     const value = { ...state };
     if (state.job) {
@@ -311,7 +303,6 @@ class Client {
   constructor(host, token, evidence, timeout) {
     this.#host = host; this.#token = token; this.#evidence = evidence; this.#timeout = timeout;
     this.#agent = new Agent({ keepAlive: false });
-    // Even an inherited host proxy setting cannot move this connection away from the selected loopback port.
     this.#agent.createConnection = () => connect({ host: '127.0.0.1', port: host.port });
   }
   close() { this.#agent.destroy(); }
@@ -412,7 +403,7 @@ export async function measure(options) {
   const witnessPhase = options.writeWitness ? 'write' : options.resumeFrom ? 'read' : null;
   if (options.ghPrList && (!options.envFile || !/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(options.ghRepo ?? '') ||
       ['.', '..'].includes(options.ghRepo.split('/')[1]))) throw fail('ERR_MEASURE_GH_ARGUMENT');
-  await fs.mkdir(options.out, { mode: 0o700 }); // Existing evidence is never overwritten.
+  await fs.mkdir(options.out, { mode: 0o700 });
   const evidence = new Evidence(options.out, !!(options.proxyFile || options.envFile)); const suite = randomUUID();
   const result = { v: 1, suite, scope: 'Measurements of the supplied loopback endpoint; device identity is not attested by this client',
     nodeVersion: process.versions.node, lockedGuestVersions: LOCKED_VERSIONS, cases: [], status: 'INCOMPLETE',
@@ -447,8 +438,6 @@ export async function measure(options) {
     const body = JSON.stringify({ v: 1, instanceId: instance, attemptId: attempt, action, ...values });
     for (let number = 1; number <= 3; number++) {
       if (action === 'shutdown' || action === 'setProxy' || action === 'setEnabled' && values.enabled === false) {
-        // These actions affect the whole owner. A previously observed idle owner
-        // is not a lease: another client may have won admission in the meantime.
         await get(action + '-ownership');
         if (state.job && !acceptedRequestIds.has(state.job.id)) throw fail('ERR_MEASURE_FOREIGN_JOB');
       }
@@ -484,8 +473,6 @@ export async function measure(options) {
     result.cases.push(item);
     const body = JSON.stringify({ v: 1, instanceId: instance, attemptId: attempt, action: 'runPrivateGuest', requestId,
       argv: test.argv, cwd: '/workspace', env: test.env ?? { LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0' }, stdin: test.stdin ?? '' });
-    // Keep these exact serialized bytes and this ID until ownership is confirmed.
-    // A GET with the same numeric ID alone could belong to a racing client.
     for (let number = 1; number <= 3; number++) {
       try {
         state = same(await client.exchange(body, 'runPrivateGuest'));
@@ -497,7 +484,7 @@ export async function measure(options) {
         await evidence.event('run-unconfirmed', { label: test.label, requestId, transmission: number, completionInferred: false });
         await get(test.label + '-reconcile');
         if (number === 3) throw fail('ERR_MEASURE_RUN_UNCONFIRMED');
-        await delay(options.pollMs); // Same body/ID retry; never allocate nextRequestId here.
+        await delay(options.pollMs);
       }
     }
     const ownJob = predicate => value => {
@@ -596,7 +583,6 @@ export async function measure(options) {
   } finally {
     if (client && instance && ownsControl && !options.observeOnly) {
       try {
-        // Query the same identity before final shutdown; never stop a replacement runtime.
         await control('shutdown');
         await waitFor('shutdown', options.shutdownTimeoutMs, retirementConfirmed, true);
         result.shutdownConfirmed = retirementConfirmed(state);

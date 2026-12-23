@@ -108,7 +108,6 @@ def main():
     assert inventory(ohos) == ohos_first
     run(args.candidate_repo, ohos, "android", "wrong-target-rejected", expected=1)
     assert inventory(ohos) == ohos_first
-    # Android's set is no longer a subset of OHOS's, and real builds use fresh prefixes.
     run(args.candidate_repo, android_candidate, "ohos", "android-to-ohos", expected=1)
     refusal = (args.out / "android-to-ohos.stderr.log").read_text()
     assert re.fullmatch(r"target ohos: node_modules/\S+ sha256 [0-9a-f]{64} differs from the vetted DSH "

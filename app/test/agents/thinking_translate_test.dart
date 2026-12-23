@@ -1,8 +1,3 @@
-// 「翻译」 in the expanded thinking view: offered only with the translation
-// bundle on and reasoning outside Chinese; the translation replaces the text
-// in place with a toggle back; failures keep the original with a retry.
-// Goldens: `flutter test --update-goldens test/agents/thinking_translate_test.dart`.
-
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/cot_translation_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -117,7 +112,6 @@ void main() {
     await pumpFrames(tester, 2);
     expect(find.textContaining('只发出一次请求'), findsOneWidget);
 
-    // Collapse and reopen: the translation is still there, nothing re-sent.
     await tester.tap(find.text('思考'));
     await pumpFrames(tester, 6);
     await _expand(tester);
@@ -207,7 +201,6 @@ void main() {
     await pumpFrames(tester, 2);
     expect(find.textContaining('只发出一次请求'), findsNothing);
     expect(find.textContaining('double taps'), findsOneWidget);
-    // English reasoning in the English interface: nothing to translate.
     expect(find.text('Translate'), findsNothing);
     expect(translator.asked, hasLength(2));
 

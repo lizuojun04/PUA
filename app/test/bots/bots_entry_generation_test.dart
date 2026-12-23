@@ -144,8 +144,6 @@ void main() {
           old.emit('hello', {'api': 1, 'boot': 'boot-2', 'seq': 0, 'revision': 1});
         }
         if (transition != 'unchanged') {
-          // Drain real provider/feed microtasks, but render no new frame.
-          // The user-facing callbacks still belong to the previous generation.
           for (var i = 0; i < 12; i++) {
             await tester.idle();
             container.read(dsBotProvider);
@@ -157,7 +155,6 @@ void main() {
         action();
         await frames(tester);
 
-        // Exercise the resulting form, if the stale entry wrongly opened it.
         Future<void> submitOpenForm() async {
           if (entry.endsWith('folder') && find.byType(WorkingFolderSheet).evaluate().isNotEmpty) {
             await tester.tap(find.byKey(const ValueKey('folder:/next')));

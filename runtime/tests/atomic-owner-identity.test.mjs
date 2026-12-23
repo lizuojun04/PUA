@@ -20,7 +20,6 @@ async function fixture(t) {
 async function identity() {
   const boot = (await fs.readFile('/proc/sys/kernel/random/boot_id', 'utf8')).trim();
   const stat = await fs.readFile('/proc/self/stat', 'utf8');
-  // The command name may contain spaces or ')'; starttime is field 22.
   const start = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
   assert.match(boot, /^[a-f0-9-]{36}$/);
   assert.match(start, /^\d+$/);
@@ -45,7 +44,6 @@ async function waits(filename) {
 
 test('a live PID with a different recorded process birth is recovered', linux, async t => {
   const filename = await fixture(t), current = await identity();
-  // This is a synthetic predecessor identity, not forced kernel PID recycling.
   const previous = { ...current, start: String(BigInt(current.start) - 1n) };
   await fs.writeFile(`${filename}.lock`, record(previous));
   process.kill(process.pid, 0);

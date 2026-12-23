@@ -41,8 +41,6 @@ final class AuthoringExpectation {
   final AuthoringResourceSnapshot before;
 }
 
-/// These flags record actual returns from SQL COMMIT and the file primitive.
-/// They are never inferred by comparing current files to before/after.
 final class AuthoringWriteTicket {
   AuthoringWriteTicket({required this.request, required this.before, required this.after, this.artifacts = const []});
   final AuthoringWriteRequest request;
@@ -64,8 +62,6 @@ final class AuthoringRootState {
   final Set<String> protectedArtifacts;
 }
 
-/// Existing ledger evidence, independent of any fresh file read. A null
-/// revision means this resource has not been observed by the authority.
 final class AuthoringResourceVersion {
   const AuthoringResourceVersion({required this.domainId, this.revision, this.snapshot, this.pendingOperationId});
 
@@ -81,8 +77,6 @@ final class AuthoringResourceVersion {
       (snapshot == null ? other.snapshot == null : other.snapshot != null && snapshot!.sameAs(other.snapshot!));
 }
 
-/// Owns durable facts on the engine's existing SQLite connection. The actual
-/// character/book queues own ordering; this class has no asynchronous queue.
 final class AuthoringAuthority {
   AuthoringAuthority({required this.root, required ChatStore store}) : _store = store {
     if (!ownsRoot(root)) throw ArgumentError('The authority must use this root\'s main database.');
@@ -109,13 +103,9 @@ final class AuthoringAuthority {
     parameters: parameters,
   );
 
-  /// Check before a writer reads a target that an unresolved delete may have
-  /// moved away. This preserves the blocking operation's identity on all exits.
   void checkWritable(String resourceId) =>
       _checkPending(resourceId, _store.readAuthoringResourceHead(resourceId)?.pendingOperationId);
 
-  /// Reads only. In particular this does not observe current files, reconcile
-  /// a live ticket, or create a version for an unobserved resource.
   AuthoringResourceVersion peek(String resourceId) {
     final current = _store.readAuthoringResource(resourceId);
     return AuthoringResourceVersion(
@@ -126,8 +116,6 @@ final class AuthoringAuthority {
     );
   }
 
-  /// Reads a reserved target for SaveAs replay without reconciling that
-  /// operation before the caller's complete parameters have been checked.
   AuthoringWriteRequest? recordedRequest(String domainId, String operationId) {
     final live = _live[(domainId, operationId)];
     if (live != null) {
@@ -158,7 +146,6 @@ final class AuthoringAuthority {
       try {
         _recordKnown(live);
       } catch (_) {
-        /* Keep the original live result if recording still fails. */
       }
       return _receipt(live);
     }
@@ -184,8 +171,6 @@ final class AuthoringAuthority {
     return TavernAuthorityRevision(domainId: domainId, revision: revision);
   });
 
-  /// Returns an existing same-parameter result without admitting another file
-  /// effect. Every caller must stop at that return, including the noChange path.
   TavernAuthoringReceipt? prepare(
     AuthoringWriteTicket ticket, {
     AuthoringExpectation? expected,
@@ -202,8 +187,6 @@ final class AuthoringAuthority {
     final replayed = replay(request);
     if (replayed != null) return replayed;
     if (request.domainId != domainId) _conflict(request.physicalResourceId);
-    // Persist an actually observed external difference even if the following
-    // expected-version check rejects this edit. No await separates the two.
     observe(request.physicalResourceId, ticket.before);
     var inserted = false;
     return _store.transaction(
@@ -364,8 +347,6 @@ final class AuthoringAuthority {
     try {
       _recordKnown(ticket);
     } catch (_) {
-      // Keep the live file-return fact and original cause. A second journal
-      // error changes historyPending, never the known adoption result.
     }
     Error.throwWithStackTrace(
       TavernAuthoringException(
@@ -395,7 +376,6 @@ final class AuthoringAuthority {
       try {
         _recordKnown(ticket);
       } catch (_) {
-        /* Keep live facts; pendingState decides whether backup is blocked. */
       }
     }
   }
@@ -406,8 +386,6 @@ final class AuthoringAuthority {
     try {
       current = _store.readAuthoringReceiptData(request.domainId, request.operationId)!;
     } catch (_) {
-      // A failed journal read must not replace the original file/marker error
-      // or erase a successful return that this live call already witnessed.
       return TavernAuthoringReceipt(
         domainId: request.domainId,
         operationId: request.operationId,
@@ -447,13 +425,10 @@ final class AuthoringAuthority {
       try {
         _recordKnown(ticket);
       } catch (_) {
-        /* The receipt retains the live fact. */
       }
     }
     var current = _store.readAuthoringOperationData(domainId, operationId);
     if (ticket == null && current?.state == TavernAuthoringOperationState.adopted) {
-      // The adopted marker itself is durable evidence after reopen. Finishing
-      // this journal result never repeats a file effect or repairs an index.
       try {
         _store.transaction(() {
           final saved = _store.readAuthoringReceiptData(domainId, operationId)!;
@@ -468,7 +443,6 @@ final class AuthoringAuthority {
           }
         });
       } catch (_) {
-        /* A failed publish remains queryable as adopted/historyPending. */
       }
       current = _store.readAuthoringOperationData(domainId, operationId);
     }
@@ -509,8 +483,6 @@ final class AuthoringAuthority {
 
   static AuthoringRootState inspectRootReadOnly(Directory root) {
     final file = File('${root.path}/tavern.sqlite3');
-    // A failed exists() check can hide an inaccessible ledger. Open read-only
-    // first and accept only the platform's actual missing-path error.
     try {
       file.openSync(mode: FileMode.read).closeSync();
     } on PathNotFoundException catch (error) {

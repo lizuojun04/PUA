@@ -1,4 +1,3 @@
-// Host-only native comparison: all valid scalars except LF, plus a separate LF probe.
 import { RE2JS } from '../../ohos/process/build/re2js-unicode.mjs';
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +19,6 @@ try {
     const matcher = RE2JS.compile(pattern).matcher(array), chunks = [];
     while (matcher.find()) {
       const value = bytes.subarray(matcher.start(), matcher.end()).toString('utf8');
-      // rg is line-oriented and does not expose line separators as matches.
       if (value !== '\n') chunks.push(value, '\n');
     }
     const actual = Buffer.from(chunks.join(''));

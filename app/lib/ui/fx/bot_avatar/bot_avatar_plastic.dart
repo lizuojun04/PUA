@@ -1,12 +1,5 @@
 // Portions derived from Libraries.dev Bot avatars (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-/* The plastic and fabric body: the author's drawPlasticCap. The body is the
-   form drawn as a relief — the far half's levels, the outline, the near
-   half's levels, each the outline scaled to its level and filled with the
-   side's light as a sweep — then the lit front laid over them (the texels,
-   here a colour per vertex of a mesh over the texture grid). Fabric draws
-   its slices into a layer of their own, lays the halo over the silhouette
-   and the pile over the whole body as one film. */
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -20,17 +13,14 @@ import 'bot_avatar_form.dart';
 import 'bot_avatar_fur.dart';
 import 'bot_avatar_material.dart';
 
-/// One outline to draw as a solid.
 class BotAvatarSolid {
   BotAvatarSolid(this.key, this.path, this.polys);
 
-  /// names the outline for the material caches
   final String key;
   final ui.Path path;
   final List<Float64List> polys;
 }
 
-/// The rig's numbers for one frame of the material.
 class PlasticRig {
   const PlasticRig({
     required this.cy,
@@ -63,25 +53,18 @@ class PlasticRig {
   final double? bx;
   final double? by;
 
-  /// the avatar box in logical pixels
   final double box;
 
-  /// the real device pixel ratio, for tests that are about whole pixels
   final double dpr;
 
-  /// the avatar box in device pixels with the ratio capped at 2, as the
-  /// author's: picks the texture and pile tiers
   double get dev => box * math.min(2, dpr);
 
-  /// the body's affine on the painter's canvas (a, b, c, d, e, f)
   final List<double> ctm;
 
-  /// no animation follows: show the new light at once, measure at once
   final bool still;
   final double round;
 }
 
-/// Per avatar and outline: the matcap it holds, the cross-fade, the texels.
 class PlasticState {
   int _n = 0;
   final _mc = Float32List(matcapM * matcapM * 3);
@@ -125,7 +108,6 @@ class PlasticState {
   }
 }
 
-/* the matcap is rebuilt once a direction has moved a bin (1/48) */
 const _bin = 1 / 48;
 bool _moved(V3 a, V3? b) =>
     b == null || (a.$1 - b.$1).abs() >= _bin || (a.$2 - b.$2).abs() >= _bin || (a.$3 - b.$3).abs() >= _bin;
@@ -140,8 +122,6 @@ void _at(Canvas c, List<double> m, void Function() draw) {
   c.restore();
 }
 
-/* the texture grid as a mesh: a vertex per texel centre, triangles over every
-   cell the front reaches (its alpha comes from the distance alone) */
 class _Mesh {
   _Mesh(this.positions, this.indices);
   final Float32List positions;
@@ -182,8 +162,6 @@ const _tipTint = 0.6;
 
 final _scheduledMisses = <String>{};
 
-/// Draws the plastic or fabric body. Returns false while its form (or pile)
-/// still bakes: the caller draws the stock slices that frame.
 bool drawPlasticCap(
   Canvas canvas,
   BotAvatarSolid solid,
@@ -229,14 +207,12 @@ bool drawPlasticCap(
       mat != st._mat ||
       fabric != st._fabric ||
       (fabric && _moved(f.k, st._k))) {
-    /* the fade starts from what is showing now */
     if (st._version > 0) st._mcPrev.setAll(0, st._mcMix);
     if (fabric) {
       buildFabricMatcap(st._mc, linearColor(base), f, mat);
     } else {
       fillPlastic(st._mc, f);
     }
-    /* a still frame shows the new light at once: no frames follow to fade */
     if (st._version == 0 || rig.still) {
       st._mcMix.setAll(0, st._mc);
       st._blendT = 1;
@@ -262,7 +238,6 @@ bool drawPlasticCap(
     final e = st._blendT >= 1 ? 1.0 : st._blendT * st._blendT * (3 - 2 * st._blendT);
     final a = st._mcPrev, b = st._mc, o = st._mcMix;
     if (!fabric && e == 1) {
-      // Plastic targets are zero or >= 2, so the Float32 endpoint is b.
       o.setAll(0, b);
     } else {
       for (var i = 0; i < o.length; i++) {
@@ -271,8 +246,6 @@ bool drawPlasticCap(
     }
     st._mixVersion++;
   }
-  /* the occlusion strength follows `shadow`; a pile sinks deeper into its
-     creases than a clear coat does */
   final aoK = fur != null ? math.min(1.2, 0.3 + 0.8 * mat.shadow) : math.min(1.3, 1.2 * mat.shadow);
   if (aoK != st._aoK) {
     for (var a = 0; a < 256; a++) {
@@ -304,8 +277,6 @@ bool drawPlasticCap(
   final ta = ca * cy + cc * m1, tb = cb * cy + cd * m1, tc = cc * cp, td = cd * cp;
   final near = rig.facing >= 0 ? 1.0 : -1.0;
 
-  /* the lit front's place, once, at the equator plane, stretched along the
-     turn to span from the equator to the shoulder's silhouette */
   final dxs = sy / cy, dys = -sp / (cy * cp);
   final dl1 = math.sqrt(dxs * dxs + dys * dys);
   var lead = 50.0;
@@ -320,7 +291,6 @@ bool drawPlasticCap(
   final capSkew = [aA, bB, bB, dD, shift * ex - 50 * aA - 50 * bB, shift * ey - 50 * bB - 50 * dD];
   final capM = mulAffine(mulAffine(ctm, [cy, m1, 0, cp, 0, 0]), capSkew);
 
-  /* the side's light per slice, made per matcap version */
   final c0x = rel.cx[0], c0y = rel.cy[0];
   final sliceKey = '${st._version}|$kk|${rel.q}|${fur != null}';
   Rays? rays;
@@ -341,8 +311,6 @@ bool drawPlasticCap(
     st._sliceKey = sliceKey;
   }
   if (fur != null && (st._spriteVersion != st._version || !identical(st._spriteFur, fur))) {
-    /* the halo's sprite: in each direction the colour of the slice that forms
-       the silhouette there; its tips the front's brightest colour */
     final edge = haloS != null ? _haloRays(form, rel, kk, ex, ey, dl1, haloS, backShade) : null;
     st._fringeG = sweep(
       sliceColors(
@@ -357,8 +325,6 @@ bool drawPlasticCap(
     st._spriteFur = fur;
   }
 
-  /* fabric draws its slices into a layer of its own, then lays the pile over
-     all of them at once; the layer covers where the slices can reach */
   var bx0 = 0.0, by0 = 0.0, bx1 = 0.0, by1 = 0.0;
   if (fur != null) {
     var x0 = double.infinity, y0 = double.infinity, x1 = -double.infinity, y1 = -double.infinity;
@@ -382,7 +348,6 @@ bool drawPlasticCap(
     canvas.saveLayer(Rect.fromLTRB(bx0, by0, bx1, by1), Paint());
   }
 
-  /* at depth z: yaw about Y then pitch about X, orthographic */
   List<double> at(double z) {
     final e = z * sy - 50 * cy, fo = -z * cy * sp - 50 * m1 - 50 * cp;
     return [ta, tb, tc, td, ca * e + cc * fo + ce, cb * e + cd * fo + cf];
@@ -402,10 +367,6 @@ bool drawPlasticCap(
     }
     _at(canvas, at(0), () {
       if (fur != null) {
-        /* the equator: fabric's ends in its soft edge (its fringe is the halo
-           laid over the whole stack) */
-        /* the mask first and the light into it: a mask laid over an
-           antialiased square would leave the square's edge */
         canvas.saveLayer(whole, Paint());
         _image(canvas, fur.soft, whole, Paint());
         canvas.drawRect(
@@ -421,8 +382,6 @@ bool drawPlasticCap(
     });
   }
 
-  /* the far half, deepest first; fabric's far slice lying wholly inside the
-     equator cannot show and is left out */
   final ring = ringOf(form), rn = ring.x.length, sd = form.sd, nf = form.n;
   final tdet = (ta * td - tb * tc).abs() * rig.dpr * rig.dpr;
   final hideBy = 1.5 / (tdet > 0 ? math.sqrt(tdet) : 1) + 0.4;
@@ -444,7 +403,6 @@ bool drawPlasticCap(
     }
     slice(k, z, fur != null ? 0 : backShade * (1 - math.exp(-2.4 * (k / kk))));
   }
-  /* fabric's far half sinks into shade smoothly: one ramp laid over it */
   if (fur != null && dl1 > 1e-3) {
     final hn = reach(rimOf(form), -ex, -ey), spn = 1.3 * rel.top * dl1;
     _at(canvas, at(0), () {
@@ -460,8 +418,6 @@ bool drawPlasticCap(
     });
   }
   slice(0, 0, 0);
-  /* the near half; a slice lying wholly inside the front's opaque part
-     cannot show and is left out */
   final face = rig.facing.abs();
   final frontA = face >= 0.72 ? 1.0 : (face <= 0.34 ? 0.0 : math.pow((face - 0.34) / 0.38, 1.5).toDouble());
   final cdet = capM[0] * capM[3] - capM[1] * capM[2];
@@ -486,8 +442,6 @@ bool drawPlasticCap(
     slice(k, z, 0);
   }
 
-  /* the front fades out over its outer band into the slices under it; turned
-     far round it gives way to the slices' own light */
   if (frontA > 0.01) {
     _at(canvas, capM, () {
       if (frontA < 1) canvas.saveLayer(whole, Paint()..color = Color.fromRGBO(0, 0, 0, frontA));
@@ -502,8 +456,6 @@ bool drawPlasticCap(
     canvas.restore();
   }
 
-  /* large plastic avatars: a crisp hairline of the environment along the lit
-     side of the silhouette, fading out as the turn begins */
   final hairA = face >= 0.95 ? 1.0 : (face <= 0.8 ? 0.0 : (face - 0.8) / 0.15);
   if (fur == null && rig.dev >= 256 && mat.rim > 0 && mat.highlight > 0 && hairA > 0.01) {
     final al = hairA * math.min(0.5, 0.3 * mat.rim * math.min(1.4, mat.highlight));
@@ -540,8 +492,6 @@ void _image(Canvas c, ui.Image img, Rect dst, Paint paint) {
   );
 }
 
-/* the stack's reach along a direction v, given the outline's (h): the furthest
-   of the slices of either half that way — and which one it is */
 (double, int, bool) _stackReach(Relief rel, int kk, double ex, double ey, double dl1, double vx, double vy, double h) {
   final v0 = vx * rel.cx[0] + vy * rel.cy[0], ve = (vx * ex + vy * ey) * dl1;
   var best = h;
@@ -563,8 +513,6 @@ void _image(Canvas c, ui.Image img, Rect dst, Paint paint) {
   return (best, kb, far);
 }
 
-/* the halo's stretch: along the turn e by 1 + s1, shifted by t, so the outline
-   spans the stack's reach both ways */
 List<double> _haloStretch(BotAvatarForm form, Relief rel, int kk, double ex, double ey, double dl1) {
   if (dl1 <= 1e-4) return const [1, 0, 0, 1, 0, 0];
   final rim = rimOf(form);
@@ -574,8 +522,6 @@ List<double> _haloStretch(BotAvatarForm form, Relief rel, int kk, double ex, dou
   return [1 + s1 * ex * ex, s1 * ex * ey, s1 * ex * ey, 1 + s1 * ey * ey, ex * t, ey * t];
 }
 
-/* the halo's colour along each ray: the slice forming the stack's silhouette
-   where the stretched outline's ray lands */
 (Float32List, Float32List) _haloRays(
   BotAvatarForm form,
   Relief rel,
@@ -603,12 +549,8 @@ List<double> _haloStretch(BotAvatarForm form, Relief rel, int kk, double ex, dou
   return (inset, dark);
 }
 
-/* the halo's sprite: the side's light under the haze in the tips' colour, cut
-   to the body and its fringe */
 void _fringed(Canvas canvas, BotAvatarFur fur, PlasticState st) {
   final whole = Rect.fromLTWH(-pad, -pad, span, span);
-  /* the mask first, the light into it, the haze atop: the same as the
-     author's haze over the light cut to the mask, without the square's edge */
   _image(canvas, fur.mask, whole, Paint());
   canvas.drawRect(
     whole,
@@ -626,10 +568,6 @@ void _fringed(Canvas canvas, BotAvatarFur fur, PlasticState st) {
   );
 }
 
-/* Fabric's halo over the silhouette: the outline stretched to the turned
-   stack's reach, laid over the body keeping the body only where the halo
-   covers it. Where the stretch no longer fits the stack (a lobed body far
-   round), the cut the halo makes recedes and the halo shows behind it. */
 void _drawHalo(
   Canvas canvas,
   BotAvatarSolid solid,
@@ -670,11 +608,9 @@ void _drawHalo(
   final whole = Rect.fromLTWH(-pad, -pad, span, span);
   _at(canvas, mulAffine(at0, haloS), () {
     if (lay >= 0.5) {
-      /* laid over: the body kept where the halo is, the halo where it is not */
       canvas.saveLayer(whole, Paint()..blendMode = BlendMode.dstATop);
       _fringed(canvas, fur, st);
       canvas.restore();
-      /* and over the body's own edge, in part, the halo's colour */
       if (veil > 0.01) {
         canvas.saveLayer(
           whole,
@@ -689,7 +625,6 @@ void _drawHalo(
       return;
     }
     if (back < 1) {
-      /* the cut grown about the outline's centre */
       final fk = 1 + (back * (miss + _haloFit)) / 25, cx = rel.cx[0], cy = rel.cy[0];
       canvas.save();
       canvas.transform(_m4([fk, 0, 0, fk, cx * (1 - fk), cy * (1 - fk)]));
@@ -716,7 +651,6 @@ void _drawHalo(
   });
 }
 
-/* the measure, or null while it waits (unless `sync`) */
 (double, double)? _haloMiss(
   BotAvatarForm form,
   List<Float64List> polys,
@@ -744,10 +678,6 @@ void _drawHalo(
   return form.misses[key] = measureMiss(form, polys, rel, kk, s, dxs, dys);
 }
 
-/* The pile over the whole body at once, only where it is: its dark part in a
-   deep shade of the colour, its light part in the colour at full brightness,
-   the fibres' own light on a large avatar. The tops stand over the hollows,
-   so the light part is laid a little further along the turn. */
 void _drawFilms(
   Canvas canvas,
   BotAvatarFur fur,
@@ -769,7 +699,6 @@ void _drawFilms(
   final lum = math.pow(0.2126 * lin.$1 + 0.7152 * lin.$2 + 0.0722 * lin.$3, 1 / 2.2).toDouble();
   final e = [srgb(lin.$1), srgb(lin.$2), srgb(lin.$3)];
   final vivid = mat.vivid.clamp(0.0, 1.0);
-  /* the gaps: the colour's own deep shade, deeper still in hue */
   final ve = [for (final v in e) v / 255];
   final vmx = math.max(math.max(ve[0], ve[1]), math.max(ve[2], 1e-3));
   final lu = 0.2126 * ve[0] + 0.7152 * ve[1] + 0.0722 * ve[2];
@@ -781,7 +710,6 @@ void _drawFilms(
   final deep = (0.2126 * gr + 0.7152 * gg + 0.0722 * gb) / 255 / math.max(1e-3, lu);
   final gapA = math.min(1.0, math.sqrt((1 - gapRef) / math.max(0.05, 1 - deep)));
   final gap = Color.fromARGB(255, gr, gg, gb);
-  /* the tips: the colour at full brightness, part of the way from white */
   final mx = math.max(math.max(e[0], e[1]), math.max(e[2], 1));
   Color mix(double k) {
     int ch(double u) => (255 + ((255 * u) / mx - 255) * k).round().clamp(0, 255);
@@ -789,8 +717,6 @@ void _drawFilms(
   }
 
   final tips = mix(math.min(1, ((_tipTint + (1 - _tipTint) * vivid) * 10).round() / 10));
-  /* the fibres' own light: off on a small avatar, where single fibres are
-     finer than its pixels */
   final sheenA = rig.dev < 160 ? 0.0 : (face >= 0.88 ? 1.0 : (face <= 0.55 ? 0.0 : (face - 0.55) / 0.33));
   final hk = math.min(1.0, 0.45 * mat.highlight * mat.shine), rk = math.min(1.0, 1.1 * mat.rim);
   final soft = (mat.backSoft.clamp(0.0, 1.0) * 20).round() / 20;
@@ -848,8 +774,6 @@ void _drawFilms(
     });
   }
 
-  /* turned far round the front squeezes into a strip: from there the pile is
-     laid square to the view instead, over the whole turned body */
   final sideU = face >= 0.62 ? 0.0 : (face <= 0.36 ? 1.0 : (0.62 - face) / 0.26);
   if (sideU < 1) lay(capM, 1 - sideU, true, capT);
   if (sideU > 0) {

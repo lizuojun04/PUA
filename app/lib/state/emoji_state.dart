@@ -3,10 +3,6 @@ import 'dart:async';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// dsh-emoji's read-only size preference, in ems of the surrounding text.
-/// The four wire values and default match the plugin's settings-model.ts.
-/// Only a rendered inline asset watches this; no general settings inventory
-/// or extra endpoint permission is needed.
 final emojiSizeProvider = NotifierProvider.autoDispose.family<EmojiSizeController, double, DshClient>(
   EmojiSizeController.new,
 );
@@ -45,9 +41,6 @@ class EmojiSizeController extends Notifier<double> {
         _ => null,
       };
       if (ref.mounted && generation == _generation && size != null) state = size;
-    } on DshException {
-      // Older/missing plugins and a lost connection keep the last valid size,
-      // or the plugin's default. Image loading still reports its own failures.
-    }
+    } on DshException catch (_) {}
   }
 }

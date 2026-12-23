@@ -1,8 +1,3 @@
-// `checklist` of a live card on the phone: lines ticked off with a drawn
-// check, a quiet count and bar above them, and the ticks kept with the
-// message (scrolling away or rebuilding the card keeps them). Nothing is
-// sent to the model.
-
 import 'package:flutter/material.dart';
 
 import '../../../feel/feel.dart';
@@ -14,10 +9,8 @@ import 'dsh_ui_model.dart';
 import 'dsh_ui_style.dart';
 import 'dsh_ui_widgets.dart' show dshUiCardMemoryKey;
 
-/// Ticks of checklists in a card with a memory key ([dshUiCardMemoryKey]).
 final _ticks = <String, Set<int>>{};
 
-/// The ticks remembered under [key]; [current] when there are none yet.
 Set<int> _remembered(String key, Set<int> current) {
   final hit = _ticks.remove(key) ?? current;
   _ticks[key] = hit;
@@ -25,7 +18,6 @@ Set<int> _remembered(String key, Set<int> current) {
   return hit;
 }
 
-/// Forgets every checklist's ticks (tests).
 @visibleForTesting
 void resetDshUiChecklists() => _ticks.clear();
 
@@ -146,7 +138,6 @@ class _Line extends StatelessWidget {
   final DshUiCheckItem item;
   final bool done;
 
-  /// The ticks' colour: the card's accent, green once every line is done.
   final Color color;
   final VoidCallback onTap;
 

@@ -1,8 +1,3 @@
-// The update check's User-Agent on the beta channel names the installed
-// build, `dsh-app-updater/0.9.9+10301000 (arm64-v8a)`, so the share host can
-// count versions and ABIs (docs/design/sharing.md). Nobody else gets
-// more than `dsh-app-updater`. Real sockets here: no binding in this file.
-
 import 'dart:io';
 
 import 'package:dsh_app/state/update_state.dart';
@@ -20,7 +15,6 @@ const _token = 'dshc_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG';
 const _feed = 'https://go.chimneys.ai/beta/update.json';
 const _agent = 'dsh-app-updater/0.9.9+10301000 (arm64-v8a)';
 
-/// The share host's reading of it (services/share-worker/src/stats.ts).
 final _hostReads = RegExp(r'^dsh-app-updater\/([0-9][0-9A-Za-z.+-]{0,39})(?:\s+\(([a-z0-9_-]{1,16})\))?');
 
 void main() {
@@ -49,7 +43,6 @@ void main() {
   });
 
   test('only the beta channel hears the version and ABI', () async {
-    // The channel is down: the check goes on to GitHub.
     final http = FakeHttp({_feed: (_, _) => textResponse('', status: 503)});
     final checker = UpdateChecker(http: http, sources: buildUpdateSources(channelToken: _token), userAgent: _agent);
     await checker.check();

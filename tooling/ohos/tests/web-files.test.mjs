@@ -28,8 +28,6 @@ const { WebPickRequest, webFileSelection, webFileSuffixFilters } = await import(
 after(() => rm(temporary, { recursive: true }));
 beforeEach(() => state.reset());
 afterEach(async () => {
-  // Also release the explicit platform fixture if a failed assertion aborted
-  // a test. Cleanup is not credited as successful product cancellation.
   for (const call of state.calls) if (!call.settled) call.resolve([]);
   await nextTurn(); assert.equal(state.active, 0);
 });

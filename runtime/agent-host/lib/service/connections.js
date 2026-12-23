@@ -92,7 +92,7 @@ export async function openSsh(alias) {
   }
   let pending, preparing;
   function prepare(step) {
-    return (preparing ??= withControl(controlPath, () => ensureRemote(alias, { client: true, step })).finally(() => {
+    return (preparing ??= withControl(controlPath, () => ensureRemote(alias, { step })).finally(() => {
       preparing = undefined;
     }));
   }
@@ -117,8 +117,6 @@ export async function openSsh(alias) {
   };
 }
 
-// Paired devices already have one authenticated connection in Gateway. Only
-// the local loopback listener and its logical streams belong to this lease.
 export async function openComputer({ wire, token }) {
   const sockets = new Set();
   const server = createServer((socket) => {

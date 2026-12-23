@@ -108,8 +108,6 @@ class ChangedDispatchBaselineTest {
     }
 
     @Test fun theFreshBaselineIsUsedByBothWaitingAndFinalVerification() {
-        // Returning to the old published C is a real change from dispatch-time B.
-        // Rechecking against the old C after the wait would incorrectly fail.
         val published = frame("s1", "page C")
         val before = frame("s2", "page B")
         val response = frame("s3", "page C")

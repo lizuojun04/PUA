@@ -1,6 +1,5 @@
 part of 'engine.dart';
 
-// Keep the isolate closure separate from engine/context callbacks.
 Future<Uint8List> _scriptAvatarPng(Uint8List bytes) => Isolate.run(() => CardCodec.avatarPng(bytes));
 
 class _ScriptCharacterAvatarView {

@@ -60,7 +60,6 @@ void main() {
     await tester.tap(find.text('Open'));
     await frames(tester);
     final context = tester.element(find.byType(RoomRelayLimitSheet));
-    // Set the ambient scale at the route through the test platform.
     tester.platformDispatcher.textScaleFactorTestValue = scale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     expect(ProviderScope.containerOf(context).read(dsBotProvider).ready, isTrue);

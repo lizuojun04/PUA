@@ -6,9 +6,6 @@
 #include <string.h>
 #include <time.h>
 
-/* This links the actual Rust archive. The accepted fixture uses a nonexistent
- * legacy pairing file, so it must fail or be cancelled before any TCP connect.
- * It does not emulate successful device services or send an input. */
 static const char config[] =
     "{\"runId\":\"12345678-1234-4234-8234-123456789abc\","
     "\"pairingFile\":\"/nonexistent/dsh-c-abi-smoke.plist\","
@@ -114,7 +111,6 @@ int main(void) {
   assert(dsh_phone_core_start((const uint8_t *)"{}", 2, event, &handle) == 1);
   assert(dsh_phone_core_start((const uint8_t *)config, sizeof(config) - 1,
                              NULL, &handle) == 1);
-  /* The length is rejected before the pointer could be read out of bounds. */
   assert(dsh_phone_core_start((const uint8_t *)"x", 96 * 1024 + 1,
                              event, &handle) == 7);
   run_case(0);

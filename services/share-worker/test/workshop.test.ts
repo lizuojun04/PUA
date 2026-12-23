@@ -316,7 +316,6 @@ it('publishes a companion over the old 20 MiB cap and keeps its state readable',
   expect(bytes.length).toBeGreaterThan(25 * 1024 * 1024);
   const item = await f.publish(bytes, { kind: 'companion' });
   expect(f.state().releases[0].size).toBe(bytes.length);
-  // Over the old 20 MiB cap: listed apart, where apps from before 50 MiB never look.
   for (const path of ['/market/companions.json', '/market/workshop.json']) {
     const listed = await (await f.call(path)).json() as any;
     expect(listed.entries).toEqual([]); expect(listed.largeEntries).toHaveLength(1);
@@ -336,7 +335,6 @@ it('gives up on a large body that stops arriving and frees the isolate for the n
   const f = setup(), bytes = largeCompanion(3), item = await f.create(bytes, { kind: 'companion' });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   try {
-    // pull() runs once the first chunk is taken: the Worker is reading, its deadline is set.
     let reading!: () => void; const started = new Promise<void>(resolve => { reading = resolve; });
     const stalled = new ReadableStream<Uint8Array>({
       start(c) { c.enqueue(bytes.subarray(0, 1024)); },

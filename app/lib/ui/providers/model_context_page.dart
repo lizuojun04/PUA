@@ -1,13 +1,3 @@
-// 模型上下文长度 (a form page): how much one model of a subscription route
-// holds. The installed pi-ai catalog sizes every model it ships; this page
-// writes a field-by-field override at
-// `llm-pi-ai.providers.<route>.modelOverrides.<modelId>.contextWindow` — the
-// only way to correct one model's figure without restating the route's model
-// list. An empty field means "use the catalog's" and drops the override.
-//
-// The written value sizes the engine's own context accounting (compaction and
-// the usage sheet), not just this screen: it takes effect on the next request.
-
 import 'package:dsh_client/dsh_client.dart' hide SettingsSection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +13,6 @@ import '../theme/theme.dart';
 import 'provider_model_page.dart' show CapsuleGrid, ChoiceCapsule, contextPresets;
 import 'provider_widgets.dart';
 
-/// 订阅渠道里一个模型的「上下文长度」：空着用渠道目录的值，填了就覆盖。
 class ModelContextPage extends ConsumerStatefulWidget {
   const ModelContextPage({
     super.key,
@@ -36,12 +25,10 @@ class ModelContextPage extends ConsumerStatefulWidget {
 
   final Subscription subscription;
 
-  /// The pi-ai route (`openai-codex`, `anthropic`).
   final String route;
   final String modelId;
   final String modelName;
 
-  /// The override as it stands, when this model has one.
   final ModelOverride? current;
 
   @override
@@ -69,7 +56,6 @@ class _ModelContextPageState extends ConsumerState<ModelContextPage> {
     });
   }
 
-  /// 点一次填上；再点一次清空（回到目录值）。
   void _pick(int preset) {
     setState(() {
       _context = _context == preset ? null : preset;
@@ -89,7 +75,6 @@ class _ModelContextPageState extends ConsumerState<ModelContextPage> {
     }
     final backend = ref.read(providerBackendProvider);
     if (backend == null) return;
-    // 保留这条覆盖上的其他字段（名称、输出上限……），只改上下文长度。
     final next = (widget.current ?? const ModelOverride()).withContextWindow(value);
     final profile = ref.read(subscriptionProfileProvider(widget.subscription)).value;
     final last = (profile?.modelOverrides.length ?? 2) <= 1;

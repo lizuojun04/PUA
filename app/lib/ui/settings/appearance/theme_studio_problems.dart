@@ -1,10 +1,6 @@
-// Turns the pack parser's messages ("shapes.cornerScale must be between 0.0 and 1.6") into the Theme Studio's
-// own words: the field by the name its control carries, the rule in a short sentence.
-
 import '../../../l10n/l10n.dart';
 import 'theme_studio_colors.dart' show studioColorName;
 
-/// A field's path in theme.json → the name on its control, Chinese then English.
 const _fieldNames = <String, (String, String)>{
   'id': ('主题 ID', 'Theme ID'),
   'name': ('主题名称', 'Theme name'),
@@ -97,7 +93,6 @@ const _fieldNames = <String, (String, String)>{
   'emptyState.suggestionsDisplay': ('建议卡', 'Suggestions'),
 };
 
-/// The control's name for [path], or null when no control edits it.
 String? _fieldName(String path, bool english) {
   String? pick((String, String)? names) => names == null ? null : (english ? names.$2 : names.$1);
   if (pick(_fieldNames[path]) case final name?) return name;
@@ -107,7 +102,6 @@ String? _fieldName(String path, bool english) {
     final color = studioColorName(path.substring(prefix.length), english: english);
     return color == null ? null : '${english ? en : zh} · $color';
   }
-  // One half of a text the pack supplies in two languages.
   for (final (suffix, zh, en) in const [('.zh', '中文', 'Chinese'), ('.en', '英文', 'English')]) {
     if (!path.endsWith(suffix)) continue;
     final base = pick(_fieldNames[path.substring(0, path.length - suffix.length)]);
@@ -118,8 +112,6 @@ String? _fieldName(String path, bool english) {
 
 String _plain(String number) => number.replaceFirst(RegExp(r'\.0$'), '');
 
-/// [message] from the pack parser, said the way the studio's controls are labelled. A message in a form this
-/// does not know comes back as it was.
 String studioProblemText(String message) {
   final english = AppLocale.usesEnglishFallback;
   final unknown = RegExp(r'^Unknown theme\.json field: (.+)$').firstMatch(message);

@@ -1,4 +1,3 @@
-// Exercise the local DSH profile hook over an actual session socket.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';

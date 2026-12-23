@@ -15,7 +15,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Linux filename behavior and injected MIME lookup; this does not instantiate Android's MIME database. */
 class SafDocumentNamesTest {
     @get:Rule val temp = TemporaryFolder()
     private val root by lazy { File(temp.root, "runtime/rootfs").apply { File(this, "root/workspace").mkdirs() } }
@@ -200,7 +199,6 @@ class SafDocumentNamesTest {
         assertEquals(0, contentWrites)
     }
 
-    /** Check the fixture filesystem directly so a product failure cannot become an assumption skip. */
     private fun require255ByteNameLimit() {
         val directory = temp.newFolder("name-limit-probe")
         fun accepted(name: String): Boolean {

@@ -15,7 +15,6 @@ import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real formatter, Core, Gate, owner ledger and candidate states; pixel/driver IO is a port. */
 class PhoneOcrPublicationTest {
     private class Fixture(val which: PhoneScreen, value: String = CARD,
                           val publicImage: Boolean = true, nativeValue: String = "Native",
@@ -82,8 +81,6 @@ class PhoneOcrPublicationTest {
             }
             override fun awaitRuntime(wait: RuntimeWait): RuntimeDispatch {
                 waits++
-                // Return the driver's raw observation. Core must filter it again before the
-                // real interpreter verifies the condition and decides whether to continue.
                 return RuntimeDispatch(frame = runtimeFrame(id), waitedFor = WaitedFor.EXPECT)
             }
             override fun acceptVisualObservation(screenId: String) {
@@ -326,7 +323,6 @@ class PhoneOcrPublicationTest {
             assertEquals(1, f.accepts); assertTrue(f.rejects > 0)
             assertFalse(f.candidateAccepted()); assertEquals(1, f.reads)
             assertEquals(acquiredBeforeFinalFilter, f.acquisitions)
-            // Clearing a read restriction cannot reconstruct evidence withheld from the reply.
             f.policy = f.policy.copy(denyPackages = emptyList())
             f.physical.acceptVisualObservation(f.id)
             assertFalse(f.candidateAccepted()); assertEquals(0, f.sends)

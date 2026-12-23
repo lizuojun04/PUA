@@ -1,5 +1,3 @@
-/// Destructive test data is confined to an explicitly supplied disposable Host.
-/// DSH_TARGET_SCHEDULE_LIVE=1 DSH_LIVE_URL=launch-url dart test this-file
 @Tags(['live'])
 library;
 
@@ -50,7 +48,6 @@ void main() {
       }
       expect((await client.scheduleCatalog()).where((task) => created.any((old) => old.id == task.id)), isEmpty);
     } finally {
-      // Cleanup reads fresh revisions; it does not replay a failed user write.
       for (final task in await client.scheduleCatalog()) {
         if (created.any((old) => old.id == task.id)) await client.deleteSchedule(task);
       }

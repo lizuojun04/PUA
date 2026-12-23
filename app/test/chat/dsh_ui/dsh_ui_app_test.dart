@@ -1,15 +1,3 @@
-// ```dsh-app mini apps: routing from Markdown, the streaming card, the
-// fallbacks (interrupted, too large, no WebView), the sandboxed document and
-// navigation policy, console signals, the live-app budget (by memory), and a
-// running card on a fake WebView (reveal, height, errors and "ask AI to fix",
-// going quiet off screen, a WebView without a console as on HarmonyOS).
-//
-// The quiet shim itself is JavaScript: here only its text and when it is
-// called. What it does to timers, frames and media is for a device (or a JS
-// engine) to show.
-
-// The platform interface is what webview_flutter itself builds on; the app
-// only depends on webview_flutter.
 // ignore_for_file: depend_on_referenced_packages
 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui_app_block.dart';
@@ -41,7 +29,6 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import '../../plugins/islands/support/fakes.dart';
 import '../support/harness.dart';
 
-/// An app no other test runs (cards remember their height per source).
 const _noConsole = '<title>没有控制台</title><main>写在这里</main>';
 
 const snake = '''<!doctype html>
@@ -50,8 +37,6 @@ const snake = '''<!doctype html>
 <body><h1>不是标题</h1><canvas id="c" width="300" height="300"></canvas>
 <script>const c = document.getElementById("c");</script></body></html>''';
 
-/// A WebView platform whose controllers take HTML and report console lines
-/// ([console] false: no console callback, as where a fork lacks it).
 class AppWebPlatform extends FakeWebViewPlatform {
   AppWebPlatform({this.console = true});
 
@@ -94,13 +79,10 @@ class AppWebController extends FakeWebViewController {
   Future<void> setOnJavaScriptAlertDialog(Future<void> Function(JavaScriptAlertDialogRequest request) onAlert) async =>
       alert = onAlert;
 
-  /// A document starts in the main frame.
   void started(String url) => (delegate! as AppNavigationDelegate).onPageStarted!(url);
 
-  /// The document finished loading.
   void finished() => delegate!.onPageFinished!(baseUrl!);
 
-  /// What the page was told about being hidden, in order.
   List<bool> get quiet => [
     for (final s in scripts)
       if (s.startsWith('window.__dshApp')) s.contains('quiet(true)'),
@@ -126,7 +108,6 @@ class AppWebController extends FakeWebViewController {
 
   String get nonce => RegExp('\u2063dshapp:([a-z0-9]+):').firstMatch(html.last)!.group(1)!;
 
-  /// The reporter in the page says [kind] [value].
   void say(String kind, Object value) =>
       console!(JavaScriptConsoleMessage(level: JavaScriptLogLevel.debug, message: '\u2063dshapp:$nonce:$kind:$value'));
 
@@ -141,7 +122,6 @@ Widget page(Widget child, {Brightness brightness = Brightness.light, List<Overri
   overrides: overrides,
 );
 
-/// A frame to start what changed, then time for it to finish.
 Future<void> settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
@@ -167,7 +147,6 @@ void main() {
       expect(dshAppTitle(snake), '贪吃蛇');
       expect(dshAppTitle('<script>x.innerHTML="<h1>no</h1>"</script><h2>Tip &amp; <b>split</b></h2>'), 'Tip & split');
       expect(dshAppTitle('<div>nothing</div>'), isNull);
-      // Streaming: a title not closed yet is no title.
       expect(dshAppTitle('<!doctype html><title>贪吃'), isNull);
       expect(dshAppTitle('<title>${'长' * 80}</title>')!.length, 48);
     });
@@ -178,7 +157,6 @@ void main() {
       final limit = DshAppLimits.maxBytes;
       expect(dshAppTooLarge('a' * limit), isFalse);
       expect(dshAppTooLarge('a' * (limit + 1)), isTrue);
-      // UTF-8 bytes, not characters.
       expect(dshAppTooLarge('汉' * (limit ~/ 3 + 1)), isTrue);
       expect(dshAppKilobytes('a' * (130 * 1024)), 130);
     });
@@ -194,12 +172,9 @@ void main() {
       expect(doc, contains('color-scheme:dark'));
       expect(doc, contains('--dsh-accent:#123456;'));
       expect(doc, contains('name="viewport"'));
-      // Plain http (the on-device engine, SSH forwards) is out; forms post
-      // nowhere; no iframe from another origin.
       expect(dshAppContentPolicy, isNot(contains('http:')));
       expect(dshAppContentPolicy, contains("form-action 'none'"));
       expect(dshAppContentPolicy, contains("frame-src 'self' data: blob:"));
-      // A fragment gets a doctype; an app's own viewport is kept as the only one.
       final fragment = dshAppDocument(
         '<meta name="viewport" content="width=device-width"><p>hi</p>',
         look: look,
@@ -215,7 +190,6 @@ void main() {
       final shim = doc.indexOf('__dshApp');
       expect(shim, greaterThan(doc.indexOf('Content-Security-Policy')));
       expect(shim, lessThan(doc.indexOf('<html lang="zh">')));
-      // The reporter keeps the browser's frames for itself, taken before the shim wraps them.
       expect(doc.indexOf('raf=requestAnimationFrame.bind(window)'), lessThan(doc.indexOf('W.requestAnimationFrame=')));
       for (final wrapped in [
         'W.setTimeout=',
@@ -284,7 +258,6 @@ void main() {
         '',
         '正文',
       ]);
-      // Nested, and a quote that ends before the fence closes.
       expect(
         dshUiPlainText('> > ```dsh-app\n> > <title>A</title>\n> > ```'),
         '> > ${dshAppSummaryOf('<title>A</title>')}',
@@ -310,15 +283,12 @@ void main() {
       String at(String path) => origin.replace(path: path).toString();
       expect(dshAppNavigation(origin, origin.toString()), DshAppNavigation.stay);
       expect(dshAppNavigation(origin, '$origin#top'), DshAppNavigation.stay);
-      // A main-frame load other than the app's own address would replace it
-      // (Android and HarmonyOS load an allowed one again by URL).
       expect(dshAppNavigation(origin, 'about:blank'), DshAppNavigation.block);
       expect(dshAppNavigation(origin, 'about:srcdoc'), DshAppNavigation.block);
       expect(dshAppNavigation(origin, '$origin?page=2'), DshAppNavigation.block);
       expect(dshAppNavigation(origin, 'about:blank', isMainFrame: false), DshAppNavigation.stay);
       expect(dshAppNavigation(origin, at('/page2.html')), DshAppNavigation.block);
       expect(dshAppNavigation(origin, 'https://example.com/a'), DshAppNavigation.external);
-      // Only public https: no plain http, nothing on this phone or the LAN.
       expect(dshAppNavigation(origin, 'http://example.com/a'), DshAppNavigation.block);
       for (final host in [
         '127.0.0.1:3080',
@@ -337,7 +307,6 @@ void main() {
         expect(dshAppNavigation(origin, 'https://$host/'), DshAppNavigation.block, reason: host);
       }
       expect(dshAppNavigation(origin, 'https://8.8.8.8/'), DshAppNavigation.external);
-      // A root dot changes nothing: `localhost.` is localhost.
       expect(dshAppNavigation(origin, 'https://localhost./'), DshAppNavigation.block);
       expect(dshAppNavigation(origin, 'https://printer.local./'), DshAppNavigation.block);
       expect(dshAppNavigation(origin, 'https://example.com./'), DshAppNavigation.external);
@@ -347,8 +316,6 @@ void main() {
       expect(dshAppNavigation(origin, 'file:///data/data/x'), DshAppNavigation.block);
       expect(dshAppNavigation(origin, 'weixin://dl/scan'), DshAppNavigation.block);
       expect(dshAppNavigation(origin, 'https://example.com/', isMainFrame: false), DshAppNavigation.stay);
-      // Documents in the main frame: the app's own (as a platform reports it)
-      // stays; a web page from elsewhere means the app left.
       expect(dshAppLeftOrigin(origin, origin.toString()), isFalse);
       expect(dshAppLeftOrigin(origin, 'about:blank'), isFalse);
       expect(dshAppLeftOrigin(origin, 'data:text/html,x'), isFalse);
@@ -385,7 +352,6 @@ void main() {
       expect(a.released, isTrue);
       expect(budget.liveCount, 2);
       b.pinned = true;
-      // On screen and the person asked: c goes, the pinned one stays.
       budget.request(onEvict: () {}, user: true);
       expect(evicted, ['a', 'c']);
       b.release();
@@ -476,7 +442,6 @@ void main() {
       expect(find.textContaining('3 行'), findsOneWidget);
       expect(find.byType(DshAppGhost), findsOneWidget);
       expect(find.byType(CodeBlock), findsNothing);
-      // No title yet: the generic name.
       await tester.pumpWidget(page(const DshUiAppBlock(source: '<div', streaming: true, closed: false)));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('小应用'), findsOneWidget);
@@ -533,13 +498,11 @@ void main() {
         expect(find.byType(DshAppGhost), findsNothing);
         expect(tester.getSize(find.byKey(fakeWebViewKey)).height, 312);
 
-        // Taller than the card allows: clamped (the page scrolls inside).
         app.say('h', 2000);
         await tester.pump(const Duration(milliseconds: 200));
         await tester.pump(const Duration(milliseconds: 400));
         expect(tester.getSize(find.byKey(fakeWebViewKey)).height, DshAppLimits.maxHeight);
 
-        // A line of an earlier document is ignored.
         app.console!(
           const JavaScriptConsoleMessage(level: JavaScriptLogLevel.debug, message: '\u2063dshapp:old:h:200'),
         );
@@ -574,7 +537,6 @@ void main() {
         expect(sent.single, contains('cdn.example.com'));
         expect(find.text('让 AI 修复'), findsNothing);
 
-        // A reload starts clean.
         await tester.tap(find.byTooltip('重新运行'));
         await settle(tester);
         expect(app.html, hasLength(2));
@@ -588,7 +550,6 @@ void main() {
         expect(find.byType(CodeBlock), findsOneWidget);
         expect(web.apps, isEmpty);
 
-        // Written in full: the page takes the code's place and runs.
         await tester.pumpWidget(page(scoped(const HtmlFenceBlock(code: snake, closed: true))));
         await settle(tester);
         expect(find.byType(CodeBlock), findsNothing);
@@ -596,7 +557,6 @@ void main() {
         expect(web.apps, hasLength(1));
         expect(find.byKey(fakeWebViewKey), findsOneWidget);
 
-        // 源码 shows the code in place, and the WebView is gone at once.
         await tester.tap(find.byTooltip('源码'));
         await tester.pump();
         expect(find.byKey(fakeWebViewKey), findsNothing);
@@ -626,7 +586,6 @@ void main() {
         await settle(tester);
         expect(web.apps, isEmpty);
 
-        // A finger still on the list brings the card into view: nothing starts.
         final gesture = await tester.startGesture(const Offset(200, 600));
         for (var i = 0; i < 12; i++) {
           await gesture.moveBy(const Offset(0, -150));
@@ -635,7 +594,6 @@ void main() {
         expect(tester.getTopLeft(find.byType(DshUiAppBlock)).dy, lessThan(844));
         expect(web.apps, isEmpty);
 
-        // Let go and come to rest: now it runs.
         await gesture.up();
         await tester.pumpAndSettle(const Duration(milliseconds: 16));
         await tester.pump();
@@ -685,7 +643,6 @@ void main() {
         final origin = dshAppOrigin(snake);
         expect(await app.navigate('$origin#top'), NavigationDecision.navigate);
         expect(await app.navigate('intent://x#Intent;end'), NavigationDecision.prevent);
-        // No touch: a page navigating on a timer asks nothing.
         expect(await app.navigate('https://example.com/docs'), NavigationDecision.prevent);
         await settle(tester);
         expect(find.byType(AlertDialog), findsNothing);
@@ -702,7 +659,6 @@ void main() {
         await settle(tester);
         expect(find.byType(AlertDialog), findsNothing);
 
-        // Declined once: not asked again until the app reloads.
         await tester.tap(find.byKey(fakeWebViewKey));
         await app.navigate('https://example.com/other');
         await settle(tester);
@@ -807,7 +763,6 @@ void main() {
         expect(web.apps, hasLength(1));
         expect(find.byKey(fakeWebViewKey), findsOneWidget);
         expect(find.text('正在全屏运行', skipOffstage: false), findsOneWidget);
-        // The page offers the fix too.
         await tester.tap(find.text('1 个错误'));
         await settle(tester);
         expect(find.text('让 AI 修复'), findsOneWidget);
@@ -900,7 +855,6 @@ void main() {
         position.jumpTo(1200);
         await settle(tester);
         expect(app.quiet, [true]);
-        // Reloaded while hidden: the document itself starts quiet.
         app.finished();
         expect(app.quiet, [true, true]);
         position.jumpTo(0);
@@ -919,7 +873,6 @@ void main() {
         final app = web.apps.single..say('p', 1);
         await settle(tester);
         expect(app.quiet, isEmpty);
-        // No frame is pumped in between: in the background none would come.
         for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
           tester.binding.handleAppLifecycleStateChanged(state);
         }
@@ -942,7 +895,6 @@ void main() {
         final app = web.apps.single..say('p', 1);
         await settle(tester);
         await tester.tap(find.byTooltip('全屏'));
-        // The page takes over after the next frame; none comes in the background.
         for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
           tester.binding.handleAppLifecycleStateChanged(state);
         }
@@ -1044,7 +996,6 @@ void main() {
         await settle(tester);
         expect(web.apps, hasLength(3));
         expect(web.apps[2].html.single, contains('<p>3</p>'));
-        // The first (least recently started) made room.
         expect(find.text('点按运行'), findsOneWidget);
         expect(DshAppBudget.instance.liveCount, 2);
       });
@@ -1052,7 +1003,6 @@ void main() {
   });
 }
 
-/// A phone that answers when the test says.
 class _SlowIslands extends FakeIslandPlatform {
   final answer = Completer<IslandDevice>();
 

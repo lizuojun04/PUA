@@ -1,6 +1,3 @@
-// Fakes for the updater: HTTP routes keyed by URL, a scripted native installer,
-// fixture loading, DSHDLT01 patches.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -14,7 +11,6 @@ String fixture(String name) => File('test/update/fixtures/$name').readAsStringSy
 
 typedef Route = FutureOr<UpdateHttpResponse> Function(Uri url, Map<String, String> headers);
 
-/// Unknown URLs fail like an unreachable host.
 class FakeHttp implements UpdateHttp {
   FakeHttp([Map<String, Route>? routes]) : routes = routes ?? {};
 
@@ -41,8 +37,6 @@ UpdateHttpResponse textResponse(String body, {int status = 200, Map<String, Stri
   return UpdateHttpResponse(status: status, headers: headers, contentLength: bytes.length, body: Stream.value(bytes));
 }
 
-/// Serves [bytes] honouring `Range: bytes=N-`. [dropAfter] cuts the stream
-/// with an error after that many bytes of this response.
 Route fileRoute(List<int> bytes, {int? dropAfter, bool ranges = true, void Function(int? start)? onRequest}) {
   return (url, headers) {
     final range = RegExp(r'bytes=(\d+)-').firstMatch(headers['range'] ?? '');
@@ -69,7 +63,6 @@ Route fileRoute(List<int> bytes, {int? dropAfter, bool ranges = true, void Funct
   };
 }
 
-/// Scripted native side; records calls.
 class FakeInstaller implements UpdateInstaller {
   FakeInstaller({
     this.app = const InstalledApp(versionName: '1.0.0', versionCode: 1, abi: 'arm64', freeBytes: 8 << 30),
@@ -88,16 +81,12 @@ class FakeInstaller implements UpdateInstaller {
   InstallResult result;
   final calls = <String>[];
 
-  /// Paths handed to `install`, in order.
   final installed = <String>[];
 
-  /// When set, `install` waits for it (a system dialog that's still open).
   Completer<InstallResult>? pending;
 
-  /// When set, `inspect` waits for it (a slow APK parse).
   Completer<ApkInspection>? pendingInspect;
 
-  /// Resolves once [method] has been called [times] times in all.
   Future<void> called(String method, {int times = 1}) async {
     while (calls.where((c) => c == method).length < times) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
@@ -132,7 +121,6 @@ class FakeInstaller implements UpdateInstaller {
     return pending?.future ?? result;
   }
 
-  /// What `openWithSystemInstaller` answers.
   bool systemInstallerOpens = true;
 
   @override
@@ -145,7 +133,6 @@ class FakeInstaller implements UpdateInstaller {
 
 Uint8List _u64(int value) => (ByteData(8)..setUint64(0, value)).buffer.asUint8List();
 
-/// A DSHDLT01 patch from [base] to [target]: the header, then [ops] as they are.
 List<int> deltaPatch(List<int> base, List<int> target, List<List<int>> ops) => [
   ...ascii.encode('DSHDLT01'),
   ...sha256.convert(base).bytes,

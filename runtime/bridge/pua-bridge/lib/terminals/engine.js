@@ -4,10 +4,6 @@ import { pathToFileURL } from 'node:url';
 
 const PACKAGE = '@deepseek-ai/dsh-api-terminal-controller';
 
-// The engine publishes BrowserTerminal, TerminalRetention and shell discovery
-// only through its `./src/*` TypeScript export. Node does not strip types
-// under node_modules, so a load hook transpiles that one directory while the
-// three entry points are imported from this Host's own install.
 async function load(anchor) {
   const require = nodeModule.createRequire(anchor);
   const urls = ['terminal.ts', 'retention.ts', 'shells.ts'].map(name => pathToFileURL(require.resolve(`${PACKAGE}/src/${name}`)).href);
@@ -25,7 +21,6 @@ async function load(anchor) {
   } finally { hooks.deregister(); }
 }
 
-/** The terminal helpers of the running engine, or undefined when they cannot be loaded. */
 export async function loadTerminalEngine(anchor) {
   if (typeof anchor !== 'string' || !isAbsolute(anchor)) return;
   try {

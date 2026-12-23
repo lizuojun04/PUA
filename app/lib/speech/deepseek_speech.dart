@@ -1,12 +1,3 @@
-// DeepSeek's speech API (api-docs.deepseek.com/zh-cn/guides/tts, …/asr):
-// text to 24 kHz PCM16 mono, and a recording (WAV, ≤120 s, ≤8 MiB) to text.
-//
-// Who pays decides the way there. The signed-in DeepSeek account's token never
-// leaves the engine, so those requests go through the bridge
-// (`/pua/v1/speech`, runtime/bridge/pua-bridge/lib/speech.js), which
-// sends them with it. Without an account, the API key in 设置 goes straight to
-// api.deepseek.com from the phone. Account first: it is what 默认免配置 means.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -23,13 +14,10 @@ import '../state/settings_state.dart';
 
 part 'ohos_deepseek_speech.dart';
 
-/// PCM from DeepSeek's TTS: 24 kHz, 16-bit little-endian, mono.
 const deepSeekTtsRate = 24000;
 
-/// The voices DeepSeek offers (海星 female, the default; 暗潮 male).
 const deepSeekVoices = ['stella', 'tide'];
 
-/// The longest recording the recognizer takes, less a margin.
 const deepSeekAsrMaxSeconds = 118;
 const deepSeekAsrMaxBytes = 8 * 1024 * 1024;
 
@@ -37,32 +25,23 @@ const _api = 'https://api.deepseek.com';
 const _bridge = '/pua/v1/speech';
 
 enum DeepSeekSpeechFailure {
-  /// No account and no key: nothing to pay with.
   noCredential,
 
-  /// Signed in, but the account cannot pay for speech here: the DSH connected
-  /// to predates speech (its bridge has no speech route), or it is reached
-  /// through DSH Remote.
   accountUnusable,
 
-  /// The account was signed out or its sign-in expired.
   signIn,
 
-  /// The API key was refused.
   unauthorized,
   insufficientBalance,
   rateLimited,
 
-  /// Nothing readable, refused by moderation, or audio it can't read.
   rejected,
   tooLarge,
   busy,
   network,
 
-  /// An answer that isn't what the API promises.
   protocol,
 
-  /// A key would have gone over the network unencrypted (an http address).
   insecure,
 }
 
@@ -71,27 +50,21 @@ class DeepSeekSpeechError implements Exception {
 
   final DeepSeekSpeechFailure failure;
 
-  /// The service's own words, for the settings page; never a credential.
   final String detail;
 
   @override
   String toString() => 'DeepSeekSpeechError(${failure.name}${detail.isEmpty ? '' : ': $detail'})';
 }
 
-/// How a request is paid for: the account through the engine, or a key.
 enum DeepSeekSpeechRoute { account, apiKey, hostKey }
 
 abstract class DeepSeekSpeech {
   DeepSeekSpeechRoute get route;
 
-  /// [text] read aloud in [voice]: PCM as it is synthesized. A stream that
-  /// ends early (the service failed midway) throws [DeepSeekSpeechError].
   Stream<Uint8List> synthesize(String text, {String voice = 'stella'});
 
-  /// What was said in [wav].
   Future<String> transcribe(Uint8List wav);
 
-  /// Stops what is under way; the streams end with nothing more.
   void close();
 }
 
@@ -106,7 +79,6 @@ DeepSeekSpeechFailure _failureOf(int status, {required bool account}) => switch 
   _ => DeepSeekSpeechFailure.protocol,
 };
 
-/// The bridge's own code first (`speech/no-credential` is a 401 too), then the status.
 DeepSeekSpeechFailure _bridgeFailure(int status, List<int> body, {required bool account}) {
   try {
     final json = jsonDecode(utf8.decode(body, allowMalformed: true));
@@ -121,13 +93,10 @@ DeepSeekSpeechFailure _bridgeFailure(int status, List<int> body, {required bool 
       case 'speech/upstream-unreachable':
         return DeepSeekSpeechFailure.network;
     }
-  } on FormatException {
-    // Not the bridge's JSON (an older engine's 404 page): by status.
-  }
+  } on FormatException catch (_) {}
   return _failureOf(status, account: account);
 }
 
-// Failure diagnostics are bounded separately from the successful PCM stream.
 Future<Uint8List> _speechErrorBody(Stream<List<int>> body) async {
   const limit = 4096;
   final bytes = BytesBuilder(copy: false);
@@ -144,7 +113,6 @@ Future<Uint8List> _speechErrorBody(Stream<List<int>> body) async {
   }
 }
 
-/// The message in an error body (`{"error":{"message"}}` or plain text), short.
 String _detail(List<int> body) {
   final text = utf8.decode(body.take(400).toList(), allowMalformed: true).trim();
   try {
@@ -154,9 +122,7 @@ String _detail(List<int> body) {
       if (error['code'] == 'speech/no-credential') return 'no-credential';
       if (error['message'] is String) return error['message'] as String;
     }
-  } on FormatException {
-    // Plain text.
-  }
+  } on FormatException catch (_) {}
   return text.replaceAll('\n', ' ');
 }
 
@@ -178,8 +144,6 @@ String _ttsBody(String text, String voice) => jsonEncode({
   'filter_markdown': true,
 });
 
-/// Straight to api.deepseek.com with the key from 设置. TTS audio streams in
-/// as it is made.
 class DirectDeepSeekSpeech implements DeepSeekSpeech {
   DirectDeepSeekSpeech(this._key, {http.Client Function()? client, this.base = _api})
     : _client = (client ?? http.Client.new)();
@@ -220,7 +184,6 @@ class DirectDeepSeekSpeech implements DeepSeekSpeech {
       throw const DeepSeekSpeechError(DeepSeekSpeechFailure.busy, 'stalled');
     } on Object catch (error) {
       if (_closed) return;
-      // Cut off midway: the docs say to treat it as failed.
       throw DeepSeekSpeechError(DeepSeekSpeechFailure.busy, error.toString().split('\n').first);
     }
   }
@@ -253,9 +216,6 @@ class DirectDeepSeekSpeech implements DeepSeekSpeech {
   }
 }
 
-/// Through the engine's bridge, which pays with the signed-in account (or the
-/// host's own key). Each TTS request comes back whole, so callers keep them
-/// short (a sentence or two) and ask for the next while one plays.
 class BridgeDeepSeekSpeech implements DeepSeekSpeech {
   BridgeDeepSeekSpeech(this._connection, this.route);
 
@@ -293,7 +253,6 @@ class BridgeDeepSeekSpeech implements DeepSeekSpeech {
         _detail(response.body),
       );
     }
-    // The body is this request's own buffer: no copy.
     if (response.body.isNotEmpty) yield response.body;
   }
 
@@ -328,8 +287,6 @@ class BridgeDeepSeekSpeech implements DeepSeekSpeech {
   }
 }
 
-/// What the bridge says it can pay with, read once per engine connection
-/// (a sign-in or sign-out reads it again: [invalidateDeepSeekSpeech]).
 class _BridgeProbe {
   _BridgeProbe(this.client, this.route, this.at);
   final DshClient client;
@@ -339,7 +296,6 @@ class _BridgeProbe {
 
 _BridgeProbe? _probe;
 
-/// Forget what the bridge said (after signing in or out).
 void invalidateDeepSeekSpeech() => _probe = null;
 
 Future<DeepSeekSpeechRoute?> _bridgeRoute(DshClient client, {DshHttpAbort? abort}) async {
@@ -365,33 +321,22 @@ Future<DeepSeekSpeechRoute?> _bridgeRoute(DshClient client, {DshHttpAbort? abort
           _ => null,
         };
       }
-    } on Object {
-      // An engine without the speech routes (older bridge), or not reachable now.
-    }
+    } on Object catch (_) {}
   }
   if (abort?.isAborted == true) return null;
   _probe = _BridgeProbe(client, route, DateTime.now());
   return route;
 }
 
-/// Who pays for speech now, or null when nobody can: the signed-in account
-/// (through the engine), else the API key in 设置, else the host's own key.
 typedef DeepSeekSpeechResolver = Future<DeepSeekSpeech?> Function();
 
-/// The production resolver can retire its own credential probe. Existing
-/// callers that supply a plain resolver may still complete after a stop.
 typedef CancellableDeepSeekSpeechResolver = Future<DeepSeekSpeech?> Function({DshHttpAbort? abort});
 
-/// The account was turned away by the speech endpoints (signed out, or they
-/// take only a platform API key): from then on, while the app runs, speech
-/// goes straight to the API key in 设置.
 bool _accountRefused = false;
 
 @visibleForTesting
 void resetDeepSeekAccountRefusal() => _accountRefused = false;
 
-/// The signed-in account first; if it is turned away (401) before any audio
-/// came, the API key in 设置 for this request and every later one.
 class AccountThenKeySpeech implements DeepSeekSpeech {
   AccountThenKeySpeech(this._account, this._key);
 
@@ -405,8 +350,6 @@ class AccountThenKeySpeech implements DeepSeekSpeech {
 
   static bool _refused(DeepSeekSpeechError error) => error.failure == DeepSeekSpeechFailure.signIn;
 
-  /// The key from now on. The account is left open: other requests already on
-  /// it finish (or are refused and come here too).
   DeepSeekSpeech? _toKey() {
     _accountRefused = true;
     if (_closed) return null;
@@ -477,8 +420,6 @@ final deepSeekSpeechProvider = Provider<DeepSeekSpeechResolver>((ref) {
   };
 });
 
-/// Why [deepSeekSpeechProvider] has nothing to offer: signed in, the account
-/// cannot pay for speech here; else there is no account and no key.
 final deepSeekSpeechGapProvider = Provider<DeepSeekSpeechFailure Function()>(
   (ref) =>
       () => ref.read(accountProvider).signedIn
@@ -486,7 +427,6 @@ final deepSeekSpeechGapProvider = Provider<DeepSeekSpeechFailure Function()>(
       : DeepSeekSpeechFailure.noCredential,
 );
 
-/// Adds a WAV header to DeepSeek's PCM, for players and tools that want a file.
 Uint8List deepSeekWav(Uint8List pcm, {int rate = deepSeekTtsRate}) {
   final length = pcm.length & ~1;
   final wav = Uint8List(44 + length);

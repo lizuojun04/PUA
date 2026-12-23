@@ -1,9 +1,3 @@
-// A connector's account (飞书, Notion, a custom server's OAuth grant ...) as the
-// Host lays it out: its status, detail, failure and buttons, all in the Host's
-// own words. Shown wherever the account belongs: the connectors page, the
-// plugin's sheet, the custom server's page. Signing in works in each, and the
-// sign-in page opens in the browser only for an operation this App started.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -22,20 +16,15 @@ import '../common/list_page_row.dart';
 import '../common/status_chip.dart';
 import '../theme/theme.dart';
 
-/// Connector accounts, live; null when the Host has none to offer.
 final connectorAccountsProvider = StreamProvider.autoDispose<List<ConnectorAccount>?>((ref) {
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
   return client == null ? Stream.value(null) : client.watchConnectorAccounts();
 });
 
-/// The account DSH keeps an MCP server's OAuth grant under.
 String mcpAccountKey(String server) => 'mcp:$server';
 
 String _text(Object? json) => LocalizedText.fromJson(json)?.resolve(AppLocale.current.languageCode) ?? '';
 
-/// Operations this App started, by account key. Each one's sign-in page opens
-/// once, whichever page started it, and the watch outlives that page until
-/// the operation ends.
 final connectorAccountOpsProvider = NotifierProvider.autoDispose<ConnectorAccountOps, Map<String, String>>(
   ConnectorAccountOps.new,
 );
@@ -45,7 +34,6 @@ class ConnectorAccountOps extends Notifier<Map<String, String>> {
   final _seen = <String>{};
   KeepAliveLink? _hold;
 
-  /// Starts not answered yet: they hold the watch too.
   int _starting = 0;
 
   void _release() {
@@ -73,7 +61,6 @@ class ConnectorAccountOps extends Notifier<Map<String, String>> {
           unawaited(launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false));
         }
       } else if (account == null || account.resultId == id || _seen.contains(id)) {
-        // Ended: reported done, or no longer reported after it was.
         running.remove(key);
       }
     }
@@ -81,11 +68,9 @@ class ConnectorAccountOps extends Notifier<Map<String, String>> {
     _release();
   }
 
-  /// Starts [operation] on [account]; false (said in a notice) when refused.
   Future<bool> start(ConnectorAccount account, String operation, {ScaffoldMessengerState? messenger}) async {
     final client = ref.read(activeConnectionProvider).value?.client;
     if (client == null) return false;
-    // Watching until the operation ends, whatever page closes meanwhile.
     _hold ??= ref.keepAlive();
     _starting++;
     try {
@@ -93,7 +78,6 @@ class ConnectorAccountOps extends Notifier<Map<String, String>> {
       _starting--;
       if (ref.mounted) {
         state = {...state, account.key: id};
-        // Its sign-in page may already be in the last snapshot.
         _handOff(ref.read(connectorAccountsProvider).value);
       }
       return true;
@@ -120,9 +104,6 @@ class ConnectorAccountOps extends Notifier<Map<String, String>> {
   }
 }
 
-/// The card of the accounts [where] picks, titled [title]; nothing when there
-/// are none. [onOpen] answers an account's 「打开」 (its plugin's page); without
-/// it that button is left out.
 class ConnectorAccountSection extends ConsumerWidget {
   const ConnectorAccountSection({
     super.key,
@@ -137,17 +118,14 @@ class ConnectorAccountSection extends ConsumerWidget {
   final bool Function(ConnectorAccount account) where;
   final String? title;
 
-  /// Show each account's line on where it is shared or authorized.
   final bool hint;
   final EdgeInsetsGeometry margin;
 
-  /// Space under the card.
   final double gap;
   final void Function(ConnectorAccount account)? onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Kept alive with the section: it opens the sign-in page.
     ref.watch(connectorAccountOpsProvider);
     final accounts = [...?ref.watch(connectorAccountsProvider).value?.where(where)];
     if (accounts.isEmpty) return const SizedBox.shrink();
@@ -177,11 +155,8 @@ StatusTone connectorAccountTone(String phase) => switch (phase) {
   _ => StatusTone.idle,
 };
 
-/// The account's status in the Host's words: its tag, else its status line.
 String connectorAccountStatus(ConnectorAccount account) => _text(account.display['badge'] ?? account.display['status']);
 
-/// One account: title and status, its detail, failure and notes, and its
-/// buttons in their order (with 取消 for a sign-in this App started).
 class ConnectorAccountTile extends ConsumerWidget {
   const ConnectorAccountTile({
     super.key,
@@ -229,7 +204,6 @@ class ConnectorAccountTile extends ConsumerWidget {
           ],
         ),
       );
-      // The tile may be gone (its plugin switched off elsewhere).
       if (ok != true || !context.mounted) return;
     }
     Feel.tick();
@@ -373,11 +347,6 @@ class ConnectorAccountTile extends ConsumerWidget {
   }
 }
 
-/// After [packageName]'s plugin is switched on: its account's own prompt to
-/// connect, when the account settles disconnected. 连接 starts the account's
-/// connect operation, else [onOpen] (the plugin's page). Says nothing when the
-/// plugin has no account or it is already connected; stops waiting for one at
-/// [until] (the page that asked going away).
 Future<void> offerConnectorActivation(
   BuildContext context,
   String packageName, {
@@ -385,7 +354,6 @@ Future<void> offerConnectorActivation(
   Future<void>? until,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  // The sign-in page opens from here, even when no account is on screen.
   final ops = container.listen(connectorAccountOpsProvider, (_, _) {});
   try {
     final account = await _settled(container, packageName, until);
@@ -417,8 +385,6 @@ Future<void> offerConnectorActivation(
   }
 }
 
-/// [packageName]'s account once it is past checking; null if it doesn't show
-/// up settled in a while, or by [until].
 Future<ConnectorAccount?> _settled(ProviderContainer container, String packageName, Future<void>? until) {
   final done = Completer<ConnectorAccount?>();
   until?.whenComplete(() {

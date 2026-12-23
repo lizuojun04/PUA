@@ -1,9 +1,3 @@
-// Reads the launcher-shortcut and tile icons straight from the Android
-// resources (android/app/src/main/res), so the geometry test and the preview
-// golden check the files that ship, not a copy. Only what those files use:
-// one group (translate + scale), `M L H V C Z` absolute path commands and
-// `@color/…` fills from values[-night]/entry_colors.xml.
-
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
@@ -12,7 +6,6 @@ const resDir = 'android/app/src/main/res';
 
 String readRes(String relative) => File('$resDir/$relative').readAsStringSync();
 
-/// One `<vector>` with a single path, optionally under one transform group.
 class VectorGlyph {
   VectorGlyph({
     required this.viewport,
@@ -22,7 +15,6 @@ class VectorGlyph {
     required this.fill,
   });
 
-  /// `drawable/<name>.xml`.
   factory VectorGlyph.load(String name) {
     final xml = readRes('drawable/$name.xml');
     double attr(String name, {double or = 0}) {
@@ -46,14 +38,10 @@ class VectorGlyph {
   final double scale;
   final String pathData;
 
-  /// `#AARRGGBB` or `@color/name`.
   final String fill;
 
-  /// Every point of the outline (end and control points) in viewport units.
   List<Offset> get points => [for (final p in parseSvgPoints(pathData)) p * scale + translate];
 
-  /// The outline's box in viewport units (control points included: a
-  /// slight over-estimate, never an under-estimate).
   Rect get bounds {
     final ps = points;
     var r = Rect.fromPoints(ps.first, ps.first);
@@ -63,7 +51,6 @@ class VectorGlyph {
     return r;
   }
 
-  /// The 24-unit Material box after the group transform.
   Rect get iconBox => translate & Size(24 * scale, 24 * scale);
 
   Path toPath() {
@@ -74,7 +61,6 @@ class VectorGlyph {
   Color fillColor({required bool dark}) => resolveColor(fill, dark: dark);
 }
 
-/// `@color/name` from values[-night]/entry_colors.xml, or a literal.
 Color resolveColor(String value, {required bool dark}) {
   if (value.startsWith('#')) return _hex(value);
   final name = value.replaceFirst('@color/', '');
@@ -112,7 +98,6 @@ Iterable<(String, List<double>)> _commands(String d) sync* {
   if (cmd != null) yield (cmd, args);
 }
 
-/// The outline's points: absolute commands only (what the resources use).
 List<Offset> parseSvgPoints(String d) {
   final out = <Offset>[];
   var cur = Offset.zero;
@@ -196,14 +181,12 @@ Path parseSvgPath(String d) {
   return path;
 }
 
-/// A column-major 4×4 for `Path.transform`: scale about the origin, then
-/// translate (VectorDrawable's group order with pivot 0).
 class Matrix4Ish {
   Matrix4Ish.scaleThenTranslate(double s, Offset t)
     : storage = Float64List.fromList([
-        s, 0, 0, 0, //
-        0, s, 0, 0, //
-        0, 0, 1, 0, //
+        s, 0, 0, 0,
+        0, s, 0, 0,
+        0, 0, 1, 0,
         t.dx, t.dy, 0, 1,
       ]);
 

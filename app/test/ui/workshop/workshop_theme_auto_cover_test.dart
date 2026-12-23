@@ -38,7 +38,6 @@ void main() {
     expect(preview.source, 'theme-preview');
     expect((preview.width, preview.height), (workshopPreviewSide, workshopPreviewSide));
     expect(preview.size, lessThanOrEqualTo(workshopPreviewBytes));
-    // Inside the user bubble but clear of its text.
     expect(await _pixelAt(png, 270, 194), 0xD22740FF);
   });
 
@@ -68,8 +67,6 @@ void main() {
 
     final localPng = await workshopGenerateThemeCover(library: local, localId: installed.id);
     final stagedPng = await workshopGenerateThemeCover(library: staged, localId: stagedInstall.id);
-    // An uncovered part of the square, a quarter of the way down. Stretching
-    // the portrait instead of cropping would leave both covers red here.
     expect(await _pixelAt(localPng, 8, 128), 0xD22740FF);
     expect(await _pixelAt(stagedPng, 8, 128), 0x2F52D2FF);
     expect((await local.load(installed.id)).surfaces.backdropAlign, ThemeBackdropAlign.top);

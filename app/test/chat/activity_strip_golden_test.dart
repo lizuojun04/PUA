@@ -1,10 +1,3 @@
-// The activity pill above the composer (light + dark): every state it can be
-// in, the four whale-tail speed levels, and its behaviour (long-press stats,
-// copy rotation, level changes waiting for the loop, reduced motion, the
-// compaction state coming from the run pulse).
-// Regenerate with
-// `flutter test --update-goldens test/chat/activity_strip_golden_test.dart`.
-
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/run_pulse.dart';
 import 'package:dsh_app/ui/chat/activity_copy.dart';
@@ -20,10 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/harness.dart';
 import 'support/run_info_fixture.dart';
 
-/// Tue 2026-10-20 15:00: no holiday, not a weekend, not night.
 final now = DateTime(2026, 10, 20, 15);
 
-/// A turn started 47 s ago whose seed does not draw the rare egg.
 final turnStart = () {
   var t = now.subtract(const Duration(seconds: 47));
   while (rareTurn(t)) {
@@ -121,7 +112,6 @@ void main() {
       expect(find.text('跑'), findsOneWidget);
       expect(find.text('flutter test test/auth'), findsOneWidget);
       expect(find.text('进度 3/5'), findsOneWidget);
-      // The clock is the turn's, not the step's.
       expect(find.text('0:47'), findsNWidgets(2));
       expect(find.text('修复登录按钮的重复提交'), findsOneWidget);
       for (final strip in tester.widgetList<ActivityStrip>(find.byType(ActivityStrip))) {
@@ -155,8 +145,6 @@ void main() {
     });
 
     testWidgets('on screen, the next window never repeats the line before (ADJ-COPY)', (tester) async {
-      // A retry that starts with its turn (seed 0) used to show the same line
-      // at 16 s and 20 s.
       final a = RunActivity(kind: ActivityKind.retry, title: '重试中', since: now, turnStart: now);
       runClock = () => now.add(const Duration(seconds: 12));
       await pumpSheet(tester, [ActivityStrip(activity: a, speedLevel: 2)]);
@@ -213,7 +201,6 @@ void main() {
       ]);
       WhaleTailState whale() => tester.state(find.byType(WhaleTail));
 
-      // No tokens (a long tool call): a slow swim, not a still frame.
       final start = whale().frame;
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -222,7 +209,6 @@ void main() {
       expect(whale().frame, isNot(start), reason: 'still swimming');
       expect(whale().rate, moreOrLessEquals(0.5, epsilon: 0.01));
 
-      // Faster: the speed eases up instead of jumping.
       set(() => level = 2);
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump(const Duration(milliseconds: 16));
@@ -232,12 +218,10 @@ void main() {
       }
       expect(whale().rate, moreOrLessEquals(1, epsilon: 0.01));
 
-      // Another form at once, cross-faded with the old one.
       set(() => level = 4);
       await tester.pump(const Duration(milliseconds: 16));
       expect(whale().shownForm, 4);
 
-      // Waiting for the person: the slowest swim, still moving.
       set(() => level = 0);
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 100));

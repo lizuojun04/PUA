@@ -23,8 +23,6 @@ function voiceStopBuilder(params: VoiceStopParams) {
   .onDetach((): void => params.lost())
 }
 
-// The only UI boundary of the plugin's stop control, which Linux tests replace: they
-// can't show that a device drew it. Resolves with how to take it down again.
 export async function mountVoiceStop(context: common.UIAbilityContext, stop: () => void,
   lost: () => void): Promise<() => void> {
   const ui = (await window.getLastWindow(context)).getUIContext();

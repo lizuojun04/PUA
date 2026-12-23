@@ -1,8 +1,3 @@
-// 导出会话日志 (`/export`): the exporter fetches the Host's ZIP into the cache
-// and hands it to the share sheet or Downloads; the page offers both, or says
-// why this connection can't. Regenerate the goldens with
-// `flutter test --update-goldens test/features/session_export_test.dart`.
-
 import 'dart:io';
 
 import 'package:dsh_app/state/android_features.dart';
@@ -72,8 +67,6 @@ class _Recording extends SessionLogExporter {
   }
 }
 
-/// The test binding answers every HttpClient request with 400; these tests
-/// talk to a real local server.
 class _RealHttp extends HttpOverrides {}
 
 Future<T> _withRealHttp<T>(Future<T> Function() body) => HttpOverrides.runWithHttpOverrides(body, _RealHttp());

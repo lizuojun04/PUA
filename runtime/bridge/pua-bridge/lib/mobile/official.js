@@ -1,5 +1,3 @@
-// Official plugins keep their transport, credentials and vendor executable in
-// the app service. Agents only see the MCP proxy.
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -28,8 +26,6 @@ function allowed(id, args) {
   if (!Array.isArray(args) || !args.every(arg => typeof arg === 'string')) return false;
   if (args.length === 1 && args[0] === '--help') return true;
   if (!groups.get(id).split(' ').includes(args[0])) return false;
-  // Keep the plugin's own account, transport and executable. In particular
-  // vendor CLIs support @file expansion and profile changes even after a verb.
   const local = /^\+?(upload|download|export|import|auth|config|login|logout)$/i;
   const override = /^(?:file|path|profile|account|token|secret|password|as|domain|host|endpoint|proxy|debug|verbose|output-dir|base-url|config)$/i;
   return !args.some(arg => {
@@ -40,8 +36,6 @@ function allowed(id, args) {
   });
 }
 
-// These checks match the status commands in the pinned official plugins.
-// Use stable vendor IDs where available, never the access or refresh token.
 async function identity(id, runtime, signal) {
   const args = { feishu: ['status', '--verify', '--json'], dingtalk: ['status', '--format', 'json'],
     wecom: ['show'], 'tencent-meeting': ['status'] }[id];
@@ -108,7 +102,7 @@ export function officialConnectors(ctx, registry) {
           const version = await revision(id, link, AbortSignal.timeout(12000));
           if (lookup(id) === link && (!signedIn || link.snapshot().account === signedIn)) return { name: 'official_' + id, source: 'official', dsh: false,
             revision: version, available: true, settings: { id, version } };
-        } catch { /* An unverified CLI account cannot be shared. */ }
+        } catch {  }
       }));
       return rows.filter(Boolean);
     },
@@ -120,7 +114,6 @@ export function officialConnectors(ctx, registry) {
       if (cli && registry[Symbol.for('pua.official.cli')]?.get(key(id))?.snapshot().account.state === 'unchecked') {
         account?.refresh();
       }
-      // A cold start may have published the web endpoint before OAuth finished.
       let link = lookup(id);
       while (!link && (account?.entry().operation || ['checking','connecting'].includes(account?.entry().display.phase))) {
         await sleep(100, undefined, { signal });

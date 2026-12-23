@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-// Only the transport is controlled. Logical end and loss pass through the real
-// mux before reaching watchWorkspace, as they do when a Host service unloads.
 class _Carrier extends DshCarrier {
   final links = <_Link>[];
   var closed = false;

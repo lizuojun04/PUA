@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStreamStager } from '../../src/stream-staging.js';
 
-// Only this subprocess receives RLIMIT_FSIZE; the parent and host are unaffected.
 process.on('SIGXFSZ', () => {});
 const bytes = Buffer.alloc(Number(process.argv[2]), 65);
 const directory = await mkdtemp(join(tmpdir(), 'media-staging-storage-'));

@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# The loader the iOS runtime carries, as the specializer makes it from the shared one, run in
-# Node against an app-shaped Frameworks folder with only process.dlopen stood in for. A phone
-# found that a loader and an app that disagree about where the addons are means an engine that
-# won't start, and nothing else catches that before a phone does.
 import importlib.util
 import json
 import os

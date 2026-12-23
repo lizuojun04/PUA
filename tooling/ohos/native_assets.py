@@ -14,7 +14,6 @@ import sys
 
 ASSETS = 'native_assets/libs/arm64-v8a'
 MANIFEST = 'flutter_assets/NativeAssetsManifest.json'
-# AOT asset file -> what builds its OH replacement.
 REBUILT = {'libsqlite3.so': 'runtime/ohos/native/build-sqlite.py'}
 
 
@@ -35,7 +34,6 @@ def plan(aot, native):
                             "the AOT's own copy is the hook's glibc binary and never goes into a HAP")
         else:
             sources[name] = native / name
-    # A bundled ("absolute") asset the Dart side dlopens by name has to be among them.
     manifest = aot / MANIFEST
     if manifest.is_file():
         mapping = json.loads(manifest.read_text()).get('native-assets', {}).get('ohos_arm64', {})

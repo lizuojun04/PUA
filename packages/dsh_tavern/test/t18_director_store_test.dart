@@ -5,8 +5,6 @@ import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Real SQLite files and production queries. Reads neither generate nor repair
-// content; publication order must not inherit wall-clock ordering.
 void main() {
   test('kind queries use insertion order through clock rollback and more than fifty interleaved state runs', () async {
     final h = await _open();

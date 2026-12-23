@@ -1,7 +1,3 @@
-// Product names for DSH settings namespaces (the Loader entry ids
-// `settings/describe` reports), for the share checklist and the import diff.
-// Unknown namespaces show their id.
-
 import '../l10n/l10n.dart';
 
 Map<String, String> get _labels => {
@@ -32,8 +28,6 @@ Map<String, String> get _labels => {
   'speech-to-text': appL10n.pluginsNamespaceVoiceInput,
 };
 
-/// 「子代理」 for `subagent`; the id itself when unknown.
 String namespaceLabel(String ns) => _labels[ns] ?? ns;
 
-/// Whether [ns] has a product name (unknown ones are drawn in mono).
 bool hasNamespaceLabel(String ns) => _labels.containsKey(ns);

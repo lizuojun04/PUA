@@ -1,8 +1,3 @@
-// A conversation file opened with pua (「打开方式」, system share, a
-// pua:// link) goes to its replay; anything else still to the importer.
-//
-//   flutter test test/replay/open_conversation_test.dart
-
 import 'dart:io';
 
 import 'package:dsh_app/state/settings_state.dart';

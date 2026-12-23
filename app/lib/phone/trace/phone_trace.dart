@@ -3,8 +3,6 @@ import 'dart:convert';
 import '../operator/phone_operator_receipts.dart';
 import '../operator/phone_operator_request_log.dart';
 
-/// A native task uses one Android elapsedRealtime clock, including device sleep.
-/// Identifiers used to join engine records never enter the exported report.
 class PhoneTraceEntry {
   const PhoneTraceEntry({
     required this.traceId,
@@ -91,8 +89,6 @@ class PhoneTrace {
   final List<PhoneTraceCall> calls;
   final List<({int start, int end})> userWaits;
 
-  /// The engine mints an incarnation UUID followed by its durable turn number.
-  /// Companion and legacy callers have no proven durable-turn association.
   int? get engineTurn {
     final match = RegExp(r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}:([0-9]+)$').firstMatch(runId ?? '');
     return match == null ? null : int.tryParse(match[1]!);
@@ -213,7 +209,6 @@ class PhoneTraceStep {
   final int? actMs;
   final int? waitMs;
   final String? waitedFor;
-  // Older records have no completion or count evidence.
   final bool? completed;
   final int? waitEventCount;
   final int? treeNodeVisits;
@@ -230,9 +225,6 @@ class PhoneTraceStep {
   };
 }
 
-/// Reported usage for one settled engine attempt, not one physical request.
-/// Preflight may send nothing; an adapter may retry internally. Its durable
-/// interval also includes engine work, not just model time.
 class PhoneEngineAttempt {
   const PhoneEngineAttempt({
     required this.step,
@@ -272,8 +264,6 @@ class PhoneTraceSummary {
   final PhoneTrace trace;
   final List<PhoneOperatorRequestReceipt> _operatorReceipts;
 
-  /// Null until the exact full engine turn is known. Even a complete turn does
-  /// not establish physical request coverage or complete provider token totals.
   final List<PhoneEngineAttempt>? engineAttempts;
 
   Map<String, Object?> toJson() {
@@ -324,8 +314,6 @@ class PhoneTraceSummary {
       'elapsed_scope': 'native_task',
       'model_scope': attempts == null ? 'unknown' : 'engine_turn',
       'metrics': {
-        // Durable assistant records do not count physical dispatches. A missing
-        // retry receipt may also hide usage, so no complete totals are inferred.
         'model_calls': null,
         'input_tokens': null,
         'output_tokens': null,
@@ -343,17 +331,14 @@ class PhoneTraceSummary {
       'calls': [
         for (final (index, call) in trace.calls.indexed) call.toJson(index, completeWaits: !entry.waitsTruncated),
       ],
-      // Observations have distinct scopes; neither list proves complete task coverage.
       'model_requests': [
         for (final (index, attempt) in (attempts ?? <PhoneEngineAttempt>[]).indexed) attempt.toJson(index),
         for (final (index, receipt) in _operatorReceipts.indexed)
           {
             'index': (attempts?.length ?? 0) + index,
             'observation': 'operator_request',
-            // Native invocation UUID plus its request ordinal; contains no application text.
             'request_id': receipt.requestId,
             'duration_ms': (receipt.endedAt - receipt.startedAt).inMilliseconds,
-            // Stream consumption can wait for a native step. This is not pure provider latency.
             'duration_scope': 'request_stream_including_consumer_wait',
             'outcome': receipt.outcome.name,
             'usage_scope': 'provider_reported',

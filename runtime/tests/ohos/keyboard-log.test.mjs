@@ -1,4 +1,3 @@
-// Actual product ETS after TypeScript erasure; the window and hilog are test doubles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

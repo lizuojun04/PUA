@@ -2,9 +2,6 @@ import Foundation
 import XCTest
 @testable import Runner
 
-/// Exercises the production result-envelope helper with complete synthetic
-/// strings and Data. The bytes need not be a valid JPEG: this suite verifies the
-/// transport envelope, not image decoding. It performs no HTTP request or action.
 final class IOSPhoneResultEnvelopeTests: XCTestCase {
   private static let textLimit = 512 * 1024
   private static let imageLimit = 880 * 1024
@@ -49,7 +46,6 @@ final class IOSPhoneResultEnvelopeTests: XCTestCase {
     let encoded = try XCTUnwrap(envelope["image"] as? String, file: file, line: line)
     let decoded = try XCTUnwrap(Data(base64Encoded: encoded), file: file, line: line)
     XCTAssertEqual(decoded.count, original.count, file: file, line: line)
-    // Compare every byte without making a failed assertion print a large body.
     XCTAssertTrue(decoded == original, "the image must remain complete", file: file, line: line)
     XCTAssertTrue(encoded == original.base64EncodedString(),
       "the original Data must be encoded without truncation", file: file, line: line)
@@ -166,8 +162,6 @@ final class IOSPhoneResultEnvelopeTests: XCTestCase {
     XCTAssertEqual(text.utf8.count, Self.textLimit)
     XCTAssertEqual(image.count, Self.imageLimit)
     XCTAssertLessThanOrEqual(image.base64EncodedString().utf8.count, Self.base64Limit)
-    // JSON backslash escaping, base64, and both owner fields are counted by the
-    // same Foundation serializer used for the actual HTTP request body.
     XCTAssertGreaterThan(try serialized(rawEnvelope(text, image: image)).count, Self.bodyLimit)
     try assertSmallFailure(values(text, image: image), forbiddenMarker: Self.rejectedMarker)
   }
@@ -180,9 +174,6 @@ final class IOSPhoneResultEnvelopeTests: XCTestCase {
       XCTFail("the exact-boundary fixture needs room for its text")
       return
     }
-    // Every literal backslash occupies two bytes inside its JSON string. An
-    // optional ASCII byte supplies an odd remainder. Ownership and image JSON
-    // overhead come from serializing this exact fixture, not a hand estimate.
     let text = String(repeating: "\\", count: wireBytesForText / 2)
       + String(repeating: "a", count: wireBytesForText % 2)
     XCTAssertLessThan(text.utf8.count, Self.textLimit)

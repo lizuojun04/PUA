@@ -23,7 +23,6 @@ Widget _app(Widget home) => testApp(
   ],
 );
 
-/// Nothing to read back: no host or app folder here.
 class _NoBackfill extends TalkBackfill {
   _NoBackfill(super.ref);
 
@@ -39,8 +38,6 @@ class _Stars extends GithubStars {
   Future<void> refresh() async {}
 }
 
-/// The streak, this month and in all, as the sheet shows them (not the
-/// year's turns under the month).
 List<int> _counts(WidgetTester tester) => [
   for (final number in find.byType(SlidingNumber).evaluate())
     if (number.findAncestorWidgetOfExactType<TalkHeatmap>() == null) (number.widget as SlidingNumber).value,
@@ -56,7 +53,6 @@ void main() {
     await tester.runAsync(pumpEventQueue);
     await tester.pump();
     await tester.pump();
-    // Yesterday's counts while the sheet rises.
     expect(_counts(tester), [2, 2, 2]);
     expect(find.text('连续 3 天，鲸鱼记住你了'), findsNothing);
 
@@ -81,7 +77,6 @@ void main() {
     await tester.runAsync(pumpEventQueue);
     await tester.pumpAndSettle();
     expect(_counts(tester), [2, 2, 2]);
-    // No line for a second day.
     expect(find.byType(DecoratedBox).evaluate().where((e) => (e.widget as DecoratedBox).decoration is BoxDecoration && ((e.widget as DecoratedBox).decoration as BoxDecoration).borderRadius == BorderRadius.circular(999)), isEmpty);
   });
 

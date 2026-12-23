@@ -109,8 +109,6 @@ class ActualSourceNotices(unittest.TestCase):
             self.assertEqual(report['originalLicenseFilesPreserved'], 94)
 
     def test_verifier_rejects_removal_of_the_known_embedded_component(self):
-        # 首版仅遍历 LICENSE/NOTICE 文件名，删除整个已识别嵌入条目亦可退出0；
-        # 这里真实复制自己的小登记树、移除三项及其引用，保留锁定依赖只读。
         with tempfile.TemporaryDirectory(prefix='dsh-notice-regression-') as tmp:
             root = pathlib.Path(tmp) / 'tree'
             shutil.copytree(self.here, root / 'runtime/ohos/licenses')

@@ -1,4 +1,3 @@
-// 16 kHz、单声道、PCM16LE；不依赖文件、原生音频对象或 HMS。
 import { VoiceFailure } from './VoiceTypes';
 
 export class VoicePcm {
@@ -21,11 +20,9 @@ export class VoicePcm {
     if (this.discarded || this.full) return;
     if (buffer.byteLength % 2 !== 0) throw new VoiceFailure('audio', '录音数据格式不完整。', 100);
     const size = Math.min(buffer.byteLength, this.bytes.length - this.used);
-    // AudioCapturer may reuse its buffer immediately after readData returns.
     this.bytes.set(new Uint8Array(buffer, 0, size), this.used); this.used += size;
     if (size === 0) return;
     const samples = new DataView(buffer, 0, size);
-    // Bound metering work even if a platform callback supplies an unusually large chunk.
     const stride = Math.max(1, Math.ceil(size / 2 / 1024));
     let power = 0; let count = 0;
     for (let i = 0; i < size / 2; i += stride) {

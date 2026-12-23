@@ -1,4 +1,3 @@
-// Actual source/Domain/JSON/anchored FS/loopback; model output is a labelled controlled peer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,writeFile,readdir,rename,unlink,utimes} from 'node:fs/promises';

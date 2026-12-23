@@ -41,7 +41,6 @@ class RuntimeResetSkillJournalTest {
                 throw PublishedResetInterrupted()
             }
         }
-        // Exercise retireRuntime itself, stopping immediately after its real publication rename.
         assertThrows(PublishedResetInterrupted::class.java) {
             retireRuntime(interruptedBase, retired, keep, emptyList(), sync = {})
         }
@@ -50,7 +49,6 @@ class RuntimeResetSkillJournalTest {
         assertEquals("", File(retired, "reset.keep").readText())
         assertPreserved()
 
-        // The next installation consumes the published choice before restoring a fresh rootfs.
         settleReset(base, retired, keep, sync = {})
         assertFalse(retired.exists())
         assertFalse(keep.exists())
@@ -72,7 +70,6 @@ class RuntimeResetSkillJournalTest {
         assertFalse(File(base, "reset.keep").exists())
         assertPreserved()
 
-        // This reset never published a choice; installation can still restore the earlier keep.
         settleReset(base, retired, keep, sync = {})
         val rootfs = File(base, "rootfs").apply { mkdirs() }
         restoreKept(keep, rootfs)

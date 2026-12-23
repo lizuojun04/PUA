@@ -1,4 +1,3 @@
-/* Actual CPU/CLINT source; the monotonic clock is the existing explicit fixture. */
 #define main original_clock_regression_main
 #include "clock-cpu.c"
 #undef main
@@ -16,7 +15,7 @@ int main(int argc,char **argv) {
     unsigned failed=0;
     for(unsigned xlen=32;xlen<=64;xlen+=32)for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);i++){
         RISCVMachine*m=machine(xlen);m->timecmp=cases[i].compare;
-        const uint32_t code[]={0x08000093,0x3040a073,0x10500073}; /* enable MTIE, actual WFI */
+        const uint32_t code[]={0x08000093,0x3040a073,0x10500073};
         uint64_t now=cases[i].now;set_ticks(&now,1);
         int asleep=execute(m,code,sizeof(code)/4);
         unsigned before=riscv_cpu_get_mip(m->cpu_state)&MIP_MTIP;

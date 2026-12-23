@@ -1,5 +1,3 @@
-/* Fixed-grant synchronous TinyEMU FSDevice adapter. MIT, project contribution.
- * Requires the guarded decoder; never use with unbounded upstream dispatch. */
 #include <errno.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -15,7 +13,7 @@ static int error(void){int e=dsh_workspace_errno();return -(e?e:P9_EPERM);}
 static int identity(void* fid,FSQID* qid){struct DshWorkspaceStat st;if(dsh_workspace_fid_stat(fid,&st))return error();qid->type=st.type==2?P9_QTDIR:P9_QTFILE;qid->version=0;qid->path=st.ino;return 0;}
 static FSFile* file_new(GrantFs* fs,void* fid){if(!fid)return NULL;if(fs->files>=1024){dsh_workspace_fid_clunk(fid);return NULL;}FSFile*f=calloc(1,sizeof(*f));if(!f){dsh_workspace_fid_clunk(fid);return NULL;}f->owner=fs;f->fid=fid;fs->files++;return f;}
 static void file_delete(FSDevice* common,FSFile*f){GrantFs*fs=(GrantFs*)common;dsh_workspace_fid_clunk(f->fid);fs->files--;free(f);}
-static void file_close(FSDevice* common,FSFile*f){(void)common;(void)f;/* clunk owns final release; no early release of opened IO */}
+static void file_close(FSDevice* common,FSFile*f){(void)common;(void)f; }
 static int attach(FSDevice* common,FSFile**out,FSQID*q,uint32_t uid,const char* uname,const char* aname){GrantFs*fs=(GrantFs*)common;(void)uid;(void)uname;if(aname[0])return -P9_EPERM;FSFile*f=file_new(fs,dsh_workspace_fid_clone(fs->root));if(!f)return -P9_EIO;int e=identity(f->fid,q);if(e){file_delete(common,f);return e;}*out=f;return 0;}
 static int walk(FSDevice* common,FSFile**out,FSQID*q,FSFile*from,int count,char**names){GrantFs*fs=(GrantFs*)common;if(from->owner!=fs||count<0||count>16||from->opened)return -P9_EINVAL;void* fid=dsh_workspace_fid_clone(from->fid);if(!fid)return error();int i=0,e=0;for(;i<count;i++){void*next=dsh_workspace_fid_walk(fid,names[i]);if(!next){e=error();break;}dsh_workspace_fid_clunk(fid);fid=next;e=identity(fid,&q[i]);if(e)break;}if(e&&i==0){dsh_workspace_fid_clunk(fid);return e;}FSFile*f=file_new(fs,fid);if(!f)return -P9_EIO;*out=f;return i;}
 static int open_file(FSDevice* common,FSQID*q,FSFile*f,uint32_t flags,FSOpenCompletionFunc*cb,void*opaque){(void)common;(void)cb;(void)opaque;const uint32_t allowed=3|P9_O_TRUNC|P9_O_LARGEFILE|P9_O_DIRECTORY|P9_O_NOFOLLOW|P9_O_CLOEXEC|P9_O_NONBLOCK|P9_O_NOCTTY;if(flags&~allowed||(flags&3)==3||f->opened)return -P9_EINVAL;struct DshWorkspaceStat st;if(dsh_workspace_fid_stat(f->fid,&st))return error();if((flags&P9_O_DIRECTORY)&&st.type!=2)return -P9_ENOTDIR;if(st.type==2){if((flags&3)||(flags&P9_O_TRUNC))return -P9_EPERM;f->directory=1;}else if(dsh_workspace_fid_open(f->fid,(flags&3)!=0,(flags&P9_O_TRUNC)!=0))return error();f->write_only=(flags&3)==1;f->can_write=(flags&3)!=0;f->opened=1;return identity(f->fid,q);}
@@ -26,8 +24,6 @@ static int write_file(FSDevice*c,FSFile*f,uint64_t o,const uint8_t*b,int n){(voi
 static int mkdir_file(FSDevice*c,FSQID*q,FSFile*f,const char*n,uint32_t mode,uint32_t gid){(void)c;(void)mode;(void)gid;if(dsh_workspace_fid_mkdir(f->fid,n))return error();void* child=dsh_workspace_fid_walk(f->fid,n);if(!child)return error();int e=identity(child,q);dsh_workspace_fid_clunk(child);return e;}
 static int rename_file(FSDevice*c,FSFile*f,const char*n,FSFile*to,const char*nn){(void)c;return dsh_workspace_fid_rename(f->fid,n,to->fid,nn)?error():0;}
 static int unlink_file(FSDevice*c,FSFile*f,const char*n){(void)c;void*child=dsh_workspace_fid_walk(f->fid,n);if(!child)return error();struct DshWorkspaceStat st;int e=dsh_workspace_fid_stat(child,&st);dsh_workspace_fid_clunk(child);if(e)return error();return dsh_workspace_fid_remove(f->fid,n,st.type==2)?error():0;}
-// Cookie is a bounded immutable per-call index. Concurrent directory mutation
-// may change enumeration as with ordinary readdir; no authority derives from it.
 struct Listing{FSFile*f;uint8_t*buf;int size,pos,full;uint64_t skip,index;};
 static int entry(const char*name,size_t len,void*opaque){struct Listing*l=opaque;uint64_t index=l->index++;if(index<l->skip)return 0;if(l->full)return 0;if(l->pos+24+(int)len>l->size){l->full=1;return 0;}void*child=dsh_workspace_fid_walk(l->f->fid,name);if(!child)return 0;struct DshWorkspaceStat st;int e=dsh_workspace_fid_stat(child,&st);dsh_workspace_fid_clunk(child);if(e)return -1;uint8_t*b=l->buf+l->pos;b[0]=st.type==2?P9_QTDIR:P9_QTFILE;put_le32(b+1,0);put_le64(b+5,st.ino);put_le64(b+13,index+1);b[21]=st.mode>>12;put_le16(b+22,len);memcpy(b+24,name,len);l->pos+=24+len;return 0;}
 static int readdir_file(FSDevice*c,FSFile*f,uint64_t offset,uint8_t*b,int n){(void)c;if(!f->opened||!f->directory||offset>10000||n<0)return -P9_EINVAL;struct Listing l={f,b,n,0,0,offset,0};return dsh_workspace_fid_list(f->fid,entry,&l)?error():l.pos;}

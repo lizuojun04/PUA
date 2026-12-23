@@ -29,16 +29,13 @@ class BuildApkRuntimeTest(unittest.TestCase):
         for name in ("build-apk.sh", "build_number.py", "check_runtime_bundle.py"):
             shutil.copy2(ROOT / "tooling" / name, self.root / "tooling" / name)
         (self.root / "app/pubspec.yaml").write_text("version: 1.0.0+1\n")
-        # Stand-in for runtime/tawcroot/build.py: TAWCROOT_EXIT decides whether it "builds".
         tawcroot = self.root / "runtime/tawcroot"
         tawcroot.mkdir(parents=True)
         (tawcroot / "build.py").write_text("import os, sys\nsys.exit(int(os.environ.get('TAWCROOT_EXIT', '0')))\n")
-        # Stand-in for tooling/check_apk_jni.py: notes each APK; JNI_CHECK_EXIT decides whether it passes.
         self.jni_file = self.root / "jni-checks.txt"
         (self.root / "tooling/check_apk_jni.py").write_text(
             "import os, sys\nopen(os.environ['RUNTIME_GATE_TEST_JNI'], 'a').write(sys.argv[1] + '\\n')\n"
             "sys.exit(int(os.environ.get('JNI_CHECK_EXIT', '0')))\n")
-        # Stand-in for tooling/companion_pack.py: notes each call; the pack is a placeholder file.
         self.pack_file = self.root / "pack-calls.txt"
         (self.root / "tooling/companion_pack.py").write_text(
             "import os, sys\nopen(os.environ['RUNTIME_GATE_TEST_PACK'], 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
@@ -94,8 +91,6 @@ apk.write_bytes(b'fake APK: shell flow only')
         gradlew.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNTIME_GATE_TEST_STOP_LOG"\n')
         gradlew.chmod(0o755)
         self.env["RUNTIME_GATE_TEST_STOP_LOG"] = str(stop_log)
-        # Use the actual name predicate, but forward only our own peer's PID.
-        # No unrelated workspace process can reach the shipped shell's kill.
         real_pgrep = shutil.which("pgrep")
         self.assertIsNotNone(real_pgrep)
         pgrep = self.root / "bin/pgrep"
@@ -109,8 +104,6 @@ apk.write_bytes(b'fake APK: shell flow only')
                 with self.subTest(flutter_exit=flutter_exit, keep_daemon=keep_daemon):
                     stop_log.unlink(missing_ok=True)
                     self.env["RUNTIME_GATE_TEST_FLUTTER_EXIT"] = str(flutter_exit)
-                    # A stand-in for another version/home: Gradle's scoped stop
-                    # leaves it alone; a global name-based SIGTERM reaches it.
                     peer = subprocess.Popen(["bash", "-c",
                                              "exec -a org.gradle.launcher.daemon.bootstrap.GradleDaemon sleep 30"])
                     self.env["RUNTIME_GATE_TEST_PEER_PID"] = str(peer.pid)
@@ -270,8 +263,6 @@ apk.write_bytes(b'fake APK: shell flow only')
         args = self.calls()[0]
         self.assertEqual(args[args.index("--build-number") + 1], "10251234")
         self.assertIn("--dart-define=DSH_APP_VERSION=1.0.0+10251234", args)
-        # The existing fake aapt2 returns integer metadata 10251234; the actual
-        # shell has completed its readback check, without running Flutter/Gradle.
 
     def test_placeholder_build_number_is_rejected_before_flutter(self):
         for value in ("1", "0001"):

@@ -6,7 +6,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Core/Gate/Tasks; inspect the fact delivered to the native driver, not a parallel policy. */
 class PhoneSearchSubmitConsentTest {
     private val tasks = PhoneTasks()
     private var policies = PhonePolicies()

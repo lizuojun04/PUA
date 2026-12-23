@@ -1,11 +1,3 @@
-// The share card's symmetry, measured: the same inset on the left, the right
-// and below the QR code, the app's tile on its centre, and the brand block
-// alone as far from the rule (or panel) as from the edge when a link is too
-// long to scan; on the field templates the panel's margin repeated
-// on every side and between the panel and the brand line; the meta capsules
-// with equal room either side of their text; the galleries' even gaps and
-// edges on the column; and the card unchanged by the phone's text size.
-
 import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/ui/share/qr_code.dart';
 import 'package:dsh_app/ui/share/share_card.dart';
@@ -141,7 +133,6 @@ void main() {
 
   test('a card draws a code up to version 6, and none past it', () {
     String link(int bytes) => 'https://go.dshtui.com/share/#p=${'A' * (bytes - 31)}';
-    // Version 6 is the finest that read in every halved export; 7 is under the line.
     expect(ShareCard.qrSize / (4 * 6 + 17 + 6), greaterThanOrEqualTo(ShareCard.qrMinModule));
     expect(ShareCard.qrSize / (4 * 7 + 17 + 6), lessThan(ShareCard.qrMinModule));
     for (final (text, version, ecc, logo) in [
@@ -243,7 +234,6 @@ void main() {
     const g = ShareGalleryLayout.gap;
     final left = card.left + ShareCard.inset, right = card.right - ShareCard.inset;
 
-    // The prompt's two: equal squares, 4 apart, ending where the bubble ends.
     final q = cells(0);
     final bubble = _rect(tester, 'share-bubble');
     expect(q[0].size, q[1].size);
@@ -253,7 +243,6 @@ void main() {
     expect(q[1].right - q[0].left, closeTo(ShareGalleryLayout.questionWidth, _eps));
     expect(bubble.top - q[0].bottom, closeTo(8, _eps));
 
-    // Three: one tall on the left, two stacked; the frame spans the column.
     final three = cells(1);
     expect(three[0].left, closeTo(left, _eps));
     expect(three[1].right, closeTo(right, _eps));
@@ -263,7 +252,6 @@ void main() {
     expect(three[0].bottom, closeTo(three[2].bottom, _eps));
     expect(three[0].width, closeTo(three[1].width, _eps));
 
-    // Six: a 2 × 2 grid, 4 apart both ways, 「+2」 on the fourth.
     final grid = cells(2);
     expect(grid, hasLength(4));
     expect(grid[1].left - grid[0].right, closeTo(g, _eps));

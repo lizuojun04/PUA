@@ -1,15 +1,3 @@
-// One submission: its status in words, what the reviewer or the author said,
-// and the two things its author can do: read it again, and withdraw it.
-//
-// The sheet follows the submission by id in workshopSubmissionsProvider (the
-// last single read, else its row, else what the list showed when it opened),
-// and only while the account is the one it was opened under.
-//
-// Withdrawing asks for a reason, then confirms, then calls the controller.
-// When the answer is lost on the way the result is unknown: the sheet says
-// so and offers 查询结果, a read of the same submission. Withdrawing again is
-// only offered after such a read found it not withdrawn (contract §9.1).
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -33,8 +21,6 @@ import 'workshop_mine_text.dart';
 import 'workshop_text.dart';
 import 'workshop_widgets.dart';
 
-/// Opens [submission]'s detail. [session] is the submissions state's session
-/// the row was read under.
 Future<void> showWorkshopSubmissionSheet(
   BuildContext context,
   WorkshopSubmission submission, {
@@ -50,10 +36,8 @@ Future<void> showWorkshopSubmissionSheet(
 class WorkshopSubmissionSheet extends ConsumerStatefulWidget {
   const WorkshopSubmissionSheet({super.key, required this.opened, required this.session});
 
-  /// What the list showed when the sheet opened.
   final WorkshopSubmission opened;
 
-  /// The account and workshop [opened] belongs to.
   final Object session;
 
   @override
@@ -64,16 +48,11 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
   final _reason = TextEditingController();
   final _scroll = ScrollController();
 
-  /// The reason field is up (at the end of the sheet's content).
   bool _asking = false;
   String? _reasonError;
 
-  /// This sheet sent a withdrawal: a refusal shown here is about that try,
-  /// not one left over from an earlier visit.
   bool _tried = false;
 
-  /// After an unknown withdrawal, a read found the submission not withdrawn:
-  /// withdrawing again is no longer a blind repeat.
   bool _stillThere = false;
 
   String get _id => widget.opened.id;
@@ -85,7 +64,6 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
     super.dispose();
   }
 
-  /// Brings up the reason field and scrolls down to it.
   void _ask() {
     setState(() => _asking = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -108,7 +86,6 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
     return widget.opened;
   }
 
-  /// 刷新这一条 and 查询结果: one read of this submission.
   Future<void> _reread() async {
     final accepted = await ref.read(workshopSubmissionsProvider.notifier).refreshSubmission(_id);
     if (!mounted) return;
@@ -117,7 +94,6 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
       return;
     }
     final now = ref.read(workshopSubmissionsProvider);
-    // Only this account's fresh answer about this submission counts.
     if (!identical(now.session, widget.session) || now.detailId != _id || now.detailError != null) return;
     final withdrawal = now.withdrawal;
     if (withdrawal.submissionId == _id &&
@@ -160,8 +136,6 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
       return;
     }
     _tried = true;
-    // Admitted is not withdrawn: read what this account's state says about
-    // this submission now.
     final now = ref.read(workshopSubmissionsProvider);
     final withdrawal = now.withdrawal;
     if (!identical(now.session, widget.session) || withdrawal.submissionId != _id) return;
@@ -173,12 +147,10 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
           _reason.clear();
         });
         showBriefNotice(context, l10n.workshopMineWithdrawDone);
-        // A public release just left the catalogue: let 发现 read it again.
         if (submission.status == WorkshopSubmissionStatus.approved && ref.exists(workshopCatalogProvider)) {
           unawaited(ref.read(workshopCatalogProvider.notifier).refresh());
         }
       case WorkshopWithdrawalPhase.unknown:
-        // Back to 查询结果; the reason stays for a later, informed try.
         setState(() {
           _asking = false;
           _stillThere = false;
@@ -197,7 +169,6 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
     final colors = DshColors.of(context);
     final subs = ref.watch(workshopSubmissionsProvider);
 
-    // Another account now: this submission is not theirs to see.
     if (!identical(subs.session, widget.session)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -226,7 +197,6 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
         ? withdrawal.error
         : null;
     final rereadFailure = subs.detailId == _id ? subs.detailError : null;
-    // The reason is only asked for while withdrawing is on offer.
     final asking = _asking && !withdrawn && (!unknown || _stillThere);
     const notePadding = EdgeInsets.only(bottom: 12);
 
@@ -317,7 +287,6 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
                 child: sending
                     ? _Sending(key: const ValueKey('sending'), label: l10n.workshopMineWithdrawing)
                     : unknown && !_stillThere
-                    // The result is unknown: the one thing on offer is to look.
                     ? FilledButton(
                         key: const ValueKey('query'),
                         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -365,7 +334,6 @@ class _WorkshopSubmissionSheetState extends ConsumerState<WorkshopSubmissionShee
   }
 }
 
-/// What someone wrote about the submission: a small label over their words.
 class _Said extends StatelessWidget {
   const _Said({required this.label, required this.text});
 
@@ -392,7 +360,6 @@ class _Said extends StatelessWidget {
   }
 }
 
-/// The bottom of the sheet while the withdrawal is on its way.
 class _Sending extends StatelessWidget {
   const _Sending({super.key, required this.label});
 

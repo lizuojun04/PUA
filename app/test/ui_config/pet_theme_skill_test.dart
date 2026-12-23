@@ -1,8 +1,3 @@
-// The pet-theme skill: the converter and its helpers ship flat in
-// assets/skills/pet-theme/ and land under scripts/ in the skill folder, so the
-// agent on the host can run them. The copies must stay identical to app/tool;
-// the second test fails when one of them is edited without re-copying.
-
 import 'dart:io';
 
 import 'package:dsh_app/ui_config/ui_config.dart';

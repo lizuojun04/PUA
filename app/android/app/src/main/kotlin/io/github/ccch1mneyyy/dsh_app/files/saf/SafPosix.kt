@@ -30,7 +30,6 @@ data class SafStat(
     fun sameNode(other: SafStat): Boolean = device == other.device && inode == other.inode && kind == other.kind
 }
 
-/** Paths have already been resolved by the caller; lstat and leaf I/O never follow a link. */
 interface SafPosix {
     fun lstat(file: File): SafStat?
     fun readlink(file: File): String

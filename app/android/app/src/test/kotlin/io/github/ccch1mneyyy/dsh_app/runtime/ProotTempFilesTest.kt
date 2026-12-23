@@ -43,7 +43,7 @@ class ProotTempFilesTest {
         val unknown = directory(root.resolve("proot-43-abcdef"))
         val result = ProotTempFiles.prune(root.toFile()) {
             if (it == 43) throw IOException("controlled /proc denial")
-            false // An existing PID is retained even if it now belongs to someone else.
+            false
         }
         assertEquals(0, result.removed)
         assertTrue(exists(live) && exists(unknown))

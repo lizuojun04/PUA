@@ -1,9 +1,6 @@
-// A local pua plugin. Runs inside the DSH engine (Node); the pua app draws
-// what package.json "dshGo" declares and calls these handlers when tapped.
 export const name = 'local-my-plugin'
 
 export function apply(ctx) {
-  // Runs only on hosts with the pua bridge. Write ['dshGo'], never ['dshGo?'].
   ctx.inject(['dshGo'], (ctx) => {
     ctx.dshGo.on('paste-quote', (scope, event) => {
       const zh = !String(event.locale).startsWith('en')

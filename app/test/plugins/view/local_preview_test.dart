@@ -1,5 +1,3 @@
-// Opt-in developer preview. Ordinary test runs skip it; it never reads or writes
-// a golden baseline. Invoke through sdk/plugin-kit/bin/preview.mjs.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -60,7 +58,6 @@ void main() {
                             view: request['view'],
                             data: request['data'],
                             budget: budget,
-                            // Show panel affordances without invoking any host.
                             onAction: budget == PluginViewBudget.panel ? (_) async => false : null,
                           ),
                         ),
@@ -75,8 +72,6 @@ void main() {
         ),
       );
       await tester.pump();
-      // Inline image codecs need real async work. No asset resolver or network
-      // image source is installed by this preview.
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull, reason: 'Preview layout must complete without framework errors');

@@ -64,7 +64,7 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
       assert.equal(JSON.parse(event.data).ok, true, JSON.stringify(JSON.parse(event.data).error));
       return JSON.parse(event.data).result.servers;
     };
-    assert.deepEqual((await catalog()).map(row => row.name), ['peers']);
+    assert.deepEqual((await catalog()).map(row => row.name), []);
     const next = post({ action: 'wait', generation: 0 });
     const first = await post({ action: 'focus', agent: 'dsh' });
     assert.equal((await next).generation, first.generation);
@@ -89,7 +89,7 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
   } finally { await host.close(); }
 });
 
-test('MCP is opt-in for DSH, CLI and delegation, revocable across process lifetimes', async t => {
+test('MCP is opt-in for DSH and CLI, revocable across process lifetimes', async t => {
   const { engine, dir } = await setup(t);
   const make = () => mobileCatalog({ dir, web: {} });
   const settings = { transport: 'stdio', command: 'node' };
@@ -102,16 +102,12 @@ test('MCP is opt-in for DSH, CLI and delegation, revocable across process lifeti
   try {
     await access.edit({ name: 'local', settings });
     await save('local', ['dsh','codex']);
-    await save('peers', ['codex']);
     assert.deepEqual((await access.lend('claude', controller.signal)).servers, []);
     const loan = await access.lend('codex', controller.signal);
-    assert.ok(await loan.permits('peers'));
+    assert.ok(await loan.permits('local'));
     await engine.start();
     await access.onChange();
     assert.deepEqual((await access.lend('dsh', controller.signal)).servers,['local']);
-    await save('peers', ['dsh']);
-    assert.ok(!(await loan.permits('peers')));
-    assert.equal(await (await access.lend('dsh', controller.signal)).permits('peers'), true);
     await engine.stop();
     await access.shutdown();
     access = await make();

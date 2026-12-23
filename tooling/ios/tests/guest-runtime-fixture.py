@@ -23,7 +23,7 @@ def generate(prefix, out):
     config = json.loads((REPO / 'runtime/ohos/package/composition.json').read_text())
     if report['target'] != 'ohos' or report['dshVersion'] != config['dshVersion']:
         raise ValueError(f"Requires an isolated, repository-patched DSH {config['dshVersion']} prefix")
-    out.mkdir()  # Refuse an existing output, including a symlink.
+    out.mkdir()
     guest = module('guest_specialization', REPO / 'tooling/ios/guest-specialization.py')
     ios = module('ios_specialization', REPO / 'tooling/ios/specialize-runtime.py')
     packages = {Path(name).parts[1:3] for name in guest.EDITS if name.startswith('node_modules/@')}

@@ -1,6 +1,3 @@
-// Actual 0.3 SessionData, SessionStore, Session, AgentRegistry and subagent
-// manager. There is no persistence backend or model. Child creation is stopped
-// at a controlled AgentFactory; the manager's admission/read path runs intact.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -110,9 +107,6 @@ integration('0.3 batch publication cannot miss a recall event type accepted by t
   f.sessions.announce(session);
   const flags = [];
   f.ctx.on('session/event', owner => { if (owner === session) flags.push(owner.dshGoRecallHistory); });
-  // The public JS append overload accepts these log-only event payloads. The
-  // history gate remains conservative even for a caller bypassing the dedicated
-  // plugin-record constructor; this is not a persistence-format compatibility claim.
   session.append([[recordType, { v: 1 }], ['session/end-seed', {}]]);
   assert.equal(session.dshGoRecallHistory, true);
   assert.deepEqual(flags, [true, true]);

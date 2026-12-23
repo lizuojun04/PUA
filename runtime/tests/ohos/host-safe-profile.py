@@ -122,8 +122,6 @@ def main():
     for key in ['ohos-subprocess', 'ohos-sandbox', 'ohos-lifecycle', 'ohos-phone', 'ohos-capabilities', 'pua-bridge']:
         assert key in text, key
     assert 'dsh-safe-missing-bundle' not in text
-    # Exact original round assertions remain intact. Only its layout, fixed Host
-    # argv/env and relative test-support imports are rebound to this private case.
     original_round = ROOT / 'runtime/ohos/sim/round.mjs'
     round_text = original_round.read_text()
     swaps = [

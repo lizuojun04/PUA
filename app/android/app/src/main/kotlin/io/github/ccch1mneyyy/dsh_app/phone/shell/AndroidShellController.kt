@@ -6,7 +6,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneAndroidShell
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** Opt-in shell capability, independent of screen-control configuration and confirmation modes. */
 class AndroidShellController(context: Context, private val onChanged: () -> Unit = {}) {
     private val context = context.applicationContext
     private val preferences = this.context.getSharedPreferences("android-shell-v1", Context.MODE_PRIVATE)
@@ -79,7 +78,6 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
         finally { synchronized(guard) { setupBusy = false }; onChanged() }
     }
 
-    /** Explicit setup only. status/configure never start a privileged process. */
     fun connect(port: Int? = null): Map<String, Any?> {
         val selection = synchronized(guard) {
             if (!enabled) return mapOf("ok" to false, "errorCode" to "disabled")
@@ -120,7 +118,6 @@ class AndroidShellController(context: Context, private val onChanged: () -> Unit
             val link = connection.link ?: return result(lease, ShellProtocol.failure(connection.errorCode ?: "connectFailed"))
             lease.link = link
             if (!wanted()) return result(lease, ShellProtocol.failure("cancelled"))
-            // Read real UID on this very channel before every confirmation, not from provider status.
             if (!link.probe()) { link.close(); return result(lease, ShellProtocol.failure("identityChanged")) }
             readyLink = link
             val decision = confirm(lease.backend, link.uid)

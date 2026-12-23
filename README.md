@@ -2,9 +2,9 @@
 
 简体中文 · [English](README.en.md)
 
-PUA 让手机、电脑和服务器以对等主机协作。每台主机独立管理会话、工作区和 Agent，创建任务时选择主代理。
+PUA 在手机、电脑和服务器上分别管理会话、工作区和 Agent。打开蜂巢即可查看已连接主机上各个 Agent 的工作状态。
 
-在主机选择器添加 SSH 主机后，应用会直接连接正在运行的 PUA Host，必要时自动部署并启动。Linux 桌面可以直接选用 OpenSSH 别名。服务安装在用户目录，支持断线重连、tmux 和后台任务。详见[远程主机与命令行](runtime/agent-host/README.md)。
+在主机选择器添加 SSH 主机后，应用会直接连接正在运行的 PUA Host，必要时自动部署并启动。Linux 桌面可以直接选用 OpenSSH 别名。服务安装在用户目录，支持断线重连、tmux。详见[远程主机与命令行](runtime/agent-host/README.md)。
 
 **你可以选择谁来处理新对话，也可以决定每个 Agent 能使用哪些工具。** 例如，先用 Codex 修改项目，再把会话摘要交给 Claude Agent 审查。两者可以使用同一个工作区和同一套搜索工具，只有获得授权的一方能通过应用调用你的飞书账号。
 
@@ -24,7 +24,6 @@ PUA 让手机、电脑和服务器以对等主机协作。每台主机独立管�
 
 - **Fork** 会在同一个 Agent 下创建独立对话。点击任意已发送消息或已完成回复下的分支图标，分支只带入截至该条的对话文字。首次发送时，AgentHub 会把这些文字交给新会话。原对话不变，两个会话共享工作区文件。
 - **迁移** 可以预览并选择摘要或对话记录，交给另一个 Agent 继续处理。原会话保留。
-- **叫别的 Agent 看看** 在回复下的「…」菜单里。选择一个或多个 Agent，按需填写审查重点。AgentHub 按顺序把截至该条的对话文字发给所选 Agent，并把署名意见带回原会话。发起方需要「跨 Agent 委托」权限，接收方使用自己的账号和工具授权。
 
 ## Android 本机架构
 
@@ -41,7 +40,7 @@ flowchart TD
     MCP --> Servers["本机工具包与远程 MCP 服务"]
 ```
 
-**所有本机对话都由 AgentHub 管理。** [注册表](runtime/bridge/pua-bridge/lib/agents/harness-registry.js) 负责装配原生适配器和 ACP 命令，管理各引擎的检测、登录与安装差异。[会话库](runtime/bridge/pua-bridge/lib/agents/session-library.js) 按主机、Agent 和会话标识保存标题、置顶、归档、分支与审查结果。[DSH 适配器](runtime/bridge/pua-bridge/lib/mobile/dsh-backend.js) 只负责 DSH 的启动和协议转换，按需提供模型渠道和插件设置。其他 Agent 和官方连接器可以独立运行。
+**所有本机对话都由 AgentHub 管理。** [注册表](runtime/bridge/pua-bridge/lib/agents/harness-registry.js) 负责装配原生适配器和 ACP 命令，管理各引擎的检测、登录与安装差异。[会话库](runtime/bridge/pua-bridge/lib/agents/session-library.js) 按主机、Agent 和会话标识保存标题、置顶、归档与分支。[DSH 适配器](runtime/bridge/pua-bridge/lib/mobile/dsh-backend.js) 只负责 DSH 的启动和协议转换，按需提供模型渠道和插件设置。其他 Agent 和官方连接器可以独立运行。
 
 点击会话侧栏的「工作区」即可浏览文件。AgentHub 根据后端和会话 ID 定位目录，DSH 也走这条路径。不同引擎可以共享同一目录，各自保留对话历史。
 
@@ -53,7 +52,7 @@ flowchart TD
 | --- | --- |
 | [Flutter 应用](app/lib) 和 [Dart 客户端](packages/dsh_client) | 管理会话、模型渠道与主代理选择。交接任务时，可将摘要或对话记录带到另一个 Agent 的新会话。 |
 | [本机应用服务](runtime/bridge/pua-bridge/lib/mobile/host.js) | 在 Android 的 PRoot 环境中启动 AgentHub 和 MCP 管理服务。 |
-| [AgentHub](runtime/bridge/pua-bridge/lib/agents/hub.js) | 通过原生适配器或 Agent Client Protocol（ACP）接入不同引擎，管理各自的会话。跨 Agent 委托和手机操控分别授权。 |
+| [AgentHub](runtime/bridge/pua-bridge/lib/agents/hub.js) | 通过原生适配器或 Agent Client Protocol（ACP）接入不同引擎，管理各自的会话。手机操控需要单独授权。 |
 | [MCP 管理服务](runtime/bridge/pua-bridge/lib/mobile/mcp-manager.js) | 统一处理界面和会话中的工具安装请求，按包名和版本复用安装文件，按 Agent 和账号检查调用权限。 |
 | [远程主机](runtime/agent-host) | 可选。电脑端单独运行 AgentHub，手机通过 [SSH 连接模块](app/lib/remote/ssh/agent_host_link.dart) 接入。 |
 

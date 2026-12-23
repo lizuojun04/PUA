@@ -8,7 +8,6 @@ class TavernLorebookSummary {
   final String name;
   final int entryCount;
 
-  /// Original ST filename without .json, separate from the display title.
   final String? stWorldName;
 }
 

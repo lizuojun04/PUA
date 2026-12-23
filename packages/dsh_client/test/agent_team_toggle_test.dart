@@ -114,7 +114,6 @@ void main() {
       calls++;
       expect(body['method'], _endpoint);
       received.complete();
-      // Leave the response open: the request arrived, but its outcome is unknown.
     });
     final check = expectLater(
       wire.client(server, timeout: const Duration(milliseconds: 100)).setAgentTeamEnabled(_root, false),

@@ -1,6 +1,3 @@
-// The Node embedded in the iOS app. V8 and Node's per-process state last as long as
-// the process; every engine run gets its own Environment, so stopping the engine
-// doesn't need the relaunch iOS can't do on its own.
 #include <node.h>
 #include <pthread.h>
 #include <signal.h>
@@ -27,18 +24,8 @@
 extern "C" int dsh_host_lifecycle_snapshot_v1(DshHostLifecycleSnapshotV1*, uint32_t) noexcept;
 
 namespace {
-// Secondary threads get 512 KiB by default here, less than V8's stack limit assumes.
 constexpr size_t kEngineStackBytes = 16 * 1024 * 1024;
 
-// runtime/ohos gates everything on process.platform and on WebAssembly being absent:
-// it is the same in-process, no-child-process runtime, and this is what selects it.
-// Workers inherit it with the rest of execArgv.
-//
-// A synchronous --require bootstrap disables fd tracking for every public Worker,
-// including eval Workers and Workers with an explicit execArgv array. It is shipped
-// beside DshNodeHost; the platform --import alone does not run in classic eval Workers.
-// NodeMobile 24.22.1-0's inconsistent fd-set hash makes tracking unsafe. Raw fds left
-// open intentionally remain open until App exit instead of being closed on Stop.
 constexpr const char* kPlatformImport =
     "--import=data:text/javascript;base64,"
     "aW1wb3J0e3N5bmNCdWlsdGluRVNNRXhwb3J0cyBhcyBzfWZyb20nbm9kZTptb2R1bGUnO09iamVjdC5kZWZpbmVQcm9wZXJ0eShwcm9jZXNz"
@@ -53,12 +40,9 @@ bool stop_requested = false;
 std::shared_ptr<node::InitializationResult> initialization;
 std::unique_ptr<node::MultiIsolatePlatform> platform;
 
-// Node raises this only when it owns the process, and kNoAdjustResourceLimits says it
-// doesn't. An iOS app starts at 256, shared with everything else in the app.
 void RaiseFileLimit() {
   rlimit limit{};
   if (getrlimit(RLIMIT_NOFILE, &limit) != 0) return;
-  // Darwin refuses more than OPEN_MAX, even with the hard limit at infinity.
   const rlim_t wanted = std::min<rlim_t>(limit.rlim_max, 10240);
   if (limit.rlim_cur >= wanted) return;
   limit.rlim_cur = wanted;
@@ -66,7 +50,6 @@ void RaiseFileLimit() {
 }
 
 int RejectStartup(const char* code) {
-  // Never echo paths, DSH arguments or environment values.
   std::fprintf(stderr, "%s: invalid embedded Node startup contract\n", code);
   return 64;
 }
@@ -89,12 +72,9 @@ size_t StopAtHeapLimit(void* data, size_t current, size_t) {
   if (state->reached) return current;
   state->reached = true;
   node::Stop(state->environment);
-  // Match Node's Worker::NearHeapLimit allowance for completing the current GC.
   return current + 16 * 1024 * 1024;
 }
 
-// The callback is copied by Node into child Workers. Capture the immutable path
-// by value, never Run or Environment state. The default run has no callback.
 node::EmbedderPreloadCallback GuestPreload(const std::string& selector) {
   if (selector.empty()) return nullptr;
   return [selector](node::Environment*, v8::Local<v8::Value>, v8::Local<v8::Value> require) {
@@ -109,8 +89,6 @@ node::EmbedderPreloadCallback GuestPreload(const std::string& selector) {
     if (!module.As<v8::Object>()->Get(context, text("createRequire")).ToLocal(&create)) return;
     v8::Local<v8::Value> filename = text(selector);
     if (!create.As<v8::Function>()->Call(context, module, 1, &filename).ToLocal(&disk_require)) return;
-    // Leave any exception pending: startup must fail, never silently use the
-    // default routing after an installed preload failed.
     if (!disk_require.As<v8::Function>()->Call(context, v8::Undefined(isolate), 1, &filename).ToLocal(&ignored)) return;
   };
 }
@@ -137,7 +115,6 @@ int RunEnvironment(const std::vector<std::string>& args, const std::vector<std::
     v8::Isolate::Scope isolate_scope(isolate);
     v8::HandleScope handle_scope(isolate);
     v8::Context::Scope context_scope(setup->context());
-    // HostCore sets TZ outside process.env; refresh the caches for this run.
     tzset();
     isolate->DateTimeConfigurationChangeNotification(v8::Isolate::TimeZoneDetection::kRedetect);
     isolate->AddNearHeapLimitCallback(StopAtHeapLimit, &heap_limit);
@@ -151,7 +128,6 @@ int RunEnvironment(const std::vector<std::string>& args, const std::vector<std::
       active_environment = env;
       if (stop_requested) node::Stop(env);
     }
-    // An empty callback selects Node's normal CLI entry and its --import chain.
     if (!node::LoadEnvironment(env, node::StartExecutionCallback{}, GuestPreload(guest_selector)).IsEmpty()) {
       result = node::SpinEventLoop(env).FromMaybe(1);
     }
@@ -194,8 +170,6 @@ void* RunOnEngineThread(void* raw) {
     dsh_ios::guest_config::Register();
     RegisterPhoneBinding();
     RegisterImageBinding();
-    // Process options stay fixed, including the original default --import.
-    // Installed selection happens in the per-Environment preload callback.
     RegisterPublicationBinding();
     initialization = node::InitializeOncePerProcess(run->arguments, {
         node::ProcessInitializationFlags::kNoStdioInitialization,
@@ -220,13 +194,12 @@ void* RunOnEngineThread(void* raw) {
     return nullptr;
   }
   BindPublicationHost(dsh_host_lifecycle_snapshot_v1);
-  // Application arguments (including this run's patches) are not process options.
   std::vector<std::string> args{run->arguments.front()};
   args.insert(args.end(), run->arguments.begin() + 9, run->arguments.end());
   run->result = RunEnvironment(args, initialization->exec_args(), run->guest_selector);
   return nullptr;
 }
-}  // namespace
+}
 
 extern "C" __attribute__((visibility("default"))) int dsh_node_start(int argc, char** argv) {
   const char* node_options = std::getenv("NODE_OPTIONS");
@@ -236,8 +209,6 @@ extern "C" __attribute__((visibility("default"))) int dsh_node_start(int argc, c
       !IsUnifiedPreload(argv[3]) || argv[4] == nullptr || argv[4][0] != '/') {
     return RejectStartup("ERR_IOS_HOST_ARGV");
   }
-  // The shared host sets this from NativeEngine's framework directory before
-  // entering Node. Direct runner probes must stage the same required resource.
   const char* native_dir = std::getenv("DSH_GO_OHOS_NATIVE_LIBRARY_DIR");
   if (native_dir == nullptr || native_dir[0] != '/') return RejectStartup("ERR_IOS_HOST_WORKER_PRELOAD");
   const std::string worker_preload = std::string(native_dir) + "/DshNodeHost.framework/worker-preload.cjs";
@@ -248,8 +219,6 @@ extern "C" __attribute__((visibility("default"))) int dsh_node_start(int argc, c
     active = true;
     stop_requested = false;
   }
-  // A dying write to a closed socket would otherwise take the whole app: Node's own
-  // signal setup is off, since the process isn't Node's.
   signal(SIGPIPE, SIG_IGN);
   RaiseFileLimit();
 
@@ -263,12 +232,8 @@ extern "C" __attribute__((visibility("default"))) int dsh_node_start(int argc, c
       return RejectStartup("ERR_IOS_GUEST_PRELOAD");
     }
   }
-  // Node's defaults assume a server's memory: left alone, the heap grows until iOS ends
-  // the app. These held a five-tool round with a large JSON worker; not yet set on a device.
   run.arguments = {argv[0], argv[1], "--max-old-space-size=256", "--max-semi-space-size=4", "--require", worker_preload, kPlatformImport, argv[2], argv[3]};
   run.arguments.insert(run.arguments.end(), argv + 4, argv + argc);
-  // The shared host fixes its own profile. What iOS adds (the phone tools) sits next to
-  // it, written by the app for this run, and the CLI only takes --patch here.
   const auto host_patch = std::find(run.arguments.begin(), run.arguments.end(), "--patch");
   if (host_patch != run.arguments.end() && host_patch + 1 != run.arguments.end()) {
     const std::string profile = *(host_patch + 1);
@@ -276,8 +241,6 @@ extern "C" __attribute__((visibility("default"))) int dsh_node_start(int argc, c
     if (access(ios_patch.c_str(), R_OK) == 0) run.arguments.insert(host_patch + 2, {"--patch", ios_patch});
   }
 #ifdef DSH_IOS_ENGINE_SMOKE
-  // Test builds only: the smoke test's fake model has to reach the fixed command line,
-  // next to the host's own --patch because the CLI takes it nowhere later.
   if (const char* patch = std::getenv("DSH_IOS_SMOKE_PATCH")) {
     const auto own = std::find(run.arguments.begin(), run.arguments.end(), "--patch");
     run.arguments.insert(own + 2, {"--patch", patch});
@@ -291,8 +254,6 @@ extern "C" __attribute__((visibility("default"))) int dsh_node_start(int argc, c
   const int created = pthread_create(&thread, &attributes, RunOnEngineThread, &run);
   pthread_attr_destroy(&attributes);
   if (created == 0) {
-    // This existing native parent thread remains independent of Node's JS loop.
-    // It used to wait only in pthread_join; no extra heartbeat thread is added.
     std::unique_lock<std::mutex> lock(run.finished_mutex);
     run.activity.clock->Tick();
     while (!run.finished_changed.wait_for(lock, dsh_ios::ActivityClock::kPeriod, [&] { return run.finished; })) {
@@ -309,8 +270,6 @@ extern "C" __attribute__((visibility("default"))) int dsh_node_start(int argc, c
   return run.result;
 }
 
-// node::Stop is the public embedder cancellation API, not a process signal. The lock
-// keeps the Environment from being destroyed during this call.
 extern "C" __attribute__((visibility("default"))) int dsh_node_stop() {
   std::lock_guard<std::mutex> lock(environment_mutex);
   if (!active) return 0;

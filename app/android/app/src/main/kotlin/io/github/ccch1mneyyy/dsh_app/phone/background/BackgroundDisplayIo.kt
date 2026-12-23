@@ -6,7 +6,6 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
-/** One resource's ordered physical I/O. Cancellation closes admission, never a half-read frame. */
 internal class BackgroundDisplayIo<C : Any> {
     val owner: String = UUID.randomUUID().toString()
     private val lock = Any()
@@ -22,13 +21,12 @@ internal class BackgroundDisplayIo<C : Any> {
 
     fun wasNotAdmitted(): Boolean = synchronized(lock) { notAdmitted }
 
-    /** Called inside the admitted IO body. Only its own complete reply can prove no admission. */
     fun <R> startResource(peer: C, exchange: (beforeSend: () -> Unit) -> R, admission: (R) -> Boolean?): R {
         val reply = exchange {
             synchronized(lock) {
                 check(!releaseStarted && activeCalls > 0 && !firstRequest && pinned == null)
                 pinned = peer
-                firstRequest = true // Only after actual channel admission, before any transport write.
+                firstRequest = true
             }
         }
         val accepted = admission(reply)
@@ -41,7 +39,6 @@ internal class BackgroundDisplayIo<C : Any> {
         return reply
     }
 
-    /** Actual channel beforeSend for a later business request, never for original cleanup. */
     fun checkDispatch() = synchronized(lock) {
         check(!releaseStarted && activeCalls > 0 && pinned != null && !notAdmitted) {
             "Background resource admission was stopped"
@@ -53,14 +50,12 @@ internal class BackgroundDisplayIo<C : Any> {
     fun previewAvailable(peer: C): Boolean = synchronized(lock) { !releaseStarted && pinned === peer }
     fun previewClosed(): Boolean = synchronized(lock) { releaseStarted }
 
-    /** Bounded local identity only; no task callback, IPC, or resource acquisition. */
     fun existingResource(matches: (C) -> Boolean): Boolean = synchronized(lock) {
         val peer = pinned ?: return false
         !releaseStarted && !notAdmitted && matches(peer)
     }
 
 
-    /** Only bounded local observation state may be committed here; never IPC or OCR work. */
     fun <T> commitObservation(block: () -> T): T = synchronized(lock) {
         check(!releaseStarted) { "Background resource admission was stopped" }
         block()
@@ -87,7 +82,6 @@ internal class BackgroundDisplayIo<C : Any> {
         }
     }
 
-    /** Optional work only reserves an idle, already-pinned resource; it never queues behind Agent work. */
     fun <T> tryPreview(block: (C) -> T?): T? {
         if (Thread.currentThread().isInterrupted) throw InterruptedException()
         val future = synchronized(lock) {
@@ -95,8 +89,6 @@ internal class BackgroundDisplayIo<C : Any> {
             val current = pinned ?: return null
             activeCalls++
             previewCalls++
-            // Queue insertion is part of this short reservation. An Agent cannot submit in
-            // the gap and leave this optional poll waiting behind a long device operation.
             io.submit(Callable {
                 synchronized(lock) {
                     if (releaseStarted || activeCalls > previewCalls) return@Callable null
@@ -111,14 +103,11 @@ internal class BackgroundDisplayIo<C : Any> {
         }
     }
 
-    /** Cleanup may enter with a cancelled caller, but uses the same protected worker and peer. */
     fun release(block: (C) -> Boolean): Boolean {
         val peer = synchronized(lock) {
             releaseStarted = true
             finishUnused()
             if (completed) return true
-            // Agent bodies still own their outer drain fence. A preview has no outer worker:
-            // cleanup queues on this SAME I/O lane, after its actual reply, without interrupting it.
             if (activeCalls > previewCalls || releasing) return false
             releasing = true
             checkNotNull(pinned)
@@ -132,9 +121,7 @@ internal class BackgroundDisplayIo<C : Any> {
         } finally { synchronized(lock) { releasing = false } }
     }
 
-    // Only called under lock. No pin means no CREATE/LAUNCH was committed to any peer.
     private fun finishUnused() {
-        // A refused first request retires only after its actual exchange left the IO body.
         if (notAdmitted && activeCalls == 0) { releaseStarted = true; pinned = null }
         if (releaseStarted && activeCalls == 0 && pinned == null && !completed) {
             completed = true

@@ -1,5 +1,3 @@
-// Pure Node N-API. OH build force-includes the pinned Node rename header.
-// No Ark N-API, no global built-in overrides, no path-based grant acquisition.
 #include <node_api.h>
 #include <dlfcn.h>
 #include <cerrno>
@@ -64,8 +62,6 @@ napi_value Bind(napi_env env,napi_callback_info info){return Run(env,[&]{Args ar
 #define LOAD(name) candidate.fn_##name=reinterpret_cast<decltype(candidate.fn_##name)>(dlsym(lib,"dsh_workspace_" #name));if(!candidate.fn_##name){dlclose(lib);throw std::runtime_error("ERR_WORKSPACE_HOST_ABI");}
  METHODS(LOAD)
 #undef LOAD
- // Optional as a complete group: old host libraries retain legacy read APIs,
- // but no new edit call can silently fall back to those older operations.
  candidate.edit_ready=true;
 #define LOAD_EDIT(name) candidate.fn_##name=reinterpret_cast<decltype(candidate.fn_##name)>(dlsym(lib,"dsh_workspace_" #name));candidate.edit_ready=candidate.edit_ready&&candidate.fn_##name;
  EDIT_METHODS(LOAD_EDIT)
@@ -91,7 +87,6 @@ napi_value Snapshot(napi_env env,napi_callback_info info){return Run(env,[&]{Own
   Check(napi_set_named_property(env,item,"generation",Num(env,row.generation)));Check(napi_set_named_property(env,item,"writable",write));Check(napi_set_element(env,out,index++,item));}
  return out;});}
 napi_value Issue(napi_env env,napi_callback_info info){return Run(env,[&]{Owner(env);Args a(env,info);auto token=Text(env,a[0]),id=Text(env,a[1]);bool write;Check(napi_get_value_bool(env,a[3],&write));
- // Prepare JS return before mutation. Owner tracks every issued token for teardown.
  napi_value result=Num(env,1);if(!a.state->tickets.insert(token).second)throw std::runtime_error("ERR_WORKSPACE_TICKET");
  try{Native(api.fn_ticket_issue(token.c_str(),id.c_str(),static_cast<uint64_t>(Number(env,a[2])),write));}catch(...){a.state->tickets.erase(token);throw;}
  return result;});}
@@ -127,8 +122,6 @@ napi_value OpenEditInput(napi_env env,napi_callback_info info){return Run(env,[&
  Native(api.fn_edit_input_open_v1(handle->lease,path.c_str(),&size));
  try{return String(env,std::to_string(size).c_str());}
  catch(...){
-  // If constructing the JS size fails, do not strand a normally closeable
-  // input slot. An uncertain close remains sticky for the existing retire API.
   api.fn_edit_input_close_v1(handle->lease);throw;
  }
  });}
@@ -156,7 +149,6 @@ napi_value CloseEdit(napi_env env,napi_callback_info info){return Run(env,[&]{
  Native(api.fn_edit_close_v1(handle->lease));return result;});}
 napi_value PublishEdit(napi_env env,napi_callback_info info){return Run(env,[&]{
  Args a(env,info);auto* handle=Get(a);EditApi();
- // Prepare both results before mutation: no N-API allocation after rename.
  napi_value yes,no;Check(napi_get_boolean(env,true,&yes));Check(napi_get_boolean(env,false,&no));
  const int result=api.fn_edit_publish_v1(handle->lease);Native(result);
  return result==1?yes:no;});}
@@ -202,8 +194,6 @@ napi_value WholeResult(napi_env env,uint32_t effect,uint32_t next,bool removed){
 }
 napi_value StepWholeOutput(napi_env env,napi_callback_info info){return Run(env,[&]{
  Args a(env,info);auto* handle=Get(a);WholeApi();
- // Allocate every normal result before the native mutation. A failed error
- // construction is still unknown to JS; it must not be guessed as effect0.
  napi_value results[5]={WholeResult(env,0,1,false),WholeResult(env,1,2,false),WholeResult(env,1,3,false),WholeResult(env,2,0,false),WholeResult(env,2,0,true)};
  napi_value effects[3]={Num(env,0),Num(env,1),Num(env,2)};
  DshWorkspaceWholePublishV1 out{};const int status=api.fn_whole_output_publish_step_v1(handle->lease,&out,sizeof(out));

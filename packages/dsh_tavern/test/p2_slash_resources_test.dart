@@ -7,8 +7,6 @@ import 'package:test/test.dart';
 
 import 'p2_slash_test_support.dart';
 
-// Newly authored raw-carrier regressions. Expected data below is literal
-// contract data, not a decoder or runtime WorldInfoBook projection.
 void main() {
   test(
     'full character replacement preserves exact data envelope and imported container across reopen and ABA',
@@ -142,7 +140,6 @@ void main() {
         ],
         'vendor': null,
       };
-      // The token captured before the unrelated write must still be accepted.
       final changed = await h.bridge.replaceBook(context.id, ref, rawB, expectedVersion: initial.version);
       final restored = await h.bridge.replaceBook(context.id, ref, rawA, expectedVersion: changed.version);
       expect(restored.book, rawA);

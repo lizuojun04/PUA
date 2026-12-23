@@ -1,4 +1,3 @@
-/* Private OH image container facts. No pixel decoding, SDK or Node types. */
 #ifndef DSH_OHOS_IMAGE_CONTAINER_FACTS_H
 #define DSH_OHOS_IMAGE_CONTAINER_FACTS_H
 #include <stddef.h>
@@ -42,28 +41,15 @@ typedef struct {
     uint32_t known;
     uint32_t warnings;
     uint32_t width, height, frames;
-    uint8_t sample_bits; /* Encoded sample precision; palette RGB is 8-bit. */
-    uint8_t alpha;       /* Declared alpha/transparency capability, not pixel values. */
-    uint8_t space;       /* A container convention, never a measured conversion. */
+    uint8_t sample_bits;
+    uint8_t alpha;
+    uint8_t space;
     uint8_t metadata;
-    uint8_t orientation; /* 1..8; known bit required, including proven default 1. */
+    uint8_t orientation;
     uint8_t complete;
     uint8_t output_subset;
 } DshImageContainerFacts;
 
-/*
- * Caller owns an immutable, already size-admitted buffer for this call.
- * No allocation, recursion, I/O, retained pointers or pixel/profile decompression.
- * Work is linear in buffer length; Exif only visits bounded IFD0 entries.
- * On non-OK all facts are reset (including known, complete, output_subset).
- * On OK only fields with a known bit may be consumed; zero is not "known false".
- * complete means the supported container structure reaches its exact end.
- * output_subset is ONLY the JPEG/WebP structural allowlist result. It NEVER
- * certifies a decodable image, actual color/alpha, orientation application,
- * memory safety of a codec, or permission to publish. Full NDK decode and the
- * independent output contract remain mandatory. Unknown fields stay unknown.
- * VP8L alpha_is_used is only a hint: alpha remains unknown even with bit 0.
- */
 DshImageScanStatus dsh_image_scan_container(const uint8_t *data, size_t length,
                                          DshImageContainerFacts *out);
 #ifdef __cplusplus

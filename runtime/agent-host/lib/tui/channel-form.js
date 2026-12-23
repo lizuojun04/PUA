@@ -1,7 +1,6 @@
 import { applyChannelEffort } from './dsh-effort.js';
 import { button, check, choice, csv, field, form, jsonField, section, secret, toggle } from './form.js';
 
-// Same editable service defaults as app/lib/state/model_channel_presets.dart.
 const presets = {
   Custom: [{}],
   DeepSeek: [
@@ -108,7 +107,6 @@ export async function editChannel(app, all, c = {}, configureModel) {
         refresh: true,
         preview: selected.size > 1 ? selected.size + ' models · Enter to edit IDs' : undefined,
       }),
-      // Moving the default to the front of the saved IDs must not reorder h/l navigation.
       ...(models.size > 1 ? [choice('primary', 'Default model', labels([...models].sort()), true)] : []),
       button('fetch', 'Fetch models'),
       ...(available.length ? [toggle('choose', 'Choose models · ' + available.length, true)] : []),

@@ -1,5 +1,3 @@
-// Providers behind the forum pages (lib/ui/forum).
-
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,12 +10,9 @@ import 'forum_auth.dart';
 import 'forum_config.dart';
 import 'forum_models.dart';
 
-// ── Where and as whom ────────────────────────────────────────────────────────
 
 const _baseUrlPref = 'forum.baseUrl';
 
-/// The forum's base URL: [forumDefaultBaseUrl], or the address set in
-/// 论坛设置.
 class ForumBaseUrlController extends Notifier<String> {
   @override
   String build() {
@@ -31,15 +26,11 @@ class ForumBaseUrlController extends Notifier<String> {
       final saved = normalizeForumBaseUrl(prefs.getString(_baseUrlPref) ?? '');
       if (saved != null && ref.mounted && saved != state) state = saved;
     } catch (_) {
-      // No preferences (tests without a mock): the default stands.
     }
   }
 
-  /// Whether a custom address is in use.
   bool get isCustom => state != forumDefaultBaseUrl;
 
-  /// Sets a custom address; null or the default goes back to the default.
-  /// False when [input] isn't a web address.
   Future<bool> set(String? input) async {
     final value = input == null || input.trim().isEmpty ? forumDefaultBaseUrl : normalizeForumBaseUrl(input);
     if (value == null) return false;
@@ -62,21 +53,17 @@ final forumHttpClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-/// Builds the API for a forum and (optional) key; tests swap in a fake.
 final forumApiFactoryProvider = Provider<ForumApi Function(Uri baseUrl, ForumCredentials? credentials)>((ref) {
   final client = ref.watch(forumHttpClientProvider);
   return (baseUrl, credentials) => DiscourseClient(baseUrl: baseUrl, credentials: credentials, client: client);
 });
 
-/// The API as the current user (anonymous while signed out).
 final forumApiProvider = Provider<ForumApi>((ref) {
   final base = Uri.parse(ref.watch(forumBaseUrlProvider));
   final credentials = ref.watch(forumAuthProvider.select((s) => s.signedIn ? s.credentials : null));
   return ref.watch(forumApiFactoryProvider)(base, credentials);
 });
 
-/// Keeps an auto-dispose provider for [duration] after its last listener
-/// leaves (switching category capsules and back doesn't refetch).
 void _cacheFor(Ref ref, Duration duration) {
   final link = ref.keepAlive();
   Timer? timer;
@@ -85,8 +72,6 @@ void _cacheFor(Ref ref, Duration duration) {
   ref.onDispose(() => timer?.cancel());
 }
 
-/// A read that fails with "forbidden" while signed in: on `/site.json`
-/// (public to every valid user) that means the key is dead.
 Future<T> _guard<T>(Ref ref, ForumApi api, Future<T> Function() read) async {
   try {
     return await read();
@@ -98,14 +83,12 @@ Future<T> _guard<T>(Ref ref, ForumApi api, Future<T> Function() read) async {
   }
 }
 
-// ── Site ─────────────────────────────────────────────────────────────────────
 
 final forumSiteProvider = FutureProvider<ForumSite>((ref) {
   final api = ref.watch(forumApiProvider);
   return _guard(ref, api, api.site);
 });
 
-// ── Topic lists ──────────────────────────────────────────────────────────────
 
 class ForumTopicList {
   const ForumTopicList({
@@ -122,7 +105,6 @@ class ForumTopicList {
   final bool hasMore;
   final bool loadingMore;
 
-  /// The last "load more" failure (the list itself stays).
   final String? moreError;
   final bool canCreateTopic;
 
@@ -158,7 +140,6 @@ class ForumTopicsController extends AsyncNotifier<ForumTopicList> {
 
   bool _isCurrent(ForumApi api) => ref.mounted && identical(api, ref.read(forumApiProvider));
 
-  /// Pull to refresh: the first page again, replacing the list.
   Future<void> refresh() async {
     final api = ref.read(forumApiProvider);
     try {
@@ -177,8 +158,6 @@ class ForumTopicsController extends AsyncNotifier<ForumTopicList> {
     }
   }
 
-  /// The next page, appended (topics already shown are skipped: the list
-  /// moves while the user scrolls).
   Future<void> loadMore() async {
     final current = state.value;
     if (current == null || !current.hasMore || current.loadingMore) return;
@@ -211,7 +190,6 @@ final forumTopicsProvider = AsyncNotifierProvider.autoDispose.family<ForumTopics
   ForumTopicsController.new,
 );
 
-// ── One topic ────────────────────────────────────────────────────────────────
 
 class ForumTopicController extends AsyncNotifier<ForumTopicDetail> {
   ForumTopicController(this.topicId);
@@ -238,7 +216,6 @@ class ForumTopicController extends AsyncNotifier<ForumTopicDetail> {
     }
   }
 
-  /// The next chunk of posts. Throws [ForumException] on failure.
   Future<void> loadMore() async {
     final current = state.value;
     if (current == null || !current.hasMore || _loadingMore) return;
@@ -250,8 +227,6 @@ class ForumTopicController extends AsyncNotifier<ForumTopicDetail> {
       if (!ref.mounted || !identical(api, ref.read(forumApiProvider))) return;
       final latest = state.value ?? current;
       final byId = {for (final p in latest.posts) p.id: p, for (final p in fresh) p.id: p};
-      // Ids the server didn't return (deleted since) drop out of the stream,
-      // so "more" can't spin on them.
       final returned = {for (final p in fresh) p.id};
       final stream = [
         for (final id in latest.stream)
@@ -271,8 +246,6 @@ class ForumTopicController extends AsyncNotifier<ForumTopicDetail> {
 
   bool _isCurrent(ForumApi api) => ref.mounted && identical(api, ref.read(forumApiProvider));
 
-  /// Likes or unlikes [post] right away; puts it back and rethrows when the
-  /// forum says no.
   Future<void> toggleLike(ForumPost post) async {
     final api = ref.read(forumApiProvider);
     final liked = !post.liked;
@@ -307,7 +280,6 @@ class ForumTopicController extends AsyncNotifier<ForumTopicDetail> {
     }
   }
 
-  /// A reply the user just posted, shown at the end without a reload.
   void addPost(ForumPost post) {
     final current = state.value;
     if (current == null || current.posts.any((p) => p.id == post.id)) return;
@@ -325,7 +297,6 @@ final forumTopicProvider = AsyncNotifierProvider.autoDispose.family<ForumTopicCo
   ForumTopicController.new,
 );
 
-// ── Notifications ────────────────────────────────────────────────────────────
 
 class ForumNotifications {
   const ForumNotifications({this.items = const [], this.hasMore = false, this.loadingMore = false, this.moreError});
@@ -393,7 +364,6 @@ class ForumNotificationsController extends AsyncNotifier<ForumNotifications> {
     }
   }
 
-  /// Marks one (opened) notification read.
   Future<void> markRead(ForumNotification notification) async {
     final current = state.value;
     if (current == null || notification.read) return;
@@ -410,7 +380,6 @@ class ForumNotificationsController extends AsyncNotifier<ForumNotifications> {
     try {
       await ref.read(forumApiProvider).markNotificationsRead(id: notification.id);
     } catch (_) {
-      // The forum marks it read when the topic is opened anyway.
     }
   }
 
@@ -429,7 +398,6 @@ class ForumNotificationsController extends AsyncNotifier<ForumNotifications> {
     try {
       await ref.read(forumApiProvider).markNotificationsRead();
     } catch (_) {
-      // Shown as read here; the server catches up on the next visit.
     }
   }
 }
@@ -438,12 +406,10 @@ final forumNotificationsProvider = AsyncNotifierProvider.autoDispose<ForumNotifi
   ForumNotificationsController.new,
 );
 
-// ── Search and people ────────────────────────────────────────────────────────
 
 final forumSearchProvider = FutureProvider.autoDispose.family<ForumSearchResult, String>((ref, query) async {
   final term = query.trim();
   if (term.isEmpty) return const ForumSearchResult();
-  // Typing: wait for a pause before asking (a newer query disposes this one).
   final cancelled = Completer<void>();
   ref.onDispose(() {
     if (!cancelled.isCompleted) cancelled.complete();

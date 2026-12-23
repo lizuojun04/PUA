@@ -1,24 +1,16 @@
 part of '../artifact_preview.dart';
 
-// Web pages and SVG drawings rendered, sound played, a ZIP's contents
-// browsed, a video in the player: what used to be source text or 「无法预览」.
 
-/// A web page is read up to this size; each file it asks for, up to the next.
 const _pageBytes = 32 * 1024 * 1024;
 const _pageAssetBytes = 128 * 1024 * 1024;
 
-/// Sound files are downloaded for playback up to this size.
 const _audioBytes = 256 * 1024 * 1024;
 
-/// Whether this platform plays sound and video in the app (`dsh/media_video`).
 bool get _playsMedia => defaultTargetPlatform != TargetPlatform.iOS;
 
-// ── Web pages and SVG ───────────────────────────────────────────────────────
 
 enum _Backdrop { light, dark, checker }
 
-/// The page around an SVG: drawn as large as fits (it is vector), over a
-/// backdrop that shows what is transparent. Zooms with two fingers.
 @visibleForTesting
 String svgPreviewHtml(Uri svg) {
   final src = const HtmlEscape(HtmlEscapeMode.attribute).convert(svg.toString());
@@ -64,10 +56,8 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
   Object? _error;
   bool _loading = true;
 
-  /// 0–100 while the WebView loads; null before it starts.
   int? _progress;
 
-  /// The renderer died: say so until the page is opened again (a new WebView).
   bool _gone = false;
   int _generation = 0;
   int _epoch = 0;
@@ -105,21 +95,17 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
       _loading = true;
       _progress = null;
     });
-    // The Host this page was opened on, also for the files the page asks for later.
     final files = ref.read(artifactFilesProvider);
     final sessionId = widget.sessionId;
     final limit = widget.svg ? _remoteImageBytes : _pageBytes;
     try {
       final artifact = await _absolute(ref, sessionId, widget.artifact);
-      // Problems with the page itself (gone, too large, offline) read as usual.
       await files.materialize(sessionId, artifact, maxBytes: limit);
       final server =
           _server ??
           await PageServer.start(
             (path) => path == artifact.path
-                // The page as opened (an older drawing in the chat stays that version).
                 ? files.materialize(sessionId, artifact, maxBytes: limit)
-                // What it asks for, only if the conversation may read it.
                 : files.materialize(
                     sessionId,
                     Artifact(path: path, origin: ArtifactOrigin.linked, turn: 0),
@@ -161,7 +147,6 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
       await Future.wait(
         [
           controller.setJavaScriptMode(JavaScriptMode.unrestricted),
-          // What a browser shows under a page that sets no background.
           controller.setBackgroundColor(widget.svg ? theme.colorScheme.surface : Colors.white),
           controller.setNavigationDelegate(
             NavigationDelegate(
@@ -176,7 +161,6 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
         ].map((f) => f.catchError((_) {})),
       );
       if (!mounted || controller != _controller) return;
-      // After the navigation delegate: a dead renderer is reported, not fatal.
       await _guard.attach(controller, dark: dark, textZoom: textZoom);
       if (!mounted || controller != _controller) return;
       try {
@@ -186,7 +170,6 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
           await controller.loadRequest(url);
         }
       } catch (_) {
-        // A page that can't load shows the WebView's own error page.
       }
     }());
   }
@@ -196,7 +179,6 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
     try {
       back = await controller.canGoBack();
     } catch (_) {
-      /* Unknown: no history then. */
     }
     if (!mounted || controller != _controller) return;
     if (widget.svg && loaded) {
@@ -209,14 +191,12 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
     });
   }
 
-  /// The page's own files stay in it; other sites open in the browser.
   NavigationDecision _navigate(PageServer server, NavigationRequest request) {
     final url = request.url;
     if (server.owns(url) || !request.isMainFrame) return NavigationDecision.navigate;
     if (url.startsWith('about:') || url.startsWith('data:') || url.startsWith('blob:')) {
       return NavigationDecision.navigate;
     }
-    // A link from the site's root (/about.html, /): the same page, at its address here.
     if (server.rebase(url) case final page?) {
       unawaited(_controller?.loadRequest(page).catchError((_) {}));
       return NavigationDecision.prevent;
@@ -231,7 +211,6 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
     try {
       await controller.runJavaScript("document.body && (document.body.className = '${_backdrop.name}');");
     } catch (_) {
-      /* Before the page is there: the next load applies it. */
     }
   }
 
@@ -264,8 +243,6 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
     final controller = _controller;
     final progress = _progress;
     return PopScope(
-      // A page the preview went on to goes back to the one before it first
-      // (while there is a page to go back in).
       canPop: !_canGoBack || _gone,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_gone) unawaited(_controller?.goBack().catchError((Object _) {}));
@@ -283,7 +260,6 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
                 child: RendererGone(label: l10n.viewPageClosed, onReopen: _reopen),
               ),
             ),
-          // A hairline under the bar, as a browser shows a page coming in.
           Positioned(
             top: 0,
             left: 0,
@@ -315,9 +291,7 @@ class _WebPreviewState extends ConsumerState<_WebPreview> {
   }
 }
 
-// ── Sound ───────────────────────────────────────────────────────────────────
 
-/// How far the skip buttons go.
 const _skipMs = 15000;
 
 class _AudioPreview extends ConsumerStatefulWidget {
@@ -345,7 +319,6 @@ class _AudioPreviewState extends ConsumerState<_AudioPreview> with WidgetsBindin
   Object? _error;
   double? _progress;
 
-  /// Where the thumb is held (a drag, or a seek on its way).
   double? _seeking;
   bool _commanding = false;
   bool _polling = false;
@@ -382,7 +355,6 @@ class _AudioPreviewState extends ConsumerState<_AudioPreview> with WidgetsBindin
     try {
       await _player.close(handle.texture);
     } catch (_) {
-      /* Already released. */
     }
   }
 
@@ -462,7 +434,6 @@ class _AudioPreviewState extends ConsumerState<_AudioPreview> with WidgetsBindin
       await command(handle.texture);
       await _poll();
     } catch (error) {
-      // Not in the foreground any more: it just doesn't start.
       if (error is PlatformException && error.code == 'background') return;
       if (mounted && identical(_handle, handle)) _fail(error);
     } finally {
@@ -470,8 +441,6 @@ class _AudioPreviewState extends ConsumerState<_AudioPreview> with WidgetsBindin
     }
   }
 
-  /// Seeks go out whatever else is under way; the thumb stays where it was
-  /// put until the player is there.
   Future<void> _seekTo(int positionMs) async {
     final handle = _handle;
     if (handle == null) return;
@@ -494,7 +463,6 @@ class _AudioPreviewState extends ConsumerState<_AudioPreview> with WidgetsBindin
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // The player pauses itself in the background; the controls catch up on return.
     if (state == AppLifecycleState.resumed) {
       if (_handle != null) _startPolling();
     } else {
@@ -503,7 +471,6 @@ class _AudioPreviewState extends ConsumerState<_AudioPreview> with WidgetsBindin
     }
   }
 
-  /// The position, a few times a second, while the page is in front.
   void _startPolling() {
     _poller?.cancel();
     _poller = Timer.periodic(const Duration(milliseconds: 250), (_) => unawaited(_poll()));
@@ -568,7 +535,6 @@ class _AudioPreviewState extends ConsumerState<_AudioPreview> with WidgetsBindin
     final mono = AppType.monoLabel(color: dsh.textTertiary);
     return LayoutBuilder(
       builder: (context, box) {
-        // As large as the page allows, leaving room for the controls below.
         final byWidth = box.maxWidth - 96;
         final byHeight = box.maxHeight - 340;
         final cover = (byWidth < byHeight ? byWidth : byHeight).clamp(120.0, 280.0);
@@ -717,14 +683,11 @@ class _AudioPreviewState extends ConsumerState<_AudioPreview> with WidgetsBindin
   }
 }
 
-/// A name without its extension (「录音 3.m4a」 → 「录音 3」).
 String _stemOf(String name) {
   final dot = name.lastIndexOf('.');
   return dot > 0 ? name.substring(0, dot) : name;
 }
 
-/// The file's own cover, or a quiet glass square with a note; it settles in
-/// a little while paused, as a record player's would.
 class _AudioCover extends StatelessWidget {
   const _AudioCover({required this.size, required this.artwork, required this.playing});
 
@@ -813,7 +776,6 @@ class _PlayButton extends StatelessWidget {
   }
 }
 
-/// A turning arrow with the seconds it skips inside.
 class _SkipButton extends StatelessWidget {
   const _SkipButton({super.key, required this.forward, required this.tooltip, required this.onPressed});
 
@@ -846,9 +808,7 @@ class _SkipButton extends StatelessWidget {
   }
 }
 
-// ── Video ───────────────────────────────────────────────────────────────────
 
-/// The chat's video player for a workspace file (its path made absolute first).
 class _VideoPreview extends ConsumerStatefulWidget {
   final bool embedded;
   const _VideoPreview({
@@ -863,10 +823,8 @@ class _VideoPreview extends ConsumerStatefulWidget {
   final String sessionId;
   final Artifact artifact;
 
-  /// The page around a problem or the wait.
   final Widget Function(Widget body) frame;
 
-  /// The player's own, after 保存到相册.
   final List<Widget> actions;
 
   @override
@@ -874,7 +832,6 @@ class _VideoPreview extends ConsumerStatefulWidget {
 }
 
 class _VideoPreviewState extends ConsumerState<_VideoPreview> {
-  // Captured once: the player keeps to the Host it was opened on.
   late final ArtifactFiles _files = ref.read(artifactFilesProvider);
   Artifact? _resolved;
   Object? _error;
@@ -915,10 +872,7 @@ class _VideoPreviewState extends ConsumerState<_VideoPreview> {
   }
 }
 
-// ── ZIP ─────────────────────────────────────────────────────────────────────
 
-/// One level of an archive: its folders (with what is directly in each) and
-/// its files, by name.
 @visibleForTesting
 ({List<({String name, int items})> folders, List<ZipEntry> files}) zipLevel(List<ZipEntry> entries, String folder) {
   final prefix = folder.isEmpty ? '' : '$folder/';
@@ -963,12 +917,10 @@ class _ZipPreview extends ConsumerStatefulWidget {
 class _ZipPreviewState extends ConsumerState<_ZipPreview> {
   final _search = TextEditingController();
 
-  /// Files and folders, without macOS's `__MACOSX/` shadow copies.
   List<ZipEntry>? _entries;
   Object? _error;
   String _query = '';
 
-  /// The folder on screen, '' at the top.
   String _folder = '';
   int _epoch = 0;
 
@@ -1014,7 +966,6 @@ class _ZipPreviewState extends ConsumerState<_ZipPreview> {
       final kept = [for (final e in entries) if (!e.path.startsWith('__MACOSX/')) e];
       setState(() {
         _entries = kept;
-        // A new version may not have the folder any more.
         if (_folder.isNotEmpty && !kept.any((e) => e.path.startsWith('$_folder/'))) _folder = '';
       });
     } catch (error) {
@@ -1089,7 +1040,6 @@ class _ZipPreviewState extends ConsumerState<_ZipPreview> {
     final parts = _folder.isEmpty ? const <String>[] : _folder.split('/');
     final up = parts.isEmpty ? '' : parts.take(parts.length - 1).join('/');
     return PopScope(
-      // Back climbs out of a folder before it leaves the archive.
       canPop: _folder.isEmpty || searching,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _go(up);
@@ -1155,8 +1105,6 @@ class _ZipPreviewState extends ConsumerState<_ZipPreview> {
   }
 }
 
-/// A file in an archive: what it is, how big unpacked; [subtitle] says where
-/// it is when the list mixes folders (a search).
 class _ZipFileRow extends StatelessWidget {
   const _ZipFileRow({required this.entry, this.subtitle});
 

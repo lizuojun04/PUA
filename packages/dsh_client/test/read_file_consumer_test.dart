@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
-/// The production readFile loop owns all sequencing; this carrier only answers windows.
 class _Windows extends DshCarrier {
   int reads = 0;
   @override
@@ -35,7 +34,6 @@ class _Windows extends DshCarrier {
   Future<void> close() async {}
 }
 
-/// Real HTTP decoding and fallback. No mocked private SDK methods.
 class _HttpFiles {
   _HttpFiles(this.server, this.malformed);
   final HttpServer server;
@@ -60,7 +58,6 @@ class _HttpFiles {
           } else if (request.uri.path == '/api/workspaceFiles/readBytes') {
             host.reads++;
             if (malformed) {
-              // Same real undecodable-first-response condition as deliverables_test.
               request.response.write('not an RPC envelope');
               await request.response.close();
               return;
@@ -97,7 +94,6 @@ class _HttpFiles {
   }
 }
 
-/// Observes both error channels; no ignored async consumer failure can count as success.
 Future<({Object result, List<Object> zoneErrors})> _failure(
   Future<int> Function(Future<void> Function(Object) failConsumer) read,
 ) async {
@@ -112,8 +108,6 @@ Future<({Object result, List<Object> zoneErrors})> _failure(
       await Future<void>.value();
       throw error;
     } finally {
-      // This separate successful signal does not attach an error handler to the
-      // consumer Future. The old void API must still expose its real zone leak.
       terminal.complete();
     }
   }
@@ -134,13 +128,7 @@ Future<({Object result, List<Object> zoneErrors})> _failure(
     ),
   );
   final result = await settled.future;
-  // No more consumers can start after this readFile terminates. Join every one
-  // it started, including the extra windows the old API erroneously delivered.
   await Future.wait(consumers.map((consumer) => consumer.future));
-  // Do not await a predicted number of zone errors: a broken implementation may
-  // swallow a consumer error and return success. The result assertion must then
-  // fail promptly. The captured parent zone also receives every uncaught error,
-  // including one delivered after this helper returns.
   return (result: result, zoneErrors: zoneErrors);
 }
 
@@ -243,8 +231,6 @@ void main() {
         )
         .whenComplete(() => finished = true);
     await entered.future;
-    // Consumer entry completes before either implementation can settle readFile;
-    // a microtask barrier lets the old non-awaiting completion become observable.
     await Future<void>.value();
     final finishedWhileHeld = finished;
     final progressWhileHeld = List<int>.of(progress);

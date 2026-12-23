@@ -1,13 +1,8 @@
 import Flutter
 import UIKit
 
-// dsh/performance and its events, after ohos/.../PerformancePlugin.ets and
-// OhosThermalState.ets. The tier is a default, not a benchmark. iOS has nothing like
-// Android's media performance class, so nothing here reads a phone as `high`.
 
 final class PerformanceChannel: NSObject, FlutterStreamHandler {
-  // Lower than Android's 5 GiB: 4 GB iPhones (11 to 13) report about 3.7 GiB and run
-  // this app's effects fine. Only the 3 GB and smaller ones count as low.
   private static let lowMemoryBytes: UInt64 = 3584 * 1024 * 1024
 
   private let methods: FlutterMethodChannel
@@ -32,12 +27,10 @@ final class PerformanceChannel: NSObject, FlutterStreamHandler {
     let center = NotificationCenter.default
     center.addObserver(self, selector: #selector(changed), name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
     center.addObserver(self, selector: #selector(changed), name: .NSProcessInfoPowerStateDidChange, object: nil)
-    // A suspended app hears neither of those.
     center.addObserver(self, selector: #selector(changed), name: UIApplication.didBecomeActiveNotification, object: nil)
     refresh()
   }
 
-  /// The current snapshot on listen closes the gap between the method's answer and this stream.
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     sink = events
     events(snapshot())
@@ -49,7 +42,6 @@ final class PerformanceChannel: NSObject, FlutterStreamHandler {
     return nil
   }
 
-  /// Posted on any thread.
   @objc private func changed() {
     onMain { [weak self] in self?.refresh() }
   }
@@ -66,7 +58,6 @@ final class PerformanceChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  /// At the deadline the state is read again: an old cool reading proves nothing.
   private func scheduleRecovery() {
     recovery?.cancel()
     recovery = nil
@@ -119,9 +110,6 @@ final class PerformanceChannel: NSObject, FlutterStreamHandler {
   }
 }
 
-/// `serious` is where iOS says performance is affected, the nearest to Android's MODERATE and
-/// HarmonyOS's WARM: `fair` is ordinary on a phone that's charging. Once light it stays light
-/// until 30 seconds of being cool, in system uptime: product hysteresis, not a cooling time.
 private struct ThermalPolicy {
   static let recovery: TimeInterval = 30
 
@@ -139,7 +127,6 @@ private struct ThermalPolicy {
     }
   }
 
-  /// Whether anything observable changed.
   mutating func update(_ value: ProcessInfo.ThermalState, now: TimeInterval) -> Bool {
     let before = (state, lightweight, coolSince)
     switch value {
@@ -158,7 +145,6 @@ private struct ThermalPolicy {
         }
       }
     @unknown default:
-      // Not evidence of cooling.
       return false
     }
     state = value

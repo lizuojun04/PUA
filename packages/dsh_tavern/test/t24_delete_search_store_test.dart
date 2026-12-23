@@ -34,7 +34,6 @@ void main() {
         }
       }
 
-      // Exercise both null parents (root swipes) and swipes below a message.
       for (final parent in [null, _add(store, chat, null, 'parent')]) {
         final before = _add(store, chat, parent, 'before');
         final active = _add(store, chat, parent, 'active');
@@ -77,8 +76,6 @@ void main() {
     store.selectNode(chat, bLeaf);
     store.selectNode(chat, leaf);
     final nodes = _contents(database, [a, leaf]);
-    // Deletion invalidates remembered sources permanently; undo restores the
-    // rows and state but must not revive their previous source epoch.
     final afterDelete = [
       for (final node in nodes) {...node, 'source_epoch': (node['source_epoch']! as int) + 1},
     ];
@@ -86,7 +83,6 @@ void main() {
     late String token;
     store.transaction(() {
       token = store.softDeleteFrom(chat, a);
-      // Facade runtime/inspection cleanup must not invalidate this undo.
       store.updateChat(chat, variables: {'after': true}, metadata: {'foreign': 'new metadata'});
     });
     expect(_path(store, chat), [root, b, bLeaf]);

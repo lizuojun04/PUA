@@ -685,7 +685,6 @@ void main() {
       writeReports: {1: report},
       artifacts: [artifact],
     );
-    // The real amendment is accepted before the old possible write is observed.
     say('amend');
     final inputs = receiptBindings(suffix: '-new');
     store.amendReceiptsTask(

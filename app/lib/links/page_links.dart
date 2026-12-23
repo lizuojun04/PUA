@@ -1,16 +1,3 @@
-// `pua://open/<page>` opens one of the app's pages and
-// does nothing else. The bundled guide (docs/guide, the pua-guide skill)
-// links to pages this way, so a reply can say 「在这里打开」. A reply's
-// Markdown link reaches the router through [openReplyPageLink]
-// (ui/chat/render/markdown_body.dart); a link from outside the app arrives
-// through [LinkHost] like any other.
-//
-// Pages only, from a fixed list: the settings index's pages and rows (a row
-// opens its page) and a few 全部功能 pages; nothing that switches the
-// conversation or the host, opens a sheet, runs an action, or needs an open
-// conversation. An unknown page gets the router's 「无法打开这个链接」; one this
-// OS doesn't have yet says that instead.
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -22,23 +9,15 @@ import '../ui/features/feature_catalog.dart';
 import '../ui/settings/index/settings_pages.dart';
 import 'link_router.dart';
 
-/// The host of page links: `pua://open/<page>`.
 const pageLinkHost = 'open';
 
-/// 全部功能 pages a link may open that aren't settings, by their
-/// [FeatureItem.id]: each is a native page that needs no open conversation.
-/// Settings pages and rows answer through the settings index
-/// ([SettingsIndex.linkIds]).
 const catalogPageLinks = <String>{'schedules', 'cordis', 'agent-team', 'forum', 'community', 'ds-bot', 'workspaces'};
 
-/// Every page a link may name.
 Set<String> get pageLinkIds => {
   ...SettingsIndex.linkIds,
   ...catalogPageLinks,
 };
 
-/// The page id [uri] names: exactly `pua://open/<id>` (a trailing slash is
-/// fine) with an id from [pageLinkIds]; null otherwise.
 String? pageLinkId(Uri uri) {
   if (uri.scheme.toLowerCase() != appLinkScheme || uri.host.toLowerCase() != pageLinkHost) return null;
   if (uri.userInfo.isNotEmpty || uri.hasPort || uri.hasQuery || uri.hasFragment) return null;
@@ -48,8 +27,6 @@ String? pageLinkId(Uri uri) {
   return pageLinkIds.contains(id) ? id : null;
 }
 
-/// The page for [id] ([pageLinkIds]); [sessionId] is the conversation open in
-/// the chat, as 全部功能 passes it.
 Widget? pageForId(String id, String? sessionId) {
   if (settingsPageForLink(id, sessionId: sessionId) case final page?) return page;
   if (!catalogPageLinks.contains(id)) return null;
@@ -64,10 +41,6 @@ Widget? pageForId(String id, String? sessionId) {
 
 typedef PageResolver = Widget? Function(String id, String? sessionId);
 
-/// [pageForId] (tests swap in light pages); on HarmonyOS, Android's own pages
-/// lead to its form of them ([SettingsIndex.ohosLink]) or have none
-/// ([registerPageLinks] says so). Android and iOS have nothing of HarmonyOS's own;
-/// iOS has none of Android's own but what it has too ([SettingSpot.iosToo]).
 final pageLinkResolverProvider = Provider<PageResolver>((ref) {
   final os = ref.watch(operatingSystemProvider);
   if (os == 'ohos') {
@@ -83,8 +56,6 @@ final pageLinkResolverProvider = Provider<PageResolver>((ref) {
       : pageForId(id, sessionId);
 });
 
-/// Routes `pua://open/…` to its page, pushed over the home route. [session]
-/// reads the conversation open in the chat. Returns the unregister function.
 VoidCallback registerPageLinks(LinkRouter router, {String? Function()? session, PageResolver page = pageForId}) =>
     router.registerLinkHandler(pageLinkHost, (uri) async {
       final id = pageLinkId(uri);
@@ -100,9 +71,6 @@ VoidCallback registerPageLinks(LinkRouter router, {String? Function()? session, 
       return true;
     });
 
-/// A link tapped in a reply: when it is a page link (any `pua://open/…`),
-/// hands it to the router — which opens the page, or shows its toast for one
-/// it doesn't know — and returns true. False for every other link.
 bool openReplyPageLink(BuildContext context, String url) {
   final uri = Uri.tryParse(url.trim());
   if (uri == null || uri.scheme.toLowerCase() != appLinkScheme || uri.host.toLowerCase() != pageLinkHost) {
@@ -111,7 +79,6 @@ bool openReplyPageLink(BuildContext context, String url) {
   try {
     unawaited(ProviderScope.containerOf(context, listen: false).read(linkRouterProvider).open(uri));
   } catch (_) {
-    // No provider scope above this text (a detached render): nothing to open.
   }
   return true;
 }

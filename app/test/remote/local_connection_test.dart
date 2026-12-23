@@ -29,7 +29,6 @@ class _Settings extends SettingsController {
   AppSettings build() => const AppSettings(loaded: true);
 }
 
-/// Waiting out a reconnect backoff until asked to try now.
 class _BackoffMux extends ReadyMux {
   var current = DshConnectionState.connected;
   var reconnects = 0;

@@ -2,8 +2,6 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { checkAbort, fail } from './errors.js';
 
-// Parse bounded ISO BMFF metadata, never trust a URL extension or a provider's dimensions.
-// This verifies container structure and the video track, not complete pixel decoding.
 function boxes(bytes, start = 0, end = bytes.length) {
   const result = [];
   for (let at = start; at < end;) {

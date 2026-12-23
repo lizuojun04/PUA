@@ -1,27 +1,17 @@
 // Portions derived from Libraries.dev Bot avatars (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-/* The form: once per outline (× texture size × depth) the outline is
-   rasterised into a small grid and turned into a signed distance, a pillow
-   height field (the torsion function of the outline, so lobes are domes,
-   rays are tubes and there is no crease), its normals as matcap cells, and
-   baked ambient occlusion. Pure Dart on typed lists, so it bakes off the UI
-   isolate. A port of the author's plastic.ts (form, relief, rim). */
 
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// The texture covers design units [-pad, 100 + pad].
 const pad = 3.0;
 const span = 100 + 2 * pad;
 
-/// Matcap side: (nx, ny) ∈ [-1, 1]² in m × m cells.
 const matcapM = 64;
 const _inf = 1e12;
 
-/// Texture size for an avatar `devicePx` wide (logical px × dpr, dpr capped at 2).
 int formTier(double devicePx) => devicePx <= 100 ? 64 : (devicePx <= 224 ? 96 : 128);
 
-/// One baked outline at one texture size.
 class BotAvatarForm {
   BotAvatarForm({
     required this.n,
@@ -35,18 +25,13 @@ class BotAvatarForm {
 
   final int n;
 
-  /// bilinear cell in the matcap: index of the top-left cell …
   final Uint16List i00;
 
-  /// … and the weights inside it, 0–255
   final Uint8List wx;
   final Uint8List wy;
 
-  /// baked occlusion × edge darkening, gamma-compensated, 0–255; 0 = not drawn
   final Uint8List ao;
 
-  /// signed distance to the outline in design units (positive inside), and the
-  /// pillow height
   final Float32List sd;
   final Float32List h;
 
@@ -55,10 +40,8 @@ class BotAvatarForm {
   Ring? _ring;
   Lift? _lift;
 
-  /// fabric's halo misses, by turn step (see [measureMiss])
   final misses = <String, (double, double)>{};
 
-  /// the surface's highest point
   late final double top = () {
     var t = 0.0;
     for (final v in h) {
@@ -68,11 +51,7 @@ class BotAvatarForm {
   }();
 }
 
-/* ── the raster ──────────────────────────────────────────────────────── */
 
-/// Coverage (0–255) of closed polygons under the affine `m` (a, b, c, d, e, f:
-/// x' = a·x + c·y + e, y' = b·x + d·y + f) on an n × n pixel grid, non-zero
-/// winding, four sub-rows a pixel with exact coverage along each.
 Uint8List rasterize(List<Float64List> polys, int n, List<double> m) {
   const sub = 4;
   final rows = n * sub;
@@ -113,7 +92,6 @@ Uint8List rasterize(List<Float64List> polys, int n, List<double> m) {
   final acc = Float64List(n * n);
   for (var r = 0; r < rows; r++) {
     final a = count[r], b = count[r + 1];
-    /* insertion sort: a sub-row crosses a handful of edges */
     for (var i = a + 1; i < b; i++) {
       final x = xs[i], d = dirs[i];
       var j = i - 1;
@@ -161,16 +139,12 @@ void _span(Float64List acc, int o, int n, double xa, double xb, double w) {
   if (ib < n) acc[o + ib] += (xb - ib) * w;
 }
 
-/// The coverage of an outline over design units [-pad, 100 + pad].
 Uint8List rasterizeOutline(List<Float64List> polys, int n) {
   final u = span / n;
   return rasterize(polys, n, [1 / u, 0, 0, 1 / u, pad / u, pad / u]);
 }
 
-/* ── distance, blur, the pillow ──────────────────────────────────────── */
 
-/* Felzenszwalb–Huttenlocher 1-D squared distance transform; s gets the index
-   of the nearest site. */
 void _edt1d(Float64List f, int n, Float64List d, Int32List s, Int32List v, Float64List z) {
   var k = 0;
   v[0] = 0;
@@ -200,8 +174,6 @@ void _edt1d(Float64List f, int n, Float64List d, Int32List s, Int32List v, Float
   }
 }
 
-/// Squared texel distance from every texel to the nearest texel whose mask
-/// equals `site`, and (optionally) that texel's index.
 void edt2d(Uint8List mask, int site, int n, Float64List out, Int32List? near) {
   final f = Float64List(n), d = Float64List(n), z = Float64List(n + 1);
   final s = Int32List(n), v = Int32List(n);
@@ -229,7 +201,6 @@ void edt2d(Uint8List mask, int site, int n, Float64List out, Int32List? near) {
   }
 }
 
-/* Separable binomial blur [1 4 6 4 1]/16, edges clamped. */
 void _blur5(Float32List a, int n, Float32List tmp) {
   for (var y = 0; y < n; y++) {
     final o = y * n;
@@ -256,8 +227,6 @@ class _Level {
   final Float32List phi;
 }
 
-/* Δφ = −1 on the inside texels, φ = 0 outside: Gauss–Seidel with
-   over-relaxation, cascaded from a quarter-size grid. */
 Float32List _poisson(Uint8List cov, int nn, double u) {
   final levels = <_Level>[];
   for (var n = nn, f = 1; (f <= 4 && n % 2 == 0) || f == 1; n >>= 1, f <<= 1) {
@@ -294,7 +263,6 @@ Float32List _poisson(Uint8List cov, int nn, double u) {
   for (var l = levels.length - 1; l >= 0; l--) {
     final lv = levels[l], f = 1 << l;
     if (l < levels.length - 1) {
-      /* bilinear prolongation from the coarser level */
       final c = levels[l + 1], n = lv.n, cn = c.n;
       for (var y = 0; y < n; y++) {
         final fy = ((y + 0.5) / 2 - 0.5).clamp(0.0, cn - 1.0), y0 = fy.floor(), y1 = math.min(cn - 1, y0 + 1);
@@ -321,8 +289,6 @@ Float32List _poisson(Uint8List cov, int nn, double u) {
 const _dx = [1, 1, 0, -1, -1, -1, 0, 1], _dy = [0, 1, 1, 1, 0, -1, -1, -1];
 const _dl = [1.0, math.sqrt2, 1.0, math.sqrt2, 1.0, math.sqrt2, 1.0, math.sqrt2];
 
-/// The form of one outline from its coverage raster (n × n, 0–255, over design
-/// units [-pad, 100 + pad]).
 BotAvatarForm buildForm(Uint8List cov, int n, double halfDepth) {
   final u = span / n, nn = n * n;
   final mask = Uint8List(nn);
@@ -330,8 +296,6 @@ BotAvatarForm buildForm(Uint8List cov, int n, double halfDepth) {
     mask[i] = cov[i] >= 128 ? 1 : 0;
   }
 
-  /* signed distance to the outline, in design units, positive inside;
-     antialiased edge texels give the sub-texel offset */
   final dIn = Float64List(nn), dOut = Float64List(nn), nearIn = Int32List(nn);
   edt2d(mask, 0, n, dIn, null);
   edt2d(mask, 1, n, dOut, nearIn);
@@ -340,12 +304,9 @@ BotAvatarForm buildForm(Uint8List cov, int n, double halfDepth) {
     final a = cov[i] / 255;
     sd[i] = u * (a > 0 && a < 1 ? a - 0.5 : (mask[i] != 0 ? math.sqrt(dIn[i]) - 0.5 : 0.5 - math.sqrt(dOut[i])));
   }
-  /* round the medial-axis crease into a ridge (σ ≈ 2.2 texels) */
   _blur5(sd, n, tmp);
   _blur5(sd, n, tmp);
 
-  /* the pillow: the torsion function; its height follows the inradius, so
-     thin parts are their own low tubes */
   final phi = _poisson(cov, n, u);
   var phiMax = 0.0;
   for (var i = 0; i < nn; i++) {
@@ -360,10 +321,9 @@ BotAvatarForm buildForm(Uint8List cov, int n, double halfDepth) {
   }
   _blur5(h, n, tmp);
 
-  /* normals, silhouette fix, horizon AO, matcap cells */
   final i00 = Uint16List(nn), wx = Uint8List(nn), wy = Uint8List(nn), ao = Uint8List(nn);
   final steps = n <= 64 ? const [1, 2, 3, 5, 8] : (n <= 96 ? const [1, 2, 4, 7, 11] : const [1, 2, 4, 7, 11, 15]);
-  const halo = 64; // outside texels within 8 texels borrow their nearest inside texel
+  const halo = 64;
   final last = n - 1;
   for (var y = 0; y < n; y++) {
     for (var x = 0; x < n; x++) {
@@ -382,7 +342,6 @@ BotAvatarForm buildForm(Uint8List cov, int n, double halfDepth) {
       nz /= len;
       final dd = math.max(0.0, sd[src]);
       if (dd < 2) {
-        /* toward the in-plane outward direction, so the silhouette grazes */
         var gx = sd[sy * n + xr] - sd[sy * n + xl], gy = sd[yd * n + sx] - sd[yu * n + sx];
         var gl = math.sqrt(gx * gx + gy * gy);
         if (gl == 0) gl = 1;
@@ -398,7 +357,6 @@ BotAvatarForm buildForm(Uint8List cov, int n, double halfDepth) {
         ny /= len;
         nz /= len;
       }
-      /* horizon-based occlusion on the height field */
       final h0 = h[src];
       var occ = 0.0;
       for (var d = 0; d < 8; d++) {
@@ -434,7 +392,6 @@ BotAvatarForm buildForm(Uint8List cov, int n, double halfDepth) {
   return BotAvatarForm(n: n, i00: i00, wx: wx, wy: wy, ao: ao, sd: sd, h: h);
 }
 
-/// A field on the form's grid read at any point, bilinear.
 double bilerp(Float32List f, int n, double x, double y) {
   final last = n - 1;
   final fx = x < 0 ? 0.0 : (x > last ? last.toDouble() : x), fy = y < 0 ? 0.0 : (y > last ? last.toDouble() : y);
@@ -443,10 +400,7 @@ double bilerp(Float32List f, int n, double x, double y) {
   return (f[i] * (1 - tx) + f[i + 1] * tx) * (1 - ty) + (f[i + n] * (1 - tx) + f[i + n + 1] * tx) * ty;
 }
 
-/* ── the profile: an inflated body, not an extruded one ────────────── */
 
-/// The body's slices through its depth: at each depth the outline scaled to
-/// the area and centre of where the surface stands at least that high.
 class Relief {
   Relief(this.top, this.z, this.scale, this.cx, this.cy, this.inset, this.q);
 
@@ -513,8 +467,6 @@ Relief reliefFor(BotAvatarForm form, int k, double round) {
   return r;
 }
 
-/// How high the surface stands at a design point: its depth from the centre
-/// plane, in design units.
 double surfaceAt(BotAvatarForm form, double x, double y, double round) {
   final n = form.n;
   final u = span / n;
@@ -525,9 +477,7 @@ double surfaceAt(BotAvatarForm form, double x, double y, double round) {
   return top * math.pow(math.max(0, v) / top, q);
 }
 
-/* ── the rim: the outline's extent along any direction ─────────────── */
 
-/// The texels just inside the outline, each with its distance in (x, y, d).
 Float32List rimOf(BotAvatarForm form) {
   final hit = form._rim;
   if (hit != null) return hit;
@@ -543,7 +493,6 @@ Float32List rimOf(BotAvatarForm form) {
   return form._rim = Float32List.fromList(pts);
 }
 
-/// About a hundred of the rim's points, in order round its middle.
 class Ring {
   Ring(this.x, this.y, this.d);
   final Float32List x;
@@ -576,14 +525,12 @@ Ring ringOf(BotAvatarForm form) {
   );
 }
 
-/// The ring's points from the one nearest angle `a` outward, both ways.
 int ringOrder(int n, double a, int k) {
   final start = (((a + math.pi) / (2 * math.pi)) * n).round();
   final off = k & 1 == 1 ? (k + 1) >> 1 : -(k >> 1);
   return (((start + off) % n) + n) % n;
 }
 
-/// How far the outline reaches along (ex, ey).
 double reach(Float32List rim, double ex, double ey) {
   var m = -_inf;
   for (var i = 0; i < rim.length; i += 3) {
@@ -593,10 +540,7 @@ double reach(Float32List rim, double ex, double ey) {
   return m;
 }
 
-/* ── fabric's lift and soft edge ───────────────────────────────────── */
 
-/// Fabric's lift near the edge, per texel: the baked occlusion with the edge's
-/// darkening taken back out (a pile's edge catches the light), and a gain.
 class Lift {
   Lift(this.ao, this.k);
   final Uint8List ao;
@@ -620,13 +564,10 @@ Lift edgeLift(BotAvatarForm form) {
   return form._lift = l;
 }
 
-/* ── how far fabric's stretched halo misses a turned stack ─────────── */
 
 const missN = 96;
 const missStep = 0.1;
 
-/// The stack's cells outside the outline (`cut`) and the outline's cells away
-/// from the stack (`over`), in design units, with the halo stretch `s` undone.
 (double, double) measureMiss(
   BotAvatarForm form,
   List<Float64List> polys,
@@ -668,7 +609,6 @@ const missStep = 0.1;
   return (cut, over);
 }
 
-/// A · B for canvas affines (a, b, c, d, e, f).
 List<double> mulAffine(List<double> a, List<double> b) => [
   a[0] * b[0] + a[2] * b[1],
   a[1] * b[0] + a[3] * b[1],

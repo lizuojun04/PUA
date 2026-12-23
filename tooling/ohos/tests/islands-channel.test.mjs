@@ -1,7 +1,3 @@
-// Runs the actual IslandsPlugin.ets against the prepared fork's real
-// InstanceManager and WebViewPlatformView (see webview-fork-fixture.mjs for the
-// environment). The system APIs and Flutter's channel are doubles: this is not
-// an ArkTS compiler or a device test.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -54,7 +50,6 @@ function fixture({ webViewPlugin = true, memory = {} } = {}) {
   };
   const registry = {
     has: name => webViewPlugin && name === 'WebViewFlutterPlugin',
-    // As FlutterEngineConnectionRegistry: an unknown name gets an empty plugin.
     get: name => (webViewPlugin && name === 'WebViewFlutterPlugin' ? { getInstanceManager: () => instances } : {}),
   };
   const binding = {
@@ -65,7 +60,6 @@ function fixture({ webViewPlugin = true, memory = {} } = {}) {
   const plugin = new IslandsPlugin();
   plugin.onAttachedToEngine(binding);
   const channel = channels[0];
-  // StandardMessageCodec decodes a Dart map to a JS Map; MethodCall.argument reads it.
   const call = (method, args) => new Promise(resolve => channel.handler.onMethodCall({
     method, args,
     argument: key => (args == null ? null : new Map(Object.entries(args)).get(key)),

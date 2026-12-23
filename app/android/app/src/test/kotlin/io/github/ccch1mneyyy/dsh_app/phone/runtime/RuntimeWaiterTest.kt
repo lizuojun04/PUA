@@ -110,7 +110,6 @@ class RuntimeWaiterTest {
             quietMs = policy.quietMs, timeoutMs = policy.timeoutMs,
             cancelled = { false }, read = clock::read, ready = { true }, same = { a, b -> a == b },
             changed = { policy.allowEarlyStable && it != "first item" })
-        // This is the last admitted page; returning a placeholder here cannot be repaired by another scroll.
         val lastPage = result.value.split('|')
         assertEquals(listOf("first item", "second item"), lastPage)
         assertTrue("the old repeated-page loading allowance must not disappear", result.waitMs >= 1_150L)
@@ -137,7 +136,7 @@ class RuntimeWaiterTest {
         val clock = Clock(emptyList(), "current screen")
         val result = RuntimeWaiter(clock).await(since = 0, firstMs = 1_500, quietMs = 300, timeoutMs = 3_000,
             cancelled = { false }, read = clock::read, ready = { true }, same = { a, b -> a == b },
-            changed = { false }) // No pre-action observation is not evidence of a changed screen.
+            changed = { false })
         assertEquals(legacyWait(emptyList()), result.waitMs)
         assertEquals(1_500L, result.waitMs)
         assertEquals(2, clock.reads)
@@ -200,7 +199,6 @@ class RuntimeWaiterTest {
                 timeoutMs = 3_000, unfinishedMs = 1_600, cancelled = { false },
                 read = {
                     if (clock.reads == 0) {
-                        // An event arrives during capture; its cursor requests the second read.
                         clock.awaitChange(0, 1_900) { false }
                         clock.now = 1_900
                     } else if (clock.reads == 1) clock.now += 1_900
@@ -283,7 +281,6 @@ class RuntimeWaiterTest {
         val bounds = Box(0, 0, 400, 800)
         val before = ScreenObservation("example.app", listOf(UiWindow(1, WindowKind.APP,
             "example.app", null, bounds, null)), bounds, false, false, false, listOf("button"))
-        // A hidden root has no readable window or package, but that metadata can still stop changing.
         val hidden = ScreenObservation(null, emptyList(), bounds, null, true, false, emptyList())
         val clock = Clock(listOf(Event(20, "hidden")))
         val result = RuntimeWaiter(clock).await(since = 0, firstMs = 1_500, quietMs = 300, timeoutMs = 3_000,
@@ -502,7 +499,6 @@ class RuntimeWaiterTest {
         assertFalse(result.yieldedForLocalAction)
     }
 
-    /** The original first-event/quiet-gap policy, driven by the same event timeline. */
     private fun legacyWait(events: List<Long>): Long {
         var last = 0L
         var at = 0

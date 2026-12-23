@@ -11,7 +11,6 @@ const reminder = v => {
   return out;
 };
 export function resultFor(action, value) {
-  // The transport must enforce the byte cap BEFORE JSON parsing as well.
   if (Buffer.byteLength(JSON.stringify(value)) > 32768) throw invalid('Native result too large');
   switch (action.kind) {
     case 'reminders_list':

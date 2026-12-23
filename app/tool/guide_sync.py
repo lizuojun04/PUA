@@ -180,7 +180,6 @@ def check_skill(text: str) -> list[str]:
     if f'name: {SKILL}' not in lines:
         errors.append(f'SKILL.md: name must be {SKILL}')
     for line in lines:
-        # Plain YAML scalars: one more `: ` or ` #` and DSH can't read the skill.
         key, _, value = line.partition(': ')
         if not line.startswith('#') and (': ' in value or ' #' in value or value[:1] in '\'"[]{}&*!|>%@`'):
             errors.append(f'SKILL.md: {key} must be a plain one-line value (no ": ", " #" or leading quote)')
@@ -312,7 +311,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
-    # CLI output is UTF-8 even when redirected through a legacy-codepage pipe.
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8', errors=stream.errors)
     raise SystemExit(main())

@@ -58,8 +58,6 @@ class _A11yRestoreSheetState extends ConsumerState<A11yRestoreSheet> {
     });
   }
 
-  /// Only a root connection; 不打扰模式 stays as it is, and so does an Android
-  /// version that can't run it (the grant needs no virtual display).
   Future<void> _prepareRoot() async {
     if (_busy || !ref.read(phoneProvider).status.ready ||
         !await confirmRisk(context, RiskNotices.rootChannel) || !mounted) {
@@ -91,13 +89,10 @@ class _A11yRestoreSheetState extends ConsumerState<A11yRestoreSheet> {
     final status = ref.watch(phoneProvider).status;
     final keeper = status.a11yKeeper;
     final privileged = status.background.privileged;
-    // The versioned path names Sui and root too; old native modules say it in a11yKeeper.
     final path = privileged?.grantPath ?? keeper.path;
-    // Root was picked but its connection is gone: never quietly another way.
     final rootLost = path == 'setup' && (privileged?.rootSelected ?? false);
     final offerRoot =
         path == 'setup' && !rootLost && status.background.supportedModes.contains(PhonePrivilegedMode.root);
-    // A root prompt already open (from either page) is answered first, not asked twice.
     final idle = status.ready && status.enabled && !_busy && !status.background.root.starting;
     return SafeArea(
       top: false,

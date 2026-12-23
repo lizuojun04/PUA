@@ -5,14 +5,12 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The whole 不打扰模式 admission model: mode, Android version, a connected channel, real occupancy. */
 class BackgroundAdmissionTest {
     private fun capacity(mode: String = "shizuku", androidOk: Boolean = true, busy: Boolean = false,
                          peerLimit: Int = 3, configured: Int = 3) =
         BackgroundPolicy.capacity(mode, androidOk, busy, peerLimit, configured)
 
     @Test fun aConnectedChannelIsReadyAndHasSlotsWhateverItsHandshakeOmitted() {
-        // A PROBE with only ok=true: no owner-scope, release-receipt, recovery or self-check fields.
         assertEquals(1, backgroundRequestLimit(true, multiplexed = false))
         assertEquals(3, backgroundRequestLimit(true, multiplexed = true))
         for (mode in listOf("shizuku", "sui", "root", "adb")) {
@@ -26,7 +24,6 @@ class BackgroundAdmissionTest {
     @Test fun anUnconfirmedReleaseLeavesNoSlotBehind() {
         val peer = object : PrivilegedChannel {
             override val backgroundLimit = 1
-            // A RELEASE reply without the owner envelope: the screen's release is not confirmed.
             override fun execute(request: Bundle, beforeSend: () -> Unit): Bundle =
                 Bundle().apply { beforeSend(); putBoolean(Proto.OK, false); putString(Proto.ERROR, "releasePending") }
             override fun alive() = true
@@ -36,14 +33,14 @@ class BackgroundAdmissionTest {
         @Suppress("UNCHECKED_CAST")
         val io = BackgroundDisplay::class.java.getDeclaredField("resourceIo")
             .apply { isAccessible = true }.get(display) as BackgroundDisplayIo<PrivilegedChannel>
-        io.call { io.startResource(peer, { commit -> commit() }) { true } } // The opened screen's pin.
-        assertFalse(display.release()) // BackgroundControl.endTask then discards this peer ...
+        io.call { io.startResource(peer, { commit -> commit() }) { true } }
+        assertFalse(display.release())
         val tasks = PhoneTasks(clock = { 100L }, idSource = { 1L })
         val owner = (tasks.begin() as PhoneTasks.Begin.Go).owner
         val slot = BackgroundTaskSlot<BackgroundDisplay, PrivilegedChannel>(Any())
         val record = checkNotNull(slot.acquire(owner, peer, 1, { true }) { display })
         slot.seal(owner.taskId)
-        assertTrue(slot.complete(record)) // ... and completes the record anyway.
+        assertTrue(slot.complete(record))
         assertFalse(slot.occupied)
         assertNull(slot.boundPeer)
     }
@@ -59,7 +56,6 @@ class BackgroundAdmissionTest {
         assertEquals(BackgroundPolicy.Capacity(0, "unsupported"), capacity(androidOk = false))
         assertEquals(BackgroundPolicy.Capacity(0, "busy"), capacity(busy = true))
         assertEquals(BackgroundPolicy.Capacity(0, "connectionRequired"), capacity(peerLimit = 0))
-        // A rejected or closed PROBE carries nothing.
         assertEquals(0, backgroundRequestLimit(false, multiplexed = true))
         assertEquals(0, backgroundRequestLimit(null, multiplexed = false))
     }

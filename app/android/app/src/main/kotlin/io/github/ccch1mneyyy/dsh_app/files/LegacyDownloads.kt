@@ -7,9 +7,6 @@ import java.nio.file.Files
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
 
-/** Legacy Downloads: reserve the name and write through the same exclusive open.
- * The caller owns [source]; [name] has already passed FilesPlugin.safeName.
- */
 internal object LegacyDownloads {
     fun copy(source: InputStream, directory: File, name: String): File {
         val initialName = boundedName(name, "")
@@ -22,8 +19,6 @@ internal object LegacyDownloads {
                 number++
                 continue
             }
-            // No delete/reopen after reservation; another save must choose a
-            // different name. Only a successful exclusive open owns cleanup.
             try {
                 output.use { source.copyTo(it) }
                 return target
@@ -38,15 +33,13 @@ internal object LegacyDownloads {
         }
     }
 
-    /** Bound the first exclusive-open candidate as well as every numbered retry. */
     private fun boundedName(name: String, suffix: String): String {
         val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
         val stem = name.substring(0, dot)
         val extension = name.substring(dot)
-        val budget = 255 - suffix.length // The numeric suffix is ASCII.
+        val budget = 255 - suffix.length
         val extensionBytes = extension.toByteArray(Charsets.UTF_8).size
         val prefix = utf8Prefix(stem, budget - extensionBytes)
-        // A numbered name remains usable with an empty stem; keep its complete extension when it fits.
         return if (prefix.isNotEmpty() || (suffix.isNotEmpty() && extensionBytes <= budget)) "$prefix$suffix$extension"
             else utf8Prefix(stem + extension, budget) + suffix
     }

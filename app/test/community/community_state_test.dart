@@ -1,6 +1,3 @@
-// community.json: parsing and its guards, and where the hub's content comes
-// from — bundled, cached, network (newer revisions only), source order.
-
 import 'dart:io';
 
 import 'package:dsh_app/state/community_state.dart';
@@ -113,7 +110,6 @@ void main() {
       expect(prefs.getString('community.source'), 'jsdelivr');
       expect(CommunityFeed.parse(prefs.getString('community.feed')!).revision, 9);
 
-      // Next launch: the cache wins over the bundle, the working source goes first.
       final http = ScriptedHttp({'https://cdn.example/community.json': sampleFeed(revision: 9)});
       now = now.add(const Duration(hours: 7));
       final again = await settled(container(http));

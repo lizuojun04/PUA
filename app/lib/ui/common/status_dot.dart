@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'dart:async';
 
@@ -11,35 +10,24 @@ import '../../performance/refresh_rate.dart';
 import '../theme/motion.dart';
 import '../theme/semantic_colors.dart';
 
-/// 状态语义。业务层把自己的枚举(引擎状态、远程连接状态)映射到这里。
 enum StatusTone {
-  /// 运行中 / 已连接。
   ok,
 
-  /// 启动中 / 连接中 / 安装中(会呼吸)。
   busy,
 
-  /// 降级、需要注意。
   warn,
 
-  /// 失败 / 已崩溃。
   error,
 
-  /// 已停止 / 未连接。
   idle,
 }
 
-/// 状态圆点。[StatusTone.busy] 时缓慢呼吸(透明度 1 ↔ 0.35)。
-///
-/// 颜色**不是唯一信号**:旁边总要配文字("运行中"/"已停止"),
-/// 色弱用户和读屏都靠文字。
 class StatusDot extends StatefulWidget {
   const StatusDot({super.key, required this.tone, this.size = 8, this.animateColor = false});
 
   final StatusTone tone;
   final double size;
 
-  /// Smoothly glides the dot colour on tone changes (used by [AnimatedStatusDot]).
   final bool animateColor;
 
   static Color colorFor(BuildContext context, StatusTone tone) {
@@ -100,8 +88,6 @@ class _StatusDotState extends State<StatusDot> with SingleTickerProviderStateMix
     final tickersEnabled = TickerMode.valuesOf(context).enabled;
     final shouldPulse = widget.tone == StatusTone.busy && !AppMotion.reduced(context);
     if (shouldPulse && isDesktop) {
-      // On desktop Skia, every vsync schedules a full-window swapchain present;
-      // step the ambient 1.2s dot pulse at ~15 Hz instead of 120 Hz.
       final pulse = _desktopPulse ??= _DesktopPulseAnimation();
       _opacity = pulse;
       if (tickersEnabled && _appVisible) {
@@ -163,8 +149,6 @@ class _StatusDotState extends State<StatusDot> with SingleTickerProviderStateMix
   }
 }
 
-/// Low-frequency (15 Hz) smooth breathing [Animation] for desktop [StatusDot]s,
-/// keeping a gentle 1.2s half-cycle while avoiding 120 Hz full-window presents.
 class _DesktopPulseAnimation extends Animation<double>
     with AnimationEagerListenerMixin, AnimationLocalListenersMixin, AnimationLocalStatusListenersMixin {
   static const _stepInterval = Duration(milliseconds: 66);

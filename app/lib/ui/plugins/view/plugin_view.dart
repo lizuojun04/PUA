@@ -1,7 +1,3 @@
-// The app-side API for native plugin views (docs/design/native-plugins-views.md
-// §9). A plugin view is drawn by the dsh-ui renderer with the plugin profile;
-// this file is what the slots (tool cards, panels, the composer strip) use.
-
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -26,9 +22,6 @@ export '../../chat/dsh_ui/dsh_ui_model.dart'
     show DshUiInvalid, DshUiIssue, DshUiParse, DshUiParsed, DshUiView, dshUiPluginComponents;
 export '../../chat/dsh_ui/dsh_ui_plugin.dart';
 
-/// A plugin view: v1 retains its original rendering; v2 includes the fixed
-/// host attribution boundary. [PluginFrame] supplies the outer plugin name.
-/// [view] and [data] are decoded JSON. An invalid root draws one error line.
 class PluginView extends StatefulWidget {
   const PluginView({
     super.key,
@@ -45,20 +38,15 @@ class PluginView extends StatefulWidget {
   final Object? view;
   final Object? data;
 
-  /// null：只读（`actions`、`confirm` 不显示，`options` 只读，`list` 行不可点）。
   final PluginActionHandler? onAction;
 
-  /// Uses the host clock at the real tap, before any local request queue.
   final DateTime Function()? clock;
   final PluginViewBudget budget;
 
-  /// 缺省从上层的 [PluginImages] 取。
   final PluginImageResolver? imageResolver;
 
-  /// 画视图自己的 `title`（面板已经有标题栏时可以关掉）。
   final bool showTitle;
 
-  /// 图表生长（只在内容刚到时开）。
   final bool animate;
 
   @override
@@ -91,8 +79,6 @@ class _PluginViewState extends State<PluginView> {
 
   @override
   Widget build(BuildContext context) {
-    // A palette change rebuilds this view: one that asked for
-    // `accent: "app"` is parsed again with the new accent (the cache knows).
     Theme.of(context);
     _drafts.setHandler(widget.budget == PluginViewBudget.panel ? widget.onAction : null);
     final parsed = parsePluginView(widget.view, data: _drafts.data, budget: widget.budget);
@@ -114,7 +100,6 @@ class _PluginViewState extends State<PluginView> {
   }
 }
 
-/// 已经解析好的视图（工具卡在 `ToolView` 里解析过一次，直接用这个）。
 class PluginViewBody extends StatelessWidget {
   const PluginViewBody({
     super.key,
@@ -172,7 +157,6 @@ class PluginViewBody extends StatelessWidget {
   }
 }
 
-/// 根节点坏了：一行「插件界面有误」。
 class PluginViewError extends StatelessWidget {
   const PluginViewError({super.key});
 
@@ -201,12 +185,6 @@ class PluginViewError extends StatelessWidget {
   }
 }
 
-/// 署名外框：玻璃卡片（圆角 20、内边距 16），顶部一行插件图标 + 插件名
-/// （次要色），[trailing] 在这一行末尾。插件界面一律套它，防止冒充系统
-/// 界面（`docs/design/native-plugins-views.md`）。
-///
-/// [icon] 是 ui.json 图标名；缺省画插件名的首字。[surface] 为 false 时
-/// 只画署名行和内容（已经在卡片或弹层里时用）。
 class PluginFrame extends StatelessWidget {
   const PluginFrame({
     super.key,
@@ -223,7 +201,6 @@ class PluginFrame extends StatelessWidget {
   final bool surface;
   final Widget child;
 
-  /// 署名行的高度（也是图标的格子）。
   static const headerHeight = 24.0;
   static const markSize = 20.0;
 
@@ -273,8 +250,6 @@ class PluginFrame extends StatelessWidget {
   }
 }
 
-/// 插件的小标记（20 × 20）：认识的图标名（[nativeIcon]：ui.json 的名字加
-/// coin、speaker 等）画图标，否则画名字的首字。
 class PluginMark extends StatelessWidget {
   const PluginMark({super.key, required this.name, this.icon});
 
@@ -314,11 +289,6 @@ class PluginMark extends StatelessWidget {
   }
 }
 
-/// 工具卡（`native-plugins-views.md` §8）：工具行展开区。能画就是一张与模型卡
-/// 同一套的卡片（只读），参数和结果（[fallback]）收在卡片下的「详情」里、默认收起；
-/// 画不了是一行「插件界面有误」，下面直接是 [fallback]。
-///
-/// [details] 为 false 时只画卡片（一轮折叠后外露的那张）。
 class PluginToolCard extends StatelessWidget {
   const PluginToolCard({super.key, required this.parse, required this.fallback, this.details = true});
 
@@ -362,7 +332,6 @@ class _ToolCardSurface extends StatelessWidget {
   );
 }
 
-/// 卡片下的「详情」：一行，点开是参数和结果。
 class _ToolCardDetails extends StatefulWidget {
   const _ToolCardDetails({required this.child});
 

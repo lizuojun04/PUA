@@ -429,8 +429,6 @@ void main() {
     );
     final missing = _installPolicyBook(store, 'missing', {'empty': emptyEntry}, [mappings.last]);
 
-    // A schema-14 disabled binding has only these original source columns.
-    // The new nullable policy columns are deliberately not populated here.
     const bindingId = 'pre-policy-binding';
     store.transaction(() {
       db.execute("INSERT INTO gameplay_scopes (scope, target, revision) VALUES ('global', '', 1)");

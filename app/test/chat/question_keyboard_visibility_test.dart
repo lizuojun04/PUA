@@ -70,8 +70,6 @@ void _expectVisibleCaret(WidgetTester tester, Finder field) {
   expect(editable.widget.focusNode.hasFocus, isTrue);
   expect(tester.testTextInput.isVisible, isTrue);
   expect(caret.top, greaterThanOrEqualTo(header.bottom));
-  // The accessory strip above Composer also covers chat: use the list's
-  // actual clip, not just the smaller Composer widget's rectangle.
   expect(caret.bottom, lessThanOrEqualTo(list.bottom - bottomInset));
   expect(tester.takeException(), isNull);
 }
@@ -79,8 +77,6 @@ void _expectVisibleCaret(WidgetTester tester, Finder field) {
 Future<void> _keyboard(WidgetTester tester, double height) async {
   tester.view.padding = const FakeViewPadding(top: 48);
   tester.view.viewInsets = FakeViewPadding(bottom: height * tester.view.devicePixelRatio);
-  // Like EditableText's own reveal, the list measures after layout and the
-  // following frame paints the corrected position.
   await tester.pump(const Duration(milliseconds: 16));
   await tester.pump(const Duration(milliseconds: 16));
 }
@@ -162,8 +158,6 @@ void main() {
     await _keyboard(tester, 240);
     await pumpFrames(tester, 3);
     _expectVisibleCaret(tester, field);
-    // Leave the bottom before testing the reader's anchor. A pinned list
-    // intentionally follows the bottom edge as its viewport resizes.
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 60));
     await pumpFrames(tester, 3);
     await tester.tap(field);
@@ -180,7 +174,6 @@ void main() {
     final gesture = await tester.startGesture(const Offset(220, 200));
     await _keyboard(tester, 320);
     expect(tester.getRect(option).top, closeTo(before.top, 1));
-    // The first move wins the drag arena; subsequent movement scrolls.
     await gesture.moveBy(const Offset(0, 20));
     await tester.pump();
     final pixels = position.pixels;

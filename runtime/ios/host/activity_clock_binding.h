@@ -44,7 +44,7 @@ inline napi_value Initialize(napi_env env, napi_value exports) {
 inline napi_module module = {NAPI_MODULE_VERSION, node::ModuleFlags::kLinked,
   "runtime/ios/host/activity_clock_binding.h", Initialize, "dsh_ios_activity_clock", nullptr,
   {nullptr, nullptr, nullptr, nullptr}};
-}  // namespace activity_binding
+}
 
 inline void RegisterActivityClockBinding() { napi_module_register(&activity_binding::module); }
 
@@ -61,10 +61,8 @@ class RunActivityClock {
     if (activity_binding::current == clock) activity_binding::current.reset();
   }
 };
-}  // namespace dsh_ios
+}
 
-// No Node callback is involved: the native coordinator may read this after Env
-// teardown. Retire preserves the epoch and charges ordinary elapsed time.
 extern "C" __attribute__((visibility("default")))
 int dsh_host_activity_clock_acquire_v1(struct dsh_activity_clock_v1 *out) {
   if (!out || out->size != sizeof(*out) || out->version != 1) return EINVAL;

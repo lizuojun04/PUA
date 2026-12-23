@@ -1,7 +1,3 @@
-// Published rc.2 Cordis, SSH provider, registry, selection and daemon. The
-// synthetic App peer supplies target-probe/cache/preinstalled-daemon facts;
-// only the final, unchanged daemon launch command executes locally. This does
-// not measure SSH authentication, first-download bootstrap, or a device.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -221,8 +217,6 @@ integration('renaming a saved host preserves its active channel and updates the 
   await f.manager.syncHosts([renamed]);
   assert.equal(remote.closeCount, 0, 'a metadata-only rename must not close the active App channel');
   assert.equal(settled, false);
-  // rc.1 has no metadata update operation. Preserve the registered label until
-  // the provider is naturally mounted in a replacement public registry.
   assert.deepEqual(f.ctx.execHosts.list(), [{ handle: `app-ssh-${saved.id}`, displayName: saved.name }]);
   await f.registryFiber.dispose();
   await assert.rejects(connection);

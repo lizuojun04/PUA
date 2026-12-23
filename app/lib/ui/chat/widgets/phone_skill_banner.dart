@@ -12,10 +12,6 @@ import '../../../state/phone_state.dart';
 import '../../common/brief_notice.dart';
 import '../../phone/phone_skills_page.dart';
 
-/// Above the composer of the chat a phone task ran in (docs/design/phone-control.md):
-/// the skill DSH drafted from it, to accept, edit or discard; and a
-/// short note when one of its skills is promoted or turned off. Draws nothing
-/// off Android or without a draft from this chat.
 class PhoneSkillBanner extends ConsumerStatefulWidget {
   const PhoneSkillBanner({super.key, required this.sessionId, this.padding = EdgeInsets.zero});
 
@@ -47,7 +43,6 @@ class _PhoneSkillBannerState extends ConsumerState<PhoneSkillBanner> {
               !listing.isLoading &&
               !listing.retrying &&
               ref.read(localRuntimeProvider).status.installedVersion != null) {
-            // A failed first list released its subscription. Rebuilding reinstates both.
             ref.invalidate(phoneSkillsProvider);
           }
         },
@@ -58,7 +53,6 @@ class _PhoneSkillBannerState extends ConsumerState<PhoneSkillBanner> {
   void _listen({required bool listed}) {
     final early = ref.read(phoneSkillsProvider.notifier).outcomes;
     final native = ref.read(phoneChannelProvider).skillEvents;
-    // After a successful list, keep this chat's native subscription through later list failures.
     if (!listed && _earlyOutcomes == early && _source == native) return;
     _earlyOutcomes = early;
     final source = listed ? native : early;
@@ -67,7 +61,7 @@ class _PhoneSkillBannerState extends ConsumerState<PhoneSkillBanner> {
     _source = source;
     _outcomes = source.listen((event) {
       if (event is PhoneSkillOutcomeEvent && event.from.sessionId == widget.sessionId) _note(event);
-    }, onError: (_) {}); // The listing controller handles malformed events.
+    }, onError: (_) {});
   }
 
   @override
@@ -84,7 +78,6 @@ class _PhoneSkillBannerState extends ConsumerState<PhoneSkillBanner> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.showSnackBar(
       SnackBar(
-        // A screen reader needs the time to reach 「恢复」.
         persist: MediaQuery.of(context).accessibleNavigation,
         showCloseIcon: MediaQuery.of(context).accessibleNavigation,
         content: Text(suspended ? l10n.phoneSkillSuspended(event.display) : l10n.phoneSkillPromoted(event.display)),
@@ -96,7 +89,6 @@ class _PhoneSkillBannerState extends ConsumerState<PhoneSkillBanner> {
   }
 
   VoidCallback _turnOnAction(String name, ScaffoldMessengerState messenger) {
-    // The messenger can keep the action visible after this chat banner is gone.
     final scope = context.findAncestorStateOfType<State<UncontrolledProviderScope>>()!;
     final container = scope.widget.container;
     return () async {

@@ -3,7 +3,6 @@ package io.github.ccch1mneyyy.dsh_app.phone.skills
 import io.github.ccch1mneyyy.dsh_app.phone.Json
 import java.security.MessageDigest
 
-/** Stable, content-free channel errors; never put the rejected text in detail. */
 internal class PhoneSkillProblem(val code: String, val detail: String) : Exception(detail)
 
 internal fun invalidSkill(detail: String): Nothing = throw PhoneSkillProblem("invalid", detail)
@@ -24,8 +23,6 @@ internal data class PhoneSkillOrigin(val sessionId: String, val taskId: Long) {
     }
 }
 
-/** Our deliberately small frontmatter dialect accepts plain or JSON-quoted scalars and an inline
- * package-name list. Generated text is always quoted where YAML could interpret user punctuation. */
 internal data class PhoneSkillDocument(
     val name: String, val display: String, val description: String, val whenToUse: String,
     val apps: List<String>, val sections: Map<String, String>, val english: Boolean = false,
@@ -37,7 +34,6 @@ internal data class PhoneSkillDocument(
         append("\ndisplay: ").append(Json.write(display))
         append("\napps: ").append(Json.write(apps))
         append("\nsource: ").append(source).append("\nstate: ").append(state)
-        // Invocation is granted only by the scoped native provider; filesystem copies remain inert.
         append("\ndisable-model-invocation: true\nuser-invocable: false")
         if (from != null) append("\nlearned-from: ").append(Json.write(from.sessionId + "/" + from.taskId))
         append("\n---\n")
@@ -46,7 +42,6 @@ internal data class PhoneSkillDocument(
         }
     }
 
-    /** Decode the header once while leaving the five sections for callers that need them. */
     class Markdown(markdown: String, private val importing: Boolean = false) {
         private val lines: List<String>
         private val end: Int
@@ -60,8 +55,6 @@ internal data class PhoneSkillDocument(
             end = endOfHeader(lines)
             metadata = header(lines, end, importing)
             if (markdown.length > MAX_MARKDOWN_LENGTH) {
-                // Keep the original trial budget when only the generated state value grows.
-                // Quoting and whitespace still count; only a valid header can grant this allowance.
                 val growth = when (metadata["state"]) {
                     "active" -> 1
                     "suspended" -> MAX_STATE_GROWTH
@@ -76,7 +69,7 @@ internal data class PhoneSkillDocument(
 
     companion object {
         private const val MAX_MARKDOWN_LENGTH = 32 * 1024
-        private const val MAX_STATE_GROWTH = 4 // suspended is four characters longer than trial.
+        private const val MAX_STATE_GROWTH = 4
         val chineseHeadings = linkedMapOf("entry" to "入口", "steps" to "步骤", "pitfalls" to "容易出错的地方",
             "success" to "怎样算办成", "handoff" to "什么时候停下交给你")
         val englishHeadings = linkedMapOf("entry" to "Entry", "steps" to "Steps", "pitfalls" to "Pitfalls",
@@ -159,5 +152,4 @@ internal data class PhoneSkillDocument(
 internal fun skillFingerprint(markdown: String): String = MessageDigest.getInstance("SHA-256")
     .digest(markdown.toByteArray(Charsets.UTF_8)).toHexString()
 
-/** Exact original bytes for compare-and-set; only sanitized versions are ever used for a diff. */
 internal data class PhoneSkillBase(val name: String, val body: String, val fingerprint: String, val draftId: String? = null)

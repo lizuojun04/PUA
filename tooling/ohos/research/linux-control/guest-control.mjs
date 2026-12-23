@@ -20,8 +20,6 @@ const control = new LinuxControl({ hostPaths: { directory, nativeLibraryDirector
   async loadModule() {
     return { loadLinuxInstallationManifest, createLinuxInstallationOwner(options) {
       ownerCreations++;
-      // The only replaced operation is fetching the pinned archive. Native
-      // createSession/requestStop/join, guest, owner and backend are unchanged.
       owner = new LinuxInstallationOwner(options, { download: { fetch: async () => {
         downloads++; return new Response(Readable.toWeb(createReadStream(archive)), { status: 200 });
       } } });

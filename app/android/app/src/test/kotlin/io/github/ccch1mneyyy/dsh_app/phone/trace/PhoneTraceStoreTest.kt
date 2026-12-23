@@ -63,7 +63,6 @@ class PhoneTraceStoreTest {
         lateinit var fresh: Map<String, Any?>
         val current = PhoneTrace(time::get, { fresh = it })
         current.call(null, null, "screen", 10L) { ToolOutput("Notes") }
-        // A stored row with the same identity cannot override the current value.
         store.append(fresh + ("start_ms" to 9L))
         val tasks = PhoneTasks(clock = time::get).also { task -> task.addListener { current.state(task, it) } }
         time.set(20)

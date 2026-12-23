@@ -21,11 +21,9 @@ import 'phone_widgets.dart';
 import 'background_preview.dart';
 import 'restricted_settings_guide.dart' show RomFamily;
 
-/// Shizuku's own download page (official site).
 const shizukuDownloadUrl = 'https://shizuku.rikka.app/download/';
 
 extension PhoneChannelLabel on PhonePrivilegedMode {
-  /// What 不打扰模式 calls this channel.
   String label(L10n l10n) => switch (this) {
     PhonePrivilegedMode.off => l10n.phoneDisabled,
     PhonePrivilegedMode.shizuku => 'Shizuku',
@@ -35,7 +33,6 @@ extension PhoneChannelLabel on PhonePrivilegedMode {
   };
 }
 
-/// One-line state of 不打扰模式 for the row on the main page.
 String dndSummary(PhoneBackgroundStatus bg) {
   final l10n = appL10n;
   if (!bg.androidOk) return l10n.phoneDndRequiresAndroid;
@@ -47,35 +44,20 @@ String dndSummary(PhoneBackgroundStatus bg) {
   };
 }
 
-/// The page's rhythm: 24 before a section (its titled card, or a fold of its
-/// own), 12 between the untitled cards of one section, 8 between the status
-/// card and the notes under it.
 const _sectionGap = SizedBox(height: 24);
 const _cardGap = SizedBox(height: 12);
 const _noteGap = SizedBox(height: 8);
 
-/// Notes line up with the cards; the gaps above set the space between them.
 const _noteMargin = EdgeInsets.symmetric(horizontal: 16);
 
-/// [items] with [gap] between them.
 List<Widget> _spaced(List<Widget> items, Widget gap) => [
   for (final (i, item) in items.indexed) ...[if (i > 0) gap, item],
 ];
 
-/// Root and Sui: under 更多连接方式, folded until asked for.
 bool _rare(PhonePrivilegedMode mode) => mode == PhonePrivilegedMode.root || mode == PhonePrivilegedMode.sui;
 
-/// The Shizuku app (or a binder it serves), not Sui speaking its interface.
 bool _shizukuInstalled(ShizukuStatus s) => s.provider == 'shizuku' || (s.appInstalled ?? s.installed);
 
-/// 不打扰模式: Agent works on a virtual display through a privileged channel —
-/// Shizuku, Sui, root or the app's own wireless-debugging connection — that
-/// the person picks here. Advanced, off by default; the page says plainly what
-/// each channel needs and why one isn't working.
-///
-/// A row unfolds its channel; only the button inside picks it. Nothing here
-/// picks, authorizes, keeps or runs su on its own: not opening the page, not a
-/// status refresh, not the suggestion.
 class PhoneDndPage extends ConsumerStatefulWidget {
   const PhoneDndPage({super.key});
 
@@ -84,8 +66,6 @@ class PhoneDndPage extends ConsumerStatefulWidget {
 }
 
 class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
-  /// The channel unfolded under its row: null until a row is tapped (till then
-  /// the one in use unfolds while it isn't ready), off for none.
   PhonePrivilegedMode? _open;
   bool _busy = false;
   bool _previewOpen = false;
@@ -128,19 +108,15 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     return result.ok;
   }
 
-  /// The explicit choice. Root still requires its risk notice and the manager prompt.
   Future<void> _use(PhonePrivilegedMode mode) async {
     if (!_ready) return;
     if (mode == PhonePrivilegedMode.root && !await confirmRisk(context, RiskNotices.rootChannel)) return;
     if (!mounted) return;
-    // Folded back once it works: the row says 使用中.
     if (await _run(() => _phone.setPrivilegedMode(mode), done: context.l10n.phoneDndEnabled) && mounted) {
       setState(() => _open = null);
     }
   }
 
-  /// Not held back by a choice still pending: turning off is how a root
-  /// prompt left unanswered is cancelled.
   Future<void> _close() async {
     if (!_ready) return;
     final l10n = context.l10n;
@@ -153,7 +129,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     }
   }
 
-  /// Shizuku's or Sui's own permission dialog.
   Future<void> _authorize(PhonePrivilegedMode mode) async {
     if (!_ready || _busy) return;
     final l10n = context.l10n;
@@ -251,7 +226,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     ];
     final common = others.where((mode) => !_rare(mode)).toList();
     final more = others.where(_rare).toList();
-    // The channels not in use, in one card; Root and Sui fold in as its last rows.
     final choices = common.isEmpty && more.isEmpty
         ? null
         : ListPageCard(
@@ -270,7 +244,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
             ],
           );
 
-    // What is in use and what is wrong: first, and never folded away.
     final head = <Widget>[
       if (!bg.androidOk) PhoneNote(tone: NoteTone.warn, text: l10n.phoneDndUnsupported, margin: _noteMargin),
       if (using != PhonePrivilegedMode.off) ...[
@@ -312,7 +285,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
             ],
           ],
         ),
-        // The channel's own reason, whole: a failure never quietly becomes another channel.
         if (!bg.effectiveReady && !waiting)
           PhoneNote(tone: NoteTone.warn, text: bg.effectiveReason ?? l10n.phoneNotReadyYet, margin: _noteMargin),
       ],
@@ -326,7 +298,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
         ),
     ];
 
-    // 连接方式: the channel in use with the others folded under 更换连接方式, or the choices themselves.
     final connection = <Widget>[
       if (using != PhonePrivilegedMode.off) ...[
         ListPageCard(title: l10n.phoneDndChannels, children: _channel(using, bg, open)),
@@ -342,7 +313,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
         ?choices,
     ];
 
-    // 更多设置: each group a card of its own, 24 apart where a title leads it.
     final options = <ListPageCard>[
       if (using != PhonePrivilegedMode.off && bg.privileged != null) ListPageCard(children: [_keepRow(using, bg.keep)]),
       if (bg.parallelism case final capacity? when status.ready)
@@ -440,9 +410,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     );
   }
 
-  /// 保持 for the channel in use, off until the person turns it on: this
-  /// switch is the only thing that writes it. Consent stays here; reconnect
-  /// progress and failures stay visible outside the fold.
   Widget _keepRow(PhonePrivilegedMode mode, PhonePrivilegedKeepStatus keep) {
     final l10n = context.l10n;
     void toggle(bool on) => unawaited(_run(() => _phone.setBackgroundKeep(mode, on)));
@@ -456,7 +423,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
           PhonePrivilegedMode.adb => l10n.phoneKeepAdbDescription,
           _ => l10n.phoneKeepSharedDescription,
         },
-        // What keeping means is the consent: never cut short.
         subtitleMaxLines: 8,
         onTap: !_ready || _busy ? null : () => toggle(!keep.enabled),
         trailing: Switch(value: keep.enabled, onChanged: feelToggle(!_ready || _busy ? null : toggle)),
@@ -464,7 +430,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     );
   }
 
-  /// Native's own fixed reason codes; anything else is plain waiting.
   (String?, Color?) _keepStatus(PhonePrivilegedKeepStatus keep) {
     final l10n = context.l10n;
     final accent = Theme.of(context).colorScheme.primary;
@@ -520,9 +485,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     );
   }
 
-  /// A channel's state word: the accent for the one in use, green for one that
-  /// would work now, quiet otherwise. Root not tried yet is 尚未检查, never a
-  /// failure: su only runs once it is picked.
   (String, Color) _state(PhonePrivilegedMode mode, PhoneBackgroundStatus bg) {
     final l10n = context.l10n;
     final colors = DshColors.of(context);
@@ -567,8 +529,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     PhonePrivilegedMode.adb => _adb(bg),
   };
 
-  /// 用 X 开启, or 改用 X while another channel is in use (worded per channel:
-  /// 自连 ADB takes no space after 用).
   Widget _useButton(PhonePrivilegedMode mode, PhoneBackgroundStatus bg) {
     final l10n = context.l10n;
     return FilledButton(
@@ -591,7 +551,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
   List<Widget> _shizuku(PhoneBackgroundStatus bg) {
     final l10n = context.l10n;
     final s = bg.shizuku;
-    // Sui answers the Shizuku interface first; two names can't switch binders.
     if (s.provider == 'sui') return [_Next(text: l10n.phoneDndShizukuViaSui)];
     final installed = _shizukuInstalled(s);
     final sdk = ref.watch(phoneProvider.select((p) => p.status.device.sdkInt));
@@ -645,7 +604,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     final using = bg.effectiveMode == PhonePrivilegedMode.root;
     return [
       _Next(
-        // A lost connection says why above the picker; here it is only asked for again.
         text: r.starting
             ? l10n.phoneDndRootWaiting
             : !using
@@ -736,7 +694,6 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
   }
 }
 
-/// What to do next inside an unfolded channel: a line, a button, or both.
 class _Next extends StatelessWidget {
   const _Next({this.text, this.button});
 
@@ -764,7 +721,6 @@ class _Next extends StatelessWidget {
   }
 }
 
-/// Small print at the end of an unfolded channel.
 class _Fine extends StatelessWidget {
   const _Fine(this.text);
 
@@ -780,7 +736,6 @@ class _Fine extends StatelessWidget {
   );
 }
 
-/// The in-app pairing fallback: six-digit code, optional port.
 class _PairDialog extends StatefulWidget {
   const _PairDialog();
 
@@ -788,7 +743,6 @@ class _PairDialog extends StatefulWidget {
   State<_PairDialog> createState() => _PairDialogState();
 }
 
-/// ROMs with broken mDNS can connect to the device's current adbd port directly.
 class _ConnectDialog extends StatefulWidget {
   const _ConnectDialog();
 

@@ -1,4 +1,3 @@
-// Real HTTPS verification with a temporary self-signed fixture certificate.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import https from 'node:https';

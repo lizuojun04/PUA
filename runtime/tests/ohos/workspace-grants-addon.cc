@@ -1,5 +1,3 @@
-// Test bridge only: real production native owner, genuine Node N-API. This is
-// not the Ark production module nor a declaration that SDK linkage passed.
 #include <node_api.h>
 #include "../../../app/ohos/entry/src/main/cpp/workspace_grants.h"
 #include "../../../app/ohos/entry/src/main/cpp/workspace_grants_abi.h"

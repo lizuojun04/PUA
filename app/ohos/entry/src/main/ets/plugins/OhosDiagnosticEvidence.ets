@@ -1,4 +1,3 @@
-// Same bounded, content-free record contract as Android DiagnosticsEvidence.
 import fs from '@ohos.file.fs';
 import util from '@ohos.util';
 import { BusinessError } from '@ohos.base';
@@ -13,7 +12,6 @@ const ERROR_TYPES: string[] = ['StateError', 'ArgumentError', 'RangeError', 'Typ
   'TimeoutException', 'PlatformException', 'MissingPluginException', 'FlutterError', 'AssertionError',
   'SocketException', 'HttpException', 'FileSystemException', 'UnsupportedError', 'OtherError'];
 const LOCATION: RegExp = /^package:(?:dsh_app|flutter)\/[A-Za-z0-9_/.-]{1,120}\.dart:[0-9]{1,7}:[0-9]{1,7}$/;
-// Only logs named by these OS events, in their documented app-sandbox directory.
 const FAULT_LOG: RegExp = /^\/data\/storage\/el2\/log\/hiappevent\/APP_(?:CRASH|FREEZE)_[0-9]{1,20}_[0-9]{1,10}\.log$/;
 
 export interface EvidenceFields {
@@ -30,7 +28,6 @@ export class DiagnosticEvidenceRow {
   code?: number;
   event?: string;
   crashType?: string;
-  // Internal cleanup journal only; never included in MethodChannel output.
   logs?: string[];
 }
 export class DiagnosticEvidenceError extends Error {
@@ -86,7 +83,6 @@ export class OhosDiagnosticEvidence {
   }
   fault(row: DiagnosticEvidenceRow): Promise<void> {
     return this.serialize('processExits', async (): Promise<void> => {
-      // Do not rotate away a failed cleanup journal before it can be retried.
       try { await this.cleanFaults(); }
       catch (error) { if (!(error instanceof DiagnosticEvidenceError) || error.code !== 'invalid_storage') throw error as Error; }
       await this.append('processExits', row);
@@ -135,8 +131,6 @@ export class OhosDiagnosticEvidence {
   }
   private fileLimit(kind: string): number { return kind === 'processExits' ? 8 * 1024 : 24 * 1024; }
   private rowLimit(kind: string): number { return kind === 'processExits' ? 8 : 40; }
-  // Eight public metadata rows plus one durable cleanup debt. A late OS event
-  // can be outside the metadata window and still own an external log to delete.
   private storageRowLimit(kind: string): number { return this.rowLimit(kind) + (kind === 'processExits' ? 1 : 0); }
   private async directoryReady(create: boolean): Promise<boolean> {
     if (create) {
@@ -199,16 +193,12 @@ export class OhosDiagnosticEvidence {
     if (kind === 'processExits') rows = rows.filter((old: DiagnosticEvidenceRow): boolean => old.at !== row.at || old.event !== row.event || old.crashType !== row.crashType);
     rows.push(row);
     if (kind === 'processExits') rows.sort((left: DiagnosticEvidenceRow, right: DiagnosticEvidenceRow): number => left.at - right.at);
-    // cleanFaults has already retired any previous debt before fault appends.
-    // Keep this event even when sorting places it before all eight old rows.
     rows = rows.slice(-this.storageRowLimit(kind));
     await this.write(kind, rows);
   }
   private async write(kind: string, rows: DiagnosticEvidenceRow[]): Promise<void> {
     const encoder: util.TextEncoder = new util.TextEncoder();
     let bytes: Uint8Array = encoder.encodeInto(JSON.stringify(rows));
-    // A cleanup journal is never discarded to satisfy the byte budget. The
-    // sanitized eight metadata rows plus one <=8-path debt fit the same 8 KiB.
     while (kind !== 'processExits' && bytes.length > this.fileLimit(kind) && rows.length > 1) { rows.shift(); bytes = encoder.encodeInto(JSON.stringify(rows)); }
     if (bytes.length > this.fileLimit(kind)) throw new Error('evidence_limit');
     await this.directoryReady(true);

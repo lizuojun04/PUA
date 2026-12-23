@@ -1,21 +1,9 @@
-// One row of view-v2 cells with weighted widths and equal visible heights.
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// Lays out each cell at its weighted width and natural height, then lays the
-/// cells marked [stretch] out again with a *minimum* height equal to the
-/// tallest cell. Neither pass makes the height tight, so a cell whose content
-/// later grows or shrinks still relayouts the whole row from natural heights.
-///
-/// This replaces `IntrinsicHeight` (no speculative intrinsic pass, and nested
-/// `LayoutBuilder`s are fine) and `Table` (its second, tight pass made a cell a
-/// relayout boundary, so a cell that grew afterwards kept the old row height).
-///
-/// The element structure is the same for every column count, so a cell that
-/// stays in place keeps its State when a narrow host wraps the row.
 class DshUiEqualRow extends MultiChildRenderObjectWidget {
   const DshUiEqualRow({
     super.key,
@@ -26,14 +14,11 @@ class DshUiEqualRow extends MultiChildRenderObjectWidget {
     required super.children,
   }) : assert(flex.length == children.length && stretch.length == children.length);
 
-  /// Positive integer weight per child.
   final List<int> flex;
 
-  /// Whether a child is drawn at the row's full height.
   final List<bool> stretch;
   final double gap;
 
-  /// Vertical placement of the cells that are not stretched.
   final CrossAxisAlignment align;
 
   @override
@@ -113,8 +98,6 @@ class RenderDshUiEqualRow extends RenderBox
   int _weight(int i) => i < _flex.length ? math.max(1, _flex[i]) : 1;
   bool _stretches(int i) => i < _stretch.length && _stretch[i];
 
-  /// The same arithmetic as a Row of Expanded children separated by fixed
-  /// gaps, so rows without stretched cells keep their former pixels.
   List<double> _widths(double maxWidth) {
     final count = childCount;
     if (count == 0) return const [];
@@ -189,8 +172,6 @@ class RenderDshUiEqualRow extends RenderBox
   void performLayout() {
     final constraints = this.constraints;
     if (!constraints.hasBoundedWidth) {
-      // Not reachable from a plugin view (its width is always bounded). Lay
-      // the cells out side by side at their natural width instead of failing.
       var x = 0.0;
       var height = 0.0;
       var child = firstChild;
@@ -205,7 +186,6 @@ class RenderDshUiEqualRow extends RenderBox
       return;
     }
     final widths = _widths(constraints.maxWidth);
-    // Pass 1: natural heights.
     var height = 0.0;
     var child = firstChild;
     var i = 0;
@@ -219,8 +199,6 @@ class RenderDshUiEqualRow extends RenderBox
       child = childAfter(child);
     }
     height = constraints.constrainHeight(height);
-    // Pass 2: only shorter stretched cells, with a minimum (not a tight)
-    // height whenever the parent leaves room above it.
     child = firstChild;
     i = 0;
     while (child != null) {
@@ -268,10 +246,6 @@ class RenderDshUiEqualRow extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// Shields a stretched cell's content from the extra minimum height: the cell
-/// fills the row, its content keeps the same constraints in both passes and
-/// sits at the top. Width constraints pass through unchanged. Without it a
-/// `LayoutBuilder` inside would see two different constraints per layout.
 class DshUiCellFill extends SingleChildRenderObjectWidget {
   const DshUiCellFill({super.key, required super.child});
   @override

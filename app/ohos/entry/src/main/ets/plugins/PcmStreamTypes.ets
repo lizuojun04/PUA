@@ -1,4 +1,3 @@
-// dsh/speech PCM playback; microphone ownership is handled separately.
 export interface PcmStreamOptions {
   rate: number;
   call: boolean;

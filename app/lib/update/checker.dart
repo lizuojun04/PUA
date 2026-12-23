@@ -5,19 +5,13 @@ import 'release.dart';
 import 'update_config.dart';
 import 'update_http.dart';
 
-/// Why no endpoint could say what the latest release is. All of them read
-/// "暂时检查不了更新" to the person; the kind is for logs and tests.
 enum CheckFailure {
-  /// No connection, DNS, timeout, TLS.
   network,
 
-  /// GitHub API rate limit (403/429 with the limit spent).
   rateLimited,
 
-  /// 404 everywhere: no release yet, or the repository is private.
   noRelease,
 
-  /// Answered, but not with a usable release.
   badResponse,
 }
 
@@ -30,7 +24,6 @@ final class CheckFound extends CheckResult {
 
   final ReleaseInfo release;
 
-  /// The endpoint that reported the selected release.
   final UpdateEndpoint endpoint;
 }
 
@@ -39,19 +32,15 @@ final class CheckFailed extends CheckResult {
 
   final CheckFailure failure;
 
-  /// Endpoint id → what went wrong, in order.
   final List<(String, CheckFailure)> attempts;
 }
 
-/// Finds the newest release reported by the available metadata endpoints.
 class UpdateChecker {
   const UpdateChecker({required this.http, required this.sources, this.userAgent});
 
   final UpdateHttp http;
   final UpdateSources sources;
 
-  /// Sent to the beta channel only ([updaterUserAgent]); the other sources
-  /// get the plain [updaterAgent].
   final String? userAgent;
 
   static const _timeout = Duration(seconds: 12);
@@ -72,23 +61,17 @@ class UpdateChecker {
       }
     }
 
-    // Compare official manifests in parallel. A stale but reachable source
-    // must not hide a newer release from another official source.
     final official = endpoints.where((e) => e.kind == EndpointKind.manifest && !e.isAccelerator).toList();
     final results = await Future.wait(official.map(_try));
     for (var i = 0; i < official.length; i++) {
       collect(official[i], results[i]);
     }
-    // The API and the direct GitHub manifest point to the same release. Only
-    // spend API quota when GitHub's manifest was unavailable.
     final githubAnswered = official.indexWhere((e) => e.mirrorId == UpdateMirror.github.id);
     if (githubAnswered < 0 || results[githubAnswered] is! ReleaseInfo) {
       for (final endpoint in endpoints.where((e) => e.kind == EndpointKind.githubApi)) {
         collect(endpoint, await _try(endpoint));
       }
     }
-    // Unofficial mirrors keep checks working when all official routes fail,
-    // but cannot override a release established by an official source.
     if (latest == null) {
       final mirrors = endpoints.where((e) => e.isAccelerator).toList();
       final results = await Future.wait(mirrors.map(_try));
@@ -99,9 +82,6 @@ class UpdateChecker {
     return latest ?? CheckFailed(_summarize(attempts.map((a) => a.$2)), attempts: attempts);
   }
 
-  /// Rate limiting wins (it tells the person "later" for sure); 404 only
-  /// when every endpoint said so; otherwise network unless something answered
-  /// with garbage.
   static CheckFailure _summarize(Iterable<CheckFailure> failures) {
     final all = failures.toSet();
     if (all.contains(CheckFailure.rateLimited)) return CheckFailure.rateLimited;
@@ -127,7 +107,6 @@ class UpdateChecker {
         timeout: _timeout,
       );
     } on Object {
-      // SocketException, TimeoutException, HandshakeException, HttpException…
       return CheckFailure.network;
     }
     if (response.status != HttpStatus.ok) {
@@ -153,8 +132,6 @@ class UpdateChecker {
         EndpointKind.manifest => parseUpdateManifest(json, base: endpoint.url),
       };
     } on Object {
-      // FormatException, or a TypeError from a field of the wrong type. Some
-      // mirrors answer 200 with an HTML error page.
       return CheckFailure.badResponse;
     }
   }

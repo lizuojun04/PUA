@@ -160,7 +160,6 @@ void main() {
         'dsh-pet#pet-hidden',
       ]);
       expect(inventory.occupantsFor('plugins.row.config', cell: 'dsh-cost-meter#cost-meter'), hasLength(1));
-      // Nothing to guess for slots a package list cannot name.
       expect(inventory.occupantsFor('settings.section'), isEmpty);
       expect(inventory.occupantsFor('conversation.input.dock'), isEmpty);
     });

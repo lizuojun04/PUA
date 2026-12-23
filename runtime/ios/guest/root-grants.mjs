@@ -7,9 +7,6 @@ const suspended = () => Object.assign(new Error(guestSuspendedMessage), { code: 
 const identityNumber = value => typeof value === 'string' && /^(0|[1-9][0-9]{0,19})$/.test(value)
   && BigInt(value) <= 0xffffffffffffffffn;
 export function createRootWriteGrants({ root, identity, readMetadata }) {
-  // The native Owner holds this directory open until its last coordinator ends.
-  // A fresh lstat alone could mistake a deleted/reinstalled root with a reused
-  // inode for the installation the user approved. Never replace this identity.
   if (!identityNumber(identity?.expectedRootDevice) || !identityNumber(identity?.expectedRootInode)
     || typeof readMetadata !== 'function') throw denied();
   const permission = Object.freeze({ expectedRootDevice: identity.expectedRootDevice,
@@ -72,8 +69,6 @@ export function createRootWriteGrants({ root, identity, readMetadata }) {
       checkGeneration();
       return permission;
     },
-    // Revocation cannot close the native anchor: a failed JS drain can precede
-    // an already running coordinator's initialize/start/cleanup.
     close() { active = false; },
   });
 }

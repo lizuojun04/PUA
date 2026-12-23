@@ -1,14 +1,9 @@
-// Dart side of the voice platform channel
-// (`android/.../voice/VoicePlugin.kt`): the system speech recognizer with
-// partial results, and a 16 kHz PCM recorder for the engine's recognizer.
-
 import 'dart:async';
 
 import 'package:flutter/services.dart';
 
 import 'voice_platform_events.dart';
 
-/// What the phone can do.
 class VoiceCapabilities {
   const VoiceCapabilities({
     required this.recognizer,
@@ -20,47 +15,37 @@ class VoiceCapabilities {
 
   static const none = VoiceCapabilities(recognizer: false, recorder: false);
 
-  /// `SpeechRecognizer.isRecognitionAvailable`: a recognition service is
-  /// installed (Google's, or the vendor's own).
   final bool recognizer;
 
-  /// The microphone can be recorded for the engine's recognizer.
   final bool recorder;
 
-  /// A service failure remembered for this OS build and recognition service version.
   final bool systemUnreliable;
   final String? environmentId;
 
-  /// What the system's recogniser takes, where the native side says (HarmonyOS).
   final List<String> languages;
 }
 
 enum VoicePermission { granted, denied, blocked }
 
-/// Events while listening.
 sealed class VoiceEvent {
   const VoiceEvent();
 }
 
-/// Input level, 0 (silence) to 1.
 final class VoiceLevel extends VoiceEvent {
   const VoiceLevel(this.value);
   final double value;
 }
 
-/// The recognizer's best guess so far (system recognizer only).
 final class VoicePartial extends VoiceEvent {
   const VoicePartial(this.text);
   final String text;
 }
 
-/// The final text of a system recognition.
 final class VoiceFinal extends VoiceEvent {
   const VoiceFinal(this.text);
   final String text;
 }
 
-/// `SpeechRecognizer.ERROR_*` codes; 100+ are the recorder's own.
 final class VoiceError extends VoiceEvent {
   const VoiceError(this.code);
   final int code;
@@ -72,19 +57,15 @@ final class VoiceError extends VoiceEvent {
   static const permission = 9;
   static const language = {12, 13};
 
-  /// Explicit cancellation retires the session before the platform can emit ERROR_CLIENT.
   static bool canFallback(int code) => !{6, 7, 9}.contains(code);
 
-  /// The recorder could not open the microphone.
   static const recorderFailed = 100;
 }
 
-/// The recorder reached its length limit and stopped on its own.
 final class VoiceLimit extends VoiceEvent {
   const VoiceLimit();
 }
 
-/// The session is over (after a final result or an error).
 final class VoiceEnd extends VoiceEvent {
   const VoiceEnd();
 }
@@ -94,22 +75,14 @@ abstract class VoiceBridge {
   Future<VoicePermission> requestPermission();
   Future<void> openSettings();
 
-  /// Live events of the current session.
   Stream<VoiceEvent> get events;
 
-  /// System recognizer with partial results, in the recognizer's own
-  /// language unless [language] (a BCP-47 tag) is given.
   Future<void> startRecognizer({String? language});
 
-  /// Records for the engine's recognizer, at most [maxSeconds].
   Future<void> startRecorder({required int maxSeconds});
 
-  /// Ends listening: the recognizer delivers its final text as an event;
-  /// the recorder returns its WAV (16 kHz mono PCM16), or null when there
-  /// was nothing.
   Future<Uint8List?> stop();
 
-  /// Ends listening and drops everything.
   Future<void> cancel();
 }
 
@@ -155,9 +128,7 @@ class MethodChannelVoiceBridge implements VoiceBridge {
   Future<void> openSettings() async {
     try {
       await _methods.invokeMethod<void>('openSettings');
-    } on PlatformException {
-      // Nothing to open on this ROM.
-    }
+    } on PlatformException catch (_) {}
   }
 
   @override
@@ -199,8 +170,6 @@ class MethodChannelVoiceBridge implements VoiceBridge {
     _session = ++_nextSession;
     try {
       await _methods.invokeMethod<void>('cancel');
-    } on PlatformException {
-      // Already stopped.
-    }
+    } on PlatformException catch (_) {}
   }
 }

@@ -1,6 +1,3 @@
-// The lineage, header facts and team roster derived from the host session
-// list (support.dart mirrors DSH 0.2.1-rc.2's `session/list`).
-
 import 'package:dsh_app/state/agents_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -59,7 +56,6 @@ void main() {
       final nodes = buildLineage(parentId, sessions);
       expect(nodes.last.label, '刚派出去');
       expect(nodes.last.running, isTrue);
-      // No catalog and no identity: a generic name, never an empty row.
       expect(
         buildLineage('nobody', {
           'x': SessionSummary(

@@ -5,7 +5,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real parser, Core, Tasks and session admission; only native execution and UI are fakes. */
 class PhoneAndroidShellTest {
     private class Fixture : AutoCloseable {
         val tasks = PhoneTasks()
@@ -162,7 +161,6 @@ class PhoneAndroidShellTest {
             assertEquals("decision=$decision", !allowed, out.isError)
             assertEquals("decision=$decision", if (allowed) 1 else 0, f.dispatches)
             assertEquals(1, f.asks.size)
-            // 取消这一条命令不等于停止本轮。
             if (decision == Decision.STOP) assertFalse(f.tasks.isStopped())
         }
     }
@@ -185,11 +183,9 @@ class PhoneAndroidShellTest {
             assertFalse(f.call().isError)
             assertEquals(1, f.asks.size)
             assertEquals(1, f.dispatches)
-            // 本轮同一通道的后续命令不再询问。
             assertFalse(f.call().isError)
             assertEquals(1, f.asks.size)
             assertEquals(2, f.dispatches)
-            // 下一轮是新任务：重新询问。
             f.tasks.endTask(); f.tasks.begin()
             assertFalse(f.call().isError)
             assertEquals(2, f.asks.size)

@@ -1,19 +1,9 @@
-// Measured checks for a brand lockup (`BrandLockup`), shared by the drawer, the
-// share card and the brand tests: the glyph's visual centre on the word's
-// x-height centre (cap-height centre for capitals), measured on the ink of the
-// font actually drawn; the glyph's height and the gap fixed shares of the word's
-// drawn size, the same in every lockup.
-
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/ui/shell/brand_mark.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Top and bottom of [char]'s ink, from the top of its line box, drawn in
-/// [style] with [scaler] (rendered at 8× and read at half coverage). Any word in
-/// the same style puts its glyphs on the same baseline in its box, so this is
-/// the band the word's lowercase (or capitals) occupy on screen.
 Future<(double, double)> inkBand(WidgetTester tester, TextStyle style, TextScaler scaler, String char) async {
   const k = 8.0;
   final painter = TextPainter(
@@ -57,8 +47,6 @@ Future<(double, double)> inkBand(WidgetTester tester, TextStyle style, TextScale
   return (top / k, (bottom + 1) / k);
 }
 
-/// The lockup found by [lockup] is built to the rules (see [BrandLockup]).
-/// Returns the word's rect.
 Future<Rect> expectBrandLockup(WidgetTester tester, Finder lockup) async {
   final label = tester.widget<BrandLockup>(lockup).label;
   final glyph = tester.getRect(find.descendant(of: lockup, matching: find.byType(BrandMark)));
@@ -74,8 +62,6 @@ Future<Rect> expectBrandLockup(WidgetTester tester, Finder lockup) async {
 
   expect(
     centre,
-    // 3% of the word's size: the band is the test font's, the lockup is built
-    // on the system sans' proportions (BrandLockup.xHeight / capHeight).
     closeTo((band.$1 + band.$2) / 2, drawn * 0.03),
     reason: '「$label」: the glyph\'s visual centre on the ${lowercase ? 'x' : 'cap'}-height centre',
   );

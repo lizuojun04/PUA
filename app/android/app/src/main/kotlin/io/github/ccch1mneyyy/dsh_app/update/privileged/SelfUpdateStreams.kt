@@ -6,7 +6,6 @@ import java.io.OutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Reads while writing: a package-service rejection must not deadlock a full adb pipe. */
 internal object SelfUpdateStreams {
     fun exchange(
         apk: InputStream,
@@ -25,7 +24,6 @@ internal object SelfUpdateStreams {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         val writer = worker.submit<Unit> {
             SelfUpdatePolicy.copyVerified(apk, output, size, sha256)
-            // cmd package consumes exactly -S bytes. Closing adb stdin closes the entire stream.
             output.flush()
         }
         val reader = worker.submit<Pair<String, Boolean>> {
@@ -39,7 +37,6 @@ internal object SelfUpdateStreams {
                 val room = SelfUpdatePolicy.MAX_OUTPUT_BYTES - bytes.size()
                 if (n > room) overflow = true
                 if (room > 0) bytes.write(buffer, 0, minOf(n, room))
-                // libadb exec may not expose EOF after its final WRTE; cmd ends a known result with LF.
                 if (endAtAdbResultLine && n == 1 && buffer[0] == '\n'.code.toByte() &&
                     !SelfUpdatePolicy.interpretOutput(bytes.toString("UTF-8"), !overflow).outcomeUnknown) break
             }
@@ -48,7 +45,6 @@ internal object SelfUpdateStreams {
         return try {
             val (text, complete) = reader.get(remaining(deadline), TimeUnit.NANOSECONDS)
             val receipt = SelfUpdatePolicy.interpretOutput(text, complete, exitCode())
-            // An explicit final rejection is decisive even if it made a blocked writer fail.
             if (receipt.status != "success" && !receipt.outcomeUnknown) receipt else {
                 writer.get(remaining(deadline), TimeUnit.NANOSECONDS)
                 receipt

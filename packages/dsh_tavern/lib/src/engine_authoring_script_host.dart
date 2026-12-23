@@ -2,9 +2,6 @@ part of 'engine.dart';
 
 typedef _AuthoringScriptNode = ({StoredNode node, Map<String, Object?> state, Map<String, Object?> rawExtra});
 
-/// Mutable local carriers, with original capture evidence kept elsewhere.
-/// The only live reader is removed at seal; all writes below are synchronous
-/// calculations and adoption into these owned values.
 final class _AuthoringScriptWorkspace {
   _AuthoringScriptWorkspace({
     required this.turn,
@@ -263,8 +260,6 @@ final class _AuthoringScriptWorkspace {
         final variables = _map(selected['variables']);
         final metadata = _runtimeMetadata(chat.metadata, selected);
         value = _captureScriptObject(prepared.state['messageVariables']);
-        // All validation is complete before any of this physical node or the
-        // current chat carrier changes. Descendants keep their own old state.
         _adoptNode(id, prepared.state, extra);
         _adoptChat(variables: variables, metadata: metadata);
         liveLocal = null;
@@ -304,8 +299,6 @@ final class _AuthoringScriptWorkspace {
   });
 }
 
-/// A callback can retain this object, but cannot use it after its own stage.
-/// Pending operation Futures are observed even when a host forgot to await.
 final class _AuthoringPromptRuntime implements TavernAuthoringPromptRuntime {
   _AuthoringPromptRuntime(this.workspace, this.context, this.binding, this.cancellation);
   final _AuthoringScriptWorkspace workspace;
@@ -547,8 +540,6 @@ final class _AuthoringPromptRuntime implements TavernAuthoringPromptRuntime {
   });
 }
 
-/// Owns actual host work. A failed close deliberately remains an engine
-/// operation; it must never be reported as a successfully drained cancel.
 final class _AuthoringPromptHostOwner {
   _AuthoringPromptHostOwner(this.host, this.cancellation) {
     unawaited(
@@ -775,8 +766,6 @@ final class _AuthoringPromptHostOwner {
   ) async {
     final local = workspace!;
     final used = <_ScriptInjectionCandidate>[];
-    // This is the single post-preparation snapshot. Registrations created by
-    // a filter cannot join it; replacement still invalidates a later claim.
     final candidates = local.scripts.candidates(metadata, source);
     for (final candidate in candidates) {
       cancellation.check();

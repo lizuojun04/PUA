@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.phone.background
 
-/** In-memory preview ownership. No Android objects or agent observation identifiers live here. */
 internal class BackgroundPreviewState {
     data class RawFrame(val width: Int, val height: Int, val pixels: ByteArray)
     data class Frame(val width: Int, val height: Int, val pixels: IntArray, val jpeg: ByteArray)
@@ -28,32 +27,27 @@ internal class BackgroundPreviewState {
         invalidate()
     }
 
-    /** New display/task, off/on, or release: retire both work and visible content. */
     @Synchronized fun invalidate() {
         readerEpoch++
         generation++
         candidate = null
         blocked = false
         update(if (enabled) "waiting" else "off")
-        // Keep the physical in-flight slot until its worker exits, even after cancellation.
     }
 
-    /** Same display, new reader: retire work, retaining the visible frame and deduplication baseline. */
     @Synchronized fun readerChanged() {
         readerEpoch++
         candidate = null
         blocked = false
     }
 
-    /** An Agent capture found no usable frame; an earlier picture must not mask that outcome. */
     @Synchronized fun observationUnavailable(reason: String?) {
         if (!enabled || blocked) return
-        readerEpoch++ // Capture can fail before readerChanged; a late encoder must not restore its old frame.
+        readerEpoch++
         candidate = null
         update(if (reason == null) "waiting" else "unavailable", reason)
     }
 
-    /** The caller has already checked the observation's explicit secure-window result. */
     @Synchronized fun captured(raw: RawFrame) {
         if (enabled && !blocked) candidate = raw
     }

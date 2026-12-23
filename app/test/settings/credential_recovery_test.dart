@@ -1,6 +1,3 @@
-// 清除已保存的密钥 on HarmonyOS: asked for, once, in the person's own words; what
-// was read from the vault doesn't come back; Android never sees any of it.
-
 import 'package:dsh_app/forum/forum_auth.dart';
 import 'package:dsh_app/forum/forum_config.dart';
 import 'package:dsh_app/forum/forum_crypto.dart';
@@ -35,8 +32,6 @@ import '../shell/golden_harness.dart';
 
 final _zh = lookupL10n(AppLocale.zhCN);
 
-/// The `dsh/secrets` channel. [failure] is what every read and write says
-/// until a recover clears the file; [recoverFailure] what a recover says.
 class _Vault {
   String? failure;
   String? recoverFailure;
@@ -83,7 +78,6 @@ class _UnreadableSecrets implements SecretStore {
 
   final String code;
 
-  /// Store calls that changed or would have changed something (write, delete).
   int writes = 0;
 
   @override
@@ -472,8 +466,6 @@ void main() {
       expect(c.read(relayAccountProvider).value?.signedIn, isFalse);
       expect(c.read(activeHostProvider), HostRef.local);
 
-      // The next save writes what's there now: the old link stays gone, and the
-      // forum's key pair is made anew rather than remembered.
       await c.read(forumAuthProvider.notifier).authorizeUrl();
       expect(keyPairsMade, 2);
       expect(links.saved, isEmpty);

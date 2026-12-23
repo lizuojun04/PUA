@@ -1,6 +1,3 @@
-// Measured symmetry of 对话详情: the capsule tabs (thumb concentric with the
-// track, equal segments) and the bar (back key and its mirror, title centred).
-
 import 'package:dsh_app/state/session_detail_state.dart';
 import 'package:dsh_app/ui/common/segmented_pill.dart';
 import 'package:dsh_app/ui/session/session_detail_page.dart';
@@ -53,7 +50,6 @@ void main() {
     controller.index = 4;
     await tester.pump();
     expect(track.right - thumb().right, moreOrLessEquals(inset));
-    // Every label sits in the middle of its own segment.
     for (final (i, label) in ['轨迹', '改动', '文件', '进度', '上下文'].indexed) {
       final center = track.left + inset + (i + 0.5) * thumb().width;
       expect(tester.getCenter(find.text(label)).dx, moreOrLessEquals(center, epsilon: 0.01));
@@ -74,11 +70,8 @@ void main() {
     final back = tester.getRect(find.byTooltip('返回'));
     expect(back.left, 12);
     expect(back.width, 44);
-    // The bar title (faded in once the hero scrolls away) is centred on the
-    // screen: the back key's 44 is mirrored on the right.
     final barTitle = find.text('修复登录重复提交').first;
     expect(tester.getCenter(barTitle).dx, moreOrLessEquals(width / 2, epsilon: 0.5));
-    // The tabs strip keeps 16 on both sides.
     final tabs = tester.getRect(find.byType(GlassSegments));
     expect(tabs.left, 16);
     expect(width - tabs.right, 16);

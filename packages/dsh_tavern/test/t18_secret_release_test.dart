@@ -139,8 +139,6 @@ Future<_Bound> _bound(
     'director': {'enabled': true, 'secretsEnabled': true, 'every': 1},
   });
 
-  // Queue controlled calls before finishing the real main: automatic jobs
-  // can enter immediately after its committed terminal.
   final mainCall = h.model.prepare();
   final ordinary = h.model.prepare();
   final secret = h.model.prepare();
@@ -229,7 +227,6 @@ Future<_Json> _saved(TavernEngine engine, String chat) async {
   final files = await engine.exportChat(chat);
   final document = StChatDocument.decode(files.first.fileName, files.first.bytes);
   final saved = _map(_map(_map(document.messages.last['extra'])['dshgo'])['tavernState']);
-  // The document is deeply read-only; mutation fixtures need detached JSON.
   return _map(jsonDecode(jsonEncode(saved)));
 }
 

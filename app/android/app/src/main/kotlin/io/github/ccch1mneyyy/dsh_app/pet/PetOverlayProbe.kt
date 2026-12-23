@@ -9,23 +9,6 @@ import android.content.IntentFilter
 import android.os.Build
 import android.util.Log
 
-/**
- * Debug builds only (registered when the app is debuggable, like phone/a11y/A11yProbe): drives
- * the overlay from adb the way Dart would, and logs what it shows, for emulator checks.
- *
- * ```
- * adb shell am broadcast -a io.github.ccch1mneyyy.dsh_app.PET_PROBE --es cmd push \
- *     --es pet whale-girl --es state working --ei tier 1 --es session s1 \
- *     [--ez active true --es size medium --es bubble 做完了 --es title 修复登录 --es bubbleId b1 --el ttl 6000]
- *     [--es detail '回复的头两行' | --es askText '运行：git push' --es askKind approval --ez approvable true
- *      --es choices 'A|B|C' --es eventId e1] [--ez canStop true --es hosts '本机|电脑 · SSH']
- * … --es cmd ask [--ez fresh true]   (问一句's bar, as the menu opens it)
- * adb shell am broadcast -a io.github.ccch1mneyyy.dsh_app.PET_PROBE --es cmd enable --ez on true
- * … --es cmd always --ez on true | --es cmd unsnooze | --es cmd permission | --es cmd state
- * … --es cmd notify [--ez attention true --es key k2]   (a chat notification, for ResultSilence)
- * ```
- * Every command logs `DshPet: probe {…}` with [PetOverlay.debugState] and the status.
- */
 internal object PetOverlayProbe {
     const val ACTION = "io.github.ccch1mneyyy.dsh_app.PET_PROBE"
 
@@ -75,7 +58,6 @@ internal object PetOverlayProbe {
                     "always" -> PetOverlay.setAlwaysShow(intent.getBooleanExtra("on", true))
                     "unsnooze" -> PetOverlay.unsnooze()
                     "permission" -> PetOverlay.permissionStatus()
-                    // A chat notification as Dart posts it, to check ResultSilence with `dumpsys notification`.
                     "notify" -> io.github.ccch1mneyyy.dsh_app.notify.ChatNotifier(c.applicationContext).show(
                         io.github.ccch1mneyyy.dsh_app.notify.ChatNotifier.Post(
                             group = "probe|s1", key = intent.getStringExtra("key") ?: "turn",
@@ -90,7 +72,6 @@ internal object PetOverlayProbe {
             }
         }
         val filter = IntentFilter(ACTION)
-        // Exported so adb's shell can reach it; debuggable builds only.
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED) else context.registerReceiver(receiver, filter)
     }
 }

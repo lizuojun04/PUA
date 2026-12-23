@@ -23,7 +23,6 @@ void main() {
           DshHttpCarrier(connection),
           muxOptions: const MuxOptions(retryCaps: [Duration(milliseconds: 20)]),
         );
-        // The App's connection dials the link as it is made; the panels follow it.
         await client.mux.ready();
         var reopened = false;
         var reads = 0;
@@ -48,8 +47,6 @@ void main() {
           overrides: [
             activeConnectionProvider.overrideWithValue(AsyncData(HostConnection(client: client, isLocal: true))),
             hostSessionsProvider.overrideWithValue(const {}),
-            // Installed/available Team capability remains enabled throughout;
-            // this case is cold-session absence, not plugin disable/unload.
             agentTeamBundleProvider.overrideWithValue(
               AsyncData(PluginBundle.fromJson({'name': agentTeamBundle, 'enabled': true, 'installed': true})),
             ),

@@ -1,9 +1,4 @@
-// In packages/dsh_remote, set PUB_HOSTED_URL to pubspec.lock's hosted URL
 // (currently https://pub.flutter-io.cn); a different mirror fails locked setup.
-// Then run dart pub get --enforce-lockfile.
-// From services/share-worker, run:
-//   node --test test/fish-mail-e2e.mjs
-// If dart is not on PATH, set TEST_DART to the Dart executable path first.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
@@ -58,7 +53,6 @@ async function fixture(t, failure) {
       response.end(value === undefined ? undefined : JSON.stringify(value));
     };
 
-    // The recovery process must use the original private keys, not just IDs.
     if (method === 'PUT' || method === 'DELETE' || action === 'mail/ack'
         || (method === 'GET' && action === 'mail')) {
       const publicBytes = Buffer.from(request.headers['x-fish-key'] ?? '', 'base64url');
@@ -127,7 +121,6 @@ async function fixture(t, failure) {
           holdResponse(response, () => response.end(card.slice(1)));
           response.writeHead(200, { 'Content-Type': 'application/json' });
           response.write('{');
-          // A mid-body chunk must not reset the original 20-second total budget.
           timers.push(setTimeout(() => response.write(' '), 10000));
           return;
         }
@@ -138,7 +131,6 @@ async function fixture(t, failure) {
 
     if (lateReply && late.cleanupAt === undefined && method === 'GET' && action === 'mail') {
       late.cleanupAt = performance.now();
-      // Keep cleanup active while the old response attempts to complete.
       timers.push(setTimeout(() => {
         late.replyAt = performance.now();
         late.closedBeforeReply = lateSocket.destroyed;
@@ -182,8 +174,6 @@ async function fixture(t, failure) {
     let stdout = '', stderr = '';
     const child = spawn(process.env.TEST_DART ?? 'dart', ['--packages=' + packages, script, ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],
-      // These two cases exercise the real production 20-second timeout, plus
-      // Dart startup and the cleanup observation window. Other cases keep 30s.
       signal: AbortSignal.timeout(failure?.startsWith('late-') ? 45000 : 30000),
       env: { ...process.env, TMPDIR: temporary, TMP: temporary, TEMP: temporary },
     });
@@ -261,8 +251,6 @@ for (const failure of ['late-put', 'late-mail']) {
     assert.equal(state.frameCount(), 0);
     const ids = [...new Set(state.requests.map(request => request.fishId))].sort();
     const files = await state.recoveryFiles();
-    // The accepted server task finishes only after the process saw empty
-    // mailboxes / missing cards and exited. Closing its socket cannot undo it.
     state.commitPending();
     assert.equal(state.cards.size + state.frameCount(), 1);
     assert.equal(files.length, 1, 'an unconfirmed write must keep its original recovery file');

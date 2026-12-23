@@ -1,14 +1,8 @@
-// A bounded private receipt for an ordered, partially verified asset sweep.
-// This key is never a publication or download authorization point.
 import type { Env } from './env';
 import { type CatalogKind, record } from './pet-catalog';
 import { digest, PetMarketError, readBounded } from './pet-market-io';
 import { PET_MARKET_PROFILE } from './generated/pet-market-profile';
 
-// Each asset uses at most four R2 operations (HEAD, PUT, winner HEAD, JSON
-// GET). Two partitions therefore use at most 768 asset operations per cron;
-// publication/checkpoint bookkeeping and plugin writes leave ample room below
-// the Free plan's 1000 internal-operation limit, including a failed transfer.
 export const STAGE_ASSETS = 96;
 const STAGE_CAP = 4096;
 export const stageKey = (kind: CatalogKind) => `market/_staging-v1/${kind}.json`;
@@ -55,8 +49,6 @@ export async function resumeStage(env: Env, kind: CatalogKind, text: string, sou
 }
 
 export async function saveStage(env: Env, stage: Stage, cursor: number): Promise<void> {
-  // A fresh nonce changes the content ETag even when a completed receipt is
-  // claimed again. Two writers starting from one ETag cannot both win its CAS.
   const value: Receipt = { stage: 1, ...stage.identity, cursor, nonce: crypto.randomUUID() };
   const result = await env.DL.put(stageKey(stage.identity.kind), JSON.stringify(value), {
     onlyIf: new Headers(stage.etag ? { 'If-Match': stage.etag } : { 'If-None-Match': '*' }),

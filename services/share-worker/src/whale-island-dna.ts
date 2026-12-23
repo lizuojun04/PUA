@@ -1,8 +1,3 @@
-// Deterministic Whale Island DNA v1 schema and derivation.
-//
-// The 9 trait tuples below are shared byte-for-byte across the 3D room engine,
-// Flutter client, and Cloudflare WhaleIslandRegistry Durable Object.
-
 export const WHALE_ISLAND_SCHEMA_VERSION = 1 as const;
 
 export const WHALE_ISLAND_THEMES = [
@@ -134,7 +129,6 @@ export function bytesToHex(bytes: Uint8Array): string {
   return out;
 }
 
-/** Canonical, injective serialization of a Whale Island DNA trait combination. */
 export function canonicalWhaleIslandDna(dna: WhaleIslandDna): string {
   return [
     `v${dna.schemaVersion}`,
@@ -150,7 +144,6 @@ export function canonicalWhaleIslandDna(dna: WhaleIslandDna): string {
   ].join('|');
 }
 
-/** SHA-256 hex digest of the canonical DNA traits, used for global deduplication. */
 export async function computeWhaleIslandDnaHash(dna: WhaleIslandDna): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', encoder.encode(canonicalWhaleIslandDna(dna)));
   return bytesToHex(new Uint8Array(digest));
@@ -163,8 +156,6 @@ function pick<T extends readonly string[]>(values: T, cursor: { value: bigint })
   return values[index]!;
 }
 
-/** Deterministically maps `(githubId, saltHex, attempt)` to a Whale Island DNA
- *  and its canonical `dnaHash` using Web Crypto HMAC-SHA256 + SHA-256. */
 export async function deriveWhaleIslandDna(
   githubId: number,
   saltHex: string,
@@ -183,8 +174,6 @@ export async function deriveWhaleIslandDna(
     await crypto.subtle.sign('HMAC', key, encoder.encode(`whale-island-dna:v${WHALE_ISLAND_SCHEMA_VERSION}:${githubId}:${attempt}`)),
   );
 
-  // Reduce the first 128 bits modulo the combination space, then decode
-  // the index into mixed-radix trait choices.
   let wide = 0n;
   for (let i = 0; i < 16; i++) wide = (wide << 8n) | BigInt(mac[i]!);
   const cursor = { value: wide % COMBINATION_SPACE_BIGINT };

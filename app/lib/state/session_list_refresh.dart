@@ -8,8 +8,6 @@ import 'hosts_state.dart';
 import 'read_list_identity.dart';
 import 'sessions_state.dart';
 
-/// The drawer stays mounted when closed. Only the visible list subscribes;
-/// ordinary search spans both partitions, so its view is null.
 final sessionListRefreshProvider = Provider.autoDispose.family<void, SessionArchiveFilter?>((ref, view) {
   final connection = ref.watch(readListLiveConnectionProvider);
   if (connection == null || connection.kind != HostKind.relay) return;
@@ -23,7 +21,6 @@ final sessionListRefreshProvider = Provider.autoDispose.family<void, SessionArch
   final poll = capabilities?.contains('remote.session.events.v1') != true;
   final archived = view == SessionArchiveFilter.archived;
   if (!poll && !(archived && capabilities?.contains(SessionArchiveFilter.capability) == true)) return;
-  // A full first read can be capped before it reaches the archived rows.
   if (archived && ref.watch(sessionsProvider.select((s) => s.isLoading))) return;
 
   Timer? timer;

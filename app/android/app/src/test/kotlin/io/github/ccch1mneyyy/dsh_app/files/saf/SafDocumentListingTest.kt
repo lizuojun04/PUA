@@ -11,7 +11,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Real NIO metadata and fixed grants; Android Binder and URI grants are not instantiated. */
 class SafDocumentListingTest {
     @get:Rule val temp = TemporaryFolder()
     private val root by lazy { File(temp.root, "runtime/rootfs").apply { File(this, "root/workspace").mkdirs() } }

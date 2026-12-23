@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Builds the app's bundled skill app/assets/skills/pua-plugin/ from skill/ (SKILL.md and the
-// plugin template) and the checker (bin/check.mjs, lib/, schema/). Flutter bundles a flat asset
-// directory, so each file is stored under a flat name and manifest.json maps it to its place in
-// the installed skill folder ($DSH_HOME/skills/pua-plugin/…), like the pua-ui skill.
-//
-//   node scripts/sync-skill.mjs           write
-//   node scripts/sync-skill.mjs --check   exit 1 when out of date
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +7,6 @@ const here = dirname(fileURLToPath(import.meta.url))
 const kit = join(here, '..')
 export const SKILL_DIR = join(kit, '..', '..', 'app', 'assets', 'skills', 'pua-plugin')
 
-/** target path inside the installed skill → source file. */
 export function sources() {
   const out = { 'SKILL.md': join(kit, 'skill', 'SKILL.md') }
   for (const f of ['package.json', 'cordis.patch.yml', 'lib/index.js']) out[`template/${f}`] = join(kit, 'skill', 'template', f)
@@ -27,7 +19,6 @@ export function sources() {
 
 const assetName = (target) => target.replaceAll('/', '-')
 
-/** asset file name → content, manifest.json included. */
 export function render() {
   const files = {}
   const map = {}

@@ -1,9 +1,6 @@
-// Reading which GitHub branch a workspace is on from its .git files.
-
 import 'package:dsh_app/state/pull_request/workspace_git.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// A host whose only files are [files]; records what was asked.
 ({HostFileReader read, List<String> asked}) _host(Map<String, String> files) {
   final asked = <String>[];
   return (
@@ -156,28 +153,22 @@ void main() {
         }).read,
         '/w',
       );
-      // Tracking itself on another remote: pushed there.
       final tracked = await read('[branch "local"]\n\tremote = mine\n\tmerge = refs/heads/local\n');
       expect(tracked?.head, const GitHubRepo('me', 'app'));
       expect(tracked?.bases, const [GitHubRepo('octo', 'app'), GitHubRepo('me', 'app')]);
-      // Made from another branch it still tracks: pushed under its own name to origin.
       final started = await read('[branch "local"]\n\tremote = mine\n\tmerge = refs/heads/develop\n');
       expect(started?.head, const GitHubRepo('octo', 'app'));
-      // A push remote wins; the last of a repeated setting counts.
       final pushed = await read(
         '[branch "local"]\n\tremote = origin\n\tmerge = refs/heads/local\n'
         '\tpushRemote = origin\n\tpushRemote = mine\n',
       );
       expect(pushed?.head, const GitHubRepo('me', 'app'));
-      // Pushed off GitHub: no PR, not origin's.
       expect(await read('[branch "local"]\n\tpushRemote = https://gitlab.com/me/app.git\n'), isNull);
-      // A remote pushes to its pushurl.
       final mirrored = await read(
         '[remote "gl"]\n\turl = https://gitlab.com/me/app\n\tpushurl = https://github.com/me/fork\n'
         '[branch "local"]\n\tpushRemote = gl\n',
       );
       expect(mirrored?.head, const GitHubRepo('me', 'fork'));
-      // `gh pr checkout` of a fork's PR: the PR by number, on the base.
       final checkedOut = await read(
         '[branch "local"]\n\tremote = https://github.com/octo/app.git\n\tmerge = refs/pull/42/head\n',
       );
@@ -259,7 +250,6 @@ void main() {
       );
       final none = _host({});
       expect(await readWorkspaceGit(none.read, '/root/a'), isNull);
-      // Up to the root and no further.
       expect(none.asked, ['/root/a/.git/HEAD', '/root/a/.git', '/root/.git/HEAD', '/root/.git', '/.git/HEAD', '/.git']);
     });
   });

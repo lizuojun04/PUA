@@ -111,8 +111,6 @@ def child():
     def fixture_gettarinfo(self, *args, **kwargs):
         info = original_gettarinfo(self, *args, **kwargs)
         if info is not None:
-            # Only the owner metadata input is controlled. Production filtering,
-            # add/addfile, gzip serialization and the archive readback are real.
             info.uid, info.gid = 18001, 28001
             info.uname, info.gname = 'fixture-builder', 'fixture-builders'
             metadata_inputs.append(dict(name=info.name, uid=info.uid, gid=info.gid,

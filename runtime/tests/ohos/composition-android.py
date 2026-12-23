@@ -18,7 +18,6 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 
-# Exact reviewed main/tip/OH plumbing differences, never a directory exemption.
 APPROVED_SOURCE_DIFFERENCES = {'app/pubspec.yaml': {'main': {'mode': 420,
                                'kind': 'file',
                                'bytes': 9357,
@@ -143,7 +142,6 @@ def main():
         before, after = file_item(baseline / name), file_item(ROOT / name)
         check_sources('', {name: before}, {name: after})
         sources.append({'path': name, 'baseline': before, 'candidate': after})
-    # A later authoritative baseline may already contain all reviewed plumbing.
     assert not observed_differences or set(observed_differences) == set(APPROVED_SOURCE_DIFFERENCES), 'Reviewed difference set changed'
     save(out / 'protected-source.json', sources)
     save(out / 'approved-source-differences.json', observed_differences)

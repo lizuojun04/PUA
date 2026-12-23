@@ -1,5 +1,3 @@
-// Linux-only /proc observations; production addon and real Worker termination.
-// The kernel is a synthetic initialize barrier, not real iSH or Apple execution.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');

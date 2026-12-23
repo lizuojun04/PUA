@@ -106,7 +106,7 @@ def first(op,stage):
  view=get(op,stage);assert {'.'.join(x['path']):x['configured']for x in view['secrets']}=={'explicit':True,'absent':False,'nil':False,'empty':False,'bool':True,'zero':True,'equal':True,'parent.secret':False,'composite.right':False,'rows.0.secret':False,'boundary':False,'structEmpty':False,'structArray':False,'structUnknown':False,'structNonempty':False}
  media_view=get(op,stage,'dsh-media');assert len(media_view['secrets'])==4 and all(not x['configured']for x in media_view['secrets'])
  assert snapshot('after-reads')==before
- assert entries['ambiguous']['configurable']and entries['ambiguous']['bundle']=='wave10-r7-bundle' # Other declaration is disabled, so cannot own this composition.
+ assert entries['ambiguous']['configurable']and entries['ambiguous']['bundle']=='wave10-r7-bundle'
  denied=['webserver','connection','credentials','sandbox-policy','fs-sandbox','approval','system-prompt','dsh-app-phone','bare-overlay','home-insert','cli-insert','disabled-owner','core-alias','optional-session-query-sqlite']
  for id in denied:
   assert not entries[id]['configurable']and not entries[id]['writable'],(id,entries[id]);assert request(op,stage,route+'/'+id)[0]==403,id
@@ -119,19 +119,15 @@ def first(op,stage):
  for id in ['home-covered','home-same','cli-covered','speech-to-text-sensevoice']:
   v=get(op,stage,id);assert not v['writable']and entries[id]['reason']=='overridden'
   assert post(op,stage,id,v,[{'op':'set','path':['language']if id=='speech-to-text-sensevoice'else['count'],'value':'synthetic'}])[0]==409
- # A loaded, still active bundle becomes unreadable: its old instance is denied.
  error_path=bundle_dirs['wave10-r7-error']/'cordis.patch.yml';error_bytes=error_path.read_bytes();get(op,stage,'error-entry')
  try:
   atom(error_path,b'{invalid');bad=observer_get(op,stage);assert next(b for b in bad['bundles']if b['name']=='wave10-r7-error').get('error')
   assert request(op,stage,route+'/error-entry')[0]==403;assert request(op,stage,route+'/error-entry',{'revision':'OLD_R6_REVISION','ops':[{'op':'set','path':['count'],'value':2}]})[0]==403
  finally:atom(error_path,error_bytes)
- # Normal writes still use ConfigEditor, including an official optional live field.
  v=get(op,stage,'speech-to-text');assert post(op,stage,'speech-to-text',v,[{'op':'set','path':['language'],'value':'zh'}])[0]==200
  v=get(op,stage);assert post(op,stage,'normal',v,[{'op':'set','path':['count'],'value':5},{'op':'set','path':['live'],'value':'persisted-live'}])[0]==200
  assert post(op,stage,'normal',v,[{'op':'set','path':['count'],'value':6}])[0]==409
  assert post(op,stage,'dsh-media',get(op,stage,'dsh-media'),[{'op':'set','path':['limits','maxImages'],'value':1}])[0]==200
- # Hold the public HMR gate. The HTTP writer queues only after its outside
- # authorization/snapshot; revoke the recorded installation source on disk.
  v=get(op,stage,'race');before_race=snapshot('before-race');old_manifest=manifest.read_bytes();before_live=next(e for e in observer_get(op,stage)['entries']if e['localId']=='race')
  request(op,stage,'/r7-observer',{'action':'hold'})
  try:

@@ -1,6 +1,3 @@
-// Cancellation must observe an already-started setup without waiting for it or
-// publishing its Agent. The native Factory and Node's unhandled-rejection checks
-// stay active; a public session/flush subscriber supplies the delayed I/O fault.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';

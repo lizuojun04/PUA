@@ -1,5 +1,3 @@
-// The same strict JSON, ZIP and Unicode alias boundary as PetPackValidator.
-// Nothing from an archive is executed or extracted to a filesystem.
 import { inflateRawSync, inflateSync } from 'node:zlib';
 import { UNICODE_DATA } from './generated/workshop-data';
 import { EXPANDED_CAP, UPLOAD_CAP, WorkshopError, requireWorkshop as need } from './workshop-common';
@@ -158,8 +156,6 @@ export class WorkshopArchive {
       spans.push({ offset, end: start + packed });
       if (!directory) this.files.set(name, { name, start, packed, size, method, crc });
       else {
-        // A directory may not hide an unvalidated payload in an otherwise
-        // clean public ZIP. Ordinary empty stored/deflated directories work.
         need(size === 0 && crc === 0, 'archive_directory_payload');
         const content = bytes.subarray(start, start + packed);
         need((method === 0 ? content : inflate(content, 0)).length === 0, 'archive_directory_payload');

@@ -1,4 +1,3 @@
-// Real hub and child processes with fake npm and a local agy release server; no downloads or agents.
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -14,7 +13,6 @@ const hubUrl = new URL('../agent-host/lib/agents/hub.js', import.meta.url).href;
 const bridgeHubUrl = new URL('../bridge/pua-bridge/lib/agents/hub.js', import.meta.url).href;
 const diagnosticLogUrl = new URL('../agent-host/lib/diagnostic-log.js', import.meta.url).href;
 const WINDOWS = process.platform === 'win32';
-// The system tar the installer runs; GNU tar also needs gzip on the fixture PATH.
 const systemTools = WINDOWS ? [join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')]
   : ['tar', 'gzip'].map(name => process.env.PATH.split(delimiter).map(dir => join(dir, name)).find(existsSync));
 const fakeManager = `
@@ -226,7 +224,6 @@ for (const bridge of [false, true]) {
 
 const AGY_BODY = '#!/bin/sh\necho agy\n';
 let agyArchive;
-/** A .tar.gz holding `antigravity`, as the release archives do. */
 function agyFixtureArchive() {
   if (agyArchive) return agyArchive;
   const dir = mkdtempSync(join(tmpdir(), 'agy-archive-'));
@@ -237,7 +234,6 @@ function agyFixtureArchive() {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-/** Serves the test platform's manifest; `archive` answers the download. */
 async function agyServer(t, { sha512, archive = (response, bytes) => response.end(bytes) } = {}) {
   const bytes = agyFixtureArchive();
   const server = createServer((request, response) => {

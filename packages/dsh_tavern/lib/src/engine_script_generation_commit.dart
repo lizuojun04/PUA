@@ -67,8 +67,6 @@ extension _ScriptGenerationCommit on _ScriptCoordinator {
   }
 
   void generationStoreCommitted(Set<String> chatIds) {
-    // Run at actual outer COMMIT, even when nobody next asks for a snapshot.
-    // Only observed targets are read: unrelated scopes cannot invalidate them.
     for (final chatId in chatIds) {
       final observation = _generationChatObservations[chatId];
       if (observation == null) continue;
@@ -107,9 +105,6 @@ extension _ScriptGenerationCommit on _ScriptCoordinator {
       chatId,
       () => _ScriptChatObservation(++_nextGenerationObservation),
     );
-    // The raw value and physical source were captured synchronously together.
-    // Re-reading the current leaf here would bind a native branch target to a
-    // different source before its original SQL selection has taken place.
     final fingerprint = _scriptRuntimeFingerprint([true, capturedRaw]);
     final entry = chat.persistent.putIfAbsent(
       _persistentInjectionKey(source, rawId),
@@ -228,8 +223,6 @@ extension _ScriptGenerationCommit on _ScriptCoordinator {
     }
     final actorId =
         request.speakerCharacterId ?? context.value.characterId ?? (group == null ? chat?.characterId : null);
-    // D-B3-QUIET-ACTOR-02: only a real private quiet strategy may select a
-    // uniquely resolved actor outside this group; public B2 keeps its guard.
     if (group != null &&
         request.speakerCharacterId != null &&
         record.slashSpec?.raw != false &&

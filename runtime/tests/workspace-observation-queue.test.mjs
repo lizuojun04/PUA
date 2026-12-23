@@ -1,4 +1,3 @@
-// Exercise the real Agent scope, native registry, filesystem tool and LocalFileSystem.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm, symlink } from 'node:fs/promises';
@@ -45,7 +44,6 @@ async function fixture(t) {
   for (const plugin of runtime.slice(3, 6)) await ctx.plugin(plugin.default ?? plugin, {});
   await ctx.plugin(runtime[6].default ?? runtime[6], { defaultDirectory: root });
   ctx.llm.registerAdapter(['fs-fixture'], new LocalAdapter());
-  // Exercise the public local service API; no remote session lookup is needed.
   const files = new WorkspaceFiles(ctx, WorkspaceFiles.Config({}));
   fsTools.apply(ctx, fsTools.Config({ write: false, edit: false, readImage: false }));
   const handle = await ctx.agents.create({ sessionId: 'fs-observations', agentOptions: { provider: 'fs-fixture', model: 'none' } });

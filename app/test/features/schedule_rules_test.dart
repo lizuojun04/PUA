@@ -1,14 +1,9 @@
-// The run-time builder's logic: the Host's cron dialect, the official zh
-// descriptions, builder shapes, drafts read from stored tasks, the rules a
-// save sends, validation and the next runs (in real IANA zones).
-
 import 'package:dsh_app/ui/features/schedule_editor/cron.dart';
 import 'package:dsh_app/ui/features/schedule_editor/schedule_draft.dart';
 import 'package:dsh_app/ui/features/schedule_editor/time_zones.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Saturday 2026-10-24 15:20 in Shanghai.
 final _now = DateTime.utc(2026, 10, 24, 7, 20);
 const _sh = 'Asia/Shanghai';
 
@@ -278,7 +273,6 @@ void main() {
     });
 
     test('other zones resolve through their own rules', () {
-      // 09:00 in New York is 21:00 in Shanghai until 1 November, then 22:00.
       final ny = base.copyWith(timeZone: 'America/New_York');
       expect(fmt(ny.nextRuns(_now, count: 3)), '今天 21:00 / 明天 21:00 / 10月26日 周一 21:00');
       final later = DateTime.utc(2026, 11, 2);

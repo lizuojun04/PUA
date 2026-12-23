@@ -2,18 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
 
-/// 全 App 弹对话框的唯一入口,用法和 [showDialog] 一样。
-///
-/// 标准档就是 [showDialog]。灵动档([AppMotion.fluid])下对话框带一点回弹地弹出来,
-/// 收起时快速缩小淡出;只多一个缩放,不多离屏层。
 Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
   void Function(ModalRoute<Object?> route, Route<dynamic>? nextRoute)? onRouteChanged,
 }) {
-  // This opaque identity belongs only to the opted-in caller of this exact
-  // dialog. The previous owned route can identify it before its builder runs.
   final settings = onRouteChanged == null ? null : RouteSettings(arguments: onRouteChanged);
   Widget content(BuildContext context) => onRouteChanged == null
       ? builder(context)
@@ -36,7 +30,6 @@ Future<T?> showAppDialog<T>({
     animationStyle: AnimationStyle(
       duration: AppMotion.popCurve.duration,
       reverseDuration: AppMotion.quick,
-      // 这是路由整体的淡入:弹簧要走满,淡入不用等它。
       curve: const Interval(0, 0.35, curve: Curves.easeOut),
       reverseCurve: Curves.easeOut,
     ),
@@ -44,8 +37,6 @@ Future<T?> showAppDialog<T>({
   );
 }
 
-/// Observe the actual dialog route without replacing showDialog's platform
-/// behaviour. Its owner checks after this frame, when the builder has run.
 class _DialogRouteObservation extends StatefulWidget {
   const _DialogRouteObservation({required this.onRouteChanged, required this.child});
   final void Function(ModalRoute<Object?> route, Route<dynamic>? nextRoute) onRouteChanged;

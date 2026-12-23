@@ -1,5 +1,4 @@
 import { mobileAgents } from '../agents/pua-home.js';
-// Android's normal launch. Safe mode still starts the rescue profile directly.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -73,7 +72,6 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
             if (typeof request.searchKey === 'string') web.key = request.searchKey;
             if (!initialized && typeof request.agent === 'string') {
               initialized = true;
-              // A failed optional settings surface must leave the agent channel reachable.
               await hub.focus(request.agent).catch(() => console.error('[agents] settings unavailable'));
             }
             break;

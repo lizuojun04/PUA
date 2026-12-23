@@ -1,5 +1,3 @@
-// Private ADD13 fixture. Importing this file does not open a listener.
-// Wire fields follow the bound @modelcontextprotocol/client 2.2.0 source.
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -150,7 +148,6 @@ export async function startOwnedMcpFixture({ output, host = '127.0.0.1' }) {
       note('fixture-cleanup-start', { activeHolds: holds.size, sockets: sockets.size });
       finalization = (async () => {
         const stopped = new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-        // Cleanup is recorded separately; it must not satisfy the cancellation assertion.
         for (const socket of sockets) socket.destroy();
         await stopped;
         await Promise.allSettled([...operations]);

@@ -1,4 +1,3 @@
-// PDFKit is isolated from public file/picker/media APIs (HMS stub-compiled; verify on device); uses safe openUserFile.
 import fs from '@ohos.file.fs';
 import picker from '@ohos.file.picker';
 import fileUri from '@ohos.file.fileuri';
@@ -154,7 +153,6 @@ export default class FilesMediaPlugin implements FlutterPlugin, AbilityAware {
     }
     try {
       const stat = await fs.lstat(directory);
-      // OH rmdir 会递归删除；只清理仍为空的自有暂存目录。
       if (stat.isDirectory() && !stat.isSymbolicLink() && (await fs.listFile(directory)).length === 0) {
         await fs.rmdir(directory);
       }
@@ -244,7 +242,6 @@ export default class FilesMediaPlugin implements FlutterPlugin, AbilityAware {
         return bytes;
       }
       case 'open': {
-        // No public way to force a chooser: viewData shows the system's when several apps match.
         const context = this.ui();
         const copy = await this.snapshot(path, name, generation);
         this.active(generation);
@@ -310,7 +307,7 @@ export default class FilesMediaPlugin implements FlutterPlugin, AbilityAware {
   }
 
   private async mediaCall(call: MethodCall): Promise<Any> {
-    if (call.method === 'openSettings') return false; // 每次保存走确认对话框，不申请广泛媒体权限。
+    if (call.method === 'openSettings') return false;
     if (call.method === 'saveVideoFile') return await this.saveVideo(call);
     const context = this.ui();
     const generation = this.generation;
@@ -370,7 +367,6 @@ export default class FilesMediaPlugin implements FlutterPlugin, AbilityAware {
     }
   }
 
-  // 已在本机工作区或缓存里的视频：相册确认窗口给出位置后，逐块复制过去。
   private async saveVideo(call: MethodCall): Promise<string> {
     const context = this.ui();
     const generation = this.generation;

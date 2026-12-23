@@ -23,19 +23,6 @@ import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import kotlin.math.roundToInt
 
-/**
- * A band of colour all round the screen's edge while DSH operates the phone (docs/design/phone-control.md):
- * the colour Distortion waves leaves on the edges, uneven along the edge in seven lumps that
- * drift and breathe slowly, under Border beam's bright stroke right on the edge, with two beams of
- * light travelling round it. Its own full-screen TYPE_ACCESSIBILITY_OVERLAY window,
- * never touchable or focusable, over the bars and the cutout, added under the control's windows.
- * [ControlOverlay] says when it is on, paused or hidden (every screenshot and injected gesture);
- * this class fades it and draws it.
- *
- * Android 13+ draws it with one AGSL shader on the band along the edge; per frame only the lumps',
- * the beams' and the palette's uniforms and the paint's alpha change. Android 9–12 draw an even,
- * still band (a blurred stroke) and the stroke; Android 8.x only the still line.
- */
 internal class EdgeBeam(private val context: Context, private val wm: WindowManager) {
     private val view = BeamView(context)
     private var clock = EdgeBeamClock(motion = true)
@@ -64,7 +51,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
 
     private val frame = Choreographer.FrameCallback { onFrame() }
 
-    /** Adds the window, faded out, for a [dark] or light screen and the app's accent [seed]; false when refused. */
     fun attach(title: CharSequence, dark: Boolean, seed: Int, hidden: Boolean): Boolean {
         view.setLook(dark, seed)
         if (attached) return true
@@ -85,10 +71,8 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         }
     }
 
-    /** [on]: a task's control shows; [paused]: the rim settles into its still line. */
     fun set(on: Boolean, paused: Boolean) {
         if (!attached) return
-        // A new task's control while the last one's rim was still fading out: it stays.
         if (on) removeWhenGone = false
         val now = SystemClock.uptimeMillis()
         clock.show(on, now)
@@ -96,7 +80,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         schedule()
     }
 
-    /** Not drawn at all (a screenshot or an injected gesture is under way). */
     fun setHidden(hidden: Boolean) {
         if (!attached) return
         val v = if (hidden) View.INVISIBLE else View.VISIBLE
@@ -105,7 +88,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         schedule()
     }
 
-    /** Goes: faded out first when [animated], the window removed once it is. */
     fun detach(animated: Boolean) {
         if (!attached) return
         if (!animated) { remove(); return }
@@ -114,14 +96,12 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         schedule()
     }
 
-    /** A rotation or a new display size. */
     fun relayout() {
         if (!attached) return
         fitScreen()
         try { wm.updateViewLayout(view, params) } catch (e: Exception) { Log.w(TAG, "edge rim update failed", e) }
     }
 
-    /** The display's full size, bars and cutout included. */
     private fun fitScreen() {
         if (Build.VERSION.SDK_INT >= 30) {
             val b = wm.currentWindowMetrics.bounds
@@ -160,7 +140,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         val now = SystemClock.uptimeMillis()
         if (removeWhenGone && clock.gone(now)) { remove(); return }
         val animating = clock.animating(now, view.drifts)
-        // The beams glide round at 60 fps at most, also on a 120 Hz screen.
         if (!animating || now - drawnAt >= EdgeBeamSpec.FRAME_MS) {
             clock.frame(now)
             view.show(clock.fadeNow, clock.stillNow, clock.phase)
@@ -169,7 +148,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         if (animating) schedule() else clock.rest()
     }
 
-    /** The rim itself; paths and shaders are built once per size and look. */
     private class BeamView(context: Context) : View(context) {
         private var dark = true
         private var seed = 0
@@ -178,7 +156,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         private var still = 0f
         private var phase = 0.0
 
-        /** Without animations the beams are left out: a still rim, evenly bright. */
         var travels = true
             set(value) {
                 if (value == field) return
@@ -186,7 +163,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
                 if (width > 0) build(width, height)
             }
 
-        /** The display's corner radius in px (the largest it reports); 0 means not reported. */
         var corner = 0
             set(value) {
                 if (value == field) return
@@ -194,7 +170,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
                 if (width > 0) build(width, height)
             }
 
-        /** Android 8.x has no blur in hardware rendering: the still line only. */
         private val blurred = Build.VERSION.SDK_INT >= 28
 
         private val density = resources.displayMetrics.density
@@ -208,10 +183,8 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val lumps = FloatArray(EdgeRim.COUNT * EdgeRim.STRIDE)
         private var perimeter = 0f
-        // Made once, here: whether this view's picture drifts is known before its first frame.
         private val rim: Shader? = if (Build.VERSION.SDK_INT >= 33) RimShader.create() else null
 
-        /** Only the shader's rim moves; the bands drawn without it stand still and need no frames. */
         val drifts: Boolean get() = rim != null
 
         init {
@@ -252,7 +225,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
             if (Build.VERSION.SDK_INT >= 33) {
                 val shader = rim
                 if (shader != null) {
-                    // Only the band the colour can reach is drawn; the rest of the screen costs nothing.
                     val reach = EdgeBeamSpec.REACH * widthPx
                     band.reset()
                     band.fillType = Path.FillType.EVEN_ODD
@@ -277,7 +249,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
             corePaint.strokeWidth = corePx
             corePaint.shader = SweepGradient(w / 2f, h / 2f, colours, null)
             if (blurred) {
-                // A stroke centred on the edge: solid for one width inside, then blurred away over another.
                 bandPaint.strokeWidth = 2 * widthPx
                 bandPaint.shader = SweepGradient(w / 2f, h / 2f, colours, null)
                 bandPaint.maskFilter = BlurMaskFilter(widthPx, BlurMaskFilter.Blur.NORMAL)
@@ -288,12 +259,10 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
             if (fade <= 0f || width == 0) return
             val p = EdgeBeamSpec.preset(dark)
             if (rim != null) {
-                // The shader has the opacities and blends the rim into the still line itself (uniform `still`).
                 draw(canvas, band, rimPaint, fade)
                 return
             }
             if (blurred) {
-                // No beams here: the rim and the stroke as they are between them.
                 draw(canvas, ring, bandPaint, p.rim / (1f + EdgeBeamSpec.BEAM_GAIN) * fade * (1f - still))
                 draw(canvas, core, corePaint, p.core * EdgeBeamSpec.CORE_REST * fade * (1f - still))
                 draw(canvas, line, linePaint, p.line * fade * still)
@@ -311,14 +280,8 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
         private fun inset(r: RectF, by: Float) = RectF(r.left + by, r.top + by, r.right - by, r.bottom - by)
     }
 
-    /** The rim as an AGSL shader (Distortion waves' waveBand, its rim part only) under Border beam's stroke and beams. */
     @RequiresApi(33)
     private object RimShader {
-        /**
-         * Null when this Android's shader compiler refuses it (AGSL is compiled on the device, by
-         * its own Skia): the rim falls back to the Android 9–12 band rather than taking the
-         * accessibility service down with it.
-         */
         fun create(): Shader? = try {
             RuntimeShader(AGSL)
         } catch (e: IllegalArgumentException) {
@@ -326,7 +289,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
             null
         }
 
-        /** What changes with the size and the look. */
         fun look(
             s: Shader, w: Int, h: Int, radius: Float, width: Float, line: Float, core: Float, bloom: Float, reach: Float,
             p: EdgeBeamSpec.Preset, dark: Boolean, travels: Boolean, palette: IntArray,
@@ -359,7 +321,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
             s.setFloatUniform("palette", rgb)
         }
 
-        /** What changes every frame: the lumps, the beams, the palette's flow and the stillness; [lumps] is reused. */
         fun frame(s: Shader, phase: Double, perimeter: Float, density: Float, still: Float, lumps: FloatArray) {
             s as RuntimeShader
             EdgeRim.lumps(phase, perimeter, density, lumps)
@@ -369,16 +330,6 @@ internal class EdgeBeam(private val context: Context, private val wm: WindowMana
             s.setFloatUniform("still", still)
         }
 
-        /**
-         * Inset from the rounded screen edge, position along it (clockwise from the top centre, as
-         * the reference's perimeterAt), the lumps' thickness there, and the colour's falloff inward:
-         * exp(−(inset / (width × thickness))²), brighter where a beam passes (EdgeFlow.at). Over it the
-         * stroke, exp(−(inset / core)²), brightest (and on a dark screen whitest) under a beam, and a
-         * wider bloom, exp(−(inset / bloom.x)²) × bloom.y, also strongest there. The lumps' thickness
-         * is pulled towards 1 by `uneven` (EdgeRim.even): one band all round. Paused, all blend into
-         * the still line's exp(−(inset / line)²). The palette is laid once round the screen and flows
-         * along it. Output is premultiplied; `peaks` = rim, line, stroke, stroke at rest.
-         */
         private const val AGSL = """
 uniform float2 size;
 uniform float radius;

@@ -1,10 +1,3 @@
-// 「恢复默认」 for one ui.json setting. The app never rewrites ui.json — it is the
-// person's and their agent's — so restoring the default only sets that setting
-// aside: one record of host + setting + a fingerprint of the value it had. When
-// the file says something else there, the record no longer matches and the new
-// value applies; records of settings that changed or left the file are dropped
-// on the next good read.
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -15,10 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../state/hosts_state.dart';
 import 'ui_config_model.dart';
 
-/// Stable per-host key for preferences (`local:local`, `ssh:<id>`).
 String uiHostKey(HostRef host) => '${host.kind.name}:${host.id}';
 
-/// One setting set aside.
 @immutable
 class UiIgnore {
   const UiIgnore({required this.host, required this.key, required this.hash});
@@ -46,7 +37,6 @@ class UiIgnore {
   int get hashCode => Object.hash(host, key, hash);
 }
 
-/// Every setting set aside, on every host. Persisted.
 class UiIgnoresController extends Notifier<List<UiIgnore>> {
   static const prefsKey = 'ui_config.ignored';
 
@@ -68,10 +58,8 @@ class UiIgnoresController extends Notifier<List<UiIgnore>> {
       final list = jsonDecode(raw);
       if (list is! List) return;
       final restored = [for (final item in list) ?UiIgnore.fromJson(item)];
-      // Changes made while loading come first.
       state = [...state, ...restored.where((r) => !state.any((s) => s.host == r.host && s.key == r.key))];
     } catch (_) {
-      // No preferences backend (tests) or a corrupt value: none.
     }
   }
 
@@ -85,8 +73,6 @@ class UiIgnoresController extends Notifier<List<UiIgnore>> {
 
   bool isIgnored(HostRef host, UiConfigEntry entry) => state.any((i) => i.matches(host, entry));
 
-  /// 「恢复默认」: [entry] stops applying on [host] while the file keeps that
-  /// value.
   Future<void> ignore(HostRef host, UiConfigEntry entry) async {
     await _loaded;
     final hostKey = uiHostKey(host);
@@ -96,7 +82,6 @@ class UiIgnoresController extends Notifier<List<UiIgnore>> {
     ]);
   }
 
-  /// Applies [key] from the file again.
   Future<void> unignore(HostRef host, UiSettingKey key) async {
     await _loaded;
     final hostKey = uiHostKey(host);
@@ -104,8 +89,6 @@ class UiIgnoresController extends Notifier<List<UiIgnore>> {
     await _save([...state.where((i) => !(i.host == hostKey && i.key == key.id))]);
   }
 
-  /// After a good read of [host]'s file: drops records whose setting is gone
-  /// or holds another value now.
   Future<void> prune(HostRef host, UiConfig config) async {
     await _loaded;
     final hostKey = uiHostKey(host);

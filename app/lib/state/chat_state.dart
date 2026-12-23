@@ -25,71 +25,37 @@ import 'talk_days_state.dart';
 
 part 'chat_compaction.dart';
 
-/// How a message sent while a turn is running reaches the agent.
 enum SendMode {
-  /// Idle session: starts a turn.
   now,
 
-  /// Joins the running turn at its next step; the work goes on (DSH `steer`).
   steer,
 
-  /// Waits for the running turn to finish (DSH `queue`).
   queue,
 
-  /// Stops the running turn, then starts a new one with this message.
   interrupt,
 }
 
-/// Where the Host holds a prompt before it enters the transcript.
 enum InboxSlot {
-  /// `next-step`: picked up by the running turn at its next step.
   nextStep,
 
-  /// `next-turn`: waits for the running turn to end.
   nextTurn,
 }
 
-/// `source.kind`s DSH (0.2.1-rc.4) puts in an agent inbox on its own, through
-/// `agent.inject` / `steer` / `followup`: context for the model that the
-/// next turn takes along. DSH Web leaves them out of the chat (it shows only
-/// `user` interjections), and the transcript hides them once they land, so
-/// they are not drawn while they wait either. `tool-jobs` is not one of them:
-/// it has its own quiet row ([PendingPrompt.isBackgroundTask]). A source the
-/// app does not know keeps the ordinary waiting bubble.
 const engineNoteSources = {
-  // dsh-user-approval: 「权限」 switched (ApprovalService.setPolicy).
   'user-approval',
-  // dsh-plan-mode: plan mode switched on or off (form `notice`).
   'plan-mode',
-  // dsh-working-directory: the working directory changed.
   'working-directory',
-  // dsh-cordis-host-runner: a plugin run's outcome, or a failure after it.
   'cordis-host-runner',
-  // dsh-subagent: a subagent finished (form `notice`).
   'subagent-settled',
-  // dsh-subagent, agent team: a message from another agent (form `relay`);
-  // `team-message` is the older team relay ([TeamMessage.fromEvent]).
   'agent-message',
   'team-message',
-  // the DSH goal round driver: the next round toward a goal.
   'goal',
-  // dsh-schedule: a reminder came due.
   'schedule',
-  // dsh-user-questions: the answer to a question, shown on its card.
   'user-question-reply',
-  // dsh-tool-goal, dsh-tools / dsh-spill-policy: context a tool call left
-  // for the next step.
   'tool-goal',
   'ptc-mode',
 };
 
-/// A prompt the transcript has not echoed yet: sent from this device, or seen
-/// waiting in the agent inbox (sent elsewhere, or before the app restarted).
-///
-/// DSH only writes `user/message` once the prompt leaves the Agent inbox, which
-/// is immediate when idle but waits for the running turn when queued. The chat
-/// shows these as optimistic bubbles until the matching [UserChatItem]
-/// (same `requestId`) arrives.
 class PendingPrompt {
   const PendingPrompt({
     required this.requestId,
@@ -110,40 +76,26 @@ class PendingPrompt {
   final DateTime time;
   final SendMode mode;
 
-  /// What was attached, shown from local bytes until DSH echoes the message.
   final List<DraftAttachment> attachments;
 
-  /// The inbox item id once the Host reports it (for `session/updateQueue`).
   final String? inboxId;
 
-  /// Where the Host holds it now; null before the Host reports it.
   final InboxSlot? slot;
 
-  /// Its whole content is at hand, so it can be taken out of the inbox and
-  /// sent again (「立即发送」): sent from here, or plain text sent elsewhere.
   final bool resendable;
 
-  /// Host producer metadata, independent of the message's role or text.
-  /// Local optimistic prompts keep the human default; unknown Host sources
-  /// retain their existing pending behavior.
   final String sourceKind;
   final String? sourceForm;
 
-  /// A claimed submission ended without an echo or a restored inbox item.
-  /// Keep its local bytes editable on older Hosts instead of losing them.
   final int? failureSeq;
   bool get failed => failureSeq != null;
 
   bool get isBackgroundTask => sourceKind == 'tool-jobs';
 
-  /// Context DSH put in the inbox for the model ([engineNoteSources]), not
-  /// the person's words: it never shows in the chat and is never moved.
   bool get isEngineNote => engineNoteSources.contains(sourceKind);
 
-  /// Written by DSH, not the person: nothing may send, steer or withdraw it.
   bool get isAutomatic => isBackgroundTask || isEngineNote;
 
-  /// Waiting for the running turn to end.
   bool get queued => slot == InboxSlot.nextTurn || (slot == null && mode == SendMode.queue);
 
   PendingPrompt withMode(SendMode mode) => PendingPrompt(
@@ -160,7 +112,6 @@ class PendingPrompt {
     failureSeq: failureSeq,
   );
 
-  /// The same input under another request id: sent again, it is a new one.
   PendingPrompt withRequestId(String requestId) => PendingPrompt(
     requestId: requestId,
     text: text,
@@ -187,8 +138,6 @@ class PendingPrompt {
     failureSeq: seq,
   );
 
-  /// Equal prompts publish as equal lists, so the chat keeps its rows (see
-  /// `ChatRowsCache`) while a reply streams with messages waiting.
   @override
   bool operator ==(Object other) =>
       other is PendingPrompt &&
@@ -236,8 +185,6 @@ class PendingPrompt {
   );
 }
 
-/// One slash command run in this session: the durable `command/run` +
-/// `command/done` pair, or a local execution still waiting for them.
 class CommandNotice {
   const CommandNotice({
     required this.id,
@@ -249,26 +196,20 @@ class CommandNotice {
     this.text,
   });
 
-  /// DSH `commandId`, or `local-N` until the Host answers.
   final String id;
 
-  /// Registered command name without the slash (`compact`).
   final String name;
 
-  /// Verbatim input after the name (may start with whitespace).
   final String? args;
 
-  /// Seq of `command/run`; null while only known locally.
   final int? seq;
   final bool done;
   final bool success;
 
-  /// The handler's result text (English from DSH's built-in commands).
   final String? text;
 
   String get key => 'cmd$id';
 
-  /// `/name args` as typed.
   String get line {
     final rest = args?.trim() ?? '';
     return rest.isEmpty ? '/$name' : '/$name $rest';
@@ -286,7 +227,6 @@ class CommandNotice {
       );
 }
 
-/// Render state for one session's conversation.
 class ChatState {
   const ChatState({
     this.items = const [],
@@ -322,17 +262,12 @@ class ChatState {
   final List<ChatItem> items;
   final bool running;
 
-  /// The live stream ended with an error; what is shown stays until the next
-  /// snapshot.
   final bool streamLost;
 
-  /// Retained content is readable, but a current complete follow snapshot
-  /// has not yet been applied. This is independent of mux connectivity.
   final bool syncing;
   final bool resyncing;
   bool get controlReady => !syncing && !streamLost;
 
-  /// Stop was asked for and the turn has not ended yet.
   final bool stopping;
   final String? title;
   final List<ApprovalRequest> approvals;
@@ -342,71 +277,42 @@ class ChatState {
   final bool loadingOlder;
   final String? error;
 
-  /// The raw error behind [error], folded under its banner for a person to
-  /// read or copy into a report; null when the wording says it all.
   final String? errorDetail;
 
-  /// The current history follow failure, separate from action errors.
   final String? syncError;
 
-  /// The session model changed, but remembering it for new chats failed.
-  /// Independent of transient send/sync errors; only explicit dismissal or a
-  /// later saved/skipped acknowledgement clears it.
   final bool defaultModelSaveFailed;
 
-  /// Something worth knowing that isn't a failure (e.g. images went as files
-  /// because the model reads text only). Shown like [error], in info colours.
   final String? notice;
   final DshConnectionState? connection;
 
-  /// Model the next request uses (latest `model/selection`, else the
-  /// session projection). Null until the session reports one.
   final ModelSelection? model;
 
-  /// Prompts sent from here and not yet echoed by the transcript.
   final List<PendingPrompt> pending;
 
-  /// "本对话都允许": this client answers every approval of the session with
-  /// allow-once as soon as it arrives. In memory only (reset on app restart).
   final bool autoApprove;
 
-  /// Approval event ids this client has auto-allowed and that are still
-  /// pending on the Host; the UI hides their cards (the call simply runs).
   final Set<String> autoAnswered;
 
-  /// Slash commands of this session, durable ones in seq order, then local.
   final List<CommandNotice> commands;
 
-  /// Where each loaded turn's time went (see [traceTurns]); the last one is
-  /// open while a turn runs.
   final List<TurnTrace> turns;
 
-  /// The session's todo list (the `todos` projection: the latest
-  /// `todo/write`, cleared when the next turn starts), null when it has none.
   final List<TodoItem>? todos;
 
-  /// The session's long-term goal (the `goal` projection), null when it has
-  /// none.
   final GoalProjection? goal;
 
-  /// Live Host eligibility for continuing a failed turn; absent while syncing.
   final int? conversationContinuation;
 
-  /// Device clock minus Host clock, estimated from live events (zero on the
-  /// on-device engine). Live timers subtract it from `DateTime.now()`.
   final Duration clockSkew;
 
-  /// The running turn's trace; null when idle.
   TurnTrace? get runningTurn {
     final last = turns.isEmpty ? null : turns.last;
     return running && last != null && last.running ? last : null;
   }
 
-  /// The first approval waiting on the person (auto-allowed ones run).
   ApprovalRequest? get openApproval => approvals.where((a) => !autoAnswered.contains(a.eventId)).firstOrNull;
 
-  /// The open question when exactly one request asks exactly one: what is
-  /// typed in the composer answers it.
   UserQuestionRequest? get singleQuestion => switch (questions) {
     [final request] when request.questions.length == 1 => request,
     _ => null,
@@ -448,7 +354,6 @@ class ChatState {
     loading: loading ?? this.loading,
     loadingOlder: loadingOlder ?? this.loadingOlder,
     error: clearError ? null : (error ?? this.error),
-    // A new error brings its own detail, or none.
     errorDetail: clearError ? null : (error != null ? errorDetail : this.errorDetail),
     syncError: clearSyncError ? null : (syncError ?? this.syncError),
     defaultModelSaveFailed: defaultModelSaveFailed ?? this.defaultModelSaveFailed,
@@ -469,12 +374,9 @@ class ChatState {
   );
 }
 
-/// Folds `DshClient.watch(sessionId)` into [ChatState] through [ChatTranscript].
 class ChatController extends Notifier<ChatState> {
   final _interactions = <Object, bool Function()>{};
 
-  /// Only conversation screens own interaction leases. Acquiring or regaining
-  /// one never replaces the data follow or retires a first message's wait.
   void Function() beginInteraction(bool Function() allowed) {
     final token = Object();
     _interactions[token] = allowed;
@@ -524,27 +426,15 @@ class ChatController extends Notifier<ChatState> {
   Object? _historyRead;
   List<PendingPrompt> _pending = const [];
 
-  /// When this device first saw each inbox item it did not send: a waiting
-  /// prompt keeps one time across publishes (and so stays equal).
   final _inboxSeen = <String, DateTime>{};
 
-  /// Prompts removed elsewhere or consumed by a finished turn: dropped at
-  /// the next publish unless they are back by then (「改为插话」 removes,
-  /// then adds).
   final _withdrawn = <String>{};
 
-  /// Observed inbox claims, keyed by request identity and durable sequence.
-  /// A pre-step hook may consume input without writing a user/message echo.
   final _claimedAt = <String, int>{};
   final _retryingFailed = <String>{};
 
-  /// Sends still waiting for the Host to answer the prompt RPC. A prompt
-  /// here may well have landed; anything else with no inbox slot after a
-  /// fresh baseline did not.
   final _delivering = <String>{};
 
-  /// Our prompts taken out of the inbox to be sent again ([_takeOut]): their
-  /// bubbles stay, as 「发送中」, until they are back.
   final _moving = <String, _ChatOperation>{};
   var _stopAttempt = 0;
   Object _listenOwner = Object();
@@ -565,13 +455,8 @@ class ChatController extends Notifier<ChatState> {
   _RemoteCompaction? _compaction;
   var _localCommands = 0;
 
-  /// A send whose outcome is unknown (the connection dropped mid-call).
-  /// Retrying its draft reuses the request id, which DSH dedups; on iOS a
-  /// replacement attachment is a new submission even with the same name.
   ({String content, String requestId})? _unsettled;
 
-  /// Device minus Host clock; null until a live event was seen (and always
-  /// null on the on-device engine, which shares the clock).
   Duration? _skew;
   bool _sameClock = false;
 
@@ -580,9 +465,6 @@ class ChatController extends Notifier<ChatState> {
   bool get _canControl =>
       _synchronized && (_followEpoch?.isCurrent ?? true) && identical(_snapshotGeneration, _client?.mux.generation);
 
-  // A Notifier survives dependency rebuilds. The captured Ref expires even
-  // after A → B → A; the mux identity also changes when one client reconnects.
-  // A later stop supersedes an earlier stop even within the same generation.
   bool _currentOperation(_ChatOperation operation) =>
       operation.ref.mounted &&
       identical(_client, operation.client) &&
@@ -604,12 +486,8 @@ class ChatController extends Notifier<ChatState> {
     if (identical(_moving[requestId], operation)) _moving.remove(requestId);
   }
 
-  /// The loaded durable log and the session header (deliverables, artifacts:
-  /// see `artifacts.dart`). [ChatState.turns] changes whenever the log does.
-  /// The Host's current follow window, before it is merged with retained UI history.
   SessionSnapshotEvent? get followSnapshot => _canControl ? _followSnapshot : null;
 
-  /// Only events delivered after this baseline. A rewind can leave newer rows in the UI.
   Iterable<SessionLogEvent> get eventsAfterFollowSnapshot {
     final snapshot = followSnapshot;
     if (snapshot == null) return const [];
@@ -619,20 +497,12 @@ class ChatController extends Notifier<ChatState> {
   Iterable<SessionLogEvent> get events => _transcript.events;
   SessionHeader? get header => _transcript.header;
 
-  /// The last snapshot's projections (permission preset, plan mode: see
-  /// `session_modes.dart`); later log events override them.
   SessionProjections get projections => _transcript.projections;
 
   @override
   ChatState build() {
-    // Session ids and consent belong to one selected Host. A dependency
-    // rebuild may reuse this Notifier for an identically named session there.
-    // Reconnecting to the same Host keeps the existing conversation consent.
     final host = ref.watch(activeHostProvider);
     if (_approvalHost != host) {
-      // These requests belong to the previous Host, even if the new Host has
-      // the same session id. A new watch replays its own mux's pending requests.
-      // Retire only the local cards; do not answer or cancel the old Host's work.
       _retireHostRequests();
       _approvalHost = host;
       _defaultModelSaveFailed = false;
@@ -640,7 +510,6 @@ class ChatController extends Notifier<ChatState> {
       _autoApprove = false;
       _autoAnswered = const {};
     }
-    // Async continuations from the previous build no longer own these marks.
     _modelChange = null;
     _conversationContinuation = null;
     _historyRead = null;
@@ -650,9 +519,6 @@ class ChatController extends Notifier<ChatState> {
     _syncScope = Object();
     _resyncFuture = null;
     _resyncOwner = null;
-    // Kept a minute after the last screen leaves (a quick switch back reuses
-    // it), and as long as a turn, an unechoed prompt or auto-approve still
-    // needs the stream.
     final link = ref.keepAlive();
     Timer? release;
     void releaseLater() {
@@ -670,7 +536,6 @@ class ChatController extends Notifier<ChatState> {
     ref.onResume(() => release?.cancel());
     final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
     ref.onDispose(() {
-      // Invalidation runs before a lazy rebuild replaces the still-mounted Ref.
       _modelChange = null;
       _listenOwner = Object();
       _finishUsageTurn(UsageOutcome.unknown);
@@ -684,8 +549,6 @@ class ChatController extends Notifier<ChatState> {
       unawaited(_sub?.cancel());
       unawaited(_states?.cancel());
     });
-    // Not connected is a screen state (the composer explains it), not an
-    // error. What was loaded stays until a new snapshot replaces it.
     _compaction = null;
     _commands.removeWhere((_, command) => command is CompactNotice);
     if (client == null) return _retained(loading: false);
@@ -721,10 +584,8 @@ class ChatController extends Notifier<ChatState> {
       ref.listen(appForegroundProvider, (_, _) => _onScreen(liveNeeded()));
       ref.listen(callChatProvider, (_, _) => _onScreen(liveNeeded()));
     }
-    // Token speed and compaction for the activity pill (see run_pulse.dart).
     final pulse = ref.watch(runPulseProvider(sessionId));
     _listen(client, pulse, building: true);
-    // The stream gives up after a long outage: follow again once reconnected.
     final buildOwner = ref;
     _states = client.mux.states.listen((connection) {
       if (!buildOwner.mounted || !identical(client, _client)) return;
@@ -741,16 +602,10 @@ class ChatController extends Notifier<ChatState> {
     return _retained(loading: _transcript.items.isEmpty);
   }
 
-  /// How long the app may be out of sight before a running conversation on a
-  /// remote host stops streaming tokens ([_quiet]).
   static const quietAfter = Duration(seconds: 30);
   Timer? _awayTimer;
   bool _awayLong = false;
 
-  /// Remote hosts relay every streamed token as a frame of its own. While
-  /// the app has been out of sight for [quietAfter], a running conversation
-  /// follows without them (durable events, approvals and turn ends still
-  /// arrive); back on screen it takes them up again from a fresh snapshot.
   bool _quiet = false;
 
   void _onScreen(bool onScreen, {bool building = false}) {
@@ -778,8 +633,6 @@ class ChatController extends Notifier<ChatState> {
     if (client != null) _listen(client, ref.read(runPulseProvider(sessionId)));
   }
 
-  /// The loaded conversation without its live parts (running, approvals,
-  /// questions), across a new or a lost connection.
   ChatState _retained({required bool loading}) => ChatState(
     items: _transcript.items,
     title: _transcript.title,
@@ -820,10 +673,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// A first prompt may arrive immediately after session/create. Wait for the
-  /// real baseline with one bounded future; keep the caller's draft meanwhile.
-  /// An interrupt is never queued this way (it would target an unseen turn).
-  /// A retired page request must not publish a timeout notice for a newer one.
   Future<bool> waitForSync({bool Function()? isCurrent}) async {
     if (isCurrent?.call() == false) return false;
     if (_canControl) return true;
@@ -843,8 +692,6 @@ class ChatController extends Notifier<ChatState> {
     return false;
   }
 
-  /// Reopens the actual follow, even when the mux itself never disconnected.
-  /// Deduplicated and bounded; only an applied fresh snapshot is success.
   Future<bool> resync() {
     if (_resyncFuture case final existing?) return existing;
     final client = _client;
@@ -900,9 +747,6 @@ class ChatController extends Notifier<ChatState> {
     _syncReady = Completer<bool>();
     _markSyncing(building: building);
     unawaited(_sub?.cancel());
-    // A new watch replays its own mux's pending requests. It cannot retract
-    // cards forwarded only by the previous watch and settled while it was away.
-    // Retire local cards before replay; consent and in-flight answers stay intact.
     _retireHostRequests();
     _sub = client
         .watch(
@@ -921,7 +765,6 @@ class ChatController extends Notifier<ChatState> {
           (event) {
             if (!current()) return;
             if (event is SessionErrorEvent) {
-              // Remote hosts have no local engine log in the diagnostics ZIP.
               appErrorLog.record(AppErrorSource.session, event.message, StackTrace.empty);
             }
             if (event is SessionSyncEvent) {
@@ -933,8 +776,6 @@ class ChatController extends Notifier<ChatState> {
             }
             if (event is SessionSnapshotEvent) {
               if (!identical(event.followEpoch, _followEpoch) || !(event.followEpoch?.isCurrent ?? true)) return;
-              // Recheck at delivery, not only when watch() emitted the frame.
-              // A queued old snapshot cannot adopt a newer (or null) mux.
               if (event.followEpoch case final epoch?) {
                 final generation = client.mux.generation;
                 if (generation == null || !identical(epoch.generation, generation)) return;
@@ -962,8 +803,6 @@ class ChatController extends Notifier<ChatState> {
               } else if (event is! SessionSnapshotEvent) {
                 _withdrawn.addAll(removed);
               }
-              // A restored claim is waiting again, not a failed submission.
-              // The recovery splice can arrive before or after turn/end.
               final inbox = {for (final q in _transcript.inbox) ?q.requestId: q};
               _claimedAt.removeWhere((id, _) => inbox.containsKey(id));
               _withdrawn.removeAll(inbox.keys);
@@ -973,15 +812,11 @@ class ChatController extends Notifier<ChatState> {
               _pending = List.unmodifiable([
                 for (final prompt in _pending)
                   if (prompt.failed && restored.contains(prompt.requestId))
-                    // Keep local prompts unplaced: _placePending derives the
-                    // current inbox slot, or hides it while a move is in flight.
                     prompt.placed(null, null)
                   else
                     prompt,
               ]);
             }
-            // A plugin may deliberately consume input without a user echo.
-            // Only failed/cancelled claims need the older-Host recovery card.
             final endings = switch (event) {
               final TurnEndedEvent end => [end],
               SessionSnapshotEvent(:final events) =>
@@ -996,17 +831,13 @@ class ChatController extends Notifier<ChatState> {
             } else if (event is SessionSnapshotEvent) {
               _dropEchoed(event.events);
             }
-            // The stopped turn is over, even when what waited in the inbox
-            // starts the next one at once (running never reads false).
             if (event is TurnEndedEvent && state.stopping) _endStopping();
             _trackApprovals(event);
             if (event is SessionSnapshotEvent) {
-              // A replacement transcript may have the same sequence bounds.
               _lookupKey = null;
               _snapshotGeneration = client.mux.generation;
               _followSnapshot = event;
               _synchronized = true;
-              // One publication: no ready state containing the old inbox.
               _publish(freshSnapshot: true);
               if (!_syncReady.isCompleted) _syncReady.complete(true);
               _activateInteraction();
@@ -1019,7 +850,6 @@ class ChatController extends Notifier<ChatState> {
             _watchEnded = true;
             _markSyncing();
             if (!_syncReady.isCompleted) _syncReady.complete(false);
-            // Deleted elsewhere: back to a new chat, nothing to report.
             if (e is DshRemoteException && e.code == 'session/not-found') {
               if (ref.read(currentSessionProvider) == sessionId) {
                 ref.read(currentSessionProvider.notifier).select(null);
@@ -1042,8 +872,6 @@ class ChatController extends Notifier<ChatState> {
 
   Set<String> _inboxIds() => {for (final q in _transcript.inbox) ?q.requestId};
 
-  /// Replay only unseen queue mutations: a claim and its end can both happen
-  /// during disconnection, leaving no inbox diff in the replacement snapshot.
   void _trackSnapshotClaims(List<SessionLogEvent> events) {
     if (_pending.isEmpty) return;
     final ours = {for (final prompt in _pending) prompt.requestId};
@@ -1106,10 +934,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Estimates [ChatState.clockSkew] from live durable events: arrival time
-  /// minus Host time is skew plus delivery delay, so the smallest sample is
-  /// the best estimate. Snapshot history and replays only ever overestimate
-  /// and lose to live samples; anything over an hour is ignored as replay.
   void _trackClock(DshEvent event) {
     if (_sameClock || event is! SessionLogEvent) return;
     final sample = DateTime.now().difference(event.time);
@@ -1118,9 +942,6 @@ class ChatController extends Notifier<ChatState> {
     if (skew == null || sample < skew) _skew = sample;
   }
 
-  /// Auto-allows new approvals in auto mode; forgets answered ones once the
-  /// Host withdraws them. Redeliveries (same eventId after a reconnect) are
-  /// answered once.
   void _trackApprovals(DshEvent event) {
     switch (event) {
       case ApprovalRequestedEvent(:final request) when _autoApprove:
@@ -1135,7 +956,6 @@ class ChatController extends Notifier<ChatState> {
   Future<void> _autoAllow(ApprovalRequest request) async {
     final client = _client;
     if (client == null || _autoAnswered.contains(request.eventId)) return;
-    // Same-host reconnects retain the pending answer; another host retires it.
     final scope = _approvalScope;
     _autoAnswered = Set.unmodifiable({..._autoAnswered, request.eventId});
     state = state.copyWith(autoAnswered: _autoAnswered);
@@ -1143,21 +963,17 @@ class ChatController extends Notifier<ChatState> {
       await client.respondApproval(request, ApprovalDecision.allowOnce);
     } catch (e) {
       if (!ref.mounted || !identical(scope, _approvalScope)) return;
-      // Put the card back so the person can answer it by hand.
       _autoAnswered = Set.unmodifiable({..._autoAnswered}..remove(request.eventId));
       final failure = chatError(e, action: appL10n.stateChatAutoApproveFailed);
       state = state.copyWith(autoAnswered: _autoAnswered, error: failure.text, errorDetail: failure.detail);
     }
   }
 
-  /// "本对话都允许": allows [request] (and anything else pending) once, then
-  /// keeps allowing every new approval of this conversation.
   Future<void> allowAll(ApprovalRequest request) async {
     setAutoApprove(true);
     await _autoAllow(request);
   }
 
-  /// Turns auto-approve on (answering what is already pending) or off.
   void setAutoApprove(bool enabled) {
     _autoApprove = enabled;
     state = state.copyWith(autoApprove: enabled);
@@ -1183,8 +999,6 @@ class ChatController extends Notifier<ChatState> {
 
   List<CommandNotice> _commandList() => _commands.view;
 
-  /// Only a bare `/compact` on an opted-in Remote Host bypasses
-  /// `commands/execute`; either path reports inline as a [CommandNotice].
   Future<bool> runCommand(String line) async {
     final owner = ref;
     final client = _client;
@@ -1206,16 +1020,12 @@ class ChatController extends Notifier<ChatState> {
     final name = trimmed.substring(1, space < 0 ? trimmed.length : space);
     final args = space < 0 ? null : trimmed.substring(space);
     final localId = 'local-${_localCommands++}';
-    // DSH logs command/run before executing, with its own commandId. The
-    // execute response only returns that id after completion, so an optimistic
-    // local row cannot be safely paired with a concurrent durable event.
     state = state.copyWith(clearError: true);
     try {
       final result = await client.executeCommand(sessionId, trimmed);
       if (!owner.mounted) return false;
       final id = result.commandId;
       if (id == null) {
-        // Invalid syntax or an unknown name: DSH logs nothing.
         _commands[localId] = CommandNotice(
           id: localId,
           name: name,
@@ -1270,7 +1080,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Coalesces streaming updates to roughly one rebuild per frame.
   void _schedule() {
     _dirty = true;
     _flush ??= Timer(const Duration(milliseconds: 32), () {
@@ -1295,17 +1104,12 @@ class ChatController extends Notifier<ChatState> {
           (p) => p.failed || !_withdrawn.contains(p.requestId) || inbox.contains(p.requestId) || _isMoving(p.requestId),
         ),
       );
-      // A moving prompt's mark waits: if it never comes back, it goes then.
       _withdrawn.retainAll(_moving.keys.where(_isMoving));
     }
     if (_claimedAt.isNotEmpty) {
       final pendingIds = _pending.map((prompt) => prompt.requestId).toSet();
       _claimedAt.removeWhere((requestId, _) => !pendingIds.contains(requestId));
     }
-    // A fresh baseline that carries the inbox is the Host saying what it
-    // holds. A prompt that is neither there nor echoed, and is not waiting on
-    // its own prompt answer, did not make it: stop showing it as on its way.
-    // A claimed one left the inbox for the agent; its turn end settles it.
     if (freshSnapshot && _delivering.isEmpty && _pending.isNotEmpty && _transcript.projections.has('inbox')) {
       final inbox = _inboxIds();
       _pending = List.unmodifiable([
@@ -1366,11 +1170,6 @@ class ChatController extends Notifier<ChatState> {
     return _questionsList = map.isEmpty ? const [] : List<UserQuestionRequest>.unmodifiable(map.values);
   }
 
-  /// Our pending prompts with their inbox slot, plus prompts waiting in the
-  /// inbox that this device didn't send (another client, or before a restart).
-  /// What DSH put there itself for the model ([PendingPrompt.isEngineNote])
-  /// is left out: it is not anyone's message waiting to be sent, and nothing
-  /// here may move it.
   List<PendingPrompt> _placePending() {
     final inbox = _transcript.inbox;
     final inboxIds = {for (final q in inbox) q.id};
@@ -1396,7 +1195,6 @@ class ChatController extends Notifier<ChatState> {
             mode: q.steering ? SendMode.steer : SendMode.queue,
             inboxId: q.id,
             slot: slotOf(q),
-            // Attachments sent elsewhere have no bytes here to send again.
             resendable: q.message.source.isHuman && q.message.parts.every((p) => p is TextPart),
             sourceKind: q.message.source.kind,
             sourceForm: switch (q.message.source.raw['form']) {
@@ -1408,15 +1206,11 @@ class ChatController extends Notifier<ChatState> {
     return List.unmodifiable(placed.where((p) => !p.isEngineNote));
   }
 
-  /// What waits in the inbox, in the order the agent takes it: every
-  /// interjection with the first queued prompt, then the rest of the queue
-  /// one turn each.
   List<PendingPrompt> _waiting() {
     final placed = {for (final p in _placePending()) ?p.inboxId: p};
     return [for (final q in _transcript.inbox) ?placed[q.id]];
   }
 
-  /// Reconcile newly received echoes, not a bounded tail of rendered history.
   void _dropEchoed(Iterable<SessionLogEvent> events) {
     if (_pending.isEmpty) return;
     final echoed = {
@@ -1428,19 +1222,6 @@ class ChatController extends Notifier<ChatState> {
     if (rest.length != _pending.length) _pending = List.unmodifiable(rest);
   }
 
-  /// Sends [text] with [attachments]; resolves to `false` when it could not be
-  /// delivered. Files are staged for a receipt or referenced by their
-  /// uploaded workspace path; images go inline.
-  ///
-  /// While a turn runs, [mode] picks how the message reaches the agent; when
-  /// idle every mode just starts a turn.
-  ///
-  /// [verbatim] sends [text] exactly as given (trimmed only to decide it is
-  /// empty): the pending bubble, the retry key and the prompt all carry it.
-  /// [beforeDeliver] runs once this send has chosen its request id (a retry of
-  /// an unsettled send keeps the old one) and before anything goes out, for a
-  /// side channel keyed by that id (伙伴小屋's context). Its failure fails the
-  /// send like any other; false drops the send quietly.
   Future<bool> send(
     String text, {
     List<DraftAttachment> attachments = const [],
@@ -1463,8 +1244,6 @@ class ChatController extends Notifier<ChatState> {
     final retrying = originalRequestId != null || _unsettled?.content == content;
     final requestId = originalRequestId ?? (retrying ? _unsettled!.requestId : _requestId());
     _unsettled = null;
-    // Retired on the same Host: the text comes back. A send that may have landed (or a retry of
-    // one) keeps its request id for the next try, so the Host takes it once.
     bool retire({bool uncertain = false}) {
       if ((uncertain || retrying) && ref.mounted && identical(_client, operation.client)) {
         _unsettled = (content: content, requestId: requestId);
@@ -1485,11 +1264,9 @@ class ChatController extends Notifier<ChatState> {
       ),
     ]);
     _delivering.add(requestId);
-    // A retried request can already be in the log; the Host will not echo it twice.
     if (retrying) _dropEchoed(_transcript.events);
     state = state.copyWith(
       pending: _placePending(),
-      // A lost stream keeps saying so.
       clearError: !state.streamLost,
       clearNotice: true,
     );
@@ -1498,15 +1275,11 @@ class ChatController extends Notifier<ChatState> {
         final go = await beforeDeliver(requestId);
         if (!_currentOperation(operation)) return retire();
         if (!go) {
-          // The caller let it go (伙伴小屋 left this conversation meanwhile):
-          // nothing went out, so nothing waits and nothing failed.
           _pending = List.unmodifiable(_pending.where((p) => p.requestId != requestId));
           state = state.copyWith(pending: _placePending());
           return false;
         }
       }
-      // Prompt IDs deduplicate prompts, not uploads. A late inbox entry or
-      // echo can settle the original request even while staging this retry.
       bool settledAttachmentRetry() {
         if (!retrying || attachments.isEmpty) return false;
         if (_inboxIds().contains(requestId)) _retireSend(requestId);
@@ -1520,22 +1293,14 @@ class ChatController extends Notifier<ChatState> {
       if (!_currentOperation(operation)) return retire();
       var promptMode = effective == SendMode.steer ? PromptMode.steer : PromptMode.queue;
       String? stopFailed;
-      // Interrupt stops first, then sends: DSH keeps the inbox across a stop
-      // but only starts the next turn for a prompt that arrives after it (one
-      // queued before the stop would wait for whatever is sent next). After
-      // the turn has ended, too: an accepted cancel returns while the turn is
-      // still winding down, and if it hands an unread interjection back to
-      // the inbox it drops the wake of a prompt that came in meanwhile (#1762).
       if (effective == SendMode.interrupt) {
         if (settledAttachmentRetry()) return true;
         final stopped = await _stop(operation);
-        // Retirement is not a failed cancel: it must never fall back to steer.
         if (!_currentOperation(operation)) return retire();
         if (stopped) {
           await _stopSettled();
           if (!_currentOperation(operation)) return retire();
         } else {
-          // The turn goes on: the message joins it instead.
           promptMode = PromptMode.steer;
           stopFailed = appL10n.stateChatStopSteered;
           _pending = List.unmodifiable([
@@ -1558,13 +1323,10 @@ class ChatController extends Notifier<ChatState> {
       if (ref.exists(chatAlertsProvider)) {
         ref.read(chatAlertsProvider.notifier).markPromptActivity(ref.read(activeHostProvider), sessionId);
       }
-      // Delivered: sent, even if the watch moved on meanwhile (its echo comes on the new one).
       if (!_currentOperation(operation)) return true;
       state = state.copyWith(error: stopFailed, notice: notice);
       return true;
     } catch (e) {
-      // The echo or durable inbox/claim/end feedback proves acceptance (also when a preparation
-      // failure never writes a user/message echo, and across a reconnect of the same Host).
       if (ref.mounted &&
           identical(_client, operation.client) &&
           (!_pending.any((p) => p.requestId == requestId) ||
@@ -1601,10 +1363,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Has the Host run again, in place and with no new message, the failed
-  /// turn it offered as [ChatState.conversationContinuation]. False when it
-  /// refused; the turn stays as it was and the error says why. A second press
-  /// while the first is on its way does nothing.
   Future<bool> continueFailedTurn() async {
     final client = _client;
     if (client == null || state.conversationContinuation == null || _continuing) return false;
@@ -1624,8 +1382,6 @@ class ChatController extends Notifier<ChatState> {
 
   bool _continuing = false;
 
-  /// Explicit recovery for an older Host that lost a claimed input. It never
-  /// writes into the composer, and rechecks identity after the editor/sync wait.
   Future<bool> retryFailed(PendingPrompt prompt, String text) async {
     if (!_retryingFailed.add(prompt.requestId)) return false;
     try {
@@ -1659,11 +1415,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// The watch this send was started against is gone (a new follow, another
-  /// Host, a later stop): its answer can no longer be matched to the bubble.
-  /// The optimistic bubble goes with it instead of waiting forever — a Host
-  /// that did take the prompt still echoes it, and a send that never went out
-  /// leaves its text to the screen (「没发出去」 hands it back to the composer).
   bool _retireSend(String requestId) {
     if (!ref.mounted) return false;
     if (_pending.any((p) => p.requestId == requestId)) {
@@ -1673,9 +1424,6 @@ class ChatController extends Notifier<ChatState> {
     return false;
   }
 
-  /// Prompts taken out of the inbox will not be put back (this app stopped
-  /// owning that conversation first): their bubbles go, and the screen puts
-  /// their text back, instead of leaving them waiting forever.
   List<PendingPrompt> _retireTaken(List<PendingPrompt> prompts) {
     if (prompts.isEmpty || !ref.mounted) return const [];
     final gone = {for (final prompt in prompts) prompt.requestId};
@@ -1684,9 +1432,6 @@ class ChatController extends Notifier<ChatState> {
     return List.unmodifiable(prompts);
   }
 
-  /// A message went out: one more turn in the usage statistics (only how
-  /// many), and in today's square of 过去一年的对话 — unless it was to her in
-  /// the companion room, which counts her lines itself.
   void _sent() {
     if (!ref.mounted) return;
     ref.read(usageStatsProvider.notifier).count(UsageCount.turns);
@@ -1735,11 +1480,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// A model call finished on the host: the tokens its provider reported go
-  /// to the usage statistics. Only a new log record (after the cursor, before
-  /// [Transcript.apply] moves it), never a snapshot's history, so a
-  /// reconnect replays nothing twice. A call that reported no usage adds
-  /// nothing.
   void _countTokens(DshEvent event) {
     if (event is! SessionLogEvent || event.seq <= _transcript.cursor || !ref.mounted) return;
     if (event is! AssistantMessageEvent && event is! AssistantAttemptEvent) return;
@@ -1761,7 +1501,6 @@ class ChatController extends Notifier<ChatState> {
     stats.tokens(usage.inputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0), usage.outputTokens);
   }
 
-  // Keep field presence: UsageChunk normalizes missing fields to zero for rendering.
   Map<String, Object?>? _attemptUsage(Object? stream) {
     if (stream is! List) return null;
     for (final record in stream.reversed) {
@@ -1774,15 +1513,11 @@ class ChatController extends Notifier<ChatState> {
     return null;
   }
 
-  /// Retry the same text and attachment selections. Picking again is a new
-  /// intent even if the name matches; encoding preserves text boundaries.
   static String _contentKey(String text, List<DraftAttachment> attachments) => jsonEncode([
     text,
     [for (final a in attachments) a.id],
   ]);
 
-  /// Stage receipts or publish to the workspace when staging is unavailable.
-  /// Images stay inline unless [images] is set.
   Future<({List<String> receipts, List<String> paths})> _stageFiles(
     _ChatOperation operation,
     List<DraftAttachment> attachments, {
@@ -1811,12 +1546,6 @@ class ChatController extends Notifier<ChatState> {
     return (receipts: receipts, paths: paths);
   }
 
-  /// `session/prompt` with the images of [attachments] inline and [staged]
-  /// for its uploaded files. A model that reads text only (V4 Pro) refuses
-  /// images at admission, recording nothing: the same request goes again
-  /// with them staged as files, so the message still lands and tools can
-  /// open them, and the returned notice says so. Remote workspace uploads
-  /// supply paths instead of receipt IDs.
   Future<String?> _deliver(
     _ChatOperation operation,
     String text,
@@ -1847,8 +1576,6 @@ class ChatController extends Notifier<ChatState> {
         fileReceiptIds: files.receipts,
         requestId: requestId,
         mode: mode,
-        // No clientTimeZone: DSH needs an IANA name, which Dart can't provide; the
-        // local process already runs with TZ set from the device (RuntimeController).
       );
     }
 
@@ -1872,16 +1599,12 @@ class ChatController extends Notifier<ChatState> {
   static bool _imagesRefused(Object e) =>
       e is DshRemoteException && e.details['reason'] == 'MODEL_DOES_NOT_SUPPORT_IMAGES';
 
-  /// The banner for a send that did not go through.
   static ChatError _sendFailure(Object e) => switch (e) {
     _UploadFailed(:final cause) => chatError(cause, action: appL10n.stateAttachmentUploadFailed),
-    // Older Remote Hosts may not support workspace uploads either.
     _ when _imagesRefused(e) => (text: appL10n.stateChatImageModelRequired, detail: null),
     _ => chatError(e, action: appL10n.stateSendFailed),
   };
 
-  /// A current send without observed acceptance reaches this diagnostic.
-  /// Keep content and arbitrary remote error text out of the process log.
   void _recordSendFailure(_ChatOperation operation, Object error, {required bool unknown}) {
     final cause = error is _UploadFailed ? error.cause : error;
     final stage = error is _UploadFailed ? 'attachment_upload' : 'prompt';
@@ -1897,8 +1620,6 @@ class ChatController extends Notifier<ChatState> {
     );
   }
 
-  /// A prompt response can overflow after dispatch. An upload overflow,
-  /// however, cannot mean that the prompt was submitted.
   static bool _outcomeUnknown(Object error, List<DraftAttachment> attachments) {
     if (error is DshRemoteException && error.code == 'RESPONSE_TOO_LARGE') return attachments.isNotEmpty;
     final cause = error is _UploadFailed ? error.cause : error;
@@ -1907,16 +1628,12 @@ class ChatController extends Notifier<ChatState> {
 
   void dismissNotice() => state = state.copyWith(clearNotice: true);
 
-  /// 「正在停止」 until the turn ends; a turn still going after 10 s gets its
-  /// stop key back.
   void _beginStopping(_ChatOperation operation) {
     operation.stopAttempt = ++_stopAttempt;
     _stoppingOperation = operation;
     state = state.copyWith(stopping: true);
     _stopTimeout?.cancel();
     _stopTimeout = Timer(const Duration(seconds: 10), () {
-      // The timeout only releases this attempt's button. It does not make a
-      // late reply current again after the user has started another stop.
       if (operation.ref.mounted && identical(_client, operation.client) && operation.stopAttempt == _stopAttempt) {
         _stoppingOperation = null;
         state = state.copyWith(stopping: false);
@@ -1924,15 +1641,12 @@ class ChatController extends Notifier<ChatState> {
     });
   }
 
-  /// 「正在停止」 is over: the turn ended, or the stop failed ([error]).
   void _endStopping([String? error]) {
     _stopTimeout?.cancel();
     _stoppingOperation = null;
     state = state.copyWith(stopping: false, error: error);
   }
 
-  /// `session/cancel` behind 「正在停止」; false, with the stop key back and
-  /// [failure] in the banner, when it did not go through.
   Future<bool> _stop(_ChatOperation operation, {String? failure}) async {
     if (!_currentOperation(operation)) return false;
     _beginStopping(operation);
@@ -1945,10 +1659,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Resolves when 「正在停止」 is over: the stopped turn ended, the stop key
-  /// came back after ten seconds, or the follow started over. Also when this
-  /// build goes away (its listeners and stop timer go with it); the caller's
-  /// operation is retired then.
   Future<void> _stopSettled() {
     if (!state.stopping) return Future.value();
     final settled = Completer<void>();
@@ -1966,8 +1676,6 @@ class ChatController extends Notifier<ChatState> {
     });
   }
 
-  /// A different turn may have started before cancel reached the Host. Wait
-  /// for idle, not just the first turn/end or the stop button being released.
   Future<bool> _waitForIdleAfterStop(_ChatOperation operation) async {
     if (!_currentOperation(operation)) return false;
     if (!_transcript.running) return true;
@@ -1992,9 +1700,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Stop just this sent prompt. Its HTTP/RPC can be in flight before its
-  /// echo or inbox slot arrives. Keep this follow alive until we can identify
-  /// its own slot or running turn, even if the original room has closed.
   void Function() stopPrompt(String requestId) {
     final owner = ref;
     final client = _client;
@@ -2047,7 +1752,7 @@ class ChatController extends Notifier<ChatState> {
         lastSlot = pending.inboxId;
         unawaited(
           withdrawQueued(pending).then((ok) {
-            if (ok) close(); // A concurrent claim will instead arrive as an echo.
+            if (ok) close();
           }),
         );
       }
@@ -2060,21 +1765,13 @@ class ChatController extends Notifier<ChatState> {
       }
     });
     undispose = owner.onDispose(close);
-    // Same grace period as a closed chat screen. A lost, superseded HTTP
-    // delivery may never acquire a durable identity on this host.
     deadline = Timer(const Duration(seconds: 60), close);
     check();
     return close;
   }
 
-  /// A false send with this identity may still receive a durable echo.
   bool awaitingPromptOutcome(String requestId) => _unsettled?.requestId == requestId;
 
-  /// The stop key. What waits in the inbox then goes right away, as if the
-  /// turn had ended: DSH keeps the inbox across a stop but starts no turn
-  /// for it, so the last waiting prompt is taken out and put back, which
-  /// wakes it with the order unchanged. Resolves to what could not be put
-  /// back (the screen returns it to the composer).
   Future<List<PendingPrompt>> cancel() async {
     final client = _client;
     if (client == null || !_canControl || !state.running || state.stopping) return const [];
@@ -2088,14 +1785,6 @@ class ChatController extends Notifier<ChatState> {
     return _putBack(operation, [last]);
   }
 
-  /// 「立即发送」: stops the running turn so [prompt] goes right away, in its
-  /// place among what else waits (「发送」 does the same for a prompt left
-  /// waiting with no turn running). It is taken out of the inbox first: gone
-  /// already means the agent has read it, and nothing is stopped. After the
-  /// old turn ends it goes back, which starts the next turn. If the stop
-  /// fails, the removed prompt stays visible for retry. Prompts queued
-  /// behind it go back after it, or they would overtake it. Resolves to what
-  /// could not be put back (the screen returns it to the composer).
   Future<List<PendingPrompt>> sendNow(PendingPrompt prompt) async {
     final client = _client;
     if (client == null || !_canControl || prompt.isAutomatic || prompt.inboxId == null || !prompt.resendable) {
@@ -2113,8 +1802,6 @@ class ChatController extends Notifier<ChatState> {
       final accepted = await _stop(operation);
       final idle = accepted && await _waitForIdleAfterStop(operation);
       if (!idle || !_currentOperation(operation)) {
-        // Keep the removed prompt on the same Host even if its follow changed.
-        // A replacement Host must never get the old Host's text or attachments.
         if (ref.mounted && identical(hostScope, _approvalScope)) {
           _finishMoving(operation, prompt.requestId);
           final existing = _pending.where((p) => p.requestId == prompt.requestId).firstOrNull;
@@ -2124,7 +1811,6 @@ class ChatController extends Notifier<ChatState> {
             ]);
           } else if (!_inboxIds().contains(prompt.requestId) &&
               !_transcript.items.whereType<UserChatItem>().any((item) => item.requestId == prompt.requestId)) {
-            // A fresh follow can have already removed the local optimistic copy.
             _pending = List.unmodifiable([..._pending, prompt.failedAt(_transcript.cursor)]);
           }
           state = state.copyWith(pending: _placePending(), error: appL10n.stateChatStopFailed);
@@ -2141,10 +1827,6 @@ class ChatController extends Notifier<ChatState> {
     return _putBack(operation, moved);
   }
 
-  /// Takes [prompt] out of the inbox to send it again ([_putBack]); its
-  /// bubble stays, as one of ours if it was sent elsewhere. False when it
-  /// was gone already (read by the agent, or withdrawn elsewhere) or the
-  /// call failed.
   Future<bool> _takeOut(_ChatOperation operation, PendingPrompt prompt) async {
     if (prompt.isAutomatic || !_currentOperation(operation)) return false;
     if (!_pending.any((p) => p.requestId == prompt.requestId)) {
@@ -2159,7 +1841,6 @@ class ChatController extends Notifier<ChatState> {
           sourceForm: prompt.sourceForm,
         ),
       ]);
-      // The selected queue card can outlive its echo arriving from the Host.
       _dropEchoed(_transcript.events);
     }
     _moving[prompt.requestId] = operation;
@@ -2178,19 +1859,11 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Sends [prompts] again, in order, after [_takeOut]: each under a new
-  /// request id (the Host keeps every id it took, even once the input left
-  /// its queue, and would only acknowledge the old one again), its bubble
-  /// following it; files staged anew (taking a prompt out retired their
-  /// receipts), an interjection as one again. The first to arrive after a
-  /// stop starts the next turn. Resolves to the ones that did not make it
-  /// back; their bubbles go and the banner says why.
   Future<List<PendingPrompt>> _putBack(_ChatOperation operation, List<PendingPrompt> prompts) async {
     final lost = <PendingPrompt>[];
     Object? failure;
     for (final taken in prompts) {
       if (!_currentOperation(operation)) return _retireTaken([...lost, taken]);
-      // A retry after an unclear answer keeps this id ([_unsettled]).
       final prompt = _reissue(taken);
       try {
         await _deliver(
@@ -2202,11 +1875,9 @@ class ChatController extends Notifier<ChatState> {
           mode: prompt.slot == InboxSlot.nextStep ? PromptMode.steer : PromptMode.queue,
         );
         if (!_currentOperation(operation)) return const [];
-        // Back in the inbox: taking it out does not withdraw it.
         _withdrawn.remove(prompt.requestId);
       } catch (e) {
         if (!_currentOperation(operation)) return const [];
-        // Its echo already came: it got there.
         if (!_pending.any((p) => p.requestId == prompt.requestId)) continue;
         lost.add(prompt);
         failure = e;
@@ -2217,7 +1888,6 @@ class ChatController extends Notifier<ChatState> {
         if (_currentOperation(operation)) _finishMoving(operation, prompt.requestId);
       }
     }
-    // Never return a retired Host's content into the replacement composer.
     if (!_currentOperation(operation)) return const [];
     if (failure != null) {
       final gone = {for (final p in lost) p.requestId};
@@ -2228,7 +1898,6 @@ class ChatController extends Notifier<ChatState> {
     return lost;
   }
 
-  /// [prompt]'s bubble and move under a new request id, for [_putBack].
   PendingPrompt _reissue(PendingPrompt prompt) {
     final id = _requestId();
     _pending = List.unmodifiable([for (final p in _pending) p.requestId == prompt.requestId ? p.withRequestId(id) : p]);
@@ -2236,7 +1905,6 @@ class ChatController extends Notifier<ChatState> {
     return prompt.withRequestId(id);
   }
 
-  /// Moves a queued prompt into the running turn (`session/updateQueue` steer).
   Future<bool> steerQueued(PendingPrompt prompt) async {
     final id = prompt.inboxId;
     final client = _client;
@@ -2260,8 +1928,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Takes a prompt back out of the inbox before the agent reads it; the
-  /// caller puts its text and attachments back into the composer.
   Future<bool> withdrawQueued(PendingPrompt prompt) async {
     final id = prompt.inboxId;
     final client = _client;
@@ -2310,8 +1976,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Settles the pending Host waterfall as rejected. Keep the card until the
-  /// Host/client cancellation event removes it; an RPC failure leaves it retryable.
   Future<bool> rejectQuestion(UserQuestionRequest request) async {
     final client = _client;
     if (client == null) return false;
@@ -2331,7 +1995,6 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Switches the model for this session (takes effect on the next request).
   Future<bool> setModel(ModelSelection selection) async {
     final owner = ref;
     if (!owner.mounted) return false;
@@ -2340,8 +2003,6 @@ class ChatController extends Notifier<ChatState> {
     final generation = client.mux.generation;
     final attempt = Object();
     _modelChange = attempt;
-    // Model selection is valid before the first follow snapshot. Its owner
-    // is the build/client/mux and latest choice, not the send/stop sync gate.
     bool current() =>
         owner.mounted &&
         identical(ref, owner) &&
@@ -2370,8 +2031,6 @@ class ChatController extends Notifier<ChatState> {
           break;
       }
       state = state.copyWith(model: result.selected, defaultModelSaveFailed: _defaultModelSaveFailed);
-      // Old hosts do not acknowledge persistence; a fresh catalog is still
-      // useful, but is never presented as proof that the default was saved.
       ref.invalidate(modelCatalogProvider);
       return current();
     } catch (e) {
@@ -2429,9 +2088,6 @@ class ChatController extends Notifier<ChatState> {
         identical(client.mux.generation, generation);
     state = state.copyWith(loadingOlder: true);
     try {
-      // Same window as the official web client: back to a turn start (at
-      // least 50 messages, two turns), so the oldest loaded turn keeps its
-      // `turn/start` (footnote, fold); 500 caps one giant turn.
       final page = await client.history(
         sessionId,
         throughSeq: _transcript.newestSeq ?? oldest,
@@ -2442,8 +2098,6 @@ class ChatController extends Notifier<ChatState> {
       if (!current()) return;
       _transcript.prependHistory(page);
       _dropEchoed(page.events);
-      // A done event may have arrived before its run was loaded. Fold the
-      // merged log in seq order so paging cannot resurrect a finished command.
       _transcript.events.forEach(_applyCommandEvent);
       _historyRead = null;
       state = state.copyWith(loadingOlder: false);
@@ -2463,19 +2117,11 @@ class ChatController extends Notifier<ChatState> {
     state = state.copyWith(defaultModelSaveFailed: false);
   }
 
-  // ---------------------------------------------------------------------------
-  // Message actions. DSH 0.2.1 cannot edit, regenerate or rewind a session in
-  // place (the log is append-only); branching is `session/fork` at an exact
-  // event prefix, and the fork opens as a new conversation.
 
-  /// Shows [message] in the error banner (failures of message actions that
-  /// live outside this controller, e.g. feedback).
   void reportError(String message) => state = state.copyWith(error: message);
 
-  /// The banner for a failed action, with its raw error folded under it.
   void _showError(ChatError failure) => state = state.copyWith(error: failure.text, errorDetail: failure.detail);
 
-  /// Per-message lookups over the loaded log, valid until it changes.
   (int?, int?)? _lookupKey;
   final Map<int, int?> _branchPoints = {};
   final Map<int, String?> _replyIds = {};
@@ -2490,9 +2136,6 @@ class ChatController extends Notifier<ChatState> {
     _userIds.clear();
   }
 
-  /// Where "从这里分叉" cuts for [item]: the `turn/end` of the turn it
-  /// closes; null when it is not the last thing of a finished turn (the
-  /// official web client's rule).
   int? branchPointAfter(AssistantChatItem item) {
     final seq = item.seq;
     if (seq == null || item.streaming) return null;
@@ -2500,7 +2143,6 @@ class ChatController extends Notifier<ChatState> {
     return _branchPoints.putIfAbsent(seq, () => forkPointAfterReply(_transcript.eventsFrom(seq), seq));
   }
 
-  /// DSH `message.id` of the durable reply [item] (the feedback target).
   String? replyMessageId(AssistantChatItem item) {
     final seq = item.seq;
     if (seq == null || item.streaming) return null;
@@ -2517,7 +2159,6 @@ class ChatController extends Notifier<ChatState> {
     });
   }
 
-  /// DSH `message.id` of the durable user prompt [item].
   String? userMessageId(UserChatItem item) {
     final seq = item.seq;
     _checkLookups();
@@ -2533,8 +2174,6 @@ class ChatController extends Notifier<ChatState> {
     });
   }
 
-  /// "从这里分叉": a new conversation with everything through [item]'s turn.
-  /// Null on failure (the reason is in [ChatState.error]).
   Future<ForkOutcome?> branchAfter(AssistantChatItem item) async {
     final cut = branchPointAfter(item);
     if (cut == null) {
@@ -2544,10 +2183,6 @@ class ChatController extends Notifier<ChatState> {
     return _forkAt(cut);
   }
 
-  /// "编辑后重发": a new conversation with everything before [item], so the
-  /// prompt can be rewritten and sent again there (「重新回答」 sends it
-  /// again as it was). Null on failure; [action] names what failed in the
-  /// error banner.
   Future<ForkOutcome?> forkBeforePrompt(UserChatItem item, {String? action}) async {
     final client = _client;
     if (client == null) return null;
@@ -2555,7 +2190,6 @@ class ChatController extends Notifier<ChatState> {
     if (!_currentOperation(operation)) return null;
     var cut = forkPointBeforePrompt(_transcript.events, item.seq);
     if (cut == null && item.seq > 0) {
-      // The prompt opens the loaded window: read what came right before it.
       try {
         final page = await client.history(sessionId, throughSeq: item.seq - 1, turnWindow: const TurnWindow(4, 2));
         if (!_currentOperation(operation)) return null;
@@ -2589,10 +2223,6 @@ class ChatController extends Notifier<ChatState> {
   }
 }
 
-/// Slash commands of one session by id: folds the log-only `command/run` /
-/// `command/done` pairs and holds local failures without a durable id. The
-/// sorted [view] is rebuilt only after a change (the chat list compares its
-/// inputs by identity).
 class CommandLog {
   final _byId = <String, CommandNotice>{};
   List<CommandNotice>? _view;
@@ -2614,7 +2244,6 @@ class CommandLog {
     if (_byId.length != before) _view = null;
   }
 
-  /// Folds one durable event; other event types are ignored.
   void apply(SessionLogEvent event) {
     final id = event.data['commandId'];
     if (id is! String) return;
@@ -2633,7 +2262,7 @@ class CommandLog {
             : existing.copyWith(name: name is String ? name : null, args: args is String ? args : null, seq: event.seq);
       case 'command/done':
         final existing = _byId[id];
-        if (existing == null) return; // its run is outside the loaded window
+        if (existing == null) return;
         final text = event.data['text'];
         this[id] = existing.copyWith(
           done: true,
@@ -2643,7 +2272,6 @@ class CommandLog {
     }
   }
 
-  /// Durable commands in seq order, then local ones in insertion order.
   List<CommandNotice> get view {
     if (_view case final view?) return view;
     if (_byId.isEmpty) return _view = const [];
@@ -2659,8 +2287,6 @@ class CommandLog {
   }
 }
 
-/// Ownership of one asynchronous send/stop/fork transaction. A superseded stop
-/// cannot remove or replay an inbox belonging to its successor.
 class _ChatOperation {
   _ChatOperation(this.ref, this.client, this.syncScope) : generation = client.mux.generation;
 
@@ -2675,7 +2301,6 @@ class _ObsoleteChatOperation implements Exception {
   const _ObsoleteChatOperation();
 }
 
-/// A file of the prompt could not be staged.
 class _UploadFailed implements Exception {
   const _UploadFailed(this.cause);
   final Object cause;
@@ -2683,8 +2308,6 @@ class _UploadFailed implements Exception {
 
 final _random = Random.secure();
 
-/// RFC 4122 v4 id for `session/prompt` (lets the echo be matched to the
-/// optimistic bubble; retries with the same id are idempotent on DSH).
 String _requestId() {
   final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;

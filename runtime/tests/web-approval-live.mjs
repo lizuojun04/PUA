@@ -1,5 +1,3 @@
-// Real web login/cookie -> HTTP prompt -> mux approval -> model -> durable JSONL.
-// DSH_PREFIX=<patched rc.1> DSH_MOCK_PREFIX=<rc.1 prefix with official mock> node this-file
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -120,7 +118,6 @@ try {
       assert.equal(accepted.length, 1, 'one durable accepted user prompt');
       results.push({ mode, decision, prompts, replies, modelRequests: mock.requests.length, markerWrites: decision === 'allowed-once' ? 1 : 0, asked: asked.length, decided: decided.length, persistedTurnEnclosed: true });
     } catch (error) {
-      // Never expose launch tokens, cookies, mock headers, or configured keys.
       throw Error(`${mode}/${decision}: ${String(error.message).replaceAll(token ?? 'NO_TOKEN', '<redacted>').replaceAll(apiKey, '<redacted>')}`);
     } finally { socket?.terminate(); await stop(child); await mock.close(); }
   }

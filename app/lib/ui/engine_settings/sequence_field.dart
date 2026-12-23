@@ -13,8 +13,6 @@ import '../web/web_target.dart';
 import 'field_sheets.dart';
 import 'schema_fields.dart';
 
-/// Tuple positions and boolean arrays use native controls; unconstrained `any`
-/// uses a JSON value editor because its value may be scalar, null or nested.
 Future<void> showSequenceFieldSheet(
   BuildContext context, {
   required String title,
@@ -105,7 +103,6 @@ class _SequenceFieldSheetState extends ConsumerState<SequenceFieldSheet> {
         final min = _node.meta.min;
         final max = _node.meta.max;
         final length = _draft.length;
-        // Schemastery skips array.min when the item has a non-null default.
         if ((min != null && length < min && _node.inner?.meta.defaultValue == null) || (max != null && length > max)) {
           setState(() => _error = context.l10n.engineFieldInvalidFormat);
           return;
@@ -177,7 +174,6 @@ class _SequenceFieldSheetState extends ConsumerState<SequenceFieldSheet> {
             if (input.trim().isEmpty && node.meta.required) return context.l10n.engineFieldRequired;
             return validateNumber(input, node.meta, FieldUnit.plain);
           }
-          // Empty text is a real tuple value, not an unset operation.
           if (input.isEmpty && (node.meta.min ?? 0) > 0) return context.l10n.engineFieldInvalidFormat;
           return validateText(input, node.meta);
         },
@@ -187,7 +183,6 @@ class _SequenceFieldSheetState extends ConsumerState<SequenceFieldSheet> {
       );
     }
     if (node.type == 'const') return ListTile(title: Text(title), subtitle: Text('${node.value}'));
-    // Preserve unknown, nested and secret values. Never stringify a secret.
     return ListTile(
       title: Text(title),
       subtitle: Text(context.l10n.engineFieldEditOnWeb),
@@ -257,9 +252,6 @@ class _SequenceFieldSheetState extends ConsumerState<SequenceFieldSheet> {
   );
 }
 
-/// Removes an array item: a 48 target ending at the row's end, its ⊖ inked
-/// to that end — the trailing edge of 添加 under the rows — and its press
-/// circle centred on the glyph.
 class RemoveItemKey extends StatelessWidget {
   const RemoveItemKey({super.key, required this.tooltip, required this.onPressed});
 
@@ -269,9 +261,6 @@ class RemoveItemKey extends StatelessWidget {
   static const target = 48.0;
   static const glyph = 24.0;
 
-  /// minus-circle inks a ring of r 104 about the centre of Phosphor's 256
-  /// grid, scaled 1.1 by the icon font: 13.6–242.4. Its ink ends this far
-  /// inside the glyph's box.
   static const inkInset = (256 - 242.4) / 256 * glyph;
 
   @override
@@ -293,8 +282,6 @@ class RemoveItemKey extends StatelessWidget {
   );
 }
 
-/// A circle of [radius] centred [centreFromEnd] in from the right of the
-/// box it shapes: the press circle around a glyph set at a target's end.
 class _EndCircleBorder extends OutlinedBorder {
   const _EndCircleBorder({required this.radius, required this.centreFromEnd});
 

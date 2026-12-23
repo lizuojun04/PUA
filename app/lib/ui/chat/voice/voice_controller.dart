@@ -1,11 +1,3 @@
-// Composer dictation. Automatic mode uses DeepSeek's recognizer when someone
-// can pay for it (the signed-in account or the API key: speech/voice_cloud.dart),
-// then the engine's voice model when it is ready (the on-device SenseVoice
-// model, voice settings); otherwise the system
-// service, retried once with engine transcription after a non-user service
-// failure. Audio is recorded again; the system service's earlier audio is never
-// claimed to be recoverable.
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -27,23 +19,17 @@ import 'voice_bridge.dart';
 
 enum VoicePhase { idle, starting, listening, transcribing }
 
-/// Who recognizes: the phone's service, the engine's model, or a cloud service.
 enum VoiceEngine { system, engine, cloud }
 
 class VoiceMessage {
   const VoiceMessage(this.text, {this.openSettings = false, this.change = false});
   final String text;
 
-  /// The app's system settings page (microphone permission) helps.
   final bool openSettings;
 
-  /// Another way of dictating would do (no recognizer, no service, the
-  /// service failed, the voice model not downloaded): the toast offers
-  /// 「更换」, to 设置 › 语音输入 (the mode and the voice model).
   final bool change;
 }
 
-/// Complete Android SpeechRecognizer error table; unknown/vendor codes remain visible.
 String voiceErrorText(int code) => switch (code) {
   1 => appL10n.voiceErrorNetworkTimeout,
   2 => appL10n.voiceErrorNetwork,
@@ -114,7 +100,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
   static Future<VoiceMode> _automatic() async => VoiceMode.auto;
   static bool _noModel() => false;
 
-  /// Optional strict offline provider for the pet foreground fallback.
   final String? requiredProviderId;
   final TextEditingController input;
   final VoiceBridge bridge;
@@ -123,42 +108,27 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _allowed(DshClient client) => !client.isRemote || allowRemote?.call(client) == true;
 
-  /// The draft receiving phone recognition. Defaults to the client; the chat
-  /// supplies its saved host selection, which survives transport replacement.
   final Object? Function() _inputOwner;
   final Future<VoiceMode> Function() _mode;
 
-  /// The on-device voice model is ready for this host (voice settings):
-  /// automatic mode then records for it instead of trying the phone service.
   final bool Function() _modelReady;
 
-  /// HarmonyOS: the recogniser is the system's own, so there is none to choose,
-  /// and its engine has no model to download.
   final bool Function() _harmony;
 
-  /// The cloud recognizer for a mode, if any (DeepSeek's, or the person's own).
   final VoiceCloudResolver? _cloud;
 
-  /// A cloud recognizer is probably there (settings only, nothing asked):
-  /// the microphone shows even without a phone or engine recognizer.
   final bool Function()? _cloudLikely;
 
-  /// Signed in to a DeepSeek account (for saying why DeepSeek cannot listen).
   final bool Function()? _signedIn;
 
-  /// Words as they are spoken, from the phone's streaming recognizer (null
-  /// when its model is not downloaded): shown as provisional text while a
-  /// recording runs; the recording's own text replaces them when it is done.
   final Future<LiveWords?> Function(void Function(String words) onWords)? _liveWords;
   LiveWords? _live;
 
-  /// Live words are in the draft, not yet replaced by the recording's text.
   bool _liveShown = false;
   VoiceCloud? _cloudRun;
   final bool _observing;
   void Function(VoiceMessage message)? onMessage;
 
-  /// A dictation put its words in the composer (usage statistics).
   final VoidCallback? onRecognized;
   final level = ValueNotifier<double>(0);
 
@@ -189,7 +159,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
 
   TextEditingValue? _base;
   List<MentionToken> _baseTokens = const [];
-  // The last text owned by this dictation; external edits keep their draft.
   String? _draftText;
   int _anchorStart = 0;
   int _anchorEnd = 0;
@@ -204,8 +173,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
       _caps.recognizer || engineReady || (_caps.recorder && _cloud != null && (_cloudLikely?.call() ?? false));
 
   bool _current(int operation) => !_disposed && active && operation == _operation;
-  // Phone recognition belongs to the draft, not its Host transport. Starting
-  // before an engine is selected, recording and fallback keep the original link.
   bool get _hostCurrent => _engine == VoiceEngine.system || _engine == VoiceEngine.cloud
       ? _runInputOwner == _inputOwner()
       : identical(_runClient, client()) && identical(_runGeneration, _runClient?.mux.generation);
@@ -215,8 +182,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     return _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
   }
 
-  /// A model change must not be absorbed by a probe of its previous state.
-  /// Wait for that probe, without replaying the event onto a replacement host.
   Future<void> refreshAfterModelChange() async {
     if (_disposed) return;
     final c = client();
@@ -235,9 +200,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     _probedClient = c;
     _probedGeneration = generation;
     if (!(_catalog?.current(c) ?? false)) _catalog = null;
-    // A working system service must not wait for a slow engine probe. The
-    // fallback and explicit Engine mode probe on demand, including on ROMs
-    // that report a system service which fails as soon as it is called.
     if (!caps.recognizer && caps.recorder) await _readCatalog(c, generation);
     if (!_disposed) notifyListeners();
   }
@@ -268,7 +230,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (catalog?.selected?.usable ?? false) target = _VoiceTarget(c, generation, catalog!);
     } catch (_) {
-      // Missing speech bundle, unavailable provider, or disconnected host.
     }
     if (_disposed || !identical(client(), c) || !identical(c.mux.generation, generation)) return null;
     if (probe == _catalogProbe) _catalog = target;
@@ -278,9 +239,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
   void ensureFresh() {
     if (_disposed) return;
     if (active && !_hostCurrent) {
-      // Composer calls this while building. Restoring the draft notifies its
-      // persistence listener, so defer it until after this synchronous build.
-      // A queued check from an older run must never cancel its replacement.
       final operation = _operation;
       scheduleMicrotask(() {
         if (_current(operation) && !_hostCurrent) unawaited(cancel());
@@ -293,7 +251,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> start({bool hold = false}) async {
     if (_cancelling case final pending?) {
-      // A queued hold could start after the finger has already lifted.
       if (hold) return;
       await pending;
     }
@@ -351,7 +308,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
       await cancel();
       return;
     }
-    // A cloud recognizer first: DeepSeek's in automatic mode when someone pays for it.
     final cloudMode = _runMode == VoiceMode.deepseek || _runMode == VoiceMode.cloud;
     if ((cloudMode || _runMode == VoiceMode.auto) && _cloud != null && _caps.recorder) {
       VoiceCloud? cloud;
@@ -399,9 +355,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     }
     _captureDraft();
     if (system && _runMode == VoiceMode.auto && _caps.recorder && _modelReady()) {
-      // The voice model first: phone services on Chinese ROMs report
-      // themselves available and then fail. The engine has the last word; a
-      // stale "ready" leaves the phone service as it was.
       final target = await _readCatalog(_runClient, _runGeneration);
       if (!_current(operation)) return;
       if (target != null) {
@@ -516,18 +469,14 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
 
   static const cloudNoticeKey = 'speech_cloud_notice_shown';
 
-  /// Automatic mode sends the recording to DeepSeek without the person having
-  /// chosen it: said once, with 「更换」 to choose another way.
   Future<void> _cloudNoticeOnce() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getBool(cloudNoticeKey) == true) return;
-      // Marked as said only once someone is there to hear it.
       if (_disposed || onMessage == null) return;
       _say(VoiceMessage(appL10n.speechCloudNotice, change: true));
       await prefs.setBool(cloudNoticeKey, true);
     } catch (_) {
-      // No preferences: said this time, and again next time.
     }
   }
 
@@ -598,7 +547,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> releaseHold({bool interrupted = false}) async {
     if (!_holding || _disposed) return;
-    // Invalidate pending permission/model requests before they can open the mic.
     if (interrupted || _phase == VoicePhase.starting) return cancel();
     return stop();
   }
@@ -716,7 +664,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     _restoreDraft();
     final done = Future<void>.sync(bridge.cancel)
         .catchError((Object _) {
-          // The bridge may already have detached.
         })
         .whenComplete(() => _cancelling = null);
     _cancelling = done;
@@ -725,10 +672,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _error(int operation, int code) {
-    // The app holds the microphone permission (checked before starting), so
-    // ERROR_INSUFFICIENT_PERMISSIONS here is the service's own: Xiaomi's 小爱
-    // without its permissions, a vendor service refusing other apps.
-    // Fallback records fresh audio. Never reopen the mic after a stop.
     if (_engine == VoiceEngine.system &&
         _phase != VoicePhase.transcribing &&
         _runMode == VoiceMode.auto &&
@@ -781,7 +724,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Puts [heard] at the anchor of the starting draft.
   bool _apply(String heard, {required bool provisional}) {
     final base = _base;
     if (base == null || input.text != _draftText) return false;
@@ -809,20 +751,17 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  /// Latin words on both sides of the seam get a space; CJK does not.
   static bool _needsSpace(String left, String right) {
     if (left.isEmpty || right.isEmpty) return false;
     final a = left.codeUnitAt(left.length - 1);
     final b = right.codeUnitAt(0);
     bool word(int u) => (u >= 0x30 && u <= 0x39) || (u >= 0x41 && u <= 0x5A) || (u >= 0x61 && u <= 0x7A);
-    // `Hello,` + `world` too.
     final leftEnds = word(a) || ',.!?;:'.codeUnits.contains(a);
     return leftEnds && word(b);
   }
 
   void _finish() {
     _stopLive();
-    // Not heard after all (failed, empty, too short): the draft goes back.
     if (_liveShown) _restoreDraft();
     _liveShown = false;
     _operation++;

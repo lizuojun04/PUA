@@ -1,7 +1,3 @@
-// Golden of the new-chat composer after a share (text, two photos, a PDF),
-// as the chat screen fills it. Regenerate with
-// `flutter test --update-goldens test/system_entry/share_landed_golden_test.dart`.
-
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -18,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
 
-/// A small "photo": a soft sky-to-sea gradient with a sun.
 Future<Uint8List> _photo(Color top, Color bottom) async {
   const size = 240.0;
   final recorder = ui.PictureRecorder();
@@ -74,7 +69,6 @@ void main() {
           await precacheImage(MemoryImage(a.bytes), context);
         }
       });
-      // The keyboard is up on a device; the golden shows the composer resting.
       FocusManager.instance.primaryFocus?.unfocus();
       await pumpFrames(tester);
       await expectLater(find.byType(ChatScreen), matchesGoldenFile('goldens/share_landed_$suffix.png'));

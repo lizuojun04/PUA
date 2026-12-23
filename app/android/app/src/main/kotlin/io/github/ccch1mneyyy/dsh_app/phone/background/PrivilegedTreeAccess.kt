@@ -11,7 +11,6 @@ import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import java.lang.reflect.Proxy
 
-/** One peer-wide short UiAutomation transaction, including every live node and exact close. */
 internal class PrivilegedTreeAccess(private val context: Context) {
     class Failure(val code: String) : Exception()
     private val transactions = TreeTransactions<TreeConnection> { connection ->
@@ -52,8 +51,6 @@ internal class PrivilegedTreeAccess(private val context: Context) {
             val connection = Proxy.newProxyInstance(connectionType.classLoader, arrayOf(connectionType)) { proxy, method, args ->
                 when (method.name) {
                     "asBinder" -> token
-                    // Let UiAutomation reach its normal init/timeout state even if register's
-                    // reply fails. The registration retains the client independently of this wait.
                     "connect" -> { runCatching { register(args!![0]!!) }; null }
                     "disconnect" -> { registration.unregister(); null }
                     "toString" -> "DshTreeConnection"

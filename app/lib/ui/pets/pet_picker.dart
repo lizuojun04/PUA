@@ -1,9 +1,3 @@
-// Picks the pet (Deepy 小鲸鱼, 鲸娘, the ones you brought, 不显示) with live
-// previews, for 宠物设置 and the pet's long-press menu. Same grid as the other
-// pickers on the 主题 page (PickerGrid: 16 in, 12 apart, label 8 under), three
-// to a row. 宠物设置 adds 导入 (a pack zip, pet_library.dart); a brought pet
-// is removed with a long press.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -28,7 +22,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'pet_sprite.dart';
 
-/// Names for the picker before a pack has loaded (and for 不显示).
 Map<String, String> get petNames => {
   'deepy-whale': appL10n.botsPetDeepy,
   'whale-girl': appL10n.botsPetWhaleGirl,
@@ -36,12 +29,10 @@ Map<String, String> get petNames => {
   noPetId: appL10n.botsPetNone,
 };
 
-/// Picks a pack zip: a file the importer can read. Null when cancelled.
 final petPackPickerProvider = Provider<Future<File?> Function()>(
   (ref) => () async {
     final picked = await FilePicker.pickFile();
     if (picked == null) return null;
-    // Picks may be content URIs: bring it somewhere the unzipper can seek.
     final temp = File(
       '${(await getTemporaryDirectory()).path}/pet-import-${DateTime.now().microsecondsSinceEpoch}.zip',
     );
@@ -55,7 +46,6 @@ final petPackPickerProvider = Provider<Future<File?> Function()>(
   },
 );
 
-/// What went wrong with a pack, in words.
 String petImportProblemText(L10n l10n, PetImportException error) => switch (error.problem) {
   PetImportProblem.notAZip => l10n.botsPetImportNotZip,
   PetImportProblem.noPack => l10n.botsPetImportNoPack,
@@ -66,36 +56,22 @@ String petImportProblemText(L10n l10n, PetImportException error) => switch (erro
   PetImportProblem.storage => l10n.botsPetImportStorage,
 };
 
-/// Three previews in a row, the chosen one ringed in the accent:
-///
-/// ```
-/// ╭────────╮  ╭────────╮  ╭────────╮
-/// │  🐋    │  │  👧    │  │        │   the pet standing on a little capsule
-/// │ ▔▔▔▔▔▔ │  │ ▔▔▔▔▔▔ │  │ ▔▔▔▔▔▔ │
-/// ╰────────╯  ╰────────╯  ╰────────╯
-///  Deepy 小鲸鱼   鲸娘       不显示
-/// ```
 class PetPicker extends ConsumerStatefulWidget {
   const PetPicker({super.key, this.padding = const EdgeInsets.all(16), this.onPicked, this.importable = false});
 
   final EdgeInsetsGeometry padding;
 
-  /// After a choice (the menu's sheet closes).
   final ValueChanged<String>? onPicked;
 
-  /// Offers 导入 after the pets (宠物设置; the menu's quick swap doesn't).
   final bool importable;
 
   static const gap = 12.0;
   static const ring = 2.0;
 
-  /// The capsule the preview pet stands on: its top at this share of the side.
   static const perchAt = 0.74;
 
-  /// The preview pet's body height, as a share of the side.
   static const bodyShare = 0.34;
 
-  /// Previews in a row.
   static const perRow = 3;
 
   @override
@@ -125,7 +101,6 @@ class _PetPickerState extends ConsumerState<PetPicker> {
       messenger?.showSnackBar(
         SnackBar(content: Text(replaced ? l10n.botsPetImportReplaced(pack.name) : l10n.botsPetImportDone(pack.name))),
       );
-      // Brought over from a Codex pet: what doesn't carry over exactly, said once.
       final warnings = codexImportWarnings(pack);
       if (warnings.isNotEmpty && mounted) await _showCodexWarnings(pack, warnings);
     } on PetImportException catch (error) {
@@ -172,7 +147,6 @@ class _PetPickerState extends ConsumerState<PetPicker> {
     if (!ok || !mounted) return;
     Feel.thud();
     try {
-      // On failure the pet stays, chosen again if it was (UserPetsController.remove).
       await ref.read(userPetsProvider.notifier).remove(pack.id);
     } on Object {
       messenger?.showSnackBar(SnackBar(content: Text(l10n.botsPetRemoveFailed(pack.name))));
@@ -219,7 +193,6 @@ class _PetPickerState extends ConsumerState<PetPicker> {
   }
 }
 
-/// 导入: a pack zip of your own.
 class _ImportOption extends StatelessWidget {
   const _ImportOption({required this.busy, required this.onTap});
 
@@ -278,7 +251,6 @@ class _Option extends ConsumerWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// A brought pet: removes it.
   final VoidCallback? onLongPress;
 
   @override
@@ -340,8 +312,6 @@ class _Option extends ConsumerWidget {
   }
 }
 
-/// A pet idling on a little capsule, in a [side]-square; just the capsule
-/// for none.
 class PetPreview extends StatelessWidget {
   const PetPreview({super.key, required this.pack, required this.side});
 
@@ -365,8 +335,6 @@ class PetPreview extends StatelessWidget {
       ),
     );
     if (pack == null) return Stack(children: [perch]);
-    // As big as on the chat page at 标准 (whole device pixels per art pixel),
-    // a step smaller if the body would not fit over the capsule.
     var k = petDevicePixels(pack, PetSize.medium, dpr);
     final room = perchTop - 4;
     while (k > 1 && (pack.baseline - pack.contentBox.top) * k / dpr > room) {
@@ -389,9 +357,6 @@ class PetPreview extends StatelessWidget {
   }
 }
 
-/// What a pet converted from a Codex pet left behind (C901 writes the codes
-/// into its pack.json); empty for any other pet, or when it can't be read.
-/// Read once, right after an import: a pack.json is small (256 KiB at most).
 List<String> codexImportWarnings(PetPack pack) {
   final dir = pack.dir;
   if (dir == null) return const [];
@@ -408,7 +373,6 @@ List<String> codexImportWarnings(PetPack pack) {
   }
 }
 
-/// One conversion code in words; an unknown one as it is.
 String codexWarningText(L10n l10n, String code) => switch (code) {
   'dsh-state-loops-replace-codex-settle-to-idle' => l10n.botsPetCodexLoops,
   'roam-left-mirrors-right-track' => l10n.botsPetCodexRoamLeft,

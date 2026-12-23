@@ -1,10 +1,3 @@
-// A key field that hides what is typed without being a password field. A
-// password field (obscureText, or one with suggestions switched off) brings
-// up the phone's secure keyboard, which on several phones cannot switch
-// input method, paste from the clipboard strip or use the person's own
-// keyboard at all. This one stays an ordinary text field and only draws its
-// text as dots while [masked].
-
 import 'package:flutter/widgets.dart';
 
 class MaskedTextController extends TextEditingController {

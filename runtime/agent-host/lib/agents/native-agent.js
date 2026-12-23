@@ -23,7 +23,6 @@ async function agyStatus(file, env) {
 export async function inspectAgy(file, base) {
   if (!file || basename(file) !== 'agy') return;
   const env = agyEnv(base);
-  // Older CLI builds have no server subcommand.
   const status = await agyStatus(file, env).catch(() => '');
   if (!/^Status:\s+running/m.test(status)) return;
   if (!/^Active turns:\s+0\s*$/m.test(status))
@@ -40,8 +39,6 @@ export async function inspectAgy(file, base) {
 
 const socketPath = root => join(root, 'native', 'opencode.sock');
 
-// OpenCode's ACP process can also serve native "attach". Give the native
-// client the ephemeral password only over a per-user socket, never argv/disk.
 export async function openCodeListener(root) {
   const dir = join(root, 'native');
   await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -58,12 +55,11 @@ export async function openCodeListener(root) {
   const url = 'http://127.0.0.1:' + port;
   const server = createServer(async socket => {
     socket.on('error', () => {});
-    // Fail closed if an older CLI ignores the listener flags.
     try {
       const response = await fetch(url + '/session', { signal: AbortSignal.timeout(3000), redirect: 'error' });
       await response.body?.cancel();
       if (response.status === 401) return socket.end(JSON.stringify({ port, password }));
-    } catch { /* The server may still be starting. */ }
+    } catch {  }
     socket.end();
   });
   server.listen(path);

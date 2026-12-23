@@ -8,8 +8,6 @@ import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-// Model and periodic scheduling are controlled; facade, files and SQLite are
-// real. These assert the requested interval and SQL operations, not speed.
 void main() {
   late _Harness h;
   setUp(() async {

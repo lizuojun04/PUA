@@ -1,13 +1,3 @@
-// 设置 › 主题 › 启动画面 › 调整位置: the picture over the whole screen, as a [LaunchFit.fill]
-// launch screen frames it. Drag to move it, pinch to zoom (it always covers the screen); 完成
-// keeps the framing.
-//
-//   (×)                                  ( 完成 )
-//
-//               the picture, sharp
-//
-//              ( 拖动、双指缩放 · 复原 )
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -39,7 +29,6 @@ class LaunchEditorPage extends ConsumerStatefulWidget {
 
   final CustomLaunch custom;
 
-  /// The picture is decoded at most this large on its long side: enough to zoom into.
   static const decodeSide = 2560;
 
   @override
@@ -90,14 +79,12 @@ class _LaunchEditorPageState extends ConsumerState<LaunchEditorPage> {
     }
   }
 
-  /// The picture laid out covering [screen].
   Size _cover(Size screen) {
     final p = _picture!;
     final scale = math.max(screen.width / p.width, screen.height / p.height);
     return Size(p.width * scale, p.height * scale);
   }
 
-  /// The matrix showing [zoom] at [alignX] / [alignY] in a [screen]-sized view.
   Matrix4 _matrixFor(Size screen, double zoom, double alignX, double alignY) {
     final child = _cover(screen);
     final z = zoom.clamp(1.0, CustomLaunch.maxZoom);
@@ -109,7 +96,6 @@ class _LaunchEditorPageState extends ConsumerState<LaunchEditorPage> {
       ..scaleByDouble(z, z, 1, 1);
   }
 
-  /// The framing the view shows now.
   (double, double, double) _framing(Size screen) {
     final m = _transform.value;
     final z = m.getMaxScaleOnAxis();

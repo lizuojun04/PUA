@@ -1,4 +1,3 @@
-// Native record creates real Git worktrees/submodules. Replay never spawns a process.
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile, readdir, lstat, readlink, symlink } from 'node:fs/promises';
 import { join, dirname, resolve, relative } from 'node:path';

@@ -219,7 +219,6 @@ def prepare_inputs():
         'runtime/ohos/process/files/workspace-edit.mjs':'runtime/ohos/process/files/workspace-edit.mjs',
         'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/pua-deletion.mjs':'runtime/session-deletion/core.mjs',
     }
-    # Admission before Node: hashes plus current connection shape, never a behavior verdict.
     for name in provider_names:
         if ident(payload/name)['sha256'] != final_pins[name]['sha256']:
             raise PreparationBlocked('Provider is not the current final OH pin: '+name)
@@ -364,7 +363,6 @@ def validate_report(report, oracle):
         if not existing:
             ref = row['defaultReference']
             check_file(ref, '', ref['mode'])
-            # App-workspace files keep the upstream 0600; granted folders follow the directory default.
             assert row['expectedNewMode'] == (ref['mode'] if row['logical'] else 0o600)
             assert row['expectedNewGid'] == ref['gid'] == row['fileAfterWrite']['gid']
             assert ref == row['defaultReferenceAtExit']

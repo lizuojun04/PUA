@@ -8,7 +8,6 @@ const disposed = (extra = {}) => ({ resourcesRetired: true, filesRemoved: false,
   ownerQuarantined: true, native: { joined: true, retirementError: false, apiResult: -4 },
   releaseError: null, guestClose, cleanCheckpoint: true, ...extra });
 
-// Actual App controller; the already tested owner/native boundary is explicit.
 function fixture(bootMode, result = disposed()) {
   const backend = { state: 'opened', closed: false };
   const owner = { state: 'active', persistentInstanceId: instance, bootMode,

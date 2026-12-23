@@ -22,8 +22,6 @@ for kind in ['bios','kernel','initrd']:
 for variant in ['baseline','candidate']:
  binary=out/variant/'libdsh_linux.so'
  if variant=='baseline':
-  # A positive NAPI/CPU/stop/join control excludes unresolved ABI/imports from
-  # the process-fatal oracle below. The host-only bridge uses the old entry.
   r=run([a.node,HERE/'node-case.mjs',binary.parent,out/'normal.json','normal'],'baseline-node-control')
   check('baseline real Node controlled ABI',r.returncode==0,**json.loads(r.stdout or b'{}'))
  for kind in ['bios','kernel','initrd']:
@@ -49,7 +47,6 @@ for variant in ['baseline','candidate']:
   binary=out/(variant+'-'+fixture);r=run([a.cc,*flags,'-ffunction-sections','-fdata-sections',HERE/(fixture+'.c'),*selected,*wrap,'-Wl,--gc-sections','-lm','-o',binary],variant+'-build-'+fixture);check(variant+' regression build '+fixture,r.returncode==0)
   r=run([binary],variant+'-'+fixture);rows=[json.loads(line) for line in r.stdout.splitlines()];check(variant+' '+fixture,r.returncode==0 and len(rows)==(3 if fixture=='semantic-core' else 13) and all(x['passed'] for x in rows))
   if fixture=='clock-cpu':r=run([binary,'--observe-write'],variant+'-low-write');check(variant+' low write',r.returncode==0 and json.loads(r.stdout)['passed'])
-# Test-only link wrappers inject ordinary join allocation/cancellation failures.
 for mode in [1,2,3]:
  fault=out/('join-fault-'+str(mode));fault.mkdir();obj=fault/'fault.o'
  r=run([a.cc,'-O2','-fPIC','-DFAULT_MODE='+str(mode),'-I',a.node_headers.resolve(),'-c',HERE/'join-fault.c','-o',obj],'join-fault-build-'+str(mode));check('join fault fixture compile '+str(mode),r.returncode==0)
@@ -59,7 +56,6 @@ for mode in [1,2,3]:
  r=run([a.node,HERE/'join-fault.mjs',fault,out/'normal.json',mode],'join-fault-'+str(mode));check('join failure ownership '+str(mode),r.returncode==0)
 for mode in ['no','yes']:
  r=run([a.node,HERE/'socket-construction.mjs',out/'candidate',out/'normal.json',mode],'socket-construction-'+mode);check('socket adoption failure and close '+mode,r.returncode==0)
-# Compile the very same binding under the real rename header; no fake SDK/library.
 obj=out/'binding-renamed.o';r=run([a.cc,'-std=c11','-fPIC','-D_GNU_SOURCE','-DNAPI_VERSION=8','-DNODE_GYP_MODULE_NAME=dsh_linux','-include',ROOT/'runtime/ohos/node/napi-rename.h','-I',a.node_headers.resolve(),'-I',NATIVE,'-c',NATIVE/'binding.c','-o',obj],'rename-compile');check('renamed binding compile',r.returncode==0)
 r=run(['nm','-u',obj],'rename-imports');symbols=[line.split()[-1] for line in r.stdout.decode().splitlines()];check('Node renamed imports only',any(x.startswith('dsh_napi_') for x in symbols) and not any(x.startswith(('napi_','node_api_')) for x in symbols),imports=symbols)
 r=run(['readelf','-d',out/'candidate/libdsh_linux.so'],'elf-dynamic');check('NODELETE without RUNPATH',b'NODELETE' in r.stdout and b'RUNPATH' not in r.stdout and b'RPATH' not in r.stdout)

@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
-// See THIRD_PARTY_NOTICES.md.
 
 import 'package:flutter/material.dart';
 
@@ -8,12 +7,6 @@ import '../../l10n/l10n.dart';
 import '../theme/app_icons.dart';
 import '../theme/semantic_colors.dart';
 
-/// DSH 工具名 → 视觉类别 / 图标 / 默认中文动词。
-///
-/// 名字来自 `@deepseek-ai/dsh` 0.2.0-rc.2 内置工具包:
-/// dsh-tool-bash、-pwsh、-jobs、-fs、-fs-search、-str-replace-editor、-web、
-/// -todo、-goal、-ask-user、-subagent、-subagent-control、-workflow、-skill、
-/// -present、-ralph。MCP 工具形如 `mcp__server__tool`。
 abstract final class ToolGlyphs {
   static ToolTone toneFor(String name) => switch (name) {
     'bash' || 'pwsh' || 'job_output' || 'job_list' || 'job_kill' => ToolTone.terminal,
@@ -27,12 +20,7 @@ abstract final class ToolGlyphs {
     'list_subagent_models' ||
     'workflow' ||
     'ralph' ||
-    'skill' ||
-    'peers' ||
-    'peers_send' ||
-    'peers_wait' ||
-    'peers_read' ||
-    'peers_work' => ToolTone.agent,
+    'skill' => ToolTone.agent,
     'todo_write' || 'create_goal' || 'get_goal' || 'update_goal' || 'ask_user_question' => ToolTone.plan,
     _ => ToolTone.neutral,
   };
@@ -48,14 +36,7 @@ abstract final class ToolGlyphs {
     'glob' => AppIcons.folderOpen,
     'web_fetch' => AppIcons.web,
     'web_search' => AppIcons.webSearch,
-    'subagent' ||
-    'send_message' ||
-    'interrupt_agent' ||
-    'peers' ||
-    'peers_send' ||
-    'peers_wait' ||
-    'peers_read' ||
-    'peers_work' => AppIcons.subagents,
+    'subagent' || 'send_message' || 'interrupt_agent' => AppIcons.subagents,
     'workflow' || 'ralph' => AppIcons.workflow,
     'skill' => AppIcons.skill,
     'todo_write' => AppIcons.todo,
@@ -65,7 +46,6 @@ abstract final class ToolGlyphs {
     _ => AppIcons.tool,
   };
 
-  /// 工具行标题的默认动词。业务层有更具体的摘要时可以覆盖。
   static String labelFor(String name) => switch (name) {
     'bash' || 'pwsh' => appL10n.botsGlyphRun,
     'job_output' => appL10n.botsGlyphJobOutput,
@@ -92,24 +72,14 @@ abstract final class ToolGlyphs {
     'get_goal' => appL10n.botsGlyphViewGoal,
     'update_goal' => appL10n.botsGlyphUpdateGoal,
     'ask_user_question' => appL10n.botsGlyphAsk,
-    'peers' => appL10n.peersToolList,
-    'peers_send' => appL10n.peersToolSend,
-    'peers_wait' => appL10n.peersToolWait,
-    'peers_read' => appL10n.peersToolRead,
-    'peers_work' => appL10n.peersWorkLook,
     _ when name.startsWith('mcp__') => name.split('__').last,
     _ => name,
   };
 }
 
-/// 工具类别小图标块:连续圆角方块 + 类别色。
-///
-/// 方块而不是圆:圆形头像是"人"的语言,工具是"操作"。
-/// 尺寸默认 22,对齐 DSH 官方 24px 单行工具行;卡片头可以用 32。
 class ToolGlyph extends StatelessWidget {
   const ToolGlyph({super.key, required this.name, this.size = 22});
 
-  /// DSH 工具名(如 `bash`、`str_replace_editor`、`mcp__github__search`)。
   final String name;
   final double size;
 
